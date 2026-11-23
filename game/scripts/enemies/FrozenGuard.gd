@@ -5,6 +5,14 @@ extends CharacterBody2D
 const _PLACEHOLDER_VISUALS := preload("res://scripts/systems/BossPlaceholderVisuals.gd")
 const _BOSS_ATTACK_TELEGRAPH := preload("res://scripts/systems/BossAttackTelegraph.gd")
 const _BOSS_REWARD_PICKUP_SCENE := preload("res://scenes/systems/BossRewardPickup.tscn")
+const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
+const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
+const _GENERATED_SHEET_PATH := "res://assets/generated/animation/frozen_guard_timeline_12x320.png"
+const _GENERATED_FRAME_COUNT := 12
+const _GENERATED_SPRITE_SCALE := Vector2(0.52, 0.52)
+const _GENERATED_SPRITE_OFFSET := Vector2(0.0, -16.0)
+
+signal defeated
 
 # ── Stats ──────────────────────────────────────────────────
 @export var max_hp: int = 760
@@ -19,11 +27,13 @@ const _BOSS_REWARD_PICKUP_SCENE := preload("res://scenes/systems/BossRewardPicku
 @export var spin_cooldown: float = 4.8
 @export var slam_cooldown: float = 6.5
 @export var exp_reward: int = 380
-@export var contact_damage: int = 12
-@export var contact_cooldown: float = 1.15
 @export var shield_bash_damage: int = 22
 @export var shield_bash_speed: float = 210.0
 @export var shield_bash_cooldown: float = 4.6
+@export var slam_air_track_speed: float = 132.0
+@export var slam_air_accel: float = 420.0
+@export var arena_min_x: float = 0.0
+@export var arena_max_x: float = 0.0
 
 var hp: int = max_hp
 var _is_dead: bool = false
@@ -32,27 +42,41 @@ var _phase2: bool = false
 var _spin_timer: float = 2.0    # 初始冷却，防止开场立刻旋转
 var _slam_timer: float = 4.0
 var _state_timer: float = 0.0
-var _contact_timer: float = 0.0
 var _facing: float = 1.0
 var _bash_timer: float = 2.6
+var _using_generated_sheet: bool = false
+var _attack_hit_done := false
+var _recovery_duration := 0.60
+var _last_attack := ""
+var _attack_cycle := 0
+var _combat_grace_timer: float = 1.0
+var _narrative_intro_active: bool = false
 
-enum State { MARCH, SPIN_WINDUP, SPINNING, SLAM_WINDUP, SLAM_AIR, SLAM_LAND, BASH_WINDUP, BASHING, STAGGER, HURT, DEAD }
+enum State {
+	MARCH,
+	SPIN_WINDUP, SPINNING,
+	SLAM_WINDUP, SLAM_AIR, SLAM_LAND,
+	BASH_WINDUP, BASHING,
+	RECOVERY, STAGGER, HURT, DEAD
+}
 var state: State = State.MARCH
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var shield_sprite: Sprite2D = $ShieldSprite
-@onready var body_collision: CollisionShape2D = $CollisionShape2D
 @onready var march_area: Area2D = $MarchArea
 @onready var spin_area: Area2D = $SpinArea
 @onready var slam_area: Area2D = $SlamArea
 @onready var detect_area: Area2D = $DetectArea
+@onready var detect_collision: CollisionShape2D = $DetectArea/DetectCollision
 
 var _player: CharacterBody2D = null
 var _telegraph: Node = null
 
 func _ready() -> void:
 	add_to_group("enemy")
+	hp = max_hp
 	_ensure_placeholder_visuals()
+	_apply_generated_sprite_sheet()
 	_telegraph = _BOSS_ATTACK_TELEGRAPH.new()
 	add_child(_telegraph)
 	march_area.monitoring = false
@@ -69,6 +93,7 @@ func _ready() -> void:
 	slam_area.set_collision_mask_value(2, true)
 	detect_area.set_collision_mask_value(1, false)
 	detect_area.set_collision_mask_value(2, true)
+	_apply_detect_range()
 	_set_facing(1.0)
 
 func _ensure_placeholder_visuals() -> void:
@@ -77,9 +102,106 @@ func _ensure_placeholder_visuals() -> void:
 	if shield_sprite != null and shield_sprite.texture == null:
 		shield_sprite.texture = _PLACEHOLDER_VISUALS.make_frozen_guard_shield()
 
+func _apply_generated_sprite_sheet() -> void:
+	if sprite == null:
+		return
+	var texture := load(_GENERATED_SHEET_PATH) as Texture2D
+	if texture == null:
+		return
+	sprite.texture = texture
+	sprite.hframes = _GENERATED_FRAME_COUNT
+	sprite.vframes = 1
+	sprite.frame = 0
+	sprite.position = _GENERATED_SPRITE_OFFSET
+	sprite.scale = _GENERATED_SPRITE_SCALE
+	if shield_sprite != null:
+		shield_sprite.visible = false
+	_using_generated_sheet = true
+
 func _change_state(new_state: State) -> void:
 	state = new_state
 	_state_timer = 0.0
+	_update_visual()
+
+func _update_visual() -> void:
+	if not _using_generated_sheet or sprite == null:
+		return
+	match state:
+		State.MARCH:
+			_ANIMATION_TIMELINE.apply(sprite, [0, 1, 2, 3], _state_timer, 0.60, true)
+		State.SPIN_WINDUP:
+			_ANIMATION_TIMELINE.apply(sprite, [3, 4], _state_timer, 0.78)
+		State.SPINNING:
+			_ANIMATION_TIMELINE.apply(sprite, [4, 5, 6], _state_timer, 0.32)
+		State.RECOVERY:
+			var recover_start := 6 if _last_attack == "spin" else (9 if _last_attack == "slam" else 5)
+			_ANIMATION_TIMELINE.apply(sprite, [recover_start, 7, 3, 0], _state_timer, _recovery_duration)
+		State.SLAM_WINDUP:
+			_ANIMATION_TIMELINE.apply(sprite, [3, 8], _state_timer, 0.68)
+		State.SLAM_AIR:
+			sprite.frame = 8
+		State.SLAM_LAND:
+			_ANIMATION_TIMELINE.apply(sprite, [8, 9], _state_timer, 0.24)
+		State.BASH_WINDUP:
+			_ANIMATION_TIMELINE.apply(sprite, [3, 4], _state_timer, 0.52)
+		State.BASHING:
+			_ANIMATION_TIMELINE.apply(sprite, [4, 5], _state_timer, 0.34)
+		State.STAGGER, State.HURT:
+			sprite.frame = 10
+		State.DEAD:
+			sprite.frame = 11
+		_:
+			sprite.frame = 0
+
+func play_narrative_intro_pose() -> void:
+	if _is_dead or _narrative_intro_active:
+		return
+	_narrative_intro_active = true
+	march_area.monitoring = false
+	spin_area.monitoring = false
+	slam_area.monitoring = false
+	velocity.x = 0.0
+	_set_facing(1.0)
+	_change_state(State.BASH_WINDUP)
+	if sprite != null:
+		var rest_position := sprite.position
+		var rest_rotation := sprite.rotation
+		var brace := create_tween().set_parallel(true)
+		brace.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		brace.tween_property(sprite, "position", rest_position + Vector2(5.0, 10.0), 0.42)
+		brace.tween_property(sprite, "rotation", rest_rotation + 0.045, 0.42)
+		await brace.finished
+		_spawn_narrative_gate_seal()
+		var settle := create_tween().set_parallel(true)
+		settle.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		settle.tween_property(sprite, "position", rest_position, 0.34)
+		settle.tween_property(sprite, "rotation", rest_rotation, 0.34)
+		await settle.finished
+	_combat_grace_timer = maxf(_combat_grace_timer, 1.35)
+	_recovery_duration = 0.75
+	_narrative_intro_active = false
+	_change_state(State.RECOVERY)
+
+func _spawn_narrative_gate_seal() -> void:
+	if has_node("NarrativeGateSeal"):
+		return
+	var seal := Node2D.new()
+	seal.name = "NarrativeGateSeal"
+	seal.position = Vector2(40.0, 15.0)
+	seal.z_index = -1
+	add_child(seal)
+	var segments: Array[PackedVector2Array] = [
+		PackedVector2Array([Vector2(-34, 0), Vector2(34, 0)]),
+		PackedVector2Array([Vector2(0, -34), Vector2(0, 34)]),
+		PackedVector2Array([Vector2(-24, -24), Vector2(24, 24)]),
+		PackedVector2Array([Vector2(-24, 24), Vector2(24, -24)]),
+	]
+	for points in segments:
+		var line := Line2D.new()
+		line.width = 3.0
+		line.default_color = Color(0.38, 0.82, 1.0, 0.72)
+		line.points = points
+		seal.add_child(line)
 
 func _set_facing(dir: float) -> void:
 	if is_zero_approx(dir):
@@ -101,12 +223,16 @@ func _physics_process(delta: float) -> void:
 	_spin_timer = max(_spin_timer - delta, 0.0)
 	_slam_timer = max(_slam_timer - delta, 0.0)
 	_bash_timer = max(_bash_timer - delta, 0.0)
-	_contact_timer = max(_contact_timer - delta, 0.0)
+	_combat_grace_timer = max(_combat_grace_timer - delta, 0.0)
 	if _telegraph != null:
 		_telegraph.hide_warning()
 
 	if not is_on_floor():
 		velocity.y += gravity * delta
+	if _narrative_intro_active:
+		velocity.x = 0.0
+		move_and_slide()
+		return
 
 	# 二阶段：hp < 40% 护盾破碎，进入狂暴
 	if not _phase2 and float(hp) / float(max_hp) < 0.4:
@@ -119,44 +245,63 @@ func _physics_process(delta: float) -> void:
 		State.SPIN_WINDUP:
 			velocity.x = 0.0
 			if _telegraph != null:
-				_telegraph.show_zone(190.0, "旋斩", -2.0)
+				_telegraph.show_zone(190.0, "", -2.0)
 			if _state_timer >= 0.78:
 				spin_area.monitoring = true
+				_attack_hit_done = false
+				_last_attack = "spin"
 				_change_state(State.SPINNING)
 
 		State.SPINNING:
 			velocity.x = 0.0
-			if _state_timer >= 0.7:
+			if _state_timer >= 0.32:
 				spin_area.monitoring = false
 				_spin_timer = spin_cooldown
-				_change_state(State.MARCH)
+				_recovery_duration = 0.65
+				_change_state(State.RECOVERY)
 
 		State.SLAM_WINDUP:
 			velocity.x = 0.0
 			if _telegraph != null:
-				_telegraph.show_zone(250.0, "跳砸", 18.0)
+				_telegraph.show_zone(250.0, "", 18.0)
 			if _state_timer >= 0.68:
+				if is_instance_valid(_player):
+					_set_facing(_player.global_position.x - global_position.x)
+				velocity.x = _facing * slam_air_track_speed * (1.16 if _phase2 else 0.86)
 				velocity.y = -580.0
 				_change_state(State.SLAM_AIR)
 
 		State.SLAM_AIR:
+			if is_instance_valid(_player):
+				var slam_dir: float = signf(_player.global_position.x - global_position.x)
+				if not is_zero_approx(slam_dir):
+					velocity.x = move_toward(
+						velocity.x,
+						slam_dir * slam_air_track_speed * (1.28 if _phase2 else 1.0),
+						slam_air_accel * delta
+					)
 			if _state_timer > 0.1 and is_on_floor():
 				slam_area.monitoring = true
+				_attack_hit_done = false
+				_last_attack = "slam"
 				_change_state(State.SLAM_LAND)
 
 		State.SLAM_LAND:
 			velocity.x = 0.0
-			if _state_timer >= 0.4:
+			if _state_timer >= 0.24:
 				slam_area.monitoring = false
 				_slam_timer = slam_cooldown
-				_change_state(State.MARCH)
+				_recovery_duration = 0.65
+				_change_state(State.RECOVERY)
 
 		State.BASH_WINDUP:
 			velocity.x = 0.0
 			if _telegraph != null:
-				_telegraph.show_forward(_facing, 140.0, "盾击", -8.0)
+				_telegraph.show_forward(_facing, 140.0, "", -8.0)
 			if _state_timer >= 0.52:
 				velocity.x = _facing * shield_bash_speed
+				_attack_hit_done = false
+				_last_attack = "bash"
 				_change_state(State.BASHING)
 
 		State.BASHING:
@@ -164,6 +309,20 @@ func _physics_process(delta: float) -> void:
 			if _state_timer >= 0.34:
 				velocity.x = 0.0
 				_bash_timer = shield_bash_cooldown
+				_recovery_duration = 0.60
+				_change_state(State.RECOVERY)
+
+		State.RECOVERY:
+			if is_instance_valid(_player):
+				var recover_delta_x := _player.global_position.x - global_position.x
+				_set_facing(recover_delta_x)
+				velocity.x = _COMBAT_RULES.get_recovery_velocity(
+					velocity.x, recover_delta_x, _state_timer, _recovery_duration,
+					132.0, march_speed * 0.78, delta
+				)
+			else:
+				velocity.x = move_toward(velocity.x, 0.0, 520.0 * delta)
+			if _state_timer >= _recovery_duration:
 				_change_state(State.MARCH)
 
 		State.STAGGER:
@@ -176,45 +335,60 @@ func _physics_process(delta: float) -> void:
 				_change_state(State.MARCH)
 
 	move_and_slide()
-	_check_contact_damage()
+	var hit_arena_edge := _clamp_to_arena()
+	if hit_arena_edge:
+		if state == State.BASHING:
+			_bash_timer = shield_bash_cooldown
+			_recovery_duration = 0.60
+			_change_state(State.RECOVERY)
+		elif state == State.SLAM_AIR:
+			velocity.x = 0.0
 
-	if velocity.x != 0.0:
-		_set_facing(velocity.x)
 	# 护盾始终朝前
 	if shield_sprite:
-		shield_sprite.visible = not _shield_broken
+		shield_sprite.visible = false if _using_generated_sheet else not _shield_broken
+	_update_visual()
 
 var _phase2_stagger_time: float = 2.0  # 护盾破碎硬直时间
 
-func _do_march(delta: float) -> void:
+func _do_march(_delta: float) -> void:
+	if _combat_grace_timer > 0.0:
+		velocity.x = 0.0
+		return
 	if not is_instance_valid(_player):
 		velocity.x = 0.0
 		return
 
-	var dist := global_position.distance_to(_player.global_position)
 	var dir: float = sign(_player.global_position.x - global_position.x)
+	var x_dist: float = absf(_player.global_position.x - global_position.x)
+	var y_dist: float = absf(_player.global_position.y - global_position.y)
 	_set_facing(dir if not is_zero_approx(dir) else _facing)
 	var spd: float = march_speed * (1.2 if _phase2 else 1.0)
-	velocity.x = dir * spd
+	velocity.x = _COMBAT_RULES.get_spacing_velocity(
+		_player.global_position.x - global_position.x, 98.0, 176.0,
+		spd, spd * 0.68
+	)
 
 	# 碰墙时跳跃避免卡死
 	if is_on_wall() and is_on_floor():
 		velocity.y = -500.0
 
-	# 近战推进
-	march_area.monitoring = dist <= 62.0
-	if _bash_timer <= 0.0 and dist >= 84.0 and dist <= 168.0:
-		_change_state(State.BASH_WINDUP)
+	march_area.monitoring = false
+	var candidates: Array[String] = []
+	if _bash_timer <= 0.0 and x_dist >= 84.0 and x_dist <= 188.0 and y_dist <= 84.0:
+		candidates.append("bash")
+	if _spin_timer <= 0.0 and x_dist <= spin_range and y_dist <= 96.0:
+		candidates.append("spin")
+	if _slam_timer <= 0.0 and x_dist <= slam_range and y_dist <= 130.0:
+		candidates.append("slam")
+	var selected_attack := _COMBAT_RULES.choose_attack(candidates, _last_attack, _attack_cycle)
+	if selected_attack.is_empty():
 		return
-
-	# 旋转攻击
-	if _spin_timer <= 0.0 and dist <= spin_range:
-		_change_state(State.SPIN_WINDUP)
-		return
-
-	# 跳砸
-	if _slam_timer <= 0.0 and dist <= slam_range:
-		_change_state(State.SLAM_WINDUP)
+	_attack_cycle += 1
+	match selected_attack:
+		"bash": _change_state(State.BASH_WINDUP)
+		"spin": _change_state(State.SPIN_WINDUP)
+		"slam": _change_state(State.SLAM_WINDUP)
 
 func _enter_phase2() -> void:
 	_phase2 = true
@@ -222,34 +396,39 @@ func _enter_phase2() -> void:
 	march_speed = 98.0
 	spin_cooldown = 3.8
 	slam_cooldown = 5.4
+	shield_bash_speed = 240.0
+	shield_bash_cooldown = 3.7
+	slam_air_track_speed = 156.0
+	_spin_timer = minf(_spin_timer, 0.65)
+	_slam_timer = minf(_slam_timer, 0.95)
+	_bash_timer = minf(_bash_timer, 0.45)
 	_change_state(State.STAGGER)  # 护盾破碎，先硬直 2 秒
 
-func _get_body_half_extents() -> Vector2:
-	if body_collision != null:
-		if body_collision.shape is RectangleShape2D:
-			return (body_collision.shape as RectangleShape2D).size * 0.5
-		if body_collision.shape is CircleShape2D:
-			var radius: float = (body_collision.shape as CircleShape2D).radius
-			return Vector2(radius, radius)
-	return Vector2(19.0, 28.0)
+func _apply_detect_range() -> void:
+	if detect_collision != null and detect_collision.shape is CircleShape2D:
+		(detect_collision.shape as CircleShape2D).radius = detect_range
 
-func _check_contact_damage() -> void:
-	if _contact_timer > 0.0 or _is_dead or not is_instance_valid(_player):
-		return
-	var extents: Vector2 = _get_body_half_extents()
-	var x_dist: float = absf(_player.global_position.x - global_position.x)
-	var y_dist: float = absf(_player.global_position.y - global_position.y)
-	if x_dist <= extents.x + 16.0 and y_dist <= extents.y + 18.0:
-		_player.take_damage(contact_damage, global_position, "冻结守卫碰撞")
-		_contact_timer = contact_cooldown
+func get_phase_attack_set() -> Array[String]:
+	return ["bash", "spin", "slam"]
+
+func _clamp_to_arena() -> bool:
+	if arena_max_x <= arena_min_x:
+		return false
+	var clamped_x: float = clampf(global_position.x, arena_min_x, arena_max_x)
+	if not is_equal_approx(clamped_x, global_position.x):
+		global_position.x = clamped_x
+		velocity.x = 0.0
+		return true
+	return false
 
 func _hit_player_in_box(forward_range: float, half_height: float, damage: int, source_name: String) -> void:
-	if not is_instance_valid(_player):
+	if _attack_hit_done or not is_instance_valid(_player):
 		return
 	var offset: Vector2 = _player.global_position - global_position
 	if offset.x * _facing < 0.0:
 		return
 	if absf(offset.x) <= forward_range and absf(offset.y) <= half_height:
+		_attack_hit_done = true
 		_player.take_damage(damage, global_position, source_name)
 
 # ── 受击 / 死亡 ─────────────────────────────────────────────
@@ -280,7 +459,7 @@ func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 		tween.tween_property(sprite, "modulate", Color(2, 2, 2), 0.05)
 		tween.tween_property(sprite, "modulate", Color(1, 1, 1), 0.1)
 
-	if _shield_broken or actual == amount:
+	if (_shield_broken or actual == amount) and state not in [State.RECOVERY, State.STAGGER]:
 		var dir: float = sign(global_position.x - (hit_pos.x if hit_pos != Vector2.ZERO else global_position.x - 1.0))
 		velocity.x = dir * 100.0
 		_change_state(State.HURT)
@@ -291,16 +470,17 @@ func _die() -> void:
 	march_area.monitoring = false
 	spin_area.monitoring = false
 	slam_area.monitoring = false
-	_contact_timer = 0.0
 	if _telegraph != null:
 		_telegraph.hide_warning()
 	GameManager.gain_exp(exp_reward)
 	GameManager.drop_gold(150, get_parent(), global_position)
 	GameManager.has_goggles_part = true   # 用于升级雪镜二级
+	GameManager.set_story_flag("boss2_defeated", true)
 	# 进化 #2 → 解锁后空翻（二段跳）+ 提升等级上限脳30
 	GameManager.evolve()
 	_spawn_boss_reward()
 	GameManager.on_enemy_killed()
+	defeated.emit()
 	var tween := create_tween()
 	tween.tween_property(self, "modulate:a", 0.0, 0.8)
 	tween.tween_callback(queue_free)
@@ -326,13 +506,22 @@ func _on_detect_area_body_exited(body: Node) -> void:
 		_player = null
 
 func _on_march_area_body_entered(body: Node) -> void:
-	if body.has_method("take_damage"):
-		body.take_damage(march_damage, global_position, "冻结守卫冲撞")
+	pass
 
 func _on_spin_area_body_entered(body: Node) -> void:
-	if body.has_method("take_damage"):
+	if state == State.SPINNING and not _attack_hit_done and body.has_method("take_damage"):
+		_attack_hit_done = true
 		body.take_damage(spin_damage, global_position, "冻结守卫旋斩")
 
 func _on_slam_area_body_entered(body: Node) -> void:
-	if body.has_method("take_damage"):
+	if state == State.SLAM_LAND and not _attack_hit_done and body.has_method("take_damage"):
+		_attack_hit_done = true
 		body.take_damage(slam_damage, global_position, "冻结守卫跳砸")
+
+func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
+	if _is_dead or state in [State.SLAM_AIR, State.STAGGER]:
+		return
+	march_area.monitoring = false
+	spin_area.monitoring = false
+	slam_area.monitoring = false
+	_change_state(State.STAGGER)

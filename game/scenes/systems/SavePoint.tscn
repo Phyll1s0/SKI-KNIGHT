@@ -14,10 +14,21 @@ collision_mask = 2
 shape = SubResource("Shape_trigger")
 
 [node name="SavedLabel" type="Label" parent="."]
-position = Vector2(-22, -30)
+position = Vector2(-62, -54)
+size = Vector2(124, 24)
+horizontal_alignment = 1
 text = "★ 复活点"
 theme_override_colors/font_color = Color(1.0, 0.9, 0.3, 1.0)
 theme_override_font_sizes/font_size = 12
+visible = false
+
+[node name="PromptLabel" type="Label" parent="."]
+position = Vector2(-90, -82)
+size = Vector2(180, 28)
+horizontal_alignment = 1
+text = "[F] 休息"
+theme_override_colors/font_color = Color(0.82, 0.94, 1.0, 1.0)
+theme_override_font_sizes/font_size = 13
 visible = false
 
 [connection signal="body_entered" from="." to="." method="_on_body_entered"]

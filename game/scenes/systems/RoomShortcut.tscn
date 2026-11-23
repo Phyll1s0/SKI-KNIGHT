@@ -1,0 +1,41 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/RoomShortcut.gd" id="1"]
+
+[sub_resource type="RectangleShape2D" id="Shape_interaction"]
+size = Vector2(170, 130)
+
+[node name="RoomShortcut" type="Area2D"]
+script = ExtResource("1")
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("Shape_interaction")
+
+[node name="SealVisual" type="Node2D" parent="."]
+position = Vector2(0, -18)
+
+[node name="IceSlab" type="Polygon2D" parent="SealVisual"]
+polygon = PackedVector2Array(-34, 34, -28, -42, -6, -60, 28, -44, 34, 34)
+color = Color(0.40, 0.72, 0.92, 0.88)
+
+[node name="SealLineA" type="Line2D" parent="SealVisual"]
+points = PackedVector2Array(-20, 20, -6, -18, 8, -4, 22, -34)
+width = 3.0
+default_color = Color(0.88, 0.98, 1.0, 0.92)
+
+[node name="SealLineB" type="Line2D" parent="SealVisual"]
+points = PackedVector2Array(-24, -30, -4, -10, 18, 18)
+width = 2.0
+default_color = Color(0.72, 0.90, 1.0, 0.88)
+
+[node name="PromptLabel" type="Label" parent="."]
+position = Vector2(-90, -100)
+size = Vector2(180, 28)
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.88, 0.96, 1.0, 1.0)
+theme_override_colors/font_outline_color = Color(0.03, 0.08, 0.13, 0.95)
+theme_override_constants/outline_size = 4
+visible = false

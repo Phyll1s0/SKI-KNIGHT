@@ -26,10 +26,13 @@ KeybindManager="*res://autoload/KeybindManager.gd"
 GameManager="*res://autoload/GameManager.gd"
 EquipmentManager="*res://autoload/EquipmentManager.gd"
 SceneManager="*res://autoload/SceneManager.gd"
+StoryLogManager="*res://autoload/StoryLogManager.gd"
+SnowOathManager="*res://autoload/SnowOathManager.gd"
 SaveSystem="*res://autoload/SaveSystem.gd"
 SkillManager="*res://autoload/SkillManager.gd"
 SoundManager="*res://scenes/systems/SoundManager.tscn"
 NotificationManager="*res://autoload/NotificationManager.gd"
+PlaytestTelemetry="*res://autoload/PlaytestTelemetry.gd"
 
 [display]
 
@@ -85,5 +88,4 @@ brake={
 
 [rendering]
 
-renderer/rendering_method.web="gl_compatibility"
 textures/canvas_textures/default_texture_filter=0

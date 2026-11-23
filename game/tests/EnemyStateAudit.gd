@@ -1,0 +1,469 @@
+extends Node2D
+
+const COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
+
+const ENEMY_SCENES := {
+	"snowman": "res://scenes/enemies/SnowmanSoldier.tscn",
+	"cat": "res://scenes/enemies/IceCat.tscn",
+	"turret": "res://scenes/enemies/IceTurret.tscn",
+	"bear": "res://scenes/enemies/ArmoredIceBear.tscn",
+	"lynx": "res://scenes/enemies/IceLynx.tscn",
+	"guard": "res://scenes/enemies/FrozenGuard.tscn",
+	"giant": "res://scenes/enemies/AvalancheGiant.tscn",
+	"king": "res://scenes/enemies/SnowKing.tscn",
+}
+
+const ENEMY_SOURCES := [
+	"res://scripts/enemies/SnowmanSoldier.gd",
+	"res://scripts/enemies/IceCat.gd",
+	"res://scripts/enemies/IceTurret.gd",
+	"res://scripts/enemies/ArmoredIceBear.gd",
+	"res://scripts/enemies/IceLynx.gd",
+	"res://scripts/enemies/FrozenGuard.gd",
+	"res://scripts/enemies/AvalancheGiant.gd",
+	"res://scripts/enemies/SnowKing.gd",
+]
+
+var _failures: Array[String] = []
+
+
+class MockPlayer:
+	extends CharacterBody2D
+
+	var hit_count := 0
+	var total_damage := 0
+
+	func _ready() -> void:
+		add_to_group("player")
+
+	func take_damage(
+		amount: int,
+		_source_position: Vector2 = Vector2.ZERO,
+		_source_name: String = ""
+	) -> void:
+		hit_count += 1
+		total_damage += amount
+
+	func reset_hits() -> void:
+		hit_count = 0
+		total_damage = 0
+
+
+func _ready() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	var player := MockPlayer.new()
+	add_child(player)
+	player.set_process(false)
+	player.set_physics_process(false)
+
+	_test_source_contracts()
+	var snowman = _test_snowman(player)
+	_test_room_and_safe_node_rules(snowman, player)
+	_test_ice_cat(player)
+	_test_turret(player)
+	_test_armored_bear(player)
+	_test_bosses(player)
+	for child in get_children():
+		child.free()
+	SoundManager._release_all_audio_for_shutdown()
+	await get_tree().process_frame
+
+	if _failures.is_empty():
+		print("ENEMY_STATE_AUDIT_OK")
+		get_tree().quit(0)
+		return
+	for failure in _failures:
+		push_error("ENEMY_STATE_AUDIT: %s" % failure)
+	get_tree().quit(1)
+
+
+func _test_source_contracts() -> void:
+	var text_telegraph := RegEx.new()
+	text_telegraph.compile("show_(forward|zone)\\([^\\n]*,\\s*\"[^\"]+\"")
+	for path in ENEMY_SOURCES:
+		var source := FileAccess.get_file_as_string(path)
+		_expect(not source.is_empty(), "%s source is readable" % path)
+		_expect(not source.contains("_check_contact_damage"), "%s has no contact-damage polling" % path)
+		_expect(not source.contains("contact_damage"), "%s has no contact-damage stat" % path)
+		_expect(text_telegraph.search(source) == null, "%s telegraphs contain no attack text" % path)
+		_expect(source.contains("EnemyAnimationTimeline.gd"), "%s uses the shared attack animation timeline" % path)
+		if path in ENEMY_SOURCES.slice(4):
+			_expect(source.contains("choose_attack"), "%s rotates available boss attacks" % path)
+			_expect(source.contains("get_spacing_velocity"), "%s maintains a preferred combat distance" % path)
+	var snowman_source := FileAccess.get_file_as_string(ENEMY_SOURCES[0])
+	_expect(
+		snowman_source.contains('ends_with("/TestMap.tscn")')
+			and snowman_source.contains("allow_slide_step = false"),
+		"the tutorial map disables the snowman slide step"
+	)
+
+
+func _test_snowman(player: MockPlayer):
+	var snowman = _spawn_enemy("snowman", Vector2.ZERO)
+	if snowman == null:
+		return null
+	var states := _states(snowman)
+	player.global_position = Vector2(32.0, 0.0)
+	snowman._player = player
+	_expect_close(snowman.slash_windup, 0.28, "snowman slash windup")
+	_expect_close(snowman.slash_active, 0.12, "snowman slash active")
+	_expect_close(snowman.slash_recovery, 0.42, "snowman slash recovery")
+
+	player.reset_hits()
+	snowman._start_attack()
+	_expect(snowman.state == states.ATTACK_WINDUP, "snowman enters slash windup")
+	_expect(not snowman.attack_area.monitoring and player.hit_count == 0, "snowman windup has no damage")
+	snowman._do_attack_windup(0.0)
+	_expect(snowman.sprite.frame == 0, "snowman windup begins from the locomotion anchor")
+	snowman._attack_action_timer = snowman.slash_windup * 0.1
+	snowman._do_attack_windup(0.0)
+	_expect(snowman.sprite.frame == 3, "snowman windup advances into the held sword pose")
+	snowman._attack_action_timer = snowman.slash_windup
+	snowman._do_attack_windup(snowman.slash_windup + 0.01)
+	_expect(snowman.state == states.ATTACK_ACTIVE and snowman.attack_area.monitoring, "snowman opens the active frame")
+	snowman._attack_action_timer = snowman.slash_active * 0.25
+	snowman._do_attack_active(0.0)
+	_expect(snowman.sprite.frame == 4, "snowman active phase reaches the slash follow-through frame")
+	snowman._try_apply_slash_hit()
+	snowman._try_apply_slash_hit()
+	_expect(player.hit_count == 1, "snowman slash can hit only once")
+	snowman._do_attack_active(snowman.slash_active + 0.01)
+	_expect(snowman.state == states.ATTACK_RECOVERY and not snowman.attack_area.monitoring, "snowman closes damage before recovery")
+	var hp_before: int = snowman.hp
+	snowman.take_damage(1)
+	_expect(snowman.hp == hp_before - 1 and snowman.state == states.ATTACK_RECOVERY, "snowman recovery remains punishable")
+
+	snowman.allow_slide_step = true
+	snowman._start_slide_step()
+	_expect(snowman.state == states.SLIDE_WINDUP and not snowman.attack_area.monitoring, "snowman slide windup is harmless")
+	snowman._do_slide_windup(snowman.slide_windup + 0.01)
+	_expect(snowman.state == states.SLIDE_MOVE and not snowman.attack_area.monitoring, "snowman slide movement is harmless")
+	snowman._do_slide_move(snowman.slide_duration + 0.01)
+	_expect(snowman.state == states.SLIDE_RECOVERY and not snowman.attack_area.monitoring, "snowman slide ends in recovery")
+
+	snowman.state = states.CHASE
+	snowman._chase_elapsed = 2.19
+	snowman._attack_timer = 1.0
+	snowman._slide_cooldown = 1.0
+	player.global_position = snowman.global_position + Vector2(180.0, 90.0)
+	snowman._do_chase(0.02)
+	_expect(snowman.state == states.OBSERVE and snowman._attack_action_timer >= 0.35, "snowman pauses after 2.2 seconds of chase")
+	return snowman
+
+
+func _test_room_and_safe_node_rules(snowman, player: MockPlayer) -> void:
+	if snowman == null:
+		return
+	var old_room_id: String = GameManager.current_room_id
+	var room_a := MapRoom.new()
+	room_a.room_id = "audit_room_a"
+	room_a.room_rect = Rect2(-120.0, -100.0, 240.0, 200.0)
+	add_child(room_a)
+	var room_b := MapRoom.new()
+	room_b.room_id = "audit_room_b"
+	room_b.room_rect = Rect2(120.0, -100.0, 240.0, 200.0)
+	add_child(room_b)
+
+	snowman.global_position = Vector2.ZERO
+	snowman.set_meta("combat_spawn_position", Vector2.ZERO)
+	if snowman.has_meta("combat_spawn_room_id"):
+		snowman.remove_meta("combat_spawn_room_id")
+	player.global_position = Vector2(60.0, 0.0)
+	GameManager.current_room_id = "audit_room_a"
+	_expect(COMBAT_RULES.can_chase(snowman, player, snowman.patrol_range), "enemy can chase inside its spawn room")
+	GameManager.current_room_id = "audit_room_b"
+	_expect(not COMBAT_RULES.can_chase(snowman, player, snowman.patrol_range), "enemy cannot chase across a MapRoom boundary")
+	GameManager.current_room_id = "audit_room_a"
+	snowman.global_position.x = snowman.patrol_range * 1.26
+	_expect(not COMBAT_RULES.can_chase(snowman, player, snowman.patrol_range), "enemy leashes at 1.25 patrol ranges")
+	snowman.global_position = Vector2.ZERO
+
+	var safe_node := Node2D.new()
+	add_child(safe_node)
+	safe_node.add_to_group("savepoint")
+	safe_node.global_position = player.global_position
+	_expect(not COMBAT_RULES.can_chase(snowman, player, snowman.patrol_range), "enemy does not chase into a rest-node safety radius")
+	safe_node.remove_from_group("savepoint")
+	safe_node.free()
+	room_a.free()
+	room_b.free()
+	GameManager.current_room_id = old_room_id
+
+
+func _test_ice_cat(player: MockPlayer) -> void:
+	var cat = _spawn_enemy("cat", Vector2(500.0, 0.0))
+	if cat == null:
+		return
+	var states := _states(cat)
+	cat._player = player
+	player.global_position = cat.global_position + Vector2(120.0, 0.0)
+	_expect_close(cat.pounce_windup, 0.42, "ice cat pounce windup")
+	_expect_close(cat.pounce_active, 0.24, "ice cat pounce active")
+	_expect_close(cat.pounce_recovery, 0.55, "ice cat pounce recovery")
+	_expect_close(cat.melee_windup, 0.22, "ice cat melee windup")
+	_expect_close(cat.melee_active, 0.12, "ice cat melee active")
+	_expect_close(cat.melee_recovery, 0.38, "ice cat melee recovery")
+	cat._change_state(states.MELEE_WINDUP)
+	cat._state_timer = 0.0
+	cat._update_visual(0.0)
+	_expect(cat.sprite.frame == 0, "ice cat melee starts from its grounded pose")
+	cat._state_timer = cat.melee_windup * 0.9
+	cat._update_visual(0.0)
+	_expect(cat.sprite.frame == 2, "ice cat melee reaches the crouched anticipation pose")
+	cat._change_state(states.MELEE)
+	cat._state_timer = cat.melee_active * 0.9
+	cat._update_visual(0.0)
+	_expect(cat.sprite.frame == 4, "ice cat melee uses its dedicated strike frame")
+	cat._change_state(states.CHASE)
+
+	cat._locked_attack_dir = 1.0
+	cat._change_state(states.POUNCE_WINDUP)
+	cat._state_timer = cat.pounce_windup
+	player.reset_hits()
+	cat._physics_process(0.01)
+	_expect(cat.state == states.POUNCE_AIR and cat.pounce_area.monitoring, "ice cat pounce starts after its windup")
+	var locked_velocity: float = cat.velocity.x
+	player.global_position = cat.global_position - Vector2(120.0, 0.0)
+	cat._physics_process(0.10)
+	_expect(locked_velocity > 0.0 and cat.velocity.x > 0.0, "ice cat keeps its takeoff direction")
+	cat._physics_process(0.15)
+	_expect(not cat.pounce_area.monitoring, "ice cat closes pounce damage after 0.24 seconds")
+
+	cat._change_state(states.POUNCE_AIR)
+	cat._state_timer = 0.10
+	cat._attack_hit_done = false
+	player.global_position = cat.global_position + Vector2(20.0, 0.0)
+	player.reset_hits()
+	cat._on_pounce_area_body_entered(player)
+	cat._on_pounce_area_body_entered(player)
+	_expect(player.hit_count == 1, "ice cat pounce can hit only once")
+	cat._change_state(states.RECOVER)
+	cat.pounce_area.monitoring = false
+	var hp_before: int = cat.hp
+	cat.take_damage(1)
+	_expect(cat.hp == hp_before - 1 and cat.state == states.RECOVER, "ice cat recovery remains punishable")
+
+
+func _test_turret(player: MockPlayer) -> void:
+	var turret = _spawn_enemy("turret", Vector2(1000.0, 0.0))
+	if turret == null:
+		return
+	var states := _states(turret)
+	turret.require_clear_shot = false
+	turret._player = player
+	player.global_position = turret.global_position + Vector2(120.0, 0.0)
+	_expect_close(turret.CHARGE_DURATION, 0.65, "turret charge duration")
+	_expect_close(turret.AIM_LOCK_DURATION, 0.25, "turret aim-lock duration")
+	_expect_close(turret.FIRE_DURATION, 0.18, "turret fire active duration")
+	_expect_close(turret.RECOVERY_DURATION, 1.20, "turret recovery duration")
+
+	turret._start_charge()
+	_expect(turret.state == states.CHARGE_TRACK, "turret enters tracking charge")
+	turret._process(0.41)
+	_expect(turret.state == states.CHARGE_LOCKED, "turret locks aim for the final 0.25 seconds")
+	var locked_direction: Vector2 = turret._locked_aim_direction
+	player.global_position = turret.global_position - Vector2(120.0, 0.0)
+	turret._process(0.20)
+	_expect(turret._locked_aim_direction.is_equal_approx(locked_direction), "turret aim stays locked before firing")
+	var child_count_before := get_child_count()
+	turret._process(0.06)
+	_expect(turret.state == states.FIRE_ACTIVE and get_child_count() == child_count_before + 1, "turret fires once after the aim lock")
+	turret._process(0.19)
+	_expect(turret.state == states.RECOVERY, "turret enters recovery after firing")
+	turret._process(1.21)
+	_expect(turret.state == states.IDLE, "turret completes its 1.20-second recovery")
+	_expect(not turret.has_method("_check_contact_damage"), "turret has no contact damage method")
+
+
+func _test_armored_bear(player: MockPlayer) -> void:
+	var bear = _spawn_enemy("bear", Vector2(1500.0, 0.0))
+	if bear == null:
+		return
+	var states := _states(bear)
+	bear._player = player
+	player.global_position = bear.global_position + Vector2(160.0, 0.0)
+	_expect_close(bear.charge_windup, 0.65, "armored bear charge windup")
+	_expect_close(bear.charge_max_duration, 1.10, "armored bear maximum charge duration")
+	_expect_close(bear.charge_recovery, 0.55, "armored bear charge recovery")
+	_expect_close(bear.wall_stagger, 0.90, "armored bear wall stagger")
+	_expect_close(bear.swipe_windup, 0.35, "armored bear swipe windup")
+	_expect_close(bear.swipe_active, 0.16, "armored bear swipe active")
+	_expect_close(bear.swipe_recovery, 0.55, "armored bear swipe recovery")
+
+	bear._change_state(states.CHARGE_WINDUP)
+	bear._state_timer = bear.charge_windup
+	_expect(not bear.charge_area.monitoring, "armored bear charge windup is harmless")
+	bear._physics_process(0.01)
+	_expect(bear.state == states.CHARGING and bear.charge_area.monitoring, "armored bear enables damage only while charging")
+	bear._state_timer = bear.charge_max_duration
+	bear._physics_process(0.01)
+	_expect(bear.state == states.CHARGE_STOP and not bear.charge_area.monitoring, "armored bear charge ends in recovery")
+
+	bear._change_state(states.SWIPE_WINDUP)
+	bear._state_timer = bear.swipe_windup
+	bear._physics_process(0.01)
+	_expect(bear.state == states.SWIPE and bear.attack_area.monitoring, "armored bear opens its swipe active frame")
+	player.global_position = bear.global_position + Vector2(24.0, 0.0)
+	player.reset_hits()
+	bear._on_attack_area_body_entered(player)
+	bear._on_attack_area_body_entered(player)
+	_expect(player.hit_count == 1, "armored bear swipe can hit only once")
+	bear._state_timer = bear.swipe_active
+	bear._physics_process(0.01)
+	_expect(bear.state == states.SWIPE_RECOVERY and not bear.attack_area.monitoring, "armored bear closes damage before recovery")
+	var hp_before: int = bear.hp
+	bear.take_damage(1)
+	_expect(bear.hp == hp_before - 1 and bear.state == states.SWIPE_RECOVERY, "armored bear recovery remains punishable")
+
+
+func _test_bosses(player: MockPlayer) -> void:
+	_test_ice_lynx_boss(player)
+	_test_frozen_guard_boss(player)
+	_test_avalanche_giant_boss(player)
+	_test_snow_king_boss(player)
+
+
+func _test_ice_lynx_boss(player: MockPlayer) -> void:
+	var boss = _spawn_enemy("lynx", Vector2(2100.0, 0.0))
+	if boss == null:
+		return
+	var states := _states(boss)
+	boss._player = player
+	player.global_position = boss.global_position + Vector2(24.0, 0.0)
+	_expect(boss.get_phase_attack_set().size() <= 3, "ice lynx phase has no more than three base attacks")
+	_expect(not boss.attack_area.monitoring and not boss.pounce_area.monitoring, "ice lynx starts with damage areas disabled")
+	player.global_position = boss.global_position + Vector2(95.0, 0.0)
+	boss._combat_grace_timer = 0.0
+	boss._change_state(states.APPROACH)
+	boss._physics_process(0.016)
+	_expect(boss.velocity.x > 0.0, "first-phase lynx advances in the former dead band")
+	boss._finish_pounce()
+	_expect(boss.state == states.RECOVER and boss._recovery_duration >= 1.0, "first pounce offers a full second to punish")
+	player.global_position = boss.global_position + Vector2(24.0, 0.0)
+	boss._change_state(states.MELEE)
+	boss._attack_hit_done = false
+	player.reset_hits()
+	boss._on_attack_area_body_entered(player)
+	boss._on_attack_area_body_entered(player)
+	_expect(player.hit_count == 1, "ice lynx active frame can hit only once")
+	boss._recovery_duration = 0.55
+	boss._change_state(states.RECOVER)
+	var hp_before: int = boss.hp
+	boss.take_damage(1)
+	_expect(boss.hp == hp_before - 1 and boss.state == states.RECOVER, "ice lynx recovery remains punishable")
+	boss._enter_phase2()
+	_expect(boss.state == states.RECOVER and boss._combat_grace_timer >= 1.0, "ice lynx phase change grants one safe second")
+	_expect(not boss.has_method("_check_contact_damage"), "ice lynx has no contact damage method")
+
+
+func _test_frozen_guard_boss(player: MockPlayer) -> void:
+	var boss = _spawn_enemy("guard", Vector2(2600.0, 0.0))
+	if boss == null:
+		return
+	var states := _states(boss)
+	boss._player = player
+	player.global_position = boss.global_position + Vector2(24.0, 0.0)
+	_expect(boss.get_phase_attack_set().size() <= 3, "frozen guard phase has no more than three base attacks")
+	_expect(not boss.march_area.monitoring and not boss.spin_area.monitoring and not boss.slam_area.monitoring, "frozen guard starts with damage areas disabled")
+	boss._change_state(states.SPINNING)
+	boss._attack_hit_done = false
+	player.reset_hits()
+	boss._on_spin_area_body_entered(player)
+	boss._on_spin_area_body_entered(player)
+	_expect(player.hit_count == 1, "frozen guard active frame can hit only once")
+	boss._change_state(states.RECOVERY)
+	var hp_before: int = boss.hp
+	boss.take_damage(1)
+	_expect(boss.hp == hp_before - 1 and boss.state == states.RECOVERY, "frozen guard recovery remains punishable")
+	boss.arena_min_x = 2500.0
+	boss.arena_max_x = 2700.0
+	boss.global_position.x = 2708.0
+	boss._change_state(states.BASHING)
+	boss._physics_process(0.01)
+	_expect(boss.state == states.RECOVERY, "frozen guard enters recovery after bashing into an arena edge")
+	boss._enter_phase2()
+	_expect(boss.state == states.STAGGER and boss._phase2_stagger_time >= 2.0, "frozen guard phase change grants a two-second break window")
+	_expect(not boss.has_method("_check_contact_damage"), "frozen guard has no contact damage method")
+
+
+func _test_avalanche_giant_boss(player: MockPlayer) -> void:
+	var boss = _spawn_enemy("giant", Vector2(3200.0, 0.0))
+	if boss == null:
+		return
+	var states := _states(boss)
+	boss._player = player
+	player.global_position = boss.global_position + Vector2(36.0, 0.0)
+	_expect(boss.get_phase_attack_set().size() <= 3, "avalanche giant phase has no more than three base attacks")
+	_expect(not boss.punch_area.monitoring and not boss.slam_area.monitoring and not boss.avalanche_area.monitoring, "avalanche giant starts with damage areas disabled")
+	boss._change_state(states.PUNCH)
+	boss._attack_hit_done = false
+	player.reset_hits()
+	boss._on_punch_area_body_entered(player)
+	boss._on_punch_area_body_entered(player)
+	_expect(player.hit_count == 1, "avalanche giant active frame can hit only once")
+	boss._change_state(states.RECOVERY)
+	var hp_before: int = boss.hp
+	boss.take_damage(1)
+	_expect(boss.hp == hp_before - 1 and boss.state == states.RECOVERY, "avalanche giant recovery remains punishable")
+	boss._enter_phase2()
+	_expect(boss.state == states.ENRAGE and boss.get_phase_skill() == "enrage", "avalanche giant phase skill starts with a safe enrage pose")
+	_expect(boss.get_phase_attack_set().size() <= 3, "avalanche giant phase two keeps three base attacks")
+	_expect(not boss.has_method("_check_contact_damage"), "avalanche giant has no contact damage method")
+
+
+func _test_snow_king_boss(player: MockPlayer) -> void:
+	var boss = _spawn_enemy("king", Vector2(3900.0, 0.0))
+	if boss == null:
+		return
+	var states := _states(boss)
+	boss._player = player
+	player.global_position = boss.global_position + Vector2(36.0, 0.0)
+	_expect(boss.get_phase_attack_set().size() <= 3, "snow king phase has no more than three base attacks")
+	_expect(not boss.charge_area.monitoring and not boss.slam_area.monitoring and not boss.wind_area.monitoring, "snow king starts with damage areas disabled")
+	boss._change_state(states.CHARGING)
+	boss._state_timer = 0.10
+	boss._attack_hit_done = false
+	player.reset_hits()
+	boss._on_charge_area_body_entered(player)
+	boss._on_charge_area_body_entered(player)
+	_expect(player.hit_count == 1, "snow king active frame can hit only once")
+	boss._change_state(states.RECOVERY)
+	var hp_before: int = boss.hp
+	boss.take_damage(1)
+	_expect(boss.hp == hp_before - 1 and boss.state == states.RECOVERY, "snow king recovery remains punishable")
+	boss.hp = int(round(float(boss.max_hp) * 0.5))
+	boss._physics_process(0.01)
+	_expect(boss.state == states.PHASE2_RAGE and boss._phase2, "snow king phase change grants a 1.5-second safe pose")
+	_expect(not boss.charge_area.monitoring and not boss.slam_area.monitoring and not boss.wind_area.monitoring, "snow king phase change disables all damage areas")
+	_expect(boss.get_phase_attack_set().size() <= 3 and boss.get_phase_skill() == "wind", "snow king phase two has three base attacks and one phase skill")
+	_expect(not boss.has_method("_check_contact_damage"), "snow king has no contact damage method")
+
+
+func _spawn_enemy(key: String, spawn_position: Vector2):
+	var scene := load(String(ENEMY_SCENES.get(key, ""))) as PackedScene
+	if scene == null:
+		_expect(false, "%s enemy scene loads" % key)
+		return null
+	var instance = scene.instantiate()
+	instance.position = spawn_position
+	add_child(instance)
+	instance.set_process(false)
+	instance.set_physics_process(false)
+	return instance
+
+
+func _states(instance) -> Dictionary:
+	var constants: Dictionary = instance.get_script().get_script_constant_map()
+	return constants.get("State", {})
+
+
+func _expect(condition: bool, label: String) -> void:
+	if not condition:
+		_failures.append(label)
+
+
+func _expect_close(actual: float, expected: float, label: String) -> void:
+	_expect(is_equal_approx(actual, expected), "%s expected %.2f, got %.2f" % [label, expected, actual])

@@ -1,16 +1,19 @@
 extends CharacterBody2D
 
+signal attack_performed(world_position: Vector2, snowflow_ratio: float)
+
 # ── Stats ──────────────────────────────────────────────────
 @export var max_hp: int = 100
 var hp: int = max_hp
 
 # ── Movement ───────────────────────────────────────────────
-@export var walk_speed: float = 190.0      # 仅用于空中横向控制上限
-@export var ski_accel: float = 500.0       # 地面加速度
-@export var ski_friction: float = 220.0    # 平地滑行减速度（冰雪摩擦）
-@export var air_friction: float = 70.0
-@export var basic_brake_friction: float = 700.0
-@export var max_ski_speed: float = 620.0
+@export var walk_speed: float = 210.0      # 仅用于空中横向控制下限
+@export var ski_accel: float = 720.0       # 地面加速度
+@export var ski_friction: float = 260.0    # 平地滑行减速度（冰雪摩擦）
+@export var air_friction: float = 340.0
+@export var basic_brake_friction: float = 1000.0
+@export var turn_assist_accel: float = 980.0
+@export var max_ski_speed: float = 580.0
 @export var jump_force: float = -540.0
 @export var gravity: float = 980.0
 @export var fall_damage_height_threshold: float = 300.0
@@ -18,6 +21,31 @@ var hp: int = max_hp
 @export var fall_damage_base: int = 10
 const _FALL_DAMAGE_MULTIPLIER: float = 0.5
 const _ICE_SURFACE_FRICTION_THRESHOLD: float = 60.0
+const _BASE_SPRITE_SCALE := Vector2(0.43, 0.43)
+const _BASE_SPRITE_POSITION := Vector2(0.0, -4.0)
+const _VISUAL_ROTATION_LERP: float = 0.18
+const _VISUAL_SCALE_LERP: float = 0.22
+const _VISUAL_OFFSET_LERP: float = 0.20
+const _LANDING_SQUASH_DURATION: float = 0.16
+const _JUMP_STRETCH_DURATION: float = 0.18
+const _ATTACK_POSE_DURATION: float = 0.18
+const _GENERATED_HEROINE_SHEET_PATH := "res://assets/generated/animation/player_heroine_timeline_12x256.png"
+const _GENERATED_HEROINE_BLONDE_SHEET_PATH := "res://assets/generated/animation/player_heroine_blonde_timeline_12x256.png"
+const _GENERATED_HEROINE_FRAME_COUNT: int = 12
+const _BLONDE_SKIN_UNLOCK_FLAG := "heroine_blonde_skin_unlocked"
+const _BLONDE_SKIN_EQUIPPED_FLAG := "heroine_blonde_skin_equipped"
+const _SNOW_SPRAY_MIN_SPEED: float = 120.0
+const _SNOWFLOW_TIER_ONE_RATIO: float = 0.60
+const _SNOWFLOW_TIER_TWO_RATIO: float = 0.85
+const _SNOWFLOW_TIER_ONE_DAMAGE_MULT: float = 1.15
+const _SNOWFLOW_TIER_TWO_DAMAGE_MULT: float = 1.30
+const _BASE_MAX_SKI_SPEED: float = 580.0
+const _COYOTE_TIME: float = 0.13
+const _JUMP_BUFFER_TIME: float = 0.15
+const _ATTACK_BUFFER_TIME: float = 0.18
+const _JUMP_RELEASE_MULTIPLIER: float = 0.52
+const _HURT_CONTROL_ASSIST_TIME: float = 0.34
+const _HURT_CONTROL_ASSIST_MULTIPLIER: float = 1.75
 
 # ── Attack ─────────────────────────────────────────────────
 @export var attack_damage: int = 20
@@ -27,6 +55,7 @@ const _ICE_SURFACE_FRICTION_THRESHOLD: float = 60.0
 
 var _attack_timer: float = 0.0
 var _is_attacking: bool = false
+var _attack_buffer_timer: float = 0.0
 
 # ── Ice Blade skill ────────────────────────────────────────
 @export var ice_blade_damage: int = 20
@@ -35,16 +64,21 @@ var _skill_timer: float = 0.0
 const ICE_BLADE_SCENE := preload("res://scenes/player/IceBlade.tscn")
 const _ATTACK_TRAIL := preload("res://scenes/effects/AttackTrail.tscn")
 const _EQUIPMENT_PICKUP_SCENE := preload("res://scenes/systems/EquipmentPickup.tscn")
+const _HIT_EFFECT := preload("res://scenes/effects/HitEffect.tscn")
+const _SKI_SPRAY_TEXTURE := preload("res://assets/generated/effects/ski_spray_effect.png")
+const _BRAKE_SPRAY_TEXTURE := preload("res://assets/generated/effects/brake_spray_effect.png")
+const _LANDING_PUFF_TEXTURE := preload("res://assets/generated/effects/landing_puff_effect.png")
 
 # ── Hit / invincibility ────────────────────────────────────
-@export var invincible_duration: float = 1.2
-@export var knockback_force: float = 140.0
-@export var knockback_vertical_force: float = -145.0
-@export var collision_knockback_multiplier: float = 0.45
-@export var collision_knockback_vertical_force: float = -80.0
+@export var invincible_duration: float = 1.45
+@export var knockback_force: float = 80.0
+@export var knockback_vertical_force: float = -58.0
+@export var collision_knockback_multiplier: float = 0.18
+@export var collision_knockback_vertical_force: float = -24.0
 @export var log_damage_sources: bool = true
 var _invincible_timer: float = 0.0
 var _is_dead: bool = false
+var _last_damage_source: String = "未知伤害"
 var _respawn_grace: bool = false  # 复活无敌期间不播 hurt 动画
 
 # ── State ──────────────────────────────────────────────────
@@ -61,6 +95,21 @@ var _carving_dash_dir: float = 1.0
 var _airborne_peak_y: float = 0.0
 var _last_grounded_y: float = 0.0
 var _on_ice_surface: bool = false  # 是否在冰面上（通过 IceSurface Area2D 设置）
+var _landing_squash_timer: float = 0.0
+var _jump_stretch_timer: float = 0.0
+var _attack_visual_timer: float = 0.0
+var _snow_spray_timer: float = 0.0
+var _current_anim_name: String = ""
+var _anim_frame_cursor: int = 0
+var _anim_frame_timer: float = 0.0
+var _coyote_timer: float = 0.0
+var _jump_buffer_timer: float = 0.0
+var _hurt_control_timer: float = 0.0
+var _melee_chain_timer: float = 0.0
+var _melee_chain_count: int = 0
+var _oath_detection_timer: float = 0.0
+var _oath_target_nearby := false
+var _oath_detection_ring: Line2D = null
 
 # 冲撞速度阈值：超过此速度时攻击会触发冲撞伤害加成
 @export var collision_speed_threshold: float = 350.0
@@ -76,6 +125,7 @@ var anim: AnimationPlayer = null   # 等美术资源就绪后接入
 
 func _ready() -> void:
 	add_to_group("player")
+	_apply_generated_heroine_sheet()
 	attack_area.monitoring = false
 	# 场景加载时清除死亡重试状态（死亡后场景重载，旧实例的 await 不会继续执行）
 	GameManager.clear_death_retry_state()
@@ -83,6 +133,9 @@ func _ready() -> void:
 	# 从 GameManager 同步 HP，确保跨地图 HP 保留
 	_on_game_hp_changed(GameManager.player_hp, GameManager.player_max_hp)
 	anim = get_node_or_null("AnimationPlayer")
+	_configure_generated_animation_player()
+	if not GameManager.story_flag_changed.is_connected(_on_story_flag_changed):
+		GameManager.story_flag_changed.connect(_on_story_flag_changed)
 	EquipmentManager.equipment_changed.connect(_on_equipment_changed)
 	_apply_equipment_stats()
 	# 玩家在 layer 2，不与敌人体 (layer 3) 发生物理碰撞
@@ -94,7 +147,29 @@ func _ready() -> void:
 	_last_safe_position = global_position
 	_airborne_peak_y = global_position.y
 	_last_grounded_y = global_position.y
+	_ensure_oath_detection_ring()
 	print("[Player] _ready OK pos=", global_position)
+
+func _apply_generated_heroine_sheet() -> void:
+	if sprite == null:
+		return
+	var use_blonde := GameManager.has_story_flag(_BLONDE_SKIN_UNLOCK_FLAG) \
+		and GameManager.has_story_flag(_BLONDE_SKIN_EQUIPPED_FLAG)
+	var texture_path := _GENERATED_HEROINE_BLONDE_SHEET_PATH if use_blonde else _GENERATED_HEROINE_SHEET_PATH
+	var texture := load(texture_path) as Texture2D
+	if texture == null:
+		return
+	sprite.texture = texture
+	sprite.hframes = _GENERATED_HEROINE_FRAME_COUNT
+	sprite.vframes = 1
+	sprite.frame = 0
+
+func refresh_cosmetic_skin() -> void:
+	_apply_generated_heroine_sheet()
+
+func _on_story_flag_changed(flag_name: String, _value: bool) -> void:
+	if flag_name == _BLONDE_SKIN_UNLOCK_FLAG or flag_name == _BLONDE_SKIN_EQUIPPED_FLAG:
+		refresh_cosmetic_skin()
 
 func _on_game_hp_changed(current: int, maximum: int) -> void:
 	max_hp = maximum
@@ -107,7 +182,7 @@ func _on_equipment_changed(_slot: int, _level: int) -> void:
 
 func _apply_equipment_stats() -> void:
 	# 雪板升级：最高速度加成；叠加平行式滑雪技能
-	max_ski_speed = 600.0 + EquipmentManager.max_speed_bonus() + SkillManager.parallel_speed_bonus()
+	max_ski_speed = _BASE_MAX_SKI_SPEED + EquipmentManager.max_speed_bonus() + SkillManager.parallel_speed_bonus()
 	# 攻击框位置随雪镜距离加成更新（在攻击时动态取）
 	_update_attack_hitbox()
 
@@ -126,7 +201,21 @@ func _update_attack_hitbox() -> void:
 
 func _get_attack_damage_value() -> int:
 	var speed_bonus: int = int(abs(velocity.x) / 50.0)
-	return int(round(float(attack_damage + speed_bonus) * (1.0 + EquipmentManager.attack_damage_bonus())))
+	var equipment_mult: float = 1.0 + EquipmentManager.attack_damage_bonus()
+	var snowflow_mult := get_snowflow_damage_multiplier()
+	var oath_mult := SnowOathManager.get_snowflow_melee_multiplier() if snowflow_mult > 1.0 else 1.0
+	return int(round(float(attack_damage + speed_bonus) * equipment_mult * snowflow_mult * oath_mult))
+
+func get_snowflow_ratio() -> float:
+	return clampf(absf(velocity.x) / maxf(max_ski_speed, 1.0), 0.0, 1.0)
+
+func get_snowflow_damage_multiplier() -> float:
+	var ratio := get_snowflow_ratio()
+	if ratio >= SnowOathManager.get_snowflow_tier_two_ratio():
+		return _SNOWFLOW_TIER_TWO_DAMAGE_MULT
+	if ratio >= SnowOathManager.get_snowflow_tier_one_ratio():
+		return _SNOWFLOW_TIER_ONE_DAMAGE_MULT
+	return 1.0
 
 func _get_ice_blade_damage_value() -> int:
 	return int(round(float(ice_blade_damage) * (1.0 + EquipmentManager.attack_damage_bonus())))
@@ -135,13 +224,27 @@ func _physics_process(delta: float) -> void:
 	if _is_dead:
 		return
 	var was_on_floor: bool = is_on_floor()
-	# 掉坑死亡：y > 1100则立即死亡
-	if global_position.y > 1100:
+	_update_action_buffers(delta, was_on_floor)
+	if Input.is_action_just_pressed("brake") and was_on_floor and absf(velocity.x) > 40.0:
+		SoundManager.play_brake_snow()
+	# 掉坑死亡线由地图控制；有深层路线的地图会把它放到更低处。
+	var pit_death_y := _get_current_pit_death_y()
+	if pit_death_y > 0.0 and global_position.y > pit_death_y:
+		if _try_oath_fall_rescue():
+			return
 		die(true)
 		return
 	_attack_timer = max(_attack_timer - delta, 0.0)
 	_carving_dash_timer = max(_carving_dash_timer - delta, 0.0)
 	_carving_dash_cooldown_timer = max(_carving_dash_cooldown_timer - delta, 0.0)
+	_landing_squash_timer = maxf(_landing_squash_timer - delta, 0.0)
+	_jump_stretch_timer = maxf(_jump_stretch_timer - delta, 0.0)
+	_attack_visual_timer = maxf(_attack_visual_timer - delta, 0.0)
+	_snow_spray_timer = maxf(_snow_spray_timer - delta, 0.0)
+	_hurt_control_timer = maxf(_hurt_control_timer - delta, 0.0)
+	_melee_chain_timer = maxf(_melee_chain_timer - delta, 0.0)
+	if _melee_chain_timer <= 0.0:
+		_melee_chain_count = 0
 	var _prev_inv := _invincible_timer
 	_invincible_timer = max(_invincible_timer - delta, 0.0)
 	if _prev_inv > 0.0 and _invincible_timer == 0.0:
@@ -162,7 +265,9 @@ func _physics_process(delta: float) -> void:
 		_last_safe_position = global_position
 	_handle_body_collision()   # 头盔撞击伤害
 	_update_slope_info()
-	_update_sprite()
+	_update_environment_feedback(on_floor_now)
+	_update_oath_detection_pulse(delta)
+	_update_sprite(delta)
 	# 每60帧打印一次调试信息（约1秒）
 	_debug_frame += 1
 	if _debug_frame % 60 == 0:
@@ -170,10 +275,33 @@ func _physics_process(delta: float) -> void:
 		print("[P] vx=", int(velocity.x), " floor=", is_on_floor(),
 			" fn.x=", snapped(fn.x, 0.01), " slope=", absf(fn.x) > 0.08)
 
+func _update_action_buffers(delta: float, was_on_floor: bool) -> void:
+	if was_on_floor:
+		_coyote_timer = _COYOTE_TIME
+	else:
+		_coyote_timer = maxf(_coyote_timer - delta, 0.0)
+	if Input.is_action_just_pressed("jump"):
+		_jump_buffer_timer = _JUMP_BUFFER_TIME
+	else:
+		_jump_buffer_timer = maxf(_jump_buffer_timer - delta, 0.0)
+	if Input.is_action_just_pressed("attack"):
+		_attack_buffer_timer = _ATTACK_BUFFER_TIME
+	else:
+		_attack_buffer_timer = maxf(_attack_buffer_timer - delta, 0.0)
+
 # ── Gravity ────────────────────────────────────────────────
 func _apply_gravity(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y += gravity * delta
+
+func _get_current_pit_death_y() -> float:
+	var current_scene := get_tree().current_scene
+	if current_scene == null:
+		return 1100.0
+	var value: Variant = current_scene.get("pit_death_y")
+	if typeof(value) == TYPE_FLOAT or typeof(value) == TYPE_INT:
+		return float(value)
+	return 1100.0
 
 # ── Movement ───────────────────────────────────────────────
 func _handle_movement(delta: float) -> void:
@@ -192,6 +320,8 @@ func _handle_movement(delta: float) -> void:
 	var friction: float = ski_friction + SkillManager.parallel_friction_bonus()
 	var accel: float = ski_accel + SkillManager.carving_accel_bonus()
 	var air_ctrl: float = air_friction + SkillManager.carving_air_control_bonus()
+	var control_assist: float = _HURT_CONTROL_ASSIST_MULTIPLIER if _hurt_control_timer > 0.0 else 1.0
+	var oath_turn_assist := turn_assist_accel * SnowOathManager.get_turn_assist_multiplier()
 
 	_on_uphill = false
 
@@ -214,7 +344,11 @@ func _handle_movement(delta: float) -> void:
 
 		if slope_x > 0.08:   # 在斜坡上
 			if is_basic_braking:
-				velocity.x = move_toward(velocity.x, 0.0, (friction + basic_brake_friction * 0.65) * delta)
+				velocity.x = move_toward(
+					velocity.x,
+					0.0,
+					(friction + basic_brake_friction * 0.72) * control_assist * delta
+				)
 				if absf(velocity.x) < 8.0:
 					velocity.x = 0.0
 				return
@@ -228,31 +362,56 @@ func _handle_movement(delta: float) -> void:
 
 			if is_uphill:
 				_on_uphill = true
-				var uphill_max: float = walk_speed * absf(fn.y) * 0.55
-				velocity.x = move_toward(velocity.x, input_dir * uphill_max, accel * 0.5 * delta)
+				var uphill_max: float = walk_speed * absf(fn.y) * 0.72
+				var uphill_accel := (accel * 0.72 + oath_turn_assist * 0.45) * control_assist
+				velocity.x = move_toward(velocity.x, input_dir * uphill_max, uphill_accel * delta)
 				velocity.x = clamp(velocity.x, -uphill_max, uphill_max)
 			else:
 				# 下坡或松手：g * sin(angle) = g * slope_x，持续加速
-				velocity.x += downhill_dir * gravity * slope_x * delta
+				velocity.x += downhill_dir * gravity * slope_x \
+					* SnowOathManager.get_downhill_accel_multiplier() * delta
 				if input_dir != 0:
-					velocity.x += input_dir * accel * 0.15 * delta
+					velocity.x += input_dir * accel * 0.25 * control_assist * delta
 				velocity.x = clamp(velocity.x, -max_ski_speed, max_ski_speed)
 		else:
 			# 平地：动量模型
+			if get_snowflow_ratio() >= SnowOathManager.get_snowflow_tier_one_ratio():
+				friction *= SnowOathManager.get_tier_one_friction_multiplier()
 			if is_basic_braking:
-				velocity.x = move_toward(velocity.x, 0.0, (friction + basic_brake_friction) * delta)
+				velocity.x = move_toward(velocity.x, 0.0, (friction + basic_brake_friction) * control_assist * delta)
 			elif input_dir != 0:
-				velocity.x = move_toward(velocity.x, input_dir * max_ski_speed, accel * delta)
+				var steering_accel := accel
+				if velocity.x * input_dir < -20.0:
+					steering_accel += oath_turn_assist
+				velocity.x = move_toward(
+					velocity.x,
+					input_dir * max_ski_speed,
+					steering_accel * control_assist * delta
+				)
 			else:
 				velocity.x = move_toward(velocity.x, 0.0, friction * delta)
+				if absf(velocity.x) < 6.0:
+					velocity.x = 0.0
 			velocity.x = clamp(velocity.x, -max_ski_speed, max_ski_speed)
 	else:
 		if input_dir != 0:
-			velocity.x = move_toward(velocity.x, input_dir * walk_speed, air_ctrl * delta)
+			var air_target_speed := maxf(walk_speed, minf(absf(velocity.x), max_ski_speed) * 0.72)
+			var air_steering := air_ctrl
+			if velocity.x * input_dir < -20.0:
+				air_steering += oath_turn_assist * 0.48
+			velocity.x = move_toward(
+				velocity.x,
+				input_dir * air_target_speed,
+				air_steering * control_assist * delta
+			)
 
 func _update_fall_damage_state(was_on_floor: bool, on_floor_now: bool) -> void:
 	if on_floor_now:
 		if not was_on_floor:
+			_landing_squash_timer = _LANDING_SQUASH_DURATION
+			_spawn_snow_spray(0.95, true)
+			var landing_intensity := clampf((global_position.y - _airborne_peak_y) / maxf(fall_damage_height_threshold, 1.0), 0.18, 1.0)
+			SoundManager.play_landing_snow(landing_intensity)
 			_apply_fall_damage_if_needed(global_position.y - _airborne_peak_y)
 		_last_grounded_y = global_position.y
 		_airborne_peak_y = global_position.y
@@ -345,6 +504,7 @@ func _handle_body_collision() -> void:
 			continue
 		_collision_hit_set[enemy] = true
 		var dmg := int(float(attack_damage) * EquipmentManager.collision_damage_mult())
+		_spawn_enemy_hit_feedback(enemy, enemy_pos, true)
 		enemy.take_damage(dmg, global_position)
 
 # ── Jump ───────────────────────────────────────────────────
@@ -353,18 +513,29 @@ var _double_jump_used: bool = false
 func _handle_jump() -> void:
 	if is_on_floor():
 		_double_jump_used = false
-	if Input.is_action_just_pressed("jump"):
-		if is_on_floor():
+	if _jump_buffer_timer > 0.0:
+		if is_on_floor() or _coyote_timer > 0.0:
 			velocity.y = jump_force
+			_jump_buffer_timer = 0.0
+			_coyote_timer = 0.0
+			_double_jump_used = false
+			_jump_stretch_timer = _JUMP_STRETCH_DURATION
 		elif SkillManager.can_double_jump() and not _double_jump_used:
 			velocity.y = jump_force * 0.85   # 二段跳略低于第一跳
+			_jump_buffer_timer = 0.0
 			_double_jump_used = true
+			_jump_stretch_timer = _JUMP_STRETCH_DURATION * 0.9
+	if Input.is_action_just_released("jump") and velocity.y < -140.0:
+		velocity.y *= _JUMP_RELEASE_MULTIPLIER
 
 # ── Attack ─────────────────────────────────────────────────
 func _handle_attack() -> void:
-	if Input.is_action_just_pressed("attack") and _attack_timer <= 0.0:
+	if _attack_buffer_timer > 0.0 and _attack_timer <= 0.0:
+		_attack_buffer_timer = 0.0
 		_attack_timer = attack_cooldown
 		_is_attacking = true
+		_attack_visual_timer = _ATTACK_POSE_DURATION
+		attack_performed.emit(global_position, get_snowflow_ratio())
 		_attack_hit_bodies.clear()
 		attack_area.monitoring = true
 		_update_attack_hitbox()
@@ -394,7 +565,33 @@ func _try_hit_attack_body(body: Node) -> void:
 	if _attack_hit_bodies.has(body):
 		return
 	_attack_hit_bodies[body] = true
-	body.take_damage(_get_attack_damage_value(), global_position)
+	var hit_position := attack_area.global_position
+	if body is Node2D:
+		hit_position = (body as Node2D).global_position
+	var damage := _get_attack_damage_value()
+	if body.has_method("register_player_melee_hit"):
+		body.call("register_player_melee_hit", get_snowflow_ratio())
+	body.take_damage(damage, global_position)
+	_apply_melee_chain_posture(body, damage)
+	_spawn_enemy_hit_feedback(body, hit_position, false)
+
+func _apply_melee_chain_posture(body: Node, health_damage: int) -> void:
+	if not SnowOathManager.is_equipped("frost_break_spike"):
+		_melee_chain_count = 0
+		_melee_chain_timer = 0.0
+		return
+	if _melee_chain_timer <= 0.0:
+		_melee_chain_count = 0
+	_melee_chain_count += 1
+	_melee_chain_timer = 1.2
+	if _melee_chain_count < 3:
+		return
+	_melee_chain_count = 0
+	var posture_damage := maxi(1, int(round(
+		float(health_damage) * (SnowOathManager.get_third_hit_posture_multiplier() - 1.0)
+	)))
+	if body.has_method("take_posture_damage"):
+		body.call("take_posture_damage", posture_damage, global_position)
 
 # ── Slope detection (仅用于 _update_sprite 層级判断) ──────────────
 func _update_slope_info() -> void:
@@ -406,35 +603,325 @@ func _update_slope_info() -> void:
 		_slope_normal = fn
 
 # ── Sprite flip + 动画状态机 ──────────────────────────────
-func _update_sprite() -> void:
+func _update_sprite(delta: float) -> void:
 	if sprite:
-		sprite.flip_h = (_facing == -1)
+		sprite.flip_h = (_get_visual_facing() == -1)
+	var visual_input := Input.get_axis("move_left", "move_right")
+	var is_turning_against_momentum := absf(velocity.x) > 64.0 and not is_zero_approx(visual_input) \
+			and signf(visual_input) != signf(velocity.x)
 	# 优先级：dead > hurt > attack > jump > ski > idle
 	if _is_dead:
-		_play_anim("dead")
+		_play_anim("dead", delta)
 	elif _invincible_timer > 0.0 and not _respawn_grace:
-		_play_anim("hurt")
+		_play_anim("hurt", delta)
 	elif _is_attacking:
-		_play_anim("attack")
+		_play_anim("attack", delta)
 	elif not is_on_floor():
-		_play_anim("jump")
+		_play_anim("jump", delta)
+	elif is_turning_against_momentum:
+		_play_anim("brake", delta)
+	elif Input.is_action_pressed("brake") and absf(velocity.x) > 16.0:
+		_play_anim("brake", delta)
 	elif absf(velocity.x) > 20.0:
 		if _on_uphill:
-			_play_anim("run")   # 上坡走路动画
+			_play_anim("run", delta)   # 上坡走路动画
 		else:
-			_play_anim("ski")   # 下坡/平地滑雪动画
+			_play_anim("ski", delta)   # 下坡/平地滑雪动画
 	else:
-		_play_anim("idle")
+		_play_anim("idle", delta)
+	_update_sprite_motion_pose()
 
-const _ANIM_FRAMES := {"idle": 0, "run": 1, "ski": 2, "attack": 3, "hurt": 4, "dead": 5, "jump": 6}
+const _ANIM_SEQUENCES := {
+	"idle": [0],
+	"run": [1, 2],
+	"ski": [1, 2],
+	"brake": [4, 5, 6, 7],
+	"jump": [3],
+	"attack": [8, 9],
+	"hurt": [10],
+	"dead": [11],
+}
+const _ANIM_FRAME_SECONDS := {
+	"idle": 0.36,
+	"run": 0.13,
+	"ski": 0.105,
+	"brake": 0.11,
+	"jump": 0.16,
+	"attack": 0.075,
+	"hurt": 0.18,
+	"dead": 0.18,
+}
+const _LOOPING_ANIMATIONS: Array[String] = ["idle", "run", "ski", "brake"]
 
-func _play_anim(anim_name: String) -> void:
-	if not anim:
-		if sprite and _ANIM_FRAMES.has(anim_name):
-			sprite.frame = _ANIM_FRAMES[anim_name]
+func _configure_generated_animation_player() -> void:
+	if anim == null:
 		return
-	if anim.has_animation(anim_name) and anim.current_animation != anim_name:
+	if anim.has_animation_library(""):
+		anim.remove_animation_library("")
+	var library := AnimationLibrary.new()
+	for animation_name_value in _ANIM_SEQUENCES.keys():
+		var animation_name := String(animation_name_value)
+		var sequence: Array = _ANIM_SEQUENCES[animation_name]
+		var frame_seconds := float(_ANIM_FRAME_SECONDS.get(animation_name, 0.12))
+		var generated_animation := Animation.new()
+		generated_animation.length = maxf(frame_seconds * float(sequence.size()), 0.05)
+		generated_animation.loop_mode = Animation.LOOP_LINEAR if animation_name in _LOOPING_ANIMATIONS else Animation.LOOP_NONE
+		var track_index := generated_animation.add_track(Animation.TYPE_VALUE)
+		generated_animation.track_set_path(track_index, NodePath("Sprite2D:frame"))
+		generated_animation.value_track_set_update_mode(track_index, Animation.UPDATE_DISCRETE)
+		for frame_index in range(sequence.size()):
+			generated_animation.track_insert_key(
+				track_index,
+				float(frame_index) * frame_seconds,
+				int(sequence[frame_index])
+			)
+		library.add_animation(animation_name, generated_animation)
+	anim.add_animation_library("", library)
+
+func _play_anim(anim_name: String, delta: float = 0.0) -> void:
+	if not anim:
+		_play_generated_frame_sequence(anim_name, delta)
+		return
+	if not anim.has_animation(anim_name):
+		return
+	if anim_name == "ski" or anim_name == "run":
+		anim.speed_scale = lerpf(0.78, 1.45, clampf(absf(velocity.x) / maxf(max_ski_speed, 1.0), 0.0, 1.0))
+	else:
+		anim.speed_scale = 1.0
+	if anim.current_animation != anim_name or not anim.is_playing():
 		anim.play(anim_name)
+
+func _play_generated_frame_sequence(anim_name: String, delta: float) -> void:
+	if sprite == null:
+		return
+	if not _ANIM_SEQUENCES.has(anim_name):
+		return
+	var sequence: Array = _ANIM_SEQUENCES[anim_name]
+	if sequence.is_empty():
+		return
+	if _current_anim_name != anim_name:
+		_current_anim_name = anim_name
+		_anim_frame_cursor = 0
+		_anim_frame_timer = 0.0
+		sprite.frame = int(sequence[_anim_frame_cursor])
+		return
+	_anim_frame_timer += delta
+	var frame_seconds: float = float(_ANIM_FRAME_SECONDS.get(anim_name, 0.12))
+	while _anim_frame_timer >= frame_seconds and sequence.size() > 1:
+		_anim_frame_timer -= frame_seconds
+		_anim_frame_cursor = (_anim_frame_cursor + 1) % sequence.size()
+		sprite.frame = int(sequence[_anim_frame_cursor])
+
+func _get_visual_facing() -> int:
+	if not _is_attacking and absf(velocity.x) > 24.0:
+		return int(signf(velocity.x))
+	return _facing
+
+func _update_sprite_motion_pose() -> void:
+	if sprite == null or _is_dead:
+		return
+	var target_rotation: float = 0.0
+	var target_scale: Vector2 = _BASE_SPRITE_SCALE
+	var target_position: Vector2 = _BASE_SPRITE_POSITION
+	var speed_ratio: float = clampf(absf(velocity.x) / maxf(max_ski_speed, 1.0), 0.0, 1.0)
+	var travel_dir: float = signf(velocity.x)
+	if is_zero_approx(travel_dir):
+		travel_dir = float(_get_visual_facing())
+
+	if is_on_floor():
+		target_rotation += travel_dir * speed_ratio * 0.045
+		if _on_slope:
+			target_rotation += clampf(_slope_normal.x * 0.075, -0.075, 0.075)
+		if Input.is_action_pressed("brake") and absf(velocity.x) > 16.0:
+			target_rotation -= travel_dir * 0.045
+			target_scale.x *= 1.04
+			target_scale.y *= 0.96
+			target_position.y += 1.5
+	else:
+		target_rotation += travel_dir * clampf(velocity.y / 1200.0, -0.055, 0.075)
+		target_scale.x *= 0.98
+		target_scale.y *= 1.025
+		target_position.y -= 1.2
+
+	if _jump_stretch_timer > 0.0:
+		var jump_weight: float = _jump_stretch_timer / _JUMP_STRETCH_DURATION
+		target_scale.x *= lerpf(1.0, 0.92, jump_weight)
+		target_scale.y *= lerpf(1.0, 1.12, jump_weight)
+		target_position.y -= 3.0 * jump_weight
+
+	if _landing_squash_timer > 0.0:
+		var land_weight: float = _landing_squash_timer / _LANDING_SQUASH_DURATION
+		target_scale.x *= 1.0 + 0.12 * land_weight
+		target_scale.y *= 1.0 - 0.14 * land_weight
+		target_position.y += 3.2 * land_weight
+		target_rotation *= 0.55
+
+	if _attack_visual_timer > 0.0:
+		var attack_weight: float = _attack_visual_timer / _ATTACK_POSE_DURATION
+		target_rotation += float(_facing) * 0.10 * attack_weight
+		target_position.x += float(_facing) * 3.0 * attack_weight
+		target_scale.x *= 1.0 + 0.025 * attack_weight
+
+	if _invincible_timer > 0.0 and not _respawn_grace:
+		target_position.x += sin(float(Time.get_ticks_msec()) * 0.055) * 2.0
+
+	sprite.rotation = lerp_angle(sprite.rotation, target_rotation, _VISUAL_ROTATION_LERP)
+	sprite.scale = sprite.scale.lerp(target_scale, _VISUAL_SCALE_LERP)
+	sprite.position = sprite.position.lerp(target_position, _VISUAL_OFFSET_LERP)
+
+func _update_environment_feedback(on_floor_now: bool) -> void:
+	var speed_ratio := clampf(absf(velocity.x) / maxf(max_ski_speed, 1.0), 0.0, 1.0)
+	var is_braking := Input.is_action_pressed("brake") and absf(velocity.x) > 16.0
+	SoundManager.update_player_motion(speed_ratio, is_braking, on_floor_now)
+	if not on_floor_now or _snow_spray_timer > 0.0:
+		return
+	var speed := absf(velocity.x)
+	if speed < _SNOW_SPRAY_MIN_SPEED and not is_braking:
+		return
+	var strength := clampf(speed / maxf(max_ski_speed, 1.0), 0.25, 1.0)
+	if is_braking:
+		strength = minf(strength + 0.28, 1.25)
+	_spawn_snow_spray(strength, false)
+	_snow_spray_timer = lerpf(0.13, 0.045, clampf(strength, 0.0, 1.0))
+
+func _spawn_snow_spray(strength: float, burst: bool = false) -> void:
+	var parent := get_parent()
+	if parent == null:
+		return
+	var speed := absf(velocity.x)
+	var travel_dir := signf(velocity.x)
+	if is_zero_approx(travel_dir):
+		travel_dir = float(_facing)
+	var spray_dir := -travel_dir
+	_spawn_generated_snow_effect(strength, burst, spray_dir)
+	var count := int(round(lerpf(3.0, 9.0, clampf(strength, 0.0, 1.0))))
+	if burst:
+		count += 5
+	var base_color := Color(0.78, 0.95, 1.0, 0.76) if _on_ice_surface else Color(0.92, 0.98, 1.0, 0.82)
+	for _index in range(count):
+		var fleck := Line2D.new()
+		fleck.name = "PlayerSnowFleck"
+		fleck.width = randf_range(1.0, 2.4)
+		fleck.default_color = base_color
+		fleck.z_index = 4
+		var local_end := Vector2(
+			spray_dir * randf_range(10.0, 34.0 + speed * 0.025),
+			randf_range(-18.0, 7.0)
+		)
+		fleck.points = PackedVector2Array([Vector2.ZERO, local_end])
+		parent.add_child(fleck)
+		fleck.global_position = global_position + Vector2(-travel_dir * randf_range(8.0, 20.0), 22.0 + randf_range(-3.0, 5.0))
+		var tween := create_tween()
+		tween.tween_property(fleck, "position", fleck.position + Vector2(spray_dir * randf_range(10.0, 28.0), randf_range(-10.0, 5.0)), 0.22)
+		tween.parallel().tween_property(fleck, "modulate:a", 0.0, 0.22)
+		tween.tween_callback(fleck.queue_free)
+
+func _spawn_generated_snow_effect(strength: float, burst: bool, spray_dir: float) -> void:
+	var parent := get_parent()
+	if parent == null:
+		return
+	var visual := Sprite2D.new()
+	visual.name = "GeneratedSnowInteraction"
+	var is_braking := Input.is_action_pressed("brake") and absf(velocity.x) > 16.0
+	visual.texture = _LANDING_PUFF_TEXTURE if burst else (_BRAKE_SPRAY_TEXTURE if is_braking else _SKI_SPRAY_TEXTURE)
+	visual.flip_h = spray_dir > 0.0
+	visual.z_index = 3
+	var base_scale := lerpf(0.24, 0.42, clampf(strength, 0.0, 1.0))
+	if burst:
+		base_scale *= 1.15
+	visual.scale = Vector2.ONE * base_scale
+	visual.modulate = Color(0.82, 0.96, 1.0, 0.72) if _on_ice_surface else Color(1.0, 1.0, 1.0, 0.82)
+	parent.add_child(visual)
+	visual.global_position = global_position + Vector2(spray_dir * 18.0, 22.0)
+	var tween := visual.create_tween().set_parallel(true)
+	tween.tween_property(visual, "scale", visual.scale * 1.18, 0.28)
+	tween.tween_property(visual, "modulate:a", 0.0, 0.28)
+	tween.chain().tween_callback(visual.queue_free)
+
+func _ensure_oath_detection_ring() -> void:
+	if _oath_detection_ring != null:
+		return
+	_oath_detection_ring = Line2D.new()
+	_oath_detection_ring.name = "SnowLampPulse"
+	_oath_detection_ring.width = 2.2
+	_oath_detection_ring.default_color = Color(0.72, 0.96, 1.0, 0.52)
+	_oath_detection_ring.closed = true
+	_oath_detection_ring.z_index = 14
+	var points := PackedVector2Array()
+	for index in range(36):
+		var angle := TAU * float(index) / 36.0
+		points.append(Vector2(cos(angle), sin(angle)) * 34.0)
+	_oath_detection_ring.points = points
+	_oath_detection_ring.visible = false
+	add_child(_oath_detection_ring)
+
+func _update_oath_detection_pulse(delta: float) -> void:
+	if _oath_detection_ring == null:
+		return
+	var radius := SnowOathManager.get_hidden_pulse_radius()
+	if radius <= 0.0:
+		_oath_target_nearby = false
+		_oath_detection_ring.visible = false
+		return
+	_oath_detection_timer = maxf(_oath_detection_timer - delta, 0.0)
+	if _oath_detection_timer <= 0.0:
+		_oath_detection_timer = 0.18
+		_oath_target_nearby = _has_hidden_oath_target_within(radius)
+	_oath_detection_ring.visible = _oath_target_nearby
+	if not _oath_target_nearby:
+		return
+	var pulse := (sin(float(Time.get_ticks_msec()) * 0.006) + 1.0) * 0.5
+	_oath_detection_ring.scale = Vector2.ONE * lerpf(0.90, 1.24, pulse)
+	_oath_detection_ring.modulate.a = lerpf(0.24, 0.68, pulse)
+
+func _has_hidden_oath_target_within(radius: float) -> bool:
+	for cache in get_tree().get_nodes_in_group("hidden_cache"):
+		if cache is Node2D and not bool(cache.get("_opened")) \
+				and global_position.distance_to((cache as Node2D).global_position) <= radius:
+			return true
+	for story_point in get_tree().get_nodes_in_group("story_point"):
+		if story_point is Node2D and story_point.has_method("is_unread") \
+				and bool(story_point.call("is_unread")) \
+				and global_position.distance_to((story_point as Node2D).global_position) <= radius:
+			return true
+	return false
+
+func _spawn_enemy_hit_feedback(enemy: Node, hit_position: Vector2, heavy: bool = false) -> void:
+	var parent := get_parent()
+	if parent == null:
+		return
+	var fx: GPUParticles2D = _HIT_EFFECT.instantiate()
+	parent.add_child(fx)
+	fx.global_position = hit_position
+	fx.scale = Vector2(1.35, 1.35) if heavy else Vector2.ONE
+	fx.emitting = true
+	var t_free := get_tree().create_timer(0.45)
+	t_free.timeout.connect(func(): if is_instance_valid(fx): fx.queue_free())
+
+	if is_instance_valid(enemy) and enemy is CanvasItem:
+		var target := enemy as CanvasItem
+		var original_modulate := target.modulate
+		var flash := create_tween()
+		flash.tween_property(target, "modulate", Color(1.45, 1.85, 2.05, original_modulate.a), 0.045)
+		flash.tween_property(target, "modulate", original_modulate, 0.12)
+
+	var slash := Line2D.new()
+	slash.name = "PlayerHitSlash"
+	slash.width = 3.0 if heavy else 2.2
+	slash.default_color = Color(0.74, 0.94, 1.0, 0.88)
+	slash.points = PackedVector2Array([
+		Vector2(-18.0, -10.0),
+		Vector2(18.0, 10.0),
+	])
+	slash.z_index = 12
+	parent.add_child(slash)
+	slash.global_position = hit_position
+	slash.rotation = randf_range(-0.45, 0.45)
+	var slash_tween := create_tween()
+	slash_tween.tween_property(slash, "scale", Vector2(1.45, 1.45), 0.12)
+	slash_tween.parallel().tween_property(slash, "modulate:a", 0.0, 0.12)
+	slash_tween.tween_callback(slash.queue_free)
+
 # ── Signals ───────────────────────────────────────────────
 signal respawn_countdown(seconds_left: int)
 signal respawned
@@ -443,9 +930,11 @@ func take_damage(amount: int, hit_source_position: Vector2 = Vector2.ZERO, sourc
 	if _invincible_timer > 0.0 or _is_dead:
 		return
 	var final_damage: int = _get_incoming_damage_value(amount, source_name)
+	_last_damage_source = source_name if not source_name.strip_edges().is_empty() else "未知伤害"
 	GameManager.take_damage(final_damage)
 	hp = GameManager.player_hp
 	_invincible_timer = invincible_duration
+	_hurt_control_timer = _HURT_CONTROL_ASSIST_TIME + SnowOathManager.get_hit_control_recovery_bonus()
 	_log_damage_source(final_damage, hit_source_position, source_name)
 
 	# 空中受击时刷新坠落峰值高度，避免累计从更高处起算的坠落伤害
@@ -479,12 +968,15 @@ func _apply_damage_knockback(hit_source_position: Vector2, source_name: String) 
 	var equipment_mult: float = EquipmentManager.knockback_received_multiplier()
 	var is_collision_hit: bool = _is_collision_damage_source(source_name)
 	var force_mult: float = equipment_mult * (collision_knockback_multiplier if is_collision_hit else 1.0)
-	var target_x: float = dir * knockback_force * force_mult
+	var retained_momentum := velocity.x * (0.82 if is_collision_hit else 0.58)
+	var target_x := retained_momentum + dir * knockback_force * force_mult
+	target_x = clampf(target_x, -max_ski_speed * 0.72, max_ski_speed * 0.72)
+	velocity.x = target_x
+	if is_on_floor():
+		return
 	if is_collision_hit:
-		velocity.x = clampf(velocity.x + target_x, -max_ski_speed * 0.7, max_ski_speed * 0.7)
 		velocity.y = minf(velocity.y, collision_knockback_vertical_force)
 		return
-	velocity.x = lerpf(velocity.x, target_x, 0.75)
 	velocity.y = minf(velocity.y, knockback_vertical_force)
 
 func _log_damage_source(amount: int, hit_source_position: Vector2, source_name: String) -> void:
@@ -506,6 +998,8 @@ func die(fell_into_pit: bool = false) -> void:
 	if _is_dead:
 		return
 	_is_dead = true
+	_play_anim("dead")
+	PlaytestTelemetry.record_death("坠入深坑" if fell_into_pit else _last_damage_source, global_position)
 	GameManager.begin_death_retry_state()
 	
 	print("[Player] die() - Checking equipment:")
@@ -536,7 +1030,31 @@ func die(fell_into_pit: bool = false) -> void:
 	GameManager.clear_death_retry_state()
 	respawn()
 
+func _try_oath_fall_rescue() -> bool:
+	var scene := get_tree().current_scene
+	if scene == null:
+		return false
+	var rescue := SnowOathManager.try_consume_fall_rescue(
+		String(scene.scene_file_path),
+		GameManager.current_room_id
+	)
+	if not bool(rescue.get("success", false)):
+		return false
+	global_position = rescue.get("position", _last_safe_position) + Vector2(0, -28)
+	velocity = Vector2.ZERO
+	var rescued_hp := maxi(1, int(ceil(float(GameManager.player_max_hp) * 0.35)))
+	GameManager.player_hp = rescued_hp
+	GameManager.hp_changed.emit(rescued_hp, GameManager.player_max_hp)
+	_invincible_timer = 1.6
+	_respawn_grace = true
+	_airborne_peak_y = global_position.y
+	_last_grounded_y = global_position.y
+	NotificationManager.show_item_acquired("回营绳", "绳结把你拉回本房入口，保留35%生命。")
+	return true
+
 func _should_drop_equipment_on_death() -> bool:
+	if GameManager.developer_mode_enabled:
+		return false
 	var current_scene: Node = get_tree().current_scene
 	if current_scene == null:
 		return false
@@ -618,7 +1136,12 @@ func respawn() -> void:
 	_last_grounded_y = global_position.y
 	if sprite:
 		sprite.modulate = Color(1, 1, 1, 1)
-		sprite.scale = Vector2(0.33, 0.33)
+		sprite.scale = _BASE_SPRITE_SCALE
+		sprite.rotation = 0.0
+		sprite.position = _BASE_SPRITE_POSITION
+		_current_anim_name = ""
+		_anim_frame_cursor = 0
+		_anim_frame_timer = 0.0
 	apply_floor_snap()
 	respawned.emit()
 

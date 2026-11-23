@@ -1,8 +1,14 @@
 extends CharacterBody2D
 
+signal defeated
+
 const _HIT_EFFECT := preload("res://scenes/effects/HitEffect.tscn")
 const _PLACEHOLDER_VISUALS := preload("res://scripts/systems/BossPlaceholderVisuals.gd")
 const _STAGE_SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
+const _GENERATED_SHEET_PATH := "res://assets/generated/animation/ice_cat_sheet_6x160.png"
+const _ATTACK_TELEGRAPH := preload("res://scripts/systems/BossAttackTelegraph.gd")
+const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
+const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
 
 @export var max_hp: int = 56
 @export var slash_damage: int = 10
@@ -22,6 +28,12 @@ const _STAGE_SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
 @export var exp_reward: int = 20
 @export var gold_min: int = 4
 @export var gold_max: int = 6
+@export var pounce_windup: float = 0.42
+@export var pounce_active: float = 0.24
+@export var pounce_recovery: float = 0.55
+@export var melee_windup: float = 0.22
+@export var melee_active: float = 0.12
+@export var melee_recovery: float = 0.38
 
 var hp: int = max_hp
 var _spawn_x: float = 0.0
@@ -29,7 +41,15 @@ var _patrol_dir: int = 1
 var _pounce_timer: float = 0.0
 var _melee_timer: float = 0.0
 var _state_timer: float = 0.0
+var _facing_dir: float = 1.0
+var _anim_name: String = ""
+var _anim_timer: float = 0.0
+var _anim_index: int = 0
 var _is_dead: bool = false
+var _locked_attack_dir := 1.0
+var _attack_hit_done := false
+var _recovery_duration := 0.55
+var _last_attack := ""
 
 enum State { PATROL, CHASE, POUNCE_WINDUP, POUNCE_AIR, MELEE_WINDUP, MELEE, RECOVER, HURT, DEAD }
 var state: State = State.PATROL
@@ -40,12 +60,24 @@ var state: State = State.PATROL
 @onready var detect_area: Area2D = $DetectArea
 
 var _player: CharacterBody2D = null
+var _telegraph: BossAttackTelegraph = null
+
+const _ANIM_SEQUENCES := {
+	"idle": [0],
+	"run": [1],
+	"windup": [2],
+	"pounce": [3],
+	"hurt": [5],
+	"dead": [5],
+}
 
 func _ready() -> void:
 	_apply_stage_scaling()
 	_spawn_x = global_position.x
 	add_to_group("enemy")
 	_ensure_placeholder_visuals()
+	_apply_generated_sprite_sheet()
+	_set_facing(1.0)
 	attack_area.monitoring = false
 	pounce_area.monitoring = false
 	set_collision_layer_value(1, false)
@@ -56,21 +88,29 @@ func _ready() -> void:
 	pounce_area.set_collision_mask_value(2, true)
 	detect_area.set_collision_mask_value(1, false)
 	detect_area.set_collision_mask_value(2, true)
+	_telegraph = _ATTACK_TELEGRAPH.new()
+	add_child(_telegraph)
+	_COMBAT_RULES.register_spawn(self)
 
 func _apply_stage_scaling() -> void:
-	var multiplier: int = _STAGE_SCALING.resolve_multiplier(self)
-	if multiplier > 1:
-		max_hp *= multiplier
-		slash_damage *= multiplier
-		pounce_damage *= multiplier
-		exp_reward *= multiplier
-		gold_min *= multiplier
-		gold_max *= multiplier
+	_STAGE_SCALING.apply(self, [&"slash_damage", &"pounce_damage"])
 	hp = max_hp
 
 func _ensure_placeholder_visuals() -> void:
 	if sprite != null and sprite.texture == null:
 		sprite.texture = _PLACEHOLDER_VISUALS.make_ice_cat_body()
+
+func _apply_generated_sprite_sheet() -> void:
+	if sprite == null:
+		return
+	var texture := load(_GENERATED_SHEET_PATH) as Texture2D
+	if texture == null:
+		return
+	sprite.texture = texture
+	sprite.hframes = 6
+	sprite.vframes = 1
+	sprite.position = Vector2(0.0, -8.0)
+	sprite.scale = Vector2(0.34, 0.34)
 
 func _change_state(new_state: State) -> void:
 	state = new_state
@@ -86,7 +126,8 @@ func _physics_process(delta: float) -> void:
 
 	if not is_instance_valid(_player):
 		for node in get_tree().get_nodes_in_group("player"):
-			if global_position.distance_to(node.global_position) <= detect_range:
+			if global_position.distance_to(node.global_position) <= detect_range \
+					and _COMBAT_RULES.can_chase(self, node, patrol_range):
 				_player = node
 				break
 
@@ -100,52 +141,80 @@ func _physics_process(delta: float) -> void:
 			_do_chase()
 		State.POUNCE_WINDUP:
 			velocity.x = 0.0
-			if _state_timer >= 0.32:
-				var dir: float = 1.0 if not is_instance_valid(_player) else sign(_player.global_position.x - global_position.x)
-				velocity.x = dir * pounce_speed
+			if _state_timer >= pounce_windup:
+				if _telegraph != null:
+					_telegraph.hide_warning()
+				velocity.x = _locked_attack_dir * pounce_speed
 				velocity.y = pounce_height
 				pounce_area.monitoring = true
+				_attack_hit_done = false
+				_last_attack = "pounce"
 				_change_state(State.POUNCE_AIR)
 		State.POUNCE_AIR:
+			if _state_timer >= pounce_active:
+				pounce_area.monitoring = false
 			if _state_timer > 0.12 and is_on_floor():
 				pounce_area.monitoring = false
 				_pounce_timer = pounce_cooldown
+				_recovery_duration = pounce_recovery
 				_change_state(State.RECOVER)
 		State.MELEE_WINDUP:
 			velocity.x = 0.0
-			if _state_timer >= 0.12:
+			if _state_timer >= melee_windup:
+				if _telegraph != null:
+					_telegraph.hide_warning()
 				attack_area.monitoring = true
+				_attack_hit_done = false
+				_last_attack = "melee"
 				_change_state(State.MELEE)
 		State.MELEE:
 			velocity.x = 0.0
-			if _state_timer >= 0.14:
+			if _state_timer >= melee_active:
 				attack_area.monitoring = false
 				_melee_timer = melee_cooldown
-				_change_state(State.CHASE)
+				_recovery_duration = melee_recovery
+				_change_state(State.RECOVER)
 		State.RECOVER:
-			velocity.x = move_toward(velocity.x, 0.0, 700.0 * delta)
-			if _state_timer >= 0.3:
+			if is_instance_valid(_player):
+				var recover_delta_x := _player.global_position.x - global_position.x
+				_set_facing(recover_delta_x)
+				velocity.x = _COMBAT_RULES.get_recovery_velocity(
+					velocity.x, recover_delta_x, _state_timer, _recovery_duration,
+					72.0, 58.0, delta
+				)
+			else:
+				velocity.x = move_toward(velocity.x, 0.0, 700.0 * delta)
+			if _state_timer >= _recovery_duration:
 				_change_state(State.CHASE)
 		State.HURT:
 			velocity.x = move_toward(velocity.x, 0.0, 600.0 * delta)
 			if _state_timer >= 0.2:
 				_change_state(State.CHASE)
 
+	_update_visual(delta)
 	move_and_slide()
 
-	if sprite != null and velocity.x != 0.0:
-		sprite.flip_h = velocity.x < 0.0
+	if sprite != null and velocity.x != 0.0 and state in [State.PATROL, State.CHASE]:
+		_set_facing(velocity.x)
 
 func _do_patrol() -> void:
 	velocity.x = move_speed * _patrol_dir
 	var dist_from_spawn: float = global_position.x - _spawn_x
 	if dist_from_spawn > patrol_range or dist_from_spawn < -patrol_range or is_on_wall():
 		_patrol_dir *= -1
-	if is_instance_valid(_player) and global_position.distance_to(_player.global_position) <= detect_range:
+	if is_instance_valid(_player) and global_position.distance_to(_player.global_position) <= detect_range \
+			and _COMBAT_RULES.can_chase(self, _player, patrol_range):
 		_change_state(State.CHASE)
 
 func _do_chase() -> void:
 	if not is_instance_valid(_player):
+		_change_state(State.PATROL)
+		return
+	if not _COMBAT_RULES.can_chase(self, _player, patrol_range):
+		_player = null
+		var return_dir := _COMBAT_RULES.get_return_direction(self)
+		if not is_zero_approx(return_dir):
+			_patrol_dir = int(return_dir)
 		_change_state(State.PATROL)
 		return
 	var dist: float = global_position.distance_to(_player.global_position)
@@ -157,14 +226,89 @@ func _do_chase() -> void:
 	var x_dist: float = absf(_player.global_position.x - global_position.x)
 	var y_dist: float = absf(_player.global_position.y - global_position.y)
 	if x_dist <= melee_range and y_dist <= 44.0 and _melee_timer <= 0.0:
+		_locked_attack_dir = dir
+		_set_facing(dir)
+		if _telegraph != null:
+			_telegraph.show_forward(dir, melee_range + 18.0, "", -12.0)
 		_change_state(State.MELEE_WINDUP)
 		return
 	if dist >= pounce_range_min and dist <= pounce_range_max and _pounce_timer <= 0.0:
+		_locked_attack_dir = dir
+		_set_facing(dir)
+		if _telegraph != null:
+			_telegraph.show_forward(dir, pounce_range_max, "", -18.0)
 		_change_state(State.POUNCE_WINDUP)
+		return
+	if _melee_timer > 0.0 and x_dist < 72.0:
+		_set_facing(dir)
+		velocity.x = _COMBAT_RULES.get_spacing_velocity(
+			_player.global_position.x - global_position.x, 54.0, 72.0,
+			chase_speed * 0.35, chase_speed * 0.42
+		)
 		return
 	if is_on_wall() and is_on_floor():
 		velocity.y = -280.0
+	_set_facing(dir)
 	velocity.x = dir * chase_speed
+
+func _update_visual(delta: float) -> void:
+	match state:
+		State.PATROL:
+			_play_anim("idle", delta)
+		State.CHASE:
+			_ANIMATION_TIMELINE.apply(sprite, [0, 1], _state_timer, 0.24, true)
+		State.POUNCE_WINDUP:
+			_ANIMATION_TIMELINE.apply(sprite, [0, 2], _state_timer, pounce_windup)
+		State.POUNCE_AIR:
+			_ANIMATION_TIMELINE.apply(sprite, [2, 3], _state_timer, pounce_active)
+		State.MELEE_WINDUP:
+			_ANIMATION_TIMELINE.apply(sprite, [0, 2], _state_timer, melee_windup)
+		State.MELEE:
+			_ANIMATION_TIMELINE.apply(sprite, [2, 4], _state_timer, melee_active)
+		State.RECOVER:
+			var recover_start := 3 if _last_attack == "pounce" else 4
+			_ANIMATION_TIMELINE.apply(sprite, [recover_start, 1, 0], _state_timer, _recovery_duration)
+		State.HURT:
+			_play_anim("hurt", delta)
+		State.DEAD:
+			_play_anim("dead", delta)
+
+func _play_anim(anim_name: String, delta: float, frame_time: float = 0.14) -> void:
+	if sprite == null or not _ANIM_SEQUENCES.has(anim_name):
+		return
+	if _anim_name != anim_name:
+		_anim_name = anim_name
+		_anim_timer = 0.0
+		_anim_index = 0
+	var frames: Array = _ANIM_SEQUENCES[anim_name]
+	if frames.is_empty():
+		return
+	sprite.frame = int(frames[_anim_index % frames.size()])
+	if frames.size() <= 1:
+		return
+	_anim_timer += delta
+	if _anim_timer >= frame_time:
+		_anim_timer = fmod(_anim_timer, frame_time)
+		_anim_index = (_anim_index + 1) % frames.size()
+		sprite.frame = int(frames[_anim_index])
+
+func _snap_anim(anim_name: String) -> void:
+	if sprite == null or not _ANIM_SEQUENCES.has(anim_name):
+		return
+	var frames: Array = _ANIM_SEQUENCES[anim_name]
+	if not frames.is_empty():
+		sprite.frame = int(frames[0])
+
+func _set_facing(direction: float) -> void:
+	if direction == 0.0:
+		return
+	_facing_dir = sign(direction)
+	if sprite != null:
+		sprite.flip_h = _facing_dir < 0.0
+	if attack_area != null:
+		attack_area.position.x = absf(attack_area.position.x) * _facing_dir
+	if pounce_area != null:
+		pounce_area.position.x = absf(pounce_area.position.x) * _facing_dir
 
 func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 	if _is_dead:
@@ -183,6 +327,17 @@ func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 	velocity.x = dir * 160.0
 	pounce_area.monitoring = false
 	attack_area.monitoring = false
+	if _telegraph != null:
+		_telegraph.hide_warning()
+	_snap_anim("hurt")
+	if state != State.RECOVER:
+		_change_state(State.HURT)
+
+func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
+	if _is_dead or state in [State.POUNCE_AIR, State.RECOVER]:
+		return
+	attack_area.monitoring = false
+	pounce_area.monitoring = false
 	_change_state(State.HURT)
 
 func _die() -> void:
@@ -190,16 +345,20 @@ func _die() -> void:
 	state = State.DEAD
 	attack_area.monitoring = false
 	pounce_area.monitoring = false
+	if _telegraph != null:
+		_telegraph.hide_warning()
+	_snap_anim("dead")
 	GameManager.gain_exp(exp_reward)
 	var gold_amount: int = randi_range(gold_min, gold_max)
 	GameManager.drop_gold(gold_amount, get_parent(), global_position)
 	GameManager.on_enemy_killed()
+	defeated.emit()
 	var tween: Tween = create_tween()
 	tween.tween_property(self, "modulate:a", 0.0, 0.45)
 	tween.tween_callback(queue_free)
 
 func _on_detect_area_body_entered(body: Node) -> void:
-	if body.is_in_group("player"):
+	if body.is_in_group("player") and _COMBAT_RULES.can_chase(self, body, patrol_range):
 		_player = body
 		if state == State.PATROL:
 			_change_state(State.CHASE)
@@ -210,9 +369,21 @@ func _on_detect_area_body_exited(body: Node) -> void:
 		_change_state(State.PATROL)
 
 func _on_attack_area_body_entered(body: Node) -> void:
-	if body.has_method("take_damage"):
+	if state == State.MELEE and not _attack_hit_done and body.has_method("take_damage") \
+			and _is_body_in_front(body, melee_range + 10.0, 36.0):
+		_attack_hit_done = true
 		body.take_damage(slash_damage, global_position, "冰猫撕咬")
 
 func _on_pounce_area_body_entered(body: Node) -> void:
-	if body.has_method("take_damage"):
+	if state == State.POUNCE_AIR and not _attack_hit_done and _state_timer <= pounce_active \
+			and body.has_method("take_damage") and _is_body_in_front(body, pounce_range_max, 42.0):
+		_attack_hit_done = true
 		body.take_damage(pounce_damage, global_position, "冰猫扑袭")
+
+func _is_body_in_front(body: Node, max_x: float, max_y: float) -> bool:
+	if not (body is Node2D):
+		return false
+	var offset := (body as Node2D).global_position - global_position
+	if absf(offset.x) > max_x or absf(offset.y) > max_y:
+		return false
+	return absf(offset.x) <= 6.0 or sign(offset.x) == _facing_dir

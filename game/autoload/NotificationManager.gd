@@ -42,7 +42,7 @@ func get_equipment_description(slot: int, level: int) -> Dictionary:
 				2: return {"name": "雪镜 Lv2", "desc": "增加20%攻击距离和伤害\n提供照明效果"}
 		2:  # SNOWBOARD
 			match level:
-				1: return {"name": "雪板 Lv1", "desc": "解锁新区域通行"}
+				1: return {"name": "雪板 Lv1", "desc": "提高滑行极速，适合疾滑支路"}
 				2: return {"name": "雪板 Lv2", "desc": "解锁高级区域通行"}
 		3:  # SUIT
 			match level:

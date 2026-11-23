@@ -2,10 +2,12 @@ extends Node2D
 class_name BossAttackTelegraph
 
 const _BASE_COLOR := Color(1.0, 0.38, 0.22, 0.95)
+const _WARNING_RUNE_TEXTURE := preload("res://assets/generated/effects/boss_warning_rune_effect.png")
 
 var _line: Line2D = null
 var _head: Polygon2D = null
 var _label: Label = null
+var _rune: Sprite2D = null
 var _pulse_time: float = 0.0
 
 func _ready() -> void:
@@ -20,6 +22,13 @@ func _ready() -> void:
 	_head = Polygon2D.new()
 	_head.color = _BASE_COLOR
 	add_child(_head)
+	_rune = Sprite2D.new()
+	_rune.name = "WarningRune"
+	_rune.texture = _WARNING_RUNE_TEXTURE
+	_rune.scale = Vector2.ONE * 0.34
+	_rune.modulate = Color(1.0, 0.72, 0.54, 0.46)
+	_rune.z_index = -1
+	add_child(_rune)
 
 	_label = Label.new()
 	_label.size = Vector2(120.0, 20.0)
@@ -41,10 +50,14 @@ func _process(delta: float) -> void:
 	var alpha: float = 0.58 + 0.28 * absf(sin(_pulse_time))
 	_line.modulate = Color(1.0, 1.0, 1.0, alpha)
 	_head.modulate = Color(1.0, 1.0, 1.0, alpha)
+	if _rune != null:
+		_rune.rotation += delta * 0.45
+		_rune.modulate.a = alpha * 0.50
 	if _label.visible:
 		_label.modulate = Color(1.0, 1.0, 1.0, min(alpha + 0.16, 1.0))
 
 func show_forward(direction: float, length: float, text: String = "", vertical_offset: float = -20.0) -> void:
+	SoundManager.play_boss_telegraph()
 	var dir: float = signf(direction)
 	if is_zero_approx(dir):
 		dir = 1.0
@@ -61,10 +74,14 @@ func show_forward(direction: float, length: float, text: String = "", vertical_o
 		Vector2(-12.0, -7.0),
 		Vector2(-12.0, 7.0),
 	])
+	_rune.visible = true
+	_rune.position = start
+	_rune.scale = Vector2.ONE * 0.34
 	_set_label(text, (start + end) * 0.5 + Vector2(-60.0, -30.0))
 	_pulse_time = 0.0
 
 func show_zone(width: float, text: String = "", vertical_offset: float = 0.0) -> void:
+	SoundManager.play_boss_telegraph()
 	visible = true
 	position = Vector2(0.0, vertical_offset)
 	var half_width: float = max(width * 0.5, 24.0)
@@ -73,6 +90,9 @@ func show_zone(width: float, text: String = "", vertical_offset: float = 0.0) ->
 		Vector2(half_width, 0.0),
 	])
 	_head.visible = false
+	_rune.visible = true
+	_rune.position = Vector2.ZERO
+	_rune.scale = Vector2.ONE * clampf(width / 620.0, 0.26, 0.46)
 	_set_label(text, Vector2(-60.0, -30.0))
 	_pulse_time = 0.0
 
@@ -84,6 +104,8 @@ func hide_warning() -> void:
 		_head.visible = false
 	if _label != null:
 		_label.visible = false
+	if _rune != null:
+		_rune.visible = false
 
 func _set_label(text: String, pos: Vector2) -> void:
 	if _label == null:

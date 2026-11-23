@@ -1,0 +1,206 @@
+extends CanvasLayer
+class_name RestMenu
+
+var _save_point: Node = null
+var _did_pause_tree := false
+var _screen: Control = null
+var _status_label: Label = null
+var _skin_button: Button = null
+
+const _BLONDE_SKIN_UNLOCK_FLAG := "heroine_blonde_skin_unlocked"
+const _BLONDE_SKIN_EQUIPPED_FLAG := "heroine_blonde_skin_equipped"
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	layer = 190
+	_build_ui()
+	visible = false
+
+func configure(save_point: Node) -> void:
+	_save_point = save_point
+
+func open_menu() -> bool:
+	if _save_point == null or not _save_point.has_method("has_nearby_player") \
+			or not bool(_save_point.call("has_nearby_player")):
+		return false
+	visible = true
+	if not get_tree().paused:
+		get_tree().paused = true
+		_did_pause_tree = true
+	else:
+		_did_pause_tree = false
+	var room_name := GameManager.current_room_name
+	_status_label.text = room_name if not room_name.is_empty() else "当前休息节点"
+	_refresh_skin_button()
+	var restore_button := get_node_or_null("Screen/Panel/Margin/Content/Restore") as Button
+	if restore_button != null:
+		restore_button.grab_focus()
+	return true
+
+func close_menu() -> void:
+	if not visible:
+		return
+	visible = false
+	if _did_pause_tree:
+		get_tree().paused = false
+		_did_pause_tree = false
+
+func is_open() -> bool:
+	return visible
+
+func restore_and_save(persist_progress: bool = true) -> bool:
+	if _save_point == null or not _save_point.has_method("rest_and_save"):
+		return false
+	var restored := bool(_save_point.call("rest_and_save", persist_progress))
+	if restored:
+		close_menu()
+	return restored
+
+func open_area_map() -> bool:
+	var maps := get_tree().get_nodes_in_group("full_map_ui")
+	if maps.is_empty():
+		return false
+	close_menu()
+	maps[0].call_deferred("open_map")
+	return true
+
+func open_oath_menu() -> bool:
+	var oath_menus := get_tree().get_nodes_in_group("snow_oath_ui")
+	if oath_menus.is_empty():
+		NotificationManager.show_item_acquired("雪誓徽记", "尚未取得可装配的雪誓徽记。")
+		return false
+	close_menu()
+	oath_menus[0].call_deferred("open_menu")
+	return true
+
+func open_story_log() -> bool:
+	var story_logs := get_tree().get_nodes_in_group("story_log_ui")
+	if story_logs.is_empty():
+		return false
+	close_menu()
+	story_logs[0].call_deferred("open_log")
+	return true
+
+func toggle_cosmetic_skin(persist_progress: bool = true) -> bool:
+	if not GameManager.has_story_flag(_BLONDE_SKIN_UNLOCK_FLAG):
+		return false
+	var equip_blonde := not GameManager.has_story_flag(_BLONDE_SKIN_EQUIPPED_FLAG)
+	GameManager.set_story_flag(_BLONDE_SKIN_EQUIPPED_FLAG, equip_blonde)
+	for player in get_tree().get_nodes_in_group("player"):
+		if player.has_method("refresh_cosmetic_skin"):
+			player.call("refresh_cosmetic_skin")
+	_refresh_skin_button()
+	_status_label.text = "当前外观：%s" % ("晨曦淡金发" if equip_blonde else "冰蓝银白发")
+	if persist_progress:
+		SaveSystem.save()
+	return true
+
+func _refresh_skin_button() -> void:
+	if _skin_button == null:
+		return
+	var unlocked := GameManager.has_story_flag(_BLONDE_SKIN_UNLOCK_FLAG)
+	_skin_button.visible = unlocked
+	_skin_button.disabled = not unlocked
+	if unlocked:
+		var blonde_equipped := GameManager.has_story_flag(_BLONDE_SKIN_EQUIPPED_FLAG)
+		_skin_button.text = "切换发色：%s" % ("冰蓝银白" if blonde_equipped else "晨曦淡金")
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event.is_action_pressed("ui_cancel"):
+		close_menu()
+		get_viewport().set_input_as_handled()
+
+func _build_ui() -> void:
+	var font := SceneManager.get_ui_font()
+	_screen = Control.new()
+	_screen.name = "Screen"
+	_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_screen)
+
+	var dim := ColorRect.new()
+	dim.name = "Dim"
+	dim.color = Color(0.01, 0.025, 0.045, 0.78)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_screen.add_child(dim)
+
+	var panel := PanelContainer.new()
+	panel.name = "Panel"
+	panel.anchor_left = 0.5
+	panel.anchor_top = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_bottom = 0.5
+	panel.offset_left = -240.0
+	panel.offset_top = -232.0
+	panel.offset_right = 240.0
+	panel.offset_bottom = 232.0
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.055, 0.095, 0.135, 0.98)
+	panel_style.border_color = Color(0.34, 0.65, 0.76, 0.88)
+	panel_style.set_border_width_all(1)
+	panel_style.set_corner_radius_all(6)
+	panel.add_theme_stylebox_override("panel", panel_style)
+	_screen.add_child(panel)
+
+	var margin := MarginContainer.new()
+	margin.name = "Margin"
+	margin.add_theme_constant_override("margin_left", 30)
+	margin.add_theme_constant_override("margin_right", 30)
+	margin.add_theme_constant_override("margin_top", 24)
+	margin.add_theme_constant_override("margin_bottom", 24)
+	panel.add_child(margin)
+
+	var content := VBoxContainer.new()
+	content.name = "Content"
+	content.add_theme_constant_override("separation", 12)
+	margin.add_child(content)
+	var title := Label.new()
+	title.name = "Title"
+	title.text = "休息节点"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 25)
+	title.add_theme_color_override("font_color", Color(0.90, 0.97, 1.0, 1.0))
+	if font != null:
+		title.add_theme_font_override("font", font)
+	content.add_child(title)
+
+	_status_label = Label.new()
+	_status_label.name = "Status"
+	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status_label.add_theme_font_size_override("font_size", 15)
+	_status_label.add_theme_color_override("font_color", Color(0.66, 0.86, 0.94, 1.0))
+	if font != null:
+		_status_label.add_theme_font_override("font", font)
+	content.add_child(_status_label)
+
+	var restore := _make_menu_button("Restore", "恢复并存档", font)
+	restore.pressed.connect(func(): restore_and_save())
+	content.add_child(restore)
+	var map_button := _make_menu_button("Map", "查看本区地图", font)
+	map_button.pressed.connect(open_area_map)
+	content.add_child(map_button)
+	var story_button := _make_menu_button("StoryLog", "查看剧情日志", font)
+	story_button.pressed.connect(open_story_log)
+	content.add_child(story_button)
+	var oath_button := _make_menu_button("Oaths", "调整雪誓徽记", font)
+	oath_button.pressed.connect(open_oath_menu)
+	content.add_child(oath_button)
+	_skin_button = _make_menu_button("CosmeticSkin", "切换发色：晨曦淡金", font)
+	_skin_button.visible = false
+	_skin_button.pressed.connect(toggle_cosmetic_skin)
+	content.add_child(_skin_button)
+	var close_button := _make_menu_button("Close", "返回", font)
+	close_button.pressed.connect(close_menu)
+	content.add_child(close_button)
+
+func _make_menu_button(node_name: String, button_text: String, font: Font) -> Button:
+	var button := Button.new()
+	button.name = node_name
+	button.text = button_text
+	button.custom_minimum_size = Vector2(0, 43)
+	button.add_theme_font_size_override("font_size", 16)
+	if font != null:
+		button.add_theme_font_override("font", font)
+	return button

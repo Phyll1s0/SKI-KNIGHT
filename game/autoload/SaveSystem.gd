@@ -3,6 +3,15 @@ extends Node
 # 使用 user:// 存档，JSON 格式
 
 const SAVE_PATH := "user://skiknight_save.json"
+const GLACIER_MAZE_SCENE := "res://scenes/maps/GlacierMaze.tscn"
+const BLIZZARD_HIGHLANDS_SCENE := "res://scenes/maps/BlizzardHighlands.tscn"
+const ICE_CAVE_SCENE := "res://scenes/maps/IceCave.tscn"
+const SNOWY_PEAK_SCENE := "res://scenes/maps/SnowyPeak.tscn"
+const BOSS1_DEFEATED_FLAG := "boss1_defeated"
+const BOSS2_DEFEATED_FLAG := "boss2_defeated"
+const BOSS3_DEFEATED_FLAG := "boss3_defeated"
+const FINAL_BOSS_DEFEATED_FLAG := "final_boss_defeated"
+const PEAK_DESCENT_START_X := 4100.0
 
 # 保存装备掉落，不更新复活点（供死亡时调用）
 func save_equipment_drops_only() -> void:
@@ -69,6 +78,7 @@ func save() -> void:
 		"has_suit_fragment": GameManager.has_suit_fragment,
 		"has_goggles_part":  GameManager.has_goggles_part,
 		"story_flags": GameManager.story_flags,
+		"discovered_rooms": GameManager.discovered_rooms,
 		"equipment": {
 			"helmet":    EquipmentManager.equipment_level[EquipmentManager.Slot.HELMET],
 			"goggles":   EquipmentManager.equipment_level[EquipmentManager.Slot.GOGGLES],
@@ -82,6 +92,8 @@ func save() -> void:
 			"suit":      EquipmentManager.unlocked_level[EquipmentManager.Slot.SUIT],
 		},
 		"skills":       SkillManager.serialize(),
+		"story_log": StoryLogManager.serialize(),
+		"snow_oaths": SnowOathManager.serialize(),
 		"pending_equipment_drops": GameManager.pending_equipment_drops,
 		"current_scene": get_tree().current_scene.scene_file_path,
 		"respawn_x":    GameManager.respawn_position.x,
@@ -91,6 +103,24 @@ func save() -> void:
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	file.store_string(JSON.stringify(data, "\t"))
 	file.close()
+
+func save_room_progress_only() -> void:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return
+	var read_file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if read_file == null:
+		return
+	var parsed: Variant = JSON.parse_string(read_file.get_as_text())
+	read_file.close()
+	if not parsed is Dictionary:
+		return
+	var data: Dictionary = parsed
+	data["discovered_rooms"] = GameManager.discovered_rooms
+	var write_file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if write_file == null:
+		return
+	write_file.store_string(JSON.stringify(data, "\t"))
+	write_file.close()
 
 func load_save() -> bool:
 	if not FileAccess.file_exists(SAVE_PATH):
@@ -123,7 +153,19 @@ func load_save() -> bool:
 	GameManager.gold               = data.get("gold", 0)
 	GameManager.has_suit_fragment  = data.get("has_suit_fragment", false)
 	GameManager.has_goggles_part   = data.get("has_goggles_part",  false)
-	GameManager.story_flags = data.get("story_flags", {}).duplicate(true) if data.get("story_flags", {}) is Dictionary else {}
+	var saved_story_flags: Variant = data.get("story_flags", null)
+	GameManager.story_flags = saved_story_flags.duplicate(true) if saved_story_flags is Dictionary else {}
+	var saved_discovered_rooms: Variant = data.get("discovered_rooms", null)
+	GameManager.discovered_rooms = saved_discovered_rooms.duplicate(true) if saved_discovered_rooms is Dictionary else {}
+	GameManager.current_room_scene = ""
+	GameManager.current_room_id = ""
+	GameManager.current_room_name = ""
+	if GameManager.evolution_count >= 1:
+		GameManager.set_story_flag(BOSS1_DEFEATED_FLAG, true)
+	if GameManager.evolution_count >= 2:
+		GameManager.set_story_flag(BOSS2_DEFEATED_FLAG, true)
+	if not saved_story_flags is Dictionary and GameManager.evolution_count >= 3:
+		GameManager.set_story_flag(BOSS3_DEFEATED_FLAG, true)
 	GameManager.clear_death_retry_state()
 	GameManager.pending_equipment_drops.clear()
 	for entry in data.get("pending_equipment_drops", []):
@@ -132,6 +174,8 @@ func load_save() -> bool:
 
 	if data.has("skills"):
 		SkillManager.deserialize(data["skills"])
+	StoryLogManager.deserialize(data.get("story_log", {}))
+	SnowOathManager.deserialize(data.get("snow_oaths", {}))
 
 	if data.has("equipment"):
 		var eq: Dictionary = data["equipment"]
@@ -159,6 +203,8 @@ func load_save() -> bool:
 	else:
 		# 旧存档无 respawn_scene 字段，从 current_scene 推断（存档点必定在存档时所在的场景）
 		GameManager.respawn_scene = data.get("current_scene", "")
+	if _is_illegal_peak_post_boss_spawn(GameManager.respawn_scene, GameManager.respawn_position):
+		GameManager.respawn_position = Vector2.ZERO
 
 	# 复活时恢复满血，emit 信号让 HUD 刷新
 	GameManager.player_hp = GameManager.player_max_hp
@@ -170,9 +216,32 @@ func load_save() -> bool:
 	var go_scene: String = GameManager.respawn_scene
 	if go_scene.is_empty():
 		go_scene = data.get("current_scene", "")
+	if _is_illegal_peak_scene(go_scene):
+		go_scene = ICE_CAVE_SCENE
+		spawn_target = "FromPeak"
+	if _is_illegal_ice_cave_scene(go_scene):
+		go_scene = BLIZZARD_HIGHLANDS_SCENE
+		spawn_target = "FromIceCave"
+	if _is_illegal_blizzard_scene(go_scene):
+		go_scene = GLACIER_MAZE_SCENE
+		spawn_target = "FromBlizzard"
 	if not go_scene.is_empty():
 		SceneManager.go_to(go_scene, spawn_target)
 	return true
+
+func _is_illegal_blizzard_scene(scene_path: String) -> bool:
+	return scene_path == BLIZZARD_HIGHLANDS_SCENE and not GameManager.has_story_flag(BOSS1_DEFEATED_FLAG)
+
+func _is_illegal_ice_cave_scene(scene_path: String) -> bool:
+	return scene_path == ICE_CAVE_SCENE and not GameManager.has_story_flag(BOSS2_DEFEATED_FLAG)
+
+func _is_illegal_peak_scene(scene_path: String) -> bool:
+	return scene_path == SNOWY_PEAK_SCENE and not GameManager.has_story_flag(BOSS3_DEFEATED_FLAG)
+
+func _is_illegal_peak_post_boss_spawn(scene_path: String, spawn_position: Vector2) -> bool:
+	return scene_path == SNOWY_PEAK_SCENE \
+		and spawn_position.x >= PEAK_DESCENT_START_X \
+		and not GameManager.has_story_flag(FINAL_BOSS_DEFEATED_FLAG)
 
 func has_save() -> bool:
 	return FileAccess.file_exists(SAVE_PATH)

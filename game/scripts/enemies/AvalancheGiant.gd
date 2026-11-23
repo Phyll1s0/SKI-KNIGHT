@@ -2,25 +2,41 @@ extends CharacterBody2D
 
 const _PLACEHOLDER_VISUALS := preload("res://scripts/systems/BossPlaceholderVisuals.gd")
 const _BOSS_ATTACK_TELEGRAPH := preload("res://scripts/systems/BossAttackTelegraph.gd")
+const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
+const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
+const _GENERATED_SHEET_PATH := "res://assets/generated/animation/avalanche_giant_timeline_12x320.png"
+const _GENERATED_FRAME_COUNT := 12
+const _GENERATED_SPRITE_SCALE := Vector2(0.70, 0.70)
+const _GENERATED_SPRITE_OFFSET := Vector2(0.0, -17.0)
 
-@export var max_hp: int = 1020
+signal defeated
+
+@export var max_hp: int = 1080
 @export var punch_damage: int = 28
-@export var slam_damage: int = 40
-@export var avalanche_damage: int = 24
-@export var move_speed: float = 68.0
+@export var slam_damage: int = 42
+@export var avalanche_damage: int = 25
+@export var move_speed: float = 92.0
 @export var gravity: float = 980.0
-@export var detect_range: float = 620.0
+@export var detect_range: float = 720.0
 @export var melee_range: float = 72.0
 @export var slam_range: float = 220.0
 @export var avalanche_range: float = 360.0
-@export var slam_cooldown: float = 5.0
-@export var avalanche_cooldown: float = 4.2
+@export var slam_cooldown: float = 4.6
+@export var avalanche_cooldown: float = 3.8
 @export var exp_reward: int = 620
 @export var gold_reward: int = 220
-@export var contact_damage: int = 16
-@export var contact_cooldown: float = 1.15
-@export var sweep_damage: int = 24
-@export var sweep_cooldown: float = 4.8
+@export var sweep_damage: int = 25
+@export var sweep_cooldown: float = 4.2
+@export var rush_damage: int = 30
+@export var rush_speed: float = 300.0
+@export var rush_range: float = 520.0
+@export var rush_cooldown: float = 4.9
+@export var quake_damage: int = 26
+@export var stagger_lockout: float = 0.75
+@export var slam_air_track_speed: float = 178.0
+@export var slam_air_accel: float = 540.0
+@export var arena_min_x: float = 0.0
+@export var arena_max_x: float = 0.0
 
 var hp: int = max_hp
 var _is_dead: bool = false
@@ -28,19 +44,37 @@ var _phase2: bool = false
 var _slam_timer: float = 2.4
 var _avalanche_timer: float = 1.8
 var _state_timer: float = 0.0
-var _contact_timer: float = 0.0
 var _facing: float = 1.0
 var _sweep_timer: float = 2.2
+var _rush_timer: float = 2.8
+var _stagger_lockout_timer: float = 0.0
+var _rush_hit_done: bool = false
+var _enrage_quake_done: bool = false
+var _using_generated_sheet: bool = false
+var _attack_hit_done := false
+var _recovery_duration := 0.60
+var _last_attack := ""
+var _attack_cycle := 0
+var _combat_grace_timer: float = 1.0
+var _narrative_intro_active: bool = false
 
-enum State { IDLE, ROAM, PUNCH_WINDUP, PUNCH, SLAM_WINDUP, SLAM_AIR, SLAM_LAND, AVALANCHE_CAST, SWEEP_WINDUP, SWEEP, HURT, DEAD }
+enum State {
+	IDLE, ROAM,
+	PUNCH_WINDUP, PUNCH,
+	SLAM_WINDUP, SLAM_AIR, SLAM_LAND,
+	AVALANCHE_CAST,
+	SWEEP_WINDUP, SWEEP,
+	RUSH_WINDUP, RUSHING, RUSH_RECOVER,
+	RECOVERY, ENRAGE, HURT, DEAD
+}
 var state: State = State.IDLE
 
 @onready var sprite: Sprite2D = $Sprite2D
-@onready var body_collision: CollisionShape2D = $CollisionShape2D
 @onready var punch_area: Area2D = $PunchArea
 @onready var slam_area: Area2D = $SlamArea
 @onready var avalanche_area: Area2D = $AvalancheArea
 @onready var detect_area: Area2D = $DetectArea
+@onready var detect_collision: CollisionShape2D = $DetectArea/DetectCollision
 
 var _player: CharacterBody2D = null
 var _telegraph: Node = null
@@ -48,6 +82,7 @@ var _telegraph: Node = null
 func _ready() -> void:
 	add_to_group("enemy")
 	_ensure_placeholder_visuals()
+	_apply_generated_sprite_sheet()
 	_telegraph = _BOSS_ATTACK_TELEGRAPH.new()
 	add_child(_telegraph)
 	punch_area.monitoring = false
@@ -63,6 +98,7 @@ func _ready() -> void:
 	avalanche_area.set_collision_mask_value(2, true)
 	detect_area.set_collision_mask_value(1, false)
 	detect_area.set_collision_mask_value(2, true)
+	_apply_detect_range()
 	hp = max_hp
 	_set_facing(1.0)
 
@@ -70,9 +106,118 @@ func _ensure_placeholder_visuals() -> void:
 	if sprite != null and sprite.texture == null:
 		sprite.texture = _PLACEHOLDER_VISUALS.make_avalanche_giant_body()
 
+func _apply_generated_sprite_sheet() -> void:
+	if sprite == null:
+		return
+	var texture := load(_GENERATED_SHEET_PATH) as Texture2D
+	if texture == null:
+		return
+	sprite.texture = texture
+	sprite.hframes = _GENERATED_FRAME_COUNT
+	sprite.vframes = 1
+	sprite.frame = 0
+	sprite.position = _GENERATED_SPRITE_OFFSET
+	sprite.scale = _GENERATED_SPRITE_SCALE
+	_using_generated_sheet = true
+
 func _change_state(new_state: State) -> void:
 	state = new_state
 	_state_timer = 0.0
+	_update_visual()
+
+func _update_visual() -> void:
+	if not _using_generated_sheet or sprite == null:
+		return
+	match state:
+		State.ROAM:
+			_ANIMATION_TIMELINE.apply(sprite, [0, 1, 2, 3], _state_timer, 0.64, true)
+		State.PUNCH_WINDUP:
+			_ANIMATION_TIMELINE.apply(sprite, [3, 4], _state_timer, 0.40)
+		State.PUNCH:
+			_ANIMATION_TIMELINE.apply(sprite, [4, 5], _state_timer, 0.18)
+		State.SWEEP_WINDUP:
+			_ANIMATION_TIMELINE.apply(sprite, [3, 6], _state_timer, 0.46)
+		State.SWEEP:
+			_ANIMATION_TIMELINE.apply(sprite, [6, 5], _state_timer, 0.18)
+		State.AVALANCHE_CAST:
+			_ANIMATION_TIMELINE.apply(sprite, [3, 7], _state_timer, 1.05)
+		State.RUSH_WINDUP:
+			_ANIMATION_TIMELINE.apply(sprite, [3, 7], _state_timer, 0.55)
+		State.RUSHING:
+			_ANIMATION_TIMELINE.apply(sprite, [7, 5], _state_timer, 0.30)
+		State.RUSH_RECOVER:
+			_ANIMATION_TIMELINE.apply(sprite, [7, 3, 0], _state_timer, 0.55)
+		State.SLAM_WINDUP:
+			_ANIMATION_TIMELINE.apply(sprite, [3, 8], _state_timer, 0.60)
+		State.SLAM_AIR:
+			sprite.frame = 8
+		State.SLAM_LAND:
+			_ANIMATION_TIMELINE.apply(sprite, [8, 9], _state_timer, 0.28)
+		State.RECOVERY:
+			var recover_start := 5
+			match _last_attack:
+				"slam": recover_start = 9
+				"avalanche", "rush": recover_start = 7
+				"sweep": recover_start = 6
+			_ANIMATION_TIMELINE.apply(sprite, [recover_start, 3, 0], _state_timer, _recovery_duration)
+		State.ENRAGE, State.HURT:
+			sprite.frame = 10
+		State.DEAD:
+			sprite.frame = 11
+		_:
+			sprite.frame = 0
+
+func play_narrative_intro_pose() -> void:
+	if _is_dead or _narrative_intro_active:
+		return
+	_narrative_intro_active = true
+	punch_area.monitoring = false
+	slam_area.monitoring = false
+	avalanche_area.monitoring = false
+	velocity.x = 0.0
+	_change_state(State.SLAM_LAND)
+	if sprite != null:
+		var rest_position := sprite.position
+		var rest_scale := sprite.scale
+		var pull := create_tween().set_parallel(true)
+		pull.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		pull.tween_property(sprite, "position", rest_position + Vector2(0.0, -7.0), 0.38)
+		pull.tween_property(sprite, "scale", Vector2(rest_scale.x * 0.96, rest_scale.y * 1.05), 0.38)
+		await pull.finished
+		_spawn_narrative_chains()
+		var strike := create_tween().set_parallel(true)
+		strike.set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		strike.tween_property(sprite, "position", rest_position + Vector2(0.0, 12.0), 0.16)
+		strike.tween_property(sprite, "scale", Vector2(rest_scale.x * 1.06, rest_scale.y * 0.92), 0.16)
+		await strike.finished
+		var settle := create_tween().set_parallel(true)
+		settle.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		settle.tween_property(sprite, "position", rest_position, 0.34)
+		settle.tween_property(sprite, "scale", rest_scale, 0.34)
+		await settle.finished
+	_combat_grace_timer = maxf(_combat_grace_timer, 1.35)
+	_recovery_duration = 0.80
+	_narrative_intro_active = false
+	_change_state(State.RECOVERY)
+
+func _spawn_narrative_chains() -> void:
+	if has_node("NarrativeChains"):
+		return
+	var chains := Node2D.new()
+	chains.name = "NarrativeChains"
+	chains.z_index = -1
+	add_child(chains)
+	for side in [-1.0, 1.0]:
+		var chain := Line2D.new()
+		chain.width = 5.0
+		chain.default_color = Color(0.34, 0.60, 0.78, 0.84)
+		chain.points = PackedVector2Array([
+			Vector2(side * 34.0, 4.0),
+			Vector2(side * 66.0, 18.0),
+			Vector2(side * 92.0, 10.0),
+			Vector2(side * 126.0, 30.0),
+		])
+		chains.add_child(chain)
 
 func _set_facing(dir: float) -> void:
 	if is_zero_approx(dir):
@@ -93,18 +238,21 @@ func _physics_process(delta: float) -> void:
 	_slam_timer = max(_slam_timer - delta, 0.0)
 	_avalanche_timer = max(_avalanche_timer - delta, 0.0)
 	_sweep_timer = max(_sweep_timer - delta, 0.0)
-	_contact_timer = max(_contact_timer - delta, 0.0)
+	_rush_timer = max(_rush_timer - delta, 0.0)
+	_stagger_lockout_timer = max(_stagger_lockout_timer - delta, 0.0)
+	_combat_grace_timer = max(_combat_grace_timer - delta, 0.0)
 	if _telegraph != null:
 		_telegraph.hide_warning()
 
 	if not is_on_floor():
 		velocity.y += gravity * delta
+	if _narrative_intro_active:
+		velocity.x = 0.0
+		move_and_slide()
+		return
 
 	if not _phase2 and float(hp) / float(max_hp) <= 0.45:
-		_phase2 = true
-		slam_cooldown = 3.8
-		avalanche_cooldown = 3.2
-		move_speed = 80.0
+		_enter_phase2()
 
 	match state:
 		State.IDLE:
@@ -116,66 +264,133 @@ func _physics_process(delta: float) -> void:
 		State.PUNCH_WINDUP:
 			velocity.x = 0.0
 			if _telegraph != null:
-				_telegraph.show_forward(_facing, 118.0, "重拳", -30.0)
+				_telegraph.show_forward(_facing, 118.0, "", -30.0)
 			if _state_timer >= 0.4:
 				punch_area.monitoring = true
+				_attack_hit_done = false
+				_last_attack = "punch"
 				_change_state(State.PUNCH)
 		State.PUNCH:
 			velocity.x = 0.0
 			if _state_timer >= 0.18:
 				punch_area.monitoring = false
-				_change_state(State.ROAM)
+				_recovery_duration = 0.55
+				_change_state(State.RECOVERY)
 		State.SLAM_WINDUP:
 			velocity.x = 0.0
 			if _telegraph != null:
-				_telegraph.show_zone(240.0, "践踏", 16.0)
+				_telegraph.show_zone(240.0, "", 16.0)
 			if _state_timer >= 0.6:
+				if is_instance_valid(_player):
+					_set_facing(_player.global_position.x - global_position.x)
+				velocity.x = _facing * slam_air_track_speed * (1.12 if _phase2 else 0.86)
 				velocity.y = -620.0
 				_change_state(State.SLAM_AIR)
 		State.SLAM_AIR:
+			if is_instance_valid(_player):
+				var slam_dir: float = signf(_player.global_position.x - global_position.x)
+				if not is_zero_approx(slam_dir):
+					velocity.x = move_toward(
+						velocity.x,
+						slam_dir * slam_air_track_speed * (1.22 if _phase2 else 1.0),
+						slam_air_accel * delta
+					)
 			if _state_timer > 0.12 and is_on_floor():
 				slam_area.monitoring = true
+				_attack_hit_done = false
+				_last_attack = "slam"
 				_change_state(State.SLAM_LAND)
 		State.SLAM_LAND:
 			velocity.x = 0.0
-			if _state_timer >= 0.4:
+			if _state_timer >= 0.28:
 				slam_area.monitoring = false
 				_slam_timer = slam_cooldown
-				_change_state(State.ROAM)
+				_recovery_duration = 0.65
+				_change_state(State.RECOVERY)
 		State.AVALANCHE_CAST:
 			velocity.x = 0.0
 			if _telegraph != null:
-				_telegraph.show_forward(_facing, 230.0, "雪崩", -22.0)
+				_telegraph.show_forward(_facing, 230.0, "", -22.0)
 			if _state_timer >= 0.75 and _state_timer < 0.82:
 				avalanche_area.monitoring = true
-			if _state_timer >= 1.18:
+			if _state_timer >= 1.05:
 				avalanche_area.monitoring = false
 				_avalanche_timer = avalanche_cooldown
-				_change_state(State.ROAM)
+				_recovery_duration = 0.70
+				_change_state(State.RECOVERY)
 		State.SWEEP_WINDUP:
 			velocity.x = 0.0
 			if _telegraph != null:
-				_telegraph.show_forward(_facing, 188.0, "横扫", -20.0)
+				_telegraph.show_forward(_facing, 188.0, "", -20.0)
 			if _state_timer >= 0.46:
+				_attack_hit_done = false
 				_hit_player_in_box(188.0, 52.0, sweep_damage, "雪崩巨人横扫")
+				_last_attack = "sweep"
 				_sweep_timer = sweep_cooldown
 				_change_state(State.SWEEP)
 		State.SWEEP:
 			velocity.x = 0.0
 			if _state_timer >= 0.18:
+				_recovery_duration = 0.55
+				_change_state(State.RECOVERY)
+		State.RUSH_WINDUP:
+			velocity.x = 0.0
+			if _telegraph != null:
+				_telegraph.show_forward(_facing, 330.0, "", -18.0)
+			var windup_time := 0.45 if _phase2 else 0.55
+			if _state_timer >= windup_time:
+				_rush_hit_done = false
+				_last_attack = "rush"
+				velocity.x = _facing * rush_speed * (1.14 if _phase2 else 1.0)
+				_change_state(State.RUSHING)
+		State.RUSHING:
+			if not _rush_hit_done and _state_timer <= 0.30:
+				_rush_hit_done = _hit_player_in_box(132.0, 70.0, rush_damage, "雪崩巨人冰峰冲撞")
+			if is_on_wall() or _state_timer >= (0.48 if _phase2 else 0.58):
+				velocity.x = 0.0
+				_change_state(State.RUSH_RECOVER)
+		State.RUSH_RECOVER:
+			_reposition_during_recovery(delta, 0.55, 158.0, move_speed * 0.82)
+			if _state_timer >= 0.55:
+				_rush_timer = rush_cooldown * (0.78 if _phase2 else 1.0)
+				_change_state(State.ROAM)
+		State.RECOVERY:
+			_reposition_during_recovery(delta, _recovery_duration, 150.0, move_speed * 0.76)
+			if _state_timer >= _recovery_duration:
+				_change_state(State.ROAM)
+		State.ENRAGE:
+			velocity.x = 0.0
+			if _telegraph != null:
+				_telegraph.show_zone(340.0, "", 8.0)
+			if _state_timer >= 1.05 and not _enrage_quake_done:
+				_enrage_quake_done = true
+				_hit_player_in_radius(185.0, 80.0, quake_damage, "雪崩巨人山崩震击")
+				_flash_body(Color(1.7, 1.95, 2.2, 1.0), 0.08, 0.18)
+			if _state_timer >= 1.55:
+				_slam_timer = 0.0
+				_avalanche_timer = min(_avalanche_timer, 0.45)
+				_rush_timer = min(_rush_timer, 0.85)
 				_change_state(State.ROAM)
 		State.HURT:
 			velocity.x = move_toward(velocity.x, 0.0, 420.0 * delta)
-			if _state_timer >= 0.26:
+			if _state_timer >= (0.18 if _phase2 else 0.26):
 				_change_state(State.ROAM)
 
 	move_and_slide()
-	_check_contact_damage()
+	var hit_arena_edge := _clamp_to_arena()
+	if hit_arena_edge:
+		if state == State.RUSHING:
+			velocity.x = 0.0
+			_change_state(State.RUSH_RECOVER)
+		elif state == State.SLAM_AIR:
+			velocity.x = 0.0
 
-	if velocity.x != 0.0:
-		_set_facing(velocity.x)
+	_update_visual()
 
 func _do_roam() -> void:
+	if _combat_grace_timer > 0.0:
+		velocity.x = 0.0
+		return
 	if not is_instance_valid(_player):
 		velocity.x = 0.0
 		_change_state(State.IDLE)
@@ -185,49 +400,108 @@ func _do_roam() -> void:
 	var x_dist: float = absf(_player.global_position.x - global_position.x)
 	var y_dist: float = absf(_player.global_position.y - global_position.y)
 	_set_facing(dir if not is_zero_approx(dir) else _facing)
+	var candidates: Array[String] = []
 	if x_dist <= melee_range and y_dist <= 64.0:
-		_change_state(State.PUNCH_WINDUP)
-		return
-	if _sweep_timer <= 0.0 and x_dist >= 96.0 and x_dist <= 188.0 and y_dist <= 70.0:
-		_change_state(State.SWEEP_WINDUP)
-		return
-	if _slam_timer <= 0.0 and dist <= slam_range:
-		_change_state(State.SLAM_WINDUP)
-		return
-	if _avalanche_timer <= 0.0 and dist <= avalanche_range:
-		_change_state(State.AVALANCHE_CAST)
+		candidates.append("punch")
+	if _phase2:
+		if _sweep_timer <= 0.0 and x_dist >= 96.0 and x_dist <= 188.0 and y_dist <= 70.0:
+			candidates.append("sweep")
+		if _rush_timer <= 0.0 and x_dist >= 160.0 and x_dist <= rush_range and y_dist <= 96.0:
+			candidates.append("rush")
+	else:
+		if _slam_timer <= 0.0 and dist <= slam_range:
+			candidates.append("slam")
+		if _avalanche_timer <= 0.0 and dist <= avalanche_range:
+			candidates.append("avalanche")
+	var selected_attack := _COMBAT_RULES.choose_attack(candidates, _last_attack, _attack_cycle)
+	if not selected_attack.is_empty():
+		_attack_cycle += 1
+		match selected_attack:
+			"punch": _change_state(State.PUNCH_WINDUP)
+			"sweep": _change_state(State.SWEEP_WINDUP)
+			"rush": _change_state(State.RUSH_WINDUP)
+			"slam": _change_state(State.SLAM_WINDUP)
+			"avalanche":
+				_attack_hit_done = false
+				_last_attack = "avalanche"
+				_change_state(State.AVALANCHE_CAST)
 		return
 	if is_on_wall() and is_on_floor():
 		velocity.y = -360.0
-	velocity.x = dir * move_speed
+	var catchup_multiplier := 1.26 if x_dist > 280.0 else 1.0
+	var approach_speed := move_speed * (1.16 if _phase2 else 1.0) * catchup_multiplier
+	velocity.x = _COMBAT_RULES.get_spacing_velocity(
+		_player.global_position.x - global_position.x, 120.0, 215.0,
+		approach_speed, move_speed * 0.68
+	)
 
-func _get_body_half_extents() -> Vector2:
-	if body_collision != null:
-		if body_collision.shape is RectangleShape2D:
-			return (body_collision.shape as RectangleShape2D).size * 0.5
-		if body_collision.shape is CircleShape2D:
-			var radius: float = (body_collision.shape as CircleShape2D).radius
-			return Vector2(radius, radius)
-	return Vector2(32.0, 46.0)
-
-func _check_contact_damage() -> void:
-	if _contact_timer > 0.0 or _is_dead or not is_instance_valid(_player):
-		return
-	var extents: Vector2 = _get_body_half_extents()
-	var x_dist: float = absf(_player.global_position.x - global_position.x)
-	var y_dist: float = absf(_player.global_position.y - global_position.y)
-	if x_dist <= extents.x + 18.0 and y_dist <= extents.y + 18.0:
-		_player.take_damage(contact_damage, global_position, "雪崩巨人碰撞")
-		_contact_timer = contact_cooldown
-
-func _hit_player_in_box(forward_range: float, half_height: float, damage: int, source_name: String) -> void:
+func _reposition_during_recovery(delta: float, duration: float, distance: float, speed: float) -> void:
 	if not is_instance_valid(_player):
+		velocity.x = move_toward(velocity.x, 0.0, 700.0 * delta)
 		return
+	var delta_x := _player.global_position.x - global_position.x
+	_set_facing(delta_x)
+	velocity.x = _COMBAT_RULES.get_recovery_velocity(
+		velocity.x, delta_x, _state_timer, duration, distance, speed, delta
+	)
+
+func _enter_phase2() -> void:
+	_phase2 = true
+	slam_cooldown = 3.5
+	avalanche_cooldown = 2.8
+	sweep_cooldown = 3.4
+	rush_cooldown = 4.4
+	move_speed = 108.0
+	_slam_timer = 0.0
+	_avalanche_timer = 0.65
+	_rush_timer = 1.1
+	_enrage_quake_done = false
+	if sprite != null:
+		sprite.modulate = Color(1.0, 1.12, 1.22, 1.0)
+	_change_state(State.ENRAGE)
+
+func get_phase_attack_set() -> Array[String]:
+	if _phase2:
+		return ["punch", "sweep", "rush"]
+	return ["punch", "slam", "avalanche"]
+
+func get_phase_skill() -> String:
+	return "enrage" if _phase2 else ""
+
+func _apply_detect_range() -> void:
+	if detect_collision != null and detect_collision.shape is CircleShape2D:
+		(detect_collision.shape as CircleShape2D).radius = detect_range
+
+func _clamp_to_arena() -> bool:
+	if arena_max_x <= arena_min_x:
+		return false
+	var clamped_x: float = clampf(global_position.x, arena_min_x, arena_max_x)
+	if not is_equal_approx(clamped_x, global_position.x):
+		global_position.x = clamped_x
+		velocity.x = 0.0
+		return true
+	return false
+
+func _hit_player_in_box(forward_range: float, half_height: float, damage: int, source_name: String) -> bool:
+	if _attack_hit_done or not is_instance_valid(_player):
+		return false
 	var offset: Vector2 = _player.global_position - global_position
 	if offset.x * _facing < 0.0:
-		return
+		return false
 	if absf(offset.x) <= forward_range and absf(offset.y) <= half_height:
+		_attack_hit_done = true
 		_player.take_damage(damage, global_position, source_name)
+		return true
+	return false
+
+func _hit_player_in_radius(radius: float, half_height: float, damage: int, source_name: String) -> bool:
+	if not is_instance_valid(_player):
+		return false
+	var offset: Vector2 = _player.global_position - global_position
+	if absf(offset.x) <= radius and absf(offset.y) <= half_height:
+		_player.take_damage(damage, global_position, source_name)
+		return true
+	return false
 
 func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 	if _is_dead:
@@ -238,14 +512,27 @@ func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 	if hp <= 0:
 		_die()
 		return
-	if sprite != null:
-		var tween: Tween = create_tween()
-		tween.tween_property(sprite, "modulate", Color(2.0, 2.0, 2.0, 1.0), 0.05)
-		tween.tween_property(sprite, "modulate", Color(1.0, 1.0, 1.0, 1.0), 0.12)
-	if state != State.SLAM_AIR:
+	_flash_body(Color(2.0, 2.0, 2.0, 1.0), 0.05, 0.12)
+	if _should_stagger_from_hit():
 		var dir: float = sign(global_position.x - (hit_pos.x if hit_pos != Vector2.ZERO else global_position.x - 1.0))
-		velocity.x = dir * 90.0
+		velocity.x = dir * (64.0 if _phase2 else 90.0)
+		_stagger_lockout_timer = stagger_lockout * (0.65 if _phase2 else 1.0)
 		_change_state(State.HURT)
+
+func _should_stagger_from_hit() -> bool:
+	if _stagger_lockout_timer > 0.0:
+		return false
+	if state != State.IDLE and state != State.ROAM:
+		return false
+	return true
+
+func _flash_body(color: Color, in_time: float, out_time: float) -> void:
+	if sprite == null:
+		return
+	var target := Color(1.0, 1.12, 1.22, 1.0) if _phase2 else Color(1.0, 1.0, 1.0, 1.0)
+	var tween: Tween = create_tween()
+	tween.tween_property(sprite, "modulate", color, in_time)
+	tween.tween_property(sprite, "modulate", target, out_time)
 
 func _die() -> void:
 	_is_dead = true
@@ -253,12 +540,13 @@ func _die() -> void:
 	punch_area.monitoring = false
 	slam_area.monitoring = false
 	avalanche_area.monitoring = false
-	_contact_timer = 0.0
 	if _telegraph != null:
 		_telegraph.hide_warning()
+	GameManager.set_story_flag("boss3_defeated", true)
 	GameManager.gain_exp(exp_reward)
 	GameManager.drop_gold(gold_reward, get_parent(), global_position)
 	GameManager.evolve()
+	defeated.emit()
 	GameManager.on_enemy_killed()
 	var tween: Tween = create_tween()
 	tween.tween_property(self, "modulate:a", 0.0, 1.0)
@@ -276,13 +564,25 @@ func _on_detect_area_body_exited(body: Node) -> void:
 		_change_state(State.IDLE)
 
 func _on_punch_area_body_entered(body: Node) -> void:
-	if body.has_method("take_damage"):
+	if state == State.PUNCH and not _attack_hit_done and body.has_method("take_damage"):
+		_attack_hit_done = true
 		body.take_damage(punch_damage, global_position, "雪崩巨人重拳")
 
 func _on_slam_area_body_entered(body: Node) -> void:
-	if body.has_method("take_damage"):
+	if state == State.SLAM_LAND and not _attack_hit_done and body.has_method("take_damage"):
+		_attack_hit_done = true
 		body.take_damage(slam_damage, global_position, "雪崩巨人践踏")
 
 func _on_avalanche_area_body_entered(body: Node) -> void:
-	if body.has_method("take_damage"):
+	if state == State.AVALANCHE_CAST and _state_timer >= 0.75 and _state_timer <= 1.05 \
+			and not _attack_hit_done and body.has_method("take_damage"):
+		_attack_hit_done = true
 		body.take_damage(avalanche_damage, global_position, "雪崩巨人雪崩冲击")
+
+func take_posture_damage(_amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
+	if _is_dead or state in [State.SLAM_AIR, State.ENRAGE, State.RECOVERY, State.RUSH_RECOVER]:
+		return
+	var dir: float = sign(global_position.x - (hit_pos.x if hit_pos != Vector2.ZERO else global_position.x - 1.0))
+	velocity.x = dir * 70.0
+	_stagger_lockout_timer = stagger_lockout
+	_change_state(State.HURT)

@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://minimap_scene"]
 
 [ext_resource type="Script" path="res://scripts/ui/Minimap.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/ui/FullMap.tscn" id="2"]
 
 [sub_resource type="StyleBoxFlat" id="Style_panel"]
 bg_color = Color(0.0, 0.0, 0.0, 0.0)
@@ -14,13 +15,16 @@ script = ExtResource("1")
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -190.0
+offset_left = -310.0
 offset_top = 8.0
 offset_right = -10.0
-offset_bottom = 128.0
+offset_bottom = 192.0
 theme_override_styles/panel = SubResource("Style_panel")
 
 [node name="DrawArea" type="Control" parent="Panel"]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+clip_contents = true
+
+[node name="FullMap" parent="." instance=ExtResource("2")]

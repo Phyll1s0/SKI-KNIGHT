@@ -1,0 +1,158 @@
+extends Node
+
+signal entry_read(entry_id: String)
+signal log_changed
+
+const LOCKKEEPER_RECORD_IDS: Array[String] = [
+	"lockkeeper_first_archive",
+	"lockkeeper_second_wind_rule",
+	"lockkeeper_third_chain_map",
+]
+const LOCKKEEPER_COMPLETE_FLAG := "three_lockkeeper_records_complete"
+const MENTOR_ACTION_IDS: Array[String] = [
+	"mentor_training_rule",
+	"mentor_glacier_beacon_action",
+	"mentor_highland_watch_action",
+	"lockkeeper_third_chain_map",
+	"mentor_summit_retreat_action",
+]
+const MENTOR_ACTION_COMPLETE_FLAG := "mentor_action_line_complete"
+const BOSS_IDENTITY_IDS: Array[String] = [
+	"boss_identity_first_lock",
+	"boss_identity_second_lock",
+	"boss_identity_third_lock",
+]
+const BOSS_IDENTITY_COMPLETE_FLAG := "three_boss_identities_complete"
+
+var read_entries: Dictionary = {}
+var read_order: Array[String] = []
+
+
+func reset() -> void:
+	read_entries.clear()
+	read_order.clear()
+	log_changed.emit()
+
+
+func record_entry(
+	entry_id: String,
+	title: String,
+	body: String,
+	source: String,
+	entry_type: String = "记录",
+	persist_progress: bool = true
+) -> bool:
+	var clean_id := entry_id.strip_edges()
+	var clean_body := body.strip_edges()
+	if clean_id.is_empty() or clean_body.is_empty():
+		return false
+	var was_read := read_entries.has(clean_id)
+	read_entries[clean_id] = {
+		"id": clean_id,
+		"title": title.strip_edges() if not title.strip_edges().is_empty() else "无题记录",
+		"body": clean_body,
+		"source": source.strip_edges(),
+		"type": entry_type.strip_edges() if not entry_type.strip_edges().is_empty() else "记录",
+	}
+	if not was_read:
+		read_order.append(clean_id)
+	GameManager.set_story_flag(get_read_flag(clean_id), true)
+	_check_collection_progress()
+	entry_read.emit(clean_id)
+	log_changed.emit()
+	if persist_progress and not was_read:
+		SaveSystem.save()
+	return not was_read
+
+
+func is_read(entry_id: String) -> bool:
+	var clean_id := entry_id.strip_edges()
+	return not clean_id.is_empty() and (
+		read_entries.has(clean_id) or GameManager.has_story_flag(get_read_flag(clean_id))
+	)
+
+
+func get_entry(entry_id: String) -> Dictionary:
+	var value: Variant = read_entries.get(entry_id, {})
+	return value.duplicate(true) if value is Dictionary else {}
+
+
+func get_entries() -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	for entry_id in read_order:
+		var entry := get_entry(entry_id)
+		if not entry.is_empty():
+			entries.append(entry)
+	return entries
+
+
+func get_read_count() -> int:
+	return get_entries().size()
+
+
+func get_collection_read_count(entry_ids: Array[String]) -> int:
+	var total := 0
+	for entry_id in entry_ids:
+		if is_read(entry_id):
+			total += 1
+	return total
+
+
+func is_collection_complete(entry_ids: Array[String]) -> bool:
+	return get_collection_read_count(entry_ids) == entry_ids.size()
+
+
+func get_read_flag(entry_id: String) -> String:
+	return "story_entry_%s" % entry_id.strip_edges()
+
+
+func serialize() -> Dictionary:
+	return {
+		"entries": read_entries.duplicate(true),
+		"order": read_order.duplicate(),
+	}
+
+
+func deserialize(data: Variant) -> void:
+	read_entries.clear()
+	read_order.clear()
+	if data is Dictionary:
+		var saved: Dictionary = data
+		var entries_value: Variant = saved.get("entries", {})
+		if entries_value is Dictionary:
+			for entry_value in entries_value.values():
+				if not entry_value is Dictionary:
+					continue
+				var entry: Dictionary = entry_value
+				var entry_id := String(entry.get("id", "")).strip_edges()
+				var body := String(entry.get("body", "")).strip_edges()
+				if entry_id.is_empty() or body.is_empty():
+					continue
+				read_entries[entry_id] = {
+					"id": entry_id,
+					"title": String(entry.get("title", "无题记录")),
+					"body": body,
+					"source": String(entry.get("source", "")),
+					"type": String(entry.get("type", "记录")),
+				}
+		var order_value: Variant = saved.get("order", [])
+		if order_value is Array:
+			for order_id_value in order_value:
+				var order_id := String(order_id_value)
+				if read_entries.has(order_id) and order_id not in read_order:
+					read_order.append(order_id)
+	for entry_id in read_entries:
+		if String(entry_id) not in read_order:
+			read_order.append(String(entry_id))
+		GameManager.set_story_flag(get_read_flag(String(entry_id)), true)
+	_check_collection_progress()
+	log_changed.emit()
+
+
+func _check_collection_progress() -> void:
+	if is_collection_complete(LOCKKEEPER_RECORD_IDS):
+		GameManager.set_story_flag(LOCKKEEPER_COMPLETE_FLAG, true)
+	if is_collection_complete(MENTOR_ACTION_IDS):
+		GameManager.set_story_flag(MENTOR_ACTION_COMPLETE_FLAG, true)
+	if is_collection_complete(BOSS_IDENTITY_IDS):
+		GameManager.set_story_flag(BOSS_IDENTITY_COMPLETE_FLAG, true)

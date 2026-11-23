@@ -2,6 +2,8 @@ extends Control
 
 @onready var action_list: VBoxContainer = $Overlay/Panel/VBox/Scroll/ActionList
 @onready var hint_label: Label = $Overlay/Panel/VBox/Hint
+@onready var overlay: ColorRect = $Overlay
+@onready var panel: Panel = $Overlay/Panel
 
 var _buttons: Dictionary = {}
 var _listening_action: String = ""
@@ -12,10 +14,14 @@ func _ready() -> void:
 	visible = false
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	_center_panel()
+	if not resized.is_connected(_center_panel):
+		resized.connect(_center_panel)
 	_rebuild_rows()
 	KeybindManager.bindings_changed.connect(_refresh_button_texts)
 
 func open_panel() -> void:
+	_center_panel()
 	visible = true
 	move_to_front()
 	_cancel_listening()
@@ -138,3 +144,33 @@ func _on_reset_pressed() -> void:
 
 func _on_close_pressed() -> void:
 	close_panel()
+
+func _center_panel() -> void:
+	_fit_full_rect(self)
+	_fit_full_rect(overlay)
+	var viewport_size := get_viewport_rect().size
+	var available_width: float = maxf(viewport_size.x - 48.0, 280.0)
+	var available_height: float = maxf(viewport_size.y - 48.0, 320.0)
+	var panel_size := Vector2(minf(560.0, available_width), minf(480.0, available_height))
+	panel.anchor_left = 0.5
+	panel.anchor_top = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_bottom = 0.5
+	panel.offset_left = -panel_size.x * 0.5
+	panel.offset_top = -panel_size.y * 0.5
+	panel.offset_right = panel_size.x * 0.5
+	panel.offset_bottom = panel_size.y * 0.5
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+
+func _fit_full_rect(control: Control) -> void:
+	if control == null:
+		return
+	control.anchor_left = 0.0
+	control.anchor_top = 0.0
+	control.anchor_right = 1.0
+	control.anchor_bottom = 1.0
+	control.offset_left = 0.0
+	control.offset_top = 0.0
+	control.offset_right = 0.0
+	control.offset_bottom = 0.0

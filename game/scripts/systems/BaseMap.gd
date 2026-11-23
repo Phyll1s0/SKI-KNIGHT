@@ -3,22 +3,46 @@ extends Node2D
 # 子类场景 script 改为继承此脚本，或直接使用
 
 const _EQUIPMENT_PICKUP_SCENE := preload("res://scenes/systems/EquipmentPickup.tscn")
+const _ROOM_DEBUG_OVERLAY := preload("res://scripts/systems/RoomDebugOverlay.gd")
+const _MAP_ROOM_SCRIPT := preload("res://scripts/systems/MapRoom.gd")
+const _WORLD_INTERACTION_SCENE := preload("res://scenes/systems/WorldInteraction.tscn")
 const _TITLE_LAYER := 90
 const _TITLE_FADE_TIME := 0.25
 const _TITLE_TOTAL_TIME := 2.5
+const _ENEMY_TERRAIN_MASK := 1
+const _ENEMY_FLOOR_RAY_UP := 48.0
+const _ENEMY_FLOOR_RAY_DOWN := 520.0
+const _ENEMY_FLOOR_MARGIN := 3.0
+const _ENEMY_SAFE_X_STEP := 24.0
+const _ENEMY_SAFE_X_ATTEMPTS := 16
+const _ENEMY_UNSTUCK_STEP := 6.0
+const _ENEMY_UNSTUCK_ATTEMPTS := 36
+const _ENEMY_RUNTIME_UNSTUCK_INTERVAL := 0.55
+const _ENEMY_RUNTIME_UNSTUCK_MAX_PER_TICK := 64
 
 @export var cold_zone: bool = false
 @export var cold_damage_per_sec: int = 5
 @export var bgm_path: String = ""
 @export var respawn_delay: float = 180.0   # 敌人死亡后多少秒重新刷新（3分钟）
 @export var camera_limit_right: int = -1
-@export var enemy_stage_multiplier: int = 1
+@export var camera_limit_bottom: int = -1
+@export var pit_death_y: float = 1100.0
+@export_range(1, 5) var encounter_chapter: int = 1
 @export var area_title: String = ""
 @export var area_title_duration: float = -1.0
 @export var drop_equipment_on_death: bool = false
 
 var _player: CharacterBody2D = null
 var _cold_timer: float = 0.0
+var _enemy_unstuck_timer: float = 0.0
+var _room_title_layer: CanvasLayer = null
+var _room_title_content: Control = null
+var _active_map_room_id: String = ""
+var _room_clear_check_timer := 0.0
+var _room_had_enemies: Dictionary = {}
+var _map_elapsed := 0.0
+var _last_rest_id := ""
+var _last_rest_elapsed := 0.0
 
 # 刷怪数据：{ scene_path, spawn_position, group }
 class _EnemyRecord:
@@ -35,7 +59,139 @@ func _ready() -> void:
 	_spawn_pending_equipment_drops()         # 先生成装备掉落
 	_place_player()                          # 再放置玩家（避免玩家刚好在掉落点导致 require_reenter）
 	_apply_camera_limits()
+	_connect_rest_pacing_nodes()
+	_ensure_room_debug_overlay()
 	_queue_area_title()
+
+func _physics_process(delta: float) -> void:
+	_refresh_room_membership()
+	_update_room_clear_oath(delta)
+
+func _refresh_room_membership() -> void:
+	if not is_instance_valid(_player):
+		return
+	var selected_room: Node = null
+	var selected_area := INF
+	for room in get_tree().get_nodes_in_group("map_room"):
+		if not is_ancestor_of(room) or not room.has_method("contains_world_position"):
+			continue
+		if not bool(room.call("contains_world_position", _player.global_position)):
+			continue
+		var data: Dictionary = room.call("get_room_data")
+		var rect: Rect2 = data.get("rect", Rect2())
+		var room_area := rect.size.x * rect.size.y
+		if selected_room == null or room_area < selected_area:
+			selected_room = room
+			selected_area = room_area
+	if selected_room == null:
+		_active_map_room_id = ""
+		return
+	var selected_data: Dictionary = selected_room.call("get_room_data")
+	var selected_id := String(selected_data.get("id", ""))
+	if selected_id == _active_map_room_id:
+		return
+	_active_map_room_id = selected_id
+	selected_room.call("activate_for_player", _player)
+
+func _update_room_clear_oath(delta: float) -> void:
+	_room_clear_check_timer = maxf(_room_clear_check_timer - delta, 0.0)
+	if _room_clear_check_timer > 0.0 or _active_map_room_id.is_empty():
+		return
+	_room_clear_check_timer = 0.35
+	var active_room: Node = null
+	for room in get_tree().get_nodes_in_group("map_room"):
+		if is_ancestor_of(room) and String(room.get("room_id")) == _active_map_room_id:
+			active_room = room
+			break
+	if active_room == null:
+		return
+	var room_data: Dictionary = active_room.call("get_room_data")
+	var room_rect: Rect2 = room_data.get("rect", Rect2())
+	var living_enemies := 0
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if not is_ancestor_of(enemy) or not enemy is Node2D or enemy.is_queued_for_deletion():
+			continue
+		if room_rect.has_point((enemy as Node2D).global_position):
+			living_enemies += 1
+	var scene_path := String(room_data.get("scene_path", scene_file_path))
+	var key := "%s::%s" % [scene_path, _active_map_room_id]
+	if living_enemies > 0:
+		_room_had_enemies[key] = true
+		return
+	if not bool(_room_had_enemies.get(key, false)):
+		return
+	if SnowOathManager.claim_room_clear_heal(scene_path, _active_map_room_id):
+		NotificationManager.show_item_acquired("守夜余温", "本房威胁已清除，恢复8%最大生命。")
+		SaveSystem.save()
+
+func _ensure_room_debug_overlay() -> void:
+	if has_node("RoomDebugOverlay"):
+		return
+	var overlay := _ROOM_DEBUG_OVERLAY.new()
+	overlay.name = "RoomDebugOverlay"
+	overlay.map_root = self
+	add_child(overlay)
+
+func setup_map_rooms(definitions: Array[Dictionary], root_name: String = "MapRooms") -> void:
+	if has_node(root_name):
+		return
+	var room_root := Node2D.new()
+	room_root.name = root_name
+	add_child(room_root)
+	for definition in definitions:
+		var room = _MAP_ROOM_SCRIPT.new()
+		room.name = "Room_%s" % String(definition["id"])
+		room.room_id = String(definition["id"])
+		room.display_name = String(definition["name"])
+		room.landmark_name = String(definition.get("landmark", ""))
+		room.challenge_name = String(definition.get("challenge", ""))
+		room.challenge_flag = String(definition.get("challenge_flag", ""))
+		room.room_rect = definition["rect"]
+		room.camera_rect = definition["camera"]
+		room.show_title_on_discovery = bool(definition.get("show_title", true))
+		var room_exits: Array[Dictionary] = []
+		for exit_data in definition.get("exits", []):
+			if exit_data is Dictionary:
+				room_exits.append(exit_data)
+		room.exits = room_exits
+		room_root.add_child(room)
+
+func make_room_exit(
+		exit_id: String,
+		world_position: Vector2,
+		direction: String,
+		target_room: String,
+		kind: String,
+		requirement: String = "",
+		unlock_flag: String = ""
+) -> Dictionary:
+	return {
+		"id": exit_id,
+		"position": world_position,
+		"direction": direction,
+		"target_room": target_room,
+		"kind": kind,
+		"requirement": requirement,
+		"unlock_flag": unlock_flag,
+	}
+
+func ensure_world_interaction(definition: Dictionary) -> WorldInteraction:
+	var node_name := String(definition.get("name", "WorldInteraction"))
+	var existing := get_node_or_null(node_name) as WorldInteraction
+	if existing != null:
+		return existing
+	var interaction := _WORLD_INTERACTION_SCENE.instantiate() as WorldInteraction
+	interaction.name = node_name
+	interaction.position = definition.get("position", Vector2.ZERO)
+	interaction.interaction_id = String(definition.get("id", node_name.to_snake_case()))
+	interaction.display_name = String(definition.get("display_name", "旧设施"))
+	interaction.prompt_action_text = String(definition.get("prompt", "操作"))
+	interaction.completion_text = String(definition.get("completion", "设施重新运转。"))
+	interaction.visual_style = int(definition.get("style", 0))
+	interaction.gold_reward = int(definition.get("gold", 0))
+	interaction.heal_ratio = float(definition.get("heal_ratio", 0.0))
+	add_child(interaction)
+	return interaction
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed("ui_cancel"):
@@ -68,9 +224,7 @@ func _register_enemies() -> void:
 			rec.spawn_pos  = child.global_position
 			rec.node_name  = child.name
 			_enemy_records.append(rec)
-			# 初次加载时同样向上推 48px，防止陷入墙体
-			if child is CharacterBody2D:
-				child.global_position += Vector2(0, -48)
+			_place_enemy_safely(child, rec.spawn_pos)
 			# 监听树退出（死亡 queue_free 后触发）
 			child.tree_exited.connect(_on_enemy_removed.bind(rec))
 
@@ -84,6 +238,7 @@ func _on_enemy_removed(rec: _EnemyRecord) -> void:
 
 # ── 主循环：倒计时刷怪 ────────────────────────────────────────────────
 func _process(delta: float) -> void:
+	_map_elapsed += delta
 	# 刷怪倒计时
 	var still_waiting: Array = []
 	for entry in _respawn_queue:
@@ -94,17 +249,101 @@ func _process(delta: float) -> void:
 			still_waiting.append(entry)
 	_respawn_queue = still_waiting
 
+	_enemy_unstuck_timer = maxf(_enemy_unstuck_timer - delta, 0.0)
+	if _enemy_unstuck_timer <= 0.0:
+		_enemy_unstuck_timer = _ENEMY_RUNTIME_UNSTUCK_INTERVAL
+		_unstuck_active_enemies()
+
 	# 寒冷扣血
 	if not cold_zone:
 		return
 	if not is_instance_valid(_player):
 		return
-	if EquipmentManager.is_cold_proof():
+	if EquipmentManager.is_cold_proof() or not _is_cold_exposed(_player.global_position):
+		_cold_timer = 0.0
 		return
 	_cold_timer += delta
 	if _cold_timer >= 1.0:
 		_cold_timer = 0.0
 		_player.take_damage(cold_damage_per_sec, Vector2.ZERO, "寒冷区域")
+
+func _is_cold_exposed(_at: Vector2) -> bool:
+	return true
+
+func get_rest_pacing_plan() -> Array[Dictionary]:
+	return []
+
+func migrate_removed_rest_respawn(
+	removed_positions: Array,
+	fallback_node_names: Array,
+	tolerance: float = 110.0
+) -> bool:
+	if not GameManager.respawn_scene.is_empty() and GameManager.respawn_scene != scene_file_path:
+		return false
+	var old_position := GameManager.respawn_position
+	var removed_match := false
+	for removed_value in removed_positions:
+		if not removed_value is Vector2:
+			continue
+		if old_position.distance_to(removed_value as Vector2) <= tolerance:
+			removed_match = true
+			break
+	if not removed_match:
+		return false
+	var nearest: Node2D = null
+	var nearest_distance := INF
+	for node_name_value in fallback_node_names:
+		var candidate := get_node_or_null(String(node_name_value)) as Node2D
+		if candidate == null:
+			continue
+		var distance := old_position.distance_to(candidate.global_position)
+		if nearest == null or distance < nearest_distance:
+			nearest = candidate
+			nearest_distance = distance
+	if nearest == null:
+		return false
+	GameManager.respawn_position = nearest.global_position
+	GameManager.respawn_scene = scene_file_path
+	return true
+
+func _connect_rest_pacing_nodes() -> void:
+	for node in get_tree().get_nodes_in_group("savepoint"):
+		if not is_ancestor_of(node) or not node.has_signal("activated"):
+			continue
+		if not node.activated.is_connected(_on_rest_pacing_activated):
+			node.activated.connect(_on_rest_pacing_activated)
+
+func _on_rest_pacing_activated(rest_id: String) -> void:
+	if rest_id.is_empty() or rest_id == _last_rest_id:
+		return
+	if _last_rest_id.is_empty():
+		_last_rest_id = rest_id
+		_last_rest_elapsed = _map_elapsed
+		return
+	var elapsed := maxf(_map_elapsed - _last_rest_elapsed, 0.0)
+	var expected := _find_rest_pacing_target(_last_rest_id, rest_id)
+	GameManager.rest_pacing_samples.append({
+		"scene": scene_file_path,
+		"from": _last_rest_id,
+		"to": rest_id,
+		"seconds": elapsed,
+		"target_seconds": expected,
+		"within_target": expected <= 0.0 or (elapsed >= 90.0 and elapsed <= 180.0),
+	})
+	if GameManager.developer_mode_enabled:
+		GameManager.developer_status_message = "休息节拍 %s→%s：%.1fs / 目标%.0fs" % [
+			_last_rest_id, rest_id, elapsed, expected,
+		]
+	_last_rest_id = rest_id
+	_last_rest_elapsed = _map_elapsed
+
+func _find_rest_pacing_target(from_id: String, to_id: String) -> float:
+	for interval in get_rest_pacing_plan():
+		var plan_from := String(interval.get("from", ""))
+		var plan_to := String(interval.get("to", ""))
+		if (plan_from == from_id and plan_to == to_id) or (plan_from == to_id and plan_to == from_id):
+			return float(interval.get("target_seconds", 0.0))
+	return 0.0
 
 # ── 实例化单个敌人 ────────────────────────────────────────────────────
 func _spawn_enemy(rec: _EnemyRecord) -> void:
@@ -116,13 +355,128 @@ func _spawn_enemy(rec: _EnemyRecord) -> void:
 	var node: Node = packed.instantiate()
 	node.name = rec.node_name
 	add_child(node)
-	var spawn_position: Vector2 = rec.spawn_pos
-	# 只有会受重力影响的敌人才需要向上预留落地空间；炮台等静态敌人保持原位
-	if node is CharacterBody2D:
-		spawn_position += Vector2(0, -48)
-	node.global_position = spawn_position
+	node.global_position = rec.spawn_pos
+	_place_enemy_safely(node, rec.spawn_pos)
 	# 重新注册（下次死亡继续刷）
 	node.tree_exited.connect(_on_enemy_removed.bind(rec))
+
+func _place_enemy_safely(enemy: Node, desired_position: Vector2) -> void:
+	if not is_instance_valid(enemy) or not (enemy is Node2D):
+		return
+	var body := enemy as Node2D
+	var collision := _get_body_collision_shape(body)
+	if collision == null or collision.shape == null:
+		body.global_position = desired_position
+		return
+	var bottom_offset := _get_collision_bottom_offset(collision)
+	var placement := _find_enemy_safe_position(body, collision, desired_position, bottom_offset)
+	body.global_position = placement
+	_resolve_enemy_terrain_overlap(body, collision)
+
+func _get_body_collision_shape(body: Node2D) -> CollisionShape2D:
+	for child in body.get_children():
+		var collision := child as CollisionShape2D
+		if collision != null and not collision.disabled and collision.shape != null:
+			return collision
+	return null
+
+func _get_collision_bottom_offset(collision: CollisionShape2D) -> float:
+	if collision.shape is RectangleShape2D:
+		var rect := collision.shape as RectangleShape2D
+		return collision.position.y + rect.size.y * absf(collision.scale.y) * 0.5
+	if collision.shape is CircleShape2D:
+		var circle := collision.shape as CircleShape2D
+		return collision.position.y + circle.radius * absf(collision.scale.y)
+	return collision.position.y + 24.0
+
+func _find_enemy_safe_position(body: Node2D, collision: CollisionShape2D, desired_position: Vector2, bottom_offset: float) -> Vector2:
+	var fallback := desired_position
+	var direct_floor := _query_enemy_floor_position(desired_position, bottom_offset)
+	if direct_floor.has("position"):
+		fallback = direct_floor["position"]
+	for x_offset in _get_enemy_safe_x_offsets():
+		var sample_position := desired_position + Vector2(x_offset, 0.0)
+		var floor_hit := _query_enemy_floor_position(sample_position, bottom_offset)
+		if not floor_hit.has("position"):
+			continue
+		var candidate: Vector2 = floor_hit["position"]
+		body.global_position = candidate
+		if not _is_enemy_overlapping_terrain(body, collision):
+			return candidate
+	return fallback
+
+func _query_enemy_floor_position(desired_position: Vector2, bottom_offset: float) -> Dictionary:
+	var space := get_world_2d().direct_space_state
+	var from := desired_position + Vector2(0.0, -maxf(_ENEMY_FLOOR_RAY_UP, bottom_offset + 12.0))
+	var to := desired_position + Vector2(0.0, _ENEMY_FLOOR_RAY_DOWN)
+	var query := PhysicsRayQueryParameters2D.create(from, to, _ENEMY_TERRAIN_MASK)
+	query.collide_with_bodies = true
+	query.collide_with_areas = false
+	var hit := space.intersect_ray(query)
+	if not hit.has("position"):
+		return {}
+	var hit_position: Vector2 = hit["position"]
+	return { "position": Vector2(desired_position.x, hit_position.y - bottom_offset - _ENEMY_FLOOR_MARGIN) }
+
+func _get_enemy_safe_x_offsets() -> Array[float]:
+	var offsets: Array[float] = [0.0]
+	for i in range(1, _ENEMY_SAFE_X_ATTEMPTS + 1):
+		offsets.append(float(i) * _ENEMY_SAFE_X_STEP)
+		offsets.append(float(-i) * _ENEMY_SAFE_X_STEP)
+	return offsets
+
+func _resolve_enemy_terrain_overlap(body: Node2D, collision: CollisionShape2D) -> void:
+	var origin := body.global_position
+	for _attempt in range(_ENEMY_UNSTUCK_ATTEMPTS):
+		if not _is_enemy_overlapping_terrain(body, collision):
+			return
+		body.global_position.y -= _ENEMY_UNSTUCK_STEP
+	if not _is_enemy_overlapping_terrain(body, collision):
+		return
+	var pushed_up := body.global_position
+	body.global_position = origin
+	var side_steps := [Vector2.LEFT, Vector2.RIGHT, Vector2(0.0, -1.0), Vector2(-1.0, -0.5), Vector2(1.0, -0.5)]
+	for distance in [12.0, 24.0, 36.0, 48.0, 72.0, 96.0]:
+		for direction in side_steps:
+			body.global_position = origin + direction.normalized() * distance
+			if not _is_enemy_overlapping_terrain(body, collision):
+				return
+	body.global_position = pushed_up
+
+func _unstuck_active_enemies() -> void:
+	var checked := 0
+	for child in get_children():
+		if checked >= _ENEMY_RUNTIME_UNSTUCK_MAX_PER_TICK:
+			return
+		if not is_instance_valid(child) or not child.is_in_group("enemy") or not (child is Node2D):
+			continue
+		var body := child as Node2D
+		var collision := _get_body_collision_shape(body)
+		if collision == null or collision.shape == null:
+			continue
+		checked += 1
+		if not _is_enemy_overlapping_terrain(body, collision):
+			continue
+		_resolve_enemy_terrain_overlap(body, collision)
+		if child is CharacterBody2D:
+			(child as CharacterBody2D).velocity = Vector2.ZERO
+
+func _is_enemy_overlapping_terrain(body: Node2D, collision: CollisionShape2D) -> bool:
+	var space := get_world_2d().direct_space_state
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = collision.shape
+	query.transform = body.global_transform * collision.transform
+	query.collision_mask = _ENEMY_TERRAIN_MASK
+	query.collide_with_bodies = true
+	query.collide_with_areas = false
+	query.exclude = _get_collision_exclude(body)
+	return not space.intersect_shape(query, 1).is_empty()
+
+func _get_collision_exclude(body: Node2D) -> Array[RID]:
+	var exclude: Array[RID] = []
+	if body is CollisionObject2D:
+		exclude.append((body as CollisionObject2D).get_rid())
+	return exclude
 
 # ── 玩家落点 ──────────────────────────────────────────────────────────
 func _place_player() -> void:
@@ -140,11 +494,15 @@ func _place_player() -> void:
 		_player.global_position = spawn.global_position
 
 func _apply_camera_limits() -> void:
-	if _player == null or camera_limit_right < 0:
+	if _player == null:
 		return
 	var camera: Camera2D = _player.get_node_or_null("Camera2D")
-	if camera != null:
+	if camera == null:
+		return
+	if camera_limit_right >= 0:
 		camera.limit_right = camera_limit_right
+	if camera_limit_bottom >= 0:
+		camera.limit_bottom = camera_limit_bottom
 
 func _spawn_pending_equipment_drops() -> void:
 	var scene := get_tree().current_scene
@@ -221,3 +579,55 @@ func _show_area_title() -> void:
 	tween.tween_interval(hold_duration)
 	tween.tween_property(label, "modulate:a", 0.0, _TITLE_FADE_TIME)
 	tween.tween_callback(layer.queue_free)
+
+func show_room_title(title_text: String, landmark_text: String = "") -> void:
+	if title_text.strip_edges().is_empty():
+		return
+	if is_instance_valid(_room_title_layer):
+		_room_title_layer.queue_free()
+	_room_title_layer = CanvasLayer.new()
+	_room_title_layer.name = "RoomTitleLayer"
+	_room_title_layer.layer = _TITLE_LAYER + 1
+	add_child(_room_title_layer)
+	_room_title_content = Control.new()
+	_room_title_content.name = "RoomTitleContent"
+	_room_title_layer.add_child(_room_title_content)
+
+	var title := Label.new()
+	title.position = Vector2(32.0, 242.0)
+	title.text = title_text
+	title.add_theme_font_size_override("font_size", 27)
+	title.add_theme_color_override("font_color", Color(0.91, 0.98, 1.0, 0.98))
+	title.add_theme_color_override("font_shadow_color", Color(0.02, 0.06, 0.10, 0.92))
+	title.add_theme_constant_override("shadow_offset_x", 2)
+	title.add_theme_constant_override("shadow_offset_y", 2)
+	var ui_font := SceneManager.get_ui_font()
+	if ui_font != null:
+		title.add_theme_font_override("font", ui_font)
+	_room_title_content.add_child(title)
+
+	var subtitle := Label.new()
+	subtitle.position = Vector2(34.0, 278.0)
+	subtitle.text = landmark_text
+	subtitle.visible = not landmark_text.strip_edges().is_empty()
+	subtitle.add_theme_font_size_override("font_size", 13)
+	subtitle.add_theme_color_override("font_color", Color(0.61, 0.81, 0.90, 0.92))
+	subtitle.add_theme_color_override("font_shadow_color", Color(0.02, 0.06, 0.10, 0.92))
+	subtitle.add_theme_constant_override("shadow_offset_x", 2)
+	subtitle.add_theme_constant_override("shadow_offset_y", 2)
+	if ui_font != null:
+		subtitle.add_theme_font_override("font", ui_font)
+	_room_title_content.add_child(subtitle)
+
+	_room_title_content.modulate.a = 0.0
+	var tween := create_tween()
+	tween.tween_property(_room_title_content, "modulate:a", 1.0, 0.18)
+	tween.tween_interval(1.55)
+	tween.tween_property(_room_title_content, "modulate:a", 0.0, 0.32)
+	tween.tween_callback(_clear_room_title_layer)
+
+func _clear_room_title_layer() -> void:
+	if is_instance_valid(_room_title_layer):
+		_room_title_layer.queue_free()
+	_room_title_layer = null
+	_room_title_content = null

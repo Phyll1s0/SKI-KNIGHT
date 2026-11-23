@@ -1,5 +1,8 @@
-[gd_scene format=3 uid="uid://hiteffect_scene"]
+[gd_scene load_steps=4 format=3 uid="uid://hiteffect_scene"]
 ; 敌人受击特效：白色短暂爆散，使用后自动销毁
+
+[ext_resource type="Script" path="res://scripts/effects/HitEffect.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/generated/effects/ice_slash_effect.png" id="2_slash"]
 
 [sub_resource type="ParticleProcessMaterial" id="PPM_hit"]
 direction = Vector3(0, -1, 0)
@@ -19,3 +22,9 @@ one_shot = true
 explosiveness = 1.0
 process_material = SubResource("PPM_hit")
 visibility_rect = Rect2(-40, -40, 80, 80)
+script = ExtResource("1_script")
+
+[node name="IceSlash" type="Sprite2D" parent="."]
+texture = ExtResource("2_slash")
+scale = Vector2(0.34, 0.34)
+modulate = Color(0.72, 0.94, 1, 0.82)

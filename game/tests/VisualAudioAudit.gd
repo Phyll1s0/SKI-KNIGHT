@@ -1,0 +1,275 @@
+extends Node2D
+
+const MAP_VISUAL_HELPER := preload("res://scripts/systems/MapVisualHelper.gd")
+const PLAYER_SCENE := preload("res://scenes/player/Player.tscn")
+const REST_MENU_SCENE := preload("res://scenes/ui/RestMenu.tscn")
+const HIT_EFFECT_SCENE := preload("res://scenes/effects/HitEffect.tscn")
+const ANIMATION_ASSETS: Array[Dictionary] = [
+	{"path": "res://assets/generated/animation/player_heroine_timeline_12x256.png", "cell_width": 256, "height": 192},
+	{"path": "res://assets/generated/animation/player_heroine_blonde_timeline_12x256.png", "cell_width": 256, "height": 192},
+	{"path": "res://assets/generated/animation/ice_lynx_timeline_12x320.png", "cell_width": 320, "height": 220},
+	{"path": "res://assets/generated/animation/frozen_guard_timeline_12x320.png", "cell_width": 320, "height": 220},
+	{"path": "res://assets/generated/animation/avalanche_giant_timeline_12x320.png", "cell_width": 320, "height": 220},
+	{"path": "res://assets/generated/animation/snow_king_timeline_12x320.png", "cell_width": 320, "height": 220},
+	{"path": "res://assets/generated/animation/armored_ice_bear_timeline_12x320.png", "cell_width": 320, "height": 220},
+]
+const BOSS_SCENES: Array[String] = [
+	"res://scenes/enemies/IceLynx.tscn",
+	"res://scenes/enemies/FrozenGuard.tscn",
+	"res://scenes/enemies/AvalancheGiant.tscn",
+	"res://scenes/enemies/SnowKing.tscn",
+	"res://scenes/enemies/ArmoredIceBear.tscn",
+]
+const MAP_SCENES: Array[Dictionary] = [
+	{
+		"path": "res://scenes/maps/TestMap.tscn",
+		"particle": "GeneratedEntryValleyWorld/TrainingBellForegroundSet/RegionParticles",
+		"panel": "GeneratedEntryValleyWorld/TrainingPowderWest",
+	},
+	{
+		"path": "res://scenes/maps/GlacierMaze.tscn",
+		"particle": "GeneratedGlacierWorld/GlacierCrystalForegroundSet/RegionParticles",
+		"panel": "GeneratedGlacierWorld/GlacierSurfaceWest",
+	},
+	{
+		"path": "res://scenes/maps/BlizzardHighlands.tscn",
+		"particle": "GeneratedHighlandWorld/BlizzardFlagForegroundSet/RegionParticles",
+		"panel": "GeneratedHighlandWorld/HardpackWest",
+	},
+	{
+		"path": "res://scenes/maps/IceCave.tscn",
+		"particle": "GeneratedCaveWorld/CaveLanternForegroundSet/RegionParticles",
+		"panel": "GeneratedCaveWorld/WhiteNightCoreSurface",
+	},
+	{
+		"path": "res://scenes/maps/SnowyPeak.tscn",
+		"particle": "GeneratedPeakWorld/SummitCrownForegroundSet/RegionParticles",
+		"panel": "GeneratedPeakWorld/SummitDawnWest",
+	},
+]
+const AUDIO_NODES: Array[String] = [
+	"SkiLoop", "WindLoop", "CaveLoop", "BrakeSnow", "LandingSnow",
+	"IceCrack", "BossTelegraph", "NarrativeChime",
+]
+const VFX_ASSETS: Array[String] = [
+	"res://assets/generated/effects/ski_spray_effect.png",
+	"res://assets/generated/effects/brake_spray_effect.png",
+	"res://assets/generated/effects/landing_puff_effect.png",
+	"res://assets/generated/effects/ice_slash_effect.png",
+	"res://assets/generated/effects/ice_crack_burst_effect.png",
+	"res://assets/generated/effects/blizzard_streak_effect.png",
+	"res://assets/generated/effects/boss_warning_rune_effect.png",
+	"res://assets/generated/effects/story_chime_motes_effect.png",
+]
+
+var _failures: Array[String] = []
+var _story_flags_snapshot: Dictionary = {}
+var _respawn_snapshot: Dictionary = {}
+
+
+func _ready() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	_take_snapshot()
+	_test_animation_assets()
+	_test_player_timeline_and_skin()
+	_test_boss_timelines()
+	_test_rest_skin_switch()
+	_test_audio_runtime()
+	_test_vfx_runtime()
+	await _test_map_visual_runtime()
+	_test_build_pipeline_contracts()
+	_restore_snapshot()
+	_cleanup_children()
+	SoundManager._release_all_audio_for_shutdown()
+	await get_tree().process_frame
+	if _failures.is_empty():
+		print("VISUAL_AUDIO_AUDIT_OK")
+		get_tree().quit(0)
+		return
+	for failure in _failures:
+		push_error("VISUAL_AUDIO_AUDIT: %s" % failure)
+	get_tree().quit(1)
+
+
+func _take_snapshot() -> void:
+	_story_flags_snapshot = GameManager.story_flags.duplicate(true)
+	_respawn_snapshot = {
+		"position": GameManager.respawn_position,
+		"scene": GameManager.respawn_scene,
+	}
+
+
+func _restore_snapshot() -> void:
+	GameManager.story_flags = _story_flags_snapshot.duplicate(true)
+	GameManager.respawn_position = _respawn_snapshot.get("position", Vector2.ZERO)
+	GameManager.respawn_scene = String(_respawn_snapshot.get("scene", ""))
+
+
+func _test_animation_assets() -> void:
+	for definition in ANIMATION_ASSETS:
+		var path := String(definition.get("path", ""))
+		var texture := load(path) as Texture2D
+		_expect(texture != null, "%s loads through Godot's importer" % path)
+		if texture == null:
+			continue
+		_expect(int(texture.get_width()) == int(definition.get("cell_width", 0)) * 12, "%s contains twelve equal horizontal frames" % path)
+		_expect(int(texture.get_height()) == int(definition.get("height", 0)), "%s has its normalized anchor height" % path)
+		var image := Image.load_from_file(ProjectSettings.globalize_path(path))
+		_expect(image != null and image.detect_alpha() != Image.ALPHA_NONE, "%s preserves alpha" % path)
+		if image != null:
+			_expect(image.get_pixel(0, 0).a <= 0.02 and image.get_pixel(image.get_width() - 1, image.get_height() - 1).a <= 0.02, "%s has transparent outer corners" % path)
+			var baselines := _get_frame_alpha_baselines(image, int(definition.get("cell_width", 0)), 12)
+			_expect(baselines.size() == 12 and baselines.max() - baselines.min() <= 2, "%s keeps all pose baselines within two pixels" % path)
+
+
+func _test_player_timeline_and_skin() -> void:
+	GameManager.story_flags = {}
+	var player := PLAYER_SCENE.instantiate()
+	_expect(player.get_script() != null, "player scene instantiates with its gameplay script")
+	if player.get_script() == null:
+		player.free()
+		return
+	add_child(player)
+	player.set_physics_process(false)
+	_expect(player.sprite.hframes == 12, "player uses the twelve-frame timeline")
+	_expect(player.anim != null, "player has an AnimationPlayer")
+	for animation_name in ["idle", "run", "ski", "brake", "jump", "attack", "hurt", "dead"]:
+		_expect(player.anim.has_animation(animation_name), "player AnimationPlayer contains %s" % animation_name)
+	var default_path: String = String(player.sprite.texture.resource_path)
+	GameManager.set_story_flag("heroine_blonde_skin_unlocked", true)
+	GameManager.set_story_flag("heroine_blonde_skin_equipped", true)
+	player.refresh_cosmetic_skin()
+	_expect(default_path != player.sprite.texture.resource_path and player.sprite.texture.resource_path.contains("blonde"), "blonde skin swaps the runtime atlas")
+	player.free()
+
+
+func _test_boss_timelines() -> void:
+	for scene_path in BOSS_SCENES:
+		var packed := load(scene_path) as PackedScene
+		var enemy := packed.instantiate()
+		add_child(enemy)
+		enemy.set_physics_process(false)
+		var enemy_sprite := enemy.get_node_or_null("Sprite2D") as Sprite2D
+		_expect(enemy_sprite != null and enemy_sprite.hframes == 12, "%s uses twelve frames" % scene_path.get_file())
+		var states: Dictionary = enemy.get_script().get_script_constant_map().get("State", {})
+		if states.has("DEAD") and enemy.has_method("_change_state"):
+			enemy.call("_change_state", int(states.get("DEAD")))
+			_expect(enemy_sprite.frame == 11, "%s has a dedicated final death frame" % scene_path.get_file())
+		enemy.free()
+
+
+func _test_rest_skin_switch() -> void:
+	GameManager.story_flags = {"heroine_blonde_skin_unlocked": true}
+	var rest_menu := REST_MENU_SCENE.instantiate()
+	add_child(rest_menu)
+	_expect(rest_menu.toggle_cosmetic_skin(false), "rest menu can equip the unlocked blonde skin")
+	_expect(GameManager.has_story_flag("heroine_blonde_skin_equipped"), "rest skin choice writes a persistent story flag")
+	_expect(rest_menu.toggle_cosmetic_skin(false), "rest menu can switch back to the default skin")
+	_expect(not GameManager.has_story_flag("heroine_blonde_skin_equipped"), "rest skin toggle is reversible")
+	rest_menu.free()
+
+
+func _test_vfx_runtime() -> void:
+	for path in VFX_ASSETS:
+		var texture := load(path) as Texture2D
+		_expect(texture != null and texture.get_width() >= 128 and texture.get_height() >= 128, "%s is imported at gameplay resolution" % path.get_file())
+		if texture == null:
+			continue
+		var image := Image.load_from_file(ProjectSettings.globalize_path(path))
+		_expect(image != null and image.detect_alpha() != Image.ALPHA_NONE, "%s preserves transparent edges" % path.get_file())
+	var hit_effect := HIT_EFFECT_SCENE.instantiate()
+	add_child(hit_effect)
+	var slash := hit_effect.get_node_or_null("IceSlash") as Sprite2D
+	_expect(hit_effect.get_script() != null and slash != null and slash.texture != null, "hit effect uses the generated ice slash texture")
+	hit_effect.free()
+	_expect(SceneManager.get_node_or_null("OverlayCanvas/StoryChimeMotes") != null, "story quote overlay owns generated chime motes")
+	var player_source := FileAccess.get_file_as_string("res://scripts/player/Player.gd")
+	var crack_source := FileAccess.get_file_as_string("res://scripts/systems/BreakableIcePlatform.gd")
+	var telegraph_source := FileAccess.get_file_as_string("res://scripts/systems/BossAttackTelegraph.gd")
+	_expect(player_source.contains("GeneratedSnowInteraction"), "player dispatches ski, brake and landing texture feedback")
+	_expect(crack_source.contains("GeneratedIceCrackBurst"), "breakable ice dispatches the generated crack burst")
+	_expect(telegraph_source.contains("WarningRune"), "Boss telegraphs dispatch the generated warning rune")
+
+
+func _test_audio_runtime() -> void:
+	for node_name in AUDIO_NODES:
+		var player := SoundManager.get_node_or_null(node_name) as AudioStreamPlayer
+		_expect(player != null and player.stream != null and player.stream.get_length() > 0.2, "%s has a real imported audio stream" % node_name)
+	SoundManager.update_player_motion(0.8, false, true)
+	SoundManager.play_brake_snow()
+	SoundManager.play_landing_snow(0.8)
+	SoundManager.play_ice_crack()
+	SoundManager.play_boss_telegraph()
+	SoundManager.play_narrative_chime()
+	_expect(SoundManager._brake_cooldown > 0.0, "brake sound dispatches through its cooldown-protected channel")
+	_expect(SoundManager._narrative_cooldown > 0.0, "narrative sound dispatches through its cooldown-protected channel")
+
+
+func _test_map_visual_runtime() -> void:
+	GameManager.story_flags = {
+		"boss1_defeated": true,
+		"boss2_defeated": true,
+		"boss3_defeated": true,
+		"final_boss_defeated": true,
+	}
+	for definition in MAP_SCENES:
+		var path := String(definition.get("path", ""))
+		var packed := load(path) as PackedScene
+		var map := packed.instantiate()
+		map.process_mode = Node.PROCESS_MODE_DISABLED
+		add_child(map)
+		var particle := map.get_node_or_null(String(definition.get("particle", ""))) as CPUParticles2D
+		var panel := map.get_node_or_null(String(definition.get("panel", ""))) as Sprite2D
+		_expect(particle != null and particle.texture != null and particle.amount >= 20, "%s creates its distinct particle field" % path.get_file())
+		_expect(panel != null and panel.texture != null and panel.modulate.a > 0.10, "%s creates its hand-painted terrain panel" % path.get_file())
+		for route_root in map.find_children("*Route", "Node2D", true, false):
+			for route_line in route_root.find_children("Dash*", "Line2D", true, false):
+				var dash := route_line as Line2D
+				if dash != null and dash.points.size() >= 2:
+					_expect(dash.points[0].distance_to(dash.points[1]) <= 35.0, "%s uses short route snow marks instead of map-spanning guide lines" % path.get_file())
+		map.free()
+		await get_tree().process_frame
+
+
+func _test_build_pipeline_contracts() -> void:
+	_expect(FileAccess.file_exists("res://tools/build_generated_atlases.py"), "generated atlas pipeline is reproducible")
+	_expect(FileAccess.file_exists("res://tools/build_audio_assets.py"), "audio asset pipeline is reproducible")
+	var foregrounds := [
+		"training_bell_foreground.png",
+		"glacier_crystal_foreground.png",
+		"blizzard_flag_foreground.png",
+		"ice_cave_lantern_foreground.png",
+		"summit_crown_foreground.png",
+	]
+	for foreground in foregrounds:
+		_expect(ResourceLoader.exists("res://assets/generated/foregrounds/%s" % foreground), "%s is imported" % foreground)
+	var helper_source := FileAccess.get_file_as_string("res://scripts/systems/MapVisualHelper.gd")
+	_expect(helper_source.contains("_BLIZZARD_STREAK_TEXTURE if particle_style == 2"), "highland particles use the generated blizzard streak")
+
+
+func _cleanup_children() -> void:
+	for child in get_children():
+		child.free()
+
+
+func _get_frame_alpha_baselines(image: Image, frame_width: int, frame_count: int) -> Array[int]:
+	var baselines: Array[int] = []
+	for frame_index in range(frame_count):
+		var baseline := -1
+		for y in range(image.get_height() - 1, -1, -1):
+			for x in range(frame_index * frame_width, (frame_index + 1) * frame_width):
+				if image.get_pixel(x, y).a > 0.02:
+					baseline = y + 1
+					break
+			if baseline >= 0:
+				break
+		baselines.append(baseline)
+	return baselines
+
+
+func _expect(condition: bool, label: String) -> void:
+	if not condition:
+		_failures.append(label)

@@ -1,7 +1,6 @@
 [gd_scene format=3 uid="uid://iceturret_scene"]
 
 [ext_resource type="Script" path="res://scripts/enemies/IceTurret.gd" id="1"]
-[ext_resource type="Texture2D" path="res://assets/sprites/enemies/turret_sheet.png" id="2"]
 
 [sub_resource type="RectangleShape2D" id="Shape_body"]
 size = Vector2(36, 36)
@@ -13,9 +12,9 @@ radius = 350.0
 script = ExtResource("1")
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
-position = Vector2(0, -8)
-texture = ExtResource("2")
-hframes = 4
+position = Vector2(0, -11)
+scale = Vector2(0.43, 0.43)
+hframes = 6
 vframes = 1
 texture_filter = 5
 

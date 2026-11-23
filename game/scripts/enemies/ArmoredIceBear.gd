@@ -3,6 +3,11 @@ extends CharacterBody2D
 const _HIT_EFFECT := preload("res://scenes/effects/HitEffect.tscn")
 const _PLACEHOLDER_VISUALS := preload("res://scripts/systems/BossPlaceholderVisuals.gd")
 const _STAGE_SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
+const _GENERATED_SHEET_PATH := "res://assets/generated/animation/armored_ice_bear_timeline_12x320.png"
+const _HIDDEN_CHALLENGE_FLAG := "armored_bear_hidden_challenge_complete"
+const _ATTACK_TELEGRAPH := preload("res://scripts/systems/BossAttackTelegraph.gd")
+const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
+const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
 
 @export var max_hp: int = 120
 @export var swipe_damage: int = 16
@@ -19,15 +24,31 @@ const _STAGE_SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
 @export var exp_reward: int = 44
 @export var gold_min: int = 8
 @export var gold_max: int = 12
+@export var charge_windup: float = 0.65
+@export var charge_max_duration: float = 1.10
+@export var charge_recovery: float = 0.55
+@export var wall_stagger: float = 0.90
+@export var swipe_windup: float = 0.35
+@export var swipe_active: float = 0.16
+@export var swipe_recovery: float = 0.55
 
 var hp: int = max_hp
 var _spawn_x: float = 0.0
 var _patrol_dir: int = 1
 var _charge_timer: float = 1.6
 var _state_timer: float = 0.0
+var _facing_dir: float = 1.0
 var _is_dead: bool = false
+var _attack_hit_done := false
+var _telegraph: BossAttackTelegraph = null
+var _locked_attack_dir := 1.0
 
-enum State { PATROL, CHASE, CHARGE_WINDUP, CHARGING, CHARGE_STOP, SWIPE_WINDUP, SWIPE, HURT, DEAD }
+enum State {
+	PATROL, CHASE,
+	CHARGE_WINDUP, CHARGING, CHARGE_STOP, WALL_STAGGER,
+	SWIPE_WINDUP, SWIPE, SWIPE_RECOVERY,
+	HURT, DEAD
+}
 var state: State = State.PATROL
 
 @onready var sprite: Sprite2D = $Sprite2D
@@ -37,11 +58,16 @@ var state: State = State.PATROL
 
 var _player: CharacterBody2D = null
 
+const FRAME_HURT := 9
+const FRAME_DEAD := 11
+
 func _ready() -> void:
 	_apply_stage_scaling()
 	_spawn_x = global_position.x
 	add_to_group("enemy")
 	_ensure_placeholder_visuals()
+	_apply_generated_sprite_sheet()
+	_set_facing(1.0)
 	attack_area.monitoring = false
 	charge_area.monitoring = false
 	set_collision_layer_value(1, false)
@@ -52,25 +78,34 @@ func _ready() -> void:
 	charge_area.set_collision_mask_value(2, true)
 	detect_area.set_collision_mask_value(1, false)
 	detect_area.set_collision_mask_value(2, true)
+	_telegraph = _ATTACK_TELEGRAPH.new()
+	add_child(_telegraph)
+	_COMBAT_RULES.register_spawn(self)
 
 func _apply_stage_scaling() -> void:
-	var multiplier: int = _STAGE_SCALING.resolve_multiplier(self)
-	if multiplier > 1:
-		max_hp *= multiplier
-		swipe_damage *= multiplier
-		charge_damage *= multiplier
-		exp_reward *= multiplier
-		gold_min *= multiplier
-		gold_max *= multiplier
+	_STAGE_SCALING.apply(self, [&"swipe_damage", &"charge_damage"])
 	hp = max_hp
 
 func _ensure_placeholder_visuals() -> void:
 	if sprite != null and sprite.texture == null:
 		sprite.texture = _PLACEHOLDER_VISUALS.make_armored_ice_bear_body()
 
+func _apply_generated_sprite_sheet() -> void:
+	if sprite == null:
+		return
+	var texture := load(_GENERATED_SHEET_PATH) as Texture2D
+	if texture == null:
+		return
+	sprite.texture = texture
+	sprite.hframes = 12
+	sprite.vframes = 1
+	sprite.position = Vector2(0.0, -14.0)
+	sprite.scale = Vector2(0.46, 0.46)
+
 func _change_state(new_state: State) -> void:
 	state = new_state
 	_state_timer = 0.0
+	_update_visual()
 
 func _physics_process(delta: float) -> void:
 	if _is_dead:
@@ -81,7 +116,8 @@ func _physics_process(delta: float) -> void:
 
 	if not is_instance_valid(_player):
 		for node in get_tree().get_nodes_in_group("player"):
-			if global_position.distance_to(node.global_position) <= detect_range:
+			if global_position.distance_to(node.global_position) <= detect_range \
+					and _COMBAT_RULES.can_chase(self, node, patrol_range):
 				_player = node
 				break
 
@@ -95,50 +131,77 @@ func _physics_process(delta: float) -> void:
 			_do_chase()
 		State.CHARGE_WINDUP:
 			velocity.x = 0.0
-			if _state_timer >= 0.45:
-				var dir: float = 1.0 if not is_instance_valid(_player) else sign(_player.global_position.x - global_position.x)
+			if _state_timer >= charge_windup:
+				_set_facing(_locked_attack_dir)
+				if _telegraph != null:
+					_telegraph.hide_warning()
 				charge_area.monitoring = true
-				velocity.x = dir * charge_speed
+				_attack_hit_done = false
+				velocity.x = _locked_attack_dir * charge_speed
 				_change_state(State.CHARGING)
 		State.CHARGING:
-			if is_on_wall() or _state_timer >= 0.7:
+			if is_on_wall():
+				charge_area.monitoring = false
+				_charge_timer = charge_cooldown
+				_change_state(State.WALL_STAGGER)
+			elif _state_timer >= charge_max_duration:
 				charge_area.monitoring = false
 				_charge_timer = charge_cooldown
 				_change_state(State.CHARGE_STOP)
 		State.CHARGE_STOP:
-			velocity.x = move_toward(velocity.x, 0.0, 900.0 * delta)
-			if _state_timer >= 0.35:
+			_reposition_during_recovery(delta, charge_recovery, 92.0, 68.0)
+			if _state_timer >= charge_recovery:
+				_change_state(State.CHASE)
+		State.WALL_STAGGER:
+			velocity.x = move_toward(velocity.x, 0.0, 1100.0 * delta)
+			if _state_timer >= wall_stagger:
 				_change_state(State.CHASE)
 		State.SWIPE_WINDUP:
 			velocity.x = 0.0
-			if _state_timer >= 0.25:
+			if _state_timer >= swipe_windup:
+				if _telegraph != null:
+					_telegraph.hide_warning()
 				attack_area.monitoring = true
+				_attack_hit_done = false
 				_change_state(State.SWIPE)
 		State.SWIPE:
 			velocity.x = 0.0
-			if _state_timer >= 0.18:
+			if _state_timer >= swipe_active:
 				attack_area.monitoring = false
+				_change_state(State.SWIPE_RECOVERY)
+		State.SWIPE_RECOVERY:
+			_reposition_during_recovery(delta, swipe_recovery, 82.0, 58.0)
+			if _state_timer >= swipe_recovery:
 				_change_state(State.CHASE)
 		State.HURT:
 			velocity.x = move_toward(velocity.x, 0.0, 650.0 * delta)
 			if _state_timer >= 0.24:
 				_change_state(State.CHASE)
 
+	_update_visual()
 	move_and_slide()
 
-	if sprite != null and velocity.x != 0.0:
-		sprite.flip_h = velocity.x < 0.0
+	if sprite != null and velocity.x != 0.0 and state in [State.PATROL, State.CHARGING]:
+		_set_facing(velocity.x)
 
 func _do_patrol() -> void:
 	velocity.x = move_speed * _patrol_dir
 	var dist_from_spawn: float = global_position.x - _spawn_x
 	if dist_from_spawn > patrol_range or dist_from_spawn < -patrol_range or is_on_wall():
 		_patrol_dir *= -1
-	if is_instance_valid(_player) and global_position.distance_to(_player.global_position) <= detect_range:
+	if is_instance_valid(_player) and global_position.distance_to(_player.global_position) <= detect_range \
+			and _COMBAT_RULES.can_chase(self, _player, patrol_range):
 		_change_state(State.CHASE)
 
 func _do_chase() -> void:
 	if not is_instance_valid(_player):
+		_change_state(State.PATROL)
+		return
+	if not _COMBAT_RULES.can_chase(self, _player, patrol_range):
+		_player = null
+		var return_dir := _COMBAT_RULES.get_return_direction(self)
+		if not is_zero_approx(return_dir):
+			_patrol_dir = int(return_dir)
 		_change_state(State.PATROL)
 		return
 	var dist: float = global_position.distance_to(_player.global_position)
@@ -150,14 +213,72 @@ func _do_chase() -> void:
 	var x_dist: float = absf(_player.global_position.x - global_position.x)
 	var y_dist: float = absf(_player.global_position.y - global_position.y)
 	if x_dist <= melee_range and y_dist <= 56.0:
+		_locked_attack_dir = dir if not is_zero_approx(dir) else _facing_dir
+		_set_facing(dir)
+		if _telegraph != null:
+			_telegraph.show_forward(dir, melee_range + 24.0, "", -18.0)
 		_change_state(State.SWIPE_WINDUP)
 		return
 	if dist >= charge_range_min and dist <= charge_range_max and _charge_timer <= 0.0:
+		_locked_attack_dir = dir if not is_zero_approx(dir) else _facing_dir
+		_set_facing(dir)
+		if _telegraph != null:
+			_telegraph.show_forward(dir, charge_range_max + 60.0, "", -22.0)
 		_change_state(State.CHARGE_WINDUP)
 		return
 	if is_on_wall() and is_on_floor():
 		velocity.y = -260.0
-	velocity.x = dir * move_speed
+	_set_facing(dir)
+	velocity.x = _COMBAT_RULES.get_spacing_velocity(
+		_player.global_position.x - global_position.x, 70.0, 126.0,
+		move_speed, move_speed * 0.72
+	)
+
+func _update_visual() -> void:
+	if sprite == null:
+		return
+	match state:
+		State.PATROL, State.CHASE:
+			_ANIMATION_TIMELINE.apply(sprite, [0, 1, 2, 3], _state_timer, 0.62, true)
+		State.CHARGE_WINDUP:
+			_ANIMATION_TIMELINE.apply(sprite, [3, 6], _state_timer, charge_windup)
+		State.CHARGING:
+			_ANIMATION_TIMELINE.apply(sprite, [6, 7], _state_timer, 0.24)
+		State.CHARGE_STOP, State.SWIPE_RECOVERY:
+			var recovery_duration := charge_recovery if state == State.CHARGE_STOP else swipe_recovery
+			var recovery_start := 7 if state == State.CHARGE_STOP else 5
+			_ANIMATION_TIMELINE.apply(sprite, [recovery_start, 10, 3, 0], _state_timer, recovery_duration)
+		State.WALL_STAGGER:
+			_ANIMATION_TIMELINE.apply(sprite, [7, 8, 10], _state_timer, wall_stagger)
+		State.SWIPE_WINDUP:
+			_ANIMATION_TIMELINE.apply(sprite, [3, 4], _state_timer, swipe_windup)
+		State.SWIPE:
+			_ANIMATION_TIMELINE.apply(sprite, [4, 5], _state_timer, swipe_active)
+		State.HURT:
+			sprite.frame = FRAME_HURT
+		State.DEAD:
+			sprite.frame = FRAME_DEAD
+
+func _reposition_during_recovery(delta: float, duration: float, distance: float, speed: float) -> void:
+	if not is_instance_valid(_player):
+		velocity.x = move_toward(velocity.x, 0.0, 700.0 * delta)
+		return
+	var delta_x := _player.global_position.x - global_position.x
+	_set_facing(delta_x)
+	velocity.x = _COMBAT_RULES.get_recovery_velocity(
+		velocity.x, delta_x, _state_timer, duration, distance, speed, delta
+	)
+
+func _set_facing(direction: float) -> void:
+	if direction == 0.0:
+		return
+	_facing_dir = sign(direction)
+	if sprite != null:
+		sprite.flip_h = _facing_dir < 0.0
+	if attack_area != null:
+		attack_area.position.x = absf(attack_area.position.x) * _facing_dir
+	if charge_area != null:
+		charge_area.position.x = absf(charge_area.position.x) * _facing_dir
 
 func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 	if _is_dead:
@@ -183,13 +304,45 @@ func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 	velocity.x = dir * 130.0
 	attack_area.monitoring = false
 	charge_area.monitoring = false
-	_change_state(State.HURT)
+	if _telegraph != null:
+		_telegraph.hide_warning()
+	if sprite != null:
+		sprite.frame = FRAME_HURT
+	if state not in [State.CHARGE_STOP, State.WALL_STAGGER, State.SWIPE_RECOVERY]:
+		_change_state(State.HURT)
+
+func register_player_melee_hit(snowflow_ratio: float, persist_progress: bool = true) -> bool:
+	if state != State.CHARGING or snowflow_ratio < 0.85 \
+			or GameManager.has_story_flag(_HIDDEN_CHALLENGE_FLAG):
+		return false
+	GameManager.set_story_flag(_HIDDEN_CHALLENGE_FLAG, true)
+	SnowOathManager.sync_progress_unlocks(true)
+	NotificationManager.show_item_acquired(
+		"破甲切线",
+		"你在铠甲冰熊冲锋时用二档雪势正面打断了它。"
+	)
+	if persist_progress:
+		SaveSystem.save()
+	return true
+
+func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
+	if _is_dead or state in [State.CHARGE_STOP, State.WALL_STAGGER, State.SWIPE_RECOVERY]:
+		return
+	attack_area.monitoring = false
+	charge_area.monitoring = false
+	if _telegraph != null:
+		_telegraph.hide_warning()
+	_change_state(State.WALL_STAGGER)
 
 func _die() -> void:
 	_is_dead = true
 	state = State.DEAD
 	attack_area.monitoring = false
 	charge_area.monitoring = false
+	if _telegraph != null:
+		_telegraph.hide_warning()
+	if sprite != null:
+		sprite.frame = FRAME_DEAD
 	GameManager.gain_exp(exp_reward)
 	var gold_amount: int = randi_range(gold_min, gold_max)
 	GameManager.drop_gold(gold_amount, get_parent(), global_position)
@@ -199,7 +352,7 @@ func _die() -> void:
 	tween.tween_callback(queue_free)
 
 func _on_detect_area_body_entered(body: Node) -> void:
-	if body.is_in_group("player"):
+	if body.is_in_group("player") and _COMBAT_RULES.can_chase(self, body, patrol_range):
 		_player = body
 		if state == State.PATROL:
 			_change_state(State.CHASE)
@@ -210,9 +363,21 @@ func _on_detect_area_body_exited(body: Node) -> void:
 		_change_state(State.PATROL)
 
 func _on_attack_area_body_entered(body: Node) -> void:
-	if body.has_method("take_damage"):
+	if state == State.SWIPE and not _attack_hit_done and body.has_method("take_damage") \
+			and _is_body_in_front(body, melee_range + 12.0, 58.0):
+		_attack_hit_done = true
 		body.take_damage(swipe_damage, global_position, "铠甲冰熊爪击")
 
 func _on_charge_area_body_entered(body: Node) -> void:
-	if body.has_method("take_damage"):
+	if state == State.CHARGING and not _attack_hit_done and body.has_method("take_damage") \
+			and _is_body_in_front(body, charge_range_max, 64.0):
+		_attack_hit_done = true
 		body.take_damage(charge_damage, global_position, "铠甲冰熊冲撞")
+
+func _is_body_in_front(body: Node, max_x: float, max_y: float) -> bool:
+	if not (body is Node2D):
+		return false
+	var offset := (body as Node2D).global_position - global_position
+	if absf(offset.x) > max_x or absf(offset.y) > max_y:
+		return false
+	return absf(offset.x) <= 8.0 or sign(offset.x) == _facing_dir

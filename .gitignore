@@ -14,11 +14,15 @@ player.md
 plot.md
 required.md
 todolist.txt
+playtest_30min.md
+snow_oath.md
 
 # Local design / art-production docs
 game/WEB_EXPORT.md
 game/assets/ART_ASSET_INTERFACE.md
 game/assets/art_prompts/
+game/assets/generated/ART_ASSETS.md
+docs/blog/introducing-ski-knight.md
 
 # Godot generated cache
 game/.godot/

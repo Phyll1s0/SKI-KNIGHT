@@ -1,6 +1,6 @@
 extends Node
 # SoundManager — Autoload
-# 占位框架：挂载实际音频文件后替换 null；所有 play_* 调用在文件不存在时静默跳过
+# 统一管理短音效、滑雪连续声和区域环境声。
 
 # ── 音效槽 ────────────────────────────────────────────────────
 # 每个槽一个专用 AudioStreamPlayer（避免同帧多音效互相打断）
@@ -13,6 +13,138 @@ extends Node
 @onready var _portal:         AudioStreamPlayer = $Portal
 @onready var _pickup:         AudioStreamPlayer = $Pickup
 @onready var _music:          AudioStreamPlayer = $Music
+@onready var _ski_loop:       AudioStreamPlayer = $SkiLoop
+@onready var _wind_loop:      AudioStreamPlayer = $WindLoop
+@onready var _cave_loop:      AudioStreamPlayer = $CaveLoop
+@onready var _brake_snow:     AudioStreamPlayer = $BrakeSnow
+@onready var _landing_snow:   AudioStreamPlayer = $LandingSnow
+@onready var _ice_crack:      AudioStreamPlayer = $IceCrack
+@onready var _boss_telegraph: AudioStreamPlayer = $BossTelegraph
+@onready var _narrative_chime: AudioStreamPlayer = $NarrativeChime
+
+var _ski_target_db := -80.0
+var _ski_motion_age := 1.0
+var _brake_cooldown := 0.0
+var _landing_cooldown := 0.0
+var _ice_crack_cooldown := 0.0
+var _boss_telegraph_cooldown := 0.0
+var _narrative_cooldown := 0.0
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_set_stream_looping(_ski_loop.stream)
+	_set_stream_looping(_wind_loop.stream)
+	_set_stream_looping(_cave_loop.stream)
+	if not get_tree().root.tree_exiting.is_connected(_release_all_audio_for_shutdown):
+		get_tree().root.tree_exiting.connect(_release_all_audio_for_shutdown)
+
+func _process(delta: float) -> void:
+	_ski_motion_age += delta
+	_brake_cooldown = maxf(_brake_cooldown - delta, 0.0)
+	_landing_cooldown = maxf(_landing_cooldown - delta, 0.0)
+	_ice_crack_cooldown = maxf(_ice_crack_cooldown - delta, 0.0)
+	_boss_telegraph_cooldown = maxf(_boss_telegraph_cooldown - delta, 0.0)
+	_narrative_cooldown = maxf(_narrative_cooldown - delta, 0.0)
+	if _ski_motion_age > 0.22:
+		_ski_target_db = -80.0
+	_ski_loop.volume_db = move_toward(_ski_loop.volume_db, _ski_target_db, 52.0 * delta)
+	var environment := _get_environment_targets()
+	_wind_loop.volume_db = move_toward(_wind_loop.volume_db, float(environment[0]), 30.0 * delta)
+	_cave_loop.volume_db = move_toward(_cave_loop.volume_db, float(environment[1]), 30.0 * delta)
+	_update_loop_playback(_ski_loop, _ski_target_db)
+	_update_loop_playback(_wind_loop, float(environment[0]))
+	_update_loop_playback(_cave_loop, float(environment[1]))
+
+func update_player_motion(speed_ratio: float, is_braking: bool, is_grounded: bool) -> void:
+	_ski_motion_age = 0.0
+	var ratio := clampf(speed_ratio, 0.0, 1.0)
+	_ski_target_db = lerpf(-40.0, -13.0, pow(ratio, 0.72)) if is_grounded and ratio > 0.04 else -80.0
+	if is_braking and is_grounded:
+		_ski_target_db = maxf(_ski_target_db, -16.0)
+	_ski_loop.pitch_scale = lerpf(0.78, 1.24, ratio)
+
+func play_brake_snow() -> void:
+	if _brake_cooldown > 0.0:
+		return
+	_brake_cooldown = 0.18
+	_play_with_pitch(_brake_snow, randf_range(0.92, 1.08))
+
+func play_landing_snow(intensity: float = 0.5) -> void:
+	if _landing_cooldown > 0.0:
+		return
+	_landing_cooldown = 0.12
+	_landing_snow.volume_db = lerpf(-15.0, -4.0, clampf(intensity, 0.0, 1.0))
+	_play_with_pitch(_landing_snow, randf_range(0.90, 1.06))
+
+func play_ice_crack() -> void:
+	if _ice_crack_cooldown > 0.0:
+		return
+	_ice_crack_cooldown = 0.22
+	_play_with_pitch(_ice_crack, randf_range(0.92, 1.08))
+
+func play_boss_telegraph() -> void:
+	if _boss_telegraph_cooldown > 0.0:
+		return
+	_boss_telegraph_cooldown = 0.54
+	_play_with_pitch(_boss_telegraph, randf_range(0.96, 1.04))
+
+func play_narrative_chime() -> void:
+	if _narrative_cooldown > 0.0:
+		return
+	_narrative_cooldown = 0.35
+	_play_with_pitch(_narrative_chime, 1.0)
+
+func _play_with_pitch(player: AudioStreamPlayer, pitch: float) -> void:
+	if player == null or player.stream == null:
+		return
+	player.pitch_scale = pitch
+	if DisplayServer.get_name() == "headless":
+		return
+	player.play()
+
+func _update_loop_playback(player: AudioStreamPlayer, target_db: float) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if target_db > -70.0:
+		if not player.playing:
+			player.play()
+	elif player.playing and player.volume_db <= -70.0:
+		player.stop()
+
+func _set_stream_looping(stream: AudioStream) -> void:
+	if stream is AudioStreamWAV:
+		var wav := stream as AudioStreamWAV
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		wav.loop_end = int(round(wav.get_length() * float(wav.mix_rate)))
+
+func _get_environment_targets() -> Vector2:
+	var scene_name := ""
+	if get_tree().current_scene != null:
+		scene_name = get_tree().current_scene.name
+	match scene_name:
+		"BlizzardHighlands":
+			return Vector2(-18.0, -80.0)
+		"SnowyPeak":
+			return Vector2(-22.0, -80.0)
+		"GlacierMaze":
+			return Vector2(-31.0, -80.0)
+		"IceCave":
+			return Vector2(-38.0, -21.0)
+		_:
+			return Vector2(-80.0, -80.0)
+
+func _stop_all_audio() -> void:
+	for child in get_children():
+		if child is AudioStreamPlayer:
+			(child as AudioStreamPlayer).stop()
+
+func _release_all_audio_for_shutdown() -> void:
+	for child in get_children():
+		if child is AudioStreamPlayer:
+			var player := child as AudioStreamPlayer
+			player.stop()
+			player.stream = null
 
 # ── 音乐槽（5 张地图 + 主菜单） ──────────────────────────────
 # key: 场景文件名（不含路径和扩展名）, value: 资源路径

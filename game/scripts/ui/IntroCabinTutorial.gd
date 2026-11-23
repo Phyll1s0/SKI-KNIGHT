@@ -1,12 +1,13 @@
 extends CanvasLayer
 
-const INITIAL_DELAY := 3.0
-const GAP_DURATION := 3.0
+const INITIAL_DELAY := 0.6
+const GAP_DURATION := 0.8
 
 enum TutorialPhase {
 	INITIAL_WAIT,
 	SHOW_MOVE,
 	GAP_AFTER_MOVE,
+	SHOW_BRAKE,
 	SHOW_JUMP,
 	GAP_AFTER_JUMP,
 	SHOW_ATTACK,
@@ -20,6 +21,7 @@ enum TutorialPhase {
 var _phase: TutorialPhase = TutorialPhase.INITIAL_WAIT
 var _timer: float = INITIAL_DELAY
 var _did_move_input: bool = false
+var _did_brake_input := false
 var _did_jump_input: bool = false
 var _did_attack_input: bool = false
 
@@ -48,6 +50,14 @@ func _process(delta: float) -> void:
 		TutorialPhase.GAP_AFTER_MOVE:
 			_timer -= delta
 			if _timer <= 0.0:
+				if _did_brake_input:
+					_begin_jump_phase()
+				else:
+					_phase = TutorialPhase.SHOW_BRAKE
+					_show_brake_hint()
+		TutorialPhase.SHOW_BRAKE:
+			if _did_brake_input:
+				_hide_hint()
 				_begin_jump_phase()
 		TutorialPhase.SHOW_JUMP:
 			if _did_jump_input:
@@ -69,6 +79,8 @@ func _on_bindings_changed() -> void:
 	match _phase:
 		TutorialPhase.SHOW_MOVE:
 			_show_move_hint()
+		TutorialPhase.SHOW_BRAKE:
+			_show_brake_hint()
 		TutorialPhase.SHOW_JUMP:
 			_show_jump_hint()
 		TutorialPhase.SHOW_ATTACK:
@@ -81,6 +93,9 @@ func _show_move_hint() -> void:
 
 func _show_jump_hint() -> void:
 	_show_hint(_get_jump_hint_text(), "跳跃")
+
+func _show_brake_hint() -> void:
+	_show_hint(KeybindManager.get_combined_display_text("brake"), "按住收板，松开再滑")
 
 func _show_attack_hint() -> void:
 	_show_hint(_get_attack_hint_text(), "攻击")
@@ -118,6 +133,8 @@ func _hide_hint() -> void:
 	hint_panel.visible = false
 
 func _capture_action_progress() -> void:
+	if Input.is_action_pressed("brake"):
+		_did_brake_input = true
 	if Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right"):
 		_did_move_input = true
 	if Input.is_action_just_pressed("jump"):

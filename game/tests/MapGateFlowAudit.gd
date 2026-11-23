@@ -1,0 +1,171 @@
+extends Node2D
+
+const TEST_MAP_SCENE := preload("res://scenes/maps/TestMap.tscn")
+const SKILL_GATE_SCENE := preload("res://scenes/systems/SkillGate.tscn")
+const VIEWPORT_SIZE := Vector2(1280.0, 720.0)
+const ENTRY_WORLD_RECT := Rect2(0.0, -180.0, 5360.0, 1340.0)
+const MAIN_ROOM_ORDER: Array[String] = [
+	"training_yard",
+	"training_ridge",
+	"mountain_pass",
+	"cedar_valley",
+	"bell_shelter",
+	"bell_hill",
+	"lift_gorge",
+	"glacier_pass",
+]
+
+var _failures: Array[String] = []
+var _old_skills: Dictionary = {}
+var _old_double_jump := false
+var _old_ice_blade := false
+
+
+class MockPlayer:
+	extends CharacterBody2D
+
+	func _ready() -> void:
+		add_to_group("player")
+
+
+func _ready() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	_old_skills = SkillManager.unlocked_skills.duplicate(true)
+	_old_double_jump = GameManager.has_double_jump
+	_old_ice_blade = GameManager.has_ice_blade
+	_test_entry_rooms_and_speed_sampling()
+	_test_title_placement_contract()
+	await _test_skill_gate_preview_and_safety()
+	_restore_skills()
+	if _failures.is_empty():
+		print("MAP_GATE_FLOW_AUDIT_OK")
+		get_tree().quit(0)
+		return
+	for failure in _failures:
+		push_error("MAP_GATE_FLOW_AUDIT: %s" % failure)
+	get_tree().quit(1)
+
+
+func _test_entry_rooms_and_speed_sampling() -> void:
+	var map = TEST_MAP_SCENE.instantiate()
+	map._setup_map_rooms()
+	var room_root := map.get_node_or_null("MapRooms")
+	_expect(room_root != null, "TestMap creates its MapRooms root")
+	if room_root == null:
+		map.free()
+		return
+	var rooms := room_root.get_children()
+	_expect(rooms.size() == 9, "TestMap contains nine named rooms")
+	var ids: Dictionary = {}
+	for room in rooms:
+		var data: Dictionary = room.get_room_data()
+		var room_id := String(data.get("id", ""))
+		ids[room_id] = true
+		var camera_rect: Rect2 = data.get("camera_rect", Rect2())
+		_expect(camera_rect.size.x >= VIEWPORT_SIZE.x, "%s camera covers the 1280px viewport width" % room_id)
+		_expect(camera_rect.size.y >= VIEWPORT_SIZE.y, "%s camera covers the 720px viewport height" % room_id)
+		_expect(camera_rect.position.x >= ENTRY_WORLD_RECT.position.x, "%s camera does not expose the left world edge" % room_id)
+		_expect(camera_rect.end.x <= ENTRY_WORLD_RECT.end.x, "%s camera does not expose the right world edge" % room_id)
+		for exit_data in data.get("exits", []):
+			var exit_position: Vector2 = exit_data.get("position", Vector2.INF)
+			_expect(_smallest_room_at(rooms, exit_position) != null, "%s exit %s lies in a declared room" % [room_id, String(exit_data.get("id", ""))])
+	_expect(ids.size() == 9, "all TestMap room ids are unique")
+	for required_id in MAIN_ROOM_ORDER:
+		_expect(ids.has(required_id), "%s exists on the entry main route" % required_id)
+
+	for speed in [580.0, 700.0, 850.0]:
+		var visited: Array[String] = []
+		var x := 1.0
+		while x < 5359.0:
+			var room = _smallest_room_at(rooms, Vector2(x, 680.0))
+			_expect(room != null, "the %.0fpx/s route has no room gap at x=%.1f" % [speed, x])
+			if room == null:
+				break
+			var room_id := String(room.get_room_data().get("id", ""))
+			if visited.is_empty() or visited.back() != room_id:
+				visited.append(room_id)
+			x += speed / 60.0
+		_expect(visited == MAIN_ROOM_ORDER, "the %.0fpx/s route visits all main rooms in order" % speed)
+
+	for y in range(680, -120, -12):
+		_expect(_smallest_room_at(rooms, Vector2(4600.0, float(y))) != null, "the observatory return path has no one-way room gap at y=%d" % y)
+	map.free()
+
+
+func _smallest_room_at(rooms: Array, world_position: Vector2):
+	var selected = null
+	var selected_area := INF
+	for room in rooms:
+		if not room.contains_world_position(world_position):
+			continue
+		var rect: Rect2 = room.get_room_data().get("rect", Rect2())
+		var area := rect.size.x * rect.size.y
+		if selected == null or area < selected_area:
+			selected = room
+			selected_area = area
+	return selected
+
+
+func _test_title_placement_contract() -> void:
+	var source := FileAccess.get_file_as_string("res://scripts/systems/BaseMap.gd")
+	_expect(source.contains("title.position = Vector2(32.0, 242.0)"), "room title starts below the left HUD")
+	_expect(source.contains("subtitle.position = Vector2(34.0, 278.0)"), "room landmark subtitle starts below the title")
+	_expect(source.contains("tween.tween_interval(1.55)"), "room title remains readable without blocking play")
+
+
+func _test_skill_gate_preview_and_safety() -> void:
+	for skill in SkillManager.unlocked_skills:
+		SkillManager.unlocked_skills[skill] = false
+	var gate = SKILL_GATE_SCENE.instantiate()
+	gate.required_skill = SkillManager.Skill.CARVING
+	gate.safe_side = 1
+	gate.preview_distance = 108.0
+	gate.safe_return_offset = 58.0
+	gate.position = Vector2(400.0, 300.0)
+	add_child(gate)
+	gate.set_process(false)
+	var player := MockPlayer.new()
+	player.position = Vector2(418.0, 300.0)
+	player.velocity = Vector2(850.0, 0.0)
+	add_child(player)
+	player.set_process(false)
+	player.set_physics_process(false)
+	await get_tree().process_frame
+	var preview: Dictionary = gate.get_preview_data()
+	_expect(not gate.is_gate_open(), "a missing ability keeps the physical gate closed")
+	_expect(bool(preview.get("has_visual", false)) and int(preview.get("safe_side", 0)) == 1, "a locked gate shows a left-side preview and stop mark")
+	_expect(not String(preview.get("hint", "")).is_empty(), "a locked gate exposes a clear requirement hint")
+	gate._on_body_entered(player)
+	_expect(player.global_position.x <= gate.global_position.x - gate.safe_return_offset + 0.1, "an 850px/s crossing is returned to the safe side")
+	_expect(is_zero_approx(player.velocity.x), "gate safety correction removes velocity toward the seal")
+	_expect(gate.hint != null and gate.hint.visible, "the failed crossing displays its requirement")
+
+	SkillManager.unlock(SkillManager.Skill.CARVING)
+	await get_tree().process_frame
+	_expect(gate.is_gate_open(), "unlocking the required ability opens the gate immediately")
+	_expect(gate.collision.disabled, "the opened gate disables its StaticBody collision")
+	_expect(gate._approach_preview != null and not gate._approach_preview.visible, "the approach preview disappears after unlock")
+	player.free()
+	gate.free()
+
+	for scene_path in [
+		"res://scenes/maps/BlizzardHighlands.tscn",
+		"res://scenes/maps/IceCave.tscn",
+		"res://scenes/maps/SnowyPeak.tscn",
+	]:
+		var scene_source := FileAccess.get_file_as_string(scene_path)
+		_expect(scene_source.contains("safe_side = 1"), "%s declares the reachable side of its ability gate" % scene_path.get_file())
+
+
+func _restore_skills() -> void:
+	SkillManager.unlocked_skills = _old_skills.duplicate(true)
+	GameManager.has_double_jump = _old_double_jump
+	GameManager.has_ice_blade = _old_ice_blade
+
+
+func _expect(condition: bool, label: String) -> void:
+	if not condition:
+		_failures.append(label)

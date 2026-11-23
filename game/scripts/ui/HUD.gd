@@ -36,6 +36,8 @@ const EQUIPMENT_ICON_PATHS := {
 @onready var level_label: Label = $MarginContainer/VBox/EXPRow/LevelLabelWrap/LevelLabel
 @onready var exp_icon: TextureRect = $MarginContainer/VBox/EXPRow/EXPIcon/Texture
 @onready var exp_icon_fallback: Label = $MarginContainer/VBox/EXPRow/EXPIcon/Fallback
+@onready var snowflow_bar: ProgressBar = $MarginContainer/VBox/SnowflowRow/SnowflowBarWrap/SnowflowBar
+@onready var snowflow_label: Label = $MarginContainer/VBox/SnowflowRow/SnowflowLabel
 @onready var skill_bar: ProgressBar = $MarginContainer/VBox/SkillRow/SkillBarWrap/SkillCooldownBar
 @onready var skill_slot: PanelContainer = $MarginContainer/VBox/SkillRow/SkillSlot
 @onready var skill_icon: TextureRect = $MarginContainer/VBox/SkillRow/SkillSlot/SkillIcon
@@ -45,9 +47,13 @@ const EQUIPMENT_ICON_PATHS := {
 @onready var skills_label: Label = $MarginContainer/VBox/SkillsRow/SkillsLabel
 @onready var debug_label: Label = $DebugLabel
 @onready var respawn_label: Label = $RespawnLabel
+@onready var objective_panel: PanelContainer = $ObjectivePanel
+@onready var objective_label: Label = $ObjectivePanel/Padding/VBox/Text
 
 var _player: CharacterBody2D = null
 var _equipment_ui: Dictionary = {}
+var _last_objective_text: String = ""
+var _objective_tween: Tween = null
 
 func _ready() -> void:
 	print("[HUD] _ready start")
@@ -56,6 +62,7 @@ func _ready() -> void:
 	GameManager.level_up.connect(_on_level_up)
 	GameManager.gold_changed.connect(_on_gold_changed)
 	GameManager.evolved.connect(_on_evolved)
+	GameManager.story_flag_changed.connect(_on_story_flag_changed)
 	EquipmentManager.equipment_changed.connect(_on_equipment_changed)
 	SkillManager.skill_unlocked.connect(_on_skill_unlocked)
 	KeybindManager.bindings_changed.connect(_refresh_action_labels)
@@ -70,6 +77,7 @@ func _ready() -> void:
 	_on_exp_changed(GameManager.player_exp, GameManager.exp_needed_for_next_level())
 	_refresh_level_label()
 	gold_label.text = str(GameManager.gold)
+	_refresh_objective()
 
 	print("[HUD] ready done")
 	call_deferred("_find_player")
@@ -188,6 +196,7 @@ func _get_equipment_icon_path(slot: int, level: int) -> String:
 
 func _process(_delta: float) -> void:
 	_update_debug()
+	_update_snowflow()
 
 func _find_player() -> void:
 	var players := get_tree().get_nodes_in_group("player")
@@ -196,6 +205,7 @@ func _find_player() -> void:
 		debug_label.text = "坐标调试已开启"
 		_player.respawn_countdown.connect(_on_respawn_countdown)
 		_player.respawned.connect(_on_respawned)
+		_update_snowflow()
 	else:
 		debug_label.text = "坐标调试: 未找到玩家"
 
@@ -261,6 +271,7 @@ func _on_level_up(_new_level: int) -> void:
 func _on_evolved(_evo_count: int) -> void:
 	_refresh_level_label()
 	_on_exp_changed(GameManager.player_exp, GameManager.exp_needed_for_next_level())
+	_refresh_objective()
 	var tween := create_tween()
 	tween.tween_property(level_label, "modulate", Color(0.4, 0.8, 1.0), 0.2)
 	tween.tween_interval(0.3)
@@ -280,3 +291,77 @@ func _on_gold_changed(amount: int) -> void:
 
 func _on_equipment_changed(_slot: int, _level: int) -> void:
 	_refresh_equipment_ui()
+	_refresh_objective()
+
+func _on_story_flag_changed(_flag_name: String, _value: bool) -> void:
+	_refresh_objective()
+
+func _update_snowflow() -> void:
+	if not is_instance_valid(_player) or not _player.has_method("get_snowflow_ratio"):
+		snowflow_bar.value = 0.0
+		snowflow_label.text = "雪势"
+		return
+	var ratio: float = float(_player.call("get_snowflow_ratio"))
+	var damage_mult: float = float(_player.call("get_snowflow_damage_multiplier"))
+	snowflow_bar.value = ratio
+	if damage_mult >= 1.30:
+		snowflow_label.text = "雪势 ×1.30"
+		snowflow_label.modulate = Color(1.0, 0.88, 0.34, 1.0)
+		snowflow_bar.modulate = Color(1.0, 0.78, 0.34, 1.0)
+	elif damage_mult >= 1.15:
+		snowflow_label.text = "雪势 ×1.15"
+		snowflow_label.modulate = Color(0.54, 0.94, 1.0, 1.0)
+		snowflow_bar.modulate = Color(0.66, 0.94, 1.0, 1.0)
+	else:
+		snowflow_label.text = "雪势"
+		snowflow_label.modulate = Color(0.68, 0.90, 1.0, 0.92)
+		snowflow_bar.modulate = Color.WHITE
+
+func _refresh_objective() -> void:
+	var next_objective := _get_current_objective()
+	objective_panel.visible = not next_objective.is_empty()
+	if next_objective.is_empty() or next_objective == _last_objective_text:
+		return
+	_last_objective_text = next_objective
+	objective_label.text = next_objective
+	if _objective_tween != null:
+		_objective_tween.kill()
+	objective_panel.modulate = Color(0.72, 0.96, 1.0, 1.0)
+	_objective_tween = create_tween()
+	_objective_tween.tween_property(objective_panel, "modulate", Color.WHITE, 0.42)
+
+func _get_current_objective() -> String:
+	var scene := get_tree().current_scene
+	if scene == null:
+		return ""
+	match String(scene.name):
+		"IntroCabin":
+			return "出门往冰川营地去；师父的留言在桌上"
+		"TestMap":
+			if GameManager.current_room_id in ["training_yard", "training_ridge"]:
+				return "沿雪窝向右；金色训练门可以绕过"
+			return "越过风铃庇护所，到山口找冰川营地"
+		"GlacierMaze":
+			if not GameManager.has_story_flag("boss1_defeated"):
+				if GameManager.current_room_id == "melt_camp":
+					return "去第一锁；点燃坡顶铜炉能化开低道冰刺"
+				if GameManager.has_story_flag("glacier_melt_beacon_lit") and GameManager.current_room_id == "three_ice_tongues":
+					return "循亮灯穿过低道，在前庭乘缆车上锁室"
+				return "选择营地道、疾滑道或旧巡山道，抵达第一锁门"
+			return "从第一锁门进入暴风雪高地"
+		"BlizzardHighlands":
+			if not GameManager.has_story_flag("boss2_defeated"):
+				return "低谷避寒，高脊借风；到风门找守卫"
+			return "从风门进入地下冰窟"
+		"IceCave":
+			if not GameManager.has_story_flag("boss3_defeated"):
+				return "循蓝灯深入山腹，找看守锁链的巨人"
+			return "沿解封冰道前往雪山顶峰"
+		"SnowyPeak":
+			if not GameManager.has_story_flag("final_boss_defeated"):
+				return "登上王座，击败雪山之王"
+			return "沿新雪道下山"
+		"EndingVillage":
+			return "和村民交谈，看看风停之后的山脚"
+		_:
+			return ""

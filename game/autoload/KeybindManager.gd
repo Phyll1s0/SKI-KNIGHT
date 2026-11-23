@@ -78,7 +78,23 @@ const ACTIONS := [
 		"label": "小地图显隐",
 		"default_binding": {"kind": "key", "keycode": KEY_TAB},
 		"fallback_bindings": [
+			{"kind": "joy_button", "button_index": JOY_BUTTON_RIGHT_STICK},
+		],
+	},
+	{
+		"action": "open_map",
+		"label": "区域地图",
+		"default_binding": {"kind": "key", "keycode": KEY_M},
+		"fallback_bindings": [
 			{"kind": "joy_button", "button_index": JOY_BUTTON_BACK},
+		],
+	},
+	{
+		"action": "open_story_log",
+		"label": "剧情日志",
+		"default_binding": {"kind": "key", "keycode": KEY_N},
+		"fallback_bindings": [
+			{"kind": "joy_button", "button_index": JOY_BUTTON_DPAD_UP},
 		],
 	},
 	{

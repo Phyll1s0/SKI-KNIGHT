@@ -18,7 +18,9 @@ radius = 260.0
 script = ExtResource("1")
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
-position = Vector2(0, -4)
+position = Vector2(0, -8)
+scale = Vector2(0.34, 0.34)
+hframes = 6
 texture_filter = 5
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]

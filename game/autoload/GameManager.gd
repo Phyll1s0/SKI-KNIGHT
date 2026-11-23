@@ -40,6 +40,15 @@ var has_goggles_part: bool = false    # Boss2（冻结守卫）掉落，升级�
 var pending_equipment_drops: Array[Dictionary] = []
 var death_retry_pending: bool = false
 var story_flags: Dictionary = {}
+var discovered_rooms: Dictionary = {}
+var current_room_scene: String = ""
+var current_room_id: String = ""
+var current_room_name: String = ""
+var developer_mode_enabled: bool = false
+var developer_room_debug_visible: bool = false
+var developer_status_message: String = "在游戏中输入 cheat 以开启开发者模式"
+var developer_undo_snapshot: Dictionary = {}
+var rest_pacing_samples: Array[Dictionary] = []
 
 # ── Signals ────────────────────────────────────────────────
 signal hp_changed(current: int, maximum: int)
@@ -48,18 +57,23 @@ signal level_up(new_level: int)
 signal gold_changed(amount: int)
 signal evolved(evolution_count: int)
 signal game_completed
+signal story_flag_changed(flag_name: String, value: bool)
+signal room_discovered(scene_path: String, room_id: String)
+signal room_changed(scene_path: String, room_id: String, room_name: String)
 
 # ── EXP table: EXP_TABLE[level] = 升到下一级所需累计经验 ───
-# 共 40 级，分四段（每10级一个进化门槛）
+# 按完整流程的实际敌人经验供给重排，每个 Boss 前后形成约 10 级成长段。
 const EXP_TABLE: Array[int] = [
 	0,
-	# 1-10
-	100, 250, 450, 700, 1000, 1400, 1900, 2500, 3200, 4100,
-	# 11-20
-	5200, 6500, 8000, 9800, 11800, 14100, 16700, 19600, 22800, 26400,
-	# 21-30
-	30400, 34800, 39700, 45100, 51000, 57500, 64600, 72400, 80900, 90100,
-	# 31-40（上限，无下一级）
+	# Lv.1 -> Lv.10：入口 + 冰川迷宫 + Boss1
+	80, 180, 300, 440, 600, 780, 980, 1200, 1450,
+	# Lv.10 -> Lv.20：暴风雪高地 + Boss2
+	1580, 1690, 1810, 1940, 2080, 2230, 2390, 2560, 2740, 2940,
+	# Lv.20 -> Lv.30：地下冰窟 + Boss3
+	3090, 3240, 3400, 3570, 3750, 3940, 4140, 4350, 4570, 4800,
+	# Lv.30 -> Lv.40：雪山顶峰 + 最终 Boss
+	4950, 5110, 5280, 5460, 5650, 5850, 6060, 6280, 6510, 6750,
+	# Lv.40 上限哨兵
 	99999999,
 ]
 
@@ -215,5 +229,36 @@ func has_story_flag(flag_name: String) -> bool:
 func set_story_flag(flag_name: String, value: bool = true) -> void:
 	if flag_name.strip_edges().is_empty():
 		return
+	if bool(story_flags.get(flag_name, false)) == value:
+		return
 	story_flags[flag_name] = value
+	story_flag_changed.emit(flag_name, value)
 
+func discover_room(scene_path: String, room_id: String) -> bool:
+	if scene_path.strip_edges().is_empty() or room_id.strip_edges().is_empty():
+		return false
+	var scene_rooms: Dictionary = discovered_rooms.get(scene_path, {})
+	if bool(scene_rooms.get(room_id, false)):
+		return false
+	scene_rooms[room_id] = true
+	discovered_rooms[scene_path] = scene_rooms
+	room_discovered.emit(scene_path, room_id)
+	return true
+
+func is_room_discovered(scene_path: String, room_id: String) -> bool:
+	var scene_rooms: Variant = discovered_rooms.get(scene_path, {})
+	return scene_rooms is Dictionary and bool((scene_rooms as Dictionary).get(room_id, false))
+
+func enter_room(scene_path: String, room_id: String, room_name: String) -> void:
+	if current_room_scene == scene_path and current_room_id == room_id:
+		return
+	current_room_scene = scene_path
+	current_room_id = room_id
+	current_room_name = room_name
+	room_changed.emit(scene_path, room_id, room_name)
+
+func clear_room_progress() -> void:
+	discovered_rooms.clear()
+	current_room_scene = ""
+	current_room_id = ""
+	current_room_name = ""

@@ -6,18 +6,19 @@
 [ext_resource type="PackedScene" path="res://scenes/enemies/SnowmanSoldier.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/IceTurret.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://scenes/systems/Portal.tscn" id="6"]
-[ext_resource type="PackedScene" path="res://scenes/systems/EquipmentPickup.tscn" id="7"]
 [ext_resource type="PackedScene" path="res://scenes/systems/SavePoint.tscn" id="8"]
 [ext_resource type="PackedScene" path="res://scenes/systems/SkillPickup.tscn" id="9"]
 [ext_resource type="PackedScene" path="res://scenes/systems/SkillGate.tscn" id="10"]
 [ext_resource type="Script" path="res://scripts/systems/SpawnPoint.gd" id="11"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/FrozenGuard.tscn" id="12"]
 [ext_resource type="PackedScene" path="res://scenes/systems/Shop.tscn" id="13"]
-[ext_resource type="PackedScene" path="res://scenes/systems/EquipmentGate.tscn" id="14"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/IceCat.tscn" id="15"]
 [ext_resource type="PackedScene" path="res://scenes/systems/StoryStele.tscn" id="16"]
 [ext_resource type="PackedScene" path="res://scenes/systems/WindColumn.tscn" id="17"]
 [ext_resource type="PackedScene" path="res://scenes/systems/PaperNote.tscn" id="18"]
+[ext_resource type="PackedScene" path="res://scenes/systems/HiddenCache.tscn" id="19"]
+[ext_resource type="PackedScene" path="res://scenes/systems/SupplyPoint.tscn" id="20"]
+[ext_resource type="PackedScene" path="res://scenes/systems/RoomShortcut.tscn" id="21"]
 
 ; ===================================================================
 ; 暴风雪高地 3800px x 1100px
@@ -75,10 +76,10 @@ size = Vector2(240, 20)
 size = Vector2(320, 20)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_gr"]
-points = PackedVector2Array(0, 0, 450, 0, 450, -200)
+points = PackedVector2Array(0, 0, 240, 0, 240, -96, 180, -85, 75, -44)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_gl"]
-points = PackedVector2Array(0, 0, 480, 0, 0, -180)
+points = PackedVector2Array(0, 0, 320, 0, 140, -70, 0, -96)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_mr"]
 points = PackedVector2Array(0, 0, 360, 0, 360, -280)
@@ -87,22 +88,24 @@ points = PackedVector2Array(0, 0, 360, 0, 360, -280)
 points = PackedVector2Array(0, 0, 340, 0, 0, -260)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_sr"]
-points = PackedVector2Array(0, 0, 260, 0, 260, -340)
+points = PackedVector2Array(0, 0, 360, 0, 360, -320)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_sl"]
 points = PackedVector2Array(0, 0, 240, 0, 0, -320)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_xr"]
-points = PackedVector2Array(0, 0, 200, 0, 200, -400)
+points = PackedVector2Array(0, 0, 380, 0, 380, -340)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_xl"]
-points = PackedVector2Array(0, 0, 180, 0, 0, -380)
+points = PackedVector2Array(0, 0, 360, 0, 0, -320)
 
 [node name="BlizzardHighlands" type="Node2D"]
 script = ExtResource("2")
 cold_zone = true
 cold_damage_per_sec = 3
-enemy_stage_multiplier = 2
+camera_limit_right = 3920
+camera_limit_bottom = 1200
+encounter_chapter = 3
 area_title = "暴风雪高地"
 
 [node name="HUD" parent="." instance=ExtResource("3")]
@@ -118,7 +121,7 @@ script = ExtResource("11")
 point_name = "FromGlacier"
 
 [node name="SpawnFromIceCave" type="Marker2D" parent="."]
-position = Vector2(3680, 260)
+position = Vector2(3680, 196)
 script = ExtResource("11")
 point_name = "FromIceCave"
 
@@ -149,10 +152,16 @@ color = Color(0.12, 0.44, 0.68, 0.82)
 
 [node name="StorySteleWindGate" parent="." instance=ExtResource("16")]
 position = Vector2(960, 842)
-message_text = "这些哨塔不是看远方的敌人。它们只看山顶的门，确认那口寒气还没有冲下来。"
+entry_id = "mentor_highland_watch_action"
+entry_title = "逆风哨塔复位记录"
+log_source = "被埋哨塔"
+message_text = "守夜人把三座测风标重新转向山顶，又拆下哨塔背风面的木板，为后来者搭出一处避风台。她没有强攻风门；她先让山路还能救人。"
 
 [node name="PaperNoteWindOutpost" parent="." instance=ExtResource("18")]
-position = Vector2(1480, 830)
+position = Vector2(1300, 830)
+entry_id = "lockkeeper_second_wind_rule"
+entry_title = "第二守锁者风门守则"
+log_source = "横风长廊"
 note_text = "风门锁的守卫还站着。\n如果他举盾，不要只砍他的盾。绕到风背后，山会替你给出一条短路。"
 signature_text = "—— 北岭守夜人"
 
@@ -202,12 +211,12 @@ shape = SubResource("Sh_fl_final")
 ; ─ 斜坡 ──────────────────────────────────────────────────────────
 ; Zone1-2: 和缓引导坡
 [node name="SlopeEntryR" type="StaticBody2D" parent="."]
-position = Vector2(80, 860)
+position = Vector2(480, 860)
 [node name="Col" type="CollisionShape2D" parent="SlopeEntryR"]
 shape = SubResource("Sh_sl_gr")
 
 [node name="SlopePreRidge" type="StaticBody2D" parent="."]
-position = Vector2(560, 860)
+position = Vector2(720, 860)
 [node name="Col" type="CollisionShape2D" parent="SlopePreRidge"]
 shape = SubResource("Sh_sl_gl")
 
@@ -218,7 +227,7 @@ position = Vector2(1040, 860)
 shape = SubResource("Sh_sl_mr")
 
 [node name="SlopeRidge2L" type="StaticBody2D" parent="."]
-position = Vector2(1460, 860)
+position = Vector2(1400, 860)
 [node name="Col" type="CollisionShape2D" parent="SlopeRidge2L"]
 shape = SubResource("Sh_sl_ml")
 
@@ -353,22 +362,18 @@ position = Vector2(800, 420)
 shape = SubResource("Sh_hidden_floor")
 
 ; ─ 技能/装备 ────────────────────────────────────────────────────
-[node name="SuitGate" parent="." instance=ExtResource("14")]
-position = Vector2(200, 820)
-required_slot = 3
-required_level = 1
-hint_text = "需要高级雪服（Boss1碎片+商人合成）"
-
 [node name="IceBladeSkillBox" parent="." instance=ExtResource("9")]
 position = Vector2(800, 386)
 skill = 0
 label_text = "冰刃投掷解锁！"
 
-[node name="SnowboardUpgrade" parent="." instance=ExtResource("7")]
-position = Vector2(1980, 546)
-slot = 2
-level = 1
-label_text = "升级雪板"
+[node name="HiddenCacheWatchtower" parent="." instance=ExtResource("19")]
+position = Vector2(930, 386)
+cache_id = "hidden_cache_watchtower"
+gold_reward = 65
+cache_title = "哨塔夹层补给"
+cache_description = "被埋哨塔的木梁里还夹着一包金币，旁边刻着旧巡山人的记号。"
+cache_mark_name = "旧哨塔风标"
 
 [node name="RidgeUpdraftA" parent="." instance=ExtResource("17")]
 position = Vector2(880, 690)
@@ -389,11 +394,17 @@ horizontal_force = 85.0
 [node name="SavePoint1" parent="." instance=ExtResource("8")]
 position = Vector2(300, 840)
 
+[node name="SupplyPointWorkshop" parent="." instance=ExtResource("20")]
+position = Vector2(380, 840)
+display_name = "工坊补给点"
+cooldown_seconds = 16.0
+
 ; ─ 平行式滑雪技能门（Zone1→Zone2 分界，无技能无法进入风暴地带）──
 [node name="ParallelSkiGate" parent="." instance=ExtResource("10")]
 position = Vector2(590, 820)
 required_skill = 1
 hint_text = "需要「平行式滑雪」技能（击败冰川雪豹后获得）"
+safe_side = 1
 
 ; ─ 工坊商人（Zone1 安全地带，SavePoint1 旁边）──────────────────
 [node name="WorkshopMerchant" parent="." instance=ExtResource("13")]
@@ -401,27 +412,55 @@ position = Vector2(460, 820)
 shop_name = "暴风雪高地·工坊"
 shop_role = 1
 
-[node name="SavePoint2" parent="." instance=ExtResource("8")]
-position = Vector2(1800, 840)
+[node name="WorkshopMerchantBossApproach" parent="." instance=ExtResource("13")]
+position = Vector2(3230, 260)
+shop_name = "风门前庭·装备工坊"
+shop_role = 1
 
-[node name="SavePoint3" parent="." instance=ExtResource("8")]
-position = Vector2(3200, 840)
+[node name="SupplyPointRidge" parent="." instance=ExtResource("20")]
+position = Vector2(1845, 840)
+display_name = "山脊补给点"
+cooldown_seconds = 22.0
+
+[node name="WatchtowerShortcutReturn" parent="." instance=ExtResource("21")]
+position = Vector2(700, 620)
+shortcut_flag = "watchtower_frontcourt_shortcut"
+display_name = "哨塔维修隧道"
+destination = Vector2(2880, 840)
+locked_other_side_text = "隧道深处被封住了，需要从守卫前庭那一侧打开。"
+
+[node name="FrontcourtShortcutSeal" parent="." instance=ExtResource("21")]
+position = Vector2(2960, 840)
+shortcut_flag = "watchtower_frontcourt_shortcut"
+display_name = "哨塔维修隧道"
+destination = Vector2(760, 620)
+can_unlock_here = true
+required_skill = 0
+unlock_description = "冰刃切开了前庭封门。哨塔与守卫前庭之间的维修隧道已经双向开放。"
+
+[node name="SavePointBossApproach" parent="." instance=ExtResource("8")]
+position = Vector2(3000, 260)
+
+[node name="SupplyPointBossApproach" parent="." instance=ExtResource("20")]
+position = Vector2(3100, 260)
+display_name = "风门前补给点"
+cooldown_seconds = 26.0
 
 ; ─ 敌人（入口留出控风练习距离，后段逐步加压）──────────────────────
 [node name="Snowman1" parent="." instance=ExtResource("4")]
-position = Vector2(620, 840)
+position = Vector2(820, 840)
 
 [node name="Turret1" parent="." instance=ExtResource("5")]
-position = Vector2(1220, 838)
+position = Vector2(1380, 838)
 
 [node name="IceCat1" parent="." instance=ExtResource("15")]
-position = Vector2(1020, 840)
+position = Vector2(1120, 840)
 
 [node name="Snowman3" parent="." instance=ExtResource("4")]
-position = Vector2(1460, 838)
+position = Vector2(1580, 838)
 
 [node name="Snowman4" parent="." instance=ExtResource("4")]
-position = Vector2(1760, 838)
+position = Vector2(2020, 838)
 
 [node name="Turret2" parent="." instance=ExtResource("5")]
 position = Vector2(2180, 838)
@@ -442,19 +481,19 @@ position = Vector2(2550, 1018)
 position = Vector2(2900, 838)
 
 [node name="Snowman8" parent="." instance=ExtResource("4")]
-position = Vector2(3200, 838)
+position = Vector2(3380, 838)
 
 [node name="Turret5" parent="." instance=ExtResource("5")]
 position = Vector2(3500, 798)
 
 [node name="SnowmanHigh1" parent="." instance=ExtResource("4")]
-position = Vector2(1980, 542)
+position = Vector2(2240, 542)
 
 [node name="SnowmanHigh2" parent="." instance=ExtResource("4")]
 position = Vector2(2760, 540)
 
 [node name="IceCat3" parent="." instance=ExtResource("15")]
-position = Vector2(2620, 540)
+position = Vector2(2760, 540)
 
 ; ─ 传送门 ────────────────────────────────────────────────────────
 [node name="PortalBack" parent="." instance=ExtResource("6")]
@@ -463,9 +502,19 @@ target_scene = "res://scenes/maps/GlacierMaze.tscn"
 spawn_point_name = "FromBlizzard"
 
 [node name="FrozenGuardBoss" parent="." instance=ExtResource("12")]
-position = Vector2(3630, 210)
+position = Vector2(3480, 210)
+arena_min_x = 3100.0
+arena_max_x = 3880.0
 
 [node name="PortalToIceCave" parent="." instance=ExtResource("6")]
-position = Vector2(3740, 145)
+position = Vector2(3740, 240)
+monitoring = false
+monitorable = false
 target_scene = "res://scenes/maps/IceCave.tscn"
 spawn_point_name = "DefaultSpawn"
+required_story_flag = "boss2_defeated"
+locked_text = "击败冻结守卫后开启"
+unlocked_text = "► 前往地下冰窟"
+
+[node name="CollisionShape2D" parent="PortalToIceCave" index="2"]
+disabled = true

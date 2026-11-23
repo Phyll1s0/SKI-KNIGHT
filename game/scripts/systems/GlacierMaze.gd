@@ -1,35 +1,130 @@
 extends "res://scripts/systems/BaseMap.gd"
 # 冰川迷宫 — 三段冰区，摩擦力递减，多分叉路径
 
+const _MAP_VISUAL_HELPER := preload("res://scripts/systems/MapVisualHelper.gd")
+const _RETURN_LAMP := preload("res://scripts/systems/ReturnLamp.gd")
+const _GLACIER_PAINTERLY_BACKDROP := "res://assets/generated/backgrounds/glacier_maze_painterly_backdrop.png"
+const _GLACIER_SURFACE_TEXTURE := "res://assets/generated/terrain/glacier_cracked_surface.png"
+const _GLACIER_FOREGROUND_TEXTURE := "res://assets/generated/foregrounds/glacier_crystal_foreground.png"
+
 # 冰区定义：[x_min, x_max, friction]
 const ICE_ZONES: Array = [
-	[800.0,  1350.0, 95.0],   # 冰区A：入门级滑冰地板
-	[1700.0, 2300.0, 72.0],   # 冰区B：更滑，需控制冲量
-	[2700.0, 3200.0, 52.0],   # 冰区C：极滑深冰，最后考验
+	[800.0,  1350.0, 124.0],  # 冰区A：入门级滑冰地板
+	[1700.0, 2300.0, 104.0],  # 冰区B：更滑，但不再强行失控
+	[2700.0, 3200.0, 84.0],   # 冰区C：保留深冰挑战，给玩家更多修正空间
 ]
-const DEFAULT_FRICTION: float = 170.0
-const _BOSS1_DEFEAT_QUOTE := "你踏过去的不是关隘，是一层层尚未醒透的锁。"
+const DEFAULT_FRICTION: float = 190.0
+const _BOSS1_INTRO_QUOTE := "旧颈环上还留着名字：岚爪，第一锁的巡雪者。\n它不是猎食者，是第一道锁留下的速度。"
+const _BOSS1_DEFEAT_QUOTE := "岚爪松开嘴。齿间挂着的不是猎物，是送药雪橇的牵绳。\n它把绳交到你手里，转身向风门刨出两道深痕。"
+const _BOSS1_DEFEATED_FLAG := "boss1_defeated"
+const _BOSS1_INTRO_SEEN_FLAG := "boss1_intro_seen"
+const _BOSS1_IDENTITY_ENTRY_ID := "boss_identity_first_lock"
+const _SPEED_ROUTE_COMPLETE_FLAG := "glacier_speed_route_complete"
+const _SPEED_ROUTE_TIME_LIMIT := 12.0
+const _SPEED_ROUTE_FIRST_GOLD := 35
+const _SPEED_ROUTE_FIRST_EXP := 70
+const _SPEED_ROUTE_REPEAT_GOLD := 8
+const _SPEED_ROUTE_REPEAT_EXP := 18
+const _READABLE_CAMERA_BOTTOM := 1120
+const _READABLE_PIT_DEATH_Y := 1240.0
+const _DISABLED_CAVE_BRANCH_NODES: Array[String] = [
+	"WallLeftExt",
+	"WallRightExt",
+	"CaveFloor",
+	"CaveIcePatch",
+	"CaveIceSpikeTrap",
+	"CavePlatA",
+	"CavePlatB",
+	"CaveExitA",
+	"CavePlatC",
+	"CavePlatD",
+	"CaveShelf",
+	"CaveShelfR",
+	"CrackedBridgeA",
+	"CrackedBridgeB",
+	"StorySteleDeepLock",
+	"CaveSnowman1",
+	"CaveSnowman2",
+	"CaveTurret",
+]
+const _REDUCED_ENCOUNTER_NODES: Array[String] = [
+	"SnowmanPillar",
+	"Turret2",
+	"Snowman7",
+	"Snowman6",
+	"SnowmanMid3",
+]
+const _REDUCED_PLATFORM_NODES: Array[String] = [
+	"IcePillar1",
+	"IcePillar2",
+	"IcePillar3",
+	"RecoveryLedgeB",
+]
 
 @onready var _boss1: Node2D = $IceLynxBoss
 @onready var _portal_to_blizzard: Area2D = $PortalToBlizzard
 @onready var _portal_label: Label = $PortalToBlizzard/PortalLabel
+@onready var _portal_collision: CollisionShape2D = $PortalToBlizzard/CollisionShape2D
 @onready var _boss_room_trigger: Area2D = $BossRoomEntranceTrigger
 @onready var _boss_room_gate: StaticBody2D = $BossRoomGate
 @onready var _boss_room_gate_shape: CollisionShape2D = $BossRoomGate/Col
 @onready var _boss_room_gate_visual: Polygon2D = $BossRoomGate/Visual
 
+var _speed_route_active: bool = false
+var _speed_route_stage: int = 0
+var _speed_route_elapsed: float = 0.0
+var _speed_route_repeat_cooldown: float = 0.0
+var _speed_route_notice_cooldown: float = 0.0
+
 const _BOSS_ROOM_ENTRY_X := 2940.0
 
 func _ready() -> void:
+	var migrated_rest := migrate_removed_rest_respawn(
+		[Vector2(1510.0, 860.0)],
+		["SavePoint1", "SavePoint3"]
+	)
+	_simplify_glacier_play_space()
+	# Old right-camp saves may be below the new moraine. Leave upper-route saves alone.
+	if GameManager.respawn_scene == scene_file_path and GameManager.respawn_position.x >= 2700.0 and GameManager.respawn_position.x <= 2830.0 and GameManager.respawn_position.y > $SavePoint3.position.y:
+		GameManager.respawn_position = $SavePoint3.position
+		migrated_rest = true
+	_add_glacier_archive_geometry()
 	super._ready()
+	_setup_glacier_rooms()
+	_setup_noncombat_interaction()
+	_upgrade_map_readability()
+	_setup_route_choices()
 	_configure_boss1_flow()
+	if migrated_rest:
+		SaveSystem.save()
 
 func _process(delta: float) -> void:
 	super._process(delta)
+	_update_speed_route(delta)
+
+func _physics_process(delta: float) -> void:
+	super._physics_process(delta)
 	_apply_ice_effect()
 
+func get_rest_pacing_plan() -> Array[Dictionary]:
+	return [
+		{"from": "SavePoint1", "to": "SavePoint3", "target_seconds": 135.0},
+	]
+
+func _setup_noncombat_interaction() -> void:
+	ensure_world_interaction({
+		"name": "LightMeltCampBeacon",
+		"id": "glacier_melt_beacon_lit",
+		"position": Vector2(824, 812),
+		"display_name": "融冰营地烽火",
+		"prompt": "点亮烽火",
+		"completion": "炉下的铜管热起来了。低道两排冰刺化水，沿途的引路灯也亮了。雪橇能走这条路了。",
+		"style": 1,
+		"heal_ratio": 0.12,
+	})
+
 func _configure_boss1_flow() -> void:
-	if GameManager.evolution_count >= 1:
+	if GameManager.has_story_flag(_BOSS1_DEFEATED_FLAG):
 		if is_instance_valid(_boss1):
 			_boss1.queue_free()
 		_set_boss_room_locked(false)
@@ -47,42 +142,619 @@ func _configure_boss1_flow() -> void:
 func _set_blizzard_portal_unlocked(is_unlocked: bool) -> void:
 	if not is_instance_valid(_portal_to_blizzard):
 		return
-	_portal_to_blizzard.monitoring = is_unlocked
-	_portal_to_blizzard.monitorable = is_unlocked
+	_portal_to_blizzard.set_deferred("monitoring", is_unlocked)
+	_portal_to_blizzard.set_deferred("monitorable", is_unlocked)
+	if is_instance_valid(_portal_collision):
+		_portal_collision.set_deferred("disabled", not is_unlocked)
 	_portal_to_blizzard.modulate = Color(1.0, 1.0, 1.0, 1.0) if is_unlocked else Color(0.5, 0.6, 0.85, 0.42)
 	if is_instance_valid(_portal_label):
 		_portal_label.text = "► 前往暴风雪高地" if is_unlocked else "击败冰川雪豹后开启"
 
 func _on_boss1_defeated() -> void:
+	GameManager.set_story_flag(_BOSS1_DEFEATED_FLAG, true)
 	_set_boss_room_locked(false)
 	if is_instance_valid(_boss_room_trigger):
-		_boss_room_trigger.monitoring = false
+		_boss_room_trigger.set_deferred("monitoring", false)
 	_set_blizzard_portal_unlocked(true)
 	await SceneManager.show_story_quote(_BOSS1_DEFEAT_QUOTE)
 
 func _should_lock_boss_room() -> bool:
-	return is_instance_valid(_player) and _player.global_position.x >= _BOSS_ROOM_ENTRY_X
+	# The camp and upper arena share x coordinates.
+	return is_instance_valid(_player) and _player.position.x >= _BOSS_ROOM_ENTRY_X and _player.position.y <= 210.0
 
 func _set_boss_room_locked(is_locked: bool) -> void:
 	if is_instance_valid(_boss_room_gate_shape):
-		_boss_room_gate_shape.disabled = not is_locked
+		_boss_room_gate_shape.set_deferred("disabled", not is_locked)
 	if is_instance_valid(_boss_room_gate_visual):
 		_boss_room_gate_visual.visible = is_locked
 
 func _on_boss_room_trigger_body_entered(body: Node) -> void:
 	if not body.is_in_group("player"):
 		return
-	if GameManager.evolution_count >= 1:
+	if GameManager.has_story_flag(_BOSS1_DEFEATED_FLAG):
 		return
 	call_deferred("_set_boss_room_locked", true)
+	_show_boss1_intro_once()
+
+func _show_boss1_intro_once() -> void:
+	_record_boss1_identity()
+	if GameManager.has_story_flag(_BOSS1_INTRO_SEEN_FLAG):
+		return
+	GameManager.set_story_flag(_BOSS1_INTRO_SEEN_FLAG, true)
+	if is_instance_valid(_boss1) and _boss1.has_method("play_narrative_intro_pose"):
+		await _boss1.play_narrative_intro_pose()
+	await SceneManager.show_story_quote(_BOSS1_INTRO_QUOTE, 4.8)
+
+func _record_boss1_identity() -> void:
+	StoryLogManager.record_entry(
+		_BOSS1_IDENTITY_ENTRY_ID,
+		"第一守锁者：岚爪",
+		"雪豹颈环内侧刻着旧职衔：第一锁巡雪者。它负责辨认骑士雪痕，并以速度截住任何模仿者。",
+		"冰川雪豹竞技场",
+		"守锁者身份"
+	)
 
 func _apply_ice_effect() -> void:
 	if not is_instance_valid(_player):
 		return
 	var px: float = _player.global_position.x
 	var friction: float = DEFAULT_FRICTION
-	for zone: Array in ICE_ZONES:
-		if px >= zone[0] and px <= zone[1]:
-			friction = zone[2]
+	var icy := false
+	for index in range(_player.get_slide_collision_count()):
+		var hit := _player.get_slide_collision(index)
+		if hit.get_collider() == $GlacierMoraine and hit.get_normal().y < -0.6:
+			for zone: Array in ICE_ZONES:
+				if px >= zone[0] and px <= zone[1]:
+					icy = true
+					friction = zone[2]
+					break
 			break
+	_player.call("set_on_ice_surface", icy)
 	_player.set("ski_friction", friction)
+
+func _simplify_glacier_play_space() -> void:
+	camera_limit_bottom = _READABLE_CAMERA_BOTTOM
+	pit_death_y = _READABLE_PIT_DEATH_Y
+	if GameManager.respawn_scene == scene_file_path and GameManager.respawn_position.y > _READABLE_CAMERA_BOTTOM:
+		GameManager.respawn_position = $SavePoint1.position
+	for node_name in _DISABLED_CAVE_BRANCH_NODES:
+		_disable_optional_node(node_name)
+	for node_name in _REDUCED_ENCOUNTER_NODES:
+		_disable_optional_node(node_name)
+	for node_name in _REDUCED_PLATFORM_NODES:
+		_disable_optional_node(node_name)
+	_move_optional_node("SavePoint3", Vector2(2820.0, 812.0))
+	_move_optional_node("ShopMerchantRight", Vector2(3010.0, 836.0))
+
+func _disable_optional_node(node_name: String) -> void:
+	var node := get_node_or_null(NodePath(node_name))
+	if node == null:
+		return
+	if node.is_in_group("enemy"):
+		node.remove_from_group("enemy")
+	node.process_mode = Node.PROCESS_MODE_DISABLED
+	if node is CanvasItem:
+		(node as CanvasItem).visible = false
+	if node is CollisionObject2D:
+		var collision_object := node as CollisionObject2D
+		collision_object.collision_layer = 0
+		collision_object.collision_mask = 0
+	if node is Area2D:
+		var area := node as Area2D
+		area.monitoring = false
+		area.monitorable = false
+	for child in node.find_children("*", "CollisionShape2D", true, false):
+		var collision := child as CollisionShape2D
+		if collision != null:
+			collision.disabled = true
+
+func _move_optional_node(node_name: String, node_position: Vector2) -> void:
+	var node := get_node_or_null(NodePath(node_name)) as Node2D
+	if node != null:
+		node.position = node_position
+
+func _upgrade_map_readability() -> void:
+	_add_glacier_mountain_world()
+	_add_glacier_route_landmarks()
+	_MAP_VISUAL_HELPER.apply_snow_covered_collision_terrain(
+		self,
+		_GLACIER_SURFACE_TEXTURE,
+		Vector2(0.76, 0.76),
+		0.085,
+		Color(0.84, 0.96, 1.0, 0.98),
+		0.50,
+		30.0
+	)
+	_add_route_guides()
+
+func _add_glacier_mountain_world() -> void:
+	if has_node("GeneratedGlacierWorld"):
+		return
+	var world := Node2D.new()
+	world.name = "GeneratedGlacierWorld"
+	world.z_index = -22
+	add_child(world)
+	_MAP_VISUAL_HELPER.add_handpainted_panel(
+		world, "GlacierSurfaceWest", _GLACIER_SURFACE_TEXTURE,
+		Vector2(920, 790), Vector2(1900, 760), Color(0.76, 0.94, 1.0, 0.18), -12, -0.018
+	)
+	_MAP_VISUAL_HELPER.add_handpainted_panel(
+		world, "GlacierSurfaceEast", _GLACIER_SURFACE_TEXTURE,
+		Vector2(2700, 760), Vector2(1750, 720), Color(0.72, 0.92, 1.0, 0.16), -12, 0.022
+	)
+	_MAP_VISUAL_HELPER.add_region_foreground_set(
+		world,
+		"GlacierCrystalForegroundSet",
+		_GLACIER_FOREGROUND_TEXTURE,
+		[
+			{"position": Vector2(610, 630), "scale": 0.44, "z_index": -2},
+			{"position": Vector2(1840, 700), "scale": 0.34, "flip_h": true, "z_index": -2},
+			{"position": Vector2(3020, 570), "scale": 0.40, "z_index": -2},
+		],
+		1,
+		Rect2(0, 80, 3400, 930),
+		Color(0.50, 0.92, 1.0, 0.52)
+	)
+
+	_MAP_VISUAL_HELPER.add_painterly_backdrop(
+		world,
+		_GLACIER_PAINTERLY_BACKDROP,
+		"GeneratedGlacierPainterlyBackdrop",
+		3400.0,
+		500.0,
+		930.0,
+		Color(0.88, 0.96, 1.0, 0.48),
+		-34
+	)
+	_MAP_VISUAL_HELPER.add_mountain_layer(
+		world,
+		"FarOuterPeaks",
+		3400.0,
+		1020.0,
+		PackedVector2Array([
+			Vector2(-280, 650),
+			Vector2(220, 470),
+			Vector2(700, 560),
+			Vector2(1180, 270),
+			Vector2(1620, 430),
+			Vector2(2100, 320),
+			Vector2(2600, 520),
+			Vector2(3180, 360),
+			Vector2(3700, 500),
+		]),
+		Color(0.16, 0.27, 0.43, 0.36),
+		-18,
+		Color(0.72, 0.88, 1.0, 0.14)
+	)
+	_MAP_VISUAL_HELPER.add_mountain_layer(
+		world,
+		"NearGlacierWall",
+		3400.0,
+		1120.0,
+		PackedVector2Array([
+			Vector2(-220, 780),
+			Vector2(220, 650),
+			Vector2(600, 725),
+			Vector2(960, 590),
+			Vector2(1320, 675),
+			Vector2(1700, 520),
+			Vector2(2100, 700),
+			Vector2(2520, 610),
+			Vector2(2920, 735),
+			Vector2(3320, 560),
+			Vector2(3740, 675),
+		]),
+		Color(0.26, 0.42, 0.62, 0.38),
+		-16,
+		Color(0.90, 0.98, 1.0, 0.24)
+	)
+
+	for cap in [
+		["SnowCapA", Vector2(1180, 270), 110.0, 110.0],
+		["SnowCapB", Vector2(2100, 320), 84.0, 88.0],
+		["SnowCapC", Vector2(3180, 360), 94.0, 98.0],
+		["SnowCapD", Vector2(3320, 560), 72.0, 70.0],
+	]:
+		_MAP_VISUAL_HELPER.add_peak_snow_cap(
+			world,
+			String(cap[0]),
+			cap[1],
+			float(cap[2]),
+			float(cap[3]),
+			Color(0.90, 0.98, 1.0, 0.46),
+			-14
+		)
+
+	for spire in [
+		["IceSpireA", Vector2(640, 930), 72.0, 220.0],
+		["IceSpireD", Vector2(2860, 910), 70.0, 205.0],
+	]:
+		_MAP_VISUAL_HELPER.add_ice_spire(
+			world,
+			String(spire[0]),
+			spire[1],
+			float(spire[2]),
+			float(spire[3]),
+			Color(0.48, 0.76, 0.96, 0.22),
+			-12
+		)
+
+	_MAP_VISUAL_HELPER.add_snow_drift(world, "LowerValleySnowfieldA", Vector2(520, 922), 940.0, 82.0, Color(0.88, 0.97, 1.0, 0.22), -10)
+	_MAP_VISUAL_HELPER.add_snow_drift(world, "LowerValleySnowfieldB", Vector2(1760, 922), 1120.0, 78.0, Color(0.88, 0.97, 1.0, 0.20), -10)
+	_MAP_VISUAL_HELPER.add_snow_drift(world, "ForegroundSnowVeil", Vector2(1740, 930), 3700.0, 96.0, Color(0.92, 0.99, 1.0, 0.18), -9)
+	_MAP_VISUAL_HELPER.add_snow_drift(world, "BossPeakSnowfield", Vector2(3060, 212), 620.0, 64.0, Color(0.86, 0.96, 1.0, 0.18), -10)
+	_MAP_VISUAL_HELPER.add_wind_streaks(world, "ColdMistStreaks", 3400.0, 140.0, 840.0, 24, Vector2(110.0, -26.0), Color(0.76, 0.92, 1.0, 0.08), -8)
+
+func _add_glacier_route_landmarks() -> void:
+	if has_node("GeneratedGlacierLandmarks"):
+		return
+	var landmarks := Node2D.new()
+	landmarks.name = "GeneratedGlacierLandmarks"
+	landmarks.z_index = -4
+	add_child(landmarks)
+
+	for cluster in [
+		["EntryCrystals", Vector2(760, 878), 0.58],
+		["BossCrystals", Vector2(2980, 180), 0.60],
+	]:
+		_MAP_VISUAL_HELPER.add_crystal_cluster(
+			landmarks,
+			String(cluster[0]),
+			cluster[1],
+			float(cluster[2]),
+			Color(0.58, 0.86, 1.0, 0.30),
+			-3
+		)
+
+	_MAP_VISUAL_HELPER.add_route_arch(
+		landmarks,
+		"FirstLockApproachArch",
+		Vector2(2868, 212),
+		176.0,
+		156.0,
+		Color(0.36, 0.52, 0.72, 0.46),
+		-4
+	)
+	for cairn in [
+		["SafeCairnA", Vector2(250, 850)],
+		["SafeCairnB", Vector2(1510, 850)],
+		["SafeCairnC", Vector2(2740, 826)],
+	]:
+		_MAP_VISUAL_HELPER.add_small_cairn(
+			landmarks,
+			String(cairn[0]),
+			cairn[1],
+			Color(0.64, 0.75, 0.86, 0.92),
+			-1
+		)
+
+func _add_route_guides() -> void:
+	if has_node("RouteGuides"):
+		return
+	var guides := Node2D.new()
+	guides.name = "RouteGuides"
+	guides.z_index = -1
+	add_child(guides)
+
+	for at in [Vector2(1160, 835), Vector2(2040, 835), Vector2(2770, 794)]:
+		var lamp := _RETURN_LAMP.new()
+		lamp.station = 1
+		lamp.position = at
+		lamp.z_index = 4
+		guides.add_child(lamp)
+	_MAP_VISUAL_HELPER.add_route_line(
+		guides,
+		"MiddleSpeedRoute",
+		PackedVector2Array([
+			Vector2(440, 720),
+			Vector2(720, 660),
+			Vector2(1020, 620),
+			Vector2(1340, 580),
+			Vector2(1720, 560),
+			Vector2(2080, 540),
+			Vector2(2480, 560),
+			Vector2(2820, 540),
+		]),
+		Color(1.0, 0.76, 0.28, 0.54),
+		3.0
+	)
+	_MAP_VISUAL_HELPER.add_route_line(
+		guides,
+		"UpperPatrolRoute",
+		PackedVector2Array([
+			Vector2(460, 704),
+			Vector2(720, 650),
+			Vector2(980, 370),
+			Vector2(1460, 260),
+			Vector2(2200, 246),
+			Vector2(2600, 268),
+			Vector2(3040, 150),
+		]),
+		Color(0.42, 0.80, 1.0, 0.36),
+		2.2
+	)
+	for gate in [
+		["SpeedGateStart", Vector2(440, 740)],
+		["SpeedGateMiddle", Vector2(1720, 580)],
+		["SpeedGateFinish", Vector2(2820, 560)],
+	]:
+		_MAP_VISUAL_HELPER.add_route_arch(
+			guides,
+			String(gate[0]),
+			gate[1],
+			88.0,
+			84.0,
+			Color(0.96, 0.70, 0.22, 0.72),
+			2
+		)
+	_MAP_VISUAL_HELPER.add_world_label(
+		guides,
+		"SafeRouteLabel",
+		Vector2(520, 806),
+		"营地道 · 存档与补给",
+		Color(0.92, 0.98, 1.0, 0.94),
+		210.0
+	)
+	_MAP_VISUAL_HELPER.add_world_label(
+		guides,
+		"SpeedRouteLabel",
+		Vector2(670, 610),
+		"疾滑道 · 速度试炼",
+		Color(1.0, 0.82, 0.38, 0.98),
+		210.0
+	)
+	_MAP_VISUAL_HELPER.add_world_label(
+		guides,
+		"UpperRouteLabel",
+		Vector2(1240, 350),
+		"旧巡山道 · 遗物与手记",
+		Color(0.62, 0.90, 1.0, 0.96),
+		240.0
+	)
+	_MAP_VISUAL_HELPER.add_route_line(
+		guides,
+		"ArchiveReturnRoute",
+		PackedVector2Array([
+			Vector2(2360, 260),
+			Vector2(2390, 170),
+			Vector2(2410, 70),
+		]),
+		Color(0.78, 0.62, 1.0, 0.34),
+		2.0
+	)
+	_MAP_VISUAL_HELPER.add_route_arch(
+		guides,
+		"ArchiveSealArch",
+		Vector2(2410, 70),
+		176.0,
+		126.0,
+		Color(0.40, 0.48, 0.70, 0.62),
+		2
+	)
+	for marker in [
+		["EntryBreather", Vector2(250, 832)],
+		["MidSaveHint", Vector2(1510, 832)],
+		["RightSupplyHint", Vector2(2820, 808)],
+		["BossApproachHint", Vector2(3230, 112)],
+	]:
+		var marker_pos: Vector2 = marker[1]
+		_MAP_VISUAL_HELPER.add_waypoint_diamond(
+			guides,
+			String(marker[0]),
+			marker_pos,
+			Color(0.86, 0.98, 1.0, 0.72),
+			8.0
+		)
+
+func _add_glacier_archive_geometry() -> void:
+	if has_node("SealedIceArchiveShelf"):
+		return
+	var surface := PackedVector2Array([
+		Vector2(2260, 82),
+		Vector2(2360, 68),
+		Vector2(2480, 70),
+		Vector2(2580, 84),
+	])
+	var polygon := PackedVector2Array(surface)
+	polygon.append(Vector2(2580, 136))
+	polygon.append(Vector2(2260, 136))
+	var body := StaticBody2D.new()
+	body.name = "SealedIceArchiveShelf"
+	add_child(body)
+	var collision := CollisionPolygon2D.new()
+	collision.name = "Collision"
+	collision.polygon = polygon
+	body.add_child(collision)
+	var visual := Polygon2D.new()
+	visual.name = "Visual"
+	visual.polygon = polygon
+	visual.color = Color(0.45, 0.62, 0.78, 1.0)
+	visual.z_index = -1
+	body.add_child(visual)
+
+func _setup_glacier_rooms() -> void:
+	var definitions: Array[Dictionary] = [
+		{
+			"id": "melt_camp",
+			"name": "融冰营地",
+			"landmark": "入口碑、铁匙商人与第一处暖火",
+			"challenge": "点燃坡顶烽火可化开低道冰刺；也可从金门进疾滑道",
+			"rect": Rect2(0, -180, 900, 1340),
+			"camera": Rect2(0, -180, 1320, 1180),
+			"exits": [
+				make_room_exit("camp_to_training", Vector2(40, 840), "left", "training_map", "portal"),
+				make_room_exit("camp_to_tongues", Vector2(900, 810), "right", "three_ice_tongues", "main"),
+			],
+		},
+		{
+			"id": "three_ice_tongues",
+			"name": "三段冰舌",
+			"landmark": "三片递减摩擦冰面与金色疾滑门",
+			"challenge": "营地道稳定推进，或限时完成疾滑道",
+			"challenge_flag": "glacier_speed_route_complete",
+			"rect": Rect2(900, 360, 1800, 800),
+			"camera": Rect2(560, 120, 2360, 1040),
+			"exits": [
+				make_room_exit("tongues_to_camp", Vector2(900, 810), "left", "melt_camp", "main"),
+				make_room_exit("tongues_to_gallery", Vector2(980, 360), "up", "nightwatch_gallery", "branch"),
+				make_room_exit("tongues_to_antechamber", Vector2(2700, 840), "right", "first_lock_antechamber", "main"),
+			],
+		},
+		{
+			"id": "nightwatch_gallery",
+			"name": "旧巡山廊",
+			"landmark": "蓝线高路、巡山手记与两名高路守卫",
+			"challenge": "穿过高路守卫并找到巡山人的腰包",
+			"challenge_flag": "glacier_high_route_patrol_cache",
+			"rect": Rect2(800, -180, 2060, 540),
+			"camera": Rect2(560, -180, 2640, 960),
+			"exits": [
+				make_room_exit("gallery_to_tongues", Vector2(980, 360), "down", "three_ice_tongues", "branch"),
+				make_room_exit("gallery_to_archive", Vector2(2410, 160), "up", "sealed_ice_archive", "ability", "后空翻"),
+				make_room_exit("gallery_to_lynx", Vector2(2860, 180), "right", "lynx_lock_room", "boss"),
+			],
+		},
+		{
+			"id": "first_lock_antechamber",
+			"name": "第一锁前庭",
+			"landmark": "守锁工坊、补给营地与回爬缆车",
+			"challenge": "准备雪服材料并乘缆车前往锁室",
+			"rect": Rect2(2700, 360, 700, 800),
+			"camera": Rect2(2300, 120, 1100, 1040),
+			"exits": [
+				make_room_exit("antechamber_to_tongues", Vector2(2700, 840), "left", "three_ice_tongues", "main"),
+				make_room_exit("antechamber_to_lynx", Vector2(3030, 360), "up", "lynx_lock_room", "shortcut"),
+			],
+		},
+		{
+			"id": "lynx_lock_room",
+			"name": "雪豹锁室",
+			"landmark": "第一锁拱门与冰川雪豹竞技场",
+			"challenge": "击败冰川雪豹，解除第一道锁",
+			"challenge_flag": "boss1_defeated",
+			"rect": Rect2(2860, -180, 540, 540),
+			"camera": Rect2(2500, -180, 900, 940),
+			"exits": [
+				make_room_exit("lynx_to_gallery", Vector2(2860, 180), "left", "nightwatch_gallery", "boss"),
+				make_room_exit("lynx_to_antechamber", Vector2(3030, 360), "down", "first_lock_antechamber", "shortcut"),
+				make_room_exit("lynx_to_blizzard", Vector2(3310, 100), "right", "blizzard_highlands", "portal"),
+			],
+		},
+		{
+			"id": "sealed_ice_archive",
+			"name": "封冰档案室",
+			"landmark": "第一锁测绘台与冻结巡夜档案",
+			"challenge": "获得后空翻后从旧巡山廊返回高处",
+			"challenge_flag": "hidden_cache_glacier_archive",
+			"rect": Rect2(2200, -180, 420, 340),
+			"camera": Rect2(1800, -180, 1220, 880),
+			"exits": [
+				make_room_exit("archive_to_gallery", Vector2(2410, 160), "down", "nightwatch_gallery", "ability", "后空翻"),
+			],
+		},
+	]
+	setup_map_rooms(definitions)
+
+func _setup_route_choices() -> void:
+	if has_node("RouteTrials"):
+		return
+	var trials := Node2D.new()
+	trials.name = "RouteTrials"
+	add_child(trials)
+	_create_speed_route_checkpoint(trials, "SpeedRouteStart", Vector2(440, 700), Vector2(170, 220), 0)
+	_create_speed_route_checkpoint(trials, "SpeedRouteMiddle", Vector2(1720, 560), Vector2(190, 170), 1)
+	_create_speed_route_checkpoint(trials, "SpeedRouteFinish", Vector2(2820, 540), Vector2(220, 180), 2)
+
+func _create_speed_route_checkpoint(
+		parent: Node2D,
+		checkpoint_name: String,
+		checkpoint_position: Vector2,
+		checkpoint_size: Vector2,
+		checkpoint_index: int
+) -> void:
+	var area := Area2D.new()
+	area.name = checkpoint_name
+	area.position = checkpoint_position
+	area.collision_layer = 0
+	area.collision_mask = 2
+	var collision := CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = checkpoint_size
+	collision.shape = shape
+	area.add_child(collision)
+	parent.add_child(area)
+	area.body_entered.connect(_on_speed_route_checkpoint.bind(checkpoint_index))
+
+func _on_speed_route_checkpoint(body: Node, checkpoint_index: int) -> void:
+	if body != _player or not is_instance_valid(_player):
+		return
+	var ratio := _get_player_snowflow_ratio()
+	match checkpoint_index:
+		0:
+			if _player.velocity.x <= 80.0:
+				return
+			_speed_route_active = true
+			_speed_route_stage = 1
+			_speed_route_elapsed = 0.0
+			if _speed_route_notice_cooldown <= 0.0:
+				_speed_route_notice_cooldown = 5.0
+				NotificationManager.show_item_acquired(
+					"疾滑道开始",
+					"保持雪势穿过金色中门，并在时限内抵达终点。"
+				)
+		1:
+			if not _speed_route_active or _speed_route_stage != 1:
+				return
+			if ratio < 0.35:
+				_fail_speed_route("通过中门时雪势不足 35%。")
+				return
+			_speed_route_stage = 2
+		2:
+			if not _speed_route_active or _speed_route_stage != 2:
+				return
+			if ratio < 0.32:
+				_fail_speed_route("抵达终点时速度已经完全散掉。")
+				return
+			_complete_speed_route()
+
+func _update_speed_route(delta: float) -> void:
+	_speed_route_repeat_cooldown = maxf(_speed_route_repeat_cooldown - delta, 0.0)
+	_speed_route_notice_cooldown = maxf(_speed_route_notice_cooldown - delta, 0.0)
+	if not _speed_route_active:
+		return
+	_speed_route_elapsed += delta
+	if _speed_route_elapsed > _SPEED_ROUTE_TIME_LIMIT:
+		_fail_speed_route("金色路标已经熄灭，返回入口可以重新挑战。")
+	elif is_instance_valid(_player) and _player.global_position.x < 280.0:
+		_speed_route_active = false
+		_speed_route_stage = 0
+
+func _get_player_snowflow_ratio() -> float:
+	if not is_instance_valid(_player) or not _player.has_method("get_snowflow_ratio"):
+		return 0.0
+	return float(_player.call("get_snowflow_ratio"))
+
+func _fail_speed_route(reason: String) -> void:
+	_speed_route_active = false
+	_speed_route_stage = 0
+	NotificationManager.show_item_acquired("疾滑道未完成", reason)
+
+func _complete_speed_route() -> void:
+	_speed_route_active = false
+	_speed_route_stage = 0
+	var first_completion := not GameManager.has_story_flag(_SPEED_ROUTE_COMPLETE_FLAG)
+	if not first_completion and _speed_route_repeat_cooldown > 0.0:
+		return
+	var gold_reward := _SPEED_ROUTE_FIRST_GOLD if first_completion else _SPEED_ROUTE_REPEAT_GOLD
+	var exp_reward := _SPEED_ROUTE_FIRST_EXP if first_completion else _SPEED_ROUTE_REPEAT_EXP
+	if first_completion:
+		GameManager.set_story_flag(_SPEED_ROUTE_COMPLETE_FLAG, true)
+	GameManager.add_gold(gold_reward)
+	GameManager.gain_exp(exp_reward)
+	_speed_route_repeat_cooldown = 6.0
+	NotificationManager.show_item_acquired(
+		"疾滑道首通" if first_completion else "疾滑道复训",
+		"你把速度留在了正确的雪线上。\n+%d G  +%d EXP" % [gold_reward, exp_reward]
+	)
+	if first_completion:
+		SaveSystem.save()

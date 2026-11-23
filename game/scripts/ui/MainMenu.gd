@@ -1,7 +1,7 @@
 extends Control
 # 主菜单
 
-const INPUT_GUARD_DURATION := 0.2
+const INPUT_GUARD_DURATION := 0.25
 
 @onready var title_label: Label = $Title
 @onready var subtitle: Label = $Subtitle
@@ -10,16 +10,19 @@ const INPUT_GUARD_DURATION := 0.2
 @onready var continue_btn: Button = $MainButtons/ContinueBtn
 @onready var start_btn: Button = $MainButtons/StartBtn
 @onready var settings_btn: Button = $MainButtons/SettingsBtn
+@onready var quit_btn: Button = $MainButtons/QuitBtn
 @onready var keybind_btn: Button = $SettingsMenu/KeybindBtn
 @onready var gamepad_btn: Button = $SettingsMenu/GamepadBtn
-@onready var quit_btn: Button = $SettingsMenu/QuitBtn
 @onready var back_btn: Button = $SettingsMenu/BackBtn
 @onready var keybind_settings: Control = $KeybindSettings
 @onready var gamepad_settings: Control = $GamepadSettings
 
+var _menu_input_guard_active: bool = true
+
 func _ready() -> void:
 	get_tree().paused = false
 	quit_btn.visible = not OS.has_feature("web")
+	_menu_input_guard_active = true
 	_set_menu_input_enabled(false)
 	_refresh_save_ui()
 	_start_title_animation()
@@ -50,9 +53,14 @@ func _animate_entrance() -> void:
 	tween.parallel().tween_property(main_buttons, "modulate:a", 1.0, 0.5).set_trans(Tween.TRANS_CUBIC)
 
 func _on_continue_pressed() -> void:
+	if _menu_input_guard_active:
+		return
+	PlaytestTelemetry.discard_session()
 	SaveSystem.load_save()
 
 func _on_start_pressed() -> void:
+	if _menu_input_guard_active:
+		return
 	SaveSystem.delete_save()
 	GameManager.player_max_hp          = GameManager.BASE_PLAYER_MAX_HP
 	GameManager.player_hp              = GameManager.BASE_PLAYER_MAX_HP
@@ -68,6 +76,7 @@ func _on_start_pressed() -> void:
 	GameManager.respawn_position       = Vector2.ZERO
 	GameManager.respawn_scene          = ""
 	GameManager.story_flags.clear()
+	GameManager.clear_room_progress()
 	EquipmentManager.equipment_level[EquipmentManager.Slot.HELMET]    = 0
 	EquipmentManager.equipment_level[EquipmentManager.Slot.GOGGLES]   = 0
 	EquipmentManager.equipment_level[EquipmentManager.Slot.SNOWBOARD] = 0
@@ -77,33 +86,47 @@ func _on_start_pressed() -> void:
 	EquipmentManager.unlocked_level[EquipmentManager.Slot.SNOWBOARD] = 0
 	EquipmentManager.unlocked_level[EquipmentManager.Slot.SUIT]      = 0
 	GameManager.pending_equipment_drops.clear()
+	GameManager.rest_pacing_samples.clear()
 	GameManager.clear_death_retry_state()
 	SkillManager.unlocked_skills[SkillManager.Skill.ICE_BLADE]       = false
 	SkillManager.unlocked_skills[SkillManager.Skill.PARALLEL_SKIING] = false
 	SkillManager.unlocked_skills[SkillManager.Skill.CARVING]         = false
 	SkillManager.unlocked_skills[SkillManager.Skill.BACK_FLIP]       = false
+	StoryLogManager.reset()
+	SnowOathManager.reset()
+	PlaytestTelemetry.start_new_save_session()
 	SceneManager.go_to("res://scenes/ui/NewGameIntro.tscn")
 
 func _on_settings_pressed() -> void:
+	if _menu_input_guard_active:
+		return
 	main_buttons.visible = false
 	settings_menu.modulate.a = 0.0
 	settings_menu.visible = true
 	create_tween().tween_property(settings_menu, "modulate:a", 1.0, 0.2).set_trans(Tween.TRANS_CUBIC)
 
 func _on_keybind_pressed() -> void:
+	if _menu_input_guard_active:
+		return
 	if keybind_settings != null:
 		keybind_settings.call("open_panel")
 
 func _on_gamepad_pressed() -> void:
+	if _menu_input_guard_active:
+		return
 	if gamepad_settings != null:
 		gamepad_settings.call("open_panel")
 
 func _on_quit_pressed() -> void:
+	if _menu_input_guard_active:
+		return
 	if OS.has_feature("web"):
 		return
 	get_tree().quit()
 
 func _on_back_pressed() -> void:
+	if _menu_input_guard_active:
+		return
 	settings_menu.visible = false
 	main_buttons.modulate.a = 0.0
 	main_buttons.visible = true
@@ -111,6 +134,9 @@ func _on_back_pressed() -> void:
 
 func _release_input_guard() -> void:
 	await get_tree().create_timer(INPUT_GUARD_DURATION).timeout
+	while _is_menu_activation_still_pressed():
+		await get_tree().process_frame
+	_menu_input_guard_active = false
 	_set_menu_input_enabled(true)
 
 func _set_menu_input_enabled(enabled: bool) -> void:
@@ -121,3 +147,13 @@ func _set_menu_input_enabled(enabled: bool) -> void:
 	gamepad_btn.disabled = not enabled
 	quit_btn.disabled = not enabled
 	back_btn.disabled = not enabled
+
+func _is_menu_activation_still_pressed() -> bool:
+	return _is_action_pressed_if_exists("ui_accept") \
+		or _is_action_pressed_if_exists("ui_select") \
+		or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) \
+		or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) \
+		or Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE)
+
+func _is_action_pressed_if_exists(action_name: String) -> bool:
+	return InputMap.has_action(action_name) and Input.is_action_pressed(action_name)

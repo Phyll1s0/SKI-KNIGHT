@@ -13,6 +13,7 @@ const STORY_QUOTE_FONT_SIZE := 34
 const STORY_QUOTE_GLYPH_SPACING := 2
 const UI_FONT_PATH := "res://assets/fonts/NotoSansCJKsc-Regular.otf"
 const UI_DEFAULT_FONT_SIZE := 16
+const STORY_CHIME_MOTES_TEXTURE := preload("res://assets/generated/effects/story_chime_motes_effect.png")
 
 var _target_scene: String = ""
 var _spawn_point_name: String = "DefaultSpawn"
@@ -25,6 +26,7 @@ var _ui_theme: Theme = null
 var _overlay: ColorRect = null
 var _canvas: CanvasLayer = null
 var _story_label: Label = null
+var _story_motes: Sprite2D = null
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -33,6 +35,7 @@ func _ready() -> void:
 		get_tree().node_added.connect(_on_tree_node_added)
 	call_deferred("_refresh_tree_ui_theme")
 	_canvas = CanvasLayer.new()
+	_canvas.name = "OverlayCanvas"
 	_canvas.layer = 100
 	_canvas.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_canvas)
@@ -44,6 +47,15 @@ func _ready() -> void:
 	_overlay.mouse_filter  = Control.MOUSE_FILTER_IGNORE
 	_overlay.process_mode = Node.PROCESS_MODE_ALWAYS
 	_canvas.add_child(_overlay)
+
+	_story_motes = Sprite2D.new()
+	_story_motes.name = "StoryChimeMotes"
+	_story_motes.texture = STORY_CHIME_MOTES_TEXTURE
+	_story_motes.centered = true
+	_story_motes.visible = false
+	_story_motes.modulate.a = 0.0
+	_story_motes.process_mode = Node.PROCESS_MODE_ALWAYS
+	_canvas.add_child(_story_motes)
 
 	_story_label = Label.new()
 	_story_label.visible = false
@@ -104,6 +116,7 @@ func show_story_quote(text: String, total_duration: float = STORY_QUOTE_DURATION
 	var quote_text: String = text.strip_edges()
 	if quote_text.is_empty():
 		return
+	SoundManager.play_narrative_chime()
 	_is_showing_story_quote = true
 	var did_pause_tree: bool = not get_tree().paused
 	if did_pause_tree:
@@ -111,13 +124,26 @@ func show_story_quote(text: String, total_duration: float = STORY_QUOTE_DURATION
 	_story_label.text = quote_text
 	_story_label.modulate.a = 0.0
 	_story_label.visible = true
+	_story_motes.position = get_viewport().get_visible_rect().size * 0.5
+	_story_motes.scale = Vector2.ONE * 0.72
+	_story_motes.rotation = -0.04
+	_story_motes.modulate.a = 0.0
+	_story_motes.visible = true
 	_apply_story_quote_style()
 	await _fade(_overlay.color.a, 1.0)
+	var motes_tween := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_parallel(true)
+	motes_tween.tween_property(_story_motes, "modulate:a", 0.52, STORY_QUOTE_FADE_DURATION)
+	motes_tween.tween_property(_story_motes, "scale", Vector2.ONE * 0.84, total_duration)
+	motes_tween.tween_property(_story_motes, "rotation", 0.04, total_duration)
 	await _fade_story_label(0.0, 1.0, STORY_QUOTE_FADE_DURATION)
 	var hold_duration: float = max(total_duration - (STORY_QUOTE_FADE_DURATION * 2.0), 0.0)
 	if hold_duration > 0.0:
 		await get_tree().create_timer(hold_duration, true).timeout
 	await _fade_story_label(1.0, 0.0, STORY_QUOTE_FADE_DURATION)
+	var motes_fade := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	motes_fade.tween_property(_story_motes, "modulate:a", 0.0, STORY_QUOTE_FADE_DURATION)
+	await motes_fade.finished
+	_story_motes.visible = false
 	_story_label.visible = false
 	await _fade(1.0, 0.0)
 	if did_pause_tree:

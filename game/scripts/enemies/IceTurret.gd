@@ -2,35 +2,48 @@ extends StaticBody2D
 
 const _HIT_EFFECT := preload("res://scenes/effects/HitEffect.tscn")
 const _STAGE_SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
+const _GENERATED_SHEET_PATH := "res://assets/generated/animation/ice_turret_sheet_6x160.png"
+const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
+const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
 
 # 冰球炮台：固定位置，朝玩家方向定时发射冰球弹丸
-# 帧定义：0=idle  1=charge（充能）  2=fire（开火）  3=dead（破损）
+# 帧定义：1=idle  2=charge（充能）  3=fire（开火）  5=dead（破损）
 
 @export var max_hp: int = 55
 @export var attack_damage: int = 12
 @export var fire_interval: float = 1.9   # 发射间隔（秒）
 @export var detect_range: float = 380.0  # 探测距离
-@export var contact_cooldown: float = 0.8
+@export var min_fire_distance: float = 72.0
+@export var aim_lead_time: float = 0.20
+@export var require_clear_shot: bool = true
 @export var exp_reward: int = 20
 @export var gold_min: int = 1
 @export var gold_max: int = 2
 @export var iceball_scene: PackedScene = preload("res://scenes/enemies/IceBall.tscn")
 
-const FRAME_IDLE   := 0
-const FRAME_CHARGE := 1
-const FRAME_FIRE   := 2
-const FRAME_DEAD   := 3
+const FRAME_IDLE   := 1
+const FRAME_CHARGE := 2
+const FRAME_FIRE   := 3
+const FRAME_DEAD   := 5
+const _TERRAIN_MASK := 1
 
-const CHARGE_DURATION := 0.52   # 充能持续时间（秒）
-const FIRE_DURATION   := 0.18   # 开火帧停留时间
+const CHARGE_DURATION := 0.65
+const AIM_LOCK_DURATION := 0.25
+const FIRE_DURATION := 0.18
+const RECOVERY_DURATION := 1.20
+
+enum State { IDLE, CHARGE_TRACK, CHARGE_LOCKED, FIRE_ACTIVE, RECOVERY, DEAD }
 
 var hp: int = max_hp
 var _fire_timer: float = 0.0
 var _is_dead: bool = false
 var _player: CharacterBody2D = null
-var _charging: bool = false
-var _charge_timer: float = 0.0
-var _contact_timer: float = 0.0
+var state: State = State.IDLE
+var _state_timer: float = 0.0
+var _locked_aim_direction := Vector2.RIGHT
+var _base_sprite_scale: Vector2 = Vector2.ONE
+var _aim_line: Line2D = null
+var _visual_timer := 0.0
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var body_collision: CollisionShape2D = $CollisionShape2D
@@ -41,106 +54,186 @@ func _ready() -> void:
 	_apply_stage_scaling()
 	add_to_group("enemy")
 	_fire_timer = randf_range(0.0, fire_interval)
+	_apply_generated_sprite_sheet()
+	if sprite != null:
+		_base_sprite_scale = sprite.scale
+		sprite.frame = FRAME_IDLE
 	set_collision_layer_value(1, false)
 	set_collision_layer_value(3, true)
 	detect_area.set_collision_mask_value(1, false)
 	detect_area.set_collision_mask_value(2, true)
+	_COMBAT_RULES.register_spawn(self)
+	_ensure_aim_line()
 
 func _apply_stage_scaling() -> void:
-	var multiplier: int = _STAGE_SCALING.resolve_multiplier(self)
-	if multiplier > 1:
-		max_hp *= multiplier
-		attack_damage *= multiplier
-		exp_reward *= multiplier
-		gold_min *= multiplier
-		gold_max *= multiplier
+	_STAGE_SCALING.apply(self, [&"attack_damage"])
 	hp = max_hp
+
+func _apply_generated_sprite_sheet() -> void:
+	if sprite == null:
+		return
+	var texture := load(_GENERATED_SHEET_PATH) as Texture2D
+	if texture == null:
+		return
+	sprite.texture = texture
+	sprite.hframes = 6
+	sprite.vframes = 1
+	sprite.position = Vector2(0.0, -11.0)
+	sprite.scale = Vector2(0.43, 0.43)
 
 func _process(delta: float) -> void:
 	if _is_dead:
 		return
-	_contact_timer = max(_contact_timer - delta, 0.0)
+	_visual_timer += delta
 
 	# 保底玩家检测
 	if not is_instance_valid(_player):
 		for node in get_tree().get_nodes_in_group("player"):
-			if global_position.distance_to(node.global_position) <= detect_range:
+			if global_position.distance_to(node.global_position) <= detect_range \
+					and _COMBAT_RULES.can_chase(self, node, detect_range):
 				_player = node
 				break
-	_check_contact_damage()
+	if is_instance_valid(_player) and not _COMBAT_RULES.can_chase(self, _player, detect_range):
+		_player = null
+		_set_idle()
 
-	# 充能计时中
-	if _charging:
-		_charge_timer -= delta
-		if _charge_timer <= 0.0:
-			_charging = false
-			_do_fire()
+	match state:
+		State.IDLE:
+			_fire_timer = maxf(_fire_timer - delta, 0.0)
+			if _fire_timer <= 0.0 and is_instance_valid(_player):
+				var dist := global_position.distance_to(_player.global_position)
+				if dist >= min_fire_distance and dist <= detect_range and _has_clear_shot():
+					_start_charge()
+		State.CHARGE_TRACK:
+			_state_timer -= delta
+			if not is_instance_valid(_player) or not _has_clear_shot():
+				_set_idle()
+				return
+			_aim_at_player()
+			_update_aim_line(_get_aim_direction(), Color(0.48, 0.86, 1.0, 0.66))
+			if _state_timer <= 0.0:
+				_locked_aim_direction = _get_aim_direction()
+				state = State.CHARGE_LOCKED
+				_state_timer = AIM_LOCK_DURATION
+				_update_aim_line(_locked_aim_direction, Color(1.0, 0.74, 0.24, 0.92))
+		State.CHARGE_LOCKED:
+			_state_timer -= delta
+			_update_aim_line(_locked_aim_direction, Color(1.0, 0.58, 0.20, 0.96))
+			if _state_timer <= 0.0:
+				_do_fire()
+		State.FIRE_ACTIVE:
+			_state_timer -= delta
+			if _state_timer <= 0.0:
+				state = State.RECOVERY
+				_state_timer = RECOVERY_DURATION
+				_hide_aim_line()
+		State.RECOVERY:
+			_state_timer -= delta
+			if _state_timer <= 0.0:
+					_fire_timer = maxf(fire_interval - RECOVERY_DURATION, 0.30)
+					_set_idle()
+	_update_attack_visual()
+
+func _update_attack_visual() -> void:
+	if sprite == null or _is_dead:
 		return
-
-	_fire_timer -= delta
-	if _fire_timer <= 0.0 and is_instance_valid(_player):
-		var dist := global_position.distance_to(_player.global_position)
-		if dist <= detect_range:
-			_start_charge()
-			_fire_timer = fire_interval
-
-func _check_contact_damage() -> void:
-	if _contact_timer > 0.0 or _is_dead or not is_instance_valid(_player):
-		return
-	if _is_player_touching_body():
-		_player.take_damage(attack_damage, global_position, "冰球炮台碰撞")
-		_contact_timer = contact_cooldown
-
-func _is_player_touching_body() -> bool:
-	var player_half_extents: Vector2 = _get_body_half_extents(_player.get_node_or_null("CollisionShape2D") as CollisionShape2D, Vector2(14.0, 24.0))
-	var turret_half_extents: Vector2 = _get_body_half_extents(body_collision, Vector2(18.0, 18.0))
-	var offset: Vector2 = _player.global_position - global_position
-	return absf(offset.x) <= turret_half_extents.x + player_half_extents.x and absf(offset.y) <= turret_half_extents.y + player_half_extents.y
-
-func _get_body_half_extents(collision: CollisionShape2D, fallback: Vector2) -> Vector2:
-	if collision == null or collision.shape == null:
-		return fallback
-	if collision.shape is RectangleShape2D:
-		return (collision.shape as RectangleShape2D).size * 0.5
-	if collision.shape is CircleShape2D:
-		var radius: float = (collision.shape as CircleShape2D).radius
-		return Vector2(radius, radius)
-	return fallback
+	match state:
+		State.IDLE:
+			_ANIMATION_TIMELINE.apply(sprite, [0, 1], _visual_timer, 0.90, true)
+		State.CHARGE_TRACK:
+			var track_duration := CHARGE_DURATION - AIM_LOCK_DURATION
+			_ANIMATION_TIMELINE.apply(sprite, [1, 2], track_duration - _state_timer, track_duration)
+		State.CHARGE_LOCKED:
+			sprite.frame = FRAME_CHARGE
+		State.FIRE_ACTIVE:
+			_ANIMATION_TIMELINE.apply(sprite, [2, 3], FIRE_DURATION - _state_timer, FIRE_DURATION)
+		State.RECOVERY:
+			_ANIMATION_TIMELINE.apply(sprite, [3, 1, 0], RECOVERY_DURATION - _state_timer, RECOVERY_DURATION)
 
 func _start_charge() -> void:
-	# 充能：变橙预警色
-	_charging = true
-	_charge_timer = CHARGE_DURATION
+	if not _has_clear_shot():
+		_set_idle()
+		return
+	state = State.CHARGE_TRACK
+	_state_timer = CHARGE_DURATION - AIM_LOCK_DURATION
+	_aim_at_player()
+	_update_aim_line(_get_aim_direction(), Color(0.48, 0.86, 1.0, 0.66))
 	if sprite:
 		sprite.frame = FRAME_CHARGE
 		sprite.modulate = Color(1.8, 1.0, 0.2, 1.0)
+		sprite.scale = _base_sprite_scale
 
 func _do_fire() -> void:
-	if not is_instance_valid(_player):
+	if _locked_aim_direction == Vector2.ZERO:
 		_set_idle()
 		return
-	# 切到开火帧，闪红
+	state = State.FIRE_ACTIVE
+	_state_timer = FIRE_DURATION
 	if sprite:
 		sprite.frame = FRAME_FIRE
 		sprite.modulate = Color(2.0, 0.3, 0.3, 1.0)
-	# 生成冰球
+		sprite.scale = _base_sprite_scale
 	var ball = iceball_scene.instantiate()
 	get_parent().add_child(ball)
 	ball.global_position = muzzle.global_position
 	ball.set("damage", attack_damage)
-	var dir := (_player.global_position - muzzle.global_position).normalized()
-	ball.init(dir)
-	# 炮管方向翻转（朝左时）
-	if sprite:
-		sprite.flip_h = dir.x < 0
-	# 短暂停留开火帧后回 idle
-	var t := get_tree().create_timer(FIRE_DURATION)
-	t.timeout.connect(_set_idle)
+	ball.init(_locked_aim_direction)
 
 func _set_idle() -> void:
+	if not _is_dead:
+		state = State.IDLE
+	_hide_aim_line()
 	if sprite and not _is_dead:
 		sprite.frame = FRAME_IDLE
 		sprite.modulate = Color(1.0, 1.0, 1.0, 1.0)
+		sprite.scale = _base_sprite_scale
+
+func _ensure_aim_line() -> void:
+	_aim_line = Line2D.new()
+	_aim_line.name = "AimTelegraph"
+	_aim_line.width = 2.5
+	_aim_line.z_index = 8
+	_aim_line.visible = false
+	add_child(_aim_line)
+
+func _update_aim_line(direction: Vector2, color: Color) -> void:
+	if _aim_line == null or direction == Vector2.ZERO:
+		return
+	var local_muzzle := to_local(muzzle.global_position)
+	_aim_line.points = PackedVector2Array([local_muzzle, local_muzzle + direction * detect_range])
+	_aim_line.default_color = color
+	_aim_line.visible = true
+
+func _hide_aim_line() -> void:
+	if _aim_line != null:
+		_aim_line.visible = false
+
+func _aim_at_player() -> void:
+	var dir := _get_aim_direction()
+	if dir == Vector2.ZERO:
+		return
+	if sprite != null:
+		sprite.flip_h = dir.x < 0.0
+	if muzzle != null:
+		muzzle.position.x = absf(muzzle.position.x) * (-1.0 if dir.x < 0.0 else 1.0)
+
+func _get_aim_direction() -> Vector2:
+	if not is_instance_valid(_player):
+		return Vector2.ZERO
+	var target_position := _player.global_position + _player.velocity * aim_lead_time
+	var dir := target_position - muzzle.global_position
+	if dir.length_squared() <= 1.0:
+		return Vector2.ZERO
+	return dir.normalized()
+
+func _has_clear_shot() -> bool:
+	if not require_clear_shot or not is_instance_valid(_player):
+		return true
+	var query := PhysicsRayQueryParameters2D.create(muzzle.global_position, _player.global_position, _TERRAIN_MASK)
+	query.collide_with_areas = false
+	query.collide_with_bodies = true
+	query.exclude = [get_rid()]
+	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()
 
 func take_damage(amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
 	if _is_dead:
@@ -161,12 +254,28 @@ func take_damage(amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
 	if hp <= 0:
 		_die()
 
+func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
+	if _is_dead or state == State.RECOVERY:
+		return
+	state = State.RECOVERY
+	_state_timer = 0.60
+	_hide_aim_line()
+	_set_idle_visual_only()
+
+func _set_idle_visual_only() -> void:
+	if sprite != null and not _is_dead:
+		sprite.frame = FRAME_IDLE
+		sprite.modulate = Color.WHITE
+		sprite.scale = _base_sprite_scale
+
 func _die() -> void:
 	_is_dead = true
-	_charging = false
+	state = State.DEAD
+	_hide_aim_line()
 	if sprite:
 		sprite.frame = FRAME_DEAD
 		sprite.modulate = Color(0.5, 0.5, 0.5, 1.0)
+		sprite.scale = _base_sprite_scale
 	GameManager.gain_exp(exp_reward)
 	var gold_amount: int = randi_range(gold_min, gold_max)
 	GameManager.drop_gold(gold_amount, get_parent(), global_position)
@@ -177,7 +286,7 @@ func _die() -> void:
 	tween.tween_callback(queue_free)
 
 func _on_detect_area_body_entered(body: Node) -> void:
-	if body.is_in_group("player"):
+	if body.is_in_group("player") and _COMBAT_RULES.can_chase(self, body, detect_range):
 		_player = body
 
 func _on_detect_area_body_exited(body: Node) -> void:

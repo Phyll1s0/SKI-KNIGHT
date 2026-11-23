@@ -1,0 +1,155 @@
+extends Node2D
+
+const WORLD_INTERACTION_SCENE := preload("res://scenes/systems/WorldInteraction.tscn")
+const CABLE_CAR_SCENE := preload("res://scenes/systems/CableCar.tscn")
+const MAP_INTERACTIONS := [
+	{
+		"scene": "res://scenes/maps/TestMap.tscn",
+		"node": "RepairFirstLockRouteMarker",
+		"id": "entry_route_marker_repaired",
+		"style": 0,
+	},
+	{
+		"scene": "res://scenes/maps/GlacierMaze.tscn",
+		"node": "LightMeltCampBeacon",
+		"id": "glacier_melt_beacon_lit",
+		"style": 1,
+	},
+	{
+		"scene": "res://scenes/maps/BlizzardHighlands.tscn",
+		"node": "CalibrateWatchtowerWindVane",
+		"id": "highland_wind_vane_calibrated",
+		"style": 2,
+	},
+	{
+		"scene": "res://scenes/maps/IceCave.tscn",
+		"node": "RelightBlueEntranceLantern",
+		"id": "ice_cave_blue_lantern_relit",
+		"style": 3,
+	},
+	{
+		"scene": "res://scenes/maps/SnowyPeak.tscn",
+		"node": "StartDescentCableWinch",
+		"id": "summit_cable_winch_started",
+		"style": 4,
+	},
+]
+
+var _failures: Array[String] = []
+var _old_story_flags: Dictionary = {}
+var _old_gold := 0
+var _old_hp := 0
+var _old_max_hp := 0
+var _old_oaths: Dictionary = {}
+
+
+func _ready() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	_old_story_flags = GameManager.story_flags.duplicate(true)
+	_old_gold = GameManager.gold
+	_old_hp = GameManager.player_hp
+	_old_max_hp = GameManager.player_max_hp
+	_old_oaths = SnowOathManager.serialize()
+	GameManager.story_flags = {}
+	GameManager.gold = 0
+	GameManager.player_max_hp = 100
+	GameManager.player_hp = 40
+	SnowOathManager.reset()
+	_test_map_placements()
+	_test_interaction_persistence_and_reward()
+	_test_blue_lantern_oath_unlock()
+	_test_cable_winch_activation()
+	_restore_state()
+	if _failures.is_empty():
+		print("WORLD_INTERACTION_AUDIT_OK")
+		get_tree().quit(0)
+		return
+	for failure in _failures:
+		push_error("WORLD_INTERACTION_AUDIT: %s" % failure)
+	get_tree().quit(1)
+
+
+func _test_map_placements() -> void:
+	var styles: Dictionary = {}
+	var ids: Dictionary = {}
+	for expected in MAP_INTERACTIONS:
+		var scene := load(String(expected["scene"])) as PackedScene
+		_expect(scene != null, "%s map scene loads" % String(expected["scene"]).get_file())
+		if scene == null:
+			continue
+		var map = scene.instantiate()
+		map._setup_noncombat_interaction()
+		var interaction := map.get_node_or_null(String(expected["node"])) as WorldInteraction
+		_expect(interaction != null, "%s places its named non-combat interaction" % String(expected["scene"]).get_file())
+		if interaction != null:
+			_expect(interaction.interaction_id == String(expected["id"]), "%s uses a stable completion flag" % interaction.name)
+			_expect(interaction.visual_style == int(expected["style"]), "%s uses its region-specific object silhouette" % interaction.name)
+			_expect(not interaction.completion_text.strip_edges().is_empty(), "%s has a visible world result" % interaction.name)
+			styles[interaction.visual_style] = true
+			ids[interaction.interaction_id] = true
+		map.free()
+	_expect(styles.size() == 5, "the five regions use five distinct non-combat object styles")
+	_expect(ids.size() == 5, "the five interactions use five unique persistent flags")
+
+
+func _test_interaction_persistence_and_reward() -> void:
+	var interaction := WORLD_INTERACTION_SCENE.instantiate() as WorldInteraction
+	interaction.interaction_id = "audit_world_interaction"
+	interaction.display_name = "审计设施"
+	interaction.completion_text = "设施已改变。"
+	interaction.visual_style = 1
+	interaction.gold_reward = 20
+	interaction.heal_ratio = 0.10
+	add_child(interaction)
+	interaction.set_process(false)
+	_expect(interaction.interact(false, false), "a new world interaction completes once")
+	_expect(GameManager.has_story_flag("audit_world_interaction"), "world interaction writes its story flag")
+	_expect(GameManager.gold == 20 and GameManager.player_hp == 50, "world interaction applies its configured reward exactly once")
+	_expect(interaction.is_completed(), "world interaction exposes its completed state")
+	_expect(not interaction.interact(false, false), "a completed world interaction cannot reward twice")
+	_expect(GameManager.gold == 20 and GameManager.player_hp == 50, "duplicate interaction does not duplicate rewards")
+	interaction.free()
+
+
+func _test_blue_lantern_oath_unlock() -> void:
+	GameManager.story_flags.erase("ice_cave_blue_lantern_relit")
+	SnowOathManager.reset()
+	var lantern := WORLD_INTERACTION_SCENE.instantiate() as WorldInteraction
+	lantern.interaction_id = "ice_cave_blue_lantern_relit"
+	lantern.visual_style = 3
+	add_child(lantern)
+	lantern.set_process(false)
+	lantern.interact(false, false)
+	_expect(SnowOathManager.is_unlocked("snow_lamp_wick"), "relighting the cave entrance lamp unlocks snow lamp wick")
+	lantern.free()
+
+
+func _test_cable_winch_activation() -> void:
+	GameManager.story_flags.erase("summit_cable_winch_started")
+	var cable := CABLE_CAR_SCENE.instantiate()
+	cable.activation_flag = "summit_cable_winch_started"
+	add_child(cable)
+	cable.set_physics_process(false)
+	_expect(not cable.is_active(), "summit cable cars wait while the master winch is off")
+	GameManager.set_story_flag("summit_cable_winch_started", true)
+	_expect(cable.is_active(), "starting the master winch activates summit cable cars immediately")
+	cable.free()
+	var peak_source := FileAccess.get_file_as_string("res://scenes/maps/SnowyPeak.tscn")
+	var flag_count := peak_source.count('activation_flag = "summit_cable_winch_started"')
+	_expect(flag_count == 2, "both summit cable cars require the master winch")
+
+
+func _restore_state() -> void:
+	GameManager.story_flags = _old_story_flags.duplicate(true)
+	GameManager.gold = _old_gold
+	GameManager.player_hp = _old_hp
+	GameManager.player_max_hp = _old_max_hp
+	SnowOathManager.deserialize(_old_oaths)
+
+
+func _expect(condition: bool, label: String) -> void:
+	if not condition:
+		_failures.append(label)

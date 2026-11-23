@@ -243,5 +243,8 @@ spawn_point_name = "FromCabin"
 
 [node name="PaperNote" parent="." instance=ExtResource("6")]
 position = Vector2(318, 688)
-note_text = "等风逆着天穹回流，山就快醒了。\n到那时，别留在山下。"
-signature_text = "—— 师傅"
+entry_id = "mentor_departure_warning"
+entry_title = "逆风留言"
+log_source = "山脚小屋"
+note_text = "药在炉边，我先上山探路。你替我去看看冰川营地的火。\n记得我们的铃号吗？一声是问路。听见两声，就回来吃饭。"
+signature_text = "—— 师父"

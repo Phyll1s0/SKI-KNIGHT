@@ -2,7 +2,7 @@ extends Area2D
 # SkillPickup — 技能解锁宝箱/拾取物
 # 玩家进入触发区域后解锁对应技能，并显示提示，然后消失
 
-@export_enum("ICE_BLADE:0", "PARALLEL_SKIING:1", "CARVING:2") var skill: int = 0
+@export_enum("ICE_BLADE:0", "PARALLEL_SKIING:1", "BACK_FLIP:2", "CARVING:3") var skill: int = 0
 @export var label_text: String = "新技能"
 
 @onready var sprite: Sprite2D = $Sprite2D

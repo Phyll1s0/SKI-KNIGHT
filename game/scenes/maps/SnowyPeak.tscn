@@ -15,6 +15,8 @@
 [ext_resource type="PackedScene" path="res://scenes/enemies/ArmoredIceBear.tscn" id="13"]
 [ext_resource type="PackedScene" path="res://scenes/systems/StoryStele.tscn" id="14"]
 [ext_resource type="PackedScene" path="res://scenes/systems/WindColumn.tscn" id="15"]
+[ext_resource type="PackedScene" path="res://scenes/systems/HiddenCache.tscn" id="16"]
+[ext_resource type="PackedScene" path="res://scenes/systems/SupplyPoint.tscn" id="17"]
 
 ; ====================================================================
 ; 雪山顶峰 8000px x 1000px
@@ -42,7 +44,7 @@ size = Vector2(500, 40)
 size = Vector2(400, 40)
 
 [sub_resource type="RectangleShape2D" id="Sh_fl_boss"]
-size = Vector2(800, 40)
+size = Vector2(1300, 40)
 
 [sub_resource type="RectangleShape2D" id="Sh_plat_xl"]
 size = Vector2(260, 20)
@@ -54,13 +56,13 @@ size = Vector2(200, 20)
 size = Vector2(140, 20)
 
 [sub_resource type="RectangleShape2D" id="Sh_plat_sm"]
-size = Vector2(100, 20)
+size = Vector2(140, 20)
 
 [sub_resource type="RectangleShape2D" id="Sh_plat_xs"]
-size = Vector2(64, 20)
+size = Vector2(116, 20)
 
 [sub_resource type="RectangleShape2D" id="Sh_plat_nano"]
-size = Vector2(44, 20)
+size = Vector2(112, 20)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_gr"]
 points = PackedVector2Array(0, 0, 400, 0, 400, -200)
@@ -69,22 +71,22 @@ points = PackedVector2Array(0, 0, 400, 0, 400, -200)
 points = PackedVector2Array(0, 0, 380, 0, 0, -220)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_mr"]
-points = PackedVector2Array(0, 0, 300, 0, 300, -320)
+points = PackedVector2Array(0, 0, 360, 0, 360, -280)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_ml"]
-points = PackedVector2Array(0, 0, 280, 0, 0, -300)
+points = PackedVector2Array(0, 0, 360, 0, 0, -270)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_sr"]
-points = PackedVector2Array(0, 0, 200, 0, 200, -400)
+points = PackedVector2Array(0, 0, 360, 0, 360, -320)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_sl"]
-points = PackedVector2Array(0, 0, 180, 0, 0, -380)
+points = PackedVector2Array(0, 0, 340, 0, 0, -300)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_xr"]
-points = PackedVector2Array(0, 0, 140, 0, 140, -500)
+points = PackedVector2Array(0, 0, 380, 0, 380, -340)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_xl"]
-points = PackedVector2Array(0, 0, 120, 0, 0, -480)
+points = PackedVector2Array(0, 0, 360, 0, 0, -320)
 
 
 ; ── Zone4 下山段 + 缆车上坡形状 ────────────────────────────────────
@@ -115,7 +117,7 @@ size = Vector2(500, 40)
 script = ExtResource("2")
 cold_zone = true
 cold_damage_per_sec = 2
-enemy_stage_multiplier = 2
+encounter_chapter = 5
 area_title = "雪山顶峰"
 
 [node name="HUD" parent="." instance=ExtResource("3")]
@@ -197,7 +199,7 @@ shape = SubResource("Sh_fl_summit_b")
 
 ; Boss竞技场（最高点）
 [node name="FloorBossArena" type="StaticBody2D" parent="."]
-position = Vector2(3200, 340)
+position = Vector2(3450, 340)
 [node name="Col" type="CollisionShape2D" parent="FloorBossArena"]
 shape = SubResource("Sh_fl_boss")
 
@@ -322,12 +324,16 @@ shape = SubResource("Sh_plat_sm")
 ; ─ 卡宾门（Zone1入口）──────────────────────────────────────────
 [node name="CarvingGate" parent="." instance=ExtResource("8")]
 position = Vector2(200, 840)
-required_skill = 2
+required_skill = 3
 hint_text = "需要《卡宾》技能才能挑战顶峰"
+safe_side = 1
 
 [node name="StorySteleSummitEntry" parent="." instance=ExtResource("14")]
 position = Vector2(460, 862)
-message_text = "山顶不是王座。它是最后一扇门，被一个人用名字和骨头顶住。"
+entry_id = "mentor_summit_retreat_action"
+entry_title = "守夜人的折返路标"
+log_source = "朝圣山脊"
+message_text = "她已经走到这里，却转身重开沿途营火、放下绳索，并把总闸钥匙留给后来者。碑背只刻着一句：看见最后一扇门以后，先替山下留一条能回去的路。"
 
 [node name="SummitUpdraftA" parent="." instance=ExtResource("15")]
 position = Vector2(1180, 710)
@@ -348,17 +354,24 @@ horizontal_force = 35.0
 [node name="SavePoint1" parent="." instance=ExtResource("7")]
 position = Vector2(300, 860)
 
-[node name="SavePoint2" parent="." instance=ExtResource("7")]
-position = Vector2(1200, 840)
+[node name="SupplyPointBaseCamp" parent="." instance=ExtResource("17")]
+position = Vector2(390, 860)
+display_name = "顶峰营地补给点"
+cooldown_seconds = 18.0
 
 [node name="SavePoint3" parent="." instance=ExtResource("7")]
-position = Vector2(2350, 580)
+position = Vector2(2500, 520)
 
-[node name="SavePointBossEntry" parent="." instance=ExtResource("7")]
-position = Vector2(3100, 300)
+[node name="SupplyPointSummitRun" parent="." instance=ExtResource("17")]
+position = Vector2(2600, 520)
+display_name = "绝顶冲锋补给点"
+cooldown_seconds = 26.0
 
 [node name="StorySteleBeforeKing" parent="." instance=ExtResource("14")]
-position = Vector2(3180, 300)
+position = Vector2(2700, 580)
+entry_id = "king_is_last_gate"
+entry_title = "王座前誓言"
+log_source = "王座前庭"
 message_text = "王只是风替他留下的名字。他留在这里，不过是最后一扇门。"
 
 ; ─ 敌人 Zone1 ─────────────────────────────────────────────────
@@ -378,9 +391,6 @@ position = Vector2(1460, 840)
 [node name="IceCat1" parent="." instance=ExtResource("12")]
 position = Vector2(1620, 840)
 
-[node name="Snowman4" parent="." instance=ExtResource("4")]
-position = Vector2(1840, 840)
-
 [node name="Turret3" parent="." instance=ExtResource("5")]
 position = Vector2(1700, 838)
 
@@ -398,7 +408,8 @@ position = Vector2(2350, 600)
 
 ; ─ 敌人 Zone3（绝顶精英）────────────────────────────────────
 [node name="Snowman7" parent="." instance=ExtResource("4")]
-position = Vector2(2600, 580)
+position = Vector2(2480, 580)
+patrol_range = 70.0
 
 [node name="ArmoredIceBear2" parent="." instance=ExtResource("13")]
 position = Vector2(2720, 578)
@@ -408,9 +419,6 @@ position = Vector2(2800, 438)
 
 [node name="IceCat2" parent="." instance=ExtResource("12")]
 position = Vector2(2920, 418)
-
-[node name="Snowman8" parent="." instance=ExtResource("4")]
-position = Vector2(2980, 418)
 
 ; ─ 传送门 ─────────────────────────────────────────────────────
 [node name="PortalBack" parent="." instance=ExtResource("6")]
@@ -423,15 +431,17 @@ spawn_point_name = "FromPeak"
 ; ====================================================================
 
 ; ─ 存档点（Boss竞技场内，打完Boss立即存档）────────────────────────
-[node name="SavePointPostBoss" parent="." instance=ExtResource("7")]
-position = Vector2(3700, 300)
-
 [node name="StorySteleNoCrown" parent="." instance=ExtResource("14")]
-position = Vector2(3840, 300)
-message_text = "别再替这座山立王名。替它留一条路。"
+position = Vector2(3920, 430)
+entry_id = "new_road_marker"
+entry_title = "新路标"
+log_source = "雪王竞技场"
+message_text = "破碎的王冠被埋进雪里，像一块新的路标。\n从今往后，这里不再叫王座。它只是通往山另一侧的路。"
 
 [node name="SnowKingBoss" parent="." instance=ExtResource("11")]
-position = Vector2(3300, 298)
+position = Vector2(3500, 298)
+arena_min_x = 2890.0
+arena_max_x = 4060.0
 
 
 
@@ -454,12 +464,21 @@ position = Vector2(4450, 755)
 travel_offset = Vector2(0.0, -360.0)
 speed = 90.0
 wait_time = 2.5
+activation_flag = "summit_cable_winch_started"
 
 ; ── 高台A：缆车上站 x=4550~5150，顶面 y=400 ─────────────────────
 [node name="ShelfA" type="StaticBody2D" parent="."]
 position = Vector2(4900, 420)
 [node name="Col" type="CollisionShape2D" parent="ShelfA"]
 shape = SubResource("Sh_fl_landing_b")
+
+[node name="HiddenCacheSummitShelf" parent="." instance=ExtResource("16")]
+position = Vector2(5080, 386)
+cache_id = "hidden_cache_summit_shelf"
+gold_reward = 110
+cache_title = "王座后方的路费"
+cache_description = "王座背后的高台藏着最后一份路费。它不像贡品，更像有人替后来者提前付过的雪道税。"
+cache_mark_name = "新路标冠纹"
 
 ; ── 坡B：高台A右侧 (5200,400) 下降到谷底B (5900,720)，落差320px ──
 [node name="SlopeDescentB" type="StaticBody2D" parent="."]
@@ -479,6 +498,7 @@ position = Vector2(5920, 715)
 travel_offset = Vector2(0.0, -280.0)
 speed = 95.0
 wait_time = 2.2
+activation_flag = "summit_cable_winch_started"
 
 ; ── 高台B：缆车上站 x=6250~6750，顶面 y=440 ─────────────────────
 [node name="ShelfB" type="StaticBody2D" parent="."]
@@ -498,22 +518,14 @@ position = Vector2(7650, 960)
 [node name="Col" type="CollisionShape2D" parent="FloorExit"]
 shape = SubResource("Sh_fl_ridge")
 
-; ── Zone4 少量残兵 ────────────────────────────────────────────────
-[node name="SnowmanD1" parent="." instance=ExtResource("4")]
-position = Vector2(4000, 510)
-
-[node name="SnowmanD2" parent="." instance=ExtResource("4")]
-position = Vector2(5550, 530)
-
-[node name="TurretD1" parent="." instance=ExtResource("5")]
-position = Vector2(7420, 908)
-
-; ── 存档点（出口平地入口，含胜利感）────────────────────────────────
-[node name="SavePointDescend" parent="." instance=ExtResource("7")]
-position = Vector2(7380, 910)
-
 ; ── 出口传送门 ──────────────────────────────────────────────────
 [node name="PortalExit" parent="." instance=ExtResource("6")]
 position = Vector2(7800, 865)
-target_scene = "res://scenes/maps/TestMap.tscn"
-spawn_point_name = "DefaultSpawn"
+monitoring = false
+monitorable = false
+required_story_flag = "final_boss_defeated"
+locked_text = "击败雪山之王后开启"
+unlocked_text = "► 抵达山脚"
+
+[node name="CollisionShape2D" parent="PortalExit" index="2"]
+disabled = true

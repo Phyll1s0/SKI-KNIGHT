@@ -12,7 +12,7 @@ process_mode = 3
 [node name="BG" type="ColorRect" parent="."]
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0.0, 0.04, 0.12, 0.85)
+color = Color(0.0, 0.018, 0.045, 0.58)
 
 [node name="VBox" type="VBoxContainer" parent="."]
 anchor_left = 0.5
@@ -20,29 +20,43 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -200.0
-offset_top = -110.0
+offset_top = -172.0
 offset_right = 200.0
-offset_bottom = 110.0
-theme_override_constants/separation = 18
+offset_bottom = 202.0
+theme_override_constants/separation = 14
 
 [node name="Title" type="Label" parent="VBox"]
-text = "雪山解封！"
+text = "第一束晨光"
 horizontal_alignment = 1
-theme_override_colors/font_color = Color(0.5, 1.0, 0.9, 1.0)
+theme_override_colors/font_color = Color(1.0, 0.88, 0.48, 1.0)
 theme_override_font_sizes/font_size = 40
 
 [node name="Sub" type="Label" parent="VBox"]
-text = "雪山之王已被击败，骑士归来！"
+text = "白冠雪山解封，旧王名埋进雪里。"
 horizontal_alignment = 1
 theme_override_colors/font_color = Color(0.85, 0.95, 1.0, 0.9)
 theme_override_font_sizes/font_size = 16
 
-[node name="Spacer" type="Control" parent="VBox"]
-custom_minimum_size = Vector2(0, 16)
+[node name="EndingText" type="Label" parent="VBox"]
+text = "你没有坐上王座。
+你把破碎的冠冕立成路标，让山下的人以后能沿着风停下的方向上山。"
+horizontal_alignment = 1
+autowrap_mode = 3
+theme_override_colors/font_color = Color(0.92, 0.97, 1.0, 0.94)
+theme_override_font_sizes/font_size = 18
 
-[node name="MenuBtn" type="Button" parent="VBox"]
-text = "返回主菜单"
+[node name="Spacer" type="Control" parent="VBox"]
+custom_minimum_size = Vector2(0, 8)
+
+[node name="EpilogueBtn" type="Button" parent="VBox"]
+text = "回到山脚村庄"
 custom_minimum_size = Vector2(320, 48)
 theme_override_font_sizes/font_size = 18
 
+[node name="MenuBtn" type="Button" parent="VBox"]
+text = "返回主菜单"
+custom_minimum_size = Vector2(320, 42)
+theme_override_font_sizes/font_size = 16
+
+[connection signal="pressed" from="VBox/EpilogueBtn" to="." method="_on_epilogue_pressed"]
 [connection signal="pressed" from="VBox/MenuBtn" to="." method="_on_main_menu_pressed"]

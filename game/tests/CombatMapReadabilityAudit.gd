@@ -1,0 +1,72 @@
+extends Node
+
+const ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
+const COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
+const MARKER_LAYOUT := preload("res://scripts/ui/MapMarkerLayout.gd")
+const MINIMAP_SCRIPT := preload("res://scripts/ui/Minimap.gd")
+
+var _failures: Array[String] = []
+
+func _ready() -> void:
+	_test_animation_timeline()
+	_test_attack_direction_and_rotation()
+	_test_marker_clustering_and_spacing()
+	_test_map_dimensions()
+	if _failures.is_empty():
+		print("COMBAT_MAP_READABILITY_AUDIT_OK")
+		get_tree().quit(0)
+		return
+	for failure in _failures:
+		push_error(failure)
+	get_tree().quit(1)
+
+func _test_animation_timeline() -> void:
+	_expect(ANIMATION_TIMELINE.frame_at([3, 4], 0.0, 0.4) == 3, "windup begins from its transition frame")
+	_expect(ANIMATION_TIMELINE.frame_at([3, 4], 0.3, 0.4) == 4, "windup reaches its anticipation frame")
+	_expect(ANIMATION_TIMELINE.frame_at([4, 5, 6], 0.19, 0.3) == 5, "active attack advances through the middle pose")
+	_expect(ANIMATION_TIMELINE.frame_at([6, 7, 3, 0], 0.99, 1.0) == 0, "recovery settles to idle instead of snapping")
+	_expect(ANIMATION_TIMELINE.frame_at([0, 1], 0.55, 0.5, true) == 0, "locomotion timeline loops deterministically")
+
+func _test_attack_direction_and_rotation() -> void:
+	var attacks: Array[String] = ["cleave", "charge", "slam"]
+	var first := COMBAT_RULES.choose_attack(attacks, "cleave", 0)
+	var second := COMBAT_RULES.choose_attack(attacks, "cleave", 1)
+	_expect(first == "charge" and second == "slam", "available boss attacks rotate instead of always choosing index zero")
+	_expect(COMBAT_RULES.get_spacing_velocity(40.0, 80.0, 150.0, 100.0, 60.0) < 0.0, "enemy retreats when the player is too close")
+	_expect(COMBAT_RULES.get_spacing_velocity(220.0, 80.0, 150.0, 100.0, 60.0) > 0.0, "enemy approaches from outside its preferred band")
+	_expect(is_zero_approx(COMBAT_RULES.get_spacing_velocity(110.0, 80.0, 150.0, 100.0, 60.0)), "enemy holds inside its preferred range")
+	_expect(COMBAT_RULES.get_recovery_velocity(0.0, 40.0, 0.8, 1.0, 90.0, 60.0, 0.1) < 0.0, "late recovery creates a harmless reposition step")
+
+func _test_marker_clustering_and_spacing() -> void:
+	var markers: Array[Dictionary] = [
+		{"anchor": Vector2(50, 50), "kind": "player", "priority": 100, "locked": true},
+		{"anchor": Vector2(52, 52), "kind": "enemy", "priority": 20},
+		{"anchor": Vector2(54, 52), "kind": "enemy", "priority": 20},
+		{"anchor": Vector2(55, 54), "kind": "enemy", "priority": 20},
+		{"anchor": Vector2(50, 50), "kind": "savepoint", "priority": 72},
+		{"anchor": Vector2(50, 50), "kind": "shop", "priority": 70},
+	]
+	var bounds := Rect2(Vector2(10, 10), Vector2(180, 120))
+	var laid_out := MARKER_LAYOUT.layout(markers, bounds, 18.0, 8.0)
+	_expect(laid_out.size() == 4, "three nearby enemies cluster into one marker")
+	var enemy_count := 0
+	for marker in laid_out:
+		if String(marker.get("kind", "")) == "enemy":
+			enemy_count = int(marker.get("count", 0))
+		var position: Vector2 = marker.get("position", Vector2.ZERO)
+		_expect(bounds.has_point(position), "laid out marker remains inside map bounds")
+	_expect(enemy_count == 3, "cluster preserves the hidden enemy count")
+	for first_index in range(laid_out.size()):
+		for second_index in range(first_index + 1, laid_out.size()):
+			var first_position: Vector2 = laid_out[first_index].get("position", Vector2.ZERO)
+			var second_position: Vector2 = laid_out[second_index].get("position", Vector2.ZERO)
+			_expect(first_position.distance_to(second_position) >= 17.99, "visible map markers keep their minimum spacing")
+
+func _test_map_dimensions() -> void:
+	_expect(float(MINIMAP_SCRIPT.MAP_WIDTH) >= 300.0, "minimap width is large enough to read room branches")
+	_expect(float(MINIMAP_SCRIPT.MAP_HEIGHT) >= 184.0, "minimap height is large enough to read vertical routes")
+	_expect(float(MINIMAP_SCRIPT.MINIMAP_ICON_DRAW_SIZE.x) >= 12.0, "minimap icons are drawn at a readable size")
+
+func _expect(condition: bool, message: String) -> void:
+	if not condition:
+		_failures.append(message)
