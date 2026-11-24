@@ -61,7 +61,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			close_log()
 			get_viewport().set_input_as_handled()
 		return
-	if not get_tree().paused and event.is_action_pressed("open_story_log"):
+	if not get_tree().paused and not InteractionFocus.has_open_panel() and event.is_action_pressed("open_story_log"):
 		open_log()
 		get_viewport().set_input_as_handled()
 

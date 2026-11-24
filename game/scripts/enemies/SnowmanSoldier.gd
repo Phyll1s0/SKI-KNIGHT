@@ -3,7 +3,7 @@ extends CharacterBody2D
 const _HIT_EFFECT := preload("res://scenes/effects/HitEffect.tscn")
 const _STAGE_SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
 const _ATTACK_TELEGRAPH := preload("res://scripts/systems/BossAttackTelegraph.gd")
-const _GENERATED_SHEET_PATH := "res://assets/generated/animation/snowman_guard_sheet_6x160.png"
+const _GENERATED_SHEET_PATH := "res://assets/generated/animation/snowman_guard_poses.png"
 const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
 
@@ -30,7 +30,6 @@ const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeli
 @export var gold_max: int = 2
 
 var hp: int = max_hp
-var _spawn_x: float = 0.0
 var _patrol_dir: int = 1
 var _attack_timer: float = 0.0
 var _attack_action_timer: float = 0.0
@@ -97,7 +96,6 @@ func _snap_anim(anim_name: String) -> void:
 func _ready() -> void:
 	_apply_stage_scaling()
 	add_to_group("enemy")
-	_spawn_x = global_position.x
 	_apply_generated_sprite_sheet()
 	_set_facing(1.0)
 	attack_area.monitoring = false
@@ -131,8 +129,8 @@ func _apply_generated_sprite_sheet() -> void:
 	sprite.texture = texture
 	sprite.hframes = 6
 	sprite.vframes = 1
-	sprite.position = Vector2(0.0, -7.0)
-	sprite.scale = Vector2(0.42, 0.42)
+	sprite.scale = Vector2.ONE * 0.55
+	_ANIMATION_TIMELINE.align_soles(sprite, $CollisionShape2D, 140.0)
 
 func _physics_process(delta: float) -> void:
 	if _is_dead:
@@ -182,14 +180,8 @@ func _physics_process(delta: float) -> void:
 # ── Patrol ─────────────────────────────────────────────────
 func _do_patrol(delta: float) -> void:
 	_play_anim("walk", delta, 0.18)
+	_patrol_dir = _COMBAT_RULES.patrol_direction(self, _patrol_dir, patrol_range)
 	velocity.x = move_speed * _patrol_dir
-
-	# Reverse at patrol boundary or wall
-	var dist_from_spawn := global_position.x - _spawn_x
-	if dist_from_spawn > patrol_range or (dist_from_spawn < -patrol_range):
-		_patrol_dir *= -1
-	if is_on_wall():
-		_patrol_dir *= -1
 
 	# Check for player in detect range
 	if _player and global_position.distance_to(_player.global_position) <= detect_range \

@@ -23,7 +23,7 @@ position = Vector2(0, 2)
 shape = SubResource("Shape_body")
 
 [node name="Muzzle" type="Marker2D" parent="."]
-position = Vector2(16, -8)
+position = Vector2(28, -5)
 
 [node name="DetectArea" type="Area2D" parent="."]
 collision_layer = 0

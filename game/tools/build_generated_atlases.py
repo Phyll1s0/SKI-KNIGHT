@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import argparse
 from pathlib import Path
 
 from PIL import Image
@@ -131,6 +132,41 @@ def split_effects() -> None:
         )
 
 
+def pack_enemy_poses(source_path: Path) -> None:
+    """Pack irregular artwork by body pivot, not the extent of a sword or tail."""
+    poses = {
+        # Crop bounds, followed by the weight-bearing point in source coordinates.
+        "snowman_guard": (0.50, [
+            (40, 48, 216, 266, 120, 255), (260, 56, 435, 266, 337, 255),
+            (484, 57, 646, 266, 558, 255), (700, 56, 948, 266, 771, 255),
+            (949, 72, 1245, 282, 1017, 255), (1246, 39, 1490, 280, 1347, 265),
+        ]),
+        "ice_turret": (0.54, [
+            (36, 288, 201, 501, 117, 488), (250, 288, 423, 502, 329, 492),
+            (464, 288, 643, 508, 550, 495), (686, 288, 966, 509, 766, 499),
+            (1196, 305, 1468, 527, 1326, 515),
+        ]),
+        "ice_cat": (0.54, [
+            (24, 742, 230, 943, 148, 932), (279, 768, 546, 948, 451, 935),
+            (593, 784, 902, 949, 779, 939), (934, 723, 1184, 937, 1071, 901),
+            (1207, 744, 1428, 949, 1333, 938),
+        ]),
+    }
+    source = Image.open(source_path).convert("RGBA")
+    if source.size != (1536, 1024):
+        raise ValueError("Enemy art survey expects the original 1536x1024 sheet")
+    for name, (scale, frames) in poses.items():
+        strip = Image.new("RGBA", (256 * len(frames), 160))
+        for index, (left, top, right, bottom, pivot_x, sole_y) in enumerate(frames):
+            pose = source.crop((left, top, right, bottom))
+            pose = pose.resize((round(pose.width * scale), round(pose.height * scale)), Image.Resampling.LANCZOS)
+            x, y = 128 - round((pivot_x - left) * scale), 140 - round((sole_y - top) * scale)
+            if min(x, y) < 0 or x + pose.width > 256 or y + pose.height > 160:
+                raise ValueError(f"{name} pose {index} crosses the gutter")
+            strip.alpha_composite(pose, (256 * index + x, y))
+        strip.save(GENERATED / "animation" / f"{name}_poses.png", optimize=True)
+
+
 def main() -> None:
     animation_dir = GENERATED / "animation"
     grid_to_strip(
@@ -178,4 +214,10 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--enemy-source", type=Path, help="Only repack common enemies from the local transparent source sheet")
+    options = parser.parse_args()
+    if options.enemy_source:
+        pack_enemy_poses(options.enemy_source)
+    else:
+        main()

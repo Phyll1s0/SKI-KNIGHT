@@ -13,8 +13,11 @@ func _run() -> void:
 		get_tree().quit(2)
 		return
 	var yard = _load_map("TestMap")
+	await _check_patrol_floor(yard)
 	await _slide_to(yard, 1190)
 	_check(GameManager.player_hp == GameManager.player_max_hp, "first trough crosses without damage")
+	await _check_post_road(yard)
+	await _check_note_focus(yard)
 	yard.free()
 	await get_tree().physics_frame
 
@@ -22,8 +25,23 @@ func _run() -> void:
 	await _slide_to(glacier, 810)
 	var beacon = glacier.get_node("LightMeltCampBeacon")
 	_check(glacier._player.position.distance_to(beacon.position) < beacon.interaction_radius, "beacon reachable from camp floor")
+	var relay = glacier.get_node("CampRelayLift")
+	_check(not relay.is_active(), "the cold hoist waits for the camp fire")
+	var shop = glacier.get_node("ShopMerchant")
+	glacier._player.position = Vector2(509, 852)
+	glacier._player.velocity = Vector2.ZERO
+	for i in range(6):
+		await get_tree().physics_frame
+	_check(InteractionFocus.focused == shop, "camp shop can be targeted from the snow")
+	_tap_interact()
+	await get_tree().process_frame
+	_check(shop.has_open_panel(), "camp trader opens with the same world action")
+	_tap_interact()
+	await get_tree().process_frame
+	_check(not shop.has_open_panel(), "camp trader returns control to the map")
 	_check(glacier.get_node("IceSpikeTrapA").visible and glacier.get_node("IceSpikeTrapB").monitoring, "low route starts frozen")
 	beacon.interact(false, false)
+	_check(relay.is_active(), "the same repair opens the route up")
 	await get_tree().process_frame
 	_check(not glacier.get_node("IceSpikeTrapA").visible and not glacier.get_node("IceSpikeTrapB").monitoring, "beacon melts both hazards")
 	_check(glacier.get_node("IceSpikeTrapC").visible and glacier.get_node("IceSpikeTrapC").monitoring, "speed route keeps its hazard")
@@ -32,10 +50,27 @@ func _run() -> void:
 	glacier = _load_map("GlacierMaze")
 	await get_tree().process_frame
 	_check(not glacier.get_node("IceSpikeTrapA").monitoring, "melt persists on revisit")
+	_check(glacier.get_node("CampRelayLift").is_active(), "the camp hoist stays unlocked on revisit")
+	glacier._player.position = Vector2(570, 841)
+	glacier._player.velocity = Vector2.ZERO
+	var reached_patrol_steps := false
+	for i in range(690):
+		await get_tree().physics_frame
+		if glacier._player.is_on_floor() and glacier._player.position.y < 503:
+			reached_patrol_steps = true
+			break
+	_check(reached_patrol_steps, "repaired camp hoist lifts a real rider to the patrol stairs")
+	await _slide_to(glacier, 644)
+	_check(glacier._player.position.y < 525, "camp rider can step onto HighStepA")
+	glacier._player.position = Vector2(1870, 242)
+	glacier._player.velocity = Vector2.ZERO
+	await _slide_to(glacier, 2110)
+	_check(glacier._player.position.y < 270, "patrol footbridge joins both upper shelves without dropping the rider")
 	glacier.free()
 	await get_tree().physics_frame
 
 	var ridge = _load_map("BlizzardHighlands")
+	_check(not ridge.get_node("HUD/Minimap/Panel").get_global_rect().intersects(ridge._wind_status_label.get_global_rect()), "wind status leaves clear space below minimap")
 	var soldier = ridge.get_node("Snowman1")
 	var base_soldier = load("res://scenes/enemies/SnowmanSoldier.tscn").instantiate()
 	_check(soldier.max_hp == roundi(base_soldier.max_hp * 1.18) and soldier.attack_damage == roundi(base_soldier.attack_damage * 1.10), "actual highland soldier receives separate chapter curves")
@@ -70,6 +105,7 @@ func _run() -> void:
 	cave.free()
 	await get_tree().physics_frame
 	var peak = _load_map("SnowyPeak")
+	_check(not peak.get_node("HUD/Minimap/Panel").get_global_rect().intersects(peak._descent_status_label.get_global_rect()), "descent status leaves clear space below minimap")
 	_check(not peak._is_cold_exposed(Vector2(3500, 260)), "no ambient damage in final duel")
 	GameManager.set_story_flag("final_boss_defeated", true)
 	_check(not peak._is_cold_exposed(Vector2(1450, 400)), "storm stays calm on return")
@@ -97,10 +133,133 @@ func _load_map(map_name: String):
 	add_child(map)
 	return map
 
+func _check_post_road(map) -> void:
+	var p: CharacterBody2D = map.get_node("Player")
+	var lift: AnimatableBody2D = map.get_node("MailLift")
+	var portal: Area2D = map.get_node("PortalToGlacier")
+	_check(portal.get("target_scene") == "res://scenes/maps/GlacierMaze.tscn", "east gate leads into the glacier")
+	portal.set("target_scene", "") # Observe contact without replacing the audit scene.
+	p.position = Vector2(5380, 645)
+	p.velocity = Vector2.ZERO
+	await _slide_to(map, 7840)
+	_check(p.position.y > 610 and p.position.y < 690, "low road reaches the east station on skis")
+	_check(GameManager.respawn_position.distance_to(map.get_node("PostHouseRest").position) < 150, "sheltered inn registers as a checkpoint")
+	await _slide_to(map, 7920)
+	await get_tree().physics_frame
+	_check(portal.overlaps_body(p), "low road enters the east gate without a jump")
+	p.position = Vector2(5735, 745)
+	p.velocity = Vector2.ZERO
+	var rode := false
+	var highest_y := p.position.y
+	for i in range(760):
+		await get_tree().physics_frame
+		highest_y = minf(highest_y, p.position.y)
+		if p.is_on_floor() and p.position.y < 330 and lift.position.y < 350:
+			rode = true
+			break
+	_check(rode, "west lift picks up rider (highest y=%.1f, lift=%s)" % [highest_y, lift.position])
+	await _slide_to(map, 6470)
+	_check(p.position.y < 350, "rider can disembark directly onto upper deck")
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	await _slide_to(map, 6830)
+	_check(p.position.distance_to(map.get_node("Mailbag").position) < 100, "a single normal jump reaches the postal reward")
+	_tap_interact()
+	await get_tree().process_frame
+	_check(GameManager.has_story_flag("viaduct_last_mailbag"), "mailbag reward can actually be collected on the bridge")
+	var mini = map.get_node("HUD/Minimap")
+	var local: Dictionary = mini._get_room_map_transform()
+	mini._minimap_scale = mini.SCALE_MIN
+	var overview: Dictionary = mini._get_room_map_transform()
+	_check(local.scale > overview.scale * 2.0, "default minimap separates floors; minimum zoom fits the whole mountain")
+	_check(mini._world_to_room_map(p.position, local).distance_to(Vector2(150, 81)) < 85, "local map keeps the rider in view")
+	mini._minimap_scale = mini.LOCAL_ZOOM
+	await _slide_to(map, 7880)
+	_check(p.position.y > 605, "east approach rejoins the snow before the portal: %s" % p.position)
+	await _slide_to(map, 7920)
+	await get_tree().physics_frame
+	_check(portal.overlaps_body(p), "upper descent enters the same east gate")
+	p.velocity = Vector2.ZERO
+	Input.action_press("move_left")
+	for frame in range(700):
+		await get_tree().physics_frame
+		if p.position.x < 7000:
+			break
+	Input.action_release("move_left")
+	_check(p.position.x < 7000 and p.position.y < 340, "east station can ski back up to mail deck without a jump: %s" % p.position)
+	_check(not GameManager.has_story_flag("viaduct_mail_delivered"), "east gate does not require delivery or auto-deliver on pickup")
+	p.position = map.get_node("PostHouseRest").position - Vector2(0, 22)
+	p.velocity = Vector2.ZERO
+	for i in range(6):
+		await get_tree().physics_frame
+	_tap_interact()
+	var rest = map.get_node("PostHouseRest")._rest_menu
+	_check(rest.is_open(), "postal inn has a usable rest menu")
+	_check(rest.restore_and_save(false), "the inn can confirm its rest action")
+	_check(GameManager.has_story_flag("viaduct_mail_delivered") and StoryLogManager.read_entries.has("viaduct_last_delivery"), "choosing to rest delivers the bag and records the reply")
+
+func _check_patrol_floor(map) -> void:
+	var rig := Node2D.new()
+	rig.position = Vector2(-1600, 500)
+	map.add_child(rig)
+	for top in [-62.0, 0.0]:
+		var slab := StaticBody2D.new()
+		var col := CollisionShape2D.new()
+		var box := RectangleShape2D.new()
+		box.size = Vector2(160, 6)
+		col.shape = box
+		col.position.y = top + 3
+		slab.add_child(col)
+		rig.add_child(slab)
+	await get_tree().physics_frame
+	var guard = preload("res://scenes/enemies/SnowmanSoldier.tscn").instantiate()
+	guard.position = Vector2(0, -23)
+	guard.patrol_range = 300
+	rig.add_child(guard)
+	map._place_enemy_safely(guard, guard.global_position)
+	_check(absf(guard.position.y + 22) < 1.0, "stacked shelves keep the guard on its authored floor, not on the roof")
+	var furthest := 0.0
+	var turned_back := false
+	var stayed_on_ledge := true
+	for frame in range(310):
+		await get_tree().physics_frame
+		furthest = maxf(furthest, guard.position.x)
+		turned_back = turned_back or (furthest > 42 and guard.position.x < 0)
+		stayed_on_ledge = stayed_on_ledge and absf(guard.position.y + 22) < 2
+	_check(stayed_on_ledge and turned_back, "patrol turns around before the snow shelf ends")
+	rig.free()
+
+func _check_note_focus(map) -> void:
+	var p: CharacterBody2D = map.get_node("Player")
+	p.position = Vector2(678, 652)
+	p.velocity = Vector2.ZERO
+	var note = map.get_node("PaperNoteTraining")
+	var stone = map.get_node("StorySteleIntro")
+	for i in range(8):
+		await get_tree().physics_frame
+	_check(stone.can_focus() and note.can_focus(), "fixture is within both real interaction ranges")
+	_check(note.prompt_label.visible and not stone.prompt_label.visible, "only the nearest prompt is drawn")
+	_tap_interact()
+	await get_tree().process_frame
+	_check(note.has_open_panel() and get_tree().paused and not stone._showing_quote, "one press opens just the letter")
+	_tap_interact()
+	await get_tree().process_frame
+	_check(not note.has_open_panel() and not get_tree().paused and not stone._showing_quote, "closing the letter does not activate the stone")
+
+func _tap_interact() -> void:
+	var event := InputEventAction.new()
+	event.action = "interact"
+	event.pressed = true
+	get_viewport().push_input(event)
+	event = event.duplicate()
+	event.pressed = false
+	get_viewport().push_input(event)
+
 func _slide_to(map, goal_x: float) -> void:
 	var player := map.get_node("Player") as CharacterBody2D
 	Input.action_press("move_right")
-	for frame in range(600):
+	for frame in range(1000):
 		await get_tree().physics_frame
 		if player.position.x >= goal_x:
 			break

@@ -1,4 +1,4 @@
-extends Area2D
+extends "res://scripts/systems/InteractionTarget.gd"
 # SavePoint — 复活点/检查点
 # 玩家接触后更新最近复活位置，显示短暂提示
 
@@ -6,11 +6,11 @@ const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHe
 const _REST_MENU_SCENE := preload("res://scenes/ui/RestMenu.tscn")
 
 signal activated(rest_id: String)
+signal rested
 
 @export var pacing_id: String = ""
 
 @onready var saved_label: Label = $SavedLabel
-@onready var prompt_label: Label = $PromptLabel
 
 var _beacon_time: float = 0.0
 var _player_nearby: CharacterBody2D = null
@@ -34,10 +34,12 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_beacon_time += delta
 	_INTERACTION_VISUALS.animate_beacon(self, "SaveBeacon", _beacon_time)
-	if not get_tree().paused and _player_nearby != null \
-			and (_rest_menu == null or not _rest_menu.is_open()) \
-			and Input.is_action_just_pressed("interact"):
-		_rest_menu.open_menu()
+
+func can_focus() -> bool:
+	return _player_nearby != null and _rest_menu != null and not _rest_menu.is_open()
+
+func use_focused() -> void:
+	_rest_menu.open_menu()
 
 func _on_body_entered(body: Node) -> void:
 	if body is CharacterBody2D and body.is_in_group("player"):
@@ -90,6 +92,7 @@ func rest_and_save(persist_progress: bool = true) -> bool:
 	GameManager.heal(GameManager.player_max_hp)
 	SnowOathManager.reset_rest_charges()
 	_player_nearby.velocity = Vector2.ZERO
+	rested.emit()
 	if persist_progress:
 		SaveSystem.save()
 	_show_saved_feedback()
@@ -115,4 +118,3 @@ func _refresh_prompt() -> void:
 	if prompt_label == null:
 		return
 	prompt_label.text = "[%s] 休息" % KeybindManager.get_combined_display_text("interact")
-	prompt_label.visible = _player_nearby != null and (_rest_menu == null or not _rest_menu.is_open())

@@ -12,7 +12,6 @@ const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeli
 const _GENERATED_SHEET_PATH := "res://assets/generated/animation/ice_lynx_timeline_12x320.png"
 const _GENERATED_FRAME_COUNT := 12
 const _GENERATED_SPRITE_SCALE := Vector2(0.58, 0.58)
-const _GENERATED_SPRITE_OFFSET := Vector2(0.0, -22.0)
 
 # ── Stats ──────────────────────────────────────────────────
 @export var max_hp: int = 620
@@ -109,7 +108,6 @@ func _apply_generated_sprite_sheet() -> void:
 	sprite.hframes = _GENERATED_FRAME_COUNT
 	sprite.vframes = 1
 	sprite.frame = 0
-	sprite.position = _GENERATED_SPRITE_OFFSET
 	_using_generated_sheet = true
 
 func _change_state(new_state: State) -> void:
@@ -125,6 +123,8 @@ func _apply_tuning() -> void:
 		(attack_collision.shape as RectangleShape2D).size = attack_hitbox_size
 	if body_collision != null and body_collision.shape is RectangleShape2D:
 		(body_collision.shape as RectangleShape2D).size = body_hitbox_size
+		if _using_generated_sheet:
+			_ANIMATION_TIMELINE.align_soles(sprite, body_collision, 217.0)
 	var pounce_collision: CollisionShape2D = pounce_area.get_node_or_null("PounceCollision")
 	if pounce_collision != null and pounce_collision.shape is RectangleShape2D:
 		(pounce_collision.shape as RectangleShape2D).size = pounce_hitbox_size

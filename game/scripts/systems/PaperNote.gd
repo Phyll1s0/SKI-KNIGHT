@@ -1,4 +1,4 @@
-extends Area2D
+extends "res://scripts/systems/InteractionTarget.gd"
 
 const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHelper.gd")
 
@@ -10,7 +10,6 @@ const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHe
 @export var prompt_action_text: String = "阅读纸条"
 @export var interaction_radius: float = 150.0
 
-@onready var prompt_label: Label = $PromptLabel
 @onready var dim: ColorRect = $NoteCanvas/Dim
 @onready var note_panel: PanelContainer = $NoteCanvas/NotePanel
 @onready var title_label: Label = $NoteCanvas/NotePanel/Margin/VBox/TitleLabel
@@ -34,7 +33,6 @@ func _ready() -> void:
 		body_entered.connect(_on_body_entered)
 	if not body_exited.is_connected(_on_body_exited):
 		body_exited.connect(_on_body_exited)
-	prompt_label.visible = false
 	prompt_label.position = Vector2(-76.0, -58.0)
 	prompt_label.size = Vector2(152.0, 28.0)
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -54,11 +52,15 @@ func _process(delta: float) -> void:
 	_beacon_time += delta
 	_INTERACTION_VISUALS.animate_beacon(self, "NoteBeacon", _beacon_time)
 	_refresh_player_presence()
-	if Input.is_action_just_pressed("interact") and _player_nearby:
-		_toggle_note()
-		return
-	if Input.is_action_just_pressed("ui_cancel") and _open:
-		_toggle_note()
+
+func can_focus() -> bool:
+	return _player_nearby and not _open
+
+func has_open_panel() -> bool:
+	return _open
+
+func use_focused() -> void:
+	_toggle_note()
 
 func _refresh_input_hints() -> void:
 	prompt_label.text = "[%s] %s" % [
@@ -93,12 +95,10 @@ func _toggle_note() -> void:
 		if not get_tree().paused:
 			get_tree().paused = true
 			_did_pause_tree = true
-		prompt_label.visible = false
 	else:
 		if _did_pause_tree:
 			get_tree().paused = false
 			_did_pause_tree = false
-		prompt_label.visible = _player_nearby and not _open
 
 func mark_read(persist_progress: bool = true) -> bool:
 	return StoryLogManager.record_entry(
@@ -155,10 +155,8 @@ func _get_player() -> Node2D:
 
 func _set_player_nearby(is_nearby: bool) -> void:
 	if _player_nearby == is_nearby:
-		prompt_label.visible = _player_nearby and not _open
 		return
 	_player_nearby = is_nearby
-	prompt_label.visible = _player_nearby and not _open
 	if _player_nearby:
 		return
 	if _open:

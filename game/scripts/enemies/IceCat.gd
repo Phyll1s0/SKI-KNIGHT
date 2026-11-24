@@ -5,7 +5,7 @@ signal defeated
 const _HIT_EFFECT := preload("res://scenes/effects/HitEffect.tscn")
 const _PLACEHOLDER_VISUALS := preload("res://scripts/systems/BossPlaceholderVisuals.gd")
 const _STAGE_SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
-const _GENERATED_SHEET_PATH := "res://assets/generated/animation/ice_cat_sheet_6x160.png"
+const _GENERATED_SHEET_PATH := "res://assets/generated/animation/ice_cat_poses.png"
 const _ATTACK_TELEGRAPH := preload("res://scripts/systems/BossAttackTelegraph.gd")
 const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
@@ -36,7 +36,6 @@ const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeli
 @export var melee_recovery: float = 0.38
 
 var hp: int = max_hp
-var _spawn_x: float = 0.0
 var _patrol_dir: int = 1
 var _pounce_timer: float = 0.0
 var _melee_timer: float = 0.0
@@ -49,7 +48,6 @@ var _is_dead: bool = false
 var _locked_attack_dir := 1.0
 var _attack_hit_done := false
 var _recovery_duration := 0.55
-var _last_attack := ""
 
 enum State { PATROL, CHASE, POUNCE_WINDUP, POUNCE_AIR, MELEE_WINDUP, MELEE, RECOVER, HURT, DEAD }
 var state: State = State.PATROL
@@ -67,13 +65,12 @@ const _ANIM_SEQUENCES := {
 	"run": [1],
 	"windup": [2],
 	"pounce": [3],
-	"hurt": [5],
-	"dead": [5],
+	"hurt": [4],
+	"dead": [4],
 }
 
 func _ready() -> void:
 	_apply_stage_scaling()
-	_spawn_x = global_position.x
 	add_to_group("enemy")
 	_ensure_placeholder_visuals()
 	_apply_generated_sprite_sheet()
@@ -107,10 +104,10 @@ func _apply_generated_sprite_sheet() -> void:
 	if texture == null:
 		return
 	sprite.texture = texture
-	sprite.hframes = 6
+	sprite.hframes = 5
 	sprite.vframes = 1
-	sprite.position = Vector2(0.0, -8.0)
-	sprite.scale = Vector2(0.34, 0.34)
+	sprite.scale = Vector2.ONE * 0.38
+	_ANIMATION_TIMELINE.align_soles(sprite, $CollisionShape2D, 140.0)
 
 func _change_state(new_state: State) -> void:
 	state = new_state
@@ -148,7 +145,6 @@ func _physics_process(delta: float) -> void:
 				velocity.y = pounce_height
 				pounce_area.monitoring = true
 				_attack_hit_done = false
-				_last_attack = "pounce"
 				_change_state(State.POUNCE_AIR)
 		State.POUNCE_AIR:
 			if _state_timer >= pounce_active:
@@ -165,7 +161,6 @@ func _physics_process(delta: float) -> void:
 					_telegraph.hide_warning()
 				attack_area.monitoring = true
 				_attack_hit_done = false
-				_last_attack = "melee"
 				_change_state(State.MELEE)
 		State.MELEE:
 			velocity.x = 0.0
@@ -198,10 +193,8 @@ func _physics_process(delta: float) -> void:
 		_set_facing(velocity.x)
 
 func _do_patrol() -> void:
+	_patrol_dir = _COMBAT_RULES.patrol_direction(self, _patrol_dir, patrol_range)
 	velocity.x = move_speed * _patrol_dir
-	var dist_from_spawn: float = global_position.x - _spawn_x
-	if dist_from_spawn > patrol_range or dist_from_spawn < -patrol_range or is_on_wall():
-		_patrol_dir *= -1
 	if is_instance_valid(_player) and global_position.distance_to(_player.global_position) <= detect_range \
 			and _COMBAT_RULES.can_chase(self, _player, patrol_range):
 		_change_state(State.CHASE)
@@ -264,10 +257,9 @@ func _update_visual(delta: float) -> void:
 		State.MELEE_WINDUP:
 			_ANIMATION_TIMELINE.apply(sprite, [0, 2], _state_timer, melee_windup)
 		State.MELEE:
-			_ANIMATION_TIMELINE.apply(sprite, [2, 4], _state_timer, melee_active)
+			_ANIMATION_TIMELINE.apply(sprite, [2, 3], _state_timer, melee_active)
 		State.RECOVER:
-			var recover_start := 3 if _last_attack == "pounce" else 4
-			_ANIMATION_TIMELINE.apply(sprite, [recover_start, 1, 0], _state_timer, _recovery_duration)
+			_ANIMATION_TIMELINE.apply(sprite, [3, 1, 0], _state_timer, _recovery_duration)
 		State.HURT:
 			_play_anim("hurt", delta)
 		State.DEAD:

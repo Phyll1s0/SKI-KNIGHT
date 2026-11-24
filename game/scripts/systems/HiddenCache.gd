@@ -1,4 +1,4 @@
-extends Area2D
+extends "res://scripts/systems/InteractionTarget.gd"
 
 const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHelper.gd")
 const _TRAIL_CACHE_IDS: Array[String] = [
@@ -21,7 +21,6 @@ const _TRAIL_COMPLETE_GOLD := 180
 @export var prompt_action_text: String = "打开补给"
 @export var interaction_radius: float = 130.0
 
-@onready var prompt_label: Label = $PromptLabel
 @onready var visual_root: Node2D = $VisualRoot
 @onready var lid: Polygon2D = $VisualRoot/Lid
 @onready var glow: Polygon2D = $VisualRoot/Glow
@@ -40,7 +39,6 @@ func _ready() -> void:
 	set_collision_mask_value(2, true)
 	_resolved_cache_id = _resolve_cache_id()
 	_opened = GameManager.has_story_flag(_resolved_cache_id)
-	prompt_label.visible = false
 	prompt_label.size = Vector2(180.0, 30.0)
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_INTERACTION_VISUALS.expand_collision_shape(self, interaction_radius, Vector2(180.0, 120.0))
@@ -60,8 +58,12 @@ func _process(delta: float) -> void:
 	_beacon_time += delta
 	_INTERACTION_VISUALS.animate_beacon(self, "CacheBeacon", _beacon_time)
 	_refresh_player_presence()
-	if _player_nearby and Input.is_action_just_pressed("interact"):
-		_open_cache()
+
+func can_focus() -> bool:
+	return _player_nearby and not _opened
+
+func use_focused() -> void:
+	_open_cache()
 
 func _open_cache() -> void:
 	if _opened:
@@ -69,7 +71,6 @@ func _open_cache() -> void:
 	_opened = true
 	GameManager.set_story_flag(_resolved_cache_id, true)
 	GameManager.add_gold(max(gold_reward, 1))
-	prompt_label.visible = false
 	_apply_open_visuals()
 	NotificationManager.show_item_acquired(cache_title, _make_reward_description())
 	_check_trail_completion()
@@ -149,4 +150,3 @@ func _get_player() -> Node2D:
 
 func _set_player_nearby(is_nearby: bool) -> void:
 	_player_nearby = is_nearby
-	prompt_label.visible = _player_nearby and not _opened

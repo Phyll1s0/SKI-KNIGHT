@@ -10,7 +10,6 @@ const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeli
 const _GENERATED_SHEET_PATH := "res://assets/generated/animation/frozen_guard_timeline_12x320.png"
 const _GENERATED_FRAME_COUNT := 12
 const _GENERATED_SPRITE_SCALE := Vector2(0.52, 0.52)
-const _GENERATED_SPRITE_OFFSET := Vector2(0.0, -16.0)
 
 signal defeated
 
@@ -112,8 +111,8 @@ func _apply_generated_sprite_sheet() -> void:
 	sprite.hframes = _GENERATED_FRAME_COUNT
 	sprite.vframes = 1
 	sprite.frame = 0
-	sprite.position = _GENERATED_SPRITE_OFFSET
 	sprite.scale = _GENERATED_SPRITE_SCALE
+	_ANIMATION_TIMELINE.align_soles(sprite, $CollisionShape2D, 217.0)
 	if shield_sprite != null:
 		shield_sprite.visible = false
 	_using_generated_sheet = true

@@ -33,7 +33,6 @@ const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeli
 @export var swipe_recovery: float = 0.55
 
 var hp: int = max_hp
-var _spawn_x: float = 0.0
 var _patrol_dir: int = 1
 var _charge_timer: float = 1.6
 var _state_timer: float = 0.0
@@ -63,7 +62,6 @@ const FRAME_DEAD := 11
 
 func _ready() -> void:
 	_apply_stage_scaling()
-	_spawn_x = global_position.x
 	add_to_group("enemy")
 	_ensure_placeholder_visuals()
 	_apply_generated_sprite_sheet()
@@ -99,8 +97,8 @@ func _apply_generated_sprite_sheet() -> void:
 	sprite.texture = texture
 	sprite.hframes = 12
 	sprite.vframes = 1
-	sprite.position = Vector2(0.0, -14.0)
 	sprite.scale = Vector2(0.46, 0.46)
+	_ANIMATION_TIMELINE.align_soles(sprite, $CollisionShape2D, 217.0)
 
 func _change_state(new_state: State) -> void:
 	state = new_state
@@ -185,10 +183,8 @@ func _physics_process(delta: float) -> void:
 		_set_facing(velocity.x)
 
 func _do_patrol() -> void:
+	_patrol_dir = _COMBAT_RULES.patrol_direction(self, _patrol_dir, patrol_range)
 	velocity.x = move_speed * _patrol_dir
-	var dist_from_spawn: float = global_position.x - _spawn_x
-	if dist_from_spawn > patrol_range or dist_from_spawn < -patrol_range or is_on_wall():
-		_patrol_dir *= -1
 	if is_instance_valid(_player) and global_position.distance_to(_player.global_position) <= detect_range \
 			and _COMBAT_RULES.can_chase(self, _player, patrol_range):
 		_change_state(State.CHASE)

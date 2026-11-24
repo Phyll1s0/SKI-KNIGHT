@@ -1,4 +1,4 @@
-extends Area2D
+extends "res://scripts/systems/InteractionTarget.gd"
 
 const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHelper.gd")
 
@@ -11,7 +11,6 @@ const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHe
 @export var quote_duration: float = 5.0
 @export var accent_color: Color = Color(0.62, 0.86, 1.0, 1.0)
 
-@onready var prompt_label: Label = $PromptLabel
 @onready var name_label: Label = $NameLabel
 @onready var body_visual: Polygon2D = $VisualRoot/Body
 @onready var scarf_visual: Polygon2D = $VisualRoot/Scarf
@@ -39,19 +38,19 @@ func _process(delta: float) -> void:
 	_beacon_time += delta
 	_INTERACTION_VISUALS.animate_beacon(self, "NpcBeacon", _beacon_time)
 	_refresh_player_presence()
-	if _showing_quote or not _player_nearby:
-		return
-	if Input.is_action_just_pressed("interact"):
-		_show_dialogue()
+
+func can_focus() -> bool:
+	return _player_nearby and not _showing_quote
+
+func use_focused() -> void:
+	_show_dialogue()
 
 func _show_dialogue() -> void:
 	if _showing_quote:
 		return
 	_showing_quote = true
-	prompt_label.visible = false
 	await SceneManager.show_story_quote("%s\n%s" % [display_name, get_resolved_dialogue()], quote_duration)
 	_showing_quote = false
-	prompt_label.visible = _player_nearby
 
 func get_resolved_dialogue() -> String:
 	if not response_flag.is_empty() \
@@ -97,4 +96,3 @@ func _get_player() -> Node2D:
 
 func _set_player_nearby(is_nearby: bool) -> void:
 	_player_nearby = is_nearby
-	prompt_label.visible = _player_nearby and not _showing_quote

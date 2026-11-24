@@ -4,6 +4,23 @@ const SAFE_NODE_RADIUS := 170.0
 
 static func register_spawn(enemy: Node2D) -> void:
 	enemy.set_meta("combat_spawn_position", enemy.global_position)
+	if enemy.has_meta("combat_spawn_room_id"):
+		enemy.remove_meta("combat_spawn_room_id")
+
+static func patrol_direction(body: CharacterBody2D, direction: int, radius: float) -> int:
+	var home: Vector2 = body.get_meta("combat_spawn_position", body.global_position)
+	if (body.global_position.x - home.x) * direction > radius:
+		direction = -direction
+	if body.is_on_wall() and body.get_wall_normal().x * direction < -0.1:
+		direction = -direction
+	if body.is_on_floor():
+		var col := body.get_node("CollisionShape2D") as CollisionShape2D
+		var bounds := col.shape.get_rect()
+		var foot := col.to_global(Vector2(direction * (bounds.size.x * 0.5 + 7.0), bounds.end.y))
+		var query := PhysicsRayQueryParameters2D.create(foot + Vector2.UP * 20, foot + Vector2.DOWN * 30, 1, [body.get_rid()])
+		if body.get_world_2d().direct_space_state.intersect_ray(query).is_empty():
+			direction = -direction
+	return direction
 
 static func can_chase(enemy: Node2D, player: Node2D, patrol_range: float) -> bool:
 	if not is_instance_valid(enemy) or not is_instance_valid(player):

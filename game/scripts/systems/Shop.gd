@@ -1,4 +1,4 @@
-extends Area2D
+extends "res://scripts/systems/InteractionTarget.gd"
 # Shop — 商人/铁匠 NPC
 # 玩家进入范围后显示 [F] 提示，按 F 开/关购买面板
 
@@ -17,7 +17,6 @@ const GOGGLES_UPGRADE_COST := 50
 const ICE_PULSE_OATH_COST := 60
 const ICE_PULSE_OATH_FLAG := "oath_ice_pulse_purchased"
 
-@onready var prompt_label: Label  = $PromptLabel
 @onready var shop_panel: Panel    = $ShopCanvas/ShopPanel
 @onready var gold_label: Label    = $ShopCanvas/ShopPanel/VBox/GoldRow/GoldAmount
 @onready var title_label: Label   = $ShopCanvas/ShopPanel/VBox/Title
@@ -48,7 +47,6 @@ func _ready() -> void:
 		body_entered.connect(_on_body_entered)
 	if not body_exited.is_connected(_on_body_exited):
 		body_exited.connect(_on_body_exited)
-	prompt_label.visible = false
 	shop_panel.visible   = false
 	prompt_label.position = Vector2(-76.0, -94.0)
 	prompt_label.size = Vector2(152.0, 28.0)
@@ -66,16 +64,19 @@ func _process(delta: float) -> void:
 	_beacon_time += delta
 	_INTERACTION_VISUALS.animate_beacon(self, "ShopBeacon", _beacon_time)
 	_refresh_player_presence()
-	# 用 Input 轮询，绕过 CanvasLayer GUI 对事件的拦截
-	if Input.is_action_just_pressed("interact") and _player_nearby:
-		_toggle_shop()
-	elif Input.is_action_just_pressed("ui_cancel") and _open:
-		_toggle_shop()
+
+func can_focus() -> bool:
+	return _player_nearby and not _open
+
+func has_open_panel() -> bool:
+	return _open
+
+func use_focused() -> void:
+	_toggle_shop()
 
 func _toggle_shop() -> void:
 	_open = not _open
 	shop_panel.visible = _open
-	prompt_label.visible = _player_nearby and not _open
 	if _open:
 		_refresh_ui()
 
@@ -301,10 +302,8 @@ func _get_player() -> Node2D:
 
 func _set_player_nearby(is_nearby: bool) -> void:
 	if _player_nearby == is_nearby:
-		prompt_label.visible = _player_nearby and not _open
 		return
 	_player_nearby = is_nearby
-	prompt_label.visible = _player_nearby and not _open
 	if _player_nearby:
 		return
 	_open = false

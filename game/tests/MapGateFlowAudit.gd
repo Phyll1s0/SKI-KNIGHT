@@ -3,7 +3,7 @@ extends Node2D
 const TEST_MAP_SCENE := preload("res://scenes/maps/TestMap.tscn")
 const SKILL_GATE_SCENE := preload("res://scenes/systems/SkillGate.tscn")
 const VIEWPORT_SIZE := Vector2(1280.0, 720.0)
-const ENTRY_WORLD_RECT := Rect2(0.0, -180.0, 5360.0, 1340.0)
+const ENTRY_WORLD_RECT := Rect2(0.0, -180.0, 8040.0, 1340.0)
 const MAIN_ROOM_ORDER: Array[String] = [
 	"training_yard",
 	"training_ridge",
@@ -13,6 +13,8 @@ const MAIN_ROOM_ORDER: Array[String] = [
 	"bell_hill",
 	"lift_gorge",
 	"glacier_pass",
+	"post_cutting",
+	"east_post",
 ]
 
 var _failures: Array[String] = []
@@ -58,7 +60,7 @@ func _test_entry_rooms_and_speed_sampling() -> void:
 		map.free()
 		return
 	var rooms := room_root.get_children()
-	_expect(rooms.size() == 9, "TestMap contains nine named rooms")
+	_expect(rooms.size() == 12, "TestMap contains twelve named rooms")
 	var ids: Dictionary = {}
 	for room in rooms:
 		var data: Dictionary = room.get_room_data()
@@ -72,14 +74,16 @@ func _test_entry_rooms_and_speed_sampling() -> void:
 		for exit_data in data.get("exits", []):
 			var exit_position: Vector2 = exit_data.get("position", Vector2.INF)
 			_expect(_smallest_room_at(rooms, exit_position) != null, "%s exit %s lies in a declared room" % [room_id, String(exit_data.get("id", ""))])
-	_expect(ids.size() == 9, "all TestMap room ids are unique")
+	_expect(ids.size() == rooms.size(), "all TestMap room ids are unique")
+	_expect(_smallest_room_at(rooms, Vector2(6750, 308)).room_id == "mail_viaduct", "bridge is discovered independently of the snow cutting")
+	_expect(_smallest_room_at(rooms, Vector2(6750, 830)).room_id == "post_cutting", "passing under the mailbag does not reveal its room")
 	for required_id in MAIN_ROOM_ORDER:
 		_expect(ids.has(required_id), "%s exists on the entry main route" % required_id)
 
 	for speed in [580.0, 700.0, 850.0]:
 		var visited: Array[String] = []
 		var x := 1.0
-		while x < 5359.0:
+		while x < ENTRY_WORLD_RECT.end.x - 1.0:
 			var room = _smallest_room_at(rooms, Vector2(x, 680.0))
 			_expect(room != null, "the %.0fpx/s route has no room gap at x=%.1f" % [speed, x])
 			if room == null:
@@ -113,7 +117,7 @@ func _test_title_placement_contract() -> void:
 	var source := FileAccess.get_file_as_string("res://scripts/systems/BaseMap.gd")
 	_expect(source.contains("title.position = Vector2(32.0, 242.0)"), "room title starts below the left HUD")
 	_expect(source.contains("subtitle.position = Vector2(34.0, 278.0)"), "room landmark subtitle starts below the title")
-	_expect(source.contains("tween.tween_interval(1.55)"), "room title remains readable without blocking play")
+	_expect(source.contains("_room_title_tween.kill()"), "a fading title cannot remove a newly discovered room title")
 
 
 func _test_skill_gate_preview_and_safety() -> void:

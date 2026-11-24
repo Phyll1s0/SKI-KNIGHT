@@ -2,6 +2,7 @@ extends RefCounted
 
 const _HIGHLIGHT_SUFFIX := "EdgeHighlight"
 const _PANEL_FEATHER := preload("res://scripts/effects/TerrainPanelFeather.gdshader")
+const _SNOW_STRATA := preload("res://scripts/effects/SnowStrata.gdshader")
 const _BLIZZARD_STREAK_TEXTURE := preload("res://assets/generated/effects/blizzard_streak_effect.png")
 
 static func ensure_canvas_backdrop(root: Node, sky_color: Color, fog_color: Color) -> void:
@@ -252,6 +253,9 @@ static func add_snow_texture_to_collision_terrain(root: Node, texture_path: Stri
 	var texture := _load_png_texture(texture_path)
 	if texture == null:
 		return
+	var snow_material := ShaderMaterial.new()
+	snow_material.shader = _SNOW_STRATA
+	snow_material.set_shader_parameter("tile_size", texture.get_size() * texture_scale)
 	for node in root.find_children("*", "Polygon2D", true, false):
 		var polygon := node as Polygon2D
 		if polygon == null or not _is_collision_terrain_polygon(polygon):
@@ -259,9 +263,7 @@ static func add_snow_texture_to_collision_terrain(root: Node, texture_path: Stri
 		var parent := polygon.get_parent()
 		var profile := _get_terrain_snow_profile(String(parent.name), String(polygon.name), Color(0.86, 0.96, 1.0, 0.97), 0.35, 26.0)
 		polygon.texture = texture
-		polygon.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-		polygon.texture_scale = texture_scale * float(profile["texture_scale_mult"])
-		polygon.texture_offset = -polygon.global_position * float(profile["texture_offset_strength"]) + Vector2(float(profile["texture_offset_x"]), float(profile["texture_offset_y"]))
+		polygon.material = snow_material
 		polygon.color = polygon.color.lightened(color_lift * float(profile["light_mult"]))
 
 static func apply_snow_covered_collision_terrain(root: Node, texture_path: String, texture_scale: Vector2 = Vector2(0.42, 0.42), color_lift: float = 0.07, snow_tint: Color = Color(0.86, 0.96, 1.0, 0.97), snow_amount: float = 0.42, cap_thickness: float = 26.0) -> void:
@@ -888,8 +890,6 @@ static func _get_terrain_snow_profile(body_name: String, polygon_name: String, t
 	var crack_color := Color(0.24, 0.56, 0.86, 0.34)
 	var cap_thickness := thickness
 	var lip_width := 2.0
-	var texture_scale_mult := 1.0
-	var texture_offset_strength := 0.16
 	var light_mult := 1.0
 
 	if terrain_type == "rock":
@@ -902,7 +902,6 @@ static func _get_terrain_snow_profile(body_name: String, polygon_name: String, t
 		crack_color = Color(0.16, 0.34, 0.56, 0.36)
 		cap_thickness = thickness * 0.34
 		lip_width = 1.4
-		texture_scale_mult = 0.82
 		light_mult = 0.30
 	elif terrain_type == "cave":
 		base_tint = Color(0.22 + cool_shift, 0.48 + cool_shift, 0.72, 0.96)
@@ -914,8 +913,6 @@ static func _get_terrain_snow_profile(body_name: String, polygon_name: String, t
 		crack_color = Color(0.10, 0.38, 0.68, 0.42)
 		cap_thickness = thickness * 0.46
 		lip_width = 1.5
-		texture_scale_mult = 0.74
-		texture_offset_strength = 0.11
 		light_mult = 0.44
 	elif terrain_type == "ice":
 		base_tint = Color(0.45 + cool_shift, 0.78, 1.0, 0.94)
@@ -927,8 +924,6 @@ static func _get_terrain_snow_profile(body_name: String, polygon_name: String, t
 		crack_color = Color(0.16, 0.48, 0.86, 0.42)
 		cap_thickness = thickness * 0.55
 		lip_width = 1.7
-		texture_scale_mult = 0.66
-		texture_offset_strength = 0.13
 		light_mult = 0.62
 	elif terrain_type == "wind":
 		base_tint = Color(0.68 + cool_shift, 0.82 + cool_shift, 0.97, 0.96).lerp(target_color, 0.24)
@@ -939,8 +934,6 @@ static func _get_terrain_snow_profile(body_name: String, polygon_name: String, t
 		crack_color = Color(0.20, 0.44, 0.72, 0.28)
 		cap_thickness = thickness * 0.72
 		lip_width = 1.8
-		texture_scale_mult = 0.80
-		texture_offset_strength = 0.18
 		light_mult = 0.78
 
 	cap_color = _shift_snow_color(cap_color, variation)
@@ -957,10 +950,6 @@ static func _get_terrain_snow_profile(body_name: String, polygon_name: String, t
 		"crack_color": crack_color,
 		"cap_thickness": maxf(cap_thickness, 6.0),
 		"lip_width": lip_width,
-		"texture_scale_mult": texture_scale_mult,
-		"texture_offset_strength": texture_offset_strength,
-		"texture_offset_x": (variation - 0.5) * 34.0,
-		"texture_offset_y": (0.5 - variation) * 26.0,
 		"light_mult": light_mult,
 	}
 

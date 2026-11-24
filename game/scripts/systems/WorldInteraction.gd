@@ -1,4 +1,4 @@
-extends Area2D
+extends "res://scripts/systems/InteractionTarget.gd"
 class_name WorldInteraction
 
 signal completed(interaction_id: String)
@@ -14,7 +14,6 @@ const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHe
 @export_range(0.0, 1.0, 0.01) var heal_ratio: float = 0.0
 @export_range(80.0, 180.0, 5.0) var interaction_radius: float = 125.0
 
-@onready var prompt_label: Label = $PromptLabel
 
 var _resolved_id := ""
 var _is_complete := false
@@ -50,8 +49,12 @@ func _process(delta: float) -> void:
 	_beacon_time += delta
 	_INTERACTION_VISUALS.animate_beacon(self, "InteractionBeacon", _beacon_time)
 	_refresh_player_presence()
-	if _player_nearby != null and Input.is_action_just_pressed("interact"):
-		interact()
+
+func can_focus() -> bool:
+	return _player_nearby != null and not _is_complete
+
+func use_focused() -> void:
+	interact()
 
 
 func interact(persist_progress: bool = true, show_notification: bool = true) -> bool:
@@ -205,7 +208,6 @@ func _apply_completion_visual() -> void:
 	var beacon := get_node_or_null("InteractionBeacon") as CanvasItem
 	if beacon != null:
 		beacon.visible = not _is_complete
-	prompt_label.visible = _player_nearby != null and not _is_complete
 
 
 func _refresh_prompt() -> void:
@@ -213,7 +215,6 @@ func _refresh_prompt() -> void:
 		KeybindManager.get_combined_display_text("interact"),
 		prompt_action_text,
 	]
-	prompt_label.visible = _player_nearby != null and not _is_complete
 
 
 func _on_body_entered(body: Node) -> void:

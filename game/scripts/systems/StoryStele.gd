@@ -1,4 +1,4 @@
-extends Area2D
+extends "res://scripts/systems/InteractionTarget.gd"
 
 const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHelper.gd")
 
@@ -10,7 +10,6 @@ const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHe
 @export var quote_duration: float = 5.0
 @export var interaction_radius: float = 155.0
 
-@onready var prompt_label: Label = $PromptLabel
 
 var _player_nearby: bool = false
 var _showing_quote: bool = false
@@ -23,7 +22,6 @@ func _ready() -> void:
 	_resolved_entry_id = _resolve_entry_id()
 	set_collision_mask_value(1, false)
 	set_collision_mask_value(2, true)
-	prompt_label.visible = false
 	prompt_label.size = Vector2(260.0, 32.0)
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_INTERACTION_VISUALS.expand_collision_shape(self, interaction_radius, Vector2(220.0, 172.0))
@@ -36,21 +34,17 @@ func _process(delta: float) -> void:
 	_beacon_time += delta
 	_INTERACTION_VISUALS.animate_beacon(self, "SteleBeacon", _beacon_time)
 	_refresh_player_presence()
-	if _showing_quote:
-		return
-	if not _player_nearby:
-		return
-	if not Input.is_action_just_pressed("interact"):
-		return
+
+func can_focus() -> bool:
+	return _player_nearby and not _showing_quote and not message_text.strip_edges().is_empty()
+
+func use_focused() -> void:
 	if message_text.strip_edges().is_empty():
 		return
 	mark_read()
 	_showing_quote = true
-	prompt_label.visible = false
 	await SceneManager.show_story_quote(message_text, quote_duration)
 	_showing_quote = false
-	if _player_nearby:
-		prompt_label.visible = true
 
 func mark_read(persist_progress: bool = true) -> bool:
 	return StoryLogManager.record_entry(
@@ -113,4 +107,3 @@ func _get_player() -> Node2D:
 
 func _set_player_nearby(is_nearby: bool) -> void:
 	_player_nearby = is_nearby
-	prompt_label.visible = _player_nearby and not _showing_quote

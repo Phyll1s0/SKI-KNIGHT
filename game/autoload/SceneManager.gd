@@ -102,6 +102,9 @@ func redirect_to(scene_path: String, spawn_point: String) -> void:
 func get_spawn_point_name() -> String:
 	return _spawn_point_name
 
+func is_world_input_blocked() -> bool:
+	return _is_transitioning or _is_showing_story_quote
+
 func is_transitioning() -> bool:
 	return _is_transitioning
 

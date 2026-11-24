@@ -1,4 +1,4 @@
-extends Area2D
+extends "res://scripts/systems/InteractionTarget.gd"
 class_name RoomShortcut
 
 const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHelper.gd")
@@ -16,7 +16,6 @@ var _player_nearby: CharacterBody2D = null
 var _beacon_time: float = 0.0
 var _travel_cooldown: float = 0.0
 
-@onready var prompt_label: Label = $PromptLabel
 @onready var seal_visual: Node2D = $SealVisual
 
 func _ready() -> void:
@@ -35,8 +34,12 @@ func _process(delta: float) -> void:
 	_travel_cooldown = maxf(_travel_cooldown - delta, 0.0)
 	_beacon_time += delta
 	_INTERACTION_VISUALS.animate_beacon(self, "ShortcutBeacon", _beacon_time)
-	if _player_nearby != null and Input.is_action_just_pressed("interact"):
-		_interact()
+
+func can_focus() -> bool:
+	return _player_nearby != null and _travel_cooldown <= 0.0
+
+func use_focused() -> void:
+	_interact()
 
 func _interact() -> void:
 	if _player_nearby == null or _travel_cooldown > 0.0:
@@ -94,7 +97,6 @@ func _refresh_prompt() -> void:
 		return
 	var action_name := "穿行" if _is_unlocked() else ("破开封门" if can_unlock_here else "检查封门")
 	prompt_label.text = "[%s] %s" % [KeybindManager.get_combined_display_text("interact"), action_name]
-	prompt_label.visible = _player_nearby != null
 
 func _on_body_entered(body: Node) -> void:
 	if body.is_in_group("player"):

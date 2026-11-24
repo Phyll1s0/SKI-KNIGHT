@@ -7,6 +7,7 @@ extends AnimatableBody2D
 @export var speed: float = 110.0       # 像素 / 秒
 @export var wait_time: float = 1.6     # 到达端点后停留秒数
 @export var activation_flag: String = ""
+@export var pass_from_below := false
 
 var _start: Vector2
 var _end: Vector2
@@ -15,6 +16,7 @@ var _wait: float = 0.0
 var _active := true
 
 func _ready() -> void:
+	$Col.one_way_collision = pass_from_below
 	_start = global_position
 	_end   = global_position + travel_offset
 	_active = activation_flag.is_empty() or GameManager.has_story_flag(activation_flag)

@@ -1,4 +1,4 @@
-extends Area2D
+extends "res://scripts/systems/InteractionTarget.gd"
 
 const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHelper.gd")
 
@@ -8,7 +8,6 @@ const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHe
 @export var cooldown_seconds: float = 20.0
 @export var show_notification: bool = true
 
-@onready var prompt_label: Label = $PromptLabel
 @onready var status_label: Label = $StatusLabel
 @onready var glow: Polygon2D = $VisualRoot/Glow
 @onready var crystal: Polygon2D = $VisualRoot/Crystal
@@ -26,7 +25,6 @@ func _ready() -> void:
 	set_collision_mask_value(2, true)
 	_INTERACTION_VISUALS.expand_collision_shape(self, interaction_radius, Vector2(190.0, 120.0))
 	_INTERACTION_VISUALS.ensure_beacon(self, "SupplyBeacon", Color(0.48, 1.0, 0.82, 0.82), 30.0, -48.0, 18)
-	prompt_label.visible = false
 	status_label.visible = false
 	prompt_label.size = Vector2(210.0, 32.0)
 	status_label.size = Vector2(210.0, 30.0)
@@ -48,8 +46,15 @@ func _process(delta: float) -> void:
 	_animate_visuals()
 	_refresh_player_presence()
 	_refresh_prompt()
-	if _player_nearby and Input.is_action_just_pressed("interact"):
-		_try_use_supply()
+
+func can_focus() -> bool:
+	return _player_nearby
+
+func focus_penalty() -> float:
+	return 200.0 if _cooldown_timer > 0.0 or GameManager.player_hp >= GameManager.player_max_hp else 0.0
+
+func use_focused() -> void:
+	_try_use_supply()
 
 func _try_use_supply() -> void:
 	if _cooldown_timer > 0.0:
@@ -113,7 +118,6 @@ func _refresh_prompt() -> void:
 			KeybindManager.get_combined_display_text("interact"),
 			prompt_action_text,
 		]
-	prompt_label.visible = _player_nearby
 
 func _on_body_entered(body: Node) -> void:
 	if body.is_in_group("player"):
@@ -138,5 +142,3 @@ func _get_player() -> Node2D:
 
 func _set_player_nearby(is_nearby: bool) -> void:
 	_player_nearby = is_nearby
-	if prompt_label != null:
-		prompt_label.visible = _player_nearby

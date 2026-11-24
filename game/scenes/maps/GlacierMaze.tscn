@@ -11,6 +11,7 @@
 [ext_resource type="PackedScene" path="res://scenes/enemies/IceLynx.tscn" id="11"]
 [ext_resource type="PackedScene" path="res://scenes/systems/Shop.tscn" id="12"]
 [ext_resource type="PackedScene" path="res://scenes/systems/CableCar.tscn" id="13"]
+[ext_resource type="Script" path="res://scripts/systems/SnowCrossing.gd" id="crossing"]
 [ext_resource type="PackedScene" path="res://scenes/systems/StoryStele.tscn" id="14"]
 [ext_resource type="PackedScene" path="res://scenes/systems/BreakableIcePlatform.tscn" id="15"]
 [ext_resource type="PackedScene" path="res://scenes/systems/PaperNote.tscn" id="16"]
@@ -199,6 +200,21 @@ travel_offset = Vector2(0, -480)
 speed = 118.0
 wait_time = 1.0
 
+[node name="CampRelayLift" parent="." instance=ExtResource("13")]
+position = Vector2(570, 900)
+scale = Vector2(0.30, 1)
+travel_offset = Vector2(0, -367)
+speed = 105.0
+wait_time = 1.5
+pass_from_below = true
+activation_flag = "glacier_melt_beacon_lit"
+
+[node name="RelayGuide" type="Line2D" parent="."]
+z_index = -4
+points = PackedVector2Array(570, 849, 570, 496, 635, 496)
+width = 4.0
+default_color = Color(0.41, 0.49, 0.54, 1)
+
 [node name="RightClimbSlopeUpper" type="StaticBody2D" parent="."]
 position = Vector2(3030, 180)
 physics_material_override = SubResource("PhysMat_upper")
@@ -324,6 +340,13 @@ color = Color(0.45, 0.58, 0.80, 1.0)
 position = Vector2(2200, 280)
 [node name="Col" type="CollisionShape2D" parent="UpperCorridorExt"]
 shape = SubResource("Sh_plat_xl")
+
+[node name="PatrolFootbridge" type="StaticBody2D" parent="."]
+position = Vector2(1900, 270)
+z_index = -1
+script = ExtResource("crossing")
+profile = PackedVector2Array(0, 0, 44, 6, 85, 9, 126, 6, 170, 0)
+rope_rail = true
 
 [node name="Visual" type="Polygon2D" parent="UpperCorridorExt"]
 polygon = PackedVector2Array(-130.0, -10.0, 130.0, -10.0, 130.0, 10.0, -130.0, 10.0)

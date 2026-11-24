@@ -691,9 +691,9 @@ func _ensure_wind_status_ui() -> void:
 	_wind_status_label.anchor_left = 1.0
 	_wind_status_label.anchor_right = 1.0
 	_wind_status_label.offset_left = -250.0
-	_wind_status_label.offset_top = 156.0
+	_wind_status_label.offset_top = 202.0
 	_wind_status_label.offset_right = -18.0
-	_wind_status_label.offset_bottom = 184.0
+	_wind_status_label.offset_bottom = 230.0
 	_wind_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_wind_status_label.add_theme_font_size_override("font_size", 15)
 	_wind_status_label.add_theme_constant_override("outline_size", 4)

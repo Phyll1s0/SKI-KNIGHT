@@ -63,11 +63,15 @@ func _ready() -> void:
 	GameManager.gold_changed.connect(_on_gold_changed)
 	GameManager.evolved.connect(_on_evolved)
 	GameManager.story_flag_changed.connect(_on_story_flag_changed)
+	GameManager.room_changed.connect(func(_path: String, _id: String, _title: String): _refresh_objective())
 	EquipmentManager.equipment_changed.connect(_on_equipment_changed)
 	SkillManager.skill_unlocked.connect(_on_skill_unlocked)
 	KeybindManager.bindings_changed.connect(_refresh_action_labels)
 
 	_setup_equipment_ui()
+	for label: Label in $MarginContainer.find_children("*", "Label", true, false):
+		label.add_theme_color_override("font_outline_color", Color(0.04, 0.08, 0.13, 0.90))
+		label.add_theme_constant_override("outline_size", 3)
 	_apply_static_icons()
 	_refresh_equipment_ui()
 	_refresh_action_labels()
@@ -135,6 +139,7 @@ func _load_optional_texture(path: String) -> Texture2D:
 	return null
 
 func _refresh_equipment_ui() -> void:
+	var has_equipment := false
 	for slot: int in _equipment_ui.keys():
 		var node_set: Dictionary = _equipment_ui[slot]
 		var panel: PanelContainer = node_set["panel"]
@@ -151,15 +156,19 @@ func _refresh_equipment_ui() -> void:
 		level_label.visible = level > 1
 		level_label.text = str(level)
 		var is_active := level > 0
+		panel.visible = is_active
+		has_equipment = has_equipment or is_active
 		panel.modulate = Color(1.0, 1.0, 1.0, 1.0) if is_active else Color(0.78, 0.84, 0.94, 0.74)
 		icon.modulate = Color(1.0, 1.0, 1.0, 1.0) if is_active else Color(0.86, 0.9, 0.98, 0.72)
 		fallback.modulate = Color(1.0, 1.0, 1.0, 1.0) if is_active else Color(0.8, 0.86, 0.96, 0.82)
 		var item_name: String = meta.get("name", "装备")
 		panel.tooltip_text = "%s Lv.%d" % [item_name, level] if is_active else "%s 未获得" % item_name
+	$MarginContainer/VBox/EquipmentRow.visible = has_equipment
 
 func _refresh_skill_ui(skill_timer: float) -> void:
 	skill_bar.value = clampf(1.0 - skill_timer / SKILL_COOLDOWN, 0.0, 1.0)
 	var unlocked := GameManager.has_ice_blade
+	$MarginContainer/VBox/SkillRow.visible = unlocked
 	skill_slot.modulate = Color(1.0, 1.0, 1.0, 1.0) if unlocked else Color(0.82, 0.88, 0.97, 0.76)
 	skill_icon.modulate = Color(1.0, 1.0, 1.0, 1.0) if unlocked else Color(0.9, 0.94, 1.0, 0.8)
 	skill_icon_fallback.modulate = Color(1.0, 1.0, 1.0, 1.0) if unlocked else Color(0.82, 0.88, 1.0, 0.82)
@@ -180,6 +189,7 @@ func _refresh_skills_display() -> void:
 	if SkillManager.has_skill(SkillManager.Skill.ICE_BLADE):
 		skills.append("冰刃")
 	
+	$MarginContainer/VBox/SkillsRow.visible = not skills.is_empty()
 	if skills.is_empty():
 		skills_label.text = "技能: 无"
 	else:
@@ -199,6 +209,7 @@ func _process(_delta: float) -> void:
 	_update_snowflow()
 
 func _find_player() -> void:
+	_refresh_objective()
 	var players := get_tree().get_nodes_in_group("player")
 	if players.size() > 0:
 		_player = players[0]
@@ -338,6 +349,14 @@ func _get_current_objective() -> String:
 		"IntroCabin":
 			return "出门往冰川营地去；师父的留言在桌上"
 		"TestMap":
+			if GameManager.current_room_id == "post_cutting":
+				if GameManager.has_story_flag("viaduct_last_mailbag") and not GameManager.has_story_flag("viaduct_mail_delivered"):
+					return "可在暖窗驿站休息交信，或沿邮沟向东进冰川"
+				return "沿暖窗走低道，或搭西侧升降台上运邮桥"
+			if GameManager.current_room_id == "mail_viaduct":
+				return "取回信号臂旁的邮袋，沿东引桥滑下山" if not GameManager.has_story_flag("viaduct_last_mailbag") else "邮袋已取回；沿东引桥前往冰川"
+			if GameManager.current_room_id in ["glacier_pass", "east_post"]:
+				return "沿旧邮路向东，进入冰川营地"
 			if GameManager.current_room_id in ["training_yard", "training_ridge"]:
 				return "沿雪窝向右；金色训练门可以绕过"
 			return "越过风铃庇护所，到山口找冰川营地"

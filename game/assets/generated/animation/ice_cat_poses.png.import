@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dolyr60unc38"
-path="res://.godot/imported/ice_turret_sheet_6x160.png-b74ed22d1a8ecf695ce6105c3552807b.ctex"
+uid="uid://dftdn2bdcvoxf"
+path="res://.godot/imported/ice_cat_poses.png-b88f67698e6b4e9242de0161dd43818a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/generated/animation/ice_turret_sheet_6x160.png"
-dest_files=["res://.godot/imported/ice_turret_sheet_6x160.png-b74ed22d1a8ecf695ce6105c3552807b.ctex"]
+source_file="res://assets/generated/animation/ice_cat_poses.png"
+dest_files=["res://.godot/imported/ice_cat_poses.png-b88f67698e6b4e9242de0161dd43818a.ctex"]
 
 [params]
 

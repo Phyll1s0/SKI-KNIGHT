@@ -1,7 +1,7 @@
 extends Node
 
 const MAP_EXPECTATIONS := [
-	{"scene": "res://scenes/maps/TestMap.tscn", "count": 2},
+	{"scene": "res://scenes/maps/TestMap.tscn", "count": 3},
 	{"scene": "res://scenes/maps/GlacierMaze.tscn", "count": 2},
 	{"scene": "res://scenes/maps/BlizzardHighlands.tscn", "count": 2},
 	{"scene": "res://scenes/maps/IceCave.tscn", "count": 4},

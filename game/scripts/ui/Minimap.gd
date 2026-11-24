@@ -13,9 +13,11 @@ const MARKER_GAP := 20.0
 const SCALE_MIN := 0.04
 const SCALE_MAX := 0.14
 const SCALE_STEP := 0.01
+const LOCAL_ZOOM := 0.06
+const LOCAL_WIDTH := 2350.0
 const _MARKER_LAYOUT := preload("res://scripts/ui/MapMarkerLayout.gd")
 
-var _minimap_scale: float = 0.06
+var _minimap_scale: float = LOCAL_ZOOM
 var _player: Node2D = null
 var _points: Array[Dictionary] = []
 var _enemies: Array[Node2D] = []
@@ -33,6 +35,7 @@ func _ready() -> void:
 	_minimap_icon_sheet = _load_optional_texture(MINIMAP_ICON_PATH)
 	_ui_font = SceneManager.get_ui_font()
 	draw_area.draw.connect(_on_draw)
+	draw_area.tooltip_text = _get_help_text()
 	KeybindManager.bindings_changed.connect(_on_bindings_changed)
 	GameManager.room_discovered.connect(_on_room_discovered)
 	GameManager.room_changed.connect(_on_room_changed)
@@ -52,6 +55,8 @@ func _load_optional_texture(path: String) -> Texture2D:
 	return null
 
 func _unhandled_input(event: InputEvent) -> void:
+	if InteractionFocus.has_open_panel() or get_tree().paused:
+		return
 	if full_map != null and full_map.is_open():
 		return
 	if event.is_action_pressed("open_map"):
@@ -140,10 +145,9 @@ func _on_draw() -> void:
 	else:
 		_draw_discovered_room_map(font)
 
-	if _area_name.length() > 0:
-		draw_area.draw_string(font, Vector2(6.0, MAP_HEIGHT - 15.0), _area_name, HORIZONTAL_ALIGNMENT_LEFT, MAP_WIDTH - 12.0, 9, Color(0.70, 0.90, 1.0, 0.92))
-
-	draw_area.draw_string(font, Vector2(6.0, MAP_HEIGHT - 4.0), _get_help_text(), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(0.55, 0.61, 0.66, 0.62))
+	draw_area.draw_rect(Rect2(0, MAP_HEIGHT - 26, MAP_WIDTH, 26), Color(0.065, 0.10, 0.15, 0.97))
+	if not _area_name.is_empty():
+		draw_area.draw_string(font, Vector2(10, MAP_HEIGHT - 7), _area_name, HORIZONTAL_ALIGNMENT_LEFT, MAP_WIDTH - 20, 14, Color(0.85, 0.94, 0.98))
 	draw_area.draw_rect(Rect2(Vector2.ZERO, Vector2(MAP_WIDTH, MAP_HEIGHT)), Color(0.5, 0.78, 1.0, 0.72), false, 1.5)
 
 func _draw_radar_map(font: Font) -> void:
@@ -213,8 +217,9 @@ func _draw_discovered_room_map(font: Font) -> void:
 		var outline := Color(0.66, 0.94, 1.0, 0.96) if is_current else Color(0.38, 0.68, 0.80, 0.82)
 		draw_area.draw_rect(draw_rect, fill)
 		draw_area.draw_rect(draw_rect, outline, false, 1.4 if is_current else 1.0)
-		_collect_room_challenge_marker(room, draw_rect, markers)
-		_draw_room_exits(room, transform, markers)
+		if content_rect.has_point(draw_rect.get_center()):
+			_collect_room_challenge_marker(room, draw_rect, markers)
+		_draw_room_exits(room, transform, markers, content_rect)
 
 	var current_room := _get_current_room_data()
 	for enemy: Node2D in _enemies:
@@ -261,17 +266,16 @@ func _get_room_map_transform() -> Dictionary:
 		return {}
 	var content_size := Vector2(MAP_WIDTH - 18.0, MAP_HEIGHT - 38.0)
 	var fit_scale := minf(content_size.x / map_bounds.size.x, content_size.y / map_bounds.size.y)
-	var zoom_t := inverse_lerp(SCALE_MIN, SCALE_MAX, _minimap_scale)
-	var zoom_multiplier := lerpf(0.88, 1.85, zoom_t)
-	var draw_scale := fit_scale * zoom_multiplier
+	var local_scale := maxf(fit_scale, content_size.x / LOCAL_WIDTH)
+	var draw_scale := lerpf(fit_scale, local_scale, inverse_lerp(SCALE_MIN, LOCAL_ZOOM, _minimap_scale)) if _minimap_scale <= LOCAL_ZOOM else local_scale * _minimap_scale / LOCAL_ZOOM
 	var content_center := Vector2(9.0, 8.0) + content_size * 0.5
-	var offset: Vector2
-	if zoom_multiplier <= 1.02:
-		offset = content_center - map_bounds.get_center() * draw_scale
-	else:
-		offset = content_center - _player.global_position * draw_scale
+	var half_view := content_size * 0.5 / draw_scale
+	var center := map_bounds.get_center()
+	for axis in range(2):
+		if map_bounds.size[axis] > 2.0 * half_view[axis]:
+			center[axis] = clampf(_player.global_position[axis], map_bounds.position[axis] + half_view[axis], map_bounds.end[axis] - half_view[axis])
 	return {
-		"offset": offset,
+		"offset": content_center - center * draw_scale,
 		"scale": draw_scale,
 	}
 
@@ -287,12 +291,14 @@ func _collect_room_challenge_marker(room: Dictionary, draw_rect: Rect2, markers:
 		"priority": 38, "color": Color(1.0, 0.78, 0.28, 0.94),
 	})
 
-func _draw_room_exits(room: Dictionary, transform: Dictionary, markers: Array[Dictionary]) -> void:
+func _draw_room_exits(room: Dictionary, transform: Dictionary, markers: Array[Dictionary], content_rect: Rect2) -> void:
 	for exit_data in room.get("exits", []):
 		if not exit_data is Dictionary:
 			continue
 		var world_position: Vector2 = exit_data.get("position", Vector2.ZERO)
 		var exit_pos := _world_to_room_map(world_position, transform)
+		if not content_rect.has_point(exit_pos):
+			continue
 		var direction := String(exit_data.get("direction", "right"))
 		var kind := String(exit_data.get("kind", "main"))
 		var target_room := String(exit_data.get("target_room", ""))
@@ -472,4 +478,5 @@ func _get_help_text() -> String:
 	]
 
 func _on_bindings_changed() -> void:
+	draw_area.tooltip_text = _get_help_text()
 	draw_area.queue_redraw()

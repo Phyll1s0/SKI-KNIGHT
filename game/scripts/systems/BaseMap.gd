@@ -6,13 +6,12 @@ const _EQUIPMENT_PICKUP_SCENE := preload("res://scenes/systems/EquipmentPickup.t
 const _ROOM_DEBUG_OVERLAY := preload("res://scripts/systems/RoomDebugOverlay.gd")
 const _MAP_ROOM_SCRIPT := preload("res://scripts/systems/MapRoom.gd")
 const _WORLD_INTERACTION_SCENE := preload("res://scenes/systems/WorldInteraction.tscn")
-const _TITLE_LAYER := 90
-const _TITLE_FADE_TIME := 0.25
+const _TITLE_LAYER := 11
 const _TITLE_TOTAL_TIME := 2.5
 const _ENEMY_TERRAIN_MASK := 1
 const _ENEMY_FLOOR_RAY_UP := 48.0
 const _ENEMY_FLOOR_RAY_DOWN := 520.0
-const _ENEMY_FLOOR_MARGIN := 3.0
+const _ENEMY_FLOOR_MARGIN := 0.45
 const _ENEMY_SAFE_X_STEP := 24.0
 const _ENEMY_SAFE_X_ATTEMPTS := 16
 const _ENEMY_UNSTUCK_STEP := 6.0
@@ -37,6 +36,7 @@ var _cold_timer: float = 0.0
 var _enemy_unstuck_timer: float = 0.0
 var _room_title_layer: CanvasLayer = null
 var _room_title_content: Control = null
+var _room_title_tween: Tween
 var _active_map_room_id: String = ""
 var _room_clear_check_timer := 0.0
 var _room_had_enemies: Dictionary = {}
@@ -372,6 +372,8 @@ func _place_enemy_safely(enemy: Node, desired_position: Vector2) -> void:
 	var placement := _find_enemy_safe_position(body, collision, desired_position, bottom_offset)
 	body.global_position = placement
 	_resolve_enemy_terrain_overlap(body, collision)
+	if body.has_meta("combat_spawn_position"):
+		preload("res://scripts/systems/EnemyCombatRules.gd").register_spawn(body)
 
 func _get_body_collision_shape(body: Node2D) -> CollisionShape2D:
 	for child in body.get_children():
@@ -391,32 +393,44 @@ func _get_collision_bottom_offset(collision: CollisionShape2D) -> float:
 
 func _find_enemy_safe_position(body: Node2D, collision: CollisionShape2D, desired_position: Vector2, bottom_offset: float) -> Vector2:
 	var fallback := desired_position
-	var direct_floor := _query_enemy_floor_position(desired_position, bottom_offset)
-	if direct_floor.has("position"):
-		fallback = direct_floor["position"]
+	var half_width := 0.0
+	if collision.shape is RectangleShape2D:
+		half_width = collision.shape.get_rect().size.x * absf(collision.scale.x) * 0.5
 	for x_offset in _get_enemy_safe_x_offsets():
 		var sample_position := desired_position + Vector2(x_offset, 0.0)
-		var floor_hit := _query_enemy_floor_position(sample_position, bottom_offset)
+		var floor_hit := _query_enemy_floor_position(sample_position, bottom_offset, half_width)
 		if not floor_hit.has("position"):
 			continue
 		var candidate: Vector2 = floor_hit["position"]
+		if is_zero_approx(x_offset):
+			fallback = candidate
 		body.global_position = candidate
 		if not _is_enemy_overlapping_terrain(body, collision):
 			return candidate
 	return fallback
 
-func _query_enemy_floor_position(desired_position: Vector2, bottom_offset: float) -> Dictionary:
+func _query_enemy_floor_position(desired_position: Vector2, bottom_offset: float, half_width: float) -> Dictionary:
 	var space := get_world_2d().direct_space_state
-	var from := desired_position + Vector2(0.0, -maxf(_ENEMY_FLOOR_RAY_UP, bottom_offset + 12.0))
+	var feet := desired_position + Vector2.DOWN * bottom_offset
 	var to := desired_position + Vector2(0.0, _ENEMY_FLOOR_RAY_DOWN)
-	var query := PhysicsRayQueryParameters2D.create(from, to, _ENEMY_TERRAIN_MASK)
-	query.collide_with_bodies = true
-	query.collide_with_areas = false
-	var hit := space.intersect_ray(query)
-	if not hit.has("position"):
-		return {}
-	var hit_position: Vector2 = hit["position"]
-	return { "position": Vector2(desired_position.x, hit_position.y - bottom_offset - _ENEMY_FLOOR_MARGIN) }
+	var nearest_distance := INF
+	var result := {}
+	# The tall recovery ray may see an overhead shelf before the intended floor.
+	for start in [feet - Vector2.DOWN * 6.0, desired_position - Vector2.DOWN * maxf(_ENEMY_FLOOR_RAY_UP, bottom_offset + 12.0)]:
+		var query := PhysicsRayQueryParameters2D.create(start, to, _ENEMY_TERRAIN_MASK)
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			continue
+		var normal: Vector2 = hit.normal
+		if normal.y > -0.65:
+			continue
+		var surface: Vector2 = hit.position
+		var distance := absf(surface.y - feet.y)
+		if distance < nearest_distance:
+			nearest_distance = distance
+			var corner_rise := half_width * absf(normal.x / normal.y)
+			result = {"position": Vector2(desired_position.x, surface.y - corner_rise - bottom_offset - _ENEMY_FLOOR_MARGIN)}
+	return result
 
 func _get_enemy_safe_x_offsets() -> Array[float]:
 	var offsets: Array[float] = [0.0]
@@ -551,46 +565,25 @@ func _on_scene_transition_finished() -> void:
 		_show_area_title()
 
 func _show_area_title() -> void:
-	var title_text: String = area_title.strip_edges()
-	if title_text.is_empty():
-		return
-	var total_duration: float = area_title_duration if area_title_duration > 0.0 else _TITLE_TOTAL_TIME
-	var hold_duration: float = max(total_duration - (_TITLE_FADE_TIME * 2.0), 0.0)
-	var layer: CanvasLayer = CanvasLayer.new()
-	layer.layer = _TITLE_LAYER
-	add_child(layer)
+	if not is_instance_valid(_room_title_layer) and not area_title.strip_edges().is_empty():
+		var duration := area_title_duration if area_title_duration > 0.0 else _TITLE_TOTAL_TIME
+		show_room_title(area_title, "", maxf(0.0, duration - 0.5))
 
-	var label: Label = Label.new()
-	label.anchor_right = 1.0
-	label.anchor_bottom = 1.0
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.text = title_text
-	label.add_theme_font_size_override("font_size", 42)
-	label.add_theme_color_override("font_color", Color(0.93, 0.97, 1.0, 1.0))
-	label.add_theme_color_override("font_shadow_color", Color(0.04, 0.08, 0.14, 0.95))
-	label.add_theme_constant_override("shadow_offset_x", 3)
-	label.add_theme_constant_override("shadow_offset_y", 3)
-	label.modulate.a = 0.0
-	layer.add_child(label)
-
-	var tween: Tween = create_tween()
-	tween.tween_property(label, "modulate:a", 1.0, _TITLE_FADE_TIME)
-	tween.tween_interval(hold_duration)
-	tween.tween_property(label, "modulate:a", 0.0, _TITLE_FADE_TIME)
-	tween.tween_callback(layer.queue_free)
-
-func show_room_title(title_text: String, landmark_text: String = "") -> void:
+func show_room_title(title_text: String, landmark_text: String = "", hold_time := 1.55) -> void:
 	if title_text.strip_edges().is_empty():
 		return
 	if is_instance_valid(_room_title_layer):
+		_room_title_layer.hide()
 		_room_title_layer.queue_free()
+	if _room_title_tween != null:
+		_room_title_tween.kill()
 	_room_title_layer = CanvasLayer.new()
 	_room_title_layer.name = "RoomTitleLayer"
 	_room_title_layer.layer = _TITLE_LAYER + 1
 	add_child(_room_title_layer)
 	_room_title_content = Control.new()
 	_room_title_content.name = "RoomTitleContent"
+	_room_title_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_room_title_layer.add_child(_room_title_content)
 
 	var title := Label.new()
@@ -608,7 +601,7 @@ func show_room_title(title_text: String, landmark_text: String = "") -> void:
 
 	var subtitle := Label.new()
 	subtitle.position = Vector2(34.0, 278.0)
-	subtitle.text = landmark_text
+	subtitle.text = " · ".join([area_title, landmark_text]) if not area_title.is_empty() else landmark_text
 	subtitle.visible = not landmark_text.strip_edges().is_empty()
 	subtitle.add_theme_font_size_override("font_size", 13)
 	subtitle.add_theme_color_override("font_color", Color(0.61, 0.81, 0.90, 0.92))
@@ -620,11 +613,11 @@ func show_room_title(title_text: String, landmark_text: String = "") -> void:
 	_room_title_content.add_child(subtitle)
 
 	_room_title_content.modulate.a = 0.0
-	var tween := create_tween()
-	tween.tween_property(_room_title_content, "modulate:a", 1.0, 0.18)
-	tween.tween_interval(1.55)
-	tween.tween_property(_room_title_content, "modulate:a", 0.0, 0.32)
-	tween.tween_callback(_clear_room_title_layer)
+	_room_title_tween = create_tween()
+	_room_title_tween.tween_property(_room_title_content, "modulate:a", 1.0, 0.18)
+	_room_title_tween.tween_interval(hold_time)
+	_room_title_tween.tween_property(_room_title_content, "modulate:a", 0.0, 0.32)
+	_room_title_tween.tween_callback(_clear_room_title_layer)
 
 func _clear_room_title_layer() -> void:
 	if is_instance_valid(_room_title_layer):

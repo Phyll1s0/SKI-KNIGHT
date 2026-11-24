@@ -216,7 +216,7 @@ func _test_ice_cat(player: MockPlayer) -> void:
 	cat._change_state(states.MELEE)
 	cat._state_timer = cat.melee_active * 0.9
 	cat._update_visual(0.0)
-	_expect(cat.sprite.frame == 4, "ice cat melee uses its dedicated strike frame")
+	_expect(cat.sprite.frame == 3, "ice cat melee reaches the extended forepaw, not the hurt pose")
 	cat._change_state(states.CHASE)
 
 	cat._locked_attack_dir = 1.0

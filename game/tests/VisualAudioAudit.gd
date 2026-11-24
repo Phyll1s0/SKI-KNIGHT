@@ -76,6 +76,7 @@ func _run() -> void:
 	_test_animation_assets()
 	_test_player_timeline_and_skin()
 	_test_boss_timelines()
+	_test_common_pose_registration()
 	_test_rest_skin_switch()
 	_test_audio_runtime()
 	_test_vfx_runtime()
@@ -154,12 +155,40 @@ func _test_boss_timelines() -> void:
 		enemy.set_physics_process(false)
 		var enemy_sprite := enemy.get_node_or_null("Sprite2D") as Sprite2D
 		_expect(enemy_sprite != null and enemy_sprite.hframes == 12, "%s uses twelve frames" % scene_path.get_file())
+		_check_painted_floor(enemy, 0)
 		var states: Dictionary = enemy.get_script().get_script_constant_map().get("State", {})
 		if states.has("DEAD") and enemy.has_method("_change_state"):
 			enemy.call("_change_state", int(states.get("DEAD")))
 			_expect(enemy_sprite.frame == 11, "%s has a dedicated final death frame" % scene_path.get_file())
 		enemy.free()
 
+
+func _test_common_pose_registration() -> void:
+	for entry in [["SnowmanSoldier", 6], ["IceTurret", 5], ["IceCat", 5]]:
+		var enemy: Node = load("res://scenes/enemies/%s.tscn" % entry[0]).instantiate()
+		add_child(enemy)
+		var sprite: Sprite2D = enemy.get_node("Sprite2D")
+		_expect(sprite.hframes == entry[1] and sprite.texture.get_width() == 256 * sprite.hframes, "%s plays only complete poses" % entry[0])
+		for frame in [0, 1, 2]:
+			_check_painted_floor(enemy, frame)
+		enemy.free()
+
+func _check_painted_floor(enemy: Node, frame: int) -> void:
+	var sprite: Sprite2D = enemy.get_node("Sprite2D")
+	var col: CollisionShape2D = enemy.get_node("CollisionShape2D")
+	var image := Image.load_from_file(ProjectSettings.globalize_path(sprite.texture.resource_path))
+	var width := roundi(float(image.get_width()) / sprite.hframes)
+	var painted_sole := -1
+	for y in range(image.get_height() - 1, -1, -1):
+		for x in range(width / 3, width * 2 / 3):
+			if image.get_pixel(frame * width + x, y).a > 0.5:
+				painted_sole = y + 1
+				break
+		if painted_sole >= 0:
+			break
+	var visible_y := sprite.position.y + (sprite.get_rect().position.y + painted_sole) * sprite.scale.y
+	var floor_y := col.position.y + col.shape.get_rect().end.y
+	_expect(painted_sole > 0 and absf(visible_y - floor_y) <= 2.5, "%s pose %d: painted foot %.1f vs physical floor %.1f" % [enemy.name, frame, visible_y, floor_y])
 
 func _test_rest_skin_switch() -> void:
 	GameManager.story_flags = {"heroine_blonde_skin_unlocked": true}

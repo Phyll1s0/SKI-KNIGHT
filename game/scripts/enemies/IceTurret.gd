@@ -2,7 +2,7 @@ extends StaticBody2D
 
 const _HIT_EFFECT := preload("res://scenes/effects/HitEffect.tscn")
 const _STAGE_SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
-const _GENERATED_SHEET_PATH := "res://assets/generated/animation/ice_turret_sheet_6x160.png"
+const _GENERATED_SHEET_PATH := "res://assets/generated/animation/ice_turret_poses.png"
 const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
 
@@ -24,7 +24,7 @@ const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeli
 const FRAME_IDLE   := 1
 const FRAME_CHARGE := 2
 const FRAME_FIRE   := 3
-const FRAME_DEAD   := 5
+const FRAME_DEAD   := 4
 const _TERRAIN_MASK := 1
 
 const CHARGE_DURATION := 0.65
@@ -76,10 +76,10 @@ func _apply_generated_sprite_sheet() -> void:
 	if texture == null:
 		return
 	sprite.texture = texture
-	sprite.hframes = 6
+	sprite.hframes = 5
 	sprite.vframes = 1
-	sprite.position = Vector2(0.0, -11.0)
-	sprite.scale = Vector2(0.43, 0.43)
+	sprite.scale = Vector2.ONE * 0.50
+	_ANIMATION_TIMELINE.align_soles(sprite, $CollisionShape2D, 140.0)
 
 func _process(delta: float) -> void:
 	if _is_dead:

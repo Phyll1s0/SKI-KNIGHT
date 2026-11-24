@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bu6trc0u3cfid"
-path="res://.godot/imported/ice_cat_sheet_6x160.png-c0666876c0d67f4490d2663a415f9cfd.ctex"
+uid="uid://dpbbgqvtynhaf"
+path="res://.godot/imported/postal_rest_house.png-f920fb13eb8c148ba4c6aae8a5580575.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/generated/animation/ice_cat_sheet_6x160.png"
-dest_files=["res://.godot/imported/ice_cat_sheet_6x160.png-c0666876c0d67f4490d2663a415f9cfd.ctex"]
+source_file="res://assets/generated/foregrounds/postal_rest_house.png"
+dest_files=["res://.godot/imported/postal_rest_house.png-f920fb13eb8c148ba4c6aae8a5580575.ctex"]
 
 [params]
 

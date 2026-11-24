@@ -1,5 +1,10 @@
 extends RefCounted
 
+# Pose sheets have transparent gutters. Register the painted soles, not the canvas edge.
+static func align_soles(sprite: Sprite2D, collider: CollisionShape2D, sole_row: float) -> void:
+	var foot := collider.transform * Vector2(0.0, collider.shape.get_rect().end.y)
+	sprite.position.y = foot.y - (sprite.get_rect().position.y + sole_row) * sprite.scale.y
+
 static func frame_at(frames: Array, elapsed: float, duration: float, loop: bool = false) -> int:
 	if frames.is_empty():
 		return 0

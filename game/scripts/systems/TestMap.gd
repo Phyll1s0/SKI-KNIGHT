@@ -44,6 +44,16 @@ func _ready() -> void:
 	_upgrade_training_snow_texture()
 	_add_entry_valley_landmarks()
 	_setup_training_challenges()
+	$PostHouseRest.rested.connect(_deliver_last_post)
+
+func _deliver_last_post() -> void:
+	if not GameManager.has_story_flag("viaduct_last_mailbag") or GameManager.has_story_flag("viaduct_mail_delivered"):
+		return
+	GameManager.set_story_flag("viaduct_mail_delivered", true)
+	StoryLogManager.record_entry("viaduct_last_delivery", "末班回执",
+		"回执上只有歪歪扭扭的两行字：“药已经收到。请告诉开车的姐姐，今晚不用等灯。”落款是很多年前的冬天。你把回执放进窗里的空格，这一班终于到站了。",
+		"背风邮沟 · 值班房", "回信", false)
+	NotificationManager.show_item_acquired("末班回执", "窗后的人收下了邮袋。回信已收入日志。")
 
 func _process(delta: float) -> void:
 	super._process(delta)
@@ -63,6 +73,7 @@ func _process(delta: float) -> void:
 func get_rest_pacing_plan() -> Array[Dictionary]:
 	return [
 		{"from": "SavePoint1", "to": "SavePointBellShelter", "target_seconds": 115.0},
+		{"from": "SavePointBellShelter", "to": "PostHouseRest", "target_seconds": 90.0},
 	]
 
 func _upgrade_training_snow_texture() -> void:
@@ -155,6 +166,13 @@ func _build_entry_valley_extension() -> void:
 		682.0,
 		Color(0.48, 0.67, 0.82, 1.0)
 	)
+	_add_terrain_mass(terrain, "PostRoadSnowBed", PackedVector2Array([
+		Vector2(5360, 680), Vector2(5500, 717), Vector2(5710, 790),
+		Vector2(5860, 790), Vector2(6100, 861), Vector2(6270, 904),
+		Vector2(6440, 904), Vector2(6610, 861), Vector2(6810, 849),
+		Vector2(7000, 867), Vector2(7270, 809), Vector2(7520, 742),
+		Vector2(7710, 686), Vector2(8040, 686),
+	]), _ENTRY_VALLEY_BOTTOM, Color(0.36, 0.51, 0.62))
 	_add_terrain_mass(
 		terrain,
 		"UpperGorgeLedgeB",
@@ -244,6 +262,10 @@ func _add_entry_valley_landmarks() -> void:
 	world.name = "GeneratedEntryValleyWorld"
 	world.z_index = -12
 	add_child(world)
+	_MAP_VISUAL_HELPER.add_handpainted_panel(
+		world, "PostRoadCirque", "res://assets/generated/backgrounds/snow_mountain_parallax_dawn.png",
+		Vector2(6630, 402), Vector2(3080, 1160), Color(0.92, 0.94, 0.98, 0.76), -12
+	)
 	_MAP_VISUAL_HELPER.add_handpainted_panel(
 		world, "TrainingPowderWest", _TRAINING_SURFACE_TEXTURE,
 		Vector2(1320, 820), Vector2(2500, 720), Color(0.88, 0.96, 1.0, 0.18), -12, -0.025
@@ -444,7 +466,7 @@ func _add_snow_pine(parent: Node2D, pine_name: String, position: Vector2, scale_
 		snow.width = 5.0
 		snow.default_color = Color(0.88, 0.97, 1.0, 0.72)
 		snow.joint_mode = Line2D.LINE_JOINT_ROUND
-		pine.add_child(snow)
+		branch.add_child(snow)
 
 func _add_shelter_bell(parent: Node2D, position: Vector2) -> void:
 	var bell_root := Node2D.new()
@@ -674,13 +696,44 @@ func _setup_map_rooms() -> void:
 		{
 			"id": "glacier_pass",
 			"name": "第一锁山口",
-			"landmark": "合流雪线、锁门碑与冰川入口",
-			"challenge": "确认补给后进入冰川迷宫",
+			"landmark": "合流雪线与指向旧邮路的锁门碑",
+			"challenge": "顺旧邮路线寻找通往冰川的东站",
 			"rect": Rect2(4900, -180, 460, 1340),
 			"camera": Rect2(4080, -180, 1280, 1180),
 			"exits": [
 				_make_room_exit("pass_to_gorge", Vector2(4900, 820), "left", "lift_gorge", "shortcut"),
-				_make_room_exit("pass_to_glacier", Vector2(5260, 680), "right", "glacier_maze", "portal"),
+				_make_room_exit("pass_to_post", Vector2(5360, 680), "right", "post_cutting", "main"),
+			],
+		},
+		{
+			"id": "post_cutting", "name": "背风邮沟",
+			"challenge_flag": "viaduct_mail_delivered",
+			"landmark": "暖窗值班房与高架桥墩", "challenge": "沿雪沟抵达东站，或从绞盘旁搭乘升降台",
+			"rect": Rect2(5360, 530, 2120, 630), "camera": Rect2(5040, -160, 3000, 1320),
+			"exits": [
+				_make_room_exit("post_to_pass", Vector2(5360, 680), "left", "glacier_pass", "main"),
+				_make_room_exit("post_to_deck", Vector2(5735, 518), "up", "mail_viaduct", "branch"),
+				_make_room_exit("post_to_east", Vector2(7480, 748), "right", "east_post", "main"),
+			],
+		},
+		{
+			"id": "mail_viaduct", "name": "悬空运邮桥",
+			"landmark": "铁锈色桁架与末班邮车信号臂", "challenge": "越过断缝取回邮袋，沿东引桥滑回雪沟",
+			"challenge_flag": "viaduct_last_mailbag",
+			"rect": Rect2(5360, -180, 2120, 710), "camera": Rect2(5280, -180, 2760, 1240),
+			"exits": [
+				_make_room_exit("deck_to_post", Vector2(5735, 518), "down", "post_cutting", "branch"),
+				_make_room_exit("deck_to_east", Vector2(7480, 515), "right", "east_post", "branch"),
+			],
+		},
+		{
+			"id": "east_post", "name": "冰川东邮站",
+			"landmark": "入雪的木引桥与冰川界门", "challenge": "在上、下邮路的合流处进入冰川",
+			"rect": Rect2(7480, -180, 560, 1340), "camera": Rect2(6630, -160, 1410, 1320),
+			"exits": [
+				_make_room_exit("east_to_post", Vector2(7480, 748), "left", "post_cutting", "main"),
+				_make_room_exit("east_to_deck", Vector2(7480, 515), "up", "mail_viaduct", "branch"),
+				_make_room_exit("east_to_glacier", Vector2(7920, 680), "right", "glacier_maze", "portal"),
 			],
 		},
 	]
