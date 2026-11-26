@@ -67,12 +67,12 @@ func get_room_data() -> Dictionary:
 	}
 
 func _resolve_scene_path() -> String:
+	var ancestor := get_parent()
+	while ancestor != null:
+		if ancestor.has_method("setup_map_rooms") and not ancestor.scene_file_path.is_empty():
+			return ancestor.scene_file_path
+		ancestor = ancestor.get_parent()
 	var scene := get_tree().current_scene
 	if scene != null and not scene.scene_file_path.is_empty():
 		return scene.scene_file_path
-	var ancestor: Node = self
-	while ancestor != null:
-		if not ancestor.scene_file_path.is_empty():
-			return ancestor.scene_file_path
-		ancestor = ancestor.get_parent()
 	return "res://scenes/maps/Unknown.tscn"

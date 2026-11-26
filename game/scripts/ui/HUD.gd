@@ -369,6 +369,11 @@ func _get_current_objective() -> String:
 				return "选择营地道、疾滑道或旧巡山道，抵达第一锁门"
 			return "从第一锁门进入暴风雪高地"
 		"BlizzardHighlands":
+			match GameManager.current_room_id:
+				"lake_inlet": return "向东下到测雪湖；向西返回守卫前庭"
+				"gauge_basin": return "沿冻湖去东岸水房，栈桥下可以补给"
+				"gauge_station": return "乘索道上北岸，向西滑回前庭" if GameManager.has_story_flag("highland_lake_gauge_raised") else "在暖窗旁收紧索绳，接通北岸回路"
+				"gauge_traverse": return "沿栈桥向西，雪舌尽头落回溢洪堤" if GameManager.has_story_flag("highland_survey_fieldbook") else "在北岸找巡山手簿，再顺雪舌向西滑回"
 			if not GameManager.has_story_flag("boss2_defeated"):
 				return "低谷避寒，高脊借风；到风门找守卫"
 			return "从风门进入地下冰窟"

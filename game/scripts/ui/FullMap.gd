@@ -20,11 +20,13 @@ var _scene_path := ""
 var _room_ids: Dictionary = {}
 var _selected_room_id := ""
 var _active_filter: MapFilter = MapFilter.ALL
-var _zoom := 1.08
+var _zoom := 1.0
+var _survey := preload("res://scripts/ui/TerrainSurvey.gd").new()
 var _did_pause_tree := false
 var _font: Font = null
 var _last_transform: Dictionary = {}
 var _player_position := Vector2.ZERO
+var _player_facing := 1.0
 var _has_player := false
 
 var _screen: Control = null
@@ -211,12 +213,24 @@ func _build_ui() -> void:
 	_map_canvas.offset_left = 28.0
 	_map_canvas.offset_top = 118.0
 	_map_canvas.offset_right = -18.0
-	_map_canvas.offset_bottom = -26.0
+	_map_canvas.offset_bottom = -52.0
 	_map_canvas.clip_contents = true
 	_map_canvas.mouse_filter = Control.MOUSE_FILTER_STOP
 	_map_canvas.draw.connect(_draw_full_map)
 	_map_canvas.gui_input.connect(_on_map_canvas_input)
 	_screen.add_child(_map_canvas)
+
+	var legend := Label.new()
+	legend.name = "Key"
+	legend.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	legend.offset_left = 40
+	legend.offset_top = -48
+	legend.offset_bottom = -14
+	legend.text = "实线  雪道     · · ·  索道     ?  未探索出口"
+	legend.add_theme_font_override("font", _font)
+	legend.add_theme_font_size_override("font_size", 16)
+	legend.add_theme_color_override("font_color", Color("#bfd6d6"))
+	_screen.add_child(legend)
 
 	var divider := ColorRect.new()
 	divider.name = "Divider"
@@ -270,7 +284,11 @@ func _collect_map_data() -> void:
 	_points.clear()
 	_room_ids.clear()
 	_has_player = false
-	var scene := get_tree().current_scene
+	var scene := get_parent()
+	while scene != null and not scene.has_method("setup_map_rooms"):
+		scene = scene.get_parent()
+	if scene == null:
+		scene = get_tree().current_scene
 	_scene_path = scene.scene_file_path if scene != null else ""
 	if scene == null:
 		return
@@ -284,15 +302,20 @@ func _collect_map_data() -> void:
 	_rooms.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return (a.get("rect", Rect2()) as Rect2).position.x < (b.get("rect", Rect2()) as Rect2).position.x
 	)
+	_survey.collect(scene, _rooms)
 	for point_data in [
 		["savepoint", "存档", "S", "savepoint", 72, Color(0.34, 1.0, 0.58, 1.0)],
 		["supply_point", "补给", "+", "supply", 68, Color(0.30, 1.0, 0.76, 1.0)],
 		["shop", "商店", "¥", "shop", 70, Color(1.0, 0.78, 0.20, 1.0)],
 		["story_point", "记录", "!", "story", 44, Color(0.78, 0.90, 1.0, 1.0)],
 		["portal", "传送", "P", "portal", 64, Color(0.50, 0.64, 1.0, 1.0)],
+		["world_interaction", "设施", "◇", "repair", 63, Color("#ffc67e")],
+		["hidden_cache", "藏物", "箱", "cache", 54, Color("#f4cd79")],
 	]:
 		for node in get_tree().get_nodes_in_group(String(point_data[0])):
-			if scene.is_ancestor_of(node) and node is Node2D:
+			if scene.is_ancestor_of(node) and node is Node2D and node.is_visible_in_tree():
+				if point_data[3] == "repair" and node.is_completed() or point_data[3] == "cache" and node._opened:
+					continue
 				_points.append({
 					"position": (node as Node2D).global_position,
 					"type": String(point_data[1]),
@@ -304,6 +327,7 @@ func _collect_map_data() -> void:
 	for node in get_tree().get_nodes_in_group("player"):
 		if scene.is_ancestor_of(node) and node is Node2D:
 			_player_position = (node as Node2D).global_position
+			_player_facing = -1.0 if node.get("_facing") == -1 else 1.0
 			_has_player = true
 			break
 	_title_label.text = "%s · 区域地图" % _get_area_display_name(scene)
@@ -388,6 +412,7 @@ func _draw_full_map() -> void:
 				"priority": 38, "color": MAP_HIGHLIGHT,
 			})
 
+	_survey.draw_on(_map_canvas, _world_to_map(Vector2.ZERO), _last_transform.scale, Rect2(Vector2.ZERO, _map_canvas.size), _scene_path)
 	for point in _points:
 		if not _is_position_in_discovered_room(point["position"]):
 			continue
@@ -403,6 +428,7 @@ func _draw_full_map() -> void:
 			"priority": 100, "locked": true, "color": Color(0.96, 0.99, 1.0, 1.0),
 		})
 	var marker_bounds := Rect2(Vector2(15.0, 15.0), _map_canvas.size - Vector2(30.0, 30.0))
+	markers.assign(markers.filter(func(marker: Dictionary): return Rect2(Vector2.ZERO, _map_canvas.size).has_point(marker.anchor)))
 	for marker in _MARKER_LAYOUT.layout(markers, marker_bounds, 28.0, 12.0):
 		_draw_full_map_marker(marker)
 
@@ -448,6 +474,10 @@ func _collect_room_exit_markers(room: Dictionary, markers: Array[Dictionary]) ->
 			"portal", "boss":
 				color = Color(1.0, 0.76, 0.30, 1.0)
 		var unknown := _is_unknown_exit(exit_data)
+		if not unknown and kind in ["main", "branch"]:
+			# Both rooms describe this crossing; a shared tick needs no count badge.
+			_map_canvas.draw_line(position+Vector2.UP*5, position+Vector2.DOWN*5, color, 2)
+			continue
 		markers.append({
 			"anchor": position, "kind": "exit_%s" % kind, "draw_kind": "exit",
 			"priority": 58 if unknown else 52, "color": color,
@@ -463,11 +493,7 @@ func _draw_full_map_marker(marker: Dictionary) -> void:
 		_map_canvas.draw_line(anchor, position, Color(tint.r, tint.g, tint.b, 0.40), 1.4)
 	match draw_kind:
 		"player":
-			_map_canvas.draw_circle(position, 10.0, Color(0.94, 0.99, 1.0, 0.22))
-			_map_canvas.draw_circle(position, 7.0, Color(0.98, 0.30, 0.34, 1.0))
-			_map_canvas.draw_colored_polygon(PackedVector2Array([
-				position + Vector2(0, -5), position + Vector2(5, 4), position + Vector2(-5, 4),
-			]), Color.WHITE)
+			_survey.draw_rider(_map_canvas, position, _player_facing)
 		"challenge":
 			_map_canvas.draw_colored_polygon(PackedVector2Array([
 				position + Vector2(0, -8), position + Vector2(8, 0),
@@ -540,10 +566,7 @@ func _get_pathfinding_preview_rooms() -> Array[Dictionary]:
 	return previews
 
 func _is_position_in_discovered_room(position: Vector2) -> bool:
-	for room in _get_discovered_rooms():
-		if (room.get("rect", Rect2()) as Rect2).has_point(position):
-			return true
-	return false
+	return GameManager.is_room_discovered(_scene_path, _survey.room_at(position))
 
 func _refresh_details() -> void:
 	if _room_name_label == null:
@@ -589,13 +612,12 @@ func _refresh_details() -> void:
 	_exits_label.text = "出口\n%s" % ("\n".join(exit_lines) if not exit_lines.is_empty() else "无")
 
 	var counts: Dictionary = {}
-	var room_rect: Rect2 = room.get("rect", Rect2())
 	for point in _points:
-		if room_rect.has_point(point["position"]):
+		if _survey.room_at(point["position"]) == _selected_room_id:
 			var point_type := String(point["type"])
 			counts[point_type] = int(counts.get(point_type, 0)) + 1
 	var service_lines: Array[String] = []
-	for point_type in ["存档", "补给", "商店", "记录", "传送"]:
+	for point_type in ["存档", "补给", "商店", "记录", "传送", "设施", "藏物"]:
 		if counts.has(point_type):
 			service_lines.append("%s ×%d" % [point_type, int(counts[point_type])])
 	_services_label.text = "休息与服务\n%s" % ("\n".join(service_lines) if not service_lines.is_empty() else "无")

@@ -24,6 +24,8 @@ const _SHELTER_ZONES: Array[Dictionary] = [
 	{"name": "山脊残墙", "rect": Rect2(1610, 690, 330, 250)},
 	{"name": "风廊营地", "rect": Rect2(2910, 730, 350, 250)},
 	{"name": "守卫前庭", "rect": Rect2(2910, 120, 370, 250)},
+	{"name": "湖畔救生棚", "rect": Rect2(5250, 740, 420, 300)},
+	{"name": "雪尺水房", "rect": Rect2(6860, 260, 1190, 800)},
 ]
 
 # 强风参数
@@ -61,6 +63,12 @@ func _ready() -> void:
 		SaveSystem.save()
 
 func _setup_noncombat_interaction() -> void:
+	ensure_world_interaction({
+		"name": "RaiseLakeGauge", "id": "highland_lake_gauge_raised",
+		"position": Vector2(7520, 784), "display_name": "水房起绳机",
+		"prompt": "收紧北岸索绳", "style": 4,
+		"completion": "浮标升到了红线。身后的索道重新吃上力，能载你回北岸标尺廊了。",
+	})
 	ensure_world_interaction({
 		"name": "CalibrateWatchtowerWindVane",
 		"id": "highland_wind_vane_calibrated",
@@ -650,6 +658,7 @@ func _setup_highland_rooms() -> void:
 			"exits": [
 				make_room_exit("antechamber_to_rift", Vector2(2900, 840), "left", "wind_column_rift", "main"),
 				make_room_exit("antechamber_to_gate", Vector2(3040, 360), "up", "second_lock_wind_gate", "boss"),
+				make_room_exit("antechamber_to_lake", Vector2(3800, 732), "right", "lake_inlet", "branch"),
 				make_room_exit("antechamber_shortcut", Vector2(3000, 820), "left", "buried_watchtower", "shortcut", "冰刃", "watchtower_frontcourt_shortcut"),
 			],
 		},
@@ -668,6 +677,24 @@ func _setup_highland_rooms() -> void:
 			],
 		},
 	]
+	definitions.append_array([
+		{"id":"lake_inlet", "name":"溢洪堤", "landmark":"放绳旗、堤背雪坡与西岸标尺", "challenge":"沿水尺下到湖底，辨认头顶的北岸回路",
+		 "rect":Rect2(3800,-180,1000,1380), "camera":Rect2(3460,-100,1740,1300),
+		 "exits":[make_room_exit("inlet_to_guard",Vector2(3800,732),"left","guard_antechamber","branch"),
+			make_room_exit("inlet_to_basin",Vector2(4800,862),"right","gauge_basin","main")]},
+		{"id":"gauge_basin", "name":"测雪湖盆", "landmark":"三跨高栈、冻湖水尺与湖畔救生棚", "challenge":"在救生棚补给，沿冻湖找到东岸水房",
+		 "rect":Rect2(4800,595,2240,605), "camera":Rect2(4480,140,2880,1060),
+		 "exits":[make_room_exit("basin_to_inlet",Vector2(4800,862),"left","lake_inlet","main"),
+			make_room_exit("basin_to_station",Vector2(7040,881),"right","gauge_station","main")]},
+		{"id":"gauge_traverse", "name":"北岸标尺廊", "landmark":"凌空测量栈桥与巡山人手簿", "challenge":"取回旧手簿，顺着西端雪舌滑回溢洪堤", "challenge_flag":"highland_survey_fieldbook",
+		 "rect":Rect2(4800,-180,2240,775), "camera":Rect2(4480,-180,2890,1180),
+		 "exits":[make_room_exit("gallery_drop_west",Vector2(4800,563),"left","lake_inlet","branch"),
+			make_room_exit("gallery_to_lift",Vector2(7010,448),"down","gauge_station","shortcut","","highland_lake_gauge_raised")]},
+		{"id":"gauge_station", "name":"雪尺水房", "landmark":"暖窗水房、起绳机与湖面浮标", "challenge":"收紧索绳，乘索道沿北岸高路折返", "challenge_flag":"highland_lake_gauge_raised",
+		 "rect":Rect2(7040,-180,1060,1380), "camera":Rect2(6630,-160,1470,1360),
+		 "exits":[make_room_exit("station_to_basin",Vector2(7040,881),"left","gauge_basin","main"),
+			make_room_exit("station_to_gallery",Vector2(7430,790),"up","gauge_traverse","shortcut","","highland_lake_gauge_raised")]},
+	])
 	setup_map_rooms(definitions)
 
 func _get_active_shelter_name() -> String:
@@ -691,9 +718,9 @@ func _ensure_wind_status_ui() -> void:
 	_wind_status_label.anchor_left = 1.0
 	_wind_status_label.anchor_right = 1.0
 	_wind_status_label.offset_left = -250.0
-	_wind_status_label.offset_top = 202.0
+	_wind_status_label.offset_top = 226.0
 	_wind_status_label.offset_right = -18.0
-	_wind_status_label.offset_bottom = 230.0
+	_wind_status_label.offset_bottom = 254.0
 	_wind_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_wind_status_label.add_theme_font_size_override("font_size", 15)
 	_wind_status_label.add_theme_constant_override("outline_size", 4)

@@ -12,6 +12,7 @@ func _ready() -> void:
 	_test_attack_direction_and_rotation()
 	_test_marker_clustering_and_spacing()
 	_test_map_dimensions()
+	_test_survey_boundaries()
 	if _failures.is_empty():
 		print("COMBAT_MAP_READABILITY_AUDIT_OK")
 		get_tree().quit(0)
@@ -70,3 +71,20 @@ func _test_map_dimensions() -> void:
 func _expect(condition: bool, message: String) -> void:
 	if not condition:
 		_failures.append(message)
+
+func _test_survey_boundaries() -> void:
+	var survey := preload("res://scripts/ui/TerrainSurvey.gd").new()
+	var area := Node2D.new()
+	add_child(area)
+	var floor_body := StaticBody2D.new()
+	area.add_child(floor_body)
+	var col := CollisionShape2D.new()
+	var surface := RectangleShape2D.new()
+	surface.size = Vector2(200, 20)
+	col.shape = surface
+	col.position = Vector2(100, 90)
+	floor_body.add_child(col)
+	survey.collect(area, [{"id":"shore","rect":Rect2(0,0,200,150)},{"id":"loft","rect":Rect2(60,40,80,50)}])
+	_expect(survey.runs.get("shore",[]).size() == 2 and survey.runs.get("loft",[]).size() == 1, "one physical floor splits at both nested-room boundaries")
+	_expect(survey.room_at(Vector2(70,80)) == "loft" and survey.room_at(Vector2(70,100)) == "shore", "smaller overlapping room owns its own landmarks")
+	area.free()

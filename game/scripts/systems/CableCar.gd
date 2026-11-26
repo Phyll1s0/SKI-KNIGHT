@@ -42,6 +42,9 @@ func _physics_process(delta: float) -> void:
 func is_active() -> bool:
 	return _active
 
+func survey_track() -> PackedVector2Array:
+	return PackedVector2Array([_start, _end])
+
 func _on_story_flag_changed(flag_name: String, value: bool) -> void:
 	if value and flag_name == activation_flag:
 		_active = true

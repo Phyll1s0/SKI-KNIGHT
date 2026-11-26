@@ -1,20 +1,16 @@
 extends CanvasLayer
-# Minimap — 右上角小地图（升级版）
-# 按键由 KeybindManager 管理：显隐 / 放大 / 缩小
-# 图标：S=存档  P=传送  E=装备拾取  K=技能拾取  ¥=商店  橙点=敌人
+# Player-local terrain profile; the atlas uses the same world-space survey.
 
-const MINIMAP_ICON_PATH := "res://assets/sprites/ui/minimap_icons.png"
-const MINIMAP_ICON_SOURCE_SIZE := Vector2(8.0, 8.0)
-const MINIMAP_ICON_DRAW_SIZE := Vector2(12.0, 12.0)
-const MAP_WIDTH := 300.0
-const MAP_HEIGHT := 184.0
+const MINIMAP_ICON_DRAW_SIZE := Vector2(16.0, 16.0)
+const MAP_WIDTH := 344.0
+const MAP_HEIGHT := 208.0
 const EDGE_HINT_MARGIN := 10.0
 const MARKER_GAP := 20.0
 const SCALE_MIN := 0.04
 const SCALE_MAX := 0.14
 const SCALE_STEP := 0.01
 const LOCAL_ZOOM := 0.06
-const LOCAL_WIDTH := 2350.0
+const LOCAL_WIDTH := 1620.0
 const _MARKER_LAYOUT := preload("res://scripts/ui/MapMarkerLayout.gd")
 
 var _minimap_scale: float = LOCAL_ZOOM
@@ -24,35 +20,25 @@ var _enemies: Array[Node2D] = []
 var _rooms: Array[Dictionary] = []
 var _area_name: String = ""
 var _scene_path: String = ""
-var _minimap_icon_sheet: Texture2D = null
 var _ui_font: Font = null
+var _survey := preload("res://scripts/ui/TerrainSurvey.gd").new()
+var _map: Node
+var _marker_refresh := 0.0
 
 @onready var panel: Panel = $Panel
 @onready var draw_area: Control = $Panel/DrawArea
 @onready var full_map: FullMap = $FullMap
 
 func _ready() -> void:
-	_minimap_icon_sheet = _load_optional_texture(MINIMAP_ICON_PATH)
 	_ui_font = SceneManager.get_ui_font()
+	if _ui_font == null:
+		_ui_font = ThemeDB.fallback_font
 	draw_area.draw.connect(_on_draw)
 	draw_area.tooltip_text = _get_help_text()
 	KeybindManager.bindings_changed.connect(_on_bindings_changed)
 	GameManager.room_discovered.connect(_on_room_discovered)
 	GameManager.room_changed.connect(_on_room_changed)
 	call_deferred("_find_nodes")
-
-func _load_optional_texture(path: String) -> Texture2D:
-	if path.is_empty():
-		return null
-	if ResourceLoader.exists(path):
-		return load(path) as Texture2D
-	var absolute_path := ProjectSettings.globalize_path(path)
-	if not FileAccess.file_exists(absolute_path):
-		return null
-	var image := Image.load_from_file(absolute_path)
-	if image != null and not image.is_empty():
-		return ImageTexture.create_from_image(image)
-	return null
 
 func _unhandled_input(event: InputEvent) -> void:
 	if InteractionFocus.has_open_panel() or get_tree().paused:
@@ -77,16 +63,20 @@ func open_full_map() -> void:
 		full_map.open_map()
 
 func _find_nodes() -> void:
-	var players := get_tree().get_nodes_in_group("player")
-	if players.size() > 0:
-		_player = players[0]
+	_map = get_parent()
+	while _map != null and not _map.has_node("Player"):
+		_map = _map.get_parent()
+	if _map == null:
+		return
+	_player = _map.get_node("Player")
 	_collect_map_points()
 	_collect_enemies()
 	_collect_rooms()
 	_collect_area_name()
+	_survey.collect(_map, _rooms)
 
 func _collect_area_name() -> void:
-	var scene := get_tree().current_scene
+	var scene := _map
 	_scene_path = scene.scene_file_path if scene else ""
 	if GameManager.current_room_scene == _scene_path and not GameManager.current_room_name.is_empty():
 		_area_name = GameManager.current_room_name
@@ -96,7 +86,7 @@ func _collect_area_name() -> void:
 func _collect_rooms() -> void:
 	_rooms.clear()
 	for node in get_tree().get_nodes_in_group("map_room"):
-		if node.has_method("get_room_data"):
+		if _map.is_ancestor_of(node) and node.has_method("get_room_data"):
 			var room_data: Variant = node.call("get_room_data")
 			if room_data is Dictionary:
 				_rooms.append(room_data)
@@ -110,27 +100,44 @@ func _collect_rooms() -> void:
 func _collect_enemies() -> void:
 	_enemies.clear()
 	for node in get_tree().get_nodes_in_group("enemy"):
-		if node is Node2D:
+		if node is Node2D and _map.is_ancestor_of(node) and node.is_visible_in_tree():
 			_enemies.append(node as Node2D)
 
 func _collect_map_points() -> void:
 	_points.clear()
-	for node in get_tree().get_nodes_in_group("savepoint"):
-		_points.append({"pos": node.global_position, "color": Color(0.3, 1.0, 0.5, 1.0), "symbol": "S", "icon": 1, "kind": "savepoint", "priority": 72})
-	for node in get_tree().get_nodes_in_group("portal"):
-		_points.append({"pos": node.global_position, "color": Color(0.4, 0.6, 1.0, 1.0), "symbol": "P", "icon": 2, "kind": "portal", "priority": 64})
-	for node in get_tree().get_nodes_in_group("equipment_pickup"):
-		_points.append({"pos": node.global_position, "color": Color(1.0, 0.9, 0.2, 1.0), "symbol": "E", "kind": "equipment", "priority": 48})
-	for node in get_tree().get_nodes_in_group("skill_pickup"):
-		_points.append({"pos": node.global_position, "color": Color(0.4, 1.0, 1.0, 1.0), "symbol": "K", "kind": "skill", "priority": 50})
-	for node in get_tree().get_nodes_in_group("shop"):
-		_points.append({"pos": node.global_position, "color": Color(1.0, 0.78, 0.0, 1.0), "symbol": "¥", "kind": "shop", "priority": 70})
-	for node in get_tree().get_nodes_in_group("supply_point"):
-		_points.append({"pos": node.global_position, "color": Color(0.35, 1.0, 0.72, 1.0), "symbol": "+", "kind": "supply", "priority": 68})
-	for node in get_tree().get_nodes_in_group("story_point"):
-		_points.append({"pos": node.global_position, "color": Color(0.82, 0.92, 1.0, 1.0), "symbol": "!", "kind": "story", "priority": 44})
+	for data in [
+		["savepoint", "savepoint", "⚑", "#7af1b5", 78],
+		["portal", "portal", "门", "#cbb4ff", 75],
+		["supply_point", "supply", "+", "#85efcf", 66],
+		["shop", "shop", "商", "#ffd384", 72],
+		["world_interaction", "repair", "◇", "#ffc67e", 62],
+		["hidden_cache", "cache", "箱", "#f4cd79", 54],
+		["room_shortcut", "shortcut", "↔", "#edb76f", 64],
+		["equipment_pickup", "equipment", "◆", "#ffe697", 48],
+		["skill_pickup", "skill", "✦", "#aac8ff", 50],
+		["story_point", "story", "!", "#bfdded", 44],
+	]:
+		for node: Node2D in get_tree().get_nodes_in_group(data[0]):
+			if _map.is_ancestor_of(node) and node.is_visible_in_tree():
+				_points.append({"node": node, "pos": node.global_position, "kind": data[1], "symbol": data[2], "color": Color(data[3]), "priority": data[4]})
 
-func _process(_delta: float) -> void:
+func _point_visible(point: Dictionary) -> bool:
+	var node: Node2D = point.node if is_instance_valid(point.node) else null
+	if node == null or not node.is_visible_in_tree():
+		return false
+	match point.kind:
+		"cache": return not node._opened
+		"repair": return not node.is_completed()
+	return true
+
+func _process(delta: float) -> void:
+	if not panel.visible or not is_instance_valid(_map):
+		return
+	_marker_refresh += delta
+	if _marker_refresh >= 1.0:
+		_marker_refresh = 0.0
+		_collect_enemies()
+		_collect_map_points()
 	draw_area.queue_redraw()
 
 func _on_draw() -> void:
@@ -139,7 +146,7 @@ func _on_draw() -> void:
 	if _ui_font == null:
 		return
 	var font: Font = _ui_font
-	draw_area.draw_rect(Rect2(Vector2.ZERO, Vector2(MAP_WIDTH, MAP_HEIGHT)), Color(0.04, 0.05, 0.14, 0.88))
+	draw_area.draw_rect(Rect2(Vector2.ZERO, Vector2(MAP_WIDTH, MAP_HEIGHT)), Color("#14232af4"))
 	if _rooms.is_empty():
 		_draw_radar_map(font)
 	else:
@@ -147,7 +154,9 @@ func _on_draw() -> void:
 
 	draw_area.draw_rect(Rect2(0, MAP_HEIGHT - 26, MAP_WIDTH, 26), Color(0.065, 0.10, 0.15, 0.97))
 	if not _area_name.is_empty():
-		draw_area.draw_string(font, Vector2(10, MAP_HEIGHT - 7), _area_name, HORIZONTAL_ALIGNMENT_LEFT, MAP_WIDTH - 20, 14, Color(0.85, 0.94, 0.98))
+		draw_area.draw_string(font, Vector2(10, MAP_HEIGHT - 7), _area_name, HORIZONTAL_ALIGNMENT_LEFT, MAP_WIDTH - 104, 15, Color("#e8f4ef"))
+	if not _rooms.is_empty():
+		draw_area.draw_string(font, Vector2(MAP_WIDTH - 102, MAP_HEIGHT - 7), "%s 全图" % KeybindManager.get_display_text("open_map"), HORIZONTAL_ALIGNMENT_RIGHT, 92, 15, Color("#c8ddda"))
 	draw_area.draw_rect(Rect2(Vector2.ZERO, Vector2(MAP_WIDTH, MAP_HEIGHT)), Color(0.5, 0.78, 1.0, 0.72), false, 1.5)
 
 func _draw_radar_map(font: Font) -> void:
@@ -155,6 +164,7 @@ func _draw_radar_map(font: Font) -> void:
 	var cx := MAP_WIDTH * 0.5
 	var cy := (MAP_HEIGHT - 22.0) * 0.5
 	var markers: Array[Dictionary] = []
+	_survey.draw_on(draw_area, Vector2(cx, cy) - origin * _minimap_scale, _minimap_scale, Rect2(8, 8, MAP_WIDTH - 16, MAP_HEIGHT - 40), _scene_path)
 	for enemy: Node2D in _enemies:
 		if not is_instance_valid(enemy):
 			continue
@@ -166,6 +176,8 @@ func _draw_radar_map(font: Font) -> void:
 			})
 
 	for point: Dictionary in _points:
+		if not _point_visible(point):
+			continue
 		var point_pos: Vector2 = Vector2(cx, cy) + (point["pos"] - origin) * _minimap_scale
 		if not _in_bounds(point_pos):
 			markers.append({
@@ -213,14 +225,13 @@ func _draw_discovered_room_map(font: Font) -> void:
 		if not content_rect.intersects(draw_rect, true):
 			continue
 		var is_current := room_id == GameManager.current_room_id and GameManager.current_room_scene == _scene_path
-		var fill := Color(0.16, 0.43, 0.54, 0.76) if is_current else Color(0.09, 0.22, 0.31, 0.76)
-		var outline := Color(0.66, 0.94, 1.0, 0.96) if is_current else Color(0.38, 0.68, 0.80, 0.82)
+		var fill := Color("#263e49") if is_current else Color("#1e3039")
+		var outline := Color("#557480") if is_current else Color("#374e59")
 		draw_area.draw_rect(draw_rect, fill)
 		draw_area.draw_rect(draw_rect, outline, false, 1.4 if is_current else 1.0)
-		if content_rect.has_point(draw_rect.get_center()):
-			_collect_room_challenge_marker(room, draw_rect, markers)
 		_draw_room_exits(room, transform, markers, content_rect)
 
+	_survey.draw_on(draw_area, transform.offset, transform.scale, content_rect, _scene_path)
 	var current_room := _get_current_room_data()
 	for enemy: Node2D in _enemies:
 		if not is_instance_valid(enemy) or current_room.is_empty():
@@ -236,6 +247,8 @@ func _draw_discovered_room_map(font: Font) -> void:
 			})
 
 	for point in _points:
+		if not _point_visible(point):
+			continue
 		var world_position: Vector2 = point["pos"]
 		if not _is_position_in_discovered_room(world_position):
 			continue
@@ -271,9 +284,11 @@ func _get_room_map_transform() -> Dictionary:
 	var content_center := Vector2(9.0, 8.0) + content_size * 0.5
 	var half_view := content_size * 0.5 / draw_scale
 	var center := map_bounds.get_center()
+	var focus := _player.global_position
+	focus.y = _survey.local_floor_center(focus, half_view.y, _scene_path)
 	for axis in range(2):
 		if map_bounds.size[axis] > 2.0 * half_view[axis]:
-			center[axis] = clampf(_player.global_position[axis], map_bounds.position[axis] + half_view[axis], map_bounds.end[axis] - half_view[axis])
+			center[axis] = clampf(focus[axis], map_bounds.position[axis] + half_view[axis], map_bounds.end[axis] - half_view[axis])
 	return {
 		"offset": content_center - center * draw_scale,
 		"scale": draw_scale,
@@ -282,22 +297,25 @@ func _get_room_map_transform() -> Dictionary:
 func _world_to_room_map(world_position: Vector2, transform: Dictionary) -> Vector2:
 	return transform["offset"] + world_position * float(transform["scale"])
 
-func _collect_room_challenge_marker(room: Dictionary, draw_rect: Rect2, markers: Array[Dictionary]) -> void:
-	var challenge_flag := String(room.get("challenge_flag", ""))
-	if challenge_flag.is_empty() or GameManager.has_story_flag(challenge_flag):
-		return
-	markers.append({
-		"anchor": draw_rect.get_center(), "kind": "challenge", "draw_kind": "challenge",
-		"priority": 38, "color": Color(1.0, 0.78, 0.28, 0.94),
-	})
-
 func _draw_room_exits(room: Dictionary, transform: Dictionary, markers: Array[Dictionary], content_rect: Rect2) -> void:
+	var nearest_hint := {}
+	var nearest_distance := INF
 	for exit_data in room.get("exits", []):
 		if not exit_data is Dictionary:
 			continue
 		var world_position: Vector2 = exit_data.get("position", Vector2.ZERO)
 		var exit_pos := _world_to_room_map(world_position, transform)
 		if not content_rect.has_point(exit_pos):
+			if room.id == GameManager.current_room_id and not GameManager.is_room_discovered(_scene_path, exit_data.target_room):
+				var player_pos := _world_to_room_map(_player.global_position, transform)
+				var distance := exit_pos.distance_to(player_pos)
+				if distance < nearest_distance:
+					nearest_distance = distance
+					var inner := content_rect.grow(-9)
+					var direction := player_pos.direction_to(exit_pos)
+					var hit := _survey.clip_interval(player_pos,exit_pos,inner)
+					nearest_hint = {"anchor":player_pos.lerp(exit_pos,clampf(hit.y,0,1)).clamp(inner.position,inner.end),
+						"kind":"bearing", "draw_kind":"bearing", "dir":direction, "priority":59}
 			continue
 		var direction := String(exit_data.get("direction", "right"))
 		var kind := String(exit_data.get("kind", "main"))
@@ -324,6 +342,8 @@ func _draw_room_exits(room: Dictionary, transform: Dictionary, markers: Array[Di
 			"anchor": exit_pos, "kind": "unknown_exit", "draw_kind": "unknown_exit",
 			"priority": 58, "color": marker_color,
 		})
+	if not nearest_hint.is_empty():
+		markers.append(nearest_hint)
 
 func _get_pathfinding_preview_rooms() -> Array[Dictionary]:
 	var target_ids: Dictionary = {}
@@ -344,12 +364,7 @@ func _get_pathfinding_preview_rooms() -> Array[Dictionary]:
 	return previews
 
 func _is_position_in_discovered_room(world_position: Vector2) -> bool:
-	for room in _rooms:
-		var room_id := String(room.get("id", ""))
-		var room_rect: Rect2 = room.get("rect", Rect2())
-		if room_rect.has_point(world_position):
-			return GameManager.is_room_discovered(_scene_path, room_id)
-	return false
+	return GameManager.is_room_discovered(_scene_path, _survey.room_at(world_position))
 
 func _get_current_room_data() -> Dictionary:
 	for room in _rooms:
@@ -357,21 +372,16 @@ func _get_current_room_data() -> Dictionary:
 			return room
 	return {}
 
-func _draw_minimap_icon(icon_index: int, center: Vector2) -> void:
-	var source_rect := Rect2(Vector2(icon_index * MINIMAP_ICON_SOURCE_SIZE.x, 0.0), MINIMAP_ICON_SOURCE_SIZE)
-	var target_rect := Rect2(center - MINIMAP_ICON_DRAW_SIZE * 0.5, MINIMAP_ICON_DRAW_SIZE)
-	draw_area.draw_texture_rect_region(_minimap_icon_sheet, target_rect, source_rect)
-
 func _draw_map_point(point: Dictionary, point_pos: Vector2, font: Font) -> void:
 	var tint: Color = point["color"]
-	draw_area.draw_circle(point_pos, 7.0, Color(tint.r, tint.g, tint.b, 0.2))
-	if point.has("icon") and _minimap_icon_sheet != null:
-		_draw_minimap_icon(int(point["icon"]), point_pos)
+	draw_area.draw_circle(point_pos, MINIMAP_ICON_DRAW_SIZE.x * 0.5, Color("#101c22"))
+	if point.kind == "savepoint":
+		draw_area.draw_line(point_pos + Vector2(-3, 5), point_pos + Vector2(-3, -5), tint, 2)
+		draw_area.draw_colored_polygon(PackedVector2Array([point_pos+Vector2(-3,-5),point_pos+Vector2(6,-3),point_pos+Vector2(-3,0)]), tint)
 		return
-	draw_area.draw_circle(point_pos, 5.2, tint)
 	var symbol: String = point["symbol"]
-	var text_width := font.get_string_size(symbol, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
-	draw_area.draw_string(font, Vector2(point_pos.x - text_width * 0.5, point_pos.y + 3.5), symbol, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color.BLACK)
+	draw_area.draw_circle(point_pos, 7.6, tint, false, 1.3, true)
+	draw_area.draw_string(font, point_pos + Vector2(-7, 4.5), symbol, HORIZONTAL_ALIGNMENT_CENTER, 14, 12, tint)
 
 func _draw_layout_marker(marker: Dictionary, font: Font) -> void:
 	var anchor: Vector2 = marker.get("anchor", Vector2.ZERO)
@@ -382,19 +392,17 @@ func _draw_layout_marker(marker: Dictionary, font: Font) -> void:
 		draw_area.draw_line(anchor, position, Color(tint.r, tint.g, tint.b, 0.38), 1.0)
 	match draw_kind:
 		"player":
-			_draw_player_marker(position)
+			_survey.draw_rider(draw_area, position, _get_player_facing())
 		"enemy":
 			draw_area.draw_circle(position, 4.2, Color(0.17, 0.08, 0.04, 0.82))
 			draw_area.draw_circle(position, 2.8, tint)
-		"challenge":
-			draw_area.draw_colored_polygon(PackedVector2Array([
-				position + Vector2(0, -5.0), position + Vector2(5.0, 0),
-				position + Vector2(0, 5.0), position + Vector2(-5.0, 0),
-			]), tint)
+		"bearing":
+			var tip: Vector2 = marker.dir * 5
+			draw_area.draw_circle(position, 8, Color("#18282e"))
+			draw_area.draw_polyline(PackedVector2Array([position-tip+tip.orthogonal(), position+tip, position-tip-tip.orthogonal()]), Color("#d9eae2"), 2, true)
 		"unknown_exit":
-			draw_area.draw_circle(position, 6.0, Color(tint.r, tint.g, tint.b, 0.22))
-			draw_area.draw_circle(position, 4.3, Color(0.05, 0.09, 0.13, 0.94))
-			draw_area.draw_string(font, position + Vector2(-2.6, 3.2), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, tint)
+			draw_area.draw_circle(position, 7.0, Color("#19282c"))
+			draw_area.draw_string(font, position + Vector2(-7, 5), "?", HORIZONTAL_ALIGNMENT_CENTER, 14, 14, tint)
 		"edge":
 			_draw_edge_hint_at(position, tint)
 		_:
@@ -403,20 +411,6 @@ func _draw_layout_marker(marker: Dictionary, font: Font) -> void:
 	if count > 1 and draw_kind != "player":
 		_draw_count_badge(position, count, font)
 
-func _draw_player_marker(position: Vector2) -> void:
-	draw_area.draw_circle(position, 7.2, Color(0.94, 0.99, 1.0, 0.24))
-	if _minimap_icon_sheet != null:
-		_draw_minimap_icon(0, position)
-	else:
-		draw_area.draw_circle(position, 4.4, Color(1.0, 0.26, 0.30, 1.0))
-	var facing := _get_player_facing()
-	var facing_tip := 9.0 * facing
-	draw_area.draw_colored_polygon(PackedVector2Array([
-		position + Vector2(facing_tip, 0.0),
-		position + Vector2(facing_tip - 4.5 * facing, -3.2),
-		position + Vector2(facing_tip - 4.5 * facing, 3.2),
-	]), Color(1.0, 1.0, 1.0, 0.90))
-
 func _draw_count_badge(position: Vector2, count: int, font: Font) -> void:
 	var badge_position := position + Vector2(6.0, -6.0)
 	var text := str(mini(count, 99))
@@ -424,9 +418,6 @@ func _draw_count_badge(position: Vector2, count: int, font: Font) -> void:
 	draw_area.draw_circle(badge_position, 5.4, Color(0.84, 0.95, 1.0, 0.82), false, 1.0)
 	var text_width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x
 	draw_area.draw_string(font, badge_position + Vector2(-text_width * 0.5, 2.5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color.WHITE)
-
-func _draw_edge_hint(point_pos: Vector2, tint: Color) -> void:
-	_draw_edge_hint_at(_get_edge_hint_position(point_pos), tint)
 
 func _get_edge_hint_position(point_pos: Vector2) -> Vector2:
 	return Vector2(

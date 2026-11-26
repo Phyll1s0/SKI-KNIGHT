@@ -77,6 +77,8 @@ func _run() -> void:
 	base_soldier.free()
 	var gate = ridge.get_node("PortalToIceCave")
 	_check(not gate._is_unlocked(), "guardian still gates cave")
+	await _check_survey_lake(ridge)
+	_check(not gate._is_unlocked(), "the optional lake never unlocks the cave portal")
 	GameManager.set_story_flag("boss2_defeated", true)
 	_check(gate._is_unlocked(), "guardian alone opens cave on a no-purchase run")
 	_check(not ridge._is_cold_exposed(Vector2(1700, 800)) and ridge._is_cold_exposed(Vector2(1700, 540)), "altitude distinguishes cold route")
@@ -255,6 +257,54 @@ func _tap_interact() -> void:
 	event = event.duplicate()
 	event.pressed = false
 	get_viewport().push_input(event)
+
+func _check_survey_lake(map) -> void:
+	var p: CharacterBody2D = map.get_node("Player")
+	var mini = map.get_node("HUD/Minimap")
+	var lift = map.get_node("SurveyLake/ReturnLift")
+	p.position = Vector2(3400, 700)
+	p.velocity = Vector2.ZERO
+	await _slide_to(map, 5440)
+	_check(GameManager.current_room_id == "gauge_basin", "forecourt slope leads to the lake")
+	_check(not GameManager.is_room_discovered(map.scene_file_path, "gauge_traverse"), "lake floor does not reveal the gallery overhead")
+	_check(mini._survey.runs.has("gauge_basin") and mini._survey.runs.has("gauge_traverse"), "both traversable heights have surveyed ground")
+	_check(not mini._is_position_in_discovered_room(Vector2(6370,382)), "upper fieldbook stays hidden from lower-route minimap")
+	_check(not lift.is_active(), "east hoist awaits repair")
+	await _slide_to(map, 7443)
+	Input.action_press("brake")
+	for i in 10:
+		await get_tree().physics_frame
+	_check(InteractionFocus.focused == map.get_node("RaiseLakeGauge"), "rider can reach the winch from the snow")
+	_tap_interact()
+	var rode := false
+	for i in 680:
+		await get_tree().physics_frame
+		if p.is_on_floor() and p.position.y < 410 and lift.position.y < 442:
+			rode = true
+			break
+	Input.action_release("brake")
+	_check(rode, "repaired lake lift carries a standing rider to north bank: %s" % p.position)
+	await _ski_west(p, 6385)
+	_check(p.position.y < 445 and InteractionFocus.focused == map.get_node("SurveyLake/GaugeBook"), "upper deck reaches fieldbook without a precision jump: %s" % p.position)
+	_tap_interact()
+	_check(GameManager.has_story_flag("highland_survey_fieldbook"), "fieldbook can be claimed from gallery")
+	var local: Dictionary = mini._get_room_map_transform()
+	var waterline: Vector2 = mini._world_to_room_map(Vector2(p.position.x,935),local)
+	_check(waterline.y > 8 and waterline.y < mini.MAP_HEIGHT-30, "after exploring both shores the default map frames the lake below the rider")
+	mini.open_full_map()
+	_check(mini.full_map.is_open() and mini.full_map._is_position_in_discovered_room(p.position), "atlas resolves the same discovered floor as the local map")
+	mini.full_map.close_map()
+	await _ski_west(p, 3730)
+	_check(GameManager.current_room_id == "guard_antechamber" and p.position.y < 840, "west snow tongue rejoins the original forecourt: %s" % p.position)
+
+func _ski_west(p: CharacterBody2D, goal_x: float) -> void:
+	Input.action_press("move_left")
+	for i in 1050:
+		await get_tree().physics_frame
+		if p.position.x <= goal_x:
+			break
+	Input.action_release("move_left")
+	_check(p.position.x <= goal_x, "westward skiing reaches %.0f, stopped at %s" % [goal_x,p.position])
 
 func _slide_to(map, goal_x: float) -> void:
 	var player := map.get_node("Player") as CharacterBody2D

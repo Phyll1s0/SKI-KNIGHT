@@ -19,6 +19,7 @@
 [ext_resource type="PackedScene" path="res://scenes/systems/HiddenCache.tscn" id="19"]
 [ext_resource type="PackedScene" path="res://scenes/systems/SupplyPoint.tscn" id="20"]
 [ext_resource type="PackedScene" path="res://scenes/systems/RoomShortcut.tscn" id="21"]
+[ext_resource type="PackedScene" path="res://scenes/maps/SurveyLake.tscn" id="lake"]
 
 ; ===================================================================
 ; 暴风雪高地 3800px x 1100px
@@ -94,16 +95,16 @@ points = PackedVector2Array(0, 0, 360, 0, 360, -320)
 points = PackedVector2Array(0, 0, 240, 0, 0, -320)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_xr"]
-points = PackedVector2Array(0, 0, 380, 0, 380, -340)
+points = PackedVector2Array(0, 0, 380, 0, 380, -210, 300, -186, 90, -63)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_xl"]
-points = PackedVector2Array(0, 0, 360, 0, 0, -320)
+points = PackedVector2Array(0, 0, 360, 0, 266, -56, 78, -166, 0, -190)
 
 [node name="BlizzardHighlands" type="Node2D"]
 script = ExtResource("2")
 cold_zone = true
 cold_damage_per_sec = 3
-camera_limit_right = 3920
+camera_limit_right = 8100
 camera_limit_bottom = 1200
 encounter_chapter = 3
 area_title = "暴风雪高地"
@@ -171,8 +172,15 @@ position = Vector2(20, 500)
 shape = SubResource("Sh_wall")
 
 [node name="WallRight" type="StaticBody2D" parent="."]
-position = Vector2(3780, 500)
+position = Vector2(3780, -200)
 [node name="Col" type="CollisionShape2D" parent="WallRight"]
+shape = SubResource("Sh_wall")
+
+[node name="SurveyLake" parent="." instance=ExtResource("lake")]
+
+[node name="LakeBoundaryWall" type="StaticBody2D" parent="."]
+position = Vector2(8110, 500)
+[node name="Col" type="CollisionShape2D" parent="LakeBoundaryWall"]
 shape = SubResource("Sh_wall")
 
 ; ─ 地面分段 ──────────────────────────────────────────────────────
@@ -249,7 +257,7 @@ position = Vector2(3260, 860)
 shape = SubResource("Sh_sl_xr")
 
 [node name="SlopeFinalL" type="StaticBody2D" parent="."]
-position = Vector2(3560, 840)
+position = Vector2(3640, 840)
 [node name="Col" type="CollisionShape2D" parent="SlopeFinalL"]
 shape = SubResource("Sh_sl_xl")
 
@@ -303,6 +311,7 @@ shape = SubResource("Sh_plat_sm")
 position = Vector2(3500, 620)
 [node name="Col" type="CollisionShape2D" parent="MidPlatJ"]
 shape = SubResource("Sh_plat_md")
+one_way_collision = true
 
 ; ─ 高层裸露山脊 (y=320~480, 极风区) ────────────────────────────
 [node name="HighRidgeA" type="StaticBody2D" parent="."]
@@ -484,7 +493,7 @@ position = Vector2(2900, 838)
 position = Vector2(3380, 838)
 
 [node name="Turret5" parent="." instance=ExtResource("5")]
-position = Vector2(3500, 798)
+position = Vector2(3500, 574)
 
 [node name="SnowmanHigh1" parent="." instance=ExtResource("4")]
 position = Vector2(2240, 542)

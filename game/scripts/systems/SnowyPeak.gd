@@ -493,9 +493,9 @@ func _ensure_descent_status_ui() -> void:
 	_descent_status_label.anchor_left = 1.0
 	_descent_status_label.anchor_right = 1.0
 	_descent_status_label.offset_left = -280.0
-	_descent_status_label.offset_top = 202.0
+	_descent_status_label.offset_top = 226.0
 	_descent_status_label.offset_right = -18.0
-	_descent_status_label.offset_bottom = 230.0
+	_descent_status_label.offset_bottom = 254.0
 	_descent_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_descent_status_label.add_theme_font_size_override("font_size", 15)
 	_descent_status_label.add_theme_constant_override("outline_size", 4)

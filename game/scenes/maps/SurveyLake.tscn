@@ -1,0 +1,69 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/SurveyLakeScenery.gd" id="scenery"]
+[ext_resource type="PackedScene" path="res://scenes/systems/CableCar.tscn" id="lift"]
+[ext_resource type="PackedScene" path="res://scenes/systems/HiddenCache.tscn" id="cache"]
+[ext_resource type="PackedScene" path="res://scenes/systems/SupplyPoint.tscn" id="supply"]
+
+[node name="SurveyLake" type="Node2D"]
+
+[node name="ShoreWorks" type="Node2D" parent="."]
+z_index = -3
+script = ExtResource("scenery")
+
+[node name="FloorLake" type="StaticBody2D" parent="."]
+
+[node name="Col" type="CollisionPolygon2D" parent="FloorLake"]
+polygon = PackedVector2Array(3790, 840, 4020, 840, 4090, 864, 4350, 805, 4590, 816, 4800, 882, 5120, 963, 5380, 985, 5840, 985, 6180, 940, 6450, 933, 6690, 970, 7010, 908, 7240, 847, 7400, 816, 7800, 816, 8110, 756, 8110, 1270, 3790, 1270)
+
+[node name="Visual" type="Polygon2D" parent="FloorLake"]
+polygon = PackedVector2Array(3790, 840, 4020, 840, 4090, 864, 4350, 805, 4590, 816, 4800, 882, 5120, 963, 5380, 985, 5840, 985, 6180, 940, 6450, 933, 6690, 970, 7010, 908, 7240, 847, 7400, 816, 7800, 816, 8110, 756, 8110, 1270, 3790, 1270)
+color = Color(0.40, 0.64, 0.73, 1)
+
+[node name="ShelfWest" type="StaticBody2D" parent="."]
+
+[node name="Col" type="CollisionPolygon2D" parent="ShelfWest"]
+polygon = PackedVector2Array(4800, 580, 5020, 530, 5250, 485, 5480, 481, 5750, 452, 5750, 489, 5540, 503, 5410, 573, 5270, 538, 5100, 596, 5030, 566, 4890, 632)
+
+[node name="Visual" type="Polygon2D" parent="ShelfWest"]
+polygon = PackedVector2Array(4800, 580, 5020, 530, 5250, 485, 5480, 481, 5750, 452, 5750, 489, 5540, 503, 5410, 573, 5270, 538, 5100, 596, 5030, 566, 4890, 632)
+color = Color(0.34, 0.49, 0.61, 1)
+
+[node name="SurveyTrestle" type="StaticBody2D" parent="."]
+
+[node name="Col" type="CollisionPolygon2D" parent="SurveyTrestle"]
+polygon = PackedVector2Array(5750, 452, 6240, 426, 6240, 446, 5750, 472)
+
+[node name="Visual" type="Polygon2D" parent="SurveyTrestle"]
+polygon = PackedVector2Array(5750, 452, 6240, 426, 6240, 446, 5750, 472)
+color = Color(0.41, 0.44, 0.47, 1)
+
+[node name="ShelfEast" type="StaticBody2D" parent="."]
+
+[node name="Col" type="CollisionPolygon2D" parent="ShelfEast"]
+polygon = PackedVector2Array(6240, 426, 6480, 390, 6690, 418, 6850, 418, 6850, 456, 6740, 493, 6580, 457, 6430, 490, 6350, 469, 6240, 480)
+
+[node name="Visual" type="Polygon2D" parent="ShelfEast"]
+polygon = PackedVector2Array(6240, 426, 6480, 390, 6690, 418, 6850, 418, 6850, 456, 6740, 493, 6580, 457, 6430, 490, 6350, 469, 6240, 480)
+color = Color(0.38, 0.55, 0.65, 1)
+
+[node name="ReturnLift" parent="." instance=ExtResource("lift")]
+position = Vector2(7450, 838)
+travel_offset = Vector2(-510, -410)
+speed = 175.0
+wait_time = 2.2
+activation_flag = "highland_lake_gauge_raised"
+pass_from_below = true
+
+[node name="LakeSupply" parent="." instance=ExtResource("supply")]
+position = Vector2(5460, 954)
+display_name = "湖畔救生箱"
+
+[node name="GaugeBook" parent="." instance=ExtResource("cache")]
+position = Vector2(6370, 382)
+cache_id = "highland_survey_fieldbook"
+cache_title = "北岸水位手簿"
+cache_description = "末页有师父的字：先收起渡绳，让孩子们到北岸。水位再高，回家的路也得画在上面。"
+gold_reward = 55
+contributes_to_trail = false
+prompt_action_text = "翻开手簿"

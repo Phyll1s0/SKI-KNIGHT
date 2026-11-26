@@ -1,0 +1,125 @@
+extends RefCounted
+
+# The same surveyed runs are used by the live map and the paused atlas.
+var runs: Dictionary = {}
+var cabins: Array[Node2D] = []
+var rooms: Array[Dictionary] = []
+
+func collect(map: Node, definitions: Array[Dictionary]) -> void:
+	runs.clear()
+	cabins.clear()
+	rooms = definitions.duplicate()
+	rooms.sort_custom(func(a: Dictionary, b: Dictionary): return a.rect.get_area() < b.rect.get_area())
+	for body: StaticBody2D in map.find_children("*", "StaticBody2D", true, false):
+		if not body.is_visible_in_tree() or not (body.collision_layer & 1):
+			continue
+		if body.has_method("survey_track"):
+			var track: PackedVector2Array = body.survey_track()
+			_record(track[0], track[1], true)
+			cabins.append(body)
+			continue
+		for col in body.get_children():
+			var vertices := PackedVector2Array()
+			if col is CollisionPolygon2D and not col.disabled:
+				vertices = col.polygon
+			elif col is CollisionShape2D and not col.disabled:
+				if col.shape is RectangleShape2D:
+					var r: Rect2 = col.shape.get_rect()
+					vertices = PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+				elif col.shape is ConvexPolygonShape2D:
+					vertices = Geometry2D.convex_hull(col.shape.points)
+			if vertices.size() < 3:
+				continue
+			vertices = col.global_transform * vertices
+			var area := 0.0
+			for i in vertices.size():
+				area += vertices[i - 1].cross(vertices[i])
+			for i in vertices.size():
+				var a := vertices[i - 1]
+				var b := vertices[i]
+				var d := b - a
+				if d.x * signf(area) > 4.0 and absf(d.y) <= absf(d.x) * 1.6:
+					_record(a, b, false)
+
+func room_at(at: Vector2) -> String:
+	for room in rooms:
+		if room.rect.has_point(at):
+			return room.id
+	return ""
+
+func local_floor_center(at: Vector2, half_height: float, scene_path: String) -> float:
+	var low := at.y
+	var high := at.y
+	for id: String in runs:
+		if not GameManager.is_room_discovered(scene_path, id):
+			continue
+		for run: Array in runs[id]:
+			var a: Vector2 = run[0]
+			var b: Vector2 = run[1]
+			if run[2] or at.x < minf(a.x,b.x) or at.x > maxf(a.x,b.x):
+				continue
+			var floor_y := lerpf(a.y,b.y,inverse_lerp(a.x,b.x,at.x))
+			if absf(floor_y-at.y) < half_height*1.65:
+				low = minf(low,floor_y)
+				high = maxf(high,floor_y)
+	return (low+high)*0.5
+
+static func draw_rider(canvas: Control, pos: Vector2, facing: float) -> void:
+	canvas.draw_circle(pos, 9, Color("#152024"))
+	canvas.draw_circle(pos, 8.6, Color("#fff2ce"), false, 1.5, true)
+	canvas.draw_colored_polygon(PackedVector2Array([pos+Vector2(6.5*facing,0),pos+Vector2(-4.5*facing,-5.5),pos+Vector2(-4.5*facing,5.5)]), Color("#fff0a9"))
+
+func _record(a: Vector2, b: Vector2, track: bool) -> void:
+	# A continuous floor can cross several rooms, including a smaller nested room.
+	var cuts: Array[float] = [0.0, 1.0]
+	for room in rooms:
+		var span := clip_interval(a, b, room.rect)
+		if span.x < span.y:
+			cuts.append(span.x)
+			cuts.append(span.y)
+	cuts.sort()
+	for i in range(1, cuts.size()):
+		if cuts[i] - cuts[i - 1] < 0.0001:
+			continue
+		var id := room_at(a.lerp(b, (cuts[i - 1] + cuts[i]) * 0.5))
+		if id.is_empty() and not rooms.is_empty():
+			continue
+		if not runs.has(id):
+			runs[id] = []
+		runs[id].append([a.lerp(b, cuts[i - 1]), a.lerp(b, cuts[i]), track])
+
+static func clip_interval(a: Vector2, b: Vector2, rect: Rect2) -> Vector2:
+	var interval := Vector2(0, 1)
+	for axis in 2:
+		var step := b[axis] - a[axis]
+		if absf(step) < 0.0001:
+			if a[axis] < rect.position[axis] or a[axis] > rect.end[axis]:
+				return Vector2.ONE
+			continue
+		var lo := (rect.position[axis] - a[axis]) / step
+		var hi := (rect.end[axis] - a[axis]) / step
+		interval.x = maxf(interval.x, minf(lo, hi))
+		interval.y = minf(interval.y, maxf(lo, hi))
+	return interval
+
+func draw_on(canvas: Control, offset: Vector2, scale: float, clip: Rect2, scene_path: String) -> void:
+	for id: String in runs:
+		if not id.is_empty() and not GameManager.is_room_discovered(scene_path, id):
+			continue
+		for run: Array in runs[id]:
+			var a: Vector2 = offset + run[0] * scale
+			var b: Vector2 = offset + run[1] * scale
+			var span := clip_interval(a, b, clip)
+			if span.x >= span.y:
+				continue
+			var left := a.lerp(b, span.x)
+			var right := a.lerp(b, span.y)
+			if run[2]:
+				canvas.draw_dashed_line(left, right, Color("#edb76f"), 1.8, 4.0)
+			else:
+				canvas.draw_line(left + Vector2.DOWN * 2, right + Vector2.DOWN * 2, Color("#3e7383"), 3, true)
+				canvas.draw_line(left, right, Color("#d6f5ed"), 2.4, true)
+	for cabin in cabins:
+		var pos := offset + cabin.global_position * scale
+		if clip.has_point(pos) and (rooms.is_empty() or GameManager.is_room_discovered(scene_path, room_at(cabin.global_position))):
+			canvas.draw_rect(Rect2(pos - Vector2(4, 2), Vector2(8, 4)), Color("#ffd295"))
