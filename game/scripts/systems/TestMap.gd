@@ -31,8 +31,6 @@ var _control_reward_cooldown: float = 0.0
 var _strike_reward_cooldown: float = 0.0
 var _training_notice_cooldown: float = 0.0
 var _strike_feedback_cooldown: float = 0.0
-var _control_label: Label = null
-var _strike_label: Label = null
 var _strike_target_root: Node2D = null
 
 func _ready() -> void:
@@ -403,26 +401,6 @@ func _add_entry_valley_landmarks() -> void:
 		Color(0.38, 0.48, 0.68, 0.64),
 		-4
 	)
-	_MAP_VISUAL_HELPER.add_world_label(
-		world,
-		"BellShelterLabel",
-		Vector2(3830, 500),
-		"风铃庇护所",
-		Color(0.82, 0.96, 1.0, 0.96),
-		220.0,
-		17,
-		4
-	)
-	_MAP_VISUAL_HELPER.add_world_label(
-		world,
-		"LiftGorgeLabel",
-		Vector2(4580, 485),
-		"旧升降沟",
-		Color(1.0, 0.84, 0.44, 0.94),
-		190.0,
-		16,
-		4
-	)
 
 func _add_snow_pine(parent: Node2D, pine_name: String, position: Vector2, scale_factor: float) -> void:
 	var pine := Node2D.new()
@@ -561,14 +539,6 @@ func _setup_training_challenges() -> void:
 			gate_index
 		)
 
-	_control_label = _MAP_VISUAL_HELPER.add_world_label(
-		training,
-		"ControlChallengeLabel",
-		Vector2(1510, 500),
-		"旧训练 · 控速穿门",
-		Color(0.62, 0.94, 1.0, 0.98),
-		230.0
-	)
 	_MAP_VISUAL_HELPER.add_route_arch(
 		training,
 		"StrikeTargetArch",
@@ -579,17 +549,9 @@ func _setup_training_challenges() -> void:
 		3
 	)
 	_create_strike_target(training)
-	_strike_label = _MAP_VISUAL_HELPER.add_world_label(
-		training,
-		"StrikeChallengeLabel",
-		Vector2(2480, 595),
-		"雪痕靶 · 带速斩击",
-		Color(1.0, 0.82, 0.38, 0.98),
-		220.0
-	)
 	if is_instance_valid(_player) and _player.has_signal("attack_performed"):
 		_player.connect("attack_performed", Callable(self, "_on_player_attack_performed"))
-	_refresh_training_labels()
+	_refresh_training_progress()
 
 func _setup_map_rooms() -> void:
 	if has_node("MapRooms"):
@@ -827,8 +789,9 @@ func _on_control_gate_body_entered(body: Node, gate_index: int) -> void:
 		_control_elapsed = 0.0
 		if _training_notice_cooldown <= 0.0:
 			_training_notice_cooldown = 5.0
-			NotificationManager.show_item_acquired(
-				"控速穿门开始",
+			_pulse_training_gate(1, Color("#b1fcff"))
+			NotificationManager.record_entry(
+				"控速穿门",
 				"沿蓝色雪线依次穿门。下坡要快，抵达平地前要把速度收回来。"
 			)
 		return
@@ -848,16 +811,24 @@ func _on_control_gate_body_entered(body: Node, gate_index: int) -> void:
 		_complete_control_challenge()
 	else:
 		_control_stage += 1
+		_pulse_training_gate(_control_stage, Color("#b1fcff"))
 
 func _get_player_snowflow_ratio() -> float:
 	if not is_instance_valid(_player) or not _player.has_method("get_snowflow_ratio"):
 		return 0.0
 	return float(_player.call("get_snowflow_ratio"))
 
+func _pulse_training_gate(index: int, tint: Color) -> void:
+	var arch := get_node_or_null("GeneratedTrainingChallenges/ControlGate%d" % index) as Node2D
+	if arch:
+		arch.modulate = tint
+		create_tween().tween_property(arch, "modulate", Color.WHITE, 0.6)
+
 func _fail_control_challenge(reason: String) -> void:
+	_pulse_training_gate(_control_stage, Color("#da966c"))
 	_control_active = false
 	_control_stage = 0
-	NotificationManager.show_item_acquired("控速训练未完成", reason)
+	NotificationManager.record_entry("控速穿门", reason)
 
 func _complete_control_challenge() -> void:
 	_control_active = false
@@ -874,7 +845,9 @@ func _on_player_attack_performed(world_position: Vector2, snowflow_ratio: float)
 	if snowflow_ratio < 0.60:
 		if _strike_feedback_cooldown <= 0.0:
 			_strike_feedback_cooldown = 1.8
-			NotificationManager.show_item_acquired(
+			_strike_target_root.modulate = Color("#9aafa9")
+			create_tween().tween_property(_strike_target_root, "modulate", Color.WHITE, 0.4)
+			NotificationManager.record_entry(
 				"斩击雪势不足",
 				"让雪势达到 60% 以上，再从雪沟上方斩过目标。"
 			)
@@ -898,7 +871,7 @@ func _award_training_completion(flag_name: String, title: String, first_completi
 		("师父留下的训练记录亮了起来。" if first_completion else "动作比上一次更干净。") \
 			+ "\n+%d G  +%d EXP" % [gold_reward, exp_reward]
 	)
-	_refresh_training_labels()
+	_refresh_training_progress()
 	if first_completion:
 		SaveSystem.save()
 
@@ -912,11 +885,7 @@ func _pulse_strike_target() -> void:
 	tween.parallel().tween_property(_strike_target_root, "modulate", Color.WHITE, 0.16)
 	tween.tween_property(_strike_target_root, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK)
 
-func _refresh_training_labels() -> void:
+func _refresh_training_progress() -> void:
 	if GameManager.has_story_flag(_CONTROL_CHALLENGE_FLAG) \
 			and GameManager.has_story_flag(_STRIKE_CHALLENGE_FLAG):
 		GameManager.set_story_flag("training_room_mastered", true)
-	if is_instance_valid(_control_label):
-		_control_label.text = "控速穿门 · 已完成" if GameManager.has_story_flag(_CONTROL_CHALLENGE_FLAG) else "旧训练 · 控速穿门"
-	if is_instance_valid(_strike_label):
-		_strike_label.text = "带速斩击 · 已完成" if GameManager.has_story_flag(_STRIKE_CHALLENGE_FLAG) else "雪痕靶 · 带速斩击"

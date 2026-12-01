@@ -87,7 +87,7 @@ func _sync_visuals() -> void:
 	var path: String = EquipmentManager.get_icon_path(eq_slot, level)
 	sprite.texture = _load_optional_texture(path)
 	sprite.visible = sprite.texture != null
-	label.visible = true
+	label.visible = not sprite.visible
 
 func _load_optional_texture(path: String) -> Texture2D:
 	if path.is_empty():

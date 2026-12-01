@@ -26,7 +26,7 @@ func _ready() -> void:
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_INTERACTION_VISUALS.expand_collision_shape(self, interaction_radius, Vector2(220.0, 172.0))
 	_INTERACTION_VISUALS.ensure_beacon(self, "SteleBeacon", Color(0.72, 0.92, 1.0, 0.82), 38.0, -144.0, 18)
-	KeybindManager.bindings_changed.connect(_refresh_prompt)
+	KeybindManager.prompt_changed.connect(_refresh_prompt)
 	_refresh_prompt()
 	_refresh_player_presence.call_deferred()
 
@@ -77,7 +77,7 @@ func _resolve_log_source() -> String:
 
 func _refresh_prompt() -> void:
 	prompt_label.text = "[%s] %s" % [
-		KeybindManager.get_combined_display_text("interact"),
+		KeybindManager.get_prompt_text("interact"),
 		prompt_action_text,
 	]
 

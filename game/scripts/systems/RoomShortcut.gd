@@ -24,7 +24,7 @@ func _ready() -> void:
 	collision_mask = 2
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
-	KeybindManager.bindings_changed.connect(_refresh_prompt)
+	KeybindManager.prompt_changed.connect(_refresh_prompt)
 	_INTERACTION_VISUALS.expand_collision_shape(self, 120.0, Vector2(170, 130))
 	_INTERACTION_VISUALS.ensure_beacon(self, "ShortcutBeacon", Color(0.76, 0.66, 1.0, 0.88), 30.0, -64.0, 18)
 	_apply_visual_state()
@@ -96,7 +96,7 @@ func _refresh_prompt() -> void:
 	if prompt_label == null:
 		return
 	var action_name := "穿行" if _is_unlocked() else ("破开封门" if can_unlock_here else "检查封门")
-	prompt_label.text = "[%s] %s" % [KeybindManager.get_combined_display_text("interact"), action_name]
+	prompt_label.text = "[%s] %s" % [KeybindManager.get_prompt_text("interact"), action_name]
 
 func _on_body_entered(body: Node) -> void:
 	if body.is_in_group("player"):

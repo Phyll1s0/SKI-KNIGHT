@@ -9,7 +9,7 @@ var rider: CharacterBody2D
 func _ready() -> void:
 	add_to_group("room_shortcut")
 	GameManager.story_flag_changed.connect(_flag_changed)
-	KeybindManager.bindings_changed.connect(_refresh)
+	KeybindManager.prompt_changed.connect(_refresh)
 	_refresh()
 
 func locked() -> bool:
@@ -22,7 +22,7 @@ func use_focused() -> void:
 	if not can_focus() or not is_instance_valid(other):
 		return
 	if locked() and not opens_from_here:
-		NotificationManager.show_item_acquired(caption,"木闩在另一面。沿主路走，不用在这里等。")
+		NotificationManager.show_item_acquired("从另一侧闩住了", caption)
 		return
 	if locked():
 		GameManager.set_story_flag(unlock_flag,true)
@@ -41,5 +41,5 @@ func _flag_changed(flag: String, _value: bool) -> void:
 
 func _refresh() -> void:
 	$Bell.latched = locked() and not opens_from_here
-	var action := "解闩并穿过" if locked() and opens_from_here else ("检查木闩" if locked() else "穿过")
-	prompt_label.text = "[%s] %s · %s" % [KeybindManager.get_display_text("interact"),action,caption]
+	var action := "抬闩" if locked() and opens_from_here else ("察看" if locked() else "穿过")
+	prompt_label.text = "[%s] %s" % [KeybindManager.get_prompt_text("interact"), action]

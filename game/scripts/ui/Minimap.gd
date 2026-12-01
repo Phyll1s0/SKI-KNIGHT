@@ -73,6 +73,7 @@ func _find_nodes() -> void:
 	_collect_enemies()
 	_collect_rooms()
 	_collect_area_name()
+	draw_area.tooltip_text = _get_help_text()
 	_survey.collect(_map, _rooms)
 
 func _collect_area_name() -> void:
@@ -152,19 +153,14 @@ func _on_draw() -> void:
 	else:
 		_draw_discovered_room_map(font)
 
-	draw_area.draw_rect(Rect2(0, MAP_HEIGHT - 26, MAP_WIDTH, 26), Color(0.065, 0.10, 0.15, 0.97))
-	if not _area_name.is_empty():
-		draw_area.draw_string(font, Vector2(10, MAP_HEIGHT - 7), _area_name, HORIZONTAL_ALIGNMENT_LEFT, MAP_WIDTH - 104, 15, Color("#e8f4ef"))
-	if not _rooms.is_empty():
-		draw_area.draw_string(font, Vector2(MAP_WIDTH - 102, MAP_HEIGHT - 7), "%s 全图" % KeybindManager.get_display_text("open_map"), HORIZONTAL_ALIGNMENT_RIGHT, 92, 15, Color("#c8ddda"))
 	draw_area.draw_rect(Rect2(Vector2.ZERO, Vector2(MAP_WIDTH, MAP_HEIGHT)), Color(0.5, 0.78, 1.0, 0.72), false, 1.5)
 
 func _draw_radar_map(font: Font) -> void:
 	var origin := _player.global_position
 	var cx := MAP_WIDTH * 0.5
-	var cy := (MAP_HEIGHT - 22.0) * 0.5
+	var cy := MAP_HEIGHT * 0.5
 	var markers: Array[Dictionary] = []
-	_survey.draw_on(draw_area, Vector2(cx, cy) - origin * _minimap_scale, _minimap_scale, Rect2(8, 8, MAP_WIDTH - 16, MAP_HEIGHT - 40), _scene_path)
+	_survey.draw_on(draw_area, Vector2(cx, cy) - origin * _minimap_scale, _minimap_scale, Rect2(8, 8, MAP_WIDTH - 16, MAP_HEIGHT - 16), _scene_path)
 	for enemy: Node2D in _enemies:
 		if not is_instance_valid(enemy):
 			continue
@@ -196,7 +192,7 @@ func _draw_radar_map(font: Font) -> void:
 		"anchor": Vector2(cx, cy), "kind": "player", "draw_kind": "player",
 		"priority": 100, "locked": true,
 	})
-	var marker_bounds := Rect2(Vector2(10.0, 10.0), Vector2(MAP_WIDTH - 20.0, MAP_HEIGHT - 38.0))
+	var marker_bounds := Rect2(Vector2(10.0, 10.0), Vector2(MAP_WIDTH - 20.0, MAP_HEIGHT - 16.0))
 	for marker in _MARKER_LAYOUT.layout(markers, marker_bounds, MARKER_GAP, 10.0):
 		_draw_layout_marker(marker, font)
 
@@ -204,7 +200,7 @@ func _draw_discovered_room_map(font: Font) -> void:
 	var transform := _get_room_map_transform()
 	if transform.is_empty():
 		return
-	var content_rect := Rect2(Vector2(9, 8), Vector2(MAP_WIDTH - 18.0, MAP_HEIGHT - 38.0))
+	var content_rect := Rect2(Vector2(9, 8), Vector2(MAP_WIDTH - 18.0, MAP_HEIGHT - 16.0))
 	var markers: Array[Dictionary] = []
 	if SnowOathManager.reveals_unknown_requirements():
 		for preview_room in _get_pathfinding_preview_rooms():
@@ -280,7 +276,7 @@ func _get_room_map_transform() -> Dictionary:
 		map_bounds = map_bounds.merge(room.rect) if map_bounds.has_area() else room.rect
 	if map_bounds.size.x <= 0.0 or map_bounds.size.y <= 0.0:
 		return {}
-	var content_size := Vector2(MAP_WIDTH - 18.0, MAP_HEIGHT - 38.0)
+	var content_size := Vector2(MAP_WIDTH - 18.0, MAP_HEIGHT - 16.0)
 	var fit_scale := minf(content_size.x / map_bounds.size.x, content_size.y / map_bounds.size.y)
 	var local_scale := maxf(fit_scale, content_size.x / LOCAL_WIDTH)
 	var draw_scale := lerpf(fit_scale, local_scale, inverse_lerp(SCALE_MIN, LOCAL_ZOOM, _minimap_scale)) if _minimap_scale <= LOCAL_ZOOM else local_scale * _minimap_scale / LOCAL_ZOOM
@@ -382,6 +378,17 @@ func _draw_map_point(point: Dictionary, point_pos: Vector2, font: Font) -> void:
 		draw_area.draw_line(point_pos + Vector2(-3, 5), point_pos + Vector2(-3, -5), tint, 2)
 		draw_area.draw_colored_polygon(PackedVector2Array([point_pos+Vector2(-3,-5),point_pos+Vector2(6,-3),point_pos+Vector2(-3,0)]), tint)
 		return
+	match String(point.kind):
+		"portal", "shop", "cache":
+			var path := PackedVector2Array()
+			match String(point.kind):
+				"portal": path = PackedVector2Array([Vector2(-4,5),Vector2(-4,-2),Vector2(-2,-5),Vector2(2,-5),Vector2(4,-2),Vector2(4,5)])
+				"shop": path = PackedVector2Array([Vector2(-5,-1),Vector2(-3,-5),Vector2(3,-5),Vector2(5,-1),Vector2(-5,-1),Vector2(-4,4),Vector2(4,4),Vector2(4,0)])
+				"cache": path = PackedVector2Array([Vector2(-5,4),Vector2(-5,-4),Vector2(5,-4),Vector2(5,4),Vector2(-5,4),Vector2(-5,-1),Vector2(5,-1)])
+			draw_area.draw_set_transform(point_pos)
+			draw_area.draw_polyline(path, tint, 1.8, true)
+			draw_area.draw_set_transform(Vector2.ZERO)
+			return
 	var symbol: String = point["symbol"]
 	draw_area.draw_circle(point_pos, 7.6, tint, false, 1.3, true)
 	draw_area.draw_string(font, point_pos + Vector2(-7, 4.5), symbol, HORIZONTAL_ALIGNMENT_CENTER, 14, 12, tint)
@@ -412,20 +419,13 @@ func _draw_layout_marker(marker: Dictionary, font: Font) -> void:
 			_draw_map_point(marker.get("point", {}), position, font)
 	var count := int(marker.get("count", 1))
 	if count > 1 and draw_kind != "player":
-		_draw_count_badge(position, count, font)
-
-func _draw_count_badge(position: Vector2, count: int, font: Font) -> void:
-	var badge_position := position + Vector2(6.0, -6.0)
-	var text := str(mini(count, 99))
-	draw_area.draw_circle(badge_position, 5.4, Color(0.02, 0.04, 0.08, 0.96))
-	draw_area.draw_circle(badge_position, 5.4, Color(0.84, 0.95, 1.0, 0.82), false, 1.0)
-	var text_width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x
-	draw_area.draw_string(font, badge_position + Vector2(-text_width * 0.5, 2.5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color.WHITE)
+		draw_area.draw_circle(position + Vector2(6, -6), 3.4, Color("#18282e"))
+		draw_area.draw_circle(position + Vector2(6, -6), 2.3, tint)
 
 func _get_edge_hint_position(point_pos: Vector2) -> Vector2:
 	return Vector2(
 		clampf(point_pos.x, EDGE_HINT_MARGIN, MAP_WIDTH - EDGE_HINT_MARGIN),
-		clampf(point_pos.y, EDGE_HINT_MARGIN, MAP_HEIGHT - 30.0)
+		clampf(point_pos.y, EDGE_HINT_MARGIN, MAP_HEIGHT - EDGE_HINT_MARGIN)
 	)
 
 func _draw_edge_hint_at(edge_pos: Vector2, tint: Color) -> void:
@@ -462,10 +462,12 @@ func _on_room_changed(scene_path: String, _room_id: String, room_name: String) -
 	if scene_path != _scene_path:
 		return
 	_area_name = room_name
+	draw_area.tooltip_text = _get_help_text()
 	draw_area.queue_redraw()
 
 func _get_help_text() -> String:
-	return "%s:显隐  %s/%s:缩放" % [
+	return "%s  ·  %s 全图  ·  %s 显隐  ·  %s/%s 缩放" % [
+		_area_name, KeybindManager.get_display_text("open_map"),
 		KeybindManager.get_display_text("toggle_minimap"),
 		KeybindManager.get_display_text("minimap_zoom_in"),
 		KeybindManager.get_display_text("minimap_zoom_out")

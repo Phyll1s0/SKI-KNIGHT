@@ -17,8 +17,7 @@ enum RewardKind {
 @onready var visual_root: Node2D = $VisualRoot
 @onready var badge: Polygon2D = $VisualRoot/Badge
 @onready var inner_badge: Polygon2D = $VisualRoot/InnerBadge
-@onready var glyph: Label = $VisualRoot/Glyph
-@onready var reward_label: Label = $VisualRoot/RewardLabel
+@onready var glyph: Line2D = $VisualRoot/Glyph
 
 var _can_pickup: bool = false
 var _collected: bool = false
@@ -71,32 +70,21 @@ func _get_player() -> Node2D:
 func _apply_visuals() -> void:
 	var base_color: Color = Color(0.42, 0.84, 1.0, 1.0)
 	var inner_color: Color = Color(0.88, 0.97, 1.0, 1.0)
-	var glyph_text: String = "技"
-	if label_text.is_empty():
-		match reward_kind:
-			RewardKind.PARALLEL_SKIING:
-				label_text = "获得平行式滑雪"
-			RewardKind.SUIT_FRAGMENT:
-				label_text = "获得雪服碎片"
-			RewardKind.GOGGLES_PART:
-				label_text = "获得雪镜零件"
 	match reward_kind:
 		RewardKind.PARALLEL_SKIING:
 			base_color = Color(0.36, 0.82, 1.0, 1.0)
 			inner_color = Color(0.88, 0.97, 1.0, 1.0)
-			glyph_text = "技"
+			glyph.points = PackedVector2Array([Vector2(-6,5),Vector2(-2,-5),Vector2(1,-6),Vector2(-2,5),Vector2(2,5),Vector2(6,-5)])
 		RewardKind.SUIT_FRAGMENT:
 			base_color = Color(0.92, 0.74, 0.34, 1.0)
 			inner_color = Color(1.0, 0.93, 0.7, 1.0)
-			glyph_text = "片"
+			glyph.points = PackedVector2Array([Vector2(-6,-3),Vector2(-2,-6),Vector2(4,-3),Vector2(6,4),Vector2(-2,6),Vector2(-6,-3)])
 		RewardKind.GOGGLES_PART:
 			base_color = Color(0.64, 0.88, 1.0, 1.0)
 			inner_color = Color(0.96, 0.99, 1.0, 1.0)
-			glyph_text = "件"
+			glyph.points = PackedVector2Array([Vector2(-7,-3),Vector2(7,-3),Vector2(5,3),Vector2(2,3),Vector2(0,0),Vector2(-2,3),Vector2(-5,3),Vector2(-7,-3)])
 	badge.color = base_color
 	inner_badge.color = inner_color
-	glyph.text = glyph_text
-	reward_label.text = label_text
 
 func _try_collect(body: Node) -> void:
 	if _collected or not _can_pickup:

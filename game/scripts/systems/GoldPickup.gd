@@ -10,7 +10,6 @@ extends Area2D
 @export var launch_velocity: Vector2 = Vector2.ZERO
 
 @onready var visual_root: Node2D = $VisualRoot
-@onready var amount_label: Label = $VisualRoot/AmountLabel
 
 var _can_pickup: bool = false
 var _collected: bool = false
@@ -21,7 +20,6 @@ func _ready() -> void:
 	set_collision_mask_value(2, true)
 	monitoring = true
 	monitorable = true
-	_refresh_label()
 	if pickup_delay > 0.0:
 		_can_pickup = false
 		monitoring = false
@@ -53,10 +51,6 @@ func _physics_process(delta: float) -> void:
 		return
 	if distance <= magnet_radius:
 		global_position = global_position.move_toward(player.global_position, magnet_speed * delta)
-
-func _refresh_label() -> void:
-	if amount_label != null:
-		amount_label.text = "%d G" % max(amount, 1)
 
 func _get_player() -> Node2D:
 	var players: Array = get_tree().get_nodes_in_group("player")

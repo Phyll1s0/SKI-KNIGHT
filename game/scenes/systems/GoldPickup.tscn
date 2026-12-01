@@ -24,24 +24,8 @@ color = Color(0.98, 0.84, 0.24, 1)
 polygon = PackedVector2Array(0, -8, 5, -5, 8, 0, 5, 5, 0, 8, -5, 5, -8, 0, -5, -5)
 color = Color(1, 0.94, 0.62, 1)
 
-[node name="Glyph" type="Label" parent="VisualRoot"]
-offset_left = -6.0
-offset_top = -10.0
-offset_right = 6.0
-offset_bottom = 10.0
-text = "G"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_font_sizes/font_size = 14
-theme_override_colors/font_color = Color(0.35, 0.2, 0.02, 1)
-
-[node name="AmountLabel" type="Label" parent="VisualRoot"]
-position = Vector2(-18, -28)
-text = "1 G"
-horizontal_alignment = 1
-theme_override_font_sizes/font_size = 14
-theme_override_constants/outline_size = 3
-theme_override_colors/font_color = Color(1, 0.96, 0.82, 1)
-theme_override_colors/font_outline_color = Color(0.24, 0.16, 0.02, 0.95)
+[node name="MintMark" type="Polygon2D" parent="VisualRoot"]
+polygon = PackedVector2Array(-4,0,0,-5,4,0,0,5)
+color = Color(0.64, 0.41, 0.09, 1)
 
 [connection signal="body_entered" from="." to="." method="_on_body_entered"]

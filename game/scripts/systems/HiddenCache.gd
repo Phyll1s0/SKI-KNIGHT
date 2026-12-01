@@ -44,8 +44,8 @@ func _ready() -> void:
 	_INTERACTION_VISUALS.expand_collision_shape(self, interaction_radius, Vector2(180.0, 120.0))
 	if not _opened:
 		_INTERACTION_VISUALS.ensure_beacon(self, "CacheBeacon", Color(1.0, 0.86, 0.36, 0.82), 28.0, -46.0, 14)
-	if not KeybindManager.bindings_changed.is_connected(_refresh_prompt):
-		KeybindManager.bindings_changed.connect(_refresh_prompt)
+	if not KeybindManager.prompt_changed.is_connected(_refresh_prompt):
+		KeybindManager.prompt_changed.connect(_refresh_prompt)
 	_refresh_prompt()
 	_apply_open_visuals()
 	body_entered.connect(_on_body_entered)
@@ -88,7 +88,7 @@ func _apply_open_visuals() -> void:
 
 func _refresh_prompt() -> void:
 	prompt_label.text = "[%s] %s" % [
-		KeybindManager.get_combined_display_text("interact"),
+		KeybindManager.get_prompt_text("interact"),
 		prompt_action_text,
 	]
 

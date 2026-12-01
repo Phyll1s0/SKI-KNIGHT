@@ -1,6 +1,9 @@
 extends Node
 
 signal bindings_changed
+signal prompt_changed
+
+var _pad_prompts := false
 
 const SETTINGS_PATH := "user://skiknight_keybinds.json"
 const ACTIONS := [
@@ -151,6 +154,8 @@ var custom_bindings: Dictionary = {}
 var _action_meta: Dictionary = {}
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	bindings_changed.connect(func(): prompt_changed.emit())
 	for entry in ACTIONS:
 		_action_meta[String(entry.get("action", ""))] = entry
 	_load_bindings()
@@ -173,6 +178,22 @@ func get_primary_event(action_name: String) -> InputEvent:
 func get_display_text(action_name: String) -> String:
 	var binding: Dictionary = _get_primary_binding(action_name)
 	return _binding_to_text(binding)
+
+func _input(event: InputEvent) -> void:
+	var pad := _pad_prompts
+	if (event is InputEventJoypadButton and event.pressed) or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.45):
+		pad = true
+	elif (event is InputEventKey or event is InputEventMouseButton) and event.is_pressed():
+		pad = false
+	if pad != _pad_prompts:
+		_pad_prompts = pad
+		prompt_changed.emit()
+
+func get_prompt_text(action_name: String) -> String:
+	for binding in _get_all_bindings(action_name):
+		if (binding.kind == "joy_button") == _pad_prompts:
+			return _binding_to_text(binding).trim_prefix("手柄 ")
+	return get_display_text(action_name)
 
 func get_combined_display_text(action_name: String) -> String:
 	var texts: Array[String] = []

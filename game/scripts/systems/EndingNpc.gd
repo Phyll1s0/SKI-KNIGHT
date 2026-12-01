@@ -11,7 +11,6 @@ const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHe
 @export var quote_duration: float = 5.0
 @export var accent_color: Color = Color(0.62, 0.86, 1.0, 1.0)
 
-@onready var name_label: Label = $NameLabel
 @onready var body_visual: Polygon2D = $VisualRoot/Body
 @onready var scarf_visual: Polygon2D = $VisualRoot/Scarf
 
@@ -26,8 +25,8 @@ func _ready() -> void:
 	set_collision_mask_value(2, true)
 	_INTERACTION_VISUALS.expand_collision_shape(self, interaction_radius, Vector2(190.0, 130.0))
 	_INTERACTION_VISUALS.ensure_beacon(self, "NpcBeacon", accent_color, 26.0, -70.0, 16)
-	if not KeybindManager.bindings_changed.is_connected(_refresh_prompt):
-		KeybindManager.bindings_changed.connect(_refresh_prompt)
+	if not KeybindManager.prompt_changed.is_connected(_refresh_prompt):
+		KeybindManager.prompt_changed.connect(_refresh_prompt)
 	_apply_visuals()
 	_refresh_prompt()
 	body_entered.connect(_on_body_entered)
@@ -60,8 +59,6 @@ func get_resolved_dialogue() -> String:
 	return dialogue_text
 
 func _apply_visuals() -> void:
-	if name_label != null:
-		name_label.text = display_name
 	if body_visual != null:
 		body_visual.color = Color(accent_color.r * 0.50, accent_color.g * 0.62, accent_color.b * 0.72, 0.96)
 	if scarf_visual != null:
@@ -69,7 +66,7 @@ func _apply_visuals() -> void:
 
 func _refresh_prompt() -> void:
 	prompt_label.text = "[%s] %s" % [
-		KeybindManager.get_combined_display_text("interact"),
+		KeybindManager.get_prompt_text("interact"),
 		prompt_action_text,
 	]
 

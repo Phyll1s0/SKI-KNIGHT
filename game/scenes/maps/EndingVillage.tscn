@@ -93,18 +93,6 @@ position = Vector2(38, -58)
 polygon = PackedVector2Array(0, -14, 13, -4, 8, 13, -9, 10, -13, -5)
 color = Color(1.0, 0.86, 0.34, 0.96)
 
-[node name="Label" type="Label" parent="TrailblazerBanner"]
-offset_left = -56.0
-offset_top = -128.0
-offset_right = 120.0
-offset_bottom = -100.0
-text = "开路人徽记"
-horizontal_alignment = 1
-theme_override_font_sizes/font_size = 14
-theme_override_constants/outline_size = 3
-theme_override_colors/font_color = Color(1.0, 0.92, 0.56, 1.0)
-theme_override_colors/font_outline_color = Color(0.04, 0.03, 0.02, 0.95)
-
 [node name="MentorLantern" type="Node2D" parent="."]
 visible = false
 position = Vector2(454, 660)
@@ -119,18 +107,6 @@ points = PackedVector2Array(0, 30, 0, -54)
 position = Vector2(0, -58)
 polygon = PackedVector2Array(-18, -20, 18, -20, 24, 12, 0, 24, -24, 12)
 color = Color(1.0, 0.78, 0.32, 0.86)
-
-[node name="Label" type="Label" parent="MentorLantern"]
-offset_left = -76.0
-offset_top = -110.0
-offset_right = 76.0
-offset_bottom = -82.0
-text = "守夜人归路灯"
-horizontal_alignment = 1
-theme_override_font_sizes/font_size = 14
-theme_override_constants/outline_size = 3
-theme_override_colors/font_color = Color(1.0, 0.90, 0.58, 1.0)
-theme_override_colors/font_outline_color = Color(0.04, 0.04, 0.06, 0.95)
 
 [node name="LockkeeperMemorial" type="Node2D" parent="."]
 visible = false
@@ -150,18 +126,6 @@ color = Color(0.60, 0.76, 0.90, 0.98)
 position = Vector2(44, 0)
 polygon = PackedVector2Array(-18, 18, -15, -38, 0, -52, 16, -35, 19, 18)
 color = Color(0.44, 0.66, 0.84, 0.96)
-
-[node name="Label" type="Label" parent="LockkeeperMemorial"]
-offset_left = -92.0
-offset_top = -104.0
-offset_right = 92.0
-offset_bottom = -76.0
-text = "三守锁者纪石"
-horizontal_alignment = 1
-theme_override_font_sizes/font_size = 14
-theme_override_constants/outline_size = 3
-theme_override_colors/font_color = Color(0.82, 0.94, 1.0, 1.0)
-theme_override_colors/font_outline_color = Color(0.04, 0.06, 0.10, 0.95)
 
 [node name="Ground" type="StaticBody2D" parent="."]
 position = Vector2(640, 704)

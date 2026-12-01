@@ -55,7 +55,7 @@ func _ready() -> void:
 	_INTERACTION_VISUALS.expand_collision_shape(self, interaction_radius)
 	_INTERACTION_VISUALS.ensure_beacon(self, "ShopBeacon", Color(1.0, 0.76, 0.22, 0.92), 42.0, -78.0, 18)
 	GameManager.gold_changed.connect(_refresh_ui)
-	KeybindManager.bindings_changed.connect(_refresh_input_hints)
+	KeybindManager.prompt_changed.connect(_refresh_input_hints)
 	_refresh_input_hints()
 	_ensure_oath_shop_row()
 	_refresh_player_presence.call_deferred()
@@ -81,10 +81,10 @@ func _toggle_shop() -> void:
 		_refresh_ui()
 
 func _refresh_input_hints() -> void:
-	prompt_label.text = "[%s] 购物" % KeybindManager.get_combined_display_text("interact")
+	prompt_label.text = "[%s] 购物" % KeybindManager.get_prompt_text("interact")
 	close_tip.text = "[ %s ] 开/关   [ %s ] 关闭" % [
-		KeybindManager.get_combined_display_text("interact"),
-		KeybindManager.get_combined_display_text("ui_cancel")
+		KeybindManager.get_prompt_text("interact"),
+		KeybindManager.get_prompt_text("ui_cancel")
 	]
 
 # _dummy 用于兼容 gold_changed(amount: int) 信号签名

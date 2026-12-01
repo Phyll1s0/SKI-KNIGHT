@@ -13,6 +13,7 @@ extends Area2D
 @export var required_equipment_level_b: int = 1
 @export var equipment_locked_text: String = ""
 
+var _rider: Node2D
 var _default_label_text: String = ""
 
 func _ready() -> void:
@@ -22,6 +23,7 @@ func _ready() -> void:
 	var label := get_node_or_null("PortalLabel") as Label
 	if label != null:
 		_default_label_text = label.text
+		label.hide()
 	if not EquipmentManager.equipment_changed.is_connected(_on_equipment_changed):
 		EquipmentManager.equipment_changed.connect(_on_equipment_changed)
 	if not GameManager.story_flag_changed.is_connected(_on_story_flag_changed):
@@ -31,6 +33,11 @@ func _ready() -> void:
 	var tween := create_tween().set_loops()
 	tween.tween_property($PortalOuter, "modulate:a", 0.35, 0.9).set_trans(Tween.TRANS_SINE)
 	tween.tween_property($PortalOuter, "modulate:a", 1.0, 0.9).set_trans(Tween.TRANS_SINE)
+
+func _process(_delta: float) -> void:
+	if not is_instance_valid(_rider):
+		_rider = get_parent().get_node_or_null("Player") as Node2D
+	$PortalLabel.visible = is_instance_valid(_rider) and _rider.global_position.distance_squared_to(global_position) < 140.0 * 140.0
 
 func _on_body_entered(body: Node) -> void:
 	if not body.is_in_group("player"):

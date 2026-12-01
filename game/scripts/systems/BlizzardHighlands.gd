@@ -36,7 +36,7 @@ const _SHELTER_ZONES: Array[Dictionary] = [
 var _wind_timer: float = 0.0
 var _tailwind_active: bool = true
 var _tailwind_trial_active: bool = false
-var _wind_status_label: Label = null
+var _wind_vane: Control
 
 @onready var _boss2: Node2D = $FrozenGuardBoss
 @onready var _portal_to_ice_cave: Area2D = $PortalToIceCave
@@ -84,7 +84,7 @@ func _process(delta: float) -> void:
 	super._process(delta)   # 调用 BaseMap 寒冷扣血
 	if _active_map_room_id.begins_with("rescue_"):
 		_tailwind_trial_active = false
-		_wind_status_label.text = "避风 · 绳场"
+		_wind_vane.hide()
 		return
 	_update_wind(delta)
 	_apply_wind(delta)
@@ -126,18 +126,19 @@ func _apply_wind(delta: float) -> void:
 	elif px > 400.0:
 		zone_mult = 0.62
 	var input_dir: float = Input.get_axis("move_left", "move_right")
-	var applied_direction := wind_direction
-	var force_multiplier := 1.0
-	if _tailwind_active:
-		if not is_zero_approx(input_dir):
-			applied_direction = signf(input_dir)
-		elif absf(_player.velocity.x) > 30.0:
-			applied_direction = signf(_player.velocity.x)
-		else:
-			applied_direction = 1.0
-		force_multiplier = 0.82
+	var applied_direction := _applied_wind_direction(input_dir)
+	var force_multiplier := 0.82 if _tailwind_active else 1.0
 	var resistance: float = 0.4 if input_dir * applied_direction < 0 else 1.0
 	_player.velocity.x += wind_force * applied_direction * resistance * zone_mult * force_multiplier * delta
+
+func _applied_wind_direction(input_dir: float) -> float:
+	if not _tailwind_active:
+		return wind_direction
+	if not is_zero_approx(input_dir):
+		return signf(input_dir)
+	if is_instance_valid(_player) and absf(_player.velocity.x) > 30.0:
+		return signf(_player.velocity.x)
+	return 1.0
 
 func _upgrade_map_readability() -> void:
 	_MAP_VISUAL_HELPER.ensure_canvas_backdrop(
@@ -711,46 +712,40 @@ func _get_active_shelter_name() -> String:
 	return ""
 
 func _ensure_wind_status_ui() -> void:
-	if _wind_status_label != null:
-		return
 	var layer := CanvasLayer.new()
 	layer.name = "WindStatusLayer"
-	layer.layer = 84
+	layer.layer = 8
 	add_child(layer)
-	_wind_status_label = Label.new()
-	_wind_status_label.name = "WindStatus"
-	_wind_status_label.anchor_left = 1.0
-	_wind_status_label.anchor_right = 1.0
-	_wind_status_label.offset_left = -250.0
-	_wind_status_label.offset_top = 226.0
-	_wind_status_label.offset_right = -18.0
-	_wind_status_label.offset_bottom = 254.0
-	_wind_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_wind_status_label.add_theme_font_size_override("font_size", 15)
-	_wind_status_label.add_theme_constant_override("outline_size", 4)
-	_wind_status_label.add_theme_color_override("font_outline_color", Color(0.02, 0.06, 0.11, 0.94))
-	var ui_font := SceneManager.get_ui_font()
-	if ui_font != null:
-		_wind_status_label.add_theme_font_override("font", ui_font)
-	layer.add_child(_wind_status_label)
+	_wind_vane = Control.new()
+	layer.add_child(_wind_vane)
+	_wind_vane.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_wind_vane.offset_left = -88
+	_wind_vane.offset_right = -18
+	_wind_vane.offset_top = 224
+	_wind_vane.offset_bottom = 260
+	_wind_vane.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_wind_vane.draw.connect(_draw_wind_vane)
 
 func _update_wind_status_ui() -> void:
-	if _wind_status_label == null:
-		return
-	var shelter_name := _get_active_shelter_name()
-	if not shelter_name.is_empty():
-		_wind_status_label.text = "避风 · %s" % shelter_name
-		_wind_status_label.add_theme_color_override("font_color", Color(0.62, 1.0, 0.80, 0.98))
-		return
-	var exposure := "寒脊 · " if is_instance_valid(_player) and _is_cold_exposed(_player.position) and not EquipmentManager.is_cold_proof() else ""
-	if _tailwind_active:
-		var remaining := maxf(_tailwind_duration() - _wind_timer, 0.0)
-		_wind_status_label.text = exposure + "顺风窗口  %.1fs" % remaining
-		_wind_status_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.40, 0.98))
-		return
-	var remaining := maxf(_WIND_CYCLE_DURATION - _wind_timer, 0.0)
-	_wind_status_label.text = exposure + "横风  %.1fs" % remaining
-	_wind_status_label.add_theme_color_override("font_color", Color(0.66, 0.88, 1.0, 0.96))
+	_wind_vane.visible = _get_active_shelter_name().is_empty()
+	_wind_vane.queue_redraw()
+
+func _draw_wind_vane() -> void:
+	var pin := Vector2(35,9)
+	var direction := _applied_wind_direction(Input.get_axis("move_left","move_right"))
+	var amplitude := 2.0 if _tailwind_active else 5.0
+	var tip := Vector2(direction*24, 3.0 + sin(_wind_timer*9.0)*amplitude)
+	_wind_vane.draw_line(pin+Vector2(0,-3),pin+Vector2(0,24),Color("#26393e"),4,true)
+	var ink := Color("#efbb62") if _tailwind_active else Color("#79c7d4")
+	_wind_vane.draw_colored_polygon(PackedVector2Array([pin,pin+tip,pin+Vector2(direction*15,7),pin+Vector2(0,10)]),ink)
+	var duration := _tailwind_duration() if _tailwind_active else _WIND_CYCLE_DURATION - _tailwind_duration()
+	var elapsed := _wind_timer if _tailwind_active else _wind_timer - _tailwind_duration()
+	_wind_vane.draw_line(Vector2(12,34),Vector2(58,34),Color("#28383e"),4,true)
+	_wind_vane.draw_line(Vector2(12,34),Vector2(12+46*clampf(1.0-elapsed/duration,0,1),34),ink,3,true)
+	if is_instance_valid(_player) and _is_cold_exposed(_player.position) and not EquipmentManager.is_cold_proof():
+		for side: float in [-1.0,0.0,1.0]:
+			var arm := Vector2(0,6).rotated(side*PI/3)
+			_wind_vane.draw_line(Vector2(8,13)-arm,Vector2(8,13)+arm,Color("#ceefff"),2,true)
 
 func _update_tailwind_trial() -> void:
 	if not is_instance_valid(_player) or GameManager.has_story_flag(_TAILWIND_TRIAL_FLAG):
@@ -811,19 +806,4 @@ func _add_wind_shelter_visuals() -> void:
 			float(shelter[3]),
 			Color(0.28, 0.43, 0.56, 0.78),
 			1
-		)
-	for label in [
-		["RidgeShelterLabel", Vector2(1760, 720), "避风"],
-		["CorridorShelterLabel", Vector2(3040, 716), "避风"],
-		["AntechamberShelterLabel", Vector2(3060, 90), "避风"],
-	]:
-		_MAP_VISUAL_HELPER.add_world_label(
-			shelters,
-			String(label[0]),
-			label[1],
-			String(label[2]),
-			Color(0.62, 1.0, 0.82, 0.94),
-			120.0,
-			13,
-			3
 		)

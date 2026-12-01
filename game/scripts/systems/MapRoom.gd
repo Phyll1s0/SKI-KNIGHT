@@ -51,7 +51,7 @@ func _show_discovery_title() -> void:
 	var scene := get_tree().current_scene
 	if scene == null or not scene.has_method("show_room_title"):
 		return
-	scene.call("show_room_title", display_name, landmark_name)
+	scene.call("show_room_title", display_name)
 
 func get_room_data() -> Dictionary:
 	return {

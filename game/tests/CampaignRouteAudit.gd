@@ -12,7 +12,8 @@ func _run() -> void:
 		push_error("CampaignRouteAudit requires an empty disposable user directory")
 		get_tree().quit(2)
 		return
-	var yard = _load_map("TestMap")
+	var yard = _load_map("TestMap", true)
+	await _check_travel_journal(yard)
 	await _check_patrol_floor(yard)
 	await _slide_to(yard, 1190)
 	_check(GameManager.player_hp == GameManager.player_max_hp, "first trough crosses without damage")
@@ -70,7 +71,7 @@ func _run() -> void:
 	await get_tree().physics_frame
 
 	var ridge = _load_map("BlizzardHighlands")
-	_check(not ridge.get_node("HUD/Minimap/Panel").get_global_rect().intersects(ridge._wind_status_label.get_global_rect()), "wind status leaves clear space below minimap")
+	_check(not ridge.get_node("HUD/Minimap/Panel").get_global_rect().intersects(ridge._wind_vane.get_global_rect()), "wind status leaves clear space below minimap")
 	var soldier = ridge.get_node("Snowman1")
 	var base_soldier = load("res://scenes/enemies/SnowmanSoldier.tscn").instantiate()
 	_check(soldier.max_hp == roundi(base_soldier.max_hp * 1.18) and soldier.attack_damage == roundi(base_soldier.attack_damage * 1.10), "actual highland soldier receives separate chapter curves")
@@ -129,11 +130,40 @@ func _run() -> void:
 		print("CAMPAIGN_ROUTE_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
 
-func _load_map(map_name: String):
+func _load_map(map_name: String, at_root := false):
 	var map = load("res://scenes/maps/%s.tscn" % map_name).instantiate()
 	map.area_title = ""
-	add_child(map)
+	if at_root:
+		get_tree().root.add_child(map)
+	else:
+		add_child(map)
 	return map
+
+func _check_travel_journal(map) -> void:
+	var previous := get_tree().current_scene
+	get_tree().current_scene = map
+	await get_tree().process_frame
+	var hud = map.get_node("HUD")
+	_check(not hud.has_node("ObjectivePanel") and hud.hp_bar.visible, "exploration keeps health but no objective plaque")
+	var menu = hud.get_node("PauseLayer/PauseOverlay")
+	menu.open_menu()
+	menu.get_node("VBox/JournalBtn").pressed.emit()
+	_check(menu.get_node("Journal").visible and not menu.get_node("VBox").visible, "the journal opens only on request")
+	_check(not menu.get_node("Journal/Page/Route").text.is_empty() and menu.get_node("Journal/Page/Stats").text.contains("金币"), "route and numbers remain retrievable")
+	menu.get_node("Journal/Page/Back").pressed.emit()
+	_check(get_tree().paused and menu.get_node("VBox").visible, "closing the notebook leaves the pause menu in control")
+	menu.close_menu()
+	get_tree().current_scene = previous
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_A
+	pad.pressed = true
+	KeybindManager._input(pad)
+	_check(KeybindManager.get_prompt_text("interact") == "B", "a controller shows one face button")
+	var key := InputEventKey.new()
+	key.keycode = KEY_D
+	key.pressed = true
+	KeybindManager._input(key)
+	_check(KeybindManager.get_prompt_text("interact") == "F", "keyboard prompt returns to the bound key")
 
 func _check_post_road(map) -> void:
 	var p: CharacterBody2D = map.get_node("Player")

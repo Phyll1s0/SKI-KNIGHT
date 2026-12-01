@@ -30,8 +30,8 @@ func _ready() -> void:
 	status_label.size = Vector2(210.0, 30.0)
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if not KeybindManager.bindings_changed.is_connected(_refresh_prompt):
-		KeybindManager.bindings_changed.connect(_refresh_prompt)
+	if not KeybindManager.prompt_changed.is_connected(_refresh_prompt):
+		KeybindManager.prompt_changed.connect(_refresh_prompt)
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 	_refresh_prompt()
@@ -115,7 +115,7 @@ func _refresh_prompt() -> void:
 		prompt_label.text = "生命已满"
 	else:
 		prompt_label.text = "[%s] %s" % [
-			KeybindManager.get_combined_display_text("interact"),
+			KeybindManager.get_prompt_text("interact"),
 			prompt_action_text,
 		]
 

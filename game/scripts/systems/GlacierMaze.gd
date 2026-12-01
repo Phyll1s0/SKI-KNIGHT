@@ -487,30 +487,12 @@ func _add_route_guides() -> void:
 			Color(0.96, 0.70, 0.22, 0.72),
 			2
 		)
-	_MAP_VISUAL_HELPER.add_world_label(
-		guides,
-		"SafeRouteLabel",
-		Vector2(520, 806),
-		"营地道 · 存档与补给",
-		Color(0.92, 0.98, 1.0, 0.94),
-		210.0
-	)
-	_MAP_VISUAL_HELPER.add_world_label(
-		guides,
-		"SpeedRouteLabel",
-		Vector2(670, 610),
-		"疾滑道 · 速度试炼",
-		Color(1.0, 0.82, 0.38, 0.98),
-		210.0
-	)
-	_MAP_VISUAL_HELPER.add_world_label(
-		guides,
-		"UpperRouteLabel",
-		Vector2(1240, 350),
-		"旧巡山道 · 遗物与手记",
-		Color(0.62, 0.90, 1.0, 0.96),
-		240.0
-	)
+	for entry in [[Vector2(426,880),0], [Vector2(440,740),1], [Vector2(1180,270),2]]:
+		var sign := preload("res://scripts/systems/AlpineTrailSign.gd").new()
+		sign.position = entry[0]
+		sign.kind = entry[1]
+		sign.z_index = 4
+		guides.add_child(sign)
 	_MAP_VISUAL_HELPER.add_route_line(
 		guides,
 		"ArchiveReturnRoute",

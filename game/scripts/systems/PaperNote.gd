@@ -44,7 +44,7 @@ func _ready() -> void:
 	body_label.text = note_text
 	title_label.text = entry_title
 	signature_label.text = signature_text
-	KeybindManager.bindings_changed.connect(_refresh_input_hints)
+	KeybindManager.prompt_changed.connect(_refresh_input_hints)
 	_refresh_input_hints()
 	_refresh_player_presence.call_deferred()
 
@@ -64,12 +64,12 @@ func use_focused() -> void:
 
 func _refresh_input_hints() -> void:
 	prompt_label.text = "[%s] %s" % [
-		KeybindManager.get_combined_display_text("interact"),
+		KeybindManager.get_prompt_text("interact"),
 		prompt_action_text,
 	]
 	close_tip.text = "[ %s ] 收起   [ %s ] 关闭" % [
-		KeybindManager.get_combined_display_text("interact"),
-		KeybindManager.get_combined_display_text("ui_cancel"),
+		KeybindManager.get_prompt_text("interact"),
+		KeybindManager.get_prompt_text("ui_cancel"),
 	]
 
 func _apply_note_font_overrides() -> void:

@@ -10,6 +10,9 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/SnowOathMenu.tscn" id="8"]
 [ext_resource type="PackedScene" path="res://scenes/ui/StoryLog.tscn" id="9"]
 
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/hp_icon.png" id="10"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/skill_cooldown_icon.png" id="11"]
+
 [sub_resource type="StyleBoxFlat" id="StyleBox_hp_fill"]
 bg_color = Color(0.85, 0.15, 0.15, 1.0)
 corner_radius_top_left = 4
@@ -23,20 +26,6 @@ corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
-
-[sub_resource type="StyleBoxFlat" id="StyleBox_exp_fill"]
-bg_color = Color(0.2, 0.6, 1.0, 1.0)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-
-[sub_resource type="StyleBoxFlat" id="StyleBox_exp_bg"]
-bg_color = Color(0.15, 0.15, 0.15, 0.8)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
 
 [sub_resource type="StyleBoxFlat" id="StyleBox_snowflow_fill"]
 bg_color = Color(0.42, 0.88, 1.0, 1.0)
@@ -52,18 +41,6 @@ corner_radius_top_right = 3
 corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBox_objective"]
-bg_color = Color(0.035, 0.08, 0.15, 0.86)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.48, 0.78, 1.0, 0.68)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-
 [sub_resource type="StyleBoxFlat" id="StyleBox_skill_slot"]
 bg_color = Color(0.32, 0.42, 0.56, 0.78)
 border_width_left = 1
@@ -71,18 +48,6 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.9, 0.96, 1.0, 0.82)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-
-[sub_resource type="StyleBoxFlat" id="StyleBox_equipment_slot"]
-bg_color = Color(0.34, 0.44, 0.58, 0.76)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.93, 0.97, 1.0, 0.72)
 corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4
@@ -110,21 +75,12 @@ theme_override_constants/separation = 6
 custom_minimum_size = Vector2(22, 24)
 
 [node name="Texture" type="TextureRect" parent="MarginContainer/VBox/HPRow/HPIcon"]
+texture = ExtResource("10")
 offset_top = 1.0
 offset_right = 22.0
 offset_bottom = 23.0
 expand_mode = 1
 stretch_mode = 6
-
-[node name="Fallback" type="Label" parent="MarginContainer/VBox/HPRow/HPIcon"]
-offset_top = 1.0
-offset_right = 22.0
-offset_bottom = 23.0
-text = "HP"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_colors/font_color = Color(1.0, 0.4, 0.4, 1.0)
-theme_override_font_sizes/font_size = 10
 
 [node name="HPBarWrap" type="CenterContainer" parent="MarginContainer/VBox/HPRow"]
 custom_minimum_size = Vector2(160, 24)
@@ -138,59 +94,9 @@ show_percentage = false
 theme_override_styles/fill = SubResource("StyleBox_hp_fill")
 theme_override_styles/background = SubResource("StyleBox_hp_bg")
 
-[node name="HPLabelWrap" type="CenterContainer" parent="MarginContainer/VBox/HPRow"]
-custom_minimum_size = Vector2(58, 24)
-
-[node name="HPLabel" type="Label" parent="MarginContainer/VBox/HPRow/HPLabelWrap"]
-text = "100 / 100"
-theme_override_font_sizes/font_size = 12
-
-; ── EXP Row ──────────────────────────────────────────────────
-[node name="EXPRow" type="HBoxContainer" parent="MarginContainer/VBox"]
-custom_minimum_size = Vector2(0, 24)
-theme_override_constants/separation = 6
-
-[node name="EXPIcon" type="Control" parent="MarginContainer/VBox/EXPRow"]
-custom_minimum_size = Vector2(22, 24)
-
-[node name="Texture" type="TextureRect" parent="MarginContainer/VBox/EXPRow/EXPIcon"]
-offset_top = 1.0
-offset_right = 22.0
-offset_bottom = 23.0
-expand_mode = 1
-stretch_mode = 6
-
-[node name="Fallback" type="Label" parent="MarginContainer/VBox/EXPRow/EXPIcon"]
-offset_top = 1.0
-offset_right = 22.0
-offset_bottom = 23.0
-text = "XP"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_colors/font_color = Color(0.55, 0.85, 1.0, 1.0)
-theme_override_font_sizes/font_size = 10
-
-[node name="LevelLabelWrap" type="CenterContainer" parent="MarginContainer/VBox/EXPRow"]
-custom_minimum_size = Vector2(38, 24)
-
-[node name="LevelLabel" type="Label" parent="MarginContainer/VBox/EXPRow/LevelLabelWrap"]
-text = "Lv.1"
-theme_override_colors/font_color = Color(0.4, 0.8, 1.0, 1)
-
-[node name="EXPBarWrap" type="CenterContainer" parent="MarginContainer/VBox/EXPRow"]
-custom_minimum_size = Vector2(160, 24)
-
-[node name="EXPBar" type="ProgressBar" parent="MarginContainer/VBox/EXPRow/EXPBarWrap"]
-custom_minimum_size = Vector2(160, 12)
-min_value = 0.0
-max_value = 100.0
-value = 0.0
-show_percentage = false
-theme_override_styles/fill = SubResource("StyleBox_exp_fill")
-theme_override_styles/background = SubResource("StyleBox_exp_bg")
-
 ; ── Snowflow Row ───────────────────────────────────────────
 [node name="SnowflowRow" type="HBoxContainer" parent="MarginContainer/VBox"]
+visible = false
 custom_minimum_size = Vector2(0, 24)
 theme_override_constants/separation = 6
 
@@ -200,14 +106,7 @@ text = "≫"
 horizontal_alignment = 1
 vertical_alignment = 1
 theme_override_colors/font_color = Color(0.52, 0.88, 1.0, 1.0)
-theme_override_font_sizes/font_size = 13
-
-[node name="SnowflowLabel" type="Label" parent="MarginContainer/VBox/SnowflowRow"]
-custom_minimum_size = Vector2(76, 24)
-text = "雪势"
-vertical_alignment = 1
-theme_override_colors/font_color = Color(0.68, 0.9, 1.0, 0.92)
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 21
 
 [node name="SnowflowBarWrap" type="CenterContainer" parent="MarginContainer/VBox/SnowflowRow"]
 custom_minimum_size = Vector2(136, 24)
@@ -223,6 +122,7 @@ theme_override_styles/background = SubResource("StyleBox_snowflow_bg")
 
 ; ── Skill Row ──────────────────────────────────────────────
 [node name="SkillRow" type="HBoxContainer" parent="MarginContainer/VBox"]
+visible = false
 custom_minimum_size = Vector2(0, 40)
 theme_override_constants/separation = 8
 
@@ -231,6 +131,7 @@ custom_minimum_size = Vector2(40, 40)
 theme_override_styles/panel = SubResource("StyleBox_skill_slot")
 
 [node name="SkillIcon" type="TextureRect" parent="MarginContainer/VBox/SkillRow/SkillSlot"]
+texture = ExtResource("11")
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
@@ -243,25 +144,6 @@ offset_bottom = 12.0
 expand_mode = 1
 stretch_mode = 6
 
-[node name="Fallback" type="Label" parent="MarginContainer/VBox/SkillRow/SkillSlot"]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_right = 40.0
-offset_bottom = 40.0
-text = "K"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_colors/font_color = Color(0.5, 0.85, 1.0, 1.0)
-theme_override_font_sizes/font_size = 16
-
-[node name="SkillLabel" type="Label" parent="MarginContainer/VBox/SkillRow"]
-custom_minimum_size = Vector2(54, 40)
-text = "[K]冰刃"
-vertical_alignment = 1
-theme_override_font_sizes/font_size = 12
-theme_override_colors/font_color = Color(0.5, 0.85, 1.0, 1)
-
 [node name="SkillBarWrap" type="CenterContainer" parent="MarginContainer/VBox/SkillRow"]
 custom_minimum_size = Vector2(112, 40)
 
@@ -272,261 +154,6 @@ max_value = 1.0
 value = 1.0
 show_percentage = false
 
-[node name="EquipmentRow" type="HBoxContainer" parent="MarginContainer/VBox"]
-theme_override_constants/separation = 6
-
-[node name="EquipmentLabel" type="Label" parent="MarginContainer/VBox/EquipmentRow"]
-text = "装备"
-theme_override_font_sizes/font_size = 12
-theme_override_colors/font_color = Color(0.85, 0.92, 1.0, 0.9)
-
-[node name="HelmetSlot" type="PanelContainer" parent="MarginContainer/VBox/EquipmentRow"]
-custom_minimum_size = Vector2(36, 36)
-theme_override_styles/panel = SubResource("StyleBox_equipment_slot")
-
-[node name="Icon" type="TextureRect" parent="MarginContainer/VBox/EquipmentRow/HelmetSlot"]
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -14.0
-offset_top = -14.0
-offset_right = 14.0
-offset_bottom = 14.0
-expand_mode = 1
-stretch_mode = 6
-
-[node name="Fallback" type="Label" parent="MarginContainer/VBox/EquipmentRow/HelmetSlot"]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_right = 36.0
-offset_bottom = 36.0
-text = "盔"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_colors/font_color = Color(0.88, 0.95, 1.0, 0.95)
-theme_override_font_sizes/font_size = 16
-
-[node name="LevelLabel" type="Label" parent="MarginContainer/VBox/EquipmentRow/HelmetSlot"]
-anchors_preset = 10
-anchor_left = 1.0
-anchor_top = 0.5
-anchor_right = 1.0
-anchor_bottom = 0.5
-offset_left = -12.0
-offset_top = -12.0
-offset_right = -2.0
-offset_bottom = -2.0
-text = "2"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_colors/font_color = Color(1.0, 0.95, 0.55, 1.0)
-theme_override_font_sizes/font_size = 10
-visible = false
-
-[node name="GogglesSlot" type="PanelContainer" parent="MarginContainer/VBox/EquipmentRow"]
-custom_minimum_size = Vector2(36, 36)
-theme_override_styles/panel = SubResource("StyleBox_equipment_slot")
-
-[node name="Icon" type="TextureRect" parent="MarginContainer/VBox/EquipmentRow/GogglesSlot"]
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -14.0
-offset_top = -14.0
-offset_right = 14.0
-offset_bottom = 14.0
-expand_mode = 1
-stretch_mode = 6
-
-[node name="Fallback" type="Label" parent="MarginContainer/VBox/EquipmentRow/GogglesSlot"]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_right = 36.0
-offset_bottom = 36.0
-text = "镜"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_colors/font_color = Color(0.88, 0.95, 1.0, 0.95)
-theme_override_font_sizes/font_size = 16
-
-[node name="LevelLabel" type="Label" parent="MarginContainer/VBox/EquipmentRow/GogglesSlot"]
-anchors_preset = 10
-anchor_left = 1.0
-anchor_top = 0.5
-anchor_right = 1.0
-anchor_bottom = 0.5
-offset_left = -12.0
-offset_top = -12.0
-offset_right = -2.0
-offset_bottom = -2.0
-text = "2"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_colors/font_color = Color(1.0, 0.95, 0.55, 1.0)
-theme_override_font_sizes/font_size = 10
-visible = false
-
-[node name="SnowboardSlot" type="PanelContainer" parent="MarginContainer/VBox/EquipmentRow"]
-custom_minimum_size = Vector2(36, 36)
-theme_override_styles/panel = SubResource("StyleBox_equipment_slot")
-
-[node name="Icon" type="TextureRect" parent="MarginContainer/VBox/EquipmentRow/SnowboardSlot"]
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -14.0
-offset_top = -14.0
-offset_right = 14.0
-offset_bottom = 14.0
-expand_mode = 1
-stretch_mode = 6
-
-[node name="Fallback" type="Label" parent="MarginContainer/VBox/EquipmentRow/SnowboardSlot"]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_right = 36.0
-offset_bottom = 36.0
-text = "板"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_colors/font_color = Color(0.88, 0.95, 1.0, 0.95)
-theme_override_font_sizes/font_size = 16
-
-[node name="LevelLabel" type="Label" parent="MarginContainer/VBox/EquipmentRow/SnowboardSlot"]
-anchors_preset = 10
-anchor_left = 1.0
-anchor_top = 0.5
-anchor_right = 1.0
-anchor_bottom = 0.5
-offset_left = -12.0
-offset_top = -12.0
-offset_right = -2.0
-offset_bottom = -2.0
-text = "2"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_colors/font_color = Color(1.0, 0.95, 0.55, 1.0)
-theme_override_font_sizes/font_size = 10
-visible = false
-
-[node name="SuitSlot" type="PanelContainer" parent="MarginContainer/VBox/EquipmentRow"]
-custom_minimum_size = Vector2(36, 36)
-theme_override_styles/panel = SubResource("StyleBox_equipment_slot")
-
-[node name="Icon" type="TextureRect" parent="MarginContainer/VBox/EquipmentRow/SuitSlot"]
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -14.0
-offset_top = -14.0
-offset_right = 14.0
-offset_bottom = 14.0
-expand_mode = 1
-stretch_mode = 6
-
-[node name="Fallback" type="Label" parent="MarginContainer/VBox/EquipmentRow/SuitSlot"]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_right = 36.0
-offset_bottom = 36.0
-text = "服"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_colors/font_color = Color(0.88, 0.95, 1.0, 0.95)
-theme_override_font_sizes/font_size = 16
-
-[node name="LevelLabel" type="Label" parent="MarginContainer/VBox/EquipmentRow/SuitSlot"]
-anchors_preset = 10
-anchor_left = 1.0
-anchor_top = 0.5
-anchor_right = 1.0
-anchor_bottom = 0.5
-offset_left = -12.0
-offset_top = -12.0
-offset_right = -2.0
-offset_bottom = -2.0
-text = "2"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_colors/font_color = Color(1.0, 0.95, 0.55, 1.0)
-theme_override_font_sizes/font_size = 10
-visible = false
-; ── Gold Row ────────────────────────────────────────────
-[node name="GoldRow" type="HBoxContainer" parent="MarginContainer/VBox"]
-theme_override_constants/separation = 5
-
-[node name="GoldIcon" type="Label" parent="MarginContainer/VBox/GoldRow"]
-text = "●"
-theme_override_colors/font_color = Color(1.0, 0.82, 0.1, 1.0)
-theme_override_font_sizes/font_size = 14
-
-[node name="GoldLabel" type="Label" parent="MarginContainer/VBox/GoldRow"]
-text = "0"
-theme_override_colors/font_color = Color(1.0, 0.88, 0.3, 1.0)
-theme_override_font_sizes/font_size = 14
-; ── Skills Row ────────────────────────────────────────────
-[node name="SkillsRow" type="HBoxContainer" parent="MarginContainer/VBox"]
-theme_override_constants/separation = 5
-
-[node name="SkillsIcon" type="Label" parent="MarginContainer/VBox/SkillsRow"]
-text = "★"
-theme_override_colors/font_color = Color(0.5, 0.85, 1.0, 1.0)
-theme_override_font_sizes/font_size = 14
-
-[node name="SkillsLabel" type="Label" parent="MarginContainer/VBox/SkillsRow"]
-text = "技能: 无"
-theme_override_colors/font_color = Color(0.6, 0.9, 1.0, 1.0)
-theme_override_font_sizes/font_size = 14
-
-; ── Current Objective ──────────────────────────────────────
-[node name="ObjectivePanel" type="PanelContainer" parent="."]
-anchors_preset = 10
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -260.0
-offset_top = 16.0
-offset_right = 260.0
-offset_bottom = 82.0
-grow_horizontal = 2
-mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBox_objective")
-
-[node name="Padding" type="MarginContainer" parent="ObjectivePanel"]
-layout_mode = 2
-theme_override_constants/margin_left = 16
-theme_override_constants/margin_top = 8
-theme_override_constants/margin_right = 16
-theme_override_constants/margin_bottom = 8
-
-[node name="VBox" type="VBoxContainer" parent="ObjectivePanel/Padding"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Title" type="Label" parent="ObjectivePanel/Padding/VBox"]
-layout_mode = 2
-text = "当前目标"
-theme_override_colors/font_color = Color(0.54, 0.84, 1.0, 0.92)
-theme_override_font_sizes/font_size = 12
-
-[node name="Text" type="Label" parent="ObjectivePanel/Padding/VBox"]
-layout_mode = 2
-text = "沿雪道继续前进"
-horizontal_alignment = 1
-text_overrun_behavior = 3
-theme_override_colors/font_color = Color(0.94, 0.98, 1.0, 1.0)
-theme_override_font_sizes/font_size = 16
 ; ── Minimap ────────────────────────────────────────────────
 [node name="Minimap" parent="." instance=ExtResource("2")]
 
@@ -539,23 +166,14 @@ theme_override_font_sizes/font_size = 16
 ; ── 游戏结束遮罩（默认隐藏，玩家死亡后弹出）──────────
 [node name="GameOverOverlay" parent="." instance=ExtResource("5")]
 ; ── 暂停菜单（ESC 打开，继续后原地恢复）──────────
-[node name="PauseOverlay" parent="." instance=ExtResource("6")]
+[node name="PauseLayer" type="CanvasLayer" parent="."]
+layer = 205
+
+[node name="PauseOverlay" parent="PauseLayer" instance=ExtResource("6")]
 [node name="DeveloperOverlay" parent="." instance=ExtResource("7")]
 ; ── 场景环境雪花（轻飘感）────────────────────────────────────
 [node name="SnowParticles" parent="." instance=ExtResource("4")]
 position = Vector2(640, 360)
-
-; ── 调试标签 ────────────────────────────────────
-[node name="DebugLabel" type="Label" parent="."]
-visible = false
-position = Vector2(10, 610)
-size = Vector2(1080, 78)
-text = "坐标调试: waiting..."
-theme_override_colors/font_color = Color(1.0, 1.0, 0.0, 1.0)
-theme_override_colors/font_shadow_color = Color(0.0, 0.0, 0.0, 1.0)
-theme_override_constants/shadow_offset_x = 2
-theme_override_constants/shadow_offset_y = 2
-theme_override_font_sizes/font_size = 16
 
 ; ── 复活倒计时 ─────────────────────────────────
 [node name="RespawnLabel" type="Label" parent="."]

@@ -28,9 +28,8 @@ func _on_body_entered(body: Node) -> void:
 	# 显示技能获得通知
 	var notif: Dictionary = NotificationManager.get_skill_description(skill)
 	NotificationManager.show_item_acquired(notif["name"], notif["desc"])
-	label.visible = true
+	set_deferred("monitoring", false)
 	# 显示提示后淡出消失
 	var tween := create_tween()
-	tween.tween_property(label, "modulate:a", 0.0, 1.5).set_delay(1.0)
-	tween.parallel().tween_property(self, "modulate:a", 0.0, 0.5).set_delay(1.0)
+	tween.tween_property(self, "modulate:a", 0.0, 0.35)
 	tween.tween_callback(queue_free)

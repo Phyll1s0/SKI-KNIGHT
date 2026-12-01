@@ -36,8 +36,8 @@ func _ready() -> void:
 		body_entered.connect(_on_body_entered)
 	if not body_exited.is_connected(_on_body_exited):
 		body_exited.connect(_on_body_exited)
-	if not KeybindManager.bindings_changed.is_connected(_refresh_prompt):
-		KeybindManager.bindings_changed.connect(_refresh_prompt)
+	if not KeybindManager.prompt_changed.is_connected(_refresh_prompt):
+		KeybindManager.prompt_changed.connect(_refresh_prompt)
 	_refresh_prompt()
 	_apply_completion_visual()
 	_refresh_player_presence.call_deferred()
@@ -212,7 +212,7 @@ func _apply_completion_visual() -> void:
 
 func _refresh_prompt() -> void:
 	prompt_label.text = "[%s] %s" % [
-		KeybindManager.get_combined_display_text("interact"),
+		KeybindManager.get_prompt_text("interact"),
 		prompt_action_text,
 	]
 

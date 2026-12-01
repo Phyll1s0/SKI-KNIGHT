@@ -21,7 +21,7 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -160.0
-offset_top = -120.0
+offset_top = -185.0
 offset_right = 160.0
 offset_bottom = 120.0
 theme_override_constants/separation = 20
@@ -34,6 +34,11 @@ theme_override_font_sizes/font_size = 38
 
 [node name="ContinueBtn" type="Button" parent="VBox"]
 text = "继续游戏"
+custom_minimum_size = Vector2(320, 48)
+theme_override_font_sizes/font_size = 18
+
+[node name="JournalBtn" type="Button" parent="VBox"]
+text = "行程手记"
 custom_minimum_size = Vector2(320, 48)
 theme_override_font_sizes/font_size = 18
 
@@ -52,6 +57,43 @@ text = "保存并返回主菜单"
 custom_minimum_size = Vector2(320, 48)
 theme_override_font_sizes/font_size = 18
 
+[node name="Journal" type="CenterContainer" parent="."]
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Page" type="VBoxContainer" parent="Journal"]
+custom_minimum_size = Vector2(610, 0)
+theme_override_constants/separation = 15
+
+[node name="Room" type="Label" parent="Journal/Page"]
+theme_override_font_sizes/font_size = 32
+theme_override_colors/font_color = Color(0.98, 0.84, 0.60, 1)
+
+[node name="Route" type="Label" parent="Journal/Page"]
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 23
+
+[node name="Divider" type="HSeparator" parent="Journal/Page"]
+
+[node name="Stats" type="Label" parent="Journal/Page"]
+theme_override_font_sizes/font_size = 19
+
+[node name="Kit" type="Label" parent="Journal/Page"]
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 19
+
+[node name="Last" type="Label" parent="Journal/Page"]
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.79, 0.88, 0.88, 1)
+
+[node name="Back" type="Button" parent="Journal/Page"]
+custom_minimum_size = Vector2(128, 40)
+size_flags_horizontal = 0
+text = "返回"
+theme_override_font_sizes/font_size = 20
+
 [node name="KeybindSettings" parent="." instance=ExtResource("2")]
 
 [node name="GamepadSettings" parent="." instance=ExtResource("3")]
@@ -60,3 +102,5 @@ theme_override_font_sizes/font_size = 18
 [connection signal="pressed" from="VBox/SettingsBtn" to="." method="_on_settings_pressed"]
 [connection signal="pressed" from="VBox/GamepadBtn" to="." method="_on_gamepad_pressed"]
 [connection signal="pressed" from="VBox/MenuBtn" to="." method="_on_menu_pressed"]
+[connection signal="pressed" from="VBox/JournalBtn" to="." method="_show_journal" binds=[true]]
+[connection signal="pressed" from="Journal/Page/Back" to="." method="_show_journal" binds=[false]]

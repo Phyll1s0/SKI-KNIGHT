@@ -573,9 +573,9 @@ func _on_scene_transition_finished() -> void:
 func _show_area_title() -> void:
 	if not is_instance_valid(_room_title_layer) and not area_title.strip_edges().is_empty():
 		var duration := area_title_duration if area_title_duration > 0.0 else _TITLE_TOTAL_TIME
-		show_room_title(area_title, "", maxf(0.0, duration - 0.5))
+		show_room_title(area_title, maxf(0.0, duration - 0.5))
 
-func show_room_title(title_text: String, landmark_text: String = "", hold_time := 1.55) -> void:
+func show_room_title(title_text: String, hold_time := 1.55) -> void:
 	if title_text.strip_edges().is_empty():
 		return
 	if is_instance_valid(_room_title_layer):
@@ -604,19 +604,6 @@ func show_room_title(title_text: String, landmark_text: String = "", hold_time :
 	if ui_font != null:
 		title.add_theme_font_override("font", ui_font)
 	_room_title_content.add_child(title)
-
-	var subtitle := Label.new()
-	subtitle.position = Vector2(34.0, 278.0)
-	subtitle.text = " · ".join([area_title, landmark_text]) if not area_title.is_empty() else landmark_text
-	subtitle.visible = not landmark_text.strip_edges().is_empty()
-	subtitle.add_theme_font_size_override("font_size", 13)
-	subtitle.add_theme_color_override("font_color", Color(0.61, 0.81, 0.90, 0.92))
-	subtitle.add_theme_color_override("font_shadow_color", Color(0.02, 0.06, 0.10, 0.92))
-	subtitle.add_theme_constant_override("shadow_offset_x", 2)
-	subtitle.add_theme_constant_override("shadow_offset_y", 2)
-	if ui_font != null:
-		subtitle.add_theme_font_override("font", ui_font)
-	_room_title_content.add_child(subtitle)
 
 	_room_title_content.modulate.a = 0.0
 	_room_title_tween = create_tween()

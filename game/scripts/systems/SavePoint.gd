@@ -26,8 +26,8 @@ func _ready() -> void:
 	_rest_menu.configure(self)
 	if not body_exited.is_connected(_on_body_exited):
 		body_exited.connect(_on_body_exited)
-	if not KeybindManager.bindings_changed.is_connected(_refresh_prompt):
-		KeybindManager.bindings_changed.connect(_refresh_prompt)
+	if not KeybindManager.prompt_changed.is_connected(_refresh_prompt):
+		KeybindManager.prompt_changed.connect(_refresh_prompt)
 	_refresh_prompt()
 	_activate_existing_player.call_deferred()
 
@@ -117,4 +117,4 @@ func _show_saved_feedback() -> void:
 func _refresh_prompt() -> void:
 	if prompt_label == null:
 		return
-	prompt_label.text = "[%s] 休息" % KeybindManager.get_combined_display_text("interact")
+	prompt_label.text = "[%s] 休息" % KeybindManager.get_prompt_text("interact")

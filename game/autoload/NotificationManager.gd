@@ -5,13 +5,25 @@ extends Node
 const _NOTIFICATION_SCENE := preload("res://scenes/ui/ItemNotification.tscn")
 
 var _notification_instance: CanvasLayer = null
+var last_entry := ""
 var _queue: Array = []  # 排队中的通知 [{name, desc}, ...]
 
 func _ready() -> void:
 	_notification_instance = _NOTIFICATION_SCENE.instantiate()
 	add_child(_notification_instance)
+	get_tree().scene_changed.connect(_clear_menu_entry)
+
+func _clear_menu_entry() -> void:
+	var scene := get_tree().current_scene
+	if scene != null and scene.scene_file_path == "res://scenes/ui/MainMenu.tscn":
+		last_entry = ""
+		_queue.clear()
+
+func record_entry(item_name: String, description: String) -> void:
+	last_entry = item_name if description.is_empty() else "%s：%s" % [item_name, description.strip_edges()]
 
 func show_item_acquired(item_name: String, description: String) -> void:
+	record_entry(item_name, description)
 	if _notification_instance == null:
 		return
 	if _notification_instance.has_method("is_showing") and _notification_instance.call("is_showing"):

@@ -499,7 +499,7 @@ func _ensure_descent_status_ui() -> void:
 	_descent_status_label.offset_right = -18.0
 	_descent_status_label.offset_bottom = 254.0
 	_descent_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_descent_status_label.add_theme_font_size_override("font_size", 15)
+	_descent_status_label.add_theme_font_size_override("font_size", 21)
 	_descent_status_label.add_theme_constant_override("outline_size", 4)
 	_descent_status_label.add_theme_color_override("font_outline_color", Color(0.02, 0.05, 0.10, 0.94))
 	var ui_font := SceneManager.get_ui_font()
@@ -552,18 +552,10 @@ func _update_descent_status_ui() -> void:
 		return
 	var on_descent := _player.global_position.x >= DESCENT_START_X \
 		and GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG)
-	_descent_status_label.visible = on_descent
-	if not on_descent:
-		return
-	if GameManager.has_story_flag(_DESCENT_TRIAL_FLAG):
-		_descent_status_label.text = "高雪势线  已完成"
-		_descent_status_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.38, 0.98))
-	elif _descent_trial_active:
-		_descent_status_label.text = "高雪势线  %.1fs" % maxf(_DESCENT_TRIAL_TIME_LIMIT - _descent_trial_elapsed, 0.0)
+	_descent_status_label.visible = on_descent and _descent_trial_active
+	if _descent_status_label.visible:
+		_descent_status_label.text = "%.1f s" % maxf(_DESCENT_TRIAL_TIME_LIMIT - _descent_trial_elapsed, 0.0)
 		_descent_status_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.32, 0.98))
-	else:
-		_descent_status_label.text = "安全缆车线 / 雪势喷流线"
-		_descent_status_label.add_theme_color_override("font_color", Color(0.66, 0.90, 1.0, 0.96))
 
 func _on_final_boss_defeated() -> void:
 	if _ending_sequence_started:

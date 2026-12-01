@@ -116,7 +116,7 @@ func _smallest_room_at(rooms: Array, world_position: Vector2):
 func _test_title_placement_contract() -> void:
 	var source := FileAccess.get_file_as_string("res://scripts/systems/BaseMap.gd")
 	_expect(source.contains("title.position = Vector2(32.0, 242.0)"), "room title starts below the left HUD")
-	_expect(source.contains("subtitle.position = Vector2(34.0, 278.0)"), "room landmark subtitle starts below the title")
+	_expect(!source.contains("subtitle := Label"), "landmark descriptions stay in the atlas instead of a second discovery caption")
 	_expect(source.contains("_room_title_tween.kill()"), "a fading title cannot remove a newly discovered room title")
 
 
