@@ -539,6 +539,8 @@ func _get_darkness_profile() -> Dictionary:
 	if _dark_ambush_active:
 		return {"half_size": Vector2(125, 84), "feather": 125.0, "alpha": 0.985}
 	match GameManager.current_room_id:
+		"rescue_echo_hall": return {"half_size":Vector2(232,148),"feather":145.0,"alpha":0.91}
+		"rescue_echo_loft": return {"half_size":Vector2(310,184),"feather":168.0,"alpha":0.83}
 		"blue_lantern_entrance":
 			return {"half_size": Vector2(270, 170), "feather": 170.0, "alpha": 0.88}
 		"black_square_maze":

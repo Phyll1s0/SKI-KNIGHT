@@ -398,6 +398,19 @@ func _test_avalanche_giant_boss(player: MockPlayer) -> void:
 	player.global_position = boss.global_position + Vector2(36.0, 0.0)
 	_expect(boss.get_phase_attack_set().size() <= 3, "avalanche giant phase has no more than three base attacks")
 	_expect(not boss.punch_area.monitoring and not boss.slam_area.monitoring and not boss.avalanche_area.monitoring, "avalanche giant starts with damage areas disabled")
+	player.global_position = boss.global_position + Vector2(120,0)
+	boss._change_state(states.SLAM_WINDUP)
+	boss._show_landing_mark()
+	var landing: Vector2 = boss._slam_mark
+	boss._telegraph._process(0.1)
+	player.position.x -= 270
+	boss._show_landing_mark()
+	_expect(boss._telegraph._pulse_time > 0.5, "refreshing a warning does not restart the pulse")
+	_expect(boss._telegraph.global_position.is_equal_approx(landing) and landing.x > player.position.x+200, "a player crossing behind the giant does not drag the landing mark")
+	boss._change_state(states.SLAM_AIR)
+	_expect(boss._telegraph.visible, "advertised landing survives takeoff")
+	boss._change_state(states.SLAM_LAND)
+	_expect(not boss._telegraph.visible, "landing ends the advance warning")
 	boss._change_state(states.PUNCH)
 	boss._attack_hit_done = false
 	player.reset_hits()

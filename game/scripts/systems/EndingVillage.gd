@@ -12,10 +12,21 @@ func _ready() -> void:
 	GameManager.player_hp = GameManager.player_max_hp
 	super._ready()
 	_hang_station_lamps()
+	_write_rescue_reply()
 	_refresh_collection_memorials()
 	if not GameManager.has_story_flag(_ENDING_VILLAGE_INTRO_FLAG):
 		GameManager.set_story_flag(_ENDING_VILLAGE_INTRO_FLAG, true)
 		_play_intro_quote.call_deferred()
+
+func _write_rescue_reply() -> void:
+	var finds := PackedStringArray()
+	for route: Dictionary in preload("res://scripts/systems/RescueRouteData.gd").ROUTES.values():
+		if StoryLogManager.is_read("rescue_%s_record" % route.id):
+			finds.append(route.object)
+	var ledger = $ReplyLedger
+	var opening := "桌上只有两只空碗。明天我们从山脚开始，替第一段路系上红布。" if finds.is_empty() else "你摊开路上抄下的记号：%s。孩子挑了第一站，说下次也要认给师父看。" % "、".join(finds)
+	ledger.note_text = opening + "\n隔壁响了一声。你回了两声。楼下传来师父的声音：「这次你坐着，我盛汤。」"
+	ledger.body_label.text = ledger.note_text
 
 func _play_intro_quote() -> void:
 	await get_tree().process_frame

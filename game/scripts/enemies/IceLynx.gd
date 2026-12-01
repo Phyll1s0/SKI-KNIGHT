@@ -111,6 +111,8 @@ func _apply_generated_sprite_sheet() -> void:
 	_using_generated_sheet = true
 
 func _change_state(new_state: State) -> void:
+	if _telegraph != null and _telegraph.visible:
+		_telegraph.hide_warning()
 	state = new_state
 	_state_timer = 0.0
 	_update_visual()
@@ -276,8 +278,6 @@ func _physics_process(delta: float) -> void:
 	if not _phase2 and hp <= _phase2_threshold_hp():
 		_enter_phase2()
 
-	if _telegraph != null:
-		_telegraph.hide_warning()
 
 	match state:
 		State.IDLE:
@@ -352,7 +352,8 @@ func _physics_process(delta: float) -> void:
 		State.RECOVER:
 			if is_instance_valid(_player):
 				var recover_delta_x := _player.global_position.x - global_position.x
-				_set_facing(recover_delta_x)
+				if _state_timer > _recovery_duration*0.55:
+					_set_facing(recover_delta_x)
 				velocity.x = _COMBAT_RULES.get_recovery_velocity(
 					velocity.x, recover_delta_x, _state_timer, _recovery_duration,
 					118.0, move_speed * 0.72, delta

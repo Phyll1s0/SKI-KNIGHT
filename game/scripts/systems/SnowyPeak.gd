@@ -78,6 +78,8 @@ func _setup_noncombat_interaction() -> void:
 
 func _process(delta: float) -> void:
 	super._process(delta)
+	if _active_map_room_id.begins_with("rescue_"):
+		return
 	if not is_instance_valid(_player):
 		return
 	var px: float = _player.global_position.x

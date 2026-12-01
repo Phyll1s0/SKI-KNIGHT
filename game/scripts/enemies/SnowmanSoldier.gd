@@ -66,6 +66,8 @@ const _ANIM_SEQUENCES := {
 	"hurt": [5],
 	"dead": [5],
 }
+const _SWING := preload("res://assets/generated/animation/guard_weight_transfer.tres")
+var _sole_rest := Vector2.ZERO
 
 func _play_anim(anim_name: String, delta: float, frame_time: float = 0.14) -> void:
 	if sprite == null or not _ANIM_SEQUENCES.has(anim_name):
@@ -131,6 +133,7 @@ func _apply_generated_sprite_sheet() -> void:
 	sprite.vframes = 1
 	sprite.scale = Vector2.ONE * 0.55
 	_ANIMATION_TIMELINE.align_soles(sprite, $CollisionShape2D, 140.0)
+	_sole_rest = sprite.position
 
 func _physics_process(delta: float) -> void:
 	if _is_dead:
@@ -171,6 +174,7 @@ func _physics_process(delta: float) -> void:
 		State.HURT:
 			_do_hurt(delta)
 
+	_update_weight_transfer(delta)
 	move_and_slide()
 
 	# Flip sprite to face movement direction
@@ -178,6 +182,19 @@ func _physics_process(delta: float) -> void:
 		_set_facing(velocity.x)
 
 # ── Patrol ─────────────────────────────────────────────────
+func _update_weight_transfer(delta: float) -> void:
+	if sprite == null or sprite.texture == null:
+		return
+	var t := 1.0
+	match state:
+		State.ATTACK_WINDUP: t = 0.48 * (1-clampf(_attack_action_timer/slash_windup,0,1))
+		State.ATTACK_ACTIVE: t = lerpf(0.48,0.72,1-clampf(_attack_action_timer/slash_active,0,1))
+		State.ATTACK_RECOVERY: t = lerpf(0.72,1.0,1-clampf(_attack_action_timer/slash_recovery,0,1))
+	var tilt := _facing_dir * _SWING.sample(t) * 0.105
+	sprite.rotation = lerp_angle(sprite.rotation,tilt,1.0-exp(-28.0*delta))
+	var boot := Vector2.DOWN * (sprite.get_rect().position.y+140.0)*sprite.scale.y
+	sprite.position = _sole_rest+boot-boot.rotated(sprite.rotation)
+
 func _do_patrol(delta: float) -> void:
 	_play_anim("walk", delta, 0.18)
 	_patrol_dir = _COMBAT_RULES.patrol_direction(self, _patrol_dir, patrol_range)
@@ -278,7 +295,8 @@ func _do_attack_recovery(delta: float) -> void:
 	_attack_action_timer -= delta
 	if is_instance_valid(_player):
 		var recover_delta_x := _player.global_position.x - global_position.x
-		_set_facing(recover_delta_x)
+		if _attack_action_timer < slash_recovery*0.45:
+			_set_facing(recover_delta_x)
 		velocity.x = _COMBAT_RULES.get_recovery_velocity(
 			velocity.x, recover_delta_x, slash_recovery - _attack_action_timer,
 			slash_recovery, 68.0, 54.0, delta

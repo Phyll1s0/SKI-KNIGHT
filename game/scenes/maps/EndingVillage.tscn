@@ -6,6 +6,9 @@
 [ext_resource type="Script" path="res://scripts/systems/SpawnPoint.gd" id="4"]
 [ext_resource type="PackedScene" path="res://scenes/systems/Portal.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://scenes/systems/EndingNpc.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://scenes/systems/PaperNote.tscn" id="note"]
+[ext_resource type="Script" path="res://scripts/systems/SnowCrossing.gd" id="ledge"]
+[ext_resource type="PackedScene" path="res://scenes/systems/RescueBell.tscn" id="bell"]
 
 [sub_resource type="RectangleShape2D" id="Sh_ground"]
 size = Vector2(1400, 56)
@@ -181,6 +184,28 @@ polygon = PackedVector2Array(-110, -12, 110, -12, 110, 12, -110, 12)
 color = Color(0.66, 0.78, 0.90, 0.98)
 
 [node name="HUD" parent="." instance=ExtResource("3")]
+
+[node name="EavesStep" type="StaticBody2D" parent="."]
+position = Vector2(864,581)
+script = ExtResource("ledge")
+profile = PackedVector2Array(0,0,120,0)
+
+[node name="ReplyBalcony" type="StaticBody2D" parent="."]
+position = Vector2(486,511)
+script = ExtResource("ledge")
+profile = PackedVector2Array(0,0,345,0)
+rope_rail = true
+
+[node name="AnswerBell" parent="." instance=ExtResource("bell")]
+position = Vector2(540,511)
+
+[node name="ReplyLedger" parent="." instance=ExtResource("note")]
+position = Vector2(654,486)
+interaction_radius = 90.0
+entry_id = "rescue_village_reply"
+entry_title = "明天轮到我"
+log_source = "山脚晾铃台"
+signature_text = "村里的第一班回铃人"
 
 [node name="DefaultSpawn" type="Marker2D" parent="."]
 position = Vector2(160, 650)

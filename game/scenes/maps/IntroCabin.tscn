@@ -8,6 +8,8 @@
 [ext_resource type="PackedScene" path="res://scenes/systems/PaperNote.tscn" id="6"]
 [ext_resource type="Script" path="res://scripts/ui/IntroCabinTutorial.gd" id="7"]
 [ext_resource type="PackedScene" path="res://scenes/systems/SavePoint.tscn" id="8"]
+[ext_resource type="Script" path="res://scripts/systems/SnowCrossing.gd" id="ledge"]
+[ext_resource type="PackedScene" path="res://scenes/systems/RescueBell.tscn" id="bell"]
 
 [sub_resource type="RectangleShape2D" id="Shape_floor"]
 size = Vector2(1120, 40)
@@ -246,5 +248,28 @@ position = Vector2(318, 688)
 entry_id = "mentor_departure_warning"
 entry_title = "逆风留言"
 log_source = "山脚小屋"
-note_text = "药在炉边，我先上山探路。你替我去看看冰川营地的火。\n记得我们的铃号吗？一声是问路。听见两声，就回来吃饭。"
+note_text = "药在炉边，我先上山探路。你替我去看看冰川营地的火。\n一声是问路。听见两声，就回来吃饭。夹楼上的旧铜铃还拴着红布：路上看见同样的结，就知道那条路从前走过药橇。"
 signature_text = "—— 师父"
+
+[node name="LoftStep" type="StaticBody2D" parent="."]
+position = Vector2(451,641)
+script = ExtResource("ledge")
+profile = PackedVector2Array(0,0,122,0)
+
+[node name="MapLoft" type="StaticBody2D" parent="."]
+position = Vector2(603,564)
+script = ExtResource("ledge")
+profile = PackedVector2Array(0,0,370,0)
+rope_rail = true
+
+[node name="PracticeBell" parent="." instance=ExtResource("bell")]
+position = Vector2(891,564)
+
+[node name="KnotSketch" parent="." instance=ExtResource("6")]
+position = Vector2(784,538)
+interaction_radius = 90.0
+entry_id = "rescue_knot_sketch"
+entry_title = "两种绳结"
+log_source = "木屋夹楼"
+note_text = "活结朝外，可以进去。木闩朝里，要从另一头开。图角是我小时候加的：铜铃下面那条弯弯的线不是雪路，是师父的围巾。"
+signature_text = "旧练习册 · 第七页"

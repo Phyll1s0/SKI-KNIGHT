@@ -7,6 +7,7 @@ const MAP_SCENES: Array[String] = [
 	"res://scenes/maps/BlizzardHighlands.tscn",
 	"res://scenes/maps/IceCave.tscn",
 	"res://scenes/maps/SnowyPeak.tscn",
+	"res://scenes/maps/EndingVillage.tscn",
 ]
 
 var _failures: Array[String] = []
@@ -214,7 +215,12 @@ func _test_story_log_and_unlock_chain() -> void:
 			var entry_id := match_result.get_string(1)
 			_expect(not found_ids.has(entry_id), "%s is a unique story entry id" % entry_id)
 			found_ids[entry_id] = true
-	_expect(found_ids.size() == 20, "all twenty placed notes and steles have stable ids")
+	_expect(found_ids.has("rescue_knot_sketch") and found_ids.has("rescue_village_reply"),"both bookend rooms have stable journal entries")
+	for route: Dictionary in preload("res://scripts/systems/RescueRouteData.gd").ROUTES.values():
+		var key := "rescue_%s_record" % route.id
+		_expect(not found_ids.has(key),"rescue witness %s does not overwrite another note" % key)
+		found_ids[key] = true
+	_expect(found_ids.size() == 27, "twenty legacy entries, two bookends and five route records have unique ids")
 	for required_id in StoryLogManager.LOCKKEEPER_RECORD_IDS:
 		_expect(found_ids.has(required_id), "%s is placed in a map" % required_id)
 

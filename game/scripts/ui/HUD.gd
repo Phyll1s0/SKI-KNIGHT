@@ -63,7 +63,7 @@ func _ready() -> void:
 	GameManager.gold_changed.connect(_on_gold_changed)
 	GameManager.evolved.connect(_on_evolved)
 	GameManager.story_flag_changed.connect(_on_story_flag_changed)
-	GameManager.room_changed.connect(func(_path: String, _id: String, _title: String): _refresh_objective())
+	GameManager.room_changed.connect(_on_map_room_changed)
 	EquipmentManager.equipment_changed.connect(_on_equipment_changed)
 	SkillManager.skill_unlocked.connect(_on_skill_unlocked)
 	KeybindManager.bindings_changed.connect(_refresh_action_labels)
@@ -328,6 +328,12 @@ func _update_snowflow() -> void:
 		snowflow_label.modulate = Color(0.68, 0.90, 1.0, 0.92)
 		snowflow_bar.modulate = Color.WHITE
 
+func _on_map_room_changed(path: String, id: String, _title: String) -> void:
+	var map := get_parent()
+	if is_instance_valid(map) and map.scene_file_path == path and map.has_node("RescuePassage"):
+		$SnowParticles.visible = not id.begins_with("rescue_")
+	_refresh_objective()
+
 func _refresh_objective() -> void:
 	var next_objective := _get_current_objective()
 	objective_panel.visible = not next_objective.is_empty()
@@ -345,6 +351,12 @@ func _get_current_objective() -> String:
 	var scene := get_tree().current_scene
 	if scene == null:
 		return ""
+	if GameManager.current_room_id.begins_with("rescue_") and GameManager.current_room_scene == scene.scene_file_path:
+		var room := scene.get_node_or_null("MapRooms/Room_" + GameManager.current_room_id)
+		if room != null:
+			if GameManager.has_story_flag(room.challenge_flag):
+				return "回路已通，可由两端返回主路" if GameManager.current_room_id.ends_with("_hall") else "记录已收好；落回雪道，从铜铃处返回"
+			return room.challenge_name
 	match String(scene.name):
 		"IntroCabin":
 			return "出门往冰川营地去；师父的留言在桌上"

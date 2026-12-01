@@ -48,6 +48,7 @@ var _sweep_timer: float = 2.2
 var _rush_timer: float = 2.8
 var _stagger_lockout_timer: float = 0.0
 var _rush_hit_done: bool = false
+var _slam_mark := Vector2.ZERO
 var _enrage_quake_done: bool = false
 var _using_generated_sheet: bool = false
 var _attack_hit_done := false
@@ -120,7 +121,16 @@ func _apply_generated_sprite_sheet() -> void:
 	_using_generated_sheet = true
 
 func _change_state(new_state: State) -> void:
+	if _telegraph != null and _telegraph.visible and not (state == State.SLAM_WINDUP and new_state == State.SLAM_AIR):
+		_telegraph.hide_warning()
 	state = new_state
+	if state == State.SLAM_WINDUP:
+		var reach := slam_air_track_speed * (1240.0/gravity)
+		var dx := clampf(_player.global_position.x-global_position.x,-reach,reach) if is_instance_valid(_player) else 0.0
+		_slam_mark = global_position + Vector2(dx,18)
+		if arena_max_x > arena_min_x:
+			_slam_mark.x = clampf(_slam_mark.x,arena_min_x,arena_max_x)
+		_set_facing(dx)
 	_state_timer = 0.0
 	_update_visual()
 
@@ -240,8 +250,6 @@ func _physics_process(delta: float) -> void:
 	_rush_timer = max(_rush_timer - delta, 0.0)
 	_stagger_lockout_timer = max(_stagger_lockout_timer - delta, 0.0)
 	_combat_grace_timer = max(_combat_grace_timer - delta, 0.0)
-	if _telegraph != null:
-		_telegraph.hide_warning()
 
 	if not is_on_floor():
 		velocity.y += gravity * delta
@@ -277,23 +285,15 @@ func _physics_process(delta: float) -> void:
 				_change_state(State.RECOVERY)
 		State.SLAM_WINDUP:
 			velocity.x = 0.0
-			if _telegraph != null:
-				_telegraph.show_zone(240.0, "", 16.0)
+			_show_landing_mark()
 			if _state_timer >= 0.6:
-				if is_instance_valid(_player):
-					_set_facing(_player.global_position.x - global_position.x)
-				velocity.x = _facing * slam_air_track_speed * (1.12 if _phase2 else 0.86)
+				velocity.x = (_slam_mark.x-global_position.x) / (1240.0/gravity)
 				velocity.y = -620.0
 				_change_state(State.SLAM_AIR)
 		State.SLAM_AIR:
-			if is_instance_valid(_player):
-				var slam_dir: float = signf(_player.global_position.x - global_position.x)
-				if not is_zero_approx(slam_dir):
-					velocity.x = move_toward(
-						velocity.x,
-						slam_dir * slam_air_track_speed * (1.22 if _phase2 else 1.0),
-						slam_air_accel * delta
-					)
+			_show_landing_mark()
+			if (_slam_mark.x-global_position.x)*velocity.x <= 0.0:
+				velocity.x = 0.0
 			if _state_timer > 0.12 and is_on_floor():
 				slam_area.monitoring = true
 				_attack_hit_done = false
@@ -308,8 +308,10 @@ func _physics_process(delta: float) -> void:
 				_change_state(State.RECOVERY)
 		State.AVALANCHE_CAST:
 			velocity.x = 0.0
-			if _telegraph != null:
+			if _telegraph != null and _state_timer < 0.75:
 				_telegraph.show_forward(_facing, 230.0, "", -22.0)
+			elif _telegraph != null and _telegraph.visible:
+				_telegraph.hide_warning()
 			if _state_timer >= 0.75 and _state_timer < 0.82:
 				avalanche_area.monitoring = true
 			if _state_timer >= 1.05:
@@ -386,6 +388,12 @@ func _physics_process(delta: float) -> void:
 
 	_update_visual()
 
+func _show_landing_mark() -> void:
+	if _telegraph != null:
+		var impact := $SlamArea/SlamCollision.shape as CircleShape2D
+		_telegraph.show_zone(impact.radius*2)
+		_telegraph.global_position = _slam_mark
+
 func _do_roam() -> void:
 	if _combat_grace_timer > 0.0:
 		velocity.x = 0.0
@@ -439,7 +447,8 @@ func _reposition_during_recovery(delta: float, duration: float, distance: float,
 		velocity.x = move_toward(velocity.x, 0.0, 700.0 * delta)
 		return
 	var delta_x := _player.global_position.x - global_position.x
-	_set_facing(delta_x)
+	if _state_timer > duration*0.55:
+		_set_facing(delta_x)
 	velocity.x = _COMBAT_RULES.get_recovery_velocity(
 		velocity.x, delta_x, _state_timer, duration, distance, speed, delta
 	)

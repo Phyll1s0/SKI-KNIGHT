@@ -118,6 +118,8 @@ func _apply_generated_sprite_sheet() -> void:
 	_using_generated_sheet = true
 
 func _change_state(new_state: State) -> void:
+	if _telegraph != null and _telegraph.visible:
+		_telegraph.hide_warning()
 	state = new_state
 	_state_timer = 0.0
 	_update_visual()
@@ -223,8 +225,6 @@ func _physics_process(delta: float) -> void:
 	_slam_timer = max(_slam_timer - delta, 0.0)
 	_bash_timer = max(_bash_timer - delta, 0.0)
 	_combat_grace_timer = max(_combat_grace_timer - delta, 0.0)
-	if _telegraph != null:
-		_telegraph.hide_warning()
 
 	if not is_on_floor():
 		velocity.y += gravity * delta
@@ -314,7 +314,8 @@ func _physics_process(delta: float) -> void:
 		State.RECOVERY:
 			if is_instance_valid(_player):
 				var recover_delta_x := _player.global_position.x - global_position.x
-				_set_facing(recover_delta_x)
+				if _state_timer > _recovery_duration*0.55:
+					_set_facing(recover_delta_x)
 				velocity.x = _COMBAT_RULES.get_recovery_velocity(
 					velocity.x, recover_delta_x, _state_timer, _recovery_duration,
 					132.0, march_speed * 0.78, delta

@@ -60,7 +60,7 @@ func _test_entry_rooms_and_speed_sampling() -> void:
 		map.free()
 		return
 	var rooms := room_root.get_children()
-	_expect(rooms.size() == 12, "TestMap contains twelve named rooms")
+	_expect(rooms.size() == 14, "TestMap contains the twelve surface rooms and both postal interiors")
 	var ids: Dictionary = {}
 	for room in rooms:
 		var data: Dictionary = room.get_room_data()

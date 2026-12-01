@@ -413,6 +413,7 @@ func _draw_full_map() -> void:
 			})
 
 	_survey.draw_on(_map_canvas, _world_to_map(Vector2.ZERO), _last_transform.scale, Rect2(Vector2.ZERO, _map_canvas.size), _scene_path)
+	_draw_passage_connections()
 	for point in _points:
 		if not _is_position_in_discovered_room(point["position"]):
 			continue
@@ -453,6 +454,21 @@ func _world_to_map(world_position: Vector2) -> Vector2:
 	var bounds: Rect2 = _last_transform.get("bounds", Rect2())
 	return _last_transform.get("offset", Vector2.ZERO) \
 		+ (world_position - bounds.position) * float(_last_transform.get("scale", 1.0))
+
+func _draw_passage_connections() -> void:
+	var room := _get_selected_room()
+	for exit: Dictionary in room.get("exits",[]):
+		if not exit.has("passage_peer") or not GameManager.is_room_discovered(_scene_path,exit.target_room):
+			continue
+		var a := _world_to_map(exit.position)
+		var b := _world_to_map(exit.passage_peer)
+		if a.distance_to(b) < 2:
+			continue
+		var latched := not String(exit.unlock_flag).is_empty() and not GameManager.has_story_flag(exit.unlock_flag)
+		var color := Color("#a0907d") if latched else Color("#80c7ab")
+		_map_canvas.draw_dashed_line(a,b,color,1.4,5.0)
+		_map_canvas.draw_circle(a,4,color,false,1.5,true)
+		_map_canvas.draw_circle(b,4,color,false,1.5,true)
 
 func _map_to_world(map_position: Vector2) -> Vector2:
 	var bounds: Rect2 = _last_transform.get("bounds", Rect2())

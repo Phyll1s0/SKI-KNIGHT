@@ -82,6 +82,10 @@ func _setup_noncombat_interaction() -> void:
 
 func _process(delta: float) -> void:
 	super._process(delta)   # 调用 BaseMap 寒冷扣血
+	if _active_map_room_id.begins_with("rescue_"):
+		_tailwind_trial_active = false
+		_wind_status_label.text = "避风 · 绳场"
+		return
 	_update_wind(delta)
 	_apply_wind(delta)
 	_update_tailwind_trial()

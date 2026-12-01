@@ -172,7 +172,8 @@ func _physics_process(delta: float) -> void:
 		State.RECOVER:
 			if is_instance_valid(_player):
 				var recover_delta_x := _player.global_position.x - global_position.x
-				_set_facing(recover_delta_x)
+				if _state_timer > _recovery_duration*0.55:
+					_set_facing(recover_delta_x)
 				velocity.x = _COMBAT_RULES.get_recovery_velocity(
 					velocity.x, recover_delta_x, _state_timer, _recovery_duration,
 					72.0, 58.0, delta

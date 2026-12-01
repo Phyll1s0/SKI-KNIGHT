@@ -272,9 +272,12 @@ func _draw_discovered_room_map(font: Font) -> void:
 func _get_room_map_transform() -> Dictionary:
 	if _rooms.is_empty():
 		return {}
-	var map_bounds: Rect2 = _rooms[0].get("rect", Rect2())
-	for room_index in range(1, _rooms.size()):
-		map_bounds = map_bounds.merge(_rooms[room_index].get("rect", Rect2()))
+	var map_bounds := Rect2()
+	for room in _rooms:
+		# The existence of a sealed interior must not zoom the surface survey out.
+		if String(room.id).begins_with("rescue_") and not GameManager.is_room_discovered(_scene_path,room.id):
+			continue
+		map_bounds = map_bounds.merge(room.rect) if map_bounds.has_area() else room.rect
 	if map_bounds.size.x <= 0.0 or map_bounds.size.y <= 0.0:
 		return {}
 	var content_size := Vector2(MAP_WIDTH - 18.0, MAP_HEIGHT - 38.0)

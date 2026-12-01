@@ -140,10 +140,14 @@ func _test_player_timeline_and_skin() -> void:
 	for animation_name in ["idle", "run", "ski", "brake", "jump", "attack", "hurt", "dead"]:
 		_expect(player.anim.has_animation(animation_name), "player AnimationPlayer contains %s" % animation_name)
 	var default_path: String = String(player.sprite.texture.resource_path)
+	_check_painted_floor(player,0)
+	player.take_damage(1)
+	_expect(player._flinch_timer > 0.0 and player._flinch_timer < player._invincible_timer, "regaining a riding pose does not end damage protection")
 	GameManager.set_story_flag("heroine_blonde_skin_unlocked", true)
 	GameManager.set_story_flag("heroine_blonde_skin_equipped", true)
 	player.refresh_cosmetic_skin()
 	_expect(default_path != player.sprite.texture.resource_path and player.sprite.texture.resource_path.contains("blonde"), "blonde skin swaps the runtime atlas")
+	_check_painted_floor(player,0)
 	player.free()
 
 

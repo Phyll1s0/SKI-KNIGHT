@@ -57,7 +57,7 @@ func _process(delta: float) -> void:
 		_label.modulate = Color(1.0, 1.0, 1.0, min(alpha + 0.16, 1.0))
 
 func show_forward(direction: float, length: float, text: String = "", vertical_offset: float = -20.0) -> void:
-	SoundManager.play_boss_telegraph()
+	_begin_warning()
 	var dir: float = signf(direction)
 	if is_zero_approx(dir):
 		dir = 1.0
@@ -78,10 +78,9 @@ func show_forward(direction: float, length: float, text: String = "", vertical_o
 	_rune.position = start
 	_rune.scale = Vector2.ONE * 0.34
 	_set_label(text, (start + end) * 0.5 + Vector2(-60.0, -30.0))
-	_pulse_time = 0.0
 
 func show_zone(width: float, text: String = "", vertical_offset: float = 0.0) -> void:
-	SoundManager.play_boss_telegraph()
+	_begin_warning()
 	visible = true
 	position = Vector2(0.0, vertical_offset)
 	var half_width: float = max(width * 0.5, 24.0)
@@ -94,7 +93,11 @@ func show_zone(width: float, text: String = "", vertical_offset: float = 0.0) ->
 	_rune.position = Vector2.ZERO
 	_rune.scale = Vector2.ONE * clampf(width / 620.0, 0.26, 0.46)
 	_set_label(text, Vector2(-60.0, -30.0))
-	_pulse_time = 0.0
+
+func _begin_warning() -> void:
+	if not visible:
+		_pulse_time = 0.0
+		SoundManager.play_boss_telegraph()
 
 func hide_warning() -> void:
 	visible = false

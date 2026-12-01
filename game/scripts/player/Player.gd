@@ -23,12 +23,15 @@ const _FALL_DAMAGE_MULTIPLIER: float = 0.5
 const _ICE_SURFACE_FRICTION_THRESHOLD: float = 60.0
 const _BASE_SPRITE_SCALE := Vector2(0.43, 0.43)
 const _BASE_SPRITE_POSITION := Vector2(0.0, -4.0)
+const _BOARD_ROWS := [189,189,190,187,190,185,192,187,189,189,189,189]
+var _rider_rest := _BASE_SPRITE_POSITION
 const _VISUAL_ROTATION_LERP: float = 0.18
 const _VISUAL_SCALE_LERP: float = 0.22
 const _VISUAL_OFFSET_LERP: float = 0.20
 const _LANDING_SQUASH_DURATION: float = 0.16
 const _JUMP_STRETCH_DURATION: float = 0.18
 const _ATTACK_POSE_DURATION: float = 0.18
+const _EDGE_SETTLE := preload("res://assets/generated/animation/knight_edge_settle.tres")
 const _GENERATED_HEROINE_SHEET_PATH := "res://assets/generated/animation/player_heroine_timeline_12x256.png"
 const _GENERATED_HEROINE_BLONDE_SHEET_PATH := "res://assets/generated/animation/player_heroine_blonde_timeline_12x256.png"
 const _GENERATED_HEROINE_FRAME_COUNT: int = 12
@@ -105,6 +108,7 @@ var _anim_frame_timer: float = 0.0
 var _coyote_timer: float = 0.0
 var _jump_buffer_timer: float = 0.0
 var _hurt_control_timer: float = 0.0
+var _flinch_timer := 0.0
 var _melee_chain_timer: float = 0.0
 var _melee_chain_count: int = 0
 var _oath_detection_timer: float = 0.0
@@ -163,6 +167,9 @@ func _apply_generated_heroine_sheet() -> void:
 	sprite.hframes = _GENERATED_HEROINE_FRAME_COUNT
 	sprite.vframes = 1
 	sprite.frame = 0
+	sprite.scale = _BASE_SPRITE_SCALE
+	preload("res://scripts/systems/EnemyAnimationTimeline.gd").align_soles(sprite,$CollisionShape2D,_BOARD_ROWS[0])
+	_rider_rest = sprite.position
 
 func refresh_cosmetic_skin() -> void:
 	_apply_generated_heroine_sheet()
@@ -242,6 +249,7 @@ func _physics_process(delta: float) -> void:
 	_attack_visual_timer = maxf(_attack_visual_timer - delta, 0.0)
 	_snow_spray_timer = maxf(_snow_spray_timer - delta, 0.0)
 	_hurt_control_timer = maxf(_hurt_control_timer - delta, 0.0)
+	_flinch_timer = maxf(_flinch_timer - delta, 0.0)
 	_melee_chain_timer = maxf(_melee_chain_timer - delta, 0.0)
 	if _melee_chain_timer <= 0.0:
 		_melee_chain_count = 0
@@ -420,6 +428,13 @@ func _update_fall_damage_state(was_on_floor: bool, on_floor_now: bool) -> void:
 		_airborne_peak_y = minf(_last_grounded_y, global_position.y)
 		return
 	_airborne_peak_y = minf(_airborne_peak_y, global_position.y)
+
+func travel_rescue_passage(at: Vector2) -> void:
+	global_position = at
+	velocity = Vector2.ZERO
+	_last_grounded_y = at.y
+	_airborne_peak_y = at.y
+	reset_physics_interpolation()
 
 func _apply_fall_damage_if_needed(fall_height: float) -> void:
 	if fall_height <= fall_damage_height_threshold:
@@ -612,9 +627,9 @@ func _update_sprite(delta: float) -> void:
 	# 优先级：dead > hurt > attack > jump > ski > idle
 	if _is_dead:
 		_play_anim("dead", delta)
-	elif _invincible_timer > 0.0 and not _respawn_grace:
+	elif _flinch_timer > 0.0 and not _is_attacking:
 		_play_anim("hurt", delta)
-	elif _is_attacking:
+	elif _is_attacking or _attack_visual_timer > 0.0:
 		_play_anim("attack", delta)
 	elif not is_on_floor():
 		_play_anim("jump", delta)
@@ -637,7 +652,7 @@ const _ANIM_SEQUENCES := {
 	"ski": [1, 2],
 	"brake": [4, 5, 6, 7],
 	"jump": [3],
-	"attack": [8, 9],
+	"attack": [8, 9, 8],
 	"hurt": [10],
 	"dead": [11],
 }
@@ -647,7 +662,7 @@ const _ANIM_FRAME_SECONDS := {
 	"ski": 0.105,
 	"brake": 0.11,
 	"jump": 0.16,
-	"attack": 0.075,
+	"attack": 0.06,
 	"hurt": 0.18,
 	"dead": 0.18,
 }
@@ -688,8 +703,13 @@ func _play_anim(anim_name: String, delta: float = 0.0) -> void:
 		anim.speed_scale = lerpf(0.78, 1.45, clampf(absf(velocity.x) / maxf(max_ski_speed, 1.0), 0.0, 1.0))
 	else:
 		anim.speed_scale = 1.0
-	if anim.current_animation != anim_name or not anim.is_playing():
+	if _current_anim_name != anim_name:
+		var sync_stride := _current_anim_name in ["run","ski"] and anim_name in ["run","ski"] and anim.is_playing()
+		var stride_phase := anim.current_animation_position / maxf(anim.current_animation_length,0.001) if sync_stride else 0.0
+		_current_anim_name = anim_name
 		anim.play(anim_name)
+		if sync_stride:
+			anim.seek(stride_phase * anim.get_animation(anim_name).length,true)
 
 func _play_generated_frame_sequence(anim_name: String, delta: float) -> void:
 	if sprite == null:
@@ -709,7 +729,7 @@ func _play_generated_frame_sequence(anim_name: String, delta: float) -> void:
 	var frame_seconds: float = float(_ANIM_FRAME_SECONDS.get(anim_name, 0.12))
 	while _anim_frame_timer >= frame_seconds and sequence.size() > 1:
 		_anim_frame_timer -= frame_seconds
-		_anim_frame_cursor = (_anim_frame_cursor + 1) % sequence.size()
+		_anim_frame_cursor = (_anim_frame_cursor + 1) % sequence.size() if anim_name in _LOOPING_ANIMATIONS else mini(_anim_frame_cursor + 1,sequence.size()-1)
 		sprite.frame = int(sequence[_anim_frame_cursor])
 
 func _get_visual_facing() -> int:
@@ -722,7 +742,7 @@ func _update_sprite_motion_pose() -> void:
 		return
 	var target_rotation: float = 0.0
 	var target_scale: Vector2 = _BASE_SPRITE_SCALE
-	var target_position: Vector2 = _BASE_SPRITE_POSITION
+	var target_position := _rider_rest
 	var speed_ratio: float = clampf(absf(velocity.x) / maxf(max_ski_speed, 1.0), 0.0, 1.0)
 	var travel_dir: float = signf(velocity.x)
 	if is_zero_approx(travel_dir):
@@ -731,7 +751,7 @@ func _update_sprite_motion_pose() -> void:
 	if is_on_floor():
 		target_rotation += travel_dir * speed_ratio * 0.045
 		if _on_slope:
-			target_rotation += clampf(_slope_normal.x * 0.075, -0.075, 0.075)
+			target_rotation += clampf(atan2(_slope_normal.x,-_slope_normal.y)*0.52,-0.32,0.32)
 		if Input.is_action_pressed("brake") and absf(velocity.x) > 16.0:
 			target_rotation -= travel_dir * 0.045
 			target_scale.x *= 1.04
@@ -757,17 +777,20 @@ func _update_sprite_motion_pose() -> void:
 		target_rotation *= 0.55
 
 	if _attack_visual_timer > 0.0:
-		var attack_weight: float = _attack_visual_timer / _ATTACK_POSE_DURATION
+		var attack_weight := _EDGE_SETTLE.sample(1.0-_attack_visual_timer / _ATTACK_POSE_DURATION)
 		target_rotation += float(_facing) * 0.10 * attack_weight
 		target_position.x += float(_facing) * 3.0 * attack_weight
 		target_scale.x *= 1.0 + 0.025 * attack_weight
 
-	if _invincible_timer > 0.0 and not _respawn_grace:
+	if _flinch_timer > 0.0:
 		target_position.x += sin(float(Time.get_ticks_msec()) * 0.055) * 2.0
 
 	sprite.rotation = lerp_angle(sprite.rotation, target_rotation, _VISUAL_ROTATION_LERP)
 	sprite.scale = sprite.scale.lerp(target_scale, _VISUAL_SCALE_LERP)
 	sprite.position = sprite.position.lerp(target_position, _VISUAL_OFFSET_LERP)
+	if is_on_floor() and sprite.hframes == _BOARD_ROWS.size():
+		var boot := Vector2.DOWN * (sprite.get_rect().position.y + float(_BOARD_ROWS[sprite.frame])) * sprite.scale.y
+		sprite.position.y = $CollisionShape2D.shape.get_rect().end.y - boot.rotated(sprite.rotation).y
 
 func _update_environment_feedback(on_floor_now: bool) -> void:
 	var speed_ratio := clampf(absf(velocity.x) / maxf(max_ski_speed, 1.0), 0.0, 1.0)
@@ -934,6 +957,7 @@ func take_damage(amount: int, hit_source_position: Vector2 = Vector2.ZERO, sourc
 	GameManager.take_damage(final_damage)
 	hp = GameManager.player_hp
 	_invincible_timer = invincible_duration
+	_flinch_timer = 0.14
 	_hurt_control_timer = _HURT_CONTROL_ASSIST_TIME + SnowOathManager.get_hit_control_recovery_bonus()
 	_log_damage_source(final_damage, hit_source_position, source_name)
 
@@ -1138,7 +1162,7 @@ func respawn() -> void:
 		sprite.modulate = Color(1, 1, 1, 1)
 		sprite.scale = _BASE_SPRITE_SCALE
 		sprite.rotation = 0.0
-		sprite.position = _BASE_SPRITE_POSITION
+		sprite.position = _rider_rest
 		_current_anim_name = ""
 		_anim_frame_cursor = 0
 		_anim_frame_timer = 0.0
@@ -1150,7 +1174,7 @@ func _start_blink() -> void:
 		return
 	var tween: Tween = create_tween()
 	tween.set_loops(int(invincible_duration / 0.1))
-	tween.tween_property(sprite, "modulate:a", 0.2, 0.05)
+	tween.tween_property(sprite, "modulate:a", 0.55, 0.05)
 	tween.tween_property(sprite, "modulate:a", 1.0, 0.05)
 
 # ── Attack hit callback ────────────────────────────────────

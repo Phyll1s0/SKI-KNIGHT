@@ -135,6 +135,12 @@ func _ensure_room_debug_overlay() -> void:
 func setup_map_rooms(definitions: Array[Dictionary], root_name: String = "MapRooms") -> void:
 	if has_node(root_name):
 		return
+	var routes := preload("res://scripts/systems/RescuePassage.gd")
+	if root_name == "MapRooms" and routes.DATA.has(scene_file_path.get_file().get_basename()):
+		var passage := routes.new()
+		passage.name = "RescuePassage"
+		add_child(passage)
+		passage.build(self, definitions)
 	var room_root := Node2D.new()
 	room_root.name = root_name
 	add_child(room_root)
@@ -259,7 +265,7 @@ func _process(delta: float) -> void:
 		return
 	if not is_instance_valid(_player):
 		return
-	if EquipmentManager.is_cold_proof() or not _is_cold_exposed(_player.global_position):
+	if _active_map_room_id.begins_with("rescue_") or EquipmentManager.is_cold_proof() or not _is_cold_exposed(_player.global_position):
 		_cold_timer = 0.0
 		return
 	_cold_timer += delta
