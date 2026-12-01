@@ -442,55 +442,12 @@ func _add_route_guides() -> void:
 		lamp.position = at
 		lamp.z_index = 4
 		guides.add_child(lamp)
-	_MAP_VISUAL_HELPER.add_route_line(
-		guides,
-		"MiddleSpeedRoute",
-		PackedVector2Array([
-			Vector2(440, 720),
-			Vector2(720, 660),
-			Vector2(1020, 620),
-			Vector2(1340, 580),
-			Vector2(1720, 560),
-			Vector2(2080, 540),
-			Vector2(2480, 560),
-			Vector2(2820, 540),
-		]),
-		Color(1.0, 0.76, 0.28, 0.54),
-		3.0
-	)
-	_MAP_VISUAL_HELPER.add_route_line(
-		guides,
-		"UpperPatrolRoute",
-		PackedVector2Array([
-			Vector2(460, 704),
-			Vector2(720, 650),
-			Vector2(980, 370),
-			Vector2(1460, 260),
-			Vector2(2200, 246),
-			Vector2(2600, 268),
-			Vector2(3040, 150),
-		]),
-		Color(0.42, 0.80, 1.0, 0.36),
-		2.2
-	)
-	for gate in [
-		["SpeedGateStart", Vector2(440, 740)],
-		["SpeedGateMiddle", Vector2(1720, 580)],
-		["SpeedGateFinish", Vector2(2820, 560)],
-	]:
-		_MAP_VISUAL_HELPER.add_route_arch(
-			guides,
-			String(gate[0]),
-			gate[1],
-			88.0,
-			84.0,
-			Color(0.96, 0.70, 0.22, 0.72),
-			2
-		)
-	for entry in [[Vector2(426,880),0], [Vector2(440,740),1], [Vector2(1180,270),2]]:
+	for entry in [[Vector2(426,880),0], [Vector2(2875,578),1], [Vector2(1180,270),2]]:
 		var sign := preload("res://scripts/systems/AlpineTrailSign.gd").new()
 		sign.position = entry[0]
 		sign.kind = entry[1]
+		if sign.kind == 1:
+			sign.scale.x = -1
 		sign.z_index = 4
 		guides.add_child(sign)
 	_MAP_VISUAL_HELPER.add_route_line(
@@ -515,7 +472,6 @@ func _add_route_guides() -> void:
 	)
 	for marker in [
 		["EntryBreather", Vector2(250, 832)],
-		["MidSaveHint", Vector2(1510, 832)],
 		["RightSupplyHint", Vector2(2820, 808)],
 		["BossApproachHint", Vector2(3230, 112)],
 	]:
@@ -560,25 +516,27 @@ func _setup_glacier_rooms() -> void:
 			"id": "melt_camp",
 			"name": "融冰营地",
 			"landmark": "入口碑、铁匙商人与第一处暖火",
-			"challenge": "点燃坡顶烽火可化开低道冰刺；也可从金门进疾滑道",
+			"challenge": "点燃坡顶烽火可化开低道冰刺；向上跳进木槽可前往秤房",
 			"rect": Rect2(0, -180, 900, 1340),
 			"camera": Rect2(0, -180, 1320, 1180),
 			"exits": [
 				make_room_exit("camp_to_training", Vector2(40, 840), "left", "training_map", "portal"),
 				make_room_exit("camp_to_tongues", Vector2(900, 810), "right", "three_ice_tongues", "main"),
+				make_room_exit("camp_to_flume", Vector2(306,775), "up", "weigh_west_flume", "branch"),
 			],
 		},
 		{
 			"id": "three_ice_tongues",
 			"name": "三段冰舌",
-			"landmark": "三片递减摩擦冰面与金色疾滑门",
-			"challenge": "营地道稳定推进，或限时完成疾滑道",
+			"landmark": "三片递减摩擦冰面与远处的运药秤盘",
+			"challenge": "营地道稳定推进；修通秤桥后可从东营沿金旗返滑",
 			"challenge_flag": "glacier_speed_route_complete",
 			"rect": Rect2(900, 360, 1800, 800),
 			"camera": Rect2(560, 120, 2360, 1040),
 			"exits": [
 				make_room_exit("tongues_to_camp", Vector2(900, 810), "left", "melt_camp", "main"),
 				make_room_exit("tongues_to_gallery", Vector2(980, 360), "up", "nightwatch_gallery", "branch"),
+				make_room_exit("tongues_to_scales", Vector2(1798,778), "up", "glacier_weighhouse", "branch"),
 				make_room_exit("tongues_to_antechamber", Vector2(2700, 840), "right", "first_lock_antechamber", "main"),
 			],
 		},
@@ -592,6 +550,7 @@ func _setup_glacier_rooms() -> void:
 			"camera": Rect2(560, -180, 2640, 960),
 			"exits": [
 				make_room_exit("gallery_to_tongues", Vector2(980, 360), "down", "three_ice_tongues", "branch"),
+				make_room_exit("gallery_to_sorting", Vector2(1550,272), "down", "weigh_sorting_loft", "branch"),
 				make_room_exit("gallery_to_archive", Vector2(2410, 160), "up", "sealed_ice_archive", "ability", "后空翻"),
 				make_room_exit("gallery_to_lynx", Vector2(2860, 180), "right", "lynx_lock_room", "boss"),
 			],
@@ -605,6 +564,7 @@ func _setup_glacier_rooms() -> void:
 			"camera": Rect2(2300, 120, 1100, 1040),
 			"exits": [
 				make_room_exit("antechamber_to_tongues", Vector2(2700, 840), "left", "three_ice_tongues", "main"),
+				make_room_exit("workshop_to_flume", Vector2(3150,723), "left", "weigh_east_flume", "branch"),
 				make_room_exit("antechamber_to_lynx", Vector2(3030, 360), "up", "lynx_lock_room", "shortcut"),
 			],
 		},
@@ -635,6 +595,29 @@ func _setup_glacier_rooms() -> void:
 			],
 		},
 	]
+	var flume_camera := Rect2(200,55,3070,1030)
+	definitions.append_array([
+		{"id":"weigh_west_flume","name":"西引雪槽","landmark":"钉在桥墩上的运药木槽","challenge":"从营地跳上木槽，顺槽找到秤房",
+			"rect":Rect2(275,548,995,253),"camera":flume_camera,"exits":[
+				make_room_exit("flume_to_camp",Vector2(306,775),"left","melt_camp","branch"),
+				make_room_exit("flume_to_scales",Vector2(1262,620),"down","glacier_weighhouse","branch"),
+				make_room_exit("west_over_weighbridge",Vector2(1270,582),"right","weigh_east_flume","shortcut","","glacier_weighbridge_lowered")]},
+		{"id":"glacier_weighhouse","name":"运药秤房","landmark":"双叶秤桥和悬在梁上的大表盘","challenge":"在接雪槽松开配重；沿检修台上行可回旧巡山廊",
+			"challenge_flag":"glacier_weighbridge_lowered","rect":Rect2(1270,295,555,467),"camera":flume_camera,"exits":[
+				make_room_exit("scales_to_west",Vector2(1270,620),"left","weigh_west_flume","branch"),
+				make_room_exit("scales_to_east",Vector2(1825,565),"right","weigh_east_flume","main"),
+				make_room_exit("scales_to_snow",Vector2(1798,778),"down","three_ice_tongues","branch"),
+				make_room_exit("scales_to_sorting",Vector2(1665,391),"up","weigh_sorting_loft","branch")]},
+		{"id":"weigh_sorting_loft","name":"秤盘夹楼","landmark":"旧药柜与压在秤盘背后的交班簿","challenge":"循梁上的缺口回到巡山廊",
+			"rect":Rect2(1462,302,224,94),"camera":flume_camera,"exits":[
+				make_room_exit("sorting_to_scales",Vector2(1665,391),"down","glacier_weighhouse","branch"),
+				make_room_exit("sorting_to_gallery",Vector2(1550,302),"up","nightwatch_gallery","branch")]},
+		{"id":"weigh_east_flume","name":"东送橇道","landmark":"降到工坊屋后的卸货坡","challenge":"秤桥合拢后，从东端向西沿金旗把空橇滑回营地",
+			"rect":Rect2(1825,500,1340,223),"camera":flume_camera,"exits":[
+				make_room_exit("east_to_scales",Vector2(1825,565),"left","glacier_weighhouse","main"),
+				make_room_exit("east_over_weighbridge",Vector2(1630,582),"left","weigh_west_flume","shortcut","","glacier_weighbridge_lowered"),
+				make_room_exit("flume_to_workshop",Vector2(3150,723),"down","first_lock_antechamber","branch")]},
+	])
 	setup_map_rooms(definitions)
 
 func _setup_route_choices() -> void:
@@ -643,9 +626,9 @@ func _setup_route_choices() -> void:
 	var trials := Node2D.new()
 	trials.name = "RouteTrials"
 	add_child(trials)
-	_create_speed_route_checkpoint(trials, "SpeedRouteStart", Vector2(440, 700), Vector2(170, 220), 0)
-	_create_speed_route_checkpoint(trials, "SpeedRouteMiddle", Vector2(1720, 560), Vector2(190, 170), 1)
-	_create_speed_route_checkpoint(trials, "SpeedRouteFinish", Vector2(2820, 540), Vector2(220, 180), 2)
+	_create_speed_route_checkpoint(trials, "SpeedRouteStart", Vector2(2820, 530), Vector2(106, 95), 0)
+	_create_speed_route_checkpoint(trials, "SpeedRouteMiddle", Vector2(1410, 554), Vector2(92, 90), 1)
+	_create_speed_route_checkpoint(trials, "SpeedRouteFinish", Vector2(440, 704), Vector2(116, 100), 2)
 
 func _create_speed_route_checkpoint(
 		parent: Node2D,
@@ -673,7 +656,7 @@ func _on_speed_route_checkpoint(body: Node, checkpoint_index: int) -> void:
 	var ratio := _get_player_snowflow_ratio()
 	match checkpoint_index:
 		0:
-			if _player.velocity.x <= 80.0:
+			if _player.velocity.x >= -80.0 or not GameManager.has_story_flag("glacier_weighbridge_lowered"):
 				return
 			_speed_route_active = true
 			_speed_route_stage = 1
@@ -681,8 +664,8 @@ func _on_speed_route_checkpoint(body: Node, checkpoint_index: int) -> void:
 			if _speed_route_notice_cooldown <= 0.0:
 				_speed_route_notice_cooldown = 5.0
 				NotificationManager.show_item_acquired(
-					"疾滑道开始",
-					"保持雪势穿过金色中门，并在时限内抵达终点。"
+					"空橇回营",
+					"过秤桥，沿西槽滑回营地。"
 				)
 		1:
 			if not _speed_route_active or _speed_route_stage != 1:
@@ -707,7 +690,7 @@ func _update_speed_route(delta: float) -> void:
 	_speed_route_elapsed += delta
 	if _speed_route_elapsed > _SPEED_ROUTE_TIME_LIMIT:
 		_fail_speed_route("金色路标已经熄灭，返回入口可以重新挑战。")
-	elif is_instance_valid(_player) and _player.global_position.x < 280.0:
+	elif is_instance_valid(_player) and _player.global_position.x > 3080.0:
 		_speed_route_active = false
 		_speed_route_stage = 0
 

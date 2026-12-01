@@ -1,0 +1,54 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/GlacierWeighhouse.gd" id="house"]
+[ext_resource type="Script" path="res://scripts/systems/SnowCrossing.gd" id="deck"]
+[ext_resource type="Script" path="res://scripts/systems/CatchTrough.gd" id="trough"]
+[ext_resource type="PackedScene" path="res://scenes/systems/WorldInteraction.tscn" id="winch"]
+[ext_resource type="PackedScene" path="res://scenes/systems/PaperNote.tscn" id="paper"]
+
+[node name="Weighhouse" type="Node2D"]
+z_index = -1
+script = ExtResource("house")
+
+[node name="WestFlume" type="StaticBody2D" parent="."]
+position = Vector2(296, 792)
+script = ExtResource("deck")
+profile = PackedVector2Array(0,0, 72,-16, 150,-60, 260,-72, 424,-122, 600,-158, 720,-154, 838,-182, 926,-208, 974,-210)
+
+[node name="EastFlume" type="StaticBody2D" parent="."]
+position = Vector2(1630, 582)
+script = ExtResource("deck")
+profile = PackedVector2Array(0,0, 90,-8, 270,-25, 444,-27, 565,0, 720,4, 850,-12, 1010,-8, 1190,-24, 1260,0, 1370,49, 1500,126, 1570,176, 1614,200)
+
+[node name="CatchBed" type="StaticBody2D" parent="."]
+position = Vector2(1170, 684)
+script = ExtResource("trough")
+profile = PackedVector2Array(0,0, 110,29, 215,48, 320,48, 420,36, 498,40, 580,78, 642,111)
+
+[node name="ClockBalcony" type="StaticBody2D" parent="."]
+position = Vector2(1680, 476)
+script = ExtResource("deck")
+profile = PackedVector2Array(0,0, 141,0)
+
+[node name="SortingLoft" type="StaticBody2D" parent="."]
+position = Vector2(1468, 371)
+script = ExtResource("deck")
+profile = PackedVector2Array(0,0, 146,0, 210,16)
+
+[node name="ReleaseBeam" parent="." instance=ExtResource("winch")]
+position = Vector2(1470, 704)
+interaction_id = "glacier_weighbridge_lowered"
+display_name = "运药秤房"
+prompt_action_text = "松闸"
+completion_text = "两边的雪槽咬合了。空药橇也能一路滑到东营。"
+visual_style = 4
+interaction_radius = 80.0
+
+[node name="RationSlip" parent="." instance=ExtResource("paper")]
+position = Vector2(1522, 349)
+entry_id = "glacier_sled_tare"
+entry_title = "秤盘背面的欠条"
+interaction_radius = 72.0
+log_source = "运药秤房"
+note_text = "去程：药箱三只。回程：孩子三名。\n两行总重一模一样。有人用自己的铠甲抵了秤。"
+signature_text = "秤房交班簿，末页"
