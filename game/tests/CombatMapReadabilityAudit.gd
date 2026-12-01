@@ -13,6 +13,7 @@ func _ready() -> void:
 	_test_marker_clustering_and_spacing()
 	_test_map_dimensions()
 	_test_survey_boundaries()
+	_test_ski_track()
 	if _failures.is_empty():
 		print("COMBAT_MAP_READABILITY_AUDIT_OK")
 		get_tree().quit(0)
@@ -74,6 +75,7 @@ func _expect(condition: bool, message: String) -> void:
 
 func _test_survey_boundaries() -> void:
 	var survey := preload("res://scripts/ui/TerrainSurvey.gd").new()
+	survey.measure_relief = true
 	var area := Node2D.new()
 	add_child(area)
 	var floor_body := StaticBody2D.new()
@@ -87,4 +89,21 @@ func _test_survey_boundaries() -> void:
 	survey.collect(area, [{"id":"shore","rect":Rect2(0,0,200,150)},{"id":"loft","rect":Rect2(60,40,80,50)}])
 	_expect(survey.runs.get("shore",[]).size() == 2 and survey.runs.get("loft",[]).size() == 1, "one physical floor splits at both nested-room boundaries")
 	_expect(survey.room_at(Vector2(70,80)) == "loft" and survey.room_at(Vector2(70,100)) == "shore", "smaller overlapping room owns its own landmarks")
+	for id in survey.runs:
+		for run: Array in survey.runs[id]:
+			_expect(run[3].is_equal_approx(Vector2(20,20)), "both sides of a room boundary preserve the catwalk's physical thickness")
+	survey.measure_relief = false
+	survey.collect(area, [])
+	_expect(survey.runs[""][0].size() == 3, "atlas keeps its lightweight survey format")
 	area.free()
+
+func _test_ski_track() -> void:
+	var mini := MINIMAP_SCRIPT.new()
+	for i in 30:
+		mini._record_track(Vector2(i*22,0))
+	_expect(mini._ski_track.size() == mini.TRAIL_LIMIT and mini._ski_track[-1].x == 638, "tracks keep only the rider's most recent samples")
+	mini._record_track(Vector2(640,0))
+	_expect(mini._ski_track[-1].x == 638, "standing nearly still does not lay a new track")
+	mini._record_track(Vector2(1600,1000))
+	_expect(mini._ski_track.size() == 1, "travel to another chamber never draws a false connecting line")
+	mini.free()

@@ -321,8 +321,17 @@ func _check_survey_lake(map) -> void:
 	var local: Dictionary = mini._get_room_map_transform()
 	var waterline: Vector2 = mini._world_to_room_map(Vector2(p.position.x,935),local)
 	_check(waterline.y > 8 and waterline.y < mini.MAP_HEIGHT-30, "after exploring both shores the default map frames the lake below the rider")
-	mini.open_full_map()
+	var click := InputEventMouseButton.new()
+	click.pressed = true
+	click.button_index = MOUSE_BUTTON_WHEEL_UP
+	mini._on_chart_input(click)
+	_check(is_equal_approx(mini._minimap_scale, mini.LOCAL_ZOOM+mini.SCALE_STEP), "scrolling the chart zooms one step")
+	click.button_index = MOUSE_BUTTON_LEFT
+	mini._on_chart_input(click)
 	_check(mini.full_map.is_open() and mini.full_map._is_position_in_discovered_room(p.position), "atlas resolves the same discovered floor as the local map")
+	click.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	mini._on_chart_input(click)
+	_check(is_equal_approx(mini._minimap_scale, mini.LOCAL_ZOOM+mini.SCALE_STEP), "an open atlas does not also zoom the HUD")
 	mini.full_map.close_map()
 	await _ski_west(p, 3730)
 	_check(GameManager.current_room_id == "guard_antechamber" and p.position.y < 840, "west snow tongue rejoins the original forecourt: %s" % p.position)

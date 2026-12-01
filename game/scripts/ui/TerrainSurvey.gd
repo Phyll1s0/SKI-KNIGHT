@@ -4,6 +4,7 @@ extends RefCounted
 var runs: Dictionary = {}
 var cabins: Array[Node2D] = []
 var rooms: Array[Dictionary] = []
+var measure_relief := false
 
 func collect(map: Node, definitions: Array[Dictionary]) -> void:
 	runs.clear()
@@ -39,7 +40,26 @@ func collect(map: Node, definitions: Array[Dictionary]) -> void:
 				var b := vertices[i]
 				var d := b - a
 				if d.x * signf(area) > 4.0 and absf(d.y) <= absf(d.x) * 1.6:
-					_record(a, b, false)
+					var depths := Vector2.ZERO
+					if measure_relief:
+						depths = Vector2(_depth_at(vertices, i, 0.01), _depth_at(vertices, i, 0.99))
+					_record(a, b, false, depths)
+
+# Stop at this body's underside. A catwalk must not look like a solid mountain.
+func _depth_at(poly: PackedVector2Array, edge: int, t: float) -> float:
+	var at := poly[edge-1].lerp(poly[edge],t)
+	var nearest := INF
+	for i in poly.size():
+		if i == edge:
+			continue
+		var a := poly[i-1]
+		var b := poly[i]
+		if is_equal_approx(a.x,b.x) or at.x < minf(a.x,b.x) or at.x > maxf(a.x,b.x):
+			continue
+		var distance := remap(at.x,a.x,b.x,a.y,b.y) - at.y
+		if distance > 0.0:
+			nearest = minf(nearest,distance)
+	return 0.0 if is_inf(nearest) else nearest
 
 func room_at(at: Vector2) -> String:
 	for room in rooms:
@@ -69,7 +89,7 @@ static func draw_rider(canvas: Control, pos: Vector2, facing: float) -> void:
 	canvas.draw_circle(pos, 8.6, Color("#fff2ce"), false, 1.5, true)
 	canvas.draw_colored_polygon(PackedVector2Array([pos+Vector2(6.5*facing,0),pos+Vector2(-4.5*facing,-5.5),pos+Vector2(-4.5*facing,5.5)]), Color("#fff0a9"))
 
-func _record(a: Vector2, b: Vector2, track: bool) -> void:
+func _record(a: Vector2, b: Vector2, track: bool, depths := Vector2.ZERO) -> void:
 	# A continuous floor can cross several rooms, including a smaller nested room.
 	var cuts: Array[float] = [0.0, 1.0]
 	for room in rooms:
@@ -86,7 +106,10 @@ func _record(a: Vector2, b: Vector2, track: bool) -> void:
 			continue
 		if not runs.has(id):
 			runs[id] = []
-		runs[id].append([a.lerp(b, cuts[i - 1]), a.lerp(b, cuts[i]), track])
+		var run := [a.lerp(b, cuts[i - 1]), a.lerp(b, cuts[i]), track]
+		if measure_relief:
+			run.append(Vector2(lerpf(depths.x,depths.y,cuts[i-1]),lerpf(depths.x,depths.y,cuts[i])))
+		runs[id].append(run)
 
 static func clip_interval(a: Vector2, b: Vector2, rect: Rect2) -> Vector2:
 	var interval := Vector2(0, 1)
