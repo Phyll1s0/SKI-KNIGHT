@@ -18,9 +18,9 @@ const _TRAINING_FIRST_EXP := 60
 const _TRAINING_REPEAT_GOLD := 6
 const _TRAINING_REPEAT_EXP := 15
 const _CONTROL_GATE_RULES: Array[Dictionary] = [
-	{"position": Vector2(1340, 610), "size": Vector2(90, 220), "base": Vector2(1340, 655), "min": 0.0, "max": 1.0},
-	{"position": Vector2(1680, 370), "size": Vector2(90, 190), "base": Vector2(1680, 400), "min": 0.10, "max": 0.74},
-	{"position": Vector2(1990, 540), "size": Vector2(100, 210), "base": Vector2(1990, 586), "min": 0.38, "max": 0.90},
+	{"position": Vector2(1340, 522), "size": Vector2(90, 125), "base": Vector2(1340, 561), "min": 0.0, "max": 1.0},
+	{"position": Vector2(1572, 397), "size": Vector2(90, 125), "base": Vector2(1572, 436), "min": 0.10, "max": 0.74},
+	{"position": Vector2(1990, 484), "size": Vector2(100, 135), "base": Vector2(1990, 529), "min": 0.38, "max": 0.90},
 	{"position": Vector2(2290, 620), "size": Vector2(100, 180), "base": Vector2(2290, 680), "min": 0.28, "max": 0.80},
 ]
 
@@ -511,9 +511,9 @@ func _setup_training_challenges() -> void:
 		training,
 		"ControlTrainingLine",
 		PackedVector2Array([
-			Vector2(1340, 640),
-			Vector2(1680, 385),
-			Vector2(1990, 570),
+			Vector2(1340, 553),
+			Vector2(1572, 426),
+			Vector2(1990, 519),
 			Vector2(2180, 680),
 			Vector2(2290, 680),
 		]),
@@ -531,6 +531,15 @@ func _setup_training_challenges() -> void:
 			Color(0.32, 0.84, 1.0, 0.76),
 			3
 		)
+		if gate_index < 3:
+			var arch := training.get_node("ControlGate%d" % gate_index) as Node2D
+			for pillar: Polygon2D in [arch.get_node("LeftPillar"),arch.get_node("RightPillar")]:
+				var outline := pillar.polygon
+				for tip in 2:
+					var x := arch.position.x + outline[tip].x
+					outline[tip].y = $Mountain._height($Mountain.WEST if x<1680 else $Mountain.EAST,x) - arch.position.y + 2
+				pillar.polygon = outline
+				pillar.color = Color("#827168")
 		_create_control_gate(
 			training,
 			"ControlGateArea%d" % gate_index,
@@ -579,8 +588,18 @@ func _setup_map_rooms() -> void:
 			"exits": [
 				_make_room_exit("ridge_to_yard", Vector2(1280, 650), "left", "training_yard", "main"),
 				_make_room_exit("ridge_to_pass", Vector2(2600, 680), "right", "mountain_pass", "main"),
+				_make_room_exit("west_to_shed", Vector2(1390,670), "right", "snow_shed", "branch"),
+				_make_room_exit("crest_to_shed", Vector2(1680,407), "down", "snow_shed", "branch"),
+				_make_room_exit("east_to_shed", Vector2(2150,665), "left", "snow_shed", "branch"),
 			],
 		},
+		{
+			"id":"snow_shed","name":"山腹防雪棚","landmark":"两盏油灯与屋脊透光的检修井",
+			"challenge":"沿棚底穿山，或从两侧检修台跳回峰顶",
+			"rect":Rect2(1390,549,610,355),"camera":Rect2(970,92,1480,850),
+			"exits":[_make_room_exit("shed_to_west",Vector2(1390,670),"left","training_ridge","branch"),
+				_make_room_exit("shed_to_crest",Vector2(1680,549),"up","training_ridge","branch"),
+				_make_room_exit("shed_to_east",Vector2(2000,675),"right","training_ridge","branch")]},
 		{
 			"id": "mountain_pass",
 			"name": "山口营地",

@@ -60,7 +60,7 @@ func _test_entry_rooms_and_speed_sampling() -> void:
 		map.free()
 		return
 	var rooms := room_root.get_children()
-	_expect(rooms.size() == 14, "TestMap contains the twelve surface rooms and both postal interiors")
+	_expect(rooms.size() == 15, "TestMap charts the ridge, its hollow interior and both postal rooms")
 	var ids: Dictionary = {}
 	for room in rooms:
 		var data: Dictionary = room.get_room_data()
@@ -84,7 +84,11 @@ func _test_entry_rooms_and_speed_sampling() -> void:
 		var visited: Array[String] = []
 		var x := 1.0
 		while x < ENTRY_WORLD_RECT.end.x - 1.0:
-			var room = _smallest_room_at(rooms, Vector2(x, 680.0))
+			var y := 680.0
+			if x >= 1390 and x < 2000:
+				var shed = map.get_node("Mountain")
+				y = 380.0 if x >= 1620 and x <= 1743 else shed._height(shed.WEST if x<1620 else shed.EAST,x) - 24.0
+			var room = _smallest_room_at(rooms, Vector2(x, y))
 			_expect(room != null, "the %.0fpx/s route has no room gap at x=%.1f" % [speed, x])
 			if room == null:
 				break

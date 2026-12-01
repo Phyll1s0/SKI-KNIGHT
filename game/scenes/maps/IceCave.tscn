@@ -54,7 +54,7 @@ size = Vector2(500, 40)
 size = Vector2(1200, 40)
 
 [sub_resource type="RectangleShape2D" id="Sh_fl_deep2"]
-size = Vector2(800, 40)
+size = Vector2(650, 40)
 
 [sub_resource type="RectangleShape2D" id="Sh_fl_upper"]
 size = Vector2(1000, 20)
@@ -104,7 +104,8 @@ points = PackedVector2Array(0, 0, 360, 0, 360, -320)
 [node name="IceCave" type="Node2D"]
 script = ExtResource("2")
 camera_limit_right = 4600
-camera_limit_bottom = 1450
+camera_limit_bottom = 1900
+pit_death_y = 1910.0
 encounter_chapter = 4
 area_title = "地下冰窟"
 
@@ -199,7 +200,7 @@ physics_material_override = SubResource("PM_deep_ice")
 shape = SubResource("Sh_fl_deep")
 
 [node name="FloorDeepB" type="StaticBody2D" parent="."]
-position = Vector2(3000, 1100)
+position = Vector2(2925, 1100)
 physics_material_override = SubResource("PM_deep_ice")
 [node name="Col" type="CollisionShape2D" parent="FloorDeepB"]
 shape = SubResource("Sh_fl_deep2")
@@ -333,7 +334,7 @@ break_delay = 0.8
 respawn_delay = 2.6
 
 [node name="CrackedDeepBridgeB" parent="." instance=ExtResource("15")]
-position = Vector2(2100, 1040)
+position = Vector2(2020, 1040)
 break_delay = 0.65
 respawn_delay = 2.8
 

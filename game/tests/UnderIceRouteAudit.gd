@@ -1,0 +1,88 @@
+extends "res://tests/SkiTraversalAudit.gd"
+
+const MAP := preload("res://scenes/maps/IceCave.tscn")
+var rider: CharacterBody2D
+var cave: Node2D
+
+func _ready() -> void:
+	_run.call_deferred()
+
+func _run() -> void:
+	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
+		push_error("UnderIceRouteAudit needs a disposable QA profile")
+		get_tree().quit(2)
+		return
+	cave = MAP.instantiate()
+	cave.area_title = ""
+	get_tree().root.add_child(cave)
+	get_tree().current_scene = cave
+	rider = cave.get_node("Player")
+	var works := cave.get_node("UnderIceWorks")
+	var skip := works.get_node("EastSkip")
+	var flag: String = skip.activation_flag
+	GameManager.set_story_flag(flag,false)
+	await _frames(12)
+	_expect(not skip.is_active() and not works.get_node("SkipHatch").get_child(0).disabled, "the east shortcut is physically sealed from above")
+	await _ski(rider,885)
+	_at("old west lip", 885,735,810)
+	await _ski(rider,470)
+	_at("turn below intake",470,1200,1280)
+	await _ski(rider,1700)
+	_at("river beneath gallery",1700,1540,1605)
+	_expect(GameManager.current_room_id == "buried_river", "lower river is charted independently")
+	await _ski(rider,2136)
+	await _ride_to(1032, 850)
+	_at("middle shaft rejoins old maze",2136,980,1051)
+	await _hop_toward("move_left",22)
+	await _ski(rider,2050)
+	_at("step off onto deep bridge",2050,940,1052)
+	# Return to the west junction for an independent high-line traversal.
+	rider.travel_rescue_passage(Vector2(830,1047))
+	await _frames(16)
+	await _ski(rider,470)
+	await _ski(rider,1065)
+	await _hop_toward("move_right",24)
+	await _ski(rider,1710)
+	_at("travels above the spring",1710,1290,1360)
+	await _ski(rider,2067)
+	await _hop_toward("move_right",30)
+	await _ski(rider,2650)
+	_expect(InteractionFocus.focused == works.get_node("InspectionBox"),"high line reaches the inspection cache")
+	await _ski(rider,3240)
+	_at("both lines meet at drum",3240,1440,1525)
+	_expect(InteractionFocus.focused == works.get_node("DrumClutch"),"clutch is reachable on foot")
+	_press_interact()
+	await _frames(5)
+	_expect(GameManager.has_story_flag(flag) and skip.is_active() and works.get_node("SkipHatch").get_child(0).disabled,"interact opens the hatch and couples the physical skip")
+	await _ski(rider,3344)
+	await _ride_to(760,900)
+	await _ski(rider,3435)
+	_at("east turnout joins core landing",3435,710,785)
+	_expect(GameManager.current_room_id == "white_night_core_antechamber","skip exits west of the giant seal")
+	_expect(not cave.get_node("PortalToPeak")._is_unlocked(),"new route cannot bypass boss")
+	var mini := cave.get_node("HUD/Minimap")
+	for id in ["spillway_turn","inspection_walk","buried_river","drumhouse"]:
+		_expect(mini._survey.runs.has(id),id+" has surveyed collision")
+	get_tree().current_scene = self
+	cave.free()
+	cave = MAP.instantiate()
+	get_tree().root.add_child(cave)
+	_expect(cave.get_node("UnderIceWorks/EastSkip").is_active(),"revisiting keeps the repaired east shaft")
+	cave.free()
+	for fault in failures:
+		push_error(fault)
+	if failures.is_empty():
+		print("UNDER_ICE_ROUTE_AUDIT_OK")
+	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _at(label: String,x: float,lo: float,hi: float) -> void:
+	print(label, ": ",rider.position)
+	_expect(absf(rider.position.x-x)<55 and rider.position.y>=lo and rider.position.y<=hi,label+" at "+str(rider.position))
+
+func _ride_to(height: float, ticks: int) -> void:
+	Input.action_press("brake")
+	for i in ticks:
+		await get_tree().physics_frame
+		if rider.is_on_floor() and rider.position.y<=height:
+			break
+	Input.action_release("brake")

@@ -80,6 +80,7 @@ var _dark_ambush_persist_on_complete := true
 func _ready() -> void:
 	_ensure_chain_memory_room_geometry()
 	_upgrade_map_readability()
+	add_child(preload("res://scenes/maps/UnderIceWorks.tscn").instantiate())
 	super._ready()
 	_setup_cave_rooms()
 	_setup_noncombat_interaction()
@@ -539,6 +540,8 @@ func _get_darkness_profile() -> Dictionary:
 	if _dark_ambush_active:
 		return {"half_size": Vector2(125, 84), "feather": 125.0, "alpha": 0.985}
 	match GameManager.current_room_id:
+		"spillway_turn", "drumhouse": return {"half_size":Vector2(315,185),"feather":180.0,"alpha":0.88}
+		"inspection_walk", "buried_river": return {"half_size":Vector2(295,193),"feather":165.0,"alpha":0.90}
 		"rescue_echo_hall": return {"half_size":Vector2(232,148),"feather":145.0,"alpha":0.91}
 		"rescue_echo_loft": return {"half_size":Vector2(310,184),"feather":168.0,"alpha":0.83}
 		"blue_lantern_entrance":
@@ -568,6 +571,7 @@ func _setup_cave_rooms() -> void:
 			"exits": [
 				make_room_exit("entrance_to_highlands", Vector2(40, 705), "left", "blizzard_highlands", "portal"),
 				make_room_exit("entrance_to_maze", Vector2(900, 760), "right", "black_square_maze", "main"),
+				make_room_exit("entrance_to_spillway", Vector2(780, 1090), "down", "spillway_turn", "branch"),
 			],
 		},
 		{
@@ -582,6 +586,7 @@ func _setup_cave_rooms() -> void:
 				make_room_exit("maze_to_entrance", Vector2(900, 760), "left", "blue_lantern_entrance", "main"),
 				make_room_exit("maze_upper_to_well", Vector2(2200, 520), "right", "broken_bridge_well", "branch", "上层稳路"),
 				make_room_exit("maze_lower_to_well", Vector2(2200, 1060), "right", "broken_bridge_well", "branch", "下层危险捷径"),
+				make_room_exit("maze_to_shaft", Vector2(2136,1090), "down", "inspection_walk", "branch"),
 			],
 		},
 		{
@@ -610,6 +615,7 @@ func _setup_cave_rooms() -> void:
 			"exits": [
 				make_room_exit("core_to_well", Vector2(3300, 680), "left", "broken_bridge_well", "main"),
 				make_room_exit("core_to_giant", Vector2(3600, 760), "right", "giant_lock_room", "boss"),
+				make_room_exit("core_to_skip", Vector2(3344,785), "down", "drumhouse", "shortcut", "", "ice_cave_drum_coupled"),
 			],
 		},
 		{
@@ -638,6 +644,35 @@ func _setup_cave_rooms() -> void:
 			],
 		},
 	]
+	# The original full-height room rectangles used to include empty space below the deep road.
+	for room in definitions:
+		var rect: Rect2 = room.rect
+		if rect.end.y == 1450 and room.id != "giant_lock_room":
+			rect.end.y = 1090
+			room.rect = rect
+	definitions.append_array([
+		{"id":"spillway_turn","name":"西井回水弯","landmark":"折返木槽与磨白的堰唇","challenge":"顺堰滑下，从矮跳台选上栈或河床",
+		"rect":Rect2(350,1090,800,835),"camera":Rect2(190,730,1540,1050),
+		"exits":[make_room_exit("spillway_to_entrance",Vector2(780,1090),"up","blue_lantern_entrance","branch"),
+			make_room_exit("spillway_to_walk",Vector2(1150,1405),"right","inspection_walk","branch"),
+			make_room_exit("spillway_to_river",Vector2(1150,1475),"right","buried_river","main")]},
+		{"id":"inspection_walk","name":"量冰栈桥","landmark":"贯穿两层的配重井与铆钉尺","challenge":"在高架上寻找检修员的铁匣",
+		"challenge_flag":"underice_inspection_box","rect":Rect2(1150,1090,1970,355),"camera":Rect2(780,800,2670,950),
+		"exits":[make_room_exit("walk_to_spillway",Vector2(1150,1405),"left","spillway_turn","branch"),
+			make_room_exit("walk_to_maze",Vector2(2136,1090),"up","black_square_maze","branch"),
+			make_room_exit("walk_to_river",Vector2(2136,1445),"down","buried_river","branch"),
+			make_room_exit("walk_to_drum",Vector2(3120,1415),"right","drumhouse","branch")]},
+		{"id":"buried_river","name":"伏冰河床","landmark":"冰下绿水、滴泉和高架桥墩","challenge":"沿河床找滴泉，或从配重井返回碎冰桥",
+		"rect":Rect2(1150,1445,1970,480),"camera":Rect2(760,1020,2710,850),
+		"exits":[make_room_exit("river_to_spillway",Vector2(1150,1475),"left","spillway_turn","main"),
+			make_room_exit("river_to_walk",Vector2(2136,1445),"up","inspection_walk","branch"),
+			make_room_exit("river_to_drum",Vector2(3120,1490),"right","drumhouse","main")]},
+		{"id":"drumhouse","name":"东井卷扬房","landmark":"铜轮、立井和绷紧的双股钢索","challenge":"在井底合闸，乘矿斗回白夜核心前庭",
+		"challenge_flag":"ice_cave_drum_coupled","rect":Rect2(3120,1090,405,835),"camera":Rect2(2430,720,1420,1130),
+		"exits":[make_room_exit("drum_to_walk",Vector2(3120,1415),"left","inspection_walk","branch"),
+			make_room_exit("drum_to_river",Vector2(3120,1490),"left","buried_river","main"),
+			make_room_exit("skip_to_core",Vector2(3344,1090),"up","white_night_core_antechamber","shortcut","","ice_cave_drum_coupled")]},
+	])
 	setup_map_rooms(definitions)
 
 func _ensure_dark_ambush_layout() -> void:
