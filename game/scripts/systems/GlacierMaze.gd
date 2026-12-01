@@ -109,6 +109,7 @@ func _physics_process(delta: float) -> void:
 func get_rest_pacing_plan() -> Array[Dictionary]:
 	return [
 		{"from": "SavePoint1", "to": "SavePoint3", "target_seconds": 135.0},
+		{"from": "SavePoint3", "to": "BivouacRest", "target_seconds": 100.0},
 	]
 
 func _setup_noncombat_interaction() -> void:
@@ -140,6 +141,8 @@ func _configure_boss1_flow() -> void:
 		_boss1.defeated.connect(_on_boss1_defeated, CONNECT_ONE_SHOT)
 
 func _set_blizzard_portal_unlocked(is_unlocked: bool) -> void:
+	$LockShutter/Col.set_deferred("disabled", is_unlocked)
+	$LockShutter.visible = not is_unlocked
 	if not is_instance_valid(_portal_to_blizzard):
 		return
 	_portal_to_blizzard.set_deferred("monitoring", is_unlocked)
@@ -160,7 +163,7 @@ func _on_boss1_defeated() -> void:
 
 func _should_lock_boss_room() -> bool:
 	# The camp and upper arena share x coordinates.
-	return is_instance_valid(_player) and _player.position.x >= _BOSS_ROOM_ENTRY_X and _player.position.y <= 210.0
+	return is_instance_valid(_player) and _player.position.x >= _BOSS_ROOM_ENTRY_X and _player.position.x < 3380.0 and _player.position.y <= 210.0
 
 func _set_boss_room_locked(is_locked: bool) -> void:
 	if is_instance_valid(_boss_room_gate_shape):
@@ -561,10 +564,11 @@ func _setup_glacier_rooms() -> void:
 			"landmark": "守锁工坊、补给营地与回爬缆车",
 			"challenge": "准备雪服材料并乘缆车前往锁室",
 			"rect": Rect2(2700, 360, 700, 800),
-			"camera": Rect2(2300, 120, 1100, 1040),
+			"camera": Rect2(2300, 120, 1830, 1040),
 			"exits": [
 				make_room_exit("antechamber_to_tongues", Vector2(2700, 840), "left", "three_ice_tongues", "main"),
 				make_room_exit("workshop_to_flume", Vector2(3150,723), "left", "weigh_east_flume", "branch"),
+				make_room_exit("workshop_to_cirque", Vector2(3400,710), "right", "cirque_mouth", "main"),
 				make_room_exit("antechamber_to_lynx", Vector2(3030, 360), "up", "lynx_lock_room", "shortcut"),
 			],
 		},
@@ -579,7 +583,7 @@ func _setup_glacier_rooms() -> void:
 			"exits": [
 				make_room_exit("lynx_to_gallery", Vector2(2860, 180), "left", "nightwatch_gallery", "boss"),
 				make_room_exit("lynx_to_antechamber", Vector2(3030, 360), "down", "first_lock_antechamber", "shortcut"),
-				make_room_exit("lynx_to_blizzard", Vector2(3310, 100), "right", "blizzard_highlands", "portal"),
+				make_room_exit("lynx_to_divide", Vector2(3380, 166), "right", "cirque_lock_spur", "boss","","boss1_defeated"),
 			],
 		},
 		{
@@ -618,6 +622,7 @@ func _setup_glacier_rooms() -> void:
 				make_room_exit("east_over_weighbridge",Vector2(1630,582),"left","weigh_west_flume","shortcut","","glacier_weighbridge_lowered"),
 				make_room_exit("flume_to_workshop",Vector2(3150,723),"down","first_lock_antechamber","branch")]},
 	])
+	$EastCirque.append_rooms(self, definitions)
 	setup_map_rooms(definitions)
 
 func _setup_route_choices() -> void:

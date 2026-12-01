@@ -1,0 +1,110 @@
+extends "res://tests/SkiTraversalAudit.gd"
+
+const SCENE := preload("res://scenes/maps/GlacierMaze.tscn")
+
+func _ready() -> void:
+	_run.call_deferred()
+
+func _run() -> void:
+	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
+		push_error("EastCirqueRouteAudit needs a disposable QA profile")
+		get_tree().quit(2)
+		return
+	var map := SCENE.instantiate()
+	map.area_title = ""
+	get_tree().root.add_child(map)
+	get_tree().current_scene = map
+	var p: CharacterBody2D = map.get_node("Player")
+	await _frames(20)
+	p.travel_rescue_passage(Vector2(3010,824))
+	await _ski(p,3510)
+	var hp := GameManager.player_hp
+	_press_interact()
+	await _frames(5)
+	_expect(not GameManager.has_story_flag("cirque_passage_open") and p.position.x<3600,"workshop cannot open the far latch")
+	await _ski(p,5385)
+	_expect(absf(p.position.x-5385)<25 and GameManager.current_room_id=="cirque_bivouac","unbroken valley floor reaches the bivouac: "+str(p.position))
+	_expect(GameManager.respawn_scene==SCENE.resource_path and absf(GameManager.respawn_position.x-5390)<1,"shelter is a real checkpoint")
+	_expect(not GameManager.is_room_discovered(SCENE.resource_path,"cirque_core"),"passing underneath does not discover the sample pocket")
+	await _ski(p,8480)
+	_expect(absf(p.position.x-8480)<25 and p.position.y>595 and GameManager.player_hp==hp,"ordinary skiing crosses the entire basin without jumping or taking damage: "+str(p.position))
+	_expect(get_tree().current_scene==map and not map.get_node("PortalToBlizzard")._is_unlocked(),"eastern boundary cannot advance the chapter before the boss")
+	await _ski(p,8140)
+	_press_interact()
+	await _frames(5)
+	_expect(p.position.x<3550 and GameManager.has_story_flag("cirque_passage_open"),"opening the far shutter returns to the workshop")
+	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
+	_expect(saved is Dictionary and saved.story_flags.get("cirque_passage_open",false),"shortcut unlock is on disk")
+	_press_interact()
+	await _frames(5)
+	_expect(absf(p.position.x-8140)<25,"return passage works both ways")
+	await _ski(p,6440)
+	Input.action_press("jump")
+	var took_wind := false
+	for i in 160:
+		await get_tree().physics_frame
+		if p.position.y<353:
+			took_wind = true
+			break
+	Input.action_release("jump")
+	_expect(took_wind,"one ordinary jump catches the wind from the basin: "+str(p.position))
+	await _ski(p,7065)
+	_expect(GameManager.current_room_id=="cirque_balloon" and p.position.y<388,"updraft lands on the balloon ridge: "+str(p.position))
+	_press_interact()
+	await _frames(8)
+	_expect(GameManager.has_story_flag("cirque_pilot_log"),"upper route delivers the balloon tag")
+	await _ski(p,8080)
+	_expect(GameManager.current_room_id=="cirque_pass","high route rejoins the pass on snow")
+	p.travel_rescue_passage(Vector2(4280,800))
+	await _ski(p,4320)
+	await _hop_toward("move_right",30)
+	await _ski(p,4575)
+	_expect(GameManager.current_room_id=="cirque_core" and p.position.y<809,"a jump at the blue ice lip enters the pocket: "+str(p.position))
+	_press_interact()
+	await _frames(8)
+	_expect(GameManager.has_story_flag("cirque_blue_core"),"sample is reachable from the pocket floor")
+	p.travel_rescue_passage(Vector2(3620,674))
+	await _ski(p,3672)
+	await _hop_toward("move_right",32)
+	await _ski(p,4090)
+	_expect(p.position.x>4050 and GameManager.current_room_id=="cirque_moraine","one jump at the mouth accesses the independent middle line: "+str(p.position))
+	await _ski(p,4948)
+	await _hop_toward("move_right",28)
+	await _ski(p,5022)
+	_expect(p.position.y<530,"fallen ice step is reachable from the moraine: "+str(p.position))
+	await _hop_toward("move_right",32)
+	await _ski(p,5200)
+	_expect(GameManager.current_room_id=="cirque_arete" and p.position.y<500,"the middle line rejoins the upper route without the boss portal or a double jump: "+str(p.position))
+	# A won fight uses the same persisted state when the map is entered again.
+	GameManager.set_story_flag("boss1_defeated",true)
+	get_tree().current_scene = self
+	map.free()
+	await _frames(5)
+	map = SCENE.instantiate()
+	map.area_title = ""
+	get_tree().root.add_child(map)
+	get_tree().current_scene = map
+	p = map.get_node("Player")
+	await _frames(10)
+	_expect(map.get_node("LockShutter/Col").disabled,"winning the lock opens the arena's east wall")
+	p.travel_rescue_passage(Vector2(3230,131))
+	await _ski(p,4600)
+	_expect(p.position.x>4550 and GameManager.current_room_id=="cirque_lock_spur","boss exit leads directly onto the upper divide: "+str(p.position))
+	await _ski(p,5210)
+	_expect(p.position.x>5170 and p.position.y<690,"missing the ridge jump lands on a traversable shelf or the far lip: "+str(p.position))
+	p.travel_rescue_passage(map.get_node("SpawnFromBlizzard").position)
+	await _frames(40)
+	_expect(get_tree().current_scene==map and GameManager.current_room_id=="cirque_pass","return spawn stands clear of the border portal")
+	Input.action_press("move_right")
+	for i in 260:
+		await get_tree().physics_frame
+		if is_instance_valid(get_tree().current_scene) and get_tree().current_scene.scene_file_path.ends_with("BlizzardHighlands.tscn"):
+			break
+	Input.action_release("move_right")
+	_expect(is_instance_valid(get_tree().current_scene) and get_tree().current_scene.scene_file_path.ends_with("BlizzardHighlands.tscn"),"crossing the pass after victory actually loads the highlands")
+	await _frames(150)
+	for fault in failures:
+		push_error(fault)
+	if failures.is_empty():
+		print("EAST_CIRQUE_ROUTE_AUDIT_OK")
+	get_tree().quit(0 if failures.is_empty() else 1)

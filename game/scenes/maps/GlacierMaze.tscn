@@ -13,6 +13,7 @@
 [ext_resource type="PackedScene" path="res://scenes/systems/CableCar.tscn" id="13"]
 [ext_resource type="Script" path="res://scripts/systems/SnowCrossing.gd" id="crossing"]
 [ext_resource type="PackedScene" path="res://scenes/maps/GlacierWeighhouse.tscn" id="weighhouse"]
+[ext_resource type="PackedScene" path="res://scenes/maps/EastCirque.tscn" id="cirque"]
 [ext_resource type="PackedScene" path="res://scenes/systems/StoryStele.tscn" id="14"]
 [ext_resource type="PackedScene" path="res://scenes/systems/BreakableIcePlatform.tscn" id="15"]
 [ext_resource type="PackedScene" path="res://scenes/systems/PaperNote.tscn" id="16"]
@@ -21,7 +22,7 @@
 [ext_resource type="PackedScene" path="res://scenes/systems/SupplyPoint.tscn" id="19"]
 
 ; ======================================================================
-; 冰川迷宫 3400px x 1800px
+; 冰川迷宫：西部秤房与东冰斗相接，直至 8700 处的东山口。
 ; 冰舌低道、运药秤桥与旧巡山廊；旧洞窟在载入时停用。
 ; ======================================================================
 
@@ -35,6 +36,9 @@ bounce = 0.0
 
 [sub_resource type="RectangleShape2D" id="Sh_wall"]
 size = Vector2(40, 1200)
+
+[sub_resource type="RectangleShape2D" id="Sh_lock_shutter"]
+size = Vector2(40, 360)
 
 [sub_resource type="RectangleShape2D" id="Sh_corridor"]
 size = Vector2(480, 20)
@@ -104,7 +108,7 @@ size = Vector2(300, 20)
 
 [node name="GlacierMaze" type="Node2D"]
 script = ExtResource("2")
-camera_limit_right = 3400
+camera_limit_right = 8700
 camera_limit_bottom = 1840
 pit_death_y = 1880.0
 area_title = "冰川迷宫"
@@ -130,7 +134,7 @@ script = ExtResource("8")
 point_name = "DefaultSpawn"
 
 [node name="SpawnFromBlizzard" type="Marker2D" parent="."]
-position = Vector2(3290, 140)
+position = Vector2(8280, 616)
 script = ExtResource("8")
 point_name = "FromBlizzard"
 
@@ -158,9 +162,19 @@ position = Vector2(20, 500)
 shape = SubResource("Sh_wall")
 
 [node name="WallRight" type="StaticBody2D" parent="."]
-position = Vector2(3380, 500)
+position = Vector2(8700, 650)
 [node name="Col" type="CollisionShape2D" parent="WallRight"]
 shape = SubResource("Sh_wall")
+
+[node name="LockShutter" type="StaticBody2D" parent="."]
+position = Vector2(3371, 24)
+[node name="Col" type="CollisionShape2D" parent="LockShutter"]
+shape = SubResource("Sh_lock_shutter")
+[node name="Visual" type="Polygon2D" parent="LockShutter"]
+polygon = PackedVector2Array(-20,-180,20,-180,20,174,6,180,-20,168)
+color = Color(0.48,0.72,0.79,1)
+
+[node name="EastCirque" parent="." instance=ExtResource("cirque")]
 
 ; Continuous sled road: the visible skyline is also the collision surface.
 [node name="GlacierMoraine" type="StaticBody2D" parent="."]
@@ -656,6 +670,9 @@ shop_role = 0
 [node name="SavePoint3" parent="." instance=ExtResource("9")]
 position = Vector2(2740, 836)
 
+[node name="BivouacRest" parent="." instance=ExtResource("9")]
+position = Vector2(5390, 960)
+
 [node name="SupplyPointRightCamp" parent="." instance=ExtResource("19")]
 position = Vector2(2650, 780)
 display_name = "右侧营地补给点"
@@ -676,7 +693,7 @@ spawn_point_name = "FromGlacier"
 position = Vector2(3150, 140)
 
 [node name="PortalToBlizzard" parent="." instance=ExtResource("6")]
-position = Vector2(3310, 85)
+position = Vector2(8480, 650)
 monitoring = false
 monitorable = false
 target_scene = "res://scenes/maps/BlizzardHighlands.tscn"

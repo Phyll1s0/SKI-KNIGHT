@@ -1,0 +1,41 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/systems/EastCirque.gd" id="cirque"]
+[ext_resource type="PackedScene" path="res://scenes/systems/WindColumn.tscn" id="wind"]
+[ext_resource type="PackedScene" path="res://scenes/systems/HiddenCache.tscn" id="cache"]
+[ext_resource type="PackedScene" path="res://scenes/systems/SupplyPoint.tscn" id="supply"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/SnowmanSoldier.tscn" id="patrol"]
+
+[node name="EastCirque" type="Node2D"]
+script = ExtResource("cirque")
+
+[node name="Chimney" parent="." instance=ExtResource("wind")]
+position = Vector2(6440,614)
+scale = Vector2(1.15,1.9)
+lift_speed = -388.0
+
+[node name="IceCore" parent="." instance=ExtResource("cache")]
+position = Vector2(4585,783)
+cache_id = "cirque_blue_core"
+cache_title = "蓝冰层样"
+cache_description = "透明冰芯里封着一根红线。师父用它标过那年埋住整条旧道的雪。"
+prompt_action_text = "取出冰芯"
+gold_reward = 38
+contributes_to_trail = false
+
+[node name="PilotLog" parent="." instance=ExtResource("cache")]
+position = Vector2(7090,352)
+cache_id = "cirque_pilot_log"
+cache_title = "探空气球的尾签"
+cache_description = "最后一个气球没有升空。有人剪开球囊，给滞留谷底的孩子们缝了六床防风被。"
+prompt_action_text = "翻看尾签"
+gold_reward = 50
+contributes_to_trail = false
+
+[node name="BivouacKit" parent="." instance=ExtResource("supply")]
+position = Vector2(5630,920)
+display_name = "冰斗暖棚药箱"
+
+[node name="RidgePatrol" parent="." instance=ExtResource("patrol")]
+position = Vector2(5850,366)
+patrol_range = 94.0
+detect_range = 210.0
