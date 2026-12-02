@@ -33,6 +33,9 @@ var _marker_refresh := 0.0
 @onready var full_map: FullMap = $FullMap
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	panel.hide()
+	full_map.map_opened.connect(_stow)
 	_survey.measure_relief = true
 	draw_area.draw.connect(_on_draw)
 	draw_area.gui_input.connect(_on_chart_input)
@@ -41,6 +44,18 @@ func _ready() -> void:
 	GameManager.room_discovered.connect(_on_room_discovered)
 	GameManager.room_changed.connect(_on_room_changed)
 	call_deferred("_find_nodes")
+
+func _stow() -> void:
+	panel.hide()
+	_ski_track.clear()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_instance_valid(panel):
+		_stow()
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_released("toggle_minimap"):
+		_stow()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if InteractionFocus.has_open_panel() or get_tree().paused or SceneManager.is_world_input_blocked():
@@ -51,9 +66,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		open_full_map()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_minimap"):
-		panel.visible = not panel.visible
-		_ski_track.clear()
-		if panel.visible:
+		if not panel.visible:
+			panel.show()
 			_marker_refresh = 1.0
 			draw_area.queue_redraw()
 		get_viewport().set_input_as_handled()
@@ -158,7 +172,12 @@ func _point_visible(point: Dictionary) -> bool:
 	return true
 
 func _process(delta: float) -> void:
-	if not panel.visible or not is_instance_valid(_map):
+	if not panel.visible:
+		return
+	if get_tree().paused or SceneManager.is_world_input_blocked() or InteractionFocus.has_open_panel():
+		_stow()
+		return
+	if not is_instance_valid(_map):
 		return
 	if is_instance_valid(_player):
 		_record_track(_player.global_position)
@@ -466,7 +485,7 @@ func _on_room_changed(scene_path: String, _room_id: String, room_name: String) -
 	draw_area.queue_redraw()
 
 func _get_help_text() -> String:
-	return "%s  ·  %s 全图  ·  %s 显隐  ·  %s/%s 缩放" % [
+	return "%s  ·  %s 全图  ·  按住 %s 看图  ·  %s/%s 缩放" % [
 		_area_name, KeybindManager.get_display_text("open_map"),
 		KeybindManager.get_display_text("toggle_minimap"),
 		KeybindManager.get_display_text("minimap_zoom_in"),

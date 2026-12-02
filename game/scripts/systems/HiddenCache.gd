@@ -63,6 +63,9 @@ func can_focus() -> bool:
 	return _player_nearby and not _opened
 
 func use_focused() -> void:
+	var rider := _get_player()
+	if not _opened and is_instance_valid(rider) and rider.has_method("reach_for_keepsake"):
+		rider.reach_for_keepsake(global_position)
 	_open_cache()
 
 func _open_cache() -> void:

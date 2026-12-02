@@ -50,6 +50,8 @@ Under the glacier, a freight bucket still runs between two abandoned loading doc
 | **Ice Cave** | Beyond the winch house, take the foundry floor or ride the bucket to the stamping gallery. The giant still guards the summit gate. |
 | **Snowy Peak** | Face the Snow King. On the return descent, jump the gap in the flag walk or drop into the wind valley below. |
 
+**Behind the trail:** Look for a recessed arch beside the rescue bell and press **F** on the ground. Each region has a second passage behind its rescue hall, with a low route back to the loft and an optional upper keepsake. The kiln's drying ramp is gentle; the iceworks has a slanted lift, and the listening shaft asks for two successive climbs.
+
 ## Screenshots
 
 | Eastern Cirque | The Third Lock |
@@ -59,7 +61,7 @@ Under the glacier, a freight bucket still runs between two abandoned loading doc
 
 ### A Map That Grows With the Journey
 
-The pocket map starts folded. Tap **Tab** (right stick on a controller) to check the local terrain without pausing; tap again to put it away. The coral arrow is you, mint lines are the current route, and gold dashes mark cable travel. Press **M** for the larger regional atlas, even with the pocket map closed.
+The pocket map only appears while you **hold Tab** (hold the right stick button on a controller). Release to clear the screen. The coral arrow is you, mint lines are the current route, and gold dashes mark cable travel. Press **M** for the larger regional atlas without unfolding the pocket map.
 
 ![Glacier Maze regional map with room connections and services](docs/blog/images/region-map.png)
 
@@ -106,7 +108,7 @@ godot --path game
 | Interact | `F` |
 | Regional map | `M` |
 | Story log | `N` |
-| Show / stow pocket map (starts hidden) | `Tab` |
+| Glance at the pocket map | Hold `Tab` |
 | Zoom map | `+` / `-` |
 | Pause | `Esc` |
 

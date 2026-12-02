@@ -78,7 +78,7 @@ const ACTIONS := [
 	},
 	{
 		"action": "toggle_minimap",
-		"label": "小地图显隐",
+		"label": "按住查看小地图",
 		"default_binding": {"kind": "key", "keycode": KEY_TAB},
 		"fallback_bindings": [
 			{"kind": "joy_button", "button_index": JOY_BUTTON_RIGHT_STICK},

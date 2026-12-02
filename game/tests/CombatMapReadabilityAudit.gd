@@ -76,7 +76,10 @@ func _test_map_dimensions() -> void:
 	chart._unhandled_input(toggle)
 	_expect(chart.panel.visible and not get_tree().paused, "first press opens the compact map without pausing")
 	chart._unhandled_input(toggle)
-	_expect(not chart.panel.visible, "second press stows the chart")
+	_expect(chart.panel.visible, "repeated press events cannot toggle or pin the chart")
+	toggle.pressed = false
+	chart._input(toggle)
+	_expect(not chart.panel.visible, "releasing without a second press stows the chart")
 	chart.free()
 	_expect(float(MINIMAP_SCRIPT.MINIMAP_ICON_DRAW_SIZE.x) >= 12.0, "minimap icons are drawn at a readable size")
 

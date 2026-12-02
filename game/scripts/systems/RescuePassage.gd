@@ -127,6 +127,10 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 			room.exits.append(_paired(map.make_room_exit(hall+"_in",west,"up",hall,"branch"),position+inner_w))
 		if room.id == design.rooms[1]:
 			room.exits.append(_paired(map.make_room_exit(hall+"_return",east,"up",hall,"shortcut","",latch),position+inner_e))
+	var rear := preload("res://scripts/systems/BackMountain.gd").new()
+	rear.name = "BackMountain"
+	add_child(rear)
+	rear.build(self,map,definitions,hall,loft)
 
 func _paired(exit: Dictionary, other_end: Vector2) -> Dictionary:
 	exit["passage_peer"] = other_end
@@ -160,6 +164,10 @@ func _mouth(id: String, at: Vector2, caption: String, map: Node2D, flag := "", o
 	door.unlock_flag = flag
 	door.opens_from_here = opens
 	door.rider = map.get_node("Player")
+	door.into_wall = true
+	door.depth_marks = 2 if id in ["DeepMouth","LoftMouth","RearEntry","RearExit"] else 1
+	door.passage_verb = "深入" if id in ["DeepMouth","LoftMouth"] else ("出洞" if id in ["RearEntry","RearExit","WayBack","InsideLatch"] else "入洞")
+	door.stone = Color("#967b66") if design.plate=="depot" else Color("#728d96")
 	add_child(door)
 	return door
 

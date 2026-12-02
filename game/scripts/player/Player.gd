@@ -37,6 +37,16 @@ var _strike_facing := 1
 var _contact_hold := 0.0
 @onready var _blade_ribbon := Node2D.new()
 var _stride_phase := 0.0
+const _FIELDWORK_DURATION := 0.34
+var _fieldwork_remaining := 0.0
+var _reach_dir := 1.0
+const _DEPTH_IN := 0.26
+const _DEPTH_OUT := 0.23
+var _depth_elapsed := -1.0
+var _depth_target := Vector2.ZERO
+var _depth_foot := Vector2.ZERO
+var _depth_start_scale := Vector2.ONE
+var _depth_start_rotation := 0.0
 const _EDGE_SETTLE := preload("res://assets/generated/animation/knight_edge_settle.tres")
 const _GENERATED_HEROINE_SHEET_PATH := "res://assets/generated/animation/player_heroine_timeline_12x256.png"
 const _GENERATED_HEROINE_BLONDE_SHEET_PATH := "res://assets/generated/animation/player_heroine_blonde_timeline_12x256.png"
@@ -242,6 +252,9 @@ func _get_ice_blade_damage_value() -> int:
 func _physics_process(delta: float) -> void:
 	if _is_dead:
 		return
+	if is_traversing_depth():
+		_step_depth_passage(delta)
+		return
 	var was_on_floor: bool = is_on_floor()
 	_update_action_buffers(delta, was_on_floor)
 	if Input.is_action_just_pressed("brake") and was_on_floor and absf(velocity.x) > 40.0:
@@ -260,6 +273,7 @@ func _physics_process(delta: float) -> void:
 	_jump_stretch_timer = maxf(_jump_stretch_timer - delta, 0.0)
 	_attack_visual_timer = maxf(_attack_visual_timer - delta, 0.0)
 	_contact_hold = maxf(0.0,_contact_hold-delta)
+	_fieldwork_remaining = maxf(0.0,_fieldwork_remaining-delta)
 	_stride_phase = fmod(_stride_phase+absf(velocity.x)*delta/37.0,TAU)
 	_snow_spray_timer = maxf(_snow_spray_timer - delta, 0.0)
 	_hurt_control_timer = maxf(_hurt_control_timer - delta, 0.0)
@@ -455,6 +469,11 @@ func _update_fall_damage_state(was_on_floor: bool, on_floor_now: bool) -> void:
 	_airborne_peak_y = minf(_airborne_peak_y, global_position.y)
 
 func travel_rescue_passage(at: Vector2) -> void:
+	if is_traversing_depth():
+		_finish_depth_passage()
+	_place_in_passage(at)
+
+func _place_in_passage(at: Vector2) -> void:
 	_cancel_swing()
 	_stagger_timer = 0.0
 	_flinch_timer = 0.0
@@ -466,6 +485,65 @@ func travel_rescue_passage(at: Vector2) -> void:
 	_last_grounded_y = at.y
 	_airborne_peak_y = at.y
 	reset_physics_interpolation()
+
+func is_traversing_depth() -> bool:
+	return _depth_elapsed >= 0.0
+
+func enter_depth_passage(mouth: Vector2, destination: Vector2) -> bool:
+	if is_traversing_depth() or _is_dead or not is_on_floor():
+		return false
+	_cancel_swing()
+	_fieldwork_remaining = 0.0
+	if anim: anim.pause()
+	_depth_elapsed = 0.0
+	_depth_target = destination
+	_depth_foot = to_local(mouth)
+	_depth_start_rotation = sprite.rotation
+	_depth_start_scale = sprite.scale
+	_current_anim_name = ""
+	velocity = Vector2.ZERO
+	_jump_buffer_timer = 0.0
+	_carving_dash_timer = 0.0
+	return true
+
+func _step_depth_passage(dt: float) -> void:
+	var previous := _depth_elapsed
+	_depth_elapsed += dt
+	if previous < _DEPTH_IN and _depth_elapsed >= _DEPTH_IN:
+		_place_in_passage(_depth_target)
+		get_parent()._refresh_room_membership()
+		var cam := get_node("Camera2D") as Camera2D
+		cam.reset_smoothing()
+		cam.force_update_scroll()
+	var entering := _depth_elapsed < _DEPTH_IN
+	var t := _depth_elapsed/_DEPTH_IN if entering else (_depth_elapsed-_DEPTH_IN)/_DEPTH_OUT
+	var depth := smoothstep(0.0,1.0,t) if entering else 1.0-smoothstep(0.0,1.0,t)
+	var sole: Vector2 = Vector2.DOWN*$CollisionShape2D.shape.get_rect().end.y
+	var foot := sole.lerp(_depth_foot+Vector2(7,-26) if entering else sole+Vector2(7,-26),depth)
+	sprite.frame = 1 if t<0.48 else 2
+	sprite.scale = (_depth_start_scale if entering else _BASE_SPRITE_SCALE).lerp(_BASE_SPRITE_SCALE*0.46,depth)
+	sprite.rotation = lerp_angle(_depth_start_rotation if entering else 0.0,-0.065*_facing,depth)
+	var boot: Vector2 = Vector2.DOWN*(sprite.get_rect().position.y+_BOARD_ROWS[sprite.frame])*sprite.scale.y
+	sprite.position = foot - boot.rotated(sprite.rotation)
+	sprite.modulate.a = 1.0-smoothstep(0.40,1.0,depth)
+	if _depth_elapsed >= _DEPTH_IN+_DEPTH_OUT:
+		_finish_depth_passage()
+
+func _finish_depth_passage() -> void:
+	_depth_elapsed = -1.0
+	sprite.modulate.a = 1.0
+	sprite.scale = _BASE_SPRITE_SCALE
+	sprite.rotation = 0.0
+	sprite.position = _rider_rest
+	_coyote_timer = 0.0
+	_current_anim_name = ""
+
+func reach_for_keepsake(at: Vector2) -> void:
+	if _is_dead or not is_on_floor() or is_traversing_depth() or _is_attacking or _flinch_timer>0.0:
+		return
+	_reach_dir = signf(at.x-global_position.x)
+	if is_zero_approx(_reach_dir): _reach_dir = _facing
+	_fieldwork_remaining = _FIELDWORK_DURATION
 
 func _apply_fall_damage_if_needed(fall_height: float) -> void:
 	if fall_height <= fall_damage_height_threshold:
@@ -694,6 +772,8 @@ func _update_sprite(delta: float) -> void:
 		_play_anim("attack", delta)
 	elif not is_on_floor():
 		_play_anim("jump", delta)
+	elif _fieldwork_remaining > 0.0 and absf(velocity.x)<48:
+		_play_anim("gather", delta)
 	elif is_turning_against_momentum:
 		_play_anim("brake", delta)
 	elif Input.is_action_pressed("brake") and absf(velocity.x) > 16.0:
@@ -715,6 +795,7 @@ const _ANIM_SEQUENCES := {
 	"jump": [3],
 	"attack": [8, 9, 8],
 	"hurt": [10],
+	"gather": [1,4,5,4,1],
 	"dead": [11],
 }
 const _ANIM_FRAME_SECONDS := {
@@ -725,6 +806,7 @@ const _ANIM_FRAME_SECONDS := {
 	"jump": 0.16,
 	"attack": 0.085,
 	"hurt": 0.18,
+	"gather": 0.068,
 	"dead": 0.18,
 }
 const _LOOPING_ANIMATIONS: Array[String] = ["idle", "run", "ski", "brake"]
@@ -860,6 +942,11 @@ func _update_sprite_motion_pose() -> void:
 		target_rotation -= _push_dir * recoil
 		target_position.x += _push_dir * recoil * 18.0
 		target_scale.y *= 1.0 - recoil * 0.39
+	if _current_anim_name == "gather":
+		var weight := sin(PI*clampf(_fieldwork_remaining/_FIELDWORK_DURATION,0.0,1.0))
+		target_rotation += _reach_dir*weight*0.12
+		target_position.x += _reach_dir*weight*4.0
+		target_scale.y *= 1.0-0.12*weight
 
 	sprite.rotation = lerp_angle(sprite.rotation, target_rotation, _VISUAL_ROTATION_LERP)
 	sprite.scale = sprite.scale.lerp(target_scale, _VISUAL_SCALE_LERP)
@@ -1005,7 +1092,7 @@ signal respawn_countdown(seconds_left: int)
 signal respawned
 # ── Hit / Death ────────────────────────────────────────────
 func take_damage(amount: int, hit_source_position: Vector2 = Vector2.ZERO, source_name: String = "", weight: int = RiderImpact.LIGHT) -> void:
-	if _invincible_timer > 0.0 or _is_dead:
+	if _invincible_timer > 0.0 or _is_dead or is_traversing_depth():
 		return
 	var final_damage: int = _get_incoming_damage_value(amount, source_name)
 	_last_damage_source = source_name if not source_name.strip_edges().is_empty() else "未知伤害"

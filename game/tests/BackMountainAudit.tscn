@@ -1,0 +1,4 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://tests/BackMountainAudit.gd" id="a"]
+[node name="BackMountainAudit" type="Node"]
+script = ExtResource("a")
