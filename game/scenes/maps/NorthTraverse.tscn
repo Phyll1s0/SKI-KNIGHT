@@ -1,0 +1,17 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/systems/MountainTraverse.gd" id="route"]
+[ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="player"]
+[ext_resource type="PackedScene" path="res://scenes/ui/HUD.tscn" id="hud"]
+[ext_resource type="Script" path="res://scripts/systems/SpawnPoint.gd" id="spawn"]
+[node name="NorthTraverse" type="Node2D"]
+script=ExtResource("route")
+area_title="北壁冰脊"
+north=true
+pit_death_y=1350.0
+camera_limit_bottom=1180
+[node name="DefaultSpawn" type="Marker2D" parent="."]
+script=ExtResource("spawn")
+position=Vector2(230,672)
+[node name="Player" parent="." instance=ExtResource("player")]
+position=Vector2(230,672)
+[node name="HUD" parent="." instance=ExtResource("hud")]

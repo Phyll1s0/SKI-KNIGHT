@@ -1,0 +1,14 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/systems/TraverseStation.gd" id="s"]
+[node name="TrailStation" type="Area2D"]
+script=ExtResource("s")
+collision_layer=0
+collision_mask=0
+z_index=-1
+[node name="PromptLabel" type="Label" parent="."]
+offset_left=-136
+offset_right=136
+offset_top=-123
+offset_bottom=-96
+z_index=14
+horizontal_alignment=1

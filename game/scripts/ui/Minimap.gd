@@ -378,8 +378,10 @@ func _draw_room_exits(room: Dictionary, transform: Dictionary, markers: Array[Di
 			continue
 		var world_position: Vector2 = exit_data.get("position", Vector2.ZERO)
 		var exit_pos := _world_to_room_map(world_position, transform)
+		var target_scene := String(exit_data.get("destination_scene",_scene_path))
+		var target_discovered := GameManager.is_room_discovered(target_scene,exit_data.target_room)
 		if not content_rect.has_point(exit_pos):
-			if room.id == GameManager.current_room_id and not GameManager.is_room_discovered(_scene_path, exit_data.target_room):
+			if room.id == GameManager.current_room_id and not target_discovered:
 				var player_pos := _world_to_room_map(_player.global_position, transform)
 				var distance := exit_pos.distance_to(player_pos)
 				if distance < nearest_distance:
@@ -392,12 +394,13 @@ func _draw_room_exits(room: Dictionary, transform: Dictionary, markers: Array[Di
 			continue
 		var direction := String(exit_data.get("direction", "right"))
 		var kind := String(exit_data.get("kind", "main"))
-		var target_room := String(exit_data.get("target_room", ""))
 		var unlock_flag := String(exit_data.get("unlock_flag", ""))
-		var target_discovered := GameManager.is_room_discovered(_scene_path, target_room)
 		var shortcut_unlocked := unlock_flag.is_empty() or GameManager.has_story_flag(unlock_flag)
 		var dir: Vector2 = {"left":Vector2.LEFT,"up":Vector2.UP,"down":Vector2.DOWN}.get(direction,Vector2.RIGHT)
-		if (target_discovered and shortcut_unlocked) or kind == "portal":
+		if kind=="portal" and exit_data.has("destination_scene") and shortcut_unlocked:
+			markers.append({"anchor":exit_pos,"kind":"portal","draw_kind":"point","priority":75})
+			continue
+		if (target_discovered and shortcut_unlocked) or (kind == "portal" and not exit_data.has("destination_scene")):
 			var nib := dir.orthogonal()*3.2
 			draw_area.draw_line(exit_pos-nib,exit_pos+nib,INK.CABLE if kind=="shortcut" else INK.FADED,1.6,true)
 			continue

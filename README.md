@@ -52,6 +52,10 @@ Under the glacier, a freight bucket still runs between two abandoned loading doc
 
 **Behind the trail:** Look for a recessed arch beside the rescue bell and press **F** on the ground. Each region has a second passage behind its rescue hall, with a low route back to the loft and an optional upper keepsake. The kiln's drying ramp is gentle; the iceworks has a slanted lift, and the listening shaft asks for two successive climbs.
 
+**Across the divide:** At the training mountain's mail viaduct, look for a brass sign with two peaks and press **F**. The old pack road runs past the glacier camp and beneath the highlands. Follow the sheltered valley without jumping, or climb the broken viaduct for a surveyor's note. Beyond the second lock, cross the saddle to the north face: ride the freight lift to the cornice or follow the moraine toward the cave and summit. Each home station must first be opened from its own region; on the return trip it brings you back to that very spot.
+
+![The knight at the broken pack-road viaduct above the lower snow route](docs/blog/images/divide-viaduct.webp)
+
 ## Screenshots
 
 | Eastern Cirque | The Third Lock |

@@ -92,6 +92,8 @@ func _on_body_exited(body: Node) -> void:
 	_refresh_player_presence.call_deferred()
 
 func _refresh_player_presence() -> void:
+	if not is_inside_tree():
+		return
 	var player := _get_player()
 	if player == null:
 		_set_player_nearby(false)

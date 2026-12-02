@@ -563,6 +563,8 @@ func _room_has_incomplete_challenge(room: Dictionary) -> bool:
 
 func _is_unknown_exit(exit_data: Dictionary) -> bool:
 	var target := String(exit_data.get("target_room", ""))
+	if exit_data.has("destination_scene"):
+		return not GameManager.is_room_discovered(exit_data.destination_scene,target)
 	if not _room_ids.has(target):
 		return false
 	return not GameManager.is_room_discovered(_scene_path, target)
@@ -612,7 +614,7 @@ func _refresh_details() -> void:
 		if not exit_data is Dictionary:
 			continue
 		var target_id := String(exit_data.get("target_room", ""))
-		var target_name := _get_room_display_name(target_id)
+		var target_name := String(exit_data.get("destination_name",_get_room_display_name(target_id)))
 		if _is_unknown_exit(exit_data):
 			target_name = "未探索"
 		var direction_text := _direction_symbol(String(exit_data.get("direction", "")))

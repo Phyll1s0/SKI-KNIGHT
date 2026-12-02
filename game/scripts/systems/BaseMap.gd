@@ -54,6 +54,7 @@ var _enemy_records: Array[_EnemyRecord] = []
 var _respawn_queue: Array = []   # [{record, timer}]
 
 func _ready() -> void:
+	preload("res://scripts/systems/TraverseLinks.gd").install(self)
 	_register_enemies()
 	SaveSystem.load_equipment_drops_only()  # 从存档加载装备掉落（死亡复活时需要）
 	_spawn_pending_equipment_drops()         # 先生成装备掉落
@@ -141,6 +142,8 @@ func setup_map_rooms(definitions: Array[Dictionary], root_name: String = "MapRoo
 		passage.name = "RescuePassage"
 		add_child(passage)
 		passage.build(self, definitions)
+	if root_name == "MapRooms":
+		preload("res://scripts/systems/TraverseLinks.gd").append_exits(self,definitions)
 	var room_root := Node2D.new()
 	room_root.name = root_name
 	add_child(room_root)
@@ -505,13 +508,16 @@ func _place_player() -> void:
 	if _player == null:
 		return
 	if spawn_name == SceneManager.SAVE_RESPAWN_POINT and GameManager.respawn_position != Vector2.ZERO:
-		_player.global_position = GameManager.respawn_position
+		_player.travel_rescue_passage(GameManager.respawn_position)
 		return
 	var spawn: Node = _find_spawn(spawn_name)
 	if not spawn:
 		spawn = _find_spawn("DefaultSpawn")
 	if spawn:
-		_player.global_position = spawn.global_position
+		if spawn_name.begins_with("SurveyLink"):
+			_player.travel_rescue_passage(spawn.global_position)
+		else:
+			_player.global_position = spawn.global_position
 
 func _apply_camera_limits() -> void:
 	if _player == null:

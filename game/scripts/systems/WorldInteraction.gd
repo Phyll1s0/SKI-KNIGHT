@@ -230,6 +230,8 @@ func _on_body_exited(body: Node) -> void:
 
 
 func _refresh_player_presence() -> void:
+	if not is_inside_tree():
+		return
 	if _is_complete:
 		return
 	var players := get_tree().get_nodes_in_group("player")
