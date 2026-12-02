@@ -1,18 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="344" height="194" viewBox="0 0 344 194">
   <!-- A folded survey sheet. All navigation ink is drawn by the game. -->
-  <path d="M11 4H323L341 22V180L331 191H8L2 185V14Z" fill="#172e35" opacity=".62"/>
-  <path d="M10 2H322L340 20V178L330 188H8L2 182V10Z" fill="#e6ede7" fill-opacity=".975" stroke="#344e51" stroke-width="2"/>
-  <path d="M12 6H320M6 13V179L10 184H328L336 176V23" fill="none" stroke="#8b9f99"/>
-  <g fill="none" stroke="#8aa39b" stroke-width="1" opacity=".20">
+  <path d="M11 4H323L341 22V180L331 191H8L2 185V14Z" fill="#11141b" opacity=".62"/>
+  <path d="M10 2H322L340 20V178L330 188H8L2 182V10Z" fill="#1e232b" fill-opacity=".975" stroke="#79858b" stroke-width="2"/>
+  <path d="M12 6H320M6 13V179L10 184H328L336 176V23" fill="none" stroke="#49535a"/>
+  <g fill="none" stroke="#677983" stroke-width="1" opacity=".20">
     <path d="M8 42Q31 44 42 30T90 8M8 49Q33 53 48 36T100 8M8 57Q37 61 54 42T111 8M8 65Q40 69 60 48T124 8"/>
     <path d="M336 104Q320 102 314 118T289 137Q271 138 266 155T230 182M336 113Q324 110 320 124T293 144Q277 146 272 162T247 182M336 124Q330 119 326 131T297 151Q284 154 278 169T261 182M336 138Q328 149 308 155T286 175L281 182"/>
   </g>
-  <g fill="none" stroke="#718b85" opacity=".55">
+  <g fill="none" stroke="#7f989c" opacity=".55">
     <path d="M78 9v4m26-4v2m26-2v2m26-2v4m26-4v2m26-2v2m26-2v4m26-4v2m26-2v2"/>
     <path d="M15 79h-4m4 19h-2m2 19h-4m314-38h4m-4 19h2m-2 19h4"/>
   </g>
-  <path d="M322 3v16l16 1" fill="#c4d4cd" stroke="#829a90"/>
-  <path d="M14 16l8-9 4 5 4-3 6 7z" fill="#58766f"/>
-  <path d="M19 13l3-3 3 4-3-1z" fill="#e9f0ea"/>
-  <path d="M14 175v3h31v-3m-16 1v2" fill="none" stroke="#899c94" stroke-width="1.5"/>
+  <path d="M322 3v16l16 1" fill="#48555c" stroke="#869a9d"/>
+  <path d="M14 16l8-9 4 5 4-3 6 7z" fill="#b4c9c6"/>
+  <path d="M19 13l3-3 3 4-3-1z" fill="#233239"/>
+  <path d="M14 175v3h31v-3m-16 1v2" fill="none" stroke="#8b9c9f" stroke-width="1.5"/>
 </svg>

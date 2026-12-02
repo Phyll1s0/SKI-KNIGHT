@@ -2,7 +2,7 @@
 
 # SKI KNIGHT
 
-**Find your line through a frozen mountain.**
+**One mountain. Four locks. A sword and a pair of skis.**
 
 A 2D skiing action-exploration adventure, built in Godot 4.
 
@@ -13,10 +13,11 @@ A 2D skiing action-exploration adventure, built in Godot 4.
 </p>
 
 <p>
+  <a href="#run">Play locally</a> &middot;
   <a href="#gameplay">Gameplay</a> &middot;
   <a href="#the-mountain">The Mountain</a> &middot;
   <a href="#screenshots">Screenshots</a> &middot;
-  <a href="#run">Play Locally</a>
+  <a href="#controls">Controls</a>
 </p>
 
 <img src="docs/blog/images/mountain-at-dawn.png" alt="SKI KNIGHT mountain environment artwork at dawn" width="100%">
@@ -25,17 +26,17 @@ A 2D skiing action-exploration adventure, built in Godot 4.
 
 </div>
 
-Take up a sword, step onto your skis, and follow the old routes into the snow. **SKI KNIGHT** follows a young knight across an interconnected mountain, through frozen passages and guarded chambers, toward the history behind four mountain locks.
+Under the glacier, a freight bucket still runs between two abandoned loading docks. Ride it to the old press and you can take an impression of the handprint left in its die. Miss it and the lower cast beds offer another way through.
 
-**Five regions. Four main bosses. Nine Snow Oath emblems.** A journey shaped by momentum, discovery, and the paths you open along the way.
+**SKI KNIGHT** follows a young knight tracing the history of four mountain locks. Across five regions, the same slope can be a route in, a shortcut home, or the run-up to a sword strike.
 
-> **Development build:** The game is playable and still evolving. Movement, animation, terrain, and balance are being refined. The current in-game interface is Chinese.
+**First run:** Open [the Godot project](game/project.godot) in Godot 4.6+ and press **F5**. The playable development build has a Chinese interface. [Setup instructions below.](#run)
 
 ## Gameplay
 
 - **Turn momentum into an opening.** Build speed downhill, brake for precise landings, and carry Snowflow into stronger melee attacks. Reversal assistance, buffered actions, and forgiving jump timing help keep movement responsive.
 - **Learn the mountain.** Discover named rooms, remember landmarks, and return with new abilities. Rest nodes, cable cars, hidden passages, and looping shortcuts connect the climb.
-- **Read the fight.** Recognize enemy windups, dodge active attacks, and answer during recovery. Four main bosses guard enclosed arenas, with attacks and positioning that change through the encounter.
+- **Read the fight.** A reel cart commits to a straight charge; a caliper is dangerous at the tips of its jaws. A pellet grazes without locking the controls. A heavy blow knocks the knight back, but the brake still works. The brief frost tint means you can move again before another hit can hurt you.
 - **Shape your loadout.** Equip Snow Oath emblems for movement control, melee combat, or exploration. Combine them with equipment upgrades, skills, and supplies from mountain shops.
 - **Follow the traces left behind.** Find notes and records, revisit them in the story log, and continue the journey beyond the final confrontation.
 
@@ -44,21 +45,21 @@ Take up a sword, step onto your skis, and follow the old routes into the snow. *
 | Region | Along the Route |
 | --- | --- |
 | **Snow Entrance** | Open slopes, training challenges, early encounters, and the first shelters. |
-| **Glacier Maze** | Slippery ice, branching high and low paths, crystals, and locked archives. |
+| **Glacier Maze** | Lower the weighbridge, cross the eastern cirque, or return along the sheltered valley. |
 | **Blizzard Highlands** | Strong winds, exposed crossings, and sheltered places to recover. |
-| **Ice Cave** | Blue-lit interiors, restricted visibility, hidden records, and underground routes. |
-| **Snowy Peak** | The final ascent, guardian chambers, and a path beyond the summit battle. |
+| **Ice Cave** | Beyond the winch house, take the foundry floor or ride the bucket to the stamping gallery. The giant still guards the summit gate. |
+| **Snowy Peak** | Face the Snow King. On the return descent, jump the gap in the flag walk or drop into the wind valley below. |
 
 ## Screenshots
 
-| Snow Entrance | Ice Cave |
+| Eastern Cirque | The Third Lock |
 | :---: | :---: |
-| ![The knight on a snowy platform in the entrance area](docs/blog/images/snow-entrance.png) | ![The knight exploring a blue-lit underground room with limited visibility](docs/blog/images/ice-cave.png) |
-| First steps on the mountain. | A different pace beneath the ice. |
+| ![The knight at a shelter, with her dark pocket map unfolded](docs/blog/images/cirque-pocket-map.webp) | ![The knight and the chain-wielding giant on the Ice Cave arena floor](docs/blog/images/third-lock-arena.webp) |
+| The pocket map is optional. | The arena with the map stowed. |
 
 ### A Map That Grows With the Journey
 
-Discover room outlines, track exits, and find rest points and shops. Nearby markers are clustered or spaced apart to keep busy areas readable.
+The pocket map starts folded. Tap **Tab** (right stick on a controller) to check the local terrain without pausing; tap again to put it away. The coral arrow is you, mint lines are the current route, and gold dashes mark cable travel. Press **M** for the larger regional atlas, even with the pocket map closed.
 
 ![Glacier Maze regional map with room connections and services](docs/blog/images/region-map.png)
 
@@ -105,7 +106,7 @@ godot --path game
 | Interact | `F` |
 | Regional map | `M` |
 | Story log | `N` |
-| Toggle minimap | `Tab` |
+| Show / stow pocket map (starts hidden) | `Tab` |
 | Zoom map | `+` / `-` |
 | Pause | `Esc` |
 

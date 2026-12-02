@@ -189,6 +189,20 @@ func _physics_process(delta: float) -> void:
 
 	_update_visual(delta)
 	move_and_slide()
+	if sprite.hframes == 5:
+		var load := 0.0
+		var lean := 0.0
+		if state in [State.MELEE_WINDUP,State.POUNCE_WINDUP]:
+			var windup := pounce_windup if state==State.POUNCE_WINDUP else melee_windup
+			load = 0.11*smoothstep(0,windup,_state_timer)
+			lean = -_locked_attack_dir*load
+		elif state==State.POUNCE_AIR:
+			lean = _locked_attack_dir*clampf(velocity.y/1900.0,-0.11,0.13)
+		elif state==State.RECOVER:
+			load = 0.085*(1.0-smoothstep(0,0.20,_state_timer))
+		if is_on_floor():
+			lean += clampf(get_floor_angle()*signf(get_floor_normal().x)*0.55,-0.25,0.25)
+		_ANIMATION_TIMELINE.plant_pose(sprite,$CollisionShape2D,140,Vector2.ONE*0.38,lean,load,delta)
 
 	if sprite != null and velocity.x != 0.0 and state in [State.PATROL, State.CHASE]:
 		_set_facing(velocity.x)

@@ -65,8 +65,19 @@ func _test_marker_clustering_and_spacing() -> void:
 			_expect(first_position.distance_to(second_position) >= 17.99, "visible map markers keep their minimum spacing")
 
 func _test_map_dimensions() -> void:
-	_expect(float(MINIMAP_SCRIPT.MAP_WIDTH) >= 300.0, "minimap width is large enough to read room branches")
-	_expect(float(MINIMAP_SCRIPT.MAP_HEIGHT) >= 184.0, "minimap height is large enough to read vertical routes")
+	var chart = preload("res://scenes/ui/Minimap.tscn").instantiate()
+	add_child(chart)
+	_expect(not chart.panel.visible and not chart.full_map.is_open(), "a new HUD leaves the mountain unobstructed")
+	_expect(chart.panel.size.is_equal_approx(Vector2(MINIMAP_SCRIPT.MAP_WIDTH,MINIMAP_SCRIPT.MAP_HEIGHT)), "plotted area matches the actual folded chart")
+	_expect(chart.panel.size.x<=260 and chart.panel.size.y<=150 and MINIMAP_SCRIPT.PLOT.size.y>=110, "pocket chart keeps its vertical survey in a small footprint")
+	var toggle := InputEventAction.new()
+	toggle.action = "toggle_minimap"
+	toggle.pressed = true
+	chart._unhandled_input(toggle)
+	_expect(chart.panel.visible and not get_tree().paused, "first press opens the compact map without pausing")
+	chart._unhandled_input(toggle)
+	_expect(not chart.panel.visible, "second press stows the chart")
+	chart.free()
 	_expect(float(MINIMAP_SCRIPT.MINIMAP_ICON_DRAW_SIZE.x) >= 12.0, "minimap icons are drawn at a readable size")
 
 func _expect(condition: bool, message: String) -> void:

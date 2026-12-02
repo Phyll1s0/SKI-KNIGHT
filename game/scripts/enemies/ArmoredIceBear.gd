@@ -368,7 +368,7 @@ func _on_charge_area_body_entered(body: Node) -> void:
 	if state == State.CHARGING and not _attack_hit_done and body.has_method("take_damage") \
 			and _is_body_in_front(body, charge_range_max, 64.0):
 		_attack_hit_done = true
-		body.take_damage(charge_damage, global_position, "铠甲冰熊冲撞")
+		body.take_damage(charge_damage, global_position, "铠甲冰熊冲撞", RiderImpact.HEAVY)
 
 func _is_body_in_front(body: Node, max_x: float, max_y: float) -> bool:
 	if not (body is Node2D):

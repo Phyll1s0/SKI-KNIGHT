@@ -475,7 +475,7 @@ func _on_pounce_area_body_entered(body: Node) -> void:
 	if state == State.POUNCE_AIR and _state_timer <= 0.30 and not _attack_hit_done \
 			and body.has_method("take_damage"):
 		_attack_hit_done = true
-		body.take_damage(_get_pounce_damage(), global_position, "冰川雪豹扑击")
+		body.take_damage(_get_pounce_damage(), global_position, "冰川雪豹扑击", RiderImpact.HEAVY)
 
 func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
 	if _is_dead or state == State.POUNCE_AIR:

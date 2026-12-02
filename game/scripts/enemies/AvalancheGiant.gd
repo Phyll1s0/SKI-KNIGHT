@@ -411,7 +411,7 @@ func _sweep_contact(dt: float) -> void:
 	var nearest := Geometry2D.get_closest_point_to_segment(local,_swing((_state_timer-dt)/_SWEEP_TIME),_swing(_state_timer/_SWEEP_TIME))
 	if local.x>=0 and local.distance_to(nearest)<34:
 		_attack_hit_done = true
-		_player.take_damage(sweep_damage,global_position,"第三锁链锤")
+		_player.take_damage(sweep_damage, global_position, "第三锁链锤", RiderImpact.HEAVY)
 
 func _stamp_tip() -> Vector2:
 	match state:
@@ -580,7 +580,7 @@ func _hit_player_in_box(forward_range: float, half_height: float, damage: int, s
 		return false
 	if absf(offset.x) <= forward_range and absf(offset.y) <= half_height:
 		_attack_hit_done = true
-		_player.take_damage(damage, global_position, source_name)
+		_player.take_damage(damage, global_position, source_name, RiderImpact.HEAVY)
 		return true
 	return false
 
@@ -589,7 +589,7 @@ func _hit_player_in_radius(radius: float, half_height: float, damage: int, sourc
 		return false
 	var offset: Vector2 = _player.global_position - global_position
 	if absf(offset.x) <= radius and absf(offset.y) <= half_height:
-		_player.take_damage(damage, global_position, source_name)
+		_player.take_damage(damage, global_position, source_name, RiderImpact.HEAVY)
 		return true
 	return false
 
@@ -656,18 +656,18 @@ func _on_detect_area_body_exited(body: Node) -> void:
 func _on_punch_area_body_entered(body: Node) -> void:
 	if state == State.PUNCH and not _attack_hit_done and body.has_method("take_damage"):
 		_attack_hit_done = true
-		body.take_damage(punch_damage, global_position, "雪崩巨人重拳")
+		body.take_damage(punch_damage, global_position, "雪崩巨人重拳", RiderImpact.HEAVY)
 
 func _on_slam_area_body_entered(body: Node) -> void:
 	if state == State.SLAM_LAND and not _attack_hit_done and body.has_method("take_damage"):
 		_attack_hit_done = true
-		body.take_damage(slam_damage, global_position, "雪崩巨人践踏")
+		body.take_damage(slam_damage, global_position, "雪崩巨人践踏", RiderImpact.HEAVY)
 
 func _on_avalanche_area_body_entered(body: Node) -> void:
 	if state == State.AVALANCHE_CAST and _state_timer >= 0.75 and _state_timer <= 1.05 \
 			and not _attack_hit_done and body.has_method("take_damage"):
 		_attack_hit_done = true
-		body.take_damage(avalanche_damage, global_position, "雪崩巨人雪崩冲击")
+		body.take_damage(avalanche_damage, global_position, "雪崩巨人雪崩冲击", RiderImpact.HEAVY)
 
 func take_posture_damage(_amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 	if _is_dead or state in [State.SLAM_AIR, State.ENRAGE, State.RECOVERY, State.RUSH_RECOVER]:

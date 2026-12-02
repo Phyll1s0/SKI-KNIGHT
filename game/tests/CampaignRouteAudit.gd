@@ -325,6 +325,12 @@ func _check_survey_lake(map) -> void:
 	click.pressed = true
 	click.button_index = MOUSE_BUTTON_WHEEL_UP
 	mini._on_chart_input(click)
+	_check(is_equal_approx(mini._minimap_scale,mini.LOCAL_ZOOM) and not mini.panel.visible, "the stowed chart does not consume scrolling")
+	var toggle := InputEventAction.new()
+	toggle.action = "toggle_minimap"
+	toggle.pressed = true
+	mini._unhandled_input(toggle)
+	mini._on_chart_input(click)
 	_check(is_equal_approx(mini._minimap_scale, mini.LOCAL_ZOOM+mini.SCALE_STEP), "scrolling the chart zooms one step")
 	click.button_index = MOUSE_BUTTON_LEFT
 	mini._on_chart_input(click)

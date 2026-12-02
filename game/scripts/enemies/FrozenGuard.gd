@@ -429,7 +429,7 @@ func _hit_player_in_box(forward_range: float, half_height: float, damage: int, s
 		return
 	if absf(offset.x) <= forward_range and absf(offset.y) <= half_height:
 		_attack_hit_done = true
-		_player.take_damage(damage, global_position, source_name)
+		_player.take_damage(damage, global_position, source_name, RiderImpact.HEAVY)
 
 # ── 受击 / 死亡 ─────────────────────────────────────────────
 func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
@@ -516,7 +516,7 @@ func _on_spin_area_body_entered(body: Node) -> void:
 func _on_slam_area_body_entered(body: Node) -> void:
 	if state == State.SLAM_LAND and not _attack_hit_done and body.has_method("take_damage"):
 		_attack_hit_done = true
-		body.take_damage(slam_damage, global_position, "冻结守卫跳砸")
+		body.take_damage(slam_damage, global_position, "冻结守卫跳砸", RiderImpact.HEAVY)
 
 func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
 	if _is_dead or state in [State.SLAM_AIR, State.STAGGER]:

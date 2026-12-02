@@ -81,8 +81,6 @@ const _LANDING_PUFF_TEXTURE := preload("res://assets/generated/effects/landing_p
 @export var invincible_duration: float = 1.45
 @export var knockback_force: float = 80.0
 @export var knockback_vertical_force: float = -58.0
-@export var collision_knockback_multiplier: float = 0.18
-@export var collision_knockback_vertical_force: float = -24.0
 @export var log_damage_sources: bool = true
 var _invincible_timer: float = 0.0
 var _is_dead: bool = false
@@ -114,6 +112,10 @@ var _coyote_timer: float = 0.0
 var _jump_buffer_timer: float = 0.0
 var _hurt_control_timer: float = 0.0
 var _flinch_timer := 0.0
+var _hit_weight := RiderImpact.LIGHT
+var _push_dir := 1.0
+var _hit_facing := 1
+var _stagger_timer := 0.0
 var _melee_chain_timer: float = 0.0
 var _melee_chain_count: int = 0
 var _oath_detection_timer: float = 0.0
@@ -135,6 +137,7 @@ var anim: AnimationPlayer = null   # 等美术资源就绪后接入
 func _ready() -> void:
 	add_to_group("player")
 	_apply_generated_heroine_sheet()
+	sprite.frame_changed.connect(_register_board_contact)
 	_blade_ribbon.z_index = 6
 	_blade_ribbon.hide()
 	add_child(_blade_ribbon)
@@ -261,6 +264,7 @@ func _physics_process(delta: float) -> void:
 	_snow_spray_timer = maxf(_snow_spray_timer - delta, 0.0)
 	_hurt_control_timer = maxf(_hurt_control_timer - delta, 0.0)
 	_flinch_timer = maxf(_flinch_timer - delta, 0.0)
+	_stagger_timer = maxf(_stagger_timer - delta, 0.0)
 	_melee_chain_timer = maxf(_melee_chain_timer - delta, 0.0)
 	if _melee_chain_timer <= 0.0:
 		_melee_chain_count = 0
@@ -268,11 +272,14 @@ func _physics_process(delta: float) -> void:
 	_invincible_timer = max(_invincible_timer - delta, 0.0)
 	if _prev_inv > 0.0 and _invincible_timer == 0.0:
 		_respawn_grace = false
+	if _prev_inv > 0.0:
+		_update_hit_tint()
 
 	_apply_gravity(delta)
 	_handle_movement(delta)
-	_handle_jump()
-	_handle_attack()
+	if _stagger_timer <= 0.0:
+		_handle_jump()
+		_handle_attack()
 	_blade_ribbon.visible = _is_attacking and attack_area.monitoring
 	if _blade_ribbon.visible:
 		_blade_ribbon.queue_redraw()
@@ -329,6 +336,11 @@ func _get_current_pit_death_y() -> float:
 func _handle_movement(delta: float) -> void:
 	var input_dir: float = Input.get_axis("move_left", "move_right")
 
+	if _stagger_timer > 0.0:
+		# Keep the impulse readable, but never take away the brake near an edge.
+		if Input.is_action_pressed("brake"):
+			velocity.x = move_toward(velocity.x, 0.0, basic_brake_friction * delta)
+		return
 	if input_dir != 0:
 		_facing = int(sign(input_dir))
 
@@ -387,7 +399,6 @@ func _handle_movement(delta: float) -> void:
 				var uphill_max: float = walk_speed * absf(fn.y) * 0.72
 				var uphill_accel := (accel * 0.72 + oath_turn_assist * 0.45) * control_assist
 				velocity.x = move_toward(velocity.x, input_dir * uphill_max, uphill_accel * delta)
-				velocity.x = clamp(velocity.x, -uphill_max, uphill_max)
 			else:
 				# 下坡或松手：g * sin(angle) = g * slope_x，持续加速
 				velocity.x += downhill_dir * gravity * slope_x \
@@ -417,7 +428,7 @@ func _handle_movement(delta: float) -> void:
 			velocity.x = clamp(velocity.x, -max_ski_speed, max_ski_speed)
 	else:
 		if input_dir != 0:
-			var air_target_speed := maxf(walk_speed, minf(absf(velocity.x), max_ski_speed) * 0.72)
+			var air_target_speed := maxf(walk_speed, minf(absf(velocity.x), max_ski_speed))
 			var air_steering := air_ctrl
 			if velocity.x * input_dir < -20.0:
 				air_steering += oath_turn_assist * 0.48
@@ -445,6 +456,11 @@ func _update_fall_damage_state(was_on_floor: bool, on_floor_now: bool) -> void:
 
 func travel_rescue_passage(at: Vector2) -> void:
 	_cancel_swing()
+	_stagger_timer = 0.0
+	_flinch_timer = 0.0
+	_stride_phase = 0.0
+	_landing_squash_timer = 0.0
+	_jump_stretch_timer = 0.0
 	global_position = at
 	velocity = Vector2.ZERO
 	_last_grounded_y = at.y
@@ -782,6 +798,8 @@ func _play_generated_frame_sequence(anim_name: String, delta: float) -> void:
 		sprite.frame = int(sequence[_anim_frame_cursor])
 
 func _get_visual_facing() -> int:
+	if _stagger_timer > 0.0:
+		return _hit_facing
 	if _attack_visual_timer>0:
 		return _strike_facing
 	if not _is_attacking and absf(velocity.x) > 24.0:
@@ -837,12 +855,19 @@ func _update_sprite_motion_pose() -> void:
 		target_scale.x *= 1.0 + 0.025 * attack_weight
 
 	if _flinch_timer > 0.0:
-		target_position.x += sin(float(Time.get_ticks_msec()) * 0.055) * 2.0
+		var progress := 1.0 - _flinch_timer / float(RiderImpact.RECOIL[_hit_weight])
+		var recoil: float = (1.0-smoothstep(0.08,1.0,progress)) * [0.045,0.12,0.22][_hit_weight]
+		target_rotation -= _push_dir * recoil
+		target_position.x += _push_dir * recoil * 18.0
+		target_scale.y *= 1.0 - recoil * 0.39
 
 	sprite.rotation = lerp_angle(sprite.rotation, target_rotation, _VISUAL_ROTATION_LERP)
 	sprite.scale = sprite.scale.lerp(target_scale, _VISUAL_SCALE_LERP)
 	sprite.position = sprite.position.lerp(target_position, _VISUAL_OFFSET_LERP)
-	if is_on_floor() and sprite.hframes == _BOARD_ROWS.size():
+	_register_board_contact()
+
+func _register_board_contact() -> void:
+	if not _is_dead and is_on_floor() and sprite.hframes == _BOARD_ROWS.size() and sprite.frame < _BOARD_ROWS.size():
 		var boot := Vector2.DOWN * (sprite.get_rect().position.y + float(_BOARD_ROWS[sprite.frame])) * sprite.scale.y
 		sprite.position.y = $CollisionShape2D.shape.get_rect().end.y - boot.rotated(sprite.rotation).y
 
@@ -979,15 +1004,28 @@ func _spawn_enemy_hit_feedback(_enemy: Node, hit_position: Vector2, heavy: bool 
 signal respawn_countdown(seconds_left: int)
 signal respawned
 # ── Hit / Death ────────────────────────────────────────────
-func take_damage(amount: int, hit_source_position: Vector2 = Vector2.ZERO, source_name: String = "") -> void:
+func take_damage(amount: int, hit_source_position: Vector2 = Vector2.ZERO, source_name: String = "", weight: int = RiderImpact.LIGHT) -> void:
 	if _invincible_timer > 0.0 or _is_dead:
 		return
 	var final_damage: int = _get_incoming_damage_value(amount, source_name)
 	_last_damage_source = source_name if not source_name.strip_edges().is_empty() else "未知伤害"
 	GameManager.take_damage(final_damage)
 	hp = GameManager.player_hp
+	_hit_facing = _get_visual_facing()
+	_hit_weight = RiderImpact.GRAZE if hit_source_position == Vector2.ZERO else weight
+	_push_dir = signf(global_position.x-hit_source_position.x) if hit_source_position != Vector2.ZERO else 0.0
+	if hit_source_position != Vector2.ZERO and is_zero_approx(_push_dir):
+		_push_dir = -float(_hit_facing)
+	_stagger_timer = RiderImpact.STAGGER[_hit_weight]
+	if _stagger_timer > 0.0:
+		if _is_attacking:
+			_attack_timer = minf(_attack_timer, _stagger_timer)
+		var pending_attack := _attack_buffer_timer
+		_cancel_swing()
+		_attack_buffer_timer = pending_attack
+		_carving_dash_timer = 0.0
 	_invincible_timer = invincible_duration
-	_flinch_timer = 0.14
+	_flinch_timer = RiderImpact.RECOIL[_hit_weight]
 	_hurt_control_timer = _HURT_CONTROL_ASSIST_TIME + SnowOathManager.get_hit_control_recovery_bonus()
 	_log_damage_source(final_damage, hit_source_position, source_name)
 
@@ -996,10 +1034,9 @@ func take_damage(amount: int, hit_source_position: Vector2 = Vector2.ZERO, sourc
 		_airborne_peak_y = global_position.y
 
 	if hit_source_position != Vector2.ZERO:
-		_apply_damage_knockback(hit_source_position, source_name)
-
-	# Blink effect
-	_start_blink()
+		_apply_damage_knockback()
+	SoundManager.play_player_hurt()
+	_update_hit_tint()
 
 	if GameManager.player_hp <= 0:
 		die()
@@ -1015,23 +1052,13 @@ func _get_incoming_damage_value(amount: int, source_name: String) -> int:
 func _is_collision_damage_source(source_name: String) -> bool:
 	return source_name.contains("碰撞") or source_name.contains("冲撞")
 
-func _apply_damage_knockback(hit_source_position: Vector2, source_name: String) -> void:
-	var dir: float = sign(global_position.x - hit_source_position.x)
-	if is_zero_approx(dir):
-		dir = -float(_facing)
+func _apply_damage_knockback() -> void:
 	var equipment_mult: float = EquipmentManager.knockback_received_multiplier()
-	var is_collision_hit: bool = _is_collision_damage_source(source_name)
-	var force_mult: float = equipment_mult * (collision_knockback_multiplier if is_collision_hit else 1.0)
-	var retained_momentum := velocity.x * (0.82 if is_collision_hit else 0.58)
-	var target_x := retained_momentum + dir * knockback_force * force_mult
-	target_x = clampf(target_x, -max_ski_speed * 0.72, max_ski_speed * 0.72)
-	velocity.x = target_x
-	if is_on_floor():
-		return
-	if is_collision_hit:
-		velocity.y = minf(velocity.y, collision_knockback_vertical_force)
-		return
-	velocity.y = minf(velocity.y, knockback_vertical_force)
+	var impulse := knockback_force * float(RiderImpact.IMPULSE[_hit_weight]) * equipment_mult
+	velocity.x = clampf(velocity.x*float(RiderImpact.RETAIN[_hit_weight])+_push_dir*impulse, -max_ski_speed, max_ski_speed)
+	# Air hits soften a descent; they never restart a jump or bounce a grounded skier.
+	if not is_on_floor() and velocity.y > 0.0:
+		velocity.y = maxf(0.0, velocity.y + knockback_vertical_force * float(RiderImpact.IMPULSE[_hit_weight]))
 
 func _log_damage_source(amount: int, hit_source_position: Vector2, source_name: String) -> void:
 	if not log_damage_sources:
@@ -1052,6 +1079,7 @@ func die(fell_into_pit: bool = false) -> void:
 	if _is_dead:
 		return
 	_is_dead = true
+	sprite.self_modulate = Color.WHITE
 	_cancel_swing()
 	_play_anim("dead")
 	PlaytestTelemetry.record_death("坠入深坑" if fell_into_pit else _last_damage_source, global_position)
@@ -1198,13 +1226,14 @@ func respawn() -> void:
 	apply_floor_snap()
 	respawned.emit()
 
-func _start_blink() -> void:
-	if not sprite:
-		return
-	var tween: Tween = create_tween()
-	tween.set_loops(int(invincible_duration / 0.1))
-	tween.tween_property(sprite, "modulate:a", 0.55, 0.05)
-	tween.tween_property(sprite, "modulate:a", 1.0, 0.05)
+func _update_hit_tint() -> void:
+	if _invincible_timer <= 0.0:
+		sprite.self_modulate = Color.WHITE
+	elif _stagger_timer > 0 and not _respawn_grace:
+		sprite.self_modulate = Color(1.0,0.76,0.66)
+	else:
+		var pulse := 0.5 - 0.5*cos(_invincible_timer*TAU*2.0)
+		sprite.self_modulate = Color.WHITE.lerp(Color(0.72,0.92,1.0,0.65), (0.55+0.45*pulse)*smoothstep(0,0.18,_invincible_timer))
 
 # ── Attack hit callback ────────────────────────────────────
 # J 键攻击——固定伤害，造型与速度/头盔无关
@@ -1214,7 +1243,7 @@ func _on_attack_area_body_entered(body: Node) -> void:
 # ── Ice Blade skill ────────────────────────────────────────
 func _handle_skill(delta: float) -> void:
 	_skill_timer = max(_skill_timer - delta, 0.0)
-	if Input.is_action_just_pressed("skill") and _skill_timer <= 0.0:
+	if _stagger_timer <= 0.0 and Input.is_action_just_pressed("skill") and _skill_timer <= 0.0:
 		if not GameManager.has_ice_blade:
 			return
 		_skill_timer = ice_blade_cooldown

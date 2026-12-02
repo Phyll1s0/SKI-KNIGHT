@@ -2,7 +2,7 @@ extends "res://tests/SkiTraversalAudit.gd"
 
 class Punchbag extends CharacterBody2D:
 	var hits := 0
-	func take_damage(_n: int,_p: Vector2,_id: String) -> void:
+	func take_damage(_n: int,_p: Vector2,_id: String,_weight: int = RiderImpact.LIGHT) -> void:
 		hits += 1
 
 func _ready() -> void:

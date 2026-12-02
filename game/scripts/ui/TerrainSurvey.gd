@@ -67,7 +67,7 @@ func room_at(at: Vector2) -> String:
 			return room.id
 	return ""
 
-func local_floor_center(at: Vector2, half_height: float, scene_path: String) -> float:
+func local_floor_span(at: Vector2, reach: float, scene_path: String) -> Vector2:
 	var low := at.y
 	var high := at.y
 	for id: String in runs:
@@ -79,10 +79,10 @@ func local_floor_center(at: Vector2, half_height: float, scene_path: String) -> 
 			if run[2] or at.x < minf(a.x,b.x) or at.x > maxf(a.x,b.x):
 				continue
 			var floor_y := lerpf(a.y,b.y,inverse_lerp(a.x,b.x,at.x))
-			if absf(floor_y-at.y) < half_height*1.65:
+			if absf(floor_y-at.y) < reach:
 				low = minf(low,floor_y)
 				high = maxf(high,floor_y)
-	return (low+high)*0.5
+	return Vector2(low,high)
 
 static func draw_rider(canvas: Control, pos: Vector2, facing: float) -> void:
 	canvas.draw_circle(pos, 9, Color("#152024"))

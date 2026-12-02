@@ -2,15 +2,15 @@ extends CanvasLayer
 # Player-local terrain profile; the atlas uses the same world-space survey.
 
 const MINIMAP_ICON_DRAW_SIZE := Vector2(16.0, 16.0)
-const MAP_WIDTH := 344.0
-const MAP_HEIGHT := 194.0
-const PLOT := Rect2(19,19,MAP_WIDTH-38,MAP_HEIGHT-38)
+const MAP_WIDTH := 252.0
+const MAP_HEIGHT := 146.0
+const PLOT := Rect2(12,12,MAP_WIDTH-24,MAP_HEIGHT-24)
 const MARKER_GAP := 20.0
 const SCALE_MIN := 0.04
 const SCALE_MAX := 0.14
 const SCALE_STEP := 0.01
 const LOCAL_ZOOM := 0.06
-const LOCAL_WIDTH := 1620.0
+const LOCAL_WIDTH := 1240.0
 const _MARKER_LAYOUT := preload("res://scripts/ui/MapMarkerLayout.gd")
 const INK := preload("res://scripts/ui/TrailChartInk.gd")
 const TRAIL_SPACING := 18.0
@@ -43,7 +43,7 @@ func _ready() -> void:
 	call_deferred("_find_nodes")
 
 func _unhandled_input(event: InputEvent) -> void:
-	if InteractionFocus.has_open_panel() or get_tree().paused:
+	if InteractionFocus.has_open_panel() or get_tree().paused or SceneManager.is_world_input_blocked():
 		return
 	if full_map != null and full_map.is_open():
 		return
@@ -53,11 +53,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("toggle_minimap"):
 		panel.visible = not panel.visible
 		_ski_track.clear()
+		if panel.visible:
+			_marker_refresh = 1.0
+			draw_area.queue_redraw()
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("minimap_zoom_in"):
+	elif panel.visible and event.is_action_pressed("minimap_zoom_in"):
 		_zoom_by(SCALE_STEP)
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("minimap_zoom_out"):
+	elif panel.visible and event.is_action_pressed("minimap_zoom_out"):
 		_zoom_by(-SCALE_STEP)
 		get_viewport().set_input_as_handled()
 
@@ -70,7 +73,7 @@ func _zoom_by(step: float) -> void:
 	draw_area.queue_redraw()
 
 func _on_chart_input(event: InputEvent) -> void:
-	if not event is InputEventMouseButton or not event.pressed:
+	if not panel.visible or not event is InputEventMouseButton or not event.pressed:
 		return
 	if get_tree().paused or InteractionFocus.has_open_panel() or SceneManager.is_world_input_blocked():
 		return
@@ -329,7 +332,14 @@ func _get_room_map_transform() -> Dictionary:
 	var half_view := content_size * 0.5 / draw_scale
 	var center := map_bounds.get_center()
 	var focus := _player.global_position
-	focus.y = _survey.local_floor_center(focus, half_view.y, _scene_path)
+	var reach := half_view.y*1.65
+	if _minimap_scale <= LOCAL_ZOOM:
+		reach = maxf(reach, 660.0)
+	var floors := _survey.local_floor_span(focus, reach, _scene_path)
+	if _minimap_scale <= LOCAL_ZOOM and floors.y > floors.x:
+		draw_scale = minf(draw_scale, (content_size.y-44.0)/(floors.y-floors.x))
+		half_view = content_size*0.5/draw_scale
+	focus.y = (floors.x+floors.y)*0.5
 	for axis in range(2):
 		if map_bounds.size[axis] > 2.0 * half_view[axis]:
 			center[axis] = clampf(focus[axis], map_bounds.position[axis] + half_view[axis], map_bounds.end[axis] - half_view[axis])
@@ -421,7 +431,7 @@ func _draw_markers(markers: Array[Dictionary]) -> void:
 				INK.rider(draw_area,p,_get_player_facing())
 			"enemy":
 				draw_area.draw_circle(p,4.5,INK.PAPER,true,-1,true)
-				draw_area.draw_colored_polygon(PackedVector2Array([p+Vector2(0,-3.6),p+Vector2(3.7,2.6),p+Vector2(-3.7,2.6)]),Color("#87546b"))
+				draw_area.draw_colored_polygon(PackedVector2Array([p+Vector2(0,-3.6),p+Vector2(3.7,2.6),p+Vector2(-3.7,2.6)]),Color("#e6a3b6"))
 			"bearing","unknown_exit":
 				INK.fork(draw_area,p,mark.dir,mark.draw_kind=="bearing")
 			"lock":

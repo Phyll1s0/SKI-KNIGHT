@@ -11,7 +11,7 @@ size = Vector2(70, 40)
 
 [node name="Player" type="CharacterBody2D" groups=["player"]]
 script = ExtResource("1")
-floor_snap_length = 8.0
+floor_snap_length = 12.0
 floor_stop_on_slope = false
 
 [node name="Sprite2D" type="Sprite2D" parent="."]

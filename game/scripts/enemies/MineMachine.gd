@@ -99,7 +99,7 @@ func _touch(at: Vector2,rx: float,ry: float) -> void:
 	var d := player.global_position-at
 	if absf(d.x)<=rx and absf(d.y)<=ry:
 		tagged = true
-		player.take_damage(attack_damage,global_position,NAMES[kind])
+		player.take_damage(attack_damage, global_position, NAMES[kind], RiderImpact.HEAVY if kind==Kind.BELL else RiderImpact.LIGHT)
 
 func take_damage(amount: int,source := Vector2.ZERO) -> void:
 	if _is_dead:

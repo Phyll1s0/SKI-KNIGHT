@@ -419,6 +419,18 @@ func _physics_process(delta: float) -> void:
 
 	_update_visual()
 	var crown_target := 1.0 if state in [State.CHARGE_WINDUP,State.CLEAVE_WINDUP,State.PHASE2_RAGE] else 0.0
+	if _using_generated_sheet:
+		var lean := 0.0
+		var load := 0.0
+		match state:
+			State.CHARGE_WINDUP, State.CLEAVE_WINDUP, State.SLAM_WINDUP:
+				load = 0.075*smoothstep(0,0.40,_state_timer)
+				lean = -load
+			State.CHARGING: lean = 0.12
+			State.CHARGE_STOP: lean = -0.085*(1.0-smoothstep(0,0.38,_state_timer))
+			State.CLEAVE: lean = 0.13*smoothstep(0,0.13,_state_timer)
+			State.SLAM_LAND: load = 0.12*(1.0-smoothstep(0,0.28,_state_timer))
+		_ANIMATION_TIMELINE.plant_pose(sprite,$CollisionShape2D,217,_GENERATED_SPRITE_SCALE,_facing*lean,load,delta)
 	_crown_spread = lerpf(_crown_spread,crown_target,1-exp(-8*delta))
 	queue_redraw()
 
@@ -535,7 +547,7 @@ func _hit_player_in_box(forward_range: float, half_height: float, damage: int, s
 		return
 	if absf(offset.x) <= forward_range and absf(offset.y) <= half_height:
 		_attack_hit_done = true
-		_player.take_damage(damage, global_position, source_name)
+		_player.take_damage(damage, global_position, source_name, RiderImpact.HEAVY)
 
 # ── 发射暴风雪（5颗扇形）──────────────────────────────────
 func _fire_blizzard() -> void:
@@ -612,17 +624,17 @@ func _on_charge_area_body_entered(body: Node) -> void:
 	if state == State.CHARGING and _state_timer <= 0.30 and not _attack_hit_done \
 			and body.has_method("take_damage"):
 		_attack_hit_done = true
-		body.take_damage(charge_damage, global_position, "雪山之王冲锋")
+		body.take_damage(charge_damage, global_position, "雪山之王冲锋", RiderImpact.HEAVY)
 
 func _on_slam_area_body_entered(body: Node) -> void:
 	if state == State.SLAM_LAND and not _attack_hit_done and body.has_method("take_damage"):
 		_attack_hit_done = true
-		body.take_damage(slam_damage, global_position, "雪山之王跳砸")
+		body.take_damage(slam_damage, global_position, "雪山之王跳砸", RiderImpact.HEAVY)
 
 func _on_wind_area_body_entered(body: Node) -> void:
 	if state == State.WIND_BURST and not _attack_hit_done and body.has_method("take_damage"):
 		_attack_hit_done = true
-		body.take_damage(wind_damage, global_position, "雪山之王风暴冲击")
+		body.take_damage(wind_damage, global_position, "雪山之王风暴冲击", RiderImpact.HEAVY)
 
 func take_posture_damage(_amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 	if _is_dead or state in [State.SLAM_AIR, State.PHASE2_RAGE, State.RECOVERY, State.CHARGE_STOP]:

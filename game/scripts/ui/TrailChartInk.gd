@@ -2,12 +2,12 @@ extends RefCounted
 
 const SYMBOLS := preload("res://assets/sprites/ui/trail_chart_symbols.svg")
 const CELLS := {"savepoint":0,"portal":1,"supply":2,"shop":3,"repair":4,"cache":5,"shortcut":6,"equipment":7,"skill":8,"story":9,"lock":10}
-const INK := Color("#244d52")
-const FADED := Color("#68837e")
-const PAPER := Color("#edf2ec")
-const CABLE := Color("#9a6828")
-const RIDER := Color("#b73732")
-const TRAIL := Color("#ba6654a0")
+const INK := Color("#b9e9df")
+const FADED := Color("#879caa")
+const PAPER := Color("#222930")
+const CABLE := Color("#f0bf75")
+const RIDER := Color("#ff9277")
+const TRAIL := Color("#ff9e86ae")
 
 static func terrain(canvas: Control, survey, offset: Vector2, scale: float, clip: Rect2, scene: String, current: String) -> void:
 	for id: String in survey.runs:
@@ -31,9 +31,9 @@ static func terrain(canvas: Control, survey, offset: Vector2, scale: float, clip
 			var lb := Vector2(l.x,minf(l.y+dl,clip.end.y))
 			var rb := Vector2(r.x,minf(r.y+dr,clip.end.y))
 			if absf(l.x-r.x)>0.2 and (lb.y-l.y + rb.y-r.y)>1.0:
-				canvas.draw_colored_polygon(PackedVector2Array([l,r,rb,lb]), Color("#a9c5bd") if local else Color("#c9d9d1"))
+				canvas.draw_colored_polygon(PackedVector2Array([l,r,rb,lb]), Color("#405d64") if local else Color("#343f49"))
 				if dl+dr > 12:
-					canvas.draw_line(lb,rb,Color("#88aaa1") if local else Color("#b4c8be"),0.9,true)
+					canvas.draw_line(lb,rb,Color("#719394") if local else Color("#65727b"),0.9,true)
 					# Anchor the engraving to the world, so it does not shimmer as the chart pans.
 					var left := l if l.x<r.x else r
 					var right := r if l.x<r.x else l
@@ -43,7 +43,7 @@ static func terrain(canvas: Control, survey, offset: Vector2, scale: float, clip
 						var t := inverse_lerp(l.x,r.x,x)
 						var y := lerpf(l.y,r.y,t)
 						if lerpf(lb.y,rb.y,t)-y>7.0:
-							canvas.draw_line(Vector2(x,y+5.5),Vector2(x+3.5,y+2.5),Color("#74958b99"),0.9,true)
+							canvas.draw_line(Vector2(x,y+5.5),Vector2(x+3.5,y+2.5),Color("#7fa49e99"),0.9,true)
 						x += 14.0
 			canvas.draw_line(l,r,INK if local else FADED,2.8 if local else 1.9,true)
 	for cabin: Node2D in survey.cabins:
@@ -57,9 +57,9 @@ static func glyph(canvas: Control, kind: String, p: Vector2) -> void:
 	var cell: int = CELLS[kind]
 	var pigment := INK
 	if kind in ["savepoint","supply"]:
-		pigment = Color("#226756")
+		pigment = Color("#91e4c2")
 	elif kind in ["shop","cache","repair","shortcut","lock"]:
-		pigment = Color("#875622")
+		pigment = Color("#f0bf75")
 	canvas.draw_circle(p,8.8,PAPER,true,-1,true)
 	canvas.draw_texture_rect_region(SYMBOLS,Rect2(p-Vector2(9,9),Vector2(18,18)),
 		Rect2((cell%5)*24,floori(cell/5.0)*24,24,24),pigment)
@@ -68,12 +68,12 @@ static func rider(canvas: Control,p: Vector2,facing: float) -> void:
 	canvas.draw_set_transform(p,0.0,Vector2(facing,1))
 	canvas.draw_colored_polygon(PackedVector2Array([Vector2(12,0),Vector2(-9,-9),Vector2(-6,0),Vector2(-9,9)]),PAPER)
 	canvas.draw_colored_polygon(PackedVector2Array([Vector2(9,0),Vector2(-7,-6.5),Vector2(-4.5,0),Vector2(-7,6.5)]),RIDER)
-	canvas.draw_colored_polygon(PackedVector2Array([Vector2(9,0),Vector2(-4.5,0),Vector2(-7,6.5)]),Color("#942f31"))
+	canvas.draw_colored_polygon(PackedVector2Array([Vector2(9,0),Vector2(-4.5,0),Vector2(-7,6.5)]),Color("#da705d"))
 	canvas.draw_set_transform(Vector2.ZERO)
 
 static func fork(canvas: Control,p: Vector2,dir: Vector2,at_edge: bool) -> void:
 	canvas.draw_set_transform(p,dir.angle())
-	var ink := Color("#47685f")
+	var ink := Color("#b3c5cc")
 	canvas.draw_circle(Vector2.ZERO,7.8,PAPER,true,-1,true)
 	canvas.draw_dashed_line(Vector2(-7,0),Vector2(2,0),ink,1.7,2.3,true)
 	canvas.draw_polyline(PackedVector2Array([Vector2(-1,-4),Vector2(4,0),Vector2(-1,4)]),ink,1.9,true)
