@@ -30,7 +30,13 @@ const _VISUAL_SCALE_LERP: float = 0.22
 const _VISUAL_OFFSET_LERP: float = 0.20
 const _LANDING_SQUASH_DURATION: float = 0.16
 const _JUMP_STRETCH_DURATION: float = 0.18
-const _ATTACK_POSE_DURATION: float = 0.18
+const _ATTACK_POSE_DURATION: float = 0.29
+const _SWORD_START := 0.055
+const _SWORD_END := 0.185
+var _strike_facing := 1
+var _contact_hold := 0.0
+@onready var _blade_ribbon := Node2D.new()
+var _stride_phase := 0.0
 const _EDGE_SETTLE := preload("res://assets/generated/animation/knight_edge_settle.tres")
 const _GENERATED_HEROINE_SHEET_PATH := "res://assets/generated/animation/player_heroine_timeline_12x256.png"
 const _GENERATED_HEROINE_BLONDE_SHEET_PATH := "res://assets/generated/animation/player_heroine_blonde_timeline_12x256.png"
@@ -67,7 +73,6 @@ var _skill_timer: float = 0.0
 const ICE_BLADE_SCENE := preload("res://scenes/player/IceBlade.tscn")
 const _ATTACK_TRAIL := preload("res://scenes/effects/AttackTrail.tscn")
 const _EQUIPMENT_PICKUP_SCENE := preload("res://scenes/systems/EquipmentPickup.tscn")
-const _HIT_EFFECT := preload("res://scenes/effects/HitEffect.tscn")
 const _SKI_SPRAY_TEXTURE := preload("res://assets/generated/effects/ski_spray_effect.png")
 const _BRAKE_SPRAY_TEXTURE := preload("res://assets/generated/effects/brake_spray_effect.png")
 const _LANDING_PUFF_TEXTURE := preload("res://assets/generated/effects/landing_puff_effect.png")
@@ -130,6 +135,10 @@ var anim: AnimationPlayer = null   # 等美术资源就绪后接入
 func _ready() -> void:
 	add_to_group("player")
 	_apply_generated_heroine_sheet()
+	_blade_ribbon.z_index = 6
+	_blade_ribbon.hide()
+	add_child(_blade_ribbon)
+	_blade_ribbon.draw.connect(_draw_sword_ribbon)
 	attack_area.monitoring = false
 	# 场景加载时清除死亡重试状态（死亡后场景重载，旧实例的 await 不会继续执行）
 	GameManager.clear_death_retry_state()
@@ -247,6 +256,8 @@ func _physics_process(delta: float) -> void:
 	_landing_squash_timer = maxf(_landing_squash_timer - delta, 0.0)
 	_jump_stretch_timer = maxf(_jump_stretch_timer - delta, 0.0)
 	_attack_visual_timer = maxf(_attack_visual_timer - delta, 0.0)
+	_contact_hold = maxf(0.0,_contact_hold-delta)
+	_stride_phase = fmod(_stride_phase+absf(velocity.x)*delta/37.0,TAU)
 	_snow_spray_timer = maxf(_snow_spray_timer - delta, 0.0)
 	_hurt_control_timer = maxf(_hurt_control_timer - delta, 0.0)
 	_flinch_timer = maxf(_flinch_timer - delta, 0.0)
@@ -262,6 +273,9 @@ func _physics_process(delta: float) -> void:
 	_handle_movement(delta)
 	_handle_jump()
 	_handle_attack()
+	_blade_ribbon.visible = _is_attacking and attack_area.monitoring
+	if _blade_ribbon.visible:
+		_blade_ribbon.queue_redraw()
 	_handle_skill(delta)
 
 	move_and_slide()
@@ -430,6 +444,7 @@ func _update_fall_damage_state(was_on_floor: bool, on_floor_now: bool) -> void:
 	_airborne_peak_y = minf(_airborne_peak_y, global_position.y)
 
 func travel_rescue_passage(at: Vector2) -> void:
+	_cancel_swing()
 	global_position = at
 	velocity = Vector2.ZERO
 	_last_grounded_y = at.y
@@ -552,9 +567,18 @@ func _handle_attack() -> void:
 		_attack_visual_timer = _ATTACK_POSE_DURATION
 		attack_performed.emit(global_position, get_snowflow_ratio())
 		_attack_hit_bodies.clear()
-		attack_area.monitoring = true
+		_strike_facing = _facing
+		SoundManager.play_player_attack()
+	if not _is_attacking:
+		return
+	var elapsed := _ATTACK_POSE_DURATION-_attack_visual_timer
+	if elapsed >= _SWORD_END:
+		attack_area.monitoring = false
+		_is_attacking = false
+	elif elapsed >= _SWORD_START and not attack_area.monitoring:
 		_update_attack_hitbox()
-		_hit_overlapping_attack_bodies()
+		attack_area.position.x = absf(attack_area.position.x)*_strike_facing
+		attack_area.monitoring = true
 		# 攻击拖尾粒子
 		var trail: GPUParticles2D = _ATTACK_TRAIL.instantiate()
 		get_parent().add_child(trail)
@@ -562,18 +586,39 @@ func _handle_attack() -> void:
 		trail.emitting = true
 		var t_free := get_tree().create_timer(0.5)
 		t_free.timeout.connect(func(): if is_instance_valid(trail): trail.queue_free())
-		if anim and anim.has_animation("attack"):
-			anim.play("attack")
-		# Disable hitbox after brief window
-		var t: SceneTreeTimer = get_tree().create_timer(0.15)
-		t.timeout.connect(func(): attack_area.monitoring = false; _is_attacking = false; _attack_hit_bodies.clear())
 
-func _hit_overlapping_attack_bodies() -> void:
-	for body in attack_area.get_overlapping_bodies():
-		_try_hit_attack_body(body)
+func _draw_sword_ribbon() -> void:
+	var elapsed := _ATTACK_POSE_DURATION - _attack_visual_timer
+	var t := clampf(inverse_lerp(_SWORD_START, _SWORD_END, elapsed), 0.0, 1.0)
+	var reach := attack_forward_reach * (1.0 + EquipmentManager.attack_range_bonus())
+	var hand := Vector2(7.0 * _strike_facing, -9.0)
+	var outer := PackedVector2Array()
+	var inner := PackedVector2Array()
+	for i in 10:
+		var u := float(i) / 9.0
+		var angle := lerpf(-1.0, 0.42, t) - (1.0-u) * lerpf(0.14, 0.68, sin(PI*t))
+		var direction := Vector2(cos(angle) * _strike_facing, 0.62 * sin(angle))
+		outer.append(hand + direction * (reach-7.0))
+		inner.append(hand + direction * (reach-7.0-5.0*sin(u*PI)))
+	var edge := outer.duplicate()
+	inner.reverse()
+	outer.append_array(inner)
+	_blade_ribbon.draw_colored_polygon(outer, Color(0.71,0.94,1.0,0.48))
+	_blade_ribbon.draw_polyline(edge, Color(0.92,0.99,1.0,0.85), 1.5, true)
+
+func _cancel_swing() -> void:
+	_is_attacking = false
+	_attack_buffer_timer = 0.0
+	_attack_visual_timer = 0.0
+	_contact_hold = 0.0
+	_attack_hit_bodies.clear()
+	attack_area.set_deferred("monitoring", false)
+	_blade_ribbon.hide()
 
 func _try_hit_attack_body(body: Node) -> void:
-	if body == null or not body.is_in_group("enemy"):
+	if not _is_attacking or not attack_area.monitoring or not is_instance_valid(body) or not body.is_in_group("enemy"):
+		return
+	if body.get("_is_dead") == true:
 		return
 	if not body.has_method("take_damage"):
 		return
@@ -582,7 +627,7 @@ func _try_hit_attack_body(body: Node) -> void:
 	_attack_hit_bodies[body] = true
 	var hit_position := attack_area.global_position
 	if body is Node2D:
-		hit_position = (body as Node2D).global_position
+		hit_position = (body as Node2D).global_position - Vector2(_strike_facing*8,3)
 	var damage := _get_attack_damage_value()
 	if body.has_method("register_player_melee_hit"):
 		body.call("register_player_melee_hit", get_snowflow_ratio())
@@ -662,7 +707,7 @@ const _ANIM_FRAME_SECONDS := {
 	"ski": 0.105,
 	"brake": 0.11,
 	"jump": 0.16,
-	"attack": 0.06,
+	"attack": 0.085,
 	"hurt": 0.18,
 	"dead": 0.18,
 }
@@ -680,6 +725,8 @@ func _configure_generated_animation_player() -> void:
 		var frame_seconds := float(_ANIM_FRAME_SECONDS.get(animation_name, 0.12))
 		var generated_animation := Animation.new()
 		generated_animation.length = maxf(frame_seconds * float(sequence.size()), 0.05)
+		if animation_name == "attack":
+			generated_animation.length = _ATTACK_POSE_DURATION
 		generated_animation.loop_mode = Animation.LOOP_LINEAR if animation_name in _LOOPING_ANIMATIONS else Animation.LOOP_NONE
 		var track_index := generated_animation.add_track(Animation.TYPE_VALUE)
 		generated_animation.track_set_path(track_index, NodePath("Sprite2D:frame"))
@@ -687,7 +734,7 @@ func _configure_generated_animation_player() -> void:
 		for frame_index in range(sequence.size()):
 			generated_animation.track_insert_key(
 				track_index,
-				float(frame_index) * frame_seconds,
+				[0.0, _SWORD_START, _SWORD_END][frame_index] if animation_name == "attack" else float(frame_index) * frame_seconds,
 				int(sequence[frame_index])
 			)
 		library.add_animation(animation_name, generated_animation)
@@ -703,6 +750,8 @@ func _play_anim(anim_name: String, delta: float = 0.0) -> void:
 		anim.speed_scale = lerpf(0.78, 1.45, clampf(absf(velocity.x) / maxf(max_ski_speed, 1.0), 0.0, 1.0))
 	else:
 		anim.speed_scale = 1.0
+	if anim_name == "attack" and _contact_hold>0:
+		anim.speed_scale = 0.0
 	if _current_anim_name != anim_name:
 		var sync_stride := _current_anim_name in ["run","ski"] and anim_name in ["run","ski"] and anim.is_playing()
 		var stride_phase := anim.current_animation_position / maxf(anim.current_animation_length,0.001) if sync_stride else 0.0
@@ -733,6 +782,8 @@ func _play_generated_frame_sequence(anim_name: String, delta: float) -> void:
 		sprite.frame = int(sequence[_anim_frame_cursor])
 
 func _get_visual_facing() -> int:
+	if _attack_visual_timer>0:
+		return _strike_facing
 	if not _is_attacking and absf(velocity.x) > 24.0:
 		return int(signf(velocity.x))
 	return _facing
@@ -750,6 +801,7 @@ func _update_sprite_motion_pose() -> void:
 
 	if is_on_floor():
 		target_rotation += travel_dir * speed_ratio * 0.045
+		target_scale.y *= 1.0 - speed_ratio*(0.014+0.013*cos(_stride_phase))
 		if _on_slope:
 			target_rotation += clampf(atan2(_slope_normal.x,-_slope_normal.y)*0.52,-0.32,0.32)
 		if Input.is_action_pressed("brake") and absf(velocity.x) > 16.0:
@@ -778,8 +830,10 @@ func _update_sprite_motion_pose() -> void:
 
 	if _attack_visual_timer > 0.0:
 		var attack_weight := _EDGE_SETTLE.sample(1.0-_attack_visual_timer / _ATTACK_POSE_DURATION)
-		target_rotation += float(_facing) * 0.10 * attack_weight
-		target_position.x += float(_facing) * 3.0 * attack_weight
+		var phase := 1.0-_attack_visual_timer/_ATTACK_POSE_DURATION
+		var lean := -0.068*(1.0-smoothstep(0.06,0.28,phase)) + 0.14*sin(PI*smoothstep(0.15,0.94,phase))
+		target_rotation += _strike_facing * lean
+		target_position.x += _strike_facing * (38.0*lean+2.0*attack_weight)
 		target_scale.x *= 1.0 + 0.025 * attack_weight
 
 	if _flinch_timer > 0.0:
@@ -909,41 +963,17 @@ func _has_hidden_oath_target_within(radius: float) -> bool:
 			return true
 	return false
 
-func _spawn_enemy_hit_feedback(enemy: Node, hit_position: Vector2, heavy: bool = false) -> void:
-	var parent := get_parent()
-	if parent == null:
-		return
-	var fx: GPUParticles2D = _HIT_EFFECT.instantiate()
-	parent.add_child(fx)
+func _spawn_enemy_hit_feedback(_enemy: Node, hit_position: Vector2, heavy: bool = false) -> void:
+	var fx := preload("res://scripts/effects/SteelContact.gd").new()
+	fx.direction = signf(hit_position.x-global_position.x)
+	if is_zero_approx(fx.direction):
+		fx.direction = float(_strike_facing)
+	fx.weight = 1.32 if heavy else 1.0+0.18*get_snowflow_ratio()
+	get_parent().add_child(fx)
 	fx.global_position = hit_position
-	fx.scale = Vector2(1.35, 1.35) if heavy else Vector2.ONE
-	fx.emitting = true
-	var t_free := get_tree().create_timer(0.45)
-	t_free.timeout.connect(func(): if is_instance_valid(fx): fx.queue_free())
-
-	if is_instance_valid(enemy) and enemy is CanvasItem:
-		var target := enemy as CanvasItem
-		var original_modulate := target.modulate
-		var flash := create_tween()
-		flash.tween_property(target, "modulate", Color(1.45, 1.85, 2.05, original_modulate.a), 0.045)
-		flash.tween_property(target, "modulate", original_modulate, 0.12)
-
-	var slash := Line2D.new()
-	slash.name = "PlayerHitSlash"
-	slash.width = 3.0 if heavy else 2.2
-	slash.default_color = Color(0.74, 0.94, 1.0, 0.88)
-	slash.points = PackedVector2Array([
-		Vector2(-18.0, -10.0),
-		Vector2(18.0, 10.0),
-	])
-	slash.z_index = 12
-	parent.add_child(slash)
-	slash.global_position = hit_position
-	slash.rotation = randf_range(-0.45, 0.45)
-	var slash_tween := create_tween()
-	slash_tween.tween_property(slash, "scale", Vector2(1.45, 1.45), 0.12)
-	slash_tween.parallel().tween_property(slash, "modulate:a", 0.0, 0.12)
-	slash_tween.tween_callback(slash.queue_free)
+	if _contact_hold<=0.0:
+		SoundManager.play_enemy_hurt()
+	_contact_hold = 0.05
 
 # ── Signals ───────────────────────────────────────────────
 signal respawn_countdown(seconds_left: int)
@@ -1022,6 +1052,7 @@ func die(fell_into_pit: bool = false) -> void:
 	if _is_dead:
 		return
 	_is_dead = true
+	_cancel_swing()
 	_play_anim("dead")
 	PlaytestTelemetry.record_death("坠入深坑" if fell_into_pit else _last_damage_source, global_position)
 	GameManager.begin_death_retry_state()
@@ -1115,9 +1146,7 @@ func respawn() -> void:
 	print("[Player] respawn() called")
 	GameManager.clear_death_retry_state()
 	velocity = Vector2.ZERO
-	attack_area.monitoring = false
-	_is_attacking = false
-	_attack_hit_bodies.clear()
+	_cancel_swing()
 	_collision_hit_set.clear()
 	_is_dead = false
 	_respawn_grace = true
@@ -1180,7 +1209,7 @@ func _start_blink() -> void:
 # ── Attack hit callback ────────────────────────────────────
 # J 键攻击——固定伤害，造型与速度/头盔无关
 func _on_attack_area_body_entered(body: Node) -> void:
-	_try_hit_attack_body(body)
+	_try_hit_attack_body.call_deferred(body)
 
 # ── Ice Blade skill ────────────────────────────────────────
 func _handle_skill(delta: float) -> void:

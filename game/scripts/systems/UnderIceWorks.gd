@@ -19,7 +19,7 @@ func _ready() -> void:
 	floor_face.append_array(PackedVector2Array([Vector2(3520,1930), Vector2(365,1930)]))
 	_solid("Riverbed", floor_face)
 	_solid("WestAbutment", PackedVector2Array([Vector2(354,1090),Vector2(380,1105),Vector2(380,1290),Vector2(354,1290)]))
-	_solid("EastAbutment", PackedVector2Array([Vector2(3494,1090),Vector2(3520,1080),Vector2(3520,1560),Vector2(3494,1560)]))
+	_solid("EastAbutment", PackedVector2Array([Vector2(3494,1090),Vector2(3520,1080),Vector2(3520,1360),Vector2(3494,1360)]))
 	_hatch = _solid("SkipHatch",PackedVector2Array([Vector2(3250,1080),Vector2(3520,1080),Vector2(3520,1096),Vector2(3250,1096)]))
 	var shutter := Line2D.new()
 	shutter.points = PackedVector2Array([Vector2(3250,1085),Vector2(3520,1085)])
@@ -75,7 +75,7 @@ func _draw() -> void:
 	var rock := PackedVector2Array(BED)
 	rock.append_array(PackedVector2Array([Vector2(3520,1940),Vector2(365,1940)]))
 	draw_colored_polygon(rock, Color("#365662"))
-	draw_colored_polygon(PackedVector2Array([Vector2(3504,1076),Vector2(3660,1050),Vector2(3970,1140),Vector2(3970,1940),Vector2(3490,1940),Vector2(3493,1525),Vector2(3512,1400),Vector2(3490,1270)]),Color("#314955"))
+	draw_colored_polygon(PackedVector2Array([Vector2(3504,1076),Vector2(3660,1050),Vector2(3790,1140),Vector2(3640,1250),Vector2(3520,1360),Vector2(3490,1320)]),Color("#314955"))
 	for i in range(1,BED.size()):
 		var a := BED[i-1]
 		var b := BED[i]
@@ -105,7 +105,7 @@ func _draw() -> void:
 		draw_line(head-Vector2(51,0),head+Vector2(51,0),IRON,8,true)
 	for x: int in [378,3505]:
 		var top := Vector2(x,1090)
-		draw_line(top,Vector2(x,_bed_y(x)),IRON,21,true)
+		draw_line(top,Vector2(x,1360 if x==3505 else _bed_y(x)),IRON,21,true)
 
 func _bed_y(x: float) -> float:
 	for i in range(1,BED.size()):

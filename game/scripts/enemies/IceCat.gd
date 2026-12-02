@@ -133,9 +133,9 @@ func _physics_process(delta: float) -> void:
 
 	match state:
 		State.PATROL:
-			_do_patrol()
+			_do_patrol(delta)
 		State.CHASE:
-			_do_chase()
+			_do_chase(delta)
 		State.POUNCE_WINDUP:
 			velocity.x = 0.0
 			if _state_timer >= pounce_windup:
@@ -193,14 +193,14 @@ func _physics_process(delta: float) -> void:
 	if sprite != null and velocity.x != 0.0 and state in [State.PATROL, State.CHASE]:
 		_set_facing(velocity.x)
 
-func _do_patrol() -> void:
+func _do_patrol(delta: float) -> void:
 	_patrol_dir = _COMBAT_RULES.patrol_direction(self, _patrol_dir, patrol_range)
-	velocity.x = move_speed * _patrol_dir
+	velocity.x = move_toward(velocity.x, move_speed * _patrol_dir, 390.0 * delta)
 	if is_instance_valid(_player) and global_position.distance_to(_player.global_position) <= detect_range \
 			and _COMBAT_RULES.can_chase(self, _player, patrol_range):
 		_change_state(State.CHASE)
 
-func _do_chase() -> void:
+func _do_chase(delta: float) -> void:
 	if not is_instance_valid(_player):
 		_change_state(State.PATROL)
 		return
@@ -235,15 +235,16 @@ func _do_chase() -> void:
 		return
 	if _melee_timer > 0.0 and x_dist < 72.0:
 		_set_facing(dir)
-		velocity.x = _COMBAT_RULES.get_spacing_velocity(
+		var pace := _COMBAT_RULES.get_spacing_velocity(
 			_player.global_position.x - global_position.x, 54.0, 72.0,
 			chase_speed * 0.35, chase_speed * 0.42
 		)
+		velocity.x = move_toward(velocity.x, pace, 660.0 * delta)
 		return
 	if is_on_wall() and is_on_floor():
 		velocity.y = -280.0
 	_set_facing(dir)
-	velocity.x = dir * chase_speed
+	velocity.x = move_toward(velocity.x, dir * chase_speed, 620.0 * delta)
 
 func _update_visual(delta: float) -> void:
 	match state:

@@ -81,6 +81,7 @@ func _ready() -> void:
 	_ensure_chain_memory_room_geometry()
 	_upgrade_map_readability()
 	add_child(preload("res://scenes/maps/UnderIceWorks.tscn").instantiate())
+	add_child(preload("res://scenes/maps/ChainFoundry.tscn").instantiate())
 	super._ready()
 	_setup_cave_rooms()
 	_setup_noncombat_interaction()
@@ -671,7 +672,20 @@ func _setup_cave_rooms() -> void:
 		"challenge_flag":"ice_cave_drum_coupled","rect":Rect2(3120,1090,405,835),"camera":Rect2(2430,720,1420,1130),
 		"exits":[make_room_exit("drum_to_walk",Vector2(3120,1415),"left","inspection_walk","branch"),
 			make_room_exit("drum_to_river",Vector2(3120,1490),"left","buried_river","main"),
+			make_room_exit("drum_to_foundry",Vector2(3510,1500),"right","chain_intake","branch"),
 			make_room_exit("skip_to_core",Vector2(3344,1090),"up","white_night_core_antechamber","shortcut","","ice_cave_drum_coupled")]},
+	])
+	var rail_camera := Rect2(4100,900,2550,1010)
+	definitions.append_array([
+		{"id":"chain_intake","name":"卸链巷","landmark":"开在卷扬房下方的半扇拱门","challenge":"沿旧链槽避开缆轮车",
+			"rect":Rect2(3525,1370,1135,540),"camera":Rect2(3100,1010,2090,900),"exits":[
+			make_room_exit("intake_drum",Vector2(3525,1500),"left","drumhouse","main"),make_room_exit("intake_bed",Vector2(4660,1650),"right","die_bed","main")]},
+		{"id":"die_bed","name":"冷模沟","landmark":"低处的量冰钳与上方的吊斗","challenge":"走下沟，或从西边跳上装料栈",
+			"rect":Rect2(4660,1120,1990,790),"camera":rail_camera,"exits":[make_room_exit("bed_intake",Vector2(4660,1650),"left","chain_intake","main"),
+			make_room_exit("bed_rail",Vector2(4690,1558),"up","stamp_walk","branch")]},
+		{"id":"stamp_walk","name":"冲印长栈","landmark":"渡过冷模沟的吊斗与掌印模","challenge":"乘斗到对岸，在钟罩落地后取印",
+			"challenge_flag":"foundry_third_impression","rect":Rect2(4690,1090,1810,481),"camera":rail_camera,"exits":[
+			make_room_exit("walk_bed",Vector2(6495,1560),"down","die_bed","branch")]},
 	])
 	setup_map_rooms(definitions)
 
@@ -942,6 +956,12 @@ func _add_boss3_arena_trigger(arena: Node) -> void:
 	arena.add_child(trigger)
 
 func _add_boss3_arena_visuals(arena: Node) -> void:
+	var masonry := Node2D.new()
+	masonry.name = "ThirdLockFoundation"
+	masonry.z_index = -2
+	masonry.texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
+	masonry.draw.connect(_draw_arena_foundation.bind(masonry))
+	arena.add_child(masonry)
 	var seal := Line2D.new()
 	seal.name = "Boss3ArenaSealChains"
 	seal.points = PackedVector2Array([
@@ -964,6 +984,18 @@ func _add_boss3_arena_visuals(arena: Node) -> void:
 		Color(0.20, 0.40, 0.62, 0.44),
 		-2
 	)
+
+func _draw_arena_foundation(c: Node2D) -> void:
+	var slab := PackedVector2Array([Vector2(3500,780),Vector2(4600,780),Vector2(4600,934),
+		Vector2(4460,946),Vector2(4310,919),Vector2(4100,952),Vector2(3890,935),Vector2(3720,956),Vector2(3500,927)])
+	var uv := PackedVector2Array()
+	for p in slab: uv.append(p/Vector2(830,540))
+	c.draw_colored_polygon(slab,Color("#7d969e"),uv,preload("res://assets/generated/terrain/cave_blue_wall_surface.png"))
+	for x in range(3532,4580,120):
+		var brace := PackedVector2Array([Vector2(x,811),Vector2(x+10,811),Vector2(x+27,873),Vector2(x+19,883)])
+		c.draw_colored_polygon(brace,Color("#51636a"))
+		c.draw_line(brace[0],brace[3],Color("#ac9d85"),2,true)
+		c.draw_circle(Vector2(x+8,824),2,Color("#ccbaa2"))
 
 func _on_boss3_arena_trigger_body_entered(body: Node) -> void:
 	if not body.is_in_group("player") or GameManager.has_story_flag(_BOSS3_DEFEATED_FLAG):

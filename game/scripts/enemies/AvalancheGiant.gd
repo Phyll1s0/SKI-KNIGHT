@@ -57,6 +57,11 @@ var _last_attack := ""
 var _attack_cycle := 0
 var _combat_grace_timer: float = 1.0
 var _narrative_intro_active: bool = false
+var _stamp: Node2D
+const _SWEEP_TIME := 0.32
+const _HOME_TIP := Vector2(38,24)
+const _DRAWN_TIP := Vector2(-38,-65)
+const _EXTENDED_TIP := Vector2(171,15)
 
 enum State {
 	IDLE, ROAM,
@@ -101,6 +106,11 @@ func _ready() -> void:
 	_apply_detect_range()
 	hp = max_hp
 	_set_facing(1.0)
+	_stamp = Node2D.new()
+	_stamp.name = "ThirdLockWeight"
+	_stamp.z_index = 2
+	_stamp.draw.connect(_draw_stamp)
+	add_child(_stamp)
 
 func _ensure_placeholder_visuals() -> void:
 	if sprite != null and sprite.texture == null:
@@ -141,13 +151,13 @@ func _update_visual() -> void:
 		State.ROAM:
 			_ANIMATION_TIMELINE.apply(sprite, [0, 1, 2, 3], _state_timer, 0.64, true)
 		State.PUNCH_WINDUP:
-			_ANIMATION_TIMELINE.apply(sprite, [3, 4], _state_timer, 0.40)
+			_ANIMATION_TIMELINE.apply(sprite, [2, 3], _state_timer, 0.40)
 		State.PUNCH:
-			_ANIMATION_TIMELINE.apply(sprite, [4, 5], _state_timer, 0.18)
+			_ANIMATION_TIMELINE.apply(sprite, [3, 5], _state_timer, 0.18)
 		State.SWEEP_WINDUP:
 			_ANIMATION_TIMELINE.apply(sprite, [3, 6], _state_timer, 0.46)
 		State.SWEEP:
-			_ANIMATION_TIMELINE.apply(sprite, [6, 5], _state_timer, 0.18)
+			_ANIMATION_TIMELINE.apply(sprite, [6, 3, 5], _state_timer, _SWEEP_TIME)
 		State.AVALANCHE_CAST:
 			_ANIMATION_TIMELINE.apply(sprite, [3, 7], _state_timer, 1.05)
 		State.RUSH_WINDUP:
@@ -157,11 +167,11 @@ func _update_visual() -> void:
 		State.RUSH_RECOVER:
 			_ANIMATION_TIMELINE.apply(sprite, [7, 3, 0], _state_timer, 0.55)
 		State.SLAM_WINDUP:
-			_ANIMATION_TIMELINE.apply(sprite, [3, 8], _state_timer, 0.60)
+			_ANIMATION_TIMELINE.apply(sprite, [2, 3], _state_timer, 0.60)
 		State.SLAM_AIR:
-			sprite.frame = 8
+			sprite.frame = 2 if velocity.y<0 else 3
 		State.SLAM_LAND:
-			_ANIMATION_TIMELINE.apply(sprite, [8, 9], _state_timer, 0.28)
+			_ANIMATION_TIMELINE.apply(sprite, [3, 9], _state_timer, 0.28)
 		State.RECOVERY:
 			var recover_start := 5
 			match _last_attack:
@@ -267,7 +277,7 @@ func _physics_process(delta: float) -> void:
 			if is_instance_valid(_player):
 				_change_state(State.ROAM)
 		State.ROAM:
-			_do_roam()
+			_do_roam(delta)
 		State.PUNCH_WINDUP:
 			velocity.x = 0.0
 			if _telegraph != null:
@@ -325,13 +335,13 @@ func _physics_process(delta: float) -> void:
 				_telegraph.show_forward(_facing, 188.0, "", -20.0)
 			if _state_timer >= 0.46:
 				_attack_hit_done = false
-				_hit_player_in_box(188.0, 52.0, sweep_damage, "雪崩巨人横扫")
 				_last_attack = "sweep"
 				_sweep_timer = sweep_cooldown
 				_change_state(State.SWEEP)
 		State.SWEEP:
-			velocity.x = 0.0
-			if _state_timer >= 0.18:
+			velocity.x = _facing * 76.0 * sin(PI*clampf(_state_timer/_SWEEP_TIME,0,1))
+			_sweep_contact(delta)
+			if _state_timer >= _SWEEP_TIME:
 				_recovery_duration = 0.55
 				_change_state(State.RECOVERY)
 		State.RUSH_WINDUP:
@@ -387,6 +397,77 @@ func _physics_process(delta: float) -> void:
 			velocity.x = 0.0
 
 	_update_visual()
+	_pose_load(delta)
+	_stamp.queue_redraw()
+
+func _swing(t: float) -> Vector2:
+	var u := smoothstep(0,1,clampf(t,0,1))
+	return _DRAWN_TIP.bezier_interpolate(Vector2(31,-87),Vector2(157,-29),_EXTENDED_TIP,u)
+
+func _sweep_contact(dt: float) -> void:
+	if _attack_hit_done or not is_instance_valid(_player):
+		return
+	var local := to_local(_player.global_position)*Vector2(_facing,1)
+	var nearest := Geometry2D.get_closest_point_to_segment(local,_swing((_state_timer-dt)/_SWEEP_TIME),_swing(_state_timer/_SWEEP_TIME))
+	if local.x>=0 and local.distance_to(nearest)<34:
+		_attack_hit_done = true
+		_player.take_damage(sweep_damage,global_position,"第三锁链锤")
+
+func _stamp_tip() -> Vector2:
+	match state:
+		State.SWEEP_WINDUP: return _HOME_TIP.lerp(_DRAWN_TIP,smoothstep(0,0.46,_state_timer))
+		State.SWEEP: return _swing(_state_timer/_SWEEP_TIME)
+		State.RECOVERY:
+			if _last_attack=="sweep":
+				return _EXTENDED_TIP.lerp(_HOME_TIP,smoothstep(0,_recovery_duration,_state_timer))
+		State.SLAM_WINDUP: return _HOME_TIP+Vector2(-12,-19)*smoothstep(0,0.6,_state_timer)
+		State.SLAM_AIR: return _HOME_TIP+Vector2(-12,-19)+Vector2(0,12)*clampf(_state_timer*1.5,0,1)
+	return _HOME_TIP+Vector2(0,1.8*sin(_state_timer*6))*minf(1,absf(velocity.x)/60)
+
+func _draw_stamp() -> void:
+	var c := _stamp
+	var tip := _stamp_tip()
+	c.draw_set_transform(Vector2.ZERO,0,Vector2(_facing,1))
+	var hand := Vector2(18,-8)
+	var bend := (hand+tip)*0.5+Vector2(0,clampf(24.0-tip.distance_to(hand)*0.1,4,22))
+	var links := maxi(3,ceili(tip.distance_to(hand)/10.0))
+	for i in links:
+		var t := float(i)/links
+		var p := hand.bezier_interpolate(bend,bend,tip,t)
+		var next := hand.bezier_interpolate(bend,bend,tip,(i+1.0)/links)
+		var normal := (next-p).normalized().orthogonal()*(2.2 if i%2==0 else 0.8)
+		var eye := PackedVector2Array([p,p.lerp(next,0.27)+normal,p.lerp(next,0.7)+normal,next,
+			p.lerp(next,0.7)-normal,p.lerp(next,0.27)-normal,p])
+		c.draw_polyline(eye,Color("#303c47"),3.2,true)
+		c.draw_polyline(eye,Color("#a39581"),1.4,true)
+		c.draw_line(eye[1],eye[2],Color("#eee0bc"),1,true)
+	var shell := PackedVector2Array([Vector2(-16,-8),Vector2(-8,-16),Vector2(9,-15),Vector2(18,-4),Vector2(14,12),Vector2(-6,17),Vector2(-18,6)])
+	for i in shell.size(): shell[i] += tip
+	c.draw_colored_polygon(shell,Color("#516d78"))
+	for facet in [[0,1,2,Color("#bdd1d0")],[0,2,6,Color("#849da6")],[2,3,4,Color("#405b68")],[4,5,6,Color("#2c4550")]]:
+		c.draw_colored_polygon(PackedVector2Array([shell[facet[0]],shell[facet[1]],shell[facet[2]]]),facet[3])
+	c.draw_polyline(shell+PackedVector2Array([shell[0]]),Color("#a4896c"),2,true)
+	for corner in [0,2,4,5]:
+		c.draw_circle(shell[corner].lerp(tip,0.23),1.5,Color("#dbd4bc"),true,-1,true)
+	for x in [-6,0,6]:
+		c.draw_line(tip+Vector2(x+1,-6),tip+Vector2(x-2,7),Color("#ffba7e") if _phase2 else Color("#a5e6e6"),2.4,true)
+
+func _pose_load(dt: float) -> void:
+	var tilt := 0.0
+	var squash := 0.0
+	match state:
+		State.SLAM_WINDUP,State.SWEEP_WINDUP:
+			squash = 0.095*smoothstep(0,0.44,_state_timer)
+			tilt = -squash
+		State.SWEEP: tilt = lerpf(-0.09,0.13,smoothstep(0,_SWEEP_TIME,_state_timer))
+		State.SLAM_AIR: squash = -0.045
+		State.SLAM_LAND: squash = 0.12*(1-smoothstep(0,0.28,_state_timer))
+		State.ROAM: tilt = 0.032*clampf(absf(velocity.x)/move_speed,0,1)
+	var ease := 1.0-exp(-22*dt)
+	sprite.rotation = lerp_angle(sprite.rotation,_facing*tilt,ease)
+	sprite.scale = sprite.scale.lerp(_GENERATED_SPRITE_SCALE*Vector2(1+squash*0.44,1-squash),ease)
+	var boot := Vector2(0,(sprite.get_rect().position.y+217.0)*sprite.scale.y)
+	sprite.position = Vector2.DOWN*46-boot.rotated(sprite.rotation)
 
 func _show_landing_mark() -> void:
 	if _telegraph != null:
@@ -394,7 +475,7 @@ func _show_landing_mark() -> void:
 		_telegraph.show_zone(impact.radius*2)
 		_telegraph.global_position = _slam_mark
 
-func _do_roam() -> void:
+func _do_roam(delta: float) -> void:
 	if _combat_grace_timer > 0.0:
 		velocity.x = 0.0
 		return
@@ -437,17 +518,18 @@ func _do_roam() -> void:
 		velocity.y = -360.0
 	var catchup_multiplier := 1.26 if x_dist > 280.0 else 1.0
 	var approach_speed := move_speed * (1.16 if _phase2 else 1.0) * catchup_multiplier
-	velocity.x = _COMBAT_RULES.get_spacing_velocity(
+	var desired := _COMBAT_RULES.get_spacing_velocity(
 		_player.global_position.x - global_position.x, 120.0, 215.0,
 		approach_speed, move_speed * 0.68
 	)
+	velocity.x = move_toward(velocity.x,desired,410.0*delta)
 
 func _reposition_during_recovery(delta: float, duration: float, distance: float, speed: float) -> void:
 	if not is_instance_valid(_player):
 		velocity.x = move_toward(velocity.x, 0.0, 700.0 * delta)
 		return
 	var delta_x := _player.global_position.x - global_position.x
-	if _state_timer > duration*0.55:
+	if _state_timer > duration*(0.9 if _last_attack=="sweep" else 0.55):
 		_set_facing(delta_x)
 	velocity.x = _COMBAT_RULES.get_recovery_velocity(
 		velocity.x, delta_x, _state_timer, duration, distance, speed, delta

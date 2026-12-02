@@ -1,0 +1,11 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/enemies/MineMachine.gd" id="rig"]
+[sub_resource type="RectangleShape2D" id="hull"]
+size = Vector2(44,36)
+[node name="ReelRunner" type="CharacterBody2D"]
+collision_layer = 4
+collision_mask = 1
+floor_snap_length = 9.0
+script = ExtResource("rig")
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("hull")

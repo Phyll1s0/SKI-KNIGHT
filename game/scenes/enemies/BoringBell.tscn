@@ -1,0 +1,6 @@
+[gd_scene format=3]
+[ext_resource type="PackedScene" path="res://scenes/enemies/ReelRunner.tscn" id="machine"]
+[node name="BoringBell" instance=ExtResource("machine")]
+kind = 2
+max_hp = 66
+attack_damage = 13

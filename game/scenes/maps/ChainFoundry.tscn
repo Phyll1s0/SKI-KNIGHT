@@ -1,0 +1,45 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/systems/ChainFoundry.gd" id="place"]
+[ext_resource type="Script" path="res://scripts/systems/SnowCrossing.gd" id="rail"]
+[ext_resource type="PackedScene" path="res://scenes/systems/CableCar.tscn" id="car"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/ReelRunner.tscn" id="runner"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/IceCaliper.tscn" id="caliper"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/BoringBell.tscn" id="bell"]
+[ext_resource type="PackedScene" path="res://scenes/systems/HiddenCache.tscn" id="cache"]
+[ext_resource type="PackedScene" path="res://scenes/systems/SupplyPoint.tscn" id="kit"]
+
+[node name="ChainFoundry" type="Node2D"]
+script = ExtResource("place")
+[node name="LoadingRack" type="StaticBody2D" parent="."]
+position = Vector2(4690,1560)
+script = ExtResource("rail")
+profile = PackedVector2Array(0,0,130,-20,300,-75,455,-123,620,-144,705,-144)
+rope_rail = true
+[node name="Bucket" parent="." instance=ExtResource("car")]
+position = Vector2(5370,1434)
+scale = Vector2(0.64,1)
+travel_offset = Vector2(278,-73)
+speed = 101.0
+wait_time = 1.3
+pass_from_below = true
+[node name="PressWalk" type="StaticBody2D" parent="."]
+position = Vector2(5705,1351)
+script = ExtResource("rail")
+profile = PackedVector2Array(0,0,225,-4,395,22,500,76,738,196,837,231)
+[node name="Reel" parent="." instance=ExtResource("runner")]
+position = Vector2(4095,1554)
+[node name="Caliper" parent="." instance=ExtResource("caliper")]
+position = Vector2(5190,1689)
+[node name="Bell" parent="." instance=ExtResource("bell")]
+position = Vector2(5875,1325)
+[node name="CastMark" parent="." instance=ExtResource("cache")]
+position = Vector2(6080,1340)
+cache_id = "foundry_third_impression"
+cache_title = "第三锁的空印模"
+cache_description = "锁面铸着三道杠，背面却留着一只掌印。巨人把手垫在这里，让最后一班人先走。"
+prompt_action_text = "拓下掌印"
+gold_reward = 48
+contributes_to_trail = false
+[node name="ToolChest" parent="." instance=ExtResource("kit")]
+position = Vector2(6450,1584)
+display_name = "回车房药箱"

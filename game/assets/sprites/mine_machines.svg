@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="288" height="80" viewBox="0 0 288 80">
+ <defs>
+  <linearGradient id="red" x2=".7" y2="1"><stop stop-color="#e3ad7f"/><stop offset=".42" stop-color="#be7661"/><stop offset="1" stop-color="#714b4b"/></linearGradient>
+  <linearGradient id="green" x2=".6" y2="1"><stop stop-color="#b2c9ae"/><stop offset=".45" stop-color="#61958b"/><stop offset="1" stop-color="#365a60"/></linearGradient>
+  <linearGradient id="gold" x2=".4" y2="1"><stop stop-color="#f4d899"/><stop offset=".5" stop-color="#c5a16b"/><stop offset="1" stop-color="#796457"/></linearGradient>
+  <g id="bolt" fill="#e2c096" stroke="#526165" stroke-width="1.3"><circle r="3"/><path d="M-1.5 0h3"/></g>
+ </defs>
+ <g stroke="#354850" stroke-width="2.4" stroke-linejoin="round">
+  <g><path d="m13 51 7-22 12-9 25 1 10 7 11 22-4 9-53 3z" fill="url(#red)"/>
+   <path d="m18 36 13-15 24 1 6 5-26-1-7 10z" fill="#e5e9d9" stroke="none"/><path d="M24 42h20v13H21z" fill="#55636a"/>
+   <path d="m29 44-2 8m8-8-2 8m8-8-2 8" stroke="#a7b7b1"/><path d="m53 29 16 3 5 11-22 2z" fill="#384e55"/>
+   <path d="m57 35 12 1 1 4-14 1z" fill="#ffd99d" stroke="none"/><path d="M11 57h64l5 6-59 3z" fill="#65747a"/>
+   <use href="#bolt" x="48" y="54"/><use href="#bolt" x="68" y="51"/></g>
+  <g transform="translate(96)"><path d="m23 57 2-20 9-10 2-16 8-6 11 3 4 19 12 6 2 23-15 8-26-2z" fill="url(#green)"/>
+   <path d="m32 21 4-11 9-5 9 3 2 5-15-2-5 10z" fill="#e5eadb" stroke="none"/><circle cx="53" cy="34" r="13" fill="#a88d6b"/>
+   <circle cx="54" cy="34" r="9" fill="#455e66"/><circle cx="56" cy="32" r="5" fill="#c2f0df" stroke="none"/>
+   <path d="M23 46h17v10H24z" fill="#374f59"/><path d="M27 50h9" stroke="#d0c6a2"/>
+   <path d="m50 56 19-8 8 6-14 11-14-2z" fill="#a3b6a8"/><use href="#bolt" x="42" y="57"/></g>
+  <g transform="translate(192)"><path d="m16 52 8-11 3-15 11-10 5-9h10l5 10 11 6 4 20 9 9-3 6-57 3z" fill="url(#gold)"/>
+   <path d="m28 28 9-12 7-9 9 1 1 4-10 4-7 11z" fill="#e9eade" stroke="none"/><path d="m22 42 49-4 2 6-54 6z" fill="#596468"/>
+   <path d="m41 22 11-1 8 9-5 5-12 1-7-6z" fill="#455662"/><path d="m45 25 7-1 4 6-9 2z" fill="#ebaf89" stroke="none"/>
+   <path d="m14 53 65-4 3 8-62 7z" fill="#8d7770"/><use href="#bolt" x="30" y="55"/><use href="#bolt" x="67" y="53"/></g>
+ </g>
+</svg>

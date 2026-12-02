@@ -198,7 +198,7 @@ func _update_weight_transfer(delta: float) -> void:
 func _do_patrol(delta: float) -> void:
 	_play_anim("walk", delta, 0.18)
 	_patrol_dir = _COMBAT_RULES.patrol_direction(self, _patrol_dir, patrol_range)
-	velocity.x = move_speed * _patrol_dir
+	velocity.x = move_toward(velocity.x,move_speed*_patrol_dir,420.0*delta)
 
 	# Check for player in detect range
 	if _player and global_position.distance_to(_player.global_position) <= detect_range \
@@ -254,7 +254,7 @@ func _do_chase(delta: float) -> void:
 
 	var dir: float = sign(_player.global_position.x - global_position.x)
 	_set_facing(dir)
-	velocity.x = dir * chase_speed
+	velocity.x = move_toward(velocity.x,dir*chase_speed,660.0*delta)
 
 # ── Attack ─────────────────────────────────────────────────
 func _start_attack() -> void:

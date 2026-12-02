@@ -430,6 +430,12 @@ func _setup_peak_rooms() -> void:
 			],
 		},
 	]
+	for room in definitions:
+		if room.id=="new_snow_descent":
+			room.exits.append(make_room_exit("descent_to_ribbon",Vector2(5090,326),"up","summit_ribbon","branch"))
+	definitions.append({"id":"summit_ribbon","name":"归乡旗栈","landmark":"两列风绳中间的断栈","challenge":"沿高线跨过缺口，或落回风谷",
+		"rect":Rect2(5080,140,1230,267),"camera":Rect2(4510,20,2330,1000),
+		"exits":[make_room_exit("ribbon_to_descent",Vector2(6300,439),"down","new_snow_descent","main")]})
 	setup_map_rooms(definitions)
 
 func _ensure_descent_route_options() -> void:
@@ -449,28 +455,14 @@ func _ensure_descent_route_options() -> void:
 		column.horizontal_force = 80.0
 		column.max_horizontal_speed = 900.0
 		routes.add_child(column)
-	_MAP_VISUAL_HELPER.add_route_line(
-		routes,
-		"SafeCableRoute",
-		PackedVector2Array([
-			Vector2(4100, 560), Vector2(4450, 755), Vector2(4450, 395),
-			Vector2(5200, 400), Vector2(5920, 715), Vector2(5920, 435),
-			Vector2(6750, 440), Vector2(7600, 920),
-		]),
-		Color(0.64, 0.88, 1.0, 0.38),
-		2.8
-	)
-	_MAP_VISUAL_HELPER.add_route_line(
-		routes,
-		"HighSnowMomentumRoute",
-		PackedVector2Array([
-			Vector2(4100, 560), Vector2(4380, 610), Vector2(4900, 400),
-			Vector2(5900, 700), Vector2(6000, 590), Vector2(6500, 440),
-			Vector2(7600, 920),
-		]),
-		Color(1.0, 0.82, 0.34, 0.52),
-		3.4
-	)
+	# A quiet upper line for the ride home. A missed hop feeds the existing wind valley.
+	for segment in [[Vector2(5090,326),PackedVector2Array([Vector2.ZERO,Vector2(235,-18),Vector2(465,-7),Vector2(645,21)])],
+			[Vector2(5850,358),PackedVector2Array([Vector2.ZERO,Vector2(145,11),Vector2(290,40),Vector2(455,82)])]]:
+		var rail := preload("res://scripts/systems/SnowCrossing.gd").new()
+		rail.position = segment[0]
+		rail.profile = segment[1]
+		rail.rope_rail = true
+		routes.add_child(rail)
 	for marker in [
 		["HighSnowJetMarkA", Vector2(4380, 742)],
 		["HighSnowJetMarkB", Vector2(6000, 706)],

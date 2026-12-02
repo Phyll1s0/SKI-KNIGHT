@@ -55,6 +55,7 @@ var _facing: float = 1.0
 var _cleave_timer: float = 1.8
 var _stagger_lockout_timer: float = 0.0
 var _using_generated_sheet: bool = false
+var _crown_spread := 0.0
 var _attack_hit_done := false
 var _cast_fired := false
 var _recovery_duration := 0.60
@@ -279,10 +280,12 @@ func _physics_process(delta: float) -> void:
 				charge_area.monitoring = true
 				_attack_hit_done = false
 				_last_attack = "charge"
-				velocity.x = _charge_dir * charge_speed
+				velocity.x = _charge_dir * charge_speed * 0.46
 				_change_state(State.CHARGING)
 
 		State.CHARGING:
+			var drive := (0.46+0.54*smoothstep(0,0.13,_state_timer))*(1.0-0.83*smoothstep(0.33,1.05,_state_timer))
+			velocity.x = _charge_dir*charge_speed*drive
 			if _state_timer >= 0.30:
 				charge_area.monitoring = false
 			# 伤害窗结束后仍继续位移，保持机动但不形成长时间碰撞伤害。
@@ -337,13 +340,14 @@ func _physics_process(delta: float) -> void:
 				_telegraph.show_forward(_facing, 172.0, "", -20.0)
 			if _state_timer >= 0.44:
 				_attack_hit_done = false
-				_hit_player_in_box(172.0, 52.0, cleave_damage, "雪山之王王斩")
 				_last_attack = "cleave"
 				_cleave_timer = cleave_cooldown
 				_change_state(State.CLEAVE)
 
 		State.CLEAVE:
 			velocity.x = 0.0
+			if _state_timer>=0.05 and _state_timer<=0.165:
+				_hit_player_in_box(lerpf(62,172,smoothstep(0.05,0.15,_state_timer)),52,cleave_damage,"雪山之王王斩")
 			if _state_timer >= 0.2:
 				_recovery_duration = 0.55
 				_change_state(State.RECOVERY)
@@ -414,8 +418,29 @@ func _physics_process(delta: float) -> void:
 			velocity.x = 0.0
 
 	_update_visual()
+	var crown_target := 1.0 if state in [State.CHARGE_WINDUP,State.CLEAVE_WINDUP,State.PHASE2_RAGE] else 0.0
+	_crown_spread = lerpf(_crown_spread,crown_target,1-exp(-8*delta))
+	queue_redraw()
 
-func _do_roam(_delta: float) -> void:
+func _draw() -> void:
+	if _is_dead:
+		return
+	var silver := Color("#afd7df")
+	var gold := Color("#edc38a") if _phase2 else Color("#d4e6dc")
+	for i in [-1,0,1]:
+		var p := Vector2(i*(16+14*_crown_spread),-65-absf(i)*5-8*_crown_spread)
+		draw_set_transform(p,i*(0.22+0.32*_crown_spread),Vector2.ONE)
+		draw_colored_polygon(PackedVector2Array([Vector2(0,-12),Vector2(4,1),Vector2(0,10),Vector2(-4,1)]),silver)
+		draw_line(Vector2(0,-12),Vector2(0,6),gold,2,true)
+	draw_set_transform(Vector2.ZERO,0,Vector2(_facing,1))
+	if state==State.CLEAVE:
+		var tip := lerpf(36,173,smoothstep(0,0.15,_state_timer))
+		var u := clampf(_state_timer/0.20,0,1)
+		draw_colored_polygon(PackedVector2Array([Vector2(21,-20),Vector2(tip*0.68,-28+20*u),Vector2(tip,-20+35*u),Vector2(tip*0.67,-17+20*u)]),Color(0.90,0.94,1,1-u*0.7))
+	elif state==State.CHARGING and _state_timer<0.30:
+		draw_polyline(PackedVector2Array([Vector2(-50,-13),Vector2(-11,-3),Vector2(28,-4)]),silver,3,true)
+
+func _do_roam(delta: float) -> void:
 	if _combat_grace_timer > 0.0:
 		velocity.x = 0.0
 		return
@@ -463,10 +488,11 @@ func _do_roam(_delta: float) -> void:
 
 	# 普通走近
 	var catchup_multiplier := 1.18 if x_dist > 260.0 else 1.0
-	velocity.x = _COMBAT_RULES.get_spacing_velocity(
+	var desired := _COMBAT_RULES.get_spacing_velocity(
 		_player.global_position.x - global_position.x, 112.0, 205.0,
 		move_speed * catchup_multiplier, move_speed * 0.68
 	)
+	velocity.x = move_toward(velocity.x,desired,610.0*delta)
 
 func _reposition_during_recovery(delta: float, duration: float, distance: float, speed: float) -> void:
 	if not is_instance_valid(_player):

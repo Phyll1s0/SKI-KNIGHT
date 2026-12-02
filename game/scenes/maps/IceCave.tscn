@@ -19,7 +19,7 @@
 [ext_resource type="PackedScene" path="res://scenes/systems/SupplyPoint.tscn" id="18"]
 
 ; ====================================================================
-; 地下冰窟 4200px x 1400px
+; 地下冰窟与东侧铸链厂
 ; 三层立体: 上层钟乳石廊(y=500) / 中层主通道(y=800) / 下层深渊(y=1100)
 ; ====================================================================
 
@@ -62,9 +62,6 @@ size = Vector2(1000, 20)
 [sub_resource type="RectangleShape2D" id="Sh_plat_xl"]
 size = Vector2(260, 20)
 
-[sub_resource type="RectangleShape2D" id="Sh_plat_lg"]
-size = Vector2(200, 20)
-
 [sub_resource type="RectangleShape2D" id="Sh_plat_md"]
 size = Vector2(140, 20)
 
@@ -83,9 +80,6 @@ points = PackedVector2Array(0, 0, 420, 0, 420, -220)
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_gl"]
 points = PackedVector2Array(0, 0, 440, 0, 0, -200)
 
-[sub_resource type="ConvexPolygonShape2D" id="Sh_sl_mr"]
-points = PackedVector2Array(0, 0, 320, 0, 320, -300)
-
 [sub_resource type="ConvexPolygonShape2D" id="Sh_lamp_approach"]
 points = PackedVector2Array(0, 0, 180, 0, 180, -74, 122, -64)
 
@@ -95,15 +89,12 @@ points = PackedVector2Array(0, 0, 245, 0, 120, -56, 0, -74)
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_sr"]
 points = PackedVector2Array(0, 0, 360, 0, 360, -300)
 
-[sub_resource type="ConvexPolygonShape2D" id="Sh_sl_sl"]
-points = PackedVector2Array(0, 0, 340, 0, 0, -300)
-
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_xr"]
 points = PackedVector2Array(0, 0, 360, 0, 360, -320)
 
 [node name="IceCave" type="Node2D"]
 script = ExtResource("2")
-camera_limit_right = 4600
+camera_limit_right = 6650
 camera_limit_bottom = 1900
 pit_death_y = 1910.0
 encounter_chapter = 4
@@ -248,18 +239,6 @@ position = Vector2(2800, 1080)
 [node name="Col" type="CollisionShape2D" parent="SlopeDeepSteepR"]
 shape = SubResource("Sh_sl_xr")
 
-; 返回中层出口坡
-[node name="SlopeExitR" type="StaticBody2D" parent="."]
-position = Vector2(3600, 780)
-[node name="Col" type="CollisionShape2D" parent="SlopeExitR"]
-shape = SubResource("Sh_sl_mr")
-
-; 中层末段坡
-[node name="SlopeFinalL" type="StaticBody2D" parent="."]
-position = Vector2(3860, 780)
-[node name="Col" type="CollisionShape2D" parent="SlopeFinalL"]
-shape = SubResource("Sh_sl_sl")
-
 ; ─ 中层平台（连通中/上/下三层）────────────────────────────────
 [node name="MidBridgeA" type="StaticBody2D" parent="."]
 position = Vector2(700, 610)
@@ -291,11 +270,6 @@ shape = SubResource("Sh_plat_md")
 position = Vector2(3300, 680)
 [node name="Col" type="CollisionShape2D" parent="MidPlatD"]
 shape = SubResource("Sh_plat_sm")
-
-[node name="MidPlatE" type="StaticBody2D" parent="."]
-position = Vector2(3800, 660)
-[node name="Col" type="CollisionShape2D" parent="MidPlatE"]
-shape = SubResource("Sh_plat_lg")
 
 ; ─ 下层平台（深渊跳台序列）─────────────────────────────────────
 [node name="DeepPlatA" type="StaticBody2D" parent="."]
@@ -490,10 +464,6 @@ position = Vector2(2600, 758)
 
 [node name="Turret3" parent="." instance=ExtResource("5")]
 position = Vector2(3000, 758)
-
-[node name="Snowman6" parent="." instance=ExtResource("4")]
-position = Vector2(3840, 618)
-patrol_range = 56.0
 
 ; 上层钟乳石廊道守卫
 [node name="SnowmanUpper1" parent="." instance=ExtResource("4")]
