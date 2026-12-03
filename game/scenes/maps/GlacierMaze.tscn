@@ -697,6 +697,7 @@ position = Vector2(8480, 650)
 monitoring = false
 monitorable = false
 target_scene = "res://scenes/maps/BlizzardHighlands.tscn"
+chapter_entry = true
 spawn_point_name = "FromGlacier"
 required_story_flag = "boss1_defeated"
 locked_text = "击败冰川雪豹后开启"

@@ -572,7 +572,7 @@ func _get_pause_menu() -> Control:
 	return nodes[0] as Control
 
 func _queue_area_title() -> void:
-	if area_title.strip_edges().is_empty():
+	if SceneManager.is_chapter_intro() or area_title.strip_edges().is_empty():
 		return
 	if SceneManager.is_transitioning():
 		SceneManager.scene_transition_finished.connect(_on_scene_transition_finished, CONNECT_ONE_SHOT)
@@ -589,7 +589,7 @@ func _show_area_title() -> void:
 		show_room_title(area_title, maxf(0.0, duration - 0.5))
 
 func show_room_title(title_text: String, hold_time := 1.55) -> void:
-	if title_text.strip_edges().is_empty():
+	if SceneManager.is_chapter_intro() or title_text.strip_edges().is_empty():
 		return
 	if is_instance_valid(_room_title_layer):
 		_room_title_layer.hide()

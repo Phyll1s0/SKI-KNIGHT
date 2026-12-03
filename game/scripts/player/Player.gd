@@ -370,6 +370,7 @@ func _handle_movement(delta: float) -> void:
 	var air_ctrl: float = air_friction + SkillManager.carving_air_control_bonus()
 	var control_assist: float = _HURT_CONTROL_ASSIST_MULTIPLIER if _hurt_control_timer > 0.0 else 1.0
 	var oath_turn_assist := turn_assist_accel * SnowOathManager.get_turn_assist_multiplier()
+	oath_turn_assist *= 1.0 + EquipmentManager.refit_bonus(EquipmentManager.Slot.SNOWBOARD) * 0.01
 
 	_on_uphill = false
 
@@ -1134,6 +1135,8 @@ func _get_incoming_damage_value(amount: int, source_name: String) -> int:
 		var reduction: float = EquipmentManager.collision_damage_reduction()
 		if reduction > 0.0:
 			final_damage = maxi(1, int(round(float(amount) * (1.0 - reduction))))
+	if final_damage > 0 and source_name not in ["坠落", "寒冷区域"]:
+		final_damage = maxi(1, final_damage - EquipmentManager.refit_bonus(EquipmentManager.Slot.SUIT))
 	return final_damage
 
 func _is_collision_damage_source(source_name: String) -> bool:

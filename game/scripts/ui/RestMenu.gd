@@ -6,6 +6,10 @@ var _did_pause_tree := false
 var _screen: Control = null
 var _status_label: Label = null
 var _skin_button: Button = null
+var _refit_button: Button
+const INK := preload("res://scripts/ui/SummitUI.gd")
+const BENCH := preload("res://scripts/ui/RefitBench.gd")
+var _bench: BENCH
 
 const _BLONDE_SKIN_UNLOCK_FLAG := "heroine_blonde_skin_unlocked"
 const _BLONDE_SKIN_EQUIPPED_FLAG := "heroine_blonde_skin_equipped"
@@ -32,6 +36,7 @@ func open_menu() -> bool:
 	var room_name := GameManager.current_room_name
 	_status_label.text = room_name if not room_name.is_empty() else "当前休息节点"
 	_refresh_skin_button()
+	_show_bench(false)
 	var restore_button := get_node_or_null("Screen/Panel/Margin/Content/Restore") as Button
 	if restore_button != null:
 		restore_button.grab_focus()
@@ -109,8 +114,27 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
 	if event.is_action_pressed("ui_cancel"):
-		close_menu()
+		if _bench != null and _bench.visible:
+			_show_bench(false)
+		else:
+			close_menu()
 		get_viewport().set_input_as_handled()
+
+func _show_bench(active: bool) -> void:
+	$Screen/Panel.visible = not active
+	if active:
+		if _bench == null:
+			_bench = BENCH.new()
+			_bench.name = "RefitBench"
+			_bench.back.connect(_show_bench.bind(false))
+			_screen.add_child(_bench)
+		_bench.open(true)
+	else:
+		if _bench != null:
+			_bench.hide()
+		var ready_parts := EquipmentManager.REFITS.keys().any(EquipmentManager.can_refit)
+		_refit_button.text = "装备改良  ◆" if ready_parts else "装备改良"
+		_refit_button.grab_focus()
 
 func _build_ui() -> void:
 	var font := SceneManager.get_ui_font()
@@ -121,7 +145,7 @@ func _build_ui() -> void:
 
 	var dim := ColorRect.new()
 	dim.name = "Dim"
-	dim.color = Color(0.01, 0.025, 0.045, 0.78)
+	dim.color = Color(0.01, 0.025, 0.045, 0.91)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_screen.add_child(dim)
@@ -132,16 +156,11 @@ func _build_ui() -> void:
 	panel.anchor_top = 0.5
 	panel.anchor_right = 0.5
 	panel.anchor_bottom = 0.5
-	panel.offset_left = -240.0
-	panel.offset_top = -232.0
-	panel.offset_right = 240.0
-	panel.offset_bottom = 232.0
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.055, 0.095, 0.135, 0.98)
-	panel_style.border_color = Color(0.34, 0.65, 0.76, 0.88)
-	panel_style.set_border_width_all(1)
-	panel_style.set_corner_radius_all(6)
-	panel.add_theme_stylebox_override("panel", panel_style)
+	panel.offset_left = -195.0
+	panel.offset_top = -279.0
+	panel.offset_right = 195.0
+	panel.offset_bottom = 279.0
+	panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_screen.add_child(panel)
 
 	var margin := MarginContainer.new()
@@ -154,16 +173,14 @@ func _build_ui() -> void:
 
 	var content := VBoxContainer.new()
 	content.name = "Content"
-	content.add_theme_constant_override("separation", 12)
+	content.add_theme_constant_override("separation", 8)
+	content.alignment = BoxContainer.ALIGNMENT_CENTER
 	margin.add_child(content)
 	var title := Label.new()
 	title.name = "Title"
 	title.text = "休息节点"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 25)
-	title.add_theme_color_override("font_color", Color(0.90, 0.97, 1.0, 1.0))
-	if font != null:
-		title.add_theme_font_override("font", font)
+	INK.heading(title, 45)
 	content.add_child(title)
 
 	_status_label = Label.new()
@@ -178,6 +195,9 @@ func _build_ui() -> void:
 	var restore := _make_menu_button("Restore", "恢复并存档", font)
 	restore.pressed.connect(func(): restore_and_save())
 	content.add_child(restore)
+	_refit_button = _make_menu_button("Refit", "装备改良", font)
+	_refit_button.pressed.connect(_show_bench.bind(true))
+	content.add_child(_refit_button)
 	var map_button := _make_menu_button("Map", "查看本区地图", font)
 	map_button.pressed.connect(open_area_map)
 	content.add_child(map_button)
@@ -200,7 +220,8 @@ func _make_menu_button(node_name: String, button_text: String, font: Font) -> Bu
 	button.name = node_name
 	button.text = button_text
 	button.custom_minimum_size = Vector2(0, 43)
-	button.add_theme_font_size_override("font_size", 16)
+	INK.style_button(button)
+	button.add_theme_font_size_override("font_size", 19)
 	if font != null:
 		button.add_theme_font_override("font", font)
 	return button

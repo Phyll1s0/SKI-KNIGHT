@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://dkunsvvc8pucy" path="res://scripts/ui/MainMenu.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/ui/KeybindSettings.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/GamepadSettings.tscn" id="3"]
+[ext_resource type="Texture2D" path="res://assets/generated/backgrounds/snow_mountain_parallax_dawn.png" id="dawn"]
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -18,7 +19,16 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.04, 0.07, 0.16, 1)
+color = Color(0.01, 0.025, 0.045, 1)
+
+[node name="Dawn" type="TextureRect" parent="BG"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+expand_mode = 1
+stretch_mode = 6
+texture = ExtResource("dawn")
+modulate = Color(0.85, 0.91, 1, 0.38)
+mouse_filter = 2
 
 [node name="Title" type="Label" parent="."]
 layout_mode = 1
@@ -31,11 +41,11 @@ offset_top = 133.0
 offset_right = 360.0
 offset_bottom = 253.0
 grow_horizontal = 2
-text = "SKI KNIGHT"
+text = "滑雪骑士"
 horizontal_alignment = 1
 theme_override_font_sizes/font_size = 110
 theme_override_colors/font_color = Color(0.62, 0.88, 1.0, 1.0)
-theme_override_constants/outline_size = 4
+theme_override_constants/outline_size = 0
 theme_override_colors/font_outline_color = Color(0.28, 0.60, 1.0, 0.8)
 theme_override_constants/shadow_offset_x = 0
 theme_override_constants/shadow_offset_y = 0
@@ -48,16 +58,17 @@ anchor_top = 0.0
 anchor_right = 0.5
 anchor_bottom = 0.0
 offset_left = -260.0
-offset_top = 292.0
+offset_top = 261.0
 offset_right = 260.0
 offset_bottom = 318.0
 grow_horizontal = 2
-text = "雪山在等待你……"
+text = "SKI KNIGHT"
 horizontal_alignment = 1
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 20
 theme_override_colors/font_color = Color(0.78, 0.9, 1.0, 0.72)
 
 [node name="Divider" type="ColorRect" parent="."]
+visible = false
 layout_mode = 1
 anchor_left = 0.5
 anchor_top = 0.0

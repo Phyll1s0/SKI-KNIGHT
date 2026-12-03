@@ -33,7 +33,27 @@ var _training_notice_cooldown: float = 0.0
 var _strike_feedback_cooldown: float = 0.0
 var _strike_target_root: Node2D = null
 
+var _dawn: Sprite2D
+
 func _ready() -> void:
+	$GroundLeft/Visual.polygon = $GroundLeft/Shape.polygon
+	var apron := Node2D.new()
+	apron.z_index = -1
+	apron.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	apron.draw.connect(_draw_cabin_drift.bind(apron))
+	$GroundLeft.add_child(apron)
+	$SavePoint1/SaveBeacon.hide()
+	$SavePointBellShelter/SaveBeacon.hide()
+	var stone := $StorySteleIntro
+	for child in stone.get_children():
+		if child is Polygon2D or child is Line2D:
+			child.scale = Vector2(0.56, 0.63)
+			child.z_as_relative = false
+			child.z_index = -3
+	stone.get_node("SteleBeacon").hide()
+	stone.get_node("StoneBody").color = Color("#647487")
+	stone.get_node("StoneCap").color = Color("#dcecf2")
+	stone.get_node("PromptLabel").position.y = -120
 	_correct_removed_savepoint2_respawn_if_needed()
 	_build_entry_valley_extension()
 	super._ready()
@@ -55,6 +75,7 @@ func _deliver_last_post() -> void:
 
 func _process(delta: float) -> void:
 	super._process(delta)
+	_frame_dawn()
 	_control_reward_cooldown = maxf(_control_reward_cooldown - delta, 0.0)
 	_strike_reward_cooldown = maxf(_strike_reward_cooldown - delta, 0.0)
 	_training_notice_cooldown = maxf(_training_notice_cooldown - delta, 0.0)
@@ -75,15 +96,55 @@ func get_rest_pacing_plan() -> Array[Dictionary]:
 	]
 
 func _upgrade_training_snow_texture() -> void:
-	_MAP_VISUAL_HELPER.apply_snow_covered_collision_terrain(
-		self,
-		_TRAINING_SURFACE_TEXTURE,
-		Vector2(0.90, 0.90),
-		0.075,
-		Color(0.86, 0.96, 1.0, 0.97),
-		0.42,
-		24.0
-	)
+	_MAP_VISUAL_HELPER.add_snow_texture_to_collision_terrain(self, _TRAINING_SURFACE_TEXTURE, Vector2(0.90, 0.90), 0.075)
+	_MAP_VISUAL_HELPER.apply_terrain_snow_profiles(self, Color("#d9f2ff"), 0.32)
+	for node in find_children("Visual", "Polygon2D", true, false):
+		var skin := node as Polygon2D
+		if not skin.get_parent() is StaticBody2D or not skin.texture:
+			continue
+		# All trail polygons here start with a west-to-east collision profile.
+		var edge := PackedVector2Array()
+		for point in skin.polygon:
+			if not edge.is_empty() and point.x <= edge[-1].x:
+				break
+			edge.append(point)
+		if edge.size() > 1:
+			skin.draw.connect(_draw_powder.bind(skin, edge))
+
+func _draw_cabin_drift(apron: Node2D) -> void:
+	# At the doorstep the rock is buried. Let it reappear gradually over the first roll.
+	var profile: PackedVector2Array = $GroundLeft/Shape.polygon
+	var snow: Texture2D = $Background/Dawn.texture
+	for i in range(1, profile.size() - 2):
+		var a := profile[i - 1]
+		var b := profile[i]
+		var points := PackedVector2Array([a, b, Vector2(b.x, 1160), Vector2(a.x, 1160)])
+		var uv := PackedVector2Array()
+		var colors := PackedColorArray()
+		for p in points:
+			var amount := 1.0 - smoothstep(270.0, 1030.0, p.x)
+			var depth := clampf((p.y - 660) / 500, 0, 1)
+			uv.append(Vector2((p.x + 140) / 1590, 0.903 + depth * 0.094))
+			colors.append(Color(1.11, 1.12, 1.10, amount * (1.0 - 0.56 * depth)))
+		apron.draw_polygon(points, colors, uv, snow)
+
+func _draw_powder(skin: Polygon2D, edge: PackedVector2Array) -> void:
+	# Share the depth at adjoining vertices instead of capping each segment separately.
+	var surface := PackedVector2Array([edge[0]])
+	for i in range(1, edge.size()):
+		var count := ceili(edge[i - 1].distance_to(edge[i]) / 12.0)
+		for j in range(1, count + 1):
+			surface.append(edge[i - 1].lerp(edge[i], float(j) / count))
+	for layer in [0, 1]:
+		var strip := surface.duplicate()
+		for i in range(surface.size() - 1, -1, -1):
+			var x := surface[i].x + skin.global_position.x
+			var depth := 14 + 3.8 * sin(x * 0.033) + 1.6 * sin(x * 0.093)
+			if layer == 0:
+				depth += 5 + 2 * cos(x * 0.052)
+			strip.append(surface[i] + Vector2.DOWN * depth)
+		skin.draw_colored_polygon(strip, Color("#adcfe4") if layer == 0 else Color("#e4f2fb"))
+	skin.draw_polyline(surface, Color("#fffdfa"), 3, true)
 
 func _build_entry_valley_extension() -> void:
 	if has_node("EntryValleyTerrain"):
@@ -260,147 +321,68 @@ func _add_entry_valley_landmarks() -> void:
 	world.name = "GeneratedEntryValleyWorld"
 	world.z_index = -12
 	add_child(world)
-	_MAP_VISUAL_HELPER.add_handpainted_panel(
-		world, "PostRoadCirque", "res://assets/generated/backgrounds/snow_mountain_parallax_dawn.png",
-		Vector2(6630, 402), Vector2(3080, 1160), Color(0.92, 0.94, 0.98, 0.76), -12
-	)
-	_MAP_VISUAL_HELPER.add_handpainted_panel(
-		world, "TrainingPowderWest", _TRAINING_SURFACE_TEXTURE,
-		Vector2(1320, 820), Vector2(2500, 720), Color(0.88, 0.96, 1.0, 0.18), -12, -0.025
-	)
-	_MAP_VISUAL_HELPER.add_handpainted_panel(
-		world, "TrainingPowderEast", _TRAINING_SURFACE_TEXTURE,
-		Vector2(4110, 830), Vector2(2600, 700), Color(0.84, 0.94, 1.0, 0.16), -12, 0.018
-	)
+	_dawn = Sprite2D.new()
+	_dawn.name = "Dawn"
+	_dawn.centered = false
+	_dawn.texture = preload("res://assets/generated/backgrounds/snow_mountain_parallax_dawn.png")
+	_dawn.modulate = Color(0.96, 0.98, 1.0, 0.87)
+	$Background.add_child(_dawn)
+	_frame_dawn()
 	_MAP_VISUAL_HELPER.add_region_foreground_set(
-		world,
-		"TrainingBellForegroundSet",
-		_TRAINING_FOREGROUND_TEXTURE,
+		world, "TrainingBellForegroundSet", _TRAINING_FOREGROUND_TEXTURE,
 		[
-			{"position": Vector2(1080, 490), "scale": 0.46, "z_index": -2},
-			{"position": Vector2(3830, 500), "scale": 0.40, "flip_h": true, "z_index": -2},
+			{"position": Vector2(397, 578), "scale": 0.48, "z_index": -2},
+			{"position": Vector2(3720, 622), "scale": 0.48, "flip_h": true, "z_index": -2},
 		],
-		0,
-		Rect2(0, 120, _ENTRY_VALLEY_RIGHT, 820),
-		Color(0.92, 0.98, 1.0, 0.48)
+		0, Rect2(0, 120, _ENTRY_VALLEY_RIGHT, 820), Color(0.92, 0.98, 1.0, 0.48)
 	)
-	_MAP_VISUAL_HELPER.add_mountain_layer(
-		world,
-		"EntryFarPeaks",
-		_ENTRY_VALLEY_RIGHT,
-		1080.0,
-		PackedVector2Array([
-			Vector2(-220, 710),
-			Vector2(520, 520),
-			Vector2(1180, 640),
-			Vector2(1840, 390),
-			Vector2(2520, 610),
-			Vector2(3220, 420),
-			Vector2(3880, 590),
-			Vector2(4520, 350),
-			Vector2(5140, 540),
-			Vector2(5620, 470),
-		]),
-		Color(0.20, 0.34, 0.49, 0.32),
-		-18,
-		Color(0.82, 0.94, 1.0, 0.17)
-	)
-	_MAP_VISUAL_HELPER.add_mountain_layer(
-		world,
-		"EntryNearRidge",
-		_ENTRY_VALLEY_RIGHT,
-		1120.0,
-		PackedVector2Array([
-			Vector2(-160, 820),
-			Vector2(700, 700),
-			Vector2(1460, 760),
-			Vector2(2260, 610),
-			Vector2(3020, 770),
-			Vector2(3560, 620),
-			Vector2(4180, 760),
-			Vector2(4760, 610),
-			Vector2(5520, 720),
-		]),
-		Color(0.25, 0.43, 0.58, 0.34),
-		-15,
-		Color(0.90, 0.98, 1.0, 0.20)
-	)
-	var shelter_backdrop := Polygon2D.new()
-	shelter_backdrop.name = "BellShelterBackdrop"
-	shelter_backdrop.polygon = PackedVector2Array([
-		Vector2(3540, 750),
-		Vector2(3630, 500),
-		Vector2(3910, 440),
-		Vector2(4070, 735),
-	])
-	shelter_backdrop.color = Color(0.08, 0.18, 0.25, 0.42)
-	shelter_backdrop.z_index = -7
-	world.add_child(shelter_backdrop)
 	for pine in [
-		["CedarA", Vector2(3190, 720), 0.82],
-		["CedarB", Vector2(3430, 785), 1.08],
-		["CedarC", Vector2(3580, 735), 0.72],
-		["ShelterPine", Vector2(3980, 730), 0.90],
-		["GorgePineA", Vector2(4300, 650), 0.74],
-		["GorgePineB", Vector2(4860, 875), 1.02],
-		["PassPine", Vector2(5120, 720), 0.78],
+		["CedarA", Vector2(3190, 734), 0.82],
+		["CedarB", Vector2(3430, 797), 1.08],
+		["CedarC", Vector2(3580, 759), 0.72],
+		["ShelterPine", Vector2(3980, 752), 0.90],
+		["PassPine", Vector2(5120, 745), 0.78],
 	]:
 		_add_snow_pine(world, String(pine[0]), pine[1], float(pine[2]))
-	_MAP_VISUAL_HELPER.add_route_arch(
-		world,
-		"BellShelterArch",
-		Vector2(3830, 720),
-		210.0,
-		226.0,
-		Color(0.28, 0.43, 0.54, 0.82),
-		-5
-	)
-	_add_shelter_bell(world, Vector2(3830, 548))
-	_MAP_VISUAL_HELPER.add_route_line(
-		world,
-		"GorgeLowerRoute",
-		PackedVector2Array([
-			Vector2(4350, 900),
-			Vector2(4500, 910),
-			Vector2(4680, 890),
-			Vector2(4940, 795),
-		]),
-		Color(0.90, 0.98, 1.0, 0.46),
-		3.0
-	)
-	_MAP_VISUAL_HELPER.add_route_line(
-		world,
-		"GorgeUpperRoute",
-		PackedVector2Array([
-			Vector2(4330, 630),
-			Vector2(4400, 605),
-			Vector2(4580, 532),
-			Vector2(4770, 600),
-			Vector2(4940, 795),
-		]),
-		Color(1.0, 0.76, 0.30, 0.54),
-		2.8
-	)
-	_MAP_VISUAL_HELPER.add_route_line(
-		world,
-		"ObservatoryReturnRoute",
-		PackedVector2Array([
-			Vector2(4580, 532),
-			Vector2(4590, 430),
-			Vector2(4600, 286),
-		]),
-		Color(0.74, 0.62, 1.0, 0.34),
-		2.0
-	)
-	_MAP_VISUAL_HELPER.add_route_arch(
-		world,
-		"MentorObservatoryArch",
-		Vector2(4620, 286),
-		170.0,
-		132.0,
-		Color(0.38, 0.48, 0.68, 0.64),
-		-4
-	)
+	world.draw.connect(_draw_trestles.bind(world))
+
+# A single skyline moves with the camera, including at the room clamps.
+func _frame_dawn() -> void:
+	var cam := get_viewport().get_camera_2d()
+	if cam == null:
+		return
+	var screen := get_viewport_rect().size
+	var tex := _dawn.texture.get_size()
+	var zoom := maxf(screen.x * 1.38 / tex.x, screen.y * 1.04 / tex.y)
+	_dawn.scale = Vector2.ONE * zoom
+	var center := cam.get_screen_center_position()
+	var progress := clampf(center.x / camera_limit_right, 0.0, 1.0)
+	_dawn.position = (screen - tex * zoom) * Vector2(progress, clampf(center.y / 1120, 0, 1))
+
+func _draw_trestles(world: Node2D) -> void:
+	# Stay clear of the vent shaft. The outer beams meet the two snow-shed roofs.
+	for i in [0, 1]:
+		var post := Vector2(1611 + 140 * i, 285)
+		var foot := Vector2(post.x, 425 if i else 418)
+		_draw_brace(world, post, foot, 1 if i == 0 else -1)
+	var floor_body := $EntryValleyTerrain/LiftGorgeRecoveryFloor as StaticBody2D
+	var floor_edge: PackedVector2Array = floor_body.get_node("Collision").polygon
+	for shelf in ["UpperGorgeLedgeA", "UpperGorgeLedgeB", "UpperGorgeLedgeC", "MentorObservatoryShelf"]:
+		var edge: PackedVector2Array = $EntryValleyTerrain.get_node(shelf + "/Collision").polygon
+		for side in [0, 1]:
+			var top := edge[0 if side == 0 else -3] + Vector2(20 if side == 0 else -20, 16)
+			for i in range(1, floor_edge.size() - 2):
+				if top.x <= floor_edge[i].x:
+					var low := floor_edge[i - 1]
+					var high := floor_edge[i]
+					var bottom := remap(top.x, low.x, high.x, low.y, high.y)
+					_draw_brace(world, top, Vector2(top.x, bottom + 6), 1 if side == 0 else -1)
+					break
+
+func _draw_brace(world: Node2D, top: Vector2, bottom: Vector2, direction: int) -> void:
+	world.draw_line(top, bottom, Color("#4d5763"), 7, true)
+	world.draw_line(top - Vector2(2, 0), bottom - Vector2(2, 0), Color("#887669"), 3, true)
+	world.draw_line(top + Vector2(0, 76), top + Vector2(44 * direction, 0), Color("#655c59"), 6, true)
 
 func _add_snow_pine(parent: Node2D, pine_name: String, position: Vector2, scale_factor: float) -> void:
 	var pine := Node2D.new()
@@ -445,30 +427,6 @@ func _add_snow_pine(parent: Node2D, pine_name: String, position: Vector2, scale_
 		snow.default_color = Color(0.88, 0.97, 1.0, 0.72)
 		snow.joint_mode = Line2D.LINE_JOINT_ROUND
 		branch.add_child(snow)
-
-func _add_shelter_bell(parent: Node2D, position: Vector2) -> void:
-	var bell_root := Node2D.new()
-	bell_root.name = "ShelterBell"
-	bell_root.position = position
-	bell_root.z_index = -3
-	parent.add_child(bell_root)
-	var rope := Line2D.new()
-	rope.points = PackedVector2Array([Vector2(0, -68), Vector2(0, -22)])
-	rope.width = 4.0
-	rope.default_color = Color(0.28, 0.24, 0.18, 0.92)
-	bell_root.add_child(rope)
-	var bell := Polygon2D.new()
-	bell.polygon = PackedVector2Array([
-		Vector2(-24, 18),
-		Vector2(-18, -14),
-		Vector2(-8, -28),
-		Vector2(10, -26),
-		Vector2(20, -12),
-		Vector2(28, 18),
-		Vector2(0, 26),
-	])
-	bell.color = Color(0.69, 0.53, 0.27, 0.94)
-	bell_root.add_child(bell)
 
 func _correct_removed_savepoint2_respawn_if_needed() -> void:
 	if not GameManager.respawn_scene.is_empty() and GameManager.respawn_scene != scene_file_path:
@@ -569,7 +527,7 @@ func _setup_map_rooms() -> void:
 		{
 			"id": "training_yard",
 			"name": "废弃训练场",
-			"landmark": "断旗、旧木屋与第一处存档点",
+			"landmark": "雪坡风铃与红旗",
 			"challenge": "取得雪镜，熟悉基础滑行与跳跃",
 			"rect": Rect2(0, -180, 1280, 1340),
 			"camera": Rect2(0, -180, 1420, 1180),

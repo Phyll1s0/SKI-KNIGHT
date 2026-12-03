@@ -27,6 +27,8 @@ var _overlay: ColorRect = null
 var _canvas: CanvasLayer = null
 var _story_label: Label = null
 var _story_motes: Sprite2D = null
+var _chapter := preload("res://scripts/ui/ChapterTitle.gd").new()
+var _introducing := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -36,7 +38,7 @@ func _ready() -> void:
 	call_deferred("_refresh_tree_ui_theme")
 	_canvas = CanvasLayer.new()
 	_canvas.name = "OverlayCanvas"
-	_canvas.layer = 100
+	_canvas.layer = 220
 	_canvas.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_canvas)
 
@@ -47,6 +49,8 @@ func _ready() -> void:
 	_overlay.mouse_filter  = Control.MOUSE_FILTER_IGNORE
 	_overlay.process_mode = Node.PROCESS_MODE_ALWAYS
 	_canvas.add_child(_overlay)
+	_chapter.name = "ChapterTitle"
+	_canvas.add_child(_chapter)
 
 	_story_motes = Sprite2D.new()
 	_story_motes.name = "StoryChimeMotes"
@@ -78,29 +82,51 @@ func _ready() -> void:
 	_story_label.add_theme_constant_override("shadow_offset_y", 2)
 	_canvas.add_child(_story_label)
 
-func go_to(scene_path: String, spawn_point: String = "DefaultSpawn") -> void:
+func go_to(scene_path: String, spawn_point: String = "DefaultSpawn", chapter_entry := false) -> void:
 	if _is_transitioning:
 		return
 	_is_transitioning = true
 	_target_scene    = scene_path
 	_spawn_point_name = spawn_point
+	_introducing = chapter_entry and not GameManager.discovered_rooms.has(scene_path)
 	scene_transition_started.emit()
 	await _fade(0.0, 1.0)                         # 淡出 → 黑屏
+	var pause_for_title := _introducing and not get_tree().paused
+	if pause_for_title:
+		get_tree().paused = true
 	get_tree().change_scene_to_file(_target_scene)
 	await get_tree().process_frame               # 等新场景的 _ready 执行完
 	await get_tree().process_frame
 	_refresh_tree_ui_theme()
+	var map := get_tree().current_scene
+	if _introducing and map != null and map.has_method("_refresh_room_membership"):
+		map._refresh_room_membership()
+		SoundManager.play_narrative_chime()
+		await _chapter.play(map.encounter_chapter, map.area_title)
 	await _fade(1.0, 0.0)                         # 淡入 → 正常
+	if pause_for_title:
+		get_tree().paused = false
+	_introducing = false
 	_is_transitioning = false
 	scene_transition_finished.emit()
 
 # 在场景切换进行中时，可重定向目标（供死亡复活使用）
 func redirect_to(scene_path: String, spawn_point: String) -> void:
+	_introducing = false
 	_target_scene    = scene_path
 	_spawn_point_name = spawn_point
 
 func get_spawn_point_name() -> String:
 	return _spawn_point_name
+
+func is_chapter_intro() -> bool:
+	return _introducing
+
+func _input(event: InputEvent) -> void:
+	if not _introducing: return
+	if event.is_action_pressed("ui_accept") or event.is_action_pressed("jump") or event.is_action_pressed("ui_cancel"):
+		_chapter.skip()
+	get_viewport().set_input_as_handled()
 
 func is_world_input_blocked() -> bool:
 	return _is_transitioning or _is_showing_story_quote

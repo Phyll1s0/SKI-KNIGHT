@@ -1,0 +1,139 @@
+extends "res://tests/SkiTraversalAudit.gd"
+
+const BOARD := EquipmentManager.Slot.SNOWBOARD
+const HELMET := EquipmentManager.Slot.HELMET
+const LENS := EquipmentManager.Slot.GOGGLES
+const SUIT := EquipmentManager.Slot.SUIT
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_run.call_deferred()
+
+func _run() -> void:
+	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
+		push_error("RefitJourneyAudit needs a disposable profile")
+		get_tree().quit(2)
+		return
+	var cabin = load("res://scenes/maps/IntroCabin.tscn").instantiate()
+	get_tree().root.add_child(cabin)
+	get_tree().current_scene = cabin
+	await _frames(10)
+	var portal = cabin.get_node("DoorPortal")
+	var target: String = portal.target_scene
+	_expect(InteractionFocus.focused == null, "no prompt competes with the first movement")
+	Input.action_press("move_right")
+	for frame in 270:
+		await get_tree().physics_frame
+		if SceneManager.is_transitioning():
+			break
+	Input.action_release("move_right")
+	if not SceneManager.is_transitioning():
+		push_error("ground route from the desk to the door is blocked")
+		get_tree().quit(1)
+		return
+	await _frames(106)
+	var map = get_tree().current_scene
+	_expect(map.scene_file_path == target and SceneManager._chapter.visible and
+		SceneManager._chapter.title == "雪山入口" and get_tree().paused and
+		SceneManager._overlay.color.a == 1.0, "first crossing holds a full black title")
+	var skip := InputEventAction.new()
+	skip.action = "ui_accept"
+	skip.pressed = true
+	get_viewport().push_input(skip)
+	await _frames(68)
+	_expect(not SceneManager.is_transitioning() and not get_tree().paused, "skip releases the rider")
+	_expect(GameManager.discovered_rooms.has(target), "chapter discovery recorded")
+	_expect(absf(map.get_node("Player").position.x - map.get_node("FromCabin").position.x) < 1, "entry stays level while idle")
+	var rider = map.get_node("Player")
+	Input.action_press("move_left")
+	await _frames(105)
+	Input.action_release("move_left")
+	_expect(rider.is_on_floor() and rider.position.x > 39 and rider.position.x < 100 and rider.position.y < 660,
+		"skiing back to the cabin stays on the snowbank: " + str(rider.position))
+	await _ski(rider, 240)
+	_expect(rider.position.x > 220, "the snowbank feeds back onto the main track")
+	for glyph in "第一二三四五幕雪山入口冰川迷宫暴风高地下窟顶峰":
+		_expect(SceneManager._chapter.brush.has_char(glyph.unicode_at(0)), "chapter glyph: " + glyph)
+	SceneManager.go_to(target, "FromCabin", true)
+	_expect(not SceneManager.is_chapter_intro(), "revisiting a pass never replays its title")
+	await _frames(70)
+	map = get_tree().current_scene
+	var p = map.get_node("Player")
+	await _ski(p, 1195)
+	_expect(EquipmentManager.has_equipment(LENS) and p.position.x > 1150, "first hollow gives the goggles without a jump")
+	var chest = map.get_node("HiddenCacheTrainingPeak")
+	_expect(not EquipmentManager.refit(BOARD), "cannot refit without wax")
+	p.travel_rescue_passage(chest.global_position + Vector2.UP * 12)
+	await _frames(6)
+	_expect(InteractionFocus.focused == chest, "training cache has focus")
+	_press_interact()
+	var gold := GameManager.gold
+	chest.use_focused()
+	_expect(gold == GameManager.gold and EquipmentManager.parts_available(BOARD) == 1, "cache cannot be farmed")
+	var point = map.get_node("SavePoint1")
+	p.travel_rescue_passage(point.global_position)
+	await _frames(15)
+	var rest = point._rest_menu
+	_expect(rest.open_menu(), "open a real rest point")
+	rest._refit_button.pressed.emit()
+	await _frames(5)
+	var bench = rest._bench
+	_expect(bench.is_visible_in_tree() and bench.selected == BOARD and bench.action.visible, "starter board is ready")
+	bench.action.pressed.emit()
+	_expect(EquipmentManager.refit_bonus(BOARD) == 15 and not EquipmentManager.refit(BOARD)
+		and not EquipmentManager.has_equipment(BOARD), "refitting never unlocks the shop board")
+	bench.leave.pressed.emit()
+	rest.close_menu()
+	var pause = map._get_pause_menu()
+	pause.open_menu()
+	pause.get_node("VBox/EquipmentBtn").pressed.emit()
+	pause.kit.slots[LENS].grab_focus()
+	_expect(pause.kit.item.text == "雪镜" and not pause.kit.action.visible, "pause inspects gear without spending")
+	pause.kit.leave.pressed.emit()
+	_expect(pause.get_node("VBox/EquipmentBtn").has_focus(), "return restores equipment focus")
+	pause.close_menu()
+	GameManager.story_flags.clear()
+	_expect(SaveSystem.load_save(), "load a refit save")
+	await _frames(72)
+	_expect(EquipmentManager.refit_rank(BOARD) == 1 and EquipmentManager.parts_available(BOARD) == 0, "spent material survives reload")
+	var sources := {}
+	for stage in ["TestMap", "GlacierMaze", "BlizzardHighlands", "IceCave", "SnowyPeak"]:
+		SceneManager.go_to("res://scenes/maps/%s.tscn" % stage)
+		await _frames(65)
+		for cache in get_tree().get_nodes_in_group("hidden_cache"):
+			if EquipmentManager.part_for_cache(cache.cache_id).is_empty():
+				continue
+			_expect(not sources.has(cache.cache_id), "unique cache: " + cache.cache_id)
+			sources[cache.cache_id] = true
+			if cache.name == &"RefitCache":
+				p = get_tree().current_scene.get_node("Player")
+				p.travel_rescue_passage(cache.global_position + Vector2.UP * 10)
+				await _frames(14)
+				_expect(InteractionFocus.focused == cache and p.is_on_floor(), "reachable shelf: " + stage)
+				_press_interact()
+			else:
+				GameManager.set_story_flag(cache.cache_id)
+			_expect(GameManager.has_story_flag(cache.cache_id), "collected " + cache.cache_id)
+	_expect(sources.size() == 8, "all eight parts are in the campaign")
+	for slot: EquipmentManager.Slot in EquipmentManager.REFITS:
+		if slot != BOARD:
+			EquipmentManager.unequip(slot)
+			_expect(not EquipmentManager.refit(slot), "parts alone do not grant gear")
+			EquipmentManager.equip(slot)
+			_expect(EquipmentManager.refit(slot), "first refit")
+		_expect(EquipmentManager.refit(slot) and not EquipmentManager.refit(slot), "two ranks maximum")
+	_expect(EquipmentManager.refit_bonus(BOARD) == 30 and is_equal_approx(EquipmentManager.knockback_received_multiplier(), 0.3), "control and knockback")
+	_expect(is_equal_approx(EquipmentManager.attack_range_bonus(), 0.2) and not EquipmentManager.has_lighting(), "reach does not grant lighting")
+	EquipmentManager.equip(LENS, 2)
+	_expect(is_equal_approx(EquipmentManager.attack_range_bonus(), 0.3), "reach carries to new lenses")
+	_expect(p._get_incoming_damage_value(8, "冰球炮弹") == 6 and p._get_incoming_damage_value(2, "冰球炮弹") == 1 and
+		p._get_incoming_damage_value(8, "坠落") == 8 and p._get_incoming_damage_value(8, "寒冷区域") == 8, "lining only softens direct hits")
+	EquipmentManager.unequip(SUIT)
+	_expect(p._get_incoming_damage_value(8, "冰球炮弹") == 8, "drop suspends lining")
+	EquipmentManager.equip(SUIT)
+	_expect(EquipmentManager.refit_bonus(SUIT) == 2, "recovery restores lining")
+	for failure in failures:
+		push_error(failure)
+	if failures.is_empty():
+		print("REFIT_JOURNEY_AUDIT_OK")
+	get_tree().quit(0 if failures.is_empty() else 1)

@@ -523,6 +523,7 @@ position = Vector2(3740, 240)
 monitoring = false
 monitorable = false
 target_scene = "res://scenes/maps/IceCave.tscn"
+chapter_entry = true
 spawn_point_name = "DefaultSpawn"
 required_story_flag = "boss2_defeated"
 locked_text = "击败冻结守卫后开启"

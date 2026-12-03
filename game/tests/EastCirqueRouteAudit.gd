@@ -102,7 +102,10 @@ func _run() -> void:
 			break
 	Input.action_release("move_right")
 	_expect(is_instance_valid(get_tree().current_scene) and get_tree().current_scene.scene_file_path.ends_with("BlizzardHighlands.tscn"),"crossing the pass after victory actually loads the highlands")
-	await _frames(150)
+	await _frames(12)
+	_expect(SceneManager._chapter.visible and SceneManager._chapter.act == 2, "first pass introduces the highlands")
+	await _frames(220)
+	_expect(not get_tree().paused and not SceneManager.is_transitioning(), "chapter finishes without skip input")
 	for fault in failures:
 		push_error(fault)
 	if failures.is_empty():

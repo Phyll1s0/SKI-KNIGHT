@@ -84,23 +84,10 @@ func _physics_process(_delta: float) -> void:
 func _sync_visuals() -> void:
 	label.text = label_text
 	var eq_slot: int = slot
-	var path: String = EquipmentManager.get_icon_path(eq_slot, level)
-	sprite.texture = _load_optional_texture(path)
-	sprite.visible = sprite.texture != null
-	label.visible = not sprite.visible
-
-func _load_optional_texture(path: String) -> Texture2D:
-	if path.is_empty():
-		return null
-	if ResourceLoader.exists(path):
-		return load(path) as Texture2D
-	var absolute_path: String = ProjectSettings.globalize_path(path)
-	if not FileAccess.file_exists(absolute_path):
-		return null
-	var image: Image = Image.load_from_file(absolute_path)
-	if image != null and not image.is_empty():
-		return ImageTexture.create_from_image(image)
-	return null
+	sprite.texture = EquipmentManager.gear_icon(eq_slot)
+	sprite.scale = Vector2.ONE * (48.0 / sprite.texture.get_width())
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	label.hide()
 
 func _on_body_entered(body: Node) -> void:
 	print("[EqPickup] _on_body_entered: body=%s is_player=%s" % [body.name, body.is_in_group("player")])

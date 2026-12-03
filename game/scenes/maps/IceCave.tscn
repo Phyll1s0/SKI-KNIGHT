@@ -458,6 +458,7 @@ position = Vector2(4480, 780)
 monitoring = false
 monitorable = false
 target_scene = "res://scenes/maps/SnowyPeak.tscn"
+chapter_entry = true
 spawn_point_name = "DefaultSpawn"
 required_story_flag = "boss3_defeated"
 locked_text = "击败雪崩巨人后开启"

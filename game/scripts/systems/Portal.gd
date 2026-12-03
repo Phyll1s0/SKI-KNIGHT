@@ -2,6 +2,7 @@ extends Area2D
 # Portal — 传送点
 
 @export var target_scene: String = ""
+@export var chapter_entry := false
 @export var spawn_point_name: String = "DefaultSpawn"
 @export var activation_direction: String = "any"
 @export var required_story_flag: String = ""
@@ -47,7 +48,7 @@ func _on_body_entered(body: Node) -> void:
 	if not _is_unlocked():
 		refresh_requirement_display()
 		return
-	SceneManager.go_to(target_scene, spawn_point_name)
+	SceneManager.go_to(target_scene, spawn_point_name, chapter_entry)
 
 func _is_unlocked() -> bool:
 	return _is_story_unlocked() and _missing_equipment_labels().is_empty()

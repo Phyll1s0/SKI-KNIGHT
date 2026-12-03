@@ -13,7 +13,7 @@ process_mode = 3
 [node name="BG" type="ColorRect" parent="."]
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0.0, 0.0, 0.0, 0.68)
+color = Color(0.016, 0.04, 0.07, 0.87)
 
 [node name="VBox" type="VBoxContainer" parent="."]
 anchor_left = 0.5
@@ -21,9 +21,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -160.0
-offset_top = -185.0
+offset_top = -228.0
 offset_right = 160.0
-offset_bottom = 120.0
+offset_bottom = 228.0
 theme_override_constants/separation = 20
 
 [node name="Title" type="Label" parent="VBox"]
@@ -34,6 +34,11 @@ theme_override_font_sizes/font_size = 38
 
 [node name="ContinueBtn" type="Button" parent="VBox"]
 text = "继续游戏"
+custom_minimum_size = Vector2(320, 48)
+theme_override_font_sizes/font_size = 18
+
+[node name="EquipmentBtn" type="Button" parent="VBox"]
+text = "装备"
 custom_minimum_size = Vector2(320, 48)
 theme_override_font_sizes/font_size = 18
 

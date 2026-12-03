@@ -9,6 +9,7 @@ signal activated(rest_id: String)
 signal rested
 
 @export var pacing_id: String = ""
+@export var quiet_arrival := false
 
 @onready var saved_label: Label = $SavedLabel
 
@@ -36,7 +37,7 @@ func _process(delta: float) -> void:
 	_INTERACTION_VISUALS.animate_beacon(self, "SaveBeacon", _beacon_time)
 
 func can_focus() -> bool:
-	return _player_nearby != null and _rest_menu != null and not _rest_menu.is_open()
+	return not quiet_arrival and _player_nearby != null and _rest_menu != null and not _rest_menu.is_open()
 
 func use_focused() -> void:
 	_rest_menu.open_menu()
@@ -49,6 +50,7 @@ func _on_body_entered(body: Node) -> void:
 
 func _on_body_exited(body: Node) -> void:
 	if body == _player_nearby:
+		quiet_arrival = false
 		_player_nearby = null
 		_refresh_prompt()
 
@@ -110,6 +112,8 @@ func _update_respawn_for_body(body: Node) -> void:
 		GameManager.respawn_scene = String(get_tree().current_scene.scene_file_path)
 
 func _show_saved_feedback() -> void:
+	if quiet_arrival:
+		return
 	saved_label.visible = true
 	var timer: SceneTreeTimer = get_tree().create_timer(2.0)
 	timer.timeout.connect(func(): saved_label.visible = false)

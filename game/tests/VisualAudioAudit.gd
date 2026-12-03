@@ -24,7 +24,7 @@ const MAP_SCENES: Array[Dictionary] = [
 	{
 		"path": "res://scenes/maps/TestMap.tscn",
 		"particle": "GeneratedEntryValleyWorld/TrainingBellForegroundSet/RegionParticles",
-		"panel": "GeneratedEntryValleyWorld/TrainingPowderWest",
+		"panel": "Background/Dawn",
 	},
 	{
 		"path": "res://scenes/maps/GlacierMaze.tscn",

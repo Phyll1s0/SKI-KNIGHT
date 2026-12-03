@@ -9,6 +9,7 @@ const WIDTH := 1880
 const ROUTES := {
 	"BlizzardHighlands": {
 		"mark":MOUTH.Mark.VANE, "key":"vane", "origin":Vector2(2020,-1680),
+		"cache":Vector2(1130,382.5),
 		"names":["风车底仓","回风叶道","帆轴天窗"], "landmark":"赭色六叶风轮",
 		"ports":[[0,"gauge_basin",Vector2(5740,985),Vector2(200,951)],
 			[2,"gauge_traverse",Vector2(5350,483.26),Vector2(1480,351)]],
@@ -19,6 +20,7 @@ const ROUTES := {
 	},
 	"IceCave": {
 		"mark":MOUTH.Mark.ICE, "key":"prism", "origin":Vector2(320,-1680),
+		"cache":Vector2(615,377.4),
 		"names":["青晶潭","悬瀑腰洞","三晶天井"], "landmark":"三棱蓝晶与冰瀑",
 		"ports":[[0,"buried_river",Vector2(1410,1553.54),Vector2(1680,948)],
 			[1,"inspection_walk",Vector2(2370,1356.33),Vector2(965,676)],
@@ -31,6 +33,7 @@ const ROUTES := {
 	},
 	"SnowyPeak": {
 		"mark":MOUTH.Mark.MOON, "key":"lune", "origin":Vector2(3600,-1680),
+		"cache":Vector2(1330,362.5),
 		"names":["藏月门","星仪回廊","月弧天台"], "landmark":"镂空的铜月与天窗",
 		"ports":[[0,"pilgrimage_ridge",Vector2(902,822),Vector2(190,959)],
 			[2,"crown_steps",Vector2(1680,346),Vector2(1660,324)]],
@@ -89,6 +92,16 @@ func build(map: Node2D, rooms: Array[Dictionary], design: Dictionary) -> void:
 	turn_marks.z_index = -2
 	turn_marks.draw.connect(_draw_turns)
 	add_child(turn_marks)
+	var cache = preload("res://scenes/systems/HiddenCache.tscn").instantiate()
+	cache.name = "RefitCache"
+	cache.cache_id = "well_%s_part" % route.key
+	cache.position = route.cache + Vector2.UP * 21
+	cache.cache_title = route.names[2]
+	cache.cache_description = ["风帆的银线，仍带着余温。", "冰瀑磨亮了这一片晶石。", "月光下，旧雪服的银衬依然完好。"][route.mark]
+	cache.gold_reward = 10
+	cache.interaction_radius = 76
+	cache.contributes_to_trail = false
+	add_child(cache)
 	_register_rooms(map,rooms)
 
 func _register_rooms(map: Node2D, rooms: Array[Dictionary]) -> void:

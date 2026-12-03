@@ -264,7 +264,7 @@ func _check_patrol_floor(map) -> void:
 
 func _check_note_focus(map) -> void:
 	var p: CharacterBody2D = map.get_node("Player")
-	p.position = Vector2(678, 652)
+	p.position = Vector2(998, 684)
 	p.velocity = Vector2.ZERO
 	var note = map.get_node("PaperNoteTraining")
 	var stone = map.get_node("StorySteleIntro")

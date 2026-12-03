@@ -25,6 +25,71 @@ const EQUIPMENT_ICON_PATHS := {
 # ── 装备槽枚举 ────────────────────────────────────────────
 enum Slot { HELMET, GOGGLES, SNOWBOARD, SUIT }
 
+# Each opened cache supplies one part. Deriving stock from the existing flags
+# also credits old saves, without giving out the gold or trail reward twice.
+const REFITS := {
+	Slot.SNOWBOARD: {"id":"wax", "part":"松脂蜡", "stat":"转向辅助", "step":15,
+		"sources":{"hidden_cache_training_peak":"训练坡顶", "hidden_cache_entry_valley_upper":"旧升降架"}},
+	Slot.HELMET: {"id":"felt", "part":"缓冲绒", "stat":"击退减免", "step":10,
+		"sources":{"hidden_cache_glacier_lock":"第一锁门上方", "hidden_cache_watchtower":"哨塔夹层"}},
+	Slot.GOGGLES: {"id":"lens", "part":"透晶片", "stat":"攻击距离", "step":5,
+		"sources":{"hidden_cache_glacier_archive":"第一锁测绘箱", "well_prism_part":"三晶天井"}},
+	Slot.SUIT: {"id":"lining", "part":"织银衬", "stat":"受击减伤", "step":1,
+		"sources":{"well_vane_part":"帆轴天窗", "well_lune_part":"月弧天台"}},
+}
+const MAX_REFIT := 2
+
+func gear_icon(slot: Slot) -> AtlasTexture:
+	var icon := AtlasTexture.new()
+	icon.atlas = load("res://assets/sprites/equipment/alpine_kit.png")
+	var cell := icon.atlas.get_size() * 0.5
+	var origin: Vector2 = {
+		Slot.SNOWBOARD: Vector2.ZERO, Slot.HELMET: Vector2.RIGHT,
+		Slot.GOGGLES: Vector2.DOWN, Slot.SUIT: Vector2.ONE
+	}[slot]
+	icon.region = Rect2(cell * origin, cell)
+	icon.filter_clip = true
+	return icon
+
+func part_for_cache(cache_id: String) -> String:
+	for recipe: Dictionary in REFITS.values():
+		if cache_id in recipe.sources:
+			return recipe.part
+	return ""
+
+func _refit_flag(slot: Slot, rank: int) -> String:
+	return "refit_%s_%d" % [REFITS[slot].id, rank]
+
+func refit_rank(slot: Slot) -> int:
+	for rank in range(MAX_REFIT, 0, -1):
+		if GameManager.has_story_flag(_refit_flag(slot, rank)):
+			return rank
+	return 0
+
+func parts_available(slot: Slot) -> int:
+	var count := 0
+	for source: String in REFITS[slot].sources:
+		if GameManager.has_story_flag(source):
+			count += 1
+	return maxi(0, count - refit_rank(slot))
+
+func refit_equipped(slot: Slot) -> bool:
+	return slot == Slot.SNOWBOARD or has_equipment(slot)
+
+func can_refit(slot: Slot) -> bool:
+	return refit_equipped(slot) and refit_rank(slot) < MAX_REFIT and parts_available(slot) > 0
+
+func refit(slot: Slot) -> bool:
+	if not can_refit(slot):
+		return false
+	GameManager.set_story_flag(_refit_flag(slot, refit_rank(slot) + 1))
+	equipment_changed.emit(slot, equipment_level[slot])
+	SaveSystem.save()
+	return true
+
+func refit_bonus(slot: Slot) -> int:
+	return refit_rank(slot) * int(REFITS[slot].step) if refit_equipped(slot) else 0
+
 # 每件装备的等级（0 = 未持有，1 = 基础，2 = 升级版）
 var equipment_level: Dictionary = {
 	Slot.HELMET:    0,
@@ -102,9 +167,7 @@ func collision_damage_reduction() -> float:
 
 # 头盔：减少受击时的横向击退速度
 func knockback_received_multiplier() -> float:
-	match equipment_level[Slot.HELMET]:
-		1: return 0.5
-		_: return 1.0
+	return 0.5 - refit_bonus(Slot.HELMET) * 0.01 if has_equipment(Slot.HELMET) else 1.0
 
 # 头盔：减少坠落伤害
 func fall_damage_reduction() -> float:
@@ -114,9 +177,10 @@ func fall_damage_reduction() -> float:
 
 # 雪镜：攻击前向距离百分比加成
 func attack_range_bonus() -> float:
+	var bonus := refit_bonus(Slot.GOGGLES) * 0.01
 	match equipment_level[Slot.GOGGLES]:
-		1: return 0.10
-		2: return 0.20
+		1: return 0.10 + bonus
+		2: return 0.20 + bonus
 		_: return 0.0
 
 # 雪镜：攻击伤害百分比加成

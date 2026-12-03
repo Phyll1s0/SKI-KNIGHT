@@ -1,5 +1,9 @@
 extends Control
 
+const INK := preload("res://scripts/ui/SummitUI.gd")
+const BENCH := preload("res://scripts/ui/RefitBench.gd")
+var kit: BENCH
+
 @onready var keybind_settings: Control = $KeybindSettings
 @onready var gamepad_settings: Control = $GamepadSettings
 
@@ -7,11 +11,32 @@ func _ready() -> void:
 	add_to_group("pause_menu")
 	visible = false
 	process_mode = Node.PROCESS_MODE_WHEN_PAUSED
+	INK.heading($VBox/Title, 48)
+	for button in $VBox.get_children():
+		if button is Button:
+			INK.style_button(button)
+	$VBox/EquipmentBtn.pressed.connect(_show_kit)
+
+func _show_kit() -> void:
+	$VBox.hide()
+	if kit == null:
+		kit = BENCH.new()
+		kit.name = "Equipment"
+		kit.back.connect(_hide_kit)
+		add_child(kit)
+	kit.open(false)
+
+func _hide_kit() -> void:
+	kit.hide()
+	$VBox.show()
+	$VBox/EquipmentBtn.grab_focus()
 
 func open_menu() -> void:
 	if visible:
 		return
 	visible = true
+	if kit != null:
+		kit.hide()
 	_show_journal(false)
 	get_tree().paused = true
 
@@ -30,7 +55,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		if $Journal.visible:
+		if kit != null and kit.visible:
+			_hide_kit()
+		elif $Journal.visible:
 			_show_journal(false)
 		else:
 			_on_continue_pressed()
@@ -61,14 +88,12 @@ func _show_journal(open: bool) -> void:
 	$Journal/Page/Route.text = _get_current_objective()
 	$Journal/Page/Stats.text = "生命 %d / %d    等级 %d    经验 %d    金币 %d" % [
 		GameManager.player_hp, GameManager.player_max_hp, GameManager.player_level, GameManager.player_exp, GameManager.gold]
-	var kit := PackedStringArray()
-	for item in EquipmentManager.get_equipped_items():
-		kit.append(item.label_text)
+	var skills := PackedStringArray()
 	for skill in SkillManager.Skill.values():
 		if SkillManager.has_skill(skill):
-			kit.append(NotificationManager.get_skill_description(skill).name)
-	$Journal/Page/Kit.text = " · ".join(kit)
-	$Journal/Page/Kit.visible = not kit.is_empty()
+			skills.append(NotificationManager.get_skill_description(skill).name)
+	$Journal/Page/Kit.text = " · ".join(skills)
+	$Journal/Page/Kit.visible = not skills.is_empty()
 	$Journal/Page/Last.visible = not NotificationManager.last_entry.is_empty()
 	$Journal/Page/Last.text = NotificationManager.last_entry
 	$Journal/Page/Back.grab_focus()

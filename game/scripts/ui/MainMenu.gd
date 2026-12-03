@@ -2,6 +2,7 @@ extends Control
 # 主菜单
 
 const INPUT_GUARD_DURATION := 0.25
+const INK := preload("res://scripts/ui/SummitUI.gd")
 
 @onready var title_label: Label = $Title
 @onready var subtitle: Label = $Subtitle
@@ -25,32 +26,25 @@ func _ready() -> void:
 	_menu_input_guard_active = true
 	_set_menu_input_enabled(false)
 	_refresh_save_ui()
-	_start_title_animation()
+	INK.heading(title_label, 108)
+	for group in [main_buttons, settings_menu]:
+		for item in group.get_children():
+			if item is Button:
+				INK.style_button(item)
 	_animate_entrance()
 	_release_input_guard.call_deferred()
 
 func _refresh_save_ui() -> void:
-	var has := SaveSystem.has_save()
-	continue_btn.visible = has
-	subtitle.text = "存档已就绪，可继续上次游戏" if has else "雪山在等待你……"
-
-func _start_title_animation() -> void:
-	# 标题颜色在冷白与冰蓝之间循环闪烁，模拟冰雪光泽
-	var tween := create_tween().set_loops()
-	tween.tween_property(title_label, "theme_override_colors/font_color",
-			Color(0.92, 0.98, 1.0, 1.0), 1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_property(title_label, "theme_override_colors/font_color",
-			Color(0.36, 0.68, 1.0, 1.0), 1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	continue_btn.visible = SaveSystem.has_save()
 
 func _animate_entrance() -> void:
 	title_label.modulate.a = 0.0
 	subtitle.modulate.a = 0.0
 	main_buttons.modulate.a = 0.0
-	var tween := create_tween()
-	tween.tween_property(title_label, "modulate:a", 1.0, 0.9).set_trans(Tween.TRANS_CUBIC)
-	tween.tween_interval(0.05)
-	tween.tween_property(subtitle, "modulate:a", 1.0, 0.5).set_trans(Tween.TRANS_CUBIC)
-	tween.parallel().tween_property(main_buttons, "modulate:a", 1.0, 0.5).set_trans(Tween.TRANS_CUBIC)
+	var tween := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.tween_property(title_label, "modulate:a", 1.0, 0.48)
+	tween.tween_property(subtitle, "modulate:a", 1.0, 0.55)
+	tween.tween_property(main_buttons, "modulate:a", 1.0, 0.42).set_delay(0.12)
 
 func _on_continue_pressed() -> void:
 	if _menu_input_guard_active:
@@ -103,6 +97,7 @@ func _on_settings_pressed() -> void:
 	main_buttons.visible = false
 	settings_menu.modulate.a = 0.0
 	settings_menu.visible = true
+	keybind_btn.grab_focus()
 	create_tween().tween_property(settings_menu, "modulate:a", 1.0, 0.2).set_trans(Tween.TRANS_CUBIC)
 
 func _on_keybind_pressed() -> void:
@@ -130,6 +125,7 @@ func _on_back_pressed() -> void:
 	settings_menu.visible = false
 	main_buttons.modulate.a = 0.0
 	main_buttons.visible = true
+	settings_btn.grab_focus()
 	create_tween().tween_property(main_buttons, "modulate:a", 1.0, 0.2).set_trans(Tween.TRANS_CUBIC)
 
 func _release_input_guard() -> void:
@@ -138,6 +134,7 @@ func _release_input_guard() -> void:
 		await get_tree().process_frame
 	_menu_input_guard_active = false
 	_set_menu_input_enabled(true)
+	(continue_btn if continue_btn.visible else start_btn).grab_focus()
 
 func _set_menu_input_enabled(enabled: bool) -> void:
 	continue_btn.disabled = not enabled

@@ -75,8 +75,12 @@ func _open_cache() -> void:
 	GameManager.set_story_flag(_resolved_cache_id, true)
 	GameManager.add_gold(max(gold_reward, 1))
 	_apply_open_visuals()
-	NotificationManager.show_item_acquired(cache_title, _make_reward_description())
+	var part := EquipmentManager.part_for_cache(_resolved_cache_id)
+	var reward := cache_title if part.is_empty() else "%s ×1  ·  休息点改良" % part
+	NotificationManager.show_item_acquired(reward, _make_reward_description())
 	_check_trail_completion()
+	if not part.is_empty():
+		SaveSystem.save()
 
 func _apply_open_visuals() -> void:
 	if glow != null:

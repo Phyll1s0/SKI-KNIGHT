@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/systems/BaseMap.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/systems/IntroCabin.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/generated/backgrounds/dawn_refuge.png" id="refuge"]
 [ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/HUD.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://scenes/systems/Portal.tscn" id="4"]
@@ -37,62 +38,15 @@ corner_radius_bottom_left = 12
 
 [node name="IntroCabin" type="Node2D"]
 script = ExtResource("1")
-area_title = "家"
-area_title_duration = 2.0
-camera_limit_right = 1280
+camera_limit_right = 1185
+camera_limit_bottom = 834
 
-[node name="Background" type="Node2D" parent="."]
-position = Vector2(0, 110)
-
-[node name="BackWall" type="Polygon2D" parent="Background"]
-position = Vector2(640, 360)
-polygon = PackedVector2Array(-640, -360, 640, -360, 640, 360, -640, 360)
-color = Color(0.10, 0.09, 0.08, 1)
-
-[node name="FloorBand" type="Polygon2D" parent="Background"]
-position = Vector2(640, 664)
-polygon = PackedVector2Array(-640, -56, 640, -56, 640, 56, -640, 56)
-color = Color(0.21, 0.16, 0.12, 1)
-
-[node name="GroundFill" type="Polygon2D" parent="Background"]
-position = Vector2(640, 780)
-polygon = PackedVector2Array(-640, -60, 640, -60, 640, 160, -640, 160)
-color = Color(0.42, 0.30, 0.20, 1)
-
-[node name="WindowGlow" type="Polygon2D" parent="Background"]
-position = Vector2(640, 248)
-polygon = PackedVector2Array(-100, -68, 100, -68, 100, 68, -100, 68)
-color = Color(0.72, 0.86, 0.98, 0.52)
-
-[node name="WindowFrameTop" type="Polygon2D" parent="Background"]
-position = Vector2(640, 174)
-polygon = PackedVector2Array(-112, -6, 112, -6, 112, 6, -112, 6)
-color = Color(0.30, 0.22, 0.16, 1)
-
-[node name="WindowFrameBottom" type="Polygon2D" parent="Background"]
-position = Vector2(640, 322)
-polygon = PackedVector2Array(-112, -6, 112, -6, 112, 6, -112, 6)
-color = Color(0.30, 0.22, 0.16, 1)
-
-[node name="WindowFrameLeft" type="Polygon2D" parent="Background"]
-position = Vector2(534, 248)
-polygon = PackedVector2Array(-6, -68, 6, -68, 6, 68, -6, 68)
-color = Color(0.30, 0.22, 0.16, 1)
-
-[node name="WindowFrameRight" type="Polygon2D" parent="Background"]
-position = Vector2(746, 248)
-polygon = PackedVector2Array(-6, -68, 6, -68, 6, 68, -6, 68)
-color = Color(0.30, 0.22, 0.16, 1)
-
-[node name="WindowCrossV" type="Polygon2D" parent="Background"]
-position = Vector2(640, 248)
-polygon = PackedVector2Array(-6, -68, 6, -68, 6, 68, -6, 68)
-color = Color(0.30, 0.22, 0.16, 1)
-
-[node name="WindowCrossH" type="Polygon2D" parent="Background"]
-position = Vector2(640, 248)
-polygon = PackedVector2Array(-100, -6, 100, -6, 100, 6, -100, 6)
-color = Color(0.30, 0.22, 0.16, 1)
+[node name="Background" type="Sprite2D" parent="."]
+texture = ExtResource("refuge")
+z_index = -10
+centered = false
+position = Vector2(0, 293)
+scale = Vector2(0.63, 0.63)
 
 [node name="HUD" parent="." instance=ExtResource("3")]
 
@@ -138,15 +92,16 @@ theme_override_font_sizes/font_size = 23
 theme_override_colors/font_color = Color(0.98, 0.93, 0.82, 1)
 
 [node name="DefaultSpawn" type="Marker2D" parent="."]
-position = Vector2(220, 766)
+position = Vector2(174, 766)
 script = ExtResource("5")
 point_name = "DefaultSpawn"
 
 [node name="SavePointStart" parent="." instance=ExtResource("8")]
-position = Vector2(220, 766)
+position = Vector2(174, 766)
+quiet_arrival = true
 
 [node name="Player" parent="." instance=ExtResource("2")]
-position = Vector2(220, 766)
+position = Vector2(174, 766)
 
 [node name="Floor" type="StaticBody2D" parent="."]
 position = Vector2(640, 810)
@@ -154,19 +109,11 @@ position = Vector2(640, 810)
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Floor"]
 shape = SubResource("Shape_floor")
 
-[node name="Visual" type="Polygon2D" parent="Floor"]
-polygon = PackedVector2Array(-560, -20, 560, -20, 560, 20, -560, 20)
-color = Color(0.42, 0.30, 0.20, 1)
-
 [node name="Ceiling" type="StaticBody2D" parent="."]
 position = Vector2(640, 242)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Ceiling"]
 shape = SubResource("Shape_ceiling")
-
-[node name="Visual" type="Polygon2D" parent="Ceiling"]
-polygon = PackedVector2Array(-560, -20, 560, -20, 560, 20, -560, 20)
-color = Color(0.34, 0.24, 0.16, 1)
 
 [node name="WallLeft" type="StaticBody2D" parent="."]
 position = Vector2(72, 530)
@@ -174,19 +121,11 @@ position = Vector2(72, 530)
 [node name="CollisionShape2D" type="CollisionShape2D" parent="WallLeft"]
 shape = SubResource("Shape_wall")
 
-[node name="Visual" type="Polygon2D" parent="WallLeft"]
-polygon = PackedVector2Array(-20, -260, 20, -260, 20, 260, -20, 260)
-color = Color(0.30, 0.22, 0.16, 1)
-
 [node name="WallRight" type="StaticBody2D" parent="."]
 position = Vector2(1208, 530)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="WallRight"]
 shape = SubResource("Shape_wall")
-
-[node name="Visual" type="Polygon2D" parent="WallRight"]
-polygon = PackedVector2Array(-20, -260, 20, -260, 20, 260, -20, 260)
-color = Color(0.30, 0.22, 0.16, 1)
 
 [node name="Table" type="StaticBody2D" parent="."]
 position = Vector2(320, 720)
@@ -194,50 +133,17 @@ position = Vector2(320, 720)
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Table"]
 shape = SubResource("Shape_table")
 
-[node name="Visual" type="Polygon2D" parent="Table"]
-polygon = PackedVector2Array(-100, -10, 100, -10, 100, 10, -100, 10)
-color = Color(0.48, 0.34, 0.22, 1)
-
-[node name="LegLeft" type="Polygon2D" parent="Table"]
-polygon = PackedVector2Array(-88, 10, -72, 10, -64, 94, -80, 94)
-color = Color(0.42, 0.30, 0.20, 1)
-
-[node name="LegRight" type="Polygon2D" parent="Table"]
-polygon = PackedVector2Array(72, 10, 88, 10, 80, 94, 64, 94)
-color = Color(0.42, 0.30, 0.20, 1)
-
-[node name="BedBase" type="Polygon2D" parent="."]
-position = Vector2(835, 762)
-polygon = PackedVector2Array(-90, -18, 90, -18, 90, 18, -90, 18)
-color = Color(0.46, 0.33, 0.24, 1)
-
-[node name="BedBlanket" type="Polygon2D" parent="."]
-position = Vector2(835, 748)
-polygon = PackedVector2Array(-78, -22, 78, -22, 78, 12, -78, 12)
-color = Color(0.28, 0.36, 0.52, 1)
-
-[node name="DoorFrameLeft" type="Polygon2D" parent="."]
-position = Vector2(1040, 726)
-polygon = PackedVector2Array(-10, -86, 10, -86, 10, 86, -10, 86)
-color = Color(0.42, 0.30, 0.20, 1)
-
-[node name="DoorFrameRight" type="Polygon2D" parent="."]
-position = Vector2(1154, 726)
-polygon = PackedVector2Array(-10, -86, 10, -86, 10, 86, -10, 86)
-color = Color(0.42, 0.30, 0.20, 1)
-
-[node name="DoorFrameTop" type="Polygon2D" parent="."]
-position = Vector2(1097, 640)
-polygon = PackedVector2Array(-67, -10, 67, -10, 67, 10, -67, 10)
-color = Color(0.42, 0.30, 0.20, 1)
+one_way_collision = true
 
 [node name="DoorPortal" parent="." instance=ExtResource("4")]
 position = Vector2(1096, 788)
 target_scene = "res://scenes/maps/TestMap.tscn"
+chapter_entry = true
 spawn_point_name = "FromCabin"
 
 [node name="PaperNote" parent="." instance=ExtResource("6")]
-position = Vector2(318, 688)
+position = Vector2(318, 693)
+interaction_radius = 104.0
 entry_id = "mentor_departure_warning"
 entry_title = "逆风留言"
 log_source = "山脚小屋"
@@ -259,7 +165,7 @@ rope_rail = true
 position = Vector2(891,564)
 
 [node name="KnotSketch" parent="." instance=ExtResource("6")]
-position = Vector2(784,538)
+position = Vector2(784,547)
 interaction_radius = 90.0
 entry_id = "rescue_knot_sketch"
 entry_title = "两种绳结"
