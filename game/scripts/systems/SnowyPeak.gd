@@ -5,7 +5,6 @@ extends "res://scripts/systems/BaseMap.gd"
 
 const _MAP_VISUAL_HELPER := preload("res://scripts/systems/MapVisualHelper.gd")
 const _WIND_COLUMN_SCENE := preload("res://scenes/systems/WindColumn.tscn")
-const _GENERATED_PEAK_BACKGROUND_PATH := "res://assets/generated/backgrounds/snow_mountain_parallax_dawn.png"
 const _SUMMIT_SURFACE_TEXTURE := "res://assets/generated/terrain/summit_dawn_surface.png"
 const _SUMMIT_FOREGROUND_TEXTURE := "res://assets/generated/foregrounds/summit_crown_foreground.png"
 const _MAP_WIDTH := 8000.0
@@ -53,6 +52,7 @@ var _descent_status_label: Label = null
 @onready var _exit_portal_collision: CollisionShape2D = $PortalExit/CollisionShape2D
 
 func _ready() -> void:
+	migrate_removed_rest_respawn([Vector2(2500,548)],["SavePoint3"],62)
 	_upgrade_peak_readability()
 	super._ready()
 	_setup_peak_rooms()
@@ -156,7 +156,7 @@ func _add_peak_macro_world() -> void:
 		"SummitCrownForegroundSet",
 		_SUMMIT_FOREGROUND_TEXTURE,
 		[
-			{"position": Vector2(1160, 570), "scale": 0.34, "z_index": -2},
+			{"position": Vector2(1070, 760), "scale": 0.34, "z_index": -2},
 			{"position": Vector2(3500, 190), "scale": 0.46, "z_index": -2},
 			{"position": Vector2(6120, 580), "scale": 0.36, "flip_h": true, "z_index": -2},
 		],
@@ -164,7 +164,6 @@ func _add_peak_macro_world() -> void:
 		Rect2(0, 40, _MAP_WIDTH, 900),
 		Color(1.0, 0.86, 0.52, 0.42)
 	)
-	_add_generated_peak_background(world)
 
 	_MAP_VISUAL_HELPER.add_mountain_layer(
 		world,
@@ -269,23 +268,6 @@ func _add_peak_macro_world() -> void:
 		)
 	_MAP_VISUAL_HELPER.add_wind_streaks(world, "PeakJetstream", _MAP_WIDTH, 70.0, 960.0, 96, Vector2(190.0, -46.0), Color(0.86, 0.95, 1.0, 0.16), -2)
 
-func _add_generated_peak_background(parent: Node2D) -> void:
-	var texture := _load_png_texture(_GENERATED_PEAK_BACKGROUND_PATH)
-	if texture == null:
-		return
-	var sprite := Sprite2D.new()
-	sprite.name = "GeneratedDawnMassifImage"
-	sprite.texture = texture
-	sprite.centered = true
-	sprite.position = Vector2(_MAP_WIDTH * 0.5, 430.0)
-	sprite.scale = Vector2(4.35, 1.30)
-	sprite.modulate = Color(0.78, 0.90, 1.0, 0.42)
-	sprite.z_index = -30
-	parent.add_child(sprite)
-
-func _load_png_texture(path: String) -> Texture2D:
-	return load(path) as Texture2D
-
 func _add_peak_route_guides() -> void:
 	if has_node("PeakRouteGuides"):
 		return
@@ -294,21 +276,6 @@ func _add_peak_route_guides() -> void:
 	guides.z_index = -2
 	add_child(guides)
 
-	_MAP_VISUAL_HELPER.add_route_line(
-		guides,
-		"AscentRoute",
-		PackedVector2Array([
-			Vector2(160, 862),
-			Vector2(760, 720),
-			Vector2(1300, 862),
-			Vector2(1840, 742),
-			Vector2(2500, 520),
-			Vector2(3060, 260),
-			Vector2(3420, 300),
-		]),
-		Color(0.92, 0.98, 1.0, 0.42),
-		3.0
-	)
 	_MAP_VISUAL_HELPER.add_route_line(
 		guides,
 		"DescentRoute",
@@ -328,7 +295,7 @@ func _add_peak_route_guides() -> void:
 	)
 	for marker in [
 		["BaseCampMark", Vector2(300, 860), Color(0.92, 0.98, 1.0, 0.72)],
-		["RidgeShelterMark", Vector2(2500, 520), Color(0.92, 0.98, 1.0, 0.70)],
+		["RidgeShelterMark", Vector2(2500, 476), Color(0.92, 0.98, 1.0, 0.70)],
 		["SummitGateMark", Vector2(3060, 260), Color(1.0, 0.88, 0.36, 0.72)],
 		["KingArenaMark", Vector2(3420, 300), Color(1.0, 0.62, 0.32, 0.78)],
 		["CableAStationMark", Vector2(4620, 740), Color(0.82, 0.96, 1.0, 0.70)],
@@ -380,8 +347,8 @@ func _setup_peak_rooms() -> void:
 		{
 			"id": "crown_steps",
 			"name": "王冠阶",
-			"landmark": "裸露刀脊、断冠石阶与三段上升气流",
-			"challenge": "在交替风中完成最后一段纵向攀升",
+			"landmark": "迎风雪坡、铜月石拱与山脊气流",
+			"challenge": "沿月台或迎风雪坡抵达前庭",
 			"challenge_flag": "",
 			"rect": Rect2(1200, -160, 1200, 1280),
 			"camera": Rect2(800, -160, 2000, 1160),

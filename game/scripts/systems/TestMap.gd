@@ -157,7 +157,7 @@ func _build_entry_valley_extension() -> void:
 		terrain,
 		"UpperGorgeLedgeA",
 		PackedVector2Array([
-			Vector2(4330, 650),
+			Vector2(4350, 650),
 			Vector2(4400, 625),
 			Vector2(4480, 620),
 		]),

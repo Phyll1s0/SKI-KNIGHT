@@ -14,6 +14,7 @@
 [ext_resource type="PackedScene" path="res://scenes/enemies/AvalancheGiant.tscn" id="13"]
 [ext_resource type="PackedScene" path="res://scenes/systems/StoryStele.tscn" id="14"]
 [ext_resource type="PackedScene" path="res://scenes/systems/BreakableIcePlatform.tscn" id="15"]
+[ext_resource type="Script" path="res://scripts/systems/SnowCrossing.gd" id="ramp"]
 [ext_resource type="PackedScene" path="res://scenes/systems/PaperNote.tscn" id="16"]
 [ext_resource type="PackedScene" path="res://scenes/systems/HiddenCache.tscn" id="17"]
 [ext_resource type="PackedScene" path="res://scenes/systems/SupplyPoint.tscn" id="18"]
@@ -85,9 +86,6 @@ points = PackedVector2Array(0, 0, 180, 0, 180, -74, 122, -64)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_lamp_descent"]
 points = PackedVector2Array(0, 0, 245, 0, 120, -56, 0, -74)
-
-[sub_resource type="ConvexPolygonShape2D" id="Sh_sl_sr"]
-points = PackedVector2Array(0, 0, 360, 0, 360, -300)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_xr"]
 points = PackedVector2Array(0, 0, 360, 0, 360, -320)
@@ -218,11 +216,12 @@ shape = SubResource("Sh_lamp_descent")
 
 ; 下层入口斜道
 [node name="SlopeDeepEntry" type="StaticBody2D" parent="."]
-position = Vector2(900, 800)
-[node name="Col" type="CollisionShape2D" parent="SlopeDeepEntry"]
-shape = SubResource("Sh_sl_sr")
+script = ExtResource("ramp")
+position = Vector2(810, 709)
+profile = PackedVector2Array(0,0, 82,-47, 215,-164, 290,-219)
+rope_rail = true
+z_index = -1
 
-; 下层内部坡
 [node name="SlopeDeep1R" type="StaticBody2D" parent="."]
 position = Vector2(1600, 1080)
 [node name="Col" type="CollisionShape2D" parent="SlopeDeep1R"]
@@ -245,11 +244,6 @@ position = Vector2(700, 610)
 [node name="Col" type="CollisionShape2D" parent="MidBridgeA"]
 shape = SubResource("Sh_plat_md")
 one_way_collision = true
-
-[node name="MidBridgeB" type="StaticBody2D" parent="."]
-position = Vector2(1000, 640)
-[node name="Col" type="CollisionShape2D" parent="MidBridgeB"]
-shape = SubResource("Sh_plat_sm")
 
 [node name="MidPlatA" type="StaticBody2D" parent="."]
 position = Vector2(1350, 660)
@@ -313,7 +307,7 @@ break_delay = 0.65
 respawn_delay = 2.8
 
 [node name="CrackedDeepBridgeC" parent="." instance=ExtResource("15")]
-position = Vector2(2520, 1040)
+position = Vector2(2520, 915)
 break_delay = 0.65
 respawn_delay = 2.8
 
@@ -323,25 +317,6 @@ entry_id = "third_lock_chain_truth"
 entry_title = "锁链真相碑"
 log_source = "白夜核心前庭"
 message_text = "锁链不是拖住巨人的。巨人，是压住锁链的人。"
-
-; ─ 上层钟乳石廊道跳台（到达需要从中层连续跳高）──────────────
-[node name="UpperStepA" type="StaticBody2D" parent="."]
-position = Vector2(1100, 600)
-[node name="Col" type="CollisionShape2D" parent="UpperStepA"]
-shape = SubResource("Sh_stalac")
-
-[node name="UpperStepB" type="StaticBody2D" parent="."]
-position = Vector2(1250, 560)
-[node name="Col" type="CollisionShape2D" parent="UpperStepB"]
-shape = SubResource("Sh_stalac")
-
-[node name="UpperStepC" type="StaticBody2D" parent="."]
-position = Vector2(1420, 520)
-[node name="Col" type="CollisionShape2D" parent="UpperStepC"]
-shape = SubResource("Sh_stalac")
-
-; 上层廊道（EquipmentPickup藏于此）
-; FloorUpper 已定义 x=1100~2100
 
 [node name="UpperExitA" type="StaticBody2D" parent="."]
 position = Vector2(2140, 520)

@@ -33,7 +33,7 @@ const ROUTES := {
 		"object":"试铃簿", "mark":"井下听铃口"},
 	"SnowyPeak": {
 		"id":"crown", "hall":"避雪巡更线", "loft":"末席瞭望台", "plate":"summit",
-		"west":Vector2(1370,790), "east":Vector2(2378,630), "rooms":["crown_steps","crown_steps"],
+		"west":Vector2(1370,790), "east":Vector2(2330,550.5), "rooms":["crown_steps","crown_steps"],
 		"width":2360, "floor":[682,701,642,558,514,569,609], "access":"return_ramp", "upper":320,
 		"landmark":"朝村庄而非王座开着的瞭望窗", "title":"换班的空格",
 		"letter":"前几页，每一班都是同一个名字。最后一页，王自己把格子画宽了。师父在旁边写：先留两个位置；总会有人来接。",

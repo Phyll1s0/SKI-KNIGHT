@@ -91,6 +91,9 @@ points = PackedVector2Array(0, 0, 340, 0, 0, -260)
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_sr"]
 points = PackedVector2Array(0, 0, 360, 0, 360, -320)
 
+[sub_resource type="ConvexPolygonShape2D" id="Sh_trench_apron"]
+points = PackedVector2Array(0, 0, 300, 0, 300, -180, 250, -163, 170, -120)
+
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_sl"]
 points = PackedVector2Array(0, 0, 240, 0, 0, -320)
 
@@ -246,9 +249,9 @@ position = Vector2(1840, 860)
 shape = SubResource("Sh_sl_sr")
 
 [node name="SlopeTrenchExit" type="StaticBody2D" parent="."]
-position = Vector2(2780, 1040)
+position = Vector2(2500, 1040)
 [node name="Col" type="CollisionShape2D" parent="SlopeTrenchExit"]
-shape = SubResource("Sh_sl_mr")
+shape = SubResource("Sh_trench_apron")
 
 ; Zone4: 极陡终坡
 [node name="SlopeFinalR" type="StaticBody2D" parent="."]

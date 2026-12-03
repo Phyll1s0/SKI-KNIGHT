@@ -1,0 +1,129 @@
+extends "res://tests/SkiTraversalAudit.gd"
+
+const WELLS := preload("res://scripts/systems/MountainWell.gd")
+var well: Node2D
+var p: CharacterBody2D
+var chapter: String
+
+func _ready() -> void:
+	_run.call_deferred()
+
+func _run() -> void:
+	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
+		push_error("MountainWellAudit needs an isolated profile")
+		get_tree().quit(2)
+		return
+	for region: String in WELLS.ROUTES:
+		chapter = region
+		var m = load("res://scenes/maps/"+region+".tscn").instantiate()
+		m.area_title = ""
+		get_tree().root.add_child(m)
+		get_tree().current_scene = m
+		well = m.get_node("MountainWell")
+		p = m._player
+		await _route(m)
+		if region=="SnowyPeak":
+			await _ski_approach(m)
+		get_tree().current_scene = self
+		m.free()
+		await _frames(5)
+	for issue in failures:
+		push_error(issue)
+	if failures.is_empty(): print("MOUNTAIN_WELL_AUDIT_OK")
+	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _cross(door_name: String, destination: String) -> bool:
+	var door = well.get_node(door_name)
+	if InteractionFocus.focused != door:
+		failures.append(chapter+" cannot focus "+door_name+" from "+str(well.to_local(p.position))+" expected "+str(door.position))
+		return false
+	_expect(door.prompt_label.text.is_empty(),chapter+" has no caption at "+door_name)
+	_press_interact()
+	_expect(p.is_traversing_depth(),chapter+" moves into the wall")
+	Input.action_press("brake")
+	await _frames(48)
+	Input.action_release("brake")
+	var landed: bool = p.is_on_floor() and GameManager.current_room_id==destination and not p.is_traversing_depth()
+	_expect(landed,chapter+" "+door_name+" to "+destination+" got "+GameManager.current_room_id+" at "+str(p.position))
+	return landed
+
+func _move(x: float) -> void:
+	await _ski(p,well.position.x+x)
+
+func _route(m: Node2D) -> void:
+	var ports: Array = well.route.ports
+	var prefix := "rescue_"+String(well.route.key)+"_"
+	var trail = well.get_node("Trail0")
+	p.travel_rescue_passage(trail.global_position+Vector2(-40,-38))
+	await _ski(p,trail.global_position.x)
+	_expect(GameManager.current_room_id==ports[0][1],chapter+" entrance belongs to the lower trail")
+	if not await _cross("Trail0",prefix+"0"): return
+	var hp := GameManager.player_hp
+	match chapter:
+		"BlizzardHighlands":
+			await _move(1440)
+			_expect(p.position.y-well.position.y<710,"wind reaches the vane gallery: "+str(well.to_local(p.position)))
+			await _move(403)
+			await _hop_toward("move_right",29)
+		"IceCave":
+			await _move(445)
+			Input.action_press("brake")
+			for i in 630:
+				await get_tree().physics_frame
+				if p.position.y-well.position.y<705: break
+			Input.action_release("brake")
+			await _move(965)
+			_expect(GameManager.current_room_id==prefix+"1","the glacier hoist reaches the waterfall")
+			if not await _cross("Well1","inspection_walk"): return
+			if not await _cross("Trail1",prefix+"1"): return
+			await _move(1490)
+			await _hop_toward("move_left",27)
+		"SnowyPeak":
+			await _move(1035)
+			await _hop_toward("move_right",27)
+			await _move(1530)
+			await _hop_toward("move_left",26)
+			await _move(478)
+			_expect(GameManager.current_room_id==prefix+"1","the returning balcony reaches the west window: "+str(well.to_local(p.position)))
+			await _hop_toward("move_right",28)
+			await _move(980)
+			_expect(p.position.y-well.position.y<410,"the last jump reaches the moon ledge")
+			await _hop_toward("move_right",37)
+	await _move(ports[-1][3].x)
+	_expect(GameManager.player_hp==hp,chapter+" calm interior traversal is safe")
+	_expect(GameManager.current_room_id==prefix+"2",chapter+" upper route is separately discovered")
+	if not await _cross("Well2",ports[-1][1]): return
+	if chapter=="SnowyPeak":
+		_expect(not m._final_boss_fight_active and p.position.x<2400,"the moon route stays before the arena")
+	if chapter=="IceCave":
+		_expect(not m._dark_ambush_active,"the balcony does not trigger the sealed ambush underneath")
+	var upper = well.get_node("Trail2")
+	if chapter!="BlizzardHighlands":
+		var end_x: float = well.route.runout[-1].x
+		await _ski(p,end_x-35)
+		_expect(p.is_on_floor() and absf(p.position.x-end_x+35)<24 and p.position.y<well.route.runout[-1].y,chapter+" upper lip is skiable")
+		await _ski(p,upper.global_position.x)
+	if not await _cross("Trail2",prefix+"2"): return
+	if chapter=="SnowyPeak":
+		hp = GameManager.player_hp
+		await _move(1051)
+		_expect(GameManager.current_room_id==prefix+"1" and p.is_on_floor() and GameManager.player_hp==hp,"a missed moon arch drops onto the westbound ledge")
+	# Check the lower mouth in reverse without depending on a particular descent.
+	p.travel_rescue_passage(well.get_node("Well0").global_position+Vector2.UP*38)
+	await _move(ports[0][3].x)
+	await _cross("Well0",ports[0][1])
+
+func _ski_approach(m: Node2D) -> void:
+	# Isolate the geometry from combat, leaving the wind and collision active.
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if m.is_ancestor_of(enemy): enemy.process_mode = Node.PROCESS_MODE_DISABLED
+	await _ski(p,638)
+	_expect(p.position.x<665 and p.is_on_floor(),"moon doorway connects downhill to the station")
+	await _ski(p,910)
+	_expect(InteractionFocus.focused==well.get_node("Trail0"),"the moon gate is on the main slope, not a jump pad")
+	await _ski(p,1370)
+	_expect(InteractionFocus.focused==m.get_node("RescuePassage/TrailMouth"),"ground trail feeds directly into the old rescue door")
+	await _ski(p,2500)
+	_expect(m.get_node("SavePoint3").has_nearby_player() and p.is_on_floor(),"uninterrupted ascent to the final rest: "+str(p.position))
+	await _ski(p,2810)
+	_expect(p.is_on_floor() and absf(p.position.x-2810)<24 and p.position.y<310,"summit snow meets the arena floor: "+str(p.position))

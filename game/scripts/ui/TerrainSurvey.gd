@@ -61,6 +61,25 @@ func _depth_at(poly: PackedVector2Array, edge: int, t: float) -> float:
 			nearest = minf(nearest,distance)
 	return 0.0 if is_inf(nearest) else nearest
 
+func nearest_floor(hint: Vector2, max_distance := INF) -> float:
+	var height := hint.y
+	for run: Array in runs.get(room_at(hint),[]):
+		var a: Vector2 = run[0]
+		var b: Vector2 = run[1]
+		if run[2] or hint.x < minf(a.x,b.x) or hint.x > maxf(a.x,b.x):
+			continue
+		var y := remap(hint.x,a.x,b.x,a.y,b.y)
+		if absf(y-hint.y) < max_distance:
+			max_distance = absf(y-hint.y)
+			height = y
+	return height
+
+func threshold(at: Vector2, half_width: float) -> Vector2:
+	# A nearby overhang or the floor below a ledge must not pull a door off its shelf.
+	var reach := half_width*0.5
+	return Vector2(nearest_floor(at-Vector2.RIGHT*half_width,reach)-at.y,
+		nearest_floor(at+Vector2.RIGHT*half_width,reach)-at.y)
+
 func room_at(at: Vector2) -> String:
 	for room in rooms:
 		if room.rect.has_point(at):

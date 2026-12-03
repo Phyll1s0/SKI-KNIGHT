@@ -21,11 +21,11 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	position = Vector2(clampf(design.west.x-280.0,0,maxf(0,map.camera_limit_right-width)),TOP)
 	var west: Vector2 = design.west
 	var east: Vector2 = design.east
+	var survey := SURVEY.new()
 	if map.is_inside_tree():
-		var survey := SURVEY.new()
 		survey.collect(map,[])
-		west.y = _closest_surface(survey.runs.get("",[]),west)
-		east.y = _closest_surface(survey.runs.get("",[]),east)
+		west.y = survey.nearest_floor(west)
+		east.y = survey.nearest_floor(east)
 	for i in design.floor.size():
 		floor_line.append(Vector2(width*i/(design.floor.size()-1), design.floor[i]))
 	var shell := floor_line.duplicate()
@@ -94,6 +94,8 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	var inner_e := Vector2(width-120,_surface(width-120))
 	var ext_w := _mouth("TrailMouth",west-position,design.mark,map)
 	var ext_e := _mouth("Shutter",east-position,"旧道侧闩",map,latch)
+	ext_w.sill = survey.threshold(west,56)
+	ext_e.sill = survey.threshold(east,56)
 	var in_w := _mouth("WayBack",inner_w,"回到来路",map)
 	var in_e := _mouth("InsideLatch",inner_e,"回到主路",map,latch,true)
 	ext_w.other = in_w
@@ -135,20 +137,6 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 func _paired(exit: Dictionary, other_end: Vector2) -> Dictionary:
 	exit["passage_peer"] = other_end
 	return exit
-
-func _closest_surface(runs: Array, hint: Vector2) -> float:
-	var best := INF
-	var height := hint.y
-	for run: Array in runs:
-		var a: Vector2 = run[0]
-		var b: Vector2 = run[1]
-		if run[2] or hint.x < minf(a.x,b.x) or hint.x > maxf(a.x,b.x):
-			continue
-		var y := remap(hint.x,a.x,b.x,a.y,b.y)
-		if absf(y-hint.y) < best:
-			best = absf(y-hint.y)
-			height = y
-	return height
 
 func _surface(x: float) -> float:
 	for i in range(1,floor_line.size()):

@@ -18,7 +18,7 @@ profile = PackedVector2Array(0,0, 72,-16, 150,-60, 260,-72, 424,-122, 600,-158, 
 [node name="EastFlume" type="StaticBody2D" parent="."]
 position = Vector2(1630, 582)
 script = ExtResource("deck")
-profile = PackedVector2Array(0,0, 90,-8, 270,-25, 444,-27, 565,0, 720,4, 850,-12, 1010,-8, 1190,-24, 1260,0, 1370,49, 1500,126, 1570,176, 1614,200)
+profile = PackedVector2Array(0,0, 90,-8, 270,-25, 444,-27, 565,0, 720,4, 850,-12, 1010,-8, 1190,-24, 1260,0, 1370,49, 1500,126, 1570,176, 1614,196)
 
 [node name="CatchBed" type="StaticBody2D" parent="."]
 position = Vector2(1170, 684)

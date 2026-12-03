@@ -9,6 +9,7 @@ var into_wall := false
 var depth_marks := 1
 var passage_verb := "穿过"
 var stone := Color("#728d96")
+var sill := Vector2.ZERO
 
 func _ready() -> void:
 	add_to_group("room_shortcut")
@@ -57,8 +58,8 @@ func _refresh() -> void:
 
 func _draw() -> void:
 	if not into_wall: return
-	var rim := PackedVector2Array([Vector2(-58,1),Vector2(-54,-55),Vector2(-39,-94),Vector2(-13,-105),
-		Vector2(24,-102),Vector2(50,-70),Vector2(56,-36),Vector2(56,1)])
+	var rim := PackedVector2Array([Vector2(-58,1+sill.x),Vector2(-54,-55),Vector2(-39,-94),Vector2(-13,-105),
+		Vector2(24,-102),Vector2(50,-70),Vector2(56,-36),Vector2(56,1+sill.y)])
 	var back := Vector2(8,-38)
 	draw_colored_polygon(rim,stone.darkened(0.63))
 	var outer := rim
@@ -76,4 +77,5 @@ func _draw() -> void:
 		var n := Vector2(3+i*8,-102)
 		draw_line(n,n+Vector2(-3,10),Color("#e9b978"),2.5,true)
 	for x in [-43,-22,22,43]:
-		draw_line(Vector2(x,1),back.lerp(Vector2(x,1),0.38),stone.darkened(0.42),1.6,true)
+		var foot := Vector2(x,1+lerpf(sill.x,sill.y,(x+56.0)/112.0))
+		draw_line(foot,back.lerp(foot,0.38),stone.darkened(0.42),1.6,true)
