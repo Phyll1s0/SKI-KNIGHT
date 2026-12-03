@@ -135,12 +135,27 @@ func _test_player_timeline_and_skin() -> void:
 		return
 	add_child(player)
 	player.set_physics_process(false)
-	_expect(player.sprite.hframes == 12, "player uses the twelve-frame timeline")
+	_expect(player.sprite.scale.is_equal_approx(Vector2(0.4, 0.4)) and
+			player.get_node("CollisionShape2D").shape.size == Vector2(28,48), "rider art is smaller without shrinking the physics body")
+	_expect(player.sprite.hframes * player.sprite.vframes == 24, "rider has 24 registered artwork frames")
 	_expect(player.anim != null, "player has an AnimationPlayer")
 	for animation_name in ["idle", "run", "ski", "brake", "jump", "attack", "hurt", "dead"]:
 		_expect(player.anim.has_animation(animation_name), "player AnimationPlayer contains %s" % animation_name)
 	var default_path: String = String(player.sprite.texture.resource_path)
 	_check_painted_floor(player,0)
+	var attack: Animation = player.anim.get_animation("attack")
+	_expect(attack.track_get_key_count(0)==8, "eight sword keys share the gameplay clock")
+	var seen := {}
+	for i in 19:
+		player._attack_visual_timer = maxf(0.0,player._ATTACK_POSE_DURATION-i/60.0)
+		player._play_anim("attack")
+		seen[player.sprite.frame] = true
+	_expect(seen.size()==8, "each sword drawing is visible at 60 Hz")
+	var skis = player.sprite.get_node("TwinSkis")
+	for frame in 24:
+		var fore: Vector2 = skis._mount(frame,true)
+		var aft: Vector2 = skis._mount(frame,false)
+		_expect(fore.distance_to(aft)>19.0,"separate ski bindings at frame "+str(frame))
 	player.take_damage(1)
 	_expect(player._flinch_timer > 0.0 and player._flinch_timer < player._invincible_timer, "regaining a riding pose does not end damage protection")
 	GameManager.set_story_flag("heroine_blonde_skin_unlocked", true)
@@ -168,7 +183,7 @@ func _test_boss_timelines() -> void:
 
 
 func _test_common_pose_registration() -> void:
-	for entry in [["SnowmanSoldier", 6], ["IceTurret", 5], ["IceCat", 5]]:
+	for entry in [["SnowmanSoldier",4],["IceTurret",4],["IceCat",5]]:
 		var enemy: Node = load("res://scenes/enemies/%s.tscn" % entry[0]).instantiate()
 		add_child(enemy)
 		var sprite: Sprite2D = enemy.get_node("Sprite2D")
@@ -182,11 +197,12 @@ func _check_painted_floor(enemy: Node, frame: int) -> void:
 	var col: CollisionShape2D = enemy.get_node("CollisionShape2D")
 	var image := Image.load_from_file(ProjectSettings.globalize_path(sprite.texture.resource_path))
 	var width := roundi(float(image.get_width()) / sprite.hframes)
+	var height := image.get_height()/sprite.vframes
 	var painted_sole := -1
-	for y in range(image.get_height() - 1, -1, -1):
-		for x in range(width / 3, width * 2 / 3):
-			if image.get_pixel(frame * width + x, y).a > 0.5:
-				painted_sole = y + 1
+	for y in range(height-1,-1,-1):
+		for x in range(width/3,width*2/3):
+			if image.get_pixel((frame%sprite.hframes)*width+x,(frame/sprite.hframes)*height+y).a>0.5:
+				painted_sole = y+1
 				break
 		if painted_sole >= 0:
 			break
@@ -256,6 +272,9 @@ func _test_map_visual_runtime() -> void:
 		add_child(map)
 		var particle := map.get_node_or_null(String(definition.get("particle", ""))) as CPUParticles2D
 		var panel := map.get_node_or_null(String(definition.get("panel", ""))) as Sprite2D
+		var section := map.get_node_or_null("ExposedMountainside") as MeshInstance2D
+		_expect(section != null and section.mesh != null and section.mesh.get_surface_count() == 1,
+				"%s has a continuous painted snow-and-bedrock face" % path.get_file())
 		_expect(particle != null and particle.texture != null and particle.amount >= 20, "%s creates its distinct particle field" % path.get_file())
 		_expect(panel != null and panel.texture != null and panel.modulate.a > 0.10, "%s creates its hand-painted terrain panel" % path.get_file())
 		for route_root in map.find_children("*Route", "Node2D", true, false):

@@ -218,6 +218,9 @@ static func add_missing_collision_visuals(root: Node, palette: Dictionary = {}) 
 		var body := node as StaticBody2D
 		if body == null or _has_polygon_visual(body):
 			continue
+		# The ability gate already paints a physical fence; its blocker is not a slope.
+		if body.name == &"Blocker" and body.get_parent().is_in_group("ability_gate"):
+			continue
 		for child in body.get_children():
 			var collision := child as CollisionShape2D
 			if collision == null or collision.shape == null:

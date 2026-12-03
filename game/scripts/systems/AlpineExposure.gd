@@ -1,0 +1,153 @@
+extends RefCounted
+
+const SURVEY := preload("res://scripts/systems/MapVisualHelper.gd")
+const TREELINE := preload("res://assets/generated/foregrounds/alpine_treeline.webp")
+const FACES := [preload("res://assets/generated/terrain/exposure_timber.webp"),
+	preload("res://assets/generated/terrain/exposure_firn.webp"),
+	preload("res://assets/generated/terrain/exposure_storm.webp"),
+	preload("res://assets/generated/terrain/exposure_alpenglow.webp")]
+const REGIONS := ["TestMap", "GlacierMaze", "BlizzardHighlands", "SnowyPeak", "IceCave"]
+const BEDS := [
+	["GroundLeft", "Mountain/PackedDrift", "PassRunout", "EntryValleyTerrain/CedarValleyMass",
+	 "EntryValleyTerrain/BellShelterMass", "EntryValleyTerrain/GorgeRunout", "EntryValleyTerrain/PostRoadSnowBed"],
+	["GlacierMoraine", "EastCirque/BasinSnow"],
+	["FloorEntry", "SlopeEntryR", "SlopePreRidge", "FloorRidge1", "SlopeRidge1R", "SlopeRidge2L",
+	 "FloorRidge2", "SlopeTrenchEntry", "StormTrench", "SlopeTrenchExit", "FloorExit", "SlopeFinalR", "SlopeFinalL", "FloorFinal"],
+	["SummitSpine", "FloorBossArena", "SlopeDescentA", "ValleyFloorA", "SlopeDescentB", "ValleyFloorB", "SlopeFinal", "FloorExit"],
+	["FloorMidA", "FloorMidB", "FloorMidC", "FloorMidD", "FloorDeepA", "FloorDeepB"]]
+# x, grove illustration, height in world units. Leave junctions, landmarks and arenas open.
+const GROVES := [
+	[[535,0,135],[855,3,96],[3188,0,185],[3480,3,127],[3920,0,105],[5580,3,118],[7370,0,154]],
+	[[330,1,142],[1060,1,100],[2420,3,115]],
+	[[310,2,149],[1590,2,104],[2510,2,72],[3320,2,128]],
+	[[570,3,82],[1250,5,96],[2200,5,119],[5150,5,72]],
+	[[435,4,128],[1530,4,118],[2570,4,150]]]
+
+static func install(map: Node2D) -> void:
+	var zone := REGIONS.find(map.scene_file_path.get_file().get_basename())
+	if zone < 0: return
+	# Camera boundary colliders aren't rock faces. Leave their physics intact.
+	for name in ["WallLeft", "WallRight"]:
+		var boundary := map.get_node_or_null(NodePath(name))
+		if boundary != null:
+			for skin in boundary.get_children():
+				if skin is Polygon2D or String(skin.name).ends_with("SurfaceSnow"): skin.hide()
+	var shells: Array[PackedVector2Array] = []
+	for path: String in BEDS[zone]:
+		var body := map.get_node_or_null(NodePath(path)) as StaticBody2D
+		if body == null or body.collision_layer == 0 or not body.is_visible_in_tree(): continue
+		for child in body.get_children():
+			var polygon := PackedVector2Array()
+			if child is CollisionPolygon2D and not child.disabled:
+				polygon = child.polygon
+			elif child is CollisionShape2D and not child.disabled and child.shape != null:
+				polygon = SURVEY._shape_to_polygon(child.shape)
+			if polygon.size() < 3: continue
+			for i in polygon.size(): polygon[i] = map.to_local(child.to_global(polygon[i]))
+			_join(shells, polygon)
+			for skin in body.get_children():
+				if skin is Polygon2D or String(skin.name).ends_with("SurfaceSnow"):
+					skin.hide()
+	var rock := MeshInstance2D.new()
+	rock.name = "ExposedMountainside"
+	rock.z_index = -2
+	rock.texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
+	rock.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	rock.texture = FACES[1 if zone == 4 else zone]
+	if zone == 4: rock.self_modulate = Color("#7895af")
+	var verts := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	for outline in shells: _cut_section(outline, zone, verts, uvs)
+	if not verts.is_empty():
+		var buffers := []
+		buffers.resize(Mesh.ARRAY_MAX)
+		buffers[Mesh.ARRAY_VERTEX] = verts
+		buffers[Mesh.ARRAY_TEX_UV] = uvs
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, buffers)
+		rock.mesh = mesh
+	map.add_child(rock)
+	for spec: Array in GROVES[zone]:
+		var x := float(spec[0])
+		var y := INF
+		for shell in shells:
+			var edges := _crossings(shell, x)
+			if not edges.is_empty(): y = minf(y, _height(edges[0], x))
+		if is_inf(y): continue
+		var tree := Sprite2D.new()
+		tree.texture = TREELINE
+		tree.hframes = 3
+		tree.vframes = 2
+		tree.frame = spec[1]
+		tree.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		tree.offset.y = -205
+		tree.position = Vector2(x, y + float(spec[2]) * 0.095)
+		tree.scale = Vector2.ONE * float(spec[2]) / 410.0
+		tree.z_index = -7
+		tree.self_modulate = Color("#cbd3d8") if zone != 4 else Color("#789aa8")
+		map.add_child(tree)
+
+# Union only permanent beds. Bridges, secret rooms and the undersides of shelves
+# must keep daylight; an intersecting snow stripe must never survive inside a solid.
+static func _join(shells: Array[PackedVector2Array], polygon: PackedVector2Array) -> void:
+	var i := 0
+	while i < shells.size():
+		var merged := Geometry2D.merge_polygons(shells[i], polygon)
+		if merged.size() == 1:
+			polygon = merged[0]
+			shells.remove_at(i)
+			i = 0
+		else:
+			i += 1
+	shells.append(polygon)
+
+static func _height(edge: PackedVector2Array, x: float) -> float:
+	return remap(x, edge[0].x, edge[1].x, edge[0].y, edge[1].y)
+
+static func _crossings(poly: PackedVector2Array, x: float) -> Array[PackedVector2Array]:
+	var edges: Array[PackedVector2Array] = []
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		if x >= minf(a.x,b.x) and x < maxf(a.x,b.x):
+			edges.append(PackedVector2Array([a,b]))
+	edges.sort_custom(func(a, b): return _height(a,x) < _height(b,x))
+	return edges
+
+static func _cut_section(poly: PackedVector2Array, zone: int, verts: PackedVector2Array, uv: PackedVector2Array) -> void:
+	var xs: Array[float] = []
+	for p in poly:
+		if not xs.has(p.x): xs.append(p.x)
+	xs.sort()
+	for i in range(1,xs.size()):
+		var edges := _crossings(poly,(xs[i-1]+xs[i])*0.5)
+		var steps := ceili((xs[i]-xs[i-1])/75.0)
+		for k in range(0,edges.size()-1,2):
+			for j in steps:
+				var pair: Array[PackedVector2Array] = []
+				var coords: Array[PackedVector2Array] = []
+				for t in [float(j)/steps, float(j+1)/steps]:
+					var x := lerpf(xs[i-1],xs[i],t)
+					var y := _height(edges[k],x)
+					var bed := maxf(0,_height(edges[k+1],x)-y)
+					var powder := snow_depth(zone, x, y)
+					var column := PackedVector2Array()
+					var tex := PackedVector2Array()
+					for d: float in [0.0, minf(powder,bed), minf(powder+60,bed), minf(powder+185,bed), bed]:
+						column.append(Vector2(x,y+d))
+						var v := 0.105 * minf(1.0,d/powder) + 0.86*(1.0-exp(-maxf(0.0,d-powder)/245.0))
+						tex.append(Vector2(x/895.0+0.19,0.008+v))
+					pair.append(column)
+					coords.append(tex)
+				for band in 4:
+					for index: int in [0,4,1,1,4,5]:
+						var side := index >> 2
+						var row := band+(index & 1)
+						verts.append(pair[side][row])
+						uv.append(coords[side][row])
+
+static func snow_depth(zone: int, x: float, y: float) -> float:
+	# World coordinates keep both sides of a joint on the same snowpack horizon.
+	var base: float = [63.0, 75.0, 54.0, 58.0, 46.0][zone]
+	var shelter := smoothstep(620.0,920.0,y)
+	return base + 16.0*shelter + 9.0*cos(x/162.0) + 5.0*sin(x/83.0)

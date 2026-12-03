@@ -126,6 +126,8 @@ Keyboard bindings can be changed in settings. Gamepad input is also supported.
 - Runtime assets and Godot `.import` sidecar files belong with the project. Generated caches and exported builds are ignored through `.gitignore`.
 - Private design, balance, story, requirement, and progress documents stay local.
 
+From the repository root, run `python3 game/tools/verify_campaign.py` for a clean import and the full gameplay checks. Use `--suite flow` for saves, endings and interactions, or `--suite animation` for movement and combat. The runner uses Git-tracked project files and a fresh, disposable save for each check. Stage new runtime files before testing them.
+
 </details>
 
 ---

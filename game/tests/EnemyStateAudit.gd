@@ -121,13 +121,13 @@ func _test_snowman(player: MockPlayer):
 	_expect(snowman.sprite.frame == 0, "snowman windup begins from the locomotion anchor")
 	snowman._attack_action_timer = snowman.slash_windup * 0.1
 	snowman._do_attack_windup(0.0)
-	_expect(snowman.sprite.frame == 3, "snowman windup advances into the held sword pose")
+	_expect(snowman.sprite.frame == 2, "snowman windup holds its raised sabre")
 	snowman._attack_action_timer = snowman.slash_windup
 	snowman._do_attack_windup(snowman.slash_windup + 0.01)
 	_expect(snowman.state == states.ATTACK_ACTIVE and snowman.attack_area.monitoring, "snowman opens the active frame")
 	snowman._attack_action_timer = snowman.slash_active * 0.25
 	snowman._do_attack_active(0.0)
-	_expect(snowman.sprite.frame == 4, "snowman active phase reaches the slash follow-through frame")
+	_expect(snowman.sprite.frame == 3, "snowman shows the extended blade throughout contact")
 	snowman._try_apply_slash_hit()
 	snowman._try_apply_slash_hit()
 	_expect(player.hit_count == 1, "snowman slash can hit only once")

@@ -76,7 +76,7 @@ func _on_gamepad_pressed() -> void:
 func _on_menu_pressed() -> void:
 	SaveSystem.save()
 	close_menu()
-	get_tree().change_scene_to_file("res://scenes/ui/MainMenu.tscn")
+	SceneManager.go_to("res://scenes/ui/MainMenu.tscn")
 
 func _show_journal(open: bool) -> void:
 	$VBox.visible = not open

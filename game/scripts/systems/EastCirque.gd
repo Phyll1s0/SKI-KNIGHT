@@ -67,6 +67,7 @@ func _door(id: String, at: Vector2, opens: bool) -> Area2D:
 	door.name = id
 	door.position = at
 	door.unlock_flag = RETURN_FLAG
+	door.timber_hatch = true
 	door.opens_from_here = opens
 	door.caption = "通风廊的门闩在东山口。"
 	door.rider = get_parent().get_node("Player")
@@ -122,11 +123,6 @@ func append_rooms(map: Node, rooms: Array[Dictionary]) -> void:
 			"camera":Rect2(left,-180,right-left,1340),"exits":row[5]})
 
 func _landmarks(c: Node2D) -> void:
-	for entry in [[3510,710],[8140,653]]:
-		var foot := Vector2(entry[0],entry[1])
-		c.draw_colored_polygon(PackedVector2Array([foot+Vector2(-66,0),foot+Vector2(-59,-73),foot+Vector2(-33,-104),foot+Vector2(32,-107),foot+Vector2(60,-70),foot+Vector2(65,0)]),Color("#667a7d"))
-		c.draw_colored_polygon(PackedVector2Array([foot+Vector2(-34,0),foot+Vector2(-33,-56),foot+Vector2(-15,-77),foot+Vector2(16,-77),foot+Vector2(35,-57),foot+Vector2(35,0)]),Color("#354953"))
-		c.draw_polyline(PackedVector2Array([foot+Vector2(-64,-74),foot+Vector2(-32,-107),foot+Vector2(33,-110),foot+Vector2(62,-73)]),SNOW,8,true)
 	var base := Vector2(5380,985)
 	c.draw_colored_polygon(PackedVector2Array([base+Vector2(-127,0),base+Vector2(-80,-86),base+Vector2(38,-103),base+Vector2(128,0)]),Color("#975e4c"))
 	c.draw_colored_polygon(PackedVector2Array([base+Vector2(2,0),base+Vector2(38,-100),base+Vector2(98,0)]),Color("#684e47"))

@@ -14,7 +14,6 @@ extends Area2D
 @export var required_equipment_level_b: int = 1
 @export var equipment_locked_text: String = ""
 
-var _rider: Node2D
 var _default_label_text: String = ""
 
 func _ready() -> void:
@@ -30,15 +29,19 @@ func _ready() -> void:
 	if not GameManager.story_flag_changed.is_connected(_on_story_flag_changed):
 		GameManager.story_flag_changed.connect(_on_story_flag_changed)
 	refresh_requirement_display()
-	# 外圈脉冲动画
-	var tween := create_tween().set_loops()
-	tween.tween_property($PortalOuter, "modulate:a", 0.35, 0.9).set_trans(Tween.TRANS_SINE)
-	tween.tween_property($PortalOuter, "modulate:a", 1.0, 0.9).set_trans(Tween.TRANS_SINE)
+	$TrailProp.set_physics_process(false)
 
-func _process(_delta: float) -> void:
-	if not is_instance_valid(_rider):
-		_rider = get_parent().get_node_or_null("Player") as Node2D
-	$PortalLabel.visible = is_instance_valid(_rider) and _rider.global_position.distance_squared_to(global_position) < 140.0 * 140.0
+func _physics_process(_delta: float) -> void:
+	# Return mouths at the west boundary used to hang a jump above the track.
+	var at := global_position + Vector2(6 if name == &"PortalBack" else 0, 0)
+	var ray := PhysicsRayQueryParameters2D.create(at + Vector2.UP * 20, at + Vector2.DOWN * 180, 1)
+	var hit := get_world_2d().direct_space_state.intersect_ray(ray)
+	if not hit.is_empty() and hit.normal.y < -0.45:
+		global_position.y = hit.position.y + 2.0
+	set_physics_process(false)
+
+func blocked_hint() -> String:
+	return $PortalLabel.text if not _is_unlocked() else ""
 
 func _on_body_entered(body: Node) -> void:
 	if not body.is_in_group("player"):
@@ -61,6 +64,7 @@ func refresh_requirement_display() -> void:
 	var label := get_node_or_null("PortalLabel") as Label
 	if label == null:
 		return
+	$TrailProp.set_barred(not _is_unlocked())
 	if not _is_story_unlocked():
 		if not locked_text.strip_edges().is_empty():
 			label.text = locked_text

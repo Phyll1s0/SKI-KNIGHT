@@ -2,7 +2,7 @@ extends Area2D
 # SkillGate — 技能门控
 # 玩家接触时检查是否持有指定技能；未持有则显示提示并阻止通行（静态碰撞体）
 
-const SKILL_GATE_ICON_PATH := "res://assets/sprites/ui/skill_gate_icon.png"
+const WAYMARKS := preload("res://assets/generated/foregrounds/alpine_waymarks.webp")
 
 @export_enum("ICE_BLADE:0", "PARALLEL_SKIING:1", "BACK_FLIP:2", "CARVING:3") var required_skill: int = 1
 @export var hint_text: String = "需要特定技能才能通过"
@@ -25,11 +25,7 @@ func _ready() -> void:
 	add_to_group("ability_gate")
 	_ensure_hint_label()
 	_configure_collision_shapes()
-	var icon := _load_optional_texture(SKILL_GATE_ICON_PATH)
-	if sprite != null:
-		sprite.texture = icon
-		sprite.visible = icon != null
-	_ensure_fallback_visual()
+	_plant_barrier()
 	_ensure_approach_preview()
 	_apply_gate_state()
 	if hint != null:
@@ -65,18 +61,6 @@ func _configure_collision_shapes() -> void:
 		rectangle.size.y = gate_height
 		shape_node.shape = rectangle
 
-func _load_optional_texture(path: String) -> Texture2D:
-	if path.is_empty():
-		return null
-	if ResourceLoader.exists(path):
-		return load(path) as Texture2D
-	var absolute_path := ProjectSettings.globalize_path(path)
-	if not FileAccess.file_exists(absolute_path):
-		return null
-	var image := Image.load_from_file(absolute_path)
-	if image != null and not image.is_empty():
-		return ImageTexture.create_from_image(image)
-	return null
 
 func _process(delta: float) -> void:
 	if _hint_timer > 0.0:
@@ -100,83 +84,34 @@ func _apply_gate_state() -> void:
 	if gate_open and hint != null:
 		hint.visible = false
 
-func _ensure_fallback_visual() -> void:
-	if sprite != null and sprite.texture != null:
-		return
-	_gate_visual = Node2D.new()
-	_gate_visual.name = "AbilitySealVisual"
-	_gate_visual.z_index = 5
-	_gate_visual.scale.y = gate_height / 120.0
-	add_child(_gate_visual)
-	var colors := [
-		Color(0.48, 0.88, 1.0, 0.86),
-		Color(0.56, 0.82, 1.0, 0.86),
-		Color(0.76, 0.68, 1.0, 0.88),
-		Color(1.0, 0.76, 0.34, 0.90),
-	]
-	var seal_color: Color = colors[clampi(required_skill, 0, colors.size() - 1)]
-	var slab := Polygon2D.new()
-	slab.name = "SealSlab"
-	slab.polygon = PackedVector2Array([
-		Vector2(-19, -62), Vector2(14, -68), Vector2(21, -14),
-		Vector2(14, 65), Vector2(-18, 58), Vector2(-23, 8),
-	])
-	slab.color = Color(seal_color.r, seal_color.g, seal_color.b, 0.36)
-	_gate_visual.add_child(slab)
-	var rune := Line2D.new()
-	rune.name = "SkillRune"
-	rune.width = 5.0
-	rune.default_color = seal_color
-	rune.joint_mode = Line2D.LINE_JOINT_ROUND
-	rune.begin_cap_mode = Line2D.LINE_CAP_ROUND
-	rune.end_cap_mode = Line2D.LINE_CAP_ROUND
-	if required_skill == SkillManager.Skill.CARVING:
-		rune.points = PackedVector2Array([
-			Vector2(-10, -43), Vector2(11, -22), Vector2(-10, 0),
-			Vector2(11, 22), Vector2(-10, 43),
-		])
-	else:
-		rune.points = PackedVector2Array([
-			Vector2(0, -42), Vector2(0, 42), Vector2(-11, 25), Vector2(11, 8),
-		])
-	_gate_visual.add_child(rune)
+func _plant_barrier() -> void:
+	var fence := Sprite2D.new()
+	fence.name = "TimberSeal"
+	fence.texture = WAYMARKS
+	fence.hframes = 4
+	fence.vframes = 3
+	fence.frame = 7
+	fence.centered = false
+	fence.offset = Vector2(-160,-240)
+	fence.position.y = gate_height * 0.45
+	fence.scale = Vector2(0.29,gate_height * 0.005)
+	fence.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	fence.z_index = -1
+	add_child(fence)
+	_gate_visual = fence
 
 func _ensure_approach_preview() -> void:
-	if _approach_preview != null:
-		return
 	_approach_preview = Node2D.new()
 	_approach_preview.name = "LockedApproachPreview"
-	_approach_preview.z_index = 4
+	_approach_preview.position = Vector2(_get_configured_safe_side_sign() * safe_return_offset, gate_height * 0.30)
+	_approach_preview.z_index = -1
 	add_child(_approach_preview)
-	var side_sign := _get_configured_safe_side_sign()
-	var preview_line := Line2D.new()
-	preview_line.name = "PreviewLine"
-	preview_line.width = 3.0
-	preview_line.default_color = Color(0.72, 0.90, 1.0, 0.58)
-	preview_line.points = PackedVector2Array([
-		Vector2(side_sign * preview_distance, 42.0),
-		Vector2(side_sign * 34.0, 42.0),
-	])
-	_approach_preview.add_child(preview_line)
-	var stop_mark := Line2D.new()
-	stop_mark.name = "SafeStopMark"
-	stop_mark.width = 4.0
-	stop_mark.default_color = Color(1.0, 0.78, 0.34, 0.82)
-	stop_mark.points = PackedVector2Array([
-		Vector2(side_sign * safe_return_offset, 24.0),
-		Vector2(side_sign * safe_return_offset, 60.0),
-	])
-	_approach_preview.add_child(stop_mark)
-	var pedestal := Polygon2D.new()
-	pedestal.name = "PreviewPedestal"
-	pedestal.polygon = PackedVector2Array([
-		Vector2(side_sign * (preview_distance + 22.0), 54.0),
-		Vector2(side_sign * (preview_distance - 22.0), 54.0),
-		Vector2(side_sign * (preview_distance - 14.0), 66.0),
-		Vector2(side_sign * (preview_distance + 14.0), 66.0),
-	])
-	pedestal.color = Color(0.34, 0.58, 0.72, 0.52)
-	_approach_preview.add_child(pedestal)
+	_approach_preview.draw.connect(_draw_stop_peg)
+
+func _draw_stop_peg() -> void:
+	_approach_preview.draw_line(Vector2(0,3),Vector2(2,-17),Color("#57463e"),3.5,true)
+	_approach_preview.draw_colored_polygon(PackedVector2Array([Vector2(2,-17),Vector2(16,-14),
+			Vector2(13,-11),Vector2(17,-9),Vector2(2,-12)]),Color("#b05646"))
 
 func _on_body_entered(body: Node) -> void:
 	if not body.is_in_group("player"):

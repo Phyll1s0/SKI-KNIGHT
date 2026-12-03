@@ -155,7 +155,6 @@ func _mouth(id: String, at: Vector2, caption: String, map: Node2D, flag := "", o
 	door.into_wall = true
 	door.depth_marks = 2 if id in ["DeepMouth","LoftMouth","RearEntry","RearExit"] else 1
 	door.passage_verb = "深入" if id in ["DeepMouth","LoftMouth"] else ("出洞" if id in ["RearEntry","RearExit","WayBack","InsideLatch"] else "入洞")
-	door.stone = Color("#967b66") if design.plate=="depot" else Color("#728d96")
 	add_child(door)
 	return door
 

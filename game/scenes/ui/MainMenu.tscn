@@ -163,6 +163,28 @@ theme_override_font_sizes/font_size = 18
 theme_override_colors/font_color = Color(0.75, 0.88, 1.0, 0.8)
 text = "← 返回"
 
+[node name="Overwrite" type="VBoxContainer" parent="."]
+visible = false
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -180.0
+offset_right = 180.0
+offset_top = 354.0
+theme_override_constants/separation = 14
+
+[node name="Question" type="Label" parent="Overwrite"]
+text = "重新出发会替换当前存档。"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 23
+
+[node name="Keep" type="Button" parent="Overwrite"]
+text = "保留存档"
+custom_minimum_size = Vector2(280,52)
+
+[node name="Replace" type="Button" parent="Overwrite"]
+text = "替换并开始"
+custom_minimum_size = Vector2(280,52)
+
 [node name="KeybindSettings" parent="." instance=ExtResource("2")]
 
 [node name="GamepadSettings" parent="." instance=ExtResource("3")]

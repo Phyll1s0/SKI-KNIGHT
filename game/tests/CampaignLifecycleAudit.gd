@@ -1,0 +1,102 @@
+extends "res://tests/SkiTraversalAudit.gd"
+
+const MENU := "res://scenes/ui/MainMenu.tscn"
+const CABIN := "res://scenes/maps/IntroCabin.tscn"
+const PEAK := "res://scenes/maps/SnowyPeak.tscn"
+const VILLAGE := "res://scenes/maps/EndingVillage.tscn"
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_run.call_deferred()
+
+func _run() -> void:
+	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-") or SaveSystem.has_save():
+		push_error("An empty disposable QA profile is required")
+		get_tree().quit(2)
+		return
+	var menu = load(MENU).instantiate()
+	get_tree().root.add_child(menu)
+	get_tree().current_scene = menu
+	await _frames(70)
+	_expect(menu.start_btn.has_focus() and not menu.continue_btn.visible, "new player starts on New Game")
+	menu.start_btn.pressed.emit()
+	await _frames(400)
+	if not _at(CABIN): return
+	var cabin = get_tree().current_scene
+	GameManager.gold = 37
+	_expect(cabin.get_node("SavePointStart").rest_and_save(), "rest at actual cabin checkpoint")
+	var pause = cabin._get_pause_menu()
+	pause.open_menu()
+	pause._on_menu_pressed()
+	await _frames(90)
+	if not _at(MENU): return
+	menu = get_tree().current_scene
+	var saved := FileAccess.get_file_as_bytes(SaveSystem.SAVE_PATH)
+	_expect(menu.continue_btn.has_focus() and not saved.is_empty(), "saved game defaults to Continue")
+	menu.start_btn.pressed.emit()
+	_expect(menu.get_node("Overwrite/Keep").has_focus(), "overwrite defaults to Keep")
+	menu.get_node("Overwrite/Keep").pressed.emit()
+	_expect(saved == FileAccess.get_file_as_bytes(SaveSystem.SAVE_PATH), "cancel preserves save bytes")
+	menu.continue_btn.pressed.emit()
+	await _frames(90)
+	if not _at(CABIN): return
+	_expect(GameManager.gold == 37, "continued inventory matches saved run")
+	# Arena mechanics and chapter traversal are covered by their own audits.
+	for flag in ["boss1_defeated", "boss2_defeated", "boss3_defeated"]:
+		GameManager.set_story_flag(flag, true)
+	SceneManager.go_to(PEAK)
+	await _frames(120)
+	if not _at(PEAK): return
+	var peak = get_tree().current_scene
+	_expect(peak.get_node("PortalExit/TrailProp/TimberBarrier").visible, "the closed summit exit has a timber barricade")
+	peak._on_exit_portal_reached(peak.get_node("Player"))
+	_expect(not GameManager.has_story_flag("descent_homecoming_complete"), "summit exit locked before boss")
+	peak.get_node("SnowKingBoss").take_damage(99999)
+	await _frames(900)
+	_expect(not peak.get_node("PortalExit/TrailProp/TimberBarrier").visible, "the timber leaves the doorway on defeat")
+	_expect(GameManager.has_story_flag("final_boss_defeated") and not peak.get_node("HUD/VictoryOverlay").visible,
+			"defeating the boss opens the descent, not the victory screen")
+	peak.get_node("Player").travel_rescue_passage(peak.get_node("PortalExit").position)
+	await _frames(70)
+	var overlay = peak.get_node("HUD/VictoryOverlay")
+	_expect(overlay.visible and get_tree().paused and overlay.get_node("VBox/EpilogueBtn").has_focus(),
+			"crossing the actual finish opens victory with the epilogue selected")
+	_expect(GameManager.respawn_scene == VILLAGE and GameManager.has_story_flag("descent_homecoming_complete"),
+			"victory saves homecoming before the menu choice")
+	overlay.get_node("VBox/MenuBtn").pressed.emit()
+	await _frames(90)
+	if not _at(MENU): return
+	get_tree().current_scene.get_node("MainButtons/ContinueBtn").pressed.emit()
+	await _frames(650)
+	if not _at(VILLAGE): return
+	var village = get_tree().current_scene
+	village.get_node("Player").travel_rescue_passage(village.get_node("ReturnToPass").position)
+	await _frames(120)
+	if not _at("res://scenes/maps/TestMap.tscn"): return
+	pause = get_tree().current_scene._get_pause_menu()
+	pause.open_menu()
+	pause._on_menu_pressed()
+	await _frames(90)
+	if not _at(MENU): return
+	menu = get_tree().current_scene
+	menu.start_btn.pressed.emit()
+	menu.get_node("Overwrite/Replace").pressed.emit()
+	await _frames(400)
+	if not _at(CABIN): return
+	_expect(GameManager.gold == 0 and not GameManager.has_story_flag("final_boss_defeated"), "confirmed fresh game resets progress")
+	SoundManager._release_all_audio_for_shutdown()
+	await _frames(180)
+	for issue in failures:
+		push_error(issue)
+	if failures.is_empty(): print("CAMPAIGN_LIFECYCLE_AUDIT_OK")
+	get_tree().quit(int(not failures.is_empty()))
+
+func _at(path: String) -> bool:
+	var scene := get_tree().current_scene
+	if scene != null and scene.scene_file_path == path:
+		return true
+	push_error("Expected %s; reached %s" % [path, scene.scene_file_path if scene else "<none>"])
+	for issue in failures:
+		push_error(issue)
+	get_tree().quit(1)
+	return false

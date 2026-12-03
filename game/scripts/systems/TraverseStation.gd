@@ -8,7 +8,16 @@ var boss := ""
 var from_home := false
 var rider: CharacterBody2D
 
+const TrailProp := preload("res://scripts/systems/TrailProp.gd")
+var post: TrailProp
+
 func _ready() -> void:
+	post = TrailProp.new()
+	post.kind = TrailProp.Kind.SIGN
+	post.sign_kind = 1
+	post.flip_h = destination.ends_with("PackTraverse.tscn")
+	post.z_index = -1
+	add_child(post)
 	GameManager.story_flag_changed.connect(_changed)
 	KeybindManager.prompt_changed.connect(_refresh)
 	_refresh()
@@ -37,16 +46,4 @@ func _changed(flag: String, _on: bool) -> void:
 
 func _refresh() -> void:
 	prompt_label.text = "[%s] %s" % [KeybindManager.get_prompt_text("interact"),destination_name]
-	queue_redraw()
-
-func _draw() -> void:
-	var iron := Color("#465b60")
-	var brass := Color("#cca47a")
-	draw_line(Vector2(-20,0),Vector2(-18,-91),iron,8,true)
-	draw_line(Vector2(-36,-76),Vector2(22,-76),iron,6,true)
-	draw_colored_polygon(PackedVector2Array([Vector2(-29,-90),Vector2(11,-90),Vector2(24,-82),Vector2(11,-74),Vector2(-29,-74)]),brass)
-	draw_polyline(PackedVector2Array([Vector2(-20,-80),Vector2(-12,-87),Vector2(-6,-82),Vector2(0,-88),Vector2(6,-80)]),iron,2,true)
-	draw_line(Vector2(-17,-62),Vector2(17,-62),iron,3,true)
-	var tail := PackedVector2Array([Vector2(4,-62),Vector2(17,-62),Vector2(15,-33),Vector2(7,-39)]) if is_open() else PackedVector2Array([Vector2(4,-62),Vector2(30,-62),Vector2(24,-56),Vector2(4,-55)])
-	draw_colored_polygon(tail,Color("#bb6251") if is_open() else Color("#82949b"))
-	for h in [8,17,57]: draw_line(Vector2(-22,-h),Vector2(-15,-h),brass,2,true)
+	post.set_depleted(not is_open())

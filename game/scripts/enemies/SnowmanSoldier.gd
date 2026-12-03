@@ -3,7 +3,7 @@ extends CharacterBody2D
 const _HIT_EFFECT := preload("res://scenes/effects/HitEffect.tscn")
 const _STAGE_SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
 const _ATTACK_TELEGRAPH := preload("res://scripts/systems/BossAttackTelegraph.gd")
-const _GENERATED_SHEET_PATH := "res://assets/generated/animation/snowman_guard_poses.png"
+const _GENERATED_SHEET_PATH := "res://assets/generated/animation/pass_sentry.png"
 const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
 
@@ -62,12 +62,9 @@ var _telegraph: BossAttackTelegraph = null
 
 const _ANIM_SEQUENCES := {
 	"walk": [0, 1],
-	"attack": [2, 3, 4],
-	"hurt": [5],
-	"dead": [5],
+	"attack": [2,3], "hurt":[0], "dead":[2],
 }
 const _SWING := preload("res://assets/generated/animation/guard_weight_transfer.tres")
-var _sole_rest := Vector2.ZERO
 
 func _play_anim(anim_name: String, delta: float, frame_time: float = 0.14) -> void:
 	if sprite == null or not _ANIM_SEQUENCES.has(anim_name):
@@ -129,11 +126,10 @@ func _apply_generated_sprite_sheet() -> void:
 	if texture == null:
 		return
 	sprite.texture = texture
-	sprite.hframes = 6
+	sprite.hframes = 4
 	sprite.vframes = 1
 	sprite.scale = Vector2.ONE * 0.55
 	_ANIMATION_TIMELINE.align_soles(sprite, $CollisionShape2D, 140.0)
-	_sole_rest = sprite.position
 
 func _physics_process(delta: float) -> void:
 	if _is_dead:
@@ -190,10 +186,16 @@ func _update_weight_transfer(delta: float) -> void:
 		State.ATTACK_WINDUP: t = 0.48 * (1-clampf(_attack_action_timer/slash_windup,0,1))
 		State.ATTACK_ACTIVE: t = lerpf(0.48,0.72,1-clampf(_attack_action_timer/slash_active,0,1))
 		State.ATTACK_RECOVERY: t = lerpf(0.72,1.0,1-clampf(_attack_action_timer/slash_recovery,0,1))
-	var tilt := _facing_dir * _SWING.sample(t) * 0.105
-	sprite.rotation = lerp_angle(sprite.rotation,tilt,1.0-exp(-28.0*delta))
-	var boot := Vector2.DOWN * (sprite.get_rect().position.y+140.0)*sprite.scale.y
-	sprite.position = _sole_rest+boot-boot.rotated(sprite.rotation)
+	var tilt := _facing_dir * _SWING.sample(t) * 0.14
+	var load := 0.0
+	if state in [State.PATROL,State.CHASE]:
+		var step := clampf(_anim_timer/(0.18 if state==State.PATROL else 0.12),0,1)
+		load = 0.055*sin(PI*step)*minf(absf(velocity.x)/75.0,1.0)
+	elif state in [State.ATTACK_WINDUP,State.ATTACK_ACTIVE,State.ATTACK_RECOVERY]:
+		load = 0.09*sin(PI*t)
+	elif state == State.HURT:
+		tilt = -_facing_dir*0.14
+	_ANIMATION_TIMELINE.plant_pose(sprite,$CollisionShape2D,140,Vector2.ONE*0.55,tilt,load,delta)
 
 func _do_patrol(delta: float) -> void:
 	_play_anim("walk", delta, 0.18)
@@ -268,7 +270,7 @@ func _start_attack() -> void:
 		_telegraph.show_forward(_facing_dir, attack_range + 24.0, "", -18.0)
 
 func _do_attack_windup(delta: float) -> void:
-	_ANIMATION_TIMELINE.apply(sprite, [0, 2, 3], slash_windup - _attack_action_timer, slash_windup)
+	_ANIMATION_TIMELINE.apply(sprite, [0,1,2,2], slash_windup-_attack_action_timer, slash_windup)
 	_attack_action_timer -= delta
 	velocity.x = move_toward(velocity.x, 0.0, 900.0 * delta)
 	if _attack_action_timer <= 0.0:
@@ -276,11 +278,12 @@ func _do_attack_windup(delta: float) -> void:
 			_telegraph.hide_warning()
 		state = State.ATTACK_ACTIVE
 		_attack_action_timer = slash_active
+		sprite.frame = 3
 		attack_area.monitoring = true
 		_try_apply_slash_hit()
 
 func _do_attack_active(delta: float) -> void:
-	_ANIMATION_TIMELINE.apply(sprite, [3, 4], slash_active - _attack_action_timer, slash_active)
+	sprite.frame = 3
 	_attack_action_timer -= delta
 	velocity.x = _facing_dir * 52.0
 	_try_apply_slash_hit()
@@ -291,7 +294,7 @@ func _do_attack_active(delta: float) -> void:
 		_attack_timer = attack_cooldown
 
 func _do_attack_recovery(delta: float) -> void:
-	_ANIMATION_TIMELINE.apply(sprite, [4, 1, 0], slash_recovery - _attack_action_timer, slash_recovery)
+	_ANIMATION_TIMELINE.apply(sprite,[3,3,1,0],slash_recovery-_attack_action_timer,slash_recovery)
 	_attack_action_timer -= delta
 	if is_instance_valid(_player):
 		var recover_delta_x := _player.global_position.x - global_position.x

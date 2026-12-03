@@ -27,7 +27,9 @@ func _ready() -> void:
 	_set_menu_input_enabled(false)
 	_refresh_save_ui()
 	INK.heading(title_label, 108)
-	for group in [main_buttons, settings_menu]:
+	$Overwrite/Keep.pressed.connect(_cancel_new_game)
+	$Overwrite/Replace.pressed.connect(_confirm_new_game)
+	for group in [main_buttons, settings_menu, $Overwrite]:
 		for item in group.get_children():
 			if item is Button:
 				INK.style_button(item)
@@ -49,12 +51,38 @@ func _animate_entrance() -> void:
 func _on_continue_pressed() -> void:
 	if _menu_input_guard_active:
 		return
+	if SceneManager.is_transitioning() or not main_buttons.visible:
+		return
 	PlaytestTelemetry.discard_session()
-	SaveSystem.load_save()
+	if not SaveSystem.load_save():
+		subtitle.text = "存档未能读取，原文件已保留。"
 
 func _on_start_pressed() -> void:
-	if _menu_input_guard_active:
+	if _menu_input_guard_active or SceneManager.is_transitioning() or not main_buttons.visible:
 		return
+	if SaveSystem.has_save():
+		main_buttons.hide()
+		$Overwrite.show()
+		$Overwrite/Keep.grab_focus()
+		return
+	_start_fresh()
+
+func _cancel_new_game() -> void:
+	$Overwrite.hide()
+	main_buttons.show()
+	start_btn.grab_focus()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if $Overwrite.visible and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_cancel_new_game()
+
+func _confirm_new_game() -> void:
+	if $Overwrite.visible and not SceneManager.is_transitioning():
+		$Overwrite.hide()
+		_start_fresh()
+
+func _start_fresh() -> void:
 	SaveSystem.delete_save()
 	GameManager.player_max_hp          = GameManager.BASE_PLAYER_MAX_HP
 	GameManager.player_hp              = GameManager.BASE_PLAYER_MAX_HP

@@ -93,6 +93,7 @@ func _ready() -> void:
 	_setup_glacier_rooms()
 	_setup_noncombat_interaction()
 	_upgrade_map_readability()
+	preload("res://scripts/systems/AlpineExposure.gd").install(self)
 	_setup_route_choices()
 	_configure_boss1_flow()
 	if migrated_rest:
@@ -149,7 +150,7 @@ func _set_blizzard_portal_unlocked(is_unlocked: bool) -> void:
 	_portal_to_blizzard.set_deferred("monitorable", is_unlocked)
 	if is_instance_valid(_portal_collision):
 		_portal_collision.set_deferred("disabled", not is_unlocked)
-	_portal_to_blizzard.modulate = Color(1.0, 1.0, 1.0, 1.0) if is_unlocked else Color(0.5, 0.6, 0.85, 0.42)
+	_portal_to_blizzard.get_node("TrailProp").set_barred(not is_unlocked)
 	if is_instance_valid(_portal_label):
 		_portal_label.text = "► 前往暴风雪高地" if is_unlocked else "击败冰川雪豹后开启"
 

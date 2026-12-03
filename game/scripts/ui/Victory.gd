@@ -63,14 +63,15 @@ func _on_game_completed() -> void:
 	set_process(true)
 	queue_redraw()
 	get_tree().paused = true
+	$VBox/EpilogueBtn.grab_focus()
 
 func _on_main_menu_pressed() -> void:
 	get_tree().paused = false
-	get_tree().change_scene_to_file("res://scenes/ui/MainMenu.tscn")
+	SceneManager.go_to("res://scenes/ui/MainMenu.tscn")
 
 func _on_epilogue_pressed() -> void:
 	get_tree().paused = false
-	get_tree().change_scene_to_file("res://scenes/maps/EndingVillage.tscn")
+	SceneManager.go_to("res://scenes/maps/EndingVillage.tscn")
 
 func _apply_final_copy() -> void:
 	var title := get_node_or_null("VBox/Title") as Label

@@ -2,7 +2,7 @@ extends StaticBody2D
 
 const _HIT_EFFECT := preload("res://scenes/effects/HitEffect.tscn")
 const _STAGE_SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
-const _GENERATED_SHEET_PATH := "res://assets/generated/animation/ice_turret_poses.png"
+const _GENERATED_SHEET_PATH := "res://assets/generated/animation/pass_mortar.png"
 const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
 
@@ -21,10 +21,10 @@ const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeli
 @export var gold_max: int = 2
 @export var iceball_scene: PackedScene = preload("res://scenes/enemies/IceBall.tscn")
 
-const FRAME_IDLE   := 1
+const FRAME_IDLE := 0
 const FRAME_CHARGE := 2
-const FRAME_FIRE   := 3
-const FRAME_DEAD   := 4
+const FRAME_FIRE := 3
+const FRAME_DEAD := 3
 const _TERRAIN_MASK := 1
 
 const CHARGE_DURATION := 0.65
@@ -43,7 +43,6 @@ var _state_timer: float = 0.0
 var _locked_aim_direction := Vector2.RIGHT
 var _base_sprite_scale: Vector2 = Vector2.ONE
 var _aim_line: Line2D = null
-var _visual_timer := 0.0
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var body_collision: CollisionShape2D = $CollisionShape2D
@@ -76,7 +75,7 @@ func _apply_generated_sprite_sheet() -> void:
 	if texture == null:
 		return
 	sprite.texture = texture
-	sprite.hframes = 5
+	sprite.hframes = 4
 	sprite.vframes = 1
 	sprite.scale = Vector2.ONE * 0.50
 	_ANIMATION_TIMELINE.align_soles(sprite, $CollisionShape2D, 140.0)
@@ -84,7 +83,6 @@ func _apply_generated_sprite_sheet() -> void:
 func _process(delta: float) -> void:
 	if _is_dead:
 		return
-	_visual_timer += delta
 
 	# 保底玩家检测
 	if not is_instance_valid(_player):
@@ -132,23 +130,31 @@ func _process(delta: float) -> void:
 			if _state_timer <= 0.0:
 					_fire_timer = maxf(fire_interval - RECOVERY_DURATION, 0.30)
 					_set_idle()
-	_update_attack_visual()
+	_update_attack_visual(delta)
 
-func _update_attack_visual() -> void:
+func _update_attack_visual(delta: float = 0.0) -> void:
 	if sprite == null or _is_dead:
 		return
+	var load := 0.0
+	var lean := 0.0
 	match state:
 		State.IDLE:
-			_ANIMATION_TIMELINE.apply(sprite, [0, 1], _visual_timer, 0.90, true)
+			sprite.frame = FRAME_IDLE
 		State.CHARGE_TRACK:
-			var track_duration := CHARGE_DURATION - AIM_LOCK_DURATION
-			_ANIMATION_TIMELINE.apply(sprite, [1, 2], track_duration - _state_timer, track_duration)
+			var t := 1.0 - _state_timer/(CHARGE_DURATION-AIM_LOCK_DURATION)
+			sprite.frame = 1
+			load = -0.055*t
 		State.CHARGE_LOCKED:
 			sprite.frame = FRAME_CHARGE
+			load = -0.055
 		State.FIRE_ACTIVE:
-			_ANIMATION_TIMELINE.apply(sprite, [2, 3], FIRE_DURATION - _state_timer, FIRE_DURATION)
+			sprite.frame = FRAME_FIRE
+			var kick := sin(PI*clampf(1.0-_state_timer/FIRE_DURATION,0.0,1.0))
+			load = 0.14*kick
+			lean = (-0.14 if not sprite.flip_h else 0.14)*kick
 		State.RECOVERY:
-			_ANIMATION_TIMELINE.apply(sprite, [3, 1, 0], RECOVERY_DURATION - _state_timer, RECOVERY_DURATION)
+			_ANIMATION_TIMELINE.apply(sprite,[3,1,0,0],RECOVERY_DURATION-_state_timer,RECOVERY_DURATION)
+	_ANIMATION_TIMELINE.plant_pose(sprite,body_collision,140,_base_sprite_scale,lean,load,delta)
 
 func _start_charge() -> void:
 	if not _has_clear_shot():
@@ -160,7 +166,7 @@ func _start_charge() -> void:
 	_update_aim_line(_get_aim_direction(), Color(0.48, 0.86, 1.0, 0.66))
 	if sprite:
 		sprite.frame = FRAME_CHARGE
-		sprite.modulate = Color(1.8, 1.0, 0.2, 1.0)
+		sprite.modulate = Color.WHITE
 		sprite.scale = _base_sprite_scale
 
 func _do_fire() -> void:
@@ -171,7 +177,7 @@ func _do_fire() -> void:
 	_state_timer = FIRE_DURATION
 	if sprite:
 		sprite.frame = FRAME_FIRE
-		sprite.modulate = Color(2.0, 0.3, 0.3, 1.0)
+		sprite.modulate = Color.WHITE
 		sprite.scale = _base_sprite_scale
 	var ball = iceball_scene.instantiate()
 	get_parent().add_child(ball)

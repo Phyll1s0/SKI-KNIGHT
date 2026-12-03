@@ -57,6 +57,7 @@ func _ready() -> void:
 	super._ready()
 	_setup_peak_rooms()
 	_setup_noncombat_interaction()
+	preload("res://scripts/systems/AlpineExposure.gd").install(self)
 	_ensure_final_boss_arena_layout()
 	_ensure_descent_route_options()
 	_ensure_descent_status_ui()
@@ -537,6 +538,9 @@ func _on_exit_portal_reached(body: Node) -> void:
 	if not GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG):
 		return
 	_victory_cg_triggered = true
+	GameManager.set_story_flag("descent_homecoming_complete", true)
+	GameManager.respawn_scene = "res://scenes/maps/EndingVillage.tscn"
+	GameManager.respawn_position = Vector2.ZERO
 	SaveSystem.save()
 	GameManager.complete_game()
 
@@ -550,9 +554,6 @@ func _set_post_boss_savepoints_enabled(is_enabled: bool) -> void:
 		var shape := savepoint.get_node_or_null("CollisionShape2D") as CollisionShape2D
 		if shape != null:
 			shape.set_deferred("disabled", not is_enabled)
-		var label := savepoint.get_node_or_null("SavedLabel") as Label
-		if label != null and not is_enabled:
-			label.visible = false
 
 func _ensure_final_boss_arena_layout() -> void:
 	if has_node(_FINAL_ARENA_LAYOUT_NAME):
@@ -817,7 +818,7 @@ func _set_exit_portal_unlocked(is_unlocked: bool) -> void:
 	_exit_portal.set_deferred("monitorable", is_unlocked)
 	if is_instance_valid(_exit_portal_collision):
 		_exit_portal_collision.set_deferred("disabled", not is_unlocked)
-	_exit_portal.modulate = Color(1.0, 1.0, 1.0, 1.0) if is_unlocked else Color(0.55, 0.62, 0.86, 0.42)
+	_exit_portal.get_node("TrailProp").set_barred(not is_unlocked)
 	if is_instance_valid(_exit_portal_label):
 		_exit_portal_label.text = "► 抵达山脚" if is_unlocked else "击败雪山之王后开启"
 	if is_unlocked and _exit_portal.has_method("refresh_requirement_display"):

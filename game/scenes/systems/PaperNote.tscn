@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" path="res://scripts/systems/PaperNote.gd" id="1"]
 
+[ext_resource type="Script" path="res://scripts/systems/TrailProp.gd" id="2"]
+
 [sub_resource type="RectangleShape2D" id="Shape_note_trigger"]
 size = Vector2(160, 112)
 
@@ -21,26 +23,10 @@ corner_radius_bottom_left = 10
 script = ExtResource("1")
 collision_layer = 0
 collision_mask = 2
-z_index = 12
+z_index = -1
 
-[node name="PaperShadow" type="Polygon2D" parent="."]
-position = Vector2(4, 4)
-polygon = PackedVector2Array(-23, -14, 15, -16, 25, -4, 21, 15, -18, 17, -25, 3)
-color = Color(0.12, 0.08, 0.04, 0.28)
-
-[node name="PaperVisual" type="Polygon2D" parent="."]
-polygon = PackedVector2Array(-23, -14, 15, -16, 25, -4, 21, 15, -18, 17, -25, 3)
-color = Color(0.97, 0.94, 0.86, 1)
-
-[node name="WaxSeal" type="Polygon2D" parent="."]
-position = Vector2(8, -1)
-polygon = PackedVector2Array(-6, -6, 4, -7, 8, -1, 5, 6, -4, 7, -8, 1)
-color = Color(0.66, 0.20, 0.15, 0.94)
-
-[node name="FoldLine" type="Line2D" parent="."]
-width = 1.6
-default_color = Color(0.72, 0.64, 0.46, 0.9)
-points = PackedVector2Array(-13, -8, 8, -10, 13, 7, -9, 10)
+[node name="TrailProp" type="Sprite2D" parent="."]
+script = ExtResource("2")
 
 [node name="PromptLabel" type="Label" parent="."]
 position = Vector2(-58, -48)

@@ -1,7 +1,8 @@
 [gd_scene format=3 uid="uid://player_scene"]
 
 [ext_resource type="Script" path="res://scripts/player/Player.gd" id="1"]
-[ext_resource type="Texture2D" uid="uid://dhupj47ql6w4x" path="res://assets/sprites/player/player_sheet.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/generated/animation/alpine_rider.png" id="2"]
+[ext_resource type="Script" path="res://scripts/player/TwinSkis.gd" id="skis"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
 size = Vector2(28, 48)
@@ -16,10 +17,14 @@ floor_stop_on_slope = false
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 position = Vector2(0, -4)
-scale = Vector2(0.43, 0.43)
+scale = Vector2(0.40, 0.40)
 texture = ExtResource("2")
-hframes = 7
+hframes = 12
+vframes = 2
 texture_filter = 5
+
+[node name="TwinSkis" type="Node2D" parent="Sprite2D"]
+script = ExtResource("skis")
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
 

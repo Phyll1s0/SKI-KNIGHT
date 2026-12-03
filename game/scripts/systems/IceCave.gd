@@ -85,6 +85,7 @@ func _ready() -> void:
 	super._ready()
 	_setup_cave_rooms()
 	_setup_noncombat_interaction()
+	preload("res://scripts/systems/AlpineExposure.gd").install(self)
 	_ensure_dark_ambush_layout()
 	_configure_dark_ambush()
 	_configure_boss3_flow()
@@ -1045,7 +1046,7 @@ func _set_peak_portal_unlocked(is_unlocked: bool) -> void:
 	_portal_to_peak.set_deferred("monitorable", is_unlocked)
 	if is_instance_valid(_portal_collision):
 		_portal_collision.set_deferred("disabled", not is_unlocked)
-	_portal_to_peak.modulate = Color(1.0, 1.0, 1.0, 1.0) if is_unlocked else Color(0.55, 0.62, 0.86, 0.42)
+	_portal_to_peak.get_node("TrailProp").set_barred(not is_unlocked)
 	if is_instance_valid(_portal_label):
 		_portal_label.text = "► 前往雪山顶峰" if is_unlocked else "击败雪崩巨人后开启"
 

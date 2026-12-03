@@ -5,9 +5,7 @@ func _ready() -> void:
 	$HUD/MarginContainer.hide()
 	$Player/Camera2D.limit_top = 294
 	$DoorPortal.hide()
-	$SavePointStart/SaveBeacon.hide()
-	$PaperNote/NoteBeacon.hide()
-	$KnotSketch/NoteBeacon.hide()
+	$SavePointStart/TrailProp.hide()
 	$MapLoft.z_index = -2
 	$LoftStep.z_index = -2
 	var scenery := Node2D.new()

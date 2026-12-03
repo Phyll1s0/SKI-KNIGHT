@@ -13,7 +13,6 @@ const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHe
 
 var _player_nearby: bool = false
 var _showing_quote: bool = false
-var _beacon_time: float = 0.0
 var _resolved_entry_id: String = ""
 
 func _ready() -> void:
@@ -25,14 +24,11 @@ func _ready() -> void:
 	prompt_label.size = Vector2(260.0, 32.0)
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_INTERACTION_VISUALS.expand_collision_shape(self, interaction_radius, Vector2(220.0, 172.0))
-	_INTERACTION_VISUALS.ensure_beacon(self, "SteleBeacon", Color(0.72, 0.92, 1.0, 0.82), 38.0, -144.0, 18)
 	KeybindManager.prompt_changed.connect(_refresh_prompt)
 	_refresh_prompt()
 	_refresh_player_presence.call_deferred()
 
-func _process(delta: float) -> void:
-	_beacon_time += delta
-	_INTERACTION_VISUALS.animate_beacon(self, "SteleBeacon", _beacon_time)
+func _process(_delta: float) -> void:
 	_refresh_player_presence()
 
 func can_focus() -> bool:

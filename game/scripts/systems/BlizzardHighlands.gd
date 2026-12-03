@@ -56,6 +56,7 @@ func _ready() -> void:
 	_setup_highland_rooms()
 	_setup_noncombat_interaction()
 	_ensure_wind_status_ui()
+	preload("res://scripts/systems/AlpineExposure.gd").install(self)
 	_ensure_boss2_arena_layout()
 	_configure_boss2_flow()
 	wind_direction = -1.0
@@ -513,7 +514,7 @@ func _set_ice_cave_portal_unlocked(is_unlocked: bool) -> void:
 	_portal_to_ice_cave.set_deferred("monitorable", is_unlocked)
 	if is_instance_valid(_portal_to_ice_cave_collision):
 		_portal_to_ice_cave_collision.set_deferred("disabled", not is_unlocked)
-	_portal_to_ice_cave.modulate = Color(1.0, 1.0, 1.0, 1.0) if is_unlocked else Color(0.55, 0.62, 0.86, 0.42)
+	_portal_to_ice_cave.get_node("TrailProp").set_barred(not is_unlocked)
 	if is_instance_valid(_portal_to_ice_cave_label):
 		_portal_to_ice_cave_label.text = "► 前往地下冰窟" if is_unlocked else "击败冻结守卫后开启"
 	if is_unlocked and _portal_to_ice_cave.has_method("refresh_requirement_display"):

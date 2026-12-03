@@ -271,7 +271,9 @@ func _check_note_focus(map) -> void:
 	for i in range(8):
 		await get_tree().physics_frame
 	_check(stone.can_focus() and note.can_focus(), "fixture is within both real interaction ranges")
-	_check(note.prompt_label.visible and not stone.prompt_label.visible, "only the nearest prompt is drawn")
+	_check(not note.prompt_label.visible and not stone.prompt_label.visible and
+		InteractionFocus.caption.visible and InteractionFocus.caption.text == note.prompt_label.text,
+		"only the focused letter appears in the bottom caption, never over terrain")
 	_tap_interact()
 	await get_tree().process_frame
 	_check(note.has_open_panel() and get_tree().paused and not stone._showing_quote, "one press opens just the letter")

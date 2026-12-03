@@ -31,7 +31,8 @@ func _ready() -> void:
 	_is_complete = GameManager.has_story_flag(_resolved_id)
 	_INTERACTION_VISUALS.expand_collision_shape(self, interaction_radius, Vector2(170.0, 120.0))
 	_build_visual()
-	_INTERACTION_VISUALS.ensure_beacon(self, "InteractionBeacon", Color(0.64, 0.92, 1.0, 0.82), 30.0, -76.0, 16)
+	if visual_style != 0:
+		_INTERACTION_VISUALS.ensure_beacon(self, "InteractionBeacon", Color(0.64, 0.92, 1.0, 0.82), 30.0, -76.0, 16)
 	if not body_entered.is_connected(_on_body_entered):
 		body_entered.connect(_on_body_entered)
 	if not body_exited.is_connected(_on_body_exited):
@@ -119,11 +120,12 @@ func _build_visual() -> void:
 
 
 func _build_route_marker() -> void:
-	_add_line("Post", PackedVector2Array([Vector2(0, 22), Vector2(0, -62)]), Color(0.38, 0.29, 0.22), 7.0)
-	var sign_board := _add_polygon("DirectionBoard", PackedVector2Array([
-		Vector2(-8, -54), Vector2(42, -54), Vector2(55, -42), Vector2(42, -30), Vector2(-8, -30),
-	]), Color(0.64, 0.78, 0.82))
-	_active_piece = sign_board
+	var board := preload("res://scripts/systems/TrailProp.gd").new()
+	board.kind = board.Kind.SIGN
+	board.sign_kind = 0
+	_visual_root.z_index = -1
+	_visual_root.add_child(board)
+	_active_piece = board
 
 
 func _build_beacon() -> void:

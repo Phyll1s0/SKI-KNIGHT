@@ -204,10 +204,17 @@ response_flag = "hidden_cache_trail_complete"
 response_dialogue = "我照你带回来的旧地图找到了三条秘密路！\n等我长大，我也要带着补给上山，不去找王冠，只去把路灯点亮。"
 accent_color = Color(0.76, 1.0, 0.78, 1.0)
 
+[node name="ReturnToPass" parent="." instance=ExtResource("5")]
+position = Vector2(18,650)
+target_scene = "res://scenes/maps/TestMap.tscn"
+spawn_point_name = "FromCabin"
+required_story_flag = "final_boss_defeated"
+unlocked_text = "回山巡路"
+
 [node name="PortalToMenu" parent="." instance=ExtResource("5")]
 position = Vector2(1180, 650)
 target_scene = "res://scenes/ui/MainMenu.tscn"
 spawn_point_name = "DefaultSpawn"
 
-[node name="PortalLabel" parent="PortalToMenu" index="2"]
+[node name="PortalLabel" parent="PortalToMenu" index="1"]
 text = "► 回到主菜单"

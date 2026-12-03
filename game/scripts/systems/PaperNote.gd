@@ -8,7 +8,7 @@ const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHe
 @export var log_source: String = ""
 @export var signature_text: String = "—— 师父"
 @export var prompt_action_text: String = "阅读纸条"
-@export var interaction_radius: float = 150.0
+@export var interaction_radius: float = 108.0
 
 @onready var dim: ColorRect = $NoteCanvas/Dim
 @onready var note_panel: PanelContainer = $NoteCanvas/NotePanel
@@ -20,7 +20,6 @@ const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHe
 var _player_nearby: bool = false
 var _open: bool = false
 var _did_pause_tree: bool = false
-var _beacon_time: float = 0.0
 var _resolved_entry_id: String = ""
 
 func _ready() -> void:
@@ -39,7 +38,6 @@ func _ready() -> void:
 	dim.visible = false
 	note_panel.visible = false
 	_INTERACTION_VISUALS.expand_collision_shape(self, interaction_radius, Vector2(200.0, 130.0))
-	_INTERACTION_VISUALS.ensure_beacon(self, "NoteBeacon", Color(0.98, 0.88, 0.48, 0.92), 30.0, -50.0, 18)
 	_apply_note_font_overrides()
 	body_label.text = note_text
 	title_label.text = entry_title
@@ -48,9 +46,7 @@ func _ready() -> void:
 	_refresh_input_hints()
 	_refresh_player_presence.call_deferred()
 
-func _process(delta: float) -> void:
-	_beacon_time += delta
-	_INTERACTION_VISUALS.animate_beacon(self, "NoteBeacon", _beacon_time)
+func _process(_delta: float) -> void:
 	_refresh_player_presence()
 
 func can_focus() -> bool:
@@ -132,7 +128,7 @@ func _resolve_log_source() -> String:
 func _on_body_entered(body: Node) -> void:
 	if not body.is_in_group("player"):
 		return
-	_set_player_nearby(true)
+	_refresh_player_presence()
 
 func _on_body_exited(body: Node) -> void:
 	if not body.is_in_group("player"):

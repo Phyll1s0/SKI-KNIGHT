@@ -11,9 +11,7 @@ signal rested
 @export var pacing_id: String = ""
 @export var quiet_arrival := false
 
-@onready var saved_label: Label = $SavedLabel
-
-var _beacon_time: float = 0.0
+var _saved_feedback := 0.0
 var _player_nearby: CharacterBody2D = null
 var _rest_menu: RestMenu = null
 
@@ -21,7 +19,6 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("savepoint")
 	_INTERACTION_VISUALS.expand_collision_shape(self, 88.0, Vector2(150, 110))
-	_INTERACTION_VISUALS.ensure_beacon(self, "SaveBeacon", Color(1.0, 0.86, 0.28, 0.82), 34.0, -42.0, 18)
 	_rest_menu = _REST_MENU_SCENE.instantiate() as RestMenu
 	add_child(_rest_menu)
 	_rest_menu.configure(self)
@@ -33,8 +30,9 @@ func _ready() -> void:
 	_activate_existing_player.call_deferred()
 
 func _process(delta: float) -> void:
-	_beacon_time += delta
-	_INTERACTION_VISUALS.animate_beacon(self, "SaveBeacon", _beacon_time)
+	if _saved_feedback > 0.0:
+		_saved_feedback = maxf(0.0, _saved_feedback - delta)
+		if is_zero_approx(_saved_feedback): _refresh_prompt()
 
 func can_focus() -> bool:
 	return not quiet_arrival and _player_nearby != null and _rest_menu != null and not _rest_menu.is_open()
@@ -114,11 +112,10 @@ func _update_respawn_for_body(body: Node) -> void:
 func _show_saved_feedback() -> void:
 	if quiet_arrival:
 		return
-	saved_label.visible = true
-	var timer: SceneTreeTimer = get_tree().create_timer(2.0)
-	timer.timeout.connect(func(): saved_label.visible = false)
+	_saved_feedback = 1.2
+	_refresh_prompt()
 
 func _refresh_prompt() -> void:
 	if prompt_label == null:
 		return
-	prompt_label.text = "[%s] 休息" % KeybindManager.get_prompt_text("interact")
+	prompt_label.text = ("已记录 · " if _saved_feedback > 0 else "") + "[%s] 休息" % KeybindManager.get_prompt_text("interact")

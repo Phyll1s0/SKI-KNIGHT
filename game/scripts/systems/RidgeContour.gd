@@ -72,7 +72,8 @@ func _draw() -> void:
 		var widen := smoothstep(0, 0.16, minf(x/end, 1-x/end))
 		var wave := sin(x*0.033 + position.x)*0.14 + sin(x*0.079)*0.06
 		bottom.append(Vector2(x,y+4+thickness*widen*(0.82+wave)))
-		snow.append(Vector2(x,y+2+widen*(6+4*sin(x*0.041))))
+		var packed := minf((bottom[-1].y-y)*0.80, 8.0+widen*(24.0+5.0*cos((x+global_position.x)/73.0)))
+		snow.append(Vector2(x,y+packed))
 	# Only exposed rock caps need a second face; never squeeze a whole mural into a lip.
 	if valley_floor.is_empty():
 		var frame := Rect2(global_position - Vector2(65,145),Vector2(maxf(520,end+80),290))

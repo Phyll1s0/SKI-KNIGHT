@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" path="res://scripts/systems/SavePoint.gd" id="1"]
 
+[ext_resource type="Script" path="res://scripts/systems/TrailProp.gd" id="2"]
+
 [sub_resource type="CircleShape2D" id="Shape_trigger"]
 radius = 30.0
 
@@ -13,14 +15,10 @@ collision_mask = 2
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("Shape_trigger")
 
-[node name="SavedLabel" type="Label" parent="."]
-position = Vector2(-62, -54)
-size = Vector2(124, 24)
-horizontal_alignment = 1
-text = "★ 复活点"
-theme_override_colors/font_color = Color(1.0, 0.9, 0.3, 1.0)
-theme_override_font_sizes/font_size = 12
-visible = false
+[node name="TrailProp" type="Sprite2D" parent="."]
+z_index = -1
+script = ExtResource("2")
+kind = 3
 
 [node name="PromptLabel" type="Label" parent="."]
 position = Vector2(-90, -82)

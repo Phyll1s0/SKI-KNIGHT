@@ -39,11 +39,6 @@ var _dawn: Sprite2D
 func _ready() -> void:
 	$GroundLeft/Visual.polygon = $GroundLeft/Shape.polygon
 	$PassRunout/Visual.polygon = $PassRunout/Shape.polygon
-	var apron := Node2D.new()
-	apron.z_index = -1
-	apron.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	apron.draw.connect(_draw_cabin_drift.bind(apron))
-	$GroundLeft.add_child(apron)
 	$GorgeRecoveryGust/ColumnVisual.hide()
 	for path: Line2D in [$GorgeRecoveryGust/RibbonA, $GorgeRecoveryGust/RibbonB]:
 		var curve := Curve2D.new()
@@ -52,18 +47,8 @@ func _ready() -> void:
 		path.points = curve.get_baked_points()
 		path.modulate.a = 0.58
 		path.antialiased = true
-	$SavePoint1/SaveBeacon.hide()
-	$SavePointBellShelter/SaveBeacon.hide()
-	var stone := $StorySteleIntro
-	for child in stone.get_children():
-		if child is Polygon2D or child is Line2D:
-			child.scale = Vector2(0.56, 0.63)
-			child.z_as_relative = false
-			child.z_index = -3
-	stone.get_node("SteleBeacon").hide()
-	stone.get_node("StoneBody").color = Color("#647487")
-	stone.get_node("StoneCap").color = Color("#dcecf2")
-	stone.get_node("PromptLabel").position.y = -120
+	$SavePoint1/TrailProp.hide()
+	$SavePointBellShelter/TrailProp.hide()
 	_correct_removed_savepoint2_respawn_if_needed()
 	_build_entry_valley_extension()
 	super._ready()
@@ -108,55 +93,7 @@ func get_rest_pacing_plan() -> Array[Dictionary]:
 func _upgrade_training_snow_texture() -> void:
 	_MAP_VISUAL_HELPER.add_snow_texture_to_collision_terrain(self, _TRAINING_SURFACE_TEXTURE, Vector2(0.90, 0.90), 0.075)
 	_MAP_VISUAL_HELPER.apply_terrain_snow_profiles(self, Color("#d9f2ff"), 0.32)
-	for node in find_children("Visual", "Polygon2D", true, false):
-		var skin := node as Polygon2D
-		if not skin.get_parent() is StaticBody2D or not skin.texture:
-			continue
-		if skin.get_parent().name not in [&"WestCap", &"EastCap"]:
-			skin.color = Color("#9abed8")
-		# All trail polygons here start with a west-to-east collision profile.
-		var edge := PackedVector2Array()
-		for point in skin.polygon:
-			if not edge.is_empty() and point.x <= edge[-1].x:
-				break
-			edge.append(point)
-		if edge.size() > 1:
-			skin.draw.connect(_draw_powder.bind(skin, edge))
-
-func _draw_cabin_drift(apron: Node2D) -> void:
-	# At the doorstep the rock is buried. Let it reappear gradually over the first roll.
-	var profile: PackedVector2Array = $GroundLeft/Shape.polygon
-	var snow: Texture2D = $Background/Dawn.texture
-	for i in range(1, profile.size() - 2):
-		var a := profile[i - 1]
-		var b := profile[i]
-		var points := PackedVector2Array([a, b, Vector2(b.x, 1160), Vector2(a.x, 1160)])
-		var uv := PackedVector2Array()
-		var colors := PackedColorArray()
-		for p in points:
-			var amount := 1.0 - smoothstep(270.0, 1030.0, p.x)
-			var depth := clampf((p.y - 660) / 500, 0, 1)
-			uv.append(Vector2((p.x + 140) / 1590, 0.903 + depth * 0.094))
-			colors.append(Color(1.11, 1.12, 1.10, amount * (1.0 - 0.56 * depth)))
-		apron.draw_polygon(points, colors, uv, snow)
-
-func _draw_powder(skin: Polygon2D, edge: PackedVector2Array) -> void:
-	# Share the depth at adjoining vertices instead of capping each segment separately.
-	var surface := PackedVector2Array([edge[0]])
-	for i in range(1, edge.size()):
-		var count := ceili(edge[i - 1].distance_to(edge[i]) / 12.0)
-		for j in range(1, count + 1):
-			surface.append(edge[i - 1].lerp(edge[i], float(j) / count))
-	for layer in [0, 1]:
-		var strip := surface.duplicate()
-		for i in range(surface.size() - 1, -1, -1):
-			var x := surface[i].x + skin.global_position.x
-			var depth := 14 + 3.8 * sin(x * 0.033) + 1.6 * sin(x * 0.093)
-			if layer == 0:
-				depth += 5 + 2 * cos(x * 0.052)
-			strip.append(surface[i] + Vector2.DOWN * depth)
-		skin.draw_colored_polygon(strip, Color("#adcfe4") if layer == 0 else Color("#e4f2fb"))
-	skin.draw_polyline(surface, Color("#fffdfa"), 3, true)
+	preload("res://scripts/systems/AlpineExposure.gd").install(self)
 
 func _build_entry_valley_extension() -> void:
 	if has_node("EntryValleyTerrain"):
@@ -273,14 +210,6 @@ func _add_entry_valley_landmarks() -> void:
 		],
 		0, Rect2(0, 120, _ENTRY_VALLEY_RIGHT, 820), Color(0.92, 0.98, 1.0, 0.48)
 	)
-	for pine in [
-		["CedarA", Vector2(3190, 734), 0.82],
-		["CedarB", Vector2(3430, 797), 1.08],
-		["CedarC", Vector2(3580, 759), 0.72],
-		["ShelterPine", Vector2(3980, 752), 0.90],
-		["PassPine", Vector2(5120, 745), 0.78],
-	]:
-		_add_snow_pine(world, String(pine[0]), pine[1], float(pine[2]))
 	world.draw.connect(_draw_trestles.bind(world))
 
 # A single skyline moves with the camera, including at the room clamps.
@@ -315,49 +244,6 @@ func _draw_brace(world: Node2D, top: Vector2, bottom: Vector2, direction: int) -
 	world.draw_line(top - Vector2(2, 0), bottom - Vector2(2, 0), Color("#887669"), 3, true)
 	world.draw_line(top + Vector2(0, 76), top + Vector2(44 * direction, 0), Color("#655c59"), 6, true)
 
-func _add_snow_pine(parent: Node2D, pine_name: String, position: Vector2, scale_factor: float) -> void:
-	var pine := Node2D.new()
-	pine.name = pine_name
-	pine.position = position
-	pine.scale = Vector2(scale_factor, scale_factor)
-	pine.z_index = -6
-	parent.add_child(pine)
-	var trunk := Polygon2D.new()
-	trunk.name = "Trunk"
-	trunk.polygon = PackedVector2Array([
-		Vector2(-8, 0), Vector2(9, 0), Vector2(6, -112), Vector2(-5, -108),
-	])
-	trunk.color = Color(0.19, 0.24, 0.27, 0.90)
-	pine.add_child(trunk)
-	for layer in [
-		[Vector2(0, -48), 62.0, 58.0],
-		[Vector2(-3, -86), 50.0, 54.0],
-		[Vector2(2, -122), 36.0, 48.0],
-	]:
-		var branch := Polygon2D.new()
-		branch.position = layer[0]
-		var half_width := float(layer[1])
-		var height := float(layer[2])
-		branch.polygon = PackedVector2Array([
-			Vector2(-half_width, 0),
-			Vector2(-half_width * 0.28, -height * 0.48),
-			Vector2(-8, -height),
-			Vector2(6, -height * 0.82),
-			Vector2(half_width * 0.34, -height * 0.42),
-			Vector2(half_width, 0),
-		])
-		branch.color = Color(0.10, 0.29, 0.32, 0.90)
-		pine.add_child(branch)
-		var snow := Line2D.new()
-		snow.points = PackedVector2Array([
-			Vector2(-half_width * 0.86, -2),
-			Vector2(-half_width * 0.20, -height * 0.44),
-			Vector2(-7, -height * 0.82),
-		])
-		snow.width = 5.0
-		snow.default_color = Color(0.88, 0.97, 1.0, 0.72)
-		snow.joint_mode = Line2D.LINE_JOINT_ROUND
-		branch.add_child(snow)
 
 func _correct_removed_savepoint2_respawn_if_needed() -> void:
 	if not GameManager.respawn_scene.is_empty() and GameManager.respawn_scene != scene_file_path:
