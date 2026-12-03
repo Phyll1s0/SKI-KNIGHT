@@ -446,7 +446,7 @@ func _add_route_guides() -> void:
 		lamp.position = at
 		lamp.z_index = 4
 		guides.add_child(lamp)
-	for entry in [[Vector2(426,880),0], [Vector2(2875,578),1], [Vector2(1180,270),2]]:
+	for entry in [[Vector2(2875,578),1], [Vector2(1180,270),2]]:
 		var sign := preload("res://scripts/systems/AlpineTrailSign.gd").new()
 		sign.position = entry[0]
 		sign.kind = entry[1]

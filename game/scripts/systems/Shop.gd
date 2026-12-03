@@ -4,7 +4,7 @@ extends "res://scripts/systems/InteractionTarget.gd"
 
 const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHelper.gd")
 
-@export var shop_name: String = "冰川迷宫·铁匠商人"
+@export var shop_name: String = "冰川营地·驮橇行商"
 @export_enum("MERCHANT:0", "WORKSHOP:1") var shop_role: int = 0
 @export var interaction_radius: float = 150.0
 
@@ -33,7 +33,6 @@ const ICE_PULSE_OATH_FLAG := "oath_ice_pulse_purchased"
 
 var _player_nearby: bool = false
 var _open: bool = false
-var _beacon_time: float = 0.0
 var _oath_row: HBoxContainer = null
 var _oath_status: Label = null
 var _oath_buy_button: Button = null
@@ -51,18 +50,20 @@ func _ready() -> void:
 	prompt_label.position = Vector2(-76.0, -94.0)
 	prompt_label.size = Vector2(152.0, 28.0)
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_label.text = "⚒  " + shop_name
+	title_label.text = shop_name
+	if shop_role == ROLE_MERCHANT:
+		shop_panel.offset_top = -118
+		shop_panel.offset_bottom = 118
+		for upgrade in [btn_suit, btn_board, btn_goggles]:
+			upgrade.get_parent().hide()
 	_INTERACTION_VISUALS.expand_collision_shape(self, interaction_radius)
-	_INTERACTION_VISUALS.ensure_beacon(self, "ShopBeacon", Color(1.0, 0.76, 0.22, 0.92), 42.0, -78.0, 18)
 	GameManager.gold_changed.connect(_refresh_ui)
 	KeybindManager.prompt_changed.connect(_refresh_input_hints)
 	_refresh_input_hints()
 	_ensure_oath_shop_row()
 	_refresh_player_presence.call_deferred()
 
-func _process(delta: float) -> void:
-	_beacon_time += delta
-	_INTERACTION_VISUALS.animate_beacon(self, "ShopBeacon", _beacon_time)
+func _process(_delta: float) -> void:
 	_refresh_player_presence()
 
 func can_focus() -> bool:
@@ -79,13 +80,14 @@ func _toggle_shop() -> void:
 	shop_panel.visible = _open
 	if _open:
 		_refresh_ui()
+		for button: Button in [btn_helmet, _oath_buy_button, btn_suit, btn_board, btn_goggles]:
+			if button != null and button.is_visible_in_tree() and not button.disabled:
+				button.grab_focus()
+				break
 
 func _refresh_input_hints() -> void:
-	prompt_label.text = "[%s] 购物" % KeybindManager.get_prompt_text("interact")
-	close_tip.text = "[ %s ] 开/关   [ %s ] 关闭" % [
-		KeybindManager.get_prompt_text("interact"),
-		KeybindManager.get_prompt_text("ui_cancel")
-	]
+	prompt_label.text = "[%s] %s" % [KeybindManager.get_prompt_text("interact"), "交易" if shop_role == ROLE_MERCHANT else "整备"]
+	close_tip.text = "[%s] 离开" % KeybindManager.get_prompt_text("ui_cancel")
 
 # _dummy 用于兼容 gold_changed(amount: int) 信号签名
 func _refresh_ui(_dummy: int = 0) -> void:
@@ -105,12 +107,6 @@ func _refresh_ui(_dummy: int = 0) -> void:
 		btn_helmet.disabled = false
 
 	if shop_role == ROLE_MERCHANT:
-		lbl_suit.text = "需去工坊合成雪服"
-		btn_suit.disabled = true
-		lbl_board.text = "商人不升级雪板"
-		btn_board.disabled = true
-		lbl_goggles.text = "商人不升级雪镜"
-		btn_goggles.disabled = true
 		return
 
 	# ── 高级雪服 + 雪服碎片 ──────────────────────────────
@@ -119,7 +115,7 @@ func _refresh_ui(_dummy: int = 0) -> void:
 		lbl_suit.text  = "✓ 已合成"
 		btn_suit.disabled = true
 	elif not GameManager.has_suit_fragment:
-		lbl_suit.text  = "%d G  （需击败Boss1获得碎片）" % SUIT_COST
+		lbl_suit.text  = "%d G  （缺雪服碎片）" % SUIT_COST
 		btn_suit.disabled = true
 	elif GameManager.gold < SUIT_COST:
 		lbl_suit.text  = "%d G  （金币不足）" % SUIT_COST
@@ -149,7 +145,7 @@ func _refresh_ui(_dummy: int = 0) -> void:
 		lbl_goggles.text  = "%d G  （需先获得雪镜）" % GOGGLES_UPGRADE_COST
 		btn_goggles.disabled = true
 	elif not GameManager.has_goggles_part:
-		lbl_goggles.text  = "%d G  （需击败Boss2获得零件）" % GOGGLES_UPGRADE_COST
+		lbl_goggles.text  = "%d G  （缺镜片零件）" % GOGGLES_UPGRADE_COST
 		btn_goggles.disabled = true
 	elif GameManager.gold < GOGGLES_UPGRADE_COST:
 		lbl_goggles.text  = "%d G  （金币不足）" % GOGGLES_UPGRADE_COST
@@ -237,22 +233,23 @@ func _ensure_oath_shop_row() -> void:
 	_oath_row.add_theme_constant_override("separation", 10)
 	var name_label := Label.new()
 	name_label.text = "冰脉刃"
-	name_label.custom_minimum_size = Vector2(120, 32)
-	name_label.add_theme_font_size_override("font_size", 15)
+	name_label.custom_minimum_size = Vector2(100, 32)
+	name_label.add_theme_font_size_override("font_size", 17)
 	var ui_font := SceneManager.get_ui_font()
 	if ui_font != null:
 		name_label.add_theme_font_override("font", ui_font)
 	_oath_row.add_child(name_label)
 	_oath_status = Label.new()
 	_oath_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_oath_status.add_theme_font_size_override("font_size", 13)
+	_oath_status.add_theme_font_size_override("font_size", 16)
 	if ui_font != null:
 		_oath_status.add_theme_font_override("font", ui_font)
 	_oath_row.add_child(_oath_status)
 	_oath_buy_button = Button.new()
 	_oath_buy_button.text = "购买"
-	_oath_buy_button.custom_minimum_size = Vector2(76, 32)
-	_oath_buy_button.add_theme_font_size_override("font_size", 14)
+	_oath_buy_button.custom_minimum_size = Vector2(78, 32)
+	for state in ["normal", "hover", "disabled"]:
+		_oath_buy_button.add_theme_stylebox_override(state, btn_helmet.get_theme_stylebox(state))
 	if ui_font != null:
 		_oath_buy_button.add_theme_font_override("font", ui_font)
 	_oath_buy_button.pressed.connect(func(): purchase_ice_pulse_oath())

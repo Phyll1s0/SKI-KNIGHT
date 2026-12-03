@@ -1,7 +1,11 @@
 extends Sprite2D
 
 enum Region { CABIN, TIMBER, GLACIER, SUMMIT }
-enum Kind { LETTER, SUPPLIES, STELE, REST, ENTRANCE, SIGN }
+enum Kind { LETTER, SUPPLIES, STELE, REST, ENTRANCE, SIGN, OUTFITTER }
+
+const WAYMARKS := preload("res://assets/generated/foregrounds/alpine_waymarks.webp")
+const OUTFITTERS := preload("res://assets/generated/foregrounds/trail_outfitters.webp")
+const ROCK_MOUTHS := preload("res://assets/generated/terrain/recessed_mouths.webp")
 
 @export var kind: Kind = Kind.LETTER
 var region: Region = Region.TIMBER
@@ -9,23 +13,40 @@ var sign_kind := 0
 var compact := false
 var timbered := false
 var barrier: Sprite2D
+var rock: Polygon2D
 
 func _ready() -> void:
 	var ancestor := get_parent()
+	var highlands := false
 	while ancestor != null:
 		if ancestor.scene_file_path.begins_with("res://scenes/maps/"):
-			region = _region_for_map(ancestor.scene_file_path.get_file().get_basename())
+			var map_name := ancestor.scene_file_path.get_file().get_basename()
+			region = _region_for_map(map_name)
+			highlands = map_name == "BlizzardHighlands"
 			break
 		ancestor = ancestor.get_parent()
 	hframes = 4
 	var factor := 1.0
+	var natural := kind == Kind.ENTRANCE and not timbered and (region in [Region.GLACIER, Region.SUMMIT] or highlands)
 	if kind <= Kind.SUPPLIES:
 		texture = preload("res://assets/generated/foregrounds/trail_stations.png")
 		vframes = 2
 		frame = int(kind) * hframes + int(region)
 		factor = 0.37 if kind == Kind.SUPPLIES else 0.29
+	elif kind == Kind.OUTFITTER:
+		texture = OUTFITTERS
+		hframes = 2
+		frame = 0 if get_parent().shop_role == 1 else 1
+		factor = 0.37
+		self_modulate = Color("#cad2d8") if highlands else Color("#dae4ed")
+	elif natural:
+		texture = ROCK_MOUTHS
+		hframes = 2
+		frame = 1 if region == Region.SUMMIT else 0
+		factor = 0.43 if compact else 0.62
+		self_modulate = Color("#d2d6dc") if highlands else Color.WHITE
 	else:
-		texture = preload("res://assets/generated/foregrounds/alpine_waymarks.webp")
+		texture = WAYMARKS
 		vframes = 3
 		match kind:
 			Kind.STELE:
@@ -41,24 +62,39 @@ func _ready() -> void:
 				frame = 4 + clampi(sign_kind, 0, 2)
 				factor = 0.29
 	centered = false
-	offset = Vector2(-texture.get_width() / 8.0, -float(texture.get_height()) / vframes)
+	offset = Vector2(-float(texture.get_width()) / (2 * hframes), -float(texture.get_height()) / vframes)
+	if natural:
+		offset.y += 10.0
+	elif kind == Kind.OUTFITTER:
+		offset.y += 7.0
 	scale = Vector2.ONE * factor
+	if natural:
+		scale.y *= 1.12
+		if get_parent().name == &"PortalBack":
+			scale.x *= -1.0
+		rock = preload("res://scripts/effects/RecessedRock.gd").new()
+		rock.name = "BankedRock"
+		rock.self_modulate = self_modulate
+		add_child(rock)
+	elif kind == Kind.OUTFITTER and frame == 1:
+		scale.x *= -1.0
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	if kind == Kind.ENTRANCE:
-		if region != Region.CABIN and not compact:
-			_embed_in_ridge()
-		var shoulders := ShaderMaterial.new()
-		shoulders.shader = preload("res://scripts/effects/CaveShoulders.gdshader")
-		material = shoulders
+		if not natural:
+			if region != Region.CABIN and not compact:
+				_embed_in_ridge()
+			var shoulders := ShaderMaterial.new()
+			shoulders.shader = preload("res://scripts/effects/CaveShoulders.gdshader")
+			material = shoulders
 		barrier = Sprite2D.new()
 		barrier.name = "TimberBarrier"
-		barrier.texture = texture
-		barrier.hframes = hframes
-		barrier.vframes = vframes
+		barrier.texture = WAYMARKS
+		barrier.hframes = 4
+		barrier.vframes = 3
 		barrier.frame = 7
 		barrier.centered = false
-		barrier.offset = offset
-		barrier.scale = Vector2(0.64, 0.57)
+		barrier.offset = Vector2(-160, -240)
+		barrier.scale = Vector2(0.71, 0.39) if natural else Vector2(0.64, 0.57)
 		barrier.hide()
 		add_child(barrier)
 
@@ -83,6 +119,11 @@ func set_barred(closed: bool) -> void:
 	if barrier != null:
 		barrier.visible = closed
 
+func fit_rock_to_floor() -> void:
+	if rock != null:
+		rock.fit(self)
+		self_modulate.a = 0.0
+
 func _physics_process(_delta: float) -> void:
 	# Anchor the illustration, not the authored interaction area or map marker.
 	var query := PhysicsRayQueryParameters2D.create(global_position + Vector2.UP * 20.0,
@@ -90,6 +131,7 @@ func _physics_process(_delta: float) -> void:
 	var floor_hit := get_world_2d().direct_space_state.intersect_ray(query)
 	if not floor_hit.is_empty() and floor_hit.normal.y < -0.45:
 		global_position.y = floor_hit.position.y + 2.0
+	fit_rock_to_floor()
 	set_physics_process(false)
 
 func _region_for_map(map_name: String) -> Region:

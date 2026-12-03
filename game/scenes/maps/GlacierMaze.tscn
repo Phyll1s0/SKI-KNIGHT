@@ -664,7 +664,7 @@ position = Vector2(840, 1550)
 position = Vector2(250, 860)
 ; 商人《冰川迷宫·铁匙商人》（存档点旁）
 [node name="ShopMerchant" parent="." instance=ExtResource("12")]
-position = Vector2(520, 860)
+position = Vector2(500, 860)
 shop_role = 0
 
 [node name="SavePoint3" parent="." instance=ExtResource("9")]

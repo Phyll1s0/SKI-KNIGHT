@@ -1,21 +1,29 @@
 extends Node2D
 
-# The red tail is visible against ice; the asymmetric double swing is the rescue call.
+const WOOD := preload("res://assets/generated/foregrounds/training_bell_foreground.png")
+const SCALE := 0.23
+const FOOT := Vector2(192, 438)
+const HINGE := Vector2(285, 105)
+const BELL := Rect2(256, 105, 62, 111)
+
 var swing := 0.0:
 	set(value):
-		if not is_equal_approx(swing,value):
+		if not is_equal_approx(swing, value):
 			swing = value
 			queue_redraw()
-var latched := false
+var latched := false:
+	set(value):
+		latched = value
+		queue_redraw()
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 func _draw() -> void:
-	draw_line(Vector2(-24,0),Vector2(-24,-72),Color("#53463e"),6,true)
-	draw_line(Vector2(-27,-71),Vector2(10,-71),Color("#967352"),6,true)
-	draw_line(Vector2(-23,-48),Vector2(-3,-69),Color("#69594c"),3,true)
-	draw_set_transform(Vector2(4,-69),0.0 if latched else swing)
-	draw_line(Vector2.ZERO,Vector2(0,12),Color("#ddd5b4"),2)
-	var bronze := Color("#988676") if latched else Color("#ddb277")
-	draw_colored_polygon(PackedVector2Array([Vector2(-5,12),Vector2(5,12),Vector2(7,21),Vector2(10,26),Vector2(-10,26),Vector2(-7,20)]),bronze)
-	draw_line(Vector2(-10,26),Vector2(10,26),Color("#ffe6ae"),2,true)
-	draw_circle(Vector2(1,29),3,bronze)
-	draw_colored_polygon(PackedVector2Array([Vector2(-2,30),Vector2(3,30),Vector2(6,49),Vector2(1,45),Vector2(-2,50)]),Color("#c26954"))
+	# The sign is planted; only the rope and bronze move in the old double-ring cadence.
+	draw_set_transform(-FOOT * SCALE, 0.0, Vector2.ONE * SCALE)
+	for piece in [Rect2(0, 0, 384, 105), Rect2(0, 105, 256, 111), Rect2(0, 216, 384, 232)]:
+		draw_texture_rect_region(WOOD, piece, piece)
+	draw_set_transform((HINGE - FOOT) * SCALE, 0.0 if latched else swing, Vector2.ONE * SCALE)
+	draw_texture_rect_region(WOOD, Rect2(BELL.position - HINGE, BELL.size), BELL,
+			Color("#a0a6a9") if latched else Color.WHITE)

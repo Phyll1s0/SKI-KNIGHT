@@ -9,7 +9,7 @@ func _run() -> void:
 		get_tree().quit(2)
 		return
 	var samples := {"IntroCabin": ["PaperNote", 0], "TestMap": ["SupplyPointTraining", 5],
-			"IceCave": ["SupplyPointEntrance", 6], "SnowyPeak": ["PortalExit", 7]}
+			"GlacierMaze": ["ShopMerchant", 1], "IceCave": ["SupplyPointEntrance", 6], "SnowyPeak": ["PortalExit", 7]}
 	for map_name: String in samples:
 		var map = load("res://scenes/maps/%s.tscn" % map_name).instantiate()
 		map.area_title = ""
@@ -20,6 +20,8 @@ func _run() -> void:
 		var prop = target.get_node("TrailProp")
 		if map_name == "SnowyPeak":
 			var mouth = map.get_node("PortalBack")
+			_expect(mouth.get_node("TrailProp").texture == mouth.get_node("TrailProp").ROCK_MOUTHS
+					and mouth.get_node("TrailProp").frame == 1, "summit uses its own rock face")
 			_expect(not map.has_node("CarvingGate/Blocker/BlockCollisionVisual"), "invisible gate collider never acquires a snow platform")
 			_expect(absf(mouth.position.y - 880) < 5 and mouth.get_node("CollisionShape2D").global_position.y > 815,
 					"return mouth and its trigger both meet the summit track")
@@ -38,6 +40,32 @@ func _run() -> void:
 			p.travel_rescue_passage(Vector2(730,765))
 			await _frames(12)
 			_expect(InteractionFocus.focused != target, "leaving the letter dismisses its prompt")
+		elif map_name == "GlacierMaze":
+			var workshop = map.get_node("ShopMerchantRight")
+			_expect(prop.texture == prop.OUTFITTERS and workshop.get_node("TrailProp").frame == 0,
+					"sled trader and repair shop are recognizable without a marker")
+			var gate = map.get_node("PortalToBlizzard/TrailProp")
+			_expect(gate.rock != null and gate.rock.polygons.size() == 24
+					and gate.rock.vertex_colors[0].a == 0.0, "rock wings follow the snow and taper into the ridge")
+			_expect(gate.texture == gate.ROCK_MOUTHS and gate.frame == 0 and gate.barrier.visible,
+					"locked glacier pass has a timber shutter over the ice recess")
+			GameManager.set_story_flag("boss1_defeated", true)
+			_expect(not gate.barrier.visible, "opening the pass removes the shutter, not the rock face")
+			GameManager.set_story_flag("boss1_defeated", false)
+			GameManager.add_gold(60 - GameManager.gold)
+			p.travel_rescue_passage(Vector2(509, 852))
+			await _frames(16)
+			_expect(InteractionFocus.focused == target and not target.prompt_label.visible, "rider finds the sled by its cargo")
+			_press_interact()
+			await _frames(3)
+			_expect(target.has_open_panel() and not target.btn_suit.is_visible_in_tree(), "trader only lists stock sold here")
+			_expect(not target.btn_helmet.disabled, "helmet can be bought at the sled")
+			target.btn_helmet.pressed.emit()
+			_expect(GameManager.gold == 15 and EquipmentManager.has_equipment(EquipmentManager.Slot.HELMET),
+					"helmet sale removes its price and equips the rider")
+			_press_interact()
+			await _frames(3)
+			_expect(not target.has_open_panel(), "rider returns to the track")
 		elif map_name == "TestMap":
 			GameManager.player_hp = 1
 			target.cooldown_seconds = 2.0

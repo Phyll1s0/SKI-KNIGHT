@@ -38,6 +38,7 @@ func _physics_process(_delta: float) -> void:
 	var hit := get_world_2d().direct_space_state.intersect_ray(ray)
 	if not hit.is_empty() and hit.normal.y < -0.45:
 		global_position.y = hit.position.y + 2.0
+	$TrailProp.fit_rock_to_floor()
 	set_physics_process(false)
 
 func blocked_hint() -> String:
