@@ -1,6 +1,7 @@
 extends "res://scripts/systems/BaseMap.gd"
 
 const _MAP_VISUAL_HELPER := preload("res://scripts/systems/MapVisualHelper.gd")
+const Section := preload("res://scripts/systems/RidgeContour.gd")
 const _TRAINING_SURFACE_TEXTURE := "res://assets/generated/terrain/training_powder_surface.png"
 const _TRAINING_FOREGROUND_TEXTURE := "res://assets/generated/foregrounds/training_bell_foreground.png"
 const _REMOVED_SAVEPOINT_XS: Array[float] = [1200.0, 2630.0, 2860.0]
@@ -21,7 +22,7 @@ const _CONTROL_GATE_RULES: Array[Dictionary] = [
 	{"position": Vector2(1340, 522), "size": Vector2(90, 125), "base": Vector2(1340, 561), "min": 0.0, "max": 1.0},
 	{"position": Vector2(1572, 397), "size": Vector2(90, 125), "base": Vector2(1572, 436), "min": 0.10, "max": 0.74},
 	{"position": Vector2(1990, 484), "size": Vector2(100, 135), "base": Vector2(1990, 529), "min": 0.38, "max": 0.90},
-	{"position": Vector2(2290, 620), "size": Vector2(100, 180), "base": Vector2(2290, 680), "min": 0.28, "max": 0.80},
+	{"position": Vector2(2370, 630), "size": Vector2(100, 180), "base": Vector2(2370, 688), "min": 0.28, "max": 0.80},
 ]
 
 var _control_active: bool = false
@@ -37,11 +38,20 @@ var _dawn: Sprite2D
 
 func _ready() -> void:
 	$GroundLeft/Visual.polygon = $GroundLeft/Shape.polygon
+	$PassRunout/Visual.polygon = $PassRunout/Shape.polygon
 	var apron := Node2D.new()
 	apron.z_index = -1
 	apron.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	apron.draw.connect(_draw_cabin_drift.bind(apron))
 	$GroundLeft.add_child(apron)
+	$GorgeRecoveryGust/ColumnVisual.hide()
+	for path: Line2D in [$GorgeRecoveryGust/RibbonA, $GorgeRecoveryGust/RibbonB]:
+		var curve := Curve2D.new()
+		for point in path.points:
+			curve.add_point(point*Vector2(0.54,1),Vector2(0,19),Vector2(0,-19))
+		path.points = curve.get_baked_points()
+		path.modulate.a = 0.58
+		path.antialiased = true
 	$SavePoint1/SaveBeacon.hide()
 	$SavePointBellShelter/SaveBeacon.hide()
 	var stone := $StorySteleIntro
@@ -102,6 +112,8 @@ func _upgrade_training_snow_texture() -> void:
 		var skin := node as Polygon2D
 		if not skin.get_parent() is StaticBody2D or not skin.texture:
 			continue
+		if skin.get_parent().name not in [&"WestCap", &"EastCap"]:
+			skin.color = Color("#9abed8")
 		# All trail polygons here start with a west-to-east collision profile.
 		var edge := PackedVector2Array()
 		for point in skin.polygon:
@@ -177,54 +189,21 @@ func _build_entry_valley_extension() -> void:
 		_ENTRY_VALLEY_BOTTOM,
 		Color(0.34, 0.50, 0.66, 1.0)
 	)
-	_add_terrain_mass(
-		terrain,
-		"BellHillMass",
-		PackedVector2Array([
-			Vector2(4000, 735),
-			Vector2(4120, 655),
-			Vector2(4230, 570),
-			Vector2(4350, 650),
-		]),
-		_ENTRY_VALLEY_BOTTOM,
-		Color(0.42, 0.58, 0.75, 1.0)
-	)
-	_add_terrain_mass(
-		terrain,
-		"LiftGorgeRecoveryFloor",
-		PackedVector2Array([
-			Vector2(4350, 920),
-			Vector2(4500, 930),
-			Vector2(4680, 910),
-			Vector2(4820, 890),
-		]),
-		_ENTRY_VALLEY_BOTTOM,
-		Color(0.29, 0.45, 0.62, 1.0)
-	)
-	_add_terrain_mass(
-		terrain,
-		"GlacierApproachMass",
-		PackedVector2Array([
-			Vector2(4820, 890),
-			Vector2(4940, 815),
-			Vector2(5060, 735),
-			Vector2(5210, 700),
-			Vector2(_ENTRY_VALLEY_RIGHT, 680),
-		]),
-		_ENTRY_VALLEY_BOTTOM,
-		Color(0.40, 0.57, 0.74, 1.0)
-	)
-	_add_terrain_mass(
-		terrain,
-		"UpperGorgeLedgeA",
-		PackedVector2Array([
-			Vector2(4350, 650),
-			Vector2(4400, 625),
-			Vector2(4480, 620),
-		]),
-		682.0,
-		Color(0.48, 0.67, 0.82, 1.0)
-	)
+	var bed := PackedVector2Array([Vector2(4000,735), Vector2(4070,711), Vector2(4140,646),
+		Vector2(4190,616),Vector2(4220,605),Vector2(4255,617),Vector2(4325,684),
+		Vector2(4415,753),Vector2(4490,823),Vector2(4580,877),Vector2(4670,900),
+		Vector2(4790,887),Vector2(4920,821),Vector2(5060,735),Vector2(5120,723),
+		Vector2(5210,700),Vector2(_ENTRY_VALLEY_RIGHT,680)])
+	_add_terrain_mass(terrain,"GorgeRunout",bed,_ENTRY_VALLEY_BOTTOM,Color(0.38,0.55,0.72))
+	var west := PackedVector2Array([Vector2(4225,550),Vector2(4270,544),Vector2(4350,554),
+		Vector2(4420,571),Vector2(4480,568),Vector2(4550,554),Vector2(4600,551),Vector2(4695,564)])
+	var east := PackedVector2Array([Vector2(4762,576),Vector2(4800,580),Vector2(4860,605),
+		Vector2(4940,653),Vector2(5000,680),Vector2(5060,711),Vector2(5120,723)])
+	_carve_ridge(terrain,"InspectionRidge",west,bed,48)
+	_carve_ridge(terrain,"EastGorgeRim",east,bed,43)
+	var lookout := PackedVector2Array([Vector2(4470,311),Vector2(4520,296),
+		Vector2(4580,286),Vector2(4650,288),Vector2(4710,299),Vector2(4740,309)])
+	_carve_ridge(terrain,"MentorObservatoryShelf",lookout,west,47)
 	_add_terrain_mass(terrain, "PostRoadSnowBed", PackedVector2Array([
 		Vector2(5360, 680), Vector2(5500, 717), Vector2(5710, 790),
 		Vector2(5860, 790), Vector2(6100, 861), Vector2(6270, 904),
@@ -232,61 +211,19 @@ func _build_entry_valley_extension() -> void:
 		Vector2(7000, 867), Vector2(7270, 809), Vector2(7520, 742),
 		Vector2(7710, 686), Vector2(8040, 686),
 	]), _ENTRY_VALLEY_BOTTOM, Color(0.36, 0.51, 0.62))
-	_add_terrain_mass(
-		terrain,
-		"UpperGorgeLedgeB",
-		PackedVector2Array([
-			Vector2(4515, 580),
-			Vector2(4580, 552),
-			Vector2(4660, 550),
-		]),
-		612.0,
-		Color(0.52, 0.70, 0.84, 1.0)
-	)
-	_add_terrain_mass(
-		terrain,
-		"UpperGorgeLedgeC",
-		PackedVector2Array([
-			Vector2(4690, 600),
-			Vector2(4770, 620),
-			Vector2(4860, 650),
-		]),
-		710.0,
-		Color(0.48, 0.66, 0.82, 1.0)
-	)
-	_add_terrain_mass(
-		terrain,
-		"MentorObservatoryShelf",
-		PackedVector2Array([
-			Vector2(4470, 300),
-			Vector2(4580, 286),
-			Vector2(4680, 292),
-			Vector2(4760, 300),
-		]),
-		354.0,
-		Color(0.46, 0.64, 0.78, 1.0)
-	)
-	_add_terrain_mass(
-		terrain,
-		"RecoveryStepA",
-		PackedVector2Array([Vector2(4400, 835), Vector2(4500, 825)]),
-		866.0,
-		Color(0.43, 0.61, 0.77, 1.0)
-	)
-	_add_terrain_mass(
-		terrain,
-		"RecoveryStepB",
-		PackedVector2Array([Vector2(4540, 760), Vector2(4640, 745)]),
-		792.0,
-		Color(0.45, 0.63, 0.79, 1.0)
-	)
-	_add_terrain_mass(
-		terrain,
-		"RecoveryStepC",
-		PackedVector2Array([Vector2(4680, 690), Vector2(4780, 680)]),
-		728.0,
-		Color(0.47, 0.65, 0.81, 1.0)
-	)
+
+func _carve_ridge(parent: Node2D, id: String, edge: PackedVector2Array, bed: PackedVector2Array, depth: float) -> void:
+	var ridge := Section.new()
+	ridge.name = id
+	ridge.position = edge[0]
+	ridge.thickness = depth
+	ridge.rock_frame = Rect2(4225,286,895,620)
+	ridge.z_index = -3
+	for p in edge:
+		ridge.profile.append(p - ridge.position)
+	for p in bed:
+		ridge.valley_floor.append(p - ridge.position)
+	parent.add_child(ridge)
 
 func _add_terrain_mass(
 		parent: Node2D,
@@ -360,24 +297,18 @@ func _frame_dawn() -> void:
 	_dawn.position = (screen - tex * zoom) * Vector2(progress, clampf(center.y / 1120, 0, 1))
 
 func _draw_trestles(world: Node2D) -> void:
+	Section.draw_scree(world,PackedVector2Array([Vector2(4000,752),Vector2(4122,675),
+		Vector2(4184,630),Vector2(4225,617),Vector2(4290,603),Vector2(4356,543),
+		Vector2(4383,536),Vector2(4421,467),Vector2(4454,443),Vector2(4488,389),
+		Vector2(4518,370),Vector2(4562,317),Vector2(4614,308),Vector2(4662,330),
+		Vector2(4690,371),Vector2(4711,384),Vector2(4744,467),Vector2(4784,515),
+		Vector2(4820,535),Vector2(4872,598),Vector2(4945,664),Vector2(5030,700),
+		Vector2(5102,729),Vector2(5160,747)]),1160,Color("#a2baca"))
 	# Stay clear of the vent shaft. The outer beams meet the two snow-shed roofs.
 	for i in [0, 1]:
 		var post := Vector2(1611 + 140 * i, 285)
 		var foot := Vector2(post.x, 425 if i else 418)
 		_draw_brace(world, post, foot, 1 if i == 0 else -1)
-	var floor_body := $EntryValleyTerrain/LiftGorgeRecoveryFloor as StaticBody2D
-	var floor_edge: PackedVector2Array = floor_body.get_node("Collision").polygon
-	for shelf in ["UpperGorgeLedgeA", "UpperGorgeLedgeB", "UpperGorgeLedgeC", "MentorObservatoryShelf"]:
-		var edge: PackedVector2Array = $EntryValleyTerrain.get_node(shelf + "/Collision").polygon
-		for side in [0, 1]:
-			var top := edge[0 if side == 0 else -3] + Vector2(20 if side == 0 else -20, 16)
-			for i in range(1, floor_edge.size() - 2):
-				if top.x <= floor_edge[i].x:
-					var low := floor_edge[i - 1]
-					var high := floor_edge[i]
-					var bottom := remap(top.x, low.x, high.x, low.y, high.y)
-					_draw_brace(world, top, Vector2(top.x, bottom + 6), 1 if side == 0 else -1)
-					break
 
 func _draw_brace(world: Node2D, top: Vector2, bottom: Vector2, direction: int) -> void:
 	world.draw_line(top, bottom, Color("#4d5763"), 7, true)
@@ -465,39 +396,13 @@ func _setup_training_challenges() -> void:
 	training.z_index = 3
 	add_child(training)
 
-	_MAP_VISUAL_HELPER.add_route_line(
-		training,
-		"ControlTrainingLine",
-		PackedVector2Array([
-			Vector2(1340, 553),
-			Vector2(1572, 426),
-			Vector2(1990, 519),
-			Vector2(2180, 680),
-			Vector2(2290, 680),
-		]),
-		Color(0.30, 0.86, 1.0, 0.68),
-		3.4
-	)
 	for gate_index in range(_CONTROL_GATE_RULES.size()):
 		var rule: Dictionary = _CONTROL_GATE_RULES[gate_index]
-		_MAP_VISUAL_HELPER.add_route_arch(
-			training,
-			"ControlGate%d" % gate_index,
-			rule["base"],
-			84.0,
-			86.0,
-			Color(0.32, 0.84, 1.0, 0.76),
-			3
-		)
-		if gate_index < 3:
-			var arch := training.get_node("ControlGate%d" % gate_index) as Node2D
-			for pillar: Polygon2D in [arch.get_node("LeftPillar"),arch.get_node("RightPillar")]:
-				var outline := pillar.polygon
-				for tip in 2:
-					var x := arch.position.x + outline[tip].x
-					outline[tip].y = $Mountain._height($Mountain.WEST if x<1680 else $Mountain.EAST,x) - arch.position.y + 2
-				pillar.polygon = outline
-				pillar.color = Color("#827168")
+		var flag := Node2D.new()
+		flag.name = "ControlGate%d" % gate_index
+		flag.position = rule["base"]
+		flag.draw.connect(_draw_slalom_pole.bind(flag,gate_index))
+		training.add_child(flag)
 		_create_control_gate(
 			training,
 			"ControlGateArea%d" % gate_index,
@@ -506,15 +411,6 @@ func _setup_training_challenges() -> void:
 			gate_index
 		)
 
-	_MAP_VISUAL_HELPER.add_route_arch(
-		training,
-		"StrikeTargetArch",
-		Vector2(2480, 810),
-		142.0,
-		174.0,
-		Color(1.0, 0.67, 0.24, 0.70),
-		3
-	)
 	_create_strike_target(training)
 	if is_instance_valid(_player) and _player.has_signal("attack_performed"):
 		_player.connect("attack_performed", Callable(self, "_on_player_attack_performed"))
@@ -609,8 +505,8 @@ func _setup_map_rooms() -> void:
 		{
 			"id": "lift_gorge",
 			"name": "旧升降沟",
-			"landmark": "断裂高架、沟底回爬台阶与恢复风柱",
-			"challenge": "走高架取得工具箱，或从沟底安全回到主路",
+			"landmark": "测风台下的雪脊与两脊之间的风口",
+			"challenge": "沿高脊寻找工具箱，或顺沟底滑回主路",
 			"challenge_flag": "hidden_cache_entry_valley_upper",
 			"rect": Rect2(4350, 360, 550, 800),
 			"camera": Rect2(3900, -60, 1320, 1210),
@@ -720,40 +616,29 @@ func _create_control_gate(
 	parent.add_child(area)
 	area.body_entered.connect(_on_control_gate_body_entered.bind(gate_index))
 
+func _draw_slalom_pole(flag: Node2D, index: int) -> void:
+	var height := 37 + index % 2 * 5
+	flag.draw_line(Vector2(0,2),Vector2(-3,-height-2),Color("#655955"),3,true)
+	flag.draw_colored_polygon(PackedVector2Array([Vector2(-3,-height),Vector2(-20,-height+4),
+		Vector2(-25,-height+9),Vector2(-3,-height+12)]),Color("#5aabb0"))
+
 func _create_strike_target(parent: Node2D) -> void:
 	_strike_target_root = Node2D.new()
 	_strike_target_root.name = "SnowflowStrikeTarget"
 	_strike_target_root.position = _STRIKE_TARGET_POSITION
-	_strike_target_root.z_index = 5
+	_strike_target_root.draw.connect(_draw_practice_bell)
 	parent.add_child(_strike_target_root)
-	var outer := Polygon2D.new()
-	outer.name = "OuterDiamond"
-	outer.polygon = PackedVector2Array([
-		Vector2(0, -30),
-		Vector2(30, 0),
-		Vector2(0, 30),
-		Vector2(-30, 0),
-	])
-	outer.color = Color(1.0, 0.72, 0.24, 0.92)
-	_strike_target_root.add_child(outer)
-	var inner := Polygon2D.new()
-	inner.name = "InnerDiamond"
-	inner.polygon = PackedVector2Array([
-		Vector2(0, -17),
-		Vector2(17, 0),
-		Vector2(0, 17),
-		Vector2(-17, 0),
-	])
-	inner.color = Color(0.16, 0.46, 0.68, 1.0)
-	_strike_target_root.add_child(inner)
-	var slash := Line2D.new()
-	slash.name = "SlashMark"
-	slash.points = PackedVector2Array([Vector2(-19, 15), Vector2(19, -15)])
-	slash.width = 5.0
-	slash.default_color = Color(0.94, 0.99, 1.0, 0.96)
-	slash.begin_cap_mode = Line2D.LINE_CAP_ROUND
-	slash.end_cap_mode = Line2D.LINE_CAP_ROUND
-	_strike_target_root.add_child(slash)
+
+func _draw_practice_bell() -> void:
+	var bell := _strike_target_root
+	var timber := Color("#705750")
+	bell.draw_polyline(PackedVector2Array([Vector2(-21,32),Vector2(-25,-28),Vector2(9,-33)]),timber,6,true)
+	bell.draw_line(Vector2(-23,-12),Vector2(-6,-30),timber,4,true)
+	bell.draw_line(Vector2(4,-32),Vector2(4,-13),Color("#545359"),2,true)
+	bell.draw_colored_polygon(PackedVector2Array([Vector2(-2,-14),Vector2(8,-14),
+		Vector2(12,0),Vector2(17,5),Vector2(-10,5),Vector2(-5,-1)]),Color("#c18c55"))
+	bell.draw_line(Vector2(-9,4),Vector2(17,4),Color("#ebc98d"),3,true)
+	bell.draw_circle(Vector2(4,7),3,Color("#6f5241"))
 
 func _on_control_gate_body_entered(body: Node, gate_index: int) -> void:
 	if body != _player or not is_instance_valid(_player):

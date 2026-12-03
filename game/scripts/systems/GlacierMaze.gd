@@ -540,6 +540,7 @@ func _setup_glacier_rooms() -> void:
 				make_room_exit("tongues_to_camp", Vector2(900, 810), "left", "melt_camp", "main"),
 				make_room_exit("tongues_to_gallery", Vector2(980, 360), "up", "nightwatch_gallery", "branch"),
 				make_room_exit("tongues_to_scales", Vector2(1798,778), "up", "glacier_weighhouse", "branch"),
+				make_room_exit("tongues_to_melt_ledge",Vector2(2110,802),"up","weigh_east_flume","branch"),
 				make_room_exit("tongues_to_antechamber", Vector2(2700, 840), "right", "first_lock_antechamber", "main"),
 			],
 		},
@@ -620,6 +621,7 @@ func _setup_glacier_rooms() -> void:
 			"rect":Rect2(1825,500,1340,223),"camera":flume_camera,"exits":[
 				make_room_exit("east_to_scales",Vector2(1825,565),"left","glacier_weighhouse","main"),
 				make_room_exit("east_over_weighbridge",Vector2(1630,582),"left","weigh_west_flume","shortcut","","glacier_weighbridge_lowered"),
+				make_room_exit("flume_to_melt_ledge",Vector2(2412,590),"down","three_ice_tongues","branch"),
 				make_room_exit("flume_to_workshop",Vector2(3150,723),"down","first_lock_antechamber","branch")]},
 	])
 	$EastCirque.append_rooms(self, definitions)

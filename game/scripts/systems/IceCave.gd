@@ -737,7 +737,8 @@ func _configure_dark_ambush() -> void:
 func _on_dark_ambush_trigger_body_entered(body: Node) -> void:
 	if not body.is_in_group("player"):
 		return
-	start_dark_ambush()
+	# Spawning the ambushers also registers their physics shapes.
+	start_dark_ambush.call_deferred()
 
 func start_dark_ambush(persist_on_complete: bool = true, show_notification: bool = true) -> bool:
 	if _dark_ambush_active or GameManager.has_story_flag(_DARK_AMBUSH_FLAG):

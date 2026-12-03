@@ -20,6 +20,7 @@
 [ext_resource type="PackedScene" path="res://scenes/systems/SupplyPoint.tscn" id="20"]
 [ext_resource type="PackedScene" path="res://scenes/systems/RoomShortcut.tscn" id="21"]
 [ext_resource type="PackedScene" path="res://scenes/maps/SurveyLake.tscn" id="lake"]
+[ext_resource type="Script" path="res://scripts/systems/RidgeContour.gd" id="ridge"]
 
 ; ===================================================================
 ; 暴风雪高地 3800px x 1100px
@@ -337,25 +338,25 @@ position = Vector2(1240, 300)
 [node name="Col" type="CollisionShape2D" parent="HighCorridor"]
 shape = SubResource("Sh_upper_corr")
 
-[node name="HighRidgeD" type="StaticBody2D" parent="."]
-position = Vector2(1720, 320)
-[node name="Col" type="CollisionShape2D" parent="HighRidgeD"]
-shape = SubResource("Sh_plat_xs")
+[node name="WindwardCrest" type="StaticBody2D" parent="."]
+position = Vector2(1400, 290)
+z_index = -3
+script = ExtResource("ridge")
+stone = 3
+thickness = 53.0
+rock_frame = Rect2(1400,285,1440,328)
+profile = PackedVector2Array(0,0, 56,-5, 130,-1, 204,18, 266,30, 340,24, 398,22, 470,31, 510,40)
+valley_floor = PackedVector2Array(0,305, 220,298, 368,310, 510,287)
 
-[node name="HighRidgeE" type="StaticBody2D" parent="."]
-position = Vector2(1960, 340)
-[node name="Col" type="CollisionShape2D" parent="HighRidgeE"]
-shape = SubResource("Sh_plat_xs")
-
-[node name="HighRidgeF" type="StaticBody2D" parent="."]
-position = Vector2(2240, 360)
-[node name="Col" type="CollisionShape2D" parent="HighRidgeF"]
-shape = SubResource("Sh_plat_sm")
-
-[node name="HighRidgeG" type="StaticBody2D" parent="."]
-position = Vector2(2620, 340)
-[node name="Col" type="CollisionShape2D" parent="HighRidgeG"]
-shape = SubResource("Sh_plat_xs")
+[node name="LeeCrest" type="StaticBody2D" parent="."]
+position = Vector2(1982, 334)
+z_index = -3
+script = ExtResource("ridge")
+stone = 3
+thickness = 63.0
+rock_frame = Rect2(1400,285,1440,328)
+profile = PackedVector2Array(0,0, 65,8, 146,36, 220,51, 302,58, 392,45, 478,10, 574,-24, 645,-40, 730,-49, 800,-48, 858,-44)
+valley_floor = PackedVector2Array(0,235, 174,263, 398,235, 580,272, 778,235, 858,235)
 
 [node name="HighRidgeH" type="StaticBody2D" parent="."]
 position = Vector2(3000, 300)

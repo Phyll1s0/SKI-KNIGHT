@@ -38,7 +38,7 @@ func _seat_bridge() -> void:
 
 func _draw() -> void:
 	# Buttresses land on the moraine; the snow road stays visibly open between them.
-	for pier in [[492,725,880],[874,665,837],[1140,609,878],[1270,582,880],[1630,582,796],[1900,557,840],[2200,583,870],[2550,573,782],[2840,566,842]]:
+	for pier in [[492,725,880],[874,665,837],[1140,609,878],[1270,582,880],[1630,582,796]]:
 		var top := Vector2(pier[0],pier[1])+Vector2.DOWN*12
 		var foot := Vector2(pier[0],pier[2])
 		draw_colored_polygon(PackedVector2Array([top-Vector2(8,0),top+Vector2(8,0),foot+Vector2(16,0),foot-Vector2(13,0)]),Color("#737f84"))

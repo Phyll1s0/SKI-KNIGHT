@@ -22,6 +22,7 @@ const _TAILWIND_TRIAL_MAX_Y := 660.0
 const _SHELTER_ZONES: Array[Dictionary] = [
 	{"name": "被埋哨塔", "rect": Rect2(740, 330, 430, 620)},
 	{"name": "山脊残墙", "rect": Rect2(1610, 690, 330, 250)},
+	{"name": "背风岩檐", "rect": Rect2(1610, 388, 245, 214)},
 	{"name": "风廊营地", "rect": Rect2(2910, 730, 350, 250)},
 	{"name": "守卫前庭", "rect": Rect2(2910, 120, 370, 250)},
 	{"name": "湖畔救生棚", "rect": Rect2(5250, 740, 420, 300)},
@@ -164,7 +165,6 @@ func _upgrade_map_readability() -> void:
 	)
 	_add_highland_mountain_world()
 	_add_highland_route_landmarks()
-	_add_landmark_silhouettes()
 	_add_route_guides()
 	_add_wind_shelter_visuals()
 
@@ -202,72 +202,12 @@ func _add_highland_mountain_world() -> void:
 		_HIGHLANDS_PAINTERLY_BACKDROP,
 		"GeneratedHighlandPainterlyBackdrop",
 		3800.0,
-		535.0,
-		980.0,
-		Color(0.82, 0.90, 1.0, 0.44),
+		410.0,
+		1450.0,
+		Color(0.85, 0.93, 1.0, 0.82),
 		-36
 	)
-	_MAP_VISUAL_HELPER.add_mountain_layer(
-		world,
-		"SleepingMainMountain",
-		3800.0,
-		1120.0,
-		PackedVector2Array([
-			Vector2(-380, 820),
-			Vector2(180, 560),
-			Vector2(520, 650),
-			Vector2(920, 280),
-			Vector2(1240, 500),
-			Vector2(1680, 110),
-			Vector2(2120, 470),
-			Vector2(2480, 240),
-			Vector2(2920, 560),
-			Vector2(3340, 320),
-			Vector2(4180, 720),
-		]),
-		Color(0.08, 0.13, 0.24, 0.88),
-		-16,
-		Color(0.66, 0.82, 1.0, 0.24)
-	)
-	_MAP_VISUAL_HELPER.add_mountain_layer(
-		world,
-		"WindCutFrontPeaks",
-		3800.0,
-		1080.0,
-		PackedVector2Array([
-			Vector2(-260, 900),
-			Vector2(220, 730),
-			Vector2(560, 835),
-			Vector2(880, 600),
-			Vector2(1200, 760),
-			Vector2(1540, 520),
-			Vector2(1880, 820),
-			Vector2(2260, 610),
-			Vector2(2660, 880),
-			Vector2(3040, 540),
-			Vector2(3440, 760),
-			Vector2(4080, 620),
-		]),
-		Color(0.16, 0.25, 0.40, 0.92),
-		-13,
-		Color(0.86, 0.96, 1.0, 0.32)
-	)
-
-	for cap in [
-		["MainPeakCap", Vector2(1680, 110), 130.0, 152.0],
-		["LeftHornCap", Vector2(920, 280), 92.0, 116.0],
-		["RightHornCap", Vector2(2480, 240), 98.0, 120.0],
-		["BossPeakCap", Vector2(3340, 320), 88.0, 104.0],
-	]:
-		_MAP_VISUAL_HELPER.add_peak_snow_cap(
-			world,
-			String(cap[0]),
-			cap[1],
-			float(cap[2]),
-			float(cap[3]),
-			Color(0.92, 0.98, 1.0, 0.60),
-			-11
-		)
+	world.draw.connect(_draw_storm_scree.bind(world))
 
 	_MAP_VISUAL_HELPER.add_snow_drift(world, "EntryCornice", Vector2(320, 890), 720.0, 82.0, Color(0.88, 0.97, 1.0, 0.25), -4)
 	_MAP_VISUAL_HELPER.add_snow_drift(world, "RidgeCornice", Vector2(1460, 890), 980.0, 76.0, Color(0.88, 0.97, 1.0, 0.22), -4)
@@ -343,44 +283,15 @@ func _add_highland_route_landmarks() -> void:
 			1
 		)
 
-func _add_landmark_silhouettes() -> void:
-	if has_node("GeneratedLandmarks"):
-		return
-	var landmarks := Node2D.new()
-	landmarks.name = "GeneratedLandmarks"
-	landmarks.z_index = -8
-	add_child(landmarks)
-
-	var distant_ridge := Polygon2D.new()
-	distant_ridge.name = "DistantRidge"
-	distant_ridge.polygon = PackedVector2Array([
-		Vector2(-100, 760),
-		Vector2(260, 560),
-		Vector2(620, 680),
-		Vector2(980, 470),
-		Vector2(1420, 650),
-		Vector2(1940, 430),
-		Vector2(2520, 680),
-		Vector2(3080, 500),
-		Vector2(3980, 735),
-		Vector2(3980, 1120),
-		Vector2(-100, 1120),
-	])
-	distant_ridge.color = Color(0.11, 0.18, 0.29, 0.72)
-	landmarks.add_child(distant_ridge)
-
-	var storm_band := Line2D.new()
-	storm_band.name = "StormBand"
-	storm_band.width = 3.0
-	storm_band.default_color = Color(0.78, 0.90, 1.0, 0.10)
-	storm_band.points = PackedVector2Array([
-		Vector2(620, 520),
-		Vector2(1280, 470),
-		Vector2(2040, 560),
-		Vector2(2860, 500),
-		Vector2(3660, 420),
-	])
-	landmarks.add_child(storm_band)
+func _draw_storm_scree(world: Node2D) -> void:
+	const Section := preload("res://scripts/systems/RidgeContour.gd")
+	Section.draw_scree(world,PackedVector2Array([Vector2(1100,694),Vector2(1260,480),
+		Vector2(1360,432),Vector2(1420,372),Vector2(1545,321),Vector2(1626,343),
+		Vector2(1695,386),Vector2(1775,404),Vector2(1834,438),Vector2(1908,469),
+		Vector2(1968,466),Vector2(2044,425),Vector2(2108,413),Vector2(2164,405),
+		Vector2(2290,426),Vector2(2360,445),Vector2(2490,432),Vector2(2560,395),
+		Vector2(2610,381),Vector2(2660,335),Vector2(2780,315),Vector2(2860,328),
+		Vector2(2980,418),Vector2(3102,558),Vector2(3170,688)]),1100,Color("#8499b6"))
 
 func _add_route_guides() -> void:
 	if has_node("RouteGuides"):

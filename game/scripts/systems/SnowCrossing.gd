@@ -3,6 +3,7 @@ extends StaticBody2D
 # Surveyed top edge in local coordinates, west to east. Undersides are passable.
 @export var profile := PackedVector2Array()
 @export var rope_rail := false
+@export var externally_skinned := false
 const WOOD := Color("#675248")
 const STEEL := Color("#425966")
 const POWDER := Color("#e4f1f4")
@@ -26,7 +27,7 @@ func surface_y(x: float) -> float:
 	return profile[-1].y
 
 func _draw() -> void:
-	if profile.size() < 2:
+	if externally_skinned or profile.size() < 2:
 		return
 	var end := profile[-1].x
 	for i in range(1, profile.size()):

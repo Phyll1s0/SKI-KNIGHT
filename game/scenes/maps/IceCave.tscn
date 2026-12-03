@@ -14,7 +14,7 @@
 [ext_resource type="PackedScene" path="res://scenes/enemies/AvalancheGiant.tscn" id="13"]
 [ext_resource type="PackedScene" path="res://scenes/systems/StoryStele.tscn" id="14"]
 [ext_resource type="PackedScene" path="res://scenes/systems/BreakableIcePlatform.tscn" id="15"]
-[ext_resource type="Script" path="res://scripts/systems/SnowCrossing.gd" id="ramp"]
+[ext_resource type="Script" path="res://scripts/systems/RidgeContour.gd" id="ridge"]
 [ext_resource type="PackedScene" path="res://scenes/systems/PaperNote.tscn" id="16"]
 [ext_resource type="PackedScene" path="res://scenes/systems/HiddenCache.tscn" id="17"]
 [ext_resource type="PackedScene" path="res://scenes/systems/SupplyPoint.tscn" id="18"]
@@ -57,8 +57,6 @@ size = Vector2(1200, 40)
 [sub_resource type="RectangleShape2D" id="Sh_fl_deep2"]
 size = Vector2(650, 40)
 
-[sub_resource type="RectangleShape2D" id="Sh_fl_upper"]
-size = Vector2(1000, 20)
 
 [sub_resource type="RectangleShape2D" id="Sh_plat_xl"]
 size = Vector2(260, 20)
@@ -196,10 +194,24 @@ shape = SubResource("Sh_fl_deep2")
 
 ; ─ 上层走廊地面 (y=500, 钟乳石廊道) ────────────────────────────
 [node name="FloorUpper" type="StaticBody2D" parent="."]
-position = Vector2(1600, 500)
+position = Vector2(1100,490)
+z_index = -3
+script = ExtResource("ridge")
+stone = 2
 physics_material_override = SubResource("PM_upper_ice")
-[node name="Col" type="CollisionShape2D" parent="FloorUpper"]
-shape = SubResource("Sh_fl_upper")
+rock_frame = Rect2(796,467,1304,620)
+profile = PackedVector2Array(0,0, 66,2, 143,14, 213,15, 288,-1, 330,-5)
+valley_floor = PackedVector2Array(0,420, 91,283, 250,285, 330,290)
+
+[node name="MeltGalleryEast" type="StaticBody2D" parent="."]
+position = Vector2(1504,491)
+z_index = -3
+script = ExtResource("ridge")
+stone = 2
+physics_material_override = SubResource("PM_upper_ice")
+rock_frame = Rect2(796,467,1304,620)
+profile = PackedVector2Array(0,0, 64,5, 130,1, 215,-9, 282,-10, 336,-1, 419,4, 508,-2, 596,-1)
+valley_floor = PackedVector2Array(0,289, 230,289, 300,377, 448,511, 596,515)
 
 ; ─ 斜坡 ──────────────────────────────────────────────────────────
 ; 中层入口坡
@@ -214,13 +226,15 @@ position = Vector2(620, 780)
 [node name="Col" type="CollisionShape2D" parent="SlopeMid1L"]
 shape = SubResource("Sh_lamp_descent")
 
-; 下层入口斜道
+; A jump takes the lit upper ice seam; riding straight keeps the deep intake open.
 [node name="SlopeDeepEntry" type="StaticBody2D" parent="."]
-script = ExtResource("ramp")
-position = Vector2(810, 709)
-profile = PackedVector2Array(0,0, 82,-47, 215,-164, 290,-219)
-rope_rail = true
-z_index = -1
+position = Vector2(796, 702)
+z_index = -3
+script = ExtResource("ridge")
+stone = 2
+rock_frame = Rect2(796,467,1304,620)
+profile = PackedVector2Array(0,0, 40,-13, 84,-40, 146,-91, 211,-150, 264,-193, 304,-212)
+valley_floor = PackedVector2Array(0,78, 68,78, 180,264, 304,378)
 
 [node name="SlopeDeep1R" type="StaticBody2D" parent="."]
 position = Vector2(1600, 1080)
@@ -400,7 +414,8 @@ cooldown_seconds = 28.0
 position = Vector2(1080, 758)
 
 [node name="ArmoredIceBear1" parent="." instance=ExtResource("12")]
-position = Vector2(1320, 758)
+position = Vector2(2310, 758)
+patrol_range = 72.0
 
 ; 中层 B段
 [node name="Turret2" parent="." instance=ExtResource("5")]

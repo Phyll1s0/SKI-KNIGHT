@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/systems/GlacierWeighhouse.gd" id="house"]
 [ext_resource type="Script" path="res://scripts/systems/SnowCrossing.gd" id="deck"]
+[ext_resource type="Script" path="res://scripts/systems/RidgeContour.gd" id="ridge"]
 [ext_resource type="Script" path="res://scripts/systems/CatchTrough.gd" id="trough"]
 [ext_resource type="PackedScene" path="res://scenes/systems/WorldInteraction.tscn" id="winch"]
 [ext_resource type="PackedScene" path="res://scenes/systems/PaperNote.tscn" id="paper"]
@@ -17,8 +18,18 @@ profile = PackedVector2Array(0,0, 72,-16, 150,-60, 260,-72, 424,-122, 600,-158, 
 
 [node name="EastFlume" type="StaticBody2D" parent="."]
 position = Vector2(1630, 582)
-script = ExtResource("deck")
+script = ExtResource("ridge")
+stone = 2
+thickness = 51.0
 profile = PackedVector2Array(0,0, 90,-8, 270,-25, 444,-27, 565,0, 720,4, 850,-12, 1010,-8, 1190,-24, 1260,0, 1370,49, 1500,126, 1570,176, 1614,196)
+valley_floor = PackedVector2Array(0,214, 30,212, 190,230, 390,298, 550,298, 660,243, 795,203, 880,194, 1060,216, 1270,278, 1445,278, 1490,258, 1614,196)
+
+[node name="MeltwaterLedge" type="StaticBody2D" parent="."]
+position = Vector2(2100, 804)
+script = ExtResource("ridge")
+stone = 2
+thickness = 29.0
+profile = PackedVector2Array(0,0, 48,-6, 95,-23, 158,-53, 220,-87, 268,-104, 312,-111)
 
 [node name="CatchBed" type="StaticBody2D" parent="."]
 position = Vector2(1170, 684)
