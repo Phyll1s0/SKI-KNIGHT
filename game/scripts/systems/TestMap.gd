@@ -497,7 +497,7 @@ func _on_control_gate_body_entered(body: Node, gate_index: int) -> void:
 			_pulse_training_gate(1, Color("#b1fcff"))
 			NotificationManager.record_entry(
 				"控速穿门",
-				"沿蓝色雪线依次穿门。下坡要快，抵达平地前要把速度收回来。"
+				"风穿过旧旗门，铃声比雪板先到。"
 			)
 		return
 	if not _control_active or gate_index != _control_stage:
@@ -554,7 +554,7 @@ func _on_player_attack_performed(world_position: Vector2, snowflow_ratio: float)
 			create_tween().tween_property(_strike_target_root, "modulate", Color.WHITE, 0.4)
 			NotificationManager.record_entry(
 				"斩击雪势不足",
-				"让雪势达到 60% 以上，再从雪沟上方斩过目标。"
+				"旧铜铃只轻轻响了一下。"
 			)
 		return
 	var first_completion := not GameManager.has_story_flag(_STRIKE_CHALLENGE_FLAG)

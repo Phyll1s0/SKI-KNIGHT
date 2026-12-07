@@ -271,6 +271,18 @@ func _test_map_visual_runtime() -> void:
 		var map := packed.instantiate()
 		map.process_mode = Node.PROCESS_MODE_DISABLED
 		add_child(map)
+		const CHART := preload("res://scripts/ui/MountainChart.gd")
+		var atlas = map.get_node("HUD/Minimap/FullMap")
+		atlas._collect_map_data()
+		var rooms: Array[Dictionary] = atlas._rooms
+		var links := CHART.paths(rooms)
+		for room in rooms:
+			_expect(CHART.STATIONS.has(room.id), "atlas station placed for "+room.id)
+			for edge in room.exits:
+				var to: String = edge.target_room
+				if edge.has("destination_scene") or not atlas._room_ids.has(to): continue
+				_expect(links.any(func(pair): return (pair.a==room.id and pair.b==to) or (pair.b==room.id and pair.a==to)),
+					"atlas joins %s to %s" % [room.id,to])
 		var particle := map.get_node_or_null(String(definition.get("particle", ""))) as CPUParticles2D
 		var panel := map.get_node_or_null("MountainVista/Horizon") as Sprite2D
 		var section := map.get_node_or_null("ExposedMountainside") as MeshInstance2D

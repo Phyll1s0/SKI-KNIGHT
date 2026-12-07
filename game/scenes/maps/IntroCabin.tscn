@@ -147,7 +147,7 @@ interaction_radius = 104.0
 entry_id = "mentor_departure_warning"
 entry_title = "逆风留言"
 log_source = "山脚小屋"
-note_text = "药在炉边，我先上山探路。你替我去看看冰川营地的火。\n一声是问路。听见两声，就回来吃饭。夹楼上的旧铜铃还拴着红布：路上看见同样的结，就知道那条路从前走过药橇。"
+note_text = "药橇又停在第一锁了。岚爪从没让那串铃在雪里响一整夜。\n我去看看。炉上有汤。听见两声铃，就回来吃饭。"
 signature_text = "—— 师父"
 
 [node name="LoftStep" type="StaticBody2D" parent="."]
@@ -170,5 +170,5 @@ interaction_radius = 90.0
 entry_id = "rescue_knot_sketch"
 entry_title = "两种绳结"
 log_source = "木屋夹楼"
-note_text = "活结朝外，可以进去。木闩朝里，要从另一头开。图角是我小时候加的：铜铃下面那条弯弯的线不是雪路，是师父的围巾。"
+note_text = "师父每送一趟药，就在铜铃上系个红布结。\n我把结画得太大了，倒像她的围巾。"
 signature_text = "旧练习册 · 第七页"

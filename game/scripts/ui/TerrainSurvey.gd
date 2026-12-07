@@ -5,13 +5,16 @@ var runs: Dictionary = {}
 var cabins: Array[Node2D] = []
 var rooms: Array[Dictionary] = []
 var measure_relief := false
+var _ink: Dictionary = {}
 
 func collect(map: Node, definitions: Array[Dictionary]) -> void:
 	runs.clear()
+	_ink.clear()
 	cabins.clear()
 	rooms = definitions.duplicate()
 	rooms.sort_custom(func(a: Dictionary, b: Dictionary): return a.rect.get_area() < b.rect.get_area())
 	for body: StaticBody2D in map.find_children("*", "StaticBody2D", true, false):
+		if body.name in [&"WallLeft",&"WallRight",&"LakeBoundaryWall",&"WallLeftExt",&"WallRightExt"]: continue
 		if not body.is_visible_in_tree() or not (body.collision_layer & 1):
 			continue
 		if body.has_method("survey_track"):
@@ -46,6 +49,40 @@ func collect(map: Node, definitions: Array[Dictionary]) -> void:
 					_record(a, b, false, depths)
 
 # Stop at this body's underside. A catwalk must not look like a solid mountain.
+# A collision edge can cross most of a room. Split it at grid boundaries,
+# retaining the original slope and thickness through every surveyed interval.
+func inked_runs(scene: String, id: String) -> Array:
+	if id.is_empty(): return runs.get(id,[])
+	var cells: Dictionary = GameManager.charted_tracks.get(scene,{}).get(id,{})
+	if cells.is_empty(): return []
+	if cells.has("*"): return runs.get(id,[])
+	if _ink.has(id) and _ink[id].count == cells.size(): return _ink[id].edges
+	var edges := []
+	for run: Array in runs.get(id,[]):
+		var a: Vector2 = run[0]
+		var b: Vector2 = run[1]
+		var cuts: Array[float] = [0.0,1.0]
+		for axis in 2:
+			var step := GameManager.CHART_CELL[axis]
+			var first := floori(minf(a[axis],b[axis])/step)+1
+			var last := ceili(maxf(a[axis],b[axis])/step)
+			for k in range(first,last):
+				cuts.append(inverse_lerp(a[axis],b[axis],step*k))
+		cuts.sort()
+		var start := -1.0
+		for i in range(1,cuts.size()):
+			var mid := a.lerp(b,(cuts[i-1]+cuts[i])*0.5)
+			var seen := GameManager.chart_shows(scene,id,mid)
+			if seen and start<0: start = cuts[i-1]
+			if start>=0 and (not seen or i==cuts.size()-1):
+				var stop := cuts[i] if seen else cuts[i-1]
+				var d: Vector2 = run[3] if run.size()>3 else Vector2.ZERO
+				edges.append([a.lerp(b,start),a.lerp(b,stop),run[2],
+					Vector2(lerpf(d.x,d.y,start),lerpf(d.x,d.y,stop))])
+				start = -1
+	_ink[id] = {"count":cells.size(),"edges":edges}
+	return edges
+
 func _depth_at(poly: PackedVector2Array, edge: int, t: float) -> float:
 	var at := poly[edge-1].lerp(poly[edge],t)
 	var nearest := INF

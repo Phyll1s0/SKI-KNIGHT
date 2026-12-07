@@ -11,6 +11,7 @@ func _ready() -> void:
 	_mass("WestCap",WEST)
 	_mass("EastCap",EAST)
 	_mass("PackedDrift",LOW)
+	Art.place(self,"WestAbutment",Art.TRESTLE,Vector2(1265,694),Vector2(100,105),Color("#b6c2cb"))
 	for deck in [$WestMezzanine, $EastMezzanine]:
 		var base := Vector2(deck.position.x + deck.profile[-1].x * 0.5, 0)
 		base.y = _height(LOW,base.x)+8
@@ -81,4 +82,4 @@ func _draw_eave(edge: PackedVector2Array) -> void:
 	for p in edge: light.append(Color("#f8fcff"))
 	for p in underside: light.append(Color("#85a4c2"))
 	draw_polygon(edge+underside,light)
-	draw_polyline(edge,Color("#f5fbff"),2.0,true)
+	preload("res://scripts/systems/Firn.gd").crest(self,edge,24.0,Color("#f1f7ff"))

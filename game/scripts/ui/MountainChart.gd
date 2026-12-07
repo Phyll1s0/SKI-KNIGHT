@@ -1,0 +1,208 @@
+extends RefCounted
+
+# Survey stations in side elevation. IDs place rooms, never grant a connection.
+# Interior maps live far outside the playable camera: fold each one back over its pass.
+const STATIONS := {
+	"training_yard":Vector2(60,402), "training_ridge":Vector2(180,297), "snow_shed":Vector2(201,416),
+	"mountain_pass":Vector2(300,260), "cedar_valley":Vector2(388,340),
+	"bell_shelter":Vector2(489,306), "bell_hill":Vector2(554,205), "lift_gorge":Vector2(650,256),
+	"mentor_observatory":Vector2(609,86), "glacier_pass":Vector2(740,325),
+	"post_cutting":Vector2(907,400), "mail_viaduct":Vector2(785,215), "east_post":Vector2(1090,330),
+	"rescue_mail_hall":Vector2(963,220), "rescue_mail_loft":Vector2(1070,119),
+	"rescue_mail_back":Vector2(923,91), "rescue_mail_back_ledge":Vector2(800,50),
+
+	"melt_camp":Vector2(42,350), "three_ice_tongues":Vector2(251,421),
+	"weigh_west_flume":Vector2(146,310), "glacier_weighhouse":Vector2(247,266),
+	"weigh_east_flume":Vector2(357,316), "weigh_sorting_loft":Vector2(255,184),
+	"nightwatch_gallery":Vector2(332,105), "sealed_ice_archive":Vector2(430,46),
+	"first_lock_antechamber":Vector2(466,370), "lynx_lock_room":Vector2(477,192),
+	"star_vault":Vector2(552,28),
+	"rescue_thaw_hall":Vector2(126,199), "rescue_thaw_loft":Vector2(191,114),
+	"rescue_thaw_back":Vector2(55,93), "rescue_thaw_back_ledge":Vector2(141,28),
+	"cirque_lock_spur":Vector2(615,135), "cirque_mouth":Vector2(595,344),
+	"cirque_moraine":Vector2(688,245), "cirque_core":Vector2(680,405),
+	"cirque_bivouac":Vector2(792,333), "cirque_arete":Vector2(796,120),
+	"cirque_chimney":Vector2(909,260), "cirque_balloon":Vector2(989,64),
+	"cirque_ascent":Vector2(1023,218), "cirque_pass":Vector2(1111,326),
+
+	"buried_watchtower":Vector2(60,347), "crosswind_corridor":Vector2(189,261),
+	"wind_column_rift":Vector2(307,182), "guard_antechamber":Vector2(413,334),
+	"second_lock_wind_gate":Vector2(454,98), "lake_inlet":Vector2(560,358),
+	"rescue_sail_hall":Vector2(713,307), "rescue_sail_loft":Vector2(781,215),
+	"rescue_sail_back":Vector2(647,207), "rescue_sail_back_ledge":Vector2(586,138),
+	"gauge_basin":Vector2(845,412), "gauge_station":Vector2(1096,294), "gauge_traverse":Vector2(951,64),
+	"rescue_vane_0":Vector2(954,325), "rescue_vane_1":Vector2(911,232), "rescue_vane_2":Vector2(983,158),
+
+	"blue_lantern_entrance":Vector2(63,182), "black_square_maze":Vector2(337,144),
+	"rescue_prism_2":Vector2(186,69), "rescue_prism_1":Vector2(180,250), "rescue_prism_0":Vector2(237,350),
+	"spillway_turn":Vector2(87,401), "inspection_walk":Vector2(362,282), "buried_river":Vector2(381,425),
+	"broken_bridge_well":Vector2(520,216), "chain_memory_room":Vector2(452,72),
+	"rescue_echo_hall":Vector2(656,151), "rescue_echo_loft":Vector2(808,113),
+	"rescue_echo_back":Vector2(678,50), "rescue_echo_back_ledge":Vector2(551,22),
+	"white_night_core_antechamber":Vector2(722,250), "giant_lock_room":Vector2(906,201),
+	"drumhouse":Vector2(564,352), "chain_intake":Vector2(742,399),
+	"die_bed":Vector2(951,388), "stamp_walk":Vector2(1082,282),
+
+	"pilgrimage_ridge":Vector2(55,418), "rescue_lune_0":Vector2(91,291),
+	"rescue_lune_1":Vector2(151,188), "rescue_lune_2":Vector2(263,121),
+	"crown_steps":Vector2(304,340), "rescue_crown_hall":Vector2(435,227),
+	"rescue_crown_back":Vector2(402,113), "rescue_crown_back_ledge":Vector2(506,47),
+	"rescue_crown_loft":Vector2(545,149), "throne_antechamber":Vector2(643,258),
+	"snow_king_arena":Vector2(784,87), "summit_ribbon":Vector2(1026,209),
+	"new_snow_descent":Vector2(1083,394)
+}
+
+# Bends keep longer bypasses clear of intermediate rooms. Ordered west to east.
+const BENDS := {
+	"buried_watchtower:guard_antechamber":[Vector2(164,409),Vector2(327,409)],
+	"lake_inlet:gauge_traverse":[Vector2(507,225),Vector2(529,63),Vector2(755,45)],
+	"cirque_mouth:cirque_pass":[Vector2(610,452),Vector2(928,452),Vector2(1098,404)],
+	"weigh_west_flume:weigh_east_flume":[Vector2(205,351),Vector2(300,351)],
+	"three_ice_tongues:nightwatch_gallery":[Vector2(406,268),Vector2(395,170)],
+	"melt_camp:rescue_thaw_hall":[Vector2(49,250)],
+	"rescue_thaw_hall:nightwatch_gallery":[Vector2(201,170)],
+	"lake_inlet:gauge_basin":[Vector2(664,426)],
+	"blue_lantern_entrance:black_square_maze":[Vector2(261,161)],
+	"spillway_turn:inspection_walk":[Vector2(113,312),Vector2(308,311)],
+	"pilgrimage_ridge:crown_steps":[Vector2(199,401)],
+	"crown_steps:throne_antechamber":[Vector2(518,339)],
+	"snow_king_arena:new_snow_descent":[Vector2(931,289)]
+}
+const GOLD := Color("#f3cf8e")
+const EDGE := Color("#9bc8cf")
+const ROCK := Color("#10212c")
+const INK := preload("res://scripts/ui/TrailChartInk.gd")
+
+static func station(room: Dictionary) -> Vector2:
+	return STATIONS.get(room.id, room.rect.get_center() * 0.13)
+
+static func locked(edge: Dictionary) -> bool:
+	var flag := String(edge.get("unlock_flag",""))
+	if not flag.is_empty() and not GameManager.has_story_flag(flag): return true
+	match edge.get("requirement",""):
+		"后空翻": return not SkillManager.can_double_jump()
+		"卡宾": return not SkillManager.has_skill(SkillManager.Skill.CARVING)
+		"冰刃": return not SkillManager.has_skill(SkillManager.Skill.ICE_BLADE)
+	return false
+
+static func frame(rooms: Array[Dictionary], size: Vector2, zoom: float, focus: String, compact: bool) -> Transform2D:
+	var box := Rect2(station(rooms[0]),Vector2.ZERO)
+	for room in rooms: box = box.expand(station(room))
+	var margin := Vector2(13,11) if compact else Vector2(75,57)
+	var span := (size - margin*2) / box.size.max(Vector2(1,1))
+	var factor := minf(minf(span.x,span.y),0.52 if compact else 1.65) * zoom
+	var center := box.get_center()
+	if zoom > 1.01:
+		center = STATIONS.get(focus,center)
+	return Transform2D(0,Vector2.ONE*factor,0,size*0.5-center*factor)
+
+static func paths(rooms: Array[Dictionary]) -> Array[Dictionary]:
+	var known := {}
+	var links: Array[Dictionary] = []
+	for room in rooms: known[room.id] = station(room)
+	var seen := {}
+	for room in rooms:
+		for edge in room.exits:
+			var target: String = edge.target_room
+			if edge.has("destination_scene") or not known.has(target) or target==room.id: continue
+			var a: String = room.id
+			var b := target
+			if known[a].x > known[b].x or (known[a].x == known[b].x and a>b):
+				a = target
+				b = room.id
+			var key := a+":"+b
+			# A second door back to the same chamber can be a latched return.
+			var gate := locked(edge)
+			var kind := String(edge.get("kind","main"))
+			var pair := key + ":" + String(edge.get("unlock_flag",""))
+			if seen.has(pair): continue
+			seen[pair] = true
+			var line := PackedVector2Array([known[a]])
+			var delta: Vector2 = known[b]-known[a]
+			var bends: Array = BENDS.get(key,[])
+			if not bends.is_empty():
+				line.append_array(PackedVector2Array(bends))
+			else:
+				var side := 1 if (key.hash() % 2 == 0) else -1
+				var bend := delta.normalized().orthogonal() * side * minf(16,delta.length()*0.13)
+				if key in ["broken_bridge_well:rescue_echo_hall","crown_steps:rescue_crown_hall"]:
+					bend = delta.normalized().orthogonal() * (43 if kind=="shortcut" else -43)
+				line.append(known[a] + delta*0.31 + bend)
+				line.append(known[a] + delta*0.71 + bend*0.7)
+			line.append(known[b])
+			links.append({"a":a,"b":b,"line":line,"locked":gate,"cave":edge.has("passage_peer"),"kind":kind})
+	return links
+
+# Follow actual directed exits. Drawing both directions of a pass only once must
+# not make a one-way drop or a closed latch available to the route finder.
+static func route(rooms: Array[Dictionary], start: String, goal: String) -> Array[String]:
+	var index := {}
+	for room in rooms: index[room.id] = room
+	if not index.has(start) or not index.has(goal): return []
+	var parent := {}
+	parent[start] = ""
+	var queue := [start]
+	while not queue.is_empty():
+		var id: String = queue.pop_front()
+		if id == goal: break
+		for exit in index[id].exits:
+			var to: String = exit.target_room
+			if not index.has(to) or parent.has(to) or exit.has("destination_scene") or locked(exit): continue
+			parent[to] = id
+			queue.append(to)
+	var result: Array[String] = []
+	if not parent.has(goal): return result
+	while goal != "":
+		result.push_front(goal)
+		goal = parent[goal]
+	return result
+
+static func stroke(c: Control, links: Array[Dictionary], view: Transform2D, route_ids: Array[String], compact: bool) -> void:
+	for link in links:
+		var line: PackedVector2Array = view * link.line
+		var i := route_ids.find(link.a)
+		var active: bool = not link.locked and i>=0 and abs(route_ids.find(link.b)-i)==1 and route_ids.has(link.b)
+		var color := GOLD if active else (Color("#bc9383") if link.locked else (Color("#78b4ab") if link.cave else EDGE))
+		var width := 3.2 if compact else (11.0 if link.cave else 14.0)
+		c.draw_polyline(line,Color("#09131e"),width+4,true)
+		c.draw_polyline(line,color,width,true)
+		if compact: continue
+		c.draw_polyline(line,Color("#594832") if active else ROCK,width-3.5,true)
+		if link.cave or active or link.locked:
+			for j in range(1,line.size()):
+				c.draw_dashed_line(line[j-1],line[j],color,2.1,4.0,true)
+		if link.locked:
+			INK.glyph(c,"lock",line[1].lerp(line[2],0.5))
+
+static func relief(c: Control, room: Dictionary, pos: Vector2, selected: bool, match_filter: bool, width: float) -> void:
+	# Hand-cut rock shelves: the top catches light, the underside is hatched.
+	var cave: bool = String(room.id).begins_with("rescue_") or room.id in ["buried_river","snow_shed","inspection_walk","drumhouse"]
+	var fill := Color("#34615f") if cave else Color("#39586e")
+	var edge := Color("#96d3c1") if cave else EDGE
+	if selected:
+		fill = Color("#806043")
+		edge = GOLD
+	elif not match_filter:
+		fill = ROCK
+		edge = Color("#51656e")
+	var top := PackedVector2Array()
+	var base := PackedVector2Array()
+	var seed_value: float = room.id.hash()%79
+	for i in 13:
+		var u := (i-6)/6.0
+		var taper := 1.0 - pow(absf(u),3.5)
+		var x := u*width
+		var h := 8 + taper*(12+5*cos(seed_value+u*3)+2*sin(i*17+seed_value))
+		top.append(pos+Vector2(x,-h))
+		base.append(pos+Vector2(x,8+taper*(10+4*sin(seed_value+i*7))))
+	base.reverse()
+	var face := top+base
+	var colors := PackedColorArray()
+	for p in top: colors.append(fill.lightened(0.12))
+	for p in base: colors.append(fill.darkened(0.52))
+	c.draw_polygon(face,colors)
+	face.append(face[0])
+	c.draw_polyline(face,edge,1.55,true)
+	c.draw_polyline(top,edge.lightened(0.26),2.4,true)
+	for i in range(2,11):
+		c.draw_line(base[i]+Vector2(-2,-2),base[i]+Vector2(2,-7),Color(edge,0.42),1,true)

@@ -16,6 +16,10 @@ const BEDS := [
 	["SummitSpine", "FloorBossArena", "SlopeDescentA", "ValleyFloorA", "SlopeDescentB", "ValleyFloorB", "SlopeFinal", "FloorExit"],
 	["FloorMidA", "SlopeEntryR", "SlopeMid1L", "FloorMidB", "FloorMidC", "FloorMidD",
 	 "FloorDeepA", "FloorDeepB", "SlopeDeep1R", "SlopeDeep2L", "SlopeDeepSteepR"]]
+# Undercut routes share the floor shader, but must never enter the valley
+# union used for seating props beneath the traversable overhangs.
+const CIRQUE_SHELVES := ["SealedIceArchiveShelf", "EastCirque/LockSpur", "EastCirque/BlueArete", "EastCirque/LaunchSpur",
+	"EastCirque/LateralMoraine", "EastCirque/CorePocket", "EastCirque/FallenSerac", "SecretRoom", "BossRoomCeiling"]
 # x, grove illustration, height in world units. Leave junctions, landmarks and arenas open.
 const GROVES := [
 	[[535,0,135],[855,3,96],[3188,0,185],[3480,3,127],[3920,0,105],[5580,3,118],[7370,0,154]],
@@ -31,13 +35,16 @@ static func install(map: Node2D) -> void:
 	vista.configure(zone, map.camera_limit_right)
 	map.add_child(vista)
 	# Camera boundary colliders aren't rock faces. Leave their physics intact.
-	for name in ["WallLeft", "WallRight"]:
+	for name in ["WallLeft", "WallRight", "LakeBoundaryWall", "WallLeftExt", "WallRightExt"]:
 		var boundary := map.get_node_or_null(NodePath(name))
 		if boundary != null:
 			for skin in boundary.get_children():
 				if skin is Polygon2D or String(skin.name).ends_with("SurfaceSnow"): skin.hide()
 	var shells: Array[PackedVector2Array] = []
-	for path: String in BEDS[zone]:
+	var shelves: Array[PackedVector2Array] = []
+	var beds: Array = BEDS[zone].duplicate()
+	if zone == 1: beds.append_array(CIRQUE_SHELVES)
+	for path: String in beds:
 		var body := map.get_node_or_null(NodePath(path)) as StaticBody2D
 		if body == null or body.collision_layer == 0 or not body.is_visible_in_tree(): continue
 		for child in body.get_children():
@@ -61,7 +68,10 @@ static func install(map: Node2D) -> void:
 				polygon.append(Vector2(limits.end.x, 1520))
 				polygon = Geometry2D.convex_hull(polygon)
 				polygon.resize(polygon.size() - 1)
-			_join(shells, polygon)
+			if path in CIRQUE_SHELVES:
+				shelves.append(polygon)
+			else:
+				_join(shells, polygon)
 			for skin in body.get_children():
 				if skin is Polygon2D or String(skin.name).ends_with("SurfaceSnow"):
 					skin.hide()
@@ -73,16 +83,21 @@ static func install(map: Node2D) -> void:
 	rock.texture = FACES[1 if zone == 4 else zone]
 	var snow := ShaderMaterial.new()
 	snow.shader = preload("res://scripts/effects/SnowLip.gdshader")
-	if zone == 4: snow.set_shader_parameter("rock_tint", Color("#7895af"))
+	snow.set_shader_parameter("firn",preload("res://assets/generated/terrain/firn_section.webp"))
+	snow.set_shader_parameter("blend", [0.2,0.93,0.76,0.48,0.89][zone])
+	snow.set_shader_parameter("rock_tint",[Color.WHITE,Color("#d7f5ff"),Color("#d3dbea"),Color("#ffe2d1"),Color("#8bc2db")][zone])
 	rock.material = snow
 	var verts := PackedVector2Array()
 	var uvs := PackedVector2Array()
-	for outline in shells: _cut_section(outline, zone, verts, uvs)
+	var margins := PackedColorArray()
+	for outline in shells: _cut_section(outline, zone, verts, uvs, margins)
+	for shelf in shelves: _cut_section(shelf, zone, verts, uvs, margins, true)
 	if not verts.is_empty():
 		var buffers := []
 		buffers.resize(Mesh.ARRAY_MAX)
 		buffers[Mesh.ARRAY_VERTEX] = verts
 		buffers[Mesh.ARRAY_TEX_UV] = uvs
+		buffers[Mesh.ARRAY_COLOR] = margins
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, buffers)
 		rock.mesh = mesh
@@ -150,7 +165,12 @@ static func _crossings(poly: PackedVector2Array, x: float) -> Array[PackedVector
 	edges.sort_custom(func(a, b): return _height(a,x) < _height(b,x))
 	return edges
 
-static func _cut_section(poly: PackedVector2Array, zone: int, verts: PackedVector2Array, uv: PackedVector2Array) -> void:
+static func _cut_section(poly: PackedVector2Array, zone: int, verts: PackedVector2Array, uv: PackedVector2Array, margins: PackedColorArray, shelf := false) -> void:
+	var ends: Array[float] = []
+	# Only weather a bare cliff face. An internal joint must remain opaque.
+	for i in poly.size():
+		var wall := poly[i]-poly[i-1]
+		if absf(wall.x)<0.1 and absf(wall.y)>(18 if shelf else 115): ends.append(poly[i].x)
 	var xs: Array[float] = []
 	for p in poly:
 		if not xs.has(p.x): xs.append(p.x)
@@ -162,11 +182,16 @@ static func _cut_section(poly: PackedVector2Array, zone: int, verts: PackedVecto
 			for j in steps:
 				var pair: Array[PackedVector2Array] = []
 				var coords: Array[PackedVector2Array] = []
+				var sides: Array[float] = []
 				for t in [float(j)/steps, float(j+1)/steps]:
 					var x := lerpf(xs[i-1],xs[i],t)
+					var margin := 1.0
+					for cliff in ends: margin = minf(margin,absf(x-cliff)/48.0)
+					sides.append(margin)
 					var y := _height(edges[k],x)
 					var bed := maxf(0,_height(edges[k+1],x)-y)
 					var powder := snow_depth(zone, x, y)
+					if shelf: powder = clampf(bed*0.45,9,30)
 					var column := PackedVector2Array()
 					var tex := PackedVector2Array()
 					for d: float in [0.0, minf(powder,bed), minf(powder+60,bed), minf(powder+185,bed), bed]:
@@ -181,6 +206,7 @@ static func _cut_section(poly: PackedVector2Array, zone: int, verts: PackedVecto
 						var row := band+(index & 1)
 						verts.append(pair[side][row])
 						uv.append(coords[side][row])
+						margins.append(Color(sides[side],1,1,1))
 
 static func snow_depth(zone: int, x: float, y: float) -> float:
 	# World coordinates keep both sides of a joint on the same snowpack horizon.

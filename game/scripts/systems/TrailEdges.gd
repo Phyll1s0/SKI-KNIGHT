@@ -11,7 +11,7 @@ const POST := Rect2(1006, 562, 353, 424)
 const REGIONS := [SLATE, ICE, SLATE, SUNSET, CAVE]
 # Never dress invisible walls, shutters or the underside of a room as snow.
 const SHELVES := ["HighStep*", "HighExitStep*", "UpperCorridor*", "RightClimbLanding",
-	"SortingHatchEast", "SecretRoom", "MidPlat*", "MidBridge*", "DeepPlat*", "UpperExit*",
+	"SortingHatchEast", "MidPlat*", "MidBridge*", "DeepPlat*", "UpperExit*",
 	"HighRidge*", "HighCorridor", "HighExitPlatform", "HiddenRoomFloor", "ShelfA", "ShelfB"]
 
 static func piece(parent: Node2D, rect: Rect2, size: Vector2) -> Sprite2D:
@@ -38,6 +38,18 @@ static func install(map: Node2D, zone: int, floor_at: Callable) -> void:
 		var depth := clampf(size.x * 0.19, 20.0, size.y + 14.0)
 		var shelf := piece(col, REGIONS[zone], Vector2(size.x, depth))
 		shelf.name = "SnowShelf"
+		if zone!=0:
+			shelf.texture = preload("res://assets/generated/terrain/firn_section.webp")
+			var span := minf(1490,size.x*3.3)
+			shelf.region_rect = Rect2(fposmod(col.global_position.x*1.8,1536-span),12,span,370)
+			shelf.scale = Vector2(size.x,depth+7) / shelf.region_rect.size
+			depth += 7
+			var rind := ShaderMaterial.new()
+			rind.shader = preload("res://scripts/effects/ShelfRind.gdshader")
+			rind.set_shader_parameter("cells",shelf.region_rect.size)
+			rind.set_shader_parameter("seed_phase",col.global_position.x)
+			shelf.material = rind
+			shelf.self_modulate = [Color.WHITE,Color("#d1f1ff"),Color("#dce5ff"),Color("#ffe3d6"),Color("#9cbddc")][zone]
 		shelf.position.y = (depth - size.y) * 0.5 - 0.8
 		shelf.z_index = -1
 		var top := map.to_local(col.to_global(Vector2.UP * size.y * 0.5))
@@ -53,9 +65,8 @@ static func install(map: Node2D, zone: int, floor_at: Callable) -> void:
 
 static func _add_spur(col: CollisionShape2D, zone: int, size: Vector2, drop: float, dx: float) -> void:
 	# Recessed behind all routes; the white shelf alone carries the rider.
-	var frame := 1 if zone in [1,4] else (2 if zone == 3 else 0)
-	if zone == 1 and col.get_parent().name in [&"HighStepB", &"HighExitStepB", &"UpperCorridorExt"]:
-		frame = 0
+	if zone == 1: return # The patrol steps share the continuous western cirque wall.
+	var frame := 1 if zone == 4 else (2 if zone == 3 else 0)
 	var rock := Sprite2D.new()
 	rock.name = "Buttress"
 	rock.texture = SPURS

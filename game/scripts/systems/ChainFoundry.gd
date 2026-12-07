@@ -1,5 +1,7 @@
 extends Node2D
 
+const Art := preload("res://scripts/systems/AlpineStructures.gd")
+
 const WALL := preload("res://assets/generated/backgrounds/rescue_iceworks.webp")
 const STRATA := preload("res://assets/generated/terrain/cave_blue_wall_surface.png")
 const RIM := Color("#a1c9c6")
@@ -29,33 +31,24 @@ func _solid(id: String, shape: PackedVector2Array) -> void:
 	add_child(hull)
 
 func _paint(c: Node2D, shape: PackedVector2Array) -> void:
+	# Fade the vault into the upper cavern instead of a hard rectangular cut.
 	for i in 2:
-		c.draw_set_transform(Vector2(3490+1590*(i+1 if i==1 else i),1070),0,Vector2(-1 if i==1 else 1,1))
-		c.draw_texture_rect(WALL,Rect2(0,0,1590,860),false,Color("#a1a2ab"))
-	c.draw_set_transform(Vector2.ZERO)
+		for band in 2:
+			var y := 1070 if band==0 else 1250
+			var lower := 1250 if band==0 else 1930
+			var x := 3490+1590*i
+			var face := PackedVector2Array([Vector2(x,y),Vector2(x+1590,y),Vector2(x+1590,lower),Vector2(x,lower)])
+			var uv := PackedVector2Array()
+			for p in face: uv.append(Vector2(absf(p.x-5080)/1590.0,(p.y-1070)/860.0))
+			var ink := Color("#839eaf")
+			var top := Color(ink,float(band))
+			c.draw_polygon(face,PackedColorArray([top,top,ink,ink]),uv,WALL)
 	for beam in [[4850,1533,1686],[5110,1450,1710],[5800,1350,1703],[6125,1387,1649],[6310,1480,1618]]:
 		var a := Vector2(beam[0],beam[1])
 		c.draw_line(a,Vector2(a.x+6,beam[2]),IRON,11,true)
 		c.draw_line(a+Vector2(2,58),a+Vector2(66,-5),IRON,6,true)
 		c.draw_line(a+Vector2(-10,9),a+Vector2(11,10),BRASS,4,true)
-	# The three bars cast into the die repeat the giant's counterweight insignia.
-	var origin := Vector2(6060,1364)
-	c.draw_set_transform(origin)
-	for foot in [-64,54]:
-		c.draw_colored_polygon(PackedVector2Array([Vector2(foot,4),Vector2(foot+14,4),
-			Vector2(foot+11,-110),Vector2(foot+3,-110)]),IRON)
-		c.draw_line(Vector2(foot+4,-105),Vector2(foot+4,-10),BRASS,2,true)
-	c.draw_rect(Rect2(-69,-117,143,15),IRON)
-	c.draw_rect(Rect2(-36,-100,60,20),Color("#344953"))
-	c.draw_line(Vector2(-6,-84),Vector2(-6,-54),BRASS,8,true)
-	c.draw_rect(Rect2(-29,-59,48,20),IRON)
-	for i in 3:
-		c.draw_line(Vector2(-18+i*11,-55),Vector2(-21+i*11,-44),BRASS,3,true)
-	var wheel := Vector2(61,-71)
-	c.draw_circle(wheel,16,BRASS,false,3,true)
-	for i in 5:
-		c.draw_line(wheel,wheel+Vector2.from_angle(TAU*i/5.0)*15,BRASS,2,true)
-	c.draw_set_transform(Vector2.ZERO)
+	Art.stamp(c,Art.PRESS,Vector2(6060,1370),Vector2(154,151),Color("#b7cfdb"))
 	for i in 10:
 		var link := Vector2(3700+i*285,1290+26*sin(i))
 		for j in 4:
@@ -65,14 +58,5 @@ func _paint(c: Node2D, shape: PackedVector2Array) -> void:
 		uv.append(p/Vector2(790,610))
 	c.draw_colored_polygon(shape,Color("#adbfc2"),uv,STRATA)
 	c.draw_colored_polygon(shape,Color(0.12,0.22,0.24,0.34))
-	c.draw_polyline(PackedVector2Array(BED),RIM,3,true)
-	for i in range(1,BED.size()):
-		var a: Vector2 = BED[i-1]
-		var b: Vector2 = BED[i]
-		var chips := ceili(a.distance_to(b)/13)
-		for j in chips:
-			var s := a.lerp(b,float(j)/chips)
-			var seed := sin(i*18.7+j*4.6)
-			var end := a.lerp(b,(j+1.0)/chips)
-			c.draw_colored_polygon(PackedVector2Array([s,end,end+Vector2(-1,2),s+Vector2(2,4+3*seed)]),Color("#9fbfc1"))
+	preload("res://scripts/systems/Firn.gd").crest(c,PackedVector2Array(BED),148,Color("#9fcbe2"))
 	c.draw_rect(Rect2(6640,1100,30,525),IRON)

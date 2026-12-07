@@ -52,12 +52,6 @@ size = Vector2(96,20)
 [sub_resource type="RectangleShape2D" id="Sh_secret"]
 size = Vector2(500, 20)
 
-[sub_resource type="RectangleShape2D" id="Sh_boss_gate"]
-size = Vector2(28, 220)
-
-[sub_resource type="RectangleShape2D" id="Sh_boss_gate_trigger"]
-size = Vector2(180, 220)
-
 [sub_resource type="RectangleShape2D" id="Sh_plat_xl"]
 size = Vector2(260, 20)
 
@@ -153,7 +147,7 @@ position = Vector2(1420, 850)
 entry_id = "mentor_glacier_beacon_action"
 entry_title = "融冰烽火修复记录"
 log_source = "融冰营地"
-note_text = "我没有杀死那只雪豹。它认得旧雪痕，却已经认不得人。\n我修好营地烽火，又在三段冰舌上刻了安全切线；后来者先学会停住，再去碰第一道锁。"
+note_text = "我把暖炉留在退冰的水声里。今天第一次，岚爪没认出我。\n它伏低时，颈环在冰上划出了一道长痕。"
 signature_text = "—— 北岭守夜人"
 
 [node name="WallLeft" type="StaticBody2D" parent="."]
@@ -317,7 +311,7 @@ position = Vector2(1240, 248)
 entry_id = "first_lock_patrol_record"
 entry_title = "旧巡山道记录"
 log_source = "旧巡山廊"
-note_text = "箱子沉，去时我们在桥下推。回来的橇轻，金旗一路指着营地。\n秤房的交班簿不在门口。抬头，巡山廊缺了一块楼板。"
+note_text = "桥上两道浅痕，桥下两道深痕。出山时空了的橇，为什么回来反而重了？\n值夜人说，有个孩子抱着信睡在暖炉旁。"
 signature_text = "—— 第一锁巡山记录"
 
 [node name="HiddenCacheGlacierHighRoute" parent="." instance=ExtResource("18")]
@@ -366,24 +360,6 @@ color = Color(0.45, 0.58, 0.80, 1.0)
 position = Vector2(3100, 130)
 z_index = -1
 
-[node name="GatePillarL" type="Polygon2D" parent="FirstLockGateVisual"]
-polygon = PackedVector2Array(-188, -164, -144, -172, -134, 58, -196, 58)
-color = Color(0.35, 0.46, 0.66, 0.92)
-
-[node name="GatePillarR" type="Polygon2D" parent="FirstLockGateVisual"]
-polygon = PackedVector2Array(144, -172, 188, -164, 196, 58, 134, 58)
-color = Color(0.35, 0.46, 0.66, 0.92)
-
-[node name="GateArch" type="Line2D" parent="FirstLockGateVisual"]
-width = 6.0
-default_color = Color(0.80, 0.93, 1.0, 0.55)
-points = PackedVector2Array(-176, -148, -92, -202, 0, -216, 92, -202, 176, -148)
-
-[node name="GateRuneA" type="Line2D" parent="FirstLockGateVisual"]
-width = 3.0
-default_color = Color(0.92, 0.98, 1.0, 0.75)
-points = PackedVector2Array(-68, -112, -18, -128, 22, -88, 72, -104)
-
 [node name="BossRoomCeiling" type="StaticBody2D" parent="."]
 position = Vector2(3100, -20)
 [node name="Col" type="CollisionShape2D" parent="BossRoomCeiling"]
@@ -392,27 +368,6 @@ shape = SubResource("Sh_secret")
 [node name="Visual" type="Polygon2D" parent="BossRoomCeiling"]
 polygon = PackedVector2Array(-250.0, -10.0, 250.0, -10.0, 250.0, 10.0, -250.0, 10.0)
 color = Color(0.60, 0.72, 0.90, 1.0)
-
-[node name="BossRoomEntranceTrigger" type="Area2D" parent="."]
-collision_layer = 0
-collision_mask = 2
-position = Vector2(2990, 100)
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="BossRoomEntranceTrigger"]
-shape = SubResource("Sh_boss_gate_trigger")
-
-[node name="BossRoomGate" type="StaticBody2D" parent="."]
-position = Vector2(2862, 100)
-
-[node name="Col" type="CollisionShape2D" parent="BossRoomGate"]
-visible = false
-shape = SubResource("Sh_boss_gate")
-disabled = true
-
-[node name="Visual" type="Polygon2D" parent="BossRoomGate"]
-visible = false
-polygon = PackedVector2Array(-14.0, -110.0, 14.0, -110.0, 14.0, 110.0, -14.0, 110.0)
-color = Color(0.78, 0.90, 1.0, 0.82)
 
 [node name="SecretRoom" type="StaticBody2D" parent="."]
 position = Vector2(3100, 180)
@@ -424,7 +379,7 @@ polygon = PackedVector2Array(-250.0, -10.0, 250.0, -10.0, 250.0, 10.0, -250.0, 1
 color = Color(0.68, 0.79, 0.94, 1.0)
 
 [node name="HiddenCacheGlacierLock" parent="." instance=ExtResource("18")]
-position = Vector2(3100, 146)
+position = Vector2(3005, 146)
 cache_id = "hidden_cache_glacier_lock"
 gold_reward = 55
 cache_title = "守夜人暗格"
@@ -685,7 +640,11 @@ target_scene = "res://scenes/maps/TestMap.tscn"
 spawn_point_name = "FromGlacier"
 
 [node name="IceLynxBoss" parent="." instance=ExtResource("11")]
-position = Vector2(3150, 140)
+position = Vector2(3100, -4622)
+arena_half_width = 609.0
+detect_range = 1360.0
+pounce_range_max = 425.0
+move_speed = 152.0
 
 [node name="PortalToBlizzard" parent="." instance=ExtResource("6")]
 position = Vector2(8480, 650)
@@ -699,5 +658,3 @@ locked_text = "击败冰川雪豹后开启"
 
 [node name="CollisionShape2D" parent="PortalToBlizzard" index="2"]
 disabled = true
-
-[connection signal="body_entered" from="BossRoomEntranceTrigger" to="." method="_on_boss_room_trigger_body_entered"]

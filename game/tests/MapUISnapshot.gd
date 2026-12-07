@@ -11,6 +11,7 @@ func _run() -> void:
 	if output_dir.is_empty():
 		output_dir = OS.get_user_data_dir().path_join("map_ui_snapshots")
 	DirAccess.make_dir_recursive_absolute(output_dir)
+	var previous_chart := GameManager.charted_tracks.duplicate(true)
 	var previous_rooms := GameManager.discovered_rooms.duplicate(true)
 	var previous_room_scene := GameManager.current_room_scene
 	var previous_room_id := GameManager.current_room_id
@@ -33,6 +34,7 @@ func _run() -> void:
 		if first_room_id.is_empty():
 			first_room_id = room_id
 			first_room_name = String(data.get("name", room_id))
+	GameManager.restore_chart(null)
 	GameManager.enter_room(scene_path, first_room_id, first_room_name)
 
 	var player := map.get_node_or_null("Player") as CharacterBody2D
@@ -58,6 +60,7 @@ func _run() -> void:
 	get_tree().current_scene = previous_current_scene
 	map.queue_free()
 	GameManager.discovered_rooms = previous_rooms
+	GameManager.charted_tracks = previous_chart
 	GameManager.current_room_scene = previous_room_scene
 	GameManager.current_room_id = previous_room_id
 	GameManager.current_room_name = previous_room_name

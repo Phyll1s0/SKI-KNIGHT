@@ -3,6 +3,8 @@ extends Node
 signal entry_read(entry_id: String)
 signal log_changed
 
+const SLED_LETTERS: Array[String] = ["rescue_mail_record","rescue_thaw_record"]
+const LENS_FLAG := "sled_letters_reunited"
 const LOCKKEEPER_RECORD_IDS: Array[String] = [
 	"lockkeeper_first_archive",
 	"lockkeeper_second_wind_rule",
@@ -150,6 +152,8 @@ func deserialize(data: Variant) -> void:
 
 
 func _check_collection_progress() -> void:
+	if is_collection_complete(SLED_LETTERS):
+		GameManager.set_story_flag(LENS_FLAG,true)
 	if is_collection_complete(LOCKKEEPER_RECORD_IDS):
 		GameManager.set_story_flag(LOCKKEEPER_COMPLETE_FLAG, true)
 	if is_collection_complete(MENTOR_ACTION_IDS):

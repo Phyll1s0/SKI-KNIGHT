@@ -27,6 +27,9 @@ func _ready() -> void:
 func display(piece: Part) -> void:
 	part = piece
 	region_rect = REGIONS[part]
+	if part == Part.LIFT:
+		texture = load("res://assets/generated/foregrounds/freight_gear.webp")
+		region_rect = Rect2(736,477,791,109)
 	scale = SIZES[part] / region_rect.size
 	offset = Vector2(0, -region_rect.size.y * 0.5) if part != Part.COIN else Vector2.ZERO
 

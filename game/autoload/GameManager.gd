@@ -41,6 +41,9 @@ var pending_equipment_drops: Array[Dictionary] = []
 var death_retry_pending: bool = false
 var story_flags: Dictionary = {}
 var discovered_rooms: Dictionary = {}
+# Logical room entry still drives checkpoints. Ink is earned separately by skiing.
+const CHART_CELL := Vector2(96,72)
+var charted_tracks: Dictionary = {}
 var current_room_scene: String = ""
 var current_room_id: String = ""
 var current_room_name: String = ""
@@ -249,6 +252,45 @@ func is_room_discovered(scene_path: String, room_id: String) -> bool:
 	var scene_rooms: Variant = discovered_rooms.get(scene_path, {})
 	return scene_rooms is Dictionary and bool((scene_rooms as Dictionary).get(room_id, false))
 
+func chart_ground(scene: String, id: String, at: Vector2) -> void:
+	if not is_room_discovered(scene,id): return
+	var sheet: Dictionary = charted_tracks.get(scene,{})
+	var cells: Dictionary = sheet.get(id,{})
+	if cells.has("*"): return
+	var center := Vector2i((at/CHART_CELL).floor())
+	var reach := 2
+	if has_story_flag(StoryLogManager.LENS_FLAG) and EquipmentManager.has_equipment(EquipmentManager.Slot.GOGGLES):
+		reach += 1
+	for x in range(center.x-reach,center.x+reach+1):
+		for y in range(center.y-1,center.y+2):
+			cells["%d:%d"%[x,y]] = true
+	sheet[id] = cells
+	charted_tracks[scene] = sheet
+
+func chart_has_room(scene: String, id: String) -> bool:
+	return is_room_discovered(scene,id) and charted_tracks.get(scene,{}).has(id)
+
+func chart_shows(scene: String, id: String, at: Vector2) -> bool:
+	var cells: Dictionary = charted_tracks.get(scene,{}).get(id,{})
+	var cell := Vector2i((at/CHART_CELL).floor())
+	return cells.has("*") or cells.has("%d:%d"%[cell.x,cell.y])
+
+func restore_chart(saved: Variant) -> void:
+	charted_tracks.clear()
+	# Legacy saves knew whole rooms. Preserve them, never their neighbours.
+	for scene in discovered_rooms:
+		if not discovered_rooms[scene] is Dictionary: continue
+		for id in discovered_rooms[scene]:
+			if not is_room_discovered(scene,id): continue
+			var cells: Variant = {"*":true}
+			if saved is Dictionary:
+				var sheet: Variant = saved.get(scene,{})
+				if not sheet is Dictionary: continue
+				cells = sheet.get(id,{})
+			if cells is Dictionary and not cells.is_empty():
+				if not charted_tracks.has(scene): charted_tracks[scene] = {}
+				charted_tracks[scene][id] = cells.duplicate()
+
 func enter_room(scene_path: String, room_id: String, room_name: String) -> void:
 	if current_room_scene == scene_path and current_room_id == room_id:
 		return
@@ -259,6 +301,7 @@ func enter_room(scene_path: String, room_id: String, room_name: String) -> void:
 
 func clear_room_progress() -> void:
 	discovered_rooms.clear()
+	charted_tracks.clear()
 	current_room_scene = ""
 	current_room_id = ""
 	current_room_name = ""

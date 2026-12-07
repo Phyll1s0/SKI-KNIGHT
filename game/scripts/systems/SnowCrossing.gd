@@ -45,6 +45,7 @@ func _draw() -> void:
 			var right := a.lerp(b, float(j + 1) / count) - Vector2.DOWN * 1.5
 			draw_colored_polygon(PackedVector2Array([left, right, right + Vector2.DOWN * 17,
 					left + Vector2.DOWN * 17]), Color.WHITE, uv, Structures.SHEET)
+	preload("res://scripts/systems/Firn.gd").crest(self,profile,7.0)
 	if rope_rail:
 		var last := Vector2(0, surface_y(0) - 37)
 		var spans := ceili(end / 95.0)

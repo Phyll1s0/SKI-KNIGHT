@@ -8,14 +8,14 @@ const ROUTES := {
 		"west":Vector2(6010,750), "east":Vector2(7670,720), "rooms":["post_cutting","east_post"],
 		"width":2140, "floor":[608,610,675,704,686,618,596], "access":"ramp", "upper":400,
 		"landmark":"红布邮袋、木槽和二楼投递窗", "title":"没有姓名的收件人",
-		"letter":"头一班药橇的签收栏一直空着。翻过纸，背面全是不同人画的小手印。原来师父没忘记问名字；当时孩子们还不会写。",
+		"letter":"药橇的签收栏空着。翻过纸，背面全是小小的手印。最小的那枚沾了铜绿，掌心画着半颗星。\n纸角有一行小字：『另一半跟暖炉走了。』",
 		"object":"麻布投递袋", "mark":"红绳分拣口"},
 	"GlacierMaze": {
 		"id":"thaw", "hall":"解冻渠", "loft":"铜炉样本库", "plate":"ice",
 		"west":Vector2(680,860), "east":Vector2(2020,253), "rooms":["melt_camp","nightwatch_gallery"],
 		"width":2480, "floor":[555,597,706,768,727,612,587], "access":"lift", "upper":410,
 		"landmark":"退冰水线与运送样本的升斗", "title":"一截不再结冰的管子",
-		"letter":"铜管被孩子的围巾裹了三圈。师父曾把炉火全给第一辆药橇，直到有人把自己的围巾解下来，她才明白下一辆车也可以暖。",
+		"letter":"围巾裹着半张回执，铜绿的手印恰好拼成一颗星。\n『师父，药到了。岚爪还守着空橇，不肯走。』\n两张薄纸合在镜前，远处的雪纹也清楚了。",
 		"object":"铜管样本签", "mark":"炉后铜铃"},
 	"BlizzardHighlands": {
 		"id":"sail", "hall":"旧风帆绳场", "loft":"缝帆夹楼", "plate":"depot",

@@ -1,29 +1,26 @@
 extends Node2D
 
-const ART := preload("res://scripts/systems/MapVisualHelper.gd")
+const Art := preload("res://scripts/systems/AlpineStructures.gd")
+
 const DOOR := preload("res://scenes/systems/RescueDoor.tscn")
-const SONDE := preload("res://assets/sprites/cirque_weather_sonde.svg")
-const ROCK := preload("res://assets/generated/terrain/glacier_cracked_surface.png")
+const ROCK := preload("res://assets/generated/terrain/firn_section.webp")
 const RETURN_FLAG := "cirque_passage_open"
+const SERAC := [Vector2(4970,535),Vector2(5026,527),Vector2(5074,504),Vector2(5100,488)]
 const VALLEY := [Vector2(3400,710),Vector2(3520,710),Vector2(3680,735),Vector2(3940,789),Vector2(4270,865),Vector2(4590,943),Vector2(4870,997),Vector2(5090,1006),Vector2(5350,990),Vector2(5610,947),Vector2(5870,915),Vector2(6100,916),Vector2(6350,955),Vector2(6560,985),Vector2(6780,985),Vector2(7000,951),Vector2(7220,876),Vector2(7500,789),Vector2(7730,710),Vector2(7980,665),Vector2(8180,650),Vector2(8520,650),Vector2(8720,661)]
 const RIDGE_W := [Vector2(3350,170),Vector2(3540,170),Vector2(3780,202),Vector2(4020,259),Vector2(4300,302),Vector2(4620,383),Vector2(4780,434),Vector2(4920,465)]
 const RIDGE_M := [Vector2(5100,488),Vector2(5270,493),Vector2(5550,463),Vector2(5880,398),Vector2(6140,375),Vector2(6365,375)]
 const RIDGE_E := [Vector2(6520,381),Vector2(6790,360),Vector2(7090,378),Vector2(7310,415),Vector2(7510,482),Vector2(7780,542)]
 const BENCH := [Vector2(3710,638),Vector2(3890,620),Vector2(4180,572),Vector2(4430,547),Vector2(4660,550),Vector2(4880,584),Vector2(5090,619),Vector2(5270,667),Vector2(5460,724)]
 const CORE := [Vector2(4350,790),Vector2(4490,800),Vector2(4650,802),Vector2(4760,800)]
-const TIMBER := Color("#645953")
-const ICE := Color("#7ba8b0")
-const SNOW := Color("#e2eff0")
-const CLOTH := Color("#bb6854")
 
 func _ready() -> void:
-	_mass("BasinSnow",VALLEY,350,Color("#7697a5"))
-	_mass("LockSpur",RIDGE_W,54,ICE)
-	_mass("BlueArete",RIDGE_M,72,ICE)
-	_mass("LaunchSpur",RIDGE_E,55,ICE)
-	_mass("LateralMoraine",BENCH,48,Color("#8a9a9d"))
-	_mass("CorePocket",CORE,24,Color("#7899a3"))
-	_mass("FallenSerac",[Vector2(4970,535),Vector2(5026,527),Vector2(5074,504),Vector2(5100,488)],15,ICE)
+	_mass("BasinSnow",VALLEY,350)
+	_mass("LockSpur",RIDGE_W,54)
+	_mass("BlueArete",RIDGE_M,72)
+	_mass("LaunchSpur",RIDGE_E,55)
+	_mass("LateralMoraine",BENCH,48)
+	_mass("CorePocket",CORE,24)
+	_mass("FallenSerac",SERAC,15)
 	var west := _door("WestSnowDoor",Vector2(3510,710),false)
 	var east := _door("PassSnowDoor",Vector2(8140,653),true)
 	west.other = east
@@ -38,7 +35,7 @@ func _ready() -> void:
 	rockwork.draw.connect(_rockwork.bind(rockwork))
 	add_child(rockwork)
 
-func _mass(id: String, edge: Array, depth: float, tint: Color) -> void:
+func _mass(id: String, edge: Array, depth: float) -> void:
 	var outline := PackedVector2Array(edge)
 	for i in range(edge.size()-1,-1,-1):
 		var p: Vector2 = edge[i]
@@ -50,12 +47,6 @@ func _mass(id: String, edge: Array, depth: float, tint: Color) -> void:
 	var col := CollisionPolygon2D.new()
 	col.polygon = outline
 	body.add_child(col)
-	var face := Polygon2D.new()
-	face.name = "Visual"
-	face.polygon = outline
-	face.color = tint
-	face.z_index = -1
-	body.add_child(face)
 	add_child(body)
 
 func _door(id: String, at: Vector2, opens: bool) -> Area2D:
@@ -119,37 +110,22 @@ func append_rooms(map: Node, rooms: Array[Dictionary]) -> void:
 			"camera":Rect2(left,-180,right-left,1340),"exits":row[5]})
 
 func _landmarks(c: Node2D) -> void:
-	var base := Vector2(5380,985)
-	c.draw_colored_polygon(PackedVector2Array([base+Vector2(-127,0),base+Vector2(-80,-86),base+Vector2(38,-103),base+Vector2(128,0)]),Color("#975e4c"))
-	c.draw_colored_polygon(PackedVector2Array([base+Vector2(2,0),base+Vector2(38,-100),base+Vector2(98,0)]),Color("#684e47"))
-	c.draw_colored_polygon(PackedVector2Array([base+Vector2(28,0),base+Vector2(41,-67),base+Vector2(72,0)]),Color("#f0bd7e"))
-	c.draw_polyline(PackedVector2Array([base+Vector2(-113,-32),base+Vector2(-79,-89),base+Vector2(37,-106),base+Vector2(81,-57)]),SNOW,7,true)
-	for dx in [-1,1]:
-		c.draw_line(base+Vector2(38,-102),base+Vector2(dx*153,0),TIMBER,2,true)
-	for dx in [-73,-43,-13]:
-		c.draw_line(base+Vector2(dx,-81),base+Vector2(dx-33,-4),Color("#bf8469"),2,true)
-		c.draw_line(base+Vector2(dx-24,-16),base+Vector2(dx-31,-13),TIMBER,2,true)
-	c.draw_rect(Rect2(base+Vector2(-105,-18),Vector2(36,16)),TIMBER)
-	c.draw_line(base+Vector2(-110,-2),base+Vector2(-64,-2),Color("#cfab83"),3,true)
-	# The same vermilion balloon is visible from the lower basin and the ridge.
-	var basket := Vector2(7010,365)
-	var bag := basket+Vector2(-39,-136)
-	c.draw_texture_rect(SONDE,Rect2(bag-Vector2(61,75),Vector2(122,150)),false)
-	for side in [-1,1]:
-		c.draw_line(bag+Vector2(side*21,51),basket+Vector2(side*11,-9),TIMBER,2,true)
-	c.draw_rect(Rect2(basket-Vector2(17,12),Vector2(34,22)),TIMBER)
-	for slat in 5:
-		c.draw_line(basket+Vector2(-14+slat*6,-10),basket+Vector2(-13+slat*6,8),Color("#b39170"),2,true)
-	c.draw_line(basket,Vector2(7090,376),TIMBER,2,true)
+	var foot := Vector2(5360,_valley_y(5360)+6)
+	Art.stamp(c,Art.TENT,foot,Vector2(236,175),Color("#dbe7ed"))
+	var basket := Vector2(7020,_height(RIDGE_E,7020)+5)
+	Art.stamp(c,Art.BALLOON,basket,Vector2(150,221),Color("#e7e8ed"))
 	for x: float in [3830,4890,6200,6670,7650,8350]:
-		var p := Vector2(x,_valley_y(x))
-		c.draw_line(p,p+Vector2(-4,-45),TIMBER,4,true)
-		c.draw_colored_polygon(PackedVector2Array([p+Vector2(-4,-44),p+Vector2(23,-39),p+Vector2(-2,-29)]),CLOTH)
+		c.draw_texture_rect_region(Art.SHEET,Rect2(x-10,_valley_y(x)-52,46,57),Art.PENNANT)
 
 func _rockwork(c: Node2D) -> void:
 	# The off-plane cirque wall is continuous. Glacial arches expose the sky between spurs.
-	for data in [[RIDGE_W,[[3980,440],[4680,150]]],[BENCH,[[4505,320]]],
-			[RIDGE_M,[[5630,370],[6260,145]]],[RIDGE_E,[[7240,365]]],[CORE,[]]]:
+	var approach := [Vector2(540,666),Vector2(600,538),Vector2(685,536),Vector2(763,462),
+		Vector2(846,456),Vector2(945,371),Vector2(986,374),Vector2(1042,281),Vector2(1370,285),
+		Vector2(1470,311),Vector2(1570,436),Vector2(1670,285),Vector2(1848,282),Vector2(1990,410),
+		Vector2(2110,280),Vector2(2246,281),Vector2(2327,350),Vector2(2430,381),
+		Vector2(2567,304),Vector2(2638,306),Vector2(2795,242),Vector2(2840,248),Vector2(2910,403)]
+	for data in [[approach,[[1180,354],[1650,328],[2110,277],[2650,210]]],[RIDGE_W,[[3980,440],[4680,150]]],[BENCH,[[4505,320]]],
+			[RIDGE_M,[[5630,370],[6260,145]]],[RIDGE_E,[[7240,365]]],[CORE,[]],[SERAC,[]]]:
 		var ridge: Array = data[0]
 		var first: float = ridge[0].x
 		var last: float = ridge[-1].x
@@ -158,21 +134,27 @@ func _rockwork(c: Node2D) -> void:
 		for i in range(steps,-1,-1):
 			var x := lerpf(first,last,float(i)/steps)
 			var roof := _height(ridge,x)
-			var floor_y := _valley_y(x)+54.0
+			var floor_y := 1040.0 if x<3000 else _valley_y(x)+54.0
 			var depth := floor_y-roof
 			for arch: Array in data[1]:
 				var u := (x-float(arch[0]))/float(arch[1])
 				if absf(u)<1:
 					depth = minf(depth,lerpf(floor_y-roof,82.0,sqrt(1.0-u*u)))
-			var taper := smoothstep(0,195,minf(x-first,last-x))
+			var exposure := minf(x-first,last-x)
+			var taper := smoothstep(0,195,exposure)
+			# Broken bedding planes soften the vaults without touching the ski edge.
+			var fracture := sin(x/45.0)*15 + cos(x/18.0)*6 + sin(x/11.0)*4
+			depth = maxf(55,depth + fracture*smoothstep(0,75,exposure))
 			outline.append(Vector2(x,roof+lerpf(17.0,depth,taper)))
 		var uv := PackedVector2Array()
 		for p in outline:
-			uv.append(p/Vector2(1230,900))
+			# Inset the mirrored sample so the bright painted margin never tiles across a wall.
+			var tile := Vector2((p.x-first)/(last-first),(p.y-_height(ridge,p.x))/680.0)
+			uv.append(Vector2(0.06,0.38)+tile*Vector2(0.88,0.59))
 		var light := PackedColorArray()
 		for p in outline:
 			var depth := p.y - _height(ridge,p.x)
-			light.append(Color(Color("#91a6b9"), 0.93 - 0.64 * smoothstep(46,350,depth)))
+			light.append(Color(Color("#91a6b9"), 0.84 - 0.54 * smoothstep(46,350,depth)))
 		c.draw_polygon(outline,light,uv,ROCK)
 
 func _valley_y(x: float) -> float:

@@ -341,6 +341,12 @@ func _test_ice_lynx_boss(player: MockPlayer) -> void:
 	boss._change_state(states.APPROACH)
 	boss._physics_process(0.016)
 	_expect(boss.velocity.x > 0.0, "first-phase lynx advances in the former dead band")
+	boss.arena_half_width = 609.0
+	boss._arena_max_x = boss.position.x + boss.arena_half_width
+	boss._commit_pass(405.0)
+	_expect(boss._rush and boss._travel>300,"long separation draws a grounded sprint")
+	boss._commit_pass(185.0)
+	_expect(not boss._rush and boss._travel==185,"short pounce fixes its landing before takeoff")
 	boss._finish_pounce()
 	_expect(boss.state == states.RECOVER and boss._recovery_duration >= 1.0, "first pounce offers a full second to punish")
 	player.global_position = boss.global_position + Vector2(24.0, 0.0)

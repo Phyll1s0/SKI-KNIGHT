@@ -80,7 +80,6 @@ var _attack_buffer_timer: float = 0.0
 @export var ice_blade_cooldown: float = 0.8
 var _skill_timer: float = 0.0
 const ICE_BLADE_SCENE := preload("res://scenes/player/IceBlade.tscn")
-const _ATTACK_TRAIL := preload("res://scenes/effects/AttackTrail.tscn")
 const _EQUIPMENT_PICKUP_SCENE := preload("res://scenes/systems/EquipmentPickup.tscn")
 const _SKI_SPRAY_TEXTURE := preload("res://assets/generated/effects/ski_spray_effect.png")
 const _BRAKE_SPRAY_TEXTURE := preload("res://assets/generated/effects/brake_spray_effect.png")
@@ -674,32 +673,35 @@ func _handle_attack() -> void:
 		_update_attack_hitbox()
 		attack_area.position.x = absf(attack_area.position.x)*_strike_facing
 		attack_area.monitoring = true
-		# 攻击拖尾粒子
-		var trail: GPUParticles2D = _ATTACK_TRAIL.instantiate()
-		get_parent().add_child(trail)
-		trail.global_position = attack_area.global_position
-		trail.emitting = true
-		var t_free := get_tree().create_timer(0.5)
-		t_free.timeout.connect(func(): if is_instance_valid(trail): trail.queue_free())
+
+const TIP_PIXELS := [Vector2(121,14),Vector2(198,36),Vector2(226,99),Vector2(207,156)]
 
 func _draw_sword_ribbon() -> void:
-	var elapsed := _ATTACK_POSE_DURATION - _attack_visual_timer
-	var t := clampf(inverse_lerp(_SWORD_START, _SWORD_END, elapsed), 0.0, 1.0)
-	var reach := attack_forward_reach * (1.0 + EquipmentManager.attack_range_bonus())
-	var hand := Vector2(7.0 * _strike_facing, -9.0)
-	var outer := PackedVector2Array()
-	var inner := PackedVector2Array()
-	for i in 10:
-		var u := float(i) / 9.0
-		var angle := lerpf(-1.0, 0.42, t) - (1.0-u) * lerpf(0.14, 0.68, sin(PI*t))
-		var direction := Vector2(cos(angle) * _strike_facing, 0.62 * sin(angle))
-		outer.append(hand + direction * (reach-7.0))
-		inner.append(hand + direction * (reach-7.0-5.0*sin(u*PI)))
-	var edge := outer.duplicate()
-	inner.reverse()
-	outer.append_array(inner)
-	_blade_ribbon.draw_colored_polygon(outer, Color(0.71,0.94,1.0,0.48))
-	_blade_ribbon.draw_polyline(edge, Color(0.92,0.99,1.0,0.85), 1.5, true)
+	# Follow the painted tips of frames 11-14 instead of an independent emitter.
+	var age := _ATTACK_POSE_DURATION-_attack_visual_timer
+	var t := clampf(inverse_lerp(_SWORD_START,_SWORD_END,age),0,1)
+	var weight := sin(PI*t)
+	if weight < 0.02: return
+	if sprite.frame < 11 or sprite.frame > 14: return
+	var hub := Vector2(128,100)
+	var tip: Vector2 = TIP_PIXELS[sprite.frame-11]-hub
+	var hub_local := sprite.get_rect().position+hub
+	var line := PackedVector2Array()
+	var lights := PackedColorArray()
+	var inside := PackedVector2Array()
+	for i in 19:
+		var u := i/18.0
+		var ray := tip.rotated(-(1.0-u)*minf(t*4.6,1.32))
+		ray.x *= _strike_facing
+		var edge := hub_local+ray
+		line.append(sprite.transform*edge)
+		lights.append(Color(0.83,0.97,1.0,weight*u))
+		inside.append(sprite.transform*(edge-ray.normalized()*(0.3+14.0*sin(PI*u)*weight)))
+	inside.reverse()
+	var tint := lights.duplicate()
+	for pt in inside: tint.append(Color(0.20,0.72,0.98,0))
+	_blade_ribbon.draw_polygon(line+inside,tint)
+	_blade_ribbon.draw_polyline_colors(line,lights,1.8,true)
 
 func _cancel_swing() -> void:
 	_is_attacking = false

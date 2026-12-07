@@ -102,6 +102,8 @@ func _get_current_objective() -> String:
 	var scene := get_tree().current_scene
 	if scene == null:
 		return ""
+	if String(scene.name) in ["IntroCabin","TestMap","GlacierMaze"]:
+		return "沿药橇的雪痕，寻找师父。" if GameManager.has_story_flag("boss1_defeated") else "查清师父的药橇为什么没能越过第一锁。"
 	if GameManager.current_room_id.begins_with("rescue_") and GameManager.current_room_scene == scene.scene_file_path:
 		var room := scene.get_node_or_null("MapRooms/Room_" + GameManager.current_room_id)
 		if room != null:
@@ -109,28 +111,6 @@ func _get_current_objective() -> String:
 				return "回路已通，可由两端返回主路" if GameManager.current_room_id.ends_with("_hall") else "记录已收好；落回雪道，从铜铃处返回"
 			return room.challenge_name
 	match String(scene.name):
-		"IntroCabin":
-			return "出门往冰川营地去；师父的留言在桌上"
-		"TestMap":
-			if GameManager.current_room_id == "post_cutting":
-				if GameManager.has_story_flag("viaduct_last_mailbag") and not GameManager.has_story_flag("viaduct_mail_delivered"):
-					return "可在暖窗驿站休息交信，或沿邮沟向东进冰川"
-				return "沿暖窗走低道，或搭西侧升降台上运邮桥"
-			if GameManager.current_room_id == "mail_viaduct":
-				return "取回信号臂旁的邮袋，沿东引桥滑下山" if not GameManager.has_story_flag("viaduct_last_mailbag") else "邮袋已取回；沿东引桥前往冰川"
-			if GameManager.current_room_id in ["glacier_pass", "east_post"]:
-				return "沿旧邮路向东，进入冰川营地"
-			if GameManager.current_room_id in ["training_yard", "training_ridge"]:
-				return "沿雪窝向右；金色训练门可以绕过"
-			return "越过风铃庇护所，到山口找冰川营地"
-		"GlacierMaze":
-			if not GameManager.has_story_flag("boss1_defeated"):
-				if GameManager.current_room_id == "melt_camp":
-					return "去第一锁；点燃坡顶铜炉能化开低道冰刺"
-				if GameManager.has_story_flag("glacier_melt_beacon_lit") and GameManager.current_room_id == "three_ice_tongues":
-					return "循亮灯穿过低道，在前庭乘缆车上锁室"
-				return "选择营地道、疾滑道或旧巡山道，抵达第一锁门"
-			return "从第一锁门进入暴风雪高地"
 		"BlizzardHighlands":
 			match GameManager.current_room_id:
 				"lake_inlet": return "向东下到测雪湖；向西返回守卫前庭"

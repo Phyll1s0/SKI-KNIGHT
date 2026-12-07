@@ -2,7 +2,7 @@ extends Node2D
 
 const Structures := preload("res://scripts/systems/AlpineStructures.gd")
 const DECK := preload("res://scripts/systems/SnowCrossing.gd")
-const SCALE_CASE := preload("res://assets/sprites/glacier_freight_scale.svg")
+const SCALE_CASE := preload("res://assets/generated/foregrounds/freight_gear.webp")
 const FLAG := "glacier_weighbridge_lowered"
 const WEST := Vector2(1270,582)
 const EAST := Vector2(1630,582)
@@ -49,24 +49,17 @@ func _draw() -> void:
 		var width := 132.0 if x == 1545 else 73.0
 		draw_texture_rect_region(Structures.SHEET, Rect2(x - width * 0.5, top, width, y - top + 5),
 				Structures.TRESTLE, Color("#a9b6c1"))
-	draw_colored_polygon(PackedVector2Array([Vector2(1475,351),Vector2(1511,332),Vector2(1578,334),Vector2(1579,369),Vector2(1475,369)]),Color("#50686a"))
-	for x in [1521,1543,1566]:
-		draw_rect(Rect2(x,341,13,16),Color("#c2a077"))
-		draw_line(Vector2(x+6,340),Vector2(x+6,357),BEAM,2)
-	for post: Vector2 in [Vector2(1678,390),Vector2(1798,409)]:
-		draw_line(post,Vector2(post.x,586),BEAM,8,true)
-	draw_polyline(PackedVector2Array([Vector2(1450,365),Vector2(1510,331),Vector2(1585,333)]),BEAM,6,true)
-	draw_polyline(PackedVector2Array([Vector2(1654,401),Vector2(1690,379),Vector2(1833,401)]),OXIDE,9,true)
-	draw_line(Vector2(1690,376),Vector2(1833,398),FROST,4,true)
+	Structures.stamp(self,Structures.WEIGH,Vector2(1540,377),Vector2(153,125),Color("#c5d3de"))
+	draw_texture_rect_region(Structures.SHEET,Rect2(1654,407,169,173),Structures.TRESTLE,Color("#91aebe"))
 	# The dial, arms and counterweight share one mechanical stroke.
 	var pivot := Vector2(1678,425)
-	draw_circle(pivot,15,BEAM,true,-1,true)
-	draw_arc(pivot,11,0,TAU,20,OXIDE,3,true)
+	Structures.stamp(self,Structures.WINCH,pivot+Vector2(0,22),Vector2(53,47))
 	var meter := Vector2(1400,660)
 	draw_line(meter+Vector2(-27,28),Vector2(1370,735),BEAM,6,true)
 	draw_line(meter+Vector2(30,28),Vector2(1434,735),BEAM,6,true)
-	draw_texture(SCALE_CASE,meter-Vector2(80,65))
-	draw_line(meter,meter+Vector2.LEFT.rotated(-0.22+_travel*2.7)*29,Color("#ae4938"),3.5,true)
+	draw_texture_rect_region(SCALE_CASE,Rect2(meter-Vector2(59,66),Vector2(116,126)),
+		Rect2(12,130,682,740),Color("#d6dce4"))
+	draw_line(meter,meter+Vector2.LEFT.rotated(0.34+_travel*2.5)*37,Color("#ae4938"),3.5,true)
 	draw_circle(meter,4,BEAM,true,-1,true)
 	var weight := Vector2(1588,496+64*_travel)
 	draw_polyline(PackedVector2Array([weight,Vector2(1588,422),pivot]),BEAM,3,true)
@@ -75,11 +68,10 @@ func _draw() -> void:
 		var hinge := EAST if side==-1 else WEST
 		var tip := hinge+Vector2(180.0*side,0).rotated(-side*(1.0-_travel)*1.05)
 		if _travel<1.0:
-			draw_line(hinge,tip,BEAM,12,true)
-			draw_line(hinge+Vector2.UP*5,tip+Vector2.UP*5,FROST,3,true)
+			draw_set_transform(hinge,(tip-hinge).angle())
+			draw_texture_rect_region(SCALE_CASE,Rect2(0,-11,180,25),Rect2(736,455,791,132))
+			draw_set_transform(Vector2.ZERO)
 		draw_circle(hinge,8,OXIDE,true,-1,true)
 	for at: Vector2 in [Vector2(440,735), WEST, Vector2(2820,558)]:
-		draw_line(at,at-Vector2(0,37),BEAM,3,true)
-		var fly := at-Vector2(0,36)
-		var tip := Vector2(-23,6) if _travel==1.0 else Vector2(-7,20)
-		draw_colored_polygon(PackedVector2Array([fly,fly+tip,fly+Vector2(0,12)]),Color("#edbc69") if _travel==1.0 else Color("#7d8b85"))
+		draw_texture_rect_region(Structures.SHEET,Rect2(at-Vector2(10,51),Vector2(44,55)),
+			Structures.PENNANT,Color.WHITE if _travel==1.0 else Color("#89a4ba"))

@@ -64,18 +64,17 @@ const _REDUCED_PLATFORM_NODES: Array[String] = [
 @onready var _portal_to_blizzard: Area2D = $PortalToBlizzard
 @onready var _portal_label: Label = $PortalToBlizzard/PortalLabel
 @onready var _portal_collision: CollisionShape2D = $PortalToBlizzard/CollisionShape2D
-@onready var _boss_room_trigger: Area2D = $BossRoomEntranceTrigger
-@onready var _boss_room_gate: StaticBody2D = $BossRoomGate
-@onready var _boss_room_gate_shape: CollisionShape2D = $BossRoomGate/Col
-@onready var _boss_room_gate_visual: Polygon2D = $BossRoomGate/Visual
+const VAULT := Rect2(2460,-5160,1280,720)
+const OUTER_DOOR := Vector2(3110,170)
+const INNER_DOOR := Vector2(2580,-4600)
+var _outside_zoom := Vector2.ONE
+var _return_door: Area2D
 
 var _speed_route_active: bool = false
 var _speed_route_stage: int = 0
 var _speed_route_elapsed: float = 0.0
 var _speed_route_repeat_cooldown: float = 0.0
 var _speed_route_notice_cooldown: float = 0.0
-
-const _BOSS_ROOM_ENTRY_X := 2940.0
 
 func _ready() -> void:
 	var migrated_rest := migrate_removed_rest_respawn(
@@ -93,10 +92,34 @@ func _ready() -> void:
 	_setup_noncombat_interaction()
 	_upgrade_map_readability()
 	preload("res://scripts/systems/AlpineExposure.gd").install(self)
+	_dress_first_lock()
 	_setup_route_choices()
+	_build_lock_vault()
 	_configure_boss1_flow()
 	if migrated_rest:
 		SaveSystem.save()
+
+func _dress_first_lock() -> void:
+	const Art := preload("res://scripts/systems/AlpineStructures.gd")
+	# Tie the archive above the patrol path into the same recessed spur.
+	Art.place(self,"ArchiveSpur",Art.CRAG,Vector2(2416,843),Vector2(583,744),Color("#7f9bb5"),-11)
+	Art.place(self,"ArchiveWestPier",Art.STONE_PIER,Vector2(2310,278),Vector2(98,161),Color("#9eb7cd"),-7)
+	var hall := $FirstLockGateVisual
+	hall.z_index = -6
+	Art.place(hall,"WatchStandard",Art.STAR,Vector2(8,-158),Vector2(103,121))
+	for x in [-163,0,163]:
+		Art.place(hall,"Vault%d"%x,Art.LOCK_ARCH,Vector2(x,50),Vector2(188,221),
+			Color("#9eb8d5") if x==0 else Color("#819cbd"))
+	for x in [-187,184]:
+		Art.place(hall,"Footing%d"%x,Art.STONE_PIER,Vector2(x,668),Vector2(246,634),Color("#8ba1ba"),-1)
+	var gate := $LockShutter
+	var visual: Polygon2D = gate.get_node("Visual")
+	visual.self_modulate = Color.TRANSPARENT
+	for skin in gate.get_children():
+		if String(skin.name).ends_with("SurfaceSnow"): skin.hide()
+	var size: Vector2 = gate.get_node("Col").shape.size
+	Art.place(visual,"SealedGrille",Art.GRILLE,Vector2(0,173-gate.position.y),
+		Vector2(size.x+23, minf(size.y,204)))
 
 func _process(delta: float) -> void:
 	super._process(delta)
@@ -119,28 +142,79 @@ func _setup_noncombat_interaction() -> void:
 		"position": Vector2(824, 812),
 		"display_name": "融冰营地烽火",
 		"prompt": "点亮烽火",
-		"completion": "低道冰刺融化了，冰塔结冰变慢。商人身旁的升降台通往高路。",
+		"completion": "冰层深处传来融水声。",
 		"style": 1,
 		"heal_ratio": 0.12,
 	})
+
+func _build_lock_vault() -> void:
+	const Door := preload("res://scenes/systems/RescueDoor.tscn")
+	var vault := Node2D.new()
+	vault.name = "FirstVault"
+	vault.position = VAULT.position
+	add_child(vault)
+	var backdrop := Sprite2D.new()
+	backdrop.texture = preload("res://assets/generated/backgrounds/first_vault.webp")
+	backdrop.position = Vector2(640,388)
+	backdrop.scale = Vector2(1392,788)/backdrop.texture.get_size()
+	backdrop.z_index = -8
+	vault.add_child(backdrop)
+	for block: Rect2 in [Rect2(-40,560,1360,360), Rect2(-40,-80,48,640), Rect2(1272,-80,48,640)]:
+		var body := StaticBody2D.new()
+		var col := CollisionShape2D.new()
+		var shape := RectangleShape2D.new()
+		shape.size = block.size
+		col.shape = shape
+		col.position = block.get_center()
+		body.add_child(col)
+		vault.add_child(body)
+	vault.z_index = -1
+	vault.draw.connect(_draw_vault_floor.bind(vault))
+	for inside in [false,true]:
+		var door = Door.instantiate()
+		door.name = "VaultReturn" if inside else "VaultMouth"
+		door.position = INNER_DOOR if inside else OUTER_DOOR
+		door.into_wall = true
+		door.passage_verb = "出洞" if inside else "入洞"
+		door.rider = _player
+		add_child(door)
+		if inside:
+			_return_door = door
+			door.other = $VaultMouth
+			$VaultMouth.other = door
+
+func _draw_vault_floor(canvas: Node2D) -> void:
+	var stone := preload("res://assets/generated/terrain/firn_section.webp")
+	canvas.draw_texture_rect(stone,Rect2(-80,560,1440,485),false,Color("#96c3e6"))
+	preload("res://scripts/systems/Firn.gd").crest(canvas,PackedVector2Array([Vector2(-80,560),Vector2(1360,560)]),55)
+
+func _refresh_room_membership() -> void:
+	var previous := _active_map_room_id
+	super._refresh_room_membership()
+	if previous == _active_map_room_id or not is_instance_valid(_player): return
+	var camera: Camera2D = _player.get_node("Camera2D")
+	if _active_map_room_id == "star_vault":
+		_outside_zoom = camera.zoom
+		camera.zoom = Vector2.ONE
+		if not GameManager.has_story_flag(_BOSS1_DEFEATED_FLAG) and is_instance_valid(_boss1):
+			_boss1.begin_duel(_player)
+			_show_boss1_intro_once.call_deferred()
+	elif previous == "star_vault":
+		camera.zoom = _outside_zoom
 
 func _configure_boss1_flow() -> void:
 	if GameManager.has_story_flag(_BOSS1_DEFEATED_FLAG):
 		if is_instance_valid(_boss1):
 			_boss1.queue_free()
-		_set_boss_room_locked(false)
-		if is_instance_valid(_boss_room_trigger):
-			_boss_room_trigger.monitoring = false
 		_set_blizzard_portal_unlocked(true)
 		return
-	_set_boss_room_locked(_should_lock_boss_room())
-	if is_instance_valid(_boss_room_trigger):
-		_boss_room_trigger.monitoring = true
 	_set_blizzard_portal_unlocked(false)
 	if is_instance_valid(_boss1) and _boss1.has_signal("defeated"):
 		_boss1.defeated.connect(_on_boss1_defeated, CONNECT_ONE_SHOT)
 
 func _set_blizzard_portal_unlocked(is_unlocked: bool) -> void:
+	_return_door.visible = is_unlocked
+	_return_door.set("rider",_player if is_unlocked else null)
 	$LockShutter/Col.set_deferred("disabled", is_unlocked)
 	$LockShutter.visible = not is_unlocked
 	if not is_instance_valid(_portal_to_blizzard):
@@ -155,29 +229,12 @@ func _set_blizzard_portal_unlocked(is_unlocked: bool) -> void:
 
 func _on_boss1_defeated() -> void:
 	GameManager.set_story_flag(_BOSS1_DEFEATED_FLAG, true)
-	_set_boss_room_locked(false)
-	if is_instance_valid(_boss_room_trigger):
-		_boss_room_trigger.set_deferred("monitoring", false)
 	_set_blizzard_portal_unlocked(true)
-	await SceneManager.show_story_quote(_BOSS1_DEFEAT_QUOTE)
-
-func _should_lock_boss_room() -> bool:
-	# The camp and upper arena share x coordinates.
-	return is_instance_valid(_player) and _player.position.x >= _BOSS_ROOM_ENTRY_X and _player.position.x < 3380.0 and _player.position.y <= 210.0
-
-func _set_boss_room_locked(is_locked: bool) -> void:
-	if is_instance_valid(_boss_room_gate_shape):
-		_boss_room_gate_shape.set_deferred("disabled", not is_locked)
-	if is_instance_valid(_boss_room_gate_visual):
-		_boss_room_gate_visual.visible = is_locked
-
-func _on_boss_room_trigger_body_entered(body: Node) -> void:
-	if not body.is_in_group("player"):
-		return
-	if GameManager.has_story_flag(_BOSS1_DEFEATED_FLAG):
-		return
-	call_deferred("_set_boss_room_locked", true)
-	_show_boss1_intro_once()
+	SaveSystem.save()
+	var ending := _BOSS1_DEFEAT_QUOTE
+	if GameManager.has_story_flag(StoryLogManager.LENS_FLAG):
+		ending = "岚爪嗅了嗅拼好的回执，终于松开了牵绳。\n绳结里夹着师父的银线。冰窟另一头，两道雪痕伸进了风里。"
+	await SceneManager.show_story_quote(ending)
 
 func _show_boss1_intro_once() -> void:
 	_record_boss1_identity()
@@ -486,17 +543,23 @@ func _setup_glacier_rooms() -> void:
 		},
 		{
 			"id": "lynx_lock_room",
-			"name": "雪豹锁室",
-			"landmark": "第一锁拱门与冰川雪豹竞技场",
+			"name": "第一锁门廊",
+			"landmark": "八芒星下的旧门廊",
 			"challenge": "击败冰川雪豹，解除第一道锁",
 			"challenge_flag": "boss1_defeated",
 			"rect": Rect2(2860, -180, 540, 540),
 			"camera": Rect2(2500, -180, 900, 940),
 			"exits": [
+				make_room_exit("lynx_into_vault", OUTER_DOOR, "up", "star_vault", "boss"),
 				make_room_exit("lynx_to_gallery", Vector2(2860, 180), "left", "nightwatch_gallery", "boss"),
 				make_room_exit("lynx_to_antechamber", Vector2(3030, 360), "down", "first_lock_antechamber", "shortcut"),
 				make_room_exit("lynx_to_divide", Vector2(3380, 166), "right", "cirque_lock_spur", "boss","","boss1_defeated"),
 			],
+		},
+		{
+			"id":"star_vault", "name":"星霜冰窟", "rect":VAULT, "camera":VAULT,
+			"landmark":"结霜的巡雪者徽记", "challenge":"岚爪", "challenge_flag":"boss1_defeated",
+			"exits":[make_room_exit("vault_to_lynx",INNER_DOOR,"down","lynx_lock_room","boss","","boss1_defeated")],
 		},
 		{
 			"id": "sealed_ice_archive",
@@ -581,10 +644,7 @@ func _on_speed_route_checkpoint(body: Node, checkpoint_index: int) -> void:
 			_speed_route_elapsed = 0.0
 			if _speed_route_notice_cooldown <= 0.0:
 				_speed_route_notice_cooldown = 5.0
-				NotificationManager.show_item_acquired(
-					"空橇回营",
-					"过秤桥，沿西槽滑回营地。"
-				)
+				NotificationManager.record_entry("空橇回营", "秤针回到了零。")
 		1:
 			if not _speed_route_active or _speed_route_stage != 1:
 				return
@@ -607,7 +667,7 @@ func _update_speed_route(delta: float) -> void:
 		return
 	_speed_route_elapsed += delta
 	if _speed_route_elapsed > _SPEED_ROUTE_TIME_LIMIT:
-		_fail_speed_route("金色路标已经熄灭，返回入口可以重新挑战。")
+		_fail_speed_route("金色路标熄灭了。")
 	elif is_instance_valid(_player) and _player.global_position.x > 3080.0:
 		_speed_route_active = false
 		_speed_route_stage = 0
@@ -620,7 +680,7 @@ func _get_player_snowflow_ratio() -> float:
 func _fail_speed_route(reason: String) -> void:
 	_speed_route_active = false
 	_speed_route_stage = 0
-	NotificationManager.show_item_acquired("疾滑道未完成", reason)
+	NotificationManager.record_entry("疾滑道未完成", reason)
 
 func _complete_speed_route() -> void:
 	_speed_route_active = false

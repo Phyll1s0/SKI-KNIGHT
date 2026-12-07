@@ -76,24 +76,15 @@ func _draw() -> void:
 		draw_wall(self, profile, valley_floor, stone, Color("#aebdc9"), rock_frame)
 	var end := profile[-1].x
 	var bottom := PackedVector2Array()
-	var snow := PackedVector2Array()
 	for i in range(ceili(end/13.0)+1):
 		var x := minf(i*13, end)
 		var y := surface_y(x)
 		var widen := smoothstep(0, 0.16, minf(x/end, 1-x/end))
 		var wave := sin(x*0.033 + position.x)*0.14 + sin(x*0.079)*0.06
 		bottom.append(Vector2(x,y+4+thickness*widen*(0.82+wave)))
-		var packed := minf((bottom[-1].y-y)*0.80, 8.0+widen*(24.0+5.0*cos((x+global_position.x)/73.0)))
-		snow.append(Vector2(x,y+packed))
 	# Only exposed rock caps need a second face; never squeeze a whole mural into a lip.
 	if valley_floor.is_empty():
 		var frame := Rect2(global_position - Vector2(65,145),Vector2(maxf(520,end+80),290))
 		draw_wall(self, profile, bottom, stone, Color("#bad0d9"),frame)
-	var frost := profile.duplicate()
-	snow.reverse()
-	frost.append_array(snow)
-	var tones := PackedColorArray()
-	for i in frost.size():
-		tones.append(Color("#f4fbff") if i < profile.size() else LIP[stone].darkened(0.17))
-	draw_polygon(frost, tones)
-	draw_polyline(profile, Color("#f4fbff"), 2, true)
+	var depth := minf(92,thickness*1.6) if not valley_floor.is_empty() else thickness*0.92
+	preload("res://scripts/systems/Firn.gd").crest(self,profile,depth,Color.WHITE,true)

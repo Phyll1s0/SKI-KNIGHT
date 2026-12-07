@@ -7,12 +7,17 @@ signal map_closed
 enum MapFilter { ALL, UNKNOWN_EXIT, ABILITY_GATE, INCOMPLETE_CHALLENGE }
 
 const FILTER_NAMES := ["全部", "未探索出口", "能力门", "未完成挑战"]
-const MAP_COLOR := Color(0.08, 0.18, 0.25, 0.94)
-const MAP_DIM_COLOR := Color(0.06, 0.10, 0.14, 0.50)
-const MAP_OUTLINE := Color(0.40, 0.74, 0.86, 0.90)
-const MAP_SELECTED := Color(0.76, 0.96, 1.0, 1.0)
-const MAP_HIGHLIGHT := Color(1.0, 0.82, 0.34, 1.0)
-const _MARKER_LAYOUT := preload("res://scripts/ui/MapMarkerLayout.gd")
+const CHART := preload("res://scripts/ui/MountainChart.gd")
+const INK := preload("res://scripts/ui/TrailChartInk.gd")
+const SHEET := preload("res://assets/generated/backgrounds/survey_night.webp")
+var _pan := Vector2.ZERO
+var _pressed := Vector2.ZERO
+var _dragging := false
+var _panning := false
+var _view := Transform2D.IDENTITY
+var _home := ""
+var _centers := {}
+var _hover := ""
 
 var _rooms: Array[Dictionary] = []
 var _points: Array[Dictionary] = []
@@ -24,10 +29,9 @@ var _zoom := 1.0
 var _survey := preload("res://scripts/ui/TerrainSurvey.gd").new()
 var _did_pause_tree := false
 var _font: Font = null
-var _last_transform: Dictionary = {}
-var _player_position := Vector2.ZERO
 var _player_facing := 1.0
 var _has_player := false
+var _player_position := Vector2.ZERO
 
 var _screen: Control = null
 var _map_canvas: Control = null
@@ -54,6 +58,11 @@ func open_map() -> void:
 	if _rooms.is_empty():
 		return
 	_select_initial_room()
+	_home = _selected_room_id
+	_zoom = 1.0
+	_pan = Vector2.ZERO
+	_hover = ""
+	_dragging = false
 	visible = true
 	if not get_tree().paused:
 		get_tree().paused = true
@@ -86,11 +95,12 @@ func get_discovered_room_count() -> int:
 	return _get_discovered_rooms().size()
 
 func select_room(room_id: String) -> bool:
-	if not GameManager.is_room_discovered(_scene_path, room_id):
+	if not GameManager.chart_has_room(_scene_path, room_id):
 		return false
 	for room in _rooms:
 		if String(room.get("id", "")) == room_id:
 			_selected_room_id = room_id
+			_pan = Vector2.ZERO
 			_refresh_details()
 			_map_canvas.queue_redraw()
 			return true
@@ -107,18 +117,19 @@ func navigate_rooms(direction: Vector2) -> bool:
 	var current := _get_selected_room()
 	if current.is_empty():
 		return false
-	var current_center: Vector2 = (current.get("rect", Rect2()) as Rect2).get_center()
+	var current_center: Vector2 = CHART.station(current)
 	var best_room: Dictionary = {}
 	var best_score := INF
 	for candidate in _get_discovered_rooms():
 		if String(candidate.get("id", "")) == _selected_room_id:
 			continue
-		var delta: Vector2 = (candidate.get("rect", Rect2()) as Rect2).get_center() - current_center
+		var delta: Vector2 = CHART.station(candidate) - current_center
 		var primary := delta.dot(direction)
 		if primary <= 1.0:
 			continue
 		var perpendicular := absf(delta.cross(direction))
 		var score := delta.length() + perpendicular * 1.35
+		if current.exits.any(func(edge): return edge.target_room == candidate.id): score *= 0.32
 		if score < best_score:
 			best_score = score
 			best_room = candidate
@@ -134,12 +145,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("minimap_zoom_in"):
-		_zoom = minf(_zoom + 0.18, 2.40)
+		_change_zoom(0.2)
 		_map_canvas.queue_redraw()
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("minimap_zoom_out"):
-		_zoom = maxf(_zoom - 0.18, 0.72)
+		_change_zoom(-0.2)
 		_map_canvas.queue_redraw()
 		get_viewport().set_input_as_handled()
 		return
@@ -164,119 +175,94 @@ func _build_ui() -> void:
 	_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_screen)
 
-	var background := ColorRect.new()
-	background.name = "Background"
-	background.color = Color(0.018, 0.032, 0.052, 0.985)
-	background.mouse_filter = Control.MOUSE_FILTER_STOP
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_screen.add_child(background)
-
-	_title_label = Label.new()
-	_title_label.name = "Title"
-	_title_label.position = Vector2(28, 18)
-	_title_label.size = Vector2(520, 42)
-	_title_label.add_theme_font_override("font", _font)
-	_title_label.add_theme_font_size_override("font_size", 28)
-	_title_label.add_theme_color_override("font_color", Color(0.88, 0.96, 1.0, 1.0))
-	_screen.add_child(_title_label)
-
+	var paper := TextureRect.new()
+	paper.texture = SHEET
+	paper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	paper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_screen.add_child(paper)
+	_title_label = _label("Title",29,Color("#f2e5cb"),Vector4(76,23,400,69))
 	_tabs = TabBar.new()
 	_tabs.name = "Filters"
-	_tabs.position = Vector2(28, 66)
-	_tabs.size = Vector2(620, 38)
-	_tabs.add_theme_font_override("font", _font)
-	_tabs.add_theme_font_size_override("font_size", 15)
-	for filter_name in FILTER_NAMES:
-		_tabs.add_tab(filter_name)
+	_tabs.position = Vector2(420,28)
+	_tabs.size = Vector2(600,42)
+	_tabs.focus_mode = Control.FOCUS_NONE
+	_tabs.add_theme_font_override("font",_font)
+	_tabs.add_theme_font_size_override("font_size",17)
+	for state in ["selected","unselected","hovered","disabled"]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color.TRANSPARENT
+		style.content_margin_left = 17
+		style.content_margin_right = 17
+		style.border_color = CHART.GOLD
+		style.border_width_bottom = 2 if state=="selected" else 0
+		_tabs.add_theme_stylebox_override("tab_"+state,style)
+		_tabs.add_theme_color_override("font_"+state+"_color",CHART.GOLD if state=="selected" else Color("#b5c7cf"))
+	for filter_name in FILTER_NAMES: _tabs.add_tab(filter_name)
 	_tabs.tab_changed.connect(_on_filter_changed)
 	_screen.add_child(_tabs)
 
-	var close_button := Button.new()
-	close_button.name = "Close"
-	close_button.text = "×"
-	close_button.tooltip_text = "关闭地图"
-	close_button.anchor_left = 1.0
-	close_button.anchor_right = 1.0
-	close_button.offset_left = -66.0
-	close_button.offset_top = 18.0
-	close_button.offset_right = -24.0
-	close_button.offset_bottom = 60.0
-	close_button.add_theme_font_override("font", _font)
-	close_button.add_theme_font_size_override("font_size", 24)
-	close_button.pressed.connect(close_map)
-	_screen.add_child(close_button)
+	var close := Button.new()
+	close.text = "×"
+	close.flat = true
+	close.focus_mode = Control.FOCUS_NONE
+	close.tooltip_text = "关闭地图"
+	close.add_theme_font_size_override("font_size",31)
+	close.pressed.connect(close_map)
+	_screen.add_child(close)
+	close.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	close.offset_left = -109
+	close.offset_right = -58
+	close.offset_top = 20
+	close.offset_bottom = 69
 
 	_map_canvas = Control.new()
 	_map_canvas.name = "MapCanvas"
-	_map_canvas.anchor_right = 0.75
-	_map_canvas.anchor_bottom = 1.0
-	_map_canvas.offset_left = 28.0
-	_map_canvas.offset_top = 118.0
-	_map_canvas.offset_right = -18.0
-	_map_canvas.offset_bottom = -52.0
+	_screen.add_child(_map_canvas)
+	_map_canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_map_canvas.offset_left = 28
+	_map_canvas.offset_right = -28
+	_map_canvas.offset_top = 85
+	_map_canvas.offset_bottom = -146
 	_map_canvas.clip_contents = true
-	_map_canvas.mouse_filter = Control.MOUSE_FILTER_STOP
 	_map_canvas.draw.connect(_draw_full_map)
 	_map_canvas.gui_input.connect(_on_map_canvas_input)
-	_screen.add_child(_map_canvas)
+	_map_canvas.mouse_exited.connect(func(): _hover = ""; _map_canvas.queue_redraw())
 
-	var legend := Label.new()
-	legend.name = "Key"
-	legend.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	legend.offset_left = 40
-	legend.offset_top = -48
-	legend.offset_bottom = -14
-	legend.text = "实线  雪道     · · ·  索道     ?  未探索出口"
-	legend.add_theme_font_override("font", _font)
-	legend.add_theme_font_size_override("font_size", 16)
-	legend.add_theme_color_override("font_color", Color("#bfd6d6"))
-	_screen.add_child(legend)
+	var footer := ColorRect.new()
+	footer.color = Color("#081119df")
+	_screen.add_child(footer)
+	footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	footer.offset_top = -142
+	for y in [80,-143]:
+		var rule := ColorRect.new()
+		rule.color = Color("#bba58070")
+		_screen.add_child(rule)
+		rule.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE if y>0 else Control.PRESET_BOTTOM_WIDE)
+		rule.offset_left = 59
+		rule.offset_right = -59
+		rule.offset_top = y
+		rule.offset_bottom = y+1
+	_room_name_label = _label("RoomName",26,CHART.GOLD,Vector4(65,-126,355,-83))
+	_landmark_label = _label("Landmark",17,Color("#c1cfd3"),Vector4(65,-82,354,-16))
+	_exits_label = _label("Exits",18,Color("#c8e7df"),Vector4(364,-120,810,-13))
+	_challenge_label = _label("Challenge",17,Color("#e2d5b9"),Vector4(837,-121,1220,-56))
+	_services_label = _label("Services",16,Color("#a1c6c6"),Vector4(837,-52,1220,-9))
 
-	var divider := ColorRect.new()
-	divider.name = "Divider"
-	divider.color = Color(0.32, 0.58, 0.70, 0.48)
-	divider.anchor_left = 0.75
-	divider.anchor_right = 0.75
-	divider.anchor_bottom = 1.0
-	divider.offset_left = 0.0
-	divider.offset_top = 118.0
-	divider.offset_right = 1.0
-	divider.offset_bottom = -26.0
-	_screen.add_child(divider)
-
-	var details_scroll := ScrollContainer.new()
-	details_scroll.name = "Details"
-	details_scroll.anchor_left = 0.75
-	details_scroll.anchor_right = 1.0
-	details_scroll.anchor_bottom = 1.0
-	details_scroll.offset_left = 24.0
-	details_scroll.offset_top = 118.0
-	details_scroll.offset_right = -28.0
-	details_scroll.offset_bottom = -26.0
-	details_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_screen.add_child(details_scroll)
-
-	var details_box := VBoxContainer.new()
-	details_box.name = "DetailsBox"
-	details_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	details_box.add_theme_constant_override("separation", 16)
-	details_scroll.add_child(details_box)
-	_room_name_label = _make_detail_label(details_box, "RoomName", 25, Color(0.90, 0.97, 1.0, 1.0))
-	_landmark_label = _make_detail_label(details_box, "Landmark", 16, Color(0.70, 0.86, 0.94, 1.0))
-	_challenge_label = _make_detail_label(details_box, "Challenge", 16, Color(1.0, 0.84, 0.42, 1.0))
-	_exits_label = _make_detail_label(details_box, "Exits", 15, Color(0.78, 0.90, 0.96, 1.0))
-	_services_label = _make_detail_label(details_box, "Services", 15, Color(0.62, 0.92, 0.78, 1.0))
-
-func _make_detail_label(parent: VBoxContainer, node_name: String, font_size: int, color: Color) -> Label:
+func _label(id: String, pixels: int, color: Color, box: Vector4) -> Label:
 	var label := Label.new()
-	label.name = node_name
-	label.custom_minimum_size = Vector2(232, 36)
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.name = id
+	_screen.add_child(label)
+	if box.y < 0: label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	label.offset_left = box.x
+	label.offset_top = box.y
+	label.offset_right = box.z
+	label.offset_bottom = box.w
+	label.add_theme_font_override("font",_font)
+	label.add_theme_font_size_override("font_size",pixels)
+	label.add_theme_color_override("font_color",color)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_font_override("font", _font)
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	parent.add_child(label)
+	label.clip_text = true
 	return label
 
 func _collect_map_data() -> void:
@@ -302,35 +288,32 @@ func _collect_map_data() -> void:
 	_rooms.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return (a.get("rect", Rect2()) as Rect2).position.x < (b.get("rect", Rect2()) as Rect2).position.x
 	)
+	_survey.measure_relief = true
 	_survey.collect(scene, _rooms)
 	for point_data in [
-		["savepoint", "存档", "S", "savepoint", 72, Color(0.34, 1.0, 0.58, 1.0)],
-		["supply_point", "补给", "+", "supply", 68, Color(0.30, 1.0, 0.76, 1.0)],
-		["shop", "商店", "¥", "shop", 70, Color(1.0, 0.78, 0.20, 1.0)],
-		["story_point", "记录", "!", "story", 44, Color(0.78, 0.90, 1.0, 1.0)],
-		["portal", "传送", "P", "portal", 64, Color(0.50, 0.64, 1.0, 1.0)],
-		["world_interaction", "设施", "◇", "repair", 63, Color("#ffc67e")],
-		["hidden_cache", "藏物", "箱", "cache", 54, Color("#f4cd79")],
+		["savepoint","存档","savepoint"], ["supply_point","补给","supply"],
+		["shop","商店","shop"], ["portal","山口","portal"], ["world_interaction","设施","repair"],
+		["hidden_cache","藏物","cache"], ["story_point","记录","story"],
 	]:
 		for node in get_tree().get_nodes_in_group(String(point_data[0])):
 			if scene.is_ancestor_of(node) and node is Node2D and node.is_visible_in_tree():
-				if point_data[3] == "repair" and node.is_completed() or point_data[3] == "cache" and node._opened:
+				if point_data[2] == "repair" and node.is_completed() or point_data[2] == "cache" and node._opened:
 					continue
+				var id := _survey.room_at(node.global_position)
+				if not GameManager.chart_shows(_scene_path,id,node.global_position): continue
 				_points.append({
-					"position": (node as Node2D).global_position,
+					"room": id,
+					"position": node.global_position,
 					"type": String(point_data[1]),
-					"symbol": String(point_data[2]),
-					"kind": String(point_data[3]),
-					"priority": int(point_data[4]),
-					"color": point_data[5],
+					"kind": point_data[2],
 				})
 	for node in get_tree().get_nodes_in_group("player"):
 		if scene.is_ancestor_of(node) and node is Node2D:
-			_player_position = (node as Node2D).global_position
 			_player_facing = -1.0 if node.get("_facing") == -1 else 1.0
+			_player_position = node.global_position
 			_has_player = true
 			break
-	_title_label.text = "%s · 区域地图" % _get_area_display_name(scene)
+	_title_label.text = _get_area_display_name(scene)
 
 func _get_area_display_name(scene: Node) -> String:
 	match scene.name:
@@ -343,7 +326,7 @@ func _get_area_display_name(scene: Node) -> String:
 
 func _select_initial_room() -> void:
 	if GameManager.current_room_scene == _scene_path \
-			and GameManager.is_room_discovered(_scene_path, GameManager.current_room_id):
+			and GameManager.chart_has_room(_scene_path, GameManager.current_room_id):
 		_selected_room_id = GameManager.current_room_id
 		return
 	var discovered := _get_discovered_rooms()
@@ -352,194 +335,150 @@ func _select_initial_room() -> void:
 func _get_discovered_rooms() -> Array[Dictionary]:
 	var discovered: Array[Dictionary] = []
 	for room in _rooms:
-		if GameManager.is_room_discovered(_scene_path, String(room.get("id", ""))):
-			discovered.append(room)
+		if GameManager.chart_has_room(_scene_path, String(room.get("id", ""))):
+			var entry := room.duplicate()
+			entry.exits = room.exits.filter(func(edge):
+				return GameManager.chart_shows(_scene_path,room.id,edge.position) or SnowOathManager.reveals_unknown_requirements() or (
+					not edge.has("destination_scene") and GameManager.chart_has_room(_scene_path,edge.target_room)))
+			discovered.append(entry)
 	return discovered
 
 func _get_selected_room() -> Dictionary:
-	for room in _rooms:
+	for room in _get_discovered_rooms():
 		if String(room.get("id", "")) == _selected_room_id:
 			return room
 	return {}
 
+# A lone station has no known neighbours yet. Show its actual terrain and
+# landmarks at ski scale instead of centering a single dot on an empty atlas.
+func _draw_first_survey(room: Dictionary) -> void:
+	var runs: Array = _survey.inked_runs(_scene_path,room.id)
+	var bounds := Rect2(_player_position,Vector2.ZERO)
+	for edge in room.exits: bounds = bounds.expand(edge.position)
+	for run in runs:
+		bounds = bounds.expand(run[0]).expand(run[1])
+	var size := _map_canvas.size
+	var fit := (size-Vector2(240,210))/bounds.size.max(Vector2(1,1))
+	var scale := minf(1.25,minf(fit.x,fit.y))*_zoom
+	var offset := size*0.5-bounds.get_center()*scale+_pan
+	var plot := Rect2(Vector2.ZERO,size)
+	INK.terrain(_map_canvas,_survey,offset,scale,plot,_scene_path,room.id)
+	var markers: Array[Dictionary] = [{"anchor":offset+_player_position*scale,
+		"kind":"player","priority":100,"locked":true}]
+	for item in _points:
+		if item.room == room.id:
+			markers.append({"anchor":offset+item.position*scale,"kind":item.kind,"priority":50})
+	for edge in room.exits:
+		var dir: Vector2 = {"up":Vector2.UP,"down":Vector2.DOWN,"left":Vector2.LEFT}.get(edge.direction,Vector2.RIGHT)
+		var at: Vector2 = offset+edge.position*scale+dir*25.0
+		var kind := "exit"
+		if CHART.locked(edge) and (not _is_unknown_exit(edge) or SnowOathManager.reveals_unknown_requirements()): kind = "lock"
+		elif edge.has("destination_scene") or not _room_ids.has(edge.target_room): kind = "portal"
+		markers.append({"anchor":at,"dir":dir,"kind":kind,"priority":75})
+	markers.assign(markers.filter(func(m): return plot.has_point(m.anchor)))
+	var placed := preload("res://scripts/ui/MapMarkerLayout.gd").layout(markers,plot.grow(-15),30,10)
+	for mark in placed:
+		var p: Vector2 = mark.position
+		if mark.anchor.distance_to(p)>6: _map_canvas.draw_line(mark.anchor,p,INK.FADED,1.2,true)
+		_map_canvas.draw_set_transform(p,0,Vector2.ONE*1.35)
+		if mark.kind=="player": INK.rider(_map_canvas,p,_player_facing)
+		elif mark.kind=="exit": INK.fork(_map_canvas,p,mark.dir,false)
+		else: INK.glyph(_map_canvas,mark.kind,Vector2.ZERO)
+		_map_canvas.draw_set_transform(Vector2.ZERO)
+
 func _draw_full_map() -> void:
-	var discovered := _get_discovered_rooms()
-	if discovered.is_empty() or _font == null:
+	var rooms := _get_discovered_rooms()
+	_centers.clear()
+	if rooms.is_empty():
+		INK.rider(_map_canvas,_map_canvas.size*0.5,_player_facing)
 		return
-	var preview_rooms := _get_pathfinding_preview_rooms()
-	var transform_rooms := discovered.duplicate()
-	transform_rooms.append_array(preview_rooms)
-	_last_transform = _make_map_transform(transform_rooms)
-	if _last_transform.is_empty():
+	if rooms.size()==1 and not _survey.runs.get(rooms[0].id,[]).is_empty() and _get_pathfinding_preview_rooms().is_empty():
+		_draw_first_survey(rooms[0])
 		return
-	var markers: Array[Dictionary] = []
-	for preview in preview_rooms:
-		var preview_rect: Rect2 = preview.get("rect", Rect2())
-		var preview_draw_rect := Rect2(
-			_world_to_map(preview_rect.position),
-			_world_to_map(preview_rect.end) - _world_to_map(preview_rect.position)
-		)
-		_map_canvas.draw_rect(preview_draw_rect, Color(0.28, 0.58, 0.70, 0.10))
-		_map_canvas.draw_rect(preview_draw_rect, Color(0.52, 0.82, 0.92, 0.28), false, 1.0)
-	for room in discovered:
-		var room_id := String(room.get("id", ""))
-		var room_rect: Rect2 = room.get("rect", Rect2())
-		var draw_rect := Rect2(
-			_world_to_map(room_rect.position),
-			_world_to_map(room_rect.end) - _world_to_map(room_rect.position)
-		)
-		var selected := room_id == _selected_room_id
-		var matches_filter := _room_matches_filter(room)
-		var fill := MAP_COLOR if matches_filter else MAP_DIM_COLOR
-		if selected:
-			fill = Color(0.18, 0.43, 0.52, 0.96)
-		_map_canvas.draw_rect(draw_rect, fill)
-		_map_canvas.draw_rect(draw_rect, MAP_SELECTED if selected else MAP_OUTLINE, false, 3.0 if selected else 1.4)
-		if draw_rect.size.x >= 78.0 and draw_rect.size.y >= 34.0:
-			_map_canvas.draw_string(
-				_font,
-				draw_rect.position + Vector2(8, 22),
-				String(room.get("name", room_id)),
-				HORIZONTAL_ALIGNMENT_LEFT,
-				draw_rect.size.x - 16.0,
-				14,
-				Color(0.84, 0.95, 1.0, 0.96 if matches_filter or selected else 0.44)
-			)
-		_collect_room_exit_markers(room, markers)
-		if _room_has_incomplete_challenge(room):
-			markers.append({
-				"anchor": draw_rect.get_center(), "kind": "challenge", "draw_kind": "challenge",
-				"priority": 38, "color": MAP_HIGHLIGHT,
-			})
+	var extent := rooms.duplicate()
+	extent.append_array(_get_pathfinding_preview_rooms())
+	_view = CHART.frame(extent,_map_canvas.size,_zoom,_selected_room_id,false)
+	_view.origin += _pan
+	var route := CHART.route(rooms,_home,_selected_room_id)
+	var links := CHART.paths(rooms)
+	CHART.stroke(_map_canvas,links,_view,route,false)
+	for room in rooms:
+		_centers[room.id] = _view * CHART.station(room)
+	var taken: Array[Rect2] = []
+	for link in links:
+		if link.locked:
+			var mid: Vector2 = _view*link.line[1].lerp(link.line[2],0.5)
+			taken.append(Rect2(mid-Vector2(12,12),Vector2(24,24)))
+	for room in rooms:
+		var p: Vector2 = _centers[room.id]
+		var selected: bool = room.id == _selected_room_id
+		for edge in room.exits:
+			if not _is_unknown_exit(edge) and not edge.has("destination_scene") and _room_ids.has(edge.target_room): continue
+			var dir: Vector2 = {"up":Vector2.UP,"down":Vector2.DOWN,"left":Vector2.LEFT}.get(edge.direction,Vector2.RIGHT)
+			if not edge.has("destination_scene") and CHART.STATIONS.has(edge.target_room):
+				dir = CHART.station(room).direction_to(CHART.STATIONS[edge.target_room])
+			var end := p + dir * (59 if absf(dir.x)>0.6 else 43)
+			var preview: bool = not edge.has("destination_scene") and _is_unknown_exit(edge) and SnowOathManager.reveals_unknown_requirements()
+			if preview and CHART.STATIONS.has(edge.target_room):
+				end = _view * CHART.STATIONS[edge.target_room]
+			var rect := Rect2(end-Vector2(10,10),Vector2(20,20))
+			if taken.any(func(r): return r.intersects(rect)): continue
+			taken.append(rect)
+			_map_canvas.draw_dashed_line(p,end,CHART.GOLD if selected else INK.FADED,2.4,5,true)
+			if CHART.locked(edge) and (not _is_unknown_exit(edge) or preview):
+				INK.glyph(_map_canvas,"lock",end)
+			elif edge.has("destination_scene") or not _room_ids.has(edge.target_room):
+				INK.glyph(_map_canvas,"portal",end)
+			else:
+				INK.fork(_map_canvas,end,dir,false)
+	var labels: Array[Dictionary] = []
+	for room in rooms:
+		var id: String = room.id
+		var p: Vector2 = _centers[id]
+		var focus := id == _selected_room_id or id == _hover
+		var lit := _room_matches_filter(room)
+		var width := clampf(27+room.rect.size.x*0.009,30,46)
+		CHART.relief(_map_canvas,room,p,focus,lit,width)
+		taken.append(Rect2(p-Vector2(width,23),Vector2(width*2,46)))
+		var icons: Array[String] = []
+		for point in _points:
+			if point.room == id and not icons.has(point.kind): icons.append(point.kind)
+		if _active_filter == MapFilter.INCOMPLETE_CHALLENGE and lit: icons = ["skill"]
+		if _active_filter == MapFilter.ABILITY_GATE and lit: icons = ["lock"]
+		if id==_home and _has_player:
+			INK.rider(_map_canvas,p,_player_facing)
+		elif not icons.is_empty() and lit:
+			var count := mini(2,icons.size())
+			for i in count: INK.glyph(_map_canvas,icons[i],p+Vector2((i-(count-1)*0.5)*21,0))
+		else:
+			_map_canvas.draw_circle(p,3.2,CHART.GOLD if focus else INK.FADED,true,-1,true)
+		labels.append({"room":room, "rank":5 if focus else (4 if id==_home else (2 if not icons.is_empty() else 1))})
+	labels.sort_custom(func(a,b): return a.rank>b.rank)
+	for item in labels:
+		var room: Dictionary = item.room
+		if item.rank<4 and not _room_matches_filter(room): continue
+		var p: Vector2 = _centers[room.id]
+		var px := 19 if item.rank>=4 else 16
+		var width := _font.get_string_size(room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+		for shift: Vector2 in [Vector2(0,-42),Vector2(0,40),Vector2(-31,-43),Vector2(31,40),Vector2(31,-43),Vector2(-31,40)]:
+			var center := p+shift
+			var bounds := Rect2(center-Vector2(width/2+5,13),Vector2(width+10,26))
+			if not Rect2(Vector2.ZERO,_map_canvas.size).encloses(bounds): continue
+			if taken.any(func(r): return r.intersects(bounds)): continue
+			if _crosses_corridor(bounds,links): continue
+			var start := center+Vector2(-width/2,px*0.36)
+			_map_canvas.draw_string_outline(_font,start,room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,px,6,Color("#09141e"))
+			_map_canvas.draw_string(_font,start,room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,px,CHART.GOLD if item.rank==5 else Color("#e1f1ee"))
+			taken.append(bounds)
+			break
 
-	_survey.draw_on(_map_canvas, _world_to_map(Vector2.ZERO), _last_transform.scale, Rect2(Vector2.ZERO, _map_canvas.size), _scene_path)
-	_draw_passage_connections()
-	for point in _points:
-		if not _is_position_in_discovered_room(point["position"]):
-			continue
-		markers.append({
-			"anchor": _world_to_map(point["position"]),
-			"kind": String(point.get("kind", "service")), "draw_kind": "service",
-			"priority": int(point.get("priority", 50)), "color": point["color"],
-			"symbol": point.get("symbol", "•"),
-		})
-	if _has_player and _is_position_in_discovered_room(_player_position):
-		markers.append({
-			"anchor": _world_to_map(_player_position), "kind": "player", "draw_kind": "player",
-			"priority": 100, "locked": true, "color": Color(0.96, 0.99, 1.0, 1.0),
-		})
-	var marker_bounds := Rect2(Vector2(15.0, 15.0), _map_canvas.size - Vector2(30.0, 30.0))
-	markers.assign(markers.filter(func(marker: Dictionary): return Rect2(Vector2.ZERO, _map_canvas.size).has_point(marker.anchor)))
-	for marker in _MARKER_LAYOUT.layout(markers, marker_bounds, 28.0, 12.0):
-		_draw_full_map_marker(marker)
-
-func _make_map_transform(discovered: Array[Dictionary]) -> Dictionary:
-	var bounds: Rect2 = discovered[0].get("rect", Rect2())
-	for index in range(1, discovered.size()):
-		bounds = bounds.merge(discovered[index].get("rect", Rect2()))
-	if bounds.size.x <= 0.0 or bounds.size.y <= 0.0:
-		return {}
-	var content_size := _map_canvas.size - Vector2(40, 40)
-	var fit_scale := minf(content_size.x / bounds.size.x, content_size.y / bounds.size.y)
-	var scale := fit_scale * _zoom
-	var focus_world := bounds.get_center()
-	if _zoom > 1.01:
-		var selected := _get_selected_room()
-		if not selected.is_empty():
-			focus_world = (selected.get("rect", bounds) as Rect2).get_center()
-	var offset := _map_canvas.size * 0.5 - (focus_world - bounds.position) * scale
-	return {"bounds": bounds, "scale": scale, "offset": offset}
-
-func _world_to_map(world_position: Vector2) -> Vector2:
-	var bounds: Rect2 = _last_transform.get("bounds", Rect2())
-	return _last_transform.get("offset", Vector2.ZERO) \
-		+ (world_position - bounds.position) * float(_last_transform.get("scale", 1.0))
-
-func _draw_passage_connections() -> void:
-	var room := _get_selected_room()
-	for exit: Dictionary in room.get("exits",[]):
-		if not exit.has("passage_peer") or not GameManager.is_room_discovered(_scene_path,exit.target_room):
-			continue
-		var a := _world_to_map(exit.position)
-		var b := _world_to_map(exit.passage_peer)
-		if a.distance_to(b) < 2:
-			continue
-		var latched := not String(exit.unlock_flag).is_empty() and not GameManager.has_story_flag(exit.unlock_flag)
-		var color := Color("#a0907d") if latched else Color("#80c7ab")
-		_map_canvas.draw_dashed_line(a,b,color,1.4,5.0)
-		_map_canvas.draw_circle(a,4,color,false,1.5,true)
-		_map_canvas.draw_circle(b,4,color,false,1.5,true)
-
-func _map_to_world(map_position: Vector2) -> Vector2:
-	var bounds: Rect2 = _last_transform.get("bounds", Rect2())
-	return bounds.position + (map_position - _last_transform.get("offset", Vector2.ZERO)) \
-		/ float(_last_transform.get("scale", 1.0))
-
-func _collect_room_exit_markers(room: Dictionary, markers: Array[Dictionary]) -> void:
-	for exit_data in room.get("exits", []):
-		if not exit_data is Dictionary:
-			continue
-		var position := _world_to_map(exit_data.get("position", Vector2.ZERO))
-		var kind := String(exit_data.get("kind", "main"))
-		var color := Color(0.68, 0.90, 1.0, 0.96)
-		match kind:
-			"ability":
-				color = Color(0.92, 0.66, 1.0, 1.0)
-			"shortcut":
-				color = Color(0.52, 1.0, 0.66, 1.0)
-			"portal", "boss":
-				color = Color(1.0, 0.76, 0.30, 1.0)
-		var unknown := _is_unknown_exit(exit_data)
-		if not unknown and kind in ["main", "branch"]:
-			# Both rooms describe this crossing; a shared tick needs no count badge.
-			_map_canvas.draw_line(position+Vector2.UP*5, position+Vector2.DOWN*5, color, 2)
-			continue
-		markers.append({
-			"anchor": position, "kind": "exit_%s" % kind, "draw_kind": "exit",
-			"priority": 58 if unknown else 52, "color": color,
-			"symbol": "?" if unknown else _direction_symbol(String(exit_data.get("direction", ""))),
-		})
-
-func _draw_full_map_marker(marker: Dictionary) -> void:
-	var anchor: Vector2 = marker.get("anchor", Vector2.ZERO)
-	var position: Vector2 = marker.get("position", anchor)
-	var tint: Color = marker.get("color", Color.WHITE)
-	var draw_kind := String(marker.get("draw_kind", "service"))
-	if anchor.distance_to(position) > 4.0:
-		_map_canvas.draw_line(anchor, position, Color(tint.r, tint.g, tint.b, 0.40), 1.4)
-	match draw_kind:
-		"player":
-			_survey.draw_rider(_map_canvas, position, _player_facing)
-		"challenge":
-			_map_canvas.draw_colored_polygon(PackedVector2Array([
-				position + Vector2(0, -8), position + Vector2(8, 0),
-				position + Vector2(0, 8), position + Vector2(-8, 0),
-			]), tint)
-		"exit":
-			_map_canvas.draw_circle(position, 9.0, Color(tint.r, tint.g, tint.b, 0.22))
-			_map_canvas.draw_circle(position, 6.5, Color(0.04, 0.09, 0.12, 0.96))
-			_draw_centered_marker_text(position, String(marker.get("symbol", "?")), 12, tint)
-		_:
-			_map_canvas.draw_circle(position, 9.0, Color(tint.r, tint.g, tint.b, 0.22))
-			_map_canvas.draw_circle(position, 6.7, tint)
-			_draw_centered_marker_text(position, String(marker.get("symbol", "•")), 11, Color(0.02, 0.05, 0.07, 1.0))
-	var count := int(marker.get("count", 1))
-	if count > 1 and draw_kind != "player":
-		_draw_full_map_count_badge(position, count)
-
-func _draw_centered_marker_text(position: Vector2, text: String, font_size: int, color: Color) -> void:
-	var text_width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	_map_canvas.draw_string(
-		_font, position + Vector2(-text_width * 0.5, float(font_size) * 0.36),
-		text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color
-	)
-
-func _draw_full_map_count_badge(position: Vector2, count: int) -> void:
-	var badge_position := position + Vector2(8.0, -8.0)
-	var text := str(mini(count, 99))
-	_map_canvas.draw_circle(badge_position, 7.0, Color(0.02, 0.04, 0.07, 0.98))
-	_map_canvas.draw_circle(badge_position, 7.0, Color(0.80, 0.94, 1.0, 0.88), false, 1.2)
-	_draw_centered_marker_text(badge_position, text, 9, Color.WHITE)
+func _crosses_corridor(rect: Rect2, links: Array[Dictionary]) -> bool:
+	for link in links:
+		var path: PackedVector2Array = _view*link.line
+		for i in range(1,path.size()):
+			var span := _survey.clip_interval(path[i-1],path[i],rect.grow(4))
+			if span.y>span.x: return true
+	return false
 
 func _room_matches_filter(room: Dictionary) -> bool:
 	match _active_filter:
@@ -564,10 +503,10 @@ func _room_has_incomplete_challenge(room: Dictionary) -> bool:
 func _is_unknown_exit(exit_data: Dictionary) -> bool:
 	var target := String(exit_data.get("target_room", ""))
 	if exit_data.has("destination_scene"):
-		return not GameManager.is_room_discovered(exit_data.destination_scene,target)
+		return not GameManager.chart_has_room(exit_data.destination_scene,target)
 	if not _room_ids.has(target):
 		return false
-	return not GameManager.is_room_discovered(_scene_path, target)
+	return not GameManager.chart_has_room(_scene_path, target)
 
 func _get_pathfinding_preview_rooms() -> Array[Dictionary]:
 	var previews: Array[Dictionary] = []
@@ -598,17 +537,9 @@ func _refresh_details() -> void:
 		_services_label.text = ""
 		return
 	_room_name_label.text = String(room.get("name", "未命名房间"))
-	_landmark_label.text = "地标\n%s" % String(room.get("landmark", "尚无记录"))
-	var challenge := String(room.get("challenge", ""))
-	var flag := String(room.get("challenge_flag", ""))
-	var challenge_status := "已完成" if not flag.is_empty() and GameManager.has_story_flag(flag) else "未完成"
-	if challenge.is_empty():
-		_challenge_label.text = "挑战\n无"
-	elif flag.is_empty():
-		_challenge_label.text = "挑战\n%s" % challenge
-	else:
-		_challenge_label.text = "挑战 · %s\n%s" % [challenge_status, challenge]
-
+	_landmark_label.text = room.landmark
+	var flag := String(room.challenge_flag)
+	_challenge_label.text = "已完成" if not flag.is_empty() and GameManager.has_story_flag(flag) else ""
 	var exit_lines: Array[String] = []
 	for exit_data in room.get("exits", []):
 		if not exit_data is Dictionary:
@@ -626,19 +557,23 @@ func _refresh_details() -> void:
 		var unlock_flag := String(exit_data.get("unlock_flag", ""))
 		if not unlock_flag.is_empty() and not GameManager.has_story_flag(unlock_flag):
 			line += " · 未开启"
-		exit_lines.append(line)
-	_exits_label.text = "出口\n%s" % ("\n".join(exit_lines) if not exit_lines.is_empty() else "无")
+		if not exit_lines.has(line): exit_lines.append(line)
+	_exits_label.text = "    ".join(exit_lines)
+	var route := CHART.route(_get_discovered_rooms(),_home,_selected_room_id)
+	if route.is_empty() and _home != _selected_room_id:
+		_exits_label.text = "尚无已知通路\n"+_exits_label.text
+
 
 	var counts: Dictionary = {}
 	for point in _points:
-		if _survey.room_at(point["position"]) == _selected_room_id:
+		if point.room == _selected_room_id:
 			var point_type := String(point["type"])
 			counts[point_type] = int(counts.get(point_type, 0)) + 1
 	var service_lines: Array[String] = []
-	for point_type in ["存档", "补给", "商店", "记录", "传送", "设施", "藏物"]:
+	for point_type in ["存档", "补给", "商店", "记录", "山口", "设施", "藏物"]:
 		if counts.has(point_type):
-			service_lines.append("%s ×%d" % [point_type, int(counts[point_type])])
-	_services_label.text = "休息与服务\n%s" % ("\n".join(service_lines) if not service_lines.is_empty() else "无")
+			service_lines.append(point_type)
+	_services_label.text = "  ·  ".join(service_lines)
 
 func _get_room_display_name(room_id: String) -> String:
 	for room in _rooms:
@@ -666,30 +601,38 @@ func _on_filter_changed(tab: int) -> void:
 	_refresh_details()
 	_map_canvas.queue_redraw()
 
+func _change_zoom(amount: float) -> void:
+	_zoom = clampf(_zoom+amount,1.0,2.8)
+	_pan = Vector2.ZERO
+	_map_canvas.queue_redraw()
+
+func _at(point: Vector2) -> String:
+	for id in _centers:
+		var d: Vector2 = (_centers[id]-point).abs()
+		if d.x<44 and d.y<25: return id
+	return ""
+
 func _on_map_canvas_input(event: InputEvent) -> void:
-	if not event is InputEventMouseButton:
-		return
-	var mouse_event := event as InputEventMouseButton
-	if not mouse_event.pressed:
-		return
-	if mouse_event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		var zoom_delta := 0.18 if mouse_event.button_index == MOUSE_BUTTON_WHEEL_UP else -0.18
-		_zoom = clampf(_zoom + zoom_delta, 0.72, 2.40)
-		_map_canvas.queue_redraw()
-		_map_canvas.accept_event()
-		return
-	if mouse_event.button_index != MOUSE_BUTTON_LEFT or _last_transform.is_empty():
-		return
-	var world_position := _map_to_world(mouse_event.position)
-	var selected: Dictionary = {}
-	var selected_area := INF
-	for room in _get_discovered_rooms():
-		var room_rect: Rect2 = room.get("rect", Rect2())
-		if not room_rect.has_point(world_position):
-			continue
-		var room_area := room_rect.size.x * room_rect.size.y
-		if room_area < selected_area:
-			selected = room
-			selected_area = room_area
-	if not selected.is_empty():
-		select_room(String(selected.get("id", "")))
+	if event is InputEventMouseMotion:
+		if _dragging and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			if _pressed.distance_to(event.position)>5: _panning = true
+			if _panning:
+				var limit := _map_canvas.size*(_zoom-0.55)
+				_pan = (_pan+event.relative).clamp(-limit,limit)
+				_map_canvas.queue_redraw()
+		var over := _at(event.position)
+		if over != _hover:
+			_hover = over
+			_map_canvas.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if over!="" else Control.CURSOR_ARROW
+			_map_canvas.queue_redraw()
+	if not event is InputEventMouseButton: return
+	if event.button_index == MOUSE_BUTTON_LEFT:
+		_dragging = event.pressed
+		if event.pressed:
+			_pressed = event.position
+			_panning = false
+		elif not _panning:
+			select_room(_at(event.position))
+	elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		_change_zoom(0.2 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -0.2)
+	_map_canvas.accept_event()

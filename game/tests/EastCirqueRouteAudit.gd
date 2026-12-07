@@ -75,8 +75,30 @@ func _run() -> void:
 	await _hop_toward("move_right",32)
 	await _ski(p,5200)
 	_expect(GameManager.current_room_id=="cirque_arete" and p.position.y<500,"the middle line rejoins the upper route without the boss portal or a double jump: "+str(p.position))
+	# Approach from outside. A visit to the supply chest must not start the duel.
+	GameManager.set_story_flag("boss1_intro_seen",true)
+	var outside_zoom: Vector2 = p.get_node("Camera2D").zoom
+	p.travel_rescue_passage(Vector2(3110,140))
+	await _frames(25)
+	_expect(InteractionFocus.focused==map.get_node("VaultMouth") and GameManager.current_room_id=="lynx_lock_room","lock porch is a safe threshold")
+	_press_interact()
+	await _frames(55)
+	_expect(GameManager.current_room_id=="star_vault" and p.get_node("Camera2D").zoom.x<outside_zoom.x,"cave frames the duel independently")
+	_expect(not map.get_node("VaultReturn").can_focus() and not map.get_node("LockShutter/Col").disabled,"both exits are sealed during the duel")
+	var lynx = map.get_node("IceLynxBoss")
+	var start_x: float = lynx.position.x
+	await _frames(135)
+	_expect(start_x-lynx.position.x>200,"the lynx crosses the vault to engage")
+	lynx.take_damage(lynx.hp)
+	await _frames(430)
+	_expect(GameManager.has_story_flag("boss1_defeated") and map.get_node("LockShutter/Col").disabled,"defeating the guardian releases the pass")
+	var victory: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
+	_expect(victory.story_flags.get("boss1_defeated",false) and victory.has_suit_fragment,"duel victory and fragment persist before leaving the cave")
+	await _ski(p,2580)
+	_press_interact()
+	await _frames(60)
+	_expect(GameManager.current_room_id=="lynx_lock_room" and p.get_node("Camera2D").zoom==outside_zoom,"vault returns to the same porch and restores camera scale")
 	# A won fight uses the same persisted state when the map is entered again.
-	GameManager.set_story_flag("boss1_defeated",true)
 	get_tree().current_scene = self
 	map.free()
 	await _frames(5)

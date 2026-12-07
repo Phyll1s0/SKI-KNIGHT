@@ -1,5 +1,7 @@
 extends Node2D
 
+const Art := preload("res://scripts/systems/AlpineStructures.gd")
+
 const INK := Color("#344952")
 const TIMBER := Color("#77615a")
 const SNOW := Color("#dcebe7")
@@ -20,16 +22,12 @@ func _draw() -> void:
 		var x := 5775.0 + i * 144
 		var top := lerpf(452,426,(x-5750)/490)
 		var foot := lerpf(981,936,(x-5775)/490)
-		draw_line(Vector2(x,top+14), Vector2(x+5,foot), INK, 10, true)
-		draw_line(Vector2(x+5,foot), Vector2(x+27,foot), TIMBER, 8)
-		if i < 3:
-			draw_line(Vector2(x,top+28), Vector2(x+144,top+143), TIMBER, 7, true)
-			draw_line(Vector2(x,top+143), Vector2(x+144,top+18), TIMBER, 5, true)
+		draw_texture_rect_region(Art.SHEET,Rect2(x-69,top+4,138,foot-top+4),Art.TRESTLE,Color("#94a8bf"))
 		draw_line(Vector2(x,top), Vector2(x,top-38), INK, 5)
 	draw_line(Vector2(5750,414), Vector2(6240,388), INK, 4, true)
 	# Low rescue shelter and high cable station have deliberately different silhouettes.
-	_hut(Vector2(5440,985), 174, 82)
-	_hut(Vector2(7690,816), 236, 136)
+	Art.stamp(self,Art.WEIGH,Vector2(5440,992),Vector2(157,126),Color("#abbcd1"))
+	Art.stamp(self,Art.HUT,Vector2(7690,826),Vector2(171,199),Color("#bbc8da"))
 	for i in 14:
 		var x := 5170 + 77*i
 		var y := 934 - (i%4)*8
@@ -71,20 +69,3 @@ func _draw_ice(ice: Node2D) -> void:
 					ice.draw_line(bend,bend+Vector2(side*(11+i%13),4+i%8),Color(0.90,0.97,1,0.41),1.1,true)
 		prev = surface
 		prev_depth = depth
-
-func _hut(base: Vector2, width: float, height: float) -> void:
-	var roof := base+Vector2.UP*height
-	draw_rect(Rect2(roof-Vector2(width/2,0),Vector2(width,height)), INK)
-	for i in range(1,9):
-		var x := base.x-width/2+width*i/9
-		draw_line(Vector2(x,roof.y+3),Vector2(x,base.y), Color("#53616a"),2)
-	var window := Rect2(roof+Vector2(-width*0.30,16),Vector2(width*0.25,height*0.35))
-	draw_rect(window.grow(4),TIMBER)
-	draw_rect(window, Color("#e8b477"))
-	draw_line(Vector2(window.get_center().x,window.position.y),Vector2(window.get_center().x,window.end.y),INK,3)
-	draw_line(Vector2(window.position.x,window.get_center().y),Vector2(window.end.x,window.get_center().y),INK,2)
-	draw_rect(Rect2(roof+Vector2(width*0.14,12),Vector2(width*0.21,height-12)),TIMBER)
-	var cornice := PackedVector2Array([roof+Vector2(-width*0.57,4),roof+Vector2(-width*0.37,-23),roof+Vector2(width*0.52,-12),roof+Vector2(width*0.57,4)])
-	draw_colored_polygon(cornice,SNOW)
-	draw_line(roof+Vector2(-width*0.51,6),roof+Vector2(width*0.51,6),TIMBER,6)
-	draw_line(base+Vector2(width*0.14,-8),roof+Vector2(width*0.35,16),Color("#a78a74"),4,true)

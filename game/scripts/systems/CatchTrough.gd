@@ -16,4 +16,4 @@ func _draw() -> void:
 		draw_line(Vector2(x,surface_y(x)+2),Vector2(x+11,surface_y(x+11)+d),Color("#d2bc96"),2,true)
 		draw_line(Vector2(x+11,surface_y(x+11)+2),Vector2(x,surface_y(x)+d),Color("#615b52"),1.5,true)
 	draw_polyline(bottom,Color("#594e42"),3,true)
-	draw_polyline(profile,Color("#dcebef"),5,true)
+	preload("res://scripts/systems/Firn.gd").crest(self,profile,12.0)

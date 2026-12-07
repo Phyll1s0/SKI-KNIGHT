@@ -411,12 +411,9 @@ func take_damage(amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
 		return
 	hp -= amount
 	# 受击粒子特效
-	var fx: GPUParticles2D = _HIT_EFFECT.instantiate()
+	var fx := _HIT_EFFECT.instantiate()
 	get_parent().add_child(fx)
-	fx.global_position = global_position
-	fx.emitting = true
-	var t_fx := get_tree().create_timer(0.5)
-	t_fx.timeout.connect(func(): if is_instance_valid(fx): fx.queue_free())
+	fx.strike(global_position, _hit_pos)
 	if hp <= 0:
 		_die()
 	else:

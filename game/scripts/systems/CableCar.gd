@@ -87,7 +87,7 @@ func _build_rig() -> void:
 	add_child(hanger)
 	hanger.global_scale = Vector2.ONE
 	hanger.global_position = track.global_position
-	var reach := Vector2.RIGHT * deck.x * 0.39
+	var reach := Vector2.RIGHT * deck.x * 0.44
 	hanger.draw.connect(_draw_straps.bind(hanger, head + Vector2.DOWN * 14, reach))
 
 	var wheel := Art.piece(hanger, Art.PULLEY, Vector2(37, 33))
@@ -95,27 +95,31 @@ func _build_rig() -> void:
 
 # Wait for static terrain and one-way decks to enter the physics space.
 func _seat_stations() -> void:
-	const Art := preload("res://scripts/systems/TrailEdges.gd")
+	const Art := preload("res://scripts/systems/AlpineStructures.gd")
 	for anchor: Marker2D in $LiftTrack.get_children():
-		for dx: float in [0, 24, -24, 64, -64, 116, -116]:
+		for dx: float in [0, 32, -32, 72, -72, 132, -132, 164, -164]:
 			var at := anchor.global_position + Vector2.RIGHT * dx
 			var ray := PhysicsRayQueryParameters2D.create(at + Vector2.UP * 42, at + Vector2.DOWN * 64, 1, [get_rid()])
 			var hit := get_world_2d().direct_space_state.intersect_ray(ray)
 			if hit.is_empty() or hit.normal.y > -0.5 or hit.collider is AnimatableBody2D: continue
 			var depth: float = hit.position.y - at.y
-			var height := 114.0 + depth
-			var post := Art.piece(anchor, Art.POST, Vector2(87, height))
-			post.position = Vector2(dx + 17, depth + 3 - height * 0.5)
+			# The axle is 22% below the cap in the painted terminal.
+			var height := (102.0 + depth) / 0.78
+			Art.place(anchor,"Headframe",Art.TOWER,Vector2(dx,depth+6),
+				Vector2(height*0.71,height),Color("#cbd8e2"))
 			if dx != 0:
 				anchor.draw.connect(_draw_arm.bind(anchor, dx))
+				anchor.queue_redraw()
 			break
 
 func _draw_arm(anchor: Node2D, dx: float) -> void:
 	var hook := Vector2.UP * 96
 	var cap := hook + Vector2.RIGHT * dx
-	anchor.draw_line(hook, cap, Color("#493c38"), 7, true)
-	anchor.draw_line(hook, cap, Color("#b59366"), 2, true)
-	anchor.draw_line(hook, cap + Vector2.DOWN * 35, Color("#564a40"), 4, true)
+	const Art := preload("res://scripts/systems/AlpineStructures.gd")
+	var span := Rect2(minf(dx,0)-7,hook.y-6,absf(dx)+14,13)
+	anchor.draw_texture_rect_region(Art.SHEET,span,Art.PLANK)
+	anchor.draw_line(hook,cap+Vector2.DOWN*35,Color("#544945"),5,true)
+	anchor.draw_line(hook,cap+Vector2.DOWN*35,Color("#907352"),2,true)
 
 func _draw_rope(canvas: Node2D, a: Vector2, b: Vector2) -> void:
 	canvas.draw_line(a, b, Color("#263040"), 4.5, true)

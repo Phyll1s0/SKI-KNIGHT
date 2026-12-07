@@ -12,6 +12,7 @@ const SCALE_STEP := 0.01
 const LOCAL_ZOOM := 0.06
 const LOCAL_WIDTH := 1240.0
 const _MARKER_LAYOUT := preload("res://scripts/ui/MapMarkerLayout.gd")
+const CHART := preload("res://scripts/ui/MountainChart.gd")
 const INK := preload("res://scripts/ui/TrailChartInk.gd")
 const TRAIL_SPACING := 18.0
 const TRAIL_LIMIT := 16
@@ -27,6 +28,9 @@ var _ski_track := PackedVector2Array()
 var _survey := preload("res://scripts/ui/TerrainSurvey.gd").new()
 var _map: Node
 var _marker_refresh := 0.0
+var _departure := Vector2.INF
+var _last_ink := Vector2.INF
+var _ink_room := ""
 
 @onready var panel: Panel = $Panel
 @onready var draw_area: Control = $Panel/DrawArea
@@ -171,7 +175,22 @@ func _point_visible(point: Dictionary) -> bool:
 		"repair": return not node.is_completed()
 	return true
 
+func _survey_position(at: Vector2) -> void:
+	if _departure == Vector2.INF: _departure = at
+	# Ignore the short vertical fall while a new game settles onto snow.
+	if _last_ink == Vector2.INF and not GameManager.charted_tracks.has(_scene_path) and absf(at.x-_departure.x)<60:
+		return
+	var id := GameManager.current_room_id
+	if GameManager.current_room_scene != _scene_path or not GameManager.is_room_discovered(_scene_path,id): return
+	var cell := (at/GameManager.CHART_CELL).floor()
+	if cell == _last_ink and _ink_room == id: return
+	GameManager.chart_ground(_scene_path,id,at)
+	_last_ink = cell
+	_ink_room = id
+
 func _process(delta: float) -> void:
+	if is_instance_valid(_player) and not _rooms.is_empty() and not get_tree().paused and not SceneManager.is_world_input_blocked():
+		_survey_position(_player.global_position)
 	if not panel.visible:
 		return
 	if get_tree().paused or SceneManager.is_world_input_blocked() or InteractionFocus.has_open_panel():
@@ -262,7 +281,27 @@ func _draw_radar_map() -> void:
 	})
 	_draw_markers(markers)
 
+func _overview() -> bool:
+	var known: Array[Dictionary] = []
+	for room in _rooms:
+		if GameManager.chart_has_room(_scene_path,room.id): known.append(room)
+	if known.size()<2: return false
+	var view := CHART.frame(known,PLOT.size,1,"",true)
+	view.origin += PLOT.position
+	CHART.stroke(draw_area,CHART.paths(known),view,[],true)
+	for room in known:
+		var at := view*CHART.station(room)
+		draw_area.draw_circle(at,4.7,CHART.ROCK,true,-1,true)
+		draw_area.draw_circle(at,3.0,CHART.EDGE,true,-1,true)
+		if room.id == GameManager.current_room_id:
+			INK.rider(draw_area,at,_get_player_facing())
+	return true
+
 func _draw_discovered_room_map() -> void:
+	if not GameManager.charted_tracks.has(_scene_path):
+		INK.rider(draw_area,PLOT.get_center(),_get_player_facing())
+		return
+	if is_equal_approx(_minimap_scale,SCALE_MIN) and _overview(): return
 	var transform := _get_room_map_transform()
 	if transform.is_empty():
 		return
@@ -297,7 +336,7 @@ func _draw_discovered_room_map() -> void:
 		if not is_instance_valid(enemy) or current_room.is_empty():
 			continue
 		var current_rect: Rect2 = current_room.get("rect", Rect2())
-		if not current_rect.has_point(enemy.global_position) or not _is_position_in_discovered_room(enemy.global_position):
+		if not current_rect.has_point(enemy.global_position) or not GameManager.chart_shows(_scene_path,current_room.id,enemy.global_position):
 			continue
 		var enemy_pos := _world_to_room_map(enemy.global_position, transform)
 		if content_rect.has_point(enemy_pos):
@@ -310,7 +349,7 @@ func _draw_discovered_room_map() -> void:
 		if not _point_visible(point):
 			continue
 		var world_position: Vector2 = point["pos"]
-		if not _is_position_in_discovered_room(world_position):
+		if not GameManager.chart_shows(_scene_path,_survey.room_at(world_position),world_position):
 			continue
 		var point_pos := _world_to_room_map(world_position, transform)
 		if content_rect.has_point(point_pos):
@@ -334,7 +373,7 @@ func _get_room_map_transform() -> Dictionary:
 	var map_bounds := Rect2()
 	for room in _rooms:
 		# The existence of a sealed interior must not zoom the surface survey out.
-		if String(room.id).begins_with("rescue_") and not GameManager.is_room_discovered(_scene_path,room.id):
+		if (String(room.id).begins_with("rescue_") or room.id=="star_vault") and not GameManager.chart_has_room(_scene_path,room.id):
 			continue
 		map_bounds = map_bounds.merge(room.rect) if map_bounds.has_area() else room.rect
 	if map_bounds.size.x <= 0.0 or map_bounds.size.y <= 0.0:
@@ -377,6 +416,7 @@ func _draw_room_exits(room: Dictionary, transform: Dictionary, markers: Array[Di
 		if not exit_data is Dictionary:
 			continue
 		var world_position: Vector2 = exit_data.get("position", Vector2.ZERO)
+		if not GameManager.chart_shows(_scene_path,room.id,world_position) and not SnowOathManager.reveals_unknown_requirements(): continue
 		var exit_pos := _world_to_room_map(world_position, transform)
 		var target_scene := String(exit_data.get("destination_scene",_scene_path))
 		var target_discovered := GameManager.is_room_discovered(target_scene,exit_data.target_room)
@@ -399,6 +439,10 @@ func _draw_room_exits(room: Dictionary, transform: Dictionary, markers: Array[Di
 		var dir: Vector2 = {"left":Vector2.LEFT,"up":Vector2.UP,"down":Vector2.DOWN}.get(direction,Vector2.RIGHT)
 		if kind=="portal" and exit_data.has("destination_scene") and shortcut_unlocked:
 			markers.append({"anchor":exit_pos,"kind":"portal","draw_kind":"point","priority":75})
+			continue
+		if exit_data.has("passage_peer") and target_discovered:
+			var sealed := CHART.locked(exit_data)
+			markers.append({"anchor":exit_pos,"kind":"lock" if sealed else "portal","draw_kind":"point","priority":81})
 			continue
 		if (target_discovered and shortcut_unlocked) or (kind == "portal" and not exit_data.has("destination_scene")):
 			var nib := dir.orthogonal()*3.2

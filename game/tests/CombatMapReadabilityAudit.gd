@@ -13,7 +13,9 @@ func _ready() -> void:
 	_test_marker_clustering_and_spacing()
 	_test_map_dimensions()
 	_test_survey_boundaries()
+	_test_exploration_ink()
 	_test_ski_track()
+	_test_mountain_chart()
 	if _failures.is_empty():
 		print("COMBAT_MAP_READABILITY_AUDIT_OK")
 		get_tree().quit(0)
@@ -111,6 +113,43 @@ func _test_survey_boundaries() -> void:
 	_expect(survey.runs[""][0].size() == 3, "atlas keeps its lightweight survey format")
 	area.free()
 
+func _test_exploration_ink() -> void:
+	const SCENE := "res://chart_probe"
+	var mini := MINIMAP_SCRIPT.new()
+	mini._scene_path = SCENE
+	GameManager.discover_room(SCENE,"valley")
+	GameManager.enter_room(SCENE,"valley","")
+	mini._survey_position(Vector2(10,100))
+	mini._survey_position(Vector2(10,160))
+	_expect(not GameManager.chart_has_room(SCENE,"valley"),"spawn settling does not reveal terrain")
+	mini._survey_position(Vector2(97,160))
+	var survey = mini._survey
+	survey.runs.valley = [[Vector2(0,160),Vector2(1500,160),false,Vector2(12,42)],
+		[Vector2(0,-90),Vector2(1500,-90),false,Vector2(30,30)]]
+	var visible: Array = survey.inked_runs(SCENE,"valley")
+	_expect(visible.size()==1 and is_equal_approx(visible[0][1].x,384.0) and visible[0][3].y<42,
+		"an explored slope stops at the survey boundary without revealing the trail above: %s"%[visible])
+	mini._survey_position(Vector2(1180,160))
+	_expect(survey.inked_runs(SCENE,"valley").size()==2,"a passage does not ink the untravelled gap")
+	var saved: Variant = JSON.parse_string(JSON.stringify(GameManager.charted_tracks))
+	GameManager.restore_chart(saved)
+	_expect(GameManager.chart_shows(SCENE,"valley",Vector2(99,160)) and not GameManager.chart_shows(SCENE,"valley",Vector2(710,160)),
+		"map ink persists with its unexplored gaps")
+	var lens := EquipmentManager.Slot.GOGGLES
+	EquipmentManager.equip(lens)
+	GameManager.set_story_flag(StoryLogManager.LENS_FLAG,true)
+	GameManager.chart_ground(SCENE,"valley",Vector2(97,160))
+	_expect(GameManager.chart_shows(SCENE,"valley",Vector2(430,160)) and not GameManager.chart_shows(SCENE,"valley",Vector2(97,-90)),
+		"the restored lens extends sight along the trail, never through its roof")
+	GameManager.set_story_flag(StoryLogManager.LENS_FLAG,false)
+	EquipmentManager.unequip(lens)
+	GameManager.restore_chart(null)
+	_expect(GameManager.chart_shows(SCENE,"valley",Vector2(710,160)) and not GameManager.chart_has_room(SCENE,"loft"),
+		"legacy saves keep precisely their discovered rooms")
+	GameManager.clear_room_progress()
+	_expect(GameManager.charted_tracks.is_empty(),"new games start with blank charts")
+	mini.free()
+
 func _test_ski_track() -> void:
 	var mini := MINIMAP_SCRIPT.new()
 	for i in 30:
@@ -121,3 +160,20 @@ func _test_ski_track() -> void:
 	mini._record_track(Vector2(1600,1000))
 	_expect(mini._ski_track.size() == 1, "travel to another chamber never draws a false connecting line")
 	mini.free()
+
+func _test_mountain_chart() -> void:
+	const CHART := preload("res://scripts/ui/MountainChart.gd")
+	var rooms: Array[Dictionary] = [
+		{"id":"post_cutting","rect":Rect2(),"exits":[{"target_room":"rescue_mail_hall","passage_peer":Vector2.ZERO}]},
+		{"id":"rescue_mail_hall","rect":Rect2(),"exits":[{"target_room":"post_cutting","passage_peer":Vector2.ZERO},
+			{"target_room":"rescue_mail_back","unlock_flag":"chart_test_lock"}]},
+		{"id":"rescue_mail_back","rect":Rect2(),"exits":[{"target_room":"rescue_mail_loft"}]}]
+	var lines := CHART.paths(rooms)
+	_expect(lines.size()==2 and lines[0].cave, "two-way tunnel joined once, hidden loft omitted")
+	_expect(CHART.route(rooms,"post_cutting","rescue_mail_back").is_empty(),"no route through a closed latch")
+	rooms[1].exits[1].erase("unlock_flag")
+	_expect(CHART.route(rooms,"post_cutting","rescue_mail_back").size()==3,"opening the latch connects both depths")
+	_expect(CHART.route(rooms,"rescue_mail_back","post_cutting").is_empty(),"no invented reverse exit")
+	var view := CHART.frame(rooms,Vector2(228,122),1,"",true)
+	for room in rooms:
+		_expect(Rect2(0,0,228,122).has_point(view*CHART.station(room)), "pocket overview fits every known station")

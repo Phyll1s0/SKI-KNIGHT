@@ -1,5 +1,6 @@
 extends "res://scripts/systems/BaseMap.gd"
 
+const Art := preload("res://scripts/systems/AlpineStructures.gd")
 const VIEWS := preload("res://assets/generated/backgrounds/traverse_faces.webp")
 const STONE := preload("res://assets/generated/terrain/back_mountain_schist.webp")
 const BRIDGE := preload("res://scripts/systems/SnowCrossing.gd")
@@ -183,31 +184,7 @@ func _rock(c: Node2D, poly: PackedVector2Array, color: Color) -> void:
 	c.draw_colored_polygon(poly,tint)
 
 func _snow(c: Node2D, pts: PackedVector2Array, thick: float) -> void:
-	var edge:=PackedVector2Array()
-	for i in range(1,pts.size()):
-		var a:=pts[i-1]
-		var b:=pts[i]
-		var n:=ceili((b.x-a.x)/23)
-		for j in n:
-			var p:=a.lerp(b,float(j)/n)
-			edge.append(p+Vector2.DOWN*(thick+3*sin(p.x*0.019)+2*cos(p.x*0.061)))
-	edge.append(pts[-1]+Vector2.DOWN*thick)
-	var brim:=pts.duplicate()
-	edge.reverse()
-	brim.append_array(edge)
-	c.draw_colored_polygon(brim,Color("#c5dbea") if north else Color("#dae7e4"))
-	c.draw_polyline(edge,Color("#88a8b6"),2.5,true)
-	c.draw_polyline(pts,Color("#eff8f4"),3.5,true)
-	var rng:=RandomNumberGenerator.new()
-	rng.seed=int(pts[0].x+pts[0].y)
-	var x:=pts[0].x+7
-	while x<pts[-1].x-78:
-		var length:=rng.randf_range(12,69)
-		var y:=rng.randf_range(2.5,thick*0.73)
-		var a:=Vector2(x,_deck_y(pts,x)+y)
-		var b:=Vector2(x+length,_deck_y(pts,x+length)+y)
-		c.draw_polyline(PackedVector2Array([a,a.lerp(b,0.54)+Vector2.UP*rng.randf_range(1,3),b]),Color(0.48,0.74,0.84,0.55) if north else Color(0.70,0.79,0.80,0.66),1.25,true)
-		x+=length+rng.randf_range(7,55)
+	preload("res://scripts/systems/Firn.gd").crest(c,pts,clampf(thick*2.1,16,90),Color("#d7eaff") if north else Color("#fff2e3"))
 
 func _stone_arcade(c: Node2D, pts: PackedVector2Array) -> void:
 	var left:=pts[0].x+16
@@ -293,18 +270,8 @@ func _draw_terrain(c: Node2D, floor_shape: PackedVector2Array) -> void:
 		else: _stone_arcade(c,pts)
 	var x:=4380.0 if north else 3420.0
 	var base:=Vector2(x,surface_at(x))
-	var timber:=Color("#60554d")
-	c.draw_colored_polygon(PackedVector2Array([base+Vector2(-55,-72),base+Vector2(-14,-95),base+Vector2(50,-72),base+Vector2(49,-21),base+Vector2(-55,-19)]),Color("#766f60"))
-	for dx in range(-49,47,13):
-		c.draw_line(base+Vector2(dx,-70),base+Vector2(dx,-22),Color("#5d5a51"),2,true)
-	c.draw_rect(Rect2(base+Vector2(-41,-59),Vector2(24,23)),Color("#d8ad72"))
-	c.draw_line(base+Vector2(-29,-60),base+Vector2(-29,-34),timber,2,true)
-	c.draw_rect(Rect2(base+Vector2(12,-60),Vector2(25,41)),Color("#454c4f"))
-	c.draw_rect(Rect2(base+Vector2(33,-101),Vector2(12,22)),Color("#696861"))
-	for dx in [-62,57]:
-		c.draw_line(base+Vector2(dx,0),base+Vector2(dx,-72),timber,8,true)
-	c.draw_colored_polygon(PackedVector2Array([base+Vector2(-78,-69),base+Vector2(-14,-102),base+Vector2(81,-74),base+Vector2(78,-65),base+Vector2(-14,-91)]),timber)
-	c.draw_polyline(PackedVector2Array([base+Vector2(-78,-70),base+Vector2(-14,-103),base+Vector2(81,-75)]),Color("#e3e9db"),5,true)
+	Art.stamp(c,Art.HUT if north else Art.WEIGH,base+Vector2.DOWN*6,
+		Vector2(112,136) if north else Vector2(148,116),Color("#ceced7"))
 
 func _deck_y(pts: PackedVector2Array,x: float) -> float:
 	for i in range(1,pts.size()):

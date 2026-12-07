@@ -14,7 +14,7 @@ static func terrain(canvas: Control, survey, offset: Vector2, scale: float, clip
 		if not id.is_empty() and not GameManager.is_room_discovered(scene,id):
 			continue
 		var local := id == current or id.is_empty()
-		for run: Array in survey.runs[id]:
+		for run: Array in survey.inked_runs(scene,id):
 			var a: Vector2 = offset + run[0] * scale
 			var b: Vector2 = offset + run[1] * scale
 			var span: Vector2 = survey.clip_interval(a,b,clip)

@@ -1,5 +1,7 @@
 extends Node2D
 
+const Art := preload("res://scripts/systems/AlpineStructures.gd")
+
 const BED: Array[Vector2] = [Vector2(365,1240), Vector2(464,1270), Vector2(580,1310),
 	Vector2(765,1395), Vector2(1010,1480), Vector2(1190,1518), Vector2(1450,1560),
 	Vector2(1710,1590), Vector2(1930,1570), Vector2(2150,1585), Vector2(2370,1640),
@@ -58,12 +60,11 @@ func _process(delta: float) -> void:
 	_wheel.queue_redraw()
 
 func _draw_drum() -> void:
-	_wheel.draw_circle(Vector2.ZERO, 53, IRON)
-	_wheel.draw_arc(Vector2.ZERO, 49, 0, TAU, 48, COPPER, 6, true)
-	for spoke in 6:
-		var tip := Vector2.from_angle(_wheel_phase + TAU * spoke / 6.0) * 46
-		_wheel.draw_line(Vector2.ZERO, tip, COPPER, 4, true)
-	_wheel.draw_circle(Vector2.ZERO, 9, ICE)
+	Art.stamp(_wheel,Art.WINCH,Vector2(0,119),Vector2(180,174),Color("#a8bfd3"))
+	var hub := Vector2(-33,26)
+	for i in 3:
+		var p := hub+Vector2.from_angle(_wheel_phase + i*TAU/3)*35
+		_wheel.draw_circle(p,3.1,COPPER,true,-1,true)
 
 func _draw() -> void:
 	# Two opposite rock faces meet at the middle shaft; the floor lip follows the collision exactly.
@@ -83,31 +84,22 @@ func _draw() -> void:
 			draw_polygon(face, PackedColorArray([top, top, ink, ink]), uv, CHAMBER)
 	var rock := PackedVector2Array(BED)
 	rock.append_array(PackedVector2Array([Vector2(3520,1940),Vector2(365,1940)]))
-	draw_colored_polygon(rock, Color("#365662"))
-	draw_colored_polygon(PackedVector2Array([Vector2(3504,1076),Vector2(3660,1050),Vector2(3790,1140),Vector2(3640,1250),Vector2(3520,1360),Vector2(3490,1320)]),Color("#314955"))
-	for i in range(1,BED.size()):
-		var a := BED[i-1]
-		var b := BED[i]
-		var depth_a := Vector2.DOWN * (24+10*sin(a.x/110))
-		var depth_b := Vector2.DOWN * (24+10*sin(b.x/110))
-		draw_colored_polygon(PackedVector2Array([a,b,b+depth_b,a+depth_a]), Color("#779fa1"))
-		var seam_a := a+Vector2(0,75+23*sin(a.x/140))
-		var seam_b := b+Vector2(0,75+23*sin(b.x/140))
-		draw_colored_polygon(PackedVector2Array([seam_a,seam_b,seam_b+Vector2(0,7),seam_a+Vector2(0,7)]),Color("#51757c"))
-		for j in 5:
-			var flake := a.lerp(b,(j+0.3)/5.0)+Vector2.DOWN*(11+3*sin(j))
-			draw_line(flake,flake+Vector2(12,-3),Color("#a1c6c4"),1.5,true)
-	draw_polyline(BED, ICE, 5, true)
+	var texels := PackedVector2Array()
+	for pt in rock:
+		texels.append(Vector2(0.02+0.96*absf(fposmod(pt.x/615,2)-1),0.51+0.4*(pt.y-1240)/700))
+	const firn := preload("res://scripts/systems/Firn.gd")
+	draw_colored_polygon(rock,Color("#709db8"),texels,firn.SECTION)
+	firn.crest(self,PackedVector2Array(BED),148,Color("#9fcbe2"))
 	for x: int in [1290,1580,1860,2420,2700,2940,3120]:
 		var rail := ($InspectionGallery if x<2136 else $EastGallery) as StaticBody2D
 		var top := Vector2(x,rail.position.y+rail.surface_y(x-rail.position.x)+8)
 		var foot := Vector2(x,_bed_y(x))
-		draw_line(top,foot,IRON,9,true)
-		draw_line(top+Vector2(68,0),top+Vector2(0,56),IRON,5,true)
-		draw_line(foot-Vector2(13,0),foot+Vector2(15,0),COPPER,5,true)
+		draw_texture_rect_region(Art.SHEET,Rect2(top.x-43,top.y-3,86,foot.y-top.y+6),
+			Art.TRESTLE,Color("#859db0"))
 	for x: int in [378,3505]:
-		var top := Vector2(x,1090)
-		draw_line(top,Vector2(x,1360 if x==3505 else _bed_y(x)),IRON,21,true)
+		var end := 1360.0 if x==3505 else _bed_y(x)
+		draw_texture_rect_region(Art.SHEET,Rect2(x-46,1090,92,end-1090),
+			Art.TRESTLE,Color("#778d9e"))
 
 func _bed_y(x: float) -> float:
 	for i in range(1,BED.size()):

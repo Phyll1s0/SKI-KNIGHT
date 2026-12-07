@@ -18,7 +18,6 @@ const _GENERATED_SPRITE_SCALE := Vector2(0.58, 0.58)
 @export var attack_damage: int = 16
 @export var pounce_damage: int = 22
 @export var move_speed: float = 104.0
-@export var pounce_speed: float = 205.0
 @export var pounce_height: float = -440.0  # 初速度（负=向上）
 @export var gravity: float = 980.0
 @export var detect_range: float = 500.0
@@ -42,10 +41,13 @@ const _GENERATED_SPRITE_SCALE := Vector2(0.58, 0.58)
 var hp: int = max_hp
 var _is_dead: bool = false
 var _pounce_dir: float = 1.0
+var _rush := false
+var _travel := 0.0
+var _flight_time := 0.0
 var _pounce_timer: float = 0.0   # 扑跳冷却
 var _melee_timer: float = 0.0    # 爪击冷却
 var _state_timer: float = 0.0    # 当前状态已用时间
-var _phase2: bool = false         # hp <= 600 进入二阶段
+var _phase2: bool = false
 var _attack_hit_done := false
 var _recovery_duration := 0.55
 var _last_attack := ""
@@ -145,11 +147,11 @@ func _update_visual() -> void:
 		State.APPROACH:
 			_ANIMATION_TIMELINE.apply(sprite, [0, 1, 2, 3], _state_timer, 0.54, true)
 		State.POUNCE_WINDUP:
-			_ANIMATION_TIMELINE.apply(sprite, [3, 4], _state_timer, 0.68)
+			_ANIMATION_TIMELINE.apply(sprite, [2,3,8] if _rush else [2,3,4], _state_timer, 0.60 if _rush else 0.68)
 		State.POUNCE_AIR:
-			_ANIMATION_TIMELINE.apply(sprite, [4, 5, 6], _state_timer, 0.30)
+			_ANIMATION_TIMELINE.apply(sprite, [1,2,3,1,2,3] if _rush else [4,5,5,6], _state_timer, _flight_time)
 		State.RECOVER:
-			var recover_start := 6 if _last_attack == "pounce" else 9
+			var recover_start := 6 if _last_attack in ["rush","pounce"] else 9
 			_ANIMATION_TIMELINE.apply(sprite, [recover_start, 7, 3, 0], _state_timer, _recovery_duration)
 		State.MELEE_WINDUP:
 			_ANIMATION_TIMELINE.apply(sprite, [3, 8], _state_timer, 0.42)
@@ -214,7 +216,7 @@ func _phase2_threshold_hp() -> int:
 func _enter_phase2() -> void:
 	_phase2 = true
 	pounce_cooldown = phase2_pounce_cooldown
-	pounce_speed = 225.0
+	move_speed *= 1.15
 	if sprite != null:
 		var tween: Tween = create_tween()
 		tween.tween_property(sprite, "modulate", phase2_tint, 0.22)
@@ -231,7 +233,7 @@ func _get_pounce_damage() -> int:
 	return pounce_damage
 
 func get_phase_attack_set() -> Array[String]:
-	return ["melee", "pounce"]
+	return ["melee", "pounce", "rush"]
 
 func _set_facing(dir: float) -> void:
 	if is_zero_approx(dir):
@@ -241,8 +243,27 @@ func _set_facing(dir: float) -> void:
 	if sprite != null:
 		sprite.flip_h = _facing < 0.0
 
+func begin_duel(rider: CharacterBody2D) -> void:
+	_player = rider
+	_combat_grace_timer = 1.65
+	_set_facing(rider.global_position.x-global_position.x)
+	_change_state(State.APPROACH)
+
+# Commit to a landing before the tell. A sprint stays low; a leap only
+# threatens on descent, leaving room to slip underneath.
+func _commit_pass(delta_x: float) -> void:
+	_pounce_dir = signf(delta_x) if absf(delta_x)>1 else _facing
+	_rush = absf(delta_x)>325 or (_phase2 and _last_attack=="pounce")
+	var reach := 385.0 if _rush else 320.0
+	var distance := clampf(absf(delta_x)+(58 if _rush else 0),95,reach)
+	var landing := clampf(global_position.x+_pounce_dir*distance,_arena_min_x,_arena_max_x)
+	_travel = absf(landing-global_position.x)
+	_flight_time = maxf(0.18,_travel/(720.0 if _phase2 else 635.0)) if _rush else -2*pounce_height/gravity
+	_set_facing(_pounce_dir)
+	_change_state(State.POUNCE_WINDUP)
+
 func _is_player_inside_arena() -> bool:
-	return is_instance_valid(_player) and _player.global_position.x >= _arena_min_x and _player.global_position.x <= _arena_max_x
+	return is_instance_valid(_player) and absf(_player.global_position.y-_home_position.y)<560 and _player.global_position.x >= _arena_min_x-28 and _player.global_position.x <= _arena_max_x+28
 
 func _get_chase_target_x() -> float:
 	if _is_player_inside_arena():
@@ -282,7 +303,7 @@ func _physics_process(delta: float) -> void:
 	match state:
 		State.IDLE:
 			velocity.x = 0.0
-			if _player:
+			if _is_player_inside_arena():
 				_change_state(State.APPROACH)
 
 		State.APPROACH:
@@ -290,12 +311,13 @@ func _physics_process(delta: float) -> void:
 			var delta_x: float = target_x - global_position.x
 			var dir: float = signf(delta_x)
 			_set_facing(dir if not is_zero_approx(dir) else _facing)
-			velocity.x = 0.0 if absf(delta_x) <= 6.0 else dir * move_speed
+			velocity.x = move_toward(velocity.x,0.0 if absf(delta_x)<=6.0 else dir*move_speed,delta*980)
 			var can_engage: bool = _is_player_inside_arena() and _combat_grace_timer <= 0.0
 			var dist: float = global_position.distance_to(_player.global_position) if can_engage else INF
 			var horiz_dist: float = absf(delta_x) if can_engage else INF
 			var can_melee: bool = can_engage and horiz_dist <= melee_range and absf(_player.position.y - position.y) < 48.0 and _melee_timer <= 0.0
 			var can_pounce: bool = can_engage \
+				and is_on_floor() and horiz_dist > 86.0 \
 				and dist >= pounce_range_min \
 				and dist <= pounce_range_max \
 				and _pounce_timer <= 0.0 \
@@ -314,39 +336,33 @@ func _physics_process(delta: float) -> void:
 			if not selected_attack.is_empty():
 				_attack_cycle += 1
 				if selected_attack == "pounce":
-					_pounce_dir = dir if not is_zero_approx(dir) else _facing
-					_set_facing(_pounce_dir)
-					_change_state(State.POUNCE_WINDUP)
+					_commit_pass(delta_x)
 				else:
 					_change_state(State.MELEE_WINDUP)
-			elif can_engage and not _phase2 and horiz_dist < phase1_pounce_min_x and _melee_timer <= 0.0:
+			elif can_engage and horiz_dist < phase1_pounce_min_x and _melee_timer <= 0.0:
 				# Inside the first pounce's minimum range, close for a claw instead of idling.
 				velocity.x = dir * move_speed * 0.72
 			elif can_engage:
-				velocity.x = _COMBAT_RULES.get_spacing_velocity(
-					delta_x, 78.0, 142.0, move_speed, move_speed * 0.70
-				)
+				var pace := _COMBAT_RULES.get_spacing_velocity(delta_x,78,142,move_speed,move_speed*0.7)
+				if horiz_dist>300: pace *= 1.55
+				velocity.x = move_toward(velocity.x,pace,delta*1350)
 
 		State.POUNCE_WINDUP:
 			velocity.x = 0.0
 			if _telegraph != null:
-				_telegraph.show_forward(_pounce_dir if not is_zero_approx(_pounce_dir) else _facing, 132.0, "", -26.0)
-			# 0.68s 蓄力后起跳
-			if _state_timer >= 0.68:
-				_set_facing(_pounce_dir)
-				velocity.x = _pounce_dir * pounce_speed
-				velocity.y = pounce_height
-				pounce_area.monitoring = true
+				_telegraph.show_forward(_pounce_dir,_travel,"",14 if _rush else -28)
+			if _state_timer >= (0.60 if _rush else 0.68):
+				velocity.x = _pounce_dir*_travel/_flight_time
+				velocity.y = 0.0 if _rush else pounce_height
+				pounce_area.monitoring = _rush
 				_attack_hit_done = false
-				_last_attack = "pounce"
+				_last_attack = "rush" if _rush else "pounce"
 				_change_state(State.POUNCE_AIR)
 
 		State.POUNCE_AIR:
-			if _state_timer >= 0.30:
-				pounce_area.monitoring = false
-			# 越过 0.12s 才判断落地（防止刚起跳就判为落地）
-			if _state_timer > 0.12 and is_on_floor():
-				pounce_area.monitoring = false
+			if not _rush and velocity.y>=0:
+				pounce_area.monitoring = true
+			if (_rush and _state_timer>=_flight_time) or (not _rush and _state_timer>0.12 and is_on_floor()):
 				_finish_pounce()
 
 		State.RECOVER:
@@ -394,6 +410,7 @@ func _physics_process(delta: float) -> void:
 	_update_visual()
 
 func _finish_pounce() -> void:
+	pounce_area.monitoring = false
 	velocity.x = 0.0
 	_pounce_timer = pounce_cooldown
 	_recovery_duration = 0.72 if _phase2 else 1.0
@@ -472,10 +489,13 @@ func _on_attack_area_body_entered(body: Node) -> void:
 		body.take_damage(_get_melee_damage(), global_position, "冰川雪豹抓击")
 
 func _on_pounce_area_body_entered(body: Node) -> void:
-	if state == State.POUNCE_AIR and _state_timer <= 0.30 and not _attack_hit_done \
+	if state == State.POUNCE_AIR and (_rush or velocity.y>=0) and not _attack_hit_done \
 			and body.has_method("take_damage"):
 		_attack_hit_done = true
-		body.take_damage(_get_pounce_damage(), global_position, "冰川雪豹扑击", RiderImpact.HEAVY)
+		if _rush:
+			body.take_damage(_get_melee_damage(),global_position,"冰川雪豹疾走")
+		else:
+			body.take_damage(_get_pounce_damage(), global_position, "冰川雪豹扑击", RiderImpact.HEAVY)
 
 func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
 	if _is_dead or state == State.POUNCE_AIR:

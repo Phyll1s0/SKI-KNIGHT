@@ -296,12 +296,9 @@ func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 		if hit_from_front and state != State.CHARGING:
 			actual = max(1, int(round(amount * 0.6)))
 	hp -= actual
-	var fx: GPUParticles2D = _HIT_EFFECT.instantiate()
+	var fx := _HIT_EFFECT.instantiate()
 	get_parent().add_child(fx)
-	fx.global_position = global_position
-	fx.emitting = true
-	var timer: SceneTreeTimer = get_tree().create_timer(0.5)
-	timer.timeout.connect(func(): if is_instance_valid(fx): fx.queue_free())
+	fx.strike(global_position, hit_pos)
 	if hp <= 0:
 		_die()
 		return

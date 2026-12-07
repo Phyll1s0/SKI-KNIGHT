@@ -142,7 +142,7 @@ position = Vector2(1050, 675)
 entry_id = "mentor_training_rule"
 entry_title = "旧训练坡批注"
 log_source = "废弃训练场"
-note_text = "试试在红旗下收住雪板，再松开刹车滑进雪窝。\n没人计时。后面那串金门，是我拿来和你比快的。"
+note_text = "小骑士，雪镜留给你了。镜框上那颗星，是岚爪的颈牌。\n小时候你总怕它。其实每回你摔倒，先跑回来找我的都是它。"
 signature_text = "—— 师父"
 
 ; ──────────────────────────────────────────────────────────────────────
@@ -260,7 +260,7 @@ position = Vector2(3940, 688)
 entry_id = "mentor_route_annotation"
 entry_title = "风铃庇护所地图批注"
 log_source = "风铃庇护所"
-note_text = "真正的山路不是一条长坡。它会先给你一处喘息，再让你决定走沟底，还是沿旧升降架上去。\n迷路时，找钟声、灯和能够回来的路。"
+note_text = "末班药橇没等到回执。驿站的窗还亮着，桥下的旧邮袋却一夜比一夜重。\n今早，袋口的霜里多了一枚小小的掌印。"
 signature_text = "—— 师父的旧地图批注"
 
 [node name="EnemyBellHill" parent="." instance=ExtResource("3")]
@@ -296,7 +296,7 @@ position = Vector2(4700, 260)
 entry_id = "mentor_first_lock_route"
 entry_title = "瞭望台测风箱留言"
 log_source = "师父瞭望台"
-note_text = "如果你已经能在一次跃起结束后再次借力，就回来看看这里。\n我把冰川第一道锁真正的入口方向画在测风箱背面。"
+note_text = "从这里看，药橇的两道雪痕一直到冰川才断。\n奇怪的是，岚爪的脚印在旁边来回走了一整夜。"
 signature_text = "—— 师父"
 
 [node name="StorySteleGlacierPass" parent="." instance=ExtResource("10")]
@@ -304,7 +304,7 @@ position = Vector2(5000, 762)
 entry_id = "first_lock_pass_stone"
 entry_title = "第一锁山口碑"
 log_source = "第一锁山口"
-message_text = "路在这里重新合拢。能从低处回来的人，才有资格进入第一道锁。"
+message_text = "巡雪者岚爪，值守第一锁。\n石上有一串爪印，星徽被磨得发亮。"
 
 [node name="PostViaduct" type="Node2D" parent="."]
 position = Vector2(5360, 0)
