@@ -10,6 +10,12 @@
 [ext_resource type="AudioStream" path="res://assets/audio/narrative_chime.wav" id="8_story"]
 [ext_resource type="AudioStream" path="res://assets/audio/cave_ambience_loop.wav" id="9_cave"]
 
+[ext_resource type="AudioStream" path="res://assets/audio/enemy_swish.wav" id="enemy_swish"]
+[ext_resource type="AudioStream" path="res://assets/audio/enemy_rush.wav" id="enemy_rush"]
+[ext_resource type="AudioStream" path="res://assets/audio/enemy_heavy.wav" id="enemy_heavy"]
+[ext_resource type="AudioStream" path="res://assets/audio/enemy_frost.wav" id="enemy_frost"]
+[ext_resource type="AudioStream" path="res://assets/audio/player_hurt.wav" id="player_hurt"]
+
 [node name="SoundManager" type="Node"]
 process_mode = 3
 script = ExtResource("1")
@@ -18,7 +24,24 @@ script = ExtResource("1")
 volume_db = 0.0
 
 [node name="PlayerHurt" type="AudioStreamPlayer" parent="."]
-volume_db = 0.0
+stream = ExtResource("player_hurt")
+volume_db = -9.0
+
+[node name="EnemySwish" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("enemy_swish")
+volume_db = -12.0
+
+[node name="EnemyRush" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("enemy_rush")
+volume_db = -12.0
+
+[node name="EnemyHeavy" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("enemy_heavy")
+volume_db = -12.0
+
+[node name="EnemyFrost" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("enemy_frost")
+volume_db = -12.0
 
 [node name="PlayerJump" type="AudioStreamPlayer" parent="."]
 volume_db = -3.0

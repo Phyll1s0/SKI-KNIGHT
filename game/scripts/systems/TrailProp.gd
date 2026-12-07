@@ -126,11 +126,8 @@ func fit_rock_to_floor() -> void:
 
 func _physics_process(_delta: float) -> void:
 	# Anchor the illustration, not the authored interaction area or map marker.
-	var query := PhysicsRayQueryParameters2D.create(global_position + Vector2.UP * 20.0,
-			global_position + Vector2.DOWN * 72.0, 1)
-	var floor_hit := get_world_2d().direct_space_state.intersect_ray(query)
-	if not floor_hit.is_empty() and floor_hit.normal.y < -0.45:
-		global_position.y = floor_hit.position.y + 2.0
+	var width := [40, 66, 68, 62, 112, 32, 114][kind] as int
+	preload("res://scripts/systems/SnowContact.gd").seat(self, width, kind in [Kind.SUPPLIES,Kind.LETTER])
 	fit_rock_to_floor()
 	set_physics_process(false)
 

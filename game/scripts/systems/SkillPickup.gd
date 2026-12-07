@@ -5,7 +5,6 @@ extends Area2D
 @export_enum("ICE_BLADE:0", "PARALLEL_SKIING:1", "BACK_FLIP:2", "CARVING:3") var skill: int = 0
 @export var label_text: String = "新技能"
 
-@onready var sprite: Sprite2D = $Sprite2D
 @onready var label: Label = $Label
 
 func _ready() -> void:
@@ -16,10 +15,6 @@ func _ready() -> void:
 	if SkillManager.has_skill(skill as SkillManager.Skill):
 		queue_free()
 		return
-	# 漂浮闪光动画
-	var tween := create_tween().set_loops()
-	tween.tween_property(sprite, "position:y", -8.0, 0.7).set_trans(Tween.TRANS_SINE)
-	tween.tween_property(sprite, "position:y", 8.0, 0.7).set_trans(Tween.TRANS_SINE)
 
 func _on_body_entered(body: Node) -> void:
 	if not body.is_in_group("player"):

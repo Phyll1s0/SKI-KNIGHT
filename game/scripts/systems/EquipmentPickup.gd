@@ -11,6 +11,7 @@ extends Area2D
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var label: Label = $Label
 
+var _needs_grounding := false
 var _can_pickup: bool = true
 var _collected: bool = false
 var _require_player_reenter: bool = false
@@ -37,6 +38,7 @@ func _ready() -> void:
 		_require_player_reenter = true
 		print("[EqPickup] Player too close during initial drop, require_reenter=true")
 	_sync_visuals()
+	_needs_grounding = not runtime_drop
 	if pickup_delay > 0.0:
 		print("[EqPickup] Starting pickup_delay=%.2f" % pickup_delay)
 		_set_pickup_enabled(false)
@@ -49,12 +51,14 @@ func _ready() -> void:
 	else:
 		print("[EqPickup] No delay, enabling immediately")
 		_set_pickup_enabled(true)
-	# 漂浮动画
-	var tween: Tween = create_tween().set_loops()
-	tween.tween_property(sprite, "position:y", -6.0, 0.6).set_trans(Tween.TRANS_SINE)
-	tween.tween_property(sprite, "position:y", 6.0, 0.6).set_trans(Tween.TRANS_SINE)
 
 func _physics_process(_delta: float) -> void:
+	if is_queued_for_deletion(): return
+	if _needs_grounding:
+		_needs_grounding = false
+		# Atlas cells have different amounts of clear space beneath the gear.
+		sprite.offset.y = sprite.texture.get_height() * 0.5 - [581,443,604,596][slot]
+		preload("res://scripts/systems/SnowContact.gd").seat(sprite, 42, true)
 	if _collected:
 		return
 	if not _can_pickup:

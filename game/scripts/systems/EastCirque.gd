@@ -169,8 +169,11 @@ func _rockwork(c: Node2D) -> void:
 		var uv := PackedVector2Array()
 		for p in outline:
 			uv.append(p/Vector2(1230,900))
-		c.draw_colored_polygon(outline,Color("#a5b8bf"),uv,ROCK)
-		c.draw_colored_polygon(outline,Color(0.32,0.43,0.50,0.45))
+		var light := PackedColorArray()
+		for p in outline:
+			var depth := p.y - _height(ridge,p.x)
+			light.append(Color(Color("#91a6b9"), 0.93 - 0.64 * smoothstep(46,350,depth)))
+		c.draw_polygon(outline,light,uv,ROCK)
 
 func _valley_y(x: float) -> float:
 	return _height(VALLEY,x)

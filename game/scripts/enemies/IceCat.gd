@@ -69,7 +69,10 @@ const _ANIM_SEQUENCES := {
 	"dead": [4],
 }
 
+var _stance := _ANIMATION_TIMELINE.new()
+
 func _ready() -> void:
+	floor_snap_length = 5.0
 	_apply_stage_scaling()
 	add_to_group("enemy")
 	_ensure_placeholder_visuals()
@@ -86,6 +89,7 @@ func _ready() -> void:
 	detect_area.set_collision_mask_value(1, false)
 	detect_area.set_collision_mask_value(2, true)
 	_telegraph = _ATTACK_TELEGRAPH.new()
+	_telegraph.boss_audio = false
 	add_child(_telegraph)
 	_COMBAT_RULES.register_spawn(self)
 
@@ -146,6 +150,7 @@ func _physics_process(delta: float) -> void:
 				pounce_area.monitoring = true
 				_attack_hit_done = false
 				_change_state(State.POUNCE_AIR)
+				SoundManager.play_enemy_action(self, SoundManager.Action.RUSH)
 		State.POUNCE_AIR:
 			if _state_timer >= pounce_active:
 				pounce_area.monitoring = false
@@ -162,6 +167,7 @@ func _physics_process(delta: float) -> void:
 				attack_area.monitoring = true
 				_attack_hit_done = false
 				_change_state(State.MELEE)
+				SoundManager.play_enemy_action(self, SoundManager.Action.SWISH)
 		State.MELEE:
 			velocity.x = 0.0
 			if _state_timer >= melee_active:
@@ -200,9 +206,8 @@ func _physics_process(delta: float) -> void:
 			lean = _locked_attack_dir*clampf(velocity.y/1900.0,-0.11,0.13)
 		elif state==State.RECOVER:
 			load = 0.085*(1.0-smoothstep(0,0.20,_state_timer))
-		if is_on_floor():
-			lean += clampf(get_floor_angle()*signf(get_floor_normal().x)*0.55,-0.25,0.25)
-		_ANIMATION_TIMELINE.plant_pose(sprite,$CollisionShape2D,140,Vector2.ONE*0.38,lean,load,delta)
+		_stance.sample_ground(self, $CollisionShape2D)
+		_stance.plant_on_snow(sprite, $CollisionShape2D, 140, Vector2.ONE * 0.38, lean, load, delta, 0.74)
 
 	if sprite != null and velocity.x != 0.0 and state in [State.PATROL, State.CHASE]:
 		_set_facing(velocity.x)

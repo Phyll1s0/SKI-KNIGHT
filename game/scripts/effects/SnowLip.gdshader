@@ -7,7 +7,11 @@ void vertex() {
 	tint = COLOR;
 }
 void fragment() {
-	vec4 stone = texture(TEXTURE, UV) * rock_tint;
+	// Stagger the mirrored faces so the strata don't form a chevron at tile edges.
+	float join = abs(fract(UV.x + 0.5) - 0.5);
+	vec2 inset = UV + vec2(0.46 + 0.022 * sin(UV.y * 16.0), 0.0);
+	vec4 stone = mix(texture(TEXTURE, inset), texture(TEXTURE, UV),
+		smoothstep(0.03, 0.24, join)) * rock_tint;
 	float d = max(0.0, UV.y - 0.008);
 	float shade = smoothstep(0.002, 0.009, d) * (1.0 - smoothstep(0.009, 0.024, d));
 	// A wind-cut snowpack over the rock, not a second ledge.

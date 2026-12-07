@@ -51,6 +51,8 @@ var _aim_line: Line2D = null
 @onready var detect_area: Area2D = $DetectArea
 @onready var muzzle: Marker2D = $Muzzle
 
+var _stance := _ANIMATION_TIMELINE.new()
+
 func _ready() -> void:
 	_apply_stage_scaling()
 	add_to_group("enemy")
@@ -82,6 +84,10 @@ func _apply_generated_sprite_sheet() -> void:
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	sprite.scale = Vector2.ONE * 0.119
 	_ANIMATION_TIMELINE.align_soles(sprite, $CollisionShape2D, SOLE)
+
+func _physics_process(_delta: float) -> void:
+	_stance.sample_ground(self, body_collision)
+	set_physics_process(false)
 
 func _process(delta: float) -> void:
 	if _is_dead:
@@ -157,7 +163,7 @@ func _update_attack_visual(delta: float = 0.0) -> void:
 			lean = (-0.14 if not sprite.flip_h else 0.14)*kick
 		State.RECOVERY:
 			_ANIMATION_TIMELINE.apply(sprite,[2,1,0,0],RECOVERY_DURATION-_state_timer,RECOVERY_DURATION)
-	_ANIMATION_TIMELINE.plant_pose(sprite,body_collision,SOLE,_base_sprite_scale,lean,load,delta)
+	_stance.plant_on_snow(sprite, body_collision, SOLE, _base_sprite_scale, lean, load, delta, 0.22)
 
 func _start_charge() -> void:
 	if not _has_clear_shot():
@@ -177,6 +183,7 @@ func _do_fire() -> void:
 		_set_idle()
 		return
 	state = State.FIRE_ACTIVE
+	SoundManager.play_enemy_action(self, SoundManager.Action.FROST)
 	_state_timer = FIRE_DURATION
 	if sprite:
 		sprite.frame = FRAME_FIRE

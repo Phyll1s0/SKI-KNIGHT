@@ -92,7 +92,10 @@ func _snap_anim(anim_name: String) -> void:
 	if not frames.is_empty():
 		sprite.frame = int(frames[0])
 
+var _stance := _ANIMATION_TIMELINE.new()
+
 func _ready() -> void:
+	floor_snap_length = 5.0
 	_apply_stage_scaling()
 	add_to_group("enemy")
 	_apply_generated_sprite_sheet()
@@ -106,6 +109,7 @@ func _ready() -> void:
 	detect_area.set_collision_mask_value(1, false)
 	detect_area.set_collision_mask_value(2, true)
 	_telegraph = _ATTACK_TELEGRAPH.new()
+	_telegraph.boss_audio = false
 	add_child(_telegraph)
 	_COMBAT_RULES.register_spawn(self)
 	var ancestor: Node = self
@@ -170,8 +174,8 @@ func _physics_process(delta: float) -> void:
 		State.HURT:
 			_do_hurt(delta)
 
-	_update_weight_transfer(delta)
 	move_and_slide()
+	_update_weight_transfer(delta)
 
 	# Flip sprite to face movement direction
 	if absf(velocity.x) > 0.1 and state not in [State.ATTACK_WINDUP, State.ATTACK_ACTIVE, State.ATTACK_RECOVERY]:
@@ -195,7 +199,8 @@ func _update_weight_transfer(delta: float) -> void:
 		load = 0.09*sin(PI*t)
 	elif state == State.HURT:
 		tilt = -_facing_dir*0.14
-	_ANIMATION_TIMELINE.plant_pose(sprite,$CollisionShape2D,140,Vector2.ONE*0.55,tilt,load,delta)
+	_stance.sample_ground(self, $CollisionShape2D)
+	_stance.plant_on_snow(sprite, $CollisionShape2D, 140, Vector2.ONE * 0.55, tilt, load, delta, 0.35)
 
 func _do_patrol(delta: float) -> void:
 	_play_anim("walk", delta, 0.18)
@@ -277,6 +282,7 @@ func _do_attack_windup(delta: float) -> void:
 		if _telegraph != null:
 			_telegraph.hide_warning()
 		state = State.ATTACK_ACTIVE
+		SoundManager.play_enemy_action(self, SoundManager.Action.SWISH)
 		_attack_action_timer = slash_active
 		sprite.frame = 3
 		attack_area.monitoring = true
@@ -327,6 +333,7 @@ func _do_slide_windup(delta: float) -> void:
 		if _telegraph != null:
 			_telegraph.hide_warning()
 		state = State.SLIDE_MOVE
+		SoundManager.play_enemy_action(self, SoundManager.Action.RUSH)
 		_attack_action_timer = slide_duration
 
 func _do_slide_move(delta: float) -> void:

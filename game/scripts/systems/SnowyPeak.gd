@@ -509,18 +509,6 @@ func _add_final_boss_trigger(arena: Node) -> void:
 	arena.add_child(trigger)
 
 func _add_final_boss_arena_runes(arena: Node) -> void:
-	var backdrop := Polygon2D.new()
-	backdrop.name = "FinalBossArenaBackdrop"
-	backdrop.polygon = PackedVector2Array([
-		Vector2(2960.0, -90.0),
-		Vector2(3940.0, -90.0),
-		Vector2(3990.0, 350.0),
-		Vector2(2920.0, 350.0),
-	])
-	backdrop.color = Color(0.035, 0.070, 0.135, 0.72)
-	backdrop.z_index = -5
-	arena.add_child(backdrop)
-
 	var floor_glow := Line2D.new()
 	floor_glow.name = "FinalArenaFloorSeal"
 	floor_glow.points = PackedVector2Array([
@@ -534,20 +522,6 @@ func _add_final_boss_arena_runes(arena: Node) -> void:
 	floor_glow.default_color = Color(0.62, 0.90, 1.0, 0.34)
 	floor_glow.z_index = 1
 	arena.add_child(floor_glow)
-
-	var crown_line := Line2D.new()
-	crown_line.name = "FinalArenaCrownSeal"
-	crown_line.points = PackedVector2Array([
-		Vector2(3060.0, 86.0),
-		Vector2(3240.0, 18.0),
-		Vector2(3440.0, 18.0),
-		Vector2(3660.0, 78.0),
-		Vector2(3860.0, 42.0),
-	])
-	crown_line.width = 7.0
-	crown_line.default_color = Color(0.90, 0.98, 1.0, 0.34)
-	crown_line.z_index = -1
-	arena.add_child(crown_line)
 
 	for marker in [
 		["FinalArenaRuneA", Vector2(3160.0, 322.0)],
@@ -578,33 +552,20 @@ func _ensure_final_ending_visuals() -> void:
 	add_child(visuals)
 	_final_ending_visuals = visuals
 
-	var dawn := Polygon2D.new()
+	var rays := GradientTexture2D.new()
+	rays.gradient = Gradient.new()
+	rays.gradient.colors = PackedColorArray([Color(1,0.84,0.60,0.27), Color(1,0.91,0.77,0)])
+	rays.fill = GradientTexture2D.FILL_RADIAL
+	rays.fill_from = Vector2(0.5,0.5)
+	rays.fill_to = Vector2(1.0,0.5)
+	var dawn := Sprite2D.new()
 	dawn.name = "DawnBeam"
-	dawn.polygon = PackedVector2Array([
-		Vector2(3390.0, -140.0),
-		Vector2(3660.0, -140.0),
-		Vector2(4360.0, 760.0),
-		Vector2(4040.0, 760.0),
-	])
-	dawn.color = Color(1.0, 0.86, 0.42, 0.22)
+	dawn.texture = rays
+	dawn.position = Vector2(3770,160)
+	dawn.rotation = -0.62
+	dawn.scale = Vector2(720,2150) / rays.get_size()
 	dawn.z_index = -3
 	visuals.add_child(dawn)
-
-	var crown := Line2D.new()
-	crown.name = "BrokenCrownRoadmark"
-	crown.points = PackedVector2Array([
-		Vector2(3692.0, 286.0),
-		Vector2(3712.0, 264.0),
-		Vector2(3734.0, 288.0),
-		Vector2(3755.0, 262.0),
-		Vector2(3776.0, 288.0),
-		Vector2(3800.0, 266.0),
-		Vector2(3820.0, 290.0),
-	])
-	crown.width = 6.0
-	crown.default_color = Color(1.0, 0.86, 0.42, 0.88)
-	crown.z_index = 4
-	visuals.add_child(crown)
 
 func _set_final_ending_visuals_visible(is_visible: bool) -> void:
 	if _final_ending_visuals != null:

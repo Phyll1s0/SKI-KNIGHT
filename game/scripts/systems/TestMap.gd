@@ -1,6 +1,7 @@
 extends "res://scripts/systems/BaseMap.gd"
 
 const _MAP_VISUAL_HELPER := preload("res://scripts/systems/MapVisualHelper.gd")
+const TrailArt := preload("res://scripts/systems/AlpineStructures.gd")
 const Section := preload("res://scripts/systems/RidgeContour.gd")
 const _TRAINING_SURFACE_TEXTURE := "res://assets/generated/terrain/training_powder_surface.png"
 const _TRAINING_FOREGROUND_TEXTURE := "res://assets/generated/foregrounds/training_bell_foreground.png"
@@ -194,9 +195,11 @@ func _add_entry_valley_landmarks() -> void:
 		],
 		0, Rect2(0, 120, _ENTRY_VALLEY_RIGHT, 820), Color(0.92, 0.98, 1.0, 0.48)
 	)
-	world.draw.connect(_draw_trestles.bind(world))
+	TrailArt.place(world, "TrainingFlag", TrailArt.PENNANT, Vector2(1070,702), Vector2(84,103))
+	TrailArt.place(world, "LookoutFrame", TrailArt.TRESTLE, Vector2(1680,435), Vector2(200,156), Color("#b2bfca"))
+	world.draw.connect(_draw_spur.bind(world))
 
-func _draw_trestles(world: Node2D) -> void:
+func _draw_spur(world: Node2D) -> void:
 	Section.draw_scree(world,PackedVector2Array([Vector2(4000,752),Vector2(4122,675),
 		Vector2(4184,630),Vector2(4225,617),Vector2(4290,603),Vector2(4356,543),
 		Vector2(4383,536),Vector2(4421,467),Vector2(4454,443),Vector2(4488,389),
@@ -204,17 +207,6 @@ func _draw_trestles(world: Node2D) -> void:
 		Vector2(4690,371),Vector2(4711,384),Vector2(4744,467),Vector2(4784,515),
 		Vector2(4820,535),Vector2(4872,598),Vector2(4945,664),Vector2(5030,700),
 		Vector2(5102,729),Vector2(5160,747)]),1160,Color("#a2baca"))
-	# Stay clear of the vent shaft. The outer beams meet the two snow-shed roofs.
-	for i in [0, 1]:
-		var post := Vector2(1611 + 140 * i, 285)
-		var foot := Vector2(post.x, 425 if i else 418)
-		_draw_brace(world, post, foot, 1 if i == 0 else -1)
-
-func _draw_brace(world: Node2D, top: Vector2, bottom: Vector2, direction: int) -> void:
-	world.draw_line(top, bottom, Color("#4d5763"), 7, true)
-	world.draw_line(top - Vector2(2, 0), bottom - Vector2(2, 0), Color("#887669"), 3, true)
-	world.draw_line(top + Vector2(0, 76), top + Vector2(44 * direction, 0), Color("#655c59"), 6, true)
-
 
 func _correct_removed_savepoint2_respawn_if_needed() -> void:
 	if not GameManager.respawn_scene.is_empty() and GameManager.respawn_scene != scene_file_path:
@@ -258,7 +250,7 @@ func _setup_training_challenges() -> void:
 		var flag := Node2D.new()
 		flag.name = "ControlGate%d" % gate_index
 		flag.position = rule["base"]
-		flag.draw.connect(_draw_slalom_pole.bind(flag,gate_index))
+		TrailArt.place(flag, "Pennant", TrailArt.PENNANT, Vector2(9,4), Vector2(40,51))
 		training.add_child(flag)
 		_create_control_gate(
 			training,
@@ -472,12 +464,6 @@ func _create_control_gate(
 	area.add_child(collision)
 	parent.add_child(area)
 	area.body_entered.connect(_on_control_gate_body_entered.bind(gate_index))
-
-func _draw_slalom_pole(flag: Node2D, index: int) -> void:
-	var height := 37 + index % 2 * 5
-	flag.draw_line(Vector2(0,2),Vector2(-3,-height-2),Color("#655955"),3,true)
-	flag.draw_colored_polygon(PackedVector2Array([Vector2(-3,-height),Vector2(-20,-height+4),
-		Vector2(-25,-height+9),Vector2(-3,-height+12)]),Color("#5aabb0"))
 
 func _create_strike_target(parent: Node2D) -> void:
 	_strike_target_root = Node2D.new()

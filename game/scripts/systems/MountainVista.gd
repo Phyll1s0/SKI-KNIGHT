@@ -3,20 +3,22 @@ extends CanvasLayer
 const NEAR := preload("res://assets/generated/backgrounds/near_divides.webp")
 const DAWN := preload("res://assets/generated/backgrounds/snow_mountain_parallax_dawn.png")
 const VIEWS := [DAWN,
-	preload("res://assets/generated/backgrounds/glacier_maze_painterly_backdrop.png"),
+	preload("res://assets/generated/backgrounds/glacier_gorge.webp"),
 	preload("res://assets/generated/backgrounds/blizzard_highlands_painterly_backdrop.png"),
 	DAWN, preload("res://assets/generated/backgrounds/ice_cave_painterly_backdrop.png")]
-const LIGHT := [Color("#e5ecf4"), Color("#9ab6d3"), Color("#b8c7d9"), Color("#ced0df"), Color("#7390aa")]
+const LIGHT := [Color("#e5ecf4"), Color("#f4f7ff"), Color("#b8c7d9"), Color("#ced0df"), Color("#7390aa")]
 
 var horizon := Sprite2D.new()
 var divide := Sprite2D.new()
 var distance: float
+var glacier := false
 var cave := false
 
 func configure(zone: int, length: float) -> void:
 	name = "MountainVista"
 	layer = -2
 	distance = length if length > 0 else 8000.0
+	glacier = zone == 1
 	cave = zone == 4
 	horizon.name = "Horizon"
 	horizon.texture = VIEWS[zone]
@@ -27,6 +29,7 @@ func configure(zone: int, length: float) -> void:
 	divide.region_filter_clip_enabled = true
 	divide.region_rect = Rect2(0, 530, 1536, 452) if zone in [1,4] else Rect2(0, 0, 1536, 509)
 	divide.modulate = Color("#7794b8") if cave else Color(LIGHT[zone], 0.86)
+	if glacier: divide.modulate = Color("#7798b3", 0.58)
 	for plane in [horizon, divide]:
 		plane.centered = false
 		plane.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -45,9 +48,9 @@ func _process(_delta: float) -> void:
 	# One painting spans the entire chapter. Only the overscan moves, so neither
 	# passing a room boundary nor zooming the camera can expose a texture edge.
 	var image := horizon.texture.get_size()
-	var zoom := maxf(screen.x * 1.38 / image.x, screen.y * 1.12 / image.y)
+	var zoom := maxf(screen.x * (1.20 if glacier else 1.38) / image.x, screen.y * 1.12 / image.y)
 	horizon.scale = Vector2.ONE * zoom
-	horizon.position = (screen - image * zoom) * Vector2(progress, 0.20 + 0.6 * height)
+	horizon.position = (screen - image * zoom) * Vector2(progress, 0.02 + height * 0.32 if glacier else 0.20 + 0.6 * height)
 	var frame := divide.region_rect.size
 	var scale_factor := maxf(screen.x * 2.16 / frame.x, screen.y * 0.83 / frame.y)
 	divide.scale = Vector2.ONE * scale_factor

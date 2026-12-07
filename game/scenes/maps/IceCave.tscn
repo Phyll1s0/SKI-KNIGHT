@@ -376,7 +376,7 @@ cache_mark_name = ""
 contributes_to_trail = false
 
 [node name="SupplyPointUpperCave" parent="." instance=ExtResource("18")]
-position = Vector2(2225, 466)
+position = Vector2(2300, 536)
 display_name = "钟乳廊补给点"
 cooldown_seconds = 24.0
 
@@ -396,7 +396,7 @@ position = Vector2(2150, 640)
 position = Vector2(1760, 1060)
 
 [node name="SupplyPointDeepCave" parent="." instance=ExtResource("18")]
-position = Vector2(2050, 1060)
+position = Vector2(2300, 1015)
 display_name = "深层补给点"
 cooldown_seconds = 26.0
 
@@ -429,7 +429,7 @@ position = Vector2(1050, 958)
 position = Vector2(1500, 1058)
 
 [node name="TurretDeep1" parent="." instance=ExtResource("5")]
-position = Vector2(1900, 1058)
+position = Vector2(1900, 1009)
 
 ; 下层中端
 [node name="SnowmanDeep3" parent="." instance=ExtResource("4")]

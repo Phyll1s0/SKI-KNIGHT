@@ -63,18 +63,6 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.56, 0.78, 0.94, 1.0)
 
-[node name="TrainingFlagPole" type="Line2D" parent="."]
-z_index = -3
-width = 3.0
-default_color = Color(0.24, 0.20, 0.18, 0.9)
-points = PackedVector2Array(1050, 699, 1050, 598)
-
-[node name="TrainingFlagCloth" type="Polygon2D" parent="."]
-z_index = -3
-position = Vector2(1078, 609)
-polygon = PackedVector2Array(-28, -12, 16, -10, 39, -16, 28, -2, 38, 2, 18, 8, -28, 5)
-color = Color(0.70, 0.16, 0.18, 0.92)
-
 ; ── HUD ─────────────────────────────────────────────────────────────────
 [node name="HUD" parent="." instance=ExtResource("4")]
 
@@ -181,11 +169,13 @@ externally_skinned = true
 profile = PackedVector2Array(0,0, 42,14, 100,45, 151,74, 190,95)
 
 [node name="VentGrate" type="StaticBody2D" parent="Mountain"]
+externally_skinned = true
 position = Vector2(1620, 412)
 script = ExtResource("crossing")
 profile = PackedVector2Array(0,0, 26,-6)
 
 [node name="EastVentLip" type="StaticBody2D" parent="Mountain"]
+externally_skinned = true
 position = Vector2(1712, 405)
 script = ExtResource("crossing")
 profile = PackedVector2Array(0,0, 31,7)
@@ -274,7 +264,8 @@ note_text = "真正的山路不是一条长坡。它会先给你一处喘息，�
 signature_text = "—— 师父的旧地图批注"
 
 [node name="EnemyBellHill" parent="." instance=ExtResource("3")]
-position = Vector2(4140, 616)
+position = Vector2(4330, 529)
+patrol_range = 63.0
 attack_damage = 9
 chase_speed = 120.0
 detect_range = 220.0

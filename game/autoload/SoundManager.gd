@@ -27,6 +27,9 @@ var _ski_motion_age := 1.0
 var _brake_cooldown := 0.0
 var _landing_cooldown := 0.0
 var _ice_crack_cooldown := 0.0
+enum Action { SWISH, RUSH, HEAVY, FROST }
+@onready var _actions: Array[AudioStreamPlayer] = [$EnemySwish, $EnemyRush, $EnemyHeavy, $EnemyFrost]
+var _action_cooldown := 0.0
 var _boss_telegraph_cooldown := 0.0
 var _narrative_cooldown := 0.0
 
@@ -39,6 +42,7 @@ func _ready() -> void:
 		get_tree().root.tree_exiting.connect(_release_all_audio_for_shutdown)
 
 func _process(delta: float) -> void:
+	_action_cooldown = maxf(0, _action_cooldown - delta)
 	_ski_motion_age += delta
 	_brake_cooldown = maxf(_brake_cooldown - delta, 0.0)
 	_landing_cooldown = maxf(_landing_cooldown - delta, 0.0)
@@ -81,6 +85,16 @@ func play_ice_crack() -> void:
 		return
 	_ice_crack_cooldown = 0.22
 	_play_with_pitch(_ice_crack, randf_range(0.92, 1.08))
+
+func play_enemy_action(source: Node2D, action: Action) -> void:
+	if _action_cooldown > 0.0: return
+	var screen := source.get_viewport_rect()
+	var point := source.get_global_transform_with_canvas().origin
+	if not screen.grow(64).has_point(point): return
+	_action_cooldown = 0.075
+	var channel := _actions[action]
+	channel.volume_db = -10.0 - 7.0 * clampf(point.distance_to(screen.get_center()) / (screen.size.x * 0.5), 0, 1)
+	_play_with_pitch(channel, randf_range(0.96, 1.03))
 
 func play_boss_telegraph() -> void:
 	if _boss_telegraph_cooldown > 0.0:
@@ -163,7 +177,7 @@ func _play(player: AudioStreamPlayer) -> void:
 		player.play()
 
 func play_player_attack()  -> void: _play(_player_attack)
-func play_player_hurt()    -> void: _play(_player_hurt)
+func play_player_hurt()    -> void: _play_with_pitch(_player_hurt, randf_range(0.97, 1.03))
 func play_player_jump()    -> void: _play(_player_jump)
 func play_enemy_hurt()     -> void: _play(_enemy_hurt)
 func play_enemy_die()      -> void: _play(_enemy_die)

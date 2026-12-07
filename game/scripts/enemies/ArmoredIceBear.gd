@@ -60,7 +60,10 @@ var _player: CharacterBody2D = null
 const FRAME_HURT := 9
 const FRAME_DEAD := 11
 
+var _stance := _ANIMATION_TIMELINE.new()
+
 func _ready() -> void:
+	floor_snap_length = 5.0
 	_apply_stage_scaling()
 	add_to_group("enemy")
 	_ensure_placeholder_visuals()
@@ -77,6 +80,7 @@ func _ready() -> void:
 	detect_area.set_collision_mask_value(1, false)
 	detect_area.set_collision_mask_value(2, true)
 	_telegraph = _ATTACK_TELEGRAPH.new()
+	_telegraph.boss_audio = false
 	add_child(_telegraph)
 	_COMBAT_RULES.register_spawn(self)
 
@@ -137,6 +141,7 @@ func _physics_process(delta: float) -> void:
 				_attack_hit_done = false
 				velocity.x = _locked_attack_dir * charge_speed
 				_change_state(State.CHARGING)
+				SoundManager.play_enemy_action(self, SoundManager.Action.RUSH)
 		State.CHARGING:
 			if is_on_wall():
 				charge_area.monitoring = false
@@ -162,6 +167,7 @@ func _physics_process(delta: float) -> void:
 				attack_area.monitoring = true
 				_attack_hit_done = false
 				_change_state(State.SWIPE)
+				SoundManager.play_enemy_action(self, SoundManager.Action.HEAVY)
 		State.SWIPE:
 			velocity.x = 0.0
 			if _state_timer >= swipe_active:
@@ -178,6 +184,9 @@ func _physics_process(delta: float) -> void:
 
 	_update_visual()
 	move_and_slide()
+	if sprite.hframes == 12:
+		_stance.sample_ground(self, $CollisionShape2D)
+		_stance.plant_on_snow(sprite, $CollisionShape2D, 217, Vector2.ONE * 0.46, 0, 0, delta, 0.72)
 
 	if sprite != null and velocity.x != 0.0 and state in [State.PATROL, State.CHARGING]:
 		_set_facing(velocity.x)

@@ -66,6 +66,19 @@ func _run() -> void:
 			_press_interact()
 			await _frames(3)
 			_expect(not target.has_open_panel(), "rider returns to the track")
+		elif map_name == "IceCave":
+			for station in ["SupplyPointUpperCave","SupplyPointDeepCave"]:
+				var box: Sprite2D = map.get_node(station+"/TrailProp")
+				var foot := box.global_position
+				var ray := PhysicsRayQueryParameters2D.create(foot - Vector2(0,8),foot + Vector2(0,4),1)
+				var hit := box.get_world_2d().direct_space_state.intersect_ray(ray)
+				_expect(not hit.is_empty() and box.has_node("SnowContact")
+						and absf(box.position.y) < 22, station+" sits on its own reachable shelf")
+			var tower: Sprite2D = map.get_node("Turret3/Sprite2D")
+			var sole := tower.to_global(Vector2(0,tower.get_rect().position.y + 466))
+			var probe := PhysicsRayQueryParameters2D.create(sole - Vector2(0,4),sole + Vector2(0,4),1)
+			var snow := tower.get_world_2d().direct_space_state.intersect_ray(probe)
+			_expect(not snow.is_empty() and absf(sole.y-snow.position.y)<2.0, "tower base follows the steep ice face")
 		elif map_name == "TestMap":
 			GameManager.player_hp = 1
 			target.cooldown_seconds = 2.0

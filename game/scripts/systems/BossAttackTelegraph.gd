@@ -94,10 +94,12 @@ func show_zone(width: float, text: String = "", vertical_offset: float = 0.0) ->
 	_rune.scale = Vector2.ONE * clampf(width / 620.0, 0.26, 0.46)
 	_set_label(text, Vector2(-60.0, -30.0))
 
+var boss_audio := true
+
 func _begin_warning() -> void:
 	if not visible:
 		_pulse_time = 0.0
-		SoundManager.play_boss_telegraph()
+		if boss_audio: SoundManager.play_boss_telegraph()
 
 func hide_warning() -> void:
 	visible = false

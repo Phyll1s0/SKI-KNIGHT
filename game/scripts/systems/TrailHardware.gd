@@ -40,11 +40,6 @@ func set_lit(lit: bool) -> void:
 
 func _physics_process(_delta: float) -> void:
 	# Only paint moves. The map owns all collision shapes and interaction radii.
-	var ray := PhysicsRayQueryParameters2D.create(global_position + Vector2.UP * 38,
-			global_position + Vector2.DOWN * 100, 1)
-	var hit := get_world_2d().direct_space_state.intersect_ray(ray)
-	if not hit.is_empty() and hit.normal.y < -0.45:
-		global_position.y = hit.position.y + 3.0
-		if part in [Part.WINCH, Part.CACHE, Part.EMPTY_CACHE]:
-			rotation = hit.normal.angle() + PI * 0.5
+	preload("res://scripts/systems/SnowContact.gd").seat(self, SIZES[part].x,
+		part in [Part.WINCH, Part.CACHE, Part.EMPTY_CACHE], 3.0)
 	set_physics_process(false)

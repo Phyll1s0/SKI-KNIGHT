@@ -46,7 +46,11 @@ static func draw_wall(canvas: Node2D, roof: PackedVector2Array, bed: PackedVecto
 	var light := PackedColorArray()
 	for p in shape:
 		var below := p.y - height_at(roof, p.x)
-		light.append(Color(tint, 1.0 - smoothstep(45.0, 230.0, below)))
+		var alpha := 1.0 - smoothstep(45.0, 230.0, below)
+		if tile == Stone.TIMBER:
+			var side := minf(p.x-lip,lip+span-p.x)
+			alpha *= smoothstep(0,190,side) * (1.0-smoothstep(3,74,below)*(1.0-smoothstep(144,272,side)))
+		light.append(Color(tint, alpha))
 	canvas.draw_polygon(shape, light, uv, PLATES)
 
 # Recessed rock has no white lip: it connects the spurs without promising a landing.

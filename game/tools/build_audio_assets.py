@@ -98,14 +98,35 @@ def ice_crack() -> np.ndarray:
     return result * envelope(length, 0.002, 0.22)
 
 
-def boss_telegraph() -> np.ndarray:
-    duration = 0.72
-    length = round(SAMPLE_RATE * duration)
-    time = np.arange(length) / SAMPLE_RATE
-    phase = 2.0 * np.pi * (155.0 * time + 190.0 * time * time)
-    pulse = np.sin(phase) * (0.42 + 0.58 * np.sin(np.pi * np.clip(time / duration, 0.0, 1.0)) ** 2)
-    overtone = 0.26 * np.sin(phase * 2.01) + 0.12 * np.sin(phase * 3.02)
-    return (pulse + overtone) * envelope(length, 0.025, 0.22)
+def build_combat() -> None:
+    # Keep the action palette independent from the environment's random sequence.
+    rng = np.random.default_rng(0xC01D)
+    # duration, leading edge, air bandwidth, low impact, individual ice crystals
+    for name, duration, onset, cutoff, impact, grains in [
+        ("enemy_swish", 0.30, 0.065, 1550, 0.06, 4),
+        ("enemy_rush", 0.43, 0.035, 670, 0.25, 27),
+        ("enemy_heavy", 0.46, 0.046, 430, 0.86, 12),
+        ("enemy_frost", 0.35, 0.008, 2550, 0.21, 21),
+        ("player_hurt", 0.29, 0.006, 505, 1.04, 9),
+        ("boss_telegraph", 0.67, 0.12, 290, 0.65, 34),
+    ]:
+        n = round(duration * SAMPLE_RATE)
+        t = np.arange(n) / SAMPLE_RATE
+        freq = np.fft.rfftfreq(n, 1 / SAMPLE_RATE)
+        spectrum = np.fft.rfft(rng.normal(size=n))
+        band = freq / cutoff
+        air = np.fft.irfft(spectrum * band / (1 + band**2)**1.7, n)
+        dt = np.maximum(t - onset, 0)
+        swell = np.minimum(t / onset, 1)**1.6 * np.exp(-dt * 4 / duration)
+        sound = air / air.std() * swell * 0.20
+        for hz in (78, 113, 182, 307):
+            sound += impact * np.sin(2 * np.pi * hz * dt) * np.exp(-dt * 9 / duration) * (80 / hz)
+        for delay in rng.uniform(onset * 0.6, duration * 0.62, grains):
+            u = np.maximum(t - delay, 0)
+            hz = rng.uniform(850, 4100) if name == "enemy_frost" else rng.uniform(460, 2200)
+            grain = np.sin(2 * np.pi * hz * u) * np.exp(-u * rng.uniform(35, 140))
+            sound += grain * 0.23 * np.exp(-delay * 3 / duration)
+        write_wav(name + ".wav", sound * envelope(n, 0.003, duration * 0.3))
 
 
 def narrative_chime() -> np.ndarray:
@@ -139,7 +160,7 @@ def main() -> None:
     write_wav("landing_snow.wav", landing_snow())
     write_wav("mountain_wind_loop.wav", mountain_wind())
     write_wav("ice_crack.wav", ice_crack())
-    write_wav("boss_telegraph.wav", boss_telegraph())
+    build_combat()
     write_wav("narrative_chime.wav", narrative_chime())
     write_wav("cave_ambience_loop.wav", cave_ambience())
 

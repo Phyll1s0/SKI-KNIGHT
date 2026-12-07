@@ -1,5 +1,38 @@
 extends RefCounted
 
+# Each actor keeps its own smoothed pitch. The physics body and attack areas
+# stay upright; only the painted pose follows the snow under its centre.
+var _pitch := 0.0
+var _action := 0.0
+var _contact := Vector2.ZERO
+
+func sample_ground(body: PhysicsBody2D, col: CollisionShape2D) -> void:
+	var rect := col.shape.get_rect()
+	var foot := col.to_global(Vector2.DOWN * rect.end.y)
+	var reach := rect.size.x * absf(col.global_scale.x) * 0.55 + 3.0
+	_contact = Vector2.ZERO
+	if body is CharacterBody2D and not body.is_on_floor():
+		return
+	var query := PhysicsRayQueryParameters2D.create(foot + Vector2.UP * 3.0,
+			foot + Vector2.DOWN * reach, 1, [body.get_rid()])
+	var hit := body.get_world_2d().direct_space_state.intersect_ray(query)
+	if hit.is_empty() or hit.normal.y > -0.65: return
+	_contact.x = body.to_local(hit.position).y - body.to_local(foot).y
+	_contact.y = Vector2.UP.angle_to(hit.normal)
+
+func plant_on_snow(sprite: Sprite2D, col: CollisionShape2D, row: float, base: Vector2,
+		lean: float, load: float, dt: float, stance: float) -> void:
+	_pitch = lerp_angle(_pitch, _contact.y, 1.0 - exp(-28.0 * dt))
+	# Let the ankles take more of the grade than the torso.
+	var blend := 1.0 - exp(-18.0 * dt)
+	_action = lerp_angle(_action, lean, blend)
+	sprite.rotation = _action + _pitch * 0.91
+	sprite.skew = -_pitch * (0.91 - stance)
+	sprite.scale = sprite.scale.lerp(base * Vector2(1.0 + load * 0.35, 1.0 - load), blend)
+	var foot := col.transform * (Vector2.DOWN * col.shape.get_rect().end.y)
+	var painted := Vector2.DOWN * (sprite.get_rect().position.y + row)
+	sprite.position = foot + Vector2.DOWN * _contact.x - sprite.transform.basis_xform(painted)
+
 # Pose sheets have transparent gutters. Register the painted soles, not the canvas edge.
 static func align_soles(sprite: Sprite2D, collider: CollisionShape2D, sole_row: float) -> void:
 	var foot := collider.transform * Vector2(0.0, collider.shape.get_rect().end.y)
