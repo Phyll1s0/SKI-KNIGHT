@@ -120,7 +120,7 @@ func _setup_noncombat_interaction() -> void:
 		"position": Vector2(824, 812),
 		"display_name": "融冰营地烽火",
 		"prompt": "点亮烽火",
-		"completion": "炉下的铜管热起来了。低道两排冰刺化水，商人身旁的升降台也开始载客，通往蓝线高路。",
+		"completion": "低道冰刺融化了，冰塔结冰变慢。商人身旁的升降台通往高路。",
 		"style": 1,
 		"heal_ratio": 0.12,
 	})

@@ -47,8 +47,10 @@ static func install(map: Node2D) -> void:
 			for i in polygon.size(): polygon[i] = map.to_local(child.to_global(polygon[i]))
 			# These exposed beds have no lower route. Carry their silhouettes below
 			# the camera, retaining the real underside everywhere a rider can pass.
-			if zone == 2 or (zone == 3 and path in ["SlopeDescentA", "ValleyFloorA", "SlopeDescentB",
-					"ValleyFloorB", "SlopeFinal", "FloorExit"]):
+			# Concave runout inserts already overlap the floor: a convex hull
+			# would flatten their bends and draw snow above the collision.
+			if child is CollisionShape2D and (zone == 2 or (zone == 3 and path in ["SlopeDescentA", "ValleyFloorA", "SlopeDescentB",
+					"ValleyFloorB", "SlopeFinal", "FloorExit"])):
 				var limits := Rect2(polygon[0], Vector2.ZERO)
 				for point in polygon:
 					limits = limits.expand(point)
@@ -66,7 +68,10 @@ static func install(map: Node2D) -> void:
 	rock.texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
 	rock.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	rock.texture = FACES[1 if zone == 4 else zone]
-	if zone == 4: rock.self_modulate = Color("#7895af")
+	var snow := ShaderMaterial.new()
+	snow.shader = preload("res://scripts/effects/SnowLip.gdshader")
+	if zone == 4: snow.set_shader_parameter("rock_tint", Color("#7895af"))
+	rock.material = snow
 	var verts := PackedVector2Array()
 	var uvs := PackedVector2Array()
 	for outline in shells: _cut_section(outline, zone, verts, uvs)
@@ -79,6 +84,7 @@ static func install(map: Node2D) -> void:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, buffers)
 		rock.mesh = mesh
 	map.add_child(rock)
+	preload("res://scripts/systems/TrailEdges.gd").install(map, zone)
 	for spec: Array in GROVES[zone]:
 		var x := float(spec[0])
 		var y := INF

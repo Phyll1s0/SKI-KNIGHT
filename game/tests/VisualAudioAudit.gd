@@ -275,6 +275,15 @@ func _test_map_visual_runtime() -> void:
 		var section := map.get_node_or_null("ExposedMountainside") as MeshInstance2D
 		_expect(section != null and section.mesh != null and section.mesh.get_surface_count() == 1,
 				"%s has a continuous painted snow-and-bedrock face" % path.get_file())
+		var shelves := map.find_children("SnowShelf", "Sprite2D", true, false)
+		if path.get_file() != "TestMap.tscn":
+			_expect(not shelves.is_empty(), "%s has painted landings" % path.get_file())
+		for shelf: Sprite2D in shelves:
+			var col := shelf.get_parent() as CollisionShape2D
+			var width := shelf.region_rect.size.x * shelf.scale.x
+			var top := shelf.position.y - shelf.region_rect.size.y * shelf.scale.y * 0.5
+			_expect(is_equal_approx(width, col.shape.size.x) and absf(top + col.shape.size.y * 0.5) <= 1,
+					"%s painted rim matches its collision span and height" % col.get_parent().name)
 		_expect(particle != null and particle.texture != null and particle.amount >= 20, "%s creates its distinct particle field" % path.get_file())
 		_expect(panel != null and panel.texture != null and panel.modulate.a > 0.10, "%s creates its hand-painted terrain panel" % path.get_file())
 		for route_root in map.find_children("*Route", "Node2D", true, false):

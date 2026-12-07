@@ -94,6 +94,20 @@ func _run() -> void:
 	ridge.get_node("CalibrateWatchtowerWindVane").interact(false, false)
 	ridge._update_wind(0.0)
 	_check(ridge._tailwind_active, "wind station extends the actual gust")
+	var letter = ridge.get_node("PaperNoteWindOutpost")
+	ridge._player.position = letter.position + Vector2.UP * 32
+	ridge._player.velocity = Vector2.ZERO
+	for i in 12:
+		await get_tree().physics_frame
+	_check(ridge._player.is_on_floor() and InteractionFocus.focused == letter, "wind letter is reachable on snow, clear of the supply station")
+	_tap_interact()
+	await get_tree().process_frame
+	_check(letter.has_open_panel(), "wind letter opens from the lee of the ridge")
+	if letter.has_open_panel():
+		_tap_interact()
+		await get_tree().process_frame
+	await _slide_to(ridge, 1860)
+	_check(ridge._player.position.y < 849, "the route from the outpost letter to the supply station has no crevasse")
 	ridge.free()
 	await get_tree().physics_frame
 	var cave = _load_map("IceCave")
@@ -117,6 +131,12 @@ func _run() -> void:
 	_check(not peak._is_cold_exposed(Vector2(3500, 260)), "no ambient damage in final duel")
 	GameManager.set_story_flag("final_boss_defeated", true)
 	_check(not peak._is_cold_exposed(Vector2(1450, 400)), "storm stays calm on return")
+	peak._configure_final_boss_flow()
+	GameManager.set_story_flag("summit_cable_winch_started", true)
+	peak.get_node("CableCar2")._wait = 100.0
+	await _check_descent_lift(peak, "CableCar1", 4720)
+	await _check_descent_lift(peak, "CableCar2", 6380)
+	GameManager.set_story_flag("summit_cable_winch_started", false)
 	peak.free()
 	await get_tree().physics_frame
 	GameManager.set_story_flag("ending_village_intro_seen", true)
@@ -357,6 +377,25 @@ func _ski_west(p: CharacterBody2D, goal_x: float) -> void:
 			break
 	Input.action_release("move_left")
 	_check(p.position.x <= goal_x, "westward skiing reaches %.0f, stopped at %s" % [goal_x,p.position])
+
+func _check_descent_lift(peak, id: String, goal: float) -> void:
+	var car = peak.get_node(id)
+	var rider := peak.get_node("Player") as CharacterBody2D
+	rider.position = car.position + Vector2.UP * 46
+	rider.velocity = Vector2.ZERO
+	Input.action_press("brake")
+	car._wait = 0.5
+	var stayed_aboard := true
+	for i in 330:
+		await get_tree().physics_frame
+		if i > 25 and (not rider.is_on_floor() or absf(rider.position.y - car.position.y + 34) > 6):
+			stayed_aboard = false
+		if car._dir < 0:
+			break
+	Input.action_release("brake")
+	_check(stayed_aboard and car._dir < 0, "%s: the jet never launches a passenger" % id)
+	await _slide_to(peak, goal)
+	_check(rider.is_on_floor() and rider.position.y < 435, "%s: ski directly onto the upper road" % id)
 
 func _slide_to(map, goal_x: float) -> void:
 	var player := map.get_node("Player") as CharacterBody2D

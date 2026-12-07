@@ -98,7 +98,7 @@ func _setup_noncombat_interaction() -> void:
 		"position": Vector2(750, 698),
 		"display_name": "蓝灯洞口主灯",
 		"prompt": "重燃蓝灯",
-		"completion": "蓝灯有了回声。在地面按住刹车，等雪尘落下，就能看清前面的落脚点。",
+		"completion": "刹住双板，蓝光会照亮落脚点，也能扰乱冰塔的追踪。",
 		"style": 3,
 	})
 
@@ -109,6 +109,10 @@ func _process(delta: float) -> void:
 	var lit := GameManager.has_story_flag("ice_cave_blue_lantern_relit")
 	_lamp_focus = move_toward(_lamp_focus, 1.0 if surveying and lit else 0.0, delta * 2.5)
 	_update_cave_darkness_overlay()
+
+func blocks_turret_sight(_at: Vector2) -> bool:
+	# A deliberate brake can break a tracking beam, but not a committed shot.
+	return _lamp_focus >= 0.75
 
 func get_rest_pacing_plan() -> Array[Dictionary]:
 	return [
@@ -146,7 +150,6 @@ func _upgrade_map_readability() -> void:
 		22.0
 	)
 	_add_cave_route_landmarks()
-	_add_cave_route_guides()
 	_add_cave_rune_wayfinding()
 
 func _add_cave_macro_world() -> void:
@@ -397,65 +400,6 @@ func _add_cave_route_landmarks() -> void:
 			1
 		)
 
-func _add_cave_route_guides() -> void:
-	if has_node("RouteGuides"):
-		return
-	var guides := Node2D.new()
-	guides.name = "RouteGuides"
-	guides.z_index = -2
-	add_child(guides)
-
-	_MAP_VISUAL_HELPER.add_route_line(
-		guides,
-		"MiddleCaveRoute",
-		PackedVector2Array([
-			Vector2(180, 762),
-			Vector2(540, 762),
-			Vector2(920, 782),
-			Vector2(1450, 762),
-			Vector2(2150, 650),
-			Vector2(2550, 762),
-			Vector2(3300, 660),
-			Vector2(3520, 760),
-			Vector2(4050, 780),
-			Vector2(4480, 780),
-		]),
-		Color(0.80, 0.96, 1.0, 0.38),
-		2.6
-	)
-	_MAP_VISUAL_HELPER.add_route_line(
-		guides,
-		"UpperGoggleRoute",
-		PackedVector2Array([
-			Vector2(650, 680),
-			Vector2(1000, 640),
-			Vector2(1250, 560),
-			Vector2(1600, 466),
-			Vector2(1880, 466),
-			Vector2(2300, 560),
-			Vector2(2750, 660),
-			Vector2(3300, 660),
-		]),
-		Color(0.54, 0.86, 1.0, 0.34),
-		2.1
-	)
-	_MAP_VISUAL_HELPER.add_route_line(
-		guides,
-		"DeepCarvingRoute",
-		PackedVector2Array([
-			Vector2(900, 802),
-			Vector2(1050, 940),
-			Vector2(1400, 1060),
-			Vector2(1760, 1060),
-			Vector2(2100, 1040),
-			Vector2(2520, 1040),
-			Vector2(3000, 1080),
-			Vector2(3520, 760),
-			Vector2(4050, 780),
-		]),
-		Color(0.66, 0.90, 1.0, 0.32),
-		2.4
-	)
 
 func _ensure_cave_darkness_overlay() -> void:
 	if _darkness_layer != null:

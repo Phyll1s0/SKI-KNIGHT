@@ -135,7 +135,6 @@ func _upgrade_peak_readability() -> void:
 		0.54,
 		32.0
 	)
-	_add_peak_route_guides()
 
 func _add_peak_macro_world() -> void:
 	if has_node("GeneratedPeakWorld"):
@@ -253,34 +252,6 @@ func _add_peak_macro_world() -> void:
 		)
 	_MAP_VISUAL_HELPER.add_wind_streaks(world, "PeakJetstream", _MAP_WIDTH, 70.0, 960.0, 96, Vector2(190.0, -46.0), Color(0.86, 0.95, 1.0, 0.16), -2)
 
-func _add_peak_route_guides() -> void:
-	if has_node("PeakRouteGuides"):
-		return
-	var guides := Node2D.new()
-	guides.name = "PeakRouteGuides"
-	guides.z_index = -2
-	add_child(guides)
-
-	_MAP_VISUAL_HELPER.add_route_line(
-		guides,
-		"DescentRoute",
-		PackedVector2Array([
-			Vector2(3700, 300),
-			Vector2(4380, 760),
-			Vector2(4620, 740),
-			Vector2(4900, 400),
-			Vector2(5900, 720),
-			Vector2(6060, 700),
-			Vector2(6500, 440),
-			Vector2(7340, 920),
-			Vector2(7800, 865),
-		]),
-		Color(1.0, 0.90, 0.42, 0.36),
-		2.6
-	)
-	var structures := preload("res://scripts/systems/AlpineStructures.gd")
-	for foot in [Vector2(4620, 762), Vector2(6060, 722)]:
-		structures.place(guides, "LiftPennant", structures.PENNANT, foot, Vector2(55, 72))
 
 func _configure_final_boss_flow() -> void:
 	if GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG):
@@ -390,13 +361,15 @@ func _ensure_descent_route_options() -> void:
 	routes.name = "GeneratedDescentRoutes"
 	add_child(routes)
 	for column_data in [
-		["HighSnowJetA", Vector2(4380, 610)],
-		["HighSnowJetB", Vector2(6000, 590)],
+		["HighSnowJetA", Vector2(4280, 500)],
+		["HighSnowJetB", Vector2(5740, 458)],
 	]:
 		var column := _WIND_COLUMN_SCENE.instantiate()
 		column.name = String(column_data[0])
 		column.position = column_data[1]
-		column.lift_speed = -760.0
+		# Jump into the fast route; skiing onto either lift stays out of the jet.
+		column.scale.y = 0.55
+		column.lift_speed = -500.0
 		column.horizontal_force = 80.0
 		column.max_horizontal_speed = 900.0
 		routes.add_child(column)
@@ -690,20 +663,6 @@ func _ensure_final_ending_visuals() -> void:
 	crown.default_color = Color(1.0, 0.86, 0.42, 0.88)
 	crown.z_index = 4
 	visuals.add_child(crown)
-
-	var road := Line2D.new()
-	road.name = "NewRoadLight"
-	road.points = PackedVector2Array([
-		Vector2(3820.0, 318.0),
-		Vector2(4080.0, 520.0),
-		Vector2(4380.0, 760.0),
-		Vector2(4620.0, 740.0),
-		Vector2(4900.0, 400.0),
-	])
-	road.width = 5.0
-	road.default_color = Color(1.0, 0.92, 0.52, 0.52)
-	road.z_index = 3
-	visuals.add_child(road)
 
 func _set_final_ending_visuals_visible(is_visible: bool) -> void:
 	if _final_ending_visuals != null:

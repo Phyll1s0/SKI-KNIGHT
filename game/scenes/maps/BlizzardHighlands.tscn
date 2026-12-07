@@ -42,7 +42,7 @@ size = Vector2(600, 40)
 size = Vector2(450, 40)
 
 [sub_resource type="RectangleShape2D" id="Sh_fl_ridge2"]
-size = Vector2(450, 40)
+size = Vector2(500, 40)
 
 [sub_resource type="RectangleShape2D" id="Sh_fl_trench"]
 size = Vector2(600, 40)
@@ -84,10 +84,10 @@ points = PackedVector2Array(0, 0, 240, 0, 240, -96, 180, -85, 75, -44)
 points = PackedVector2Array(0, 0, 320, 0, 140, -70, 0, -96)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_mr"]
-points = PackedVector2Array(0, 0, 360, 0, 360, -280)
+points = PackedVector2Array(0, 0, 360, 0, 360, -280, 318, -263, 245, -210)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_ml"]
-points = PackedVector2Array(0, 0, 340, 0, 0, -260)
+points = PackedVector2Array(0, 0, 340, 0, 120, -197, 52, -254, 0, -280)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_sr"]
 points = PackedVector2Array(0, 0, 360, 0, 360, -320)
@@ -145,7 +145,7 @@ log_source = "被埋哨塔"
 message_text = "守夜人把三座测风标重新转向山顶，又拆下哨塔背风面的木板，为后来者搭出一处避风台。她没有强攻风门；她先让山路还能救人。"
 
 [node name="PaperNoteWindOutpost" parent="." instance=ExtResource("18")]
-position = Vector2(1300, 830)
+position = Vector2(1745, 860)
 entry_id = "lockkeeper_second_wind_rule"
 entry_title = "第二守锁者风门守则"
 log_source = "横风长廊"
@@ -179,11 +179,15 @@ shape = SubResource("Sh_fl_entry")
 position = Vector2(975, 880)
 [node name="Col" type="CollisionShape2D" parent="FloorRidge1"]
 shape = SubResource("Sh_fl_ridge1")
+[node name="Runout" type="CollisionPolygon2D" parent="FloorRidge1"]
+polygon = PackedVector2Array(-7, -48, 25, -37, 45, -33, 61, -33, 77, -38, 99, -50, 135, -80, 135, 0, -7, 0)
 
 [node name="FloorRidge2" type="StaticBody2D" parent="."]
-position = Vector2(1575, 880)
+position = Vector2(1600, 880)
 [node name="Col" type="CollisionShape2D" parent="FloorRidge2"]
 shape = SubResource("Sh_fl_ridge2")
+[node name="Runout" type="CollisionPolygon2D" parent="FloorRidge2"]
+polygon = PackedVector2Array(188, -20, 215, -23, 237, -29, 260, -42, 285, -60, 285, 0, 188, 0)
 
 ; 风暴深沟（低于主地面，玩家需要特意跳下来）
 [node name="StormTrench" type="StaticBody2D" parent="."]
@@ -413,7 +417,7 @@ shop_name = "风门前庭·装备工坊"
 shop_role = 1
 
 [node name="SupplyPointRidge" parent="." instance=ExtResource("20")]
-position = Vector2(1845, 840)
+position = Vector2(1860, 838)
 display_name = "山脊补给点"
 cooldown_seconds = 22.0
 

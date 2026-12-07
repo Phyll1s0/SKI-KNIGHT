@@ -91,10 +91,41 @@ func _test_map_placements() -> void:
 			_expect(not interaction.completion_text.strip_edges().is_empty(), "%s has a visible world result" % interaction.name)
 			styles[interaction.visual_style] = true
 			ids[interaction.interaction_id] = true
+		_test_region_rules(map)
 		map.free()
 	_expect(styles.size() == 5, "the five regions use five distinct non-combat object styles")
 	_expect(ids.size() == 5, "the five interactions use five unique persistent flags")
 
+
+func _test_region_rules(map: Node) -> void:
+	match map.encounter_chapter:
+		2:
+			var tower = map.get_node("Turret2")
+			tower._apply_stage_scaling()
+			var cold: float = tower._reload_delay()
+			GameManager.story_flags["glacier_melt_beacon_lit"] = true
+			_expect(tower._reload_delay() > cold, "a lit beacon delays refreezing")
+			GameManager.story_flags.erase("glacier_melt_beacon_lit")
+		3, 4:
+			var tower = map.get_node("Turret1")
+			tower._apply_stage_scaling()
+			tower.require_clear_shot = false
+			tower._player = map.get_node("Player")
+			tower._player.position = Vector2(1400, 600)
+			_expect(tower._has_clear_shot(), "an exposed rider can be tracked")
+			if map.encounter_chapter == 3:
+				tower._player.position = Vector2(950, 750)
+			else:
+				map._lamp_focus = 1.0
+			_expect(not tower._has_clear_shot(), "shelter or focused blue light breaks tracking")
+		5:
+			var lift = map.get_node("CableCar1")
+			var shelf = map.get_node("ShelfA")
+			var deck_end: Vector2 = lift.position + lift.travel_offset + lift.get_node("Col").shape.size * Vector2(0.5, -0.5)
+			_expect(deck_end.is_equal_approx(shelf.position - shelf.get_node("Col").shape.size * 0.5), "west lift docks flush with the shelf")
+			var east = map.get_node("CableCar2")
+			var stop: Vector2 = east.position + east.travel_offset
+			_expect(is_equal_approx(stop.y - 10, 401.0) and is_equal_approx(stop.x + 100, 6250.0), "east lift docks at the upper crossing")
 
 func _test_interaction_persistence_and_reward() -> void:
 	var interaction := WORLD_INTERACTION_SCENE.instantiate() as WorldInteraction
@@ -138,7 +169,18 @@ func _test_cable_winch_activation() -> void:
 	GameManager.story_flags.erase("summit_cable_winch_started")
 	var cable := CABLE_CAR_SCENE.instantiate()
 	cable.activation_flag = "summit_cable_winch_started"
+	cable.scale.x = 0.3
+	cable.travel_offset = Vector2(210, -270)
 	add_child(cable)
+	var rig := cable.get_node("LiftTrack") as Node2D
+	var posts := rig.get_children()
+	var span: Vector2 = posts[1].global_position - posts[0].global_position
+	_expect(span.is_equal_approx(cable.travel_offset), "lift terminals span the real track even on a narrow deck")
+	var anchor := rig.global_position
+	cable.sync_to_physics = false
+	cable.position += cable.travel_offset
+	_expect(rig.global_position.is_equal_approx(anchor) and cable.get_node("Hanger").global_position.is_equal_approx(anchor + span),
+			"terminals stay fixed while the suspension follows the deck")
 	cable.set_physics_process(false)
 	var deck := cable.get_node("Visual") as Sprite2D
 	var deck_top := deck.position.y + deck.get_rect().position.y * deck.scale.y

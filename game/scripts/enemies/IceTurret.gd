@@ -35,6 +35,7 @@ const RECOVERY_DURATION := 1.20
 enum State { IDLE, CHARGE_TRACK, CHARGE_LOCKED, FIRE_ACTIVE, RECOVERY, DEAD }
 
 var hp: int = max_hp
+var _region: Node
 var _fire_timer: float = 0.0
 var _is_dead: bool = false
 var _player: CharacterBody2D = null
@@ -65,7 +66,7 @@ func _ready() -> void:
 	_ensure_aim_line()
 
 func _apply_stage_scaling() -> void:
-	_STAGE_SCALING.apply(self, [&"attack_damage"])
+	_region = _STAGE_SCALING.apply(self, [&"attack_damage"])
 	hp = max_hp
 
 func _apply_generated_sprite_sheet() -> void:
@@ -128,8 +129,8 @@ func _process(delta: float) -> void:
 		State.RECOVERY:
 			_state_timer -= delta
 			if _state_timer <= 0.0:
-					_fire_timer = maxf(fire_interval - RECOVERY_DURATION, 0.30)
-					_set_idle()
+				_fire_timer = _reload_delay()
+				_set_idle()
 	_update_attack_visual(delta)
 
 func _update_attack_visual(delta: float = 0.0) -> void:
@@ -232,7 +233,16 @@ func _get_aim_direction() -> Vector2:
 		return Vector2.ZERO
 	return dir.normalized()
 
+func _reload_delay() -> float:
+	var delay := maxf(fire_interval - RECOVERY_DURATION, 0.30)
+	if is_instance_valid(_region) and _region.encounter_chapter == 2 and GameManager.has_story_flag("glacier_melt_beacon_lit"):
+		delay += 0.65
+	return delay
+
 func _has_clear_shot() -> bool:
+	if is_instance_valid(_player) and is_instance_valid(_region) and _region.has_method("blocks_turret_sight"):
+		if _region.blocks_turret_sight(_player.global_position):
+			return false
 	if not require_clear_shot or not is_instance_valid(_player):
 		return true
 	var query := PhysicsRayQueryParameters2D.create(muzzle.global_position, _player.global_position, _TERRAIN_MASK)

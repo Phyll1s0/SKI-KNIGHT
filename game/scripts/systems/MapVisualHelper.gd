@@ -54,6 +54,9 @@ static func add_painterly_backdrop(parent: Node, image_path: String, sprite_name
 	sprite.position = Vector2(map_width * 0.5, center_y)
 	sprite.scale = Vector2((map_width + 520.0) / texture_size.x, target_height / texture_size.y)
 	sprite.modulate = tint
+	var blend := ShaderMaterial.new()
+	blend.shader = _PANEL_FEATHER
+	sprite.material = blend
 	sprite.z_index = z_index
 	parent.add_child(sprite)
 
@@ -474,38 +477,23 @@ static func add_mountain_layer(parent: Node, layer_name: String, map_width: floa
 static func add_snow_drift(parent: Node, drift_name: String, position: Vector2, width: float, height: float, color: Color, z_index: int = -2) -> void:
 	if parent == null or parent.has_node(drift_name):
 		return
-	var half_width := width * 0.5
-	var points := PackedVector2Array()
-	points.append(Vector2(-half_width, height * 0.45))
-	for index in range(9):
-		var t := float(index) / 8.0
-		var x := lerpf(-half_width, half_width, t)
-		var crest := -sin(t * PI) * height * 0.54
-		var ripple := sin(t * PI * 4.0) * height * 0.07
-		points.append(Vector2(x, crest + ripple))
-	points.append(Vector2(half_width, height * 0.45))
-	points.append(Vector2(-half_width, height * 0.45))
-
-	var drift := Polygon2D.new()
+	# Valley mist is scenery, never a second white contour across a real gap.
+	var mist := GradientTexture2D.new()
+	mist.width = 128
+	mist.height = 32
+	mist.fill = GradientTexture2D.FILL_RADIAL
+	mist.fill_from = Vector2(0.5, 0.5)
+	mist.fill_to = Vector2(1, 0.5)
+	mist.gradient = Gradient.new()
+	mist.gradient.colors = PackedColorArray([color, Color(color, 0)])
+	var drift := Sprite2D.new()
 	drift.name = drift_name
 	drift.position = position
-	drift.polygon = points
-	drift.color = color
+	drift.texture = mist
+	drift.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	drift.scale = Vector2(width, height * 1.6) / mist.get_size()
 	drift.z_index = z_index
 	parent.add_child(drift)
-
-	var lip := Line2D.new()
-	lip.name = "%sLip" % drift_name
-	var lip_points := PackedVector2Array()
-	for index in range(1, 10):
-		lip_points.append(points[index])
-	lip.position = position
-	lip.points = lip_points
-	lip.width = 1.7
-	lip.default_color = Color(0.94, 0.99, 1.0, 0.52)
-	lip.z_index = z_index + 1
-	lip.joint_mode = Line2D.LINE_JOINT_ROUND
-	parent.add_child(lip)
 
 static func add_ice_spire(parent: Node, spire_name: String, position: Vector2, width: float, height: float, color: Color, z_index: int = -4) -> void:
 	if parent == null or parent.has_node(spire_name):

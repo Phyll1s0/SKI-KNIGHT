@@ -305,8 +305,6 @@ func _draw_terrain(c: Node2D, floor_shape: PackedVector2Array) -> void:
 		c.draw_line(base+Vector2(dx,0),base+Vector2(dx,-72),timber,8,true)
 	c.draw_colored_polygon(PackedVector2Array([base+Vector2(-78,-69),base+Vector2(-14,-102),base+Vector2(81,-74),base+Vector2(78,-65),base+Vector2(-14,-91)]),timber)
 	c.draw_polyline(PackedVector2Array([base+Vector2(-78,-70),base+Vector2(-14,-103),base+Vector2(81,-75)]),Color("#e3e9db"),5,true)
-	if north:
-		c.draw_line(Vector2(1180,surface_at(1180)-65),Vector2(1555,436),Color("#766d63"),3,true)
 
 func _deck_y(pts: PackedVector2Array,x: float) -> float:
 	for i in range(1,pts.size()):

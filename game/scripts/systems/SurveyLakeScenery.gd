@@ -41,12 +41,6 @@ func _draw() -> void:
 	# Low rescue shelter and high cable station have deliberately different silhouettes.
 	_hut(Vector2(5440,985), 174, 82)
 	_hut(Vector2(7690,816), 236, 136)
-	for anchor in [Vector2(6950,418),Vector2(7460,816)]:
-		draw_line(anchor, anchor+Vector2(0,-112), INK, 9)
-		draw_line(anchor+Vector2(-20,-92), anchor+Vector2(20,-105), TIMBER, 6)
-		draw_circle(anchor+Vector2(0,-110), 12, INK)
-		draw_circle(anchor+Vector2(0,-110), 7, SNOW, false, 2)
-	draw_line(Vector2(6950,308),Vector2(7460,706),INK,3,true)
 	for i in 14:
 		var x := 5170 + 77*i
 		var y := 934 - (i%4)*8

@@ -56,8 +56,11 @@ static func draw_scree(canvas: Node2D, skyline: PackedVector2Array, floor_y: flo
 	var uv := PackedVector2Array()
 	for p in face:
 		uv.append(Vector2(0.58,0.55) + (p-frame.position)/frame.size * Vector2(0.40,0.43))
-	canvas.draw_colored_polygon(face,tint,uv,PLATES)
-	canvas.draw_colored_polygon(face,Color(0.60,0.69,0.76,0.26))
+	var haze := PackedColorArray()
+	for p in face:
+		var inset := minf(p.x - frame.position.x, frame.end.x - p.x)
+		haze.append(Color(tint, 0.55 * smoothstep(0, 380, inset)))
+	canvas.draw_polygon(face, haze, uv, PLATES)
 
 func _draw() -> void:
 	if profile.size() < 2: return
@@ -81,5 +84,8 @@ func _draw() -> void:
 	var frost := profile.duplicate()
 	snow.reverse()
 	frost.append_array(snow)
-	draw_colored_polygon(frost, LIP[stone])
-	draw_polyline(profile, Color("#eef6f6"), 4, true)
+	var tones := PackedColorArray()
+	for i in frost.size():
+		tones.append(Color("#f4fbff") if i < profile.size() else LIP[stone].darkened(0.17))
+	draw_polygon(frost, tones)
+	draw_polyline(profile, Color("#f4fbff"), 2, true)

@@ -166,7 +166,6 @@ func _upgrade_map_readability() -> void:
 	)
 	_add_highland_mountain_world()
 	_add_highland_route_landmarks()
-	_add_route_guides()
 	_add_wind_shelter_visuals()
 
 func _add_highland_mountain_world() -> void:
@@ -190,7 +189,7 @@ func _add_highland_mountain_world() -> void:
 		_BLIZZARD_FOREGROUND_TEXTURE,
 		[
 			{"position": Vector2(920, 580), "scale": 0.43, "z_index": -2},
-			{"position": Vector2(1890, 625), "scale": 0.34, "flip_h": true, "z_index": -2},
+			{"position": Vector2(1980, 716), "scale": 0.34, "flip_h": true, "z_index": -2},
 			{"position": Vector2(3100, 560), "scale": 0.40, "z_index": -2},
 		],
 		2,
@@ -274,7 +273,6 @@ func _add_highland_route_landmarks() -> void:
 
 	for cairn in [
 		["EntrySafeCairn", Vector2(300, 830)],
-		["RidgeSafeCairn", Vector2(1720, 830)],
 		["FinalSafeCairn", Vector2(3200, 830)],
 		["BossExitCairn", Vector2(3740, 220)],
 	]:
@@ -288,55 +286,14 @@ func _add_highland_route_landmarks() -> void:
 
 func _draw_storm_scree(world: Node2D) -> void:
 	const Section := preload("res://scripts/systems/RidgeContour.gd")
-	Section.draw_scree(world,PackedVector2Array([Vector2(1100,694),Vector2(1260,480),
+	Section.draw_scree(world,PackedVector2Array([Vector2(822,935),Vector2(1014,741),Vector2(1100,694),Vector2(1260,480),
 		Vector2(1360,432),Vector2(1420,372),Vector2(1545,321),Vector2(1626,343),
 		Vector2(1695,386),Vector2(1775,404),Vector2(1834,438),Vector2(1908,469),
 		Vector2(1968,466),Vector2(2044,425),Vector2(2108,413),Vector2(2164,405),
 		Vector2(2290,426),Vector2(2360,445),Vector2(2490,432),Vector2(2560,395),
 		Vector2(2610,381),Vector2(2660,335),Vector2(2780,315),Vector2(2860,328),
-		Vector2(2980,418),Vector2(3102,558),Vector2(3170,688)]),1100,Color("#8499b6"))
+		Vector2(2980,418),Vector2(3102,558),Vector2(3170,688),Vector2(3310,803),Vector2(3480,952)]),1100,Color("#8499b6"))
 
-func _add_route_guides() -> void:
-	if has_node("RouteGuides"):
-		return
-	var guides := Node2D.new()
-	guides.name = "RouteGuides"
-	guides.z_index = -2
-	add_child(guides)
-
-	_MAP_VISUAL_HELPER.add_route_line(
-		guides,
-		"MainSnowLine",
-		PackedVector2Array([
-			Vector2(220, 842),
-			Vector2(620, 838),
-			Vector2(1060, 832),
-			Vector2(1540, 832),
-			Vector2(1880, 842),
-			Vector2(2200, 1020),
-			Vector2(2840, 1000),
-			Vector2(3200, 836),
-			Vector2(3600, 796),
-		]),
-		Color(0.92, 0.98, 1.0, 0.46),
-		3.0
-	)
-	_MAP_VISUAL_HELPER.add_route_line(
-		guides,
-		"WindColumnRoute",
-		PackedVector2Array([
-			Vector2(880, 690),
-			Vector2(980, 604),
-			Vector2(1240, 266),
-			Vector2(1960, 304),
-			Vector2(2620, 302),
-			Vector2(3040, 268),
-			Vector2(3460, 220),
-			Vector2(3740, 220),
-		]),
-		Color(0.54, 0.88, 1.0, 0.38),
-		2.4
-	)
 
 func _ensure_boss2_arena_layout() -> void:
 	if has_node(_BOSS2_ARENA_LAYOUT_NAME):
@@ -600,12 +557,16 @@ func _setup_highland_rooms() -> void:
 	])
 	setup_map_rooms(definitions)
 
+func blocks_turret_sight(at: Vector2) -> bool:
+	return not _shelter_at(at).is_empty()
+
 func _get_active_shelter_name() -> String:
-	if not is_instance_valid(_player):
-		return ""
+	return _shelter_at(_player.global_position) if is_instance_valid(_player) else ""
+
+func _shelter_at(at: Vector2) -> String:
 	for shelter in _SHELTER_ZONES:
 		var shelter_rect: Rect2 = shelter["rect"]
-		if shelter_rect.has_point(_player.global_position):
+		if shelter_rect.has_point(at):
 			return String(shelter["name"])
 	return ""
 

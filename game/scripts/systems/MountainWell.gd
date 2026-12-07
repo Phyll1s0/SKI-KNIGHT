@@ -274,5 +274,3 @@ func _draw_turns() -> void:
 			var p := base.lerp(end,t)+Vector2(10*sin(8*t),-10)
 			var color: Color = MOUTH.LIGHT[route.mark]
 			turn_marks.draw_line(p,p+Vector2.UP*6,Color(color,sin(t*PI)),2.5,true)
-	if route.mark==MOUTH.Mark.ICE:
-		turn_marks.draw_line(Vector2(445,956),Vector2(348,677),Color("#6da8ba"),4,true)

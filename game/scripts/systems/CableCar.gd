@@ -24,6 +24,7 @@ func _ready() -> void:
 	_wait = first_boarding_time
 	GameManager.story_flag_changed.connect(_on_story_flag_changed)
 	_apply_active_visual()
+	_build_rig()
 
 func _physics_process(delta: float) -> void:
 	if not _active:
@@ -55,3 +56,44 @@ func _on_story_flag_changed(flag_name: String, value: bool) -> void:
 
 func _apply_active_visual() -> void:
 	modulate = Color.WHITE if _active else Color(0.50, 0.58, 0.66, 0.72)
+
+func _build_rig() -> void:
+	const Art := preload("res://scripts/systems/TrailEdges.gd")
+	var deck: Vector2 = $Col.shape.size * $Col.global_scale.abs()
+	var height := 96.0
+	var track := Node2D.new()
+	track.name = "LiftTrack"
+	# Both anchors stay in world coordinates, including on narrow scaled cars.
+	track.top_level = true
+	track.z_as_relative = false
+	track.z_index = -3
+	add_child(track)
+	track.global_position = _start + Vector2.UP * deck.y * 0.5
+	var head := Vector2.UP * height
+	var span := _end - _start
+	track.draw.connect(_draw_rope.bind(track, head, head + span))
+	for foot: Vector2 in [Vector2.ZERO, span]:
+		var post := Art.piece(track, Art.POST, Vector2(87, 111))
+		post.position = foot + Vector2(17, -55)
+	var hanger := Node2D.new()
+	hanger.name = "Hanger"
+	hanger.z_as_relative = false
+	hanger.z_index = -1
+	add_child(hanger)
+	hanger.global_scale = Vector2.ONE
+	hanger.global_position = track.global_position
+	var reach := Vector2.RIGHT * deck.x * 0.39
+	hanger.draw.connect(_draw_straps.bind(hanger, head + Vector2.DOWN * 14, reach))
+
+	var wheel := Art.piece(hanger, Art.PULLEY, Vector2(37, 33))
+	wheel.position = head + Vector2.DOWN * 5
+
+func _draw_rope(canvas: Node2D, a: Vector2, b: Vector2) -> void:
+	canvas.draw_line(a, b, Color("#263040"), 4.5, true)
+	var edge := (b - a).normalized().orthogonal()
+	canvas.draw_line(a + edge, b + edge, Color("#b1a391"), 1.2, true)
+
+func _draw_straps(canvas: Node2D, hook: Vector2, reach: Vector2) -> void:
+	for side: float in [-1.0, 1.0]:
+		canvas.draw_line(hook, reach * side, Color("#32333e"), 3, true)
+		canvas.draw_line(hook + Vector2.RIGHT, reach * side + Vector2.RIGHT, Color("#987e5e"), 1, true)

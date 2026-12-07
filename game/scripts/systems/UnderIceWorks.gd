@@ -67,11 +67,20 @@ func _draw_drum() -> void:
 
 func _draw() -> void:
 	# Two opposite rock faces meet at the middle shaft; the floor lip follows the collision exactly.
-	for i in 2:
-		var size := Vector2(1580, 730)
-		draw_set_transform(Vector2(365 + (i+1)*1580 if i else 365, 1090), 0.0, Vector2(-1 if i else 1,1))
-		draw_texture_rect(CHAMBER, Rect2(Vector2.ZERO, size), false, Color("#8ca4ac"))
-	draw_set_transform(Vector2.ZERO)
+	# Feather the chamber roof into the ice above, retaining the mirrored join.
+	for side: float in [-1, 1]:
+		for band in 2:
+			var y := 1090.0 if band == 0 else 1210.0
+			var bottom := 1210.0 if band == 0 else 1820.0
+			var edge := 1945.0 + side * 1580
+			var face := PackedVector2Array([Vector2(edge, y), Vector2(1945, y),
+					Vector2(1945, bottom), Vector2(edge, bottom)])
+			var uv := PackedVector2Array()
+			for p in face:
+				uv.append(Vector2(1.0 - absf(p.x - 1945)/1580, (p.y - 1090)/730))
+			var ink := Color("#8ca4ac")
+			var top := Color(ink, float(band))
+			draw_polygon(face, PackedColorArray([top, top, ink, ink]), uv, CHAMBER)
 	var rock := PackedVector2Array(BED)
 	rock.append_array(PackedVector2Array([Vector2(3520,1940),Vector2(365,1940)]))
 	draw_colored_polygon(rock, Color("#365662"))
@@ -96,13 +105,6 @@ func _draw() -> void:
 		draw_line(top,foot,IRON,9,true)
 		draw_line(top+Vector2(68,0),top+Vector2(0,56),IRON,5,true)
 		draw_line(foot-Vector2(13,0),foot+Vector2(15,0),COPPER,5,true)
-	for ends in [[2136,1048,1585],[3344,777,1520]]:
-		var head := Vector2(ends[0],ends[1])
-		for side: int in [-1,1]:
-			var anchor := head+Vector2(side*37,0)
-			draw_line(anchor,Vector2(anchor.x,ends[2]),IRON,3,true)
-			draw_circle(anchor,8,COPPER)
-		draw_line(head-Vector2(51,0),head+Vector2(51,0),IRON,8,true)
 	for x: int in [378,3505]:
 		var top := Vector2(x,1090)
 		draw_line(top,Vector2(x,1360 if x==3505 else _bed_y(x)),IRON,21,true)

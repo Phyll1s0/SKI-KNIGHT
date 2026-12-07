@@ -38,12 +38,6 @@ func _paint(c: Node2D, shape: PackedVector2Array) -> void:
 		c.draw_line(a,Vector2(a.x+6,beam[2]),IRON,11,true)
 		c.draw_line(a+Vector2(2,58),a+Vector2(66,-5),IRON,6,true)
 		c.draw_line(a+Vector2(-10,9),a+Vector2(11,10),BRASS,4,true)
-	for pair in [[5370,1427],[5648,1361]]:
-		var head := Vector2(pair[0],pair[1]-94)
-		c.draw_line(head,head+Vector2.DOWN*108,IRON,8,true)
-		c.draw_circle(head,13,IRON,true,-1,true)
-		c.draw_circle(head,7,BRASS,false,3,true)
-	c.draw_line(Vector2(5370,1333),Vector2(5648,1267),IRON,3,true)
 	# The three bars cast into the die repeat the giant's counterweight insignia.
 	var origin := Vector2(6060,1364)
 	c.draw_set_transform(origin)

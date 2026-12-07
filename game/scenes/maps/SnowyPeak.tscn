@@ -177,13 +177,19 @@ patrol_range = 54.0
 [node name="IceCat1" parent="." instance=ExtResource("12")]
 position = Vector2(1575, 727)
 patrol_range = 76.0
+pounce_cooldown = 1.48
+pounce_speed = 365.0
 
 [node name="ArmoredIceBear1" parent="." instance=ExtResource("13")]
 position = Vector2(1830, 706)
 patrol_range = 62.0
+charge_cooldown = 2.8
+charge_speed = 310.0
+charge_max_duration = 1.0
 
 [node name="Turret4" parent="." instance=ExtResource("5")]
 position = Vector2(2100, 603)
+fire_interval = 1.62
 
 ; ─ 传送门 ─────────────────────────────────────────────────────
 [node name="PortalBack" parent="." instance=ExtResource("6")]
@@ -221,17 +227,19 @@ shape = SubResource("Sh_sl_da")
 position = Vector2(4600, 780)
 [node name="Col" type="CollisionShape2D" parent="ValleyFloorA"]
 shape = SubResource("Sh_fl_landing_a")
+[node name="Runout" type="CollisionPolygon2D" parent="ValleyFloorA"]
+polygon = PackedVector2Array(-280, -64, -240, -44, -208, -32, -172, -23, -140, -20, -140, 0, -280, 0)
 
 ; ── 缆车1：从谷底A(y≈755) 垂直上升到高台A(y≈395)，落差360px ──────
 ; 玩家在谷底等缆车下来，踩上去被带到高台，在高台跳下继续滑
 [node name="CableCar1" parent="." instance=ExtResource("10")]
 position = Vector2(4450, 755)
-travel_offset = Vector2(0.0, -360.0)
+travel_offset = Vector2(50, -345)
 speed = 90.0
 wait_time = 2.5
 activation_flag = "summit_cable_winch_started"
 
-; ── 高台A：缆车上站 x=4550~5150，顶面 y=400 ─────────────────────
+; ── 高台A：缆车上站 x=4600~5200，顶面 y=400 ─────────────────────
 [node name="ShelfA" type="StaticBody2D" parent="."]
 position = Vector2(4900, 420)
 [node name="Col" type="CollisionShape2D" parent="ShelfA"]
@@ -256,11 +264,13 @@ shape = SubResource("Sh_sl_db")
 position = Vector2(6050, 740)
 [node name="Col" type="CollisionShape2D" parent="ValleyFloorB"]
 shape = SubResource("Sh_fl_final2")
+[node name="Runout" type="CollisionPolygon2D" parent="ValleyFloorB"]
+polygon = PackedVector2Array(-220, -52, -190, -39, -160, -29, -130, -23, -100, -20, -100, 0, -220, 0)
 
-; ── 缆车2：从谷底B(y≈715) 垂直上升到高台B(y≈435)，落差280px ──────
+; ── 缆车2：从谷底B(y≈705) 斜上接栈桥(y≈401)，落差304px ──────
 [node name="CableCar2" parent="." instance=ExtResource("10")]
 position = Vector2(5920, 715)
-travel_offset = Vector2(0.0, -280.0)
+travel_offset = Vector2(230, -304)
 speed = 95.0
 wait_time = 2.2
 activation_flag = "summit_cable_winch_started"
@@ -282,6 +292,8 @@ shape = SubResource("Sh_sl_dc")
 position = Vector2(7650, 960)
 [node name="Col" type="CollisionShape2D" parent="FloorExit"]
 shape = SubResource("Sh_fl_ridge")
+[node name="Runout" type="CollisionPolygon2D" parent="FloorExit"]
+polygon = PackedVector2Array(-360, -70, -336, -51, -310, -35, -282, -24, -250, -20, -250, 0, -360, 0)
 
 ; ── 出口传送门 ──────────────────────────────────────────────────
 [node name="PortalExit" parent="." instance=ExtResource("6")]

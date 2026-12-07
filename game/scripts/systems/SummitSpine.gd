@@ -18,9 +18,10 @@ func _process(_dt: float) -> void:
 	if not cam:
 		return
 	var center := cam.get_screen_center_position()
-	backdrop.visible = center.y > -200
-	if not backdrop.visible: return
+	backdrop.modulate.a = smoothstep(-440.0, 40.0, center.y)
 	var span := get_viewport_rect().size / cam.zoom
-	var size := Vector2(maxf(span.x+840,1900),maxf(span.y+185,798))
+	var drift := Vector2((2700-center.x)*0.075,74+(620-center.y)*0.06)
+	var size := Vector2(maxf(span.x+840,1900),maxf(span.y+300,900))
+	drift = drift.clamp((span-size)*0.5, (size-span)*0.5)
 	backdrop.scale = size / DAWN.get_size()
-	backdrop.position = center+Vector2((2700-center.x)*0.075,74+(620-center.y)*0.06)
+	backdrop.position = center + drift
