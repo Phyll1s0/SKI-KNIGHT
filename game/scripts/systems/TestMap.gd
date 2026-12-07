@@ -39,14 +39,7 @@ var _dawn: Sprite2D
 func _ready() -> void:
 	$GroundLeft/Visual.polygon = $GroundLeft/Shape.polygon
 	$PassRunout/Visual.polygon = $PassRunout/Shape.polygon
-	$GorgeRecoveryGust/ColumnVisual.hide()
-	for path: Line2D in [$GorgeRecoveryGust/RibbonA, $GorgeRecoveryGust/RibbonB]:
-		var curve := Curve2D.new()
-		for point in path.points:
-			curve.add_point(point*Vector2(0.54,1),Vector2(0,19),Vector2(0,-19))
-		path.points = curve.get_baked_points()
-		path.modulate.a = 0.58
-		path.antialiased = true
+	$GorgeRecoveryGust/ColumnVisual.modulate.a = 0.66
 	$SavePoint1/TrailProp.hide()
 	$SavePointBellShelter/TrailProp.hide()
 	_correct_removed_savepoint2_respawn_if_needed()

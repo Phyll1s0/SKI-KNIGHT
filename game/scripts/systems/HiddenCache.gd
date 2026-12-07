@@ -21,14 +21,11 @@ const _TRAIL_COMPLETE_GOLD := 180
 @export var prompt_action_text: String = "打开补给"
 @export var interaction_radius: float = 130.0
 
-@onready var visual_root: Node2D = $VisualRoot
-@onready var lid: Polygon2D = $VisualRoot/Lid
-@onready var glow: Polygon2D = $VisualRoot/Glow
-@onready var seal_shard: Polygon2D = $VisualRoot/SealShard
+const Hardware := preload("res://scripts/systems/TrailHardware.gd")
+@onready var visual_root: Hardware = $VisualRoot
 
 var _player_nearby: bool = false
 var _opened: bool = false
-var _beacon_time: float = 0.0
 var _resolved_cache_id: String = ""
 
 func _ready() -> void:
@@ -42,8 +39,6 @@ func _ready() -> void:
 	prompt_label.size = Vector2(180.0, 30.0)
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_INTERACTION_VISUALS.expand_collision_shape(self, interaction_radius, Vector2(180.0, 120.0))
-	if not _opened:
-		_INTERACTION_VISUALS.ensure_beacon(self, "CacheBeacon", Color(1.0, 0.86, 0.36, 0.82), 28.0, -46.0, 14)
 	if not KeybindManager.prompt_changed.is_connected(_refresh_prompt):
 		KeybindManager.prompt_changed.connect(_refresh_prompt)
 	_refresh_prompt()
@@ -52,11 +47,9 @@ func _ready() -> void:
 	body_exited.connect(_on_body_exited)
 	_refresh_player_presence.call_deferred()
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if _opened:
 		return
-	_beacon_time += delta
-	_INTERACTION_VISUALS.animate_beacon(self, "CacheBeacon", _beacon_time)
 	_refresh_player_presence()
 
 func can_focus() -> bool:
@@ -83,15 +76,8 @@ func _open_cache() -> void:
 		SaveSystem.save()
 
 func _apply_open_visuals() -> void:
-	if glow != null:
-		glow.visible = not _opened
-	if seal_shard != null:
-		seal_shard.visible = not _opened and contributes_to_trail
-	if lid != null:
-		lid.position.y = -12.0 if _opened else 0.0
-		lid.rotation_degrees = -12.0 if _opened else 0.0
-	if visual_root != null:
-		visual_root.modulate = Color(0.66, 0.72, 0.82, 0.78) if _opened else Color.WHITE
+	visual_root.display(Hardware.Part.EMPTY_CACHE if _opened else Hardware.Part.CACHE)
+	visual_root.self_modulate = Color("#8d9ba8") if _opened else Color.WHITE
 
 func _refresh_prompt() -> void:
 	prompt_label.text = "[%s] %s" % [

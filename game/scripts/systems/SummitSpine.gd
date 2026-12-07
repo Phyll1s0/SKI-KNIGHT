@@ -3,8 +3,6 @@ extends StaticBody2D
 const DAWN := preload("res://assets/generated/backgrounds/snow_mountain_parallax_dawn.png")
 
 var backdrop: Sprite2D
-var current: Node2D
-var elapsed := 0.0
 
 func _ready() -> void:
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
@@ -14,16 +12,8 @@ func _ready() -> void:
 	backdrop.modulate = Color("#cacfe3")
 	backdrop.z_index = -20
 	add_child(backdrop)
-	var wind := get_node("../SummitUpdraftA") as Area2D
-	for child in wind.get_children():
-		if child is Polygon2D or child is Line2D:
-			child.hide()
-	current = Node2D.new()
-	current.position = wind.position
-	current.draw.connect(_draw_current)
-	add_child(current)
 
-func _process(dt: float) -> void:
+func _process(_dt: float) -> void:
 	var cam := get_viewport().get_camera_2d()
 	if not cam:
 		return
@@ -34,13 +24,3 @@ func _process(dt: float) -> void:
 	var size := Vector2(maxf(span.x+840,1900),maxf(span.y+185,798))
 	backdrop.scale = size / DAWN.get_size()
 	backdrop.position = center+Vector2((2700-center.x)*0.075,74+(620-center.y)*0.06)
-	if absf(center.x-current.position.x)<span.x*0.5+100:
-		elapsed += dt
-		current.queue_redraw()
-
-func _draw_current() -> void:
-	for i in 16:
-		var t := fmod(elapsed*0.69+i*0.173,1.0)
-		var x := sin(i*4.36)*41+13*sin(i+TAU*t)
-		var p := Vector2(x,152-295*t)
-		current.draw_line(p,p+Vector2(4*cos(i+TAU*t),-16),Color(0.88,0.96,1.0,0.76*sin(PI*t)),2,true)

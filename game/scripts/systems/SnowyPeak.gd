@@ -217,22 +217,6 @@ func _add_peak_macro_world() -> void:
 		Color(0.90, 0.98, 1.0, 0.34)
 	)
 
-	for cap in [
-		["CrownSummitCap", Vector2(3300, 80), 210.0, 236.0],
-		["LeftRidgeCap", Vector2(2440, 420), 120.0, 150.0],
-		["CableHighCapA", Vector2(5300, 430), 140.0, 165.0],
-		["CableHighCapB", Vector2(6860, 460), 135.0, 158.0],
-	]:
-		_MAP_VISUAL_HELPER.add_peak_snow_cap(
-			world,
-			String(cap[0]),
-			cap[1],
-			float(cap[2]),
-			float(cap[3]),
-			Color(0.92, 0.98, 1.0, 0.56),
-			-12
-		)
-
 	for drift in [
 		["BaseSnowShelf", Vector2(520, 902), 960.0, 82.0],
 		["RidgeSnowLedge", Vector2(1800, 764), 1080.0, 78.0],
@@ -294,16 +278,9 @@ func _add_peak_route_guides() -> void:
 		Color(1.0, 0.90, 0.42, 0.36),
 		2.6
 	)
-	for marker in [
-		["BaseCampMark", Vector2(300, 860), Color(0.92, 0.98, 1.0, 0.72)],
-		["RidgeShelterMark", Vector2(2500, 476), Color(0.92, 0.98, 1.0, 0.70)],
-		["SummitGateMark", Vector2(3060, 260), Color(1.0, 0.88, 0.36, 0.72)],
-		["KingArenaMark", Vector2(3420, 300), Color(1.0, 0.62, 0.32, 0.78)],
-		["CableAStationMark", Vector2(4620, 740), Color(0.82, 0.96, 1.0, 0.70)],
-		["CableBStationMark", Vector2(6060, 700), Color(0.82, 0.96, 1.0, 0.70)],
-		["RunoutMark", Vector2(7340, 920), Color(1.0, 0.90, 0.38, 0.76)],
-	]:
-		_MAP_VISUAL_HELPER.add_waypoint_diamond(guides, String(marker[0]), marker[1], marker[2], 9.0)
+	var structures := preload("res://scripts/systems/AlpineStructures.gd")
+	for foot in [Vector2(4620, 762), Vector2(6060, 722)]:
+		structures.place(guides, "LiftPennant", structures.PENNANT, foot, Vector2(55, 72))
 
 func _configure_final_boss_flow() -> void:
 	if GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG):
@@ -431,17 +408,6 @@ func _ensure_descent_route_options() -> void:
 		rail.profile = segment[1]
 		rail.rope_rail = true
 		routes.add_child(rail)
-	for marker in [
-		["HighSnowJetMarkA", Vector2(4380, 742)],
-		["HighSnowJetMarkB", Vector2(6000, 706)],
-	]:
-		_MAP_VISUAL_HELPER.add_waypoint_diamond(
-			routes,
-			String(marker[0]),
-			marker[1],
-			Color(1.0, 0.82, 0.34, 0.92),
-			11.0
-		)
 
 func _ensure_descent_status_ui() -> void:
 	if _descent_status_label != null:

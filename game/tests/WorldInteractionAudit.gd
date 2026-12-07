@@ -62,6 +62,7 @@ func _run() -> void:
 	_test_interaction_persistence_and_reward()
 	_test_blue_lantern_oath_unlock()
 	_test_cable_winch_activation()
+	_test_tunnel_pair()
 	_restore_state()
 	if _failures.is_empty():
 		print("WORLD_INTERACTION_AUDIT_OK")
@@ -105,7 +106,10 @@ func _test_interaction_persistence_and_reward() -> void:
 	interaction.heal_ratio = 0.10
 	add_child(interaction)
 	interaction.set_process(false)
+	var flame := interaction.get_node("WorldObject/Flame") as Sprite2D
+	_expect(flame.texture != null and not flame.visible, "coals are cold before the repair")
 	_expect(interaction.interact(false, false), "a new world interaction completes once")
+	_expect(flame.visible, "the campfire lights after repair")
 	_expect(GameManager.has_story_flag("audit_world_interaction"), "world interaction writes its story flag")
 	_expect(GameManager.gold == 20 and GameManager.player_hp == 50, "world interaction applies its configured reward exactly once")
 	_expect(interaction.is_completed(), "world interaction exposes its completed state")
@@ -122,7 +126,10 @@ func _test_blue_lantern_oath_unlock() -> void:
 	lantern.visual_style = 3
 	add_child(lantern)
 	lantern.set_process(false)
+	var glass := lantern.get_node("WorldObject") as Sprite2D
+	_expect(glass.material != null, "cold glass masks the blue lamp before activation")
 	lantern.interact(false, false)
+	_expect(glass.material == null, "lighting the cave restores the luminous glass")
 	_expect(SnowOathManager.is_unlocked("snow_lamp_wick"), "relighting the cave entrance lamp unlocks snow lamp wick")
 	lantern.free()
 
@@ -133,6 +140,9 @@ func _test_cable_winch_activation() -> void:
 	cable.activation_flag = "summit_cable_winch_started"
 	add_child(cable)
 	cable.set_physics_process(false)
+	var deck := cable.get_node("Visual") as Sprite2D
+	var deck_top := deck.position.y + deck.get_rect().position.y * deck.scale.y
+	_expect(absf(deck_top + cable.get_node("Col").shape.size.y * 0.5) <= 2.0, "snowy deck follows its collision surface")
 	_expect(not cable.is_active(), "summit cable cars wait while the master winch is off")
 	GameManager.set_story_flag("summit_cable_winch_started", true)
 	_expect(cable.is_active(), "starting the master winch activates summit cable cars immediately")
@@ -141,6 +151,22 @@ func _test_cable_winch_activation() -> void:
 	var flag_count := peak_source.count('activation_flag = "summit_cable_winch_started"')
 	_expect(flag_count == 2, "both summit cable cars require the master winch")
 
+
+func _test_tunnel_pair() -> void:
+	var scene := preload("res://scenes/systems/RoomShortcut.tscn")
+	var entry := scene.instantiate() as RoomShortcut
+	var exit := scene.instantiate() as RoomShortcut
+	for door in [entry, exit]:
+		door.shortcut_flag = "audit_watchtower_tunnel"
+		add_child(door)
+		_expect(door.seal_visual.visible, "a locked tunnel shows packed ice")
+	entry.can_unlock_here = true
+	_expect(not exit.try_unlock_shortcut(false, false), "the return cannot bypass the seal")
+	_expect(entry.try_unlock_shortcut(false, false), "the frontcourt opens the passage")
+	_expect(not entry.seal_visual.visible and not exit.seal_visual.visible, "both views clear together")
+	_expect(entry.prompt_label.text == exit.prompt_label.text, "both ends offer travel immediately")
+	entry.free()
+	exit.free()
 
 func _restore_state() -> void:
 	GameManager.story_flags = _old_story_flags.duplicate(true)

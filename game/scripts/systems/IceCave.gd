@@ -456,21 +456,6 @@ func _add_cave_route_guides() -> void:
 		Color(0.66, 0.90, 1.0, 0.32),
 		2.4
 	)
-	for marker in [
-		["EntryBreather", Vector2(250, 742)],
-		["UpperReward", Vector2(1880, 448)],
-		["DeepWarning", Vector2(1760, 1040)],
-		["CoreWarning", Vector2(3300, 622)],
-		["BossGate", Vector2(3600, 742)],
-		["PeakExit", Vector2(4480, 762)],
-	]:
-		_MAP_VISUAL_HELPER.add_waypoint_diamond(
-			guides,
-			String(marker[0]),
-			marker[1],
-			Color(0.86, 0.98, 1.0, 0.68),
-			8.0
-		)
 
 func _ensure_cave_darkness_overlay() -> void:
 	if _darkness_layer != null:

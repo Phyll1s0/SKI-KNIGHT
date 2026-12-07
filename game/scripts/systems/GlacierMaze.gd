@@ -353,22 +353,6 @@ func _add_glacier_mountain_world() -> void:
 		Color(0.90, 0.98, 1.0, 0.24)
 	)
 
-	for cap in [
-		["SnowCapA", Vector2(1180, 270), 110.0, 110.0],
-		["SnowCapB", Vector2(2100, 320), 84.0, 88.0],
-		["SnowCapC", Vector2(3180, 360), 94.0, 98.0],
-		["SnowCapD", Vector2(3320, 560), 72.0, 70.0],
-	]:
-		_MAP_VISUAL_HELPER.add_peak_snow_cap(
-			world,
-			String(cap[0]),
-			cap[1],
-			float(cap[2]),
-			float(cap[3]),
-			Color(0.90, 0.98, 1.0, 0.46),
-			-14
-		)
-
 	for spire in [
 		["IceSpireA", Vector2(640, 930), 72.0, 220.0],
 		["IceSpireD", Vector2(2860, 910), 70.0, 205.0],
@@ -474,19 +458,6 @@ func _add_route_guides() -> void:
 		Color(0.40, 0.48, 0.70, 0.62),
 		2
 	)
-	for marker in [
-		["EntryBreather", Vector2(250, 832)],
-		["RightSupplyHint", Vector2(2820, 808)],
-		["BossApproachHint", Vector2(3230, 112)],
-	]:
-		var marker_pos: Vector2 = marker[1]
-		_MAP_VISUAL_HELPER.add_waypoint_diamond(
-			guides,
-			String(marker[0]),
-			marker_pos,
-			Color(0.86, 0.98, 1.0, 0.72),
-			8.0
-		)
 
 func _add_glacier_archive_geometry() -> void:
 	if has_node("SealedIceArchiveShelf"):

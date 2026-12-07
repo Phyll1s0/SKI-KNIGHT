@@ -14,7 +14,8 @@ const BEDS := [
 	["FloorEntry", "SlopeEntryR", "SlopePreRidge", "FloorRidge1", "SlopeRidge1R", "SlopeRidge2L",
 	 "FloorRidge2", "SlopeTrenchEntry", "StormTrench", "SlopeTrenchExit", "FloorExit", "SlopeFinalR", "SlopeFinalL", "FloorFinal"],
 	["SummitSpine", "FloorBossArena", "SlopeDescentA", "ValleyFloorA", "SlopeDescentB", "ValleyFloorB", "SlopeFinal", "FloorExit"],
-	["FloorMidA", "FloorMidB", "FloorMidC", "FloorMidD", "FloorDeepA", "FloorDeepB"]]
+	["FloorMidA", "SlopeEntryR", "SlopeMid1L", "FloorMidB", "FloorMidC", "FloorMidD",
+	 "FloorDeepA", "FloorDeepB", "SlopeDeep1R", "SlopeDeep2L", "SlopeDeepSteepR"]]
 # x, grove illustration, height in world units. Leave junctions, landmarks and arenas open.
 const GROVES := [
 	[[535,0,135],[855,3,96],[3188,0,185],[3480,3,127],[3920,0,105],[5580,3,118],[7370,0,154]],
@@ -44,6 +45,17 @@ static func install(map: Node2D) -> void:
 				polygon = SURVEY._shape_to_polygon(child.shape)
 			if polygon.size() < 3: continue
 			for i in polygon.size(): polygon[i] = map.to_local(child.to_global(polygon[i]))
+			# These exposed beds have no lower route. Carry their silhouettes below
+			# the camera, retaining the real underside everywhere a rider can pass.
+			if zone == 2 or (zone == 3 and path in ["SlopeDescentA", "ValleyFloorA", "SlopeDescentB",
+					"ValleyFloorB", "SlopeFinal", "FloorExit"]):
+				var limits := Rect2(polygon[0], Vector2.ZERO)
+				for point in polygon:
+					limits = limits.expand(point)
+				polygon.append(Vector2(limits.position.x, 1520))
+				polygon.append(Vector2(limits.end.x, 1520))
+				polygon = Geometry2D.convex_hull(polygon)
+				polygon.resize(polygon.size() - 1)
 			_join(shells, polygon)
 			for skin in body.get_children():
 				if skin is Polygon2D or String(skin.name).ends_with("SurfaceSnow"):

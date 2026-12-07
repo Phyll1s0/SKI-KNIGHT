@@ -13,23 +13,6 @@ collision_mask = 2
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("Shape_interaction")
 
-[node name="SealVisual" type="Node2D" parent="."]
-position = Vector2(0, -18)
-
-[node name="IceSlab" type="Polygon2D" parent="SealVisual"]
-polygon = PackedVector2Array(-34, 34, -28, -42, -6, -60, 28, -44, 34, 34)
-color = Color(0.40, 0.72, 0.92, 0.88)
-
-[node name="SealLineA" type="Line2D" parent="SealVisual"]
-points = PackedVector2Array(-20, 20, -6, -18, 8, -4, 22, -34)
-width = 3.0
-default_color = Color(0.88, 0.98, 1.0, 0.92)
-
-[node name="SealLineB" type="Line2D" parent="SealVisual"]
-points = PackedVector2Array(-24, -30, -4, -10, 18, 18)
-width = 2.0
-default_color = Color(0.72, 0.90, 1.0, 0.88)
-
 [node name="PromptLabel" type="Label" parent="."]
 position = Vector2(-90, -100)
 size = Vector2(180, 28)

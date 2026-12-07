@@ -13,10 +13,12 @@ const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHe
 @export var locked_other_side_text: String = "捷径需要从另一侧打开"
 
 var _player_nearby: CharacterBody2D = null
-var _beacon_time: float = 0.0
 var _travel_cooldown: float = 0.0
 
-@onready var seal_visual: Node2D = $SealVisual
+const Passage := preload("res://scripts/systems/TrailProp.gd")
+const Structures := preload("res://scripts/systems/AlpineStructures.gd")
+var mouth: Passage
+var seal_visual: Sprite2D
 
 func _ready() -> void:
 	add_to_group("room_shortcut")
@@ -26,14 +28,20 @@ func _ready() -> void:
 	body_exited.connect(_on_body_exited)
 	KeybindManager.prompt_changed.connect(_refresh_prompt)
 	_INTERACTION_VISUALS.expand_collision_shape(self, 120.0, Vector2(170, 130))
-	_INTERACTION_VISUALS.ensure_beacon(self, "ShortcutBeacon", Color(0.76, 0.66, 1.0, 0.88), 30.0, -64.0, 18)
+	mouth = Passage.new()
+	mouth.name = "MaintenanceTunnel"
+	mouth.kind = Passage.Kind.ENTRANCE
+	mouth.compact = true
+	mouth.timbered = true
+	mouth.z_index = -3
+	add_child(mouth)
+	seal_visual = Structures.place(mouth, "Seal", Structures.SERAC, Vector2.ZERO, Vector2(160, 136))
+	GameManager.story_flag_changed.connect(_on_flag_changed)
 	_apply_visual_state()
 	_refresh_prompt()
 
 func _process(delta: float) -> void:
 	_travel_cooldown = maxf(_travel_cooldown - delta, 0.0)
-	_beacon_time += delta
-	_INTERACTION_VISUALS.animate_beacon(self, "ShortcutBeacon", _beacon_time)
 
 func can_focus() -> bool:
 	return _player_nearby != null and _travel_cooldown <= 0.0
@@ -75,8 +83,6 @@ func unlock_shortcut(persist_progress: bool = true, show_notification: bool = tr
 	if _is_unlocked() or shortcut_flag.strip_edges().is_empty():
 		return false
 	GameManager.set_story_flag(shortcut_flag, true)
-	_apply_visual_state()
-	_refresh_prompt()
 	if show_notification:
 		NotificationManager.show_item_acquired(display_name, unlock_description)
 	if persist_progress:
@@ -86,11 +92,13 @@ func unlock_shortcut(persist_progress: bool = true, show_notification: bool = tr
 func _is_unlocked() -> bool:
 	return not shortcut_flag.strip_edges().is_empty() and GameManager.has_story_flag(shortcut_flag)
 
+func _on_flag_changed(flag: String, _value: bool) -> void:
+	if flag == shortcut_flag:
+		_apply_visual_state()
+		_refresh_prompt()
+
 func _apply_visual_state() -> void:
-	var unlocked := _is_unlocked()
-	if seal_visual != null:
-		seal_visual.modulate = Color(0.54, 0.68, 0.78, 0.58) if unlocked else Color.WHITE
-		seal_visual.rotation_degrees = -8.0 if unlocked else 0.0
+	seal_visual.visible = not _is_unlocked()
 
 func _refresh_prompt() -> void:
 	if prompt_label == null:

@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Structures := preload("res://scripts/systems/AlpineStructures.gd")
+
 const _HIGHLIGHT_SUFFIX := "EdgeHighlight"
 const _PANEL_FEATHER := preload("res://scripts/effects/TerrainPanelFeather.gdshader")
 const _SNOW_STRATA := preload("res://scripts/effects/SnowStrata.gdshader")
@@ -216,7 +218,7 @@ static func add_missing_collision_visuals(root: Node, palette: Dictionary = {}) 
 		return
 	for node in root.find_children("*", "StaticBody2D", true, false):
 		var body := node as StaticBody2D
-		if body == null or _has_polygon_visual(body):
+		if body == null or _has_polygon_visual(body) or body.get_node_or_null("Visual") is Sprite2D:
 			continue
 		# The ability gate already paints a physical fence; its blocker is not a slope.
 		if body.name == &"Blocker" and body.get_parent().is_in_group("ability_gate"):
@@ -469,23 +471,6 @@ static func add_mountain_layer(parent: Node, layer_name: String, map_width: floa
 	ridge.end_cap_mode = Line2D.LINE_CAP_ROUND
 	parent.add_child(ridge)
 
-static func add_peak_snow_cap(parent: Node, cap_name: String, peak: Vector2, half_width: float, depth: float, color: Color, z_index: int = -8) -> void:
-	if parent == null or parent.has_node(cap_name):
-		return
-	var cap := Polygon2D.new()
-	cap.name = cap_name
-	cap.position = peak
-	cap.polygon = PackedVector2Array([
-		Vector2(0.0, 0.0),
-		Vector2(-half_width, depth),
-		Vector2(-half_width * 0.24, depth * 0.72),
-		Vector2(half_width * 0.18, depth * 0.92),
-		Vector2(half_width, depth),
-	])
-	cap.color = color
-	cap.z_index = z_index
-	parent.add_child(cap)
-
 static func add_snow_drift(parent: Node, drift_name: String, position: Vector2, width: float, height: float, color: Color, z_index: int = -2) -> void:
 	if parent == null or parent.has_node(drift_name):
 		return
@@ -525,54 +510,15 @@ static func add_snow_drift(parent: Node, drift_name: String, position: Vector2, 
 static func add_ice_spire(parent: Node, spire_name: String, position: Vector2, width: float, height: float, color: Color, z_index: int = -4) -> void:
 	if parent == null or parent.has_node(spire_name):
 		return
-	var half_width := width * 0.5
-	var spire := Polygon2D.new()
-	spire.name = spire_name
-	spire.position = position
-	spire.polygon = PackedVector2Array([
-		Vector2(-half_width, 0.0),
-		Vector2(-half_width * 0.45, -height * 0.72),
-		Vector2(0.0, -height),
-		Vector2(half_width * 0.52, -height * 0.66),
-		Vector2(half_width, 0.0),
-	])
-	spire.color = color
-	spire.z_index = z_index
-	parent.add_child(spire)
-
-	var shine := Line2D.new()
-	shine.name = "%sShine" % spire_name
-	shine.position = position
-	shine.points = PackedVector2Array([
-		Vector2(-half_width * 0.12, -height * 0.88),
-		Vector2(half_width * 0.12, -height * 0.18),
-	])
-	shine.width = 1.6
-	shine.default_color = Color(0.88, 0.98, 1.0, 0.48)
-	shine.z_index = z_index + 1
-	parent.add_child(shine)
+	Structures.place(parent, spire_name, Structures.SERAC, position, Vector2(width * 1.35, height),
+			color.lerp(Color(1, 1, 1, color.a), 0.5), z_index)
 
 static func add_crystal_cluster(parent: Node, cluster_name: String, position: Vector2, scale_factor: float = 1.0, color: Color = Color(0.58, 0.86, 1.0, 0.42), z_index: int = -3) -> void:
 	if parent == null or parent.has_node(cluster_name):
 		return
-	var cluster := Node2D.new()
-	cluster.name = cluster_name
-	cluster.position = position
-	cluster.z_index = z_index
-	parent.add_child(cluster)
-	for index in range(5):
-		var x_offset := float(index - 2) * 16.0 * scale_factor
-		var height := (54.0 + float((index * 19) % 34)) * scale_factor
-		var width := (16.0 + float((index * 7) % 12)) * scale_factor
-		add_ice_spire(
-			cluster,
-			"Shard%d" % index,
-			Vector2(x_offset, 0.0),
-			width,
-			height,
-			color,
-			z_index
-		)
+	var cluster := Structures.place(parent, cluster_name, Structures.SERAC, position,
+			Vector2(88, 80) * scale_factor, color, z_index)
+	cluster.flip_h = true
 
 static func add_wind_streaks(parent: Node, layer_name: String, map_width: float, top_y: float, bottom_y: float, count: int, slant: Vector2, color: Color, z_index: int = -1) -> void:
 	if parent == null or parent.has_node(layer_name):
@@ -601,69 +547,14 @@ static func add_wind_streaks(parent: Node, layer_name: String, map_width: float,
 static func add_route_arch(parent: Node, arch_name: String, position: Vector2, width: float, height: float, color: Color, z_index: int = -2) -> void:
 	if parent == null or parent.has_node(arch_name):
 		return
-	var arch := Node2D.new()
-	arch.name = arch_name
-	arch.position = position
-	arch.z_index = z_index
-	parent.add_child(arch)
-
-	var left := Polygon2D.new()
-	left.name = "LeftPillar"
-	left.polygon = PackedVector2Array([
-		Vector2(-width * 0.48, 0.0),
-		Vector2(-width * 0.34, 0.0),
-		Vector2(-width * 0.30, -height * 0.82),
-		Vector2(-width * 0.44, -height * 0.76),
-	])
-	left.color = color
-	arch.add_child(left)
-
-	var right := Polygon2D.new()
-	right.name = "RightPillar"
-	right.polygon = PackedVector2Array([
-		Vector2(width * 0.34, 0.0),
-		Vector2(width * 0.48, 0.0),
-		Vector2(width * 0.44, -height * 0.76),
-		Vector2(width * 0.30, -height * 0.82),
-	])
-	right.color = color
-	arch.add_child(right)
-
-	var ridge := Line2D.new()
-	ridge.name = "BrokenArch"
-	ridge.width = 4.0
-	ridge.default_color = Color(color.r + 0.18, color.g + 0.18, color.b + 0.18, min(color.a + 0.1, 1.0))
-	ridge.points = PackedVector2Array([
-		Vector2(-width * 0.42, -height * 0.76),
-		Vector2(-width * 0.16, -height * 0.94),
-		Vector2(width * 0.10, -height * 0.90),
-		Vector2(width * 0.38, -height * 0.72),
-	])
-	ridge.joint_mode = Line2D.LINE_JOINT_ROUND
-	arch.add_child(ridge)
+	Structures.place(parent, arch_name, Structures.ARCH, position + Vector2.DOWN * 6,
+			Vector2(width, height), color.lerp(Color(1, 1, 1, color.a), 0.64), z_index)
 
 static func add_small_cairn(parent: Node, cairn_name: String, position: Vector2, color: Color = Color(0.55, 0.65, 0.76, 0.92), z_index: int = 1) -> void:
 	if parent == null or parent.has_node(cairn_name):
 		return
-	var cairn := Node2D.new()
-	cairn.name = cairn_name
-	cairn.position = position
-	cairn.z_index = z_index
-	parent.add_child(cairn)
-	for index in range(4):
-		var rock := Polygon2D.new()
-		rock.name = "Rock%d" % index
-		var half_w := 18.0 - float(index) * 3.0
-		var h := 10.0 + float(index) * 2.0
-		rock.position = Vector2(float(index % 2) * 4.0 - 2.0, -float(index) * 10.0)
-		rock.polygon = PackedVector2Array([
-			Vector2(-half_w, 0.0),
-			Vector2(-half_w * 0.7, -h),
-			Vector2(half_w * 0.6, -h * 0.85),
-			Vector2(half_w, 0.0),
-		])
-		rock.color = color.darkened(float(index) * 0.05)
-		cairn.add_child(rock)
+	Structures.place(parent, cairn_name, Structures.CAIRN, position + Vector2.DOWN * 29,
+			Vector2(48, 44), color.lerp(Color(1, 1, 1, color.a), 0.55), z_index)
 
 static func _shape_to_polygon(shape: Shape2D) -> PackedVector2Array:
 	if shape is RectangleShape2D:

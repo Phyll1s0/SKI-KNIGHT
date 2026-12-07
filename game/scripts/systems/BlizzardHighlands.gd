@@ -236,13 +236,15 @@ func _add_highland_route_landmarks() -> void:
 	if has_node("GeneratedHighlandRouteLandmarks"):
 		return
 	var landmarks := Node2D.new()
+	var structures := preload("res://scripts/systems/AlpineStructures.gd")
+	structures.place($BuriedWatchtower, "Trestle", structures.TRESTLE,
+			Vector2(0, 48), Vector2(142, 230), Color("#bac8d5"))
 	landmarks.name = "GeneratedHighlandRouteLandmarks"
 	landmarks.z_index = -2
 	add_child(landmarks)
 
 	for arch in [
 		["WindGateLowerArch", Vector2(590, 860), 164.0, 146.0],
-		["StormCorridorArch", Vector2(2870, 1014), 190.0, 168.0],
 		["BossApproachArch", Vector2(3560, 250), 150.0, 126.0],
 	]:
 		_MAP_VISUAL_HELPER.add_route_arch(
@@ -335,22 +337,6 @@ func _add_route_guides() -> void:
 		Color(0.54, 0.88, 1.0, 0.38),
 		2.4
 	)
-	for marker in [
-		["SafeEntry", Vector2(300, 832)],
-		["Workshop", Vector2(460, 808)],
-		["MidShelter", Vector2(1720, 812)],
-		["StormExit", Vector2(3200, 812)],
-		["BossRoute", Vector2(3460, 220)],
-		["IceCaveExit", Vector2(3740, 220)],
-	]:
-		var marker_pos: Vector2 = marker[1]
-		_MAP_VISUAL_HELPER.add_waypoint_diamond(
-			guides,
-			String(marker[0]),
-			marker_pos,
-			Color(0.90, 0.98, 1.0, 0.78),
-			8.5
-		)
 
 func _ensure_boss2_arena_layout() -> void:
 	if has_node(_BOSS2_ARENA_LAYOUT_NAME):
@@ -707,7 +693,6 @@ func _add_wind_shelter_visuals() -> void:
 	add_child(shelters)
 	for shelter in [
 		["RidgeShelterArch", Vector2(1760, 880), 238.0, 132.0],
-		["CorridorShelterArch", Vector2(3040, 880), 252.0, 140.0],
 		["AntechamberShelterArch", Vector2(3060, 240), 250.0, 126.0],
 	]:
 		_MAP_VISUAL_HELPER.add_route_arch(
@@ -717,5 +702,5 @@ func _add_wind_shelter_visuals() -> void:
 			float(shelter[2]),
 			float(shelter[3]),
 			Color(0.28, 0.43, 0.56, 0.78),
-			1
+			-3
 		)

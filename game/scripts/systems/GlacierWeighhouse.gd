@@ -1,5 +1,6 @@
 extends Node2D
 
+const Structures := preload("res://scripts/systems/AlpineStructures.gd")
 const DECK := preload("res://scripts/systems/SnowCrossing.gd")
 const SCALE_CASE := preload("res://assets/sprites/glacier_freight_scale.svg")
 const FLAG := "glacier_weighbridge_lowered"
@@ -38,19 +39,16 @@ func _seat_bridge() -> void:
 
 func _draw() -> void:
 	# Buttresses land on the moraine; the snow road stays visibly open between them.
-	for pier in [[492,725,880],[874,665,837],[1140,609,878],[1270,582,880],[1630,582,796]]:
-		var top := Vector2(pier[0],pier[1])+Vector2.DOWN*12
-		var foot := Vector2(pier[0],pier[2])
-		draw_colored_polygon(PackedVector2Array([top-Vector2(8,0),top+Vector2(8,0),foot+Vector2(16,0),foot-Vector2(13,0)]),Color("#737f84"))
-		var flume = $WestFlume if top.x<=WEST.x else $EastFlume
-		var brace_x := top.x-52 if top.x==WEST.x else top.x+52
-		var join := Vector2(brace_x,flume.position.y+flume.surface_y(brace_x-flume.position.x)+10.0)
-		draw_line(top+Vector2.DOWN*47,join,BEAM,6,true)
-		draw_line(foot-Vector2(20,3),foot+Vector2(21,-3),FROST,5,true)
-	# The loft is bolted to the same trestle as the pan, not a floating jump block.
-	for pair in [[Vector2(1490,376),Vector2(1528,715)],[Vector2(1600,377),Vector2(1560,716)]]:
-		draw_line(pair[0],pair[1],Color("#667376"),8,true)
-	draw_polyline(PackedVector2Array([Vector2(1496,426),Vector2(1588,483),Vector2(1509,542),Vector2(1573,608)]),Color("#647174"),4,true)
+	for pier in [[492,880],[874,837],[1140,878],[1270,880],[1630,796],[1545,716]]:
+		var x := float(pier[0])
+		var y := float(pier[1])
+		var top := 375.0
+		if x != 1545:
+			var flume = $WestFlume if x <= WEST.x else $EastFlume
+			top = flume.position.y + flume.surface_y(x - flume.position.x) + 7.0
+		var width := 132.0 if x == 1545 else 73.0
+		draw_texture_rect_region(Structures.SHEET, Rect2(x - width * 0.5, top, width, y - top + 5),
+				Structures.TRESTLE, Color("#a9b6c1"))
 	draw_colored_polygon(PackedVector2Array([Vector2(1475,351),Vector2(1511,332),Vector2(1578,334),Vector2(1579,369),Vector2(1475,369)]),Color("#50686a"))
 	for x in [1521,1543,1566]:
 		draw_rect(Rect2(x,341,13,16),Color("#c2a077"))

@@ -137,24 +137,6 @@ position = Vector2(100, 820)
 position = Vector2(920, 820)
 z_index = -2
 
-[node name="TowerBody" type="Polygon2D" parent="BuriedWatchtower"]
-polygon = PackedVector2Array(-42, -156, 46, -164, 56, 8, -52, 8)
-color = Color(0.36, 0.31, 0.27, 0.82)
-
-[node name="TowerSnowCap" type="Polygon2D" parent="BuriedWatchtower"]
-polygon = PackedVector2Array(-62, -178, 62, -188, 84, -154, -48, -142)
-color = Color(0.86, 0.94, 1.0, 0.95)
-
-[node name="SignalFlagPole" type="Line2D" parent="BuriedWatchtower"]
-width = 3.0
-default_color = Color(0.18, 0.17, 0.16, 0.9)
-points = PackedVector2Array(36, -166, 36, -238)
-
-[node name="SignalFlag" type="Polygon2D" parent="BuriedWatchtower"]
-position = Vector2(62, -224)
-polygon = PackedVector2Array(-26, -10, 34, -4, 18, 18, -26, 10)
-color = Color(0.12, 0.44, 0.68, 0.82)
-
 [node name="StorySteleWindGate" parent="." instance=ExtResource("16")]
 position = Vector2(960, 842)
 entry_id = "mentor_highland_watch_action"
@@ -464,10 +446,10 @@ cooldown_seconds = 26.0
 position = Vector2(820, 840)
 
 [node name="Turret1" parent="." instance=ExtResource("5")]
-position = Vector2(1380, 838)
+position = Vector2(1280, 589)
 
 [node name="IceCat1" parent="." instance=ExtResource("15")]
-position = Vector2(1120, 840)
+position = Vector2(1440, 578)
 
 [node name="Snowman3" parent="." instance=ExtResource("4")]
 position = Vector2(1580, 838)
@@ -491,7 +473,7 @@ position = Vector2(2300, 1018)
 position = Vector2(2550, 1018)
 
 [node name="Turret4" parent="." instance=ExtResource("5")]
-position = Vector2(2900, 838)
+position = Vector2(3140, 569)
 
 [node name="Snowman8" parent="." instance=ExtResource("4")]
 position = Vector2(3380, 838)

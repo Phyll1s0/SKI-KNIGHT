@@ -71,6 +71,11 @@ func _run() -> void:
 	await get_tree().physics_frame
 
 	var ridge = _load_map("BlizzardHighlands")
+	await get_tree().physics_frame
+	for pair in [["Turret1", "CalibrateWatchtowerWindVane"], ["Turret4", "FrontcourtShortcutSeal"]]:
+		var sentry := ridge.get_node(pair[0]) as Node2D
+		var fixture := ridge.get_node(pair[1]) as Node2D
+		_check(sentry.position.y < fixture.position.y - 120.0, "%s leaves the approach unobstructed" % pair[1])
 	_check(not ridge.get_node("HUD/Minimap/Panel").get_global_rect().intersects(ridge._wind_vane.get_global_rect()), "wind status leaves clear space below minimap")
 	var soldier = ridge.get_node("Snowman1")
 	var base_soldier = load("res://scenes/enemies/SnowmanSoldier.tscn").instantiate()

@@ -6,7 +6,7 @@ extends StaticBody2D
 @export var externally_skinned := false
 const WOOD := Color("#675248")
 const STEEL := Color("#425966")
-const POWDER := Color("#e4f1f4")
+const Structures := preload("res://scripts/systems/AlpineStructures.gd")
 
 func _ready() -> void:
 	for i in range(1, profile.size()):
@@ -33,13 +33,18 @@ func _draw() -> void:
 	for i in range(1, profile.size()):
 		var a := profile[i - 1]
 		var b := profile[i]
-		draw_colored_polygon(PackedVector2Array([a, b, b + Vector2.DOWN * 13, a + Vector2.DOWN * 13]), WOOD)
-		draw_line(a + Vector2.DOWN * 12, b + Vector2.DOWN * 12, STEEL, 3, true)
-	for x in range(0, int(end), 18):
-		var y := surface_y(x)
-		draw_line(Vector2(x, y + 3), Vector2(x - 1, y + 10), STEEL, 1.5)
-		draw_line(Vector2(x + 3, y + 3), Vector2(x + 12, surface_y(x + 12) + 3), Color("#b99c7a"), 2, true)
-	draw_polyline(profile, POWDER, 4, true)
+		# Carry the snow edge over every change of grade, including short bends.
+		var count := maxi(1, roundi((b.x - a.x) / 144.0))
+		var region := Structures.PLANK
+		var uv := PackedVector2Array([region.position, Vector2(region.end.x, region.position.y),
+				region.end, Vector2(region.position.x, region.end.y)])
+		for j in uv.size():
+			uv[j] /= Structures.SHEET.get_size()
+		for j in count:
+			var left := a.lerp(b, float(j) / count) - Vector2.DOWN * 1.5
+			var right := a.lerp(b, float(j + 1) / count) - Vector2.DOWN * 1.5
+			draw_colored_polygon(PackedVector2Array([left, right, right + Vector2.DOWN * 17,
+					left + Vector2.DOWN * 17]), Color.WHITE, uv, Structures.SHEET)
 	if rope_rail:
 		var last := Vector2(0, surface_y(0) - 37)
 		var spans := ceili(end / 95.0)
