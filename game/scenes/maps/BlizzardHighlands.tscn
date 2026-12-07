@@ -367,7 +367,7 @@ skill = 0
 label_text = "冰刃投掷解锁！"
 
 [node name="HiddenCacheWatchtower" parent="." instance=ExtResource("19")]
-position = Vector2(930, 386)
+position = Vector2(871, 386)
 cache_id = "hidden_cache_watchtower"
 gold_reward = 65
 cache_title = "哨塔夹层补给"

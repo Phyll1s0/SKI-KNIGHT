@@ -2,7 +2,6 @@
 
 [ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="1"]
 [ext_resource type="Script" path="res://scripts/systems/SnowyPeak.gd" id="2"]
-[ext_resource type="Script" path="res://scripts/systems/SummitSpine.gd" id="spine"]
 [ext_resource type="PackedScene" path="res://scenes/ui/HUD.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/SnowmanSoldier.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/IceTurret.tscn" id="5"]
@@ -114,7 +113,7 @@ shape = SubResource("Sh_wall")
 
 ; ─ 地面 ─────────────────────────────────────────────────────────
 [node name="SummitSpine" type="StaticBody2D" parent="."]
-script = ExtResource("spine")
+texture_repeat = 3
 physics_material_override = SubResource("PM_peak_ice")
 z_index = -3
 [node name="Profile" type="CollisionPolygon2D" parent="SummitSpine"]

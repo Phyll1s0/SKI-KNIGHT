@@ -1,7 +1,5 @@
 extends Node2D
 
-const ART := preload("res://scripts/systems/MapVisualHelper.gd")
-const BACKDROP := "res://assets/generated/backgrounds/blizzard_highlands_painterly_backdrop.png"
 const INK := Color("#344952")
 const TIMBER := Color("#77615a")
 const SNOW := Color("#dcebe7")
@@ -13,15 +11,6 @@ func _ready() -> void:
 	ice.z_index = 7
 	ice.draw.connect(_draw_ice.bind(ice))
 	add_child(ice)
-	var distance := Node2D.new()
-	distance.position.x = 3800
-	add_child(distance)
-	ART.add_painterly_backdrop(distance, BACKDROP, "GlacialCirque", 4300, 540, 1250, Color(0.85, 0.94, 0.98, 0.70), -32)
-	ART.add_mountain_layer(distance, "FarMoraine", 4300, 1220,
-		PackedVector2Array([Vector2(-40,800),Vector2(400,632),Vector2(800,718),Vector2(1270,504),Vector2(1410,545),Vector2(1770,380),Vector2(2080,630),Vector2(2410,552),Vector2(2780,775),Vector2(3540,508),Vector2(4360,755)]),
-		Color("#536a79"), -12, Color(0.80,0.91,0.94,0.28))
-	for sign_data in [[4140,835,"测雪湖  →"],[5430,975,"湖盆  02"],[7710,813,"北岸索道"],[4890,547,"←  溢洪堤"]]:
-		ART.add_world_label(self, "Sign%d" % sign_data[0], Vector2(sign_data[0], sign_data[1]-104), sign_data[2], SNOW, 128, 16, 2)
 
 func _draw() -> void:
 	# The same survey scale recurs on the shore, on the trestle and at the hoist.

@@ -362,11 +362,6 @@ shape = SubResource("Sh_plat_xs")
 polygon = PackedVector2Array(-60.0, -10.0, 60.0, -10.0, 60.0, 10.0, -60.0, 10.0)
 color = Color(0.45, 0.58, 0.80, 1.0)
 
-[node name="BossRoomBackdrop" type="Polygon2D" parent="."]
-position = Vector2(3100, 100)
-polygon = PackedVector2Array(-260.0, -155.0, 260.0, -155.0, 260.0, 120.0, -260.0, 120.0)
-color = Color(0.28, 0.36, 0.50, 0.56)
-
 [node name="FirstLockGateVisual" type="Node2D" parent="."]
 position = Vector2(3100, 130)
 z_index = -1

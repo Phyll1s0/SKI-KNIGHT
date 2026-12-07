@@ -143,14 +143,6 @@ func _add_peak_macro_world() -> void:
 	world.name = "GeneratedPeakWorld"
 	world.z_index = -18
 	add_child(world)
-	_MAP_VISUAL_HELPER.add_handpainted_panel(
-		world, "SummitDawnWest", _SUMMIT_SURFACE_TEXTURE,
-		Vector2(1700, 760), Vector2(3400, 820), Color(0.84, 0.92, 1.0, 0.16), -13, -0.018
-	)
-	_MAP_VISUAL_HELPER.add_handpainted_panel(
-		world, "SummitDawnEast", _SUMMIT_SURFACE_TEXTURE,
-		Vector2(5800, 760), Vector2(4500, 840), Color(0.94, 0.88, 0.72, 0.12), -13, 0.016
-	)
 	_MAP_VISUAL_HELPER.add_region_foreground_set(
 		world,
 		"SummitCrownForegroundSet",
@@ -165,56 +157,6 @@ func _add_peak_macro_world() -> void:
 		Color(1.0, 0.86, 0.52, 0.42)
 	)
 
-	_MAP_VISUAL_HELPER.add_mountain_layer(
-		world,
-		"FinalMassifBack",
-		_MAP_WIDTH,
-		1180.0,
-		PackedVector2Array([
-			Vector2(-420, 940),
-			Vector2(260, 760),
-			Vector2(760, 820),
-			Vector2(1320, 520),
-			Vector2(1840, 760),
-			Vector2(2440, 420),
-			Vector2(3060, 640),
-			Vector2(3300, 80),
-			Vector2(3740, 520),
-			Vector2(4560, 740),
-			Vector2(5300, 430),
-			Vector2(6100, 720),
-			Vector2(6860, 460),
-			Vector2(8480, 860),
-		]),
-		Color(0.075, 0.115, 0.205, 0.88),
-		-18,
-		Color(0.72, 0.88, 1.0, 0.24)
-	)
-	_MAP_VISUAL_HELPER.add_mountain_layer(
-		world,
-		"KnifeRidgeFront",
-		_MAP_WIDTH,
-		1120.0,
-		PackedVector2Array([
-			Vector2(-360, 980),
-			Vector2(420, 870),
-			Vector2(940, 680),
-			Vector2(1460, 840),
-			Vector2(2120, 620),
-			Vector2(2760, 780),
-			Vector2(3260, 310),
-			Vector2(3860, 660),
-			Vector2(4380, 900),
-			Vector2(5000, 540),
-			Vector2(5880, 850),
-			Vector2(6520, 610),
-			Vector2(7240, 980),
-			Vector2(8400, 800),
-		]),
-		Color(0.13, 0.22, 0.36, 0.92),
-		-15,
-		Color(0.90, 0.98, 1.0, 0.34)
-	)
 
 	for drift in [
 		["BaseSnowShelf", Vector2(520, 902), 960.0, 82.0],

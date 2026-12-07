@@ -27,6 +27,9 @@ const GROVES := [
 static func install(map: Node2D) -> void:
 	var zone := REGIONS.find(map.scene_file_path.get_file().get_basename())
 	if zone < 0: return
+	var vista := preload("res://scripts/systems/MountainVista.gd").new()
+	vista.configure(zone, map.camera_limit_right)
+	map.add_child(vista)
 	# Camera boundary colliders aren't rock faces. Leave their physics intact.
 	for name in ["WallLeft", "WallRight"]:
 		var boundary := map.get_node_or_null(NodePath(name))
@@ -84,13 +87,19 @@ static func install(map: Node2D) -> void:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, buffers)
 		rock.mesh = mesh
 	map.add_child(rock)
-	preload("res://scripts/systems/TrailEdges.gd").install(map, zone)
+	var floor_at := _bed_below.bind(shells)
+	preload("res://scripts/systems/TrailEdges.gd").install(map, zone, floor_at)
+	for prop: Sprite2D in map.find_children("Foreground*", "Sprite2D", true, false):
+		if not String(prop.get_parent().name).ends_with("ForegroundSet"): continue
+		var foot := map.to_local(prop.global_position)
+		var y := _bed_below(foot.x, foot.y - 140, shells)
+		if is_inf(y) or y > foot.y + 300:
+			prop.hide()
+			continue
+		prop.global_position = map.to_global(Vector2(foot.x, y - prop.texture.get_height() * prop.scale.y * 0.42))
 	for spec: Array in GROVES[zone]:
 		var x := float(spec[0])
-		var y := INF
-		for shell in shells:
-			var edges := _crossings(shell, x)
-			if not edges.is_empty(): y = minf(y, _height(edges[0], x))
+		var y := _bed_below(x, -INF, shells)
 		if is_inf(y): continue
 		var tree := Sprite2D.new()
 		tree.texture = TREELINE
@@ -104,6 +113,15 @@ static func install(map: Node2D) -> void:
 		tree.z_index = -7
 		tree.self_modulate = Color("#cbd3d8") if zone != 4 else Color("#789aa8")
 		map.add_child(tree)
+
+static func _bed_below(x: float, top: float, shells: Array[PackedVector2Array]) -> float:
+	var floor_y := INF
+	for shell in shells:
+		var edges := _crossings(shell, x)
+		for i in range(0, edges.size(), 2):
+			var y := _height(edges[i], x)
+			if y >= top: floor_y = minf(y, floor_y)
+	return floor_y
 
 # Union only permanent beds. Bridges, secret rooms and the undersides of shelves
 # must keep daylight; an intersecting snow stripe must never survive inside a solid.

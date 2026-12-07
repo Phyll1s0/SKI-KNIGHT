@@ -15,6 +15,7 @@ var _end: Vector2
 var _dir: float = 1.0      # 1.0 = 向终点，-1.0 = 向起点
 var _wait: float = 0.0
 var _active := true
+var _stations_seated := false
 
 func _ready() -> void:
 	$Col.one_way_collision = pass_from_below
@@ -27,6 +28,9 @@ func _ready() -> void:
 	_build_rig()
 
 func _physics_process(delta: float) -> void:
+	if not _stations_seated:
+		_seat_stations()
+		_stations_seated = true
 	if not _active:
 		return
 	if _wait > 0.0:
@@ -73,8 +77,9 @@ func _build_rig() -> void:
 	var span := _end - _start
 	track.draw.connect(_draw_rope.bind(track, head, head + span))
 	for foot: Vector2 in [Vector2.ZERO, span]:
-		var post := Art.piece(track, Art.POST, Vector2(87, 111))
-		post.position = foot + Vector2(17, -55)
+		var anchor := Marker2D.new()
+		anchor.position = foot
+		track.add_child(anchor)
 	var hanger := Node2D.new()
 	hanger.name = "Hanger"
 	hanger.z_as_relative = false
@@ -87,6 +92,30 @@ func _build_rig() -> void:
 
 	var wheel := Art.piece(hanger, Art.PULLEY, Vector2(37, 33))
 	wheel.position = head + Vector2.DOWN * 5
+
+# Wait for static terrain and one-way decks to enter the physics space.
+func _seat_stations() -> void:
+	const Art := preload("res://scripts/systems/TrailEdges.gd")
+	for anchor: Marker2D in $LiftTrack.get_children():
+		for dx: float in [0, 24, -24, 64, -64, 116, -116]:
+			var at := anchor.global_position + Vector2.RIGHT * dx
+			var ray := PhysicsRayQueryParameters2D.create(at + Vector2.UP * 42, at + Vector2.DOWN * 64, 1, [get_rid()])
+			var hit := get_world_2d().direct_space_state.intersect_ray(ray)
+			if hit.is_empty() or hit.normal.y > -0.5 or hit.collider is AnimatableBody2D: continue
+			var depth: float = hit.position.y - at.y
+			var height := 114.0 + depth
+			var post := Art.piece(anchor, Art.POST, Vector2(87, height))
+			post.position = Vector2(dx + 17, depth + 3 - height * 0.5)
+			if dx != 0:
+				anchor.draw.connect(_draw_arm.bind(anchor, dx))
+			break
+
+func _draw_arm(anchor: Node2D, dx: float) -> void:
+	var hook := Vector2.UP * 96
+	var cap := hook + Vector2.RIGHT * dx
+	anchor.draw_line(hook, cap, Color("#493c38"), 7, true)
+	anchor.draw_line(hook, cap, Color("#b59366"), 2, true)
+	anchor.draw_line(hook, cap + Vector2.DOWN * 35, Color("#564a40"), 4, true)
 
 func _draw_rope(canvas: Node2D, a: Vector2, b: Vector2) -> void:
 	canvas.draw_line(a, b, Color("#263040"), 4.5, true)

@@ -2,7 +2,6 @@ extends "res://scripts/systems/BaseMap.gd"
 # The valley is sheltered; the exposed traverse trades warmth for speed.
 
 const _MAP_VISUAL_HELPER := preload("res://scripts/systems/MapVisualHelper.gd")
-const _HIGHLANDS_PAINTERLY_BACKDROP := "res://assets/generated/backgrounds/blizzard_highlands_painterly_backdrop.png"
 const _BLIZZARD_SURFACE_TEXTURE := "res://assets/generated/terrain/blizzard_hardpack_surface.png"
 const _BLIZZARD_FOREGROUND_TEXTURE := "res://assets/generated/foregrounds/blizzard_flag_foreground.png"
 const _BOSS2_DEFEATED_FLAG := "boss2_defeated"
@@ -175,14 +174,6 @@ func _add_highland_mountain_world() -> void:
 	world.name = "GeneratedHighlandWorld"
 	world.z_index = -16
 	add_child(world)
-	_MAP_VISUAL_HELPER.add_handpainted_panel(
-		world, "HardpackWest", _BLIZZARD_SURFACE_TEXTURE,
-		Vector2(960, 800), Vector2(1950, 760), Color(0.70, 0.80, 0.94, 0.14), -12, -0.028
-	)
-	_MAP_VISUAL_HELPER.add_handpainted_panel(
-		world, "HardpackEast", _BLIZZARD_SURFACE_TEXTURE,
-		Vector2(2920, 770), Vector2(2050, 720), Color(0.66, 0.78, 0.92, 0.13), -12, 0.024
-	)
 	_MAP_VISUAL_HELPER.add_region_foreground_set(
 		world,
 		"BlizzardFlagForegroundSet",
@@ -197,17 +188,6 @@ func _add_highland_mountain_world() -> void:
 		Color(0.86, 0.96, 1.0, 0.38)
 	)
 
-	_MAP_VISUAL_HELPER.add_painterly_backdrop(
-		world,
-		_HIGHLANDS_PAINTERLY_BACKDROP,
-		"GeneratedHighlandPainterlyBackdrop",
-		3800.0,
-		410.0,
-		1450.0,
-		Color(0.85, 0.93, 1.0, 0.82),
-		-36
-	)
-	world.draw.connect(_draw_storm_scree.bind(world))
 
 	_MAP_VISUAL_HELPER.add_snow_drift(world, "EntryCornice", Vector2(320, 890), 720.0, 82.0, Color(0.88, 0.97, 1.0, 0.25), -4)
 	_MAP_VISUAL_HELPER.add_snow_drift(world, "RidgeCornice", Vector2(1460, 890), 980.0, 76.0, Color(0.88, 0.97, 1.0, 0.22), -4)
@@ -283,17 +263,6 @@ func _add_highland_route_landmarks() -> void:
 			Color(0.62, 0.72, 0.82, 0.90),
 			1
 		)
-
-func _draw_storm_scree(world: Node2D) -> void:
-	const Section := preload("res://scripts/systems/RidgeContour.gd")
-	Section.draw_scree(world,PackedVector2Array([Vector2(822,935),Vector2(1014,741),Vector2(1100,694),Vector2(1260,480),
-		Vector2(1360,432),Vector2(1420,372),Vector2(1545,321),Vector2(1626,343),
-		Vector2(1695,386),Vector2(1775,404),Vector2(1834,438),Vector2(1908,469),
-		Vector2(1968,466),Vector2(2044,425),Vector2(2108,413),Vector2(2164,405),
-		Vector2(2290,426),Vector2(2360,445),Vector2(2490,432),Vector2(2560,395),
-		Vector2(2610,381),Vector2(2660,335),Vector2(2780,315),Vector2(2860,328),
-		Vector2(2980,418),Vector2(3102,558),Vector2(3170,688),Vector2(3310,803),Vector2(3480,952)]),1100,Color("#8499b6"))
-
 
 func _ensure_boss2_arena_layout() -> void:
 	if has_node(_BOSS2_ARENA_LAYOUT_NAME):

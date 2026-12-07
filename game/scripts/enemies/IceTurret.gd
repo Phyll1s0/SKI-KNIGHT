@@ -2,12 +2,12 @@ extends StaticBody2D
 
 const _HIT_EFFECT := preload("res://scenes/effects/HitEffect.tscn")
 const _STAGE_SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
-const _GENERATED_SHEET_PATH := "res://assets/generated/animation/pass_mortar.png"
+const _GENERATED_SHEET_PATH := "res://assets/generated/animation/guardian_spurs.webp"
 const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
 
 # 冰球炮台：固定位置，朝玩家方向定时发射冰球弹丸
-# 帧定义：1=idle  2=charge（充能）  3=fire（开火）  5=dead（破损）
+# Atlas row 0: resting, tracking, locked. Row 1 belongs to the scenery.
 
 @export var max_hp: int = 55
 @export var attack_damage: int = 12
@@ -23,8 +23,9 @@ const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeli
 
 const FRAME_IDLE := 0
 const FRAME_CHARGE := 2
-const FRAME_FIRE := 3
-const FRAME_DEAD := 3
+const FRAME_FIRE := 2
+const FRAME_DEAD := 0
+const SOLE := 466.0
 const _TERRAIN_MASK := 1
 
 const CHARGE_DURATION := 0.65
@@ -76,10 +77,11 @@ func _apply_generated_sprite_sheet() -> void:
 	if texture == null:
 		return
 	sprite.texture = texture
-	sprite.hframes = 4
-	sprite.vframes = 1
-	sprite.scale = Vector2.ONE * 0.50
-	_ANIMATION_TIMELINE.align_soles(sprite, $CollisionShape2D, 140.0)
+	sprite.hframes = 3
+	sprite.vframes = 2
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	sprite.scale = Vector2.ONE * 0.119
+	_ANIMATION_TIMELINE.align_soles(sprite, $CollisionShape2D, SOLE)
 
 func _process(delta: float) -> void:
 	if _is_dead:
@@ -154,8 +156,8 @@ func _update_attack_visual(delta: float = 0.0) -> void:
 			load = 0.14*kick
 			lean = (-0.14 if not sprite.flip_h else 0.14)*kick
 		State.RECOVERY:
-			_ANIMATION_TIMELINE.apply(sprite,[3,1,0,0],RECOVERY_DURATION-_state_timer,RECOVERY_DURATION)
-	_ANIMATION_TIMELINE.plant_pose(sprite,body_collision,140,_base_sprite_scale,lean,load,delta)
+			_ANIMATION_TIMELINE.apply(sprite,[2,1,0,0],RECOVERY_DURATION-_state_timer,RECOVERY_DURATION)
+	_ANIMATION_TIMELINE.plant_pose(sprite,body_collision,SOLE,_base_sprite_scale,lean,load,delta)
 
 func _start_charge() -> void:
 	if not _has_clear_shot():
@@ -166,7 +168,7 @@ func _start_charge() -> void:
 	_aim_at_player()
 	_update_aim_line(_get_aim_direction(), Color(0.48, 0.86, 1.0, 0.66))
 	if sprite:
-		sprite.frame = FRAME_CHARGE
+		sprite.frame = 1
 		sprite.modulate = Color.WHITE
 		sprite.scale = _base_sprite_scale
 

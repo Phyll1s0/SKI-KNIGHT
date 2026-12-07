@@ -43,7 +43,11 @@ static func draw_wall(canvas: Node2D, roof: PackedVector2Array, bed: PackedVecto
 	for p in shape:
 		var xy := ((p-local_frame.position)/local_frame.size).clamp(Vector2.ZERO,Vector2.ONE)
 		uv.append(origin+xy*extent)
-	canvas.draw_colored_polygon(shape, tint, uv, PLATES)
+	var light := PackedColorArray()
+	for p in shape:
+		var below := p.y - height_at(roof, p.x)
+		light.append(Color(tint, 1.0 - smoothstep(45.0, 230.0, below)))
+	canvas.draw_polygon(shape, light, uv, PLATES)
 
 # Recessed rock has no white lip: it connects the spurs without promising a landing.
 static func draw_scree(canvas: Node2D, skyline: PackedVector2Array, floor_y: float, tint: Color) -> void:

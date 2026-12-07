@@ -1,6 +1,7 @@
 extends RefCounted
 
 const SHEET := preload("res://assets/generated/terrain/track_edges.webp")
+const SPURS := preload("res://assets/generated/animation/guardian_spurs.webp")
 const SLATE := Rect2(28, 144, 726, 118)
 const ICE := Rect2(784, 141, 724, 139)
 const SUNSET := Rect2(25, 387, 732, 125)
@@ -24,7 +25,7 @@ static func piece(parent: Node2D, rect: Rect2, size: Vector2) -> Sprite2D:
 	parent.add_child(art)
 	return art
 
-static func install(map: Node2D, zone: int) -> void:
+static func install(map: Node2D, zone: int, floor_at: Callable) -> void:
 	for body in map.get_children():
 		if not body is StaticBody2D or body is AnimatableBody2D: continue
 		if not SHELVES.any(func(pattern): return String(body.name).match(pattern)): continue
@@ -39,3 +40,37 @@ static func install(map: Node2D, zone: int) -> void:
 		shelf.name = "SnowShelf"
 		shelf.position.y = (depth - size.y) * 0.5 - 0.8
 		shelf.z_index = -1
+		var top := map.to_local(col.to_global(Vector2.UP * size.y * 0.5))
+		# The watchtower landing already sits on a timber trestle.
+		if body.name == &"MidPlatC" and zone == 2: continue
+		var dx := 0.0
+		if body.name == &"ShelfA": dx = -172.0
+		if body.name == &"ShelfB": dx = -135.0
+		var floor_y: float = floor_at.call(top.x + dx, top.y)
+		if is_inf(floor_y) and zone == 3: floor_y = 1100.0
+		if is_inf(floor_y) or floor_y - top.y < depth: continue
+		_add_spur(col, zone, size, floor_y - top.y, dx)
+
+static func _add_spur(col: CollisionShape2D, zone: int, size: Vector2, drop: float, dx: float) -> void:
+	# Recessed behind all routes; the white shelf alone carries the rider.
+	var frame := 1 if zone in [1,4] else (2 if zone == 3 else 0)
+	if zone == 1 and col.get_parent().name in [&"HighStepB", &"HighExitStepB", &"UpperCorridorExt"]:
+		frame = 0
+	var rock := Sprite2D.new()
+	rock.name = "Buttress"
+	rock.texture = SPURS
+	rock.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	rock.region_enabled = true
+	rock.region_filter_clip_enabled = true
+	rock.region_rect = Rect2(frame * 512, 532, 512, 466)
+	var width := clampf(drop * 1.1, minf(180, size.x * 2.0), minf(650, size.x * 3.7))
+	var height := drop + minf(width * 0.38, 105.0)
+	rock.scale = Vector2(width, height) / rock.region_rect.size
+	rock.flip_h = int(col.global_position.x / 100) % 2 == 0
+	rock.position = Vector2(dx + width * (0.064 if rock.flip_h else -0.064), (height - size.y) * 0.5 + 7)
+	rock.z_index = -10
+	rock.self_modulate = Color("#a4b9ce") if frame == 1 else Color("#acbccf")
+	var veil := ShaderMaterial.new()
+	veil.shader = preload("res://scripts/effects/SpurMist.gdshader")
+	rock.material = veil
+	col.add_child(rock)

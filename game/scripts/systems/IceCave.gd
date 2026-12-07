@@ -4,11 +4,7 @@ extends "res://scripts/systems/BaseMap.gd"
 
 const _MAP_VISUAL_HELPER := preload("res://scripts/systems/MapVisualHelper.gd")
 const _ICE_CAT_SCENE := preload("res://scenes/enemies/IceCat.tscn")
-const _ICE_CAVE_PAINTERLY_BACKDROP := "res://assets/generated/backgrounds/ice_cave_painterly_backdrop.png"
-const _CAVE_ENTRY_SURFACE := "res://assets/generated/terrain/cave_entry_frost_surface.png"
-const _CAVE_BLUE_WALL_SURFACE := "res://assets/generated/terrain/cave_blue_wall_surface.png"
 const _CAVE_DARK_SURFACE := "res://assets/generated/terrain/cave_dark_labyrinth_surface.png"
-const _CAVE_CORE_SURFACE := "res://assets/generated/terrain/cave_white_night_core_surface.png"
 const _CAVE_FOREGROUND_TEXTURE := "res://assets/generated/foregrounds/ice_cave_lantern_foreground.png"
 const _MAP_WIDTH := 4600.0
 const VISIBILITY_DARK_COLOR := Color(0.05, 0.08, 0.15, 1.0)  # 背景极暗色调
@@ -159,22 +155,6 @@ func _add_cave_macro_world() -> void:
 	world.name = "GeneratedCaveWorld"
 	world.z_index = -18
 	add_child(world)
-	_MAP_VISUAL_HELPER.add_handpainted_panel(
-		world, "CaveEntrySurface", _CAVE_ENTRY_SURFACE,
-		Vector2(560, 720), Vector2(1100, 860), Color(0.58, 0.74, 0.92, 0.18), -13
-	)
-	_MAP_VISUAL_HELPER.add_handpainted_panel(
-		world, "BlueWallSurface", _CAVE_BLUE_WALL_SURFACE,
-		Vector2(1580, 650), Vector2(1150, 900), Color(0.44, 0.76, 0.98, 0.16), -13
-	)
-	_MAP_VISUAL_HELPER.add_handpainted_panel(
-		world, "DarkLabyrinthSurface", _CAVE_DARK_SURFACE,
-		Vector2(2750, 730), Vector2(1450, 900), Color(0.34, 0.48, 0.72, 0.22), -13
-	)
-	_MAP_VISUAL_HELPER.add_handpainted_panel(
-		world, "WhiteNightCoreSurface", _CAVE_CORE_SURFACE,
-		Vector2(4040, 720), Vector2(1200, 860), Color(0.56, 0.78, 1.0, 0.20), -13
-	)
 	_MAP_VISUAL_HELPER.add_region_foreground_set(
 		world,
 		"CaveLanternForegroundSet",
@@ -190,62 +170,7 @@ func _add_cave_macro_world() -> void:
 		Color(0.44, 0.78, 1.0, 0.42)
 	)
 
-	_MAP_VISUAL_HELPER.add_painterly_backdrop(
-		world,
-		_ICE_CAVE_PAINTERLY_BACKDROP,
-		"GeneratedCavePainterlyBackdrop",
-		_MAP_WIDTH,
-		690.0,
-		1040.0,
-		Color(0.72, 0.90, 1.0, 0.38),
-		-38
-	)
 	_add_cave_ceiling(world)
-	_MAP_VISUAL_HELPER.add_mountain_layer(
-		world,
-		"BuriedMountainShell",
-		_MAP_WIDTH,
-		1500.0,
-		PackedVector2Array([
-			Vector2(-360, 1120),
-			Vector2(160, 980),
-			Vector2(520, 1080),
-			Vector2(920, 780),
-			Vector2(1280, 960),
-			Vector2(1680, 690),
-			Vector2(2120, 980),
-			Vector2(2540, 740),
-			Vector2(2980, 1040),
-			Vector2(3380, 760),
-			Vector2(3860, 940),
-			Vector2(4560, 820),
-		]),
-		Color(0.035, 0.075, 0.14, 0.90),
-		-18,
-		Color(0.42, 0.62, 0.82, 0.20)
-	)
-	_MAP_VISUAL_HELPER.add_mountain_layer(
-		world,
-		"InnerIceTerraces",
-		_MAP_WIDTH,
-		1390.0,
-		PackedVector2Array([
-			Vector2(-260, 940),
-			Vector2(260, 820),
-			Vector2(640, 900),
-			Vector2(1040, 640),
-			Vector2(1420, 760),
-			Vector2(1860, 570),
-			Vector2(2260, 840),
-			Vector2(2700, 620),
-			Vector2(3140, 900),
-			Vector2(3620, 650),
-			Vector2(4460, 780),
-		]),
-		Color(0.10, 0.20, 0.34, 0.84),
-		-15,
-		Color(0.70, 0.90, 1.0, 0.28)
-	)
 
 	_add_cave_ice_ribs(world)
 

@@ -34,7 +34,6 @@ var _training_notice_cooldown: float = 0.0
 var _strike_feedback_cooldown: float = 0.0
 var _strike_target_root: Node2D = null
 
-var _dawn: Sprite2D
 
 func _ready() -> void:
 	$GroundLeft/Visual.polygon = $GroundLeft/Shape.polygon
@@ -63,7 +62,6 @@ func _deliver_last_post() -> void:
 
 func _process(delta: float) -> void:
 	super._process(delta)
-	_frame_dawn()
 	_control_reward_cooldown = maxf(_control_reward_cooldown - delta, 0.0)
 	_strike_reward_cooldown = maxf(_strike_reward_cooldown - delta, 0.0)
 	_training_notice_cooldown = maxf(_training_notice_cooldown - delta, 0.0)
@@ -188,13 +186,6 @@ func _add_entry_valley_landmarks() -> void:
 	world.name = "GeneratedEntryValleyWorld"
 	world.z_index = -12
 	add_child(world)
-	_dawn = Sprite2D.new()
-	_dawn.name = "Dawn"
-	_dawn.centered = false
-	_dawn.texture = preload("res://assets/generated/backgrounds/snow_mountain_parallax_dawn.png")
-	_dawn.modulate = Color(0.96, 0.98, 1.0, 0.87)
-	$Background.add_child(_dawn)
-	_frame_dawn()
 	_MAP_VISUAL_HELPER.add_region_foreground_set(
 		world, "TrainingBellForegroundSet", _TRAINING_FOREGROUND_TEXTURE,
 		[
@@ -204,19 +195,6 @@ func _add_entry_valley_landmarks() -> void:
 		0, Rect2(0, 120, _ENTRY_VALLEY_RIGHT, 820), Color(0.92, 0.98, 1.0, 0.48)
 	)
 	world.draw.connect(_draw_trestles.bind(world))
-
-# A single skyline moves with the camera, including at the room clamps.
-func _frame_dawn() -> void:
-	var cam := get_viewport().get_camera_2d()
-	if cam == null:
-		return
-	var screen := get_viewport_rect().size
-	var tex := _dawn.texture.get_size()
-	var zoom := maxf(screen.x * 1.38 / tex.x, screen.y * 1.04 / tex.y)
-	_dawn.scale = Vector2.ONE * zoom
-	var center := cam.get_screen_center_position()
-	var progress := clampf(center.x / camera_limit_right, 0.0, 1.0)
-	_dawn.position = (screen - tex * zoom) * Vector2(progress, clampf(center.y / 1120, 0, 1))
 
 func _draw_trestles(world: Node2D) -> void:
 	Section.draw_scree(world,PackedVector2Array([Vector2(4000,752),Vector2(4122,675),

@@ -3,7 +3,6 @@ extends RefCounted
 const Structures := preload("res://scripts/systems/AlpineStructures.gd")
 
 const _HIGHLIGHT_SUFFIX := "EdgeHighlight"
-const _PANEL_FEATHER := preload("res://scripts/effects/TerrainPanelFeather.gdshader")
 const _SNOW_STRATA := preload("res://scripts/effects/SnowStrata.gdshader")
 const _BLIZZARD_STREAK_TEXTURE := preload("res://assets/generated/effects/blizzard_streak_effect.png")
 
@@ -37,60 +36,6 @@ static func ensure_canvas_backdrop(root: Node, sky_color: Color, fog_color: Colo
 	lower_fog.texture = fade
 	lower_fog.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	layer.add_child(lower_fog)
-
-static func add_painterly_backdrop(parent: Node, image_path: String, sprite_name: String, map_width: float, center_y: float, target_height: float, tint: Color = Color(1, 1, 1, 0.42), z_index: int = -30) -> void:
-	if parent == null or parent.has_node(sprite_name):
-		return
-	var texture := _load_png_texture(image_path)
-	if texture == null:
-		return
-	var texture_size := texture.get_size()
-	if texture_size.x <= 0.0 or texture_size.y <= 0.0:
-		return
-	var sprite := Sprite2D.new()
-	sprite.name = sprite_name
-	sprite.texture = texture
-	sprite.centered = true
-	sprite.position = Vector2(map_width * 0.5, center_y)
-	sprite.scale = Vector2((map_width + 520.0) / texture_size.x, target_height / texture_size.y)
-	sprite.modulate = tint
-	var blend := ShaderMaterial.new()
-	blend.shader = _PANEL_FEATHER
-	sprite.material = blend
-	sprite.z_index = z_index
-	parent.add_child(sprite)
-
-static func add_handpainted_panel(
-		parent: Node,
-		panel_name: String,
-		image_path: String,
-		position: Vector2,
-		target_size: Vector2,
-		tint: Color = Color(1, 1, 1, 0.55),
-		z_index: int = -8,
-		rotation: float = 0.0
-) -> Sprite2D:
-	if parent == null:
-		return null
-	var existing := parent.get_node_or_null(panel_name) as Sprite2D
-	if existing != null:
-		return existing
-	var texture := _load_png_texture(image_path)
-	if texture == null or texture.get_size().x <= 0.0 or texture.get_size().y <= 0.0:
-		return null
-	var sprite := Sprite2D.new()
-	sprite.name = panel_name
-	sprite.texture = texture
-	sprite.position = position
-	sprite.rotation = rotation
-	var soft_edge := ShaderMaterial.new()
-	soft_edge.shader = _PANEL_FEATHER
-	sprite.material = soft_edge
-	sprite.scale = target_size / texture.get_size()
-	sprite.modulate = tint
-	sprite.z_index = z_index
-	parent.add_child(sprite)
-	return sprite
 
 static func add_region_foreground_set(
 		parent: Node,
@@ -221,7 +166,8 @@ static func add_missing_collision_visuals(root: Node, palette: Dictionary = {}) 
 		return
 	for node in root.find_children("*", "StaticBody2D", true, false):
 		var body := node as StaticBody2D
-		if body == null or _has_polygon_visual(body) or body.get_node_or_null("Visual") is Sprite2D:
+		# Static enemies have their own artwork, not a walkable snow cap.
+		if body == null or body.is_in_group("enemy") or _has_polygon_visual(body) or body.get_node_or_null("Visual") is Sprite2D:
 			continue
 		# The ability gate already paints a physical fence; its blocker is not a slope.
 		if body.name == &"Blocker" and body.get_parent().is_in_group("ability_gate"):
@@ -445,35 +391,6 @@ static func add_world_label(
 	parent.add_child(label)
 	return label
 
-static func add_mountain_layer(parent: Node, layer_name: String, map_width: float, base_y: float, ridge_points: PackedVector2Array, color: Color, z_index: int = -10, highlight_color: Color = Color(0.86, 0.96, 1.0, 0.34)) -> void:
-	if parent == null or ridge_points.size() < 2 or parent.has_node(layer_name):
-		return
-	var polygon_points := PackedVector2Array()
-	polygon_points.append(Vector2(-420.0, base_y))
-	for point in ridge_points:
-		polygon_points.append(point)
-	polygon_points.append(Vector2(map_width + 420.0, base_y))
-	polygon_points.append(Vector2(map_width + 420.0, base_y + 520.0))
-	polygon_points.append(Vector2(-420.0, base_y + 520.0))
-
-	var mountain := Polygon2D.new()
-	mountain.name = layer_name
-	mountain.polygon = polygon_points
-	mountain.color = Color(color.r, color.g, color.b, color.a * 0.62)
-	mountain.z_index = z_index
-	parent.add_child(mountain)
-
-	var ridge := Line2D.new()
-	ridge.name = "%sRidgeLight" % layer_name
-	ridge.points = ridge_points
-	ridge.width = 2.2
-	ridge.default_color = Color(highlight_color.r, highlight_color.g, highlight_color.b, highlight_color.a * 0.38)
-	ridge.z_index = z_index + 1
-	ridge.joint_mode = Line2D.LINE_JOINT_ROUND
-	ridge.begin_cap_mode = Line2D.LINE_CAP_ROUND
-	ridge.end_cap_mode = Line2D.LINE_CAP_ROUND
-	parent.add_child(ridge)
-
 static func add_snow_drift(parent: Node, drift_name: String, position: Vector2, width: float, height: float, color: Color, z_index: int = -2) -> void:
 	if parent == null or parent.has_node(drift_name):
 		return
@@ -570,9 +487,7 @@ static func _is_collision_terrain_polygon(polygon: Polygon2D) -> bool:
 	if polygon_name.ends_with(_HIGHLIGHT_SUFFIX) or polygon_name.contains("Route") or polygon_name.contains("Marker"):
 		return false
 	var parent := polygon.get_parent()
-	if parent is StaticBody2D:
-		return true
-	return false
+	return parent is StaticBody2D and not parent.is_in_group("enemy")
 
 static func _should_add_surface_snow(parent_name: String) -> bool:
 	var name := String(parent_name)

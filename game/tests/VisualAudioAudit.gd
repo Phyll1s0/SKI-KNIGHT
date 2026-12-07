@@ -24,27 +24,27 @@ const MAP_SCENES: Array[Dictionary] = [
 	{
 		"path": "res://scenes/maps/TestMap.tscn",
 		"particle": "GeneratedEntryValleyWorld/TrainingBellForegroundSet/RegionParticles",
-		"panel": "Background/Dawn",
+
 	},
 	{
 		"path": "res://scenes/maps/GlacierMaze.tscn",
 		"particle": "GeneratedGlacierWorld/GlacierCrystalForegroundSet/RegionParticles",
-		"panel": "GeneratedGlacierWorld/GlacierSurfaceWest",
+
 	},
 	{
 		"path": "res://scenes/maps/BlizzardHighlands.tscn",
 		"particle": "GeneratedHighlandWorld/BlizzardFlagForegroundSet/RegionParticles",
-		"panel": "GeneratedHighlandWorld/HardpackWest",
+
 	},
 	{
 		"path": "res://scenes/maps/IceCave.tscn",
 		"particle": "GeneratedCaveWorld/CaveLanternForegroundSet/RegionParticles",
-		"panel": "GeneratedCaveWorld/WhiteNightCoreSurface",
+
 	},
 	{
 		"path": "res://scenes/maps/SnowyPeak.tscn",
 		"particle": "GeneratedPeakWorld/SummitCrownForegroundSet/RegionParticles",
-		"panel": "GeneratedPeakWorld/SummitDawnWest",
+
 	},
 ]
 const AUDIO_NODES: Array[String] = [
@@ -183,11 +183,11 @@ func _test_boss_timelines() -> void:
 
 
 func _test_common_pose_registration() -> void:
-	for entry in [["SnowmanSoldier",4],["IceTurret",4],["IceCat",5]]:
+	for entry in [["SnowmanSoldier",4,256],["IceTurret",3,512],["IceCat",5,256]]:
 		var enemy: Node = load("res://scenes/enemies/%s.tscn" % entry[0]).instantiate()
 		add_child(enemy)
 		var sprite: Sprite2D = enemy.get_node("Sprite2D")
-		_expect(sprite.hframes == entry[1] and sprite.texture.get_width() == 256 * sprite.hframes, "%s plays only complete poses" % entry[0])
+		_expect(sprite.hframes == entry[1] and sprite.texture.get_width() == entry[2] * sprite.hframes, "%s plays only complete poses" % entry[0])
 		for frame in [0, 1, 2]:
 			_check_painted_floor(enemy, frame)
 		enemy.free()
@@ -271,7 +271,7 @@ func _test_map_visual_runtime() -> void:
 		map.process_mode = Node.PROCESS_MODE_DISABLED
 		add_child(map)
 		var particle := map.get_node_or_null(String(definition.get("particle", ""))) as CPUParticles2D
-		var panel := map.get_node_or_null(String(definition.get("panel", ""))) as Sprite2D
+		var panel := map.get_node_or_null("MountainVista/Horizon") as Sprite2D
 		var section := map.get_node_or_null("ExposedMountainside") as MeshInstance2D
 		_expect(section != null and section.mesh != null and section.mesh.get_surface_count() == 1,
 				"%s has a continuous painted snow-and-bedrock face" % path.get_file())
@@ -285,7 +285,13 @@ func _test_map_visual_runtime() -> void:
 			_expect(is_equal_approx(width, col.shape.size.x) and absf(top + col.shape.size.y * 0.5) <= 1,
 					"%s painted rim matches its collision span and height" % col.get_parent().name)
 		_expect(particle != null and particle.texture != null and particle.amount >= 20, "%s creates its distinct particle field" % path.get_file())
-		_expect(panel != null and panel.texture != null and panel.modulate.a > 0.10, "%s creates its hand-painted terrain panel" % path.get_file())
+		_expect(panel != null and panel.texture != null and panel.modulate.a > 0.10, "%s creates its mountain skyline" % path.get_file())
+		var divide := map.get_node_or_null("MountainVista/NearDivide") as Sprite2D
+		_expect(divide != null and divide.texture != panel.texture, "%s separates the near ridge from the horizon" % path.get_file())
+		for body in map.find_children("*", "StaticBody2D", true, false):
+			if body.is_in_group("enemy"):
+				_expect(not body.has_node("CollisionShape2DVisual") and not body.has_node("CollisionShape2DVisualSurfaceSnow"),
+						"%s must never wear terrain from the map" % body.name)
 		for route_root in map.find_children("*Route", "Node2D", true, false):
 			for route_line in route_root.find_children("Dash*", "Line2D", true, false):
 				var dash := route_line as Line2D

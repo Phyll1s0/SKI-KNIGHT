@@ -3,7 +3,6 @@ extends "res://scripts/systems/BaseMap.gd"
 
 const _MAP_VISUAL_HELPER := preload("res://scripts/systems/MapVisualHelper.gd")
 const _RETURN_LAMP := preload("res://scripts/systems/ReturnLamp.gd")
-const _GLACIER_PAINTERLY_BACKDROP := "res://assets/generated/backgrounds/glacier_maze_painterly_backdrop.png"
 const _GLACIER_SURFACE_TEXTURE := "res://assets/generated/terrain/glacier_cracked_surface.png"
 const _GLACIER_FOREGROUND_TEXTURE := "res://assets/generated/foregrounds/glacier_crystal_foreground.png"
 
@@ -278,14 +277,6 @@ func _add_glacier_mountain_world() -> void:
 	world.name = "GeneratedGlacierWorld"
 	world.z_index = -22
 	add_child(world)
-	_MAP_VISUAL_HELPER.add_handpainted_panel(
-		world, "GlacierSurfaceWest", _GLACIER_SURFACE_TEXTURE,
-		Vector2(920, 790), Vector2(1900, 760), Color(0.76, 0.94, 1.0, 0.18), -12, -0.018
-	)
-	_MAP_VISUAL_HELPER.add_handpainted_panel(
-		world, "GlacierSurfaceEast", _GLACIER_SURFACE_TEXTURE,
-		Vector2(2700, 760), Vector2(1750, 720), Color(0.72, 0.92, 1.0, 0.16), -12, 0.022
-	)
 	_MAP_VISUAL_HELPER.add_region_foreground_set(
 		world,
 		"GlacierCrystalForegroundSet",
@@ -300,58 +291,6 @@ func _add_glacier_mountain_world() -> void:
 		Color(0.50, 0.92, 1.0, 0.52)
 	)
 
-	_MAP_VISUAL_HELPER.add_painterly_backdrop(
-		world,
-		_GLACIER_PAINTERLY_BACKDROP,
-		"GeneratedGlacierPainterlyBackdrop",
-		3400.0,
-		500.0,
-		930.0,
-		Color(0.88, 0.96, 1.0, 0.48),
-		-34
-	)
-	_MAP_VISUAL_HELPER.add_mountain_layer(
-		world,
-		"FarOuterPeaks",
-		3400.0,
-		1020.0,
-		PackedVector2Array([
-			Vector2(-280, 650),
-			Vector2(220, 470),
-			Vector2(700, 560),
-			Vector2(1180, 270),
-			Vector2(1620, 430),
-			Vector2(2100, 320),
-			Vector2(2600, 520),
-			Vector2(3180, 360),
-			Vector2(3700, 500),
-		]),
-		Color(0.16, 0.27, 0.43, 0.36),
-		-18,
-		Color(0.72, 0.88, 1.0, 0.14)
-	)
-	_MAP_VISUAL_HELPER.add_mountain_layer(
-		world,
-		"NearGlacierWall",
-		3400.0,
-		1120.0,
-		PackedVector2Array([
-			Vector2(-220, 780),
-			Vector2(220, 650),
-			Vector2(600, 725),
-			Vector2(960, 590),
-			Vector2(1320, 675),
-			Vector2(1700, 520),
-			Vector2(2100, 700),
-			Vector2(2520, 610),
-			Vector2(2920, 735),
-			Vector2(3320, 560),
-			Vector2(3740, 675),
-		]),
-		Color(0.26, 0.42, 0.62, 0.38),
-		-16,
-		Color(0.90, 0.98, 1.0, 0.24)
-	)
 
 	for spire in [
 		["IceSpireA", Vector2(640, 930), 72.0, 220.0],

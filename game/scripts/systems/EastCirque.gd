@@ -28,10 +28,6 @@ func _ready() -> void:
 	var east := _door("PassSnowDoor",Vector2(8140,653),true)
 	west.other = east
 	east.other = west
-	var vista := Node2D.new()
-	vista.position.x = 3370
-	add_child(vista)
-	ART.add_painterly_backdrop(vista,"res://assets/generated/backgrounds/snow_mountain_parallax_dawn.png","EasternDivide",5400,423,1480,Color("#d0dde0"),-35)
 	var details := Node2D.new()
 	details.z_index = -2
 	details.draw.connect(_landmarks.bind(details))
