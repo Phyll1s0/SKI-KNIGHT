@@ -1,4 +1,4 @@
-"""Seamless, unmetered exploration beds. No lead voice or percussive attacks."""
+"""Seamless, unmetered exploration beds with softly articulated trail motifs."""
 import numpy as np
 import pyloudnorm
 from scipy.signal import butter, sosfilt
@@ -20,6 +20,44 @@ BEDS = {
         (0,(41,48,55)), (19,(41,51,58)), (33,(39,51,58)), (52,(39,46,56)),
         (69,(42,49,56)), (85,(41,48,56))]),
 }
+
+# (onset, semitones above tonic, length), then (phrase entrance, tonic).
+# Rest between statements; do not retrigger the melody when the player stops.
+MOTIFS = {
+    "snow_entrance": (
+        [(0,0,.92),(1.05,4,.83),(2.12,7,1.48),(4.13,2,1.63)],
+        [(1,62),(10,57),(21,62),(30,59),(41,55),(50,62),(60,59),(71,57),(80,62)],
+        (.14,.46,.57,(.21,.07,.035))),
+    "blizzard": (
+        [(0,0,2.18),(2.90,-5,.93),(4.02,-2,1.27)],
+        [(1.3,64),(12,62),(23,64),(34,62),(45,67),(56,60),(66,65),(76,60),(86,64)],
+        (.37,.58,.68,(.27,.15,.03))),
+    "ice_cave": (
+        [(0,0,1.18),(1.53,1,.87),(3.25,-4,1.46),(5.34,-4,1.05)],
+        [(1,60),(12,60),(23,58),(35,58),(47,63),(59,58),(71,61),(83,58),(92,60)],
+        (.21,.53,.60,(.055,.21,.018))),
+}
+
+
+def add_motif(mix, name):
+    notes, entrances, (attack, release, gain, partials) = MOTIFS[name]
+    for at,tonic in entrances:
+        for j,(offset,interval,duration) in enumerate(notes):
+            t = np.arange(round(duration*RATE))/RATE
+            echo = name=="ice_cave" and j==len(notes)-1
+            phase = 2*np.pi*440*2**((tonic+interval-69)/12)*t
+            env = np.sin(np.pi/2*np.minimum(t/attack,1))**2
+            env *= np.sin(np.pi/2*np.clip((duration-t)/release,0,1))**2
+            tone = np.sin(phase)
+            for k,amount in enumerate(partials,2):
+                tone += amount*np.sin(k*phase)*np.exp(-t*.65)
+            tone *= gain*env*(.46 if echo else 1.0)
+            pan = .69 if echo else .47
+            start = round((at+offset)*RATE)%len(mix)
+            count = min(len(t),len(mix)-start)
+            stereo = tone[:,None]*np.sqrt([1-pan,pan])
+            mix[start:start+count] += stereo[:count]
+            mix[:len(t)-count] += stereo[count:]
 
 
 def circular_filter(audio, sos):
@@ -64,6 +102,7 @@ def render_bed(name, path):
     air /= np.sqrt(np.mean(air**2))
     drift = .75+.25*np.cos(2*np.pi*3*np.arange(frames)/frames)
     mix += air*drift[:,None]*(.055 if name=="blizzard" else .018)
+    add_motif(mix,name)
     dry = mix.copy()
     space = ((.26,.13),(.59,.10),(1.18,.07)) if name=="ice_cave" else ((.12,.09),(.29,.055))
     for delay,level in space:

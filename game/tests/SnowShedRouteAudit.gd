@@ -17,6 +17,7 @@ func _run() -> void:
 	var hp := GameManager.player_hp
 	await _ski(rider,1680)
 	_expect(rider.position.y>630 and GameManager.current_room_id=="snow_shed","no-jump approach enters the shed: "+str(rider.position))
+	_expect(SoundManager._get_environment_targets().x == -80,"the snow shed shelters the rider from the trail wind")
 	await _ski(rider,2250)
 	_expect(rider.position.x>2215 and rider.position.y<700 and GameManager.player_hp==hp,"lower line rejoins the original training road without health loss")
 	await _ski(rider,1580)
@@ -32,6 +33,7 @@ func _run() -> void:
 	await _frames(40)
 	await _ski(rider,1760)
 	_expect(rider.position.y<409 and GameManager.current_room_id=="training_ridge","chimney reaches the upper ridge: "+str(rider.position))
+	_expect(SoundManager._get_environment_targets().x == -31,"wind returns on the exposed ridge")
 	await _ski(rider,1680)
 	_expect(rider.position.y>455 and rider.position.y<530,"a deliberate drop returns to the upper balcony: "+str(rider.position))
 	await _ski(rider,1885)

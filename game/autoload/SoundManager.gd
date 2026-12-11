@@ -150,7 +150,13 @@ func _get_environment_targets() -> Vector2:
 	if get_tree().current_scene != null:
 		scene_name = get_tree().current_scene.name
 	match scene_name:
+		"TestMap":
+			if GameManager.current_room_id in ENTRY_OPEN_AIR:
+				return Vector2(-31.0, -80.0)
 		"BlizzardHighlands":
+			if _score_key == "BlizzardHighlands":
+				# Wind fills the foreground again as the skis pick up speed.
+				return Vector2(lerpf(-23,-18,smoothstep(-37,-24,_ski_loop.volume_db)), -80.0)
 			return Vector2(-18.0, -80.0)
 		"SnowyPeak":
 			return Vector2(-22.0, -80.0)
@@ -158,8 +164,7 @@ func _get_environment_targets() -> Vector2:
 			return Vector2(-31.0, -80.0)
 		"IceCave":
 			return Vector2(-38.0, -21.0)
-		_:
-			return Vector2(-80.0, -80.0)
+	return Vector2(-80.0, -80.0)
 
 func _stop_all_audio() -> void:
 	for child in get_children():
@@ -216,6 +221,9 @@ const DUELS := {
 }
 const NEIGHBOURS := {"IntroCabin":"TestMap","EndingVillage":"MainMenu","Victory":"MainMenu",
 	"NewGameIntro":"MainMenu","PackTraverse":"TestMap","NorthTraverse":"BlizzardHighlands"}
+const TRAIL_SCORES := ["TestMap","GlacierMaze","BlizzardHighlands","IceCave","SnowyPeak"]
+const ENTRY_OPEN_AIR := ["training_yard","training_ridge","mountain_pass","cedar_valley","bell_hill",
+	"lift_gorge","mentor_observatory","glacier_pass","post_cutting","mail_viaduct","east_post"]
 
 func score_for(scene_name: String, room: String, scene: Node) -> String:
 	if DUELS.has(room) and not GameManager.has_story_flag(DUELS[room].flag):
@@ -234,7 +242,7 @@ func _update_score(delta: float) -> void:
 	var trim := _step_trail_trim(_score_key,_ski_loop.volume_db,delta)
 	var gain := _music_target*db_to_linear(trim)
 	if _mix_time <= 0.0:
-		if _score_key in ["GlacierMaze","SnowyPeak"]: _music.volume_linear = gain
+		if _score_key in TRAIL_SCORES: _music.volume_linear = gain
 		return
 	_mix_time = maxf(0.0,_mix_time-delta)
 	var blend := smoothstep(0.0,1.0,1.0-_mix_time/_mix_duration)
@@ -245,7 +253,7 @@ func _update_score(delta: float) -> void:
 		if _score_key.is_empty(): _music.stop()
 
 func _step_trail_trim(key: String, snow_db: float, delta: float) -> float:
-	if key not in ["GlacierMaze","SnowyPeak"]:
+	if key not in TRAIL_SCORES:
 		_trail_trim_db = 0.0
 		return 0.0
 	# Follow sustained ski contact, not individual footfalls or short hops.

@@ -71,10 +71,10 @@ The four guardians wait beyond a threshold: Starfrost Vault, Wind-Eye Chapel, Ch
 
 | Trail | Exploration music |
 | --- | --- |
-| Snow Entrance | [First Tracks](game/assets/sounds/music/snow_entrance.ogg): warm, slowly changing open chords with no lead or walking beat. |
+| Snow Entrance | [First Tracks](game/assets/sounds/music/snow_entrance.ogg): four soft notes rise and settle over warm chords. The exposed trail has a light breeze; the snow shed stays sheltered. |
 | Glacier Maze | [Sounding Ice](game/assets/sounds/music/glacier_maze.ogg): a low vibraphone calls over a sparse harp; a soft flute finishes each phrase. The music recedes beneath the skis on sustained glides. |
-| Blizzard Highlands | [Lee of the Ridge](game/assets/sounds/music/blizzard.ogg): an airy sustained fifth opens and closes underneath the wind. |
-| Ice Cave | [Under the Lamp](game/assets/sounds/music/ice_cave.ogg): low resonances and dark, diffuse reflections leave the machinery in the foreground. |
+| Blizzard Highlands | [Lee of the Ridge](game/assets/sounds/music/blizzard.ogg): a long ridge call gets two shorter answering notes; sustained glides bring the wind forward. |
+| Ice Cave | [Under the Lamp](game/assets/sounds/music/ice_cave.ogg): a low semitone question drops into a softer echo across the cavern. There is no percussion to compete with the machinery. |
 | Snowy Peak | [Last Ascent](game/assets/sounds/music/snowy_peak.ogg): distant horn phrases leave breaks for the wind. At the midpoint the cello recalls the title melody; the score sits further back while skiing. |
 
 | Guardian | Duel | Phase II |
