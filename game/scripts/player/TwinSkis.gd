@@ -8,6 +8,7 @@ const REAR := [Vector2(110,184),Vector2(110,186),Vector2(108,180),Vector2(109,17
 	Vector2(89,182),Vector2(104,176),Vector2(83,184),Vector2(112,182),
 	Vector2(113,182),Vector2(114,182),Vector2(116,182),Vector2(110,182)]
 const FRONT_X := [146,145,148,148,171,145,141,149,154,154,154,156,154,160,157,158,167,153,174,145,143,143,140,147]
+const TWEEN_PAIRS := preload("res://scripts/player/rider_tweens.json")
 const CONTACT_ROW := 189.0
 var rider: Sprite2D
 var fittings: Node2D
@@ -33,13 +34,22 @@ func refresh() -> void:
 	fittings.queue_redraw()
 
 func _mount(index: int, near: bool) -> Vector2:
+	if index >= REAR.size():
+		var pair: Array = TWEEN_PAIRS.data[index-REAR.size()]
+		return _mount(pair[0],near).lerp(_mount(pair[1],near),0.5)
 	return rider.get_rect().position + (Vector2(FRONT_X[index],184) if near else REAR[index])
 
+func _tail_lift(index: int) -> float:
+	if index >= REAR.size():
+		var pair: Array = TWEEN_PAIRS.data[index-REAR.size()]
+		return (_tail_lift(pair[0])+_tail_lift(pair[1]))*0.5
+	return 0.085 if index in [6,16] else 0.0
+
 func _draw() -> void:
-	if not rider or rider.frame >= REAR.size(): return
+	if not rider: return
 	var f := rider.frame
 	draw_set_transform(Vector2.ZERO,0,Vector2(-1 if rider.flip_h else 1,1))
-	_ski(_mount(f,false),false,bank + (0.085 if f==6 or f==16 else 0.0))
+	_ski(_mount(f,false),false,bank + _tail_lift(f))
 	_ski(_mount(f,true),true,-bank*0.4)
 
 func _ski(boot: Vector2, near: bool, angle: float) -> void:
@@ -57,7 +67,7 @@ func _ski(boot: Vector2, near: bool, angle: float) -> void:
 	draw_line(base+Vector2(42,1).rotated(angle),base+Vector2(60,1).rotated(angle),Color("#dd7353"),2.4,true)
 
 func _paint_boots() -> void:
-	if not rider or rider.frame >= REAR.size(): return
+	if not rider: return
 	fittings.draw_set_transform(Vector2.ZERO,0,Vector2(-1 if rider.flip_h else 1,1))
 	for near in [false,true]:
 		var boot := _mount(rider.frame,near)

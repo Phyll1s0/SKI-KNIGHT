@@ -48,8 +48,8 @@ var _depth_foot := Vector2.ZERO
 var _depth_start_scale := Vector2.ONE
 var _depth_start_rotation := 0.0
 const _EDGE_SETTLE := preload("res://assets/generated/animation/knight_edge_settle.tres")
-const _GENERATED_HEROINE_SHEET_PATH := "res://assets/generated/animation/alpine_rider.png"
-const _GENERATED_HEROINE_BLONDE_SHEET_PATH := "res://assets/generated/animation/alpine_rider_blonde.png"
+const _GENERATED_HEROINE_SHEET_PATH := "res://assets/generated/animation/alpine_rider_motion.webp"
+const _GENERATED_HEROINE_BLONDE_SHEET_PATH := "res://assets/generated/animation/alpine_rider_blonde_motion.webp"
 const _BLONDE_SKIN_UNLOCK_FLAG := "heroine_blonde_skin_unlocked"
 const _BLONDE_SKIN_EQUIPPED_FLAG := "heroine_blonde_skin_equipped"
 const _SNOW_SPRAY_MIN_SPEED: float = 120.0
@@ -186,7 +186,7 @@ func _apply_generated_heroine_sheet() -> void:
 	var held := sprite.frame
 	sprite.texture = texture
 	sprite.hframes = 12
-	sprite.vframes = 2
+	sprite.vframes = 4
 	sprite.frame = held
 	sprite.scale = _BASE_SPRITE_SCALE
 	preload("res://scripts/systems/EnemyAnimationTimeline.gd").align_soles(sprite,$CollisionShape2D,Skis.CONTACT_ROW)
@@ -799,14 +799,15 @@ func _update_sprite(delta: float) -> void:
 	_update_sprite_motion_pose()
 
 const _ANIM_SEQUENCES := {
-	"idle":[0], "glide":[1,2,20,23], "ski":[20,21,22,3,22,23], "run":[1,16,17,18,19,2],
-	"brake":[2,5], "jump":[4,6], "fall":[6,7], "land":[7,3,2], "gather":[1,5,7,5,1],
-	"attack":[8,9,10,11,12,13,14,15], "hurt":[5], "dead":[7],
+	"idle":[0], "glide":[1,31,2,32,20,33,23,34], "ski":[20,35,21,36,22,37,3,38,22,39,23,40],
+	"run":[1,25,16,26,17,27,18,28,19,29,2,30],
+	"brake":[2,41,5], "jump":[4,42,6], "fall":[6,43,7], "land":[7,44,3,45,2], "gather":[0,24,1,5,7,5,1,24,0],
+	"attack":[8,9,10,11,12,13,14,46,15,47], "hurt":[5], "dead":[7],
 }
-const _SWING_KEYS := [0.0,0.018,0.035,_SWORD_START,0.081,0.115,0.161,_SWORD_END+0.019]
+const _SWING_KEYS := [0.0,0.018,0.035,_SWORD_START,0.081,0.115,0.161,_SWORD_END,_SWORD_END+0.019,0.25]
 const _ANIM_FRAME_SECONDS := {
-	"idle":0.36,"glide":0.16,"ski":0.105,"run":0.095,"brake":0.07,"jump":0.065,
-	"fall":0.12,"land":0.04,"gather":0.068,"hurt":0.18,"dead":0.18,
+	"idle":0.36,"glide":0.08,"ski":0.0525,"run":0.0475,"brake":0.04,"jump":0.038,
+	"fall":0.07,"land":0.024,"gather":0.038,"hurt":0.18,"dead":0.18,
 }
 const _LOOPING_ANIMATIONS: Array[String] = ["idle","glide","ski","run"]
 
@@ -861,7 +862,7 @@ func _play_anim(anim_name: String, delta: float = 0.0) -> void:
 	else:
 		anim.speed_scale = 1.0
 	if _current_anim_name != anim_name:
-		var sync_stride := _current_anim_name in ["run","ski"] and anim_name in ["run","ski"] and anim.is_playing()
+		var sync_stride := _current_anim_name in ["glide","run","ski"] and anim_name in ["glide","run","ski"] and anim.is_playing()
 		var stride_phase := anim.current_animation_position / maxf(anim.current_animation_length,0.001) if sync_stride else 0.0
 		_current_anim_name = anim_name
 		anim.play(anim_name)

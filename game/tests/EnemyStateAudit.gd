@@ -353,6 +353,12 @@ func _test_ice_lynx_boss(player: MockPlayer) -> void:
 	_expect(not boss._rush and boss._travel==185,"short pounce fixes its landing before takeoff")
 	boss._finish_pounce()
 	_expect(boss.state == states.RECOVER and boss._recovery_duration >= 1.0, "first pounce offers a full second to punish")
+	_expect(boss.sprite.frame == 77, "descent and recovery share the landing pose")
+	var landing_dir: float = boss._facing
+	player.global_position = boss.global_position - Vector2(42.0*landing_dir,0.0)
+	boss._state_timer = 0.67
+	boss._physics_process(0.016)
+	_expect(boss._facing == landing_dir and boss.sprite.frame in range(81,90), "the rear feet settle without mirroring toward a rider who dodged through")
 	player.global_position = boss.global_position + Vector2(24.0, 0.0)
 	boss._change_state(states.MELEE)
 	boss._attack_hit_done = false

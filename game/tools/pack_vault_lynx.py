@@ -42,7 +42,34 @@ def motion(a, b, flow):
         yield cv2.remap(src, x-f[:, :, 0]/3, y-f[:, :, 1]/3, cv2.INTER_LINEAR)
 
 
-def build(master, old, out):
+def settle_frames(original, master, flow):
+    """Keep the withers registered; the tail and striking paw may extend freely."""
+    sheet = Image.open(master).convert("RGBA")
+    poses = []
+    for i in range(6):
+        w, h = sheet.width // 3, sheet.height // 2
+        tile = sheet.crop((i%3*w, i//3*h, (i%3+1)*w, (i//3+1)*h))
+        alpha = np.array(tile.getchannel("A"))
+        contour = cv2.findContours((alpha > 160).astype("uint8"), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0]
+        mask = np.zeros_like(alpha)
+        cv2.drawContours(mask, [max(contour, key=cv2.contourArea)], -1, 255, cv2.FILLED)
+        tile.putalpha(Image.fromarray(np.minimum(alpha, cv2.dilate(mask,np.ones((3,3),np.uint8)))))
+        tile = tile.resize((round(w*0.54), round(h*0.54)), Image.Resampling.LANCZOS)
+        left, _, right, foot = tile.getbbox()
+        canvas = Image.new("RGBA", SIZE)
+        x = min(SIZE[0]-2-right,max(2-left,144-round(276*0.54)))
+        canvas.alpha_composite(tile,(x,SOLE+1-foot))
+        poses.append(np.array(canvas))
+    # The hips settle after the toes: lower this drawing around the planted sole.
+    low = np.array(Image.fromarray(poses[5]).transform(SIZE,Image.Transform.AFFINE,
+                   (1,0,0,0,1.08,-SOLE*0.08),Image.Resampling.BICUBIC))
+    for clip in [[original[19],*poses[:3],original[0]], [original[35],poses[3],poses[4],low,poses[5],original[0]]]:
+        for a,b in zip(clip,clip[1:]):
+            yield from motion(a,b,flow)
+            yield b
+
+
+def build(master, old, out, settle):
     poses = [register(Image.open(master).convert('RGBA'), i) for i in range(16)]
     frames = [poses[4]]
     flow = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
@@ -58,7 +85,9 @@ def build(master, old, out):
         tile.alpha_composite(pose, (13,SOLE-178))
         frames.append(np.array(tile))
     assert len(frames) == 63
-    sheet = Image.new('RGBA',(SIZE[0]*9,SIZE[1]*7))
+    frames.extend(list(settle_frames(frames, settle, flow)))
+    assert len(frames) == 90
+    sheet = Image.new('RGBA',(SIZE[0]*9,SIZE[1]*10))
     for i, frame in enumerate(frames):
         sheet.paste(Image.fromarray(frame),(i%9*SIZE[0],i//9*SIZE[1]))
     sheet.save(out, lossless=True, method=6)
@@ -69,5 +98,6 @@ if __name__ == '__main__':
     p.add_argument('master', type=Path)
     p.add_argument('legacy', type=Path)
     p.add_argument('output', type=Path)
+    p.add_argument('settle', type=Path, help='3x2 claw and landing key drawings')
     args = p.parse_args()
-    build(args.master, args.legacy, args.output)
+    build(args.master, args.legacy, args.output, args.settle)

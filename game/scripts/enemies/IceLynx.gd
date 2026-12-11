@@ -116,7 +116,7 @@ func _apply_generated_sprite_sheet() -> void:
 		return
 	sprite.texture = texture
 	sprite.hframes = 9
-	sprite.vframes = 7
+	sprite.vframes = 10
 	sprite.frame = 0
 	_using_generated_sheet = true
 
@@ -148,8 +148,16 @@ func _apply_tuning() -> void:
 	_set_facing(1.0)
 	_update_visual()
 
+func _floor_offset() -> float:
+	return body_collision.position.y + body_collision.shape.get_rect().end.y - 1.0
+
 func _pose(first: int, last: int, progress: float) -> int:
 	return roundi(lerpf(first,last,clampf(progress,0.0,1.0)))
+
+# The first key lives in the original movement strip; its successors are in the follow-through strip.
+func _continue_pose(start: int, first: int, last: int, progress: float) -> int:
+	var step := _pose(0,last-first+1,progress)
+	return start if step == 0 else first+step-1
 
 func _update_visual(dt := 0.0) -> void:
 	if not _using_generated_sheet or sprite == null: return
@@ -168,19 +176,33 @@ func _update_visual(dt := 0.0) -> void:
 			load = 0.07*smoothstep(0,0.85,t)
 		State.POUNCE_AIR:
 			var t := _state_timer/maxf(_flight_time,0.01)
-			sprite.frame = _pose(48,57,t) if _rush else _pose(29,38,t)
+			if _rush:
+				sprite.frame = _pose(48,57,t)
+			elif t < 0.70:
+				sprite.frame = _pose(29,35,t/0.70)
+			else:
+				sprite.frame = _continue_pose(35,75,77,(t-0.70)/0.30)
 			lean = -sin(PI*clampf(t,0,1))*0.055*_facing if not _rush else 0.035*_facing
 		State.MELEE_WINDUP:
 			sprite.frame = _pose(13,16,_state_timer/CLAW_TELL)
 			lean = -0.065*_facing
 		State.MELEE:
-			sprite.frame = _pose(16,22,_state_timer/CLAW_SWING)
+			var t := _state_timer/CLAW_SWING
+			if t <= 0.52:
+				sprite.frame = _pose(16,19,t/0.52)
+			else:
+				sprite.frame = _continue_pose(19,63,65,(t-0.52)/0.48)
 			lean = 0.065*_facing
 		State.RECOVER:
-			var last := 60 if _braking_frame==57 else (44 if _braking_frame==38 else 25)
 			var t := _state_timer/_recovery_duration
-			sprite.frame = _pose(_braking_frame,last,t/0.75) if _braking_frame>0 else 0
-			load = 0.085*(1.0-smoothstep(0.05,0.48,t))
+			match _braking_frame:
+				65: sprite.frame = _pose(65,74,smoothstep(0.0,0.96,t))
+				77:
+					# Catch the descent on the front pads before the hind legs settle.
+					sprite.frame = _pose(77,80,t/0.17) if t < 0.17 else _pose(80,89,smoothstep(0.17,0.88,t))
+				57: sprite.frame = _pose(57,60,t/0.75)
+				_: sprite.frame = 0
+			load = 0.075*(1.0-smoothstep(0.04,0.46,t))
 		State.HURT: sprite.frame = 61
 		State.DEAD: sprite.frame = 62
 		_:
@@ -376,7 +398,10 @@ func _physics_process(delta: float) -> void:
 		State.POUNCE_WINDUP:
 			velocity.x = move_toward(velocity.x,0.0,delta*1350.0)
 			if _telegraph != null:
-				_telegraph.show_forward(_pounce_dir,absf(_landing_x-global_position.x),"",14 if _rush else -28)
+				if _rush:
+					_telegraph.show_forward(_pounce_dir,absf(_landing_x-global_position.x),"",14)
+				else:
+					_telegraph.show_snow_print(Vector2(_landing_x-global_position.x,_floor_offset()),pounce_hitbox_size.x*0.5,minf(1.0,_state_timer/LEAP_TELL))
 			if _state_timer >= (RUSH_TELL if _rush else LEAP_TELL):
 				_step_origin = global_position.x
 				_travel = absf(_landing_x-_step_origin)
@@ -400,12 +425,14 @@ func _physics_process(delta: float) -> void:
 		State.RECOVER:
 			if is_instance_valid(_player):
 				var recover_delta_x := _player.global_position.x - global_position.x
-				if _state_timer > _recovery_duration*0.55:
-					_set_facing(recover_delta_x)
-				velocity.x = _COMBAT_RULES.get_recovery_velocity(
-					velocity.x, recover_delta_x, _state_timer, _recovery_duration,
-					118.0, move_speed * 0.72, delta
-				)
+				# No instant mirror or skating backwards while the paws are planted.
+				if _braking_frame in [65,77]:
+					velocity.x = move_toward(velocity.x,0.0,delta*610.0)
+				else:
+					velocity.x = _COMBAT_RULES.get_recovery_velocity(
+						velocity.x, recover_delta_x, _state_timer, _recovery_duration,
+						118.0, move_speed * 0.72, delta
+					)
 			else:
 				velocity.x = move_toward(velocity.x, 0.0, 600.0 * delta)
 			if _state_timer >= _recovery_duration:
@@ -415,7 +442,7 @@ func _physics_process(delta: float) -> void:
 		State.MELEE_WINDUP:
 			velocity.x = move_toward(velocity.x,0.0,delta*1500.0)
 			if _telegraph != null:
-				_telegraph.show_forward(_facing, 82.0, "", -20.0)
+				_telegraph.show_snow_print(Vector2(_facing*attack_reach,_floor_offset()),attack_hitbox_size.x*0.5,minf(1.0,_state_timer/CLAW_TELL))
 			if _state_timer >= CLAW_TELL:
 				_step_origin = global_position.x
 				_attack_hit_done = false
@@ -428,7 +455,7 @@ func _physics_process(delta: float) -> void:
 			velocity.x = (clampf(lunge,_arena_min_x,_arena_max_x)-global_position.x)/delta
 			attack_area.monitoring = t>=0.24 and t<0.80
 			if _state_timer >= CLAW_SWING:
-				_braking_frame = 22
+				_braking_frame = 65
 				attack_area.monitoring = false
 				_melee_timer = melee_cooldown
 				_recovery_duration = 0.50
@@ -455,7 +482,7 @@ func _pass_velocity(elapsed: float, dt: float) -> float:
 	return (x-global_position.x)/dt
 
 func _finish_pounce() -> void:
-	_braking_frame = 57 if _rush else 38
+	_braking_frame = 57 if _rush else 77
 	pounce_area.monitoring = false
 	velocity.x = clampf(velocity.x,-100.0,100.0)
 	_pounce_timer = pounce_cooldown

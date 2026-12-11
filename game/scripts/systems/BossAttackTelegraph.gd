@@ -79,6 +79,20 @@ func show_forward(direction: float, length: float, text: String = "", vertical_o
 	_rune.scale = Vector2.ONE * 0.34
 	_set_label(text, (start + end) * 0.5 + Vector2(-60.0, -30.0))
 
+# A wind-scoured crescent marks committed ground, leaving the raised paw visible.
+func show_snow_print(at: Vector2, half_width: float, progress: float) -> void:
+	_begin_warning()
+	visible = true
+	position = at
+	var span := half_width*lerpf(1.15,1.0,smoothstep(0.0,1.0,progress))
+	_line.width = lerpf(1.8,3.2,progress)
+	_line.default_color = Color("#ffc895")
+	_line.points = PackedVector2Array([Vector2(-span,-1.8),Vector2(-span*0.55,1.0),
+			Vector2(0,2.0),Vector2(span*0.55,1.0),Vector2(span,-1.8)])
+	_head.hide()
+	_label.hide()
+	_rune.hide()
+
 func show_zone(width: float, text: String = "", vertical_offset: float = 0.0) -> void:
 	_begin_warning()
 	visible = true
@@ -97,6 +111,8 @@ func show_zone(width: float, text: String = "", vertical_offset: float = 0.0) ->
 var boss_audio := true
 
 func _begin_warning() -> void:
+	_line.width = 5.0
+	_line.default_color = _BASE_COLOR
 	if not visible:
 		_pulse_time = 0.0
 		if boss_audio: SoundManager.play_boss_telegraph()
