@@ -15,7 +15,7 @@ const ROUTES := {
 		"bed":[Vector2(0,590),Vector2(360,636),Vector2(820,678),Vector2(1230,675),Vector2(1600,615),Vector2(1930,570)],
 		"decks":[[Vector2(700,389),Vector2(1020,379),Vector2(1330,395)],[Vector2(1420,495),Vector2(1560,506)]],
 		"prize":Vector2(1050,381),"item":"第一枚水尺","desc":"铜片背后的刻度是反的：测的不是水有多深，是冰还要融多少。"},
-	"sail":{"names":["背风折廊","收帆横梁"],"mark":"逆着来风绷紧的三幅旧帆","tint":Color("#8c9890"),"reverse":true,
+	"sail":{"names":["背风折廊","收帆横梁"],"mark":"岩檐下卷起的旧挡风布","tint":Color("#8c9890"),"reverse":true,
 		"bed":[Vector2(0,572),Vector2(300,607),Vector2(735,692),Vector2(1130,686),Vector2(1510,643),Vector2(1900,599),Vector2(2120,595)],
 		"decks":[[Vector2(596,414),Vector2(840,413),Vector2(1030,436),Vector2(1320,478),Vector2(1580,535),Vector2(1830,550)]],
 		"prize":Vector2(830,413),"item":"收帆梭","desc":"最后一幅帆没有升上桅杆。帆角的磨痕说明，它替伤员挡过整夜的风。"},
@@ -34,7 +34,8 @@ var bed: PackedVector2Array
 var material_tint: Color
 var station: String
 var distant_wall: Sprite2D
-var rider: CharacterBody2D
+const WORKS := preload("res://scripts/systems/RescueWorks.gd")
+const SUPPORT := preload("res://scripts/systems/AlpineStructures.gd")
 
 func build(path: Node2D, map: Node2D, rooms: Array[Dictionary], hall: String, loft: String) -> void:
 	station = path.design.id
@@ -51,16 +52,21 @@ func build(path: Node2D, map: Node2D, rooms: Array[Dictionary], hall: String, lo
 		_static_mass("EndRock",PackedVector2Array([Vector2(x,-180),Vector2(x+12,-180),Vector2(x+12,960),Vector2(x,960)]))
 	var view := Sprite2D.new()
 	distant_wall = view
-	rider = map.get_node("Player")
 	var plate := AtlasTexture.new()
 	plate.atlas = GALLERIES
 	var strip := GALLERIES.get_height()/5.0
-	plate.region = Rect2(1,ceilf(PLATE_ROW[station]*strip)+2,GALLERIES.get_width()-2,floorf(strip)-5)
+	var region := Rect2(1,ceilf(PLATE_ROW[station]*strip)+2,GALLERIES.get_width()-2,floorf(strip)-5)
+	if station == "sail":
+		plate.atlas = preload("res://assets/generated/backgrounds/leeward_rock_cut.webp")
+		region = Rect2(Vector2.ZERO,plate.atlas.get_size())
+	var field := Vector2(width+8,810)
+	var crop := Vector2(minf(region.size.x,region.size.y*field.aspect()),minf(region.size.y,region.size.x/field.aspect()))
+	plate.region = Rect2(region.get_center()-crop*0.5,crop)
 	plate.filter_clip = true
 	view.texture = plate
 	view.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	view.position = Vector2(width/2,425)
-	view.scale = Vector2(maxf(1490,width*0.76),625)/plate.get_size()
+	view.position = Vector2(width/2,445)
+	view.scale = field/plate.get_size()
 	view.modulate = Color("#c4c9cc")
 	view.z_index = -9
 	add_child(view)
@@ -127,15 +133,6 @@ func _exit(map: Node, from: String, to: String, here: Node2D, there: Node2D) -> 
 	edge.passage_peer = there.global_position
 	return edge
 
-func _process(_dt: float) -> void:
-	if not is_instance_valid(rider) or not is_instance_valid(distant_wall):
-		return
-	var p := to_local(rider.global_position)
-	if p.y < 0 or p.y > 1000: return
-	var middle := bed[-1].x*0.5
-	distant_wall.position.x = middle + clampf(p.x-middle,-middle,middle)*0.56
-	distant_wall.position.y = 420.0 + clampf(p.y-485,-160,270)*0.55
-
 func _height(x: float) -> float:
 	for i in range(1,bed.size()):
 		if x <= bed[i].x: return remap(x,bed[i-1].x,bed[i].x,bed[i-1].y,bed[i].y)
@@ -162,14 +159,12 @@ func _paint_cutaway(c: Node2D, shell: PackedVector2Array) -> void:
 		var shade := material_tint.darkened(0.60)
 		shade.a = 0.68
 		c.draw_colored_polygon(outline,shade)
-	c.draw_polyline(bed,material_tint.lightened(0.56),4,true)
+	preload("res://scripts/systems/Firn.gd").crest(c,bed,42)
 	for segment: Array in route.decks:
 		for p: Vector2 in segment:
 			var h := _height(p.x)
-			var inward := -1 if p==segment[-1] else 1
-			c.draw_line(p,Vector2(p.x+8,h),material_tint.darkened(0.45),8,true)
-			c.draw_line(p+Vector2(0,46),p+Vector2(47*inward,3),material_tint.darkened(0.26),4,true)
-			c.draw_line(p+Vector2(-4,10),p+Vector2(6,10),Color("#bb9f83"),3,true)
+			var size := Vector2(clampf((h-p.y)*0.28,18,82),h-p.y+4)
+			c.draw_texture_rect_region(SUPPORT.PIERS,Rect2(Vector2(p.x-size.x/2,p.y),size),SUPPORT.TIMBER_PIER,Color("#abb8c0"))
 	var at: Vector2 = route.prize+Vector2.UP*42
 	match station:
 		"mail":
@@ -179,21 +174,14 @@ func _paint_cutaway(c: Node2D, shell: PackedVector2Array) -> void:
 				c.draw_rect(Rect2(chimney+Vector2(5,10),Vector2(20,28)),Color("#d59b66"))
 				c.draw_rect(Rect2(chimney+Vector2(-3,-4),Vector2(36,6)),Color("#a58a71"))
 				for j in 4: c.draw_line(chimney+Vector2(0,42+j*7),chimney+Vector2(29,42+j*7),Color("#634c45"),1.3,true)
-		"thaw":
-			for i in 3:
-				var base := at+Vector2(-85+i*55,50)
-				c.draw_line(base,base+Vector2.UP*136,Color("#a48c71"),5,true)
-				for j in 9: c.draw_line(base+Vector2.UP*14*j,base+Vector2(9,-14*j),Color("#d9d8bd"),2,true)
-		"sail":
-			for i in 3:
-				var tip := at+Vector2(-115+i*82,-94+i*8)
-				c.draw_line(tip,tip+Vector2.DOWN*144,Color("#695d52"),5,true)
-				var cloth := PackedVector2Array([tip,tip+Vector2(-17,31),tip+Vector2(-42,61),tip+Vector2(-64,79),tip+Vector2(-28,69),tip+Vector2(-6,58)])
-				var dye := Color("#ad826d").darkened(i*0.09)
-				c.draw_polygon(cloth,PackedColorArray([dye.lightened(0.2),dye,dye.darkened(0.12),dye.lightened(0.22),dye.darkened(0.18),dye]))
-				c.draw_polyline(cloth,Color("#d6b69a"),1.4,true)
-				c.draw_line(tip+Vector2(-18,34),tip+Vector2(-5,37),Color("#94715f"),1.2,true)
-				c.draw_line(cloth[3],tip+Vector2(-85,111),Color("#b6ad99"),1.5,true)
+		"thaw","sail":
+			var ledge := PackedVector2Array(route.decks[0])
+			var x := at.x-100
+			for i in range(1,ledge.size()):
+				if x >= ledge[i-1].x and x <= ledge[i].x:
+					var y := remap(x,ledge[i-1].x,ledge[i].x,ledge[i-1].y,ledge[i].y)
+					WORKS.fixture(c,station,Vector2(x,y+3))
+					break
 		"echo":
 			for i in 5:
 				var top := at+Vector2(-74+i*31,-122)

@@ -88,7 +88,8 @@ func go_to(scene_path: String, spawn_point: String = "DefaultSpawn", chapter_ent
 	_is_transitioning = true
 	_target_scene    = scene_path
 	_spawn_point_name = spawn_point
-	_introducing = chapter_entry and not GameManager.discovered_rooms.has(scene_path)
+	var previous := get_tree().current_scene
+	_introducing = chapter_entry and preload("res://scripts/systems/RescueRouteData.gd").ROUTES.has(scene_path.get_file().get_basename()) and (previous == null or previous.scene_file_path != scene_path)
 	scene_transition_started.emit()
 	await _fade(0.0, 1.0)                         # 淡出 → 黑屏
 	var pause_for_title := _introducing and not get_tree().paused
@@ -101,7 +102,6 @@ func go_to(scene_path: String, spawn_point: String = "DefaultSpawn", chapter_ent
 	var map := get_tree().current_scene
 	if _introducing and map != null and map.has_method("_refresh_room_membership"):
 		map._refresh_room_membership()
-		SoundManager.play_narrative_chime()
 		await _chapter.play(map.encounter_chapter, map.area_title)
 	await _fade(1.0, 0.0)                         # 淡入 → 正常
 	if pause_for_title:

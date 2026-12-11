@@ -39,7 +39,7 @@ func use_focused() -> void:
 	if from_home and not GameManager.has_story_flag(latch):
 		GameManager.set_story_flag(latch,true)
 		SaveSystem.save()
-	SceneManager.go_to(destination,landing)
+	SceneManager.go_to(destination,landing,not from_home)
 
 func _changed(flag: String, _on: bool) -> void:
 	if flag==latch or flag==boss: _refresh()

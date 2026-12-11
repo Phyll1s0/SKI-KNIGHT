@@ -194,6 +194,7 @@ fire_interval = 1.62
 [node name="PortalBack" parent="." instance=ExtResource("6")]
 position = Vector2(40, 785)
 target_scene = "res://scenes/maps/IceCave.tscn"
+chapter_entry = true
 spawn_point_name = "FromPeak"
 ; ====================================================================
 ; Zone4 — Boss后 下山 + 坐缆车上去再下 (x=3600~7950)

@@ -501,6 +501,7 @@ patrol_range = 74.0
 [node name="PortalBack" parent="." instance=ExtResource("6")]
 position = Vector2(40, 785)
 target_scene = "res://scenes/maps/GlacierMaze.tscn"
+chapter_entry = true
 spawn_point_name = "FromBlizzard"
 
 [node name="FrozenGuardBoss" parent="." instance=ExtResource("12")]

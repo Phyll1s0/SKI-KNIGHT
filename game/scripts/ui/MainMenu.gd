@@ -54,7 +54,7 @@ func _on_continue_pressed() -> void:
 	if SceneManager.is_transitioning() or not main_buttons.visible:
 		return
 	PlaytestTelemetry.discard_session()
-	if not SaveSystem.load_save():
+	if not SaveSystem.load_save(true):
 		subtitle.text = "存档未能读取，原文件已保留。"
 
 func _on_start_pressed() -> void:

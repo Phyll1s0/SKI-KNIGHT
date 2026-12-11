@@ -124,7 +124,7 @@ func save_room_progress_only() -> void:
 	write_file.store_string(JSON.stringify(data, "\t"))
 	write_file.close()
 
-func load_save() -> bool:
+func load_save(show_chapter := false) -> bool:
 	if not FileAccess.file_exists(SAVE_PATH):
 		return false
 	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
@@ -229,7 +229,7 @@ func load_save() -> bool:
 		go_scene = GLACIER_MAZE_SCENE
 		spawn_target = "FromBlizzard"
 	if not go_scene.is_empty():
-		SceneManager.go_to(go_scene, spawn_target)
+		SceneManager.go_to(go_scene, spawn_target, show_chapter)
 	return true
 
 func _is_illegal_blizzard_scene(scene_path: String) -> bool:

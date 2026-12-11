@@ -26,6 +26,8 @@ func _visit(chapter: String) -> void:
 	var p = map._player
 	var mini = map.get_node("HUD/Minimap")
 	var goal = rear.get_node("Keepsake")
+	var wall_position: Vector2 = rear.distant_wall.position
+	_expect(rear.distant_wall.get_rect().size.x * rear.distant_wall.scale.x >= rear.bed[-1].x, chapter+": wall spans the entire passage")
 	await _frames(12)
 	p.travel_rescue_passage(path.get_node("WayBack").global_position+Vector2.UP*25)
 	await _ski(p,door.global_position.x)
@@ -83,6 +85,7 @@ func _visit(chapter: String) -> void:
 		_expect(not mini.panel.visible,"closing the atlas never pins the pocket map")
 		peek.pressed=false
 		get_viewport().push_input(peek)
+	_expect(rear.distant_wall.position.is_equal_approx(wall_position),chapter+": near wall stays anchored while the skier climbs")
 	var exit = path.get_node("RearExit")
 	await _ski(p,exit.global_position.x)
 	_expect(InteractionFocus.focused==exit and p.is_on_floor(),chapter+": upper path drops into the continuous lower track: "+str(p.position))

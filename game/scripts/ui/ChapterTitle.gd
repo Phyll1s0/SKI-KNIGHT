@@ -2,8 +2,8 @@ extends Control
 
 signal finished
 
-const LENGTH := 2.85
-const OUT := 0.48
+const LENGTH := 1.75
+const OUT := 0.55
 const ACTS := ["第一幕","第二幕","第三幕","第四幕","第五幕"]
 const INK := preload("res://scripts/ui/SummitUI.gd")
 var brush: Font
@@ -46,12 +46,9 @@ func _draw() -> void:
 	var alpha := 1.0 - smoothstep(LENGTH - OUT, LENGTH, elapsed)
 	var k := minf(1.0, minf(size.x / 920, size.y / 440))
 	draw_set_transform(size * 0.5, 0, Vector2.ONE * k)
-	var ink := Color("#bac5cf", smoothstep(0, 0.55, elapsed) * alpha)
-	_center_text(ACTS[act], Vector2(0, -104), 40, ink)
-	for i in title.length():
-		var t := smoothstep(0, 0.64, elapsed - 0.15 - i * 0.09)
-		var x := (i - (title.length() - 1) * 0.5) * 157
-		_center_text(title[i], Vector2(x, 24 + (1 - t) * 10), 148, Color("#f6f5ef", t * alpha))
+	var opacity := smoothstep(0,0.25,elapsed)*alpha
+	_center_text(ACTS[act], Vector2(0,-44), 29, Color("#bac5cf",opacity))
+	_center_text(title, Vector2(0,20), 66, Color("#f6f5ef",opacity))
 
 func _center_text(text: String, point: Vector2, pixels: int, color: Color) -> void:
 	var span := brush.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels)

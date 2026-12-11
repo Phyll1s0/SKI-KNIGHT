@@ -4,8 +4,17 @@ const BEAM := Color("#4d4a48")
 const TIMBER := Color("#98785c")
 const BRASS := Color("#d3ae75")
 const CLOTH := Color("#bd715e")
+const FIXTURES := preload("res://assets/generated/foregrounds/pass_fixtures.webp")
 var station := ""
 var phase := 0.0
+
+static func fixture(canvas: Node2D, type: String, foot: Vector2) -> void:
+	var source := Rect2(384 if type == "thaw" else 0,0,384,320)
+	var size := Vector2(165,137.5)
+	canvas.draw_texture_rect_region(FIXTURES,Rect2(foot-Vector2(size.x/2,size.y*315/320),size),source)
+
+func _ready() -> void:
+	set_process(station in ["mail","echo"])
 
 func _process(delta: float) -> void:
 	if not get_viewport_rect().grow(240).has_point(get_global_transform_with_canvas().origin):
@@ -26,20 +35,8 @@ func _draw() -> void:
 				draw_line(Vector2(-9,7),Vector2(9,7),BEAM,3)
 				draw_polyline(PackedVector2Array([Vector2(-6,10),Vector2(-12,33),Vector2(-10,48)]),Color("#826f5e"),2,true)
 				draw_rect(Rect2(0,23,11,8),Color("#d9c8aa"))
-		"thaw":
-			_post(4,70)
-			draw_polyline(PackedVector2Array([Vector2(-88,0),Vector2(-88,-34),Vector2(4,-34),Vector2(4,-69),Vector2(91,-69)]),BRASS,8,true)
-			draw_set_transform(Vector2(4,-69),phase*0.5)
-			draw_circle(Vector2.ZERO,29,BEAM,false,5,true)
-			for i in 6:
-				draw_line(Vector2.ZERO,Vector2.RIGHT.rotated(i*TAU/6)*27,TIMBER,4,true)
-		"sail":
-			_post(-88,144)
-			_post(96,102)
-			var belly := sin(phase)*7
-			var sail := PackedVector2Array([Vector2(-83,-139),Vector2(92,-98),Vector2(71+belly,-39),Vector2(2+belly,-53),Vector2(-52,-76)])
-			draw_colored_polygon(sail,Color("#c2bba1"))
-			draw_polyline(PackedVector2Array([sail[0],sail[3],sail[2]]),CLOTH,4,true)
+		"thaw","sail":
+			fixture(self,station,Vector2.ZERO)
 		"echo":
 			draw_line(Vector2(-85,-18),Vector2(82,-18),BEAM,10)
 			for i in 5:

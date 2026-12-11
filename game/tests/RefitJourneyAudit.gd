@@ -55,7 +55,7 @@ func _run() -> void:
 	for glyph in "第一二三四五幕雪山入口冰川迷宫暴风高地下窟顶峰":
 		_expect(SceneManager._chapter.brush.has_char(glyph.unicode_at(0)), "chapter glyph: " + glyph)
 	SceneManager.go_to(target, "FromCabin", true)
-	_expect(not SceneManager.is_chapter_intro(), "revisiting a pass never replays its title")
+	_expect(not SceneManager.is_chapter_intro(), "reloading the same scene skips its title")
 	await _frames(70)
 	map = get_tree().current_scene
 	var p = map.get_node("Player")
@@ -132,6 +132,10 @@ func _run() -> void:
 	_expect(p._get_incoming_damage_value(8, "冰球炮弹") == 8, "drop suspends lining")
 	EquipmentManager.equip(SUIT)
 	_expect(EquipmentManager.refit_bonus(SUIT) == 2, "recovery restores lining")
+	SceneManager.go_to(target, "FromCabin", true)
+	await _frames(58)
+	_expect(SceneManager._chapter.visible and SceneManager._chapter.title == "雪山入口", "a return from another act replays its title")
+	await SceneManager.scene_transition_finished
 	for failure in failures:
 		push_error(failure)
 	if failures.is_empty():

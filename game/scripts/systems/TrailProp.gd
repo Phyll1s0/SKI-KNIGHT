@@ -41,6 +41,12 @@ func _ready() -> void:
 		frame = 0 if get_parent().shop_role == 1 else 1
 		factor = 0.37
 		self_modulate = Color("#cad2d8") if highlands else Color("#dae4ed")
+	elif kind == Kind.SIGN and sign_kind == 1 and (region == Region.GLACIER or highlands):
+		texture = preload("res://assets/generated/foregrounds/pass_fixtures.webp")
+		hframes = 2
+		vframes = 2
+		frame = 2 if highlands else 3
+		factor = 0.27
 	elif natural:
 		texture = ROCK_MOUTHS
 		hframes = 2
