@@ -67,7 +67,9 @@ Continuous overscanned mountain panoramas, painted stone-and-timber architecture
 
 The four guardians wait beyond a threshold: Starfrost Vault, Wind-Eye Chapel, Chain Crucible and Crownless Sanctum. Passing the entrance is safe. Step inside to commit to the duel; victory opens the way back.
 
-**Soundtrack:** Listen to the [main theme](game/assets/sounds/music/main_menu.ogg) and its [battle variation](game/assets/sounds/music/keepers.ogg). Each act has a quieter arrangement of the same climbing phrase.
+**Soundtrack:** [Before the First Run](game/assets/sounds/music/main_menu.ogg) opens on fingerpicked nylon strings and piano; a solo cello answers in the second verse. Beyond a guardian's door, [Break the White Lock](game/assets/sounds/music/keepers.ogg) brings in distorted guitars, picked bass and drums. The middle drops to half-time before the lead guitar carries the chorus home. Each act keeps its own quiet exploration cue.
+
+Both pieces are original compositions rendered with S. Christian Collins' [GeneralUser GS](https://www.schristiancollins.com/generaluser.php).
 
 ### Layers Beneath and Across the Mountain
 
