@@ -68,6 +68,11 @@ static func install(map: Node2D) -> void:
 				polygon.append(Vector2(limits.end.x, 1520))
 				polygon = Geometry2D.convex_hull(polygon)
 				polygon.resize(polygon.size() - 1)
+			if zone==3 and path=="FloorBossArena" and child is CollisionShape2D:
+				# Only the eastern overhang shelters a descending route. The western
+				# half meets the summit spine and the solid rock below the first bend.
+				_join(shells,PackedVector2Array([Vector2(2800,320),Vector2(3600,320),
+					Vector2(3600,1520),Vector2(2800,1520)]))
 			if path in CIRQUE_SHELVES:
 				shelves.append(polygon)
 			else:

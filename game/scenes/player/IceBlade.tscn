@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" path="res://scripts/player/IceBlade.gd" id="1"]
 
+[ext_resource type="Texture2D" path="res://assets/generated/effects/ice_slash_effect.png" id="fx"]
+
 [sub_resource type="CapsuleShape2D" id="Shape_blade"]
 radius = 4.0
 height = 20.0
@@ -10,11 +12,12 @@ height = 20.0
 script = ExtResource("1")
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
-# 接入：assets/sprites/ui/iceblade.png（或 equipment/goggles_2.png 临时）
+texture = ExtResource("fx")
+scale = Vector2(0.14, 0.09)
 
 [node name="Area2D" type="Area2D" parent="."]
-collision_layer = 4
-collision_mask = 1
+collision_layer = 0
+collision_mask = 5
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D"]
 shape = SubResource("Shape_blade")

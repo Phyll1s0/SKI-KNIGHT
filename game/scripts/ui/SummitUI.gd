@@ -5,7 +5,10 @@ const IVORY := Color("#fff4dd")
 const GOLD := Color("#ffda94")
 
 static func heading(label: Label, pixels: int) -> void:
-	label.add_theme_font_override("font", load(BRUSH))
+	var face := FontVariation.new()
+	face.base_font = load(BRUSH)
+	face.fallbacks = [preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")]
+	label.add_theme_font_override("font", face)
 	label.add_theme_font_size_override("font_size", pixels)
 	label.add_theme_color_override("font_color", IVORY)
 

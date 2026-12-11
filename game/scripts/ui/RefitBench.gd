@@ -72,7 +72,7 @@ func _strip(layout: Control) -> HBoxContainer:
 
 func open(at_rest: bool) -> void:
 	workshop = at_rest
-	heading.text = "装备改良" if workshop else "装备"
+	heading.text = "改良" if workshop else "雪具"
 	show()
 	if workshop:
 		for slot: EquipmentManager.Slot in slots:
@@ -136,6 +136,13 @@ func _select(slot: EquipmentManager.Slot) -> void:
 				break
 	elif not workshop and equipped:
 		stock.text += "    ·    可在休息点改良"
+	if not workshop:
+		stock.text = {
+			EquipmentManager.Slot.SNOWBOARD:"压住两道板刃，稳稳收住下坡的速度。",
+			EquipmentManager.Slot.GOGGLES:"沿镜缘找破绽；换上照明镜片，冰窟也有了轮廓。",
+			EquipmentManager.Slot.HELMET:"内衬吃下撞击，双板不易被掀离雪道。",
+			EquipmentManager.Slot.SUIT:"挡住寒风，也为近身交锋留下一层防护。"
+		}[slot] if equipped else ""
 	action.visible = workshop and EquipmentManager.can_refit(slot)
 	for button: Button in slots.values():
 		button.focus_neighbor_bottom = button.get_path_to(action if action.visible else leave)

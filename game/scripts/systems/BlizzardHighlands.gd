@@ -6,7 +6,7 @@ const _BLIZZARD_SURFACE_TEXTURE := "res://assets/generated/terrain/blizzard_hard
 const _BLIZZARD_FOREGROUND_TEXTURE := "res://assets/generated/foregrounds/blizzard_flag_foreground.png"
 const _BOSS2_DEFEATED_FLAG := "boss2_defeated"
 const _BOSS2_INTRO_SEEN_FLAG := "boss2_intro_seen"
-const _BOSS2_INTRO_QUOTE := "盾内侧的铭牌写着：风门卫长，赫尔岑。\n他背向王座、面朝来路；守的从来是不该被风吹开的第二扇门。"
+const _BOSS2_INTRO_QUOTE := "盾内侧的铭牌写着：风门卫长，赫尔岑。\n她背向王座、面朝来路；守的从来是不该被风吹开的第二扇门。"
 const _BOSS2_DEFEAT_QUOTE := "赫尔岑终于把盾放平了。盾后不是王座，是一条下井的梯子。\n「她来过。她没往上走，她去找风是从哪里漏出来的。」"
 const _BOSS2_IDENTITY_ENTRY_ID := "boss_identity_second_lock"
 const _BOSS2_ARENA_LAYOUT_NAME := "GeneratedBoss2ArenaLayout"
@@ -273,8 +273,8 @@ func _ensure_boss2_arena_layout() -> void:
 
 	arena.add_child(_make_boss2_arena_rect(
 		"Boss2ArenaFloor",
-		Vector2(3460.0, 240.0),
-		Vector2(900.0, 40.0),
+		Vector2(3525.0, 240.0),
+		Vector2(1030.0, 40.0),
 		Color(0.58, 0.76, 0.96, 0.94)
 	))
 	arena.add_child(_make_boss2_arena_rect(
@@ -339,15 +339,7 @@ func _add_boss2_arena_trigger(arena: Node) -> void:
 	arena.add_child(trigger)
 
 func _add_boss2_arena_visuals(arena: Node) -> void:
-	_MAP_VISUAL_HELPER.add_route_arch(
-		arena,
-		"Boss2WindShrineArch",
-		Vector2(3460.0, 240.0),
-		360.0,
-		190.0,
-		Color(0.46, 0.62, 0.82, 0.46),
-		-2
-	)
+	preload("res://scripts/systems/LockCourt.gd").install(arena,arena.get_node("Boss2ArenaFloor"),arena.get_node(_BOSS2_ARENA_GATE_NAME),false)
 	var wind_layer := Node2D.new()
 	wind_layer.name = "Boss2WindLayer"
 	wind_layer.position = Vector2(3080.0, 0.0)
@@ -397,7 +389,7 @@ func _record_boss2_identity() -> void:
 	StoryLogManager.record_entry(
 		_BOSS2_IDENTITY_ENTRY_ID,
 		"第二守锁者：赫尔岑",
-		"冻结守卫曾任风门卫长。他把盾钉在门外，不是阻止骑士上山，而是防止门后的白夜寒气借风下山。",
+		"冻结守卫曾任风门卫长。她把盾钉在门外，不是阻止骑士上山，而是防止门后的白夜寒气借风下山。",
 		"冻结守卫竞技场",
 		"守锁者身份"
 	)
@@ -497,8 +489,8 @@ func _setup_highland_rooms() -> void:
 			"landmark": "风门神龛与冻结守卫竞技场",
 			"challenge": "击败冻结守卫，取得雪镜升级零件",
 			"challenge_flag": _BOSS2_DEFEATED_FLAG,
-			"rect": Rect2(2900, -180, 900, 540),
-			"camera": Rect2(2900, -180, 900, 940),
+			"rect": Rect2(2900, -180, 1140, 540),
+			"camera": Rect2(2900, -180, 1140, 940),
 			"exits": [
 				make_room_exit("gate_to_rift", Vector2(2900, 360), "left", "wind_column_rift", "branch"),
 				make_room_exit("gate_to_antechamber", Vector2(3040, 360), "down", "guard_antechamber", "boss"),

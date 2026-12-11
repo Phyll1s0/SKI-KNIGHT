@@ -88,7 +88,7 @@ func _blocked() -> bool:
 	if get_tree().paused or has_open_panel() or SceneManager.is_world_input_blocked():
 		return true
 	var rider := get_tree().get_first_node_in_group("player")
-	return rider != null and rider.has_method("is_traversing_depth") and rider.is_traversing_depth()
+	return rider != null and rider.has_method("is_traversing_depth") and (rider.is_traversing_depth() or rider.aboard_balloon)
 
 func _input(event: InputEvent) -> void:
 	# The panel keeps ownership until it closes, even when a note pauses the tree.

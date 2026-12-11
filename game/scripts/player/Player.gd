@@ -249,7 +249,7 @@ func _get_ice_blade_damage_value() -> int:
 	return int(round(float(ice_blade_damage) * (1.0 + EquipmentManager.attack_damage_bonus())))
 
 func _physics_process(delta: float) -> void:
-	if _is_dead:
+	if _is_dead or aboard_balloon:
 		return
 	if is_traversing_depth():
 		_step_depth_passage(delta)
@@ -485,6 +485,8 @@ func _place_in_passage(at: Vector2) -> void:
 	_last_grounded_y = at.y
 	_airborne_peak_y = at.y
 	reset_physics_interpolation()
+
+var aboard_balloon := false
 
 func is_traversing_depth() -> bool:
 	return _depth_elapsed >= 0.0
@@ -1103,7 +1105,7 @@ signal respawn_countdown(seconds_left: int)
 signal respawned
 # ── Hit / Death ────────────────────────────────────────────
 func take_damage(amount: int, hit_source_position: Vector2 = Vector2.ZERO, source_name: String = "", weight: int = RiderImpact.LIGHT) -> void:
-	if _invincible_timer > 0.0 or _is_dead or is_traversing_depth():
+	if _invincible_timer > 0.0 or _is_dead or is_traversing_depth() or aboard_balloon:
 		return
 	var final_damage: int = _get_incoming_damage_value(amount, source_name)
 	_last_damage_source = source_name if not source_name.strip_edges().is_empty() else "未知伤害"

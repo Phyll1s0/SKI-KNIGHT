@@ -25,6 +25,7 @@ func _ready() -> void:
 	quit_btn.visible = not OS.has_feature("web")
 	_menu_input_guard_active = true
 	_set_menu_input_enabled(false)
+	_build_slots()
 	_refresh_save_ui()
 	INK.heading(title_label, 108)
 	$Overwrite/Keep.pressed.connect(_cancel_new_game)
@@ -38,6 +39,41 @@ func _ready() -> void:
 
 func _refresh_save_ui() -> void:
 	continue_btn.visible = SaveSystem.has_save()
+	$MainButtons/SlotBtn.text = "存档 %02d" % SaveSystem.active_slot
+
+func _build_slots() -> void:
+	$MainButtons/SlotBtn.pressed.connect(_open_slots)
+	for n in range(1,SaveSystem.SLOT_COUNT+1):
+		var button := Button.new()
+		button.custom_minimum_size.y = 44
+		button.pressed.connect(_choose_slot.bind(n))
+		$Slots.add_child(button)
+		INK.style_button(button)
+	var back := Button.new()
+	back.text = "返回"
+	back.custom_minimum_size.y = 40
+	back.pressed.connect(_close_slots)
+	$Slots.add_child(back)
+	INK.style_button(back)
+
+func _open_slots() -> void:
+	if _menu_input_guard_active or SceneManager.is_transitioning(): return
+	for i in SaveSystem.SLOT_COUNT:
+		$Slots.get_child(i).text = "%02d     %s" % [i+1,SaveSystem.slot_label(i+1)]
+	main_buttons.hide()
+	$Slots.show()
+	$Slots.get_child(SaveSystem.active_slot-1).grab_focus()
+
+func _choose_slot(n: int) -> void:
+	SaveSystem.select_slot(n)
+	_refresh_save_ui()
+	_close_slots()
+	(continue_btn if continue_btn.visible else start_btn).grab_focus()
+
+func _close_slots() -> void:
+	$Slots.hide()
+	main_buttons.show()
+	$MainButtons/SlotBtn.grab_focus()
 
 func _animate_entrance() -> void:
 	title_label.modulate.a = 0.0
@@ -62,6 +98,7 @@ func _on_start_pressed() -> void:
 		return
 	if SaveSystem.has_save():
 		main_buttons.hide()
+		$Overwrite/Question.text = "替换存档 %02d？" % SaveSystem.active_slot
 		$Overwrite.show()
 		$Overwrite/Keep.grab_focus()
 		return
@@ -73,7 +110,10 @@ func _cancel_new_game() -> void:
 	start_btn.grab_focus()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if $Overwrite.visible and event.is_action_pressed("ui_cancel"):
+	if $Slots.visible and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_close_slots()
+	elif $Overwrite.visible and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		_cancel_new_game()
 
@@ -171,6 +211,7 @@ func _set_menu_input_enabled(enabled: bool) -> void:
 	keybind_btn.disabled = not enabled
 	gamepad_btn.disabled = not enabled
 	quit_btn.disabled = not enabled
+	$MainButtons/SlotBtn.disabled = not enabled
 	back_btn.disabled = not enabled
 
 func _is_menu_activation_still_pressed() -> bool:

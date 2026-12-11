@@ -7,28 +7,28 @@ const _BOSS_ATTACK_TELEGRAPH := preload("res://scripts/systems/BossAttackTelegra
 const _BOSS_REWARD_PICKUP_SCENE := preload("res://scenes/systems/BossRewardPickup.tscn")
 const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
-const _GENERATED_SHEET_PATH := "res://assets/generated/animation/frozen_guard_timeline_12x320.png"
-const _GENERATED_FRAME_COUNT := 12
-const _GENERATED_SPRITE_SCALE := Vector2(0.52, 0.52)
+const _GENERATED_SHEET_PATH := "res://assets/generated/animation/wind_warden.webp"
+const POSES := preload("res://scripts/systems/KeeperPoses.gd")
+const _GENERATED_SPRITE_SCALE := Vector2(0.67, 0.67)
 
 signal defeated
 
 # ── Stats ──────────────────────────────────────────────────
-@export var max_hp: int = 760
+@export var max_hp: int = 1030
 @export var march_damage: int = 16
-@export var spin_damage: int = 24
-@export var slam_damage: int = 38
-@export var march_speed: float = 62.0
+@export var spin_damage: int = 32
+@export var slam_damage: int = 50
+@export var march_speed: float = 82.0
 @export var gravity: float = 980.0
 @export var detect_range: float = 500.0
 @export var spin_range: float = 300.0
 @export var slam_range: float = 240.0
-@export var spin_cooldown: float = 4.8
-@export var slam_cooldown: float = 6.5
+@export var spin_cooldown: float = 3.8
+@export var slam_cooldown: float = 5.3
 @export var exp_reward: int = 380
-@export var shield_bash_damage: int = 22
+@export var shield_bash_damage: int = 30
 @export var shield_bash_speed: float = 210.0
-@export var shield_bash_cooldown: float = 4.6
+@export var shield_bash_cooldown: float = 3.6
 @export var slam_air_track_speed: float = 132.0
 @export var slam_air_accel: float = 420.0
 @export var arena_min_x: float = 0.0
@@ -76,6 +76,7 @@ func _ready() -> void:
 	hp = max_hp
 	_ensure_placeholder_visuals()
 	_apply_generated_sprite_sheet()
+	preload("res://scripts/systems/KeeperContact.gd").install(self,Vector2(52,109),19)
 	_telegraph = _BOSS_ATTACK_TELEGRAPH.new()
 	add_child(_telegraph)
 	march_area.monitoring = false
@@ -108,8 +109,8 @@ func _apply_generated_sprite_sheet() -> void:
 	if texture == null:
 		return
 	sprite.texture = texture
-	sprite.hframes = _GENERATED_FRAME_COUNT
-	sprite.vframes = 1
+	sprite.hframes = 10
+	sprite.vframes = 6
 	sprite.frame = 0
 	sprite.scale = _GENERATED_SPRITE_SCALE
 	_ANIMATION_TIMELINE.align_soles(sprite, $CollisionShape2D, 217.0)
@@ -129,24 +130,24 @@ func _update_visual() -> void:
 		return
 	match state:
 		State.MARCH:
-			_ANIMATION_TIMELINE.apply(sprite, [0, 1, 2, 3], _state_timer, 0.60, true)
+			POSES.play(sprite, [0, 1, 2, 1, 0], _state_timer, 0.60, true)
 		State.SPIN_WINDUP:
-			_ANIMATION_TIMELINE.apply(sprite, [3, 4], _state_timer, 0.78)
+			POSES.play(sprite, [0, 3, 4], _state_timer, 0.78)
 		State.SPINNING:
-			_ANIMATION_TIMELINE.apply(sprite, [4, 5, 6], _state_timer, 0.32)
+			POSES.play(sprite, [4, 5, 6], _state_timer, 0.32)
 		State.RECOVERY:
 			var recover_start := 6 if _last_attack == "spin" else (9 if _last_attack == "slam" else 5)
-			_ANIMATION_TIMELINE.apply(sprite, [recover_start, 7, 3, 0], _state_timer, _recovery_duration)
+			POSES.play(sprite, [recover_start, 3, 0], _state_timer, _recovery_duration)
 		State.SLAM_WINDUP:
-			_ANIMATION_TIMELINE.apply(sprite, [3, 8], _state_timer, 0.68)
+			POSES.play(sprite, [0, 3, 8], _state_timer, 0.68)
 		State.SLAM_AIR:
 			sprite.frame = 8
 		State.SLAM_LAND:
-			_ANIMATION_TIMELINE.apply(sprite, [8, 9], _state_timer, 0.24)
+			POSES.play(sprite, [8, 9], _state_timer, 0.24)
 		State.BASH_WINDUP:
-			_ANIMATION_TIMELINE.apply(sprite, [3, 4], _state_timer, 0.52)
+			POSES.play(sprite, [0, 3, 4], _state_timer, 0.52)
 		State.BASHING:
-			_ANIMATION_TIMELINE.apply(sprite, [4, 5], _state_timer, 0.34)
+			POSES.play(sprite, [4, 5], _state_timer, 0.34)
 		State.STAGGER, State.HURT:
 			sprite.frame = 10
 		State.DEAD:
@@ -298,13 +299,16 @@ func _physics_process(delta: float) -> void:
 			if _telegraph != null:
 				_telegraph.show_forward(_facing, 140.0, "", -8.0)
 			if _state_timer >= 0.52:
-				velocity.x = _facing * shield_bash_speed
+				velocity.x = 0.0
 				_attack_hit_done = false
 				_last_attack = "bash"
 				_change_state(State.BASHING)
 
 		State.BASHING:
-			_hit_player_in_box(96.0, 44.0, shield_bash_damage, "冻结守卫盾击")
+			var drive := smoothstep(0,0.08,_state_timer)*(1.0-smoothstep(0.22,0.34,_state_timer))
+			velocity.x = _facing * shield_bash_speed * 1.32 * drive
+			if _state_timer >= 0.08 and _state_timer <= 0.26:
+				_hit_player_in_box(96.0, 44.0, shield_bash_damage, "冻结守卫盾击")
 			if _state_timer >= 0.34:
 				velocity.x = 0.0
 				_bash_timer = shield_bash_cooldown
@@ -348,6 +352,9 @@ func _physics_process(delta: float) -> void:
 	if shield_sprite:
 		shield_sprite.visible = false if _using_generated_sheet else not _shield_broken
 	_update_visual()
+	var brace := 0.085*smoothstep(0,0.48,_state_timer) if state==State.BASH_WINDUP else 0.0
+	var drive := 0.105*sin(PI*clampf(_state_timer/0.34,0,1)) if state==State.BASHING else 0.0
+	_ANIMATION_TIMELINE.plant_pose(sprite,$CollisionShape2D,217,_GENERATED_SPRITE_SCALE,_facing*(drive-brace),brace,delta)
 
 var _phase2_stagger_time: float = 2.0  # 护盾破碎硬直时间
 

@@ -176,7 +176,7 @@ func _test_boss_timelines() -> void:
 		enemy.set_physics_process(false)
 		var enemy_sprite := enemy.get_node_or_null("Sprite2D") as Sprite2D
 		var lynx := scene_path.ends_with("IceLynx.tscn")
-		_expect(enemy_sprite != null and enemy_sprite.hframes*enemy_sprite.vframes == (117 if lynx else 12), "%s uses its full pose atlas" % scene_path.get_file())
+		_expect(enemy_sprite != null and enemy_sprite.hframes*enemy_sprite.vframes == (117 if lynx else (60 if scene_path.get_file() in ["FrozenGuard.tscn","AvalancheGiant.tscn"] else 12)), "%s uses its full pose atlas" % scene_path.get_file())
 		if lynx:
 			var image := Image.load_from_file(ProjectSettings.globalize_path(enemy_sprite.texture.resource_path))
 			_expect(image.get_size()==Vector2i(2592,2080),"vault atlas cell dimensions match the sprite")

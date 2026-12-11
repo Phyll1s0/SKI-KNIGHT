@@ -418,11 +418,28 @@ func _test_ice_lynx_boss(player: MockPlayer) -> void:
 	_expect(not boss.has_method("_check_contact_damage"), "ice lynx has no contact damage method")
 
 
+func _verify_body_touch(boss: Node, player: MockPlayer) -> void:
+	var core = boss.get_node("ArmoredBody")
+	boss._combat_grace_timer = 0
+	player.reset_hits()
+	core._touch(player)
+	core._leave(player)
+	core._touch(player)
+	_expect(player.hit_count==1 and player.total_damage==core.damage,"touch damages once even after immediate re-entry")
+	boss._narrative_intro_active = true
+	core._pulse()
+	_expect(player.hit_count==1,"story poses cannot hurt the rider")
+	boss._narrative_intro_active = false
+	core._leave(player)
+	core._pulse()
+	player.reset_hits()
+
 func _test_frozen_guard_boss(player: MockPlayer) -> void:
 	var boss = _spawn_enemy("guard", Vector2(2600.0, 0.0))
 	if boss == null:
 		return
 	var states := _states(boss)
+	_verify_body_touch(boss,player)
 	boss._player = player
 	player.global_position = boss.global_position + Vector2(24.0, 0.0)
 	_expect(boss.get_phase_attack_set().size() <= 3, "frozen guard phase has no more than three base attacks")
@@ -458,6 +475,7 @@ func _test_avalanche_giant_boss(player: MockPlayer) -> void:
 	_expect(boss.get_phase_attack_set().size() <= 3, "avalanche giant phase has no more than three base attacks")
 	_expect(not boss.punch_area.monitoring and not boss.slam_area.monitoring and not boss.avalanche_area.monitoring, "avalanche giant starts with damage areas disabled")
 	player.global_position = boss.global_position + Vector2(120,0)
+	_verify_body_touch(boss,player)
 	boss._change_state(states.SLAM_WINDUP)
 	boss._show_landing_mark()
 	var landing: Vector2 = boss._slam_mark

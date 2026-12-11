@@ -4,32 +4,32 @@ const _PLACEHOLDER_VISUALS := preload("res://scripts/systems/BossPlaceholderVisu
 const _BOSS_ATTACK_TELEGRAPH := preload("res://scripts/systems/BossAttackTelegraph.gd")
 const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
-const _GENERATED_SHEET_PATH := "res://assets/generated/animation/avalanche_giant_timeline_12x320.png"
-const _GENERATED_FRAME_COUNT := 12
-const _GENERATED_SPRITE_SCALE := Vector2(0.70, 0.70)
+const _GENERATED_SHEET_PATH := "res://assets/generated/animation/chain_engine.webp"
+const POSES := preload("res://scripts/systems/KeeperPoses.gd")
+const _GENERATED_SPRITE_SCALE := Vector2(0.91, 0.91)
 
 signal defeated
 
-@export var max_hp: int = 1080
-@export var punch_damage: int = 28
-@export var slam_damage: int = 42
-@export var avalanche_damage: int = 25
-@export var move_speed: float = 92.0
+@export var max_hp: int = 1490
+@export var punch_damage: int = 37
+@export var slam_damage: int = 55
+@export var avalanche_damage: int = 33
+@export var move_speed: float = 114.0
 @export var gravity: float = 980.0
 @export var detect_range: float = 720.0
 @export var melee_range: float = 72.0
 @export var slam_range: float = 220.0
 @export var avalanche_range: float = 360.0
-@export var slam_cooldown: float = 4.6
+@export var slam_cooldown: float = 3.8
 @export var avalanche_cooldown: float = 3.8
 @export var exp_reward: int = 620
 @export var gold_reward: int = 220
-@export var sweep_damage: int = 25
+@export var sweep_damage: int = 33
 @export var sweep_cooldown: float = 4.2
-@export var rush_damage: int = 30
+@export var rush_damage: int = 40
 @export var rush_speed: float = 300.0
 @export var rush_range: float = 520.0
-@export var rush_cooldown: float = 4.9
+@export var rush_cooldown: float = 3.9
 @export var quake_damage: int = 26
 @export var stagger_lockout: float = 0.75
 @export var slam_air_track_speed: float = 178.0
@@ -88,6 +88,7 @@ func _ready() -> void:
 	add_to_group("enemy")
 	_ensure_placeholder_visuals()
 	_apply_generated_sprite_sheet()
+	preload("res://scripts/systems/KeeperContact.gd").install(self,Vector2(108,154),25)
 	_telegraph = _BOSS_ATTACK_TELEGRAPH.new()
 	add_child(_telegraph)
 	punch_area.monitoring = false
@@ -123,8 +124,8 @@ func _apply_generated_sprite_sheet() -> void:
 	if texture == null:
 		return
 	sprite.texture = texture
-	sprite.hframes = _GENERATED_FRAME_COUNT
-	sprite.vframes = 1
+	sprite.hframes = 10
+	sprite.vframes = 6
 	sprite.frame = 0
 	sprite.scale = _GENERATED_SPRITE_SCALE
 	_ANIMATION_TIMELINE.align_soles(sprite, $CollisionShape2D, 217.0)
@@ -149,36 +150,36 @@ func _update_visual() -> void:
 		return
 	match state:
 		State.ROAM:
-			_ANIMATION_TIMELINE.apply(sprite, [0, 1, 2, 3], _state_timer, 0.64, true)
+			POSES.play(sprite, [0, 1, 2, 1, 0], _state_timer, 0.64, true)
 		State.PUNCH_WINDUP:
-			_ANIMATION_TIMELINE.apply(sprite, [2, 3], _state_timer, 0.40)
+			POSES.play(sprite, [0, 4, 3], _state_timer, 0.40)
 		State.PUNCH:
-			_ANIMATION_TIMELINE.apply(sprite, [3, 5], _state_timer, 0.18)
+			POSES.play(sprite, [3, 4, 5], _state_timer, 0.18)
 		State.SWEEP_WINDUP:
-			_ANIMATION_TIMELINE.apply(sprite, [3, 6], _state_timer, 0.46)
+			POSES.play(sprite, [3, 6], _state_timer, 0.46)
 		State.SWEEP:
-			_ANIMATION_TIMELINE.apply(sprite, [6, 3, 5], _state_timer, _SWEEP_TIME)
+			POSES.play(sprite, [6, 3, 5], _state_timer, _SWEEP_TIME)
 		State.AVALANCHE_CAST:
-			_ANIMATION_TIMELINE.apply(sprite, [3, 7], _state_timer, 1.05)
+			POSES.play(sprite, [3, 7], _state_timer, 1.05)
 		State.RUSH_WINDUP:
-			_ANIMATION_TIMELINE.apply(sprite, [3, 7], _state_timer, 0.55)
+			POSES.play(sprite, [0, 3, 7], _state_timer, 0.45 if _phase2 else 0.55)
 		State.RUSHING:
-			_ANIMATION_TIMELINE.apply(sprite, [7, 5], _state_timer, 0.30)
+			POSES.play(sprite, [7, 5], _state_timer, 0.30)
 		State.RUSH_RECOVER:
-			_ANIMATION_TIMELINE.apply(sprite, [7, 3, 0], _state_timer, 0.55)
+			POSES.play(sprite, [5, 7, 3, 0], _state_timer, 0.55)
 		State.SLAM_WINDUP:
-			_ANIMATION_TIMELINE.apply(sprite, [2, 3], _state_timer, 0.60)
+			POSES.play(sprite, [2, 3], _state_timer, 0.60)
 		State.SLAM_AIR:
-			sprite.frame = 2 if velocity.y<0 else 3
+			POSES.play(sprite,[3,8],_state_timer,0.27)
 		State.SLAM_LAND:
-			_ANIMATION_TIMELINE.apply(sprite, [3, 9], _state_timer, 0.28)
+			POSES.play(sprite, [8, 9], _state_timer, 0.18)
 		State.RECOVERY:
 			var recover_start := 5
 			match _last_attack:
 				"slam": recover_start = 9
 				"avalanche", "rush": recover_start = 7
-				"sweep": recover_start = 6
-			_ANIMATION_TIMELINE.apply(sprite, [recover_start, 3, 0], _state_timer, _recovery_duration)
+				"sweep": recover_start = 5
+			POSES.play(sprite, [recover_start, 3, 0], _state_timer, _recovery_duration)
 		State.ENRAGE, State.HURT:
 			sprite.frame = 10
 		State.DEAD:
@@ -352,10 +353,13 @@ func _physics_process(delta: float) -> void:
 			if _state_timer >= windup_time:
 				_rush_hit_done = false
 				_last_attack = "rush"
-				velocity.x = _facing * rush_speed * (1.14 if _phase2 else 1.0)
+				velocity.x = 0.0
 				_change_state(State.RUSHING)
 		State.RUSHING:
-			if not _rush_hit_done and _state_timer <= 0.30:
+			var duration := 0.48 if _phase2 else 0.58
+			var drive := smoothstep(0,0.10,_state_timer)*(1-smoothstep(duration-0.16,duration,_state_timer))
+			velocity.x = _facing*rush_speed*drive*(1.38 if _phase2 else 1.2)
+			if not _rush_hit_done and _state_timer >= 0.095 and _state_timer <= 0.30:
 				_rush_hit_done = _hit_player_in_box(132.0, 70.0, rush_damage, "雪崩巨人冰峰冲撞")
 			if is_on_wall() or _state_timer >= (0.48 if _phase2 else 0.58):
 				velocity.x = 0.0
@@ -460,6 +464,8 @@ func _pose_load(dt: float) -> void:
 			squash = 0.095*smoothstep(0,0.44,_state_timer)
 			tilt = -squash
 		State.SWEEP: tilt = lerpf(-0.09,0.13,smoothstep(0,_SWEEP_TIME,_state_timer))
+		State.RUSH_WINDUP: squash = 0.08*smoothstep(0,0.42,_state_timer)
+		State.RUSHING: tilt = 0.12*clampf(absf(velocity.x)/rush_speed,0,1)
 		State.SLAM_AIR: squash = -0.045
 		State.SLAM_LAND: squash = 0.12*(1-smoothstep(0,0.28,_state_timer))
 		State.ROAM: tilt = 0.032*clampf(absf(velocity.x)/move_speed,0,1)

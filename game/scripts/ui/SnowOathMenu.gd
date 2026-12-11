@@ -13,7 +13,10 @@ var _did_pause_tree := false
 var _font: Font = null
 
 var _screen: Control = null
-var _list_box: VBoxContainer = null
+const PINS := preload("res://assets/generated/foregrounds/oath_brooches.webp")
+const INK := preload("res://scripts/ui/SummitUI.gd")
+var _portrait: TextureRect
+var _list_box: GridContainer = null
 var _capacity_label: Label = null
 var _status_label: Label = null
 var _detail_name: Label = null
@@ -112,15 +115,16 @@ func _build_ui() -> void:
 	var title := Label.new()
 	title.name = "Title"
 	title.text = "雪誓徽记"
-	title.position = Vector2(30, 18)
+	title.position = Vector2(52, 28)
 	title.size = Vector2(360, 44)
 	title.add_theme_font_override("font", _font)
 	title.add_theme_font_size_override("font_size", 28)
 	title.add_theme_color_override("font_color", Color(0.90, 0.97, 1.0, 1.0))
+	INK.heading(title,42)
 	_screen.add_child(title)
 	_capacity_label = Label.new()
 	_capacity_label.name = "Capacity"
-	_capacity_label.position = Vector2(30, 66)
+	_capacity_label.position = Vector2(54, 86)
 	_capacity_label.size = Vector2(450, 32)
 	_capacity_label.add_theme_font_override("font", _font)
 	_capacity_label.add_theme_font_size_override("font_size", 17)
@@ -145,13 +149,16 @@ func _build_ui() -> void:
 	list_scroll.name = "OathList"
 	list_scroll.anchor_right = 0.58
 	list_scroll.anchor_bottom = 1.0
-	list_scroll.offset_left = 30.0
-	list_scroll.offset_top = 112.0
+	list_scroll.offset_left = 48.0
+	list_scroll.offset_top = 143.0
 	list_scroll.offset_right = -22.0
 	list_scroll.offset_bottom = -92.0
 	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_screen.add_child(list_scroll)
-	_list_box = VBoxContainer.new()
+	_list_box = GridContainer.new()
+	_list_box.columns = 3
+	_list_box.add_theme_constant_override("h_separation",8)
+	_list_box.add_theme_constant_override("v_separation",8)
 	_list_box.name = "Rows"
 	_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list_box.add_theme_constant_override("separation", 6)
@@ -179,6 +186,11 @@ func _build_ui() -> void:
 	detail_box.offset_bottom = -98.0
 	detail_box.add_theme_constant_override("separation", 18)
 	_screen.add_child(detail_box)
+	_portrait = TextureRect.new()
+	_portrait.custom_minimum_size = Vector2(120,140)
+	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	detail_box.add_child(_portrait)
 	_detail_name = _make_detail_label(detail_box, "Name", 27, Color(0.92, 0.98, 1.0, 1.0))
 	_detail_category = _make_detail_label(detail_box, "Category", 16, Color(0.66, 0.88, 0.96, 1.0))
 	_detail_description = _make_detail_label(detail_box, "Description", 18, Color(0.82, 0.92, 0.96, 1.0))
@@ -225,6 +237,8 @@ func _build_ui() -> void:
 	cancel_button.add_theme_font_size_override("font_size", 16)
 	cancel_button.pressed.connect(close_menu)
 	_screen.add_child(cancel_button)
+	INK.style_button(cancel_button)
+	INK.style_button(_confirm_button)
 
 func _make_detail_label(parent: VBoxContainer, node_name: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
@@ -238,51 +252,60 @@ func _make_detail_label(parent: VBoxContainer, node_name: String, font_size: int
 	parent.add_child(label)
 	return label
 
+func _pin(oath_id: String) -> AtlasTexture:
+	var idx := SnowOathManager.OATH_ORDER.find(oath_id)
+	var icon := AtlasTexture.new()
+	icon.atlas = PINS
+	icon.region = Rect2((idx%3)*192,(idx/3)*192,192,192)
+	return icon
+
 func _rebuild_oath_list() -> void:
 	for child in _list_box.get_children():
+		_list_box.remove_child(child)
 		child.queue_free()
-	for definition in SnowOathManager.get_definitions():
-		var oath_id := String(definition["id"])
-		var row := HBoxContainer.new()
-		row.name = "Row_%s" % oath_id
-		row.custom_minimum_size = Vector2(0, 52)
-		row.add_theme_constant_override("separation", 10)
-		_list_box.add_child(row)
-		var swatch := ColorRect.new()
-		swatch.name = "CategorySwatch"
-		swatch.custom_minimum_size = Vector2(7, 42)
-		swatch.color = CATEGORY_COLORS.get(String(definition["category"]), Color.WHITE)
-		swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(swatch)
-		var check := CheckButton.new()
-		check.name = "Toggle"
-		check.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		check.custom_minimum_size = Vector2(0, 46)
-		check.add_theme_font_override("font", _font)
-		check.add_theme_font_size_override("font_size", 16)
-		var unlocked := SnowOathManager.is_unlocked(oath_id)
-		check.text = "%s   %d点" % [String(definition["name"]), int(definition["cost"])] \
-			if unlocked else "%s   未获得" % String(definition["name"])
-		check.disabled = not unlocked
-		check.button_pressed = oath_id in _pending_equipped
-		check.toggled.connect(_on_oath_toggled.bind(oath_id))
-		check.focus_entered.connect(_select_oath.bind(oath_id))
-		check.mouse_entered.connect(_select_oath.bind(oath_id))
-		row.add_child(check)
+	for oath_id in SnowOathManager.OATH_ORDER:
+		var tile := Button.new()
+		tile.name = oath_id
+		tile.flat = true
+		var blank := StyleBoxEmpty.new()
+		for state in ["normal","hover","pressed","focus"]: tile.add_theme_stylebox_override(state,blank)
+		tile.custom_minimum_size = Vector2(92,110)
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.tooltip_text = SnowOathManager.get_definition(oath_id).name
+		tile.draw.connect(_draw_pin.bind(tile,oath_id,_pin(oath_id)))
+		tile.focus_entered.connect(_select_oath.bind(oath_id))
+		tile.mouse_entered.connect(tile.grab_focus)
+		tile.pressed.connect(func():
+			toggle_pending_oath(oath_id,not oath_id in _pending_equipped)
+			tile.queue_redraw()
+		)
+		_list_box.add_child(tile)
+
+func _draw_pin(tile: Button, id: String, icon: Texture2D) -> void:
+	var center := tile.size*0.5
+	var equipped := id in _pending_equipped
+	var unlocked := SnowOathManager.is_unlocked(id)
+	var tint := Color.WHITE if unlocked else Color("#51595c")
+	var radius := minf(48,minf(center.x,center.y)-5)
+	if tile.has_focus() or equipped:
+		tile.draw_arc(center,radius,0,TAU,64,INK.GOLD if equipped else Color("#929c9f"),2,true)
+	var side := Vector2.ONE*(radius*1.58)
+	tile.draw_texture_rect(icon,Rect2(center-side/2,side),false,tint)
+	if equipped: tile.draw_circle(center+Vector2.DOWN*radius,4,INK.GOLD,true,-1,true)
 
 func _refresh_capacity() -> void:
 	var used := get_pending_cost()
 	var capacity := SnowOathManager.get_capacity()
 	var remaining := capacity - used
-	_capacity_label.text = "容量  %d / %d     剩余 %d" % [used, capacity, remaining]
+	_capacity_label.text = "誓位   %d / %d" % [used, capacity]
 	if remaining < 0:
 		_capacity_label.add_theme_color_override("font_color", Color(1.0, 0.42, 0.34, 1.0))
-		_status_label.text = "超出容量 %d 点，当前配置不能确认。" % -remaining
+		_status_label.text = "超出 %d 誓位" % -remaining
 		_status_label.add_theme_color_override("font_color", Color(1.0, 0.48, 0.38, 1.0))
 		_confirm_button.disabled = true
 	else:
 		_capacity_label.add_theme_color_override("font_color", Color(0.72, 0.94, 1.0, 1.0))
-		_status_label.text = "配置尚未确认" if _pending_equipped != SnowOathManager.equipped_oaths else "当前装配"
+		_status_label.text = "尚未装配" if _pending_equipped != SnowOathManager.equipped_oaths else ""
 		_status_label.add_theme_color_override("font_color", Color(0.66, 0.86, 0.94, 1.0))
 		_confirm_button.disabled = false
 
@@ -295,6 +318,8 @@ func _refresh_detail() -> void:
 		_detail_source.text = ""
 		return
 	var unlocked := SnowOathManager.is_unlocked(_selected_oath_id)
+	_portrait.texture = _pin(_selected_oath_id)
+	_portrait.modulate = Color.WHITE if unlocked else Color("#737d80")
 	_detail_name.text = String(definition["name"])
 	_detail_category.text = "%s · %d点 · %s" % [
 		String(definition["category"]),
@@ -306,7 +331,7 @@ func _refresh_detail() -> void:
 		CATEGORY_COLORS.get(String(definition["category"]), Color.WHITE)
 	)
 	_detail_description.text = String(definition["description"])
-	_detail_source.text = "来源\n%s" % String(definition["source"])
+	_detail_source.text = "" if unlocked else String(definition["source"])
 
 func _find_initial_selection() -> String:
 	if not _pending_equipped.is_empty():
@@ -317,15 +342,8 @@ func _find_initial_selection() -> String:
 	return SnowOathManager.OATH_ORDER[0]
 
 func _focus_selected_row() -> void:
-	var row := _list_box.get_node_or_null("Row_%s/Toggle" % _selected_oath_id) as CheckButton
-	if row != null and not row.disabled:
-		row.grab_focus()
-		return
-	for child in _list_box.get_children():
-		var toggle := child.get_node_or_null("Toggle") as CheckButton
-		if toggle != null and not toggle.disabled:
-			toggle.grab_focus()
-			return
+	var tile := _list_box.get_node_or_null(_selected_oath_id) as Button
+	if tile != null: tile.grab_focus()
 
 func _select_oath(oath_id: String) -> void:
 	_selected_oath_id = oath_id

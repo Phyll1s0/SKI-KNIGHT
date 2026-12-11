@@ -10,7 +10,7 @@ const _MAP_WIDTH := 4600.0
 const VISIBILITY_DARK_COLOR := Color(0.05, 0.08, 0.15, 1.0)  # 背景极暗色调
 const _BOSS3_DEFEATED_FLAG := "boss3_defeated"
 const _BOSS3_INTRO_SEEN_FLAG := "boss3_intro_seen"
-const _BOSS3_INTRO_QUOTE := "锁链铆牌上只剩一个名字：奥尔玛，第三锁搬链者。\n他扯紧锁链、砸向地面，山腹里的白夜也随之呼吸。"
+const _BOSS3_INTRO_QUOTE := "锁链铆牌上只剩一个名字：奥尔玛，第三锁搬链者。\n胸炉点亮，绞鼓收链，铸锤随之落地，山腹里的白夜也随之呼吸。"
 const _BOSS3_DEFEAT_QUOTE := "锁链落进新凿的槽。槽边一深一浅，是师父的板痕。\n原来她已经替守门人分走了重量。还差王冠那一头。"
 const _BOSS3_IDENTITY_ENTRY_ID := "boss_identity_third_lock"
 const _DARK_AMBUSH_FLAG := "ice_cave_dark_ambush_complete"
@@ -482,8 +482,8 @@ func _setup_cave_rooms() -> void:
 			"landmark": "第三锁链、白夜脉动与雪崩巨人竞技场",
 			"challenge": "击败雪崩巨人，夺回卡宾切线",
 			"challenge_flag": _BOSS3_DEFEATED_FLAG,
-			"rect": Rect2(3600, -180, 1000, 1630),
-			"camera": Rect2(3320, 120, 1280, 1040),
+			"rect": Rect2(3600, -180, 1100, 1630),
+			"camera": Rect2(3320, 120, 1380, 1040),
 			"exits": [
 				make_room_exit("giant_to_core", Vector2(3600, 760), "left", "white_night_core_antechamber", "boss"),
 				make_room_exit("giant_to_peak", Vector2(4480, 780), "right", "snowy_peak", "portal", "击败雪崩巨人"),
@@ -748,8 +748,8 @@ func _ensure_boss3_arena_layout() -> void:
 
 	arena.add_child(_make_arena_static_rect(
 		"Boss3ArenaFloor",
-		Vector2(4050.0, 800.0),
-		Vector2(1100.0, 40.0),
+		Vector2(4100.0, 800.0),
+		Vector2(1200.0, 40.0),
 		Color(0.16, 0.34, 0.54, 0.97)
 	))
 	arena.add_child(_make_arena_static_rect(
@@ -814,46 +814,7 @@ func _add_boss3_arena_trigger(arena: Node) -> void:
 	arena.add_child(trigger)
 
 func _add_boss3_arena_visuals(arena: Node) -> void:
-	var masonry := Node2D.new()
-	masonry.name = "ThirdLockFoundation"
-	masonry.z_index = -2
-	masonry.texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
-	masonry.draw.connect(_draw_arena_foundation.bind(masonry))
-	arena.add_child(masonry)
-	var seal := Line2D.new()
-	seal.name = "Boss3ArenaSealChains"
-	seal.points = PackedVector2Array([
-		Vector2(3520.0, 520.0),
-		Vector2(3820.0, 620.0),
-		Vector2(4120.0, 540.0),
-		Vector2(4480.0, 620.0),
-	])
-	seal.width = 8.0
-	seal.default_color = Color(0.48, 0.72, 0.92, 0.26)
-	seal.z_index = -2
-	arena.add_child(seal)
-
-	_MAP_VISUAL_HELPER.add_route_arch(
-		arena,
-		"Boss3ArenaArch",
-		Vector2(4070.0, 790.0),
-		420.0,
-		260.0,
-		Color(0.20, 0.40, 0.62, 0.44),
-		-2
-	)
-
-func _draw_arena_foundation(c: Node2D) -> void:
-	var slab := PackedVector2Array([Vector2(3500,780),Vector2(4600,780),Vector2(4600,934),
-		Vector2(4460,946),Vector2(4310,919),Vector2(4100,952),Vector2(3890,935),Vector2(3720,956),Vector2(3500,927)])
-	var uv := PackedVector2Array()
-	for p in slab: uv.append(p/Vector2(830,540))
-	c.draw_colored_polygon(slab,Color("#7d969e"),uv,preload("res://assets/generated/terrain/cave_blue_wall_surface.png"))
-	for x in range(3532,4580,120):
-		var brace := PackedVector2Array([Vector2(x,811),Vector2(x+10,811),Vector2(x+27,873),Vector2(x+19,883)])
-		c.draw_colored_polygon(brace,Color("#51636a"))
-		c.draw_line(brace[0],brace[3],Color("#ac9d85"),2,true)
-		c.draw_circle(Vector2(x+8,824),2,Color("#ccbaa2"))
+	preload("res://scripts/systems/LockCourt.gd").install(arena,arena.get_node("Boss3ArenaFloor"),arena.get_node(_BOSS3_ARENA_GATE_NAME),true)
 
 func _on_boss3_arena_trigger_body_entered(body: Node) -> void:
 	if not body.is_in_group("player") or GameManager.has_story_flag(_BOSS3_DEFEATED_FLAG):

@@ -12,10 +12,15 @@ func _ready() -> void:
 	visible = false
 	process_mode = Node.PROCESS_MODE_WHEN_PAUSED
 	INK.heading($VBox/Title, 48)
-	for button in $VBox.get_children():
+	for button in $VBox.get_children()+$Controls.get_children():
 		if button is Button:
 			INK.style_button(button)
 	$VBox/EquipmentBtn.pressed.connect(_show_kit)
+
+func _show_controls(open: bool) -> void:
+	$VBox.visible = not open
+	$Controls.visible = open
+	($Controls/Keys if open else $VBox/SettingsBtn).grab_focus()
 
 func _show_kit() -> void:
 	$VBox.hide()
@@ -37,6 +42,7 @@ func open_menu() -> void:
 	visible = true
 	if kit != null:
 		kit.hide()
+	$Controls.hide()
 	_show_journal(false)
 	get_tree().paused = true
 
@@ -57,6 +63,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		if kit != null and kit.visible:
 			_hide_kit()
+		elif $Controls.visible:
+			_show_controls(false)
 		elif $Journal.visible:
 			_show_journal(false)
 		else:
@@ -129,6 +137,6 @@ func _get_current_objective() -> String:
 				return "登上王座，击败雪山之王"
 			return "沿新雪道下山"
 		"EndingVillage":
-			return "和村民交谈，看看风停之后的山脚"
+			return "沿村口的雪道回到训练坡。" if not GameManager.has_story_flag("descent_homecoming_complete") else "和村民交谈，看看风停之后的山脚"
 		_:
 			return ""

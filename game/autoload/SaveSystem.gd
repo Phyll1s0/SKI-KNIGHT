@@ -2,7 +2,36 @@ extends Node
 # SaveSystem — Autoload
 # 使用 user:// 存档，JSON 格式
 
-const SAVE_PATH := "user://skiknight_save.json"
+const SLOT_COUNT := 5
+const SLOT_PREF := "user://journey_slot.cfg"
+var active_slot := 1
+var SAVE_PATH: String:
+	get: return slot_path(active_slot)
+
+func _ready() -> void:
+	var prefs := ConfigFile.new()
+	if prefs.load(SLOT_PREF)==OK:
+		active_slot = clampi(int(prefs.get_value("journey","slot",1)),1,SLOT_COUNT)
+
+func slot_path(slot: int) -> String:
+	return "user://skiknight_save.json" if slot==1 else "user://skiknight_save_%02d.json"%slot
+
+func select_slot(slot: int) -> void:
+	if slot<1 or slot>SLOT_COUNT: return
+	active_slot = slot
+	var prefs := ConfigFile.new()
+	prefs.set_value("journey","slot",slot)
+	prefs.save(SLOT_PREF)
+
+func slot_label(slot: int) -> String:
+	var path := slot_path(slot)
+	if not FileAccess.file_exists(path): return "空白"
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not data is Dictionary: return "无法读取"
+	var area := String(data.get("current_scene","")).get_file().get_basename()
+	var places := {"IntroCabin":"木屋","TestMap":"雪山入口","GlacierMaze":"冰川迷宫","BlizzardHighlands":"暴风雪高地","IceCave":"地下冰窟","SnowyPeak":"雪山顶峰","EndingVillage":"山脚村庄"}
+	return "%s · Lv.%d"%[places.get(area,"山中"),int(data.get("player_level",1))]
+
 const GLACIER_MAZE_SCENE := "res://scenes/maps/GlacierMaze.tscn"
 const BLIZZARD_HIGHLANDS_SCENE := "res://scenes/maps/BlizzardHighlands.tscn"
 const ICE_CAVE_SCENE := "res://scenes/maps/IceCave.tscn"
@@ -175,17 +204,17 @@ func load_save(show_chapter := false) -> bool:
 		if entry is Dictionary:
 			GameManager.pending_equipment_drops.append(entry)
 
-	if data.has("skills"):
-		SkillManager.deserialize(data["skills"])
+	for skill in SkillManager.unlocked_skills: SkillManager.unlocked_skills[skill] = false
+	GameManager.has_ice_blade = false
+	SkillManager.deserialize(data.get("skills",{}))
 	StoryLogManager.deserialize(data.get("story_log", {}))
 	SnowOathManager.deserialize(data.get("snow_oaths", {}))
 
-	if data.has("equipment"):
-		var eq: Dictionary = data["equipment"]
-		EquipmentManager.equipment_level[EquipmentManager.Slot.HELMET]    = eq.get("helmet",    0)
-		EquipmentManager.equipment_level[EquipmentManager.Slot.GOGGLES]   = eq.get("goggles",   0)
-		EquipmentManager.equipment_level[EquipmentManager.Slot.SNOWBOARD] = eq.get("snowboard", 0)
-		EquipmentManager.equipment_level[EquipmentManager.Slot.SUIT]      = eq.get("suit",      0)
+	var eq: Dictionary = data.get("equipment",{})
+	EquipmentManager.equipment_level[EquipmentManager.Slot.HELMET]    = eq.get("helmet",    0)
+	EquipmentManager.equipment_level[EquipmentManager.Slot.GOGGLES]   = eq.get("goggles",   0)
+	EquipmentManager.equipment_level[EquipmentManager.Slot.SNOWBOARD] = eq.get("snowboard", 0)
+	EquipmentManager.equipment_level[EquipmentManager.Slot.SUIT]      = eq.get("suit",      0)
 
 	if data.has("equipment_progress"):
 		var progress: Dictionary = data["equipment_progress"]
@@ -194,11 +223,12 @@ func load_save(show_chapter := false) -> bool:
 		EquipmentManager.unlocked_level[EquipmentManager.Slot.SNOWBOARD] = progress.get("snowboard", EquipmentManager.equipment_level[EquipmentManager.Slot.SNOWBOARD])
 		EquipmentManager.unlocked_level[EquipmentManager.Slot.SUIT]      = progress.get("suit", EquipmentManager.equipment_level[EquipmentManager.Slot.SUIT])
 	else:
-		EquipmentManager.unlocked_level[EquipmentManager.Slot.HELMET]    = max(EquipmentManager.unlocked_level[EquipmentManager.Slot.HELMET], EquipmentManager.equipment_level[EquipmentManager.Slot.HELMET])
-		EquipmentManager.unlocked_level[EquipmentManager.Slot.GOGGLES]   = max(EquipmentManager.unlocked_level[EquipmentManager.Slot.GOGGLES], EquipmentManager.equipment_level[EquipmentManager.Slot.GOGGLES])
-		EquipmentManager.unlocked_level[EquipmentManager.Slot.SNOWBOARD] = max(EquipmentManager.unlocked_level[EquipmentManager.Slot.SNOWBOARD], EquipmentManager.equipment_level[EquipmentManager.Slot.SNOWBOARD])
-		EquipmentManager.unlocked_level[EquipmentManager.Slot.SUIT]      = max(EquipmentManager.unlocked_level[EquipmentManager.Slot.SUIT], EquipmentManager.equipment_level[EquipmentManager.Slot.SUIT])
+		EquipmentManager.unlocked_level[EquipmentManager.Slot.HELMET]    = EquipmentManager.equipment_level[EquipmentManager.Slot.HELMET]
+		EquipmentManager.unlocked_level[EquipmentManager.Slot.GOGGLES]   = EquipmentManager.equipment_level[EquipmentManager.Slot.GOGGLES]
+		EquipmentManager.unlocked_level[EquipmentManager.Slot.SNOWBOARD] = EquipmentManager.equipment_level[EquipmentManager.Slot.SNOWBOARD]
+		EquipmentManager.unlocked_level[EquipmentManager.Slot.SUIT]      = EquipmentManager.equipment_level[EquipmentManager.Slot.SUIT]
 
+	GameManager.respawn_position = Vector2.ZERO
 	if data.has("respawn_x") and data.has("respawn_y"):
 		GameManager.respawn_position = Vector2(data["respawn_x"], data["respawn_y"])
 	if data.has("respawn_scene"):

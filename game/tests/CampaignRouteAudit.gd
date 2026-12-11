@@ -139,6 +139,7 @@ func _run() -> void:
 	GameManager.set_story_flag("summit_cable_winch_started", false)
 	peak.free()
 	await get_tree().physics_frame
+	GameManager.set_story_flag("descent_homecoming_complete", true)
 	GameManager.set_story_flag("ending_village_intro_seen", true)
 	var village = _load_map("EndingVillage")
 	var lamps = village.get_node("VillageSignalWire").get_children()

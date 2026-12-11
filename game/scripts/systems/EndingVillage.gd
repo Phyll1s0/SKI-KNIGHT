@@ -11,7 +11,40 @@ func _ready() -> void:
 	get_tree().paused = false
 	GameManager.player_hp = GameManager.player_max_hp
 	super._ready()
+	$WorldArt.hide()
+	$Ground/GroundVisual.hide()
+	var vista := preload("res://scripts/systems/FoothillVista.gd").new()
+	vista.village = true
+	vista.z_index = -7
+	add_child(vista)
+	var art := preload("res://scripts/systems/AlpineStructures.gd")
+	$DoorStep/Visual.hide()
+	art.place($DoorStep,"StoneStep",art.PLANK,Vector2(0,5),Vector2(220,17))
+	for pair in [[$TrailblazerBanner,art.PENNANT,Vector2(75,108)],[$LockkeeperMemorial,art.CAIRN,Vector2(106,86)]]:
+		for child in pair[0].get_children(): child.hide()
+		art.place(pair[0],"Marker",pair[1],Vector2(0,676-pair[0].position.y),pair[2])
+	for npc in [$GuideNpc,$SmithNpc,$ChildNpc]:
+		var citizen := Sprite2D.new()
+		citizen.texture = preload("res://assets/generated/foregrounds/foothill_residents.webp")
+		citizen.hframes = 3
+		citizen.frame = [$GuideNpc,$SmithNpc,$ChildNpc].find(npc)
+		citizen.scale = Vector2.ONE*0.31
+		citizen.offset.y = -154
+		citizen.position.y = -4
+		citizen.z_index = 2
+		npc.get_node("VisualRoot").hide()
+		npc.add_child(citizen)
 	_hang_station_lamps()
+	if not GameManager.has_story_flag("descent_homecoming_complete"):
+		$PortalToMenu.hide()
+		$PortalToMenu.set_deferred("monitoring",false)
+		$ReplyLedger.queue_free()
+		$AnswerBell.queue_free()
+		$GuideNpc.dialogue_text = "往上走是训练坡。要是风大，就顺原路回来。"
+		$SmithNpc.dialogue_text = "板刃刚磨过。回来时，我听听它过雪的声音。"
+		$ChildNpc.dialogue_text = "山上要是有人回铃，在这里也听得见吗？"
+		for npc in [$GuideNpc,$SmithNpc,$ChildNpc]: npc.response_flag = ""
+		return
 	_write_rescue_reply()
 	_refresh_collection_memorials()
 	if not GameManager.has_story_flag(_ENDING_VILLAGE_INTRO_FLAG):

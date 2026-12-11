@@ -25,7 +25,6 @@ shape = SubResource("Shape_block")
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 position = Vector2(0, -82)
-# 接入：assets/sprites/ui/skill_gate.png
 
 [node name="HintLabel" type="Label" parent="."]
 position = Vector2(-60, -70)

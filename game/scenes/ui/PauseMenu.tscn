@@ -13,54 +13,71 @@ process_mode = 3
 [node name="BG" type="ColorRect" parent="."]
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0.016, 0.04, 0.07, 0.87)
+color = Color(0.018, 0.027, 0.032, 0.76)
 
 [node name="VBox" type="VBoxContainer" parent="."]
-anchor_left = 0.5
+anchor_left = 0.19
 anchor_top = 0.5
-anchor_right = 0.5
+anchor_right = 0.19
 anchor_bottom = 0.5
 offset_left = -160.0
-offset_top = -228.0
+offset_top = -200.0
 offset_right = 160.0
 offset_bottom = 228.0
-theme_override_constants/separation = 20
+theme_override_constants/separation = 9
 
 [node name="Title" type="Label" parent="VBox"]
-text = "暂停中"
+text = "暂停"
 horizontal_alignment = 1
 theme_override_colors/font_color = Color(0.6, 0.85, 1.0, 1.0)
 theme_override_font_sizes/font_size = 38
 
 [node name="ContinueBtn" type="Button" parent="VBox"]
-text = "继续游戏"
+text = "继续"
 custom_minimum_size = Vector2(320, 48)
 theme_override_font_sizes/font_size = 18
 
 [node name="EquipmentBtn" type="Button" parent="VBox"]
-text = "装备"
+text = "雪具"
 custom_minimum_size = Vector2(320, 48)
 theme_override_font_sizes/font_size = 18
 
 [node name="JournalBtn" type="Button" parent="VBox"]
-text = "行程手记"
+text = "手记"
 custom_minimum_size = Vector2(320, 48)
 theme_override_font_sizes/font_size = 18
 
 [node name="SettingsBtn" type="Button" parent="VBox"]
-text = "按键设置"
-custom_minimum_size = Vector2(320, 48)
-theme_override_font_sizes/font_size = 18
-
-[node name="GamepadBtn" type="Button" parent="VBox"]
-text = "手柄设置"
+text = "设置"
 custom_minimum_size = Vector2(320, 48)
 theme_override_font_sizes/font_size = 18
 
 [node name="MenuBtn" type="Button" parent="VBox"]
-text = "保存并返回主菜单"
+text = "保存并离开"
 custom_minimum_size = Vector2(320, 48)
 theme_override_font_sizes/font_size = 18
+
+[node name="Controls" type="VBoxContainer" parent="."]
+visible = false
+anchor_left = 0.19
+anchor_right = 0.19
+anchor_top = 0.5
+offset_left = -160.0
+offset_right = 160.0
+offset_top = -115.0
+theme_override_constants/separation = 10
+
+[node name="Keys" type="Button" parent="Controls"]
+text = "键盘"
+custom_minimum_size = Vector2(260,48)
+
+[node name="Pad" type="Button" parent="Controls"]
+text = "手柄"
+custom_minimum_size = Vector2(260,48)
+
+[node name="Back" type="Button" parent="Controls"]
+text = "返回"
+custom_minimum_size = Vector2(260,48)
 
 [node name="Journal" type="CenterContainer" parent="."]
 visible = false
@@ -104,8 +121,10 @@ theme_override_font_sizes/font_size = 20
 [node name="GamepadSettings" parent="." instance=ExtResource("3")]
 
 [connection signal="pressed" from="VBox/ContinueBtn" to="." method="_on_continue_pressed"]
-[connection signal="pressed" from="VBox/SettingsBtn" to="." method="_on_settings_pressed"]
-[connection signal="pressed" from="VBox/GamepadBtn" to="." method="_on_gamepad_pressed"]
+[connection signal="pressed" from="VBox/SettingsBtn" to="." method="_show_controls" binds=[true]]
+[connection signal="pressed" from="Controls/Keys" to="." method="_on_settings_pressed"]
+[connection signal="pressed" from="Controls/Back" to="." method="_show_controls" binds=[false]]
+[connection signal="pressed" from="Controls/Pad" to="." method="_on_gamepad_pressed"]
 [connection signal="pressed" from="VBox/MenuBtn" to="." method="_on_menu_pressed"]
 [connection signal="pressed" from="VBox/JournalBtn" to="." method="_show_journal" binds=[true]]
 [connection signal="pressed" from="Journal/Page/Back" to="." method="_show_journal" binds=[false]]

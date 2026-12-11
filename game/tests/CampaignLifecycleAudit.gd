@@ -19,6 +19,12 @@ func _run() -> void:
 	get_tree().current_scene = menu
 	await _frames(70)
 	_expect(menu.start_btn.has_focus() and not menu.continue_btn.visible, "new player starts on New Game")
+	menu.get_node("MainButtons/SlotBtn").pressed.emit()
+	_expect(menu.get_node("Slots").visible and menu.get_node("Slots").get_child_count()==6,"five save slots and a back command")
+	menu.get_node("Slots").get_child(4).pressed.emit()
+	_expect(SaveSystem.active_slot==5 and not menu.continue_btn.visible,"selecting an empty slot leaves Continue unavailable")
+	menu._open_slots()
+	menu.get_node("Slots").get_child(0).pressed.emit()
 	menu.start_btn.pressed.emit()
 	await _frames(400)
 	if not _at(CABIN): return
@@ -32,6 +38,18 @@ func _run() -> void:
 	if not _at(MENU): return
 	menu = get_tree().current_scene
 	var saved := FileAccess.get_file_as_bytes(SaveSystem.SAVE_PATH)
+	for slot in range(2,6):
+		SaveSystem.select_slot(slot)
+		GameManager.gold = slot*11
+		SaveSystem.save()
+		SaveSystem.save_room_progress_only()
+		SaveSystem.save_equipment_drops_only()
+	for slot in range(2,6):
+		var record: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.slot_path(slot)))
+		_expect(record.gold==slot*11,"slot %d retains its own journey"%slot)
+	SaveSystem.delete_save()
+	_expect(not SaveSystem.has_save(),"deleting slot five leaves slot one untouched")
+	SaveSystem.select_slot(1)
 	_expect(menu.continue_btn.has_focus() and not saved.is_empty(), "saved game defaults to Continue")
 	menu.start_btn.pressed.emit()
 	_expect(menu.get_node("Overwrite/Keep").has_focus(), "overwrite defaults to Keep")
@@ -71,7 +89,7 @@ func _run() -> void:
 	if not _at(VILLAGE): return
 	var village = get_tree().current_scene
 	village.get_node("Player").travel_rescue_passage(village.get_node("ReturnToPass").position)
-	await _frames(120)
+	await _frames(190)
 	if not _at("res://scenes/maps/TestMap.tscn"): return
 	pause = get_tree().current_scene._get_pause_menu()
 	pause.open_menu()

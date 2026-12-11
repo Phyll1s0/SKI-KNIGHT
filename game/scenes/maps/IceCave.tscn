@@ -485,4 +485,4 @@ disabled = true
 [node name="AvalancheGiantBoss" parent="." instance=ExtResource("13")]
 position = Vector2(4120, 758)
 arena_min_x = 3540.0
-arena_max_x = 4520.0
+arena_max_x = 4660.0

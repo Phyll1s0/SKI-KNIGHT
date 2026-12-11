@@ -60,6 +60,9 @@ func _ready() -> void:
 	preload("res://scripts/systems/AlpineExposure.gd").install(self)
 	_ensure_final_boss_arena_layout()
 	_ensure_descent_route_options()
+	var foothills := preload("res://scripts/systems/FoothillVista.gd").new()
+	foothills.z_index = -12
+	add_child(foothills)
 	_ensure_descent_status_ui()
 	_ensure_final_ending_visuals()
 	_configure_final_boss_flow()
@@ -456,7 +459,7 @@ func _ensure_final_boss_arena_layout() -> void:
 		false
 	))
 	_add_final_boss_trigger(arena)
-	_add_final_boss_arena_runes(arena)
+	_dress_summit_court()
 
 func _make_final_boss_gate(
 	node_name: String,
@@ -508,38 +511,12 @@ func _add_final_boss_trigger(arena: Node) -> void:
 	trigger.body_entered.connect(_on_final_boss_trigger_body_entered)
 	arena.add_child(trigger)
 
-func _add_final_boss_arena_runes(arena: Node) -> void:
-	var floor_glow := Line2D.new()
-	floor_glow.name = "FinalArenaFloorSeal"
-	floor_glow.points = PackedVector2Array([
-		Vector2(3070.0, 324.0),
-		Vector2(3260.0, 316.0),
-		Vector2(3440.0, 324.0),
-		Vector2(3640.0, 316.0),
-		Vector2(3830.0, 324.0),
-	])
-	floor_glow.width = 5.0
-	floor_glow.default_color = Color(0.62, 0.90, 1.0, 0.34)
-	floor_glow.z_index = 1
-	arena.add_child(floor_glow)
-
-	for marker in [
-		["FinalArenaRuneA", Vector2(3160.0, 322.0)],
-		["FinalArenaRuneB", Vector2(3400.0, 322.0)],
-		["FinalArenaRuneC", Vector2(3760.0, 322.0)],
-	]:
-		var rune := Polygon2D.new()
-		rune.name = String(marker[0])
-		rune.position = marker[1]
-		rune.polygon = PackedVector2Array([
-			Vector2(0.0, -12.0),
-			Vector2(12.0, 0.0),
-			Vector2(0.0, 12.0),
-			Vector2(-12.0, 0.0),
-		])
-		rune.color = Color(0.68, 0.92, 1.0, 0.34)
-		rune.z_index = 2
-		arena.add_child(rune)
+func _dress_summit_court() -> void:
+	const ART := preload("res://scripts/systems/AlpineStructures.gd")
+	var wall := $SummitTempleVista as Node2D
+	ART.place(wall,"WestButtress",ART.CRAG,Vector2(3050,329),Vector2(108,206),Color("#99aabb"))
+	ART.place(wall,"CrownArch",ART.LOCK_ARCH,Vector2(3440,329),Vector2(332,300),Color("#b2b9c3"))
+	ART.place(wall,"EastButtress",ART.STONE_PIER,Vector2(3770,326),Vector2(61,170),Color("#95a4b6"))
 
 func _ensure_final_ending_visuals() -> void:
 	if has_node("GeneratedFinalEndingVisuals"):

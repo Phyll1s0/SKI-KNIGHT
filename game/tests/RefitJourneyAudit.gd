@@ -46,10 +46,34 @@ func _run() -> void:
 	_expect(absf(map.get_node("Player").position.x - map.get_node("FromCabin").position.x) < 1, "entry stays level while idle")
 	var rider = map.get_node("Player")
 	Input.action_press("move_left")
-	await _frames(105)
+	await _frames(54)
 	Input.action_release("move_left")
-	_expect(rider.is_on_floor() and rider.position.x > 39 and rider.position.x < 100 and rider.position.y < 660,
-		"skiing back to the cabin stays on the snowbank: " + str(rider.position))
+	_expect(rider.is_on_floor() and rider.position.x > -480 and rider.position.x < 140 and rider.position.y < 730,
+		"skiing towards the village stays on the snowbank: " + str(rider.position))
+	Input.action_press("move_left")
+	for i in 520:
+		await get_tree().physics_frame
+		if SceneManager.is_transitioning(): break
+	Input.action_release("move_left")
+	await _frames(65)
+	var village := get_tree().current_scene
+	if village.name != &"EndingVillage":
+		push_error("first-act village road is not physically reachable")
+		get_tree().quit(1)
+		return
+	_expect(not GameManager.has_story_flag("ending_village_intro_seen") and not village.has_node("ReplyLedger"),"a first-act walk cannot consume the epilogue")
+	Input.action_press("move_right")
+	for i in 220:
+		await get_tree().physics_frame
+		if SceneManager.is_transitioning(): break
+	Input.action_release("move_right")
+	await _frames(200)
+	map = get_tree().current_scene
+	if map.scene_file_path != target:
+		push_error("village road does not lead back to the first pass")
+		get_tree().quit(1)
+		return
+	rider = map.get_node("Player")
 	await _ski(rider, 240)
 	_expect(rider.position.x > 220, "the snowbank feeds back onto the main track")
 	for glyph in "第一二三四五幕雪山入口冰川迷宫暴风高地下窟顶峰":

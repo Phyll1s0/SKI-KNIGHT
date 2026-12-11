@@ -7,7 +7,7 @@ const BED: Array[Vector2] = [Vector2(365,1240), Vector2(464,1270), Vector2(580,1
 	Vector2(1710,1590), Vector2(1930,1570), Vector2(2150,1585), Vector2(2370,1640),
 	Vector2(2530,1650), Vector2(2740,1615), Vector2(3020,1530), Vector2(3230,1520),
 	Vector2(3440,1520), Vector2(3520,1520)]
-const CHAMBER := preload("res://assets/generated/backgrounds/rescue_iceworks.webp")
+const SECTION := preload("res://scripts/systems/IceworksSection.gd")
 const IRON := Color("#354850")
 const COPPER := Color("#bc8864")
 const ICE := Color("#c2e3de")
@@ -17,6 +17,7 @@ var _wheel: Node2D
 var _hatch: StaticBody2D
 
 func _ready() -> void:
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
 	var floor_face := PackedVector2Array(BED)
 	floor_face.append_array(PackedVector2Array([Vector2(3520,1930), Vector2(365,1930)]))
 	_solid("Riverbed", floor_face)
@@ -67,29 +68,8 @@ func _draw_drum() -> void:
 		_wheel.draw_circle(p,3.1,COPPER,true,-1,true)
 
 func _draw() -> void:
-	# Two opposite rock faces meet at the middle shaft; the floor lip follows the collision exactly.
-	# Feather the chamber roof into the ice above, retaining the mirrored join.
-	for side: float in [-1, 1]:
-		for band in 2:
-			var y := 1090.0 if band == 0 else 1210.0
-			var bottom := 1210.0 if band == 0 else 1820.0
-			var edge := 1945.0 + side * 1580
-			var face := PackedVector2Array([Vector2(edge, y), Vector2(1945, y),
-					Vector2(1945, bottom), Vector2(edge, bottom)])
-			var uv := PackedVector2Array()
-			for p in face:
-				uv.append(Vector2(1.0 - absf(p.x - 1945)/1580, (p.y - 1090)/730))
-			var ink := Color("#8ca4ac")
-			var top := Color(ink, float(band))
-			draw_polygon(face, PackedColorArray([top, top, ink, ink]), uv, CHAMBER)
-	var rock := PackedVector2Array(BED)
-	rock.append_array(PackedVector2Array([Vector2(3520,1940),Vector2(365,1940)]))
-	var texels := PackedVector2Array()
-	for pt in rock:
-		texels.append(Vector2(0.02+0.96*absf(fposmod(pt.x/615,2)-1),0.51+0.4*(pt.y-1240)/700))
-	const firn := preload("res://scripts/systems/Firn.gd")
-	draw_colored_polygon(rock,Color("#709db8"),texels,firn.SECTION)
-	firn.crest(self,PackedVector2Array(BED),148,Color("#9fcbe2"))
+	SECTION.wall(self,BED[0].x,BED[-1].x)
+	SECTION.floor_face(self,PackedVector2Array(BED))
 	for x: int in [1290,1580,1860,2420,2700,2940,3120]:
 		var rail := ($InspectionGallery if x<2136 else $EastGallery) as StaticBody2D
 		var top := Vector2(x,rail.position.y+rail.surface_y(x-rail.position.x)+8)

@@ -127,6 +127,13 @@ position = Vector2(44, 0)
 polygon = PackedVector2Array(-18, 18, -15, -38, 0, -52, 16, -35, 19, 18)
 color = Color(0.44, 0.66, 0.84, 0.96)
 
+[node name="WestBank" type="StaticBody2D" parent="."]
+position = Vector2(-50,600)
+rotation = 1.5708
+
+[node name="Col" type="CollisionShape2D" parent="WestBank"]
+shape = SubResource("Sh_step")
+
 [node name="Ground" type="StaticBody2D" parent="."]
 position = Vector2(640, 704)
 
@@ -176,6 +183,11 @@ position = Vector2(160, 650)
 script = ExtResource("4")
 point_name = "DefaultSpawn"
 
+[node name="FromTraining" type="Marker2D" parent="."]
+position = Vector2(1050,610)
+script = ExtResource("4")
+point_name = "FromTraining"
+
 [node name="Player" parent="." instance=ExtResource("2")]
 position = Vector2(160, 650)
 
@@ -205,14 +217,14 @@ response_dialogue = "我照你带回来的旧地图找到了三条秘密路！\n
 accent_color = Color(0.76, 1.0, 0.78, 1.0)
 
 [node name="ReturnToPass" parent="." instance=ExtResource("5")]
-position = Vector2(18,650)
+position = Vector2(1180,650)
 target_scene = "res://scenes/maps/TestMap.tscn"
-spawn_point_name = "FromCabin"
-required_story_flag = "final_boss_defeated"
+spawn_point_name = "FromVillage"
+chapter_entry = true
 unlocked_text = "回山巡路"
 
 [node name="PortalToMenu" parent="." instance=ExtResource("5")]
-position = Vector2(1180, 650)
+position = Vector2(18, 650)
 target_scene = "res://scenes/ui/MainMenu.tscn"
 spawn_point_name = "DefaultSpawn"
 

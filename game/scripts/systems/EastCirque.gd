@@ -25,6 +25,15 @@ func _ready() -> void:
 	var east := _door("PassSnowDoor",Vector2(8140,653),true)
 	west.other = east
 	east.other = west
+	var balloon := preload("res://scripts/systems/SurveyBalloon.gd").new()
+	balloon.name = "SoundingBalloon"
+	balloon.docks = PackedVector2Array([Vector2(7020,_height(RIDGE_E,7020)),Vector2(7980,_valley_y(7980))])
+	balloon.rider = get_parent().get_node("Player")
+	var hint := Label.new()
+	hint.name = "PromptLabel"
+	balloon.add_child(hint)
+	balloon.z_index = -1
+	add_child(balloon)
 	var details := Node2D.new()
 	details.z_index = -2
 	details.draw.connect(_landmarks.bind(details))
@@ -94,13 +103,13 @@ func append_rooms(map: Node, rooms: Array[Dictionary]) -> void:
 		[chimney,"鸣风井","白练悬在谷底之上","从井底起跳搭风上脊；贴雪走可直接通过",Rect2(6080,-180,850,1340),[
 			map.make_room_exit("chimney_camp",Vector2(6080,916),"left",shelter,"main"),map.make_room_exit("chimney_balloon",Vector2(6440,376),"up",balloon,"branch"),
 			map.make_room_exit("chimney_crest",Vector2(6365,375),"up",crest,"branch"),map.make_room_exit("chimney_ascent",Vector2(6930,959),"right",approach,"main")]],
-		[balloon,"探空台","系在崖边的赭红色气球","取下尾签，沿东坡滑回山口",Rect2(6440,-180,1340,740),[
+		[balloon,"探空台","系在崖边的赭红色气球","沿东坡滑回山口，或搭探空气球越过谷肩",Rect2(6440,-180,1340,740),[
 			map.make_room_exit("balloon_crest",Vector2(6440,372),"left",crest,"main"),map.make_room_exit("balloon_chimney",Vector2(6510,381),"down",chimney,"branch"),
-			map.make_room_exit("balloon_ascent",Vector2(7770,542),"down",approach,"main")]],
+			map.make_room_exit("balloon_flight",Vector2(7020,370),"right",pass_id,"branch"),map.make_room_exit("balloon_ascent",Vector2(7770,542),"down",approach,"main")]],
 		[approach,"冰斗东坡","外坡尽头的风蚀岩肩","从气球崖下方爬出冰斗",Rect2(6930,-180,870,1340),[
 			map.make_room_exit("ascent_chimney",Vector2(6930,959),"left",chimney,"main"),map.make_room_exit("ascent_pass",Vector2(7800,695),"right",pass_id,"main")]],
 		[pass_id,"东风鞍口","风廊石门与高地界碑","从内侧解闩可直返工坊；第一锁解除后方可过境",Rect2(7800,-180,900,1340),[
-			map.make_room_exit("pass_ascent",Vector2(7800,695),"left",approach,"main"),map.make_room_exit("pass_mouth",Vector2(8140,653),"left",mouth,"shortcut","",RETURN_FLAG),
+			map.make_room_exit("pass_flight",Vector2(7980,665),"left",balloon,"branch"),map.make_room_exit("pass_ascent",Vector2(7800,695),"left",approach,"main"),map.make_room_exit("pass_mouth",Vector2(8140,653),"left",mouth,"shortcut","",RETURN_FLAG),
 			map.make_room_exit("pass_highland",Vector2(8480,650),"right","blizzard_highlands","portal","","boss1_defeated")]]]
 	for row: Array in specs:
 		var r: Rect2 = row[4]
@@ -112,8 +121,6 @@ func append_rooms(map: Node, rooms: Array[Dictionary]) -> void:
 func _landmarks(c: Node2D) -> void:
 	var foot := Vector2(5360,_valley_y(5360)+6)
 	Art.stamp(c,Art.TENT,foot,Vector2(236,175),Color("#dbe7ed"))
-	var basket := Vector2(7020,_height(RIDGE_E,7020)+5)
-	Art.stamp(c,Art.BALLOON,basket,Vector2(150,221),Color("#e7e8ed"))
 	for x: float in [3830,4890,6200,6670,7650,8350]:
 		c.draw_texture_rect_region(Art.SHEET,Rect2(x-10,_valley_y(x)-52,46,57),Art.PENNANT)
 

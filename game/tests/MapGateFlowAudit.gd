@@ -3,7 +3,7 @@ extends Node2D
 const TEST_MAP_SCENE := preload("res://scenes/maps/TestMap.tscn")
 const SKILL_GATE_SCENE := preload("res://scenes/systems/SkillGate.tscn")
 const VIEWPORT_SIZE := Vector2(1280.0, 720.0)
-const ENTRY_WORLD_RECT := Rect2(0.0, -180.0, 8040.0, 1340.0)
+const ENTRY_WORLD_RECT := Rect2(-580.0, -180.0, 8620.0, 1340.0)
 const MAIN_ROOM_ORDER: Array[String] = [
 	"training_yard",
 	"training_ridge",

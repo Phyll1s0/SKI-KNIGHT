@@ -30,6 +30,7 @@ func run() -> void:
 		if chapter in ["TestMap","GlacierMaze"]:
 			_expect(GameManager.has_story_flag(StoryLogManager.LENS_FLAG)==(chapter=="GlacierMaze"),"the two halves of the receipt reunite only after both hidden letters")
 	var village = load("res://scenes/maps/EndingVillage.tscn").instantiate()
+	GameManager.set_story_flag("descent_homecoming_complete",true)
 	GameManager.set_story_flag("ending_village_intro_seen",true)
 	add_child(village)
 	for route: Dictionary in ROUTES.values():

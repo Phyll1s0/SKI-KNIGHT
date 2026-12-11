@@ -274,9 +274,10 @@ func _setup_map_rooms() -> void:
 			"name": "废弃训练场",
 			"landmark": "雪坡风铃与红旗",
 			"challenge": "取得雪镜，熟悉基础滑行与跳跃",
-			"rect": Rect2(0, -180, 1280, 1340),
-			"camera": Rect2(0, -180, 1420, 1180),
+			"rect": Rect2(-580, -180, 1860, 1340),
+			"camera": Rect2(-580, -180, 2000, 1180),
 			"exits": [
+				{"id":"yard_to_village","position":Vector2(-490,704),"direction":"left","target_room":"ending_village","kind":"portal","destination_scene":"res://scenes/maps/EndingVillage.tscn","destination_name":"山脚村庄"},
 				_make_room_exit("yard_to_ridge", Vector2(1280, 650), "right", "training_ridge", "main"),
 			],
 		},
