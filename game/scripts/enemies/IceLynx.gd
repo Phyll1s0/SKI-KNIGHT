@@ -9,8 +9,12 @@ const _BOSS_ATTACK_TELEGRAPH := preload("res://scripts/systems/BossAttackTelegra
 const _BOSS_REWARD_PICKUP_SCENE := preload("res://scenes/systems/BossRewardPickup.tscn")
 const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
-const _GENERATED_SHEET_PATH := "res://assets/generated/animation/ice_lynx_timeline_12x320.png"
-const _GENERATED_FRAME_COUNT := 12
+const _GENERATED_SHEET_PATH := "res://assets/generated/animation/vault_lynx.webp"
+const SOLE := 149.0
+const CLAW_TELL := 0.40
+const CLAW_SWING := 0.27
+const RUSH_TELL := 0.53
+const LEAP_TELL := 0.62
 const _GENERATED_SPRITE_SCALE := Vector2(0.58, 0.58)
 
 # ── Stats ──────────────────────────────────────────────────
@@ -27,7 +31,7 @@ const _GENERATED_SPRITE_SCALE := Vector2(0.58, 0.58)
 @export var pounce_cooldown: float = 4.2
 @export var melee_cooldown: float = 2.1
 @export var exp_reward: int = 1000
-@export var attack_reach: float = 30.8
+@export var attack_reach: float = 41.0
 @export var attack_hitbox_size: Vector2 = Vector2(46.0, 35.2)
 @export var arena_half_width: float = 220.0
 @export var body_hitbox_size: Vector2 = Vector2(52.0, 42.0)
@@ -44,6 +48,10 @@ var _pounce_dir: float = 1.0
 var _rush := false
 var _travel := 0.0
 var _flight_time := 0.0
+var _stride_distance := 0.0
+var _landing_x := 0.0
+var _braking_frame := 0
+var _step_origin := 0.0
 var _pounce_timer: float = 0.0   # 扑跳冷却
 var _melee_timer: float = 0.0    # 爪击冷却
 var _state_timer: float = 0.0    # 当前状态已用时间
@@ -107,8 +115,8 @@ func _apply_generated_sprite_sheet() -> void:
 	if texture == null:
 		return
 	sprite.texture = texture
-	sprite.hframes = _GENERATED_FRAME_COUNT
-	sprite.vframes = 1
+	sprite.hframes = 9
+	sprite.vframes = 7
 	sprite.frame = 0
 	_using_generated_sheet = true
 
@@ -128,7 +136,7 @@ func _apply_tuning() -> void:
 	if body_collision != null and body_collision.shape is RectangleShape2D:
 		(body_collision.shape as RectangleShape2D).size = body_hitbox_size
 		if _using_generated_sheet:
-			_ANIMATION_TIMELINE.align_soles(sprite, body_collision, 217.0)
+			_ANIMATION_TIMELINE.align_soles(sprite, body_collision, SOLE)
 	var pounce_collision: CollisionShape2D = pounce_area.get_node_or_null("PounceCollision")
 	if pounce_collision != null and pounce_collision.shape is RectangleShape2D:
 		(pounce_collision.shape as RectangleShape2D).size = pounce_hitbox_size
@@ -140,29 +148,46 @@ func _apply_tuning() -> void:
 	_set_facing(1.0)
 	_update_visual()
 
-func _update_visual() -> void:
-	if not _using_generated_sheet or sprite == null:
-		return
+func _pose(first: int, last: int, progress: float) -> int:
+	return roundi(lerpf(first,last,clampf(progress,0.0,1.0)))
+
+func _update_visual(dt := 0.0) -> void:
+	if not _using_generated_sheet or sprite == null: return
+	var lean := 0.0
+	var load := 0.0
 	match state:
 		State.APPROACH:
-			_ANIMATION_TIMELINE.apply(sprite, [0, 1, 2, 3], _state_timer, 0.54, true)
+			if absf(velocity.x)>14:
+				sprite.frame = 1+floori(fposmod(_stride_distance,106.0)*12.0/106.0)
+				lean = 0.035 * velocity.x / move_speed
+			else:
+				sprite.frame = 0
 		State.POUNCE_WINDUP:
-			_ANIMATION_TIMELINE.apply(sprite, [2,3,8] if _rush else [2,3,4], _state_timer, 0.60 if _rush else 0.68)
+			var t := _state_timer/(RUSH_TELL if _rush else LEAP_TELL)
+			sprite.frame = _pose(45,48,t) if _rush else _pose(26,29,t)
+			load = 0.07*smoothstep(0,0.85,t)
 		State.POUNCE_AIR:
-			_ANIMATION_TIMELINE.apply(sprite, [1,2,3,1,2,3] if _rush else [4,5,5,6], _state_timer, _flight_time)
-		State.RECOVER:
-			var recover_start := 6 if _last_attack in ["rush","pounce"] else 9
-			_ANIMATION_TIMELINE.apply(sprite, [recover_start, 7, 3, 0], _state_timer, _recovery_duration)
+			var t := _state_timer/maxf(_flight_time,0.01)
+			sprite.frame = _pose(48,57,t) if _rush else _pose(29,38,t)
+			lean = -sin(PI*clampf(t,0,1))*0.055*_facing if not _rush else 0.035*_facing
 		State.MELEE_WINDUP:
-			_ANIMATION_TIMELINE.apply(sprite, [3, 8], _state_timer, 0.42)
+			sprite.frame = _pose(13,16,_state_timer/CLAW_TELL)
+			lean = -0.065*_facing
 		State.MELEE:
-			_ANIMATION_TIMELINE.apply(sprite, [8, 9], _state_timer, 0.25)
-		State.HURT:
-			sprite.frame = 10
-		State.DEAD:
-			sprite.frame = 11
+			sprite.frame = _pose(16,22,_state_timer/CLAW_SWING)
+			lean = 0.065*_facing
+		State.RECOVER:
+			var last := 60 if _braking_frame==57 else (44 if _braking_frame==38 else 25)
+			var t := _state_timer/_recovery_duration
+			sprite.frame = _pose(_braking_frame,last,t/0.75) if _braking_frame>0 else 0
+			load = 0.085*(1.0-smoothstep(0.05,0.48,t))
+		State.HURT: sprite.frame = 61
+		State.DEAD: sprite.frame = 62
 		_:
-			sprite.frame = int(floor(_state_timer / 0.18)) % 2
+			sprite.frame = 0
+			load = sin(_state_timer*3.6)*0.012
+	if dt>0.0:
+		_ANIMATION_TIMELINE.plant_pose(sprite,body_collision,SOLE,_GENERATED_SPRITE_SCALE,lean,load,dt)
 
 func play_narrative_intro_pose() -> void:
 	if _is_dead or _narrative_intro_active:
@@ -214,6 +239,7 @@ func _phase2_threshold_hp() -> int:
 	return int(round(float(max_hp) * 0.55))
 
 func _enter_phase2() -> void:
+	_braking_frame = 0
 	_phase2 = true
 	pounce_cooldown = phase2_pounce_cooldown
 	move_speed *= 1.15
@@ -256,9 +282,9 @@ func _commit_pass(delta_x: float) -> void:
 	_rush = absf(delta_x)>325 or (_phase2 and _last_attack=="pounce")
 	var reach := 385.0 if _rush else 320.0
 	var distance := clampf(absf(delta_x)+(58 if _rush else 0),95,reach)
-	var landing := clampf(global_position.x+_pounce_dir*distance,_arena_min_x,_arena_max_x)
-	_travel = absf(landing-global_position.x)
-	_flight_time = maxf(0.18,_travel/(720.0 if _phase2 else 635.0)) if _rush else -2*pounce_height/gravity
+	_landing_x = clampf(global_position.x+_pounce_dir*distance,_arena_min_x,_arena_max_x)
+	_travel = absf(_landing_x-global_position.x)
+	_flight_time = maxf(0.18,_travel/(520.0 if _phase2 else 450.0)) if _rush else -2*pounce_height/gravity
 	_set_facing(_pounce_dir)
 	_change_state(State.POUNCE_WINDUP)
 
@@ -296,7 +322,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	# 二阶段检测
-	if not _phase2 and hp <= _phase2_threshold_hp():
+	if not _phase2 and hp <= _phase2_threshold_hp() and state not in [State.POUNCE_AIR,State.MELEE]:
 		_enter_phase2()
 
 
@@ -311,7 +337,7 @@ func _physics_process(delta: float) -> void:
 			var delta_x: float = target_x - global_position.x
 			var dir: float = signf(delta_x)
 			_set_facing(dir if not is_zero_approx(dir) else _facing)
-			velocity.x = move_toward(velocity.x,0.0 if absf(delta_x)<=6.0 else dir*move_speed,delta*980)
+			var pace := 0.0 if absf(delta_x)<=6.0 else dir*move_speed
 			var can_engage: bool = _is_player_inside_arena() and _combat_grace_timer <= 0.0
 			var dist: float = global_position.distance_to(_player.global_position) if can_engage else INF
 			var horiz_dist: float = absf(delta_x) if can_engage else INF
@@ -341,26 +367,32 @@ func _physics_process(delta: float) -> void:
 					_change_state(State.MELEE_WINDUP)
 			elif can_engage and horiz_dist < phase1_pounce_min_x and _melee_timer <= 0.0:
 				# Inside the first pounce's minimum range, close for a claw instead of idling.
-				velocity.x = dir * move_speed * 0.72
+				pace = dir * move_speed * 0.82
 			elif can_engage:
-				var pace := _COMBAT_RULES.get_spacing_velocity(delta_x,78,142,move_speed,move_speed*0.7)
+				pace = _COMBAT_RULES.get_spacing_velocity(delta_x,78,142,move_speed,move_speed*0.7)
 				if horiz_dist>300: pace *= 1.55
-				velocity.x = move_toward(velocity.x,pace,delta*1350)
+			velocity.x = move_toward(velocity.x,pace,delta*980.0)
 
 		State.POUNCE_WINDUP:
-			velocity.x = 0.0
+			velocity.x = move_toward(velocity.x,0.0,delta*1350.0)
 			if _telegraph != null:
-				_telegraph.show_forward(_pounce_dir,_travel,"",14 if _rush else -28)
-			if _state_timer >= (0.60 if _rush else 0.68):
-				velocity.x = _pounce_dir*_travel/_flight_time
+				_telegraph.show_forward(_pounce_dir,absf(_landing_x-global_position.x),"",14 if _rush else -28)
+			if _state_timer >= (RUSH_TELL if _rush else LEAP_TELL):
+				_step_origin = global_position.x
+				_travel = absf(_landing_x-_step_origin)
+				velocity.x = _pass_velocity(delta,delta) if _rush else (_landing_x-_step_origin)/_flight_time
 				velocity.y = 0.0 if _rush else pounce_height
-				pounce_area.monitoring = _rush
+				pounce_area.monitoring = false
 				_attack_hit_done = false
 				_last_attack = "rush" if _rush else "pounce"
 				_change_state(State.POUNCE_AIR)
 
 		State.POUNCE_AIR:
-			if not _rush and velocity.y>=0:
+			if _rush:
+				var t := _state_timer/_flight_time
+				velocity.x = _pass_velocity(_state_timer+delta,delta)
+				pounce_area.monitoring = t>=0.15 and t<0.82
+			elif velocity.y>=0:
 				pounce_area.monitoring = true
 			if (_rush and _state_timer>=_flight_time) or (not _rush and _state_timer>0.12 and is_on_floor()):
 				_finish_pounce()
@@ -381,18 +413,22 @@ func _physics_process(delta: float) -> void:
 				_change_state(State.APPROACH)
 
 		State.MELEE_WINDUP:
-			velocity.x = 0.0
+			velocity.x = move_toward(velocity.x,0.0,delta*1500.0)
 			if _telegraph != null:
 				_telegraph.show_forward(_facing, 82.0, "", -20.0)
-			if _state_timer >= 0.42:
-				attack_area.monitoring = true
+			if _state_timer >= CLAW_TELL:
+				_step_origin = global_position.x
 				_attack_hit_done = false
 				_last_attack = "melee"
 				_change_state(State.MELEE)
 
 		State.MELEE:
-			velocity.x = 0.0
-			if _state_timer >= 0.25:
+			var t := _state_timer/CLAW_SWING
+			var lunge := _step_origin + _facing*22.0*smoothstep(0.0,0.80,t)
+			velocity.x = (clampf(lunge,_arena_min_x,_arena_max_x)-global_position.x)/delta
+			attack_area.monitoring = t>=0.24 and t<0.80
+			if _state_timer >= CLAW_SWING:
+				_braking_frame = 22
 				attack_area.monitoring = false
 				_melee_timer = melee_cooldown
 				_recovery_duration = 0.50
@@ -402,16 +438,26 @@ func _physics_process(delta: float) -> void:
 			if _state_timer >= 0.3:
 				_change_state(State.APPROACH)
 
+	var before := global_position.x
 	move_and_slide()
+	_stride_distance += absf(global_position.x-before)
 	var hit_arena_edge := _clamp_to_arena()
 	if hit_arena_edge and state == State.POUNCE_AIR:
 		pounce_area.monitoring = false
 		_finish_pounce()
-	_update_visual()
+	_update_visual(delta)
+
+# Integrate the eased charge as a target displacement. Tick rate changes
+# neither its endpoint nor the braking distance, and collisions still apply.
+func _pass_velocity(elapsed: float, dt: float) -> float:
+	var t := clampf(elapsed/_flight_time,0,1)
+	var x := lerpf(_step_origin,_landing_x,smoothstep(0,1,t))
+	return (x-global_position.x)/dt
 
 func _finish_pounce() -> void:
+	_braking_frame = 57 if _rush else 38
 	pounce_area.monitoring = false
-	velocity.x = 0.0
+	velocity.x = clampf(velocity.x,-100.0,100.0)
 	_pounce_timer = pounce_cooldown
 	_recovery_duration = 0.72 if _phase2 else 1.0
 	_change_state(State.RECOVER)
@@ -481,15 +527,17 @@ func _on_detect_area_body_entered(body: Node) -> void:
 func _on_detect_area_body_exited(body: Node) -> void:
 	if body == _player:
 		_player = null
+		attack_area.set_deferred("monitoring",false)
+		pounce_area.set_deferred("monitoring",false)
 		_change_state(State.IDLE)
 
 func _on_attack_area_body_entered(body: Node) -> void:
-	if state == State.MELEE and not _attack_hit_done and body.has_method("take_damage"):
+	if state == State.MELEE and _state_timer>=CLAW_SWING*0.24 and _state_timer<CLAW_SWING*0.80 and not _attack_hit_done and body.has_method("take_damage"):
 		_attack_hit_done = true
 		body.take_damage(_get_melee_damage(), global_position, "冰川雪豹抓击")
 
 func _on_pounce_area_body_entered(body: Node) -> void:
-	if state == State.POUNCE_AIR and (_rush or velocity.y>=0) and not _attack_hit_done \
+	if state == State.POUNCE_AIR and ((_rush and _state_timer/_flight_time>=0.15 and _state_timer/_flight_time<0.82) or (not _rush and velocity.y>=0)) and not _attack_hit_done \
 			and body.has_method("take_damage"):
 		_attack_hit_done = true
 		if _rush:
@@ -500,7 +548,8 @@ func _on_pounce_area_body_entered(body: Node) -> void:
 func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
 	if _is_dead or state == State.POUNCE_AIR:
 		return
-	attack_area.monitoring = false
-	pounce_area.monitoring = false
+	_braking_frame = 0
+	attack_area.set_deferred("monitoring",false)
+	pounce_area.set_deferred("monitoring",false)
 	_recovery_duration = 0.65
 	_change_state(State.RECOVER)

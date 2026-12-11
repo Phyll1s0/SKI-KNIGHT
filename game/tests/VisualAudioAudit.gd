@@ -174,12 +174,20 @@ func _test_boss_timelines() -> void:
 		add_child(enemy)
 		enemy.set_physics_process(false)
 		var enemy_sprite := enemy.get_node_or_null("Sprite2D") as Sprite2D
-		_expect(enemy_sprite != null and enemy_sprite.hframes == 12, "%s uses twelve frames" % scene_path.get_file())
+		var lynx := scene_path.ends_with("IceLynx.tscn")
+		_expect(enemy_sprite != null and enemy_sprite.hframes*enemy_sprite.vframes == (63 if lynx else 12), "%s uses its full pose atlas" % scene_path.get_file())
+		if lynx:
+			var image := Image.load_from_file(ProjectSettings.globalize_path(enemy_sprite.texture.resource_path))
+			_expect(image.get_size()==Vector2i(2592,1120),"vault atlas cell dimensions match the sprite")
+			for i in 63:
+				var cell := image.get_region(Rect2i((i%9)*288,floori(i/9.0)*160,288,160))
+				var bounds := cell.get_used_rect()
+				_expect(bounds.has_area() and cell.get_pixel(0,0).a==0, "clean transparent lynx pose %d"%i)
 		_check_painted_floor(enemy, 0)
 		var states: Dictionary = enemy.get_script().get_script_constant_map().get("State", {})
 		if states.has("DEAD") and enemy.has_method("_change_state"):
 			enemy.call("_change_state", int(states.get("DEAD")))
-			_expect(enemy_sprite.frame == 11, "%s has a dedicated final death frame" % scene_path.get_file())
+			_expect(enemy_sprite.frame == (62 if lynx else 11), "%s has a dedicated final death frame" % scene_path.get_file())
 		enemy.free()
 
 

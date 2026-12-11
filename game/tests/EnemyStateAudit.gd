@@ -345,6 +345,10 @@ func _test_ice_lynx_boss(player: MockPlayer) -> void:
 	boss._arena_max_x = boss.position.x + boss.arena_half_width
 	boss._commit_pass(405.0)
 	_expect(boss._rush and boss._travel>300,"long separation draws a grounded sprint")
+	boss._step_origin = boss.position.x
+	var first_speed: float = boss._pass_velocity(0.016,0.016)
+	var middle_speed: float = boss._pass_velocity(boss._flight_time*0.5,boss._flight_time*0.5)
+	_expect(first_speed>0 and middle_speed>first_speed*3,"rush builds speed rather than snapping to full speed")
 	boss._commit_pass(185.0)
 	_expect(not boss._rush and boss._travel==185,"short pounce fixes its landing before takeoff")
 	boss._finish_pounce()
@@ -353,6 +357,9 @@ func _test_ice_lynx_boss(player: MockPlayer) -> void:
 	boss._change_state(states.MELEE)
 	boss._attack_hit_done = false
 	player.reset_hits()
+	boss._on_attack_area_body_entered(player)
+	_expect(player.hit_count==0,"claw wind-through cannot hit before the paw extends")
+	boss._state_timer = boss.CLAW_SWING*0.52
 	boss._on_attack_area_body_entered(player)
 	boss._on_attack_area_body_entered(player)
 	_expect(player.hit_count == 1, "ice lynx active frame can hit only once")

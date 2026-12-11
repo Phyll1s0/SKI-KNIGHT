@@ -10,6 +10,7 @@ const ROCK_MOUTHS := preload("res://assets/generated/terrain/recessed_mouths.web
 @export var kind: Kind = Kind.LETTER
 var region: Region = Region.TIMBER
 var sign_kind := 0
+var _bank_props := false
 var compact := false
 var timbered := false
 var barrier: Sprite2D
@@ -22,6 +23,7 @@ func _ready() -> void:
 		if ancestor.scene_file_path.begins_with("res://scenes/maps/"):
 			var map_name := ancestor.scene_file_path.get_file().get_basename()
 			region = _region_for_map(map_name)
+			_bank_props = map_name in ["TestMap","GlacierMaze"]
 			highlands = map_name == "BlizzardHighlands"
 			break
 		ancestor = ancestor.get_parent()
@@ -129,6 +131,21 @@ func _physics_process(_delta: float) -> void:
 	var width := [40, 66, 68, 62, 112, 32, 114][kind] as int
 	preload("res://scripts/systems/SnowContact.gd").seat(self, width, kind in [Kind.SUPPLIES,Kind.LETTER])
 	fit_rock_to_floor()
+	var contact := get_node_or_null("SnowContact") as Node2D
+	if _bank_props and contact != null and kind in [Kind.SUPPLIES,Kind.REST,Kind.OUTFITTER,Kind.STELE]:
+		var edge := contact.global_transform.x.normalized()*width*0.5
+		var left := to_local(contact.global_position-edge)
+		var right := to_local(contact.global_position+edge)
+		if left.x>right.x:
+			var swap := left
+			left = right
+			right = swap
+		var foot := ShaderMaterial.new()
+		foot.shader = preload("res://scripts/effects/PowderFoot.gdshader")
+		foot.set_shader_parameter("left_foot",left)
+		foot.set_shader_parameter("right_foot",right)
+		foot.set_shader_parameter("snow",Color("#cee6f4") if region==Region.GLACIER else Color("#f2e6db"))
+		material = foot
 	set_physics_process(false)
 
 func _region_for_map(map_name: String) -> Region:
