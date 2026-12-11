@@ -173,35 +173,34 @@ def lockbreaker(rage=False):
 
 
 def starfrost(rage=False):
-    # Two groups of three: a light landing, then a skip across the ice.
-    s = Score(124,24*3)
-    s.patch(0,45,98,42,24)  # pizzicato
-    s.patch(1,72,86,68,29)  # piccolo
-    s.patch(2,32,96,62,12)
-    s.patch(3,12,81,89,32)  # marimba
-    s.patch(4,40,92,32,20)  # bowed answer in phase two
-    s.patch(9,0,94,64,13)
-    runs = [(76,79,81,83),(81,78,74,71),(79,76,74,72),(74,78,81,78),
-            (83,81,79,76),(84,83,79,76),(78,74,71,69),(71,74,78,83)]
+    # A six-beat stalk. The F rubbing against the E pedal matters more than the metre.
+    s = Score(116,24*3)
+    s.patch(0,45,102,39,18)  # abruptly damped plucks
+    s.patch(1,41,101,65,29)  # viola, not a bright woodwind
+    s.patch(2,43,99,59,18)
+    s.patch(3,42,94,78,24)
+    s.patch(4,44,90,31,18)   # tremolo only when the chase closes in
+    s.patch(9,0,94,65,15)
+    phrases = [
+        [(0,65,1.12),(1.75,64,.62)], [(.5,59,.42),(1.25,58,1.20)],
+        [(.75,60,.68),(1.55,59,.91)], [(0,53,1.35)],
+        [(0,64,.71),(1,65,.32),(1.5,68,.95)], [(.75,67,.86),(2,63,.56)],
+        [(.25,60,1.12),(1.75,59,.47)], [(0,53,.63),(1.25,52,.64)],
+    ]
     for bar in range(24):
         b = 3*bar
-        root = (52,50,48,50,52,48,47,47)[bar%8]
-        line = runs[bar%8]
-        middle = 8<=bar<16
-        for off,n in [(0,root+12),(.53,root+19),(1,root+16),(1.5,root+12),(2.51,root+19)]:
-            s.note(0,b+off,n-(1 if root==52 and n==root+16 else 0),.24,87 if off in (0,1.5) else 71)
-        for off,pitch,length in [(0,root-12,.8),(1.5,root-5,.43)]:
-            s.note(2,b+off,pitch,length,86)
-        for i,(off,dur) in enumerate(((.25,.42),(1,.32),(1.5,.72),(2.5,.35))):
-            if bar%4==3 and i==3: continue
-            s.note(3 if middle else 1,b+off,line[i]-(12 if middle else 0),dur,72+4*(i%2))
-        s.note(9,b,36,.10,85)
-        s.note(9,b+1.51,37,.12,84)
+        root = (40,40,41,40,36,39,35,40)[bar%8]
+        steps = [(0,0),(.75,7),(1.5,1),(2.25,0)] if bar%2==0 else [(.25,0),(1.25,6),(1.75,7)]
+        if bar%4==3: steps = [(0,0),(.75,1)]  # the gap before the lunge
+        for off,k in steps: s.note(0,b+off,root+12+k,.18,96 if k==0 else 77)
+        s.note(2,b+.02,root,1.45 if bar%4==3 else 2.54,79)
+        for off,key,dur in phrases[bar%8]:
+            s.note(3 if 8<=bar<16 else 1,b+off,key-(5 if 8<=bar<16 else 0),dur,87)
+        if bar%2==0: s.note(9,b+.76,41,.21,84)
         if rage:
-            for i in range(6):
-                s.note(4,b+i*.5,line[(i+bar)%4]-12,.24 if i%3 else .37,85)
-                s.note(9,b+i*.5+.01,42,.10,68 if i%3==0 else 51)
-            s.note(9,b+2.25,36,.11,84)
+            s.note(4,b+.12,root+25,1.30 if bar%4==3 else 2.57,85)
+            for off in ((0,.5,1) if bar%4==3 else (0,.5,1.5,1.75,2.5)):
+                s.note(9,b+off,36 if off in (0,1.5) else 45,.13,98 if off==0 else 76)
     return s
 
 

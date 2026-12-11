@@ -69,14 +69,22 @@ The four guardians wait beyond a threshold: Starfrost Vault, Wind-Eye Chapel, Ch
 
 **Soundtrack:** [Before the First Run](game/assets/sounds/music/main_menu.ogg) opens on fingerpicked nylon strings and piano. Each act has a quiet exploration cue; each guardian has a distinct score that changes arrangement mid-phrase when the fight reaches its second phase.
 
+| Trail | Exploration music |
+| --- | --- |
+| Snow Entrance | [First Tracks](game/assets/sounds/music/snow_entrance.ogg): clarinet above a steel-string walking pulse; piano takes the tune in the middle. |
+| Glacier Maze | [Sounding Ice](game/assets/sounds/music/glacier_maze.ogg): harp and vibraphone leave short phrases for a flute to answer. |
+| Blizzard Highlands | [Lee of the Ridge](game/assets/sounds/music/blizzard.ogg): viola and bassoon trade long lines across an uneven five-beat stride. |
+| Ice Cave | [Under the Lamp](game/assets/sounds/music/ice_cave.ogg): low clarinet, cello and soft wooden mallets leave space around the machinery. |
+| Snowy Peak | [Last Ascent](game/assets/sounds/music/snowy_peak.ogg): a solitary horn carries the climb; the cello quietly recalls the title melody. |
+
 | Guardian | Duel | Phase II |
 | --- | --- | --- |
-| Lan Zhao | [Tracks on Glass](game/assets/sounds/music/starfrost.ogg): a skipping piccolo over plucked strings | [The pursuit](game/assets/sounds/music/starfrost_rise.ogg): bowed strings pick up the offbeats |
+| Lan Zhao | [Beneath the Ice](game/assets/sounds/music/starfrost.ogg): viola leans a semitone above the bass; clipped plucks fall silent before the lunge | [Closing Distance](game/assets/sounds/music/starfrost_rise.ogg): tremolo strings and low toms close in without speeding up |
 | Herzen | [Break the White Lock](game/assets/sounds/music/keepers.ogg): the original twin-guitar rocker | [Shieldbreak](game/assets/sounds/music/keepers_rise.ogg): a harmonized guitar answers over double kicks |
 | Orma | [Diehammer](game/assets/sounds/music/diehammer.ogg): five beats to lift and drop the hammer | [The second stroke](game/assets/sounds/music/diehammer_rise.ogg): muted guitar and metal accents cross the beat |
 | Snow King | [The Weight of the Crown](game/assets/sounds/music/crownless.ogg): a low D under organ, cello and timpani | [White Reign](game/assets/sounds/music/crownless_rise.ogg): the same slow tread beneath distorted guitars, choir and running strings |
 
-The title and guardian scores are original compositions rendered with S. Christian Collins' [GeneralUser GS](https://www.schristiancollins.com/generaluser.php).
+The soundtrack is original music rendered with S. Christian Collins' [GeneralUser GS](https://www.schristiancollins.com/generaluser.php).
 
 ### Layers Beneath and Across the Mountain
 
