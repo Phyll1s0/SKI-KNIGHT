@@ -20,7 +20,6 @@ const TRAIL_LIMIT := 16
 var _minimap_scale: float = LOCAL_ZOOM
 var _player: Node2D = null
 var _points: Array[Dictionary] = []
-var _enemies: Array[Node2D] = []
 var _rooms: Array[Dictionary] = []
 var _area_name: String = ""
 var _scene_path: String = ""
@@ -113,7 +112,6 @@ func _find_nodes() -> void:
 		return
 	_player = _map.get_node("Player")
 	_collect_map_points()
-	_collect_enemies()
 	_collect_rooms()
 	draw_area.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not _rooms.is_empty() else Control.CURSOR_ARROW
 	_collect_area_name()
@@ -142,26 +140,9 @@ func _collect_rooms() -> void:
 			or (is_equal_approx(a_rect.position.x, b_rect.position.x) and a_rect.position.y < b_rect.position.y)
 	)
 
-func _collect_enemies() -> void:
-	_enemies.clear()
-	for node in get_tree().get_nodes_in_group("enemy"):
-		if node is Node2D and _map.is_ancestor_of(node) and node.is_visible_in_tree():
-			_enemies.append(node as Node2D)
-
 func _collect_map_points() -> void:
 	_points.clear()
-	for data in [
-		["savepoint", "savepoint", 78],
-		["portal", "portal", 75],
-		["supply_point", "supply", 66],
-		["shop", "shop", 72],
-		["world_interaction", "repair", 62],
-		["hidden_cache", "cache", 54],
-		["room_shortcut", "shortcut", 64],
-		["equipment_pickup", "equipment", 48],
-		["skill_pickup", "skill", 50],
-		["story_point", "story", 44],
-	]:
+	for data in [["portal","portal",75],["room_shortcut","shortcut",64]]:
 		for node: Node2D in get_tree().get_nodes_in_group(data[0]):
 			if _map.is_ancestor_of(node) and node.is_visible_in_tree():
 				_points.append({"node":node, "pos":node.global_position, "kind":data[1], "priority":data[2]})
@@ -170,9 +151,6 @@ func _point_visible(point: Dictionary) -> bool:
 	var node: Node2D = point.node if is_instance_valid(point.node) else null
 	if node == null or not node.is_visible_in_tree():
 		return false
-	match point.kind:
-		"cache": return not node._opened
-		"repair": return not node.is_completed()
 	return true
 
 func _survey_position(at: Vector2) -> void:
@@ -203,7 +181,6 @@ func _process(delta: float) -> void:
 	_marker_refresh += delta
 	if _marker_refresh >= 1.0:
 		_marker_refresh = 0.0
-		_collect_enemies()
 		_collect_map_points()
 	draw_area.queue_redraw()
 
@@ -245,16 +222,6 @@ func _draw_radar_map() -> void:
 	var markers: Array[Dictionary] = []
 	var edge_hints := {}
 	_ink_ground(Vector2(cx,cy)-origin*_minimap_scale,_minimap_scale)
-	for enemy: Node2D in _enemies:
-		if not is_instance_valid(enemy):
-			continue
-		var enemy_pos := Vector2(cx, cy) + (enemy.global_position - origin) * _minimap_scale
-		if PLOT.has_point(enemy_pos):
-			markers.append({
-				"anchor": enemy_pos, "kind": "enemy", "draw_kind": "enemy",
-				"priority": 20, "color": Color(1.0, 0.45, 0.1, 0.82),
-			})
-
 	for point: Dictionary in _points:
 		if not _point_visible(point):
 			continue
@@ -330,20 +297,6 @@ func _draw_discovered_room_map() -> void:
 		if not content_rect.intersects(draw_rect, true):
 			continue
 		_draw_room_exits(room, transform, markers, content_rect)
-
-	var current_room := _get_current_room_data()
-	for enemy: Node2D in _enemies:
-		if not is_instance_valid(enemy) or current_room.is_empty():
-			continue
-		var current_rect: Rect2 = current_room.get("rect", Rect2())
-		if not current_rect.has_point(enemy.global_position) or not GameManager.chart_shows(_scene_path,current_room.id,enemy.global_position):
-			continue
-		var enemy_pos := _world_to_room_map(enemy.global_position, transform)
-		if content_rect.has_point(enemy_pos):
-			markers.append({
-				"anchor": enemy_pos, "kind": "enemy", "draw_kind": "enemy",
-				"priority": 20, "color": Color(1.0, 0.45, 0.12, 0.82),
-			})
 
 	for point in _points:
 		if not _point_visible(point):
@@ -495,9 +448,6 @@ func _draw_markers(markers: Array[Dictionary]) -> void:
 		match String(mark.draw_kind):
 			"player":
 				INK.rider(draw_area,p,_get_player_facing())
-			"enemy":
-				draw_area.draw_circle(p,4.5,INK.PAPER,true,-1,true)
-				draw_area.draw_colored_polygon(PackedVector2Array([p+Vector2(0,-3.6),p+Vector2(3.7,2.6),p+Vector2(-3.7,2.6)]),Color("#e6a3b6"))
 			"bearing","unknown_exit":
 				INK.fork(draw_area,p,mark.dir,mark.draw_kind=="bearing")
 			"lock":

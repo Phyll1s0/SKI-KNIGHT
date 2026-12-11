@@ -72,6 +72,17 @@ func _test_map_dimensions() -> void:
 	_expect(not chart.panel.visible and not chart.full_map.is_open(), "a new HUD leaves the mountain unobstructed")
 	_expect(chart.panel.size.is_equal_approx(Vector2(MINIMAP_SCRIPT.MAP_WIDTH,MINIMAP_SCRIPT.MAP_HEIGHT)), "plotted area matches the actual folded chart")
 	_expect(chart.panel.size.x<=260 and chart.panel.size.y<=150 and MINIMAP_SCRIPT.PLOT.size.y>=110, "pocket chart keeps its vertical survey in a small footprint")
+	_expect(chart.full_map._map_canvas.offset_bottom >= -24 and not chart.full_map._screen.has_node("Exits"), "the atlas leaves its lower edge for terrain, not a room inventory")
+	chart._map = self
+	var fixtures: Array[Node2D] = []
+	for group in ["hidden_cache","story_point","supply_point","shop","savepoint","portal","room_shortcut"]:
+		var node := Node2D.new()
+		add_child(node)
+		node.add_to_group(group)
+		fixtures.append(node)
+	chart._collect_map_points()
+	_expect(chart._points.size()==2 and chart._points.all(func(mark): return mark.kind in ["portal","shortcut"]), "only passages, never room contents, are charted")
+	for node in fixtures: node.free()
 	var toggle := InputEventAction.new()
 	toggle.action = "toggle_minimap"
 	toggle.pressed = true
