@@ -71,10 +71,10 @@ The four guardians wait beyond a threshold: Starfrost Vault, Wind-Eye Chapel, Ch
 
 | Trail | Exploration music |
 | --- | --- |
-| Snow Entrance | [First Tracks](game/assets/sounds/music/snow_entrance.ogg): clarinet above a steel-string walking pulse; piano takes the tune in the middle. |
+| Snow Entrance | [First Tracks](game/assets/sounds/music/snow_entrance.ogg): warm, slowly changing open chords with no lead or walking beat. |
 | Glacier Maze | [Sounding Ice](game/assets/sounds/music/glacier_maze.ogg): harp and vibraphone leave short phrases for a flute to answer. |
-| Blizzard Highlands | [Lee of the Ridge](game/assets/sounds/music/blizzard.ogg): viola and bassoon trade long lines across an uneven five-beat stride. |
-| Ice Cave | [Under the Lamp](game/assets/sounds/music/ice_cave.ogg): low clarinet, cello and soft wooden mallets leave space around the machinery. |
+| Blizzard Highlands | [Lee of the Ridge](game/assets/sounds/music/blizzard.ogg): an airy sustained fifth opens and closes underneath the wind. |
+| Ice Cave | [Under the Lamp](game/assets/sounds/music/ice_cave.ogg): low resonances and dark, diffuse reflections leave the machinery in the foreground. |
 | Snowy Peak | [Last Ascent](game/assets/sounds/music/snowy_peak.ogg): a solitary horn carries the climb; the cello quietly recalls the title melody. |
 
 | Guardian | Duel | Phase II |
@@ -84,7 +84,7 @@ The four guardians wait beyond a threshold: Starfrost Vault, Wind-Eye Chapel, Ch
 | Orma | [Diehammer](game/assets/sounds/music/diehammer.ogg): five beats to lift and drop the hammer | [The second stroke](game/assets/sounds/music/diehammer_rise.ogg): muted guitar and metal accents cross the beat |
 | Snow King | [The Weight of the Crown](game/assets/sounds/music/crownless.ogg): a low D under organ, cello and timpani | [White Reign](game/assets/sounds/music/crownless_rise.ogg): the same slow tread beneath distorted guitars, choir and running strings |
 
-The soundtrack is original music rendered with S. Christian Collins' [GeneralUser GS](https://www.schristiancollins.com/generaluser.php).
+The soundtrack is original. The unmetered beds in Acts I, III and IV use additive synthesis; the instrumental pieces use S. Christian Collins' [GeneralUser GS](https://www.schristiancollins.com/generaluser.php).
 
 ### Layers Beneath and Across the Mountain
 
