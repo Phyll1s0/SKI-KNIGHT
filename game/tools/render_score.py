@@ -19,10 +19,10 @@ def phrase(s, channel, at, notes, velocity, transpose=0):
 
 def sounding_ice():
     s = Score(79,24*4)
-    s.patch(0,46,96,40,38)  # harp
-    s.patch(1,11,86,74,42)  # vibraphone
-    s.patch(2,73,89,34,38)  # flute answers from across the gorge
-    s.patch(3,42,76,67,26)
+    s.patch(0,46,84,40,42)  # harp
+    s.patch(1,11,77,70,46)  # vibraphone
+    s.patch(2,73,76,37,43)  # flute answers from across the gorge
+    s.patch(3,42,80,65,29)
     beds = [(50,57,64),(48,55,62),(43,55,59),(50,57,62),
             (47,54,62),(45,55,64),(48,55,62),(45,57,64)]
     calls = [
@@ -34,22 +34,24 @@ def sounding_ice():
     for bar in range(24):
         b = bar*4
         r,m,h = beds[bar%8]
-        for off,k,d in [(0,r,1.6),(.79,m,.85),(1.49,h,1.21),(3.01,m,.82)]:
-            if bar%4==3 and off>1: continue
-            s.note(0,b+off,k,d,68 if off==0 else 57)
+        for off,k,d in [(0,r,2.12),(1.53,m,1.45),(3.02,h,.88)]:
+            if (off>3 and bar%2) or (bar%4==3 and off>1): continue
+            s.note(0,b+off,k,d,59 if off==0 else 48)
         if not bar%2:
             notes = calls[(bar//2)%4]
-            phrase(s,2 if 8<=bar<16 else 1,b,notes,70)
-            off,k,_ = notes[-1]
-            s.note(1 if 8<=bar<16 else 2,b+off+.64,k-12,.57,49)
-        if 8<=bar<20: s.note(3,b+.2,r,2.62,57)
+            # Keep the shape of the call, an octave down. Let the answer finish
+            # the phrase instead of doubling every note with a bright echo.
+            phrase(s,1,b,notes[:-1],63,-12)
+            off,k,d = notes[-1]
+            s.note(2,b+off+.12,k if k<=67 else k-12,d+.22,55)
+        if 4<=bar<22: s.note(3,b+.24,r,3.06,51)
     return s
 
 
 def last_ascent():
     s = Score(78,32*3)
-    s.patch(0,60,89,60,40)  # solitary horn
-    s.patch(1,0,95,39,36)
+    s.patch(0,60,79,60,47)  # solitary horn, further back than the cello
+    s.patch(1,0,84,39,40)
     s.patch(2,42,90,72,30)
     s.patch(3,48,75,81,40)
     beds = [(38,57,66),(37,57,64),(35,54,62),(43,55,62),
@@ -63,23 +65,23 @@ def last_ascent():
     for bar in range(32):
         b = bar*3
         r,lo,hi = beds[bar%8]
-        s.note(1,b,r+12,1.32,65)
-        for off,k in [(.56,lo),(1.54,hi),(2.48,lo)]:
-            if bar%4==3 and off>1.9: continue
-            s.note(1,b+off,k,.91,57)
+        s.note(1,b,r+12,1.88,58)
+        for off,k in [(.81,lo),(1.85,hi)]:
+            if bar%4==3 and off>1: continue
+            s.note(1,b+off,k,1.12,49)
         if 16<=bar<24:
             # The cello recalls the title melody, now up on the pass.
-            phrase(s,2,b,RIDGE[bar%8],75,-12)
-        elif not bar%2:
-            phrase(s,0,b,ridge[(bar//2)%4],74)
+            phrase(s,2,b,RIDGE[bar%8],67,-12)
+        elif bar%8 in (0,4,6):
+            phrase(s,0,b,ridge[(bar//2)%4],64)
         if 8<=bar<16 or bar>=24:
             s.note(2,b+.07,r,2.35,65)
-        if bar>=24 and bar%4!=3: s.note(3,b+.19,hi+7,2.52,51)
+        if bar>=24 and bar%4!=3: s.note(3,b+.19,hi,2.52,46)
     return s
 
 
 TRAILS = {
-    "glacier_maze": (sounding_ice,-20.5), "snowy_peak": (last_ascent,-19.5),
+    "glacier_maze": (sounding_ice,-27.5,1450), "snowy_peak": (last_ascent,-26,2200),
 }
 
 if __name__ == "__main__":
@@ -92,5 +94,5 @@ if __name__ == "__main__":
         if name in BEDS:
             render_bed(name, OUT/(name+".ogg"))
             continue
-        compose,target = TRAILS[name]
-        render(compose(), OUT/(name+".ogg"), args.soundfont, target)
+        compose,target,cutoff = TRAILS[name]
+        render(compose(), OUT/(name+".ogg"), args.soundfont, target, lowpass_hz=cutoff)

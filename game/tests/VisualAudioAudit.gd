@@ -266,6 +266,12 @@ func _test_audio_runtime() -> void:
 	SoundManager.play_narrative_chime()
 	_expect(SoundManager._brake_cooldown > 0.0, "brake sound dispatches through its cooldown-protected channel")
 	_expect(SoundManager._narrative_cooldown > 0.0, "narrative sound dispatches through its cooldown-protected channel")
+	for key in ["GlacierMaze","SnowyPeak"]:
+		_expect(is_zero_approx(SoundManager._step_trail_trim(key,-80,4)),key+" keeps its melody at rest")
+		var moving := SoundManager._step_trail_trim(key,-19,3)
+		_expect(is_equal_approx(moving,-4.5),key+" leaves room for sustained ski noise")
+		_expect(SoundManager._step_trail_trim(key,-80,0.1)<-4.0,key+" avoids a swell on a short hop")
+		_expect(is_zero_approx(SoundManager._step_trail_trim("KingRise",-19,0.01)),"combat does not inherit trail attenuation")
 
 
 func _test_map_visual_runtime() -> void:

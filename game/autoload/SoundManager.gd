@@ -29,6 +29,7 @@ var _mix_duration := 1.25
 var _from_gain := 0.0
 var _to_gain := 0.0
 var _music_target := 0.0
+var _trail_trim_db := 0.0
 var _score_shutdown := false
 var _ski_target_db := -80.0
 var _ski_motion_age := 1.0
@@ -230,14 +231,27 @@ func _update_score(delta: float) -> void:
 	if scene:
 		var room := GameManager.current_room_id if GameManager.current_room_scene == scene.scene_file_path else ""
 		play_music_for_scene(score_for(scene.scene_file_path.get_file().get_basename(),room,scene))
-	if _mix_time <= 0.0: return
+	var trim := _step_trail_trim(_score_key,_ski_loop.volume_db,delta)
+	var gain := _music_target*db_to_linear(trim)
+	if _mix_time <= 0.0:
+		if _score_key in ["GlacierMaze","SnowyPeak"]: _music.volume_linear = gain
+		return
 	_mix_time = maxf(0.0,_mix_time-delta)
 	var blend := smoothstep(0.0,1.0,1.0-_mix_time/_mix_duration)
-	_music.volume_linear = lerpf(_to_gain,_music_target,blend)
+	_music.volume_linear = lerpf(_to_gain,gain,blend)
 	_other_music.volume_linear = _from_gain*(1.0-blend)
 	if _mix_time == 0.0:
 		_other_music.stop()
 		if _score_key.is_empty(): _music.stop()
+
+func _step_trail_trim(key: String, snow_db: float, delta: float) -> float:
+	if key not in ["GlacierMaze","SnowyPeak"]:
+		_trail_trim_db = 0.0
+		return 0.0
+	# Follow sustained ski contact, not individual footfalls or short hops.
+	var target := -4.5*smoothstep(-37.0,-24.0,snow_db)
+	_trail_trim_db = move_toward(_trail_trim_db,target,delta*(2.8 if target<_trail_trim_db else 1.6))
+	return _trail_trim_db
 
 func play_music_for_scene(key: String) -> void:
 	if key == _score_key: return

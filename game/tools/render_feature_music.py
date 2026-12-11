@@ -271,7 +271,7 @@ def crownless(rage=False):
     return s
 
 
-def render(score, path, bank, target):
+def render(score, path, bank, target, *, lowpass_hz=None):
     with tempfile.TemporaryDirectory() as d:
         midi, wave = Path(d)/"cue.mid", Path(d)/"cue.wav"
         score.save(midi)
@@ -286,6 +286,11 @@ def render(score, path, bank, target):
     if len(tail):
         tail *= np.clip(np.arange(len(tail))[::-1]/(rate*.05),0,1)[:,None]
         mix[:len(tail)] += tail
+    if lowpass_hz:
+        from scipy.signal import butter, sosfilt
+        # Prime the filter with the loop's own tail, including the room reflections.
+        filt = butter(2,lowpass_hz,fs=rate,output="sos")
+        mix = sosfilt(filt,np.concatenate((mix[-rate:],mix)),axis=0)[rate:]
     loudness = pyloudnorm.Meter(rate).integrated_loudness(mix)
     gain = min(10**((target-loudness)/20), .79/np.max(np.abs(mix)))
     sf.write(path, mix*gain, rate, subtype="VORBIS")
