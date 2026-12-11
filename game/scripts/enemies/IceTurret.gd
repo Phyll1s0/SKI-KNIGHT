@@ -52,6 +52,7 @@ var _aim_line: Line2D = null
 @onready var muzzle: Marker2D = $Muzzle
 
 var _stance := _ANIMATION_TIMELINE.new()
+var _sampled_at := Vector2.INF
 
 func _ready() -> void:
 	_apply_stage_scaling()
@@ -85,13 +86,12 @@ func _apply_generated_sprite_sheet() -> void:
 	sprite.scale = Vector2.ONE * 0.119
 	_ANIMATION_TIMELINE.align_soles(sprite, $CollisionShape2D, SOLE)
 
-func _physics_process(_delta: float) -> void:
-	_stance.sample_ground(self, body_collision)
-	set_physics_process(false)
-
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if _is_dead:
 		return
+	if global_position != _sampled_at:
+		_stance.sample_ground(self, body_collision)
+		_sampled_at = global_position
 
 	# 保底玩家检测
 	if not is_instance_valid(_player):
@@ -109,14 +109,14 @@ func _process(delta: float) -> void:
 			_fire_timer = maxf(_fire_timer - delta, 0.0)
 			if _fire_timer <= 0.0 and is_instance_valid(_player):
 				var dist := global_position.distance_to(_player.global_position)
-				if dist >= min_fire_distance and dist <= detect_range and _has_clear_shot():
+				if dist >= min_fire_distance and dist <= detect_range:
 					_start_charge()
 		State.CHARGE_TRACK:
 			_state_timer -= delta
+			_aim_at_player()
 			if not is_instance_valid(_player) or not _has_clear_shot():
 				_set_idle()
 				return
-			_aim_at_player()
 			_update_aim_line(_get_aim_direction(), Color(0.48, 0.86, 1.0, 0.66))
 			if _state_timer <= 0.0:
 				_locked_aim_direction = _get_aim_direction()
@@ -166,12 +166,12 @@ func _update_attack_visual(delta: float = 0.0) -> void:
 	_stance.plant_on_snow(sprite, body_collision, SOLE, _base_sprite_scale, lean, load, delta, 0.22)
 
 func _start_charge() -> void:
+	_aim_at_player()
 	if not _has_clear_shot():
 		_set_idle()
 		return
 	state = State.CHARGE_TRACK
 	_state_timer = CHARGE_DURATION - AIM_LOCK_DURATION
-	_aim_at_player()
 	_update_aim_line(_get_aim_direction(), Color(0.48, 0.86, 1.0, 0.66))
 	if sprite:
 		sprite.frame = 1
@@ -183,6 +183,7 @@ func _do_fire() -> void:
 		_set_idle()
 		return
 	state = State.FIRE_ACTIVE
+	_hide_aim_line()
 	SoundManager.play_enemy_action(self, SoundManager.Action.FROST)
 	_state_timer = FIRE_DURATION
 	if sprite:
@@ -215,8 +216,12 @@ func _ensure_aim_line() -> void:
 func _update_aim_line(direction: Vector2, color: Color) -> void:
 	if _aim_line == null or direction == Vector2.ZERO:
 		return
-	var local_muzzle := to_local(muzzle.global_position)
-	_aim_line.points = PackedVector2Array([local_muzzle, local_muzzle + direction * detect_range])
+	var origin := muzzle.global_position
+	var end := origin + direction * detect_range
+	var cover := _terrain_hit(end)
+	if not cover.is_empty():
+		end = cover.position
+	_aim_line.points = PackedVector2Array([to_local(origin), to_local(end)])
 	_aim_line.default_color = color
 	_aim_line.visible = true
 
@@ -254,11 +259,14 @@ func _has_clear_shot() -> bool:
 			return false
 	if not require_clear_shot or not is_instance_valid(_player):
 		return true
-	var query := PhysicsRayQueryParameters2D.create(muzzle.global_position, _player.global_position, _TERRAIN_MASK)
-	query.collide_with_areas = false
-	query.collide_with_bodies = true
-	query.exclude = [get_rid()]
-	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()
+	if not _terrain_hit(_player.global_position).is_empty():
+		return false
+	return _player.velocity.is_zero_approx() or _terrain_hit(_player.global_position + _player.velocity * aim_lead_time).is_empty()
+
+func _terrain_hit(end: Vector2) -> Dictionary:
+	var query := PhysicsRayQueryParameters2D.create(muzzle.global_position, end, _TERRAIN_MASK, [get_rid()])
+	query.hit_from_inside = true
+	return get_world_2d().direct_space_state.intersect_ray(query)
 
 func take_damage(amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
 	if _is_dead:

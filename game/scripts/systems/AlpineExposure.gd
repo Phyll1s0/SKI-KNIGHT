@@ -90,6 +90,7 @@ static func install(map: Node2D) -> void:
 	snow.shader = preload("res://scripts/effects/SnowLip.gdshader")
 	snow.set_shader_parameter("firn",preload("res://assets/generated/terrain/firn_section.webp"))
 	snow.set_shader_parameter("blend", [0.2,0.93,0.76,0.48,0.89][zone])
+	snow.set_shader_parameter("anchored_strata", zone >= 2)
 	snow.set_shader_parameter("rock_tint",[Color.WHITE,Color("#d7f5ff"),Color("#d3dbea"),Color("#ffe2d1"),Color("#8bc2db")][zone])
 	rock.material = snow
 	var verts := PackedVector2Array()
@@ -115,6 +116,22 @@ static func install(map: Node2D) -> void:
 		var y := _bed_below(foot.x, foot.y - 140, shells)
 		if is_inf(y) or y > foot.y + 300:
 			prop.hide()
+			continue
+		if zone >= 2:
+			if zone == 4:
+				# The lantern half of this plate hangs from a ceiling. Only the
+				# basal crystals belong at these open, floor-mounted stations.
+				prop.region_enabled = true
+				prop.region_filter_clip_enabled = true
+				prop.region_rect = Rect2(64, 311, 256, 137)
+			var rect := prop.get_rect()
+			var toe := rect.size.x * prop.scale.x * 0.20
+			for x: float in [foot.x - toe, foot.x + toe]:
+				var side := _bed_below(x, y - 40, shells)
+				if absf(side - y) < 34.0: y = maxf(y, side)
+			prop.global_position = map.to_global(Vector2(foot.x, y + 4.0 - rect.end.y * prop.scale.y))
+			prop.z_index = rock.z_index - 1
+			prop.self_modulate = [Color("#d4deed"),Color("#eee0d7"),Color("#98c5da")][zone-2]
 			continue
 		prop.global_position = map.to_global(Vector2(foot.x, y - prop.texture.get_height() * prop.scale.y * 0.42))
 	for spec: Array in GROVES[zone]:
@@ -171,11 +188,12 @@ static func _crossings(poly: PackedVector2Array, x: float) -> Array[PackedVector
 	return edges
 
 static func _cut_section(poly: PackedVector2Array, zone: int, verts: PackedVector2Array, uv: PackedVector2Array, margins: PackedColorArray, shelf := false) -> void:
-	var ends: Array[float] = []
+	var ends: Array[Vector3] = []
 	# Only weather a bare cliff face. An internal joint must remain opaque.
 	for i in poly.size():
 		var wall := poly[i]-poly[i-1]
-		if absf(wall.x)<0.1 and absf(wall.y)>(18 if shelf else 115): ends.append(poly[i].x)
+		if absf(wall.x)<0.1 and absf(wall.y)>(18 if shelf else 115):
+			ends.append(Vector3(poly[i].x, minf(poly[i].y,poly[i-1].y), maxf(poly[i].y,poly[i-1].y)))
 	var xs: Array[float] = []
 	for p in poly:
 		if not xs.has(p.x): xs.append(p.x)
@@ -187,19 +205,22 @@ static func _cut_section(poly: PackedVector2Array, zone: int, verts: PackedVecto
 			for j in steps:
 				var pair: Array[PackedVector2Array] = []
 				var coords: Array[PackedVector2Array] = []
-				var sides: Array[float] = []
+				var sides := PackedFloat32Array()
 				for t in [float(j)/steps, float(j+1)/steps]:
 					var x := lerpf(xs[i-1],xs[i],t)
-					var margin := 1.0
-					for cliff in ends: margin = minf(margin,absf(x-cliff)/48.0)
-					sides.append(margin)
 					var y := _height(edges[k],x)
 					var bed := maxf(0,_height(edges[k+1],x)-y)
 					var powder := snow_depth(zone, x, y)
+					if zone == 4: powder = minf(powder, maxf(8.0, bed*0.30))
 					if shelf: powder = clampf(bed*0.45,9,30)
 					var column := PackedVector2Array()
 					var tex := PackedVector2Array()
 					for d: float in [0.0, minf(powder,bed), minf(powder+60,bed), minf(powder+185,bed), bed]:
+						var margin := 1.0
+						for cliff in ends:
+							var dy := y+d-clampf(y+d,cliff.y,cliff.z)
+							margin = minf(margin, Vector2(x-cliff.x,dy).length()/48.0)
+						sides.append(margin)
 						column.append(Vector2(x,y+d))
 						var v := 0.105 * minf(1.0,d/powder) + 0.86*(1.0-exp(-maxf(0.0,d-powder)/245.0))
 						tex.append(Vector2(x/895.0+0.19,0.008+v))
@@ -211,7 +232,7 @@ static func _cut_section(poly: PackedVector2Array, zone: int, verts: PackedVecto
 						var row := band+(index & 1)
 						verts.append(pair[side][row])
 						uv.append(coords[side][row])
-						margins.append(Color(sides[side],1,1,1))
+						margins.append(Color(sides[side*5+row],1,1,1))
 
 static func snow_depth(zone: int, x: float, y: float) -> float:
 	# World coordinates keep both sides of a joint on the same snowpack horizon.

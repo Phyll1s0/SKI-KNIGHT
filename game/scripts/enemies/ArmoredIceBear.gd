@@ -215,19 +215,20 @@ func _do_chase() -> void:
 		_change_state(State.PATROL)
 		return
 	var dir: float = sign(_player.global_position.x - global_position.x)
-	var x_dist: float = absf(_player.global_position.x - global_position.x)
-	var y_dist: float = absf(_player.global_position.y - global_position.y)
-	if x_dist <= melee_range and y_dist <= 56.0:
+	var lane := _trail_offset(_player)
+	if absf(lane.x) <= melee_range and absf(lane.y) <= 56.0 and _clear_lane(_player):
 		_locked_attack_dir = dir if not is_zero_approx(dir) else _facing_dir
 		_set_facing(dir)
 		if _telegraph != null:
+			_telegraph.rotation = _trail_angle()
 			_telegraph.show_forward(dir, melee_range + 24.0, "", -18.0)
 		_change_state(State.SWIPE_WINDUP)
 		return
-	if dist >= charge_range_min and dist <= charge_range_max and _charge_timer <= 0.0:
+	if absf(lane.x) >= charge_range_min and absf(lane.x) <= charge_range_max and absf(lane.y) <= 64.0 and _charge_timer <= 0.0 and _clear_lane(_player):
 		_locked_attack_dir = dir if not is_zero_approx(dir) else _facing_dir
 		_set_facing(dir)
 		if _telegraph != null:
+			_telegraph.rotation = _trail_angle()
 			_telegraph.show_forward(dir, charge_range_max + 60.0, "", -22.0)
 		_change_state(State.CHARGE_WINDUP)
 		return
@@ -362,7 +363,8 @@ func _on_detect_area_body_entered(body: Node) -> void:
 func _on_detect_area_body_exited(body: Node) -> void:
 	if body == _player:
 		_player = null
-		_change_state(State.PATROL)
+		if state == State.CHASE:
+			_change_state(State.PATROL)
 
 func _on_attack_area_body_entered(body: Node) -> void:
 	if state == State.SWIPE and not _attack_hit_done and body.has_method("take_damage") \
@@ -379,7 +381,19 @@ func _on_charge_area_body_entered(body: Node) -> void:
 func _is_body_in_front(body: Node, max_x: float, max_y: float) -> bool:
 	if not (body is Node2D):
 		return false
-	var offset := (body as Node2D).global_position - global_position
+	var offset := _trail_offset(body)
 	if absf(offset.x) > max_x or absf(offset.y) > max_y:
 		return false
-	return absf(offset.x) <= 8.0 or sign(offset.x) == _facing_dir
+	return (absf(offset.x) <= 8.0 or sign(offset.x) == _facing_dir) and _clear_lane(body)
+
+func _trail_angle() -> float:
+	return Vector2.UP.angle_to(get_floor_normal()) if is_on_floor() else 0.0
+
+func _trail_offset(body: Node2D) -> Vector2:
+	return (body.global_position - global_position).rotated(-_trail_angle())
+
+func _clear_lane(body: Node2D) -> bool:
+	var ray := PhysicsRayQueryParameters2D.create(global_position, body.global_position, 1, [get_rid()])
+	if body is CollisionObject2D:
+		ray.exclude = [get_rid(), body.get_rid()]
+	return get_world_2d().direct_space_state.intersect_ray(ray).is_empty()

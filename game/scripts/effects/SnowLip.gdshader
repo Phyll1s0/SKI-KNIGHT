@@ -4,6 +4,7 @@ shader_type canvas_item;
 uniform vec4 rock_tint : source_color = vec4(1.0);
 uniform sampler2D firn : source_color, filter_linear;
 uniform float blend;
+uniform bool anchored_strata = false;
 varying vec2 rock_edge;
 void vertex() {
 	rock_edge = vec2(COLOR.r, VERTEX.y);
@@ -18,7 +19,21 @@ void fragment() {
 	float u = abs(mod(UV.x * 1.86, 2.0) - 1.0);
 	vec2 sample_at = vec2(u, min(0.99, d * (1.0 + 1.45 * exp(-d * 3.8))));
 	vec4 section = texture(firn, sample_at);
+	if (anchored_strata) {
+		// Powder follows the run; buried rock cuts across it. Keep the same
+		// geological coordinates on both banks, even at a sharp valley bend.
+		float below = smoothstep(0.075, 0.41, d);
+		vec2 bed_uv = vec2(UV.x * 0.83, rock_edge.y / 780.0 + UV.x * 0.14);
+		bed_uv.y += 0.045 * sin(bed_uv.x * 9.0);
+		vec4 bed = texture(TEXTURE, bed_uv + vec2(0.24, 0.31));
+		float turn = abs(fract(bed_uv.x + 0.74) - 0.5);
+		bed = mix(texture(TEXTURE, bed_uv + vec2(0.69, 0.37)), bed, smoothstep(0.025, 0.22, turn));
+		stone = mix(stone, bed * rock_tint, below);
+		float other = abs(mod(UV.x * 1.86 + 0.63, 2.0) - 1.0);
+		section = mix(texture(firn, vec2(other,sample_at.y)), section, smoothstep(0.015,0.22,min(u,1.0-u)));
+	}
 	float layer = mix(blend, min(blend, 0.44), smoothstep(0.38, 0.95, d));
+	if (anchored_strata) { layer *= 1.0 - 0.82 * smoothstep(0.13, 0.54, d); }
 	stone = mix(stone, section * rock_tint, layer);
 	float shade = smoothstep(0.002, 0.009, d) * (1.0 - smoothstep(0.009, 0.024, d));
 	// A wind-cut snowpack over the rock, not a second ledge.

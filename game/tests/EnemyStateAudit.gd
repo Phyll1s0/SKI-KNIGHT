@@ -66,6 +66,7 @@ func _run() -> void:
 	_test_ice_cat(player)
 	_test_turret(player)
 	_test_armored_bear(player)
+	await _test_trail_cover(player)
 	_test_bosses(player)
 	await _test_sentry_grade(player)
 	for child in get_children():
@@ -104,6 +105,8 @@ func _test_sentry_grade(player: MockPlayer) -> void:
 		g._set_facing(dir)
 		player.position = g.position+Vector2.RIGHT.rotated(slab.rotation)*dir*48
 		_expect(g._is_player_in_attack_cone(),"blade follows the snow grade in both directions")
+		g._start_slide_step()
+		_expect(absf(g._telegraph.rotation - slab.rotation) < 0.02, "slide warning follows the actual grade")
 	player.position = g.position+Vector2.DOWN*39
 	_expect(not g._clear_blade_line() and not g._is_player_in_attack_cone(),"the same blade cannot hit through the support below its feet")
 	g.free()
@@ -292,20 +295,58 @@ func _test_turret(player: MockPlayer) -> void:
 
 	turret._start_charge()
 	_expect(turret.state == states.CHARGE_TRACK, "turret enters tracking charge")
-	turret._process(0.41)
+	turret._physics_process(0.41)
 	_expect(turret.state == states.CHARGE_LOCKED, "turret locks aim for the final 0.25 seconds")
 	var locked_direction: Vector2 = turret._locked_aim_direction
 	player.global_position = turret.global_position - Vector2(120.0, 0.0)
-	turret._process(0.20)
+	turret._physics_process(0.20)
 	_expect(turret._locked_aim_direction.is_equal_approx(locked_direction), "turret aim stays locked before firing")
 	var child_count_before := get_child_count()
-	turret._process(0.06)
+	turret._physics_process(0.06)
 	_expect(turret.state == states.FIRE_ACTIVE and get_child_count() == child_count_before + 1, "turret fires once after the aim lock")
-	turret._process(0.19)
+	turret._physics_process(0.19)
 	_expect(turret.state == states.RECOVERY, "turret enters recovery after firing")
-	turret._process(1.21)
+	turret._physics_process(1.21)
 	_expect(turret.state == states.IDLE, "turret completes its 1.20-second recovery")
 	_expect(not turret.has_method("_check_contact_damage"), "turret has no contact damage method")
+
+
+func _test_trail_cover(player: MockPlayer) -> void:
+	var wall := StaticBody2D.new()
+	var col := CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(10, 260)
+	col.shape = shape
+	wall.add_child(col)
+	wall.position = Vector2(-5200, 700)
+	add_child(wall)
+	var turret = _spawn_enemy("turret", wall.position - Vector2(108, 0))
+	var bear = _spawn_enemy("bear", wall.position - Vector2(22, 0))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	turret._player = player
+	player.position = wall.position + Vector2(12, 0)
+	turret._start_charge()
+	_expect(turret.state == turret.State.IDLE, "terrain blocks the turret from acquiring a rider")
+	turret._update_aim_line(Vector2.RIGHT, Color.WHITE)
+	var end: Vector2 = turret.to_global(turret._aim_line.points[1])
+	_expect(absf(end.x - (wall.position.x - 5)) < 1, "warning ends at the first rock face")
+	bear._player = player
+	bear._set_facing(1)
+	_expect(not bear._is_body_in_front(player, 80, 60), "bear claws cannot reach through thin rock")
+	wall.position += Vector2.DOWN * 500
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_expect(bear._is_body_in_front(player, 80, 60), "same-lane rider remains vulnerable without cover")
+	player.position = bear.position + Vector2(130, -100)
+	bear._charge_timer = 0.0
+	bear._change_state(bear.State.CHASE)
+	bear._do_chase()
+	_expect(bear.state == bear.State.CHASE, "bear does not rush a rider on the upper gallery")
+	player.position = bear.position + Vector2(130, 0)
+	bear._do_chase()
+	_expect(bear.state == bear.State.CHARGE_WINDUP, "the same approach opens a rush on the bear's trail")
+	wall.free()
 
 
 func _test_armored_bear(player: MockPlayer) -> void:

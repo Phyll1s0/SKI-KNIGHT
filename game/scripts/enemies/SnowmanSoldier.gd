@@ -249,7 +249,7 @@ func _do_chase(delta: float) -> void:
 		_start_attack()
 		return
 	if allow_slide_step and _slide_cooldown <= 0.0 and x_dist >= 82.0 and x_dist <= 176.0 \
-			and y_dist <= 56.0:
+			and y_dist <= 56.0 and _clear_blade_line():
 		_start_slide_step()
 		return
 	if _attack_timer > 0.0 and x_dist < 72.0:
@@ -282,7 +282,8 @@ func _start_attack() -> void:
 	_attack_hit_done = false
 	attack_area.monitoring = false
 	if _telegraph != null:
-		_telegraph.show_snow_print(Vector2(_facing_dir*30.0,21.0),17.0,0.5)
+		_telegraph.rotation = _trail_angle()
+		_telegraph.show_snow_print(Vector2(_facing_dir*30.0,21.0).rotated(_telegraph.rotation),17.0,0.5)
 
 func _do_attack_windup(delta: float) -> void:
 	_gather_step(slash_windup-_attack_action_timer,slash_windup)
@@ -332,6 +333,7 @@ func _start_slide_step() -> void:
 	velocity.x = 0.0
 	attack_area.monitoring = false
 	if _telegraph != null:
+		_telegraph.rotation = _trail_angle()
 		_telegraph.show_forward(_slide_dir, 74.0, "", -8.0)
 
 func _do_slide_windup(delta: float) -> void:
@@ -415,8 +417,10 @@ func _is_player_in_attack_cone() -> bool:
 	return x_dist <= 8.0 or sign(offset.x) == _facing_dir
 
 func _trail_offset() -> Vector2:
-	var offset := _player.global_position-global_position
-	return offset.rotated(-Vector2.UP.angle_to(get_floor_normal())) if is_on_floor() else offset
+	return (_player.global_position-global_position).rotated(-_trail_angle())
+
+func _trail_angle() -> float:
+	return Vector2.UP.angle_to(get_floor_normal()) if is_on_floor() else 0.0
 
 func _clear_blade_line() -> bool:
 	var ray := PhysicsRayQueryParameters2D.create(global_position,_player.global_position,1,[get_rid(),_player.get_rid()])
