@@ -12,6 +12,9 @@ func _run() -> void:
 	for key in SoundManager.MUSIC_MAP:
 		var audio := load(String(SoundManager.MUSIC_MAP[key])) as AudioStreamOggVorbis
 		_expect(audio != null and audio.get_length()>28,key+" has a full score")
+		if key.ends_with("Rise") and audio:
+			var first := load(String(SoundManager.MUSIC_MAP[key.trim_suffix("Rise")])) as AudioStreamOggVorbis
+			_expect(is_equal_approx(first.get_length(),audio.get_length()),key+" matches the first loop bar for bar")
 	for chapter: String in Hall.HALLS:
 		var info: Array = Hall.HALLS[chapter]
 		GameManager.set_story_flag(info[4],false)
@@ -33,9 +36,17 @@ func _run() -> void:
 		await _frames(520 if chapter=="IceCave" else 65)
 		_expect(camera.zoom.x<trail_zoom.x and not get_tree().paused, chapter+" frames the whole duel after its intro")
 		_expect(GameManager.current_room_id==info[0] and rider.is_on_floor(),chapter+" lands inside at "+str(rider.position))
-		_expect(not back.can_focus() and SoundManager._score_key=="Keepers",chapter+" seals and scores the duel")
+		var cue: String = {"BlizzardHighlands":"Guard","IceCave":"Giant","SnowyPeak":"King"}[chapter]
+		_expect(not back.can_focus() and SoundManager._score_key==cue,chapter+" seals and scores the duel")
 		var boss = map.get_node({"BlizzardHighlands":"FrozenGuardBoss","IceCave":"AvalancheGiantBoss","SnowyPeak":"SnowKingBoss"}[chapter])
 		_expect(Hall.BOUNDS.has_point(boss.position) and boss.is_on_floor(),chapter+" guardian stands on the inner floor")
+		if chapter == "SnowyPeak":
+			boss.hp = ceili(boss.max_hp*0.5)+1
+			await _frames(4)
+			_expect(SoundManager._score_key==cue,"the crown holds its first arrangement above half health")
+		boss.hp = roundi(boss.max_hp*(0.5 if chapter=="SnowyPeak" else 0.32))
+		await _frames(6)
+		_expect(boss._phase2 and SoundManager._score_key==cue+"Rise",chapter+" escalates on the actual phase change")
 		boss._die()
 		await _frames(950 if chapter == "SnowyPeak" else 450)
 		_expect(GameManager.has_story_flag(info[4]) and back.can_focus() and SoundManager._score_key==chapter,chapter+" restores the exit and chapter score")

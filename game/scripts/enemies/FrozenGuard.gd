@@ -399,6 +399,7 @@ func _do_march(_delta: float) -> void:
 
 func _enter_phase2() -> void:
 	_phase2 = true
+	add_to_group(SoundManager.SECOND_PHASE_GROUP)
 	_shield_broken = true
 	march_speed = 98.0
 	spin_cooldown = 3.8

@@ -543,6 +543,7 @@ func _reposition_during_recovery(delta: float, duration: float, distance: float,
 
 func _enter_phase2() -> void:
 	_phase2 = true
+	add_to_group(SoundManager.SECOND_PHASE_GROUP)
 	slam_cooldown = 3.5
 	avalanche_cooldown = 2.8
 	sweep_cooldown = 3.4

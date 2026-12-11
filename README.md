@@ -67,9 +67,16 @@ Continuous overscanned mountain panoramas, painted stone-and-timber architecture
 
 The four guardians wait beyond a threshold: Starfrost Vault, Wind-Eye Chapel, Chain Crucible and Crownless Sanctum. Passing the entrance is safe. Step inside to commit to the duel; victory opens the way back.
 
-**Soundtrack:** [Before the First Run](game/assets/sounds/music/main_menu.ogg) opens on fingerpicked nylon strings and piano; a solo cello answers in the second verse. Beyond a guardian's door, [Break the White Lock](game/assets/sounds/music/keepers.ogg) brings in distorted guitars, picked bass and drums. The middle drops to half-time before the lead guitar carries the chorus home. Each act keeps its own quiet exploration cue.
+**Soundtrack:** [Before the First Run](game/assets/sounds/music/main_menu.ogg) opens on fingerpicked nylon strings and piano. Each act has a quiet exploration cue; each guardian has a distinct score that changes arrangement mid-phrase when the fight reaches its second phase.
 
-Both pieces are original compositions rendered with S. Christian Collins' [GeneralUser GS](https://www.schristiancollins.com/generaluser.php).
+| Guardian | Duel | Phase II |
+| --- | --- | --- |
+| Lan Zhao | [Tracks on Glass](game/assets/sounds/music/starfrost.ogg): a skipping piccolo over plucked strings | [The pursuit](game/assets/sounds/music/starfrost_rise.ogg): bowed strings pick up the offbeats |
+| Herzen | [Break the White Lock](game/assets/sounds/music/keepers.ogg): the original twin-guitar rocker | [Shieldbreak](game/assets/sounds/music/keepers_rise.ogg): a harmonized guitar answers over double kicks |
+| Orma | [Diehammer](game/assets/sounds/music/diehammer.ogg): five beats to lift and drop the hammer | [The second stroke](game/assets/sounds/music/diehammer_rise.ogg): muted guitar and metal accents cross the beat |
+| Snow King | [The Weight of the Crown](game/assets/sounds/music/crownless.ogg): a low D under organ, cello and timpani | [White Reign](game/assets/sounds/music/crownless_rise.ogg): the same slow tread beneath distorted guitars, choir and running strings |
+
+The title and guardian scores are original compositions rendered with S. Christian Collins' [GeneralUser GS](https://www.schristiancollins.com/generaluser.php).
 
 ### Layers Beneath and Across the Mountain
 

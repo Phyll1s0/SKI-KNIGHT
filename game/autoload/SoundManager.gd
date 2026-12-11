@@ -25,6 +25,7 @@ extends Node
 var _other_music := AudioStreamPlayer.new()
 var _score_key := ""
 var _mix_time := 0.0
+var _mix_duration := 1.25
 var _from_gain := 0.0
 var _to_gain := 0.0
 var _music_target := 0.0
@@ -175,7 +176,14 @@ func _release_all_audio_for_shutdown() -> void:
 # ── 音乐槽（5 张地图 + 主菜单） ──────────────────────────────
 # key: 场景文件名（不含路径和扩展名）, value: 资源路径
 const MUSIC_MAP: Dictionary = {
-	"Keepers":           "res://assets/sounds/music/keepers.ogg",
+	"Guard":             "res://assets/sounds/music/keepers.ogg",
+	"GuardRise":         "res://assets/sounds/music/keepers_rise.ogg",
+	"Lynx":              "res://assets/sounds/music/starfrost.ogg",
+	"LynxRise":          "res://assets/sounds/music/starfrost_rise.ogg",
+	"Giant":             "res://assets/sounds/music/diehammer.ogg",
+	"GiantRise":         "res://assets/sounds/music/diehammer_rise.ogg",
+	"King":              "res://assets/sounds/music/crownless.ogg",
+	"KingRise":          "res://assets/sounds/music/crownless_rise.ogg",
 	"MainMenu":          "res://assets/sounds/music/main_menu.ogg",
 	"TestMap":           "res://assets/sounds/music/snow_entrance.ogg",
 	"GlacierMaze":       "res://assets/sounds/music/glacier_maze.ogg",
@@ -198,14 +206,21 @@ func play_skill_iceblade() -> void: _play(_skill_iceblade)
 func play_portal()         -> void: _play(_portal)
 func play_pickup()         -> void: _play(_pickup)
 
-const DUELS := {"star_vault":"boss1_defeated","wind_chapel":"boss2_defeated",
-	"chain_crucible":"boss3_defeated","crown_sanctum":"final_boss_defeated"}
+const SECOND_PHASE_GROUP := &"guardian_second_phase"
+const DUELS := {
+	"star_vault":{"cue":"Lynx","flag":"boss1_defeated","actor":^"IceLynxBoss"},
+	"wind_chapel":{"cue":"Guard","flag":"boss2_defeated","actor":^"FrozenGuardBoss"},
+	"chain_crucible":{"cue":"Giant","flag":"boss3_defeated","actor":^"AvalancheGiantBoss"},
+	"crown_sanctum":{"cue":"King","flag":"final_boss_defeated","actor":^"SnowKingBoss"},
+}
 const NEIGHBOURS := {"IntroCabin":"TestMap","EndingVillage":"MainMenu","Victory":"MainMenu",
 	"NewGameIntro":"MainMenu","PackTraverse":"TestMap","NorthTraverse":"BlizzardHighlands"}
 
-func score_for(scene_name: String, room: String) -> String:
-	if DUELS.has(room) and not GameManager.has_story_flag(DUELS[room]):
-		return "Keepers"
+func score_for(scene_name: String, room: String, scene: Node) -> String:
+	if DUELS.has(room) and not GameManager.has_story_flag(DUELS[room].flag):
+		var actor := scene.get_node_or_null(DUELS[room].actor)
+		if actor:
+			return String(DUELS[room].cue) + ("Rise" if actor.is_in_group(SECOND_PHASE_GROUP) else "")
 	var key: String = NEIGHBOURS.get(scene_name,scene_name)
 	return key if MUSIC_MAP.has(key) else ""
 
@@ -214,10 +229,10 @@ func _update_score(delta: float) -> void:
 	var scene := get_tree().current_scene
 	if scene:
 		var room := GameManager.current_room_id if GameManager.current_room_scene == scene.scene_file_path else ""
-		play_music_for_scene(score_for(scene.scene_file_path.get_file().get_basename(),room))
+		play_music_for_scene(score_for(scene.scene_file_path.get_file().get_basename(),room,scene))
 	if _mix_time <= 0.0: return
 	_mix_time = maxf(0.0,_mix_time-delta)
-	var blend := smoothstep(0.0,1.0,1.0-_mix_time/1.25)
+	var blend := smoothstep(0.0,1.0,1.0-_mix_time/_mix_duration)
 	_music.volume_linear = lerpf(_to_gain,_music_target,blend)
 	_other_music.volume_linear = _from_gain*(1.0-blend)
 	if _mix_time == 0.0:
@@ -226,6 +241,7 @@ func _update_score(delta: float) -> void:
 
 func play_music_for_scene(key: String) -> void:
 	if key == _score_key: return
+	var rising := not _score_key.is_empty() and key == _score_key + "Rise"
 	_score_key = key
 	var outgoing := _music
 	_music = _other_music
@@ -234,14 +250,19 @@ func play_music_for_scene(key: String) -> void:
 	_music.stop()
 	_to_gain = 0.0
 	_music.volume_linear = 0.0
-	_music_target = db_to_linear(-5.5 if key == "Keepers" else -9.0)
+	_music_target = db_to_linear(-5.5 if key.trim_suffix("Rise") in ["Lynx","Guard","Giant","King"] else -9.0)
 	if MUSIC_MAP.has(key):
 		var stream := load(String(MUSIC_MAP[key])) as AudioStreamOggVorbis
 		if stream:
 			stream.loop = true
 			_music.stream = stream
-			if DisplayServer.get_name() != "headless": _music.play()
-	_mix_time = 1.25
+			# Both mixes have exactly the same bars and tempo. Keep the current phrase.
+			var at := 0.0
+			if rising and outgoing.playing:
+				at = fposmod(outgoing.get_playback_position()+AudioServer.get_time_since_last_mix(),stream.get_length())
+			if DisplayServer.get_name() != "headless": _music.play(at)
+	_mix_duration = 0.48 if rising else 1.25
+	_mix_time = _mix_duration
 
 func stop_music() -> void:
 	play_music_for_scene("")

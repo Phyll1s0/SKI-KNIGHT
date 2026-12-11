@@ -1,7 +1,7 @@
 # /// script
 # dependencies = ["mido==1.3.3", "numpy>=2", "soundfile>=0.13", "pyloudnorm==0.1.1"]
 # ///
-"""Render the two original concert cues: uv run render_feature_music.py /path/to/GeneralUser-GS.sf2
+"""Render menu and guardian cues: uv run render_feature_music.py /path/to/GeneralUser-GS.sf2
 
 Use FluidSynth on PATH and S. Christian Collins' GeneralUser GS 2.0.3
 (https://github.com/mrbumpy409/GeneralUser-GS, revision 684543d).
@@ -107,7 +107,7 @@ HOOK = [
 ]
 
 
-def lockbreaker():
+def lockbreaker(rage=False):
     s = Score(154, 32*4)
     rng = random.Random(263)
     s.patch(0, 30, 89, 23, 8)    # left: distorted rhythm
@@ -116,6 +116,7 @@ def lockbreaker():
     s.patch(3, 29, 105, 60, 25)  # sustained lead with whole-step bends
     s.patch(4, 28, 94, 45, 4)    # damped low strings
     s.patch(9, 0, 112, 64, 13)   # acoustic kit
+    if rage: s.patch(5, 30, 90, 87, 14)
     for bar in range(32):
         b = bar*4
         chorus = 8 <= bar < 16 or bar >= 24
@@ -162,6 +163,112 @@ def lockbreaker():
         elif half or 20 <= bar < 24:
             s.note(3,b+.51,root+24,2.15 if half else 1.0,90)
             if not half: s.note(3,b+2.49,[71,74,76,78][bar-20],1.18,98)
+        if rage:
+            # A harmonized answer to the lead; the double kick follows the shield break.
+            for off,key,length in HOOK[bar%8]:
+                s.note(5,b+off+.035,key-(5 if chorus else 12),length*.90,94)
+            for off in (0.25,2.25,3.75):
+                s.note(9,b+off,36,.10,90)
+    return s
+
+
+def starfrost(rage=False):
+    # Two groups of three: a light landing, then a skip across the ice.
+    s = Score(124,24*3)
+    s.patch(0,45,98,42,24)  # pizzicato
+    s.patch(1,72,86,68,29)  # piccolo
+    s.patch(2,32,96,62,12)
+    s.patch(3,12,81,89,32)  # marimba
+    s.patch(4,40,92,32,20)  # bowed answer in phase two
+    s.patch(9,0,94,64,13)
+    runs = [(76,79,81,83),(81,78,74,71),(79,76,74,72),(74,78,81,78),
+            (83,81,79,76),(84,83,79,76),(78,74,71,69),(71,74,78,83)]
+    for bar in range(24):
+        b = 3*bar
+        root = (52,50,48,50,52,48,47,47)[bar%8]
+        line = runs[bar%8]
+        middle = 8<=bar<16
+        for off,n in [(0,root+12),(.53,root+19),(1,root+16),(1.5,root+12),(2.51,root+19)]:
+            s.note(0,b+off,n-(1 if root==52 and n==root+16 else 0),.24,87 if off in (0,1.5) else 71)
+        for off,pitch,length in [(0,root-12,.8),(1.5,root-5,.43)]:
+            s.note(2,b+off,pitch,length,86)
+        for i,(off,dur) in enumerate(((.25,.42),(1,.32),(1.5,.72),(2.5,.35))):
+            if bar%4==3 and i==3: continue
+            s.note(3 if middle else 1,b+off,line[i]-(12 if middle else 0),dur,72+4*(i%2))
+        s.note(9,b,36,.10,85)
+        s.note(9,b+1.51,37,.12,84)
+        if rage:
+            for i in range(6):
+                s.note(4,b+i*.5,line[(i+bar)%4]-12,.24 if i%3 else .37,85)
+                s.note(9,b+i*.5+.01,42,.10,68 if i%3==0 else 51)
+            s.note(9,b+2.25,36,.11,84)
+    return s
+
+
+def diehammer(rage=False):
+    # Five beats per stroke: three to lift the die, two to let it fall.
+    s = Score(106,16*5)
+    s.patch(0,57,103,57,21)  # trombone
+    s.patch(1,35,99,64,9)   # fretless bass
+    s.patch(2,14,86,92,46)   # tubular bell, allowed to decay
+    s.patch(3,43,92,31,16)   # contrabass
+    s.patch(4,30,98,81,11)
+    s.patch(9,0,114,64,20)
+    for bar in range(16):
+        b = 5*bar
+        r = (38,38,41,39,38,36,39,37)[bar%8]
+        for off,interval,length in [(0,0,1.23),(1.5,0,.34),(2,7,.45),(3,1,.77),(4,0,.62)]:
+            s.note(1,b+off,r+interval,length,102)
+            s.note(3,b+off+.02,r+interval+12,length*.83,92)
+        for off,i,d in ([(.5,12,.7),(2,15,.65),(3,13,1.24)] if bar%2 else [(0,7,1.85),(3,6,.8)]):
+            s.note(0,b+off,r+i,d,96)
+        if bar%4 in (0,3): s.note(2,b+3,r+24,1.6,84)
+        for off,drum,vol in [(0,36,112),(1.5,45,82),(2,43,98),(3,36,116),(3.02,40,101),(4,41,91)]:
+            s.note(9,b+off,drum,.20,vol)
+        if rage:
+            for off in (0,.75,1.5,2.25,3,3.5,4.25):
+                for k in (0,7): s.note(4,b+off,r+k,.27 if off!=3 else .44,104)
+                s.note(9,b+off+.025,53,.14,80)
+            for off in (2.5,4.5,4.75): s.note(9,b+off,36,.11,98)
+    return s
+
+
+def crownless(rage=False):
+    # D pedal under Eb and Ab: the harmony closes in without changing tempo.
+    s = Score(84,16*4)
+    s.patch(0,19,95,48,40)   # cathedral organ
+    s.patch(1,42,105,72,30)  # solo cello
+    s.patch(2,43,101,60,20)
+    s.patch(3,47,110,54,28)  # timpani
+    s.patch(4,52,93,83,40)   # choir
+    s.patch(5,30,94,28,11)
+    s.patch(6,29,93,98,10)
+    s.patch(7,48,98,73,22)
+    s.patch(9,0,114,64,15)
+    for bar in range(16):
+        b = 4*bar
+        r = (38,39,38,32,34,39,33,37)[bar%8]
+        fifth = r+7
+        for k in (r+12,fifth+12):
+            s.note(0,b+.035,k,3.50 if bar%4!=3 else 2.45,75)
+        s.note(2,b,38 if bar%4!=3 else 37,2.9,96)
+        line = [(0,62,1.72),(2,63,.68),(3,57,.82)] if bar%2==0 else [(.5,56,1.32),(2,55,1.60)]
+        for off,key,dur in line: s.note(1,b+off,key+(5 if 8<=bar<12 else 0),dur,92)
+        for off,key,vel in ((0,38,105),(2.52,r+7,77)):
+            s.note(3,b+off,key,.95,vel)
+        if bar%4 in (1,3) or rage:
+            s.note(4,b+.18,r+24,3.43,83 if rage else 63)
+        if rage:
+            for i in range(8):
+                off = i*.5
+                key = r + (1 if i==6 and bar%2 else 0)
+                for ch,lag in ((5,0),(6,.026)):
+                    for interval in (0,7): s.note(ch,b+off+lag,key+interval,.38 if i%3==0 else .23,101)
+                s.note(7,b+off+.018,(r+24,fifth+24,r+25,fifth+24)[i%4],.29,91)
+                s.note(9,b+off,51,.16,82 if i%2==0 else 62)
+            for off in (0,.25,1.5,2,2.25,3.5): s.note(9,b+off,36,.13,108)
+            for off in (1,3): s.note(9,b+off+.013,38,.16,114)
+            if bar%4==0: s.note(9,b,49,.6,100)
     return s
 
 
@@ -188,7 +295,14 @@ def render(score, path, bank, target):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("soundfont", type=Path)
+    cues = {"main_menu":(mountain_theme,-18), "keepers":(lockbreaker,-15),
+            "starfrost":(starfrost,-17), "diehammer":(diehammer,-16), "crownless":(crownless,-17)}
+    for name in ("keepers","starfrost","diehammer","crownless"):
+        factory, _ = cues[name]
+        cues[name+"_rise"] = (lambda f=factory: f(True),-15)
+    parser.add_argument("--only", nargs="+", choices=cues)
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
-    render(mountain_theme(), OUT/"main_menu.ogg", args.soundfont, -18)
-    render(lockbreaker(), OUT/"keepers.ogg", args.soundfont, -15)
+    for name in args.only or cues:
+        factory, target = cues[name]
+        render(factory(), OUT/(name+".ogg"), args.soundfont, target)

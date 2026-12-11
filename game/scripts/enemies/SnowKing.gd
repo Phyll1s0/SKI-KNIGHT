@@ -252,6 +252,7 @@ func _physics_process(delta: float) -> void:
 	# 二阶段触发（50% 血量）
 	if not _phase2 and hp <= int(round(float(max_hp) * 0.5)):
 		_phase2 = true
+		add_to_group(SoundManager.SECOND_PHASE_GROUP)
 		charge_area.monitoring = false
 		slam_area.monitoring = false
 		wind_area.monitoring = false

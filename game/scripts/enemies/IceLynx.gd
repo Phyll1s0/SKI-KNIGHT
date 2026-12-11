@@ -268,6 +268,7 @@ func _phase2_threshold_hp() -> int:
 func _enter_phase2() -> void:
 	_braking_frame = 0
 	_phase2 = true
+	add_to_group(SoundManager.SECOND_PHASE_GROUP)
 	pounce_cooldown = phase2_pounce_cooldown
 	move_speed *= 1.15
 	if sprite != null:
