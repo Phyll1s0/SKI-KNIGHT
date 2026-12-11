@@ -315,11 +315,12 @@ note_text = "桥上两道浅痕，桥下两道深痕。出山时空了的橇，�
 signature_text = "—— 第一锁巡山记录"
 
 [node name="HiddenCacheGlacierHighRoute" parent="." instance=ExtResource("18")]
-position = Vector2(1840, 246)
+position = Vector2(1752, 252)
+interaction_radius = 78.0
 cache_id = "glacier_high_route_patrol_cache"
 gold_reward = 45
 cache_title = "旧巡山人的腰包"
-cache_description = "它被压在最高雪檐的背风面。里面没有钥匙，只有够下一段路使用的旧金币。"
+cache_description = "腰包里是旧金币，系口却用了两截红布。一个结打得紧，另一个小得只能套进孩子的手腕。"
 contributes_to_trail = false
 
 [node name="HiddenCacheGlacierArchive" parent="." instance=ExtResource("18")]
@@ -587,7 +588,8 @@ position = Vector2(2480, 542)
 
 ; ── 上层走廊巡逻（UpperCorridor/UpperCorridorExt，高风险高回报路线）──
 [node name="SnowmanUpper1" parent="." instance=ExtResource("4")]
-position = Vector2(1780, 242)
+position = Vector2(1954, 252)
+patrol_range = 66.0
 
 [node name="TurretHighC" parent="." instance=ExtResource("5")]
 position = Vector2(2200, 250)

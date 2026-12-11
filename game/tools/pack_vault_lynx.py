@@ -42,7 +42,7 @@ def motion(a, b, flow):
         yield cv2.remap(src, x-f[:, :, 0]/3, y-f[:, :, 1]/3, cv2.INTER_LINEAR)
 
 
-def settle_frames(original, master, flow):
+def register_six(master):
     """Keep the withers registered; the tail and striking paw may extend freely."""
     sheet = Image.open(master).convert("RGBA")
     poses = []
@@ -60,6 +60,11 @@ def settle_frames(original, master, flow):
         x = min(SIZE[0]-2-right,max(2-left,144-round(276*0.54)))
         canvas.alpha_composite(tile,(x,SOLE+1-foot))
         poses.append(np.array(canvas))
+    return poses
+
+
+def settle_frames(original, master, flow):
+    poses = register_six(master)
     # The hips settle after the toes: lower this drawing around the planted sole.
     low = np.array(Image.fromarray(poses[5]).transform(SIZE,Image.Transform.AFFINE,
                    (1,0,0,0,1.08,-SOLE*0.08),Image.Resampling.BICUBIC))
@@ -69,7 +74,23 @@ def settle_frames(original, master, flow):
             yield b
 
 
-def build(master, old, out, settle):
+def rush_frames(idle, master, flow):
+    clip = [idle, *register_six(master), idle]
+    for a,b,count in zip(clip,clip[1:],(3,4,4,4,5,4,3)):
+        # In the long brake the elbow gives before the rear feet catch up.
+        h,w = a.shape[:2]
+        x,y = np.meshgrid(np.arange(w,dtype='float32'),np.arange(h,dtype='float32'))
+        gray = lambda tile: cv2.cvtColor(tile[:,:,:3],cv2.COLOR_RGB2GRAY)*(tile[:,:,3]>100)
+        ab = flow.calc(gray(a),gray(b),None)
+        ba = flow.calc(gray(b),gray(a),None)
+        for n in range(1,count):
+            t = n/count
+            src,field,f = (a,ab,t) if t<=0.5 else (b,ba,1-t)
+            yield cv2.remap(src,x-field[:,:,0]*f,y-field[:,:,1]*f,cv2.INTER_LINEAR)
+        yield b
+
+
+def build(master, old, out, settle, rush):
     poses = [register(Image.open(master).convert('RGBA'), i) for i in range(16)]
     frames = [poses[4]]
     flow = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
@@ -87,7 +108,9 @@ def build(master, old, out, settle):
     assert len(frames) == 63
     frames.extend(list(settle_frames(frames, settle, flow)))
     assert len(frames) == 90
-    sheet = Image.new('RGBA',(SIZE[0]*9,SIZE[1]*10))
+    frames.extend(rush_frames(frames[0],rush,flow))
+    assert len(frames) == 117
+    sheet = Image.new('RGBA',(SIZE[0]*9,SIZE[1]*13))
     for i, frame in enumerate(frames):
         sheet.paste(Image.fromarray(frame),(i%9*SIZE[0],i//9*SIZE[1]))
     sheet.save(out, lossless=True, method=6)
@@ -99,5 +122,6 @@ if __name__ == '__main__':
     p.add_argument('legacy', type=Path)
     p.add_argument('output', type=Path)
     p.add_argument('settle', type=Path, help='3x2 claw and landing key drawings')
+    p.add_argument('rush', type=Path, help='3x2 grounded charge key drawings')
     args = p.parse_args()
-    build(args.master, args.legacy, args.output, args.settle)
+    build(args.master, args.legacy, args.output, args.settle, args.rush)

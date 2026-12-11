@@ -13,23 +13,27 @@ static func patrol_direction(body: CharacterBody2D, direction: int, radius: floa
 		direction = -direction
 	if body.is_on_wall() and body.get_wall_normal().x * direction < -0.1:
 		direction = -direction
-	if body.is_on_floor():
-		var col := body.get_node("CollisionShape2D") as CollisionShape2D
-		var bounds := col.shape.get_rect()
-		var half := bounds.size.x * 0.5
-		var speed := maxf(0.0, body.velocity.x * direction)
-		var ahead := half + 7.0 + minf(20.0, speed * speed / 780.0)
-		var foot := col.to_global(Vector2(direction * ahead, bounds.end.y))
-		# The uphill corner supports a rectangular collider, not its centre.
-		var normal := body.get_floor_normal()
-		var slope := normal.x / maxf(0.65, -normal.y)
-		var fall := absf(slope) * half + slope * direction * ahead
-		var query := PhysicsRayQueryParameters2D.create(
-			foot + Vector2.UP * maxf(18, -fall + 5),
-			foot + Vector2.DOWN * maxf(12, fall + 7), 1, [body.get_rid()])
-		if body.get_world_2d().direct_space_state.intersect_ray(query).is_empty():
-			direction = -direction
+	if not has_footing_ahead(body,direction):
+		direction = -direction
 	return direction
+
+static func has_footing_ahead(body: CharacterBody2D, direction: int) -> bool:
+	if direction == 0 or not body.is_on_floor(): return true
+	var col := body.get_node("CollisionShape2D") as CollisionShape2D
+	var bounds := col.shape.get_rect()
+	var half := bounds.size.x * 0.5
+	var speed := maxf(0.0, body.velocity.x * direction)
+	var ahead := half + 7.0 + minf(20.0, speed * speed / 780.0)
+	var foot := col.to_global(Vector2(direction * ahead, bounds.end.y))
+	# The uphill corner supports a rectangular collider, not its centre.
+	var normal := body.get_floor_normal()
+	var slope := normal.x / maxf(0.65, -normal.y)
+	var fall := absf(slope) * half + slope * direction * ahead
+	var query := PhysicsRayQueryParameters2D.create(
+		foot + Vector2.UP * maxf(18, -fall + 5),
+		foot + Vector2.DOWN * maxf(12, fall + 7), 1, [body.get_rid()])
+	var hit := body.get_world_2d().direct_space_state.intersect_ray(query)
+	return not hit.is_empty() and hit.normal.y <= -cos(body.floor_max_angle) + 0.01
 
 static func can_chase(enemy: Node2D, player: Node2D, patrol_range: float) -> bool:
 	if not is_instance_valid(enemy) or not is_instance_valid(player):

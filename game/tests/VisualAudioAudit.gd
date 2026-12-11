@@ -176,11 +176,11 @@ func _test_boss_timelines() -> void:
 		enemy.set_physics_process(false)
 		var enemy_sprite := enemy.get_node_or_null("Sprite2D") as Sprite2D
 		var lynx := scene_path.ends_with("IceLynx.tscn")
-		_expect(enemy_sprite != null and enemy_sprite.hframes*enemy_sprite.vframes == (90 if lynx else 12), "%s uses its full pose atlas" % scene_path.get_file())
+		_expect(enemy_sprite != null and enemy_sprite.hframes*enemy_sprite.vframes == (117 if lynx else 12), "%s uses its full pose atlas" % scene_path.get_file())
 		if lynx:
 			var image := Image.load_from_file(ProjectSettings.globalize_path(enemy_sprite.texture.resource_path))
-			_expect(image.get_size()==Vector2i(2592,1600),"vault atlas cell dimensions match the sprite")
-			for i in 90:
+			_expect(image.get_size()==Vector2i(2592,2080),"vault atlas cell dimensions match the sprite")
+			for i in 117:
 				var cell := image.get_region(Rect2i((i%9)*288,floori(i/9.0)*160,288,160))
 				var bounds := cell.get_used_rect()
 				_expect(bounds.has_area() and cell.get_pixel(0,0).a==0, "clean transparent lynx pose %d"%i)
@@ -193,12 +193,13 @@ func _test_boss_timelines() -> void:
 
 
 func _test_common_pose_registration() -> void:
-	for entry in [["SnowmanSoldier",4,256],["IceTurret",3,512],["IceCat",5,256]]:
+	for entry in [["SnowmanSoldier",6,256],["IceTurret",3,512],["IceCat",5,256]]:
 		var enemy: Node = load("res://scenes/enemies/%s.tscn" % entry[0]).instantiate()
 		add_child(enemy)
 		var sprite: Sprite2D = enemy.get_node("Sprite2D")
 		_expect(sprite.hframes == entry[1] and sprite.texture.get_width() == entry[2] * sprite.hframes, "%s plays only complete poses" % entry[0])
-		for frame in [0, 1, 2]:
+		var samples := [0,8,14,17,23,26,29,32] if entry[0]=="SnowmanSoldier" else [0,1,2]
+		for frame in samples:
 			_check_painted_floor(enemy, frame)
 		enemy.free()
 

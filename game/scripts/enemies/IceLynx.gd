@@ -116,7 +116,7 @@ func _apply_generated_sprite_sheet() -> void:
 		return
 	sprite.texture = texture
 	sprite.hframes = 9
-	sprite.vframes = 10
+	sprite.vframes = 13
 	sprite.frame = 0
 	_using_generated_sheet = true
 
@@ -172,12 +172,17 @@ func _update_visual(dt := 0.0) -> void:
 				sprite.frame = 0
 		State.POUNCE_WINDUP:
 			var t := _state_timer/(RUSH_TELL if _rush else LEAP_TELL)
-			sprite.frame = _pose(45,48,t) if _rush else _pose(26,29,t)
+			sprite.frame = _continue_pose(0,90,96,smoothstep(0.0,0.90,t)) if _rush else _pose(26,29,t)
 			load = 0.07*smoothstep(0,0.85,t)
 		State.POUNCE_AIR:
 			var t := _state_timer/maxf(_flight_time,0.01)
 			if _rush:
-				sprite.frame = _pose(48,57,t)
+				if t < 0.23:
+					sprite.frame = _pose(96,100,t/0.23)
+				elif t < 0.60:
+					sprite.frame = _pose(100,104,(t-0.23)/0.37)
+				else:
+					sprite.frame = _pose(104,109,smoothstep(0.60,1.0,t))
 			elif t < 0.70:
 				sprite.frame = _pose(29,35,t/0.70)
 			else:
@@ -200,7 +205,7 @@ func _update_visual(dt := 0.0) -> void:
 				77:
 					# Catch the descent on the front pads before the hind legs settle.
 					sprite.frame = _pose(77,80,t/0.17) if t < 0.17 else _pose(80,89,smoothstep(0.17,0.88,t))
-				57: sprite.frame = _pose(57,60,t/0.75)
+				109: sprite.frame = _pose(109,116,smoothstep(0.0,0.84,t))
 				_: sprite.frame = 0
 			load = 0.075*(1.0-smoothstep(0.04,0.46,t))
 		State.HURT: sprite.frame = 61
@@ -426,7 +431,7 @@ func _physics_process(delta: float) -> void:
 			if is_instance_valid(_player):
 				var recover_delta_x := _player.global_position.x - global_position.x
 				# No instant mirror or skating backwards while the paws are planted.
-				if _braking_frame in [65,77]:
+				if _braking_frame in [65,77,109]:
 					velocity.x = move_toward(velocity.x,0.0,delta*610.0)
 				else:
 					velocity.x = _COMBAT_RULES.get_recovery_velocity(
@@ -482,7 +487,7 @@ func _pass_velocity(elapsed: float, dt: float) -> float:
 	return (x-global_position.x)/dt
 
 func _finish_pounce() -> void:
-	_braking_frame = 57 if _rush else 77
+	_braking_frame = 109 if _rush else 77
 	pounce_area.monitoring = false
 	velocity.x = clampf(velocity.x,-100.0,100.0)
 	_pounce_timer = pounce_cooldown

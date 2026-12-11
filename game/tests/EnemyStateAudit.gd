@@ -67,6 +67,7 @@ func _run() -> void:
 	_test_turret(player)
 	_test_armored_bear(player)
 	_test_bosses(player)
+	await _test_sentry_grade(player)
 	for child in get_children():
 		child.free()
 	SoundManager._release_all_audio_for_shutdown()
@@ -80,6 +81,33 @@ func _run() -> void:
 		push_error("ENEMY_STATE_AUDIT: %s" % failure)
 	get_tree().quit(1)
 
+
+func _test_sentry_grade(player: MockPlayer) -> void:
+	var slab := StaticBody2D.new()
+	var face := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = Vector2(240,8)
+	face.shape = box
+	slab.add_child(face)
+	slab.position = Vector2(-3400,1800)
+	slab.rotation = 0.49
+	add_child(slab)
+	var g = _spawn_enemy("snowman",slab.position+Vector2.UP*54)
+	g._player = player
+	for i in 16:
+		await get_tree().physics_frame
+		g.velocity = Vector2.DOWN*200
+		g.move_and_slide()
+		if g.is_on_floor(): break
+	_expect(g.is_on_floor() and absf(g.get_floor_normal().x)>0.35,"sentry fixture lands on a real graded surface")
+	for dir in [-1,1]:
+		g._set_facing(dir)
+		player.position = g.position+Vector2.RIGHT.rotated(slab.rotation)*dir*48
+		_expect(g._is_player_in_attack_cone(),"blade follows the snow grade in both directions")
+	player.position = g.position+Vector2.DOWN*39
+	_expect(not g._clear_blade_line() and not g._is_player_in_attack_cone(),"the same blade cannot hit through the support below its feet")
+	g.free()
+	slab.free()
 
 func _test_source_contracts() -> void:
 	var text_telegraph := RegEx.new()
@@ -114,18 +142,19 @@ func _test_snowman(player: MockPlayer):
 	_expect_close(snowman.slash_recovery, 0.42, "snowman slash recovery")
 
 	player.reset_hits()
+	snowman.sprite.frame = 1
 	snowman._start_attack()
 	_expect(snowman.state == states.ATTACK_WINDUP, "snowman enters slash windup")
 	_expect(not snowman.attack_area.monitoring and player.hit_count == 0, "snowman windup has no damage")
 	snowman._do_attack_windup(0.0)
-	_expect(snowman.sprite.frame == 0, "snowman windup begins from the locomotion anchor")
+	_expect(snowman.sprite.frame == 1, "sentry keeps the planted stride instead of resetting to idle")
 	snowman._attack_action_timer = snowman.slash_windup * 0.1
 	snowman._do_attack_windup(0.0)
-	_expect(snowman.sprite.frame == 2, "snowman windup holds its raised sabre")
+	_expect(snowman.sprite.frame == 14, "snowman windup holds its raised sabre")
 	snowman._attack_action_timer = snowman.slash_windup
 	snowman._do_attack_windup(snowman.slash_windup + 0.01)
-	_expect(snowman.state == states.ATTACK_ACTIVE and snowman.attack_area.monitoring, "snowman opens the active frame")
-	snowman._attack_action_timer = snowman.slash_active * 0.25
+	_expect(snowman.state == states.ATTACK_ACTIVE and not snowman.attack_area.monitoring, "raised sabre does not hit before the blade comes forward")
+	snowman._attack_action_timer = snowman.slash_active * 0.18
 	snowman._do_attack_active(0.0)
 	_expect(snowman.sprite.frame == 3, "snowman shows the extended blade throughout contact")
 	snowman._try_apply_slash_hit()
@@ -349,6 +378,16 @@ func _test_ice_lynx_boss(player: MockPlayer) -> void:
 	var first_speed: float = boss._pass_velocity(0.016,0.016)
 	var middle_speed: float = boss._pass_velocity(boss._flight_time*0.5,boss._flight_time*0.5)
 	_expect(first_speed>0 and middle_speed>first_speed*3,"rush builds speed rather than snapping to full speed")
+	boss._state_timer = boss.RUSH_TELL
+	boss._update_visual()
+	_expect(boss.sprite.frame == 96, "rush compresses fully before pushing off")
+	boss._change_state(states.POUNCE_AIR)
+	for sample in [[0.23,100],[0.60,104],[1.0,109]]:
+		boss._state_timer = boss._flight_time*sample[0]
+		boss._update_visual()
+		_expect(boss.sprite.frame==sample[1],"grounded push, stride and brake follow the eased crossing")
+	boss._finish_pounce()
+	_expect(boss.sprite.frame==109 and not boss.pounce_area.monitoring,"brake and harmless recovery share their first planted frame")
 	boss._commit_pass(185.0)
 	_expect(not boss._rush and boss._travel==185,"short pounce fixes its landing before takeoff")
 	boss._finish_pounce()

@@ -124,7 +124,18 @@ func _rockwork(c: Node2D) -> void:
 		Vector2(1470,311),Vector2(1570,436),Vector2(1670,285),Vector2(1848,282),Vector2(1990,410),
 		Vector2(2110,280),Vector2(2246,281),Vector2(2327,350),Vector2(2430,381),
 		Vector2(2567,304),Vector2(2638,306),Vector2(2795,242),Vector2(2840,248),Vector2(2910,403)]
-	for data in [[approach,[[1180,354],[1650,328],[2110,277],[2650,210]]],[RIDGE_W,[[3980,440],[4680,150]]],[BENCH,[[4505,320]]],
+	# Sample the recessed wall separately from the skiable collision edge. Rounded
+	# saddles leave the sorting hatch and the sagging patrol bridge open to sky.
+	var bowls: Array = []
+	for i in range(approach.size()-1):
+		var a: Vector2 = approach[i]
+		var b: Vector2 = approach[i+1]
+		var count := ceili((b.x-a.x)/15.0)
+		for j in count:
+			var t := float(j)/count
+			bowls.append(Vector2(lerpf(a.x,b.x,t),lerpf(a.y,b.y,smoothstep(0,1,t))))
+	bowls.append(approach[-1])
+	for data in [[bowls,[[1180,354],[1650,328],[2110,277],[2650,210]]],[RIDGE_W,[[3980,440],[4680,150]]],[BENCH,[[4505,320]]],
 			[RIDGE_M,[[5630,370],[6260,145]]],[RIDGE_E,[[7240,365]]],[CORE,[]],[SERAC,[]]]:
 		var ridge: Array = data[0]
 		var first: float = ridge[0].x
@@ -150,6 +161,10 @@ func _rockwork(c: Node2D) -> void:
 		for p in outline:
 			# Inset the mirrored sample so the bright painted margin never tiles across a wall.
 			var tile := Vector2((p.x-first)/(last-first),(p.y-_height(ridge,p.x))/680.0)
+			if first < 1000:
+				# One planar projection across the switchback. Mapping every top
+				# vertex to the same row smears the rock across concave saddles.
+				tile.y = clampf((p.y-218.0)/860.0,0.0,1.0)
 			uv.append(Vector2(0.06,0.38)+tile*Vector2(0.88,0.59))
 		var light := PackedColorArray()
 		for p in outline:

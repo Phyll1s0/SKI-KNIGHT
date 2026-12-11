@@ -41,6 +41,11 @@ position = Vector2(1680, 476)
 script = ExtResource("deck")
 profile = PackedVector2Array(0,0, 141,0)
 
+[node name="BrakeApron" type="StaticBody2D" parent="."]
+position = Vector2(1818, 524)
+script = ExtResource("trough")
+profile = PackedVector2Array(0,0, 28,4, 67,15, 107,27, 144,32, 162,32)
+
 [node name="SortingLoft" type="StaticBody2D" parent="."]
 position = Vector2(1468, 371)
 script = ExtResource("deck")

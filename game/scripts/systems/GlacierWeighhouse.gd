@@ -58,12 +58,19 @@ func _draw() -> void:
 		_pier(_foot($SortingLoft,x)+Vector2.DOWN*6,_foot($CatchBed,x),42.0)
 	for x in [1704.0,1794.0]:
 		_pier(_foot($ClockBalcony,x)+Vector2.DOWN*6,_foot($EastFlume,x),34.0)
-	Structures.stamp(self,Structures.WEIGH,Vector2(1540,377),Vector2(153,125),Color("#c5d3de"))
-	# Bolt the hoist to the last loft beam; the balcony stays clear below.
-	draw_line(_foot($SortingLoft,1661),Vector2(1678,426),BEAM,7,true)
-	# The dial, arms and counterweight share one mechanical stroke.
-	var pivot := Vector2(1678,425)
-	Structures.stamp(self,Structures.WINCH,pivot+Vector2(0,22),Vector2(53,47))
+	# The hood shelters the clock balcony, never the open climb above the loft.
+	Structures.stamp(self,Structures.WEIGH,_foot($ClockBalcony,1754)+Vector2.DOWN*5,Vector2(116,94),Color("#c5d3de"))
+	_pier(Vector2(1644,282),_foot($SortingLoft,1644),31)
+	_pier(Vector2(1786,282),_foot($ClockBalcony,1786),34)
+	# A faded stretcher tie on both rails quietly links the outbound and return loads.
+	for knot in [Vector2(1644,308),Vector2(1786,424)]:
+		draw_polyline(PackedVector2Array([knot+Vector2(-8,1),knot+Vector2(6,-2),knot+Vector2(9,9),knot+Vector2(14,14)]),Color("#a2695c"),3.4,true)
+	for x in [1835.0,1881.0]:
+		_pier(_foot($BrakeApron,x)+Vector2.DOWN*4,_foot($EastFlume,x),15.0)
+	# The drum sits on the sloping timber; the haul line runs over its axle.
+	var bearing := _foot($SortingLoft,1652)+Vector2.DOWN*2
+	var pivot := bearing-Vector2(0,22)
+	Structures.stamp(self,Structures.WINCH,bearing,Vector2(53,47))
 	var meter := Vector2(1400,660)
 	for dx in [-30.0,30.0]:
 		var shoe := _foot($CatchBed,meter.x+dx)
@@ -73,7 +80,7 @@ func _draw() -> void:
 	draw_line(meter,meter+Vector2.LEFT.rotated(0.34+_travel*2.5)*37,Color("#ae4938"),3.5,true)
 	draw_circle(meter,4,BEAM,true,-1,true)
 	var weight := Vector2(1588,492+54*_travel)
-	draw_polyline(PackedVector2Array([weight,Vector2(1588,422),pivot]),BEAM,2.8,true)
+	draw_polyline(PackedVector2Array([weight,Vector2(1588,pivot.y),pivot]),BEAM,2.8,true)
 	for dx in [-10.0,10.0]:
 		draw_line(weight,weight+Vector2(dx,13),BEAM,1.8,true)
 	draw_texture_rect_region(Structures.WORKS,Rect2(weight+Vector2(-15,10),Vector2(30,19)),BASKET,Color("#b6c4cb"))
