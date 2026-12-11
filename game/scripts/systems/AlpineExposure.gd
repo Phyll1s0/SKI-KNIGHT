@@ -12,7 +12,7 @@ const BEDS := [
 	 "EntryValleyTerrain/BellShelterMass", "EntryValleyTerrain/GorgeRunout", "EntryValleyTerrain/PostRoadSnowBed"],
 	["GlacierMoraine", "EastCirque/BasinSnow"],
 	["FloorEntry", "SlopeEntryR", "SlopePreRidge", "FloorRidge1", "SlopeRidge1R", "SlopeRidge2L",
-	 "FloorRidge2", "SlopeTrenchEntry", "StormTrench", "SlopeTrenchExit", "FloorExit", "SlopeFinalR", "SlopeFinalL", "FloorFinal"],
+	 "FloorRidge2", "SlopeTrenchEntry", "StormTrench", "SlopeTrenchExit", "FloorExit", "SlopeFinalR", "SlopeFinalL", "FloorFinal", "SurveyLake/FloorLake", "SurveyLake/ShelfWest", "SurveyLake/ShelfEast"],
 	["SummitSpine", "FloorBossArena", "SlopeDescentA", "ValleyFloorA", "SlopeDescentB", "ValleyFloorB", "SlopeFinal", "FloorExit"],
 	["FloorMidA", "SlopeEntryR", "SlopeMid1L", "FloorMidB", "FloorMidC", "FloorMidD",
 	 "FloorDeepA", "FloorDeepB", "SlopeDeep1R", "SlopeDeep2L", "SlopeDeepSteepR"]]
@@ -73,7 +73,7 @@ static func install(map: Node2D) -> void:
 				# half meets the summit spine and the solid rock below the first bend.
 				_join(shells,PackedVector2Array([Vector2(2800,320),Vector2(3600,320),
 					Vector2(3600,1520),Vector2(2800,1520)]))
-			if path in CIRQUE_SHELVES:
+			if path in CIRQUE_SHELVES or path.begins_with("SurveyLake/Shelf"):
 				shelves.append(polygon)
 			else:
 				_join(shells, polygon)

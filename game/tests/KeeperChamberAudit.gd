@@ -1,0 +1,52 @@
+extends "res://tests/SkiTraversalAudit.gd"
+
+const Hall := preload("res://scripts/systems/KeeperChamber.gd")
+
+func _ready() -> void:
+	_run.call_deferred()
+
+func _run() -> void:
+	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
+		get_tree().quit(2)
+		return
+	for key in SoundManager.MUSIC_MAP:
+		var audio := load(String(SoundManager.MUSIC_MAP[key])) as AudioStreamOggVorbis
+		_expect(audio != null and audio.get_length()>28,key+" has a full score")
+	for chapter: String in Hall.HALLS:
+		var info: Array = Hall.HALLS[chapter]
+		GameManager.set_story_flag(info[4],false)
+		GameManager.set_story_flag(String(info[4]).replace("_defeated","_intro_seen"),chapter!="IceCave")
+		var map = load("res://scenes/maps/"+chapter+".tscn").instantiate()
+		map.area_title = ""
+		get_tree().root.add_child(map)
+		get_tree().current_scene = map
+		var rider: CharacterBody2D = map._player
+		var camera := rider.get_node("Camera2D") as Camera2D
+		var trail_zoom := camera.zoom
+		var gate = map.get_node("CourtMouth")
+		var back = map.get_node("CourtReturn")
+		rider.travel_rescue_passage(gate.position+Vector2.UP*29)
+		await _frames(40)
+		_expect(InteractionFocus.focused==gate and gate.can_focus(),chapter+" accessible door at "+str(rider.position))
+		_expect(SoundManager._score_key==chapter,chapter+" no exterior encounter")
+		_press_interact()
+		await _frames(520 if chapter=="IceCave" else 65)
+		_expect(camera.zoom.x<trail_zoom.x and not get_tree().paused, chapter+" frames the whole duel after its intro")
+		_expect(GameManager.current_room_id==info[0] and rider.is_on_floor(),chapter+" lands inside at "+str(rider.position))
+		_expect(not back.can_focus() and SoundManager._score_key=="Keepers",chapter+" seals and scores the duel")
+		var boss = map.get_node({"BlizzardHighlands":"FrozenGuardBoss","IceCave":"AvalancheGiantBoss","SnowyPeak":"SnowKingBoss"}[chapter])
+		_expect(Hall.BOUNDS.has_point(boss.position) and boss.is_on_floor(),chapter+" guardian stands on the inner floor")
+		boss._die()
+		await _frames(950 if chapter == "SnowyPeak" else 450)
+		_expect(GameManager.has_story_flag(info[4]) and back.can_focus() and SoundManager._score_key==chapter,chapter+" restores the exit and chapter score")
+		_expect(InteractionFocus.focused==back,chapter+" return door has input focus")
+		_press_interact()
+		await _frames(65)
+		_expect(camera.zoom==trail_zoom and rider.position.distance_to(gate.position)<100,chapter+" returns to the original trail")
+		get_tree().current_scene = self
+		map.queue_free()
+		await _frames(5)
+	SoundManager._release_all_audio_for_shutdown()
+	for issue in failures: push_error(issue)
+	if failures.is_empty(): print("KEEPER_CHAMBER_AUDIT_OK")
+	get_tree().quit(0 if failures.is_empty() else 1)

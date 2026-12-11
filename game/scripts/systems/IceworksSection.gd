@@ -8,7 +8,7 @@ const FIRN := preload("res://scripts/systems/Firn.gd")
 static func wall(c: Node2D, west: float, east: float) -> void:
 	var x := west
 	while x < east:
-		var end := minf(east,(floorf(x/1440)+1)*1440)
+		var end := minf(east,minf(x+72.0,(floorf(x/1440)+1)*1440))
 		for band in 2:
 			var y := 1070 if band==0 else 1220
 			var bottom := 1220 if band==0 else 1940
@@ -16,9 +16,12 @@ static func wall(c: Node2D, west: float, east: float) -> void:
 			var uv := PackedVector2Array()
 			for pt in rect:
 				uv.append(Vector2(0.01+0.98*absf(fposmod(pt.x/1440,2)-1),(pt.y-1070)/870))
-			var ink := Color("#879fae")
-			var top := Color(ink,float(band))
-			c.draw_polygon(rect,PackedColorArray([top,top,ink,ink]),uv,WALL)
+			var inks := PackedColorArray()
+			for pt in rect:
+				var shore := smoothstep(365,665,pt.x)*(1.0-smoothstep(6350,6670,pt.x))
+				var alpha := shore*smoothstep(1070,1220,pt.y)
+				inks.append(Color(Color("#879fae"),alpha))
+			c.draw_polygon(rect,inks,uv,WALL)
 		x = end
 
 static func floor_face(c: Node2D, bed: PackedVector2Array) -> void:

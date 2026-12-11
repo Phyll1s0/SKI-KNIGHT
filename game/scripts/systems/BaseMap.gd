@@ -93,6 +93,8 @@ func _refresh_room_membership() -> void:
 		return
 	_active_map_room_id = selected_id
 	selected_room.call("activate_for_player", _player)
+	var chamber := get_node_or_null("KeeperChamber")
+	if chamber: chamber.frame_room(selected_id,_player.get_node_or_null("Camera2D"))
 
 func _update_room_clear_oath(delta: float) -> void:
 	_room_clear_check_timer = maxf(_room_clear_check_timer - delta, 0.0)

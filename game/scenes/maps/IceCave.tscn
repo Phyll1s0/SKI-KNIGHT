@@ -483,6 +483,6 @@ locked_text = "击败雪崩巨人后开启"
 disabled = true
 
 [node name="AvalancheGiantBoss" parent="." instance=ExtResource("13")]
-position = Vector2(4120, 758)
-arena_min_x = 3540.0
-arena_max_x = 4660.0
+position = Vector2(3860, -8890)
+arena_min_x = 2860.0
+arena_max_x = 4460.0

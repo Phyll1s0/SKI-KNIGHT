@@ -380,7 +380,7 @@ func _update_cave_darkness_overlay() -> void:
 	_darkness_material.set_shader_parameter("viewport_size", viewport_size)
 	var profile := _get_darkness_profile()
 	var half_size: Vector2 = profile["half_size"]
-	if GameManager.current_room_id != "giant_lock_room":
+	if GameManager.current_room_id not in ["giant_lock_room", "chain_crucible"]:
 		half_size += Vector2(86, 48) * _lamp_focus
 		if EquipmentManager.has_equipment(EquipmentManager.Slot.GOGGLES, 2):
 			half_size += Vector2(38, 20)
@@ -410,7 +410,7 @@ func _get_darkness_profile() -> Dictionary:
 			return {"half_size": Vector2(190, 125), "feather": 165.0, "alpha": 0.95}
 		"white_night_core_antechamber":
 			return {"half_size": Vector2(250, 155), "feather": 175.0, "alpha": 0.90}
-		"giant_lock_room":
+		"chain_crucible", "giant_lock_room":
 			return {"half_size": Vector2(560, 300), "feather": 105.0, "alpha": 0.76}
 		"chain_memory_room":
 			return {"half_size": Vector2(240, 145), "feather": 155.0, "alpha": 0.91}
@@ -544,6 +544,7 @@ func _setup_cave_rooms() -> void:
 			"challenge_flag":"foundry_third_impression","rect":Rect2(4690,1090,1810,481),"camera":rail_camera,"exits":[
 			make_room_exit("walk_bed",Vector2(6495,1560),"down","die_bed","branch")]},
 	])
+	preload("res://scripts/systems/KeeperChamber.gd").install(self,definitions,"IceCave")
 	setup_map_rooms(definitions)
 
 func _ensure_dark_ambush_layout() -> void:
@@ -799,7 +800,7 @@ func _make_arena_static_rect(
 func _add_boss3_arena_trigger(arena: Node) -> void:
 	var trigger := Area2D.new()
 	trigger.name = _BOSS3_ARENA_TRIGGER_NAME
-	trigger.position = Vector2(3640.0, 708.0)
+	trigger.position = preload("res://scripts/systems/KeeperChamber.gd").THRESHOLD + Vector2.UP*60
 	trigger.collision_layer = 0
 	trigger.set_collision_mask_value(1, false)
 	trigger.set_collision_mask_value(2, true)

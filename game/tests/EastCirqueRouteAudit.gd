@@ -96,6 +96,7 @@ func _run() -> void:
 	await _frames(55)
 	_expect(GameManager.current_room_id=="star_vault" and p.get_node("Camera2D").zoom.x<outside_zoom.x,"cave frames the duel independently")
 	_expect(not map.get_node("VaultReturn").can_focus() and not map.get_node("LockShutter/Col").disabled,"both exits are sealed during the duel")
+	_expect(SoundManager._score_key=="Keepers","the vault switches from glacier music to the duel")
 	var lynx = map.get_node("IceLynxBoss")
 	var start_x: float = lynx.position.x
 	await _frames(135)
@@ -103,6 +104,7 @@ func _run() -> void:
 	lynx.take_damage(lynx.hp)
 	await _frames(430)
 	_expect(GameManager.has_story_flag("boss1_defeated") and map.get_node("LockShutter/Col").disabled,"defeating the guardian releases the pass")
+	_expect(SoundManager._score_key=="GlacierMaze","the glacier score returns after victory")
 	var victory: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
 	_expect(victory.story_flags.get("boss1_defeated",false) and victory.has_suit_fragment,"duel victory and fragment persist before leaving the cave")
 	await _ski(p,2580)

@@ -22,6 +22,13 @@ extends Node
 @onready var _boss_telegraph: AudioStreamPlayer = $BossTelegraph
 @onready var _narrative_chime: AudioStreamPlayer = $NarrativeChime
 
+var _other_music := AudioStreamPlayer.new()
+var _score_key := ""
+var _mix_time := 0.0
+var _from_gain := 0.0
+var _to_gain := 0.0
+var _music_target := 0.0
+var _score_shutdown := false
 var _ski_target_db := -80.0
 var _ski_motion_age := 1.0
 var _brake_cooldown := 0.0
@@ -35,6 +42,9 @@ var _narrative_cooldown := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_other_music.bus = _music.bus
+	_other_music.name = "ScoreB"
+	add_child(_other_music)
 	_set_stream_looping(_ski_loop.stream)
 	_set_stream_looping(_wind_loop.stream)
 	_set_stream_looping(_cave_loop.stream)
@@ -42,6 +52,7 @@ func _ready() -> void:
 		get_tree().root.tree_exiting.connect(_release_all_audio_for_shutdown)
 
 func _process(delta: float) -> void:
+	_update_score(delta)
 	_action_cooldown = maxf(0, _action_cooldown - delta)
 	_ski_motion_age += delta
 	_brake_cooldown = maxf(_brake_cooldown - delta, 0.0)
@@ -154,6 +165,7 @@ func _stop_all_audio() -> void:
 			(child as AudioStreamPlayer).stop()
 
 func _release_all_audio_for_shutdown() -> void:
+	_score_shutdown = true
 	for child in get_children():
 		if child is AudioStreamPlayer:
 			var player := child as AudioStreamPlayer
@@ -163,6 +175,7 @@ func _release_all_audio_for_shutdown() -> void:
 # ── 音乐槽（5 张地图 + 主菜单） ──────────────────────────────
 # key: 场景文件名（不含路径和扩展名）, value: 资源路径
 const MUSIC_MAP: Dictionary = {
+	"Keepers":           "res://assets/sounds/music/keepers.ogg",
 	"MainMenu":          "res://assets/sounds/music/main_menu.ogg",
 	"TestMap":           "res://assets/sounds/music/snow_entrance.ogg",
 	"GlacierMaze":       "res://assets/sounds/music/glacier_maze.ogg",
@@ -185,18 +198,50 @@ func play_skill_iceblade() -> void: _play(_skill_iceblade)
 func play_portal()         -> void: _play(_portal)
 func play_pickup()         -> void: _play(_pickup)
 
-func play_music_for_scene(scene_name: String) -> void:
-	var path: String = MUSIC_MAP.get(scene_name, "")
-	if path.is_empty():
-		_music.stop()
-		return
-	var stream: AudioStream = load(path) if ResourceLoader.exists(path) else null
-	if stream == null:
-		return   # 文件尚未制作，静默跳过
-	if _music.stream == stream and _music.playing:
-		return   # 已在播放同一首，不重置
-	_music.stream = stream
-	_music.play()
+const DUELS := {"star_vault":"boss1_defeated","wind_chapel":"boss2_defeated",
+	"chain_crucible":"boss3_defeated","crown_sanctum":"final_boss_defeated"}
+const NEIGHBOURS := {"IntroCabin":"TestMap","EndingVillage":"MainMenu","Victory":"MainMenu",
+	"NewGameIntro":"MainMenu","PackTraverse":"TestMap","NorthTraverse":"BlizzardHighlands"}
+
+func score_for(scene_name: String, room: String) -> String:
+	if DUELS.has(room) and not GameManager.has_story_flag(DUELS[room]):
+		return "Keepers"
+	var key: String = NEIGHBOURS.get(scene_name,scene_name)
+	return key if MUSIC_MAP.has(key) else ""
+
+func _update_score(delta: float) -> void:
+	if _score_shutdown: return
+	var scene := get_tree().current_scene
+	if scene:
+		var room := GameManager.current_room_id if GameManager.current_room_scene == scene.scene_file_path else ""
+		play_music_for_scene(score_for(scene.scene_file_path.get_file().get_basename(),room))
+	if _mix_time <= 0.0: return
+	_mix_time = maxf(0.0,_mix_time-delta)
+	var blend := smoothstep(0.0,1.0,1.0-_mix_time/1.25)
+	_music.volume_linear = lerpf(_to_gain,_music_target,blend)
+	_other_music.volume_linear = _from_gain*(1.0-blend)
+	if _mix_time == 0.0:
+		_other_music.stop()
+		if _score_key.is_empty(): _music.stop()
+
+func play_music_for_scene(key: String) -> void:
+	if key == _score_key: return
+	_score_key = key
+	var outgoing := _music
+	_music = _other_music
+	_other_music = outgoing
+	_from_gain = outgoing.volume_linear if outgoing.playing else 0.0
+	_music.stop()
+	_to_gain = 0.0
+	_music.volume_linear = 0.0
+	_music_target = db_to_linear(-5.5 if key == "Keepers" else -9.0)
+	if MUSIC_MAP.has(key):
+		var stream := load(String(MUSIC_MAP[key])) as AudioStreamOggVorbis
+		if stream:
+			stream.loop = true
+			_music.stream = stream
+			if DisplayServer.get_name() != "headless": _music.play()
+	_mix_time = 1.25
 
 func stop_music() -> void:
-	_music.stop()
+	play_music_for_scene("")

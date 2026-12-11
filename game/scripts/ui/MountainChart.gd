@@ -27,7 +27,7 @@ const STATIONS := {
 
 	"buried_watchtower":Vector2(60,347), "crosswind_corridor":Vector2(189,261),
 	"wind_column_rift":Vector2(307,182), "guard_antechamber":Vector2(413,334),
-	"second_lock_wind_gate":Vector2(454,98), "lake_inlet":Vector2(560,358),
+	"wind_chapel":Vector2(545,34), "second_lock_wind_gate":Vector2(454,98), "lake_inlet":Vector2(560,358),
 	"rescue_sail_hall":Vector2(713,307), "rescue_sail_loft":Vector2(781,215),
 	"rescue_sail_back":Vector2(647,207), "rescue_sail_back_ledge":Vector2(586,138),
 	"gauge_basin":Vector2(845,412), "gauge_station":Vector2(1096,294), "gauge_traverse":Vector2(951,64),
@@ -39,7 +39,7 @@ const STATIONS := {
 	"broken_bridge_well":Vector2(520,216), "chain_memory_room":Vector2(452,72),
 	"rescue_echo_hall":Vector2(656,151), "rescue_echo_loft":Vector2(808,113),
 	"rescue_echo_back":Vector2(678,50), "rescue_echo_back_ledge":Vector2(551,22),
-	"white_night_core_antechamber":Vector2(722,250), "giant_lock_room":Vector2(906,201),
+	"white_night_core_antechamber":Vector2(722,250), "chain_crucible":Vector2(1010,125), "giant_lock_room":Vector2(906,201),
 	"drumhouse":Vector2(564,352), "chain_intake":Vector2(742,399),
 	"die_bed":Vector2(951,388), "stamp_walk":Vector2(1082,282),
 
@@ -48,7 +48,7 @@ const STATIONS := {
 	"crown_steps":Vector2(304,340), "rescue_crown_hall":Vector2(435,227),
 	"rescue_crown_back":Vector2(402,113), "rescue_crown_back_ledge":Vector2(506,47),
 	"rescue_crown_loft":Vector2(545,149), "throne_antechamber":Vector2(643,258),
-	"snow_king_arena":Vector2(784,87), "summit_ribbon":Vector2(1026,209),
+	"crown_sanctum":Vector2(881,30), "snow_king_arena":Vector2(784,87), "summit_ribbon":Vector2(1026,209),
 	"new_snow_descent":Vector2(1083,394)
 }
 

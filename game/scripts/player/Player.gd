@@ -40,6 +40,7 @@ var _stride_phase := 0.0
 const _FIELDWORK_DURATION := 0.34
 var _fieldwork_remaining := 0.0
 var _reach_dir := 1.0
+var _passage_shade: ColorRect
 const _DEPTH_IN := 0.26
 const _DEPTH_OUT := 0.23
 var _depth_elapsed := -1.0
@@ -497,6 +498,17 @@ func enter_depth_passage(mouth: Vector2, destination: Vector2) -> bool:
 	_cancel_swing()
 	_fieldwork_remaining = 0.0
 	if anim: anim.pause()
+	if not is_instance_valid(_passage_shade):
+		var layer := CanvasLayer.new()
+		layer.layer = 1
+		add_child(layer)
+		_passage_shade = ColorRect.new()
+		_passage_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_passage_shade.color = Color("#0e1922")
+		layer.add_child(_passage_shade)
+		_passage_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_passage_shade.modulate.a = 0
+	_passage_shade.show()
 	_depth_elapsed = 0.0
 	_depth_target = destination
 	_depth_foot = to_local(mouth)
@@ -520,6 +532,7 @@ func _step_depth_passage(dt: float) -> void:
 	var entering := _depth_elapsed < _DEPTH_IN
 	var t := _depth_elapsed/_DEPTH_IN if entering else (_depth_elapsed-_DEPTH_IN)/_DEPTH_OUT
 	var depth := smoothstep(0.0,1.0,t) if entering else 1.0-smoothstep(0.0,1.0,t)
+	_passage_shade.modulate.a = smoothstep(0.15,0.83,depth)
 	var sole: Vector2 = Vector2.DOWN*$CollisionShape2D.shape.get_rect().end.y
 	var foot := sole.lerp(_depth_foot+Vector2(7,-26) if entering else sole+Vector2(7,-26),depth)
 	sprite.frame = 1 if t<0.48 else 2
@@ -532,6 +545,7 @@ func _step_depth_passage(dt: float) -> void:
 		_finish_depth_passage()
 
 func _finish_depth_passage() -> void:
+	if is_instance_valid(_passage_shade): _passage_shade.hide()
 	_depth_elapsed = -1.0
 	sprite.modulate.a = 1.0
 	sprite.scale = _BASE_SPRITE_SCALE

@@ -1,6 +1,5 @@
 extends Node2D
 
-const PLATES := preload("res://assets/generated/backgrounds/keeper_courts.webp")
 const ROCK := preload("res://assets/generated/terrain/cave_blue_wall_surface.png")
 const FIRN := preload("res://scripts/systems/Firn.gd")
 const ART := preload("res://scripts/systems/AlpineStructures.gd")
@@ -34,25 +33,6 @@ static func install(arena: Node, floor_body: StaticBody2D, gate: StaticBody2D, u
 		ART.place(perch,"Pier",ART.STONE_PIER,Vector2(w*0.5,h+2),Vector2(39,h+2),Color("#b7c7d0"),-1)
 
 func _draw() -> void:
-	var height := 520.0 if deep else 430.0
-	var left := -165.0
-	var width := span+330
-	var cols := [0.0,0.14,0.86,1.0]
-	var rows := [0.0,0.17,0.81,1.0]
-	for i in 3:
-		for j in 3:
-			var face := PackedVector2Array()
-			var uv := PackedVector2Array()
-			var inks := PackedColorArray()
-			for ij: Vector2i in [Vector2i(i,j),Vector2i(i+1,j),Vector2i(i+1,j+1),Vector2i(i,j+1)]:
-				var u: float = cols[ij.x]
-				var v: float = rows[ij.y]
-				face.append(Vector2(left+width*u,80-height+height*v))
-				uv.append(Vector2(u,(0.006+0.988*v+float(deep))*0.5))
-				var ink := Color("#aebac4") if deep else Color("#c5cdd1")
-				ink.a = 0.0 if ij.x in [0,3] or ij.y in [0,3] else 1.0
-				inks.append(ink)
-			draw_polygon(face,inks,uv,PLATES)
 	var slab := PackedVector2Array([Vector2.ZERO,Vector2(span,0),Vector2(span,37)])
 	for i in range(12,-1,-1):
 		slab.append(Vector2(span*i/12.0,56+14*cos(i*1.7)))

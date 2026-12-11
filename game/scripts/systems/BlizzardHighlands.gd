@@ -83,7 +83,7 @@ func _setup_noncombat_interaction() -> void:
 
 func _process(delta: float) -> void:
 	super._process(delta)   # 调用 BaseMap 寒冷扣血
-	if _active_map_room_id.begins_with("rescue_"):
+	if _active_map_room_id == "wind_chapel" or _active_map_room_id.begins_with("rescue_"):
 		_tailwind_trial_active = false
 		_wind_vane.hide()
 		return
@@ -324,7 +324,7 @@ func _make_boss2_arena_rect(
 func _add_boss2_arena_trigger(arena: Node) -> void:
 	var trigger := Area2D.new()
 	trigger.name = _BOSS2_ARENA_TRIGGER_NAME
-	trigger.position = Vector2(3150.0, 176.0)
+	trigger.position = preload("res://scripts/systems/KeeperChamber.gd").THRESHOLD + Vector2.UP*60
 	trigger.collision_layer = 0
 	trigger.set_collision_mask_value(1, false)
 	trigger.set_collision_mask_value(2, true)
@@ -516,6 +516,7 @@ func _setup_highland_rooms() -> void:
 		 "exits":[make_room_exit("station_to_basin",Vector2(7040,881),"left","gauge_basin","main"),
 			make_room_exit("station_to_gallery",Vector2(7430,790),"up","gauge_traverse","shortcut","","highland_lake_gauge_raised")]},
 	])
+	preload("res://scripts/systems/KeeperChamber.gd").install(self,definitions,"BlizzardHighlands")
 	setup_map_rooms(definitions)
 
 func blocks_turret_sight(at: Vector2) -> bool:

@@ -505,9 +505,9 @@ chapter_entry = true
 spawn_point_name = "FromBlizzard"
 
 [node name="FrozenGuardBoss" parent="." instance=ExtResource("12")]
-position = Vector2(3480, 210)
-arena_min_x = 3100.0
-arena_max_x = 4000.0
+position = Vector2(3860, -8890)
+arena_min_x = 2860.0
+arena_max_x = 4460.0
 
 [node name="PortalToIceCave" parent="." instance=ExtResource("6")]
 position = Vector2(3740, 220)

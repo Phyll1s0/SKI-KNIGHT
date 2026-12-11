@@ -21,8 +21,6 @@ const _FINAL_ARENA_LAYOUT_NAME := "GeneratedFinalBossArenaLayout"
 const _FINAL_ENTRY_GATE_NAME := "FinalBossEntryGate"
 const _FINAL_EXIT_GATE_NAME := "FinalBossExitGate"
 const _FINAL_ARENA_TRIGGER_NAME := "FinalBossArenaTrigger"
-const _FINAL_ARENA_LOCK_START_X := 2910.0
-const _FINAL_ARENA_LOCK_END_X := 4070.0
 const _DESCENT_TRIAL_FLAG := "summit_high_snow_line_complete"
 const _DESCENT_TRIAL_START_X := 4140.0
 const _DESCENT_TRIAL_START_WINDOW_END_X := 4420.0
@@ -82,7 +80,7 @@ func _setup_noncombat_interaction() -> void:
 
 func _process(delta: float) -> void:
 	super._process(delta)
-	if _active_map_room_id.begins_with("rescue_"):
+	if _active_map_room_id == "crown_sanctum" or _active_map_room_id.begins_with("rescue_"):
 		return
 	if not is_instance_valid(_player):
 		return
@@ -101,7 +99,6 @@ func _process(delta: float) -> void:
 		_player.velocity.x += descent_wind_force * delta
 	_update_descent_trial(delta)
 	_update_descent_status_ui()
-	_update_final_boss_containment()
 
 func _is_cold_exposed(at: Vector2) -> bool:
 	return not GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG) and at.x > 800.0 and at.x < _PEAK_WIND_END_X and at.y < 580.0
@@ -297,6 +294,7 @@ func _setup_peak_rooms() -> void:
 	definitions.append({"id":"summit_ribbon","name":"归乡旗栈","landmark":"两列风绳中间的断栈","challenge":"沿高线跨过缺口，或落回风谷",
 		"rect":Rect2(5080,140,1230,267),"camera":Rect2(4510,20,2330,1000),
 		"exits":[make_room_exit("ribbon_to_descent",Vector2(6300,439),"down","new_snow_descent","main")]})
+	preload("res://scripts/systems/KeeperChamber.gd").install(self,definitions,"SnowyPeak")
 	setup_map_rooms(definitions)
 
 func _ensure_descent_route_options() -> void:
@@ -497,7 +495,7 @@ func _make_final_boss_gate(
 func _add_final_boss_trigger(arena: Node) -> void:
 	var trigger := Area2D.new()
 	trigger.name = _FINAL_ARENA_TRIGGER_NAME
-	trigger.position = Vector2(3000.0, 260.0)
+	trigger.position = preload("res://scripts/systems/KeeperChamber.gd").THRESHOLD + Vector2.UP*60
 	trigger.collision_layer = 0
 	trigger.set_collision_mask_value(1, false)
 	trigger.set_collision_mask_value(2, true)
@@ -577,21 +575,6 @@ func _record_final_boss_identity() -> void:
 		"断冠王座",
 		"最终真相"
 	)
-
-func _update_final_boss_containment() -> void:
-	if GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG):
-		return
-	if not is_instance_valid(_snow_king):
-		return
-	if _final_boss_fight_active:
-		_set_final_boss_gate_locked(_FINAL_ENTRY_GATE_NAME, true)
-		_set_final_boss_gate_locked(_FINAL_EXIT_GATE_NAME, true)
-		_set_post_boss_savepoints_enabled(false)
-		_set_exit_portal_unlocked(false)
-		return
-	var px := _player.global_position.x
-	if px >= _FINAL_ARENA_LOCK_START_X and px <= _FINAL_ARENA_LOCK_END_X:
-		_lock_final_boss_arena()
 
 func _lock_final_boss_arena() -> void:
 	if GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG):

@@ -190,9 +190,9 @@ log_source = "雪王竞技场"
 message_text = "破碎的王冠被埋进雪里，像一块新的路标。\n从今往后，这里不再叫王座。它只是通往山另一侧的路。"
 
 [node name="SnowKingBoss" parent="." instance=ExtResource("11")]
-position = Vector2(3500, 298)
-arena_min_x = 2890.0
-arena_max_x = 4060.0
+position = Vector2(3860, -8890)
+arena_min_x = 2860.0
+arena_max_x = 4460.0
 
 
 

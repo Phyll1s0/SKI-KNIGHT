@@ -31,7 +31,7 @@ func _solid(id: String, shape: PackedVector2Array) -> void:
 func _paint(c: Node2D) -> void:
 	var bed := PackedVector2Array(BED)
 	bed[0] = Vector2(3520,1520)
-	SECTION.wall(c,bed[0].x,bed[-1].x)
+	SECTION.wall(c,3520,bed[-1].x)
 	SECTION.floor_face(c,bed)
 	for beam in [[4850,1533,1686],[5110,1450,1710],[5800,1350,1703],[6125,1387,1649],[6310,1480,1618]]:
 		var a := Vector2(beam[0],beam[1])

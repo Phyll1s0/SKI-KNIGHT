@@ -65,6 +65,10 @@ Continuous overscanned mountain panoramas, painted stone-and-timber architecture
 | **Act V · Snowy Peak** (`雪山顶峰`) | Alpenglow ridge, jetstream gusts, broken-crown throne, and the post-boss **New Snow Descent** with updraft ribbons and high flag-walk back toward the valley. | **Snow King** *(The Last Gate)* |
 | **Epilogue · Village** (`山脚村庄`) | Signal wire holding five station return lamps, collection memorials, responsive villagers, and a pass gate to ski straight back up the mountain. | — |
 
+The four guardians wait beyond a threshold: Starfrost Vault, Wind-Eye Chapel, Chain Crucible and Crownless Sanctum. Passing the entrance is safe. Step inside to commit to the duel; victory opens the way back.
+
+**Soundtrack:** Listen to the [main theme](game/assets/sounds/music/main_menu.ogg) and its [battle variation](game/assets/sounds/music/keepers.ogg). Each act has a quieter arrangement of the same climbing phrase.
+
 ### Layers Beneath and Across the Mountain
 
 - **Behind the Trail (`RescuePassage` & `BackMountain`):** Beside each region's rescue bell sits a recessed mountain arch. Press **F** on the ground to step inside—every act hides a two-layer interior circuit with its own mechanism (sorting racks, thawing pipes, storm sails, acoustic shaft, watchtower telescope), a one-way latch shortcut, a witness letter, and a deeper back-mountain keepsake.
