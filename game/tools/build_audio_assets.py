@@ -129,6 +129,16 @@ def build_combat() -> None:
         write_wav(name + ".wav", sound * envelope(n, 0.003, duration * 0.3))
 
 
+def listening_bell() -> np.ndarray:
+    # Two close, damped forks beat against each other below the pickup chime.
+    time = np.arange(round(SAMPLE_RATE * 0.78)) / SAMPLE_RATE
+    tone = np.zeros_like(time)
+    for hz, strength, decay in [(216, 0.34, 6), (324, 0.52, 4), (329, 0.45, 4.6),
+                                (650, 0.18, 8), (883, 0.06, 15)]:
+        tone += strength * np.sin(2 * np.pi * hz * time) * np.exp(-decay * time)
+    return tone * envelope(len(time), 0.018, 0.22)
+
+
 def narrative_chime() -> np.ndarray:
     duration = 2.2
     length = round(SAMPLE_RATE * duration)
@@ -161,6 +171,7 @@ def main() -> None:
     write_wav("mountain_wind_loop.wav", mountain_wind())
     write_wav("ice_crack.wav", ice_crack())
     build_combat()
+    write_wav("listening_bell.wav", listening_bell())
     write_wav("narrative_chime.wav", narrative_chime())
     write_wav("cave_ambience_loop.wav", cave_ambience())
 

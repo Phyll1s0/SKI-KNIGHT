@@ -14,6 +14,7 @@
 [ext_resource type="AudioStream" path="res://assets/audio/enemy_rush.wav" id="enemy_rush"]
 [ext_resource type="AudioStream" path="res://assets/audio/enemy_heavy.wav" id="enemy_heavy"]
 [ext_resource type="AudioStream" path="res://assets/audio/enemy_frost.wav" id="enemy_frost"]
+[ext_resource type="AudioStream" path="res://assets/audio/listening_bell.wav" id="bell"]
 [ext_resource type="AudioStream" path="res://assets/audio/player_hurt.wav" id="player_hurt"]
 
 [node name="SoundManager" type="Node"]
@@ -42,6 +43,10 @@ volume_db = -12.0
 [node name="EnemyFrost" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("enemy_frost")
 volume_db = -12.0
+
+[node name="ListeningBell" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("bell")
+volume_db = -16.0
 
 [node name="PlayerJump" type="AudioStreamPlayer" parent="."]
 volume_db = -3.0

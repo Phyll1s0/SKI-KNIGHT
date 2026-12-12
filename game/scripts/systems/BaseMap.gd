@@ -262,9 +262,16 @@ func _register_enemies() -> void:
 			rec.node_name  = child.name
 			rec.tuning = tuning.get(child.name,{})
 			_enemy_records.append(rec)
-			_place_enemy_safely(child, rec.spawn_pos)
 			# 监听树退出（死亡 queue_free 后触发）
 			child.tree_exited.connect(_on_enemy_removed.bind(rec))
+	# Runtime passes build one-way floors after super._ready(). Raycast once their transforms sync.
+	get_tree().physics_frame.connect(_place_initial_patrols, CONNECT_ONE_SHOT)
+
+func _place_initial_patrols() -> void:
+	for rec in _enemy_records:
+		var enemy := get_node_or_null(NodePath(rec.node_name))
+		if enemy != null and not enemy.is_queued_for_deletion():
+			_place_enemy_safely(enemy, rec.spawn_pos)
 
 func _on_enemy_removed(rec: _EnemyRecord) -> void:
 	# Boss 不刷新（IceLynx / FrozenGuard / AvalancheGiant / SnowKing）

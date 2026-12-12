@@ -48,7 +48,7 @@ const MAP_SCENES: Array[Dictionary] = [
 	},
 ]
 const AUDIO_NODES: Array[String] = [
-	"EnemySwish", "EnemyRush", "EnemyHeavy", "EnemyFrost", "PlayerHurt",
+	"EnemySwish", "EnemyRush", "EnemyHeavy", "EnemyFrost", "ListeningBell", "PlayerHurt",
 	"SkiLoop", "WindLoop", "CaveLoop", "BrakeSnow", "LandingSnow",
 	"IceCrack", "BossTelegraph", "NarrativeChime",
 ]

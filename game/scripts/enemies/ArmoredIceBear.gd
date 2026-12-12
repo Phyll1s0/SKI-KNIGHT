@@ -124,8 +124,7 @@ func _physics_process(delta: float) -> void:
 
 	if not is_instance_valid(_player):
 		for node in get_tree().get_nodes_in_group("player"):
-			if global_position.distance_to(node.global_position) <= detect_range \
-					and _COMBAT_RULES.can_chase(self, node, patrol_range):
+			if _can_notice(node):
 				_player = node
 				break
 
@@ -191,6 +190,12 @@ func _physics_process(delta: float) -> void:
 			if _state_timer >= 0.24:
 				_change_state(State.CHASE)
 
+	if not is_zero_approx(velocity.x) and not _COMBAT_RULES.has_footing_ahead(self, int(signf(velocity.x))):
+		velocity.x = 0.0
+		if state == State.CHARGING:
+			charge_area.monitoring = false
+			_charge_timer = charge_cooldown
+			_change_state(State.CHARGE_STOP)
 	move_and_slide()
 	_stance.walk(self, state in [State.PATROL, State.CHASE], 40.0, delta)
 	_update_visual()
@@ -208,18 +213,21 @@ func _physics_process(delta: float) -> void:
 	if sprite != null and velocity.x != 0.0 and state in [State.PATROL, State.CHARGING]:
 		_set_facing(velocity.x)
 
+func _can_notice(target: Node2D) -> bool:
+	return global_position.distance_to(target.global_position) <= detect_range \
+		and _COMBAT_RULES.can_chase(self, target, patrol_range) and _clear_lane(target)
+
 func _do_patrol() -> void:
 	_patrol_dir = _COMBAT_RULES.patrol_direction(self, _patrol_dir, patrol_range)
 	velocity.x = move_speed * _patrol_dir
-	if is_instance_valid(_player) and global_position.distance_to(_player.global_position) <= detect_range \
-			and _COMBAT_RULES.can_chase(self, _player, patrol_range):
+	if is_instance_valid(_player) and _can_notice(_player):
 		_change_state(State.CHASE)
 
 func _do_chase() -> void:
 	if not is_instance_valid(_player):
 		_change_state(State.PATROL)
 		return
-	if not _COMBAT_RULES.can_chase(self, _player, patrol_range):
+	if not _COMBAT_RULES.can_chase(self, _player, patrol_range) or not _clear_lane(_player):
 		_player = null
 		var return_dir := _COMBAT_RULES.get_return_direction(self)
 		if not is_zero_approx(return_dir):
@@ -252,10 +260,14 @@ func _do_chase() -> void:
 	if is_on_wall() and is_on_floor():
 		velocity.y = -260.0
 	_set_facing(dir)
-	velocity.x = _COMBAT_RULES.get_spacing_velocity(
-		_player.global_position.x - global_position.x, 70.0, 126.0,
-		move_speed, move_speed * 0.72
-	)
+	# Don't hold an idle spacing band between the swipe and the minimum rush.
+	if absf(lane.x) < charge_range_min and absf(lane.y) <= 56.0:
+		velocity.x = move_toward(velocity.x, dir * move_speed, 660.0 * get_physics_process_delta_time())
+	else:
+		velocity.x = _COMBAT_RULES.get_spacing_velocity(
+			_player.global_position.x - global_position.x, 70.0, 126.0,
+			move_speed, move_speed * 0.72
+		)
 
 func _update_visual() -> void:
 	if sprite == null:
@@ -373,7 +385,7 @@ func _die() -> void:
 	tween.tween_callback(queue_free)
 
 func _on_detect_area_body_entered(body: Node) -> void:
-	if body.is_in_group("player") and _COMBAT_RULES.can_chase(self, body, patrol_range):
+	if body.is_in_group("player") and _can_notice(body):
 		_player = body
 		if state == State.PATROL:
 			_change_state(State.CHASE)

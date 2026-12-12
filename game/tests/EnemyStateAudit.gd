@@ -367,6 +367,10 @@ func _test_trail_cover(player: MockPlayer) -> void:
 	bear._change_state(bear.State.CHASE)
 	bear._do_chase()
 	_expect(bear.state == bear.State.CHASE, "bear does not rush a rider on the upper gallery")
+	player.position = bear.position + Vector2(84, 0)
+	bear.velocity = Vector2.ZERO
+	bear._do_chase()
+	_expect(bear.velocity.x > 0.0, "bear closes the gap between swipe and rush distances")
 	player.position = bear.position + Vector2(130, 0)
 	bear._do_chase()
 	_expect(bear.state == bear.State.CHARGE_WINDUP, "the same approach opens a rush on the bear's trail")

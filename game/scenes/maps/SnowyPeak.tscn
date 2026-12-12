@@ -5,14 +5,14 @@
 [ext_resource type="Script" path="res://scripts/systems/SnowyPeak.gd" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/HUD.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/SnowmanSoldier.tscn" id="4"]
-[ext_resource type="PackedScene" path="res://scenes/enemies/IceTurret.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/CrownOracle.tscn" id="oracle"]
 [ext_resource type="PackedScene" path="res://scenes/systems/Portal.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://scenes/systems/SavePoint.tscn" id="7"]
 [ext_resource type="PackedScene" path="res://scenes/systems/SkillGate.tscn" id="8"]
 [ext_resource type="Script" path="res://scripts/systems/SpawnPoint.gd" id="9"]
 [ext_resource type="PackedScene" path="res://scenes/systems/CableCar.tscn" id="10"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/SnowKing.tscn" id="11"]
-[ext_resource type="PackedScene" path="res://scenes/enemies/IceCat.tscn" id="12"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/GaleFalcon.tscn" id="harrier"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/ArmoredIceBear.tscn" id="13"]
 [ext_resource type="PackedScene" path="res://scenes/systems/StoryStele.tscn" id="14"]
 [ext_resource type="PackedScene" path="res://scenes/systems/WindColumn.tscn" id="15"]
@@ -131,22 +131,24 @@ message_text = "王只是风替他留下的名字。他留在这里，不过是�
 position = Vector2(1120, 795)
 patrol_range = 54.0
 
-[node name="IceCat1" parent="." instance=ExtResource("12")]
-position = Vector2(1575, 727)
-patrol_range = 76.0
-pounce_cooldown = 1.48
-pounce_speed = 365.0
+[node name="StairFalcon" parent="." instance=ExtResource("harrier")]
+position = Vector2(1650, 584)
+approach_range = 184.0
+reads_speed = true
 
 [node name="ArmoredIceBear1" parent="." instance=ExtResource("13")]
-position = Vector2(1830, 706)
-patrol_range = 62.0
+position = Vector2(1400, 355)
+patrol_range = 65.0
+detect_range = 164.0
 charge_cooldown = 2.8
 charge_speed = 310.0
 charge_max_duration = 1.0
 
-[node name="Turret4" parent="." instance=ExtResource("5")]
-position = Vector2(2100, 603)
-fire_interval = 1.62
+[node name="StepOracle" parent="." instance=ExtResource("oracle")]
+position = Vector2(2140, 568)
+
+[node name="VigilOracle" parent="." instance=ExtResource("oracle")]
+position = Vector2(1550, -1152)
 
 ; ─ 传送门 ─────────────────────────────────────────────────────
 [node name="PortalBack" parent="." instance=ExtResource("6")]

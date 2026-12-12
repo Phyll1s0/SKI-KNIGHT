@@ -36,8 +36,8 @@ var _ski_motion_age := 1.0
 var _brake_cooldown := 0.0
 var _landing_cooldown := 0.0
 var _ice_crack_cooldown := 0.0
-enum Action { SWISH, RUSH, HEAVY, FROST }
-@onready var _actions: Array[AudioStreamPlayer] = [$EnemySwish, $EnemyRush, $EnemyHeavy, $EnemyFrost]
+enum Action { SWISH, RUSH, HEAVY, FROST, BELL }
+@onready var _actions: Array[AudioStreamPlayer] = [$EnemySwish, $EnemyRush, $EnemyHeavy, $EnemyFrost, $ListeningBell]
 var _action_cooldown := 0.0
 var _boss_telegraph_cooldown := 0.0
 var _narrative_cooldown := 0.0
@@ -109,7 +109,8 @@ func play_enemy_action(source: Node2D, action: Action) -> void:
 	if not screen.grow(64).has_point(point): return
 	_action_cooldown = 0.075
 	var channel := _actions[action]
-	channel.volume_db = -10.0 - 7.0 * clampf(point.distance_to(screen.get_center()) / (screen.size.x * 0.5), 0, 1)
+	var level := -16.0 if action == Action.BELL else -10.0
+	channel.volume_db = level - 7.0 * clampf(point.distance_to(screen.get_center()) / (screen.size.x * 0.5), 0, 1)
 	_play_with_pitch(channel, randf_range(0.96, 1.03))
 
 func play_boss_telegraph() -> void:

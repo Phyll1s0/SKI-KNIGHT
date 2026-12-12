@@ -99,6 +99,11 @@ func _keepsake() -> Hardware.Part:
 			return Hardware.Part.CAIRN
 		"cirque_blue_core":
 			return Hardware.Part.CRYSTAL
+		"back_mountain_mail": return Hardware.Part.POSTMARK
+		"back_mountain_thaw": return Hardware.Part.GAUGE
+		"back_mountain_sail": return Hardware.Part.SHUTTLE
+		"back_mountain_echo": return Hardware.Part.FORKS
+		"back_mountain_crown": return Hardware.Part.ASTROLABE
 	return Hardware.Part.CACHE
 
 func _apply_open_visuals(animate := true) -> void:

@@ -11,7 +11,7 @@ import tempfile
 GAME = Path(__file__).resolve().parents[1]
 SUITES = {
     "flow": ("CampaignLifecycle", "CampaignRoute", "MapGateFlow", "TrailStation", "FieldFolio", "Homecoming"),
-    "animation": ("VisualAudio", "EnemyState", "RiderRecovery"),
+    "animation": ("VisualAudio", "EnemyState", "RiderRecovery", "LatePatrol"),
 }
 
 

@@ -1,5 +1,6 @@
 extends "res://tests/SkiTraversalAudit.gd"
 
+const SKY_WATCH := preload("res://scripts/enemies/SkyWatch.gd")
 const RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const BOSSES := {"GlacierMaze":"IceLynxBoss","BlizzardHighlands":"FrozenGuardBoss",
 	"IceCave":"AvalancheGiantBoss","SnowyPeak":"SnowKingBoss"}
@@ -36,15 +37,16 @@ func _run() -> void:
 		else:
 			_counter(boss)
 		for child in map.get_children():
-			if child.is_in_group("enemy") and not child.is_in_group("air_patrol"):
+			if child.is_in_group("enemy") and not child is SKY_WATCH:
 				child.set_physics_process(false)
 		for foe in get_tree().get_nodes_in_group("air_patrol"):
+			if not foe is SKY_WATCH: continue
 			count += 1
 			await _duel(map,foe)
 		get_tree().current_scene = self
 		map.free()
 		await _frames(5)
-	_expect(count==7,"all seven aerial patrols")
+	_expect(count==7,"all seven diving patrols")
 	await _old_slot()
 	for f in failures: push_error(f)
 	if failures.is_empty(): print("SNOWLINE_AUDIT_OK")

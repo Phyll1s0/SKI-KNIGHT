@@ -1,6 +1,8 @@
 [gd_scene format=3 uid="uid://icecave_scene"]
 
 [ext_resource type="PackedScene" path="res://scenes/enemies/SkyWatch.tscn" id="skywatch"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/EchoShell.tscn" id="resonator"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/ListeningBell.tscn" id="listener"]
 [ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="1"]
 [ext_resource type="Script" path="res://scripts/systems/IceCave.gd" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/HUD.tscn" id="3"]
@@ -427,6 +429,9 @@ position = Vector2(1700, 758)
 position = Vector2(1350, 1058)
 patrol_range = 64.0
 
+[node name="CrystalShell" parent="." instance=ExtResource("resonator")]
+position = Vector2(1895, 939)
+
 [node name="ArmoredIceBear2" parent="." instance=ExtResource("12")]
 position = Vector2(2800, 1058)
 patrol_range = 76.0
@@ -435,10 +440,11 @@ patrol_range = 76.0
 position = Vector2(2988, 738)
 patrol_range = 40.0
 
-[node name="ArmoredIceBear3" parent="." instance=ExtResource("12")]
-position = Vector2(2790, 1563)
-patrol_range = 54.0
-detect_range = 184.0
+[node name="WellListener" parent="." instance=ExtResource("listener")]
+position = Vector2(3888, -2753)
+
+[node name="RiverShell" parent="." instance=ExtResource("resonator")]
+position = Vector2(2790, 1571)
 
 ; 中层出口段
 [node name="Snowman5" parent="." instance=ExtResource("4")]

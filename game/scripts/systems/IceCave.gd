@@ -15,6 +15,11 @@ const _BOSS3_DEFEAT_QUOTE := "锁链落进新凿的槽。槽边一深一浅，�
 const _BOSS3_IDENTITY_ENTRY_ID := "boss_identity_third_lock"
 const _DARK_AMBUSH_FLAG := "ice_cave_dark_ambush_complete"
 const _CHAIN_MEMORY_CACHE_FLAG := "hidden_cache_chain_memory"
+const _RESONATORS := {
+	"rescue_echo_back": "WellListener",
+	"black_square_maze": "CrystalShell",
+	"buried_river": "RiverShell",
+}
 const _DARKNESS_LAYER := 4
 const _HUD_LAYER_ABOVE_DARKNESS := 8
 const _DARKNESS_VIEW_HALF_SIZE := Vector2(160.0, 105.0)
@@ -33,6 +38,7 @@ const _DARK_AMBUSH_TRIGGER := "DarkAmbushTrigger"
 const _DARKNESS_SHADER_CODE := \
 	"shader_type canvas_item;\n" + \
 	"uniform vec2 center_uv = vec2(0.5, 0.5);\n" + \
+	"uniform vec4 chime = vec4(0.0);\n" + \
 	"uniform vec2 viewport_size = vec2(1280.0, 720.0);\n" + \
 	"uniform vec2 half_size = vec2(160.0, 105.0);\n" + \
 	"uniform float feather = 155.0;\n" + \
@@ -51,6 +57,12 @@ const _DARKNESS_SHADER_CODE := \
 	"	vec2 box_delta = abs(pixel - center) - active_half_size;\n" + \
 	"	float signed_distance = length(max(box_delta, vec2(0.0))) + min(max(box_delta.x, box_delta.y), 0.0);\n" + \
 	"	float darkness = smoothstep(0.0, feather, signed_distance);\n" + \
+	"	if (chime.w > 0.0) {\n" + \
+	"		vec2 shaft = chime.xy - center;\n" + \
+	"		float t = clamp(dot(pixel - center, shaft) / max(1.0, dot(shaft, shaft)), 0.0, 1.0);\n" + \
+	"		float d = length(pixel - center - shaft * t);\n" + \
+	"		darkness *= 1.0 - chime.w * (1.0 - smoothstep(chime.z * 0.42, chime.z, d));\n" + \
+	"	}\n" + \
 	"	float edge = 1.0 - smoothstep(0.0, feather * 0.65, abs(signed_distance));\n" + \
 	"	float grain = fract(sin(dot(pixel + vec2(time * 17.0, time * 29.0), vec2(12.9898, 78.233))) * 43758.5453);\n" + \
 	"	float grain_alpha = (grain - 0.5) * grain_strength * darkness;\n" + \
@@ -373,6 +385,15 @@ func _update_cave_darkness_overlay() -> void:
 	if in_court: center_uv = Vector2(0.5,0.5)
 	_darkness_material.set_shader_parameter("center_uv", center_uv)
 	_darkness_material.set_shader_parameter("viewport_size", viewport_size)
+	# Only this room's active resonance can extend the beam, never one above a shelf.
+	var chime := Vector4.ZERO
+	if _RESONATORS.has(GameManager.current_room_id):
+		var source = get_node_or_null(_RESONATORS[GameManager.current_room_id])
+		if source != null and source.light_strength() > 0.0:
+			var view := get_canvas_transform()
+			var center: Vector2 = view * source.light_origin()
+			chime = Vector4(center.x, center.y, 139.0 * view.x.length(), source.light_strength())
+	_darkness_material.set_shader_parameter("chime", chime)
 	var profile := _get_darkness_profile()
 	var half_size: Vector2 = profile["half_size"]
 	if in_court: half_size = viewport_size * Vector2(0.46,0.40)
@@ -402,7 +423,7 @@ func _get_darkness_profile() -> Dictionary:
 		"spillway_turn", "drumhouse": return {"half_size":Vector2(315,185),"feather":180.0,"alpha":0.88}
 		"inspection_walk", "buried_river": return {"half_size":Vector2(295,193),"feather":165.0,"alpha":0.90}
 		"rescue_echo_hall": return {"half_size":Vector2(232,148),"feather":145.0,"alpha":0.91}
-		"rescue_echo_loft": return {"half_size":Vector2(310,184),"feather":168.0,"alpha":0.83}
+		"rescue_echo_loft", "rescue_echo_back_ledge": return {"half_size":Vector2(310,184),"feather":168.0,"alpha":0.83}
 		"blue_lantern_entrance":
 			return {"half_size": Vector2(270, 170), "feather": 170.0, "alpha": 0.88}
 		"black_square_maze":

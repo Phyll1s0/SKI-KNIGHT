@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/SwitchbackScout.gd" id="script"]
+[ext_resource type="Texture2D" path="res://assets/generated/animation/switchback_scout.webp" id="sheet"]
+
+[sub_resource type="RectangleShape2D" id="body"]
+size = Vector2(32, 48)
+
+[node name="SwitchbackScout" type="CharacterBody2D" groups=["enemy"]]
+collision_layer = 4
+collision_mask = 1
+floor_max_angle = 0.96
+floor_snap_length = 14.0
+script = ExtResource("script")
+max_hp = 78
+attack_damage = 24
+exp_reward = 36
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture = ExtResource("sheet")
+texture_filter = 2
+hframes = 3
+vframes = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("body")

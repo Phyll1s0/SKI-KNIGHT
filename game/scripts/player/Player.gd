@@ -1,6 +1,7 @@
 extends CharacterBody2D
 
 signal attack_performed(world_position: Vector2, snowflow_ratio: float)
+signal landed(descent: float)
 
 # ── Stats ──────────────────────────────────────────────────
 @export var max_hp: int = 100
@@ -519,6 +520,7 @@ func _update_fall_damage_state(was_on_floor: bool, on_floor_now: bool) -> void:
 				_landing_load = lerpf(0.18, 1.0, smoothstep(12, 235, descent))
 				_spawn_snow_spray(_landing_load, true)
 				SoundManager.play_landing_snow(_landing_load)
+				landed.emit(descent)
 			_apply_fall_damage_if_needed(descent)
 		_last_grounded_y = global_position.y
 		_airborne_peak_y = global_position.y
@@ -683,7 +685,7 @@ func _on_patrol_contact(body: Node2D) -> void:
 		return
 	if "_narrative_intro_active" in body or body.get("_is_dead") or body.is_queued_for_deletion():
 		return
-	if body.is_in_group("air_patrol") and body.state != body.Beat.WATCH:
+	if body.has_method("allows_patrol_contact") and not body.allows_patrol_contact():
 		return
 	if not CONTACT_RULES.can_chase(body,self,INF) or not CONTACT_RULES.share_lane(self, body):
 		return

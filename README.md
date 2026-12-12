@@ -10,7 +10,7 @@ A 2D skiing action-exploration adventure, built in Godot 4.
   <img src="https://img.shields.io/badge/Godot-4.6%2B-478CBF?logo=godotengine&logoColor=white" alt="Godot 4.6 or newer">
   <img src="https://img.shields.io/badge/Language-GDScript-5B9B56" alt="Written in GDScript">
   <img src="https://img.shields.io/badge/Campaign-5%20Acts%20%2B%20Epilogue-3A7CA5" alt="Five playable acts and village epilogue">
-  <img src="https://img.shields.io/badge/QA-35%20Headless%20Audits-D7A23B" alt="35 automated Godot campaign audits">
+  <img src="https://img.shields.io/badge/QA-36%20Headless%20Audits-D7A23B" alt="36 automated Godot campaign audits">
 </p>
 
 <p>
@@ -43,6 +43,7 @@ Under the glacier, a freight bucket still runs between two abandoned loading doc
 - **Carry speed into a stop.** Snowflow boosts melee strikes at 60% and 85% of top speed. Brake on the ground at either tier and a short gold line appears under the gauge. Swing within **0.78 seconds** to spend that speed on one attack, even at a standstill. Try it at the training bell.
 - **Unlock four alpine techniques.** Progress through the locks and side routes to earn **Parallel Skiing** (higher speed, instant snow braking, steeper slopes), **Ice Blade** (ranged frost slash, upgraded to dual diagonal blades with Lv.2 Goggles), **Back Flip** (double jump for high archives and observatories), and **Carving** (all-surface braking and a momentum-preserving carving dash).
 - **Read the fight and recover cleanly.** Regular sentries, ice turrets, ice cats, armored bears, three underground mine machines, and four multi-phase lockkeepers telegraph every move through windup, active, and recovery beats. In the four keeper chambers, a narrow health bar turns amber in phase two. The knight's 14-frame swing keeps the blade trail and hitbox on the same clock. Impacts split into **Graze**, **Light**, and **Heavy**: pellets graze without breaking your swing, heavy blows knock you back while still letting you brake during stagger, and a pulsing frost tint gives you room to recover before another hit can connect.
+- **Watch the high passes.** Switchback Scouts cut back after braking. Gale Falcons fold their wings before a close pass you can interrupt in midair. In the caves, Echo Shells send a second pulse along the snow, and a Listening Bell hunts by sound. On the summit, Crown Oracles mark the slope twice.
 - **Refit gear and shape your Snow Oaths.** Find eight hidden parts to upgrade **Skis**, **Helmet**, **Goggles**, and **Suit**. At camp, choose from **9 Snow Oaths** (`雪誓徽记`) in three rows: **Control**, **Melee**, and **Exploration**. The clasp shows which of your 3–6 slots each emblem uses. Press `I` on the trail to inspect your setup.
 - **Rest and regroup.** Opening a camp restores health, refreshes Oaths, and saves to the active slot. Keeper victories save before the story resumes. The three locks raise the level cap from 3 to 5, 7, and finally 10. Excess experience carries over.
 - **Read the slope.** Keep pushing uphill to find your stride. A patrol collision costs health once per crossing; the Helmet absorbs 30% of contact damage. In the East Cirque, a pilot's tag hints at a way to reach a weather station above the marked trails.
@@ -222,12 +223,12 @@ game/
 From the repository root, run the clean-room QA runner (copies only Git-tracked files into a temporary directory, performs a fresh Godot asset import, and runs every audit against a disposable save profile):
 
 ```bash
-python3 game/tools/verify_campaign.py                   # Full 35-audit suite
+python3 game/tools/verify_campaign.py                   # Full 36-audit suite
 python3 game/tools/verify_campaign.py --suite flow      # Saves, gates, stations and both fresh-slot runs
 python3 game/tools/verify_campaign.py --suite animation # Movement, impacts, enemies, and audio
 ```
 
-The flow suite checks the camp loadout, journal, surveyed exits and two complete, input-only trips from a new slot to the village. One uses simulated gamepad events on the high descent. The keyboard run takes the valley route and tests a loss and rematch in each keeper chamber.
+The flow suite checks the camp loadout, journal, surveyed exits and two complete, input-only trips from a new slot to the village. One uses simulated gamepad events on the high descent. The keyboard run takes the valley route and tests a loss and rematch in each keeper chamber. The animation suite also checks airborne counters, late patrols on both levels of the trail, and the paired tuning forks in the echo gallery.
 
 Stage any newly added runtime assets before running `verify_campaign.py`, since the runner intentionally excludes untracked files so missing assets can never be masked by a local cache.
 
@@ -239,7 +240,7 @@ node game/tools/preview_web.cjs /tmp/ski-preview TestMap GlacierMaze
 
 ### Asset & Telemetry Notes
 
-- `game/tools/build_audio_assets.py` synthesizes **13 procedural WAV assets**: environment and interaction loops/SFX (`ski_friction_loop`, `brake_snow`, `landing_snow`, `mountain_wind_loop`, `ice_crack`, `narrative_chime`, `cave_ambience_loop`) plus a dedicated combat foley palette (`enemy_swish`, `enemy_rush`, `enemy_heavy`, `enemy_frost`, `player_hurt`, `boss_telegraph`).
+- `game/tools/build_audio_assets.py` synthesizes **14 procedural WAV assets**: environment and interaction loops/SFX (`ski_friction_loop`, `brake_snow`, `landing_snow`, `mountain_wind_loop`, `ice_crack`, `narrative_chime`, `cave_ambience_loop`) plus a dedicated combat foley palette (`enemy_swish`, `enemy_rush`, `enemy_heavy`, `enemy_frost`, `listening_bell`, `player_hurt`, `boss_telegraph`).
 - `game/tools/pack_alpine_cast.py` and `game/tools/build_generated_atlases.py` register character timelines, boot-pivot alignments, terrain surfaces, foreground props, and VFX atlases.
 - Local playtest telemetry (`PlaytestTelemetry`) can export 30-minute run reports (deaths, room stalls, purchases, levels, and boss splits) as JSON/CSV under `user://playtests`.
 - Runtime assets and Godot `.import` sidecars are tracked with the project; `.godot/` caches, exported builds, and private design notes are ignored via `.gitignore`.

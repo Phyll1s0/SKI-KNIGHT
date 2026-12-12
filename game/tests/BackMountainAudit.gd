@@ -26,6 +26,8 @@ func _visit(chapter: String) -> void:
 	var p = map._player
 	var mini = map.get_node("HUD/Minimap")
 	var goal = rear.get_node("Keepsake")
+	_expect(goal.visual_root.part >= goal.Hardware.Part.POSTMARK and goal.visual_root.visible,
+		chapter + ": rear collectible is a distinct physical object")
 	var wall_position: Vector2 = rear.distant_wall.position
 	_expect(rear.distant_wall.get_rect().size.x * rear.distant_wall.scale.x >= rear.bed[-1].x, chapter+": wall spans the entire passage")
 	await _frames(12)

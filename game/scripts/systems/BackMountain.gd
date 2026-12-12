@@ -22,7 +22,7 @@ const ROUTES := {
 	"echo":{"names":["层岩鸣井","第二听音台"],"mark":"上下错开的双层听音架","tint":Color("#778cac"),
 		"bed":[Vector2(0,592),Vector2(395,627),Vector2(750,670),Vector2(1130,702),Vector2(1430,686),Vector2(1820,598),Vector2(2040,603)],
 		"decks":[[Vector2(290,523),Vector2(520,511),Vector2(760,515)],[Vector2(635,420),Vector2(900,405),Vector2(1250,392)]],
-		"prize":Vector2(1130,396),"item":"一对听音叉","desc":"两支音叉高低只差一点。矿工不用看见对面，也能听出是谁在回信。"},
+		"prize":Vector2(1130,396),"item":"一对听音叉","desc":"两音相抵，落雪无声。井底的铜铃仍听得见破风。"},
 	"crown":{"names":["山背观星隙","缺月栈"],"mark":"断栈上仍朝村庄开的窄窗","tint":Color("#a19b96"),
 		"bed":[Vector2(0,564),Vector2(400,587),Vector2(782,640),Vector2(1090,673),Vector2(1470,604),Vector2(1850,543)],
 		"decks":[[Vector2(345,515),Vector2(600,488),Vector2(865,450)],[Vector2(966,448),Vector2(1200,438),Vector2(1370,456)]],
@@ -91,6 +91,7 @@ func build(path: Node2D, map: Node2D, rooms: Array[Dictionary], hall: String, lo
 		lift.pass_from_below = true
 		lift.wait_time = 2.0
 		add_child(lift)
+	_mount_fixture()
 	var prize = CACHE.instantiate()
 	prize.name = "Keepsake"
 	prize.position = route.prize+Vector2.UP*21
@@ -165,38 +166,21 @@ func _paint_cutaway(c: Node2D, shell: PackedVector2Array) -> void:
 			var h := _height(p.x)
 			var size := Vector2(clampf((h-p.y)*0.28,18,82),h-p.y+4)
 			c.draw_texture_rect_region(SUPPORT.PIERS,Rect2(Vector2(p.x-size.x/2,p.y),size),SUPPORT.TIMBER_PIER,Color("#abb8c0"))
-	var at: Vector2 = route.prize+Vector2.UP*42
-	match station:
-		"mail":
-			for i in 4:
-				var chimney := at+Vector2(-115+i*46,-16-i%2*20)
-				c.draw_rect(Rect2(chimney,Vector2(30,71)),Color("#7a5547"))
-				c.draw_rect(Rect2(chimney+Vector2(5,10),Vector2(20,28)),Color("#d59b66"))
-				c.draw_rect(Rect2(chimney+Vector2(-3,-4),Vector2(36,6)),Color("#a58a71"))
-				for j in 4: c.draw_line(chimney+Vector2(0,42+j*7),chimney+Vector2(29,42+j*7),Color("#634c45"),1.3,true)
-		"thaw","sail":
-			var ledge := PackedVector2Array(route.decks[0])
-			var x := at.x-100
-			for i in range(1,ledge.size()):
-				if x >= ledge[i-1].x and x <= ledge[i].x:
-					var y := remap(x,ledge[i-1].x,ledge[i].x,ledge[i-1].y,ledge[i].y)
-					WORKS.fixture(c,station,Vector2(x,y+3))
-					break
-		"echo":
-			for i in 5:
-				var top := at+Vector2(-74+i*31,-122)
-				c.draw_line(top,top+Vector2.DOWN*36,Color("#b49c83"),2,true)
-				c.draw_line(top+Vector2.DOWN*36,top+Vector2.DOWN*(65+i*11),Color("#b0c9cb"),6,true)
-		"crown":
-			c.draw_circle(at+Vector2.UP*30,55,Color("#162b37"),true,-1,true)
-			c.draw_arc(at+Vector2.UP*30,55,0,TAU,44,Color("#d6b68c"),4,true)
-			var hub := at+Vector2.UP*30
-			c.draw_line(hub+Vector2(-33,49),hub+Vector2(-44,76),Color("#907b64"),5,true)
-			c.draw_line(hub+Vector2(34,49),hub+Vector2(45,76),Color("#907b64"),5,true)
-			for i in 36:
-				var ray := Vector2.from_angle(i*TAU/36.0)
-				c.draw_line(hub+ray*48,hub+ray*52,Color("#ba9d7c"),1.2,true)
-			c.draw_line(hub-Vector2(22,33),hub+Vector2(22,33),Color("#d0a879"),2,true)
-			for i in 8:
-				var star := at+Vector2.UP*30+Vector2.from_angle(i*2.4)*(12+i*4)
-				c.draw_circle(star,2,Color("#e1e7d8"))
+
+func _mount_fixture() -> void:
+	# Leave a clear approach to the collectible; mount the fixture on the same deck.
+	var offsets := {"thaw": -209.0, "sail": 207.0, "echo": -187.0}
+	if not offsets.has(station): return
+	var ledge := PackedVector2Array(route.decks[-1] if station == "echo" else route.decks[0])
+	var x: float = route.prize.x + offsets[station]
+	for i in range(1, ledge.size()):
+		var a := ledge[i-1]
+		var b := ledge[i]
+		if x < a.x or x > b.x: continue
+		var equipment := WORKS.new()
+		equipment.station = station
+		equipment.z_index = -2
+		equipment.position = Vector2(x, remap(x, a.x, b.x, a.y, b.y) + 3.0)
+		equipment.rotation = (b-a).angle()
+		add_child(equipment)
+		return

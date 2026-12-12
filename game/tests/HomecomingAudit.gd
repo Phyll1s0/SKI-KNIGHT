@@ -62,6 +62,14 @@ func _run() -> void:
 
 	if not await _cross_pass("IceCave"): return
 	await _rest(250)
+	# Brake at the foot of the ramp, then clear the resonator and take the lower walk.
+	await _stop_at(1670)
+	_hold([KEY_D])
+	for i in 600:
+		if rider.position.x >= 1780: break
+		await _frames(1)
+	_hold([KEY_D, KEY_SPACE])
+	await _frames(24)
 	await _stop_at(3286)
 	_expect(GameManager.player_hp == GameManager.player_max_hp, "the missed jump lands on the inspection walk")
 	await _tap(KEY_F)
@@ -79,9 +87,28 @@ func _run() -> void:
 
 	if not await _cross_pass("SnowyPeak"): return
 	await _rest(300)
+	# Pad: read the interception. Keyboard: hold the same line through it.
+	if pad: await _bait_wing()
 	await _rest(2500)
 	if not await _court(3230, "crown_sanctum", "SnowKingBoss", "final_boss_defeated", 628, 920): return
 	await _descend()
+
+func _bait_wing() -> void:
+	var wing = rider.get_parent().get_node("StairFalcon")
+	_hold([KEY_D])
+	for i in 660:
+		if wing.state == wing.Beat.FOLD: break
+		await _frames(1)
+	_expect(wing.state == wing.Beat.FOLD, "summit harrier intercepts a grounded run")
+	var before_cut := GameManager.player_hp
+	var fixed_end: Vector2 = wing.finish
+	await _frames(10)
+	_hold([KEY_S])
+	for i in 65:
+		if wing.state == wing.Beat.LOW: break
+		await _frames(1)
+	_expect(wing.state == wing.Beat.LOW and wing.finish == fixed_end \
+		and GameManager.player_hp == before_cut, "braking after the fold avoids the cut")
 
 func _court(x: int, room: String, actor: String, flag: String, intro: int, outro: int) -> bool:
 	await _stop_at(x)

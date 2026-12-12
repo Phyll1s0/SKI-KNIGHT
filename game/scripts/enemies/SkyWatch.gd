@@ -35,6 +35,9 @@ func _ready() -> void:
 	RULES.register_spawn(self)
 	_pose()
 
+func allows_patrol_contact() -> bool:
+	return state == Beat.WATCH
+
 func _enter(next: Beat) -> void:
 	start = global_position
 	state = next

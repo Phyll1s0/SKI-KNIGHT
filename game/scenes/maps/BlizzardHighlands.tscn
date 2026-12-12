@@ -1,6 +1,8 @@
 [gd_scene format=3 uid="uid://blizzard_scene"]
 
 [ext_resource type="PackedScene" path="res://scenes/enemies/SkyWatch.tscn" id="skywatch"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/GaleFalcon.tscn" id="harrier"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/SwitchbackScout.tscn" id="scout"]
 [ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="1"]
 [ext_resource type="Script" path="res://scripts/systems/BlizzardHighlands.gd" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/HUD.tscn" id="3"]
@@ -112,6 +114,9 @@ camera_limit_right = 8100
 camera_limit_bottom = 1200
 encounter_chapter = 3
 area_title = "暴风雪高地"
+
+[node name="CrestFalcon" parent="." instance=ExtResource("harrier")]
+position = Vector2(1540, 139)
 
 [node name="VaneMoth" parent="." instance=ExtResource("skywatch")]
 position = Vector2(6040, 270)
@@ -441,20 +446,9 @@ position = Vector2(1400, 559)
 fire_interval = 2.65
 detect_range = 200.0
 
-; Keep the vane, updraft and first landing open. The spur below holds the ambush.
-
-[node name="IceCat2" parent="." instance=ExtResource("15")]
-position = Vector2(2460, 1022)
-patrol_range = 53.0
-detect_range = 195.0
-pounce_range_max = 170.0
-pounce_windup = 0.51
-pounce_recovery = 0.64
-
-[node name="Turret3" parent="." instance=ExtResource("5")]
-position = Vector2(2260, 1018)
-detect_range = 190.0
-fire_interval = 2.8
+; Each level of the trench gives the skater room to turn.
+[node name="GullyScout" parent="." instance=ExtResource("scout")]
+position = Vector2(2430, 1016)
 
 ; Leave a clean run-up for the east bank.
 
@@ -470,15 +464,8 @@ patrol_range = 58.0
 position = Vector2(3512, 449)
 detect_range = 216.0
 
-[node name="SnowmanHigh1" parent="." instance=ExtResource("4")]
-position = Vector2(2380, 544)
-allow_slide_step = false
-patrol_range = 22.0
-
-[node name="SnowmanHigh2" parent="." instance=ExtResource("4")]
-position = Vector2(2760, 544)
-patrol_range = 31.0
-allow_slide_step = false
+[node name="ShelfScout" parent="." instance=ExtResource("scout")]
+position = Vector2(2575, 574)
 
 [node name="IceCat3" parent="." instance=ExtResource("15")]
 position = Vector2(2650, 263)
