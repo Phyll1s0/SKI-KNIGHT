@@ -52,7 +52,7 @@ func _run() -> void:
 			break
 	Input.action_release("jump")
 	_expect(took_wind,"one ordinary jump catches the wind from the basin: "+str(p.position))
-	await _ski(p,7190)
+	await _ski(p,6700)
 	_expect(GameManager.current_room_id=="cirque_balloon" and p.position.y<388,"updraft lands on the balloon ridge: "+str(p.position))
 	_press_interact()
 	await _frames(8)

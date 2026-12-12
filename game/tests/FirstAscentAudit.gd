@@ -1,0 +1,192 @@
+extends "res://tests/SkiTraversalAudit.gd"
+
+# Start at the real menu. After that, only keyboard events may move the skier,
+# select a save, use a device or fight. No fixture spawns or progress grants.
+var rider: CharacterBody2D
+var held := []
+
+func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
+	_run.call_deferred()
+
+func _run() -> void:
+	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-") or SaveSystem.has_save():
+		push_error("First ascent requires an empty disposable profile")
+		get_tree().quit(2)
+		return
+	var menu := preload("res://scenes/ui/MainMenu.tscn").instantiate()
+	get_tree().root.add_child(menu)
+	get_tree().current_scene = menu
+	await _frames(59)
+	await _tap(KEY_ENTER)
+	if not await _arrive("IntroCabin"): return
+	for destination in ["TestMap", "GlacierMaze"]:
+		_hold([KEY_D])
+		for i in 4500:
+			await _frames(1)
+			if SceneManager.is_transitioning() or not is_instance_valid(rider): break
+		_hold([])
+		if not await _arrive(destination): return
+
+	await _rest(250)
+	await _stop_at(320)
+	_hold([KEY_D, KEY_SPACE])
+	await _frames(24)
+	_hold([])
+	await _stop_at(620)
+	await _stop_at(1455)
+	var before := GameManager.player_hp
+	await _tap(KEY_F)
+	await _frames(95)
+	_expect(GameManager.has_story_flag("glacier_weighbridge_lowered"), "catch pan opens the crossing")
+	_expect(GameManager.player_hp == before, "the winch is outside patrol reach")
+	await _stop_at(1806)
+	await _stop_at(1970)
+	await _rest(2820)
+	await _stop_at(3250)
+	await _frames(279)
+	_expect(rider.position.y < 158, "the walk-on lift takes a skier arriving from the shop")
+	await _stop_at(3315)
+	await _tap(KEY_F)
+	await _frames(540)
+	if GameManager.current_room_id != "star_vault" or GameManager.player_level != 1:
+		_fail("expected an unlevelled first duel")
+		return
+	await _duel()
+	if not GameManager.has_story_flag("boss1_defeated"):
+		_fail("first ascent failed in the vault")
+		return
+	await _frames(400)
+	var saved = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
+	_expect(saved is Dictionary and saved.story_flags.get("boss1_defeated", false), "victory autosaved")
+	await _stop_at(2580)
+	await _tap(KEY_F)
+	await _frames(75)
+	await _balloon()
+	_hold([])
+	await _frames(112)
+	for fault in failures: push_error(fault)
+	if failures.is_empty(): print("FIRST_ASCENT_AUDIT_OK")
+	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _duel() -> void:
+	var boss = get_tree().current_scene.get_node("IceLynxBoss")
+	var previous := -1
+	var jump_at := -1
+	var retreat := false
+	var low := GameManager.player_hp
+	for frame in 3600:
+		if not is_instance_valid(boss) or boss.hp <= 0 or not is_instance_valid(rider) or rider._is_dead: break
+		low = mini(low, GameManager.player_hp)
+		if previous != boss.state:
+			previous = boss.state
+			if previous == boss.State.BOUND: retreat = true
+			# React to the raised paw or low rush after a quarter second.
+			if previous == boss.State.MELEE_WINDUP or (previous == boss.State.POUNCE_WINDUP and boss._rush):
+				jump_at = frame + 16
+		var gap: float = boss.position.x - rider.position.x
+		var move := []
+		if absf(gap) > 84 or gap * rider._facing < 0:
+			move.append(KEY_D if gap > 0 else KEY_A)
+		else:
+			move.append(KEY_S)
+		if frame == jump_at: move.append(KEY_SPACE)
+		if frame % 17 == 0 and rider.is_on_floor(): move.append(KEY_J)
+		_hold(move)
+		await _frames(1)
+	_hold([])
+	print("FIRST ASCENT duel low HP: ", low)
+	_expect(retreat, "the guardian regains space against a close attacker")
+
+func _balloon() -> void:
+	# Skip the beacon and follow the harder path back up from the valley.
+	await _stop_at(6700)
+	await _tap(KEY_F)
+	_expect(GameManager.has_story_flag("cirque_pilot_log"), "tag can be read before the basket")
+	await _stop_at(7020)
+	await _tap(KEY_F)
+	await _frames(40)
+	_expect(not GameManager.has_story_flag("cirque_burner_lit"), "no ignition without a spark")
+	await _stop_at(7910)
+	await _stop_at(5195)
+	await _tap(KEY_F)
+	_expect(GameManager.has_story_flag("cirque_matches"), "red tent yields matches")
+	await _stop_at(6440)
+	await _tap(KEY_SPACE)
+	for frame in 150:
+		if rider.position.y < 350: break
+		await _frames(1)
+	await _stop_at(7020)
+	await _tap(KEY_F)
+	await _frames(40)
+	await _tap(KEY_F)
+	await _frames(493)
+	if GameManager.current_room_id != "cirque_cloud":
+		failures.append("did not reach the cloud station")
+		return
+	await _stop_at(11050)
+	await _tap(KEY_F)
+	await _stop_at(10040)
+	await _tap(KEY_F)
+	await _frames(483)
+	_expect(GameManager.has_story_flag("cirque_cloud_spurs") and GameManager.current_room_id == "cirque_balloon", "wax returns with the rider")
+
+func _rest(x: int) -> void:
+	await _stop_at(x)
+	await _tap(KEY_F)
+	await _frames(30)
+	await _tap(KEY_ESCAPE)
+	_expect(GameManager.player_hp == GameManager.player_max_hp and SaveSystem.has_save(), "camp restores and saves at %d" % x)
+
+func _arrive(id: String) -> bool:
+	for frame in 1200:
+		var world := get_tree().current_scene
+		if is_instance_valid(world) and world.name == id and not SceneManager.is_world_input_blocked() and not get_tree().paused:
+			rider = world.get_node("Player")
+			print("FIRST ASCENT ", id, " HP: ", GameManager.player_hp)
+			return true
+		await _frames(1)
+	_fail("missing scene " + id)
+	return false
+
+func _stop_at(x: int) -> void:
+	for frame in 1150:
+		var dx := x - rider.position.x
+		var vx := rider.velocity.x
+		if absf(dx) < 12 and absf(vx) < 45 and rider.is_on_floor(): break
+		if rider.is_on_floor() and dx * vx > 0 and vx * vx / 1600 > absf(dx) - 8:
+			_hold([KEY_S])
+		else:
+			_hold([KEY_D if dx > 0 else KEY_A])
+		await _frames(1)
+	_hold([KEY_S])
+	await _frames(15)
+	_expect(absf(rider.position.x - x) < 35, "approach %d on skis: %s" % [x, rider.position])
+
+func _tap(key: Key) -> void:
+	_hold([key])
+	await _frames(2)
+	_hold([])
+	await _frames(5)
+
+func _hold(next: Array) -> void:
+	if GameManager.developer_mode_enabled:
+		_fail("developer mode enabled")
+		return
+	for key in held:
+		if key not in next: _key(key, false)
+	for key in next:
+		if key not in held: _key(key, true)
+	Input.flush_buffered_events()
+	held = next
+
+func _key(key: Key, down: bool) -> void:
+	var input := InputEventKey.new()
+	input.keycode = key
+	input.physical_keycode = key
+	input.pressed = down
+	Input.parse_input_event(input)
+
+func _fail(reason: String) -> void:
+	push_error(reason)
+	get_tree().quit(1)

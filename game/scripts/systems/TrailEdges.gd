@@ -10,7 +10,7 @@ const PULLEY := Rect2(223, 628, 375, 332)
 const POST := Rect2(1006, 562, 353, 424)
 const REGIONS := [SLATE, ICE, SLATE, SUNSET, CAVE]
 # Never dress invisible walls, shutters or the underside of a room as snow.
-const SHELVES := ["HighStep*", "HighExitStep*", "UpperCorridor*", "RightClimbLanding",
+const SHELVES := ["HighStep*", "HighExitStep*", "UpperCorridor*",
 	"SortingHatchEast", "MidPlat*", "MidBridge*", "DeepPlat*", "UpperExit*",
 	"HighRidge*", "HighCorridor", "HighExitPlatform", "HiddenRoomFloor", "ShelfA", "ShelfB"]
 

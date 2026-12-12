@@ -463,8 +463,14 @@ func _test_ice_lynx_boss(player: MockPlayer) -> void:
 	boss._recovery_duration = 0.55
 	boss._change_state(states.RECOVER)
 	var hp_before: int = boss.hp
-	boss.take_damage(1)
-	_expect(boss.hp == hp_before - 1 and boss.state == states.RECOVER, "ice lynx recovery remains punishable")
+	_expect(boss.counter_open,"the first hit after the swipe is a counter")
+	boss.take_damage(8)
+	boss.take_damage(8)
+	_expect(boss.hp == hp_before - 18 and not boss.counter_open and boss.state == states.RECOVER, "only one counter bonus per recovery")
+	for tell in [states.MELEE_WINDUP,states.POUNCE_WINDUP]:
+		boss._change_state(tell)
+		boss.take_damage(1)
+		_expect(boss.state==tell and not boss.counter_open, "ordinary hits cannot cancel a tell")
 	boss._enter_phase2()
 	_expect(boss.state == states.RECOVER and boss._combat_grace_timer >= 1.0, "ice lynx phase change grants one safe second")
 	_expect(not boss.has_method("_check_contact_damage"), "ice lynx has no contact damage method")

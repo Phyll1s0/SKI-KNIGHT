@@ -23,10 +23,11 @@ gold_reward = 38
 contributes_to_trail = false
 
 [node name="PilotLog" parent="." instance=ExtResource("cache")]
-position = Vector2(7190,373)
+position = Vector2(6700,346)
+interaction_radius = 146.0
 cache_id = "cirque_pilot_log"
 cache_title = "探空气球的尾签"
-cache_description = "云上测风所停报第七天。引火绒湿了，最后一盒火柴留在谷底的红帐篷。"
+cache_description = "测风所失联第七天。封蜡火柴留在谷底的红帐篷。"
 prompt_action_text = "翻看尾签"
 gold_reward = 50
 contributes_to_trail = false
@@ -35,7 +36,7 @@ contributes_to_trail = false
 position = Vector2(5200,976)
 cache_id = "cirque_matches"
 cache_title = "封蜡火柴"
-cache_description = "锡盒上压着一枚赭红气球。背面刻着：顺鸣风井的风上山。"
+cache_description = "盒盖刻着气球。红白风袋扬起的地方，风往山顶吹。"
 prompt_action_text = "捡起火柴盒"
 gold_reward = 0
 contributes_to_trail = false

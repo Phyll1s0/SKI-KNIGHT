@@ -47,8 +47,7 @@ size = Vector2(480, 20)
 [sub_resource type="RectangleShape2D" id="Sh_corridor_east"]
 size = Vector2(282, 20)
 
-[sub_resource type="RectangleShape2D" id="Sh_right_landing"]
-size = Vector2(96,20)
+
 
 [sub_resource type="RectangleShape2D" id="Sh_secret"]
 size = Vector2(500, 20)
@@ -177,10 +176,10 @@ color = Color(0.48,0.72,0.79,1)
 [node name="GlacierMoraine" type="StaticBody2D" parent="."]
 
 [node name="Col" type="CollisionPolygon2D" parent="GlacierMoraine"]
-polygon = PackedVector2Array(0, 880, 650, 880, 720, 854, 800, 837, 840, 834, 940, 839, 1150, 880, 1330, 880, 1430, 838, 1580, 800, 1660, 794, 1820, 812, 2020, 880, 2180, 880, 2290, 825, 2425, 785, 2510, 776, 2690, 798, 2900, 860, 3075, 860, 3120, 840, 3380, 710, 3400, 710, 3400, 1460, 0, 1460)
+polygon = PackedVector2Array(0, 880, 650, 880, 720, 854, 800, 837, 840, 834, 940, 839, 1150, 880, 1330, 880, 1430, 838, 1580, 800, 1660, 794, 1820, 812, 2020, 880, 2180, 880, 2290, 825, 2425, 785, 2510, 776, 2690, 798, 2900, 860, 3030, 860, 3070, 848, 3150, 799, 3192, 778, 3288, 778, 3320, 755, 3380, 710, 3400, 710, 3400, 1460, 0, 1460)
 
 [node name="Visual" type="Polygon2D" parent="GlacierMoraine"]
-polygon = PackedVector2Array(0, 880, 650, 880, 720, 854, 800, 837, 840, 834, 940, 839, 1150, 880, 1330, 880, 1430, 838, 1580, 800, 1660, 794, 1820, 812, 2020, 880, 2180, 880, 2290, 825, 2425, 785, 2510, 776, 2690, 798, 2900, 860, 3075, 860, 3120, 840, 3380, 710, 3400, 710, 3400, 1460, 0, 1460)
+polygon = PackedVector2Array(0, 880, 650, 880, 720, 854, 800, 837, 840, 834, 940, 839, 1150, 880, 1330, 880, 1430, 838, 1580, 800, 1660, 794, 1820, 812, 2020, 880, 2180, 880, 2290, 825, 2425, 785, 2510, 776, 2690, 798, 2900, 860, 3030, 860, 3070, 848, 3150, 799, 3192, 778, 3288, 778, 3320, 755, 3380, 710, 3400, 710, 3400, 1460, 0, 1460)
 color = Color(0.39, 0.60, 0.73, 1.0)
 
 ; ─ 低伤害冰刺陷阱：清晰可见、可跳过，不施加强击退 ────────────────
@@ -201,22 +200,13 @@ scale = Vector2(0.92, 1)
 damage = 8
 
 ; ─ 斜坡 ─────────────────────────────────────────────────────────────
-[node name="RightClimbLanding" type="StaticBody2D" parent="."]
-position = Vector2(3294, 733)
-physics_material_override = SubResource("PhysMat_upper")
-[node name="Col" type="CollisionShape2D" parent="RightClimbLanding"]
-shape = SubResource("Sh_right_landing")
-one_way_collision = true
-
-[node name="Visual" type="Polygon2D" parent="RightClimbLanding"]
-polygon = PackedVector2Array(-48,-10,48,-10,48,10,-48,10)
-color = Color(0.47, 0.62, 0.84, 1.0)
+; The moraine and the east sled trough meet the lift deck at y=778.
 
 [node name="RightCableCar" parent="." instance=ExtResource("13")]
-position = Vector2(3250, 733)
+position = Vector2(3250, 788)
 await_rider = true
 scale = Vector2(0.77, 1)
-travel_offset = Vector2(0, -553)
+travel_offset = Vector2(0, -608)
 speed = 147.0
 wait_time = 2.2
 pass_from_below = true
@@ -557,11 +547,12 @@ position = Vector2(2350, 705)
 
 ; ── 冰区B段守卫编组 (x=1900~2500) ──
 [node name="Snowman4" parent="." instance=ExtResource("4")]
-position = Vector2(1520, 700)
-patrol_range = 60.0
+position = Vector2(1870, 785)
+patrol_range = 48.0
+detect_range = 160.0
 allow_slide_step = false
 slash_windup = 0.36
-; 先在缓坡交手，留出冰刺前的起跳区。
+; 守住秤盘出口，留出扳动制动梁的空间。
 
 [node name="Snowman5" parent="." instance=ExtResource("4")]
 position = Vector2(2530, 752)

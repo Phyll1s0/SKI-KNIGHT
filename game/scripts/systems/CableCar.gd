@@ -12,6 +12,7 @@ extends AnimatableBody2D
 @export var await_rider := false
 @export var upper_station_offset := 0.0
 var _boarded := 0.0
+var _lantern: Sprite2D
 
 var _start: Vector2
 var _end: Vector2
@@ -43,8 +44,9 @@ func _physics_process(delta: float) -> void:
 	if await_rider and _dir>0 and global_position.is_equal_approx(_start):
 		var rider := get_parent().get_node("Player") as CharacterBody2D
 		var at := rider.global_position-global_position
-		var aboard := rider.is_on_floor() and absf(at.x)<94.0*scale.x and absf(at.y+34)<7
+		var aboard := rider.is_on_floor() and absf(at.x)<94.0*scale.x and absf(at.y+34)<7 and absf(rider.velocity.x)<85
 		_boarded = _boarded+delta if aboard else 0.0
+		_lantern.self_modulate = Color("#acbdca").lerp(Color(1.6,1.3,0.84),clampf(_boarded/0.32,0,1))
 		if _boarded<0.32: return
 	var target: Vector2 = _end if _dir > 0.0 else _start
 	var to_target: Vector2 = target - global_position
@@ -102,6 +104,13 @@ func _build_rig() -> void:
 
 	var wheel := Art.piece(hanger, Art.PULLEY, Vector2(37, 33))
 	wheel.position = head + Vector2.DOWN * 5
+	if await_rider:
+		var lamp := preload("res://scripts/systems/TrailHardware.gd").new()
+		lamp.part = lamp.Part.PENDANT
+		hanger.add_child(lamp)
+		lamp.scale *= 0.70
+		lamp.position = head + Vector2(-reach.x*0.66,73)
+		_lantern = lamp
 
 # Wait for static terrain and one-way decks to enter the physics space.
 func _seat_stations() -> void:

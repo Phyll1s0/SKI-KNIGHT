@@ -4,6 +4,7 @@ const ART := preload("res://scripts/systems/AlpineStructures.gd")
 const TRAVEL := 7.6
 const FIRE := "cirque_burner_lit"
 var flame := preload("res://scripts/systems/TrailHardware.gd").new()
+var rim := Sprite2D.new()
 var docks: PackedVector2Array
 var rider: CharacterBody2D
 var dock := 0
@@ -18,7 +19,7 @@ func _ready() -> void:
 	add_child(flame)
 	flame.scale *= 0.42
 	GameManager.story_flag_changed.connect(_on_flag)
-	var rim := Sprite2D.new()
+	rim.hide()
 	rim.texture = ART.WORKS
 	rim.region_enabled = true
 	rim.region_rect = Rect2(ART.BALLOON.position+Vector2(0,418),Vector2(323,58))
@@ -46,13 +47,16 @@ func _on_flag(id: String, lit: bool) -> void:
 		_update_caption()
 
 func can_focus() -> bool:
-	return elapsed<0 and is_instance_valid(rider) and rider.is_on_floor() and not rider.is_traversing_depth() and rider.global_position.distance_to(global_position+Vector2.UP*18)<72
+	if elapsed >= 0 or not is_instance_valid(rider) or not rider.is_on_floor() or rider.is_traversing_depth():
+		return false
+	var gap := rider.global_position-global_position
+	return absf(gap.x) < 137 and absf(gap.y+24) < 52
 
 func use_focused() -> void:
 	if not can_focus() or SceneManager.is_world_input_blocked(): return
 	if not GameManager.has_story_flag(FIRE):
 		if not _has_spark():
-			NotificationManager.show_item_acquired("引航灯","灯芯浸透了雪水。红帐篷里还有封蜡的火柴。")
+			NotificationManager.show_item_acquired("引航灯","湿透的灯芯，空锡盒上印着一顶红帐篷。")
 			return
 		GameManager.set_story_flag(FIRE)
 		SoundManager.play_narrative_chime()
@@ -60,6 +64,7 @@ func use_focused() -> void:
 		return
 	rider.travel_rescue_passage(global_position+Vector2.UP*20)
 	rider.aboard_balloon = true
+	rim.show()
 	rider.sprite.frame = 5
 	rider.sprite.rotation = 0
 	rider.sprite.position = Vector2.ZERO
@@ -78,6 +83,7 @@ func _physics_process(dt: float) -> void:
 		dock = 1-dock
 		elapsed = -1
 		rider.aboard_balloon = false
+		rim.hide()
 		rider.get_node("Sprite2D/TwinSkis").show()
 		rider.travel_rescue_passage(global_position+Vector2(36 if dock==1 else -36,-29))
 		_update_caption()

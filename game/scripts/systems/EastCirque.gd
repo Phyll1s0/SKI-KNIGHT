@@ -35,6 +35,14 @@ func _ready() -> void:
 	balloon.add_child(hint)
 	balloon.z_index = -1
 	add_child(balloon)
+	# Striped scraps from the envelope mark its fuel, lift, and landing.
+	for x in [5070,6360,6825,10160]:
+		var sock := preload("res://scripts/systems/SoundingSock.gd").new()
+		sock.updraft = x == 6360
+		var ground := _valley_y(x) if x<6800 else (_height(RIDGE_E,x) if x<9000 else -498.0)
+		sock.position = Vector2(x,ground+5)
+		sock.z_index = -1
+		add_child(sock)
 	var details := Node2D.new()
 	details.z_index = -2
 	details.draw.connect(_landmarks.bind(details))
@@ -57,7 +65,6 @@ func _build_cloud_station() -> void:
 	add_child(summit)
 	Art.place(self,"WeatherTower",Art.TOWER,Vector2(10910,-579),Vector2(202,283),Color("#b0c6da"),-4)
 	Art.place(self,"CloudSerac",Art.SERAC,Vector2(9740,-561),Vector2(218,237),Color("#b8cee6"),-4)
-	Art.place(self,"Windsock",Art.PENNANT,Vector2(10230,-473),Vector2(78,100),Color.WHITE,-4)
 	for x in [80,1870]:
 		var wall := CollisionShape2D.new()
 		var face := RectangleShape2D.new()
@@ -147,7 +154,7 @@ func _landmarks(c: Node2D) -> void:
 	Art.stamp(c,Art.HUT,Vector2(11152,-607),Vector2(188,246))
 	var foot := Vector2(5360,_valley_y(5360)+6)
 	Art.stamp(c,Art.TENT,foot,Vector2(236,175),Color("#dbe7ed"))
-	for x: float in [3830,4890,6200,6670,7650,8350]:
+	for x: float in [3830,7650,8350]:
 		c.draw_texture_rect_region(Art.SHEET,Rect2(x-10,_valley_y(x)-52,46,57),Art.PENNANT)
 
 func _rockwork(c: Node2D) -> void:

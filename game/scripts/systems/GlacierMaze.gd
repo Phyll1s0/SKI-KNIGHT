@@ -176,12 +176,12 @@ func _build_lock_vault() -> void:
 		door.name = "VaultReturn" if inside else "VaultMouth"
 		door.position = INNER_DOOR if inside else OUTER_DOOR
 		door.into_wall = true
+		door.timber_hatch = true
 		door.passage_verb = "出洞" if inside else "挑战岚爪"
 		door.rider = _player
 		add_child(door)
-		if not inside:
-			door.get_node("Bell").hide()
-			door.mouth.scale *= 0.72
+		door.get_node("Bell").hide()
+		door.mouth.scale *= 0.84
 		if inside:
 			_return_door = door
 			door.other = $VaultMouth
@@ -551,7 +551,7 @@ func _setup_glacier_rooms() -> void:
 			"camera": Rect2(2300, 120, 1830, 1040),
 			"exits": [
 				make_room_exit("antechamber_to_tongues", Vector2(2700, 840), "left", "three_ice_tongues", "main"),
-				make_room_exit("workshop_to_flume", Vector2(3150,723), "left", "weigh_east_flume", "branch"),
+				make_room_exit("workshop_to_flume", Vector2(3240,778), "left", "weigh_east_flume", "branch"),
 				make_room_exit("workshop_to_cirque", Vector2(3400,710), "right", "cirque_mouth", "main"),
 				make_room_exit("antechamber_to_lynx", Vector2(3030, 360), "up", "lynx_lock_room", "shortcut"),
 			],
@@ -611,7 +611,7 @@ func _setup_glacier_rooms() -> void:
 				make_room_exit("east_to_scales",Vector2(1825,565),"left","glacier_weighhouse","main"),
 				make_room_exit("east_over_weighbridge",Vector2(1630,582),"left","weigh_west_flume","shortcut","","glacier_weighbridge_lowered"),
 				make_room_exit("flume_to_melt_ledge",Vector2(2412,590),"down","three_ice_tongues","branch"),
-				make_room_exit("flume_to_workshop",Vector2(3150,723),"down","first_lock_antechamber","branch")]},
+				make_room_exit("flume_to_workshop",Vector2(3240,778),"down","first_lock_antechamber","branch")]},
 	])
 	$EastCirque.append_rooms(self, definitions)
 	setup_map_rooms(definitions)

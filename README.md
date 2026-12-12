@@ -10,7 +10,7 @@ A 2D skiing action-exploration adventure, built in Godot 4.
   <img src="https://img.shields.io/badge/Godot-4.6%2B-478CBF?logo=godotengine&logoColor=white" alt="Godot 4.6 or newer">
   <img src="https://img.shields.io/badge/Language-GDScript-5B9B56" alt="Written in GDScript">
   <img src="https://img.shields.io/badge/Campaign-5%20Acts%20%2B%20Epilogue-3A7CA5" alt="Five playable acts and village epilogue">
-  <img src="https://img.shields.io/badge/QA-31%20Headless%20Audits-D7A23B" alt="31 automated Godot campaign audits">
+  <img src="https://img.shields.io/badge/QA-32%20Headless%20Audits-D7A23B" alt="32 automated Godot campaign audits">
 </p>
 
 <p>
@@ -211,7 +211,7 @@ game/
 │   ├── systems/      # MountainVista, AlpineExposure, AlpineStructures, TrailHardware,
 │   │                 # TrailProp, TrailEdges, Firn, SnowContact, RescuePassage, MountainWell, ...
 │   └── ui/           # MountainChart, TerrainSurvey, TrailChartInk, MapMarkerLayout, RefitBench, ...
-├── tests/            # 31 headless campaign/combat/route/UI audits + visual snapshot scenes
+├── tests/            # 32 headless campaign/combat/route/UI audits + visual snapshot scenes
 └── tools/            # verify_campaign.py, preview_web.cjs, build_audio_assets.py,
                       # build_generated_atlases.py, pack_alpine_cast.py
 ```
@@ -221,7 +221,7 @@ game/
 From the repository root, run the clean-room QA runner (copies only Git-tracked files into a temporary directory, performs a fresh Godot asset import, and runs every audit against a disposable save profile):
 
 ```bash
-python3 game/tools/verify_campaign.py                   # Full 31-audit suite
+python3 game/tools/verify_campaign.py                   # Full 32-audit suite
 python3 game/tools/verify_campaign.py --suite flow      # Saves, lifecycle, gates, and trail stations
 python3 game/tools/verify_campaign.py --suite animation # Movement, impacts, enemies, and audio
 ```

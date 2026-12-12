@@ -48,11 +48,8 @@ func _run() -> void:
 	_expect(lift.position==lift._start,"empty car waits below the grille")
 	await _ski(p,3250)
 
-	if p.position.y > 715:
-		await _hop_toward("brake",25)
-		await _frames(38)
 	Input.action_press("brake")
-	await _frames(253)
+	await _frames(279)
 
 	Input.action_release("brake")
 	_expect(p.position.y<158 and p.is_on_floor(),"ride through the lock floor without a skill")

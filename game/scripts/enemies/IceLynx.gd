@@ -68,8 +68,13 @@ var _combat_grace_timer: float = 1.5  # 进场缓冲时间，防止立即攻击
 var _using_generated_sheet: bool = false
 var _narrative_intro_active: bool = false
 
-enum State { IDLE, APPROACH, POUNCE_WINDUP, POUNCE_AIR, RECOVER, MELEE_WINDUP, MELEE, HURT, DEAD }
+enum State { IDLE, APPROACH, POUNCE_WINDUP, POUNCE_AIR, RECOVER, MELEE_WINDUP, MELEE, HURT, DEAD, BOUND }
 var state: State = State.IDLE
+var counter_open := false
+var _flinch_cooldown := 0.0
+var _claws := 0
+var _bound_goal := 0.0
+const BOUND_TIME := 0.52
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var body_collision: CollisionShape2D = $CollisionShape2D
@@ -122,6 +127,7 @@ func _apply_generated_sprite_sheet() -> void:
 	_using_generated_sheet = true
 
 func _change_state(new_state: State) -> void:
+	counter_open = new_state == State.RECOVER and state in [State.POUNCE_AIR, State.MELEE]
 	if _telegraph != null and _telegraph.visible:
 		_telegraph.hide_warning()
 	state = new_state
@@ -213,6 +219,11 @@ func _update_visual(dt := 0.0) -> void:
 				109: sprite.frame = _pose(109,116,smoothstep(0.0,0.84,t))
 				_: sprite.frame = 0
 			load = 0.075*(1.0-smoothstep(0.04,0.46,t))
+		State.BOUND:
+			var t := clampf(_state_timer/BOUND_TIME,0,1)
+			sprite.frame = _pose(26,29,t/0.2) if t<0.2 else _pose(29,35,(t-0.2)/0.8)
+			load = 0.09*maxf(0.0,1.0-absf(t-0.2)*5.0)
+			lean = sin(t*PI)*0.08*_facing
 		State.HURT: sprite.frame = 61
 		State.DEAD: sprite.frame = 62
 		_:
@@ -311,6 +322,7 @@ func begin_duel(rider: CharacterBody2D) -> void:
 # Commit to a landing before the tell. A sprint stays low; a leap only
 # threatens on descent, leaving room to slip underneath.
 func _commit_pass(delta_x: float) -> void:
+	_claws = 0
 	_pounce_dir = signf(delta_x) if absf(delta_x)>1 else _facing
 	_rush = absf(delta_x)>325 or (_phase2 and _last_attack=="pounce")
 	var reach := 385.0 if _rush else 320.0
@@ -320,6 +332,20 @@ func _commit_pass(delta_x: float) -> void:
 	_flight_time = maxf(0.18,_travel/(520.0 if _phase2 else 450.0)) if _rush else -2*pounce_height/gravity
 	_set_facing(_pounce_dir)
 	_change_state(State.POUNCE_WINDUP)
+
+# A short non-damaging bound separates claw pairs. Never turn through
+# a rider who crossed behind, or spring backwards against the arena wall.
+func _try_bound() -> bool:
+	if _claws < 2 or not _is_player_inside_arena() or _pounce_timer > BOUND_TIME:
+		return false
+	var gap := (_player.global_position.x-global_position.x)*_facing
+	if gap < 0 or gap > 126: return false
+	_step_origin = global_position.x
+	_bound_goal = clampf(_step_origin-158*_facing,_arena_min_x,_arena_max_x)
+	if absf(_step_origin-_bound_goal)<105: return false
+	_claws = 0
+	_change_state(State.BOUND)
+	return true
 
 func _is_player_inside_arena() -> bool:
 	return is_instance_valid(_player) and absf(_player.global_position.y-_home_position.y)<560 and _player.global_position.x >= _arena_min_x-28 and _player.global_position.x <= _arena_max_x+28
@@ -342,6 +368,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	_state_timer += delta
+	_flinch_cooldown = maxf(0.0,_flinch_cooldown-delta)
 	_pounce_timer = max(_pounce_timer - delta, 0.0)
 	_melee_timer = max(_melee_timer - delta, 0.0)
 	_combat_grace_timer = max(_combat_grace_timer - delta, 0.0)
@@ -355,7 +382,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	# 二阶段检测
-	if not _phase2 and hp <= _phase2_threshold_hp() and state not in [State.POUNCE_AIR,State.MELEE]:
+	if not _phase2 and hp <= _phase2_threshold_hp() and state in [State.APPROACH,State.HURT,State.IDLE]:
 		_enter_phase2()
 
 
@@ -447,6 +474,7 @@ func _physics_process(delta: float) -> void:
 			else:
 				velocity.x = move_toward(velocity.x, 0.0, 600.0 * delta)
 			if _state_timer >= _recovery_duration:
+				if _braking_frame == 65 and _try_bound(): return
 				# Commit only on the landing side. Dodging through earns the full opening.
 				if _phase2 and _braking_frame in [77,109] and _melee_timer <= 0 and is_instance_valid(_player):
 					var gap := _player.global_position-global_position
@@ -465,6 +493,7 @@ func _physics_process(delta: float) -> void:
 				_step_origin = global_position.x
 				_attack_hit_done = false
 				_last_attack = "melee"
+				_claws += 1
 				_change_state(State.MELEE)
 
 		State.MELEE:
@@ -478,6 +507,15 @@ func _physics_process(delta: float) -> void:
 				_melee_timer = melee_cooldown
 				_recovery_duration = 0.50
 				_change_state(State.RECOVER)
+
+		State.BOUND:
+			var t := _state_timer/BOUND_TIME
+			var x := lerpf(_step_origin,_bound_goal,smoothstep(0.20,1.0,t))
+			velocity.x = (x-global_position.x)/delta
+			if t >= 0.2 and (_state_timer-delta) < BOUND_TIME*0.2:
+				velocity.y = -gravity*BOUND_TIME*0.39
+			if t>=1.0 and is_on_floor():
+				_change_state(State.APPROACH)
 
 		State.HURT:
 			if _state_timer >= 0.3:
@@ -511,18 +549,20 @@ func _finish_pounce() -> void:
 func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 	if _is_dead:
 		return
-	if amount > 0:
+	if amount > 0 and counter_open:
+		counter_open = false
 		GameManager.on_boss_hit()
+		amount = roundi(amount * 1.25)
 	hp -= amount
 	if hp <= 0:
 		_die()
-	else:
-		if state not in [State.POUNCE_AIR, State.RECOVER]:
-			attack_area.set_deferred("monitoring", false)
-			var dir: float = sign(global_position.x - (hit_pos.x if hit_pos != Vector2.ZERO else global_position.x - 1.0))
-			velocity.x = dir * 120.0
-			_set_facing(-dir)
-			_change_state(State.HURT)
+	elif state == State.APPROACH and _flinch_cooldown <= 0.0:
+		# Chip hits can check an approach, not erase a telegraphed attack.
+		_flinch_cooldown = 2.0
+		var dir := signf(global_position.x-hit_pos.x) if hit_pos!=Vector2.ZERO else -_facing
+		velocity.x = dir*90.0
+		_set_facing(-dir)
+		_change_state(State.HURT)
 
 func _die() -> void:
 	_is_dead = true
@@ -591,7 +631,7 @@ func _on_pounce_area_body_entered(body: Node) -> void:
 			body.take_damage(_get_pounce_damage(), global_position, "冰川雪豹扑击", RiderImpact.HEAVY)
 
 func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
-	if _is_dead or state == State.POUNCE_AIR:
+	if _is_dead or state in [State.POUNCE_AIR,State.BOUND]:
 		return
 	_braking_frame = 0
 	attack_area.set_deferred("monitoring",false)
