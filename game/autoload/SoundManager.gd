@@ -44,6 +44,9 @@ var _narrative_cooldown := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	for channel in get_children():
+		if channel is AudioStreamPlayer:
+			channel.bus = "Score" if channel == _music else "Trail"
 	_other_music.bus = _music.bus
 	_other_music.name = "ScoreB"
 	add_child(_other_music)

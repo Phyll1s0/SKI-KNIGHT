@@ -38,6 +38,8 @@ var _room_title_layer: CanvasLayer = null
 var _room_title_content: Control = null
 var _room_title_tween: Tween
 var _active_map_room_id: String = ""
+var _court_id := ""
+var _court_flag := ""
 var _room_clear_check_timer := 0.0
 var _room_had_enemies: Dictionary = {}
 var _map_elapsed := 0.0
@@ -511,6 +513,17 @@ func _get_collision_exclude(body: Node2D) -> Array[RID]:
 	return exclude
 
 # ── 玩家落点 ──────────────────────────────────────────────────────────
+func register_court(room: String, flag: String, mouth: Vector2) -> void:
+	_court_id = room
+	_court_flag = flag
+	# Only the death transition targets this entrance. Never move the saved camp.
+	if SceneManager.get_spawn_point_name() == SceneManager.COURT_RETRY:
+		_player.travel_rescue_passage(mouth + Vector2.UP * 29)
+		_player.get_node("Camera2D").reset_smoothing()
+
+func can_retry_court() -> bool:
+	return not _court_id.is_empty() and _active_map_room_id == _court_id and not GameManager.has_story_flag(_court_flag)
+
 func _place_player() -> void:
 	var spawn_name := SceneManager.get_spawn_point_name()
 	_player = get_node_or_null("Player")
@@ -591,6 +604,7 @@ func _show_area_title() -> void:
 		show_room_title(area_title, maxf(0.0, duration - 0.5))
 
 func show_room_title(title_text: String, hold_time := 1.55) -> void:
+	if not TrailOptions.values.titles: return
 	if SceneManager.is_chapter_intro() or title_text.strip_edges().is_empty():
 		return
 	if is_instance_valid(_room_title_layer):

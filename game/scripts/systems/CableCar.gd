@@ -107,6 +107,8 @@ func _seat_stations() -> void:
 			var height := (102.0 + depth) / 0.78
 			Art.place(anchor,"Headframe",Art.TOWER,Vector2(dx,depth+6),
 				Vector2(height*0.71,height),Color("#cbd8e2"))
+			Art.place(anchor,"StationSilk",Art.STREAMER,Vector2(dx+37,-78),
+				Vector2(46,24),Color(1.45,0.95,0.8))
 			if dx != 0:
 				anchor.draw.connect(_draw_arm.bind(anchor, dx))
 				anchor.queue_redraw()

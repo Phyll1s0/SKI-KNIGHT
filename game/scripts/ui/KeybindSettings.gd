@@ -26,6 +26,7 @@ func open_panel() -> void:
 	move_to_front()
 	_cancel_listening()
 	_refresh_button_texts()
+	_buttons.move_left.grab_focus()
 
 func close_panel() -> void:
 	visible = false
@@ -46,7 +47,8 @@ func _rebuild_rows() -> void:
 		name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		var key_button := Button.new()
 		key_button.custom_minimum_size = Vector2(170.0, 34.0)
-		key_button.focus_mode = Control.FOCUS_NONE
+		key_button.focus_mode = Control.FOCUS_ALL
+		key_button.focus_entered.connect(func(): $Overlay/Panel/VBox/Scroll.ensure_control_visible(key_button))
 		key_button.pressed.connect(_begin_listening.bind(action_name))
 		row.add_child(name_label)
 		row.add_child(key_button)
@@ -62,7 +64,7 @@ func _begin_listening(action_name: String) -> void:
 		if Input.is_mouse_button_pressed(button_index):
 			_ignored_mouse_buttons[button_index] = true
 	_refresh_button_texts()
-	hint_label.text = "按下键盘/鼠标/手柄按钮进行绑定，Esc 取消，Backspace 恢复默认"
+	hint_label.text = "等待输入    Esc 取消    Backspace 恢复"
 	call_deferred("_arm_listening")
 
 func _arm_listening() -> void:
@@ -73,7 +75,7 @@ func _cancel_listening() -> void:
 	_listening_action = ""
 	_listening_armed = false
 	_ignored_mouse_buttons.clear()
-	hint_label.text = "点击右侧按钮修改按键。支持空格、鼠标键和手柄按钮；Esc 关闭，Backspace 恢复默认。"
+	hint_label.text = "键盘  ·  鼠标  ·  手柄"
 	_refresh_button_texts()
 
 func _refresh_button_texts() -> void:
@@ -87,16 +89,24 @@ func _input(event: InputEvent) -> void:
 	if not visible:
 		return
 	if _listening_action.is_empty():
-		if event.is_action_pressed("ui_cancel"):
+		if KeybindManager.panel_back(event):
 			get_viewport().set_input_as_handled()
 			close_panel()
 		return
 	if not _listening_armed:
 		return
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_cancel_listening()
+		return
 	var captured_event: InputEvent = _capture_binding_event(event)
 	if captured_event == null:
 		return
 	get_viewport().set_input_as_handled()
+	var taken := KeybindManager.conflict(_listening_action,captured_event)
+	if not taken.is_empty():
+		hint_label.text = "已用于「%s」" % taken
+		return
 	KeybindManager.set_primary_event(_listening_action, captured_event)
 	_cancel_listening()
 
@@ -109,6 +119,11 @@ func _capture_binding_event(event: InputEvent) -> InputEvent:
 			_cancel_listening()
 			return null
 		if key_event.keycode == KEY_BACKSPACE:
+			get_viewport().set_input_as_handled()
+			var taken := KeybindManager.conflict(_listening_action)
+			if not taken.is_empty():
+				hint_label.text = "已用于「%s」" % taken
+				return null
 			KeybindManager.set_primary_key(_listening_action, KEY_NONE)
 			_cancel_listening()
 			return null

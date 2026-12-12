@@ -12,7 +12,8 @@ func _ready() -> void:
 	visible = false
 	process_mode = Node.PROCESS_MODE_WHEN_PAUSED
 	INK.heading($VBox/Title, 48)
-	for button in $VBox.get_children()+$Controls.get_children():
+	$Controls.back.connect(_show_controls.bind(false))
+	for button in $VBox.get_children():
 		if button is Button:
 			INK.style_button(button)
 	$VBox/EquipmentBtn.pressed.connect(_show_kit)
@@ -20,7 +21,7 @@ func _ready() -> void:
 func _show_controls(open: bool) -> void:
 	$VBox.visible = not open
 	$Controls.visible = open
-	($Controls/Keys if open else $VBox/SettingsBtn).grab_focus()
+	if not open: $VBox/SettingsBtn.grab_focus()
 
 func _show_kit() -> void:
 	$VBox.hide()
@@ -59,7 +60,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if gamepad_settings != null and gamepad_settings.visible:
 		return
-	if event.is_action_pressed("ui_cancel"):
+	if KeybindManager.panel_back(event):
 		get_viewport().set_input_as_handled()
 		if kit != null and kit.visible:
 			_hide_kit()
@@ -72,14 +73,6 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_continue_pressed() -> void:
 	close_menu()
-
-func _on_settings_pressed() -> void:
-	if keybind_settings != null:
-		keybind_settings.call("open_panel")
-
-func _on_gamepad_pressed() -> void:
-	if gamepad_settings != null:
-		gamepad_settings.call("open_panel")
 
 func _on_menu_pressed() -> void:
 	SaveSystem.save()

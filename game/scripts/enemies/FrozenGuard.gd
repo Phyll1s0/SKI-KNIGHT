@@ -388,7 +388,8 @@ func _do_march(_delta: float) -> void:
 		candidates.append("spin")
 	if _slam_timer <= 0.0 and x_dist <= slam_range and y_dist <= 130.0:
 		candidates.append("slam")
-	var selected_attack := _COMBAT_RULES.choose_attack(candidates, _last_attack, _attack_cycle)
+	var reply := "slam" if _phase2 and _last_attack == "bash" else ""
+	var selected_attack := _COMBAT_RULES.choose_attack(candidates, _last_attack, _attack_cycle, reply)
 	if selected_attack.is_empty():
 		return
 	_attack_cycle += 1

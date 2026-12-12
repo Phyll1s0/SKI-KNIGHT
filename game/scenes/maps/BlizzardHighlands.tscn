@@ -81,7 +81,7 @@ size = Vector2(320, 20)
 points = PackedVector2Array(0, 0, 240, 0, 240, -96, 180, -85, 75, -44)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_gl"]
-points = PackedVector2Array(0, 0, 320, 0, 140, -70, 0, -96)
+points = PackedVector2Array(0, 0, 320, 0, 242, -49, 164, -94, 0, -96)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_mr"]
 points = PackedVector2Array(0, 0, 360, 0, 360, -280, 318, -263, 245, -210)
@@ -261,11 +261,13 @@ shape = SubResource("Sh_plat_lg")
 position = Vector2(680, 660)
 [node name="Col" type="CollisionShape2D" parent="MidPlatB"]
 shape = SubResource("Sh_plat_md")
+one_way_collision = true
 
 [node name="MidPlatC" type="StaticBody2D" parent="."]
 position = Vector2(980, 640)
 [node name="Col" type="CollisionShape2D" parent="MidPlatC"]
 shape = SubResource("Sh_plat_md")
+one_way_collision = true
 
 [node name="MidPlatD" type="StaticBody2D" parent="."]
 position = Vector2(1280, 620)
@@ -308,21 +310,15 @@ one_way_collision = true
 position = Vector2(580, 480)
 [node name="Col" type="CollisionShape2D" parent="HighRidgeA"]
 shape = SubResource("Sh_plat_xs")
-
-[node name="HighRidgeB" type="StaticBody2D" parent="."]
-position = Vector2(760, 400)
-[node name="Col" type="CollisionShape2D" parent="HighRidgeB"]
-shape = SubResource("Sh_plat_xs")
-
-[node name="HighRidgeC" type="StaticBody2D" parent="."]
-position = Vector2(960, 340)
-[node name="Col" type="CollisionShape2D" parent="HighRidgeC"]
-shape = SubResource("Sh_plat_sm")
+one_way_collision = true
 
 [node name="HighCorridor" type="StaticBody2D" parent="."]
-position = Vector2(1240, 300)
-[node name="Col" type="CollisionShape2D" parent="HighCorridor"]
-shape = SubResource("Sh_upper_corr")
+position = Vector2(920, 410)
+z_index = -3
+script = ExtResource("ridge")
+stone = 3
+profile = PackedVector2Array(0, 0, 60, -6, 110, -24, 230, -91, 304, -117, 380, -123, 480, -120)
+valley_floor = PackedVector2Array(0, 204, 260, 195, 480, 185)
 
 [node name="WindwardCrest" type="StaticBody2D" parent="."]
 position = Vector2(1400, 290)
@@ -359,15 +355,16 @@ shape = SubResource("Sh_plat_lg")
 position = Vector2(800, 420)
 [node name="Col" type="CollisionShape2D" parent="HiddenRoomFloor"]
 shape = SubResource("Sh_hidden_floor")
+one_way_collision = true
 
 ; ─ 技能/装备 ────────────────────────────────────────────────────
 [node name="IceBladeSkillBox" parent="." instance=ExtResource("9")]
-position = Vector2(800, 386)
+position = Vector2(879, 386)
 skill = 0
 label_text = "冰刃投掷解锁！"
 
 [node name="HiddenCacheWatchtower" parent="." instance=ExtResource("19")]
-position = Vector2(871, 386)
+position = Vector2(719, 386)
 cache_id = "hidden_cache_watchtower"
 gold_reward = 65
 cache_title = "哨塔夹层补给"
@@ -375,9 +372,9 @@ cache_description = "被埋哨塔的木梁里还夹着一包金币，旁边刻�
 cache_mark_name = "旧哨塔风标"
 
 [node name="RidgeUpdraftA" parent="." instance=ExtResource("17")]
-position = Vector2(880, 690)
-lift_speed = -500.0
-horizontal_force = 65.0
+position = Vector2(818, 697)
+jump_entry = true
+lift_speed = -620.0
 
 [node name="RidgeUpdraftB" parent="." instance=ExtResource("17")]
 position = Vector2(1960, 790)
@@ -447,7 +444,7 @@ cooldown_seconds = 26.0
 
 ; ─ 敌人（入口留出控风练习距离，后段逐步加压）──────────────────────
 [node name="Snowman1" parent="." instance=ExtResource("4")]
-position = Vector2(820, 840)
+position = Vector2(1035, 779)
 
 [node name="Turret1" parent="." instance=ExtResource("5")]
 position = Vector2(1280, 589)

@@ -7,7 +7,8 @@ var caption := ""
 var rider: CharacterBody2D
 var into_wall := false
 var timber_hatch := false
-var depth_marks := 1
+var depth_marks := 0
+var return_mark := false
 var passage_verb := "穿过"
 const TrailProp := preload("res://scripts/systems/TrailProp.gd")
 var mouth: TrailProp
@@ -21,6 +22,14 @@ func _ready() -> void:
 		z_index = -1
 		prompt_label.z_index = 12
 		$Bell.position.x = -43.0
+		const Art := preload("res://scripts/systems/AlpineStructures.gd")
+		for i in depth_marks:
+			var silk := Art.place($Bell,"Silk%d"%i,Art.STREAMER,Vector2(-13,-79+12*i),
+				Vector2(36,18),Color(1.6,1.4,1.1))
+			silk.flip_h = true
+			if return_mark:
+				silk.self_modulate = Color(1.4,2.3,2.8)
+				silk.rotation = -0.65
 		mouth = TrailProp.new()
 		mouth.name = "RecessedMouth"
 		mouth.kind = mouth.Kind.ENTRANCE

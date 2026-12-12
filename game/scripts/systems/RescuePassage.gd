@@ -64,7 +64,7 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	var works := preload("res://scripts/systems/RescueWorks.gd").new()
 	works.name = "Station"
 	works.station = design.id
-	works.position = landing.lerp(shelf_end,0.77)
+	works.position = landing.lerp(shelf_end,0.54)
 	works.z_index = -2
 	add_child(works)
 	var access_pos := landing
@@ -104,7 +104,7 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	in_e.other = ext_e
 	var note = NOTE.instantiate()
 	note.name = "Witness"
-	note.position = Vector2((ledge_a+ledge_b)*0.5,upper-25)
+	note.position = landing.lerp(shelf_end,0.24) + Vector2.UP*25
 	note.entry_id = "rescue_%s_record" % design.id
 	note.entry_title = design.title
 	note.log_source = design.loft
@@ -154,6 +154,7 @@ func _mouth(id: String, at: Vector2, caption: String, map: Node2D, flag := "", o
 	door.rider = map.get_node("Player")
 	door.into_wall = true
 	door.depth_marks = 2 if id in ["DeepMouth","LoftMouth","RearEntry","RearExit"] else 1
+	door.return_mark = id in ["Shutter","InsideLatch","LoftMouth","RearExit"]
 	door.passage_verb = "深入" if id in ["DeepMouth","LoftMouth"] else ("出洞" if id in ["RearEntry","RearExit","WayBack","InsideLatch"] else "入洞")
 	add_child(door)
 	return door
@@ -181,25 +182,21 @@ func _walkway(id: String, a: Vector2, b: Vector2, rail: bool) -> void:
 	add_child(bridge)
 
 func _draw_frame(frame: Node2D, a: Vector2, b: Vector2) -> void:
-	var wood := Color("#5c554f")
-	var light := Color("#aa9173")
+	const Art := preload("res://scripts/systems/AlpineStructures.gd")
 	var peak := a.lerp(b,0.57)+Vector2.UP*207
 	var left := a+Vector2(18,-155)
 	var right := b+Vector2(-18,-167)
-	frame.draw_colored_polygon(PackedVector2Array([left,peak,right,right+Vector2.UP*11,peak+Vector2.UP*14,left+Vector2.UP*10]),wood)
-	frame.draw_polyline(PackedVector2Array([left,peak,right]),light,3,true)
 	for t: float in [0.035,0.35,0.67,0.965]:
 		var post := a.lerp(b,t)
-		var root := Vector2(post.x+3,_surface(post.x))
-		frame.draw_line(post,root,wood,10,true)
-		frame.draw_line(root,root+Vector2(16,0),light,5,true)
-		frame.draw_line(post+Vector2(0,61),post+Vector2(52,-1),wood,6,true)
-		frame.draw_circle(post+Vector2(1,18),3,light)
+		var depth := _surface(post.x)-post.y
+		frame.draw_texture_rect_region(Art.SHEET,Rect2(post.x-41,post.y,82,depth+7),Art.TRESTLE,Color("#879bb2"))
 	for edge: Vector2 in [left,right]:
-		frame.draw_line(edge,Vector2(edge.x,a.y),wood,8,true)
-		frame.draw_line(edge+Vector2(1,2),Vector2(edge.x+1,a.y-4),light,2,true)
-	frame.draw_line(left.lerp(peak,0.5),Vector2(left.lerp(peak,0.5).x,left.y),wood,4,true)
-	frame.draw_line(left,right,wood,5,true)
+		frame.draw_texture_rect_region(Art.PIERS,Rect2(edge.x-24,edge.y,48,a.y-edge.y+4),Art.TIMBER_PIER,Color("#aabacc"))
+	for beam in [[left,peak],[peak,right]]:
+		var span: Vector2 = beam[1]-beam[0]
+		frame.draw_set_transform(beam[0],span.angle())
+		frame.draw_texture_rect_region(Art.SHEET,Rect2(-8,-12,span.length()+16,22),Art.PLANK)
+	frame.draw_set_transform(Vector2.ZERO)
 
 func _draw() -> void:
 	if floor_line.is_empty():
@@ -209,5 +206,4 @@ func _draw() -> void:
 		var b := floor_line[i]
 		draw_polygon(PackedVector2Array([a,b,b+Vector2(0,155),a+Vector2(0,155)]),
 			PackedColorArray([Color("#8aa7ad"),Color("#8aa7ad"),Color(0.20,0.32,0.37,0),Color(0.20,0.32,0.37,0)]))
-		draw_colored_polygon(PackedVector2Array([a,b,b+Vector2(0,14),a+Vector2(0,16)]),Color("#a4c4cb"))
-	draw_polyline(floor_line,Color("#e1ecdf"),5,true)
+	preload("res://scripts/systems/Firn.gd").crest(self,floor_line,108)

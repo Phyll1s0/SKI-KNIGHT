@@ -45,6 +45,7 @@ static func install(map: Node2D, definitions: Array[Dictionary], key: String) ->
 		door.passage_verb = "出厅" if door == inside else "入厅"
 		map.add_child(door)
 	hall.return_door = inside
+	map.register_court(data[0],data[4],outside.position)
 	GameManager.story_flag_changed.connect(hall._flag_changed)
 	hall._flag_changed(data[4], GameManager.has_story_flag(data[4]))
 

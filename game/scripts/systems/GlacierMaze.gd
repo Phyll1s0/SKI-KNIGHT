@@ -182,6 +182,7 @@ func _build_lock_vault() -> void:
 			_return_door = door
 			door.other = $VaultMouth
 			$VaultMouth.other = door
+	register_court("star_vault",_BOSS1_DEFEATED_FLAG,OUTER_DOOR)
 
 func _draw_vault_floor(canvas: Node2D) -> void:
 	var stone := preload("res://assets/generated/terrain/firn_section.webp")

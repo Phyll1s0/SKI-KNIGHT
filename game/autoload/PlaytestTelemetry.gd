@@ -6,6 +6,9 @@ const SESSION_DURATION_SECONDS := 30.0 * 60.0
 const NAVIGATION_STALL_SECONDS := 165.0
 const REPORT_DIRECTORY := "user://playtests"
 const BOSS_ORDER: Array[String] = ["boss1", "boss2", "boss3", "final_boss"]
+const COURTS := {"star_vault":"boss1", "wind_chapel":"boss2", "chain_crucible":"boss3", "crown_sanctum":"final_boss"}
+var _retry_room := ""
+var _retry_start := 0.0
 const BOSS_LABELS := {
 	"boss1": "冰川雪豹·岚爪",
 	"boss2": "冻结守卫·赫尔岑",
@@ -85,6 +88,7 @@ func _exit_tree() -> void:
 
 
 func start_new_save_session() -> void:
+	_retry_room = ""
 	events.clear()
 	last_report.clear()
 	last_report_paths.clear()
@@ -122,9 +126,19 @@ func get_elapsed_seconds() -> float:
 	return maxf(float(Time.get_ticks_msec() - _session_start_msec) / 1000.0, 0.0)
 
 
+func record_brake(speed: float) -> void:
+	if session_active and _events_of_type("first_brake").is_empty():
+		_record_event("first_brake", {"speed":roundi(speed),"device":KeybindManager.input_device()})
+
+func record_hit(source: String, damage: int) -> void:
+	if session_active and damage > 0:
+		_record_event("hit", {"source":source,"damage":damage,"hp":GameManager.player_hp})
+
 func record_death(cause: String, world_position: Vector2) -> void:
 	if not session_active:
 		return
+	_retry_room = GameManager.current_room_id
+	_retry_start = get_elapsed_seconds()
 	_record_event("death", {
 		"cause": cause if not cause.strip_edges().is_empty() else "未知伤害",
 		"position_x": snappedf(world_position.x, 0.1),
@@ -255,6 +269,14 @@ func _on_room_changed(scene_path: String, room_id: String, room_name: String) ->
 		"room_id": room_id,
 		"room_name": room_name,
 	})
+	if COURTS.has(room_id) and not GameManager.has_story_flag(COURTS[room_id]+"_defeated"):
+		var attempt := {"boss":COURTS[room_id],"hp":GameManager.player_hp,
+			"device":KeybindManager.input_device(),"purchases":_events_of_type("purchase").size(),
+			"equipment":EquipmentManager.get_equipped_items().duplicate(true)}
+		if room_id == _retry_room:
+			attempt.retry_seconds = snappedf(get_elapsed_seconds()-_retry_start,0.1)
+		_retry_room = ""
+		_record_event("court_entry",attempt)
 
 
 func _on_level_up(new_level: int) -> void:

@@ -507,7 +507,8 @@ func _do_roam(delta: float) -> void:
 			candidates.append("slam")
 		if _avalanche_timer <= 0.0 and dist <= avalanche_range:
 			candidates.append("avalanche")
-	var selected_attack := _COMBAT_RULES.choose_attack(candidates, _last_attack, _attack_cycle)
+	var reply := "sweep" if _phase2 and _last_attack == "rush" else ""
+	var selected_attack := _COMBAT_RULES.choose_attack(candidates, _last_attack, _attack_cycle, reply)
 	if not selected_attack.is_empty():
 		_attack_cycle += 1
 		match selected_attack:

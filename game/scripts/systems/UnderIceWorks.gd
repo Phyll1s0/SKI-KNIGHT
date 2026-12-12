@@ -24,11 +24,7 @@ func _ready() -> void:
 	_solid("WestAbutment", PackedVector2Array([Vector2(354,1090),Vector2(380,1105),Vector2(380,1290),Vector2(354,1290)]))
 	_solid("EastAbutment", PackedVector2Array([Vector2(3494,1090),Vector2(3520,1080),Vector2(3520,1360),Vector2(3494,1360)]))
 	_hatch = _solid("SkipHatch",PackedVector2Array([Vector2(3250,1080),Vector2(3520,1080),Vector2(3520,1096),Vector2(3250,1096)]))
-	var shutter := Line2D.new()
-	shutter.points = PackedVector2Array([Vector2(3250,1085),Vector2(3520,1085)])
-	shutter.width = 13
-	shutter.default_color = COPPER
-	_hatch.add_child(shutter)
+	Art.place(_hatch,"Shutter",Art.PLANK,Vector2(3385,1098),Vector2(270,20),Color("#bacbd6"))
 	_wheel = Node2D.new()
 	_wheel.position = Vector2(3338,1408)
 	_wheel.draw.connect(_draw_drum)
@@ -61,11 +57,12 @@ func _process(delta: float) -> void:
 	_wheel.queue_redraw()
 
 func _draw_drum() -> void:
-	Art.stamp(_wheel,Art.WINCH,Vector2(0,119),Vector2(180,174),Color("#a8bfd3"))
+	var coupled := not _hatch.visible
+	Art.stamp(_wheel,Art.WINCH,Vector2(0,119),Vector2(180,174),Color("#f3d5b1") if coupled else Color("#91abc2"))
 	var hub := Vector2(-33,26)
 	for i in 3:
 		var p := hub+Vector2.from_angle(_wheel_phase + i*TAU/3)*35
-		_wheel.draw_circle(p,3.1,COPPER,true,-1,true)
+		_wheel.draw_circle(p,3.1,Color("#ffce77") if coupled else IRON,true,-1,true)
 
 func _draw() -> void:
 	SECTION.wall(self,BED[0].x,BED[-1].x)

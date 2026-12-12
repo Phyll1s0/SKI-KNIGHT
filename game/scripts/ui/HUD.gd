@@ -30,6 +30,7 @@ func _find_player() -> void:
 	_player.respawned.connect(func(): respawn.text = "")
 
 func _process(delta: float) -> void:
+	$SnowParticles.emitting = TrailOptions.values.snow
 	if not is_instance_valid(_player):
 		return
 	_hold = maxf(_hold-delta,0.0)
@@ -65,7 +66,7 @@ func _draw_gauge() -> void:
 	_band(26,28,158,9,INK)
 	if is_instance_valid(_player):
 		var flow: float = _player.get_snowflow_ratio()
-		var reserve: float = _player.edge_time / _player.EDGE_WINDOW
+		var reserve: float = _player.edge_time / _player.edge_window()
 		var tint := Color("#ffd385") if flow >= SnowOathManager.get_snowflow_tier_two_ratio() else Color("#83e4f6")
 		_band(32,30,148*flow,5,tint)
 		for threshold in [SnowOathManager.get_snowflow_tier_one_ratio(),SnowOathManager.get_snowflow_tier_two_ratio()]:

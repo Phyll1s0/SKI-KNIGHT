@@ -7,16 +7,11 @@ const INK := preload("res://scripts/ui/SummitUI.gd")
 @onready var title_label: Label = $Title
 @onready var subtitle: Label = $Subtitle
 @onready var main_buttons: VBoxContainer = $MainButtons
-@onready var settings_menu: VBoxContainer = $SettingsMenu
+@onready var settings_menu := $SettingsMenu
 @onready var continue_btn: Button = $MainButtons/ContinueBtn
 @onready var start_btn: Button = $MainButtons/StartBtn
 @onready var settings_btn: Button = $MainButtons/SettingsBtn
 @onready var quit_btn: Button = $MainButtons/QuitBtn
-@onready var keybind_btn: Button = $SettingsMenu/KeybindBtn
-@onready var gamepad_btn: Button = $SettingsMenu/GamepadBtn
-@onready var back_btn: Button = $SettingsMenu/BackBtn
-@onready var keybind_settings: Control = $KeybindSettings
-@onready var gamepad_settings: Control = $GamepadSettings
 
 var _menu_input_guard_active: bool = true
 
@@ -30,7 +25,8 @@ func _ready() -> void:
 	INK.heading(title_label, 108)
 	$Overwrite/Keep.pressed.connect(_cancel_new_game)
 	$Overwrite/Replace.pressed.connect(_confirm_new_game)
-	for group in [main_buttons, settings_menu, $Overwrite]:
+	settings_menu.back.connect(_on_back_pressed)
+	for group in [main_buttons, $Overwrite]:
 		for item in group.get_children():
 			if item is Button:
 				INK.style_button(item)
@@ -110,10 +106,14 @@ func _cancel_new_game() -> void:
 	start_btn.grab_focus()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if $Slots.visible and event.is_action_pressed("ui_cancel"):
+	if settings_menu.visible and KeybindManager.panel_back(event):
+		get_viewport().set_input_as_handled()
+		_on_back_pressed()
+		return
+	if $Slots.visible and KeybindManager.panel_back(event):
 		get_viewport().set_input_as_handled()
 		_close_slots()
-	elif $Overwrite.visible and event.is_action_pressed("ui_cancel"):
+	elif $Overwrite.visible and KeybindManager.panel_back(event):
 		get_viewport().set_input_as_handled()
 		_cancel_new_game()
 
@@ -165,20 +165,7 @@ func _on_settings_pressed() -> void:
 	main_buttons.visible = false
 	settings_menu.modulate.a = 0.0
 	settings_menu.visible = true
-	keybind_btn.grab_focus()
 	create_tween().tween_property(settings_menu, "modulate:a", 1.0, 0.2).set_trans(Tween.TRANS_CUBIC)
-
-func _on_keybind_pressed() -> void:
-	if _menu_input_guard_active:
-		return
-	if keybind_settings != null:
-		keybind_settings.call("open_panel")
-
-func _on_gamepad_pressed() -> void:
-	if _menu_input_guard_active:
-		return
-	if gamepad_settings != null:
-		gamepad_settings.call("open_panel")
 
 func _on_quit_pressed() -> void:
 	if _menu_input_guard_active:
@@ -208,11 +195,8 @@ func _set_menu_input_enabled(enabled: bool) -> void:
 	continue_btn.disabled = not enabled
 	start_btn.disabled = not enabled
 	settings_btn.disabled = not enabled
-	keybind_btn.disabled = not enabled
-	gamepad_btn.disabled = not enabled
 	quit_btn.disabled = not enabled
 	$MainButtons/SlotBtn.disabled = not enabled
-	back_btn.disabled = not enabled
 
 func _is_menu_activation_still_pressed() -> bool:
 	return _is_action_pressed_if_exists("ui_accept") \

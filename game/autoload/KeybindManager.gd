@@ -213,6 +213,19 @@ func get_display_text_by_kind(action_name: String, binding_kind: String) -> Stri
 		return _binding_to_text(binding)
 	return "未设置"
 
+func input_device() -> String:
+	return "gamepad" if _pad_prompts else "keyboard_mouse"
+
+func panel_back(event: InputEvent) -> bool:
+	return event.is_action_pressed("ui_cancel") or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B)
+
+func conflict(action_name: String, event: InputEvent = null) -> String:
+	var binding := _serialize_event(event) if event else _normalize_binding(_action_meta[action_name].default_binding)
+	for other: String in _action_meta:
+		if other != action_name and _get_all_bindings(other).has(binding):
+			return get_action_label(other)
+	return ""
+
 func set_primary_event(action_name: String, event: InputEvent) -> void:
 	if not _action_meta.has(action_name):
 		return

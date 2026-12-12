@@ -4,20 +4,36 @@ extends Area2D
 @export var lift_speed: float = -520.0
 @export var horizontal_force: float = 0.0
 @export var max_horizontal_speed: float = 560.0
+@export var jump_entry := false
 
 var _bodies: Array[CharacterBody2D] = []
 
 func _ready() -> void:
+	add_to_group("wind_column")
 	set_collision_mask_value(1, false)
 	set_collision_mask_value(2, true)
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
+
+func survey_draft() -> PackedVector2Array:
+	var half: float = $CollisionShape2D.shape.size.y * 0.5
+	var drift := absf(lift_speed) * 0.20
+	return PackedVector2Array([global_position + Vector2.DOWN*half, global_position + Vector2.UP*(half+drift)])
 
 func _physics_process(delta: float) -> void:
 	for body in _bodies.duplicate():
 		if not is_instance_valid(body):
 			_bodies.erase(body)
 			continue
+		if jump_entry:
+			if Input.is_action_pressed("brake"):
+				body.velocity.y = maxf(body.velocity.y, -120.0)
+				continue
+			# Let the lower run and returning riders pass under the lift.
+			if body.is_on_floor() or body.velocity.y > -280.0:
+				continue
+			if is_zero_approx(Input.get_axis("move_left","move_right")):
+				body.velocity.x = move_toward(body.velocity.x, 0.0, 950.0 * delta)
 		body.velocity.y = minf(body.velocity.y, lift_speed)
 		if not is_zero_approx(horizontal_force):
 			body.velocity.x = clampf(

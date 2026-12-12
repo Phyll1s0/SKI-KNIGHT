@@ -52,9 +52,12 @@ static func get_return_direction(enemy: Node2D) -> float:
 	var spawn_position: Vector2 = enemy.get_meta("combat_spawn_position", enemy.global_position)
 	return signf(spawn_position.x - enemy.global_position.x)
 
-static func choose_attack(candidates: Array[String], last_attack: String, cycle_index: int) -> String:
+static func choose_attack(candidates: Array[String], last_attack: String, cycle_index: int, followup := "") -> String:
 	if candidates.is_empty():
 		return ""
+	# A reply is an ordinary attack, still gated by range, cooldown and recovery.
+	if followup != last_attack and followup in candidates:
+		return followup
 	var available: Array[String] = candidates.duplicate()
 	if available.size() > 1 and last_attack in available:
 		available.erase(last_attack)

@@ -76,6 +76,9 @@ var _dark_ambush_persist_on_complete := true
 func _ready() -> void:
 	_ensure_chain_memory_room_geometry()
 	_upgrade_map_readability()
+	# The court owns its painted floor and grille. The terrain pass would
+	# otherwise give the disabled gate a second, permanently visible skin.
+	_ensure_boss3_arena_layout()
 	add_child(preload("res://scenes/maps/UnderIceWorks.tscn").instantiate())
 	add_child(preload("res://scenes/maps/ChainFoundry.tscn").instantiate())
 	super._ready()
@@ -124,7 +127,6 @@ func _upgrade_map_readability() -> void:
 		VISIBILITY_DARK_COLOR,
 		Color(0.20, 0.38, 0.56, 0.20)
 	)
-	_ensure_boss3_arena_layout()
 	_add_cave_macro_world()
 	_MAP_VISUAL_HELPER.add_missing_collision_visuals(self, {
 		"FloorDeep": Color(0.14, 0.30, 0.50, 0.97),

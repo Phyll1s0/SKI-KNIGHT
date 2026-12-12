@@ -7,6 +7,7 @@ signal scene_transition_finished
 
 const FADE_DURATION := 0.35   # 每段淡化时长（秒）
 const SAVE_RESPAWN_POINT := "__SAVE_RESPAWN__"
+const COURT_RETRY := "__COURT_RETRY__"
 const STORY_QUOTE_DURATION := 5.0
 const STORY_QUOTE_FADE_DURATION := 0.45
 const STORY_QUOTE_FONT_SIZE := 34

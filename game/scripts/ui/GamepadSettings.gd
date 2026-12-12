@@ -25,10 +25,10 @@ func _ready() -> void:
 		_current_deadzone = move_left_deadzone
 	
 	# 初始化滑块
-	sensitivity_slider.min_value = DEADZONE_MIN
-	sensitivity_slider.max_value = DEADZONE_MAX
+	sensitivity_slider.min_value = 1.0 - DEADZONE_MAX
+	sensitivity_slider.max_value = 1.0 - DEADZONE_MIN
 	sensitivity_slider.step = 0.01
-	sensitivity_slider.value = _current_deadzone
+	sensitivity_slider.value = 1.0 - _current_deadzone
 	sensitivity_slider.value_changed.connect(_on_sensitivity_changed)
 	
 	_update_sensitivity_label()
@@ -41,6 +41,7 @@ func _ready() -> void:
 func open_panel() -> void:
 	visible = true
 	move_to_front()
+	sensitivity_slider.grab_focus()
 	if not get_tree().paused:
 		get_tree().paused = true
 		_did_pause_tree = true
@@ -52,25 +53,16 @@ func close_panel() -> void:
 		_did_pause_tree = false
 
 func _on_sensitivity_changed(value: float) -> void:
-	_current_deadzone = value
+	_current_deadzone = 1.0 - value
 	_update_sensitivity_label()
-	_apply_deadzone_to_actions()
+	TrailOptions.change("deadzone",_current_deadzone)
 
 func _update_sensitivity_label() -> void:
-	var percentage := int((1.0 - _current_deadzone) * 100)
+	var percentage := roundi((1.0 - _current_deadzone) * 100)
 	sensitivity_value.text = str(percentage) + "%"
 
-func _apply_deadzone_to_actions() -> void:
-	# 应用到所有有摇杆的动作
-	var actions_with_joystick := ["move_left", "move_right"]
-	for action in actions_with_joystick:
-		InputMap.action_set_deadzone(action, _current_deadzone)
-
 func _reset_to_default() -> void:
-	sensitivity_slider.value = DEFAULT_DEADZONE
-	_current_deadzone = DEFAULT_DEADZONE
-	_update_sensitivity_label()
-	_apply_deadzone_to_actions()
+	sensitivity_slider.value = 1.0 - DEFAULT_DEADZONE
 
 func _build_mapping_list() -> void:
 	for child in mapping_list.get_children():
@@ -108,6 +100,6 @@ func _build_mapping_list() -> void:
 		mapping_list.add_child(row)
 
 func _input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed("ui_cancel"):
+	if visible and KeybindManager.panel_back(event):
 		close_panel()
 		get_viewport().set_input_as_handled()

@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/PauseMenu.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/ui/OptionsPanel.gd" id="options"]
 [ext_resource type="PackedScene" path="res://scenes/ui/KeybindSettings.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/GamepadSettings.tscn" id="3"]
 
@@ -57,27 +58,11 @@ text = "保存并离开"
 custom_minimum_size = Vector2(320, 48)
 theme_override_font_sizes/font_size = 18
 
-[node name="Controls" type="VBoxContainer" parent="."]
+[node name="Controls" type="Control" parent="."]
 visible = false
-anchor_left = 0.19
-anchor_right = 0.19
-anchor_top = 0.5
-offset_left = -160.0
-offset_right = 160.0
-offset_top = -115.0
-theme_override_constants/separation = 10
-
-[node name="Keys" type="Button" parent="Controls"]
-text = "键盘"
-custom_minimum_size = Vector2(260,48)
-
-[node name="Pad" type="Button" parent="Controls"]
-text = "手柄"
-custom_minimum_size = Vector2(260,48)
-
-[node name="Back" type="Button" parent="Controls"]
-text = "返回"
-custom_minimum_size = Vector2(260,48)
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("options")
 
 [node name="Journal" type="CenterContainer" parent="."]
 visible = false
@@ -122,9 +107,6 @@ theme_override_font_sizes/font_size = 20
 
 [connection signal="pressed" from="VBox/ContinueBtn" to="." method="_on_continue_pressed"]
 [connection signal="pressed" from="VBox/SettingsBtn" to="." method="_show_controls" binds=[true]]
-[connection signal="pressed" from="Controls/Keys" to="." method="_on_settings_pressed"]
-[connection signal="pressed" from="Controls/Back" to="." method="_show_controls" binds=[false]]
-[connection signal="pressed" from="Controls/Pad" to="." method="_on_gamepad_pressed"]
 [connection signal="pressed" from="VBox/MenuBtn" to="." method="_on_menu_pressed"]
 [connection signal="pressed" from="VBox/JournalBtn" to="." method="_show_journal" binds=[true]]
 [connection signal="pressed" from="Journal/Page/Back" to="." method="_show_journal" binds=[false]]

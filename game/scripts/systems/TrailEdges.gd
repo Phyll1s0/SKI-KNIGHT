@@ -54,7 +54,7 @@ static func install(map: Node2D, zone: int, floor_at: Callable) -> void:
 		shelf.z_index = -1
 		var top := map.to_local(col.to_global(Vector2.UP * size.y * 0.5))
 		# The watchtower landing already sits on a timber trestle.
-		if body.name == &"MidPlatC" and zone == 2: continue
+		if zone == 2 and body.name in [&"MidPlatC", &"HiddenRoomFloor", &"HighRidgeA"]: continue
 		var dx := 0.0
 		if body.name == &"ShelfA": dx = -172.0
 		if body.name == &"ShelfB": dx = -135.0

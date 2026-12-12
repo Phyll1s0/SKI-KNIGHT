@@ -132,7 +132,7 @@ func navigate_rooms(direction: Vector2) -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
-	if event.is_action_pressed("open_map") or event.is_action_pressed("ui_cancel"):
+	if event.is_action_pressed("open_map") or KeybindManager.panel_back(event):
 		close_map()
 		get_viewport().set_input_as_handled()
 		return
@@ -323,7 +323,10 @@ func _draw_survey(room: Dictionary, magnification: float) -> void:
 	var size := _map_canvas.size
 	var fit := (size-Vector2(240,210))/bounds.size.max(Vector2(1,1))
 	var scale := minf(1.45,minf(fit.x,fit.y))*magnification
-	var offset := size*0.5-bounds.get_center()*scale+_pan
+	var center := bounds.get_center()
+	if here:
+		center = center.lerp(_player_position, smoothstep(1.0,1.5,magnification))
+	var offset := size*0.5-center*scale+_pan
 	var plot := Rect2(Vector2.ZERO,size)
 	INK.terrain(_map_canvas,_survey,offset,scale,plot,_scene_path,room.id)
 	var markers: Array[Dictionary] = []
@@ -373,6 +376,8 @@ func _draw_full_map() -> void:
 	for room in rooms:
 		_centers[room.id] = _view * CHART.station(room)
 	var taken: Array[Rect2] = []
+	for center: Vector2 in _centers.values():
+		taken.append(Rect2(center-Vector2(45,24),Vector2(90,48)))
 	for link in links:
 		if link.locked:
 			var mid: Vector2 = _view*link.line[1].lerp(link.line[2],0.5)

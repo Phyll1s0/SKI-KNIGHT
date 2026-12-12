@@ -221,6 +221,12 @@ func _add_highland_route_landmarks() -> void:
 	landmarks.name = "GeneratedHighlandRouteLandmarks"
 	landmarks.z_index = -2
 	add_child(landmarks)
+	structures.place(landmarks, "WindBelfry", structures.TOWER,
+			Vector2(798, 700), Vector2(232, 321), Color("#98afc6"), -2)
+	structures.place(landmarks, "WestLanding", structures.TRESTLE,
+			Vector2(581, 659), Vector2(78, 196), Color("#a6bbcf"), -1)
+	structures.place(landmarks, "CrestSilk", structures.PENNANT,
+			Vector2(992, 407), Vector2(60, 82))
 
 	for arch in [
 		["WindGateLowerArch", Vector2(590, 860), 164.0, 146.0],

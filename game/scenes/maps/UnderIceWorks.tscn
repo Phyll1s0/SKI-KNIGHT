@@ -30,17 +30,17 @@ profile = PackedVector2Array(0,0, 162,7, 432,-26, 662,-14, 822,26, 1042,129)
 rope_rail = true
 
 [node name="WestCounterweight" parent="." instance=ExtResource("3")]
-position = Vector2(2136, 1620)
+position = Vector2(2136, 1597)
 scale = Vector2(0.49, 1)
-travel_offset = Vector2(0, -571)
+travel_offset = Vector2(0, -548)
 speed = 202.0
 wait_time = 1.1
 pass_from_below = true
 
 [node name="EastSkip" parent="." instance=ExtResource("3")]
-position = Vector2(3344, 1554)
+position = Vector2(3344, 1532)
 scale = Vector2(0.53, 1)
-travel_offset = Vector2(0, -764)
+travel_offset = Vector2(0, -742)
 speed = 225.0
 wait_time = 1.1
 first_boarding_time = 1.8

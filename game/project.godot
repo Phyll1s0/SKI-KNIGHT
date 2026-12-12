@@ -23,6 +23,7 @@ config/icon="res://image.png"
 [autoload]
 
 KeybindManager="*res://autoload/KeybindManager.gd"
+TrailOptions="*res://autoload/TrailOptions.gd"
 GameManager="*res://autoload/GameManager.gd"
 EquipmentManager="*res://autoload/EquipmentManager.gd"
 SceneManager="*res://autoload/SceneManager.gd"

@@ -7,6 +7,7 @@ const SERAC := Rect2(1056, 6, 444, 473)
 const TRESTLE := Rect2(79, 519, 350, 484)
 const PLANK := Rect2(481, 728, 575, 83)
 const PENNANT := Rect2(1128, 515, 378, 487)
+const STREAMER := Rect2(1290, 572, 215, 112)
 
 const PIERS := preload("res://assets/generated/foregrounds/viaduct.webp")
 const STONE_PIER := Rect2(104,10,368,1003)

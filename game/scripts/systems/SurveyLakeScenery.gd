@@ -3,9 +3,7 @@ extends Node2D
 const Art := preload("res://scripts/systems/AlpineStructures.gd")
 
 const INK := Color("#344952")
-const TIMBER := Color("#77615a")
 const SNOW := Color("#dcebe7")
-const SIGNAL := Color("#be6349")
 
 func _ready() -> void:
 	var ice := Node2D.new()
@@ -34,12 +32,10 @@ func _draw() -> void:
 		draw_line(Vector2(x,y),Vector2(x+42+(i%3)*9,y-2),Color(0.72,0.87,0.90,0.36),2,true)
 
 func _gauge(base: Vector2, height: float) -> void:
-	draw_line(base,base+Vector2.UP*height,TIMBER,9)
+	draw_texture_rect_region(Art.SHEET,Rect2(base.x-height*0.25,base.y-height,height*0.74,height+5),Art.PENNANT)
 	for i in range(1,int(height/14)):
 		var at := base+Vector2.UP*i*14
 		draw_line(at-Vector2(4,0),at+Vector2(8 if i%2==0 else 3,0),SNOW,3)
-	var tip := base+Vector2.UP*height
-	draw_colored_polygon(PackedVector2Array([tip,tip+Vector2(30,5),tip+Vector2(0,15)]),SIGNAL)
 
 func _draw_ice(ice: Node2D) -> void:
 	var bed: PackedVector2Array = get_node("../FloorLake/Col").polygon

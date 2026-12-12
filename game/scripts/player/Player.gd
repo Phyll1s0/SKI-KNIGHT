@@ -247,7 +247,11 @@ func _update_edge(delta: float) -> void:
 		return
 	if _brake_started and get_snowflow_ratio() >= SnowOathManager.get_snowflow_tier_one_ratio():
 		edge_speed = minf(absf(velocity.x), max_ski_speed)
-		edge_time = EDGE_WINDOW
+		edge_time = edge_window()
+
+func edge_window() -> float:
+	var base := EDGE_WINDOW*1.5 if TrailOptions.values.long_edge else EDGE_WINDOW
+	return base + (0.15 if preload("res://scripts/systems/HiddenCache.gd").trail_count() >= 3 else 0.0)
 
 func _clear_edge() -> void:
 	edge_speed = 0.0
@@ -292,6 +296,7 @@ func _physics_process(delta: float) -> void:
 	_brake_held = Input.is_action_pressed("brake")
 	_update_edge(delta)
 	if _brake_started and was_on_floor and absf(velocity.x) > 40.0:
+		PlaytestTelemetry.record_brake(absf(velocity.x))
 		SoundManager.play_brake_snow()
 	# 掉坑死亡线由地图控制；有深层路线的地图会把它放到更低处。
 	var pit_death_y := _get_current_pit_death_y()
@@ -607,6 +612,7 @@ func _apply_fall_damage_if_needed(fall_height: float) -> void:
 	take_damage(damage, Vector2.ZERO, "坠落")
 
 func _try_start_carving_dash(input_dir: float) -> bool:
+	if TrailOptions.values.steady_brake: return false
 	if not SkillManager.has_skill(SkillManager.Skill.CARVING):
 		return false
 	if _carving_dash_cooldown_timer > 0.0:
@@ -1189,6 +1195,7 @@ func take_damage(amount: int, hit_source_position: Vector2 = Vector2.ZERO, sourc
 	_flinch_timer = RiderImpact.RECOIL[_hit_weight]
 	_hurt_control_timer = _HURT_CONTROL_ASSIST_TIME + SnowOathManager.get_hit_control_recovery_bonus()
 	_log_damage_source(final_damage, hit_source_position, source_name)
+	PlaytestTelemetry.record_hit(_last_damage_source, final_damage)
 
 	# 空中受击时刷新坠落峰值高度，避免累计从更高处起算的坠落伤害
 	if not is_on_floor():
@@ -1358,6 +1365,10 @@ func respawn() -> void:
 	var have_save_point: bool = not GameManager.respawn_scene.is_empty() and GameManager.respawn_position != Vector2.ZERO
 	var spawn_target: String = SceneManager.SAVE_RESPAWN_POINT if have_save_point else "DefaultSpawn"
 	var target_scene: String = GameManager.respawn_scene
+	var court := get_tree().current_scene
+	if court and court.has_method("can_retry_court") and court.can_retry_court():
+		target_scene = court.scene_file_path
+		spawn_target = SceneManager.COURT_RETRY
 	if target_scene.is_empty():
 		var cs: Node = get_tree().current_scene
 		if cs != null:

@@ -46,11 +46,22 @@ static func terrain(canvas: Control, survey, offset: Vector2, scale: float, clip
 							canvas.draw_line(Vector2(x,y+5.5),Vector2(x+3.5,y+2.5),Color("#7fa49e99"),0.9,true)
 						x += 14.0
 			canvas.draw_line(l,r,INK if local else FADED,2.8 if local else 1.9,true)
+	for draft: PackedVector2Array in survey.drafts:
+		var last := Vector2.INF
+		for i in 21:
+			var at := draft[0].lerp(draft[1],i/20.0)
+			var p := offset + at*scale
+			if not clip.grow(-5).has_point(p) or not GameManager.chart_shows(scene,survey.room_at(at),at):
+				last = Vector2.INF
+				continue
+			if not last.is_finite() or p.distance_to(last) >= 18:
+				canvas.draw_polyline(PackedVector2Array([p+Vector2(-4,3),p,p+Vector2(4,3)]),Color("#85d6e5"),1.5,true)
+				last = p
 	for cabin: Node2D in survey.cabins:
 		if not is_instance_valid(cabin):
 			continue
 		var pos := offset + cabin.global_position * scale
-		if clip.grow(-4).has_point(pos) and (survey.rooms.is_empty() or GameManager.is_room_discovered(scene,survey.room_at(cabin.global_position))):
+		if clip.grow(-5).has_point(pos) and (survey.rooms.is_empty() or GameManager.chart_shows(scene,survey.room_at(cabin.global_position),cabin.global_position)):
 			canvas.draw_rect(Rect2(pos-Vector2(5,2.5),Vector2(10,5)),CABLE)
 
 static func glyph(canvas: Control, kind: String, p: Vector2) -> void:

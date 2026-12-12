@@ -3,6 +3,7 @@ extends RefCounted
 # The same surveyed runs are used by the live map and the paused atlas.
 var runs: Dictionary = {}
 var cabins: Array[Node2D] = []
+var drafts: Array[PackedVector2Array] = []
 var rooms: Array[Dictionary] = []
 var measure_relief := false
 var _ink: Dictionary = {}
@@ -11,6 +12,10 @@ func collect(map: Node, definitions: Array[Dictionary]) -> void:
 	runs.clear()
 	_ink.clear()
 	cabins.clear()
+	drafts.clear()
+	if map.is_inside_tree():
+		for wind in map.get_tree().get_nodes_in_group("wind_column"):
+			if map.is_ancestor_of(wind): drafts.append(wind.survey_draft())
 	rooms = definitions.duplicate()
 	rooms.sort_custom(func(a: Dictionary, b: Dictionary): return a.rect.get_area() < b.rect.get_area())
 	for body: StaticBody2D in map.find_children("*", "StaticBody2D", true, false):

@@ -1,0 +1,145 @@
+extends "res://tests/SkiTraversalAudit.gd"
+
+func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
+	_run.call_deferred()
+
+func _run() -> void:
+	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
+		get_tree().quit(2)
+		return
+	await _options()
+	await _tower()
+	PlaytestTelemetry.start_new_save_session()
+	for chapter in ["GlacierMaze","BlizzardHighlands","IceCave","SnowyPeak"]:
+		await _retry(chapter)
+	PlaytestTelemetry.discard_session()
+	SoundManager._release_all_audio_for_shutdown()
+	for issue in failures: push_error(issue)
+	if failures.is_empty(): print("TRAIL_RETRY_AUDIT_OK")
+	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _options() -> void:
+	var menu = load("res://scenes/ui/PauseMenu.tscn").instantiate()
+	add_child(menu)
+	menu.open_menu()
+	menu._show_controls(true)
+	await _frames(2)
+	_expect(menu.get_node("Controls").first.has_focus(),"pause options have initial focus")
+	var pad = menu.get_node("GamepadSettings")
+	pad.open_panel()
+	var initial: float = pad.sensitivity_slider.value
+	pad.sensitivity_slider.value = 0.91
+	_expect(pad.sensitivity_slider.has_focus() and is_equal_approx(InputMap.action_get_deadzone("move_left"),0.09),"increasing sensitivity reduces dead zone")
+	pad.sensitivity_slider.value = initial
+	pad.close_panel()
+	_expect(get_tree().paused and menu.get_node("Controls").is_ancestor_of(get_viewport().gui_get_focus_owner()),"return to options, still paused")
+	menu.get_node("Controls").back.emit()
+	_expect(menu.get_node("VBox/SettingsBtn").has_focus(),"back returns to settings")
+	menu.close_menu()
+	menu.free()
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_D
+	_expect(not KeybindManager.conflict("jump",key).is_empty(),"reject occupied key")
+	var old := TrailOptions.values.duplicate()
+	TrailOptions.change("music",0.0)
+	TrailOptions.change("steady_brake",true)
+	var cfg := ConfigFile.new()
+	_expect(cfg.load(TrailOptions.FILE)==OK and cfg.get_value("options","steady_brake"),"assist persists")
+	_expect(AudioServer.is_bus_mute(AudioServer.get_bus_index("Score")),"score muted")
+	_expect(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Trail")),"effects remain audible")
+	for option in ["music","steady_brake"]: TrailOptions.change(option,old[option])
+
+func _tower() -> void:
+	var map = load("res://scenes/maps/BlizzardHighlands.tscn").instantiate()
+	get_tree().root.add_child(map)
+	get_tree().current_scene = map
+	var rider: CharacterBody2D = map._player
+	for mob in map.get_children():
+		if mob is CharacterBody2D and mob != rider: mob.queue_free()
+	rider.travel_rescue_passage(Vector2(818,702))
+	await _frames(75)
+	_expect(rider.is_on_floor() and rider.position.y>724 and absf(rider.position.x-818)<54,"low road stays grounded "+str(rider.position))
+	Input.action_press("jump")
+	await _frames(9)
+	Input.action_release("jump")
+	Input.action_press("brake")
+	await _frames(57)
+	Input.action_release("brake")
+	_expect(rider.position.y>724,"aborted ascent returns to low road "+str(rider.position))
+	Input.action_press("jump")
+	await _frames(8)
+	Input.action_release("jump")
+	await _frames(96)
+	_expect(rider.is_on_floor() and absf(rider.position.y-385)<14,"jump reaches tower "+str(rider.position))
+	await _ski(rider,1250)
+	_expect(rider.position.y<302,"crest is skiable "+str(rider.position))
+	const Caches := preload("res://scripts/systems/HiddenCache.gd")
+	var base: float = rider.edge_window()
+	for i in 3: GameManager.set_story_flag(Caches._TRAIL_CACHE_IDS[i],true)
+	_expect(is_equal_approx(rider.edge_window(),base+0.15),"three trail pieces extend the stored edge")
+	for i in 3: GameManager.set_story_flag(Caches._TRAIL_CACHE_IDS[i],false)
+	var mini = map.get_node("HUD/Minimap")
+	_expect(not mini.panel.visible,"pocket map starts stowed")
+	_pad(JOY_BUTTON_RIGHT_STICK,true)
+	_expect(mini.panel.visible,"stick opens pocket map")
+	_pad(JOY_BUTTON_RIGHT_STICK,false)
+	_expect(not mini.panel.visible,"release stows map")
+	_pad(JOY_BUTTON_BACK,true)
+	_pad(JOY_BUTTON_BACK,false)
+	for i in 4:
+		_pad(JOY_BUTTON_LEFT_SHOULDER,true)
+		_pad(JOY_BUTTON_LEFT_SHOULDER,false)
+	_expect(mini.full_map.is_open() and mini.full_map._zoom>1.79,"shoulder zoom enters survey")
+	_pad(JOY_BUTTON_B,true)
+	_pad(JOY_BUTTON_B,false)
+	_expect(not get_tree().paused and not mini.full_map.is_open(),"B returns to play")
+	get_tree().current_scene = self
+	map.free()
+	await _frames(4)
+
+func _pad(index: JoyButton, pressed: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = index
+	event.pressed = pressed
+	get_viewport().push_input(event)
+
+func _retry(chapter: String) -> void:
+	var path := "res://scenes/maps/"+chapter+".tscn"
+	var gate := "VaultMouth" if chapter=="GlacierMaze" else "CourtMouth"
+	var id := ["boss1","boss2","boss3","final_boss"][["GlacierMaze","BlizzardHighlands","IceCave","SnowyPeak"].find(chapter)] as String
+	GameManager.set_story_flag(id+"_defeated",false)
+	GameManager.set_story_flag(id+"_intro_seen",true)
+	GameManager.respawn_scene = "res://scenes/maps/TestMap.tscn"
+	GameManager.respawn_position = Vector2(311,707)
+	SceneManager._spawn_point_name = "DefaultSpawn"
+	var map = load(path).instantiate()
+	get_tree().root.add_child(map)
+	get_tree().current_scene = map
+	if chapter == "IceCave":
+		var grille = map.get_node("GeneratedBoss3ArenaLayout/Boss3ArenaGate")
+		_expect(not grille.has_node("ColVisual"),"open grille does not have a duplicate ice wall")
+	map._player.travel_rescue_passage(map.get_node(gate).position+Vector2.UP*29)
+	await _frames(40)
+	_press_interact()
+	await _frames(55)
+	_expect(map.can_retry_court(),chapter+" retry only in live court")
+	if map.can_retry_court():
+		map._player.die()
+		var start := Engine.get_physics_frames()
+		await _frames(160)
+		map = get_tree().current_scene
+		_expect(map.scene_file_path==path and InteractionFocus.focused==map.get_node(gate),chapter+" respawn at entrance")
+		_expect(GameManager.respawn_position==Vector2(311,707) and GameManager.respawn_scene.ends_with("TestMap.tscn"),chapter+" keep saved camp")
+		_press_interact()
+		await _frames(55)
+		var elapsed := (Engine.get_physics_frames()-start)/60.0
+		print("RETRY ",chapter," reentry check at ",elapsed,"s")
+		_expect(map.can_retry_court() and elapsed<30,chapter+" re-enter")
+		var attempts := PlaytestTelemetry._events_of_type("court_entry")
+		_expect(not attempts.is_empty() and attempts.back().has("retry_seconds"),chapter+" measured retry")
+		GameManager.set_story_flag(id+"_defeated",true)
+		_expect(not map.can_retry_court(),chapter+" no retry after victory")
+	get_tree().current_scene = self
+	map.free()
+	await _frames(5)
