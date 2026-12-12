@@ -37,6 +37,9 @@ func _run() -> void:
 		_expect(camera.zoom.x<trail_zoom.x and not get_tree().paused, chapter+" frames the whole duel after its intro")
 		_expect(GameManager.current_room_id==info[0] and rider.is_on_floor(),chapter+" lands inside at "+str(rider.position))
 		var cue: String = {"BlizzardHighlands":"Guard","IceCave":"Giant","SnowyPeak":"King"}[chapter]
+		KeybindManager.prompt_changed.emit()
+		_expect(back.locked() and back.rider == null and back.mouth.barrier.visible,
+			chapter + " keeps the painted threshold shut when prompts refresh")
 		_expect(not back.can_focus() and SoundManager._score_key==cue,chapter+" seals and scores the duel")
 		var boss = map.get_node({"BlizzardHighlands":"FrozenGuardBoss","IceCave":"AvalancheGiantBoss","SnowyPeak":"SnowKingBoss"}[chapter])
 		_expect(map.get_node("HUD")._keeper == boss, chapter+" shows the active keeper only inside the court")
@@ -54,11 +57,15 @@ func _run() -> void:
 		boss.hp = roundi(boss.max_hp*(0.5 if chapter=="SnowyPeak" else 0.32))
 		await _frames(6)
 		_expect(boss._phase2 and SoundManager._score_key==cue+"Rise",chapter+" escalates on the actual phase change")
+		var purse := GameManager.gold
+		var reward: int = {"BlizzardHighlands":150, "IceCave":220, "SnowyPeak":200}[chapter]
 		boss._die()
 		var disk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
+		_expect(disk.gold == purse + reward, chapter + " saves the full reward before any coin can touch the rider")
 		_expect(disk.story_flags.get(info[4],false),chapter+" saves before the victory sequence")
 		await _frames(950 if chapter == "SnowyPeak" else 450)
 		_expect(GameManager.has_story_flag(info[4]) and back.can_focus() and SoundManager._score_key==chapter,chapter+" restores the exit and chapter score")
+		_expect(not back.locked() and not back.mouth.barrier.visible, chapter + " clears the seal with the collision")
 		_expect(InteractionFocus.focused==back,chapter+" return door has input focus")
 		_press_interact()
 		await _frames(65)

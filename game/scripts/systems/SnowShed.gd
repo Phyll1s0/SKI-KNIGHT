@@ -11,6 +11,7 @@ func _ready() -> void:
 	_mass("WestCap",WEST)
 	_mass("EastCap",EAST)
 	_mass("PackedDrift",LOW)
+	Art.place(self,"EaveBrace",Art.TRESTLE,Vector2(1140,690),Vector2(52,79),Color("#a1afbf"),-1)
 	Art.place(self,"WestAbutment",Art.TRESTLE,Vector2(1265,694),Vector2(100,105),Color("#b6c2cb"))
 	for deck in [$WestMezzanine, $EastMezzanine]:
 		var base := Vector2(deck.position.x + deck.profile[-1].x * 0.5, 0)

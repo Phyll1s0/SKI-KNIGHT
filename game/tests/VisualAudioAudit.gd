@@ -323,7 +323,14 @@ func _test_map_visual_runtime() -> void:
 		_expect(section != null and section.mesh != null and section.mesh.get_surface_count() == 1,
 				"%s has a continuous painted snow-and-bedrock face" % path.get_file())
 		var shelves := map.find_children("SnowShelf", "Sprite2D", true, false)
-		if path.get_file() != "TestMap.tscn":
+		if path.get_file() == "SnowyPeak.tscn":
+			var vertices: PackedVector2Array = section.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			for id in ["ShelfA", "ShelfB"]:
+				var landing = map.get_node(id)
+				_expect(landing.externally_skinned and landing.profile.size() >= 8, id+" uses a continuous sculpted landing")
+				for pt in landing.profile:
+					_expect(vertices.has(landing.position + pt), id+" has snow exactly on the riding edge at "+str(pt))
+		elif path.get_file() != "TestMap.tscn":
 			_expect(not shelves.is_empty(), "%s has painted landings" % path.get_file())
 		for shelf: Sprite2D in shelves:
 			var col := shelf.get_parent() as CollisionShape2D

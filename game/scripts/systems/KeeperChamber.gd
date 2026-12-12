@@ -37,22 +37,43 @@ static func install(map: Node2D, definitions: Array[Dictionary], key: String) ->
 	var inside = Door.instantiate()
 	inside.name = "CourtReturn"
 	inside.position = THRESHOLD
+	inside.unlock_flag = data[4]
 	outside.other = inside
 	inside.other = outside
 	for door in [outside,inside]:
 		door.into_wall = true
+		door.keeper_index = {"BlizzardHighlands":1, "IceCave":2, "SnowyPeak":3}[key]
 		door.rider = map._player
 		door.passage_verb = "出厅" if door == inside else "入厅"
 		map.add_child(door)
+	inside.mouth.scale *= 0.78
 	hall.return_door = inside
 	map.register_court(data[0],data[4],outside.position)
 	GameManager.story_flag_changed.connect(hall._flag_changed)
 	hall._flag_changed(data[4], GameManager.has_story_flag(data[4]))
 
+# Fire the introduction inside the court, never on the approach slope.
+static func watch_entry(map: Node2D, entered: Callable) -> void:
+	var trigger := Area2D.new()
+	trigger.name = "CourtEntry"
+	trigger.position = THRESHOLD + Vector2.UP * 60
+	trigger.collision_layer = 0
+	trigger.collision_mask = 2
+	var col := CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(180, 170)
+	col.shape = shape
+	trigger.add_child(col)
+	trigger.body_entered.connect(func(body: Node):
+		if body.is_in_group("player"):
+			trigger.set_deferred("monitoring", false)
+			entered.call()
+	)
+	map.add_child(trigger)
+
 func _flag_changed(flag: String, value: bool) -> void:
 	if flag == HALLS[chapter][4]:
 		return_door.rider = get_parent()._player if value else null
-		return_door.mouth.set_barred(not value)
 
 func frame_room(room_id: String, camera: Camera2D) -> void:
 	if camera == null: return

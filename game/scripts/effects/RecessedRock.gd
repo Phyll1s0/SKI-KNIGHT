@@ -5,12 +5,14 @@ func fit(mouth: Sprite2D) -> void:
 	texture = mouth.texture
 	var cell := texture.get_size() / Vector2(mouth.hframes, mouth.vframes)
 	var origin := mouth.offset
+	var tile := Vector2(mouth.frame_coords) * cell
 	var points := PackedVector2Array()
 	var texels := PackedVector2Array()
 	var colors := PackedColorArray()
 	var faces: Array[PackedInt32Array] = []
 	var space := get_world_2d().direct_space_state
 	var albedo := Color("#cfebf3") if mouth.frame == 0 else Color("#f1e9e3")
+	if mouth.vframes > 1: albedo = Color.WHITE
 	for i in 25:
 		var t := i / 24.0
 		var x := origin.x + cell.x * t
@@ -24,7 +26,7 @@ func fit(mouth: Sprite2D) -> void:
 		var fade := smoothstep(0.026, 0.17, minf(t, 1.0 - t))
 		for v in [0.0, 1.0]:
 			points.append(Vector2(x, origin.y + cell.y * v + bend))
-			texels.append(Vector2((mouth.frame + t) * cell.x, v * cell.y))
+			texels.append(tile + Vector2(t, v) * cell)
 			colors.append(Color(albedo, fade))
 		if i > 0:
 			var n := 2 * i

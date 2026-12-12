@@ -12,6 +12,7 @@ var region: Region = Region.TIMBER
 var sign_kind := 0
 var _bank_props := false
 var compact := false
+var keeper_index := -1
 var timbered := false
 var barrier: Sprite2D
 var rock: Polygon2D
@@ -30,7 +31,15 @@ func _ready() -> void:
 	hframes = 4
 	var factor := 1.0
 	var natural := kind == Kind.ENTRANCE and not timbered and (region in [Region.GLACIER, Region.SUMMIT] or highlands)
-	if kind <= Kind.SUPPLIES:
+	if keeper_index >= 0:
+		texture = preload("res://assets/generated/foregrounds/keeper_thresholds.webp")
+		hframes = 2
+		vframes = 2
+		frame = keeper_index
+		factor = [0.38, 0.42, 0.44, 0.49][frame]
+		self_modulate = [Color("#cfedff"), Color("#d1dfed"), Color("#99c0dd"), Color("#fff2e8")][frame]
+		natural = true
+	elif kind <= Kind.SUPPLIES:
 		texture = preload("res://assets/generated/foregrounds/trail_stations.png")
 		vframes = 2
 		frame = int(kind) * hframes + int(region)
@@ -71,13 +80,16 @@ func _ready() -> void:
 				factor = 0.29
 	centered = false
 	offset = Vector2(-float(texture.get_width()) / (2 * hframes), -float(texture.get_height()) / vframes)
-	if natural:
+	if keeper_index >= 0:
+		# The arched lintels are asymmetric. Pin their openings, not the enclosing rocks.
+		offset += [Vector2(-4,63), Vector2(14,59), Vector2(-4,51), Vector2(6,51)][frame]
+	elif natural:
 		offset.y += 10.0
 	elif kind == Kind.OUTFITTER:
 		offset.y += 7.0
 	scale = Vector2.ONE * factor
 	if natural:
-		scale.y *= 1.12
+		if keeper_index < 0: scale.y *= 1.12
 		if get_parent().name == &"PortalBack":
 			scale.x *= -1.0
 		rock = preload("res://scripts/effects/RecessedRock.gd").new()

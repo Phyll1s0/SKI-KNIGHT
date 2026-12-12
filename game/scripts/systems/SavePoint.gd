@@ -14,6 +14,7 @@ signal rested
 var _saved_feedback := 0.0
 var _player_nearby: CharacterBody2D = null
 var _rest_menu: RestMenu = null
+var _checked_in := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -27,15 +28,20 @@ func _ready() -> void:
 	if not KeybindManager.prompt_changed.is_connected(_refresh_prompt):
 		KeybindManager.prompt_changed.connect(_refresh_prompt)
 	_refresh_prompt()
-	_activate_existing_player.call_deferred()
 
 func _process(delta: float) -> void:
 	if _saved_feedback > 0.0:
 		_saved_feedback = maxf(0.0, _saved_feedback - delta)
 		if is_zero_approx(_saved_feedback): _refresh_prompt()
 
+func _physics_process(_delta: float) -> void:
+	# A wind lift can carry the rider through the area before reaching its ledge.
+	if not _checked_in and has_nearby_player() and not get_tree().paused:
+		_checked_in = true
+		_activate_for_body(_player_nearby)
+
 func can_focus() -> bool:
-	return not quiet_arrival and _player_nearby != null and _rest_menu != null and not _rest_menu.is_open()
+	return not quiet_arrival and has_nearby_player() and _rest_menu != null and not _rest_menu.is_open()
 
 func use_focused() -> void:
 	_rest_menu.open_menu()
@@ -44,32 +50,17 @@ func _on_body_entered(body: Node) -> void:
 	if body is CharacterBody2D and body.is_in_group("player"):
 		_player_nearby = body as CharacterBody2D
 		_refresh_prompt()
-	_activate_for_body(body)
 
 func _on_body_exited(body: Node) -> void:
 	if body == _player_nearby:
 		quiet_arrival = false
+		_checked_in = false
 		_player_nearby = null
 		_refresh_prompt()
 
-func _activate_existing_player() -> void:
-	await get_tree().physics_frame
-	if not monitoring:
-		return
-	for body in get_overlapping_bodies():
-		if body is CharacterBody2D and body.is_in_group("player"):
-			_player_nearby = body as CharacterBody2D
-			_refresh_prompt()
-		_activate_for_body(body)
-		return
-
-func _activate_for_body(body: Node) -> void:
-	if not body.is_in_group("player"):
-		return
+func _activate_for_body(body: CharacterBody2D) -> void:
 	activated.emit(_get_pacing_id())
-	var respawn_pos: Vector2 = global_position
-	if body is Node2D:
-		respawn_pos.y = (body as Node2D).global_position.y
+	var respawn_pos := Vector2(global_position.x, body.global_position.y)
 	var current_scene_path := ""
 	if get_tree().current_scene != null:
 		current_scene_path = String(get_tree().current_scene.scene_file_path)
@@ -82,11 +73,12 @@ func _activate_for_body(body: Node) -> void:
 	_show_saved_feedback()
 
 func has_nearby_player() -> bool:
-	return _player_nearby != null
+	return is_instance_valid(_player_nearby) and _player_nearby.is_on_floor()
 
 func rest_and_save(persist_progress: bool = true) -> bool:
-	if _player_nearby == null:
+	if not has_nearby_player():
 		return false
+	_checked_in = true
 	_update_respawn_for_body(_player_nearby)
 	activated.emit(_get_pacing_id())
 	GameManager.heal(GameManager.player_max_hp)
@@ -101,11 +93,8 @@ func rest_and_save(persist_progress: bool = true) -> bool:
 func _get_pacing_id() -> String:
 	return pacing_id.strip_edges() if not pacing_id.strip_edges().is_empty() else String(name)
 
-func _update_respawn_for_body(body: Node) -> void:
-	var respawn_pos: Vector2 = global_position
-	if body is Node2D:
-		respawn_pos.y = (body as Node2D).global_position.y
-	GameManager.respawn_position = respawn_pos
+func _update_respawn_for_body(body: CharacterBody2D) -> void:
+	GameManager.respawn_position = Vector2(global_position.x, body.global_position.y)
 	if get_tree().current_scene != null and not get_tree().current_scene.scene_file_path.is_empty():
 		GameManager.respawn_scene = String(get_tree().current_scene.scene_file_path)
 

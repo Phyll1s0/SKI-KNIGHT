@@ -36,9 +36,7 @@ var _attack_action_timer: float = 0.0
 var _attack_hit_done: bool = false
 var _hurt_timer: float = 0.0
 var _facing_dir: float = 1.0
-var _anim_name: String = ""
-var _anim_timer: float = 0.0
-var _anim_index: int = 0
+
 var _is_dead: bool = false
 var _chase_elapsed := 0.0
 var _slide_cooldown := 0.8
@@ -63,37 +61,8 @@ var state: State = State.PATROL
 var _player: CharacterBody2D = null
 var _telegraph: BossAttackTelegraph = null
 
-const _ANIM_SEQUENCES := {
-	"walk": [0,4,5,1,5,4],
-	"attack": [2,3], "hurt":[0], "dead":[2],
-}
+const WALK := [0,4,5,1,5,4]
 const _SWING := preload("res://assets/generated/animation/guard_weight_transfer.tres")
-
-func _play_anim(anim_name: String, delta: float, frame_time: float = 0.14) -> void:
-	if sprite == null or not _ANIM_SEQUENCES.has(anim_name):
-		return
-	if _anim_name != anim_name:
-		_anim_name = anim_name
-		_anim_timer = 0.0
-		_anim_index = 0
-	var frames: Array = _ANIM_SEQUENCES[anim_name]
-	if frames.is_empty():
-		return
-	sprite.frame = int(frames[_anim_index % frames.size()])
-	if frames.size() <= 1:
-		return
-	_anim_timer += delta
-	if _anim_timer >= frame_time:
-		_anim_timer = fmod(_anim_timer, frame_time)
-		_anim_index = (_anim_index + 1) % frames.size()
-		sprite.frame = int(frames[_anim_index])
-
-func _snap_anim(anim_name: String) -> void:
-	if sprite == null or not _ANIM_SEQUENCES.has(anim_name):
-		return
-	var frames: Array = _ANIM_SEQUENCES[anim_name]
-	if not frames.is_empty():
-		sprite.frame = int(frames[0])
 
 var _stance := _ANIMATION_TIMELINE.new()
 
@@ -180,10 +149,11 @@ func _physics_process(delta: float) -> void:
 	if state not in [State.PATROL,State.HURT] and not _COMBAT_RULES.has_footing_ahead(self,int(signf(velocity.x))):
 		velocity.x = 0.0
 	move_and_slide()
+	_stance.walk(self, state in [State.PATROL, State.CHASE], 32.0, delta)
 	_update_weight_transfer(delta)
 
-	# Flip sprite to face movement direction
-	if absf(velocity.x) > 0.1 and state in [State.PATROL,State.CHASE]:
+	# During spacing the guard keeps the shield toward the rider.
+	if absf(velocity.x) > 0.1 and state == State.PATROL:
 		_set_facing(velocity.x)
 
 # ── Patrol ─────────────────────────────────────────────────
@@ -198,7 +168,8 @@ func _update_weight_transfer(delta: float) -> void:
 	var tilt := _facing_dir * _SWING.sample(t) * 0.14
 	var load := 0.0
 	if state in [State.PATROL,State.CHASE]:
-		var step := fmod((_anim_index + _anim_timer/(0.06 if state==State.PATROL else 0.04))/3.0,1.0)
+		sprite.frame = WALK[roundi(_stance.stride * WALK.size()) % WALK.size()]
+		var step := fmod(_stance.stride * 2.0, 1.0)
 		load = 0.055*sin(PI*step)*minf(absf(velocity.x)/75.0,1.0)
 	elif state in [State.ATTACK_WINDUP,State.ATTACK_ACTIVE,State.ATTACK_RECOVERY]:
 		load = 0.09*sin(PI*t)
@@ -216,7 +187,6 @@ func _update_weight_transfer(delta: float) -> void:
 	_stance.plant_on_snow(sprite, $CollisionShape2D, 140, Vector2.ONE * 0.55, tilt, load, delta, 0.35)
 
 func _do_patrol(delta: float) -> void:
-	_play_anim("walk", delta, 0.06)
 	_patrol_dir = _COMBAT_RULES.patrol_direction(self, _patrol_dir, patrol_range)
 	velocity.x = move_toward(velocity.x,move_speed*_patrol_dir,420.0*delta)
 
@@ -228,7 +198,6 @@ func _do_patrol(delta: float) -> void:
 
 # ── Chase ──────────────────────────────────────────────────
 func _do_chase(delta: float) -> void:
-	_play_anim("walk", delta, 0.04)
 	if not is_instance_valid(_player):
 		state = State.PATROL
 		return
@@ -399,7 +368,7 @@ func _try_apply_slash_hit() -> void:
 		_player.take_damage(attack_damage, global_position, "雪人冰刃横斩")
 
 func _do_hurt(delta: float) -> void:
-	_play_anim("hurt", delta)
+	sprite.frame = 0
 	_hurt_timer -= delta
 	velocity.x = move_toward(velocity.x, 0.0, 700.0 * delta)
 	if _hurt_timer <= 0.0:
@@ -435,8 +404,7 @@ func _trail_angle() -> float:
 	return Vector2.UP.angle_to(get_floor_normal()) if is_on_floor() else 0.0
 
 func _clear_blade_line() -> bool:
-	var ray := PhysicsRayQueryParameters2D.create(global_position,_player.global_position,1,[get_rid(),_player.get_rid()])
-	return get_world_2d().direct_space_state.intersect_ray(ray).is_empty()
+	return _COMBAT_RULES.share_lane(self, _player)
 
 # ── Damage / Death ─────────────────────────────────────────
 func take_damage(amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
@@ -452,7 +420,7 @@ func take_damage(amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
 	else:
 		if _telegraph != null:
 			_telegraph.hide_warning()
-		_snap_anim("hurt")
+		sprite.frame = 0
 		# Brief stagger: push back
 		var dir: float = sign(global_position.x - (_hit_pos.x if _hit_pos != Vector2.ZERO else global_position.x - 1.0))
 		velocity.x = dir * 150.0
@@ -476,7 +444,7 @@ func _die() -> void:
 	attack_area.set_deferred("monitoring",false)
 	if _telegraph != null:
 		_telegraph.hide_warning()
-	_snap_anim("dead")
+	sprite.frame = 2
 	GameManager.gain_exp(exp_reward)
 	var gold_amount: int = randi_range(gold_min, gold_max)
 	GameManager.drop_gold(gold_amount, get_parent(), global_position)

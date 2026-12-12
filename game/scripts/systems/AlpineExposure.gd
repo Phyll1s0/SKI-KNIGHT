@@ -1,6 +1,7 @@
 extends RefCounted
 
 const SURVEY := preload("res://scripts/systems/MapVisualHelper.gd")
+const Ridge := preload("res://scripts/systems/RidgeContour.gd")
 const TREELINE := preload("res://assets/generated/foregrounds/alpine_treeline.webp")
 const FACES := [preload("res://assets/generated/terrain/exposure_timber.webp"),
 	preload("res://assets/generated/terrain/exposure_firn.webp"),
@@ -13,9 +14,9 @@ const BEDS := [
 	["GlacierMoraine", "EastCirque/BasinSnow"],
 	["FloorEntry", "SlopeEntryR", "SlopePreRidge", "FloorRidge1", "SlopeRidge1R", "SlopeRidge2L",
 	 "FloorRidge2", "SlopeTrenchEntry", "StormTrench", "SlopeTrenchExit", "FloorExit", "SlopeFinalR", "SlopeFinalL", "FloorFinal", "SurveyLake/FloorLake", "SurveyLake/ShelfWest", "SurveyLake/ShelfEast"],
-	["SummitSpine", "FloorBossArena", "SlopeDescentA", "ValleyFloorA", "SlopeDescentB", "ValleyFloorB", "SlopeFinal", "FloorExit"],
+	["SummitSpine", "HomewardRun"],
 	["FloorMidA", "SlopeEntryR", "SlopeMid1L", "FloorMidB", "FloorMidC", "FloorMidD",
-	 "FloorDeepA", "FloorDeepB", "SlopeDeep1R", "SlopeDeep2L", "SlopeDeepSteepR"]]
+	 "ChainMemoryFloor", "FloorDeepA", "FloorDeepB", "SlopeDeep1R", "SlopeDeep2L", "SlopeDeepSteepR"]]
 # Undercut routes share the floor shader, but must never enter the valley
 # union used for seating props beneath the traversable overhangs.
 const CIRQUE_SHELVES := ["SealedIceArchiveShelf", "EastCirque/LockSpur", "EastCirque/BlueArete", "EastCirque/LaunchSpur",
@@ -59,8 +60,7 @@ static func install(map: Node2D) -> void:
 			# the camera, retaining the real underside everywhere a rider can pass.
 			# Concave runout inserts already overlap the floor: a convex hull
 			# would flatten their bends and draw snow above the collision.
-			if child is CollisionShape2D and (zone == 2 or (zone == 3 and path in ["SlopeDescentA", "ValleyFloorA", "SlopeDescentB",
-					"ValleyFloorB", "SlopeFinal", "FloorExit"])):
+			if child is CollisionShape2D and zone == 2:
 				var limits := Rect2(polygon[0], Vector2.ZERO)
 				for point in polygon:
 					limits = limits.expand(point)
@@ -68,11 +68,6 @@ static func install(map: Node2D) -> void:
 				polygon.append(Vector2(limits.end.x, 1520))
 				polygon = Geometry2D.convex_hull(polygon)
 				polygon.resize(polygon.size() - 1)
-			if zone==3 and path=="FloorBossArena" and child is CollisionShape2D:
-				# Only the eastern overhang shelters a descending route. The western
-				# half meets the summit spine and the solid rock below the first bend.
-				_join(shells,PackedVector2Array([Vector2(2800,320),Vector2(3600,320),
-					Vector2(3600,1520),Vector2(2800,1520)]))
 			if path in CIRQUE_SHELVES or path.begins_with("SurveyLake/Shelf"):
 				shelves.append(polygon)
 			else:
@@ -98,6 +93,42 @@ static func install(map: Node2D) -> void:
 	var margins := PackedColorArray()
 	for outline in shells: _cut_section(outline, zone, verts, uvs, margins)
 	for shelf in shelves: _cut_section(shelf, zone, verts, uvs, margins, true)
+	# A gallery is solid only along its lip. Share the valley's snow and world
+	# strata, but never feed its recessed face into pathfinding or prop seating.
+	var gallery_root := map.get_node_or_null("EntryValleyTerrain") if zone == 0 else map
+	if gallery_root != null and zone != 1:
+		for ledge in gallery_root.get_children():
+			if not ledge is Ridge or ledge.valley_floor.is_empty():
+				continue
+			var section: PackedVector2Array = ledge.profile.duplicate()
+			# A bank may continue beyond the lip or stop short at a drop.
+			# Only skin the actual span; never close a gap to the next ledge.
+			var left := section[0].x
+			var right := section[-1].x
+			var xs: Array[float] = [left, right]
+			if zone == 0:
+				# Taper the underside of a cornice, never the rideable edge.
+				for inset in [8, 20, 43, 64]:
+					if right - left > 2 * inset:
+						xs.append(left + inset)
+						xs.append(right - inset)
+			for p in ledge.valley_floor:
+				if p.x > left and p.x < right and not xs.has(p.x):
+					xs.append(p.x)
+			xs.sort()
+			xs.reverse()
+			for x in xs:
+				var top: float = ledge.surface_y(x)
+				var bed := maxf(top + 5.0, Ridge.height_at(ledge.valley_floor, x))
+				if zone == 0:
+					var inset := minf(x - left, right - x)
+					var depth := lerpf(9, ledge.thickness + 30, smoothstep(0, 64, inset))
+					bed = minf(bed, top + depth)
+				section.append(Vector2(x, bed))
+			var local: Transform2D = map.global_transform.affine_inverse() * ledge.global_transform
+			_cut_section(local * section, zone, verts, uvs, margins, false, true)
+			ledge.externally_skinned = true
+			ledge.queue_redraw()
 	if not verts.is_empty():
 		var buffers := []
 		buffers.resize(Mesh.ARRAY_MAX)
@@ -109,6 +140,14 @@ static func install(map: Node2D) -> void:
 		rock.mesh = mesh
 	map.add_child(rock)
 	var floor_at := _bed_below.bind(shells)
+	for shaft in map.get_tree().get_nodes_in_group("wind_column"):
+		if not map.is_ancestor_of(shaft) or not shaft.jump_entry:
+			continue
+		var center := map.to_local(shaft.global_position)
+		var launch: float = center.x - shaft.column_size.x * 0.72
+		var surface := _bed_below(launch, center.y - 120, shells)
+		if not is_inf(surface):
+			shaft.mark_launch(map.to_global(Vector2(launch, surface)))
 	preload("res://scripts/systems/TrailEdges.gd").install(map, zone, floor_at)
 	for prop: Sprite2D in map.find_children("Foreground*", "Sprite2D", true, false):
 		if not String(prop.get_parent().name).ends_with("ForegroundSet"): continue
@@ -187,7 +226,7 @@ static func _crossings(poly: PackedVector2Array, x: float) -> Array[PackedVector
 	edges.sort_custom(func(a, b): return _height(a,x) < _height(b,x))
 	return edges
 
-static func _cut_section(poly: PackedVector2Array, zone: int, verts: PackedVector2Array, uv: PackedVector2Array, margins: PackedColorArray, shelf := false) -> void:
+static func _cut_section(poly: PackedVector2Array, zone: int, verts: PackedVector2Array, uv: PackedVector2Array, margins: PackedColorArray, shelf := false, gallery := false) -> void:
 	var ends: Array[Vector3] = []
 	# Only weather a bare cliff face. An internal joint must remain opaque.
 	for i in poly.size():
@@ -205,7 +244,7 @@ static func _cut_section(poly: PackedVector2Array, zone: int, verts: PackedVecto
 			for j in steps:
 				var pair: Array[PackedVector2Array] = []
 				var coords: Array[PackedVector2Array] = []
-				var sides := PackedFloat32Array()
+				var sides := PackedColorArray()
 				for t in [float(j)/steps, float(j+1)/steps]:
 					var x := lerpf(xs[i-1],xs[i],t)
 					var y := _height(edges[k],x)
@@ -220,7 +259,10 @@ static func _cut_section(poly: PackedVector2Array, zone: int, verts: PackedVecto
 						for cliff in ends:
 							var dy := y+d-clampf(y+d,cliff.y,cliff.z)
 							margin = minf(margin, Vector2(x-cliff.x,dy).length()/48.0)
-						sides.append(margin)
+						var depth := 1.0
+						if gallery:
+							depth -= smoothstep(minf(38,bed*0.3), minf(265,bed), d)
+						sides.append(Color(margin,depth,1,1))
 						column.append(Vector2(x,y+d))
 						var v := 0.105 * minf(1.0,d/powder) + 0.86*(1.0-exp(-maxf(0.0,d-powder)/245.0))
 						tex.append(Vector2(x/895.0+0.19,0.008+v))
@@ -232,7 +274,7 @@ static func _cut_section(poly: PackedVector2Array, zone: int, verts: PackedVecto
 						var row := band+(index & 1)
 						verts.append(pair[side][row])
 						uv.append(coords[side][row])
-						margins.append(Color(sides[side*5+row],1,1,1))
+						margins.append(sides[side*5+row])
 
 static func snow_depth(zone: int, x: float, y: float) -> float:
 	# World coordinates keep both sides of a joint on the same snowpack horizon.

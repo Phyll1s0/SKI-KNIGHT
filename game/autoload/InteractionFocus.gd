@@ -5,6 +5,7 @@ var focused: Target
 var _panel: Target
 var caption := Label.new()
 var _ribbon := Node2D.new()
+var _focus_time := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -51,25 +52,37 @@ func _paint_ribbon() -> void:
 func has_open_panel() -> bool:
 	return is_instance_valid(_panel) and _panel.has_open_panel()
 
-func _process(_delta: float) -> void:
-	var targets := get_tree().get_nodes_in_group("world_interaction_target")
-	var player := get_tree().get_first_node_in_group("player") as Node2D
-	var nearest: Target = null
-	var available := player != null and not _blocked()
-	if available:
-		var best := INF
-		for target: Target in targets:
-			if not target.can_focus() or not target.is_visible_in_tree() or not player.get_parent().is_ancestor_of(target):
-				continue
-			var distance := player.global_position.distance_to(target.global_position) + target.focus_penalty()
-			if target == focused:
-				distance -= 8.0
-			if distance < best:
-				best = distance
-				nearest = target
-	focused = nearest
+func _available_rider() -> Node2D:
+	if _blocked():
+		return null
+	return get_tree().get_first_node_in_group("player") as Node2D
+
+func _nearest_target(player: Node2D) -> Target:
+	if player == null:
+		return null
+	var nearest: Target
+	var best := INF
+	var airborne: bool = player is CharacterBody2D and not player.is_on_floor()
+	for target: Target in get_tree().get_nodes_in_group("world_interaction_target"):
+		if not target.can_focus() or not target.is_visible_in_tree() or not player.get_parent().is_ancestor_of(target):
+			continue
+		if airborne and not target.allows_airborne_reach():
+			continue
+		var distance := player.global_position.distance_to(target.global_position) + target.focus_penalty()
+		if target == focused:
+			distance -= 8.0
+		if distance < best:
+			best = distance
+			nearest = target
+	return nearest
+
+func _process(delta: float) -> void:
+	var player := _available_rider()
+	var previous := focused
+	focused = _nearest_target(player)
+	_focus_time = _focus_time + delta if focused == previous and is_instance_valid(focused) else delta
 	var message := focused.prompt_label.text if is_instance_valid(focused) else ""
-	if available and message.is_empty():
+	if player != null and message.is_empty():
 		var within := 116.0 * 116.0
 		for exit: Node2D in get_tree().get_nodes_in_group("portal"):
 			if not exit.is_visible_in_tree() or not exit.has_method("blocked_hint"): continue
@@ -79,7 +92,16 @@ func _process(_delta: float) -> void:
 				if not hint.is_empty():
 					within = distance
 					message = hint
+	# A fly-by may last only a few frames. Silence the ribbon, never the
+	# interaction. Braking brings it back without a new proximity event.
+	if player is CharacterBody2D and is_instance_valid(focused) and not focused.allows_airborne_reach():
+		var speed := absf(player.velocity.x)
+		if speed > 260.0:
+			_focus_time = 0.0
+		if _focus_time < 0.065 or (_focus_time < 0.18 and speed > 130.0 and not caption.visible):
+			message = ""
 	caption.visible = not message.is_empty()
+	caption.modulate.a = move_toward(caption.modulate.a, 1.0, delta * 11.0) if caption.visible else 0.0
 	if caption.text != message:
 		caption.text = message
 		_ribbon.queue_redraw()
@@ -98,9 +120,13 @@ func _input(event: InputEvent) -> void:
 			_panel.use_focused()
 			_panel = null
 		return
-	if event.is_action_pressed("interact") and not _blocked() and is_instance_valid(focused) and focused.can_focus():
+	if event.is_action_pressed("interact"):
+		# Physics may already have crossed a boundary since the last rendered hint.
+		var chosen := _nearest_target(_available_rider())
+		if chosen == null:
+			return
 		get_viewport().set_input_as_handled()
-		var chosen := focused
+		focused = chosen
 		chosen.use_focused()
 		if is_instance_valid(chosen) and chosen.has_open_panel():
 			_panel = chosen

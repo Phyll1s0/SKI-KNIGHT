@@ -24,9 +24,9 @@ profile = PackedVector2Array(0,0, 95,0, 320,-78, 500,-96, 760,-96, 994,-87)
 rope_rail = true
 
 [node name="EastGallery" type="StaticBody2D" parent="."]
-position = Vector2(2178, 1353)
+position = Vector2(2178, 1228)
 script = ExtResource("2")
-profile = PackedVector2Array(0,0, 162,7, 432,-26, 662,-14, 822,26, 1042,129)
+profile = PackedVector2Array(0,0, 57,2, 120,19, 290,89, 361,101, 432,99, 662,111, 822,151, 1042,254)
 rope_rail = true
 
 [node name="WestCounterweight" parent="." instance=ExtResource("3")]
@@ -42,8 +42,11 @@ position = Vector2(3344, 1532)
 scale = Vector2(0.53, 1)
 travel_offset = Vector2(0, -742)
 speed = 225.0
-wait_time = 1.1
-first_boarding_time = 1.8
+wait_time = 2.1
+await_rider = true
+two_way_call = true
+upper_station_offset = 74.0
+first_boarding_time = 0.45
 activation_flag = "ice_cave_drum_coupled"
 pass_from_below = true
 

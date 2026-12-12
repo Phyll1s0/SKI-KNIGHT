@@ -91,7 +91,7 @@ func _ready() -> void:
 	_ensure_placeholder_visuals()
 	_apply_generated_sprite_sheet()
 	preload("res://scripts/effects/EnemyLivery.gd").apply(self)
-	preload("res://scripts/systems/KeeperContact.gd").install(self,Vector2(108,154),25)
+	preload("res://scripts/systems/KeeperContact.gd").install(self, Vector2(108, 154), 29)
 	_telegraph = _BOSS_ATTACK_TELEGRAPH.new()
 	add_child(_telegraph)
 	punch_area.monitoring = false
@@ -135,8 +135,10 @@ func _apply_generated_sprite_sheet() -> void:
 	_using_generated_sheet = true
 
 var counter_open := false
+var _step_frame := 0
 
 func _change_state(new_state: State) -> void:
+	_step_frame = sprite.frame if state == State.ROAM and sprite != null else 0
 	# A stop leading straight into recovery is one opening, not two.
 	const OPENINGS := [State.RECOVERY, State.RUSH_RECOVER]
 	if new_state not in OPENINGS:
@@ -163,11 +165,11 @@ func _update_visual() -> void:
 		State.ROAM:
 			POSES.play(sprite, [0, 1, 2, 1, 0], _state_timer, 0.64, true)
 		State.PUNCH_WINDUP:
-			POSES.play(sprite, [0, 4, 3], _state_timer, 0.40)
+			POSES.windup(sprite, [0, 4, 3], _state_timer, 0.40, _step_frame)
 		State.PUNCH:
 			POSES.play(sprite, [3, 4, 5], _state_timer, 0.18)
 		State.SWEEP_WINDUP:
-			POSES.play(sprite, [0, 3, 6], _state_timer, 0.46)
+			POSES.windup(sprite, [0, 3, 6], _state_timer, 0.46, _step_frame)
 		State.SWEEP:
 			POSES.play(sprite, [6, 3, 5], _state_timer, _SWEEP_TIME)
 		State.TENSION:
@@ -175,15 +177,15 @@ func _update_visual() -> void:
 		State.REEL:
 			POSES.play(sprite,[4,3,0],_state_timer,_REEL)
 		State.AVALANCHE_CAST:
-			POSES.play(sprite, [0, 3, 7], _state_timer, 0.75)
+			POSES.windup(sprite, [0, 3, 7], _state_timer, 0.75, _step_frame)
 		State.RUSH_WINDUP:
-			POSES.play(sprite, [0, 3, 7], _state_timer, 0.45 if _phase2 else 0.55)
+			POSES.windup(sprite, [0, 3, 7], _state_timer, 0.45 if _phase2 else 0.55, _step_frame)
 		State.RUSHING:
 			POSES.play(sprite, [7, 5], _state_timer, 0.30)
 		State.RUSH_RECOVER:
 			POSES.play(sprite, [5, 7, 3, 0], _state_timer, 0.55)
 		State.SLAM_WINDUP:
-			POSES.play(sprite, [2, 3], _state_timer, 0.60)
+			POSES.windup(sprite, [0, 3], _state_timer, 0.60, _step_frame)
 		State.SLAM_AIR:
 			POSES.play(sprite,[3,8],_state_timer,0.27)
 		State.SLAM_LAND:
@@ -505,6 +507,9 @@ func _pose_load(dt: float) -> void:
 	var tilt := 0.0
 	var squash := 0.0
 	match state:
+		State.HURT:
+			squash = 0.065 * (1.0 - smoothstep(0.03, 0.18, _state_timer))
+			tilt = -squash * 1.65
 		State.SLAM_WINDUP,State.SWEEP_WINDUP:
 			squash = 0.095*smoothstep(0,0.44,_state_timer)
 			tilt = -squash
@@ -587,7 +592,7 @@ func _reposition_during_recovery(delta: float, duration: float, distance: float,
 		velocity.x = move_toward(velocity.x, 0.0, 700.0 * delta)
 		return
 	var delta_x := _player.global_position.x - global_position.x
-	if _state_timer > duration*(0.9 if _last_attack=="sweep" else 0.55):
+	if _state_timer > duration * 0.90 and absf(delta_x) > 12.0:
 		_set_facing(delta_x)
 	velocity.x = _COMBAT_RULES.get_recovery_velocity(
 		velocity.x, delta_x, _state_timer, duration, distance, speed, delta
@@ -694,7 +699,7 @@ func _die() -> void:
 		_telegraph.hide_warning()
 	GameManager.set_story_flag("boss3_defeated", true)
 	GameManager.gain_exp(exp_reward)
-	GameManager.drop_gold(gold_reward, get_parent(), global_position)
+	GameManager.award_keeper_gold(gold_reward, get_parent(), global_position)
 	GameManager.evolve()
 	defeated.emit()
 	GameManager.on_enemy_killed()
@@ -709,7 +714,7 @@ func _on_detect_area_body_entered(body: Node) -> void:
 			_change_state(State.ROAM)
 
 func _on_detect_area_body_exited(body: Node) -> void:
-	if body == _player:
+	if body == _player and not _COMBAT_RULES.in_live_court(self, body):
 		_player = null
 		_change_state(State.IDLE)
 

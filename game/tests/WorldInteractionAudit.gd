@@ -122,10 +122,10 @@ func _test_region_rules(map: Node) -> void:
 			var lift = map.get_node("CableCar1")
 			var shelf = map.get_node("ShelfA")
 			var deck_end: Vector2 = lift.position + lift.travel_offset + lift.get_node("Col").shape.size * Vector2(0.5, -0.5)
-			_expect(deck_end.is_equal_approx(shelf.position - shelf.get_node("Col").shape.size * 0.5), "west lift docks flush with the shelf")
+			_expect(deck_end.is_equal_approx(shelf.position + shelf.profile[0]), "west lift docks flush with the shelf")
 			var east = map.get_node("CableCar2")
 			var stop: Vector2 = east.position + east.travel_offset
-			_expect(is_equal_approx(stop.y - 10, 401.0) and is_equal_approx(stop.x + 100, 6250.0), "east lift docks at the upper crossing")
+			_expect((stop + Vector2(100,-10)).is_equal_approx(map.get_node("ShelfB").position), "east lift docks at the upper crossing")
 
 func _test_interaction_persistence_and_reward() -> void:
 	var interaction := WORLD_INTERACTION_SCENE.instantiate() as WorldInteraction

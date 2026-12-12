@@ -48,6 +48,29 @@ static func can_chase(enemy: Node2D, player: Node2D, patrol_range: float) -> boo
 		return true
 	return GameManager.current_room_id == spawn_room
 
+# Cast downwards so one-way ice shelves also separate overlapping hurtboxes.
+static func share_lane(a: Node2D, b: Node2D, offset := Vector2.ZERO) -> bool:
+	var start := a.global_position
+	var end := b.global_position + offset
+	if start.is_equal_approx(end):
+		return true
+	var exclude: Array[RID] = []
+	for actor in [a,b]:
+		if actor is CollisionObject2D:
+			exclude.append(actor.get_rid())
+	var ray := PhysicsRayQueryParameters2D.create(start, end, 1, exclude)
+	if start.y > end.y:
+		ray.from = end
+		ray.to = start
+	return a.get_world_2d().direct_space_state.intersect_ray(ray).is_empty()
+
+# A detection circle starts a duel. Crossing its edge on skis must not
+# interrupt a committed move or reset its cooldown inside a sealed room.
+static func in_live_court(boss: Node2D, rider: Node) -> bool:
+	var map := boss.get_parent()
+	return rider is Node2D and rider.get_parent() == map and map.has_method("can_retry_court") \
+		and map.can_retry_court() and absf(rider.global_position.y - boss.global_position.y) < 820.0
+
 static func get_return_direction(enemy: Node2D) -> float:
 	var spawn_position: Vector2 = enemy.get_meta("combat_spawn_position", enemy.global_position)
 	return signf(spawn_position.x - enemy.global_position.x)

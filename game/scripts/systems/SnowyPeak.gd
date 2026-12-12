@@ -41,6 +41,7 @@ var _victory_cg_triggered: bool = false
 var _final_ending_visuals: Node2D = null
 var _descent_trial_active := false
 var _descent_trial_elapsed := 0.0
+var _first_shelf_crossed := false
 var _descent_status_label: Label = null
 
 @onready var _snow_king: Node2D = $SnowKingBoss
@@ -55,9 +56,9 @@ func _ready() -> void:
 	super._ready()
 	_setup_peak_rooms()
 	_setup_noncombat_interaction()
-	preload("res://scripts/systems/AlpineExposure.gd").install(self)
 	_ensure_final_boss_arena_layout()
 	_ensure_descent_route_options()
+	preload("res://scripts/systems/AlpineExposure.gd").install(self)
 	var foothills := preload("res://scripts/systems/FoothillVista.gd").new()
 	foothills.z_index = -12
 	add_child(foothills)
@@ -71,10 +72,10 @@ func _setup_noncombat_interaction() -> void:
 	ensure_world_interaction({
 		"name": "StartDescentCableWinch",
 		"id": "summit_cable_winch_started",
-		"position": Vector2(4240, 610),
+		"position": Vector2(3650, 302),
 		"display_name": "新雪道缆车总闸",
 		"prompt": "启动总闸",
-		"completion": "两段缆车从谷底重新启动，安全下山线已经可以使用。",
+		"completion": "谷底的两条缆索重新绷紧了。",
 		"style": 4,
 	})
 
@@ -268,7 +269,7 @@ func _setup_peak_rooms() -> void:
 			"challenge": "在封闭大竞技场击败雪山之王",
 			"challenge_flag": _FINAL_BOSS_DEFEATED_FLAG,
 			"rect": Rect2(2850, -160, 1250, 1280),
-			"camera": Rect2(2750, -160, 1450, 1040),
+			"camera": Rect2(2340, -160, 2360, 1040),
 			"exits": [
 				make_room_exit("arena_to_antechamber", Vector2(2850, 320), "left", "throne_antechamber", "boss"),
 				make_room_exit("arena_to_descent", Vector2(4100, 560), "right", "new_snow_descent", "boss", "击败雪山之王"),
@@ -281,7 +282,7 @@ func _setup_peak_rooms() -> void:
 			"challenge": "选择安全缆车线，或在15秒内完成高雪势线",
 			"challenge_flag": _DESCENT_TRIAL_FLAG,
 			"rect": Rect2(4100, -160, 3900, 1280),
-			"camera": Rect2(3700, -160, 4300, 1280),
+			"camera": Rect2(3540, -160, 4460, 1280),
 			"exits": [
 				make_room_exit("descent_to_arena", Vector2(4100, 560), "left", "snow_king_arena", "boss", "击败雪山之王"),
 				make_room_exit("descent_to_victory", Vector2(7800, 865), "right", "ending_village", "portal"),
@@ -305,26 +306,30 @@ func _ensure_descent_route_options() -> void:
 	routes.name = "GeneratedDescentRoutes"
 	add_child(routes)
 	for column_data in [
-		["HighSnowJetA", Vector2(4280, 500)],
-		["HighSnowJetB", Vector2(5740, 458)],
+		["HighSnowJetA", Vector2(4230, 516)],
+		["HighSnowJetB", Vector2(5690, 520)],
 	]:
 		var column := _WIND_COLUMN_SCENE.instantiate()
 		column.name = String(column_data[0])
 		column.position = column_data[1]
 		# Jump into the fast route; skiing onto either lift stays out of the jet.
-		column.scale.y = 0.55
-		column.lift_speed = -500.0
+		column.column_size = Vector2(230, 286)
+		column.jump_entry = true
+		column.lift_speed = -540.0
 		column.horizontal_force = 80.0
 		column.max_horizontal_speed = 900.0
 		routes.add_child(column)
 	# A quiet upper line for the ride home. A missed hop feeds the existing wind valley.
 	for segment in [[Vector2(5090,326),PackedVector2Array([Vector2.ZERO,Vector2(235,-18),Vector2(465,-7),Vector2(645,21)])],
-			[Vector2(5850,358),PackedVector2Array([Vector2.ZERO,Vector2(145,11),Vector2(290,40),Vector2(455,82)])]]:
+			[Vector2(5850,358),PackedVector2Array([Vector2.ZERO,Vector2(145,9),Vector2(290,28),Vector2(400,43)])]]:
 		var rail := preload("res://scripts/systems/SnowCrossing.gd").new()
 		rail.position = segment[0]
 		rail.profile = segment[1]
 		rail.rope_rail = true
 		routes.add_child(rail)
+		const Span := preload("res://scripts/systems/TrailUnderpass.gd")
+		var bed: PackedVector2Array = $ShelfA.transform * $ShelfA.profile if rail.position.x < 5800 else $HomewardRun/Profile.polygon.slice(0, -2)
+		Span.span(routes, Span.TIMBER, rail.transform * rail.profile, bed, -5, rail.position.x > 5800)
 
 func _ensure_descent_status_ui() -> void:
 	if _descent_status_label != null:
@@ -362,7 +367,15 @@ func _update_descent_trial(delta: float) -> void:
 		if px >= _DESCENT_TRIAL_START_X and px <= _DESCENT_TRIAL_START_WINDOW_END_X \
 				and _player.velocity.x >= _DESCENT_TRIAL_MIN_START_SPEED:
 			_descent_trial_active = true
+			_first_shelf_crossed = false
 			_descent_trial_elapsed = 0.0
+		return
+	# A fast valley run always gets home, but only a traverse of both ridges
+	# earns the high-line stamp. Cancel quietly when dropping to the snowbed.
+	if px >= 4600.0 and px < 5200.0 and _player.position.y <= 434.0:
+		_first_shelf_crossed = true
+	if (px >= 5200.0 and not _first_shelf_crossed) or (px >= 6250.0 and px <= 6750.0 and _player.position.y > 484.0):
+		_descent_trial_active = false
 		return
 	_descent_trial_elapsed += delta
 	if px >= _DESCENT_TRIAL_FINISH_X and _descent_trial_elapsed <= _DESCENT_TRIAL_TIME_LIMIT:
@@ -384,7 +397,7 @@ func complete_descent_trial(
 	if show_notification:
 		NotificationManager.show_item_acquired(
 			"高雪势线",
-			"你借两道喷流越过缆车等待，在新雪道留下第一条完整切线。\n+100 G  +200 EXP"
+			"双峰连滑\n+100 G  +200 EXP"
 		)
 	if persist_progress:
 		SaveSystem.save()
@@ -454,8 +467,8 @@ func _ensure_final_boss_arena_layout() -> void:
 	))
 	arena.add_child(_make_final_boss_gate(
 		_FINAL_EXIT_GATE_NAME,
-		Vector2(4100.0, 180.0),
-		Vector2(64.0, 900.0),
+		Vector2(3530.0, 80.0),
+		Vector2(64.0, 488.0),
 		false
 	))
 	_add_final_boss_trigger(arena)
@@ -479,19 +492,9 @@ func _make_final_boss_gate(
 	collision.disabled = start_disabled
 	body.add_child(collision)
 
-	var visual := Polygon2D.new()
-	visual.name = "Visual"
-	var half_size := size * 0.5
-	visual.polygon = PackedVector2Array([
-		Vector2(-half_size.x, -half_size.y),
-		Vector2(half_size.x, -half_size.y),
-		Vector2(half_size.x, half_size.y),
-		Vector2(-half_size.x, half_size.y),
-	])
-	visual.color = Color(0.72, 0.90, 1.0, 0.42)
-	visual.visible = not start_disabled
-	visual.z_index = 4
-	body.add_child(visual)
+	const ART := preload("res://scripts/systems/AlpineStructures.gd")
+	var gate := ART.place(body, "Visual", ART.GRILLE, Vector2(0, size.y*0.5), Vector2(94, 244), Color("#a6b3c2"), -1)
+	gate.visible = not start_disabled
 	return body
 
 func _add_final_boss_trigger(arena: Node) -> void:
@@ -515,8 +518,7 @@ func _dress_summit_court() -> void:
 	const ART := preload("res://scripts/systems/AlpineStructures.gd")
 	var wall := $SummitTempleVista as Node2D
 	ART.place(wall,"WestButtress",ART.CRAG,Vector2(3050,329),Vector2(108,206),Color("#99aabb"))
-	ART.place(wall,"CrownArch",ART.LOCK_ARCH,Vector2(3440,329),Vector2(332,300),Color("#b2b9c3"))
-	ART.place(wall,"EastButtress",ART.STONE_PIER,Vector2(3770,326),Vector2(61,170),Color("#95a4b6"))
+	ART.place(wall,"EastButtress",ART.STONE_PIER,Vector2(3532,326),Vector2(78,246),Color("#95a4b6"))
 
 func _ensure_final_ending_visuals() -> void:
 	if has_node("GeneratedFinalEndingVisuals"):
@@ -594,7 +596,7 @@ func _set_final_boss_gate_locked(gate_name: String, is_locked: bool) -> void:
 	var shape := gate.get_node_or_null("Col") as CollisionShape2D
 	if shape != null:
 		shape.set_deferred("disabled", not is_locked)
-	var visual := gate.get_node_or_null("Visual") as Polygon2D
+	var visual := gate.get_node_or_null("Visual") as CanvasItem
 	if visual != null:
 		visual.visible = is_locked
 

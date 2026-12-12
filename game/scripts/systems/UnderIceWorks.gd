@@ -7,6 +7,7 @@ const BED: Array[Vector2] = [Vector2(365,1240), Vector2(464,1270), Vector2(580,1
 	Vector2(1710,1590), Vector2(1930,1570), Vector2(2150,1585), Vector2(2370,1640),
 	Vector2(2530,1650), Vector2(2740,1615), Vector2(3020,1530), Vector2(3230,1520),
 	Vector2(3440,1520), Vector2(3520,1520)]
+const Cable := preload("res://scripts/systems/CableCar.gd")
 const SECTION := preload("res://scripts/systems/IceworksSection.gd")
 const IRON := Color("#354850")
 const COPPER := Color("#bc8864")
@@ -15,6 +16,7 @@ const CLUTCH := "ice_cave_drum_coupled"
 var _wheel_phase := 0.0
 var _wheel: Node2D
 var _hatch: StaticBody2D
+@onready var _skip: Cable = $EastSkip
 
 func _ready() -> void:
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
@@ -23,8 +25,11 @@ func _ready() -> void:
 	_solid("Riverbed", floor_face)
 	_solid("WestAbutment", PackedVector2Array([Vector2(354,1090),Vector2(380,1105),Vector2(380,1290),Vector2(354,1290)]))
 	_solid("EastAbutment", PackedVector2Array([Vector2(3494,1090),Vector2(3520,1080),Vector2(3520,1360),Vector2(3494,1360)]))
-	_hatch = _solid("SkipHatch",PackedVector2Array([Vector2(3250,1080),Vector2(3520,1080),Vector2(3520,1096),Vector2(3250,1096)]))
-	Art.place(_hatch,"Shutter",Art.PLANK,Vector2(3385,1098),Vector2(270,20),Color("#bacbd6"))
+	# The cover belongs at the lip, not 300 px down an inescapable shaft.
+	_hatch = _solid("SkipHatch", PackedVector2Array([Vector2(3291,780),Vector2(3400,780),
+		Vector2(3400,796),Vector2(3291,796)]))
+	_hatch.get_child(0).one_way_collision = true
+	Art.place(_hatch,"Shutter",Art.PLANK,Vector2(3345,799),Vector2(112,20),Color("#bacbd6"))
 	_wheel = Node2D.new()
 	_wheel.position = Vector2(3338,1408)
 	_wheel.draw.connect(_draw_drum)
@@ -43,8 +48,8 @@ func _solid(id: String, points: PackedVector2Array) -> StaticBody2D:
 
 func _clutch_changed(id: String, active: bool) -> void:
 	if id == CLUTCH:
-		_hatch.visible = not active
-		_hatch.get_child(0).set_deferred("disabled",active)
+		set_physics_process(active)
+		_set_cover(true)
 		if is_inside_tree() and active:
 			var mini := get_parent().get_node_or_null("HUD/Minimap")
 			if mini:
@@ -52,12 +57,26 @@ func _clutch_changed(id: String, active: bool) -> void:
 		set_process(active)
 		_wheel.queue_redraw()
 
+func _physics_process(_delta: float) -> void:
+	# Open only when the car is flush, then allow headroom for a descending rider.
+	var clearance := _skip.position.y - 790.0
+	if clearance < 0.5:
+		_set_cover(false)
+	elif clearance > 88.0:
+		_set_cover(true)
+
+func _set_cover(closed: bool) -> void:
+	if _hatch.visible == closed:
+		return
+	_hatch.visible = closed
+	_hatch.get_child(0).set_deferred("disabled", not closed)
+
 func _process(delta: float) -> void:
 	_wheel_phase = fmod(_wheel_phase + delta * 0.8, TAU)
 	_wheel.queue_redraw()
 
 func _draw_drum() -> void:
-	var coupled := not _hatch.visible
+	var coupled := _skip.is_active()
 	Art.stamp(_wheel,Art.WINCH,Vector2(0,119),Vector2(180,174),Color("#f3d5b1") if coupled else Color("#91abc2"))
 	var hub := Vector2(-33,26)
 	for i in 3:

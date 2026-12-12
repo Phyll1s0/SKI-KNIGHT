@@ -63,6 +63,11 @@ func _process(_delta: float) -> void:
 func can_focus() -> bool:
 	return _player_nearby and not _opened
 
+func allows_airborne_reach() -> bool:
+	# The post road's mailbag can be snatched mid-jump. Grounded chests
+	# shouldn't steal focus when the rider passes under the floor.
+	return _resolved_cache_id == "viaduct_last_mailbag"
+
 func use_focused() -> void:
 	var rider := _get_player()
 	if not _opened and is_instance_valid(rider) and rider.has_method("reach_for_keepsake"):
@@ -166,7 +171,10 @@ func _refresh_player_presence() -> void:
 	if player == null:
 		_set_player_nearby(false)
 		return
-	_set_player_nearby(global_position.distance_to(player.global_position) <= interaction_radius)
+	const Lane := preload("res://scripts/systems/EnemyCombatRules.gd")
+	var close := global_position.distance_squared_to(player.global_position) <= interaction_radius * interaction_radius
+	# Cache origins sit on the snow. Aim at the handle, not the shelf's collider.
+	_set_player_nearby(close and Lane.share_lane(player, self, Vector2.UP * 18))
 
 func _get_player() -> Node2D:
 	var players := get_tree().get_nodes_in_group("player")

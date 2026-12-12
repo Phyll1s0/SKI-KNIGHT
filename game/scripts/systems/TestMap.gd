@@ -164,6 +164,9 @@ func _carve_ridge(parent: Node2D, id: String, edge: PackedVector2Array, bed: Pac
 	for p in bed:
 		ridge.valley_floor.append(p - ridge.position)
 	parent.add_child(ridge)
+	const Span := preload("res://scripts/systems/TrailUnderpass.gd")
+	var rock := Span.TIMBER if id == "MentorObservatoryShelf" else Span.GRANITE
+	Span.span(parent, rock, edge, bed, -5, id == "EastGorgeRim")
 
 func _add_terrain_mass(
 		parent: Node2D,
@@ -298,7 +301,7 @@ func _setup_map_rooms() -> void:
 			"landmark": "雪坡风铃与红旗",
 			"challenge": "取得雪镜，熟悉基础滑行与跳跃",
 			"rect": Rect2(-580, -180, 1860, 1340),
-			"camera": Rect2(-580, -180, 2000, 1180),
+			"camera": Rect2(-580, -180, 2340, 1180),
 			"exits": [
 				{"id":"yard_to_village","position":Vector2(-490,704),"direction":"left","target_room":"ending_village","kind":"portal","destination_scene":"res://scenes/maps/EndingVillage.tscn","destination_name":"山脚村庄"},
 				_make_room_exit("yard_to_ridge", Vector2(1280, 650), "right", "training_ridge", "main"),
@@ -311,7 +314,7 @@ func _setup_map_rooms() -> void:
 			"challenge": "完成控速穿门与带速斩击",
 			"challenge_flag": "training_room_mastered",
 			"rect": Rect2(1280, -180, 1320, 1340),
-			"camera": Rect2(900, -180, 2000, 1180),
+			"camera": Rect2(790, -180, 2310, 1180),
 			"exits": [
 				_make_room_exit("ridge_to_yard", Vector2(1280, 650), "left", "training_yard", "main"),
 				_make_room_exit("ridge_to_pass", Vector2(2600, 680), "right", "mountain_pass", "main"),
@@ -333,7 +336,7 @@ func _setup_map_rooms() -> void:
 			"landmark": "补给旗与背风存档石",
 			"challenge": "整理状态后进入更大的山谷",
 			"rect": Rect2(2600, -180, 440, 1340),
-			"camera": Rect2(2200, -180, 1320, 1180),
+			"camera": Rect2(2110, -180, 1430, 1180),
 			"exits": [
 				_make_room_exit("pass_to_ridge", Vector2(2600, 680), "left", "training_ridge", "main"),
 				_make_room_exit("pass_to_cedar", Vector2(3040, 680), "right", "cedar_valley", "main"),
@@ -345,7 +348,7 @@ func _setup_map_rooms() -> void:
 			"landmark": "覆雪雪松与缓降谷底",
 			"challenge": "在长缓坡中控制速度并处理单个守卫",
 			"rect": Rect2(3040, -180, 580, 1340),
-			"camera": Rect2(2700, -180, 1420, 1180),
+			"camera": Rect2(2540, -180, 1580, 1180),
 			"exits": [
 				_make_room_exit("cedar_to_pass", Vector2(3040, 680), "left", "mountain_pass", "main"),
 				_make_room_exit("cedar_to_shelter", Vector2(3620, 720), "right", "bell_shelter", "main"),
@@ -357,7 +360,7 @@ func _setup_map_rooms() -> void:
 			"landmark": "旧钟架、补给点与安全存档石",
 			"challenge": "休息、补给并阅读师父的地图批注",
 			"rect": Rect2(3620, -180, 380, 1340),
-			"camera": Rect2(3200, -180, 1280, 1180),
+			"camera": Rect2(3120, -180, 1400, 1180),
 			"exits": [
 				_make_room_exit("shelter_to_cedar", Vector2(3620, 720), "left", "cedar_valley", "main"),
 				_make_room_exit("shelter_to_hill", Vector2(4000, 720), "right", "bell_hill", "main"),
@@ -369,7 +372,7 @@ func _setup_map_rooms() -> void:
 			"landmark": "倾斜钟脊与上下路线分岔",
 			"challenge": "击败坡顶守卫并选择沟底或高架",
 			"rect": Rect2(4000, -180, 350, 1340),
-			"camera": Rect2(3500, -180, 1280, 1180),
+			"camera": Rect2(3480, -180, 1510, 1180),
 			"exits": [
 				_make_room_exit("hill_to_shelter", Vector2(4000, 720), "left", "bell_shelter", "main"),
 				_make_room_exit("hill_to_gorge", Vector2(4350, 650), "right", "lift_gorge", "branch"),
@@ -382,11 +385,11 @@ func _setup_map_rooms() -> void:
 			"challenge": "沿高脊寻找工具箱，或顺沟底滑回主路",
 			"challenge_flag": "hidden_cache_entry_valley_upper",
 			"rect": Rect2(4350, 360, 550, 800),
-			"camera": Rect2(3900, -60, 1320, 1210),
+			"camera": Rect2(3810, -60, 1590, 1210),
 			"exits": [
 				_make_room_exit("gorge_to_hill", Vector2(4350, 650), "left", "bell_hill", "branch"),
 				_make_room_exit("gorge_to_pass", Vector2(4900, 820), "right", "glacier_pass", "shortcut"),
-				_make_room_exit("gorge_to_observatory", Vector2(4600, 360), "up", "mentor_observatory", "ability", "后空翻"),
+				_make_room_exit("gorge_to_observatory", Vector2(4600, 551), "up", "mentor_observatory", "ability", "后空翻"),
 			],
 		},
 		{
@@ -398,7 +401,7 @@ func _setup_map_rooms() -> void:
 			"rect": Rect2(4400, -180, 450, 540),
 			"camera": Rect2(3980, -180, 1280, 980),
 			"exits": [
-				_make_room_exit("observatory_to_gorge", Vector2(4600, 360), "down", "lift_gorge", "ability", "后空翻"),
+				_make_room_exit("observatory_to_gorge", Vector2(4600, 287), "down", "lift_gorge", "branch"),
 			],
 		},
 		{
@@ -407,7 +410,7 @@ func _setup_map_rooms() -> void:
 			"landmark": "合流雪线与指向旧邮路的锁门碑",
 			"challenge": "顺旧邮路线寻找通往冰川的东站",
 			"rect": Rect2(4900, -180, 460, 1340),
-			"camera": Rect2(4080, -180, 1280, 1180),
+			"camera": Rect2(4080, -180, 1830, 1180),
 			"exits": [
 				_make_room_exit("pass_to_gorge", Vector2(4900, 820), "left", "lift_gorge", "shortcut"),
 				_make_room_exit("pass_to_post", Vector2(5360, 680), "right", "post_cutting", "main"),
@@ -417,7 +420,7 @@ func _setup_map_rooms() -> void:
 			"id": "post_cutting", "name": "背风邮沟",
 			"challenge_flag": "viaduct_mail_delivered",
 			"landmark": "暖窗值班房与高架桥墩", "challenge": "沿雪沟抵达东站，或从绞盘旁搭乘升降台",
-			"rect": Rect2(5360, 530, 2120, 630), "camera": Rect2(5040, -160, 3000, 1320),
+			"rect": Rect2(5360, 530, 2120, 630), "camera": Rect2(4850, -160, 3190, 1320),
 			"exits": [
 				_make_room_exit("post_to_pass", Vector2(5360, 680), "left", "glacier_pass", "main"),
 				_make_room_exit("post_to_deck", Vector2(5735, 518), "up", "mail_viaduct", "branch"),
@@ -428,7 +431,7 @@ func _setup_map_rooms() -> void:
 			"id": "mail_viaduct", "name": "悬空运邮桥",
 			"landmark": "铁锈色桁架与末班邮车信号臂", "challenge": "越过断缝取回邮袋，沿东引桥滑回雪沟",
 			"challenge_flag": "viaduct_last_mailbag",
-			"rect": Rect2(5360, -180, 2120, 710), "camera": Rect2(5280, -180, 2760, 1240),
+			"rect": Rect2(5360, -180, 2120, 710), "camera": Rect2(4850, -180, 3190, 1240),
 			"exits": [
 				_make_room_exit("deck_to_post", Vector2(5735, 518), "down", "post_cutting", "branch"),
 				_make_room_exit("deck_to_east", Vector2(7480, 515), "right", "east_post", "branch"),

@@ -83,9 +83,18 @@ const INK := preload("res://scripts/ui/TrailChartInk.gd")
 static func station(room: Dictionary) -> Vector2:
 	return STATIONS.get(room.id, room.rect.get_center() * 0.13)
 
+static func skill_pass(edge: Dictionary) -> bool:
+	# A one-time ice seal is an ordinary shortcut after breaking it.
+	if edge.get("kind") == "shortcut" and GameManager.has_story_flag(edge.get("unlock_flag", "")):
+		return false
+	return edge.get("requirement", "") in ["后空翻", "卡宾", "冰刃"]
+
 static func locked(edge: Dictionary) -> bool:
 	var flag := String(edge.get("unlock_flag",""))
 	if not flag.is_empty() and not GameManager.has_story_flag(flag): return true
+	return skill_pass(edge) and missing_skill(edge)
+
+static func missing_skill(edge: Dictionary) -> bool:
 	match edge.get("requirement",""):
 		"后空翻": return not SkillManager.can_double_jump()
 		"卡宾": return not SkillManager.has_skill(SkillManager.Skill.CARVING)
@@ -181,7 +190,7 @@ static func stroke(c: Control, links: Array[Dictionary], view: Transform2D, rout
 		if link.locked:
 			INK.glyph(c,"lock",line[1].lerp(line[2],0.5))
 
-static func relief(c: Control, room: Dictionary, pos: Vector2, selected: bool, match_filter: bool, width: float) -> void:
+static func relief(c: Control, room: Dictionary, pos: Vector2, selected: bool, match_filter: bool, width: float, preview := false) -> void:
 	# Hand-cut rock shelves: the top catches light, the underside is hatched.
 	var cave: bool = String(room.id).begins_with("rescue_") or room.id in ["buried_river","snow_shed","inspection_walk","drumhouse"]
 	var fill := Color("#34615f") if cave else Color("#39586e")
@@ -204,6 +213,11 @@ static func relief(c: Control, room: Dictionary, pos: Vector2, selected: bool, m
 		base.append(pos+Vector2(x,8+taper*(10+4*sin(seed_value+i*7))))
 	base.reverse()
 	var face := top+base
+	if preview:
+		face.append(face[0])
+		c.draw_polyline(face, Color(EDGE,0.48), 1.4, true)
+		c.draw_polyline(top, Color(EDGE,0.65), 2.0, true)
+		return
 	var colors := PackedColorArray()
 	for p in top: colors.append(fill.lightened(0.12))
 	for p in base: colors.append(fill.darkened(0.52))

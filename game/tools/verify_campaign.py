@@ -10,7 +10,7 @@ import tempfile
 
 GAME = Path(__file__).resolve().parents[1]
 SUITES = {
-    "flow": ("CampaignLifecycle", "CampaignRoute", "MapGateFlow", "TrailStation"),
+    "flow": ("CampaignLifecycle", "CampaignRoute", "MapGateFlow", "TrailStation", "FieldFolio", "Homecoming"),
     "animation": ("VisualAudio", "EnemyState", "RiderRecovery"),
 }
 
@@ -63,10 +63,14 @@ def main():
                  else [game / "tests" / (n + "Audit.tscn") for n in SUITES[options.suite]])
         if not tests:
             return 1
-        passed = sum(run(game, options.godot, ["--fixed-fps", "60", "--quit-after", "28500",
-                         "res://tests/" + test.name], test.stem, "AUDIT_OK") for test in tests)
-        print(f"{passed}/{len(tests)} audits passed")
-        return int(passed != len(tests))
+        cases = [(test.stem, ["res://tests/" + test.name]) for test in tests]
+        if any(test.stem == "HomecomingAudit" for test in tests):
+            cases.append(("HomecomingAudit (keyboard, rematches)",
+                          ["res://tests/HomecomingAudit.tscn", "--", "keyboard", "retry"]))
+        passed = sum(run(game, options.godot, ["--fixed-fps", "60", "--quit-after", "42000", *args],
+                         label, "AUDIT_OK") for label, args in cases)
+        print(f"{passed}/{len(cases)} audits passed")
+        return int(passed != len(cases))
 
 
 if __name__ == "__main__":

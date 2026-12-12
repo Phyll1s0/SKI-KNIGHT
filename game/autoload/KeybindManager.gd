@@ -168,6 +168,15 @@ func _ready() -> void:
 		_action_meta[String(entry.get("action", ""))] = entry
 	_load_bindings()
 	apply_bindings()
+	# Control focus uses the engine UI actions, not the skier's movement bindings.
+	const MENU_BUTTONS := {"ui_accept":JOY_BUTTON_A, "ui_up":JOY_BUTTON_DPAD_UP,
+			"ui_down":JOY_BUTTON_DPAD_DOWN, "ui_left":JOY_BUTTON_DPAD_LEFT, "ui_right":JOY_BUTTON_DPAD_RIGHT}
+	for action in MENU_BUTTONS:
+		_add_binding_event(action, {"kind":"joy_button", "button_index":MENU_BUTTONS[action]})
+	_add_joy_axis_event("ui_left", JOY_AXIS_LEFT_X, -1.0)
+	_add_joy_axis_event("ui_right", JOY_AXIS_LEFT_X, 1.0)
+	_add_joy_axis_event("ui_up", JOY_AXIS_LEFT_Y, -1.0)
+	_add_joy_axis_event("ui_down", JOY_AXIS_LEFT_Y, 1.0)
 
 func get_actions() -> Array:
 	return ACTIONS.duplicate(true)

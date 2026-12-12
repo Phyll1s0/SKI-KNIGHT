@@ -20,7 +20,7 @@ static func style_button(button: Button) -> void:
 	for state in ["font_hover_color", "font_focus_color", "font_pressed_color"]:
 		button.add_theme_color_override(state, GOLD)
 	button.mouse_entered.connect(func():
-		if not button.disabled and button.is_visible_in_tree():
+		if button.focus_mode != Control.FOCUS_NONE and not button.disabled and button.is_visible_in_tree():
 			button.grab_focus()
 	)
 	button.draw.connect(_draw_cursor.bind(button))

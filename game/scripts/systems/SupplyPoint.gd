@@ -36,7 +36,8 @@ func _process(delta: float) -> void:
 	_refresh_prompt()
 
 func can_focus() -> bool:
-	return _player_nearby
+	return _player_nearby and (_recovery_feedback > 0.0 or (
+		_cooldown_timer <= 0.0 and GameManager.player_hp < GameManager.player_max_hp))
 
 func focus_penalty() -> float:
 	return 200.0 if _cooldown_timer > 0.0 or GameManager.player_hp >= GameManager.player_max_hp else 0.0
@@ -59,10 +60,8 @@ func _refresh_prompt() -> void:
 		return
 	if _recovery_feedback > 0.0:
 		prompt_label.text = "生命已回满"
-	elif _cooldown_timer > 0.0:
-		prompt_label.text = "补给恢复中"
-	elif GameManager.player_hp >= GameManager.player_max_hp:
-		prompt_label.text = "生命已满"
+	elif _cooldown_timer > 0.0 or GameManager.player_hp >= GameManager.player_max_hp:
+		prompt_label.text = ""
 	else:
 		prompt_label.text = "[%s] %s" % [
 			KeybindManager.get_prompt_text("interact"),

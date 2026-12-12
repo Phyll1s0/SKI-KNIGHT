@@ -18,11 +18,28 @@ func _run() -> void:
 	var lift = m.get_node("RightCableCar")
 	p.travel_rescue_passage(Vector2(1090,820))
 	await _frames(32)
+	Input.action_press("brake")
+	await _frames(10)
 	var patrol := preload("res://scenes/enemies/SnowmanSoldier.tscn").instantiate()
-	patrol.position = p.position
+	patrol.position = p.position + Vector2.UP * 32
 	m.add_child(patrol)
 	patrol.set_physics_process(false)
 	var hp := GameManager.player_hp
+	var shelf := StaticBody2D.new()
+	shelf.position = p.position + Vector2.UP * 17
+	var face := CollisionShape2D.new()
+	face.shape = RectangleShape2D.new()
+	face.shape.size = Vector2(110, 5)
+	face.one_way_collision = true
+	shelf.add_child(face)
+	m.add_child(shelf)
+	await _frames(12)
+	_expect(p.get_node("RiderContact").overlaps_body(patrol), "the fixture really overlaps across the shelf")
+	_expect(GameManager.player_hp == hp, "an overlapping patrol on the upper shelf cannot hurt the rider below")
+	shelf.queue_free()
+	patrol.position.x -= 90
+	await _frames(8)
+	patrol.position = p.position
 	await _frames(100)
 	_expect(GameManager.player_hp == hp - 20, "slow contact hurts once even if the overlap outlasts invulnerability")
 	EquipmentManager.equip(EquipmentManager.Slot.HELMET)
@@ -31,6 +48,7 @@ func _run() -> void:
 	patrol.position = p.position
 	await _frames(8)
 	_expect(GameManager.player_hp == hp - 34, "helmet absorbs 30 percent on the second crossing")
+	Input.action_release("brake")
 	patrol.queue_free()
 	GameManager.gain_exp(299)
 	_expect(GameManager.player_level==1,"no early level on the first patrols")

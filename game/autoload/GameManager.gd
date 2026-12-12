@@ -157,25 +157,40 @@ func add_gold(amount: int) -> void:
 	gold = max(gold + amount, 0)
 	gold_changed.emit(gold)
 
+# Victory can save and pause the room in this same frame. Credit the full
+# purse first; flying stacks are feedback, not a second payout.
+func award_keeper_gold(amount: int, parent_node: Node, world_position: Vector2) -> void:
+	if amount <= 0:
+		return
+	add_gold(amount)
+	if parent_node != null:
+		_scatter_gold(amount, parent_node, world_position, true)
+
 func drop_gold(amount: int, parent_node: Node, world_position: Vector2) -> void:
 	if amount <= 0:
 		return
 	if parent_node == null:
 		add_gold(amount)
 		return
+	_scatter_gold(amount, parent_node, world_position, false)
+
+func _scatter_gold(amount: int, parent_node: Node, world_position: Vector2, prepaid: bool) -> void:
 	var stack_count: int = clampi(int(ceil(float(amount) / float(_GOLD_STACK_SIZE))), 1, _MAX_GOLD_STACKS)
 	var remaining: int = amount
 	for stack_index in range(stack_count):
 		var stacks_left: int = stack_count - stack_index
 		var stack_amount: int = int(ceil(float(remaining) / float(stacks_left)))
 		remaining -= stack_amount
-		_spawn_gold_pickup(parent_node, world_position, stack_amount, stack_index, stack_count)
+		_spawn_gold_pickup(parent_node, world_position, stack_amount, stack_index, stack_count, prepaid)
 
-func _spawn_gold_pickup(parent_node: Node, world_position: Vector2, amount: int, stack_index: int, stack_count: int) -> void:
+func _spawn_gold_pickup(parent_node: Node, world_position: Vector2, amount: int,
+		stack_index: int, stack_count: int, prepaid: bool) -> void:
 	var pickup: Area2D = _GOLD_PICKUP_SCENE.instantiate() as Area2D
 	if pickup == null:
-		add_gold(amount)
+		if not prepaid:
+			add_gold(amount)
 		return
+	pickup.set("prepaid", prepaid)
 	pickup.set("amount", amount)
 	pickup.set("launch_velocity", Vector2(randf_range(-70.0, 70.0), randf_range(-120.0, -60.0)))
 	parent_node.add_child(pickup)

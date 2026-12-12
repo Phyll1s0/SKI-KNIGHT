@@ -16,6 +16,11 @@ func _ready() -> void:
 		_travel = 1.0
 		_seat_bridge()
 	$ReleaseBeam.completed.connect(_on_release)
+	const Span := preload("res://scripts/systems/TrailUnderpass.gd")
+	var roof := PackedVector2Array()
+	for x in [436, 556, 720, 896, 936]:
+		roof.append(_foot($WestFlume, x))
+	Span.span(self, Span.TIMBER, roof, PackedVector2Array([Vector2(436,882),Vector2(936,846)]), -3)
 
 func _on_release(_id: String) -> void:
 	var motion := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -49,7 +54,7 @@ func _pier(head: Vector2, shoe: Vector2, width: float) -> void:
 
 func _draw() -> void:
 	# Buttresses land on the moraine; the snow road stays visibly open between them.
-	for pier in [[492,880],[874,837],[1140,878],[1270,880],[1630,796]]:
+	for pier in [[1140,878],[1270,880],[1630,796]]:
 		var x := float(pier[0])
 		var y := float(pier[1])
 		var flume = $WestFlume if x <= WEST.x else $EastFlume

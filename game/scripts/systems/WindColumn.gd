@@ -5,15 +5,33 @@ extends Area2D
 @export var horizontal_force: float = 0.0
 @export var max_horizontal_speed: float = 560.0
 @export var jump_entry := false
+@export var column_size := Vector2(120, 280)
 
 var _bodies: Array[CharacterBody2D] = []
 
 func _ready() -> void:
 	add_to_group("wind_column")
+	if column_size != $CollisionShape2D.shape.size:
+		var shaft := RectangleShape2D.new()
+		shaft.size = column_size
+		$CollisionShape2D.shape = shaft
+		$ColumnVisual.size = column_size
+		$ColumnVisual.position = -column_size * 0.5
 	set_collision_mask_value(1, false)
 	set_collision_mask_value(2, true)
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
+
+func mark_launch(foot: Vector2) -> void:
+	const Art := preload("res://scripts/systems/AlpineStructures.gd")
+	# The staff is off-centre on the plate. Bury its shoe in the snow.
+	var silk := Art.place(self, "WindSilk", Art.PENNANT, to_local(foot) + Vector2(17,9),
+		Vector2(86,106), Color.WHITE, -3)
+	var gust := ShaderMaterial.new()
+	gust.shader = preload("res://scripts/effects/WindSilk.gdshader")
+	var rect: Rect2 = silk.region_rect
+	gust.set_shader_parameter("silk_rect", Vector4(rect.position.x, rect.position.y, rect.size.x, rect.size.y))
+	silk.material = gust
 
 func survey_draft() -> PackedVector2Array:
 	var half: float = $CollisionShape2D.shape.size.y * 0.5

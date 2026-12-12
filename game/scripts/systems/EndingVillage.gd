@@ -48,7 +48,6 @@ func _ready() -> void:
 	_write_rescue_reply()
 	_refresh_collection_memorials()
 	if not GameManager.has_story_flag(_ENDING_VILLAGE_INTRO_FLAG):
-		GameManager.set_story_flag(_ENDING_VILLAGE_INTRO_FLAG, true)
 		_play_intro_quote.call_deferred()
 
 func _write_rescue_reply() -> void:
@@ -62,8 +61,15 @@ func _write_rescue_reply() -> void:
 	ledger.body_label.text = ledger.note_text
 
 func _play_intro_quote() -> void:
-	await get_tree().process_frame
+	if SceneManager.is_transitioning():
+		await SceneManager.scene_transition_finished
+	else:
+		await get_tree().process_frame
+	if get_tree().current_scene != self:
+		return
 	await SceneManager.show_story_quote(_build_intro_quote(), 7.2)
+	GameManager.set_story_flag(_ENDING_VILLAGE_INTRO_FLAG, true)
+	SaveSystem.save()
 
 func _build_intro_quote() -> String:
 	var lines: Array[String] = [_ENDING_VILLAGE_INTRO]

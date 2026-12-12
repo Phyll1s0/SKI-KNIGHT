@@ -117,8 +117,10 @@ func _retry(chapter: String) -> void:
 	get_tree().root.add_child(map)
 	get_tree().current_scene = map
 	if chapter == "IceCave":
-		var grille = map.get_node("GeneratedBoss3ArenaLayout/Boss3ArenaGate")
-		_expect(not grille.has_node("ColVisual"),"open grille does not have a duplicate ice wall")
+		_expect(not map.has_node("GeneratedBoss3ArenaLayout") and map.has_node("FloorMidD"),
+			"the public approach has no second arena floor or grille")
+		_expect(map.get_node("CourtEntry").position.y < -8000 and map.get_node("CourtReturn").locked() and not map.get_node("CourtReturn").can_focus(),
+			"the only sealed entrance is inside the crucible")
 	map._player.travel_rescue_passage(map.get_node(gate).position+Vector2.UP*29)
 	await _frames(40)
 	_press_interact()

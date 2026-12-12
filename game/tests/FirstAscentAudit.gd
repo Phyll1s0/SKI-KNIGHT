@@ -9,24 +9,41 @@ func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	_run.call_deferred()
 
-func _run() -> void:
+func _start_journey() -> bool:
 	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-") or SaveSystem.has_save():
 		push_error("First ascent requires an empty disposable profile")
 		get_tree().quit(2)
-		return
+		return false
 	var menu := preload("res://scenes/ui/MainMenu.tscn").instantiate()
 	get_tree().root.add_child(menu)
 	get_tree().current_scene = menu
 	await _frames(59)
 	await _tap(KEY_ENTER)
-	if not await _arrive("IntroCabin"): return
-	for destination in ["TestMap", "GlacierMaze"]:
-		_hold([KEY_D])
-		for i in 4500:
-			await _frames(1)
-			if SceneManager.is_transitioning() or not is_instance_valid(rider): break
-		_hold([])
-		if not await _arrive(destination): return
+	return await _arrive("IntroCabin")
+
+func _cross_pass(destination: String, jumps: Array = []) -> bool:
+	_hold([KEY_D])
+	var release := -1
+	for frame in 4500:
+		await _frames(1)
+		if SceneManager.is_transitioning() or not is_instance_valid(rider): break
+		if rider._is_dead:
+			_hold([])
+			_fail("death before " + destination)
+			return false
+		if not jumps.is_empty() and rider.position.x > jumps[0] and rider.is_on_floor():
+			jumps.pop_front()
+			_hold([KEY_D, KEY_SPACE])
+			release = frame + 19
+		elif frame == release:
+			_hold([KEY_D])
+	_hold([])
+	return await _arrive(destination)
+
+func _run() -> void:
+	if not await _start_journey(): return
+	if not await _cross_pass("TestMap"): return
+	if not await _cross_pass("GlacierMaze"): return
 
 	await _rest(250)
 	await _stop_at(320)

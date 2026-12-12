@@ -288,7 +288,7 @@ func _draw_discovered_room_map() -> void:
 	_ink_ground(transform.offset,transform.scale)
 	for room in _rooms:
 		var room_id := String(room.get("id", ""))
-		if not GameManager.is_room_discovered(_scene_path, room_id):
+		if not GameManager.chart_has_room(_scene_path, room_id):
 			continue
 		var room_rect: Rect2 = room.get("rect", Rect2())
 		var top_left := _world_to_room_map(room_rect.position, transform)
@@ -372,7 +372,7 @@ func _draw_room_exits(room: Dictionary, transform: Dictionary, markers: Array[Di
 		if not GameManager.chart_shows(_scene_path,room.id,world_position) and not SnowOathManager.reveals_unknown_requirements(): continue
 		var exit_pos := _world_to_room_map(world_position, transform)
 		var target_scene := String(exit_data.get("destination_scene",_scene_path))
-		var target_discovered := GameManager.is_room_discovered(target_scene,exit_data.target_room)
+		var target_discovered := GameManager.chart_has_room(target_scene,exit_data.target_room)
 		if not content_rect.has_point(exit_pos):
 			if room.id == GameManager.current_room_id and not target_discovered:
 				var player_pos := _world_to_room_map(_player.global_position, transform)
@@ -387,8 +387,7 @@ func _draw_room_exits(room: Dictionary, transform: Dictionary, markers: Array[Di
 			continue
 		var direction := String(exit_data.get("direction", "right"))
 		var kind := String(exit_data.get("kind", "main"))
-		var unlock_flag := String(exit_data.get("unlock_flag", ""))
-		var shortcut_unlocked := unlock_flag.is_empty() or GameManager.has_story_flag(unlock_flag)
+		var shortcut_unlocked := not CHART.locked(exit_data)
 		var dir: Vector2 = {"left":Vector2.LEFT,"up":Vector2.UP,"down":Vector2.DOWN}.get(direction,Vector2.RIGHT)
 		if kind=="portal" and exit_data.has("destination_scene") and shortcut_unlocked:
 			markers.append({"anchor":exit_pos,"kind":"portal","draw_kind":"point","priority":75})
@@ -413,13 +412,13 @@ func _get_pathfinding_preview_rooms() -> Array[Dictionary]:
 	var target_ids: Dictionary = {}
 	for room in _rooms:
 		var room_id := String(room.get("id", ""))
-		if not GameManager.is_room_discovered(_scene_path, room_id):
+		if not GameManager.chart_has_room(_scene_path, room_id):
 			continue
 		for exit_data in room.get("exits", []):
-			if not exit_data is Dictionary:
+			if not exit_data is Dictionary or exit_data.has("destination_scene"):
 				continue
 			var target_id := String(exit_data.get("target_room", ""))
-			if not GameManager.is_room_discovered(_scene_path, target_id):
+			if not GameManager.chart_has_room(_scene_path, target_id):
 				target_ids[target_id] = true
 	var previews: Array[Dictionary] = []
 	for room in _rooms:

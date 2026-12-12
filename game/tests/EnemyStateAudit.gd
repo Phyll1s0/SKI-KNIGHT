@@ -101,6 +101,14 @@ func _test_sentry_grade(player: MockPlayer) -> void:
 		g.move_and_slide()
 		if g.is_on_floor(): break
 	_expect(g.is_on_floor() and absf(g.get_floor_normal().x)>0.35,"sentry fixture lands on a real graded surface")
+	player.position = g.position + Vector2.RIGHT.rotated(slab.rotation) * 29
+	g.state = g.State.CHASE
+	g._attack_timer = 1.0
+	g.velocity = Vector2.ZERO
+	g._physics_process(1.0 / 60.0)
+	_expect(g.velocity.x < 0 and not g.sprite.flip_h, "a backstep keeps the guard facing the rider")
+	_expect(g._stance.stride > 0.0, "a downhill backstep counts actual travel")
+	g._attack_timer = 0.0
 	for dir in [-1,1]:
 		g._set_facing(dir)
 		player.position = g.position+Vector2.RIGHT.rotated(slab.rotation)*dir*48
@@ -239,6 +247,11 @@ func _test_ice_cat(player: MockPlayer) -> void:
 	_expect_close(cat.melee_windup, 0.22, "ice cat melee windup")
 	_expect_close(cat.melee_active, 0.12, "ice cat melee active")
 	_expect_close(cat.melee_recovery, 0.38, "ice cat melee recovery")
+	for planted in [1, 7, 6, 5, 0]:
+		cat.sprite.frame = planted
+		cat._change_state(states.POUNCE_WINDUP)
+		cat._update_visual(0.0)
+		_expect(cat.sprite.frame == planted, "pounce gathers without skipping stride " + str(planted))
 	cat._change_state(states.MELEE_WINDUP)
 	cat._state_timer = 0.0
 	cat._update_visual(0.0)
@@ -500,6 +513,17 @@ func _test_ice_lynx_boss(player: MockPlayer) -> void:
 		_expect(boss.state==(states.MELEE_WINDUP if side==1 else states.APPROACH),"lynx never flips its follow-up through the rider")
 
 
+func _verify_stride_entry(boss, walk: int, tell: int, target: int) -> void:
+	boss._change_state(walk)
+	boss._state_timer = 0.21
+	boss._update_visual()
+	var entry: int = boss.sprite.frame
+	boss._change_state(tell)
+	_expect(entry != 0 and boss.sprite.frame == entry, boss.name + " carries the planted step into the tell")
+	boss._state_timer = 0.78
+	boss._update_visual()
+	_expect(boss.sprite.frame == target, boss.name + " reaches full anticipation without extending the tell")
+
 func _verify_body_touch(boss: Node, player: MockPlayer) -> void:
 	var core = boss.get_node("ArmoredBody")
 	boss._combat_grace_timer = 0
@@ -523,6 +547,7 @@ func _test_frozen_guard_boss(player: MockPlayer) -> void:
 	var states := _states(boss)
 	_verify_body_touch(boss,player)
 	boss._player = player
+	_verify_stride_entry(boss, states.MARCH, states.SPIN_WINDUP, 4)
 	player.global_position = boss.global_position + Vector2(24.0, 0.0)
 	_expect(boss.get_phase_attack_set().size() <= 3, "frozen guard phase has no more than three base attacks")
 	_expect(not boss.march_area.monitoring and not boss.spin_area.monitoring and not boss.slam_area.monitoring, "frozen guard starts with damage areas disabled")
@@ -568,6 +593,7 @@ func _test_avalanche_giant_boss(player: MockPlayer) -> void:
 	_expect(not boss.punch_area.monitoring and not boss.slam_area.monitoring and not boss.avalanche_area.monitoring, "avalanche giant starts with damage areas disabled")
 	player.global_position = boss.global_position + Vector2(120,0)
 	_verify_body_touch(boss,player)
+	_verify_stride_entry(boss, states.ROAM, states.PUNCH_WINDUP, 3)
 	boss._change_state(states.SLAM_WINDUP)
 	boss._show_landing_mark()
 	var landing: Vector2 = boss._slam_mark
@@ -620,6 +646,8 @@ func _test_snow_king_boss(player: MockPlayer) -> void:
 	var states := _states(boss)
 	boss._player = player
 	player.global_position = boss.global_position + Vector2(36.0, 0.0)
+	_verify_body_touch(boss, player)
+	_verify_stride_entry(boss, states.ROAM, states.CHARGE_WINDUP, 4)
 	_expect(boss.get_phase_attack_set().size() <= 3, "snow king phase has no more than three base attacks")
 	_expect(not boss.charge_area.monitoring and not boss.slam_area.monitoring and not boss.wind_area.monitoring, "snow king starts with damage areas disabled")
 	boss._change_state(states.CHARGING)
@@ -638,7 +666,14 @@ func _test_snow_king_boss(player: MockPlayer) -> void:
 	_expect(boss.state == states.PHASE2_RAGE and boss._phase2, "snow king phase change grants a 1.5-second safe pose")
 	_expect(not boss.charge_area.monitoring and not boss.slam_area.monitoring and not boss.wind_area.monitoring, "snow king phase change disables all damage areas")
 	_expect(boss.get_phase_attack_set().size() <= 3 and boss.get_phase_skill() == "wind", "snow king phase two has three base attacks and one phase skill")
-	_expect(not boss.has_method("_check_contact_damage"), "snow king has no contact damage method")
+	boss._change_state(states.WIND_BURST)
+	boss._physics_process(0.08)
+	var side: float = boss._facing
+	boss._state_timer = 0.22
+	player.global_position.x = boss.global_position.x - 120 * side
+	boss._physics_process(0.016)
+	_expect(boss._facing == side, "crossing behind the committed wind is safe")
+	player.global_position = boss.global_position + Vector2(36,0)
 	boss._change_state(states.SLAM_WINDUP)
 	var target: Vector2 = boss._slam_target
 	player.global_position.x -= 180

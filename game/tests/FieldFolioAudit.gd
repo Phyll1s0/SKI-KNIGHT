@@ -1,0 +1,184 @@
+extends "res://tests/SkiTraversalAudit.gd"
+
+const FOLIO := preload("res://scripts/ui/FieldFolio.gd")
+const CHART := preload("res://scripts/ui/MountainChart.gd")
+
+func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
+	_run.call_deferred()
+
+func _run() -> void:
+	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
+		get_tree().quit(2)
+		return
+	TrailOptions.values.titles = false
+	var map := preload("res://scenes/maps/TestMap.tscn").instantiate()
+	map.area_title = ""
+	get_tree().root.add_child(map)
+	get_tree().current_scene = map
+	await _frames(20)
+	for ch in "雪誓徽记剧情日志回锋纹逆风留言第一守锁者岚爪":
+		_expect(load(FOLIO.INK.BRUSH).has_char(ch.unicode_at(0)), "brush glyph " + ch)
+	await _ski(map.get_node("Player"), 400)
+	await _check_camp(map)
+	await _check_field(map)
+	await _check_chart(map)
+	for failure in failures:
+		push_error("FIELD_FOLIO: " + failure)
+	if failures.is_empty(): print("FIELD_FOLIO_AUDIT_OK")
+	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _check_camp(map) -> void:
+	var camp = map.get_node("SavePoint1")._rest_menu
+	var oaths = map.get_node("HUD/SnowOathMenu")
+	for id in ["return_edge", "light_snow_blade", "pathfinding_bell"]:
+		SnowOathManager.unlock_oath(id, false)
+	_press_interact()
+	await _frames(3)
+	_expect(camp.visible and get_tree().paused, "interact at the first bell")
+	if not camp.visible: return
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	await _pad(JOY_BUTTON_A)
+	_expect(oaths.visible and not camp.visible and get_tree().paused, "open equipment without breaking camp")
+	if not oaths.visible: return
+	_expect(oaths._tiles.size() == 9 and oaths._tiles.return_edge.has_focus(), "focus enters the first available pin")
+	for id in SnowOathManager.OATH_ORDER:
+		var family: String = SnowOathManager.get_definition(id).category
+		var row: int = oaths.FAMILIES.keys().find(family)
+		_expect(oaths._tiles[id].position.y == oaths._tiles[SnowOathManager.OATH_ORDER[row * 3]].position.y,
+			id + " grouped by discipline")
+	await _pad(JOY_BUTTON_A)
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	await _pad(JOY_BUTTON_A)
+	_expect(oaths.get_pending_cost() == 3 and not oaths._confirm_button.disabled,
+		"two pins occupy three sockets")
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_A)
+	_expect(oaths.get_pending_cost() == 3 and not oaths._toggle_button.visible, "locked pin cannot be equipped")
+	await _pad(JOY_BUTTON_B)
+	_expect(SnowOathManager.equipped_oaths.is_empty() and get_tree().paused and camp.visible
+		and camp._choices.get_node("Oaths").has_focus(), "cancel discards changes and restores focus at the bell")
+	await _pad(JOY_BUTTON_A)
+	await _pad(JOY_BUTTON_A)
+	for i in 3: await _pad(JOY_BUTTON_DPAD_DOWN)
+	_expect(oaths._confirm_button.has_focus(), "the last row leads to confirm")
+	await _pad(JOY_BUTTON_A)
+	_expect(SnowOathManager.is_equipped("return_edge") and camp.visible and get_tree().paused, "commit returns to camp")
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	await _pad(JOY_BUTTON_A)
+	var atlas = map.get_node("HUD/Minimap/FullMap")
+	_expect(atlas.is_open(), "map opens from the same pause")
+	await _pad(JOY_BUTTON_B)
+	_expect(camp.visible and camp._choices.get_node("Map").has_focus(), "map returns to its camp button")
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	await _pad(JOY_BUTTON_A)
+	var book = get_tree().get_first_node_in_group("story_log_ui")
+	_expect(book.visible and book._list.item_count == 0, "empty journal at the camp")
+	await _pad(JOY_BUTTON_B)
+	_expect(camp.visible and camp._choices.get_node("StoryLog").has_focus(), "journal returns to its camp button")
+	await _pad(JOY_BUTTON_B)
+	_expect(not get_tree().paused and not camp.visible, "only leaving the camp resumes skiing")
+
+func _check_field(map) -> void:
+	var book = get_tree().get_first_node_in_group("story_log_ui")
+	StoryLogManager.record_entry("one", "逆风留言", "听见两声铃。","山脚小屋","纸条",false)
+	StoryLogManager.record_entry("two", "折风路标", "沿着风折断的方向往上。","雪线入口","碑文",false)
+	await _pad(JOY_BUTTON_DPAD_UP)
+	_expect(book.visible and book._choice == "two", "new entry opens at the last page")
+	await _pad(JOY_BUTTON_DPAD_UP)
+	_expect(book.visible and book._choice == "one", "up moves through the index instead of closing the book")
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	_expect(book._choice == "two" and not book._prev.disabled and book._next.disabled, "turn a page")
+	await _pad(JOY_BUTTON_DPAD_LEFT)
+	await _pad(JOY_BUTTON_B)
+	await _key(KEY_N)
+	_expect(book.visible and book._choice == "one", "keyboard reopens a bookmarked page")
+	await _key(KEY_N)
+	_expect(not book.visible and not get_tree().paused, "journal key resumes skiing")
+	var kit = map.get_node("HUD/FieldKit")
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	_expect(kit.visible and kit.strip.get_child(1).has_focus(), "down moves the read-only field strip")
+	await _pad(JOY_BUTTON_B)
+	_expect(not kit.visible and not get_tree().paused, "close the field strip")
+
+func _check_chart(map) -> void:
+	var atlas = map.get_node("HUD/Minimap/FullMap")
+	var file: String = map.scene_file_path
+	GameManager.clear_room_progress()
+	GameManager.discover_room(file, "training_yard")
+	GameManager.chart_ground(file,"training_yard",Vector2(500,665))
+	atlas.open_map()
+	_expect(not atlas._tabs.visible and atlas.get_filter() == 0, "no unused filters on a blank hillside")
+	atlas.close_map()
+	GameManager.discover_room(file, "lift_gorge")
+	GameManager.chart_ground(file,"lift_gorge",Vector2(4590,538))
+	GameManager.enter_room(file,"lift_gorge","")
+	atlas.open_map()
+	_expect(atlas._passes.size() == 1 and atlas._frontiers.size() > 0, "the upper ridge inks its takeoff, not its destination")
+	await _pad(JOY_BUTTON_A)
+	_expect(atlas.get_filter() == 1 and atlas._guide.visible, "cycle to the frontier")
+	await _pad(JOY_BUTTON_A)
+	_expect(atlas.get_filter() == 2 and atlas.get_selected_room_id() == "lift_gorge", "a skill filter centers the source room")
+	_expect(not atlas.select_room("mentor_observatory"), "chart cannot enter an uncharted destination")
+	await _pad(JOY_BUTTON_LEFT_SHOULDER)
+	_expect(is_equal_approx(atlas._zoom, atlas.SURVEY_ZOOM), "one shoulder press opens the pass profile")
+	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+	_expect(is_equal_approx(atlas._zoom, 1.0), "one shoulder press returns to the atlas")
+	# The dummy renderer does not execute draw calls. Supply the screen-space
+	# pin it would have drawn, then use the actual map input handler.
+	atlas._exit_pin = Vector2(224,186)
+	_pin_click(atlas, false)
+	_expect(is_equal_approx(atlas._zoom, atlas.SURVEY_ZOOM), "the highlighted marker opens its takeoff")
+	_pin_click(atlas, true)
+	_expect(is_equal_approx(atlas._zoom, atlas.SURVEY_ZOOM), "a double click does not undo the first click")
+	_pin_click(atlas, false)
+	_expect(is_equal_approx(atlas._zoom, 1.0) and atlas.get_filter() == 2, "return without losing the selected pass")
+	_expect(atlas._get_pathfinding_preview_rooms().is_empty(), "no unseen outlines without a bell")
+	atlas.close_map()
+	SnowOathManager.set_loadout(["pathfinding_bell"])
+	atlas.open_map()
+	atlas.set_filter(2)
+	var sketches: Array[Dictionary] = atlas._get_pathfinding_preview_rooms()
+	_expect(sketches.size() == 1 and sketches[0].id == "mentor_observatory" and not atlas.select_room("mentor_observatory"),
+		"the bell sketches only the adjoining pass and does not survey it")
+	atlas.close_map()
+	SnowOathManager.set_loadout(["return_edge"])
+	GameManager.discover_room(file, "mentor_observatory")
+	GameManager.chart_ground(file,"mentor_observatory",Vector2(4600,260))
+	atlas.open_map()
+	_expect(atlas.get_filter() == 0 and atlas._passes.size() == 1,
+		"opening resets the lens and deduplicates a two-way skill gate")
+	atlas.set_filter(2)
+	_expect(atlas._legend.text.contains("后空翻"), "a known gate names the skill")
+	atlas.close_map()
+	var seal := {"kind":"shortcut", "requirement":"冰刃", "unlock_flag":"watchtower_frontcourt_shortcut"}
+	_expect(CHART.skill_pass(seal) and CHART.locked(seal), "a breakable shortcut starts as a skill pass")
+	GameManager.set_story_flag(seal.unlock_flag, true)
+	_expect(not CHART.skill_pass(seal) and not CHART.locked(seal), "a broken seal stays a normal passage")
+
+func _pin_click(atlas, twice: bool) -> void:
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		event.double_click = twice and down
+		event.position = atlas._exit_pin
+		atlas._on_map_canvas_input(event)
+
+func _pad(index: JoyButton) -> void:
+	for pressed in [true,false]:
+		var button := InputEventJoypadButton.new()
+		button.button_index = index
+		button.pressed = pressed
+		Input.parse_input_event(button)
+		await _frames(3)
+
+func _key(code: Key) -> void:
+	for pressed in [true,false]:
+		var key := InputEventKey.new()
+		key.keycode = code
+		key.physical_keycode = code
+		key.pressed = pressed
+		Input.parse_input_event(key)
+		await _frames(3)

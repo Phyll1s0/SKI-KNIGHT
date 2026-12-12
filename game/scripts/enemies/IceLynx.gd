@@ -49,6 +49,7 @@ var _rush := false
 var _travel := 0.0
 var _flight_time := 0.0
 var _stride_distance := 0.0
+var _plant_frame := 0
 var _landing_x := 0.0
 var _braking_frame := 0
 var _step_origin := 0.0
@@ -127,6 +128,9 @@ func _apply_generated_sprite_sheet() -> void:
 	_using_generated_sheet = true
 
 func _change_state(new_state: State) -> void:
+	_plant_frame = sprite.frame if state == State.APPROACH and sprite != null else 0
+	if new_state == State.APPROACH and state != new_state:
+		_stride_distance = 0.0
 	# A miss exposes the keeper. Trading hits still allows ordinary damage.
 	counter_open = new_state == State.RECOVER and state in [State.POUNCE_AIR, State.MELEE] and not _attack_hit_done
 	if new_state in [State.POUNCE_AIR, State.MELEE]:
@@ -227,11 +231,20 @@ func _update_visual(dt := 0.0) -> void:
 			sprite.frame = _pose(26,29,t/0.2) if t<0.2 else _pose(29,35,(t-0.2)/0.8)
 			load = 0.09*maxf(0.0,1.0-absf(t-0.2)*5.0)
 			lean = sin(t*PI)*0.08*_facing
-		State.HURT: sprite.frame = 61
+		State.HURT:
+			sprite.frame = 61
+			load = 0.085 * (1.0 - smoothstep(0.03, 0.23, _state_timer))
+			lean = -_facing * load
 		State.DEAD: sprite.frame = 62
 		_:
 			sprite.frame = 0
 			load = sin(_state_timer*3.6)*0.012
+	if _plant_frame in range(1, 13) and state in [State.POUNCE_WINDUP, State.MELEE_WINDUP]:
+		# Both sides of the twelve-frame gait meet a planted paw at the seam.
+		var step := floori(_state_timer * 60.0)
+		var foot := _plant_frame - step if _plant_frame <= 6 else _plant_frame + step
+		if foot >= 1 and foot <= 12:
+			sprite.frame = foot
 	if dt>0.0:
 		_ANIMATION_TIMELINE.plant_pose(sprite,body_collision,SOLE,_GENERATED_SPRITE_SCALE,lean,load,dt)
 
@@ -573,7 +586,7 @@ func _die() -> void:
 	if _telegraph != null:
 		_telegraph.hide_warning()
 	GameManager.gain_exp(exp_reward)
-	GameManager.drop_gold(100, get_parent(), global_position)
+	GameManager.award_keeper_gold(100, get_parent(), global_position)
 	GameManager.has_suit_fragment = true   # 用于铁匠合成高级雪服
 	GameManager.set_story_flag("boss1_defeated", true)
 	# 进化 #1 → 解锁平行式滑雪 + 提升等级上限至 5
@@ -611,7 +624,7 @@ func _on_detect_area_body_entered(body: Node) -> void:
 			_change_state(State.APPROACH)
 
 func _on_detect_area_body_exited(body: Node) -> void:
-	if body == _player:
+	if body == _player and not _COMBAT_RULES.in_live_court(self, body):
 		_player = null
 		attack_area.set_deferred("monitoring",false)
 		pounce_area.set_deferred("monitoring",false)

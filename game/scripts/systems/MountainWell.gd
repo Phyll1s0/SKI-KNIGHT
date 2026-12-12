@@ -1,5 +1,6 @@
 extends Node2D
 
+const SnowCrossing := preload("res://scripts/systems/SnowCrossing.gd")
 const MOUTH := preload("res://scripts/systems/WellMouth.gd")
 const PLATES := preload("res://assets/generated/backgrounds/mountain_wells.webp")
 const ROCK := preload("res://assets/generated/terrain/back_mountain_schist.webp")
@@ -23,7 +24,7 @@ const ROUTES := {
 		"cache":Vector2(615,377.4),
 		"names":["青晶潭","悬瀑腰洞","三晶天井"], "landmark":"三棱蓝晶与冰瀑",
 		"ports":[[0,"buried_river",Vector2(1410,1553.54),Vector2(1680,948)],
-			[1,"inspection_walk",Vector2(2370,1356.33),Vector2(965,676)],
+			[1,"inspection_walk",Vector2(2370,1277),Vector2(965,676)],
 			[2,"black_square_maze",Vector2(1870,322),Vector2(260,342)]],
 		"bed":[Vector2(0,980),Vector2(520,980),Vector2(970,1000),Vector2(1520,948),Vector2(WIDTH,948)],
 		"ledges":[[Vector2(376,722),Vector2(710,706),Vector2(965,676),Vector2(1410,624),Vector2(1690,624)],
@@ -124,7 +125,12 @@ func _register_rooms(map: Node2D, rooms: Array[Dictionary]) -> void:
 		survey.collect(map,[])
 	for port: Array in route.ports:
 		var level := str(port[0])
-		var outside := _mouth("Trail"+level,port[2]-position)
+		var sole: Vector2 = port[2]
+		if port[1] == "inspection_walk":
+			var walk: SnowCrossing = map.get_node("UnderIceWorks/EastGallery")
+			var local := walk.to_local(map.to_global(sole))
+			sole.y = map.to_local(walk.to_global(Vector2(local.x, walk.surface_y(local.x)))).y
+		var outside := _mouth("Trail"+level,sole-position)
 		var inside := _mouth("Well"+level,port[3])
 		for mouth in [inside,outside]:
 			mouth.global_position.y = survey.nearest_floor(mouth.global_position,32)

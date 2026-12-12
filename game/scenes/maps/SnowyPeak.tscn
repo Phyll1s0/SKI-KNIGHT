@@ -18,6 +18,7 @@
 [ext_resource type="PackedScene" path="res://scenes/systems/WindColumn.tscn" id="15"]
 [ext_resource type="PackedScene" path="res://scenes/systems/HiddenCache.tscn" id="16"]
 [ext_resource type="PackedScene" path="res://scenes/systems/SupplyPoint.tscn" id="17"]
+[ext_resource type="Script" path="res://scripts/systems/RidgeContour.gd" id="ridge"]
 
 ; ====================================================================
 ; 雪山顶峰 8000px x 1000px
@@ -31,36 +32,6 @@ bounce = 0.0
 
 [sub_resource type="RectangleShape2D" id="Sh_wall"]
 size = Vector2(40, 1200)
-
-[sub_resource type="RectangleShape2D" id="Sh_fl_ridge"]
-size = Vector2(600, 40)
-
-[sub_resource type="RectangleShape2D" id="Sh_fl_boss"]
-size = Vector2(1300, 40)
-
-; ── Zone4 下山段 + 缆车上坡形状 ────────────────────────────────────
-; 下坡使用 (0,0),(W,0),(0,-H) = 左高右低
-; 谷底A → 高台A (落差360) → 坡B → 谷底B → 高台B (落差280) → 终极坡
-[sub_resource type="ConvexPolygonShape2D" id="Sh_sl_da"]
-points = PackedVector2Array(0, 0, 800, 0, 0, -440)
-
-[sub_resource type="ConvexPolygonShape2D" id="Sh_sl_db"]
-points = PackedVector2Array(0, 0, 700, 0, 0, -320)
-
-[sub_resource type="ConvexPolygonShape2D" id="Sh_sl_dc"]
-points = PackedVector2Array(0, 0, 600, 0, 0, -500)
-
-[sub_resource type="RectangleShape2D" id="Sh_fl_landing_a"]
-size = Vector2(400, 40)
-
-[sub_resource type="RectangleShape2D" id="Sh_fl_landing_b"]
-size = Vector2(600, 40)
-
-[sub_resource type="RectangleShape2D" id="Sh_fl_final2"]
-size = Vector2(400, 40)
-
-[sub_resource type="RectangleShape2D" id="Sh_mogul"]
-size = Vector2(500, 40)
 
 [node name="SnowyPeak" type="Node2D"]
 script = ExtResource("2")
@@ -107,11 +78,10 @@ z_index = -3
 [node name="Profile" type="CollisionPolygon2D" parent="SummitSpine"]
 polygon = PackedVector2Array(0,880, 585,880, 637,874, 732,844, 794,826, 850,822, 966,822, 1020,828, 1080,832, 1135,826, 1230,804, 1290,790, 1460,790, 1530,783, 1640,746, 1700,742, 1780,748, 1840,741, 1930,710, 2030,663, 2110,633, 2220,592, 2310,558, 2390,528, 2460,504, 2520,500, 2560,486, 2650,429, 2740,357, 2780,329, 2800,320, 2800,1300, 0,1300)
 
-; Boss竞技场（最高点）
-[node name="FloorBossArena" type="StaticBody2D" parent="."]
-position = Vector2(3450, 340)
-[node name="Col" type="CollisionShape2D" parent="FloorBossArena"]
-shape = SubResource("Sh_fl_boss")
+; A single snowbed runs from the summit through both lift basins to the village.
+[node name="HomewardRun" type="StaticBody2D" parent="."]
+[node name="Profile" type="CollisionPolygon2D" parent="HomewardRun"]
+polygon = PackedVector2Array(2800,320, 3660,320, 3720,326, 3790,349, 3870,393, 3980,471, 4100,566, 4210,658, 4290,718, 4350,750, 4405,760, 4540,760, 4650,771, 4800,809, 4910,842, 5010,862, 5120,866, 5230,852, 5410,809, 5540,791, 5670,748, 5800,722, 5870,720, 6020,720, 6110,731, 6240,763, 6380,814, 6490,843, 6620,854, 6775,851, 6910,872, 7090,919, 7250,939, 7410,940, 8000,940, 8000,1520, 2800,1520)
 
 ; ─ 卡宾门（Zone1入口）──────────────────────────────────────────
 [node name="CarvingGate" parent="." instance=ExtResource("8")]
@@ -137,7 +107,7 @@ horizontal_force = 62.0
 position = Vector2(300, 860)
 
 [node name="SupplyPointBaseCamp" parent="." instance=ExtResource("17")]
-position = Vector2(390, 860)
+position = Vector2(786, 799)
 display_name = "顶峰营地补给点"
 cooldown_seconds = 18.0
 
@@ -145,12 +115,12 @@ cooldown_seconds = 18.0
 position = Vector2(2500, 476)
 
 [node name="SupplyPointSummitRun" parent="." instance=ExtResource("17")]
-position = Vector2(2590, 438)
+position = Vector2(1308, 767)
 display_name = "绝顶冲锋补给点"
 cooldown_seconds = 26.0
 
 [node name="StorySteleBeforeKing" parent="." instance=ExtResource("14")]
-position = Vector2(2680, 380)
+position = Vector2(2900, 297)
 entry_id = "king_is_last_gate"
 entry_title = "王座前誓言"
 log_source = "王座前庭"
@@ -191,7 +161,7 @@ spawn_point_name = "FromPeak"
 
 ; ─ 存档点（Boss竞技场内，打完Boss立即存档）────────────────────────
 [node name="StorySteleNoCrown" parent="." instance=ExtResource("14")]
-position = Vector2(3920, 299)
+position = Vector2(3430, 302)
 entry_id = "new_road_marker"
 entry_title = "新路标"
 log_source = "雪王竞技场"
@@ -204,34 +174,23 @@ arena_max_x = 4460.0
 
 
 
-; ── 坡A：Boss竞技场右侧 (3600,320) 直降到谷底 (4400,760)，落差440px ──
-[node name="SlopeDescentA" type="StaticBody2D" parent="."]
-position = Vector2(3600, 760)
-[node name="Col" type="CollisionShape2D" parent="SlopeDescentA"]
-shape = SubResource("Sh_sl_da")
-
-; ── 谷底A：等候缆车区 x=4400~4800，顶面 y=760 ────────────────────
-[node name="ValleyFloorA" type="StaticBody2D" parent="."]
-position = Vector2(4600, 780)
-[node name="Col" type="CollisionShape2D" parent="ValleyFloorA"]
-shape = SubResource("Sh_fl_landing_a")
-[node name="Runout" type="CollisionPolygon2D" parent="ValleyFloorA"]
-polygon = PackedVector2Array(-280, -64, -240, -44, -208, -32, -172, -23, -140, -20, -140, 0, -280, 0)
-
-; ── 缆车1：从谷底A(y≈755) 垂直上升到高台A(y≈395)，落差360px ──────
-; 玩家在谷底等缆车下来，踩上去被带到高台，在高台跳下继续滑
 [node name="CableCar1" parent="." instance=ExtResource("10")]
-position = Vector2(4450, 755)
-travel_offset = Vector2(50, -345)
-speed = 90.0
+position = Vector2(4450, 770)
+travel_offset = Vector2(50, -360)
+speed = 102.0
 wait_time = 2.5
 activation_flag = "summit_cable_winch_started"
+await_rider = true
+pass_from_below = true
 
-; ── 高台A：缆车上站 x=4600~5200，顶面 y=400 ─────────────────────
 [node name="ShelfA" type="StaticBody2D" parent="."]
-position = Vector2(4900, 420)
-[node name="Col" type="CollisionShape2D" parent="ShelfA"]
-shape = SubResource("Sh_fl_landing_b")
+position = Vector2(4600, 400)
+z_index = -3
+script = ExtResource("ridge")
+stone = 3
+thickness = 68.0
+profile = PackedVector2Array(0,0, 95,0, 254,8, 390,1, 510,0, 590,8, 674,38, 825,114, 972,195, 1110,269, 1190,304, 1248,319, 1290,320)
+valley_floor = PackedVector2Array(0,370, 235,404, 498,466, 796,408, 992,361, 1130,325, 1290,320)
 
 [node name="HiddenCacheSummitShelf" parent="." instance=ExtResource("16")]
 position = Vector2(5080, 386)
@@ -241,47 +200,23 @@ cache_title = "王座后方的路费"
 cache_description = "王座背后的高台藏着最后一份路费。它不像贡品，更像有人替后来者提前付过的雪道税。"
 cache_mark_name = "新路标冠纹"
 
-; ── 坡B：高台A右侧 (5200,400) 下降到谷底B (5900,720)，落差320px ──
-[node name="SlopeDescentB" type="StaticBody2D" parent="."]
-position = Vector2(5200, 720)
-[node name="Col" type="CollisionShape2D" parent="SlopeDescentB"]
-shape = SubResource("Sh_sl_db")
-
-; ── 谷底B：等候缆车区 x=5850~6250，顶面 y=720 ───────────────────
-[node name="ValleyFloorB" type="StaticBody2D" parent="."]
-position = Vector2(6050, 740)
-[node name="Col" type="CollisionShape2D" parent="ValleyFloorB"]
-shape = SubResource("Sh_fl_final2")
-[node name="Runout" type="CollisionPolygon2D" parent="ValleyFloorB"]
-polygon = PackedVector2Array(-220, -52, -190, -39, -160, -29, -130, -23, -100, -20, -100, 0, -220, 0)
-
-; ── 缆车2：从谷底B(y≈705) 斜上接栈桥(y≈401)，落差304px ──────
 [node name="CableCar2" parent="." instance=ExtResource("10")]
-position = Vector2(5920, 715)
-travel_offset = Vector2(230, -304)
-speed = 95.0
+position = Vector2(5920, 730)
+travel_offset = Vector2(230, -319)
+speed = 110.0
 wait_time = 2.2
 activation_flag = "summit_cable_winch_started"
+await_rider = true
+pass_from_below = true
 
-; ── 高台B：缆车上站 x=6250~6750，顶面 y=440 ─────────────────────
 [node name="ShelfB" type="StaticBody2D" parent="."]
-position = Vector2(6500, 460)
-[node name="Col" type="CollisionShape2D" parent="ShelfB"]
-shape = SubResource("Sh_mogul")
-
-; ── 终极坡：高台B右侧 (6750,440) 大俯冲到出口平地 (7350,940)，落差500px ─
-[node name="SlopeFinal" type="StaticBody2D" parent="."]
-position = Vector2(6750, 940)
-[node name="Col" type="CollisionShape2D" parent="SlopeFinal"]
-shape = SubResource("Sh_sl_dc")
-
-; ── 出口宽阔平地 x=7350~7950，顶面 y=940 ────────────────────────
-[node name="FloorExit" type="StaticBody2D" parent="."]
-position = Vector2(7650, 960)
-[node name="Col" type="CollisionShape2D" parent="FloorExit"]
-shape = SubResource("Sh_fl_ridge")
-[node name="Runout" type="CollisionPolygon2D" parent="FloorExit"]
-polygon = PackedVector2Array(-360, -70, -336, -51, -310, -35, -282, -24, -250, -20, -250, 0, -360, 0)
+position = Vector2(6250, 401)
+z_index = -3
+script = ExtResource("ridge")
+stone = 3
+thickness = 67.0
+profile = PackedVector2Array(0,0, 72,11, 187,33, 282,40, 390,37, 440,45, 500,67, 580,123, 670,197, 805,302, 924,399, 1040,481, 1120,523, 1190,539)
+valley_floor = PackedVector2Array(0,366, 183,437, 366,451, 520,450, 660,471, 840,518, 1000,538, 1190,539)
 
 ; ── 出口传送门 ──────────────────────────────────────────────────
 [node name="PortalExit" parent="." instance=ExtResource("6")]

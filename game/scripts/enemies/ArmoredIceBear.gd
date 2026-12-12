@@ -105,9 +105,14 @@ func _apply_generated_sprite_sheet() -> void:
 	sprite.scale = Vector2(0.46, 0.46)
 	_ANIMATION_TIMELINE.align_soles(sprite, $CollisionShape2D, 217.0)
 
+var _step_frame := 0
+
 func _change_state(new_state: State) -> void:
+	var walking := state in [State.PATROL, State.CHASE]
+	_step_frame = sprite.frame if walking and sprite else 0
+	if not walking or new_state not in [State.PATROL, State.CHASE]:
+		_state_timer = 0.0
 	state = new_state
-	_state_timer = 0.0
 	_update_visual()
 
 func _physics_process(delta: float) -> void:
@@ -186,8 +191,9 @@ func _physics_process(delta: float) -> void:
 			if _state_timer >= 0.24:
 				_change_state(State.CHASE)
 
-	_update_visual()
 	move_and_slide()
+	_stance.walk(self, state in [State.PATROL, State.CHASE], 40.0, delta)
+	_update_visual()
 	if sprite.hframes == 12:
 		_stance.sample_ground(self, $CollisionShape2D)
 		var press := 0.0
@@ -256,9 +262,9 @@ func _update_visual() -> void:
 		return
 	match state:
 		State.PATROL, State.CHASE:
-			POSES.quarter(sprite,"bear",[0,1,2,3,0],fposmod(_state_timer/0.62,1))
+			POSES.quarter(sprite, "bear", [0,1,2,3,0], _stance.stride)
 		State.CHARGE_WINDUP:
-			POSES.quarter(sprite,"bear",[0,3,6],smoothstep(0,charge_windup,_state_timer))
+			POSES.windup(sprite, [0,3,6], _state_timer, charge_windup, _step_frame, "bear")
 		State.CHARGING:
 			POSES.quarter(sprite,"bear",[6,7],smoothstep(0,0.19,_state_timer))
 		State.CHARGE_STOP, State.SWIPE_RECOVERY:
@@ -268,7 +274,7 @@ func _update_visual() -> void:
 		State.WALL_STAGGER:
 			POSES.quarter(sprite,"bear",[7,8,10,0],smoothstep(0,wall_stagger,_state_timer))
 		State.SWIPE_WINDUP:
-			POSES.quarter(sprite,"bear",[0,3,4],smoothstep(0,swipe_windup,_state_timer))
+			POSES.windup(sprite, [0,3,4], _state_timer, swipe_windup, _step_frame, "bear")
 		State.SWIPE:
 			POSES.quarter(sprite,"bear",[4,5],smoothstep(0,swipe_active,_state_timer))
 		State.HURT:
@@ -281,7 +287,8 @@ func _reposition_during_recovery(delta: float, duration: float, distance: float,
 		velocity.x = move_toward(velocity.x, 0.0, 700.0 * delta)
 		return
 	var delta_x := _player.global_position.x - global_position.x
-	_set_facing(delta_x)
+	if _state_timer >= duration * 0.82 and absf(delta_x) > 12.0:
+		_set_facing(delta_x)
 	velocity.x = _COMBAT_RULES.get_recovery_velocity(
 		velocity.x, delta_x, _state_timer, duration, distance, speed, delta
 	)
@@ -404,7 +411,4 @@ func _trail_offset(body: Node2D) -> Vector2:
 	return (body.global_position - global_position).rotated(-_trail_angle())
 
 func _clear_lane(body: Node2D) -> bool:
-	var ray := PhysicsRayQueryParameters2D.create(global_position, body.global_position, 1, [get_rid()])
-	if body is CollisionObject2D:
-		ray.exclude = [get_rid(), body.get_rid()]
-	return get_world_2d().direct_space_state.intersect_ray(ray).is_empty()
+	return _COMBAT_RULES.share_lane(self, body)

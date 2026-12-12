@@ -194,6 +194,13 @@ func _check_travel_journal(map) -> void:
 func _check_post_road(map) -> void:
 	var p: CharacterBody2D = map.get_node("Player")
 	var lift: AnimatableBody2D = map.get_node("MailLift")
+	var upper = map.get_node("HiddenCacheEntryValleyUpper")
+	p.position = upper.position + Vector2.DOWN * 110
+	p.velocity = Vector2.ZERO
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check(p.position.distance_to(upper.position) < upper.interaction_radius and not upper.can_focus(),
+		"passing just beneath the lip cannot target the upper cache")
 	var portal: Area2D = map.get_node("PortalToGlacier")
 	_check(portal.get("target_scene") == "res://scenes/maps/GlacierMaze.tscn", "east gate leads into the glacier")
 	portal.set("target_scene", "") # Observe contact without replacing the audit scene.
@@ -302,6 +309,11 @@ func _check_note_focus(map) -> void:
 	_check(not note.prompt_label.visible and not stone.prompt_label.visible and
 		InteractionFocus.caption.visible and InteractionFocus.caption.text == note.prompt_label.text,
 		"only the focused letter appears in the bottom caption, never over terrain")
+	p.velocity.x = 450
+	InteractionFocus._process(1.0 / 60.0)
+	_check(not InteractionFocus.caption.visible and InteractionFocus.focused == note,
+		"a fast pass does not flash text or discard the interaction")
+	p.velocity.x = 0
 	_tap_interact()
 	await get_tree().process_frame
 	_check(note.has_open_panel() and get_tree().paused and not stone._showing_quote, "one press opens just the letter")

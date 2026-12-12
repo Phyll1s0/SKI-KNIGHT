@@ -16,14 +16,41 @@ var _breaking: bool = false
 var _broken: bool = false
 
 func _ready() -> void:
+	visual.texture = preload("res://assets/generated/terrain/glacier_cracked_surface.png")
+	var coords := PackedVector2Array()
+	for point in visual.polygon:
+		coords.append((point + Vector2(82, 14)) * visual.texture.get_size() / Vector2(167, 106))
+	visual.uv = coords
+	visual.draw.connect(_draw_crust)
 	trigger.set_collision_mask_value(1, false)
 	trigger.set_collision_mask_value(2, true)
 	trigger.body_entered.connect(_on_trigger_body_entered)
+	set_physics_process(false)
 	_set_cracks_visible(false)
 
+func _draw_crust() -> void:
+	var frost := PackedVector2Array([Vector2(-80,-11), Vector2(80,-11)])
+	preload("res://scripts/systems/Firn.gd").crest(visual, frost, 17, Color("#d9f6ff"), true)
+
 func _on_trigger_body_entered(body: Node) -> void:
-	if _breaking or _broken or not body.is_in_group("player"):
+	if not _breaking and not _broken and body.is_in_group("player"):
+		set_physics_process(true)
+
+func _physics_process(_delta: float) -> void:
+	# Recheck on descent even when a short hop never left the trigger.
+	for rider in trigger.get_overlapping_bodies():
+		if not rider is CharacterBody2D or not rider.is_in_group("player"):
+			continue
+		if rider.is_on_floor():
+			for i in rider.get_slide_collision_count():
+				if rider.get_slide_collision(i).get_collider() == self:
+					_crack()
+					set_physics_process(false)
+					return
 		return
+	set_physics_process(false)
+
+func _crack() -> void:
 	_breaking = true
 	SoundManager.play_ice_crack()
 	_spawn_crack_burst()

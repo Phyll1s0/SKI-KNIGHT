@@ -5,6 +5,31 @@ extends RefCounted
 const LINKS := [1,12,23,3,34,45,56,36,7,37,57,38,89,39,9,35,28,2,46,59,79,4,6,5]
 const QUARTERS := preload("res://scripts/enemies/pose_links.json")
 
+# The walkers share the same 0 -> 1 -> 2 weight transfer but use two
+# different atlas layouts. Unwind the last planted step within the tell.
+const WALK := [0, 12, 13, 1, 14, 15, 2]
+const CROWN_WALK := [0, 12, 13, 14, 1, 15, 16, 17, 2]
+const BEAR_WALK := [0, 12, 13, 14, 1, 15, 16, 17, 2, 18, 19, 20, 3, 23, 22, 21, 0]
+
+static func windup(sprite: Sprite2D, keys: Array, elapsed: float, duration: float,
+		entry_frame: int, actor := "") -> void:
+	var gait := WALK
+	if actor == "king": gait = CROWN_WALK
+	if actor == "bear": gait = BEAR_WALK
+	var step := maxi(0, gait.find(entry_frame))
+	var reverse := actor == "bear" and step > 8
+	if reverse:
+		step = gait.size() - 1 - step
+	var gather := minf(duration * 0.23, step / 60.0)
+	if elapsed < gather:
+		var slot := roundi(step * (1.0 - elapsed / gather))
+		sprite.frame = gait[-1 - slot if reverse else slot]
+		return
+	if not actor.is_empty():
+		quarter(sprite, actor, keys, smoothstep(gather, duration, elapsed))
+	else:
+		play(sprite, keys, elapsed - gather, duration - gather)
+
 static func quarter(sprite: Sprite2D, actor: String, keys: Array, progress: float) -> void:
 	var links: Array = QUARTERS.data[actor]
 	var beat := clampf(progress,0,1)*(keys.size()-1)

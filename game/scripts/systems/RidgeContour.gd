@@ -71,7 +71,7 @@ static func draw_scree(canvas: Node2D, skyline: PackedVector2Array, floor_y: flo
 	canvas.draw_polygon(face, haze, uv, PLATES)
 
 func _draw() -> void:
-	if profile.size() < 2: return
+	if externally_skinned or profile.size() < 2: return
 	if not valley_floor.is_empty():
 		draw_wall(self, profile, valley_floor, stone, Color("#aebdc9"), rock_frame)
 	var end := profile[-1].x

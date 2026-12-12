@@ -20,47 +20,47 @@ const OATHS := {
 	"return_edge": {
 		"name": "回锋纹", "category": "控速", "cost": 1,
 		"source": "雪山入口·控速穿门",
-		"description": "转向辅助加速度+20%；受击操控恢复时长+0.10秒。",
+		"description": "转向加速度 +20%；受击后操控辅助延长 0.1 秒",
 	},
 	"light_snow_blade": {
 		"name": "轻雪刃", "category": "控速", "cost": 2,
 		"source": "冰川迷宫·疾滑道首通",
-		"description": "雪势一/二档阈值由60%/85%降至54%/80%。",
+		"description": "一档雪势从 60% 降至 54%；二档雪势从 85% 降至 80%",
 	},
 	"long_slope_heart": {
 		"name": "长坡心", "category": "控速", "cost": 2,
 		"source": "暴风雪高地·顺风穿廊",
-		"description": "下坡重力加速+12%；平地达到一档雪势后摩擦-20%。",
+		"description": "下坡加速度 +12%；平地达到一档雪势后，摩擦力 -20%",
 	},
 	"ice_pulse_blade": {
 		"name": "冰脉刃", "category": "近战", "cost": 2,
 		"source": "击败第一守锁者后从冰川商人购买",
-		"description": "雪势状态下近战最终伤害额外+10%，不影响低速攻击。",
+		"description": "有雪势时，近战伤害 +10%；低速攻击不变",
 	},
 	"frost_break_spike": {
 		"name": "破霜钉", "category": "近战", "cost": 2,
 		"source": "铠甲冰熊·隐藏破甲挑战",
-		"description": "1.2秒内第三次近战命中额外造成35%架势伤害。",
+		"description": "1.2 秒内连续近战命中三次；第三击的架势伤害 +35%",
 	},
 	"nightwatch_warmth": {
 		"name": "守夜余温", "category": "近战", "cost": 1,
 		"source": "读完三位守锁者手记",
-		"description": "每个房间首次清空敌人时恢复8%最大生命；重进不重复。",
+		"description": "首次清空房间内的敌人；恢复最大生命的 8%",
 	},
 	"pathfinding_bell": {
 		"name": "寻路铃", "category": "探索", "cost": 1,
 		"source": "雪山入口·风铃庇护所",
-		"description": "未知出口显示能力需求，并预显相邻未知房的一层淡轮廓。",
+		"description": "看清岔路所需的招式；显出相邻未知房间的轮廓",
 	},
 	"snow_lamp_wick": {
 		"name": "雪灯芯", "category": "探索", "cost": 1,
 		"source": "地下冰窟·重燃蓝灯支线",
-		"description": "260px内隐藏补给与未读手记产生微光脉冲，不显示精确位置。",
+		"description": "接近隐藏补给或未读手记时；260 像素内泛起微光",
 	},
 	"camp_return_rope": {
 		"name": "回营绳", "category": "探索", "cost": 2,
 		"source": "雪山顶峰·高雪势线",
-		"description": "每房一次，跌入死亡线时返回房间入口并保留35%生命；休息后重置。",
+		"description": "坠崖后以 35% 生命回到入口；每个房间一次，休息后重置",
 	},
 }
 

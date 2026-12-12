@@ -2,7 +2,7 @@ extends CanvasLayer
 
 # Field pages are a snapshot. Only the camp can change a loadout.
 const INK := preload("res://scripts/ui/SummitUI.gd")
-const PINS := preload("res://assets/generated/foregrounds/oath_brooches.webp")
+const FOLIO := preload("res://scripts/ui/FieldFolio.gd")
 var gear := false
 var heading: Label
 var strip: HBoxContainer
@@ -18,7 +18,7 @@ func _ready() -> void:
 	hide()
 
 func _input(event: InputEvent) -> void:
-	if event.is_action_pressed("field_kit"):
+	if event.is_action_pressed("field_kit") and not (visible and event.is_action_pressed("ui_down")):
 		if visible:
 			_close()
 		else:
@@ -31,7 +31,7 @@ func _input(event: InputEvent) -> void:
 			_show_page(false)
 	elif not visible:
 		return
-	elif event.is_action_pressed("ui_cancel"):
+	elif KeybindManager.panel_back(event):
 		_close()
 	elif event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right") or event.is_action_pressed("move_left") or event.is_action_pressed("move_right"):
 		_show_page(not gear)
@@ -130,19 +130,16 @@ func _show_page(equipment: bool) -> void:
 			_tile(EquipmentManager.gear_icon(slot),EquipmentManager.EQUIPMENT_ICON_PATHS[slot].label,perk if active else "未装备",active)
 	else:
 		heading.text = "雪誓徽记"
-		summary.text = "%d  /  %d" % [SnowOathManager.get_used_capacity(),SnowOathManager.get_capacity()]
+		summary.text = "誓位    %d  /  %d" % [SnowOathManager.get_used_capacity(),SnowOathManager.get_capacity()]
 		for id in SnowOathManager.equipped_oaths:
 			var item := SnowOathManager.get_definition(id)
-			var idx := SnowOathManager.OATH_ORDER.find(id)
-			var icon := AtlasTexture.new()
-			icon.atlas = PINS
-			icon.region = Rect2(idx%3*192,floori(idx/3.0)*192,192,192)
-			_tile(icon,item.name,item.description,true)
+			_tile(FOLIO.pin(id), item.name, item.description, true, item.cost, item.category)
 		for i in SnowOathManager.get_remaining_capacity():
 			_tile(null,"未镶嵌","休息时可调整雪誓",false)
 	strip.get_child(0).grab_focus()
 
-func _tile(icon: Texture2D, title: String, description: String, active: bool) -> void:
+func _tile(icon: Texture2D, title: String, description: String, active: bool,
+		points := 0, category := "") -> void:
 	var tile := Button.new()
 	tile.custom_minimum_size = Vector2(164,178)
 	tile.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -150,9 +147,19 @@ func _tile(icon: Texture2D, title: String, description: String, active: bool) ->
 	tile.focus_entered.connect(func():
 		caption.text = title
 		detail.text = description
+		if points > 0:
+			summary.text = "%s   ·   占 %d 格      誓位   %d / %d" % [category, points, SnowOathManager.get_used_capacity(), SnowOathManager.get_capacity()]
+		elif not gear:
+			summary.text = "誓位    %d  /  %d" % [SnowOathManager.get_used_capacity(), SnowOathManager.get_capacity()]
 	)
 	tile.draw.connect(func():
 		var c := tile.size/2
+		if points > 0:
+			tile.draw_texture_rect(FOLIO.icon(FOLIO.MOUNT),Rect2(c-Vector2(74,74),Vector2(148,148)),false)
+			tile.draw_texture_rect(icon,Rect2(c-Vector2(43,43),Vector2(86,86)),false)
+			for i in points:
+				FOLIO.lozenge(tile, c + Vector2((i - 0.5*(points-1))*16,80), 5.0, INK.GOLD)
+			return
 		tile.draw_circle(c,65,Color("#101e2e"),true,-1,true)
 		tile.draw_arc(c,66,0,TAU,64,INK.GOLD if tile.has_focus() else Color("#6592a799"),1.6,true)
 		if icon:

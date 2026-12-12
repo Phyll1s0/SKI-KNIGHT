@@ -9,7 +9,7 @@ var _skin_button: Button = null
 var _refit_button: Button
 @onready var _caption := Label.new()
 @onready var _choices := HBoxContainer.new()
-const PINS := preload("res://assets/generated/foregrounds/oath_brooches.webp")
+const FOLIO := preload("res://scripts/ui/FieldFolio.gd")
 const INK := preload("res://scripts/ui/SummitUI.gd")
 const BENCH := preload("res://scripts/ui/RefitBench.gd")
 var _bench: BENCH
@@ -65,29 +65,33 @@ func restore_and_save(persist_progress: bool = true) -> bool:
 	return restored
 
 func open_area_map() -> bool:
-	var maps := get_tree().get_nodes_in_group("full_map_ui")
-	if maps.is_empty():
-		return false
-	close_menu()
-	maps[0].call_deferred("open_map")
-	return true
+	return _browse("full_map_ui", "Map", "open_map", "map_closed")
 
 func open_oath_menu() -> bool:
-	var oath_menus := get_tree().get_nodes_in_group("snow_oath_ui")
-	if oath_menus.is_empty():
-		NotificationManager.show_item_acquired("雪誓徽记", "尚未取得可装配的雪誓徽记。")
-		return false
-	close_menu()
-	oath_menus[0].call_deferred("open_menu")
-	return true
+	return _browse("snow_oath_ui", "Oaths", "open_menu", "closed")
 
 func open_story_log() -> bool:
-	var story_logs := get_tree().get_nodes_in_group("story_log_ui")
-	if story_logs.is_empty():
+	return _browse("story_log_ui", "StoryLog", "open_log", "closed")
+
+# Lend the current pause to the child page. Returning is not another rest:
+# it must not refill health, renew rescue charges, or write a second save.
+func _browse(group: String, choice: String, action: String, done: String) -> bool:
+	var page := get_tree().get_first_node_in_group(group)
+	if page == null or not visible:
 		return false
-	close_menu()
-	story_logs[0].call_deferred("open_log")
+	hide()
+	page.call(action)
+	if not page.visible:
+		_resume_at(choice)
+		return false
+	page.connect(done, _resume_at.bind(choice), CONNECT_ONE_SHOT)
 	return true
+
+func _resume_at(choice: String) -> void:
+	show()
+	var button := _choices.get_node(choice) as Button
+	button.grab_focus()
+	_focus_choice(button)
 
 func toggle_cosmetic_skin(persist_progress: bool = true) -> bool:
 	if not GameManager.has_story_flag(_BLONDE_SKIN_UNLOCK_FLAG):
@@ -117,7 +121,7 @@ func _refresh_skin_button() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
-	if event.is_action_pressed("ui_cancel"):
+	if KeybindManager.panel_back(event):
 		if _bench != null and _bench.visible:
 			_show_bench(false)
 		else:
@@ -178,9 +182,9 @@ func _build_ui() -> void:
 	_choices.add_theme_constant_override("separation",15)
 	content.add_child(_choices)
 	_refit_button = _choice("Refit","装备改良",EquipmentManager.gear_icon(EquipmentManager.Slot.SNOWBOARD),_show_bench.bind(true))
-	_choice("Oaths","调整雪誓徽记",_pin(2),open_oath_menu)
+	_choice("Oaths","调整雪誓徽记",FOLIO.icon(FOLIO.MOUNT),open_oath_menu)
 	_choice("Map","区域地图",_keepsake(Rect2(1040,510,486,500)),open_area_map)
-	_choice("StoryLog","查看剧情日志",_keepsake(Rect2(6,0,503,503)),open_story_log)
+	_choice("StoryLog","查看剧情日志",FOLIO.icon(FOLIO.LETTER),open_story_log)
 	_skin_button = _choice("CosmeticSkin","发色",_pin(1),toggle_cosmetic_skin)
 	_choice("Close","启程",_pin(0),close_menu)
 	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -196,10 +200,7 @@ func _keepsake(rect: Rect2) -> Texture2D:
 	return icon
 
 func _pin(index: int) -> Texture2D:
-	var icon := AtlasTexture.new()
-	icon.atlas = PINS
-	icon.region = Rect2(index%3*192,floori(index/3.0)*192,192,192)
-	return icon
+	return FOLIO.pin(SnowOathManager.OATH_ORDER[index])
 
 func _focus_choice(button: Button) -> void:
 	_caption.text = button.get_meta("caption")

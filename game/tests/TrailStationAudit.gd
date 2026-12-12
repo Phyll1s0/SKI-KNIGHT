@@ -32,7 +32,11 @@ func _run() -> void:
 			_expect(absf(prop.global_position.y - 712.0) < 5.0, "letter rests on cabin tabletop")
 			p.travel_rescue_passage(target.global_position + Vector2(-32,-2))
 			await _frames(12)
-			_expect(InteractionFocus.focused == target and InteractionFocus.caption.visible and not target.prompt_label.visible, "letter prompt is only on the HUD")
+			_expect(not p.is_on_floor() and InteractionFocus.focused != target, "no reading prompt while dropping past the desk")
+			await _frames(20)
+			_expect(p.is_on_floor() and InteractionFocus.focused == target and InteractionFocus.caption.visible and not target.prompt_label.visible, "letter prompt is only on the HUD")
+			# An interaction may arrive before the next HUD focus update.
+			InteractionFocus.focused = null
 			_press_interact()
 			await _frames(3)
 			_expect(target.has_open_panel() and not InteractionFocus.caption.visible, "reading hides the prompt")
@@ -93,6 +97,10 @@ func _run() -> void:
 			_expect(GameManager.player_hp != GameManager.player_max_hp, "empty box cannot heal twice")
 			await _frames(135)
 			_expect(prop.self_modulate == Color.WHITE, "replenished station regains its warm light")
+			GameManager.player_hp = GameManager.player_max_hp
+			await _frames(2)
+			_expect(not target.can_focus() and InteractionFocus.focused != target,
+				"a full-health rider is not offered an unusable supply")
 		get_tree().current_scene = self
 		map.queue_free()
 		await _frames(180)

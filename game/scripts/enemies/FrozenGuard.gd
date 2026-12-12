@@ -16,7 +16,7 @@ signal defeated
 # ── Stats ──────────────────────────────────────────────────
 @export var max_hp: int = 1030
 @export var march_damage: int = 16
-@export var spin_damage: int = 32
+@export var spin_damage: int = 38
 @export var slam_damage: int = 50
 @export var march_speed: float = 82.0
 @export var gravity: float = 980.0
@@ -26,7 +26,7 @@ signal defeated
 @export var spin_cooldown: float = 3.8
 @export var slam_cooldown: float = 5.3
 @export var exp_reward: int = 380
-@export var shield_bash_damage: int = 30
+@export var shield_bash_damage: int = 35
 @export var shield_bash_speed: float = 210.0
 @export var shield_bash_cooldown: float = 3.6
 @export var slam_air_track_speed: float = 132.0
@@ -79,7 +79,7 @@ func _ready() -> void:
 	_ensure_placeholder_visuals()
 	_apply_generated_sprite_sheet()
 	preload("res://scripts/effects/EnemyLivery.gd").apply(self)
-	preload("res://scripts/systems/KeeperContact.gd").install(self,Vector2(52,109),19)
+	preload("res://scripts/systems/KeeperContact.gd").install(self, Vector2(52, 109), 24)
 	_telegraph = _BOSS_ATTACK_TELEGRAPH.new()
 	add_child(_telegraph)
 	march_area.monitoring = false
@@ -122,8 +122,10 @@ func _apply_generated_sprite_sheet() -> void:
 	_using_generated_sheet = true
 
 var counter_open := false
+var _step_frame := 0
 
 func _change_state(new_state: State) -> void:
+	_step_frame = sprite.frame if state == State.MARCH and sprite != null else 0
 	# A stop leading straight into recovery is one opening, not two.
 	const OPENINGS := [State.RECOVERY, State.STAGGER]
 	if new_state not in OPENINGS:
@@ -150,20 +152,20 @@ func _update_visual() -> void:
 		State.MARCH:
 			POSES.play(sprite, [0, 1, 2, 1, 0], _state_timer, 0.60, true)
 		State.SPIN_WINDUP:
-			POSES.play(sprite, [0, 3, 4], _state_timer, 0.78)
+			POSES.windup(sprite, [0, 3, 4], _state_timer, 0.78, _step_frame)
 		State.SPINNING:
 			POSES.play(sprite, [4, 5, 6], _state_timer, 0.32)
 		State.RECOVERY:
 			var recover_start := 6 if _last_attack == "spin" else (9 if _last_attack == "slam" else 5)
 			POSES.play(sprite, [recover_start, 3, 0], _state_timer, _recovery_duration)
 		State.SLAM_WINDUP:
-			POSES.play(sprite, [0, 3, 8], _state_timer, 0.68)
+			POSES.windup(sprite, [0, 3, 8], _state_timer, 0.68, _step_frame)
 		State.SLAM_AIR:
 			POSES.play(sprite, [8, 3, 8], _state_timer, 1160.0/gravity)
 		State.SLAM_LAND:
 			POSES.play(sprite, [8, 9], _state_timer, 0.08)
 		State.BASH_WINDUP:
-			POSES.play(sprite, [0, 3, 4], _state_timer, 0.52)
+			POSES.windup(sprite, [0, 3, 4], _state_timer, 0.52, _step_frame)
 		State.BASHING:
 			POSES.play(sprite, [4, 5], _state_timer, 0.34)
 		State.STAGGER, State.HURT:
@@ -338,7 +340,7 @@ func _physics_process(delta: float) -> void:
 		State.RECOVERY:
 			if is_instance_valid(_player):
 				var recover_delta_x := _player.global_position.x - global_position.x
-				if _state_timer > _recovery_duration*0.55:
+				if _state_timer > _recovery_duration * 0.84 and absf(recover_delta_x) > 12.0:
 					_set_facing(recover_delta_x)
 				velocity.x = _COMBAT_RULES.get_recovery_velocity(
 					velocity.x, recover_delta_x, _state_timer, _recovery_duration,
@@ -375,6 +377,9 @@ func _physics_process(delta: float) -> void:
 	var brace := 0.085*smoothstep(0,0.48,_state_timer) if state==State.BASH_WINDUP else 0.0
 	var drive := 0.105*sin(PI*clampf(_state_timer/0.34,0,1)) if state==State.BASHING else 0.0
 	match state:
+		State.HURT, State.STAGGER:
+			brace = 0.09 * (1.0 - smoothstep(0.03, 0.23, _state_timer))
+			drive = -0.065 * (1.0 - smoothstep(0.0, 0.20, _state_timer))
 		State.SPIN_WINDUP:
 			brace = 0.095*smoothstep(0.0,0.75,_state_timer)
 		State.SPINNING:
@@ -515,7 +520,7 @@ func _die() -> void:
 	if _telegraph != null:
 		_telegraph.hide_warning()
 	GameManager.gain_exp(exp_reward)
-	GameManager.drop_gold(150, get_parent(), global_position)
+	GameManager.award_keeper_gold(150, get_parent(), global_position)
 	GameManager.has_goggles_part = true   # 用于升级雪镜二级
 	GameManager.set_story_flag("boss2_defeated", true)
 	# 进化 #2 → 解锁后空翻（二段跳）+ 提升等级上限至 7
@@ -544,7 +549,7 @@ func _on_detect_area_body_entered(body: Node) -> void:
 		_player = body
 
 func _on_detect_area_body_exited(body: Node) -> void:
-	if body == _player:
+	if body == _player and not _COMBAT_RULES.in_live_court(self, body):
 		_player = null
 
 func _on_march_area_body_entered(body: Node) -> void:

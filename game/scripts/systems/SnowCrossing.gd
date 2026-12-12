@@ -4,8 +4,7 @@ extends StaticBody2D
 @export var profile := PackedVector2Array()
 @export var rope_rail := false
 @export var externally_skinned := false
-const WOOD := Color("#675248")
-const STEEL := Color("#425966")
+const SNOW_POST := Rect2(1214, 515, 56, 355)
 const Structures := preload("res://scripts/systems/AlpineStructures.gd")
 
 func _ready() -> void:
@@ -47,13 +46,20 @@ func _draw() -> void:
 					left + Vector2.DOWN * 17]), Color.WHITE, uv, Structures.SHEET)
 	preload("res://scripts/systems/Firn.gd").crest(self,profile,7.0)
 	if rope_rail:
-		var last := Vector2(0, surface_y(0) - 37)
-		var spans := ceili(end / 95.0)
-		for i in range(spans + 1):
-			var x := end * i / spans
-			var base := Vector2(x, surface_y(x))
-			var top := base - Vector2(0, 37)
-			draw_line(top, base + Vector2.DOWN * 7, WOOD, 4, true)
-			if i > 0:
-				draw_polyline(PackedVector2Array([last, (last + top) * 0.5 + Vector2.DOWN * 6, top]), STEEL, 2, true)
-			last = top
+		_draw_guard_rope(end)
+
+func _draw_guard_rope(end: float) -> void:
+	var last := Vector2.ZERO
+	var spans := ceili(end / 112.0)
+	for i in range(spans + 1):
+		var x := lerpf(5.0, end - 5.0, float(i) / spans)
+		var post := Vector2(x, surface_y(x) - 39.0)
+		if i > 0:
+			var cord := PackedVector2Array()
+			for point in 9:
+				var t := point / 8.0
+				cord.append(last.lerp(post, t) + Vector2.DOWN * (22 * t * (1 - t) + 7))
+			draw_polyline(cord, Color("#423d40"), 3.0, true)
+			draw_polyline(Transform2D(0, Vector2.UP) * cord, Color("#bcafa0"), 1.1, true)
+		draw_texture_rect_region(Structures.SHEET, Rect2(post - Vector2(4,0), Vector2(8,41)), SNOW_POST)
+		last = post

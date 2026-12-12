@@ -1,5 +1,5 @@
 extends AnimatableBody2D
-# 缆车 — 在两点间匀速往返的移动平台
+# 缆车 — 在两点之间缓起缓停，speed 表示全程的平均速度
 # travel_offset: 相对起始位置的终点偏移（通常为水平方向）
 # 玩家站在平台上时，move_and_slide 自动继承平台速度
 
@@ -10,8 +10,11 @@ extends AnimatableBody2D
 @export var pass_from_below := false
 @export var first_boarding_time := 0.0
 @export var await_rider := false
+@export var two_way_call := false
 @export var upper_station_offset := 0.0
 var _boarded := 0.0
+var _elapsed := 0.0
+var _hook: Sprite2D
 var _lantern: Sprite2D
 
 var _start: Vector2
@@ -41,22 +44,47 @@ func _physics_process(delta: float) -> void:
 		_wait -= delta
 		return
 
-	if await_rider and _dir>0 and global_position.is_equal_approx(_start):
-		var rider := get_parent().get_node("Player") as CharacterBody2D
-		var at := rider.global_position-global_position
-		var aboard := rider.is_on_floor() and absf(at.x)<94.0*scale.x and absf(at.y+34)<7 and absf(rider.velocity.x)<85
-		_boarded = _boarded+delta if aboard else 0.0
-		_lantern.self_modulate = Color("#acbdca").lerp(Color(1.6,1.3,0.84),clampf(_boarded/0.32,0,1))
-		if _boarded<0.32: return
-	var target: Vector2 = _end if _dir > 0.0 else _start
-	var to_target: Vector2 = target - global_position
-	if to_target.length() <= speed * delta:
-		global_position = target
+	if await_rider and (_dir > 0 or two_way_call) and _elapsed == 0.0:
+		var rider := get_tree().get_first_node_in_group("player") as CharacterBody2D
+		if not is_instance_valid(rider):
+			return
+		var other := _end if _dir > 0 else _start
+		var offset := rider.global_position - other
+		var recall := two_way_call and rider.is_on_floor() and absf(offset.x) < 240 and absf(offset.y) < 85
+		if not recall and not _ready_to_depart(rider, delta):
+			return
+	# A short acceleration ramp at each end keeps the old crossing time.
+	var duration := travel_offset.length() / maxf(speed, 1.0)
+	if duration <= 0.0:
+		return
+	_elapsed = minf(_elapsed + delta, duration)
+	var t := _elapsed / duration
+	var ramp := minf(0.24 / duration, 0.25)
+	var edge := minf(t, 1.0 - t)
+	var fraction := (edge * edge / (2.0 * ramp) if edge < ramp else edge - ramp * 0.5) / (1.0 - ramp)
+	if t > 0.5:
+		fraction = 1.0 - fraction
+	var next := _start.lerp(_end, fraction if _dir > 0 else 1.0 - fraction)
+	# The illustrated pulley includes a hook, so let it swing about the axle.
+	var impulse := sin(PI * clampf(edge / ramp, 0.0, 1.0))
+	_hook.rotation = _dir * signf(t - 0.5) * impulse * 0.09
+	global_position = next
+	if _elapsed >= duration:
 		_wait = wait_time
 		_dir *= -1.0
+		_elapsed = 0.0
 		_boarded = 0.0
-	else:
-		global_position += to_target.normalized() * speed * delta
+		if _lantern:
+			_lantern.self_modulate = Color("#acbdca")
+
+func _ready_to_depart(rider: CharacterBody2D, delta: float) -> bool:
+	var offset := rider.global_position - global_position
+	var half_deck: Vector2 = $Col.shape.size * $Col.global_scale.abs() * 0.5
+	var aboard := rider.is_on_floor() and absf(offset.x) < half_deck.x - 4.0 \
+		and absf(offset.y + half_deck.y + 24.0) < 7.0 and absf(rider.velocity.x) < 85.0
+	_boarded = _boarded + delta if aboard else 0.0
+	_lantern.self_modulate = Color("#acbdca").lerp(Color(1.6,1.3,0.84),clampf(_boarded/0.32,0,1))
+	return _boarded >= 0.32
 
 func is_active() -> bool:
 	return _active
@@ -102,8 +130,8 @@ func _build_rig() -> void:
 	var reach := Vector2.RIGHT * deck.x * 0.44
 	hanger.draw.connect(_draw_straps.bind(hanger, head + Vector2.DOWN * 14, reach))
 
-	var wheel := Art.piece(hanger, Art.PULLEY, Vector2(37, 33))
-	wheel.position = head + Vector2.DOWN * 5
+	_hook = Art.piece(hanger, Art.PULLEY, Vector2(37, 33))
+	_hook.position = head
 	if await_rider:
 		var lamp := preload("res://scripts/systems/TrailHardware.gd").new()
 		lamp.part = lamp.Part.PENDANT

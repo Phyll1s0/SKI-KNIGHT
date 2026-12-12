@@ -6,8 +6,10 @@ uniform sampler2D firn : source_color, filter_linear;
 uniform float blend;
 uniform bool anchored_strata = false;
 varying vec2 rock_edge;
+varying float gallery_opacity;
 void vertex() {
 	rock_edge = vec2(COLOR.r, VERTEX.y);
+	gallery_opacity = COLOR.g;
 }
 void fragment() {
 	// Stagger the mirrored faces so the strata don't form a chevron at tile edges.
@@ -25,9 +27,10 @@ void fragment() {
 		float below = smoothstep(0.075, 0.41, d);
 		vec2 bed_uv = vec2(UV.x * 0.83, rock_edge.y / 780.0 + UV.x * 0.14);
 		bed_uv.y += 0.045 * sin(bed_uv.x * 9.0);
-		vec4 bed = texture(TEXTURE, bed_uv + vec2(0.24, 0.31));
-		float turn = abs(fract(bed_uv.x + 0.74) - 0.5);
-		bed = mix(texture(TEXTURE, bed_uv + vec2(0.69, 0.37)), bed, smoothstep(0.025, 0.22, turn));
+		vec2 face = bed_uv + vec2(0.24, 0.31);
+		vec2 turn = abs(fract(face + 0.5) - 0.5);
+		vec4 bed = mix(texture(TEXTURE, face + vec2(0.45, 0.42)), texture(TEXTURE, face),
+			smoothstep(0.025, 0.22, min(turn.x, turn.y)));
 		stone = mix(stone, bed * rock_tint, below);
 		float other = abs(mod(UV.x * 1.86 + 0.63, 2.0) - 1.0);
 		section = mix(texture(firn, vec2(other,sample_at.y)), section, smoothstep(0.015,0.22,min(u,1.0-u)));
@@ -48,5 +51,5 @@ void fragment() {
 	float edge = smoothstep(0.0,0.28,d)*strata;
 	float coverage = smoothstep(edge-0.06,edge+0.03,rock_edge.x+0.04);
 	float bevel = smoothstep(edge,edge+0.18,rock_edge.x);
-	COLOR = vec4(crest*mix(0.73,1.0,max(bevel,ice)),stone.a*coverage);
+	COLOR = vec4(crest*mix(0.73,1.0,max(bevel,ice)),stone.a*coverage*gallery_opacity);
 }

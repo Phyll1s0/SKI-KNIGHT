@@ -43,6 +43,10 @@ var _brake_started := false
 var _contact_hold := 0.0
 @onready var _blade_ribbon := Node2D.new()
 var _stride_phase := 0.0
+var _settle_time := 0.0
+var _brake_load := 0.0
+var _landing_load := 0.0
+var _rest_phase := 0.0
 const _FIELDWORK_DURATION := 0.34
 var _fieldwork_remaining := 0.0
 var _reach_dir := 1.0
@@ -296,6 +300,10 @@ func _physics_process(delta: float) -> void:
 	# A strong brake zeroes velocity on the first held tick, before any delayed input edge.
 	_brake_started = Input.is_action_pressed("brake") and not _brake_held
 	_brake_held = Input.is_action_pressed("brake")
+	_settle_time = maxf(0.0, _settle_time - delta)
+	if _brake_started and was_on_floor and absf(velocity.x) > 64.0:
+		_brake_load = smoothstep(40.0, max_ski_speed, absf(velocity.x))
+		_settle_time = lerpf(0.085, 0.19, _brake_load)
 	_update_edge(delta)
 	if _brake_started and was_on_floor and absf(velocity.x) > 40.0:
 		PlaytestTelemetry.record_brake(absf(velocity.x))
@@ -394,6 +402,11 @@ func _handle_movement(delta: float) -> void:
 		return
 	if input_dir != 0:
 		_facing = int(sign(input_dir))
+	elif is_on_floor() and not _brake_held and _attack_visual_timer <= 0.0 \
+			and _hurt_control_timer <= 0.0 and velocity.x * _facing < -walk_speed:
+		# A short roll backwards is not a turn. Once the downhill run takes
+		# over, the next neutral strike must match the direction on screen.
+		_facing = -_facing
 
 	if _try_start_carving_dash(input_dir):
 		return
@@ -499,11 +512,14 @@ func _handle_movement(delta: float) -> void:
 func _update_fall_damage_state(was_on_floor: bool, on_floor_now: bool) -> void:
 	if on_floor_now:
 		if not was_on_floor:
-			_landing_squash_timer = _LANDING_SQUASH_DURATION
-			_spawn_snow_spray(0.95, true)
-			var landing_intensity := clampf((global_position.y - _airborne_peak_y) / maxf(fall_damage_height_threshold, 1.0), 0.18, 1.0)
-			SoundManager.play_landing_snow(landing_intensity)
-			_apply_fall_damage_if_needed(global_position.y - _airborne_peak_y)
+			var descent := maxf(0.0, global_position.y - _airborne_peak_y)
+			# A board crossing a seam or stepping off the hoist is not a jump.
+			if descent > 12.0:
+				_landing_squash_timer = _LANDING_SQUASH_DURATION
+				_landing_load = lerpf(0.18, 1.0, smoothstep(12, 235, descent))
+				_spawn_snow_spray(_landing_load, true)
+				SoundManager.play_landing_snow(_landing_load)
+			_apply_fall_damage_if_needed(descent)
 		_last_grounded_y = global_position.y
 		_airborne_peak_y = global_position.y
 		return
@@ -526,6 +542,9 @@ func _place_in_passage(at: Vector2) -> void:
 	_stagger_timer = 0.0
 	_flinch_timer = 0.0
 	_stride_phase = 0.0
+	_settle_time = 0.0
+	_brake_load = 0.0
+	_landing_load = 0.0
 	_landing_squash_timer = 0.0
 	_jump_stretch_timer = 0.0
 	global_position = at
@@ -583,7 +602,8 @@ func _step_depth_passage(dt: float) -> void:
 	_passage_shade.modulate.a = smoothstep(0.15,0.83,depth)
 	var sole: Vector2 = Vector2.DOWN*$CollisionShape2D.shape.get_rect().end.y
 	var foot := sole.lerp(_depth_foot+Vector2(7,-26) if entering else sole+Vector2(7,-26),depth)
-	sprite.frame = 1 if t<0.48 else 2
+	# Tuck into the passage, then open the stance in reverse on the far sill.
+	sprite.frame = [0,24,1,31,2,32,20][roundi(depth * 6)]
 	sprite.scale = (_depth_start_scale if entering else _BASE_SPRITE_SCALE).lerp(_BASE_SPRITE_SCALE*0.46,depth)
 	sprite.rotation = lerp_angle(_depth_start_rotation if entering else 0.0,-0.065*_facing,depth)
 	var boot: Vector2 = Vector2.DOWN*(sprite.get_rect().position.y+Skis.CONTACT_ROW)*sprite.scale.y
@@ -665,7 +685,7 @@ func _on_patrol_contact(body: Node2D) -> void:
 		return
 	if body.is_in_group("air_patrol") and body.state != body.Beat.WATCH:
 		return
-	if not CONTACT_RULES.can_chase(body,self,INF):
+	if not CONTACT_RULES.can_chase(body,self,INF) or not CONTACT_RULES.share_lane(self, body):
 		return
 	# Braking before contact limits damage without adding stun or extra knockback.
 	var speed := smoothstep(walk_speed, max_ski_speed, absf(velocity.x))
@@ -707,7 +727,7 @@ func _handle_body_collision() -> void:
 			continue
 		if absf(to_enemy.x) > helmet_collision_forward_range:
 			continue
-		if absf(to_enemy.y) > helmet_collision_vertical_range:
+		if absf(to_enemy.y) > helmet_collision_vertical_range or not CONTACT_RULES.share_lane(self, enemy):
 			continue
 		_collision_hit_set[enemy] = true
 		var dmg := int(float(attack_damage) * EquipmentManager.collision_damage_mult())
@@ -811,7 +831,7 @@ func _try_hit_attack_body(body: Node) -> void:
 		return
 	if not body.has_method("take_damage"):
 		return
-	if _attack_hit_bodies.has(body):
+	if _attack_hit_bodies.has(body) or (body is Node2D and not CONTACT_RULES.share_lane(self, body)):
 		return
 	_attack_hit_bodies[body] = true
 	var hit_position := attack_area.global_position
@@ -886,17 +906,23 @@ func _update_sprite(delta: float) -> void:
 		_play_anim(landing,delta)
 	elif _fieldwork_remaining > 0.0 and absf(velocity.x)<48:
 		_play_anim("gather", delta)
-	elif is_turning_against_momentum:
-		_play_anim("brake", delta)
-	elif Input.is_action_pressed("brake") and absf(velocity.x) > 16.0:
+	elif is_turning_against_momentum or (_brake_held and _carving_dash_timer <= 0.0 and
+			(absf(velocity.x) > 16.0 or _settle_time > 0.0)):
 		_play_anim("brake", delta)
 	elif absf(velocity.x) > 20.0:
 		if _on_uphill:
 			_play_anim("run", delta)   # 上坡走路动画
 		else:
 			_play_anim("ski" if absf(velocity.x)>210 or (_current_anim_name=="ski" and absf(velocity.x)>155) else "glide", delta)
+	elif _current_anim_name in ["brake", "hurt"]:
+		_play_anim("unbrace", delta)
+	elif _current_anim_name in ["land", "land_fast", "glide", "run", "ski", "attack"]:
+		_play_anim("rise", delta)
+	elif _current_anim_name in ["rise", "unbrace"] and anim and anim.is_playing():
+		_play_anim(_current_anim_name, delta)
 	else:
 		_play_anim("idle", delta)
+	_rest_phase = fmod(_rest_phase + delta * 2.8, TAU) if _current_anim_name == "idle" else 0.0
 	var skis = $Sprite2D/TwinSkis
 	if not is_on_floor():
 		skis.pitch = lerp_angle(skis.pitch,0.0,1.0-exp(-18.0*delta))
@@ -909,12 +935,14 @@ const _ANIM_SEQUENCES := {
 	"land_fast":[7,51,5,52,3,53,20],
 	"idle":[0], "glide":[1,31,2,32,20,33,23,34], "ski":[20,35,21,36,22,37,3,38,22,39,23,40],
 	"run":[1,25,16,26,17,27,18,28,19,29,2,30],
+	"unbrace":[5,54,1,24,0], "rise":[2,31,1,24,0],
 	"brake":[2,41,5], "jump":[48,4,42,6], "fall":[6,43,7], "land":[7,51,5,52,3,45,2], "gather":[0,24,1,54,5,55,7,51,5,54,1,24,0],
 	"attack":[8,9,10,56,11,57,12,58,13,59,14,46,15,47], "hurt":[5], "dead":[7],
 }
 const _SWING_KEYS := [0.0,0.015,0.032,0.048,_SWORD_START,0.08,0.096,0.112,0.129,0.145,0.161,_SWORD_END,_SWORD_END+0.019,0.25]
 const _ANIM_FRAME_SECONDS := {
 	"jump_idle":0.038,"jump_fast":0.038,"jump_again":0.026,"land_fast":0.021,
+	"rise":0.026,"unbrace":0.035,
 	"idle":0.36,"glide":0.08,"ski":0.0525,"run":0.0475,"brake":0.04,"jump":0.038,
 	"fall":0.07,"land":0.021,"gather":0.027,"hurt":0.18,"dead":0.18,
 }
@@ -923,6 +951,8 @@ const _LOOPING_ANIMATIONS: Array[String] = ["idle","glide","ski","run"]
 func _configure_generated_animation_player() -> void:
 	if anim == null:
 		return
+	# Apply the frame before planting the two bindings, including at low render FPS.
+	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	if anim.has_animation_library(""):
 		anim.remove_animation_library("")
 	var library := AnimationLibrary.new()
@@ -977,6 +1007,10 @@ func _play_anim(anim_name: String, delta: float = 0.0) -> void:
 		anim.play(anim_name)
 		if sync_stride:
 			anim.seek(stride_phase * anim.get_animation(anim_name).length,true)
+		else:
+			anim.advance(0.0)
+	elif anim.is_playing():
+		anim.advance(delta)
 
 func _play_generated_frame_sequence(anim_name: String, delta: float) -> void:
 	if sprite == null:
@@ -1004,8 +1038,6 @@ func _get_visual_facing() -> int:
 		return _hit_facing
 	if _attack_visual_timer>0:
 		return _strike_facing
-	if not _is_attacking and absf(velocity.x) > 24.0:
-		return int(signf(velocity.x))
 	return _facing
 
 func _update_sprite_motion_pose() -> void:
@@ -1024,11 +1056,15 @@ func _update_sprite_motion_pose() -> void:
 		target_scale.y *= 1.0 - speed_ratio*(0.014+0.013*cos(_stride_phase))
 		if _on_slope:
 			target_rotation += clampf(atan2(_slope_normal.x,-_slope_normal.y)*0.52,-0.32,0.32)
-		if Input.is_action_pressed("brake") and absf(velocity.x) > 16.0:
-			target_rotation -= travel_dir * 0.045
-			target_scale.x *= 1.04
-			target_scale.y *= 0.96
-			target_position.y += 1.5
+		if _current_anim_name == "brake":
+			var bite := maxf(speed_ratio, _brake_load * smoothstep(0.0, 0.10, _settle_time))
+			target_rotation -= travel_dir * (0.04 + 0.07 * bite)
+			target_scale.x *= 1.02 + 0.035 * bite
+			target_scale.y *= 0.975 - 0.055 * bite
+			target_position.x -= travel_dir * bite * 3.6
+		elif _current_anim_name == "idle":
+			target_scale.y *= 1.0 + 0.012 * sin(_rest_phase)
+			target_rotation += travel_dir * 0.008 * sin(_rest_phase * 2.0)
 	else:
 		target_rotation += travel_dir * clampf(velocity.y / 1200.0, -0.055, 0.075)
 		target_scale.x *= 0.98
@@ -1042,11 +1078,11 @@ func _update_sprite_motion_pose() -> void:
 		target_position.y -= 3.0 * jump_weight
 
 	if _landing_squash_timer > 0.0:
-		var land_weight: float = _landing_squash_timer / _LANDING_SQUASH_DURATION
+		var land_weight := _landing_load * smoothstep(0.0, 0.12, _landing_squash_timer)
 		target_scale.x *= 1.0 + 0.12 * land_weight
 		target_scale.y *= 1.0 - 0.14 * land_weight
 		target_position.y += 3.2 * land_weight
-		target_rotation *= 0.55
+		target_rotation *= 1.0 - 0.45 * land_weight
 
 	if _attack_visual_timer > 0.0:
 		var attack_weight := _EDGE_SETTLE.sample(1.0-_attack_visual_timer / _ATTACK_POSE_DURATION)
@@ -1094,7 +1130,9 @@ func _update_environment_feedback(on_floor_now: bool) -> void:
 	var speed := absf(velocity.x)
 	if speed < _SNOW_SPRAY_MIN_SPEED and not is_braking:
 		return
-	var strength := clampf(speed / maxf(max_ski_speed, 1.0), 0.25, 1.0)
+	var strength := clampf(speed / maxf(max_ski_speed, 1.0), 0.16, 1.0)
+	if _on_uphill and not is_braking:
+		strength *= 0.46
 	if is_braking:
 		strength = minf(strength + 0.28, 1.25)
 	_spawn_snow_spray(strength, false)
@@ -1110,23 +1148,24 @@ func _spawn_snow_spray(strength: float, burst: bool = false) -> void:
 		travel_dir = float(_facing)
 	var spray_dir := -travel_dir
 	_spawn_generated_snow_effect(strength, burst, spray_dir)
-	var count := int(round(lerpf(3.0, 9.0, clampf(strength, 0.0, 1.0))))
-	if burst:
-		count += 5
+	var count := roundi(lerpf(1.0, 9.0 if burst else 5.0, clampf(strength, 0.0, 1.0)))
+	var grade := _grade()
 	var base_color := Color(0.78, 0.95, 1.0, 0.76) if _on_ice_surface else Color(0.92, 0.98, 1.0, 0.82)
 	for _index in range(count):
 		var fleck := Line2D.new()
 		fleck.name = "PlayerSnowFleck"
 		fleck.width = randf_range(1.0, 2.4)
 		fleck.default_color = base_color
-		fleck.z_index = 4
+		fleck.z_index = -1
+		fleck.rotation = grade
 		var local_end := Vector2(
 			spray_dir * randf_range(10.0, 34.0 + speed * 0.025),
 			randf_range(-18.0, 7.0)
 		)
 		fleck.points = PackedVector2Array([Vector2.ZERO, local_end])
 		parent.add_child(fleck)
-		fleck.global_position = global_position + Vector2(-travel_dir * randf_range(8.0, 20.0), 22.0 + randf_range(-3.0, 5.0))
+		fleck.global_position = global_position + Vector2(0, 21) + Vector2(
+			spray_dir * randf_range(14.0, 26.0), randf_range(-2.0, 2.0)).rotated(grade)
 		var tween := create_tween()
 		tween.tween_property(fleck, "position", fleck.position + Vector2(spray_dir * randf_range(10.0, 28.0), randf_range(-10.0, 5.0)), 0.22)
 		tween.parallel().tween_property(fleck, "modulate:a", 0.0, 0.22)
@@ -1141,14 +1180,23 @@ func _spawn_generated_snow_effect(strength: float, burst: bool, spray_dir: float
 	var is_braking := Input.is_action_pressed("brake") and absf(velocity.x) > 16.0
 	visual.texture = _LANDING_PUFF_TEXTURE if burst else (_BRAKE_SPRAY_TEXTURE if is_braking else _SKI_SPRAY_TEXTURE)
 	visual.flip_h = spray_dir > 0.0
-	visual.z_index = 3
-	var base_scale := lerpf(0.24, 0.42, clampf(strength, 0.0, 1.0))
+	visual.z_index = -1
+	visual.rotation = _grade()
+	var base_scale := lerpf(0.11, 0.35, clampf(strength, 0.0, 1.0))
+	var size := visual.texture.get_size()
 	if burst:
-		base_scale *= 1.15
-	visual.scale = Vector2.ONE * base_scale
+		# The source is a ring seen from above. Project its near lip onto the slope.
+		visual.region_enabled = true
+		visual.region_rect = Rect2(0, size.y * 0.52, size.x, size.y * 0.48)
+		visual.offset.y = -size.y * 0.18
+		visual.scale = Vector2(1.2, 0.58) * base_scale
+	else:
+		visual.offset = Vector2(spray_dir * size.x * 0.34, -size.y * (0.39 if is_braking else 0.27))
+		visual.scale = Vector2(1.0, 0.79 if is_braking else 0.60) * base_scale
 	visual.modulate = Color(0.82, 0.96, 1.0, 0.72) if _on_ice_surface else Color(1.0, 1.0, 1.0, 0.82)
 	parent.add_child(visual)
-	visual.global_position = global_position + Vector2(spray_dir * 18.0, 22.0)
+	visual.modulate.a *= clampf(strength * 0.9 + 0.22, 0.30, 1.0)
+	visual.global_position = global_position + Vector2(0, 21) + Vector2(0 if burst else spray_dir * 20.0, 0).rotated(_grade())
 	var tween := visual.create_tween().set_parallel(true)
 	tween.tween_property(visual, "scale", visual.scale * 1.18, 0.28)
 	tween.tween_property(visual, "modulate:a", 0.0, 0.28)

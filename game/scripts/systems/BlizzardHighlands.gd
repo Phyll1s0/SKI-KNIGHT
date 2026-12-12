@@ -9,9 +9,6 @@ const _BOSS2_INTRO_SEEN_FLAG := "boss2_intro_seen"
 const _BOSS2_INTRO_QUOTE := "盾内侧的铭牌写着：风门卫长，赫尔岑。\n她背向王座、面朝来路；守的从来是不该被风吹开的第二扇门。"
 const _BOSS2_DEFEAT_QUOTE := "赫尔岑终于把盾放平了。盾后不是王座，是一条下井的梯子。\n「她来过。她没往上走，她去找风是从哪里漏出来的。」"
 const _BOSS2_IDENTITY_ENTRY_ID := "boss_identity_second_lock"
-const _BOSS2_ARENA_LAYOUT_NAME := "GeneratedBoss2ArenaLayout"
-const _BOSS2_ARENA_GATE_NAME := "Boss2ArenaGate"
-const _BOSS2_ARENA_TRIGGER_NAME := "Boss2ArenaTrigger"
 const _WIND_CYCLE_DURATION := 6.0
 const _TAILWIND_WINDOW_DURATION := 2.0
 const _TAILWIND_TRIAL_FLAG := "blizzard_tailwind_trial_complete"
@@ -38,6 +35,7 @@ var _tailwind_active: bool = true
 var _tailwind_trial_active: bool = false
 var _wind_vane: Control
 
+
 @onready var _boss2: Node2D = $FrozenGuardBoss
 @onready var _portal_to_ice_cave: Area2D = $PortalToIceCave
 @onready var _portal_to_ice_cave_label: Label = $PortalToIceCave/PortalLabel
@@ -56,7 +54,6 @@ func _ready() -> void:
 	_setup_noncombat_interaction()
 	_ensure_wind_status_ui()
 	preload("res://scripts/systems/AlpineExposure.gd").install(self)
-	_ensure_boss2_arena_layout()
 	_configure_boss2_flow()
 	wind_direction = -1.0
 	_update_wind_status_ui()
@@ -216,21 +213,16 @@ func _add_highland_route_landmarks() -> void:
 		return
 	var landmarks := Node2D.new()
 	var structures := preload("res://scripts/systems/AlpineStructures.gd")
-	structures.place($BuriedWatchtower, "Trestle", structures.TRESTLE,
-			Vector2(0, 48), Vector2(142, 230), Color("#bac8d5"))
 	landmarks.name = "GeneratedHighlandRouteLandmarks"
 	landmarks.z_index = -2
 	add_child(landmarks)
-	structures.place(landmarks, "WindBelfry", structures.TOWER,
-			Vector2(798, 700), Vector2(232, 321), Color("#98afc6"), -2)
 	structures.place(landmarks, "WestLanding", structures.TRESTLE,
-			Vector2(581, 659), Vector2(78, 196), Color("#a6bbcf"), -1)
+			Vector2(581, 784), Vector2(83, 319), Color("#a6bbcf"), -2)
 	structures.place(landmarks, "CrestSilk", structures.PENNANT,
 			Vector2(992, 407), Vector2(60, 82))
 
 	for arch in [
 		["WindGateLowerArch", Vector2(590, 860), 164.0, 146.0],
-		["BossApproachArch", Vector2(3560, 250), 150.0, 126.0],
 	]:
 		_MAP_VISUAL_HELPER.add_route_arch(
 			landmarks,
@@ -260,7 +252,6 @@ func _add_highland_route_landmarks() -> void:
 	for cairn in [
 		["EntrySafeCairn", Vector2(300, 830)],
 		["FinalSafeCairn", Vector2(3200, 830)],
-		["BossExitCairn", Vector2(3740, 220)],
 	]:
 		_MAP_VISUAL_HELPER.add_small_cairn(
 			landmarks,
@@ -270,120 +261,18 @@ func _add_highland_route_landmarks() -> void:
 			1
 		)
 
-func _ensure_boss2_arena_layout() -> void:
-	if has_node(_BOSS2_ARENA_LAYOUT_NAME):
-		return
-	var arena := Node2D.new()
-	arena.name = _BOSS2_ARENA_LAYOUT_NAME
-	add_child(arena)
-
-	arena.add_child(_make_boss2_arena_rect(
-		"Boss2ArenaFloor",
-		Vector2(3525.0, 240.0),
-		Vector2(1030.0, 40.0),
-		Color(0.58, 0.76, 0.96, 0.94)
-	))
-	arena.add_child(_make_boss2_arena_rect(
-		_BOSS2_ARENA_GATE_NAME,
-		Vector2(3060.0, 110.0),
-		Vector2(52.0, 300.0),
-		Color(0.72, 0.92, 1.0, 0.48),
-		true
-	))
-	_add_boss2_arena_trigger(arena)
-	_add_boss2_arena_visuals(arena)
-
-func _make_boss2_arena_rect(
-	node_name: String,
-	node_position: Vector2,
-	size: Vector2,
-	color: Color,
-	disabled: bool = false
-) -> StaticBody2D:
-	var body := StaticBody2D.new()
-	body.name = node_name
-	body.position = node_position
-
-	var collision := CollisionShape2D.new()
-	collision.name = "Col"
-	var shape := RectangleShape2D.new()
-	shape.size = size
-	collision.shape = shape
-	collision.disabled = disabled
-	body.add_child(collision)
-
-	var visual := Polygon2D.new()
-	visual.name = "Visual"
-	var half_size := size * 0.5
-	visual.polygon = PackedVector2Array([
-		Vector2(-half_size.x, -half_size.y),
-		Vector2(half_size.x, -half_size.y),
-		Vector2(half_size.x, half_size.y),
-		Vector2(-half_size.x, half_size.y),
-	])
-	visual.color = color
-	visual.visible = not disabled
-	visual.z_index = 3 if node_name == _BOSS2_ARENA_GATE_NAME else -1
-	body.add_child(visual)
-	return body
-
-func _add_boss2_arena_trigger(arena: Node) -> void:
-	var trigger := Area2D.new()
-	trigger.name = _BOSS2_ARENA_TRIGGER_NAME
-	trigger.position = preload("res://scripts/systems/KeeperChamber.gd").THRESHOLD + Vector2.UP*60
-	trigger.collision_layer = 0
-	trigger.set_collision_mask_value(1, false)
-	trigger.set_collision_mask_value(2, true)
-
-	var collision := CollisionShape2D.new()
-	collision.name = "CollisionShape2D"
-	var shape := RectangleShape2D.new()
-	shape.size = Vector2(180.0, 170.0)
-	collision.shape = shape
-	trigger.add_child(collision)
-	trigger.body_entered.connect(_on_boss2_arena_trigger_body_entered)
-	arena.add_child(trigger)
-
-func _add_boss2_arena_visuals(arena: Node) -> void:
-	preload("res://scripts/systems/LockCourt.gd").install(arena,arena.get_node("Boss2ArenaFloor"),arena.get_node(_BOSS2_ARENA_GATE_NAME),false)
-	var wind_layer := Node2D.new()
-	wind_layer.name = "Boss2WindLayer"
-	wind_layer.position = Vector2(3080.0, 0.0)
-	arena.add_child(wind_layer)
-	_MAP_VISUAL_HELPER.add_wind_streaks(
-		wind_layer,
-		"Boss2CrossWind",
-		760.0,
-		20.0,
-		210.0,
-		18,
-		Vector2(120.0, -26.0),
-		Color(0.86, 0.96, 1.0, 0.20),
-		-1
-	)
-
 func _configure_boss2_flow() -> void:
 	if GameManager.has_story_flag(_BOSS2_DEFEATED_FLAG):
 		if is_instance_valid(_boss2):
 			_boss2.queue_free()
-		_set_boss2_arena_locked(false)
-		var trigger := _get_boss2_arena_trigger()
-		if trigger != null:
-			trigger.set_deferred("monitoring", false)
 		_set_ice_cave_portal_unlocked(true)
 		return
-	_set_boss2_arena_locked(false)
+	preload("res://scripts/systems/KeeperChamber.gd").watch_entry(self, _enter_chapel)
 	_set_ice_cave_portal_unlocked(false)
 	if is_instance_valid(_boss2) and _boss2.has_signal("defeated"):
 		_boss2.defeated.connect(_on_boss2_defeated, CONNECT_ONE_SHOT)
 
-func _on_boss2_arena_trigger_body_entered(body: Node) -> void:
-	if not body.is_in_group("player") or GameManager.has_story_flag(_BOSS2_DEFEATED_FLAG):
-		return
-	_set_boss2_arena_locked(true)
-	var trigger := _get_boss2_arena_trigger()
-	if trigger != null:
-		trigger.set_deferred("monitoring", false)
+func _enter_chapel() -> void:
 	_record_boss2_identity()
 	if not GameManager.has_story_flag(_BOSS2_INTRO_SEEN_FLAG):
 		GameManager.set_story_flag(_BOSS2_INTRO_SEEN_FLAG, true)
@@ -402,21 +291,9 @@ func _record_boss2_identity() -> void:
 
 func _on_boss2_defeated() -> void:
 	GameManager.set_story_flag(_BOSS2_DEFEATED_FLAG, true)
-	_set_boss2_arena_locked(false)
 	_set_ice_cave_portal_unlocked(true)
 	SaveSystem.save()
 	await SceneManager.show_story_quote(_BOSS2_DEFEAT_QUOTE, 4.8)
-
-func _set_boss2_arena_locked(is_locked: bool) -> void:
-	var gate := get_node_or_null("%s/%s" % [_BOSS2_ARENA_LAYOUT_NAME, _BOSS2_ARENA_GATE_NAME]) as StaticBody2D
-	if gate == null:
-		return
-	var shape := gate.get_node_or_null("Col") as CollisionShape2D
-	if shape != null:
-		shape.set_deferred("disabled", not is_locked)
-	var visual := gate.get_node_or_null("Visual") as Polygon2D
-	if visual != null:
-		visual.visible = is_locked
 
 func _set_ice_cave_portal_unlocked(is_unlocked: bool) -> void:
 	if not is_instance_valid(_portal_to_ice_cave):
@@ -431,9 +308,6 @@ func _set_ice_cave_portal_unlocked(is_unlocked: bool) -> void:
 	if is_unlocked and _portal_to_ice_cave.has_method("refresh_requirement_display"):
 		_portal_to_ice_cave.call_deferred("refresh_requirement_display")
 
-func _get_boss2_arena_trigger() -> Area2D:
-	return get_node_or_null("%s/%s" % [_BOSS2_ARENA_LAYOUT_NAME, _BOSS2_ARENA_TRIGGER_NAME]) as Area2D
-
 func _setup_highland_rooms() -> void:
 	var definitions: Array[Dictionary] = [
 		{
@@ -447,6 +321,7 @@ func _setup_highland_rooms() -> void:
 			"exits": [
 				make_room_exit("watchtower_to_glacier", Vector2(40, 840), "left", "glacier_maze", "portal"),
 				make_room_exit("watchtower_to_crosswind", Vector2(1000, 840), "right", "crosswind_corridor", "main"),
+				make_room_exit("watchtower_to_frontcourt", $WatchtowerShortcutReturn.position, "right", "guard_antechamber", "shortcut", "", "watchtower_frontcourt_shortcut"),
 			],
 		},
 		{
@@ -482,12 +357,12 @@ func _setup_highland_rooms() -> void:
 			"challenge": "在背风面整备，放下返回哨塔的捷径，再上风门",
 			"challenge_flag": "watchtower_frontcourt_shortcut",
 			"rect": Rect2(2900, 360, 900, 800),
-			"camera": Rect2(2500, 120, 1300, 1040),
+			"camera": Rect2(2350, 120, 2040, 1040),
 			"exits": [
 				make_room_exit("antechamber_to_rift", Vector2(2900, 840), "left", "wind_column_rift", "main"),
 				make_room_exit("antechamber_to_gate", Vector2(3040, 360), "up", "second_lock_wind_gate", "boss"),
 				make_room_exit("antechamber_to_lake", Vector2(3800, 732), "right", "lake_inlet", "branch"),
-				make_room_exit("antechamber_shortcut", Vector2(3000, 820), "left", "buried_watchtower", "shortcut", "冰刃", "watchtower_frontcourt_shortcut"),
+				make_room_exit("antechamber_shortcut", $FrontcourtShortcutSeal.position, "left", "buried_watchtower", "shortcut", "冰刃", "watchtower_frontcourt_shortcut"),
 			],
 		},
 		{
@@ -497,7 +372,7 @@ func _setup_highland_rooms() -> void:
 			"challenge": "击败冻结守卫，取得雪镜升级零件",
 			"challenge_flag": _BOSS2_DEFEATED_FLAG,
 			"rect": Rect2(2900, -180, 1140, 540),
-			"camera": Rect2(2900, -180, 1140, 940),
+			"camera": Rect2(2350, -180, 2250, 1050),
 			"exits": [
 				make_room_exit("gate_to_rift", Vector2(2900, 360), "left", "wind_column_rift", "branch"),
 				make_room_exit("gate_to_antechamber", Vector2(3040, 360), "down", "guard_antechamber", "boss"),
@@ -507,15 +382,15 @@ func _setup_highland_rooms() -> void:
 	]
 	definitions.append_array([
 		{"id":"lake_inlet", "name":"溢洪堤", "landmark":"放绳旗、堤背雪坡与西岸标尺", "challenge":"沿水尺下到湖底，辨认头顶的北岸回路",
-		 "rect":Rect2(3800,-180,1000,1380), "camera":Rect2(3460,-100,1740,1300),
+		 "rect":Rect2(3800,-180,1000,1380), "camera":Rect2(3280,-100,2050,1300),
 		 "exits":[make_room_exit("inlet_to_guard",Vector2(3800,732),"left","guard_antechamber","branch"),
 			make_room_exit("inlet_to_basin",Vector2(4800,862),"right","gauge_basin","main")]},
 		{"id":"gauge_basin", "name":"测雪湖盆", "landmark":"三跨高栈、冻湖水尺与湖畔救生棚", "challenge":"在救生棚补给，沿冻湖找到东岸水房",
-		 "rect":Rect2(4800,595,2240,605), "camera":Rect2(4480,140,2880,1060),
+		 "rect":Rect2(4800,595,2240,605), "camera":Rect2(4260,140,3330,1060),
 		 "exits":[make_room_exit("basin_to_inlet",Vector2(4800,862),"left","lake_inlet","main"),
 			make_room_exit("basin_to_station",Vector2(7040,881),"right","gauge_station","main")]},
 		{"id":"gauge_traverse", "name":"北岸标尺廊", "landmark":"凌空测量栈桥与巡山人手簿", "challenge":"取回旧手簿，顺着西端雪舌滑回溢洪堤", "challenge_flag":"highland_survey_fieldbook",
-		 "rect":Rect2(4800,-180,2240,775), "camera":Rect2(4480,-180,2890,1180),
+		 "rect":Rect2(4800,-180,2240,775), "camera":Rect2(4260,-180,3330,1180),
 		 "exits":[make_room_exit("gallery_drop_west",Vector2(4800,563),"left","lake_inlet","branch"),
 			make_room_exit("gallery_to_lift",Vector2(7010,448),"down","gauge_station","shortcut","","highland_lake_gauge_raised")]},
 		{"id":"gauge_station", "name":"雪尺水房", "landmark":"暖窗水房、起绳机与湖面浮标", "challenge":"收紧索绳，乘索道沿北岸高路折返", "challenge_flag":"highland_lake_gauge_raised",
@@ -541,17 +416,10 @@ func _shelter_at(at: Vector2) -> String:
 	return ""
 
 func _ensure_wind_status_ui() -> void:
-	var layer := CanvasLayer.new()
-	layer.name = "WindStatusLayer"
-	layer.layer = 8
-	add_child(layer)
 	_wind_vane = Control.new()
-	layer.add_child(_wind_vane)
-	_wind_vane.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_wind_vane.offset_left = -88
-	_wind_vane.offset_right = -18
-	_wind_vane.offset_top = 224
-	_wind_vane.offset_bottom = 260
+	_wind_vane.name = "WindDial"
+	$HUD/TrailGauge.add_child(_wind_vane)
+	_wind_vane.position = Vector2(315,24)
 	_wind_vane.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_wind_vane.draw.connect(_draw_wind_vane)
 
@@ -560,21 +428,25 @@ func _update_wind_status_ui() -> void:
 	_wind_vane.queue_redraw()
 
 func _draw_wind_vane() -> void:
-	var pin := Vector2(35,9)
-	var direction := _applied_wind_direction(Input.get_axis("move_left","move_right"))
-	var amplitude := 2.0 if _tailwind_active else 5.0
-	var tip := Vector2(direction*24, 3.0 + sin(_wind_timer*9.0)*amplitude)
-	_wind_vane.draw_line(pin+Vector2(0,-3),pin+Vector2(0,24),Color("#26393e"),4,true)
-	var ink := Color("#efbb62") if _tailwind_active else Color("#79c7d4")
-	_wind_vane.draw_colored_polygon(PackedVector2Array([pin,pin+tip,pin+Vector2(direction*15,7),pin+Vector2(0,10)]),ink)
+	const PINS := preload("res://assets/generated/foregrounds/oath_brooches.webp")
+	var direction := _applied_wind_direction(Input.get_axis("move_left", "move_right"))
+	var ink := Color("#fed17b") if _tailwind_active else Color("#92d5e2")
 	var duration := _tailwind_duration() if _tailwind_active else _WIND_CYCLE_DURATION - _tailwind_duration()
 	var elapsed := _wind_timer if _tailwind_active else _wind_timer - _tailwind_duration()
-	_wind_vane.draw_line(Vector2(12,34),Vector2(58,34),Color("#28383e"),4,true)
-	_wind_vane.draw_line(Vector2(12,34),Vector2(12+46*clampf(1.0-elapsed/duration,0,1),34),ink,3,true)
+	var remaining := clampf(1.0 - elapsed / duration, 0, 1)
+	_wind_vane.draw_circle(Vector2.ZERO, 22, Color("#102131"), true, -1, true)
+	_wind_vane.draw_arc(Vector2.ZERO, 20, -PI/2, TAU * remaining - PI/2, 48, ink, 2.5, true)
+	var tip := Vector2(21 * direction, 0)
+	_wind_vane.draw_colored_polygon(PackedVector2Array([tip + Vector2.UP * 4,
+		tip + Vector2(6 * direction, 0), tip + Vector2.DOWN * 4]), ink)
 	if is_instance_valid(_player) and _is_cold_exposed(_player.position) and not EquipmentManager.is_cold_proof():
 		for side: float in [-1.0,0.0,1.0]:
 			var arm := Vector2(0,6).rotated(side*PI/3)
-			_wind_vane.draw_line(Vector2(8,13)-arm,Vector2(8,13)+arm,Color("#ceefff"),2,true)
+			_wind_vane.draw_line(Vector2(0,30)-arm,Vector2(0,30)+arm,Color("#ceefff"),2,true)
+	var angle := PI * 0.25 - 0.14 + 0.075 * sin(_wind_timer * 7.0)
+	_wind_vane.draw_set_transform(Vector2.ZERO, direction * angle, Vector2(direction, 1))
+	var cell := PINS.get_size() / 3.0
+	_wind_vane.draw_texture_rect_region(PINS, Rect2(-15,-15,30,30), Rect2(cell.x,0,cell.x,cell.y), ink)
 
 func _update_tailwind_trial() -> void:
 	if not is_instance_valid(_player) or GameManager.has_story_flag(_TAILWIND_TRIAL_FLAG):
@@ -624,7 +496,7 @@ func _add_wind_shelter_visuals() -> void:
 	add_child(shelters)
 	for shelter in [
 		["RidgeShelterArch", Vector2(1760, 880), 238.0, 132.0],
-		["AntechamberShelterArch", Vector2(3060, 240), 250.0, 126.0],
+		["AntechamberShelterArch", Vector2(2990, 293), 184.0, 136.0],
 	]:
 		_MAP_VISUAL_HELPER.add_route_arch(
 			shelters,

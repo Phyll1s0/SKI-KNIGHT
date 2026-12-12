@@ -50,7 +50,7 @@ size = Vector2(600, 40)
 size = Vector2(700, 40)
 
 [sub_resource type="RectangleShape2D" id="Sh_fl_mid_D"]
-size = Vector2(500, 40)
+size = Vector2(1260, 40)
 
 [sub_resource type="RectangleShape2D" id="Sh_fl_deep"]
 size = Vector2(1200, 40)
@@ -71,14 +71,14 @@ size = Vector2(100, 20)
 [sub_resource type="RectangleShape2D" id="Sh_plat_xs"]
 size = Vector2(110, 20)
 
-[sub_resource type="RectangleShape2D" id="Sh_stalac"]
-size = Vector2(112, 20)
+[sub_resource type="RectangleShape2D" id="Sh_memory"]
+size = Vector2(780, 36)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_gr"]
-points = PackedVector2Array(0, 0, 420, 0, 420, -220)
+points = PackedVector2Array(0, 0, 420, 0, 420, -118, 380, -118, 319, -110)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_gl"]
-points = PackedVector2Array(0, 0, 440, 0, 0, -200)
+points = PackedVector2Array(0, 0, 440, 0, 142, -96, 82, -106, 0, -106)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_lamp_approach"]
 points = PackedVector2Array(0, 0, 180, 0, 180, -74, 122, -64)
@@ -87,7 +87,7 @@ points = PackedVector2Array(0, 0, 180, 0, 180, -74, 122, -64)
 points = PackedVector2Array(0, 0, 245, 0, 120, -56, 0, -74)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_xr"]
-points = PackedVector2Array(0, 0, 360, 0, 360, -320)
+points = PackedVector2Array(0, 0, 491, 0, 491, -300, 352, -300, 322, -293, 286, -274)
 
 [node name="IceCave" type="Node2D"]
 script = ExtResource("2")
@@ -183,7 +183,7 @@ physics_material_override = SubResource("PM_mid_ice")
 shape = SubResource("Sh_fl_mid_C")
 
 [node name="FloorMidD" type="StaticBody2D" parent="."]
-position = Vector2(3650, 800)
+position = Vector2(4030, 800)
 physics_material_override = SubResource("PM_mid_ice")
 [node name="Col" type="CollisionShape2D" parent="FloorMidD"]
 shape = SubResource("Sh_fl_mid_D")
@@ -283,12 +283,16 @@ position = Vector2(2750, 660)
 [node name="Col" type="CollisionShape2D" parent="MidPlatC"]
 shape = SubResource("Sh_plat_md")
 
-[node name="MidPlatD" type="StaticBody2D" parent="."]
-position = Vector2(3300, 680)
-[node name="Col" type="CollisionShape2D" parent="MidPlatD"]
-shape = SubResource("Sh_plat_sm")
+; The upper tunnel meets the eastern rise without roofing over the skip.
+[node name="CoreBridge" type="StaticBody2D" parent="."]
+position = Vector2(2900, 780)
+z_index = -3
+script = ExtResource("ridge")
+stone = 2
+thickness = 36.0
+profile = PackedVector2Array(0,0, 55,-4, 121,-15, 178,-12, 252,0)
+valley_floor = PackedVector2Array(0,178, 95,112, 174,68, 252,8)
 
-; ─ 下层平台（深渊跳台序列）─────────────────────────────────────
 [node name="DeepPlatA" type="StaticBody2D" parent="."]
 position = Vector2(1050, 940)
 [node name="Col" type="CollisionShape2D" parent="DeepPlatA"]
@@ -299,25 +303,7 @@ position = Vector2(1280, 980)
 [node name="Col" type="CollisionShape2D" parent="DeepPlatB"]
 shape = SubResource("Sh_plat_xs")
 
-[node name="DeepPlatC" type="StaticBody2D" parent="."]
-position = Vector2(1900, 1040)
-[node name="Col" type="CollisionShape2D" parent="DeepPlatC"]
-shape = SubResource("Sh_plat_sm")
 
-[node name="DeepPlatD" type="StaticBody2D" parent="."]
-position = Vector2(2300, 1040)
-[node name="Col" type="CollisionShape2D" parent="DeepPlatD"]
-shape = SubResource("Sh_plat_sm")
-
-[node name="DeepPlatE" type="StaticBody2D" parent="."]
-position = Vector2(2700, 1040)
-[node name="Col" type="CollisionShape2D" parent="DeepPlatE"]
-shape = SubResource("Sh_plat_xs")
-
-[node name="DeepPlatF" type="StaticBody2D" parent="."]
-position = Vector2(3100, 1000)
-[node name="Col" type="CollisionShape2D" parent="DeepPlatF"]
-shape = SubResource("Sh_plat_sm")
 
 [node name="CrackedDeepBridgeA" parent="." instance=ExtResource("15")]
 position = Vector2(1220, 1000)
@@ -335,21 +321,27 @@ break_delay = 0.65
 respawn_delay = 2.8
 
 [node name="StorySteleCore" parent="." instance=ExtResource("14")]
-position = Vector2(3720, 778)
+position = Vector2(3676, 778)
 entry_id = "third_lock_chain_truth"
 entry_title = "锁链真相碑"
 log_source = "白夜核心前庭"
 message_text = "锁链不是拖住巨人的。巨人，是压住锁链的人。"
 
-[node name="UpperExitA" type="StaticBody2D" parent="."]
-position = Vector2(2140, 520)
-[node name="Col" type="CollisionShape2D" parent="UpperExitA"]
-shape = SubResource("Sh_stalac")
+[node name="ArchiveApproach" type="StaticBody2D" parent="."]
+position = Vector2(2100,490)
+z_index = -3
+script = ExtResource("ridge")
+stone = 2
+physics_material_override = SubResource("PM_upper_ice")
+profile = PackedVector2Array(0,0, 60,5, 102,12, 153,11, 207,1, 247,-2, 280,-2)
+valley_floor = PackedVector2Array(0,180, 65,179, 103,170, 226,285, 280,290)
 
-[node name="UpperExitB" type="StaticBody2D" parent="."]
-position = Vector2(2300, 560)
-[node name="Col" type="CollisionShape2D" parent="UpperExitB"]
-shape = SubResource("Sh_stalac")
+; Solid underside: the carving lock is the only way into this gallery.
+[node name="ChainMemoryFloor" type="StaticBody2D" parent="."]
+position = Vector2(2770,506)
+physics_material_override = SubResource("PM_upper_ice")
+[node name="Col" type="CollisionShape2D" parent="ChainMemoryFloor"]
+shape = SubResource("Sh_memory")
 
 [node name="HiddenCacheUpperCave" parent="." instance=ExtResource("17")]
 position = Vector2(2070, 466)
@@ -385,7 +377,7 @@ cache_mark_name = ""
 contributes_to_trail = false
 
 [node name="SupplyPointUpperCave" parent="." instance=ExtResource("18")]
-position = Vector2(2300, 536)
+position = Vector2(2262, 484)
 display_name = "钟乳廊补给点"
 cooldown_seconds = 24.0
 
@@ -394,7 +386,7 @@ cooldown_seconds = 24.0
 position = Vector2(250, 760)
 
 [node name="SupplyPointEntrance" parent="." instance=ExtResource("18")]
-position = Vector2(340, 760)
+position = Vector2(1002, 913)
 display_name = "冰窟入口补给点"
 cooldown_seconds = 18.0
 
@@ -402,18 +394,18 @@ cooldown_seconds = 18.0
 position = Vector2(2150, 640)
 
 [node name="SavePoint3" parent="." instance=ExtResource("7")]
-position = Vector2(1760, 1060)
+position = Vector2(1590, 1056)
 
 [node name="SupplyPointDeepCave" parent="." instance=ExtResource("18")]
-position = Vector2(2300, 1015)
+position = Vector2(2270, 957)
 display_name = "深层补给点"
 cooldown_seconds = 26.0
 
 [node name="SavePoint4" parent="." instance=ExtResource("7")]
-position = Vector2(3300, 640)
+position = Vector2(3528, 756)
 
 [node name="SupplyPointGiantGate" parent="." instance=ExtResource("18")]
-position = Vector2(3540, 760)
+position = Vector2(4100, 757)
 display_name = "巨人门前补给点"
 cooldown_seconds = 28.0
 
@@ -440,19 +432,21 @@ position = Vector2(2800, 1058)
 patrol_range = 76.0
 
 [node name="Snowman4" parent="." instance=ExtResource("4")]
-position = Vector2(3090, 1058)
-patrol_range = 52.0
+position = Vector2(2988, 738)
+patrol_range = 40.0
 
 [node name="ArmoredIceBear3" parent="." instance=ExtResource("12")]
-position = Vector2(3430, 1050)
-patrol_range = 66.0
+position = Vector2(2790, 1563)
+patrol_range = 54.0
+detect_range = 184.0
 
 ; 中层出口段
 [node name="Snowman5" parent="." instance=ExtResource("4")]
 position = Vector2(2600, 758)
 
 [node name="Turret3" parent="." instance=ExtResource("5")]
-position = Vector2(3000, 758)
+position = Vector2(2750, 629)
+detect_range = 192.0
 
 ; 上层钟乳石廊道守卫
 [node name="SnowmanUpper1" parent="." instance=ExtResource("4")]

@@ -30,6 +30,11 @@ func _ready() -> void:
 func _seat_piers() -> void:
 	var bed: CollisionPolygon2D = $"../EntryValleyTerrain/PostRoadSnowBed/Collision"
 	var approach := $EastApproach
+	const Span := preload("res://scripts/systems/TrailUnderpass.gd")
+	for pair in [Vector2(511, 855), Vector2(800, 1150), Vector2(1255, 1621)]:
+		var rim := PackedVector2Array([Vector2(pair.x, 339), Vector2(pair.y, 339)])
+		var abutment := PackedVector2Array([Vector2(pair.x, 519), Vector2(pair.y, 519)])
+		Span.span(self, Span.MASONRY, rim, abutment, -4, pair.x == 800)
 	for x in [543, 828, 1122, 1290, 1586, 1760, 1990, 2180]:
 		var top := 346.0
 		if x >= approach.position.x:

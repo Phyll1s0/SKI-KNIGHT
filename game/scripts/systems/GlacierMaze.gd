@@ -106,6 +106,9 @@ func _dress_first_lock() -> void:
 	Art.place(self,"ArchiveWestPier",Art.STONE_PIER,Vector2(2310,278),Vector2(98,161),Color("#9eb7cd"),-7)
 	var hall := $FirstLockGateVisual
 	hall.z_index = -6
+	const Span := preload("res://scripts/systems/TrailUnderpass.gd")
+	Span.span(hall, Span.MASONRY, PackedVector2Array([Vector2(-245,44),Vector2(245,44)]),
+		PackedVector2Array([Vector2(-245,322),Vector2(245,322)]), -2)
 	Art.place(hall,"WatchStandard",Art.STAR,Vector2(8,-158),Vector2(103,121))
 	for x in [-163,0,163]:
 		Art.place(hall,"Vault%d"%x,Art.LOCK_ARCH,Vector2(x,50),Vector2(188,221),
@@ -176,13 +179,12 @@ func _build_lock_vault() -> void:
 		door.name = "VaultReturn" if inside else "VaultMouth"
 		door.position = INNER_DOOR if inside else OUTER_DOOR
 		door.into_wall = true
-		door.timber_hatch = true
+		door.keeper_index = 0
 		door.passage_verb = "出洞" if inside else "挑战岚爪"
 		door.rider = _player
 		add_child(door)
-		door.get_node("Bell").hide()
-		door.mouth.scale *= 0.84
 		if inside:
+			door.mouth.scale *= 0.80
 			_return_door = door
 			door.other = $VaultMouth
 			$VaultMouth.other = door
@@ -504,7 +506,7 @@ func _setup_glacier_rooms() -> void:
 			"landmark": "入口碑、铁匙商人与第一处暖火",
 			"challenge": "点燃坡顶烽火可化开低道冰刺；向上跳进木槽可前往秤房",
 			"rect": Rect2(0, -180, 900, 1340),
-			"camera": Rect2(0, -180, 1320, 1180),
+			"camera": Rect2(0, -180, 1420, 1180),
 			"exits": [
 				make_room_exit("camp_to_training", Vector2(40, 840), "left", "training_map", "portal"),
 				make_room_exit("camp_to_tongues", Vector2(900, 810), "right", "three_ice_tongues", "main"),
@@ -518,7 +520,7 @@ func _setup_glacier_rooms() -> void:
 			"challenge": "营地道稳定推进；修通秤桥后可从东营沿金旗返滑",
 			"challenge_flag": "glacier_speed_route_complete",
 			"rect": Rect2(900, 360, 1800, 800),
-			"camera": Rect2(560, 120, 2360, 1040),
+			"camera": Rect2(380, 120, 2830, 1040),
 			"exits": [
 				make_room_exit("tongues_to_camp", Vector2(900, 810), "left", "melt_camp", "main"),
 				make_room_exit("tongues_to_gallery", Vector2(980, 360), "up", "nightwatch_gallery", "branch"),
@@ -534,11 +536,11 @@ func _setup_glacier_rooms() -> void:
 			"challenge": "穿过高路守卫并找到巡山人的腰包",
 			"challenge_flag": "glacier_high_route_patrol_cache",
 			"rect": Rect2(800, -180, 2060, 540),
-			"camera": Rect2(560, -180, 2640, 960),
+			"camera": Rect2(300, -180, 3090, 960),
 			"exits": [
 				make_room_exit("gallery_to_tongues", Vector2(980, 360), "down", "three_ice_tongues", "branch"),
 				make_room_exit("gallery_to_sorting", Vector2(1550,272), "down", "weigh_sorting_loft", "branch"),
-				make_room_exit("gallery_to_archive", Vector2(2410, 160), "up", "sealed_ice_archive", "ability", "后空翻"),
+				make_room_exit("gallery_to_archive", Vector2(2220, 270), "up", "sealed_ice_archive", "ability", "后空翻"),
 				make_room_exit("gallery_to_lynx", Vector2(2860, 180), "right", "lynx_lock_room", "boss"),
 			],
 		},
@@ -563,7 +565,7 @@ func _setup_glacier_rooms() -> void:
 			"challenge": "击败冰川雪豹，解除第一道锁",
 			"challenge_flag": "boss1_defeated",
 			"rect": Rect2(2860, -180, 540, 540),
-			"camera": Rect2(2500, -180, 900, 940),
+			"camera": Rect2(2360, -180, 1590, 940),
 			"exits": [
 				make_room_exit("lynx_into_vault", OUTER_DOOR, "up", "star_vault", "boss"),
 				make_room_exit("lynx_to_gallery", Vector2(2860, 180), "left", "nightwatch_gallery", "boss"),
@@ -585,7 +587,7 @@ func _setup_glacier_rooms() -> void:
 			"rect": Rect2(2200, -180, 420, 340),
 			"camera": Rect2(1800, -180, 1220, 880),
 			"exits": [
-				make_room_exit("archive_to_gallery", Vector2(2410, 160), "down", "nightwatch_gallery", "ability", "后空翻"),
+				make_room_exit("archive_to_gallery", Vector2(2270, 81), "down", "nightwatch_gallery", "branch"),
 			],
 		},
 	]

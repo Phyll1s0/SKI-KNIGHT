@@ -7,6 +7,7 @@ const _PLACEHOLDER_VISUALS := preload("res://scripts/systems/BossPlaceholderVisu
 const _STAGE_SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
 const _GENERATED_SHEET_PATH := "res://assets/generated/animation/ice_cat_motion.webp"
 const POSES := preload("res://scripts/systems/KeeperPoses.gd")
+const WALK := [0, 5, 6, 7, 1]
 var _plant := 0
 const _ATTACK_TELEGRAPH := preload("res://scripts/systems/BossAttackTelegraph.gd")
 const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
@@ -117,7 +118,7 @@ func _apply_generated_sprite_sheet() -> void:
 
 func _change_state(new_state: State) -> void:
 	if new_state in [State.MELEE_WINDUP,State.POUNCE_WINDUP]:
-		_plant = 1 if sprite.frame in [1,6,7] else 0
+		_plant = maxi(0, WALK.find(sprite.frame))
 	state = new_state
 	_state_timer = 0.0
 
@@ -197,8 +198,9 @@ func _physics_process(delta: float) -> void:
 			if _state_timer >= 0.2:
 				_change_state(State.CHASE)
 
-	_update_visual(delta)
 	move_and_slide()
+	_stance.walk(self, state in [State.PATROL, State.CHASE], 60.0, delta)
+	_update_visual(delta)
 	if sprite.hframes == 5:
 		var load := 0.0
 		var lean := 0.0
@@ -213,7 +215,7 @@ func _physics_process(delta: float) -> void:
 		_stance.sample_ground(self, $CollisionShape2D)
 		_stance.plant_on_snow(sprite, $CollisionShape2D, 140, Vector2.ONE * 0.38, lean, load, delta, 0.74)
 
-	if sprite != null and velocity.x != 0.0 and state in [State.PATROL, State.CHASE]:
+	if sprite != null and velocity.x != 0.0 and state == State.PATROL:
 		_set_facing(velocity.x)
 
 func _do_patrol(delta: float) -> void:
@@ -275,13 +277,16 @@ func _do_chase(delta: float) -> void:
 
 func _update_visual(delta: float) -> void:
 	match state:
-		State.PATROL:
-			POSES.quarter(sprite,"cat",[0,1,0],fposmod(_state_timer/0.52,1))
-		State.CHASE:
-			POSES.quarter(sprite,"cat",[0,1,0],fposmod(_state_timer/0.28,1))
+		State.PATROL, State.CHASE:
+			POSES.quarter(sprite, "cat", [0,1,0], _stance.stride)
 		State.POUNCE_WINDUP, State.MELEE_WINDUP:
 			var tell := pounce_windup if state==State.POUNCE_WINDUP else melee_windup
-			POSES.quarter(sprite,"cat",[_plant,2],smoothstep(0,tell*0.90,_state_timer))
+			var paw := 1 if _plant >= 2 else 0
+			var settle := absf(paw * 4 - _plant) / 60.0
+			if _state_timer < settle:
+				sprite.frame = WALK[roundi(lerpf(_plant, paw * 4, _state_timer / settle))]
+			else:
+				POSES.quarter(sprite, "cat", [paw,2], smoothstep(settle, tell * 0.90, _state_timer))
 		State.POUNCE_AIR, State.MELEE:
 			var span := pounce_active if state==State.POUNCE_AIR else melee_active
 			POSES.quarter(sprite,"cat",[2,3],_state_timer/(span*0.7))
@@ -409,6 +414,4 @@ func _grade() -> float:
 	return Vector2.UP.angle_to(get_floor_normal()) if is_on_floor() else 0.0
 
 func _clear_lane(target: Node2D) -> bool:
-	var ray := PhysicsRayQueryParameters2D.create(global_position,target.global_position,1,[get_rid()])
-	var hit := get_world_2d().direct_space_state.intersect_ray(ray)
-	return hit.is_empty() or hit.collider == target
+	return _COMBAT_RULES.share_lane(self, target)

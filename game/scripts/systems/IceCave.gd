@@ -25,9 +25,7 @@ const _DARKNESS_EDGE_GLOW := 0.18
 const _DARKNESS_GRAIN_STRENGTH := 0.035
 const _DARKNESS_BREATH_AMOUNT := 9.0
 const _DARKNESS_BREATH_SPEED := 1.8
-const _BOSS3_ARENA_GATE_NAME := "Boss3ArenaGate"
-const _BOSS3_ARENA_TRIGGER_NAME := "Boss3ArenaEntranceTrigger"
-const _BOSS3_ARENA_LAYOUT_NAME := "GeneratedBoss3ArenaLayout"
+const STRUCTURE := preload("res://scripts/systems/AlpineStructures.gd")
 const _DARK_AMBUSH_LAYOUT_NAME := "GeneratedDarkAmbush"
 const _DARK_AMBUSH_LEFT_GATE := "DarkAmbushLeftGate"
 const _DARK_AMBUSH_RIGHT_GATE := "DarkAmbushRightGate"
@@ -74,11 +72,16 @@ var _dark_ambush_remaining := 0
 var _dark_ambush_persist_on_complete := true
 
 func _ready() -> void:
-	_ensure_chain_memory_room_geometry()
+	var migrated_rest := migrate_removed_rest_respawn(
+		[Vector2(1760, 1026), Vector2(3300, 646)], ["SavePoint3", "SavePoint4"], 82.0
+	)
 	_upgrade_map_readability()
-	# The court owns its painted floor and grille. The terrain pass would
-	# otherwise give the disabled gate a second, permanently visible skin.
-	_ensure_boss3_arena_layout()
+	add_child(preload("res://scripts/systems/ChainArchive.gd").new())
+	const Span := preload("res://scripts/systems/TrailUnderpass.gd")
+	Span.below_floor(self, "FloorMidB", 1080)
+	Span.below_floor(self, "ChainMemoryFloor", 780, true)
+	Span.below_floor(self, "FloorMidC", 1080)
+	Span.below_floor(self, "FloorMidD", 1480, true)
 	add_child(preload("res://scenes/maps/UnderIceWorks.tscn").instantiate())
 	add_child(preload("res://scenes/maps/ChainFoundry.tscn").instantiate())
 	super._ready()
@@ -89,6 +92,8 @@ func _ready() -> void:
 	_configure_dark_ambush()
 	_configure_boss3_flow()
 	_ensure_cave_darkness_overlay()
+	if migrated_rest:
+		SaveSystem.save()
 
 func _setup_noncombat_interaction() -> void:
 	ensure_world_interaction({
@@ -148,7 +153,6 @@ func _upgrade_map_readability() -> void:
 		22.0
 	)
 	_add_cave_route_landmarks()
-	_add_cave_rune_wayfinding()
 
 func _add_cave_macro_world() -> void:
 	if has_node("GeneratedCaveWorld"):
@@ -283,7 +287,6 @@ func _add_cave_route_landmarks() -> void:
 		["EntryMouthArch", Vector2(500, 800), 190.0, 150.0],
 		["UpperGalleryArch", Vector2(1760, 500), 210.0, 170.0],
 		["DeepSeamArch", Vector2(2840, 1100), 240.0, 190.0],
-		["CoreSealArch", Vector2(3860, 800), 220.0, 190.0],
 	]:
 		_MAP_VISUAL_HELPER.add_route_arch(
 			landmarks,
@@ -299,8 +302,7 @@ func _add_cave_route_landmarks() -> void:
 		["EntryBlueCrystals", Vector2(620, 792), 0.70],
 		["MidBlueCrystals", Vector2(1480, 790), 0.64],
 		["UpperColdCrystals", Vector2(1980, 492), 0.72],
-		["DeepBlueCrystals", Vector2(2460, 1092), 0.88],
-		["BossSealCrystals", Vector2(3700, 790), 0.80],
+		["DeepBlueCrystals", Vector2(2460, 1027), 0.88],
 	]:
 		_MAP_VISUAL_HELPER.add_crystal_cluster(
 			landmarks,
@@ -311,21 +313,9 @@ func _add_cave_route_landmarks() -> void:
 			-1
 		)
 
-	for cairn in [
-		["EntryCairn", Vector2(250, 760)],
-		["MidCairn", Vector2(2150, 640)],
-		["DeepCairn", Vector2(1760, 1060)],
-		["CoreCairn", Vector2(3300, 640)],
-		["BossCairn", Vector2(4050, 780)],
-		["PeakExitCairn", Vector2(4480, 780)],
-	]:
-		_MAP_VISUAL_HELPER.add_small_cairn(
-			landmarks,
-			String(cairn[0]),
-			cairn[1],
-			Color(0.52, 0.66, 0.82, 0.88),
-			1
-		)
+	_MAP_VISUAL_HELPER.add_small_cairn(
+		landmarks, "PeakExitCairn", Vector2(4350, 780), Color("#89a5ba"), 1
+	)
 
 
 func _ensure_cave_darkness_overlay() -> void:
@@ -450,7 +440,7 @@ func _setup_cave_rooms() -> void:
 			"challenge": "只依靠灯域符文识路，清除一次黑暗伏击",
 			"challenge_flag": _DARK_AMBUSH_FLAG,
 			"rect": Rect2(900, -180, 1300, 1630),
-			"camera": Rect2(600, -180, 1900, 1460),
+			"camera": Rect2(430, -180, 2310, 1460),
 			"exits": [
 				make_room_exit("maze_to_entrance", Vector2(900, 760), "left", "blue_lantern_entrance", "main"),
 				make_room_exit("maze_upper_to_well", Vector2(2200, 520), "right", "broken_bridge_well", "branch", "上层稳路"),
@@ -465,12 +455,12 @@ func _setup_cave_rooms() -> void:
 			"challenge": "选择上层稳路或下层危险捷径，在白夜核心前重新合流",
 			"challenge_flag": "",
 			"rect": Rect2(2200, -180, 1100, 1630),
-			"camera": Rect2(1850, -180, 1800, 1460),
+			"camera": Rect2(1680, -180, 2150, 1460),
 			"exits": [
 				make_room_exit("well_upper_to_maze", Vector2(2200, 520), "left", "black_square_maze", "branch", "上层稳路"),
 				make_room_exit("well_lower_to_maze", Vector2(2200, 1060), "left", "black_square_maze", "branch", "下层危险捷径"),
 				make_room_exit("well_to_core", Vector2(3300, 680), "right", "white_night_core_antechamber", "main"),
-				make_room_exit("well_to_memory", Vector2(2380, 420), "up", "chain_memory_room", "ability", "卡宾"),
+				make_room_exit("well_to_memory", Vector2(2350, 488), "right", "chain_memory_room", "ability", "卡宾"),
 			],
 		},
 		{
@@ -480,7 +470,7 @@ func _setup_cave_rooms() -> void:
 			"challenge": "整理状态并读懂巨人为何压住锁链",
 			"challenge_flag": _BOSS3_INTRO_SEEN_FLAG,
 			"rect": Rect2(3300, -180, 300, 1630),
-			"camera": Rect2(2900, -180, 1100, 1260),
+			"camera": Rect2(2780, -180, 1370, 1260),
 			"exits": [
 				make_room_exit("core_to_well", Vector2(3300, 680), "left", "broken_bridge_well", "main"),
 				make_room_exit("core_to_giant", Vector2(3600, 760), "right", "giant_lock_room", "boss"),
@@ -494,7 +484,7 @@ func _setup_cave_rooms() -> void:
 			"challenge": "击败雪崩巨人，夺回卡宾切线",
 			"challenge_flag": _BOSS3_DEFEATED_FLAG,
 			"rect": Rect2(3600, -180, 1100, 1630),
-			"camera": Rect2(3320, 120, 1380, 1040),
+			"camera": Rect2(3090, 120, 1610, 1040),
 			"exits": [
 				make_room_exit("giant_to_core", Vector2(3600, 760), "left", "white_night_core_antechamber", "boss"),
 				make_room_exit("giant_to_peak", Vector2(4480, 780), "right", "snowy_peak", "portal", "击败雪崩巨人"),
@@ -507,9 +497,9 @@ func _setup_cave_rooms() -> void:
 			"challenge": "Boss3 后用卡宾穿过回折冰槽，取回师父的关键证据",
 			"challenge_flag": _CHAIN_MEMORY_CACHE_FLAG,
 			"rect": Rect2(2360, 150, 800, 360),
-			"camera": Rect2(2100, 60, 1300, 900),
+			"camera": Rect2(1840, 60, 1850, 900),
 			"exits": [
-				make_room_exit("memory_to_well", Vector2(2380, 420), "left", "broken_bridge_well", "ability", "卡宾"),
+				make_room_exit("memory_to_well", Vector2(2396, 488), "left", "broken_bridge_well", "ability", "卡宾"),
 			],
 		},
 	]
@@ -564,20 +554,25 @@ func _ensure_dark_ambush_layout() -> void:
 	var layout := Node2D.new()
 	layout.name = _DARK_AMBUSH_LAYOUT_NAME
 	add_child(layout)
-	layout.add_child(_make_arena_static_rect(
-		_DARK_AMBUSH_LEFT_GATE,
-		Vector2(1190, 545),
-		Vector2(38, 510),
-		Color(0.22, 0.54, 0.78, 0.80),
-		true
-	))
-	layout.add_child(_make_arena_static_rect(
-		_DARK_AMBUSH_RIGHT_GATE,
-		Vector2(1710, 545),
-		Vector2(38, 510),
-		Color(0.22, 0.54, 0.78, 0.80),
-		true
-	))
+	# Anchor the seal between the gallery soffit and the real ski bed.
+	for side in 2:
+		var gate := StaticBody2D.new()
+		gate.name = [_DARK_AMBUSH_LEFT_GATE, _DARK_AMBUSH_RIGHT_GATE][side]
+		gate.position = Vector2(1190 if side == 0 else 1710, 780)
+		var collision := CollisionShape2D.new()
+		collision.name = "Col"
+		var shape := RectangleShape2D.new()
+		shape.size = Vector2(38, 296)
+		collision.shape = shape
+		collision.position.y = -148
+		collision.disabled = true
+		gate.add_child(collision)
+		STRUCTURE.place(gate, "Visual", STRUCTURE.CRAG, Vector2(0, 5),
+			Vector2(68, 313), Color("#8ab8dc"), 1)
+		STRUCTURE.place(gate, "Shards", STRUCTURE.SERAC, Vector2(0, 6),
+			Vector2(114, 122), Color("#a4e2f7"), 2)
+		gate.hide()
+		layout.add_child(gate)
 	var trigger := Area2D.new()
 	trigger.name = _DARK_AMBUSH_TRIGGER
 	trigger.position = Vector2(1450, 690)
@@ -678,164 +673,16 @@ func _set_dark_ambush_locked(is_locked: bool) -> void:
 		var shape := gate.get_node_or_null("Col") as CollisionShape2D
 		if shape != null:
 			shape.set_deferred("disabled", not is_locked)
-		var visual := gate.get_node_or_null("Visual") as Polygon2D
-		if visual != null:
-			visual.visible = is_locked
+		gate.visible = is_locked
+		if is_locked:
+			var seal := gate.get_node("Visual") as Sprite2D
+			create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).tween_property(
+				seal, "position:y", 5.0, 0.22).from(154.0)
 
 func _get_dark_ambush_trigger() -> Area2D:
 	return get_node_or_null("%s/%s" % [_DARK_AMBUSH_LAYOUT_NAME, _DARK_AMBUSH_TRIGGER]) as Area2D
 
-func _ensure_chain_memory_room_geometry() -> void:
-	if has_node("GeneratedChainMemoryRoom"):
-		return
-	var room := Node2D.new()
-	room.name = "GeneratedChainMemoryRoom"
-	add_child(room)
-	room.add_child(_make_arena_static_rect(
-		"ChainMemoryFloor",
-		Vector2(2770, 500),
-		Vector2(780, 24),
-		Color(0.28, 0.52, 0.72, 0.96)
-	))
-	room.add_child(_make_arena_static_rect(
-		"ChainMemoryCeiling",
-		Vector2(2770, 165),
-		Vector2(780, 30),
-		Color(0.07, 0.14, 0.24, 0.98)
-	))
-	room.add_child(_make_arena_static_rect(
-		"ChainMemoryBackWall",
-		Vector2(3150, 335),
-		Vector2(30, 350),
-		Color(0.09, 0.20, 0.34, 0.98)
-	))
-	_MAP_VISUAL_HELPER.add_route_arch(
-		room,
-		"ChainMemoryArch",
-		Vector2(2770, 488),
-		620.0,
-		250.0,
-		Color(0.36, 0.62, 0.84, 0.40),
-		-1
-	)
-	_MAP_VISUAL_HELPER.add_route_line(
-		room,
-		"CarvingMemoryLine",
-		PackedVector2Array([
-			Vector2(2400, 454), Vector2(2510, 420), Vector2(2630, 462),
-			Vector2(2750, 410), Vector2(2880, 458), Vector2(3040, 432),
-		]),
-		Color(1.0, 0.74, 0.34, 0.48),
-		3.0
-	)
-
-func _add_cave_rune_wayfinding() -> void:
-	if has_node("GeneratedCaveRunes"):
-		return
-	var runes := Node2D.new()
-	runes.name = "GeneratedCaveRunes"
-	runes.z_index = 3
-	add_child(runes)
-	for rune_data in [
-		["RuneEntry", Vector2(930, 744), Color(0.44, 0.88, 1.0, 0.88)],
-		["RuneUpperA", Vector2(1280, 620), Color(0.70, 0.94, 1.0, 0.82)],
-		["RuneUpperB", Vector2(2050, 474), Color(0.70, 0.94, 1.0, 0.82)],
-		["RuneDeepA", Vector2(1260, 1030), Color(0.34, 0.68, 1.0, 0.82)],
-		["RuneDeepB", Vector2(2450, 1030), Color(0.34, 0.68, 1.0, 0.82)],
-		["RuneMerge", Vector2(3300, 646), Color(1.0, 0.80, 0.38, 0.90)],
-	]:
-		_MAP_VISUAL_HELPER.add_waypoint_diamond(
-			runes,
-			String(rune_data[0]),
-			rune_data[1],
-			rune_data[2],
-			10.0
-		)
-
-func _ensure_boss3_arena_layout() -> void:
-	if has_node(_BOSS3_ARENA_LAYOUT_NAME):
-		return
-	var arena := Node2D.new()
-	arena.name = _BOSS3_ARENA_LAYOUT_NAME
-	add_child(arena)
-
-	arena.add_child(_make_arena_static_rect(
-		"Boss3ArenaFloor",
-		Vector2(4100.0, 800.0),
-		Vector2(1200.0, 40.0),
-		Color(0.16, 0.34, 0.54, 0.97)
-	))
-	arena.add_child(_make_arena_static_rect(
-		_BOSS3_ARENA_GATE_NAME,
-		Vector2(3520.0, 670.0),
-		Vector2(54.0, 300.0),
-		Color(0.26, 0.58, 0.86, 0.76),
-		true
-	))
-	_add_boss3_arena_trigger(arena)
-	_add_boss3_arena_visuals(arena)
-
-func _make_arena_static_rect(
-	node_name: String,
-	node_position: Vector2,
-	size: Vector2,
-	color: Color,
-	disabled: bool = false
-) -> StaticBody2D:
-	var body := StaticBody2D.new()
-	body.name = node_name
-	body.position = node_position
-
-	var collision := CollisionShape2D.new()
-	collision.name = "Col"
-	var shape := RectangleShape2D.new()
-	shape.size = size
-	collision.shape = shape
-	collision.disabled = disabled
-	body.add_child(collision)
-
-	var visual := Polygon2D.new()
-	visual.name = "Visual"
-	var half_size := size * 0.5
-	visual.polygon = PackedVector2Array([
-		Vector2(-half_size.x, -half_size.y),
-		Vector2(half_size.x, -half_size.y),
-		Vector2(half_size.x, half_size.y),
-		Vector2(-half_size.x, half_size.y),
-	])
-	visual.color = color
-	visual.visible = not disabled
-	visual.z_index = 2 if node_name == _BOSS3_ARENA_GATE_NAME else -1
-	body.add_child(visual)
-	return body
-
-func _add_boss3_arena_trigger(arena: Node) -> void:
-	var trigger := Area2D.new()
-	trigger.name = _BOSS3_ARENA_TRIGGER_NAME
-	trigger.position = preload("res://scripts/systems/KeeperChamber.gd").THRESHOLD + Vector2.UP*60
-	trigger.collision_layer = 0
-	trigger.set_collision_mask_value(1, false)
-	trigger.set_collision_mask_value(2, true)
-
-	var collision := CollisionShape2D.new()
-	collision.name = "CollisionShape2D"
-	var shape := RectangleShape2D.new()
-	shape.size = Vector2(120.0, 210.0)
-	collision.shape = shape
-	trigger.add_child(collision)
-	trigger.body_entered.connect(_on_boss3_arena_trigger_body_entered)
-	arena.add_child(trigger)
-
-func _add_boss3_arena_visuals(arena: Node) -> void:
-	preload("res://scripts/systems/LockCourt.gd").install(arena,arena.get_node("Boss3ArenaFloor"),arena.get_node(_BOSS3_ARENA_GATE_NAME),true)
-
-func _on_boss3_arena_trigger_body_entered(body: Node) -> void:
-	if not body.is_in_group("player") or GameManager.has_story_flag(_BOSS3_DEFEATED_FLAG):
-		return
-	_set_boss3_arena_locked(true)
-	var trigger := _get_boss3_arena_trigger()
-	if trigger != null:
-		trigger.set_deferred("monitoring", false)
+func _enter_crucible() -> void:
 	_record_boss3_identity()
 	if not GameManager.has_story_flag(_BOSS3_INTRO_SEEN_FLAG):
 		GameManager.set_story_flag(_BOSS3_INTRO_SEEN_FLAG, true)
@@ -856,13 +703,10 @@ func _configure_boss3_flow() -> void:
 	if GameManager.has_story_flag(_BOSS3_DEFEATED_FLAG):
 		if is_instance_valid(_boss3):
 			_boss3.queue_free()
-		_set_boss3_arena_locked(false)
-		var trigger := _get_boss3_arena_trigger()
-		if trigger != null:
-			trigger.set_deferred("monitoring", false)
+
 		_set_peak_portal_unlocked(true)
 		return
-	_set_boss3_arena_locked(false)
+	preload("res://scripts/systems/KeeperChamber.gd").watch_entry(self, _enter_crucible)
 	_set_peak_portal_unlocked(false)
 	if is_instance_valid(_boss3) and _boss3.has_signal("defeated"):
 		_boss3.defeated.connect(_on_boss3_defeated, CONNECT_ONE_SHOT)
@@ -880,21 +724,6 @@ func _set_peak_portal_unlocked(is_unlocked: bool) -> void:
 
 func _on_boss3_defeated() -> void:
 	GameManager.set_story_flag(_BOSS3_DEFEATED_FLAG, true)
-	_set_boss3_arena_locked(false)
 	_set_peak_portal_unlocked(true)
 	SaveSystem.save()
 	await SceneManager.show_story_quote(_BOSS3_DEFEAT_QUOTE, 5.0)
-
-func _set_boss3_arena_locked(is_locked: bool) -> void:
-	var gate := get_node_or_null("%s/%s" % [_BOSS3_ARENA_LAYOUT_NAME, _BOSS3_ARENA_GATE_NAME]) as StaticBody2D
-	if gate == null:
-		return
-	var shape := gate.get_node_or_null("Col") as CollisionShape2D
-	if shape != null:
-		shape.set_deferred("disabled", not is_locked)
-	var visual := gate.get_node_or_null("Visual") as Polygon2D
-	if visual != null:
-		visual.visible = is_locked
-
-func _get_boss3_arena_trigger() -> Area2D:
-	return get_node_or_null("%s/%s" % [_BOSS3_ARENA_LAYOUT_NAME, _BOSS3_ARENA_TRIGGER_NAME]) as Area2D

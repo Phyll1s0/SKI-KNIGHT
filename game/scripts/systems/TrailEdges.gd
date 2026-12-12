@@ -12,7 +12,7 @@ const REGIONS := [SLATE, ICE, SLATE, SUNSET, CAVE]
 # Never dress invisible walls, shutters or the underside of a room as snow.
 const SHELVES := ["HighStep*", "HighExitStep*", "UpperCorridor*",
 	"SortingHatchEast", "MidPlat*", "MidBridge*", "DeepPlat*", "UpperExit*",
-	"HighRidge*", "HighCorridor", "HighExitPlatform", "HiddenRoomFloor", "ShelfA", "ShelfB"]
+	"HighRidge*", "HighCorridor", "HiddenRoomFloor"]
 
 static func piece(parent: Node2D, rect: Rect2, size: Vector2) -> Sprite2D:
 	var art := Sprite2D.new()
@@ -53,17 +53,14 @@ static func install(map: Node2D, zone: int, floor_at: Callable) -> void:
 		shelf.position.y = (depth - size.y) * 0.5 - 0.8
 		shelf.z_index = -1
 		var top := map.to_local(col.to_global(Vector2.UP * size.y * 0.5))
-		# The watchtower landing already sits on a timber trestle.
-		if zone == 2 and body.name in [&"MidPlatC", &"HiddenRoomFloor", &"HighRidgeA"]: continue
-		var dx := 0.0
-		if body.name == &"ShelfA": dx = -172.0
-		if body.name == &"ShelfB": dx = -135.0
-		var floor_y: float = floor_at.call(top.x + dx, top.y)
+		# These landings already sit on the watchtower balcony.
+		if zone == 2 and body.name in [&"MidPlatB", &"MidPlatC", &"HiddenRoomFloor", &"HighRidgeA"]: continue
+		var floor_y: float = floor_at.call(top.x, top.y)
 		if is_inf(floor_y) and zone == 3: floor_y = 1100.0
 		if is_inf(floor_y) or floor_y - top.y < depth: continue
-		_add_spur(col, zone, size, floor_y - top.y, dx)
+		_add_spur(col, zone, size, floor_y - top.y)
 
-static func _add_spur(col: CollisionShape2D, zone: int, size: Vector2, drop: float, dx: float) -> void:
+static func _add_spur(col: CollisionShape2D, zone: int, size: Vector2, drop: float) -> void:
 	# Recessed behind all routes; the white shelf alone carries the rider.
 	if zone == 1: return # The patrol steps share the continuous western cirque wall.
 	if zone == 2 and col.get_parent().name == &"MidPlatF":
@@ -84,7 +81,7 @@ static func _add_spur(col: CollisionShape2D, zone: int, size: Vector2, drop: flo
 	var height := drop + minf(width * 0.38, 105.0)
 	rock.scale = Vector2(width, height) / rock.region_rect.size
 	rock.flip_h = int(col.global_position.x / 100) % 2 == 0
-	rock.position = Vector2(dx + width * (0.064 if rock.flip_h else -0.064), (height - size.y) * 0.5 + 7)
+	rock.position = Vector2(width * (0.064 if rock.flip_h else -0.064), (height - size.y) * 0.5 + 7)
 	rock.z_index = -10
 	rock.self_modulate = Color("#a4b9ce") if frame == 1 else Color("#acbccf")
 	var veil := ShaderMaterial.new()

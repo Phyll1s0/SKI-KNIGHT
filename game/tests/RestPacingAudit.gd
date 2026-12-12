@@ -106,6 +106,16 @@ func _test_removed_save_migration() -> void:
 	_expect(not highland.migrate_removed_rest_respawn([Vector2(3040.0, 840.0)], ["SavePoint1"]), "migration never rewrites another map's respawn")
 	highland.free()
 
+	var cave = (load("res://scenes/maps/IceCave.tscn") as PackedScene).instantiate()
+	var old_lips := [Vector2(1760,1026), Vector2(3300,646)]
+	var stops := ["SavePoint3", "SavePoint4"]
+	for i in old_lips.size():
+		GameManager.respawn_position = old_lips[i]
+		_expect(cave.migrate_removed_rest_respawn(old_lips, stops, 82.0), "old ice route moves to solid ground")
+		_expect(GameManager.respawn_position == cave.get_node(stops[i]).position, "migration does not skip an ice junction")
+		_expect(not cave.migrate_removed_rest_respawn(old_lips, stops, 82.0), "a repaired save stays put")
+	cave.free()
+
 
 func _expect(condition: bool, label: String) -> void:
 	if not condition:

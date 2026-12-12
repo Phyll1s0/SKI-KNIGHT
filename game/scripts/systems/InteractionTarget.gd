@@ -14,6 +14,9 @@ func _enter_tree() -> void:
 func can_focus() -> bool:
 	return false
 
+func allows_airborne_reach() -> bool:
+	return false
+
 func use_focused() -> void:
 	pass
 

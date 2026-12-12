@@ -66,11 +66,10 @@ func _on_game_completed() -> void:
 	$VBox/EpilogueBtn.grab_focus()
 
 func _on_main_menu_pressed() -> void:
-	get_tree().paused = false
+	# Both destinations release the pause after the summit has left the tree.
 	SceneManager.go_to("res://scenes/ui/MainMenu.tscn")
 
 func _on_epilogue_pressed() -> void:
-	get_tree().paused = false
 	SceneManager.go_to("res://scenes/maps/EndingVillage.tscn")
 
 func _apply_final_copy() -> void:

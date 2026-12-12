@@ -23,7 +23,7 @@ signal defeated
 
 # ── Stats ──────────────────────────────────────────────────
 @export var max_hp: int = 1650
-@export var charge_damage: int = 39
+@export var charge_damage: int = 41
 @export var slam_damage: int = 54
 @export var blizzard_damage: int = 14   # 每颗冰球伤害（PhaseII）
 @export var wind_damage: int = 16
@@ -39,7 +39,7 @@ signal defeated
 @export var blizzard_cooldown: float = 5.5
 @export var exp_reward: int = 800
 @export var iceball_scene: PackedScene = preload("res://scenes/enemies/IceBall.tscn")
-@export var cleave_damage: int = 35
+@export var cleave_damage: int = 39
 @export var cleave_cooldown: float = 3.7
 @export var wind_cooldown: float = 4.8
 @export var slam_air_track_speed: float = 210.0
@@ -94,6 +94,7 @@ func _ready() -> void:
 	_ensure_placeholder_visuals()
 	_apply_generated_sprite_sheet()
 	preload("res://scripts/effects/EnemyLivery.gd").apply(self)
+	preload("res://scripts/systems/KeeperContact.gd").install(self, Vector2(62, 104), 30)
 	_telegraph = _BOSS_ATTACK_TELEGRAPH.new()
 	add_child(_telegraph)
 	charge_area.monitoring = false
@@ -133,8 +134,10 @@ func _apply_generated_sprite_sheet() -> void:
 	_using_generated_sheet = true
 
 var counter_open := false
+var _step_frame := 0
 
 func _change_state(new_state: State) -> void:
+	_step_frame = sprite.frame if state == State.ROAM and sprite != null else 0
 	# A stop leading straight into recovery is one opening, not two.
 	const OPENINGS := [State.RECOVERY, State.CHARGE_STOP]
 	if new_state not in OPENINGS:
@@ -163,7 +166,7 @@ func _update_visual() -> void:
 		State.ROAM:
 			POSES.quarter(sprite,"king",[0,1,2,1,0],fposmod(t/0.8,1))
 		State.CHARGE_WINDUP:
-			POSES.quarter(sprite,"king",[0,3,4],smoothstep(0,0.72,t))
+			POSES.windup(sprite, [0,3,4], t, 0.72, _step_frame, "king")
 		State.CHARGING:
 			if t < 0.31:
 				POSES.quarter(sprite,"king",[4,5],smoothstep(0,0.18,t))
@@ -172,7 +175,7 @@ func _update_visual() -> void:
 		State.CHARGE_STOP:
 			POSES.quarter(sprite,"king",[4,3,0],smoothstep(0,0.50,t))
 		State.CLEAVE_WINDUP:
-			POSES.quarter(sprite,"king",[0,3,6],smoothstep(0,0.41,t))
+			POSES.windup(sprite, [0,3,6], t, 0.41, _step_frame, "king")
 		State.CLEAVE:
 			POSES.quarter(sprite,"king",[6,7],smoothstep(0.02,0.15,t))
 		State.FROST_DRAW:
@@ -180,20 +183,20 @@ func _update_visual() -> void:
 		State.FROST_BREAK:
 			POSES.quarter(sprite,"king",[8,9,8],smoothstep(0,0.56,t))
 		State.BLIZZARD_CAST,State.WIND_BURST:
-			POSES.quarter(sprite,"king",[0,3,6,8],smoothstep(0,0.78 if state==State.BLIZZARD_CAST else 0.40,t))
+			POSES.windup(sprite, [0,3,6,8], t, 0.78 if state==State.BLIZZARD_CAST else 0.40, _step_frame, "king")
 		State.PHASE2_RAGE:
 			POSES.quarter(sprite,"king",[0,3,6,8,6,3,0],smoothstep(0,1.5,t))
 		State.SLAM_WINDUP:
-			POSES.quarter(sprite,"king",[0,3,6],smoothstep(0,0.65,t))
+			POSES.windup(sprite, [0,3,6], t, 0.65, _step_frame, "king")
 		State.SLAM_AIR:
 			# Keep the painted ice eruption off the screen until contact.
-			POSES.quarter(sprite,"king",[6,3,0,3,6],clampf(t*gravity/1280.0,0,1))
+			POSES.quarter(sprite,"king",[6,3,0,3,6,8],clampf(t*gravity/1280.0,0,1))
 		State.SLAM_LAND:
-			sprite.frame = 9
+			POSES.quarter(sprite, "king", [9,8], smoothstep(0.105,0.28,t))
 		State.RECOVERY:
 			var start := 7
 			match _last_attack:
-				"slam": start = 9
+				"slam": start = 8
 				"blizzard","wind","frost": start = 8
 			POSES.quarter(sprite,"king",[start,3,0],smoothstep(0,_recovery_duration*0.91,t))
 		State.HURT:
@@ -419,7 +422,8 @@ func _physics_process(delta: float) -> void:
 
 		State.WIND_BURST:
 			velocity.x = 0.0
-			if is_instance_valid(_player):
+			# Leave a committed side to cross behind before the blast arrives.
+			if _state_timer <= 0.16 and is_instance_valid(_player):
 				_set_facing(_player.global_position.x - global_position.x)
 			if _telegraph != null:
 				_telegraph.show_forward(_facing, 180.0, "", -18.0)
@@ -485,6 +489,9 @@ func _physics_process(delta: float) -> void:
 				var cast := 0.78 if state==State.BLIZZARD_CAST else 0.4
 				load = -0.06*sin(PI*clampf(_state_timer/cast,0,1))
 				lean = 0.08*sin(PI*smoothstep(cast-0.06,cast+0.22,_state_timer))
+			State.HURT:
+				load = 0.06 * (1.0 - smoothstep(0.02, 0.27, _state_timer))
+				lean = -2.1 * load
 			State.CHARGE_STOP: lean = -0.085*(1.0-smoothstep(0,0.38,_state_timer))
 			State.CLEAVE: lean = 0.13*smoothstep(0,0.13,_state_timer)
 			State.SLAM_LAND: load = 0.12*(1.0-smoothstep(0,0.28,_state_timer))
@@ -614,7 +621,7 @@ func _reposition_during_recovery(delta: float, duration: float, distance: float,
 		velocity.x = move_toward(velocity.x, 0.0, 700.0 * delta)
 		return
 	var delta_x := _player.global_position.x - global_position.x
-	if _state_timer > duration*0.55:
+	if _state_timer > duration * 0.84 and absf(delta_x) > 12.0:
 		_set_facing(delta_x)
 	velocity.x = _COMBAT_RULES.get_recovery_velocity(
 		velocity.x, delta_x, _state_timer, duration, distance, speed, delta
@@ -705,7 +712,7 @@ func _die() -> void:
 		_telegraph.hide_warning()
 	GameManager.set_story_flag("final_boss_defeated", true)
 	GameManager.gain_exp(exp_reward)
-	GameManager.drop_gold(200, get_parent(), global_position)
+	GameManager.award_keeper_gold(200, get_parent(), global_position)
 	GameManager.on_enemy_killed()
 	defeated.emit()
 	var tween := create_tween()
@@ -720,7 +727,7 @@ func _on_detect_area_body_entered(body: Node) -> void:
 			_change_state(State.ROAM)
 
 func _on_detect_area_body_exited(body: Node) -> void:
-	if body == _player:
+	if body == _player and not _COMBAT_RULES.in_live_court(self, body):
 		_player = null
 		_change_state(State.IDLE)
 

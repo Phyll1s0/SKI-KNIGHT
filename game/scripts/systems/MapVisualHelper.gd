@@ -487,7 +487,7 @@ static func _is_collision_terrain_polygon(polygon: Polygon2D) -> bool:
 	if polygon_name.ends_with(_HIGHLIGHT_SUFFIX) or polygon_name.contains("Route") or polygon_name.contains("Marker"):
 		return false
 	var parent := polygon.get_parent()
-	return parent is StaticBody2D and not parent.is_in_group("enemy")
+	return parent is StaticBody2D and not parent.is_in_group("enemy") and not parent.is_in_group("fracture_ice")
 
 static func _should_add_surface_snow(parent_name: String) -> bool:
 	var name := String(parent_name)

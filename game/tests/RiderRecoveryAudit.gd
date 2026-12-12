@@ -72,6 +72,19 @@ func _run() -> void:
 	_expect(tested_grade,"the run reaches the graded strike fixture")
 	p.travel_rescue_passage(Vector2(1840,376))
 	await _frames(5)
+	p.velocity.x = -95
+	await _frames(3)
+	_expect(p._facing == 1 and not p.sprite.flip_h, "a small rollback does not reverse a neutral swing")
+	p.velocity.x = -p.walk_speed - 40
+	await _frames(3)
+	_expect(p._facing == -1 and p.sprite.flip_h, "a sustained downhill reversal updates the rider and the next strike together")
+	Input.action_press("attack")
+	await _frames(6)
+	Input.action_release("attack")
+	_expect(p._strike_facing == -1 and p.attack_area.position.x < 0, "neutral swing follows the downhill facing")
+	await _frames(40)
+	p.travel_rescue_passage(Vector2(1840,376))
+	await _frames(5)
 	SkillManager.unlocked_skills[SkillManager.Skill.CARVING] = true
 	var base_damage: int = p._get_attack_damage_value()
 	_expect(base_damage == 13 and p._get_ice_blade_damage_value() == 13, "unfitted melee and ranged damage share the opening stat")
@@ -83,6 +96,7 @@ func _run() -> void:
 	p.velocity.x = p.max_ski_speed*0.9
 	Input.action_press("brake")
 	await _frames(3)
+	_expect(p._current_anim_name == "brake", "the ski edge stays planted after velocity reaches zero")
 	_expect(is_zero_approx(p.velocity.x) and p.edge_time>0 and p.get_snowflow_ratio()==0,"neutral brake stops and saves the edge, not movement speed")
 	Input.action_release("brake")
 	Input.action_press("attack")
@@ -93,7 +107,13 @@ func _run() -> void:
 	_expect(p._get_attack_damage_value()==base_damage,"edge bonus ends after the strike")
 	p.velocity.x = p.max_ski_speed*0.7
 	Input.action_press("brake")
-	await _frames(52)
+	var poses: Array[int] = []
+	for i in 52:
+		await get_tree().physics_frame
+		if poses.is_empty() or poses[-1] != p.sprite.frame:
+			poses.append(p.sprite.frame)
+	_expect(poses.has(5) and poses.has(54) and poses.has(24) and poses[-1] == 0,
+		"held brake releases through the upright poses: " + str(poses))
 	_expect(p.edge_speed==0 and p.edge_time==0,"holding the brake cannot refill an expired edge")
 	Input.action_release("brake")
 	await _frames(2)

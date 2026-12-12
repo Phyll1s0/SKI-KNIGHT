@@ -1,66 +1,68 @@
 extends CanvasLayer
 class_name SnowOathMenu
 
-const CATEGORY_COLORS := {
-	"控速": Color(0.38, 0.84, 1.0, 1.0),
-	"近战": Color(1.0, 0.48, 0.36, 1.0),
-	"探索": Color(0.56, 1.0, 0.66, 1.0),
+signal closed
+
+const FOLIO := preload("res://scripts/ui/FieldFolio.gd")
+const INK := preload("res://scripts/ui/SummitUI.gd")
+const CHART_INK := preload("res://scripts/ui/TrailChartInk.gd")
+const FAMILIES := {
+	"控速": [FOLIO.WIND, Color("#94d9f2")],
+	"近战": [FOLIO.STEEL, Color("#f0ae91")],
+	"探索": [FOLIO.COMPASS, Color("#9fdcc2")],
 }
+const GOLD := INK.GOLD
+const WARNING := Color("#ff957b")
 
 var _pending_equipped: Array[String] = []
 var _selected_oath_id := ""
 var _did_pause_tree := false
-var _font: Font = null
-
-var _screen: Control = null
-const PINS := preload("res://assets/generated/foregrounds/oath_brooches.webp")
-const INK := preload("res://scripts/ui/SummitUI.gd")
+var _screen: Control
+var _tiles := {}
+var _belt: Control
 var _portrait: TextureRect
-var _list_box: GridContainer = null
-var _capacity_label: Label = null
-var _status_label: Label = null
-var _detail_name: Label = null
-var _detail_category: Label = null
-var _detail_description: Label = null
-var _detail_source: Label = null
-var _confirm_button: Button = null
+var _capacity_label: Label
+var _status_label: Label
+var _detail_name: Label
+var _detail_category: Label
+var _detail_description: Label
+var _detail_source: Label
+var _confirm_button: Button
+var _toggle_button: Button
+var _mount: Texture2D
+var _lift: Tween
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 195
-	_font = SceneManager.get_ui_font()
-	if _font == null:
-		_font = ThemeDB.fallback_font
+	hide()
 	_build_ui()
-	visible = false
 	add_to_group("snow_oath_ui")
-	SnowOathManager.oath_unlocked.connect(_on_oath_unlocked)
-	SnowOathManager.capacity_changed.connect(_on_capacity_changed)
+	SnowOathManager.oath_unlocked.connect(func(_id): _sync())
+	SnowOathManager.capacity_changed.connect(func(_points): _sync())
 
 func open_menu() -> bool:
+	if visible:
+		return true
 	SnowOathManager.sync_progress_unlocks(false)
 	_pending_equipped = SnowOathManager.equipped_oaths.duplicate()
 	_selected_oath_id = _find_initial_selection()
-	_rebuild_oath_list()
-	_refresh_capacity()
-	_refresh_detail()
-	visible = true
-	if not get_tree().paused:
-		get_tree().paused = true
-		_did_pause_tree = true
-	else:
-		_did_pause_tree = false
-	_focus_selected_row()
+	_did_pause_tree = not get_tree().paused
+	get_tree().paused = true
+	show()
+	_sync()
+	_tiles[_selected_oath_id].grab_focus()
 	return true
 
 func close_menu() -> void:
 	if not visible:
 		return
-	visible = false
+	hide()
 	_pending_equipped = SnowOathManager.equipped_oaths.duplicate()
 	if _did_pause_tree:
 		get_tree().paused = false
 		_did_pause_tree = false
+	closed.emit()
 
 func is_open() -> bool:
 	return visible
@@ -79,8 +81,7 @@ func toggle_pending_oath(oath_id: String, equipped: bool) -> bool:
 	elif not equipped:
 		_pending_equipped.erase(oath_id)
 	_selected_oath_id = oath_id
-	_refresh_capacity()
-	_refresh_detail()
+	_sync()
 	return true
 
 func confirm_loadout(persist_progress: bool = true) -> bool:
@@ -93,270 +94,215 @@ func confirm_loadout(persist_progress: bool = true) -> bool:
 	close_menu()
 	return true
 
-func _unhandled_input(event: InputEvent) -> void:
-	if not visible:
-		return
-	if event.is_action_pressed("ui_cancel"):
-		close_menu()
+func _input(event: InputEvent) -> void:
+	if visible and KeybindManager.panel_back(event):
 		get_viewport().set_input_as_handled()
+		close_menu()
 
 func _build_ui() -> void:
-	_screen = Control.new()
-	_screen.name = "Screen"
-	_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(_screen)
-	var background := ColorRect.new()
-	background.name = "Background"
-	background.color = Color(0.018, 0.032, 0.052, 0.985)
-	background.mouse_filter = Control.MOUSE_FILTER_STOP
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_screen.add_child(background)
+	_screen = FOLIO.page(self, "雪誓徽记", close_menu)
+	_screen.draw.connect(_draw_rules)
+	_mount = FOLIO.icon(FOLIO.MOUNT)
+	_capacity_label = FOLIO.label(_screen, "", Rect2(423,34,172,46), 22, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	_belt = Control.new()
+	_belt.name = "Loadout"
+	_belt.position = Vector2(618,14)
+	_belt.size = Vector2(495,88)
+	_screen.add_child(_belt)
+	_belt.draw.connect(_draw_loadout)
+	_belt.gui_input.connect(_on_belt_input)
+	_confirm_button = FOLIO.button(_screen, "确认装配", Rect2(810,613,198,64), confirm_loadout)
+	_confirm_button.add_theme_color_override("font_color", GOLD)
+	var cancel := FOLIO.button(_screen, "取消", Rect2(1026,613,132,64), close_menu)
+	_status_label = FOLIO.label(_screen, "", Rect2(78,620,613,49), 20, INK.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
+	_build_collection()
+	FOLIO.image(_screen, _mount, Rect2(873,131,226,226))
+	_portrait = FOLIO.image(_screen, null, Rect2(921,179,130,130))
+	_portrait.pivot_offset = _portrait.size * 0.5
+	_detail_name = _detail("", 358, 58, 39)
+	INK.heading(_detail_name, 39)
+	_detail_category = _detail("", 417, 36, 18)
+	_detail_description = _detail("", 460, 69, 20)
+	_detail_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_detail_source = _detail("", 540, 48, 17)
+	_detail_source.add_theme_color_override("font_color", Color("#d1d9d9"))
+	_toggle_button = FOLIO.button(_screen, "", Rect2(904,536,164,53), _toggle_selected)
+	_toggle_button.add_theme_color_override("font_color", GOLD)
+	_toggle_button.focus_neighbor_bottom = _confirm_button.get_path()
+	cancel.focus_neighbor_left = _confirm_button.get_path()
+	_confirm_button.focus_neighbor_right = cancel.get_path()
 
-	var title := Label.new()
-	title.name = "Title"
-	title.text = "雪誓徽记"
-	title.position = Vector2(52, 28)
-	title.size = Vector2(360, 44)
-	title.add_theme_font_override("font", _font)
-	title.add_theme_font_size_override("font_size", 28)
-	title.add_theme_color_override("font_color", Color(0.90, 0.97, 1.0, 1.0))
-	INK.heading(title,42)
-	_screen.add_child(title)
-	_capacity_label = Label.new()
-	_capacity_label.name = "Capacity"
-	_capacity_label.position = Vector2(54, 86)
-	_capacity_label.size = Vector2(450, 32)
-	_capacity_label.add_theme_font_override("font", _font)
-	_capacity_label.add_theme_font_size_override("font_size", 17)
-	_screen.add_child(_capacity_label)
+func _draw_rules() -> void:
+	FOLIO.rule(_screen, Vector2(76,108), Vector2(1204,108))
+	FOLIO.rule(_screen, Vector2(76,604), Vector2(1204,604))
+	for y in [275,438]:
+		FOLIO.rule(_screen, Vector2(90,y), Vector2(694,y), Color("#8eb2bc65"))
+	FOLIO.rule(_screen, Vector2(748,144), Vector2(748,570), Color("#aebfc467"))
 
-	var close_button := Button.new()
-	close_button.name = "Close"
-	close_button.text = "×"
-	close_button.tooltip_text = "关闭徽记装配"
-	close_button.anchor_left = 1.0
-	close_button.anchor_right = 1.0
-	close_button.offset_left = -66.0
-	close_button.offset_top = 18.0
-	close_button.offset_right = -24.0
-	close_button.offset_bottom = 60.0
-	close_button.add_theme_font_override("font", _font)
-	close_button.add_theme_font_size_override("font_size", 24)
-	close_button.pressed.connect(close_menu)
-	_screen.add_child(close_button)
+func _detail(text: String, y: float, height: float, pixels: int) -> Label:
+	return FOLIO.label(_screen, text, Rect2(781,y,410,height), pixels, INK.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
 
-	var list_scroll := ScrollContainer.new()
-	list_scroll.name = "OathList"
-	list_scroll.anchor_right = 0.58
-	list_scroll.anchor_bottom = 1.0
-	list_scroll.offset_left = 48.0
-	list_scroll.offset_top = 143.0
-	list_scroll.offset_right = -22.0
-	list_scroll.offset_bottom = -92.0
-	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_screen.add_child(list_scroll)
-	_list_box = GridContainer.new()
-	_list_box.columns = 3
-	_list_box.add_theme_constant_override("h_separation",8)
-	_list_box.add_theme_constant_override("v_separation",8)
-	_list_box.name = "Rows"
-	_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list_box.add_theme_constant_override("separation", 6)
-	list_scroll.add_child(_list_box)
-
-	var divider := ColorRect.new()
-	divider.name = "Divider"
-	divider.color = Color(0.34, 0.62, 0.74, 0.44)
-	divider.anchor_left = 0.58
-	divider.anchor_right = 0.58
-	divider.anchor_bottom = 1.0
-	divider.offset_top = 112.0
-	divider.offset_right = 1.0
-	divider.offset_bottom = -92.0
-	_screen.add_child(divider)
-
-	var detail_box := VBoxContainer.new()
-	detail_box.name = "Detail"
-	detail_box.anchor_left = 0.58
-	detail_box.anchor_right = 1.0
-	detail_box.anchor_bottom = 1.0
-	detail_box.offset_left = 28.0
-	detail_box.offset_top = 120.0
-	detail_box.offset_right = -30.0
-	detail_box.offset_bottom = -98.0
-	detail_box.add_theme_constant_override("separation", 18)
-	_screen.add_child(detail_box)
-	_portrait = TextureRect.new()
-	_portrait.custom_minimum_size = Vector2(120,140)
-	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	detail_box.add_child(_portrait)
-	_detail_name = _make_detail_label(detail_box, "Name", 27, Color(0.92, 0.98, 1.0, 1.0))
-	_detail_category = _make_detail_label(detail_box, "Category", 16, Color(0.66, 0.88, 0.96, 1.0))
-	_detail_description = _make_detail_label(detail_box, "Description", 18, Color(0.82, 0.92, 0.96, 1.0))
-	_detail_source = _make_detail_label(detail_box, "Source", 15, Color(0.66, 0.78, 0.84, 1.0))
-
-	_status_label = Label.new()
-	_status_label.name = "Status"
-	_status_label.anchor_top = 1.0
-	_status_label.anchor_bottom = 1.0
-	_status_label.offset_left = 30.0
-	_status_label.offset_top = -76.0
-	_status_label.offset_right = 600.0
-	_status_label.offset_bottom = -30.0
-	_status_label.add_theme_font_override("font", _font)
-	_status_label.add_theme_font_size_override("font_size", 15)
-	_screen.add_child(_status_label)
-	_confirm_button = Button.new()
-	_confirm_button.name = "Confirm"
-	_confirm_button.text = "确认装配"
-	_confirm_button.anchor_left = 1.0
-	_confirm_button.anchor_top = 1.0
-	_confirm_button.anchor_right = 1.0
-	_confirm_button.anchor_bottom = 1.0
-	_confirm_button.offset_left = -330.0
-	_confirm_button.offset_top = -76.0
-	_confirm_button.offset_right = -174.0
-	_confirm_button.offset_bottom = -30.0
-	_confirm_button.add_theme_font_override("font", _font)
-	_confirm_button.add_theme_font_size_override("font_size", 16)
-	_confirm_button.pressed.connect(func(): confirm_loadout())
-	_screen.add_child(_confirm_button)
-	var cancel_button := Button.new()
-	cancel_button.name = "Cancel"
-	cancel_button.text = "取消"
-	cancel_button.anchor_left = 1.0
-	cancel_button.anchor_top = 1.0
-	cancel_button.anchor_right = 1.0
-	cancel_button.anchor_bottom = 1.0
-	cancel_button.offset_left = -160.0
-	cancel_button.offset_top = -76.0
-	cancel_button.offset_right = -30.0
-	cancel_button.offset_bottom = -30.0
-	cancel_button.add_theme_font_override("font", _font)
-	cancel_button.add_theme_font_size_override("font_size", 16)
-	cancel_button.pressed.connect(close_menu)
-	_screen.add_child(cancel_button)
-	INK.style_button(cancel_button)
-	INK.style_button(_confirm_button)
-
-func _make_detail_label(parent: VBoxContainer, node_name: String, font_size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.name = node_name
-	label.custom_minimum_size = Vector2(340, 40)
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_font_override("font", _font)
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	parent.add_child(label)
-	return label
-
-func _pin(oath_id: String) -> AtlasTexture:
-	var idx := SnowOathManager.OATH_ORDER.find(oath_id)
-	var icon := AtlasTexture.new()
-	icon.atlas = PINS
-	icon.region = Rect2((idx%3)*192,(idx/3)*192,192,192)
-	return icon
-
-func _rebuild_oath_list() -> void:
-	for child in _list_box.get_children():
-		_list_box.remove_child(child)
-		child.queue_free()
-	for oath_id in SnowOathManager.OATH_ORDER:
+func _build_collection() -> void:
+	var order := FAMILIES.keys()
+	var columns := {}
+	for i in order.size():
+		var kind: String = order[i]
+		var y := 193.0 + 163.0*i
+		columns[kind] = 0
+		FOLIO.image(_screen, FOLIO.icon(FAMILIES[kind][0]), Rect2(94,y-58,70,70))
+		FOLIO.label(_screen, kind, Rect2(75,y+12,108,38), 21, FAMILIES[kind][1], HORIZONTAL_ALIGNMENT_CENTER)
+	for id in SnowOathManager.OATH_ORDER:
+		var def := SnowOathManager.get_definition(id)
+		var kind: String = def.category
+		var row := order.find(kind)
+		var column: int = columns[kind]
+		columns[kind] += 1
 		var tile := Button.new()
-		tile.name = oath_id
-		tile.flat = true
+		tile.name = id
+		tile.position = Vector2(218 + column * 167, 121 + row * 163)
+		tile.size = Vector2(148, 141)
+		tile.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		var blank := StyleBoxEmpty.new()
-		for state in ["normal","hover","pressed","focus"]: tile.add_theme_stylebox_override(state,blank)
-		tile.custom_minimum_size = Vector2(92,110)
-		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tile.tooltip_text = SnowOathManager.get_definition(oath_id).name
-		tile.draw.connect(_draw_pin.bind(tile,oath_id,_pin(oath_id)))
-		tile.focus_entered.connect(_select_oath.bind(oath_id))
+		for style in ["normal","hover","focus","pressed"]:
+			tile.add_theme_stylebox_override(style, blank)
+		tile.draw.connect(_draw_pin.bind(tile, def, FOLIO.pin(id)))
+		tile.focus_entered.connect(_select_oath.bind(id))
 		tile.mouse_entered.connect(tile.grab_focus)
-		tile.pressed.connect(func():
-			toggle_pending_oath(oath_id,not oath_id in _pending_equipped)
-			tile.queue_redraw()
-		)
-		_list_box.add_child(tile)
+		tile.pressed.connect(_toggle_selected)
+		_tiles[id] = tile
+		_screen.add_child(tile)
+		if row == order.size() - 1:
+			tile.focus_neighbor_bottom = _confirm_button.get_path()
 
-func _draw_pin(tile: Button, id: String, icon: Texture2D) -> void:
-	var center := tile.size*0.5
-	var equipped := id in _pending_equipped
-	var unlocked := SnowOathManager.is_unlocked(id)
-	var tint := Color.WHITE if unlocked else Color("#51595c")
-	var radius := minf(48,minf(center.x,center.y)-5)
-	if tile.has_focus() or equipped:
-		tile.draw_arc(center,radius,0,TAU,64,INK.GOLD if equipped else Color("#929c9f"),2,true)
-	var side := Vector2.ONE*(radius*1.58)
-	tile.draw_texture_rect(icon,Rect2(center-side/2,side),false,tint)
-	if equipped: tile.draw_circle(center+Vector2.DOWN*radius,4,INK.GOLD,true,-1,true)
+func _draw_pin(tile: Button, def: Dictionary, icon: Texture2D) -> void:
+	var center := Vector2(74,62)
+	var equipped: bool = def.id in _pending_equipped
+	var unlocked := SnowOathManager.is_unlocked(def.id)
+	var hue: Color = FAMILIES[def.category][1]
+	var chosen := tile.has_focus()
+	if equipped:
+		tile.draw_texture_rect(_mount, Rect2(center - Vector2.ONE*59, Vector2.ONE*118), false)
+	else:
+		tile.draw_circle(center, 48, Color("#0d1c27b0"), true, -1, true)
+		tile.draw_arc(center, 48, 0, TAU, 64, Color(hue, 0.64 if unlocked else 0.22), 1.3, true)
+	var r := 35 if equipped else 39
+	tile.draw_texture_rect(icon, Rect2(center - Vector2.ONE*r, Vector2.ONE*(r*2)), false,
+		Color.WHITE if unlocked else Color("#828d9bc6"))
+	if not unlocked:
+		CHART_INK.glyph(tile, "lock", center + Vector2(34,32))
+	for i in def.cost:
+		var x: float = center.x + (i - (def.cost-1) * 0.5) * 15
+		FOLIO.lozenge(tile, Vector2(x,129), 5.2, GOLD if equipped else Color(hue, 0.92 if unlocked else 0.35))
+	if chosen:
+		for sign_x in [-1,1]:
+			var p := center + Vector2(59*sign_x,0)
+			tile.draw_colored_polygon(PackedVector2Array([p, p+Vector2(11*sign_x,-6),p+Vector2(11*sign_x,6)]), INK.IVORY)
 
-func _refresh_capacity() -> void:
+func _pitch() -> float:
+	var count := maxi(get_pending_cost(), SnowOathManager.get_capacity())
+	return minf(82.0, _belt.size.x / count)
+
+func _draw_loadout() -> void:
+	var capacity := SnowOathManager.get_capacity()
+	var used := get_pending_cost()
+	var step := _pitch()
+	var start := Vector2(step*0.5, _belt.size.y*0.5)
+	var radius := minf(29.0,step*0.38)
+	for i in maxi(capacity,used):
+		var p := start + Vector2.RIGHT*i*step
+		var hue := WARNING if i >= capacity else (GOLD if i < used else Color("#718791"))
+		if i > 0:
+			_belt.draw_line(p - Vector2.RIGHT*step, p, Color(hue,0.48), 1.5, true)
+		_belt.draw_circle(p,radius,Color("#0a1822"),true,-1,true)
+		_belt.draw_arc(p,radius,0,TAU,56,hue,1.4,true)
+		FOLIO.lozenge(_belt,p,4.0,hue)
+	var slot := 0
+	for id in _pending_equipped:
+		var cost: int = SnowOathManager.get_definition(id).cost
+		var center := start + Vector2.RIGHT * step * (slot + (cost - 1) * 0.5)
+		if cost > 1:
+			# One wide brooch spans two eyes. Its end stones remain visible.
+			var half := Vector2.RIGHT * (step * 0.5 - radius*0.4)
+			_belt.draw_line(center-half, center+half, Color("#192c36"),radius*1.67,true)
+			for side in [-1,1]:
+				var dy: Vector2 = Vector2.DOWN * side * radius * 0.84
+				_belt.draw_line(center-half+dy,center+half+dy,GOLD,1.2,true)
+		var size := Vector2.ONE * radius * 1.68
+		_belt.draw_texture_rect(FOLIO.pin(id), Rect2(center-size*0.5,size), false)
+		slot += cost
+
+func _on_belt_input(event: InputEvent) -> void:
+	if not event is InputEventMouse:
+		return
+	var slot := floori(event.position.x / _pitch())
+	for id in _pending_equipped:
+		slot -= int(SnowOathManager.get_definition(id).cost)
+		if slot >= 0:
+			continue
+		_belt.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_tiles[id].grab_focus()
+			toggle_pending_oath(id,false)
+			_belt.accept_event()
+		return
+	_belt.mouse_default_cursor_shape = Control.CURSOR_ARROW
+
+func _sync() -> void:
+	if not visible:
+		return
 	var used := get_pending_cost()
 	var capacity := SnowOathManager.get_capacity()
-	var remaining := capacity - used
 	_capacity_label.text = "誓位   %d / %d" % [used, capacity]
-	if remaining < 0:
-		_capacity_label.add_theme_color_override("font_color", Color(1.0, 0.42, 0.34, 1.0))
-		_status_label.text = "超出 %d 誓位" % -remaining
-		_status_label.add_theme_color_override("font_color", Color(1.0, 0.48, 0.38, 1.0))
-		_confirm_button.disabled = true
-	else:
-		_capacity_label.add_theme_color_override("font_color", Color(0.72, 0.94, 1.0, 1.0))
-		_status_label.text = "尚未装配" if _pending_equipped != SnowOathManager.equipped_oaths else ""
-		_status_label.add_theme_color_override("font_color", Color(0.66, 0.86, 0.94, 1.0))
-		_confirm_button.disabled = false
+	_capacity_label.add_theme_color_override("font_color", WARNING if used > capacity else GOLD)
+	_confirm_button.disabled = used > capacity
+	_status_label.text = "誓位不足，还差 %d 格" % (used - capacity) if used > capacity else ""
+	_status_label.add_theme_color_override("font_color", WARNING)
+	_belt.queue_redraw()
+	for id in _tiles:
+		var tile: Button = _tiles[id]
+		tile.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if SnowOathManager.is_unlocked(id) else Control.CURSOR_ARROW
+		tile.queue_redraw()
+	_refresh_detail()
+
+func _select_oath(id: String) -> void:
+	if id == _selected_oath_id:
+		return
+	_selected_oath_id = id
+	_refresh_detail()
+	if _lift:
+		_lift.kill()
+	_lift = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_lift.tween_property(_portrait, "scale", Vector2.ONE, 0.14).from(Vector2.ONE * 0.87)
+
+func _toggle_selected() -> void:
+	toggle_pending_oath(_selected_oath_id, _selected_oath_id not in _pending_equipped)
 
 func _refresh_detail() -> void:
-	var definition := SnowOathManager.get_definition(_selected_oath_id)
-	if definition.is_empty():
-		_detail_name.text = ""
-		_detail_category.text = ""
-		_detail_description.text = ""
-		_detail_source.text = ""
-		return
+	var def := SnowOathManager.get_definition(_selected_oath_id)
 	var unlocked := SnowOathManager.is_unlocked(_selected_oath_id)
-	_portrait.texture = _pin(_selected_oath_id)
-	_portrait.modulate = Color.WHITE if unlocked else Color("#737d80")
-	_detail_name.text = String(definition["name"])
-	_detail_category.text = "%s · %d点 · %s" % [
-		String(definition["category"]),
-		int(definition["cost"]),
-		"已获得" if unlocked else "未获得",
-	]
-	_detail_category.add_theme_color_override(
-		"font_color",
-		CATEGORY_COLORS.get(String(definition["category"]), Color.WHITE)
-	)
-	_detail_description.text = String(definition["description"])
-	_detail_source.text = "" if unlocked else String(definition["source"])
+	var pinned := _selected_oath_id in _pending_equipped
+	var status := "已装配" if pinned else "可装配"
+	if not unlocked:
+		status = "未获得"
+	elif SnowOathManager.is_equipped(_selected_oath_id) != pinned:
+		status = "待装配" if pinned else "待取下"
+	_portrait.texture = FOLIO.pin(_selected_oath_id)
+	_portrait.modulate = Color.WHITE if unlocked else Color("#a5afbb")
+	_detail_name.text = def.name
+	_detail_category.text = "%s   ·   %d 格   ·   %s" % [def.category, def.cost, status]
+	_detail_category.add_theme_color_override("font_color", FAMILIES[def.category][1])
+	_detail_description.text = String(def.description).replace("；", "\n")
+	_detail_source.text = "" if unlocked else def.source
+	_toggle_button.visible = unlocked
+	_toggle_button.text = "取下" if pinned else "装上"
+	var tile: Button = _tiles[_selected_oath_id]
+	_toggle_button.focus_neighbor_left = tile.get_path()
+	_confirm_button.focus_neighbor_top = _toggle_button.get_path() if unlocked else tile.get_path()
 
 func _find_initial_selection() -> String:
 	if not _pending_equipped.is_empty():
 		return _pending_equipped[0]
-	for oath_id in SnowOathManager.OATH_ORDER:
-		if SnowOathManager.is_unlocked(oath_id):
-			return oath_id
+	for id in SnowOathManager.OATH_ORDER:
+		if SnowOathManager.is_unlocked(id):
+			return id
 	return SnowOathManager.OATH_ORDER[0]
-
-func _focus_selected_row() -> void:
-	var tile := _list_box.get_node_or_null(_selected_oath_id) as Button
-	if tile != null: tile.grab_focus()
-
-func _select_oath(oath_id: String) -> void:
-	_selected_oath_id = oath_id
-	_refresh_detail()
-
-func _on_oath_toggled(enabled: bool, oath_id: String) -> void:
-	toggle_pending_oath(oath_id, enabled)
-
-func _on_oath_unlocked(_oath_id: String) -> void:
-	if visible:
-		_rebuild_oath_list()
-		_refresh_capacity()
-
-func _on_capacity_changed(_capacity: int) -> void:
-	if visible:
-		_refresh_capacity()

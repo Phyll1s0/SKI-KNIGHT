@@ -5,6 +5,21 @@ extends RefCounted
 var _pitch := 0.0
 var _action := 0.0
 var _contact := Vector2.ZERO
+var stride := 0.0
+
+# Integrate travel along the snow, not time in a particular AI state. A
+# change of pace preserves the planted foot; a wall cannot drive a walk loop.
+func walk(body: CharacterBody2D, walking: bool, cycle_length: float, dt: float) -> void:
+	if not walking:
+		stride = 0.0
+		return
+	if not body.is_on_floor():
+		return
+	var travel := absf(body.get_position_delta().dot(body.get_floor_normal().orthogonal()))
+	if travel < 0.05:
+		stride = move_toward(stride, roundf(stride), dt * 4.0)
+	else:
+		stride = fposmod(stride + travel / cycle_length, 1.0)
 
 func sample_ground(body: PhysicsBody2D, col: CollisionShape2D) -> void:
 	var rect := col.shape.get_rect()

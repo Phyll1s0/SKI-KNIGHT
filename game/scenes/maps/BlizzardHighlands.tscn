@@ -22,6 +22,7 @@
 [ext_resource type="PackedScene" path="res://scenes/systems/RoomShortcut.tscn" id="21"]
 [ext_resource type="PackedScene" path="res://scenes/maps/SurveyLake.tscn" id="lake"]
 [ext_resource type="Script" path="res://scripts/systems/RidgeContour.gd" id="ridge"]
+[ext_resource type="Texture2D" path="res://assets/generated/foregrounds/buried_watchtower.webp" id="belfry"]
 
 ; ===================================================================
 ; 暴风雪高地 3800px x 1100px
@@ -75,8 +76,7 @@ size = Vector2(68, 20)
 [sub_resource type="RectangleShape2D" id="Sh_hidden_floor"]
 size = Vector2(240, 20)
 
-[sub_resource type="RectangleShape2D" id="Sh_upper_corr"]
-size = Vector2(320, 20)
+
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_gr"]
 points = PackedVector2Array(0, 0, 240, 0, 240, -96, 180, -85, 75, -44)
@@ -85,10 +85,10 @@ points = PackedVector2Array(0, 0, 240, 0, 240, -96, 180, -85, 75, -44)
 points = PackedVector2Array(0, 0, 320, 0, 242, -49, 164, -94, 0, -96)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_mr"]
-points = PackedVector2Array(0, 0, 360, 0, 360, -280, 316, -280, 260, -251)
+points = PackedVector2Array(0, 0, 360, 0, 360, -280, 315, -280, 292, -272, 264, -252.5, 224, -216, 34, -32.82)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_ml"]
-points = PackedVector2Array(0, 0, 340, 0, 134, -201, 36, -280, 0, -280)
+points = PackedVector2Array(0, 0, 340, 0, 149, -194, 109, -234, 76, -263, 50, -276, 26, -280, 0, -280)
 
 ; The trench entry is a concave snow profile, shared by rendering and physics.
 
@@ -99,7 +99,7 @@ points = PackedVector2Array(0, 0, 300, 0, 300, -180, 250, -163, 170, -120)
 points = PackedVector2Array(0, 0, 240, 0, 0, -320)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_xr"]
-points = PackedVector2Array(0, 0, 380, 0, 380, -210, 300, -186, 90, -63)
+points = PackedVector2Array(0, 0, 380, 0, 380, -210, 330, -210, 296, -202, 90, -63)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_xl"]
 points = PackedVector2Array(0, 0, 360, 0, 266, -56, 78, -166, 0, -190)
@@ -139,9 +139,13 @@ point_name = "FromIceCave"
 [node name="Player" parent="." instance=ExtResource("1")]
 position = Vector2(100, 820)
 
-[node name="BuriedWatchtower" type="Node2D" parent="."]
-position = Vector2(920, 820)
-z_index = -2
+[node name="BuriedWatchtower" type="Sprite2D" parent="."]
+position = Vector2(819, 605)
+texture = ExtResource("belfry")
+texture_filter = 2
+scale = Vector2(0.42, 0.438)
+self_modulate = Color(0.79, 0.87, 0.98, 1)
+z_index = -5
 
 [node name="StorySteleWindGate" parent="." instance=ExtResource("16")]
 position = Vector2(960, 842)
@@ -155,7 +159,7 @@ position = Vector2(1745, 860)
 entry_id = "lockkeeper_second_wind_rule"
 entry_title = "第二守锁者风门守则"
 log_source = "横风长廊"
-note_text = "风门锁的守卫还站着。\n如果他举盾，不要只砍他的盾。绕到风背后，山会替你给出一条短路。"
+note_text = "风门锁的守卫还站着。\n如果她举盾，不要只砍他的盾。绕到风背后，山会替你给出一条短路。"
 signature_text = "—— 北岭守夜人"
 
 [node name="WallLeft" type="StaticBody2D" parent="."]
@@ -296,16 +300,14 @@ thickness = 52.0
 profile = PackedVector2Array(0,0, 87,-13, 187,-15, 253,-9, 330,10, 383,13, 471,-9, 530,-15, 594,-15, 670,-28, 745,-56)
 valley_floor = PackedVector2Array(0,318, 180,429, 380,397, 536,266, 745,256)
 
-[node name="MidPlatI" type="StaticBody2D" parent="."]
-position = Vector2(3140, 600)
-[node name="Col" type="CollisionShape2D" parent="MidPlatI"]
-shape = SubResource("Sh_plat_sm")
-
-[node name="MidPlatJ" type="StaticBody2D" parent="."]
-position = Vector2(3500, 620)
-[node name="Col" type="CollisionShape2D" parent="MidPlatJ"]
-shape = SubResource("Sh_plat_md")
-one_way_collision = true
+[node name="WindShoulder" type="StaticBody2D" parent="."]
+position = Vector2(3164, 545)
+z_index = -3
+script = ExtResource("ridge")
+stone = 3
+thickness = 48.0
+profile = PackedVector2Array(0,0, 52,-11, 108,-12, 161,-23, 254,-61, 324,-75, 402,-74, 483,-54, 538,-31)
+valley_floor = PackedVector2Array(0,321, 156,269, 285,213, 476,110, 538,149)
 
 ; ─ 高层裸露山脊 (y=320~480, 极风区) ────────────────────────────
 [node name="HighRidgeA" type="StaticBody2D" parent="."]
@@ -329,19 +331,9 @@ z_index = -3
 script = ExtResource("ridge")
 stone = 3
 thickness = 63.0
-rock_frame = Rect2(1400,285,1440,328)
-profile = PackedVector2Array(0,0, 65,8, 146,36, 220,51, 302,58, 392,45, 478,10, 574,-24, 645,-40, 730,-49, 800,-48, 858,-44)
-valley_floor = PackedVector2Array(0,235, 174,263, 398,235, 580,272, 778,235, 858,235)
-
-[node name="HighRidgeH" type="StaticBody2D" parent="."]
-position = Vector2(3000, 300)
-[node name="Col" type="CollisionShape2D" parent="HighRidgeH"]
-shape = SubResource("Sh_upper_corr")
-
-[node name="HighExitPlatform" type="StaticBody2D" parent="."]
-position = Vector2(3560, 240)
-[node name="Col" type="CollisionShape2D" parent="HighExitPlatform"]
-shape = SubResource("Sh_plat_lg")
+rock_frame = Rect2(1982,212,1990,410)
+profile = PackedVector2Array(0,0, 65,8, 146,36, 220,51, 302,58, 392,45, 478,10, 574,-24, 645,-40, 730,-49, 800,-48, 887,-42, 946,-44, 1068,-44, 1115,-51, 1165,-70, 1230,-100, 1270,-113, 1320,-114, 1400,-108, 1492,-103, 1580,-103, 1655,-112, 1745,-114, 1930,-114, 1990,-111)
+valley_floor = PackedVector2Array(0,235, 174,263, 398,235, 580,272, 778,235, 953,184, 1070,161, 1200,215, 1380,206, 1550,134, 1730,215, 1990,276)
 
 ; 隐藏房间（高层走廊后方，包含冰刃技能宝箱）
 [node name="HiddenRoomFloor" type="StaticBody2D" parent="."]
@@ -376,9 +368,10 @@ lift_speed = -540.0
 horizontal_force = -40.0
 
 [node name="StormCorridorUpdraft" parent="." instance=ExtResource("17")]
-position = Vector2(3040, 690)
-lift_speed = -560.0
-horizontal_force = 85.0
+position = Vector2(3040, 618)
+column_size = Vector2(172, 476)
+jump_entry = true
+lift_speed = -625.0
 
 ; ─ 存档点 ────────────────────────────────────────────────────────
 [node name="SavePoint1" parent="." instance=ExtResource("8")]
@@ -403,7 +396,7 @@ shop_name = "暴风雪高地·工坊"
 shop_role = 1
 
 [node name="WorkshopMerchantBossApproach" parent="." instance=ExtResource("13")]
-position = Vector2(3230, 220)
+position = Vector2(3510, 231)
 shop_name = "风门前庭·装备工坊"
 shop_role = 1
 
@@ -420,7 +413,7 @@ destination = Vector2(2880, 840)
 locked_other_side_text = "隧道深处被封住了，需要从守卫前庭那一侧打开。"
 
 [node name="FrontcourtShortcutSeal" parent="." instance=ExtResource("21")]
-position = Vector2(2960, 840)
+position = Vector2(2870, 840)
 shortcut_flag = "watchtower_frontcourt_shortcut"
 display_name = "哨塔维修隧道"
 destination = Vector2(760, 620)
@@ -432,7 +425,7 @@ unlock_description = "冰刃切开了前庭封门。哨塔与守卫前庭之间�
 position = Vector2(3000, 260)
 
 [node name="SupplyPointBossApproach" parent="." instance=ExtResource("20")]
-position = Vector2(3100, 220)
+position = Vector2(3624, 650)
 display_name = "风门前补给点"
 cooldown_seconds = 26.0
 
@@ -466,14 +459,16 @@ fire_interval = 2.8
 ; Leave a clean run-up for the east bank.
 
 [node name="Turret4" parent="." instance=ExtResource("5")]
-position = Vector2(3140, 569)
+position = Vector2(3240, 512)
+detect_range = 230.0
 
 [node name="Snowman8" parent="." instance=ExtResource("4")]
-position = Vector2(3200, 834)
+position = Vector2(3328, 777)
 patrol_range = 58.0
 
 [node name="Turret5" parent="." instance=ExtResource("5")]
-position = Vector2(3500, 574)
+position = Vector2(3512, 449)
+detect_range = 216.0
 
 [node name="SnowmanHigh1" parent="." instance=ExtResource("4")]
 position = Vector2(2380, 544)
