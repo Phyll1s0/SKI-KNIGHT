@@ -32,9 +32,11 @@ const STATIONS := {
 	"rescue_sail_hall":Vector2(713,307), "rescue_sail_loft":Vector2(781,215),
 	"rescue_sail_back":Vector2(647,207), "rescue_sail_back_ledge":Vector2(586,138),
 	"gauge_basin":Vector2(845,412), "gauge_station":Vector2(1096,294), "gauge_traverse":Vector2(951,64),
+	"rescue_vane_pass":Vector2(1101,95), "rescue_vane_works":Vector2(1117,198),
 	"rescue_vane_0":Vector2(954,325), "rescue_vane_1":Vector2(911,232), "rescue_vane_2":Vector2(983,158),
 
 	"blue_lantern_entrance":Vector2(63,182), "black_square_maze":Vector2(337,144),
+	"rescue_prism_pass":Vector2(49,56), "rescue_prism_works":Vector2(60,289),
 	"rescue_prism_2":Vector2(186,69), "rescue_prism_1":Vector2(180,250), "rescue_prism_0":Vector2(237,350),
 	"spillway_turn":Vector2(87,401), "inspection_walk":Vector2(362,282), "buried_river":Vector2(381,425),
 	"broken_bridge_well":Vector2(520,216), "chain_memory_room":Vector2(452,72),
@@ -46,6 +48,7 @@ const STATIONS := {
 
 	"rescue_crown_run":Vector2(180,490),
 	"pilgrimage_ridge":Vector2(55,418), "rescue_lune_0":Vector2(91,291),
+	"rescue_lune_pass":Vector2(144,48), "rescue_lune_works":Vector2(41,115),
 	"rescue_lune_1":Vector2(151,188), "rescue_lune_2":Vector2(263,121),
 	"crown_steps":Vector2(304,340), "rescue_crown_hall":Vector2(435,227),
 	"rescue_crown_back":Vector2(402,113), "rescue_crown_back_ledge":Vector2(506,47),
@@ -56,6 +59,7 @@ const STATIONS := {
 
 # Bends keep longer bypasses clear of intermediate rooms. Ordered west to east.
 const BENDS := {
+	"rescue_prism_pass:rescue_prism_works":[Vector2(5,111),Vector2(5,240)],
 	"buried_watchtower:guard_antechamber":[Vector2(164,409),Vector2(327,409)],
 	"lake_inlet:gauge_traverse":[Vector2(507,225),Vector2(529,63),Vector2(755,45)],
 	"cirque_mouth:cirque_pass":[Vector2(610,452),Vector2(928,452),Vector2(1098,404)],

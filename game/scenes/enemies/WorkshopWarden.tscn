@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/enemies/SnowmanSoldier.tscn" id="1"]
+[ext_resource type="Script" path="res://scripts/enemies/WorkshopWarden.gd" id="2"]
+
+[node name="WorkshopWarden" instance=ExtResource("1")]
+script = ExtResource("2")
+max_hp = 172
+attack_damage = 16
+patrol_range = 180.0
+detect_range = 470.0
+chase_speed = 157.0
+attack_range = 70.0
+slash_windup = 0.33
+slash_active = 0.16
+slash_recovery = 0.52
+exp_reward = 60

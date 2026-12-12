@@ -479,7 +479,7 @@ func _handle_movement(delta: float) -> void:
 	else:
 		if input_dir != 0:
 			var air_target_speed := maxf(walk_speed, minf(absf(velocity.x), max_ski_speed))
-			var air_steering := air_ctrl
+			var air_steering := air_ctrl * EquipmentManager.steering_multiplier()
 			if velocity.x * input_dir < -20.0:
 				air_steering += oath_turn_assist * 0.48
 			velocity.x = move_toward(
@@ -841,9 +841,21 @@ func _update_sprite(delta: float) -> void:
 	elif _is_attacking or _attack_visual_timer > 0.0:
 		_play_anim("attack", delta)
 	elif not is_on_floor():
-		_play_anim("jump" if velocity.y < 70 else "fall", delta)
+		if velocity.y >= 70:
+			_play_anim("fall",delta)
+		else:
+			var lift := _current_anim_name
+			if not lift.begins_with("jump"):
+				if lift == "idle": lift = "jump_idle"
+				elif lift == "ski": lift = "jump_fast"
+				elif lift == "fall": lift = "jump_again"
+				else: lift = "jump"
+			_play_anim(lift,delta)
 	elif _landing_squash_timer > 0.0:
-		_play_anim("land", delta)
+		var landing := _current_anim_name
+		if not landing.begins_with("land"):
+			landing = "land_fast" if absf(velocity.x)>210 else "land"
+		_play_anim(landing,delta)
 	elif _fieldwork_remaining > 0.0 and absf(velocity.x)<48:
 		_play_anim("gather", delta)
 	elif is_turning_against_momentum:
@@ -865,6 +877,8 @@ func _update_sprite(delta: float) -> void:
 	_update_sprite_motion_pose()
 
 const _ANIM_SEQUENCES := {
+	"jump_idle":[50,4,42,6], "jump_fast":[49,4,42,6], "jump_again":[7,43,6,42,4,42,6],
+	"land_fast":[7,51,5,52,3,53,20],
 	"idle":[0], "glide":[1,31,2,32,20,33,23,34], "ski":[20,35,21,36,22,37,3,38,22,39,23,40],
 	"run":[1,25,16,26,17,27,18,28,19,29,2,30],
 	"brake":[2,41,5], "jump":[48,4,42,6], "fall":[6,43,7], "land":[7,51,5,52,3,45,2], "gather":[0,24,1,54,5,55,7,51,5,54,1,24,0],
@@ -872,6 +886,7 @@ const _ANIM_SEQUENCES := {
 }
 const _SWING_KEYS := [0.0,0.015,0.032,0.048,_SWORD_START,0.08,0.096,0.112,0.129,0.145,0.161,_SWORD_END,_SWORD_END+0.019,0.25]
 const _ANIM_FRAME_SECONDS := {
+	"jump_idle":0.038,"jump_fast":0.038,"jump_again":0.026,"land_fast":0.021,
 	"idle":0.36,"glide":0.08,"ski":0.0525,"run":0.0475,"brake":0.04,"jump":0.038,
 	"fall":0.07,"land":0.021,"gather":0.027,"hurt":0.18,"dead":0.18,
 }

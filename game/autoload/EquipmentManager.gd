@@ -39,6 +39,19 @@ const REFITS := {
 }
 const MAX_REFIT := 2
 
+# Permanent fittings follow their host gear. No mutable stat to stack on reload.
+const FITTINGS := {
+	Slot.SNOWBOARD: {"flag":"workshop_vane", "label":"帆骨尾翼", "effect":"空中转向 +20%"},
+	Slot.HELMET: {"flag":"workshop_prism", "label":"水轮悬衬", "effect":"剩余击退 −20%"},
+	Slot.GOGGLES: {"flag":"workshop_lune", "label":"校星镜片", "effect":"攻击加成 +10%"},
+}
+
+func fitted(slot: Slot) -> bool:
+	return FITTINGS.has(slot) and refit_equipped(slot) and GameManager.has_story_flag(FITTINGS[slot].flag)
+
+func steering_multiplier() -> float:
+	return 1.2 if fitted(Slot.SNOWBOARD) else 1.0
+
 func gear_icon(slot: Slot) -> AtlasTexture:
 	var icon := AtlasTexture.new()
 	icon.atlas = load("res://assets/sprites/equipment/alpine_kit.png")
@@ -167,7 +180,8 @@ func collision_damage_reduction() -> float:
 
 # 头盔：减少受击时的横向击退速度
 func knockback_received_multiplier() -> float:
-	return 0.5 - refit_bonus(Slot.HELMET) * 0.01 if has_equipment(Slot.HELMET) else 1.0
+	var base := 0.5 - refit_bonus(Slot.HELMET) * 0.01 if has_equipment(Slot.HELMET) else 1.0
+	return base * (0.8 if fitted(Slot.HELMET) else 1.0)
 
 # 头盔：减少坠落伤害
 func fall_damage_reduction() -> float:
@@ -185,9 +199,10 @@ func attack_range_bonus() -> float:
 
 # 雪镜：攻击伤害百分比加成
 func attack_damage_bonus() -> float:
+	var extra := 0.10 if fitted(Slot.GOGGLES) else 0.0
 	match equipment_level[Slot.GOGGLES]:
-		1: return 0.10
-		2: return 0.30
+		1: return 0.10 + extra
+		2: return 0.30 + extra
 		_: return 0.0
 
 # 雪镜二级：提供照明（布尔值）

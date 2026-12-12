@@ -120,6 +120,8 @@ func _get_current_objective() -> String:
 			"rescue_crown_run":
 				return "归途罗盘的针尖指向山脚。" if GameManager.has_story_flag(GameManager.HOME_COMPASS) else "越过双旗，便是归途罗盘最后停下的地方。"
 		var room := scene.get_node_or_null("MapRooms/Room_" + GameManager.current_room_id)
+		if room and room.challenge_flag.begins_with("workshop_"):
+			return "旧工坊的回程闸已经升起。" if GameManager.has_story_flag(room.challenge_flag) else room.challenge_name
 		if room != null:
 			if GameManager.has_story_flag(room.challenge_flag):
 				return "回路已通，可由两端返回主路" if GameManager.current_room_id.ends_with("_hall") else "记录已收好；落回雪道，从铜铃处返回"

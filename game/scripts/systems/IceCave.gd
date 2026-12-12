@@ -379,7 +379,7 @@ func _update_cave_darkness_overlay() -> void:
 	)
 	_darkness_material.set_shader_parameter("time", _darkness_time)
 	# Once through the threshold, both sides of the hammer sweep must be visible.
-	var in_court := GameManager.current_room_id == "chain_crucible"
+	var in_court := GameManager.current_room_id in ["chain_crucible","rescue_prism_works"]
 	if in_court: center_uv = Vector2(0.5,0.5)
 	_darkness_material.set_shader_parameter("center_uv", center_uv)
 	_darkness_material.set_shader_parameter("viewport_size", viewport_size)
@@ -393,6 +393,8 @@ func _update_cave_darkness_overlay() -> void:
 	_darkness_material.set_shader_parameter("half_size", half_size)
 	_darkness_material.set_shader_parameter("feather", profile["feather"])
 	var darkness_alpha: float = profile["alpha"]
+	if GameManager.current_room_id == "rescue_prism_pass":
+		darkness_alpha *= 0.52
 	_darkness_material.set_shader_parameter(
 		"darkness_color",
 		Color(_DARKNESS_OUTER_COLOR.r, _DARKNESS_OUTER_COLOR.g, _DARKNESS_OUTER_COLOR.b, darkness_alpha)

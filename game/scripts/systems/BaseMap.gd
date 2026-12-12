@@ -155,6 +155,7 @@ func setup_map_rooms(definitions: Array[Dictionary], root_name: String = "MapRoo
 			well.name = "MountainWell"
 			add_child(well)
 			well.build(self,definitions,wells.ROUTES[chapter])
+			preload("res://scripts/systems/SummitWorkshop.gd").install(self,definitions,well)
 		preload("res://scripts/systems/TraverseLinks.gd").append_exits(self,definitions)
 	var room_root := Node2D.new()
 	room_root.name = root_name

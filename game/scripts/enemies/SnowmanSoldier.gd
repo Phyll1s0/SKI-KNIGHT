@@ -44,6 +44,7 @@ var _chase_elapsed := 0.0
 var _slide_cooldown := 0.8
 var _slide_dir := 1.0
 var _entry_frame := 0
+var _slide_entry_speed := 0.0
 const HIT_START := 0.42
 
 # State machine
@@ -201,6 +202,14 @@ func _update_weight_transfer(delta: float) -> void:
 		load = 0.055*sin(PI*step)*minf(absf(velocity.x)/75.0,1.0)
 	elif state in [State.ATTACK_WINDUP,State.ATTACK_ACTIVE,State.ATTACK_RECOVERY]:
 		load = 0.09*sin(PI*t)
+	elif state == State.SLIDE_WINDUP:
+		load = 0.12*smoothstep(0,1,1-_attack_action_timer/slide_windup)
+	elif state == State.SLIDE_MOVE:
+		var push := 1-_attack_action_timer/slide_duration
+		load = 0.12*(1-smoothstep(0,0.6,push))
+		tilt = _slide_dir*0.16*sin(push*PI)
+	elif state == State.SLIDE_RECOVERY:
+		load = 0.08*sin(PI*clampf(_attack_action_timer/slide_recovery,0,1))
 	elif state == State.HURT:
 		tilt = -_facing_dir*0.14
 	_stance.sample_ground(self, $CollisionShape2D)
@@ -330,7 +339,7 @@ func _start_slide_step() -> void:
 	state = State.SLIDE_WINDUP
 	_attack_action_timer = slide_windup
 	_slide_dir = _facing_dir
-	velocity.x = 0.0
+	_slide_entry_speed = velocity.x
 	attack_area.monitoring = false
 	if _telegraph != null:
 		_telegraph.rotation = _trail_angle()
@@ -339,7 +348,7 @@ func _start_slide_step() -> void:
 func _do_slide_windup(delta: float) -> void:
 	_gather_step(slide_windup-_attack_action_timer,slide_windup)
 	_attack_action_timer -= delta
-	velocity.x = 0.0
+	velocity.x = _slide_entry_speed * smoothstep(0.35,1.0,_attack_action_timer/slide_windup)
 	if _attack_action_timer <= 0.0:
 		if _telegraph != null:
 			_telegraph.hide_warning()
@@ -350,7 +359,10 @@ func _do_slide_windup(delta: float) -> void:
 func _do_slide_move(delta: float) -> void:
 	_ANIMATION_TIMELINE.apply(sprite, [14,15,16,17,18,19,3], slide_duration - _attack_action_timer, slide_duration)
 	_attack_action_timer -= delta
-	velocity.x = _slide_dir * slide_speed
+	# Differentiate a smoothstep displacement so the push keeps its old reach.
+	var a := clampf(1-(_attack_action_timer+delta)/slide_duration,0,1)
+	var b := clampf(1-_attack_action_timer/slide_duration,0,1)
+	velocity.x = _slide_dir * slide_speed * (smoothstep(0,1,b)-smoothstep(0,1,a)) * slide_duration / maxf(delta,0.0001)
 	attack_area.monitoring = false
 	if _attack_action_timer <= 0.0 or is_on_wall():
 		state = State.SLIDE_RECOVERY

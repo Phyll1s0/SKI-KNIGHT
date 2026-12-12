@@ -120,10 +120,13 @@ func _select(slot: EquipmentManager.Slot) -> void:
 			perk = "疾滑雪板" if EquipmentManager.has_equipment(slot) else "初行雪板"
 		EquipmentManager.Slot.SUIT:
 			perk = "抵御严寒"
+	if EquipmentManager.fitted(slot):
+		var fit: Dictionary = EquipmentManager.FITTINGS[slot]
+		perk = fit.label + " " + fit.effect
 	if equipped:
 		stat.text = "%s    ·    %s  %d%s" % [perk, recipe.stat, current, unit]
 		if workshop and not full:
-			stat.text += "  →  %d%s" % [current + recipe.step, unit]
+			stat.text += "  →  %d%s" % [current + (8 if slot == EquipmentManager.Slot.HELMET and EquipmentManager.fitted(slot) else recipe.step), unit]
 	else:
 		stat.text = "待找回" if EquipmentManager.has_unlocked(slot) else "尚未获得"
 	stock.text = "%s  ×%d" % [recipe.part, count]
