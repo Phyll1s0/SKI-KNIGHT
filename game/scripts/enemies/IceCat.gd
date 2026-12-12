@@ -236,20 +236,24 @@ func _do_chase(delta: float) -> void:
 		_change_state(State.PATROL)
 		return
 	var dir: float = sign(_player.global_position.x - global_position.x)
-	var x_dist: float = absf(_player.global_position.x - global_position.x)
-	var y_dist: float = absf(_player.global_position.y - global_position.y)
-	if x_dist <= melee_range and y_dist <= 44.0 and _melee_timer <= 0.0:
+	var offset := (_player.global_position-global_position).rotated(-_grade())
+	var x_dist := absf(offset.x)
+	var y_dist := absf(offset.y)
+	if x_dist <= melee_range and y_dist <= 36.0 and _melee_timer <= 0.0 and _clear_lane(_player):
 		_locked_attack_dir = dir
 		_set_facing(dir)
 		if _telegraph != null:
-			_telegraph.show_forward(dir, melee_range + 18.0, "", -12.0)
+			_telegraph.rotation = _grade()
+			_telegraph.show_forward(dir, melee_range + 10.0, "", -12.0)
 		_change_state(State.MELEE_WINDUP)
 		return
-	if dist >= pounce_range_min and dist <= pounce_range_max and _pounce_timer <= 0.0:
+	if is_on_floor() and x_dist >= pounce_range_min and dist <= pounce_range_max \
+			and y_dist <= 72.0 and _pounce_timer <= 0.0 and _clear_lane(_player):
 		_locked_attack_dir = dir
 		_set_facing(dir)
 		if _telegraph != null:
-			_telegraph.show_forward(dir, pounce_range_max, "", -18.0)
+			_telegraph.rotation = 0.0
+			_telegraph.show_leap(Vector2(dir*pounce_speed,pounce_height),gravity,pounce_active)
 		_change_state(State.POUNCE_WINDUP)
 		return
 	if _melee_timer > 0.0 and x_dist < 72.0:
@@ -376,7 +380,8 @@ func _on_detect_area_body_entered(body: Node) -> void:
 func _on_detect_area_body_exited(body: Node) -> void:
 	if body == _player:
 		_player = null
-		_change_state(State.PATROL)
+		if state == State.CHASE:
+			_change_state(State.PATROL)
 
 func _on_attack_area_body_entered(body: Node) -> void:
 	if state == State.MELEE and not _attack_hit_done and body.has_method("take_damage") \
@@ -393,7 +398,15 @@ func _on_pounce_area_body_entered(body: Node) -> void:
 func _is_body_in_front(body: Node, max_x: float, max_y: float) -> bool:
 	if not (body is Node2D):
 		return false
-	var offset := (body as Node2D).global_position - global_position
+	var offset := ((body as Node2D).global_position - global_position).rotated(-_grade())
 	if absf(offset.x) > max_x or absf(offset.y) > max_y:
 		return false
-	return absf(offset.x) <= 6.0 or sign(offset.x) == _facing_dir
+	return (absf(offset.x) <= 6.0 or sign(offset.x) == _facing_dir) and _clear_lane(body)
+
+func _grade() -> float:
+	return Vector2.UP.angle_to(get_floor_normal()) if is_on_floor() else 0.0
+
+func _clear_lane(target: Node2D) -> bool:
+	var ray := PhysicsRayQueryParameters2D.create(global_position,target.global_position,1,[get_rid()])
+	var hit := get_world_2d().direct_space_state.intersect_ray(ray)
+	return hit.is_empty() or hit.collider == target

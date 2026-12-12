@@ -90,7 +90,7 @@ static func install(map: Node2D) -> void:
 	snow.shader = preload("res://scripts/effects/SnowLip.gdshader")
 	snow.set_shader_parameter("firn",preload("res://assets/generated/terrain/firn_section.webp"))
 	snow.set_shader_parameter("blend", [0.2,0.93,0.76,0.48,0.89][zone])
-	snow.set_shader_parameter("anchored_strata", zone >= 2)
+	snow.set_shader_parameter("anchored_strata", true)
 	snow.set_shader_parameter("rock_tint",[Color.WHITE,Color("#d7f5ff"),Color("#d3dbea"),Color("#ffe2d1"),Color("#8bc2db")][zone])
 	rock.material = snow
 	var verts := PackedVector2Array()

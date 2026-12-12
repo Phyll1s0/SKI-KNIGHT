@@ -80,6 +80,21 @@ func show_forward(direction: float, length: float, text: String = "", vertical_o
 	_set_label(text, (start + end) * 0.5 + Vector2(-60.0, -30.0))
 
 # A wind-scoured crescent marks committed ground, leaving the raised paw visible.
+func show_leap(launch: Vector2, gravity: float, active: float) -> void:
+	# Only the first part of the leap can hit. The landing belongs to recovery.
+	_begin_warning()
+	position = Vector2.ZERO
+	visible = true
+	_head.hide()
+	_rune.hide()
+	_label.hide()
+	_line.width = 2.8
+	var arc := PackedVector2Array()
+	for i in range(2,13):
+		var t := active*i/12.0
+		arc.append(launch*t+Vector2.DOWN*(0.5*gravity*t*t))
+	_line.points = arc
+
 func show_snow_print(at: Vector2, half_width: float, progress: float) -> void:
 	_begin_warning()
 	visible = true

@@ -39,6 +39,13 @@ func _run() -> void:
 		var cue: String = {"BlizzardHighlands":"Guard","IceCave":"Giant","SnowyPeak":"King"}[chapter]
 		_expect(not back.can_focus() and SoundManager._score_key==cue,chapter+" seals and scores the duel")
 		var boss = map.get_node({"BlizzardHighlands":"FrozenGuardBoss","IceCave":"AvalancheGiantBoss","SnowyPeak":"SnowKingBoss"}[chapter])
+		_expect(map.get_node("HUD")._keeper == boss, chapter+" shows the active keeper only inside the court")
+		if chapter == "IceCave":
+			map._dark_ambush_active = true
+			map._update_cave_darkness_overlay()
+			var lit: Vector2 = map._darkness_material.get_shader_parameter("half_size")
+			_expect(lit.x > map.get_viewport_rect().size.x*0.44, "the hammer lane remains visible beyond the ambush")
+			map._dark_ambush_active = false
 		_expect(Hall.BOUNDS.has_point(boss.position) and boss.is_on_floor(),chapter+" guardian stands on the inner floor")
 		if chapter == "SnowyPeak":
 			boss.hp = ceili(boss.max_hp*0.5)+1
@@ -54,6 +61,7 @@ func _run() -> void:
 		_press_interact()
 		await _frames(65)
 		_expect(camera.zoom==trail_zoom and rider.position.distance_to(gate.position)<100,chapter+" returns to the original trail")
+		_expect(not is_instance_valid(map.get_node("HUD")._keeper),chapter+" leaves no keeper gauge on the trail")
 		get_tree().current_scene = self
 		map.queue_free()
 		await _frames(5)

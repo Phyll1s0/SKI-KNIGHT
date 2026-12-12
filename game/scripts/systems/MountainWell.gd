@@ -206,9 +206,14 @@ func _shelf(points: Array, offset := Vector2.ZERO) -> void:
 		col.polygon = PackedVector2Array([a,b,b+Vector2.DOWN*14,a+Vector2.DOWN*14])
 		body.add_child(col)
 	var shell := top.duplicate()
+	# Vary the undercut independently of the collision segments.
 	for i in range(top.size()-1,0,-1):
-		shell.append(top[i]+Vector2.DOWN*18)
-		shell.append(top[i].lerp(top[i-1],0.54)+Vector2.DOWN*(55+12*(i%3)))
+		var steps := ceili((top[i].x-top[i-1].x)/18.0)
+		for k in steps:
+			var p := top[i].lerp(top[i-1],float(k)/steps)
+			var width := smoothstep(0,105,minf(p.x-top[0].x,top[-1].x-p.x))
+			var depth := 15+width*(30+12*sin(p.x*0.025)+6*sin(p.x*0.12))
+			shell.append(p+Vector2.DOWN*depth)
 	shell.append(top[0]+Vector2.DOWN*15)
 	_paint(body,shell,top)
 
@@ -223,22 +228,9 @@ func _draw_ledge(c: Node2D, shell: PackedVector2Array, top: PackedVector2Array) 
 		uv.append(p/Vector2(692,461))
 	var slate: Color = MOUTH.SLATE[route.mark]
 	c.draw_colored_polygon(shell,Color.WHITE,uv,ROCK)
-	c.draw_colored_polygon(shell,Color(slate.darkened(0.27),0.61))
-	for i in range(1,top.size()):
-		var a := top[i-1]
-		var b := top[i]
-		var center := a.lerp(b,0.47)
-		c.draw_colored_polygon(PackedVector2Array([a,b,center+Vector2.DOWN*54]),Color(slate,0.47))
-		if route.mark==MOUTH.Mark.ICE:
-			for j in 6:
-				var root := a.lerp(b,0.29+j*0.061)+Vector2.DOWN*9
-				c.draw_colored_polygon(PackedVector2Array([root-Vector2(6,0),root+Vector2(5,0),
-					root+Vector2(3,15+27*absf(sin(root.x)))]),Color("#69abc5"))
-		elif route.mark==MOUTH.Mark.MOON:
-			c.draw_line(a+Vector2.DOWN*15,b+Vector2.DOWN*15,Color("#c0956a"),2,true)
-		var crust := PackedVector2Array([a,b,b+Vector2.DOWN*8,center+Vector2.DOWN*14,a+Vector2.DOWN*8])
-		c.draw_colored_polygon(crust,Color("#aac9d3"))
-	c.draw_polyline(top,Color("#f5faff"),4.2,true)
+	c.draw_colored_polygon(shell,Color(slate.darkened(0.22),0.44))
+	var tint := Color("#ffe6d7") if route.mark==MOUTH.Mark.MOON else Color("#bce5ff")
+	preload("res://scripts/systems/Firn.gd").crest(c,top,33.0,tint,true)
 
 func _draw_buttress(c: Node2D) -> void:
 	# Behind both ski lines. Keep a clear arch of daylight over the lower trail.
@@ -254,12 +246,11 @@ func _draw_buttress(c: Node2D) -> void:
 	var uv := PackedVector2Array()
 	for p in mass: uv.append(p/Vector2(420,566))
 	c.draw_colored_polygon(mass,Color("#a5afc5"),uv,ROCK)
-	c.draw_colored_polygon(mass,Color("#394261a1"))
-	c.draw_polyline(underside,Color("#525772"),5,true)
+	c.draw_colored_polygon(mass,Color("#39426172"))
 	if route.mark==MOUTH.Mark.MOON:
-		for x in [1610,1690]:
-			c.draw_line(Vector2(x,406),Vector2(x-13,751),Color("#34394f"),22,true)
-			c.draw_line(Vector2(x+12,406),Vector2(x-1,751),Color("#a88b78"),2,true)
+		const ART := preload("res://scripts/systems/AlpineStructures.gd")
+		c.draw_texture_rect_region(ART.PIERS,Rect2(1575,362,157,425),ART.STONE_PIER,Color("#929daf"))
+		c.draw_texture_rect_region(ART.PIERS,Rect2(2049,452,110,245),ART.CRAG,Color("#9aa7b8"))
 
 func _draw_turns() -> void:
 	for pair: Array in route.turns:

@@ -49,6 +49,7 @@ func _run() -> void:
 	Input.action_press("move_right")
 	var previous := 0.0
 	var entered := false
+	var tested_grade := false
 	var lost_floor := 0
 	for i in 230:
 		await get_tree().physics_frame
@@ -56,10 +57,46 @@ func _run() -> void:
 			_expect(previous-p.velocity.x<48,"the uphill transition cannot dump riding speed in one tick")
 			if not p.is_on_floor(): lost_floor+=1
 			entered = true
+		if not tested_grade and p.position.x>1110 and p.position.x<1220:
+			p._update_attack_hitbox()
+			var normal: Vector2 = p.get_floor_normal()
+			var board = p.get_node("Sprite2D/TwinSkis")
+			var tangent: Vector2 = p.sprite.transform.basis_xform(Vector2.RIGHT.rotated(board.pitch))
+			_expect(absf(tangent.normalized().dot(normal))<0.01, "skis align with the grade while the rider leans")
+			_expect(absf(p.attack_area.position.dot(normal))<0.05, "swing reaches forward along the slope")
+			tested_grade = true
 		previous = p.velocity.x
 		if p.position.x>1420: break
 	Input.action_release("move_right")
 	_expect(entered and p.position.x>1420 and lost_floor==0,"the board rides the incline and crosses its crest without a false jump")
+	_expect(tested_grade,"the run reaches the graded strike fixture")
+	p.travel_rescue_passage(Vector2(1840,376))
+	await _frames(5)
+	SkillManager.unlocked_skills[SkillManager.Skill.CARVING] = true
+	var base_damage: int = p._get_attack_damage_value()
+	p.velocity.x = p.max_ski_speed*0.9
+	Input.action_press("brake")
+	await _frames(3)
+	_expect(is_zero_approx(p.velocity.x) and p.edge_time>0 and p.get_snowflow_ratio()==0,"neutral brake stops and saves the edge, not movement speed")
+	Input.action_release("brake")
+	Input.action_press("attack")
+	await _frames(6)
+	Input.action_release("attack")
+	_expect(p.attack_area.monitoring and p.edge_time==0 and p._get_attack_damage_value()>base_damage,"stored flow is spent by one strike")
+	await _frames(36)
+	_expect(p._get_attack_damage_value()==base_damage,"edge bonus ends after the strike")
+	p.velocity.x = p.max_ski_speed*0.7
+	Input.action_press("brake")
+	await _frames(52)
+	_expect(p.edge_speed==0 and p.edge_time==0,"holding the brake cannot refill an expired edge")
+	Input.action_release("brake")
+	await _frames(2)
+	Input.action_press("move_right")
+	Input.action_press("brake")
+	await _frames(3)
+	_expect(p._carving_dash_timer>0 and p.velocity.x>0 and p.edge_time==0,"directional carving still launches without a stored strike")
+	Input.action_release("move_right")
+	Input.action_release("brake")
 	p.travel_rescue_passage(Vector2(1550,130))
 	await _frames(7)
 	var falling: float = p.velocity.y

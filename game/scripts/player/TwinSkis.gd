@@ -17,6 +17,11 @@ var bank := 0.0:
 		if absf(bank-value)>0.0005:
 			bank = value
 			queue_redraw()
+var pitch := 0.0:
+	set(value):
+		if absf(pitch-value)>0.0005:
+			pitch = value
+			refresh()
 
 func _ready() -> void:
 	rider = get_parent() as Sprite2D
@@ -37,7 +42,14 @@ func _mount(index: int, near: bool) -> Vector2:
 	if index >= REAR.size():
 		var pair: Array = TWEEN_PAIRS.data[index-REAR.size()]
 		return _mount(pair[0],near).lerp(_mount(pair[1],near),0.5)
-	return rider.get_rect().position + (Vector2(FRONT_X[index],184) if near else REAR[index])
+	var toe := Vector2(FRONT_X[index],184)
+	var mount: Vector2 = toe if near else toe + (REAR[index]-toe).rotated(pitch)
+	return rider.get_rect().position + mount
+
+func contact() -> Vector2:
+	var point := _mount(rider.frame,true) + Vector2(0,5).rotated(pitch)
+	if rider.flip_h: point.x = -point.x
+	return rider.transform.basis_xform(point)
 
 func _tail_lift(index: int) -> float:
 	if index >= REAR.size():
@@ -49,8 +61,8 @@ func _draw() -> void:
 	if not rider: return
 	var f := rider.frame
 	draw_set_transform(Vector2.ZERO,0,Vector2(-1 if rider.flip_h else 1,1))
-	_ski(_mount(f,false),false,bank + _tail_lift(f))
-	_ski(_mount(f,true),true,-bank*0.4)
+	_ski(_mount(f,false),false,pitch + bank + _tail_lift(f))
+	_ski(_mount(f,true),true,pitch-bank*0.4)
 
 func _ski(boot: Vector2, near: bool, angle: float) -> void:
 	var points := PackedVector2Array([Vector2(-77,-4),Vector2(-67,0),Vector2(62,0),

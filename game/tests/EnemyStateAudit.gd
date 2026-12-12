@@ -334,6 +334,17 @@ func _test_trail_cover(player: MockPlayer) -> void:
 	bear._player = player
 	bear._set_facing(1)
 	_expect(not bear._is_body_in_front(player, 80, 60), "bear claws cannot reach through thin rock")
+	var cat = _spawn_enemy("cat", bear.position)
+	cat._player = player
+	cat._set_facing(1)
+	_expect(not cat._is_body_in_front(player, 50, 36), "a ledge blocks a bite through its back")
+	cat._change_state(cat.State.POUNCE_AIR)
+	cat._on_detect_area_body_exited(player)
+	_expect(cat.state==cat.State.POUNCE_AIR, "leaving sight cannot restart patrol in midair")
+	cat._telegraph.show_leap(Vector2(cat.pounce_speed,cat.pounce_height),cat.gravity,cat.pounce_active)
+	var arc: PackedVector2Array = cat._telegraph._line.points
+	_expect(arc[-1].y<0 and is_equal_approx(arc[-1].x,cat.pounce_active*cat.pounce_speed),"leap ink ends with the damaging arc")
+	cat.free()
 	wall.position += Vector2.DOWN * 500
 	await get_tree().physics_frame
 	await get_tree().physics_frame

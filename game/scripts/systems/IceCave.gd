@@ -376,10 +376,14 @@ func _update_cave_darkness_overlay() -> void:
 		clampf(screen_position.y / viewport_size.y, 0.0, 1.0)
 	)
 	_darkness_material.set_shader_parameter("time", _darkness_time)
+	# Once through the threshold, both sides of the hammer sweep must be visible.
+	var in_court := GameManager.current_room_id == "chain_crucible"
+	if in_court: center_uv = Vector2(0.5,0.5)
 	_darkness_material.set_shader_parameter("center_uv", center_uv)
 	_darkness_material.set_shader_parameter("viewport_size", viewport_size)
 	var profile := _get_darkness_profile()
 	var half_size: Vector2 = profile["half_size"]
+	if in_court: half_size = viewport_size * Vector2(0.46,0.40)
 	if GameManager.current_room_id not in ["giant_lock_room", "chain_crucible"]:
 		half_size += Vector2(86, 48) * _lamp_focus
 		if EquipmentManager.has_equipment(EquipmentManager.Slot.GOGGLES, 2):
@@ -393,7 +397,7 @@ func _update_cave_darkness_overlay() -> void:
 	)
 
 func _get_darkness_profile() -> Dictionary:
-	if _dark_ambush_active:
+	if _dark_ambush_active and GameManager.current_room_id == "black_square_maze":
 		return {"half_size": Vector2(125, 84), "feather": 125.0, "alpha": 0.985}
 	match GameManager.current_room_id:
 		"rescue_prism_0", "rescue_prism_1", "rescue_prism_2":
@@ -594,7 +598,8 @@ func _on_dark_ambush_trigger_body_entered(body: Node) -> void:
 	if not body.is_in_group("player"):
 		return
 	# Spawning the ambushers also registers their physics shapes.
-	start_dark_ambush.call_deferred()
+	# The room title already introduces the encounter. Keep the reward notice only.
+	start_dark_ambush.call_deferred(true, false)
 
 func start_dark_ambush(persist_on_complete: bool = true, show_notification: bool = true) -> bool:
 	if _dark_ambush_active or GameManager.has_story_flag(_DARK_AMBUSH_FLAG):

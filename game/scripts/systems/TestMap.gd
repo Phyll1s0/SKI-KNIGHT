@@ -548,7 +548,7 @@ func _complete_control_challenge() -> void:
 func _on_player_attack_performed(world_position: Vector2, snowflow_ratio: float) -> void:
 	if world_position.distance_to(_STRIKE_TARGET_POSITION) > _STRIKE_TARGET_RADIUS:
 		return
-	if snowflow_ratio < 0.60:
+	if snowflow_ratio < SnowOathManager.get_snowflow_tier_one_ratio():
 		if _strike_feedback_cooldown <= 0.0:
 			_strike_feedback_cooldown = 1.8
 			_strike_target_root.modulate = Color("#9aafa9")

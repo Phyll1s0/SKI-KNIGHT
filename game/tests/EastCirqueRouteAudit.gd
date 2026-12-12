@@ -98,6 +98,7 @@ func _run() -> void:
 	_expect(not map.get_node("VaultReturn").can_focus() and not map.get_node("LockShutter/Col").disabled,"both exits are sealed during the duel")
 	_expect(SoundManager._score_key=="Lynx","the vault switches from glacier music to the chase")
 	var lynx = map.get_node("IceLynxBoss")
+	_expect(map.get_node("HUD")._keeper==lynx,"the vault gauge follows the lynx")
 	var start_x: float = lynx.position.x
 	await _frames(135)
 	_expect(start_x-lynx.position.x>200,"the lynx crosses the vault to engage")

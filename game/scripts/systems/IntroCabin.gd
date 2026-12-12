@@ -2,7 +2,7 @@ extends "res://scripts/systems/BaseMap.gd"
 
 func _ready() -> void:
 	super._ready()
-	$HUD/MarginContainer.hide()
+	$HUD/TrailGauge.hide()
 	$Player/Camera2D.limit_top = 294
 	$DoorPortal.hide()
 	$SavePointStart/TrailProp.hide()

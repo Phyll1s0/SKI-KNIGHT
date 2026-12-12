@@ -40,9 +40,9 @@ Under the glacier, a freight bucket still runs between two abandoned loading doc
 <a id="gameplay"></a>
 ## Gameplay
 
-- **Turn momentum into an opening.** Gravity accelerates you downhill across layered snow exposures, banking procedural twin skis into turns and braking sprays. Building speed fills **Snowflow** (`雪流`), amplifying melee strikes at 60% (`1.15x`) and 85% (`1.30x`) of top speed—while strong braking, reversal assistance, coyote time, variable jump height, and buffered jumps/attacks keep tight landings controllable.
+- **Carry speed into a stop.** Snowflow boosts melee strikes at 60% and 85% of top speed. Brake on the ground at either tier and a short gold line appears under the gauge. Swing within **0.78 seconds** to spend that speed on one attack, even at a standstill. Try it at the training bell.
 - **Unlock four alpine techniques.** Progress through the locks and side routes to earn **Parallel Skiing** (higher speed, instant snow braking, steeper slopes), **Ice Blade** (ranged frost slash, upgraded to dual diagonal blades with Lv.2 Goggles), **Back Flip** (double jump for high archives and observatories), and **Carving** (all-surface braking and a momentum-preserving carving dash).
-- **Read the fight and recover cleanly.** Regular sentries, mortars, ice cats, armored bears, three underground mine machines, and four multi-phase lockkeepers telegraph every move through windup, active, and recovery beats—backed by distance-attenuated combat audio and no contact-damage polling. The knight's 8-frame swing drives a blade-tip-tracked slash ribbon locked to the hitbox clock. Impacts split into **Graze**, **Light**, and **Heavy**: pellets graze without breaking your swing, heavy blows knock you back while still letting you brake during stagger, and a pulsing frost tint gives you room to recover before another hit can connect.
+- **Read the fight and recover cleanly.** Regular sentries, ice turrets, ice cats, armored bears, three underground mine machines, and four multi-phase lockkeepers telegraph every move through windup, active, and recovery beats. In the four keeper chambers, a narrow health bar turns amber in phase two. The knight's 10-frame swing drives a blade-tip-tracked slash ribbon locked to the hitbox clock. Impacts split into **Graze**, **Light**, and **Heavy**: pellets graze without breaking your swing, heavy blows knock you back while still letting you brake during stagger, and a pulsing frost tint gives you room to recover before another hit can connect.
 - **Refit gear and shape your Snow Oaths.** Upgrade four core pieces—**Snowboard**, **Helmet**, **Goggles**, and **Suit**—at rest benches using eight hidden alpine parts (`Pine Resin Wax`, `Cushioning Felt`, `Clear Lens`, `Silver Lining`). Pair them with **9 Snow Oath emblems** (`雪誓徽记`) across a 3–6 notch capacity spanning **Control**, **Melee**, and **Exploration**.
 - **Follow what was left behind.** Trail letters, steles, and lockkeeper archives gather in the **Story Log** (`N`). Reuniting optional rescue letters across the first two acts widens your map-charting sight while wearing Goggles; lighting five mountain stations shapes the homecoming village waiting below the summit.
 
@@ -100,7 +100,7 @@ The soundtrack is original. The unmetered beds in Acts I, III and IV use additiv
 You earn map ink by actually skiing the terrain (`96×72` world cells persisted per save); room entry handles checkpoints, while collision edges ink onto your chart interval by interval as you explore.
 
 - **Hold-to-Peek Pocket Map (`Hold Tab` / `Hold R3`):** Unfolds a dark topographic survey sheet in the upper right without pausing gameplay—showing inked snow runs with slope relief hatching, your coral chevron, a fading ski trail, nearby enemies, and trail glyphs. Release to clear the screen.
-- **Side-Elevation Mountain Atlas (`M` / `Back`):** Folds the entire region—including hidden rescue passages, back mountains, mountain wells, and the Starfrost Vault—onto a nocturnal survey sheet as hand-cut relief shelves. Supports **drag-to-pan, hover inspection, zoom, filter tabs** (`All`, `Unknown Exits`, `Ability Gates`, `Incomplete Challenges`), and **directed route-finding** that highlights the open unlocked path in gold without cutting across one-way drops or closed latches.
+- **Side-Elevation Mountain Atlas (`M` / `Back`):** Select a visited room to trace a route through open passes. Double-click a room or zoom in to see the slopes you actually surveyed. Double-click the terrain or zoom out to return to the overview. Filter by unknown exits or ability gates without exposing the contents of a room.
 
 ![Glacier Maze side-elevation survey chart showing hand-cut relief nodes and a gold route leading to the Starfrost Vault](docs/blog/images/region-map.webp)
 
@@ -170,7 +170,7 @@ Prompts switch automatically between keyboard and controller input. All primary 
 | --- | --- | --- |
 | Move | `A` / `D` *(or `←` / `→`)* | Left Stick / D-Pad |
 | Jump / Double Jump | `Space` *(or `W` / `↑`)* | `A` |
-| Brake / Carving Dash | `S` *(or `↓`)* | `L3` *(Left Stick Press)* |
+| Brake / Carving Dash (hold a direction) | `S` *(or `↓`)* | `L3` *(Left Stick Press)* |
 | Melee Attack | `J` | `X` |
 | Ice Blade Skill | `K` | `Y` |
 | Interact / Enter Passage | `F` | `B` |

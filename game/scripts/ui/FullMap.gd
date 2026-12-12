@@ -10,6 +10,7 @@ const FILTER_NAMES := ["全部", "未探索出口", "能力门"]
 const CHART := preload("res://scripts/ui/MountainChart.gd")
 const INK := preload("res://scripts/ui/TrailChartInk.gd")
 const SHEET := preload("res://assets/generated/backgrounds/survey_night.webp")
+const SURVEY_ZOOM := 1.8
 var _pan := Vector2.ZERO
 var _pressed := Vector2.ZERO
 var _dragging := false
@@ -312,20 +313,25 @@ func _get_selected_room() -> Dictionary:
 
 # A lone station has no known neighbours yet. Show its actual terrain and
 # landmarks at ski scale instead of centering a single dot on an empty atlas.
-func _draw_first_survey(room: Dictionary) -> void:
+func _draw_survey(room: Dictionary, magnification: float) -> void:
 	var runs: Array = _survey.inked_runs(_scene_path,room.id)
-	var bounds := Rect2(_player_position,Vector2.ZERO)
+	var here: bool = _has_player and room.id == _home
+	var bounds := Rect2(_player_position if here else runs[0][0],Vector2.ZERO)
 	for edge in room.exits: bounds = bounds.expand(edge.position)
 	for run in runs:
 		bounds = bounds.expand(run[0]).expand(run[1])
 	var size := _map_canvas.size
 	var fit := (size-Vector2(240,210))/bounds.size.max(Vector2(1,1))
-	var scale := minf(1.25,minf(fit.x,fit.y))*_zoom
+	var scale := minf(1.45,minf(fit.x,fit.y))*magnification
 	var offset := size*0.5-bounds.get_center()*scale+_pan
 	var plot := Rect2(Vector2.ZERO,size)
 	INK.terrain(_map_canvas,_survey,offset,scale,plot,_scene_path,room.id)
-	var markers: Array[Dictionary] = [{"anchor":offset+_player_position*scale,
-		"kind":"player","priority":100,"locked":true}]
+	var markers: Array[Dictionary] = []
+	if here:
+		markers.append({"anchor":offset+_player_position*scale,
+			"kind":"player","priority":100,"locked":true})
+	_map_canvas.draw_string_outline(_font,Vector2(50,43),room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,21,5,Color("#101820"))
+	_map_canvas.draw_string(_font,Vector2(50,43),room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,21,CHART.GOLD)
 	for edge in room.exits:
 		var dir: Vector2 = {"up":Vector2.UP,"down":Vector2.DOWN,"left":Vector2.LEFT}.get(edge.direction,Vector2.RIGHT)
 		var at: Vector2 = offset+edge.position*scale+dir*25.0
@@ -350,9 +356,13 @@ func _draw_full_map() -> void:
 	if rooms.is_empty():
 		INK.rider(_map_canvas,_map_canvas.size*0.5,_player_facing)
 		return
-	if rooms.size()==1 and not _survey.runs.get(rooms[0].id,[]).is_empty() and _get_pathfinding_preview_rooms().is_empty():
-		_draw_first_survey(rooms[0])
-		return
+	# At close range use the explored collision profile, not a magnified room icon.
+	var single := rooms.size()==1 and _get_pathfinding_preview_rooms().is_empty()
+	if single or _zoom >= SURVEY_ZOOM-0.001:
+		var focus_room := _get_selected_room()
+		if not focus_room.is_empty() and not _survey.inked_runs(_scene_path,focus_room.id).is_empty():
+			_draw_survey(focus_room,_zoom if single else _zoom/SURVEY_ZOOM)
+			return
 	var extent := rooms.duplicate()
 	extent.append_array(_get_pathfinding_preview_rooms())
 	_view = CHART.frame(extent,_map_canvas.size,_zoom,_selected_room_id,false)
@@ -499,6 +509,16 @@ func _on_map_canvas_input(event: InputEvent) -> void:
 			_map_canvas.queue_redraw()
 	if not event is InputEventMouseButton: return
 	if event.button_index == MOUSE_BUTTON_LEFT:
+		if event.double_click and event.pressed:
+			_dragging = false
+			_panning = true
+			var id := _at(event.position)
+			if id != "" and select_room(id):
+				_change_zoom(SURVEY_ZOOM-_zoom)
+			else:
+				_change_zoom(1.0-_zoom)
+			_map_canvas.accept_event()
+			return
 		_dragging = event.pressed
 		if event.pressed:
 			_pressed = event.position

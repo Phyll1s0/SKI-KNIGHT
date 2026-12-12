@@ -34,6 +34,12 @@ const _ATTACK_POSE_DURATION: float = 0.29
 const _SWORD_START := 0.055
 const _SWORD_END := 0.185
 var _strike_facing := 1
+const EDGE_WINDOW := 0.78
+var edge_time := 0.0
+var edge_speed := 0.0
+var _strike_speed := 0.0
+var _brake_held := false
+var _brake_started := false
 var _contact_hold := 0.0
 @onready var _blade_ribbon := Node2D.new()
 var _stride_phase := 0.0
@@ -101,7 +107,6 @@ var _on_slope: bool = false
 var _slope_normal: Vector2 = Vector2.UP
 var _on_uphill: bool = false   # 正在上坡（走路动画 而非滑雪）
 var _facing: int = 1   # 1 = right, -1 = left
-var _debug_frame: int = 0
 var _last_safe_position: Vector2 = Vector2.ZERO
 var _attack_hit_bodies: Dictionary = {}
 var _carving_dash_timer: float = 0.0
@@ -226,12 +231,35 @@ func _update_attack_hitbox() -> void:
 	var shape: RectangleShape2D = attack_collision.shape as RectangleShape2D
 	if shape != null:
 		shape.size = Vector2(total_width, attack_vertical_size)
-	attack_area.position = Vector2(center_offset * _facing, 0.0)
+	var direction := _strike_facing if _is_attacking else _facing
+	attack_area.rotation = _grade()
+	attack_area.position = Vector2(center_offset * direction, 0.0).rotated(attack_area.rotation)
+
+func _grade() -> float:
+	return Vector2.UP.angle_to(get_floor_normal()) if is_on_floor() else 0.0
+
+# Only a deliberate braking edge stores flow. Movement and gates still use live speed.
+func _update_edge(delta: float) -> void:
+	edge_time = maxf(0.0, edge_time - delta)
+	if edge_time == 0.0:
+		edge_speed = 0.0
+	if not is_on_floor() or _stagger_timer > 0 or _carving_dash_timer > 0 or _is_attacking:
+		return
+	if _brake_started and get_snowflow_ratio() >= SnowOathManager.get_snowflow_tier_one_ratio():
+		edge_speed = minf(absf(velocity.x), max_ski_speed)
+		edge_time = EDGE_WINDOW
+
+func _clear_edge() -> void:
+	edge_speed = 0.0
+	edge_time = 0.0
+
+func _strike_flow() -> float:
+	return maxf(get_snowflow_ratio(), _strike_speed / maxf(max_ski_speed, 1.0))
 
 func _get_attack_damage_value() -> int:
-	var speed_bonus: int = int(abs(velocity.x) / 50.0)
+	var speed_bonus: int = int(maxf(absf(velocity.x), _strike_speed) / 50.0)
 	var equipment_mult: float = 1.0 + EquipmentManager.attack_damage_bonus()
-	var snowflow_mult := get_snowflow_damage_multiplier()
+	var snowflow_mult := _flow_multiplier(_strike_flow())
 	var oath_mult := SnowOathManager.get_snowflow_melee_multiplier() if snowflow_mult > 1.0 else 1.0
 	return int(round(float(attack_damage + speed_bonus) * equipment_mult * snowflow_mult * oath_mult))
 
@@ -239,7 +267,9 @@ func get_snowflow_ratio() -> float:
 	return clampf(absf(velocity.x) / maxf(max_ski_speed, 1.0), 0.0, 1.0)
 
 func get_snowflow_damage_multiplier() -> float:
-	var ratio := get_snowflow_ratio()
+	return _flow_multiplier(get_snowflow_ratio())
+
+func _flow_multiplier(ratio: float) -> float:
 	if ratio >= SnowOathManager.get_snowflow_tier_two_ratio():
 		return _SNOWFLOW_TIER_TWO_DAMAGE_MULT
 	if ratio >= SnowOathManager.get_snowflow_tier_one_ratio():
@@ -257,7 +287,11 @@ func _physics_process(delta: float) -> void:
 		return
 	var was_on_floor: bool = is_on_floor()
 	_update_action_buffers(delta, was_on_floor)
-	if Input.is_action_just_pressed("brake") and was_on_floor and absf(velocity.x) > 40.0:
+	# A strong brake zeroes velocity on the first held tick, before any delayed input edge.
+	_brake_started = Input.is_action_pressed("brake") and not _brake_held
+	_brake_held = Input.is_action_pressed("brake")
+	_update_edge(delta)
+	if _brake_started and was_on_floor and absf(velocity.x) > 40.0:
 		SoundManager.play_brake_snow()
 	# 掉坑死亡线由地图控制；有深层路线的地图会把它放到更低处。
 	var pit_death_y := _get_current_pit_death_y()
@@ -308,15 +342,11 @@ func _physics_process(delta: float) -> void:
 		_last_safe_position = global_position
 	_handle_body_collision()   # 头盔撞击伤害
 	_update_slope_info()
+	if _is_attacking and attack_area.monitoring:
+		_update_attack_hitbox()
 	_update_environment_feedback(on_floor_now)
 	_update_oath_detection_pulse(delta)
 	_update_sprite(delta)
-	# 每60帧打印一次调试信息（约1秒）
-	_debug_frame += 1
-	if _debug_frame % 60 == 0:
-		var fn := get_floor_normal()
-		print("[P] vx=", int(velocity.x), " floor=", is_on_floor(),
-			" fn.x=", snapped(fn.x, 0.01), " slope=", absf(fn.x) > 0.08)
 
 func _update_action_buffers(delta: float, was_on_floor: bool) -> void:
 	if was_on_floor:
@@ -476,6 +506,10 @@ func travel_rescue_passage(at: Vector2) -> void:
 
 func _place_in_passage(at: Vector2) -> void:
 	_cancel_swing()
+	_clear_edge()
+	_jump_buffer_timer = 0.0
+	_coyote_timer = 0.0
+	_carving_dash_timer = 0.0
 	_stagger_timer = 0.0
 	_flinch_timer = 0.0
 	_stride_phase = 0.0
@@ -513,6 +547,7 @@ func enter_depth_passage(mouth: Vector2, destination: Vector2) -> bool:
 	_depth_target = destination
 	_depth_foot = to_local(mouth)
 	_depth_start_rotation = sprite.rotation
+	$Sprite2D/TwinSkis.pitch = 0.0
 	_depth_start_scale = sprite.scale
 	_current_anim_name = ""
 	velocity = Vector2.ZERO
@@ -576,13 +611,12 @@ func _try_start_carving_dash(input_dir: float) -> bool:
 		return false
 	if _carving_dash_cooldown_timer > 0.0:
 		return false
-	if not Input.is_action_just_pressed("brake"):
+	if not _brake_started:
 		return false
 	var dash_dir: float = signf(input_dir)
 	if is_zero_approx(dash_dir):
-		dash_dir = float(_facing)
-	if is_zero_approx(dash_dir):
 		return false
+	_clear_edge()
 	_carving_dash_dir = dash_dir
 	_carving_dash_timer = SkillManager.carving_dash_duration()
 	_carving_dash_cooldown_timer = SkillManager.carving_dash_cooldown()
@@ -675,7 +709,9 @@ func _handle_attack() -> void:
 		_attack_timer = attack_cooldown
 		_is_attacking = true
 		_attack_visual_timer = _ATTACK_POSE_DURATION
-		attack_performed.emit(global_position, get_snowflow_ratio())
+		_strike_speed = edge_speed
+		_clear_edge()
+		attack_performed.emit(global_position, _strike_flow())
 		_attack_hit_bodies.clear()
 		_strike_facing = _facing
 		SoundManager.play_player_attack()
@@ -685,9 +721,9 @@ func _handle_attack() -> void:
 	if elapsed >= _SWORD_END:
 		attack_area.monitoring = false
 		_is_attacking = false
+		_strike_speed = 0.0
 	elif elapsed >= _SWORD_START and not attack_area.monitoring:
 		_update_attack_hitbox()
-		attack_area.position.x = absf(attack_area.position.x)*_strike_facing
 		attack_area.monitoring = true
 
 const TIP_PIXELS := [Vector2(121,14),Vector2(198,36),Vector2(226,99),Vector2(207,156)]
@@ -711,7 +747,7 @@ func _draw_sword_ribbon() -> void:
 		ray.x *= _strike_facing
 		var edge := hub_local+ray
 		line.append(sprite.transform*edge)
-		lights.append(Color(0.83,0.97,1.0,weight*u))
+		lights.append(Color(1.0,0.83,0.49,weight*u) if _strike_speed > 0 else Color(0.83,0.97,1.0,weight*u))
 		inside.append(sprite.transform*(edge-ray.normalized()*(0.3+14.0*sin(PI*u)*weight)))
 	inside.reverse()
 	var tint := lights.duplicate()
@@ -720,6 +756,7 @@ func _draw_sword_ribbon() -> void:
 	_blade_ribbon.draw_polyline_colors(line,lights,1.8,true)
 
 func _cancel_swing() -> void:
+	_strike_speed = 0.0
 	_is_attacking = false
 	_attack_buffer_timer = 0.0
 	_attack_visual_timer = 0.0
@@ -743,10 +780,10 @@ func _try_hit_attack_body(body: Node) -> void:
 		hit_position = (body as Node2D).global_position - Vector2(_strike_facing*8,3)
 	var damage := _get_attack_damage_value()
 	if body.has_method("register_player_melee_hit"):
-		body.call("register_player_melee_hit", get_snowflow_ratio())
+		body.call("register_player_melee_hit", _strike_flow())
 	body.take_damage(damage, global_position)
 	_apply_melee_chain_posture(body, damage)
-	_spawn_enemy_hit_feedback(body, hit_position, false)
+	_spawn_enemy_hit_feedback(body, hit_position, _strike_speed > 0.0)
 
 func _apply_melee_chain_posture(body: Node, health_damage: int) -> void:
 	if not SnowOathManager.is_equipped("frost_break_spike"):
@@ -810,6 +847,8 @@ func _update_sprite(delta: float) -> void:
 	else:
 		_play_anim("idle", delta)
 	var skis = $Sprite2D/TwinSkis
+	if not is_on_floor():
+		skis.pitch = lerp_angle(skis.pitch,0.0,1.0-exp(-18.0*delta))
 	var edge := -0.075 if _current_anim_name == "brake" else (0.035 if not is_on_floor() else 0.0)
 	skis.bank = lerpf(skis.bank,edge,1.0-exp(-15.0*delta))
 	_update_sprite_motion_pose()
@@ -981,9 +1020,16 @@ func _update_sprite_motion_pose() -> void:
 	_register_board_contact()
 
 func _register_board_contact() -> void:
-	if not _is_dead and is_on_floor():
-		var boot := Vector2.DOWN * (sprite.get_rect().position.y + Skis.CONTACT_ROW) * sprite.scale.y
-		sprite.position.y = $CollisionShape2D.shape.get_rect().end.y - boot.rotated(sprite.rotation).y
+	if not _is_dead and is_on_floor() and not is_traversing_depth():
+		var skis := $Sprite2D/TwinSkis
+		var grade := _grade()
+		var tangent := Vector2.RIGHT.rotated(grade-sprite.rotation) / sprite.scale
+		skis.pitch = tangent.angle() * (-1 if sprite.flip_h else 1)
+		var boot: Vector2 = skis.contact()
+		# On an incline the uphill corner of the rectangular body touches first.
+		var bounds: Rect2 = $CollisionShape2D.shape.get_rect()
+		var rise := tan(grade)
+		sprite.position.y = bounds.end.y + bounds.end.x*absf(rise) + (sprite.position.x+boot.x)*rise - boot.y
 
 func _update_environment_feedback(on_floor_now: bool) -> void:
 	var speed_ratio := clampf(absf(velocity.x) / maxf(max_ski_speed, 1.0), 0.0, 1.0)
@@ -1132,6 +1178,7 @@ func take_damage(amount: int, hit_source_position: Vector2 = Vector2.ZERO, sourc
 		_push_dir = -float(_hit_facing)
 	_stagger_timer = RiderImpact.STAGGER[_hit_weight]
 	if _stagger_timer > 0.0:
+		_clear_edge()
 		if _is_attacking:
 			_attack_timer = minf(_attack_timer, _stagger_timer)
 		var pending_attack := _attack_buffer_timer
@@ -1287,6 +1334,7 @@ func _drop_equipped_items(fell_into_pit: bool) -> void:
 		pickup.global_position = drop_pos
 
 func respawn() -> void:
+	_clear_edge()
 	print("[Player] respawn() called")
 	GameManager.clear_death_retry_state()
 	velocity = Vector2.ZERO
