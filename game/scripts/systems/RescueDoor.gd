@@ -6,6 +6,7 @@ var opens_from_here := false
 var caption := ""
 var rider: CharacterBody2D
 var into_wall := false
+var right_reach := 87.0
 var timber_hatch := false
 var depth_marks := 0
 var return_mark := false
@@ -44,7 +45,7 @@ func locked() -> bool:
 	return not unlock_flag.is_empty() and not GameManager.has_story_flag(unlock_flag)
 
 func can_focus() -> bool:
-	return is_instance_valid(rider) and not rider.is_traversing_depth() and (not into_wall or rider.is_on_floor()) and absf(rider.global_position.x-global_position.x) < 87 and absf(rider.global_position.y-global_position.y) < 85
+	return is_instance_valid(rider) and not rider.is_traversing_depth() and (not into_wall or rider.is_on_floor()) and rider.global_position.x-global_position.x > -87 and rider.global_position.x-global_position.x < right_reach and absf(rider.global_position.y-global_position.y) < 85
 
 func use_focused() -> void:
 	if not can_focus() or not is_instance_valid(other):

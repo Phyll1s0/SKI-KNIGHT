@@ -404,6 +404,7 @@ func _on_boss2_defeated() -> void:
 	GameManager.set_story_flag(_BOSS2_DEFEATED_FLAG, true)
 	_set_boss2_arena_locked(false)
 	_set_ice_cave_portal_unlocked(true)
+	SaveSystem.save()
 	await SceneManager.show_story_quote(_BOSS2_DEFEAT_QUOTE, 4.8)
 
 func _set_boss2_arena_locked(is_locked: bool) -> void:

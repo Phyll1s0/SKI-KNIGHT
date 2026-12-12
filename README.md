@@ -10,7 +10,7 @@ A 2D skiing action-exploration adventure, built in Godot 4.
   <img src="https://img.shields.io/badge/Godot-4.6%2B-478CBF?logo=godotengine&logoColor=white" alt="Godot 4.6 or newer">
   <img src="https://img.shields.io/badge/Language-GDScript-5B9B56" alt="Written in GDScript">
   <img src="https://img.shields.io/badge/Campaign-5%20Acts%20%2B%20Epilogue-3A7CA5" alt="Five playable acts and village epilogue">
-  <img src="https://img.shields.io/badge/QA-25%20Headless%20Audits-D7A23B" alt="25 automated Godot campaign audits">
+  <img src="https://img.shields.io/badge/QA-31%20Headless%20Audits-D7A23B" alt="31 automated Godot campaign audits">
 </p>
 
 <p>
@@ -44,6 +44,8 @@ Under the glacier, a freight bucket still runs between two abandoned loading doc
 - **Unlock four alpine techniques.** Progress through the locks and side routes to earn **Parallel Skiing** (higher speed, instant snow braking, steeper slopes), **Ice Blade** (ranged frost slash, upgraded to dual diagonal blades with Lv.2 Goggles), **Back Flip** (double jump for high archives and observatories), and **Carving** (all-surface braking and a momentum-preserving carving dash).
 - **Read the fight and recover cleanly.** Regular sentries, ice turrets, ice cats, armored bears, three underground mine machines, and four multi-phase lockkeepers telegraph every move through windup, active, and recovery beats. In the four keeper chambers, a narrow health bar turns amber in phase two. The knight's 10-frame swing drives a blade-tip-tracked slash ribbon locked to the hitbox clock. Impacts split into **Graze**, **Light**, and **Heavy**: pellets graze without breaking your swing, heavy blows knock you back while still letting you brake during stagger, and a pulsing frost tint gives you room to recover before another hit can connect.
 - **Refit gear and shape your Snow Oaths.** Upgrade four core pieces—**Snowboard**, **Helmet**, **Goggles**, and **Suit**—at rest benches using eight hidden alpine parts (`Pine Resin Wax`, `Cushioning Felt`, `Clear Lens`, `Silver Lining`). Pair them with **9 Snow Oath emblems** (`雪誓徽记`) across a 3–6 notch capacity spanning **Control**, **Melee**, and **Exploration**.
+- **Rest and regroup.** Opening a camp restores health, refreshes Oaths, and saves to the active slot. Keeper victories save before the story resumes. The three locks raise the level cap from 3 to 5, 7, and finally 10. Excess experience carries over.
+- **Read the slope.** Keep pushing uphill to find your stride. A patrol collision costs health once per crossing; the Helmet absorbs 30% of contact damage. In the East Cirque, a pilot's tag hints at a way to reach a weather station above the marked trails.
 - **Follow what was left behind.** Trail letters, steles, and lockkeeper archives gather in the **Story Log** (`N`). Reuniting optional rescue letters across the first two acts widens your map-charting sight while wearing Goggles; lighting five mountain stations shapes the homecoming village waiting below the summit.
 
 ![The knight facing Lan Zhao, keeper of the first lock, inside the painted Starfrost Vault](docs/blog/images/star-vault-lynx.webp)
@@ -178,6 +180,7 @@ Prompts switch automatically between keyboard and controller input. All primary 
 | Regional Elevation Atlas | `M` | `Back` / `View` |
 | Pan / Inspect Atlas | Drag / Hover / Arrow keys | D-Pad / Left Stick |
 | Story Log | `N` | D-Pad Up |
+| Inspect Snow Oaths / gear | `I`, then `A` / `D` or `←` / `→` | D-Pad Down, then Left / Right |
 | Zoom Map | `=` / `-` *(or scroll)* | `LB` / `RB` |
 | Pause / Travel Journal / Cancel | `Esc` | `Start` / `Menu` |
 
@@ -208,7 +211,7 @@ game/
 │   ├── systems/      # MountainVista, AlpineExposure, AlpineStructures, TrailHardware,
 │   │                 # TrailProp, TrailEdges, Firn, SnowContact, RescuePassage, MountainWell, ...
 │   └── ui/           # MountainChart, TerrainSurvey, TrailChartInk, MapMarkerLayout, RefitBench, ...
-├── tests/            # 25 headless campaign/combat/route/UI audits + visual snapshot scenes
+├── tests/            # 31 headless campaign/combat/route/UI audits + visual snapshot scenes
 └── tools/            # verify_campaign.py, preview_web.cjs, build_audio_assets.py,
                       # build_generated_atlases.py, pack_alpine_cast.py
 ```
@@ -218,7 +221,7 @@ game/
 From the repository root, run the clean-room QA runner (copies only Git-tracked files into a temporary directory, performs a fresh Godot asset import, and runs every audit against a disposable save profile):
 
 ```bash
-python3 game/tools/verify_campaign.py                   # Full 25-audit suite
+python3 game/tools/verify_campaign.py                   # Full 31-audit suite
 python3 game/tools/verify_campaign.py --suite flow      # Saves, lifecycle, gates, and trail stations
 python3 game/tools/verify_campaign.py --suite animation # Movement, impacts, enemies, and audio
 ```

@@ -25,9 +25,10 @@ func _ready() -> void:
 	var east := _door("PassSnowDoor",Vector2(8140,653),true)
 	west.other = east
 	east.other = west
+	_build_cloud_station()
 	var balloon := preload("res://scripts/systems/SurveyBalloon.gd").new()
 	balloon.name = "SoundingBalloon"
-	balloon.docks = PackedVector2Array([Vector2(7020,_height(RIDGE_E,7020)),Vector2(7980,_valley_y(7980))])
+	balloon.docks = PackedVector2Array([Vector2(7020,_height(RIDGE_E,7020)),Vector2(10040,-500)])
 	balloon.rider = get_parent().get_node("Player")
 	var hint := Label.new()
 	hint.name = "PromptLabel"
@@ -43,6 +44,27 @@ func _ready() -> void:
 	rockwork.texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
 	rockwork.draw.connect(_rockwork.bind(rockwork))
 	add_child(rockwork)
+
+func _build_cloud_station() -> void:
+	var summit := preload("res://scripts/systems/RidgeContour.gd").new()
+	summit.position = Vector2(9510,-500)
+	summit.profile = PackedVector2Array([Vector2(0,-290),Vector2(230,-103),Vector2(430,0),
+		Vector2(640,0),Vector2(860,42),Vector2(960,40),Vector2(1120,0),Vector2(1400,-125),
+		Vector2(1640,-125),Vector2(1780,-183),Vector2(1950,-320)])
+	summit.stone = summit.Stone.WIND
+	summit.thickness = 174
+	summit.valley_floor = PackedVector2Array([Vector2(0,220),Vector2(1950,220)])
+	add_child(summit)
+	Art.place(self,"WeatherTower",Art.TOWER,Vector2(10910,-579),Vector2(202,283),Color("#b0c6da"),-4)
+	Art.place(self,"CloudSerac",Art.SERAC,Vector2(9740,-561),Vector2(218,237),Color("#b8cee6"),-4)
+	Art.place(self,"Windsock",Art.PENNANT,Vector2(10230,-473),Vector2(78,100),Color.WHITE,-4)
+	for x in [80,1870]:
+		var wall := CollisionShape2D.new()
+		var face := RectangleShape2D.new()
+		face.size = Vector2(24,1420)
+		wall.shape = face
+		wall.position = Vector2(x,-705)
+		summit.add_child(wall)
 
 func _mass(id: String, edge: Array, depth: float) -> void:
 	var outline := PackedVector2Array(edge)
@@ -105,12 +127,15 @@ func append_rooms(map: Node, rooms: Array[Dictionary]) -> void:
 			map.make_room_exit("chimney_crest",Vector2(6365,375),"up",crest,"branch"),map.make_room_exit("chimney_ascent",Vector2(6930,959),"right",approach,"main")]],
 		[balloon,"探空台","系在崖边的赭红色气球","沿东坡滑回山口，或搭探空气球越过谷肩",Rect2(6440,-180,1340,740),[
 			map.make_room_exit("balloon_crest",Vector2(6440,372),"left",crest,"main"),map.make_room_exit("balloon_chimney",Vector2(6510,381),"down",chimney,"branch"),
-			map.make_room_exit("balloon_flight",Vector2(7020,370),"right",pass_id,"branch"),map.make_room_exit("balloon_ascent",Vector2(7770,542),"down",approach,"main")]],
+			map.make_room_exit("balloon_flight",Vector2(7020,370),"up","cirque_cloud","branch","","cirque_burner_lit"),map.make_room_exit("balloon_ascent",Vector2(7770,542),"down",approach,"main")]],
 		[approach,"冰斗东坡","外坡尽头的风蚀岩肩","从气球崖下方爬出冰斗",Rect2(6930,-180,870,1340),[
 			map.make_room_exit("ascent_chimney",Vector2(6930,959),"left",chimney,"main"),map.make_room_exit("ascent_pass",Vector2(7800,695),"right",pass_id,"main")]],
 		[pass_id,"东风鞍口","风廊石门与高地界碑","从内侧解闩可直返工坊；第一锁解除后方可过境",Rect2(7800,-180,900,1340),[
-			map.make_room_exit("pass_flight",Vector2(7980,665),"left",balloon,"branch"),map.make_room_exit("pass_ascent",Vector2(7800,695),"left",approach,"main"),map.make_room_exit("pass_mouth",Vector2(8140,653),"left",mouth,"shortcut","",RETURN_FLAG),
+			map.make_room_exit("pass_ascent",Vector2(7800,695),"left",approach,"main"),map.make_room_exit("pass_mouth",Vector2(8140,653),"left",mouth,"shortcut","",RETURN_FLAG),
 			map.make_room_exit("pass_highland",Vector2(8480,650),"right","blizzard_highlands","portal","","boss1_defeated")]]]
+	var cloud := Rect2(9530,-1320,1910,1180)
+	rooms.append({"id":"cirque_cloud","name":"云上测风所","landmark":"半埋的风塔","challenge":"循红旗返回吊篮",
+		"rect":cloud,"camera":cloud,"exits":[map.make_room_exit("cloud_return",Vector2(10040,-500),"down",balloon,"branch")]})
 	for row: Array in specs:
 		var r: Rect2 = row[4]
 		var left := maxf(2850,r.position.x-560)
@@ -119,6 +144,7 @@ func append_rooms(map: Node, rooms: Array[Dictionary]) -> void:
 			"camera":Rect2(left,-180,right-left,1340),"exits":row[5]})
 
 func _landmarks(c: Node2D) -> void:
+	Art.stamp(c,Art.HUT,Vector2(11152,-607),Vector2(188,246))
 	var foot := Vector2(5360,_valley_y(5360)+6)
 	Art.stamp(c,Art.TENT,foot,Vector2(236,175),Color("#dbe7ed"))
 	for x: float in [3830,4890,6200,6670,7650,8350]:
@@ -176,7 +202,9 @@ func _rockwork(c: Node2D) -> void:
 		var light := PackedColorArray()
 		for p in outline:
 			var depth := p.y - _height(ridge,p.x)
-			light.append(Color(Color("#91a6b9"), 0.84 - 0.54 * smoothstep(46,350,depth)))
+			# The recessed arch dissolves into the haze, not a second ski edge.
+			var fade := smoothstep(0,65,depth)
+			light.append(Color(Color("#91a6b9"), 0.78 - fade*0.59))
 		c.draw_polygon(outline,light,uv,ROCK)
 
 func _valley_y(x: float) -> float:

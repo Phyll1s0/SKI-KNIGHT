@@ -79,15 +79,15 @@ func update_player_motion(speed_ratio: float, is_braking: bool, is_grounded: boo
 	_ski_motion_age = 0.0
 	var ratio := clampf(speed_ratio, 0.0, 1.0)
 	_ski_target_db = lerpf(-40.0, -13.0, pow(ratio, 0.72)) if is_grounded and ratio > 0.04 else -80.0
-	if is_braking and is_grounded:
-		_ski_target_db = maxf(_ski_target_db, -16.0)
-	_ski_loop.pitch_scale = lerpf(0.78, 1.24, ratio)
+	if is_braking and is_grounded and ratio > 0.04:
+		_ski_target_db -= 2.0
+	_ski_loop.pitch_scale = lerpf(0.78, 0.99 if is_braking else 1.19, ratio)
 
 func play_brake_snow() -> void:
 	if _brake_cooldown > 0.0:
 		return
-	_brake_cooldown = 0.18
-	_play_with_pitch(_brake_snow, randf_range(0.92, 1.08))
+	_brake_cooldown = 0.33
+	_play_with_pitch(_brake_snow, randf_range(0.84, 0.93))
 
 func play_landing_snow(intensity: float = 0.5) -> void:
 	if _landing_cooldown > 0.0:

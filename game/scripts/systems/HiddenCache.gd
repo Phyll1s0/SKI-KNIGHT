@@ -74,7 +74,9 @@ func _open_cache() -> void:
 		return
 	_opened = true
 	GameManager.set_story_flag(_resolved_cache_id, true)
-	GameManager.add_gold(max(gold_reward, 1))
+	if gold_reward > 0: GameManager.add_gold(gold_reward)
+	if _resolved_cache_id == "cirque_pilot_log":
+		StoryLogManager.record_entry(_resolved_cache_id,cache_title,cache_description,"探空台","尾签",false)
 	_apply_open_visuals()
 	var part := EquipmentManager.part_for_cache(_resolved_cache_id)
 	var reward := cache_title if part.is_empty() else "%s ×1  ·  休息点改良" % part
@@ -86,7 +88,7 @@ func _keepsake() -> Hardware.Part:
 	match _resolved_cache_id:
 		"viaduct_last_mailbag", "cirque_pilot_log", "highland_survey_fieldbook", "hidden_cache_glacier_archive":
 			return Hardware.Part.MAIL
-		"hidden_cache_training_peak", "hidden_cache_watchtower", "glacier_high_route_patrol_cache":
+		"cirque_matches", "hidden_cache_training_peak", "hidden_cache_watchtower", "glacier_high_route_patrol_cache":
 			return Hardware.Part.PACK
 		"hidden_cache_glacier_lock", "hidden_cache_summit_shelf", "hidden_cache_entry_observatory", "rescue_flag_run_prize", "rescue_crown_run_prize":
 			return Hardware.Part.CAIRN
@@ -129,7 +131,7 @@ func _make_reward_description() -> String:
 		description += "\n路标碎片 %d/5  %s" % [trail_count(),cache_mark_name]
 		if trail_count() == 3:
 			description += "  ·  刹车蓄势 +0.15 秒"
-	description += "\n+%d G" % max(gold_reward, 1)
+	if gold_reward > 0: description += "\n+%d G" % gold_reward
 	return description
 
 func _check_trail_completion() -> void:

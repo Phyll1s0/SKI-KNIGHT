@@ -68,8 +68,7 @@ size = Vector2(140, 20)
 [sub_resource type="RectangleShape2D" id="Sh_plat_xs"]
 size = Vector2(120, 20)
 
-[sub_resource type="ConvexPolygonShape2D" id="Sh_slope_exit_upper"]
-points = PackedVector2Array(-130, -10, 130, -10, 130, 10, -130, 10)
+
 
 ; 冰柱平台（超滑悬空小台，跑酷挑战段）
 [sub_resource type="RectangleShape2D" id="Sh_pillar_a"]
@@ -203,7 +202,7 @@ damage = 8
 
 ; ─ 斜坡 ─────────────────────────────────────────────────────────────
 [node name="RightClimbLanding" type="StaticBody2D" parent="."]
-position = Vector2(3294, 690)
+position = Vector2(3294, 733)
 physics_material_override = SubResource("PhysMat_upper")
 [node name="Col" type="CollisionShape2D" parent="RightClimbLanding"]
 shape = SubResource("Sh_right_landing")
@@ -214,37 +213,28 @@ polygon = PackedVector2Array(-48,-10,48,-10,48,10,-48,10)
 color = Color(0.47, 0.62, 0.84, 1.0)
 
 [node name="RightCableCar" parent="." instance=ExtResource("13")]
-position = Vector2(3250, 660)
-scale = Vector2(0.41, 1)
-travel_offset = Vector2(0, -480)
-speed = 118.0
-wait_time = 1.0
+position = Vector2(3250, 733)
+await_rider = true
+scale = Vector2(0.77, 1)
+travel_offset = Vector2(0, -553)
+speed = 147.0
+wait_time = 2.2
 pass_from_below = true
 
 [node name="CampRelayLift" parent="." instance=ExtResource("13")]
-position = Vector2(570, 900)
-scale = Vector2(0.30, 1)
-travel_offset = Vector2(0, -367)
+upper_station_offset = 80.0
+position = Vector2(570, 890)
+await_rider = true
+scale = Vector2(0.58, 1)
+travel_offset = Vector2(0, -357)
 speed = 105.0
 wait_time = 1.5
 pass_from_below = true
 activation_flag = "glacier_melt_beacon_lit"
 
-[node name="RelayGuide" type="Line2D" parent="."]
-z_index = -4
-points = PackedVector2Array(570, 849, 570, 496, 635, 496)
-width = 4.0
-default_color = Color(0.41, 0.49, 0.54, 1)
 
-[node name="RightClimbSlopeUpper" type="StaticBody2D" parent="."]
-position = Vector2(3030, 180)
-physics_material_override = SubResource("PhysMat_upper")
-[node name="Col" type="CollisionShape2D" parent="RightClimbSlopeUpper"]
-shape = SubResource("Sh_slope_exit_upper")
 
-[node name="Visual" type="Polygon2D" parent="RightClimbSlopeUpper"]
-polygon = PackedVector2Array(-130.0, -10.0, 130.0, -10.0, 130.0, 10.0, -130.0, 10.0)
-color = Color(0.47, 0.62, 0.84, 1.0)
+
 
 [node name="Weighhouse" parent="." instance=ExtResource("weighhouse")]
 
@@ -252,6 +242,7 @@ color = Color(0.47, 0.62, 0.84, 1.0)
 [node name="HighStepA" type="StaticBody2D" parent="."]
 position = Vector2(650, 535)
 [node name="Col" type="CollisionShape2D" parent="HighStepA"]
+one_way_collision = true
 shape = SubResource("Sh_plat_xs")
 
 [node name="Visual" type="Polygon2D" parent="HighStepA"]
@@ -377,6 +368,7 @@ color = Color(0.60, 0.72, 0.90, 1.0)
 [node name="SecretRoom" type="StaticBody2D" parent="."]
 position = Vector2(3100, 180)
 [node name="Col" type="CollisionShape2D" parent="SecretRoom"]
+one_way_collision = true
 shape = SubResource("Sh_secret")
 
 [node name="Visual" type="Polygon2D" parent="SecretRoom"]
@@ -625,7 +617,7 @@ position = Vector2(840, 1550)
 position = Vector2(250, 860)
 ; 商人《冰川迷宫·铁匙商人》（存档点旁）
 [node name="ShopMerchant" parent="." instance=ExtResource("12")]
-position = Vector2(500, 860)
+position = Vector2(466, 860)
 shop_role = 0
 
 [node name="SavePoint3" parent="." instance=ExtResource("9")]

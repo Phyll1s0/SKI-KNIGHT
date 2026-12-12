@@ -30,7 +30,7 @@ func slot_label(slot: int) -> String:
 	if not data is Dictionary: return "无法读取"
 	var area := String(data.get("current_scene","")).get_file().get_basename()
 	var places := {"IntroCabin":"木屋","TestMap":"雪山入口","GlacierMaze":"冰川迷宫","BlizzardHighlands":"暴风雪高地","IceCave":"地下冰窟","SnowyPeak":"雪山顶峰","EndingVillage":"山脚村庄"}
-	return "%s · Lv.%d"%[places.get(area,"山中"),int(data.get("player_level",1))]
+	return "%s · Lv.%d"%[places.get(area,"山中"),_saved_level(data)]
 
 const GLACIER_MAZE_SCENE := "res://scenes/maps/GlacierMaze.tscn"
 const BLIZZARD_HIGHLANDS_SCENE := "res://scenes/maps/BlizzardHighlands.tscn"
@@ -99,6 +99,7 @@ func save() -> void:
 		"player_hp":     GameManager.player_hp,
 		"player_max_hp": GameManager.player_max_hp,
 		"player_exp":    GameManager.player_exp,
+		"growth_version": 2,
 		"player_level":  GameManager.player_level,
 		"player_attack": GameManager.player_attack,
 		"evolution_count": GameManager.evolution_count,
@@ -153,6 +154,18 @@ func save_room_progress_only() -> void:
 	write_file.store_string(JSON.stringify(data, "\t"))
 	write_file.close()
 
+func _saved_level(data: Dictionary) -> int:
+	var cap := GameManager.LEVEL_CAPS[clampi(data.get("evolution_count",0),0,3)]
+	var level := int(data.get("player_level",1))
+	if data.get("growth_version",1) < 2 or level > 10:
+		# Some early saves only recorded a level, with no cumulative XP.
+		var milestones := [1,4,7,11,15,20,25,30,35,40]
+		var old_level := level
+		level = 1
+		while level < cap and (old_level >= milestones[level] or int(data.get("player_exp",0)) >= GameManager.EXP_TABLE[level]):
+			level += 1
+	return clampi(level,1,cap)
+
 func load_save(show_chapter := false) -> bool:
 	if not FileAccess.file_exists(SAVE_PATH):
 		return false
@@ -167,22 +180,13 @@ func load_save(show_chapter := false) -> bool:
 	var saved_story_flags: Variant = data.get("story_flags", null)
 	GameManager.story_flags = saved_story_flags.duplicate(true) if saved_story_flags is Dictionary else {}
 	GameManager.player_exp = data.get("player_exp",0)
-	GameManager.player_level = data.get("player_level",1)
-	GameManager.player_attack = data.get("player_attack",GameManager.BASE_PLAYER_ATTACK)
-	# Rebuild from this slot's flags. Old compasses were cosmetic; grant their bonus once.
-	var level := GameManager.player_level
-	var saved_max: int = data.get("player_max_hp",GameManager.BASE_PLAYER_MAX_HP)
-	var adjusted := GameManager.expected_max_hp_for_level(level)
-	var old_base := GameManager.BASE_PLAYER_MAX_HP + (level-1)*GameManager.HP_PER_LEVEL
-	var old_bonus := GameManager.GUIDE_VITALITY if GameManager.has_story_flag(GameManager.GUIDE_COMPASS) else 0
-	var known := saved_max in [old_base,old_base+old_bonus,GameManager.legacy_expected_max_hp_for_level(level),
-		GameManager.previous_expected_max_hp_for_level(level),adjusted-old_bonus]
-	GameManager.player_max_hp = adjusted if known else saved_max
-	GameManager.player_hp = mini(data.get("player_hp",saved_max), GameManager.player_max_hp)
-	var legacy_attack: int = GameManager.legacy_expected_attack_for_level(GameManager.player_level)
-	if GameManager.player_attack in [legacy_attack,GameManager.BASE_PLAYER_ATTACK+level-1]:
-		GameManager.player_attack = GameManager.expected_attack_for_level(GameManager.player_level)
-	GameManager.evolution_count = data.get("evolution_count", 0)
+	GameManager.evolution_count = clampi(data.get("evolution_count",0),0,3)
+	var level := _saved_level(data)
+	GameManager.player_level = level
+	GameManager.player_exp = maxi(GameManager.player_exp,GameManager.EXP_TABLE[level-1])
+	GameManager.player_max_hp = GameManager.expected_max_hp_for_level(level)
+	GameManager.player_hp = mini(data.get("player_hp",GameManager.player_max_hp), GameManager.player_max_hp)
+	GameManager.player_attack = GameManager.expected_attack_for_level(level)
 	GameManager.has_double_jump = data.get("has_double_jump", false)
 	GameManager.gold               = data.get("gold", 0)
 	GameManager.has_suit_fragment  = data.get("has_suit_fragment", false)

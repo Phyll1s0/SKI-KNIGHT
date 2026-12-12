@@ -535,7 +535,7 @@ func _die() -> void:
 	GameManager.drop_gold(100, get_parent(), global_position)
 	GameManager.has_suit_fragment = true   # 用于铁匠合成高级雪服
 	GameManager.set_story_flag("boss1_defeated", true)
-	# 进化 #1 → 解锁平行式滑雪 + 提升等级上限至20
+	# 进化 #1 → 解锁平行式滑雪 + 提升等级上限至 5
 	GameManager.evolve()
 	_spawn_boss_rewards()
 	GameManager.on_enemy_killed()

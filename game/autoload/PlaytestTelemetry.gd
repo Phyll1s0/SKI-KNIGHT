@@ -397,7 +397,7 @@ func _build_target_results(elapsed: float, deaths: Array[Dictionary], navigation
 		{"metric": "进入冰川迷宫", "target": "<= 20:00", "actual_seconds": glacier_entered_at, "status": _timing_status(glacier_entered_at, 1200.0, elapsed)},
 		{"metric": "购买头盔", "target": "<= 26:00", "actual_seconds": helmet_bought_at, "status": _timing_status(helmet_bought_at, 1560.0, elapsed)},
 		{"metric": "遇见Boss1", "target": "<= 30:00", "actual_seconds": boss1_started_at, "status": _timing_status(boss1_started_at, SESSION_DURATION_SECONDS, elapsed)},
-		{"metric": "30分钟等级", "target": "Lv.4-Lv.8", "actual": GameManager.player_level, "status": "通过" if GameManager.player_level >= 4 and GameManager.player_level <= 8 else "需复查"},
+		{"metric": "30分钟等级", "target": "Lv.2-Lv.3", "actual": GameManager.player_level, "status": "通过" if GameManager.player_level >= 2 and GameManager.player_level <= 3 else "需复查"},
 		{"metric": "购买记录完整", "target": "每笔含时刻/价格/余额", "actual": purchases.size(), "status": "通过" if _purchase_rows_complete(purchases) else "需复查"},
 	]
 

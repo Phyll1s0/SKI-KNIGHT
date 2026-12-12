@@ -5,13 +5,9 @@ const _GOLD_STACK_SIZE: int = 40
 const _MAX_GOLD_STACKS: int = 5
 const BASE_PLAYER_MAX_HP: int = 100
 const BASE_PLAYER_ATTACK: int = 15
-const HP_PER_LEVEL: int = 5
-const FOOTHILL_CAP := 10
-const SUMMIT_HP_PER_LEVEL := 2
-const PREVIOUS_HP_PER_LEVEL: int = 10
-const LEGACY_BASE_PLAYER_ATTACK: int = 24
-const LEGACY_BASE_PLAYER_MAX_HP: int = 120
-const LEGACY_HP_PER_LEVEL: int = 12
+const HP_PER_LEVEL := 12
+const FOOTHILL_CAP := 3
+const SUMMIT_HP_PER_LEVEL := 9
 const GUIDE_COMPASS := "rescue_flag_run_prize"
 const HOME_COMPASS := "rescue_crown_run_prize"
 const GUIDE_VITALITY := 12
@@ -35,9 +31,9 @@ var has_ice_blade: bool = false
 
 # ── 进化系统 ───────────────────────────────────────────────
 # evolution_count: 0=初始  1=打败boss1  2=打败boss2  3=打败boss3
-# 对应等级上限: 10 / 20 / 30 / 40
+# 对应等级上限: 3 / 5 / 7 / 10
 var evolution_count: int = 0
-const LEVEL_CAPS: Array[int] = [10, 20, 30, 40]
+const LEVEL_CAPS: Array[int] = [FOOTHILL_CAP, 5, 7, 10]
 
 # ── 金币 & 道具碎片 ─────────────────────────────────────────
 var gold: int = 0
@@ -70,21 +66,8 @@ signal story_flag_changed(flag_name: String, value: bool)
 signal room_discovered(scene_path: String, room_id: String)
 signal room_changed(scene_path: String, room_id: String, room_name: String)
 
-# ── EXP table: EXP_TABLE[level] = 升到下一级所需累计经验 ───
-# 按完整流程的实际敌人经验供给重排，每个 Boss 前后形成约 10 级成长段。
-const EXP_TABLE: Array[int] = [
-	0,
-	# Lv.1 -> Lv.10：入口 + 冰川迷宫 + Boss1
-	80, 180, 300, 440, 600, 780, 980, 1200, 1450,
-	# Lv.10 -> Lv.20：暴风雪高地 + Boss2
-	1580, 1690, 1810, 1940, 2080, 2230, 2390, 2560, 2740, 2940,
-	# Lv.20 -> Lv.30：地下冰窟 + Boss3
-	3090, 3240, 3400, 3570, 3750, 3940, 4140, 4350, 4570, 4800,
-	# Lv.30 -> Lv.40：雪山顶峰 + 最终 Boss
-	4950, 5110, 5280, 5460, 5650, 5850, 6060, 6280, 6510, 6750,
-	# Lv.40 上限哨兵
-	99999999,
-]
+# Cumulative thresholds. Unspent experience carries over between locks.
+const EXP_TABLE: Array[int] = [0,300,850,1500,2250,3060,3930,4820,5760,6750,99999999]
 
 func expected_max_hp_for_level(level: int) -> int:
 	var early := clampi(level,1,FOOTHILL_CAP)-1
@@ -92,17 +75,8 @@ func expected_max_hp_for_level(level: int) -> int:
 	var bonus := GUIDE_VITALITY if has_story_flag(GUIDE_COMPASS) else 0
 	return BASE_PLAYER_MAX_HP + early*HP_PER_LEVEL + late*SUMMIT_HP_PER_LEVEL + bonus
 
-func previous_expected_max_hp_for_level(level: int) -> int:
-	return BASE_PLAYER_MAX_HP + max(level - 1, 0) * PREVIOUS_HP_PER_LEVEL
-
 func expected_attack_for_level(level: int) -> int:
-	return BASE_PLAYER_ATTACK + clampi(level,1,FOOTHILL_CAP)-1 + ceili(maxi(0,level-FOOTHILL_CAP)*0.5)
-
-func legacy_expected_max_hp_for_level(level: int) -> int:
-	return LEGACY_BASE_PLAYER_MAX_HP + max(level - 1, 0) * LEGACY_HP_PER_LEVEL
-
-func legacy_expected_attack_for_level(level: int) -> int:
-	return LEGACY_BASE_PLAYER_ATTACK + max(level - 1, 0)
+	return BASE_PLAYER_ATTACK + 2 * (clampi(level,1,LEVEL_CAPS.back())-1)
 
 # ── HP management ──────────────────────────────────────────
 func heal(amount: int) -> void:
@@ -148,7 +122,7 @@ func _apply_level_bonus() -> void:
 	var growth := expected_max_hp_for_level(player_level)-expected_max_hp_for_level(player_level-1)
 	player_max_hp = expected_max_hp_for_level(player_level)
 	player_attack = expected_attack_for_level(player_level)
-	# 升级恢复当前最大血量的 10%，再额外补上本级新增的 5 点生命
+	# 越过山脚后，升级只补回新增生命与最大生命的 5%。
 	var ratio := LEVEL_UP_HEAL_RATIO if player_level<=FOOTHILL_CAP else 0.05
 	var restore := int(player_max_hp * ratio) + growth
 	player_hp = min(player_hp + restore, player_max_hp)
@@ -164,6 +138,7 @@ func evolve() -> void:
 		1: SkillManager.unlock(SkillManager.Skill.PARALLEL_SKIING)
 		2: SkillManager.unlock(SkillManager.Skill.BACK_FLIP)
 		3: SkillManager.unlock(SkillManager.Skill.CARVING)
+	gain_exp(0)
 	evolved.emit(evolution_count)
 
 # After the first keeper, patrols no longer refund an entire hit.

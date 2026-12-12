@@ -112,7 +112,7 @@ func _select(slot: EquipmentManager.Slot) -> void:
 	match slot:
 		EquipmentManager.Slot.HELMET:
 			current = roundi(100 * (1.0 - EquipmentManager.knockback_received_multiplier()))
-			perk = "缓冲冲撞与坠落"
+			perk = "碰撞减伤 %d%%" % roundi(100*EquipmentManager.collision_damage_reduction())
 		EquipmentManager.Slot.GOGGLES:
 			current = roundi(100 * EquipmentManager.attack_range_bonus())
 			perk = "照亮冰窟" if EquipmentManager.has_lighting() else "看清破绽"
@@ -120,7 +120,7 @@ func _select(slot: EquipmentManager.Slot) -> void:
 			perk = "疾滑雪板" if EquipmentManager.has_equipment(slot) else "初行雪板"
 		EquipmentManager.Slot.SUIT:
 			perk = "抵御严寒"
-	if EquipmentManager.fitted(slot):
+	if EquipmentManager.fitted(slot) and slot != EquipmentManager.Slot.HELMET:
 		var fit: Dictionary = EquipmentManager.FITTINGS[slot]
 		perk = fit.label + " " + fit.effect
 	if equipped:

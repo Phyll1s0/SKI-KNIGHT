@@ -456,10 +456,13 @@ position = Vector2(3000, 758)
 
 ; 上层钟乳石廊道守卫
 [node name="SnowmanUpper1" parent="." instance=ExtResource("4")]
-position = Vector2(1600, 462)
+position = Vector2(1860, 458)
+patrol_range = 58.0
+detect_range = 156.0
 
 [node name="SnowmanUpper2" parent="." instance=ExtResource("4")]
-position = Vector2(2000, 462)
+position = Vector2(2020, 458)
+patrol_range = 44.0
 
 ; ─ 传送门 ─────────────────────────────────────────────────────
 [node name="PortalBack" parent="." instance=ExtResource("6")]

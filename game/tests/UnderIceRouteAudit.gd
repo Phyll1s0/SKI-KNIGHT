@@ -23,7 +23,14 @@ func _run() -> void:
 	GameManager.set_story_flag(flag,false)
 	await _frames(12)
 	_expect(not skip.is_active() and not works.get_node("SkipHatch").get_child(0).disabled, "the east shortcut is physically sealed from above")
-	await _ski(rider,885)
+	# Cross the lip before turning. Braking a board width short can leave
+	# the tail planted on the ramp and send the rider back up the approach.
+	await _ski(rider,855)
+	Input.action_press("move_right")
+	for frame in 60:
+		await get_tree().physics_frame
+		if rider.position.x>=885 and not rider.is_on_floor(): break
+	Input.action_release("move_right")
 	_at("old west lip", 885,735,810)
 	await _ski(rider,470)
 	_at("turn below intake",470,1200,1280)

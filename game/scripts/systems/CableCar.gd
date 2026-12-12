@@ -9,6 +9,9 @@ extends AnimatableBody2D
 @export var activation_flag: String = ""
 @export var pass_from_below := false
 @export var first_boarding_time := 0.0
+@export var await_rider := false
+@export var upper_station_offset := 0.0
+var _boarded := 0.0
 
 var _start: Vector2
 var _end: Vector2
@@ -37,12 +40,19 @@ func _physics_process(delta: float) -> void:
 		_wait -= delta
 		return
 
+	if await_rider and _dir>0 and global_position.is_equal_approx(_start):
+		var rider := get_parent().get_node("Player") as CharacterBody2D
+		var at := rider.global_position-global_position
+		var aboard := rider.is_on_floor() and absf(at.x)<94.0*scale.x and absf(at.y+34)<7
+		_boarded = _boarded+delta if aboard else 0.0
+		if _boarded<0.32: return
 	var target: Vector2 = _end if _dir > 0.0 else _start
 	var to_target: Vector2 = target - global_position
 	if to_target.length() <= speed * delta:
 		global_position = target
 		_wait = wait_time
 		_dir *= -1.0
+		_boarded = 0.0
 	else:
 		global_position += to_target.normalized() * speed * delta
 
@@ -97,7 +107,8 @@ func _build_rig() -> void:
 func _seat_stations() -> void:
 	const Art := preload("res://scripts/systems/AlpineStructures.gd")
 	for anchor: Marker2D in $LiftTrack.get_children():
-		for dx: float in [0, 32, -32, 72, -72, 132, -132, 164, -164]:
+		var first := upper_station_offset if anchor.position.y < 0 else 0.0
+		for dx: float in [first, 32, -32, 72, -72, 132, -132, 164, -164]:
 			var at := anchor.global_position + Vector2.RIGHT * dx
 			var ray := PhysicsRayQueryParameters2D.create(at + Vector2.UP * 42, at + Vector2.DOWN * 64, 1, [get_rid()])
 			var hit := get_world_2d().direct_space_state.intersect_ray(ray)

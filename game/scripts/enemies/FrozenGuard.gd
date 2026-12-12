@@ -518,7 +518,7 @@ func _die() -> void:
 	GameManager.drop_gold(150, get_parent(), global_position)
 	GameManager.has_goggles_part = true   # 用于升级雪镜二级
 	GameManager.set_story_flag("boss2_defeated", true)
-	# 进化 #2 → 解锁后空翻（二段跳）+ 提升等级上限脳30
+	# 进化 #2 → 解锁后空翻（二段跳）+ 提升等级上限至 7
 	GameManager.evolve()
 	_spawn_boss_reward()
 	GameManager.on_enemy_killed()

@@ -7,7 +7,7 @@ signal attack_performed(world_position: Vector2, snowflow_ratio: float)
 var hp: int = max_hp
 
 # ── Movement ───────────────────────────────────────────────
-@export var walk_speed: float = 210.0      # 仅用于空中横向控制下限
+@export var walk_speed: float = 210.0      # 上坡蹬行及空中转向基准
 @export var ski_accel: float = 720.0       # 地面加速度
 @export var ski_friction: float = 260.0    # 平地滑行减速度（冰雪摩擦）
 @export var air_friction: float = 340.0
@@ -105,6 +105,7 @@ var _respawn_grace: bool = false  # 复活无敌期间不播 hurt 动画
 # ── State ──────────────────────────────────────────────────
 var _on_slope: bool = false
 var _slope_normal: Vector2 = Vector2.UP
+var _climb_time := 0.0
 var _on_uphill: bool = false   # 正在上坡（走路动画 而非滑雪）
 var _facing: int = 1   # 1 = right, -1 = left
 var _last_safe_position: Vector2 = Vector2.ZERO
@@ -173,6 +174,7 @@ func _ready() -> void:
 	set_collision_layer_value(2, true)
 	attack_area.set_collision_mask_value(1, false)
 	attack_area.set_collision_mask_value(3, true)
+	$RiderContact.body_entered.connect(_on_patrol_contact, CONNECT_DEFERRED)
 	_update_attack_hitbox()
 	_last_safe_position = global_position
 	_airborne_peak_y = global_position.y
@@ -402,6 +404,8 @@ func _handle_movement(delta: float) -> void:
 	# 动态技能加成
 	var friction: float = ski_friction + SkillManager.parallel_friction_bonus()
 	var accel: float = ski_accel + SkillManager.carving_accel_bonus()
+	if not is_on_floor() or Input.is_action_pressed("brake") or input_dir*get_floor_normal().x >= -0.08:
+		_climb_time = 0.0
 	var air_ctrl: float = air_friction + SkillManager.carving_air_control_bonus()
 	var control_assist: float = _HURT_CONTROL_ASSIST_MULTIPLIER if _hurt_control_timer > 0.0 else 1.0
 	var oath_turn_assist := turn_assist_accel * SnowOathManager.get_turn_assist_multiplier()
@@ -446,8 +450,12 @@ func _handle_movement(delta: float) -> void:
 
 			if is_uphill:
 				_on_uphill = true
-				var uphill_max: float = walk_speed * absf(fn.y) * 0.72
-				var uphill_accel := (accel * 0.72 + oath_turn_assist * 0.45) * control_assist
+				# A sustained push helps long climbs, without speeding up fine adjustments.
+				_climb_time += delta
+				var gain := smoothstep(0.14,0.72,_climb_time)
+				var grip := 1.24 if GameManager.has_story_flag("cirque_cloud_spurs") else 1.0
+				var uphill_max: float = walk_speed * absf(fn.y) * lerpf(0.72,1.08*grip,gain)
+				var uphill_accel := (accel * (0.72+0.32*gain) + oath_turn_assist * 0.45) * control_assist
 				velocity.x = move_toward(velocity.x, input_dir * uphill_max, uphill_accel * delta)
 			else:
 				# 下坡或松手：g * sin(angle) = g * slope_x，持续加速
@@ -645,6 +653,20 @@ func set_on_ice_surface(on_ice: bool) -> void:
 # 玩家不与敌人体发生物理碰撞，因此这里用前向近距离检测来结算冲撞伤害
 var _collision_hit_set: Dictionary = {}
 
+const CONTACT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
+
+func _on_patrol_contact(body: Node2D) -> void:
+	# One graze per crossing. Dedicated keeper and diving hitboxes take priority.
+	if not is_instance_valid(body) or not body.is_in_group("enemy") or not body.is_visible_in_tree():
+		return
+	if "_narrative_intro_active" in body or body.get("_is_dead") or body.is_queued_for_deletion():
+		return
+	if body.is_in_group("air_patrol") and body.state != body.Beat.WATCH:
+		return
+	if not CONTACT_RULES.can_chase(body,self,INF):
+		return
+	take_damage(10 + 2*GameManager.evolution_count,body.global_position,"巡兵碰撞",RiderImpact.GRAZE)
+
 func _handle_body_collision() -> void:
 	if not EquipmentManager.has_equipment(EquipmentManager.Slot.HELMET):
 		_collision_hit_set.clear()
@@ -688,6 +710,7 @@ func _handle_body_collision() -> void:
 		enemy.take_damage(dmg, global_position)
 
 # ── Jump ───────────────────────────────────────────────────
+
 var _double_jump_used: bool = false
 
 func _handle_jump() -> void:

@@ -135,7 +135,7 @@ func _trial(m) -> void:
 		_expect(GameManager.player_hp == hp+ceili(limit*0.03),"home compass restores boss sustain")
 	else:
 		GameManager.set_story_flag(GameManager.GUIDE_COMPASS)
-		_expect(GameManager.player_max_hp==limit+12 and GameManager.expected_max_hp_for_level(GameManager.player_level+1)==limit+17,"guide compass stacks with levels but not itself")
+		_expect(GameManager.player_max_hp==limit+12 and GameManager.expected_max_hp_for_level(GameManager.player_level+1)==limit+24,"guide compass stacks with levels but not itself")
 	journal.open_menu()
 	journal._show_journal(true)
 	var kit = journal.get_node("Journal/Page/Kit")

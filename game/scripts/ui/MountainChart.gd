@@ -23,6 +23,7 @@ const STATIONS := {
 	"cirque_moraine":Vector2(688,245), "cirque_core":Vector2(680,405),
 	"cirque_bivouac":Vector2(792,333), "cirque_arete":Vector2(796,120),
 	"cirque_chimney":Vector2(909,260), "cirque_balloon":Vector2(989,64),
+	"cirque_cloud":Vector2(1125,15),
 	"cirque_ascent":Vector2(1023,218), "cirque_pass":Vector2(1111,326),
 
 	"buried_watchtower":Vector2(60,347), "crosswind_corridor":Vector2(189,261),

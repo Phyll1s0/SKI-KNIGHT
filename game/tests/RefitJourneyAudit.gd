@@ -97,8 +97,11 @@ func _run() -> void:
 	var point = map.get_node("SavePoint1")
 	p.travel_rescue_passage(point.global_position)
 	await _frames(15)
+	GameManager.take_damage(29)
 	var rest = point._rest_menu
 	_expect(rest.open_menu(), "open a real rest point")
+	var rest_disk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
+	_expect(rest_disk.player_hp==GameManager.player_max_hp and rest_disk.gold==gold,"camp arrival restores and saves before selecting a tile")
 	rest._refit_button.pressed.emit()
 	await _frames(5)
 	var bench = rest._bench
@@ -108,6 +111,16 @@ func _run() -> void:
 		and not EquipmentManager.has_equipment(BOARD), "refitting never unlocks the shop board")
 	bench.leave.pressed.emit()
 	rest.close_menu()
+	var field = map.get_node("HUD/FieldKit")
+	for action in ["field_kit","move_right","move_left","ui_cancel"]:
+		var key := InputEventAction.new()
+		key.action = action
+		key.pressed = true
+		get_viewport().push_input(key)
+		await _frames(2)
+		if action != "ui_cancel":
+			_expect(field.visible and get_tree().paused and field.gear==(action=="move_right"),"inspect kit: "+action)
+	_expect(not field.visible and not get_tree().paused,"kit returns control to the rider")
 	var pause = map._get_pause_menu()
 	pause.open_menu()
 	pause.get_node("VBox/EquipmentBtn").pressed.emit()

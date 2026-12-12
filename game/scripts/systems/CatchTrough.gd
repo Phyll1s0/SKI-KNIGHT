@@ -6,7 +6,7 @@ func _draw() -> void:
 	var end := profile[-1].x
 	for x in range(0,int(end)+1,6):
 		var t := float(x)/end
-		bottom.append(Vector2(x,surface_y(x)+3+sin(t*PI)*22))
+		bottom.append(Vector2(x,surface_y(x)+10+sin(t*PI)*15))
 	var face := PackedVector2Array(profile)
 	for i in range(bottom.size()-1,-1,-1):
 		face.append(bottom[i])
@@ -17,4 +17,4 @@ func _draw() -> void:
 		uv.append(sample_at/Structures.SHEET.get_size())
 	draw_colored_polygon(face,Color("#aabaCA"),uv,Structures.SHEET)
 	draw_polyline(bottom,Color("#423f40"),2.2,true)
-	preload("res://scripts/systems/Firn.gd").crest(self,profile,18.0,Color("#d8efff"),true)
+	preload("res://scripts/systems/Firn.gd").crest(self,profile,12.0,Color("#d8efff"))

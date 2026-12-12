@@ -6,6 +6,7 @@ const INK := Color("#102131")
 const COURTS := {"star_vault":"IceLynxBoss","wind_chapel":"FrozenGuardBoss",
 	"chain_crucible":"AvalancheGiantBoss","crown_sanctum":"SnowKingBoss"}
 var _keeper: Node
+var wallet: Label
 var _keeper_trail := 1.0
 @onready var hp_bar: Control = $TrailGauge
 var _health := 1.0
@@ -19,12 +20,32 @@ var _counter := 0.0
 var _player: CharacterBody2D
 
 func _ready() -> void:
+	add_child(preload("res://scripts/ui/FieldKit.gd").new())
 	hp_bar.draw.connect(_draw_gauge)
+	var coin := preload("res://scripts/systems/TrailHardware.gd").new()
+	coin.part = coin.Part.COIN
+	coin.position = Vector2(28,71)
+	hp_bar.add_child(coin)
+
+	wallet = Label.new()
+	wallet.position = Vector2(47,56)
+	wallet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wallet.add_theme_font_override("font",SceneManager.get_ui_font())
+	wallet.add_theme_font_size_override("font_size",19)
+	wallet.add_theme_color_override("font_color",Color("#ffe3a5"))
+	wallet.add_theme_color_override("font_outline_color",INK)
+	wallet.add_theme_constant_override("outline_size",5)
+	wallet.text = str(GameManager.gold)
+	GameManager.gold_changed.connect(_update_gold)
+	hp_bar.add_child(wallet)
 	GameManager.hp_changed.connect(_on_hp_changed)
 	GameManager.room_changed.connect(_on_map_room_changed)
 	_on_hp_changed(GameManager.player_hp, GameManager.player_max_hp)
 	_trail = _health
 	_find_player.call_deferred()
+
+func _update_gold(amount: int) -> void:
+	wallet.text = str(amount)
 
 func _find_player() -> void:
 	_player = get_parent().get_node_or_null("Player") as CharacterBody2D

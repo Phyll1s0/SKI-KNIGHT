@@ -190,7 +190,7 @@ func _add_entry_valley_landmarks() -> void:
 	_MAP_VISUAL_HELPER.add_region_foreground_set(
 		world, "TrainingBellForegroundSet", _TRAINING_FOREGROUND_TEXTURE,
 		[
-			{"position": Vector2(397, 578), "scale": 0.48, "z_index": -2},
+			{"position": Vector2(397, 596), "scale": 0.44, "z_index": -2},
 			{"position": Vector2(3720, 622), "scale": 0.48, "flip_h": true, "z_index": -2},
 		],
 		0, Rect2(0, 120, _ENTRY_VALLEY_RIGHT, 820), Color(0.92, 0.98, 1.0, 0.48)
@@ -198,6 +198,18 @@ func _add_entry_valley_landmarks() -> void:
 	TrailArt.place(world, "TrainingFlag", TrailArt.PENNANT, Vector2(1070,702), Vector2(84,103))
 	TrailArt.place(world, "LookoutFrame", TrailArt.TRESTLE, Vector2(1680,435), Vector2(200,156), Color("#b2bfca"))
 	world.draw.connect(_draw_spur.bind(world))
+	var drift := Node2D.new()
+	drift.name = "DriftAtEaves"
+	drift.z_index = -4
+	add_child(drift)
+	drift.draw.connect(_powder.bind(drift))
+
+func _powder(drift: Node2D) -> void:
+	const Snow := preload("res://scripts/systems/Firn.gd")
+	Snow.crest(drift,PackedVector2Array([Vector2(65,658),Vector2(96,657),Vector2(121,661),
+		Vector2(153,670),Vector2(196,677),Vector2(220,681)]),29,Color("#b6ccdf"),true)
+	Snow.crest(drift,PackedVector2Array([Vector2(319,681),Vector2(349,675),Vector2(374,668),
+		Vector2(400,667),Vector2(432,675),Vector2(478,680)]),25,Color("#b8d0e6"),true)
 
 func _draw_spur(world: Node2D) -> void:
 	Section.draw_scree(world,PackedVector2Array([Vector2(4000,752),Vector2(4122,675),

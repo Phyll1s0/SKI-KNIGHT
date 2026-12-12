@@ -411,6 +411,7 @@ func _on_final_boss_defeated() -> void:
 	_set_post_boss_savepoints_enabled(true)
 	_set_exit_portal_unlocked(true)
 	_set_final_ending_visuals_visible(true)
+	SaveSystem.save()
 	await _play_final_ending_sequence()
 	SaveSystem.save()
 	NotificationManager.show_item_acquired("新雪道已开启", "沿王座右侧的雪道滑向山脚")

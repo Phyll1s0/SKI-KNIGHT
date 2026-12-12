@@ -93,6 +93,14 @@ const ACTIONS := [
 		],
 	},
 	{
+		"action": "field_kit",
+		"label": "徽记与雪具",
+		"default_binding": {"kind": "key", "keycode": KEY_I},
+		"fallback_bindings": [
+			{"kind": "joy_button", "button_index": JOY_BUTTON_DPAD_DOWN},
+		],
+	},
+	{
 		"action": "open_story_log",
 		"label": "剧情日志",
 		"default_binding": {"kind": "key", "keycode": KEY_N},

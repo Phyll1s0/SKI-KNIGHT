@@ -85,10 +85,11 @@ func _draw() -> void:
 		draw_line(weight,weight+Vector2(dx,13),BEAM,1.8,true)
 	draw_texture_rect_region(Structures.WORKS,Rect2(weight+Vector2(-15,10),Vector2(30,19)),BASKET,Color("#b6c4cb"))
 	# The sling hangs from both abutments, not from the moving bridge leaves.
-	for hanger in [[WEST,1220.0],[EAST,1702.0]]:
+	for hanger in [[WEST,1172.0],[WEST,1220.0],[EAST,1702.0]]:
 		var pin: Vector2 = hanger[0]+Vector2.DOWN*7
 		var hem := _foot($CatchBed,hanger[1])+Vector2.DOWN*9
 		draw_line(pin,hem,Color("#474f59"),3,true)
+		draw_texture_rect_region(Structures.PIERS,Rect2(hem-Vector2(12,3),Vector2(24,7)),SILL,Color("#b7c6cf"))
 		draw_line(pin+Vector2.RIGHT,hem+Vector2.RIGHT,Color("#a29c8a"),0.9,true)
 	for side in [-1,1]:
 		var hinge := EAST if side==-1 else WEST

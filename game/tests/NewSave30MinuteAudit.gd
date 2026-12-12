@@ -31,8 +31,8 @@ func _run() -> void:
 	EquipmentManager.unlocked_level[EquipmentManager.Slot.HELMET] = 1
 	GameManager.gold = 31
 	PlaytestTelemetry.record_purchase("头盔", 45)
-	GameManager.player_level = 5
-	GameManager.level_up.emit(5)
+	GameManager.player_level = 2
+	GameManager.level_up.emit(2)
 	_set_elapsed_minutes(23.0)
 	GameManager.set_story_flag("boss1_intro_seen", true)
 	_set_elapsed_minutes(26.0)
@@ -99,7 +99,7 @@ func _test_report(report: Dictionary) -> void:
 	_expect(int(summary.get("death_count", -1)) == 1, "death count records the simulated death")
 	_expect(int(summary.get("navigation_stall_count", -1)) == 1, "165-second room stall is recorded as a navigation point")
 	_expect(int(summary.get("purchase_count", -1)) == 1, "purchase timing is recorded")
-	_expect(int(summary.get("current_level", -1)) == 5, "30-minute level is captured")
+	_expect(int(summary.get("current_level", -1)) == 2, "30-minute level is captured")
 	var bosses: Array = report.get("boss_timing", [])
 	_expect(bosses.size() == 4, "all four Boss timing rows are present")
 	if not bosses.is_empty():

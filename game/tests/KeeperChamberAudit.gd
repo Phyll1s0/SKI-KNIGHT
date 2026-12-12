@@ -55,6 +55,8 @@ func _run() -> void:
 		await _frames(6)
 		_expect(boss._phase2 and SoundManager._score_key==cue+"Rise",chapter+" escalates on the actual phase change")
 		boss._die()
+		var disk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
+		_expect(disk.story_flags.get(info[4],false),chapter+" saves before the victory sequence")
 		await _frames(950 if chapter == "SnowyPeak" else 450)
 		_expect(GameManager.has_story_flag(info[4]) and back.can_focus() and SoundManager._score_key==chapter,chapter+" restores the exit and chapter score")
 		_expect(InteractionFocus.focused==back,chapter+" return door has input focus")

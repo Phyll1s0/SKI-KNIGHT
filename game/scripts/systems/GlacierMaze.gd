@@ -118,6 +118,7 @@ func _dress_first_lock() -> void:
 	for skin in gate.get_children():
 		if String(skin.name).ends_with("SurfaceSnow"): skin.hide()
 	var size: Vector2 = gate.get_node("Col").shape.size
+	Art.place(gate,"StarSeal",Art.STAR,Vector2(-22,90),Vector2(65,74),Color("#fff2b5"),2)
 	Art.place(visual,"SealedGrille",Art.GRILLE,Vector2(0,173-gate.position.y),
 		Vector2(size.x+23, minf(size.y,204)))
 
@@ -142,7 +143,7 @@ func _setup_noncombat_interaction() -> void:
 		"position": Vector2(824, 812),
 		"display_name": "融冰营地烽火",
 		"prompt": "点亮烽火",
-		"completion": "冰层深处传来融水声。",
+		"completion": "西侧吊篮解冻了。余火还在，能暖一盏引航灯。",
 		"style": 1,
 		"heal_ratio": 0.12,
 	})
@@ -175,9 +176,12 @@ func _build_lock_vault() -> void:
 		door.name = "VaultReturn" if inside else "VaultMouth"
 		door.position = INNER_DOOR if inside else OUTER_DOOR
 		door.into_wall = true
-		door.passage_verb = "出洞" if inside else "入洞"
+		door.passage_verb = "出洞" if inside else "挑战岚爪"
 		door.rider = _player
 		add_child(door)
+		if not inside:
+			door.get_node("Bell").hide()
+			door.mouth.scale *= 0.72
 		if inside:
 			_return_door = door
 			door.other = $VaultMouth
@@ -190,6 +194,13 @@ func _draw_vault_floor(canvas: Node2D) -> void:
 	preload("res://scripts/systems/Firn.gd").crest(canvas,PackedVector2Array([Vector2(-80,560),Vector2(1360,560)]),55)
 
 func _refresh_room_membership() -> void:
+	if is_instance_valid(_player) and _player.aboard_balloon:
+		var sky_camera: Camera2D = _player.get_node("Camera2D")
+		sky_camera.limit_left = 5840
+		sky_camera.limit_top = -1540
+		sky_camera.limit_right = 11440
+		sky_camera.limit_bottom = 1160
+		return
 	var previous := _active_map_room_id
 	super._refresh_room_membership()
 	if previous == _active_map_room_id or not is_instance_valid(_player): return
@@ -218,6 +229,9 @@ func _set_blizzard_portal_unlocked(is_unlocked: bool) -> void:
 	_return_door.set("rider",_player if is_unlocked else null)
 	$LockShutter/Col.set_deferred("disabled", is_unlocked)
 	$LockShutter.visible = not is_unlocked
+	$VaultMouth.right_reach = 87.0 if is_unlocked else 246.0
+	$VaultMouth.passage_verb = "入洞" if is_unlocked else "挑战岚爪"
+	$VaultMouth._refresh()
 	if not is_instance_valid(_portal_to_blizzard):
 		return
 	_portal_to_blizzard.set_deferred("monitoring", is_unlocked)

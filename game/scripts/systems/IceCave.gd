@@ -882,6 +882,7 @@ func _on_boss3_defeated() -> void:
 	GameManager.set_story_flag(_BOSS3_DEFEATED_FLAG, true)
 	_set_boss3_arena_locked(false)
 	_set_peak_portal_unlocked(true)
+	SaveSystem.save()
 	await SceneManager.show_story_quote(_BOSS3_DEFEAT_QUOTE, 5.0)
 
 func _set_boss3_arena_locked(is_locked: bool) -> void:

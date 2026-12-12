@@ -17,7 +17,7 @@ func _run() -> void:
 	GameManager.player_hp = 44
 	GameManager.on_enemy_killed()
 	_expect(GameManager.player_hp==54,"learn the controls with the original patrol heal")
-	_expect(GameManager.expected_max_hp_for_level(10)==145 and GameManager.expected_attack_for_level(10)==24,"first act curve")
+	_expect(GameManager.expected_max_hp_for_level(3)==124 and GameManager.expected_attack_for_level(3)==19,"first act curve")
 	var count := 0
 	for chapter: String in BOSSES:
 		var map = load("res://scenes/maps/"+chapter+".tscn").instantiate()
@@ -115,8 +115,13 @@ func _old_slot() -> void:
 	GameManager.player_max_hp = 307
 	GameManager.player_attack = 54
 	SaveSystem.save()
+	var legacy: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
+	legacy.erase("growth_version")
+	var old := FileAccess.open(SaveSystem.SAVE_PATH,FileAccess.WRITE)
+	old.store_string(JSON.stringify(legacy))
+	old.close()
 	for i in 2:
 		_expect(SaveSystem.load_save(),"load level 40")
 		await SceneManager.scene_transition_finished
-		_expect(GameManager.player_max_hp==217 and GameManager.player_attack==39,"old stats migrate once")
+		_expect(GameManager.player_level==10 and GameManager.player_max_hp==199 and GameManager.player_attack==33,"old stats migrate once")
 		SaveSystem.save()

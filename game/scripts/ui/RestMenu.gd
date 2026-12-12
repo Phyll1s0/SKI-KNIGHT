@@ -7,6 +7,9 @@ var _screen: Control = null
 var _status_label: Label = null
 var _skin_button: Button = null
 var _refit_button: Button
+@onready var _caption := Label.new()
+@onready var _choices := HBoxContainer.new()
+const PINS := preload("res://assets/generated/foregrounds/oath_brooches.webp")
 const INK := preload("res://scripts/ui/SummitUI.gd")
 const BENCH := preload("res://scripts/ui/RefitBench.gd")
 var _bench: BENCH
@@ -27,6 +30,8 @@ func open_menu() -> bool:
 	if _save_point == null or not _save_point.has_method("has_nearby_player") \
 			or not bool(_save_point.call("has_nearby_player")):
 		return false
+	if visible or get_tree().paused or not _save_point.rest_and_save():
+		return false
 	visible = true
 	if not get_tree().paused:
 		get_tree().paused = true
@@ -34,12 +39,10 @@ func open_menu() -> bool:
 	else:
 		_did_pause_tree = false
 	var room_name := GameManager.current_room_name
-	_status_label.text = room_name if not room_name.is_empty() else "当前休息节点"
+	_status_label.text = room_name if not room_name.is_empty() else "风雪暂歇"
 	_refresh_skin_button()
 	_show_bench(false)
-	var restore_button := get_node_or_null("Screen/Panel/Margin/Content/Restore") as Button
-	if restore_button != null:
-		restore_button.grab_focus()
+	_focus_choice(_refit_button)
 	return true
 
 func close_menu() -> void:
@@ -108,7 +111,8 @@ func _refresh_skin_button() -> void:
 	_skin_button.disabled = not unlocked
 	if unlocked:
 		var blonde_equipped := GameManager.has_story_flag(_BLONDE_SKIN_EQUIPPED_FLAG)
-		_skin_button.text = "切换发色：%s" % ("冰蓝银白" if blonde_equipped else "晨曦淡金")
+		_skin_button.set_meta("caption","切换发色：%s" % ("冰蓝银白" if blonde_equipped else "晨曦淡金"))
+		if _skin_button.has_focus(): _focus_choice(_skin_button)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
@@ -133,7 +137,7 @@ func _show_bench(active: bool) -> void:
 		if _bench != null:
 			_bench.hide()
 		var ready_parts := EquipmentManager.REFITS.keys().any(EquipmentManager.can_refit)
-		_refit_button.text = "装备改良  ◆" if ready_parts else "装备改良"
+		_refit_button.set_meta("caption","装备改良  ◆" if ready_parts else "装备改良")
 		_refit_button.grab_focus()
 
 func _build_ui() -> void:
@@ -145,7 +149,7 @@ func _build_ui() -> void:
 
 	var dim := ColorRect.new()
 	dim.name = "Dim"
-	dim.color = Color(0.01, 0.025, 0.045, 0.91)
+	dim.color = Color(0.01, 0.025, 0.045, 0.74)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_screen.add_child(dim)
@@ -156,72 +160,69 @@ func _build_ui() -> void:
 	panel.anchor_top = 0.5
 	panel.anchor_right = 0.5
 	panel.anchor_bottom = 0.5
-	panel.offset_left = -195.0
-	panel.offset_top = -279.0
-	panel.offset_right = 195.0
-	panel.offset_bottom = 279.0
+	panel.offset_left = -530
+	panel.offset_top = -198
+	panel.offset_right = 530
+	panel.offset_bottom = 198
 	panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_screen.add_child(panel)
-
-	var margin := MarginContainer.new()
-	margin.name = "Margin"
-	margin.add_theme_constant_override("margin_left", 30)
-	margin.add_theme_constant_override("margin_right", 30)
-	margin.add_theme_constant_override("margin_top", 24)
-	margin.add_theme_constant_override("margin_bottom", 24)
-	panel.add_child(margin)
-
 	var content := VBoxContainer.new()
-	content.name = "Content"
-	content.add_theme_constant_override("separation", 8)
+	content.add_theme_constant_override("separation",20)
 	content.alignment = BoxContainer.ALIGNMENT_CENTER
-	margin.add_child(content)
-	var title := Label.new()
-	title.name = "Title"
-	title.text = "休息节点"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	INK.heading(title, 45)
-	content.add_child(title)
-
+	panel.add_child(content)
 	_status_label = Label.new()
-	_status_label.name = "Status"
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_status_label.add_theme_font_size_override("font_size", 15)
-	_status_label.add_theme_color_override("font_color", Color(0.66, 0.86, 0.94, 1.0))
-	if font != null:
-		_status_label.add_theme_font_override("font", font)
+	INK.heading(_status_label,44)
 	content.add_child(_status_label)
+	_choices.alignment = BoxContainer.ALIGNMENT_CENTER
+	_choices.add_theme_constant_override("separation",15)
+	content.add_child(_choices)
+	_refit_button = _choice("Refit","装备改良",EquipmentManager.gear_icon(EquipmentManager.Slot.SNOWBOARD),_show_bench.bind(true))
+	_choice("Oaths","调整雪誓徽记",_pin(2),open_oath_menu)
+	_choice("Map","区域地图",_keepsake(Rect2(1040,510,486,500)),open_area_map)
+	_choice("StoryLog","查看剧情日志",_keepsake(Rect2(6,0,503,503)),open_story_log)
+	_skin_button = _choice("CosmeticSkin","发色",_pin(1),toggle_cosmetic_skin)
+	_choice("Close","启程",_pin(0),close_menu)
+	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_caption.add_theme_font_override("font",font)
+	_caption.add_theme_font_size_override("font_size",25)
+	_caption.add_theme_color_override("font_color",INK.GOLD)
+	content.add_child(_caption)
 
-	var restore := _make_menu_button("Restore", "恢复并存档", font)
-	restore.pressed.connect(func(): restore_and_save())
-	content.add_child(restore)
-	_refit_button = _make_menu_button("Refit", "装备改良", font)
-	_refit_button.pressed.connect(_show_bench.bind(true))
-	content.add_child(_refit_button)
-	var map_button := _make_menu_button("Map", "查看本区地图", font)
-	map_button.pressed.connect(open_area_map)
-	content.add_child(map_button)
-	var story_button := _make_menu_button("StoryLog", "查看剧情日志", font)
-	story_button.pressed.connect(open_story_log)
-	content.add_child(story_button)
-	var oath_button := _make_menu_button("Oaths", "调整雪誓徽记", font)
-	oath_button.pressed.connect(open_oath_menu)
-	content.add_child(oath_button)
-	_skin_button = _make_menu_button("CosmeticSkin", "切换发色：晨曦淡金", font)
-	_skin_button.visible = false
-	_skin_button.pressed.connect(toggle_cosmetic_skin)
-	content.add_child(_skin_button)
-	var close_button := _make_menu_button("Close", "返回", font)
-	close_button.pressed.connect(close_menu)
-	content.add_child(close_button)
+func _keepsake(rect: Rect2) -> Texture2D:
+	var icon := AtlasTexture.new()
+	icon.atlas = preload("res://assets/generated/foregrounds/pass_keepsakes.png")
+	icon.region = rect
+	return icon
 
-func _make_menu_button(node_name: String, button_text: String, font: Font) -> Button:
+func _pin(index: int) -> Texture2D:
+	var icon := AtlasTexture.new()
+	icon.atlas = PINS
+	icon.region = Rect2(index%3*192,floori(index/3.0)*192,192,192)
+	return icon
+
+func _focus_choice(button: Button) -> void:
+	_caption.text = button.get_meta("caption")
+	for choice in _choices.get_children():
+		choice.self_modulate = Color.WHITE if choice == button else Color("#9bb3cb")
+		choice.queue_redraw()
+
+func _choice(id: String, title: String, icon: Texture2D, action: Callable) -> Button:
 	var button := Button.new()
-	button.name = node_name
-	button.text = button_text
-	button.custom_minimum_size = Vector2(0, 43)
+	button.name = id
+	button.set_meta("caption",title)
+	button.custom_minimum_size = Vector2(150,150)
+	button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	INK.style_button(button)
-	button.add_theme_font_size_override("font_size", 19)
-	if font != null:
-		button.add_theme_font_override("font", font)
+	button.draw.connect(func():
+		var c := button.size/2
+		var active := button.has_focus()
+		var d := 110 if active else 88
+		button.draw_circle(c,62,Color("#081728bb"),true,-1,true)
+		button.draw_arc(c,61,0,TAU,64,INK.GOLD if active else Color("#89adc477"),1.6,true)
+		button.draw_texture_rect(icon,Rect2(c-Vector2.ONE*d/2,Vector2.ONE*d),false)
+	)
+	button.focus_entered.connect(_focus_choice.bind(button))
+	button.pressed.connect(action)
+	_choices.add_child(button)
 	return button
