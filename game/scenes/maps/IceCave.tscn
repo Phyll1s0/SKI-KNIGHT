@@ -431,9 +431,7 @@ position = Vector2(1500, 1058)
 [node name="TurretDeep1" parent="." instance=ExtResource("5")]
 position = Vector2(1900, 1009)
 
-; 下层中端
-[node name="SnowmanDeep3" parent="." instance=ExtResource("4")]
-position = Vector2(2300, 1058)
+; Keep the supply ledge and the waterfall exit directly beneath it free of patrols.
 
 [node name="ArmoredIceBear2" parent="." instance=ExtResource("12")]
 position = Vector2(2800, 1058)

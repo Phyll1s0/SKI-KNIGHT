@@ -1,15 +1,19 @@
 extends Sprite2D
 
-enum Part { BRAZIER, FLAME, VANE, WINCH, BLUE_LAMP, POST, CACHE, EMPTY_CACHE, SPIKES, LIFT, COIN, PENDANT }
+enum Part { BRAZIER, FLAME, VANE, WINCH, BLUE_LAMP, POST, CACHE, EMPTY_CACHE, SPIKES, LIFT, COIN, PENDANT, MAIL, SKIS, CRYSTAL, PACK, CAIRN, GATE }
 const REGIONS := [
 	Rect2(32,113,320,202), Rect2(414,7,315,318), Rect2(780,6,319,331), Rect2(1149,32,380,294),
 	Rect2(89,352,209,318), Rect2(441,345,249,330), Rect2(795,409,320,248), Rect2(1190,357,306,311),
-	Rect2(6,797,371,122), Rect2(393,823,367,67), Rect2(837,726,246,253), Rect2(1289,694,113,301)
+	Rect2(6,797,371,122), Rect2(393,823,367,67), Rect2(837,726,246,253), Rect2(1289,694,113,301),
+	Rect2(42,101,445,357), Rect2(615,16,312,462), Rect2(1087,14,392,465),
+	Rect2(60,529,405,450), Rect2(535,580,480,384), Rect2(1092,529,406,457)
 ]
 const SIZES := [
 	Vector2(86,54), Vector2(58,62), Vector2(115,116), Vector2(107,84),
 	Vector2(51,78), Vector2(64,86), Vector2(66,51), Vector2(66,67),
-	Vector2(120,33), Vector2(202,23), Vector2(25,25), Vector2(24,60)
+	Vector2(120,33), Vector2(202,23), Vector2(25,25), Vector2(24,60),
+	Vector2(67,54), Vector2(67,99), Vector2(68,80),
+	Vector2(57,64), Vector2(80,64), Vector2(82,92)
 ]
 
 @export var part: Part
@@ -17,7 +21,7 @@ const SIZES := [
 
 func _ready() -> void:
 	# GoldPickup is preloaded by an autoload before first-run texture import.
-	texture = load("res://assets/generated/foregrounds/trail_hardware.webp")
+
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	region_enabled = true
 	region_filter_clip_enabled = true
@@ -27,11 +31,17 @@ func _ready() -> void:
 func display(piece: Part) -> void:
 	part = piece
 	region_rect = REGIONS[part]
-	if part == Part.LIFT:
+	if part >= Part.MAIL:
+		texture = load("res://assets/generated/foregrounds/pass_keepsakes.png")
+	elif part != Part.LIFT:
+		texture = load("res://assets/generated/foregrounds/trail_hardware.webp")
+	else:
 		texture = load("res://assets/generated/foregrounds/freight_gear.webp")
 		region_rect = Rect2(736,477,791,109)
 	scale = SIZES[part] / region_rect.size
 	offset = Vector2(0, -region_rect.size.y * 0.5) if part != Part.COIN else Vector2.ZERO
+	if part == Part.GATE:
+		offset.x = 0.28 * region_rect.size.x
 
 func set_lit(lit: bool) -> void:
 	if lit:
@@ -44,5 +54,5 @@ func set_lit(lit: bool) -> void:
 func _physics_process(_delta: float) -> void:
 	# Only paint moves. The map owns all collision shapes and interaction radii.
 	preload("res://scripts/systems/SnowContact.gd").seat(self, SIZES[part].x,
-		part in [Part.WINCH, Part.CACHE, Part.EMPTY_CACHE], 3.0)
+		part in [Part.WINCH, Part.CACHE, Part.EMPTY_CACHE, Part.MAIL, Part.PACK], 3.0)
 	set_physics_process(false)

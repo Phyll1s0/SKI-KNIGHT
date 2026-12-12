@@ -1,0 +1,117 @@
+extends "res://tests/SkiTraversalAudit.gd"
+
+func _ready() -> void:
+	_run.call_deferred()
+
+func _run() -> void:
+	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
+		get_tree().quit(2)
+		return
+	TrailOptions.values.titles = false
+	for chapter in ["TestMap","GlacierMaze","BlizzardHighlands","SnowyPeak"]:
+		var m = load("res://scenes/maps/"+chapter+".tscn").instantiate()
+		m.area_title = ""
+		get_tree().root.add_child(m)
+		get_tree().current_scene = m
+		await _frames(45)
+		if chapter == "TestMap":
+			var guard = m.get_node("Enemy5")
+			_expect(absf(guard.position.x-3400)<100 and guard.slash_windup>0.4,"tutorial patrol stays clear of the pass supply")
+			var damage: int = guard.attack_damage
+			m.respawn_delay = 0.04
+			guard.queue_free()
+			await _frames(13)
+			var replacement = m.get_node("Enemy5")
+
+			_expect(replacement.attack_damage == damage and replacement.slash_windup>0.4 and replacement.patrol_range==78,"respawn keeps encounter timing and scales damage only once")
+		elif chapter == "GlacierMaze":
+			var trap = m.get_node("IceSpikeTrapB")
+			for enemy in m.get_children():
+				if enemy.is_in_group("enemy") and enemy.is_visible_in_tree():
+					_expect(enemy.position.distance_to(trap.position)>155, "melt lever has a clear approach")
+		elif chapter == "BlizzardHighlands":
+			var prev := 860.0
+			for x in range(1850,2251,10):
+				var start := Vector2(x,825)
+				var hit = m.get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(start,start+Vector2.DOWN*300,1))
+				_expect(not hit.is_empty() and absf(hit.position.y-prev)<10,"continuous wind trench at "+str(x))
+				if hit: prev = hit.position.y
+		if m.has_node("FlagRun"):
+			await _trial(m)
+			if chapter == "BlizzardHighlands":
+				await _wind_lines(m)
+		get_tree().current_scene = self
+		m.free()
+		await _frames(5)
+	for f in failures: push_error("FLAG_RUN_AUDIT: "+f)
+	if failures.is_empty(): print("FLAG_RUN_AUDIT_OK")
+	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _wind_lines(m) -> void:
+	# Isolate the lift from attacks and exposure. Passing under it must never launch the rider.
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if m.is_ancestor_of(enemy): enemy.process_mode = Node.PROCESS_MODE_DISABLED
+	m.cold_zone = false
+	var p = m._player
+	p.travel_rescue_passage(Vector2(1020,795))
+	await _frames(45)
+	var before := GameManager.player_hp
+	for target in [1390,1830,2280,2840]:
+		await _ski(p,target)
+		_expect(p.is_on_floor() and absf(p.position.x-target)<24,"wind runout "+str(target))
+	_expect(GameManager.player_hp==before,"passing the second updraft does not cause fall damage")
+	p.travel_rescue_passage(Vector2(2250,535))
+	await _frames(35)
+	await _ski(p,2900)
+	_expect(p.is_on_floor() and absf(p.position.x-2900)<24 and p.position.y<560,"continuous mid gallery")
+
+func _trial(m) -> void:
+	var run = m.get_node("FlagRun")
+	var p = m._player
+	var mouth = m.get_node("RunMouth")
+	var save_at := GameManager.respawn_position
+	p.travel_rescue_passage(mouth.position+Vector2.UP*32)
+	Input.action_press("brake")
+	await _frames(24)
+	print("door ",p.position," ",m._active_map_room_id)
+	_press_interact()
+	await _frames(80)
+	Input.action_release("brake")
+	_expect(m._active_map_room_id == run.room_id,"enter "+run.room_id)
+	if m._active_map_room_id != run.room_id: return
+	for i in run.course.size()-1:
+		var d: Vector3 = run.course[i]
+		if i == 1:
+			Input.action_press("move_right")
+			await _frames(12)
+			Input.action_release("move_right")
+			await _ski(p,run.position.x+d.x+d.z-30)
+			Input.action_press("move_right")
+			await _frames(14)
+			Input.action_release("move_right")
+			await _frames(78)
+			print("retry ",run.to_local(p.global_position), " ",run.last_safe)
+			_expect(run.last_safe==1 and p.is_on_floor() and absf(p.position.x-run.position.x-d.x-d.z*0.5)<12,"retry at second flag")
+		await _ski(p,run.position.x+d.x+d.z-55)
+		Input.action_press("move_right")
+		await _frames(17 if run.advanced else 14)
+		await _hop_toward("move_right",48)
+		Input.action_press("brake")
+		await _frames(46)
+		Input.action_release("brake")
+		var where: Vector2 = run.to_local(p.global_position)
+		var next: Vector3 = run.course[i+1]
+		print("jump ",i," ",where," safe ",run.last_safe)
+		var landed: bool = p.is_on_floor() and where.x >= next.x and where.x <= next.x+next.z
+		_expect(landed,run.room_id+" jump "+str(i))
+		if not landed: return
+	var prize = run.get_node("Prize")
+	await _ski(p,prize.global_position.x)
+	_press_interact()
+	await _frames(25)
+	_expect(GameManager.has_story_flag(prize.cache_id) and not prize.can_focus(),"prize "+run.room_id)
+	_expect(save_at == GameManager.respawn_position,"trial must preserve checkpoint")
+	await _ski(p,m.get_node("RunFinish").position.x)
+	_press_interact()
+	await _frames(80)
+	_expect(p.global_position.distance_to(mouth.position)<84,"leave "+run.room_id)

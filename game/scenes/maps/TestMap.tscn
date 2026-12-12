@@ -212,7 +212,7 @@ profile = PackedVector2Array(0,0, 80,-2, 160,0)
 position = Vector2(1680, 259)
 cache_id = "hidden_cache_training_peak"
 gold_reward = 35
-cache_title = "训练场旧补给"
+cache_title = "训练场旧背包"
 cache_description = "旧滑雪训练场留下的金币袋。它被藏在最高的平台上，像师父故意留给回头看的人。"
 cache_mark_name = "训练坡旧刻线"
 
@@ -235,7 +235,11 @@ position = Vector2(8020, 400)
 shape = SubResource("Shape_wall_right")
 
 [node name="Enemy5" parent="." instance=ExtResource("3")]
-position = Vector2(3280, 730)
+position = Vector2(3400, 755)
+patrol_range = 78.0
+move_speed = 58.0
+slash_windup = 0.43
+slash_recovery = 0.62
 attack_damage = 9
 chase_speed = 120.0
 detect_range = 220.0
@@ -275,7 +279,9 @@ signature_text = "—— 师父的旧地图批注"
 
 [node name="EnemyBellHill" parent="." instance=ExtResource("3")]
 position = Vector2(4330, 529)
-patrol_range = 63.0
+patrol_range = 56.0
+slash_windup = 0.36
+slash_recovery = 0.54
 attack_damage = 9
 chase_speed = 120.0
 detect_range = 220.0
@@ -297,8 +303,8 @@ horizontal_force = 28.0
 position = Vector2(4550, 258)
 cache_id = "hidden_cache_entry_observatory"
 gold_reward = 70
-cache_title = "师父封存的测风箱"
-cache_description = "获得后空翻后，你终于能回到旧升降沟最高处。箱内记录着师父曾反复测量第一道锁的风向。"
+cache_title = "师父的测风罗盘"
+cache_description = "获得后空翻后，你终于能回到旧升降沟最高处。盘背刻着师父曾反复测量第一道锁的风向。"
 contributes_to_trail = false
 
 [node name="PaperNoteEntryObservatory" parent="." instance=ExtResource("11")]

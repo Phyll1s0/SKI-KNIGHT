@@ -327,8 +327,8 @@ contributes_to_trail = false
 position = Vector2(2325, 38)
 cache_id = "hidden_cache_glacier_archive"
 gold_reward = 65
-cache_title = "第一锁测绘箱"
-cache_description = "后空翻让你越过最后一段高度差。测绘箱保存着第一锁最初的山体剖面和巡夜路线。"
+cache_title = "第一锁测绘袋"
+cache_description = "后空翻让你越过最后一段高度差。袋里收着第一锁最初的山体剖面和巡夜路线。"
 contributes_to_trail = false
 
 [node name="PaperNoteGlacierArchive" parent="." instance=ExtResource("16")]
@@ -561,11 +561,17 @@ position = Vector2(2350, 705)
 
 ; ── 冰区B段守卫编组 (x=1900~2500) ──
 [node name="Snowman4" parent="." instance=ExtResource("4")]
-position = Vector2(1870, 812)
-; 冰区B入口近战守卫，和后方炮台形成夹击
+position = Vector2(1520, 700)
+patrol_range = 60.0
+allow_slide_step = false
+slash_windup = 0.36
+; 先在缓坡交手，留出冰刺前的起跳区。
 
 [node name="Snowman5" parent="." instance=ExtResource("4")]
-position = Vector2(2500, 858)
+position = Vector2(2530, 752)
+patrol_range = 66.0
+slide_windup = 0.32
+slide_recovery = 0.50
 
 ; ── FloorC段守卫编组 (x=2500~3100) ──
 [node name="Snowman7" parent="." instance=ExtResource("4")]
@@ -580,8 +586,7 @@ position = Vector2(2600, 270)
 ; 改到 HighExitStepA 顶部，避免覆盖右下补给区
 
 ; ── 中层平台守卫 ──
-[node name="SnowmanMid1" parent="." instance=ExtResource("4")]
-position = Vector2(1990, 525)
+; The old mid guard fell onto the melt lever when the ledge was removed.
 
 [node name="SnowmanMid3" parent="." instance=ExtResource("4")]
 position = Vector2(2480, 542)

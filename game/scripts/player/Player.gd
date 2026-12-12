@@ -192,7 +192,7 @@ func _apply_generated_heroine_sheet() -> void:
 	var held := sprite.frame
 	sprite.texture = texture
 	sprite.hframes = 12
-	sprite.vframes = 4
+	sprite.vframes = 5
 	sprite.frame = held
 	sprite.scale = _BASE_SPRITE_SCALE
 	preload("res://scripts/systems/EnemyAnimationTimeline.gd").align_soles(sprite,$CollisionShape2D,Skis.CONTACT_ROW)
@@ -740,9 +740,14 @@ func _draw_sword_ribbon() -> void:
 	var t := clampf(inverse_lerp(_SWORD_START,_SWORD_END,age),0,1)
 	var weight := sin(PI*t)
 	if weight < 0.02: return
-	if sprite.frame < 11 or sprite.frame > 14: return
+	var index := sprite.frame-11
+	var halfway := sprite.frame in [57,58,59]
+	if halfway: index = sprite.frame-57
+	if index < 0 or index > 3: return
 	var hub := Vector2(128,100)
-	var tip: Vector2 = TIP_PIXELS[sprite.frame-11]-hub
+	var tip: Vector2 = TIP_PIXELS[index]-hub
+	if halfway:
+		tip = tip.slerp(TIP_PIXELS[index+1]-hub,0.5)
 	var hub_local := sprite.get_rect().position+hub
 	var line := PackedVector2Array()
 	var lights := PackedColorArray()
@@ -837,7 +842,7 @@ func _update_sprite(delta: float) -> void:
 		_play_anim("attack", delta)
 	elif not is_on_floor():
 		_play_anim("jump" if velocity.y < 70 else "fall", delta)
-	elif _landing_squash_timer > 0.07:
+	elif _landing_squash_timer > 0.0:
 		_play_anim("land", delta)
 	elif _fieldwork_remaining > 0.0 and absf(velocity.x)<48:
 		_play_anim("gather", delta)
@@ -855,20 +860,20 @@ func _update_sprite(delta: float) -> void:
 	var skis = $Sprite2D/TwinSkis
 	if not is_on_floor():
 		skis.pitch = lerp_angle(skis.pitch,0.0,1.0-exp(-18.0*delta))
-	var edge := -0.075 if _current_anim_name == "brake" else (0.035 if not is_on_floor() else 0.0)
+	var edge := -0.075 if _current_anim_name == "brake" else (lerpf(0.06,0.01,smoothstep(-300,360,velocity.y)) if not is_on_floor() else 0.0)
 	skis.bank = lerpf(skis.bank,edge,1.0-exp(-15.0*delta))
 	_update_sprite_motion_pose()
 
 const _ANIM_SEQUENCES := {
 	"idle":[0], "glide":[1,31,2,32,20,33,23,34], "ski":[20,35,21,36,22,37,3,38,22,39,23,40],
 	"run":[1,25,16,26,17,27,18,28,19,29,2,30],
-	"brake":[2,41,5], "jump":[4,42,6], "fall":[6,43,7], "land":[7,44,3,45,2], "gather":[0,24,1,5,7,5,1,24,0],
-	"attack":[8,9,10,11,12,13,14,46,15,47], "hurt":[5], "dead":[7],
+	"brake":[2,41,5], "jump":[48,4,42,6], "fall":[6,43,7], "land":[7,51,5,52,3,45,2], "gather":[0,24,1,54,5,55,7,51,5,54,1,24,0],
+	"attack":[8,9,10,56,11,57,12,58,13,59,14,46,15,47], "hurt":[5], "dead":[7],
 }
-const _SWING_KEYS := [0.0,0.018,0.035,_SWORD_START,0.081,0.115,0.161,_SWORD_END,_SWORD_END+0.019,0.25]
+const _SWING_KEYS := [0.0,0.015,0.032,0.048,_SWORD_START,0.08,0.096,0.112,0.129,0.145,0.161,_SWORD_END,_SWORD_END+0.019,0.25]
 const _ANIM_FRAME_SECONDS := {
 	"idle":0.36,"glide":0.08,"ski":0.0525,"run":0.0475,"brake":0.04,"jump":0.038,
-	"fall":0.07,"land":0.024,"gather":0.038,"hurt":0.18,"dead":0.18,
+	"fall":0.07,"land":0.021,"gather":0.027,"hurt":0.18,"dead":0.18,
 }
 const _LOOPING_ANIMATIONS: Array[String] = ["idle","glide","ski","run"]
 

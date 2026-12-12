@@ -138,23 +138,23 @@ func _test_player_timeline_and_skin() -> void:
 	player.set_physics_process(false)
 	_expect(player.sprite.scale.is_equal_approx(Vector2(0.4, 0.4)) and
 			player.get_node("CollisionShape2D").shape.size == Vector2(28,48), "rider art is smaller without shrinking the physics body")
-	_expect(player.sprite.hframes * player.sprite.vframes == 48, "rider has 48 registered artwork frames")
+	_expect(player.sprite.hframes * player.sprite.vframes == 60, "rider has 60 registered artwork frames")
 	_expect(player.anim != null, "player has an AnimationPlayer")
 	for animation_name in ["idle", "run", "ski", "brake", "jump", "attack", "hurt", "dead"]:
 		_expect(player.anim.has_animation(animation_name), "player AnimationPlayer contains %s" % animation_name)
 	var default_path: String = String(player.sprite.texture.resource_path)
 	_check_painted_floor(player,0)
 	var attack: Animation = player.anim.get_animation("attack")
-	_expect(attack.track_get_key_count(0)==10, "ten sword keys share the gameplay clock")
+	_expect(attack.track_get_key_count(0)==14, "fourteen sword keys share the gameplay clock")
 	var seen := {}
 	for i in 19:
 		player._attack_visual_timer = maxf(0.0,player._ATTACK_POSE_DURATION-i/60.0)
 		player._play_anim("attack")
 		seen[player.sprite.frame] = true
-	_expect(seen.size()==10, "each sword drawing is visible at 60 Hz")
+	_expect(seen.size()==14, "each sword drawing is visible at 60 Hz")
 	var skis = player.sprite.get_node("TwinSkis")
 	_expect(player.anim.get_animation("ski").track_get_key_count(0)==12 and is_equal_approx(player.anim.get_animation("ski").length,0.63),"twice as many skiing poses without accelerating the cycle")
-	for frame in 48:
+	for frame in 60:
 		var fore: Vector2 = skis._mount(frame,true)
 		var aft: Vector2 = skis._mount(frame,false)
 		_expect(fore.distance_to(aft)>19.0,"separate ski bindings at frame "+str(frame))
@@ -176,7 +176,7 @@ func _test_boss_timelines() -> void:
 		enemy.set_physics_process(false)
 		var enemy_sprite := enemy.get_node_or_null("Sprite2D") as Sprite2D
 		var lynx := scene_path.ends_with("IceLynx.tscn")
-		_expect(enemy_sprite != null and enemy_sprite.hframes*enemy_sprite.vframes == (117 if lynx else (60 if scene_path.get_file() in ["FrozenGuard.tscn","AvalancheGiant.tscn"] else 12)), "%s uses its full pose atlas" % scene_path.get_file())
+		_expect(enemy_sprite != null and enemy_sprite.hframes*enemy_sprite.vframes == (117 if lynx else 60), "%s uses its full pose atlas" % scene_path.get_file())
 		if lynx:
 			var image := Image.load_from_file(ProjectSettings.globalize_path(enemy_sprite.texture.resource_path))
 			_expect(image.get_size()==Vector2i(2592,2080),"vault atlas cell dimensions match the sprite")
@@ -186,6 +186,18 @@ func _test_boss_timelines() -> void:
 				_expect(bounds.has_area() and cell.get_pixel(0,0).a==0, "clean transparent lynx pose %d"%i)
 		_check_painted_floor(enemy, 0)
 		var states: Dictionary = enemy.get_script().get_script_constant_map().get("State", {})
+		if scene_path.ends_with("SnowKing.tscn"):
+			for action in ["CLEAVE_WINDUP","CLEAVE","BLIZZARD_CAST","SLAM_AIR","CHARGE_WINDUP"]:
+				enemy._change_state(states[action])
+				var poses := {}
+				for tick in 48:
+					enemy._state_timer = tick/60.0
+					enemy._update_visual()
+					poses[enemy_sprite.frame] = true
+				_expect(poses.size() >= (5 if action == "CLEAVE" else 8), "king moves through "+action)
+				_expect(not poses.has(9), "no landing eruption during "+action)
+			enemy._change_state(states.SLAM_LAND)
+			_expect(enemy_sprite.frame == 9,"ice erupts at impact")
 		if states.has("DEAD") and enemy.has_method("_change_state"):
 			enemy.call("_change_state", int(states.get("DEAD")))
 			_expect(enemy_sprite.frame == (62 if lynx else 11), "%s has a dedicated final death frame" % scene_path.get_file())
@@ -199,6 +211,10 @@ func _test_common_pose_registration() -> void:
 		var sprite: Sprite2D = enemy.get_node("Sprite2D")
 		_expect(sprite.hframes == entry[1] and sprite.texture.get_width() == entry[2] * sprite.hframes, "%s plays only complete poses" % entry[0])
 		var samples := [0,8,14,17,23,26,29,32] if entry[0]=="SnowmanSoldier" else [0,1,2]
+		if entry[0] == "IceCat":
+			_expect(sprite.vframes == 4,"twenty planted cat poses")
+			samples = range(20)
+			samples.erase(4) # defeat pose lies on its side
 		for frame in samples:
 			_check_painted_floor(enemy, frame)
 		enemy.free()

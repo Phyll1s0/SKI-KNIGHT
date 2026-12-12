@@ -156,11 +156,11 @@ func _update_visual() -> void:
 		State.PUNCH:
 			POSES.play(sprite, [3, 4, 5], _state_timer, 0.18)
 		State.SWEEP_WINDUP:
-			POSES.play(sprite, [3, 6], _state_timer, 0.46)
+			POSES.play(sprite, [0, 3, 6], _state_timer, 0.46)
 		State.SWEEP:
 			POSES.play(sprite, [6, 3, 5], _state_timer, _SWEEP_TIME)
 		State.AVALANCHE_CAST:
-			POSES.play(sprite, [3, 7], _state_timer, 1.05)
+			POSES.play(sprite, [0, 3, 7], _state_timer, 0.75)
 		State.RUSH_WINDUP:
 			POSES.play(sprite, [0, 3, 7], _state_timer, 0.45 if _phase2 else 0.55)
 		State.RUSHING:
@@ -180,7 +180,12 @@ func _update_visual() -> void:
 				"avalanche", "rush": recover_start = 7
 				"sweep": recover_start = 5
 			POSES.play(sprite, [recover_start, 3, 0], _state_timer, _recovery_duration)
-		State.ENRAGE, State.HURT:
+		State.ENRAGE:
+			if _state_timer < 1.05:
+				POSES.play(sprite, [0, 3, 7, 3, 8], _state_timer, 1.05)
+			else:
+				POSES.play(sprite, [8, 9, 3, 0], _state_timer-1.05, 0.5)
+		State.HURT:
 			sprite.frame = 10
 		State.DEAD:
 			sprite.frame = 11
@@ -323,8 +328,8 @@ func _physics_process(delta: float) -> void:
 				_telegraph.show_forward(_facing, 230.0, "", -22.0)
 			elif _telegraph != null and _telegraph.visible:
 				_telegraph.hide_warning()
-			if _state_timer >= 0.75 and _state_timer < 0.82:
-				avalanche_area.monitoring = true
+			avalanche_area.monitoring = _state_timer >= 0.75 and _state_timer < 0.82
+
 			if _state_timer >= 1.05:
 				avalanche_area.monitoring = false
 				_avalanche_timer = avalanche_cooldown
@@ -672,7 +677,7 @@ func _on_slam_area_body_entered(body: Node) -> void:
 		body.take_damage(slam_damage, global_position, "雪崩巨人践踏", RiderImpact.HEAVY)
 
 func _on_avalanche_area_body_entered(body: Node) -> void:
-	if state == State.AVALANCHE_CAST and _state_timer >= 0.75 and _state_timer <= 1.05 \
+	if state == State.AVALANCHE_CAST and _state_timer >= 0.75 and _state_timer < 0.82 \
 			and not _attack_hit_done and body.has_method("take_damage"):
 		_attack_hit_done = true
 		body.take_damage(avalanche_damage, global_position, "雪崩巨人雪崩冲击", RiderImpact.HEAVY)

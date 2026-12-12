@@ -295,6 +295,7 @@ func _setup_peak_rooms() -> void:
 		"rect":Rect2(5080,140,1230,267),"camera":Rect2(4510,20,2330,1000),
 		"exits":[make_room_exit("ribbon_to_descent",Vector2(6300,439),"down","new_snow_descent","main")]})
 	preload("res://scripts/systems/KeeperChamber.gd").install(self,definitions,"SnowyPeak")
+	preload("res://scripts/systems/FlagRun.gd").install(self,definitions,true)
 	setup_map_rooms(definitions)
 
 func _ensure_descent_route_options() -> void:

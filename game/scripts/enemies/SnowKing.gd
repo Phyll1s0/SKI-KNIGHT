@@ -8,7 +8,8 @@ const _PLACEHOLDER_VISUALS := preload("res://scripts/systems/BossPlaceholderVisu
 const _BOSS_ATTACK_TELEGRAPH := preload("res://scripts/systems/BossAttackTelegraph.gd")
 const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
-const _GENERATED_SHEET_PATH := "res://assets/generated/animation/snow_king_timeline_12x320.png"
+const _GENERATED_SHEET_PATH := "res://assets/generated/animation/snow_king_motion.webp"
+const POSES := preload("res://scripts/systems/KeeperPoses.gd")
 const _GENERATED_FRAME_COUNT := 12
 const _GENERATED_SPRITE_SCALE := Vector2(0.62, 0.62)
 
@@ -118,7 +119,7 @@ func _apply_generated_sprite_sheet() -> void:
 		return
 	sprite.texture = texture
 	sprite.hframes = _GENERATED_FRAME_COUNT
-	sprite.vframes = 1
+	sprite.vframes = 5
 	sprite.frame = 0
 	sprite.scale = _GENERATED_SPRITE_SCALE
 	_ANIMATION_TIMELINE.align_soles(sprite, $CollisionShape2D, 217.0)
@@ -134,36 +135,40 @@ func _change_state(new_state: State) -> void:
 func _update_visual() -> void:
 	if not _using_generated_sheet or sprite == null:
 		return
+	var t := _state_timer
 	match state:
 		State.ROAM:
-			_ANIMATION_TIMELINE.apply(sprite, [0, 1, 2, 3], _state_timer, 0.68, true)
+			POSES.quarter(sprite,"king",[0,1,2,1,0],fposmod(t/0.8,1))
 		State.CHARGE_WINDUP:
-			_ANIMATION_TIMELINE.apply(sprite, [3, 4], _state_timer, 0.78)
+			POSES.quarter(sprite,"king",[0,3,4],smoothstep(0,0.72,t))
 		State.CHARGING:
-			_ANIMATION_TIMELINE.apply(sprite, [4, 5], _state_timer, 0.30)
+			if t < 0.31:
+				POSES.quarter(sprite,"king",[4,5],smoothstep(0,0.18,t))
+			else:
+				POSES.quarter(sprite,"king",[5,4],smoothstep(0.31,1.02,t))
 		State.CHARGE_STOP:
-			_ANIMATION_TIMELINE.apply(sprite, [5, 3, 0], _state_timer, 0.50)
+			POSES.quarter(sprite,"king",[4,3,0],smoothstep(0,0.50,t))
 		State.CLEAVE_WINDUP:
-			_ANIMATION_TIMELINE.apply(sprite, [3, 6], _state_timer, 0.44)
+			POSES.quarter(sprite,"king",[0,3,6],smoothstep(0,0.41,t))
 		State.CLEAVE:
-			_ANIMATION_TIMELINE.apply(sprite, [6, 7], _state_timer, 0.20)
-		State.BLIZZARD_CAST:
-			_ANIMATION_TIMELINE.apply(sprite, [3, 8], _state_timer, 1.35)
-		State.WIND_BURST:
-			_ANIMATION_TIMELINE.apply(sprite, [3, 8], _state_timer, 0.68)
+			POSES.quarter(sprite,"king",[6,7],smoothstep(0.02,0.15,t))
+		State.BLIZZARD_CAST,State.WIND_BURST:
+			POSES.quarter(sprite,"king",[0,3,6,8],smoothstep(0,0.78 if state==State.BLIZZARD_CAST else 0.40,t))
 		State.PHASE2_RAGE:
-			_ANIMATION_TIMELINE.apply(sprite, [0, 8], _state_timer, 1.50)
+			POSES.quarter(sprite,"king",[0,3,6,8,6,3,0],smoothstep(0,1.5,t))
 		State.SLAM_WINDUP:
-			_ANIMATION_TIMELINE.apply(sprite, [3, 9], _state_timer, 0.65)
-		State.SLAM_AIR, State.SLAM_LAND:
+			POSES.quarter(sprite,"king",[0,3,6],smoothstep(0,0.65,t))
+		State.SLAM_AIR:
+			# Keep the painted ice eruption off the screen until contact.
+			POSES.quarter(sprite,"king",[6,3,0,3,6],clampf(t*gravity/1280.0,0,1))
+		State.SLAM_LAND:
 			sprite.frame = 9
 		State.RECOVERY:
-			var recover_start := 7
+			var start := 7
 			match _last_attack:
-				"charge": recover_start = 5
-				"slam": recover_start = 9
-				"blizzard", "wind": recover_start = 8
-			_ANIMATION_TIMELINE.apply(sprite, [recover_start, 3, 0], _state_timer, _recovery_duration)
+				"slam": start = 9
+				"blizzard","wind": start = 8
+			POSES.quarter(sprite,"king",[start,3,0],smoothstep(0,_recovery_duration*0.91,t))
 		State.HURT:
 			sprite.frame = 10
 		State.DEAD:
@@ -348,7 +353,7 @@ func _physics_process(delta: float) -> void:
 		State.CLEAVE:
 			velocity.x = 0.0
 			if _state_timer>=0.05 and _state_timer<=0.165:
-				_hit_player_in_box(lerpf(62,172,smoothstep(0.05,0.15,_state_timer)),52,cleave_damage,"雪山之王王斩")
+				_hit_player_in_box(_cleave_reach(),52,cleave_damage,"雪山之王王斩")
 			if _state_timer >= 0.2:
 				_recovery_duration = 0.55
 				_change_state(State.RECOVERY)
@@ -427,13 +432,41 @@ func _physics_process(delta: float) -> void:
 			State.CHARGE_WINDUP, State.CLEAVE_WINDUP, State.SLAM_WINDUP:
 				load = 0.075*smoothstep(0,0.40,_state_timer)
 				lean = -load
-			State.CHARGING: lean = 0.12
+			State.CHARGING: lean = 0.14*(1.0-smoothstep(0.28,0.97,_state_timer))
+			State.SLAM_AIR:
+				load = -0.055*sin(PI*clampf(_state_timer*gravity/1280.0,0,1))
+				lean = clampf(velocity.y/5200.0,-0.09,0.1)
+			State.BLIZZARD_CAST, State.WIND_BURST:
+				var cast := 0.78 if state==State.BLIZZARD_CAST else 0.4
+				load = -0.06*sin(PI*clampf(_state_timer/cast,0,1))
+				lean = 0.08*sin(PI*smoothstep(cast-0.06,cast+0.22,_state_timer))
 			State.CHARGE_STOP: lean = -0.085*(1.0-smoothstep(0,0.38,_state_timer))
 			State.CLEAVE: lean = 0.13*smoothstep(0,0.13,_state_timer)
 			State.SLAM_LAND: load = 0.12*(1.0-smoothstep(0,0.28,_state_timer))
 		_ANIMATION_TIMELINE.plant_pose(sprite,$CollisionShape2D,217,_GENERATED_SPRITE_SCALE,_facing*lean,load,delta)
 	_crown_spread = lerpf(_crown_spread,crown_target,1-exp(-8*delta))
 	queue_redraw()
+
+func _cleave_reach() -> float:
+	return lerpf(62,172,smoothstep(0.05,0.15,_state_timer))
+
+func _draw_cleave(tint: Color) -> void:
+	var strength := smoothstep(0.018,0.055,_state_timer)*(1.0-smoothstep(0.155,0.20,_state_timer))
+	if strength <= 0.001: return
+	# Sweep the leading edge through the same horizontal extent as the hit.
+	var reach := _cleave_reach()
+	var swing := smoothstep(0.02,0.17,_state_timer)
+	var edge := PackedVector2Array()
+	var light := PackedColorArray()
+	for i in 25:
+		var u := i/24.0
+		edge.append(Vector2(lerpf(12,reach,u),lerpf(-47,-39+57*swing,u)-23*sin(PI*u)))
+		light.append(Color(tint,strength*u))
+	draw_polyline_colors(edge,light,2.4,true)
+	for i in range(23,0,-1):
+		edge.append(edge[i]+Vector2(-5,10)*sin(PI*i/24.0))
+		light.append(Color(tint,0))
+	draw_polygon(edge,light)
 
 func _draw() -> void:
 	if _is_dead:
@@ -447,9 +480,7 @@ func _draw() -> void:
 		draw_line(Vector2(0,-12),Vector2(0,6),gold,2,true)
 	draw_set_transform(Vector2.ZERO,0,Vector2(_facing,1))
 	if state==State.CLEAVE:
-		var tip := lerpf(36,173,smoothstep(0,0.15,_state_timer))
-		var u := clampf(_state_timer/0.20,0,1)
-		draw_colored_polygon(PackedVector2Array([Vector2(21,-20),Vector2(tip*0.68,-28+20*u),Vector2(tip,-20+35*u),Vector2(tip*0.67,-17+20*u)]),Color(0.90,0.94,1,1-u*0.7))
+		_draw_cleave(gold)
 	elif state==State.CHARGING and _state_timer<0.30:
 		draw_polyline(PackedVector2Array([Vector2(-50,-13),Vector2(-11,-3),Vector2(28,-4)]),silver,3,true)
 

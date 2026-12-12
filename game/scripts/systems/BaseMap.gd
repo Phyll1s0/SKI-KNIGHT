@@ -51,6 +51,7 @@ class _EnemyRecord:
 	var scene_path: String
 	var spawn_pos: Vector2
 	var node_name: String
+	var tuning := {}
 
 var _enemy_records: Array[_EnemyRecord] = []
 var _respawn_queue: Array = []   # [{record, timer}]
@@ -237,12 +238,28 @@ func _has_modal_ui_open() -> bool:
 
 # ── 注册场景内所有敌人 ──────────────────────────────────────────────────
 func _register_enemies() -> void:
+	# Read authored overrides, never the already chapter-scaled runtime stats.
+	var tuning := {}
+	if not scene_file_path.is_empty():
+		var authored := (load(scene_file_path) as PackedScene).get_state()
+		for i in authored.get_node_count():
+			var path := authored.get_node_path(i)
+			if authored.get_node_instance(i) == null: continue
+			var instance := get_node_or_null(path)
+			if instance == null or instance.get_parent() != self or not instance.is_in_group("enemy"): continue
+			var values := {}
+			for j in authored.get_node_property_count(i):
+				var key := authored.get_node_property_name(i,j)
+				if key != &"position" and key != &"script":
+					values[key] = authored.get_node_property_value(i,j)
+			tuning[instance.name] = values
 	for child in get_children():
 		if child.is_in_group("enemy"):
 			var rec := _EnemyRecord.new()
 			rec.scene_path = child.scene_file_path
 			rec.spawn_pos  = child.global_position
 			rec.node_name  = child.name
+			rec.tuning = tuning.get(child.name,{})
 			_enemy_records.append(rec)
 			_place_enemy_safely(child, rec.spawn_pos)
 			# 监听树退出（死亡 queue_free 后触发）
@@ -374,6 +391,9 @@ func _spawn_enemy(rec: _EnemyRecord) -> void:
 		return
 	var node: Node = packed.instantiate()
 	node.name = rec.node_name
+	for key in rec.tuning:
+		node.set(key,rec.tuning[key])
+	node.position = to_local(rec.spawn_pos)
 	add_child(node)
 	node.global_position = rec.spawn_pos
 	_place_enemy_safely(node, rec.spawn_pos)

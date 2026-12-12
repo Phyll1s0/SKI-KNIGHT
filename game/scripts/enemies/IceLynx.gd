@@ -189,15 +189,19 @@ func _update_visual(dt := 0.0) -> void:
 				sprite.frame = _continue_pose(35,75,77,(t-0.70)/0.30)
 			lean = -sin(PI*clampf(t,0,1))*0.055*_facing if not _rush else 0.035*_facing
 		State.MELEE_WINDUP:
-			sprite.frame = _pose(13,16,_state_timer/CLAW_TELL)
-			lean = -0.065*_facing
+			var coil := smoothstep(0.0, CLAW_TELL, _state_timer)
+			sprite.frame = _continue_pose(0,13,16,coil)
+			load = 0.085*coil
+			lean = -0.065*_facing*coil
 		State.MELEE:
 			var t := _state_timer/CLAW_SWING
 			if t <= 0.52:
 				sprite.frame = _pose(16,19,t/0.52)
 			else:
 				sprite.frame = _continue_pose(19,63,65,(t-0.52)/0.48)
-			lean = 0.065*_facing
+			var spring := smoothstep(0.0,0.36,t)
+			load = 0.085*(1.0-spring)
+			lean = lerpf(-0.065,0.085,spring)*_facing
 		State.RECOVER:
 			var t := _state_timer/_recovery_duration
 			match _braking_frame:

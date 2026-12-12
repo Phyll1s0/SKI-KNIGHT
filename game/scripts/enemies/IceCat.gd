@@ -5,7 +5,9 @@ signal defeated
 const _HIT_EFFECT := preload("res://scenes/effects/HitEffect.tscn")
 const _PLACEHOLDER_VISUALS := preload("res://scripts/systems/BossPlaceholderVisuals.gd")
 const _STAGE_SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
-const _GENERATED_SHEET_PATH := "res://assets/generated/animation/ice_cat_poses.png"
+const _GENERATED_SHEET_PATH := "res://assets/generated/animation/ice_cat_motion.webp"
+const POSES := preload("res://scripts/systems/KeeperPoses.gd")
+var _plant := 0
 const _ATTACK_TELEGRAPH := preload("res://scripts/systems/BossAttackTelegraph.gd")
 const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
@@ -109,11 +111,13 @@ func _apply_generated_sprite_sheet() -> void:
 		return
 	sprite.texture = texture
 	sprite.hframes = 5
-	sprite.vframes = 1
+	sprite.vframes = 4
 	sprite.scale = Vector2.ONE * 0.38
 	_ANIMATION_TIMELINE.align_soles(sprite, $CollisionShape2D, 140.0)
 
 func _change_state(new_state: State) -> void:
+	if new_state in [State.MELEE_WINDUP,State.POUNCE_WINDUP]:
+		_plant = 1 if sprite.frame in [1,6,7] else 0
 	state = new_state
 	_state_timer = 0.0
 
@@ -178,7 +182,7 @@ func _physics_process(delta: float) -> void:
 		State.RECOVER:
 			if is_instance_valid(_player):
 				var recover_delta_x := _player.global_position.x - global_position.x
-				if _state_timer > _recovery_duration*0.55:
+				if _state_timer > _recovery_duration*0.85:
 					_set_facing(recover_delta_x)
 				velocity.x = _COMBAT_RULES.get_recovery_velocity(
 					velocity.x, recover_delta_x, _state_timer, _recovery_duration,
@@ -272,19 +276,17 @@ func _do_chase(delta: float) -> void:
 func _update_visual(delta: float) -> void:
 	match state:
 		State.PATROL:
-			_play_anim("idle", delta)
+			POSES.quarter(sprite,"cat",[0,1,0],fposmod(_state_timer/0.52,1))
 		State.CHASE:
-			_ANIMATION_TIMELINE.apply(sprite, [0, 1], _state_timer, 0.24, true)
-		State.POUNCE_WINDUP:
-			_ANIMATION_TIMELINE.apply(sprite, [0, 2], _state_timer, pounce_windup)
-		State.POUNCE_AIR:
-			_ANIMATION_TIMELINE.apply(sprite, [2, 3], _state_timer, pounce_active)
-		State.MELEE_WINDUP:
-			_ANIMATION_TIMELINE.apply(sprite, [0, 2], _state_timer, melee_windup)
-		State.MELEE:
-			_ANIMATION_TIMELINE.apply(sprite, [2, 3], _state_timer, melee_active)
+			POSES.quarter(sprite,"cat",[0,1,0],fposmod(_state_timer/0.28,1))
+		State.POUNCE_WINDUP, State.MELEE_WINDUP:
+			var tell := pounce_windup if state==State.POUNCE_WINDUP else melee_windup
+			POSES.quarter(sprite,"cat",[_plant,2],smoothstep(0,tell*0.90,_state_timer))
+		State.POUNCE_AIR, State.MELEE:
+			var span := pounce_active if state==State.POUNCE_AIR else melee_active
+			POSES.quarter(sprite,"cat",[2,3],_state_timer/(span*0.7))
 		State.RECOVER:
-			_ANIMATION_TIMELINE.apply(sprite, [3, 1, 0], _state_timer, _recovery_duration)
+			POSES.quarter(sprite,"cat",[3,1,0],smoothstep(0,_recovery_duration*0.92,_state_timer))
 		State.HURT:
 			_play_anim("hurt", delta)
 		State.DEAD:

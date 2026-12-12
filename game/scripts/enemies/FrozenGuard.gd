@@ -141,9 +141,9 @@ func _update_visual() -> void:
 		State.SLAM_WINDUP:
 			POSES.play(sprite, [0, 3, 8], _state_timer, 0.68)
 		State.SLAM_AIR:
-			sprite.frame = 8
+			POSES.play(sprite, [8, 3, 8], _state_timer, 1160.0/gravity)
 		State.SLAM_LAND:
-			POSES.play(sprite, [8, 9], _state_timer, 0.24)
+			POSES.play(sprite, [8, 9], _state_timer, 0.08)
 		State.BASH_WINDUP:
 			POSES.play(sprite, [0, 3, 4], _state_timer, 0.52)
 		State.BASHING:
@@ -354,6 +354,16 @@ func _physics_process(delta: float) -> void:
 	_update_visual()
 	var brace := 0.085*smoothstep(0,0.48,_state_timer) if state==State.BASH_WINDUP else 0.0
 	var drive := 0.105*sin(PI*clampf(_state_timer/0.34,0,1)) if state==State.BASHING else 0.0
+	match state:
+		State.SPIN_WINDUP:
+			brace = 0.095*smoothstep(0.0,0.75,_state_timer)
+		State.SPINNING:
+			brace = 0.095*(1.0-smoothstep(0,0.12,_state_timer))
+			drive = 0.12*sin(PI*clampf(_state_timer/0.32,0,1))
+		State.SLAM_WINDUP:
+			brace = 0.12*sin(PI*clampf(_state_timer/0.68,0,1))
+		State.SLAM_LAND:
+			brace = 0.13*(1.0-smoothstep(0,0.24,_state_timer))
 	_ANIMATION_TIMELINE.plant_pose(sprite,$CollisionShape2D,217,_GENERATED_SPRITE_SCALE,_facing*(drive-brace),brace,delta)
 
 var _phase2_stagger_time: float = 2.0  # 护盾破碎硬直时间

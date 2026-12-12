@@ -1,5 +1,5 @@
 extends Area2D
-# SkillPickup — 技能解锁宝箱/拾取物
+# SkillPickup — 技能信物
 # 玩家进入触发区域后解锁对应技能，并显示提示，然后消失
 
 @export_enum("ICE_BLADE:0", "PARALLEL_SKIING:1", "BACK_FLIP:2", "CARVING:3") var skill: int = 0
@@ -10,6 +10,8 @@ extends Area2D
 func _ready() -> void:
 	add_to_group("skill_pickup")
 	label.text = label_text
+	const Hardware := preload("res://scripts/systems/TrailHardware.gd")
+	$Sprite2D.display(Hardware.Part.CRYSTAL if skill == 0 else Hardware.Part.SKIS)
 	label.visible = false
 	# 如果已经解锁就直接消失（读档后重进地图）
 	if SkillManager.has_skill(skill as SkillManager.Skill):

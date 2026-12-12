@@ -28,6 +28,7 @@ const STATIONS := {
 	"buried_watchtower":Vector2(60,347), "crosswind_corridor":Vector2(189,261),
 	"wind_column_rift":Vector2(307,182), "guard_antechamber":Vector2(413,334),
 	"wind_chapel":Vector2(545,34), "second_lock_wind_gate":Vector2(454,98), "lake_inlet":Vector2(560,358),
+	"rescue_flag_run":Vector2(450,460),
 	"rescue_sail_hall":Vector2(713,307), "rescue_sail_loft":Vector2(781,215),
 	"rescue_sail_back":Vector2(647,207), "rescue_sail_back_ledge":Vector2(586,138),
 	"gauge_basin":Vector2(845,412), "gauge_station":Vector2(1096,294), "gauge_traverse":Vector2(951,64),
@@ -43,6 +44,7 @@ const STATIONS := {
 	"drumhouse":Vector2(564,352), "chain_intake":Vector2(742,399),
 	"die_bed":Vector2(951,388), "stamp_walk":Vector2(1082,282),
 
+	"rescue_crown_run":Vector2(180,490),
 	"pilgrimage_ridge":Vector2(55,418), "rescue_lune_0":Vector2(91,291),
 	"rescue_lune_1":Vector2(151,188), "rescue_lune_2":Vector2(263,121),
 	"crown_steps":Vector2(304,340), "rescue_crown_hall":Vector2(435,227),

@@ -3,7 +3,8 @@ extends CharacterBody2D
 const _HIT_EFFECT := preload("res://scenes/effects/HitEffect.tscn")
 const _PLACEHOLDER_VISUALS := preload("res://scripts/systems/BossPlaceholderVisuals.gd")
 const _STAGE_SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
-const _GENERATED_SHEET_PATH := "res://assets/generated/animation/armored_ice_bear_timeline_12x320.png"
+const POSES := preload("res://scripts/systems/KeeperPoses.gd")
+const _GENERATED_SHEET_PATH := "res://assets/generated/animation/armored_bear_motion.webp"
 const _HIDDEN_CHALLENGE_FLAG := "armored_bear_hidden_challenge_complete"
 const _ATTACK_TELEGRAPH := preload("res://scripts/systems/BossAttackTelegraph.gd")
 const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
@@ -100,7 +101,7 @@ func _apply_generated_sprite_sheet() -> void:
 		return
 	sprite.texture = texture
 	sprite.hframes = 12
-	sprite.vframes = 1
+	sprite.vframes = 5
 	sprite.scale = Vector2(0.46, 0.46)
 	_ANIMATION_TIMELINE.align_soles(sprite, $CollisionShape2D, 217.0)
 
@@ -139,10 +140,13 @@ func _physics_process(delta: float) -> void:
 					_telegraph.hide_warning()
 				charge_area.monitoring = true
 				_attack_hit_done = false
-				velocity.x = _locked_attack_dir * charge_speed
+				velocity.x = _locked_attack_dir * charge_speed * 0.40
 				_change_state(State.CHARGING)
 				SoundManager.play_enemy_action(self, SoundManager.Action.RUSH)
 		State.CHARGING:
+			var push := lerpf(0.40,1.0,smoothstep(0.0,0.16,_state_timer))
+			var stop := smoothstep(charge_max_duration-0.17,charge_max_duration,_state_timer)
+			velocity.x = _locked_attack_dir * charge_speed * push * (1.0-stop*0.7)
 			if is_on_wall():
 				charge_area.monitoring = false
 				_charge_timer = charge_cooldown
@@ -186,7 +190,14 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	if sprite.hframes == 12:
 		_stance.sample_ground(self, $CollisionShape2D)
-		_stance.plant_on_snow(sprite, $CollisionShape2D, 217, Vector2.ONE * 0.46, 0, 0, delta, 0.72)
+		var press := 0.0
+		if state == State.CHARGE_WINDUP:
+			press = 0.09*smoothstep(0,charge_windup,_state_timer)
+		elif state == State.CHARGING:
+			press = 0.09*(1.0-smoothstep(0,0.15,_state_timer))
+		elif state == State.WALL_STAGGER:
+			press = 0.13*(1.0-smoothstep(0,0.24,_state_timer))
+		_stance.plant_on_snow(sprite, $CollisionShape2D, 217, Vector2.ONE * 0.46, 0, press, delta, 0.72)
 
 	if sprite != null and velocity.x != 0.0 and state in [State.PATROL, State.CHARGING]:
 		_set_facing(velocity.x)
@@ -245,21 +256,21 @@ func _update_visual() -> void:
 		return
 	match state:
 		State.PATROL, State.CHASE:
-			_ANIMATION_TIMELINE.apply(sprite, [0, 1, 2, 3], _state_timer, 0.62, true)
+			POSES.quarter(sprite,"bear",[0,1,2,3,0],fposmod(_state_timer/0.62,1))
 		State.CHARGE_WINDUP:
-			_ANIMATION_TIMELINE.apply(sprite, [3, 6], _state_timer, charge_windup)
+			POSES.quarter(sprite,"bear",[0,3,6],smoothstep(0,charge_windup,_state_timer))
 		State.CHARGING:
-			_ANIMATION_TIMELINE.apply(sprite, [6, 7], _state_timer, 0.24)
+			POSES.quarter(sprite,"bear",[6,7],smoothstep(0,0.19,_state_timer))
 		State.CHARGE_STOP, State.SWIPE_RECOVERY:
-			var recovery_duration := charge_recovery if state == State.CHARGE_STOP else swipe_recovery
-			var recovery_start := 7 if state == State.CHARGE_STOP else 5
-			_ANIMATION_TIMELINE.apply(sprite, [recovery_start, 10, 3, 0], _state_timer, recovery_duration)
+			var duration := charge_recovery if state == State.CHARGE_STOP else swipe_recovery
+			var start := 7 if state == State.CHARGE_STOP else 5
+			POSES.quarter(sprite,"bear",[start,10,3,0],smoothstep(0,duration,_state_timer))
 		State.WALL_STAGGER:
-			_ANIMATION_TIMELINE.apply(sprite, [7, 8, 10], _state_timer, wall_stagger)
+			POSES.quarter(sprite,"bear",[7,8,10,0],smoothstep(0,wall_stagger,_state_timer))
 		State.SWIPE_WINDUP:
-			_ANIMATION_TIMELINE.apply(sprite, [3, 4], _state_timer, swipe_windup)
+			POSES.quarter(sprite,"bear",[0,3,4],smoothstep(0,swipe_windup,_state_timer))
 		State.SWIPE:
-			_ANIMATION_TIMELINE.apply(sprite, [4, 5], _state_timer, swipe_active)
+			POSES.quarter(sprite,"bear",[4,5],smoothstep(0,swipe_active,_state_timer))
 		State.HURT:
 			sprite.frame = FRAME_HURT
 		State.DEAD:

@@ -523,6 +523,7 @@ func _setup_highland_rooms() -> void:
 			make_room_exit("station_to_gallery",Vector2(7430,790),"up","gauge_traverse","shortcut","","highland_lake_gauge_raised")]},
 	])
 	preload("res://scripts/systems/KeeperChamber.gd").install(self,definitions,"BlizzardHighlands")
+	preload("res://scripts/systems/FlagRun.gd").install(self,definitions,false)
 	setup_map_rooms(definitions)
 
 func blocks_turret_sight(at: Vector2) -> bool:

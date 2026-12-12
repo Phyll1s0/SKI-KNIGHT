@@ -42,13 +42,15 @@ func _ready() -> void:
 	set_collision_mask_value(2, true)
 	_resolved_cache_id = _resolve_cache_id()
 	_opened = GameManager.has_story_flag(_resolved_cache_id)
+	if _keepsake() != Hardware.Part.CACHE and prompt_action_text == "打开补给":
+		prompt_action_text = "拾取"
 	prompt_label.size = Vector2(180.0, 30.0)
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_INTERACTION_VISUALS.expand_collision_shape(self, interaction_radius, Vector2(180.0, 120.0))
 	if not KeybindManager.prompt_changed.is_connected(_refresh_prompt):
 		KeybindManager.prompt_changed.connect(_refresh_prompt)
 	_refresh_prompt()
-	_apply_open_visuals()
+	_apply_open_visuals(false)
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 	_refresh_player_presence.call_deferred()
@@ -80,7 +82,29 @@ func _open_cache() -> void:
 	_check_trail_completion()
 	SaveSystem.save()
 
-func _apply_open_visuals() -> void:
+func _keepsake() -> Hardware.Part:
+	match _resolved_cache_id:
+		"viaduct_last_mailbag", "cirque_pilot_log", "highland_survey_fieldbook", "hidden_cache_glacier_archive":
+			return Hardware.Part.MAIL
+		"hidden_cache_training_peak", "hidden_cache_watchtower", "glacier_high_route_patrol_cache":
+			return Hardware.Part.PACK
+		"hidden_cache_glacier_lock", "hidden_cache_summit_shelf", "hidden_cache_entry_observatory", "rescue_flag_run_prize", "rescue_crown_run_prize":
+			return Hardware.Part.CAIRN
+		"cirque_blue_core":
+			return Hardware.Part.CRYSTAL
+	return Hardware.Part.CACHE
+
+func _apply_open_visuals(animate := true) -> void:
+	var piece := _keepsake()
+	if piece != Hardware.Part.CACHE:
+		visual_root.display(piece)
+		if _opened and animate:
+			var lift := create_tween().set_parallel()
+			lift.tween_property(visual_root, "position:y", -18.0, 0.24).as_relative()
+			lift.tween_property(visual_root, "modulate:a", 0.0, 0.24)
+		else:
+			visual_root.visible = not _opened
+		return
 	visual_root.display(Hardware.Part.EMPTY_CACHE if _opened else Hardware.Part.CACHE)
 	visual_root.self_modulate = Color("#8d9ba8") if _opened else Color.WHITE
 
