@@ -24,13 +24,13 @@ func _run() -> void:
 	patrol.set_physics_process(false)
 	var hp := GameManager.player_hp
 	await _frames(100)
-	_expect(GameManager.player_hp==hp-10,"one real overlap causes one graze")
+	_expect(GameManager.player_hp == hp - 20, "slow contact hurts once even if the overlap outlasts invulnerability")
 	EquipmentManager.equip(EquipmentManager.Slot.HELMET)
 	patrol.position.x -= 90
 	await _frames(8)
 	patrol.position = p.position
 	await _frames(8)
-	_expect(GameManager.player_hp==hp-17,"helmet absorbs 30 percent on the second crossing")
+	_expect(GameManager.player_hp == hp - 34, "helmet absorbs 30 percent on the second crossing")
 	patrol.queue_free()
 	GameManager.gain_exp(299)
 	_expect(GameManager.player_level==1,"no early level on the first patrols")

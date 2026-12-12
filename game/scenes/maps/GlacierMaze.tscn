@@ -182,22 +182,22 @@ polygon = PackedVector2Array(0, 880, 650, 880, 720, 854, 800, 837, 840, 834, 940
 polygon = PackedVector2Array(0, 880, 650, 880, 720, 854, 800, 837, 840, 834, 940, 839, 1150, 880, 1330, 880, 1430, 838, 1580, 800, 1660, 794, 1820, 812, 2020, 880, 2180, 880, 2290, 825, 2425, 785, 2510, 776, 2690, 798, 2900, 860, 3030, 860, 3070, 848, 3150, 799, 3192, 778, 3288, 778, 3320, 755, 3380, 710, 3400, 710, 3400, 1460, 0, 1460)
 color = Color(0.39, 0.60, 0.73, 1.0)
 
-; ─ 低伤害冰刺陷阱：清晰可见、可跳过，不施加强击退 ────────────────
+; ─ 冰刺陷阱：低路可点火融冰，高路需要跳过 ────────────────
 [node name="IceSpikeTrapA" parent="." instance=ExtResource("17")]
 position = Vector2(1200, 880)
 melt_flag = "glacier_melt_beacon_lit"
-damage = 7
+damage = 16
 
 [node name="IceSpikeTrapB" parent="." instance=ExtResource("17")]
 position = Vector2(2090, 880)
 melt_flag = "glacier_melt_beacon_lit"
 scale = Vector2(1.12, 1)
-damage = 8
+damage = 18
 
 [node name="IceSpikeTrapC" parent="." instance=ExtResource("17")]
 position = Vector2(2480, 570)
 scale = Vector2(0.92, 1)
-damage = 8
+damage = 18
 
 ; ─ 斜坡 ─────────────────────────────────────────────────────────────
 ; The moraine and the east sled trough meet the lift deck at y=778.
@@ -548,6 +548,7 @@ position = Vector2(2350, 705)
 ; ── 冰区B段守卫编组 (x=1900~2500) ──
 [node name="Snowman4" parent="." instance=ExtResource("4")]
 position = Vector2(1870, 785)
+attack_damage = 19
 patrol_range = 48.0
 detect_range = 160.0
 allow_slide_step = false
@@ -556,6 +557,7 @@ slash_windup = 0.36
 
 [node name="Snowman5" parent="." instance=ExtResource("4")]
 position = Vector2(2530, 752)
+attack_damage = 20
 patrol_range = 66.0
 slide_windup = 0.32
 slide_recovery = 0.50

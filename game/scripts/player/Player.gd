@@ -654,6 +654,8 @@ func set_on_ice_surface(on_ice: bool) -> void:
 var _collision_hit_set: Dictionary = {}
 
 const CONTACT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
+const PATROL_IMPACT := 20
+const FULL_SPEED_IMPACT_BONUS := 8
 
 func _on_patrol_contact(body: Node2D) -> void:
 	# One graze per crossing. Dedicated keeper and diving hitboxes take priority.
@@ -665,7 +667,10 @@ func _on_patrol_contact(body: Node2D) -> void:
 		return
 	if not CONTACT_RULES.can_chase(body,self,INF):
 		return
-	take_damage(10 + 2*GameManager.evolution_count,body.global_position,"巡兵碰撞",RiderImpact.GRAZE)
+	# Braking before contact limits damage without adding stun or extra knockback.
+	var speed := smoothstep(walk_speed, max_ski_speed, absf(velocity.x))
+	var damage := PATROL_IMPACT + 2 * GameManager.evolution_count + roundi(FULL_SPEED_IMPACT_BONUS * speed)
+	take_damage(damage, body.global_position, "巡兵碰撞", RiderImpact.GRAZE)
 
 func _handle_body_collision() -> void:
 	if not EquipmentManager.has_equipment(EquipmentManager.Slot.HELMET):

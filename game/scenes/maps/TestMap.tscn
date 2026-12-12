@@ -19,6 +19,7 @@
 [ext_resource type="PackedScene" path="res://scenes/systems/CableCar.tscn" id="post_car"]
 [ext_resource type="Texture2D" path="res://assets/generated/foregrounds/postal_rest_house.png" id="post_house"]
 [ext_resource type="Script" path="res://scripts/systems/SnowShed.gd" id="snow_shed"]
+[ext_resource type="PackedScene" path="res://scenes/systems/IceSpikeTrap.tscn" id="gorge_ice"]
 
 ; ── Collision shapes ────────────────────────────────────────────────────
 
@@ -242,7 +243,7 @@ patrol_range = 78.0
 move_speed = 58.0
 slash_windup = 0.43
 slash_recovery = 0.62
-attack_damage = 9
+attack_damage = 15
 chase_speed = 120.0
 detect_range = 220.0
 
@@ -253,7 +254,7 @@ cooldown_seconds = 16.0
 
 [node name="Turret2" parent="." instance=ExtResource("5")]
 position = Vector2(5150, 685)
-attack_damage = 8
+attack_damage = 13
 fire_interval = 2.5
 detect_range = 190.0
 aim_lead_time = 0.14
@@ -284,7 +285,7 @@ position = Vector2(4330, 529)
 patrol_range = 56.0
 slash_windup = 0.36
 slash_recovery = 0.54
-attack_damage = 9
+attack_damage = 16
 chase_speed = 120.0
 detect_range = 220.0
 
@@ -295,6 +296,12 @@ gold_reward = 35
 cache_title = "旧升降架工具箱"
 cache_description = "你沿着摇晃的高架绕过沟底，在废弃工具箱里找到了一袋维修金币。"
 contributes_to_trail = false
+
+[node name="GorgeRime" parent="." instance=ExtResource("gorge_ice")]
+position = Vector2(4625, 889)
+rotation = 0.25
+scale = Vector2(0.77, 1)
+damage = 16
 
 [node name="GorgeRecoveryGust" parent="." instance=ExtResource("12")]
 position = Vector2(4728, 772)
@@ -357,6 +364,15 @@ contributes_to_trail = false
 
 [node name="PostHouseRest" parent="." instance=ExtResource("9")]
 position = Vector2(6348, 894)
+
+[node name="PostRoadPatrol" parent="." instance=ExtResource("3")]
+position = Vector2(6850, 828)
+patrol_range = 68.0
+detect_range = 220.0
+move_speed = 62.0
+attack_damage = 18
+slash_windup = 0.38
+allow_slide_step = false
 
 ; Portal → Glacier Maze
 [node name="PortalToGlacier" parent="." instance=ExtResource("7")]

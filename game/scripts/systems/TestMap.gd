@@ -63,6 +63,7 @@ func _deliver_last_post() -> void:
 
 func _process(delta: float) -> void:
 	super._process(delta)
+	_frame_gorge_descent()
 	_control_reward_cooldown = maxf(_control_reward_cooldown - delta, 0.0)
 	_strike_reward_cooldown = maxf(_strike_reward_cooldown - delta, 0.0)
 	_training_notice_cooldown = maxf(_training_notice_cooldown - delta, 0.0)
@@ -75,6 +76,16 @@ func _process(delta: float) -> void:
 	elif is_instance_valid(_player) and _player.global_position.x < 1220.0:
 		_control_active = false
 		_control_stage = 0
+
+func _frame_gorge_descent() -> void:
+	if not is_instance_valid(_player): return
+	# Reveal the ice beyond the blind crest, then let the skier catch up with
+	# the camera. Preserve the upper ridge view when jumping onto it.
+	var at := _player.position
+	var crest := smoothstep(3890, 4160, at.x) * (1.0 - smoothstep(4310, 4720, at.x))
+	var low_road := smoothstep(420, 575, at.y)
+	var camera: Camera2D = _player.get_node("Camera2D")
+	camera.position = Vector2(78, clampf(750 - at.y, 0, 120)) * crest * low_road
 
 func get_rest_pacing_plan() -> Array[Dictionary]:
 	return [

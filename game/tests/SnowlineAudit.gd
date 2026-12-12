@@ -16,7 +16,7 @@ func _run() -> void:
 	GameManager.story_flags.clear()
 	GameManager.player_hp = 44
 	GameManager.on_enemy_killed()
-	_expect(GameManager.player_hp==54,"learn the controls with the original patrol heal")
+	_expect(GameManager.player_hp==49,"an early kill restores five percent, not a full graze")
 	_expect(GameManager.expected_max_hp_for_level(3)==124 and GameManager.expected_attack_for_level(3)==17,"first act curve")
 	var count := 0
 	for chapter: String in BOSSES:

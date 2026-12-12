@@ -199,7 +199,9 @@ func _check_post_road(map) -> void:
 	portal.set("target_scene", "") # Observe contact without replacing the audit scene.
 	p.position = Vector2(5380, 645)
 	p.velocity = Vector2.ZERO
+	var hp := GameManager.player_hp
 	await _slide_to(map, 7840)
+	_check(hp - GameManager.player_hp == 28, "an unbraked crossing at the postal patrol costs one full-speed impact")
 	_check(p.position.y > 610 and p.position.y < 690, "low road reaches the east station on skis")
 	_check(GameManager.respawn_position.distance_to(map.get_node("PostHouseRest").position) < 150, "sheltered inn registers as a checkpoint")
 	await _slide_to(map, 7920)

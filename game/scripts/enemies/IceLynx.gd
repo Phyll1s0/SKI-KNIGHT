@@ -19,8 +19,8 @@ const _GENERATED_SPRITE_SCALE := Vector2(0.58, 0.58)
 
 # ── Stats ──────────────────────────────────────────────────
 @export var max_hp: int = 620
-@export var attack_damage: int = 16
-@export var pounce_damage: int = 22
+@export var attack_damage: int = 36
+@export var pounce_damage: int = 40
 @export var move_speed: float = 104.0
 @export var pounce_height: float = -440.0  # 初速度（负=向上）
 @export var gravity: float = 980.0

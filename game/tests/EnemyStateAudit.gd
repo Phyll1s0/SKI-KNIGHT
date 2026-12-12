@@ -416,6 +416,9 @@ func _test_ice_lynx_boss(player: MockPlayer) -> void:
 	boss._player = player
 	player.global_position = boss.global_position + Vector2(24.0, 0.0)
 	_expect(boss.get_phase_attack_set().size() <= 3, "ice lynx phase has no more than three base attacks")
+	var opening_hp := GameManager.BASE_PLAYER_MAX_HP
+	var weakest := mini(boss._get_melee_damage(), boss._get_pounce_damage())
+	_expect(weakest * 3 >= opening_hp, "three consecutive mistakes defeat a fresh skier")
 	_expect(not boss.attack_area.monitoring and not boss.pounce_area.monitoring, "ice lynx starts with damage areas disabled")
 	player.global_position = boss.global_position + Vector2(95.0, 0.0)
 	boss._combat_grace_timer = 0.0
@@ -486,6 +489,7 @@ func _test_ice_lynx_boss(player: MockPlayer) -> void:
 		_expect(boss.state==tell and not boss.counter_open, "ordinary hits cannot cancel a tell")
 	boss._enter_phase2()
 	_expect(boss.state == states.RECOVER and boss._combat_grace_timer >= 1.0, "ice lynx phase change grants one safe second")
+	_expect(maxi(boss._get_melee_damage(), boss._get_pounce_damage()) * 2 < opening_hp, "two clean hits alone cannot kill a full-health skier")
 	_expect(not boss.has_method("_check_contact_damage"), "ice lynx has no contact damage method")
 	for side in [-1,1]:
 		boss._melee_timer = 0

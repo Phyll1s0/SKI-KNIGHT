@@ -7,6 +7,8 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _enter(stage: String):
+	# These are separate route fixtures, not continuations of the no-jump run.
+	GameManager.heal(GameManager.player_max_hp)
 	var map = load(MAPS + stage + ".tscn").instantiate()
 	map.area_title = ""
 	get_tree().root.add_child(map)
@@ -56,6 +58,7 @@ func _run() -> void:
 	if map.scene_file_path == MAPS+"GlacierMaze.tscn":
 		p = map.get_node("Player")
 		# Start this independent branch at the bottom; all ascent uses ordinary inputs.
+		GameManager.heal(GameManager.player_max_hp)
 		p.travel_rescue_passage(Vector2(2135,842))
 		await _frames(35)
 		await _hop_toward("move_right",16)

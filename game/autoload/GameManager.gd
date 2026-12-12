@@ -145,7 +145,7 @@ func evolve() -> void:
 func on_enemy_killed() -> void:
 	if player_hp<=0: return
 	var early := evolution_count==0 and not has_story_flag("boss1_defeated")
-	var restore := int(player_max_hp * (0.10 if early else 0.04))
+	var restore := int(player_max_hp * (0.05 if early else 0.04))
 	heal(restore)
 
 # ── 游戏通关 ───────────────────────────────────────────────
