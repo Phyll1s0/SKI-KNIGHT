@@ -11,6 +11,12 @@ const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeli
 const _GENERATED_SHEET_PATH := "res://assets/generated/animation/snow_king_motion.webp"
 const POSES := preload("res://scripts/systems/KeeperPoses.gd")
 const _GENERATED_FRAME_COUNT := 12
+const FROST_TELL := 0.55
+const FROST_TIME := 0.74
+const ICE := preload("res://assets/generated/foregrounds/trail_hardware.webp")
+const SPIKES := Rect2(6,797,371,122)
+var _slam_target := Vector2.ZERO
+var _cast_axis := Vector2.RIGHT
 const _GENERATED_SPRITE_SCALE := Vector2(0.62, 0.62)
 
 signal defeated
@@ -67,7 +73,7 @@ var _narrative_intro_active: bool = false
 
 enum State { IDLE, ROAM, CHARGE_WINDUP, CHARGING, CHARGE_STOP,
 			 SLAM_WINDUP, SLAM_AIR, SLAM_LAND,
-			 CLEAVE_WINDUP, CLEAVE,
+			 CLEAVE_WINDUP, CLEAVE, FROST_DRAW, FROST_BREAK,
 			 BLIZZARD_CAST, WIND_BURST,
 			 RECOVERY, PHASE2_RAGE, HURT, DEAD }
 var state: State = State.IDLE
@@ -126,8 +132,16 @@ func _apply_generated_sprite_sheet() -> void:
 	_using_generated_sheet = true
 
 func _change_state(new_state: State) -> void:
-	if _telegraph != null and _telegraph.visible:
+	if _telegraph != null and not (state == State.SLAM_WINDUP and new_state == State.SLAM_AIR):
 		_telegraph.hide_warning()
+		_telegraph.rotation = 0.0
+	if new_state == State.SLAM_WINDUP:
+		var reach := slam_air_track_speed*1280.0/gravity
+		var dx := clampf(_player.global_position.x-global_position.x,-reach,reach) if is_instance_valid(_player) else 0.0
+		_slam_target = global_position + Vector2(dx,33)
+		if arena_max_x > arena_min_x:
+			_slam_target.x = clampf(_slam_target.x,arena_min_x,arena_max_x)
+		_set_facing(dx)
 	state = new_state
 	_state_timer = 0.0
 	_update_visual()
@@ -152,6 +166,10 @@ func _update_visual() -> void:
 			POSES.quarter(sprite,"king",[0,3,6],smoothstep(0,0.41,t))
 		State.CLEAVE:
 			POSES.quarter(sprite,"king",[6,7],smoothstep(0.02,0.15,t))
+		State.FROST_DRAW:
+			POSES.quarter(sprite,"king",[7,6,8],smoothstep(0,FROST_TELL,t))
+		State.FROST_BREAK:
+			POSES.quarter(sprite,"king",[8,9,8],smoothstep(0,0.56,t))
 		State.BLIZZARD_CAST,State.WIND_BURST:
 			POSES.quarter(sprite,"king",[0,3,6,8],smoothstep(0,0.78 if state==State.BLIZZARD_CAST else 0.40,t))
 		State.PHASE2_RAGE:
@@ -167,7 +185,7 @@ func _update_visual() -> void:
 			var start := 7
 			match _last_attack:
 				"slam": start = 9
-				"blizzard","wind": start = 8
+				"blizzard","wind","frost": start = 8
 			POSES.quarter(sprite,"king",[start,3,0],smoothstep(0,_recovery_duration*0.91,t))
 		State.HURT:
 			sprite.frame = 10
@@ -255,7 +273,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	# 二阶段触发（50% 血量）
-	if not _phase2 and hp <= int(round(float(max_hp) * 0.5)):
+	if not _phase2 and state != State.SLAM_AIR and hp <= int(round(float(max_hp) * 0.5)):
 		_phase2 = true
 		add_to_group(SoundManager.SECOND_PHASE_GROUP)
 		charge_area.monitoring = false
@@ -309,23 +327,17 @@ func _physics_process(delta: float) -> void:
 		State.SLAM_WINDUP:
 			velocity.x = 0.0
 			if _telegraph != null:
-				_telegraph.show_zone(320.0, "", 20.0)
+				_telegraph.show_snow_print(to_local(_slam_target),160.0,_state_timer/0.65)
 			if _state_timer >= 0.65:
-				if is_instance_valid(_player):
-					_set_facing(_player.global_position.x - global_position.x)
-				velocity.x = _facing * slam_air_track_speed * (1.15 if _phase2 else 0.86)
+				velocity.x = (_slam_target.x-global_position.x)*gravity/1280.0
 				velocity.y = -640.0
 				_change_state(State.SLAM_AIR)
 
 		State.SLAM_AIR:
-			if is_instance_valid(_player):
-				var slam_dir: float = signf(_player.global_position.x - global_position.x)
-				if not is_zero_approx(slam_dir):
-					velocity.x = move_toward(
-						velocity.x,
-						slam_dir * slam_air_track_speed * (1.28 if _phase2 else 1.0),
-						slam_air_accel * delta
-					)
+			if _telegraph != null:
+				_telegraph.show_snow_print(to_local(_slam_target),160.0,1.0)
+			if (_slam_target.x-global_position.x)*velocity.x <= 0:
+				velocity.x = 0.0
 			if _state_timer > 0.15 and is_on_floor():
 				slam_area.monitoring = true
 				_attack_hit_done = false
@@ -355,16 +367,38 @@ func _physics_process(delta: float) -> void:
 			if _state_timer>=0.05 and _state_timer<=0.165:
 				_hit_player_in_box(_cleave_reach(),52,cleave_damage,"雪山之王王斩")
 			if _state_timer >= 0.2:
+				if _phase2:
+					_change_state(State.FROST_DRAW)
+					return
 				_recovery_duration = 0.55
 				_change_state(State.RECOVERY)
 
+		State.FROST_DRAW:
+			velocity.x = 0.0
+			if _telegraph != null:
+				_telegraph.show_snow_print(Vector2(_facing*205,35),174,_state_timer/FROST_TELL)
+			if _state_timer >= FROST_TELL:
+				_attack_hit_done = false
+				_last_attack = "frost"
+				_change_state(State.FROST_BREAK)
+				SoundManager.play_enemy_action(self,SoundManager.Action.HEAVY)
+		State.FROST_BREAK:
+			velocity.x = 0.0
+			_frost_contact(delta)
+			if _state_timer >= FROST_TIME:
+				_recovery_duration = 0.79
+				_change_state(State.RECOVERY)
 		State.BLIZZARD_CAST:
 			velocity.x = 0.0
-			# 0.6s 吟唱后发射 5 颗扇形冰球
-			if is_instance_valid(_player):
+			if _state_timer <= 0.52 and is_instance_valid(_player):
 				_set_facing(_player.global_position.x - global_position.x)
-			if _telegraph != null:
-				_telegraph.show_forward(_facing, 190.0, "", -28.0)
+				_cast_axis = muzzle.global_position.direction_to(_player.global_position)
+			if _telegraph != null and _state_timer < 0.78:
+				_telegraph.show_forward(_facing,190.0,"",-28.0)
+				_telegraph.rotation = (_cast_axis * _facing).angle()
+			elif _telegraph != null:
+				_telegraph.hide_warning()
+				_telegraph.rotation = 0.0
 			if _state_timer >= 0.78 and not _cast_fired:
 				_cast_fired = true
 				_last_attack = "blizzard"
@@ -413,6 +447,8 @@ func _physics_process(delta: float) -> void:
 				_change_state(State.ROAM)
 
 	move_and_slide()
+	if state in [State.SLAM_WINDUP, State.SLAM_AIR] and _telegraph != null:
+		_telegraph.global_position = _slam_target
 	var hit_arena_edge := _clamp_to_arena()
 	if hit_arena_edge:
 		if state == State.CHARGING:
@@ -447,6 +483,26 @@ func _physics_process(delta: float) -> void:
 	_crown_spread = lerpf(_crown_spread,crown_target,1-exp(-8*delta))
 	queue_redraw()
 
+# The moving crest is the only active part. The smaller crystals trailing it fade harmlessly.
+func _frost_x(age: float) -> float:
+	return lerpf(54.0,358.0,clampf(age/FROST_TIME,0,1))
+
+func _frost_contact(dt: float) -> void:
+	if _attack_hit_done or not is_instance_valid(_player): return
+	var p := to_local(_player.global_position)
+	var x := p.x*_facing
+	if x >= _frost_x(_state_timer-dt)-23 and x <= _frost_x(_state_timer)+23 and p.y >= -24 and p.y <= 58:
+		_attack_hit_done = true
+		_player.take_damage(wind_damage,global_position,"王冠霜潮",RiderImpact.HEAVY)
+
+func _draw_frost() -> void:
+	for i in range(4,-1,-1):
+		var age := _state_timer-i*0.075
+		if age < 0: continue
+		var size := Vector2(72,41)*(1.0-0.13*i)
+		var pos := Vector2(_frost_x(age)-size.x*0.5,37-size.y)
+		draw_texture_rect_region(ICE,Rect2(pos,size),SPIKES,Color(1,1.25,1.5,1.0-i*0.21))
+
 func _cleave_reach() -> float:
 	return lerpf(62,172,smoothstep(0.05,0.15,_state_timer))
 
@@ -479,7 +535,9 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([Vector2(0,-12),Vector2(4,1),Vector2(0,10),Vector2(-4,1)]),silver)
 		draw_line(Vector2(0,-12),Vector2(0,6),gold,2,true)
 	draw_set_transform(Vector2.ZERO,0,Vector2(_facing,1))
-	if state==State.CLEAVE:
+	if state == State.FROST_BREAK:
+		_draw_frost()
+	elif state==State.CLEAVE:
 		_draw_cleave(gold)
 	elif state==State.CHARGING and _state_timer<0.30:
 		draw_polyline(PackedVector2Array([Vector2(-50,-13),Vector2(-11,-3),Vector2(28,-4)]),silver,3,true)
@@ -585,11 +643,11 @@ func _hit_player_in_box(forward_range: float, half_height: float, damage: int, s
 		_attack_hit_done = true
 		_player.take_damage(damage, global_position, source_name, RiderImpact.HEAVY)
 
-# ── 发射暴风雪（5颗扇形）──────────────────────────────────
+
 func _fire_blizzard() -> void:
 	if not is_instance_valid(_player):
 		return
-	var base_dir: Vector2 = (_player.global_position - muzzle.global_position).normalized()
+	var base_dir := _cast_axis
 	var angles: Array[float] = [-24.0, 0.0, 24.0]
 	for angle_deg in angles:
 		var rotated_dir: Vector2 = base_dir.rotated(deg_to_rad(angle_deg))

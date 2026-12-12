@@ -10,7 +10,11 @@ const PREVIOUS_HP_PER_LEVEL: int = 10
 const LEGACY_BASE_PLAYER_ATTACK: int = 24
 const LEGACY_BASE_PLAYER_MAX_HP: int = 120
 const LEGACY_HP_PER_LEVEL: int = 12
-const BOSS_HIT_HEAL_RATIO: float = 0.03
+const GUIDE_COMPASS := "rescue_flag_run_prize"
+const HOME_COMPASS := "rescue_crown_run_prize"
+const GUIDE_VITALITY := 12
+const BOSS_HIT_HEAL_RATIO := 0.02
+const FULL_BOSS_HIT_HEAL_RATIO := 0.03
 const LEVEL_UP_HEAL_RATIO: float = 0.10
 
 # ── Player persistent data ──────────────────────────────────
@@ -81,7 +85,7 @@ const EXP_TABLE: Array[int] = [
 ]
 
 func expected_max_hp_for_level(level: int) -> int:
-	return BASE_PLAYER_MAX_HP + max(level - 1, 0) * HP_PER_LEVEL
+	return BASE_PLAYER_MAX_HP + maxi(level - 1, 0) * HP_PER_LEVEL + (GUIDE_VITALITY if has_story_flag(GUIDE_COMPASS) else 0)
 
 func previous_expected_max_hp_for_level(level: int) -> int:
 	return BASE_PLAYER_MAX_HP + max(level - 1, 0) * PREVIOUS_HP_PER_LEVEL
@@ -107,7 +111,9 @@ func take_damage(amount: int) -> void:
 func on_boss_hit() -> void:
 	if player_hp <= 0:
 		return
-	var restore: int = maxi(1, int(ceil(float(player_max_hp) * BOSS_HIT_HEAL_RATIO)))
+	var full := (evolution_count == 0 and not has_story_flag("boss1_defeated")) or has_story_flag(HOME_COMPASS)
+	var ratio := FULL_BOSS_HIT_HEAL_RATIO if full else BOSS_HIT_HEAL_RATIO
+	var restore := maxi(1, ceili(player_max_hp * ratio))
 	heal(restore)
 
 # ── EXP / Level ────────────────────────────────────────────
@@ -235,6 +241,9 @@ func set_story_flag(flag_name: String, value: bool = true) -> void:
 	if bool(story_flags.get(flag_name, false)) == value:
 		return
 	story_flags[flag_name] = value
+	if flag_name == GUIDE_COMPASS:
+		player_max_hp += GUIDE_VITALITY if value else -GUIDE_VITALITY
+		heal(GUIDE_VITALITY if value and player_hp > 0 else 0)
 	story_flag_changed.emit(flag_name, value)
 
 func discover_room(scene_path: String, room_id: String) -> bool:

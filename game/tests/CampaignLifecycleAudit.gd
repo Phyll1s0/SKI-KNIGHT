@@ -30,6 +30,8 @@ func _run() -> void:
 	if not _at(CABIN): return
 	var cabin = get_tree().current_scene
 	GameManager.gold = 37
+	# Simulate the previous build: a claimed compass, but no vitality bonus yet.
+	GameManager.story_flags[GameManager.GUIDE_COMPASS] = true
 	_expect(cabin.get_node("SavePointStart").rest_and_save(), "rest at actual cabin checkpoint")
 	var pause = cabin._get_pause_menu()
 	pause.open_menu()
@@ -59,6 +61,8 @@ func _run() -> void:
 	await _frames(90)
 	if not _at(CABIN): return
 	_expect(GameManager.gold == 37, "continued inventory matches saved run")
+	_expect(GameManager.player_max_hp==112 and GameManager.player_hp==112,"legacy compass is credited on Continue")
+	GameManager.set_story_flag(GameManager.HOME_COMPASS)
 	# Arena mechanics and chapter traversal are covered by their own audits.
 	for flag in ["boss1_defeated", "boss2_defeated", "boss3_defeated"]:
 		GameManager.set_story_flag(flag, true)
@@ -87,6 +91,7 @@ func _run() -> void:
 	get_tree().current_scene.get_node("MainButtons/ContinueBtn").pressed.emit()
 	await _frames(650)
 	if not _at(VILLAGE): return
+	_expect(GameManager.player_max_hp==GameManager.expected_max_hp_for_level(GameManager.player_level) and GameManager.has_story_flag(GameManager.HOME_COMPASS),"compass bonuses survive a second load without stacking")
 	var village = get_tree().current_scene
 	village.get_node("Player").travel_rescue_passage(village.get_node("ReturnToPass").position)
 	await _frames(190)
@@ -102,6 +107,7 @@ func _run() -> void:
 	await _frames(400)
 	if not _at(CABIN): return
 	_expect(GameManager.gold == 0 and not GameManager.has_story_flag("final_boss_defeated"), "confirmed fresh game resets progress")
+	_expect(GameManager.player_max_hp==100 and not GameManager.has_story_flag(GameManager.HOME_COMPASS),"fresh rider does not inherit either compass")
 	SoundManager._release_all_audio_for_shutdown()
 	await _frames(180)
 	for issue in failures:

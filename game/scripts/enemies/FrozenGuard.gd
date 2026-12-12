@@ -38,6 +38,8 @@ var hp: int = max_hp
 var _is_dead: bool = false
 var _shield_broken: bool = false
 var _phase2: bool = false
+var _spin_from := 0.0
+var _spin_to := 0.0
 var _spin_timer: float = 2.0    # 初始冷却，防止开场立刻旋转
 var _slam_timer: float = 4.0
 var _state_timer: float = 0.0
@@ -121,6 +123,13 @@ func _apply_generated_sprite_sheet() -> void:
 func _change_state(new_state: State) -> void:
 	if _telegraph != null and _telegraph.visible:
 		_telegraph.hide_warning()
+	if new_state == State.SPIN_WINDUP:
+		_spin_from = global_position.x
+		var dx := _player.global_position.x-_spin_from if is_instance_valid(_player) else 0.0
+		var reach := 156.0 if _phase2 else 94.0
+		_spin_to = _spin_from+clampf(dx,-reach,reach)
+		if arena_max_x > arena_min_x:
+			_spin_to = clampf(_spin_to,arena_min_x,arena_max_x)
 	state = new_state
 	_state_timer = 0.0
 	_update_visual()
@@ -235,7 +244,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	# 二阶段：hp < 40% 护盾破碎，进入狂暴
-	if not _phase2 and float(hp) / float(max_hp) < 0.4:
+	if not _phase2 and state != State.SLAM_AIR and float(hp) / float(max_hp) < 0.4:
 		_enter_phase2()
 
 	match state:
@@ -245,7 +254,8 @@ func _physics_process(delta: float) -> void:
 		State.SPIN_WINDUP:
 			velocity.x = 0.0
 			if _telegraph != null:
-				_telegraph.show_zone(190.0, "", -2.0)
+				var travel := _spin_to-_spin_from
+				_telegraph.show_snow_print(Vector2(travel*0.5,27),90+absf(travel)*0.5,_state_timer/0.78)
 			if _state_timer >= 0.78:
 				spin_area.monitoring = true
 				_attack_hit_done = false
@@ -253,7 +263,8 @@ func _physics_process(delta: float) -> void:
 				_change_state(State.SPINNING)
 
 		State.SPINNING:
-			velocity.x = 0.0
+			var target := lerpf(_spin_from,_spin_to,smoothstep(0,0.32,_state_timer))
+			velocity.x = (target-global_position.x)/delta
 			if _state_timer >= 0.32:
 				spin_area.monitoring = false
 				_spin_timer = spin_cooldown
@@ -394,7 +405,7 @@ func _do_march(_delta: float) -> void:
 	var candidates: Array[String] = []
 	if _bash_timer <= 0.0 and x_dist >= 84.0 and x_dist <= 188.0 and y_dist <= 84.0:
 		candidates.append("bash")
-	if _spin_timer <= 0.0 and x_dist <= spin_range and y_dist <= 96.0:
+	if _spin_timer <= 0.0 and x_dist <= minf(spin_range,246 if _phase2 else 184) and y_dist <= 96.0:
 		candidates.append("spin")
 	if _slam_timer <= 0.0 and x_dist <= slam_range and y_dist <= 130.0:
 		candidates.append("slam")
@@ -409,6 +420,8 @@ func _do_march(_delta: float) -> void:
 		"slam": _change_state(State.SLAM_WINDUP)
 
 func _enter_phase2() -> void:
+	spin_area.monitoring = false
+	slam_area.monitoring = false
 	_phase2 = true
 	add_to_group(SoundManager.SECOND_PHASE_GROUP)
 	_shield_broken = true
@@ -478,7 +491,7 @@ func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 		tween.tween_property(sprite, "modulate", Color(2, 2, 2), 0.05)
 		tween.tween_property(sprite, "modulate", Color(1, 1, 1), 0.1)
 
-	if (_shield_broken or actual == amount) and state not in [State.RECOVERY, State.STAGGER]:
+	if (_shield_broken or actual == amount) and state == State.MARCH:
 		var dir: float = sign(global_position.x - (hit_pos.x if hit_pos != Vector2.ZERO else global_position.x - 1.0))
 		velocity.x = dir * 100.0
 		_change_state(State.HURT)

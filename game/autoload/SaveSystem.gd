@@ -164,18 +164,19 @@ func load_save(show_chapter := false) -> bool:
 		return false
 	var data: Dictionary = parsed
 
-	GameManager.player_hp      = data.get("player_hp",     100)
-	GameManager.player_max_hp  = data.get("player_max_hp", 100)
-	GameManager.player_exp     = data.get("player_exp",    0)
-	GameManager.player_level   = data.get("player_level",  1)
-	GameManager.player_attack  = data.get("player_attack", GameManager.BASE_PLAYER_ATTACK)
-	GameManager.player_max_hp  = data.get("player_max_hp", GameManager.BASE_PLAYER_MAX_HP)
-	GameManager.player_hp      = data.get("player_hp",     GameManager.player_max_hp)
-	var legacy_max_hp: int = GameManager.legacy_expected_max_hp_for_level(GameManager.player_level)
-	var previous_max_hp: int = GameManager.previous_expected_max_hp_for_level(GameManager.player_level)
-	if GameManager.player_max_hp == legacy_max_hp or GameManager.player_max_hp == previous_max_hp:
-		GameManager.player_max_hp = GameManager.expected_max_hp_for_level(GameManager.player_level)
-		GameManager.player_hp = min(GameManager.player_hp, GameManager.player_max_hp)
+	var saved_story_flags: Variant = data.get("story_flags", null)
+	GameManager.story_flags = saved_story_flags.duplicate(true) if saved_story_flags is Dictionary else {}
+	GameManager.player_exp = data.get("player_exp",0)
+	GameManager.player_level = data.get("player_level",1)
+	GameManager.player_attack = data.get("player_attack",GameManager.BASE_PLAYER_ATTACK)
+	# Rebuild from this slot's flags. Old compasses were cosmetic; grant their bonus once.
+	var level := GameManager.player_level
+	var saved_max: int = data.get("player_max_hp",GameManager.BASE_PLAYER_MAX_HP)
+	var adjusted := GameManager.expected_max_hp_for_level(level)
+	var old_base := GameManager.BASE_PLAYER_MAX_HP + (level-1)*GameManager.HP_PER_LEVEL
+	var known := saved_max in [old_base,GameManager.legacy_expected_max_hp_for_level(level),GameManager.previous_expected_max_hp_for_level(level)]
+	GameManager.player_max_hp = adjusted if known else saved_max
+	GameManager.player_hp = mini(data.get("player_hp",saved_max), GameManager.player_max_hp)
 	var legacy_attack: int = GameManager.legacy_expected_attack_for_level(GameManager.player_level)
 	if GameManager.player_attack == legacy_attack:
 		GameManager.player_attack = GameManager.expected_attack_for_level(GameManager.player_level)
@@ -184,8 +185,6 @@ func load_save(show_chapter := false) -> bool:
 	GameManager.gold               = data.get("gold", 0)
 	GameManager.has_suit_fragment  = data.get("has_suit_fragment", false)
 	GameManager.has_goggles_part   = data.get("has_goggles_part",  false)
-	var saved_story_flags: Variant = data.get("story_flags", null)
-	GameManager.story_flags = saved_story_flags.duplicate(true) if saved_story_flags is Dictionary else {}
 	var saved_discovered_rooms: Variant = data.get("discovered_rooms", null)
 	GameManager.discovered_rooms = saved_discovered_rooms.duplicate(true) if saved_discovered_rooms is Dictionary else {}
 	GameManager.restore_chart(data.get("charted_tracks"))

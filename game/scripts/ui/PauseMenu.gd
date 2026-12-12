@@ -93,8 +93,16 @@ func _show_journal(open: bool) -> void:
 	for skill in SkillManager.Skill.values():
 		if SkillManager.has_skill(skill):
 			skills.append(NotificationManager.get_skill_description(skill).name)
-	$Journal/Page/Kit.text = " · ".join(skills)
-	$Journal/Page/Kit.visible = not skills.is_empty()
+	var relics := PackedStringArray()
+	if GameManager.has_story_flag(GameManager.GUIDE_COMPASS):
+		relics.append("领滑罗盘  生命 +%d" % GameManager.GUIDE_VITALITY)
+	if GameManager.has_story_flag(GameManager.HOME_COMPASS):
+		relics.append("归途罗盘  命中守锁者回血 3%")
+	var lines := PackedStringArray()
+	if not skills.is_empty(): lines.append(" · ".join(skills))
+	if not relics.is_empty(): lines.append("    ".join(relics))
+	$Journal/Page/Kit.text = "\n".join(lines)
+	$Journal/Page/Kit.visible = not lines.is_empty()
 	$Journal/Page/Last.visible = not NotificationManager.last_entry.is_empty()
 	$Journal/Page/Last.text = NotificationManager.last_entry
 	$Journal/Page/Back.grab_focus()
@@ -106,6 +114,11 @@ func _get_current_objective() -> String:
 	if String(scene.name) in ["IntroCabin","TestMap","GlacierMaze"]:
 		return "沿药橇的雪痕，寻找师父。" if GameManager.has_story_flag("boss1_defeated") else "查清师父的药橇为什么没能越过第一锁。"
 	if GameManager.current_room_id.begins_with("rescue_") and GameManager.current_room_scene == scene.scene_file_path:
+		match GameManager.current_room_id:
+			"rescue_flag_run":
+				return "师父的滑痕，刻在领滑员的罗盘上。" if GameManager.has_story_flag(GameManager.GUIDE_COMPASS) else "练习谷尽头，埋着领滑员的罗盘。"
+			"rescue_crown_run":
+				return "归途罗盘的针尖指向山脚。" if GameManager.has_story_flag(GameManager.HOME_COMPASS) else "越过双旗，便是归途罗盘最后停下的地方。"
 		var room := scene.get_node_or_null("MapRooms/Room_" + GameManager.current_room_id)
 		if room != null:
 			if GameManager.has_story_flag(room.challenge_flag):

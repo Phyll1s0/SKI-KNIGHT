@@ -59,6 +59,8 @@ var _combat_grace_timer: float = 1.0
 var _narrative_intro_active: bool = false
 var _stamp: Node2D
 const _SWEEP_TIME := 0.32
+const _TENSION := 0.43
+const _REEL := 0.36
 const _HOME_TIP := Vector2(38,24)
 const _DRAWN_TIP := Vector2(-38,-65)
 const _EXTENDED_TIP := Vector2(171,15)
@@ -68,7 +70,7 @@ enum State {
 	PUNCH_WINDUP, PUNCH,
 	SLAM_WINDUP, SLAM_AIR, SLAM_LAND,
 	AVALANCHE_CAST,
-	SWEEP_WINDUP, SWEEP,
+	SWEEP_WINDUP, SWEEP, TENSION, REEL,
 	RUSH_WINDUP, RUSHING, RUSH_RECOVER,
 	RECOVERY, ENRAGE, HURT, DEAD
 }
@@ -159,6 +161,10 @@ func _update_visual() -> void:
 			POSES.play(sprite, [0, 3, 6], _state_timer, 0.46)
 		State.SWEEP:
 			POSES.play(sprite, [6, 3, 5], _state_timer, _SWEEP_TIME)
+		State.TENSION:
+			POSES.play(sprite,[5,4],_state_timer,_TENSION)
+		State.REEL:
+			POSES.play(sprite,[4,3,0],_state_timer,_REEL)
 		State.AVALANCHE_CAST:
 			POSES.play(sprite, [0, 3, 7], _state_timer, 0.75)
 		State.RUSH_WINDUP:
@@ -179,7 +185,11 @@ func _update_visual() -> void:
 				"slam": recover_start = 9
 				"avalanche", "rush": recover_start = 7
 				"sweep": recover_start = 5
-			POSES.play(sprite, [recover_start, 3, 0], _state_timer, _recovery_duration)
+				"reel": recover_start = 0
+			if _last_attack == "reel":
+				POSES.play(sprite,[0,1,0],_state_timer,_recovery_duration)
+			else:
+				POSES.play(sprite, [recover_start, 3, 0], _state_timer, _recovery_duration)
 		State.ENRAGE:
 			if _state_timer < 1.05:
 				POSES.play(sprite, [0, 3, 7, 3, 8], _state_timer, 1.05)
@@ -348,6 +358,20 @@ func _physics_process(delta: float) -> void:
 			velocity.x = _facing * 76.0 * sin(PI*clampf(_state_timer/_SWEEP_TIME,0,1))
 			_sweep_contact(delta)
 			if _state_timer >= _SWEEP_TIME:
+				_change_state(State.TENSION)
+		State.TENSION:
+			velocity.x = 0
+			if _telegraph:
+				_telegraph.show_snow_print(Vector2(_facing*105,44),73,_state_timer/_TENSION)
+			if _state_timer >= _TENSION:
+				_attack_hit_done = false
+				_last_attack = "reel"
+				_change_state(State.REEL)
+				SoundManager.play_enemy_action(self,SoundManager.Action.HEAVY)
+		State.REEL:
+			velocity.x = 0
+			_sweep_contact(delta)
+			if _state_timer >= _REEL:
 				_recovery_duration = 0.55
 				_change_state(State.RECOVERY)
 		State.RUSH_WINDUP:
@@ -417,15 +441,22 @@ func _sweep_contact(dt: float) -> void:
 	if _attack_hit_done or not is_instance_valid(_player):
 		return
 	var local := to_local(_player.global_position)*Vector2(_facing,1)
-	var nearest := Geometry2D.get_closest_point_to_segment(local,_swing((_state_timer-dt)/_SWEEP_TIME),_swing(_state_timer/_SWEEP_TIME))
+	var now := _stamp_tip()
+	var before := _reel_tip(_state_timer-dt) if state == State.REEL else _swing((_state_timer-dt)/_SWEEP_TIME)
+	var nearest := Geometry2D.get_closest_point_to_segment(local,before,now)
 	if local.x>=0 and local.distance_to(nearest)<34:
 		_attack_hit_done = true
 		_player.take_damage(sweep_damage, global_position, "第三锁链锤", RiderImpact.HEAVY)
+
+func _reel_tip(age: float) -> Vector2:
+	return _EXTENDED_TIP.bezier_interpolate(Vector2(146,41),Vector2(70,38),_HOME_TIP,smoothstep(0,_REEL,age))
 
 func _stamp_tip() -> Vector2:
 	match state:
 		State.SWEEP_WINDUP: return _HOME_TIP.lerp(_DRAWN_TIP,smoothstep(0,0.46,_state_timer))
 		State.SWEEP: return _swing(_state_timer/_SWEEP_TIME)
+		State.TENSION: return _EXTENDED_TIP
+		State.REEL: return _reel_tip(_state_timer)
 		State.RECOVERY:
 			if _last_attack=="sweep":
 				return _EXTENDED_TIP.lerp(_HOME_TIP,smoothstep(0,_recovery_duration,_state_timer))
@@ -469,6 +500,12 @@ func _pose_load(dt: float) -> void:
 			squash = 0.095*smoothstep(0,0.44,_state_timer)
 			tilt = -squash
 		State.SWEEP: tilt = lerpf(-0.09,0.13,smoothstep(0,_SWEEP_TIME,_state_timer))
+		State.TENSION:
+			tilt = 0.13
+			squash = 0.1*smoothstep(0,_TENSION,_state_timer)
+		State.REEL:
+			tilt = lerpf(0.13,-0.06,smoothstep(0,_REEL,_state_timer))
+			squash = 0.1*(1.0-smoothstep(0,_REEL,_state_timer))
 		State.RUSH_WINDUP: squash = 0.08*smoothstep(0,0.42,_state_timer)
 		State.RUSHING: tilt = 0.12*clampf(absf(velocity.x)/rush_speed,0,1)
 		State.SLAM_AIR: squash = -0.045

@@ -7,14 +7,17 @@ const Door := preload("res://scenes/systems/RescueDoor.tscn")
 const Lift := preload("res://scenes/systems/CableCar.tscn")
 const Cache := preload("res://scenes/systems/HiddenCache.tscn")
 const ORIGIN := Vector2(150,-11600)
-# Left edge, snowline and usable width. The crown's fourth gap has a moving saddle.
+# Left edge, snowline, usable width. Twin flags mark a backflip climb.
 const TRAINING := [
 	Vector3(0,600,480), Vector3(575,535,285), Vector3(970,592,240),
-	Vector3(1325,510,275), Vector3(1710,450,225), Vector3(2070,520,490)]
+	Vector3(1325,510,255), Vector3(1710,450,205), Vector3(2060,528,200),
+	Vector3(2385,452,165), Vector3(2700,515,490)]
 const CROWN := [
 	Vector3(0,610,470), Vector3(605,520,185), Vector3(965,598,165),
-	Vector3(1265,515,185), Vector3(1605,555,200), Vector3(1940,468,180),
-	Vector3(2300,565,160), Vector3(2600,480,175), Vector3(2935,422,490)]
+	Vector3(1360,406,185), Vector3(1720,500,200), Vector3(2070,424,160),
+	Vector3(2410,530,145), Vector3(2695,450,155), Vector3(3030,551,200),
+	Vector3(3380,510,164), Vector3(3765,321,156), Vector3(4100,414,490)]
+const HIGH_JUMPS := [2,9]
 var rider: CharacterBody2D
 var course: Array
 var advanced := false
@@ -73,6 +76,9 @@ func _flag(parent: Node, at: Vector2, seat := false) -> void:
 	gate.z_index = -1
 	parent.add_child(gate)
 
+func _moving(i: int) -> bool:
+	return i in [4,8] if advanced else i == 5
+
 func _ready() -> void:
 	backdrop = Sprite2D.new()
 	backdrop.texture = load("res://assets/generated/backgrounds/snow_mountain_parallax_dawn.png" if advanced else "res://assets/generated/backgrounds/blizzard_highlands_painterly_backdrop.png")
@@ -83,16 +89,16 @@ func _ready() -> void:
 	for i in course.size():
 		var d: Vector3 = course[i]
 		var foot := Vector2(d.x,d.y)
-		if advanced and i == 4:
+		if _moving(i):
 			var lift := Lift.instantiate()
-			lift.name = "Saddle"
+			lift.name = "Saddle%d" % i
 			lift.position = foot + Vector2(d.z*0.5,10)
-			lift.travel_offset = Vector2(0,-68)
+			lift.travel_offset = Vector2(0,-68 if advanced else -42)
 			lift.pass_from_below = true
-			lift.speed = 60
-			lift.wait_time = 0.7
+			lift.speed = 74 if advanced else 46
+			lift.wait_time = 0.5 if advanced else 0.85
 			add_child(lift)
-			Art.place(self,"Hoist",Art.TIMBER_PIER,foot+Vector2(100,620),Vector2(155,818),Color("#839bb0"),-4)
+			Art.place(self,"Hoist%d"%i,Art.TIMBER_PIER,foot+Vector2(100,620),Vector2(155,818),Color("#839bb0"),-4)
 			continue
 		var ridge := Ridge.new()
 		ridge.name = "Landing%d" % i
@@ -107,13 +113,15 @@ func _ready() -> void:
 			Art.place(ridge,"Spur%d"%j,support,Vector2(d.z*(j+0.5)/span,700),
 				Vector2(d.z/span*1.05,692),Color("#9eb2c9"),-2)
 		_flag(ridge,Vector2(d.z-64 if i < course.size()-1 else 35,0))
+		if advanced and i in HIGH_JUMPS:
+			_flag(ridge,Vector2(24,0))
 	var prize := Cache.instantiate()
 	prize.name = "Prize"
 	prize.position = Vector2(width-312,course[-1].y)
-	prize.cache_id = room_id+"_prize"
+	prize.cache_id = GameManager.HOME_COMPASS if advanced else GameManager.GUIDE_COMPASS
 	prize.contributes_to_trail = false
 	prize.cache_title = "归途罗盘" if advanced else "领滑员的罗盘"
-	prize.cache_description = "针尖指向山脚。背面多了一行小字：这次换你领路。" if advanced else "背面刻着两道并排的滑痕，和师父旧雪板上的一样。"
+	prize.cache_description = "命中守锁者恢复 3% 生命。\n针尖指向山脚。「这次换你领路。」" if advanced else "生命上限永久 +%d。\n盘背的两道滑痕，和师父旧雪板上的一样。" % GameManager.GUIDE_VITALITY
 	prize.prompt_action_text = "取下罗盘"
 	prize.gold_reward = 110 if advanced else 55
 	add_child(prize)
@@ -137,7 +145,7 @@ func _physics_process(_delta: float) -> void:
 		if cam: cam.reset_smoothing()
 	elif rider.is_on_floor():
 		for i in course.size():
-			if advanced and i == 4: continue
+			if _moving(i): continue
 			var d: Vector3 = course[i]
 			if p.x > d.x+12 and p.x < d.x+d.z-12 and absf(p.y+24-d.y)<5:
 				last_safe = i

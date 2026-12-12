@@ -468,6 +468,13 @@ func _test_ice_lynx_boss(player: MockPlayer) -> void:
 	boss._enter_phase2()
 	_expect(boss.state == states.RECOVER and boss._combat_grace_timer >= 1.0, "ice lynx phase change grants one safe second")
 	_expect(not boss.has_method("_check_contact_damage"), "ice lynx has no contact damage method")
+	for side in [-1,1]:
+		boss._melee_timer = 0
+		boss._finish_pounce()
+		player.global_position = boss.global_position + Vector2(54*side*boss._facing,0)
+		boss._state_timer = boss._recovery_duration
+		boss._physics_process(0.016)
+		_expect(boss.state==(states.MELEE_WINDUP if side==1 else states.APPROACH),"lynx never flips its follow-up through the rider")
 
 
 func _verify_body_touch(boss: Node, player: MockPlayer) -> void:
@@ -515,6 +522,16 @@ func _test_frozen_guard_boss(player: MockPlayer) -> void:
 	boss._enter_phase2()
 	_expect(boss.state == states.STAGGER and boss._phase2_stagger_time >= 2.0, "frozen guard phase change grants a two-second break window")
 	_expect(not boss.has_method("_check_contact_damage"), "frozen guard has no contact damage method")
+	boss.global_position.x = 2510
+	player.global_position = boss.global_position + Vector2(212,0)
+	boss._change_state(states.SPIN_WINDUP)
+	player.global_position.x -= 250
+	boss._state_timer = 0.78
+	boss._physics_process(0.016)
+	boss.take_damage(1)
+	_expect(boss.state==states.SPINNING and boss._spin_to==2666,"ordinary hits cannot cancel a committed broken-shield spin")
+	for frame in 21: boss._physics_process(0.016)
+	_expect(absf(boss.global_position.x-2666)<2 and not boss.spin_area.monitoring,"spin stops at the announced edge")
 
 
 func _test_avalanche_giant_boss(player: MockPlayer) -> void:
@@ -554,6 +571,23 @@ func _test_avalanche_giant_boss(player: MockPlayer) -> void:
 	_expect(boss.state == states.ENRAGE and boss.get_phase_skill() == "enrage", "avalanche giant phase skill starts with a safe enrage pose")
 	_expect(boss.get_phase_attack_set().size() <= 3, "avalanche giant phase two keeps three base attacks")
 	_expect(not boss.has_method("_check_contact_damage"), "avalanche giant has no contact damage method")
+	boss._change_state(states.SWEEP)
+	boss._state_timer = boss._SWEEP_TIME
+	boss._physics_process(0.016)
+	_expect(boss.state==states.TENSION and boss._stamp_tip()==boss._EXTENDED_TIP,"chain pauses at full extension")
+	boss._state_timer = boss._TENSION
+	boss._physics_process(0.016)
+	_expect(boss.state==states.REEL,"telegraphed chain returns along the floor")
+	boss._state_timer = boss._REEL*0.5
+	player.reset_hits()
+	var marker: Vector2 = boss._stamp_tip()*Vector2(boss._facing,1)
+	player.global_position = boss.global_position+marker+Vector2.UP*88
+	boss._sweep_contact(0.016)
+	_expect(player.hit_count==0,"jump clears returning weight")
+	player.global_position.y += 88
+	boss._sweep_contact(0.016)
+	boss._sweep_contact(0.016)
+	_expect(player.hit_count==1,"only the painted returning weight hits once")
 
 
 func _test_snow_king_boss(player: MockPlayer) -> void:
@@ -582,6 +616,31 @@ func _test_snow_king_boss(player: MockPlayer) -> void:
 	_expect(not boss.charge_area.monitoring and not boss.slam_area.monitoring and not boss.wind_area.monitoring, "snow king phase change disables all damage areas")
 	_expect(boss.get_phase_attack_set().size() <= 3 and boss.get_phase_skill() == "wind", "snow king phase two has three base attacks and one phase skill")
 	_expect(not boss.has_method("_check_contact_damage"), "snow king has no contact damage method")
+	boss._change_state(states.SLAM_WINDUP)
+	var target: Vector2 = boss._slam_target
+	player.global_position.x -= 180
+	boss._physics_process(0.016)
+	_expect(boss._telegraph.global_position.is_equal_approx(target),"king commits to the marked slam")
+	boss._set_facing(-1)
+	boss._change_state(states.CLEAVE)
+	boss._state_timer = 0.20
+	boss._physics_process(0.016)
+	_expect(boss.state==states.FROST_DRAW,"second-phase cleave gathers frost")
+	player.reset_hits()
+	boss._state_timer = boss.FROST_TELL
+	boss._physics_process(0.016)
+	_expect(boss.state==states.FROST_BREAK and player.hit_count==0,"ice wake is harmless until release")
+	boss._state_timer = boss.FROST_TIME*0.5
+	player.global_position = boss.global_position + Vector2(-206,-75)
+	boss._frost_contact(0.016)
+	_expect(player.hit_count==0,"a jump clears the ice wake")
+	player.global_position.y += 86
+	boss._frost_contact(0.016)
+	boss._frost_contact(0.016)
+	_expect(player.hit_count==1,"a single crest contact in the committed direction")
+	boss._state_timer = boss.FROST_TIME
+	boss._physics_process(0.016)
+	_expect(boss.state==states.RECOVERY and boss._recovery_duration>=0.75,"king leaves a punish window after the wake")
 
 
 func _spawn_enemy(key: String, spawn_position: Vector2):

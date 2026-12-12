@@ -446,6 +446,13 @@ func _physics_process(delta: float) -> void:
 			else:
 				velocity.x = move_toward(velocity.x, 0.0, 600.0 * delta)
 			if _state_timer >= _recovery_duration:
+				# Commit only on the landing side. Dodging through earns the full opening.
+				if _phase2 and _braking_frame in [77,109] and _melee_timer <= 0 and is_instance_valid(_player):
+					var gap := _player.global_position-global_position
+					if gap.x*_facing > 0 and gap.x*_facing < 82 and absf(gap.y)<45:
+						_braking_frame = 0
+						_change_state(State.MELEE_WINDUP)
+						return
 				_recovery_duration = 0.55
 				_change_state(State.APPROACH)
 

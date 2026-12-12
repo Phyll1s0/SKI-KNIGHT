@@ -69,6 +69,11 @@ func _trial(m) -> void:
 	var run = m.get_node("FlagRun")
 	var p = m._player
 	var mouth = m.get_node("RunMouth")
+	SkillManager.unlock(SkillManager.Skill.PARALLEL_SKIING)
+	GameManager.set_story_flag("boss1_defeated")
+	if run.advanced:
+		SkillManager.unlock(SkillManager.Skill.BACK_FLIP)
+		SkillManager.unlock(SkillManager.Skill.CARVING)
 	var save_at := GameManager.respawn_position
 	p.travel_rescue_passage(mouth.position+Vector2.UP*32)
 	Input.action_press("brake")
@@ -95,7 +100,14 @@ func _trial(m) -> void:
 		await _ski(p,run.position.x+d.x+d.z-55)
 		Input.action_press("move_right")
 		await _frames(17 if run.advanced else 14)
-		await _hop_toward("move_right",48)
+		if run.advanced and i in run.HIGH_JUMPS:
+			Input.action_press("jump")
+			await _frames(28)
+			Input.action_release("jump")
+			await _frames(3)
+			await _hop_toward("move_right",38)
+		else:
+			await _hop_toward("move_right",48)
 		Input.action_press("brake")
 		await _frames(46)
 		Input.action_release("brake")
@@ -105,12 +117,31 @@ func _trial(m) -> void:
 		var landed: bool = p.is_on_floor() and where.x >= next.x and where.x <= next.x+next.z
 		_expect(landed,run.room_id+" jump "+str(i))
 		if not landed: return
+	var journal = m._get_pause_menu()
+	_expect(journal._get_current_objective().contains("罗盘"),"compass clue is available in the journal")
 	var prize = run.get_node("Prize")
+	var limit := GameManager.player_max_hp
+	GameManager.player_hp = 12
+	GameManager.on_boss_hit()
+	_expect(GameManager.player_hp == 12+ceili(limit*0.02),"late fights limit healing without the compass")
 	await _ski(p,prize.global_position.x)
 	_press_interact()
 	await _frames(25)
 	_expect(GameManager.has_story_flag(prize.cache_id) and not prize.can_focus(),"prize "+run.room_id)
 	_expect(save_at == GameManager.respawn_position,"trial must preserve checkpoint")
+	if run.advanced:
+		var hp := GameManager.player_hp
+		GameManager.on_boss_hit()
+		_expect(GameManager.player_hp == hp+ceili(limit*0.03),"home compass restores boss sustain")
+	else:
+		GameManager.set_story_flag(GameManager.GUIDE_COMPASS)
+		_expect(GameManager.player_max_hp==limit+12 and GameManager.expected_max_hp_for_level(GameManager.player_level+1)==limit+17,"guide compass stacks with levels but not itself")
+	journal.open_menu()
+	journal._show_journal(true)
+	var kit = journal.get_node("Journal/Page/Kit")
+	_expect(kit.visible and kit.text.contains("领滑罗盘") and kit.text.contains("归途罗盘")==run.advanced,"only earned compasses appear in the journal")
+	journal.close_menu()
+	GameManager.heal(999)
 	await _ski(p,m.get_node("RunFinish").position.x)
 	_press_interact()
 	await _frames(80)
