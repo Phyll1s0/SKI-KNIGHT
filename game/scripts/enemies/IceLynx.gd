@@ -127,7 +127,10 @@ func _apply_generated_sprite_sheet() -> void:
 	_using_generated_sheet = true
 
 func _change_state(new_state: State) -> void:
-	counter_open = new_state == State.RECOVER and state in [State.POUNCE_AIR, State.MELEE]
+	# A miss exposes the keeper. Trading hits still allows ordinary damage.
+	counter_open = new_state == State.RECOVER and state in [State.POUNCE_AIR, State.MELEE] and not _attack_hit_done
+	if new_state in [State.POUNCE_AIR, State.MELEE]:
+		_attack_hit_done = false
 	if _telegraph != null and _telegraph.visible:
 		_telegraph.hide_warning()
 	state = new_state
@@ -446,7 +449,6 @@ func _physics_process(delta: float) -> void:
 				velocity.x = _pass_velocity(delta,delta) if _rush else (_landing_x-_step_origin)/_flight_time
 				velocity.y = 0.0 if _rush else pounce_height
 				pounce_area.monitoring = false
-				_attack_hit_done = false
 				_last_attack = "rush" if _rush else "pounce"
 				_change_state(State.POUNCE_AIR)
 
@@ -491,7 +493,6 @@ func _physics_process(delta: float) -> void:
 				_telegraph.show_snow_print(Vector2(_facing*attack_reach,_floor_offset()),attack_hitbox_size.x*0.5,minf(1.0,_state_timer/CLAW_TELL))
 			if _state_timer >= CLAW_TELL:
 				_step_origin = global_position.x
-				_attack_hit_done = false
 				_last_attack = "melee"
 				_claws += 1
 				_change_state(State.MELEE)

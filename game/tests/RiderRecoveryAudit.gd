@@ -74,6 +74,12 @@ func _run() -> void:
 	await _frames(5)
 	SkillManager.unlocked_skills[SkillManager.Skill.CARVING] = true
 	var base_damage: int = p._get_attack_damage_value()
+	_expect(base_damage == 13 and p._get_ice_blade_damage_value() == 13, "unfitted melee and ranged damage share the opening stat")
+	EquipmentManager.equip(EquipmentManager.Slot.GOGGLES)
+	_expect(p._get_attack_damage_value() == 14, "training goggles keep the opening hit below 15")
+	p.velocity.x = p.max_ski_speed
+	_expect(p._get_attack_damage_value() == 34, "full-speed opening retains its snowflow advantage")
+	EquipmentManager.unequip(EquipmentManager.Slot.GOGGLES)
 	p.velocity.x = p.max_ski_speed*0.9
 	Input.action_press("brake")
 	await _frames(3)

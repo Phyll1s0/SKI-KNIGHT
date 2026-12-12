@@ -440,9 +440,14 @@ func _test_ice_lynx_boss(player: MockPlayer) -> void:
 		_expect(boss.sprite.frame==sample[1],"grounded push, stride and brake follow the eased crossing")
 	boss._finish_pounce()
 	_expect(boss.sprite.frame==109 and not boss.pounce_area.monitoring,"brake and harmless recovery share their first planted frame")
+	_expect(boss.counter_open, "a missed rush leaves a counter window")
 	boss._commit_pass(185.0)
 	_expect(not boss._rush and boss._travel==185,"short pounce fixes its landing before takeoff")
+	boss._change_state(states.POUNCE_AIR)
+	boss.velocity.y = 10.0
+	boss._on_pounce_area_body_entered(player)
 	boss._finish_pounce()
+	_expect(not boss.counter_open, "a landed pounce does not reward trading")
 	_expect(boss.state == states.RECOVER and boss._recovery_duration >= 1.0, "first pounce offers a full second to punish")
 	_expect(boss.sprite.frame == 77, "descent and recovery share the landing pose")
 	var landing_dir: float = boss._facing
@@ -452,7 +457,6 @@ func _test_ice_lynx_boss(player: MockPlayer) -> void:
 	_expect(boss._facing == landing_dir and boss.sprite.frame in range(81,90), "the rear feet settle without mirroring toward a rider who dodged through")
 	player.global_position = boss.global_position + Vector2(24.0, 0.0)
 	boss._change_state(states.MELEE)
-	boss._attack_hit_done = false
 	player.reset_hits()
 	boss._on_attack_area_body_entered(player)
 	_expect(player.hit_count==0,"claw wind-through cannot hit before the paw extends")
@@ -463,10 +467,19 @@ func _test_ice_lynx_boss(player: MockPlayer) -> void:
 	boss._recovery_duration = 0.55
 	boss._change_state(states.RECOVER)
 	var hp_before: int = boss.hp
-	_expect(boss.counter_open,"the first hit after the swipe is a counter")
+	var original_hp := GameManager.player_hp
+	GameManager.player_hp = 50
+	boss.take_damage(8)
+	_expect(not boss.counter_open and boss.hp == hp_before - 8 and GameManager.player_hp == 50, "trading with a swipe grants neither bonus nor healing")
+	boss._change_state(states.MELEE)
+	boss._change_state(states.RECOVER)
+	hp_before = boss.hp
+	_expect(boss.counter_open,"the first hit after a missed swipe is a counter")
 	boss.take_damage(8)
 	boss.take_damage(8)
 	_expect(boss.hp == hp_before - 18 and not boss.counter_open and boss.state == states.RECOVER, "only one counter bonus per recovery")
+	_expect(GameManager.player_hp == 53, "a clean counter heals only once")
+	GameManager.player_hp = original_hp
 	for tell in [states.MELEE_WINDUP,states.POUNCE_WINDUP]:
 		boss._change_state(tell)
 		boss.take_damage(1)
