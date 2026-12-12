@@ -97,7 +97,7 @@ func _show_journal(open: bool) -> void:
 	if GameManager.has_story_flag(GameManager.GUIDE_COMPASS):
 		relics.append("领滑罗盘  生命 +%d" % GameManager.GUIDE_VITALITY)
 	if GameManager.has_story_flag(GameManager.HOME_COMPASS):
-		relics.append("归途罗盘  命中守锁者回血 3%")
+		relics.append("归途罗盘  收招反击回血 3%")
 	var lines := PackedStringArray()
 	if not skills.is_empty(): lines.append(" · ".join(skills))
 	if not relics.is_empty(): lines.append("    ".join(relics))

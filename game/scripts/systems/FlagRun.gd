@@ -121,7 +121,7 @@ func _ready() -> void:
 	prize.cache_id = GameManager.HOME_COMPASS if advanced else GameManager.GUIDE_COMPASS
 	prize.contributes_to_trail = false
 	prize.cache_title = "归途罗盘" if advanced else "领滑员的罗盘"
-	prize.cache_description = "命中守锁者恢复 3% 生命。\n针尖指向山脚。「这次换你领路。」" if advanced else "生命上限永久 +%d。\n盘背的两道滑痕，和师父旧雪板上的一样。" % GameManager.GUIDE_VITALITY
+	prize.cache_description = "守锁者收招时，首次命中恢复 3% 生命。\n针尖指向山脚。「这次换你领路。」" if advanced else "生命上限永久 +%d。\n盘背的两道滑痕，和师父旧雪板上的一样。" % GameManager.GUIDE_VITALITY
 	prize.prompt_action_text = "取下罗盘"
 	prize.gold_reward = 110 if advanced else 55
 	add_child(prize)

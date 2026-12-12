@@ -6,6 +6,8 @@ const _MAX_GOLD_STACKS: int = 5
 const BASE_PLAYER_MAX_HP: int = 100
 const BASE_PLAYER_ATTACK: int = 15
 const HP_PER_LEVEL: int = 5
+const FOOTHILL_CAP := 10
+const SUMMIT_HP_PER_LEVEL := 2
 const PREVIOUS_HP_PER_LEVEL: int = 10
 const LEGACY_BASE_PLAYER_ATTACK: int = 24
 const LEGACY_BASE_PLAYER_MAX_HP: int = 120
@@ -85,13 +87,16 @@ const EXP_TABLE: Array[int] = [
 ]
 
 func expected_max_hp_for_level(level: int) -> int:
-	return BASE_PLAYER_MAX_HP + maxi(level - 1, 0) * HP_PER_LEVEL + (GUIDE_VITALITY if has_story_flag(GUIDE_COMPASS) else 0)
+	var early := clampi(level,1,FOOTHILL_CAP)-1
+	var late := maxi(0,level-FOOTHILL_CAP)
+	var bonus := GUIDE_VITALITY if has_story_flag(GUIDE_COMPASS) else 0
+	return BASE_PLAYER_MAX_HP + early*HP_PER_LEVEL + late*SUMMIT_HP_PER_LEVEL + bonus
 
 func previous_expected_max_hp_for_level(level: int) -> int:
 	return BASE_PLAYER_MAX_HP + max(level - 1, 0) * PREVIOUS_HP_PER_LEVEL
 
 func expected_attack_for_level(level: int) -> int:
-	return BASE_PLAYER_ATTACK + max(level - 1, 0)
+	return BASE_PLAYER_ATTACK + clampi(level,1,FOOTHILL_CAP)-1 + ceili(maxi(0,level-FOOTHILL_CAP)*0.5)
 
 func legacy_expected_max_hp_for_level(level: int) -> int:
 	return LEGACY_BASE_PLAYER_MAX_HP + max(level - 1, 0) * LEGACY_HP_PER_LEVEL
@@ -140,10 +145,12 @@ func exp_needed_for_next_level() -> int:
 	return EXP_TABLE[player_level]
 
 func _apply_level_bonus() -> void:
+	var growth := expected_max_hp_for_level(player_level)-expected_max_hp_for_level(player_level-1)
 	player_max_hp = expected_max_hp_for_level(player_level)
 	player_attack = expected_attack_for_level(player_level)
 	# 升级恢复当前最大血量的 10%，再额外补上本级新增的 5 点生命
-	var restore := int(player_max_hp * LEVEL_UP_HEAL_RATIO) + HP_PER_LEVEL
+	var ratio := LEVEL_UP_HEAL_RATIO if player_level<=FOOTHILL_CAP else 0.05
+	var restore := int(player_max_hp * ratio) + growth
 	player_hp = min(player_hp + restore, player_max_hp)
 	hp_changed.emit(player_hp, player_max_hp)
 
@@ -159,9 +166,11 @@ func evolve() -> void:
 		3: SkillManager.unlock(SkillManager.Skill.CARVING)
 	evolved.emit(evolution_count)
 
-# ── 击杀敌人回血 10% ──────────────────────────────────────
+# After the first keeper, patrols no longer refund an entire hit.
 func on_enemy_killed() -> void:
-	var restore := int(player_max_hp * 0.1)
+	if player_hp<=0: return
+	var early := evolution_count==0 and not has_story_flag("boss1_defeated")
+	var restore := int(player_max_hp * (0.10 if early else 0.04))
 	heal(restore)
 
 # ── 游戏通关 ───────────────────────────────────────────────

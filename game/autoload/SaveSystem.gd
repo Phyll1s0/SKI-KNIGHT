@@ -174,11 +174,13 @@ func load_save(show_chapter := false) -> bool:
 	var saved_max: int = data.get("player_max_hp",GameManager.BASE_PLAYER_MAX_HP)
 	var adjusted := GameManager.expected_max_hp_for_level(level)
 	var old_base := GameManager.BASE_PLAYER_MAX_HP + (level-1)*GameManager.HP_PER_LEVEL
-	var known := saved_max in [old_base,GameManager.legacy_expected_max_hp_for_level(level),GameManager.previous_expected_max_hp_for_level(level)]
+	var old_bonus := GameManager.GUIDE_VITALITY if GameManager.has_story_flag(GameManager.GUIDE_COMPASS) else 0
+	var known := saved_max in [old_base,old_base+old_bonus,GameManager.legacy_expected_max_hp_for_level(level),
+		GameManager.previous_expected_max_hp_for_level(level),adjusted-old_bonus]
 	GameManager.player_max_hp = adjusted if known else saved_max
 	GameManager.player_hp = mini(data.get("player_hp",saved_max), GameManager.player_max_hp)
 	var legacy_attack: int = GameManager.legacy_expected_attack_for_level(GameManager.player_level)
-	if GameManager.player_attack == legacy_attack:
+	if GameManager.player_attack in [legacy_attack,GameManager.BASE_PLAYER_ATTACK+level-1]:
 		GameManager.player_attack = GameManager.expected_attack_for_level(GameManager.player_level)
 	GameManager.evolution_count = data.get("evolution_count", 0)
 	GameManager.has_double_jump = data.get("has_double_jump", false)

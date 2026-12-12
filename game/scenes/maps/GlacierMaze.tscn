@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://glaciermaze_scene"]
 
+[ext_resource type="PackedScene" path="res://scenes/enemies/SkyWatch.tscn" id="skywatch"]
 [ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="1"]
 [ext_resource type="Script" path="res://scripts/systems/GlacierMaze.gd" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/HUD.tscn" id="3"]
@@ -119,6 +120,9 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.10, 0.16, 0.28, 1.0)
+
+[node name="SpurMoth" parent="." instance=ExtResource("skywatch")]
+position = Vector2(4150, 122)
 
 [node name="HUD" parent="." instance=ExtResource("3")]
 

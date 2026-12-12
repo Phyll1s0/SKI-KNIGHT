@@ -22,9 +22,9 @@ const _GENERATED_SPRITE_SCALE := Vector2(0.62, 0.62)
 signal defeated
 
 # ── Stats ──────────────────────────────────────────────────
-@export var max_hp: int = 1050
-@export var charge_damage: int = 30
-@export var slam_damage: int = 40
+@export var max_hp: int = 1650
+@export var charge_damage: int = 39
+@export var slam_damage: int = 54
 @export var blizzard_damage: int = 14   # 每颗冰球伤害（PhaseII）
 @export var wind_damage: int = 16
 @export var charge_speed: float = 455.0
@@ -39,7 +39,7 @@ signal defeated
 @export var blizzard_cooldown: float = 5.5
 @export var exp_reward: int = 800
 @export var iceball_scene: PackedScene = preload("res://scenes/enemies/IceBall.tscn")
-@export var cleave_damage: int = 26
+@export var cleave_damage: int = 35
 @export var cleave_cooldown: float = 3.7
 @export var wind_cooldown: float = 4.8
 @export var slam_air_track_speed: float = 210.0
@@ -93,6 +93,7 @@ func _ready() -> void:
 	add_to_group("enemy")
 	_ensure_placeholder_visuals()
 	_apply_generated_sprite_sheet()
+	preload("res://scripts/effects/EnemyLivery.gd").apply(self)
 	_telegraph = _BOSS_ATTACK_TELEGRAPH.new()
 	add_child(_telegraph)
 	charge_area.monitoring = false
@@ -131,7 +132,15 @@ func _apply_generated_sprite_sheet() -> void:
 	_ANIMATION_TIMELINE.align_soles(sprite, $CollisionShape2D, 217.0)
 	_using_generated_sheet = true
 
+var counter_open := false
+
 func _change_state(new_state: State) -> void:
+	# A stop leading straight into recovery is one opening, not two.
+	const OPENINGS := [State.RECOVERY, State.CHARGE_STOP]
+	if new_state not in OPENINGS:
+		counter_open = false
+	elif state not in OPENINGS:
+		counter_open = true
 	if _telegraph != null and not (state == State.SLAM_WINDUP and new_state == State.SLAM_AIR):
 		_telegraph.hide_warning()
 		_telegraph.rotation = 0.0
@@ -661,7 +670,8 @@ func _fire_blizzard() -> void:
 func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 	if _is_dead:
 		return
-	if amount > 0:
+	if amount > 0 and counter_open:
+		counter_open = false
 		GameManager.on_boss_hit()
 	hp -= amount
 	if hp <= 0:

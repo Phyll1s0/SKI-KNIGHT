@@ -402,6 +402,8 @@ func _spawn_enemy(rec: _EnemyRecord) -> void:
 	node.tree_exited.connect(_on_enemy_removed.bind(rec))
 
 func _place_enemy_safely(enemy: Node, desired_position: Vector2) -> void:
+	if is_instance_valid(enemy) and enemy.is_in_group("air_patrol"):
+		return
 	if not is_instance_valid(enemy) or not (enemy is Node2D):
 		return
 	var body := enemy as Node2D
@@ -503,7 +505,7 @@ func _unstuck_active_enemies() -> void:
 	for child in get_children():
 		if checked >= _ENEMY_RUNTIME_UNSTUCK_MAX_PER_TICK:
 			return
-		if not is_instance_valid(child) or not child.is_in_group("enemy") or not (child is Node2D):
+		if not is_instance_valid(child) or not child.is_in_group("enemy") or child.is_in_group("air_patrol") or not (child is Node2D):
 			continue
 		var body := child as Node2D
 		var collision := _get_body_collision_shape(body)

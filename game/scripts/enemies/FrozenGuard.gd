@@ -78,6 +78,7 @@ func _ready() -> void:
 	hp = max_hp
 	_ensure_placeholder_visuals()
 	_apply_generated_sprite_sheet()
+	preload("res://scripts/effects/EnemyLivery.gd").apply(self)
 	preload("res://scripts/systems/KeeperContact.gd").install(self,Vector2(52,109),19)
 	_telegraph = _BOSS_ATTACK_TELEGRAPH.new()
 	add_child(_telegraph)
@@ -120,7 +121,15 @@ func _apply_generated_sprite_sheet() -> void:
 		shield_sprite.visible = false
 	_using_generated_sheet = true
 
+var counter_open := false
+
 func _change_state(new_state: State) -> void:
+	# A stop leading straight into recovery is one opening, not two.
+	const OPENINGS := [State.RECOVERY, State.STAGGER]
+	if new_state not in OPENINGS:
+		counter_open = false
+	elif state not in OPENINGS:
+		counter_open = true
 	if _telegraph != null and _telegraph.visible:
 		_telegraph.hide_warning()
 	if new_state == State.SPIN_WINDUP:
@@ -477,7 +486,8 @@ func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 								or (hit_pos.x < global_position.x and not facing_right)
 		if hit_from_front:
 			actual = int(amount * 0.3)
-	if actual > 0:
+	if actual > 0 and counter_open:
+		counter_open = false
 		GameManager.on_boss_hit()
 
 	hp -= actual

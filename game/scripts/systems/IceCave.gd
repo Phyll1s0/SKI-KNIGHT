@@ -386,6 +386,9 @@ func _update_cave_darkness_overlay() -> void:
 	var profile := _get_darkness_profile()
 	var half_size: Vector2 = profile["half_size"]
 	if in_court: half_size = viewport_size * Vector2(0.46,0.40)
+	if GameManager.current_room_id in ["chain_memory_room","stamp_walk"]:
+		# Show the side fins before the lamp commits to its vertical strike.
+		half_size = half_size.max(Vector2(245,228)*_player.get_node("Camera2D").zoom)
 	if GameManager.current_room_id not in ["giant_lock_room", "chain_crucible"]:
 		half_size += Vector2(86, 48) * _lamp_focus
 		if EquipmentManager.has_equipment(EquipmentManager.Slot.GOGGLES, 2):

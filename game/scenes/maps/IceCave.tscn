@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://icecave_scene"]
 
+[ext_resource type="PackedScene" path="res://scenes/enemies/SkyWatch.tscn" id="skywatch"]
 [ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="1"]
 [ext_resource type="Script" path="res://scripts/systems/IceCave.gd" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/HUD.tscn" id="3"]
@@ -95,6 +96,14 @@ camera_limit_bottom = 1900
 pit_death_y = 1910.0
 encounter_chapter = 4
 area_title = "地下冰窟"
+
+[node name="ArchiveLamp" parent="." instance=ExtResource("skywatch")]
+position = Vector2(2750, 312)
+lantern = true
+
+[node name="PressLamp" parent="." instance=ExtResource("skywatch")]
+position = Vector2(5110, 1260)
+lantern = true
 
 [node name="HUD" parent="." instance=ExtResource("3")]
 
@@ -421,30 +430,22 @@ patrol_range = 72.0
 [node name="Turret2" parent="." instance=ExtResource("5")]
 position = Vector2(1700, 758)
 
-; 下层入口守卫
+; West patrol stays beyond the first turret; leave the camp approach open.
 [node name="SnowmanDeep1" parent="." instance=ExtResource("4")]
-position = Vector2(1050, 958)
-
-[node name="SnowmanDeep2" parent="." instance=ExtResource("4")]
-position = Vector2(1500, 1058)
-
-[node name="TurretDeep1" parent="." instance=ExtResource("5")]
-position = Vector2(1900, 1009)
-
-; Keep the supply ledge and the waterfall exit directly beneath it free of patrols.
+position = Vector2(1350, 1058)
+patrol_range = 64.0
 
 [node name="ArmoredIceBear2" parent="." instance=ExtResource("12")]
 position = Vector2(2800, 1058)
+patrol_range = 76.0
 
-; 卡宾门前精锐守卫
 [node name="Snowman4" parent="." instance=ExtResource("4")]
-position = Vector2(3150, 1058)
-
-[node name="TurretDeep3" parent="." instance=ExtResource("5")]
-position = Vector2(3350, 1058)
+position = Vector2(3090, 1058)
+patrol_range = 52.0
 
 [node name="ArmoredIceBear3" parent="." instance=ExtResource("12")]
-position = Vector2(3380, 758)
+position = Vector2(3430, 1050)
+patrol_range = 66.0
 
 ; 中层出口段
 [node name="Snowman5" parent="." instance=ExtResource("4")]

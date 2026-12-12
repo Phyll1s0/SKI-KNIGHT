@@ -11,6 +11,8 @@ static func apply(enemy: Node, attacks: Array[StringName]) -> Node:
 	if map == null:
 		return null
 	var i := clampi(int(map.get("encounter_chapter")) - 1, 0, HEALTH.size() - 1)
+	if not enemy.is_in_group("air_patrol"):
+		preload("res://scripts/effects/EnemyLivery.gd").apply(enemy,i+1)
 	enemy.set("max_hp", roundi(float(enemy.get("max_hp")) * float(HEALTH[i])))
 	for attack in attacks:
 		enemy.set(attack, roundi(float(enemy.get(attack)) * float(DAMAGE[i])))

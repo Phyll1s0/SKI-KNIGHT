@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://snowypeak_scene"]
 
+[ext_resource type="PackedScene" path="res://scenes/enemies/SkyWatch.tscn" id="skywatch"]
 [ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="1"]
 [ext_resource type="Script" path="res://scripts/systems/SnowyPeak.gd" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/HUD.tscn" id="3"]
@@ -67,6 +68,13 @@ cold_zone = true
 cold_damage_per_sec = 2
 encounter_chapter = 5
 area_title = "雪山顶峰"
+
+[node name="CrownMoth" parent="." instance=ExtResource("skywatch")]
+position = Vector2(2030, 232)
+
+[node name="MoonLamp" parent="." instance=ExtResource("skywatch")]
+position = Vector2(948, -2740)
+lantern = true
 
 [node name="HUD" parent="." instance=ExtResource("3")]
 

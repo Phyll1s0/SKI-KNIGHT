@@ -90,6 +90,7 @@ func _ready() -> void:
 	add_to_group("enemy")
 	_ensure_placeholder_visuals()
 	_apply_generated_sprite_sheet()
+	preload("res://scripts/effects/EnemyLivery.gd").apply(self)
 	preload("res://scripts/systems/KeeperContact.gd").install(self,Vector2(108,154),25)
 	_telegraph = _BOSS_ATTACK_TELEGRAPH.new()
 	add_child(_telegraph)
@@ -133,7 +134,15 @@ func _apply_generated_sprite_sheet() -> void:
 	_ANIMATION_TIMELINE.align_soles(sprite, $CollisionShape2D, 217.0)
 	_using_generated_sheet = true
 
+var counter_open := false
+
 func _change_state(new_state: State) -> void:
+	# A stop leading straight into recovery is one opening, not two.
+	const OPENINGS := [State.RECOVERY, State.RUSH_RECOVER]
+	if new_state not in OPENINGS:
+		counter_open = false
+	elif state not in OPENINGS:
+		counter_open = true
 	if _telegraph != null and _telegraph.visible and not (state == State.SLAM_WINDUP and new_state == State.SLAM_AIR):
 		_telegraph.hide_warning()
 	state = new_state
@@ -646,7 +655,8 @@ func _hit_player_in_radius(radius: float, half_height: float, damage: int, sourc
 func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 	if _is_dead:
 		return
-	if amount > 0:
+	if amount > 0 and counter_open:
+		counter_open = false
 		GameManager.on_boss_hit()
 	hp -= amount
 	if hp <= 0:

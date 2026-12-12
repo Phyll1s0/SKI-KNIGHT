@@ -85,6 +85,7 @@ func _ready() -> void:
 	hp = max_hp
 	_ensure_placeholder_visuals()
 	_apply_generated_sprite_sheet()
+	preload("res://scripts/effects/EnemyLivery.gd").apply(self)
 	_telegraph = _BOSS_ATTACK_TELEGRAPH.new()
 	add_child(_telegraph)
 	attack_area.monitoring = false
