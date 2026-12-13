@@ -3,6 +3,10 @@ extends RefCounted
 # Survey stations in side elevation. IDs place rooms, never grant a connection.
 # Interior maps live far outside the playable camera: fold each one back over its pass.
 const STATIONS := {
+	"pack_yard":Vector2(65,341), "pack_basin":Vector2(357,429), "pack_col":Vector2(647,336),
+	"pack_crown":Vector2(306,119), "pack_shelf":Vector2(293,275),
+	"north_col":Vector2(69,307), "north_fan":Vector2(302,403), "north_foot":Vector2(646,316),
+	"north_rail":Vector2(327,93), "north_steps":Vector2(415,245),
 	"training_yard":Vector2(60,402), "training_ridge":Vector2(180,297), "snow_shed":Vector2(201,416),
 	"mountain_pass":Vector2(300,260), "cedar_valley":Vector2(388,340),
 	"bell_shelter":Vector2(489,306), "bell_hill":Vector2(554,205), "lift_gorge":Vector2(650,256),
@@ -92,6 +96,8 @@ static func skill_pass(edge: Dictionary) -> bool:
 	return edge.get("requirement", "") in ["后空翻", "卡宾", "冰刃"]
 
 static func locked(edge: Dictionary) -> bool:
+	for required in edge.get("required_flags", []):
+		if not GameManager.has_story_flag(required): return true
 	var flag := String(edge.get("unlock_flag",""))
 	if not flag.is_empty() and not GameManager.has_story_flag(flag): return true
 	return skill_pass(edge) and missing_skill(edge)

@@ -17,6 +17,21 @@ const SHADE := [Color("#849ab3"), Color("#91a3bd"), Color("#4b8dbb"), Color("#83
 	Color("#b8c0df"), Color("#5eaad4"), Color("#97abc6"), Color("#a6b8c8"),
 	Color("#b0c6e8"), Color("#96b9cb"), Color("#a4ddf2")]
 
+# A bay can start above the valley and finish over a shorter intermediate
+# shelf. Keep each foot on its own bank and blend only inside the opening.
+static func first_bank(roof: PackedVector2Array, valley: PackedVector2Array, shelf: PackedVector2Array) -> PackedVector2Array:
+	var left := roof[0].x
+	var right := roof[-1].x
+	if left > shelf[-1].x or right < shelf[0].x: return valley
+	if left >= shelf[0].x and right <= shelf[-1].x: return shelf
+	var bank := PackedVector2Array()
+	for t in [0.0,0.18,0.82,1.0]:
+		var side := left if t<0.5 else right
+		var terrain := shelf if side>=shelf[0].x and side<=shelf[-1].x else valley
+		var x := lerpf(left,right,t)
+		bank.append(Vector2(x,Section.height_at(terrain,x)))
+	return bank
+
 # Both banks are in the parent's coordinates. The span is scenery: it never
 # changes the ski line, raycasts, or the outline revealed on the map.
 static func span(parent: Node2D, tile: int, roof: PackedVector2Array, bed: PackedVector2Array,

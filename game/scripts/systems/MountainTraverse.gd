@@ -2,7 +2,9 @@ extends "res://scripts/systems/BaseMap.gd"
 
 const Art := preload("res://scripts/systems/AlpineStructures.gd")
 const VIEWS := preload("res://assets/generated/backgrounds/traverse_faces.webp")
-const STONE := preload("res://assets/generated/terrain/back_mountain_schist.webp")
+const Exposure := preload("res://scripts/systems/AlpineExposure.gd")
+const Span := preload("res://scripts/systems/TrailUnderpass.gd")
+const Ridge := preload("res://scripts/systems/RidgeContour.gd")
 const BRIDGE := preload("res://scripts/systems/SnowCrossing.gd")
 const WEST_BED := [Vector2(0,738),Vector2(420,738),Vector2(920,750),Vector2(1360,812),Vector2(1730,869),Vector2(2140,923),Vector2(2420,956),Vector2(2800,934),Vector2(3130,924),Vector2(3510,881),Vector2(3880,849),Vector2(4350,795),Vector2(4790,751),Vector2(5240,718),Vector2(5660,699),Vector2(5880,699)]
 const EAST_BED := [Vector2(0,700),Vector2(190,700),Vector2(565,733),Vector2(1000,795),Vector2(1250,834),Vector2(1620,871),Vector2(2050,943),Vector2(2310,957),Vector2(2580,930),Vector2(2940,905),Vector2(3360,858),Vector2(3780,821),Vector2(4190,834),Vector2(4650,796),Vector2(5090,771),Vector2(5420,741),Vector2(5870,674),Vector2(6240,663)]
@@ -26,6 +28,8 @@ var bed: PackedVector2Array
 var strips: Array
 var sky: Sprite2D
 var width: float
+const Pennant := preload("res://scripts/systems/CoursePennant.gd")
+var _catch: Pennant
 
 func _ready() -> void:
 	bed=PackedVector2Array(EAST_BED if north else WEST_BED)
@@ -38,13 +42,18 @@ func _ready() -> void:
 	for x: float in [0.0,width-18]:
 		_mass("EndButtress",PackedVector2Array([Vector2(x,-220),Vector2(x+18,-220),Vector2(x+18,1220),Vector2(x,1220)]))
 	_build_sky()
+	var shelves: Array[PackedVector2Array] = []
+	for spec: Array in strips:
+		_add_strip(spec)
+		if not spec[1]: shelves.append(Exposure.cornice(PackedVector2Array(spec[2])))
+	add_child(Exposure.side_route("GlacierMaze" if north else "TestMap",floor_shape,shelves))
+	_support_strips()
+	_mark_catch()
 	var scenery := Node2D.new()
 	scenery.name="Cutaway"
-	scenery.z_index=-3
-	scenery.texture_repeat=CanvasItem.TEXTURE_REPEAT_MIRROR
-	scenery.draw.connect(_draw_terrain.bind(scenery,floor_shape))
+	scenery.z_index=-2
+	scenery.draw.connect(_draw_station.bind(scenery))
 	add_child(scenery)
-	for spec: Array in strips: _add_strip(spec)
 	if north:
 		var hoist = preload("res://scenes/systems/CableCar.tscn").instantiate()
 		hoist.name="Incline"
@@ -59,12 +68,12 @@ func _ready() -> void:
 	_place_record()
 	var defs: Array[Dictionary]=[]
 	if north:
-		_room(defs,"north_col","双尖峰北口","鞍口背面的双齿界碑",0,1440)
-		_room(defs,"north_fan","冰碛扇","地下铸链厂的卸料轨",1440,3960)
+		_room(defs,"north_col","双尖峰北口","鞍口背面的双齿界碑",0,1570)
+		_room(defs,"north_fan","冰碛扇","地下铸链厂的卸料轨",1570,3960)
 		_room(defs,"north_foot","望星坡脚","雪峰方向的圆顶观象台",3960,width)
-		_room(defs,"north_rail","悬斗冰檐","斜升斗与背阴冰唇",1570,3980,559)
-		_room(defs,"north_steps","矿工踏脊","沿冰碛斜切向高架的窄脊",2990,3800,782,563)
-		_join(defs,"north_col","north_fan",Vector2(1440,836),"right")
+		_room(defs,"north_rail","悬斗冰檐","斜升斗与背阴冰唇",1500,3980,559)
+		_middle_room(defs,"north_steps","矿工踏脊","沿冰碛斜切向高架的窄脊",559)
+		_join(defs,"north_col","north_fan",Vector2(1570,surface_at(1570)-24),"right")
 		_join(defs,"north_fan","north_foot",Vector2(3960,794),"right")
 		_join(defs,"north_col","north_rail",Vector2(1180,surface_at(1180)-24),"up",Vector2(1600,479))
 		_join(defs,"north_fan","north_steps",Vector2(2740,881),"up",Vector2(3040,731))
@@ -74,8 +83,8 @@ func _ready() -> void:
 		_room(defs,"pack_yard","驮铃西场","山邮双齿路牌",0,1570)
 		_room(defs,"pack_basin","石拱沉谷","桥腹的背风驿舍",1570,3920)
 		_room(defs,"pack_col","枕木鞍口","通向北壁的一列旧枕木",3920,width)
-		_room(defs,"pack_crown","驮铃高架","凌空石拱与断开的索栏",1580,4710,615)
-		_room(defs,"pack_shelf","接橇台","断口下的砾石缓台",2150,2970,811,616)
+		_room(defs,"pack_crown","驮铃高架","凌空石拱与断开的索栏",1570,4710,615)
+		_middle_room(defs,"pack_shelf","接橇台","断口下的砾石缓台",615)
 		_join(defs,"pack_yard","pack_basin",Vector2(1570,824),"right")
 		_join(defs,"pack_basin","pack_col",Vector2(3920,816),"right")
 		_join(defs,"pack_yard","pack_crown",Vector2(905,726),"up",Vector2(1620,518))
@@ -94,6 +103,25 @@ func _room(defs: Array[Dictionary], id: String, title: String, mark: String, lef
 	var cam_left:=maxf(0,left-480)
 	var cam_right:=minf(width,right+480)
 	defs.append({"id":id,"name":title,"landmark":mark,"rect":box,"camera":Rect2(cam_left,-150,cam_right-cam_left,1330),"exits":[]})
+
+func _middle_room(defs: Array[Dictionary], id: String, title: String, mark: String, top: float) -> void:
+	var edge := PackedVector2Array(strips[-1][2])
+	var box := PackedVector2Array([Vector2(edge[0].x,top),Vector2(edge[-1].x,top)])
+	var low := top
+	for i in range(edge.size()-1,-1,-1):
+		box.append(edge[i]+Vector2.DOWN*15)
+		low = maxf(low,box[-1].y)
+	_room(defs,id,title,mark,edge[0].x,edge[-1].x,low,top)
+	defs[-1].outline = box
+
+func _mark_catch() -> void:
+	var gap: float = (strips[1][2][-1].x+strips[2][2][0].x)*0.5
+	_catch = Pennant.new()
+	_catch.name = "CatchPennant"
+	_catch.position = Vector2(gap,Ridge.height_at(PackedVector2Array(strips[-1][2]),gap))
+	_catch.trim = Pennant.Trim.OPEN
+	_catch.z_index = -2
+	add_child(_catch)
 
 func _join(defs: Array[Dictionary], a: String, b: String, at: Vector2, dir: String, far:=Vector2.INF) -> void:
 	var kind:="main" if dir=="right" else "branch"
@@ -151,6 +179,14 @@ func _process(delta: float) -> void:
 	super._process(delta)
 	if not is_instance_valid(_player): return
 	var cam:=_player.get_node("Camera2D") as Camera2D
+	# Let the safe catch come into view before the lip. The survey still
+	# follows the rider, so looking into the drop never reveals a room.
+	var at := _player.position
+	var half_height := get_viewport_rect().size.y/(2.0*cam.zoom.y)
+	var near := 1.0-smoothstep(90.0,380.0,absf(at.x-_catch.position.x))
+	var rise := maxf(0.0, high_surface(_catch.position.x)-24.0-at.y)
+	var reveal := _catch.position.y+52.0-at.y-half_height-cam.offset.y
+	cam.position.y = near*(1.0-smoothstep(24,120,rise))*clampf(reveal,0,half_height*0.57)
 	var center:=cam.get_screen_center_position()
 	var span:=get_viewport_rect().size/cam.zoom
 	var sky_size:=Vector2(maxf(1780,span.x+width*0.16+64),maxf(635,span.y+155))
@@ -163,117 +199,60 @@ func _place_rest(x: float) -> void:
 	fire.position=Vector2(x,surface_at(x)-24)
 	add_child(fire)
 
+func high_surface(x: float) -> float:
+	# The two survey plates and the gate share the same unbroken upper strip.
+	return Ridge.height_at(PackedVector2Array(strips[1][2]),x)
+
 func _place_record() -> void:
 	var cache=preload("res://scenes/systems/HiddenCache.tscn").instantiate()
 	cache.name="SurveyRecord"
-	cache.position=Vector2(3200,400) if north else Vector2(2140,437)
-	cache.cache_id="north_divide_bearing" if north else "pack_arch_bearing"
+	const Kit := preload("res://scripts/systems/TrailHardware.gd")
+	var x := 3200.0 if north else 2140.0
+	cache.position=Vector2(x,high_surface(x)-21)
+	cache.cache_id=Kit.MOON_BEARING if north else Kit.SUN_BEARING
 	cache.cache_title="背面的测绘片" if north else "向阳面的测绘片"
-	cache.cache_description="红标的右边是山邮，左边是王庭。同一根石针，从北壁看，方向全倒过来了。" if north else "两根石针中间点着一粒红漆。测绘员把它当作南北共用的原点。"
+	cache.cache_description="北壁刻着月。两座峰，和驮道上那扇门一样。" if north else "向阳面刻着日。背面少了半轮月。"
 	cache.gold_reward=28
 	cache.contributes_to_trail=false
 	cache.interaction_radius=80
 	add_child(cache)
 
-func _rock(c: Node2D, poly: PackedVector2Array, color: Color) -> void:
-	var uv:=PackedVector2Array()
-	for p in poly: uv.append(p/Vector2(875,660))
-	c.draw_colored_polygon(poly,color,uv,STONE)
-	var tint:=color.darkened(0.38)
-	tint.a=0.64
-	c.draw_colored_polygon(poly,tint)
-
-func _snow(c: Node2D, pts: PackedVector2Array, thick: float) -> void:
-	preload("res://scripts/systems/Firn.gd").crest(c,pts,clampf(thick*2.1,16,90),Color("#d7eaff") if north else Color("#fff2e3"))
-
-func _stone_arcade(c: Node2D, pts: PackedVector2Array) -> void:
-	var left:=pts[0].x+16
-	var right:=pts[-1].x-16
-	var bays:=maxi(1,roundi((right-left)/235))
-	var step:=(right-left)/bays
-	for i in bays+1:
-		var x:=left+step*i
-		var y:=_deck_y(pts,x)+12
-		var foot:=surface_at(x)+2
-		var pier:=PackedVector2Array([Vector2(x-10,y),Vector2(x+11,y),Vector2(x+17,foot),Vector2(x-16,foot)])
-		_rock(c,pier,Color("#aca899"))
-		c.draw_line(Vector2(x-8,y+3),Vector2(x-13,foot),Color("#b2aa97"),2,true)
-		for yy in range(int(y)+16,int(foot),24):
-			c.draw_line(Vector2(x-10,yy),Vector2(x+11,yy+1),Color("#747568"),1.3,true)
-		if i==bays: continue
-		for j in 13:
-			var t0:=j/13.0
-			var t1:=(j+1)/13.0
-			var a:=Vector2(x+step*t0,_deck_y(pts,x+step*t0)+21+64*(1-sin(t0*PI)))
-			var b:=Vector2(x+step*t1,_deck_y(pts,x+step*t1)+21+64*(1-sin(t1*PI)))
-			var topa:=Vector2(a.x,_deck_y(pts,a.x)+9)
-			var topb:=Vector2(b.x,_deck_y(pts,b.x)+9)
-			c.draw_colored_polygon(PackedVector2Array([topa,topb,b,a]),Color("#77766b"))
-			var joint:=PackedVector2Array([a+Vector2.UP*11,b+Vector2.UP*11,b,a])
-			c.draw_colored_polygon(joint,Color("#b7ab95").darkened(0.055*((i*3+j*7)%5)))
-			c.draw_line(a+Vector2.UP*11,a,Color("#69695f"),1.4,true)
-
-func _ice_trestle(c: Node2D, pts: PackedVector2Array) -> void:
-	var first:=pts[0].x+25
-	var count:=maxi(1,roundi((pts[-1].x-first)/246))
-	for i in count+1:
-		var x:=lerpf(first,pts[-1].x-28,float(i)/count)
-		var y:=_deck_y(pts,x)+7
-		var foot:=surface_at(x)
-		for side: int in [-1,1]:
-			var a:=Vector2(x+side*6,y)
-			var b:=Vector2(x+side*21,foot)
-			c.draw_line(a,b,Color("#51565c"),6,true)
-			c.draw_line(a+Vector2(1,2),b+Vector2.RIGHT,Color("#857a70"),1.5,true)
-			if i>0 or side==1:
-				if i<count or side==-1:
-					c.draw_line(Vector2(x,y+40),Vector2(x+side*48,_deck_y(pts,x+side*48)+9),Color("#6d665f"),5,true)
-		for yy in range(int(y)+14,int(foot)-20,76):
-			c.draw_line(Vector2(x-10,yy),Vector2(x+10,yy+16),Color("#58616a"),3,true)
-
-func _crags(c: Node2D, pts: PackedVector2Array) -> void:
-	var rng:=RandomNumberGenerator.new()
-	rng.seed=int(pts[0].x)
-	var x:=pts[0].x+rng.randf_range(40,110)
-	while x<pts[-1].x-60:
-		var length:=minf(rng.randf_range(95,250),pts[-1].x-4-x)
-		var a:=Vector2(x,_deck_y(pts,x)+9)
-		var b:=Vector2(x+length,_deck_y(pts,x+length)+9)
-		var root:=a.lerp(b,rng.randf_range(0.32,0.72))
-		var depth:=minf(rng.randf_range(67,146),surface_at(root.x)-root.y-14)
-		var tip:=root+Vector2(length*0.06,depth)
-		var knee:=b.lerp(tip,0.47)+Vector2(7,8)
-		_rock(c,PackedVector2Array([a,b,knee,tip,a.lerp(tip,0.52)+Vector2(-12,4)]),Color("#879cab") if north else Color("#99988b"))
-		c.draw_colored_polygon(PackedVector2Array([root,b,knee,tip]),Color(0.43,0.56,0.62,0.30))
-		if north:
-			for i in 6:
-				var v:=a.lerp(tip,0.24+i*0.103)
-				c.draw_colored_polygon(PackedVector2Array([v-Vector2(4,2),v+Vector2(5,0),v+Vector2(1,rng.randf_range(9,29))]),Color("#a0c7d4"))
-		x+=length+rng.randf_range(68,210)
-
-func _draw_terrain(c: Node2D, floor_shape: PackedVector2Array) -> void:
-	var rock_color:=Color("#899eb0") if north else Color("#a49f91")
-	_rock(c,floor_shape,rock_color)
-	_snow(c,bed,23)
+# Split the longest spans at the edge of the catch, not in mid-air.
+func _support_strips() -> void:
+	var middle := PackedVector2Array(strips[-1][2])
 	for spec: Array in strips:
-		var pts:=PackedVector2Array(spec[2])
-		if not spec[1]:
-			_crags(c,pts)
-			var shell:=pts.duplicate()
-			for i in range(pts.size()-1,-1,-1):
-				var p:=pts[i]
-				if i+1<pts.size(): shell.append(p.lerp(pts[i+1],0.57)+Vector2.DOWN*53)
-				shell.append(p+Vector2.DOWN*(12 if i==0 or i==pts.size()-1 else 45))
-			_rock(c,shell,rock_color.darkened(0.07))
-			_snow(c,pts,8)
-		elif north: _ice_trestle(c,pts)
-		else: _stone_arcade(c,pts)
+		var roof := PackedVector2Array(spec[2])
+		var left := roof[0].x
+		var right := roof[-1].x
+		var lower := roof == middle
+		var joints: Array[float] = [left, right]
+		if not lower:
+			for end in [middle[0].x, middle[-1].x]:
+				if end > left+210 and end < right-210:
+					joints.insert(joints.size()-1, end)
+		for i in range(1,joints.size()):
+			var a := joints[i-1]
+			var b := joints[i]
+			var count := maxi(1,roundi((b-a)/535.0))
+			for j in count:
+				var x := lerpf(a,b,float(j)/count)
+				var y := lerpf(a,b,float(j+1)/count)
+				var course := PackedVector2Array([Vector2(x,Ridge.height_at(roof,x))])
+				for p in roof:
+					if p.x>x and p.x<y: course.append(p)
+				course.append(Vector2(y,Ridge.height_at(roof,y)))
+				var tile := Span.ICE if north else Span.GRANITE
+				if spec[1]:
+					tile = Span.TRESTLE if north else Span.POST
+				elif not north and (lower or j%2==1):
+					tile = Span.MASONRY
+				elif north and lower:
+					tile = Span.FOUNDRY
+				var landing := bed if lower else Span.first_bank(course, bed, middle)
+				Span.span(self, tile, course, landing, -5, j%2==1)
+
+func _draw_station(c: Node2D) -> void:
 	var x:=4380.0 if north else 3420.0
 	var base:=Vector2(x,surface_at(x))
 	Art.stamp(c,Art.HUT if north else Art.WEIGH,base+Vector2.DOWN*6,
 		Vector2(112,136) if north else Vector2(148,116),Color("#ceced7"))
-
-func _deck_y(pts: PackedVector2Array,x: float) -> float:
-	for i in range(1,pts.size()):
-		if x<=pts[i].x: return remap(x,pts[i-1].x,pts[i].x,pts[i-1].y,pts[i].y)
-	return pts[-1].y

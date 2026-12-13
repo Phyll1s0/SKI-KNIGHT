@@ -393,13 +393,8 @@ func _collect_map_data() -> void:
 	_title_label.text = _get_area_display_name(scene)
 
 func _get_area_display_name(scene: Node) -> String:
-	match scene.name:
-		"TestMap": return "雪线入口"
-		"GlacierMaze": return "冰川迷宫"
-		"BlizzardHighlands": return "暴风雪高地"
-		"IceCave": return "地下冰窟"
-		"SnowyPeak": return "雪山顶峰"
-	return scene.name
+	var area := scene.scene_file_path.get_file().get_basename()
+	return GameManager.AREA_NAMES.get(area if not area.is_empty() else String(scene.name),"山中")
 
 func _select_initial_room() -> void:
 	if GameManager.current_room_scene == _scene_path \
@@ -541,6 +536,15 @@ func _point_exit(links: Array[Dictionary], taken: Array[Rect2]) -> void:
 	_draw_exit_focus(p, _marker_kind(edge), dir)
 	taken.append(Rect2(p-Vector2(19,19),Vector2(38,38)))
 
+# Only fan out exits already inked on this visit. An undiscovered second
+# portal must not shift the first one or give away its existence.
+func _exit_bearing(room: Dictionary, edge: Dictionary) -> Vector2:
+	if edge.has("destination_scene") and edge.direction=="up":
+		for other in room.exits:
+			if other.has("destination_scene") and other.direction=="up" and other.position.x!=edge.position.x:
+				return Vector2(signf(edge.position.x-other.position.x),-0.83).normalized()
+	return EXIT_DIRECTION.get(edge.direction,Vector2.RIGHT)
+
 func _draw_full_map() -> void:
 	var rooms := _get_discovered_rooms()
 	_centers.clear()
@@ -591,7 +595,7 @@ func _draw_full_map() -> void:
 			if not _show_edge(edge) or _is_pointed(edge):
 				continue
 			if not _is_unknown_exit(edge) and not edge.has("destination_scene") and _room_ids.has(edge.target_room): continue
-			var dir: Vector2 = EXIT_DIRECTION.get(edge.direction,Vector2.RIGHT)
+			var dir := _exit_bearing(room,edge)
 			if not edge.has("destination_scene") and CHART.STATIONS.has(edge.target_room):
 				dir = CHART.station(room).direction_to(CHART.STATIONS[edge.target_room])
 			var end := p + dir * (59 if absf(dir.x)>0.6 else 43)
@@ -630,7 +634,8 @@ func _draw_full_map() -> void:
 		var p: Vector2 = _centers[room.id]
 		var px := 19 if item.rank>=4 else 16
 		var width := _font.get_string_size(room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
-		for shift: Vector2 in [Vector2(0,-42),Vector2(0,40),Vector2(-31,-43),Vector2(31,40),Vector2(31,-43),Vector2(-31,40)]:
+		for shift: Vector2 in [Vector2(0,-42),Vector2(0,40),Vector2(-31,-43),Vector2(31,40),Vector2(31,-43),Vector2(-31,40),
+				Vector2(-64-width/2,0),Vector2(64+width/2,0)]:
 			var center := p+shift
 			var bounds := Rect2(center-Vector2(width/2+5,13),Vector2(width+10,26))
 			if not Rect2(Vector2.ZERO,_map_canvas.size).encloses(bounds): continue

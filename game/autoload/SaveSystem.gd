@@ -29,8 +29,7 @@ func slot_label(slot: int) -> String:
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not data is Dictionary: return "无法读取"
 	var area := String(data.get("current_scene","")).get_file().get_basename()
-	var places := {"IntroCabin":"木屋","TestMap":"雪山入口","GlacierMaze":"冰川迷宫","BlizzardHighlands":"暴风雪高地","IceCave":"地下冰窟","SnowyPeak":"雪山顶峰","EndingVillage":"山脚村庄"}
-	return "%s · Lv.%d"%[places.get(area,"山中"),_saved_level(data)]
+	return "%s · Lv.%d"%[GameManager.AREA_NAMES.get(area,"山中"),_saved_level(data)]
 
 const GLACIER_MAZE_SCENE := "res://scenes/maps/GlacierMaze.tscn"
 const BLIZZARD_HIGHLANDS_SCENE := "res://scenes/maps/BlizzardHighlands.tscn"

@@ -45,6 +45,11 @@ var story_flags: Dictionary = {}
 var discovered_rooms: Dictionary = {}
 # Logical room entry still drives checkpoints. Ink is earned separately by skiing.
 const CHART_CELL := Vector2(96,72)
+const AREA_NAMES := {
+	"IntroCabin":"山脚小屋", "TestMap":"雪山入口", "GlacierMaze":"冰川迷宫",
+	"BlizzardHighlands":"暴风雪高地", "IceCave":"地下冰窟", "SnowyPeak":"雪山顶峰",
+	"PackTraverse":"横山驮道", "NorthTraverse":"北壁冰脊", "EndingVillage":"山脚村庄",
+}
 var charted_tracks: Dictionary = {}
 var current_room_scene: String = ""
 var current_room_id: String = ""

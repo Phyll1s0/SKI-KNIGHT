@@ -3,7 +3,8 @@ extends Node2D
 const BRIDGE := preload("res://scripts/systems/SnowCrossing.gd")
 const CACHE := preload("res://scenes/systems/HiddenCache.tscn")
 const LIFT := preload("res://scenes/systems/CableCar.tscn")
-const ROCK := preload("res://assets/generated/terrain/back_mountain_schist.webp")
+const Exposure := preload("res://scripts/systems/AlpineExposure.gd")
+const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 const GALLERIES := preload("res://assets/generated/backgrounds/back_mountain_galleries.webp")
 const PLATE_ROW := {"mail":0,"thaw":1,"sail":2,"echo":3,"crown":4}
 const ROUTES := {
@@ -35,7 +36,6 @@ var material_tint: Color
 var station: String
 var distant_wall: Sprite2D
 const WORKS := preload("res://scripts/systems/RescueWorks.gd")
-const SUPPORT := preload("res://scripts/systems/AlpineStructures.gd")
 
 func build(path: Node2D, map: Node2D, rooms: Array[Dictionary], hall: String, loft: String) -> void:
 	station = path.design.id
@@ -73,7 +73,9 @@ func build(path: Node2D, map: Node2D, rooms: Array[Dictionary], hall: String, lo
 	var cuts := Node2D.new()
 	cuts.z_index = -5
 	cuts.texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
-	cuts.draw.connect(_paint_cutaway.bind(cuts,shell))
+	var face := Exposure.side_route(map.scene_file_path.get_file().get_basename(), shell, [], -4)
+	add_child(face)
+	cuts.draw.connect(_paint_roof.bind(cuts,face.texture))
 	add_child(cuts)
 	for segment: Array in route.decks:
 		var deck := BRIDGE.new()
@@ -82,6 +84,17 @@ func build(path: Node2D, map: Node2D, rooms: Array[Dictionary], hall: String, lo
 		deck.rope_rail = station in ["thaw","sail","crown"]
 		deck.z_index = -1
 		add_child(deck)
+		var tile: int = {"mail":Span.POST,"thaw":Span.FOUNDRY,"sail":Span.TIMBER,
+			"echo":Span.TRESTLE,"crown":Span.MASONRY}[station]
+		var count := maxi(1,roundi((segment.size()-1)/2.5))
+		for i in count:
+			var a := roundi((segment.size()-1)*float(i)/count)
+			var b := roundi((segment.size()-1)*float(i+1)/count)
+			var roof := PackedVector2Array(segment.slice(a,b+1))
+			var bank := bed
+			if station=="echo" and segment==route.decks[1]:
+				bank = Span.first_bank(roof,bed,PackedVector2Array(route.decks[0]))
+			Span.span(self,tile,roof,bank,-5,i%2==1)
 	if station=="thaw":
 		var lift = LIFT.instantiate()
 		lift.name = "GaugeBasket"
@@ -147,25 +160,18 @@ func _static_mass(id: String, outline: PackedVector2Array) -> void:
 	body.add_child(col)
 	add_child(body)
 
-func _paint_cutaway(c: Node2D, shell: PackedVector2Array) -> void:
+func _paint_roof(c: Node2D, wall: Texture2D) -> void:
 	var width := bed[-1].x
 	var roof := PackedVector2Array([Vector2(0,-30),Vector2(width,-30)])
 	for i in range(18,-1,-1):
 		var x := width*i/18.0
 		roof.append(Vector2(x,226+68*sin(3.6+i*0.73)+21*cos(i*2.4)))
-	for outline: PackedVector2Array in [roof,shell]:
-		var uv := PackedVector2Array()
-		for p in outline: uv.append(p/Vector2(740,640))
-		c.draw_colored_polygon(outline,material_tint,uv,ROCK)
-		var shade := material_tint.darkened(0.60)
-		shade.a = 0.68
-		c.draw_colored_polygon(outline,shade)
-	preload("res://scripts/systems/Firn.gd").crest(c,bed,42)
-	for segment: Array in route.decks:
-		for p: Vector2 in segment:
-			var h := _height(p.x)
-			var size := Vector2(clampf((h-p.y)*0.28,18,82),h-p.y+4)
-			c.draw_texture_rect_region(SUPPORT.PIERS,Rect2(Vector2(p.x-size.x/2,p.y),size),SUPPORT.TIMBER_PIER,Color("#abb8c0"))
+	var uv := PackedVector2Array()
+	for p in roof: uv.append(Vector2(p.x/1320.0,0.86-p.y/590.0))
+	c.draw_colored_polygon(roof,material_tint,uv,wall)
+	var shade := material_tint.darkened(0.65)
+	shade.a = 0.65
+	c.draw_colored_polygon(roof,shade)
 
 func _mount_fixture() -> void:
 	# Leave a clear approach to the collectible; mount the fixture on the same deck.

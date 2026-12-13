@@ -113,6 +113,8 @@ func _keepsake() -> Hardware.Part:
 		"back_mountain_sail", "well_vane_part": return Hardware.Part.SHUTTLE
 		"back_mountain_echo", "foundry_return_chime": return Hardware.Part.FORKS
 		"back_mountain_crown": return Hardware.Part.ASTROLABE
+		Hardware.SUN_BEARING: return Hardware.Part.SUN_PLATE
+		Hardware.MOON_BEARING: return Hardware.Part.MOON_PLATE
 	return Hardware.Part.CACHE
 
 func _apply_open_visuals(animate := true) -> void:
@@ -122,7 +124,10 @@ func _apply_open_visuals(animate := true) -> void:
 		if piece in [Hardware.Part.GUIDE_DIAL, Hardware.Part.HOME_DIAL]:
 			visual_root.set_physics_process(false)
 			visual_root.position.y = -14.0
-		if _opened and animate:
+		if piece in [Hardware.Part.SUN_PLATE,Hardware.Part.MOON_PLATE] and _opened:
+			# The matching gate takes over the plate in flight.
+			visual_root.hide()
+		elif _opened and animate:
 			var lift := create_tween().set_parallel()
 			lift.tween_property(visual_root, "position:y", -18.0, 0.24).as_relative()
 			lift.tween_property(visual_root, "modulate:a", 0.0, 0.24)

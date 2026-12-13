@@ -5,6 +5,8 @@ const SPAWN := preload("res://scripts/systems/SpawnPoint.gd")
 const WEST := "PackTraverse"
 const EAST := "NorthTraverse"
 const SADDLE_LOCK := "boss2_defeated"
+const DIAL := preload("res://scripts/systems/SurveyPass.gd")
+const HIGH := {WEST:["pack_crown",1985.0],EAST:["north_rail",3032.0]}
 # Local room, far room, physical station positions and the main-line lock.
 const STOPS := {
 	"TestMap":["训练山邮桥","mail_viaduct",Vector2(6080,336),WEST,"pack_yard",Vector2(230,738),""],
@@ -34,6 +36,18 @@ static func install(map: Node2D) -> void:
 	if not SADDLES.has(here): return
 	var next := EAST if here==WEST else WEST
 	map.add_child(_station(map,"Col",SADDLES[here][1],next,route_name(next),SADDLE_LOCK))
+	var at := _high_stop(map,here)
+	var pass_gate = _station(map,"Dial",at,next,route_name(next),SADDLE_LOCK)
+	pass_gate.survey = DIAL.new()
+	pass_gate.survey.north = here == EAST
+	pass_gate.survey.lock = SADDLE_LOCK
+	pass_gate.survey.record = map.get_node("SurveyRecord")
+	pass_gate.survey.rotation = (_high_stop(map,here,75)-_high_stop(map,here,-75)).angle()
+	map.add_child(pass_gate)
+
+static func _high_stop(map: Node2D, here: String, offset := 0.0) -> Vector2:
+	var x: float = HIGH[here][1] + offset
+	return Vector2(x, map.high_surface(x))
 
 static func _station(map: Node2D, key: String, at: Vector2, target: String, title: String, boss: String) -> Area2D:
 	var marker := SPAWN.new()
@@ -62,12 +76,14 @@ static func append_exits(map: Node2D, rooms: Array[Dictionary]) -> void:
 	if SADDLES.has(here):
 		var next := EAST if here==WEST else WEST
 		_edge(map,rooms,SADDLES[here][0],SADDLES[here][1],next,SADDLES[next][0],route_name(next),SADDLE_LOCK,"right" if here==WEST else "left")
+		_edge(map,rooms,HIGH[here][0],_high_stop(map,here),next,HIGH[next][0],route_name(next),SADDLE_LOCK,"up",DIAL.FLAGS)
 
-static func _edge(map: Node2D, rooms: Array[Dictionary], local: String, at: Vector2, scene: String, target: String, title: String, flag: String, direction:="up") -> void:
+static func _edge(map: Node2D, rooms: Array[Dictionary], local: String, at: Vector2, scene: String, target: String, title: String, flag: String, direction:="up", required: Array = []) -> void:
 	for room in rooms:
 		if room.id!=local: continue
 		var e: Dictionary=map.make_room_exit(local+"_to_"+target,at,direction,target,"portal","",flag)
 		e["destination_name"]=title
 		e["destination_scene"]=scene_file(scene)
+		if not required.is_empty(): e["required_flags"]=required
 		room.exits.append(e)
 		return

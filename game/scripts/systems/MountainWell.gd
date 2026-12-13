@@ -2,9 +2,9 @@ extends Node2D
 
 const SnowCrossing := preload("res://scripts/systems/SnowCrossing.gd")
 const MOUTH := preload("res://scripts/systems/WellMouth.gd")
-const PLATES := preload("res://assets/generated/backgrounds/mountain_wells.webp")
+const WAYMARKS := preload("res://assets/generated/foregrounds/well_waymarks.webp")
 const Span := preload("res://scripts/systems/TrailUnderpass.gd")
-const ROCK := preload("res://assets/generated/terrain/back_mountain_schist.webp")
+const Exposure := preload("res://scripts/systems/AlpineExposure.gd")
 const WIDTH := 1880
 # The cutaways share the rescue galleries' sheltered depth plane, not their doors.
 # Ports: floor index, outdoor room, outdoor sole, indoor sole.
@@ -62,14 +62,20 @@ func build(map: Node2D, rooms: Array[Dictionary], design: Dictionary) -> void:
 	_background()
 	var shell := PackedVector2Array(route.bed)
 	shell.append_array(PackedVector2Array([Vector2(WIDTH,1410),Vector2(0,1410)]))
-	_mass("Bed",shell)
+	var bed := _mass("Bed",shell)
+	var region := map.scene_file_path.get_file().get_basename()
+	var shelves: Array[PackedVector2Array] = []
 	for x in [0,WIDTH-18]:
 		_mass("Wall",PackedVector2Array([Vector2(x,-50),Vector2(x+18,-50),Vector2(x+18,1230),Vector2(x,1230)]))
 	for pts: Array in route.ledges:
 		_shelf(pts)
+		shelves.append(Exposure.cornice(PackedVector2Array(pts)))
+	bed.add_child(Exposure.side_route(region, shell, shelves))
 	_support_galleries()
 	if route.has("runout"):
 		var runout := _shelf(route.runout, -position)
+		var lip := Exposure.cornice(PackedVector2Array(route.runout), 65)
+		runout.add_child(Exposure.side_route(region, PackedVector2Array(), [lip]))
 		_support_runout(map,runout)
 	if route.mark == MOUTH.Mark.ICE:
 		var lift = preload("res://scenes/systems/CableCar.tscn").instantiate()
@@ -89,6 +95,7 @@ func build(map: Node2D, rooms: Array[Dictionary], design: Dictionary) -> void:
 	_seat_turn_marks()
 	turn_marks = Node2D.new()
 	turn_marks.z_index = -2
+	turn_marks.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	turn_marks.draw.connect(_draw_turns)
 	add_child(turn_marks)
 	var cache = preload("res://scenes/systems/HiddenCache.tscn").instantiate()
@@ -136,7 +143,7 @@ func _register_rooms(map: Node2D, rooms: Array[Dictionary]) -> void:
 			var local := walk.to_local(map.to_global(sole))
 			sole.y = map.to_local(walk.to_global(Vector2(local.x, walk.surface_y(local.x)))).y
 		var outside := _mouth("Trail"+level,sole-position)
-		var inside := _mouth("Well"+level,port[3])
+		var inside := _mouth("Well"+level,port[3],true)
 		for mouth in [inside,outside]:
 			mouth.global_position.y = survey.nearest_floor(mouth.global_position,32)
 			mouth.sill = survey.threshold(mouth.global_position,mouth.width()*0.5)
@@ -153,12 +160,13 @@ func _register_rooms(map: Node2D, rooms: Array[Dictionary]) -> void:
 			edge.passage_peer = door.peer.global_position
 			room.exits.append(edge)
 
-func _mouth(id: String, at: Vector2) -> Area2D:
+func _mouth(id: String, at: Vector2, looking_out := false) -> Area2D:
 	var door := MOUTH.new()
 	door.name = id
 	door.position = at
 	door.rider = rider
 	door.mark = route.mark
+	door.looking_out = looking_out
 	var label := Label.new()
 	label.name = "PromptLabel"
 	door.add_child(label)
@@ -168,9 +176,9 @@ func _mouth(id: String, at: Vector2) -> Area2D:
 func _background() -> void:
 	plate = Sprite2D.new()
 	var strip := AtlasTexture.new()
-	strip.atlas = PLATES
-	var height := PLATES.get_height()/3.0
-	strip.region = Rect2(1,height*route.mark+3,PLATES.get_width()-2,height-6)
+	strip.atlas = MOUTH.PLATES
+	var height := MOUTH.PLATES.get_height()/3.0
+	strip.region = Rect2(1,height*route.mark+3,MOUTH.PLATES.get_width()-2,height-6)
 	strip.filter_clip = true
 	plate.texture = strip
 	plate.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -193,15 +201,14 @@ func _process(dt: float) -> void:
 	clock += dt
 	turn_marks.queue_redraw()
 
-func _mass(id: String, poly: PackedVector2Array) -> void:
+func _mass(id: String, poly: PackedVector2Array) -> StaticBody2D:
 	var body := StaticBody2D.new()
 	body.name = id
 	var col := CollisionPolygon2D.new()
 	col.polygon = poly
 	body.add_child(col)
 	add_child(body)
-	if id=="Bed":
-		_paint(body,poly,PackedVector2Array(route.bed))
+	return body
 
 func _shelf(points: Array, offset := Vector2.ZERO) -> StaticBody2D:
 	var body := StaticBody2D.new()
@@ -216,35 +223,7 @@ func _shelf(points: Array, offset := Vector2.ZERO) -> StaticBody2D:
 		col.one_way_collision = true
 		col.polygon = PackedVector2Array([a,b,b+Vector2.DOWN*14,a+Vector2.DOWN*14])
 		body.add_child(col)
-	var outside := offset != Vector2.ZERO
-	var lip := 4.0 if outside else 15.0
-	var shell := top.duplicate()
-	# Vary the undercut independently of the collision segments.
-	for i in range(top.size()-1,0,-1):
-		var steps := ceili((top[i].x-top[i-1].x)/18.0)
-		for k in steps:
-			var p := top[i].lerp(top[i-1],float(k)/steps)
-			var width := smoothstep(0,65 if outside else 105,minf(p.x-top[0].x,top[-1].x-p.x))
-			var depth := lip+width*(30+12*sin(p.x*0.025)+6*sin(p.x*0.12))
-			shell.append(p+Vector2.DOWN*depth)
-	shell.append(top[0]+Vector2.DOWN*lip)
-	_paint(body,shell,top)
 	return body
-
-func _paint(body: Node2D, shell: PackedVector2Array, top: PackedVector2Array) -> void:
-	body.z_index = -3
-	body.texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
-	body.draw.connect(_draw_ledge.bind(body,shell,top))
-
-func _draw_ledge(c: Node2D, shell: PackedVector2Array, top: PackedVector2Array) -> void:
-	var uv := PackedVector2Array()
-	for p in shell:
-		uv.append(p/Vector2(692,461))
-	var slate: Color = MOUTH.SLATE[route.mark]
-	c.draw_colored_polygon(shell,Color.WHITE,uv,ROCK)
-	c.draw_colored_polygon(shell,Color(slate.darkened(0.22),0.44))
-	var tint: Color = [Color("#f5e7da"), Color("#bce5ff"), Color("#ffe6d7")][route.mark]
-	preload("res://scripts/systems/Firn.gd").crest(c,top,41.0,tint,true)
 
 func _support_galleries() -> void:
 	var bed := PackedVector2Array(route.bed)
@@ -292,6 +271,7 @@ func _support_runout(map: Node2D, runout: StaticBody2D) -> void:
 			Contour.Stone.WIND, Color("#98a6c5"), Rect2(1810,359,530,347)))
 
 var _turn_feet := PackedVector2Array()
+var _turn_pitch := PackedFloat32Array()
 
 func _seat_turn_marks() -> void:
 	const Contour := preload("res://scripts/systems/RidgeContour.gd")
@@ -299,17 +279,28 @@ func _seat_turn_marks() -> void:
 	for i in route.turns.size():
 		var base: Vector2 = route.turns[i][0]
 		var x := base.x + (47 if base.x>WIDTH/2 else -47)
-		_turn_feet.append(Vector2(x,Contour.height_at(PackedVector2Array(floors[i]),x)))
+		var edge := PackedVector2Array(floors[i])
+		x = clampf(x,edge[0].x+25.0,edge[-1].x-25.0)
+		_turn_feet.append(Vector2(x,Contour.height_at(edge,x)))
+		var rise := Contour.height_at(edge,x+19.0)-Contour.height_at(edge,x-19.0)
+		_turn_pitch.append(atan2(rise,38.0))
 
 func _draw_turns() -> void:
 	for i in route.turns.size():
 		var base: Vector2 = route.turns[i][0]
 		var end: Vector2 = route.turns[i][1]
 		var foot := _turn_feet[i]
-		turn_marks.draw_line(foot,foot+Vector2.UP*53,Color("#624f46"),5,true)
-		MOUTH.emblem(turn_marks,foot+Vector2.UP*55,route.mark,0.84,clock)
-		for j in 5:
-			var t := fmod(clock*0.56+j*0.2,1.0)
-			var p := base.lerp(end,t)+Vector2(10*sin(8*t),-10)
+		var distance := base.distance_to(to_local(rider.global_position))
+		var approach := 1.0-smoothstep(95,320,distance)
+		var size := 69.0 if route.mark == MOUTH.Mark.ICE else 76.0
+		var source := Rect2(724.0*route.mark+2.0,0,720,720)
+		turn_marks.draw_set_transform(foot,_turn_pitch[i])
+		turn_marks.draw_texture_rect_region(WAYMARKS,Rect2(-size*0.5,4.0-size,size,size),source,
+			Color("#c6cfd9").lerp(Color.WHITE,approach))
+		turn_marks.draw_set_transform(Vector2.ZERO)
+		if approach == 0.0: continue
+		for j in 3:
+			var t := fmod(clock*0.56+j/3.0,1.0)
+			var p := base.lerp(end,t)+Vector2(9*sin(8*t),-10)
 			var color: Color = MOUTH.LIGHT[route.mark]
-			turn_marks.draw_line(p,p+Vector2.UP*6,Color(color,sin(t*PI)),2.5,true)
+			turn_marks.draw_line(p,p+Vector2.UP*4,Color(color,sin(t*PI)*approach),2.0,true)

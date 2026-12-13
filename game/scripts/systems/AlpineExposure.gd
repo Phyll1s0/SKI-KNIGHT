@@ -74,19 +74,6 @@ static func install(map: Node2D) -> void:
 			for skin in body.get_children():
 				if skin is Polygon2D or String(skin.name).ends_with("SurfaceSnow"):
 					skin.hide()
-	var rock := MeshInstance2D.new()
-	rock.name = "ExposedMountainside"
-	rock.z_index = -2
-	rock.texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
-	rock.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	rock.texture = FACES[1 if zone == 4 else zone]
-	var snow := ShaderMaterial.new()
-	snow.shader = preload("res://scripts/effects/SnowLip.gdshader")
-	snow.set_shader_parameter("firn",preload("res://assets/generated/terrain/firn_section.webp"))
-	snow.set_shader_parameter("blend", [0.2,0.93,0.76,0.48,0.89][zone])
-	snow.set_shader_parameter("anchored_strata", true)
-	snow.set_shader_parameter("rock_tint",[Color.WHITE,Color("#d7f5ff"),Color("#d3dbea"),Color("#ffe2d1"),Color("#8bc2db")][zone])
-	rock.material = snow
 	var verts := PackedVector2Array()
 	var uvs := PackedVector2Array()
 	var margins := PackedColorArray()
@@ -128,15 +115,7 @@ static func install(map: Node2D) -> void:
 			_cut_section(local * section, zone, verts, uvs, margins, false, true)
 			ledge.externally_skinned = true
 			ledge.queue_redraw()
-	if not verts.is_empty():
-		var buffers := []
-		buffers.resize(Mesh.ARRAY_MAX)
-		buffers[Mesh.ARRAY_VERTEX] = verts
-		buffers[Mesh.ARRAY_TEX_UV] = uvs
-		buffers[Mesh.ARRAY_COLOR] = margins
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, buffers)
-		rock.mesh = mesh
+	var rock := _surface(zone, verts, uvs, margins, -2)
 	map.add_child(rock)
 	var floor_at := _bed_below.bind(shells)
 	for shaft in map.get_tree().get_nodes_in_group("wind_column"):
@@ -188,6 +167,56 @@ static func install(map: Node2D) -> void:
 		tree.z_index = -7
 		tree.self_modulate = Color("#cbd3d8") if zone != 4 else Color("#789aa8")
 		map.add_child(tree)
+
+# A cutaway uses the same strata as the slope outside. It must not contribute
+# a second valley floor to the surface survey or move any actors.
+static func side_route(region: String, bed: PackedVector2Array, shelves: Array[PackedVector2Array], layer := -3) -> MeshInstance2D:
+	var zone := REGIONS.find(region)
+	assert(zone >= 0)
+	var verts := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var margins := PackedColorArray()
+	if not bed.is_empty(): _cut_section(bed, zone, verts, uvs, margins)
+	for shelf in shelves: _cut_section(shelf, zone, verts, uvs, margins, true)
+	return _surface(zone, verts, uvs, margins, layer)
+
+# Exposed snow curls under the lip. Only the underside varies, never the
+# collision line or the open gap between two halves of a jump.
+static func cornice(top: PackedVector2Array, taper := 100.0) -> PackedVector2Array:
+	var shell := top.duplicate()
+	for i in range(top.size()-1,0,-1):
+		var steps := ceili((top[i].x-top[i-1].x)/18.0)
+		for k in steps:
+			var p := top[i].lerp(top[i-1],float(k)/steps)
+			var width := smoothstep(0,taper,minf(p.x-top[0].x,top[-1].x-p.x))
+			shell.append(p+Vector2.DOWN*(5+width*(38+10*sin(p.x*0.025)+5*sin(p.x*0.12))))
+	shell.append(top[0]+Vector2.DOWN*5)
+	return shell
+
+static func _surface(zone: int, verts: PackedVector2Array, uvs: PackedVector2Array, margins: PackedColorArray, layer: int) -> MeshInstance2D:
+	var rock := MeshInstance2D.new()
+	rock.name = "ExposedMountainside"
+	rock.z_index = layer
+	rock.texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
+	rock.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	rock.texture = FACES[1 if zone == 4 else zone]
+	var snow := ShaderMaterial.new()
+	snow.shader = preload("res://scripts/effects/SnowLip.gdshader")
+	snow.set_shader_parameter("firn",preload("res://assets/generated/terrain/firn_section.webp"))
+	snow.set_shader_parameter("blend", [0.2,0.93,0.76,0.48,0.89][zone])
+	snow.set_shader_parameter("anchored_strata", true)
+	snow.set_shader_parameter("rock_tint",[Color.WHITE,Color("#d7f5ff"),Color("#d3dbea"),Color("#ffe2d1"),Color("#8bc2db")][zone])
+	rock.material = snow
+	if not verts.is_empty():
+		var buffers := []
+		buffers.resize(Mesh.ARRAY_MAX)
+		buffers[Mesh.ARRAY_VERTEX] = verts
+		buffers[Mesh.ARRAY_TEX_UV] = uvs
+		buffers[Mesh.ARRAY_COLOR] = margins
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, buffers)
+		rock.mesh = mesh
+	return rock
 
 static func _bed_below(x: float, top: float, shells: Array[PackedVector2Array]) -> float:
 	var floor_y := INF

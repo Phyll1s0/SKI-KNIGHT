@@ -1,7 +1,10 @@
 extends Sprite2D
 
 enum Part { BRAZIER, FLAME, VANE, WINCH, BLUE_LAMP, POST, CACHE, EMPTY_CACHE, SPIKES, LIFT, COIN, PENDANT, MAIL, SKIS, CRYSTAL, PACK, CAIRN, GATE,
-	POSTMARK, GAUGE, SHUTTLE, FORKS, ASTROLABE, GUIDE_DIAL, HOME_DIAL, CRADLE }
+	POSTMARK, GAUGE, SHUTTLE, FORKS, ASTROLABE, GUIDE_DIAL, HOME_DIAL, CRADLE, SUN_PLATE, MOON_PLATE }
+const SURVEY_IMAGE := "res://assets/generated/foregrounds/survey_saddle.webp"
+const SUN_BEARING := "pack_arch_bearing"
+const MOON_BEARING := "north_divide_bearing"
 const REGIONS := [
 	Rect2(32,113,320,202), Rect2(414,7,315,318), Rect2(780,6,319,331), Rect2(1149,32,380,294),
 	Rect2(89,352,209,318), Rect2(441,345,249,330), Rect2(795,409,320,248), Rect2(1190,357,306,311),
@@ -10,7 +13,8 @@ const REGIONS := [
 	Rect2(60,529,405,450), Rect2(535,580,480,384), Rect2(1092,529,406,457),
 	Rect2(65,12,401,483), Rect2(579,5,373,486), Rect2(1048,80,464,407),
 	Rect2(34,532,447,469), Rect2(518,519,493,488),
-	Rect2(32,16,631,640), Rect2(817,15,626,664), Rect2(1506,379,632,282)
+	Rect2(32,16,631,640), Rect2(817,15,626,664), Rect2(1506,379,632,282),
+	Rect2(953,241,283,563), Rect2(1236,241,276,563)
 ]
 const SIZES := [
 	Vector2(86,54), Vector2(58,62), Vector2(115,116), Vector2(107,84),
@@ -19,7 +23,7 @@ const SIZES := [
 	Vector2(67,54), Vector2(67,99), Vector2(68,80),
 	Vector2(57,64), Vector2(80,64), Vector2(82,92),
 	Vector2(42,51), Vector2(50,65), Vector2(65,57), Vector2(55,58), Vector2(61,60),
-	Vector2(65,66), Vector2(63,67), Vector2(85,38)
+	Vector2(65,66), Vector2(63,67), Vector2(85,38), Vector2(28,56), Vector2(28,56)
 ]
 
 @export var part: Part
@@ -37,7 +41,9 @@ func _ready() -> void:
 func display(piece: Part) -> void:
 	part = piece
 	region_rect = REGIONS[part]
-	if part >= Part.GUIDE_DIAL:
+	if part in [Part.SUN_PLATE, Part.MOON_PLATE]:
+		texture = load(SURVEY_IMAGE)
+	elif part >= Part.GUIDE_DIAL:
 		texture = load("res://assets/generated/foregrounds/wayfinder_compasses.webp")
 		var cutout := ShaderMaterial.new()
 		cutout.shader = preload("res://scripts/effects/Underpass.gdshader")

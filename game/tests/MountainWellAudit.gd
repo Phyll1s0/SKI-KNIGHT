@@ -39,6 +39,24 @@ func _check_galleries() -> void:
 	const Hardware := preload("res://scripts/systems/TrailHardware.gd")
 	var parts := [Hardware.Part.SHUTTLE, Hardware.Part.CRYSTAL, Hardware.Part.PACK]
 	_expect(well.get_node("RefitCache")._keepsake()==parts[well.route.mark],chapter+" part is visible before collection")
+	var floors: Array = well.route.ledges.slice(0,2) if well.route.key=="lune" else [well.route.bed,well.route.ledges[0]]
+	_expect(well._turn_feet.size()==floors.size() and well._turn_pitch.size()==floors.size(),chapter+" both landings have a waymark")
+	for i in well._turn_feet.size():
+		var foot: Vector2 = well._turn_feet[i]
+		var line := PackedVector2Array(floors[i])
+		for dx in [-19.0,0.0,19.0]:
+			var x: float = foot.x+dx
+			_expect(x>=line[0].x and x<=line[-1].x and absf(foot.y+dx*tan(well._turn_pitch[i])-Contour.height_at(line,x))<2.0,
+				chapter+" both feet of the waymark meet the slope at "+str(x))
+	for port: Array in well.route.ports:
+		var outside := well.get_node("Trail"+str(port[0]))
+		var inside := well.get_node("Well"+str(port[0]))
+		_expect(not outside.looking_out and inside.looking_out and outside.peer == inside and inside.peer == outside,
+			chapter+" opposite views for the two ends of the passage")
+		var into: Vector2 = outside.material.get_shader_parameter("sight")
+		var back: Vector2 = inside.material.get_shader_parameter("sight")
+		_expect(into.distance_to(back)>0.20 and int(into.y*3)==well.route.mark and int(back.y*3)==well.route.mark,
+			chapter+" both views stay on the local mountain")
 	var profiles: Array = well.route.ledges.duplicate()
 	profiles.append(well.route.bed)
 	var covered := {}
@@ -91,7 +109,8 @@ func _cross(door_name: String, destination: String) -> bool:
 	if InteractionFocus.focused != door:
 		failures.append(chapter+" cannot focus "+door_name+" from "+str(well.to_local(p.position))+" expected "+str(door.position))
 		return false
-	_expect(door.prompt_label.text.is_empty(),chapter+" has no caption at "+door_name)
+	_expect(not door.prompt_label.visible and door.prompt_label.text=="[ %s ]" % KeybindManager.get_prompt_text("interact"),
+		chapter+" no floating text or directions at "+door_name)
 	_press_interact()
 	_expect(p.is_traversing_depth(),chapter+" moves into the wall")
 	Input.action_press("brake")

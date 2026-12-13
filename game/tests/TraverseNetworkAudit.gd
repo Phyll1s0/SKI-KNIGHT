@@ -29,6 +29,56 @@ func _cross(stop: Area2D) -> Node:
 	_expect(false,"interaction did not arrive at "+target)
 	return null
 
+func _check_spans(map: Node) -> void:
+	const Slope := preload("res://scripts/systems/RidgeContour.gd")
+	var count := 0
+	for arch in map.get_children():
+		if not arch is MeshInstance2D or arch.z_index != -5: continue
+		count += 1
+		var points: PackedVector2Array = arch.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for i in [0,points.size()-4]:
+			var top := points[i]
+			var foot := points[i+3]
+			var floor_y: float = map.surface_at(foot.x)
+			var flush := false
+			for strip in map.strips:
+				var edge := PackedVector2Array(strip[2])
+				if top.x < edge[0].x or top.x > edge[-1].x: continue
+				var height := Slope.height_at(edge,top.x)
+				if absf(height+6.0-top.y)<1.0: flush = true
+				elif height > top.y: floor_y = minf(floor_y,height)
+			_expect(flush and absf(foot.y-floor_y-10.0)<1.0,
+				map.name+" pier meets the next bank below "+str(top)+", foot "+str(foot)+" expected "+str(floor_y+10))
+	_expect(count>=map.strips.size(),map.name+" every strip has a supporting bay")
+
+func _check_dial(map: Node, open: bool) -> void:
+	const Chart := preload("res://scripts/ui/MountainChart.gd")
+	var dial = map.get_node("TraverseDial")
+	var id: String = NET.HIGH[String(map.name)][0]
+	var room = map.get_node("MapRooms/Room_"+id)
+	var edges: Array = room.exits.filter(func(e): return e.has("required_flags"))
+	_expect(edges.size()==1 and Chart.locked(edges[0]) != open and dial.is_open()==open,
+		"map and physical gate agree on both plates and the keeper")
+	_expect(room.contains_world_position(dial.position) and absf(map.high_surface(dial.position.x)-dial.position.y)<0.01,
+		"high pass sits on its own shelf")
+	var full = get_tree().get_first_node_in_group("full_map_ui")
+	_expect(full._get_area_display_name(map)==NET.route_name(map.name),"no internal scene ID on the route map")
+	for other in room.exits:
+		if not other.has("destination_scene") or other.has("required_flags") or edges.is_empty(): continue
+		var data: Dictionary = room.get_room_data()
+		_expect(full._exit_bearing(data,edges[0]).distance_to(full._exit_bearing(data,other))>0.7,
+			"both portals on the same ridge have legible bearings")
+
+func _check_catch(map: Node, lower: String) -> void:
+	Input.action_press("brake")
+	await _frames(35)
+	Input.action_release("brake")
+	var mark = map.get_node("CatchPennant")
+	var camera: Camera2D = map._player.get_node("Camera2D")
+	var bottom := camera.get_screen_center_position().y + get_viewport().get_visible_rect().size.y / (2.0*camera.zoom.y)
+	_expect(mark.position.y<bottom-12, "can see the landing before leaving the lip at "+str(mark.position))
+	_expect(not GameManager.chart_has_room(map.scene_file_path,lower), "looking down does not reveal "+lower)
+
 func _run() -> void:
 	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
 		push_error("TraverseNetworkAudit needs a disposable profile")
@@ -37,6 +87,14 @@ func _run() -> void:
 	var west=_load_map(NET.WEST)
 	var p=west._player
 	await _frames(20)
+	_check_spans(west)
+	_check_dial(west,false)
+	await _ski(p,875)
+	await _hop_toward("move_right",32)
+	await _ski(p,2306)
+	await _check_catch(west,"pack_shelf")
+	_expect(not GameManager.is_room_discovered(west.scene_file_path,"pack_basin"),"no one-frame visit to the valley on the high road")
+	await _ski(p,875)
 	var highland=west.get_node("TraverseBlizzardHighlands")
 	GameManager.set_story_flag(highland.latch,true)
 	_expect(not highland.is_open(),"a station latch alone cannot grant access to a later chapter")
@@ -49,6 +107,7 @@ func _run() -> void:
 	_expect(not SceneManager.is_transitioning() and get_tree().current_scene==west,"closed station cannot change scene")
 	await _ski(p,3420)
 	_expect(west.get_node("TraverseRest").has_nearby_player() and GameManager.respawn_scene==west.scene_file_path,"lower road reaches a live checkpoint")
+	_expect(SaveSystem.slot_label(SaveSystem.active_slot).begins_with("横山驮道"),"save slot carries the local trail name")
 	var old_id: int=west.get_instance_id()
 	_expect(SaveSystem.load_save(),"continue reads the pack-road rest")
 	for i in 230:
@@ -66,6 +125,10 @@ func _run() -> void:
 	await _hop_toward("move_right",32)
 	await _ski(p,2140)
 	_expect(InteractionFocus.focused==west.get_node("SurveyRecord") and GameManager.current_room_id=="pack_crown","west high line reaches its bearing with a normal jump: "+str(p.position))
+	_press_interact()
+	await _frames(45)
+	_check_dial(west,false)
+	_expect(west.get_node("TraverseDial").survey._pieces==Vector2.RIGHT,"west plate lights only the sun")
 	await _ski(p,2306)
 	await _hop_toward("move_right",38)
 	await _ski(p,4190)
@@ -133,7 +196,35 @@ func _run() -> void:
 		Input.action_release("brake")
 		await _ski(p,3200)
 		_expect(InteractionFocus.focused==east.get_node("SurveyRecord") and GameManager.current_room_id=="north_rail","ride the north incline onto the cornice: "+str(p.position))
+		_check_spans(east)
+		_check_dial(east,false)
+		_press_interact()
+		await _frames(6)
+		_expect(not east.get_node("TraverseDial").is_open(),"stay on the ridge while the plate is in flight")
+		await _frames(85)
+		_check_dial(east,true)
+		var purse := GameManager.gold
+		var saved = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
+		for key in NET.DIAL.FLAGS:
+			_expect(saved.story_flags.get(key,false),"plate saved before travel: "+key)
+		GameManager.set_story_flag(NET.SADDLE_LOCK,false)
+		_check_dial(east,false)
+		GameManager.set_story_flag(NET.SADDLE_LOCK,true)
+		await _ski(p,3032)
+		west=await _cross(east.get_node("TraverseDial"))
+		if not west:
+			get_tree().quit(1)
+			return
+		_check_dial(west,true)
+		_expect(GameManager.current_room_id=="pack_crown" and not west.get_node("SurveyRecord").can_focus(),"return above the bridge without another pickup")
+		east=await _cross(west.get_node("TraverseDial"))
+		if not east:
+			get_tree().quit(1)
+			return
+		p=east._player
+		_expect(GameManager.current_room_id=="north_rail" and GameManager.gold==purse,"return to the north cornice without another reward")
 		await _ski(p,3340)
+		await _check_catch(east,"north_steps")
 		await _hop_toward("move_right",38)
 		await _ski(p,5870)
 		_expect(InteractionFocus.focused==east.get_node("TraverseSnowyPeak"),"upper traverse reconnects at the summit road")

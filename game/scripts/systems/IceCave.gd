@@ -98,6 +98,19 @@ func _ready() -> void:
 	Span.span(self, Span.FRINGE, lip * return_shelf, toe * return_shelf, -1, true)
 	_hang_ice($FloorDeepA/Col, $SlopeDeep1R/Col, 108.0)
 	_hang_ice($FloorDeepB/Col, $SlopeDeepSteepR/Col, 85.0, true)
+	# The east face starts across the open lift shaft. The icicles stop at
+	# the shaft rather than drawing a false bridge to the opposite bank.
+	var bank: CollisionShape2D = $SlopeDeep2L/Col
+	var bounds := bank.shape.get_rect()
+	var edge := to_local(bank.to_global(Vector2(bounds.position.x,bounds.end.y)))
+	var join := Span.slab_edge(self,"FloorDeepB")[0]
+	var seam := PackedVector2Array([edge,join-Vector2(33,0),join+Vector2(27,34)])
+	Span.span(self, Span.FRINGE, Transform2D(0.0,Vector2.UP*38)*seam,
+		Transform2D(0.0,Vector2.DOWN*48)*seam, -1)
+	const Art := preload("res://scripts/systems/AlpineStructures.gd")
+	var lip_ice := Art.place(self,"InspectionRime",Art.SERAC,edge+Vector2(19,32),
+		Vector2(63,bounds.size.y+29),Color("#96c5de"),-1)
+	lip_ice.flip_v = true
 	preload("res://scripts/systems/IceworksSection.gd").install_backdrop(self)
 	add_child(preload("res://scenes/maps/UnderIceWorks.tscn").instantiate())
 	add_child(preload("res://scenes/maps/ChainFoundry.tscn").instantiate())
