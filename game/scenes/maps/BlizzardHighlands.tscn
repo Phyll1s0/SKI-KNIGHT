@@ -2,7 +2,8 @@
 
 [ext_resource type="PackedScene" path="res://scenes/enemies/SkyWatch.tscn" id="skywatch"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/KiteHerald.tscn" id="sail"]
-[ext_resource type="PackedScene" path="res://scenes/enemies/SwitchbackScout.tscn" id="scout"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/ReelRunner.tscn" id="runner"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/IceCaliper.tscn" id="caliper"]
 [ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="1"]
 [ext_resource type="Script" path="res://scripts/systems/BlizzardHighlands.gd" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/HUD.tscn" id="3"]
@@ -82,7 +83,7 @@ points = PackedVector2Array(0, 0, 360, 0, 266, -56, 78, -166, 0, -190)
 script = ExtResource("2")
 cold_zone = true
 cold_damage_per_sec = 3
-camera_limit_right = 8100
+camera_limit_right = 10000
 camera_limit_bottom = 1200
 encounter_chapter = 3
 area_title = "暴风雪高地"
@@ -149,7 +150,7 @@ shape = SubResource("Sh_wall")
 [node name="SurveyLake" parent="." instance=ExtResource("lake")]
 
 [node name="LakeBoundaryWall" type="StaticBody2D" parent="."]
-position = Vector2(8110, 500)
+position = Vector2(9944, 500)
 [node name="Col" type="CollisionShape2D" parent="LakeBoundaryWall"]
 shape = SubResource("Sh_wall")
 
@@ -373,10 +374,10 @@ cooldown_seconds = 26.0
 [node name="VaneKite" parent="." instance=ExtResource("sail")]
 position = Vector2(1390, 457)
 
-[node name="GullyScout" parent="." instance=ExtResource("scout")]
+[node name="GullyReel" parent="." instance=ExtResource("runner")]
 position = Vector2(2430, 1016)
 
-[node name="ShelfScout" parent="." instance=ExtResource("scout")]
+[node name="ShelfCaliper" parent="." instance=ExtResource("caliper")]
 position = Vector2(2575, 574)
 
 [node name="RidgeIbex" parent="." instance=ExtResource("ibex")]

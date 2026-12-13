@@ -23,6 +23,7 @@ const _SHELTER_ZONES: Array[Dictionary] = [
 	{"name": "守卫前庭", "rect": Rect2(2910, 120, 370, 250)},
 	{"name": "湖畔救生棚", "rect": Rect2(5250, 740, 420, 300)},
 	{"name": "雪尺水房", "rect": Rect2(6860, 260, 1190, 800)},
+	{"name": "背风湖岸", "rect": Rect2(8050, 565, 1950, 635)},
 ]
 
 # 强风参数
@@ -394,9 +395,18 @@ func _setup_highland_rooms() -> void:
 		 "exits":[make_room_exit("gallery_drop_west",Vector2(4800,563),"left","lake_inlet","branch"),
 			make_room_exit("gallery_to_lift",Vector2(7010,448),"down","gauge_station","shortcut","","highland_lake_gauge_raised")]},
 		{"id":"gauge_station", "name":"雪尺水房", "landmark":"暖窗水房、起绳机与湖面浮标", "challenge":"收紧索绳，乘索道沿北岸高路折返", "challenge_flag":"highland_lake_gauge_raised",
-		 "rect":Rect2(7040,-180,1060,1380), "camera":Rect2(6630,-160,1470,1360),
+		 "rect":Rect2(7040,-180,1060,1380), "camera":Rect2(6630,-160,3370,1360),
 		 "exits":[make_room_exit("station_to_basin",Vector2(7040,881),"left","gauge_basin","main"),
-			make_room_exit("station_to_gallery",Vector2(7430,790),"up","gauge_traverse","shortcut","","highland_lake_gauge_raised")]},
+			make_room_exit("station_to_gallery",Vector2(7430,790),"up","gauge_traverse","shortcut","","highland_lake_gauge_raised"),
+			make_room_exit("station_to_lee",Vector2(8100,758),"right","east_lee","branch")]},
+		{"id":"east_lee", "name":"背风湖岸", "landmark":"岩拱下的水尺和倒卷的风旗", "challenge":"借东岬的升风回到岩顶",
+		 "rect":Rect2(8100,565,1900,635), "camera":Rect2(6630,-160,3370,1360),
+		 "exits":[make_room_exit("lee_to_station",Vector2(8100,758),"left","gauge_station","branch"),
+			make_room_exit("lee_to_spur",Vector2(9730,889),"up","wind_spur","branch")]},
+		{"id":"wind_spur", "name":"折风岬", "landmark":"两道风蚀岩梁与折断的水尺", "challenge":"越过岩缝，带回湖底的回音", "challenge_flag":"highland_wind_trace",
+		 "rect":Rect2(8100,-180,1900,745), "camera":Rect2(6630,-160,3370,1360),
+		 "exits":[make_room_exit("spur_to_lee",Vector2(8650,463),"down","east_lee","branch"),
+			make_room_exit("spur_to_station",Vector2(8100,486),"left","gauge_station","branch")]},
 	])
 	preload("res://scripts/systems/KeeperChamber.gd").install(self,definitions,"BlizzardHighlands")
 	preload("res://scripts/systems/FlagRun.gd").install(self,definitions,false)

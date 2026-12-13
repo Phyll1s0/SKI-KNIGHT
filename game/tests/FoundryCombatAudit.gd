@@ -8,6 +8,32 @@ class Punchbag extends CharacterBody2D:
 func _ready() -> void:
 	_run.call_deferred()
 
+func _check_machine(stage, id: String, dummy: Punchbag) -> void:
+	dummy.hits = 0
+	var machine = stage.get_node(id)
+	machine.set_physics_process(false)
+	# The machine only engages on its own side of the room boundary.
+	stage._player.travel_rescue_passage(machine.global_position+Vector2(32,-8))
+	stage._refresh_room_membership()
+	machine.player = dummy
+	machine.face = 1
+	machine._enter(machine.Beat.PREPARE)
+	dummy.position = machine.global_position+Vector2(27,0)
+	machine._physics_process(0.016)
+	_expect(dummy.hits==0,"machine windup never deals contact damage: "+id)
+	machine._enter(machine.Beat.STRIKE)
+	if machine.kind == machine.Kind.CALIPER:
+		dummy.position = machine.global_position+Vector2(121,0)
+		machine._physics_process(0.16)
+	elif machine.kind == machine.Kind.BELL:
+		dummy.position = machine.global_position+Vector2(12,0)
+		for i in 65:
+			machine._physics_process(1.0/60.0)
+	else:
+		machine._physics_process(0.02)
+	_expect(dummy.hits==1,"machine's represented strike reaches the target once: "+id)
+	dummy.hits=0
+
 func _run() -> void:
 	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
 		push_error("FoundryCombatAudit requires a disposable profile")
@@ -22,7 +48,7 @@ func _run() -> void:
 	p.travel_rescue_passage(Vector2(3380,1480))
 	await _ski(p,3750)
 	_expect(absf(p.position.x-3750)<28 and GameManager.current_room_id=="chain_intake","existing drumhouse opens onto the foundry floor")
-	var m = cave.get_node("ChainFoundry/Reel")
+	var m = cave.get_node("ChainFoundry/IntakeBell")
 	m.set_physics_process(false)
 	m.position = p.position+Vector2(56,0)
 	var hp: int = m.hp
@@ -68,30 +94,7 @@ func _run() -> void:
 	_expect(not cave.get_node("PortalToPeak")._is_unlocked(),"factory branch never bypasses the giant")
 	var dummy := Punchbag.new()
 	add_child(dummy)
-	for id in ["Reel","Caliper","Bell"]:
-		var machine = cave.get_node("ChainFoundry/"+id)
-		machine.set_physics_process(false)
-		# The machine only engages on its own side of the room boundary.
-		p.travel_rescue_passage(machine.global_position+Vector2(32,-8))
-		cave._refresh_room_membership()
-		machine.player = dummy
-		machine.face = 1
-		machine._enter(machine.Beat.PREPARE)
-		dummy.position = machine.global_position+Vector2(27,0)
-		machine._physics_process(0.016)
-		_expect(dummy.hits==0,"machine windup never deals contact damage: "+id)
-		machine._enter(machine.Beat.STRIKE)
-		if id=="Caliper":
-			dummy.position = machine.global_position+Vector2(121,0)
-			machine._physics_process(0.16)
-		elif id=="Bell":
-			dummy.position = machine.global_position+Vector2(12,0)
-			for i in 65:
-				machine._physics_process(1.0/60.0)
-		else:
-			machine._physics_process(0.02)
-		_expect(dummy.hits==1,"machine's represented strike reaches the target once: "+id)
-		dummy.hits=0
+	_check_machine(cave, "ChainFoundry/Bell", dummy)
 	var giant = cave.get_node("AvalancheGiantBoss")
 	for x in range(3690,4441,50):
 		var surface := PhysicsRayQueryParameters2D.create(Vector2(x,430),Vector2(x,789),1)
@@ -112,6 +115,15 @@ func _run() -> void:
 	_expect(dummy.hits==1,"the drawn weight and its swept contact agree")
 	get_tree().current_scene=self
 	cave.free()
+	var ridge = load("res://scenes/maps/BlizzardHighlands.tscn").instantiate()
+	ridge.area_title = ""
+	get_tree().root.add_child(ridge)
+	get_tree().current_scene = ridge
+	await _frames(18)
+	for id in ["GullyReel", "ShelfCaliper"]:
+		_check_machine(ridge, id, dummy)
+	get_tree().current_scene = self
+	ridge.free()
 	await _frames(12)
 	GameManager.set_story_flag("final_boss_defeated",true)
 	var peak = load("res://scenes/maps/SnowyPeak.tscn").instantiate()

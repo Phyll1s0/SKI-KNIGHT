@@ -5,6 +5,11 @@
 [ext_resource type="PackedScene" path="res://scenes/systems/HiddenCache.tscn" id="cache"]
 [ext_resource type="PackedScene" path="res://scenes/systems/SupplyPoint.tscn" id="supply"]
 
+[ext_resource type="Script" path="res://scripts/systems/RidgeContour.gd" id="drift"]
+[ext_resource type="PackedScene" path="res://scenes/systems/WindColumn.tscn" id="jet"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/ReelRunner.tscn" id="runner"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/IceCaliper.tscn" id="caliper"]
+
 [node name="SurveyLake" type="Node2D"]
 
 [node name="ShoreWorks" type="Node2D" parent="."]
@@ -14,10 +19,10 @@ script = ExtResource("scenery")
 [node name="FloorLake" type="StaticBody2D" parent="."]
 
 [node name="Col" type="CollisionPolygon2D" parent="FloorLake"]
-polygon = PackedVector2Array(3790, 840, 4020, 840, 4090, 864, 4350, 805, 4590, 816, 4800, 882, 5120, 963, 5380, 985, 5840, 985, 6180, 940, 6450, 933, 6690, 970, 7010, 908, 7240, 847, 7400, 816, 7800, 816, 8110, 756, 8110, 1270, 3790, 1270)
+polygon = PackedVector2Array(3790, 840, 4020, 840, 4090, 864, 4350, 805, 4590, 816, 4800, 882, 5120, 963, 5380, 985, 5840, 985, 6180, 940, 6450, 933, 6690, 970, 7010, 908, 7240, 847, 7400, 816, 7800, 816, 8110, 756, 8290, 742, 8480, 758, 8620, 796, 8770, 834, 8930, 856, 9090, 852, 9260, 840, 9380, 858, 9540, 902, 9680, 929, 9840, 929, 10010, 900, 10010, 1270, 3790, 1270)
 
 [node name="Visual" type="Polygon2D" parent="FloorLake"]
-polygon = PackedVector2Array(3790, 840, 4020, 840, 4090, 864, 4350, 805, 4590, 816, 4800, 882, 5120, 963, 5380, 985, 5840, 985, 6180, 940, 6450, 933, 6690, 970, 7010, 908, 7240, 847, 7400, 816, 7800, 816, 8110, 756, 8110, 1270, 3790, 1270)
+polygon = PackedVector2Array(3790, 840, 4020, 840, 4090, 864, 4350, 805, 4590, 816, 4800, 882, 5120, 963, 5380, 985, 5840, 985, 6180, 940, 6450, 933, 6690, 970, 7010, 908, 7240, 847, 7400, 816, 7800, 816, 8110, 756, 8290, 742, 8480, 758, 8620, 796, 8770, 834, 8930, 856, 9090, 852, 9260, 840, 9380, 858, 9540, 902, 9680, 929, 9840, 929, 10010, 900, 10010, 1270, 3790, 1270)
 color = Color(0.40, 0.64, 0.73, 1)
 
 [node name="ShelfWest" type="StaticBody2D" parent="."]
@@ -67,3 +72,41 @@ cache_description = "末页有师父的字：先收起渡绳，让孩子们到�
 gold_reward = 55
 contributes_to_trail = false
 prompt_action_text = "翻开手簿"
+
+[node name="WindLip" type="StaticBody2D" parent="."]
+position = Vector2(7900, 528)
+script = ExtResource("drift")
+stone = 3
+thickness = 51.0
+profile = PackedVector2Array(0, 0, 104, -13, 232, -52, 362, -79, 480, -84, 610, -80, 705, -69)
+
+[node name="KiteRock" type="StaticBody2D" parent="."]
+position = Vector2(8690, 466)
+script = ExtResource("drift")
+stone = 3
+thickness = 62.0
+profile = PackedVector2Array(0, 0, 130, -8, 272, -37, 416, -52, 540, -49, 680, -23, 809, 20, 917, 45, 975, 47)
+
+[node name="EastDraft" parent="." instance=ExtResource("jet")]
+position = Vector2(9730, 694)
+column_size = Vector2(196, 452)
+lift_speed = -515.0
+jump_entry = true
+
+[node name="ShoreReel" parent="." instance=ExtResource("runner")]
+position = Vector2(8480, 730)
+
+[node name="ReedReel" parent="." instance=ExtResource("runner")]
+position = Vector2(9150, 818)
+
+[node name="DriftCaliper" parent="." instance=ExtResource("caliper")]
+position = Vector2(9130, 384)
+
+[node name="WindTrace" parent="." instance=ExtResource("cache")]
+position = Vector2(8330, 429)
+cache_id = "highland_wind_trace"
+cache_title = "浮冰上的刻痕"
+cache_description = "尺背刻着一长两短。湖底也传来同样的敲击声。"
+prompt_action_text = "拾起断尺"
+gold_reward = 34
+contributes_to_trail = false

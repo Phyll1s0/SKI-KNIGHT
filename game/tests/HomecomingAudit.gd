@@ -81,7 +81,7 @@ func _cross_highlands() -> void:
 	await _frames(110)
 	_expect(rider.is_on_floor() and rider.position.y < 300, "wind carries the rider to the chapel camp")
 
-func _cross_cave() -> void:
+func _reach_drumhouse() -> void:
 	# Brake at the foot of the ramp, then clear the resonator and take the lower walk.
 	await _stop_at(1670)
 	_hold([KEY_D])
@@ -92,6 +92,9 @@ func _cross_cave() -> void:
 	await _frames(24)
 	await _stop_at(3286)
 	_expect(GameManager.player_hp == GameManager.player_max_hp, "the missed jump lands on the inspection walk")
+
+func _cross_cave() -> void:
+	await _reach_drumhouse()
 	await _tap(KEY_F)
 	_expect(GameManager.has_story_flag("ice_cave_drum_coupled"), "the clutch is reachable on foot")
 	await _stop_at(3344)

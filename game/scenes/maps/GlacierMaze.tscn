@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://scripts/systems/GlacierMaze.gd" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/HUD.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/IceCat.tscn" id="cat"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/SwitchbackScout.tscn" id="scout"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/GlacierGuard.tscn" id="guard"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/IceTurret.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://scenes/systems/Portal.tscn" id="6"]
@@ -542,6 +543,12 @@ pounce_damage = 20
 patrol_range = 46.0
 detect_range = 168.0
 pounce_windup = 0.46
+
+[node name="FlumeScout" parent="." instance=ExtResource("scout")]
+position = Vector2(2320, 553)
+
+[node name="PassScout" parent="." instance=ExtResource("scout")]
+position = Vector2(7500, 445)
 
 [node name="Turret2" parent="." instance=ExtResource("5")]
 position = Vector2(2490, 725)

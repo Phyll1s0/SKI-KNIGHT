@@ -10,7 +10,7 @@ A 2D skiing action-exploration adventure, built in Godot 4.
   <img src="https://img.shields.io/badge/Godot-4.6%2B-478CBF?logo=godotengine&logoColor=white" alt="Godot 4.6 or newer">
   <img src="https://img.shields.io/badge/Language-GDScript-5B9B56" alt="Written in GDScript">
   <img src="https://img.shields.io/badge/Campaign-5%20Acts%20%2B%20Epilogue-3A7CA5" alt="Five playable acts and village epilogue">
-  <img src="https://img.shields.io/badge/QA-40%20Headless%20Audits-D7A23B" alt="40 automated Godot campaign audits">
+  <img src="https://img.shields.io/badge/QA-41%20Headless%20Audits-D7A23B" alt="41 automated Godot campaign audits">
 </p>
 
 <p>
@@ -42,8 +42,9 @@ Under the glacier, a freight bucket still runs between two abandoned loading doc
 
 - **Carry speed into a stop.** Snowflow boosts melee strikes at 60% and 85% of top speed. Brake on the ground at either tier and a short gold line appears under the gauge. Swing within **0.78 seconds** to spend that speed on one attack, even at a standstill. Try it at the training bell.
 - **Unlock four alpine techniques.** Progress through the locks and side routes to earn **Parallel Skiing** (higher speed, instant snow braking, steeper slopes), **Ice Blade** (ranged frost slash, upgraded to dual diagonal blades with Lv.2 Goggles), **Back Flip** (double jump for high archives and observatories), and **Carving** (all-surface braking and a momentum-preserving carving dash).
-- **Learn the mountain's patrols.** Each act has its own elite and at least three regular enemy types. Across the five acts, 19 ordinary species share just two borders. Brace against a kite's downdraft, jump a moving crest of ice, or catch a spellcaster before she vanishes. Follow the mark in the snow, not the silhouette she leaves behind.
+- **Learn the mountain's patrols.** The five acts have **3 / 4 / 5 / 5 / 4** regular enemy types and one distinct elite each. Only two of the 19 patrol species cross into a neighboring act. Brace against a kite's downdraft, jump a moving crest of ice, or catch a spellcaster before she vanishes. Follow the mark in the snow, not the silhouette she leaves behind.
 - **Read the fight and recover cleanly.** Four multi-phase lockkeepers guard their own chambers. A narrow health bar turns amber in phase two. The knight's 14-frame swing keeps the blade trail and hitbox on the same clock. Glancing pellets leave your swing intact; a heavy blow pushes you back, but you can brake during the stagger.
+- **Take the high way back.** Beyond the lake station, two winding machines patrol the shore under a split ridge. Catch a rising gust to ski back along the arch. Deep in the foundry, an old hoist waits at the end of a listening gallery. The two trails share a signal.
 - **Watch the high passes.** Switchback Scouts cut back after braking. Gale Falcons fold their wings before a close pass you can interrupt in midair. In the caves, Echo Shells send a second pulse along the snow, and a Listening Bell hunts by sound. On the summit, Crown Oracles mark the slope twice.
 - **Refit gear and shape your Snow Oaths.** Find eight hidden parts to upgrade **Skis**, **Helmet**, **Goggles**, and **Suit**. At camp, choose from **9 Snow Oaths** (`雪誓徽记`) in three rows: **Control**, **Melee**, and **Exploration**. The clasp shows which of your 3–6 slots each emblem uses. Press `I` on the trail to inspect your setup.
 - **Rest and regroup.** Opening a camp restores health, refreshes Oaths, and saves to the active slot. Keeper victories save before the story resumes. The three locks raise the level cap from 3 to 5, 7, and finally 10. Excess experience carries over.
@@ -214,7 +215,7 @@ game/
 │   ├── systems/      # MountainVista, AlpineExposure, AlpineStructures, TrailHardware,
 │   │                 # TrailProp, TrailEdges, Firn, SnowContact, RescuePassage, MountainWell, ...
 │   └── ui/           # MountainChart, TerrainSurvey, TrailChartInk, MapMarkerLayout, RefitBench, ...
-├── tests/            # 39 audit scenes + visual snapshot scenes
+├── tests/            # 40 audit scenes + visual snapshot scenes
 └── tools/            # verify_campaign.py, preview_web.cjs, build_audio_assets.py,
                       # build_generated_atlases.py, pack_alpine_cast.py
 ```
@@ -224,12 +225,12 @@ game/
 From the repository root, run the clean-room QA runner (copies only Git-tracked files into a temporary directory, performs a fresh Godot asset import, and runs every audit against a disposable save profile):
 
 ```bash
-python3 game/tools/verify_campaign.py                   # Full 40-audit suite
-python3 game/tools/verify_campaign.py --suite flow      # Saves, gates, stations and both fresh-slot runs
+python3 game/tools/verify_campaign.py                   # Full 41-audit suite
+python3 game/tools/verify_campaign.py --suite flow      # Saves, gates, stations and four fresh-slot runs
 python3 game/tools/verify_campaign.py --suite animation # Movement, impacts, enemies, and audio
 ```
 
-The flow suite checks the camp loadout, journal, surveyed exits and three complete, input-only trips from a new slot to the village. The gamepad run takes the high descent. One keyboard run takes the valley and tests a loss and rematch in each keeper chamber. The other crosses the patrol gallery, fights both early sentinels, and returns via the watchtower ridge and buried river. The animation suite checks all 19 patrol species and five elites in their own terrain. It samples visible poses in combat, checks interrupted strides and slope turns, and compares the height of each elite to the tallest local patrol.
+The flow suite checks the camp loadout, journal, surveyed exits and four complete, input-only trips from a new slot to the village. The gamepad run takes the high descent. One keyboard run takes the valley and tests a loss and rematch in each keeper chamber. A second crosses the patrol gallery, fights both early sentinels, and returns via the watchtower ridge and buried river. A third explores the east shore and foundry vault, rides the hoist both ways, and checks that a missed landing calls it back. The animation suite checks all 19 patrol species and five elites in their own terrain. It samples visible poses in combat, checks interrupted strides and slope turns, and compares the height of each elite to the tallest local patrol.
 
 Stage any newly added runtime assets before running `verify_campaign.py`, since the runner intentionally excludes untracked files so missing assets can never be masked by a local cache.
 

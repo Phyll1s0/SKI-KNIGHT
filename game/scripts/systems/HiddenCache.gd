@@ -82,6 +82,10 @@ func _open_cache() -> void:
 	if gold_reward > 0: GameManager.add_gold(gold_reward)
 	if _resolved_cache_id == "cirque_pilot_log":
 		StoryLogManager.record_entry(_resolved_cache_id,cache_title,cache_description,"探空台","尾签",false)
+	if _resolved_cache_id in ["highland_wind_trace", "foundry_return_chime"] \
+			and GameManager.has_story_flag("highland_wind_trace") and GameManager.has_story_flag("foundry_return_chime"):
+		StoryLogManager.record_entry("under_lake_signal", "一长两短",
+			"湖上丢了一把尺，冰下丢了一支音叉。\n把断尺抵在耳边，敲一下。\n\n隔着一座山，师父回了两声。", "折风岬 · 回声穹桥", "回音", false)
 	_apply_open_visuals()
 	var part := EquipmentManager.part_for_cache(_resolved_cache_id)
 	var reward := cache_title if part.is_empty() else "%s ×1  ·  休息点改良" % part
@@ -100,9 +104,9 @@ func _keepsake() -> Hardware.Part:
 		"cirque_blue_core":
 			return Hardware.Part.CRYSTAL
 		"back_mountain_mail": return Hardware.Part.POSTMARK
-		"back_mountain_thaw": return Hardware.Part.GAUGE
+		"back_mountain_thaw", "highland_wind_trace": return Hardware.Part.GAUGE
 		"back_mountain_sail": return Hardware.Part.SHUTTLE
-		"back_mountain_echo": return Hardware.Part.FORKS
+		"back_mountain_echo", "foundry_return_chime": return Hardware.Part.FORKS
 		"back_mountain_crown": return Hardware.Part.ASTROLABE
 	return Hardware.Part.CACHE
 

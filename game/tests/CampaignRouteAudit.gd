@@ -77,9 +77,9 @@ func _run() -> void:
 		var fixture := ridge.get_node(pair[1]) as Node2D
 		_check(sentry.position.y < fixture.position.y - 120.0, "%s leaves the approach unobstructed" % pair[1])
 	_check(not ridge.get_node("HUD/Minimap/Panel").get_global_rect().intersects(ridge._wind_vane.get_global_rect()), "wind status leaves clear space below minimap")
-	var soldier = ridge.get_node("GullyScout")
-	var base_soldier = load("res://scenes/enemies/SwitchbackScout.tscn").instantiate()
-	_check(soldier.max_hp == roundi(base_soldier.max_hp * 1.18) and soldier.attack_damage == roundi(base_soldier.attack_damage * 1.10), "actual highland scout receives separate chapter curves")
+	var soldier = ridge.get_node("GullyReel")
+	var base_soldier = load("res://scenes/enemies/ReelRunner.tscn").instantiate()
+	_check(soldier.max_hp == roundi(base_soldier.max_hp * 1.18) and soldier.attack_damage == roundi(base_soldier.attack_damage * 1.10), "actual highland reel receives separate chapter curves")
 	base_soldier.free()
 	var gate = ridge.get_node("PortalToIceCave")
 	_check(not gate._is_unlocked(), "guardian still gates cave")

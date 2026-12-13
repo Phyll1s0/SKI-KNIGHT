@@ -33,6 +33,7 @@ const STATIONS := {
 	"rescue_sail_hall":Vector2(713,307), "rescue_sail_loft":Vector2(781,215),
 	"rescue_sail_back":Vector2(647,207), "rescue_sail_back_ledge":Vector2(586,138),
 	"gauge_basin":Vector2(845,412), "gauge_station":Vector2(1096,294), "gauge_traverse":Vector2(951,64),
+	"east_lee":Vector2(1262,389), "wind_spur":Vector2(1286,222),
 	"rescue_vane_pass":Vector2(1101,95), "rescue_vane_works":Vector2(1117,198),
 	"rescue_vane_0":Vector2(954,325), "rescue_vane_1":Vector2(911,232), "rescue_vane_2":Vector2(983,158),
 
@@ -46,6 +47,7 @@ const STATIONS := {
 	"white_night_core_antechamber":Vector2(722,250), "chain_crucible":Vector2(1010,125), "giant_lock_room":Vector2(906,201),
 	"drumhouse":Vector2(564,352), "chain_intake":Vector2(742,399),
 	"die_bed":Vector2(951,388), "stamp_walk":Vector2(1082,282),
+	"bell_hollow":Vector2(1230,445), "echo_vault":Vector2(1255,337),
 
 	"rescue_crown_run":Vector2(180,490),
 	"pilgrimage_ridge":Vector2(55,418), "rescue_lune_0":Vector2(91,291),

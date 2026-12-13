@@ -13,10 +13,12 @@ const TRAILS := {
 	"GlacierMaze": [
 		["WeighhouseCat",Vector2(1812,764),284],
 		["GalleryMoth",Vector2(1735,238),164],
+		["FlumeScout",Vector2(2170,535),162],
 		["GlacierGuard",Vector2(2075,234),185],
 	],
 	"BlizzardHighlands": [
-		["ShelfScout",Vector2(2370,514),162],
+		["GullyReel",Vector2(2300,994),167],
+		["ShelfCaliper",Vector2(2476,528),168],
 		["RidgeIbex",Vector2(2480,235),148],
 		["VaneKite",Vector2(1374,532),179],
 		["SummitWorkshop/WorkshopWarden",Vector2(2120,-13960),270],
@@ -26,8 +28,6 @@ const TRAILS := {
 		["InspectionPress",Vector2(2830,1270),186],
 		["CrystalShell",Vector2(1785,973),207],
 		["WellListener",Vector2(3750,-2628),268],
-		["ChainFoundry/Reel",Vector2(3965,1520),167],
-		["ChainFoundry/Caliper",Vector2(5085,1680),168],
 		["ChainFoundry/Bell",Vector2(5785,1300),166],
 		["SummitWorkshop/WorkshopWarden",Vector2(2540,-13960),209],
 	],

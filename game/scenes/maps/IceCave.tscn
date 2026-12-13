@@ -91,7 +91,7 @@ points = PackedVector2Array(0, 0, 491, 0, 491, -300, 352, -300, 322, -293, 286, 
 
 [node name="IceCave" type="Node2D"]
 script = ExtResource("2")
-camera_limit_right = 6650
+camera_limit_right = 8490
 camera_limit_bottom = 1900
 pit_death_y = 1910.0
 encounter_chapter = 4
@@ -102,6 +102,13 @@ position = Vector2(2750, 312)
 
 [node name="FoundryPress" parent="." instance=ExtResource("press")]
 position = Vector2(5110, 1260)
+
+[node name="HollowListener" parent="." instance=ExtResource("listener")]
+position = Vector2(7140, 1562)
+
+[node name="VaultPress" parent="." instance=ExtResource("press")]
+position = Vector2(7530, 1004)
+approach_lead = 0.22
 
 [node name="HUD" parent="." instance=ExtResource("3")]
 

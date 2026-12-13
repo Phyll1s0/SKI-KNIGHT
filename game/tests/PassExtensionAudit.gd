@@ -1,0 +1,143 @@
+extends "res://tests/HomecomingAudit.gd"
+
+# Full new-slot keyboard run with two detours before their lockkeepers.
+func _run() -> void:
+	pad = false
+	await super._run()
+	if failures.is_empty(): print("PASS_EXTENSION_AUDIT_OK")
+
+func _clear(unit: CharacterBody2D, direction: Key) -> void:
+	_hold([direction])
+	for i in 360:
+		var dx := (unit.global_position.x - rider.global_position.x) * (1 if direction == KEY_D else -1)
+		if rider.is_on_floor() and dx < clampf(absf(rider.velocity.x) * 0.34 + 36, 100, 203):
+			_hold([direction, KEY_SPACE])
+			await _frames(24)
+			_hold([direction])
+			return
+		await _frames(1)
+	_fail("missed takeoff near " + unit.name)
+
+func _check_hidden(ground: String, upper: String) -> void:
+	var map := get_tree().current_scene
+	var survey = map.get_node("HUD/Minimap")._survey
+	_expect(survey.runs.has(ground) and survey.runs.has(upper), "both levels are mapped at " + ground)
+	_expect(GameManager.current_room_id == ground and not GameManager.is_room_discovered(map.scene_file_path, upper),
+		"the lower path should not reveal " + upper)
+
+func _trace_loop(home: String, lower: String, upper: String) -> void:
+	var atlas := get_tree().current_scene.get_node("HUD/Minimap").full_map as FullMap
+	await _tap(KEY_M)
+	_expect(atlas.is_open() and atlas.get_selected_room_id() == home, "return to " + home)
+	for pick in [[KEY_RIGHT,lower], [KEY_UP,upper], [KEY_LEFT,home]]:
+		await _tap(pick[0])
+		_expect(atlas.get_selected_room_id() == pick[1], "select " + pick[1] + " from the mapped fork")
+	await _tap(KEY_M)
+	_expect(not atlas.is_open() and not get_tree().paused, "close chart after " + upper)
+
+func _cross_highlands() -> void:
+	var map := get_tree().current_scene
+	var lake := map.get_node("SurveyLake")
+	var first = lake.get_node("ShoreReel")
+	var second = lake.get_node("ReedReel")
+	await _stop_at(3038)
+	var sleeping: float = first.clock
+	await _stop_at(5460)
+	_expect(first.clock == sleeping, "distant reels rest while traversing the west basin")
+	await _tap(KEY_F)
+	await _stop_at(7790)
+	_expect(first.clock > sleeping and not first.struck, "patrol wakes before the shore comes into view")
+	var hp := GameManager.player_hp
+	await _clear(first, KEY_D)
+	_expect(second.beat == second.Beat.PATROL, "only the near reel engages")
+	await _clear(second, KEY_D)
+	await _stop_at(9730)
+	_check_hidden("east_lee", "wind_spur")
+	await _tap(KEY_SPACE)
+	_hold([KEY_S])
+	await _frames(65)
+	_expect(rider.is_on_floor() and rider.position.y > 870 and GameManager.current_room_id == "east_lee",
+		"brake releases the draft without changing rooms")
+	await _tap(KEY_SPACE)
+	for i in 75:
+		if rider.position.y < 456: break
+		await _frames(1)
+	_expect(GameManager.current_room_id == "wind_spur", "short jump catches the draft")
+	await _clear(lake.get_node("DriftCaliper"), KEY_A)
+	await _stop_at(8745)
+	_hold([KEY_SPACE, KEY_A])
+	await _frames(32)
+	await _stop_at(8330)
+	_expect(GameManager.player_hp == hp, "both reels and the caliper can be cleared cleanly")
+	await _tap(KEY_F)
+	_expect(GameManager.has_story_flag("highland_wind_trace") and not StoryLogManager.is_read("under_lake_signal"),
+		"one half of the signal does not reveal the solution")
+	_expect(not map.get_node("PortalToIceCave")._is_unlocked(), "east shore cannot bypass the guardian")
+	await _stop_at(7800)
+	await _trace_loop("gauge_station", "east_lee", "wind_spur")
+	await _stop_at(7443)
+	await _tap(KEY_F)
+	_hold([KEY_S])
+	for i in 650:
+		if rider.position.y < 410 and rider.is_on_floor(): break
+		await _frames(1)
+	await _stop_at(6380)
+	_expect(GameManager.current_room_id == "gauge_traverse", "the original hoist and return ridge still work")
+	await _stop_at(4400)
+	await super._cross_highlands()
+
+func _reach_drumhouse() -> void:
+	await super._reach_drumhouse()
+	var map := get_tree().current_scene
+	var foundry := map.get_node("ChainFoundry")
+	var press = map.get_node("VaultPress")
+	var sleeping: float = press.clock
+	await _clear(foundry.get_node("IntakeBell"), KEY_D)
+	await _clear(foundry.get_node("DieShell"), KEY_D)
+	await _stop_at(6470)
+	_expect(not GameManager.is_room_discovered(map.scene_file_path, "stamp_walk"),
+		"clearing the shell on the lower floor does not reveal the loading rack")
+	await _tap(KEY_F)
+	var hp := GameManager.player_hp
+	await _stop_at(8276)
+	_check_hidden("bell_hollow", "echo_vault")
+	_expect(press.clock > sleeping and press.state == press.Beat.IDLE, "press wakes without targeting the lower path")
+	_expect(GameManager.player_hp == hp, "keep moving to slip past the listener")
+	var car := foundry.get_node("EchoHoist") as Node2D
+	await _ride(car, true)
+	await _ride(car, false)
+	await _ride(car, true)
+	await _stop_at(8400)
+	for i in 300:
+		if car.position.y > 1693.9: break
+		await _frames(1)
+	_expect(car.position.y > 1693.9 and rider.position.y > 1600 and not rider._is_dead,
+		"a missed landing calls the hoist back")
+	await _stop_at(8276)
+	await _ride(car, true)
+	hp = GameManager.player_hp
+	await _stop_at(7660)
+	await _frames(52)
+	await _stop_at(6880)
+	_expect(GameManager.current_room_id == "echo_vault" and GameManager.player_hp == hp,
+		"braking outside the hammer and crossing during recovery is safe")
+	await _tap(KEY_F)
+	_expect(GameManager.has_story_flag("foundry_return_chime") and StoryLogManager.is_read("under_lake_signal"),
+		"two keepsakes tell one story")
+	var saved = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
+	_expect(saved.story_flags.get("highland_wind_trace", false) and saved.story_flags.get("foundry_return_chime", false),
+		"both objects survive the autosave")
+	_expect(not map.get_node("PortalToPeak")._is_unlocked(), "the mine is not a way around the giant")
+	await _stop_at(6525)
+	await _trace_loop("die_bed", "bell_hollow", "echo_vault")
+	await _tap(KEY_F)
+	await _stop_at(3286)
+
+func _ride(car: Node2D, up: bool) -> void:
+	var arrival := 1260.0 if up else 1694.0
+	_hold([KEY_S])
+	for i in 345:
+		if absf(car.position.y - arrival) < 0.1: break
+		await _frames(1)
+	_expect(rider.is_on_floor() and absf(rider.position.y + 34 - car.position.y) < 4 and
+		absf(car.position.y - arrival) < 1, "cable car carries rider in both directions")

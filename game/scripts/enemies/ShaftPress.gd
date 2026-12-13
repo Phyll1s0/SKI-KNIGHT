@@ -20,6 +20,7 @@ const RISE := 0.77
 const CHARGE := 0.49
 const PLUNGE := 0.24
 const WARN := Color("#ffbe63")
+@export_range(0.0, 0.35, 0.01) var approach_lead := 0.0
 var state := Beat.IDLE
 var dock := Vector2.ZERO
 var deck := Vector2.INF
@@ -71,7 +72,10 @@ func _act(_dt: float) -> void:
 				var normal: Vector2 = ice.normal
 				bank = Vector2.UP.angle_to(normal)
 				platform_y = deck.y - (body.shape.get_rect().end.y + 0.3) / -normal.y
-			if absf(gap.x)<173 and gap.y>0 and _has_target(296) and not _blinded():
+			# A ridge press can hear approaching skis sooner. It never moves
+			# its strike or shortens the crank after the warning has begun.
+			var lead := clampf(-signf(gap.x) * rider.velocity.x * approach_lead, 0.0, 76.0)
+			if absf(gap.x)<173+lead and gap.y>0 and _has_target(296+lead) and not _blinded():
 				struck = false
 				_enter(Beat.CRANK)
 		Beat.CRANK:

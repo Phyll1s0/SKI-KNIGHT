@@ -17,9 +17,9 @@ floor_snap_length = 14.0
 script = ExtResource("script")
 motion_sheet = ExtResource("motion")
 action_sheet = ExtResource("step")
-max_hp = 78
-attack_damage = 24
-exp_reward = 36
+max_hp = 68
+attack_damage = 19
+exp_reward = 28
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 texture = ExtResource("sheet")

@@ -5,6 +5,10 @@ signal defeated
 const RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
 const FLASH := preload("res://scenes/effects/HitEffect.tscn")
+# The widest play view is under 1,000 world units. Wake well before entry,
+# and allow a committed strike or a return to roost to finish on departure.
+const ACTIVE_RADIUS := 1500.0
+const RUN_OUT := 2.75
 
 enum Tell { WING, GEODE, SEAL, SPRAY, SHARDS, COLUMN }
 const TELLS := preload("res://assets/generated/effects/alpine_tells.webp")
@@ -22,6 +26,7 @@ var hp: int
 var _is_dead := false
 var age := 0.0
 var clock := 0.0
+var _awake_left := 0.85 # Settle initial floor contacts even in distant rooms.
 var face := -1
 var struck := false
 var hit_glint := 0.0
@@ -53,6 +58,12 @@ func _ready() -> void:
 func _physics_process(dt: float) -> void:
 	if _is_dead or not is_instance_valid(rider):
 		return
+	if global_position.distance_squared_to(rider.global_position) <= ACTIVE_RADIUS * ACTIVE_RADIUS:
+		_awake_left = RUN_OUT
+	elif _awake_left <= 0.0:
+		return
+	else:
+		_awake_left -= dt
 	clock += dt
 	age += dt
 	hit_glint = maxf(0.0, hit_glint - dt)
@@ -191,6 +202,7 @@ func _effect(key: Tell, box: Rect2, tint := Color.WHITE) -> void:
 
 func take_damage(amount: int, source := Vector2.ZERO) -> void:
 	if _is_dead: return
+	_awake_left = RUN_OUT
 	var fx := FLASH.instantiate()
 	get_parent().add_child(fx)
 	fx.strike(global_position, source)

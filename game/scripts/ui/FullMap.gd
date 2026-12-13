@@ -12,6 +12,7 @@ const CHART := preload("res://scripts/ui/MountainChart.gd")
 const INK := preload("res://scripts/ui/TrailChartInk.gd")
 const SHEET := preload("res://assets/generated/backgrounds/survey_night.webp")
 const SURVEY_ZOOM := 1.8
+const EXIT_DIRECTION := {"up":Vector2.UP, "down":Vector2.DOWN, "left":Vector2.LEFT, "right":Vector2.RIGHT}
 var _pan := Vector2.ZERO
 var _pressed := Vector2.ZERO
 var _dragging := false
@@ -211,6 +212,7 @@ func navigate_rooms(direction: Vector2) -> bool:
 	var current_center: Vector2 = CHART.station(current)
 	var best_room: Dictionary = {}
 	var best_score := INF
+	var best_follows_exit := false
 	for candidate in _get_discovered_rooms():
 		if String(candidate.get("id", "")) == _selected_room_id:
 			continue
@@ -220,8 +222,19 @@ func navigate_rooms(direction: Vector2) -> bool:
 			continue
 		var perpendicular := absf(delta.cross(direction))
 		var score := delta.length() + perpendicular * 1.35
-		if current.exits.any(func(edge): return edge.target_room == candidate.id): score *= 0.32
-		if score < best_score:
+		# At a fork, prefer a real eastbound exit to a closer room on
+		# the upper deck. Keep spatial navigation for disconnected rooms.
+		var follows_exit := false
+		var adjacent := false
+		for edge in current.exits:
+			if edge.has("destination_scene") or edge.target_room != candidate.id: continue
+			adjacent = true
+			if EXIT_DIRECTION.get(edge.direction) == direction:
+				follows_exit = true
+				break
+		if adjacent: score *= 0.32
+		if (follows_exit and not best_follows_exit) or (follows_exit == best_follows_exit and score < best_score):
+			best_follows_exit = follows_exit
 			best_score = score
 			best_room = candidate
 	if best_room.is_empty():
@@ -442,7 +455,7 @@ func _draw_survey(room: Dictionary, magnification: float) -> void:
 	for edge in room.exits:
 		if not _show_edge(edge):
 			continue
-		var dir: Vector2 = {"up":Vector2.UP,"down":Vector2.DOWN,"left":Vector2.LEFT}.get(edge.direction,Vector2.RIGHT)
+		var dir: Vector2 = EXIT_DIRECTION.get(edge.direction,Vector2.RIGHT)
 		var takeoff: Vector2 = edge.position
 		var pointed := _is_pointed(edge)
 		if pointed:
@@ -508,7 +521,7 @@ func _point_exit(links: Array[Dictionary], taken: Array[Rect2]) -> void:
 	var entry := _matches()[_cursor]
 	var edge: Dictionary = entry.edge
 	var from: Vector2 = _centers[entry.room]
-	var dir: Vector2 = {"up":Vector2.UP,"down":Vector2.DOWN,"left":Vector2.LEFT}.get(edge.direction,Vector2.RIGHT)
+	var dir: Vector2 = EXIT_DIRECTION.get(edge.direction,Vector2.RIGHT)
 	var at := from
 	if not edge.has("destination_scene") and CHART.STATIONS.has(edge.target_room):
 		dir = from.direction_to(_view * CHART.STATIONS[edge.target_room])
@@ -578,7 +591,7 @@ func _draw_full_map() -> void:
 			if not _show_edge(edge) or _is_pointed(edge):
 				continue
 			if not _is_unknown_exit(edge) and not edge.has("destination_scene") and _room_ids.has(edge.target_room): continue
-			var dir: Vector2 = {"up":Vector2.UP,"down":Vector2.DOWN,"left":Vector2.LEFT}.get(edge.direction,Vector2.RIGHT)
+			var dir: Vector2 = EXIT_DIRECTION.get(edge.direction,Vector2.RIGHT)
 			if not edge.has("destination_scene") and CHART.STATIONS.has(edge.target_room):
 				dir = CHART.station(room).direction_to(CHART.STATIONS[edge.target_room])
 			var end := p + dir * (59 if absf(dir.x)>0.6 else 43)

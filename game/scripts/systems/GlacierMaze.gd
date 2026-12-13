@@ -607,7 +607,8 @@ func _setup_glacier_rooms() -> void:
 				make_room_exit("sorting_to_scales",Vector2(1665,391),"down","glacier_weighhouse","branch"),
 				make_room_exit("sorting_to_gallery",Vector2(1550,302),"up","nightwatch_gallery","branch")]},
 		{"id":"weigh_east_flume","name":"东送橇道","landmark":"降到工坊屋后的卸货坡","challenge":"秤桥合拢后，从东端向西沿金旗把空橇滑回营地",
-			"rect":Rect2(1825,500,1340,223),"camera":flume_camera,"exits":[
+			# A jump over the scout stays on the flume, below the patrol gallery.
+			"rect":Rect2(1825,360,1340,363),"camera":flume_camera,"exits":[
 				make_room_exit("east_to_scales",Vector2(1825,565),"left","glacier_weighhouse","main"),
 				make_room_exit("east_over_weighbridge",Vector2(1630,582),"left","weigh_west_flume","shortcut","","glacier_weighbridge_lowered"),
 				make_room_exit("flume_to_melt_ledge",Vector2(2412,590),"down","three_ice_tongues","branch"),

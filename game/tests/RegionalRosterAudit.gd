@@ -4,10 +4,9 @@ extends "res://tests/SkiTraversalAudit.gd"
 # its ambush. Names, colour variations and duplicate instances are not species.
 const STAGES := {
 	"TestMap": ["BellCourier", "SnowmanSoldier", "IceTurret", "ConeRoller"],
-	"GlacierMaze": ["GlacierGuard", "IceCat", "IceTurret", "SkyWatch"],
-	"BlizzardHighlands": ["RedSailCaptain", "KiteHerald", "SwitchbackScout", "RimeIbex", "SkyWatch"],
-	"IceCave": ["MillOverseer", "CinderMole", "EchoShell", "ShaftPress", "ListeningBell",
-		"ReelRunner", "IceCaliper", "BoringBell"],
+	"GlacierMaze": ["GlacierGuard", "IceCat", "IceTurret", "SkyWatch", "SwitchbackScout"],
+	"BlizzardHighlands": ["RedSailCaptain", "KiteHerald", "RimeIbex", "SkyWatch", "ReelRunner", "IceCaliper"],
+	"IceCave": ["MillOverseer", "CinderMole", "EchoShell", "ShaftPress", "ListeningBell", "BoringBell"],
 	"SnowyPeak": ["AstralPriestess", "MirrorSkater", "ArmoredIceBear", "CrownOracle", "GaleFalcon"],
 }
 const KEEPERS := ["IceLynx","FrozenGuard","AvalancheGiant","SnowKing"]
@@ -126,7 +125,7 @@ func _inspect(stage: String) -> void:
 	if act == 4:
 		_expect(map.start_dark_ambush(false,false),"ice cavern ambush installed")
 		await _frames(12)
-	var found := {}
+	var rooms_by_species := {}
 	var elite
 	var normal := {}
 	var tallest := 0.0
@@ -138,9 +137,11 @@ func _inspect(stage: String) -> void:
 		_expect(not species.is_empty() and species in STAGES[stage],stage+" unexpected "+species+" / "+enemy.name)
 		if not chapters.has(species): chapters[species] = []
 		if act not in chapters[species]: chapters[species].append(act)
-		found[species] = true
 		var position: Vector2 = enemy.global_position
 		var room := RULES.get_spawn_room_id(enemy)
+		if not rooms_by_species.has(species): rooms_by_species[species] = {}
+		rooms_by_species[species][room] = true
+		_expect(not room.is_empty(), stage+" unassigned patrol "+enemy.name)
 		var height := _height(enemy)
 		print("ROSTER ",act," ",species," ",enemy.name," ",position," ",room,
 			" hp=",enemy.max_hp," hit=",_damage(enemy)," height=",snappedf(height,0.1))
@@ -152,8 +153,11 @@ func _inspect(stage: String) -> void:
 			if not normal.has(species):
 				normal[species] = Vector2(enemy.max_hp,_damage(enemy))
 	for species: String in STAGES[stage]:
-		_expect(found.has(species),stage+" missing live "+species)
-	_expect(normal.size() >= 3 and elite!=null,stage+" needs three species and an elite")
+		_expect(rooms_by_species.has(species),stage+" missing live "+species)
+	_expect(normal.size() == [3,4,5,5,4][act-1] and elite!=null,stage+" wrong number of ordinary enemies or missing elite")
+	for species: String in normal:
+		if act in [2,3,4]:
+			_expect(rooms_by_species[species].size() >= 2,stage+" needs "+species+" in separate rooms")
 	if elite and not normal.is_empty():
 		var average := Vector2.ZERO
 		for stats: Vector2 in normal.values(): average += stats

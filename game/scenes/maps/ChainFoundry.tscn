@@ -1,9 +1,9 @@
 [gd_scene format=3]
 [ext_resource type="Script" path="res://scripts/systems/ChainFoundry.gd" id="place"]
 [ext_resource type="Script" path="res://scripts/systems/SnowCrossing.gd" id="rail"]
+[ext_resource type="Script" path="res://scripts/systems/RidgeContour.gd" id="vault"]
 [ext_resource type="PackedScene" path="res://scenes/systems/CableCar.tscn" id="car"]
-[ext_resource type="PackedScene" path="res://scenes/enemies/ReelRunner.tscn" id="runner"]
-[ext_resource type="PackedScene" path="res://scenes/enemies/IceCaliper.tscn" id="caliper"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/EchoShell.tscn" id="resonator"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/BoringBell.tscn" id="bell"]
 [ext_resource type="PackedScene" path="res://scenes/systems/HiddenCache.tscn" id="cache"]
 [ext_resource type="PackedScene" path="res://scenes/systems/SupplyPoint.tscn" id="kit"]
@@ -24,11 +24,12 @@ wait_time = 1.3
 pass_from_below = true
 [node name="PressWalk" type="StaticBody2D" parent="."]
 position = Vector2(5705,1351)
+z_index = -2
 script = ExtResource("rail")
-profile = PackedVector2Array(0,0,225,-4,395,22,500,76,738,196,837,231)
-[node name="Reel" parent="." instance=ExtResource("runner")]
+profile = PackedVector2Array(0,0,225,-4,395,22,500,84,620,167,720,236,775,259)
+[node name="IntakeBell" parent="." instance=ExtResource("bell")]
 position = Vector2(4095,1554)
-[node name="Caliper" parent="." instance=ExtResource("caliper")]
+[node name="DieShell" parent="." instance=ExtResource("resonator")]
 position = Vector2(5190,1689)
 [node name="Bell" parent="." instance=ExtResource("bell")]
 position = Vector2(5875,1325)
@@ -41,5 +42,32 @@ prompt_action_text = "拓下掌印"
 gold_reward = 48
 contributes_to_trail = false
 [node name="ToolChest" parent="." instance=ExtResource("kit")]
-position = Vector2(6450,1584)
+position = Vector2(6525,1585)
 display_name = "回车房药箱"
+
+[node name="EchoVault" type="StaticBody2D" parent="."]
+position = Vector2(6610, 1346)
+script = ExtResource("vault")
+stone = 2
+thickness = 60.0
+profile = PackedVector2Array(0, 0, 98, -32, 214, -52, 336, -55, 440, -68, 650, -121, 784, -144, 920, -152, 1060, -145, 1240, -108, 1320, -96, 1384, -96)
+
+[node name="EchoHoist" parent="." instance=ExtResource("car")]
+position = Vector2(8276, 1694)
+scale = Vector2(0.82, 1)
+travel_offset = Vector2(-216, -434)
+speed = 176.0
+wait_time = 1.65
+pass_from_below = true
+await_rider = true
+two_way_call = true
+upper_station_offset = -96.0
+
+[node name="ReturnChime" parent="." instance=ExtResource("cache")]
+position = Vector2(6880, 1275)
+cache_id = "foundry_return_chime"
+cache_title = "报平安的音叉"
+cache_description = "一长两短。矿工把音叉抵在冰壁上，告诉湖上的人：这一班都回来了。"
+prompt_action_text = "拾起音叉"
+gold_reward = 42
+contributes_to_trail = false

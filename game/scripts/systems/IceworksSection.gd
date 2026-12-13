@@ -28,8 +28,17 @@ static func floor_face(c: Node2D, bed: PackedVector2Array) -> void:
 	for i in range(1,bed.size()):
 		var a := bed[i-1]
 		var b := bed[i]
-		var quad := PackedVector2Array([a,b,Vector2(b.x,1940),Vector2(a.x,1940)])
-		var uv := PackedVector2Array()
-		for pt in quad: uv.append(pt/Vector2(790,610))
-		c.draw_colored_polygon(quad,Color("#819eaf"),uv,FLOOR)
+		# Mirror only the painted interior. Hardware repeat also repeats
+		# the white border along the right and top edges of this plate.
+		var left := a
+		while left.x < b.x:
+			var fold := (floorf(left.x / 790.0) + 1.0) * 790.0
+			var right := b if b.x <= fold else Vector2(fold,remap(fold,a.x,b.x,a.y,b.y))
+			var quad := PackedVector2Array([left,right,Vector2(right.x,1940),Vector2(left.x,1940)])
+			var uv := PackedVector2Array()
+			for pt in quad:
+				var u := absf(fposmod(pt.x/790.0,2.0)-1.0)
+				uv.append(Vector2(0.02 + u*0.94,remap(pt.y,1200,1940,0.06,0.98)))
+			c.draw_colored_polygon(quad,Color("#819eaf"),uv,FLOOR)
+			left = right
 	FIRN.crest(c,bed,148,Color("#accfe4"))

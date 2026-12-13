@@ -325,7 +325,7 @@ func _update_cave_darkness_overlay() -> void:
 	var profile := _get_darkness_profile()
 	var half_size: Vector2 = profile["half_size"]
 	if in_court: half_size = viewport_size * Vector2(0.46,0.40)
-	if GameManager.current_room_id in ["chain_memory_room","stamp_walk"]:
+	if GameManager.current_room_id in ["chain_memory_room","stamp_walk","echo_vault"]:
 		# Show the side fins before the lamp commits to its vertical strike.
 		half_size = half_size.max(Vector2(245,228)*_player.get_node("Camera2D").zoom)
 	if GameManager.current_room_id not in ["giant_lock_room", "chain_crucible"]:
@@ -349,6 +349,7 @@ func _get_darkness_profile() -> Dictionary:
 		"rescue_prism_0", "rescue_prism_1", "rescue_prism_2":
 			return {"half_size":Vector2(300,209),"feather":172.0,"alpha":0.88}
 		"spillway_turn", "drumhouse": return {"half_size":Vector2(315,185),"feather":180.0,"alpha":0.88}
+		"bell_hollow", "echo_vault": return {"half_size":Vector2(294,196),"feather":178.0,"alpha":0.88}
 		"inspection_walk", "buried_river": return {"half_size":Vector2(295,193),"feather":165.0,"alpha":0.90}
 		"rescue_echo_hall": return {"half_size":Vector2(232,148),"feather":145.0,"alpha":0.91}
 		"rescue_echo_loft", "rescue_echo_back_ledge": return {"half_size":Vector2(310,184),"feather":168.0,"alpha":0.83}
@@ -482,17 +483,26 @@ func _setup_cave_rooms() -> void:
 			make_room_exit("drum_to_foundry",Vector2(3510,1500),"right","chain_intake","branch"),
 			make_room_exit("skip_to_core",Vector2(3344,1090),"up","white_night_core_antechamber","shortcut","","ice_cave_drum_coupled")]},
 	])
-	var rail_camera := Rect2(4100,900,2550,1010)
+	var rail_camera := Rect2(4100,900,4390,1010)
 	definitions.append_array([
-		{"id":"chain_intake","name":"卸链巷","landmark":"开在卷扬房下方的半扇拱门","challenge":"沿旧链槽避开缆轮车",
+		{"id":"chain_intake","name":"卸链巷","landmark":"开在卷扬房下方的半扇拱门","challenge":"沿旧链槽越过凿冰钟的落点",
 			"rect":Rect2(3525,1370,1135,540),"camera":Rect2(3100,1010,2090,900),"exits":[
 			make_room_exit("intake_drum",Vector2(3525,1500),"left","drumhouse","main"),make_room_exit("intake_bed",Vector2(4660,1650),"right","die_bed","main")]},
-		{"id":"die_bed","name":"冷模沟","landmark":"低处的量冰钳与上方的吊斗","challenge":"走下沟，或从西边跳上装料栈",
+		{"id":"die_bed","name":"冷模沟","landmark":"下沟的鸣晶甲与上方的吊斗","challenge":"走下沟，或从西边跳上装料栈",
 			"rect":Rect2(4660,1120,1990,790),"camera":rail_camera,"exits":[make_room_exit("bed_intake",Vector2(4660,1650),"left","chain_intake","main"),
-			make_room_exit("bed_rail",Vector2(4690,1558),"up","stamp_walk","branch")]},
+			make_room_exit("bed_rail",Vector2(4760,1549),"up","stamp_walk","branch"),
+			make_room_exit("bed_hollow",Vector2(6650,1619),"right","bell_hollow","branch")]},
 		{"id":"stamp_walk","name":"冲印长栈","landmark":"渡过冷模沟的吊斗与掌印模","challenge":"乘斗到对岸，在钟罩落地后取印",
-			"challenge_flag":"foundry_third_impression","rect":Rect2(4690,1090,1810,481),"camera":rail_camera,"exits":[
-			make_room_exit("walk_bed",Vector2(6495,1560),"down","die_bed","branch")]},
+			"challenge_flag":"foundry_third_impression","rect":Rect2(4690,1020,1635,490),"camera":rail_camera,"exits":[
+			make_room_exit("walk_bed",Vector2(6325,1518),"down","die_bed","branch")]},
+		{"id":"bell_hollow","name":"听冰槽","landmark":"悬铃和垂到槽底的旧矿斗","challenge":"放轻板声，在东端乘斗",
+			"rect":Rect2(6650,1408,1840,502),"camera":rail_camera,"exits":[
+			make_room_exit("hollow_bed",Vector2(6650,1619),"left","die_bed","branch"),
+			make_room_exit("hollow_vault",Vector2(8276,1684),"up","echo_vault","branch")]},
+		{"id":"echo_vault","name":"回声穹桥","landmark":"冰晶拱顶与铸锤","challenge":"沿穹桥找回矿班的音叉",
+			"challenge_flag":"foundry_return_chime","rect":Rect2(6650,700,1840,708),"camera":rail_camera,"exits":[
+			make_room_exit("vault_hollow",Vector2(8060,1250),"down","bell_hollow","branch"),
+			make_room_exit("vault_bed",Vector2(6650,1330),"left","die_bed","branch")]},
 	])
 	preload("res://scripts/systems/KeeperChamber.gd").install(self,definitions,"IceCave")
 	setup_map_rooms(definitions)

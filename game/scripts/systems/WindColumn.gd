@@ -7,7 +7,7 @@ extends Area2D
 @export var jump_entry := false
 @export var column_size := Vector2(120, 280)
 
-var _bodies: Array[CharacterBody2D] = []
+var _bodies := {} # Rider -> has already caught this updraft.
 
 func _ready() -> void:
 	add_to_group("wind_column")
@@ -23,6 +23,8 @@ func _ready() -> void:
 	body_exited.connect(_on_body_exited)
 
 func mark_launch(foot: Vector2) -> void:
+	# A hand-placed pennant takes precedence over the terrain pass.
+	if has_node("WindSilk"): return
 	const Art := preload("res://scripts/systems/AlpineStructures.gd")
 	# The staff is off-centre on the plate. Bury its shoe in the snow.
 	var silk := Art.place(self, "WindSilk", Art.PENNANT, to_local(foot) + Vector2(17,9),
@@ -39,17 +41,23 @@ func survey_draft() -> PackedVector2Array:
 	return PackedVector2Array([global_position + Vector2.DOWN*half, global_position + Vector2.UP*(half+drift)])
 
 func _physics_process(delta: float) -> void:
-	for body in _bodies.duplicate():
+	for body in _bodies.keys():
 		if not is_instance_valid(body):
 			_bodies.erase(body)
 			continue
 		if jump_entry:
 			if Input.is_action_pressed("brake"):
+				_bodies[body] = false
 				body.velocity.y = maxf(body.velocity.y, -120.0)
 				continue
-			# Let the lower run and returning riders pass under the lift.
-			if body.is_on_floor() or body.velocity.y > -280.0:
+			# Releasing jump briefly cuts ascent speed. Only apply the launch
+			# threshold on entry, never to a skier already rising in the draft.
+			if body.is_on_floor() or body.velocity.y >= 0.0:
+				_bodies[body] = false
 				continue
+			if not _bodies[body] and body.velocity.y > -280.0:
+				continue
+			_bodies[body] = true
 			if is_zero_approx(Input.get_axis("move_left","move_right")):
 				body.velocity.x = move_toward(body.velocity.x, 0.0, 950.0 * delta)
 		body.velocity.y = minf(body.velocity.y, lift_speed)
@@ -62,7 +70,7 @@ func _physics_process(delta: float) -> void:
 
 func _on_body_entered(body: Node) -> void:
 	if body is CharacterBody2D and body.is_in_group("player") and not _bodies.has(body):
-		_bodies.append(body)
+		_bodies[body] = false
 
 func _on_body_exited(body: Node) -> void:
 	if body is CharacterBody2D:

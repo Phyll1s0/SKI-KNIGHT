@@ -6,6 +6,12 @@ const INK := Color("#344952")
 const SNOW := Color("#dcebe7")
 
 func _ready() -> void:
+	const Span := preload("res://scripts/systems/TrailUnderpass.gd")
+	var bed: PackedVector2Array = $"../FloorLake/Col".polygon.slice(0,-2)
+	for lip in [$"../WindLip", $"../KiteRock"]:
+		Span.span(self, Span.GRANITE, lip.transform * lip.profile, bed, -2, lip == $"../KiteRock")
+	$"../EastDraft".mark_launch(Vector2(9792,929))
+	Art.place(self, "WindBreak", Art.CRAG, Vector2(10028,934), Vector2(252,615), Color("#9eb3ce"))
 	var ice := Node2D.new()
 	ice.name = "ShoreIceLens"
 	ice.z_index = 7
@@ -14,7 +20,7 @@ func _ready() -> void:
 
 func _draw() -> void:
 	# The same survey scale recurs on the shore, on the trestle and at the hoist.
-	for rod in [[4140,853,86],[5060,948,84],[5630,985,134],[6460,935,95],[7120,879,78],[4890,559,72]]:
+	for rod in [[4140,853,86],[5060,948,84],[5630,985,134],[6460,935,95],[7120,879,78],[4890,559,72],[8260,745,70],[8660,806,94]]:
 		_gauge(Vector2(rod[0],rod[1]), rod[2])
 	for i in 4:
 		var x := 5775.0 + i * 144
