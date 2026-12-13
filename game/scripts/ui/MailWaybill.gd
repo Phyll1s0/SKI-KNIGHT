@@ -137,7 +137,8 @@ func _on_chart(event: InputEvent) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not visible:
+	# A remapped field action must not swallow a click before it reaches the page.
+	if not visible or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
 		return
 	if KeybindManager.panel_back(event):
 		_close()

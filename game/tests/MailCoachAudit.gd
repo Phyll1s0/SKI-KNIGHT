@@ -70,6 +70,18 @@ func _board(region: String, zone: String, index: int, target: Dictionary) -> boo
 		return false
 	_expect(panel._roads.size() == 3, "off-route rooms are not illustrated")
 	if index == 1:
+		if not pad:
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.position = panel._map.get_global_rect().get_center()
+			InputMap.action_add_event("interact", click)
+			for down in [true, false]:
+				var event := click.duplicate() as InputEventMouseButton
+				event.pressed = down
+				get_viewport().push_input(event, true)
+			InputMap.action_erase_event("interact", click)
+			_expect(panel.visible and get_tree().paused, "clicking the map must not depart")
+			panel._step(-panel._index)
 		await _tap(KEY_LEFT)
 		_expect(panel._index == 2, "wrap to last stop")
 		await _tap(KEY_F if pad else KEY_ESCAPE)

@@ -23,6 +23,21 @@ func _add(id: String, body := "雪停了。") -> void:
 	StoryLogManager.record_entry(id, "旧信", body, "邮路", "纸条", false)
 
 
+func _check_clicks(book: CanvasLayer) -> void:
+	for action in ["attack", "interact", "open_story_log"]:
+		book._by_id("mentor_departure_warning")
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.position = book._index._marks[1].get_global_rect().get_center()
+		InputMap.action_add_event(action, click)
+		for down in [true, false]:
+			var event := click.duplicate() as InputEventMouseButton
+			event.pressed = down
+			get_viewport().push_input(event, true)
+		InputMap.action_erase_event(action, click)
+		_check(book.visible and not book._spread.visible and book._position == 1, "mouse bound to " + action)
+
+
 func _run() -> void:
 	var pages: Array[String] = []
 	for i in Story.VOLUMES.size():
@@ -99,6 +114,7 @@ func _run() -> void:
 	pages.reverse()
 	pages.append("travelers_letter")
 	_check(logbook.get_visible_entry_ids() == pages, "chronological binding plus legacy letters")
+	_check_clicks(logbook)
 	logbook._by_id("firelight_home")
 	_check(logbook._index._chapter_only.visible, "can also read just the selected part")
 	var current := InputEventJoypadButton.new()
