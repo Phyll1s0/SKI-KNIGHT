@@ -2,10 +2,13 @@ extends RefCounted
 
 const Section := preload("res://scripts/systems/RidgeContour.gd")
 const PLATE := preload("res://assets/generated/foregrounds/alpine_underpasses.webp")
-enum { GRANITE, TIMBER, ICE, MASONRY }
+const VAULTS := preload("res://assets/generated/foregrounds/winter_vaults.webp")
+enum { GRANITE, TIMBER, ICE, MASONRY, MOON, PRISM }
 const TILES := [Rect2(7, 65, 752, 399), Rect2(781, 73, 751, 390),
-	Rect2(7, 573, 750, 401), Rect2(777, 568, 753, 407)]
-const SHADE := [Color("#849ab3"), Color("#91a3bd"), Color("#4b8dbb"), Color("#8399bb")]
+	Rect2(7, 573, 750, 401), Rect2(777, 568, 753, 407),
+	Rect2(8, 67, 1516, 394), Rect2(3, 559, 1529, 410)]
+const SHADE := [Color("#849ab3"), Color("#91a3bd"), Color("#4b8dbb"), Color("#8399bb"),
+	Color("#b8c0df"), Color("#5eaad4")]
 
 # Both banks are in the parent's coordinates. The span is scenery: it never
 # changes the ski line, raycasts, or the outline revealed on the map.
@@ -13,7 +16,8 @@ static func span(parent: Node2D, tile: int, roof: PackedVector2Array, bed: Packe
 		layer := -5, flip := false) -> void:
 	var bridge := MeshInstance2D.new()
 	bridge.name = "RecessedArch"
-	bridge.texture = PLATE
+	var vault := tile in [MOON, PRISM]
+	bridge.texture = VAULTS if vault else PLATE
 	bridge.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	bridge.z_index = layer
 	var relief := ShaderMaterial.new()
@@ -34,12 +38,12 @@ static func span(parent: Node2D, tile: int, roof: PackedVector2Array, bed: Packe
 	for i in range(count + 1):
 		var t := float(i) / count
 		var x := start + width * t
-		var top := Section.height_at(roof, x) + 6
+		var top := Section.height_at(roof, x) + (1.0 if vault else 6.0)
 		var anchor := lerpf(landing_left, landing_right, t)
 		var foot := maxf(top + 8, Section.height_at(bed, anchor) + 10)
 		for v: float in [0.0, 0.28, 0.84, 1.0]:
 			vertices.append(Vector2(x, top).lerp(Vector2(anchor, foot), v))
-			coords.append((region.position + region.size * Vector2(1.0 - t if flip else t, v)) / PLATE.get_size())
+			coords.append((region.position + region.size * Vector2(1.0 - t if flip else t, v)) / bridge.texture.get_size())
 			var tint: Color = SHADE[tile]
 			colors.append(tint.darkened(0.25 * (1.0 - v)))
 		if i > 0:

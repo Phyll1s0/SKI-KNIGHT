@@ -5,7 +5,9 @@ const SOLES := [Vector2(248,468),Vector2(256,469),Vector2(254,469),
 	Vector2(256,473),Vector2(236,473),Vector2(237,476),
 	Vector2(236,482),Vector2(240,482),Vector2(236,483),
 	Vector2(273,469),Vector2(254,468),Vector2(247,469),
-	Vector2(269,469),Vector2(251,468),Vector2(242,470)]
+	Vector2(269,469),Vector2(251,468),Vector2(242,470),
+	Vector2(261,462),Vector2(271,463),Vector2(271,462),
+	Vector2(273,464),Vector2(275,464),Vector2(266,464)]
 const COPPER := Color("#ffae63")
 var back := PackedVector2Array()
 
@@ -25,10 +27,24 @@ func _strike(_dt: float) -> void:
 		chain = 1
 		SoundManager.play_enemy_action(self,SoundManager.Action.HEAVY)
 
+func _weight() -> float:
+	if state == Beat.COMMIT:
+		var release := age - 0.50 if enraged and age >= 0.50 else age
+		return 0.12 * (1.0-smoothstep(0.06,0.32,release)) + 0.025 * sin(age * 12)
+	return super._weight()
+
 func _pose(dt: float) -> void:
-	var frame := motion.frame_at([12,2,13,14,3,15,15,3,16],age,warning)
-	if state == Beat.COMMIT: frame = 4 if age < 0.54 else 5
-	_stand(frame,SOLES,0.386,dt,-0.095 if frame == 3 else 0.05)
+	var frame := _swing([12,2,13,14,3,15,15,3,16],[21,5,21,17,20,22,23,0])
+	var tilt := -0.095 if frame in [3,15] else 0.05
+	if state == Beat.COMMIT:
+		# Compress a second time only when there really is an aftershock.
+		if enraged and age < 0.50:
+			frame = motion.frame_at([4,18,19,20,13,14,16],age,0.50)
+		else:
+			var t := age - 0.50 if enraged else age
+			frame = motion.frame_at([4,18,19,20,17,5,21],t,active-0.50 if enraged else active)
+		tilt = 0.04 + 0.06 * cos(age*TAU/0.50) * (1.0-smoothstep(0.50,active,age))
+	_stand(frame,SOLES,0.386,dt,tilt)
 
 func _draw() -> void:
 	if _is_dead: return

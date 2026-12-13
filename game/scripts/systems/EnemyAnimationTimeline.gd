@@ -7,6 +7,46 @@ var _action := 0.0
 var _contact := Vector2.ZERO
 var stride := 0.0
 
+# The older combat atlases use a different pixel density and layout from
+# the eight-cell pose sheets. Keep the contact point when a hit interrupts either.
+var _key_page: Texture2D
+var _key_grid: Vector2i
+var _key_pose: int
+var _step_ratio: float
+var _step_row: float
+
+func step_pose(sprite: Sprite2D, sheet: Texture2D, soles: Array, ratio: float, key: int) -> void:
+	planted_pose(sprite, sheet, soles, ratio, key, roundi(stride * 8.0) % 8)
+
+func planted_pose(sprite: Sprite2D, sheet: Texture2D, soles: Array, ratio: float, key: int, cell: int) -> void:
+	if _key_page == null:
+		_key_page = sprite.texture
+		_key_grid = Vector2i(sprite.hframes, sprite.vframes)
+		_step_ratio = ratio
+		sprite.frame = 0
+		sprite.texture = sheet
+		sprite.hframes = 4
+		sprite.vframes = 2
+		sprite.scale *= ratio
+	_key_pose = key
+	sprite.frame = cell
+	var foot: Vector2 = soles[sprite.frame]
+	sprite.offset.x = (foot.x - sprite.get_rect().size.x * 0.5) * (1 if sprite.flip_h else -1)
+	_step_row = foot.y
+
+func end_step(sprite: Sprite2D, key_row: float) -> void:
+	if _key_page == null: return
+	var contact := sprite.transform * (Vector2.DOWN * (sprite.get_rect().position.y + _step_row))
+	sprite.frame = 0
+	sprite.texture = _key_page
+	sprite.hframes = _key_grid.x
+	sprite.vframes = _key_grid.y
+	sprite.scale /= _step_ratio
+	sprite.offset.x = 0.0
+	sprite.frame = _key_pose
+	sprite.position = contact - sprite.transform.basis_xform(Vector2.DOWN * (sprite.get_rect().position.y + key_row))
+	_key_page = null
+
 # Integrate travel along the snow, not time in a particular AI state. A
 # change of pace preserves the planted foot; a wall cannot drive a walk loop.
 func walk(body: CharacterBody2D, walking: bool, cycle_length: float, dt: float) -> void:
@@ -37,6 +77,9 @@ func sample_ground(body: PhysicsBody2D, col: CollisionShape2D) -> void:
 
 func plant_on_snow(sprite: Sprite2D, col: CollisionShape2D, row: float, base: Vector2,
 		lean: float, load: float, dt: float, stance: float) -> void:
+	if _key_page != null:
+		row = _step_row
+		base *= _step_ratio
 	_pitch = lerp_angle(_pitch, _contact.y, 1.0 - exp(-28.0 * dt))
 	# Let the ankles take more of the grade than the torso.
 	var blend := 1.0 - exp(-18.0 * dt)

@@ -6,7 +6,9 @@ enum Beat { FLOAT, REEF, OPEN, GUST, SLACK, LIFT }
 const PIVOTS := [Vector2(205,292), Vector2(174,292), Vector2(174,292),
 	Vector2(169,290), Vector2(127,288), Vector2(171,289),
 	Vector2(203,288),Vector2(171,287),Vector2(174,287),
-	Vector2(200,260),Vector2(141,264),Vector2(173,257)]
+	Vector2(200,260),Vector2(141,264),Vector2(173,257),
+	Vector2(205,289),Vector2(176,289),Vector2(167,289),
+	Vector2(182,283),Vector2(160,283),Vector2(165,283)]
 const WIDTH := 70.0
 const VEIL := Color("#ffd393")
 const TAIL := Color("#81fada")
@@ -79,21 +81,22 @@ func register_player_melee_hit(_flow: float) -> void:
 		_enter(Beat.SLACK)
 
 func _pose(dt: float) -> void:
-	var frame := motion.frame_at([0,7,1,7,0,6],clock,0.84,true)
+	var frame := motion.frame_at([12,0,13,1,14,15,7,16,6,17,6,0],clock,1.02,true)
 	var roll := sin(clock * 4.0) * 0.06
 	match state:
 		Beat.REEF:
-			frame = motion.frame_at([0,8,2,2,8],age,0.42)
+			frame = motion.frame_at([0,12,8,2,2,8],age,0.42)
 			roll = 0.22
 		Beat.OPEN:
-			frame = motion.frame_at([8,7,9,3],age,0.22)
+			frame = motion.frame_at([12,13,9,3],age,0.22)
 		Beat.GUST:
-			frame = 10 if age < 0.08 else 4
+			frame = motion.frame_at([15,3,10,4,4,16],age,0.36)
 			roll = 0.6 if trimmed else -0.55
 		Beat.SLACK:
-			frame = 11 if age<0.18 else 5
-			roll = -0.26
-		Beat.LIFT: frame = motion.frame_at([11,8,2,7,1,0],age,0.65)
+			var rest := 1.35 if caught or trimmed else 0.83
+			frame = motion.frame_at([16,17,11,5,11,5,5,11,17,11,5],age,rest)
+			roll = -0.26 + 0.18 * sin(age * 11) * exp(-age * 1.5)
+		Beat.LIFT: frame = motion.frame_at([5,11,17,6,16,7,15,14,13,0],age,0.65)
 	var tint := TAIL if trimmed and state in [Beat.OPEN, Beat.GUST] else Color.WHITE
 	_hover_pose(frame, PIVOTS[frame], 0.192, face * roll, dt, tint)
 

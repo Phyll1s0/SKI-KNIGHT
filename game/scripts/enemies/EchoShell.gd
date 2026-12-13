@@ -4,7 +4,9 @@ enum Beat { LISTEN, RAISE, FIRST, RING, SECOND, RECOVER }
 const SOLES := [Vector2(257,427),Vector2(264,427),Vector2(285,429),
 	Vector2(253,438),Vector2(269,437),Vector2(263,436),
 	Vector2(271,434),Vector2(266,439),Vector2(260,434),
-	Vector2(265,441),Vector2(253,445),Vector2(256,438)]
+	Vector2(265,441),Vector2(253,445),Vector2(256,438),
+	Vector2(277,432),Vector2(267,432),Vector2(274,432),
+	Vector2(267,433),Vector2(260,435),Vector2(269,435)]
 const REACH := 211.0
 const RAISE_TIME := 0.57
 const ANSWER := 0.46
@@ -89,22 +91,22 @@ func take_posture_damage(_amount: int, _from := Vector2.ZERO) -> void:
 		_enter(Beat.RECOVER)
 
 func _pose(dt: float) -> void:
-	var frame := 0
+	var frame := motion.frame_at([0,0,0,12,12,0],clock,1.72,true)
 	var load := sin(clock * 3.5) * 0.018
 	var lean := 0.0
 	match state:
 		Beat.RAISE:
-			frame = motion.frame_at([1,6,7,2,2,2],age,RAISE_TIME)
+			frame = motion.frame_at([12,1,6,13,7,2,14,14,14],age,RAISE_TIME)
 			lean = -0.10 * smoothstep(0.15, RAISE_TIME, age)
 		Beat.FIRST, Beat.SECOND:
-			frame = motion.frame_at([10,3,3,9,9,1],age,PULSE)
+			frame = motion.frame_at([15,10,3,3,9,9,12,1],age,PULSE)
 			load = 0.13 * (1.0 - smoothstep(0, 0.22, age))
 			lean = 0.06
 		Beat.RING:
-			frame = motion.frame_at([1,6,7,4,4],age,ANSWER)
+			frame = motion.frame_at([1,6,13,16,7,4,4],age,ANSWER)
 			lean = -0.09
 		Beat.RECOVER:
-			frame = motion.frame_at([8,5,5,11,11,0],age,1.15)
+			frame = motion.frame_at([12,8,17,17,17,17,8,5,11,12,0],age,1.15)
 			load = 0.05 * (1.0 - smoothstep(0, 0.95, age))
 	_plant(frame, SOLES[frame], 0.206, dt, lean, load)
 	if state == Beat.RING:

@@ -4,6 +4,7 @@
 [ext_resource type="Texture2D" path="res://assets/generated/animation/echo_shell.webp" id="sheet"]
 
 [ext_resource type="Texture2D" path="res://assets/generated/animation/echo_shell_motion.webp" id="motion"]
+[ext_resource type="Texture2D" path="res://assets/generated/animation/echo_shell_resonance.webp" id="act"]
 
 [sub_resource type="RectangleShape2D" id="body"]
 size = Vector2(57, 54)
@@ -15,6 +16,7 @@ floor_max_angle = 0.96
 floor_snap_length = 14.0
 script = ExtResource("script")
 motion_sheet = ExtResource("motion")
+action_sheet = ExtResource("act")
 max_hp = 99
 attack_damage = 23
 exp_reward = 42

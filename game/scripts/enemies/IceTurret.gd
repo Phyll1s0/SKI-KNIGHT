@@ -3,16 +3,15 @@ extends StaticBody2D
 const _HIT_EFFECT := preload("res://scenes/effects/HitEffect.tscn")
 const _STAGE_SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
 const PAGES := [
-	preload("res://assets/generated/animation/guardian_spurs.webp"),
+	preload("res://assets/generated/animation/guardian_spurs_watch.webp"),
 	preload("res://assets/generated/animation/guardian_spurs_motion.webp"),
 	preload("res://assets/generated/animation/guardian_spurs_cast.webp")
 ]
-const FEET := [466,466,466,0,0,0,467,467,467,466,466,466,469,469,469,469,469,469]
+const FEET := [468,468,468,468,468,468,467,467,467,466,466,466,469,469,469,469,469,469]
 const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
 
 # 冰球炮台：固定位置，朝玩家方向定时发射冰球弹丸
-# Atlas row 0: resting, tracking, locked. Row 1 belongs to the scenery.
 
 @export var max_hp: int = 55
 @export var attack_damage: int = 12
@@ -28,8 +27,7 @@ const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeli
 
 const FRAME_IDLE := 0
 const FRAME_CHARGE := 2
-const FRAME_FIRE := 2
-const SOLE := 466.0
+const FRAME_FIRE := 16
 const _TERRAIN_MASK := 1
 
 const CHARGE_DURATION := 0.65
@@ -46,6 +44,7 @@ var _is_dead: bool = false
 var _player: CharacterBody2D = null
 var state: State = State.IDLE
 var _state_timer: float = 0.0
+var _watch_clock := 0.0
 var _locked_aim_direction := Vector2.RIGHT
 var _base_sprite_scale: Vector2 = Vector2.ONE
 var _aim_line: Line2D = null
@@ -60,6 +59,7 @@ var _sampled_at := Vector2.INF
 
 func _ready() -> void:
 	_apply_stage_scaling()
+	_watch_clock = fposmod(global_position.x * 0.01, 2.70)
 	add_to_group("enemy")
 	_fire_timer = randf_range(0.0, fire_interval)
 	_apply_generated_sprite_sheet()
@@ -85,7 +85,7 @@ func _apply_generated_sprite_sheet() -> void:
 	sprite.vframes = 2
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	sprite.scale = Vector2.ONE * 0.119
-	_ANIMATION_TIMELINE.align_soles(sprite, $CollisionShape2D, SOLE)
+	_ANIMATION_TIMELINE.align_soles(sprite, $CollisionShape2D, FEET[FRAME_IDLE])
 
 func _physics_process(delta: float) -> void:
 	if _is_dead:
@@ -149,6 +149,15 @@ func _update_attack_visual(delta: float = 0.0) -> void:
 	var lean := 0.0
 	var pose := FRAME_IDLE
 	match state:
+		State.IDLE:
+			# Stagger the eyelids by location, without drawing from the gameplay RNG.
+			_watch_clock = fposmod(_watch_clock + delta, 2.70)
+			if _watch_clock < 0.36:
+				pose = _ANIMATION_TIMELINE.frame_at([3,5,4,12,4,5],_watch_clock,0.36)
+			else:
+				# Only cold, unlit lenses while reloading. Amber means aim lock.
+				pose = _ANIMATION_TIMELINE.frame_at([7,0,7,1,7,0,13,6,0],_watch_clock-0.36,2.34)
+			load = 0.023 * sin(_watch_clock * TAU / 2.70)
 		State.CHARGE_TRACK:
 			var t := 1.0 - _state_timer/(CHARGE_DURATION-AIM_LOCK_DURATION)
 			pose = _ANIMATION_TIMELINE.frame_at([13,7,14,1,8],t,1)
@@ -179,7 +188,7 @@ func _start_charge() -> void:
 	_state_timer = CHARGE_DURATION - AIM_LOCK_DURATION
 	_update_aim_line(_get_aim_direction(), Color(0.48, 0.86, 1.0, 0.66))
 	if sprite:
-		sprite.frame = 1
+		_show_frame(1)
 		sprite.modulate = Color.WHITE
 		sprite.scale = _base_sprite_scale
 
@@ -192,7 +201,7 @@ func _do_fire() -> void:
 	SoundManager.play_enemy_action(self, SoundManager.Action.FROST)
 	_state_timer = FIRE_DURATION
 	if sprite:
-		sprite.frame = FRAME_FIRE
+		_show_frame(FRAME_FIRE)
 		sprite.modulate = Color.WHITE
 		sprite.scale = _base_sprite_scale
 	var ball = iceball_scene.instantiate()

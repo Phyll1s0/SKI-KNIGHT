@@ -21,6 +21,7 @@ func _run() -> void:
 		get_tree().current_scene = m
 		well = m.get_node("MountainWell")
 		p = m._player
+		if well.route.has("runout"): _check_vault(m)
 		await _route(m)
 		if region=="SnowyPeak":
 			await _ski_approach(m)
@@ -31,6 +32,30 @@ func _run() -> void:
 		push_error(issue)
 	if failures.is_empty(): print("MOUNTAIN_WELL_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _check_vault(map: Node2D) -> void:
+	const Contour := preload("res://scripts/systems/RidgeContour.gd")
+	var vault := well.get_node_or_null("UpperRunout/RecessedArch") as MeshInstance2D
+	_expect(vault != null and vault.mesh != null,chapter+" upper route has a support")
+	if vault == null or vault.mesh == null: return
+	var roof := PackedVector2Array(well.route.runout)
+	var bed: PackedVector2Array
+	if chapter == "SnowyPeak":
+		bed = map.get_node("SummitSpine/Profile").polygon.slice(0,-2)
+	else:
+		var gallery := map.get_node("MeltGalleryEast") as Node2D
+		bed = gallery.transform * gallery.profile
+	var vertices: PackedVector2Array = vault.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for i in range(0,vertices.size(),4):
+		var upper := map.to_local(vault.to_global(vertices[i]))
+		var lower := map.to_local(vault.to_global(vertices[i+3]))
+		var snow := upper.y - Contour.height_at(roof,upper.x)
+		var depth := lower.y - Contour.height_at(bed,lower.x)
+		_expect(snow >= 0 and snow < 4,chapter+" arch meets the snow lip at "+str(upper))
+		_expect(depth >= 0 and depth < 16,chapter+" pier reaches the bank at "+str(lower))
+	if chapter == "SnowyPeak":
+		var door: Vector2 = well.route.ports[-1][2]
+		_expect(absf((vertices[0].x+vertices[-1].x)*0.5-door.x)<1.0,"crescent lines up with moon gate")
 
 func _cross(door_name: String, destination: String) -> bool:
 	var door = well.get_node(door_name)

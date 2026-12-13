@@ -2,9 +2,11 @@
 [ext_resource type="PackedScene" path="res://scenes/enemies/ReelRunner.tscn" id="machine"]
 [ext_resource type="Texture2D" path="res://assets/generated/animation/boring_bell.webp" id="base"]
 [ext_resource type="Texture2D" path="res://assets/generated/animation/boring_bell_motion.webp" id="motion"]
+[ext_resource type="Texture2D" path="res://assets/generated/animation/boring_bell_travel.webp" id="act"]
 [node name="BoringBell" instance=ExtResource("machine")]
 kind = 2
 motion_sheet = ExtResource("motion")
+action_sheet = ExtResource("act")
 max_hp = 84
 attack_damage = 25
 

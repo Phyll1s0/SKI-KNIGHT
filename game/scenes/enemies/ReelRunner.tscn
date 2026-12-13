@@ -2,6 +2,7 @@
 [ext_resource type="Script" path="res://scripts/enemies/MineMachine.gd" id="rig"]
 [ext_resource type="Texture2D" path="res://assets/generated/animation/reel_runner.webp" id="base"]
 [ext_resource type="Texture2D" path="res://assets/generated/animation/reel_runner_motion.webp" id="motion"]
+[ext_resource type="Texture2D" path="res://assets/generated/animation/reel_runner_travel.webp" id="act"]
 [sub_resource type="RectangleShape2D" id="hull"]
 size = Vector2(44,36)
 [node name="ReelRunner" type="CharacterBody2D" groups=["enemy"]]
@@ -13,6 +14,7 @@ max_hp = 68
 attack_damage = 23
 exp_reward = 18
 motion_sheet = ExtResource("motion")
+action_sheet = ExtResource("act")
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 texture = ExtResource("base")

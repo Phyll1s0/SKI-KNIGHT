@@ -99,9 +99,12 @@ func _dress_first_lock() -> void:
 	const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 	var flume := $Weighhouse/EastFlume
 	var bed: PackedVector2Array = Transform2D(0, flume.position) * flume.profile
-	for shelf in [$HighExitStepA, $HighExitStepB]:
-		var edge: PackedVector2Array = Transform2D(0, shelf.position) * shelf.profile
-		Span.span(self, Span.ICE, edge, bed, -8, shelf == $HighExitStepB)
+	# The two landings share a recessed rock arch. The break in the snow
+	# remains open: the stone between them is not a third landing.
+	var west: PackedVector2Array = $HighExitStepA.transform * $HighExitStepA.profile
+	var east: PackedVector2Array = $HighExitStepB.transform * $HighExitStepB.profile
+	var roof := PackedVector2Array([west[0], west[-2], east[1], east[-1]])
+	Span.span(self, Span.GRANITE, roof, bed, -8)
 	Span.span(hall, Span.MASONRY, PackedVector2Array([Vector2(-245,44),Vector2(245,44)]),
 		PackedVector2Array([Vector2(-245,322),Vector2(245,322)]), -2)
 	Art.place(hall,"WatchStandard",Art.STAR,Vector2(8,-158),Vector2(103,121))
@@ -350,7 +353,6 @@ func _add_glacier_mountain_world() -> void:
 		_GLACIER_FOREGROUND_TEXTURE,
 		[
 			{"position": Vector2(610, 630), "scale": 0.44, "z_index": -2},
-			{"position": Vector2(1840, 700), "scale": 0.34, "flip_h": true, "z_index": -2},
 			{"position": Vector2(3020, 570), "scale": 0.40, "z_index": -2},
 		],
 		1,

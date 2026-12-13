@@ -3,6 +3,10 @@ extends CharacterBody2D
 const _HIT_EFFECT := preload("res://scenes/effects/HitEffect.tscn")
 const _STAGE_SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
 const _ATTACK_TELEGRAPH := preload("res://scripts/systems/BossAttackTelegraph.gd")
+const STEP_SHEET := preload("res://assets/generated/animation/patrol_sentry_march.webp")
+const STEP_SIZE := 0.166
+const STEP_FEET := [Vector2(193,412),Vector2(197,409),Vector2(192,408),Vector2(191,410),
+	Vector2(193,405),Vector2(197,405),Vector2(193,405),Vector2(193,405)]
 const _GENERATED_SHEET_PATH := "res://assets/generated/animation/patrol_sentry_motion.webp"
 const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
@@ -149,12 +153,11 @@ func _physics_process(delta: float) -> void:
 	if state not in [State.PATROL,State.HURT] and not _COMBAT_RULES.has_footing_ahead(self,int(signf(velocity.x))):
 		velocity.x = 0.0
 	move_and_slide()
-	_stance.walk(self, state in [State.PATROL, State.CHASE], 32.0, delta)
-	_update_weight_transfer(delta)
-
 	# During spacing the guard keeps the shield toward the rider.
 	if absf(velocity.x) > 0.1 and state == State.PATROL:
 		_set_facing(velocity.x)
+	_stance.walk(self, state in [State.PATROL, State.CHASE], 32.0, delta)
+	_update_weight_transfer(delta)
 
 # ── Patrol ─────────────────────────────────────────────────
 func _update_weight_transfer(delta: float) -> void:
@@ -168,7 +171,12 @@ func _update_weight_transfer(delta: float) -> void:
 	var tilt := _facing_dir * _SWING.sample(t) * 0.14
 	var load := 0.0
 	if state in [State.PATROL,State.CHASE]:
-		sprite.frame = WALK[roundi(_stance.stride * WALK.size()) % WALK.size()]
+		if is_zero_approx(velocity.x):
+			_stance.end_step(sprite,140)
+			sprite.frame = 0
+		else:
+			var key: int = WALK[roundi(_stance.stride * WALK.size()) % WALK.size()]
+			_stance.step_pose(sprite, STEP_SHEET, STEP_FEET, STEP_SIZE/0.55, key)
 		var step := fmod(_stance.stride * 2.0, 1.0)
 		load = 0.055*sin(PI*step)*minf(absf(velocity.x)/75.0,1.0)
 	elif state in [State.ATTACK_WINDUP,State.ATTACK_ACTIVE,State.ATTACK_RECOVERY]:
@@ -206,6 +214,7 @@ func _do_chase(delta: float) -> void:
 		return
 	_chase_elapsed += delta
 	if _chase_elapsed >= 2.2:
+		_stance.end_step(sprite,140)
 		state = State.OBSERVE
 		_attack_action_timer = 0.35
 		_chase_elapsed = 0.0
@@ -253,6 +262,7 @@ func _gather_step(elapsed: float, duration: float) -> void:
 	_ANIMATION_TIMELINE.apply(sprite,keys,elapsed,duration)
 
 func _start_attack() -> void:
+	_stance.end_step(sprite,140)
 	_entry_frame = sprite.frame
 	_face_player()
 	state = State.ATTACK_WINDUP
@@ -303,6 +313,7 @@ func _do_attack_recovery(delta: float) -> void:
 		state = State.CHASE if is_instance_valid(_player) else State.PATROL
 
 func _start_slide_step() -> void:
+	_stance.end_step(sprite,140)
 	_entry_frame = sprite.frame
 	_face_player()
 	state = State.SLIDE_WINDUP
@@ -410,6 +421,7 @@ func _clear_blade_line() -> bool:
 func take_damage(amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
 	if _is_dead:
 		return
+	_stance.end_step(sprite,140)
 	hp -= amount
 	# 受击粒子特效
 	var fx := _HIT_EFFECT.instantiate()
@@ -435,10 +447,12 @@ func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void
 	if _is_dead or state in [State.ATTACK_RECOVERY, State.SLIDE_RECOVERY]:
 		return
 	attack_area.set_deferred("monitoring",false)
+	_stance.end_step(sprite,140)
 	_hurt_timer = 0.36
 	state = State.HURT
 
 func _die() -> void:
+	_stance.end_step(sprite,140)
 	_is_dead = true
 	state = State.DEAD
 	attack_area.set_deferred("monitoring",false)

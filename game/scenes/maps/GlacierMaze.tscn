@@ -329,9 +329,7 @@ z_index = -1
 script = ExtResource("ridge")
 profile = PackedVector2Array(0,0, 48,-6, 96,-1, 160,-4, 210,-8, 260,-17)
 stone = 2
-thickness = 34.0
-valley_floor = PackedVector2Array(0,278, 50,272, 210,276, 260,271)
-rock_frame = Rect2(2400, 170, 538, 405)
+thickness = 36.0
 
 [node name="HighExitStepB" type="StaticBody2D" parent="."]
 position = Vector2(2754, 236)
@@ -339,9 +337,7 @@ z_index = -1
 script = ExtResource("ridge")
 profile = PackedVector2Array(0,0, 46,-2, 94,-14, 134,-21, 158,-21)
 stone = 2
-thickness = 31.0
-valley_floor = PackedVector2Array(0,328, 66,322, 136,346, 158,356)
-rock_frame = Rect2(2400, 170, 538, 405)
+thickness = 34.0
 
 [node name="FirstLockGateVisual" type="Node2D" parent="."]
 position = Vector2(3100, 130)
@@ -539,11 +535,11 @@ message_text = "第一锁听雪面，第二锁听风门，第三锁听山腹深�
 
 ; Leave the brake lever clear. The upper gallery is an optional duel.
 [node name="WeighhouseCat" parent="." instance=ExtResource("cat")]
-position = Vector2(1870, 785)
+position = Vector2(1860, 779)
 max_hp = 68
 slash_damage = 17
 pounce_damage = 20
-patrol_range = 48.0
+patrol_range = 46.0
 detect_range = 168.0
 pounce_windup = 0.46
 

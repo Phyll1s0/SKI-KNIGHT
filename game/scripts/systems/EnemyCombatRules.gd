@@ -32,8 +32,32 @@ static func has_footing_ahead(body: CharacterBody2D, direction: int) -> bool:
 	var query := PhysicsRayQueryParameters2D.create(
 		foot + Vector2.UP * maxf(18, -fall + 5),
 		foot + Vector2.DOWN * maxf(12, fall + 7), 1, [body.get_rid()])
-	var hit := body.get_world_2d().direct_space_state.intersect_ray(query)
-	return not hit.is_empty() and hit.normal.y <= -cos(body.floor_max_angle) + 0.01
+	var space := body.get_world_2d().direct_space_state
+	var hit := space.intersect_ray(query)
+	var floor_limit := -cos(body.floor_max_angle) + 0.01
+	if not hit.is_empty(): return hit.normal.y <= floor_limit
+	# A broad body can still be standing on the flat while its braking
+	# distance reaches past a convex crest. Trace the bank, not a deeper
+	# single ray which could mistake a lower trail for connected ground.
+	var uphill := -signf(slope) if absf(slope) > 0.01 else -float(direction)
+	var support := col.to_global(Vector2(uphill * (half-1.0),bounds.end.y))
+	query.from = support + Vector2.UP * 3.0
+	query.to = support + Vector2.DOWN * 5.0
+	var here := space.intersect_ray(query)
+	if here.is_empty() or here.normal.y > floor_limit: return false
+	var steps := maxi(1, ceili(absf(foot.x - support.x) / 8.0))
+	var step := (foot.x - support.x) / steps
+	var reach := absf(step) * tan(body.floor_max_angle) + 1.0
+	for i in steps:
+		var at := Vector2(support.x + (i + 1) * step, here.position.y)
+		query.from = at + Vector2.UP * reach
+		query.to = at + Vector2.DOWN * reach
+		var next := space.intersect_ray(query)
+		if next.is_empty() or next.normal.y > floor_limit: return false
+		var grade := maxf(absf(here.normal.x/here.normal.y), absf(next.normal.x/next.normal.y))
+		if absf(next.position.y - at.y) > grade * absf(step) + 1.5: return false
+		here = next
+	return true
 
 static func can_chase(enemy: Node2D, player: Node2D, patrol_range: float) -> bool:
 	if not is_instance_valid(enemy) or not is_instance_valid(player):

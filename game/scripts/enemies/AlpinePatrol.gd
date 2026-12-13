@@ -25,11 +25,13 @@ var clock := 0.0
 var face := -1
 var struck := false
 var hit_glint := 0.0
+var _flinch := 0.0
 var _step_pose := 0
 var _step_face := -1
 var motion := preload("res://scripts/systems/EnemyAnimationTimeline.gd").new()
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var resting_sheet := sprite.texture
+@onready var pose_pages: Array[Texture2D] = [resting_sheet, motion_sheet, action_sheet]
 @onready var body: CollisionShape2D = $CollisionShape2D
 @onready var rider := _find_skier()
 
@@ -54,6 +56,7 @@ func _physics_process(dt: float) -> void:
 	clock += dt
 	age += dt
 	hit_glint = maxf(0.0, hit_glint - dt)
+	_flinch = move_toward(_flinch,0.0,dt * 0.66)
 	_act(dt)
 	_pose(dt)
 	if hit_glint > 0.0:
@@ -106,7 +109,7 @@ func _blink_site(direction: int, span: float, leash: float) -> Vector2:
 	var path := _snow_line(ground.position,direction,ceili(span/9.0)+4)
 	var query := PhysicsShapeQueryParameters2D.new()
 	query.shape = body.shape
-	query.collision_mask = 1
+	query.collision_mask = 1 | 4
 	query.exclude = [get_rid()]
 	var room := RULES.get_spawn_room_id(self)
 	var home: Vector2 = get_meta("combat_spawn_position")
@@ -121,6 +124,25 @@ func _blink_site(direction: int, span: float, leash: float) -> Vector2:
 		if get_world_2d().direct_space_state.intersect_shape(query,1).is_empty():
 			return at
 	return Vector2.INF
+
+# Recheck the advertised site on arrival. A rider, patrol or moving lift
+# can cross it during the tell. Never silently substitute a different site.
+func _land_blink(point: Vector2) -> bool:
+	if not point.is_finite() or absf(point.x - rider.global_position.x) < 102.0:
+		return false
+	if _floor_below(point, body.shape.get_rect().end.y + 36.0).is_empty():
+		return false
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = body.shape
+	query.transform = Transform2D(0, point)
+	query.exclude = [get_rid()]
+	query.collision_mask = 1 | 4
+	if not get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty():
+		return false
+	global_position = point
+	reset_physics_interpolation()
+	_face_rider()
+	return true
 
 func _blink_mark(point: Vector2, t: float, tint: Color) -> void:
 	if not point.is_finite(): return
@@ -149,7 +171,7 @@ func _gather(next_pose: int) -> int:
 
 # Align painted frames about the same physical foot or breast, even when mirrored.
 func _paint(frame: int, center_x: float, tint := Color.WHITE) -> void:
-	var page := resting_sheet if frame < 6 else (motion_sheet if frame < 12 else action_sheet)
+	var page := pose_pages[floori(frame / 6.0)]
 	if sprite.texture != page: sprite.texture = page
 	sprite.frame = frame % 6
 	sprite.flip_h = face > 0
@@ -161,7 +183,8 @@ func _plant(frame: int, sole: Vector2, scale_factor: float, dt: float, lean: flo
 	if dt == 0.0:
 		sprite.scale = Vector2.ONE * scale_factor
 	motion.sample_ground(self, body)
-	motion.plant_on_snow(sprite, body, sole.y, Vector2.ONE * scale_factor, lean * face, load, dt, stance)
+	motion.plant_on_snow(sprite, body, sole.y, Vector2.ONE * scale_factor,
+		lean * face + _flinch, load + 0.28 * absf(_flinch), dt, stance)
 
 func _effect(key: Tell, box: Rect2, tint := Color.WHITE) -> void:
 	draw_texture_rect_region(TELLS, box, CUTS[key], tint)
@@ -174,6 +197,8 @@ func take_damage(amount: int, source := Vector2.ZERO) -> void:
 	hp -= amount
 	if hp > 0:
 		hit_glint = 0.074
+		var away := signf(global_position.x-source.x) if source != Vector2.ZERO else -float(face)
+		_flinch = away * (0.072 if is_in_group("pass_elite") else 0.135)
 		_on_hit()
 		return
 	_is_dead = true
@@ -195,7 +220,7 @@ func _hover_pose(frame: int, pivot: Vector2, size: float, tilt: float, dt: float
 	_paint(frame, pivot.x, tint)
 	sprite.offset.y = 256.0 - pivot.y
 	sprite.scale = Vector2.ONE * size
-	sprite.rotation = lerp_angle(sprite.rotation, tilt, 1.0 - exp(-22.0 * dt))
+	sprite.rotation = lerp_angle(sprite.rotation, tilt + _flinch, 1.0 - exp(-22.0 * dt))
 
 func _act(_dt: float) -> void:
 	pass

@@ -4,6 +4,15 @@ const _HIT_EFFECT := preload("res://scenes/effects/HitEffect.tscn")
 const _PLACEHOLDER_VISUALS := preload("res://scripts/systems/BossPlaceholderVisuals.gd")
 const _STAGE_SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
 const POSES := preload("res://scripts/systems/KeeperPoses.gd")
+const STEP_SHEET := preload("res://assets/generated/animation/armored_bear_run.webp")
+const STEP_SIZE := 0.294
+const SWIPE_SHEET := preload("res://assets/generated/animation/armored_bear_swipe.webp")
+const SWIPE_SIZE := 0.292
+# Anchor the rear paw as the other shoulder rises, not the tip of the ice arc.
+const SWIPE_FEET := [Vector2(189,386),Vector2(188,384),Vector2(188,387),Vector2(187,387),
+	Vector2(186,377),Vector2(187,376),Vector2(182,377),Vector2(181,377)]
+const STEP_FEET := [Vector2(207,353),Vector2(211,354),Vector2(214,355),Vector2(218,353),
+	Vector2(217,352),Vector2(206,350),Vector2(203,350),Vector2(207,353)]
 const _GENERATED_SHEET_PATH := "res://assets/generated/animation/armored_bear_motion.webp"
 const _HIDDEN_CHALLENGE_FLAG := "armored_bear_hidden_challenge_complete"
 const _ATTACK_TELEGRAPH := preload("res://scripts/systems/BossAttackTelegraph.gd")
@@ -108,6 +117,7 @@ func _apply_generated_sprite_sheet() -> void:
 var _step_frame := 0
 
 func _change_state(new_state: State) -> void:
+	if new_state != State.CHARGING: _stance.end_step(sprite,217)
 	var walking := state in [State.PATROL, State.CHASE]
 	_step_frame = sprite.frame if walking and sprite else 0
 	if not walking or new_state not in [State.PATROL, State.CHASE]:
@@ -197,23 +207,32 @@ func _physics_process(delta: float) -> void:
 			_charge_timer = charge_cooldown
 			_change_state(State.CHARGE_STOP)
 	move_and_slide()
-	_stance.walk(self, state in [State.PATROL, State.CHASE], 40.0, delta)
+	if sprite != null and velocity.x != 0.0 and state in [State.PATROL, State.CHARGING]:
+		_set_facing(velocity.x)
+	if state == State.CHARGING:
+		_stance.walk(self, _state_timer >= 0.15, 102.0, delta)
+	else:
+		_stance.walk(self, state in [State.PATROL, State.CHASE], 40.0, delta)
 	_update_visual()
-	if sprite.hframes == 12:
+	if sprite.hframes == 12 or sprite.texture in [STEP_SHEET, SWIPE_SHEET]:
 		_stance.sample_ground(self, $CollisionShape2D)
 		var press := 0.0
-		if state == State.CHARGE_WINDUP:
+		if state == State.CHASE and absf(velocity.x) < 1.0:
+			press = 0.025 * sin(_state_timer * 5.8)
+		elif state == State.CHARGE_WINDUP:
 			press = 0.09*smoothstep(0,charge_windup,_state_timer)
 		elif state == State.CHARGING:
-			press = 0.09*(1.0-smoothstep(0,0.15,_state_timer))
+			press = 0.09*(1.0-smoothstep(0,0.15,_state_timer)) + 0.025 * sin(_stance.stride * TAU)
 		elif state == State.WALL_STAGGER:
 			press = 0.13*(1.0-smoothstep(0,0.24,_state_timer))
 		_stance.plant_on_snow(sprite, $CollisionShape2D, 217, Vector2.ONE * 0.46, 0, press, delta, 0.72)
 
-	if sprite != null and velocity.x != 0.0 and state in [State.PATROL, State.CHARGING]:
-		_set_facing(velocity.x)
-
 func _can_notice(target: Node2D) -> bool:
+	# Reacquire inside the patrol, not at the longer pursuit threshold.
+	# Otherwise a charge past the rider can cause a turn every few ticks.
+	var home: Vector2 = get_meta("combat_spawn_position", global_position)
+	if state == State.PATROL and absf(global_position.x-home.x) > patrol_range * 0.72:
+		return false
 	return global_position.distance_to(target.global_position) <= detect_range \
 		and _COMBAT_RULES.can_chase(self, target, patrol_range) and _clear_lane(target)
 
@@ -274,25 +293,47 @@ func _update_visual() -> void:
 		return
 	match state:
 		State.PATROL, State.CHASE:
-			POSES.quarter(sprite, "bear", [0,1,2,3,0], _stance.stride)
+			if state == State.CHASE and is_zero_approx(velocity.x) and is_zero_approx(fposmod(_stance.stride, 1.0)):
+				POSES.quarter(sprite, "bear", [0,1,0], fposmod(_state_timer,1.12)/1.12)
+			else:
+				POSES.quarter(sprite, "bear", [0,1,2,3,0], _stance.stride)
 		State.CHARGE_WINDUP:
 			POSES.windup(sprite, [0,3,6], _state_timer, charge_windup, _step_frame, "bear")
 		State.CHARGING:
-			POSES.quarter(sprite,"bear",[6,7],smoothstep(0,0.19,_state_timer))
-		State.CHARGE_STOP, State.SWIPE_RECOVERY:
-			var duration := charge_recovery if state == State.CHARGE_STOP else swipe_recovery
-			var start := 7 if state == State.CHARGE_STOP else 5
-			POSES.quarter(sprite,"bear",[start,10,3,0],smoothstep(0,duration,_state_timer))
+			if _state_timer < 0.15:
+				POSES.quarter(sprite,"bear",[6,7],smoothstep(0,0.15,_state_timer))
+			elif _state_timer < charge_max_duration-0.10:
+				_stance.step_pose(sprite, STEP_SHEET, STEP_FEET, STEP_SIZE/0.46, 7)
+			else:
+				_stance.end_step(sprite,217)
+				sprite.frame = 7
+		State.CHARGE_STOP:
+			POSES.quarter(sprite,"bear",[7,10,3,0],smoothstep(0,charge_recovery,_state_timer))
 		State.WALL_STAGGER:
 			POSES.quarter(sprite,"bear",[7,8,10,0],smoothstep(0,wall_stagger,_state_timer))
 		State.SWIPE_WINDUP:
-			POSES.windup(sprite, [0,3,4], _state_timer, swipe_windup, _step_frame, "bear")
+			var gather := swipe_windup * 0.32
+			if _state_timer < gather:
+				POSES.windup(sprite, [0,3], _state_timer, gather, _step_frame, "bear")
+			else:
+				var lift := inverse_lerp(gather, swipe_windup, _state_timer)
+				_swipe_pose(mini(3, floori(lift * 4.5)))
 		State.SWIPE:
-			POSES.quarter(sprite,"bear",[4,5],smoothstep(0,swipe_active,_state_timer))
+			_swipe_pose(4 + mini(2, floori(3.0 * _state_timer / swipe_active)))
+		State.SWIPE_RECOVERY:
+			var settle := swipe_recovery * 0.30
+			if _state_timer < settle:
+				_swipe_pose(6 if _state_timer < settle * 0.25 else 7)
+			else:
+				_stance.end_step(sprite,217)
+				POSES.quarter(sprite,"bear",[0,3,0],smoothstep(settle,swipe_recovery,_state_timer))
 		State.HURT:
 			sprite.frame = FRAME_HURT
 		State.DEAD:
 			sprite.frame = FRAME_DEAD
+
+func _swipe_pose(cell: int) -> void:
+	_stance.planted_pose(sprite, SWIPE_SHEET, SWIPE_FEET, SWIPE_SIZE / 0.46, 0, cell)
 
 func _reposition_during_recovery(delta: float, duration: float, distance: float, speed: float) -> void:
 	if not is_instance_valid(_player):
@@ -335,11 +376,12 @@ func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 		return
 	var dir: float = sign(global_position.x - (hit_pos.x if hit_pos != Vector2.ZERO else global_position.x - 1.0))
 	velocity.x = dir * 130.0
-	attack_area.monitoring = false
-	charge_area.monitoring = false
+	attack_area.set_deferred("monitoring", false)
+	charge_area.set_deferred("monitoring", false)
 	if _telegraph != null:
 		_telegraph.hide_warning()
 	if sprite != null:
+		_stance.end_step(sprite,217)
 		sprite.frame = FRAME_HURT
 	if state not in [State.CHARGE_STOP, State.WALL_STAGGER, State.SWIPE_RECOVERY]:
 		_change_state(State.HURT)
@@ -361,17 +403,18 @@ func register_player_melee_hit(snowflow_ratio: float, persist_progress: bool = t
 func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
 	if _is_dead or state in [State.CHARGE_STOP, State.WALL_STAGGER, State.SWIPE_RECOVERY]:
 		return
-	attack_area.monitoring = false
-	charge_area.monitoring = false
+	attack_area.set_deferred("monitoring", false)
+	charge_area.set_deferred("monitoring", false)
 	if _telegraph != null:
 		_telegraph.hide_warning()
 	_change_state(State.WALL_STAGGER)
 
 func _die() -> void:
+	_stance.end_step(sprite,217)
 	_is_dead = true
 	state = State.DEAD
-	attack_area.monitoring = false
-	charge_area.monitoring = false
+	attack_area.set_deferred("monitoring", false)
+	charge_area.set_deferred("monitoring", false)
 	if _telegraph != null:
 		_telegraph.hide_warning()
 	if sprite != null:

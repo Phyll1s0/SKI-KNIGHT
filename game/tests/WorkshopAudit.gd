@@ -97,15 +97,21 @@ func _route(map) -> void:
 		_expect(b.state==b.Beat.TELL,prefix+" automatic targeting")
 		var aim: Vector2 = b.aim
 		var blink := Vector2.INF
-		if wing.style==2 and trial==0:
+		var origin: Vector2 = b.global_position
+		if wing.style == 2:
 			blink = b.gate
 			_expect(blink.is_finite() and blink.distance_to(b.global_position)>69,prefix+"visible blink preview")
+			if trial == 1 and blink.is_finite():
+				p.travel_rescue_passage(blink + Vector2.DOWN * 39)
 		p._invincible_timer = 0
 		var before := GameManager.player_hp
 		await _frames(29)
 		_expect(b.state==b.Beat.TELL and b.aim==aim and GameManager.player_hp==before,prefix+" readable windup")
 		if blink.is_finite():
-			_expect(b.arrived and b.global_position.distance_to(blink)<4,prefix+"teleports to the same mark")
+			if trial == 0:
+				_expect(b.arrived and b.global_position.distance_to(blink)<4,prefix+"teleports to the same mark")
+			else:
+				_expect(not b.arrived and b.global_position.distance_to(origin)<4, prefix+"occupied seal blocks blink")
 		if trial == 1:
 			p.travel_rescue_passage(wing.position+Vector2(b.position.x-side*423,548))
 			p._invincible_timer = 0

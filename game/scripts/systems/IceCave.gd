@@ -184,17 +184,8 @@ func _add_cave_macro_world() -> void:
 		Color(0.44, 0.78, 1.0, 0.42)
 	)
 
-	_add_cave_ceiling(world)
-
-	_add_cave_ice_ribs(world)
-
+	# MountainVista already paints the ceiling and its hanging ice.
 	for spire in [
-		["CeilingFangA", Vector2(410, 238), 72.0, -230.0],
-		["CeilingFangB", Vector2(880, 238), 58.0, -180.0],
-		["CeilingFangC", Vector2(1480, 214), 96.0, -310.0],
-		["CeilingFangD", Vector2(2300, 226), 78.0, -240.0],
-		["CeilingFangE", Vector2(3100, 210), 92.0, -290.0],
-		["CeilingFangF", Vector2(3820, 238), 66.0, -210.0],
 		["DeepIceFangA", Vector2(820, 1090), 70.0, 210.0],
 		["DeepIceFangB", Vector2(1760, 1090), 54.0, 170.0],
 		["CoreIceFang", Vector2(3480, 790), 82.0, 250.0],
@@ -214,75 +205,6 @@ func _add_cave_macro_world() -> void:
 	_MAP_VISUAL_HELPER.add_snow_drift(world, "DeepColdFog", Vector2(2260, 1100), 1760.0, 110.0, Color(0.50, 0.76, 1.0, 0.14), -6)
 	_MAP_VISUAL_HELPER.add_wind_streaks(world, "FallingIceDust", _MAP_WIDTH, 250.0, 1180.0, 58, Vector2(22.0, 70.0), Color(0.78, 0.94, 1.0, 0.11), -5)
 
-func _add_cave_ceiling(world: Node2D) -> void:
-	if world.has_node("CaveCeilingMass"):
-		return
-	var lower_edge := PackedVector2Array([
-		Vector2(-420, 250),
-		Vector2(160, 180),
-		Vector2(460, 260),
-		Vector2(760, 160),
-		Vector2(1180, 235),
-		Vector2(1520, 130),
-		Vector2(1960, 245),
-		Vector2(2380, 150),
-		Vector2(2820, 250),
-		Vector2(3180, 145),
-		Vector2(3660, 230),
-		Vector2(4200, 170),
-		Vector2(4620, 245),
-	])
-	var ceiling_points := PackedVector2Array([
-		Vector2(-420, -220),
-		Vector2(_MAP_WIDTH + 420.0, -220),
-		Vector2(_MAP_WIDTH + 420.0, 245),
-	])
-	for index in range(lower_edge.size() - 1, -1, -1):
-		ceiling_points.append(lower_edge[index])
-	ceiling_points.append(Vector2(-420, 245))
-
-	var ceiling := Polygon2D.new()
-	ceiling.name = "CaveCeilingMass"
-	ceiling.polygon = ceiling_points
-	ceiling.color = Color(0.025, 0.052, 0.10, 0.96)
-	ceiling.z_index = -17
-	world.add_child(ceiling)
-
-	var rim := Line2D.new()
-	rim.name = "CaveCeilingRim"
-	rim.points = lower_edge
-	rim.width = 3.0
-	rim.default_color = Color(0.44, 0.70, 0.90, 0.16)
-	rim.z_index = -16
-	rim.joint_mode = Line2D.LINE_JOINT_ROUND
-	rim.begin_cap_mode = Line2D.LINE_CAP_ROUND
-	rim.end_cap_mode = Line2D.LINE_CAP_ROUND
-	world.add_child(rim)
-
-func _add_cave_ice_ribs(world: Node2D) -> void:
-	if world.has_node("CaveIceRibs"):
-		return
-	var ribs := Node2D.new()
-	ribs.name = "CaveIceRibs"
-	ribs.z_index = -12
-	world.add_child(ribs)
-	var rib_paths := [
-		PackedVector2Array([Vector2(280, 220), Vector2(690, 790), Vector2(1020, 1100)]),
-		PackedVector2Array([Vector2(1160, 150), Vector2(1380, 520), Vector2(1740, 1080)]),
-		PackedVector2Array([Vector2(2040, 230), Vector2(2340, 720), Vector2(2680, 1100)]),
-		PackedVector2Array([Vector2(3000, 170), Vector2(3260, 620), Vector2(3680, 1060)]),
-	]
-	for index in range(rib_paths.size()):
-		var rib := Line2D.new()
-		rib.name = "IceRib%d" % index
-		rib.points = rib_paths[index]
-		rib.width = 3.0
-		rib.default_color = Color(0.42, 0.68, 0.90, 0.10)
-		rib.joint_mode = Line2D.LINE_JOINT_ROUND
-		rib.begin_cap_mode = Line2D.LINE_CAP_ROUND
-		rib.end_cap_mode = Line2D.LINE_CAP_ROUND
-		ribs.add_child(rib)
-
 func _add_cave_route_landmarks() -> void:
 	if has_node("GeneratedCaveRouteLandmarks"):
 		return
@@ -293,7 +215,6 @@ func _add_cave_route_landmarks() -> void:
 
 	for arch in [
 		["EntryMouthArch", Vector2(500, 800), 190.0, 150.0],
-		["UpperGalleryArch", Vector2(1760, 500), 210.0, 170.0],
 		["DeepSeamArch", Vector2(2840, 1100), 240.0, 190.0],
 	]:
 		_MAP_VISUAL_HELPER.add_route_arch(

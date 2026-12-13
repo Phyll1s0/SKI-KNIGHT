@@ -49,16 +49,24 @@ func _edge(image: Image, origin: Vector2i, cell: Vector2i, down: bool) -> int:
 			if image.get_pixel(origin.x+x,origin.y+y).a > 0.4: return y
 	return -1
 
-func _silhouettes(sheet: Texture2D, paint: Sprite2D) -> Array[int]:
+func _silhouettes(sheet: Texture2D, grid: Vector2i) -> Array[int]:
 	var key := sheet.resource_path
 	if paintings.has(key): return paintings[key]
 	var image := sheet.get_image()
 	if image.is_compressed(): image.decompress()
-	var cell := Vector2i(image.get_width()/paint.hframes,image.get_height()/paint.vframes)
+	var cell := Vector2i(image.get_size()) / grid
 	var heights: Array[int] = []
-	for row in paint.vframes:
-		for col in paint.hframes:
+	for row in grid.y:
+		for col in grid.x:
 			var p := Vector2i(col,row) * cell
+			# A translucent wash in the outer corners flashes as a rectangle
+			# against the dark side of a ridge, even when the silhouette is OK.
+			if cell.y == 512 and cell.x in [384,512]:
+				var alpha := 0.0
+				for x in [4,cell.x-5]:
+					for y in [4,cell.y-5]:
+						alpha += image.get_pixelv(p+Vector2i(x,y)).a
+				_expect(alpha/4 < 0.04,"%s has a matte at %s" % [key,p])
 			var top := _edge(image,p,cell,true)
 			if top < 0: continue
 			heights.append(_edge(image,p,cell,false) - top + 1)
@@ -68,14 +76,14 @@ func _silhouettes(sheet: Texture2D, paint: Sprite2D) -> Array[int]:
 func _height(actor) -> float:
 	var paint := actor.get_node_or_null("Sprite2D") as Sprite2D
 	if not paint or not paint.texture: return 0.0
+	var grid: Vector2i = actor.get_meta("test_main_grid",Vector2i(paint.hframes,paint.vframes))
 	var sheets := []
-	if "resting_sheet" in actor:
-		sheets = [actor.resting_sheet,actor.motion_sheet]
-		if actor.action_sheet: sheets.append(actor.action_sheet)
+	if "pose_pages" in actor:
+		sheets = actor.pose_pages
 	elif "PAGES" in actor:
 		sheets = actor.PAGES
 	else:
-		sheets = [paint.texture]
+		sheets = [actor.get_meta("test_main_page",paint.texture)]
 	var heights: Array[int] = []
 	var seen := {}
 	for sheet in sheets:
@@ -83,12 +91,22 @@ func _height(actor) -> float:
 			_expect(false,str(actor.name)+" missing or repeated pose page")
 			continue
 		seen[sheet] = true
-		heights.append_array(_silhouettes(sheet,paint))
+		heights.append_array(_silhouettes(sheet,grid))
 	var special: bool = actor.is_in_group("pass_elite")
-	_expect(heights.size() >= (18 if special else 12),str(actor.name)+" too few poses: "+str(heights.size()))
+	_expect(heights.size() >= (24 if special else 18),str(actor.name)+" too few poses: "+str(heights.size()))
 	if heights.is_empty(): return 0.0
 	var base: float = actor.get_meta("test_standing_scale",paint.scale.y)
-	return (heights[0] if special else heights.max()) * base
+	if special: return heights[0] * base
+	var largest: float = heights.max() * base
+	if "STEP_SHEET" in actor:
+		var steps := _silhouettes(actor.STEP_SHEET,Vector2i(4,2))
+		_expect(steps.size()==8,str(actor.name)+" needs a complete step cycle")
+		if not steps.is_empty(): largest = maxf(largest,steps.max()*actor.STEP_SIZE)
+	if "SWIPE_SHEET" in actor:
+		var strikes := _silhouettes(actor.SWIPE_SHEET,Vector2i(4,2))
+		_expect(strikes.size()==8,str(actor.name)+" needs a complete swipe")
+		if not strikes.is_empty(): largest = maxf(largest,strikes.max()*actor.SWIPE_SIZE)
+	return largest
 
 func _inspect(stage: String) -> void:
 	var map = load("res://scenes/maps/"+stage+".tscn").instantiate()
@@ -99,7 +117,10 @@ func _inspect(stage: String) -> void:
 	# Before the first physics step, actors have not compressed for a stride.
 	for actor in get_tree().get_nodes_in_group("enemy"):
 		if map.is_ancestor_of(actor) and actor.has_node("Sprite2D"):
-			actor.set_meta("test_standing_scale",actor.get_node("Sprite2D").scale.y)
+			var sprite: Sprite2D = actor.get_node("Sprite2D")
+			actor.set_meta("test_main_page",sprite.texture)
+			actor.set_meta("test_main_grid",Vector2i(sprite.hframes,sprite.vframes))
+			actor.set_meta("test_standing_scale",sprite.scale.y)
 	await _frames(16)
 	var act: int = map.encounter_chapter
 	if act == 4:

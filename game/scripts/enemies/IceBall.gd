@@ -10,6 +10,7 @@ var direction: Vector2 = Vector2.RIGHT
 var _timer: float = 0.0
 
 @onready var area: Area2D = $Area2D
+@onready var sprite: Sprite2D = $Sprite2D
 
 func _ready() -> void:
 	# 检测地形 (layer 1) 和玩家 (layer 2)
@@ -23,6 +24,7 @@ func init(dir: Vector2) -> void:
 func _physics_process(delta: float) -> void:
 	position += direction * speed * delta
 	_timer += delta
+	sprite.frame = floori(_timer * 18.0) % (sprite.hframes * sprite.vframes)
 	if _timer >= lifetime:
 		queue_free()
 

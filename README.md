@@ -10,7 +10,7 @@ A 2D skiing action-exploration adventure, built in Godot 4.
   <img src="https://img.shields.io/badge/Godot-4.6%2B-478CBF?logo=godotengine&logoColor=white" alt="Godot 4.6 or newer">
   <img src="https://img.shields.io/badge/Language-GDScript-5B9B56" alt="Written in GDScript">
   <img src="https://img.shields.io/badge/Campaign-5%20Acts%20%2B%20Epilogue-3A7CA5" alt="Five playable acts and village epilogue">
-  <img src="https://img.shields.io/badge/QA-39%20Headless%20Audits-D7A23B" alt="39 automated Godot campaign audits">
+  <img src="https://img.shields.io/badge/QA-40%20Headless%20Audits-D7A23B" alt="40 automated Godot campaign audits">
 </p>
 
 <p>
@@ -214,7 +214,7 @@ game/
 │   ├── systems/      # MountainVista, AlpineExposure, AlpineStructures, TrailHardware,
 │   │                 # TrailProp, TrailEdges, Firn, SnowContact, RescuePassage, MountainWell, ...
 │   └── ui/           # MountainChart, TerrainSurvey, TrailChartInk, MapMarkerLayout, RefitBench, ...
-├── tests/            # 38 audit scenes + visual snapshot scenes
+├── tests/            # 39 audit scenes + visual snapshot scenes
 └── tools/            # verify_campaign.py, preview_web.cjs, build_audio_assets.py,
                       # build_generated_atlases.py, pack_alpine_cast.py
 ```
@@ -224,12 +224,12 @@ game/
 From the repository root, run the clean-room QA runner (copies only Git-tracked files into a temporary directory, performs a fresh Godot asset import, and runs every audit against a disposable save profile):
 
 ```bash
-python3 game/tools/verify_campaign.py                   # Full 39-audit suite
+python3 game/tools/verify_campaign.py                   # Full 40-audit suite
 python3 game/tools/verify_campaign.py --suite flow      # Saves, gates, stations and both fresh-slot runs
 python3 game/tools/verify_campaign.py --suite animation # Movement, impacts, enemies, and audio
 ```
 
-The flow suite checks the camp loadout, journal, surveyed exits and three complete, input-only trips from a new slot to the village. The gamepad run takes the high descent. One keyboard run takes the valley and tests a loss and rematch in each keeper chamber. The other crosses the patrol gallery, fights both early sentinels, and returns via the watchtower ridge and buried river. The animation suite also checks airborne counters, late patrols on both levels of the trail, and the paired tuning forks in the echo gallery.
+The flow suite checks the camp loadout, journal, surveyed exits and three complete, input-only trips from a new slot to the village. The gamepad run takes the high descent. One keyboard run takes the valley and tests a loss and rematch in each keeper chamber. The other crosses the patrol gallery, fights both early sentinels, and returns via the watchtower ridge and buried river. The animation suite checks all 19 patrol species and five elites in their own terrain. It samples visible poses in combat, checks interrupted strides and slope turns, and compares the height of each elite to the tallest local patrol.
 
 Stage any newly added runtime assets before running `verify_campaign.py`, since the runner intentionally excludes untracked files so missing assets can never be masked by a local cache.
 

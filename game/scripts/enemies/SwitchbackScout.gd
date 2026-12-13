@@ -2,11 +2,11 @@ extends "res://scripts/enemies/AlpinePatrol.gd"
 
 enum Beat { GLIDE, BRACE, DASH, BRAKE, REVERSE, RECOVER }
 const SOLES := [Vector2(228,447),Vector2(242,446),Vector2(260,446),
-	Vector2(197,428),Vector2(145,429),Vector2(222,428),
+	Vector2(216,428),Vector2(234,429),Vector2(226,428),
 	Vector2(240,453),Vector2(249,456),Vector2(261,455),
-	Vector2(262,447),Vector2(240,449),Vector2(247,447),
+	Vector2(234,447),Vector2(237,449),Vector2(231,447),
 	Vector2(229,468),Vector2(208,468),Vector2(230,468),
-	Vector2(220,442),Vector2(244,439),Vector2(217,442)]
+	Vector2(230,442),Vector2(244,439),Vector2(217,442)]
 const BRACE_TIME := 0.50
 const BRAKE_TIME := 0.47
 const LEASH := 262.0
@@ -111,7 +111,7 @@ func _pose(dt: float) -> void:
 			frame = motion.frame_at([9,15,3,13,3],age,0.34)
 			lean = 0.09
 		Beat.BRAKE:
-			frame = motion.frame_at([10,17,4,4,17,11,7],age,BRAKE_TIME)
+			frame = motion.frame_at([10,17,4,4,17,11,16],age,BRAKE_TIME)
 			lean = -0.12 * (1.0 - smoothstep(0, 0.36, age))
 		Beat.RECOVER:
 			frame = motion.frame_at([5,5,5,5,11,16,2,7,14,1,8],age,0.94)

@@ -5,8 +5,11 @@ enum Beat { WATCH, FLANK, FOLD, CUT, LOW, RETURN }
 const PIVOTS := [Vector2(190,320), Vector2(188,319), Vector2(198,270),
 	Vector2(195,295), Vector2(216,262), Vector2(186,280),
 	Vector2(202,271), Vector2(212,261), Vector2(205,284),
-	Vector2(196,244), Vector2(191,199), Vector2(167,247)]
-const FLAP := [0, 1, 6, 7, 2, 7, 6, 1]
+	Vector2(196,244), Vector2(191,199), Vector2(167,247),
+	Vector2(188,320), Vector2(181,320), Vector2(194,271),
+	Vector2(194,229), Vector2(186,231), Vector2(154,258)]
+# The breast stays over the collision centre as the wrists fold on the upstroke.
+const FLAP := [12, 0, 17, 1, 13, 6, 7, 14, 2, 15, 16, 7, 6, 13, 17]
 const FOLD_TIME := 0.43
 const CUT_TIME := 0.27
 const REST_TIME := 1.02
@@ -125,26 +128,26 @@ func take_posture_damage(_amount: int, _source := Vector2.ZERO) -> void:
 		_enter(Beat.LOW)
 
 func _pose(dt: float) -> void:
-	var frame: int = FLAP[int(clock * 16.0) % FLAP.size()]
+	var frame := motion.frame_at(FLAP, clock, 0.86, true)
 	var pitch := 0.0
 	var tint := Color.WHITE
 	match state:
 		Beat.FLANK:
 			pitch = 0.14
-			if age >= 0.27: frame = 6
+			if age >= 0.24: frame = 13 if age < 0.30 else 6
 		Beat.FOLD:
-			frame = 8 if age < 0.15 else 3
+			frame = motion.frame_at([8, 8, 17, 3, 3, 3, 3], age, FOLD_TIME)
 			pitch = -0.16 * smoothstep(0, FOLD_TIME, age)
 			tint = Color.WHITE.lerp(Color(1.28, 1.55, 1.38), smoothstep(0.20, FOLD_TIME, age))
 		Beat.CUT:
 			frame = 9 if age < 0.065 else (4 if age < 0.17 else (10 if age < 0.235 else 5))
 			pitch = 0.34 - age * 1.9
 		Beat.LOW:
-			frame = 5 if age < 0.56 else (8 if age < 0.79 else 11)
-			pitch = 0.12
+			frame = motion.frame_at([5, 5, 8, 5, 5, 8, 8, 17, 13, 17, 11], age, REST_TIME)
+			pitch = 0.12 + 0.1 * sin(age * 13) * exp(-age * 2)
 		Beat.RETURN:
 			pitch = -0.28
-			if age < 0.077: frame = 1
+			if age < 0.32: frame = motion.frame_at([11, 12, 17, 13, 6, 7], age, 0.32)
 	_hover_pose(frame,PIVOTS[frame],0.232,face*pitch,dt,tint)
 
 func _draw() -> void:

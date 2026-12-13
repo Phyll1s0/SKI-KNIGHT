@@ -67,13 +67,8 @@ func build(map: Node2D, rooms: Array[Dictionary], design: Dictionary) -> void:
 	for pts: Array in route.ledges:
 		_shelf(pts)
 	if route.has("runout"):
-		_shelf(route.runout, -position)
-		var arch := Node2D.new()
-		arch.position = -position
-		arch.z_index = -6
-		arch.texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
-		arch.draw.connect(_draw_buttress.bind(arch))
-		add_child(arch)
+		var runout := _shelf(route.runout, -position)
+		_support_runout(map,runout)
 	if route.mark == MOUTH.Mark.ICE:
 		var lift = preload("res://scenes/systems/CableCar.tscn").instantiate()
 		lift.name = "GlacierLift"
@@ -198,7 +193,7 @@ func _mass(id: String, poly: PackedVector2Array) -> void:
 	if id=="Bed":
 		_paint(body,poly,PackedVector2Array(route.bed))
 
-func _shelf(points: Array, offset := Vector2.ZERO) -> void:
+func _shelf(points: Array, offset := Vector2.ZERO) -> StaticBody2D:
 	var body := StaticBody2D.new()
 	body.position = offset
 	body.name = "UpperRunout" if offset!=Vector2.ZERO else "SnowLedge"
@@ -211,17 +206,20 @@ func _shelf(points: Array, offset := Vector2.ZERO) -> void:
 		col.one_way_collision = true
 		col.polygon = PackedVector2Array([a,b,b+Vector2.DOWN*14,a+Vector2.DOWN*14])
 		body.add_child(col)
+	var outside := offset != Vector2.ZERO
+	var lip := 4.0 if outside else 15.0
 	var shell := top.duplicate()
 	# Vary the undercut independently of the collision segments.
 	for i in range(top.size()-1,0,-1):
 		var steps := ceili((top[i].x-top[i-1].x)/18.0)
 		for k in steps:
 			var p := top[i].lerp(top[i-1],float(k)/steps)
-			var width := smoothstep(0,105,minf(p.x-top[0].x,top[-1].x-p.x))
-			var depth := 15+width*(30+12*sin(p.x*0.025)+6*sin(p.x*0.12))
+			var width := smoothstep(0,65 if outside else 105,minf(p.x-top[0].x,top[-1].x-p.x))
+			var depth := lip+width*(30+12*sin(p.x*0.025)+6*sin(p.x*0.12))
 			shell.append(p+Vector2.DOWN*depth)
-	shell.append(top[0]+Vector2.DOWN*15)
+	shell.append(top[0]+Vector2.DOWN*lip)
 	_paint(body,shell,top)
+	return body
 
 func _paint(body: Node2D, shell: PackedVector2Array, top: PackedVector2Array) -> void:
 	body.z_index = -3
@@ -238,25 +236,29 @@ func _draw_ledge(c: Node2D, shell: PackedVector2Array, top: PackedVector2Array) 
 	var tint := Color("#ffe6d7") if route.mark==MOUTH.Mark.MOON else Color("#bce5ff")
 	preload("res://scripts/systems/Firn.gd").crest(c,top,33.0,tint,true)
 
-func _draw_buttress(c: Node2D) -> void:
-	# Behind both ski lines. Keep a clear arch of daylight over the lower trail.
-	var mass := PackedVector2Array(route.runout)
-	var underside := PackedVector2Array([Vector2(2185,682),Vector2(2080,697),Vector2(2034,551),
-		Vector2(1970,487),Vector2(1890,478),Vector2(1840,506),Vector2(1780,622),
-		Vector2(1760,763),Vector2(1570,802),Vector2(1540,524),Vector2(1470,487),
-		Vector2(1400,495),Vector2(1340,528),Vector2(1260,518)])
-	if route.mark==MOUTH.Mark.ICE:
-		underside = PackedVector2Array([Vector2(2070,491),Vector2(2000,420),Vector2(1940,400),
-			Vector2(1882,438),Vector2(1860,496),Vector2(1770,496)])
-	mass.append_array(underside)
-	var uv := PackedVector2Array()
-	for p in mass: uv.append(p/Vector2(420,566))
-	c.draw_colored_polygon(mass,Color("#a5afc5"),uv,ROCK)
-	c.draw_colored_polygon(mass,Color("#39426172"))
-	if route.mark==MOUTH.Mark.MOON:
-		const ART := preload("res://scripts/systems/AlpineStructures.gd")
-		c.draw_texture_rect_region(ART.PIERS,Rect2(1575,362,157,425),ART.STONE_PIER,Color("#929daf"))
-		c.draw_texture_rect_region(ART.PIERS,Rect2(2049,452,110,245),ART.CRAG,Color("#9aa7b8"))
+# The runout is outside the cave. Its local coordinates match the outdoor
+# trails, so the piers can follow the real snowbed without adding collision.
+func _support_runout(map: Node2D, runout: StaticBody2D) -> void:
+	const Span := preload("res://scripts/systems/TrailUnderpass.gd")
+	var edge := PackedVector2Array(route.runout)
+	if route.mark == MOUTH.Mark.ICE:
+		var lower: SnowCrossing = map.get_node("MeltGalleryEast")
+		Span.span(runout, Span.PRISM, edge, lower.transform * lower.profile, -3)
+	else:
+		var spine: CollisionPolygon2D = map.get_node("SummitSpine/Profile")
+		var bed := spine.polygon.slice(0,-2)
+		const Contour := preload("res://scripts/systems/RidgeContour.gd")
+		var roof := edge.slice(0,-3)
+		var center: Vector2 = route.ports[-1][2]
+		var end := center.x * 2.0 - edge[0].x
+		roof.append(Vector2(end, Contour.height_at(edge,end)))
+		Span.span(runout, Span.MOON, roof, bed, -3)
+		# The right arch gives way to rock where the two trails merge.
+		var bank := Node2D.new()
+		bank.z_index = -4
+		runout.add_child(bank)
+		bank.draw.connect(Contour.draw_wall.bind(bank, edge.slice(-4), bed,
+			Contour.Stone.WIND, Color("#98a6c5"), Rect2(1810,359,530,347)))
 
 func _draw_turns() -> void:
 	for pair: Array in route.turns:

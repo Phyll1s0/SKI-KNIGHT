@@ -5,6 +5,10 @@ signal defeated
 const _HIT_EFFECT := preload("res://scenes/effects/HitEffect.tscn")
 const _PLACEHOLDER_VISUALS := preload("res://scripts/systems/BossPlaceholderVisuals.gd")
 const _STAGE_SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
+const STEP_SHEET := preload("res://assets/generated/animation/ice_cat_run.webp")
+const STEP_SIZE := 0.174
+const STEP_FEET := [Vector2(232,351),Vector2(232,351),Vector2(232,349),Vector2(233,346),
+	Vector2(233,347),Vector2(232,347),Vector2(231,349),Vector2(231,348)]
 const _GENERATED_SHEET_PATH := "res://assets/generated/animation/ice_cat_motion.webp"
 const POSES := preload("res://scripts/systems/KeeperPoses.gd")
 const WALK := [0, 5, 6, 7, 1]
@@ -117,6 +121,7 @@ func _apply_generated_sprite_sheet() -> void:
 	_ANIMATION_TIMELINE.align_soles(sprite, $CollisionShape2D, 140.0)
 
 func _change_state(new_state: State) -> void:
+	if new_state not in [State.PATROL, State.CHASE]: _stance.end_step(sprite,140)
 	if new_state in [State.MELEE_WINDUP,State.POUNCE_WINDUP]:
 		_plant = maxi(0, WALK.find(sprite.frame))
 	state = new_state
@@ -133,7 +138,7 @@ func _physics_process(delta: float) -> void:
 	if not is_instance_valid(_player):
 		for node in get_tree().get_nodes_in_group("player"):
 			if global_position.distance_to(node.global_position) <= detect_range \
-					and _COMBAT_RULES.can_chase(self, node, patrol_range):
+					and _can_hunt(node):
 				_player = node
 				break
 
@@ -161,6 +166,9 @@ func _physics_process(delta: float) -> void:
 				pounce_area.monitoring = false
 			if _state_timer > 0.12 and is_on_floor():
 				pounce_area.monitoring = false
+				# Plant the forepaws. Keep a short skid, not a full-speed slide
+				# through the recovery and the next turn on a steep bank.
+				velocity = Vector2(velocity.x * 0.60, 0.0)
 				_pounce_timer = pounce_cooldown
 				_recovery_duration = pounce_recovery
 				_change_state(State.RECOVER)
@@ -183,7 +191,8 @@ func _physics_process(delta: float) -> void:
 		State.RECOVER:
 			if is_instance_valid(_player):
 				var recover_delta_x := _player.global_position.x - global_position.x
-				if _state_timer > _recovery_duration*0.85:
+				if _state_timer > _recovery_duration * 0.85 and absf(velocity.x) < 32.0 \
+						and _can_hunt(_player):
 					_set_facing(recover_delta_x)
 				velocity.x = _COMBAT_RULES.get_recovery_velocity(
 					velocity.x, recover_delta_x, _state_timer, _recovery_duration,
@@ -199,9 +208,11 @@ func _physics_process(delta: float) -> void:
 				_change_state(State.CHASE)
 
 	move_and_slide()
+	if state == State.PATROL and velocity.x * _patrol_dir > 12.0:
+		_set_facing(velocity.x)
 	_stance.walk(self, state in [State.PATROL, State.CHASE], 60.0, delta)
 	_update_visual(delta)
-	if sprite.hframes == 5:
+	if sprite.hframes == 5 or sprite.texture == STEP_SHEET:
 		var load := 0.0
 		var lean := 0.0
 		if state in [State.MELEE_WINDUP,State.POUNCE_WINDUP]:
@@ -215,21 +226,18 @@ func _physics_process(delta: float) -> void:
 		_stance.sample_ground(self, $CollisionShape2D)
 		_stance.plant_on_snow(sprite, $CollisionShape2D, 140, Vector2.ONE * 0.38, lean, load, delta, 0.74)
 
-	if sprite != null and velocity.x != 0.0 and state == State.PATROL:
-		_set_facing(velocity.x)
-
 func _do_patrol(delta: float) -> void:
 	_patrol_dir = _COMBAT_RULES.patrol_direction(self, _patrol_dir, patrol_range)
 	velocity.x = move_toward(velocity.x, move_speed * _patrol_dir, 390.0 * delta)
 	if is_instance_valid(_player) and global_position.distance_to(_player.global_position) <= detect_range \
-			and _COMBAT_RULES.can_chase(self, _player, patrol_range):
+			and _can_hunt(_player):
 		_change_state(State.CHASE)
 
 func _do_chase(delta: float) -> void:
 	if not is_instance_valid(_player):
 		_change_state(State.PATROL)
 		return
-	if not _COMBAT_RULES.can_chase(self, _player, patrol_range):
+	if not _can_hunt(_player):
 		_player = null
 		var return_dir := _COMBAT_RULES.get_return_direction(self)
 		if not is_zero_approx(return_dir):
@@ -245,7 +253,7 @@ func _do_chase(delta: float) -> void:
 	var offset := (_player.global_position-global_position).rotated(-_grade())
 	var x_dist := absf(offset.x)
 	var y_dist := absf(offset.y)
-	if x_dist <= melee_range and y_dist <= 36.0 and _melee_timer <= 0.0 and _clear_lane(_player):
+	if x_dist <= melee_range and y_dist <= 36.0 and _melee_timer <= 0.0:
 		_locked_attack_dir = dir
 		_set_facing(dir)
 		if _telegraph != null:
@@ -254,7 +262,7 @@ func _do_chase(delta: float) -> void:
 		_change_state(State.MELEE_WINDUP)
 		return
 	if is_on_floor() and x_dist >= pounce_range_min and dist <= pounce_range_max \
-			and y_dist <= 72.0 and _pounce_timer <= 0.0 and _clear_lane(_player):
+			and y_dist <= 72.0 and _pounce_timer <= 0.0:
 		_locked_attack_dir = dir
 		_set_facing(dir)
 		if _telegraph != null:
@@ -278,7 +286,12 @@ func _do_chase(delta: float) -> void:
 func _update_visual(delta: float) -> void:
 	match state:
 		State.PATROL, State.CHASE:
-			POSES.quarter(sprite, "cat", [0,1,0], _stance.stride)
+			if is_zero_approx(velocity.x):
+				_stance.end_step(sprite,140)
+				sprite.frame = 0
+			else:
+				var key: int = WALK[roundi(4.0 * (1.0 - absf(2.0 * _stance.stride - 1.0)))]
+				_stance.step_pose(sprite, STEP_SHEET, STEP_FEET, STEP_SIZE/0.38, key)
 		State.POUNCE_WINDUP, State.MELEE_WINDUP:
 			var tell := pounce_windup if state==State.POUNCE_WINDUP else melee_windup
 			var paw := 1 if _plant >= 2 else 0
@@ -317,6 +330,7 @@ func _play_anim(anim_name: String, delta: float, frame_time: float = 0.14) -> vo
 		sprite.frame = int(frames[_anim_index])
 
 func _snap_anim(anim_name: String) -> void:
+	_stance.end_step(sprite,140)
 	if sprite == null or not _ANIM_SEQUENCES.has(anim_name):
 		return
 	var frames: Array = _ANIM_SEQUENCES[anim_name]
@@ -346,8 +360,8 @@ func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 		return
 	var dir: float = sign(global_position.x - (hit_pos.x if hit_pos != Vector2.ZERO else global_position.x - 1.0))
 	velocity.x = dir * 160.0
-	pounce_area.monitoring = false
-	attack_area.monitoring = false
+	pounce_area.set_deferred("monitoring", false)
+	attack_area.set_deferred("monitoring", false)
 	if _telegraph != null:
 		_telegraph.hide_warning()
 	_snap_anim("hurt")
@@ -357,15 +371,17 @@ func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
 	if _is_dead or state in [State.POUNCE_AIR, State.RECOVER]:
 		return
-	attack_area.monitoring = false
-	pounce_area.monitoring = false
+	attack_area.set_deferred("monitoring", false)
+	pounce_area.set_deferred("monitoring", false)
+	if _telegraph != null:
+		_telegraph.hide_warning()
 	_change_state(State.HURT)
 
 func _die() -> void:
 	_is_dead = true
 	state = State.DEAD
-	attack_area.monitoring = false
-	pounce_area.monitoring = false
+	attack_area.set_deferred("monitoring", false)
+	pounce_area.set_deferred("monitoring", false)
 	if _telegraph != null:
 		_telegraph.hide_warning()
 	_snap_anim("dead")
@@ -379,7 +395,7 @@ func _die() -> void:
 	tween.tween_callback(queue_free)
 
 func _on_detect_area_body_entered(body: Node) -> void:
-	if body.is_in_group("player") and _COMBAT_RULES.can_chase(self, body, patrol_range):
+	if body.is_in_group("player") and _can_hunt(body):
 		_player = body
 		if state == State.PATROL:
 			_change_state(State.CHASE)
@@ -412,6 +428,10 @@ func _is_body_in_front(body: Node, max_x: float, max_y: float) -> bool:
 
 func _grade() -> float:
 	return Vector2.UP.angle_to(get_floor_normal()) if is_on_floor() else 0.0
+
+# The catch bed and the moraine share a room, but not a pursuit lane.
+func _can_hunt(target: Node2D) -> bool:
+	return _COMBAT_RULES.can_chase(self, target, patrol_range) and _clear_lane(target)
 
 func _clear_lane(target: Node2D) -> bool:
 	return _COMBAT_RULES.share_lane(self, target)

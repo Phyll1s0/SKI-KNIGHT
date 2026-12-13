@@ -3,20 +3,26 @@ extends "res://scripts/enemies/AlpinePatrol.gd"
 enum Beat { WATCH, TELL, DIVE, EXPOSED, RETURN }
 const TELL_TIME := 0.58
 const FLY_TIME := 0.34
+const BANK := preload("res://assets/generated/animation/sky_watch_bank.webp")
+const TURN_TIME := 0.27
 # Anchor the face, not the variable spread of the painted wings.
 const PIVOTS := [Vector2(178,321),Vector2(166,317),Vector2(151,301),
 	Vector2.ZERO,Vector2.ZERO,Vector2.ZERO,
 	Vector2(151,314),Vector2(151,315),Vector2(143,318),
 	Vector2(142,225),Vector2(143,238),Vector2(142,233),
 	Vector2(151,309),Vector2(132,316),Vector2(102,405),
-	Vector2(161,233),Vector2(170,235),Vector2(133,232)]
+	Vector2(161,233),Vector2(170,235),Vector2(133,232),
+	Vector2(153,307),Vector2(190,301),Vector2(243,300),
+	Vector2(278,257),Vector2(334,254),Vector2(355,252)]
 var state := Beat.WATCH
 var home: Vector2
 var start: Vector2
 var target: Vector2
+var banking := false
 
 func _ready() -> void:
 	home = global_position
+	pose_pages.append(BANK)
 	gold_min = 2
 	gold_max = 4
 	super._ready()
@@ -36,7 +42,9 @@ func _acquire() -> void:
 	var ray := PhysicsRayQueryParameters2D.create(home,rider.global_position+Vector2.UP*6,1,[get_rid()])
 	if not get_world_2d().direct_space_state.intersect_ray(ray).is_empty(): return
 	target = ray.to
+	var previous := face
 	_face_rider()
+	banking = face != previous
 	struck = false
 	_enter(Beat.TELL)
 
@@ -69,7 +77,12 @@ func _pose(dt: float) -> void:
 	var tilt := 0.046*sin(clock*5.0)
 	match state:
 		Beat.TELL:
-			frame = motion.frame_at([1,6,0,13,13,12,12],age,TELL_TIME)
+			if banking and age < TURN_TIME:
+				# The new heading is locked. Cross the two front views
+				# before exposing the new side without extending the tell.
+				frame = motion.frame_at([23,22,21,20,19,18],age,TURN_TIME)
+			else:
+				frame = motion.frame_at([1,6,0,13,13,12,12],age,TELL_TIME)
 			tilt = -0.14*smoothstep(0,TELL_TIME,age)
 		Beat.DIVE:
 			frame = motion.frame_at([12,14,14,14,14,15],age,FLY_TIME)

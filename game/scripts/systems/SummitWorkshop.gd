@@ -4,6 +4,7 @@ const RIDGE := preload("res://scripts/systems/RidgeContour.gd")
 const ART := preload("res://scripts/systems/AlpineStructures.gd")
 const DOOR := preload("res://scenes/systems/RescueDoor.tscn")
 const PLATE := preload("res://assets/generated/backgrounds/summit_workshops.png")
+const FOUNDATIONS := preload("res://assets/generated/terrain/workshop_foundations.webp")
 const IBEX := preload("res://scenes/enemies/RimeIbex.tscn")
 const MINER := preload("res://scenes/enemies/CinderMole.tscn")
 const SHELL := preload("res://scenes/enemies/EchoShell.tscn")
@@ -108,13 +109,19 @@ func _build(map: Node2D, rooms: Array[Dictionary], well: Node2D) -> void:
 		add_child(warden)
 
 func _draw_cutaway(bed: Node2D, shell: PackedVector2Array) -> void:
-	# One illustration per wing, clipped against the same edge used for collision.
-	var tile: int = [RIDGE.Stone.TIMBER,RIDGE.Stone.ICE,RIDGE.Stone.WIND][style]
-	var origin := Vector2(tile%2,floori(tile/2.0))*0.5
-	var uv := PackedVector2Array()
-	for p in shell:
-		uv.append(origin+Vector2(0.003,0.003)+Vector2(p.x/WIDTH,(p.y-450)/650.0)*0.494)
-	bed.draw_colored_polygon(shell,Color("#a5b6cd"),uv,RIDGE.PLATES)
+	# Mirror the same painting at the threshold. A planar projection keeps
+	# the braces upright and the masonry level even on the approach slope.
+	var split := snow.size() - 2
+	for section in [snow.slice(0,split+1),snow.slice(split)]:
+		var face: PackedVector2Array = section
+		face.append(Vector2(section[-1].x,shell[-1].y))
+		face.append(Vector2(section[0].x,shell[-1].y))
+		var uv := PackedVector2Array()
+		for p in face:
+			var u := absf(p.x-SPLIT)/SPLIT
+			var v := (p.y-450.0)/(shell[-1].y-450.0)
+			uv.append(Vector2(lerpf(0.003,0.997,u),(style + lerpf(0.018,0.982,v))/3.0))
+		bed.draw_colored_polygon(face,Color("#c7d9ec"),uv,FOUNDATIONS)
 	preload("res://scripts/systems/Firn.gd").crest(bed,snow,60.0,Color.WHITE)
 
 func _register(map: Node2D, rooms: Array[Dictionary], well: Node2D) -> void:

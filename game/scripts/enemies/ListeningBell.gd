@@ -4,7 +4,9 @@ enum Beat { LISTEN, RING, DIVE, WHIRL, REST, RETURN }
 const PIVOTS := [Vector2(249,284), Vector2(239,283), Vector2(236,282),
 	Vector2(162,279), Vector2(218,251), Vector2(226,268),
 	Vector2(254,279),Vector2(235,267),Vector2(218,270),
-	Vector2(196,263),Vector2(234,245),Vector2(190,215)]
+	Vector2(196,263),Vector2(234,245),Vector2(190,215),
+	Vector2(264,277),Vector2(243,277),Vector2(231,277),
+	Vector2(249,263),Vector2(178,255),Vector2(201,260)]
 const FORKS := preload("res://assets/generated/foregrounds/mountain_relics.webp")
 const EARSHOT := 303.0
 const RING_TIME := 0.47
@@ -104,27 +106,25 @@ func take_posture_damage(_amount: int, _from := Vector2.ZERO) -> void:
 		_enter(Beat.REST)
 
 func _pose(dt: float) -> void:
-	var frame := motion.frame_at([0,6,1,6],clock,1.27,true)
+	var frame := motion.frame_at([0,12,13,10,6,14,1,14,6,10,13,12],clock,1.27,true)
 	var roll := 0.07 * sin(clock * 2.6)
 	match state:
 		Beat.RING:
-			frame = motion.frame_at([6,1,7,2,2],age,RING_TIME)
+			frame = motion.frame_at([13,6,14,1,15,7,2,2],age,RING_TIME)
 			roll = sin(age * 40.0) * 0.15
 		Beat.DIVE:
-			frame = motion.frame_at([9,3,3,9],age,DIVE_TIME)
+			frame = motion.frame_at([7,15,16,3,9,9],age,DIVE_TIME)
 			roll = 0.13 * face
 		Beat.WHIRL:
 			frame = motion.frame_at([11,4,4,10],age,WHIRL_TIME)
 			roll = -face * TAU * smoothstep(0.0, WHIRL_TIME, age)
 		Beat.REST:
-			frame = motion.frame_at([5,8,8,5,1],age,1.10)
+			frame = motion.frame_at([10,17,5,8,8,8,8,8,5,17,12,13],age,1.10)
 			roll = 0.13 * face * sin(10.0 * age)
 		Beat.RETURN:
-			frame = motion.frame_at([1,7,2,7,6,0],age,0.68)
-	_paint(frame, PIVOTS[frame].x)
-	sprite.scale = Vector2.ONE * 0.236
-	sprite.offset.y = 256.0 - PIVOTS[frame].y
-	sprite.rotation = roll if state == Beat.WHIRL else lerp_angle(sprite.rotation, roll, 1 - exp(-23.0 * dt))
+			frame = motion.frame_at([13,10,6,14,15,7,2,7,14,6,13,12],age,0.68)
+	_hover_pose(frame,PIVOTS[frame],0.236,roll,dt)
+	if state == Beat.WHIRL: sprite.rotation = roll
 
 func _draw() -> void:
 	if _is_dead: return

@@ -36,8 +36,8 @@ func _run() -> void:
 			_expect(not revisit.has_node(id),label+"elite stays cleared")
 			revisit.free()
 			await _frames(2)
-	await _veil(false)
-	await _veil(true)
+	for attempt in BlinkCase.values():
+		await _veil(attempt)
 	for message in failures: push_error(message)
 	if failures.is_empty(): print("ALPINE_DUEL_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
@@ -54,6 +54,8 @@ func _sequence(id: String, site: Array) -> void:
 		var sprite: Sprite2D = foe.sprite
 		sheets[sprite.texture] = true
 		poses[[sprite.texture,sprite.frame]] = true
+		if id == "InspectionPress":
+			_check_cable(sprite, beat)
 		if beat == site[2] and tell < 0: tell = i
 		if beat == site[2] and i-tell == 14 and site[0] == "IceCave":
 			world._update_cave_darkness_overlay()
@@ -69,13 +71,23 @@ func _sequence(id: String, site: Array) -> void:
 	print("DUEL ",id," ",[tell,action,rest]," hit=",hp-GameManager.player_hp,
 		" poses=",poses.size()," ",rider.global_position," / ",foe.global_position)
 	_expect(tell >= 0 and action-tell >= 26 and rest > action,label+"visible tell, action and rest")
-	_expect(sheets.has(foe.motion_sheet) and poses.size() >= 7,label+"animated follow-through")
-	if foe.is_in_group("pass_elite"): _expect(sheets.has(foe.action_sheet),label+"elite action page")
+	_expect(sheets.has(foe.motion_sheet) and poses.size() >= 9,label+"animated follow-through")
+	_expect(sheets.has(foe.action_sheet),label+"shows the action page")
 	if id == "VaneKite":
 		_expect(foe.caught and GameManager.player_hp == hp,label+"braking catches the gust")
 	else:
 		_expect(hp-GameManager.player_hp == foe.attack_damage,label+"one hit, never stacked")
 	_expect(not world._is_enemy_overlapping_terrain(foe,foe.body),label+"clear after attack")
+
+func _check_cable(paint: Sprite2D, beat: String) -> void:
+	var page := [foe.resting_sheet, foe.motion_sheet, foe.action_sheet].find(paint.texture)
+	var index := page * 6 + paint.frame
+	var local_ring: Vector2 = paint.get_rect().position + foe.RINGS[index]
+	_expect(foe.ring.distance_to(paint.transform * local_ring) < 0.5, label + "hoist stays at the ring")
+	if beat in ["IMPACT", "JAM"]:
+		var foot := paint.to_global(paint.get_rect().position + foe.SHOES[index])
+		var height: float = (foot - foe.deck).dot(Vector2.UP.rotated(foe.bank))
+		_expect(absf(height) < 1.0, label + "rebound does not lift the shoe")
 
 func _finish_guard() -> void:
 	var flag: String = foe.victory_flag
@@ -110,7 +122,9 @@ func _returning_patrol(id: String) -> void:
 			label+"local tuning survives, scaling only applied once")
 		_expect(not world._is_enemy_overlapping_terrain(fresh,fresh.body),label+"returns clear of the slope")
 
-func _veil(interrupt: bool) -> void:
+enum BlinkCase { CLEAR, INTERRUPT, RIDER, PATROL }
+
+func _veil(attempt: BlinkCase) -> void:
 	await _open("StepOracle",["SnowyPeak",Vector2(1910,673)])
 	await _wait("VEIL",275)
 	if _beat() == "VEIL":
@@ -120,15 +134,29 @@ func _veil(interrupt: bool) -> void:
 		_expect(mark.is_finite() and absf(mark.x-rider.global_position.x)>=102,label+"safe blink destination")
 		await _frames(10)
 		_expect(start.distance_to(foe.global_position)<2 and foe.gate==mark,label+"fixed preview before moving")
-		if interrupt:
+		_expect(foe.sprite.texture == foe.action_sheet, label + "mantle gathers before the blink")
+		if attempt == BlinkCase.INTERRUPT:
 			foe.take_damage(1,rider.global_position)
 			await _frames(32)
 			_expect(_beat()=="EXHAUSTED" and not foe.gate.is_finite(),label+"hit cancels veil")
 			_expect(start.distance_to(foe.global_position)<2,label+"no delayed blink")
 		else:
+			if attempt == BlinkCase.RIDER:
+				rider.travel_rescue_passage(mark)
+				rider._invincible_timer = 0
+			elif attempt == BlinkCase.PATROL:
+				var block := StaticBody2D.new()
+				var col := CollisionShape2D.new()
+				col.shape = RectangleShape2D.new()
+				block.collision_layer = 4
+				block.add_child(col)
+				world.add_child(block)
+				block.global_position = mark
 			await _wait("APPEAR")
-			_expect(mark.distance_to(foe.global_position)<2,label+"arrive at the mark")
+			var expected := mark if attempt == BlinkCase.CLEAR else start
+			_expect(expected.distance_to(foe.global_position)<2,label+"honor the mark or stay put")
 			_expect(not world._is_enemy_overlapping_terrain(foe,foe.body),label+"no blink into walls")
 			await _frames(20)
 		_expect(hp == GameManager.player_hp,label+"no contact during teleport")
+		_expect(foe.sprite.modulate.a >= 0.98 and not foe.gate.is_finite(), label + "fully visible after resolving")
 	await _close()

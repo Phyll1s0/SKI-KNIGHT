@@ -2,9 +2,11 @@
 [ext_resource type="PackedScene" path="res://scenes/enemies/ReelRunner.tscn" id="machine"]
 [ext_resource type="Texture2D" path="res://assets/generated/animation/ice_caliper.webp" id="base"]
 [ext_resource type="Texture2D" path="res://assets/generated/animation/ice_caliper_motion.webp" id="motion"]
+[ext_resource type="Texture2D" path="res://assets/generated/animation/ice_caliper_travel.webp" id="act"]
 [node name="IceCaliper" instance=ExtResource("machine")]
 kind = 1
 motion_sheet = ExtResource("motion")
+action_sheet = ExtResource("act")
 max_hp = 75
 attack_damage = 24
 

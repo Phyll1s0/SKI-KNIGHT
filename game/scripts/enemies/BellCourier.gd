@@ -6,7 +6,9 @@ const SOLES := [Vector2(270,473),Vector2(266,473),Vector2(268,473),
 	Vector2(273,477),Vector2(246,476),Vector2(239,476),
 	Vector2(249,472),Vector2(231,475),Vector2(238,472),
 	Vector2(261,473),Vector2(252,475),Vector2(236,475),
-	Vector2(264,471),Vector2(282,470),Vector2(259,472)]
+	Vector2(264,471),Vector2(282,470),Vector2(259,472),
+	Vector2(301,456),Vector2(280,461),Vector2(277,460),
+	Vector2(292,467),Vector2(285,467),Vector2(269,468)]
 const GOLD := Color("#ffca77")
 
 func _sound() -> SoundManager.Action:
@@ -32,9 +34,16 @@ func _stride_frame() -> int:
 	return _stride([6,7,8,9,1,11])
 
 func _pose(dt: float) -> void:
-	var frame := motion.frame_at([0,12,13,15,2,14,14,2,15],age,warning)
-	if state == Beat.COMMIT: frame = 3 if age < 0.05 else (16 if age < 0.11 else 4)
-	_stand(frame,SOLES,0.254,dt,-0.12 if state == Beat.TELL else 0.04)
+	var frame := _swing([0,12,13,15,2,14,14,2,15],[19,5,20,21,21,22,23,0])
+	var tilt := -0.12
+	if state == Beat.COMMIT:
+		frame = motion.frame_at([3,16,4,18,19,20,21,20,19],age,0.62)
+		tilt = 0.08 * sin(age * PI / 0.62)
+		if enraged and age >= 0.40:
+			# The bell swings back up before the echo starts travelling home.
+			frame = motion.frame_at([21,22,3,16,4,18,19,20,19],age-0.40,0.68)
+			tilt = 0.11 * sin((age-0.62)*PI/0.46)
+	_stand(frame,SOLES,0.254,dt,tilt)
 
 func _draw() -> void:
 	if _is_dead: return

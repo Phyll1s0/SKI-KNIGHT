@@ -1,13 +1,35 @@
 extends "res://scripts/enemies/PassElite.gd"
 
-const SOLES := [Vector2(214,462),Vector2(207,452),Vector2(232,446),
-	Vector2(207,457),Vector2(244,432),Vector2(211,429),
+const BEND := preload("res://assets/generated/animation/red_sail_captain_bend.webp")
+const MARCH := preload("res://assets/generated/animation/red_sail_captain_march.webp")
+const DASH := preload("res://assets/generated/animation/red_sail_captain_dash.webp")
+const SOLES := [Vector2(232,462),Vector2(207,452),Vector2(232,446),
+	Vector2(225,457),Vector2(223,432),Vector2(211,429),
 	Vector2(220,475),Vector2(236,477),Vector2(210,382),
 	Vector2(224,466),Vector2(220,442),Vector2(209,457),
 	Vector2(176,481),Vector2(202,461),Vector2(211,447),
-	Vector2(191,425),Vector2(237,423),Vector2(192,416)]
+	Vector2(215,425),Vector2(228,423),Vector2(192,416),
+	Vector2(223,423),Vector2(199,429),Vector2(199,428),
+	Vector2(211,437),Vector2(206,433),Vector2(214,433),
+	Vector2(235,480),Vector2(211,478),Vector2(212,478),
+	Vector2(220,455),Vector2(195,454),Vector2(204,455),
+	Vector2(243,472),Vector2(240,474),Vector2(237,473),
+	Vector2(241,476),Vector2(242,477),Vector2(246,477),
+	Vector2(227,430),Vector2(206,426),Vector2(202,423),
+	Vector2(224,400),Vector2(224,399),Vector2(210,404)]
 const SAIL := Color("#ff8660")
 var distance := 0.0
+
+func _ready() -> void:
+	super._ready()
+	pose_pages.append(BEND)
+	pose_pages.append(MARCH)
+	pose_pages.append(DASH)
+
+func _stride_frame() -> int:
+	if absf(velocity.x) < gait * 0.78:
+		return _stride([30,31,32,33,34,35])
+	return super._stride_frame()
 
 func _sound() -> SoundManager.Action:
 	return SoundManager.Action.RUSH
@@ -29,10 +51,10 @@ func _strike(dt: float) -> void:
 		_danger(global_position+Vector2(face*23,8),Vector2(43,35),"红帆长 · 逐风")
 
 func _pose(dt: float) -> void:
-	var frame := motion.frame_at([0,12,3,13,2,2,14],age,warning)
-	if state == Beat.COMMIT: frame = motion.frame_at([15,4,4,4,4,4,16,16,5],age,active)
+	var frame := _swing([24,24,25,26,27,28,29,2,2],[19,17,20,20,21,22,23,0])
+	if state == Beat.COMMIT: frame = motion.frame_at([36,37,38,39,40,41,16,18,18],age,active)
 	_stand(frame,SOLES,0.394,dt,0.08)
-	if state == Beat.PATROL and absf(velocity.x) > 2:
+	if state == Beat.PATROL and absf(velocity.x) >= gait * 0.78:
 		var hop := clampf((motion.stride-0.24)/0.35,0.0,1.0)
 		sprite.position.y -= 15.0 * pow(sin(PI*hop),2)
 

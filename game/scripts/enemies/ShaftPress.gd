@@ -5,13 +5,17 @@ enum Beat { IDLE, CRANK, DROP, IMPACT, JAM, WINCH }
 const SHOES := [Vector2(262,428),Vector2(256,469),Vector2(256,427),
 	Vector2(262,486),Vector2(252,486),Vector2(250,485),
 	Vector2(260,461),Vector2(257,483),Vector2(250,468),
-	Vector2(245,478),Vector2(251,495),Vector2(259,492)]
+	Vector2(245,478),Vector2(251,495),Vector2(259,492),
+	Vector2(263,450),Vector2(255,444),Vector2(245,460),
+	Vector2(264,484),Vector2(257,466),Vector2(244,474)]
 # Ring centres vary as the spring compresses. Keep the hoist attached to
 # the brass ring, not to the edge of a 512 px animation cell.
 const RINGS := [Vector2(267,55),Vector2(260,60),Vector2(261,99),
 	Vector2(264,61),Vector2(254,175),Vector2(249,181),
 	Vector2(259,58),Vector2(255,59),Vector2(248,100),
-	Vector2(261,130),Vector2(256,60),Vector2(255,172)]
+	Vector2(261,130),Vector2(256,60),Vector2(255,172),
+	Vector2(266,60),Vector2(257,72),Vector2(245,57),
+	Vector2(266,56),Vector2(257,122),Vector2(245,78)]
 const RISE := 0.77
 const CHARGE := 0.49
 const PLUNGE := 0.24
@@ -92,19 +96,24 @@ func _act(_dt: float) -> void:
 			if age >= RISE: _enter(Beat.IDLE)
 
 func _pose(dt: float) -> void:
-	var frame := 0
+	var frame := motion.frame_at([0,6,12,13,12,6],clock,2.25,true)
 	match state:
-		Beat.CRANK: frame = motion.frame_at([6,8,2,9,9],age,CHARGE)
-		Beat.DROP: frame = motion.frame_at([2,10,3,3],age,PLUNGE)
-		Beat.IMPACT: frame = 11 if age<0.09 else 4
-		Beat.JAM: frame = 5 if age<1.05 else 4
-		Beat.WINCH: frame = motion.frame_at([8,1,7,7,1,6,0],age,RISE)
+		Beat.CRANK: frame = motion.frame_at([6,13,8,2,9,16,9],age,CHARGE)
+		Beat.DROP: frame = motion.frame_at([2,14,15,10,3],age,PLUNGE)
+		Beat.IMPACT: frame = motion.frame_at([16,11,4],age,0.16)
+		Beat.JAM: frame = motion.frame_at([4,11,5,5,5,11,5,5,4,16],age,1.22)
+		Beat.WINCH: frame = motion.frame_at([16,9,8,13,17,1,7,7,1,6,0],age,RISE)
 	var pivot: Vector2 = SHOES[frame] - Vector2(0,body.shape.get_rect().end.y/0.186)
 	_hover_pose(frame,pivot,0.186,0,dt)
 	var seated := smoothstep(dock.y,platform_y,global_position.y) if deck.is_finite() else 0.0
 	sprite.rotation = bank * seated
-	sprite.position.y = -2.4*sin(age*35)*exp(-age*10) if state == Beat.JAM else 0.0
-	ring = sprite.transform * ((RINGS[frame] - pivot) * 0.186)
+	# Spring rebound changes the head height, not the shoe's contact patch.
+	var rebound := 0.05 * sin(age * 35) * exp(-age * 10) if state == Beat.JAM else 0.0
+	rebound -= absf(_flinch) * 0.28
+	sprite.scale.y *= 1.0 + rebound
+	sprite.position = (Vector2.UP * body.shape.get_rect().end.y * rebound).rotated(sprite.rotation)
+	# Sprite2D's transform already includes its drawing scale.
+	ring = sprite.transform * (RINGS[frame] - pivot)
 
 func _draw() -> void:
 	if _is_dead: return

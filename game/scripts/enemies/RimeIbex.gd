@@ -3,11 +3,12 @@ extends "res://scripts/enemies/AlpinePatrol.gd"
 # A single jump, not a homing tackle. The red knots fall still before take-off.
 enum Beat { PACE, KNEEL, BOUND, SKID, RISE }
 const SOLES := [Vector2(295,447), Vector2(294,447), Vector2(282,447),
-	Vector2(265,379), Vector2(228,448), Vector2(268,450),
-	Vector2(274,453),Vector2(253,452),Vector2(271,453),
-	Vector2(272,449),Vector2(239,450),Vector2(259,450),
-	Vector2(291,453),Vector2(257,453),Vector2(252,453),
-	Vector2(269,444),Vector2(277,443),Vector2(254,445)]
+	Vector2(265,420), Vector2(245,451), Vector2(268,450),
+	Vector2(291,455),Vector2(257,455),Vector2(265,457),
+	Vector2(269,453),Vector2(236,453),Vector2(249,452),
+	Vector2(285,454),Vector2(252,455),Vector2(237,455),
+	Vector2(273,444),Vector2(255,444),Vector2(237,445)]
+const AIR_CENTRES := {16:251, 9:228, 3:235, 4:267, 10:265, 17:274}
 const TELL := 0.55
 const FLIGHT := 0.62
 const GRAVITY := 2280.0
@@ -90,7 +91,12 @@ func _pose(dt: float) -> void:
 			frame = motion.frame_at([17,11,11,5,5,5,5,5],age,0.72)
 			load = 0.14 * (1.0 - smoothstep(0.06, 0.44, age))
 		Beat.RISE: frame = motion.frame_at([2,8,6,1],age,0.41)
-	_plant(frame, SOLES[frame], 0.224, dt, pitch, load, 0.75)
+	var support: Vector2 = SOLES[frame]
+	if state == Beat.BOUND:
+		# Between takeoff and landing the torso follows the arc, not the hooves.
+		var free := smoothstep(0, 0.077, minf(age, FLIGHT - age))
+		support.y = lerpf(support.y, AIR_CENTRES[frame] + 184, free)
+	_plant(frame, support, 0.224, dt, pitch, load, 0.75)
 	if state == Beat.KNEEL:
 		sprite.self_modulate = Color.WHITE.lerp(Color(1.38,1.08,0.86), smoothstep(0, TELL, age))
 

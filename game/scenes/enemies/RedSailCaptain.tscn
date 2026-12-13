@@ -5,6 +5,7 @@
 
 [ext_resource type="Texture2D" path="res://assets/generated/animation/red_sail_captain_stride.webp" id="motion"]
 [ext_resource type="Texture2D" path="res://assets/generated/animation/red_sail_captain_cast.webp" id="action"]
+[ext_resource type="Texture2D" path="res://assets/generated/animation/red_sail_captain_recover.webp" id="recover"]
 
 [sub_resource type="RectangleShape2D" id="body"]
 size = Vector2(64, 128)
@@ -17,6 +18,7 @@ floor_snap_length = 14.0
 script = ExtResource("script")
 motion_sheet = ExtResource("motion")
 action_sheet = ExtResource("action")
+recovery_sheet = ExtResource("recover")
 max_hp = 158
 attack_damage = 26
 exp_reward = 76

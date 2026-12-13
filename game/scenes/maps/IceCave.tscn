@@ -118,24 +118,6 @@ point_name = "FromPeak"
 [node name="Player" parent="." instance=ExtResource("1")]
 position = Vector2(100, 740)
 
-[node name="SealChainVista" type="Node2D" parent="."]
-z_index = -4
-
-[node name="ChainA" type="Line2D" parent="SealChainVista"]
-width = 7.0
-default_color = Color(0.30, 0.42, 0.58, 0.24)
-points = PackedVector2Array(1180, 210, 1620, 420, 2180, 350, 2860, 620, 3440, 500)
-
-[node name="ChainB" type="Line2D" parent="SealChainVista"]
-width = 5.0
-default_color = Color(0.20, 0.32, 0.48, 0.20)
-points = PackedVector2Array(900, 1220, 1420, 980, 2000, 1080, 2720, 880, 3900, 980)
-
-[node name="CoreGlow" type="Polygon2D" parent="SealChainVista"]
-position = Vector2(3860, 720)
-polygon = PackedVector2Array(-72, -90, 64, -72, 92, 54, -38, 104, -104, 18)
-color = Color(0.55, 0.86, 1.0, 0.16)
-
 [node name="StorySteleCaveEntry" parent="." instance=ExtResource("14")]
 position = Vector2(465, 750)
 entry_id = "white_night_below_stone"

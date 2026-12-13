@@ -28,7 +28,15 @@ func _run() -> void:
 			var trap = m.get_node("IceSpikeTrapB")
 			for enemy in m.get_children():
 				if enemy.is_in_group("enemy") and enemy.is_visible_in_tree():
-					_expect(enemy.position.distance_to(trap.position)>155, "melt lever has a clear approach")
+					_expect(enemy.position.distance_to(trap.position)>155, "melt lever blocked by "+str(enemy.name))
+			# Check the downhill overshoot as well as the spawn. A patrol that
+			# reverses at the lever still slides on the grade while braking.
+			var cat = m.get_node("WeighhouseCat")
+			var clearance := INF
+			for tick in 240:
+				clearance = minf(clearance,cat.global_position.distance_to(trap.global_position))
+				await _frames(1)
+			_expect(clearance>155, "melt lever stays clear over a full patrol: "+str(clearance))
 		elif chapter == "BlizzardHighlands":
 			var prev := 860.0
 			for x in range(1850,2251,10):

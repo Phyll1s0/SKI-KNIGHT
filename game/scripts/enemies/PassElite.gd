@@ -3,6 +3,7 @@ extends "res://scripts/enemies/AlpinePatrol.gd"
 # The five sentinels share stance and recovery, not their attack patterns.
 enum Beat { PATROL, TELL, COMMIT, RECOVER }
 @export var victory_flag := ""
+@export var recovery_sheet: Texture2D
 @export var reach := 310.0
 @export var warning := 0.73
 @export var active := 0.41
@@ -16,6 +17,7 @@ var chain := 0
 var trail := PackedVector2Array()
 var foot := Vector2.ZERO
 var _walk_dir := -1
+var _withdraw_from := -1.0
 
 func _ready() -> void:
 	if not victory_flag.is_empty() and GameManager.has_story_flag(victory_flag):
@@ -25,6 +27,7 @@ func _ready() -> void:
 		collision_layer = 0
 		queue_free()
 		return
+	pose_pages.append(recovery_sheet)
 	super._ready()
 	if not victory_flag.is_empty():
 		defeated.connect(_claim,CONNECT_ONE_SHOT)
@@ -38,6 +41,7 @@ func allows_patrol_contact() -> bool:
 	return state == Beat.PATROL
 
 func _enter(next: Beat) -> void:
+	_withdraw_from = age if state == Beat.TELL and next == Beat.RECOVER else -1.0
 	state = next
 	age = 0
 	if next == Beat.TELL:
@@ -106,7 +110,19 @@ func _strike(_dt: float) -> void:
 func _sound() -> SoundManager.Action:
 	return SoundManager.Action.HEAVY
 
+# Losing the target during the tell unwinds the preparation. Only an
+# actual release can go through the impact and follow-through poses.
+func _swing(windup: Array, finish: Array) -> int:
+	if state == Beat.RECOVER:
+		if _withdraw_from < 0:
+			return motion.frame_at(finish,age,recovery)
+		var elapsed := _withdraw_from * (1.0 - smoothstep(0,0.36,age))
+		return motion.frame_at(windup,elapsed,warning) if elapsed > 0.0 else 0
+	return motion.frame_at(windup,age,warning)
+
 func _weight() -> float:
+	if state == Beat.RECOVER and _withdraw_from >= 0:
+		return 0.08 * smoothstep(0,warning,_withdraw_from) * (1.0 - smoothstep(0,0.36,age))
 	match state:
 		Beat.TELL: return 0.08 * smoothstep(0,warning,age)
 		Beat.COMMIT: return -0.065 * (1-smoothstep(0,0.22,age))
@@ -123,8 +139,7 @@ func _stand(frame: int, pivots: Array, size: float, dt: float, tilt := 0.0) -> v
 	elif state == Beat.TELL:
 		frame = _gather(frame)
 	elif state == Beat.RECOVER:
-		frame = motion.frame_at([5,5,5,5,17,17,12,0],age,recovery)
-		tilt = 0.10 * (1-smoothstep(0.18,recovery,age))
+		tilt = 0.0 if _withdraw_from >= 0 else 0.08 * (1-smoothstep(0.18,recovery,age))
 	_plant(frame,pivots[frame],size,dt,tilt,_weight(),0.58)
 	if state == Beat.TELL:
 		sprite.self_modulate = Color.WHITE.lerp(Color(1.55,1.21,1.05),smoothstep(warning*0.63,warning,age))

@@ -34,7 +34,7 @@ profile = PackedVector2Array(0,0, 48,-6, 95,-23, 158,-53, 220,-87, 268,-104, 312
 [node name="CatchBed" type="StaticBody2D" parent="."]
 position = Vector2(1170, 684)
 script = ExtResource("trough")
-profile = PackedVector2Array(0,0, 110,29, 215,48, 320,48, 420,36, 498,40, 580,78, 642,111)
+profile = PackedVector2Array(0,0, 110,29, 215,48, 320,48, 420,36, 498,40, 580,78, 642,114, 675,135, 700,145)
 
 [node name="ClockBalcony" type="StaticBody2D" parent="."]
 position = Vector2(1680, 476)

@@ -7,13 +7,16 @@ const SOLES := [Vector2(223,473),Vector2(207,468),Vector2(220,476),
 	Vector2(231,479),Vector2(225,464),Vector2(232,470),
 	Vector2(225,447),Vector2(229,467),Vector2(226,487),
 	Vector2(234,477),Vector2(228,477),Vector2(232,409),
-	Vector2(220,472),Vector2(203,471),Vector2(232,452)]
+	Vector2(220,472),Vector2(203,471),Vector2(232,452),
+	Vector2(238,464),Vector2(214,469),Vector2(211,469),
+	Vector2(227,467),Vector2(214,461),Vector2(218,467)]
 const SKY := Color("#aedfff")
 const SUN := Color("#ffd987")
 const SHIFT := 0.33
 var gate := Vector2.INF
 var stars := PackedVector2Array()
 var arrived := false
+var fading := false
 
 func _sound() -> SoundManager.Action:
 	return SoundManager.Action.FROST
@@ -24,6 +27,7 @@ func _prepare() -> void:
 	var d := absf(aim.x-origin.x)
 	var direction := -face if d < 196 else face
 	gate = _blink_site(direction,163 if d < 196 else 111,304)
+	fading = gate.is_finite()
 	var center := _floor_below(aim,180)
 	if center.is_empty():
 		_enter(Beat.RECOVER)
@@ -35,11 +39,7 @@ func _prepare() -> void:
 
 func _windup() -> void:
 	if not gate.is_finite() or age < SHIFT: return
-	if absf(gate.x-rider.global_position.x) >= 102:
-		arrived = true
-		global_position = gate
-		reset_physics_interpolation()
-		_face_rider()
+	arrived = _land_blink(gate)
 	gate = Vector2.INF
 
 func _release(i: int) -> float:
@@ -55,17 +55,20 @@ func _strike(_dt: float) -> void:
 			_danger(stars[i]+Vector2.UP*94,Vector2(45,102),"司曜巫女 · 合星")
 
 func _pose(dt: float) -> void:
-	var frame := motion.frame_at([12,2,13,14,14,13,12,15,3,3,16],age,warning)
-	if state == Beat.COMMIT: frame = motion.frame_at([4,4,16,3,16,4,17,17],age,active)
+	var frame := _swing([12,2,13,14,14,13,12,15,3,3,16],[19,20,5,21,22,23,0])
+	if state == Beat.COMMIT: frame = motion.frame_at([4,4,16,3,16,4,18,17],age,active)
 	_stand(frame,SOLES,0.396,dt)
 	var drift := 13.0 + 4*sin(clock*3.4)
-	if state == Beat.RECOVER: drift *= smoothstep(0.47,recovery,age)
+	if state == Beat.COMMIT:
+		drift *= 1.0-smoothstep(active-0.17,active,age)
+	elif state == Beat.RECOVER and _withdraw_from < 0:
+		drift *= smoothstep(0.47,recovery,age)
 	sprite.position.y -= drift
-	if state == Beat.TELL and (gate.is_finite() or arrived):
+	if state == Beat.TELL and fading:
 		sprite.position.y -= 28.0*(1-smoothstep(0.0,0.18,absf(age-SHIFT)))
 		sprite.modulate.a = 0.10+0.9*smoothstep(0.0,0.18,absf(age-SHIFT))
 	else:
-		sprite.modulate.a = 1.0
+		sprite.modulate.a = move_toward(sprite.modulate.a, 1.0, 8.0 * dt)
 
 func _draw() -> void:
 	if _is_dead or state not in [Beat.TELL,Beat.COMMIT]: return

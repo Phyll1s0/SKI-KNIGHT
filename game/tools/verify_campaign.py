@@ -13,7 +13,7 @@ SUITES = {
     "flow": ("CampaignLifecycle", "CampaignRoute", "MapGateFlow", "TrailStation", "FieldFolio", "Homecoming",
              "RidgeJourney"),
     "animation": ("VisualAudio", "EnemyState", "RiderRecovery", "LatePatrol",
-                  "RegionalRoster", "AlpineDuel", "FoundryCombat", "Workshop"),
+                  "RegionalRoster", "AlpineDuel", "FoundryCombat", "Workshop", "MotionContinuity"),
 }
 
 
