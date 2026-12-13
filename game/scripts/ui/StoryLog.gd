@@ -8,6 +8,7 @@ const Story := preload("res://scripts/systems/BellChronicle.gd")
 const Index := preload("res://scripts/ui/ChronicleIndex.gd")
 const Spread := preload("res://scripts/ui/BoundStory.gd")
 const Print := preload("res://scripts/ui/Letterpress.gd")
+const Paper := preload("res://scripts/ui/TurningLeaf.gd")
 const Plates := preload("res://scripts/systems/GlassPlate.gd")
 const Gold := Book.INK.GOLD
 
@@ -29,6 +30,7 @@ var _number: Label
 var _prev: Button
 var _next: Button
 var _turn: Tween
+var _paper: Paper
 var _opened_at := []
 
 
@@ -60,6 +62,7 @@ func _bookmark() -> Array:
 func close_log() -> void:
 	if not visible:
 		return
+	_release_paper()
 	if _opened_at != _bookmark():
 		SaveSystem.save_bookmark()
 	hide()
@@ -95,12 +98,17 @@ func _input(event: InputEvent) -> void:
 		_move(1 if event.is_action_pressed("ui_right") else -1)
 	elif event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down"):
 		_change_volume(1 if event.is_action_pressed("ui_down") else -1)
+	elif event.is_action_pressed("attack") and not _spread.visible:
+		# The pad's interact button is also Back while a book is open.
+		_read(_volume)
 	elif event.is_action_pressed("ui_accept") or event.is_action_pressed("interact"):
 		if _spread.visible:
 			if _spread.available(_spread._episode + 1):
 				_move(1)
 			else:
 				_return_to_notes()
+		elif event.is_action_pressed("ui_accept"):
+			_index.begin_reading()
 		else:
 			_read(_volume)
 	elif event.is_action_pressed("minimap_zoom_in") or event.is_action_pressed("minimap_zoom_out"):
@@ -169,6 +177,7 @@ func _on_log_changed() -> void:
 
 
 func _refresh_entries() -> void:
+	_release_paper()
 	_entries = Story.sorted_entries()
 	_loose.clear()
 	for entry in _entries:
@@ -271,6 +280,7 @@ func _show_sheet(index: int) -> void:
 
 
 func _return_to_notes() -> void:
+	_release_paper()
 	var current := _spread._episode
 	_spread.hide()
 	_index.show()
@@ -287,11 +297,30 @@ func _read(volume: int, restoring := false) -> void:
 		return
 	if volume == Spread.COLOPHON and not restoring and not _spread.visible:
 		return
-	var step := 1 if not _spread.visible or volume > _spread._episode else -1
+	var previous := _spread._episode if _spread.visible else -1
 	_index.hide()
 	_entry.hide()
 	_spread.present(volume)
-	_animate(_spread, step)
+	StoryLogManager.episode = volume
+	if previous < 0 or restoring:
+		_animate(_spread, 1)
+	elif previous != volume:
+		if _turn:
+			_turn.kill()
+		_spread.scale = Vector2.ONE
+		_spread.modulate = Color.WHITE
+		if not _paper:
+			_paper = Paper.new()
+			_ledger.add_child(_paper)
+			_ledger.move_child(_paper, _spread.get_index() + 1)
+		_paper.flip(previous, volume)
+
+
+func _release_paper() -> void:
+	if _paper:
+		_paper.finish()
+		_paper.queue_free()
+		_paper = null
 
 
 func _animate(leaf: Control, step: int) -> void:

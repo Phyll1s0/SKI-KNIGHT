@@ -61,13 +61,13 @@ func _shape(part: String, font: Font, px: int) -> TextParagraph:
 	while line < paragraph.get_line_count():
 		var start := paragraph.get_line_range(line).x
 		var prior := paragraph.get_line_range(line - 1).x
-		if (
-			start > prior + 2
-			and start < part.length()
-			and part[start - 1] != "\n"
-			and (HANGING.contains(part[start]) or OPENING.contains(part[start - 1]))
-		):
-			var split := start - 1
+		var split := start
+		if line == paragraph.get_line_count() - 1 and paragraph.get_line_size(line).x < 4.5 * px:
+			split = _tail_break(part, prior, start)
+		if split == start and start > prior + 2 and start < part.length() and part[start - 1] != "\n":
+			if HANGING.contains(part[start]) or OPENING.contains(part[start - 1]):
+				split -= 1
+		if split < start:
 			while split > prior + 1 and (HANGING.contains(part[split]) or OPENING.contains(part[split - 1])):
 				split -= 1
 			part = part.insert(split, "\n")
@@ -75,6 +75,21 @@ func _shape(part: String, font: Font, px: int) -> TextParagraph:
 			paragraph.add_string(part, font, px, "zh")
 		line += 1
 	return paragraph
+
+
+# Prefer a whole closing clause over an isolated word on a new line.
+func _tail_break(part: String, prior: int, start: int) -> int:
+	var end := part.length()
+	var best := start
+	var score := end - prior
+	for i in range(prior + 5, mini(start, end - 4)):
+		if HANGING.contains(part[i]) or not HANGING.contains(part[i - 1]):
+			continue
+		var weight := absi((i - prior) - (end - i))
+		if weight < score:
+			best = i
+			score = weight
+	return best
 
 
 func display(index: int) -> void:

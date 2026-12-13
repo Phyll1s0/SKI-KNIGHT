@@ -20,6 +20,7 @@ var _tabs: Array[Button] = []
 var _marks: Array[Button] = []
 var _stitched := {}
 var _story: Button
+var _chapter_only: Button
 var _thread: Control
 
 
@@ -56,10 +57,17 @@ func _ready() -> void:
 	_thread.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_thread)
 	_thread.draw.connect(_draw_thread)
-	_story = Book.button(self, "", Rect2(150, 583, 370, 55), func(): read_volume.emit(_volume))
+	_story = Book.button(self, "", Rect2(150, 583, 370, 55), begin_reading)
 	_story.focus_mode = FOCUS_NONE
 	_story.add_theme_color_override("font_color", Gold)
 	_story.add_theme_color_override("font_disabled_color", Book.TEAL)
+	_chapter_only = Book.button(self, "", Rect2(300, 583, 273, 55), func(): read_volume.emit(_volume))
+	_chapter_only.focus_mode = FOCUS_NONE
+
+
+func begin_reading() -> void:
+	if _story.visible and not _story.disabled:
+		read_volume.emit(0 if _chapter_only.visible else _volume)
 
 
 func _choose(i: int) -> void:
@@ -179,7 +187,13 @@ func bind(volume: int, id: String, loose: Array[String]) -> void:
 	_thread.queue_redraw()
 	_story.visible = not personal and not id.is_empty()
 	_story.disabled = not Story.ready(volume)
-	if not _story.disabled:
+	_chapter_only.visible = not personal and volume > 0 and Story.ready(5)
+	_story.position.x = 101 if _chapter_only.visible else 150
+	_story.size.x = 188 if _chapter_only.visible else 370
+	if _chapter_only.visible:
+		_story.text = "从头连读"
+		_chapter_only.text = "本卷  ·  " + Story.VOLUMES[volume].title
+	elif not _story.disabled:
 		_story.text = "连读    ·    " + Story.VOLUMES[volume].title
 	elif volume == 5:
 		_story.text = "回铃    ·    未完"

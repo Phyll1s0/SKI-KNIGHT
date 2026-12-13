@@ -37,6 +37,13 @@ func _run() -> void:
 	add_child(logbook)
 	logbook.open_log()
 	_check(logbook._detail_title.text == "空白页" and logbook.get_visible_entry_ids().is_empty(), "blank leaf")
+	var press = logbook._detail_body
+	var clause := "听见两声铃，就回来吃饭。"
+	var line := "我去看看。炉上有汤。" + clause
+	press.typeset(line, Rect2(0, 0, 458, 240))
+	var paragraph: TextParagraph = press.pages[0][0][0]
+	_check(paragraph.get_line_count() == 2 and paragraph.get_line_size(1).x >= 5 * 22, "no orphaned closing word")
+	_check(press.text == line, "line breaks leave the original intact")
 	logbook.close_log()
 	for id in Story.VOLUMES[0].stitch:
 		GameManager.set_story_flag(StoryLogManager.get_read_flag(id))
@@ -49,6 +56,7 @@ func _run() -> void:
 	_check(logbook._index._slots[Story.number(keys[2]) - 1] == keys[2], "fixed slot")
 	_add(keys[1])
 	_check(logbook._index._story.disabled and not Story.ready(0), "unfinished episode")
+	_check(not logbook._index._chapter_only.visible, "no series control for an incomplete book")
 	_add(keys[0])
 	_add(keys[0])
 	_check(Story.ready(0) and not Story.ready(1) and StoryLogManager.get_read_count() == 3, "three linked notes")
@@ -91,8 +99,21 @@ func _run() -> void:
 	pages.reverse()
 	pages.append("travelers_letter")
 	_check(logbook.get_visible_entry_ids() == pages, "chronological binding plus legacy letters")
-	logbook._choose_volume(0)
-	logbook._read(0)
+	logbook._by_id("firelight_home")
+	_check(logbook._index._chapter_only.visible, "can also read just the selected part")
+	var current := InputEventJoypadButton.new()
+	current.button_index = JOY_BUTTON_X
+	current.pressed = true
+	logbook._input(current)
+	_check(logbook._spread._episode == 5, "pad can still open just the selected volume")
+	logbook._return_to_notes()
+	logbook._index.begin_reading()
+	_check(logbook._spread._episode == 0, "start the full story at the first chapter, not the last find")
+	logbook._move(1)
+	logbook._move(1)
+	logbook._move(-1)
+	_check(logbook._paper.visible and StoryLogManager.episode == 1, "rapid turns keep the chosen page")
+	logbook._move(-1)
 	for v in 7:
 		var spread = logbook._spread
 		_check(spread.visible and spread._episode == v and spread._painting.texture != null, "spread %d" % v)
@@ -100,6 +121,7 @@ func _run() -> void:
 			_check(half.pages.size() == 1 and half.get_content_height() <= half.size.y, "type area %d" % v)
 		logbook._move(1)
 	logbook.close_log()
+	_check(logbook._paper == null, "closing during a turn releases the snapshots")
 	StoryLogManager.deserialize(JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH)).story_log)
 	logbook.open_log()
 	_check(logbook._spread.visible and logbook._spread._episode == 6, "return to last page")

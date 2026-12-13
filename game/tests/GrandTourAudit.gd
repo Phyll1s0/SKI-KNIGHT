@@ -1067,6 +1067,7 @@ func _bell_reply() -> bool:
 	if not await _arrive("EndingVillage"):
 		return false
 	await _frames(112)
+	_expect(not rider.get_parent().get_node("ReplyLedger").note_text.contains("灯火"), "no reply before ringing")
 	await _ring_home_bell()
 	var village := rider.get_parent()
 	_expect(village.get_node("ReplyLedger").note_text.contains("灯火"), "the saddle reply reaches home")

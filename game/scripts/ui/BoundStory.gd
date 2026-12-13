@@ -69,7 +69,6 @@ func present(volume: int) -> void:
 	_previous.disabled = not available(volume - 1)
 	_next.disabled = not available(volume + 1)
 	_seal.text = "雪痕骑士    ·    完" if last else chapter.area
-	StoryLogManager.episode = volume
 	show()
 
 

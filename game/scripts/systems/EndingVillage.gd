@@ -7,7 +7,7 @@ const _LOCKKEEPER_COMPLETE_FLAG := "three_lockkeeper_records_complete"
 const Relay := preload("res://scripts/systems/HandoffBell.gd")
 const Prints := preload("res://scripts/patrol/SnowPrints.gd")
 const _RETURN_LAMP := preload("res://scripts/systems/ReturnLamp.gd")
-const _ENDING_VILLAGE_INTRO := "山脚没有欢呼。\n只是有人把门打开，让炉火照到雪路上。\n风停以后，雪山终于像一座可以回望的山。"
+const _ENDING_VILLAGE_INTRO := "山脚没有欢呼。\n门开了一条缝。一线炉火从我的两块雪板中间，照到来时的路上。"
 
 var _reply: Tween
 var _lamps: Array[_RETURN_LAMP] = []
@@ -97,11 +97,11 @@ func _write_rescue_reply() -> void:
 		if StoryLogManager.is_read("rescue_%s_record" % route.id):
 			finds.append(route.object)
 	var ledger = $ReplyLedger
-	var opening := "桌上只有两只空碗。明天我们从山脚开始，替第一段路系上红布。" if finds.is_empty() else "你摊开路上抄下的记号：%s。孩子挑了第一站，说下次也要认给师父看。" % "、".join(finds)
-	var answer := "隔壁响了一声。你回了两声。"
+	var opening := "桌上只有两只空碗。明天我们从山脚开始，替第一段路系上红布。" if finds.is_empty() else "我画下沿途的记号：%s。孩子从末尾往回指：「这样认，送药的人就能回家了。」" % "、".join(finds)
+	var answer := "隔壁响了一声。我把手放在铃绳上。"
 	if GameManager.has_story_flag("home_bell_answered"):
-		answer = "你敲了一声长铃。风门、矿井，两盏灯依次亮了。原来山那头也有人守着。"
-	if Relay.paired():
+		answer = "我敲了一声长铃。风门、矿井，两盏灯依次亮了。"
+		if Relay.paired():
 			answer += "又有一线灯火从雪峰一路亮到我家窗下。"
 	ledger.note_text = opening + "\n" + answer + "楼下传来师父的声音：「这次你坐着，我盛汤。」"
 	ledger.body_label.text = ledger.note_text
@@ -120,11 +120,11 @@ func _remember_homecoming() -> void:
 func _build_intro_quote() -> String:
 	var lines: Array[String] = [_ENDING_VILLAGE_INTRO]
 	if GameManager.has_story_flag(_MENTOR_ACTION_COMPLETE_FLAG):
-		lines.append("把五张旧记录摊开，师父留的那些折返线终于连起来了。她画的是一条回来吃饭的路。")
+		lines.append("五张旧记录摊在一起，师父画的折返线终于连上了。终点是我家的饭桌。")
 	if GameManager.has_story_flag(_LOCKKEEPER_COMPLETE_FLAG):
-		lines.append("三位守锁者的名字被刻回村口，不再只被叫作怪物。")
+		lines.append("村口的孩子正照着新刻的木牌，念三位守锁者的名字。最拗口的那个，念了两遍。")
 	if GameManager.has_story_flag(_TRAIL_COMPLETE_FLAG):
-		lines.append("你找回的旧路线已经画进新地图，第一面开路人旗正在炉边晾干。")
+		lines.append("我把湿手套挂在新缝的开路人旗旁边。两样东西一起往下滴水。")
 	return "\n".join(lines)
 
 func _hang_station_lamps() -> void:
