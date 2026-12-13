@@ -33,6 +33,13 @@ func _run() -> void:
 	# Simulate the previous build: a claimed compass, but no vitality bonus yet.
 	GameManager.story_flags[GameManager.GUIDE_COMPASS] = true
 	_expect(cabin.get_node("SavePointStart").rest_and_save(), "rest at actual cabin checkpoint")
+	var registry := cabin.get_node("HUD/Minimap").get("_points") as Array
+	var marks := {}
+	for point in registry:
+		if point.kind=="savepoint": marks[point.key] = true
+	_expect(not marks.is_empty(),"cabin has a camp stamp")
+	GameManager.sighted_places[CABIN] = marks.duplicate()
+	SaveSystem.save_room_progress_only()
 	var pause = cabin._get_pause_menu()
 	pause.open_menu()
 	pause._on_menu_pressed()
@@ -43,11 +50,13 @@ func _run() -> void:
 	for slot in range(2,6):
 		SaveSystem.select_slot(slot)
 		GameManager.gold = slot*11
+		GameManager.sighted_places.clear()
 		SaveSystem.save()
 		SaveSystem.save_room_progress_only()
 		SaveSystem.save_equipment_drops_only()
 	for slot in range(2,6):
 		var record: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.slot_path(slot)))
+		_expect(record.sighted_places.is_empty(), "no ink shared with slot %d"%slot)
 		_expect(record.gold==slot*11,"slot %d retains its own journey"%slot)
 	SaveSystem.delete_save()
 	_expect(not SaveSystem.has_save(),"deleting slot five leaves slot one untouched")
@@ -60,6 +69,7 @@ func _run() -> void:
 	menu.continue_btn.pressed.emit()
 	await _frames(90)
 	if not _at(CABIN): return
+	_expect(GameManager.sighted_places.get(CABIN,{}) == marks,"the chart-only save survives a real menu and slot switch")
 	_expect(GameManager.gold == 37, "continued inventory matches saved run")
 	_expect(GameManager.player_max_hp==112 and GameManager.player_hp==112,"legacy compass is credited on Continue")
 	GameManager.set_story_flag(GameManager.HOME_COMPASS)
@@ -106,6 +116,7 @@ func _run() -> void:
 	menu.get_node("Overwrite/Replace").pressed.emit()
 	await _frames(400)
 	if not _at(CABIN): return
+	_expect(GameManager.sighted_places.is_empty(),"overwriting a game starts without stamps")
 	_expect(GameManager.gold == 0 and not GameManager.has_story_flag("final_boss_defeated"), "confirmed fresh game resets progress")
 	_expect(GameManager.player_max_hp==100 and not GameManager.has_story_flag(GameManager.HOME_COMPASS),"fresh rider does not inherit either compass")
 	SoundManager._release_all_audio_for_shutdown()

@@ -115,7 +115,14 @@ const EDGE := Color("#9bc8cf")
 const ROCK := Color("#10212c")
 const INK := preload("res://scripts/ui/TrailChartInk.gd")
 
+# A concealed entrance has no bearing, icon or preview, even with a survey bell.
+static func unseen_secret(scene: String, edge: Dictionary) -> bool:
+	return edge.get("hidden", false) and not GameManager.chart_has_room(
+		edge.get("destination_scene", scene), edge.target_room)
+
 static func station(room: Dictionary) -> Vector2:
+	if room.has("station") and room.station.is_finite():
+		return room.station
 	return STATIONS.get(room.id, room.rect.get_center() * 0.13)
 
 static func skill_pass(edge: Dictionary) -> bool:
@@ -152,7 +159,10 @@ static func frame(rooms: Array[Dictionary], size: Vector2, zoom: float, focus: S
 	var factor := minf(minf(span.x,span.y),0.52 if compact else 1.65) * zoom
 	var center := box.get_center()
 	if zoom > 1.01:
-		center = STATIONS.get(focus,center)
+		for room in rooms:
+			if room.id == focus:
+				center = station(room)
+				break
 	return Transform2D(0,Vector2.ONE*factor,0,size*0.5-center*factor)
 
 static func paths(rooms: Array[Dictionary]) -> Array[Dictionary]:
@@ -217,56 +227,33 @@ static func route(rooms: Array[Dictionary], start: String, goal: String) -> Arra
 	return result
 
 static func stroke(c: Control, links: Array[Dictionary], view: Transform2D, route_ids: Array[String], compact: bool) -> void:
+	var strokes := []
+	var highlights := []
 	for link in links:
-		var line: PackedVector2Array = view * link.line
+		var line := INK.PROFILE.curved(view*link.line,7.0 if compact else 26.0)
 		var i := route_ids.find(link.a)
-		var active: bool = not link.locked and i>=0 and abs(route_ids.find(link.b)-i)==1 and route_ids.has(link.b)
-		var color := GOLD if active else (Color("#bc9383") if link.locked else (Color("#78b4ab") if link.cave else EDGE))
-		var width := 3.2 if compact else (11.0 if link.cave else 14.0) * symbol_scale(view)
-		c.draw_polyline(line,Color("#09131e"),width+(3 if compact else 10),true)
-		c.draw_polyline(line,color,width,true)
-		if compact: continue
-		c.draw_polyline(line,Color("#594832") if active else ROCK,width-3.5,true)
-		if link.cave or active or link.locked:
-			for j in range(1,line.size()):
-				c.draw_dashed_line(line[j-1],line[j],color,2.1,4.0,true)
-		if link.locked:
-			INK.glyph(c,"lock",line[1].lerp(line[2],0.5))
+		if not link.locked and i>=0 and abs(route_ids.find(link.b)-i)==1 and route_ids.has(link.b):
+			highlights.append(line)
+		strokes.append(line)
+	var width := 2.6 if compact else 7.4
+	for line in strokes: INK.PROFILE.stroke(c,line,INK.PROFILE.SHADE,width+3.5)
+	for line in strokes: INK.PROFILE.stroke(c,line,INK.PROFILE.SNOW,width)
+	if compact: return
+	for line in strokes: INK.PROFILE.stroke(c,line,INK.PROFILE.ROCK,width-2.6)
+	for line in highlights: INK.PROFILE.stroke(c,line,GOLD,2.7)
 
-static func relief(c: Control, room: Dictionary, pos: Vector2, selected: bool, match_filter: bool, width: float, preview := false, scale := 1.0) -> void:
-	# Hand-cut rock shelves: the top catches light, the underside is hatched.
-	var cave: bool = String(room.id).begins_with("rescue_") or room.id in ["buried_river","snow_shed","inspection_walk","drumhouse"]
-	var fill := Color("#34615f") if cave else Color("#39586e")
-	var edge := Color("#96d3c1") if cave else EDGE
-	if selected:
-		fill = Color("#806043")
-		edge = GOLD
-	elif not match_filter:
-		fill = ROCK
-		edge = Color("#51656e")
-	var top := PackedVector2Array()
-	var base := PackedVector2Array()
-	var seed_value: float = room.id.hash()%79
-	for i in 13:
-		var u := (i-6)/6.0
-		var taper := 1.0 - pow(absf(u),3.5)
-		var x := u*width
-		var h := 8 + taper*(12+5*cos(seed_value+u*3)+2*sin(i*17+seed_value))
-		top.append(pos+Vector2(x,-h*scale))
-		base.append(pos+Vector2(x,scale*(8+taper*(10+4*sin(seed_value+i*7)))))
-	base.reverse()
-	var face := top+base
+static func relief(c: Control, _room: Dictionary, pos: Vector2, selected: bool, match_filter: bool, width: float, preview := false, scale := 1.0) -> void:
+	var radius := clampf(width*0.45,10.0,17.0)
+	var ring := GOLD if selected else INK.PROFILE.SNOW
+	if not match_filter: ring = INK.FADED
 	if preview:
-		face.append(face[0])
-		c.draw_polyline(face, Color(EDGE,0.48), 1.4, true)
-		c.draw_polyline(top, Color(EDGE,0.65), 2.0, true)
+		c.draw_arc(pos,radius,0.2,PI-0.2,20,Color(ring,0.6),1.8,true)
+		c.draw_arc(pos,radius,PI+0.2,TAU-0.2,20,Color(ring,0.6),1.8,true)
 		return
-	var colors := PackedColorArray()
-	for p in top: colors.append(fill.lightened(0.12))
-	for p in base: colors.append(fill.darkened(0.52))
-	c.draw_polygon(face,colors)
-	face.append(face[0])
-	c.draw_polyline(face,edge,1.55,true)
-	c.draw_polyline(top,edge.lightened(0.26),2.4,true)
-	for i in range(2,11):
-		c.draw_line(base[i]+Vector2(-2,-2),base[i]+Vector2(2,-7),Color(edge,0.42),1,true)
+	c.draw_circle(pos,radius+1.8,INK.PROFILE.SHADE,true,-1,true)
+	c.draw_circle(pos,radius-1,ROCK,true,-1,true)
+	c.draw_circle(pos,radius-1,ring,false,2.0,true)
+	if selected:
+		for side: float in [-1.0,1.0]:
+			var tip := pos+Vector2.UP*side*(radius+4)
+			c.draw_line(tip,tip+Vector2.UP*side*4*scale,ring,1.65,true)

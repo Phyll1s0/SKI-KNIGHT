@@ -7,6 +7,7 @@ class_name MapRoom
 @export var challenge_name: String = ""
 @export var challenge_flag: String = ""
 @export var room_rect: Rect2 = Rect2()
+var chart_station := Vector2.INF
 var outline := PackedVector2Array()
 @export var camera_rect: Rect2 = Rect2()
 var camera_zoom := 0.0
@@ -71,6 +72,7 @@ func get_room_data() -> Dictionary:
 		"challenge": challenge_name,
 		"challenge_flag": challenge_flag,
 		"rect": room_rect,
+		"station": chart_station,
 		"outline": outline,
 		"camera_rect": camera_rect,
 		"exits": exits.duplicate(true),

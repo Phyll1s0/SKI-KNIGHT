@@ -57,10 +57,7 @@ func _run() -> void:
 	await _frames(95)
 	_expect(GameManager.has_story_flag("glacier_weighbridge_lowered"), "catch pan opens the crossing")
 	_expect(GameManager.player_hp == before, "the winch is outside patrol reach")
-	await _stop_at(1806)
-	await _stop_at(1970)
-	await _rest(2820)
-	await _ride_glacier_lift()
+	if not await _guarded_gallery(): return
 	if not await _climb_haul(): return
 	await _stop_at(696)
 	await _tap(KEY_F)
@@ -85,7 +82,6 @@ func _run() -> void:
 	await _tap(KEY_F)
 	await _frames(72)
 	await _ride_glacier_lift()
-	await _balloon()
 	_hold([])
 	await _frames(112)
 	for fault in failures: push_error(fault)
@@ -161,16 +157,99 @@ func _duel() -> void:
 	print("FIRST ASCENT duel low HP: ", low)
 	_expect(retreat, "the guardian regains space against a close attacker")
 
+func _guarded_gallery() -> bool:
+	await _hop(KEY_A, 26)
+	await _stop_at(1290)
+	await _stop_at(1720)
+	await _hop(KEY_D, 13)
+	await _stop_at(1730)
+	await _hop(KEY_A, 28)
+	await _stop_at(1550)
+	await _hop(KEY_D, 24)
+	_hold([KEY_D])
+	for step in 110:
+		if rider.position.x > 1720 and rider.is_on_floor(): break
+		await _frames(1)
+	_expect(GameManager.current_room_id == "nightwatch_gallery", "clock, loft, then patrol gallery")
+	await _stop_at(2080)
+	_expect(GameManager.player_hp == GameManager.player_max_hp, "maintaining speed evades the gallery dive")
+	if not await _skirmish("GlacierGuard"): return false
+	var before := GameManager.player_hp
+	await _stop_at(2315)
+	await _hop(KEY_D, 26)
+	_hold([KEY_D])
+	for step in 160:
+		if rider.position.x >= 2562 and rider.is_on_floor(): break
+		await _frames(1)
+	_expect(rider.position.y < 300 and rider.is_on_floor(), "clear the ice keel and land before the tower")
+	await _hop(KEY_D, 26)
+	await _stop_at(2802)
+	_expect(rider.position.y < 230 and GameManager.player_hp == before, "a running jump clears the tower")
+	_expect(not GameManager.is_room_discovered(get_tree().current_scene.scene_file_path, "sealed_ice_archive"),
+		"crossing below the archive must not reveal it")
+	await _hop(KEY_D, 26)
+	await _stop_at(3005)
+	return true
+
+func _hop(direction: Key, n: int) -> void:
+	_hold([direction, KEY_SPACE])
+	await _frames(n)
+
+func _skirmish(actor: String) -> bool:
+	var enemy = get_tree().current_scene.get_node(actor)
+	var flag: String = enemy.victory_flag
+	var last_hit := -50
+	var first_hp := GameManager.player_hp
+	var low := first_hp
+	var evaded := false
+	for i in 950:
+		low = mini(low, GameManager.player_hp)
+		if not is_instance_valid(rider) or rider._is_dead:
+			_fail("lost to " + actor)
+			return false
+		if not is_instance_valid(enemy) or enemy._is_dead: break
+		var gap := float(enemy.position.x - rider.position.x)
+		var keys := [KEY_S]
+		var toward := KEY_D if gap > 0 else KEY_A
+		var away := KEY_A if gap > 0 else KEY_D
+		var dx := absf(gap)
+		if not rider.is_on_floor() and dx < 145 and rider.velocity.x * gap > 0 and absf(rider.velocity.x) > 46:
+			keys = [away]
+		elif dx < 77:
+			keys = [away]
+		elif gap * rider._facing < 0 or (dx > 105 and (rider.velocity.x * gap <= 0
+				or rider.velocity.x * rider.velocity.x / 1700 < dx - 92)):
+			keys = [toward]
+		# At one blade's reach the second bell comes back late. Let it leave before jumping.
+		var echo: bool = enemy.scene_file_path.ends_with("/BellCourier.tscn") and enemy.enraged
+		if (enemy.state == enemy.Beat.TELL and not echo and enemy.warning - enemy.age < 0.17
+				or enemy.state == enemy.Beat.COMMIT and enemy.age < 0.33):
+			keys = [KEY_S]
+			keys.append(KEY_SPACE)
+			evaded = true
+		if absf(gap) < 118 and i - last_hit >= 20:
+			last_hit = i
+			keys.append(KEY_J)
+		_hold(keys)
+		await _frames(1)
+	_hold([])
+	await _frames(30)
+	_expect(evaded and low == first_hp, "read and evade " + actor)
+	_expect(GameManager.has_story_flag(flag), "won " + actor)
+	var saved = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
+	_expect(saved.story_flags.get(flag, false), "saved " + actor)
+	return true
+
 func _balloon() -> void:
-	# Skip the beacon and follow the harder path back up from the valley.
-	await _stop_at(6700)
-	await _tap(KEY_F)
-	_expect(GameManager.has_story_flag("cirque_pilot_log"), "tag can be read before the basket")
+	# No letter, coat or optional grip wax is required for this crossing.
 	await _stop_at(7020)
 	await _tap(KEY_F)
 	await _frames(40)
 	_expect(not GameManager.has_story_flag("cirque_burner_lit"), "no ignition without a spark")
-	await _stop_at(7910)
+	await _stop_at(7908)
+	await _tap(KEY_F)
+	await _frames(50)
+	_expect(GameManager.current_room_id == "cirque_pass","empty socket cannot open the shaft")
 	await _stop_at(5195)
 	await _tap(KEY_F)
 	_expect(GameManager.has_story_flag("cirque_matches"), "red tent yields matches")
@@ -187,12 +266,14 @@ func _balloon() -> void:
 	if GameManager.current_room_id != "cirque_cloud":
 		failures.append("did not reach the cloud station")
 		return
-	await _stop_at(11050)
+	await _stop_at(10454)
 	await _tap(KEY_F)
+	_expect(GameManager.has_story_flag("cirque_haul_pin"), "wind station releases its spare pin")
+	_expect(not GameManager.has_story_flag("cirque_cloud_spurs"), "wax is optional")
 	await _stop_at(10040)
 	await _tap(KEY_F)
 	await _frames(483)
-	_expect(GameManager.has_story_flag("cirque_cloud_spurs") and GameManager.current_room_id == "cirque_balloon", "wax returns with the rider")
+	_expect(GameManager.current_room_id == "cirque_balloon", "pin returns with the rider")
 
 func _ride_glacier_lift() -> void:
 	await _stop_at(3250)
@@ -220,6 +301,7 @@ func _take_hatch() -> bool:
 	return true
 
 func _climb_haul() -> bool:
+	await _balloon()
 	if not await _take_hatch(): return false
 	await _stop_at(3778)
 	await _tap(KEY_F)

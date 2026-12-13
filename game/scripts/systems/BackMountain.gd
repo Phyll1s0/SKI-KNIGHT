@@ -115,6 +115,11 @@ func build(path: Node2D, map: Node2D, rooms: Array[Dictionary], hall: String, lo
 	prize.gold_reward = {"mail": 6, "thaw": 9}.get(station, 24)
 	prize.interaction_radius = 78
 	add_child(prize)
+	const Relics := preload("res://scripts/systems/TrailRelics.gd")
+	if station == "mail":
+		Relics.lay(self,"coat_batting","WoolRoll",Vector2(636,481))
+	if station == "thaw":
+		Relics.lay(self,"coat_copper","CopperSpool",Vector2(1288,393))
 
 	var lower := "rescue_%s_back" % station
 	var upper := lower+"_ledge"
@@ -136,10 +141,10 @@ func build(path: Node2D, map: Node2D, rooms: Array[Dictionary], hall: String, lo
 		if room.id==loft: room.exits.append(to_high)
 	var deck_region := Rect2(global_position+route.prize-Vector2(185,170),Vector2(370,205))
 	var camera := Rect2(global_position,Vector2(width,1000))
-	rooms.append({"id":lower,"name":route.names[0],"landmark":route.mark,"rect":camera,"camera":camera,"challenge":"沿山腹换到夹层，或寻路上架",
+	rooms.append({"id":lower,"hidden":true,"name":route.names[0],"landmark":route.mark,"rect":camera,"camera":camera,"challenge":"沿山腹换到夹层，或寻路上架",
 		"exits":[_exit(map,lower,hall,inner_entry,hall_door),_exit(map,lower,loft,inner_exit,loft_door),
 		map.make_room_exit(lower+"_up",global_position+route.prize+Vector2.DOWN*115,"up",upper,"branch")]})
-	rooms.append({"id":upper,"name":route.names[1],"landmark":route.item,"rect":deck_region,"camera":camera,"challenge":"取走旧物，再落回底道",
+	rooms.append({"id":upper,"hidden":true,"name":route.names[1],"landmark":route.item,"rect":deck_region,"camera":camera,"challenge":"取走旧物，再落回底道",
 		"challenge_flag":prize.cache_id,"exits":[map.make_room_exit(upper+"_down",global_position+route.prize,"down",lower,"branch")]})
 
 func _exit(map: Node, from: String, to: String, here: Node2D, there: Node2D) -> Dictionary:

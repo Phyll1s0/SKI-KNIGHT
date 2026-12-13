@@ -17,6 +17,7 @@ const GOGGLES_UPGRADE_COST := 50
 const ICE_PULSE_OATH_COST := 60
 const ICE_PULSE_OATH_FLAG := "oath_ice_pulse_purchased"
 
+const Relics := preload("res://scripts/systems/TrailRelics.gd")
 const Leaf := preload("res://scripts/ui/OutfitterLeaf.gd")
 const Slots := preload("res://autoload/EquipmentManager.gd").Slot
 const OATH := -1
@@ -67,6 +68,13 @@ func _toggle_shop() -> void:
 	shop_panel.visible = _open
 	get_tree().paused = _open
 	if _open:
+		if not EquipmentManager.has_unlocked(Slots.SUIT) and not StoryLogManager.is_read("winter_pattern"):
+			var samples: Array[String] = []
+			for i in Relics.FABRIC.size():
+				samples.append("%s　·　%s" % [Relics.GOODS[Relics.FABRIC[i]][1],Relics.CLUES[i]])
+			StoryLogManager.record_entry("winter_pattern","风雪针样",
+				"「哪儿最挡风？我总看他们把旧东西留在哪儿。」\n\n"+"\n".join(samples)+"\n\n工坊压缝　·　%d G" % SUIT_COST,
+				shop_name, "商人手记")
 		_refresh_ui()
 	else:
 		get_viewport().gui_release_focus()
@@ -82,7 +90,8 @@ func _owned(id: int) -> bool:
 func _missing(id: int) -> String:
 	match id:
 		Slots.SUIT:
-			if not GameManager.has_suit_fragment: return "缺雪服碎片"
+			var count := Relics.thread_count()
+			if count != Relics.FABRIC.size(): return "衣料  %d / 3" % count
 		Slots.GOGGLES:
 			if not EquipmentManager.has_equipment(Slots.GOGGLES): return "缺雪镜"
 			if not GameManager.has_goggles_part: return "缺镜片零件"
@@ -95,6 +104,7 @@ func _refresh_ui(_amount: int = 0) -> void:
 	for i in _shelf.size():
 		var id: int = _shelf[i]
 		shop_panel.update_offer(i,_missing(id),_owned(id))
+	shop_panel.update_pattern()
 	shop_panel.refresh_focus()
 
 func _purchase(id: int, persist := true) -> bool:

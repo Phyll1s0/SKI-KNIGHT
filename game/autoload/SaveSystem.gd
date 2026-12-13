@@ -109,6 +109,7 @@ func save() -> void:
 		"story_flags": GameManager.story_flags,
 		"discovered_rooms": GameManager.discovered_rooms,
 		"charted_tracks": GameManager.charted_tracks,
+		"sighted_places": GameManager.sighted_places,
 		"equipment": {
 			"helmet":    EquipmentManager.equipment_level[EquipmentManager.Slot.HELMET],
 			"goggles":   EquipmentManager.equipment_level[EquipmentManager.Slot.GOGGLES],
@@ -147,6 +148,7 @@ func save_room_progress_only() -> void:
 	var data: Dictionary = parsed
 	data["discovered_rooms"] = GameManager.discovered_rooms
 	data["charted_tracks"] = GameManager.charted_tracks
+	data["sighted_places"] = GameManager.sighted_places
 	var write_file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if write_file == null:
 		return
@@ -192,7 +194,7 @@ func load_save(show_chapter := false) -> bool:
 	GameManager.has_goggles_part   = data.get("has_goggles_part",  false)
 	var saved_discovered_rooms: Variant = data.get("discovered_rooms", null)
 	GameManager.discovered_rooms = saved_discovered_rooms.duplicate(true) if saved_discovered_rooms is Dictionary else {}
-	GameManager.restore_chart(data.get("charted_tracks"))
+	GameManager.restore_chart(data.get("charted_tracks"),data.get("sighted_places"))
 	GameManager.current_room_scene = ""
 	GameManager.current_room_id = ""
 	GameManager.current_room_name = ""

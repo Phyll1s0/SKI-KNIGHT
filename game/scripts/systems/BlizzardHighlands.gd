@@ -1,5 +1,5 @@
 extends "res://scripts/systems/BaseMap.gd"
-# The valley is sheltered; the exposed traverse trades warmth for speed.
+# Houses and lee pockets protect against the same wind that drives the skier.
 
 const _MAP_VISUAL_HELPER := preload("res://scripts/systems/MapVisualHelper.gd")
 const _BLIZZARD_SURFACE_TEXTURE := "res://assets/generated/terrain/blizzard_hardpack_surface.png"
@@ -106,7 +106,10 @@ func _tailwind_duration() -> float:
 	return 3.5 if GameManager.has_story_flag("highland_wind_vane_calibrated") else _TAILWIND_WINDOW_DURATION
 
 func _is_cold_exposed(at: Vector2) -> bool:
-	return at.x >= 1180.0 and at.x < 2600.0 and at.y <= _TAILWIND_TRIAL_MAX_Y
+	if at.y < 0 or at.x < 890 or not _shelter_at(at).is_empty(): return false
+	# The high forge and the flag lodge are roofed even when the lake is exposed.
+	if at.x >= 2740 and at.x <= 3790: return false
+	return at.x < 9250
 
 func _apply_wind(delta: float) -> void:
 	if not is_instance_valid(_player):

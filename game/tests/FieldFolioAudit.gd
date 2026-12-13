@@ -23,6 +23,7 @@ func _run() -> void:
 	await _check_camp(map)
 	await _check_field(map)
 	await _check_chart(map)
+	await _check_hidden_entrance(map)
 	for failure in failures:
 		push_error("FIELD_FOLIO: " + failure)
 	if failures.is_empty(): print("FIELD_FOLIO_AUDIT_OK")
@@ -156,6 +157,50 @@ func _check_chart(map) -> void:
 	_expect(CHART.skill_pass(seal) and CHART.locked(seal), "a breakable shortcut starts as a skill pass")
 	GameManager.set_story_flag(seal.unlock_flag, true)
 	_expect(not CHART.skill_pass(seal) and not CHART.locked(seal), "a broken seal stays a normal passage")
+
+func _check_hidden_entrance(map) -> void:
+	var mini = map.get_node("HUD/Minimap")
+	var atlas = mini.full_map
+	var file: String = map.scene_file_path
+	GameManager.clear_room_progress()
+	SnowOathManager.set_loadout(["pathfinding_bell"])
+	var host := "rescue_mail_hall"
+	var secret := "rescue_mail_back"
+	var edge := {}
+	for room in mini._rooms:
+		if room.id != host: continue
+		for gate in room.exits:
+			if gate.target_room == secret: edge = gate
+	_expect(not edge.is_empty(), "the archive connects to its old hall")
+	if edge.is_empty(): return
+	GameManager.discover_room(file,host)
+	GameManager.chart_ground(file,host,edge.position)
+	GameManager.enter_room(file,host,"")
+	atlas.open_map()
+	_expect(CHART.unseen_secret(file,edge), "standing at the hidden mouth is not discovery")
+	_expect(atlas._frontiers.all(func(m): return m.edge.target_room!=secret), "no hidden frontier")
+	for panel in [mini,atlas]:
+		_expect(panel._get_pathfinding_preview_rooms().all(func(r):return r.id!=secret),
+			"the bell never reveals an unentered recess")
+	for point in mini._points:
+		if point.pos.distance_to(edge.position)<48:
+			_expect(not mini._point_visible(point), "the live marker also disappears")
+	atlas.close_map()
+	GameManager.discover_room(file,secret)
+	GameManager.chart_ground(file,secret,edge.passage_peer)
+	var stored: Variant = JSON.parse_string(JSON.stringify(GameManager.charted_tracks))
+	GameManager.restore_chart(stored)
+	atlas.open_map()
+	_expect(not CHART.unseen_secret(file,edge), "hidden passage is charted after entry and restore")
+	_expect(atlas._get_selected_room().exits.has(edge), "the chart now pairs the actual mouths")
+	var place := Vector2(250,140)
+	atlas._register_mouth(place,{"destination":"inner","target":secret,"sill":edge.position,"peer":edge.passage_peer})
+	_expect(atlas._follow_mouth(atlas._mouth_at(place)), "click follows the discovered entrance")
+	var runs: Array = atlas._survey.inked_runs(file,secret)
+	_expect(not runs.is_empty() and atlas._survey_center(atlas._get_selected_room(),runs)==edge.passage_peer,
+		"arrive at the opposite sill, never the room midpoint")
+	atlas.close_map()
+	SnowOathManager.set_loadout(["return_edge"])
 
 func _pin_click(atlas, twice: bool) -> void:
 	for down in [true, false]:

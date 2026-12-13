@@ -70,6 +70,8 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_refresh_room_membership()
 	_update_room_clear_oath(delta)
+	if cold_zone and is_instance_valid(_player):
+		_tick_exposure(delta)
 
 var _road_zoom := Vector2.ZERO
 
@@ -168,6 +170,10 @@ func setup_map_rooms(definitions: Array[Dictionary], root_name: String = "MapRoo
 			well.build(self,definitions,wells.ROUTES[chapter])
 			preload("res://scripts/systems/SummitWorkshop.gd").install(self,definitions,well)
 		preload("res://scripts/systems/TraverseLinks.gd").append_exits(self,definitions)
+	var unmarked := {}
+	for definition in definitions:
+		if definition.get("hidden", false):
+			unmarked[definition.id] = true
 	var room_root := Node2D.new()
 	room_root.name = root_name
 	add_child(room_root)
@@ -180,6 +186,7 @@ func setup_map_rooms(definitions: Array[Dictionary], root_name: String = "MapRoo
 		room.challenge_name = String(definition.get("challenge", ""))
 		room.challenge_flag = String(definition.get("challenge_flag", ""))
 		room.room_rect = definition["rect"]
+		room.chart_station = definition.get("station", Vector2.INF)
 		room.outline = definition.get("outline", PackedVector2Array())
 		room.camera_rect = definition["camera"]
 		room.camera_zoom = definition.get("zoom", 0.0)
@@ -187,6 +194,8 @@ func setup_map_rooms(definitions: Array[Dictionary], root_name: String = "MapRoo
 		var room_exits: Array[Dictionary] = []
 		for exit_data in definition.get("exits", []):
 			if exit_data is Dictionary:
+				if not exit_data.has("destination_scene") and unmarked.has(exit_data.target_room):
+					exit_data.hidden = true
 				room_exits.append(exit_data)
 		room.exits = room_exits
 		room_root.add_child(room)
@@ -313,18 +322,16 @@ func _process(delta: float) -> void:
 		_enemy_unstuck_timer = _ENEMY_RUNTIME_UNSTUCK_INTERVAL
 		_unstuck_active_enemies()
 
-	# 寒冷扣血
-	if not cold_zone:
-		return
-	if not is_instance_valid(_player):
-		return
-	if _active_map_room_id.begins_with("rescue_") or EquipmentManager.is_cold_proof() or not _is_cold_exposed(_player.global_position):
+
+func _tick_exposure(delta: float) -> void:
+	if SceneManager.is_world_input_blocked() or _player.is_traversing_depth(): return
+	if EquipmentManager.is_cold_proof() or not _is_cold_exposed(_player.global_position):
 		_cold_timer = 0.0
 		return
 	_cold_timer += delta
 	if _cold_timer >= 1.0:
-		_cold_timer = 0.0
-		_player.take_damage(cold_damage_per_sec, Vector2.ZERO, "寒冷区域")
+		_cold_timer -= 1.0
+		_player.lose_warmth(cold_damage_per_sec)
 
 func _is_cold_exposed(_at: Vector2) -> bool:
 	return true

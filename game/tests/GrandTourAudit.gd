@@ -196,6 +196,7 @@ func _cabin_and_viaduct() -> bool:
 	await _use(6222)
 	await _stop_at(5940)
 	await _hop(KEY_D, 23)
+	await _use(6366, "WoolRoll")
 	await _use(6717)
 	await _use(7320)
 	await _use(6837)
@@ -271,6 +272,7 @@ func _cirque() -> bool:
 		if rider.is_on_floor() and rider.position.y < -2900:
 			break
 	await _use(1450)
+	await _use(1688,"CopperSpool")
 	await _use(2220)
 	await _use(1683)
 	await _use(2760)
@@ -300,7 +302,9 @@ func _cirque() -> bool:
 	await _use(7020, "SoundingBalloon")
 	await _tap(KEY_F)
 	await _frames(461)
+	await _use(10454,"HaulPin")
 	await _use(11050)
+	await _use(11234,"WeatherCloth")
 	await _stop_at(10040)
 	await _tap(KEY_F)
 	await _frames(472)
@@ -351,6 +355,7 @@ func _wind_workshop() -> bool:
 	await _stop_at(460)
 	await _tap(KEY_F)
 	await _tap(KEY_ENTER)
+	_expect(EquipmentManager.is_cold_proof(),"the three swatches make a coat before the wind")
 	await _tap(KEY_F)
 	await _use(946)
 	await _use(1080)
@@ -716,8 +721,7 @@ func _chain_memory() -> bool:
 	await _stop_at(8276)
 	var car := foundry.get_node("EchoHoist") as Node2D
 	await _ride(car, true)
-	await _stop_at(7660)
-	await _frames(52)
+	await _wait_for_press()
 	await _use(6880, "ReturnChime")
 	await _use(7250, "ToneArch")
 	await _frames(46)
@@ -788,7 +792,16 @@ func _both_hammers() -> bool:
 	await _stop_at(7248)
 	await _tap(KEY_SPACE)
 	await _frames(132)
-	await _use(6698, "CoolWater")
+	await _stop_at(6698)
+	var water := vault.get_node("CoolWater") as Node2D
+	_expect(water.global_position.distance_to(rider.global_position) < 100.0, "reach the cooling flue")
+	if GameManager.player_hp < GameManager.player_max_hp:
+		_expect(InteractionFocus.focused == water, "use cooling water when injured")
+		await _tap(KEY_F)
+		await _frames(9)
+		_expect(GameManager.player_hp == GameManager.player_max_hp, "cooling water restores health")
+	else:
+		_expect(InteractionFocus.focused != water, "no supply prompt when healthy")
 	await _stop_at(6260)
 	await _stop_at(5945)
 	await _ferry(-20070)
@@ -1037,64 +1050,6 @@ func _take_plate(key: String, complete: bool) -> bool:
 	var file = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
 	_expect(GameManager.gold == purse + 28 and file.story_flags.get(key, false), "measurement autosave " + key)
 	_expect(gate.is_open() == complete, "door matches progress " + key)
-	return true
-
-
-func _hop(direction: Key, n: int) -> void:
-	_hold([direction, KEY_SPACE])
-	await _frames(n)
-
-
-func _skirmish(actor: String) -> bool:
-	var enemy = get_tree().current_scene.get_node(actor)
-	var flag: String = enemy.victory_flag
-	var last_hit := -50
-	var first_hp := GameManager.player_hp
-	var low := first_hp
-	var evaded := false
-	for i in 950:
-		low = mini(low, GameManager.player_hp)
-		if not is_instance_valid(rider) or rider._is_dead:
-			_fail("lost to " + actor)
-			return false
-		if not is_instance_valid(enemy) or enemy._is_dead:
-			break
-		var gap := float(enemy.position.x - rider.position.x)
-		var keys := [KEY_S]
-		var toward := KEY_D if gap > 0 else KEY_A
-		var away := KEY_A if gap > 0 else KEY_D
-		var dx := absf(gap)
-		if not rider.is_on_floor() and dx < 145 and rider.velocity.x * gap > 0 and absf(rider.velocity.x) > 46:
-			keys = [away]
-		elif dx < 77:
-			keys = [away]
-		elif (
-			gap * rider._facing < 0
-			or (
-				dx > 105 and (rider.velocity.x * gap <= 0 or rider.velocity.x * rider.velocity.x / 1700 < dx - 92)
-			)
-		):
-			keys = [toward]
-		# At one blade's reach the second bell comes back late. Let it leave before jumping.
-		var echo: bool = actor == "BellCourier" and enemy.enraged
-		if (
-			enemy.state == enemy.Beat.TELL and not echo and enemy.warning - enemy.age < 0.17
-			or enemy.state == enemy.Beat.COMMIT and enemy.age < 0.33
-		):
-			keys = [KEY_S]
-			keys.append(KEY_SPACE)
-			evaded = true
-		if absf(gap) < 118 and i - last_hit >= 20:
-			last_hit = i
-			keys.append(KEY_J)
-		_hold(keys)
-		await _frames(1)
-	_hold([])
-	await _frames(30)
-	_expect(evaded and low == first_hp, "read and evade " + actor)
-	_expect(GameManager.has_story_flag(flag), "won " + actor)
-	var saved = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
-	_expect(saved.story_flags.get(flag, false), "saved " + actor)
 	return true
 
 

@@ -27,6 +27,7 @@ static func trail_count() -> int:
 @export var prompt_action_text: String = "打开补给"
 @export var interaction_radius: float = 130.0
 
+const Relics := preload("res://scripts/systems/TrailRelics.gd")
 const Hardware := preload("res://scripts/systems/TrailHardware.gd")
 @onready var visual_root: Hardware = $VisualRoot
 
@@ -41,6 +42,8 @@ func _ready() -> void:
 	set_collision_mask_value(1, false)
 	set_collision_mask_value(2, true)
 	_resolved_cache_id = _resolve_cache_id()
+	if Relics.SEALS.has(_resolved_cache_id):
+		GameManager.story_flag_changed.connect(_catch_released)
 	_opened = GameManager.has_story_flag(_resolved_cache_id)
 	if _keepsake() != Hardware.Part.CACHE and prompt_action_text == "打开补给":
 		prompt_action_text = "拾取"
@@ -77,8 +80,19 @@ func use_focused() -> void:
 		rider.reach_for_keepsake(global_position)
 	_open_cache()
 
+func _catch_released(key: String, _value: bool) -> void:
+	if key == Relics.SEALS[_resolved_cache_id][0]:
+		_refresh_prompt()
+
+func _sealed() -> bool:
+	return Relics.SEALS.has(_resolved_cache_id) and not GameManager.has_story_flag(Relics.SEALS[_resolved_cache_id][0])
+
 func _open_cache() -> void:
 	if _opened:
+		return
+	if _sealed():
+		var seal: Array = Relics.SEALS[_resolved_cache_id]
+		NotificationManager.show_item_acquired(seal[2],seal[3])
 		return
 	_opened = true
 	GameManager.set_story_flag(_resolved_cache_id, true)
@@ -119,6 +133,18 @@ func _keepsake() -> Hardware.Part:
 
 func _apply_open_visuals(animate := true) -> void:
 	var piece := _keepsake()
+	if Relics.GOODS.has(_resolved_cache_id):
+		var token := Relics.icon(Relics.GOODS[_resolved_cache_id][0])
+		visual_root.texture = token.atlas
+		visual_root.region_rect = token.region
+		visual_root.scale = Vector2.ONE * 57.0 / token.get_height()
+		visual_root.offset = Vector2.UP * token.get_height() * 0.5
+		visual_root.visible = not _opened or animate
+		if _opened and animate:
+			var lift := create_tween().set_parallel()
+			lift.tween_property(visual_root, "position:y", -32.0, 0.28).as_relative()
+			lift.tween_property(visual_root, "modulate:a", 0.0, 0.32)
+		return
 	if piece != Hardware.Part.CACHE:
 		visual_root.display(piece)
 		if piece in [Hardware.Part.GUIDE_DIAL, Hardware.Part.HOME_DIAL]:
@@ -140,7 +166,7 @@ func _apply_open_visuals(animate := true) -> void:
 func _refresh_prompt() -> void:
 	prompt_label.text = "[%s] %s" % [
 		KeybindManager.get_prompt_text("interact"),
-		prompt_action_text,
+		Relics.SEALS[_resolved_cache_id][1] if _sealed() else prompt_action_text,
 	]
 
 func _resolve_cache_id() -> String:

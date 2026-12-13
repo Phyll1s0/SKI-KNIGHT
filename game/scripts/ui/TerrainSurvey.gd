@@ -13,11 +13,14 @@ func collect(map: Node, definitions: Array[Dictionary]) -> void:
 	_ink.clear()
 	cabins.clear()
 	drafts.clear()
+	rooms = definitions.duplicate()
+	rooms.sort_custom(func(a: Dictionary, b: Dictionary): return a.rect.get_area() < b.rect.get_area())
+	if map.has_method("survey_routes"):
+		map.survey_routes(self)
+		return
 	if map.is_inside_tree():
 		for wind in map.get_tree().get_nodes_in_group("wind_column"):
 			if map.is_ancestor_of(wind): drafts.append(wind.survey_draft())
-	rooms = definitions.duplicate()
-	rooms.sort_custom(func(a: Dictionary, b: Dictionary): return a.rect.get_area() < b.rect.get_area())
 	for body: StaticBody2D in map.find_children("*", "StaticBody2D", true, false):
 		if body.name in [&"WallLeft",&"WallRight",&"LakeBoundaryWall",&"WallLeftExt",&"WallRightExt"]: continue
 		if not body.is_visible_in_tree() or not (body.collision_layer & 1):
@@ -128,13 +131,27 @@ func room_at(at: Vector2) -> String:
 			return room.id
 	return ""
 
+func landing_below(id: String, at: Vector2) -> Vector2:
+	var distance := 218.0
+	var landing := at
+	for run: Array in runs.get(id,[]):
+		var a: Vector2 = run[0]
+		var b: Vector2 = run[1]
+		if run[2] or at.x < minf(a.x,b.x) or at.x > maxf(a.x,b.x):
+			continue
+		var y := remap(at.x,a.x,b.x,a.y,b.y)
+		if y >= at.y and y - at.y < distance:
+			distance = y - at.y
+			landing.y = y
+	return landing
+
 func local_floor_span(at: Vector2, reach: float, scene_path: String) -> Vector2:
 	var low := at.y
 	var high := at.y
 	for id: String in runs:
-		if not GameManager.is_room_discovered(scene_path, id):
+		if not GameManager.chart_has_room(scene_path, id):
 			continue
-		for run: Array in runs[id]:
+		for run: Array in inked_runs(scene_path,id):
 			var a: Vector2 = run[0]
 			var b: Vector2 = run[1]
 			if run[2] or at.x < minf(a.x,b.x) or at.x > maxf(a.x,b.x):
@@ -144,11 +161,6 @@ func local_floor_span(at: Vector2, reach: float, scene_path: String) -> Vector2:
 				low = minf(low,floor_y)
 				high = maxf(high,floor_y)
 	return Vector2(low,high)
-
-static func draw_rider(canvas: Control, pos: Vector2, facing: float) -> void:
-	canvas.draw_circle(pos, 9, Color("#152024"))
-	canvas.draw_circle(pos, 8.6, Color("#fff2ce"), false, 1.5, true)
-	canvas.draw_colored_polygon(PackedVector2Array([pos+Vector2(6.5*facing,0),pos+Vector2(-4.5*facing,-5.5),pos+Vector2(-4.5*facing,5.5)]), Color("#fff0a9"))
 
 func _record(a: Vector2, b: Vector2, track: bool, depths := Vector2.ZERO) -> void:
 	# A continuous floor can cross several rooms, including a smaller nested room.

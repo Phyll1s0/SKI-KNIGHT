@@ -72,7 +72,23 @@ func build(map: Node2D, definitions: Array[Dictionary], inner_door: Vector2) -> 
 	_register(LENS,"绞盘暗室",Rect2(4030,0,520,613),"上升的配重",StoryLogManager.get_read_flag(PRINT))
 	const Cirque := preload("res://scripts/systems/EastCirque.gd")
 	var snow := _foot(PackedVector2Array(Cirque.VALLEY),7908)
+	# The red cord on the cloud platform fits the empty eye on the hatch.
+	# A rider already through the old winch keeps the return route on upgrade.
+	const Relics := preload("res://scripts/systems/TrailRelics.gd")
+	var cleared := GameManager.has_story_flag("boss1_defeated") or GameManager.has_story_flag(RELEASE) \
+			or GameManager.is_room_discovered(map.scene_file_path,BASIN)
+	var latch := "" if cleared else Relics.PIN_FLAG
 	_passage("SledHatch",snow,_foot(ground,218),"cirque_pass",BASIN,"down","",true)
+	var hatch := map.get_node("SledHatch")
+	hatch.unlock_flag = latch
+	hatch.missing_part = "空销孔"
+	hatch.caption = "红绳的另一头，系着测风所的风袋。"
+	hatch.socket = Relics.mount(hatch,Relics.PIN,Vector2(58,-86),53)
+	hatch._refresh()
+	for room in rooms:
+		if room.id == "cirque_pass":
+			for way in room.exits:
+				if way.target_room == BASIN: way.unlock_flag = latch
 	_link("sled_fork",to_global(_foot(ground,404)),to_global(bridge[0]),BASIN,TRESTLE,"up")
 	_link("sled_bed",to_global(_foot(ground,3380)),to_global(_foot(ground,3490)),BASIN,DRUM,"right")
 	_link("sled_drop",to_global(roof[-1]),to_global(_foot(ground,3450)),TRESTLE,DRUM,"right")

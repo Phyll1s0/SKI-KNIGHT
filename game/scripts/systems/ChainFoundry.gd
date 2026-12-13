@@ -9,7 +9,7 @@ const BED := [Vector2(3490,1520),Vector2(3750,1520),Vector2(4020,1578),Vector2(4
 	Vector2(4770,1680),Vector2(4980,1694),Vector2(5270,1731),Vector2(5520,1740),Vector2(5800,1703),
 	Vector2(6030,1665),Vector2(6280,1620),Vector2(6480,1610),Vector2(6670,1620),
 	Vector2(6880,1662),Vector2(7110,1732),Vector2(7310,1750),Vector2(7540,1741),Vector2(7690,1722),
-	Vector2(7900,1664),Vector2(8080,1665),Vector2(8220,1686),Vector2(8380,1686),Vector2(8510,1650)]
+	Vector2(7900,1664),Vector2(8080,1665),Vector2(8220,1684),Vector2(8380,1684),Vector2(8510,1650)]
 
 func _ready() -> void:
 	var shape := PackedVector2Array(BED)

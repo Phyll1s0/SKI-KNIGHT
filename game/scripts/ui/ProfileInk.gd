@@ -1,0 +1,107 @@
+extends RefCounted
+
+const SHADE := Color("#091721")
+const EDGE := Color("#678695")
+const ROCK := Color("#334d5b")
+const SNOW := Color("#d8ebe8")
+
+
+# Join matching endpoints before stroking. Boundaries between rooms never
+# change the nib, and a second nearby floor stays a separate stroke.
+static func collect(
+	survey, offset: Vector2, scale: float, clip: Rect2, scene: String, only := ""
+) -> Array[PackedVector2Array]:
+	var segments: Array[PackedVector2Array] = []
+	var margins := clip.grow(-1.7)
+	for id: String in survey.runs:
+		if not only.is_empty() and only != id:
+			continue
+		if not id.is_empty() and not GameManager.chart_has_room(scene, id):
+			continue
+		for run: Array in survey.inked_runs(scene, id):
+			# Rigging, wind and the skier's trajectory are not terrain.
+			if run[2]:
+				continue
+			var a: Vector2 = offset + run[0] * scale
+			var b: Vector2 = offset + run[1] * scale
+			if a.x > b.x:
+				var swap := a
+				a = b
+				b = swap
+			if a.x > clip.end.x or b.x < clip.position.x:
+				continue
+			var span: Vector2 = survey.clip_interval(a, b, margins)
+			if span.x >= span.y:
+				continue
+			var start := a.lerp(b, span.x)
+			var end := a.lerp(b, span.y)
+			if end.x - start.x > 0.04:
+				segments.append(PackedVector2Array([start, end]))
+	segments.sort_custom(func(a, b): return a[0].x < b[0].x)
+	var trails: Array[PackedVector2Array] = []
+	var cut := minf(scale * 2.4, 1.25)
+	for seg in segments:
+		var best := -1
+		var score := INF
+		for j in trails.size():
+			var stroke := trails[j]
+			var tail := stroke[-1]
+			if tail.distance_squared_to(seg[0]) > cut * cut:
+				continue
+			var alignment := (tail - stroke[-2]).angle_to(seg[1] - seg[0])
+			var gap := absf(alignment) + tail.distance_to(seg[0])
+			if gap < score:
+				score = gap
+				best = j
+		if best < 0:
+			trails.append(seg)
+		else:
+			trails[best].append(seg[-1])
+	return trails
+
+
+static func curved(points: PackedVector2Array, radius: float) -> PackedVector2Array:
+	if points.size() < 3:
+		return points
+	var road := PackedVector2Array([points[0]])
+	for i in range(1, points.size() - 1):
+		var p := points[i]
+		var d := minf(radius, minf(p.distance_to(points[i - 1]), p.distance_to(points[i + 1])) * 0.44)
+		var a := p.move_toward(points[i - 1], d)
+		var b := p.move_toward(points[i + 1], d)
+		if d < 1.5 or absf((p - a).angle_to(b - p)) < 0.045:
+			road.append(p)
+			continue
+		for j in 5:
+			var t := j / 4.0
+			road.append(a.lerp(p, t).lerp(p.lerp(b, t), t))
+	road.append(points[-1])
+	return road
+
+
+# Every line is ruled at a fixed screen thickness, even at a different zoom.
+# Work one layer at a time so branching paths meet without a dark gutter.
+static func snowline(canvas: Control, trails: Array, small: bool) -> void:
+	var nib := 4.1 if small else 8.6
+	var lines: Array[PackedVector2Array] = []
+	for path in trails:
+		if path.size() < 2 or path[0].distance_to(path[-1]) < (2.1 if small else 8.5):
+			continue
+		lines.append(curved(path, 5 if small else 15))
+	for line in lines:
+		stroke(canvas, line, SHADE, nib + 3.0, nib * 0.34)
+	for line in lines:
+		stroke(canvas, line, EDGE, nib, nib * 0.36)
+	for line in lines:
+		stroke(canvas, line, ROCK, nib - 1.65, nib * 0.31)
+	for line in lines:
+		stroke(canvas, line, SNOW, 1.58 if small else 2.6, 0.0)
+
+
+static func stroke(canvas: Control, points: PackedVector2Array, color: Color, width: float, dy := 0.0) -> void:
+	var stroke_line := points
+	if dy != 0:
+		stroke_line = Transform2D(0, Vector2.DOWN * dy) * points
+	canvas.draw_polyline(stroke_line, color, width, true)
+	for edge in [0, -1]:
+		canvas.draw_circle(stroke_line[edge], width * 0.5, color, true, -1, true)

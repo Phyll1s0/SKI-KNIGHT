@@ -8,6 +8,10 @@ var gold: Label
 var leave: Button
 var rows: Array[Dictionary] = []
 var workshop := false
+const Relics := preload("res://scripts/systems/TrailRelics.gd")
+var portrait: TextureRect
+var pattern: Control
+var samples: Array[TextureRect] = []
 
 func prepare(location: String, craft: bool, close: Callable) -> void:
 	workshop = craft
@@ -22,7 +26,19 @@ func prepare(location: String, craft: bool, close: Callable) -> void:
 	var names := location.split("·")
 	Book.label(page,names[0],Rect2(112,61,458,46),22,Book.TEAL,HORIZONTAL_ALIGNMENT_CENTER)
 	Book.title(page,names[-1],Rect2(94,108,492,61),45)
-	Book.image(page,merchant,Rect2(136,174,412,350))
+	portrait = Book.image(page,merchant,Rect2(136,174,412,350))
+	pattern = Control.new()
+	pattern.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page.add_child(pattern)
+	Book.band(pattern,367,138,523)
+	Book.image(pattern,Relics.icon(Relics.PATTERN),Rect2(242,351,43,43))
+	Book.label(pattern,"风雪针样",Rect2(292,349,154,43),21,INK.GOLD)
+	for i in Relics.FABRIC.size():
+		var x := 186+i*146
+		var item: Array = Relics.GOODS[Relics.FABRIC[i]]
+		samples.append(Book.image(pattern,Relics.icon(item[0]),Rect2(x-30,397,60,60)))
+		Book.label(pattern,item[1],Rect2(x-72,460,144,30),20,INK.IVORY,HORIZONTAL_ALIGNMENT_CENTER)
+		Book.label(pattern,Relics.CLUES[i],Rect2(x-72,491,144,31),17,Book.TEAL,HORIZONTAL_ALIGNMENT_CENTER)
 	Book.band(page,535,186,491)
 	Book.image(page,Book.emblem(Book.COIN),Rect2(272,553,42,42))
 	gold = Book.label(page,"",Rect2(329,550,199,47),29,INK.GOLD)
@@ -60,6 +76,13 @@ func update_offer(index: int, unavailable: String, owned: bool) -> void:
 	row.icon.modulate = Color("#81909e") if missing else Color.WHITE
 	row.buy.disabled = not can_buy
 	row.buy.visible = can_buy
+
+func update_pattern() -> void:
+	pattern.visible = not EquipmentManager.has_unlocked(EquipmentManager.Slot.SUIT)
+	portrait.size.y = 175.0 if pattern.visible else 350.0
+	for i in samples.size():
+		var found := Relics.owns(Relics.FABRIC[i])
+		samples[i].modulate = Color.WHITE if found else Color(0.58,0.69,0.74,0.63)
 
 func refresh_focus() -> void:
 	gold.text = str(GameManager.gold)

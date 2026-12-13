@@ -25,6 +25,27 @@ var arrival_ticks: Array[int] = []
 var _clock_map := 0
 var _clock_point := Vector2.ZERO
 
+# The lake is now exposed above the windbreak. Check every drop during a
+# clean detour so a patrol hit cannot hide behind weather or a later heal.
+func _watch_weather() -> Dictionary:
+	var trace := {"hp":GameManager.player_hp,"cold":0,"impacts":[]}
+	var note := func(value: int, _maximum: int):
+		var loss: int = trace.hp-value
+		trace.hp = value
+		if loss<=0: return
+		if rider._last_damage_source=="寒冷区域" and loss==rider.get_parent().cold_damage_per_sec:
+			trace.cold += loss
+		else:
+			trace.impacts.append(rider._last_damage_source)
+	trace.observe = note
+	GameManager.hp_changed.connect(note)
+	return trace
+
+func _check_weather(trace: Dictionary, limit: int) -> void:
+	GameManager.hp_changed.disconnect(trace.observe)
+	_expect(trace.impacts.is_empty(),"no stray hits in the wind: "+str(trace.impacts))
+	_expect(trace.cold<=limit,"unexpected exposure: %d > %d" % [trace.cold,limit])
+
 func _observe_ride() -> void:
 	if not is_instance_valid(rider) or not rider.is_inside_tree() or not arrival_ticks.is_empty(): return
 	var map := rider.get_parent()
@@ -80,8 +101,8 @@ func _run() -> void:
 	await _leave_haul()
 	if not await _cross_pass("BlizzardHighlands"): return
 	var glacier := "res://scenes/maps/GlacierMaze.tscn"
-	_expect(GameManager.is_room_discovered(glacier,"cirque_pass") and not GameManager.is_room_discovered(glacier,"cirque_ascent"),
-		"the high ridge reaches the saddle without charting the lower approach")
+	_expect(GameManager.is_room_discovered(glacier,"cirque_cloud") and GameManager.is_room_discovered(glacier,"cirque_ascent"),
+		"both the lower route and the aerie belong to the main journey")
 	await _rest(300)
 	await _cross_highlands()
 	await _rest(3000)
@@ -112,9 +133,13 @@ func _approach_glacier() -> bool:
 	await _stop_at(824)
 	await _tap(KEY_F)
 	_expect(GameManager.has_story_flag("glacier_melt_beacon_lit"), "lower basin beacon responds")
-	await _rest(2820)
-	await _ride_glacier_lift()
-	return true
+	await _stop_at(1455)
+	await _hop(KEY_S,24)
+	await _stop_at(1455)
+	await _tap(KEY_F)
+	await _frames(95)
+	_expect(GameManager.has_story_flag("glacier_weighbridge_lowered"), "latch the upper beam")
+	return await _guarded_gallery()
 
 func _clear(unit: CharacterBody2D, direction: Key) -> void:
 	_hold([direction])
@@ -338,10 +363,11 @@ func _retry_entrance(room: String, actor: String) -> bool:
 		_fail("refusing to dodge must cost a life: " + room)
 		return false
 	var start := Engine.get_physics_frames()
-	# Arrival health now depends on the chosen line. A full-health rider gets
-	# three or four mistakes; a wounded one can fall on the second hit.
-	_expect(hits == {"star_vault":2, "wind_chapel":4, "chain_crucible":4, "crown_sanctum":3}[room],
-			"unarmored contact budget in " + room)
+	# Health carried in from the pass varies. Validate the damage budget, not
+	# a fixed hit count that assumes the same mistakes on every approach.
+	var lethal_floor := ceili(entry_hp / 62.0)
+	var lethal_ceiling := mini(4, ceili(entry_hp / 21.0))
+	_expect(hits >= lethal_floor and hits <= lethal_ceiling, "unarmored contact budget in " + room)
 	for frame in 600:
 		await _frames(1)
 		if not is_instance_valid(rider): break

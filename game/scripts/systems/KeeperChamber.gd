@@ -32,10 +32,14 @@ static func install(map: Node2D, definitions: Array[Dictionary], key: String) ->
 	if key == "SnowyPeak": required = Course.CROWN_PATH+"_crossed"
 	for room in definitions:
 		if room.id == data[2]:
-			room.exits.append(map.make_room_exit("enter_"+data[0],data[3],"up",data[0],"boss","",required))
+			var entry: Dictionary = map.make_room_exit("enter_"+data[0],data[3],"up",data[0],"boss","",required)
+			entry.passage_peer = THRESHOLD
+			room.exits.append(entry)
+	var back: Dictionary = map.make_room_exit("return_"+data[0],THRESHOLD,"down",data[2],"boss","",data[4])
+	back.passage_peer = data[3]
 	definitions.append({"id":data[0],"name":data[1],"rect":BOUNDS,"camera":BOUNDS,
 		"challenge_flag":data[4],"show_title":false,
-		"exits":[map.make_room_exit("return_"+data[0],THRESHOLD,"down",data[2],"boss","",data[4])]})
+		"exits":[back]})
 	var outside = Door.instantiate()
 	outside.name = "CourtMouth"
 	outside.position = data[3]

@@ -32,6 +32,9 @@ func _ready() -> void:
 	west.other = east
 	east.other = west
 	_build_cloud_station()
+	const Relics := preload("res://scripts/systems/TrailRelics.gd")
+	Relics.lay(self,Relics.PIN_FLAG,"HaulPin",Vector2(10454,-460))
+	Relics.lay(self,"coat_oilskin","WeatherCloth",Vector2(11234,-662))
 	var balloon := preload("res://scripts/systems/SurveyBalloon.gd").new()
 	balloon.name = "SoundingBalloon"
 	balloon.docks = PackedVector2Array([Vector2(7020,_height(RIDGE_E,7020)),Vector2(10040,-500)])

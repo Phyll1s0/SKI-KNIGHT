@@ -1420,6 +1420,17 @@ func take_damage(amount: int, hit_source_position: Vector2 = Vector2.ZERO, sourc
 	if GameManager.player_hp <= 0:
 		die()
 
+# Exposure is attrition, not an attack. It neither grants combat immunity nor breaks a swing.
+func lose_warmth(amount: int) -> void:
+	if _is_dead or is_traversing_depth() or aboard_balloon or amount <= 0:
+		return
+	_last_damage_source = "寒冷区域"
+	GameManager.take_damage(amount)
+	hp = GameManager.player_hp
+	_log_damage_source(amount, Vector2.ZERO, _last_damage_source)
+	PlaytestTelemetry.record_hit(_last_damage_source, amount)
+	if hp <= 0: die()
+
 func _get_incoming_damage_value(amount: int, source_name: String) -> int:
 	var final_damage: int = amount
 	if _is_collision_damage_source(source_name):

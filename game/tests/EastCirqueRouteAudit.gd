@@ -25,6 +25,10 @@ func _run() -> void:
 	await _ski(p,5200)
 	_press_interact()
 	await _frames(5)
+	_expect(not GameManager.has_story_flag("cirque_matches"),"tin needs the patrol clasp")
+	GameManager.set_story_flag("old_gallery_guard_broken")
+	_press_interact()
+	await _frames(6)
 	_expect(GameManager.has_story_flag("cirque_matches"),"sealed matches by the red tent")
 	await _ski(p,5385)
 	_expect(absf(p.position.x-5385)<25 and GameManager.current_room_id=="cirque_bivouac","unbroken valley floor reaches the bivouac: "+str(p.position))
@@ -72,6 +76,7 @@ func _run() -> void:
 	_expect(StoryLogManager.is_read("cirque_pilot_log"),"the fuel clue remains in the journal")
 	var balloon = map.get_node("EastCirque/SoundingBalloon")
 	GameManager.set_story_flag("cirque_matches",false)
+	GameManager.set_story_flag("glacier_melt_beacon_lit")
 	await _ski(p,7020)
 	_press_interact()
 	await _frames(6)
@@ -148,6 +153,7 @@ func _run() -> void:
 	_press_interact()
 	await _frames(60)
 	_expect(GameManager.current_room_id=="rescue_haul_vestibule" and p.get_node("Camera2D").zoom==outside_zoom,"vault returns to the same porch and restores camera scale")
+	_check_tailor(map.get_node("ShopMerchantRight"))
 	# A won fight uses the same persisted state when the map is entered again.
 	get_tree().current_scene = self
 	map.free()
@@ -178,8 +184,49 @@ func _run() -> void:
 	_expect(SceneManager._chapter.visible and SceneManager._chapter.act == 2, "first pass introduces the highlands")
 	await _frames(220)
 	_expect(not get_tree().paused and not SceneManager.is_transitioning(), "chapter finishes without skip input")
+	_check_exposure(get_tree().current_scene)
 	for fault in failures:
 		push_error(fault)
 	if failures.is_empty():
 		print("EAST_CIRQUE_ROUTE_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _check_tailor(workshop: Node) -> void:
+	const Cloth := preload("res://scripts/systems/TrailRelics.gd")
+	var slot := EquipmentManager.Slot.SUIT
+	var funds := GameManager.gold
+	GameManager.gold = workshop.SUIT_COST
+	for i in Cloth.FABRIC.size():
+		_expect(Cloth.thread_count()==i and not workshop._purchase(slot,false),
+			"the old fragment is a pattern, not a free garment")
+		_expect(GameManager.gold==workshop.SUIT_COST,"an incomplete coat charges nothing")
+		GameManager.set_story_flag(Cloth.FABRIC[i])
+	_expect(workshop._purchase(slot,false) and GameManager.gold==0,"one coat costs exactly one tailoring fee")
+	_expect(EquipmentManager.is_cold_proof() and not workshop._purchase(slot,false),"coat equipped only once")
+	EquipmentManager.unequip(slot)
+	for key in Cloth.FABRIC: GameManager.set_story_flag(key,false)
+	_expect(Cloth.thread_count()==3 and not EquipmentManager.is_cold_proof(),"an unequipped legacy coat is owned but not warm")
+	GameManager.gold = funds
+
+func _check_exposure(highlands) -> void:
+	if not is_instance_valid(highlands) or not highlands.has_method("_shelter_at"): return
+	var player = highlands.get_node("Player")
+	var start: Vector2 = player.global_position
+	var life := GameManager.player_hp
+	var impact: float = player._invincible_timer
+	highlands._tick_exposure(1.0)
+	_expect(GameManager.player_hp==life,"the pass entrance gives time to turn back")
+	player.global_position = Vector2(1340,780)
+	highlands._tick_exposure(0.7)
+	player.global_position = Vector2(1730,811)
+	highlands._tick_exposure(0.4)
+	player.global_position = Vector2(1340,780)
+	highlands._tick_exposure(0.6)
+	_expect(GameManager.player_hp==life,"shelter cancels accumulated exposure")
+	highlands._tick_exposure(0.45)
+	_expect(GameManager.player_hp==life-3 and player._invincible_timer==impact,
+		"weather does not parry a foe or stagger the rider")
+	EquipmentManager.equip(EquipmentManager.Slot.SUIT)
+	highlands._tick_exposure(1.1)
+	_expect(GameManager.player_hp==life-3 and highlands._cold_timer==0,"wearing the garment stops exposure")
+	player.global_position = start

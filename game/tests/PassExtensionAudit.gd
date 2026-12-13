@@ -35,7 +35,7 @@ func _cross_highlands() -> void:
 	await _tap(KEY_F)
 	await _stop_at(7790)
 	_expect(first.clock > sleeping and not first.struck, "patrol wakes before the shore comes into view")
-	var hp := GameManager.player_hp
+	var exposure := _watch_weather()
 	await _clear(first, KEY_D)
 	_expect(second.beat == second.Beat.PATROL, "only the near reel engages")
 	await _clear(second, KEY_D)
@@ -56,7 +56,7 @@ func _cross_highlands() -> void:
 	_hold([KEY_SPACE, KEY_A])
 	await _frames(32)
 	await _stop_at(8330)
-	_expect(GameManager.player_hp == hp, "both reels and the caliper can be cleared cleanly")
+	_check_weather(exposure,18)
 	await _tap(KEY_F)
 	_expect(GameManager.has_story_flag("highland_wind_trace") and not StoryLogManager.is_read("under_lake_signal"),
 		"one half of the signal does not reveal the solution")
@@ -104,8 +104,7 @@ func _reach_drumhouse() -> void:
 	await _stop_at(8276)
 	await _ride(car, true)
 	hp = GameManager.player_hp
-	await _stop_at(7660)
-	await _frames(52)
+	await _wait_for_press()
 	await _stop_at(6880)
 	_expect(GameManager.current_room_id == "echo_vault" and GameManager.player_hp == hp,
 		"braking outside the hammer and crossing during recovery is safe")
@@ -123,6 +122,14 @@ func _reach_drumhouse() -> void:
 	await _stop_at(4400)
 	await _clear(foundry.get_node("IntakeBell"), KEY_A)
 	await _stop_at(3286)
+
+func _wait_for_press() -> void:
+	await _stop_at(7660)
+	var press = rider.get_parent().get_node("VaultPress")
+	for tick in 199:
+		if press.state==press.Beat.WINCH and press.age>=0.20: return
+		await _frames(1)
+	_fail("foundry crank did not release")
 
 func _ride(car: Node2D, up: bool) -> void:
 	var arrival := 1260.0 if up else 1694.0

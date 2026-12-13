@@ -88,7 +88,9 @@ func _run() -> void:
 	_check(not gate._is_unlocked(), "the optional lake never unlocks the cave portal")
 	GameManager.set_story_flag("boss2_defeated", true)
 	_check(gate._is_unlocked(), "guardian alone opens cave on a no-purchase run")
-	_check(not ridge._is_cold_exposed(Vector2(1700, 800)) and ridge._is_cold_exposed(Vector2(1700, 540)), "altitude distinguishes cold route")
+	_check(not ridge._is_cold_exposed(Vector2(1700, 800)) and not ridge._is_cold_exposed(Vector2(1700, 540))
+			and ridge._is_cold_exposed(Vector2(2200, 540)) and ridge._is_cold_exposed(Vector2(2200, 815)),
+		"both routes lose warmth beyond their windbreaks")
 	ridge._wind_timer = 2.8
 	ridge._update_wind(0.0)
 	_check(not ridge._tailwind_active, "normal gust ends at two seconds")

@@ -110,7 +110,7 @@ func _physics_process(delta: float) -> void:
 	_update_descent_status_ui()
 
 func _is_cold_exposed(at: Vector2) -> bool:
-	return not GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG) and at.x > 800.0 and at.x < _PEAK_WIND_END_X and at.y < 580.0
+	return at.y >= 0 and not GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG) and at.x > 800.0 and at.x < _PEAK_WIND_END_X and at.y < 580.0
 
 func get_rest_pacing_plan() -> Array[Dictionary]:
 	return [

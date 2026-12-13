@@ -51,6 +51,7 @@ const AREA_NAMES := {
 	"PackTraverse":"横山驮道", "NorthTraverse":"北壁冰脊", "EndingVillage":"山脚村庄",
 }
 var charted_tracks: Dictionary = {}
+var sighted_places: Dictionary = {}
 var current_room_scene: String = ""
 var current_room_id: String = ""
 var current_room_name: String = ""
@@ -288,8 +289,13 @@ func chart_shows(scene: String, id: String, at: Vector2) -> bool:
 	var cell := Vector2i((at/CHART_CELL).floor())
 	return cells.has("*") or cells.has("%d:%d"%[cell.x,cell.y])
 
-func restore_chart(saved: Variant) -> void:
+func restore_chart(saved: Variant, stamps: Variant = null) -> void:
 	charted_tracks.clear()
+	sighted_places.clear()
+	if stamps is Dictionary:
+		for name in stamps:
+			if name is String and stamps[name] is Dictionary:
+				sighted_places[name] = stamps[name].duplicate()
 	# Legacy saves knew whole rooms. Preserve them, never their neighbours.
 	for scene in discovered_rooms:
 		if not discovered_rooms[scene] is Dictionary: continue
@@ -300,9 +306,12 @@ func restore_chart(saved: Variant) -> void:
 				var sheet: Variant = saved.get(scene,{})
 				if not sheet is Dictionary: continue
 				cells = sheet.get(id,{})
-			if cells is Dictionary and not cells.is_empty():
-				if not charted_tracks.has(scene): charted_tracks[scene] = {}
-				charted_tracks[scene][id] = cells.duplicate()
+			if not cells is Dictionary: continue
+			var copy: Dictionary = cells.duplicate()
+			copy.erase("jumps")
+			if copy.is_empty(): continue
+			if not charted_tracks.has(scene): charted_tracks[scene] = {}
+			charted_tracks[scene][id] = copy
 
 func enter_room(scene_path: String, room_id: String, room_name: String) -> void:
 	if current_room_scene == scene_path and current_room_id == room_id:
@@ -315,6 +324,7 @@ func enter_room(scene_path: String, room_id: String, room_name: String) -> void:
 func clear_room_progress() -> void:
 	discovered_rooms.clear()
 	charted_tracks.clear()
+	sighted_places.clear()
 	current_room_scene = ""
 	current_room_id = ""
 	current_room_name = ""

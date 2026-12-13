@@ -4,6 +4,8 @@ var other: Area2D
 var unlock_flag := ""
 var opens_from_here := false
 var caption := ""
+var missing_part := ""
+var socket: Sprite2D
 var rider: CharacterBody2D
 var into_wall := false
 var right_reach := 87.0
@@ -57,7 +59,7 @@ func use_focused() -> void:
 	if not can_focus() or not is_instance_valid(other):
 		return
 	if locked() and not opens_from_here:
-		NotificationManager.show_item_acquired("从另一侧闩住了", caption)
+		NotificationManager.show_item_acquired("从另一侧闩住了" if missing_part.is_empty() else missing_part, caption)
 		return
 	if locked():
 		GameManager.set_story_flag(unlock_flag,true)
@@ -78,6 +80,8 @@ func _flag_changed(flag: String, _value: bool) -> void:
 		_refresh()
 
 func _refresh() -> void:
+	if socket:
+		socket.modulate = Color(0.22,0.28,0.35,0.8) if locked() else Color.WHITE
 	if mouth != null: mouth.set_barred(locked())
 	$Bell.latched = locked() and not opens_from_here
 	var action := "抬闩" if locked() and opens_from_here else ("察看" if locked() else passage_verb)

@@ -13,6 +13,11 @@ const INK := preload("res://scripts/ui/TrailChartInk.gd")
 const SHEET := preload("res://assets/generated/backgrounds/survey_night.webp")
 const SURVEY_ZOOM := 1.8
 const EXIT_DIRECTION := {"up":Vector2.UP, "down":Vector2.DOWN, "left":Vector2.LEFT, "right":Vector2.RIGHT}
+var _arrival := Vector2.INF
+var _hover_mouth := Vector2.INF
+var _near_gate := {}
+var _mouth_links: Array[Dictionary] = []
+var _switch_view: Button
 var _pan := Vector2.ZERO
 var _pressed := Vector2.ZERO
 var _dragging := false
@@ -37,6 +42,8 @@ var _guide: Control
 var _previous: Button
 var _next: Button
 var _legend: Label
+const PLACES := preload("res://scripts/ui/ChartPlaces.gd")
+var _sites: Array[Dictionary] = []
 var _survey := preload("res://scripts/ui/TerrainSurvey.gd").new()
 var _did_pause_tree := false
 var _font: Font = null
@@ -114,6 +121,7 @@ func select_room(room_id: String) -> bool:
 						return true
 				set_filter(MapFilter.ALL)
 			_selected_room_id = room_id
+			_arrival = Vector2.INF
 			_pan = Vector2.ZERO
 			_map_canvas.queue_redraw()
 			return true
@@ -149,6 +157,8 @@ func _matches() -> Array[Dictionary]:
 func set_filter(index: int) -> void:
 	if index < 0 or index >= FILTER_NAMES.size() or _tabs.is_tab_hidden(index):
 		index = MapFilter.ALL
+	_arrival = Vector2.INF
+	_hover_mouth = Vector2.INF
 	_active_filter = index as MapFilter
 	_tabs.current_tab = index
 	_zoom = 1.0
@@ -156,6 +166,7 @@ func set_filter(index: int) -> void:
 	_cursor = 0
 	if index == MapFilter.ALL:
 		_selected_room_id = _home
+		_zoom = SURVEY_ZOOM
 		_guide.hide()
 		_map_canvas.queue_redraw()
 		return
@@ -239,7 +250,12 @@ func navigate_rooms(direction: Vector2) -> bool:
 			best_room = candidate
 	if best_room.is_empty():
 		return false
-	return select_room(String(best_room.get("id", "")))
+	if not select_room(String(best_room.get("id", ""))): return false
+	for edge in current.exits:
+		if edge.target_room == _selected_room_id and edge.has("passage_peer"):
+			_arrival = edge.passage_peer
+			break
+	return true
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
@@ -250,12 +266,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("minimap_zoom_in") or event.is_action_pressed("minimap_zoom_out"):
 		var closer := event.is_action_pressed("minimap_zoom_in")
-		if _active_filter != MapFilter.ALL and closer and _zoom < SURVEY_ZOOM - 0.001:
+		if closer and _zoom < SURVEY_ZOOM - 0.001:
 			_change_zoom(SURVEY_ZOOM - _zoom)
-		elif _active_filter != MapFilter.ALL and not closer and is_equal_approx(_zoom, SURVEY_ZOOM):
+		elif not closer and is_equal_approx(_zoom, SURVEY_ZOOM):
 			_change_zoom(1.0 - _zoom)
 		else:
 			_change_zoom(0.2 if closer else -0.2)
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("interact") and not _near_gate.is_empty() and _follow_mouth(_near_gate):
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("ui_accept"):
@@ -281,6 +300,7 @@ func _build_ui() -> void:
 
 	var paper := TextureRect.new()
 	paper.texture = SHEET
+	paper.self_modulate = Color("#a2b5c8")
 	paper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	paper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -308,6 +328,9 @@ func _build_ui() -> void:
 	_tabs.tab_changed.connect(_on_filter_changed)
 	_screen.add_child(_tabs)
 	_build_guide()
+	_switch_view = FOLIO.button(_screen,"全山",Rect2(974,18,112,53),_toggle_survey)
+	_switch_view.focus_mode = Control.FOCUS_NONE
+	_switch_view.hide()
 
 	var close := Button.new()
 	close.text = "×"
@@ -334,7 +357,7 @@ func _build_ui() -> void:
 	_map_canvas.clip_contents = true
 	_map_canvas.draw.connect(_draw_full_map)
 	_map_canvas.gui_input.connect(_on_map_canvas_input)
-	_map_canvas.mouse_exited.connect(func(): _hover = ""; _map_canvas.queue_redraw())
+	_map_canvas.mouse_exited.connect(func(): _hover = ""; _hover_mouth = Vector2.INF; _map_canvas.queue_redraw())
 
 	var rule := ColorRect.new()
 	rule.color = Color("#bba58070")
@@ -382,8 +405,8 @@ func _collect_map_data() -> void:
 	_rooms.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return (a.get("rect", Rect2()) as Rect2).position.x < (b.get("rect", Rect2()) as Rect2).position.x
 	)
-	_survey.measure_relief = true
 	_survey.collect(scene, _rooms)
+	_sites = PLACES.collect(scene,_survey)
 	for node in get_tree().get_nodes_in_group("player"):
 		if scene.is_ancestor_of(node) and node is Node2D:
 			_player_facing = -1.0 if node.get("_facing") == -1 else 1.0
@@ -410,6 +433,7 @@ func _get_discovered_rooms() -> Array[Dictionary]:
 		if GameManager.chart_has_room(_scene_path, String(room.get("id", ""))):
 			var entry := room.duplicate()
 			entry.exits = room.exits.filter(func(edge):
+				if CHART.unseen_secret(_scene_path,edge): return false
 				return GameManager.chart_shows(_scene_path,room.id,edge.position) or SnowOathManager.reveals_unknown_requirements() or (
 					not edge.has("destination_scene") and GameManager.chart_has_room(_scene_path,edge.target_room)))
 			discovered.append(entry)
@@ -421,74 +445,167 @@ func _get_selected_room() -> Dictionary:
 			return room
 	return {}
 
-# A lone station has no known neighbours yet. Show its actual terrain and
-# landmarks at ski scale instead of centering a single dot on an empty atlas.
+func _survey_center(room: Dictionary, runs: Array) -> Vector2:
+	if _active_filter != MapFilter.ALL:
+		return _matches()[_cursor].edge.position
+	if _arrival.is_finite(): return _arrival
+	if _has_player and room.id == _home:
+		return _player_position
+	var box := Rect2(runs[0][0],Vector2.ZERO)
+	for run in runs:
+		box = box.expand(run[0]).expand(run[1])
+	# The midpoint of a very long switchback may be untouched. Frame a real run.
+	var closest := box.position
+	for run in runs:
+		var foot := Geometry2D.get_closest_point_to_segment(box.get_center(),run[0],run[1])
+		if foot.distance_squared_to(box.get_center()) < closest.distance_squared_to(box.get_center()):
+			closest = foot
+	return closest
+
+func _survey_markers(known: Array[Dictionary], offset: Vector2, scale: float, plot: Rect2) -> Array[Dictionary]:
+	var markers: Array[Dictionary] = []
+	var names := {}
+	for room in known: names[room.id] = room.name
+	var seen := _sites.filter(func(site): return PLACES.visible(_scene_path,site,_rooms))
+	for site in seen:
+		var pin := PLACES.marker(site,offset,scale,false)
+		if not plot.has_point(pin.toe): continue
+		if site.kind in ["cave","boss"]:
+			var gap := 78.0
+			for room in known:
+				for edge in room.exits:
+					if not edge.has("passage_peer") or not names.has(edge.target_room): continue
+					var d: float = edge.position.distance_to(site.pos)
+					if d>=gap: continue
+					# Knowing the target room by another route isn't a visit to this sill.
+					if not seen.any(func(peer):
+						return peer.kind in ["boss","cave"] and peer.pos.distance_to(edge.passage_peer)<78
+					): continue
+					gap = d
+					pin.target = edge.target_room
+					pin.destination = names[edge.target_room]
+					pin.peer = edge.passage_peer
+					pin.sill = edge.position
+		markers.append(pin)
+	return markers
+
 func _draw_survey(room: Dictionary, magnification: float) -> void:
 	var runs: Array = _survey.inked_runs(_scene_path,room.id)
-	var here: bool = _has_player and room.id == _home
-	var bounds := Rect2(_player_position if here else runs[0][0],Vector2.ZERO)
-	for edge in room.exits: bounds = bounds.expand(edge.position)
-	for run in runs:
-		bounds = bounds.expand(run[0]).expand(run[1])
 	var size := _map_canvas.size
-	var fit := (size-Vector2(240,210))/bounds.size.max(Vector2(1,1))
-	var scale := minf(1.45,minf(fit.x,fit.y))*magnification
-	var center := bounds.get_center()
-	if _active_filter != MapFilter.ALL:
-		center = center.lerp(_matches()[_cursor].edge.position, smoothstep(1.0,1.4,magnification))
-	elif here:
-		center = center.lerp(_player_position, smoothstep(1.0,1.5,magnification))
-	var offset := size*0.5-center*scale+_pan
+	var scale := size.x / 3280.0 * magnification
+	var center := _survey_center(room,runs)
+	var offset := size*Vector2(0.5,0.54)-center*scale+_pan
 	var plot := Rect2(Vector2.ZERO,size)
-	INK.terrain(_map_canvas,_survey,offset,scale,plot,_scene_path,room.id)
+	var known := _get_discovered_rooms()
+	var trails := INK.terrain(_map_canvas,_survey,offset,scale,plot,_scene_path)
 	var markers: Array[Dictionary] = []
-	if here:
-		markers.append({"anchor":offset+_player_position*scale,
+	if _active_filter == MapFilter.ALL: markers = _survey_markers(known,offset,scale,plot)
+	if _has_player and GameManager.chart_has_room(_scene_path,_home):
+		markers.append({"anchor":offset+(_player_position+Vector2.DOWN*24)*scale-Vector2.DOWN*26,
 			"kind":"player","priority":100,"locked":true})
-	_map_canvas.draw_string_outline(_font,Vector2(50,43),room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,21,5,Color("#101820"))
-	_map_canvas.draw_string(_font,Vector2(50,43),room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,21,CHART.GOLD)
-	for edge in room.exits:
-		if not _show_edge(edge):
+	for other in known:
+		if other.id != room.id or _active_filter == MapFilter.ALL:
 			continue
-		var dir: Vector2 = EXIT_DIRECTION.get(edge.direction,Vector2.RIGHT)
-		var takeoff: Vector2 = edge.position
-		var pointed := _is_pointed(edge)
-		if pointed:
-			# A chapter or room boundary can be well above the approach.
-			# Only lead to the nearest stretch the rider has actually drawn.
-			var distance := 152.0
-			for run in runs:
-				if run[2]: continue
-				var foot := Geometry2D.get_closest_point_to_segment(edge.position, run[0], run[1])
-				if foot.distance_to(edge.position) < distance:
-					distance = foot.distance_to(edge.position)
-					takeoff = foot
-		var toe := offset + takeoff * scale
-		if pointed:
-			# Keep the cursor out of clusters of nearby forks or locks.
-			var at := toe + dir * 51.0 + Vector2.UP * absf(dir.x) * 32.0
-			markers.append({"anchor":at, "dir":dir, "kind":"focus", "symbol":_marker_kind(edge),
-				"toe":toe, "priority":90})
-			continue
-		var kind := "exit"
-		if CHART.locked(edge) and (not _is_unknown_exit(edge) or SnowOathManager.reveals_unknown_requirements()): kind = "lock"
-		elif edge.has("destination_scene") or not _room_ids.has(edge.target_room): kind = "portal"
-		markers.append({"anchor":toe + dir * 25.0, "dir":dir, "kind":kind, "priority":75})
+		for edge in other.exits:
+			if not _show_edge(edge):
+				continue
+			var dir: Vector2 = EXIT_DIRECTION.get(edge.direction,Vector2.RIGHT)
+			var takeoff: Vector2 = edge.position
+			var pointed := _is_pointed(edge)
+			if _active_filter!=MapFilter.ALL and not pointed: continue
+			if pointed:
+				var distance := 152.0
+				for run in runs:
+					if run[2]: continue
+					var foot := Geometry2D.get_closest_point_to_segment(edge.position,run[0],run[1])
+					if foot.distance_to(edge.position) < distance:
+						distance = foot.distance_to(edge.position)
+						takeoff = foot
+			var toe := offset + takeoff * scale
+			if pointed:
+				var at := toe + dir * 51.0 + Vector2.UP * absf(dir.x) * 32.0
+				markers.append({"anchor":at,"dir":dir,"kind":"focus","symbol":_marker_kind(edge),
+					"toe":toe,"priority":90})
+				continue
 	markers.assign(markers.filter(func(m): return plot.has_point(m.anchor)))
-	var placed := preload("res://scripts/ui/MapMarkerLayout.gd").layout(markers,plot.grow(-15),30,10)
+	var placed := preload("res://scripts/ui/MapMarkerLayout.gd").layout(markers,plot.grow(-26),48,9,trails)
+	var blocked: Array[Rect2] = [Rect2(30,7,310,48)]
+	for mark in placed:
+		blocked.append(Rect2(mark.position-Vector2(20,20),Vector2(40,40)))
+	for trail in trails:
+		for i in range(1,trail.size()):
+			blocked.append(Rect2(trail[i-1],Vector2.ZERO).expand(trail[i]).grow(8))
 	for mark in placed:
 		var p: Vector2 = mark.position
-		if mark.anchor.distance_to(p)>6: _map_canvas.draw_line(mark.anchor,p,INK.FADED,1.2,true)
+		if mark.kind!="player" and mark.kind!="focus" and mark.anchor.distance_to(p)>7:
+			_map_canvas.draw_line(mark.toe,p,INK.FADED,1.3,true)
 		if mark.kind == "focus":
 			_map_canvas.draw_dashed_line(mark.toe,p,CHART.GOLD,2.3,5.0,true)
 			_map_canvas.draw_circle(mark.toe,4,CHART.GOLD,true,-1,true)
-			_draw_exit_focus(p, mark.symbol, mark.dir)
+			_draw_exit_focus(p,mark.symbol,mark.dir)
 			continue
-		_map_canvas.draw_set_transform(p,0,Vector2.ONE*1.35)
-		if mark.kind=="player": INK.rider(_map_canvas,p,_player_facing)
-		elif mark.kind=="exit": INK.fork(_map_canvas,p,mark.dir,false)
-		else: INK.glyph(_map_canvas,mark.kind,Vector2.ZERO)
-		_map_canvas.draw_set_transform(Vector2.ZERO)
+		if mark.kind=="player":
+			INK.rider(_map_canvas,p,_player_facing,1.6)
+		else:
+			INK.place(_map_canvas,mark.kind,p,36.0)
+			if mark.destination != "":
+				_register_mouth(p,mark)
+	_draw_pair(blocked)
+	_map_canvas.draw_string_outline(_font,Vector2(45,43),room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,23,6,Color("#101820"))
+	_map_canvas.draw_string(_font,Vector2(45,43),room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,23,CHART.GOLD)
+
+func _register_mouth(at: Vector2, mark: Dictionary) -> void:
+	_mouth_links.append({"rect":Rect2(at-Vector2.ONE*22,Vector2.ONE*44),"room":mark.target,
+		"title":mark.destination,"kind":mark.get("kind","cave"),"at":at,"toe":mark.get("toe",at),"to":mark.peer,"from":mark.sill})
+
+func _mouth_at(point: Vector2) -> Dictionary:
+	for entry in _mouth_links:
+		if entry.rect.has_point(point): return entry
+	return {}
+
+func _follow_mouth(entry: Dictionary) -> bool:
+	if entry.is_empty() or not select_room(entry.room): return false
+	_arrival = entry.to
+	_hover_mouth = Vector2.INF
+	_hover = ""
+	return true
+
+func _draw_pair(blocked: Array[Rect2]) -> void:
+	var size := _map_canvas.size
+	var entry := {}
+	var gap := 39.0
+	for mark in _mouth_links:
+		if mark.from == _hover_mouth:
+			entry = mark
+			break
+		var distance: float = mark.toe.distance_to(size*Vector2(0.5,0.54))
+		if distance < gap:
+			entry = mark
+			gap = distance
+	if entry.is_empty(): return
+	_near_gate = entry
+	var c := _map_canvas
+	c.draw_circle(entry.at,22,CHART.GOLD,false,1.65,true)
+	var caption := Vector2(43,78)
+	var inset := Rect2(47,92,296,102)
+	var target: Vector2 = entry.to
+	var name_start := Vector2(69,caption.y)
+	c.draw_set_transform(Vector2(54,caption.y-6),0,Vector2.ONE*1.24)
+	INK.place(c,entry.kind,Vector2.ZERO,18)
+	c.draw_set_transform(Vector2.ZERO)
+	c.draw_string_outline(_font,name_start,entry.title,HORIZONTAL_ALIGNMENT_LEFT,-1,19,6,Color("#101820"))
+	c.draw_string(_font,name_start,entry.title,HORIZONTAL_ALIGNMENT_LEFT,-1,19,INK.PROFILE.SNOW)
+	if blocked.any(func(r):return inset.grow(6).intersects(r)): return
+	var place := inset.get_center()
+	var scale := 0.147
+	var folded := INK.PROFILE.collect(_survey,place-scale*target,scale,inset,_scene_path,entry.room)
+	if folded.is_empty(): return
+	INK.PROFILE.snowline(c,folded,true)
+	INK.place(c,entry.kind,place,20)
+	c.draw_circle(place,11,CHART.GOLD,false,1.4,true)
+	for d: int in [-1,1]:
+		var x := 148*d
+		c.draw_line(place+Vector2(x,-14),place+Vector2(x,14),Color("#a8c5ce99"),1.6,true)
 
 func _marker_kind(edge: Dictionary) -> String:
 	if _active_filter == MapFilter.ABILITY_GATE:
@@ -548,6 +665,10 @@ func _exit_bearing(room: Dictionary, edge: Dictionary) -> Vector2:
 func _draw_full_map() -> void:
 	var rooms := _get_discovered_rooms()
 	_centers.clear()
+	_mouth_links.clear()
+	_near_gate = {}
+	_switch_view.visible = _active_filter == MapFilter.ALL and rooms.size() > 1
+	_switch_view.text = "全山" if _zoom >= SURVEY_ZOOM-0.001 else "雪道"
 	_exit_pin = Vector2.INF
 	if rooms.is_empty():
 		INK.rider(_map_canvas,_map_canvas.size*0.5,_player_facing)
@@ -558,7 +679,7 @@ func _draw_full_map() -> void:
 	if single or _zoom >= SURVEY_ZOOM-0.001:
 		var focus_room := _get_selected_room()
 		if not focus_room.is_empty() and not _survey.inked_runs(_scene_path,focus_room.id).is_empty():
-			_draw_survey(focus_room,_zoom if single else _zoom/SURVEY_ZOOM)
+			_draw_survey(focus_room, maxf(_zoom/SURVEY_ZOOM,1.0))
 			return
 	var extent := rooms.duplicate()
 	extent.append_array(previews)
@@ -569,11 +690,15 @@ func _draw_full_map() -> void:
 	CHART.stroke(_map_canvas,links,_view,route,false)
 	for room in rooms:
 		_centers[room.id] = _view * CHART.station(room)
+	var stops := PLACES.services(_scene_path,_sites,_rooms) if _active_filter==MapFilter.ALL else {}
 	var taken: Array[Rect2] = []
 	var ink_scale := CHART.symbol_scale(_view)
-	var half := Vector2(46,25)*ink_scale
-	for center: Vector2 in _centers.values():
-		taken.append(Rect2(center-half,half*2))
+	var half := Vector2(21,21)*ink_scale
+	for id in _centers:
+		var space := half
+		if stops.has(id) and stops[id].size()>1: space = space.max(Vector2(28,15))
+		if id==_home: space = space.max(Vector2(21,20))
+		taken.append(Rect2(_centers[id]-space,space*2))
 	for link in links:
 		if link.locked:
 			var mid: Vector2 = _view*link.line[1].lerp(link.line[2],0.5)
@@ -583,7 +708,7 @@ func _draw_full_map() -> void:
 	var outlines: Array[Rect2] = []
 	for room in previews:
 		var tip: Vector2 = _view * CHART.station(room)
-		var box := Rect2(tip-Vector2(33,22),Vector2(66,44))
+		var box := Rect2(tip-Vector2(17,17),Vector2(34,34))
 		if taken.any(func(bounds): return bounds.intersects(box)):
 			continue
 		CHART.relief(_map_canvas,room,tip,false,false,30.0,true)
@@ -594,7 +719,7 @@ func _draw_full_map() -> void:
 		var p: Vector2 = _centers[room.id]
 		var selected: bool = room.id == _selected_room_id
 		for edge in room.exits:
-			if not _show_edge(edge) or _is_pointed(edge):
+			if _active_filter==MapFilter.ALL or not _show_edge(edge) or _is_pointed(edge):
 				continue
 			if not _is_unknown_exit(edge) and not edge.has("destination_scene") and _room_ids.has(edge.target_room): continue
 			var dir := _exit_bearing(room,edge)
@@ -613,7 +738,7 @@ func _draw_full_map() -> void:
 			elif edge.has("destination_scene") or not _room_ids.has(edge.target_room):
 				INK.glyph(_map_canvas,"portal",end)
 			else:
-				INK.fork(_map_canvas,end,dir,false)
+				_map_canvas.draw_circle(end,5.0,INK.INK,false,1.8,true)
 	taken.append_array(outlines)
 	var labels: Array[Dictionary] = []
 	for room in rooms:
@@ -624,7 +749,14 @@ func _draw_full_map() -> void:
 		var width := CHART.node_radius(room)*ink_scale
 		CHART.relief(_map_canvas,room,p,focus,lit,width,false,ink_scale)
 		if id==_home and _has_player:
-			INK.rider(_map_canvas,p,_player_facing)
+			INK.rider(_map_canvas,p,_player_facing,1.17)
+		elif stops.has(id):
+			var stamps: Array = stops[id]
+			var size := clampf(width*0.9,22.0,31.0) if stamps.size()==1 else 24.0
+			for n in stamps.size():
+				var spot := p+Vector2.RIGHT*(n-(stamps.size()-1)*0.5)*size
+				if stamps.size()>1: _map_canvas.draw_circle(spot,13,CHART.ROCK,true,-1,true)
+				INK.place(_map_canvas,stamps[n],spot,size)
 		else:
 			_map_canvas.draw_circle(p,3.2,CHART.GOLD if focus else INK.FADED,true,-1,true)
 		labels.append({"room":room, "rank":5 if focus else (4 if id==_home else 1)})
@@ -669,7 +801,7 @@ func _is_unknown_exit(exit_data: Dictionary) -> bool:
 
 func _get_pathfinding_preview_rooms() -> Array[Dictionary]:
 	var previews: Array[Dictionary] = []
-	if not SnowOathManager.reveals_unknown_requirements():
+	if not SnowOathManager.reveals_unknown_requirements() or _active_filter == MapFilter.ALL:
 		return previews
 	var target_ids: Dictionary = {}
 	for room in _get_discovered_rooms():
@@ -715,9 +847,11 @@ func _hits_pin(point: Vector2) -> bool:
 	return _active_filter != MapFilter.ALL and point.distance_squared_to(_exit_pin) < 23.0 * 23.0
 
 func _at(point: Vector2) -> String:
+	for entry in _mouth_links:
+		if entry.rect.has_point(point): return entry.room
 	var hit := ""
 	var closest := INF
-	var half := Vector2(46,25) * CHART.symbol_scale(_view)
+	var half := Vector2(22,22) * CHART.symbol_scale(_view)
 	for id in _centers:
 		var d: Vector2 = (_centers[id]-point).abs()/half
 		if d.x <= 1.0 and d.y <= 1.0 and d.length_squared() < closest:
@@ -731,12 +865,19 @@ func _on_map_canvas_input(event: InputEvent) -> void:
 			if _pressed.distance_to(event.position)>5: _panning = true
 			if _panning:
 				var limit := _map_canvas.size*(_zoom-0.55)
+				if _zoom>=SURVEY_ZOOM-0.001:
+					var selected := _get_selected_room()
+					if not selected.is_empty():
+						var spans: Vector2 = selected.rect.size
+						limit = limit.max(spans*_map_canvas.size.x/3280.0*_zoom/SURVEY_ZOOM)
 				_pan = (_pan+event.relative).clamp(-limit,limit)
 				_map_canvas.queue_redraw()
 		var pin := _hits_pin(event.position)
 		var over := "" if pin else _at(event.position)
-		_map_canvas.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if pin or over != "" else Control.CURSOR_ARROW
-		if over != _hover:
+		var sill: Vector2 = _mouth_at(event.position).get("from",Vector2.INF)
+		_map_canvas.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if pin or sill.is_finite() or over != "" else Control.CURSOR_ARROW
+		if over != _hover or sill != _hover_mouth:
+			_hover_mouth = sill
 			_hover = over
 			_map_canvas.queue_redraw()
 	if not event is InputEventMouseButton: return
@@ -765,6 +906,8 @@ func _on_map_canvas_input(event: InputEvent) -> void:
 			_clicked_pin = _hits_pin(_pressed) and _hits_pin(event.position)
 			if _clicked_pin:
 				_toggle_survey()
+			elif _follow_mouth(_mouth_at(event.position)):
+				_clicked_pin = true
 			else:
 				select_room(_at(event.position))
 	elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:

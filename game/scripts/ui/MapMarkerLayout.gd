@@ -7,7 +7,8 @@ static func layout(
 		markers: Array[Dictionary],
 		bounds: Rect2,
 		minimum_distance: float = 16.0,
-		cluster_distance: float = 9.0
+		cluster_distance: float = 9.0,
+		trails: Array = []
 	) -> Array[Dictionary]:
 	if markers.is_empty():
 		return []
@@ -32,7 +33,7 @@ static func layout(
 		var anchor: Vector2 = marker.get("anchor", Vector2.ZERO)
 		var chosen := _clamp_to_bounds(anchor, bounds)
 		if not bool(marker.get("locked", false)):
-			chosen = _find_available_position(anchor, bounds, output, minimum_distance)
+			chosen = _find_available_position(anchor, bounds, output, minimum_distance, trails)
 			if chosen == Vector2.INF:
 				_merge_into_nearest(output, marker)
 				continue
@@ -78,8 +79,25 @@ static func _find_available_position(
 		anchor: Vector2,
 		bounds: Rect2,
 		placed: Array[Dictionary],
-		minimum_distance: float
+		minimum_distance: float,
+		trails: Array
 	) -> Vector2:
+	# Stay on the same side of the road when moving a stamp off the rider.
+	# A circular search alone tends to put a crowded camp below the snow.
+	if not trails.is_empty():
+		var best := Vector2.INF
+		var distance := INF
+		var step := minimum_distance * 0.25
+		for lift in [0,1,2,3,4]:
+			for dx in [0,-1,1,-2,2,-3,3,-4,4,-5,5,-6,6]:
+				var spot := _clamp_to_bounds(anchor+Vector2(dx,-lift)*step,bounds)
+				var cost := absf(spot.x-anchor.x) + absf(spot.y-anchor.y)*1.45
+				if cost>=distance or not _is_available(spot,placed,minimum_distance): continue
+				if _covers_snow(spot, trails, minimum_distance*0.39): continue
+				if cost<1: return spot
+				best = spot
+				distance = cost
+		if best.is_finite(): return best
 	var candidates: Array[Vector2] = [_clamp_to_bounds(anchor, bounds)]
 	for ring in range(1, _MAX_LAYOUT_RINGS + 1):
 		var radius := minimum_distance * float(ring)
@@ -90,6 +108,16 @@ static func _find_available_position(
 		if _is_available(candidate, placed, minimum_distance):
 			return candidate
 	return Vector2.INF
+
+static func _covers_snow(spot: Vector2, trails: Array, radius: float) -> bool:
+	for path: PackedVector2Array in trails:
+		if spot.x < path[0].x-radius or spot.x > path[-1].x+radius: continue
+		for i in range(1,path.size()):
+			if path[i].x<spot.x-radius: continue
+			if path[i-1].x>spot.x+radius: break
+			var surface := Geometry2D.get_closest_point_to_segment(spot,path[i-1],path[i])
+			if spot.distance_squared_to(surface) < radius*radius: return true
+	return false
 
 static func _is_available(position: Vector2, placed: Array[Dictionary], minimum_distance: float) -> bool:
 	for marker in placed:

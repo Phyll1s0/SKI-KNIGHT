@@ -14,7 +14,7 @@ func _ready() -> void:
 	_test_map_dimensions()
 	_test_survey_boundaries()
 	_test_exploration_ink()
-	_test_ski_track()
+	_test_sighted_places()
 	_test_mountain_chart()
 	if _failures.is_empty():
 		print("COMBAT_MAP_READABILITY_AUDIT_OK")
@@ -66,6 +66,12 @@ func _test_marker_clustering_and_spacing() -> void:
 			var second_position: Vector2 = laid_out[second_index].get("position", Vector2.ZERO)
 			_expect(first_position.distance_to(second_position) >= 17.99, "visible map markers keep their minimum spacing")
 
+	var shelf := PackedVector2Array([Vector2(10,70),Vector2(190,70)])
+	var camp: Array[Dictionary] = [markers[0],markers[4],markers[5]]
+	var crowded := MARKER_LAYOUT.layout(camp,bounds,26.0,6.0,[shelf])
+	_expect(crowded.size()==3 and crowded[0].position==Vector2(50,50),"the player stays fixed")
+	_expect(crowded.all(func(mark):return mark.position.y<=50),"crowded sites stay above the snow")
+
 func _test_map_dimensions() -> void:
 	var chart = preload("res://scenes/ui/Minimap.tscn").instantiate()
 	add_child(chart)
@@ -80,8 +86,16 @@ func _test_map_dimensions() -> void:
 		add_child(node)
 		node.add_to_group(group)
 		fixtures.append(node)
+	var arena = preload("res://scenes/systems/RescueDoor.tscn").instantiate()
+	arena.keeper_index = 0
+	arena.into_wall = true
+	add_child(arena)
+	fixtures.append(arena)
 	chart._collect_map_points()
-	_expect(chart._points.size()==2 and chart._points.all(func(mark): return mark.kind in ["portal","shortcut"]), "only passages, never room contents, are charted")
+	var kinds: Array = chart._points.map(func(mark):return mark.kind)
+	kinds.sort()
+	_expect(kinds==["boss","cave","savepoint","shop"], "four landmarks only; never supplies, letters or treasure")
+	_expect(chart._points.all(func(mark):return not chart._point_visible(mark)), "an unseen site is not a marker")
 	for node in fixtures: node.free()
 	var toggle := InputEventAction.new()
 	toggle.action = "toggle_minimap"
@@ -119,6 +133,14 @@ func _test_survey_boundaries() -> void:
 	for id in survey.runs:
 		for run: Array in survey.runs[id]:
 			_expect(run[3].is_equal_approx(Vector2(20,20)), "both sides of a room boundary preserve the catwalk's physical thickness")
+	# The graphic thickness is independent of the physical structure beneath.
+	const Nib := preload("res://scripts/ui/ProfileInk.gd")
+	const RIDGE := "res://joint_check"
+	for id in ["shore","loft"]:
+		GameManager.discover_room(RIDGE,id)
+		GameManager.chart_ground(RIDGE,id,Vector2(90,80))
+	var printout := Nib.collect(survey,Vector2.ZERO,1.0,Rect2(-20,0,300,150),RIDGE)
+	_expect(printout.size()==1 and printout[0].size()==4,"one ink stroke through three surveyed pieces")
 	survey.measure_relief = false
 	survey.collect(area, [])
 	_expect(survey.runs[""][0].size() == 3, "atlas keeps its lightweight survey format")
@@ -161,16 +183,32 @@ func _test_exploration_ink() -> void:
 	_expect(GameManager.charted_tracks.is_empty(),"new games start with blank charts")
 	mini.free()
 
-func _test_ski_track() -> void:
-	var mini := MINIMAP_SCRIPT.new()
-	for i in 30:
-		mini._record_track(Vector2(i*22,0))
-	_expect(mini._ski_track.size() == mini.TRAIL_LIMIT and mini._ski_track[-1].x == 638, "tracks keep only the rider's most recent samples")
-	mini._record_track(Vector2(640,0))
-	_expect(mini._ski_track[-1].x == 638, "standing nearly still does not lay a new track")
-	mini._record_track(Vector2(1600,1000))
-	_expect(mini._ski_track.size() == 1, "travel to another chamber never draws a false connecting line")
-	mini.free()
+func _test_sighted_places() -> void:
+	const Registry := preload("res://scripts/ui/ChartPlaces.gd")
+	const SITE := "res://trail_marks"
+	var first := Node2D.new()
+	add_child(first)
+	var merchant := {"key":"shop:245:362","room":"camp","pos":Vector2(245,362),"kind":"shop","node":first}
+	var patrol: Array[Dictionary] = [merchant]
+	var sheets: Array[Dictionary] = []
+	GameManager.discover_room(SITE,"camp")
+	GameManager.chart_ground(SITE,"camp",Vector2(246,338))
+	_expect(not Registry.visible(SITE,merchant,sheets),"terrain alone cannot reveal a shop")
+	_expect(not Registry.encounter(SITE,Vector2(234,243),patrol),"the lane overhead cannot ink a merchant")
+	_expect(Registry.encounter(SITE,Vector2(208,337),patrol),"the rider crossed this stall")
+	_expect(Registry.visible(SITE,merchant,sheets) and not Registry.encounter(SITE,Vector2(208,337),patrol),
+		"landmark persists without charging another save")
+	var fire := merchant.duplicate()
+	fire.key = "savepoint:150:362"
+	fire.kind = "savepoint"
+	fire.pos = Vector2(150,362)
+	patrol.append(fire)
+	_expect(Registry.services(SITE,patrol,sheets).camp==["shop"],"one known stamp in a two-stop room")
+	Registry.encounter(SITE,Vector2(150,338),patrol)
+	_expect(Registry.services(SITE,patrol,sheets).camp.size()==2,"a known shop and fire can share a station")
+	GameManager.clear_room_progress()
+	_expect(not Registry.visible(SITE,merchant,sheets),"new slot retains no old markers")
+	first.free()
 
 func _test_mountain_chart() -> void:
 	const CHART := preload("res://scripts/ui/MountainChart.gd")

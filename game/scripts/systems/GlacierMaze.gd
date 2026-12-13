@@ -83,6 +83,7 @@ func _ready() -> void:
 	super._ready()
 	_setup_glacier_rooms()
 	_setup_noncombat_interaction()
+	GameManager.story_flag_changed.connect(_watch_clasp)
 	_upgrade_map_readability()
 	preload("res://scripts/systems/AlpineExposure.gd").install(self)
 	_dress_first_lock()
@@ -141,6 +142,12 @@ func get_rest_pacing_plan() -> Array[Dictionary]:
 		{"from": "SavePoint3", "to": "BivouacRest", "target_seconds": 100.0},
 	]
 
+func _watch_clasp(flag: String, active: bool) -> void:
+	const Relics := preload("res://scripts/systems/TrailRelics.gd")
+	if active and flag == Relics.CLASP_FLAG and not GameManager.has_story_flag(Relics.MATCH_FLAG):
+		var goods: Array = Relics.GOODS[flag]
+		NotificationManager.show_item_acquired(goods[1],goods[2])
+
 func _setup_noncombat_interaction() -> void:
 	ensure_world_interaction({
 		"name": "LightMeltCampBeacon",
@@ -148,7 +155,7 @@ func _setup_noncombat_interaction() -> void:
 		"position": Vector2(824, 812),
 		"display_name": "融冰营地烽火",
 		"prompt": "点亮烽火",
-		"completion": "西侧吊篮解冻了。余火还在，能暖一盏引航灯。",
+		"completion": "西侧吊篮解冻了。",
 		"style": 1,
 		"heal_ratio": 0.12,
 	})
@@ -574,7 +581,7 @@ func _setup_glacier_rooms() -> void:
 		{
 			"id":"star_vault", "name":"星霜冰窟", "rect":VAULT, "camera":VAULT,
 			"landmark":"结霜的巡雪者徽记", "challenge":"岚爪", "challenge_flag":"boss1_defeated",
-			"exits":[make_room_exit("vault_to_haul",INNER_DOOR,"down",Gallery.VESTIBULE,"boss","","boss1_defeated")],
+			"exits":[make_room_exit("vault_to_haul",INNER_DOOR,"down",Gallery.VESTIBULE,"boss","","boss1_defeated").merged({"passage_peer":OUTER_DOOR})],
 		},
 		{
 			"id": "sealed_ice_archive",

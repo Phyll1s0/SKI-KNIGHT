@@ -113,7 +113,7 @@ func _grant_reward() -> void:
 		RewardKind.SUIT_FRAGMENT:
 			if not GameManager.has_suit_fragment:
 				GameManager.has_suit_fragment = true
-				NotificationManager.show_item_acquired("雪服碎片", "可以用于合成雪服 Lv1装备")
+				NotificationManager.show_item_acquired("旧雪服纸样", "针脚与工坊的样本相合。")
 			else:
 				GameManager.has_suit_fragment = true
 		RewardKind.GOGGLES_PART:
