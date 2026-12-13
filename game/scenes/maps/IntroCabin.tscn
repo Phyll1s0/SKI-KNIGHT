@@ -24,18 +24,6 @@ size = Vector2(40, 520)
 [sub_resource type="RectangleShape2D" id="Shape_table"]
 size = Vector2(200, 20)
 
-[sub_resource type="StyleBoxFlat" id="Style_tutorial_panel"]
-bg_color = Color(0.11, 0.09, 0.07, 0.84)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.82, 0.69, 0.52, 0.92)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
-
 [node name="IntroCabin" type="Node2D"]
 script = ExtResource("1")
 camera_limit_right = 1185
@@ -54,42 +42,8 @@ scale = Vector2(0.63, 0.63)
 visible = false
 emitting = false
 
-[node name="TutorialOverlay" type="CanvasLayer" parent="."]
-layer = 94
+[node name="CabinControls" type="Node" parent="."]
 script = ExtResource("7")
-
-[node name="CenterContainer" type="CenterContainer" parent="TutorialOverlay"]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_top = 420.0
-offset_bottom = -96.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-
-[node name="HintPanel" type="PanelContainer" parent="TutorialOverlay/CenterContainer"]
-visible = false
-custom_minimum_size = Vector2(170, 0)
-theme_override_styles/panel = SubResource("Style_tutorial_panel")
-
-[node name="Padding" type="MarginContainer" parent="TutorialOverlay/CenterContainer/HintPanel"]
-layout_mode = 2
-theme_override_constants/margin_left = 26
-theme_override_constants/margin_top = 8
-theme_override_constants/margin_right = 26
-theme_override_constants/margin_bottom = 8
-
-[node name="VBox" type="VBoxContainer" parent="TutorialOverlay/CenterContainer/HintPanel/Padding"]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="KeysLabel" type="Label" parent="TutorialOverlay/CenterContainer/HintPanel/Padding/VBox"]
-layout_mode = 2
-horizontal_alignment = 1
-text = "A / D"
-theme_override_font_sizes/font_size = 23
-theme_override_colors/font_color = Color(0.98, 0.93, 0.82, 1)
 
 [node name="DefaultSpawn" type="Marker2D" parent="."]
 position = Vector2(174, 766)

@@ -29,11 +29,17 @@ func _run() -> void:
 		_expect(prop.texture != null and prop.frame == samples[map_name][1], "%s uses correct station art" % map_name)
 		var p: CharacterBody2D = map.get_node("Player")
 		if map_name == "IntroCabin":
+			_expect(not InteractionFocus.caption.visible, "no hint over the first cabin view")
+			await _frames(185)
+			_expect(InteractionFocus.caption.visible and InteractionFocus.caption.text.contains("移动"),
+					"idle lesson uses the interaction ribbon")
 			_expect(absf(prop.global_position.y - 712.0) < 5.0, "letter rests on cabin tabletop")
 			p.travel_rescue_passage(target.global_position + Vector2(-32,-2))
 			await _frames(12)
 			_expect(not p.is_on_floor() and InteractionFocus.focused != target, "no reading prompt while dropping past the desk")
 			await _frames(20)
+			_expect(InteractionFocus.caption.text == target.prompt_label.text,
+					"the letter takes the place of the lesson")
 			_expect(p.is_on_floor() and InteractionFocus.focused == target and InteractionFocus.caption.visible and not target.prompt_label.visible, "letter prompt is only on the HUD")
 			# An interaction may arrive before the next HUD focus update.
 			InteractionFocus.focused = null
@@ -94,6 +100,7 @@ func _run() -> void:
 			var snow := paint.get_world_2d().direct_space_state.intersect_ray(probe)
 			_expect(not snow.is_empty() and absf(sole.y-snow.position.y)<2.0, "crystal shell follows the steep ice face")
 		elif map_name == "TestMap":
+			_expect(InteractionFocus.idle_caption.is_empty(), "no lesson follows the skier outside")
 			var purse := GameManager.gold
 			var total := 0
 			for id in ["HiddenCacheTrainingPeak", "HiddenCacheEntryValleyUpper", "HiddenCacheEntryObservatory", "Mailbag"]:

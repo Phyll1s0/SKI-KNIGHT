@@ -4,6 +4,7 @@ const Target := preload("res://scripts/systems/InteractionTarget.gd")
 var focused: Target
 var _panel: Target
 var caption := Label.new()
+var idle_caption := ""
 var _ribbon := Node2D.new()
 var _focus_time := 0.0
 const REACH_WINDOW := 0.12
@@ -135,6 +136,8 @@ func _process(delta: float) -> void:
 				if not hint.is_empty():
 					within = distance
 					message = hint
+	if player != null and not is_instance_valid(focused) and message.is_empty():
+		message = idle_caption
 	# A fly-by may last only a few frames. Silence the ribbon, never the
 	# interaction. Braking brings it back without a new proximity event.
 	if player is CharacterBody2D and is_instance_valid(focused) and not focused.allows_airborne_reach():
