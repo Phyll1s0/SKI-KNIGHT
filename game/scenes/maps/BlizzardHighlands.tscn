@@ -142,11 +142,6 @@ position = Vector2(20, 500)
 [node name="Col" type="CollisionShape2D" parent="WallLeft"]
 shape = SubResource("Sh_wall")
 
-[node name="WallRight" type="StaticBody2D" parent="."]
-position = Vector2(3780, -200)
-[node name="Col" type="CollisionShape2D" parent="WallRight"]
-shape = SubResource("Sh_wall")
-
 [node name="SurveyLake" parent="." instance=ExtResource("lake")]
 
 [node name="LakeBoundaryWall" type="StaticBody2D" parent="."]
@@ -276,9 +271,9 @@ z_index = -3
 script = ExtResource("ridge")
 stone = 3
 thickness = 63.0
-rock_frame = Rect2(1982,212,1990,410)
-profile = PackedVector2Array(0,0, 65,8, 146,36, 220,51, 302,58, 392,45, 478,10, 574,-24, 645,-40, 730,-49, 800,-48, 887,-42, 946,-44, 1068,-44, 1115,-51, 1165,-70, 1230,-100, 1270,-113, 1320,-114, 1400,-108, 1492,-103, 1580,-103, 1655,-112, 1745,-114, 1930,-114, 1990,-111)
-valley_floor = PackedVector2Array(0,235, 174,263, 398,235, 580,272, 778,235, 953,184, 1070,161, 1200,215, 1380,206, 1550,134, 1730,215, 1990,276)
+rock_frame = Rect2(1982,212,2542,621)
+profile = PackedVector2Array(0,0, 65,8, 146,36, 220,51, 302,58, 392,45, 478,10, 574,-24, 645,-40, 730,-49, 800,-48, 887,-42, 946,-44, 1068,-44, 1115,-51, 1165,-70, 1230,-100, 1270,-113, 1320,-114, 1400,-108, 1492,-103, 1580,-103, 1655,-112, 1745,-114, 1830,-114, 1890,-107, 1950,-88, 2020,-46, 2130,37, 2270,158, 2390,260, 2460,313, 2505,341, 2542,352)
+valley_floor = PackedVector2Array(0,235, 174,263, 398,235, 580,272, 778,235, 953,184, 1070,161, 1200,215, 1380,206, 1550,134, 1730,215, 1910,360, 2060,447, 2190,510, 2368,471, 2542,479)
 
 
 

@@ -177,6 +177,7 @@ func _check_travel_journal(map) -> void:
 	_check(menu.get_node("Journal").visible and not menu.get_node("VBox").visible, "the journal opens only on request")
 	_check(not menu.get_node("Journal/Page/Route").text.is_empty() and menu.get_node("Journal/Page/Stats").text.contains("金币"), "route and numbers remain retrievable")
 	menu.get_node("Journal/Page/Back").pressed.emit()
+	_check(menu.get_node("VBox/JournalBtn").has_focus(), "closing the notebook restores its place in the menu")
 	_check(get_tree().paused and menu.get_node("VBox").visible, "closing the notebook leaves the pause menu in control")
 	menu.close_menu()
 	get_tree().current_scene = previous
@@ -382,7 +383,7 @@ func _check_survey_lake(map) -> void:
 	_check(is_equal_approx(mini._minimap_scale, mini.LOCAL_ZOOM+mini.SCALE_STEP), "an open atlas does not also zoom the HUD")
 	mini.full_map.close_map()
 	await _ski_west(p, 3730)
-	_check(GameManager.current_room_id == "guard_antechamber" and p.position.y < 840, "west snow tongue rejoins the original forecourt: %s" % p.position)
+	_check(GameManager.current_room_id == "second_lock_wind_gate" and p.position.y < 360, "west snow tongue rejoins the upper wind gate: %s" % p.position)
 
 func _ski_west(p: CharacterBody2D, goal_x: float) -> void:
 	Input.action_press("move_left")

@@ -5,6 +5,8 @@ const _BOSS_ATTACK_TELEGRAPH := preload("res://scripts/systems/BossAttackTelegra
 const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
 const _GENERATED_SHEET_PATH := "res://assets/generated/animation/chain_engine.webp"
+const STANCE := preload(_GENERATED_SHEET_PATH)
+const CAST := preload("res://assets/generated/animation/foundry_cast.webp")
 const POSES := preload("res://scripts/systems/KeeperPoses.gd")
 const Pivot := preload("res://scripts/effects/VaultPivot.gd")
 const _GENERATED_SPRITE_SCALE := Vector2(1.08, 1.08)
@@ -19,12 +21,12 @@ signal defeated
 @export var gravity: float = 980.0
 @export var detect_range: float = 720.0
 @export var melee_range: float = 72.0
-@export var slam_range: float = 220.0
+@export var slam_range: float = 378.0
 @export var avalanche_range: float = 360.0
-@export var slam_cooldown: float = 3.8
-@export var avalanche_cooldown: float = 3.8
+@export var slam_cooldown: float = 2.18
+@export var avalanche_cooldown: float = 2.37
 @export var exp_reward: int = 620
-@export var gold_reward: int = 220
+@export var gold_reward: int = 80
 @export var sweep_damage: int = 33
 @export var sweep_cooldown: float = 4.2
 @export var rush_damage: int = 40
@@ -33,8 +35,6 @@ signal defeated
 @export var rush_cooldown: float = 3.9
 @export var quake_damage: int = 26
 @export var stagger_lockout: float = 0.75
-@export var slam_air_track_speed: float = 178.0
-@export var slam_air_accel: float = 540.0
 @export var arena_min_x: float = 0.0
 @export var arena_max_x: float = 0.0
 
@@ -56,6 +56,9 @@ var _attack_hit_done := false
 var _recovery_duration := 0.60
 var _last_attack := ""
 var _attack_cycle := 0
+var _empty_reels := 0
+var _punch_step := 0.0
+var _punch_cooldown := 0.0
 var _combat_grace_timer: float = 1.0
 var _narrative_intro_active: bool = false
 var _stamp: Node2D
@@ -69,6 +72,11 @@ var _brace_x := 0.0
 const _SWEEP_TIME := 0.32
 const _TENSION := 0.43
 const _REEL := 0.36
+const _CHAIN_LIFT := 0.49
+const _CHAIN_FLIGHT := 0.41
+const _CHAIN_LAND := 0.57
+const _CAST_TIP := Vector2(-27, -127)
+const _DUST := preload("res://scripts/systems/BossAttackTelegraph.gd")
 const _HOME_TIP := Vector2(38,24)
 const _DRAWN_TIP := Vector2(-38,-65)
 const _EXTENDED_TIP := Vector2(171,15)
@@ -134,10 +142,7 @@ func _ensure_placeholder_visuals() -> void:
 func _apply_generated_sprite_sheet() -> void:
 	if sprite == null:
 		return
-	var texture := load(_GENERATED_SHEET_PATH) as Texture2D
-	if texture == null:
-		return
-	sprite.texture = texture
+	sprite.texture = STANCE
 	sprite.hframes = 10
 	sprite.vframes = 6
 	sprite.frame = 0
@@ -170,10 +175,14 @@ func _change_state(new_state: State) -> void:
 	elif new_state != State.RUSHING:
 		_run.hide_warning()
 	state = new_state
+	if state == State.PUNCH_WINDUP:
+		var gap := absf(_player.global_position.x-global_position.x) if is_instance_valid(_player) else 0.0
+		_punch_step = clampf(gap-106.0,0.0,54.0)*_facing
+		_brace_from = global_position.x
 	if state == State.SLAM_WINDUP:
-		var reach := slam_air_track_speed * (1240.0/gravity)
-		var dx := clampf(_player.global_position.x-global_position.x,-reach,reach) if is_instance_valid(_player) else 0.0
-		_slam_mark = global_position + Vector2(dx,_RUSH_FOOT.y)
+		var dx := _player.global_position.x-global_position.x if is_instance_valid(_player) else _facing*145
+		var side := signf(dx) if not is_zero_approx(dx) else _facing
+		_slam_mark = global_position + Vector2(side*clampf(absf(dx), 112, slam_range), _RUSH_FOOT.y)
 		if arena_max_x > arena_min_x:
 			_slam_mark.x = clampf(_slam_mark.x,arena_min_x,arena_max_x)
 		_set_facing(dx)
@@ -185,6 +194,11 @@ func _change_state(new_state: State) -> void:
 func _update_visual() -> void:
 	if not _using_generated_sheet or sprite == null:
 		return
+	var casting := state in [State.SLAM_WINDUP,State.SLAM_AIR,State.SLAM_LAND] and not _narrative_intro_active
+	var page := CAST if casting else STANCE
+	if sprite.texture != page:
+		sprite.texture = page
+		_ANIMATION_TIMELINE.align_soles(sprite,$CollisionShape2D,_sole())
 	match state:
 		State.ROAM:
 			POSES.play(sprite, [0, 1, 2, 1, 0], _state_timer, 0.64, true)
@@ -209,22 +223,22 @@ func _update_visual() -> void:
 		State.RUSH_RECOVER:
 			POSES.play(sprite, [5, 7, 3, 0], _state_timer, 0.41)
 		State.SLAM_WINDUP:
-			POSES.windup(sprite, [0, 3], _state_timer, 0.60, _step_frame)
+			sprite.frame = roundi(29*smoothstep(0,_CHAIN_LIFT,_state_timer))
 		State.SLAM_AIR:
-			POSES.play(sprite,[3,8],_state_timer,0.27)
+			sprite.frame = 29+roundi(15*clampf(_state_timer/_CHAIN_FLIGHT,0,1))
 		State.SLAM_LAND:
-			POSES.play(sprite, [8, 9], _state_timer, 0.18)
+			if casting: sprite.frame = 44+roundi(15*smoothstep(0.08,_CHAIN_LAND,_state_timer))
 		State.RECOVERY:
 			if _last_attack.is_empty():
 				sprite.frame = 0
 				return
 			var recover_start := 5
 			match _last_attack:
-				"slam": recover_start = 9
+				"slam": recover_start = 0
 				"avalanche", "rush": recover_start = 7
 				"sweep": recover_start = 5
 				"reel": recover_start = 0
-			if _last_attack == "reel":
+			if _last_attack in ["reel","slam"]:
 				POSES.play(sprite,[0,1,0],_state_timer,_recovery_duration)
 			else:
 				POSES.play(sprite, [recover_start, 3, 0], _state_timer, _recovery_duration - 0.14)
@@ -297,6 +311,7 @@ func _physics_process(delta: float) -> void:
 	_state_timer += delta
 	_slam_timer = max(_slam_timer - delta, 0.0)
 	_avalanche_timer = max(_avalanche_timer - delta, 0.0)
+	_punch_cooldown = maxf(0,_punch_cooldown-delta)
 	_sweep_timer = max(_sweep_timer - delta, 0.0)
 	_rush_timer = max(_rush_timer - delta, 0.0)
 	_stagger_lockout_timer = max(_stagger_lockout_timer - delta, 0.0)
@@ -309,7 +324,7 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		return
 
-	if not _phase2 and state != State.SLAM_AIR and float(hp) / float(max_hp) <= 0.45:
+	if not _phase2 and state not in [State.SLAM_AIR, State.SLAM_LAND] and float(hp) / float(max_hp) <= 0.45:
 		_enter_phase2()
 
 	match state:
@@ -320,7 +335,8 @@ func _physics_process(delta: float) -> void:
 		State.ROAM:
 			_do_roam(delta)
 		State.PUNCH_WINDUP:
-			velocity.x = 0.0
+			var plant := smoothstep(0.15,0.40,_state_timer)
+			velocity.x = (_brace_from+_punch_step*plant-global_position.x)/delta
 			if _telegraph != null:
 				_telegraph.gather(_RUSH_FOOT, _state_timer / 0.4)
 			if _state_timer >= 0.4:
@@ -332,29 +348,31 @@ func _physics_process(delta: float) -> void:
 			velocity.x = 0.0
 			if _state_timer >= 0.18:
 				punch_area.monitoring = false
-				_recovery_duration = 0.55
+				_punch_cooldown = 2.33
+				_recovery_duration = 0.65
 				_change_state(State.RECOVERY)
 		State.SLAM_WINDUP:
 			velocity.x = 0.0
-			_telegraph.gather(_RUSH_FOOT, _state_timer / 0.60)
-			if _state_timer >= 0.6:
-				velocity.x = (_slam_mark.x-global_position.x) / (1240.0/gravity)
-				velocity.y = -620.0
+			_telegraph.gather(_RUSH_FOOT, _state_timer / _CHAIN_LIFT)
+			if _state_timer >= _CHAIN_LIFT:
 				_change_state(State.SLAM_AIR)
 		State.SLAM_AIR:
-			if (_slam_mark.x-global_position.x)*velocity.x <= 0.0:
-				velocity.x = 0.0
-			if _state_timer > 0.12 and is_on_floor():
-				slam_area.monitoring = true
+			# Only the suspended weight leaves the ground.
+			velocity.x = 0.0
+			if _state_timer >= _CHAIN_FLIGHT:
 				_attack_hit_done = false
 				_last_attack = "slam"
+				slam_area.position = to_local(_slam_mark) + Vector2.UP*22
+				slam_area.monitoring = true
+				SoundManager.play_enemy_action(self, SoundManager.Action.HEAVY)
 				_change_state(State.SLAM_LAND)
 		State.SLAM_LAND:
-			velocity.x = 0.0
-			if _state_timer >= 0.28:
-				slam_area.monitoring = false
+			if _state_timer >= 0.16: slam_area.monitoring = false
+			var tension := sin(PI * smoothstep(0.18, 0.49, _state_timer))
+			velocity.x = clampf(_slam_mark.x-global_position.x, -290, 290) * tension * 1.4
+			if _state_timer >= _CHAIN_LAND:
 				_slam_timer = slam_cooldown
-				_recovery_duration = 0.65
+				_recovery_duration = 0.55
 				_change_state(State.RECOVERY)
 		State.AVALANCHE_CAST:
 			velocity.x = 0.0
@@ -396,6 +414,7 @@ func _physics_process(delta: float) -> void:
 			velocity.x = 0
 			_sweep_contact(delta)
 			if _state_timer >= _REEL:
+				_empty_reels = mini(2, _empty_reels+1) if not _attack_hit_done else 0
 				_recovery_duration = 0.55
 				_change_state(State.RECOVERY)
 		State.RUSH_WINDUP:
@@ -450,15 +469,13 @@ func _physics_process(delta: float) -> void:
 		if state == State.RUSHING:
 			velocity.x = 0.0
 			_change_state(State.RUSH_RECOVER)
-		elif state == State.SLAM_AIR:
-			velocity.x = 0.0
 
 	if state == State.RUSHING:
 		_run.wake(_RUSH_FOOT, _facing, _state_timer / _RUSH_TIME)
 	_update_visual()
 	_pose_load(delta)
 	var changing_side := state in [State.ROAM,State.RECOVERY,State.RUSH_RECOVER]
-	_pivot.turn(sprite,changing_side or (_pivot.visible and _state_timer < 0.14),217,delta)
+	_pivot.turn(sprite,changing_side or (_pivot.visible and _state_timer < 0.14),_sole(),delta)
 	_stamp.queue_redraw()
 
 func _swing(t: float) -> Vector2:
@@ -494,18 +511,33 @@ func _stamp_tip() -> Vector2:
 		State.RECOVERY:
 			if _last_attack=="sweep":
 				return _EXTENDED_TIP.lerp(_HOME_TIP,smoothstep(0,_recovery_duration,_state_timer))
-		State.SLAM_WINDUP: return _HOME_TIP+Vector2(-12,-19)*smoothstep(0,0.6,_state_timer)
-		State.SLAM_AIR: return _HOME_TIP+Vector2(-12,-19)+Vector2(0,12)*clampf(_state_timer*1.5,0,1)
+		State.SLAM_WINDUP:
+			return _HOME_TIP.bezier_interpolate(Vector2(88,-53),Vector2(26,-130),_CAST_TIP,smoothstep(0,_CHAIN_LIFT,_state_timer))
+		State.SLAM_AIR, State.SLAM_LAND:
+			if _narrative_intro_active: return _HOME_TIP
+			var hit := to_local(_slam_mark)*Vector2(_facing,1) + Vector2.UP*21
+			if state == State.SLAM_AIR:
+				return _CAST_TIP.bezier_interpolate(Vector2(hit.x*0.42,-191),Vector2(hit.x,-123),hit,
+					clampf(_state_timer/_CHAIN_FLIGHT,0.0,1.0))
+			return hit.lerp(_HOME_TIP,smoothstep(0.31,_CHAIN_LAND,_state_timer))
 	return _HOME_TIP+Vector2(0,1.8*sin(_state_timer*6))*minf(1,absf(velocity.x)/60)
 
 func _draw_stamp() -> void:
 	var c := _stamp
+	if state == State.SLAM_LAND and not _narrative_intro_active and _state_timer < 0.31:
+		var foam := 1.0 - smoothstep(0.0,0.31,_state_timer)
+		for dir in [-1,1]:
+			c.draw_set_transform(to_local(_slam_mark),0,Vector2(dir,1))
+			c.draw_texture_rect_region(_DUST.POWDER, Rect2(-9,-52*foam,86,54*foam),_DUST.SPRAY,Color(1,0.95,0.84,foam))
+		c.draw_set_transform(Vector2.ZERO)
 	var side := _pivot.direction() if _pivot.visible else _facing
 	var weight := _stamp_tip()*Vector2(side,1)
 	# The winch sits on the brass waist plate, not between the knees.
-	var hand := sprite.transform*Vector2(16*side,18)
+	var hand := sprite.transform*Vector2(16*side,58 if sprite.texture == CAST else 18)
 	var pull := weight.direction_to(hand)
-	var tip := weight + pull*minf(21.0,weight.distance_to(hand)*0.78)
+	var extension := smoothstep(55.0, 143.0, weight.distance_to(hand))
+	var iron_scale := 1.0 + 0.46 * extension
+	var tip := weight + pull * minf(21.0 * iron_scale, weight.distance_to(hand) * 0.78)
 	var slack := minf(18.0,tip.distance_to(hand)*0.17)
 	var bend := (hand+tip)*0.5+Vector2(0,slack)
 	var links := maxi(2,ceili(tip.distance_to(hand)/10.0))
@@ -521,9 +553,15 @@ func _draw_stamp() -> void:
 		c.draw_line(eye[1],eye[2],Color("#eee0bc"),1,true)
 	# Rotate the lifting eye toward the last link. The iron block remains
 	# centred on the swept contact point at every angle of the swing.
-	c.draw_set_transform(weight,Vector2.UP.angle_to(pull))
-	c.draw_texture_rect_region(_pivot.texture,Rect2(-18,-28,36,46),Rect2(1168,610,222,286),
-		Color.WHITE if _phase2 else Color(0.77,0.86,1.0))
+	c.draw_set_transform(weight, Vector2.UP.angle_to(pull), Vector2.ONE * iron_scale)
+	var steel := Color.WHITE if _phase2 else Color(0.84,0.92,1.02)
+	var heat := Color(1.72,1.43,1.21) if _phase2 else Color(1.43,1.28,1.10)
+	c.draw_texture_rect_region(_pivot.texture, Rect2(-18,-28,36,46), Rect2(1168,610,222,286),
+		steel.lerp(heat, extension))
+
+# The casting atlas adds 80 px above the same boot to contain the raised arm.
+func _sole() -> float:
+	return 297.0 if sprite.texture == CAST else 217.0
 
 func _pose_load(dt: float) -> void:
 	var tilt := 0.0
@@ -532,6 +570,11 @@ func _pose_load(dt: float) -> void:
 		State.HURT:
 			squash = 0.065 * (1.0 - smoothstep(0.03, 0.18, _state_timer))
 			tilt = -squash * 1.65
+		State.PUNCH_WINDUP:
+			squash = 0.071*sin(PI*smoothstep(0.0,0.4,_state_timer))
+			tilt = lerpf(-0.05,0.115,smoothstep(0.18,0.4,_state_timer))
+		State.PUNCH:
+			tilt = 0.115*(1.0-smoothstep(0.07,0.18,_state_timer))
 		State.SLAM_WINDUP,State.SWEEP_WINDUP:
 			squash = 0.095*smoothstep(0,0.44,_state_timer)
 			tilt = -squash
@@ -549,13 +592,15 @@ func _pose_load(dt: float) -> void:
 			tilt = -0.07*sin(PI*_state_timer/0.55)
 			squash = 0.085*sin(PI*_state_timer/0.55)
 		State.RUSHING: tilt = 0.12*clampf(absf(velocity.x)/rush_speed,0,1)
-		State.SLAM_AIR: squash = -0.045
+		State.SLAM_AIR:
+			squash = -0.045
+			tilt = lerpf(-0.09,0.14,smoothstep(0,_CHAIN_FLIGHT,_state_timer))
 		State.SLAM_LAND: squash = 0.12*(1-smoothstep(0,0.28,_state_timer))
 		State.ROAM: tilt = 0.032*clampf(absf(velocity.x)/move_speed,0,1)
 	var ease := 1.0-exp(-22*dt)
 	sprite.rotation = lerp_angle(sprite.rotation,_facing*tilt,ease)
 	sprite.scale = sprite.scale.lerp(_GENERATED_SPRITE_SCALE*Vector2(1+squash*0.44,1-squash),ease)
-	var boot := Vector2(0,(sprite.get_rect().position.y+217.0)*sprite.scale.y)
+	var boot := Vector2(0,(sprite.get_rect().position.y+_sole())*sprite.scale.y)
 	sprite.position = Vector2.DOWN*46-boot.rotated(sprite.rotation)
 
 func _do_roam(delta: float) -> void:
@@ -572,37 +617,52 @@ func _do_roam(delta: float) -> void:
 	var y_dist: float = absf(_player.global_position.y - global_position.y)
 	_set_facing(dir if not is_zero_approx(dir) else _facing)
 	var candidates: Array[String] = []
-	if x_dist <= melee_range and y_dist <= 64.0:
-		candidates.append("punch")
+	# Once the foundry is hot the fist gives way to three ranges of chain play.
+	# A rider who stays under the head can punish the cast before the pull.
+	var reply := ""
 	if _phase2:
-		if _sweep_timer <= 0.0 and x_dist >= 96.0 and x_dist <= 188.0 and y_dist <= 70.0:
+		if _sweep_timer <= 0.0 and x_dist <= 191.0 and y_dist <= 70.0:
 			candidates.append("sweep")
-		# At sword reach the old 160 px minimum made every reel loop into a sweep.
-		var close_reply := _last_attack == "reel" and x_dist > melee_range
-		if _rush_timer <= 0.0 and (x_dist >= 160.0 or close_reply) and x_dist <= rush_range and y_dist <= 96.0:
+		var under_chain := _last_attack == "reel" and x_dist > melee_range
+		if _rush_timer <= 0.0 and (x_dist >= 131.0 or under_chain) and x_dist <= rush_range and y_dist <= 96.0:
 			candidates.append("rush")
+		if _slam_timer <= 0.0 and x_dist >= 105.0 and dist <= slam_range:
+			candidates.append("slam")
+		var away := _player.velocity.x*dir
+		if _empty_reels >= 2 and away > -120.0:
+			reply = "rush"
+		elif away < -120.0:
+			reply = "sweep"
+		elif away > 115.0 or x_dist > 265 or (under_chain and x_dist < 117):
+			reply = "rush"
+		elif absf(away) < 30.0 and x_dist > 155:
+			reply = "slam"
 	else:
-		if _slam_timer <= 0.0 and dist <= slam_range:
+		if _punch_cooldown <= 0 and x_dist <= melee_range+88.0 and y_dist <= 64.0:
+			candidates.append("punch")
+		if _player.velocity.x*dir < -90 or x_dist <= 107: reply = "punch"
+		elif _player.velocity.x*dir > 114: reply = "slam"
+		if _slam_timer <= 0.0 and x_dist >= 78 and dist <= slam_range:
 			candidates.append("slam")
 		if _avalanche_timer <= 0.0 and dist <= avalanche_range:
 			candidates.append("avalanche")
-	var reply := "sweep" if _phase2 and _last_attack == "rush" else ""
-	if _phase2 and _last_attack == "reel": reply = "rush"
-	var selected_attack := _COMBAT_RULES.choose_attack(candidates, _last_attack, _attack_cycle, reply)
+	# Alternating two candidate pairs must not lock the same answer to each beat.
+	var beat := _attack_cycle + floori(_attack_cycle/2.0) + floori(_attack_cycle/5.0)
+	var selected_attack := _COMBAT_RULES.choose_attack(candidates, _last_attack, beat, reply)
 	if not selected_attack.is_empty():
 		_attack_cycle += 1
 		match selected_attack:
 			"punch": _change_state(State.PUNCH_WINDUP)
 			"sweep": _change_state(State.SWEEP_WINDUP)
-			"rush": _change_state(State.RUSH_WINDUP)
+			"rush":
+				_empty_reels = 0
+				_change_state(State.RUSH_WINDUP)
 			"slam": _change_state(State.SLAM_WINDUP)
 			"avalanche":
 				_attack_hit_done = false
 				_last_attack = "avalanche"
 				_change_state(State.AVALANCHE_CAST)
 		return
-	if is_on_wall() and is_on_floor():
-		velocity.y = -360.0
 	var catchup_multiplier := 1.26 if x_dist > 280.0 else 1.0
 	var approach_speed := move_speed * (1.16 if _phase2 else 1.0) * catchup_multiplier
 	var desired := _COMBAT_RULES.get_spacing_velocity(
@@ -625,10 +685,10 @@ func _reposition_during_recovery(delta: float, duration: float, distance: float,
 func _enter_phase2() -> void:
 	_phase2 = true
 	add_to_group(SoundManager.SECOND_PHASE_GROUP)
-	slam_cooldown = 3.5
+	slam_cooldown = 2.25
 	avalanche_cooldown = 2.8
-	sweep_cooldown = 3.4
-	rush_cooldown = 4.4
+	sweep_cooldown = 3.10
+	rush_cooldown = 3.26
 	move_speed = 108.0
 	_slam_timer = 0.0
 	_avalanche_timer = 0.65
@@ -640,7 +700,7 @@ func _enter_phase2() -> void:
 
 func get_phase_attack_set() -> Array[String]:
 	if _phase2:
-		return ["punch", "sweep", "rush"]
+		return ["slam", "sweep", "rush"]
 	return ["punch", "slam", "avalanche"]
 
 func get_phase_skill() -> String:
@@ -746,7 +806,7 @@ func _on_punch_area_body_entered(body: Node) -> void:
 func _on_slam_area_body_entered(body: Node) -> void:
 	if state == State.SLAM_LAND and not _attack_hit_done and body.has_method("take_damage"):
 		_attack_hit_done = true
-		body.take_damage(slam_damage, global_position, "雪崩巨人践踏", RiderImpact.HEAVY)
+		body.take_damage(slam_damage, _slam_mark, "铸锁者坠锤", RiderImpact.HEAVY)
 
 func _on_avalanche_area_body_entered(body: Node) -> void:
 	if state == State.AVALANCHE_CAST and _state_timer >= 0.75 and _state_timer < 0.82 \

@@ -268,14 +268,14 @@ func _setup_peak_rooms() -> void:
 			"camera": Rect2(2050, -160, 1450, 1040),
 			"exits": [
 				make_room_exit("antechamber_to_steps", Vector2(2400, 600), "left", "crown_steps", "main"),
-				make_room_exit("antechamber_to_arena", Vector2(2850, 320), "right", "snow_king_arena", "boss"),
+				make_room_exit("antechamber_to_arena", Vector2(2850, 320), "right", "snow_king_arena", "main"),
 			],
 		},
 		{
 			"id": "snow_king_arena",
-			"name": "雪王竞技场",
-			"landmark": "断裂王座、双重封门与最后一扇门",
-			"challenge": "在封闭大竞技场击败雪山之王",
+			"name": "王座山门",
+			"landmark": "折断的冠冕与双旗",
+			"challenge": "旗脊之上，是王最后停留的地方",
 			"challenge_flag": _FINAL_BOSS_DEFEATED_FLAG,
 			"rect": Rect2(2850, -160, 1250, 1280),
 			"camera": Rect2(2340, -160, 2360, 1040),
@@ -309,8 +309,8 @@ func _setup_peak_rooms() -> void:
 	definitions.append({"id":"summit_ribbon","name":"归乡旗栈","landmark":"两列风绳中间的断栈","challenge":"沿高线跨过缺口，或落回风谷",
 		"rect":Rect2(5090,140,1160,275),"outline":ribbon,"camera":Rect2(4510,20,2330,1000),
 		"exits":[make_room_exit("ribbon_to_descent",Vector2(6250,401),"down","new_snow_descent","main")]})
-	preload("res://scripts/systems/KeeperChamber.gd").install(self,definitions,"SnowyPeak")
 	preload("res://scripts/systems/FlagRun.gd").install(self,definitions,true)
+	preload("res://scripts/systems/KeeperChamber.gd").install(self,definitions,"SnowyPeak")
 	setup_map_rooms(definitions)
 
 func _ensure_descent_route_options() -> void:

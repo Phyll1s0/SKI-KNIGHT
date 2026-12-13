@@ -46,6 +46,11 @@ func _run() -> void:
 			await _frames(12)
 			_expect(InteractionFocus.focused != target, "leaving the letter dismisses its prompt")
 		elif map_name == "GlacierMaze":
+			var purse := GameManager.gold
+			map._complete_speed_route()
+			map._speed_route_repeat_cooldown = 0.0
+			map._complete_speed_route()
+			_expect(GameManager.gold == purse+map._SPEED_ROUTE_FIRST_GOLD, "repeat laps give no more coins")
 			var workshop = map.get_node("ShopMerchantRight")
 			_expect(prop.texture == prop.OUTFITTERS and workshop.get_node("TrailProp").frame == 0,
 					"sled trader and repair shop are recognizable without a marker")
@@ -63,14 +68,17 @@ func _run() -> void:
 			_expect(InteractionFocus.focused == target and not target.prompt_label.visible, "rider finds the sled by its cargo")
 			_press_interact()
 			await _frames(3)
-			_expect(target.has_open_panel() and not target.btn_suit.is_visible_in_tree(), "trader only lists stock sold here")
-			_expect(not target.btn_helmet.disabled, "helmet can be bought at the sled")
-			target.btn_helmet.pressed.emit()
+			_expect(target.has_open_panel() and target.shop_panel.rows.size()==2 and get_tree().paused, "trader only lists stock sold here")
+			var buy: Button = target.shop_panel.rows[0].buy
+			_expect(not buy.disabled and buy.has_focus(), "helmet can be bought at the sled")
+			buy.pressed.emit()
+			_expect(not buy.visible and target.shop_panel.leave.has_focus(),"only exit takes focus once the stock is locked")
+			buy.pressed.emit()
 			_expect(GameManager.gold == 15 and EquipmentManager.has_equipment(EquipmentManager.Slot.HELMET),
 					"helmet sale removes its price and equips the rider")
 			_press_interact()
 			await _frames(3)
-			_expect(not target.has_open_panel(), "rider returns to the track")
+			_expect(not target.has_open_panel() and not get_tree().paused, "rider returns to the track")
 		elif map_name == "IceCave":
 			for station in ["SupplyPointUpperCave","SupplyPointDeepCave"]:
 				var box: Sprite2D = map.get_node(station+"/TrailProp")
@@ -86,6 +94,17 @@ func _run() -> void:
 			var snow := paint.get_world_2d().direct_space_state.intersect_ray(probe)
 			_expect(not snow.is_empty() and absf(sole.y-snow.position.y)<2.0, "crystal shell follows the steep ice face")
 		elif map_name == "TestMap":
+			var purse := GameManager.gold
+			var total := 0
+			for id in ["HiddenCacheTrainingPeak", "HiddenCacheEntryValleyUpper", "HiddenCacheEntryObservatory", "Mailbag"]:
+				total += int(map.get_node(id).gold_reward)
+			var first_shop := preload("res://scripts/systems/Shop.gd")
+			_expect(total < first_shop.HELMET_COST and total+2*map._TRAINING_FIRST_GOLD >= first_shop.HELMET_COST,
+					"exploring and practicing earn a helmet, not the entire shop")
+			map._complete_control_challenge()
+			map._control_reward_cooldown = 0.0
+			map._complete_control_challenge()
+			_expect(GameManager.gold == purse+map._TRAINING_FIRST_GOLD, "training cannot be farmed for gold")
 			GameManager.player_hp = 1
 			target.cooldown_seconds = 2.0
 			p.travel_rescue_passage(target.global_position + Vector2(-20,-8))

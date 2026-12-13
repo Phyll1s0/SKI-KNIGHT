@@ -9,6 +9,7 @@ const SIGNAL := Rect2(741, 629, 431, 598)
 # Old journals store IDs, never texture paths or image bytes.
 const VIEWS := {
 	"plate_wind": "spillway_sails",
+	"plate_ice": "haul_gallery",
 }
 
 var rider: CharacterBody2D

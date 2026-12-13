@@ -112,7 +112,7 @@ func build(path: Node2D, map: Node2D, rooms: Array[Dictionary], hall: String, lo
 	prize.cache_title = route.item
 	prize.cache_description = route.desc
 	prize.contributes_to_trail = false
-	prize.gold_reward = 24
+	prize.gold_reward = {"mail": 6, "thaw": 9}.get(station, 24)
 	prize.interaction_radius = 78
 	add_child(prize)
 

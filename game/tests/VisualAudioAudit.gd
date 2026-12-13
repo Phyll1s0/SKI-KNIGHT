@@ -264,10 +264,19 @@ func _test_vfx_runtime() -> void:
 	_expect(SceneManager.get_node_or_null("OverlayCanvas/StoryChimeMotes") != null, "story quote overlay owns generated chime motes")
 	var player_source := FileAccess.get_file_as_string("res://scripts/player/Player.gd")
 	var crack_source := FileAccess.get_file_as_string("res://scripts/systems/BreakableIcePlatform.gd")
-	var telegraph_source := FileAccess.get_file_as_string("res://scripts/systems/BossAttackTelegraph.gd")
+	var cue := BossAttackTelegraph.new()
+	add_child(cue)
+	cue.boss_audio = false
+	var foot := Vector2(-14, 22)
+	cue.gather(foot,0.6)
+	_expect(cue.visible and cue.position == foot and cue.get_child_count()==0, "anticipation belongs to the planted foot")
+	cue.cast(foot,0.5)
+	_expect(cue.position == foot, "a cast starts at its hand, not on a predicted landing")
+	cue.hide_warning()
+	_expect(not cue.visible, "no persistent prediction cue")
+	cue.free()
 	_expect(player_source.contains("GeneratedSnowInteraction"), "player dispatches ski, brake and landing texture feedback")
 	_expect(crack_source.contains("GeneratedIceCrackBurst"), "breakable ice dispatches the generated crack burst")
-	_expect(telegraph_source.contains("WarningRune"), "Boss telegraphs dispatch the generated warning rune")
 
 
 func _test_audio_runtime() -> void:
@@ -297,8 +306,15 @@ func _test_highland_edges(map: Node, section: MeshInstance2D) -> void:
 	var vertices: PackedVector2Array = section.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var saddle: Node2D = map.get_node("WindSaddle")
 	var snow: PackedVector2Array = saddle.get_child(0).polygon
-	for point in snow.slice(3,-4):
-		_expect(vertices.has(saddle.position+point),"wind saddle paint meets snow at "+str(point))
+	for i in range(3, snow.size()-4):
+		var point := saddle.position+snow[i]
+		if vertices.has(point): continue
+		# The mesh can coalesce collinear snow segments into one exact edge.
+		var a := saddle.position+snow[i-1]
+		var b := saddle.position+snow[i+1]
+		_expect(vertices.has(a) and vertices.has(b) and
+			Geometry2D.get_closest_point_to_segment(point,a,b).distance_to(point)<0.05,
+			"wind saddle paint meets snow at "+str(point))
 	for id in ["WatchEaves","BellLoft","TrenchGallery","WindShoulder","BelfrySpur","HighCorridor","LeeCrest"]:
 		var ridge = map.get_node(id)
 		_expect(ridge.get_script()==RIDGE and ridge.visible and ridge.externally_skinned

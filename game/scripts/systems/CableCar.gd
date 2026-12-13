@@ -14,6 +14,7 @@ extends AnimatableBody2D
 @export var upper_station_offset := 0.0
 var _boarded := 0.0
 var _elapsed := 0.0
+var _recalled := false
 var _hook: Sprite2D
 var _lantern: Sprite2D
 
@@ -51,10 +52,12 @@ func _physics_process(delta: float) -> void:
 		var other := _end if _dir > 0 else _start
 		var offset := rider.global_position - other
 		var recall := two_way_call and rider.is_on_floor() and absf(offset.x) < 240 and absf(offset.y) < 85
+		_recalled = recall
 		if not recall and not _ready_to_depart(rider, delta):
 			return
 	# A short acceleration ramp at each end keeps the old crossing time.
-	var duration := travel_offset.length() / maxf(speed, 1.0)
+	var pace := speed*1.55 if _recalled else speed
+	var duration := travel_offset.length() / maxf(pace, 1.0)
 	if duration <= 0.0:
 		return
 	_elapsed = minf(_elapsed + delta, duration)
@@ -70,7 +73,8 @@ func _physics_process(delta: float) -> void:
 	_hook.rotation = _dir * signf(t - 0.5) * impulse * 0.09
 	global_position = next
 	if _elapsed >= duration:
-		_wait = wait_time
+		_wait = minf(wait_time,0.18) if _recalled else wait_time
+		_recalled = false
 		_dir *= -1.0
 		_elapsed = 0.0
 		_boarded = 0.0

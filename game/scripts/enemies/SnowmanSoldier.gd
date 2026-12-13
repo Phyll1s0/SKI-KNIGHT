@@ -48,13 +48,14 @@ var _slide_dir := 1.0
 var _entry_frame := 0
 var _slide_entry_speed := 0.0
 const HIT_START := 0.42
+const BRACE_TIME := 0.41
 
 # State machine
 enum State {
 	PATROL, CHASE,
 	ATTACK_WINDUP, ATTACK_ACTIVE, ATTACK_RECOVERY,
 	SLIDE_WINDUP, SLIDE_MOVE, SLIDE_RECOVERY,
-	OBSERVE, HURT, DEAD
+	OBSERVE, HURT, DEAD, BRACE
 }
 var state: State = State.PATROL
 
@@ -145,6 +146,8 @@ func _physics_process(delta: float) -> void:
 			_do_slide_move(delta)
 		State.SLIDE_RECOVERY:
 			_do_slide_recovery(delta)
+		State.BRACE:
+			_do_brace(delta)
 		State.OBSERVE:
 			_do_observe(delta)
 		State.HURT:
@@ -189,6 +192,10 @@ func _update_weight_transfer(delta: float) -> void:
 		tilt = _slide_dir*0.16*sin(push*PI)
 	elif state == State.SLIDE_RECOVERY:
 		load = 0.08*sin(PI*clampf(_attack_action_timer/slide_recovery,0,1))
+	elif state == State.BRACE:
+		var draw := sin(PI*clampf(1.0-_attack_action_timer/BRACE_TIME,0,1))
+		tilt = _facing_dir*0.19*draw
+		load = draw*0.14
 	elif state == State.HURT:
 		tilt = -_facing_dir*0.14
 	_stance.sample_ground(self, $CollisionShape2D)
@@ -234,6 +241,11 @@ func _do_chase(delta: float) -> void:
 	var y_dist := absf(offset.y)
 	if x_dist <= attack_range * 0.7 and y_dist <= 43.0 and _attack_timer <= 0.0 and _clear_blade_line():
 		_start_attack()
+		return
+	if not allow_slide_step and _slide_cooldown <= 0.0 and is_on_floor() \
+			and x_dist >= 78 and x_dist <= 160 and y_dist < 42 \
+			and _player.velocity.x*signf(offset.x) < -205 and _clear_blade_line():
+		_start_brace()
 		return
 	if allow_slide_step and _slide_cooldown <= 0.0 and x_dist >= 82.0 and x_dist <= 176.0 \
 			and y_dist <= 56.0 and _clear_blade_line():
@@ -312,6 +324,27 @@ func _do_attack_recovery(delta: float) -> void:
 	if _attack_action_timer <= 0.0:
 		state = State.CHASE if is_instance_valid(_player) else State.PATROL
 
+func _start_brace() -> void:
+	_stance.end_step(sprite,140)
+	_face_player()
+	_entry_frame = sprite.frame
+	state = State.BRACE
+	_attack_action_timer = BRACE_TIME
+	_slide_cooldown = 2.45
+	attack_area.monitoring = false
+
+func _do_brace(delta: float) -> void:
+	_attack_action_timer -= delta
+	var t := clampf(1-_attack_action_timer/BRACE_TIME,0,1)
+	_ANIMATION_TIMELINE.apply(sprite,[_entry_frame,0,30,31,32,32,32,32,31,30,0],t,1.0)
+	velocity.x = -_facing_dir*68.0*sin(PI*t)
+	if _attack_action_timer <= 0:
+		if _is_player_in_attack_cone():
+			_start_attack()
+		else:
+			state = State.OBSERVE
+			_attack_action_timer = 0.35
+
 func _start_slide_step() -> void:
 	_stance.end_step(sprite,140)
 	_entry_frame = sprite.frame
@@ -379,7 +412,7 @@ func _try_apply_slash_hit() -> void:
 		_player.take_damage(attack_damage, global_position, "雪人冰刃横斩")
 
 func _do_hurt(delta: float) -> void:
-	sprite.frame = 0
+	_ANIMATION_TIMELINE.apply(sprite, [0,30,31,30,0],0.18-_hurt_timer,0.18)
 	_hurt_timer -= delta
 	velocity.x = move_toward(velocity.x, 0.0, 700.0 * delta)
 	if _hurt_timer <= 0.0:
@@ -422,6 +455,10 @@ func take_damage(amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
 	if _is_dead:
 		return
 	_stance.end_step(sprite,140)
+	# One shield contact during the planted part of the step. A crossed blade bypasses it.
+	if state == State.BRACE and _attack_action_timer < 0.33 and _attack_action_timer > 0.075 \
+			and _hit_pos != Vector2.ZERO and (_hit_pos.x-global_position.x)*_facing_dir > 0:
+		amount = maxi(1,ceili(amount*0.67))
 	hp -= amount
 	# 受击粒子特效
 	var fx := _HIT_EFFECT.instantiate()

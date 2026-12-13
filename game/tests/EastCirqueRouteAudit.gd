@@ -30,8 +30,8 @@ func _run() -> void:
 	_expect(absf(p.position.x-5385)<25 and GameManager.current_room_id=="cirque_bivouac","unbroken valley floor reaches the bivouac: "+str(p.position))
 	_expect(GameManager.respawn_scene==SCENE.resource_path and absf(GameManager.respawn_position.x-5390)<1,"shelter is a real checkpoint")
 	_expect(not GameManager.is_room_discovered(SCENE.resource_path,"cirque_core"),"passing underneath does not discover the sample pocket")
-	await _ski(p,8480)
-	_expect(absf(p.position.x-8480)<25 and p.position.y>595 and GameManager.player_hp==hp,"ordinary skiing crosses the entire basin without jumping or taking damage: "+str(p.position))
+	await _ski(p,8300)
+	_expect(absf(p.position.x-8300)<25 and p.position.y>595 and GameManager.player_hp==hp,"ordinary skiing crosses the entire basin without jumping or taking damage: "+str(p.position))
 	_expect(get_tree().current_scene==map and not map.get_node("PortalToBlizzard")._is_unlocked(),"eastern boundary cannot advance the chapter before the boss")
 	_expect(GameManager.is_room_discovered(SCENE.resource_path,"cirque_ascent") and not GameManager.is_room_discovered(SCENE.resource_path,"cirque_balloon"),
 		"following the lower stream charts the ascent but not the balloon cliff")
@@ -122,16 +122,16 @@ func _run() -> void:
 	# Approach from outside. A visit to the supply chest must not start the duel.
 	GameManager.set_story_flag("boss1_intro_seen",true)
 	var outside_zoom: Vector2 = p.get_node("Camera2D").zoom
-	p.travel_rescue_passage(Vector2(3110,140))
+	p.travel_rescue_passage(map.OUTER_DOOR+Vector2.UP*30)
 	await _frames(25)
-	_expect(InteractionFocus.focused==map.get_node("VaultMouth") and GameManager.current_room_id=="lynx_lock_room","lock porch is a safe threshold")
+	_expect(InteractionFocus.focused==map.get_node("VaultMouth") and GameManager.current_room_id=="rescue_haul_vestibule","lock porch is a safe threshold")
 	_press_interact()
 	await _frames(55)
 	_expect(GameManager.current_room_id=="star_vault" and p.get_node("Camera2D").zoom.x<outside_zoom.x,"cave frames the duel independently")
 	_expect(not map.get_node("VaultReturn").can_focus() and not map.get_node("LockShutter/Col").disabled,"both exits are sealed during the duel")
 	_expect(SoundManager._score_key=="Lynx","the vault switches from glacier music to the chase")
 	var lynx = map.get_node("IceLynxBoss")
-	_expect(map.get_node("HUD")._keeper==lynx,"the vault gauge follows the lynx")
+	_expect(not map.get_node("HUD").has_method("_draw_keeper") and lynx.hp>0,"the duel never exposes a life gauge")
 	var start_x: float = lynx.position.x
 	await _frames(135)
 	_expect(start_x-lynx.position.x>200,"the lynx crosses the vault to engage")
@@ -147,7 +147,7 @@ func _run() -> void:
 	await _ski(p,2580)
 	_press_interact()
 	await _frames(60)
-	_expect(GameManager.current_room_id=="lynx_lock_room" and p.get_node("Camera2D").zoom==outside_zoom,"vault returns to the same porch and restores camera scale")
+	_expect(GameManager.current_room_id=="rescue_haul_vestibule" and p.get_node("Camera2D").zoom==outside_zoom,"vault returns to the same porch and restores camera scale")
 	# A won fight uses the same persisted state when the map is entered again.
 	get_tree().current_scene = self
 	map.free()
@@ -161,7 +161,7 @@ func _run() -> void:
 	_expect(map.get_node("LockShutter/Col").disabled,"winning the lock opens the arena's east wall")
 	p.travel_rescue_passage(Vector2(3230,131))
 	await _ski(p,4600)
-	_expect(p.position.x>4550 and GameManager.current_room_id=="cirque_lock_spur","boss exit leads directly onto the upper divide: "+str(p.position))
+	_expect(p.position.x>4550 and GameManager.current_room_id=="cirque_lock_spur","the former porch is part of the high line: "+str(p.position))
 	await _ski(p,5210)
 	_expect(p.position.x>5170 and p.position.y<690,"missing the ridge jump lands on a traversable shelf or the far lip: "+str(p.position))
 	p.travel_rescue_passage(map.get_node("SpawnFromBlizzard").position)

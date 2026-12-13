@@ -89,7 +89,8 @@ def main():
             rates = (60, 30, 120) if wind else (60, 8) if label.startswith("CourseRunAudit") else (60,)
             for fps in rates:
                 title = f"{label} ({fps} fps)" if len(rates) > 1 else label
-                command = ["--fixed-fps", str(fps), "--quit-after", "42000", *args]
+                limit = 100000 if "Journey" in label or label.startswith(("Homecoming", "PassExtension")) else 42000
+                command = ["--fixed-fps", str(fps), "--quit-after", str(limit), *args]
                 passed += run(game, options.godot, command, title, "AUDIT_OK",
                               wind_reference if wind else None)
                 total += 1

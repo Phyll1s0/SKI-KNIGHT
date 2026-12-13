@@ -10,10 +10,11 @@ const Firn := preload("res://scripts/systems/Firn.gd")
 const BOUNDS := Rect2(2800,-9400,1720,820)
 const BED := 574.0
 const THRESHOLD := Vector2(2950,-8826)
+const Course := preload("res://scripts/systems/FlagRun.gd")
 const HALLS := {
-	"BlizzardHighlands":["wind_chapel","风眼礼堂","second_lock_wind_gate",Vector2(3280,220),"boss2_defeated"],
+	"BlizzardHighlands":["wind_chapel","风眼礼堂",Course.WIND_LANDING,Course.WIND_BELL,"boss2_defeated"],
 	"IceCave":["chain_crucible","铸锁炉心","giant_lock_room",Vector2(3860,780),"boss3_defeated"],
-	"SnowyPeak":["crown_sanctum","无冠圣堂","snow_king_arena",Vector2(3230,320),"final_boss_defeated"],
+	"SnowyPeak":["crown_sanctum","无冠圣堂",Course.CROWN_LANDING,Course.CROWN_BELL,"final_boss_defeated"],
 }
 var chapter: String
 var return_door: Area2D
@@ -26,15 +27,19 @@ static func install(map: Node2D, definitions: Array[Dictionary], key: String) ->
 	hall.position = BOUNDS.position
 	hall.chapter = key
 	map.add_child(hall)
+	var required := ""
+	if key == "BlizzardHighlands": required = Course.WIND_PATH+"_crossed"
+	if key == "SnowyPeak": required = Course.CROWN_PATH+"_crossed"
 	for room in definitions:
 		if room.id == data[2]:
-			room.exits.append(map.make_room_exit("enter_"+data[0],data[3],"up",data[0],"boss"))
+			room.exits.append(map.make_room_exit("enter_"+data[0],data[3],"up",data[0],"boss","",required))
 	definitions.append({"id":data[0],"name":data[1],"rect":BOUNDS,"camera":BOUNDS,
 		"challenge_flag":data[4],"show_title":false,
 		"exits":[map.make_room_exit("return_"+data[0],THRESHOLD,"down",data[2],"boss","",data[4])]})
 	var outside = Door.instantiate()
 	outside.name = "CourtMouth"
 	outside.position = data[3]
+	outside.unlock_flag = required
 	var inside = Door.instantiate()
 	inside.name = "CourtReturn"
 	inside.position = THRESHOLD

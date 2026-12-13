@@ -1,6 +1,7 @@
 extends Node2D
 
 # The same profile supplies the skis, snow mesh, supports and survey map.
+const ORIGIN := Vector2(48,-17800)
 const Snow := preload("res://scripts/systems/AlpineExposure.gd")
 const Contour := preload("res://scripts/systems/RidgeContour.gd")
 const Span := preload("res://scripts/systems/TrailUnderpass.gd")
@@ -25,7 +26,7 @@ func _open(map: Node2D, definitions: Array[Dictionary], entry: String, bed: Arra
 	rooms = definitions
 	ground = PackedVector2Array(bed)
 	var width := ground[-1].x
-	position = Vector2(48,-17800)
+	position = ORIGIN
 	view = Rect2(position,Vector2(width,height))
 	map.add_child(self)
 	var field := Sprite2D.new()
@@ -92,21 +93,21 @@ func _link(id: String, here: Vector2, there: Vector2, a: String, b: String, dire
 		if paired: link.passage_peer = there if outward else here
 		room.exits.append(link)
 
-func _door(parent: Node2D, id: String, at: Vector2, returning: bool) -> Area2D:
+func _door(parent: Node2D, id: String, at: Vector2, returning: bool, timber := true) -> Area2D:
 	var door := Door.instantiate()
 	door.name = id
 	door.position = at
 	door.rider = rider
 	door.into_wall = true
-	door.timber_hatch = true
+	door.timber_hatch = timber
 	door.return_mark = returning
 	door.passage_verb = "穿过"
 	parent.add_child(door)
 	return door
 
 func _passage(id: String, outside: Vector2, inside: Vector2, host: String, inner: String,
-		direction: String, gate := "") -> void:
-	var mouth := _door(world,id,outside,false)
+		direction: String, gate := "", stone := false) -> void:
+	var mouth := _door(world,id,outside,false,not stone)
 	var exit := _door(self,id+"Return",inside,true)
 	mouth.other = exit
 	exit.other = mouth

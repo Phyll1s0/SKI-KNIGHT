@@ -42,7 +42,7 @@ bounce = 0.0
 size = Vector2(40, 1200)
 
 [sub_resource type="RectangleShape2D" id="Sh_lock_shutter"]
-size = Vector2(40, 360)
+size = Vector2(40, 204)
 
 [sub_resource type="RectangleShape2D" id="Sh_corridor"]
 size = Vector2(480, 20)
@@ -163,7 +163,7 @@ position = Vector2(8700, 650)
 shape = SubResource("Sh_wall")
 
 [node name="LockShutter" type="StaticBody2D" parent="."]
-position = Vector2(3371, 24)
+position = Vector2(8368, 548)
 [node name="Col" type="CollisionShape2D" parent="LockShutter"]
 shape = SubResource("Sh_lock_shutter")
 [node name="Visual" type="Polygon2D" parent="LockShutter"]
@@ -205,6 +205,7 @@ damage = 18
 [node name="RightCableCar" parent="." instance=ExtResource("13")]
 position = Vector2(3250, 788)
 await_rider = true
+two_way_call = true
 scale = Vector2(0.77, 1)
 travel_offset = Vector2(0, -608)
 speed = 147.0
@@ -303,7 +304,7 @@ signature_text = "—— 第一锁巡山记录"
 position = Vector2(1752, 252)
 interaction_radius = 78.0
 cache_id = "glacier_high_route_patrol_cache"
-gold_reward = 45
+gold_reward = 10
 cache_title = "旧巡山人的腰包"
 cache_description = "腰包里是旧金币，系口却用了两截红布。一个结打得紧，另一个小得只能套进孩子的手腕。"
 contributes_to_trail = false
@@ -311,7 +312,7 @@ contributes_to_trail = false
 [node name="HiddenCacheGlacierArchive" parent="." instance=ExtResource("18")]
 position = Vector2(2325, 38)
 cache_id = "hidden_cache_glacier_archive"
-gold_reward = 65
+gold_reward = 17
 cache_title = "第一锁测绘袋"
 cache_description = "后空翻让你越过最后一段高度差。袋里收着第一锁最初的山体剖面和巡夜路线。"
 contributes_to_trail = false
@@ -366,7 +367,7 @@ color = Color(0.68, 0.79, 0.94, 1.0)
 [node name="HiddenCacheGlacierLock" parent="." instance=ExtResource("18")]
 position = Vector2(3005, 146)
 cache_id = "hidden_cache_glacier_lock"
-gold_reward = 55
+gold_reward = 13
 cache_title = "守夜人暗格"
 cache_description = "冰川深处的守夜人把补给封在锁门上方，留给愿意爬到高处的人。"
 cache_mark_name = "第一锁门纹"
@@ -524,10 +525,10 @@ break_delay = 0.75
 respawn_delay = 2.4
 
 [node name="StorySteleDeepLock" parent="." instance=ExtResource("14")]
-position = Vector2(1450, 1688)
+position = Vector2(2268, -16848)
 entry_id = "three_lock_rhyme"
 entry_title = "三锁铭文"
-log_source = "第一锁前庭"
+log_source = "悬橇栈道"
 message_text = "第一锁听雪面，第二锁听风门，第三锁听山腹深处未停的心跳。"
 
 ; ─ 敌人（降低早期夹击密度，保留中后段路线选择压力）────────────────

@@ -6,6 +6,12 @@ const _HIT_EFFECT := preload("res://scenes/effects/HitEffect.tscn")
 const _PLACEHOLDER_VISUALS := preload("res://scripts/systems/BossPlaceholderVisuals.gd")
 const _STAGE_SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
 const STEP_SHEET := preload("res://assets/generated/animation/ice_cat_run.webp")
+const EDGE_SHEET := preload("res://assets/generated/animation/ice_cat_edge.webp")
+const EDGE_DRAW := 0.34
+const EDGE_SKIM := 0.30
+const EDGE_SKID := 0.39
+var _edge_range := 0.0
+var _edge_next := false
 const STEP_SIZE := 0.174
 const STEP_FEET := [Vector2(232,351),Vector2(232,351),Vector2(232,349),Vector2(233,346),
 	Vector2(233,347),Vector2(232,347),Vector2(231,349),Vector2(231,348)]
@@ -56,7 +62,7 @@ var _locked_attack_dir := 1.0
 var _attack_hit_done := false
 var _recovery_duration := 0.55
 
-enum State { PATROL, CHASE, POUNCE_WINDUP, POUNCE_AIR, MELEE_WINDUP, MELEE, RECOVER, HURT, DEAD }
+enum State { PATROL, CHASE, POUNCE_WINDUP, POUNCE_AIR, MELEE_WINDUP, MELEE, RECOVER, HURT, DEAD, EDGE_DRAW, EDGE_SKIM, EDGE_SKID }
 var state: State = State.PATROL
 
 @onready var sprite: Sprite2D = $Sprite2D
@@ -121,6 +127,8 @@ func _apply_generated_sprite_sheet() -> void:
 	_ANIMATION_TIMELINE.align_soles(sprite, $CollisionShape2D, 140.0)
 
 func _change_state(new_state: State) -> void:
+	if sprite.texture == EDGE_SHEET and new_state not in [State.EDGE_SKIM, State.EDGE_SKID]:
+		_exit_cut()
 	if new_state not in [State.PATROL, State.CHASE]: _stance.end_step(sprite,140)
 	if new_state in [State.MELEE_WINDUP,State.POUNCE_WINDUP]:
 		_plant = maxi(0, WALK.find(sprite.frame))
@@ -150,6 +158,32 @@ func _physics_process(delta: float) -> void:
 			_do_patrol(delta)
 		State.CHASE:
 			_do_chase(delta)
+		State.EDGE_DRAW:
+			var u := clampf(_state_timer/EDGE_DRAW,0,1)
+			velocity.x = move_toward(velocity.x,0.0,1340*delta)
+			_telegraph.gather(Vector2(0,10),u,0.45)
+			if u >= 1:
+				_telegraph.hide_warning()
+				_change_state(State.EDGE_SKIM)
+				_attack_hit_done = false
+				SoundManager.play_enemy_action(self, SoundManager.Action.SWISH)
+		State.EDGE_SKIM:
+			# The launch is fixed at the crouch, even if the rider crosses behind.
+			var u := clampf(_state_timer/EDGE_SKIM,0,1)
+			var prev := clampf((_state_timer-delta)/EDGE_SKIM,0,1)
+			var progress := smoothstep(0,1,u)-smoothstep(0,1,prev)
+			velocity.x = _locked_attack_dir*_edge_range*progress/maxf(delta,0.0001)
+			var blocked := is_on_wall() or not is_on_floor() or not _COMBAT_RULES.has_footing_ahead(self,int(_locked_attack_dir))
+			attack_area.monitoring = not blocked and u > 0.14 and u < 0.84
+			if blocked or u >= 1:
+				velocity.x = 0
+				_pounce_timer = pounce_cooldown
+				_melee_timer = melee_cooldown
+				_change_state(State.EDGE_SKID)
+		State.EDGE_SKID:
+			velocity.x = 0
+			if _state_timer >= EDGE_SKID:
+				_change_state(State.CHASE)
 		State.POUNCE_WINDUP:
 			if _telegraph != null:
 				_telegraph.rotation = _grade()
@@ -213,15 +247,19 @@ func _physics_process(delta: float) -> void:
 			if _state_timer >= 0.2:
 				_change_state(State.CHASE)
 
+	if state != State.POUNCE_AIR and not is_zero_approx(velocity.x) and not _COMBAT_RULES.has_footing_ahead(self,int(signf(velocity.x))):
+		velocity.x = 0.0
 	move_and_slide()
 	if state == State.PATROL and velocity.x * _patrol_dir > 12.0:
 		_set_facing(velocity.x)
 	_stance.walk(self, state in [State.PATROL, State.CHASE], 60.0, delta)
 	_update_visual(delta)
-	if sprite.hframes == 5 or sprite.texture == STEP_SHEET:
+	if sprite.hframes == 5 or sprite.texture in [STEP_SHEET,EDGE_SHEET]:
 		var load := 0.0
 		var lean := 0.0
-		if state in [State.MELEE_WINDUP,State.POUNCE_WINDUP]:
+		if state == State.EDGE_SKIM:
+			lean = _locked_attack_dir*0.052*sin(PI*clampf(_state_timer/EDGE_SKIM,0,1))
+		elif state in [State.MELEE_WINDUP,State.POUNCE_WINDUP]:
 			var windup := pounce_windup if state==State.POUNCE_WINDUP else melee_windup
 			load = 0.11*smoothstep(0,windup,_state_timer)
 			lean = -_locked_attack_dir*load
@@ -268,7 +306,13 @@ func _do_chase(delta: float) -> void:
 			and y_dist <= 72.0 and _pounce_timer <= 0.0:
 		_locked_attack_dir = dir
 		_set_facing(dir)
-		_change_state(State.POUNCE_WINDUP)
+		var speed := _player.velocity.x if _player is CharacterBody2D else 0.0
+		if y_dist <= 48.0 and (_edge_next or absf(_grade())>0.16 or dir*speed < -162):
+			_edge_range = clampf(x_dist-19.0,66.0,142.0)
+			_change_state(State.EDGE_DRAW)
+		else:
+			_change_state(State.POUNCE_WINDUP)
+		_edge_next = not _edge_next
 		return
 	if _melee_timer > 0.0 and x_dist < 72.0:
 		_set_facing(dir)
@@ -278,13 +322,34 @@ func _do_chase(delta: float) -> void:
 		)
 		velocity.x = move_toward(velocity.x, pace, 660.0 * delta)
 		return
-	if is_on_wall() and is_on_floor():
-		velocity.y = -280.0
+	if is_on_wall() and is_on_floor() and get_wall_normal().x*dir<0:
+		_patrol_dir = -int(dir)
+		_player = null
+		_change_state(State.PATROL)
+		return
 	_set_facing(dir)
 	velocity.x = move_toward(velocity.x, dir * chase_speed, 620.0 * delta)
 
+func _exit_cut() -> void:
+	sprite.frame = 0
+	sprite.texture = load(_GENERATED_SHEET_PATH)
+	sprite.hframes = 5
+	sprite.vframes = 4
+
 func _update_visual(delta: float) -> void:
 	match state:
+		State.EDGE_DRAW, State.EDGE_SKIM, State.EDGE_SKID:
+			if sprite.texture != EDGE_SHEET:
+				sprite.frame = 0
+				sprite.texture = EDGE_SHEET
+				sprite.hframes = 8
+				sprite.vframes = 6
+			var pose := 16.0 * clampf(_state_timer / EDGE_DRAW, 0, 1)
+			if state == State.EDGE_SKIM:
+				pose = lerpf(16,33,clampf(_state_timer / EDGE_SKIM,0,1))
+			elif state == State.EDGE_SKID:
+				pose = lerpf(33,47,clampf(_state_timer / EDGE_SKID,0,1))
+			sprite.frame = roundi(pose)
 		State.PATROL, State.CHASE:
 			if is_zero_approx(velocity.x):
 				_stance.end_step(sprite,140)
@@ -333,6 +398,7 @@ func _snap_anim(anim_name: String) -> void:
 	_stance.end_step(sprite,140)
 	if sprite == null or not _ANIM_SEQUENCES.has(anim_name):
 		return
+	if sprite.texture == EDGE_SHEET: _exit_cut()
 	var frames: Array = _ANIM_SEQUENCES[anim_name]
 	if not frames.is_empty():
 		sprite.frame = int(frames[0])
@@ -407,10 +473,10 @@ func _on_detect_area_body_exited(body: Node) -> void:
 			_change_state(State.PATROL)
 
 func _on_attack_area_body_entered(body: Node) -> void:
-	if state == State.MELEE and not _attack_hit_done and body.has_method("take_damage") \
+	if state in [State.MELEE, State.EDGE_SKIM] and attack_area.monitoring and not _attack_hit_done and body.has_method("take_damage") \
 			and _is_body_in_front(body, melee_range + 10.0, 36.0):
 		_attack_hit_done = true
-		body.take_damage(slash_damage, global_position, "冰猫撕咬")
+		body.take_damage(slash_damage, global_position, "冰猫贴雪截击" if state==State.EDGE_SKIM else "冰猫撕咬")
 
 func _on_pounce_area_body_entered(body: Node) -> void:
 	if state == State.POUNCE_AIR and not _attack_hit_done and _state_timer <= pounce_active \

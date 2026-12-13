@@ -9,7 +9,7 @@ size = Vector2(116, 174)
 size = Vector2(88, 69)
 
 [sub_resource type="RectangleShape2D" id="Shape_slam"]
-size = Vector2(320, 28)
+size = Vector2(146, 50)
 
 [sub_resource type="RectangleShape2D" id="Shape_wind"]
 size = Vector2(280, 80)

@@ -135,8 +135,6 @@ func _draw() -> void:
 		var t := smoothstep(0.0, 0.58 if second else CAST_TIME, age)
 		# Frost grows on the two banks of the marked strip, not over the rider's face.
 		var reach := 37.0 / cos(mark_angle)
-		draw_set_transform(at, mark_angle, Vector2(1, 0.24))
-		_effect(Tell.SEAL, Rect2(-reach,-reach,2*reach,2*reach), Color(tint, 0.78))
 		draw_set_transform(at, mark_angle)
 		for side in [-1, 1]:
 			var size := Vector2(18, lerpf(8.0, 20.0, t))

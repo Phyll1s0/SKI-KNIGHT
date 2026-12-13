@@ -53,10 +53,12 @@ func _ready() -> void:
 	details.z_index = -2
 	details.draw.connect(_landmarks.bind(details))
 	add_child(details)
-	var rockwork := Node2D.new()
+	var rockwork := MeshInstance2D.new()
+	rockwork.name = "IceVeil"
 	rockwork.z_index = -9
-	rockwork.texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
-	rockwork.draw.connect(_rockwork.bind(rockwork))
+	rockwork.texture = ROCK
+	rockwork.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_rockwork(rockwork)
 	add_child(rockwork)
 
 func _build_cloud_station() -> void:
@@ -129,8 +131,8 @@ func append_rooms(map: Node, rooms: Array[Dictionary]) -> void:
 		[bench,"侧碛长台","蓝冰龛顶上的灰色窄脊","过裂口接上高脊，或从台尾回到暖棚",Rect2(3700,500,1760,205),[
 			map.make_room_exit("bench_mouth",Vector2(3710,638),"left",mouth,"main"),map.make_room_exit("bench_crest",Vector2(5100,488),"up",crest,"branch"),
 			map.make_room_exit("bench_camp",Vector2(5460,724),"down",shelter,"main")]],
-		[spur,"守锁者归坡","从雪豹拱门延伸出去的长下坡","守锁者让路后向东放坡，断口下方是侧碛",Rect2(3400,-180,1630,675),[
-			map.make_room_exit("spur_lynx",Vector2(3400,170),"left","lynx_lock_room","boss","","boss1_defeated"),
+		[spur,"换索长坡","门廊下的长下坡","两道索痕都消失在东风鞍口",Rect2(3400,-180,1630,675),[
+			map.make_room_exit("spur_lynx",Vector2(3400,170),"left","lynx_lock_room","main"),
 			map.make_room_exit("spur_crest",Vector2(4920,465),"right",crest,"main"),map.make_room_exit("spur_bench",Vector2(4920,465),"down",bench,"branch")]],
 		[crest,"云刃分水脊","白雪勾出的蓝冰刃","沿高脊到风井，缺口下有接落的山台",Rect2(5030,-180,1410,700),[
 			map.make_room_exit("crest_spur",Vector2(5100,488),"left",spur,"main"),map.make_room_exit("crest_bench",Vector2(5100,488),"down",bench,"branch"),
@@ -163,10 +165,10 @@ func _landmarks(c: Node2D) -> void:
 	Art.stamp(c,Art.HUT,Vector2(11152,-607),Vector2(188,246))
 	var foot := Vector2(5360,_valley_y(5360)+6)
 	Art.stamp(c,Art.TENT,foot,Vector2(236,175),Color("#dbe7ed"))
-	for x: float in [3830,7650,8350]:
+	for x: float in [3830,7650,8240]:
 		c.draw_texture_rect_region(Art.SHEET,Rect2(x-10,_valley_y(x)-52,46,57),Art.PENNANT)
 
-func _rockwork(c: Node2D) -> void:
+func _rockwork(c: MeshInstance2D) -> void:
 	# The off-plane cirque wall is continuous. Glacial arches expose the sky between spurs.
 	var approach := [Vector2(540,666),Vector2(600,538),Vector2(685,536),Vector2(763,462),
 		Vector2(846,456),Vector2(945,371),Vector2(986,374),Vector2(1042,281),Vector2(1370,285),
@@ -184,44 +186,53 @@ func _rockwork(c: Node2D) -> void:
 			var t := float(j)/count
 			bowls.append(Vector2(lerpf(a.x,b.x,t),lerpf(a.y,b.y,smoothstep(0,1,t))))
 	bowls.append(approach[-1])
+	var vertices := PackedVector2Array()
+	var colors := PackedColorArray()
+	var coords := PackedVector2Array()
+	var faces := PackedInt32Array()
+	# The old concave polygon joined distant corners with long triangles. Both
+	# tint and projected ice now run in short strips with a feather on all exposed edges.
+	const ROWS := [0.0,0.18,0.40,0.62,0.80,0.92,1.0]
 	for data in [[bowls,[[1180,354],[1650,328],[2110,277],[2650,210]]],[RIDGE_W,[[3980,440],[4680,150]]],[BENCH,[[4505,320]]],
 			[RIDGE_M,[[5630,370],[6260,145]]],[RIDGE_E,[[7240,365]]],[CORE,[]],[SERAC,[]]]:
 		var ridge: Array = data[0]
 		var first: float = ridge[0].x
 		var last: float = ridge[-1].x
-		var steps := ceili((last-first)/27.0)
-		var outline := PackedVector2Array(ridge)
-		for i in range(steps,-1,-1):
-			var x := lerpf(first,last,float(i)/steps)
+		var steps := ceili((last-first)/14.0)
+		for i in range(steps+1):
+			var u := float(i)/steps
+			var x := lerpf(first,last,u)
 			var roof := _height(ridge,x)
 			var floor_y := 1040.0 if x<3000 else _valley_y(x)+54.0
 			var depth := floor_y-roof
 			for arch: Array in data[1]:
-				var u := (x-float(arch[0]))/float(arch[1])
-				if absf(u)<1:
-					depth = minf(depth,lerpf(floor_y-roof,82.0,sqrt(1.0-u*u)))
+				var t := (x-float(arch[0]))/float(arch[1])
+				if absf(t)<1:
+					depth = minf(depth,lerpf(floor_y-roof,82.0,sqrt(1.0-t*t)))
 			var exposure := minf(x-first,last-x)
-			var taper := smoothstep(0,195,exposure)
-			# Broken bedding planes soften the vaults without touching the ski edge.
 			var fracture := sin(x/45.0)*15 + cos(x/18.0)*6 + sin(x/11.0)*4
-			depth = maxf(55,depth + fracture*smoothstep(0,75,exposure))
-			outline.append(Vector2(x,roof+lerpf(17.0,depth,taper)))
-		var uv := PackedVector2Array()
-		for p in outline:
-			# Inset the mirrored sample so the bright painted margin never tiles across a wall.
-			var tile := Vector2((p.x-first)/(last-first),(p.y-_height(ridge,p.x))/680.0)
-			if first < 1000:
-				# One planar projection across the switchback. Mapping every top
-				# vertex to the same row smears the rock across concave saddles.
-				tile.y = clampf((p.y-218.0)/860.0,0.0,1.0)
-			uv.append(Vector2(0.06,0.38)+tile*Vector2(0.88,0.59))
-		var light := PackedColorArray()
-		for p in outline:
-			var depth := p.y - _height(ridge,p.x)
-			# The recessed arch dissolves into the haze, not a second ski edge.
-			var fade := smoothstep(0,65,depth)
-			light.append(Color(Color("#91a6b9"), 0.78 - fade*0.59))
-		c.draw_polygon(outline,light,uv,ROCK)
+			depth = lerpf(17.0,maxf(55,depth+fracture),smoothstep(0,195,exposure))
+			for j in ROWS.size():
+				var v: float = ROWS[j]
+				var y := roof + depth * v
+				var alpha := (0.61-0.22*smoothstep(0,205,y-roof))*smoothstep(0,115,exposure)
+				alpha *= 1.0 - smoothstep(0.27,1.0,v)
+				vertices.append(Vector2(x,y))
+				colors.append(Color(Color("#97aec1"),alpha))
+				coords.append(Vector2(0.06+0.88*u,0.31+0.65*clampf((y-170.0)/912.0,0,1)))
+				if i>0 and j>0:
+					var d := vertices.size()-1
+					var a := d-ROWS.size()-1
+					faces.append_array(PackedInt32Array([a,a+1,d,a,d,d-1]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_TEX_UV] = coords
+	arrays[Mesh.ARRAY_INDEX] = faces
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	c.mesh = mesh
 
 func _valley_y(x: float) -> float:
 	return _height(VALLEY,x)

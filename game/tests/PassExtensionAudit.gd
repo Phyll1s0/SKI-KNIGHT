@@ -6,18 +6,6 @@ func _run() -> void:
 	await super._run()
 	if failures.is_empty(): print("PASS_EXTENSION_AUDIT_OK")
 
-func _clear(unit: CharacterBody2D, direction: Key) -> void:
-	_hold([direction])
-	for i in 360:
-		var dx := (unit.global_position.x - rider.global_position.x) * (1 if direction == KEY_D else -1)
-		if rider.is_on_floor() and dx < clampf(absf(rider.velocity.x) * 0.34 + 36, 100, 203):
-			_hold([direction, KEY_SPACE])
-			await _frames(24)
-			_hold([direction])
-			return
-		await _frames(1)
-	_fail("missed takeoff near " + unit.name)
-
 func _check_hidden(ground: String, upper: String) -> void:
 	var map := get_tree().current_scene
 	var survey = map.get_node("HUD/Minimap")._survey
@@ -131,6 +119,9 @@ func _reach_drumhouse() -> void:
 	await _stop_at(6525)
 	await _trace_loop("die_bed", "bell_hollow", "echo_vault")
 	await _tap(KEY_F)
+	await _clear(foundry.get_node("Bell"), KEY_A)
+	await _stop_at(4400)
+	await _clear(foundry.get_node("IntakeBell"), KEY_A)
 	await _stop_at(3286)
 
 func _ride(car: Node2D, up: bool) -> void:

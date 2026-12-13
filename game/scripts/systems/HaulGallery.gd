@@ -1,0 +1,87 @@
+extends "res://scripts/systems/PlatePass.gd"
+
+const BASIN := "rescue_haul_bed"
+const TRESTLE := "rescue_haul_trestle"
+const DRUM := "rescue_haul_winch"
+const RETURN := "rescue_haul_return"
+const LENS := "rescue_haul_loft"
+const VESTIBULE := "rescue_haul_vestibule"
+const PRINT := "plate_ice"
+const RELEASE := "haul_brake_released"
+const LEDGE := Vector2(648,386)
+const VAULT_MOUTH := ORIGIN + LEDGE
+const Lift := preload("res://scenes/systems/CableCar.tscn")
+
+func build(map: Node2D, definitions: Array[Dictionary], inner_door: Vector2) -> void:
+	name = "HaulGallery"
+	_open(map,definitions,PRINT,[
+		Vector2(0,937), Vector2(380,937), Vector2(620,978), Vector2(875,1058),
+		Vector2(1300,1198), Vector2(1530,1266), Vector2(1770,1307), Vector2(2040,1315),
+		Vector2(2260,1289), Vector2(2690,1184), Vector2(2940,1158), Vector2(3260,1158),
+		Vector2(3510,1118), Vector2(3690,1104), Vector2(3900,1104), Vector2(4050,1104),
+		Vector2(4230,1126), Vector2(4550,1206)],1540)
+
+	# Two ways out from the hatch. The timber road looks down into the original sled rut.
+	var bridge := _shelf("SledWay",[Vector2(562,862),Vector2(719,862),Vector2(916,896),
+		Vector2(1340,984),Vector2(1590,1002),Vector2(1760,987)])
+	var roof := _shelf("IceWindow",[Vector2(1950,953),Vector2(2150,946),
+		Vector2(2470,971),Vector2(2630,968),Vector2(2990,916),Vector2(3240,912)])
+	var head := _shelf("Capstan",[Vector2(2550,599),Vector2(2860,557),Vector2(3010,559),
+		Vector2(3170,580),Vector2(3540,648),Vector2(3700,666),Vector2(3888,666)])
+	var run := _shelf("OverheadRail",[Vector2(1490,489),Vector2(1620,489),Vector2(1780,513),
+		Vector2(1960,558),Vector2(2110,572),Vector2(2220,572),Vector2(2370,550)])
+	var lip := _shelf("StarBalcony",[Vector2(328,386),LEDGE,Vector2(877,386),
+		Vector2(1002,402),Vector2(1208,433),Vector2(1315,433)])
+	# Catch a westbound exit at either speed. Neither rise is reachable on a single jump.
+	var apron := _shelf("SnowChute",[Vector2(0,645),Vector2(126,649),Vector2(272,665),Vector2(339,672)])
+	var step := _shelf("Counterweight",[Vector2(4040,566),Vector2(4190,566)])
+	var loft := _shelf("CameraLoft",[Vector2(4302,467),Vector2(4550,467)])
+	_paint()
+	for segment in [[bridge,Span.TIMBER],[roof,Span.PRISM],[head,Span.GRANITE],
+			[run,Span.ICE],[lip,Span.MOON],[apron,Span.ICE],[step,Span.TRESTLE],[loft,Span.PRISM]]:
+		Span.span(self,segment[1],segment[0],ground,-5)
+	for at in [bridge[-1],_foot(head,2650),_foot(run,1570),_foot(step,4150)]:
+		var flag := Flag.new()
+		flag.position = at
+		flag.scale.x = -1 if at.y < 735 and at.x<4000 else 1
+		flag.z_index = -1
+		add_child(flag)
+
+	var lift := Lift.instantiate()
+	lift.name = "DrumBasket"
+	# The one-way deck must start flush with the sled track, not above the skis.
+	lift.position = _foot(ground,3952)+Vector2.DOWN*10
+	lift.travel_offset = Vector2(0,head[-1].y+10-lift.position.y)
+	lift.activation_flag = RELEASE
+	lift.pass_from_below = true
+	lift.await_rider = true
+	lift.upper_station_offset = -115.0
+	lift.speed = 172.0
+	add_child(lift)
+	map.ensure_world_interaction({"name":"LiftBrake", "id":RELEASE, "position":to_global(_foot(ground,3730)),
+		"display_name":"运药索", "prompt":"松闸", "completion":"吊篮动了。", "style":4})
+	map.get_node("StorySteleDeepLock").position = to_global(_foot(roof,2220))
+	_negative(PRINT,_foot(loft,4430),"逆行的吊篮",
+		"下山的空篮上结了霜。放大之后，底下还有一只手，攥着药橇上的红绳。","绞盘暗室")
+
+	_register(BASIN,"运药斜井",Rect2(0,0,3420,1540),"冰壁上的两道橇痕",RELEASE)
+	_register(TRESTLE,"悬橇栈道",Rect2(490,739,2790,293),"三锁铭文",StoryLogManager.get_read_flag("three_lock_rhyme"))
+	_register(DRUM,"绞盘井",Rect2(3420,0,1130,1540),"绞车与药篮",RELEASE)
+	_register(RETURN,"回索冰檐",Rect2(1400,0,2495,728),"朝西的绳结","boss1_defeated")
+	_register(VESTIBULE,"残星台",Rect2(0,0,1400,621),"爪痕下的星纹","boss1_defeated")
+	_register(LENS,"绞盘暗室",Rect2(4030,0,520,613),"上升的配重",StoryLogManager.get_read_flag(PRINT))
+	const Cirque := preload("res://scripts/systems/EastCirque.gd")
+	var snow := _foot(PackedVector2Array(Cirque.VALLEY),7908)
+	_passage("SledHatch",snow,_foot(ground,218),"cirque_pass",BASIN,"down","",true)
+	_link("sled_fork",to_global(_foot(ground,404)),to_global(bridge[0]),BASIN,TRESTLE,"up")
+	_link("sled_bed",to_global(_foot(ground,3380)),to_global(_foot(ground,3490)),BASIN,DRUM,"right")
+	_link("sled_drop",to_global(roof[-1]),to_global(_foot(ground,3450)),TRESTLE,DRUM,"right")
+	_link("haul_rise",to_global(lift.position),to_global(head[-1]),DRUM,RETURN,"up",RELEASE)
+	_link("haul_lens",to_global(lift.position+lift.travel_offset),to_global(step[0]),DRUM,LENS,"right")
+	_link("haul_return",to_global(run[0]),to_global(lip[-1]),RETURN,VESTIBULE,"left")
+	_link("haul_home",to_global(lip[0]),to_global(_foot(ground,212)),VESTIBULE,BASIN,"down")
+	for room in rooms:
+		if room.id == VESTIBULE:
+			var link: Dictionary = world.make_room_exit("haul_vault",VAULT_MOUTH,"up","star_vault","boss")
+			link.passage_peer = inner_door
+			room.exits.append(link)

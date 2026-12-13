@@ -9,7 +9,7 @@ size = Vector2(140, 182)
 size = Vector2(86, 55)
 
 [sub_resource type="CircleShape2D" id="Shape_slam"]
-radius = 110.0
+radius = 74.0
 
 [sub_resource type="RectangleShape2D" id="Shape_avalanche"]
 size = Vector2(260, 44)

@@ -20,7 +20,10 @@ const STATIONS := {
 	"weigh_east_flume":Vector2(357,316), "weigh_sorting_loft":Vector2(255,184),
 	"nightwatch_gallery":Vector2(332,105), "sealed_ice_archive":Vector2(430,46),
 	"first_lock_antechamber":Vector2(466,370), "lynx_lock_room":Vector2(477,192),
-	"star_vault":Vector2(552,28),
+	"rescue_haul_bed":Vector2(1264,355), "rescue_haul_trestle":Vector2(1370,271),
+	"rescue_haul_winch":Vector2(1516,363), "rescue_haul_loft":Vector2(1631,215),
+	"rescue_haul_return":Vector2(1434,155), "rescue_haul_vestibule":Vector2(1264,148),
+	"star_vault":Vector2(1321,23),
 	"rescue_thaw_hall":Vector2(126,199), "rescue_thaw_loft":Vector2(191,114),
 	"rescue_thaw_back":Vector2(55,93), "rescue_thaw_back_ledge":Vector2(141,28),
 	"cirque_lock_spur":Vector2(615,135), "cirque_mouth":Vector2(595,344),
@@ -33,7 +36,7 @@ const STATIONS := {
 	"buried_watchtower":Vector2(60,347), "crosswind_corridor":Vector2(189,261),
 	"wind_column_rift":Vector2(307,182), "guard_antechamber":Vector2(413,334),
 	"wind_chapel":Vector2(545,34), "second_lock_wind_gate":Vector2(454,98), "lake_inlet":Vector2(560,358),
-	"rescue_flag_run":Vector2(450,460),
+	"rescue_flag_run":Vector2(1270,32), "rescue_flag_roost":Vector2(575,-80),
 	"rescue_sails_vale":Vector2(692,102), "rescue_sails_gallery":Vector2(797,49),
 	"rescue_sails_loft":Vector2(710,0),
 	"rescue_sail_hall":Vector2(713,307), "rescue_sail_loft":Vector2(781,215),
@@ -55,14 +58,14 @@ const STATIONS := {
 	"die_bed":Vector2(951,388), "stamp_walk":Vector2(1082,282),
 	"bell_hollow":Vector2(1230,445), "echo_vault":Vector2(1255,337),
 
-	"rescue_crown_run":Vector2(180,490),
+	"rescue_crown_run":Vector2(696,-39), "rescue_crown_roost":Vector2(840,-68),
 	"pilgrimage_ridge":Vector2(55,418), "rescue_lune_0":Vector2(91,291),
 	"rescue_lune_pass":Vector2(144,48), "rescue_lune_works":Vector2(41,115),
 	"rescue_lune_1":Vector2(151,188), "rescue_lune_2":Vector2(263,121),
 	"crown_steps":Vector2(304,340), "rescue_crown_hall":Vector2(435,227),
 	"rescue_crown_back":Vector2(402,113), "rescue_crown_back_ledge":Vector2(506,47),
 	"rescue_crown_loft":Vector2(545,149), "throne_antechamber":Vector2(643,258),
-	"crown_sanctum":Vector2(881,30), "snow_king_arena":Vector2(784,87), "summit_ribbon":Vector2(1026,209),
+	"crown_sanctum":Vector2(983,-67), "snow_king_arena":Vector2(784,87), "summit_ribbon":Vector2(1026,209),
 	"new_snow_descent":Vector2(1083,394)
 }
 

@@ -217,7 +217,7 @@ profile = PackedVector2Array(0,0, 80,-2, 160,0)
 [node name="HiddenCacheTrainingPeak" parent="." instance=ExtResource("13")]
 position = Vector2(1680, 259)
 cache_id = "hidden_cache_training_peak"
-gold_reward = 35
+gold_reward = 8
 cache_title = "训练场旧背包"
 cache_description = "旧滑雪训练场留下的金币袋。它被藏在最高的平台上，像师父故意留给回头看的人。"
 cache_mark_name = "训练坡旧刻线"
@@ -289,7 +289,7 @@ position = Vector2(4452, 516)
 [node name="HiddenCacheEntryValleyUpper" parent="." instance=ExtResource("13")]
 position = Vector2(4590, 533)
 cache_id = "hidden_cache_entry_valley_upper"
-gold_reward = 35
+gold_reward = 7
 cache_title = "旧升降架工具箱"
 cache_description = "你沿着摇晃的高架绕过沟底，在废弃工具箱里找到了一袋维修金币。"
 contributes_to_trail = false
@@ -308,7 +308,7 @@ horizontal_force = 28.0
 [node name="HiddenCacheEntryObservatory" parent="." instance=ExtResource("13")]
 position = Vector2(4550, 258)
 cache_id = "hidden_cache_entry_observatory"
-gold_reward = 70
+gold_reward = 16
 cache_title = "师父的测风罗盘"
 cache_description = "获得后空翻后，你终于能回到旧升降沟最高处。盘背刻着师父曾反复测量第一道锁的风向。"
 contributes_to_trail = false
@@ -368,7 +368,7 @@ position = Vector2(6834, 324)
 cache_id = "viaduct_last_mailbag"
 cache_title = "末班邮袋"
 cache_description = "夹层里是旧车资，袋口写着「桥下值班房」。窗灯还亮着；在那里歇脚时，可以把这封迟到的信留下。"
-gold_reward = 32
+gold_reward = 8
 contributes_to_trail = false
 
 [node name="PostHouseRest" parent="." instance=ExtResource("9")]

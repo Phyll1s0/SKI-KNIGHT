@@ -92,9 +92,13 @@ func _trial(m) -> void:
 	Input.action_release("brake")
 	_expect(m._active_map_room_id == run.room_id,"enter "+run.room_id)
 	if m._active_map_room_id != run.room_id: return
-	for i in run.course.size()-1:
+	var bypass = m.get_node("RunBypass")
+	_expect(not bypass.visible and not bypass.can_focus() and m.get_node("CourtMouth").locked(),
+		"no shortcuts lead straight to an unearned keeper")
+	var missed := false
+	for i in [0,1]+range(run.course.size()-1):
 		var d: Vector3 = run.course[i]
-		if i == 1:
+		if i == 1 and not missed:
 			Input.action_press("move_right")
 			await _frames(12)
 			Input.action_release("move_right")
@@ -103,11 +107,14 @@ func _trial(m) -> void:
 			await _frames(14)
 			Input.action_release("move_right")
 			await _frames(78)
-			print("retry ",run.to_local(p.global_position), " ",run.last_safe)
-			_expect(run.last_safe==1 and p.is_on_floor() and absf(p.position.x-run.position.x-d.x-d.z*0.5)<12,"retry at second flag")
+			missed = true
+			_expect(run.lit==0 and p.is_on_floor() and absf(p.position.x-run.position.x-run.course[0].z*0.5)<12,
+				"a miss at the second flag restarts the entire crossing")
+			_expect(not GameManager.has_story_flag(run.room_id+"_crossed"),"a miss unlocks nothing")
+			continue
 		await _ski(p,run.position.x+d.x+d.z-55)
 		Input.action_press("move_right")
-		await _frames(17 if run.advanced else 14)
+		await _frames(17 if run.advanced else 16)
 		if run.advanced and i in run.HIGH_JUMPS:
 			Input.action_press("jump")
 			await _frames(28)
@@ -121,10 +128,12 @@ func _trial(m) -> void:
 		Input.action_release("brake")
 		var where: Vector2 = run.to_local(p.global_position)
 		var next: Vector3 = run.course[i+1]
-		print("jump ",i," ",where," safe ",run.last_safe)
+		print("jump ",i," ",where," lit ",run.lit)
 		var landed: bool = p.is_on_floor() and where.x >= next.x and where.x <= next.x+next.z
 		_expect(landed,run.room_id+" jump "+str(i))
 		if not landed: return
+	_expect(GameManager.has_story_flag(run.room_id+"_crossed") and bypass.visible and not m.get_node("CourtMouth").locked(),
+		"the finish, not the optional compass, grants court access")
 	var journal = m._get_pause_menu()
 	_expect(journal._get_current_objective().contains("罗盘"),"compass clue is available in the journal")
 	var prize = run.get_node("Prize")
@@ -153,4 +162,4 @@ func _trial(m) -> void:
 	await _ski(p,m.get_node("RunFinish").position.x)
 	_press_interact()
 	await _frames(80)
-	_expect(p.global_position.distance_to(mouth.position)<84,"leave "+run.room_id)
+	_expect(p.global_position.distance_to(bypass.position)<84,"leave "+run.room_id)

@@ -113,6 +113,8 @@ func _retry(chapter: String) -> void:
 	GameManager.respawn_scene = "res://scenes/maps/TestMap.tscn"
 	GameManager.respawn_position = Vector2(311,707)
 	SceneManager._spawn_point_name = "DefaultSpawn"
+	if chapter in ["BlizzardHighlands","SnowyPeak"]:
+		GameManager.set_story_flag("rescue_flag_run_crossed" if chapter == "BlizzardHighlands" else "rescue_crown_run_crossed")
 	var map = load(path).instantiate()
 	get_tree().root.add_child(map)
 	get_tree().current_scene = map

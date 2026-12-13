@@ -17,50 +17,36 @@ const GOGGLES_UPGRADE_COST := 50
 const ICE_PULSE_OATH_COST := 60
 const ICE_PULSE_OATH_FLAG := "oath_ice_pulse_purchased"
 
-@onready var shop_panel: Panel    = $ShopCanvas/ShopPanel
-@onready var gold_label: Label    = $ShopCanvas/ShopPanel/VBox/GoldRow/GoldAmount
-@onready var title_label: Label   = $ShopCanvas/ShopPanel/VBox/Title
-@onready var close_tip: Label     = $ShopCanvas/ShopPanel/VBox/CloseTip
-
-@onready var btn_helmet:  Button  = $ShopCanvas/ShopPanel/VBox/HelmetRow/BuyBtn
-@onready var lbl_helmet:  Label   = $ShopCanvas/ShopPanel/VBox/HelmetRow/StatusLbl
-@onready var btn_suit:    Button  = $ShopCanvas/ShopPanel/VBox/SuitRow/BuyBtn
-@onready var lbl_suit:    Label   = $ShopCanvas/ShopPanel/VBox/SuitRow/StatusLbl
-@onready var btn_board:   Button  = $ShopCanvas/ShopPanel/VBox/BoardRow/BuyBtn
-@onready var lbl_board:   Label   = $ShopCanvas/ShopPanel/VBox/BoardRow/StatusLbl
-@onready var btn_goggles: Button  = $ShopCanvas/ShopPanel/VBox/GogglesRow/BuyBtn
-@onready var lbl_goggles: Label   = $ShopCanvas/ShopPanel/VBox/GogglesRow/StatusLbl
-
-var _player_nearby: bool = false
-var _open: bool = false
-var _oath_row: HBoxContainer = null
-var _oath_status: Label = null
-var _oath_buy_button: Button = null
+const Leaf := preload("res://scripts/ui/OutfitterLeaf.gd")
+const Slots := preload("res://autoload/EquipmentManager.gd").Slot
+const OATH := -1
+const OFFERS := {
+	Slots.HELMET: ["头盔","碰撞减伤 30% · 击退减半",HELMET_COST],
+	Slots.SUIT: ["高级雪服","抵御严寒",SUIT_COST],
+	Slots.SNOWBOARD: ["疾滑双板","极速 +150",SNOWBOARD_COST],
+	Slots.GOGGLES: ["雪镜 II","照明 · 攻击范围 +20%",GOGGLES_UPGRADE_COST],
+	OATH: ["冰脉刃","有雪势时近战 +10%",ICE_PULSE_OATH_COST],
+}
+@onready var shop_panel: Leaf = $ShopCanvas/ShopPanel
+var _player_nearby := false
+var _open := false
+var _shelf: Array = []
 
 func _ready() -> void:
 	add_to_group("shop")
-	# 只感知玩家 (layer 2)
 	set_collision_mask_value(1, false)
 	set_collision_mask_value(2, true)
-	if not body_entered.is_connected(_on_body_entered):
-		body_entered.connect(_on_body_entered)
-	if not body_exited.is_connected(_on_body_exited):
-		body_exited.connect(_on_body_exited)
-	shop_panel.visible   = false
-	prompt_label.position = Vector2(-76.0, -94.0)
-	prompt_label.size = Vector2(152.0, 28.0)
-	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_label.text = shop_name
-	if shop_role == ROLE_MERCHANT:
-		shop_panel.offset_top = -118
-		shop_panel.offset_bottom = 118
-		for upgrade in [btn_suit, btn_board, btn_goggles]:
-			upgrade.get_parent().hide()
+	var craft := shop_role == ROLE_WORKSHOP
+	_shelf = [Slots.HELMET,Slots.SUIT,Slots.SNOWBOARD,Slots.GOGGLES] if craft else [Slots.HELMET,OATH]
+	shop_panel.prepare(shop_name,craft,_toggle_shop)
+	for id: int in _shelf:
+		var stock: Array = OFFERS[id]
+		var icon := Leaf.Book.pin("ice_pulse_blade") if id == OATH else EquipmentManager.gear_icon(id)
+		shop_panel.offer(stock[0],stock[1],icon,stock[2],_purchase.bind(id))
 	_INTERACTION_VISUALS.expand_collision_shape(self, interaction_radius)
 	GameManager.gold_changed.connect(_refresh_ui)
 	KeybindManager.prompt_changed.connect(_refresh_input_hints)
 	_refresh_input_hints()
-	_ensure_oath_shop_row()
 	_refresh_player_presence.call_deferred()
 
 func _process(_delta: float) -> void:
@@ -76,205 +62,66 @@ func use_focused() -> void:
 	_toggle_shop()
 
 func _toggle_shop() -> void:
+	if not _open and get_tree().paused: return
 	_open = not _open
 	shop_panel.visible = _open
+	get_tree().paused = _open
 	if _open:
 		_refresh_ui()
-		for button: Button in [btn_helmet, _oath_buy_button, btn_suit, btn_board, btn_goggles]:
-			if button != null and button.is_visible_in_tree() and not button.disabled:
-				button.grab_focus()
-				break
+	else:
+		get_viewport().gui_release_focus()
 
 func _refresh_input_hints() -> void:
 	prompt_label.text = "[%s] %s" % [KeybindManager.get_prompt_text("interact"), "交易" if shop_role == ROLE_MERCHANT else "整备"]
-	close_tip.text = "[%s] 离开" % KeybindManager.get_prompt_text("ui_cancel")
 
-# _dummy 用于兼容 gold_changed(amount: int) 信号签名
-func _refresh_ui(_dummy: int = 0) -> void:
-	gold_label.text = "%d G" % GameManager.gold
-	_refresh_oath_shop_row()
+func _owned(id: int) -> bool:
+	if id == OATH: return GameManager.has_story_flag(ICE_PULSE_OATH_FLAG)
+	var level := 2 if id == Slots.GOGGLES else 1
+	return int(EquipmentManager.equipment_level[id]) >= level
 
-	# ── 头盔 ─────────────────────────────────────────────
-	var h_has := EquipmentManager.has_equipment(EquipmentManager.Slot.HELMET)
-	if h_has:
-		lbl_helmet.text  = "✓ 已持有"
-		btn_helmet.disabled = true
-	elif GameManager.gold < HELMET_COST:
-		lbl_helmet.text  = "%d G  （金币不足）" % HELMET_COST
-		btn_helmet.disabled = true
+func _missing(id: int) -> String:
+	match id:
+		Slots.SUIT:
+			if not GameManager.has_suit_fragment: return "缺雪服碎片"
+		Slots.GOGGLES:
+			if not EquipmentManager.has_equipment(Slots.GOGGLES): return "缺雪镜"
+			if not GameManager.has_goggles_part: return "缺镜片零件"
+		OATH:
+			if not GameManager.has_story_flag("boss1_defeated"): return "第一锁未解"
+	return ""
+
+func _refresh_ui(_amount: int = 0) -> void:
+	if not _open: return
+	for i in _shelf.size():
+		var id: int = _shelf[i]
+		shop_panel.update_offer(i,_missing(id),_owned(id))
+	shop_panel.refresh_focus()
+
+func _purchase(id: int, persist := true) -> bool:
+	if id not in _shelf or _owned(id) or not _missing(id).is_empty(): return false
+	var price: int = OFFERS[id][2]
+	if GameManager.gold < price: return false
+	if id == OATH:
+		GameManager.set_story_flag(ICE_PULSE_OATH_FLAG,true)
+		SnowOathManager.sync_progress_unlocks(true)
 	else:
-		lbl_helmet.text  = "%d G" % HELMET_COST
-		btn_helmet.disabled = false
-
-	if shop_role == ROLE_MERCHANT:
-		return
-
-	# ── 高级雪服 + 雪服碎片 ──────────────────────────────
-	var s_has := EquipmentManager.has_equipment(EquipmentManager.Slot.SUIT)
-	if s_has:
-		lbl_suit.text  = "✓ 已合成"
-		btn_suit.disabled = true
-	elif not GameManager.has_suit_fragment:
-		lbl_suit.text  = "%d G  （缺雪服碎片）" % SUIT_COST
-		btn_suit.disabled = true
-	elif GameManager.gold < SUIT_COST:
-		lbl_suit.text  = "%d G  （金币不足）" % SUIT_COST
-		btn_suit.disabled = true
-	else:
-		lbl_suit.text  = "%d G  + 雪服碎片 ✓" % SUIT_COST
-		btn_suit.disabled = false
-
-	# ── 升级雪板 ──────────────────────────────────────────
-	var b_has := EquipmentManager.has_equipment(EquipmentManager.Slot.SNOWBOARD)
-	if b_has:
-		lbl_board.text  = "✓ 已升级"
-		btn_board.disabled = true
-	elif GameManager.gold < SNOWBOARD_COST:
-		lbl_board.text  = "%d G  （金币不足）" % SNOWBOARD_COST
-		btn_board.disabled = true
-	else:
-		lbl_board.text  = "%d G" % SNOWBOARD_COST
-		btn_board.disabled = false
-
-	# ── 雪镜二级 + 升级零件 ───────────────────────────────
-	var g_lv: int = int(EquipmentManager.equipment_level[EquipmentManager.Slot.GOGGLES])
-	if g_lv >= 2:
-		lbl_goggles.text  = "✓ 已升级"
-		btn_goggles.disabled = true
-	elif g_lv < 1:
-		lbl_goggles.text  = "%d G  （需先获得雪镜）" % GOGGLES_UPGRADE_COST
-		btn_goggles.disabled = true
-	elif not GameManager.has_goggles_part:
-		lbl_goggles.text  = "%d G  （缺镜片零件）" % GOGGLES_UPGRADE_COST
-		btn_goggles.disabled = true
-	elif GameManager.gold < GOGGLES_UPGRADE_COST:
-		lbl_goggles.text  = "%d G  （金币不足）" % GOGGLES_UPGRADE_COST
-		btn_goggles.disabled = true
-	else:
-		lbl_goggles.text  = "%d G  + 升级零件 ✓" % GOGGLES_UPGRADE_COST
-		btn_goggles.disabled = false
-
-# ── 购买回调 ─────────────────────────────────────────────────
-func _on_buy_helmet() -> void:
-	if EquipmentManager.has_equipment(EquipmentManager.Slot.HELMET) or GameManager.gold < HELMET_COST:
-		return
-	GameManager.add_gold(-HELMET_COST)
-	var unlocked_level: int = int(EquipmentManager.unlocked_level.get(EquipmentManager.Slot.HELMET, 0))
-	EquipmentManager.equip(EquipmentManager.Slot.HELMET, 1)
-	# 首次购买时显示介绍
-	if unlocked_level < 1:
-		var notif: Dictionary = NotificationManager.get_equipment_description(EquipmentManager.Slot.HELMET, 1)
-		NotificationManager.show_item_acquired(notif["name"], notif["desc"])
-	PlaytestTelemetry.record_purchase("头盔", HELMET_COST)
-	_refresh_ui()
-
-func _on_buy_suit() -> void:
-	if not GameManager.has_suit_fragment or GameManager.gold < SUIT_COST:
-		return
-	GameManager.add_gold(-SUIT_COST)
-	GameManager.has_suit_fragment = false
-	var unlocked_level: int = int(EquipmentManager.unlocked_level.get(EquipmentManager.Slot.SUIT, 0))
-	EquipmentManager.equip(EquipmentManager.Slot.SUIT, 1)
-	if unlocked_level < 1:
-		var notif: Dictionary = NotificationManager.get_equipment_description(EquipmentManager.Slot.SUIT, 1)
-		NotificationManager.show_item_acquired(notif["name"], notif["desc"])
-	PlaytestTelemetry.record_purchase("高级雪服", SUIT_COST)
-	_refresh_ui()
-
-func _on_buy_board() -> void:
-	if EquipmentManager.has_equipment(EquipmentManager.Slot.SNOWBOARD) or GameManager.gold < SNOWBOARD_COST:
-		return
-	GameManager.add_gold(-SNOWBOARD_COST)
-	var unlocked_level: int = int(EquipmentManager.unlocked_level.get(EquipmentManager.Slot.SNOWBOARD, 0))
-	EquipmentManager.equip(EquipmentManager.Slot.SNOWBOARD, 1)
-	if unlocked_level < 1:
-		var notif: Dictionary = NotificationManager.get_equipment_description(EquipmentManager.Slot.SNOWBOARD, 1)
-		NotificationManager.show_item_acquired(notif["name"], notif["desc"])
-	PlaytestTelemetry.record_purchase("升级雪板", SNOWBOARD_COST)
-	_refresh_ui()
-
-func _on_buy_goggles() -> void:
-	var g_lv: int = int(EquipmentManager.equipment_level[EquipmentManager.Slot.GOGGLES])
-	if g_lv < 1 or not GameManager.has_goggles_part or GameManager.gold < GOGGLES_UPGRADE_COST:
-		return
-	GameManager.add_gold(-GOGGLES_UPGRADE_COST)
-	GameManager.has_goggles_part = false
-	var unlocked_level: int = int(EquipmentManager.unlocked_level.get(EquipmentManager.Slot.GOGGLES, 0))
-	EquipmentManager.upgrade(EquipmentManager.Slot.GOGGLES)
-	if unlocked_level < 2:
-		var notif: Dictionary = NotificationManager.get_equipment_description(EquipmentManager.Slot.GOGGLES, 2)
-		NotificationManager.show_item_acquired(notif["name"], notif["desc"])
-	PlaytestTelemetry.record_purchase("雪镜 Lv.2", GOGGLES_UPGRADE_COST)
-	_refresh_ui()
-
-func purchase_ice_pulse_oath(persist_progress: bool = true) -> bool:
-	if shop_role != ROLE_MERCHANT or not GameManager.has_story_flag("boss1_defeated") \
-			or GameManager.has_story_flag(ICE_PULSE_OATH_FLAG) \
-			or GameManager.gold < ICE_PULSE_OATH_COST:
-		return false
-	GameManager.add_gold(-ICE_PULSE_OATH_COST)
-	GameManager.set_story_flag(ICE_PULSE_OATH_FLAG, true)
-	SnowOathManager.sync_progress_unlocks(true)
-	PlaytestTelemetry.record_purchase("雪誓徽记·冰脉刃", ICE_PULSE_OATH_COST)
-	if persist_progress:
-		SaveSystem.save()
-	_refresh_ui()
+		if id == Slots.SUIT: GameManager.has_suit_fragment = false
+		if id == Slots.GOGGLES: GameManager.has_goggles_part = false
+		var level := 2 if id == Slots.GOGGLES else 1
+		var is_new := int(EquipmentManager.unlocked_level.get(id,0)) < level
+		EquipmentManager.equip(id,level)
+		if is_new:
+			var notice := NotificationManager.get_equipment_description(id,level)
+			NotificationManager.record_entry(notice.name,notice.desc)
+	# gold_changed redraws the shelf after both the item and its ingredients have changed.
+	GameManager.add_gold(-price)
+	PlaytestTelemetry.record_purchase(OFFERS[id][0],price)
+	if persist: SaveSystem.save()
 	return true
 
-func _ensure_oath_shop_row() -> void:
-	if shop_role != ROLE_MERCHANT or _oath_row != null:
-		return
-	var rows := close_tip.get_parent() as VBoxContainer
-	if rows == null:
-		return
-	_oath_row = HBoxContainer.new()
-	_oath_row.name = "IcePulseOathRow"
-	_oath_row.custom_minimum_size = Vector2(0, 38)
-	_oath_row.add_theme_constant_override("separation", 10)
-	var name_label := Label.new()
-	name_label.text = "冰脉刃"
-	name_label.custom_minimum_size = Vector2(100, 32)
-	name_label.add_theme_font_size_override("font_size", 17)
-	var ui_font := SceneManager.get_ui_font()
-	if ui_font != null:
-		name_label.add_theme_font_override("font", ui_font)
-	_oath_row.add_child(name_label)
-	_oath_status = Label.new()
-	_oath_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_oath_status.add_theme_font_size_override("font_size", 16)
-	if ui_font != null:
-		_oath_status.add_theme_font_override("font", ui_font)
-	_oath_row.add_child(_oath_status)
-	_oath_buy_button = Button.new()
-	_oath_buy_button.text = "购买"
-	_oath_buy_button.custom_minimum_size = Vector2(78, 32)
-	for state in ["normal", "hover", "disabled"]:
-		_oath_buy_button.add_theme_stylebox_override(state, btn_helmet.get_theme_stylebox(state))
-	if ui_font != null:
-		_oath_buy_button.add_theme_font_override("font", ui_font)
-	_oath_buy_button.pressed.connect(func(): purchase_ice_pulse_oath())
-	_oath_row.add_child(_oath_buy_button)
-	rows.add_child(_oath_row)
-	rows.move_child(_oath_row, close_tip.get_index())
-	_refresh_oath_shop_row()
+func purchase_ice_pulse_oath(persist_progress: bool = true) -> bool:
+	return _purchase(OATH,persist_progress)
 
-func _refresh_oath_shop_row() -> void:
-	if _oath_row == null:
-		return
-	if GameManager.has_story_flag(ICE_PULSE_OATH_FLAG):
-		_oath_status.text = "✓ 已获得"
-		_oath_buy_button.disabled = true
-	elif not GameManager.has_story_flag("boss1_defeated"):
-		_oath_status.text = "击败第一守锁者后解锁"
-		_oath_buy_button.disabled = true
-	elif GameManager.gold < ICE_PULSE_OATH_COST:
-		_oath_status.text = "%d G（金币不足）" % ICE_PULSE_OATH_COST
-		_oath_buy_button.disabled = true
-	else:
-		_oath_status.text = "%d G" % ICE_PULSE_OATH_COST
-		_oath_buy_button.disabled = false
-
-# ── 范围检测 ─────────────────────────────────────────────────
 func _on_body_entered(body: Node) -> void:
 	if body.is_in_group("player"):
 		_set_player_nearby(true)
@@ -305,5 +152,4 @@ func _set_player_nearby(is_nearby: bool) -> void:
 	_player_nearby = is_nearby
 	if _player_nearby:
 		return
-	_open = false
-	shop_panel.visible = false
+	if _open: _toggle_shop()

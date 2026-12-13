@@ -11,9 +11,6 @@ size = Vector2(74, 55)
 [sub_resource type="CircleShape2D" id="Shape_spin"]
 radius = 90.0
 
-[sub_resource type="RectangleShape2D" id="Shape_slam"]
-size = Vector2(220, 24)
-
 [sub_resource type="CircleShape2D" id="Shape_detect"]
 radius = 500.0
 
@@ -46,15 +43,6 @@ collision_mask = 1
 [node name="SpinCollision" type="CollisionShape2D" parent="SpinArea"]
 shape = SubResource("Shape_spin")
 
-[node name="SlamArea" type="Area2D" parent="."]
-position = Vector2(0, 10)
-monitoring = false
-collision_layer = 0
-collision_mask = 1
-
-[node name="SlamCollision" type="CollisionShape2D" parent="SlamArea"]
-shape = SubResource("Shape_slam")
-
 [node name="DetectArea" type="Area2D" parent="."]
 collision_layer = 0
 collision_mask = 1
@@ -64,6 +52,5 @@ shape = SubResource("Shape_detect")
 
 [connection signal="body_entered" from="MarchArea" to="." method="_on_march_area_body_entered"]
 [connection signal="body_entered" from="SpinArea" to="." method="_on_spin_area_body_entered"]
-[connection signal="body_entered" from="SlamArea" to="." method="_on_slam_area_body_entered"]
 [connection signal="body_entered" from="DetectArea" to="." method="_on_detect_area_body_entered"]
 [connection signal="body_exited" from="DetectArea" to="." method="_on_detect_area_body_exited"]

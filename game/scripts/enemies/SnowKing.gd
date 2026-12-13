@@ -1,8 +1,6 @@
 extends CharacterBody2D
 # 最终 Boss — 雪山之王
-# 多阶段：
-#   Phase 1 (hp > 50%): 冲锋 + 跳砸
-#   Phase 2 (hp ≤ 50%): 增加暴风雪（散射冰球）+ 风暴冲击（击退玩家）
+# Phase one commits to two falls of ice. In the whiteout the king can dissolve and change sides.
 
 const _PLACEHOLDER_VISUALS := preload("res://scripts/systems/BossPlaceholderVisuals.gd")
 const _BOSS_ATTACK_TELEGRAPH := preload("res://scripts/systems/BossAttackTelegraph.gd")
@@ -15,7 +13,10 @@ const _GENERATED_FRAME_COUNT := 12
 const FROST_TELL := 0.55
 const FROST_TIME := 0.74
 const CROWN_LIFT := 0.20
-const CROWN_AIR := 0.90
+const CROWN_AIR := 0.64
+const FALL_TIME := 0.52
+const FALL_DELAY := 0.29
+const RAISE := 0.52
 const CROWN_SETTLE := 0.20
 const CROWN_TIME := CROWN_LIFT+CROWN_AIR+CROWN_SETTLE
 const CROWN_ART := preload("res://scripts/effects/KeeperImprint.gd")
@@ -52,8 +53,6 @@ signal defeated
 @export var cleave_damage: int = 39
 @export var cleave_cooldown: float = 3.7
 @export var wind_cooldown: float = 4.8
-@export var slam_air_track_speed: float = 210.0
-@export var slam_air_accel: float = 620.0
 @export var arena_min_x: float = 0.0
 @export var arena_max_x: float = 0.0
 @export var stagger_lockout: float = 0.72
@@ -166,12 +165,14 @@ func _change_state(new_state: State) -> void:
 	if new_state not in [State.CHARGE_WINDUP,State.CHARGING]:
 		_run.hide_warning()
 	if new_state == State.SLAM_WINDUP:
-		var reach := slam_air_track_speed*1280.0/gravity
+		var reach := slam_range
 		var dx := clampf(_player.global_position.x-global_position.x,-reach,reach) if is_instance_valid(_player) else 0.0
 		_slam_target = global_position + Vector2(dx,33)
 		if arena_max_x > arena_min_x:
 			_slam_target.x = clampf(_slam_target.x,arena_min_x,arena_max_x)
 		_set_facing(dx)
+	if state == State.CROWN_PASS:
+		sprite.modulate.a = 1.0
 	state = new_state
 	_state_timer = 0.0
 	if state in [State.IDLE,State.HURT,State.DEAD,State.PHASE2_RAGE]:
@@ -210,12 +211,12 @@ func _update_visual() -> void:
 		State.PHASE2_RAGE:
 			POSES.quarter(sprite,"king",[0,3,6,8,6,3,0],smoothstep(0,1.5,t))
 		State.SLAM_WINDUP:
-			POSES.windup(sprite, [0,3,6], t, 0.65, _step_frame, "king")
+			POSES.windup(sprite, [0,3,6], t, RAISE, _step_frame, "king")
 		State.SLAM_AIR:
 			# Keep the painted ice eruption off the screen until contact.
-			POSES.quarter(sprite,"king",[6,3,0,3,6,8],clampf(t*gravity/1280.0,0,1))
+			POSES.quarter(sprite,"king",[6,3,6,8],clampf(t/FALL_TIME,0,1))
 		State.SLAM_LAND:
-			POSES.quarter(sprite, "king", [9,8], smoothstep(0.105,0.28,t))
+			POSES.quarter(sprite, "king", [9,8,9,8], smoothstep(0.045,FALL_DELAY+0.24,t))
 		State.RECOVERY:
 			if _last_attack.is_empty():
 				sprite.frame = 0
@@ -302,7 +303,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	# 二阶段触发（50% 血量）
-	if not _phase2 and state != State.SLAM_AIR and hp <= int(round(float(max_hp) * 0.5)):
+	if not _phase2 and state not in [State.SLAM_AIR,State.SLAM_LAND] and hp <= int(round(float(max_hp) * 0.5)):
 		_phase2 = true
 		add_to_group(SoundManager.SECOND_PHASE_GROUP)
 		if sprite != null:
@@ -351,28 +352,25 @@ func _physics_process(delta: float) -> void:
 
 		State.SLAM_WINDUP:
 			velocity.x = 0.0
-			if _telegraph != null:
-				_telegraph.gather(_RUN_FOOT, _state_timer / 0.65)
-			if _state_timer >= 0.65:
-				velocity.x = (_slam_target.x-global_position.x)*gravity/1280.0
-				velocity.y = -640.0
+			_telegraph.cast(Vector2(_facing * 28, -160), _state_timer / RAISE)
+			if _state_timer >= RAISE:
 				_change_state(State.SLAM_AIR)
-
 		State.SLAM_AIR:
-			if (_slam_target.x-global_position.x)*velocity.x <= 0:
-				velocity.x = 0.0
-			if _state_timer > 0.15 and is_on_floor():
-				slam_area.monitoring = true
+			velocity.x = 0.0
+			if _state_timer >= FALL_TIME:
 				_attack_hit_done = false
 				_last_attack = "slam"
 				_change_state(State.SLAM_LAND)
-
+				_break_ice(0)
 		State.SLAM_LAND:
 			velocity.x = 0.0
-			if _state_timer >= 0.28:
+			if _state_timer >= FALL_DELAY and _state_timer - delta < FALL_DELAY:
+				_break_ice(1)
+			elif (_state_timer > 0.125 and _state_timer < FALL_DELAY) or _state_timer >= FALL_DELAY+0.125:
 				slam_area.monitoring = false
+			if _state_timer >= FALL_DELAY+0.30:
 				_slam_timer = slam_cooldown
-				_recovery_duration = 0.65
+				_recovery_duration = 0.58
 				_change_state(State.RECOVERY)
 
 		State.CLEAVE_WINDUP:
@@ -482,8 +480,6 @@ func _physics_process(delta: float) -> void:
 			velocity.x = 0.0
 			_charge_timer = charge_cooldown
 			_change_state(State.CHARGE_STOP)
-		elif state == State.SLAM_AIR:
-			velocity.x = 0.0
 
 	if state == State.CHARGING:
 		_run.wake(_RUN_FOOT, _charge_dir, _state_timer / 1.05)
@@ -503,7 +499,7 @@ func _physics_process(delta: float) -> void:
 				lean = _facing*signf(_pass_to.x-_pass_from.x)*0.085*sin(TAU*air)
 			State.CHARGING: lean = 0.14*(1.0-smoothstep(0.28,0.97,_state_timer))
 			State.SLAM_AIR:
-				load = -0.055*sin(PI*clampf(_state_timer*gravity/1280.0,0,1))
+				load = -0.055*sin(PI*clampf(_state_timer/FALL_TIME,0,1))
 				lean = clampf(velocity.y/5200.0,-0.09,0.1)
 			State.BLIZZARD_CAST, State.WIND_BURST:
 				var cast := 0.78 if state==State.BLIZZARD_CAST else 0.4
@@ -532,6 +528,42 @@ func _frost_contact(dt: float) -> void:
 	if x >= _frost_x(_state_timer-dt)-23 and x <= _frost_x(_state_timer)+23 and p.y >= -24 and p.y <= 58:
 		_attack_hit_done = true
 		_player.take_damage(wind_damage,global_position,"王冠霜潮",RiderImpact.HEAVY)
+
+func _fall_point(index: int) -> Vector2:
+	var point := _slam_target
+	if index > 0:
+		point.x += _facing * 136.0
+		if arena_max_x > arena_min_x and (point.x > arena_max_x or point.x < arena_min_x):
+			point.x -= _facing * 272.0
+	return point
+
+func _falling_ice() -> void:
+	var flight := _state_timer + (FALL_TIME if state == State.SLAM_LAND else 0.0)
+	var cell := _BOSS_ATTACK_TELEGRAPH.FLAKE.get_size() / Vector2(3, 2)
+	for i in 2:
+		var t := flight - i * FALL_DELAY
+		if t < 0 or t > FALL_TIME + 0.29: continue
+		var base := to_local(_fall_point(i))
+		if t < FALL_TIME:
+			var u := t / FALL_TIME
+			var start := Vector2(_facing * 28, -160)
+			var point := start.lerp(base, u)
+			point.y -= sin(PI*u) * 112.0
+			var heading := base - start - Vector2.DOWN * PI * cos(PI*u) * 112
+			var key := floori(t*24.0) % 6
+			draw_set_transform(point, heading.angle())
+			draw_texture_rect_region(_BOSS_ATTACK_TELEGRAPH.FLAKE,Rect2(-37,-24,54,50),
+				Rect2(Vector2(key%3,floori(key/3.0))*cell, cell))
+		else:
+			draw_set_transform(base)
+			var ice := 1.0 - smoothstep(0.095,0.29,t-FALL_TIME)
+			draw_texture_rect_region(ICE, Rect2(-84,-71*ice,168,72*ice), SPIKES, Color(0.87,1.2,1.3,ice))
+	draw_set_transform(Vector2.ZERO)
+
+func _break_ice(index: int) -> void:
+	slam_area.position = to_local(_fall_point(index)) + Vector2.UP*25
+	slam_area.monitoring = true
+	SoundManager.play_enemy_action(self, SoundManager.Action.FROST)
 
 func _draw_frost() -> void:
 	for i in range(4,-1,-1):
@@ -584,20 +616,48 @@ func _open_crown_pass() -> bool:
 func _pass_progress() -> float:
 	return clampf((_state_timer-CROWN_LIFT)/CROWN_AIR,0.0,1.0)
 
-func _travel_crown_pass(delta: float) -> void:
+func _pass_opacity() -> float:
+	if state != State.CROWN_PASS: return 1.0
+	return smoothstep(0.08,0.47,absf(_pass_progress()-0.5))
+
+func has_solid_body() -> bool:
+	return _pass_opacity() >= 0.55
+
+func _travel_crown_pass(_delta: float) -> void:
 	var air := _pass_progress()
-	var point := _pass_from.lerp(_pass_to,smoothstep(0.08,0.92,air))
-	point.y -= sin(PI*air)*164.0
-	velocity = (point-global_position)/maxf(delta,0.001)
-	if air >= 0.40:
+	velocity = Vector2.ZERO
+	# Both banks are clear in the sealed court. Never sweep the physical core through a rider.
+	if air >= 0.5 and not global_position.is_equal_approx(_pass_to):
+		global_position = _pass_to
 		_set_facing(_pass_from.x-_pass_to.x)
+	sprite.modulate.a = _pass_opacity()
 	if _state_timer >= CROWN_TIME:
-		velocity = Vector2.ZERO
 		_change_state(State.ROAM)
+
+func _draw_crossing() -> void:
+	var air := _pass_progress()
+	if air <= 0 or air >= 1: return
+	var cell := _BOSS_ATTACK_TELEGRAPH.FLAKE.get_size() / Vector2(3,2)
+	for i in 13:
+		var u := clampf(air * 1.48 - 0.04*i, 0.0, 1.0)
+		if u <= 0 or u >= 1: continue
+		var curl := sin(u*PI)
+		var p := to_local(_pass_from.lerp(_pass_to,smoothstep(0,1,u)))
+		p.y -= 42.0 + 37.0 * cos(i*14.0) + (110 + sin(u*TAU+i)*40) * curl
+		var key := (i+int(air*18))%6
+		var size := 0.28 + 0.14*cos(i*12.0)
+		draw_set_transform(p,TAU*u+i,Vector2.ONE*size)
+		draw_texture_rect_region(_BOSS_ATTACK_TELEGRAPH.FLAKE, Rect2(-26,-24,52,48),
+			Rect2(Vector2(key%3,floori(key/3.0))*cell,cell),Color(0.88,1.1,1.3,curl))
+	draw_set_transform(Vector2.ZERO)
 
 func _draw() -> void:
 	if _is_dead:
 		return
+	if state in [State.SLAM_AIR, State.SLAM_LAND]:
+		_falling_ice()
+	if state == State.CROWN_PASS:
+		_draw_crossing()
 	if state == State.CROWN_PASS and _state_timer >= CROWN_LIFT + CROWN_AIR:
 		var settle := smoothstep(CROWN_LIFT+CROWN_AIR,CROWN_TIME,_state_timer)
 		var bloom := sin(PI * sqrt(settle))
@@ -606,8 +666,10 @@ func _draw() -> void:
 			CROWN_ART.PATCH[CROWN_ART.Kind.CROWN],Color(0.78,0.96,1.0,bloom))
 	var silver := Color("#afd7df")
 	var gold := Color("#edc38a") if _phase2 else Color("#d4e6dc")
+	silver.a = _pass_opacity()
+	gold.a = silver.a
 	for i in [-1,0,1]:
-		var p := Vector2(i*(16+14*_crown_spread),-65-absf(i)*5-8*_crown_spread)
+		var p := Vector2(i*(22+16*_crown_spread),-180-absf(i)*6-13*_crown_spread)
 		draw_set_transform(p,i*(0.22+0.32*_crown_spread),Vector2.ONE)
 		draw_colored_polygon(PackedVector2Array([Vector2(0,-12),Vector2(4,1),Vector2(0,10),Vector2(-4,1)]),silver)
 		draw_line(Vector2(0,-12),Vector2(0,6),gold,2,true)
@@ -616,8 +678,6 @@ func _draw() -> void:
 		_draw_frost()
 	elif state==State.CLEAVE:
 		_draw_cleave(gold)
-	elif state==State.CHARGING and _state_timer<0.30:
-		draw_polyline(PackedVector2Array([Vector2(-50,-13),Vector2(-11,-3),Vector2(28,-4)]),silver,3,true)
 
 func _do_roam(delta: float) -> void:
 	if _combat_grace_timer > 0.0:
@@ -739,7 +799,7 @@ func _fire_blizzard() -> void:
 
 # ── 受击 / 死亡 ─────────────────────────────────────────────
 func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
-	if _is_dead:
+	if _is_dead or not has_solid_body():
 		return
 	if amount > 0 and counter_open:
 		counter_open = false
@@ -772,7 +832,7 @@ func _die() -> void:
 	queue_redraw()
 	GameManager.set_story_flag("final_boss_defeated", true)
 	GameManager.gain_exp(exp_reward)
-	GameManager.award_keeper_gold(200, get_parent(), global_position)
+	GameManager.award_keeper_gold(110, get_parent(), global_position)
 	GameManager.on_enemy_killed()
 	defeated.emit()
 	var tween := create_tween()
@@ -800,7 +860,7 @@ func _on_charge_area_body_entered(body: Node) -> void:
 func _on_slam_area_body_entered(body: Node) -> void:
 	if state == State.SLAM_LAND and not _attack_hit_done and body.has_method("take_damage"):
 		_attack_hit_done = true
-		body.take_damage(slam_damage, global_position, "雪山之王跳砸", RiderImpact.HEAVY)
+		body.take_damage(slam_damage, slam_area.global_position, "王冠落霜", RiderImpact.HEAVY)
 
 func _on_wind_area_body_entered(body: Node) -> void:
 	if state == State.WIND_BURST and not _attack_hit_done and body.has_method("take_damage"):
@@ -810,7 +870,7 @@ func _on_wind_area_body_entered(body: Node) -> void:
 func take_posture_damage(_amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 	if _is_dead or state in [State.SLAM_AIR, State.PHASE2_RAGE, State.RECOVERY, State.CHARGE_STOP]:
 		return
-	# Damage still lands. A stagger cannot fling the floating body past the crest.
+	# Breaking the cast is possible before departure and after reassembly.
 	if state == State.CROWN_PASS and _pass_progress() > 0.0 and _pass_progress() < 1.0:
 		return
 	var dir: float = sign(global_position.x - (hit_pos.x if hit_pos != Vector2.ZERO else global_position.x - 1.0))

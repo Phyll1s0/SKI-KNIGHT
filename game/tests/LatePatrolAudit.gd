@@ -245,6 +245,7 @@ func _catch_bed() -> void:
 		var facing: bool = foe.sprite.flip_h
 		var turns := 0
 		var pounced := false
+		var skimmed := false
 		var swiped := false
 		var returned := false
 		var lowest_x := INF
@@ -255,15 +256,16 @@ func _catch_bed() -> void:
 				turns += 1
 				facing = foe.sprite.flip_h
 			if foe.state == foe.State.POUNCE_AIR: pounced = true
+			if foe.state == foe.State.EDGE_SKIM: skimmed = true
 			if foe.state == foe.State.MELEE: swiped = true
 			lowest_x = minf(lowest_x,foe.global_position.x)
 			if lowest_x < 1810 and foe.global_position.x > 1870: returned = true
 		_expect(turns <= 6,label+"no facing chatter on the lip "+str(site))
 		if site.x > 1800:
-			_expect(pounced and swiped and hp > GameManager.player_hp,label+"slope pounce into close combat")
+			_expect(skimmed and swiped and hp > GameManager.player_hp,label+"banked approach into close combat")
 		else:
 			_expect(returned and not swiped and hp == GameManager.player_hp,label+"returns past the sling without biting through it")
-			if site.y > 770: _expect(not pounced,label+"no aggro through a solid deck")
+			if site.y > 770: _expect(not pounced and not skimmed,label+"no aggro through a solid deck")
 		await _close()
 
 func _cover() -> void:

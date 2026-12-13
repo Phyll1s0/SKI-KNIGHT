@@ -19,6 +19,8 @@ func _run() -> void:
 		var info: Array = Hall.HALLS[chapter]
 		GameManager.set_story_flag(info[4],false)
 		GameManager.set_story_flag(String(info[4]).replace("_defeated","_intro_seen"),chapter!="IceCave")
+		if chapter in ["BlizzardHighlands","SnowyPeak"]:
+			GameManager.set_story_flag("rescue_flag_run_crossed" if chapter == "BlizzardHighlands" else "rescue_crown_run_crossed")
 		var map = load("res://scenes/maps/"+chapter+".tscn").instantiate()
 		map.area_title = ""
 		get_tree().root.add_child(map)
@@ -42,7 +44,7 @@ func _run() -> void:
 			chapter + " keeps the painted threshold shut when prompts refresh")
 		_expect(not back.can_focus() and SoundManager._score_key==cue,chapter+" seals and scores the duel")
 		var boss = map.get_node({"BlizzardHighlands":"FrozenGuardBoss","IceCave":"AvalancheGiantBoss","SnowyPeak":"SnowKingBoss"}[chapter])
-		_expect(map.get_node("HUD")._keeper == boss, chapter+" shows the active keeper only inside the court")
+		_expect(not map.get_node("HUD").has_method("_draw_keeper") and boss.hp > 0, chapter+" does not expose the active keeper gauge")
 		if chapter == "IceCave":
 			map._dark_ambush_active = true
 			map._update_cave_darkness_overlay()
@@ -58,7 +60,7 @@ func _run() -> void:
 		await _frames(6)
 		_expect(boss._phase2 and SoundManager._score_key==cue+"Rise",chapter+" escalates on the actual phase change")
 		var purse := GameManager.gold
-		var reward: int = {"BlizzardHighlands":150, "IceCave":220, "SnowyPeak":200}[chapter]
+		var reward: int = {"BlizzardHighlands":56, "IceCave":80, "SnowyPeak":110}[chapter]
 		boss._die()
 		var disk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
 		_expect(disk.gold == purse + reward, chapter + " saves the full reward before any coin can touch the rider")
@@ -70,7 +72,7 @@ func _run() -> void:
 		_press_interact()
 		await _frames(65)
 		_expect(camera.zoom==trail_zoom and rider.position.distance_to(gate.position)<100,chapter+" returns to the original trail")
-		_expect(not is_instance_valid(map.get_node("HUD")._keeper),chapter+" leaves no keeper gauge on the trail")
+		_expect(not map.get_node("HUD").has_node("BossGauge"),chapter+" leaves no keeper gauge on the trail")
 		get_tree().current_scene = self
 		map.queue_free()
 		await _frames(5)

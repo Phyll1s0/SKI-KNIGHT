@@ -72,6 +72,11 @@ func _act(_dt: float) -> void:
 			move_and_collide(origin.lerp(home, smoothstep(0, 0.65, age)) - global_position)
 			if age > 0.65: _enter(Beat.FLOAT)
 
+func allows_patrol_contact() -> bool:
+	# Landing the sail is the reward for bracing, not a second, unavoidable hit.
+	if (caught or trimmed) and state in [Beat.SLACK, Beat.LIFT]: return false
+	return super.allows_patrol_contact()
+
 func register_player_melee_hit(_flow: float) -> void:
 	if state in [Beat.REEF, Beat.OPEN]:
 		caught = true

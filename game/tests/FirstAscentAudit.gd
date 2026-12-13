@@ -60,10 +60,9 @@ func _run() -> void:
 	await _stop_at(1806)
 	await _stop_at(1970)
 	await _rest(2820)
-	await _stop_at(3250)
-	await _frames(279)
-	_expect(rider.position.y < 158, "the walk-on lift takes a skier arriving from the shop")
-	await _stop_at(3315)
+	await _ride_glacier_lift()
+	if not await _climb_haul(): return
+	await _stop_at(696)
 	await _tap(KEY_F)
 	if not await _watch_lynx(): return
 	if GameManager.current_room_id != "star_vault" or GameManager.player_level != 1:
@@ -79,6 +78,11 @@ func _run() -> void:
 	await _stop_at(2580)
 	await _tap(KEY_F)
 	await _frames(75)
+	await _leave_haul()
+	await _stop_at(8140)
+	await _tap(KEY_F)
+	await _frames(72)
+	await _ride_glacier_lift()
 	await _balloon()
 	_hold([])
 	await _frames(112)
@@ -187,6 +191,68 @@ func _balloon() -> void:
 	await _tap(KEY_F)
 	await _frames(483)
 	_expect(GameManager.has_story_flag("cirque_cloud_spurs") and GameManager.current_room_id == "cirque_balloon", "wax returns with the rider")
+
+func _ride_glacier_lift() -> void:
+	await _stop_at(3250)
+	# On the return journey it may have been left at the other station.
+	for i in 630:
+		if rider.is_on_floor() and rider.position.y < 150: break
+		await _frames(1)
+	_expect(rider.is_on_floor() and rider.position.y < 158, "lift serves this skier in both directions")
+
+func _carry(direction: Key, until: int, steps := 400) -> void:
+	_hold([direction])
+	for frame in steps:
+		if (rider.position.x >= until if direction == KEY_D else rider.position.x <= until): return
+		await _frames(1)
+	_fail("missed takeoff at %d: %s" % [until,rider.position])
+
+func _take_hatch() -> bool:
+	await _stop_at(7908)
+	if InteractionFocus.focused != rider.get_parent().get_node("SledHatch"):
+		_fail("no sled hatch at eastern pass: "+str(rider.position))
+		return false
+	await _tap(KEY_F)
+	await _frames(72)
+	_expect(GameManager.current_room_id == "rescue_haul_bed","east pass enters the sled rut")
+	return true
+
+func _climb_haul() -> bool:
+	if not await _take_hatch(): return false
+	await _stop_at(3778)
+	await _tap(KEY_F)
+	await _frames(9)
+	_expect(GameManager.has_story_flag("haul_brake_released"),"release the winch from the snow")
+	await _stop_at(4000)
+	for i in 540:
+		if rider.is_on_floor() and rider.position.y < -17120: break
+		await _frames(1)
+	if rider.position.y >= -17120:
+		_fail("station did not take the rider upstairs")
+		return false
+	await _stop_at(2730)
+	await _carry(KEY_A,2630)
+	_hold([KEY_A,KEY_SPACE])
+	await _frames(28)
+	await _stop_at(1630)
+	await _carry(KEY_A,1570)
+	_hold([KEY_A,KEY_SPACE])
+	await _frames(28)
+	await _stop_at(840)
+	if GameManager.current_room_id != "rescue_haul_vestibule":
+		_fail("failed to reach the western head of the return")
+		return false
+	return true
+
+func _leave_haul() -> void:
+	var hp := GameManager.player_hp
+	await _stop_at(203)
+	await _stop_at(482)
+	await _stop_at(266)
+	await _tap(KEY_F)
+	await _frames(69)
+	_expect(GameManager.current_room_id=="cirque_pass" and GameManager.player_hp==hp,
+		"safe two-step descent returns to the saddle without fall damage")
 
 func _rest(x: int) -> void:
 	await _stop_at(x)

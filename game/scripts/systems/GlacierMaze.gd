@@ -20,10 +20,9 @@ const _BOSS1_INTRO_SEEN_FLAG := "boss1_intro_seen"
 const _BOSS1_IDENTITY_ENTRY_ID := "boss_identity_first_lock"
 const _SPEED_ROUTE_COMPLETE_FLAG := "glacier_speed_route_complete"
 const _SPEED_ROUTE_TIME_LIMIT := 12.0
-const _SPEED_ROUTE_FIRST_GOLD := 35
+const _SPEED_ROUTE_FIRST_GOLD := 8
 const _SPEED_ROUTE_FIRST_EXP := 70
-const _SPEED_ROUTE_REPEAT_GOLD := 8
-const _SPEED_ROUTE_REPEAT_EXP := 18
+const _SPEED_ROUTE_REPEAT_EXP := 6
 const _READABLE_CAMERA_BOTTOM := 1120
 const _READABLE_PIT_DEATH_Y := 1240.0
 const _DISABLED_CAVE_BRANCH_NODES: Array[String] = [
@@ -41,7 +40,6 @@ const _DISABLED_CAVE_BRANCH_NODES: Array[String] = [
 	"CaveShelfR",
 	"CrackedBridgeA",
 	"CrackedBridgeB",
-	"StorySteleDeepLock",
 ]
 const _REDUCED_PLATFORM_NODES: Array[String] = [
 	"IcePillar1",
@@ -55,7 +53,8 @@ const _REDUCED_PLATFORM_NODES: Array[String] = [
 @onready var _portal_label: Label = $PortalToBlizzard/PortalLabel
 @onready var _portal_collision: CollisionShape2D = $PortalToBlizzard/CollisionShape2D
 const VAULT := Rect2(2460,-5160,1280,720)
-const OUTER_DOOR := Vector2(3110,170)
+const Gallery := preload("res://scripts/systems/HaulGallery.gd")
+const OUTER_DOOR := Gallery.VAULT_MOUTH
 const INNER_DOOR := Vector2(2580,-4600)
 var _outside_zoom := Vector2.ONE
 var _return_door: Area2D
@@ -118,14 +117,15 @@ func _dress_first_lock() -> void:
 	for x in [-187,184]:
 		Art.place(hall,"Footing%d"%x,Art.STONE_PIER,Vector2(x,668),Vector2(246,634),Color("#8ba1ba"),-1)
 	var gate := $LockShutter
+	Art.place(self,"FirstPassArch",Art.LOCK_ARCH,Vector2(gate.position.x,652),Vector2(204,244),Color("#acbdd2"),-5)
 	var visual: Polygon2D = gate.get_node("Visual")
 	visual.self_modulate = Color.TRANSPARENT
 	for skin in gate.get_children():
 		if String(skin.name).ends_with("SurfaceSnow"): skin.hide()
 	var size: Vector2 = gate.get_node("Col").shape.size
-	Art.place(gate,"StarSeal",Art.STAR,Vector2(-22,90),Vector2(65,74),Color("#fff2b5"),2)
-	Art.place(visual,"SealedGrille",Art.GRILLE,Vector2(0,173-gate.position.y),
-		Vector2(size.x+23, minf(size.y,204)))
+	Art.place(gate,"StarSeal",Art.STAR,Vector2(-18,26),Vector2(65,74),Color("#fff2b5"),2)
+	Art.place(visual,"SealedGrille",Art.GRILLE,Vector2(0,102),
+		Vector2(size.x+63, size.y))
 
 func _process(delta: float) -> void:
 	super._process(delta)
@@ -233,7 +233,6 @@ func _set_blizzard_portal_unlocked(is_unlocked: bool) -> void:
 	_return_door.set("rider",_player if is_unlocked else null)
 	$LockShutter/Col.set_deferred("disabled", is_unlocked)
 	$LockShutter.visible = not is_unlocked
-	$VaultMouth.right_reach = 87.0 if is_unlocked else 246.0
 	$VaultMouth.passage_verb = "入洞" if is_unlocked else "挑战岚爪"
 	$VaultMouth._refresh()
 	if not is_instance_valid(_portal_to_blizzard):
@@ -543,14 +542,14 @@ func _setup_glacier_rooms() -> void:
 				make_room_exit("gallery_to_tongues", Vector2(980, 360), "down", "three_ice_tongues", "branch"),
 				make_room_exit("gallery_to_sorting", Vector2(1550,272), "down", "weigh_sorting_loft", "branch"),
 				make_room_exit("gallery_to_archive", Vector2(2220, 270), "up", "sealed_ice_archive", "ability", "后空翻"),
-				make_room_exit("gallery_to_lynx", Vector2(2860, 180), "right", "lynx_lock_room", "boss"),
+				make_room_exit("gallery_to_lynx", Vector2(2860, 180), "right", "lynx_lock_room", "main"),
 			],
 		},
 		{
 			"id": "first_lock_antechamber",
 			"name": "第一锁前庭",
 			"landmark": "守锁工坊、补给营地与回爬缆车",
-			"challenge": "准备雪服材料并乘缆车前往锁室",
+			"challenge": "缆车上接风廊，低处通往冰斗",
 			"rect": Rect2(2700, 360, 700, 800),
 			"camera": Rect2(2300, 120, 1830, 1040),
 			"exits": [
@@ -562,23 +561,21 @@ func _setup_glacier_rooms() -> void:
 		},
 		{
 			"id": "lynx_lock_room",
-			"name": "第一锁门廊",
+			"name": "风廊换索台",
 			"landmark": "八芒星下的旧门廊",
-			"challenge": "击败冰川雪豹，解除第一道锁",
-			"challenge_flag": "boss1_defeated",
+			"challenge": "越过门廊，滑入东冰斗",
 			"rect": Rect2(2860, -180, 540, 540),
 			"camera": Rect2(2360, -180, 1590, 940),
 			"exits": [
-				make_room_exit("lynx_into_vault", OUTER_DOOR, "up", "star_vault", "boss"),
-				make_room_exit("lynx_to_gallery", Vector2(2860, 180), "left", "nightwatch_gallery", "boss"),
+				make_room_exit("lynx_to_gallery", Vector2(2860, 180), "left", "nightwatch_gallery", "main"),
 				make_room_exit("lynx_to_antechamber", Vector2(3030, 360), "down", "first_lock_antechamber", "shortcut"),
-				make_room_exit("lynx_to_divide", Vector2(3380, 166), "right", "cirque_lock_spur", "boss","","boss1_defeated"),
+				make_room_exit("lynx_to_divide", Vector2(3380, 166), "right", "cirque_lock_spur", "main"),
 			],
 		},
 		{
 			"id":"star_vault", "name":"星霜冰窟", "rect":VAULT, "camera":VAULT,
 			"landmark":"结霜的巡雪者徽记", "challenge":"岚爪", "challenge_flag":"boss1_defeated",
-			"exits":[make_room_exit("vault_to_lynx",INNER_DOOR,"down","lynx_lock_room","boss","","boss1_defeated")],
+			"exits":[make_room_exit("vault_to_haul",INNER_DOOR,"down",Gallery.VESTIBULE,"boss","","boss1_defeated")],
 		},
 		{
 			"id": "sealed_ice_archive",
@@ -619,6 +616,7 @@ func _setup_glacier_rooms() -> void:
 				make_room_exit("flume_to_workshop",Vector2(3240,778),"down","first_lock_antechamber","branch")]},
 	])
 	$EastCirque.append_rooms(self, definitions)
+	Gallery.new().build(self,definitions,INNER_DOOR)
 	setup_map_rooms(definitions)
 
 func _setup_route_choices() -> void:
@@ -735,16 +733,15 @@ func _complete_speed_route() -> void:
 	var first_completion := not GameManager.has_story_flag(_SPEED_ROUTE_COMPLETE_FLAG)
 	if not first_completion and _speed_route_repeat_cooldown > 0.0:
 		return
-	var gold_reward := _SPEED_ROUTE_FIRST_GOLD if first_completion else _SPEED_ROUTE_REPEAT_GOLD
 	var exp_reward := _SPEED_ROUTE_FIRST_EXP if first_completion else _SPEED_ROUTE_REPEAT_EXP
 	if first_completion:
 		GameManager.set_story_flag(_SPEED_ROUTE_COMPLETE_FLAG, true)
-	GameManager.add_gold(gold_reward)
+		GameManager.add_gold(_SPEED_ROUTE_FIRST_GOLD)
 	GameManager.gain_exp(exp_reward)
 	_speed_route_repeat_cooldown = 6.0
 	NotificationManager.show_item_acquired(
 		"疾滑道首通" if first_completion else "疾滑道复训",
-		"你把速度留在了正确的雪线上。\n+%d G  +%d EXP" % [gold_reward, exp_reward]
+		"你把速度留在了正确的雪线上。\n" + ("+%d G  " % _SPEED_ROUTE_FIRST_GOLD if first_completion else "") + "+%d EXP" % exp_reward
 	)
 	if first_completion:
 		SaveSystem.save()

@@ -150,7 +150,9 @@ func _physics_process(delta: float) -> void:
 			if _telegraph != null:
 				_telegraph.rotation = _trail_angle()
 				_telegraph.gather(Vector2(0, 26), _state_timer / charge_windup, 0.87)
-			velocity.x = 0.0
+			# Drag the rear paw into the snow. No extra hitbox during the preparation.
+			var draw := smoothstep(0.08, charge_windup*0.85, _state_timer)
+			velocity.x = -_locked_attack_dir * 87.0 * sin(PI * draw)
 			if _state_timer >= charge_windup:
 				_set_facing(_locked_attack_dir)
 				if _telegraph != null:
@@ -223,15 +225,21 @@ func _physics_process(delta: float) -> void:
 	if sprite.hframes == 12 or sprite.texture in [STEP_SHEET, SWIPE_SHEET]:
 		_stance.sample_ground(self, $CollisionShape2D)
 		var press := 0.0
+		var lean := 0.0
 		if state == State.CHASE and absf(velocity.x) < 1.0:
 			press = 0.025 * sin(_state_timer * 5.8)
 		elif state == State.CHARGE_WINDUP:
-			press = 0.09*smoothstep(0,charge_windup,_state_timer)
+			var gather := clampf(_state_timer/charge_windup,0,1)
+			press = 0.12*smoothstep(0,0.88,gather)
+			lean = _locked_attack_dir*(0.13*smoothstep(0.53,1,gather)-0.075*sin(PI*gather))
 		elif state == State.CHARGING:
-			press = 0.09*(1.0-smoothstep(0,0.15,_state_timer)) + 0.025 * sin(_stance.stride * TAU)
+			press = 0.12*(1.0-smoothstep(0,0.15,_state_timer)) + 0.025 * sin(_stance.stride * TAU)
+			lean = _locked_attack_dir*lerpf(0.13,0.045,smoothstep(0,0.21,_state_timer))
+		elif state == State.CHARGE_STOP:
+			lean = -_locked_attack_dir*0.12*sin(PI*smoothstep(0.0,0.35,_state_timer))
 		elif state == State.WALL_STAGGER:
 			press = 0.13*(1.0-smoothstep(0,0.24,_state_timer))
-		_stance.plant_on_snow(sprite, $CollisionShape2D, 217, Vector2.ONE * 0.46, 0, press, delta, 0.72)
+		_stance.plant_on_snow(sprite, $CollisionShape2D, 217, Vector2.ONE * 0.46, lean, press, delta, 0.72)
 
 func _can_notice(target: Node2D) -> bool:
 	# Reacquire inside the patrol, not at the longer pursuit threshold.
@@ -276,8 +284,11 @@ func _do_chase() -> void:
 		_set_facing(dir)
 		_change_state(State.CHARGE_WINDUP)
 		return
-	if is_on_wall() and is_on_floor():
-		velocity.y = -260.0
+	if is_on_wall() and is_on_floor() and get_wall_normal().x*dir < 0:
+		_patrol_dir = -int(dir)
+		_player = null
+		_change_state(State.PATROL)
+		return
 	_set_facing(dir)
 	# Don't hold an idle spacing band between the swipe and the minimum rush.
 	if absf(lane.x) < charge_range_min and absf(lane.y) <= 56.0:

@@ -602,7 +602,7 @@ func _die() -> void:
 	if _telegraph != null:
 		_telegraph.hide_warning()
 	GameManager.gain_exp(exp_reward)
-	GameManager.award_keeper_gold(100, get_parent(), global_position)
+	GameManager.award_keeper_gold(33, get_parent(), global_position)
 	GameManager.has_suit_fragment = true   # 用于铁匠合成高级雪服
 	GameManager.set_story_flag("boss1_defeated", true)
 	# 进化 #1 → 解锁平行式滑雪 + 提升等级上限至 5

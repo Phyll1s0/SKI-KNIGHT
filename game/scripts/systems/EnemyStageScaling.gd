@@ -16,7 +16,11 @@ static func apply(enemy: Node, attacks: Array[StringName]) -> Node:
 	enemy.set("max_hp", roundi(float(enemy.get("max_hp")) * float(HEALTH[i])))
 	for attack in attacks:
 		enemy.set(attack, roundi(float(enemy.get(attack)) * float(DAMAGE[i])))
-	if i >= 2:
+	if i < 2:
+		# Early patrols return small change. The first helmet is a detour, not a free stop.
+		for reward in [&"gold_min", &"gold_max"]:
+			enemy.set(reward, ceili(float(enemy.get(reward)) * (0.25 if i == 0 else 0.4)))
+	else:
 		for reward in [&"exp_reward", &"gold_min", &"gold_max"]:
 			enemy.set(reward, int(enemy.get(reward)) * 2)
 	return map

@@ -5,6 +5,8 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/KeybindSettings.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/GamepadSettings.tscn" id="3"]
 
+[ext_resource type="Script" path="res://scripts/ui/JourneyLeaf.gd" id="leaf"]
+
 [node name="PauseMenu" type="Control"]
 script = ExtResource("1")
 anchor_right = 1.0
@@ -64,42 +66,11 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 script = ExtResource("options")
 
-[node name="Journal" type="CenterContainer" parent="."]
+[node name="Journal" type="Control" parent="."]
 visible = false
 anchor_right = 1.0
 anchor_bottom = 1.0
-
-[node name="Page" type="VBoxContainer" parent="Journal"]
-custom_minimum_size = Vector2(610, 0)
-theme_override_constants/separation = 15
-
-[node name="Room" type="Label" parent="Journal/Page"]
-theme_override_font_sizes/font_size = 32
-theme_override_colors/font_color = Color(0.98, 0.84, 0.60, 1)
-
-[node name="Route" type="Label" parent="Journal/Page"]
-autowrap_mode = 3
-theme_override_font_sizes/font_size = 23
-
-[node name="Divider" type="HSeparator" parent="Journal/Page"]
-
-[node name="Stats" type="Label" parent="Journal/Page"]
-theme_override_font_sizes/font_size = 19
-
-[node name="Kit" type="Label" parent="Journal/Page"]
-autowrap_mode = 3
-theme_override_font_sizes/font_size = 19
-
-[node name="Last" type="Label" parent="Journal/Page"]
-autowrap_mode = 3
-theme_override_font_sizes/font_size = 19
-theme_override_colors/font_color = Color(0.79, 0.88, 0.88, 1)
-
-[node name="Back" type="Button" parent="Journal/Page"]
-custom_minimum_size = Vector2(128, 40)
-size_flags_horizontal = 0
-text = "返回"
-theme_override_font_sizes/font_size = 20
+script = ExtResource("leaf")
 
 [node name="KeybindSettings" parent="." instance=ExtResource("2")]
 
@@ -109,4 +80,3 @@ theme_override_font_sizes/font_size = 20
 [connection signal="pressed" from="VBox/SettingsBtn" to="." method="_show_controls" binds=[true]]
 [connection signal="pressed" from="VBox/MenuBtn" to="." method="_on_menu_pressed"]
 [connection signal="pressed" from="VBox/JournalBtn" to="." method="_show_journal" binds=[true]]
-[connection signal="pressed" from="Journal/Page/Back" to="." method="_show_journal" binds=[false]]

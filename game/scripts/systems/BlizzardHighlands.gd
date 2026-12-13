@@ -354,37 +354,39 @@ func _setup_highland_rooms() -> void:
 		{
 			"id": "guard_antechamber",
 			"name": "守卫前庭",
-			"landmark": "背风营地、Boss前工坊与封冰捷径门",
-			"challenge": "在背风面整备，放下返回哨塔的捷径，再上风门",
+			"landmark": "背风营地、工坊与封冰捷径门",
+			"challenge": "从风门下方穿过，沿水尺前往东岸",
 			"challenge_flag": "watchtower_frontcourt_shortcut",
 			"rect": Rect2(2900, 360, 900, 800),
 			"camera": Rect2(2350, 120, 2040, 1040),
 			"exits": [
 				make_room_exit("antechamber_to_rift", Vector2(2900, 840), "left", "wind_column_rift", "main"),
-				make_room_exit("antechamber_to_gate", Vector2(3040, 360), "up", "second_lock_wind_gate", "boss"),
-				make_room_exit("antechamber_to_lake", Vector2(3800, 732), "right", "lake_inlet", "branch"),
+				make_room_exit("antechamber_to_gate", Vector2(3040, 360), "up", "second_lock_wind_gate", "branch"),
+				make_room_exit("antechamber_to_lake", Vector2(3800, 732), "right", "lake_inlet", "main"),
 				make_room_exit("antechamber_shortcut", $FrontcourtShortcutSeal.position, "left", "buried_watchtower", "shortcut", "冰刃", "watchtower_frontcourt_shortcut"),
 			],
 		},
 		{
 			"id": "second_lock_wind_gate",
 			"name": "第二锁风门",
-			"landmark": "风门神龛与冻结守卫竞技场",
-			"challenge": "击败冻结守卫，取得雪镜升级零件",
+			"landmark": "风门神龛与回程暗梯",
+			"challenge": "折风岬上，红旗通往礼堂",
 			"challenge_flag": _BOSS2_DEFEATED_FLAG,
 			"rect": Rect2(2900, -180, 1140, 540),
 			"camera": Rect2(2350, -180, 2250, 1050),
 			"exits": [
 				make_room_exit("gate_to_rift", Vector2(2900, 360), "left", "wind_column_rift", "branch"),
-				make_room_exit("gate_to_antechamber", Vector2(3040, 360), "down", "guard_antechamber", "boss"),
-				make_room_exit("gate_to_cave", Vector2(3740, 240), "right", "ice_cave", "portal"),
+				make_room_exit("gate_to_antechamber", Vector2(3040, 360), "down", "guard_antechamber", "branch"),
+				make_room_exit("gate_to_inlet", Vector2(4010, 280), "right", "lake_inlet", "main"),
+				make_room_exit("gate_to_cave", Vector2(3740, 240), "right", "ice_cave", "portal","",_BOSS2_DEFEATED_FLAG),
 			],
 		},
 	]
 	definitions.append_array([
 		{"id":"lake_inlet", "name":"溢洪堤", "landmark":"放绳旗、堤背雪坡与西岸标尺", "challenge":"沿水尺下到湖底，辨认头顶的北岸回路",
 		 "rect":Rect2(3800,-180,1000,1380), "camera":Rect2(3280,-100,2050,1300),
-		 "exits":[make_room_exit("inlet_to_guard",Vector2(3800,732),"left","guard_antechamber","branch"),
+		 "exits":[make_room_exit("inlet_to_crest",Vector2(4020,291),"left","second_lock_wind_gate","branch"),
+			make_room_exit("inlet_to_guard",Vector2(3800,732),"left","guard_antechamber","branch"),
 			make_room_exit("inlet_to_basin",Vector2(4800,862),"right","gauge_basin","main")]},
 		{"id":"gauge_basin", "name":"测雪湖盆", "landmark":"三跨高栈、冻湖水尺与湖畔救生棚", "challenge":"在救生棚补给，沿冻湖找到东岸水房",
 		 "rect":Rect2(4800,595,2240,605), "camera":Rect2(4260,140,3330,1060),
@@ -398,18 +400,18 @@ func _setup_highland_rooms() -> void:
 		 "rect":Rect2(7040,-180,1060,1380), "camera":Rect2(6630,-160,3370,1360),
 		 "exits":[make_room_exit("station_to_basin",Vector2(7040,881),"left","gauge_basin","main"),
 			make_room_exit("station_to_gallery",Vector2(7430,790),"up","gauge_traverse","shortcut","","highland_lake_gauge_raised"),
-			make_room_exit("station_to_lee",Vector2(8100,758),"right","east_lee","branch")]},
+			make_room_exit("station_to_lee",Vector2(8100,758),"right","east_lee","main")]},
 		{"id":"east_lee", "name":"背风湖岸", "landmark":"岩拱下的水尺和倒卷的风旗", "challenge":"借东岬的升风回到岩顶",
 		 "rect":Rect2(8100,565,1900,635), "camera":Rect2(6630,-160,3370,1360),
 		 "exits":[make_room_exit("lee_to_station",Vector2(8100,758),"left","gauge_station","branch"),
-			make_room_exit("lee_to_spur",Vector2(9730,889),"up","wind_spur","branch")]},
+			make_room_exit("lee_to_spur",Vector2(9730,889),"up","wind_spur","main")]},
 		{"id":"wind_spur", "name":"折风岬", "landmark":"两道风蚀岩梁与折断的水尺", "challenge":"越过岩缝，带回湖底的回音", "challenge_flag":"highland_wind_trace",
 		 "rect":Rect2(8100,-180,1900,745), "camera":Rect2(6630,-160,3370,1360),
 		 "exits":[make_room_exit("spur_to_lee",Vector2(8650,463),"down","east_lee","branch"),
 			make_room_exit("spur_to_station",Vector2(8100,486),"left","gauge_station","branch")]},
 	])
-	preload("res://scripts/systems/KeeperChamber.gd").install(self,definitions,"BlizzardHighlands")
 	preload("res://scripts/systems/FlagRun.gd").install(self,definitions,false)
+	preload("res://scripts/systems/KeeperChamber.gd").install(self,definitions,"BlizzardHighlands")
 	preload("res://scripts/systems/SpillwaySails.gd").new().build(self,definitions)
 	setup_map_rooms(definitions)
 

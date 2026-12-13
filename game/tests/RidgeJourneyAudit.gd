@@ -25,7 +25,7 @@ func _approach_glacier() -> bool:
 	_expect(GameManager.has_story_flag("training_snowflow_strike_complete"), "a moving slash rings the bell")
 	_expect(rider.position.y < 550, "the pass lip leads to the courier above the gorge")
 	if not await _skirmish("BellCourier"): return false
-	_expect(GameManager.player_hp == GameManager.player_max_hp, "a cross-up evades the returning wave")
+	_expect(GameManager.player_hp == GameManager.player_max_hp, "a late jump evades the returning wave")
 	if not await _cross_pass("GlacierMaze", [6630]): return false
 	await _rest(250)
 	await _stop_at(320)
@@ -65,7 +65,7 @@ func _approach_glacier() -> bool:
 	_expect(not GameManager.is_room_discovered(get_tree().current_scene.scene_file_path, "sealed_ice_archive"),
 		"crossing below the archive must not reveal it")
 	await _hop(KEY_D, 26)
-	await _stop_at(2920)
+	await _stop_at(3005)
 	await _tap(KEY_F)
 	await _frames(10)
 	_expect(GameManager.has_story_flag("hidden_cache_glacier_lock"), "the upper cache is reachable at full health")
@@ -90,13 +90,21 @@ func _skirmish(actor: String) -> bool:
 		if not is_instance_valid(enemy) or enemy._is_dead: break
 		var gap := float(enemy.position.x - rider.position.x)
 		var keys := [KEY_S]
-		if absf(gap) > 84 or gap * rider._facing < 0:
-			keys = [KEY_D if gap > 0 else KEY_A]
-		# Read the raised arm. Cross behind the second bell; never follow a returning wave.
-		if (enemy.state == enemy.Beat.TELL and enemy.warning - enemy.age < 0.17
-				or enemy.state == enemy.Beat.COMMIT and enemy.age < 0.27):
-			if actor == "BellCourier" and enemy.enraged:
-				keys = [KEY_D if enemy.face < 0 else KEY_A]
+		var toward := KEY_D if gap > 0 else KEY_A
+		var away := KEY_A if gap > 0 else KEY_D
+		var dx := absf(gap)
+		if not rider.is_on_floor() and dx < 145 and rider.velocity.x * gap > 0 and absf(rider.velocity.x) > 46:
+			keys = [away]
+		elif dx < 77:
+			keys = [away]
+		elif gap * rider._facing < 0 or (dx > 105 and (rider.velocity.x * gap <= 0
+				or rider.velocity.x * rider.velocity.x / 1700 < dx - 92)):
+			keys = [toward]
+		# At one blade's reach the second bell comes back late. Let it leave before jumping.
+		var echo: bool = actor == "BellCourier" and enemy.enraged
+		if (enemy.state == enemy.Beat.TELL and not echo and enemy.warning - enemy.age < 0.17
+				or enemy.state == enemy.Beat.COMMIT and enemy.age < 0.33):
+			keys = [KEY_S]
 			keys.append(KEY_SPACE)
 			evaded = true
 		if absf(gap) < 118 and i - last_hit >= 20:

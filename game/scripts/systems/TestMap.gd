@@ -15,10 +15,9 @@ const _STRIKE_CHALLENGE_FLAG := "training_snowflow_strike_complete"
 const _CONTROL_TIME_LIMIT := 15.0
 const _STRIKE_TARGET_POSITION := Vector2(2480.0, 700.0)
 const _STRIKE_TARGET_RADIUS := 175.0
-const _TRAINING_FIRST_GOLD := 25
+const _TRAINING_FIRST_GOLD := 4
 const _TRAINING_FIRST_EXP := 60
-const _TRAINING_REPEAT_GOLD := 6
-const _TRAINING_REPEAT_EXP := 15
+const _TRAINING_REPEAT_EXP := 5
 const _CONTROL_GATE_RULES: Array[Dictionary] = [
 	{"position": Vector2(1340, 522), "size": Vector2(90, 125), "base": Vector2(1340, 561), "min": 0.0, "max": 1.0},
 	{"position": Vector2(1572, 397), "size": Vector2(90, 125), "base": Vector2(1572, 436), "min": 0.10, "max": 0.74},
@@ -472,7 +471,7 @@ func _setup_noncombat_interaction() -> void:
 		"prompt": "扶正路标",
 		"completion": "歪倒的箭头重新指向冰川入口，山口的主路现在更容易辨认。",
 		"style": 0,
-		"gold": 12,
+		"gold": 3,
 	})
 
 func _make_room_exit(
@@ -594,16 +593,15 @@ func _on_player_attack_performed(world_position: Vector2, snowflow_ratio: float)
 	_strike_reward_cooldown = 12.0
 
 func _award_training_completion(flag_name: String, title: String, first_completion: bool) -> void:
-	var gold_reward := _TRAINING_FIRST_GOLD if first_completion else _TRAINING_REPEAT_GOLD
 	var exp_reward := _TRAINING_FIRST_EXP if first_completion else _TRAINING_REPEAT_EXP
 	if first_completion:
 		GameManager.set_story_flag(flag_name, true)
-	GameManager.add_gold(gold_reward)
+		GameManager.add_gold(_TRAINING_FIRST_GOLD)
 	GameManager.gain_exp(exp_reward)
 	NotificationManager.show_item_acquired(
 		"%s完成" % title if first_completion else "%s复训" % title,
 		("师父留下的训练记录亮了起来。" if first_completion else "动作比上一次更干净。") \
-			+ "\n+%d G  +%d EXP" % [gold_reward, exp_reward]
+			+ "\n" + ("+%d G  " % _TRAINING_FIRST_GOLD if first_completion else "") + "+%d EXP" % exp_reward
 	)
 	_refresh_training_progress()
 	if first_completion:

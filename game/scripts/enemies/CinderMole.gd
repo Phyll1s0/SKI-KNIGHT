@@ -86,6 +86,11 @@ func _act(dt: float) -> void:
 	move_and_slide()
 	motion.walk(self,state==Beat.TROT,48,dt)
 
+func allows_patrol_contact() -> bool:
+	# The first exposed frames belong to the eruption, not a weaker body graze.
+	if state == Beat.TUNNEL or (state == Beat.BURST and age < 0.25): return false
+	return super.allows_patrol_contact()
+
 func take_damage(amount: int, source := Vector2.ZERO) -> void:
 	if state != Beat.TUNNEL: super.take_damage(amount,source)
 
