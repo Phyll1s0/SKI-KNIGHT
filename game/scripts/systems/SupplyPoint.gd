@@ -35,6 +35,9 @@ func _process(delta: float) -> void:
 	_refresh_player_presence()
 	_refresh_prompt()
 
+func approach_radius() -> float:
+	return 0.0 if _cooldown_timer > 0.0 or GameManager.player_hp >= GameManager.player_max_hp else interaction_radius
+
 func can_focus() -> bool:
 	return _player_nearby and (_recovery_feedback > 0.0 or (
 		_cooldown_timer <= 0.0 and GameManager.player_hp < GameManager.player_max_hp))
@@ -70,7 +73,7 @@ func _refresh_prompt() -> void:
 
 func _on_body_entered(body: Node) -> void:
 	if body.is_in_group("player"):
-		_set_player_nearby(true)
+		_refresh_player_presence()
 
 func _on_body_exited(body: Node) -> void:
 	if body.is_in_group("player"):
@@ -83,7 +86,7 @@ func _refresh_player_presence() -> void:
 	if player == null:
 		_set_player_nearby(false)
 		return
-	_set_player_nearby(global_position.distance_to(player.global_position) <= interaction_radius)
+	_set_player_nearby(within_reach(player, interaction_radius))
 
 func _get_player() -> Node2D:
 	var players := get_tree().get_nodes_in_group("player")

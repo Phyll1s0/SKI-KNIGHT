@@ -24,7 +24,9 @@ func _ready() -> void:
 	Art.place(self,"BlueButtress",Art.CRAG,Vector2(8580,1694),Vector2(357,760),Color("#4779a5"),-4)
 	Art.place(self,"SplitIce",Art.SERAC,Vector2(8544,1694),Vector2(315,344),Color("#72b2d5"),-2).flip_h = true
 	const Span := preload("res://scripts/systems/TrailUnderpass.gd")
-	Span.span(self, Span.PRISM, $EchoVault.transform * $EchoVault.profile, PackedVector2Array(BED), -4)
+	Span.beneath($LoadingRack, Span.TRESTLE, 4765, 5332, _bed_y, -4)
+	Span.beneath($PressWalk, Span.FOUNDRY, 5705, 6250, _bed_y, -4, true)
+	Span.span(self, Span.PRISM, $EchoVault.transform * $EchoVault.profile, bed, -4)
 	var backdrop := Node2D.new()
 	backdrop.name = "CastingHall"
 	backdrop.z_index = -5
@@ -40,11 +42,9 @@ func _solid(id: String, shape: PackedVector2Array) -> StaticBody2D:
 	add_child(hull)
 	return hull
 
+func _bed_y(x: float, _top: float) -> float:
+	return preload("res://scripts/systems/RidgeContour.gd").height_at(PackedVector2Array(BED), x)
+
 func _paint(c: Node2D) -> void:
-	SECTION.wall(c,3520,6670)
-	for beam in [[4850,1533,1686],[5110,1450,1710],[5800,1350,1703],[6125,1387,1649],[6310,1480,1618]]:
-		var a := Vector2(beam[0],beam[1])
-		var height := float(beam[2])-a.y+3
-		c.draw_texture_rect_region(Art.PIERS,Rect2(a.x-23,a.y,46,height),Art.TIMBER_PIER,Color("#a4b9c7"))
 	Art.stamp(c,Art.PRESS,Vector2(6060,1370),Vector2(154,151),Color("#b7cfdb"))
 	Art.stamp(c,Art.WINCH,Vector2(6649,1618),Vector2(104,96),Color("#a0b7c2"))

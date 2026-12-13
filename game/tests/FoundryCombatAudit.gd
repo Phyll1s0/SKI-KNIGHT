@@ -132,11 +132,18 @@ func _run() -> void:
 	get_tree().current_scene=peak
 	p=peak._player
 	await _frames(18)
+	var survey = peak.get_node("HUD/Minimap")._survey
+	p.travel_rescue_passage(Vector2(5115,368))
+	await _frames(16)
+	_expect(GameManager.current_room_id == "new_snow_descent" and survey.room_at(p.position) == "new_snow_descent",
+		"the lower slope under the flag walk stays on the descent in play and on the map")
+	_expect(not GameManager.is_room_discovered(peak.scene_file_path, "summit_ribbon"), "skiing under the west lip cannot chart the walkway")
 	p.travel_rescue_passage(Vector2(5030,367))
 	await _ski(p,5068)
 	await _hop_toward("move_right",32)
 	await _ski(p,5640)
 	_expect(GameManager.current_room_id=="summit_ribbon" and p.position.y<350,"an ordinary jump from the first summit shelf reaches the return flag walk: "+str(p.position))
+	_expect(survey.room_at(p.position) == "summit_ribbon", "the upper walk agrees with the map")
 	await _ski(p,5721)
 	await _hop_toward("move_right",32)
 	await _ski(p,6100)

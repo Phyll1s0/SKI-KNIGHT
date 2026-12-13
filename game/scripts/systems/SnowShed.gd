@@ -3,7 +3,7 @@ extends Node2D
 const Art := preload("res://scripts/systems/AlpineStructures.gd")
 const Section := preload("res://scripts/systems/RidgeContour.gd")
 const WEST := [Vector2(1230,585),Vector2(1300,579),Vector2(1440,515),Vector2(1550,447),Vector2(1620,412)]
-const EAST := [Vector2(1743,412),Vector2(1850,453),Vector2(1950,511),Vector2(2070,565),Vector2(2160,585)]
+const EAST := [Vector2(1743,418),Vector2(1850,453),Vector2(1950,511),Vector2(2070,565),Vector2(2160,585)]
 const LOW := [Vector2(1230,680),Vector2(1290,680),Vector2(1400,702),Vector2(1490,697),Vector2(1610,678),
 	Vector2(1740,682),Vector2(1850,710),Vector2(1940,717),Vector2(2070,695),Vector2(2170,680),Vector2(2200,680)]
 
@@ -14,10 +14,11 @@ func _ready() -> void:
 	Art.place(self,"EaveBrace",Art.TRESTLE,Vector2(1140,690),Vector2(52,79),Color("#a1afbf"),-1)
 	Art.place(self,"WestAbutment",Art.TRESTLE,Vector2(1265,694),Vector2(100,105),Color("#b6c2cb"))
 	for deck in [$WestMezzanine, $EastMezzanine]:
-		var base := Vector2(deck.position.x + deck.profile[-1].x * 0.5, 0)
-		base.y = _height(LOW,base.x)+8
+		var width := 96.0 if deck == $EastMezzanine else 147.0
+		var base := Vector2(deck.position.x + 10.0 + width * 0.5, 0)
+		base.y = _height(LOW,base.x) + 8.0
 		Art.place(self, str(deck.name)+"Frame", Art.TRESTLE, base,
-			Vector2(147,base.y-deck.position.y),Color("#bdc4cb"))
+			Vector2(width,base.y-deck.position.y),Color("#bdc4cb"))
 		move_child(get_child(-1),0)
 
 func _height(path: Array, x: float) -> float:
@@ -47,11 +48,20 @@ func _roof_edge(west: bool) -> PackedVector2Array:
 		return extension
 	return PackedVector2Array([$EastVentLip.position])+PackedVector2Array(EAST)+extension.slice(1)
 
+func shelter_outline() -> PackedVector2Array:
+	# Stop at the solid eaves; the open approaches are part of the outside road.
+	var edge := PackedVector2Array()
+	for point: Vector2 in WEST + EAST:
+		edge.append(point + Vector2.DOWN * 19.0)
+	edge.append(Vector2(EAST[-1].x, 904))
+	edge.append(Vector2(WEST[0].x, 904))
+	return edge
+
 func _draw() -> void:
 	var west := _roof_edge(true)
 	var east := _roof_edge(false)
 	# Recess the back wall slightly; only the two solid lips carry snow.
-	var roof := west + PackedVector2Array([Vector2(1661,412),Vector2(1698,412)]) + east
+	var roof := west + PackedVector2Array([west[-1] + Vector2(9,10),east[0] - Vector2(9,0)]) + east
 	var bed := PackedVector2Array(LOW)
 	bed.append_array(PackedVector2Array([Vector2(2270,680),Vector2(2310,677),Vector2(2350,680)]))
 	Section.draw_wall(self, roof, bed, Section.Stone.TIMBER, Color("#c6ced3"))

@@ -5,7 +5,7 @@ const DECKS := [
 	Rect2(478, 336, 706, 18), Rect2(1228, 336, 440, 18),
 ]
 const Art := preload("res://scripts/systems/AlpineStructures.gd")
-const Section := preload("res://scripts/systems/RidgeContour.gd")
+const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 
 func _ready() -> void:
 	for deck: Rect2 in DECKS:
@@ -29,18 +29,12 @@ func _ready() -> void:
 
 func _seat_piers() -> void:
 	var bed: CollisionPolygon2D = $"../EntryValleyTerrain/PostRoadSnowBed/Collision"
-	var approach := $EastApproach
-	const Span := preload("res://scripts/systems/TrailUnderpass.gd")
-	for pair in [Vector2(511, 855), Vector2(800, 1150), Vector2(1255, 1621)]:
-		var rim := PackedVector2Array([Vector2(pair.x, 339), Vector2(pair.y, 339)])
-		var abutment := PackedVector2Array([Vector2(pair.x, 519), Vector2(pair.y, 519)])
-		Span.span(self, Span.MASONRY, rim, abutment, -4, pair.x == 800)
-	for x in [543, 828, 1122, 1290, 1586, 1760, 1990, 2180]:
-		var top := 346.0
-		if x >= approach.position.x:
-			top = approach.position.y + approach.surface_y(x - approach.position.x) - 7.0
-		var foot := Section.height_at(bed.polygon,position.x+x) + 24
-		var timber: bool = x in [828,1760,2180]
-		var width := clampf((foot-top)*0.32,86,164)
-		Art.place(self,"Pier%d"%x,Art.TIMBER_PIER if timber else Art.STONE_PIER,
-			Vector2(x,foot),Vector2(width,foot-top),Color("#b2c4d6"),-2)
+	# Both arches sit behind the inn. The last brace follows the east descent
+	# instead of repeating a full-height tower beside the skier.
+	var slope: PackedVector2Array = global_transform.affine_inverse() * bed.global_transform * bed.polygon.slice(0, -2)
+	var approach: PackedVector2Array = $EastApproach.transform * $EastApproach.profile
+	var west := PackedVector2Array([DECKS[0].position, Vector2(DECKS[0].end.x, DECKS[0].position.y)])
+	var east := PackedVector2Array([DECKS[1].position]) + approach.slice(0, 3)
+	Span.span(self, Span.POST, west, slope, -3)
+	Span.span(self, Span.TRESTLE, east, slope, -3)
+	Span.span(self, Span.GRANITE, approach.slice(2, 6), slope, -4, true)

@@ -41,6 +41,7 @@ func _run() -> void:
 			await _frames(3)
 			_expect(target.has_open_panel() and not InteractionFocus.caption.visible, "reading hides the prompt")
 			_press_interact()
+			await _test_reach(p, target)
 			p.travel_rescue_passage(Vector2(730,765))
 			await _frames(12)
 			_expect(InteractionFocus.focused != target, "leaving the letter dismisses its prompt")
@@ -111,3 +112,35 @@ func _run() -> void:
 		push_error(issue)
 	if failures.is_empty(): print("TRAIL_STATION_AUDIT_OK")
 	get_tree().quit(int(not failures.is_empty()))
+
+func _test_reach(p: CharacterBody2D, note) -> void:
+	# The tabletop is the sole exception. A shelf at the same height blocks.
+	var desk: StaticBody2D = note.countertop
+	note.countertop = null
+	await _frames(3)
+	_press_interact()
+	await _frames(8)
+	_expect(not note.has_open_panel() and not note.can_focus(), "a nearby note cannot be read through a different storey")
+	if note.has_open_panel(): _press_interact()
+	note.countertop = desk
+	for interrupted in [true, false]:
+		p.travel_rescue_passage(Vector2(284, 737))
+		p.velocity.y = 330
+		await _frames(2)
+		_expect(not p.is_on_floor() and not note.has_open_panel(), "the reach starts on the way down")
+		_press_interact()
+		_expect(not note.has_open_panel(), "a tap waits for the boards to touch down")
+		if interrupted:
+			get_tree().paused = true
+			await _frames(2)
+			get_tree().paused = false
+		await _frames(10)
+		_expect(p.is_on_floor() and note.has_open_panel() == (not interrupted), "pause cancels early reach; uninterrupted landing reads")
+		if note.has_open_panel(): _press_interact()
+	p.travel_rescue_passage(Vector2(286, 640))
+	p.velocity.y = -130
+	await _frames(2)
+	_press_interact()
+	await _frames(42)
+	_expect(not note.has_open_panel(), "an upward pass cannot queue an action for the return trip")
+	if note.has_open_panel(): _press_interact()

@@ -89,7 +89,11 @@ func _ready() -> void:
 	Span.below_floor(self, "FloorMidB", 1080)
 	Span.below_floor(self, "ChainMemoryFloor", 780, true)
 	Span.below_floor(self, "FloorMidC", 1080)
-	Span.below_floor(self, "FloorMidD", 1480, true)
+	var bed := PackedVector2Array(preload("res://scripts/systems/ChainFoundry.gd").BED)
+	Span.span(self, Span.ICE, Span.slab_edge(self, "FloorMidD"), bed, -6, true)
+	_hang_ice($FloorDeepA/Col, $SlopeDeep1R/Col, 108.0)
+	_hang_ice($FloorDeepB/Col, $SlopeDeepSteepR/Col, 85.0, true)
+	preload("res://scripts/systems/IceworksSection.gd").install_backdrop(self)
 	add_child(preload("res://scenes/maps/UnderIceWorks.tscn").instantiate())
 	add_child(preload("res://scenes/maps/ChainFoundry.tscn").instantiate())
 	super._ready()
@@ -102,6 +106,18 @@ func _ready() -> void:
 	_ensure_cave_darkness_overlay()
 	if migrated_rest:
 		SaveSystem.save()
+
+# The ramp overlaps the shelf, but their undersides meet 40 px apart.
+# One tapered fringe hides this step without adding another walkable edge.
+func _hang_ice(slab: CollisionShape2D, ramp: CollisionShape2D, depth: float, flip := false) -> void:
+	var left := to_local(slab.to_global(slab.shape.get_rect().end))
+	var right := to_local(ramp.to_global(ramp.shape.get_rect().end))
+	var edge := PackedVector2Array([left - Vector2(slab.shape.get_rect().size.x, 0),
+		left - Vector2(76, 0), left.lerp(right, 0.6) - Vector2(19, 9), right])
+	const Span := preload("res://scripts/systems/TrailUnderpass.gd")
+	var top := Transform2D(0, Vector2.UP * (depth * 0.31 + 6.0))
+	var bottom := Transform2D(0, Vector2.DOWN * depth * 0.69)
+	Span.span(self, Span.FRINGE, top * edge, bottom * edge, -1, flip)
 
 func _setup_noncombat_interaction() -> void:
 	ensure_world_interaction({

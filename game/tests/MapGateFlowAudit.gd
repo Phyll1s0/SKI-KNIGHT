@@ -82,12 +82,16 @@ func _test_entry_rooms_and_speed_sampling() -> void:
 	for required_id in MAIN_ROOM_ORDER:
 		_expect(ids.has(required_id), "%s exists on the entry main route" % required_id)
 
+	_expect(_smallest_room_at(rooms, Vector2(1295,656)).room_id == "snow_shed", "the covered west approach never flashes the ridge")
+	_expect(_smallest_room_at(rooms, Vector2(1750,489)).room_id == "snow_shed", "the mezzanine is still indoors")
+	_expect(_smallest_room_at(rooms, Vector2(1750,393)).room_id == "training_ridge", "the outside roof belongs to the exposed ridge")
+
 	for speed in [580.0, 700.0, 850.0]:
 		var visited: Array[String] = []
 		var x := 1.0
 		while x < ENTRY_WORLD_RECT.end.x - 1.0:
 			var y := 680.0
-			if x >= 1390 and x < 2000:
+			if x >= 1230 and x < 2160:
 				var shed = map.get_node("Mountain")
 				y = 380.0 if x >= 1620 and x <= 1743 else shed._height(shed.WEST if x<1620 else shed.EAST,x) - 24.0
 			var room = _smallest_room_at(rooms, Vector2(x, y))

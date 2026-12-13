@@ -60,6 +60,9 @@ func _process(_delta: float) -> void:
 		return
 	_refresh_player_presence()
 
+func approach_radius() -> float:
+	return 0.0 if _opened else interaction_radius
+
 func can_focus() -> bool:
 	return _player_nearby and not _opened
 
@@ -180,10 +183,7 @@ func _refresh_player_presence() -> void:
 	if player == null:
 		_set_player_nearby(false)
 		return
-	const Lane := preload("res://scripts/systems/EnemyCombatRules.gd")
-	var close := global_position.distance_squared_to(player.global_position) <= interaction_radius * interaction_radius
-	# Cache origins sit on the snow. Aim at the handle, not the shelf's collider.
-	_set_player_nearby(close and Lane.share_lane(player, self, Vector2.UP * 18))
+	_set_player_nearby(within_reach(player, interaction_radius))
 
 func _get_player() -> Node2D:
 	var players := get_tree().get_nodes_in_group("player")

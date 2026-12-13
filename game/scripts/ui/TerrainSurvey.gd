@@ -124,7 +124,7 @@ func threshold(at: Vector2, half_width: float) -> Vector2:
 
 func room_at(at: Vector2) -> String:
 	for room in rooms:
-		if room.rect.has_point(at):
+		if MapRoom.encloses(room.rect, room.get("outline", PackedVector2Array()), at):
 			return room.id
 	return ""
 
@@ -158,6 +158,11 @@ func _record(a: Vector2, b: Vector2, track: bool, depths := Vector2.ZERO) -> voi
 		if span.x < span.y:
 			cuts.append(span.x)
 			cuts.append(span.y)
+			var edge: PackedVector2Array = room.get("outline", PackedVector2Array())
+			for j in edge.size():
+				var hit = Geometry2D.segment_intersects_segment(a, b, edge[j - 1], edge[j])
+				if hit != null:
+					cuts.append(clampf((hit - a).dot(b - a) / (b - a).length_squared(), 0.0, 1.0))
 	cuts.sort()
 	for i in range(1, cuts.size()):
 		if cuts[i] - cuts[i - 1] < 0.0001:

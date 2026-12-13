@@ -2,6 +2,9 @@ extends "res://scripts/systems/BaseMap.gd"
 
 func _ready() -> void:
 	super._ready()
+	GameManager.enter_room(scene_file_path, "intro_cabin", "山脚小屋")
+	# The tabletop is a jumpable prop, not a separate storey.
+	$PaperNote.countertop = $Table
 	$HUD/TrailGauge.hide()
 	$Player/Camera2D.limit_top = 294
 	$DoorPortal.hide()

@@ -6,6 +6,7 @@ const FOOT := Vector2(192, 438)
 const HINGE := Vector2(285, 105)
 const BELL := Rect2(256, 105, 62, 111)
 
+var _ring: Tween
 var swing := 0.0:
 	set(value):
 		if not is_equal_approx(swing, value):
@@ -18,6 +19,14 @@ var latched := false:
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+
+func strike(impulse: float) -> void:
+	if latched: return
+	if _ring: _ring.kill()
+	_ring = create_tween().set_trans(Tween.TRANS_SINE)
+	_ring.tween_property(self, "swing", impulse, 0.09).set_ease(Tween.EASE_OUT)
+	for angle in [-0.57, 0.29, -0.13, 0.0]:
+		_ring.tween_property(self, "swing", impulse * angle, 0.16).set_ease(Tween.EASE_IN_OUT)
 
 func _draw() -> void:
 	# The sign is planted; only the rope and bronze move in the old double-ring cadence.

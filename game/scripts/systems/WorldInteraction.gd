@@ -47,6 +47,9 @@ func _process(_delta: float) -> void:
 		return
 	_refresh_player_presence()
 
+func approach_radius() -> float:
+	return 0.0 if _is_complete else interaction_radius
+
 func can_focus() -> bool:
 	return _player_nearby != null and not _is_complete
 
@@ -148,8 +151,7 @@ func _refresh_prompt() -> void:
 
 func _on_body_entered(body: Node) -> void:
 	if body is CharacterBody2D and body.is_in_group("player"):
-		_player_nearby = body as CharacterBody2D
-		_refresh_prompt()
+		_refresh_player_presence()
 
 
 func _on_body_exited(body: Node) -> void:
@@ -168,5 +170,5 @@ func _refresh_player_presence() -> void:
 		_player_nearby = null
 	else:
 		var player := players[0] as CharacterBody2D
-		_player_nearby = player if global_position.distance_to(player.global_position) <= interaction_radius else null
+		_player_nearby = player if within_reach(player, interaction_radius) else null
 	_refresh_prompt()

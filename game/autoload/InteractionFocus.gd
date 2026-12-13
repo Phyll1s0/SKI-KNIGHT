@@ -6,6 +6,9 @@ var _panel: Target
 var caption := Label.new()
 var _ribbon := Node2D.new()
 var _focus_time := 0.0
+const REACH_WINDOW := 0.12
+var _pending: Target
+var _reach_left := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -76,10 +79,39 @@ func _nearest_target(player: Node2D) -> Target:
 			nearest = target
 	return nearest
 
+func _approaching(player: CharacterBody2D) -> Target:
+	if player == null or (not player.is_on_floor() and player.velocity.y <= 0.0):
+		return null
+	var nearest: Target
+	var best := INF
+	for target: Target in get_tree().get_nodes_in_group("world_interaction_target"):
+		var radius := target.approach_radius()
+		if radius <= 0 or not target.is_visible_in_tree() or not player.get_parent().is_ancestor_of(target):
+			continue
+		var gap := target.global_position - player.global_position
+		if player.is_on_floor() and player.velocity.x * gap.x <= 0.0:
+			continue
+		var margin := minf(34.0, player.velocity.length() * REACH_WINDOW)
+		if gap.length_squared() < best and target.within_reach(player, radius + margin):
+			nearest = target
+			best = gap.length_squared()
+	return nearest
+
 func _process(delta: float) -> void:
 	var player := _available_rider()
 	var previous := focused
 	focused = _nearest_target(player)
+	if is_instance_valid(_pending):
+		_reach_left -= delta
+		if player == null or _reach_left < 0.0 or not _pending.is_visible_in_tree() or _pending.approach_radius() <= 0.0:
+			_pending = null
+		elif focused != null:
+			# Never redirect an early press to another object on the way through.
+			var same := focused == _pending
+			_pending = null
+			if same:
+				_use(focused)
+				return
 	_focus_time = _focus_time + delta if focused == previous and is_instance_valid(focused) else delta
 	var message := focused.prompt_label.text if is_instance_valid(focused) else ""
 	if player != null and message.is_empty():
@@ -110,7 +142,8 @@ func _blocked() -> bool:
 	if get_tree().paused or has_open_panel() or SceneManager.is_world_input_blocked():
 		return true
 	var rider := get_tree().get_first_node_in_group("player")
-	return rider != null and rider.has_method("is_traversing_depth") and (rider.is_traversing_depth() or rider.aboard_balloon)
+	return rider != null and (rider.get("_is_dead") == true or
+		(rider.has_method("is_traversing_depth") and (rider.is_traversing_depth() or rider.aboard_balloon)))
 
 func _input(event: InputEvent) -> void:
 	# The panel keeps ownership until it closes, even when a note pauses the tree.
@@ -121,13 +154,23 @@ func _input(event: InputEvent) -> void:
 			_panel = null
 		return
 	if event.is_action_pressed("interact"):
-		# Physics may already have crossed a boundary since the last rendered hint.
-		var chosen := _nearest_target(_available_rider())
-		if chosen == null:
-			return
-		get_viewport().set_input_as_handled()
-		focused = chosen
-		chosen.use_focused()
-		if is_instance_valid(chosen) and chosen.has_open_panel():
-			_panel = chosen
-			caption.hide()
+		_pending = null
+		var rider := _available_rider()
+		var chosen := _nearest_target(rider)
+		if chosen != null and chosen.approach_radius() > 0.0 and not chosen.within_reach(rider, chosen.approach_radius()):
+			chosen = null
+		if chosen != null:
+			get_viewport().set_input_as_handled()
+			_use(chosen)
+		elif rider is CharacterBody2D:
+			_pending = _approaching(rider)
+			if _pending != null:
+				_reach_left = REACH_WINDOW
+				get_viewport().set_input_as_handled()
+
+func _use(chosen: Target) -> void:
+	focused = chosen
+	chosen.use_focused()
+	if is_instance_valid(chosen) and chosen.has_open_panel():
+		_panel = chosen
+		caption.hide()

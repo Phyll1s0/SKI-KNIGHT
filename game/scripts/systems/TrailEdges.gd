@@ -26,6 +26,15 @@ static func piece(parent: Node2D, rect: Rect2, size: Vector2) -> Sprite2D:
 	return art
 
 static func install(map: Node2D, zone: int, floor_at: Callable) -> void:
+	const Span := preload("res://scripts/systems/TrailUnderpass.gd")
+	if zone == 2:
+		# Two broad openings frame the trench. Leave the vertical wind shaft clear.
+		Span.beneath(map.get_node("TrenchGallery"), Span.GRANITE, 1610, 2188, floor_at, -5)
+		Span.beneath(map.get_node("TrenchGallery"), Span.COMPASS, 2150, 2916, floor_at, -5)
+		Span.beneath(map.get_node("WindShoulder"), Span.GRANITE, 3158, 3576, floor_at, -5, true)
+	elif zone == 3:
+		Span.beneath(map.get_node("ShelfA"), Span.GRANITE, 4600, 5274, floor_at, -5)
+		Span.beneath(map.get_node("ShelfB"), Span.GRANITE, 6250, 6920, floor_at, -5, true)
 	for body in map.get_children():
 		if not body is StaticBody2D or body is AnimatableBody2D: continue
 		if not SHELVES.any(func(pattern): return String(body.name).match(pattern)): continue

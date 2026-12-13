@@ -10,6 +10,7 @@ const BEAM := Color("#4d5558")
 const BASKET := Rect2(1216,382,146,88)
 const SILL := Rect2(649,35,216,39)
 var _travel := 0.0
+var _pan_load := 0.0
 
 func _ready() -> void:
 	if GameManager.has_story_flag(FLAG):
@@ -21,8 +22,27 @@ func _ready() -> void:
 	for x in [436, 556, 720, 896, 936]:
 		roof.append(_foot($WestFlume, x))
 	Span.span(self, Span.TIMBER, roof, PackedVector2Array([Vector2(436,882),Vector2(936,846)]), -3)
+	var approach := PackedVector2Array([_foot($WestFlume,923), _foot($WestFlume,1060), WEST])
+	Span.span(self, Span.TRESTLE, approach, PackedVector2Array([Vector2(923,847),Vector2(1270,879)]), -4)
+	# The gauge, the swinging arms and the snow lip must remain in front of the supports.
+	var far_bank: PackedVector2Array = $EastFlume.transform * $EastFlume.valley_floor
+	Span.span(self,Span.ICE,($EastFlume.transform * $EastFlume.profile).slice(0,5),far_bank,-4,true)
+
+# The scale responds to a skier in the catch pan, not someone passing
+# directly above on the walkway or below on the moraine.
+func _physics_process(delta: float) -> void:
+	var rider := get_parent().get_node_or_null("Player") as CharacterBody2D
+	var pressed: bool = is_instance_valid(rider) and rider.is_on_floor() and $ReleaseBeam.can_focus()
+	if pressed:
+		var shoe := to_local(rider.global_position) + Vector2.DOWN * 24.0
+		pressed = absf(shoe.y - _foot($CatchBed, shoe.x).y) < 12.0
+	var next := move_toward(_pan_load, 1.0 if pressed else 0.0, delta * (6.0 if pressed else 3.0))
+	if next != _pan_load:
+		_pan_load = next
+		queue_redraw()
 
 func _on_release(_id: String) -> void:
+	set_physics_process(false)
 	var motion := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	motion.tween_method(_set_travel, 0.0, 1.0, 1.1)
 	motion.tween_callback(_seat_bridge)
@@ -33,7 +53,9 @@ func _set_travel(value: float) -> void:
 
 func _seat_bridge() -> void:
 	var crossing := DECK.new()
+	set_physics_process(false)
 	crossing.name = "LatchedDeck"
+	crossing.externally_skinned = true
 	crossing.position = WEST
 	crossing.profile = PackedVector2Array([Vector2.ZERO,EAST-WEST])
 	add_child(crossing)
@@ -53,12 +75,6 @@ func _pier(head: Vector2, shoe: Vector2, width: float) -> void:
 	draw_line(shoe-Vector2(width*0.26,0),shoe+Vector2(width*0.24,0),Color("#748e9f96"),3,true)
 
 func _draw() -> void:
-	# Buttresses land on the moraine; the snow road stays visibly open between them.
-	for pier in [[1140,878],[1270,880],[1630,796]]:
-		var x := float(pier[0])
-		var y := float(pier[1])
-		var flume = $WestFlume if x <= WEST.x else $EastFlume
-		_pier(_foot(flume,x)+Vector2.DOWN*7,Vector2(x,y),57.0)
 	for x in [1505.0,1582.0]:
 		_pier(_foot($SortingLoft,x)+Vector2.DOWN*6,_foot($CatchBed,x),42.0)
 	for x in [1704.0,1794.0]:
@@ -82,9 +98,12 @@ func _draw() -> void:
 		_pier(meter+Vector2(dx,22),shoe,15.0)
 	draw_texture_rect_region(SCALE_CASE,Rect2(meter-Vector2(59,66),Vector2(116,126)),
 		Rect2(12,130,682,740),Color("#d6dce4"))
-	draw_line(meter,meter+Vector2.LEFT.rotated(0.34+_travel*2.5)*37,Color("#ae4938"),3.5,true)
+	var loaded := smoothstep(0.0, 1.0, _pan_load)
+	var reading := lerpf(0.34 + loaded * 1.23, 2.84, _travel)
+	var needle := Color("#ac3c32").lerp(Color("#0d6976"), _travel)
+	draw_line(meter, meter + Vector2.LEFT.rotated(reading) * 37, needle, 3.5, true)
 	draw_circle(meter,4,BEAM,true,-1,true)
-	var weight := Vector2(1588,492+54*_travel)
+	var weight := Vector2(1588, lerpf(492 + 9 * loaded, 546, _travel))
 	draw_polyline(PackedVector2Array([weight,Vector2(1588,pivot.y),pivot]),BEAM,2.8,true)
 	for dx in [-10.0,10.0]:
 		draw_line(weight,weight+Vector2(dx,13),BEAM,1.8,true)
@@ -99,10 +118,10 @@ func _draw() -> void:
 	for side in [-1,1]:
 		var hinge := EAST if side==-1 else WEST
 		var tip := hinge+Vector2(180.0*side,0).rotated(-side*(1.0-_travel)*1.05)
-		if _travel<1.0:
-			draw_set_transform(hinge,(tip-hinge).angle())
-			draw_texture_rect_region(SCALE_CASE,Rect2(0,-11,180,25),Rect2(736,455,791,132))
-			draw_set_transform(Vector2.ZERO)
+		# Keep the snow facing up on both leaves, right through the latch.
+		draw_set_transform(hinge, ((tip - hinge) * side).angle())
+		draw_texture_rect_region(SCALE_CASE,Rect2(0 if side == 1 else -180,-3,180,25),Rect2(736,455,791,132))
+		draw_set_transform(Vector2.ZERO)
 		var pin: Vector2 = hinge+Vector2.DOWN*4
 		draw_circle(pin,5.5,Color("#455563"),true,-1,true)
 		draw_circle(pin-Vector2.ONE,2.3,Color("#bec8c9"),true,-1,true)

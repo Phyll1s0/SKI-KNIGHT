@@ -73,13 +73,13 @@ static func can_chase(enemy: Node2D, player: Node2D, patrol_range: float) -> boo
 	return GameManager.current_room_id == spawn_room
 
 # Cast downwards so one-way ice shelves also separate overlapping hurtboxes.
-static func share_lane(a: Node2D, b: Node2D, offset := Vector2.ZERO) -> bool:
+static func share_lane(a: Node2D, b: Node2D, offset := Vector2.ZERO, support: StaticBody2D = null) -> bool:
 	var start := a.global_position
 	var end := b.global_position + offset
 	if start.is_equal_approx(end):
 		return true
 	var exclude: Array[RID] = []
-	for actor in [a,b]:
+	for actor in [a, b, support]:
 		if actor is CollisionObject2D:
 			exclude.append(actor.get_rid())
 	var ray := PhysicsRayQueryParameters2D.create(start, end, 1, exclude)

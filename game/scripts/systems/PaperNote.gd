@@ -49,6 +49,9 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	_refresh_player_presence()
 
+func approach_radius() -> float:
+	return 0.0 if _open else interaction_radius
+
 func can_focus() -> bool:
 	return _player_nearby and not _open
 
@@ -142,8 +145,7 @@ func _refresh_player_presence() -> void:
 	if player == null:
 		_set_player_nearby(false)
 		return
-	var distance := global_position.distance_to(player.global_position)
-	_set_player_nearby(distance <= interaction_radius)
+	_set_player_nearby(within_reach(player, interaction_radius))
 
 func _get_player() -> Node2D:
 	var players := get_tree().get_nodes_in_group("player")

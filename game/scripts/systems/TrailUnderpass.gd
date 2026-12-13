@@ -3,12 +3,19 @@ extends RefCounted
 const Section := preload("res://scripts/systems/RidgeContour.gd")
 const PLATE := preload("res://assets/generated/foregrounds/alpine_underpasses.webp")
 const VAULTS := preload("res://assets/generated/foregrounds/winter_vaults.webp")
-enum { GRANITE, TIMBER, ICE, MASONRY, MOON, PRISM }
+const CROSSINGS := preload("res://assets/generated/foregrounds/alpine_crossings.webp")
+const WORKS := preload("res://assets/generated/foregrounds/compass_works.webp")
+const RIME := preload("res://assets/generated/foregrounds/glacier_fringe.webp")
+enum { GRANITE, TIMBER, ICE, MASONRY, MOON, PRISM, POST, TRESTLE, COMPASS, FOUNDRY, FRINGE }
+const SOURCES := [PLATE, PLATE, PLATE, PLATE, VAULTS, VAULTS, CROSSINGS, CROSSINGS, WORKS, WORKS, RIME]
 const TILES := [Rect2(7, 65, 752, 399), Rect2(781, 73, 751, 390),
 	Rect2(7, 573, 750, 401), Rect2(777, 568, 753, 407),
-	Rect2(8, 67, 1516, 394), Rect2(3, 559, 1529, 410)]
+	Rect2(8, 67, 1516, 394), Rect2(3, 559, 1529, 410),
+	Rect2(3, 96, 881, 686), Rect2(893, 108, 874, 674),
+	Rect2(7, 98, 876, 673), Rect2(894, 112, 878, 659), Rect2(0, 295, 2172, 176)]
 const SHADE := [Color("#849ab3"), Color("#91a3bd"), Color("#4b8dbb"), Color("#8399bb"),
-	Color("#b8c0df"), Color("#5eaad4")]
+	Color("#b8c0df"), Color("#5eaad4"), Color("#97abc6"), Color("#a6b8c8"),
+	Color("#b0c6e8"), Color("#96b9cb"), Color("#a4ddf2")]
 
 # Both banks are in the parent's coordinates. The span is scenery: it never
 # changes the ski line, raycasts, or the outline revealed on the map.
@@ -17,7 +24,7 @@ static func span(parent: Node2D, tile: int, roof: PackedVector2Array, bed: Packe
 	var bridge := MeshInstance2D.new()
 	bridge.name = "RecessedArch"
 	var vault := tile in [MOON, PRISM]
-	bridge.texture = VAULTS if vault else PLATE
+	bridge.texture = SOURCES[tile]
 	bridge.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	bridge.z_index = layer
 	var relief := ShaderMaterial.new()
@@ -45,6 +52,7 @@ static func span(parent: Node2D, tile: int, roof: PackedVector2Array, bed: Packe
 			vertices.append(Vector2(x, top).lerp(Vector2(anchor, foot), v))
 			coords.append((region.position + region.size * Vector2(1.0 - t if flip else t, v)) / bridge.texture.get_size())
 			var tint: Color = SHADE[tile]
+			if tile == FRINGE and v == 0.0: tint.a = 0.0
 			colors.append(tint.darkened(0.25 * (1.0 - v)))
 		if i > 0:
 			for row in 3:
@@ -61,10 +69,30 @@ static func span(parent: Node2D, tile: int, roof: PackedVector2Array, bed: Packe
 	bridge.mesh = mesh
 	parent.add_child(bridge)
 
-static func below_floor(parent: Node2D, name: String, foot_y: float, flip := false) -> void:
+# Keep the painted footing on the actual lower run, even where neither
+# slope shares a vertex with the bridge above it.
+static func beneath(ledge: Node2D, tile: int, left: float, right: float, floor_at: Callable,
+		layer: int, flip := false) -> void:
+	var roof := PackedVector2Array()
+	var bed := PackedVector2Array()
+	var pieces := ceili((right-left) / 20.0)
+	for i in pieces + 1:
+		var x := lerpf(left, right, float(i) / pieces)
+		var y: float = ledge.position.y + ledge.surface_y(x - ledge.position.x)
+		var foot: float = floor_at.call(x, y)
+		if not is_finite(foot): return
+		roof.append(Vector2(x, y))
+		bed.append(Vector2(x, foot))
+	span(ledge.get_parent(), tile, roof, bed, layer, flip)
+
+static func slab_edge(parent: Node2D, name: String) -> PackedVector2Array:
 	var slab := parent.get_node(name + "/Col") as CollisionShape2D
 	var size: Vector2 = slab.shape.size
 	var top := parent.to_local(slab.global_position) - size * 0.5
 	var right := top + Vector2.RIGHT * size.x
-	span(parent, ICE, PackedVector2Array([top, right]),
-		PackedVector2Array([Vector2(top.x, foot_y), Vector2(right.x, foot_y)]), -6, flip)
+	return PackedVector2Array([top, right])
+
+static func below_floor(parent: Node2D, name: String, foot_y: float, flip := false) -> void:
+	var roof := slab_edge(parent, name)
+	span(parent, ICE, roof,
+		PackedVector2Array([Vector2(roof[0].x, foot_y), Vector2(roof[1].x, foot_y)]), -6, flip)

@@ -22,6 +22,10 @@ const _FINAL_ENTRY_GATE_NAME := "FinalBossEntryGate"
 const _FINAL_EXIT_GATE_NAME := "FinalBossExitGate"
 const _FINAL_ARENA_TRIGGER_NAME := "FinalBossArenaTrigger"
 const _DESCENT_TRIAL_FLAG := "summit_high_snow_line_complete"
+const FLAG_WALK := [
+	[Vector2(5090,326), Vector2(5325,308), Vector2(5555,319), Vector2(5735,347)],
+	[Vector2(5850,358), Vector2(5995,367), Vector2(6140,386), Vector2(6250,401)],
+]
 const _DESCENT_TRIAL_START_X := 4140.0
 const _DESCENT_TRIAL_START_WINDOW_END_X := 4420.0
 const _DESCENT_TRIAL_FINISH_X := 7600.0
@@ -41,7 +45,10 @@ var _victory_cg_triggered: bool = false
 var _final_ending_visuals: Node2D = null
 var _descent_trial_active := false
 var _descent_trial_elapsed := 0.0
+const Pennant := preload("res://scripts/systems/CoursePennant.gd")
+var _takeoffs: Array[Pennant] = []
 var _first_shelf_crossed := false
+var _second_shelf_crossed := false
 var _descent_status_label: Label = null
 
 @onready var _snow_king: Node2D = $SnowKingBoss
@@ -95,7 +102,7 @@ func _process(delta: float) -> void:
 		var input_dir: float = Input.get_axis("move_left", "move_right")
 		var resistance: float = 0.28 if input_dir * _wind_dir < 0.0 else 1.0
 		_player.velocity.x += peak_wind_force * _wind_dir * resistance * delta
-	elif px >= DESCENT_START_X:
+	elif px >= DESCENT_START_X and not _victory_cg_triggered:
 		# Zone4: 微风向右，助力下山（不对抗）
 		_player.velocity.x += descent_wind_force * delta
 	_update_descent_trial(delta)
@@ -285,16 +292,21 @@ func _setup_peak_rooms() -> void:
 			"camera": Rect2(3540, -160, 4460, 1280),
 			"exits": [
 				make_room_exit("descent_to_arena", Vector2(4100, 560), "left", "snow_king_arena", "boss", "击败雪山之王"),
-				make_room_exit("descent_to_victory", Vector2(7800, 865), "right", "ending_village", "portal"),
+				make_room_exit("descent_to_victory", _exit_portal.position, "right", "ending_village", "portal"),
 			],
 		},
 	]
 	for room in definitions:
 		if room.id=="new_snow_descent":
 			room.exits.append(make_room_exit("descent_to_ribbon",Vector2(5090,326),"up","summit_ribbon","branch"))
+	var ribbon := PackedVector2Array([Vector2(5090,140)])
+	for span in FLAG_WALK:
+		for p: Vector2 in span:
+			ribbon.append(p + Vector2.DOWN * 12)
+	ribbon.append(Vector2(6250,140))
 	definitions.append({"id":"summit_ribbon","name":"归乡旗栈","landmark":"两列风绳中间的断栈","challenge":"沿高线跨过缺口，或落回风谷",
-		"rect":Rect2(5080,140,1230,267),"camera":Rect2(4510,20,2330,1000),
-		"exits":[make_room_exit("ribbon_to_descent",Vector2(6300,439),"down","new_snow_descent","main")]})
+		"rect":Rect2(5090,140,1160,275),"outline":ribbon,"camera":Rect2(4510,20,2330,1000),
+		"exits":[make_room_exit("ribbon_to_descent",Vector2(6250,401),"down","new_snow_descent","main")]})
 	preload("res://scripts/systems/KeeperChamber.gd").install(self,definitions,"SnowyPeak")
 	preload("res://scripts/systems/FlagRun.gd").install(self,definitions,true)
 	setup_map_rooms(definitions)
@@ -319,12 +331,22 @@ func _ensure_descent_route_options() -> void:
 		column.horizontal_force = 80.0
 		column.max_horizontal_speed = 900.0
 		routes.add_child(column)
+		var pennant := Pennant.new()
+		pennant.name = "WindSilk"
+		var launch: float = column.position.x - column.column_size.x * 0.72
+		var bed: PackedVector2Array = $HomewardRun/Profile.polygon.slice(0, -2)
+		if _takeoffs.size() == 1:
+			bed = $ShelfA.transform * $ShelfA.profile
+		var y := preload("res://scripts/systems/RidgeContour.gd").height_at(bed, launch)
+		pennant.position = Vector2(launch, y) - column.position
+		pennant.z_index = -1
+		column.add_child(pennant)
+		_takeoffs.append(pennant)
 	# A quiet upper line for the ride home. A missed hop feeds the existing wind valley.
-	for segment in [[Vector2(5090,326),PackedVector2Array([Vector2.ZERO,Vector2(235,-18),Vector2(465,-7),Vector2(645,21)])],
-			[Vector2(5850,358),PackedVector2Array([Vector2.ZERO,Vector2(145,9),Vector2(290,28),Vector2(400,43)])]]:
+	for segment in FLAG_WALK:
 		var rail := preload("res://scripts/systems/SnowCrossing.gd").new()
 		rail.position = segment[0]
-		rail.profile = segment[1]
+		rail.profile = rail.transform.affine_inverse() * PackedVector2Array(segment)
 		rail.rope_rail = true
 		routes.add_child(rail)
 		const Span := preload("res://scripts/systems/TrailUnderpass.gd")
@@ -364,21 +386,37 @@ func _update_descent_trial(delta: float) -> void:
 		return
 	var px := _player.global_position.x
 	if not _descent_trial_active:
+		if px >= 3630.0 and px < _DESCENT_TRIAL_START_X:
+			_takeoffs[0].guide(_player.velocity.x, _DESCENT_TRIAL_MIN_START_SPEED, INF)
 		if px >= _DESCENT_TRIAL_START_X and px <= _DESCENT_TRIAL_START_WINDOW_END_X \
 				and _player.velocity.x >= _DESCENT_TRIAL_MIN_START_SPEED:
 			_descent_trial_active = true
 			_first_shelf_crossed = false
+			_second_shelf_crossed = false
+			_takeoffs[1].reset()
 			_descent_trial_elapsed = 0.0
 		return
 	# A fast valley run always gets home, but only a traverse of both ridges
 	# earns the high-line stamp. Cancel quietly when dropping to the snowbed.
-	if px >= 4600.0 and px < 5200.0 and _player.position.y <= 434.0:
+	if not _first_shelf_crossed and px >= 4600.0 and px < 5200.0 and _player.position.y <= 434.0:
 		_first_shelf_crossed = true
-	if (px >= 5200.0 and not _first_shelf_crossed) or (px >= 6250.0 and px <= 6750.0 and _player.position.y > 484.0):
+		_takeoffs[0].cross_gate(true)
+	if _first_shelf_crossed and px < 5690.0:
+		_takeoffs[1].guide(_player.velocity.x, _DESCENT_TRIAL_MIN_START_SPEED, INF)
+	if px >= 5200.0 and not _first_shelf_crossed:
+		_takeoffs[0].cross_gate(false)
 		_descent_trial_active = false
 		return
+	if px >= 6250.0 and px <= 6750.0:
+		if _player.position.y > 484.0:
+			_takeoffs[1].cross_gate(false)
+			_descent_trial_active = false
+			return
+		if not _second_shelf_crossed:
+			_second_shelf_crossed = true
+			_takeoffs[1].cross_gate(true)
 	_descent_trial_elapsed += delta
-	if px >= _DESCENT_TRIAL_FINISH_X and _descent_trial_elapsed <= _DESCENT_TRIAL_TIME_LIMIT:
+	if px >= _DESCENT_TRIAL_FINISH_X and _second_shelf_crossed and _descent_trial_elapsed <= _DESCENT_TRIAL_TIME_LIMIT:
 		complete_descent_trial()
 	elif _descent_trial_elapsed > _DESCENT_TRIAL_TIME_LIMIT or _player.velocity.x < -20.0:
 		_descent_trial_active = false
@@ -435,6 +473,7 @@ func _on_exit_portal_reached(body: Node) -> void:
 	if not GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG):
 		return
 	_victory_cg_triggered = true
+	_player.pull_up_at_home()
 	GameManager.set_story_flag("descent_homecoming_complete", true)
 	GameManager.respawn_scene = "res://scenes/maps/EndingVillage.tscn"
 	GameManager.respawn_position = Vector2.ZERO

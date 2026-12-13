@@ -1,6 +1,7 @@
 extends Area2D
 
 @onready var prompt_label: Label = $PromptLabel
+var countertop: StaticBody2D
 
 func _enter_tree() -> void:
 	add_to_group("world_interaction_target")
@@ -13,6 +14,16 @@ func _enter_tree() -> void:
 
 func can_focus() -> bool:
 	return false
+
+# Only pick-ups, letters and hand-operated fixtures may remember an approach.
+# Doors, travel, resting and conversations always need an on-the-spot press.
+func approach_radius() -> float:
+	return 0.0
+
+func within_reach(player: Node2D, radius: float) -> bool:
+	const Lane := preload("res://scripts/systems/EnemyCombatRules.gd")
+	return radius > 0 and global_position.distance_squared_to(player.global_position) <= radius * radius \
+		and Lane.share_lane(player, self, Vector2.UP * 18, countertop)
 
 func allows_airborne_reach() -> bool:
 	return false

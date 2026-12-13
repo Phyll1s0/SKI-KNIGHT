@@ -11,7 +11,7 @@ import tempfile
 GAME = Path(__file__).resolve().parents[1]
 SUITES = {
     "flow": ("CampaignLifecycle", "CampaignRoute", "MapGateFlow", "TrailStation", "FieldFolio", "Homecoming",
-             "RidgeJourney", "PassExtension"),
+             "RidgeJourney", "PassExtension", "CourseRun"),
     "animation": ("VisualAudio", "EnemyState", "RiderRecovery", "LatePatrol",
                   "RegionalRoster", "AlpineDuel", "FoundryCombat", "Workshop", "MotionContinuity"),
 }
@@ -69,6 +69,9 @@ def main():
         if any(test.stem == "HomecomingAudit" for test in tests):
             cases.append(("HomecomingAudit (keyboard, rematches)",
                           ["res://tests/HomecomingAudit.tscn", "--", "keyboard", "retry"]))
+        if any(test.stem == "CourseRunAudit" for test in tests):
+            cases.append(("CourseRunAudit (keyboard)",
+                          ["res://tests/CourseRunAudit.tscn", "--", "keyboard"]))
         passed = sum(run(game, options.godot, ["--fixed-fps", "60", "--quit-after", "42000", *args],
                          label, "AUDIT_OK") for label, args in cases)
         print(f"{passed}/{len(cases)} audits passed")

@@ -20,6 +20,16 @@ var _hatch: StaticBody2D
 
 func _ready() -> void:
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
+	const Span := preload("res://scripts/systems/TrailUnderpass.gd")
+	Span.beneath($InspectionGallery, Span.TRESTLE, 1185, 1600, _bed_y, -2)
+	Span.beneath($InspectionGallery, Span.FOUNDRY, 1584, 2088, _bed_y, -2)
+	Span.beneath($EastGallery, Span.FOUNDRY, 2182, 2670, _bed_y, -2, true)
+	Span.beneath($EastGallery, Span.TRESTLE, 2650, 3140, _bed_y, -2, true)
+	# A full doorway under the upper abutment, with a clear floor to the foundry.
+	Span.span(self, Span.FOUNDRY, PackedVector2Array([Vector2(3428,1296),Vector2(3826,1296)]),
+		PackedVector2Array([Vector2(3428,1520),Vector2(3826,1538)]), -2)
+	Art.place(self, "ShaftButtress", Art.CRAG, Vector2(3546,1323),
+		Vector2(229,556), Color("#6395b6"), -3)
 	var floor_face := PackedVector2Array(BED)
 	floor_face.append_array(PackedVector2Array([Vector2(3520,1930), Vector2(365,1930)]))
 	_solid("Riverbed", floor_face)
@@ -84,20 +94,11 @@ func _draw_drum() -> void:
 		_wheel.draw_circle(p,3.1,Color("#ffce77") if coupled else IRON,true,-1,true)
 
 func _draw() -> void:
-	SECTION.wall(self,BED[0].x,BED[-1].x)
 	SECTION.floor_face(self,PackedVector2Array(BED))
-	for x: int in [1290,1580,1860,2420,2700,2940,3120]:
-		var rail := ($InspectionGallery if x<2136 else $EastGallery) as StaticBody2D
-		var top := Vector2(x,rail.position.y+rail.surface_y(x-rail.position.x)+8)
-		var foot := Vector2(x,_bed_y(x))
-		draw_texture_rect_region(Art.SHEET,Rect2(top.x-43,top.y-3,86,foot.y-top.y+6),
-			Art.TRESTLE,Color("#859db0"))
-	for x: int in [378,3505]:
-		var end := 1360.0 if x==3505 else _bed_y(x)
-		draw_texture_rect_region(Art.SHEET,Rect2(x-46,1090,92,end-1090),
-			Art.TRESTLE,Color("#778d9e"))
+	draw_texture_rect_region(Art.SHEET,Rect2(332,1090,92,_bed_y(378)-1082),
+		Art.TRESTLE,Color("#778d9e"))
 
-func _bed_y(x: float) -> float:
+func _bed_y(x: float, _top := 0.0) -> float:
 	for i in range(1,BED.size()):
 		if x <= BED[i].x:
 			return remap(x,BED[i-1].x,BED[i].x,BED[i-1].y,BED[i].y)

@@ -117,6 +117,7 @@ func _run() -> void:
 	_expect(p.edge_speed==0 and p.edge_time==0,"holding the brake cannot refill an expired edge")
 	Input.action_release("brake")
 	await _frames(2)
+	await _spring_trials(p)
 	Input.action_press("move_right")
 	Input.action_press("brake")
 	await _frames(3)
@@ -133,3 +134,69 @@ func _run() -> void:
 	for fault in failures: push_error(fault)
 	if failures.is_empty(): print("RIDER_RECOVERY_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _spring_trials(p: CharacterBody2D) -> void:
+	for side in [-1,1]:
+		p.travel_rescue_passage(Vector2(497,376))
+		await _frames(4)
+		p.velocity.x = p.max_ski_speed
+		Input.action_press("brake")
+		await _frames(8)
+		var stem := p.position
+		var steer := "move_left" if side<0 else "move_right"
+		Input.action_press(steer)
+		Input.action_press("jump")
+		for tick in 4:
+			await _frames(1)
+			if not p.is_on_floor(): break
+		_expect(p._current_anim_name=="jump_edge" and not p.is_on_floor() and p.edge_speed==0 and p.edge_time==0,
+			"commit one stored edge to the takeoff")
+		_expect(p.velocity.x * side > 400 and p.velocity.y == p.jump_force and p._invincible_timer==0,
+			"spring gives distance, not extra height or protection")
+		Input.action_release("brake")
+		var poses: Array[int] = []
+		var top := stem.y
+		for frame in 85:
+			if p.is_on_floor(): break
+			top=minf(top,p.position.y)
+			if p._current_anim_name=="jump_edge" and p.sprite.frame not in poses: poses.append(p.sprite.frame)
+			await _frames(1)
+		Input.action_release(steer)
+		Input.action_release("jump")
+		print("SPRING ",side," span=",absf(p.position.x-stem.x)," lift=",stem.y-top," frames=",poses)
+		_expect(p.is_on_floor() and absf(p.position.x-stem.x)>440 and stem.y-top<159 and poses.size()==7,
+			"the two launch directions share a complete seven-pose push")
+	p.travel_rescue_passage(Vector2(420,376))
+	await _frames(3)
+	p.velocity.x=p.max_ski_speed
+	Input.action_press("brake")
+	await _frames(8)
+	Input.action_press("jump")
+	await _frames(2)
+	_expect(is_zero_approx(p.velocity.x) and p.edge_time>0, "neutral hop keeps the stored strike")
+	Input.action_release("brake")
+	Input.action_release("jump")
+	await _frames(3)
+	_expect(p.velocity.y > -300, "a light tap still cuts the ascent")
+	p.travel_rescue_passage(Vector2(440,376))
+	await _frames(4)
+	p.velocity.x=p.max_ski_speed
+	Input.action_press("brake")
+	await _frames(8)
+	for action in ["move_right","jump","attack"]: Input.action_press(action)
+	await _frames(3)
+	_expect(p._is_attacking and p._strike_speed>400 and absf(p.velocity.x)<15 and p.edge_time==0,
+		"a simultaneous slash takes priority, without a second movement bonus")
+	for action in ["brake","move_right","jump","attack"]: Input.action_release(action)
+	await _frames(42)
+	p.travel_rescue_passage(Vector2(460,345))
+	p.velocity.y=270
+	await _frames(2)
+	Input.action_press("jump")
+	await _frames(1)
+	Input.action_release("jump")
+	await _frames(6)
+	_expect(p.velocity.y>-290 and p.velocity.y<0 and not p.is_on_floor(),"a released buffered jump stays short")
+	await _frames(45)
+	p.travel_rescue_passage(Vector2(1890,376))
+	await _frames(4)

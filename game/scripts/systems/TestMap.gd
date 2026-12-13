@@ -26,6 +26,8 @@ const _CONTROL_GATE_RULES: Array[Dictionary] = [
 	{"position": Vector2(2370, 630), "size": Vector2(100, 180), "base": Vector2(2370, 688), "min": 0.28, "max": 0.80},
 ]
 
+const Pennant := preload("res://scripts/systems/CoursePennant.gd")
+var _pennants: Array[Pennant] = []
 var _control_active: bool = false
 var _control_stage: int = 0
 var _control_elapsed: float = 0.0
@@ -35,7 +37,6 @@ var _training_notice_cooldown: float = 0.0
 var _strike_feedback_cooldown: float = 0.0
 const PracticeBell := preload("res://scripts/systems/RescueBell.gd")
 var _strike_target_root: PracticeBell
-var _bell_swing: Tween
 
 
 func _ready() -> void:
@@ -72,10 +73,15 @@ func _process(delta: float) -> void:
 	_strike_feedback_cooldown = maxf(_strike_feedback_cooldown - delta, 0.0)
 	if not _control_active:
 		return
+	var next: Dictionary = _CONTROL_GATE_RULES[_control_stage]
+	_pennants[_control_stage].guide(_get_player_snowflow_ratio(), next.min, next.max)
 	_control_elapsed += delta
 	if _control_elapsed > _CONTROL_TIME_LIMIT:
 		_fail_control_challenge("雪门已经暗下去，返回第一道门可以重新开始。")
-	elif is_instance_valid(_player) and _player.global_position.x < 1220.0:
+	elif is_instance_valid(_player) and (_player.global_position.x < 1220.0 \
+			or _player.position.x > next.position.x + next.size.x or _player._is_dead):
+		for pennant in _pennants:
+			pennant.reset()
 		_control_active = false
 		_control_stage = 0
 
@@ -276,11 +282,13 @@ func _setup_training_challenges() -> void:
 
 	for gate_index in range(_CONTROL_GATE_RULES.size()):
 		var rule: Dictionary = _CONTROL_GATE_RULES[gate_index]
-		var flag := Node2D.new()
+		var flag := Pennant.new()
+		flag.z_as_relative = false
+		flag.z_index = -1
 		flag.name = "ControlGate%d" % gate_index
 		flag.position = rule["base"]
-		TrailArt.place(flag, "Pennant", TrailArt.PENNANT, Vector2(9,4), Vector2(40,51))
 		training.add_child(flag)
+		_pennants.append(flag)
 		_create_control_gate(
 			training,
 			"ControlGateArea%d" % gate_index,
@@ -307,7 +315,8 @@ func _setup_map_rooms() -> void:
 			"camera": Rect2(-580, -180, 2340, 1180),
 			"exits": [
 				{"id":"yard_to_village","position":Vector2(-490,704),"direction":"left","target_room":"ending_village","kind":"portal","destination_scene":"res://scenes/maps/EndingVillage.tscn","destination_name":"山脚村庄"},
-				_make_room_exit("yard_to_ridge", Vector2(1280, 650), "right", "training_ridge", "main"),
+				_make_room_exit("yard_to_ridge", Vector2(1280, 580), "right", "training_ridge", "main"),
+				_make_room_exit("yard_to_shed", Vector2(1230, 680), "right", "snow_shed", "branch"),
 			],
 		},
 		{
@@ -319,20 +328,19 @@ func _setup_map_rooms() -> void:
 			"rect": Rect2(1280, -180, 1320, 1340),
 			"camera": Rect2(790, -180, 2310, 1180),
 			"exits": [
-				_make_room_exit("ridge_to_yard", Vector2(1280, 650), "left", "training_yard", "main"),
+				_make_room_exit("ridge_to_yard", Vector2(1280, 580), "left", "training_yard", "main"),
 				_make_room_exit("ridge_to_pass", Vector2(2600, 680), "right", "mountain_pass", "main"),
-				_make_room_exit("west_to_shed", Vector2(1390,670), "right", "snow_shed", "branch"),
 				_make_room_exit("crest_to_shed", Vector2(1680,407), "down", "snow_shed", "branch"),
-				_make_room_exit("east_to_shed", Vector2(2150,665), "left", "snow_shed", "branch"),
+				_make_room_exit("east_to_shed", Vector2(2160,680), "left", "snow_shed", "branch"),
 			],
 		},
 		{
 			"id":"snow_shed","name":"山腹防雪棚","landmark":"两盏油灯与屋脊透光的检修井",
 			"challenge":"沿棚底穿山，或从两侧检修台跳回峰顶",
-			"rect":Rect2(1390,549,610,355),"camera":Rect2(970,92,1480,850),
-			"exits":[_make_room_exit("shed_to_west",Vector2(1390,670),"left","training_ridge","branch"),
-				_make_room_exit("shed_to_crest",Vector2(1680,549),"up","training_ridge","branch"),
-				_make_room_exit("shed_to_east",Vector2(2000,675),"right","training_ridge","branch")]},
+			"rect":Rect2(1230,420,930,484),"outline":$Mountain.shelter_outline(),"camera":Rect2(750,0,1890,960),
+			"exits":[_make_room_exit("shed_to_west",Vector2(1230,680),"left","training_yard","branch"),
+				_make_room_exit("shed_to_crest",Vector2(1680,443),"up","training_ridge","branch"),
+				_make_room_exit("shed_to_east",Vector2(2160,680),"right","training_ridge","branch")]},
 		{
 			"id": "mountain_pass",
 			"name": "山口营地",
@@ -511,12 +519,14 @@ func _on_control_gate_body_entered(body: Node, gate_index: int) -> void:
 	if gate_index == 0:
 		if _player.velocity.x <= 60.0:
 			return
+		for pennant in _pennants:
+			pennant.reset()
+		_pennants[0].cross_gate(true)
 		_control_active = true
 		_control_stage = 1
 		_control_elapsed = 0.0
 		if _training_notice_cooldown <= 0.0:
 			_training_notice_cooldown = 5.0
-			_pulse_training_gate(1, Color("#b1fcff"))
 			NotificationManager.record_entry(
 				"控速穿门",
 				"风穿过旧旗门，铃声比雪板先到。"
@@ -534,25 +544,19 @@ func _on_control_gate_body_entered(body: Node, gate_index: int) -> void:
 	if ratio > maximum_ratio:
 		_fail_control_challenge("第 %d 道门速度过快，提前刹车再切入。" % gate_index)
 		return
+	_pennants[gate_index].cross_gate(true)
 	if gate_index == _CONTROL_GATE_RULES.size() - 1:
 		_complete_control_challenge()
 	else:
 		_control_stage += 1
-		_pulse_training_gate(_control_stage, Color("#b1fcff"))
 
 func _get_player_snowflow_ratio() -> float:
 	if not is_instance_valid(_player) or not _player.has_method("get_snowflow_ratio"):
 		return 0.0
 	return float(_player.call("get_snowflow_ratio"))
 
-func _pulse_training_gate(index: int, tint: Color) -> void:
-	var arch := get_node_or_null("GeneratedTrainingChallenges/ControlGate%d" % index) as Node2D
-	if arch:
-		arch.modulate = tint
-		create_tween().tween_property(arch, "modulate", Color.WHITE, 0.6)
-
 func _fail_control_challenge(reason: String) -> void:
-	_pulse_training_gate(_control_stage, Color("#da966c"))
+	_pennants[_control_stage].cross_gate(false)
 	_control_active = false
 	_control_stage = 0
 	NotificationManager.record_entry("控速穿门", reason)
@@ -603,14 +607,9 @@ func _award_training_completion(flag_name: String, title: String, first_completi
 
 func _pulse_strike_target(strong := true) -> void:
 	if not is_instance_valid(_strike_target_root): return
-	if _bell_swing: _bell_swing.kill()
 	var impulse := 0.56 if strong else 0.14
-	if _player.velocity.x < 0: impulse = -impulse
+	_strike_target_root.strike(-impulse if _player.velocity.x < 0 else impulse)
 	if strong: SoundManager.play_narrative_chime()
-	_bell_swing = create_tween().set_trans(Tween.TRANS_SINE)
-	_bell_swing.tween_property(_strike_target_root,"swing",impulse,0.09).set_ease(Tween.EASE_OUT)
-	for angle in [-0.57,0.29,-0.13,0.0]:
-		_bell_swing.tween_property(_strike_target_root,"swing",impulse*angle,0.16).set_ease(Tween.EASE_IN_OUT)
 
 func _refresh_training_progress() -> void:
 	if GameManager.has_story_flag(_CONTROL_CHALLENGE_FLAG) \

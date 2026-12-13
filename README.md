@@ -10,7 +10,7 @@ A 2D skiing action-exploration adventure, built in Godot 4.
   <img src="https://img.shields.io/badge/Godot-4.6%2B-478CBF?logo=godotengine&logoColor=white" alt="Godot 4.6 or newer">
   <img src="https://img.shields.io/badge/Language-GDScript-5B9B56" alt="Written in GDScript">
   <img src="https://img.shields.io/badge/Campaign-5%20Acts%20%2B%20Epilogue-3A7CA5" alt="Five playable acts and village epilogue">
-  <img src="https://img.shields.io/badge/QA-41%20Headless%20Audits-D7A23B" alt="41 automated Godot campaign audits">
+  <img src="https://img.shields.io/badge/QA-43%20Headless%20Audits-D7A23B" alt="43 automated Godot campaign audits">
 </p>
 
 <p>
@@ -40,7 +40,7 @@ Under the glacier, a freight bucket still runs between two abandoned loading doc
 <a id="gameplay"></a>
 ## Gameplay
 
-- **Carry speed into a stop.** Snowflow boosts melee strikes at 60% and 85% of top speed. Brake on the ground at either tier and a short gold line appears under the gauge. Swing within **0.78 seconds** to spend that speed on one attack, even at a standstill. Try it at the training bell.
+- **Carry speed into a stop.** Snowflow boosts melee strikes at 60% and 85% of top speed. Brake on the ground at either tier and a short gold line appears under the gauge. Swing within **0.78 seconds** to spend that speed on one attack. Or hold the brake until the skis catch, then press a direction and Jump together for an **edge spring**. It trades the stored strike for distance, not extra height. Try it on the roof of the Snow Shed.
 - **Unlock four alpine techniques.** Progress through the locks and side routes to earn **Parallel Skiing** (higher speed, instant snow braking, steeper slopes), **Ice Blade** (ranged frost slash, upgraded to dual diagonal blades with Lv.2 Goggles), **Back Flip** (double jump for high archives and observatories), and **Carving** (all-surface braking and a momentum-preserving carving dash).
 - **Learn the mountain's patrols.** The five acts have **3 / 4 / 5 / 5 / 4** regular enemy types and one distinct elite each. Only two of the 19 patrol species cross into a neighboring act. Brace against a kite's downdraft, jump a moving crest of ice, or catch a spellcaster before she vanishes. Follow the mark in the snow, not the silhouette she leaves behind.
 - **Read the fight and recover cleanly.** Four multi-phase lockkeepers guard their own chambers. A narrow health bar turns amber in phase two. The knight's 14-frame swing keeps the blade trail and hitbox on the same clock. Glancing pellets leave your swing intact; a heavy blow pushes you back, but you can brake during the stagger.
@@ -63,10 +63,10 @@ Continuous overscanned mountain panoramas, painted stone-and-timber architecture
 | Act & Region | Landmarks & Route Structure | Lockkeeper |
 | --- | --- | --- |
 | **Prologue · Dawn Cabin** | Warm hearth, loft knot-sketch, and gentle first run straight onto the mountainside. | — |
-| **Act I · Snow Entrance** (`雪山入口`) | Training slalom ridge, rebuilt timber **Snow Shed**, cedar valley, wind-bell shelter, lift gorge, mentor observatory, and masonry **Mail Viaduct**. | — |
+| **Act I · Snow Entrance** (`雪山入口`) | Four wind pennants, a bell and the **Snow Shed** with a roof jump and a sheltered return chute, cedar valley, wind-bell shelter, lift gorge, mentor observatory, and masonry **Mail Viaduct**. | — |
 | **Act II · Glacier Maze** (`冰川迷宫`) | Melt camp & travelling merchant, three low-friction ice tongues, lowerable **Glacier Weighbridge** (12-second return trial), arched first-lock porch (`第一锁门廊`), and the two-level **East Cirque** border pass. | **Ice Lynx · Lan Zhao** *(`星霜冰窟` · First Lock)* |
-| **Act III · Blizzard Highlands** (`暴风雪高地`) | Cycling crosswinds, calibrated wind vane, sheltered watchtower workshop, updraft rifts, and the frozen **Survey Lake** hoist hut & timber trestle loop. | **Frozen Guard · Herzen** *(Second Lock)* |
-| **Act IV · Ice Cave** (`地下冰窟`) | Darkness veil widened by braking or Lv.2 Goggles, blue entrance lantern, **Under-Ice Works** buried river & drum winch, and **Chain Foundry** (`Reel Runner`, `Ice Caliper`, `Boring Bell`, freight bucket). | **Avalanche Giant · Orma** *(Third Lock)* |
+| **Act III · Blizzard Highlands** (`暴风雪高地`) | Cycling crosswinds, calibrated wind vane, sheltered watchtower workshop, updraft rifts, and the frozen **Survey Lake** loop patrolled by Reel Runners and Ice Calipers. | **Frozen Guard · Herzen** *(Second Lock)* |
+| **Act IV · Ice Cave** (`地下冰窟`) | Darkness veil widened by braking or Lv.2 Goggles, blue entrance lantern, a buried river under iron arches, the hoist in the **Under-Ice Works**, and the **Chain Foundry** with its Boring Bells and freight bucket. | **Avalanche Giant · Orma** *(Third Lock)* |
 | **Act V · Snowy Peak** (`雪山顶峰`) | Alpenglow ridge, jetstream gusts, broken-crown throne, and the post-boss **New Snow Descent** with updraft ribbons and high flag-walk back toward the valley. | **Snow King** *(The Last Gate)* |
 | **Epilogue · Village** (`山脚村庄`) | Signal wire holding five station return lamps, collection memorials, responsive villagers, and a pass gate to ski straight back up the mountain. | — |
 
@@ -176,6 +176,7 @@ Prompts switch automatically between keyboard and controller input. All primary 
 | Move | `A` / `D` *(or `←` / `→`)* | Left Stick / D-Pad |
 | Jump / Double Jump | `Space` *(or `W` / `↑`)* | `A` |
 | Brake / Carving Dash (hold a direction) | `S` *(or `↓`)* | `L3` *(Left Stick Press)* |
+| Edge Spring | Hold `S` to a stop at speed, then `A` or `D` + `Space` | Hold `L3` to a stop, then direction + `A` |
 | Melee Attack | `J` | `X` |
 | Ice Blade Skill | `K` | `Y` |
 | Interact / Enter Passage | `F` | `B` |
@@ -215,7 +216,7 @@ game/
 │   ├── systems/      # MountainVista, AlpineExposure, AlpineStructures, TrailHardware,
 │   │                 # TrailProp, TrailEdges, Firn, SnowContact, RescuePassage, MountainWell, ...
 │   └── ui/           # MountainChart, TerrainSurvey, TrailChartInk, MapMarkerLayout, RefitBench, ...
-├── tests/            # 40 audit scenes + visual snapshot scenes
+├── tests/            # 41 audit scenes + visual snapshot scenes
 └── tools/            # verify_campaign.py, preview_web.cjs, build_audio_assets.py,
                       # build_generated_atlases.py, pack_alpine_cast.py
 ```
@@ -225,12 +226,14 @@ game/
 From the repository root, run the clean-room QA runner (copies only Git-tracked files into a temporary directory, performs a fresh Godot asset import, and runs every audit against a disposable save profile):
 
 ```bash
-python3 game/tools/verify_campaign.py                   # Full 41-audit suite
-python3 game/tools/verify_campaign.py --suite flow      # Saves, gates, stations and four fresh-slot runs
+python3 game/tools/verify_campaign.py                   # Full 43-audit suite
+python3 game/tools/verify_campaign.py --suite flow      # Saves, gates, stations, training and full journeys
 python3 game/tools/verify_campaign.py --suite animation # Movement, impacts, enemies, and audio
 ```
 
-The flow suite checks the camp loadout, journal, surveyed exits and four complete, input-only trips from a new slot to the village. The gamepad run takes the high descent. One keyboard run takes the valley and tests a loss and rematch in each keeper chamber. A second crosses the patrol gallery, fights both early sentinels, and returns via the watchtower ridge and buried river. A third explores the east shore and foundry vault, rides the hoist both ways, and checks that a missed landing calls it back. The animation suite checks all 19 patrol species and five elites in their own terrain. It samples visible poses in combat, checks interrupted strides and slope turns, and compares the height of each elite to the tallest local patrol.
+The flow suite checks the camp loadout, journal, surveyed exits and four complete, input-only trips from a new slot to the village. The gamepad run takes the high descent. One keyboard run takes the valley and tests a loss and rematch in each keeper chamber. A second crosses the patrol gallery, fights both early sentinels, and returns via the watchtower ridge and buried river. A third explores the east shore and foundry vault, rides the hoist both ways, and rings the village bell with both keepsakes. Two shorter runs take the cabin letter on approach, use one edge spring to clear the roof vent, and complete the slalom on keyboard and gamepad.
+
+The animation suite checks all 19 patrol species and five elites in their own terrain. It samples visible poses in combat, checks interrupted strides and slope turns, and compares the height of each elite to the tallest local patrol.
 
 Stage any newly added runtime assets before running `verify_campaign.py`, since the runner intentionally excludes untracked files so missing assets can never be masked by a local cache.
 

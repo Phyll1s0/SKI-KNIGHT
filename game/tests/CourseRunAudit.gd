@@ -1,0 +1,78 @@
+extends "res://tests/HomecomingAudit.gd"
+
+# No grants, position changes or input actions injected into the rider.
+func _run() -> void:
+	if not await _start_journey(): return
+	await _take_letter()
+	if not await _cross_pass("TestMap"): return
+	await _roof_run()
+	_hold([])
+	await _frames(90)
+	for fault in failures: push_error(fault)
+	if failures.is_empty(): print("COURSE_RUN_AUDIT_OK")
+	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _take_letter() -> void:
+	var note = rider.get_parent().get_node("PaperNote")
+	_hold([KEY_D])
+	for tick in 80:
+		await _frames(1)
+		if rider.position.x >= 226.0: break
+	_expect(not note.can_focus() and not note.has_open_panel(), "the early tap starts outside the reading radius")
+	_hold([KEY_D, KEY_F])
+	await _frames(1)
+	_hold([KEY_D])
+	await _frames(9)
+	_expect(note.has_open_panel() and get_tree().paused and StoryLogManager.is_read(note.entry_id),
+			"a single early tap opens the letter at the table, never in the air")
+	if note.has_open_panel(): await _tap(KEY_F)
+	_expect(not get_tree().paused and not note.has_open_panel(), "the same press cannot reopen the letter")
+
+func _roof_run() -> void:
+	var trail := rider.get_parent()
+	var hp := GameManager.player_hp
+	var skis := rider.get_node("Sprite2D/TwinSkis")
+	var previous: float = skis.bank_angle
+	var worst := 0.0
+	_hold([KEY_D])
+	for tick in 260:
+		await _frames(1)
+		if rider.position.x >= 780.0:
+			worst = maxf(worst, absf(rad_to_deg(skis.bank_angle - previous)))
+		previous = skis.bank_angle
+		if rider.position.x >= 935: break
+	_hold([KEY_S])
+	for tick in 55:
+		await _frames(1)
+		worst = maxf(worst, absf(rad_to_deg(skis.bank_angle - previous)))
+		previous = skis.bank_angle
+		if rider.is_on_floor() and absf(rider.velocity.x) < 40: break
+	_expect(skis.loaded and worst <= 7.0, "front and tail follow the hollow without snapping: " + str(worst))
+	_hold([KEY_S, KEY_D, KEY_SPACE])
+	var poses: Array[int] = []
+	var roof := false
+	var skim := false
+	var clear := false
+	for tick in 380:
+		await _frames(1)
+		if tick == 2: _hold([KEY_D, KEY_SPACE])
+		if tick == 24: _hold([KEY_D])
+		if rider._current_anim_name == "jump_edge" and rider.sprite.frame not in poses:
+			poses.append(rider.sprite.frame)
+		var x := rider.position.x
+		if x >= 1350 and x < 1450 and rider.is_on_floor() and rider.position.y < 540: roof = true
+		if x >= 1660 and x < 1693 and not rider.is_on_floor():
+			skim = true
+			_expect(rider._current_anim_name == "ski", "a lip is not a second full jump")
+		if x > 1743 and x < 1800 and rider.is_on_floor() and rider.position.y < 430: clear = true
+		if x > 1830 and x < 1920 or x > 2180 and x < 2300: _hold([KEY_S])
+		elif x > 2355 and x < 2400: _hold([KEY_D, KEY_J])
+		elif x >= 1920: _hold([KEY_D])
+		if x > 2640: break
+	_expect(poses.size() == 7 and roof and skim and clear, "a single seven-pose spring reaches the roof and carries over the shaft")
+	_expect(not GameManager.is_room_discovered(trail.scene_file_path, "snow_shed"), "staying on the roof leaves the interior unexplored")
+	_expect(GameManager.has_story_flag("training_room_mastered"), "checking speed twice earns the run and a charged bell hit")
+	for flag in trail._pennants:
+		_expect(flag.trim == flag.Trim.TAKEN, "all four pennants acknowledged")
+	_expect(GameManager.player_hp == hp and not GameManager.developer_mode_enabled, "the exercise is clean on a new save")
+	print("COURSE poses=", poses, " max contact turn=", snappedf(worst, 0.1), " hp=", hp, " gamepad=", pad)

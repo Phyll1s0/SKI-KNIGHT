@@ -119,6 +119,12 @@ func play_boss_telegraph() -> void:
 	_boss_telegraph_cooldown = 0.54
 	_play_with_pitch(_boss_telegraph, randf_range(0.96, 1.04))
 
+func play_home_bell(reply: bool) -> void:
+	# The lower, longer stroke is close; the two answering strokes are distant.
+	var bell: AudioStreamPlayer = $ListeningBell
+	bell.volume_db = -20.0 if reply else -14.0
+	_play_with_pitch(bell, 1.08 if reply else 0.77)
+
 func play_narrative_chime() -> void:
 	if _narrative_cooldown > 0.0:
 		return

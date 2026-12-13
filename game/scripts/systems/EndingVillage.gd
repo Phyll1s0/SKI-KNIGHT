@@ -7,10 +7,14 @@ const _LOCKKEEPER_COMPLETE_FLAG := "three_lockkeeper_records_complete"
 const _RETURN_LAMP := preload("res://scripts/systems/ReturnLamp.gd")
 const _ENDING_VILLAGE_INTRO := "山脚没有欢呼。\n只是有人把门打开，让炉火照到雪路上。\n风停以后，雪山终于像一座可以回望的山。"
 
+var _reply: Tween
+var _lamps: Array[_RETURN_LAMP] = []
+
 func _ready() -> void:
 	get_tree().paused = false
 	GameManager.player_hp = GameManager.player_max_hp
 	super._ready()
+	GameManager.enter_room(scene_file_path, "ending_village", "山脚村庄")
 	$WorldArt.hide()
 	$Ground/GroundVisual.hide()
 	var vista := preload("res://scripts/systems/FoothillVista.gd").new()
@@ -45,10 +49,45 @@ func _ready() -> void:
 		$ChildNpc.dialogue_text = "山上要是有人回铃，在这里也听得见吗？"
 		for npc in [$GuideNpc,$SmithNpc,$ChildNpc]: npc.response_flag = ""
 		return
+	_player.attack_performed.connect(_try_call)
 	_write_rescue_reply()
 	_refresh_collection_memorials()
 	if not GameManager.has_story_flag(_ENDING_VILLAGE_INTRO_FLAG):
 		_play_intro_quote.call_deferred()
+
+func _try_call(at: Vector2, _flow: float) -> void:
+	if _reply and _reply.is_running(): return
+	var reach: Vector2 = $AnswerBell.global_position + Vector2(21, -29) - at
+	var forward: float = reach.x * _player._facing
+	if forward < -9 or forward > _player.attack_forward_reach + 12 or absf(reach.y) > 51:
+		return
+	_reply = create_tween()
+	_reply.tween_interval(0.07)
+	_reply.tween_callback($AnswerBell.strike.bind(0.56 * _player._facing))
+	_reply.tween_callback(SoundManager.play_home_bell.bind(false))
+	_reply.tween_interval(1.04)
+	if not StoryLogManager.is_read("under_lake_signal"): return
+	for i in [2, 3]:
+		_reply.tween_callback(_echo.bind(i))
+		_reply.tween_interval(0.52)
+	_reply.tween_callback(_remember_reply)
+
+func _echo(station: int) -> void:
+	var lamp := _lamps[station]
+	SoundManager.play_home_bell(true)
+	lamp.lamp.set_lit(true)
+	lamp.modulate = Color(1.6, 1.38, 1.12)
+	var fade := lamp.create_tween()
+	fade.tween_property(lamp, "modulate", Color.WHITE, 0.46)
+	fade.tween_callback(lamp.lamp.set_lit.bind(lamp.lit))
+
+func _remember_reply() -> void:
+	if GameManager.has_story_flag("home_bell_answered"): return
+	GameManager.set_story_flag("home_bell_answered")
+	_write_rescue_reply()
+	if not $ReplyLedger.is_unread():
+		$ReplyLedger.mark_read(false)
+	SaveSystem.save()
 
 func _write_rescue_reply() -> void:
 	var finds := PackedStringArray()
@@ -57,7 +96,10 @@ func _write_rescue_reply() -> void:
 			finds.append(route.object)
 	var ledger = $ReplyLedger
 	var opening := "桌上只有两只空碗。明天我们从山脚开始，替第一段路系上红布。" if finds.is_empty() else "你摊开路上抄下的记号：%s。孩子挑了第一站，说下次也要认给师父看。" % "、".join(finds)
-	ledger.note_text = opening + "\n隔壁响了一声。你回了两声。楼下传来师父的声音：「这次你坐着，我盛汤。」"
+	var answer := "隔壁响了一声。你回了两声。"
+	if GameManager.has_story_flag("home_bell_answered"):
+		answer = "你敲了一声长铃。风门、矿井，两盏灯依次亮了。原来山那头也有人守着。"
+	ledger.note_text = opening + "\n" + answer + "楼下传来师父的声音：「这次你坐着，我盛汤。」"
 	ledger.body_label.text = ledger.note_text
 
 func _play_intro_quote() -> void:
@@ -101,6 +143,7 @@ func _hang_station_lamps() -> void:
 		lamp.hanging = true
 		lamp.position = knot + Vector2(0.0, 28.0)
 		wire.add_child(lamp)
+		_lamps.append(lamp)
 		if lamp.lit:
 			replies.append(_RETURN_LAMP.STATIONS[i])
 	wire.add_point(Vector2(992, 550))

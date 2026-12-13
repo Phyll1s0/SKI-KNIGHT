@@ -7,6 +7,7 @@ class_name MapRoom
 @export var challenge_name: String = ""
 @export var challenge_flag: String = ""
 @export var room_rect: Rect2 = Rect2()
+var outline := PackedVector2Array()
 @export var camera_rect: Rect2 = Rect2()
 @export var exits: Array[Dictionary] = []
 @export var show_title_on_discovery: bool = true
@@ -16,8 +17,13 @@ func _ready() -> void:
 	add_to_group("map_room")
 	_scene_path = _resolve_scene_path()
 
+# Stacked paths share a bounding box. The silhouette separates the floors
+# for both live discovery and the map's survey of skiable surfaces.
+static func encloses(bounds: Rect2, contour: PackedVector2Array, point: Vector2) -> bool:
+	return bounds.has_point(point) and (contour.is_empty() or Geometry2D.is_point_in_polygon(point, contour))
+
 func contains_world_position(world_position: Vector2) -> bool:
-	return room_rect.has_point(world_position)
+	return encloses(room_rect, outline, world_position)
 
 func activate_for_player(player: Node) -> void:
 	var first_discovery := GameManager.discover_room(_scene_path, room_id)
@@ -27,7 +33,7 @@ func activate_for_player(player: Node) -> void:
 	_apply_camera_bounds(player)
 	if first_discovery:
 		if show_title_on_discovery:
-			_show_discovery_title()
+			create_tween().tween_callback(_show_discovery_title).set_delay(0.24)
 		SaveSystem.save_room_progress_only()
 
 func _apply_camera_bounds(player: Node) -> void:
@@ -48,6 +54,9 @@ func _apply_camera_bounds(player: Node) -> void:
 	camera.limit_bottom = int(round(target.end.y))
 
 func _show_discovery_title() -> void:
+	if not TrailOptions.values.titles or SceneManager.is_chapter_intro(): return
+	# Record a brief crossing immediately without flashing two titles at a fork.
+	if GameManager.current_room_scene != _scene_path or GameManager.current_room_id != room_id: return
 	var scene := get_tree().current_scene
 	if scene == null or not scene.has_method("show_room_title"):
 		return
@@ -61,6 +70,7 @@ func get_room_data() -> Dictionary:
 		"challenge": challenge_name,
 		"challenge_flag": challenge_flag,
 		"rect": room_rect,
+		"outline": outline,
 		"camera_rect": camera_rect,
 		"exits": exits.duplicate(true),
 		"scene_path": _scene_path,

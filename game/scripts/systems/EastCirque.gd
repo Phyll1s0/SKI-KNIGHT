@@ -21,6 +21,12 @@ func _ready() -> void:
 	_mass("LateralMoraine",BENCH,48)
 	_mass("CorePocket",CORE,24)
 	_mass("FallenSerac",SERAC,15)
+	# Match all three hanging faces to the traversable snow underneath.
+	# Keep the wind shaft and the channel at the broken ice step open.
+	const Span := preload("res://scripts/systems/TrailUnderpass.gd")
+	Span.span(self,Span.PRISM,PackedVector2Array(RIDGE_W),PackedVector2Array(BENCH),-7)
+	Span.span(self,Span.ICE,PackedVector2Array(RIDGE_M),PackedVector2Array(VALLEY),-7)
+	Span.span(self,Span.PRISM,PackedVector2Array(RIDGE_E),PackedVector2Array(VALLEY),-7,true)
 	var west := _door("WestSnowDoor",Vector2(3510,710),false)
 	var east := _door("PassSnowDoor",Vector2(8140,653),true)
 	west.other = east
@@ -110,6 +116,9 @@ func append_rooms(map: Node, rooms: Array[Dictionary]) -> void:
 	var balloon := "cirque_balloon"
 	var approach := "cirque_ascent"
 	var pass_id := "cirque_pass"
+	# A jumper touching the cliff from below is still on the saddle.
+	var lip: Vector2 = RIDGE_E[-1]
+	var valley_exit := Vector2(lip.x, _height(VALLEY, lip.x))
 	var specs := [
 		[mouth,"东冰斗口","两扇门上刻着同一只风向标","沿谷底入山，或从西端跳上侧碛",Rect2(3400,-180,1480,1340),[
 			map.make_room_exit("mouth_workshop",Vector2(3400,710),"left","first_lock_antechamber","main"),map.make_room_exit("mouth_bench",Vector2(3710,638),"up",bench,"branch"),
@@ -132,13 +141,13 @@ func append_rooms(map: Node, rooms: Array[Dictionary]) -> void:
 		[chimney,"鸣风井","白练悬在谷底之上","从井底起跳搭风上脊；贴雪走可直接通过",Rect2(6080,-180,850,1340),[
 			map.make_room_exit("chimney_camp",Vector2(6080,916),"left",shelter,"main"),map.make_room_exit("chimney_balloon",Vector2(6440,376),"up",balloon,"branch"),
 			map.make_room_exit("chimney_crest",Vector2(6365,375),"up",crest,"branch"),map.make_room_exit("chimney_ascent",Vector2(6930,959),"right",approach,"main")]],
-		[balloon,"探空台","系在崖边的赭红色气球","沿东坡滑回山口，或搭探空气球越过谷肩",Rect2(6440,-180,1340,740),[
+		[balloon,"探空台","系在崖边的赭红色气球","沿东坡滑回山口，或搭探空气球越过谷肩",Rect2(6440,-180,lip.x-6440,740),[
 			map.make_room_exit("balloon_crest",Vector2(6440,372),"left",crest,"main"),map.make_room_exit("balloon_chimney",Vector2(6510,381),"down",chimney,"branch"),
-			map.make_room_exit("balloon_flight",Vector2(7020,370),"up","cirque_cloud","branch","","cirque_burner_lit"),map.make_room_exit("balloon_ascent",Vector2(7770,542),"down",approach,"main")]],
-		[approach,"冰斗东坡","外坡尽头的风蚀岩肩","从气球崖下方爬出冰斗",Rect2(6930,-180,870,1340),[
-			map.make_room_exit("ascent_chimney",Vector2(6930,959),"left",chimney,"main"),map.make_room_exit("ascent_pass",Vector2(7800,695),"right",pass_id,"main")]],
-		[pass_id,"东风鞍口","风廊石门与高地界碑","从内侧解闩可直返工坊；第一锁解除后方可过境",Rect2(7800,-180,900,1340),[
-			map.make_room_exit("pass_ascent",Vector2(7800,695),"left",approach,"main"),map.make_room_exit("pass_mouth",Vector2(8140,653),"left",mouth,"shortcut","",RETURN_FLAG),
+			map.make_room_exit("balloon_flight",Vector2(7020,370),"up","cirque_cloud","branch","","cirque_burner_lit"),map.make_room_exit("balloon_pass",lip,"right",pass_id,"main")]],
+		[approach,"冰斗东坡","外坡尽头的风蚀岩肩","从气球崖下方爬出冰斗",Rect2(6930,560,lip.x-6930,600),[
+			map.make_room_exit("ascent_chimney",Vector2(6930,959),"left",chimney,"main"),map.make_room_exit("ascent_pass",valley_exit,"right",pass_id,"main")]],
+		[pass_id,"东风鞍口","风廊石门与高地界碑","从内侧解闩可直返工坊；第一锁解除后方可过境",Rect2(lip.x,-180,8700-lip.x,1340),[
+			map.make_room_exit("pass_ridge",lip,"up",balloon,"branch"),map.make_room_exit("pass_ascent",valley_exit,"left",approach,"main"),map.make_room_exit("pass_mouth",Vector2(8140,653),"left",mouth,"shortcut","",RETURN_FLAG),
 			map.make_room_exit("pass_highland",Vector2(8480,650),"right","blizzard_highlands","portal","","boss1_defeated")]]]
 	var cloud := Rect2(9530,-1320,1910,1180)
 	rooms.append({"id":"cirque_cloud","name":"云上测风所","landmark":"半埋的风塔","challenge":"循红旗返回吊篮",

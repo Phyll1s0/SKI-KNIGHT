@@ -39,11 +39,15 @@ func _key(key: Key, down: bool) -> void:
 
 func _run() -> void:
 	if not await _start_journey(): return
+	_expect(GameManager.current_room_id == "intro_cabin", "the hut is its own location")
 	if not await _cross_pass("TestMap"): return
 	if not await _approach_glacier(): return
 	if not await _court(3315, "star_vault", "IceLynxBoss", "boss1_defeated", 540, 400): return
 
 	if not await _cross_pass("BlizzardHighlands"): return
+	var glacier := "res://scenes/maps/GlacierMaze.tscn"
+	_expect(GameManager.is_room_discovered(glacier,"cirque_pass") and not GameManager.is_room_discovered(glacier,"cirque_ascent"),
+		"the high ridge reaches the saddle without charting the lower approach")
 	await _rest(300)
 	await _cross_highlands()
 	await _rest(3000)
@@ -279,10 +283,13 @@ func _descend() -> void:
 	if not get_tree().current_scene.get_node("HUD/VictoryOverlay").visible:
 		_fail("the unbroken descent must end at the victory screen")
 		return
+	_expect(rider.position.x < 7810.0 and is_zero_approx(rider.velocity.x), "the rider brakes before the village wall even with the direction held")
 	_expect(GameManager.has_story_flag("summit_high_snow_line_complete") == pad,
 		"only crossing both ridges awards the high line")
 	await _tap(KEY_ENTER)
 	if not await _arrive("EndingVillage"): return
+	_expect(GameManager.current_room_scene == rider.get_parent().scene_file_path and GameManager.current_room_id == "ending_village",
+		"the village never inherits a summit room")
 	await _frames(112)
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
 	for flag in ["descent_homecoming_complete", "ending_village_intro_seen"]:
@@ -291,7 +298,42 @@ func _descend() -> void:
 	for trail in ["TestMap", "GlacierMaze"]:
 		var across: float = _crossings.get(trail, 0.0)
 		_expect(across > 0.0 and across < 0.78, trail + " shows the next slope before the boundary: " + str(across))
+	if StoryLogManager.is_read("under_lake_signal"):
+		await _ring_home_bell()
 	_expect(not GameManager.developer_mode_enabled and not get_tree().paused, "normal play resumes")
 	for fault in failures: push_error(fault)
 	if failures.is_empty(): print("HOMECOMING_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _ring_home_bell() -> void:
+	var village := rider.get_parent()
+	await _stop_at(824)
+	_hold([KEY_D,KEY_SPACE])
+	await _frames(27)
+	await _stop_at(905)
+	_hold([KEY_A,KEY_SPACE])
+	await _frames(27)
+	await _stop_at(622)
+	_expect(rider.is_on_floor() and rider.position.y < 510, "climb the balcony without entering a menu")
+	var ledger = village.get_node("ReplyLedger")
+	_expect(ledger.is_unread(), "no letter is added by the village intro")
+	await _tap(KEY_F)
+	_expect(not ledger.is_unread() and get_tree().paused, "read the reply before sounding the bell")
+	await _tap(KEY_F)
+	_hold([KEY_A,KEY_J])
+	await _frames(3)
+	_hold([KEY_S])
+	await _frames(9)
+	_expect(absf(village.get_node("AnswerBell").swing) > 0.1, "the village bell moves on contact")
+	await _frames(63)
+	_expect(village._lamps[2].modulate.r > 1.0 and village._lamps[3].modulate.r == 1.0, "first reply from the wind pass")
+	await _frames(33)
+	_expect(village._lamps[2].modulate.r == 1.0 and village._lamps[3].modulate.r > 1.0, "second reply from the mine")
+	await _frames(45)
+	_hold([])
+	var saved = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
+	_expect(saved.story_flags.get("home_bell_answered", false) and saved.respawn_scene.ends_with("EndingVillage.tscn"),
+		"the completed signal is saved without moving the homecoming checkpoint")
+	_expect(ledger.note_text.contains("两盏灯"), "the letter reflects the reply")
+	_expect(StoryLogManager.get_entry(ledger.entry_id).get("body", "").contains("两盏灯"),
+		"the previously read letter also updates in the journal")

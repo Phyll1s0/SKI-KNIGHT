@@ -33,6 +33,18 @@ func _run() -> void:
 	await _ski(p,8480)
 	_expect(absf(p.position.x-8480)<25 and p.position.y>595 and GameManager.player_hp==hp,"ordinary skiing crosses the entire basin without jumping or taking damage: "+str(p.position))
 	_expect(get_tree().current_scene==map and not map.get_node("PortalToBlizzard")._is_unlocked(),"eastern boundary cannot advance the chapter before the boss")
+	_expect(GameManager.is_room_discovered(SCENE.resource_path,"cirque_ascent") and not GameManager.is_room_discovered(SCENE.resource_path,"cirque_balloon"),
+		"following the lower stream charts the ascent but not the balloon cliff")
+	await _ski(p,7915)
+	await _hop_toward("move_left", 72)
+	await _frames(14)
+	_expect(p.position.y > 620 and not GameManager.is_room_discovered(SCENE.resource_path,"cirque_balloon"),
+		"a short jump against the ice wall never charts the spur: " + str(p.position))
+	await _ski(p,7865)
+	await _hop_toward("move_left", 70)
+	await _ski(p,7540)
+	_expect(p.position.y < 520 and GameManager.current_room_id=="cirque_balloon",
+		"the saddle reconnects to the spur with one full jump: " + str(p.position))
 	await _ski(p,8140)
 	_press_interact()
 	await _frames(5)
@@ -68,8 +80,11 @@ func _run() -> void:
 	_press_interact()
 	await _frames(10)
 	_expect(GameManager.has_story_flag("cirque_burner_lit") and not p.aboard_balloon,"first light the wick without leaving")
+	var chalk: Dictionary = GameManager.charted_tracks[SCENE.resource_path]["cirque_balloon"].duplicate()
 	_press_interact()
 	await _frames(125)
+	_expect(GameManager.charted_tracks[SCENE.resource_path]["cirque_balloon"] == chalk,
+		"flight is not inked as a rideable trail from the launch station")
 	_expect(p.aboard_balloon and p.position.y<400 and p.position.x>7230,"the basket carries its passenger above the ridge")
 	await _frames(365)
 	_expect(not p.aboard_balloon and p.is_on_floor() and balloon.dock==1 and not GameManager.has_story_flag("boss1_defeated"),"cloud station does not bypass the guardian")

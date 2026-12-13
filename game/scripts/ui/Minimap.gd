@@ -154,6 +154,8 @@ func _point_visible(point: Dictionary) -> bool:
 	return true
 
 func _survey_position(at: Vector2) -> void:
+	# A flight keeps the departure room active, but is not a skiable traverse.
+	if is_instance_valid(_player) and _player.aboard_balloon: return
 	if _departure == Vector2.INF: _departure = at
 	# Ignore the short vertical fall while a new game settles onto snow.
 	if _last_ink == Vector2.INF and not GameManager.charted_tracks.has(_scene_path) and absf(at.x-_departure.x)<60:
@@ -176,7 +178,7 @@ func _process(delta: float) -> void:
 		return
 	if not is_instance_valid(_map):
 		return
-	if is_instance_valid(_player):
+	if is_instance_valid(_player) and not _player.aboard_balloon:
 		_record_track(_player.global_position)
 	_marker_refresh += delta
 	if _marker_refresh >= 1.0:

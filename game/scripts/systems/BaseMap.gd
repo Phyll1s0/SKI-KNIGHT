@@ -169,6 +169,7 @@ func setup_map_rooms(definitions: Array[Dictionary], root_name: String = "MapRoo
 		room.challenge_name = String(definition.get("challenge", ""))
 		room.challenge_flag = String(definition.get("challenge_flag", ""))
 		room.room_rect = definition["rect"]
+		room.outline = definition.get("outline", PackedVector2Array())
 		room.camera_rect = definition["camera"]
 		room.show_title_on_discovery = bool(definition.get("show_title", true))
 		var room_exits: Array[Dictionary] = []
