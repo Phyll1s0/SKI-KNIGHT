@@ -138,6 +138,7 @@ func _start_fresh() -> void:
 	GameManager.respawn_position       = Vector2.ZERO
 	GameManager.respawn_scene          = ""
 	GameManager.story_flags.clear()
+	GameManager.set_story_flag(preload("res://scripts/patrol/PatrolLinks.gd").FRESH)
 	GameManager.clear_room_progress()
 	EquipmentManager.equipment_level[EquipmentManager.Slot.HELMET]    = 0
 	EquipmentManager.equipment_level[EquipmentManager.Slot.GOGGLES]   = 0

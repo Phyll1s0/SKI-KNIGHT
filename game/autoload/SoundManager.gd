@@ -230,6 +230,8 @@ const DUELS := {
 	"crown_sanctum":{"cue":"King","flag":"final_boss_defeated","actor":^"SnowKingBoss"},
 }
 const NEIGHBOURS := {"IntroCabin":"TestMap","EndingVillage":"MainMenu","Victory":"MainMenu",
+	"ForestPost":"TestMap","RimeWorks":"GlacierMaze","WindAbbey":"BlizzardHighlands",
+	"ChimeFault":"IceCave","MoonTraverse":"SnowyPeak",
 	"NewGameIntro":"MainMenu","PackTraverse":"TestMap","NorthTraverse":"BlizzardHighlands"}
 const TRAIL_SCORES := ["TestMap","GlacierMaze","BlizzardHighlands","IceCave","SnowyPeak"]
 const ENTRY_OPEN_AIR := ["training_yard","training_ridge","mountain_pass","cedar_valley","bell_hill",

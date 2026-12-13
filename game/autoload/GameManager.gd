@@ -48,6 +48,8 @@ const CHART_CELL := Vector2(96,72)
 const AREA_NAMES := {
 	"IntroCabin":"山脚小屋", "TestMap":"雪山入口", "GlacierMaze":"冰川迷宫",
 	"BlizzardHighlands":"暴风雪高地", "IceCave":"地下冰窟", "SnowyPeak":"雪山顶峰",
+	"ForestPost":"雪松邮路", "RimeWorks":"冰川引水", "WindAbbey":"风轮修院",
+	"ChimeFault":"井下钟班", "MoonTraverse":"弦月台",
 	"PackTraverse":"横山驮道", "NorthTraverse":"北壁冰脊", "EndingVillage":"山脚村庄",
 }
 var charted_tracks: Dictionary = {}

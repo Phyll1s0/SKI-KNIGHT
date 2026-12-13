@@ -1,0 +1,16 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/patrol/RidgeCircuit.gd" id="route"]
+[ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="player"]
+[ext_resource type="PackedScene" path="res://scenes/ui/HUD.tscn" id="hud"]
+[ext_resource type="Script" path="res://scripts/systems/SpawnPoint.gd" id="spawn"]
+[ext_resource type="Script" path="res://scripts/patrol/AbbeyBook.gd" id="book"]
+[node name="WindAbbey" type="Node2D"]
+script=ExtResource("route")
+area_title="风轮修院"
+itinerary=ExtResource("book")
+[node name="DefaultSpawn" type="Marker2D" parent="."]
+script=ExtResource("spawn")
+position=Vector2(428,890)
+[node name="Player" parent="." instance=ExtResource("player")]
+position=Vector2(428,890)
+[node name="HUD" parent="." instance=ExtResource("hud")]

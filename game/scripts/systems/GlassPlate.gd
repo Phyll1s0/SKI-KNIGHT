@@ -13,7 +13,8 @@ const VIEWS := {
 	"plate_post": "postal_sunrise",
 	"plate_forge": "hollow_belfry",
 	"furnace": "blue_bell_foundry",
-	"plate_lune": "moon_parallax",
+	"plate_lune": "lunar_observatory",
+	"home_negatives": "foothill_reunion",
 }
 
 var rider: CharacterBody2D
@@ -23,6 +24,12 @@ var caption: String
 var place: String
 var camera: Sprite2D
 var slide: Sprite2D
+
+static func can_develop() -> bool:
+	for plate in ["plate_post", "plate_ice", "plate_wind", "plate_forge", "plate_lune"]:
+		if not StoryLogManager.is_read(plate):
+			return false
+	return true
 
 static func view_for(id: String) -> Texture2D:
 	if not VIEWS.has(id): return null

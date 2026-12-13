@@ -64,6 +64,8 @@ func use_focused() -> void:
 	if locked():
 		GameManager.set_story_flag(unlock_flag,true)
 		SaveSystem.save()
+	if preload("res://scripts/patrol/PatrolLinks.gd").enter(self):
+		return
 	if into_wall:
 		rider.enter_depth_passage(global_position, other.global_position + Vector2.UP*24.5)
 		return

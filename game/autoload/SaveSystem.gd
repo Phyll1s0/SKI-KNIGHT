@@ -269,13 +269,13 @@ func load_save(show_chapter := false) -> bool:
 	return true
 
 func _is_illegal_blizzard_scene(scene_path: String) -> bool:
-	return scene_path == BLIZZARD_HIGHLANDS_SCENE and not GameManager.has_story_flag(BOSS1_DEFEATED_FLAG)
+	return scene_path in [BLIZZARD_HIGHLANDS_SCENE, "res://scenes/maps/WindAbbey.tscn"] and not GameManager.has_story_flag(BOSS1_DEFEATED_FLAG)
 
 func _is_illegal_ice_cave_scene(scene_path: String) -> bool:
-	return scene_path == ICE_CAVE_SCENE and not GameManager.has_story_flag(BOSS2_DEFEATED_FLAG)
+	return scene_path in [ICE_CAVE_SCENE, "res://scenes/maps/ChimeFault.tscn"] and not GameManager.has_story_flag(BOSS2_DEFEATED_FLAG)
 
 func _is_illegal_peak_scene(scene_path: String) -> bool:
-	return scene_path == SNOWY_PEAK_SCENE and not GameManager.has_story_flag(BOSS3_DEFEATED_FLAG)
+	return scene_path in [SNOWY_PEAK_SCENE, "res://scenes/maps/MoonTraverse.tscn"] and not GameManager.has_story_flag(BOSS3_DEFEATED_FLAG)
 
 func _is_illegal_peak_post_boss_spawn(scene_path: String, spawn_position: Vector2) -> bool:
 	return scene_path == SNOWY_PEAK_SCENE \

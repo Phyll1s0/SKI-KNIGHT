@@ -180,7 +180,15 @@ func _ride_bypass() -> void:
 func _run_to_keeper() -> bool:
 	return await _flag_course()
 
+func _reach_course() -> bool:
+	var late := rider.get_parent().name == &"SnowyPeak"
+	var detour := "MoonTraverse" if late else "WindAbbey"
+	if not GameManager.has_story_flag(detour.to_snake_case()+"_passed"):
+		return await _ride_patrol(detour,3070 if late else 9484)
+	return true
+
 func _flag_course(collect := false, miss := false) -> bool:
+	if not await _reach_course(): return false
 	var map := rider.get_parent()
 	var run = map.get_node("FlagRun")
 	var door = map.get_node("RunMouth")
@@ -296,6 +304,8 @@ func _bait_wing() -> void:
 		and GameManager.player_hp == before_cut, "braking after the fold avoids the cut")
 
 func _court(x: int, room: String, actor: String, flag: String) -> bool:
+	if room == "chain_crucible" and not GameManager.has_story_flag("chime_fault_passed"):
+		if not await _ride_patrol("ChimeFault",x): return false
 	await _stop_at(x)
 	await _tap(KEY_F)
 	if room == "star_vault":

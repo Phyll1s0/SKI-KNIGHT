@@ -61,7 +61,7 @@ func _rail(id: String, points: Array, tile: int, split := 750.0) -> PackedVector
 			if p.x > left and p.x < right: roof.append(p)
 		roof.append(_foot(edge,right))
 		var landing := PackedVector2Array([_strut(roof[0]),_strut(roof[-1])])
-		Span.span(self,tile,roof,landing,-5,bay%2==1)
+		Span.span(self,tile,roof,landing,-5,bay%2==1,bay>0,bay+1<bays)
 	_lowlands.append(edge)
 	return edge
 

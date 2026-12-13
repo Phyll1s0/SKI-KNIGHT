@@ -85,7 +85,8 @@ func _process(_dt: float) -> void:
 func _enter_pass() -> void:
 	_returning = null
 	set_process(false)
-	SceneManager.go_to(target_scene, spawn_point_name, chapter_entry)
+	if not preload("res://scripts/patrol/PatrolLinks.gd").enter(self):
+		SceneManager.go_to(target_scene, spawn_point_name, chapter_entry)
 
 func _is_unlocked() -> bool:
 	return _is_story_unlocked() and _missing_equipment_labels().is_empty()

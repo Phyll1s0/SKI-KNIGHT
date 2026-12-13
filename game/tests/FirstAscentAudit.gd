@@ -21,7 +21,41 @@ func _start_journey() -> bool:
 	await _tap(KEY_ENTER)
 	return await _arrive("IntroCabin")
 
+func _collect_patrol() -> bool:
+	return false
+
+func _ride_patrol(scene: String, entry_x := 0) -> bool:
+	var destination := "GlacierMaze"
+	if entry_x > 0:
+		destination = str(rider.get_parent().name)
+		await _stop_at(entry_x)
+		await _tap(KEY_F)
+	if not await _arrive(scene): return false
+	var travel := preload("res://tests/PatrolRider.gd").new()
+	travel.attach(self, _collect_patrol())
+	match scene:
+		"ForestPost": await travel.pine()
+		"RimeWorks": await travel.rime()
+		"WindAbbey": await travel.abbey()
+		"ChimeFault": await travel.fault()
+		"MoonTraverse": await travel.lune()
+		_:
+			_fail("missing route "+scene)
+			return false
+	if travel.failed:
+		_fail("blocked in "+scene)
+		return false
+	var hill := rider.get_parent()
+	for record in hill.book.routes.values():
+		if _collect_patrol() or record.category == hill.book.MAIN:
+			_expect(GameManager.is_room_discovered(hill.scene_file_path,record.id),"survey "+record.id)
+	await travel.door("east")
+	if not await _arrive(destination): return false
+	_expect(GameManager.has_story_flag(scene.to_snake_case()+"_passed"),"passed "+scene)
+	return true
+
 func _cross_pass(destination: String, jumps: Array = []) -> bool:
+	var forest := destination == "GlacierMaze" and rider.get_parent().name == &"TestMap" and not GameManager.has_story_flag("forest_post_passed")
 	_hold([KEY_D])
 	var release := -1
 	for frame in 4500:
@@ -38,6 +72,7 @@ func _cross_pass(destination: String, jumps: Array = []) -> bool:
 		elif frame == release:
 			_hold([KEY_D])
 	_hold([])
+	if forest: return await _ride_patrol("ForestPost")
 	return await _arrive(destination)
 
 func _run() -> void:
@@ -202,7 +237,10 @@ func _skirmish(actor: String) -> bool:
 	var first_hp := GameManager.player_hp
 	var low := first_hp
 	var evaded := false
-	for i in 950:
+	var charging: bool = enemy.scene_file_path.ends_with("/RedSailCaptain.tscn")
+	var lunar: bool = enemy.scene_file_path.ends_with("/AstralPriestess.tscn")
+	var clearing_charge := false
+	for i in (3200 if lunar else 950):
 		low = mini(low, GameManager.player_hp)
 		if not is_instance_valid(rider) or rider._is_dead:
 			_fail("lost to " + actor)
@@ -222,11 +260,27 @@ func _skirmish(actor: String) -> bool:
 			keys = [toward]
 		# At one blade's reach the second bell comes back late. Let it leave before jumping.
 		var echo: bool = enemy.scene_file_path.ends_with("/BellCourier.tscn") and enemy.enraged
-		if (enemy.state == enemy.Beat.TELL and not echo and enemy.warning - enemy.age < 0.17
+		if charging and enemy.state==enemy.Beat.TELL and enemy.warning-enemy.age<0.24:
+			clearing_charge = true
+		# Three columns 124 apart. Slide into the interval, not up into the second fall.
+		if lunar:
+			if enemy.state==enemy.Beat.TELL or enemy.state==enemy.Beat.COMMIT and enemy.age<0.58:
+				var lane: float = enemy.aim.x - signf(gap)*62 - rider.position.x
+				var v := rider.velocity.x
+				if (absf(lane)<4 and absf(v)<36) or (lane*v>0 and v*v/1750>absf(lane)-3):
+					keys = [KEY_S]
+				else:
+					keys = [KEY_D if lane>0 else KEY_A]
+				evaded = true
+		elif charging and clearing_charge and enemy.state in [enemy.Beat.TELL,enemy.Beat.COMMIT]:
+			keys = [KEY_SPACE] if enemy.state==enemy.Beat.TELL or enemy.age<0.31 else [KEY_S]
+			evaded = true
+		elif (enemy.state == enemy.Beat.TELL and not echo and not charging and enemy.warning - enemy.age < 0.17
 				or enemy.state == enemy.Beat.COMMIT and enemy.age < 0.33):
 			keys = [KEY_S]
 			keys.append(KEY_SPACE)
 			evaded = true
+		if charging and enemy.state == enemy.Beat.RECOVER: clearing_charge = false
 		if absf(gap) < 118 and i - last_hit >= 20:
 			last_hit = i
 			keys.append(KEY_J)
@@ -291,6 +345,8 @@ func _carry(direction: Key, until: int, steps := 400) -> void:
 	_fail("missed takeoff at %d: %s" % [until,rider.position])
 
 func _take_hatch() -> bool:
+	if not GameManager.has_story_flag("rime_works_passed"):
+		if not await _ride_patrol("RimeWorks",7908): return false
 	await _stop_at(7908)
 	if InteractionFocus.focused != rider.get_parent().get_node("SledHatch"):
 		_fail("no sled hatch at eastern pass: "+str(rider.position))

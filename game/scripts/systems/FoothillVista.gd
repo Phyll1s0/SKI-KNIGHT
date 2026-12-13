@@ -1,13 +1,16 @@
 extends Node2D
 
 const HOMES := preload("res://assets/generated/backgrounds/foothill_homes.webp")
+const NIGHT := preload("res://assets/generated/backgrounds/foothill_reunion.webp")
 const FIRN := preload("res://scripts/systems/Firn.gd")
 const ART := preload("res://scripts/systems/AlpineStructures.gd")
 var village := false
+var reunion := false
 
 func _draw() -> void:
 	if village:
-		draw_texture_rect(HOMES,Rect2(-270,97,1900,725),false)
+		var home := NIGHT if reunion else HOMES
+		draw_texture_rect(home,Rect2(-270,-22,1900,828),false)
 		var top := PackedVector2Array([Vector2(-60,676),Vector2(1340,676)])
 		var rock := PackedVector2Array([top[0],top[1],Vector2(1340,928),Vector2(-60,928)])
 		draw_colored_polygon(rock,Color("#aebdce"),PackedVector2Array([Vector2(0,0.18),Vector2(1,0.18),Vector2(1,1),Vector2(0,1)]),FIRN.SECTION)

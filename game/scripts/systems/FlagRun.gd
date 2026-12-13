@@ -251,6 +251,14 @@ func _physics_process(_delta: float) -> void:
 			rider.platform_on_leave = CharacterBody2D.PLATFORM_ON_LEAVE_DO_NOTHING
 		else:
 			rider.platform_on_leave = _leave_mode
+			# The high trailhead may be several rooms behind us. Only the
+			# actual return to the surface moves camp, never a jump or prize.
+			if _home_door.visible and _home_door.global_position.distance_to(rider.global_position) < 90.0:
+				var shore := _home_door.global_position + Vector2.UP*24.5
+				if not GameManager.respawn_position.is_equal_approx(shore) or GameManager.respawn_scene != get_parent().scene_file_path:
+					GameManager.respawn_position = shore
+					GameManager.respawn_scene = get_parent().scene_file_path
+					SaveSystem.save()
 		for lift in _lifts: lift.set_physics_process(inside)
 		_started = false
 		_mark(-1)

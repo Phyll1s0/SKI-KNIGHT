@@ -14,12 +14,28 @@ var _targets := {}
 var _reading := {}
 
 
+func _collect_patrol() -> bool:
+	return true
+
 func _arrive(id: String) -> bool:
 	if not await super._arrive(id):
 		return false
 	if _seen.has(id):
 		return true
 	_seen[id] = true
+	var world := rider.get_parent()
+	if world.has_method("survey_routes"):
+		# Distant ravines aren't all loaded at the same time. Check the
+		# catalogue, not only the objects beneath the entry camera.
+		for course in world.book.routes.values():
+			for item in course.stops:
+				if world.book.collectables.has(item.flag):
+					if item.kind in ["plate","record"] or item.has("story"):
+						_reading[item.flag] = course.id
+					if item.kind != "plate":
+						_targets[item.flag] = course.id
+	if id == "EndingVillage":
+		_reading["home_negatives"] = id
 	for object in rider.get_parent().find_children("*", "Node2D", true, false):
 		if object is CACHE:
 			_targets[object._resolved_cache_id] = id
@@ -37,7 +53,7 @@ func _arrive(id: String) -> bool:
 func _check_collection() -> void:
 	_expect(arrival_ticks.size() == 3, "return to the village after the summit")
 	_expect(
-		_seen.size() >= 9 and _targets.size() >= 43 and _reading.size() >= 32,
+		_seen.size() >= 14 and _targets.size() >= 54 and _reading.size() >= 40,
 		"survey every chapter, both saddles and the village"
 	)
 	var data = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))

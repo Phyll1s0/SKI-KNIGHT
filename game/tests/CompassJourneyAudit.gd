@@ -36,16 +36,21 @@ func _moon_path() -> void:
 	_expect(GameManager.current_room_id == "crown_steps" and rider.position.y < 390, "exit on the high ridge before the king")
 
 func _run_to_keeper() -> bool:
-	var camp := GameManager.respawn_position
+	if not await _reach_course(): return false
+	var previous := GameManager.respawn_position
 	var original_mode := rider.platform_on_leave
 	var advanced: bool = rider.get_parent().get_node("FlagRun").advanced
 	if not await _flag_course(true, true): return false
 	var gold := GameManager.gold
 	await _ride_bypass()
+	var camp := GameManager.respawn_position
+	_expect(not previous.is_equal_approx(camp) and rider.global_position.distance_to(camp)<64 and rider.is_on_floor(), "camp moves only after leaving the course at its far end")
 	_expect(rider.platform_on_leave == original_mode, "restore ordinary cable momentum")
 	if not advanced:
 		await _resume_trial(camp, 3280, gold)
-	if not failures.is_empty(): return false
+	if not failures.is_empty():
+		_fail("; ".join(failures))
+		return false
 	await _tap(KEY_F)
 	await _frames(72)
 	_expect(InteractionFocus.focused == rider.get_parent().get_node("RunFinish"),
@@ -78,6 +83,5 @@ func _resume_trial(checkpoint: Vector2, entrance: int, gold: int) -> void:
 	var flag = map.get_node("RunMouth/TrialPennant")
 	var prize = map.get_node("FlagRun/Prize")
 	_expect(flag.trim==flag.Trim.TAKEN and prize._opened and not prize.can_focus(),"both ends of the trial remember collection")
-	await _stop_at(3038)
 	await _stop_at(entrance)
 	_expect(InteractionFocus.focused==map.get_node("RunBypass"),"the completed course is still accessible")

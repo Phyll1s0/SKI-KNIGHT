@@ -58,6 +58,7 @@ var _respawn_queue: Array = []   # [{record, timer}]
 
 func _ready() -> void:
 	preload("res://scripts/systems/TraverseLinks.gd").install(self)
+	preload("res://scripts/patrol/PatrolLinks.gd").install(self)
 	_register_enemies()
 	SaveSystem.load_equipment_drops_only()  # 从存档加载装备掉落（死亡复活时需要）
 	_spawn_pending_equipment_drops()         # 先生成装备掉落
@@ -170,6 +171,7 @@ func setup_map_rooms(definitions: Array[Dictionary], root_name: String = "MapRoo
 			well.build(self,definitions,wells.ROUTES[chapter])
 			preload("res://scripts/systems/SummitWorkshop.gd").install(self,definitions,well)
 		preload("res://scripts/systems/TraverseLinks.gd").append_exits(self,definitions)
+		preload("res://scripts/patrol/PatrolLinks.gd").append_exits(self,definitions)
 	var unmarked := {}
 	for definition in definitions:
 		if definition.get("hidden", false):

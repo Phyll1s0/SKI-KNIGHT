@@ -1,0 +1,279 @@
+extends RefCounted
+
+const Land := preload("res://scripts/patrol/Relief.gd")
+const Spans := preload("res://scripts/systems/TrailUnderpass.gd")
+const Parts := preload("res://scripts/systems/TrailRelics.gd")
+
+# A bend is a combination of topography and an activity, not a tile.
+enum {
+	CARVE,
+	FLOAT,
+	SPUR,
+	POSTS,
+	SWITCHBACK,
+	FIR,
+	OVERLOOK,
+	BRIDGE,
+	RUSH,
+	SHEPHERD,
+	DIVE,
+	GUST,
+	STAMP,
+	DRUM,
+	TRAVERSE,
+	FLUE,
+	TRESTLE,
+	TORCH,
+	HEADWIND,
+	WINCH,
+	GLIDE,
+	HANDOFF,
+	CREST,
+	COVE,
+	FORK,
+	DROP,
+	TUNING
+}
+
+const LEFT := -1
+const RIGHT := -2
+const MAIN := 0
+const SIDE := 1
+const HIDDEN := 2
+
+var routes := {}
+var chapter: int
+var parent_map: String
+var first: String
+var last: String
+var title: String
+var summit_flag: String
+var home_link: String
+var completed: String
+var artwork: Array[String] = []
+var tile := 0
+var collectables := {}
+var crossings: Array[Dictionary] = []
+
+
+func bend(shape: int, act: int, west := false) -> Vector3i:
+	return Vector3i(shape, act, int(west))
+
+
+func trail(id: String, label: String, station: Vector2, paint: int, bends: Array, category := MAIN) -> Dictionary:
+	assert(not routes.has(id) and not bends.is_empty())
+	var path := PackedVector2Array([Vector2(0, Land.LINE), Vector2(Land.PAD, Land.LINE)])
+	var sections: Array[Dictionary] = []
+	for mark: Vector3i in bends:
+		var start := path[-1].x
+		var length := Land.grade(path, mark.x, mark.z != 0)
+		sections.append(
+			{
+				"shape": mark.x,
+				"act": mark.y,
+				"west": mark.z != 0,
+				"start": start,
+				"length": length,
+				"mid": start + length * 0.5
+			}
+		)
+	path.append(path[-1] + Vector2.RIGHT * Land.PAD)
+	var origin := Vector2(0, -routes.size() * Land.STRATA)
+	var rect := Rect2(origin, Vector2(path[-1].x, Land.HEIGHT))
+	var route := {
+		"id": id,
+		"name": label,
+		"station": station * Vector2(178, 117),
+		"rect": rect,
+		"camera": rect,
+		"hidden": category == HIDDEN,
+		"category": category,
+		"show_title": true,
+		"origin": origin,
+		"ground": path,
+		"width": path[-1].x,
+		"sky": artwork[paint],
+		"sections": sections,
+		"ports": [],
+		"exits": [],
+		"stops": [],
+		"decks": [],
+		"drafts": [],
+		"lifts": []
+	}
+	routes[id] = route
+	for i in sections.size():
+		_shape(route, i)
+	return route
+
+
+func right(edge: Dictionary) -> float:
+	return edge.width - 265.0
+
+
+func base(edge: Dictionary, i: int, along := 0.5) -> Vector2:
+	if i == LEFT:
+		return Vector2(265, Land.LINE)
+	if i == RIGHT:
+		return Vector2(right(edge), Land.LINE)
+	var section: Dictionary = edge.sections[i]
+	return Land.foot(edge.ground, section.start + section.length * along)
+
+
+func position(edge: Dictionary, i: int, along := 0.5) -> Vector2:
+	if i < 0 or not is_equal_approx(along, 0.5):
+		return base(edge, i, along)
+	return edge.sections[i].get("landing", base(edge, i))
+
+
+func stop(edge: Dictionary, i: int, kind: String, flag: String, label := "", options := {}) -> Dictionary:
+	var at := position(edge, i, options.get("at", 0.5))
+	var item := {"place": at, "kind": kind, "flag": flag, "label": label, "section": i}
+	item.merge(options, true)
+	edge.stops.append(item)
+	if kind in ["relic", "record", "portrait", "plate", "cache"]:
+		assert(not collectables.has(flag))
+		collectables[flag] = edge.id
+	return item
+
+
+func connect_route(
+	a: Dictionary, pa: int, b: Dictionary, pb: int, lock := "", back_lock := "", opts := {}
+) -> void:
+	var from := position(a, pa)
+	var to := position(b, pb)
+	var a_side := _connection(a, from, b, to, lock)
+	var b_side := _connection(b, to, a, from, back_lock)
+	a_side.merge(opts, true)
+	if not back_lock.is_empty() and not a_side.has("unlatch"):
+		a_side.unlatch = back_lock
+	crossings.append({"a": a.id, "b": b.id, "source": from, "target": to})
+
+
+func _connection(a: Dictionary, here: Vector2, b: Dictionary, there: Vector2, flag: String) -> Dictionary:
+	var direction: Vector2 = b.station - a.station
+	var heading := (
+		("up" if direction.y < 0 else "down")
+		if absf(direction.y) > absf(direction.x) * 0.55
+		else ("left" if direction.x < 0 else "right")
+	)
+	var link := {
+		"id": a.id + "_to_" + b.id,
+		"target_room": b.id,
+		"position": a.origin + here,
+		"passage_peer": b.origin + there,
+		"direction": heading,
+		"kind": "branch" if b.category != MAIN else "main",
+		"requirement": "",
+		"unlock_flag": flag,
+		"hidden": b.hidden
+	}
+	a.exits.append(link)
+	var gate := {
+		"target": b.id,
+		"place": here,
+		"peer": b.origin + there,
+		"lock": flag,
+		"name": b.name,
+		"deep": b.hidden,
+		"returning": routes.keys().find(a.id) > routes.keys().find(b.id)
+	}
+	a.ports.append(gate)
+	return gate
+
+
+func channel(edge: Dictionary, i: int, flag: String) -> void:
+	var inlet: Vector2 = edge.sections[i].lower
+	for draft in edge.drafts:
+		if draft[0].is_equal_approx(inlet):
+			draft.append(flag)
+			return
+	assert(false, "fan has no airshaft")
+
+
+func power(edge: Dictionary, i: int, flag: String) -> void:
+	var rest: Vector2 = edge.sections[i].lower
+	for travel in edge.lifts:
+		if travel[0].is_equal_approx(rest):
+			travel.append(flag)
+			return
+	assert(false, "winch has no carriage")
+
+
+func _deck(edge: Dictionary, shelf: PackedVector2Array, support := -1) -> void:
+	edge.decks.append({"surface": shelf, "tile": tile if support < 0 else support})
+
+
+func _shape(edge: Dictionary, i: int) -> void:
+	var sec: Dictionary = edge.sections[i]
+	var bed: PackedVector2Array = edge.ground
+	var mid := base(edge, i)
+	var dir := -1 if sec.west else 1
+	var width: float = sec.length
+	match sec.act:
+		SPUR, STAMP, SWITCHBACK, COVE, TUNING, DROP:
+			var count := 2 if sec.act in [SPUR, COVE] else (4 if sec.act in [DROP, TUNING] else 3)
+			var run := 256.0 if count <= 3 else 212.0
+			var flats: Array[Vector2] = []
+			# Advance along a contour. The final ledge sits over the hollow;
+			# fall through a missed approach to the undamaged lower line.
+			var step := 285.0 if count <= 3 else 259.0
+			var x := mid.x - (count - 1) * step * dir
+			var y := Land.foot(bed, x).y
+			for j in count:
+				var center := Vector2(x + j * step * dir, y - (j + 1) * (93.0 if count <= 3 else 104.0))
+				flats.append(center)
+				var half := Vector2((298.0 if j == count - 1 else run) * 0.5, 3 * dir)
+				_deck(edge, Land.span(center - half, center + half))
+			sec.steps = flats
+			sec.landing = flats[-1] + Vector2.UP * 6
+		OVERLOOK, BRIDGE, TRESTLE, TRAVERSE, FORK:
+			var start := base(edge, i, 0.16)
+			var finish := base(edge, i, 0.84)
+			var top := minf(start.y, finish.y) - 78.0
+			var arc := minf(top - 72.0, mid.y - 210.0)
+			var shoulder := minf(485.0, width * 0.18)
+			var long_bridge := PackedVector2Array(
+				[
+					start + Vector2.UP * 52,
+					Vector2(start.x + shoulder, arc + 30),
+					Vector2(mid.x - 192, arc),
+					Vector2(mid.x + 192, arc),
+					Vector2(finish.x - shoulder, arc + 30),
+					finish + Vector2.UP * 52
+				]
+			)
+			if sec.act == TRAVERSE:
+				_deck(edge, long_bridge.slice(0, 3))
+				_deck(edge, long_bridge.slice(3))
+			else:
+				_deck(edge, long_bridge)
+				sec.landing = Vector2(mid.x, arc)
+			sec.bridge = long_bridge
+		GUST, WINCH, FLUE:
+			var start := base(edge, i, 0.37 if dir > 0 else 0.63)
+			var rise := 335.0 if sec.act != FLUE else 476.0
+			var high := start + Vector2.UP * rise
+			var end := high + Vector2.RIGHT * dir * minf(935.0, 0.34 * width)
+			# A jump release at the lip cuts vertical speed; skis can reach only
+			# ~73 px sideways before they descend. Let the cornice catch that turn.
+			var tip := high + Vector2.RIGHT * dir * (98 if sec.act == WINCH else 52)
+			var low := end + Vector2.DOWN * 56
+			var shelf := Land.span(tip, low) if dir > 0 else Land.span(low, tip)
+			_deck(edge, shelf)
+			sec.landing = Land.foot(shelf, mid.x)
+			sec.lower = start
+			sec.upper = high
+			if sec.act == WINCH:
+				edge.lifts.append([start, high])
+			else:
+				edge.drafts.append([start, high])
+			if sec.act == FLUE or Land.foot(bed, high.x - dir * 235).y > high.y + 300:
+				# Reverse exits land on the opposite side of the launch column.
+				# Keep the shaft clear and split a two-storey fall at the turn.
+				var lip := high - Vector2.RIGHT * dir * 263 + Vector2.DOWN * rise * 0.5
+				if Land.foot(bed, lip.x).y > lip.y + 70.0:
+					_deck(edge, Land.span(lip - Vector2.RIGHT * 147, lip + Vector2.RIGHT * 147))
+			var toe := end + Vector2.RIGHT * dir * 227 + Vector2.DOWN * 193
+			if Land.foot(bed, toe.x).y > toe.y + 74.0:
+				_deck(edge, Land.span(toe - Vector2.RIGHT * 173, toe + Vector2.RIGHT * 169))

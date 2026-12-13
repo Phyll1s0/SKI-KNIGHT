@@ -19,6 +19,13 @@ func _ready() -> void:
 	$Ground/GroundVisual.hide()
 	var vista := preload("res://scripts/systems/FoothillVista.gd").new()
 	vista.village = true
+	vista.reunion = GameManager.has_story_flag("descent_homecoming_complete") and preload("res://scripts/systems/GlassPlate.gd").can_develop()
+	if vista.reunion:
+		$Background/Sky.color = Color("#0e2041")
+		if not StoryLogManager.is_read("home_negatives"):
+			StoryLogManager.record_entry("home_negatives", "第六张底片",
+				"五张底片在炉边晾着。第六张，是我按的快门。\n\n师父不肯坐在镜头前，等我架好相机，早把围巾挂在了门外。\n这回，我把她的窗子也照了进去。", "山脚村庄", "底片", false)
+			SaveSystem.save.call_deferred()
 	vista.z_index = -7
 	add_child(vista)
 	var art := preload("res://scripts/systems/AlpineStructures.gd")

@@ -37,7 +37,7 @@ def run(game, engine, args, label, marker=None, wind_reference=None, clocks=None
         )
         result = subprocess.run([engine, "--headless", "--path", str(game), *args],
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                text=True, errors="replace", timeout=600)
+                                text=True, errors="replace", timeout=5400 if "--fixed-fps" in args else 600)
     issues = re.search(r"(?m)^(?:SCRIPT ERROR|ERROR|WARNING):", result.stdout)
     ok = result.returncode == 0 and not issues and (not marker or marker in result.stdout)
     if ok and clocks is not None and label in ("GrandTourAudit", "HomecomingAudit (keyboard)"):
@@ -97,9 +97,11 @@ def main():
             rates = (60, 30, 120) if wind else (60, 8) if label.startswith("CourseRunAudit") else (60,)
             for fps in rates:
                 title = f"{label} ({fps} fps)" if len(rates) > 1 else label
-                limit = 100000 if "Journey" in label or label.startswith(("Homecoming", "PassExtension")) else 42000
+                limit = 470000 if "Journey" in label or label.startswith(("Homecoming", "PassExtension")) else 42000
+                if label.startswith("FirstAscent"):
+                    limit = 165000
                 if label == "GrandTourAudit":
-                    limit = 240000
+                    limit = 1500000
                 command = ["--fixed-fps", str(fps), "--quit-after", str(limit), *args]
                 passed += run(game, options.godot, command, title, "AUDIT_OK",
                               wind_reference if wind else None, clocks)

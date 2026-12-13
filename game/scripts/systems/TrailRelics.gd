@@ -43,12 +43,21 @@ const CLASP_FLAG := "old_gallery_guard_broken"
 const PIN_FLAG := "cirque_haul_pin"
 # Items still visible before release carry a short diegetic clue, not a route marker.
 const SEALS := {
+	"moon_vernier": ["orbit_watcher", "察看星盘", "两道月影", "守夜人的手指还压在游标上。"],
+	"chime_tongue": ["ladle_master", "察看钟舌", "工钳没有松开", "监工在听炉子里的回声。"],
+	"abbey_vane": ["vane_sentinel", "察看铜套", "叶柄仍被红绳牵着", "旗手的手势停在半空。"],
+	"rime_gauge": ["rime_pipe_watch", "察看弧尺", "冻在扣环里的弧尺", "水管守卫扣着另一半。"],
 	MATCH_FLAG: [CLASP_FLAG, "察看锡盒", "锁着的锡盒", "锁眼是旧巡山廊守卫的徽记。"],
 	"post_sled_runner": ["post_courier_relief", "察看滑木", "铃绳缠住了滑木", "另一头系在守邮人腰上。"],
 }
 const FABRIC := ["coat_batting", "coat_copper", "coat_oilskin"]
 const CLUES := ["炭窑烘袋廊", "融水量台", "云上测风所"]
 const GOODS := {
+	"moon_vernier": [SEXTANT, "月台游标", "游标背面的刻度，在东边的目镜里才看得清。"],
+	"chime_tongue": [TONGUE, "吊钟的钟舌", "配重上还铸着校音台的记号。"],
+	"abbey_vane": [VANE, "风车叶柄", "黄铜套里缠着细帆绳。"],
+	"abbey_prism": [PRISM, "折光棱镜", "朝向矿灯，能把光送进井里。"],
+	"rime_gauge": [DIAL, "水位弧尺", "尺背积着上游沉闸的蓝泥。"],
 	CLASP_FLAG: [CLASP, "巡山铜扣", "扣背刻着红帐篷。"],
 	MATCH_FLAG: [MATCHES, "封蜡火柴", "盒盖上烫着气球的印子。"],
 	PIN_FLAG: [PIN, "红绳索销", "铜环上留着斜井的油渍。"],
