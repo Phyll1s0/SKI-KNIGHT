@@ -1,0 +1,223 @@
+extends Node
+
+const Rows := preload("res://scripts/systems/SurveyRows.gd")
+const Passes := preload("res://scripts/systems/KnownPasses.gd")
+const Chart := preload("res://scripts/ui/MountainChart.gd")
+const Atlas := preload("res://scripts/ui/MountainAtlas.gd")
+const Guide := preload("res://scripts/systems/MountainJourney.gd")
+const Saddle := preload("res://scripts/systems/TraverseLinks.gd")
+var failed := false
+var checked := 0
+var trails := 0
+
+
+func _check(ok: bool, why: String) -> void:
+	if not ok:
+		print("ATLAS_FAIL ", why)
+		failed = true
+
+
+func _ready() -> void:
+	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
+		get_tree().quit(2)
+		return
+	process_mode = PROCESS_MODE_ALWAYS
+	_run.call_deferred()
+
+
+func _rows() -> void:
+	var old := {"jumps": [1, 5]}
+	for x in [7, -5, -3, 8, 9, 10, -4, 0, 2, 1, 5, 3]:
+		old["%d:-711" % x] = true
+	var spans := Rows.from_save(old)
+	_check(spans == {"-711": [-5, -3, 0, 3, 5, 5, 7, 10]}, "signed row migration")
+	Rows.add(spans, -711, 4, 6)
+	_check(spans["-711"] == [-5, -3, 0, 10], "bridge a genuine new stretch")
+	_check(Rows.from_save(JSON.parse_string(JSON.stringify(spans))) == spans, "row round trip")
+	var written := {}
+	var evidence := {}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 419
+	for i in 280:
+		var x := rng.randi_range(-85, 85)
+		var y := rng.randi_range(-8, 3)
+		var r := rng.randi_range(0, 3)
+		Rows.add(written, y, x - r, x + r)
+		for u in range(x - r, x + r + 1):
+			evidence[Vector2i(u, y)] = true
+	for y in range(-10, 6):
+		for x in range(-90, 91):
+			var cell := Vector2i(x, y)
+			_check(Rows.has(written, cell) == evidence.has(cell), "preserve exact footprint")
+	_check(
+		Rows.from_save({"-71": [1, 2, 3], "bad:key": true, "*": [], "2": ["a", 7]}).is_empty(),
+		"invalid data cannot reveal terrain"
+	)
+
+
+func _mark(zone: String, room: String, point := Vector2.ZERO) -> void:
+	var path := Saddle.scene_file(zone)
+	GameManager.discover_room(path, room)
+	GameManager.chart_ground(path, room, point)
+
+
+func _passes() -> void:
+	var course := Passes.new()
+	var file := Saddle.scene_file("GlacierMaze")
+	var at := Vector2(1397, 160)
+	var left := {"id": "melt_camp", "exits": [{"target_room": "cirque_pass"}]}
+	var door := {
+		"target_room": "blizzard_highlands", "position": at, "kind": "portal", "unlock_flag": "boss1_defeated"
+	}
+	var right := {"id": "cirque_pass", "exits": [door]}
+	var rooms: Array[Dictionary] = [left, right]
+	_mark("GlacierMaze", "melt_camp")
+	course.build(file, "melt_camp", rooms)
+	_check(course.zones.size() == 1 and course.paths.is_empty(), "starts with one local region")
+	_mark("GlacierMaze", "cirque_pass")
+	_mark("BlizzardHighlands", "buried_watchtower")
+	course.build(file, "melt_camp", rooms)
+	_check(course.paths.is_empty(), "keeper seals remote route")
+	GameManager.set_story_flag("boss1_defeated")
+	course.build(file, "melt_camp", rooms)
+	_check(course.paths.is_empty(), "known room does not imply a seen doorway")
+	_mark("GlacierMaze", "cirque_pass", at)
+	course.build(file, "melt_camp", rooms)
+	_check(course.exits.get("BlizzardHighlands", {}).get("at") == at, "the real doorway is selected")
+	var chalk := GameManager.charted_tracks.duplicate(true)
+	GameManager.restore_chart(chalk, {}, "SnowyPeak")
+	_check(GameManager.atlas_goal == "", "a bookmark cannot reveal an unknown mountain")
+	GameManager.restore_chart(chalk, {}, "BlizzardHighlands")
+	_check(GameManager.atlas_goal == "BlizzardHighlands", "remember a visited destination")
+	GameManager.enter_room(Saddle.scene_file("BlizzardHighlands"), "buried_watchtower", "哨塔")
+	_check(GameManager.atlas_goal == "", "release the thread on arrival")
+	left.exits[0].unlock_flag = "latch"
+	course.build(file, "melt_camp", rooms)
+	_check(course.paths.is_empty(), "no guidance through an unreachable local door")
+	GameManager.set_story_flag("boss2_defeated")
+	_mark(Saddle.WEST, "pack_crown")
+	_mark(Saddle.EAST, "north_rail")
+	course.build(file, "melt_camp", rooms)
+	_check(not course.connected(Saddle.WEST, Saddle.EAST), "high traverse needs both glasses")
+	for flag in Saddle.DIAL.FLAGS:
+		GameManager.set_story_flag(flag)
+	course.build(file, "melt_camp", rooms)
+	_check(course.connected(Saddle.WEST, Saddle.EAST), "paired pass connects the two saddles")
+	GameManager.clear_room_progress()
+	GameManager.story_flags.clear()
+
+
+func _geometry(rooms: Array[Dictionary]) -> void:
+	var links := Chart.paths(rooms)
+	var unique := {}
+	for link in links:
+		var stroke: PackedVector2Array = link.line
+		var key := str(stroke)
+		_check(not unique.has(key), "duplicate ink " + link.a + " / " + link.b)
+		unique[key] = true
+		for room in rooms:
+			if room.id == link.a or room.id == link.b:
+				continue
+			var p := Chart.station(room)
+			for i in range(1, stroke.size()):
+				var distance := Geometry2D.get_closest_point_to_segment(p, stroke[i - 1], stroke[i]).distance_to(
+					p
+				)
+				_check(distance > 36, "false intersection " + room.id + " between " + link.a + " / " + link.b)
+	checked += rooms.size()
+	trails += links.size()
+
+
+func _pin(m: CanvasLayer) -> void:
+	# The two plates have been visited, but the skier has not banked new loot.
+	_mark("ForestPost", "fir_line")
+	for room in m._rooms:
+		if room.id == "east_post":
+			for e in room.exits:
+				if e.get("target_room", "") == "fir_line":
+					_mark("TestMap", room.id, e.position)
+	var start := "res://scenes/maps/TestMap.tscn"
+	GameManager.enter_room(start, "east_post", "冰川东邮站")
+	var gold := GameManager.gold
+	var hp := GameManager.player_hp
+	SaveSystem.save()
+	GameManager.gold += 21
+	GameManager.player_hp -= 5
+	m.open_map()
+	m._toggle_atlas()
+	m._focus_pass("ForestPost")
+	_check(m._heading_for == "ForestPost" and not m._atlas.visible, "select real local doorway")
+	m.close_map()
+	var disk = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
+	_check(
+		disk.get("atlas_goal") == "ForestPost" and disk.gold == gold and disk.player_hp == hp, "only chart ink"
+	)
+	m.open_map()
+	_check(m._heading_for == "ForestPost" and m._arrival.is_finite(), "restore crossing on next opening")
+	m._toggle_atlas()
+	m._focus_pass("TestMap")
+	m.close_map()
+	_check(GameManager.atlas_goal.is_empty(), "clear the bookmark from the current region")
+	GameManager.gold = gold
+	GameManager.player_hp = hp
+
+
+func _run() -> void:
+	_rows()
+	_passes()
+	TrailOptions.values.titles = false
+	var art := {}
+	for zone in Atlas.PLATES:
+		var root = load(Saddle.scene_file(zone)).instantiate()
+		root.area_title = ""
+		get_tree().root.add_child(root)
+		get_tree().current_scene = root
+		for i in 5:
+			await get_tree().physics_frame
+		var m = root.get_node("HUD/Minimap/FullMap")
+		m._collect_map_data()
+		_check(Guide.view(root) != null and not Guide.question(root).is_empty(), "folio " + zone)
+		var sheet: Array[Dictionary] = m._rooms
+		_geometry(sheet)
+		if zone == "TestMap":
+			_pin(m)
+		if root.has_method("survey_routes"):
+			var book = root.book
+			var found := 0
+			for lane in book.routes.values():
+				if lane.has("assignment"):
+					art[lane.assignment] = true
+				if lane.category != book.DESCENT:
+					continue
+				found += 1
+				_check(lane.hidden and lane.ports.size() == 2, "concealed downhill")
+				_check(lane.ground[-1].y - lane.ground[0].y > 500, "drop across " + zone)
+				var high: Dictionary = book.routes[lane.ports[0].target]
+				var low: Dictionary = book.routes[lane.ports[-1].target]
+				_check(
+					(
+						high.ports.any(func(port): return port.target == lane.id and port.lock == lane.assignment)
+						and low.category == book.MAIN
+					),
+					"earned by the correct outing"
+				)
+				_check(
+					low.ports.any(
+						func(port): return port.target == lane.id and port.lock == lane.ports[-1].unlatch
+					),
+					"no early entry from below: " + zone
+				)
+			_check(found == 1, "one return in " + zone)
+		get_tree().current_scene = null
+		root.queue_free()
+		for i in 4:
+			await get_tree().physics_frame
+		GameManager.clear_room_progress()
+	_check(
+		art.size() == Guide.INSCRIPTIONS.size() and art.keys().all(func(key): return Guide.INSCRIPTIONS.has(key)),
+		"all excursions carry a before and after"
+	)
+	print("SURVEYED ", checked, " ROADS ", trails)
+	if not failed:
+		print("ATLAS_COURSE_AUDIT_OK")
+	get_tree().quit(int(failed))

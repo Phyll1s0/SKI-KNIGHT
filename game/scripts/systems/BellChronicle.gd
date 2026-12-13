@@ -2,6 +2,7 @@ extends RefCounted
 
 # Page numbers belong to the binding, not to the order a skier happened to
 # arrive. Never renumber these slots when appending another set of letters.
+const Relay := preload("res://scripts/systems/HandoffBell.gd")
 const PAINT := preload("res://assets/generated/backgrounds/bell_chronicle.webp")
 const NUMERALS := ["一", "二", "三", "四", "五", "归"]
 const VOLUMES := [
@@ -162,6 +163,16 @@ const COLOPHON := [
 	"今天翻完了整本手记。书背鼓着，原来还压着一张很小的纸。\n\n上面的字出奇难看。\n\n「今天，我会刹车了。师父说，我可以送很近很近的信。」",
 	"纸背上，收信人三个字：明天的我。\n\n我在下面画了一双长长的雪板，又郑重地补了一句：\n\n「送到了。路比你想的远一点。」"
 ]
+
+
+static func postscribed(id: String) -> bool:
+	return id == "under_lake_signal" and Relay.paired()
+
+
+static func letter_text(entry: Dictionary) -> String:
+	if not postscribed(entry.id):
+		return entry.body
+	return entry.body + "\n\n我敲慢了半拍，山那边也慢了半拍。\n红绳底下有一行歪歪扭扭的小字。\n「今天换我。你先吃。」"
 
 
 static func illustration(volume: int) -> AtlasTexture:

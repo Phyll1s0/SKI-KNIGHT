@@ -316,6 +316,8 @@ func _init() -> void:
 	_ore_shift()
 
 	_bronze_eclipse()
+	run_home("hollow_rail", "空车回线", Vector2(4.32, 4.42), "ore_shift", "last_cart", "tooth_cut", 6,
+		[bend(Land.TUNNEL, TORCH), bend(Land.SLIP, DRUM)])
 
 func _organ_stop() -> void:
 	season("organ_stop", 2)

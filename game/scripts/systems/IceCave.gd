@@ -36,6 +36,7 @@ const _DARKNESS_SHADER_CODE := \
 	"uniform vec2 center_uv = vec2(0.5, 0.5);\n" + \
 	"uniform vec4 gates = vec4(0.0);\n" + \
 	"uniform float lamplight = 0.0;\n" + \
+	"uniform float lamp_radius = 97.0;\n" + \
 	"uniform vec4 chime = vec4(0.0);\n" + \
 	"uniform vec2 viewport_size = vec2(1280.0, 720.0);\n" + \
 	"uniform vec2 half_size = vec2(160.0, 105.0);\n" + \
@@ -64,7 +65,7 @@ const _DARKNESS_SHADER_CODE := \
 	"	if (lamplight > 0.0) {\n" + \
 	"		vec2 stretch = vec2(1.0, 0.63);\n" + \
 	"		float arch = min(length((pixel-gates.xy)*stretch), length((pixel-gates.zw)*stretch));\n" + \
-	"		darkness *= 1.0 - lamplight * (1.0 - smoothstep(28.0, 97.0, arch));\n" + \
+	"		darkness *= 1.0 - lamplight * (1.0 - smoothstep(lamp_radius * 0.29, lamp_radius, arch));\n" + \
 	"	}\n" + \
 	"	float edge = 1.0 - smoothstep(0.0, feather * 0.65, abs(signed_distance));\n" + \
 	"	float grain = fract(sin(dot(pixel + vec2(time * 17.0, time * 29.0), vec2(12.9898, 78.233))) * 43758.5453);\n" + \

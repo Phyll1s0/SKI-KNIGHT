@@ -40,6 +40,7 @@ const RIGHT := -2
 const MAIN := 0
 const SIDE := 1
 const HIDDEN := 2
+const DESCENT := 3
 
 var routes := {}
 var chapter: int
@@ -78,6 +79,12 @@ func trail(id: String, label: String, station: Vector2, paint: int, bends: Array
 			}
 		)
 	path.append(path[-1] + Vector2.RIGHT * Land.PAD)
+	if category == DESCENT:
+		# Both landings stay flat. The drop is part of the snow, collision and chart.
+		for j in path.size():
+			var point := path[j]
+			point.y += lerpf(-300, 290, smoothstep(Land.PAD, path[-1].x - Land.PAD, point.x))
+			path[j] = point
 	for segment in sections:
 		if segment.act == WINCH:
 			path = _station_sill(path, segment.start + segment.length*(0.63 if segment.west else 0.37))
@@ -89,7 +96,7 @@ func trail(id: String, label: String, station: Vector2, paint: int, bends: Array
 		"station": station * Vector2(178, 117),
 		"rect": rect,
 		"camera": rect,
-		"hidden": category == HIDDEN,
+		"hidden": category in [HIDDEN, DESCENT],
 		"category": category,
 		"show_title": true,
 		"origin": origin,
@@ -132,9 +139,9 @@ func right(edge: Dictionary) -> float:
 
 func base(edge: Dictionary, i: int, along := 0.5) -> Vector2:
 	if i == LEFT:
-		return Vector2(265, Land.LINE)
+		return Land.foot(edge.ground, 265)
 	if i == RIGHT:
-		return Vector2(right(edge), Land.LINE)
+		return Land.foot(edge.ground, right(edge))
 	var section: Dictionary = edge.sections[i]
 	return Land.foot(edge.ground, section.start + section.length * along)
 
@@ -159,11 +166,15 @@ func stop(edge: Dictionary, i: int, kind: String, flag: String, label := "", opt
 func connect_route(
 	a: Dictionary, pa: int, b: Dictionary, pb: int, lock := "", back_lock := "", opts := {}
 ) -> void:
-	assert(not a.ports.any(func(gate): return gate.target == b.id), "duplicate path %s / %s" % [a.id,b.id])
-	var from := position(a, pa)
-	var to := position(b, pb)
+	connect_landings(a, position(a, pa), b, position(b, pb), lock, back_lock, opts)
+
+
+func connect_landings(
+	a: Dictionary, from: Vector2, b: Dictionary, to: Vector2, lock := "", back_lock := "", opts := {}
+) -> void:
+	assert(not a.ports.any(func(gate): return gate.target == b.id), "duplicate path %s / %s" % [a.id, b.id])
 	var a_side := _connection(a, from, b, to, lock)
-	var b_side := _connection(b, to, a, from, back_lock)
+	_connection(b, to, a, from, back_lock)
 	a_side.merge(opts, true)
 	if not back_lock.is_empty() and not a_side.has("unlatch"):
 		a_side.unlatch = back_lock

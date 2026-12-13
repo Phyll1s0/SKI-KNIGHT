@@ -41,7 +41,9 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	rider = world.get_node("Player")
 	world.add_child(self)
 	sky = Sprite2D.new()
-	if route.has("print"):
+	if route.category == Book.DESCENT:
+		sky.texture = preload("res://scripts/patrol/SnowPrints.gd").return_view(book.chapter)
+	elif route.has("print"):
 		sky.texture = preload("res://scripts/patrol/SnowPrints.gd").develop(route.print)
 	else:
 		sky.texture = load("res://assets/generated/backgrounds/%s" % route.sky)
@@ -58,7 +60,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		face.position = Vector2(x, Land.HEIGHT * 0.5)
 		face.shape = wall
 		floor_body.add_child(face)
-		_ridge_end(Vector2(x, Land.LINE), x > 0, 1)
+		_ridge_end(Land.foot(ground, x), x > 0, 1)
 	add_child(floor_body)
 	_lowlands.append(ground)
 	for deck in route.decks:
@@ -139,6 +141,25 @@ func _buttress(port: Dictionary) -> void:
 	add_child(face)
 
 
+func _support(at: Vector2) -> PackedVector2Array:
+	for shelf in route.decks:
+		var rim: PackedVector2Array = shelf.surface
+		if at.x >= rim[0].x and at.x <= rim[-1].x and absf(_foot(rim, at.x).y - at.y) < 22:
+			return rim
+	return ground
+
+
+func seat_arch(arch: Sprite2D, sill: Vector2) -> void:
+	var deck := _support(sill)
+	var left := _foot(deck, sill.x - 86)
+	var right := _foot(deck, sill.x + 86)
+	arch.rotation = clampf((right - left).angle(), -0.12, 0.12)
+	var slope := tan(arch.rotation)
+	arch.position.y = 9.0 + maxf(0.0, maxf(left.y + 86 * slope, right.y - 86 * slope) - sill.y)
+	if book.chapter == 4:
+		lamps.append(arch)
+
+
 func _place(item: Dictionary) -> void:
 	var thing: Node2D
 	var foot: Vector2 = item.place
@@ -146,12 +167,7 @@ func _place(item: Dictionary) -> void:
 	if item.kind not in ["sled", "guard", "patrol", "scale"]:
 		# Put the piece next to the natural braking point. The prop and its
 		# trigger share a foot even on one-way shelves with no solid ray hit.
-		var contour: PackedVector2Array = ground
-		for shelf in route.decks:
-			var rim: PackedVector2Array = shelf.surface
-			if foot.x >= rim[0].x and foot.x <= rim[-1].x and absf(_foot(rim, foot.x).y - foot.y) < 22:
-				contour = rim
-				break
+		var contour := _support(foot)
 		var seat_x := clampf(foot.x + 53, contour[0].x + 36, contour[-1].x - 36)
 		foot = _foot(contour, seat_x)
 		if item.kind == "relay":

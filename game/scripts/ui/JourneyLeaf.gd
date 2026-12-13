@@ -2,12 +2,7 @@ extends Control
 
 const Book := preload("res://scripts/ui/RidgeLedger.gd")
 const INK := preload("res://scripts/ui/SummitUI.gd")
-const CHAPTERS := {
-	"IntroCabin":["山脚小屋","dawn_refuge.png"], "TestMap":["雪线入口","dawn_refuge.png"],
-	"GlacierMaze":["冰川迷宫","glacier_gorge.webp"], "BlizzardHighlands":["暴风雪高地","wind_abutment.webp"],
-	"IceCave":["地下冰窟","ice_cave_painterly_backdrop.png"], "SnowyPeak":["雪山顶峰","crown_daybreak.webp"],
-	"EndingVillage":["山脚村庄","foothill_homes.webp"],
-}
+const Journey := preload("res://scripts/systems/MountainJourney.gd")
 var page: Control
 var vista: TextureRect
 var area: Label
@@ -82,17 +77,11 @@ func _gauges() -> void:
 	Book.gauge(page,Rect2(776,241,380,5),experience,Color("#73b5c9"))
 
 func refresh(objective: String) -> void:
-	var here := String(get_tree().current_scene.name)
-	var region: Array = CHAPTERS.get(here,CHAPTERS.TestMap)
-	var image_name: String = region[1]
-	var place := GameManager.current_room_id
-	if place.begins_with("rescue_haul"): image_name = "haul_gallery.webp"
-	elif place.begins_with("rescue_sails"): image_name = "spillway_sails.webp"
-	elif place == "star_vault": image_name = "first_vault.webp"
-	elif place == "crown_sanctum": image_name = "crown_sanctum.webp"
-	vista.texture = load("res://assets/generated/backgrounds/"+image_name)
-	area.text = region[0]
-	room.text = GameManager.current_room_name if not GameManager.current_room_name.is_empty() else region[0]
+	var scene := get_tree().current_scene
+	var here := Journey.area(scene)
+	vista.texture = Journey.view(scene)
+	area.text = GameManager.AREA_NAMES.get(here, "雪山")
+	room.text = GameManager.current_room_name if not GameManager.current_room_name.is_empty() else area.text
 	if room.text == area.text: area.text = "山脚" if here=="IntroCabin" else "雪山"
 	room.add_theme_font_size_override("font_size",36 if room.text.length()>10 else 43)
 	route.text = objective

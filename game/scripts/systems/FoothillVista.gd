@@ -3,7 +3,6 @@ extends Node2D
 const HOMES := preload("res://assets/generated/backgrounds/foothill_homes.webp")
 const NIGHT := preload("res://assets/generated/backgrounds/foothill_reunion.webp")
 const FIRN := preload("res://scripts/systems/Firn.gd")
-const ART := preload("res://scripts/systems/AlpineStructures.gd")
 var village := false
 var reunion := false
 
@@ -15,9 +14,6 @@ func _draw() -> void:
 		var rock := PackedVector2Array([top[0],top[1],Vector2(1340,928),Vector2(-60,928)])
 		draw_colored_polygon(rock,Color("#aebdce"),PackedVector2Array([Vector2(0,0.18),Vector2(1,0.18),Vector2(1,1),Vector2(0,1)]),FIRN.SECTION)
 		FIRN.crest(self,top,68)
-		for x in [506,793,893]:
-			var top_y := 581 if x==893 else 511
-			draw_texture_rect_region(ART.PIERS,Rect2(x-17,top_y,34,678-top_y),ART.TIMBER_PIER,Color("#c7c4bd"))
 	else:
 		# The distant village appears gradually as the summit trail descends.
 		var columns := [0.0,0.31,0.85,1.0]

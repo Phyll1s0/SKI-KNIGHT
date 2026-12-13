@@ -293,6 +293,8 @@ func _init() -> void:
 	_woven_shelter()
 
 	_rescue_kite()
+	run_home("kite_run", "红鸢归坡", Vector2(2.65, 0.05), "rescue_kite", "paper_wing", "wake_arch", 6,
+		[bend(Land.WAVE, FLOAT), bend(Land.FAN, TRAVERSE)])
 
 func _twin_vanes() -> void:
 	season("twin_vanes", 1)

@@ -59,6 +59,11 @@ func _check_collection() -> void:
 		"survey every chapter, both saddles and the village"
 	)
 	var data = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
+	var rooms := 0
+	for zone in data.discovered_rooms.values():
+		rooms += zone.size()
+	_expect(rooms >= 368, "visit all the roads, including both saddle levels: " + str(rooms))
+	print("DISCOVERED_ROOMS ", rooms)
 	for volume in Story.VOLUMES:
 		for page in volume.slots:
 			_expect(data.story_log.entries.has(page), "bind and save " + page)
@@ -84,6 +89,8 @@ func _check_collection() -> void:
 		"rescue_crown_run_prize",
 		"hidden_cache_trail_complete",
 		"home_bell_answered",
+		"west_saddle_bell",
+		"north_saddle_bell",
 		"boss1_defeated",
 		"boss2_defeated",
 		"boss3_defeated",
@@ -930,7 +937,24 @@ func _saddles_and_refits() -> bool:
 	if not await _leave("TraverseSnowyPeak", "NorthTraverse"):
 		return false
 	await _stop_at(4310)
-	await _stop_at(2700)
+	await _stop_at(3120)
+	_expect(InteractionFocus.focused == null, "no bell prompt through the lower road")
+	await _stop_at(2675)
+	await _hop(KEY_D, 30)
+	await _use(3120, "RelayBell")
+	_expect(GameManager.has_story_flag("north_saddle_bell"), "call from the miners' ledge")
+	await _stop_at(190)
+	if not await _leave("TraverseCol", "PackTraverse"):
+		return false
+	await _stop_at(5340)
+	_hold([KEY_A, KEY_J])
+	await _frames(6)
+	_hold([KEY_S])
+	await _frames(87)
+	_expect(GameManager.has_story_flag("west_saddle_bell"), "strike western bell")
+	await _stop_at(5660)
+	if not await _leave("TraverseCol", "NorthTraverse"):
+		return false
 	await _stop_at(1180)
 	var incline = rider.get_parent().get_node("Incline")
 	_hold([KEY_S])
@@ -1041,6 +1065,10 @@ func _bell_reply() -> bool:
 		return false
 	await _frames(112)
 	await _ring_home_bell()
+	var village := rider.get_parent()
+	_expect(village.get_node("ReplyLedger").note_text.contains("灯火"), "the saddle reply reaches home")
+	for lantern in village._lamps:
+		_expect(lantern.has_node("RedThread"), "all three excursions in the district were completed")
 	await _stop_at(890)
 	await _use(840, "ChildNpc")
 	await _use(610, "SmithNpc")

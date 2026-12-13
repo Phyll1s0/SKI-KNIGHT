@@ -20,14 +20,32 @@ const PLATES := {
 	"earthshine": ["lune",2],
 }
 
+static func replied(station: int) -> bool:
+	var district: String = ["post", "rime", "abbey", "fault", "lune"][station]
+	for id in PLATES:
+		if PLATES[id][0] == district and not StoryLogManager.read_entries.has(id):
+			return false
+	return true
+
+
 static func develop(mark: String) -> Texture2D:
 	if not PLATES.has(mark): return null
 	var plate: Array = PLATES[mark]
+	return _band(load("res://assets/generated/backgrounds/%s_expeditions.webp" % plate[0]), plate[1], 3)
+
+
+static func return_view(chapter: int) -> Texture2D:
+	if chapter <= 3:
+		return _band(preload("res://assets/generated/backgrounds/return_highlands.webp"), chapter - 1, 3)
+	return _band(preload("res://assets/generated/backgrounds/return_summit.webp"), chapter - 4, 2)
+
+
+static func _band(sheet: Texture2D, row: int, rows: int) -> AtlasTexture:
 	var strip := AtlasTexture.new()
-	strip.atlas = load("res://assets/generated/backgrounds/%s_expeditions.webp" % plate[0])
-	var size := strip.atlas.get_size()
-	var band := size.y/3.0
-	var edge := roundf(band*0.022)
-	strip.region = Rect2(0, roundf(band*plate[1])+edge, size.x, floorf(band-edge*2))
+	strip.atlas = sheet
+	var size := sheet.get_size()
+	var band := size.y / rows
+	var edge := roundf(band * 0.022)
+	strip.region = Rect2(0, roundf(band * row) + edge, size.x, floorf(band - edge * 2))
 	strip.filter_clip = true
 	return strip

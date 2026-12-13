@@ -18,6 +18,7 @@ func _ready() -> void:
 	shade = ShaderMaterial.new()
 	shade.shader = shader
 	shade.set_shader_parameter("feather", 176.0)
+	shade.set_shader_parameter("lamp_radius", 146.0)
 	shade.set_shader_parameter("darkness_color", Color(0.008, 0.021, 0.054, 0.91))
 	var veil := ColorRect.new()
 	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -42,14 +43,26 @@ func _process(delta: float) -> void:
 		span += Vector2(78, 46)
 	span += Vector2(92, 48) * wavering
 	var lamps := Vector4(-400, -400, -400, -400)
+	var nearest := INF
+	var second := INF
 	for light in bank.lamps:
-		var at: Vector2 = light.get_global_transform_with_canvas().origin - Vector2(0, 84)
-		if at.x < -90 or at.x > view.x + 90:
+		if not light.is_visible_in_tree():
 			continue
-		if lamps.x < 0:
-			lamps = Vector4(at.x, at.y, -400, -400)
+		var at: Vector2 = light.get_global_transform_with_canvas().origin
+		if light.name == "PassArch":
+			at = light.get_global_transform_with_canvas() * Vector2(-63, -203)
 		else:
+			at.y -= 84
+		if at.x < -90 or at.x > view.x + 90 or at.y < -90 or at.y > view.y + 90:
+			continue
+		var distance := p.global_position.distance_squared_to(light.global_position)
+		if distance < nearest:
+			lamps = Vector4(at.x, at.y, lamps.x, lamps.y)
+			second = nearest
+			nearest = distance
+		elif distance < second:
 			lamps = Vector4(lamps.x, lamps.y, at.x, at.y)
+			second = distance
 	for foe in bank.actors.values():
 		if (
 			is_instance_valid(foe)

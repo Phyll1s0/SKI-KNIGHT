@@ -356,6 +356,8 @@ func _init() -> void:
 	_cedar_wax()
 
 	_night_baton()
+	run_home("lantern_pitch", "灯火滑槽", Vector2(0.54, 1.56), "cedar_wax", "long_wick", "timber_cut", 6,
+		[bend(Land.SLIP, RUSH), bend(Land.MEADOW, DRUM)])
 
 func _rail_letter() -> void:
 	season("rail_letter", 0)

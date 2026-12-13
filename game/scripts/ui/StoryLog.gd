@@ -252,7 +252,7 @@ func _select(i: int, from_end := false) -> void:
 	_print.texture = Plates.view_for(_choice)
 	_print.visible = _print.texture != null
 	var top := 449 if _print.visible else 228
-	_detail_body.typeset(entry.body, Rect2(72, top, 458, 580 - top))
+	_detail_body.typeset(Story.letter_text(entry), Rect2(72, top, 458, 580 - top))
 	_show_sheet(_detail_body.pages.size() - 1 if from_end else 0)
 	_animate(_entry, step)
 

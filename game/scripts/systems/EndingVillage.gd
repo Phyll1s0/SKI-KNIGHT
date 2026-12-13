@@ -4,6 +4,8 @@ const _ENDING_VILLAGE_INTRO_FLAG := "ending_village_intro_seen"
 const _TRAIL_COMPLETE_FLAG := "hidden_cache_trail_complete"
 const _MENTOR_ACTION_COMPLETE_FLAG := "mentor_action_line_complete"
 const _LOCKKEEPER_COMPLETE_FLAG := "three_lockkeeper_records_complete"
+const Relay := preload("res://scripts/systems/HandoffBell.gd")
+const Prints := preload("res://scripts/patrol/SnowPrints.gd")
 const _RETURN_LAMP := preload("res://scripts/systems/ReturnLamp.gd")
 const _ENDING_VILLAGE_INTRO := "山脚没有欢呼。\n只是有人把门打开，让炉火照到雪路上。\n风停以后，雪山终于像一座可以回望的山。"
 
@@ -15,8 +17,6 @@ func _ready() -> void:
 	GameManager.player_hp = GameManager.player_max_hp
 	super._ready()
 	GameManager.enter_room(scene_file_path, "ending_village", "山脚村庄")
-	$WorldArt.hide()
-	$Ground/GroundVisual.hide()
 	var vista := preload("res://scripts/systems/FoothillVista.gd").new()
 	vista.village = true
 	vista.reunion = GameManager.has_story_flag("descent_homecoming_complete") and preload("res://scripts/systems/GlassPlate.gd").can_develop()
@@ -28,23 +28,7 @@ func _ready() -> void:
 			SaveSystem.save.call_deferred()
 	vista.z_index = -7
 	add_child(vista)
-	var art := preload("res://scripts/systems/AlpineStructures.gd")
-	$DoorStep/Visual.hide()
-	art.place($DoorStep,"StoneStep",art.PLANK,Vector2(0,5),Vector2(220,17))
-	for pair in [[$TrailblazerBanner,art.PENNANT,Vector2(75,108)],[$LockkeeperMemorial,art.CAIRN,Vector2(106,86)]]:
-		for child in pair[0].get_children(): child.hide()
-		art.place(pair[0],"Marker",pair[1],Vector2(0,676-pair[0].position.y),pair[2])
-	for npc in [$GuideNpc,$SmithNpc,$ChildNpc]:
-		var citizen := Sprite2D.new()
-		citizen.texture = preload("res://assets/generated/foregrounds/foothill_residents.webp")
-		citizen.hframes = 3
-		citizen.frame = [$GuideNpc,$SmithNpc,$ChildNpc].find(npc)
-		citizen.scale = Vector2.ONE*0.31
-		citizen.offset.y = -154
-		citizen.position.y = -4
-		citizen.z_index = 2
-		npc.get_node("VisualRoot").hide()
-		npc.add_child(citizen)
+	$ReplyLedger/TrailProp.hide()
 	_hang_station_lamps()
 	if not GameManager.has_story_flag("descent_homecoming_complete"):
 		$PortalToMenu.hide()
@@ -78,10 +62,21 @@ func _try_call(at: Vector2, _flow: float) -> void:
 		_reply.tween_callback(_echo.bind(i))
 		_reply.tween_interval(0.52)
 	_reply.tween_callback(_remember_reply)
+	if Relay.paired():
+		# The first two notes always come from the same stations. The answering
+		# wave runs down the village wire without interrupting the skier.
+		for i in [4, 3, 2, 1, 0]:
+			_reply.tween_callback(_flash.bind(i))
+			_reply.tween_interval(0.16)
+		_reply.tween_callback(SoundManager.play_home_bell.bind(false))
 
 func _echo(station: int) -> void:
-	var lamp := _lamps[station]
 	SoundManager.play_home_bell(true)
+	_flash(station)
+
+
+func _flash(station: int) -> void:
+	var lamp := _lamps[station]
 	lamp.lamp.set_lit(true)
 	lamp.modulate = Color(1.6, 1.38, 1.12)
 	var fade := lamp.create_tween()
@@ -106,6 +101,8 @@ func _write_rescue_reply() -> void:
 	var answer := "隔壁响了一声。你回了两声。"
 	if GameManager.has_story_flag("home_bell_answered"):
 		answer = "你敲了一声长铃。风门、矿井，两盏灯依次亮了。原来山那头也有人守着。"
+	if Relay.paired():
+			answer += "又有一线灯火从雪峰一路亮到我家窗下。"
 	ledger.note_text = opening + "\n" + answer + "楼下传来师父的声音：「这次你坐着，我盛汤。」"
 	ledger.body_label.text = ledger.note_text
 
@@ -131,29 +128,36 @@ func _build_intro_quote() -> String:
 	return "\n".join(lines)
 
 func _hang_station_lamps() -> void:
-	# The wire sags between the two actual roofs. Each socket stays in place, lit or dark.
+	# The five hanging stations fit between the two carved posts under the gallery.
 	var wire := Line2D.new()
 	wire.name = "VillageSignalWire"
-	wire.width = 2.5
+	wire.width = 1.35
 	wire.antialiased = true
-	wire.default_color = Color("#4c5661")
+	wire.default_color = Color("#8d7252")
 	wire.z_index = -4
 	add_child(wire)
-	wire.add_point(Vector2(240, 564))
+	var start: Vector2 = $ReplyBalcony.position + Vector2(35, 36)
+	var end: Vector2 = $ReplyBalcony.position + Vector2(310, 36)
+	wire.add_point(start)
 	var replies := PackedStringArray()
 	for i in range(_RETURN_LAMP.FLAGS.size()):
 		var t := float(i + 1) / 6.0
-		var knot := Vector2(lerpf(240.0, 992.0, t), lerpf(564.0, 550.0, t) + 100.0 * t * (1.0 - t))
+		var knot := start.lerp(end, t) + Vector2.DOWN * 24.0 * t * (1.0 - t)
 		wire.add_point(knot)
 		var lamp := _RETURN_LAMP.new()
 		lamp.station = i
 		lamp.hanging = true
-		lamp.position = knot + Vector2(0.0, 28.0)
+		lamp.scale = Vector2.ONE * 0.67
+		lamp.position = knot + Vector2(0.0, 17.5)
 		wire.add_child(lamp)
 		_lamps.append(lamp)
+		if Prints.replied(i):
+			const Art := preload("res://scripts/systems/AlpineStructures.gd")
+			var ribbon := Art.place(lamp, "RedThread", Art.STREAMER, Vector2(1, -12), Vector2(31, 16))
+			ribbon.rotation = 0.34
 		if lamp.lit:
 			replies.append(_RETURN_LAMP.STATIONS[i])
-	wire.add_point(Vector2(992, 550))
+	wire.add_point(end)
 	var child = $ChildNpc
 	var reply := "一盏也没亮。小孩把手灯塞给你：「那明天我们一起去挂第一盏。」"
 	if not replies.is_empty():

@@ -64,7 +64,8 @@ func inked_runs(scene: String, id: String) -> Array:
 	var cells: Dictionary = GameManager.charted_tracks.get(scene,{}).get(id,{})
 	if cells.is_empty(): return []
 	if cells.has("*"): return runs.get(id,[])
-	if _ink.has(id) and _ink[id].count == cells.size(): return _ink[id].edges
+	var revision := cells.hash()
+	if _ink.has(id) and _ink[id].revision == revision: return _ink[id].edges
 	var edges := []
 	for run: Array in runs.get(id,[]):
 		var a: Vector2 = run[0]
@@ -88,7 +89,7 @@ func inked_runs(scene: String, id: String) -> Array:
 				edges.append([a.lerp(b,start),a.lerp(b,stop),run[2],
 					Vector2(lerpf(d.x,d.y,start),lerpf(d.x,d.y,stop))])
 				start = -1
-	_ink[id] = {"count":cells.size(),"edges":edges}
+	_ink[id] = {"revision":revision,"edges":edges}
 	return edges
 
 func _depth_at(poly: PackedVector2Array, edge: int, t: float) -> float:

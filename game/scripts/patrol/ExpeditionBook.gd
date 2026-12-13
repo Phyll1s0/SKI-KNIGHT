@@ -58,3 +58,44 @@ func scale_stop(r: Dictionary, i: int, flag: String, cargo: String) -> void:
 func leap(r: Dictionary, i: int, flag: String) -> void:
 	assert(r.sections[i].act==TRAVERSE)
 	r.sections[i].leap = flag
+
+
+# Finish high, leave on skis, and come back to the trunk ahead of the next
+# decision. A shortcut cannot open from below until it has been skied.
+func run_home(
+	id: String, title_text: String, station: Vector2, key: String,
+	source: String, target: String, landing: int, bends: Array
+) -> void:
+	var high: Dictionary = routes[source]
+	var low: Dictionary = routes[target]
+	var run := trail(id, title_text, station, 0, bends, DESCENT)
+	run.assignment = key
+	var lip := _return_lip(high, key)
+	connect_landings(high, lip, run, base(run, LEFT), key)
+	connect_landings(run, base(run, RIGHT), low, base(low, landing, 0.62), "", key + "_cutback")
+	for mouth in [high.ports[-1], low.ports[-1]]:
+		mouth.chute = true
+		mouth.deep = false
+	high.ports[-1].downhill = true
+	run.ports[-1].downhill = true
+
+
+func _return_lip(high: Dictionary, key: String) -> Vector2:
+	for item in high.stops:
+		if item.flag != key:
+			continue
+		var here: Vector2 = item.place
+		for deck in high.decks:
+			var snow: PackedVector2Array = deck.surface
+			if here.x < snow[0].x or here.x > snow[-1].x:
+				continue
+			if absf(Land.foot(snow, here.x).y - here.y) > 18:
+				continue
+			if snow[-1].x < here.x + 480:
+				var end := here + Vector2(565, 52)
+				snow.append_array(Land.span(snow[-1], end).slice(1))
+				deck.surface = snow
+				_runout(high, end, 1)
+			return Land.foot(snow, here.x + 368)
+	assert(false, "No upper landing for " + key)
+	return Vector2.INF

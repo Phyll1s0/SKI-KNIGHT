@@ -75,7 +75,7 @@ func _underline(tab: Button, group: int) -> void:
 
 
 func _icon(entry: Dictionary) -> Texture2D:
-	if entry.id in Plates.VIEWS or entry.type in ["底片", "山景"]:
+	if Story.postscribed(entry.id) or entry.id in Plates.VIEWS or entry.type in ["底片", "山景"]:
 		return Plates.icon()
 	match entry.type:
 		"碑文":

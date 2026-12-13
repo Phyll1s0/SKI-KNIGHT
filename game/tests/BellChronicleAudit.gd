@@ -108,6 +108,22 @@ func _run() -> void:
 	logbook._read(6)
 	_check(not logbook._spread.visible, "loose leaves are not a colophon")
 	logbook.close_log()
+	var raw := StoryLogManager.get_entry("under_lake_signal").body as String
+	for first in [Story.Relay.WEST, Story.Relay.NORTH]:
+		var other := Story.Relay.WEST if first == Story.Relay.NORTH else Story.Relay.NORTH
+		GameManager.set_story_flag(first)
+		logbook.open_log()
+		logbook._by_id("under_lake_signal")
+		_check(not logbook._print.visible and logbook._detail_body.text == raw, "one bell is silent")
+		logbook.close_log()
+		GameManager.set_story_flag(other)
+		logbook.open_log()
+		_check(logbook._print.visible and logbook._detail_body.text.contains("你先吃"), "both sides answer")
+		_check(logbook.get_visible_entry_ids() == pages, "the reply never displaces a numbered leaf")
+		_check(StoryLogManager.get_entry("under_lake_signal").body == raw, "original note intact")
+		logbook.close_log()
+		GameManager.set_story_flag(first, false)
+		GameManager.set_story_flag(other, false)
 	_check(not get_tree().paused, "reading pause released")
 	if not failed:
 		print("BELL_CHRONICLE_AUDIT_OK")

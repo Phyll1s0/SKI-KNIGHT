@@ -36,9 +36,9 @@ func _build() -> void:
 		rider.floor_stop_on_slope=false
 		rider.floor_snap_length=12
 		rider.collision_layer=0
-		rider.position=lane.origin+Vector2(265,Land.LINE-26)
+		rider.position=lane.origin+Land.foot(lane.ground,265)+Vector2.UP*26
 		add_child(rider)
-		running.append({"rider":rider,"right":lane.width-265,"direction":1,"id":lane.id,"stall":0,"stage":ground})
+		running.append({"rider":rider,"right":lane.width-265,"direction":1,"id":lane.id,"stall":0,"stage":ground,"edge":Land.foot(lane.ground,lane.width-265)})
 
 func _physics_process(dt: float) -> void:
 	for i in range(running.size()-1,-1,-1):
@@ -61,7 +61,7 @@ func _physics_process(dt: float) -> void:
 			info.direction=-1
 			info.stall=0
 			if snag:
-				skier.position=info.stage.position+Vector2(info.right,Land.LINE-26)
+				skier.position=info.stage.position+info.edge+Vector2.UP*26
 			continue
 		info.stage.queue_free()
 		skier.queue_free()

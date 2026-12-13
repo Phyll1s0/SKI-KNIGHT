@@ -6,12 +6,17 @@ const FOOT := Vector2(192, 438)
 const HINGE := Vector2(285, 105)
 const BELL := Rect2(256, 105, 62, 111)
 
+@export var gallery := false
+var _bell: ShaderMaterial
 var _ring: Tween
 var swing := 0.0:
 	set(value):
 		if not is_equal_approx(swing, value):
 			swing = value
-			queue_redraw()
+			if _bell:
+				_bell.set_shader_parameter("swing", value * 0.22)
+			else:
+				queue_redraw()
 var latched := false:
 	set(value):
 		latched = value
@@ -19,6 +24,10 @@ var latched := false:
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	if gallery:
+		var frame := preload("res://scripts/systems/SignalArch.gd").bell(self, 117, -2)
+		frame.position = Vector2(21, 3)
+		_bell = frame.material as ShaderMaterial
 
 func strike(impulse: float) -> void:
 	if latched: return
@@ -29,6 +38,7 @@ func strike(impulse: float) -> void:
 		_ring.tween_property(self, "swing", impulse * angle, 0.16).set_ease(Tween.EASE_IN_OUT)
 
 func _draw() -> void:
+	if gallery: return
 	# The sign is planted; only the rope and bronze move in the old double-ring cadence.
 	draw_set_transform(-FOOT * SCALE, 0.0, Vector2.ONE * SCALE)
 	for piece in [Rect2(0, 0, 384, 105), Rect2(0, 105, 256, 111), Rect2(0, 216, 384, 232)]:

@@ -498,8 +498,7 @@ func cedar_wax() -> void:
 	await door("long_wick")
 	await use("winter_wax")
 	await use("cedar_wax")
-	await door("sap_kiln")
-	await door("pine_cellar")
+	await door("lantern_pitch")
 
 func night_baton() -> void:
 	await door("night_green")
@@ -562,8 +561,7 @@ func rill_race() -> void:
 	await door("press_gate")
 	await use("check_valve")
 	await use("rill_race")
-	await door("head_pool")
-	await door("sluice_house")
+	await door("red_flume")
 	await door("shingle")
 
 func tidal_clock() -> void:
@@ -650,9 +648,7 @@ func rescue_kite() -> void:
 	await check_tow("swallow_haul")
 	await signal_pass("gather_wind")
 	await use("rescue_kite")
-	await door("folded_wing")
-	await door("lost_train")
-	await door("kite_yard")
+	await door("kite_run")
 	await door("wake_arch")
 
 func organ_stop() -> void:
@@ -697,8 +693,7 @@ func ore_shift() -> void:
 	await use("weight_out")
 	await door("last_cart")
 	await use("ore_shift")
-	await door("spare_axle")
-	await door("sorting_gate")
+	await door("hollow_rail")
 	await door("tooth_cut")
 
 func bronze_eclipse() -> void:
@@ -760,8 +755,7 @@ func old_summit() -> void:
 	await vault("rise_three")
 	await door("old_mark")
 	await use("old_summit")
-	await door("flag_base")
-	await door("moss_gate")
+	await door("flag_fall")
 	await door("pale_caldera")
 
 func vault(key: String) -> void:

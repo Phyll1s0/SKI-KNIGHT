@@ -49,6 +49,7 @@ func _ready() -> void:
 	add_child(Exposure.side_route("GlacierMaze" if north else "TestMap",floor_shape,shelves))
 	_support_strips()
 	_mark_catch()
+	_place_bell()
 	var scenery := Node2D.new()
 	scenery.name="Cutaway"
 	scenery.z_index=-2
@@ -113,6 +114,15 @@ func _middle_room(defs: Array[Dictionary], id: String, title: String, mark: Stri
 		low = maxf(low,box[-1].y)
 	_room(defs,id,title,mark,edge[0].x,edge[-1].x,low,top)
 	defs[-1].outline = box
+
+func _place_bell() -> void:
+	var line := PackedVector2Array(strips[-1][2]) if north else bed
+	var x := 3120.0 if north else 5280.0
+	var at := Vector2(x, Ridge.height_at(line, x))
+	var pitch := atan2(Ridge.height_at(line, x + 54) - Ridge.height_at(line, x - 54), 108)
+	var bell := preload("res://scripts/systems/HandoffBell.gd").new()
+	bell.hang(self, at, pitch, north)
+
 
 func _mark_catch() -> void:
 	var gap: float = (strips[1][2][-1].x+strips[2][2][0].x)*0.5

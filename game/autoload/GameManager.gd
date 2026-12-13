@@ -44,6 +44,7 @@ var death_retry_pending: bool = false
 var story_flags: Dictionary = {}
 var discovered_rooms: Dictionary = {}
 # Logical room entry still drives checkpoints. Ink is earned separately by skiing.
+const Rows := preload("res://scripts/systems/SurveyRows.gd")
 const CHART_CELL := Vector2(96,72)
 const AREA_NAMES := {
 	"IntroCabin":"山脚小屋", "TestMap":"雪山入口", "GlacierMaze":"冰川迷宫",
@@ -53,6 +54,7 @@ const AREA_NAMES := {
 	"PackTraverse":"横山驮道", "NorthTraverse":"北壁冰脊", "EndingVillage":"山脚村庄",
 }
 var charted_tracks: Dictionary = {}
+var atlas_goal := ""
 var sighted_places: Dictionary = {}
 var current_room_scene: String = ""
 var current_room_id: String = ""
@@ -277,9 +279,8 @@ func chart_ground(scene: String, id: String, at: Vector2) -> void:
 	var reach := 2
 	if has_story_flag(StoryLogManager.LENS_FLAG) and EquipmentManager.has_equipment(EquipmentManager.Slot.GOGGLES):
 		reach += 1
-	for x in range(center.x-reach,center.x+reach+1):
-		for y in range(center.y-1,center.y+2):
-			cells["%d:%d"%[x,y]] = true
+	for y in range(center.y-1,center.y+2):
+		Rows.add(cells, y, center.x-reach, center.x+reach)
 	sheet[id] = cells
 	charted_tracks[scene] = sheet
 
@@ -289,9 +290,10 @@ func chart_has_room(scene: String, id: String) -> bool:
 func chart_shows(scene: String, id: String, at: Vector2) -> bool:
 	var cells: Dictionary = charted_tracks.get(scene,{}).get(id,{})
 	var cell := Vector2i((at/CHART_CELL).floor())
-	return cells.has("*") or cells.has("%d:%d"%[cell.x,cell.y])
+	return Rows.has(cells, cell)
 
-func restore_chart(saved: Variant, stamps: Variant = null) -> void:
+func restore_chart(saved: Variant, stamps: Variant = null, goal: Variant = "") -> void:
+	atlas_goal = ""
 	charted_tracks.clear()
 	sighted_places.clear()
 	if stamps is Dictionary:
@@ -309,13 +311,16 @@ func restore_chart(saved: Variant, stamps: Variant = null) -> void:
 				if not sheet is Dictionary: continue
 				cells = sheet.get(id,{})
 			if not cells is Dictionary: continue
-			var copy: Dictionary = cells.duplicate()
-			copy.erase("jumps")
+			var copy := Rows.from_save(cells)
 			if copy.is_empty(): continue
 			if not charted_tracks.has(scene): charted_tracks[scene] = {}
 			charted_tracks[scene][id] = copy
+			if goal is String and not goal.is_empty() and scene.get_file().get_basename() == goal:
+				atlas_goal = goal
 
 func enter_room(scene_path: String, room_id: String, room_name: String) -> void:
+	if not atlas_goal.is_empty() and scene_path.get_file().get_basename() == atlas_goal:
+		atlas_goal = ""
 	if current_room_scene == scene_path and current_room_id == room_id:
 		return
 	current_room_scene = scene_path
@@ -324,6 +329,7 @@ func enter_room(scene_path: String, room_id: String, room_name: String) -> void:
 	room_changed.emit(scene_path, room_id, room_name)
 
 func clear_room_progress() -> void:
+	atlas_goal = ""
 	discovered_rooms.clear()
 	charted_tracks.clear()
 	sighted_places.clear()

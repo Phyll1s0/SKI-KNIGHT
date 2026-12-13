@@ -2,22 +2,15 @@ extends RefCounted
 
 # Only names live in the index. The skier lands on the current terrain, not
 # coordinates copied from another revision of the level.
-const ACTS := [
-	["IntroCabin", "TestMap", "ForestPost", "PackTraverse"],
-	["GlacierMaze", "RimeWorks"],
-	["BlizzardHighlands", "WindAbbey"],
-	["IceCave", "ChimeFault", "NorthTraverse"],
-	["SnowyPeak", "MoonTraverse", "EndingVillage"]
-]
+const Journey := preload("res://scripts/systems/MountainJourney.gd")
+const ACTS := Journey.ACTS
 const KEEPERS := {
 	"star_vault": ["岚爪", "boss1_defeated", "IceLynxBoss"],
 	"wind_chapel": ["寒冰守卫", "boss2_defeated", "FrozenGuardBoss"],
 	"chain_crucible": ["雪崩巨人", "boss3_defeated", "AvalancheGiantBoss"],
 	"crown_sanctum": ["雪王", "final_boss_defeated", "SnowKingBoss"]
 }
-const BOOKS := {
-	"ForestPost": "Pine", "RimeWorks": "Rime", "WindAbbey": "Abbey", "ChimeFault": "Fault", "MoonTraverse": "Lune"
-}
+const BOOKS := Journey.BOOKS
 const ROOMS := {
 	"TestMap":
 	{
@@ -254,8 +247,8 @@ const STOPS := {
 		"RefitCache": "雪具配件",
 		"Prize": "旗阵奖品"
 	},
-	"PackTraverse": {"TraverseRest": "驮道营火", "SurveyRecord": "驮铃记录"},
-	"NorthTraverse": {"TraverseRest": "北壁营火", "SurveyRecord": "北壁记录"},
+	"PackTraverse": {"TraverseRest": "驮道营火", "SurveyRecord": "驮铃记录", "RelayBell": "鞍口回铃"},
+	"NorthTraverse": {"TraverseRest": "北壁营火", "SurveyRecord": "北壁记录", "RelayBell": "踏脊回铃"},
 	"EndingVillage": {"GuideNpc": "村口向导", "SmithNpc": "铁匠", "ChildNpc": "村里的孩子"}
 }
 const WARDENS := {

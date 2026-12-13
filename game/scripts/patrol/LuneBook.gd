@@ -332,6 +332,8 @@ func _init() -> void:
 	_old_summit()
 
 	_earthshine()
+	run_home("flag_fall", "旧旗雪脊", Vector2(5.29, 4.84), "old_summit", "old_mark", "pale_caldera", 6,
+		[bend(Land.MORAINE, CREST), bend(Land.WAVE, POSTS)])
 
 func _waxing_dial() -> void:
 	season("waxing_dial", 0)

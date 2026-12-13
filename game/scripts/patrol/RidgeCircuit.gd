@@ -70,12 +70,13 @@ func _ready() -> void:
 					path.id + "_rim",
 					path.origin + connection.place,
 					"right" if forward else "left",
-					book.home_link,
+					"melt_camp" if book.chapter == 1 and forward else book.home_link,
 					"portal",
 					"",
 					connection.lock
 				)
 				back.destination_scene = _leaving(forward)
+				back.destination_name = GameManager.AREA_NAMES[back.destination_scene.get_file().get_basename()]
 				path.exits.append(back)
 	var second := Spawn.new()
 	second.name = "SurveyLinkSummit"

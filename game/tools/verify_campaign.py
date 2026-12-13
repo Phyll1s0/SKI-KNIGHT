@@ -12,6 +12,7 @@ import tempfile
 GAME = Path(__file__).resolve().parents[1]
 SUITES = {
     "flow": ("CampaignLifecycle", "CampaignRoute", "MapGateFlow", "TrailStation", "FieldFolio", "Homecoming",
+             "TrailLab", "BellChronicle", "AtlasCourse",
              "GrandTour", "RidgeFloor", "RidgeJourney", "PassExtension", "CourseRun", "CompassJourney", "WindPace"),
     "animation": ("VisualAudio", "EnemyState", "RiderRecovery", "LatePatrol",
                   "RegionalRoster", "AlpineDuel", "FoundryCombat", "Workshop", "MotionContinuity"),
@@ -44,7 +45,11 @@ def run(game, engine, args, label, marker=None, wind_reference=None, clocks=None
         timing = re.search(r"^TOUR_CLOCK (.+)$", result.stdout, re.MULTILINE)
         ok = timing is not None
         if ok:
-            clocks[label] = json.loads(timing[1])
+            samples = json.loads(timing[1])
+            ok = (isinstance(samples, list) and len(samples) == 3
+                  and all(isinstance(t, int) and t > 0 for t in samples))
+            if ok:
+                clocks[label] = samples
     if ok and wind_reference is not None:
         trace = [line for line in result.stdout.splitlines() if line.startswith("WIND_TRACK ")]
         if not wind_reference:
@@ -113,6 +118,13 @@ def main():
                 print(f"{trip}: {ticks} physics ticks (journey, playable, moving/combat)")
             ratios = [a/b for a, b in zip(clocks["GrandTourAudit"], clocks["HomecomingAudit (keyboard)"])]
             print("Collection / main route: " + ", ".join(f"{value:.3f}x" for value in ratios))
+            # The 60 Hz time floors include the moving/combat sample, so
+            # extra fades, menus or waits cannot make a short route pass.
+            if (min(clocks["HomecomingAudit (keyboard)"]) < 60 * 60 * 60
+                    or min(clocks["GrandTourAudit"]) < 3 * 60 * 60 * 60
+                    or min(ratios) < 3.0):
+                print("FAIL  journey time or exploration ratio below target")
+                return 1
         print(f"{passed}/{total} audits passed")
         return int(passed != total)
 

@@ -84,6 +84,15 @@ const STATIONS := {
 
 # Bends keep longer bypasses clear of intermediate rooms. Ordered west to east.
 const BENDS := {
+	"east_cloth:spire_knot":[Vector2(-413,49),Vector2(-431,113),Vector2(-421,183)],
+	"air_strut:market_echo":[Vector2(-118,58),Vector2(-102,145),Vector2(-132,207)],
+	"east_eye:ring_seat":[Vector2(119,291),Vector2(106,363),Vector2(130,417)],
+	"evening_glass:star_lobby":[Vector2(-127,276),Vector2(-106,349),Vector2(-119,411)],
+	"kite_run:paper_wing":[Vector2(543,-28),Vector2(600,-55),Vector2(748,-62),Vector2(832,-37)],
+	"hollow_rail:last_cart":[Vector2(861,544),Vector2(957,537),Vector2(1012,515)],
+	"flag_fall:old_mark":[Vector2(981,530),Vector2(997,425)],
+	"post_yard:sled_shop":[Vector2(235,287),Vector2(278,177)],
+	"lantern_pitch:long_wick":[Vector2(110,163),Vector2(131,124)],
 	"rescue_post_balcony:mail_viaduct":[Vector2(713,-34),Vector2(713,128)],
 	"rescue_cast_choir:stamp_walk":[Vector2(831,-253),Vector2(814,-87),Vector2(1067,16),Vector2(1124,163)],
 	"rescue_prism_pass:rescue_prism_works":[Vector2(5,111),Vector2(5,240)],
@@ -180,12 +189,18 @@ static func paths(rooms: Array[Dictionary]) -> Array[Dictionary]:
 				a = target
 				b = room.id
 			var key := a+":"+b
-			# A second door back to the same chamber can be a latched return.
+			# Different latches on the two sides still share one ink stroke.
+			# Only a separate, physically parallel shortcut gets a second line.
 			var gate := locked(edge)
 			var kind := String(edge.get("kind","main"))
-			var pair := key + ":" + String(edge.get("unlock_flag",""))
-			if seen.has(pair): continue
-			seen[pair] = true
+			var parallel := key in ["broken_bridge_well:rescue_echo_hall","crown_steps:rescue_crown_hall"]
+			var pair := key + (":shortcut" if parallel and kind == "shortcut" else "")
+			if seen.has(pair):
+				var other: Dictionary = seen[pair]
+				other.locked = other.locked and gate
+				other.cave = other.cave or edge.has("passage_peer")
+				other.kinds[kind] = true
+				continue
 			var line := PackedVector2Array([known[a]])
 			var delta: Vector2 = known[b]-known[a]
 			var bends: Array = BENDS.get(key,[])
@@ -194,12 +209,14 @@ static func paths(rooms: Array[Dictionary]) -> Array[Dictionary]:
 			else:
 				var side := 1 if (key.hash() % 2 == 0) else -1
 				var bend := delta.normalized().orthogonal() * side * minf(16,delta.length()*0.13)
-				if key in ["broken_bridge_well:rescue_echo_hall","crown_steps:rescue_crown_hall"]:
+				if parallel:
 					bend = delta.normalized().orthogonal() * (43 if kind=="shortcut" else -43)
 				line.append(known[a] + delta*0.31 + bend)
 				line.append(known[a] + delta*0.71 + bend*0.7)
 			line.append(known[b])
-			links.append({"a":a,"b":b,"line":line,"locked":gate,"cave":edge.has("passage_peer"),"kind":kind})
+			var link := {"a":a,"b":b,"line":line,"locked":gate,"cave":edge.has("passage_peer"),"kind":kind,"kinds":{kind:true}}
+			links.append(link)
+			seen[pair] = link
 	return links
 
 # Follow actual directed exits. Drawing both directions of a pass only once must
@@ -227,20 +244,28 @@ static func route(rooms: Array[Dictionary], start: String, goal: String) -> Arra
 	return result
 
 static func stroke(c: Control, links: Array[Dictionary], view: Transform2D, route_ids: Array[String], compact: bool) -> void:
-	var strokes := []
+	var width := 2.6 if compact else 7.4
+	var ordered := []
 	var highlights := []
 	for link in links:
-		var line := INK.PROFILE.curved(view*link.line,7.0 if compact else 26.0)
+		var line := INK.PROFILE.curved(view * link.line, 7.0 if compact else 26.0)
 		var i := route_ids.find(link.a)
-		if not link.locked and i>=0 and abs(route_ids.find(link.b)-i)==1 and route_ids.has(link.b):
+		if not compact and not link.locked and i >= 0 and route_ids.has(link.b) and absi(route_ids.find(link.b)-i) == 1:
 			highlights.append(line)
-		strokes.append(line)
-	var width := 2.6 if compact else 7.4
-	for line in strokes: INK.PROFILE.stroke(c,line,INK.PROFILE.SHADE,width+3.5)
-	for line in strokes: INK.PROFILE.stroke(c,line,INK.PROFILE.SNOW,width)
-	if compact: return
-	for line in strokes: INK.PROFILE.stroke(c,line,INK.PROFILE.ROCK,width-2.6)
-	for line in highlights: INK.PROFILE.stroke(c,line,GOLD,2.7)
+		else:
+			ordered.append(line)
+	# Finish every bridge before inking the next. A dark break at a crossing
+	# means grade separation; only a station circle joins different trails.
+	var unlit := ordered.size()
+	ordered.append_array(highlights)
+	for i in ordered.size():
+		var line: PackedVector2Array = ordered[i]
+		INK.PROFILE.stroke(c, line, INK.PROFILE.SHADE, width + (3.5 if compact else 6.0))
+		INK.PROFILE.stroke(c, line, INK.PROFILE.SNOW, width)
+		if not compact:
+			INK.PROFILE.stroke(c, line, INK.PROFILE.ROCK, width - 2.6)
+			if i >= unlit:
+				INK.PROFILE.stroke(c, line, GOLD, 2.7)
 
 static func relief(c: Control, _room: Dictionary, pos: Vector2, selected: bool, match_filter: bool, width: float, preview := false, scale := 1.0) -> void:
 	var radius := clampf(width*0.45,10.0,17.0)
