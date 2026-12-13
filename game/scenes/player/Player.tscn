@@ -16,6 +16,7 @@ floor_snap_length = 12.0
 floor_stop_on_slope = false
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
+z_index = 2
 position = Vector2(0, -4)
 scale = Vector2(0.40, 0.40)
 texture = ExtResource("2")

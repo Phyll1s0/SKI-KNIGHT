@@ -10,7 +10,7 @@ A 2D skiing action-exploration adventure, built in Godot 4.
   <img src="https://img.shields.io/badge/Godot-4.6%2B-478CBF?logo=godotengine&logoColor=white" alt="Godot 4.6 or newer">
   <img src="https://img.shields.io/badge/Language-GDScript-5B9B56" alt="Written in GDScript">
   <img src="https://img.shields.io/badge/Campaign-5%20Acts%20%2B%20Epilogue-3A7CA5" alt="Five playable acts and village epilogue">
-  <img src="https://img.shields.io/badge/QA-43%20Headless%20Audits-D7A23B" alt="43 automated Godot campaign audits">
+  <img src="https://img.shields.io/badge/QA-49%20Headless%20Audits-D7A23B" alt="49 automated Godot campaign audits">
 </p>
 
 <p>
@@ -94,7 +94,8 @@ The soundtrack is original. The unmetered beds in Acts I, III and IV use additiv
 ### Layers Beneath and Across the Mountain
 
 - **Behind the Trail (`RescuePassage` & `BackMountain`):** Beside each region's rescue bell sits a recessed mountain arch. Press **F** on the ground to step inside—every act hides a two-layer interior circuit with its own mechanism (sorting racks, thawing pipes, storm sails, acoustic shaft, watchtower telescope), a one-way latch shortcut, a witness letter, and a deeper back-mountain keepsake.
-- **Mountain Wells (`MountainWell`):** In Acts III–V, vertical stone wells topped with windmill vanes, ice prisms, or lunar arches cut through the mountain between outdoor rooms and hold collectible equipment refit parts.
+- **Mountain Wells (`MountainWell`):** Catch an updraft through the windmill beams, ride a hoist behind the frozen falls, or double back across the moonlit arcade. Each climb reconnects with a higher trail and hides a refit part.
+- **Compass runs (`FlagRun`):** Look for the red pennant at the highland lake and on the summit approach. A blue flag marks the last safe landing. Paired flags call for a second jump. Miss a gap and you return to the flag without losing health or moving your save point.
 - **Across the Divide (`PackTraverse` & `NorthTraverse`):** At the training ridge's mail viaduct, look for the chevron signpost and press **F**. Two high-altitude traverse corridors connect all five chapters through unlockable home stations and a boss-gated saddle pass—follow the sheltered pack road without jumping, or climb the broken stone viaduct for a surveyor's cache.
 
 ![The knight at the broken pack-road viaduct beside a snow-dusted survey chest](docs/blog/images/divide-viaduct.webp)
@@ -216,7 +217,7 @@ game/
 │   ├── systems/      # MountainVista, AlpineExposure, AlpineStructures, TrailHardware,
 │   │                 # TrailProp, TrailEdges, Firn, SnowContact, RescuePassage, MountainWell, ...
 │   └── ui/           # MountainChart, TerrainSurvey, TrailChartInk, MapMarkerLayout, RefitBench, ...
-├── tests/            # 41 audit scenes + visual snapshot scenes
+├── tests/            # 43 audit scenes + visual snapshot scenes
 └── tools/            # verify_campaign.py, preview_web.cjs, build_audio_assets.py,
                       # build_generated_atlases.py, pack_alpine_cast.py
 ```
@@ -226,12 +227,12 @@ game/
 From the repository root, run the clean-room QA runner (copies only Git-tracked files into a temporary directory, performs a fresh Godot asset import, and runs every audit against a disposable save profile):
 
 ```bash
-python3 game/tools/verify_campaign.py                   # Full 43-audit suite
+python3 game/tools/verify_campaign.py                   # Full 49-audit suite
 python3 game/tools/verify_campaign.py --suite flow      # Saves, gates, stations, training and full journeys
 python3 game/tools/verify_campaign.py --suite animation # Movement, impacts, enemies, and audio
 ```
 
-The flow suite checks the camp loadout, journal, surveyed exits and four complete, input-only trips from a new slot to the village. The gamepad run takes the high descent. One keyboard run takes the valley and tests a loss and rematch in each keeper chamber. A second crosses the patrol gallery, fights both early sentinels, and returns via the watchtower ridge and buried river. A third explores the east shore and foundry vault, rides the hoist both ways, and rings the village bell with both keepsakes. Two shorter runs take the cabin letter on approach, use one edge spring to clear the roof vent, and complete the slalom on keyboard and gamepad.
+The flow suite checks the camp loadout, journal, surveyed exits and five complete, input-only trips from a new slot to the village. The gamepad run takes the high descent. One keyboard run takes the valley and tests a loss and rematch in each keeper chamber. A second crosses the patrol gallery, fights both early sentinels, and returns via the watchtower ridge and buried river. A third explores the east shore and foundry vault, rides the hoist both ways, and rings the village bell with both keepsakes. A fourth recovers from a missed landing, resumes at camp from the main menu, and carries both compasses over the moon gallery to the last keeper. The wind check compares the same ski line at 30, 60 and 120 render frames per second. The cabin run takes the letter on approach, uses one edge spring to clear the roof vent, and completes the slalom on both keyboard and gamepad at 60 fps and at a deliberately slow 8 fps.
 
 The animation suite checks all 19 patrol species and five elites in their own terrain. It samples visible poses in combat, checks interrupted strides and slope turns, and compares the height of each elite to the tallest local patrol.
 

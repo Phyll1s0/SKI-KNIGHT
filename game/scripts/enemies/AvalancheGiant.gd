@@ -191,6 +191,9 @@ func _update_visual() -> void:
 		State.SLAM_LAND:
 			POSES.play(sprite, [8, 9], _state_timer, 0.18)
 		State.RECOVERY:
+			if _last_attack.is_empty():
+				sprite.frame = 0
+				return
 			var recover_start := 5
 			match _last_attack:
 				"slam": recover_start = 9
@@ -221,49 +224,36 @@ func play_narrative_intro_pose() -> void:
 	slam_area.monitoring = false
 	avalanche_area.monitoring = false
 	velocity.x = 0.0
+	_set_facing(_player.global_position.x - global_position.x if is_instance_valid(_player) else -1.0)
 	_change_state(State.SLAM_LAND)
-	if sprite != null:
-		var rest_position := sprite.position
-		var rest_scale := sprite.scale
-		var pull := create_tween().set_parallel(true)
-		pull.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		pull.tween_property(sprite, "position", rest_position + Vector2(0.0, -7.0), 0.38)
-		pull.tween_property(sprite, "scale", Vector2(rest_scale.x * 0.96, rest_scale.y * 1.05), 0.38)
-		await pull.finished
-		_spawn_narrative_chains()
-		var strike := create_tween().set_parallel(true)
-		strike.set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-		strike.tween_property(sprite, "position", rest_position + Vector2(0.0, 12.0), 0.16)
-		strike.tween_property(sprite, "scale", Vector2(rest_scale.x * 1.06, rest_scale.y * 0.92), 0.16)
+	if _using_generated_sheet:
+		# Lift the entire linkage, then separate the two halves on impact.
+		_set_chain_pull(0.0)
+		var strike := create_tween()
+		strike.tween_method(_set_chain_pull, 0.0, 1.0, 0.38)
+		strike.tween_method(_set_chain_pull, 1.0, 2.0, 0.16)
 		await strike.finished
-		var settle := create_tween().set_parallel(true)
-		settle.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		settle.tween_property(sprite, "position", rest_position, 0.34)
-		settle.tween_property(sprite, "scale", rest_scale, 0.34)
+		_spawn_narrative_chains()
+		var settle := create_tween()
+		settle.tween_method(_set_chain_pull, 2.0, 3.0, 0.34)
 		await settle.finished
 	_combat_grace_timer = maxf(_combat_grace_timer, 1.35)
 	_recovery_duration = 0.80
 	_narrative_intro_active = false
 	_change_state(State.RECOVERY)
+	counter_open = false
+
+func _set_chain_pull(t: float) -> void:
+	if t < 1.0:
+		POSES.play(sprite, [0,3,8], t, 1.0)
+	elif t < 2.0:
+		POSES.play(sprite, [8,9], t-1.0, 1.0)
+	else:
+		POSES.play(sprite, [9,3,0], t-2.0, 1.0)
 
 func _spawn_narrative_chains() -> void:
-	if has_node("NarrativeChains"):
-		return
-	var chains := Node2D.new()
-	chains.name = "NarrativeChains"
-	chains.z_index = -1
-	add_child(chains)
-	for side in [-1.0, 1.0]:
-		var chain := Line2D.new()
-		chain.width = 5.0
-		chain.default_color = Color(0.34, 0.60, 0.78, 0.84)
-		chain.points = PackedVector2Array([
-			Vector2(side * 34.0, 4.0),
-			Vector2(side * 66.0, 18.0),
-			Vector2(side * 92.0, 10.0),
-			Vector2(side * 126.0, 30.0),
-		])
-		chains.add_child(chain)
+	const Imprint := preload("res://scripts/effects/KeeperImprint.gd")
+	Imprint.place(self, Imprint.Kind.LINKS, Vector2(0,18))
 
 func _set_facing(dir: float) -> void:
 	if is_zero_approx(dir):

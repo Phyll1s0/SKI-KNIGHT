@@ -1,5 +1,6 @@
 extends "res://scripts/systems/InteractionTarget.gd"
 
+const Ink := preload("res://scripts/ui/SummitUI.gd")
 const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHelper.gd")
 
 @export_multiline var note_text: String = ""
@@ -15,10 +16,11 @@ const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHe
 @onready var title_label: Label = $NoteCanvas/NotePanel/Margin/VBox/TitleLabel
 @onready var body_label: Label = $NoteCanvas/NotePanel/Margin/VBox/BodyLabel
 @onready var signature_label: Label = $NoteCanvas/NotePanel/Margin/VBox/SignatureLabel
-@onready var close_tip: Label = $NoteCanvas/NotePanel/Margin/VBox/CloseTip
+@onready var fold: Button = $NoteCanvas/Dim/Fold
 
 var _player_nearby: bool = false
 var _open: bool = false
+var _unfold: Tween
 var _did_pause_tree: bool = false
 var _resolved_entry_id: String = ""
 
@@ -39,6 +41,7 @@ func _ready() -> void:
 	note_panel.visible = false
 	_INTERACTION_VISUALS.expand_collision_shape(self, interaction_radius, Vector2(200.0, 130.0))
 	_apply_note_font_overrides()
+	fold.pressed.connect(_toggle_note)
 	body_label.text = note_text
 	title_label.text = entry_title
 	signature_label.text = signature_text
@@ -66,30 +69,28 @@ func _refresh_input_hints() -> void:
 		KeybindManager.get_prompt_text("interact"),
 		prompt_action_text,
 	]
-	close_tip.text = "[ %s ] 收起   [ %s ] 关闭" % [
-		KeybindManager.get_prompt_text("interact"),
-		KeybindManager.get_prompt_text("ui_cancel"),
-	]
+	fold.text = "[ %s ]  收起" % KeybindManager.get_prompt_text("interact")
 
 func _apply_note_font_overrides() -> void:
-	title_label.add_theme_font_override("font", _make_font_variation(2))
-	prompt_label.add_theme_font_override("font", _make_font_variation(1))
-	body_label.add_theme_font_override("font", _make_font_variation(1))
-	signature_label.add_theme_font_override("font", _make_font_variation(2))
-	close_tip.add_theme_font_override("font", _make_font_variation(1))
-
-func _make_font_variation(glyph_spacing: int) -> FontVariation:
-	var base_font: Font = SceneManager.get_ui_font()
-	var font := FontVariation.new()
-	font.base_font = base_font
-	font.spacing_glyph = glyph_spacing
-	return font
+	Ink.heading(title_label, 39)
+	title_label.add_theme_color_override("font_color", Color("#233645"))
+	for label in [prompt_label, body_label, signature_label, fold]:
+		label.add_theme_font_override("font", SceneManager.get_ui_font())
+	Ink.style_button(fold)
 
 func _toggle_note() -> void:
 	_open = not _open
+	if _unfold: _unfold.kill()
 	dim.visible = _open
 	note_panel.visible = _open
 	if _open:
+		note_panel.pivot_offset = note_panel.size * 0.5
+		_unfold = create_tween().set_parallel(true).set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		_unfold.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_unfold.tween_property(dim, "modulate:a", 1.0, 0.14).from(0.0)
+		_unfold.tween_property(note_panel, "modulate:a", 1.0, 0.14).from(0.0)
+		_unfold.tween_property(note_panel, "scale", Vector2.ONE, 0.19).from(Vector2.ONE * 0.95)
+		_unfold.tween_property(note_panel, "rotation", 0.0, 0.19).from(-0.024)
 		mark_read()
 		if not get_tree().paused:
 			get_tree().paused = true

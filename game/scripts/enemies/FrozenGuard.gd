@@ -156,6 +156,9 @@ func _update_visual() -> void:
 		State.SPINNING:
 			POSES.play(sprite, [4, 5, 6], _state_timer, 0.32)
 		State.RECOVERY:
+			if _last_attack.is_empty():
+				sprite.frame = 0
+				return
 			var recover_start := 6 if _last_attack == "spin" else (9 if _last_attack == "slam" else 5)
 			POSES.play(sprite, [recover_start, 3, 0], _state_timer, _recovery_duration)
 		State.SLAM_WINDUP:
@@ -183,47 +186,28 @@ func play_narrative_intro_pose() -> void:
 	spin_area.monitoring = false
 	slam_area.monitoring = false
 	velocity.x = 0.0
-	_set_facing(1.0)
+	_set_facing(_player.global_position.x - global_position.x if is_instance_valid(_player) else -1.0)
 	_change_state(State.BASH_WINDUP)
-	if sprite != null:
-		var rest_position := sprite.position
-		var rest_rotation := sprite.rotation
-		var brace := create_tween().set_parallel(true)
-		brace.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		brace.tween_property(sprite, "position", rest_position + Vector2(5.0, 10.0), 0.42)
-		brace.tween_property(sprite, "rotation", rest_rotation + 0.045, 0.42)
+	if _using_generated_sheet:
+		var brace := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		brace.tween_method(_set_shield_brace, 0.0, 1.0, 0.42)
 		await brace.finished
 		_spawn_narrative_gate_seal()
-		var settle := create_tween().set_parallel(true)
-		settle.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		settle.tween_property(sprite, "position", rest_position, 0.34)
-		settle.tween_property(sprite, "rotation", rest_rotation, 0.34)
+		var settle := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		settle.tween_method(_set_shield_brace, 1.0, 0.0, 0.34)
 		await settle.finished
 	_combat_grace_timer = maxf(_combat_grace_timer, 1.35)
 	_recovery_duration = 0.75
 	_narrative_intro_active = false
 	_change_state(State.RECOVERY)
+	counter_open = false
+
+func _set_shield_brace(t: float) -> void:
+	POSES.play(sprite, [0,3,4,5], t, 1.0)
 
 func _spawn_narrative_gate_seal() -> void:
-	if has_node("NarrativeGateSeal"):
-		return
-	var seal := Node2D.new()
-	seal.name = "NarrativeGateSeal"
-	seal.position = Vector2(40.0, 15.0)
-	seal.z_index = -1
-	add_child(seal)
-	var segments: Array[PackedVector2Array] = [
-		PackedVector2Array([Vector2(-34, 0), Vector2(34, 0)]),
-		PackedVector2Array([Vector2(0, -34), Vector2(0, 34)]),
-		PackedVector2Array([Vector2(-24, -24), Vector2(24, 24)]),
-		PackedVector2Array([Vector2(-24, 24), Vector2(24, -24)]),
-	]
-	for points in segments:
-		var line := Line2D.new()
-		line.width = 3.0
-		line.default_color = Color(0.38, 0.82, 1.0, 0.72)
-		line.points = points
-		seal.add_child(line)
+	const Imprint := preload("res://scripts/effects/KeeperImprint.gd")
+	Imprint.place(self, Imprint.Kind.LOCK, Vector2(76.0*_facing,-12))
 
 func _set_facing(dir: float) -> void:
 	if is_zero_approx(dir):

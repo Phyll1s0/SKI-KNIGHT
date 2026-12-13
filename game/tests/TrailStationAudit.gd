@@ -136,7 +136,11 @@ func _test_reach(p: CharacterBody2D, note) -> void:
 			get_tree().paused = false
 		await _frames(10)
 		_expect(p.is_on_floor() and note.has_open_panel() == (not interrupted), "pause cancels early reach; uninterrupted landing reads")
-		if note.has_open_panel(): _press_interact()
+		if note.has_open_panel():
+			_expect(note.fold.is_visible_in_tree() and note.fold.get_global_rect().position.y >= note.note_panel.get_global_rect().end.y,
+				"fold stays on the dark margin below the illustrated letter")
+			note.fold.pressed.emit()
+			_expect(not get_tree().paused and not InteractionFocus.has_open_panel(), "folding a note returns control to the skier")
 	p.travel_rescue_passage(Vector2(286, 640))
 	p.velocity.y = -130
 	await _frames(2)

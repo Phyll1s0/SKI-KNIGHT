@@ -3,6 +3,7 @@ extends Node2D
 const SnowCrossing := preload("res://scripts/systems/SnowCrossing.gd")
 const MOUTH := preload("res://scripts/systems/WellMouth.gd")
 const PLATES := preload("res://assets/generated/backgrounds/mountain_wells.webp")
+const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 const ROCK := preload("res://assets/generated/terrain/back_mountain_schist.webp")
 const WIDTH := 1880
 # The cutaways share the rescue galleries' sheltered depth plane, not their doors.
@@ -16,8 +17,8 @@ const ROUTES := {
 			[2,"gauge_traverse",Vector2(5350,483.26),Vector2(1480,351)]],
 		"bed":[Vector2(0,951),Vector2(270,951),Vector2(810,988),Vector2(1420,960),Vector2(WIDTH,960)],
 		"ledges":[[Vector2(320,620),Vector2(760,658),Vector2(1230,700),Vector2(1680,700)],
-			[Vector2(380,530),Vector2(825,433),Vector2(1320,351),Vector2(1700,351)]],
-		"turns":[[Vector2(1440,960),Vector2(1440,700)],[Vector2(400,627),Vector2(400,526)]]
+			[Vector2(380,505),Vector2(825,433),Vector2(1320,351),Vector2(1700,351)]],
+		"turns":[[Vector2(1440,960),Vector2(1440,700)],[Vector2(400,627),Vector2(400,502)]]
 	},
 	"IceCave": {
 		"mark":MOUTH.Mark.ICE, "key":"prism", "origin":Vector2(320,-1680),
@@ -34,16 +35,16 @@ const ROUTES := {
 	},
 	"SnowyPeak": {
 		"mark":MOUTH.Mark.MOON, "key":"lune", "origin":Vector2(3600,-1680),
-		"cache":Vector2(1330,362.5),
+		"cache":Vector2(1330,362.5), "supply":Vector2(1110,624),
 		"names":["藏月门","星仪回廊","月弧天台"], "landmark":"镂空的铜月与天窗",
 		"ports":[[0,"pilgrimage_ridge",Vector2(902,822),Vector2(190,959)],
 			[2,"crown_steps",Vector2(1680,346),Vector2(1660,324)]],
 		"bed":[Vector2(0,959),Vector2(340,959),Vector2(870,998),Vector2(1180,975),Vector2(WIDTH,946)],
-		"ledges":[[Vector2(1050,895),Vector2(1330,832),Vector2(1530,751),Vector2(1740,751)],
-			[Vector2(365,547),Vector2(710,570),Vector2(1130,622),Vector2(1460,665),Vector2(1600,670)],
-			[Vector2(445,456),Vector2(750,426),Vector2(1000,416)],
+		"ledges":[[Vector2(1050,895),Vector2(1330,832),Vector2(1530,785),Vector2(1740,785)],
+			[Vector2(365,547),Vector2(710,570),Vector2(1130,622),Vector2(1460,665),Vector2(1720,665)],
+			[Vector2(445,434),Vector2(750,426),Vector2(1000,416)],
 			[Vector2(1104,407),Vector2(1410,347),Vector2(1570,324),Vector2(1790,324)]],
-		"turns":[[Vector2(1530,751),Vector2(1530,668)],[Vector2(493,556),Vector2(493,451)]],
+		"turns":[[Vector2(1530,785),Vector2(1530,665)],[Vector2(493,556),Vector2(493,433)]],
 		"runout":[Vector2(1260,475),Vector2(1410,414),Vector2(1530,357),Vector2(1570,346),Vector2(1780,346),Vector2(1860,362),Vector2(1980,391),Vector2(2140,458),Vector2(2260,532),Vector2(2310,558)]
 	}
 }
@@ -66,6 +67,7 @@ func build(map: Node2D, rooms: Array[Dictionary], design: Dictionary) -> void:
 		_mass("Wall",PackedVector2Array([Vector2(x,-50),Vector2(x+18,-50),Vector2(x+18,1230),Vector2(x,1230)]))
 	for pts: Array in route.ledges:
 		_shelf(pts)
+	_support_galleries()
 	if route.has("runout"):
 		var runout := _shelf(route.runout, -position)
 		_support_runout(map,runout)
@@ -84,6 +86,7 @@ func build(map: Node2D, rooms: Array[Dictionary], design: Dictionary) -> void:
 		wind.scale = Vector2(1.95,0.74)
 		wind.lift_speed = -407
 		add_child(wind)
+	_seat_turn_marks()
 	turn_marks = Node2D.new()
 	turn_marks.z_index = -2
 	turn_marks.draw.connect(_draw_turns)
@@ -98,6 +101,13 @@ func build(map: Node2D, rooms: Array[Dictionary], design: Dictionary) -> void:
 	cache.interaction_radius = 76
 	cache.contributes_to_trail = false
 	add_child(cache)
+	if route.has("supply"):
+		var supply := preload("res://scenes/systems/SupplyPoint.tscn").instantiate()
+		supply.name = "GallerySupply"
+		supply.position = route.supply
+		supply.display_name = route.names[1] + "补给点"
+		supply.cooldown_seconds = 18.0
+		add_child(supply)
 	_register_rooms(map,rooms)
 
 func _register_rooms(map: Node2D, rooms: Array[Dictionary]) -> void:
@@ -233,13 +243,34 @@ func _draw_ledge(c: Node2D, shell: PackedVector2Array, top: PackedVector2Array) 
 	var slate: Color = MOUTH.SLATE[route.mark]
 	c.draw_colored_polygon(shell,Color.WHITE,uv,ROCK)
 	c.draw_colored_polygon(shell,Color(slate.darkened(0.22),0.44))
-	var tint := Color("#ffe6d7") if route.mark==MOUTH.Mark.MOON else Color("#bce5ff")
-	preload("res://scripts/systems/Firn.gd").crest(c,top,33.0,tint,true)
+	var tint: Color = [Color("#f5e7da"), Color("#bce5ff"), Color("#ffe6d7")][route.mark]
+	preload("res://scripts/systems/Firn.gd").crest(c,top,41.0,tint,true)
+
+func _support_galleries() -> void:
+	var bed := PackedVector2Array(route.bed)
+	var lower := PackedVector2Array(route.ledges[0])
+	var upper := PackedVector2Array(route.ledges[1])
+	match route.mark:
+		MOUTH.Mark.VANE:
+			Span.span(self, Span.TRESTLE, lower.slice(0,2), bed)
+			Span.span(self, Span.TRESTLE, lower.slice(1), bed, -5, true)
+			Span.span(self, Span.TRESTLE, upper.slice(0,2), lower, -5, true)
+			Span.span(self, Span.TRESTLE, upper.slice(1), lower)
+		MOUTH.Mark.ICE:
+			Span.span(self, Span.PRISM, lower, bed)
+			Span.span(self, Span.PRISM, upper, lower, -5, true)
+		MOUTH.Mark.MOON:
+			Span.span(self, Span.GRANITE, lower, bed)
+			# The east pier rests on the rising spur; the west pier on the lakebed.
+			var landing := bed.slice(0,3)
+			landing.append_array(lower)
+			Span.span(self, Span.MOON, upper, landing)
+			for i in [2,3]:
+				Span.span(self, Span.MASONRY, PackedVector2Array(route.ledges[i]), upper, -5, i==3)
 
 # The runout is outside the cave. Its local coordinates match the outdoor
 # trails, so the piers can follow the real snowbed without adding collision.
 func _support_runout(map: Node2D, runout: StaticBody2D) -> void:
-	const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 	var edge := PackedVector2Array(route.runout)
 	if route.mark == MOUTH.Mark.ICE:
 		var lower: SnowCrossing = map.get_node("MeltGalleryEast")
@@ -260,12 +291,21 @@ func _support_runout(map: Node2D, runout: StaticBody2D) -> void:
 		bank.draw.connect(Contour.draw_wall.bind(bank, edge.slice(-4), bed,
 			Contour.Stone.WIND, Color("#98a6c5"), Rect2(1810,359,530,347)))
 
+var _turn_feet := PackedVector2Array()
+
+func _seat_turn_marks() -> void:
+	const Contour := preload("res://scripts/systems/RidgeContour.gd")
+	var floors: Array = route.ledges.slice(0,2) if route.mark == MOUTH.Mark.MOON else [route.bed, route.ledges[0]]
+	for i in route.turns.size():
+		var base: Vector2 = route.turns[i][0]
+		var x := base.x + (47 if base.x>WIDTH/2 else -47)
+		_turn_feet.append(Vector2(x,Contour.height_at(PackedVector2Array(floors[i]),x)))
+
 func _draw_turns() -> void:
-	for pair: Array in route.turns:
-		var base: Vector2 = pair[0]
-		var end: Vector2 = pair[1]
-		var side := 1 if base.x>WIDTH/2 else -1
-		var foot := base+Vector2(47*side,0)
+	for i in route.turns.size():
+		var base: Vector2 = route.turns[i][0]
+		var end: Vector2 = route.turns[i][1]
+		var foot := _turn_feet[i]
 		turn_marks.draw_line(foot,foot+Vector2.UP*53,Color("#624f46"),5,true)
 		MOUTH.emblem(turn_marks,foot+Vector2.UP*55,route.mark,0.84,clock)
 		for j in 5:

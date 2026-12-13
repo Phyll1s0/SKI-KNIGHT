@@ -28,8 +28,11 @@ func _ready() -> void:
 	# A full doorway under the upper abutment, with a clear floor to the foundry.
 	Span.span(self, Span.FOUNDRY, PackedVector2Array([Vector2(3428,1296),Vector2(3826,1296)]),
 		PackedVector2Array([Vector2(3428,1520),Vector2(3826,1538)]), -2)
-	Art.place(self, "ShaftButtress", Art.CRAG, Vector2(3546,1323),
-		Vector2(229,556), Color("#6395b6"), -3)
+	Art.place(self, "ShaftButtress", Art.CRAG, Vector2(3540,1318),
+		Vector2(221,538), Color("#5e8baa"), -3)
+	var spur := Art.place(self, "HatchRime", Art.SERAC, Vector2(3240,1118),
+		Vector2(132,316), Color("#608eaf"), -1)
+	spur.flip_v = true
 	var floor_face := PackedVector2Array(BED)
 	floor_face.append_array(PackedVector2Array([Vector2(3520,1930), Vector2(365,1930)]))
 	_solid("Riverbed", floor_face)

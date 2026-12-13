@@ -8,6 +8,7 @@ var rider: CharacterBody2D
 var into_wall := false
 var right_reach := 87.0
 var timber_hatch := false
+var wayfinder := false
 var depth_marks := 0
 var keeper_index := -1
 var return_mark := false
@@ -37,9 +38,10 @@ func _ready() -> void:
 		mouth.kind = mouth.Kind.ENTRANCE
 		mouth.compact = true
 		mouth.keeper_index = keeper_index
-		if keeper_index >= 0:
+		if keeper_index >= 0 or wayfinder:
 			$Bell.hide()
 		mouth.timbered = timber_hatch
+		mouth.wayfinder = wayfinder
 		mouth.z_as_relative = false
 		mouth.z_index = -3
 		add_child(mouth)

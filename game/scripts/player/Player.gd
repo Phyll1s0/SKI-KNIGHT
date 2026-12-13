@@ -39,6 +39,8 @@ const EDGE_WINDOW := 0.78
 var edge_time := 0.0
 var edge_speed := 0.0
 var _spring_jump := false
+const _AIR_KICK_TIME := 0.28
+var _air_kick := 0.0
 var _edge_planted := false
 var _strike_speed := 0.0
 var _brake_held := false
@@ -58,6 +60,7 @@ var _passage_shade: ColorRect
 const _DEPTH_IN := 0.26
 const _DEPTH_OUT := 0.23
 var _depth_elapsed := -1.0
+var _flag_recovery := false
 var _depth_target := Vector2.ZERO
 var _depth_foot := Vector2.ZERO
 var _depth_start_scale := Vector2.ONE
@@ -341,6 +344,7 @@ func _physics_process(delta: float) -> void:
 	_landing_squash_timer = maxf(_landing_squash_timer - delta, 0.0)
 	_jump_stretch_timer = maxf(_jump_stretch_timer - delta, 0.0)
 	_attack_visual_timer = maxf(_attack_visual_timer - delta, 0.0)
+	_air_kick = maxf(_air_kick - delta, 0.0)
 	_contact_hold = maxf(0.0,_contact_hold-delta)
 	_fieldwork_remaining = maxf(0.0,_fieldwork_remaining-delta)
 	_stride_phase = fmod(_stride_phase+absf(velocity.x)*delta/37.0,TAU)
@@ -535,8 +539,9 @@ func _handle_movement(delta: float) -> void:
 			)
 
 func _skimming_lip(drop: float) -> bool:
-	return drop >= 0.0 and drop < 24.0 and absf(velocity.x) > 130.0 \
-		and velocity.y >= 0.0 and _current_anim_name in ["ski", "glide"]
+	# A trailing boot can touch the lip again for one tick, even at walking speed.
+	var allowance := 24.0 if absf(velocity.x) > 130.0 else 6.0
+	return drop >= 0.0 and drop < allowance and velocity.y >= 0.0 and _current_anim_name in ["ski", "glide"]
 
 func _update_fall_damage_state(was_on_floor: bool, on_floor_now: bool) -> void:
 	if on_floor_now:
@@ -569,6 +574,7 @@ func _place_in_passage(at: Vector2) -> void:
 	_cancel_swing()
 	_clear_edge()
 	_spring_jump = false
+	_air_kick = 0.0
 	_skis.set_down = false
 	_jump_buffer_timer = 0.0
 	_coyote_timer = 0.0
@@ -595,6 +601,15 @@ func is_traversing_depth() -> bool:
 func enter_depth_passage(mouth: Vector2, destination: Vector2) -> bool:
 	if is_traversing_depth() or _is_dead or not is_on_floor():
 		return false
+	_begin_passage(mouth, destination, false)
+	return true
+
+func return_to_flag(destination: Vector2) -> void:
+	if is_traversing_depth() or _is_dead: return
+	_begin_passage(global_position + Vector2.DOWN * 98, destination, true)
+
+func _begin_passage(mouth: Vector2, destination: Vector2, recovery: bool) -> void:
+	_flag_recovery = recovery
 	_cancel_swing()
 	_fieldwork_remaining = 0.0
 	if anim: anim.pause()
@@ -619,13 +634,15 @@ func enter_depth_passage(mouth: Vector2, destination: Vector2) -> bool:
 	velocity = Vector2.ZERO
 	_jump_buffer_timer = 0.0
 	_carving_dash_timer = 0.0
-	return true
 
 func _step_depth_passage(dt: float) -> void:
 	var previous := _depth_elapsed
-	_depth_elapsed += dt
+	_depth_elapsed += dt * (2.0 if _flag_recovery else 1.0)
 	if previous < _DEPTH_IN and _depth_elapsed >= _DEPTH_IN:
 		_place_in_passage(_depth_target)
+		# A missed flag starts airborne. Seat the skis while the screen is covered
+		# so the first visible tick can accept a grounded push, not a second jump.
+		if _flag_recovery: apply_floor_snap()
 		get_parent()._refresh_room_membership()
 		var cam := get_node("Camera2D") as Camera2D
 		cam.reset_smoothing()
@@ -637,7 +654,10 @@ func _step_depth_passage(dt: float) -> void:
 	var sole: Vector2 = Vector2.DOWN*$CollisionShape2D.shape.get_rect().end.y
 	var foot := sole.lerp(_depth_foot+Vector2(7,-26) if entering else sole+Vector2(7,-26),depth)
 	# Tuck into the passage, then open the stance in reverse on the far sill.
-	sprite.frame = [0,24,1,31,2,32,20][roundi(depth * 6)]
+	var poses := [0, 24, 1, 31, 2, 32, 20]
+	if _flag_recovery:
+		poses = [6, 42, 4, 49, 3, 52, 5] if entering else [0, 24, 1, 31, 2, 32, 3]
+	sprite.frame = poses[roundi(depth * 6)]
 	sprite.scale = (_depth_start_scale if entering else _BASE_SPRITE_SCALE).lerp(_BASE_SPRITE_SCALE*0.46,depth)
 	sprite.rotation = lerp_angle(_depth_start_rotation if entering else 0.0,-0.065*_facing,depth)
 	var boot: Vector2 = Vector2.DOWN*(sprite.get_rect().position.y+Skis.CONTACT_ROW)*sprite.scale.y
@@ -649,6 +669,7 @@ func _step_depth_passage(dt: float) -> void:
 func _finish_depth_passage() -> void:
 	if is_instance_valid(_passage_shade): _passage_shade.hide()
 	_depth_elapsed = -1.0
+	_flag_recovery = false
 	sprite.modulate.a = 1.0
 	sprite.scale = _BASE_SPRITE_SCALE
 	sprite.rotation = 0.0
@@ -805,6 +826,8 @@ func _handle_jump() -> void:
 			velocity.y = jump_force * 0.85   # 二段跳略低于第一跳
 			_jump_buffer_timer = 0.0
 			_double_jump_used = true
+			if not _is_attacking and _attack_visual_timer <= 0.0 and _flinch_timer <= 0.0:
+				_air_kick = _AIR_KICK_TIME
 			_jump_stretch_timer = _JUMP_STRETCH_DURATION * 0.9
 		# A tap released before landing and its release edge must only cut once.
 		if _jump_buffer_timer == 0.0:
@@ -930,6 +953,9 @@ func _update_sprite(delta: float) -> void:
 	var visual_input := Input.get_axis("move_left", "move_right")
 	var is_turning_against_momentum := absf(velocity.x) > 64.0 and not is_zero_approx(visual_input) \
 			and signf(visual_input) != signf(velocity.x)
+	# A second push can arrive before the first jump has even reached its apex.
+	if is_on_floor() or _is_attacking or _attack_visual_timer > 0.0 or _flinch_timer > 0.0 or _is_dead:
+		_air_kick = 0.0
 	# 优先级：dead > hurt > attack > jump > ski > idle
 	if _is_dead:
 		_play_anim("dead", delta)
@@ -938,7 +964,9 @@ func _update_sprite(delta: float) -> void:
 	elif _is_attacking or _attack_visual_timer > 0.0:
 		_play_anim("attack", delta)
 	elif not is_on_floor():
-		if _skimming_lip(global_position.y - _airborne_peak_y):
+		if _air_kick > 0.0:
+			_play_anim("jump_again",delta)
+		elif _skimming_lip(global_position.y - _airborne_peak_y):
 			_play_anim(_current_anim_name, delta)
 		elif velocity.y >= 70:
 			_play_anim("fall",delta)
@@ -948,7 +976,6 @@ func _update_sprite(delta: float) -> void:
 				if _spring_jump: lift = "jump_edge"
 				elif lift == "idle": lift = "jump_idle"
 				elif lift == "ski": lift = "jump_fast"
-				elif lift == "fall": lift = "jump_again"
 				else: lift = "jump"
 			_play_anim(lift,delta)
 	elif _landing_squash_timer > 0.0:
@@ -961,12 +988,17 @@ func _update_sprite(delta: float) -> void:
 	elif is_turning_against_momentum or (_brake_held and _carving_dash_timer <= 0.0 and
 			(absf(velocity.x) > 16.0 or _settle_time > 0.0)):
 		_play_anim("brake", delta)
+	elif _current_anim_name == "brake":
+		# Don't deepen a tap into a seated stop after the brake was released.
+		_play_anim("unbrace" if sprite.frame == 5 else "rise", delta)
+	elif _current_anim_name == "unbrace" and sprite.frame in [5,54]:
+		_play_anim("unbrace", delta)
 	elif absf(velocity.x) > 20.0:
 		if _on_uphill and _climb_time >= 0.06 and absf(velocity.x) <= walk_speed * 1.32:
 			_play_anim("run", delta)   # 上坡走路动画
 		else:
 			_play_anim("ski" if absf(velocity.x)>210 or (_current_anim_name=="ski" and absf(velocity.x)>155) else "glide", delta)
-	elif _current_anim_name in ["brake", "hurt"]:
+	elif _current_anim_name == "hurt":
 		_play_anim("unbrace", delta)
 	elif _current_anim_name in ["land", "land_fast", "glide", "run", "ski", "attack"]:
 		_play_anim("rise", delta)
@@ -978,12 +1010,13 @@ func _update_sprite(delta: float) -> void:
 	if not is_on_floor():
 		_skis.approach_landing(self,delta)
 	var edge := -0.075 if _current_anim_name == "brake" else (lerpf(0.06,0.01,smoothstep(-300,360,velocity.y)) if not is_on_floor() else 0.0)
-	_skis.bank = lerpf(_skis.bank,edge,1.0-exp(-15.0*delta))
-	_update_sprite_motion_pose()
+	var tuck := sin(PI * _air_kick / _AIR_KICK_TIME)
+	_skis.bank = lerpf(_skis.bank,edge + 0.21*tuck,1.0-exp(-(15.0+6.0*tuck)*delta))
+	_update_sprite_motion_pose(tuck)
 
 const _ANIM_SEQUENCES := {
 	"jump_edge":[5,52,3,49,4,42,6],
-	"jump_idle":[50,4,42,6], "jump_fast":[49,4,42,6], "jump_again":[7,43,6,42,4,42,6],
+	"jump_idle":[50,4,42,6], "jump_fast":[49,4,42,6], "jump_again":[6,43,7,44,3,37,22,37,3,44,7,43,6],
 	"land_fast":[7,51,5,52,3,53,20],
 	"idle":[0], "glide":[1,31,2,32,20,33,23,34], "ski":[20,35,21,36,22,37,3,38,22,39,23,40],
 	"run":[1,25,16,26,17,27,18,28,19,29,2,30],
@@ -993,7 +1026,7 @@ const _ANIM_SEQUENCES := {
 }
 const _SWING_KEYS := [0.0,0.015,0.032,0.048,_SWORD_START,0.08,0.096,0.112,0.129,0.145,0.161,_SWORD_END,_SWORD_END+0.019,0.25]
 const _ANIM_FRAME_SECONDS := {
-	"jump_edge":0.033, "jump_idle":0.038,"jump_fast":0.038,"jump_again":0.026,"land_fast":0.021,
+	"jump_edge":0.033, "jump_idle":0.038,"jump_fast":0.038,"jump_again":_AIR_KICK_TIME/13.0,"land_fast":0.021,
 	"rise":0.026,"unbrace":0.035,
 	"idle":0.36,"glide":0.08,"ski":0.0525,"run":0.0475,"brake":0.04,"jump":0.038,
 	"fall":0.07,"land":0.021,"gather":0.027,"hurt":0.18,"dead":0.18,
@@ -1092,7 +1125,7 @@ func _get_visual_facing() -> int:
 		return _strike_facing
 	return _facing
 
-func _update_sprite_motion_pose() -> void:
+func _update_sprite_motion_pose(tuck: float) -> void:
 	if sprite == null or _is_dead:
 		return
 	var target_rotation: float = 0.0
@@ -1121,6 +1154,11 @@ func _update_sprite_motion_pose() -> void:
 		target_scale.x *= 0.98
 		target_scale.y *= 1.025
 		target_position.y -= 1.2
+		if tuck > 0.0:
+			target_rotation -= travel_dir * 0.24 * tuck
+			target_scale.y *= 1.0 - 0.12 * tuck
+			target_scale.x *= 1.0 + 0.025 * tuck
+			target_position.y -= 4.0 * tuck
 
 	if _jump_stretch_timer > 0.0:
 		var jump_weight: float = _jump_stretch_timer / _JUMP_STRETCH_DURATION

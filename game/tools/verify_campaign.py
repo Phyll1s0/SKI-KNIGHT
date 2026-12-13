@@ -11,7 +11,7 @@ import tempfile
 GAME = Path(__file__).resolve().parents[1]
 SUITES = {
     "flow": ("CampaignLifecycle", "CampaignRoute", "MapGateFlow", "TrailStation", "FieldFolio", "Homecoming",
-             "RidgeJourney", "PassExtension", "CourseRun"),
+             "RidgeJourney", "PassExtension", "CourseRun", "CompassJourney", "WindPace"),
     "animation": ("VisualAudio", "EnemyState", "RiderRecovery", "LatePatrol",
                   "RegionalRoster", "AlpineDuel", "FoundryCombat", "Workshop", "MotionContinuity"),
 }
@@ -25,7 +25,7 @@ def profile_root():
     return Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share")
 
 
-def run(game, engine, args, label, marker=None):
+def run(game, engine, args, label, marker=None, wind_reference=None):
     parent = profile_root()
     parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="Skiknight-Campaign-QA-", dir=parent) as profile:
@@ -39,6 +39,13 @@ def run(game, engine, args, label, marker=None):
                                 text=True, errors="replace", timeout=600)
     issues = re.search(r"(?m)^(?:SCRIPT ERROR|ERROR|WARNING):", result.stdout)
     ok = result.returncode == 0 and not issues and (not marker or marker in result.stdout)
+    if ok and wind_reference is not None:
+        trace = [line for line in result.stdout.splitlines() if line.startswith("WIND_TRACK ")]
+        if not wind_reference:
+            wind_reference.extend(trace)
+        if not trace or trace != wind_reference:
+            ok = False
+            print("The wind changed the ski line between render rates.")
     print(f"{'PASS' if ok else 'FAIL'}  {label}", flush=True)
     if not ok:
         print(result.stdout[-6000:] if not issues else result.stdout[issues.start():][:6000])
@@ -72,10 +79,20 @@ def main():
         if any(test.stem == "CourseRunAudit" for test in tests):
             cases.append(("CourseRunAudit (keyboard)",
                           ["res://tests/CourseRunAudit.tscn", "--", "keyboard"]))
-        passed = sum(run(game, options.godot, ["--fixed-fps", "60", "--quit-after", "42000", *args],
-                         label, "AUDIT_OK") for label, args in cases)
-        print(f"{passed}/{len(cases)} audits passed")
-        return int(passed != len(cases))
+        passed = total = 0
+        wind_reference = []
+        for label, args in cases:
+            wind = label == "WindPaceAudit"
+            # One slow draw can span the skier's entire approach buffer.
+            rates = (60, 30, 120) if wind else (60, 8) if label.startswith("CourseRunAudit") else (60,)
+            for fps in rates:
+                title = f"{label} ({fps} fps)" if len(rates) > 1 else label
+                command = ["--fixed-fps", str(fps), "--quit-after", "42000", *args]
+                passed += run(game, options.godot, command, title, "AUDIT_OK",
+                              wind_reference if wind else None)
+                total += 1
+        print(f"{passed}/{total} audits passed")
+        return int(passed != total)
 
 
 if __name__ == "__main__":

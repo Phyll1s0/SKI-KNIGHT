@@ -42,7 +42,7 @@ func _run() -> void:
 	_expect(GameManager.current_room_id == "intro_cabin", "the hut is its own location")
 	if not await _cross_pass("TestMap"): return
 	if not await _approach_glacier(): return
-	if not await _court(3315, "star_vault", "IceLynxBoss", "boss1_defeated", 540, 400): return
+	if not await _court(3315, "star_vault", "IceLynxBoss", "boss1_defeated", 800, 400): return
 
 	if not await _cross_pass("BlizzardHighlands"): return
 	var glacier := "res://scenes/maps/GlacierMaze.tscn"
@@ -130,7 +130,10 @@ func _bait_wing() -> void:
 func _court(x: int, room: String, actor: String, flag: String, intro: int, outro: int) -> bool:
 	await _stop_at(x)
 	await _tap(KEY_F)
-	await _frames(intro)
+	if room == "star_vault":
+		if not await _watch_lynx(intro): return false
+	else:
+		await _frames(intro)
 	if GameManager.current_room_id != room or GameManager.has_story_flag(flag):
 		_fail("missing live court: " + room)
 		return false

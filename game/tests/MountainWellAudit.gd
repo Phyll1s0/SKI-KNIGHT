@@ -21,6 +21,7 @@ func _run() -> void:
 		get_tree().current_scene = m
 		well = m.get_node("MountainWell")
 		p = m._player
+		_check_galleries()
 		if well.route.has("runout"): _check_vault(m)
 		await _route(m)
 		if region=="SnowyPeak":
@@ -32,6 +33,34 @@ func _run() -> void:
 		push_error(issue)
 	if failures.is_empty(): print("MOUNTAIN_WELL_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _check_galleries() -> void:
+	const Contour := preload("res://scripts/systems/RidgeContour.gd")
+	const Hardware := preload("res://scripts/systems/TrailHardware.gd")
+	var parts := [Hardware.Part.SHUTTLE, Hardware.Part.CRYSTAL, Hardware.Part.PACK]
+	_expect(well.get_node("RefitCache")._keepsake()==parts[well.route.mark],chapter+" part is visible before collection")
+	var profiles: Array = well.route.ledges.duplicate()
+	profiles.append(well.route.bed)
+	var covered := {}
+	for arch in well.get_children():
+		if not arch is MeshInstance2D: continue
+		_expect(arch.z_index < -3,chapter+" framing stays behind both routes")
+		var mesh: PackedVector2Array = arch.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for i in [0,mesh.size()-4]:
+			var top := mesh[i]
+			var foot := mesh[i+3]
+			var seated := false
+			for j in profiles.size():
+				var line := PackedVector2Array(profiles[j])
+				if top.x >= line[0].x and top.x <= line[-1].x:
+					var lip := top.y-Contour.height_at(line,top.x)
+					if lip >= 0 and lip <= 7: covered[j] = true
+				if foot.x >= line[0].x and foot.x <= line[-1].x:
+					var depth := foot.y-Contour.height_at(line,foot.x)
+					if depth >= 0 and depth < 16: seated = true
+			_expect(seated,chapter+" gallery pier sits on a snowbank: "+str(foot))
+	for j in well.route.ledges.size():
+		_expect(covered.has(j),chapter+" unsupported gallery "+str(j))
 
 func _check_vault(map: Node2D) -> void:
 	const Contour := preload("res://scripts/systems/RidgeContour.gd")
@@ -108,6 +137,22 @@ func _route(m: Node2D) -> void:
 			await _hop_toward("move_right",27)
 			await _move(1530)
 			await _hop_toward("move_left",26)
+			await _move(1110)
+			var supply := well.get_node("GallerySupply")
+			_expect(GameManager.current_room_id == prefix+"1" and not supply.can_focus(), "no full health prompt in the gallery")
+			GameManager.take_damage(12)
+			await _frames(4)
+			_expect(InteractionFocus.focused == supply, "gallery pack is on the middle ledge")
+			_press_interact()
+			await _frames(6)
+			_expect(GameManager.player_hp == hp and supply.approach_radius() == 0, "gallery supply restores the rider")
+			GameManager.take_damage(1)
+			_press_interact()
+			Input.action_press("brake")
+			await _frames(90)
+			Input.action_release("brake")
+			_expect(GameManager.player_hp == hp-1 and not supply.can_focus(), "a fading supply cannot be used twice")
+			hp = GameManager.player_hp
 			await _move(478)
 			_expect(GameManager.current_room_id==prefix+"1","the returning balcony reaches the west window: "+str(well.to_local(p.position)))
 			await _hop_toward("move_right",28)

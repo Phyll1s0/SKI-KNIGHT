@@ -117,6 +117,7 @@ func _run() -> void:
 	_expect(p.edge_speed==0 and p.edge_time==0,"holding the brake cannot refill an expired edge")
 	Input.action_release("brake")
 	await _frames(2)
+	await _brake_release_trials(p)
 	await _spring_trials(p)
 	Input.action_press("move_right")
 	Input.action_press("brake")
@@ -129,11 +130,65 @@ func _run() -> void:
 	var falling: float = p.velocity.y
 	p.take_damage(1,p.position-Vector2(25,0),"pellet",RiderImpact.GRAZE)
 	_expect(p._stagger_timer==0 and p.velocity.y>=0 and p.velocity.y<=falling,"airborne projectiles do not reverse a fall or lock steering")
+	await _air_trials(p)
 	p.free()
 	await _frames(130)
 	for fault in failures: push_error(fault)
 	if failures.is_empty(): print("RIDER_RECOVERY_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _brake_release_trials(p: CharacterBody2D) -> void:
+	for duration in [1,4,8]:
+		p.travel_rescue_passage(Vector2(440,376))
+		await _frames(8)
+		p.velocity.x = p.max_ski_speed*0.8
+		Input.action_press("brake")
+		await _frames(duration)
+		var from: int = p.sprite.frame
+		Input.action_release("brake")
+		Input.action_press("move_right")
+		var poses: Array[int] = []
+		for i in 9:
+			await _frames(1)
+			if not poses.has(p.sprite.frame): poses.append(p.sprite.frame)
+		Input.action_release("move_right")
+		print("UNBRACE ",duration," from=",from," frames=",poses)
+		_expect(p.velocity.x > 0,"releasing the edge never delays steering")
+		if duration < 6:
+			_expect(not poses.has(5) and poses.has(1),"a light brake cannot deepen on release")
+		else:
+			_expect(from==5 and poses.has(54) and poses.has(1),"a hard stop opens the stance before gliding")
+
+func _air_trials(p: CharacterBody2D) -> void:
+	SkillManager.unlock(SkillManager.Skill.BACK_FLIP)
+	for delay in [14, 47, 21]:
+		p.travel_rescue_passage(Vector2(480,376))
+		await _frames(6)
+		Input.action_press("jump")
+		await _frames(delay)
+		Input.action_release("jump")
+		await _frames(2)
+		_expect(not p.is_on_floor() and (p.velocity.y > 0.0)==(delay==47),"rebound from both sides of the apex")
+		Input.action_press("jump")
+		var poses: Array[int] = []
+		var spread := 0.0
+		for frame in 22:
+			if delay==21 and frame==6: Input.action_press("attack")
+			await _frames(1)
+			spread = maxf(spread,p._skis.bank)
+			if p._current_anim_name=="jump_again" and p.sprite.frame not in poses: poses.append(p.sprite.frame)
+			if frame==2:
+				_expect(p._current_anim_name=="jump_again" and p.velocity.y < -404,"second impulse starts a fresh gesture")
+		if delay==21:
+			_expect(p._current_anim_name=="attack" and p._air_kick==0,"a slash interrupts the tuck without replaying it")
+			Input.action_release("attack")
+		else:
+			_expect(poses.size()==7 and spread > 0.16,"both early and late kicks cross seven poses and open the skis")
+			_expect(not poses.has(4) and not poses.has(5),"the mid-air gesture never takes a running step or sits into a stop")
+		print("REBOUND ",delay," poses=",poses," bank=",spread)
+		Input.action_release("jump")
+		await _frames(66)
+		_expect(p.is_on_floor() and p._air_kick==0.0 and absf(p._skis.bank)<0.01,"rebound settles without a second landing")
 
 func _spring_trials(p: CharacterBody2D) -> void:
 	for side in [-1,1]:

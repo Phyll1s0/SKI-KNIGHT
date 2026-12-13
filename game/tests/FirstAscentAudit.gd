@@ -65,7 +65,7 @@ func _run() -> void:
 	_expect(rider.position.y < 158, "the walk-on lift takes a skier arriving from the shop")
 	await _stop_at(3315)
 	await _tap(KEY_F)
-	await _frames(540)
+	if not await _watch_lynx(): return
 	if GameManager.current_room_id != "star_vault" or GameManager.player_level != 1:
 		_fail("expected an unlevelled first duel")
 		return
@@ -86,11 +86,27 @@ func _run() -> void:
 	if failures.is_empty(): print("FIRST_ASCENT_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
 
+# A rendered intro can end between physics ticks. Wait for the actual tell,
+# not a fixed movie duration that sometimes drops us into an active hit.
+func _watch_lynx(limit := 800) -> bool:
+	var boss = get_tree().current_scene.get_node("IceLynxBoss")
+	for tick in limit:
+		if GameManager.current_room_id == "star_vault" and not SceneManager.is_world_input_blocked() \
+				and not boss._narrative_intro_active and boss.state == boss.State.POUNCE_WINDUP:
+			return true
+		await _frames(1)
+	_fail("no opening tell in the vault")
+	return false
+
 func _duel() -> void:
 	var boss = get_tree().current_scene.get_node("IceLynxBoss")
 	var previous := -1
 	var jump_at := -1
 	var retreat := false
+	var planted := 0.0
+	var pass_dir := 0
+	var push_at := -1
+	var jump_ticks := 1
 	var low := GameManager.player_hp
 	for frame in 3600:
 		if not is_instance_valid(boss) or boss.hp <= 0 or not is_instance_valid(rider) or rider._is_dead: break
@@ -98,16 +114,30 @@ func _duel() -> void:
 		if previous != boss.state:
 			previous = boss.state
 			if previous == boss.State.BOUND: retreat = true
-			# React to the raised paw or low rush after a quarter second.
-			if previous == boss.State.MELEE_WINDUP or (previous == boss.State.POUNCE_WINDUP and boss._rush):
+			if previous == boss.State.MELEE_WINDUP:
 				jump_at = frame + 16
+				jump_ticks = 1
+			elif previous == boss.State.POUNCE_WINDUP:
+				if boss._rush:
+					jump_at = frame + 23
+					jump_ticks = 12
+				else:
+					planted = rider.position.x
+					pass_dir = 1 if boss.position.x > planted else -1
+					push_at = frame + 27
 		var gap: float = boss.position.x - rider.position.x
 		var move := []
-		if absf(gap) > 84 or gap * rider._facing < 0:
+		# Never chase the airborne keeper back onto the marked snow.
+		if not boss._rush and previous in [boss.State.POUNCE_WINDUP, boss.State.POUNCE_AIR]:
+			if frame >= push_at and (rider.position.x - planted) * pass_dir < 130:
+				move.append(KEY_D if pass_dir == 1 else KEY_A)
+			else:
+				move.append(KEY_S)
+		elif absf(gap) > 84 or gap * rider._facing < 0:
 			move.append(KEY_D if gap > 0 else KEY_A)
 		else:
 			move.append(KEY_S)
-		if frame == jump_at: move.append(KEY_SPACE)
+		if frame >= jump_at and frame < jump_at + jump_ticks: move.append(KEY_SPACE)
 		if frame % 17 == 0 and rider.is_on_floor(): move.append(KEY_J)
 		_hold(move)
 		await _frames(1)

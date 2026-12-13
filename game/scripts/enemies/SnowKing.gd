@@ -194,6 +194,9 @@ func _update_visual() -> void:
 		State.SLAM_LAND:
 			POSES.quarter(sprite, "king", [9,8], smoothstep(0.105,0.28,t))
 		State.RECOVERY:
+			if _last_attack.is_empty():
+				sprite.frame = 0
+				return
 			var start := 7
 			match _last_attack:
 				"slam": start = 8
@@ -214,42 +217,33 @@ func play_narrative_intro_pose() -> void:
 	slam_area.monitoring = false
 	wind_area.monitoring = false
 	velocity.x = 0.0
+	_set_facing(_player.global_position.x - global_position.x if is_instance_valid(_player) else -1.0)
 	_change_state(State.BLIZZARD_CAST)
-	if sprite != null:
-		var rest_position := sprite.position
+	if _using_generated_sheet:
 		var rest_modulate := sprite.modulate
 		var reveal := create_tween().set_parallel(true)
 		reveal.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		reveal.tween_property(sprite, "position", rest_position + Vector2(0.0, -12.0), 0.48)
+		reveal.tween_method(_raise_crown, 0.0, 1.0, 0.48)
 		reveal.tween_property(sprite, "modulate", Color(1.20, 1.30, 1.48, 1.0), 0.48)
 		await reveal.finished
 		_spawn_narrative_crown_rift()
 		var settle := create_tween().set_parallel(true)
-		settle.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		settle.tween_property(sprite, "position", rest_position, 0.42)
+		settle.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		settle.tween_method(_raise_crown, 1.0, 0.0, 0.42)
 		settle.tween_property(sprite, "modulate", rest_modulate, 0.42)
 		await settle.finished
 	_combat_grace_timer = maxf(_combat_grace_timer, 1.5)
 	_recovery_duration = 0.85
 	_narrative_intro_active = false
 	_change_state(State.RECOVERY)
+	counter_open = false
+
+func _raise_crown(t: float) -> void:
+	POSES.quarter(sprite,"king",[0,3,6,8],t)
 
 func _spawn_narrative_crown_rift() -> void:
-	if has_node("NarrativeCrownRift"):
-		return
-	var rift := Line2D.new()
-	rift.name = "NarrativeCrownRift"
-	rift.width = 4.0
-	rift.default_color = Color(0.78, 0.94, 1.0, 0.88)
-	rift.points = PackedVector2Array([
-		Vector2(-34, -76),
-		Vector2(-13, -90),
-		Vector2(-2, -72),
-		Vector2(12, -96),
-		Vector2(34, -78),
-	])
-	rift.z_index = 2
-	add_child(rift)
+	const Imprint := preload("res://scripts/effects/KeeperImprint.gd")
+	Imprint.place(self, Imprint.Kind.CROWN, Vector2(0,-127))
 
 func _set_facing(dir: float) -> void:
 	if is_zero_approx(dir):

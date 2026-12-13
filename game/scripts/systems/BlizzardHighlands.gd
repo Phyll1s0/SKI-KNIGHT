@@ -79,8 +79,8 @@ func _setup_noncombat_interaction() -> void:
 		"gold": 24,
 	})
 
-func _process(delta: float) -> void:
-	super._process(delta)   # 调用 BaseMap 寒冷扣血
+func _physics_process(delta: float) -> void:
+	super._physics_process(delta)
 	if _active_map_room_id == "wind_chapel" or _active_map_room_id.begins_with("rescue_"):
 		_tailwind_trial_active = false
 		_wind_vane.hide()
@@ -111,7 +111,7 @@ func _is_cold_exposed(at: Vector2) -> bool:
 func _apply_wind(delta: float) -> void:
 	if not is_instance_valid(_player):
 		return
-	if _get_active_shelter_name() != "":
+	if _get_active_shelter_name() != "" or $RunMouth.can_focus():
 		return
 	# 根据玩家 x 位置计算风区强度
 	# x<400 = 峡谷入口（弱风×0.2），400-1400 = 斜坡风道（×0.75），

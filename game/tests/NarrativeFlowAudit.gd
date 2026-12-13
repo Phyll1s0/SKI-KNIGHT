@@ -93,8 +93,22 @@ func _test_boss_intro_actions() -> void:
 		boss.set_physics_process(false)
 		_expect(boss.has_method("play_narrative_intro_pose"), "%s exposes a narrative intro action" % boss.name)
 		if boss.has_method("play_narrative_intro_pose"):
+			var paint := boss.get_node("Sprite2D") as Sprite2D
+			var frames := {}
+			paint.frame_changed.connect(func(): frames[paint.frame] = true)
 			await boss.play_narrative_intro_pose()
-			_expect(boss.has_node(String(definition.get("marker", ""))), "%s creates its unique pre-fight visual" % boss.name)
+			_expect(frames.size() >= 8 and paint.flip_h and paint.frame == 0,
+				"%s faces the entrance, moves through registered poses and settles" % boss.name)
+			_expect(not boss.counter_open, "%s does not offer a counter for entering the room" % boss.name)
+			var imprint := boss.get_node_or_null(String(definition.get("marker", ""))) as Node2D
+			_expect(is_instance_valid(imprint), "%s creates its unique pre-fight visual" % boss.name)
+			if is_instance_valid(imprint):
+				var anchor := imprint.global_position
+				boss.position += Vector2(155,-75)
+				await get_tree().process_frame
+				_expect(imprint.global_position.is_equal_approx(anchor),"%s leaves the mark in the arena" % boss.name)
+				await get_tree().create_timer(1.05).timeout
+				_expect(not is_instance_valid(imprint),"%s clears its opening before combat" % boss.name)
 		boss.queue_free()
 		await get_tree().process_frame
 

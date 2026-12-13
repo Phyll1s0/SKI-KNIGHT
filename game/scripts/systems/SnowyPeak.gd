@@ -86,8 +86,8 @@ func _setup_noncombat_interaction() -> void:
 		"style": 4,
 	})
 
-func _process(delta: float) -> void:
-	super._process(delta)
+func _physics_process(delta: float) -> void:
+	super._physics_process(delta)
 	if _active_map_room_id == "crown_sanctum" or _active_map_room_id.begins_with("rescue_"):
 		return
 	if not is_instance_valid(_player):
@@ -101,7 +101,9 @@ func _process(delta: float) -> void:
 			_wind_dir *= -1.0
 		var input_dir: float = Input.get_axis("move_left", "move_right")
 		var resistance: float = 0.28 if input_dir * _wind_dir < 0.0 else 1.0
-		_player.velocity.x += peak_wind_force * _wind_dir * resistance * delta
+		# The stone threshold is in the lee; a rider can stop and re-enter.
+		if not $RunMouth.can_focus():
+			_player.velocity.x += peak_wind_force * _wind_dir * resistance * delta
 	elif px >= DESCENT_START_X and not _victory_cg_triggered:
 		# Zone4: 微风向右，助力下山（不对抗）
 		_player.velocity.x += descent_wind_force * delta

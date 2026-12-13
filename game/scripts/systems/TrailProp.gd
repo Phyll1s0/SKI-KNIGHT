@@ -12,6 +12,7 @@ var region: Region = Region.TIMBER
 var sign_kind := 0
 var _bank_props := false
 var compact := false
+var wayfinder := false
 var keeper_index := -1
 var timbered := false
 var barrier: Sprite2D
@@ -56,6 +57,13 @@ func _ready() -> void:
 		vframes = 2
 		frame = 2 if highlands else 3
 		factor = 0.27
+	elif wayfinder:
+		texture = load("res://assets/generated/foregrounds/wayfinder_arches.webp")
+		hframes = 2
+		frame = 1 if region == Region.SUMMIT else 0
+		factor = 0.26
+		natural = true
+		self_modulate = Color("#ebdcdd") if frame == 1 else Color("#c8d4ec")
 	elif natural:
 		texture = ROCK_MOUTHS
 		hframes = 2
@@ -83,13 +91,15 @@ func _ready() -> void:
 	if keeper_index >= 0:
 		# The arched lintels are asymmetric. Pin their openings, not the enclosing rocks.
 		offset += [Vector2(-4,63), Vector2(14,59), Vector2(-4,51), Vector2(6,51)][frame]
+	elif wayfinder:
+		offset.y = -771
 	elif natural:
 		offset.y += 10.0
 	elif kind == Kind.OUTFITTER:
 		offset.y += 7.0
 	scale = Vector2.ONE * factor
 	if natural:
-		if keeper_index < 0: scale.y *= 1.12
+		if keeper_index < 0 and not wayfinder: scale.y *= 1.12
 		if get_parent().name == &"PortalBack":
 			scale.x *= -1.0
 		rock = preload("res://scripts/effects/RecessedRock.gd").new()

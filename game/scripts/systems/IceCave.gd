@@ -90,7 +90,12 @@ func _ready() -> void:
 	Span.below_floor(self, "ChainMemoryFloor", 780, true)
 	Span.below_floor(self, "FloorMidC", 1080)
 	var bed := PackedVector2Array(preload("res://scripts/systems/ChainFoundry.gd").BED)
-	Span.span(self, Span.ICE, Span.slab_edge(self, "FloorMidD"), bed, -6, true)
+	var return_shelf := Span.slab_edge(self, "FloorMidD")
+	Span.span(self, Span.ICE, return_shelf, bed, -6, true)
+	# In the open hoist the flat underside is seen at eye level on both rides.
+	var lip := Transform2D(0.0,Vector2.DOWN * 9.0)
+	var toe := Transform2D(0.0,Vector2.DOWN * 94.0)
+	Span.span(self, Span.FRINGE, lip * return_shelf, toe * return_shelf, -1, true)
 	_hang_ice($FloorDeepA/Col, $SlopeDeep1R/Col, 108.0)
 	_hang_ice($FloorDeepB/Col, $SlopeDeepSteepR/Col, 85.0, true)
 	preload("res://scripts/systems/IceworksSection.gd").install_backdrop(self)

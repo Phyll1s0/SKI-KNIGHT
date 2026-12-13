@@ -5,7 +5,7 @@ extends CharacterBody2D
 signal defeated
 
 const _PLACEHOLDER_VISUALS := preload("res://scripts/systems/BossPlaceholderVisuals.gd")
-const _BOSS_ATTACK_TELEGRAPH := preload("res://scripts/systems/BossAttackTelegraph.gd")
+const Trace := preload("res://scripts/systems/VaultTrace.gd")
 const _BOSS_REWARD_PICKUP_SCENE := preload("res://scenes/systems/BossRewardPickup.tscn")
 const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
@@ -75,7 +75,12 @@ var counter_open := false
 var _flinch_cooldown := 0.0
 var _claws := 0
 var _bound_goal := 0.0
+var _corner_bound := false
 const BOUND_TIME := 0.52
+const VAULT_PUSH := 0.15
+const VAULT_AIR := 0.76
+const VAULT_LAND := VAULT_PUSH + VAULT_AIR
+const VAULT_END := VAULT_LAND + 0.22
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var body_collision: CollisionShape2D = $CollisionShape2D
@@ -84,7 +89,8 @@ const BOUND_TIME := 0.52
 @onready var detect_area: Area2D = $DetectArea
 
 var _player: CharacterBody2D = null
-var _telegraph: Node = null
+var _telegraph: Trace
+@onready var _pivot := preload("res://scripts/effects/VaultPivot.gd").new()
 
 func _ready() -> void:
 	add_to_group("enemy")
@@ -92,7 +98,8 @@ func _ready() -> void:
 	_ensure_placeholder_visuals()
 	_apply_generated_sprite_sheet()
 	preload("res://scripts/effects/EnemyLivery.gd").apply(self)
-	_telegraph = _BOSS_ATTACK_TELEGRAPH.new()
+	sprite.add_child(_pivot)
+	_telegraph = Trace.new()
 	add_child(_telegraph)
 	attack_area.monitoring = false
 	pounce_area.monitoring = false
@@ -135,7 +142,7 @@ func _change_state(new_state: State) -> void:
 	counter_open = new_state == State.RECOVER and state in [State.POUNCE_AIR, State.MELEE] and not _attack_hit_done
 	if new_state in [State.POUNCE_AIR, State.MELEE]:
 		_attack_hit_done = false
-	if _telegraph != null and _telegraph.visible:
+	if _telegraph != null and not (state == State.POUNCE_WINDUP and new_state == State.POUNCE_AIR):
 		_telegraph.hide_warning()
 	state = new_state
 	_state_timer = 0.0
@@ -227,10 +234,23 @@ func _update_visual(dt := 0.0) -> void:
 				_: sprite.frame = 0
 			load = 0.075*(1.0-smoothstep(0.04,0.46,t))
 		State.BOUND:
-			var t := clampf(_state_timer/BOUND_TIME,0,1)
-			sprite.frame = _pose(26,29,t/0.2) if t<0.2 else _pose(29,35,(t-0.2)/0.8)
-			load = 0.09*maxf(0.0,1.0-absf(t-0.2)*5.0)
-			lean = sin(t*PI)*0.08*_facing
+			if _corner_bound:
+				var air := clampf((_state_timer-VAULT_PUSH)/VAULT_AIR,0.0,1.0)
+				if _state_timer < VAULT_PUSH:
+					sprite.frame = _pose(26,29,_state_timer/VAULT_PUSH)
+				elif air < 0.7:
+					sprite.frame = _pose(29,35,air/0.7)
+				elif _state_timer < VAULT_LAND:
+					sprite.frame = _continue_pose(35,75,77,(air-0.7)/0.3)
+				else:
+					sprite.frame = _pose(77,89,(_state_timer-VAULT_LAND)/(VAULT_END-VAULT_LAND))
+				load = 0.09*maxf(0.0,1.0-minf(absf(_state_timer-VAULT_PUSH),absf(_state_timer-VAULT_LAND))/0.15)
+				lean = -sin(TAU*air)*0.10*_facing
+			else:
+				var t := clampf(_state_timer/BOUND_TIME,0,1)
+				sprite.frame = _pose(26,29,t/0.2) if t<0.2 else _pose(29,35,(t-0.2)/0.8)
+				load = 0.09*maxf(0.0,1.0-absf(t-0.2)*5.0)
+				lean = sin(t*PI)*0.08*_facing
 		State.HURT:
 			sprite.frame = 61
 			load = 0.085 * (1.0 - smoothstep(0.03, 0.23, _state_timer))
@@ -247,6 +267,8 @@ func _update_visual(dt := 0.0) -> void:
 			sprite.frame = foot
 	if dt>0.0:
 		_ANIMATION_TIMELINE.plant_pose(sprite,body_collision,SOLE,_GENERATED_SPRITE_SCALE,lean,load,dt)
+	var turning := state == State.APPROACH or (state in [State.POUNCE_WINDUP,State.MELEE_WINDUP] and _state_timer < 0.18)
+	_pivot.turn(sprite, turning and not _narrative_intro_active, SOLE, dt)
 
 func play_narrative_intro_pose() -> void:
 	if _is_dead or _narrative_intro_active:
@@ -255,44 +277,31 @@ func play_narrative_intro_pose() -> void:
 	attack_area.monitoring = false
 	pounce_area.monitoring = false
 	velocity.x = 0.0
+	_set_facing(_player.global_position.x - global_position.x if is_instance_valid(_player) else -1.0)
 	_change_state(State.POUNCE_WINDUP)
-	if sprite != null:
-		var rest_position := sprite.position
-		var rest_scale := sprite.scale
-		var crouch := create_tween().set_parallel(true)
-		crouch.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		crouch.tween_property(sprite, "position", rest_position + Vector2(0.0, 9.0), 0.34)
-		crouch.tween_property(sprite, "scale", Vector2(rest_scale.x * 1.06, rest_scale.y * 0.92), 0.34)
+	if _using_generated_sheet:
+		sprite.frame = 0
+		var crouch := create_tween()
+		crouch.tween_method(_score_ice, 0.0, 1.0, 0.34)
 		await crouch.finished
 		_spawn_narrative_scratch_marks()
-		var settle := create_tween().set_parallel(true)
-		settle.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		settle.tween_property(sprite, "position", rest_position, 0.30)
-		settle.tween_property(sprite, "scale", rest_scale, 0.30)
+		var settle := create_tween()
+		settle.tween_method(_score_ice, 1.0, 2.0, 0.30)
 		await settle.finished
 	_combat_grace_timer = maxf(_combat_grace_timer, 1.25)
 	_recovery_duration = 0.70
 	_narrative_intro_active = false
 	_change_state(State.RECOVER)
 
+func _score_ice(t: float) -> void:
+	if t <= 1.0:
+		sprite.frame = _continue_pose(0,13,20,t)
+	else:
+		sprite.frame = _pose(20,25,(t-1.0)/0.9) if t < 1.96 else 0
+
 func _spawn_narrative_scratch_marks() -> void:
-	if has_node("NarrativeScratchMarks"):
-		return
-	var marks := Node2D.new()
-	marks.name = "NarrativeScratchMarks"
-	marks.position = Vector2(30.0 * _facing, 26.0)
-	marks.z_index = -1
-	add_child(marks)
-	for index in range(3):
-		var scratch := Line2D.new()
-		scratch.width = 2.5
-		scratch.default_color = Color(0.44, 0.76, 1.0, 0.78)
-		scratch.points = PackedVector2Array([
-			Vector2(-20.0, float(index * 7)),
-			Vector2(8.0, float(index * 7 - 4)),
-			Vector2(34.0, float(index * 7 - 2)),
-		])
-		marks.add_child(scratch)
+	const Imprint := preload("res://scripts/effects/KeeperImprint.gd")
+	Imprint.place(self, Imprint.Kind.TRACK, Vector2(32.0*_facing,_floor_offset()+1.0), _facing)
 
 func _phase2_threshold_hp() -> int:
 	return int(round(float(max_hp) * 0.55))
@@ -358,7 +367,12 @@ func _try_bound() -> bool:
 	if gap < 0 or gap > 126: return false
 	_step_origin = global_position.x
 	_bound_goal = clampf(_step_origin-158*_facing,_arena_min_x,_arena_max_x)
-	if absf(_step_origin-_bound_goal)<105: return false
+	# A wall behind the keeper used to pin it in a swipe loop. Only
+	# after the full opening, clear the rider and plant facing forward.
+	_corner_bound = absf(_step_origin-_bound_goal) < 105.0
+	if _corner_bound:
+		_bound_goal = clampf(_step_origin+238.0*_facing,_arena_min_x,_arena_max_x)
+		if absf(_bound_goal-_step_origin) < gap+92.0: return false
 	_claws = 0
 	_change_state(State.BOUND)
 	return true
@@ -453,9 +467,9 @@ func _physics_process(delta: float) -> void:
 			velocity.x = move_toward(velocity.x,0.0,delta*1350.0)
 			if _telegraph != null:
 				if _rush:
-					_telegraph.show_forward(_pounce_dir,absf(_landing_x-global_position.x),"",14)
+					_telegraph.show_run(global_position+Vector2.DOWN*_floor_offset(), _landing_x, _state_timer/RUSH_TELL)
 				else:
-					_telegraph.show_snow_print(Vector2(_landing_x-global_position.x,_floor_offset()),pounce_hitbox_size.x*0.5,minf(1.0,_state_timer/LEAP_TELL))
+					_telegraph.show_print(Vector2(_landing_x,global_position.y+_floor_offset()), pounce_hitbox_size.x*0.5, _state_timer/LEAP_TELL, true)
 			if _state_timer >= (RUSH_TELL if _rush else LEAP_TELL):
 				_step_origin = global_position.x
 				_travel = absf(_landing_x-_step_origin)
@@ -503,7 +517,7 @@ func _physics_process(delta: float) -> void:
 		State.MELEE_WINDUP:
 			velocity.x = move_toward(velocity.x,0.0,delta*1500.0)
 			if _telegraph != null:
-				_telegraph.show_snow_print(Vector2(_facing*attack_reach,_floor_offset()),attack_hitbox_size.x*0.5,minf(1.0,_state_timer/CLAW_TELL))
+				_telegraph.show_print(global_position+Vector2(_facing*attack_reach,_floor_offset()), attack_hitbox_size.x*0.5, _state_timer/CLAW_TELL, false)
 			if _state_timer >= CLAW_TELL:
 				_step_origin = global_position.x
 				_last_attack = "melee"
@@ -523,12 +537,14 @@ func _physics_process(delta: float) -> void:
 				_change_state(State.RECOVER)
 
 		State.BOUND:
-			var t := _state_timer/BOUND_TIME
-			var x := lerpf(_step_origin,_bound_goal,smoothstep(0.20,1.0,t))
+			var push := VAULT_PUSH if _corner_bound else BOUND_TIME*0.2
+			var land := VAULT_LAND if _corner_bound else BOUND_TIME
+			var start := push+0.12 if _corner_bound else push
+			var x := lerpf(_step_origin,_bound_goal,smoothstep(start,land,_state_timer))
 			velocity.x = (x-global_position.x)/delta
-			if t >= 0.2 and (_state_timer-delta) < BOUND_TIME*0.2:
-				velocity.y = -gravity*BOUND_TIME*0.39
-			if t>=1.0 and is_on_floor():
+			if _state_timer >= push and _state_timer-delta < push:
+				velocity.y = -gravity*(VAULT_AIR*0.5 if _corner_bound else BOUND_TIME*0.39)
+			if _state_timer >= (VAULT_END if _corner_bound else BOUND_TIME) and is_on_floor():
 				_change_state(State.APPROACH)
 
 		State.HURT:
@@ -539,6 +555,8 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_stride_distance += absf(global_position.x-before)
 	var hit_arena_edge := _clamp_to_arena()
+	if state == State.POUNCE_AIR and _telegraph != null:
+		_telegraph.follow(global_position+Vector2.DOWN*_floor_offset(),_state_timer/maxf(_flight_time,0.01))
 	if hit_arena_edge and state == State.POUNCE_AIR:
 		pounce_area.monitoring = false
 		_finish_pounce()

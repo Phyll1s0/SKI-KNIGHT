@@ -3,21 +3,13 @@
 [ext_resource type="Script" path="res://scripts/systems/PaperNote.gd" id="1"]
 
 [ext_resource type="Script" path="res://scripts/systems/TrailProp.gd" id="2"]
+[ext_resource type="Texture2D" path="res://assets/generated/foregrounds/mountain_journal.webp" id="3"]
 
 [sub_resource type="RectangleShape2D" id="Shape_note_trigger"]
 size = Vector2(160, 112)
 
-[sub_resource type="StyleBoxFlat" id="Style_note_panel"]
-bg_color = Color(0.96, 0.92, 0.82, 0.985)
-border_width_left = 3
-border_width_top = 3
-border_width_right = 3
-border_width_bottom = 3
-border_color = Color(0.44, 0.31, 0.18, 0.95)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
+[sub_resource type="StyleBoxTexture" id="Style_note_panel"]
+texture = ExtResource("3")
 
 [node name="PaperNote" type="Area2D"]
 script = ExtResource("1")
@@ -51,8 +43,26 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-mouse_filter = 2
-color = Color(0, 0, 0, 0.58)
+mouse_filter = 0
+color = Color(0.025, 0.054, 0.085, 0.76)
+
+[node name="Fold" type="Button" parent="NoteCanvas/Dim"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -176.0
+offset_top = 281.0
+offset_right = 176.0
+offset_bottom = 335.0
+grow_horizontal = 2
+grow_vertical = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 20
+flat = true
 
 [node name="NotePanel" type="PanelContainer" parent="NoteCanvas"]
 visible = false
@@ -62,20 +72,20 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -390.0
-offset_top = -230.0
-offset_right = 390.0
-offset_bottom = 230.0
+offset_left = -398.0
+offset_top = -317.0
+offset_right = 398.0
+offset_bottom = 278.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("Style_note_panel")
 
 [node name="Margin" type="MarginContainer" parent="NoteCanvas/NotePanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 30
-theme_override_constants/margin_top = 26
-theme_override_constants/margin_right = 30
-theme_override_constants/margin_bottom = 24
+theme_override_constants/margin_left = 76
+theme_override_constants/margin_top = 54
+theme_override_constants/margin_right = 76
+theme_override_constants/margin_bottom = 197
 
 [node name="VBox" type="VBoxContainer" parent="NoteCanvas/NotePanel/Margin"]
 layout_mode = 2
@@ -83,37 +93,28 @@ theme_override_constants/separation = 12
 
 [node name="TitleLabel" type="Label" parent="NoteCanvas/NotePanel/Margin/VBox"]
 layout_mode = 2
-horizontal_alignment = 1
 text = "纸条"
-theme_override_font_sizes/font_size = 18
-theme_override_colors/font_color = Color(0.44, 0.31, 0.18, 0.88)
 
 [node name="Divider" type="ColorRect" parent="NoteCanvas/NotePanel/Margin/VBox"]
-custom_minimum_size = Vector2(0, 2)
+custom_minimum_size = Vector2(0, 1)
 layout_mode = 2
-color = Color(0.66, 0.54, 0.38, 0.55)
+color = Color(0.52, 0.40, 0.29, 0.46)
 
 [node name="BodyLabel" type="Label" parent="NoteCanvas/NotePanel/Margin/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
+theme_override_constants/line_spacing = 9
 autowrap_mode = 3
 text = "等风逆着天穹回流，山就快醒了。\n到那时，别留在山下。"
 theme_override_font_sizes/font_size = 22
-theme_override_colors/font_color = Color(0.15, 0.11, 0.08, 0.98)
+theme_override_colors/font_color = Color(0.137, 0.212, 0.271, 1)
 
 [node name="SignatureLabel" type="Label" parent="NoteCanvas/NotePanel/Margin/VBox"]
 layout_mode = 2
 horizontal_alignment = 2
 text = "—— 师父"
 theme_override_font_sizes/font_size = 20
-theme_override_colors/font_color = Color(0.35, 0.25, 0.16, 0.95)
-
-[node name="CloseTip" type="Label" parent="NoteCanvas/NotePanel/Margin/VBox"]
-layout_mode = 2
-horizontal_alignment = 1
-text = "[ F ] 收起   [ Esc ] 关闭"
-theme_override_font_sizes/font_size = 15
-theme_override_colors/font_color = Color(0.41, 0.31, 0.21, 0.82)
+theme_override_colors/font_color = Color(0.53, 0.24, 0.17, 1)
 
 [connection signal="body_entered" from="." to="." method="_on_body_entered"]
 [connection signal="body_exited" from="." to="." method="_on_body_exited"]

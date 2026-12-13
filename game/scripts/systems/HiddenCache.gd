@@ -100,15 +100,17 @@ func _keepsake() -> Hardware.Part:
 	match _resolved_cache_id:
 		"viaduct_last_mailbag", "cirque_pilot_log", "highland_survey_fieldbook", "hidden_cache_glacier_archive":
 			return Hardware.Part.MAIL
-		"cirque_matches", "hidden_cache_training_peak", "hidden_cache_watchtower", "glacier_high_route_patrol_cache":
+		"cirque_matches", "hidden_cache_training_peak", "hidden_cache_watchtower", "glacier_high_route_patrol_cache", "well_lune_part":
 			return Hardware.Part.PACK
-		"hidden_cache_glacier_lock", "hidden_cache_summit_shelf", "hidden_cache_entry_observatory", "rescue_flag_run_prize", "rescue_crown_run_prize":
+		"hidden_cache_glacier_lock", "hidden_cache_summit_shelf", "hidden_cache_entry_observatory":
 			return Hardware.Part.CAIRN
-		"cirque_blue_core":
+		GameManager.GUIDE_COMPASS: return Hardware.Part.GUIDE_DIAL
+		GameManager.HOME_COMPASS: return Hardware.Part.HOME_DIAL
+		"cirque_blue_core", "well_prism_part":
 			return Hardware.Part.CRYSTAL
 		"back_mountain_mail": return Hardware.Part.POSTMARK
 		"back_mountain_thaw", "highland_wind_trace": return Hardware.Part.GAUGE
-		"back_mountain_sail": return Hardware.Part.SHUTTLE
+		"back_mountain_sail", "well_vane_part": return Hardware.Part.SHUTTLE
 		"back_mountain_echo", "foundry_return_chime": return Hardware.Part.FORKS
 		"back_mountain_crown": return Hardware.Part.ASTROLABE
 	return Hardware.Part.CACHE
@@ -117,6 +119,9 @@ func _apply_open_visuals(animate := true) -> void:
 	var piece := _keepsake()
 	if piece != Hardware.Part.CACHE:
 		visual_root.display(piece)
+		if piece in [Hardware.Part.GUIDE_DIAL, Hardware.Part.HOME_DIAL]:
+			visual_root.set_physics_process(false)
+			visual_root.position.y = -14.0
 		if _opened and animate:
 			var lift := create_tween().set_parallel()
 			lift.tween_property(visual_root, "position:y", -18.0, 0.24).as_relative()

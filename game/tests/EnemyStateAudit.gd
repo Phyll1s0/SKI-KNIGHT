@@ -450,6 +450,10 @@ func _test_ice_lynx_boss(player: MockPlayer) -> void:
 	var first_speed: float = boss._pass_velocity(0.016,0.016)
 	var middle_speed: float = boss._pass_velocity(boss._flight_time*0.5,boss._flight_time*0.5)
 	_expect(first_speed>0 and middle_speed>first_speed*3,"rush builds speed rather than snapping to full speed")
+	boss._physics_process(0.016)
+	var trace = boss._telegraph
+	_expect(trace.visible and trace.mark==trace.Mark.RUN and
+		is_equal_approx(trace.global_position.x+trace._reach,boss._landing_x),"the skid points at the committed side of the vault")
 	boss._state_timer = boss.RUSH_TELL
 	boss._update_visual()
 	_expect(boss.sprite.frame == 96, "rush compresses fully before pushing off")
@@ -460,14 +464,21 @@ func _test_ice_lynx_boss(player: MockPlayer) -> void:
 		_expect(boss.sprite.frame==sample[1],"grounded push, stride and brake follow the eased crossing")
 	boss._finish_pounce()
 	_expect(boss.sprite.frame==109 and not boss.pounce_area.monitoring,"brake and harmless recovery share their first planted frame")
-	_expect(boss.counter_open, "a missed rush leaves a counter window")
+	_expect(boss.counter_open and not trace.visible, "a missed rush clears the ice for the counter window")
 	boss._commit_pass(185.0)
 	_expect(not boss._rush and boss._travel==185,"short pounce fixes its landing before takeoff")
-	boss._change_state(states.POUNCE_AIR)
+	boss._physics_process(0.016)
+	var print_at: Vector2 = trace.global_position
+	_expect(trace.visible and trace.mark==trace.Mark.LEAP and is_equal_approx(print_at.x,boss._landing_x),
+		"the pounce leaves a print on the committed snow")
+	boss._state_timer = boss.LEAP_TELL
+	for tick in 10: boss._physics_process(0.016)
+	_expect(boss.state==states.POUNCE_AIR and boss.velocity.y<0 and trace.visible and
+		print_at.distance_to(trace.global_position)<0.1,"the landing cue stays on the ice throughout takeoff")
 	boss.velocity.y = 10.0
 	boss._on_pounce_area_body_entered(player)
 	boss._finish_pounce()
-	_expect(not boss.counter_open, "a landed pounce does not reward trading")
+	_expect(not boss.counter_open and not trace.visible, "a landed pounce ends the warning and does not reward trading")
 	_expect(boss.state == states.RECOVER and boss._recovery_duration >= 1.0, "first pounce offers a full second to punish")
 	_expect(boss.sprite.frame == 77, "descent and recovery share the landing pose")
 	var landing_dir: float = boss._facing
@@ -476,7 +487,11 @@ func _test_ice_lynx_boss(player: MockPlayer) -> void:
 	boss._physics_process(0.016)
 	_expect(boss._facing == landing_dir and boss.sprite.frame in range(81,90), "the rear feet settle without mirroring toward a rider who dodged through")
 	player.global_position = boss.global_position + Vector2(24.0, 0.0)
+	boss._change_state(states.MELEE_WINDUP)
+	boss._physics_process(0.016)
+	_expect(trace.visible and trace.mark==trace.Mark.CLAW,"the swipe marks only the space below the raised paw")
 	boss._change_state(states.MELEE)
+	_expect(not trace.visible,"the claw tell clears on the active swing")
 	player.reset_hits()
 	boss._on_attack_area_body_entered(player)
 	_expect(player.hit_count==0,"claw wind-through cannot hit before the paw extends")
@@ -515,6 +530,49 @@ func _test_ice_lynx_boss(player: MockPlayer) -> void:
 		boss._state_timer = boss._recovery_duration
 		boss._physics_process(0.016)
 		_expect(boss.state==(states.MELEE_WINDUP if side==1 else states.APPROACH),"lynx never flips its follow-up through the rider")
+
+	# A fresh skier can pin the keeper a few pixels short of a backstep.
+	# Preserve the entire missed-claw opening and test both walls.
+	boss._pounce_timer = 0.0
+	boss._arena_min_x = 1500.0
+	boss._arena_max_x = 2700.0
+	for side in [-1.0, 1.0]:
+		boss.global_position = Vector2(2100.0 - side*499.0, 0)
+		boss._set_facing(side)
+		boss._claws = 2
+		player.global_position = boss.global_position - Vector2(14*side,0)
+		_expect(not boss._try_bound(), "a clean dodge behind the keeper still earns the opening")
+		player.global_position = boss.global_position + Vector2(12*side,0)
+		boss._braking_frame = 65
+		boss._change_state(states.RECOVER)
+		boss._state_timer = boss._recovery_duration - 0.05
+		boss._physics_process(0.016)
+		_expect(boss.state == states.RECOVER, "no escape during the counter window")
+		boss._state_timer = boss._recovery_duration
+		boss._physics_process(0.016)
+		_expect(boss.state == states.BOUND and boss._corner_bound and
+			(boss._bound_goal - player.position.x)*side > 120.0, "the keeper has a route out of either corner")
+		var steps := {}
+		for tick in range(69):
+			boss._state_timer = tick / 60.0
+			boss._update_visual()
+			steps[boss.sprite.frame] = true
+		_expect(steps.size() >= 19 and not boss.attack_area.monitoring and not boss.pounce_area.monitoring and
+			not trace.visible and not boss.counter_open, "the vault has takeoff, flight and landing but no attack")
+		boss._change_state(states.APPROACH)
+		boss._set_facing(-side)
+		var turn_frames := {}
+		for tick in 10:
+			boss._update_visual(1.0 / 60.0)
+			if boss._pivot.visible:
+				turn_frames[boss._pivot.frame] = true
+				_expect(boss.sprite.self_modulate.a == 0.0, "only one silhouette during a turn")
+		_expect(turn_frames.size() == 5 and turn_frames.has(5) and not boss._pivot.visible and
+			boss.sprite.self_modulate.a == 1.0, "the keeper passes through a front view in either direction")
+	boss._set_facing(-boss._facing)
+	boss._update_visual(1.0 / 60.0)
+	boss._change_state(states.HURT)
+	_expect(not boss._pivot.visible and boss.sprite.self_modulate.a == 1.0, "a flinch interrupts a turn immediately")
 
 
 func _verify_stride_entry(boss, walk: int, tell: int, target: int) -> void:

@@ -13,6 +13,7 @@ var _reach_left := 0.0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	process_priority = 90 # After proximity updates and before rendering.
+	process_physics_priority = 90 # After the skier's collision step.
 	var overlay := CanvasLayer.new()
 	overlay.layer = 8
 	add_child(overlay)
@@ -60,16 +61,23 @@ func _available_rider() -> Node2D:
 		return null
 	return get_tree().get_first_node_in_group("player") as Node2D
 
-func _nearest_target(player: Node2D) -> Target:
+func _nearest_target(player: Node2D, at_press := false) -> Target:
 	if player == null:
 		return null
 	var nearest: Target
 	var best := INF
 	var airborne: bool = player is CharacterBody2D and not player.is_on_floor()
 	for target: Target in get_tree().get_nodes_in_group("world_interaction_target"):
-		if not target.can_focus() or not target.is_visible_in_tree() or not player.get_parent().is_ancestor_of(target):
+		if not target.is_visible_in_tree() or not player.get_parent().is_ancestor_of(target):
 			continue
 		if airborne and not target.allows_airborne_reach():
+			continue
+		# The proximity cache belongs to the last drawn frame. A brief press
+		# between two draws needs the player's current lane and distance.
+		var radius := target.approach_radius() if at_press else 0.0
+		if radius > 0.0:
+			if not target.within_reach(player, radius): continue
+		elif not target.can_focus():
 			continue
 		var distance := player.global_position.distance_to(target.global_position) + target.focus_penalty()
 		if target == focused:
@@ -97,21 +105,24 @@ func _approaching(player: CharacterBody2D) -> Target:
 			best = gap.length_squared()
 	return nearest
 
+func _physics_process(delta: float) -> void:
+	if not is_instance_valid(_pending): return
+	_reach_left -= delta
+	var player := _available_rider()
+	if player == null or _reach_left < 0.0 or not _pending.is_visible_in_tree() or _pending.approach_radius() <= 0.0:
+		_pending = null
+		return
+	var chosen := _nearest_target(player, true)
+	if chosen == null: return
+	# Never redirect an early press to another object on the way through.
+	var same := chosen == _pending
+	_pending = null
+	if same: _use(chosen)
+
 func _process(delta: float) -> void:
 	var player := _available_rider()
 	var previous := focused
 	focused = _nearest_target(player)
-	if is_instance_valid(_pending):
-		_reach_left -= delta
-		if player == null or _reach_left < 0.0 or not _pending.is_visible_in_tree() or _pending.approach_radius() <= 0.0:
-			_pending = null
-		elif focused != null:
-			# Never redirect an early press to another object on the way through.
-			var same := focused == _pending
-			_pending = null
-			if same:
-				_use(focused)
-				return
 	_focus_time = _focus_time + delta if focused == previous and is_instance_valid(focused) else delta
 	var message := focused.prompt_label.text if is_instance_valid(focused) else ""
 	if player != null and message.is_empty():
@@ -156,9 +167,7 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("interact"):
 		_pending = null
 		var rider := _available_rider()
-		var chosen := _nearest_target(rider)
-		if chosen != null and chosen.approach_radius() > 0.0 and not chosen.within_reach(rider, chosen.approach_radius()):
-			chosen = null
+		var chosen := _nearest_target(rider, true)
 		if chosen != null:
 			get_viewport().set_input_as_handled()
 			_use(chosen)
