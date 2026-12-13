@@ -163,6 +163,55 @@ func _geometry(rooms: Array[Dictionary]) -> void:
 	trails += links.size()
 
 
+func _check_cursor(steps: Dictionary, zone: String) -> void:
+	# A pathfinder can see a room that a player with four buttons can't select.
+	for start in steps:
+		var seen := {start: true}
+		var queue := [start]
+		while not queue.is_empty():
+			for dest in steps[queue.pop_back()]:
+				if not seen.has(dest):
+					seen[dest] = true
+					queue.append(dest)
+		if seen.size() < steps.size():
+			var missed := steps.keys().filter(func(id): return not seen.has(id))
+			_check(false, "%s from %s skips %s" % [zone, start, missed])
+			return
+
+
+func _cursor_rooms(m: FullMap, zone: String) -> void:
+	for room in m._rooms:
+		_mark(zone, room.id)
+	var steps := {}
+	for room in m._rooms:
+		steps[room.id] = []
+		for direction in FullMap.EXIT_DIRECTION.values():
+			_check(m.select_room(room.id), "select " + room.id)
+			m.navigate_rooms(direction)
+			steps[room.id].append(m.get_selected_room_id())
+	_check_cursor(steps, zone)
+
+
+func _cursor_regions() -> void:
+	var atlas := Atlas.new()
+	# With both saddles and only parts of the north and south routes inked,
+	# the central highlands can be skipped from all four surrounding peaks.
+	var partial := ["RimeWorks", "ChimeFault", "BlizzardHighlands", "PackTraverse", "NorthTraverse"]
+	for group in [partial, Atlas.PLATES.keys()]:
+		atlas.marks.clear()
+		var steps := {}
+		for zone in group:
+			atlas.marks[zone] = Atlas.PLATES[zone][1]
+		for zone in group:
+			steps[zone] = []
+			for direction in FullMap.EXIT_DIRECTION.values():
+				atlas.selected = zone
+				atlas.navigate(direction)
+				steps[zone].append(atlas.selected)
+		_check_cursor(steps, "overview")
+	atlas.free()
+
+
 func _pin(m: CanvasLayer) -> void:
 	# The two plates have been visited, but the skier has not banked new loot.
 	_mark("ForestPost", "fir_line")
@@ -212,6 +261,7 @@ func _pin(m: CanvasLayer) -> void:
 func _run() -> void:
 	_rows()
 	_passes()
+	_cursor_regions()
 	TrailOptions.values.titles = false
 	var art := {}
 	for zone in Atlas.PLATES:
@@ -256,6 +306,7 @@ func _run() -> void:
 					"no early entry from below: " + zone
 				)
 			_check(found == 1, "one return in " + zone)
+		_cursor_rooms(m, zone)
 		get_tree().current_scene = null
 		root.queue_free()
 		for i in 4:

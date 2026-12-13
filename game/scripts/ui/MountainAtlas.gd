@@ -134,7 +134,7 @@ func navigate(d: Vector2) -> void:
 		var rel: Vector2 = marks[zone] - marks[selected]
 		if rel.dot(d) < rel.length() * 0.28 or rel.is_zero_approx():
 			continue
-		var cost := rel.length() + 1.9 * absf(rel.cross(d))
+		var cost := Chart.cursor_cost(rel, d)
 		if cost < best:
 			best = cost
 			next = zone

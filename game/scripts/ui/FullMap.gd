@@ -228,35 +228,33 @@ func navigate_rooms(direction: Vector2) -> bool:
 	if _active_filter != MapFilter.ALL:
 		_focus_exit(1 if direction.x + direction.y > 0 else -1)
 		return true
-	var current := _get_selected_room()
+	var rooms := _get_discovered_rooms()
+	var current := _get_selected_room(rooms)
 	if current.is_empty():
 		return false
 	var current_center: Vector2 = CHART.station(current)
 	var best_room: Dictionary = {}
 	var best_score := INF
-	var best_follows_exit := false
-	for candidate in _get_discovered_rooms():
+	for candidate in rooms:
 		if String(candidate.get("id", "")) == _selected_room_id:
 			continue
 		var delta: Vector2 = CHART.station(candidate) - current_center
 		var primary := delta.dot(direction)
 		if primary <= 1.0:
 			continue
-		var perpendicular := absf(delta.cross(direction))
-		var score := delta.length() + perpendicular * 1.35
-		# At a fork, prefer a real eastbound exit to a closer room on
-		# the upper deck. Keep spatial navigation for disconnected rooms.
-		var follows_exit := false
-		var adjacent := false
-		for edge in current.exits:
-			if edge.has("destination_scene") or edge.target_room != candidate.id: continue
-			adjacent = true
-			if EXIT_DIRECTION.get(edge.direction) == direction:
-				follows_exit = true
-				break
-		if adjacent: score *= 0.32
-		if (follows_exit and not best_follows_exit) or (follows_exit == best_follows_exit and score < best_score):
-			best_follows_exit = follows_exit
+		var spatial_cost := CHART.cursor_cost(delta, direction)
+		var score := spatial_cost
+		# A tunnel's exit can point away from its station on the chart. Only
+		# favor nearby, aligned links; at a shared fork take the nearer branch.
+		if absf(delta.cross(direction)) <= primary * 2.0:
+			for edge in current.exits:
+				if edge.has("destination_scene") or edge.target_room != candidate.id:
+					continue
+				if EXIT_DIRECTION.get(edge.direction) == direction:
+					score = delta.length() * 0.25
+					break
+				score = spatial_cost * 0.5
+		if score < best_score:
 			best_score = score
 			best_room = candidate
 	if best_room.is_empty():
@@ -466,8 +464,8 @@ func _get_discovered_rooms() -> Array[Dictionary]:
 			discovered.append(entry)
 	return discovered
 
-func _get_selected_room() -> Dictionary:
-	for room in _get_discovered_rooms():
+func _get_selected_room(rooms: Array[Dictionary] = _get_discovered_rooms()) -> Dictionary:
+	for room in rooms:
 		if String(room.get("id", "")) == _selected_room_id:
 			return room
 	return {}
@@ -712,7 +710,7 @@ func _draw_full_map() -> void:
 	var previews := _get_pathfinding_preview_rooms()
 	var single := rooms.size()==1 and previews.is_empty()
 	if single or _zoom >= SURVEY_ZOOM-0.001:
-		var focus_room := _get_selected_room()
+		var focus_room := _get_selected_room(rooms)
 		if not focus_room.is_empty() and not _survey.inked_runs(_scene_path,focus_room.id).is_empty():
 			_draw_survey(focus_room, maxf(_zoom/SURVEY_ZOOM,1.0))
 			return

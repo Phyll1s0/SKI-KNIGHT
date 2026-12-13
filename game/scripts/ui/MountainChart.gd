@@ -138,6 +138,9 @@ static func station(room: Dictionary) -> Vector2:
 		return room.station
 	return STATIONS.get(room.id, room.rect.get_center() * 0.13)
 
+static func cursor_cost(offset: Vector2, direction: Vector2) -> float:
+	return offset.length() + 1.35 * absf(offset.cross(direction))
+
 static func skill_pass(edge: Dictionary) -> bool:
 	# A one-time ice seal is an ordinary shortcut after breaking it.
 	if edge.get("kind") == "shortcut" and GameManager.has_story_flag(edge.get("unlock_flag", "")):
