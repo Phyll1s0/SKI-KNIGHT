@@ -3,8 +3,9 @@ extends Node2D
 const Door := preload("res://scenes/systems/RescueDoor.tscn")
 const Court := preload("res://assets/generated/backgrounds/keeper_courts.webp")
 const Sanctuary := preload("res://assets/generated/backgrounds/crown_sanctum.webp")
-const Stone := preload("res://assets/generated/terrain/firn_section.webp")
-const BlueIce := preload("res://assets/generated/terrain/cave_blue_wall_surface.png")
+const Beds := preload("res://assets/generated/terrain/keeper_beds.webp")
+const FOOTINGS := {"BlizzardHighlands":Rect2(0,5,1536,332),
+	"IceCave":Rect2(0,343,1536,334), "SnowyPeak":Rect2(0,685,1536,337)}
 const Firn := preload("res://scripts/systems/Firn.gd")
 const BOUNDS := Rect2(2800,-9400,1720,820)
 const BED := 574.0
@@ -106,8 +107,8 @@ func _draw() -> void:
 		var size := Court.get_size()
 		var half := size.y*0.5
 		draw_texture_rect_region(Court,frame,Rect2(0,(half if chapter=="IceCave" else 0.0)+2,size.x,half-4))
-	var footing := BlueIce if chapter=="IceCave" else Stone
-	var plate := Rect2(Vector2.ZERO,footing.get_size())
-	if chapter=="IceCave": plate = plate.grow(-18)
-	draw_texture_rect_region(footing,Rect2(-96,BED,1912,430),plate,Color("#94a9bd"))
-	Firn.crest(self,PackedVector2Array([Vector2(-96,BED),Vector2(1816,BED)]),32 if chapter=="IceCave" else 62,Color("#c5dbeb") if chapter=="IceCave" else Color.WHITE)
+	# Keep each arch, furnace or dial in one piece across the full duel.
+	var foundation := Rect2(-96,BED,1912,345)
+	draw_texture_rect_region(Beds,foundation,FOOTINGS[chapter])
+	Firn.crest(self,PackedVector2Array([foundation.position,Vector2(foundation.end.x,BED)]),
+		22 if chapter=="IceCave" else 29,Color("#d7efff") if chapter=="IceCave" else Color.WHITE)

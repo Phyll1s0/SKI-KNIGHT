@@ -10,9 +10,19 @@ const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
 const _GENERATED_SHEET_PATH := "res://assets/generated/animation/snow_king_motion.webp"
 const POSES := preload("res://scripts/systems/KeeperPoses.gd")
+const Pivot := preload("res://scripts/effects/VaultPivot.gd")
 const _GENERATED_FRAME_COUNT := 12
 const FROST_TELL := 0.55
 const FROST_TIME := 0.74
+const CROWN_LIFT := 0.20
+const CROWN_AIR := 0.90
+const CROWN_SETTLE := 0.20
+const CROWN_TIME := CROWN_LIFT+CROWN_AIR+CROWN_SETTLE
+const CROWN_ART := preload("res://scripts/effects/KeeperImprint.gd")
+const _RUN_FOOT := Vector2(0,36)
+@onready var _run := preload("res://scripts/systems/VaultTrace.gd").new()
+var _pass_from := Vector2.ZERO
+var _pass_to := Vector2.ZERO
 const ICE := preload("res://assets/generated/foregrounds/trail_hardware.webp")
 const SPIKES := Rect2(6,797,371,122)
 var _slam_target := Vector2.ZERO
@@ -75,10 +85,11 @@ enum State { IDLE, ROAM, CHARGE_WINDUP, CHARGING, CHARGE_STOP,
 			 SLAM_WINDUP, SLAM_AIR, SLAM_LAND,
 			 CLEAVE_WINDUP, CLEAVE, FROST_DRAW, FROST_BREAK,
 			 BLIZZARD_CAST, WIND_BURST,
-			 RECOVERY, PHASE2_RAGE, HURT, DEAD }
+			 RECOVERY, PHASE2_RAGE, HURT, DEAD, CROWN_PASS }
 var state: State = State.IDLE
 
 @onready var sprite: Sprite2D = $Sprite2D
+@onready var _pivot := Pivot.new(Pivot.Kind.CROWN)
 @onready var charge_area: Area2D = $ChargeArea
 @onready var slam_area: Area2D = $SlamArea
 @onready var wind_area: Area2D = $WindArea
@@ -93,10 +104,12 @@ func _ready() -> void:
 	add_to_group("enemy")
 	_ensure_placeholder_visuals()
 	_apply_generated_sprite_sheet()
+	sprite.add_child(_pivot)
 	preload("res://scripts/effects/EnemyLivery.gd").apply(self)
 	preload("res://scripts/systems/KeeperContact.gd").install(self, Vector2(62, 104), 30)
 	_telegraph = _BOSS_ATTACK_TELEGRAPH.new()
 	add_child(_telegraph)
+	add_child(_run)
 	charge_area.monitoring = false
 	slam_area.monitoring = false
 	wind_area.monitoring = false
@@ -147,6 +160,11 @@ func _change_state(new_state: State) -> void:
 	if _telegraph != null and not (state == State.SLAM_WINDUP and new_state == State.SLAM_AIR):
 		_telegraph.hide_warning()
 		_telegraph.rotation = 0.0
+	if new_state in [State.HURT, State.DEAD, State.IDLE, State.PHASE2_RAGE]:
+		for area in [charge_area, slam_area, wind_area]:
+			if area.monitoring: area.set_deferred("monitoring",false)
+	if new_state not in [State.CHARGE_WINDUP,State.CHARGING]:
+		_run.hide_warning()
 	if new_state == State.SLAM_WINDUP:
 		var reach := slam_air_track_speed*1280.0/gravity
 		var dx := clampf(_player.global_position.x-global_position.x,-reach,reach) if is_instance_valid(_player) else 0.0
@@ -156,6 +174,8 @@ func _change_state(new_state: State) -> void:
 		_set_facing(dx)
 	state = new_state
 	_state_timer = 0.0
+	if state in [State.IDLE,State.HURT,State.DEAD,State.PHASE2_RAGE]:
+		_pivot.turn(sprite,false,217,0.0)
 	_update_visual()
 
 func _update_visual() -> void:
@@ -172,8 +192,11 @@ func _update_visual() -> void:
 				POSES.quarter(sprite,"king",[4,5],smoothstep(0,0.18,t))
 			else:
 				POSES.quarter(sprite,"king",[5,4],smoothstep(0.31,1.02,t))
+		State.CROWN_PASS:
+			var arc := minf(t,CROWN_TIME-t)
+			POSES.quarter(sprite,"king",[0,3,6,8,0],clampf(arc/(CROWN_TIME*0.5-0.1),0.0,1.0))
 		State.CHARGE_STOP:
-			POSES.quarter(sprite,"king",[4,3,0],smoothstep(0,0.50,t))
+			POSES.quarter(sprite,"king",[4,3,0],smoothstep(0,0.33,t))
 		State.CLEAVE_WINDUP:
 			POSES.windup(sprite, [0,3,6], t, 0.41, _step_frame, "king")
 		State.CLEAVE:
@@ -201,7 +224,7 @@ func _update_visual() -> void:
 			match _last_attack:
 				"slam": start = 8
 				"blizzard","wind","frost": start = 8
-			POSES.quarter(sprite,"king",[start,3,0],smoothstep(0,_recovery_duration*0.91,t))
+			POSES.quarter(sprite,"king",[start,3,0],smoothstep(0,_recovery_duration-0.17,t))
 		State.HURT:
 			sprite.frame = 10
 		State.DEAD:
@@ -282,9 +305,6 @@ func _physics_process(delta: float) -> void:
 	if not _phase2 and state != State.SLAM_AIR and hp <= int(round(float(max_hp) * 0.5)):
 		_phase2 = true
 		add_to_group(SoundManager.SECOND_PHASE_GROUP)
-		charge_area.monitoring = false
-		slam_area.monitoring = false
-		wind_area.monitoring = false
 		if sprite != null:
 			sprite.modulate = Color(1.08, 1.16, 1.30, 1.0)
 		if not _rage_triggered:
@@ -303,8 +323,8 @@ func _physics_process(delta: float) -> void:
 
 		State.CHARGE_WINDUP:
 			velocity.x = 0.0
-			if _telegraph != null:
-				_telegraph.show_forward(_charge_dir if not is_zero_approx(_charge_dir) else _facing, 168.0, "", -26.0)
+			var reach := 70.0+charge_speed*(0.30-0.13*0.27)
+			_run.show_run(global_position+_RUN_FOOT,global_position.x+_charge_dir*reach,_state_timer/0.78)
 			if _state_timer >= 0.78:
 				_set_facing(_charge_dir)
 				charge_area.monitoring = true
@@ -361,7 +381,7 @@ func _physics_process(delta: float) -> void:
 		State.CLEAVE_WINDUP:
 			velocity.x = 0.0
 			if _telegraph != null:
-				_telegraph.show_forward(_facing, 172.0, "", -20.0)
+				_telegraph.show_edge(_RUN_FOOT,_facing*172.0,_state_timer/0.44)
 			if _state_timer >= 0.44:
 				_attack_hit_done = false
 				_last_attack = "cleave"
@@ -400,8 +420,7 @@ func _physics_process(delta: float) -> void:
 				_set_facing(_player.global_position.x - global_position.x)
 				_cast_axis = muzzle.global_position.direction_to(_player.global_position)
 			if _telegraph != null and _state_timer < 0.78:
-				_telegraph.show_forward(_facing,190.0,"",-28.0)
-				_telegraph.rotation = (_cast_axis * _facing).angle()
+				_telegraph.show_fan(muzzle.position,_blizzard_rays(),_RUN_FOOT.y,_state_timer/0.78)
 			elif _telegraph != null:
 				_telegraph.hide_warning()
 				_telegraph.rotation = 0.0
@@ -419,8 +438,10 @@ func _physics_process(delta: float) -> void:
 			# Leave a committed side to cross behind before the blast arrives.
 			if _state_timer <= 0.16 and is_instance_valid(_player):
 				_set_facing(_player.global_position.x - global_position.x)
-			if _telegraph != null:
-				_telegraph.show_forward(_facing, 180.0, "", -18.0)
+			if _state_timer < 0.4:
+				_telegraph.show_edge(_RUN_FOOT,_facing*232.0,_state_timer/0.4)
+			else:
+				_telegraph.hide_warning()
 			if _state_timer >= 0.4 and _state_timer < 0.46:
 				wind_area.monitoring = true
 			if _state_timer >= 0.68:
@@ -431,8 +452,11 @@ func _physics_process(delta: float) -> void:
 
 		State.RECOVERY:
 			_reposition_during_recovery(delta, _recovery_duration, 144.0, move_speed * 0.72)
-			if _state_timer >= _recovery_duration:
+			if _state_timer >= _recovery_duration and not _open_crown_pass():
 				_change_state(State.ROAM)
+
+		State.CROWN_PASS:
+			_travel_crown_pass(delta)
 
 		State.PHASE2_RAGE:
 			# 进入狂暴动画（站立硬直 1.5s，表示愤怒）
@@ -466,8 +490,10 @@ func _physics_process(delta: float) -> void:
 		elif state == State.SLAM_AIR:
 			velocity.x = 0.0
 
+	if state == State.CHARGING:
+		_run.follow(global_position+_RUN_FOOT,_state_timer/1.05)
 	_update_visual()
-	var crown_target := 1.0 if state in [State.CHARGE_WINDUP,State.CLEAVE_WINDUP,State.PHASE2_RAGE] else 0.0
+	var crown_target := 1.0 if state in [State.CHARGE_WINDUP,State.CLEAVE_WINDUP,State.PHASE2_RAGE,State.CROWN_PASS] else 0.0
 	if _using_generated_sheet:
 		var lean := 0.0
 		var load := 0.0
@@ -475,6 +501,11 @@ func _physics_process(delta: float) -> void:
 			State.CHARGE_WINDUP, State.CLEAVE_WINDUP, State.SLAM_WINDUP:
 				load = 0.075*smoothstep(0,0.40,_state_timer)
 				lean = -load
+			State.CROWN_PASS:
+				var air := _pass_progress()
+				load = 0.09*sin(PI*clampf(_state_timer/CROWN_LIFT,0,1)) - 0.055*sin(PI*air)
+				load += 0.075*sin(PI*clampf((_state_timer-CROWN_LIFT-CROWN_AIR)/CROWN_SETTLE,0,1))
+				lean = _facing*signf(_pass_to.x-_pass_from.x)*0.085*sin(TAU*air)
 			State.CHARGING: lean = 0.14*(1.0-smoothstep(0.28,0.97,_state_timer))
 			State.SLAM_AIR:
 				load = -0.055*sin(PI*clampf(_state_timer*gravity/1280.0,0,1))
@@ -490,6 +521,8 @@ func _physics_process(delta: float) -> void:
 			State.CLEAVE: lean = 0.13*smoothstep(0,0.13,_state_timer)
 			State.SLAM_LAND: load = 0.12*(1.0-smoothstep(0,0.28,_state_timer))
 		_ANIMATION_TIMELINE.plant_pose(sprite,$CollisionShape2D,217,_GENERATED_SPRITE_SCALE,_facing*lean,load,delta)
+	var changing_side := state in [State.ROAM,State.RECOVERY,State.CHARGE_STOP,State.CROWN_PASS]
+	_pivot.turn(sprite,changing_side or (_pivot.visible and _state_timer < 0.14),217,delta)
 	_crown_spread = lerpf(_crown_spread,crown_target,1-exp(-8*delta))
 	queue_redraw()
 
@@ -534,9 +567,48 @@ func _draw_cleave(tint: Color) -> void:
 		light.append(Color(tint,0))
 	draw_polygon(edge,light)
 
+# The storm closes with a change of sides, never with a free strike.
+# Commit a safe arc above a grounded rider and leave time to see the next tell.
+func _open_crown_pass() -> bool:
+	if not _phase2 or _last_attack != "blizzard" or _charge_timer > 0.0 or not is_instance_valid(_player):
+		return false
+	var gap := _player.global_position - global_position
+	if absf(gap.x) >= 200.0 or absf(gap.y) > 120.0 or arena_max_x <= arena_min_x or not is_on_floor():
+		return false
+	var side := signf(gap.x) if not is_zero_approx(gap.x) else _facing
+	_pass_from = global_position
+	_pass_to = Vector2(_player.global_position.x+side*350.0,global_position.y)
+	if absf(gap.x) < 72.0 or _pass_to.x < arena_min_x or _pass_to.x > arena_max_x:
+		_pass_to.x = _player.global_position.x-side*350.0
+	_pass_to.x = clampf(_pass_to.x,arena_min_x,arena_max_x)
+	if absf(_pass_to.x-_pass_from.x) < 130.0: return false
+	velocity = Vector2.ZERO
+	_change_state(State.CROWN_PASS)
+	return true
+
+func _pass_progress() -> float:
+	return clampf((_state_timer-CROWN_LIFT)/CROWN_AIR,0.0,1.0)
+
+func _travel_crown_pass(delta: float) -> void:
+	var air := _pass_progress()
+	var point := _pass_from.lerp(_pass_to,smoothstep(0.08,0.92,air))
+	point.y -= sin(PI*air)*164.0
+	velocity = (point-global_position)/maxf(delta,0.001)
+	if air >= 0.40:
+		_set_facing(_pass_from.x-_pass_to.x)
+	if _state_timer >= CROWN_TIME:
+		velocity = Vector2.ZERO
+		_change_state(State.ROAM)
+
 func _draw() -> void:
 	if _is_dead:
 		return
+	if state == State.CROWN_PASS:
+		var settle := smoothstep(CROWN_LIFT+CROWN_AIR,CROWN_TIME,_state_timer)
+		var bloom := smoothstep(0,0.15,_state_timer)*(1.0-settle)
+		var crest := to_local(_pass_to+_RUN_FOOT)
+		draw_texture_rect_region(CROWN_ART.ART,Rect2(crest-Vector2(54,54),Vector2(108,60)),
+			CROWN_ART.PATCH[CROWN_ART.Kind.CROWN],Color(0.78,0.96,1.0,bloom))
 	var silver := Color("#afd7df")
 	var gold := Color("#edc38a") if _phase2 else Color("#d4e6dc")
 	for i in [-1,0,1]:
@@ -569,7 +641,9 @@ func _do_roam(delta: float) -> void:
 	var candidates: Array[String] = []
 	if _cleave_timer <= 0.0 and x_dist <= 172.0 and y_dist <= 62.0:
 		candidates.append("cleave")
-	if _charge_timer <= 0.0 and dist >= 200.0 and dist <= charge_range and y_dist <= 120.0:
+	# Closing the last board-length on landing can still deny the charge.
+	var run_up := 144.0 if _phase2 and _last_attack == "blizzard" else 200.0
+	if _charge_timer <= 0.0 and x_dist >= run_up and dist <= charge_range and y_dist <= 120.0:
 		candidates.append("charge")
 	if _phase2:
 		if _blizzard_timer <= 0.0 and dist <= blizzard_range:
@@ -615,7 +689,7 @@ func _reposition_during_recovery(delta: float, duration: float, distance: float,
 		velocity.x = move_toward(velocity.x, 0.0, 700.0 * delta)
 		return
 	var delta_x := _player.global_position.x - global_position.x
-	if _state_timer > duration * 0.84 and absf(delta_x) > 12.0:
+	if _state_timer > duration - 0.17 and absf(delta_x) > 12.0:
 		_set_facing(delta_x)
 	velocity.x = _COMBAT_RULES.get_recovery_velocity(
 		velocity.x, delta_x, _state_timer, duration, distance, speed, delta
@@ -654,13 +728,14 @@ func _hit_player_in_box(forward_range: float, half_height: float, damage: int, s
 		_player.take_damage(damage, global_position, source_name, RiderImpact.HEAVY)
 
 
+func _blizzard_rays() -> Array[Vector2]:
+	const FAN := deg_to_rad(24.0)
+	return [_cast_axis.rotated(-FAN),_cast_axis,_cast_axis.rotated(FAN)]
+
 func _fire_blizzard() -> void:
 	if not is_instance_valid(_player):
 		return
-	var base_dir := _cast_axis
-	var angles: Array[float] = [-24.0, 0.0, 24.0]
-	for angle_deg in angles:
-		var rotated_dir: Vector2 = base_dir.rotated(deg_to_rad(angle_deg))
+	for rotated_dir in _blizzard_rays():
 		var ball: Node2D = iceball_scene.instantiate()
 		ball.damage = blizzard_damage
 		get_parent().add_child(ball)
@@ -699,11 +774,7 @@ func _should_stagger_from_hit() -> bool:
 func _die() -> void:
 	_is_dead = true
 	_change_state(State.DEAD)
-	charge_area.monitoring = false
-	slam_area.monitoring = false
-	wind_area.monitoring = false
-	if _telegraph != null:
-		_telegraph.hide_warning()
+	queue_redraw()
 	GameManager.set_story_flag("final_boss_defeated", true)
 	GameManager.gain_exp(exp_reward)
 	GameManager.award_keeper_gold(200, get_parent(), global_position)
@@ -743,6 +814,9 @@ func _on_wind_area_body_entered(body: Node) -> void:
 
 func take_posture_damage(_amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 	if _is_dead or state in [State.SLAM_AIR, State.PHASE2_RAGE, State.RECOVERY, State.CHARGE_STOP]:
+		return
+	# Damage still lands. A stagger cannot fling the floating body past the crest.
+	if state == State.CROWN_PASS and _pass_progress() > 0.0 and _pass_progress() < 1.0:
 		return
 	var dir: float = sign(global_position.x - (hit_pos.x if hit_pos != Vector2.ZERO else global_position.x - 1.0))
 	velocity.x = dir * 64.0

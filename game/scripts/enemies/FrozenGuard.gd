@@ -9,6 +9,7 @@ const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
 const _GENERATED_SHEET_PATH := "res://assets/generated/animation/wind_warden.webp"
 const POSES := preload("res://scripts/systems/KeeperPoses.gd")
+const Pivot := preload("res://scripts/effects/VaultPivot.gd")
 const _GENERATED_SPRITE_SCALE := Vector2(0.67, 0.67)
 
 signal defeated
@@ -40,6 +41,7 @@ var _shield_broken: bool = false
 var _phase2: bool = false
 var _spin_from := 0.0
 var _spin_to := 0.0
+var _slam_mark := Vector2.ZERO
 var _spin_timer: float = 2.0    # 初始冷却，防止开场立刻旋转
 var _slam_timer: float = 4.0
 var _state_timer: float = 0.0
@@ -63,6 +65,7 @@ enum State {
 var state: State = State.MARCH
 
 @onready var sprite: Sprite2D = $Sprite2D
+@onready var _pivot := Pivot.new(Pivot.Kind.WARDEN)
 @onready var shield_sprite: Sprite2D = $ShieldSprite
 @onready var march_area: Area2D = $MarchArea
 @onready var spin_area: Area2D = $SpinArea
@@ -78,6 +81,7 @@ func _ready() -> void:
 	hp = max_hp
 	_ensure_placeholder_visuals()
 	_apply_generated_sprite_sheet()
+	sprite.add_child(_pivot)
 	preload("res://scripts/effects/EnemyLivery.gd").apply(self)
 	preload("res://scripts/systems/KeeperContact.gd").install(self, Vector2(52, 109), 24)
 	_telegraph = _BOSS_ATTACK_TELEGRAPH.new()
@@ -132,8 +136,15 @@ func _change_state(new_state: State) -> void:
 		counter_open = false
 	elif state not in OPENINGS:
 		counter_open = true
-	if _telegraph != null and _telegraph.visible:
+	if _telegraph != null and not (state == State.SLAM_WINDUP and new_state == State.SLAM_AIR):
 		_telegraph.hide_warning()
+	if new_state == State.SLAM_WINDUP:
+		var reach := slam_air_track_speed*(1.28 if _phase2 else 1.0)*1160.0/gravity
+		var dx := _player.global_position.x-global_position.x if is_instance_valid(_player) else 0.0
+		_slam_mark = global_position + Vector2(clampf(dx,-reach,reach),28.0)
+		if arena_max_x > arena_min_x:
+			_slam_mark.x = clampf(_slam_mark.x,arena_min_x,arena_max_x)
+		_set_facing(dx)
 	if new_state == State.SPIN_WINDUP:
 		_spin_from = global_position.x
 		var dx := _player.global_position.x-_spin_from if is_instance_valid(_player) else 0.0
@@ -143,6 +154,8 @@ func _change_state(new_state: State) -> void:
 			_spin_to = clampf(_spin_to,arena_min_x,arena_max_x)
 	state = new_state
 	_state_timer = 0.0
+	if state in [State.HURT,State.DEAD,State.STAGGER]:
+		_pivot.turn(sprite,false,217,0.0)
 	_update_visual()
 
 func _update_visual() -> void:
@@ -159,12 +172,14 @@ func _update_visual() -> void:
 			if _last_attack.is_empty():
 				sprite.frame = 0
 				return
-			var recover_start := 6 if _last_attack == "spin" else (9 if _last_attack == "slam" else 5)
-			POSES.play(sprite, [recover_start, 3, 0], _state_timer, _recovery_duration)
+			# Bring the front boot back under the hips before turning on it.
+			var keys := [6,4,3,0] if _last_attack == "spin" else [5,4,3,0]
+			if _last_attack == "slam": keys = [9,8,3,0]
+			POSES.play(sprite,keys,_state_timer,_recovery_duration-0.17)
 		State.SLAM_WINDUP:
 			POSES.windup(sprite, [0, 3, 8], _state_timer, 0.68, _step_frame)
 		State.SLAM_AIR:
-			POSES.play(sprite, [8, 3, 8], _state_timer, 1160.0/gravity)
+			POSES.play(sprite, [8, 3, 0, 3, 8], _state_timer, 1160.0/gravity)
 		State.SLAM_LAND:
 			POSES.play(sprite, [8, 9], _state_timer, 0.08)
 		State.BASH_WINDUP:
@@ -268,24 +283,15 @@ func _physics_process(delta: float) -> void:
 
 		State.SLAM_WINDUP:
 			velocity.x = 0.0
-			if _telegraph != null:
-				_telegraph.show_zone(250.0, "", 18.0)
+			_telegraph.show_snow_print(to_local(_slam_mark),110.0,_state_timer/0.68)
 			if _state_timer >= 0.68:
-				if is_instance_valid(_player):
-					_set_facing(_player.global_position.x - global_position.x)
-				velocity.x = _facing * slam_air_track_speed * (1.16 if _phase2 else 0.86)
+				velocity.x = (_slam_mark.x-global_position.x)*gravity/1160.0
 				velocity.y = -580.0
 				_change_state(State.SLAM_AIR)
 
 		State.SLAM_AIR:
-			if is_instance_valid(_player):
-				var slam_dir: float = signf(_player.global_position.x - global_position.x)
-				if not is_zero_approx(slam_dir):
-					velocity.x = move_toward(
-						velocity.x,
-						slam_dir * slam_air_track_speed * (1.28 if _phase2 else 1.0),
-						slam_air_accel * delta
-					)
+			if (_slam_mark.x-global_position.x)*velocity.x <= 0.0:
+				velocity.x = 0.0
 			if _state_timer > 0.1 and is_on_floor():
 				slam_area.monitoring = true
 				_attack_hit_done = false
@@ -303,7 +309,8 @@ func _physics_process(delta: float) -> void:
 		State.BASH_WINDUP:
 			velocity.x = 0.0
 			if _telegraph != null:
-				_telegraph.show_forward(_facing, 140.0, "", -8.0)
+				var reach := 96.0+shield_bash_speed*1.32*0.22
+				_telegraph.show_edge(Vector2(0,28),_facing*reach,_state_timer/0.52)
 			if _state_timer >= 0.52:
 				velocity.x = 0.0
 				_attack_hit_done = false
@@ -324,7 +331,7 @@ func _physics_process(delta: float) -> void:
 		State.RECOVERY:
 			if is_instance_valid(_player):
 				var recover_delta_x := _player.global_position.x - global_position.x
-				if _state_timer > _recovery_duration * 0.84 and absf(recover_delta_x) > 12.0:
+				if _state_timer > _recovery_duration - 0.17 and absf(recover_delta_x) > 12.0:
 					_set_facing(recover_delta_x)
 				velocity.x = _COMBAT_RULES.get_recovery_velocity(
 					velocity.x, recover_delta_x, _state_timer, _recovery_duration,
@@ -345,6 +352,8 @@ func _physics_process(delta: float) -> void:
 				_change_state(State.MARCH)
 
 	move_and_slide()
+	if state in [State.SLAM_WINDUP,State.SLAM_AIR]:
+		_telegraph.global_position = _slam_mark
 	var hit_arena_edge := _clamp_to_arena()
 	if hit_arena_edge:
 		if state == State.BASHING:
@@ -358,6 +367,8 @@ func _physics_process(delta: float) -> void:
 	if shield_sprite:
 		shield_sprite.visible = false if _using_generated_sheet else not _shield_broken
 	_update_visual()
+	var changing_side := state in [State.MARCH,State.RECOVERY]
+	_pivot.turn(sprite,changing_side or (_pivot.visible and _state_timer < 0.14),217,delta)
 	var brace := 0.085*smoothstep(0,0.48,_state_timer) if state==State.BASH_WINDUP else 0.0
 	var drive := 0.105*sin(PI*clampf(_state_timer/0.34,0,1)) if state==State.BASHING else 0.0
 	match state:
@@ -371,6 +382,9 @@ func _physics_process(delta: float) -> void:
 			drive = 0.12*sin(PI*clampf(_state_timer/0.32,0,1))
 		State.SLAM_WINDUP:
 			brace = 0.12*sin(PI*clampf(_state_timer/0.68,0,1))
+		State.SLAM_AIR:
+			brace = -0.045*sin(PI*clampf(_state_timer*gravity/1160.0,0,1))
+			drive = clampf(velocity.y/5600.0,-0.07,0.105)
 		State.SLAM_LAND:
 			brace = 0.13*(1.0-smoothstep(0,0.24,_state_timer))
 	_ANIMATION_TIMELINE.plant_pose(sprite,$CollisionShape2D,217,_GENERATED_SPRITE_SCALE,_facing*(drive-brace),brace,delta)

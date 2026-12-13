@@ -68,6 +68,7 @@ func _run() -> void:
 	_test_armored_bear(player)
 	await _test_trail_cover(player)
 	_test_bosses(player)
+	await _test_keeper_footwork(player)
 	await _test_sentry_grade(player)
 	for child in get_children():
 		child.free()
@@ -586,6 +587,28 @@ func _verify_stride_entry(boss, walk: int, tell: int, target: int) -> void:
 	boss._update_visual()
 	_expect(boss.sprite.frame == target, boss.name + " reaches full anticipation without extending the tell")
 
+func _verify_pivot(boss, poses: int) -> void:
+	var pivot = boss._pivot
+	boss._set_facing(1)
+	pivot.turn(boss.sprite,false,217,0)
+	for side in [-1,1]:
+		boss._set_facing(side)
+		var seen := {}
+		var planted := true
+		for tick in poses*2:
+			pivot.turn(boss.sprite,true,217,1.0/60)
+			if pivot.visible:
+				seen[pivot.frame] = true
+				var contact: float = pivot.position.y + (pivot._soles[pivot.frame].y+pivot.get_rect().position.y)*pivot.scale.y
+				planted = planted and absf(contact-boss.sprite.get_rect().position.y-217) < 0.5
+		_expect(planted and seen.size() == poses and not pivot.visible and boss.sprite.self_modulate.a == 1,
+			boss.name+" turns on the boot through every pose, without drawing the body twice")
+	boss._set_facing(-1)
+	pivot.turn(boss.sprite,true,217,1.0/60)
+	boss._change_state(boss.State.HURT)
+	_expect(not pivot.visible and boss.sprite.self_modulate.a == 1, boss.name+" flinch takes priority over the turn")
+	boss._set_facing(1)
+
 func _verify_body_touch(boss: Node, player: MockPlayer) -> void:
 	var core = boss.get_node("ArmoredBody")
 	boss._combat_grace_timer = 0
@@ -609,6 +632,7 @@ func _test_frozen_guard_boss(player: MockPlayer) -> void:
 	var states := _states(boss)
 	_verify_body_touch(boss,player)
 	boss._player = player
+	_verify_pivot(boss,6)
 	_verify_stride_entry(boss, states.MARCH, states.SPIN_WINDUP, 4)
 	player.global_position = boss.global_position + Vector2(24.0, 0.0)
 	_expect(boss.get_phase_attack_set().size() <= 3, "frozen guard phase has no more than three base attacks")
@@ -642,6 +666,17 @@ func _test_frozen_guard_boss(player: MockPlayer) -> void:
 	_expect(boss.state==states.SPINNING and boss._spin_to==2666,"ordinary hits cannot cancel a committed broken-shield spin")
 	for frame in 21: boss._physics_process(0.016)
 	_expect(absf(boss.global_position.x-2666)<2 and not boss.spin_area.monitoring,"spin stops at the announced edge")
+	player.position = boss.position - Vector2(110,0)
+	boss._change_state(states.SLAM_WINDUP)
+	var mark: Vector2 = boss._slam_mark
+	player.position.x = boss.position.x + 85
+	boss._state_timer = 0.68
+	boss._physics_process(1.0/60)
+	boss._physics_process(1.0/60)
+	_expect(boss.state == states.SLAM_AIR and boss.velocity.x < 0 and boss._telegraph.visible and
+		boss._telegraph.global_position.is_equal_approx(mark), "a crossing cannot drag the chapel slam after the mark")
+	boss._change_state(states.SLAM_LAND)
+	_expect(not boss._telegraph.visible, "guard clears the mark at impact")
 
 
 func _test_avalanche_giant_boss(player: MockPlayer) -> void:
@@ -655,6 +690,7 @@ func _test_avalanche_giant_boss(player: MockPlayer) -> void:
 	_expect(not boss.punch_area.monitoring and not boss.slam_area.monitoring and not boss.avalanche_area.monitoring, "avalanche giant starts with damage areas disabled")
 	player.global_position = boss.global_position + Vector2(120,0)
 	_verify_body_touch(boss,player)
+	_verify_pivot(boss,5)
 	_verify_stride_entry(boss, states.ROAM, states.PUNCH_WINDUP, 3)
 	boss._change_state(states.SLAM_WINDUP)
 	boss._show_landing_mark()
@@ -709,6 +745,7 @@ func _test_snow_king_boss(player: MockPlayer) -> void:
 	boss._player = player
 	player.global_position = boss.global_position + Vector2(36.0, 0.0)
 	_verify_body_touch(boss, player)
+	_verify_pivot(boss,6)
 	_verify_stride_entry(boss, states.ROAM, states.CHARGE_WINDUP, 4)
 	_expect(boss.get_phase_attack_set().size() <= 3, "snow king phase has no more than three base attacks")
 	_expect(not boss.charge_area.monitoring and not boss.slam_area.monitoring and not boss.wind_area.monitoring, "snow king starts with damage areas disabled")
@@ -735,6 +772,16 @@ func _test_snow_king_boss(player: MockPlayer) -> void:
 	player.global_position.x = boss.global_position.x - 120 * side
 	boss._physics_process(0.016)
 	_expect(boss._facing == side, "crossing behind the committed wind is safe")
+	boss._change_state(states.BLIZZARD_CAST)
+	player.position = boss.position+Vector2(128,-5)
+	boss._physics_process(0.48)
+	var fan: Array = boss._telegraph._rays
+	player.position.x -= 303
+	boss._physics_process(0.11)
+	_expect(fan.size()==3 and fan==boss._blizzard_rays() and fan[0].y < fan[1].y and fan[2].y > fan[1].y,
+		"three glints lock to the same angles as the blizzard")
+	_expect(boss._telegraph.global_position.is_equal_approx(boss.muzzle.global_position),
+		"the warning starts at the casting hand")
 	player.global_position = boss.global_position + Vector2(36,0)
 	boss._change_state(states.SLAM_WINDUP)
 	var target: Vector2 = boss._slam_target
@@ -762,6 +809,102 @@ func _test_snow_king_boss(player: MockPlayer) -> void:
 	boss._physics_process(0.016)
 	_expect(boss.state==states.RECOVERY and boss._recovery_duration>=0.75,"king leaves a punish window after the wake")
 
+
+# Flat court with both walls: use slide physics rather than moving the stamp itself.
+func _test_keeper_footwork(player: MockPlayer) -> void:
+	var ground := StaticBody2D.new()
+	var collider := CollisionShape2D.new()
+	var plate := RectangleShape2D.new()
+	plate.size = Vector2(1900,40)
+	collider.shape = plate
+	ground.add_child(collider)
+	ground.position = Vector2(12000, 1520)
+	add_child(ground)
+	await get_tree().physics_frame
+	for side in [-1, 1]:
+		var edge: float = 12000.0 - 800.0 * side
+		var giant = _spawn_enemy("giant",Vector2(edge+side*8,1452))
+		_prepare_court(giant,player)
+		player.position = giant.position+Vector2(side*102,22)
+		giant._last_attack = "reel"
+		giant._rush_timer = 0.0
+		giant._sweep_timer = 0.0
+		giant._do_roam(0.016)
+		_expect(giant.state == giant.State.RUSH_WINDUP, "sword reach after reel permits a charge")
+		giant._physics_process(1.0/60)
+		var end_x: float = giant._run.global_position.x + giant._run._reach
+		player.position.x -= 260*side
+		var held: bool = giant._run.visible
+		var steps := {}
+		var brace_ticks := 1
+		for tick in 90:
+			if giant.state == giant.State.RUSH_WINDUP: brace_ticks += 1
+			giant._physics_process(1.0/60)
+			steps[giant.sprite.frame] = true
+			if giant._run.visible:
+				held = held and absf(giant._run.global_position.x+giant._run._reach-end_x) < 1
+			if giant.state == giant.State.RUSH_RECOVER: break
+		# At 60 Hz, a rider reacting 18 ticks in needs 20 more to get above the shoulder.
+		_expect(brace_ticks >= 38, "leave room for a late first jump before the shoulder moves")
+		_expect(held and giant._facing == side and steps.size() >= 12, "set shoulder and chain keep the advertised line")
+		_expect(not giant._run.visible and giant.counter_open and (giant.position.x-edge)*side > 180,
+			"the slide opens a punish window beyond the rider")
+		giant._change_state(giant.State.RUSH_WINDUP)
+		giant._physics_process(1.0/60)
+		giant.take_posture_damage(1)
+		_expect(not giant._run.visible, "interrupting the shoulder clears its print")
+		giant._change_state(giant.State.PUNCH)
+		giant.punch_area.monitoring = true
+		giant.take_posture_damage(1)
+		await get_tree().physics_frame
+		_expect(not giant.punch_area.monitoring, "a broken punch leaves no live area")
+		giant.free()
+		for where in [-1,1]:
+			var king = _spawn_enemy("king",Vector2(edge+side*140,1462))
+			_prepare_court(king,player)
+			player.position = king.position+Vector2(where*side*102,12)
+			king._last_attack = "blizzard"
+			king._charge_timer = 1.0
+			_expect(not king._open_crown_pass(), "wind crossing respects the charge cooldown")
+			king._charge_timer = 0.0
+			_expect(king._open_crown_pass(), "the crown can retreat or cross at either wall")
+			var target: Vector2 = king._pass_to
+			player.position.x += side * 30
+			var clear := true
+			var poses := {}
+			for tick in 84:
+				king._physics_process(1.0/60)
+				poses[king.sprite.frame] = true
+				if tick == 28:
+					king.take_posture_damage(1)
+				if absf(king.position.x-player.position.x) < 49:
+					clear = clear and king.position.y < 1395
+				if king.state != king.State.CROWN_PASS: break
+			_expect(clear and not king.charge_area.monitoring and not king.slam_area.monitoring,
+				"the grounded rider fits under the pass without a damage area")
+			_expect(king.state == king.State.ROAM and king.position.distance_to(target) < 1,
+				"the destination does not follow the rider, landing precedes any attack")
+			_expect(poses.size() >= 14 and not poses.has(9), "turn under the crown without a false eruption")
+			king._change_state(king.State.CHARGE_WINDUP)
+			king._physics_process(1.0/60)
+			king._change_state(king.State.CHARGING)
+			king.charge_area.monitoring = true
+			king.take_posture_damage(1)
+			await get_tree().physics_frame
+			_expect(not king.charge_area.monitoring and not king._run.visible, "a parried charge ends its mark and active window")
+			king.free()
+	ground.free()
+
+func _prepare_court(actor, player: MockPlayer) -> void:
+	actor.arena_min_x = 11200
+	actor.arena_max_x = 12800
+	actor._player = player
+	actor._phase2 = true
+	actor._combat_grace_timer = 0.0
+	actor.velocity.y = 320.0
+	actor.move_and_slide()
+	actor._change_state(actor.State.ROAM)
+	_expect(actor.is_on_floor(), "keeper has footing")
 
 func _spawn_enemy(key: String, spawn_position: Vector2):
 	var scene := load(String(ENEMY_SCENES.get(key, ""))) as PackedScene

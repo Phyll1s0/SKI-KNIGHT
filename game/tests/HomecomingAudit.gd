@@ -238,20 +238,28 @@ func _fight(boss, actor: String) -> void:
 		var keys := [toward] if dx > (84 if shield else 101) or gap * rider._facing < 0 else [KEY_S]
 		if move == "SLAM_AIR":
 			keys = [forward] if frame - leap >= 9 and frame - leap < 59 else [KEY_S]
+		var shoulder := move in ["RUSH_WINDUP", "RUSHING"]
 		var since := frame - dodge
 		if since >= 0 and since < 65:
 			var reverse := KEY_A if forward == KEY_D else KEY_D
 			if shield:
 				keys = [forward] if since < 30 else ([reverse] if since < 55 else [KEY_S])
-			elif move in ["RUSH_WINDUP", "RUSHING"] and since < 38:
-				keys = [reverse]
+			elif shoulder:
+				# Stay on the snow on pad. Keyboard uses the previous keeper's double jump.
+				if pad:
+					keys = [reverse] if since < 45 else [forward]
+				else:
+					keys = [forward] if since >= 28 and since <= 45 else [KEY_S]
 			elif not rider.is_on_floor() or dx < 104:
 				keys = [KEY_S]
-			if since < (12 if king and move.begins_with("CLEAVE") else 36):
+			if shoulder:
+				if not pad and (since < 23 or since >= 26):
+					keys.append(KEY_SPACE)
+			elif since < (12 if king and move.begins_with("CLEAVE") else 36):
 				keys.append(KEY_SPACE)
 		if move in ["SWEEP_WINDUP", "SWEEP", "TENSION", "REEL"]:
 			keys = [toward] if move == "REEL" else ([away] if dx < 231 else [KEY_S])
-		if frame % 17 == 0 and rider.is_on_floor():
+		if frame % 17 == 0 and rider.is_on_floor() and not shoulder:
 			keys.append(KEY_J)
 		_hold(keys)
 		await _frames(1)
@@ -259,8 +267,12 @@ func _fight(boss, actor: String) -> void:
 	_hold([])
 	print(actor, " low HP: ", low, " actions: ", counts)
 	_expect(counts.get("SLAM_LAND", 0) > 0, actor + " finishes its jump")
+	if actor == "AvalancheGiantBoss":
+		_expect(counts.has("REEL") and counts.get("RUSH_RECOVER", 0) >= 2,
+			"the giant can shoulder through pressure instead of repeating the chain forever")
 	if king:
-		_expect(counts.get("CHARGE_STOP", 0) > 0 and counts.get("IDLE", 0) <= 2,
+		_expect(counts.get("CROWN_PASS", 0) >= 1, "a cornered crown can take the other side")
+		_expect(counts.get("CHARGE_STOP", 0) >= 2 and counts.get("IDLE", 0) <= 2,
 			"an exit from the local detection circle cannot cancel the charge")
 		_expect(counts.has("PHASE2_RAGE"), "the crown enters its second phase")
 

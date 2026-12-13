@@ -9,6 +9,13 @@ var _head: Polygon2D = null
 var _label: Label = null
 var _rune: Sprite2D = null
 var _pulse_time: float = 0.0
+const SKID := preload("res://scripts/systems/VaultTrace.gd")
+const FLAKE := preload("res://assets/generated/animation/hoarfrost_pulse.webp")
+var _spread := 0.0
+var _gather := 0.0
+var _flow := 0.0
+var _rays: Array[Vector2] = []
+var _ice_line := 0.0
 
 func _ready() -> void:
 	z_index = 40
@@ -97,16 +104,64 @@ func show_leap(launch: Vector2, gravity: float, active: float) -> void:
 
 func show_snow_print(at: Vector2, half_width: float, progress: float) -> void:
 	_begin_warning()
-	visible = true
+	show()
 	position = at
-	var span := half_width*lerpf(1.15,1.0,smoothstep(0.0,1.0,progress))
-	_line.width = lerpf(1.8,3.2,progress)
-	_line.default_color = Color("#ffc895")
-	_line.points = PackedVector2Array([Vector2(-span,-1.8),Vector2(-span*0.55,1.0),
-			Vector2(0,2.0),Vector2(span*0.55,1.0),Vector2(span,-1.8)])
+	_spread = half_width
+	_gather = smoothstep(0.0,1.0,progress)
+	_line.points = PackedVector2Array()
 	_head.hide()
 	_label.hide()
 	_rune.hide()
+	queue_redraw()
+
+func show_edge(foot: Vector2, length: float, progress: float) -> void:
+	show_snow_print(foot+Vector2(length*0.5,0),absf(length)*0.5,progress)
+	_flow = signf(length)
+
+# Use the projectile directions themselves. The leading three glints stay
+# near the casting hand; no HUD arrow crosses the rider at sword range.
+func show_fan(origin: Vector2, directions: Array[Vector2], floor_y: float, progress: float) -> void:
+	_begin_warning()
+	show()
+	position = origin
+	_rays = directions
+	_ice_line = floor_y - origin.y
+	_gather = clampf(progress,0.0,1.0)
+	_line.points = PackedVector2Array()
+	_head.hide()
+	_label.hide()
+	_rune.hide()
+	queue_redraw()
+
+func _draw() -> void:
+	if not _rays.is_empty():
+		var cell := FLAKE.get_size()/Vector2(3,2)
+		var phase := mini(5,floori(_gather*6.0))
+		var src := Rect2(Vector2(phase%3,floori(phase/3.0))*cell,cell)
+		var lift := smoothstep(0.0,0.65,_gather)
+		for ray in _rays:
+			draw_set_transform(Vector2.ZERO,ray.angle())
+			var reach := minf(54.0+lift*22.0,(_ice_line-4.0)/maxf(ray.y,0.001))
+			var glint := Vector2(minf(14.0+lift*22.0,reach-9.0),0)
+			var trail := PackedVector2Array([glint,Vector2(reach,0)])
+			draw_polyline_colors(trail,PackedColorArray([SKID.HOLLOW,Color(SKID.HOLLOW,0)]),2.8,true)
+			draw_polyline_colors(trail,PackedColorArray([SKID.LIGHT,Color(SKID.LIGHT,0)]),1.3,true)
+			draw_texture_rect_region(FLAKE,Rect2(glint-Vector2(14,10),Vector2(20,20)),src,Color(1.3,1.12,1.0,0.4+0.6*lift))
+		return
+	if _spread <= 0.0: return
+	var center := Vector2(-_flow*_spread,0)
+	var strength := lerpf(0.7,1.0,_gather)
+	var size := minf(1.0,_spread/65.0)
+	for side in [-1,1]:
+		if side == -_flow: continue
+		var tip := Vector2(side*_spread,0)
+		draw_line(center,tip,Color(SKID.HOLLOW,0.9),4.6,true)
+		draw_line(center,tip,Color(SKID.FIRE,strength),2.4,true)
+		draw_line(center,center.lerp(tip,_gather),SKID.LIGHT,1.25,true)
+		draw_set_transform(tip,0.0,Vector2(-side,1)*size)
+		var frost := 5.0+11.0*_gather
+		draw_texture_rect_region(SKID.POWDER,Rect2(-16,-frost,22,frost+3),SKID.SPRAY,Color(1,0.88,0.67,strength))
+		draw_set_transform(Vector2.ZERO)
 
 func show_zone(width: float, text: String = "", vertical_offset: float = 0.0) -> void:
 	_begin_warning()
@@ -126,6 +181,11 @@ func show_zone(width: float, text: String = "", vertical_offset: float = 0.0) ->
 var boss_audio := true
 
 func _begin_warning() -> void:
+	if _spread > 0.0 or not _rays.is_empty():
+		_spread = 0.0
+		_flow = 0.0
+		_rays = []
+		queue_redraw()
 	_line.width = 5.0
 	_line.default_color = _BASE_COLOR
 	if not visible:
