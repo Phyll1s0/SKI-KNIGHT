@@ -47,7 +47,6 @@ var _state_timer: float = 0.0
 var _watch_clock := 0.0
 var _locked_aim_direction := Vector2.RIGHT
 var _base_sprite_scale: Vector2 = Vector2.ONE
-var _aim_line: Line2D = null
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var body_collision: CollisionShape2D = $CollisionShape2D
@@ -71,7 +70,6 @@ func _ready() -> void:
 	detect_area.set_collision_mask_value(1, false)
 	detect_area.set_collision_mask_value(2, true)
 	_COMBAT_RULES.register_spawn(self)
-	_ensure_aim_line()
 
 func _apply_stage_scaling() -> void:
 	_region = _STAGE_SCALING.apply(self, [&"attack_damage"])
@@ -118,15 +116,12 @@ func _physics_process(delta: float) -> void:
 			if not is_instance_valid(_player) or not _has_clear_shot():
 				_set_idle()
 				return
-			_update_aim_line(_get_aim_direction(), Color(0.48, 0.86, 1.0, 0.66))
 			if _state_timer <= 0.0:
 				_locked_aim_direction = _get_aim_direction()
 				state = State.CHARGE_LOCKED
 				_state_timer = AIM_LOCK_DURATION
-				_update_aim_line(_locked_aim_direction, Color(1.0, 0.74, 0.24, 0.92))
 		State.CHARGE_LOCKED:
 			_state_timer -= delta
-			_update_aim_line(_locked_aim_direction, Color(1.0, 0.58, 0.20, 0.96))
 			if _state_timer <= 0.0:
 				_do_fire()
 		State.FIRE_ACTIVE:
@@ -134,7 +129,6 @@ func _physics_process(delta: float) -> void:
 			if _state_timer <= 0.0:
 				state = State.RECOVERY
 				_state_timer = RECOVERY_DURATION
-				_hide_aim_line()
 		State.RECOVERY:
 			_state_timer -= delta
 			if _state_timer <= 0.0:
@@ -186,7 +180,6 @@ func _start_charge() -> void:
 		return
 	state = State.CHARGE_TRACK
 	_state_timer = CHARGE_DURATION - AIM_LOCK_DURATION
-	_update_aim_line(_get_aim_direction(), Color(0.48, 0.86, 1.0, 0.66))
 	if sprite:
 		_show_frame(1)
 		sprite.modulate = Color.WHITE
@@ -197,7 +190,6 @@ func _do_fire() -> void:
 		_set_idle()
 		return
 	state = State.FIRE_ACTIVE
-	_hide_aim_line()
 	SoundManager.play_enemy_action(self, SoundManager.Action.FROST)
 	_state_timer = FIRE_DURATION
 	if sprite:
@@ -213,35 +205,10 @@ func _do_fire() -> void:
 func _set_idle() -> void:
 	if not _is_dead:
 		state = State.IDLE
-	_hide_aim_line()
 	if sprite and not _is_dead:
 		_show_frame(FRAME_IDLE)
 		sprite.modulate = Color(1.0, 1.0, 1.0, 1.0)
 		sprite.scale = _base_sprite_scale
-
-func _ensure_aim_line() -> void:
-	_aim_line = Line2D.new()
-	_aim_line.name = "AimTelegraph"
-	_aim_line.width = 2.5
-	_aim_line.z_index = 8
-	_aim_line.visible = false
-	add_child(_aim_line)
-
-func _update_aim_line(direction: Vector2, color: Color) -> void:
-	if _aim_line == null or direction == Vector2.ZERO:
-		return
-	var origin := muzzle.global_position
-	var end := origin + direction * detect_range
-	var cover := _terrain_hit(end)
-	if not cover.is_empty():
-		end = cover.position
-	_aim_line.points = PackedVector2Array([to_local(origin), to_local(end)])
-	_aim_line.default_color = color
-	_aim_line.visible = true
-
-func _hide_aim_line() -> void:
-	if _aim_line != null:
-		_aim_line.visible = false
 
 func _aim_at_player() -> void:
 	var dir := _get_aim_direction()
@@ -303,7 +270,6 @@ func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void
 		return
 	state = State.RECOVERY
 	_state_timer = 0.60
-	_hide_aim_line()
 	_set_idle_visual_only()
 
 func _set_idle_visual_only() -> void:
@@ -315,7 +281,6 @@ func _set_idle_visual_only() -> void:
 func _die() -> void:
 	_is_dead = true
 	state = State.DEAD
-	_hide_aim_line()
 	if sprite:
 		_show_frame(12)
 		sprite.modulate = Color(0.5, 0.5, 0.5, 1.0)

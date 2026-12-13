@@ -72,7 +72,7 @@ func _pose(dt: float) -> void:
 
 func _draw() -> void:
 	if _is_dead or state not in [Beat.TELL,Beat.COMMIT]: return
-	if state == Beat.TELL: _blink_mark(gate,age/SHIFT,SKY)
+	if state == Beat.TELL: _blink_glint(age/SHIFT,SKY)
 	for i in stars.size():
 		var t := (age-warning if state == Beat.TELL else age)-_release(i)
 		var color := SUN if _release(i)==0 else SKY

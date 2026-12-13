@@ -214,6 +214,7 @@ valley_floor = PackedVector2Array(0,366, 183,437, 366,451, 520,450, 660,471, 840
 
 ; ── 出口传送门 ──────────────────────────────────────────────────
 [node name="PortalExit" parent="." instance=ExtResource("6")]
+landing_runout = 278.0
 position = Vector2(7690, 865)
 monitoring = false
 monitorable = false

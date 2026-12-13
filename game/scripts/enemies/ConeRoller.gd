@@ -11,9 +11,6 @@ const SOLES := [Vector2(254,430),Vector2(246,432),Vector2(250,431),
 	Vector2(262,430),Vector2(249,422),Vector2(256,433),
 	Vector2(254,417),Vector2(245,421),Vector2(254,424)]
 
-func allows_patrol_contact() -> bool:
-	return state in [Beat.WADDLE, Beat.CURL]
-
 func _enter(next: Beat) -> void:
 	state = next
 	age = 0.0

@@ -136,6 +136,7 @@ shape = SubResource("Shape_table")
 one_way_collision = true
 
 [node name="DoorPortal" parent="." instance=ExtResource("4")]
+landing_runout = 80.0
 position = Vector2(1096, 788)
 target_scene = "res://scenes/maps/TestMap.tscn"
 chapter_entry = true

@@ -19,9 +19,6 @@ var caught := false
 var trimmed := false
 @onready var home := global_position
 
-func allows_patrol_contact() -> bool:
-	return state == Beat.FLOAT
-
 func _enter(next: Beat) -> void:
 	state = next
 	age = 0

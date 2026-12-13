@@ -217,6 +217,7 @@ response_dialogue = "我照你带回来的旧地图找到了三条秘密路！\n
 accent_color = Color(0.76, 1.0, 0.78, 1.0)
 
 [node name="ReturnToPass" parent="." instance=ExtResource("5")]
+landing_runout = 148.0
 position = Vector2(1180,650)
 target_scene = "res://scenes/maps/TestMap.tscn"
 spawn_point_name = "FromVillage"

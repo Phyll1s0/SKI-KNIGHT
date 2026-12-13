@@ -164,7 +164,7 @@ shape = SubResource("Sh_fl_entry")
 [node name="WindSaddle" type="StaticBody2D" parent="."]
 position = Vector2(720, 764)
 [node name="Col" type="CollisionPolygon2D" parent="WindSaddle"]
-polygon = PackedVector2Array(0,0, 51,-3, 103,-4, 148,0, 186,10, 226,27, 259,43, 287,51, 315,54, 345,51, 373,43, 402,29, 430,10, 518,-64, 564,-101, 602,-127, 633,-143, 660,-151, 692,-153, 720,-150, 747,-142, 773,-129, 804,-108, 871,-46, 931,17, 966,53, 994,74, 1022,87, 1053,94, 1094,96, 1120,96, 1120,756, 0,756)
+polygon = PackedVector2Array(0,0, 51,-3, 103,-4, 148,0, 186,10, 226,27, 259,43, 287,51, 315,54, 345,51, 373,43, 402,29, 430,10, 518,-64, 564,-101, 602,-127, 633,-143, 660,-151, 692,-153, 720,-150, 747,-141, 773,-126, 804,-101, 836,-72, 871,-40, 902,-11, 933,18, 965,47, 994,70, 1022,85, 1053,94, 1094,96, 1120,96, 1120,756, 0,756)
 
 ; 风暴深沟（低于主地面，玩家需要特意跳下来）
 [node name="StormTrench" type="StaticBody2D" parent="."]
@@ -346,17 +346,17 @@ display_name = "山脊补给点"
 cooldown_seconds = 22.0
 
 [node name="WatchtowerShortcutReturn" parent="." instance=ExtResource("21")]
-position = Vector2(700, 620)
+position = Vector2(700, 650)
 shortcut_flag = "watchtower_frontcourt_shortcut"
 display_name = "哨塔维修隧道"
-destination = Vector2(2880, 840)
+destination = Vector2(2870, 835.5)
 locked_other_side_text = "隧道深处被封住了，需要从守卫前庭那一侧打开。"
 
 [node name="FrontcourtShortcutSeal" parent="." instance=ExtResource("21")]
-position = Vector2(2870, 840)
+position = Vector2(2870, 860)
 shortcut_flag = "watchtower_frontcourt_shortcut"
 display_name = "哨塔维修隧道"
-destination = Vector2(760, 620)
+destination = Vector2(700, 625.5)
 can_unlock_here = true
 required_skill = 0
 unlock_description = "冰刃切开了前庭封门。哨塔与守卫前庭之间的维修隧道已经双向开放。"
@@ -405,6 +405,7 @@ arena_min_x = 2860.0
 arena_max_x = 4460.0
 
 [node name="PortalToIceCave" parent="." instance=ExtResource("6")]
+landing_runout = 28.0
 position = Vector2(3740, 220)
 monitoring = false
 monitorable = false

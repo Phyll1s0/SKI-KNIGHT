@@ -10,7 +10,7 @@ const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeli
 const _GENERATED_SHEET_PATH := "res://assets/generated/animation/wind_warden.webp"
 const POSES := preload("res://scripts/systems/KeeperPoses.gd")
 const Pivot := preload("res://scripts/effects/VaultPivot.gd")
-const _GENERATED_SPRITE_SCALE := Vector2(0.67, 0.67)
+const _GENERATED_SPRITE_SCALE := Vector2(1.14, 1.14)
 
 signal defeated
 
@@ -83,7 +83,7 @@ func _ready() -> void:
 	_apply_generated_sprite_sheet()
 	sprite.add_child(_pivot)
 	preload("res://scripts/effects/EnemyLivery.gd").apply(self)
-	preload("res://scripts/systems/KeeperContact.gd").install(self, Vector2(52, 109), 24)
+	preload("res://scripts/systems/KeeperContact.gd").install(self, Vector2(74, 128), 24)
 	_telegraph = _BOSS_ATTACK_TELEGRAPH.new()
 	add_child(_telegraph)
 	march_area.monitoring = false
@@ -136,7 +136,7 @@ func _change_state(new_state: State) -> void:
 		counter_open = false
 	elif state not in OPENINGS:
 		counter_open = true
-	if _telegraph != null and not (state == State.SLAM_WINDUP and new_state == State.SLAM_AIR):
+	if _telegraph != null:
 		_telegraph.hide_warning()
 	if new_state == State.SLAM_WINDUP:
 		var reach := slam_air_track_speed*(1.28 if _phase2 else 1.0)*1160.0/gravity
@@ -234,7 +234,7 @@ func _set_facing(dir: float) -> void:
 		shield_sprite.position.x = 28.0 * _facing
 		shield_sprite.flip_h = _facing < 0.0
 	if march_area != null:
-		march_area.position.x = 30.0 * _facing
+		march_area.position.x = 58.0 * _facing
 
 func _physics_process(delta: float) -> void:
 	if _is_dead:
@@ -264,8 +264,7 @@ func _physics_process(delta: float) -> void:
 		State.SPIN_WINDUP:
 			velocity.x = 0.0
 			if _telegraph != null:
-				var travel := _spin_to-_spin_from
-				_telegraph.show_snow_print(Vector2(travel*0.5,27),90+absf(travel)*0.5,_state_timer/0.78)
+				_telegraph.gather(Vector2(0, 28), _state_timer / 0.78)
 			if _state_timer >= 0.78:
 				spin_area.monitoring = true
 				_attack_hit_done = false
@@ -283,7 +282,7 @@ func _physics_process(delta: float) -> void:
 
 		State.SLAM_WINDUP:
 			velocity.x = 0.0
-			_telegraph.show_snow_print(to_local(_slam_mark),110.0,_state_timer/0.68)
+			_telegraph.gather(Vector2(0, 28), _state_timer / 0.68)
 			if _state_timer >= 0.68:
 				velocity.x = (_slam_mark.x-global_position.x)*gravity/1160.0
 				velocity.y = -580.0
@@ -310,7 +309,7 @@ func _physics_process(delta: float) -> void:
 			velocity.x = 0.0
 			if _telegraph != null:
 				var reach := 96.0+shield_bash_speed*1.32*0.22
-				_telegraph.show_edge(Vector2(0,28),_facing*reach,_state_timer/0.52)
+				_telegraph.gather(Vector2(0, 28), _state_timer / 0.52)
 			if _state_timer >= 0.52:
 				velocity.x = 0.0
 				_attack_hit_done = false
@@ -352,8 +351,6 @@ func _physics_process(delta: float) -> void:
 				_change_state(State.MARCH)
 
 	move_and_slide()
-	if state in [State.SLAM_WINDUP,State.SLAM_AIR]:
-		_telegraph.global_position = _slam_mark
 	var hit_arena_edge := _clamp_to_arena()
 	if hit_arena_edge:
 		if state == State.BASHING:

@@ -114,7 +114,7 @@ func _hold_ground(beats: Array) -> void:
 	await _wait(beats[1])
 	_expect(GameManager.player_hp == hp, label + "harmless windup")
 	if beats[1] == "CUT":
-		_expect(not foe.allows_patrol_contact(), label + "wing only, no passive graze")
+		_expect(foe.allows_patrol_contact(), label + "a visible diving body remains solid")
 		_expect(foe.finish.distance_to(rider.position) < 40, label + "cuts into melee range")
 	if beats[1] == "FIRST":
 		_expect(foe.waves.size() == 2, label + "samples both slopes")

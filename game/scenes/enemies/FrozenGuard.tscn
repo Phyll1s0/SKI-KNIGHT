@@ -3,10 +3,10 @@
 [ext_resource type="Script" path="res://scripts/enemies/FrozenGuard.gd" id="1"]
 
 [sub_resource type="RectangleShape2D" id="Shape_body"]
-size = Vector2(38, 56)
+size = Vector2(90, 158)
 
 [sub_resource type="RectangleShape2D" id="Shape_march"]
-size = Vector2(44, 40)
+size = Vector2(74, 55)
 
 [sub_resource type="CircleShape2D" id="Shape_spin"]
 radius = 90.0
@@ -26,10 +26,11 @@ script = ExtResource("1")
 position = Vector2(28, 0)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -51)
 shape = SubResource("Shape_body")
 
 [node name="MarchArea" type="Area2D" parent="."]
-position = Vector2(30, 0)
+position = Vector2(58, -5)
 monitoring = false
 collision_layer = 0
 collision_mask = 1

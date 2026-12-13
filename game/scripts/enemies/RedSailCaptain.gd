@@ -62,11 +62,8 @@ func _draw() -> void:
 	if _is_dead: return
 	if state == Beat.TELL:
 		var t := smoothstep(0,warning,age)
-		_warning_at(_on_line(trail,distance),36,SAIL,t)
-		for i in 3:
-			var x := distance * (0.17 + 0.2*i+t*0.21)
-			draw_set_transform(to_local(_on_line(trail,x)),0,Vector2(-face,1))
-			_effect(Tell.SPRAY,Rect2(-28,-18,56,21),Color(SAIL,t*0.74))
+		draw_set_transform(to_local(foot),0,Vector2(-face,1))
+		_effect(Tell.SPRAY,Rect2(-7,-18,47,21),Color(SAIL,t*0.74))
 	elif state == Beat.COMMIT:
 		var d := absf(global_position.x-origin.x)
 		_spray(trail,d-32,60,Color(1,0.88,0.77,0.8))

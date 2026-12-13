@@ -5,6 +5,7 @@ const MOUTH := preload("res://scripts/systems/WellMouth.gd")
 const WAYMARKS := preload("res://assets/generated/foregrounds/well_waymarks.webp")
 const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 const Exposure := preload("res://scripts/systems/AlpineExposure.gd")
+const Art := preload("res://scripts/systems/AlpineStructures.gd")
 const WIDTH := 1880
 # The cutaways share the rescue galleries' sheltered depth plane, not their doors.
 # Ports: floor index, outdoor room, outdoor sole, indoor sole.
@@ -15,8 +16,10 @@ const ROUTES := {
 		"names":["风车底仓","回风叶道","帆轴天窗"], "landmark":"赭色六叶风轮",
 		"ports":[[0,"gauge_basin",Vector2(5740,985),Vector2(200,951)],
 			[2,"gauge_traverse",Vector2(5350,483.26),Vector2(1480,351)]],
-		"bed":[Vector2(0,951),Vector2(270,951),Vector2(810,988),Vector2(1420,960),Vector2(WIDTH,960)],
-		"ledges":[[Vector2(320,620),Vector2(760,658),Vector2(1230,700),Vector2(1680,700)],
+		"bed":[Vector2(0,951),Vector2(270,951),Vector2(810,988),Vector2(1420,960),
+			Vector2(1510,960),Vector2(1570,949),Vector2(1650,918),Vector2(1760,856),
+			Vector2(1810,836),Vector2(WIDTH,829)],
+		"ledges":[[Vector2(320,620),Vector2(760,658),Vector2(1230,700),Vector2(1680,700),Vector2(1720,708)],
 			[Vector2(380,505),Vector2(825,433),Vector2(1320,351),Vector2(1700,351)]],
 		"turns":[[Vector2(1440,960),Vector2(1440,700)],[Vector2(400,627),Vector2(400,502)]]
 	},
@@ -65,8 +68,8 @@ func build(map: Node2D, rooms: Array[Dictionary], design: Dictionary) -> void:
 	var bed := _mass("Bed",shell)
 	var region := map.scene_file_path.get_file().get_basename()
 	var shelves: Array[PackedVector2Array] = []
-	for x in [0,WIDTH-18]:
-		_mass("Wall",PackedVector2Array([Vector2(x,-50),Vector2(x+18,-50),Vector2(x+18,1230),Vector2(x,1230)]))
+	_close_gallery(shell[0], -1)
+	_close_gallery(shell[route.bed.size()-1], 1)
 	for pts: Array in route.ledges:
 		_shelf(pts)
 		shelves.append(Exposure.cornice(PackedVector2Array(pts)))
@@ -116,6 +119,20 @@ func build(map: Node2D, rooms: Array[Dictionary], design: Dictionary) -> void:
 		supply.cooldown_seconds = 18.0
 		add_child(supply)
 	_register_rooms(map,rooms)
+
+func _close_gallery(foot: Vector2, side: int) -> void:
+	# Seat the rock and the end stop on the same edge as the rideable bank.
+	var end := foot.x - 18 * side
+	var body := _mass("EastButtress" if side > 0 else "WestButtress", PackedVector2Array([
+		Vector2(end,-56), Vector2(end+side*118,-56), foot+Vector2(side*100,66), Vector2(end,foot.y+66)]))
+	var timber: bool = route.mark == MOUTH.Mark.VANE
+	var face := Art.TIMBER_PIER if timber else Art.STONE_PIER
+	var ink := Color("#a5b3c1") if timber else Color("#839bb1")
+	Art.place(body,"RockFace",Art.CRAG,foot+Vector2(36*side,46),Vector2(199,foot.y+132),ink,-5)
+	Art.place(body,"Abutment",face,foot+Vector2(30*side,16),Vector2(110,foot.y*0.56+21),ink,-2)
+	Art.place(body,"Rafter",face,foot+Vector2(30*side,-foot.y*0.54),Vector2(110,foot.y*0.58),ink,-3)
+	if timber and side > 0:
+		Art.place(body,"Guide",Art.STREAMER,foot+Vector2(-33,-88),Vector2(61,43),Color.WHITE,-1).flip_h = true
 
 func _register_rooms(map: Node2D, rooms: Array[Dictionary]) -> void:
 	var prefix := "rescue_" + String(route.key) + "_"

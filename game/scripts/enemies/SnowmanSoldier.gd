@@ -269,12 +269,12 @@ func _start_attack() -> void:
 	_attack_action_timer = slash_windup
 	_attack_hit_done = false
 	attack_area.monitoring = false
-	if _telegraph != null:
-		_telegraph.rotation = _trail_angle()
-		_telegraph.show_snow_print(Vector2(_facing_dir*30.0,21.0).rotated(_telegraph.rotation),17.0,0.5)
 
 func _do_attack_windup(delta: float) -> void:
 	_gather_step(slash_windup-_attack_action_timer,slash_windup)
+	if _telegraph != null:
+		_telegraph.rotation = _trail_angle()
+		_telegraph.gather(Vector2(0, 21), 1.0 - _attack_action_timer / slash_windup, 0.62)
 	_attack_action_timer -= delta
 	velocity.x = move_toward(velocity.x, 0.0, 900.0 * delta)
 	if _attack_action_timer <= 0.0:
@@ -321,12 +321,12 @@ func _start_slide_step() -> void:
 	_slide_dir = _facing_dir
 	_slide_entry_speed = velocity.x
 	attack_area.monitoring = false
-	if _telegraph != null:
-		_telegraph.rotation = _trail_angle()
-		_telegraph.show_forward(_slide_dir, 74.0, "", -8.0)
 
 func _do_slide_windup(delta: float) -> void:
 	_gather_step(slide_windup-_attack_action_timer,slide_windup)
+	if _telegraph != null:
+		_telegraph.rotation = _trail_angle()
+		_telegraph.gather(Vector2(0, 21), 1.0 - _attack_action_timer / slide_windup, 0.62)
 	_attack_action_timer -= delta
 	velocity.x = _slide_entry_speed * smoothstep(0.35,1.0,_attack_action_timer/slide_windup)
 	if _attack_action_timer <= 0.0:

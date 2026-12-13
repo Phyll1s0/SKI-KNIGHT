@@ -2,7 +2,7 @@ extends Node2D
 
 # Decks are drawn and collided from the same survey, local to the west abutment.
 const DECKS := [
-	Rect2(478, 336, 706, 18), Rect2(1228, 336, 440, 18),
+	Rect2(478, 336, 706, 18), Rect2(1388, 336, 280, 18),
 ]
 const Art := preload("res://scripts/systems/AlpineStructures.gd")
 const Span := preload("res://scripts/systems/TrailUnderpass.gd")

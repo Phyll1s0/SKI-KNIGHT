@@ -42,9 +42,6 @@ func light_strength() -> float:
 func light_origin() -> Vector2:
 	return global_position if not deck.is_finite() else global_position.lerp(deck,0.47)
 
-func allows_patrol_contact() -> bool:
-	return false
-
 func _enter(next: Beat) -> void:
 	state = next
 	age = 0.0

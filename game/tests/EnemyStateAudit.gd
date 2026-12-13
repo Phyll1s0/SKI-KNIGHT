@@ -115,7 +115,8 @@ func _test_sentry_grade(player: MockPlayer) -> void:
 		player.position = g.position+Vector2.RIGHT.rotated(slab.rotation)*dir*48
 		_expect(g._is_player_in_attack_cone(),"blade follows the snow grade in both directions")
 		g._start_slide_step()
-		_expect(absf(g._telegraph.rotation - slab.rotation) < 0.02, "slide warning follows the actual grade")
+		g._do_slide_windup(1.0 / 60.0)
+		_expect(absf(g._telegraph.rotation - slab.rotation) < 0.02, "braking powder follows the actual grade")
 	player.position = g.position+Vector2.DOWN*39
 	_expect(not g._clear_blade_line() and not g._is_player_in_attack_cone(),"the same blade cannot hit through the support below its feet")
 	g.free()
@@ -342,9 +343,9 @@ func _test_trail_cover(player: MockPlayer) -> void:
 	player.position = wall.position + Vector2(12, 0)
 	turret._start_charge()
 	_expect(turret.state == turret.State.IDLE, "terrain blocks the turret from acquiring a rider")
-	turret._update_aim_line(Vector2.RIGHT, Color.WHITE)
-	var end: Vector2 = turret.to_global(turret._aim_line.points[1])
-	_expect(absf(end.x - (wall.position.x - 5)) < 1, "warning ends at the first rock face")
+	var rock: Dictionary = turret._terrain_hit(player.global_position)
+	_expect(not rock.is_empty() and absf(rock.position.x - (wall.position.x - 5)) < 1, "first rock face still blocks a shot")
+	_expect(not turret.has_node("AimTelegraph"), "tracking turns the barrel without drawing the shot")
 	bear._player = player
 	bear._set_facing(1)
 	_expect(not bear._is_body_in_front(player, 80, 60), "bear claws cannot reach through thin rock")
@@ -352,12 +353,15 @@ func _test_trail_cover(player: MockPlayer) -> void:
 	cat._player = player
 	cat._set_facing(1)
 	_expect(not cat._is_body_in_front(player, 50, 36), "a ledge blocks a bite through its back")
-	cat._change_state(cat.State.POUNCE_AIR)
+	cat._change_state(cat.State.POUNCE_WINDUP)
+	cat._state_timer = cat.pounce_windup * 0.65
+	cat._physics_process(1.0/60)
+	_expect(cat._telegraph.visible and cat._telegraph.position.length() < 18 and cat._telegraph.get_child_count() == 0,
+		"a crouching cat stirs snow at the paws without drawing its arc")
+	cat._state_timer = cat.pounce_windup
+	cat._physics_process(1.0/60)
 	cat._on_detect_area_body_exited(player)
-	_expect(cat.state==cat.State.POUNCE_AIR, "leaving sight cannot restart patrol in midair")
-	cat._telegraph.show_leap(Vector2(cat.pounce_speed,cat.pounce_height),cat.gravity,cat.pounce_active)
-	var arc: PackedVector2Array = cat._telegraph._line.points
-	_expect(arc[-1].y<0 and is_equal_approx(arc[-1].x,cat.pounce_active*cat.pounce_speed),"leap ink ends with the damaging arc")
+	_expect(cat.state==cat.State.POUNCE_AIR and not cat._telegraph.visible, "flight hides powder and cannot restart patrol")
 	cat.free()
 	wall.position += Vector2.DOWN * 500
 	await get_tree().physics_frame
@@ -439,7 +443,7 @@ func _test_ice_lynx_boss(player: MockPlayer) -> void:
 	_expect(weakest * 3 >= opening_hp, "three consecutive mistakes defeat a fresh skier")
 	_expect(not boss.attack_area.monitoring and not boss.pounce_area.monitoring, "ice lynx starts with damage areas disabled")
 	player.global_position = boss.global_position + Vector2(95.0, 0.0)
-	boss._combat_grace_timer = 0.0
+	_verify_body_touch(boss,player)
 	boss._change_state(states.APPROACH)
 	boss._physics_process(0.016)
 	_expect(boss.velocity.x > 0.0, "first-phase lynx advances in the former dead band")
@@ -453,8 +457,8 @@ func _test_ice_lynx_boss(player: MockPlayer) -> void:
 	_expect(first_speed>0 and middle_speed>first_speed*3,"rush builds speed rather than snapping to full speed")
 	boss._physics_process(0.016)
 	var trace = boss._telegraph
-	_expect(trace.visible and trace.mark==trace.Mark.RUN and
-		is_equal_approx(trace.global_position.x+trace._reach,boss._landing_x),"the skid points at the committed side of the vault")
+	_expect(trace.visible and trace.position.x == 0 and trace.get_child_count() == 0,
+		"the rush builds at the keeper, not along the projected route")
 	boss._state_timer = boss.RUSH_TELL
 	boss._update_visual()
 	_expect(boss.sprite.frame == 96, "rush compresses fully before pushing off")
@@ -469,13 +473,13 @@ func _test_ice_lynx_boss(player: MockPlayer) -> void:
 	boss._commit_pass(185.0)
 	_expect(not boss._rush and boss._travel==185,"short pounce fixes its landing before takeoff")
 	boss._physics_process(0.016)
-	var print_at: Vector2 = trace.global_position
-	_expect(trace.visible and trace.mark==trace.Mark.LEAP and is_equal_approx(print_at.x,boss._landing_x),
-		"the pounce leaves a print on the committed snow")
+	var committed: float = boss._landing_x
+	_expect(trace.visible and trace.position.x == 0 and absf(trace.global_position.x - committed) > 100,
+		"the target is not revealed by the pounce")
 	boss._state_timer = boss.LEAP_TELL
 	for tick in 10: boss._physics_process(0.016)
-	_expect(boss.state==states.POUNCE_AIR and boss.velocity.y<0 and trace.visible and
-		print_at.distance_to(trace.global_position)<0.1,"the landing cue stays on the ice throughout takeoff")
+	_expect(boss.state==states.POUNCE_AIR and boss.velocity.y<0 and not trace.visible and
+		is_equal_approx(committed,boss._landing_x),"takeoff retains the commitment without a landing marker")
 	boss.velocity.y = 10.0
 	boss._on_pounce_area_body_entered(player)
 	boss._finish_pounce()
@@ -490,7 +494,7 @@ func _test_ice_lynx_boss(player: MockPlayer) -> void:
 	player.global_position = boss.global_position + Vector2(24.0, 0.0)
 	boss._change_state(states.MELEE_WINDUP)
 	boss._physics_process(0.016)
-	_expect(trace.visible and trace.mark==trace.Mark.CLAW,"the swipe marks only the space below the raised paw")
+	_expect(trace.visible and trace.position.x == 0, "a claw does not paint its reach")
 	boss._change_state(states.MELEE)
 	_expect(not trace.visible,"the claw tell clears on the active swing")
 	player.reset_hits()
@@ -673,8 +677,8 @@ func _test_frozen_guard_boss(player: MockPlayer) -> void:
 	boss._state_timer = 0.68
 	boss._physics_process(1.0/60)
 	boss._physics_process(1.0/60)
-	_expect(boss.state == states.SLAM_AIR and boss.velocity.x < 0 and boss._telegraph.visible and
-		boss._telegraph.global_position.is_equal_approx(mark), "a crossing cannot drag the chapel slam after the mark")
+	_expect(boss.state == states.SLAM_AIR and boss.velocity.x < 0 and not boss._telegraph.visible and
+		boss._slam_mark.is_equal_approx(mark), "a crossing cannot drag the unmarked chapel slam")
 	boss._change_state(states.SLAM_LAND)
 	_expect(not boss._telegraph.visible, "guard clears the mark at impact")
 
@@ -693,15 +697,14 @@ func _test_avalanche_giant_boss(player: MockPlayer) -> void:
 	_verify_pivot(boss,5)
 	_verify_stride_entry(boss, states.ROAM, states.PUNCH_WINDUP, 3)
 	boss._change_state(states.SLAM_WINDUP)
-	boss._show_landing_mark()
+	boss._physics_process(0.1)
 	var landing: Vector2 = boss._slam_mark
-	boss._telegraph._process(0.1)
 	player.position.x -= 270
-	boss._show_landing_mark()
-	_expect(boss._telegraph._pulse_time > 0.5, "refreshing a warning does not restart the pulse")
-	_expect(boss._telegraph.global_position.is_equal_approx(landing) and landing.x > player.position.x+200, "a player crossing behind the giant does not drag the landing mark")
+	boss._physics_process(0.1)
+	_expect(boss._telegraph.visible and boss._telegraph.position == boss._RUSH_FOOT, "gather at the giant's foot")
+	_expect(boss._slam_mark.is_equal_approx(landing) and landing.x > player.position.x+200, "crossing cannot drag a slam")
 	boss._change_state(states.SLAM_AIR)
-	_expect(boss._telegraph.visible, "advertised landing survives takeoff")
+	_expect(not boss._telegraph.visible, "no advance warning over the landing site")
 	boss._change_state(states.SLAM_LAND)
 	_expect(not boss._telegraph.visible, "landing ends the advance warning")
 	boss._change_state(states.PUNCH)
@@ -775,11 +778,11 @@ func _test_snow_king_boss(player: MockPlayer) -> void:
 	boss._change_state(states.BLIZZARD_CAST)
 	player.position = boss.position+Vector2(128,-5)
 	boss._physics_process(0.48)
-	var fan: Array = boss._telegraph._rays
+	var fan: Array = boss._blizzard_rays()
 	player.position.x -= 303
 	boss._physics_process(0.11)
 	_expect(fan.size()==3 and fan==boss._blizzard_rays() and fan[0].y < fan[1].y and fan[2].y > fan[1].y,
-		"three glints lock to the same angles as the blizzard")
+		"the blizzard keeps all three trajectories when the player crosses")
 	_expect(boss._telegraph.global_position.is_equal_approx(boss.muzzle.global_position),
 		"the warning starts at the casting hand")
 	player.global_position = boss.global_position + Vector2(36,0)
@@ -787,7 +790,8 @@ func _test_snow_king_boss(player: MockPlayer) -> void:
 	var target: Vector2 = boss._slam_target
 	player.global_position.x -= 180
 	boss._physics_process(0.016)
-	_expect(boss._telegraph.global_position.is_equal_approx(target),"king commits to the marked slam")
+	_expect(boss._slam_target.is_equal_approx(target) and boss._telegraph.position == boss._RUN_FOOT,
+		"the king locks his slam without showing its target")
 	boss._set_facing(-1)
 	boss._change_state(states.CLEAVE)
 	boss._state_timer = 0.20
@@ -832,7 +836,7 @@ func _test_keeper_footwork(player: MockPlayer) -> void:
 		giant._do_roam(0.016)
 		_expect(giant.state == giant.State.RUSH_WINDUP, "sword reach after reel permits a charge")
 		giant._physics_process(1.0/60)
-		var end_x: float = giant._run.global_position.x + giant._run._reach
+		var end_x: float = giant._brace_x + side * (132.0 + giant.rush_speed * 1.38 * (giant._RUSH_ACTIVE - 0.05))
 		player.position.x -= 260*side
 		var held: bool = giant._run.visible
 		var steps := {}
@@ -842,11 +846,12 @@ func _test_keeper_footwork(player: MockPlayer) -> void:
 			giant._physics_process(1.0/60)
 			steps[giant.sprite.frame] = true
 			if giant._run.visible:
-				held = held and absf(giant._run.global_position.x+giant._run._reach-end_x) < 1
+				held = held and giant._run.position == giant._RUSH_FOOT
 			if giant.state == giant.State.RUSH_RECOVER: break
 		# At 60 Hz, a rider reacting 18 ticks in needs 20 more to get above the shoulder.
 		_expect(brace_ticks >= 38, "leave room for a late first jump before the shoulder moves")
-		_expect(held and giant._facing == side and steps.size() >= 12, "set shoulder and chain keep the advertised line")
+		_expect(held and giant._facing == side and steps.size() >= 12, "spray follows the charging shoulder")
+		_expect((giant.position.x-end_x)*side > -32, "rush covers its full active distance")
 		_expect(not giant._run.visible and giant.counter_open and (giant.position.x-edge)*side > 180,
 			"the slide opens a punish window beyond the rider")
 		giant._change_state(giant.State.RUSH_WINDUP)

@@ -44,21 +44,20 @@ func _process(delta: float) -> void:
 	_travel_cooldown = maxf(_travel_cooldown - delta, 0.0)
 
 func can_focus() -> bool:
-	return _player_nearby != null and _travel_cooldown <= 0.0
+	return is_instance_valid(_player_nearby) and _travel_cooldown <= 0.0 \
+		and _player_nearby.is_on_floor() and not _player_nearby.is_traversing_depth()
 
 func use_focused() -> void:
 	_interact()
 
 func _interact() -> void:
-	if _player_nearby == null or _travel_cooldown > 0.0:
+	if not can_focus():
 		return
 	if not _is_unlocked():
 		try_unlock_shortcut()
 		return
-	_player_nearby.global_position = destination
-	_player_nearby.velocity = Vector2.ZERO
-	_travel_cooldown = 0.8
-	GameManager.developer_status_message = "%s：已通过捷径" % display_name
+	if _player_nearby.enter_depth_passage(global_position, destination):
+		_travel_cooldown = 0.8
 
 func try_unlock_shortcut(
 	persist_progress: bool = true,

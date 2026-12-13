@@ -70,9 +70,6 @@ func light_strength() -> float:
 		Beat.REST: return lerpf(0.92,0.20,smoothstep(0,0.43,age))
 	return 0.2
 
-func allows_patrol_contact() -> bool:
-	return beat == Beat.PATROL
-
 func _enter(next: Beat) -> void:
 	beat = next
 	age = 0.0

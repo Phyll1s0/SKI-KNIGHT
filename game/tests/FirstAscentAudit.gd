@@ -115,25 +115,35 @@ func _duel() -> void:
 			previous = boss.state
 			if previous == boss.State.BOUND: retreat = true
 			if previous == boss.State.MELEE_WINDUP:
-				jump_at = frame + 16
-				jump_ticks = 1
+				jump_at = frame + 10
+				jump_ticks = 22
 			elif previous == boss.State.POUNCE_WINDUP:
 				if boss._rush:
 					jump_at = frame + 23
-					jump_ticks = 12
+					jump_ticks = 33
 				else:
 					planted = rider.position.x
 					pass_dir = 1 if boss.position.x > planted else -1
 					push_at = frame + 27
 		var gap: float = boss.position.x - rider.position.x
 		var move := []
-		# Never chase the airborne keeper back onto the marked snow.
+		# Pass under the leap, then brake beyond the body.
 		if not boss._rush and previous in [boss.State.POUNCE_WINDUP, boss.State.POUNCE_AIR]:
-			if frame >= push_at and (rider.position.x - planted) * pass_dir < 130:
+			if frame >= push_at and (rider.position.x - planted) * pass_dir < 160:
 				move.append(KEY_D if pass_dir == 1 else KEY_A)
 			else:
 				move.append(KEY_S)
-		elif absf(gap) > 84 or gap * rider._facing < 0:
+		elif previous == boss.State.MELEE_WINDUP and frame >= jump_at - 3:
+			move.append(KEY_S)
+		elif previous == boss.State.MELEE and frame - jump_at < 24:
+			move.append(KEY_A if gap > 0 else KEY_D)
+		elif previous == boss.State.MELEE or previous == boss.State.BOUND:
+			move.append(KEY_S)
+		elif absf(gap) < 77 and rider.is_on_floor():
+			move.append(KEY_A if gap > 0 else KEY_D)
+		elif gap * rider.velocity.x > 0 and rider.is_on_floor() and rider.velocity.x * rider.velocity.x / 1550.0 >= absf(gap) - 106.0:
+			move.append(KEY_S)
+		elif absf(gap) > 124 or gap * rider._facing < 0:
 			move.append(KEY_D if gap > 0 else KEY_A)
 		else:
 			move.append(KEY_S)

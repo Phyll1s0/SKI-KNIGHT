@@ -20,14 +20,14 @@ const CROWN_SETTLE := 0.20
 const CROWN_TIME := CROWN_LIFT+CROWN_AIR+CROWN_SETTLE
 const CROWN_ART := preload("res://scripts/effects/KeeperImprint.gd")
 const _RUN_FOOT := Vector2(0,36)
-@onready var _run := preload("res://scripts/systems/VaultTrace.gd").new()
+@onready var _run := _BOSS_ATTACK_TELEGRAPH.new()
 var _pass_from := Vector2.ZERO
 var _pass_to := Vector2.ZERO
 const ICE := preload("res://assets/generated/foregrounds/trail_hardware.webp")
 const SPIKES := Rect2(6,797,371,122)
 var _slam_target := Vector2.ZERO
 var _cast_axis := Vector2.RIGHT
-const _GENERATED_SPRITE_SCALE := Vector2(0.62, 0.62)
+const _GENERATED_SPRITE_SCALE := Vector2(1.32, 1.32)
 
 signal defeated
 
@@ -106,7 +106,7 @@ func _ready() -> void:
 	_apply_generated_sprite_sheet()
 	sprite.add_child(_pivot)
 	preload("res://scripts/effects/EnemyLivery.gd").apply(self)
-	preload("res://scripts/systems/KeeperContact.gd").install(self, Vector2(62, 104), 30)
+	preload("res://scripts/systems/KeeperContact.gd").install(self, Vector2(84, 147), 30)
 	_telegraph = _BOSS_ATTACK_TELEGRAPH.new()
 	add_child(_telegraph)
 	add_child(_run)
@@ -157,7 +157,7 @@ func _change_state(new_state: State) -> void:
 		counter_open = false
 	elif state not in OPENINGS:
 		counter_open = true
-	if _telegraph != null and not (state == State.SLAM_WINDUP and new_state == State.SLAM_AIR):
+	if _telegraph != null:
 		_telegraph.hide_warning()
 		_telegraph.rotation = 0.0
 	if new_state in [State.HURT, State.DEAD, State.IDLE, State.PHASE2_RAGE]:
@@ -275,11 +275,11 @@ func _set_facing(dir: float) -> void:
 	if sprite != null:
 		sprite.flip_h = _facing < 0.0
 	if charge_area != null:
-		charge_area.position.x = 38.0 * _facing
+		charge_area.position.x = 62.0 * _facing
 	if wind_area != null:
 		wind_area.position.x = 92.0 * _facing
 	if muzzle != null:
-		muzzle.position.x = 30.0 * _facing
+		muzzle.position.x = 60.0 * _facing
 
 func _physics_process(delta: float) -> void:
 	if _is_dead:
@@ -323,8 +323,7 @@ func _physics_process(delta: float) -> void:
 
 		State.CHARGE_WINDUP:
 			velocity.x = 0.0
-			var reach := 70.0+charge_speed*(0.30-0.13*0.27)
-			_run.show_run(global_position+_RUN_FOOT,global_position.x+_charge_dir*reach,_state_timer/0.78)
+			_run.gather(_RUN_FOOT, _state_timer / 0.78)
 			if _state_timer >= 0.78:
 				_set_facing(_charge_dir)
 				charge_area.monitoring = true
@@ -353,15 +352,13 @@ func _physics_process(delta: float) -> void:
 		State.SLAM_WINDUP:
 			velocity.x = 0.0
 			if _telegraph != null:
-				_telegraph.show_snow_print(to_local(_slam_target),160.0,_state_timer/0.65)
+				_telegraph.gather(_RUN_FOOT, _state_timer / 0.65)
 			if _state_timer >= 0.65:
 				velocity.x = (_slam_target.x-global_position.x)*gravity/1280.0
 				velocity.y = -640.0
 				_change_state(State.SLAM_AIR)
 
 		State.SLAM_AIR:
-			if _telegraph != null:
-				_telegraph.show_snow_print(to_local(_slam_target),160.0,1.0)
 			if (_slam_target.x-global_position.x)*velocity.x <= 0:
 				velocity.x = 0.0
 			if _state_timer > 0.15 and is_on_floor():
@@ -381,7 +378,7 @@ func _physics_process(delta: float) -> void:
 		State.CLEAVE_WINDUP:
 			velocity.x = 0.0
 			if _telegraph != null:
-				_telegraph.show_edge(_RUN_FOOT,_facing*172.0,_state_timer/0.44)
+				_telegraph.gather(_RUN_FOOT, _state_timer / 0.44)
 			if _state_timer >= 0.44:
 				_attack_hit_done = false
 				_last_attack = "cleave"
@@ -402,7 +399,7 @@ func _physics_process(delta: float) -> void:
 		State.FROST_DRAW:
 			velocity.x = 0.0
 			if _telegraph != null:
-				_telegraph.show_snow_print(Vector2(_facing*205,35),174,_state_timer/FROST_TELL)
+				_telegraph.gather(_RUN_FOOT, _state_timer / FROST_TELL)
 			if _state_timer >= FROST_TELL:
 				_attack_hit_done = false
 				_last_attack = "frost"
@@ -420,7 +417,7 @@ func _physics_process(delta: float) -> void:
 				_set_facing(_player.global_position.x - global_position.x)
 				_cast_axis = muzzle.global_position.direction_to(_player.global_position)
 			if _telegraph != null and _state_timer < 0.78:
-				_telegraph.show_fan(muzzle.position,_blizzard_rays(),_RUN_FOOT.y,_state_timer/0.78)
+				_telegraph.cast(muzzle.position, _state_timer / 0.78)
 			elif _telegraph != null:
 				_telegraph.hide_warning()
 				_telegraph.rotation = 0.0
@@ -439,7 +436,7 @@ func _physics_process(delta: float) -> void:
 			if _state_timer <= 0.16 and is_instance_valid(_player):
 				_set_facing(_player.global_position.x - global_position.x)
 			if _state_timer < 0.4:
-				_telegraph.show_edge(_RUN_FOOT,_facing*232.0,_state_timer/0.4)
+				_telegraph.gather(_RUN_FOOT, _state_timer / 0.4)
 			else:
 				_telegraph.hide_warning()
 			if _state_timer >= 0.4 and _state_timer < 0.46:
@@ -478,8 +475,6 @@ func _physics_process(delta: float) -> void:
 				_change_state(State.ROAM)
 
 	move_and_slide()
-	if state in [State.SLAM_WINDUP, State.SLAM_AIR] and _telegraph != null:
-		_telegraph.global_position = _slam_target
 	var hit_arena_edge := _clamp_to_arena()
 	if hit_arena_edge:
 		if state == State.CHARGING:
@@ -491,7 +486,7 @@ func _physics_process(delta: float) -> void:
 			velocity.x = 0.0
 
 	if state == State.CHARGING:
-		_run.follow(global_position+_RUN_FOOT,_state_timer/1.05)
+		_run.wake(_RUN_FOOT, _charge_dir, _state_timer / 1.05)
 	_update_visual()
 	var crown_target := 1.0 if state in [State.CHARGE_WINDUP,State.CLEAVE_WINDUP,State.PHASE2_RAGE,State.CROWN_PASS] else 0.0
 	if _using_generated_sheet:
@@ -603,10 +598,10 @@ func _travel_crown_pass(delta: float) -> void:
 func _draw() -> void:
 	if _is_dead:
 		return
-	if state == State.CROWN_PASS:
+	if state == State.CROWN_PASS and _state_timer >= CROWN_LIFT + CROWN_AIR:
 		var settle := smoothstep(CROWN_LIFT+CROWN_AIR,CROWN_TIME,_state_timer)
-		var bloom := smoothstep(0,0.15,_state_timer)*(1.0-settle)
-		var crest := to_local(_pass_to+_RUN_FOOT)
+		var bloom := sin(PI * sqrt(settle))
+		var crest := _RUN_FOOT
 		draw_texture_rect_region(CROWN_ART.ART,Rect2(crest-Vector2(54,54),Vector2(108,60)),
 			CROWN_ART.PATCH[CROWN_ART.Kind.CROWN],Color(0.78,0.96,1.0,bloom))
 	var silver := Color("#afd7df")

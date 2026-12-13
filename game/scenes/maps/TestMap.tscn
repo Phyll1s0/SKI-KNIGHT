@@ -81,6 +81,7 @@ script = ExtResource("8")
 point_name = "FromCabin"
 
 [node name="VillageRoad" parent="." instance=ExtResource("7")]
+landing_runout = -72.0
 position = Vector2(-490, 704)
 target_scene = "res://scenes/maps/EndingVillage.tscn"
 spawn_point_name = "FromTraining"
@@ -350,6 +351,18 @@ travel_offset = Vector2(0, -464)
 speed = 140.0
 wait_time = 1.8
 
+; The east bay is the weight-sensitive floor of the mail deck.
+[node name="ParcelHoist" parent="." instance=ExtResource("post_car")]
+position = Vector2(6646, 346)
+travel_offset = Vector2(0, 506)
+speed = 184.0
+activation_flag = "viaduct_last_mailbag"
+pass_from_below = true
+await_rider = true
+two_way_call = true
+upper_station_offset = -136.0
+wait_time = 1.2
+
 [node name="Mailbag" parent="." instance=ExtResource("13")]
 position = Vector2(6834, 324)
 cache_id = "viaduct_last_mailbag"
@@ -366,6 +379,7 @@ position = Vector2(6860, 816)
 
 ; Portal → Glacier Maze
 [node name="PortalToGlacier" parent="." instance=ExtResource("7")]
+landing_runout = 88.0
 position = Vector2(7920, 682)
 target_scene = "res://scenes/maps/GlacierMaze.tscn"
 chapter_entry = true

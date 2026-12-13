@@ -3,6 +3,8 @@ extends Area2D
 
 @export var target_scene: String = ""
 @export var chapter_entry := false
+## Signed extra landing space behind an exit, never in front of it.
+@export var landing_runout := 0.0
 @export var spawn_point_name: String = "DefaultSpawn"
 @export var activation_direction: String = "any"
 @export var required_story_flag: String = ""
@@ -18,6 +20,13 @@ var _default_label_text: String = ""
 
 func _ready() -> void:
 	add_to_group("portal")
+	if not is_zero_approx(landing_runout):
+		# A skier can clear the low sill from a loft and land against the end wall.
+		var trigger := $CollisionShape2D as CollisionShape2D
+		var rect := trigger.shape.duplicate() as RectangleShape2D
+		rect.size.x += absf(landing_runout)
+		trigger.shape = rect
+		trigger.position.x += landing_runout * 0.5
 	set_collision_mask_value(1, false)
 	set_collision_mask_value(2, true)
 	var label := get_node_or_null("PortalLabel") as Label

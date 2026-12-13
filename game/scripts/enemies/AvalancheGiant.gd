@@ -7,7 +7,7 @@ const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeli
 const _GENERATED_SHEET_PATH := "res://assets/generated/animation/chain_engine.webp"
 const POSES := preload("res://scripts/systems/KeeperPoses.gd")
 const Pivot := preload("res://scripts/effects/VaultPivot.gd")
-const _GENERATED_SPRITE_SCALE := Vector2(0.91, 0.91)
+const _GENERATED_SPRITE_SCALE := Vector2(1.08, 1.08)
 
 signal defeated
 
@@ -63,7 +63,7 @@ const _RUSH_TELL := 0.64
 const _RUSH_TIME := 0.66
 const _RUSH_ACTIVE := 0.30
 const _RUSH_FOOT := Vector2(0,46)
-@onready var _run := preload("res://scripts/systems/VaultTrace.gd").new()
+@onready var _run := _BOSS_ATTACK_TELEGRAPH.new()
 var _brace_from := 0.0
 var _brace_x := 0.0
 const _SWEEP_TIME := 0.32
@@ -101,7 +101,7 @@ func _ready() -> void:
 	_apply_generated_sprite_sheet()
 	sprite.add_child(_pivot)
 	preload("res://scripts/effects/EnemyLivery.gd").apply(self)
-	preload("res://scripts/systems/KeeperContact.gd").install(self, Vector2(108, 154), 29)
+	preload("res://scripts/systems/KeeperContact.gd").install(self, Vector2(116, 162), 29)
 	_telegraph = _BOSS_ATTACK_TELEGRAPH.new()
 	add_child(_telegraph)
 	add_child(_run)
@@ -156,7 +156,7 @@ func _change_state(new_state: State) -> void:
 		counter_open = false
 	elif state not in OPENINGS:
 		counter_open = true
-	if _telegraph != null and _telegraph.visible and not (state == State.SLAM_WINDUP and new_state == State.SLAM_AIR):
+	if _telegraph != null and _telegraph.visible:
 		_telegraph.hide_warning()
 	if new_state in [State.HURT, State.DEAD, State.IDLE, State.ENRAGE]:
 		# A posture break may come from a contact signal during the physics flush.
@@ -286,7 +286,7 @@ func _set_facing(dir: float) -> void:
 	if sprite != null:
 		sprite.flip_h = _facing < 0.0
 	if punch_area != null:
-		punch_area.position.x = 42.0 * _facing
+		punch_area.position.x = 62.0 * _facing
 	if avalanche_area != null:
 		avalanche_area.position.x = 110.0 * _facing
 
@@ -322,7 +322,7 @@ func _physics_process(delta: float) -> void:
 		State.PUNCH_WINDUP:
 			velocity.x = 0.0
 			if _telegraph != null:
-				_telegraph.show_edge(_RUSH_FOOT,_facing*78.0,_state_timer/0.4)
+				_telegraph.gather(_RUSH_FOOT, _state_timer / 0.4)
 			if _state_timer >= 0.4:
 				punch_area.monitoring = true
 				_attack_hit_done = false
@@ -336,13 +336,12 @@ func _physics_process(delta: float) -> void:
 				_change_state(State.RECOVERY)
 		State.SLAM_WINDUP:
 			velocity.x = 0.0
-			_show_landing_mark()
+			_telegraph.gather(_RUSH_FOOT, _state_timer / 0.60)
 			if _state_timer >= 0.6:
 				velocity.x = (_slam_mark.x-global_position.x) / (1240.0/gravity)
 				velocity.y = -620.0
 				_change_state(State.SLAM_AIR)
 		State.SLAM_AIR:
-			_show_landing_mark()
 			if (_slam_mark.x-global_position.x)*velocity.x <= 0.0:
 				velocity.x = 0.0
 			if _state_timer > 0.12 and is_on_floor():
@@ -360,7 +359,7 @@ func _physics_process(delta: float) -> void:
 		State.AVALANCHE_CAST:
 			velocity.x = 0.0
 			if _telegraph != null and _state_timer < 0.75:
-				_telegraph.show_edge(_RUSH_FOOT,_facing*240.0,_state_timer/0.75)
+				_telegraph.gather(_RUSH_FOOT, _state_timer / 0.75)
 			elif _telegraph != null and _telegraph.visible:
 				_telegraph.hide_warning()
 			avalanche_area.monitoring = _state_timer >= 0.75 and _state_timer < 0.82
@@ -373,7 +372,7 @@ func _physics_process(delta: float) -> void:
 		State.SWEEP_WINDUP:
 			velocity.x = 0.0
 			if _telegraph != null:
-				_telegraph.show_edge(_RUSH_FOOT,_facing*220.0,_state_timer/0.46)
+				_telegraph.gather(_RUSH_FOOT, _state_timer / 0.46)
 			if _state_timer >= 0.46:
 				_attack_hit_done = false
 				_last_attack = "sweep"
@@ -387,7 +386,7 @@ func _physics_process(delta: float) -> void:
 		State.TENSION:
 			velocity.x = 0
 			if _telegraph:
-				_telegraph.show_snow_print(Vector2(_facing*105,44),73,_state_timer/_TENSION)
+				_telegraph.gather(_RUSH_FOOT, _state_timer / _TENSION)
 			if _state_timer >= _TENSION:
 				_attack_hit_done = false
 				_last_attack = "reel"
@@ -403,8 +402,7 @@ func _physics_process(delta: float) -> void:
 			# Plant the back foot; the end of the skid stays on the committed ice.
 			var tuck := smoothstep(0.04,0.39,_state_timer)
 			velocity.x = (lerpf(_brace_from,_brace_x,tuck)-global_position.x)/maxf(delta,0.001)
-			var reach := 132.0 + rush_speed*1.38*(_RUSH_ACTIVE-0.05)
-			_run.show_run(global_position+_RUSH_FOOT,_brace_x+_facing*reach,_state_timer/_RUSH_TELL)
+			_run.gather(_RUSH_FOOT, _state_timer / _RUSH_TELL)
 			if _state_timer >= _RUSH_TELL:
 				_rush_hit_done = false
 				_last_attack = "rush"
@@ -430,7 +428,7 @@ func _physics_process(delta: float) -> void:
 		State.ENRAGE:
 			velocity.x = 0.0
 			if _telegraph != null and not _enrage_quake_done:
-				_telegraph.show_snow_print(_RUSH_FOOT,185.0,_state_timer/1.05)
+				_telegraph.gather(_RUSH_FOOT, _state_timer / 1.05)
 			if _state_timer >= 1.05 and not _enrage_quake_done:
 				_enrage_quake_done = true
 				_telegraph.hide_warning()
@@ -456,7 +454,7 @@ func _physics_process(delta: float) -> void:
 			velocity.x = 0.0
 
 	if state == State.RUSHING:
-		_run.follow(global_position+_RUSH_FOOT,_state_timer/_RUSH_TIME)
+		_run.wake(_RUSH_FOOT, _facing, _state_timer / _RUSH_TIME)
 	_update_visual()
 	_pose_load(delta)
 	var changing_side := state in [State.ROAM,State.RECOVERY,State.RUSH_RECOVER]
@@ -559,12 +557,6 @@ func _pose_load(dt: float) -> void:
 	sprite.scale = sprite.scale.lerp(_GENERATED_SPRITE_SCALE*Vector2(1+squash*0.44,1-squash),ease)
 	var boot := Vector2(0,(sprite.get_rect().position.y+217.0)*sprite.scale.y)
 	sprite.position = Vector2.DOWN*46-boot.rotated(sprite.rotation)
-
-func _show_landing_mark() -> void:
-	if _telegraph != null:
-		var impact := $SlamArea/SlamCollision.shape as CircleShape2D
-		_telegraph.show_snow_print(to_local(_slam_mark),impact.radius,1.0 if state == State.SLAM_AIR else _state_timer/0.60)
-		_telegraph.global_position = _slam_mark
 
 func _do_roam(delta: float) -> void:
 	if _combat_grace_timer > 0.0:

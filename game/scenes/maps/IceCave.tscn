@@ -428,6 +428,7 @@ chapter_entry = true
 spawn_point_name = "FromIceCave"
 
 [node name="PortalToPeak" parent="." instance=ExtResource("6")]
+landing_runout = 88.0
 position = Vector2(4480, 780)
 monitoring = false
 monitorable = false

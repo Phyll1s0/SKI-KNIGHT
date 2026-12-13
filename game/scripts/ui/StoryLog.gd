@@ -5,6 +5,9 @@ signal closed
 
 const FOLIO := preload("res://scripts/ui/FieldFolio.gd")
 const INK := preload("res://scripts/ui/SummitUI.gd")
+const Plates := preload("res://scripts/systems/GlassPlate.gd")
+const LETTER := Rect2(75,187,611,206)
+const POSTCARD := Rect2(75,177,600,199)
 const LEAF := preload("res://assets/generated/foregrounds/mountain_journal.webp")
 const TEXT := Color("#233645")
 const SEAL := Color("#873e2c")
@@ -18,6 +21,7 @@ var _page: Control
 var _detail_title: Label
 var _detail_meta: Label
 var _detail_body: RichTextLabel
+var _print: TextureRect
 var _number: Label
 var _prev: Button
 var _next: Button
@@ -105,8 +109,8 @@ func _build_ui() -> void:
 	)
 	_detail_body = RichTextLabel.new()
 	_detail_body.name = "Letter"
-	_detail_body.position = Vector2(75,187)
-	_detail_body.size = Vector2(611,206)
+	_detail_body.position = LETTER.position
+	_detail_body.size = LETTER.size
 	_detail_body.add_theme_font_override("normal_font", SceneManager.get_ui_font())
 	_detail_body.add_theme_font_size_override("normal_font_size", 21)
 	_detail_body.add_theme_constant_override("line_separation", 9)
@@ -115,6 +119,17 @@ func _build_ui() -> void:
 	_detail_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail_body.selection_enabled = true
 	_page.add_child(_detail_body)
+	_print = TextureRect.new()
+	_print.name = "Photograph"
+	_print.position = POSTCARD.position
+	_print.size = POSTCARD.size
+	_print.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_print.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_print.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_print.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_print.modulate = Color("#fff2d6")
+	_print.hide()
+	_page.add_child(_print)
 	_prev = FOLIO.button(screen, "〈", Rect2(701,644,72,55), _move.bind(-1))
 	_next = FOLIO.button(screen, "〉", Rect2(889,644,72,55), _move.bind(1))
 	_prev.tooltip_text = "上一页"
@@ -161,6 +176,7 @@ func _on_log_changed() -> void:
 func _entry_icon(kind: String) -> Texture2D:
 	match kind:
 		"碑文": return FOLIO.icon(FOLIO.STONE)
+		"底片": return Plates.icon()
 		"守锁者身份", "最终真相": return FOLIO.icon(FOLIO.STEEL)
 		"尾签", "测绘": return FOLIO.icon(FOLIO.COMPASS)
 	return FOLIO.icon(FOLIO.LETTER)
@@ -180,6 +196,7 @@ func _refresh_entries() -> void:
 		_detail_title.text = "空白页"
 		_detail_meta.text = ""
 		_detail_body.text = ""
+		_print.hide()
 		_number.text = ""
 		_prev.hide()
 		_next.hide()
@@ -205,6 +222,10 @@ func _show_entry(index: int) -> void:
 	_choice = entry.id
 	_detail_title.text = entry.title
 	_detail_meta.text = entry.type if entry.source.is_empty() else "%s   ·   %s" % [entry.type, entry.source]
+	_print.texture = Plates.view_for(_choice)
+	_print.visible = _print.texture != null
+	_detail_body.position = Vector2(75,389) if _print.visible else LETTER.position
+	_detail_body.size = Vector2(600,74) if _print.visible else LETTER.size
 	_detail_body.text = entry.body
 	_detail_body.get_v_scroll_bar().value = 0
 	_prev.visible = _entries.size() > 1

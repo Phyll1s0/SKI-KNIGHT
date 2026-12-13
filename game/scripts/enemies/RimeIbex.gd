@@ -15,9 +15,6 @@ const GRAVITY := 2280.0
 var state := Beat.PACE
 var landing := Vector2.ZERO
 
-func allows_patrol_contact() -> bool:
-	return state == Beat.PACE
-
 func _enter(next: Beat) -> void:
 	state = next
 	age = 0
@@ -102,10 +99,10 @@ func _pose(dt: float) -> void:
 
 func _draw() -> void:
 	if _is_dead: return
-	if state in [Beat.KNEEL, Beat.BOUND]:
-		var alpha := 0.66 if state == Beat.BOUND else smoothstep(0, 0.28, age)
-		draw_set_transform(to_local(landing), 0, Vector2(1,0.26))
-		_effect(Tell.SEAL, Rect2(-41,-41,82,82), Color(1.0,0.66,0.39,alpha))
+	if state == Beat.KNEEL:
+		var lift := smoothstep(0, 0.28, age)
+		draw_set_transform(Vector2(0,20),Vector2.UP.angle_to(get_floor_normal()), Vector2(-face, 1))
+		_effect(Tell.SPRAY, Rect2(1, -6 - 8*lift, 33, 8 + 8*lift), Color(1,1,1,0.55*lift))
 	if state == Beat.SKID and age < 0.34:
 		draw_set_transform(Vector2(0,20),Vector2.UP.angle_to(get_floor_normal()), Vector2(-face, 1))
 		_effect(Tell.SPRAY, Rect2(-56, -43, 108,52), Color(1,1,1,1.0-age/0.34))

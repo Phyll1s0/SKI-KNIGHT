@@ -3,11 +3,7 @@ extends CanvasLayer
 const PINS := preload("res://assets/generated/foregrounds/oath_brooches.webp")
 const BRASS := Color("#d5b67c")
 const INK := Color("#102131")
-const COURTS := {"star_vault":"IceLynxBoss","wind_chapel":"FrozenGuardBoss",
-	"chain_crucible":"AvalancheGiantBoss","crown_sanctum":"SnowKingBoss"}
-var _keeper: Node
 var wallet: Label
-var _keeper_trail := 1.0
 @onready var hp_bar: Control = $TrailGauge
 var _health := 1.0
 var _trail := 1.0
@@ -15,7 +11,6 @@ var _hold := 0.0
 var _healed_from := 1.0
 var _healing := 0.0
 var _pulse := 0.0
-var _counter := 0.0
 @onready var respawn: Label = $RespawnLabel
 var _player: CharacterBody2D
 
@@ -63,11 +58,6 @@ func _process(delta: float) -> void:
 	_pulse = fmod(_pulse+delta,1.05)
 	if _hold <= 0:
 		_trail = move_toward(_trail,_health,delta*0.65)
-	if is_instance_valid(_keeper):
-		var ready := "counter_open" in _keeper and bool(_keeper.counter_open)
-		_counter = move_toward(_counter,1.0 if ready else 0.0,delta*10)
-		var remaining := float(_keeper.hp)/maxi(1,_keeper.max_hp)
-		_keeper_trail = maxf(remaining,_keeper_trail-delta*0.24)
 	hp_bar.queue_redraw()
 
 func _on_hp_changed(current: int, maximum: int) -> void:
@@ -138,30 +128,6 @@ func _draw_gauge() -> void:
 	hp_bar.draw_circle(heart,26,INK,true,-1,true)
 	hp_bar.draw_arc(heart,25,0,TAU,48,brass,1.6,true)
 	_pin(2,0,heart,46+3*beat,Color.WHITE)
-	if is_instance_valid(_keeper) and not _keeper._is_dead and not _keeper._narrative_intro_active:
-		_draw_keeper()
-
-func _draw_keeper() -> void:
-	var remaining := clampf(float(_keeper.hp)/maxi(1,_keeper.max_hp),0,1)
-	var ember := Color("#ff8754") if _keeper._phase2 else Color("#dc677c")
-	var viewport := hp_bar.get_viewport_rect().size
-	var half := minf(223,viewport.x*0.21)
-	var y := 40 if viewport.x*0.5-half>332 else 97
-	var center := Vector2(viewport.x*0.5,y)-hp_bar.position
-	var light := BRASS.lerp(Color("#86ffdc"),_counter)
-	var left := center-Vector2(half,0)
-	_band(left.x,center.y-9,2*half,18,INK)
-	_band(left.x,center.y-5,2*half*_keeper_trail,10,BRASS)
-	_band(left.x,center.y-5,2*half*remaining,10,ember)
-	for dy in [-7,7]:
-		hp_bar.draw_line(left+Vector2(0,dy),center+Vector2(half,dy),light,1.6,true)
-	for side in [-1,1]:
-		_jewel(center+Vector2(side*half,0),12,light)
-		if _counter>0:
-			var flake := Color(light,_counter)
-			hp_bar.draw_line(center+Vector2(side*14,-13),center+Vector2(side*57,-10),flake,2,true)
-			hp_bar.draw_line(center+Vector2(side*14,13),center+Vector2(side*57,10),flake,2,true)
-	_jewel(center,13+5*_counter,ember.lerp(light,_counter))
 
 func _pin(col: int, row: int, center: Vector2, size: float, tint: Color) -> void:
 	var cell := PINS.get_size()/3.0
@@ -173,9 +139,5 @@ func _on_respawn_countdown(seconds_left: int) -> void:
 
 func _on_map_room_changed(path: String, id: String, _title: String) -> void:
 	var map := get_parent()
-	if map.scene_file_path == path:
-		_keeper = map.get_node_or_null(COURTS[id]) if COURTS.has(id) else null
-		_keeper_trail = 1.0
-		_counter = 0.0
 	if is_instance_valid(map) and map.scene_file_path == path and map.has_node("RescuePassage"):
 		$SnowParticles.visible = not id.begins_with("rescue_") and id not in ["snow_shed","spillway_turn","inspection_walk","buried_river","drumhouse"]

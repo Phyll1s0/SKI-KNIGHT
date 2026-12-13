@@ -47,6 +47,7 @@ var _brake_held := false
 var _home_braking := 0.0
 var _brake_started := false
 var _contact_hold := 0.0
+var _contacted_patrols := {}
 @onready var _blade_ribbon := Node2D.new()
 var _stride_phase := 0.0
 var _settle_time := 0.0
@@ -185,7 +186,7 @@ func _ready() -> void:
 	set_collision_layer_value(2, true)
 	attack_area.set_collision_mask_value(1, false)
 	attack_area.set_collision_mask_value(3, true)
-	$RiderContact.body_entered.connect(_on_patrol_contact, CONNECT_DEFERRED)
+	$RiderContact.body_exited.connect(func(body: Node2D): _contacted_patrols.erase(body))
 	_update_attack_hitbox()
 	_last_safe_position = global_position
 	_airborne_peak_y = global_position.y
@@ -361,6 +362,9 @@ func _physics_process(delta: float) -> void:
 		_respawn_grace = false
 	if _prev_inv > 0.0:
 		_update_hit_tint()
+	if _invincible_timer <= 0.0 and $RiderContact.has_overlapping_bodies():
+		_check_patrol_contacts()
+		if _is_dead: return
 
 	_apply_gravity(delta)
 	if home:
@@ -638,11 +642,21 @@ func _begin_passage(mouth: Vector2, destination: Vector2, recovery: bool) -> voi
 	_jump_buffer_timer = 0.0
 	_carving_dash_timer = 0.0
 
+# Doors use the snow height at their centre. On an incline the uphill edge of
+# the rider's collider must clear the deck too, or one-way boards reject it.
+func _seat_passage_exit(at: Vector2) -> Vector2:
+	var probe := global_transform
+	probe.origin = at + Vector2.UP * 14.0
+	var contact := KinematicCollision2D.new()
+	if test_move(probe, Vector2.DOWN * 15.0, contact) and contact.get_normal().y < -0.6:
+		return probe.origin + contact.get_travel()
+	return at
+
 func _step_depth_passage(dt: float) -> void:
 	var previous := _depth_elapsed
 	_depth_elapsed += dt * (2.0 if _flag_recovery else 1.0)
 	if previous < _DEPTH_IN and _depth_elapsed >= _DEPTH_IN:
-		_place_in_passage(_depth_target)
+		_place_in_passage(_depth_target if _flag_recovery else _seat_passage_exit(_depth_target))
 		# A missed flag starts airborne. Seat the skis while the screen is covered
 		# so the first visible tick can accept a grounded push, not a second jump.
 		if _flag_recovery: apply_floor_snap()
@@ -735,20 +749,30 @@ const CONTACT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const PATROL_IMPACT := 20
 const FULL_SPEED_IMPACT_BONUS := 8
 
-func _on_patrol_contact(body: Node2D) -> void:
-	# One graze per crossing. Dedicated keeper and diving hitboxes take priority.
-	if not is_instance_valid(body) or not body.is_in_group("enemy") or not body.is_visible_in_tree():
+# Evaluate contact on the same physics snapshot as the overlap. The rider can
+# share a volume before reaching the same shelf or before an enemy reappears.
+func _check_patrol_contacts() -> void:
+	for body in $RiderContact.get_overlapping_bodies():
+		if not is_instance_valid(body) or _contacted_patrols.has(body) or not body.is_in_group("enemy"):
+			continue
+		if body.is_queued_for_deletion() or body.get("_is_dead") or not body.is_visible_in_tree():
+			continue
+		if body.has_node("ArmoredBody"):
+			continue
+		if body.has_method("allows_patrol_contact") and not body.allows_patrol_contact():
+			continue
+		# The broad overlap list can lag one step behind a moving patrol.
+		var core := body.get_node_or_null("CollisionShape2D") as CollisionShape2D
+		var hull: CollisionShape2D = $RiderContact/Shape
+		if core == null or core.disabled or not hull.shape.collide(hull.global_transform, core.shape, core.global_transform):
+			continue
+		if not CONTACT_RULES.share_lane(self, body):
+			continue
+		_contacted_patrols[body] = true
+		var speed := smoothstep(walk_speed, max_ski_speed, absf(velocity.x))
+		var damage := PATROL_IMPACT + 2 * GameManager.evolution_count + roundi(FULL_SPEED_IMPACT_BONUS * speed)
+		take_damage(damage, body.global_position, "巡兵碰撞", RiderImpact.GRAZE)
 		return
-	if "_narrative_intro_active" in body or body.get("_is_dead") or body.is_queued_for_deletion():
-		return
-	if body.has_method("allows_patrol_contact") and not body.allows_patrol_contact():
-		return
-	if not CONTACT_RULES.can_chase(body,self,INF) or not CONTACT_RULES.share_lane(self, body):
-		return
-	# Braking before contact limits damage without adding stun or extra knockback.
-	var speed := smoothstep(walk_speed, max_ski_speed, absf(velocity.x))
-	var damage := PATROL_IMPACT + 2 * GameManager.evolution_count + roundi(FULL_SPEED_IMPACT_BONUS * speed)
-	take_damage(damage, body.global_position, "巡兵碰撞", RiderImpact.GRAZE)
 
 func _handle_body_collision() -> void:
 	if not EquipmentManager.has_equipment(EquipmentManager.Slot.HELMET):

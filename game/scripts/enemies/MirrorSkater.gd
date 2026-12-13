@@ -19,9 +19,6 @@ var start := Vector2.ZERO
 var ghost := Vector2.ZERO
 var distance := 0.0
 
-func allows_patrol_contact() -> bool:
-	return state == Beat.GLIDE
-
 func _enter(next: Beat) -> void:
 	state = next
 	age = 0.0
@@ -109,10 +106,8 @@ func _pose(dt: float) -> void:
 func _draw() -> void:
 	if _is_dead: return
 	if state == Beat.FOLD:
-		for i in 4:
-			var p := _on_line(stroke,distance*(i+1)/4)
-			draw_set_transform(to_local(p),0,Vector2(-face,1))
-			_effect(Tell.SPRAY,Rect2(-19,-15,42,17),Color(TRACE,smoothstep(0,0.41,age)))
+		draw_set_transform(Vector2(0,body.shape.get_rect().end.y),0,Vector2(-face,1))
+		_effect(Tell.SPRAY,Rect2(-7,-11,32,12),Color(TRACE,smoothstep(0,FOLD_TIME,age)))
 	if state in [Beat.POISE,Beat.ECHO]:
 		var t := smoothstep(0,DELAY,age) if state == Beat.POISE else (1-smoothstep(0.29,GLIDE_TIME,age))
 		draw_set_transform(to_local(ghost),0,Vector2(-face,1)*0.215)

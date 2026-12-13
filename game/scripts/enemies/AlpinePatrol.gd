@@ -74,6 +74,10 @@ func _physics_process(dt: float) -> void:
 		sprite.self_modulate = Color(1.65, 1.42, 1.27)
 	queue_redraw()
 
+# Burrowing and blink transitions hide the physical body, not just its attack.
+func allows_patrol_contact() -> bool:
+	return sprite.is_visible_in_tree() and sprite.modulate.a >= 0.5
+
 func _has_target(radius: float) -> bool:
 	return global_position.distance_squared_to(rider.global_position) <= radius * radius \
 		and not rider._is_dead and not rider.is_traversing_depth() and not rider.aboard_balloon \
@@ -155,14 +159,10 @@ func _land_blink(point: Vector2) -> bool:
 	_face_rider()
 	return true
 
-func _blink_mark(point: Vector2, t: float, tint: Color) -> void:
-	if not point.is_finite(): return
-	var row := body.shape.get_rect().end.y
-	draw_set_transform(to_local(point)+Vector2.DOWN*(row+2),0,Vector2(1,0.34))
-	var r := lerpf(46,29,t)
-	_effect(Tell.SEAL,Rect2(-r,-r,r*2,r*2),Color(tint,0.56+0.44*t))
-	draw_set_transform(to_local(point),t*PI)
-	_effect(Tell.SEAL,Rect2(-14,-14,28,28),tint)
+func _blink_glint(t: float, tint: Color) -> void:
+	var radius := lerpf(13.0, 5.0, smoothstep(0, 1, t))
+	draw_set_transform(Vector2(0,-4), t*PI)
+	_effect(Tell.GEODE, Rect2(-radius,-radius,radius*2,radius*2), Color(tint,0.8*t))
 
 func _on_line(points: PackedVector2Array, distance: float) -> Vector2:
 	var u := clampf(distance / 9.0, 0.0, points.size() - 1)

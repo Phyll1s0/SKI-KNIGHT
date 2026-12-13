@@ -50,7 +50,6 @@ func _draw() -> void:
 	if state == Beat.TELL:
 		var t := smoothstep(0,warning,age)
 		_warning_at(foot,36+t*13,GOLD,t)
-		if enraged: _warning_at(trail[-1],26,GOLD,t)
 	if state == Beat.COMMIT and age >= 0.08:
 		_spray(trail,_front(),43,GOLD)
 		_warning_at(_on_line(trail,_front()),26,Color(GOLD,0.65),0.4)

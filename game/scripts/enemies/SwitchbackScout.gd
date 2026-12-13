@@ -15,9 +15,6 @@ var second := false
 var runout := 0.0
 var origin_x := 0.0
 
-func allows_patrol_contact() -> bool:
-	return state in [Beat.GLIDE, Beat.BRACE]
-
 func _enter(next: Beat) -> void:
 	state = next
 	age = 0.0

@@ -60,6 +60,10 @@ const INNER_DOOR := Vector2(2580,-4600)
 var _outside_zoom := Vector2.ONE
 var _return_door: Area2D
 
+const ReturnPennant := preload("res://scripts/systems/CoursePennant.gd")
+var _relay: Array[ReturnPennant] = []
+var _post_reset := 0.0
+
 var _speed_route_active: bool = false
 var _speed_route_stage: int = 0
 var _speed_route_elapsed: float = 0.0
@@ -623,29 +627,38 @@ func _setup_route_choices() -> void:
 	var trials := Node2D.new()
 	trials.name = "RouteTrials"
 	add_child(trials)
-	_create_speed_route_checkpoint(trials, "SpeedRouteStart", Vector2(2820, 530), Vector2(106, 95), 0)
-	_create_speed_route_checkpoint(trials, "SpeedRouteMiddle", Vector2(1410, 554), Vector2(92, 90), 1)
-	_create_speed_route_checkpoint(trials, "SpeedRouteFinish", Vector2(440, 704), Vector2(116, 100), 2)
+	var posts: Array[Vector2] = $Weighhouse.return_route()
+	for i in posts.size():
+		var flag := ReturnPennant.new()
+		flag.position = posts[i]
+		flag.scale = Vector2(-0.87, 0.87)
+		flag.z_index = -1
+		flag.name = ["EastPost","BridgePost","CampPost"][i]
+		trials.add_child(flag)
+		_relay.append(flag)
+		# Put the sensing line on the pole, not a ski length before it.
+		var gate := Area2D.new()
+		gate.name = ["SpeedRouteStart","SpeedRouteMiddle","SpeedRouteFinish"][i]
+		gate.position = posts[i] + Vector2.UP * 34.0
+		gate.collision_layer = 0
+		gate.collision_mask = 2
+		var collision := CollisionShape2D.new()
+		var shape := RectangleShape2D.new()
+		shape.size = Vector2(8, 80)
+		collision.shape = shape
+		gate.add_child(collision)
+		trials.add_child(gate)
+		gate.body_entered.connect(_on_speed_route_checkpoint.bind(i))
+	_reset_return_flags()
 
-func _create_speed_route_checkpoint(
-		parent: Node2D,
-		checkpoint_name: String,
-		checkpoint_position: Vector2,
-		checkpoint_size: Vector2,
-		checkpoint_index: int
-) -> void:
-	var area := Area2D.new()
-	area.name = checkpoint_name
-	area.position = checkpoint_position
-	area.collision_layer = 0
-	area.collision_mask = 2
-	var collision := CollisionShape2D.new()
-	var shape := RectangleShape2D.new()
-	shape.size = checkpoint_size
-	collision.shape = shape
-	area.add_child(collision)
-	parent.add_child(area)
-	area.body_entered.connect(_on_speed_route_checkpoint.bind(checkpoint_index))
+func _reset_return_flags() -> void:
+	var complete := GameManager.has_story_flag(_SPEED_ROUTE_COMPLETE_FLAG)
+	for flag in _relay:
+		if complete:
+			if flag.trim != ReturnPennant.Trim.TAKEN: flag.cross_gate(true)
+		else:
+			flag.reset()
+	_post_reset = 0.0
 
 func _on_speed_route_checkpoint(body: Node, checkpoint_index: int) -> void:
 	if body != _player or not is_instance_valid(_player):
@@ -656,6 +669,10 @@ func _on_speed_route_checkpoint(body: Node, checkpoint_index: int) -> void:
 			if _player.velocity.x >= -80.0 or not GameManager.has_story_flag("glacier_weighbridge_lowered"):
 				return
 			_speed_route_active = true
+			_post_reset = 0.0
+			_relay[0].cross_gate(true)
+			_relay[1].reset()
+			_relay[2].reset()
 			_speed_route_stage = 1
 			_speed_route_elapsed = 0.0
 			if _speed_route_notice_cooldown <= 0.0:
@@ -667,6 +684,7 @@ func _on_speed_route_checkpoint(body: Node, checkpoint_index: int) -> void:
 			if ratio < 0.35:
 				_fail_speed_route("通过中门时雪势不足 35%。")
 				return
+			_relay[1].cross_gate(true)
 			_speed_route_stage = 2
 		2:
 			if not _speed_route_active or _speed_route_stage != 2:
@@ -677,16 +695,26 @@ func _on_speed_route_checkpoint(body: Node, checkpoint_index: int) -> void:
 			_complete_speed_route()
 
 func _update_speed_route(delta: float) -> void:
+	var available := $Weighhouse.has_node("LatchedDeck")
+	for i in _relay.size():
+		_relay[i].visible = available
+	if _post_reset > 0.0:
+		_post_reset -= delta
+		if _post_reset <= 0: _reset_return_flags()
 	_speed_route_repeat_cooldown = maxf(_speed_route_repeat_cooldown - delta, 0.0)
 	_speed_route_notice_cooldown = maxf(_speed_route_notice_cooldown - delta, 0.0)
 	if not _speed_route_active:
 		return
+	if is_instance_valid(_player) and _speed_route_stage in [1, 2]:
+		_relay[_speed_route_stage].guide(_get_player_snowflow_ratio() if _player.velocity.x < 0 else 0.0,
+			0.35 if _speed_route_stage == 1 else 0.32, 2.0)
 	_speed_route_elapsed += delta
 	if _speed_route_elapsed > _SPEED_ROUTE_TIME_LIMIT:
 		_fail_speed_route("金色路标熄灭了。")
 	elif is_instance_valid(_player) and _player.global_position.x > 3080.0:
 		_speed_route_active = false
 		_speed_route_stage = 0
+		_reset_return_flags()
 
 func _get_player_snowflow_ratio() -> float:
 	if not is_instance_valid(_player) or not _player.has_method("get_snowflow_ratio"):
@@ -694,11 +722,14 @@ func _get_player_snowflow_ratio() -> float:
 	return float(_player.call("get_snowflow_ratio"))
 
 func _fail_speed_route(reason: String) -> void:
+	_relay[_speed_route_stage].cross_gate(false)
+	_post_reset = 1.35
 	_speed_route_active = false
 	_speed_route_stage = 0
 	NotificationManager.record_entry("疾滑道未完成", reason)
 
 func _complete_speed_route() -> void:
+	_relay[2].cross_gate(true)
 	_speed_route_active = false
 	_speed_route_stage = 0
 	var first_completion := not GameManager.has_story_flag(_SPEED_ROUTE_COMPLETE_FLAG)

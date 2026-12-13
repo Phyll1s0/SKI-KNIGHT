@@ -125,6 +125,6 @@ func _draw() -> void:
 		var pin: Vector2 = hinge+Vector2.DOWN*4
 		draw_circle(pin,5.5,Color("#455563"),true,-1,true)
 		draw_circle(pin-Vector2.ONE,2.3,Color("#bec8c9"),true,-1,true)
-	for at: Vector2 in [_foot($WestFlume,440), WEST, _foot($EastFlume,2820)]:
-		draw_texture_rect_region(Structures.SHEET,Rect2(at-Vector2(10,51),Vector2(44,55)),
-			Structures.PENNANT,Color.WHITE if _travel==1.0 else Color("#89a4ba"))
+
+func return_route() -> Array[Vector2]:
+	return [_foot($EastFlume,2820), Vector2(1410, WEST.y), _foot($WestFlume,440)]

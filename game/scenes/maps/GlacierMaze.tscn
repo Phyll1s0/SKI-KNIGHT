@@ -611,6 +611,7 @@ pounce_range_max = 425.0
 move_speed = 152.0
 
 [node name="PortalToBlizzard" parent="." instance=ExtResource("6")]
+landing_runout = 208.0
 position = Vector2(8480, 650)
 monitoring = false
 monitorable = false

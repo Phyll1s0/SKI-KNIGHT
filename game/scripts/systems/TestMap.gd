@@ -435,6 +435,7 @@ func _setup_map_rooms() -> void:
 			"exits": [
 				_make_room_exit("post_to_pass", Vector2(5360, 680), "left", "glacier_pass", "main"),
 				_make_room_exit("post_to_deck", Vector2(5735, 518), "up", "mail_viaduct", "branch"),
+				make_room_exit("post_to_parcel", Vector2(6646, 842), "up", "mail_viaduct", "shortcut", "", "viaduct_last_mailbag"),
 				_make_room_exit("post_to_east", Vector2(7480, 748), "right", "east_post", "main"),
 			],
 		},
@@ -445,6 +446,7 @@ func _setup_map_rooms() -> void:
 			"rect": Rect2(5360, -180, 2120, 710), "camera": Rect2(4850, -180, 3190, 1240),
 			"exits": [
 				_make_room_exit("deck_to_post", Vector2(5735, 518), "down", "post_cutting", "branch"),
+				make_room_exit("parcel_to_post", Vector2(6646, 336), "down", "post_cutting", "shortcut", "", "viaduct_last_mailbag"),
 				_make_room_exit("deck_to_east", Vector2(7480, 515), "right", "east_post", "branch"),
 			],
 		},

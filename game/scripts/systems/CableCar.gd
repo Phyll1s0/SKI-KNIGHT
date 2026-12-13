@@ -144,7 +144,7 @@ func _build_rig() -> void:
 func _seat_stations() -> void:
 	const Art := preload("res://scripts/systems/AlpineStructures.gd")
 	for anchor: Marker2D in $LiftTrack.get_children():
-		var first := upper_station_offset if anchor.position.y < 0 else 0.0
+		var first := upper_station_offset if anchor.position.y == minf(0,travel_offset.y) else 0.0
 		for dx: float in [first, 32, -32, 72, -72, 132, -132, 164, -164]:
 			var at := anchor.global_position + Vector2.RIGHT * dx
 			var ray := PhysicsRayQueryParameters2D.create(at + Vector2.UP * 42, at + Vector2.DOWN * 64, 1, [get_rid()])

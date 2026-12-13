@@ -25,9 +25,6 @@ var finish: Vector2
 var skim: Vector2
 @onready var home := global_position
 
-func allows_patrol_contact() -> bool:
-	return state == Beat.WATCH
-
 func _enter(next: Beat) -> void:
 	# Retrace only the segments we actually flew, even on an interrupted flank.
 	if next == Beat.FLANK:

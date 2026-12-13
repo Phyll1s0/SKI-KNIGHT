@@ -27,9 +27,6 @@ func _ready() -> void:
 	gold_max = 4
 	super._ready()
 
-func allows_patrol_contact() -> bool:
-	return state == Beat.WATCH
-
 func _enter(next: Beat) -> void:
 	start = global_position
 	state = next
@@ -99,7 +96,6 @@ func _pose(dt: float) -> void:
 
 func _draw() -> void:
 	if state!=Beat.TELL or _is_dead: return
-	var at := to_local(target)+Vector2.DOWN*29
-	var t := smoothstep(0,TELL_TIME,age)
-	draw_set_transform(at,0,Vector2(1,0.28))
-	_effect(Tell.SEAL,Rect2(-39,-39,78,78),Color(1.0,0.74,0.35,0.41+t*0.53))
+	var t := smoothstep(0, TELL_TIME, age)
+	draw_set_transform(Vector2(face * 17, 3), -0.18 * face, Vector2(-face, 1))
+	_effect(Tell.WING, Rect2(-9, -9, 30, 17), Color(1.0, 0.85, 0.59, 0.65 * t))

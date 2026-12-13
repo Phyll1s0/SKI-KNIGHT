@@ -34,6 +34,8 @@ const STATIONS := {
 	"wind_column_rift":Vector2(307,182), "guard_antechamber":Vector2(413,334),
 	"wind_chapel":Vector2(545,34), "second_lock_wind_gate":Vector2(454,98), "lake_inlet":Vector2(560,358),
 	"rescue_flag_run":Vector2(450,460),
+	"rescue_sails_vale":Vector2(692,102), "rescue_sails_gallery":Vector2(797,49),
+	"rescue_sails_loft":Vector2(710,0),
 	"rescue_sail_hall":Vector2(713,307), "rescue_sail_loft":Vector2(781,215),
 	"rescue_sail_back":Vector2(647,207), "rescue_sail_back_ledge":Vector2(586,138),
 	"gauge_basin":Vector2(845,412), "gauge_station":Vector2(1096,294), "gauge_traverse":Vector2(951,64),
@@ -68,7 +70,8 @@ const STATIONS := {
 const BENDS := {
 	"rescue_prism_pass:rescue_prism_works":[Vector2(5,111),Vector2(5,240)],
 	"buried_watchtower:guard_antechamber":[Vector2(164,409),Vector2(327,409)],
-	"lake_inlet:gauge_traverse":[Vector2(507,225),Vector2(529,63),Vector2(755,45)],
+	"lake_inlet:gauge_traverse":[Vector2(663,403),Vector2(815,411),Vector2(855,152),Vector2(892,95)],
+	"lake_inlet:rescue_sails_vale":[Vector2(763,344),Vector2(852,248),Vector2(820,143)],
 	"cirque_mouth:cirque_pass":[Vector2(610,452),Vector2(928,452),Vector2(1098,404)],
 	"weigh_west_flume:weigh_east_flume":[Vector2(205,351),Vector2(300,351)],
 	"three_ice_tongues:nightwatch_gallery":[Vector2(406,268),Vector2(395,170)],

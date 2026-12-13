@@ -38,9 +38,6 @@ func light_strength() -> float:
 		Beat.RETURN: level = lerpf(1.0, 0.55, smoothstep(0.0, 0.68, age))
 	return level * near
 
-func allows_patrol_contact() -> bool:
-	return state == Beat.LISTEN
-
 func _hear_swing(_at: Vector2, _flow: float) -> void:
 	_listen()
 

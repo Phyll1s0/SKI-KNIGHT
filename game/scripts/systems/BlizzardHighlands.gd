@@ -410,6 +410,7 @@ func _setup_highland_rooms() -> void:
 	])
 	preload("res://scripts/systems/KeeperChamber.gd").install(self,definitions,"BlizzardHighlands")
 	preload("res://scripts/systems/FlagRun.gd").install(self,definitions,false)
+	preload("res://scripts/systems/SpillwaySails.gd").new().build(self,definitions)
 	setup_map_rooms(definitions)
 
 func blocks_turret_sight(at: Vector2) -> bool:

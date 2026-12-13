@@ -5,7 +5,7 @@ extends CharacterBody2D
 signal defeated
 
 const _PLACEHOLDER_VISUALS := preload("res://scripts/systems/BossPlaceholderVisuals.gd")
-const Trace := preload("res://scripts/systems/VaultTrace.gd")
+const Windup := preload("res://scripts/systems/BossAttackTelegraph.gd")
 const _BOSS_REWARD_PICKUP_SCENE := preload("res://scenes/systems/BossRewardPickup.tscn")
 const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
@@ -15,7 +15,7 @@ const CLAW_TELL := 0.40
 const CLAW_SWING := 0.27
 const RUSH_TELL := 0.53
 const LEAP_TELL := 0.62
-const _GENERATED_SPRITE_SCALE := Vector2(0.58, 0.58)
+const _GENERATED_SPRITE_SCALE := Vector2(1.23, 1.23)
 
 # ── Stats ──────────────────────────────────────────────────
 @export var max_hp: int = 620
@@ -25,17 +25,17 @@ const _GENERATED_SPRITE_SCALE := Vector2(0.58, 0.58)
 @export var pounce_height: float = -440.0  # 初速度（负=向上）
 @export var gravity: float = 980.0
 @export var detect_range: float = 500.0
-@export var melee_range: float = 41.8
+@export var melee_range: float = 87.0
 @export var pounce_range_min: float = 0.0
 @export var pounce_range_max: float = 280.0
 @export var pounce_cooldown: float = 4.2
 @export var melee_cooldown: float = 2.1
 @export var exp_reward: int = 1000
-@export var attack_reach: float = 41.0
-@export var attack_hitbox_size: Vector2 = Vector2(46.0, 35.2)
+@export var attack_reach: float = 73.0
+@export var attack_hitbox_size: Vector2 = Vector2(92.0, 52.0)
 @export var arena_half_width: float = 220.0
-@export var body_hitbox_size: Vector2 = Vector2(52.0, 42.0)
-@export var pounce_hitbox_size: Vector2 = Vector2(68.0, 52.8)
+@export var body_hitbox_size: Vector2 = Vector2(124.0, 106.0)
+@export var pounce_hitbox_size: Vector2 = Vector2(115.0, 68.0)
 @export var visual_scale: Vector2 = Vector2(1.14, 1.14)
 @export var phase2_tint: Color = Color(1.35, 0.55, 0.55, 1.0)
 @export var opening_pounce_delay: float = 1.1
@@ -89,7 +89,7 @@ const VAULT_END := VAULT_LAND + 0.22
 @onready var detect_area: Area2D = $DetectArea
 
 var _player: CharacterBody2D = null
-var _telegraph: Trace
+var _telegraph: Windup
 @onready var _pivot := preload("res://scripts/effects/VaultPivot.gd").new()
 
 func _ready() -> void:
@@ -99,7 +99,7 @@ func _ready() -> void:
 	_apply_generated_sprite_sheet()
 	preload("res://scripts/effects/EnemyLivery.gd").apply(self)
 	sprite.add_child(_pivot)
-	_telegraph = Trace.new()
+	_telegraph = Windup.new()
 	add_child(_telegraph)
 	attack_area.monitoring = false
 	pounce_area.monitoring = false
@@ -117,6 +117,7 @@ func _ready() -> void:
 	detect_area.set_collision_mask_value(2, true)
 	_pounce_timer = maxf(_pounce_timer, opening_pounce_delay)
 	_apply_tuning()
+	preload("res://scripts/systems/KeeperContact.gd").install(self, Vector2(94, 82), 22)
 
 func _ensure_placeholder_visuals() -> void:
 	if sprite != null and sprite.texture == null:
@@ -142,7 +143,7 @@ func _change_state(new_state: State) -> void:
 	counter_open = new_state == State.RECOVER and state in [State.POUNCE_AIR, State.MELEE] and not _attack_hit_done
 	if new_state in [State.POUNCE_AIR, State.MELEE]:
 		_attack_hit_done = false
-	if _telegraph != null and not (state == State.POUNCE_WINDUP and new_state == State.POUNCE_AIR):
+	if _telegraph != null:
 		_telegraph.hide_warning()
 	state = new_state
 	_state_timer = 0.0
@@ -334,7 +335,7 @@ func _set_facing(dir: float) -> void:
 	if is_zero_approx(dir):
 		return
 	_facing = signf(dir)
-	attack_area.position = Vector2(attack_reach * _facing, 0.0)
+	attack_area.position = Vector2(attack_reach * _facing, -6.0)
 	if sprite != null:
 		sprite.flip_h = _facing < 0.0
 
@@ -466,10 +467,7 @@ func _physics_process(delta: float) -> void:
 		State.POUNCE_WINDUP:
 			velocity.x = move_toward(velocity.x,0.0,delta*1350.0)
 			if _telegraph != null:
-				if _rush:
-					_telegraph.show_run(global_position+Vector2.DOWN*_floor_offset(), _landing_x, _state_timer/RUSH_TELL)
-				else:
-					_telegraph.show_print(Vector2(_landing_x,global_position.y+_floor_offset()), pounce_hitbox_size.x*0.5, _state_timer/LEAP_TELL, true)
+				_telegraph.gather(Vector2.DOWN * _floor_offset(), _state_timer / (RUSH_TELL if _rush else LEAP_TELL))
 			if _state_timer >= (RUSH_TELL if _rush else LEAP_TELL):
 				_step_origin = global_position.x
 				_travel = absf(_landing_x-_step_origin)
@@ -517,7 +515,7 @@ func _physics_process(delta: float) -> void:
 		State.MELEE_WINDUP:
 			velocity.x = move_toward(velocity.x,0.0,delta*1500.0)
 			if _telegraph != null:
-				_telegraph.show_print(global_position+Vector2(_facing*attack_reach,_floor_offset()), attack_hitbox_size.x*0.5, _state_timer/CLAW_TELL, false)
+				_telegraph.gather(Vector2.DOWN * _floor_offset(), _state_timer / CLAW_TELL, 0.8)
 			if _state_timer >= CLAW_TELL:
 				_step_origin = global_position.x
 				_last_attack = "melee"
@@ -555,8 +553,8 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_stride_distance += absf(global_position.x-before)
 	var hit_arena_edge := _clamp_to_arena()
-	if state == State.POUNCE_AIR and _telegraph != null:
-		_telegraph.follow(global_position+Vector2.DOWN*_floor_offset(),_state_timer/maxf(_flight_time,0.01))
+	if _rush and state == State.POUNCE_AIR and _telegraph != null:
+		_telegraph.wake(Vector2.DOWN * _floor_offset(), _pounce_dir, _state_timer / maxf(_flight_time, 0.01))
 	if hit_arena_edge and state == State.POUNCE_AIR:
 		pounce_area.monitoring = false
 		_finish_pounce()

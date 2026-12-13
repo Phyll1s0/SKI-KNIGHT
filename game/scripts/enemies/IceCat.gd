@@ -151,6 +151,9 @@ func _physics_process(delta: float) -> void:
 		State.CHASE:
 			_do_chase(delta)
 		State.POUNCE_WINDUP:
+			if _telegraph != null:
+				_telegraph.rotation = _grade()
+				_telegraph.gather(Vector2(0, 10), _state_timer / pounce_windup, 0.54)
 			velocity.x = 0.0
 			if _state_timer >= pounce_windup:
 				if _telegraph != null:
@@ -173,6 +176,9 @@ func _physics_process(delta: float) -> void:
 				_recovery_duration = pounce_recovery
 				_change_state(State.RECOVER)
 		State.MELEE_WINDUP:
+			if _telegraph != null:
+				_telegraph.rotation = _grade()
+				_telegraph.gather(Vector2(0, 10), _state_timer / melee_windup, 0.54)
 			velocity.x = 0.0
 			if _state_timer >= melee_windup:
 				if _telegraph != null:
@@ -256,18 +262,12 @@ func _do_chase(delta: float) -> void:
 	if x_dist <= melee_range and y_dist <= 36.0 and _melee_timer <= 0.0:
 		_locked_attack_dir = dir
 		_set_facing(dir)
-		if _telegraph != null:
-			_telegraph.rotation = _grade()
-			_telegraph.show_forward(dir, melee_range + 10.0, "", -12.0)
 		_change_state(State.MELEE_WINDUP)
 		return
 	if is_on_floor() and x_dist >= pounce_range_min and dist <= pounce_range_max \
 			and y_dist <= 72.0 and _pounce_timer <= 0.0:
 		_locked_attack_dir = dir
 		_set_facing(dir)
-		if _telegraph != null:
-			_telegraph.rotation = 0.0
-			_telegraph.show_leap(Vector2(dir*pounce_speed,pounce_height),gravity,pounce_active)
 		_change_state(State.POUNCE_WINDUP)
 		return
 	if _melee_timer > 0.0 and x_dist < 72.0:

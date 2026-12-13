@@ -147,6 +147,9 @@ func _physics_process(delta: float) -> void:
 		State.CHASE:
 			_do_chase()
 		State.CHARGE_WINDUP:
+			if _telegraph != null:
+				_telegraph.rotation = _trail_angle()
+				_telegraph.gather(Vector2(0, 26), _state_timer / charge_windup, 0.87)
 			velocity.x = 0.0
 			if _state_timer >= charge_windup:
 				_set_facing(_locked_attack_dir)
@@ -178,6 +181,9 @@ func _physics_process(delta: float) -> void:
 			if _state_timer >= wall_stagger:
 				_change_state(State.CHASE)
 		State.SWIPE_WINDUP:
+			if _telegraph != null:
+				_telegraph.rotation = _trail_angle()
+				_telegraph.gather(Vector2(0, 26), _state_timer / swipe_windup, 0.87)
 			velocity.x = 0.0
 			if _state_timer >= swipe_windup:
 				if _telegraph != null:
@@ -263,17 +269,11 @@ func _do_chase() -> void:
 	if absf(lane.x) <= melee_range and absf(lane.y) <= 56.0 and _clear_lane(_player):
 		_locked_attack_dir = dir if not is_zero_approx(dir) else _facing_dir
 		_set_facing(dir)
-		if _telegraph != null:
-			_telegraph.rotation = _trail_angle()
-			_telegraph.show_forward(dir, melee_range + 24.0, "", -18.0)
 		_change_state(State.SWIPE_WINDUP)
 		return
 	if absf(lane.x) >= charge_range_min and absf(lane.x) <= charge_range_max and absf(lane.y) <= 64.0 and _charge_timer <= 0.0 and _clear_lane(_player):
 		_locked_attack_dir = dir if not is_zero_approx(dir) else _facing_dir
 		_set_facing(dir)
-		if _telegraph != null:
-			_telegraph.rotation = _trail_angle()
-			_telegraph.show_forward(dir, charge_range_max + 60.0, "", -22.0)
 		_change_state(State.CHARGE_WINDUP)
 		return
 	if is_on_wall() and is_on_floor():

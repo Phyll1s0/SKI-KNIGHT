@@ -26,9 +26,6 @@ func light_strength() -> float:
 	if _is_dead: return 0.0
 	return 0.4 if state in [Beat.TROT,Beat.SPENT] else 0.94
 
-func allows_patrol_contact() -> bool:
-	return state == Beat.TROT
-
 func _enter(next: Beat) -> void:
 	state = next
 	age = 0.0
@@ -119,10 +116,9 @@ func _pose(dt: float) -> void:
 
 func _draw() -> void:
 	if _is_dead: return
-	if state in [Beat.DIG,Beat.TUNNEL]:
-		var t := smoothstep(0,DIG_TIME,age) if state == Beat.DIG else 1.0
-		draw_set_transform(to_local(goal),0,Vector2(1,0.26))
-		_effect(Tell.SEAL,Rect2(-46,-46,92,92),Color(EMBER,0.82*t))
+	if state == Beat.DIG:
+		draw_set_transform(Vector2(0,body.shape.get_rect().end.y),0,Vector2(-face,1))
+		_effect(Tell.SPRAY,Rect2(-6,-14,33,16),Color(EMBER,smoothstep(0,DIG_TIME,age)))
 	if state == Beat.TUNNEL:
 		draw_set_transform(to_local(lamp),0,Vector2(-face,1))
 		_effect(Tell.SPRAY,Rect2(-23,-22,64,28))

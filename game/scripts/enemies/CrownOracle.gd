@@ -19,9 +19,6 @@ var gate := Vector2.INF
 var may_blink := false
 const SHIFT := 0.42
 
-func allows_patrol_contact() -> bool:
-	return state == Beat.VIGIL
-
 func _retreat() -> void:
 	if may_blink and _has_target(183):
 		may_blink = false
@@ -130,7 +127,7 @@ func _pose(dt: float) -> void:
 
 func _draw() -> void:
 	if _is_dead: return
-	if state == Beat.VEIL: _blink_mark(gate,age/SHIFT,Color("#ffdc8d"))
+	if state == Beat.VEIL: _blink_glint(age/SHIFT,Color("#ffdc8d"))
 	if not mark.is_finite(): return
 	var at := to_local(mark)
 	var tint := Color("#ffad8b") if second else Color("#ffdf8a")

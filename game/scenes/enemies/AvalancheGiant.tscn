@@ -3,10 +3,10 @@
 [ext_resource type="Script" path="res://scripts/enemies/AvalancheGiant.gd" id="1"]
 
 [sub_resource type="RectangleShape2D" id="Shape_body"]
-size = Vector2(64, 92)
+size = Vector2(140, 182)
 
 [sub_resource type="RectangleShape2D" id="Shape_punch"]
-size = Vector2(72, 42)
+size = Vector2(86, 55)
 
 [sub_resource type="CircleShape2D" id="Shape_slam"]
 radius = 110.0
@@ -25,10 +25,11 @@ position = Vector2(0, -18)
 texture_filter = 5
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -45)
 shape = SubResource("Shape_body")
 
 [node name="PunchArea" type="Area2D" parent="."]
-position = Vector2(42, -6)
+position = Vector2(62, -6)
 monitoring = false
 collision_layer = 0
 collision_mask = 1

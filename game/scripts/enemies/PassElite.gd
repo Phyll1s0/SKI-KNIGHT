@@ -37,9 +37,6 @@ func _claim() -> void:
 	GameManager.set_story_flag(victory_flag)
 	SaveSystem.save()
 
-func allows_patrol_contact() -> bool:
-	return state == Beat.PATROL
-
 func _enter(next: Beat) -> void:
 	_withdraw_from = age if state == Beat.TELL and next == Beat.RECOVER else -1.0
 	state = next
@@ -162,8 +159,6 @@ func _spray(points: PackedVector2Array, distance: float, radius: float, glow: Co
 	_effect(Tell.SPRAY, Rect2(-radius,-42,radius*2,48),glow)
 
 func _warning_at(p: Vector2, radius: float, glow: Color, t: float) -> void:
-	draw_set_transform(to_local(p),0,Vector2(1,0.25))
-	_effect(Tell.SEAL, Rect2(-radius,-radius,radius*2,radius*2), Color(glow,0.36+0.6*t))
 	draw_set_transform(to_local(p))
 	for side in [-1,1]:
 		var h := 8.0 + 16.0 * t
