@@ -192,6 +192,18 @@ func _cursor_rooms(m: FullMap, zone: String) -> void:
 	_check_cursor(steps, zone)
 
 
+func _crowded_junction(m: FullMap) -> void:
+	var size := m._map_canvas.size
+	var room := size * 0.5
+	var blocked: Array[Rect2] = [Rect2(0, 0, size.x, size.y - 44)]
+	var links: Array[Dictionary] = []
+	var normal := m._label_center(room, 95, false, blocked, links)
+	_check(not normal.is_finite(), "don't fill the margin with passive labels")
+	var active := m._label_center(room, 95, true, blocked, links)
+	_check(active.is_finite() and active.y > size.y - 44, "active room name clears the junction")
+	_check(blocked.size() == 2 and not blocked[0].intersects(blocked[1]), "reserve the active caption")
+
+
 func _cursor_regions() -> void:
 	var atlas := Atlas.new()
 	# With both saddles and only parts of the north and south routes inked,
@@ -277,6 +289,7 @@ func _run() -> void:
 		var sheet: Array[Dictionary] = m._rooms
 		_geometry(sheet)
 		if zone == "TestMap":
+			_crowded_junction(m)
 			_pin(m)
 		if root.has_method("survey_routes"):
 			var book = root.book

@@ -225,6 +225,8 @@ func _show_edge(edge: Dictionary) -> bool:
 	return true
 
 func navigate_rooms(direction: Vector2) -> bool:
+	_hover = ""
+	_hover_mouth = Vector2.INF
 	if _active_filter != MapFilter.ALL:
 		_focus_exit(1 if direction.x + direction.y > 0 else -1)
 		return true
@@ -804,24 +806,39 @@ func _draw_full_map() -> void:
 				continue
 		labels.append({"room":room, "rank":rank})
 	labels.sort_custom(func(a,b): return a.rank>b.rank)
+	var reading := _selected_room_id if _hover.is_empty() else _hover
 	for item in labels:
 		var room: Dictionary = item.room
 		if item.rank<4 and not _room_matches_filter(room): continue
 		var p: Vector2 = _centers[room.id]
 		var px := 19 if item.rank>=4 else 16
 		var width := _font.get_string_size(room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
-		for shift: Vector2 in [Vector2(0,-42),Vector2(0,40),Vector2(-31,-43),Vector2(31,40),Vector2(31,-43),Vector2(-31,40),
-				Vector2(-64-width/2,0),Vector2(64+width/2,0)]:
-			var center := p+shift
-			var bounds := Rect2(center-Vector2(width/2+5,13),Vector2(width+10,26))
-			if not Rect2(Vector2.ZERO,_map_canvas.size).encloses(bounds): continue
-			if taken.any(func(r): return r.intersects(bounds)): continue
-			if _crosses_corridor(bounds,links): continue
-			var start := center+Vector2(-width/2,px*0.36)
-			_map_canvas.draw_string_outline(_font,start,room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,px,6,Color("#09141e"))
-			_map_canvas.draw_string(_font,start,room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,px,CHART.GOLD if item.rank==5 else Color("#e1f1ee"))
-			taken.append(bounds)
-			break
+		var center := _label_center(p, width, room.id == reading, taken, links)
+		if not center.is_finite(): continue
+		var start := center+Vector2(-width/2,px*0.36)
+		_map_canvas.draw_string_outline(_font,start,room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,px,6,Color("#09141e"))
+		_map_canvas.draw_string(_font,start,room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,px,CHART.GOLD if item.rank==5 else Color("#e1f1ee"))
+
+func _label_center(p: Vector2, width: float, reading: bool, taken: Array[Rect2], links: Array[Dictionary]) -> Vector2:
+	var offsets := [
+		Vector2(0,-42), Vector2(0,40), Vector2(-31,-43), Vector2(31,40),
+		Vector2(31,-43), Vector2(-31,40), Vector2(-64-width/2,0), Vector2(64+width/2,0)
+	]
+	# Crowded junctions can use the survey's title margin for the active name only.
+	if reading:
+		var inset := 45 + width/2
+		for y in [20, _map_canvas.size.y - 20]:
+			for x in [inset, _map_canvas.size.x/2, _map_canvas.size.x - inset]:
+				offsets.append(Vector2(x, y) - p)
+	for shift: Vector2 in offsets:
+		var center := p + shift
+		var bounds := Rect2(center - Vector2(width/2 + 5, 13), Vector2(width + 10, 26))
+		if not Rect2(Vector2.ZERO, _map_canvas.size).encloses(bounds): continue
+		if taken.any(func(r): return r.intersects(bounds)): continue
+		if _crosses_corridor(bounds, links): continue
+		taken.append(bounds)
+		return center
+	return Vector2.INF
 
 func _crosses_corridor(rect: Rect2, links: Array[Dictionary]) -> bool:
 	for link in links:
