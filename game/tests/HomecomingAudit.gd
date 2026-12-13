@@ -16,7 +16,39 @@ const REACTION_FRAMES := {
 var pad := not OS.get_cmdline_user_args().has("keyboard")
 var _crossings := {}
 
+# Same clock for the straight, alternate and collection runs. Count start/finish
+# on scene arrival, never count menu time or idle waits as movement.
+var cabin_frame := -1
+var play_ticks := 0
+var moving_ticks := 0
+var arrival_ticks: Array[int] = []
+var _clock_map := 0
+var _clock_point := Vector2.ZERO
+
+func _observe_ride() -> void:
+	if not is_instance_valid(rider) or not rider.is_inside_tree() or not arrival_ticks.is_empty(): return
+	var map := rider.get_parent()
+	if cabin_frame < 0:
+		if map.name != &"IntroCabin": return
+		cabin_frame = Engine.get_physics_frames()
+	if GameManager.developer_mode_enabled:
+		_fail("developer mode during journey")
+		return
+	if map.name == &"EndingVillage" and GameManager.has_story_flag("descent_homecoming_complete"):
+		arrival_ticks = [Engine.get_physics_frames()-cabin_frame, play_ticks, moving_ticks]
+		print("TOUR_CLOCK ", JSON.stringify(arrival_ticks))
+		return
+	var stride := rider.position.distance_to(_clock_point) if _clock_map == map.get_instance_id() else 0.0
+	_clock_map = map.get_instance_id()
+	_clock_point = rider.position
+	if SceneManager.is_world_input_blocked() or get_tree().paused or rider._is_dead: return
+	play_ticks += 1
+	if (stride > 0.15 and stride < 28.0) or rider._is_attacking \
+			or rider._attack_visual_timer > 0 or rider._stagger_timer > 0:
+		moving_ticks += 1
+
 func _physics_process(_delta: float) -> void:
+	_observe_ride()
 	if not is_instance_valid(rider) or not rider.is_inside_tree() or rider.position.y < 0:
 		return
 	var track := String(rider.get_parent().name)
@@ -43,7 +75,7 @@ func _run() -> void:
 	if not await _cross_pass("TestMap"): return
 	if not await _approach_glacier(): return
 	if not await _climb_haul(): return
-	if not await _court(696, "star_vault", "IceLynxBoss", "boss1_defeated", 800, 400): return
+	if not await _court(696, "star_vault", "IceLynxBoss", "boss1_defeated"): return
 
 	await _leave_haul()
 	if not await _cross_pass("BlizzardHighlands"): return
@@ -55,14 +87,14 @@ func _run() -> void:
 	await _rest(3000)
 	await _reach_wind_spur()
 	if not await _run_to_keeper(): return
-	if not await _court(7423, "wind_chapel", "FrozenGuardBoss", "boss2_defeated", 540, 460): return
+	if not await _court(7423, "wind_chapel", "FrozenGuardBoss", "boss2_defeated"): return
 
 	await _ride_bypass()
 	if not await _cross_pass("IceCave"): return
 	await _rest(250)
 	await _cross_cave()
 	await _rest(3528)
-	if not await _court(3860, "chain_crucible", "AvalancheGiantBoss", "boss3_defeated", 545, 450): return
+	if not await _court(3860, "chain_crucible", "AvalancheGiantBoss", "boss3_defeated"): return
 
 	if not await _cross_pass("SnowyPeak"): return
 	await _rest(300)
@@ -70,7 +102,7 @@ func _run() -> void:
 	if pad: await _bait_wing()
 	await _rest(2500)
 	if not await _run_to_keeper(): return
-	if not await _court(10307, "crown_sanctum", "SnowKingBoss", "final_boss_defeated", 628, 920): return
+	if not await _court(10307, "crown_sanctum", "SnowKingBoss", "final_boss_defeated"): return
 	await _ride_bypass()
 	await _descend()
 
@@ -238,13 +270,21 @@ func _bait_wing() -> void:
 	_expect(wing.state == wing.Beat.LOW and wing.finish == fixed_end \
 		and GameManager.player_hp == before_cut, "braking after the fold avoids the cut")
 
-func _court(x: int, room: String, actor: String, flag: String, intro: int, outro: int) -> bool:
+func _court(x: int, room: String, actor: String, flag: String) -> bool:
 	await _stop_at(x)
 	await _tap(KEY_F)
 	if room == "star_vault":
-		if not await _watch_lynx(intro): return false
+		if not await _watch_lynx(): return false
 	else:
-		await _frames(intro)
+		var boss := get_tree().current_scene.get_node(actor)
+		for tick in 240:
+			if SceneManager.is_world_input_blocked() or get_tree().paused:
+				_fail("forced opening dialogue in " + room)
+				return false
+			if GameManager.current_room_id == room and not rider.is_traversing_depth() \
+					and rider.is_on_floor() and not boss._narrative_intro_active:
+				break
+			await _frames(1)
 	if GameManager.current_room_id != room or GameManager.has_story_flag(flag):
 		_fail("missing live court: " + room)
 		return false
@@ -259,7 +299,10 @@ func _court(x: int, room: String, actor: String, flag: String, intro: int, outro
 	if not is_instance_valid(rider) or rider._is_dead or GameManager.player_hp <= 0:
 		_fail("lost duel: " + room)
 		return false
-	await _frames(outro)
+	for tick in 160:
+		if GameManager.has_story_flag(flag) and rider.is_on_floor(): break
+		await _frames(1)
+	_expect(not get_tree().paused and not SceneManager.is_world_input_blocked(), "no forced page after " + room)
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
 	if not saved is Dictionary or not saved.story_flags.get(flag, false):
 		_fail("unsaved victory: " + room)

@@ -67,6 +67,16 @@ func record_entry(
 	return not was_read
 
 
+# Keep a keeper's parting clue with its sketch. The victory save follows this call.
+func add_postscript(entry_id: String, note: String) -> void:
+	if not read_entries.has(entry_id):
+		return
+	var entry: Dictionary = read_entries[entry_id]
+	if not String(entry.body).ends_with(note):
+		entry.body += "\n\n" + note
+		log_changed.emit()
+
+
 func is_read(entry_id: String) -> bool:
 	var clean_id := entry_id.strip_edges()
 	return not clean_id.is_empty() and (

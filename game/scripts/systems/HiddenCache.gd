@@ -177,7 +177,7 @@ func _check_trail_completion() -> void:
 
 func _on_body_entered(body: Node) -> void:
 	if body.is_in_group("player"):
-		_set_player_nearby(true)
+		_refresh_player_presence()
 
 func _on_body_exited(body: Node) -> void:
 	if body.is_in_group("player"):

@@ -248,11 +248,11 @@ func _set_blizzard_portal_unlocked(is_unlocked: bool) -> void:
 func _on_boss1_defeated() -> void:
 	GameManager.set_story_flag(_BOSS1_DEFEATED_FLAG, true)
 	_set_blizzard_portal_unlocked(true)
-	SaveSystem.save()
 	var ending := _BOSS1_DEFEAT_QUOTE
 	if GameManager.has_story_flag(StoryLogManager.LENS_FLAG):
 		ending = "岚爪嗅了嗅拼好的回执，终于松开了牵绳。\n绳结里夹着师父的银线。冰窟另一头，两道雪痕伸进了风里。"
-	await SceneManager.show_story_quote(ending)
+	StoryLogManager.add_postscript(_BOSS1_IDENTITY_ENTRY_ID,ending)
+	SaveSystem.save()
 
 func _show_boss1_intro_once() -> void:
 	_record_boss1_identity()
@@ -261,13 +261,12 @@ func _show_boss1_intro_once() -> void:
 	GameManager.set_story_flag(_BOSS1_INTRO_SEEN_FLAG, true)
 	if is_instance_valid(_boss1) and _boss1.has_method("play_narrative_intro_pose"):
 		await _boss1.play_narrative_intro_pose()
-	await SceneManager.show_story_quote(_BOSS1_INTRO_QUOTE, 4.8)
 
 func _record_boss1_identity() -> void:
 	StoryLogManager.record_entry(
 		_BOSS1_IDENTITY_ENTRY_ID,
 		"第一守锁者：岚爪",
-		"雪豹颈环内侧刻着旧职衔：第一锁巡雪者。它负责辨认骑士雪痕，并以速度截住任何模仿者。",
+		"雪豹颈环内侧刻着旧职衔：第一锁巡雪者。它负责辨认骑士雪痕，并以速度截住任何模仿者。" + "\n\n" + _BOSS1_INTRO_QUOTE,
 		"冰川雪豹竞技场",
 		"守锁者身份"
 	)

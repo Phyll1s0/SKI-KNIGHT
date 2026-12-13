@@ -53,7 +53,7 @@ func _ready() -> void:
 	_write_rescue_reply()
 	_refresh_collection_memorials()
 	if not GameManager.has_story_flag(_ENDING_VILLAGE_INTRO_FLAG):
-		_play_intro_quote.call_deferred()
+		_remember_homecoming.call_deferred()
 
 func _try_call(at: Vector2, _flow: float) -> void:
 	if _reply and _reply.is_running(): return
@@ -102,14 +102,14 @@ func _write_rescue_reply() -> void:
 	ledger.note_text = opening + "\n" + answer + "楼下传来师父的声音：「这次你坐着，我盛汤。」"
 	ledger.body_label.text = ledger.note_text
 
-func _play_intro_quote() -> void:
+func _remember_homecoming() -> void:
 	if SceneManager.is_transitioning():
 		await SceneManager.scene_transition_finished
 	else:
 		await get_tree().process_frame
 	if get_tree().current_scene != self:
 		return
-	await SceneManager.show_story_quote(_build_intro_quote(), 7.2)
+	StoryLogManager.record_entry("firelight_home", "门开着", _build_intro_quote(), "山脚村庄", "归途", false)
 	GameManager.set_story_flag(_ENDING_VILLAGE_INTRO_FLAG, true)
 	SaveSystem.save()
 

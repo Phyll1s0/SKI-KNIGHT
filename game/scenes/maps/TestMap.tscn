@@ -302,11 +302,12 @@ damage = 16
 
 [node name="GorgeRecoveryGust" parent="." instance=ExtResource("12")]
 position = Vector2(4728, 772)
-lift_speed = -350.0
-horizontal_force = 28.0
+lift_speed = -395.0
+horizontal_force = 15.0
+landing_drift = 98.0
 
 [node name="HiddenCacheEntryObservatory" parent="." instance=ExtResource("13")]
-position = Vector2(4550, 258)
+position = Vector2(4550, 292)
 cache_id = "hidden_cache_entry_observatory"
 gold_reward = 16
 cache_title = "师父的测风罗盘"
@@ -314,7 +315,7 @@ cache_description = "获得后空翻后，你终于能回到旧升降沟最高�
 contributes_to_trail = false
 
 [node name="PaperNoteEntryObservatory" parent="." instance=ExtResource("11")]
-position = Vector2(4700, 260)
+position = Vector2(4700, 294)
 entry_id = "mentor_first_lock_route"
 entry_title = "瞭望台测风箱留言"
 log_source = "师父瞭望台"

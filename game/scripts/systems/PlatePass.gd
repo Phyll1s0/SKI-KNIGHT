@@ -15,18 +15,19 @@ var world: Node2D
 var rider: CharacterBody2D
 var rooms: Array[Dictionary]
 var view: Rect2
+var camera_zoom := 0.0
 var ground: PackedVector2Array
 var shelves: Array[PackedVector2Array] = []
 var _rock: PackedVector2Array
 var _gated: Dictionary = {}
 
-func _open(map: Node2D, definitions: Array[Dictionary], entry: String, bed: Array, height: int) -> void:
+func _open(map: Node2D, definitions: Array[Dictionary], entry: String, bed: Array, height: int, origin := ORIGIN) -> void:
 	world = map
 	rider = map.get_node("Player")
 	rooms = definitions
 	ground = PackedVector2Array(bed)
 	var width := ground[-1].x
-	position = ORIGIN
+	position = origin
 	view = Rect2(position,Vector2(width,height))
 	map.add_child(self)
 	var field := Sprite2D.new()
@@ -59,13 +60,7 @@ func _shelf(id: String, points: Array) -> PackedVector2Array:
 	var profile := PackedVector2Array(points)
 	var ledge := StaticBody2D.new()
 	ledge.name = id
-	for i in range(1,profile.size()):
-		var a := profile[i-1]
-		var b := profile[i]
-		var collision := CollisionPolygon2D.new()
-		collision.one_way_collision = true
-		collision.polygon = PackedVector2Array([a,b,b+Vector2.DOWN*14,a+Vector2.DOWN*14])
-		ledge.add_child(collision)
+	Contour.install_deck(ledge,profile)
 	add_child(ledge)
 	shelves.append(Snow.cornice(profile))
 	return profile
@@ -79,7 +74,7 @@ func _foot(edge: PackedVector2Array, x: float) -> Vector2:
 
 func _register(id: String, title: String, local: Rect2, landmark: String, goal: String) -> void:
 	rooms.append({"id":id,"name":title,"rect":Rect2(position+local.position,local.size),
-		"camera":view,"show_title":false,"landmark":landmark,"challenge_flag":goal,"exits":[]})
+		"camera":view,"zoom":camera_zoom,"show_title":false,"landmark":landmark,"challenge_flag":goal,"exits":[]})
 
 func _link(id: String, here: Vector2, there: Vector2, a: String, b: String, direction: String,
 		gate := "", paired := false) -> void:

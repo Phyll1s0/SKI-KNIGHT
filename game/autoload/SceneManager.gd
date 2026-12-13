@@ -20,6 +20,7 @@ var _target_scene: String = ""
 var _spawn_point_name: String = "DefaultSpawn"
 var _is_transitioning: bool = false
 var _is_showing_story_quote: bool = false
+var _close_quote := false
 var _ui_font: Font = null
 var _ui_theme: Theme = null
 
@@ -124,6 +125,12 @@ func is_chapter_intro() -> bool:
 	return _introducing
 
 func _input(event: InputEvent) -> void:
+	if _is_showing_story_quote:
+		if event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel") \
+				or event.is_action_pressed("interact") or event.is_action_pressed("jump"):
+			_close_quote = true
+			get_viewport().set_input_as_handled()
+		return
 	if not _introducing: return
 	if event.is_action_pressed("ui_accept") or event.is_action_pressed("jump") or event.is_action_pressed("ui_cancel"):
 		_chapter.skip()
@@ -160,22 +167,23 @@ func show_story_quote(text: String, total_duration: float = STORY_QUOTE_DURATION
 	_story_motes.modulate.a = 0.0
 	_story_motes.visible = true
 	_apply_story_quote_style()
-	await _fade(_overlay.color.a, 1.0)
-	var motes_tween := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_parallel(true)
-	motes_tween.tween_property(_story_motes, "modulate:a", 0.52, STORY_QUOTE_FADE_DURATION)
-	motes_tween.tween_property(_story_motes, "scale", Vector2.ONE * 0.84, total_duration)
-	motes_tween.tween_property(_story_motes, "rotation", 0.04, total_duration)
-	await _fade_story_label(0.0, 1.0, STORY_QUOTE_FADE_DURATION)
-	var hold_duration: float = max(total_duration - (STORY_QUOTE_FADE_DURATION * 2.0), 0.0)
-	if hold_duration > 0.0:
-		await get_tree().create_timer(hold_duration, true).timeout
-	await _fade_story_label(1.0, 0.0, STORY_QUOTE_FADE_DURATION)
-	var motes_fade := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	motes_fade.tween_property(_story_motes, "modulate:a", 0.0, STORY_QUOTE_FADE_DURATION)
-	await motes_fade.finished
+	# Only a conversation or a tablet the player opened uses this overlay.
+	# Keep a single playback clock so even a skip during fade-in leaves no tween behind.
+	_close_quote = false
+	var elapsed := 0.0
+	while elapsed < total_duration and not _close_quote:
+		var envelope := minf(elapsed, total_duration-elapsed)
+		var ink := smoothstep(0.0, STORY_QUOTE_FADE_DURATION, envelope)
+		_overlay.color.a = ink * 0.92
+		_story_label.modulate.a = ink
+		_story_motes.modulate.a = ink * 0.52
+		_story_motes.scale = Vector2.ONE * lerpf(0.72, 0.84, elapsed/total_duration)
+		_story_motes.rotation = lerpf(-0.04, 0.04, elapsed/total_duration)
+		await get_tree().process_frame
+		elapsed += get_process_delta_time()
+	_overlay.color.a = 0.0
 	_story_motes.visible = false
 	_story_label.visible = false
-	await _fade(1.0, 0.0)
 	if did_pause_tree:
 		get_tree().paused = false
 	_is_showing_story_quote = false
@@ -187,13 +195,6 @@ func _fade(from_alpha: float, to_alpha: float) -> void:
 	var tween := create_tween()
 	tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tween.tween_property(_overlay, "color:a", to_alpha, FADE_DURATION)
-	await tween.finished
-
-func _fade_story_label(from_alpha: float, to_alpha: float, duration: float) -> void:
-	_story_label.modulate.a = from_alpha
-	var tween := create_tween()
-	tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tween.tween_property(_story_label, "modulate:a", to_alpha, duration)
 	await tween.finished
 
 func _apply_story_quote_style() -> void:

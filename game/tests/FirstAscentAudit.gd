@@ -72,7 +72,9 @@ func _run() -> void:
 	if not GameManager.has_story_flag("boss1_defeated"):
 		_fail("first ascent failed in the vault")
 		return
-	await _frames(400)
+	for tick in 160:
+		if GameManager.has_story_flag("boss1_defeated") and rider.is_on_floor(): break
+		await _frames(1)
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
 	_expect(saved is Dictionary and saved.story_flags.get("boss1_defeated", false), "victory autosaved")
 	await _stop_at(2580)

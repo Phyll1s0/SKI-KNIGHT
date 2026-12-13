@@ -570,8 +570,10 @@ func _draw_full_map() -> void:
 	for room in rooms:
 		_centers[room.id] = _view * CHART.station(room)
 	var taken: Array[Rect2] = []
+	var ink_scale := CHART.symbol_scale(_view)
+	var half := Vector2(46,25)*ink_scale
 	for center: Vector2 in _centers.values():
-		taken.append(Rect2(center-Vector2(45,24),Vector2(90,48)))
+		taken.append(Rect2(center-half,half*2))
 	for link in links:
 		if link.locked:
 			var mid: Vector2 = _view*link.line[1].lerp(link.line[2],0.5)
@@ -619,9 +621,8 @@ func _draw_full_map() -> void:
 		var p: Vector2 = _centers[id]
 		var focus := id == _selected_room_id or id == _hover
 		var lit := _room_matches_filter(room)
-		var width := clampf(27+room.rect.size.x*0.009,30,46)
-		CHART.relief(_map_canvas,room,p,focus,lit,width)
-		taken.append(Rect2(p-Vector2(width,23),Vector2(width*2,46)))
+		var width := CHART.node_radius(room)*ink_scale
+		CHART.relief(_map_canvas,room,p,focus,lit,width,false,ink_scale)
 		if id==_home and _has_player:
 			INK.rider(_map_canvas,p,_player_facing)
 		else:
@@ -714,10 +715,15 @@ func _hits_pin(point: Vector2) -> bool:
 	return _active_filter != MapFilter.ALL and point.distance_squared_to(_exit_pin) < 23.0 * 23.0
 
 func _at(point: Vector2) -> String:
+	var hit := ""
+	var closest := INF
+	var half := Vector2(46,25) * CHART.symbol_scale(_view)
 	for id in _centers:
-		var d: Vector2 = (_centers[id]-point).abs()
-		if d.x<44 and d.y<25: return id
-	return ""
+		var d: Vector2 = (_centers[id]-point).abs()/half
+		if d.x <= 1.0 and d.y <= 1.0 and d.length_squared() < closest:
+			closest = d.length_squared()
+			hit = id
+	return hit
 
 func _on_map_canvas_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:

@@ -357,6 +357,15 @@ func _test_map_visual_runtime() -> void:
 		var links := CHART.paths(rooms)
 		for room in rooms:
 			_expect(CHART.STATIONS.has(room.id), "atlas station placed for "+room.id)
+			# A line across an unrelated shelter looks like a traversable fork.
+			var half := Vector2(CHART.node_radius(room)+9,33)/0.86
+			var center := CHART.station(room)/half
+			for link in links:
+				if room.id in [link.a,link.b]: continue
+				for i in range(1,link.line.size()):
+					var closest := Geometry2D.get_closest_point_to_segment(
+						center, link.line[i-1]/half, link.line[i]/half)
+					_expect(closest.distance_to(center)>1.0, "false junction %s:%s through %s" % [link.a,link.b,room.id])
 			for edge in room.exits:
 				var to: String = edge.target_room
 				if edge.has("destination_scene") or not atlas._room_ids.has(to): continue

@@ -71,6 +71,8 @@ func _physics_process(delta: float) -> void:
 	_refresh_room_membership()
 	_update_room_clear_oath(delta)
 
+var _road_zoom := Vector2.ZERO
+
 func _refresh_room_membership() -> void:
 	if not is_instance_valid(_player):
 		return
@@ -96,8 +98,17 @@ func _refresh_room_membership() -> void:
 		return
 	_active_map_room_id = selected_id
 	selected_room.call("activate_for_player", _player)
+	var camera := _player.get_node_or_null("Camera2D") as Camera2D
+	if not camera: return
+	if _road_zoom != Vector2.ZERO:
+		camera.zoom = _road_zoom
+		_road_zoom = Vector2.ZERO
 	var chamber := get_node_or_null("KeeperChamber")
-	if chamber: chamber.frame_room(selected_id,_player.get_node_or_null("Camera2D"))
+	if chamber: chamber.frame_room(selected_id,camera)
+	var framing: float = selected_room.camera_zoom
+	if framing > 0.0:
+		_road_zoom = camera.zoom
+		camera.zoom = Vector2.ONE * framing
 
 func _update_room_clear_oath(delta: float) -> void:
 	_room_clear_check_timer = maxf(_room_clear_check_timer - delta, 0.0)
@@ -171,6 +182,7 @@ func setup_map_rooms(definitions: Array[Dictionary], root_name: String = "MapRoo
 		room.room_rect = definition["rect"]
 		room.outline = definition.get("outline", PackedVector2Array())
 		room.camera_rect = definition["camera"]
+		room.camera_zoom = definition.get("zoom", 0.0)
 		room.show_title_on_discovery = bool(definition.get("show_title", true))
 		var room_exits: Array[Dictionary] = []
 		for exit_data in definition.get("exits", []):

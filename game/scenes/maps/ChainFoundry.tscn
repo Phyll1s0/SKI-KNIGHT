@@ -13,7 +13,7 @@ script = ExtResource("place")
 [node name="LoadingRack" type="StaticBody2D" parent="."]
 position = Vector2(4690,1560)
 script = ExtResource("rail")
-profile = PackedVector2Array(0,0,130,-20,300,-75,455,-123,620,-144,705,-144)
+profile = PackedVector2Array(0,0,155,0,232,-15,343,-67,455,-114,620,-144,705,-144)
 rope_rail = true
 [node name="Bucket" parent="." instance=ExtResource("car")]
 position = Vector2(5370,1434)

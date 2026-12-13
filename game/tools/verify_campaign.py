@@ -1,5 +1,6 @@
 """Run Godot audits from publishable project files with disposable save profiles."""
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -11,7 +12,7 @@ import tempfile
 GAME = Path(__file__).resolve().parents[1]
 SUITES = {
     "flow": ("CampaignLifecycle", "CampaignRoute", "MapGateFlow", "TrailStation", "FieldFolio", "Homecoming",
-             "RidgeJourney", "PassExtension", "CourseRun", "CompassJourney", "WindPace"),
+             "GrandTour", "RidgeJourney", "PassExtension", "CourseRun", "CompassJourney", "WindPace"),
     "animation": ("VisualAudio", "EnemyState", "RiderRecovery", "LatePatrol",
                   "RegionalRoster", "AlpineDuel", "FoundryCombat", "Workshop", "MotionContinuity"),
 }
@@ -25,7 +26,7 @@ def profile_root():
     return Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share")
 
 
-def run(game, engine, args, label, marker=None, wind_reference=None):
+def run(game, engine, args, label, marker=None, wind_reference=None, clocks=None):
     parent = profile_root()
     parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="Skiknight-Campaign-QA-", dir=parent) as profile:
@@ -39,6 +40,11 @@ def run(game, engine, args, label, marker=None, wind_reference=None):
                                 text=True, errors="replace", timeout=600)
     issues = re.search(r"(?m)^(?:SCRIPT ERROR|ERROR|WARNING):", result.stdout)
     ok = result.returncode == 0 and not issues and (not marker or marker in result.stdout)
+    if ok and clocks is not None and label in ("GrandTourAudit", "HomecomingAudit (keyboard)"):
+        timing = re.search(r"^TOUR_CLOCK (.+)$", result.stdout, re.MULTILINE)
+        ok = timing is not None
+        if ok:
+            clocks[label] = json.loads(timing[1])
     if ok and wind_reference is not None:
         trace = [line for line in result.stdout.splitlines() if line.startswith("WIND_TRACK ")]
         if not wind_reference:
@@ -74,6 +80,7 @@ def main():
             return 1
         cases = [(test.stem, ["res://tests/" + test.name]) for test in tests]
         if any(test.stem == "HomecomingAudit" for test in tests):
+            cases.append(("HomecomingAudit (keyboard)", ["res://tests/HomecomingAudit.tscn", "--", "keyboard"]))
             cases.append(("HomecomingAudit (keyboard, rematches)",
                           ["res://tests/HomecomingAudit.tscn", "--", "keyboard", "retry"]))
         if any(test.stem == "CourseRunAudit" for test in tests):
@@ -83,6 +90,7 @@ def main():
                           ["res://tests/CourseRunAudit.tscn", "--", "stick"]))
         passed = total = 0
         wind_reference = []
+        clocks = {}
         for label, args in cases:
             wind = label == "WindPaceAudit"
             # One slow draw can span the skier's entire approach buffer.
@@ -90,10 +98,17 @@ def main():
             for fps in rates:
                 title = f"{label} ({fps} fps)" if len(rates) > 1 else label
                 limit = 100000 if "Journey" in label or label.startswith(("Homecoming", "PassExtension")) else 42000
+                if label == "GrandTourAudit":
+                    limit = 240000
                 command = ["--fixed-fps", str(fps), "--quit-after", str(limit), *args]
                 passed += run(game, options.godot, command, title, "AUDIT_OK",
-                              wind_reference if wind else None)
+                              wind_reference if wind else None, clocks)
                 total += 1
+        if len(clocks) == 2:
+            for trip, ticks in clocks.items():
+                print(f"{trip}: {ticks} physics ticks (journey, playable, moving/combat)")
+            ratios = [a/b for a, b in zip(clocks["GrandTourAudit"], clocks["HomecomingAudit (keyboard)"])]
+            print("Collection / main route: " + ", ".join(f"{value:.3f}x" for value in ratios))
         print(f"{passed}/{total} audits passed")
         return int(passed != total)
 

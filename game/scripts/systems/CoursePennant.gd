@@ -17,6 +17,9 @@ var _tension := 0.60
 var _cloth := Polygon2D.new()
 var _points := PackedVector2Array()
 
+func _init() -> void:
+	add_child(_cloth)
+
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_wave = position.x * 0.05
@@ -28,7 +31,6 @@ func _ready() -> void:
 	_cloth.texture = ATLAS
 	_cloth.polygons = faces
 	_cloth.position = RING
-	add_child(_cloth)
 	_set_silk()
 	_billow()
 

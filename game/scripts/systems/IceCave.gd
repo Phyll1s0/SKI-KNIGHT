@@ -26,7 +26,7 @@ const _DARKNESS_EDGE_GLOW := 0.18
 const _DARKNESS_GRAIN_STRENGTH := 0.035
 const _DARKNESS_BREATH_AMOUNT := 9.0
 const _DARKNESS_BREATH_SPEED := 1.8
-const STRUCTURE := preload("res://scripts/systems/AlpineStructures.gd")
+const Sluice := preload("res://scripts/systems/MineSluice.gd")
 const _DARK_AMBUSH_LAYOUT_NAME := "GeneratedDarkAmbush"
 const _DARK_AMBUSH_LEFT_GATE := "DarkAmbushLeftGate"
 const _DARK_AMBUSH_RIGHT_GATE := "DarkAmbushRightGate"
@@ -34,6 +34,8 @@ const _DARK_AMBUSH_TRIGGER := "DarkAmbushTrigger"
 const _DARKNESS_SHADER_CODE := \
 	"shader_type canvas_item;\n" + \
 	"uniform vec2 center_uv = vec2(0.5, 0.5);\n" + \
+	"uniform vec4 gates = vec4(0.0);\n" + \
+	"uniform float lamplight = 0.0;\n" + \
 	"uniform vec4 chime = vec4(0.0);\n" + \
 	"uniform vec2 viewport_size = vec2(1280.0, 720.0);\n" + \
 	"uniform vec2 half_size = vec2(160.0, 105.0);\n" + \
@@ -59,6 +61,11 @@ const _DARKNESS_SHADER_CODE := \
 	"		float d = length(pixel - center - shaft * t);\n" + \
 	"		darkness *= 1.0 - chime.w * (1.0 - smoothstep(chime.z * 0.42, chime.z, d));\n" + \
 	"	}\n" + \
+	"	if (lamplight > 0.0) {\n" + \
+	"		vec2 stretch = vec2(1.0, 0.63);\n" + \
+	"		float arch = min(length((pixel-gates.xy)*stretch), length((pixel-gates.zw)*stretch));\n" + \
+	"		darkness *= 1.0 - lamplight * (1.0 - smoothstep(28.0, 97.0, arch));\n" + \
+	"	}\n" + \
 	"	float edge = 1.0 - smoothstep(0.0, feather * 0.65, abs(signed_distance));\n" + \
 	"	float grain = fract(sin(dot(pixel + vec2(time * 17.0, time * 29.0), vec2(12.9898, 78.233))) * 43758.5453);\n" + \
 	"	float grain_alpha = (grain - 0.5) * grain_strength * darkness;\n" + \
@@ -75,6 +82,7 @@ var _darkness_layer: CanvasLayer = null
 var _darkness_material: ShaderMaterial = null
 var _darkness_time := 0.0
 var _lamp_focus := 0.0
+var _sluices: Array[Sluice] = []
 var _dark_ambush_active := false
 var _dark_ambush_remaining := 0
 var _dark_ambush_persist_on_complete := true
@@ -89,6 +97,7 @@ func _ready() -> void:
 	Span.below_floor(self, "FloorMidB", 1080)
 	Span.below_floor(self, "ChainMemoryFloor", 780, true)
 	Span.below_floor(self, "FloorMidC", 1080)
+	_connect_mine_shelter()
 	var bed := PackedVector2Array(preload("res://scripts/systems/ChainFoundry.gd").BED)
 	var return_shelf := Span.slab_edge(self, "FloorMidD")
 	Span.span(self, Span.ICE, return_shelf, bed, -6, true)
@@ -124,6 +133,32 @@ func _ready() -> void:
 	_ensure_cave_darkness_overlay()
 	if migrated_rest:
 		SaveSystem.save()
+
+func _connect_mine_shelter() -> void:
+	const Deck := preload("res://scripts/systems/SnowCrossing.gd")
+	const Span := preload("res://scripts/systems/TrailUnderpass.gd")
+	# Keep the melt slot over the river open. A short hop lands on the rising
+	# rail, while dropping through the slot still leads to the inspection walk.
+	var roof := PackedVector2Array()
+	for line in [
+		PackedVector2Array([Vector2(1844,776),Vector2(1900,759),Vector2(2042,684),Vector2(2100,670)]),
+		PackedVector2Array([Vector2(2200,670),Vector2(2248,678),Vector2(2370,755),Vector2(2434,780)]),
+		PackedVector2Array([Vector2(2448,780),Vector2(2500,763),Vector2(2626,666),Vector2(2680,650)])
+	]:
+		var deck := Deck.new()
+		deck.name = "MineSpan%d" % int(line[0].x)
+		deck.position = line[0]
+		deck.z_index = -2
+		deck.profile = Transform2D(0,-deck.position) * line
+		deck.rope_rail = roof.is_empty()
+		add_child(deck)
+		roof.append_array(line)
+	# Brace the span on the actual river banks, not the breakable ice below.
+	Span.span(self, Span.TRESTLE, roof.slice(0,5), PackedVector2Array([
+		Vector2(1850,1000),Vector2(1920,971),Vector2(1980,962),Vector2(2020,962)]), -4)
+	Span.span(self, Span.FOUNDRY, roof.slice(4,8), Span.slab_edge(self,"FloorMidC"), -4, true)
+	Span.span(self, Span.TRESTLE, roof.slice(8), Span.slab_edge(self,"FloorMidC"), -4)
+	Span.below_floor(self,"MidPlatC",780)
 
 # The ramp overlaps the shelf, but their undersides meet 40 px apart.
 # One tapered fringe hides this step without adding another walkable edge.
@@ -351,11 +386,17 @@ func _update_cave_darkness_overlay() -> void:
 	)
 	_darkness_material.set_shader_parameter("time", _darkness_time)
 	# Once through the threshold, both sides of the hammer sweep must be visible.
-	var in_court := GameManager.current_room_id in ["chain_crucible","rescue_prism_works"]
+	var in_court := GameManager.current_room_id in ["chain_crucible","rescue_prism_works","rescue_cast_choir"]
 	if in_court: center_uv = Vector2(0.5,0.5)
 	_darkness_material.set_shader_parameter("center_uv", center_uv)
 	_darkness_material.set_shader_parameter("viewport_size", viewport_size)
 	_darkness_material.set_shader_parameter("chime", _active_resonance())
+	var light := 0.0 if _sluices.is_empty() else _sluices[0].lowered
+	if light > 0.0:
+		var west := _sluices[0].light()
+		var east := _sluices[1].light()
+		_darkness_material.set_shader_parameter("gates", Vector4(west.x, west.y, east.x, east.y))
+	_darkness_material.set_shader_parameter("lamplight", 0.86 * light)
 	var profile := _get_darkness_profile()
 	var half_size: Vector2 = profile["half_size"]
 	if in_court: half_size = viewport_size * Vector2(0.46,0.40)
@@ -377,6 +418,8 @@ func _update_cave_darkness_overlay() -> void:
 	)
 
 func _get_darkness_profile() -> Dictionary:
+	if GameManager.current_room_id.begins_with("rescue_cast_"):
+		return {"half_size":Vector2(376,205),"feather":206.0,"alpha":0.78}
 	if _dark_ambush_active and GameManager.current_room_id == "black_square_maze":
 		return {"half_size": Vector2(125, 84), "feather": 125.0, "alpha": 0.985}
 	match GameManager.current_room_id:
@@ -527,7 +570,9 @@ func _setup_cave_rooms() -> void:
 			make_room_exit("bed_rail",Vector2(4760,1549),"up","stamp_walk","branch"),
 			make_room_exit("bed_hollow",Vector2(6650,1619),"right","bell_hollow","branch")]},
 		{"id":"stamp_walk","name":"冲印长栈","landmark":"渡过冷模沟的吊斗与掌印模","challenge":"乘斗到对岸，在钟罩落地后取印",
-			"challenge_flag":"foundry_third_impression","rect":Rect2(4690,1020,1635,490),"camera":rail_camera,"exits":[
+			"challenge_flag":"foundry_third_impression","rect":Rect2(4690,1020,1635,553),"camera":rail_camera,
+			"outline":PackedVector2Array([Vector2(4690,1020),Vector2(6325,1020),Vector2(6325,1530),
+				Vector2(6080,1440),Vector2(5130,1475),Vector2(4920,1560),Vector2(4690,1573)]),"exits":[
 			make_room_exit("walk_bed",Vector2(6325,1518),"down","die_bed","branch")]},
 		{"id":"bell_hollow","name":"听冰槽","landmark":"悬铃和垂到槽底的旧矿斗","challenge":"放轻板声，在东端乘斗",
 			"rect":Rect2(6650,1408,1840,502),"camera":rail_camera,"exits":[
@@ -539,6 +584,7 @@ func _setup_cave_rooms() -> void:
 			make_room_exit("vault_bed",Vector2(6650,1330),"left","die_bed","branch")]},
 	])
 	preload("res://scripts/systems/KeeperChamber.gd").install(self,definitions,"IceCave")
+	preload("res://scripts/systems/CastingCanal.gd").new().build(self,definitions)
 	setup_map_rooms(definitions)
 
 func _ensure_dark_ambush_layout() -> void:
@@ -549,23 +595,11 @@ func _ensure_dark_ambush_layout() -> void:
 	add_child(layout)
 	# Anchor the seal between the gallery soffit and the real ski bed.
 	for side in 2:
-		var gate := StaticBody2D.new()
+		var gate := Sluice.new()
 		gate.name = [_DARK_AMBUSH_LEFT_GATE, _DARK_AMBUSH_RIGHT_GATE][side]
 		gate.position = Vector2(1190 if side == 0 else 1710, 780)
-		var collision := CollisionShape2D.new()
-		collision.name = "Col"
-		var shape := RectangleShape2D.new()
-		shape.size = Vector2(38, 296)
-		collision.shape = shape
-		collision.position.y = -148
-		collision.disabled = true
-		gate.add_child(collision)
-		STRUCTURE.place(gate, "Visual", STRUCTURE.CRAG, Vector2(0, 5),
-			Vector2(68, 313), Color("#8ab8dc"), 1)
-		STRUCTURE.place(gate, "Shards", STRUCTURE.SERAC, Vector2(0, 6),
-			Vector2(114, 122), Color("#a4e2f7"), 2)
-		gate.hide()
 		layout.add_child(gate)
+		_sluices.append(gate)
 	var trigger := Area2D.new()
 	trigger.name = _DARK_AMBUSH_TRIGGER
 	trigger.position = Vector2(1450, 690)
@@ -588,6 +622,20 @@ func _configure_dark_ambush() -> void:
 		trigger.set_deferred("monitoring", not completed)
 		trigger.set_deferred("monitorable", not completed)
 	_set_dark_ambush_locked(false)
+	if completed:
+		_vent_melt_shaft()
+
+func _vent_melt_shaft() -> void:
+	if has_node("ReleasedDraft"): return
+	var shaft := preload("res://scenes/systems/WindColumn.tscn").instantiate()
+	shaft.name = "ReleasedDraft"
+	shaft.position = Vector2(1467, 580)
+	shaft.column_size = Vector2(55, 384)
+	shaft.jump_entry = true
+	shaft.lift_speed = -520
+	shaft.landing_drift = 148
+	add_child(shaft)
+	shaft.mark_launch(Vector2(1426, 780))
 
 func _on_dark_ambush_trigger_body_entered(body: Node) -> void:
 	if not body.is_in_group("player"):
@@ -606,15 +654,19 @@ func start_dark_ambush(persist_on_complete: bool = true, show_notification: bool
 	var trigger := _get_dark_ambush_trigger()
 	if trigger != null:
 		trigger.set_deferred("monitoring", false)
-	# Offset the two miners so the first eruption leaves an escape line.
+	# Entries from the gallery, the river and the melt shaft have different landing lines.
+	var entry := _player.position.x
+	var west := 1266.0 if entry > 1376.0 else 1490.0
+	var east := 1634.0 if entry < 1524.0 else 1410.0
 	for i in 2:
 		var miner := _MINER.instantiate()
 		miner.name = "DarkMinerLeft" if i == 0 else "DarkMinerRight"
-		miner.position = Vector2(1320 if i == 0 else 1580,748)
+		miner.position = Vector2(west if i == 0 else east,748)
+		miner.emerge_time = 0.38 if i == 0 else 0.62
 		miner.max_hp = 48
 		miner.attack_damage = 21
 		miner.first_wait = 0.59 if i == 0 else 1.73
-		miner.face = -1 if i == 0 else 1
+		miner.face = 1 if miner.position.x < entry else -1
 		miner.exp_reward = 9
 		miner.gold_min = 1
 		miner.gold_max = 2
@@ -623,7 +675,7 @@ func start_dark_ambush(persist_on_complete: bool = true, show_notification: bool
 	if show_notification:
 		NotificationManager.show_item_acquired(
 			"黑方迷道",
-			"蓝灯骤暗，封冰在两侧合拢。先听脚步，再决定出手。"
+			"两边的绞闸落下了。"
 		)
 	return true
 
@@ -633,6 +685,9 @@ func _on_dark_ambush_enemy_defeated() -> void:
 	_dark_ambush_remaining = maxi(_dark_ambush_remaining - 1, 0)
 	if _dark_ambush_remaining == 0:
 		complete_dark_ambush(_dark_ambush_persist_on_complete)
+		SoundManager.play_ice_crack()
+	else:
+		_set_dark_ambush_locked(true)
 
 func complete_dark_ambush(
 	persist_progress: bool = true,
@@ -645,28 +700,18 @@ func complete_dark_ambush(
 	GameManager.set_story_flag(_DARK_AMBUSH_FLAG, true)
 	GameManager.add_gold(25)
 	_set_dark_ambush_locked(false)
+	_vent_melt_shaft.call_deferred()
 	if show_notification:
 		NotificationManager.show_item_acquired(
-			"灯域重新展开",
-			"伏击室的封冰已经融开。\n+25 G"
+			"矿闸升起", "+25 G"
 		)
 	if persist_progress:
 		SaveSystem.save()
 	return true
 
 func _set_dark_ambush_locked(is_locked: bool) -> void:
-	for gate_name in [_DARK_AMBUSH_LEFT_GATE, _DARK_AMBUSH_RIGHT_GATE]:
-		var gate := get_node_or_null("%s/%s" % [_DARK_AMBUSH_LAYOUT_NAME, gate_name]) as StaticBody2D
-		if gate == null:
-			continue
-		var shape := gate.get_node_or_null("Col") as CollisionShape2D
-		if shape != null:
-			shape.set_deferred("disabled", not is_locked)
-		gate.visible = is_locked
-		if is_locked:
-			var seal := gate.get_node("Visual") as Sprite2D
-			create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).tween_property(
-				seal, "position:y", 5.0, 0.22).from(154.0)
+	for gate in _sluices:
+		gate.set_lamps(_dark_ambush_remaining if is_locked else 0)
 
 func _get_dark_ambush_trigger() -> Area2D:
 	return get_node_or_null("%s/%s" % [_DARK_AMBUSH_LAYOUT_NAME, _DARK_AMBUSH_TRIGGER]) as Area2D
@@ -677,13 +722,12 @@ func _enter_crucible() -> void:
 		GameManager.set_story_flag(_BOSS3_INTRO_SEEN_FLAG, true)
 		if is_instance_valid(_boss3) and _boss3.has_method("play_narrative_intro_pose"):
 			await _boss3.play_narrative_intro_pose()
-		await SceneManager.show_story_quote(_BOSS3_INTRO_QUOTE, 5.0)
 
 func _record_boss3_identity() -> void:
 	StoryLogManager.record_entry(
 		_BOSS3_IDENTITY_ENTRY_ID,
 		"第三守锁者：奥尔玛",
-		"雪崩巨人原是第三锁搬链者。他将地脉锁链绕过山腹支柱，用自己的重量替全队压住最深的裂口。",
+		"雪崩巨人原是第三锁搬链者。他将地脉锁链绕过山腹支柱，用自己的重量替全队压住最深的裂口。" + "\n\n" + _BOSS3_INTRO_QUOTE,
 		"雪崩巨人竞技场",
 		"守锁者身份"
 	)
@@ -714,5 +758,5 @@ func _set_peak_portal_unlocked(is_unlocked: bool) -> void:
 func _on_boss3_defeated() -> void:
 	GameManager.set_story_flag(_BOSS3_DEFEATED_FLAG, true)
 	_set_peak_portal_unlocked(true)
+	StoryLogManager.add_postscript(_BOSS3_IDENTITY_ENTRY_ID,_BOSS3_DEFEAT_QUOTE)
 	SaveSystem.save()
-	await SceneManager.show_story_quote(_BOSS3_DEFEAT_QUOTE, 5.0)

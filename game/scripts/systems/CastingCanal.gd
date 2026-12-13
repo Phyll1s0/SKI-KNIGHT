@@ -1,0 +1,141 @@
+extends "res://scripts/systems/SurveyWing.gd"
+
+# A low strike releases the mine's return sling. The second arch raises
+# the same little bell above the boots, in reach of a jump cut.
+const Brass := preload("res://scripts/systems/ChoirBrass.gd")
+const NOTE := "foundry_return_chime"
+const CLAPPER := "casting_long_note"
+const TONGUE := "casting_high_note"
+const MARK := "casting_choir_open"
+const MOUTH := "rescue_cast_stove"
+const BELT := "rescue_cast_canal"
+const FOOT := "rescue_cast_heel"
+const REED := "rescue_cast_tongue"
+const WEST := "rescue_cast_drum"
+const HEAD := "rescue_cast_gallery"
+const END := "rescue_cast_pour"
+
+var _bells: Array[Sprite2D] = []
+var _lamps: Array[Sprite2D] = []
+var _keys := [CLAPPER,TONGUE]
+var _strike := [0.0,0.0]
+var _time := 0.0
+var balcony: Vector2
+
+func build(map: Node2D, definitions: Array[Dictionary]) -> void:
+	name = "CastingCanal"
+	camera_zoom = 1.25
+	_open_survey(map,definitions,"plate_forge",[
+		Vector2(0,1770),Vector2(550,1770),Vector2(885,1752),Vector2(1290,1752),
+		Vector2(1530,1785),Vector2(1975,1920),Vector2(2390,2014),Vector2(2820,2025),
+		Vector2(3040,2010),Vector2(3460,1930),Vector2(3820,1908),Vector2(4150,1924),
+		Vector2(4440,2010),Vector2(4930,2157),Vector2(5300,2190),Vector2(5600,2179),
+		Vector2(6220,2070),Vector2(6720,2017),Vector2(7140,2017),Vector2(7510,2017)
+	],2470)
+	_rail("Flue",[Vector2(1880,1820),Vector2(2200,1757),
+		Vector2(2600,1749),Vector2(3020,1788)],Span.FOUNDRY)
+	_rail("Tram",[Vector2(4620,1930),Vector2(4960,1848),Vector2(5250,1826),
+		Vector2(5570,1826),Vector2(6000,1878)],Span.GRANITE)
+	var heel := _rail("ColdFlue",[Vector2(6010,1283),Vector2(6410,1292),
+		Vector2(6780,1265),Vector2(7046,1265)],Span.PRISM)
+	var crown := _rail("SwingArc",[Vector2(4160,1260),Vector2(4490,1208),
+		Vector2(4900,1180),Vector2(5340,1180),Vector2(5760,1236)],Span.FOUNDRY)
+	_rail("Flow",[Vector2(2360,1198),Vector2(2580,1198),Vector2(2780,1260),Vector2(2990,1303),
+		Vector2(3420,1260),Vector2(3880,1222)],Span.PRISM)
+	var drum := _rail("Drum",[Vector2(500,1072),Vector2(827,1074),Vector2(1220,1124),
+		Vector2(1620,1166),Vector2(2110,1152)],Span.FOUNDRY)
+	var upper := _rail("Refinery",[Vector2(246,444),Vector2(948,444),Vector2(1290,471),
+		Vector2(1830,563),Vector2(2100,560)],Span.FOUNDRY)
+	_rail("Cinders",[Vector2(2400,503),Vector2(2980,438),Vector2(3280,464)],Span.GRANITE)
+	_rail("Grate",[Vector2(3600,444),Vector2(3940,403),Vector2(4260,397),
+		Vector2(4670,415),Vector2(4780,415)],Span.TRESTLE)
+	_rail("Mould",[Vector2(5160,469),Vector2(5430,528),Vector2(5695,537),
+		Vector2(5970,522)],Span.TRESTLE)
+	var pour := _rail("Pour",[Vector2(6176,466),Vector2(6600,396),
+		Vector2(7170,396),Vector2(7360,396)],Span.FOUNDRY)
+	_paint()
+	_ridge_end(ground[0],false,1)
+	_ridge_end(ground[-1],true,2)
+	_ridge_end(upper[0]-Vector2(224,0),false,1)
+	_ridge_end(pour[-1]+Vector2(124,0),true,2)
+	var car := _lift("SandSling",_foot(ground,7140),Vector2(7140,1265),CLAPPER)
+	car.speed = 287
+	var loft := _lift("CrownSling",_foot(drum,792),Vector2(792,444),TONGUE)
+	# The second basket lands on a through deck; keep its head over the deck.
+	loft.upper_station_offset = -120
+	_cast(_foot(ground,1100),166)
+	_cast(_foot(crown,5100),292)
+	_pilot(_foot(ground,6845))
+	_pilot(_foot(drum,1040))
+	_station(self,WHEEL,_foot(upper,1212),148)
+	_station(self,WHEEL,_foot(heel,6640),133)
+	_draft("SideChimney",_foot(ground,5325),982,508)
+	_refresh_bells()
+
+	_register(MOUTH,"矿钟试音场",Rect2(0,1480,3250,990),"最低的铜钟",CLAPPER)
+	_register(BELT,"听风炉沟",Rect2(3250,1480,4260,990),"托砂的吊斗",CLAPPER)
+	_register(FOOT,"炉腰",Rect2(5790,740,1720,740),"上行的铜绳",TONGUE)
+	_register(REED,"舌簧桥",Rect2(2230,740,3560,740),"高悬的钟舌",TONGUE)
+	_register(WEST,"回声鼓楼",Rect2(0,740,2230,740),"钟下的第二盏灯",TONGUE)
+	_register(HEAD,"烟道屋脊",Rect2(0,0,4950,740),"高炉上的落灰口",MARK)
+	_register(END,"浇口",Rect2(4950,0,2560,740),"向上倾斜的铜槽",MARK)
+	_passage("ToneArch",Vector2(7225,1234),_foot(ground,310),"echo_vault",MOUTH,"up",NOTE)
+	var lintel := map.get_node("ToneArch")
+	var fork := Brass.piece(lintel,Brass.CHIME,Vector2(0,-124),43)
+	fork.z_index = 0
+	_join("cast_drift",MOUTH,BELT,_foot(ground,3250),"right")
+	_link("cast_sling",to_global(car.position),to_global(car.position+car.travel_offset),BELT,FOOT,"up",CLAPPER)
+	_join("cast_reed",FOOT,REED,Vector2(5790,1270),"left")
+	_join("cast_drum",REED,WEST,Vector2(2230,1170),"left")
+	_link("cast_flue",to_global(_foot(ground,5325)),to_global(_foot(crown,5325)),BELT,REED,"up")
+	_link("cast_loft",to_global(loft.position),to_global(loft.position+loft.travel_offset),WEST,HEAD,"up",TONGUE)
+	_join("cast_pour",HEAD,END,Vector2(4950,442),"right")
+	balcony = _foot(pour,7010)
+	preload("res://scripts/systems/Counterpoise.gd").new().build(map,definitions,self)
+
+func _cast(foot: Vector2, height: float) -> void:
+	_station(self,FRAME,foot + Vector2.DOWN*7,height,-2)
+	var pin := foot + Vector2.UP * (height*0.77-5.0)
+	var bell := Brass.piece(self,Brass.CHIME,pin,95,Vector2(0.5,0.12))
+	bell.z_index = -1
+	_bells.append(bell)
+
+func _pilot(foot: Vector2) -> void:
+	_station(self,FRAME,foot+Vector2.DOWN*3,103)
+	var bell := Brass.piece(self,Brass.CHIME,foot+Vector2.UP*66,47,Vector2(0.5,0.12))
+	bell.z_index = -1
+	_lamps.append(bell)
+
+func _refresh_bells() -> void:
+	var all := true
+	for i in _keys.size():
+		var struck := GameManager.has_story_flag(_keys[i])
+		_bells[i].self_modulate = Color("#b7edff") if struck else Color.WHITE
+		_lit(_lamps[i],struck)
+		if not struck: all = false
+	if all: GameManager.set_story_flag(MARK)
+
+func _physics_process(dt: float) -> void:
+	if not is_instance_valid(rider) or not view.has_point(rider.global_position): return
+	_time += dt
+	for i in _bells.size():
+		var bell := _bells[i]
+		var key: String = _keys[i]
+		var point := bell.global_position + Vector2.DOWN*61
+		if _strike[i] == 0.0 and Brass.cut_reaches(rider,point,Vector2(24,29)):
+			_strike[i] = 1.0
+			bell.set_meta("swing",-rider._strike_facing)
+			SoundManager.play_home_bell(i == 1)
+			if not GameManager.has_story_flag(key):
+				GameManager.set_story_flag(key)
+				_refresh_bells()
+				SaveSystem.save()
+		_strike[i] = move_toward(_strike[i],0.0,dt*0.56)
+		var force := float(_strike[i])
+		var pulse := sin((1.0-force)*PI*7.0)*force*force
+		bell.rotation = pulse*0.87*int(bell.get_meta("swing",1))
+		if not GameManager.has_story_flag(key):
+			bell.rotation += sin(_time*2.8)*0.09
+			bell.self_modulate = Color(1.28,1.10,0.95)* (1.0 + 0.13*sin(_time*4.0))
+			bell.self_modulate.a = 1.0
+		_lamps[i].rotation = pulse*0.39

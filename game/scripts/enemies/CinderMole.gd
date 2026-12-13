@@ -13,6 +13,7 @@ const DIG_TIME := 0.51
 const TRAVEL := 0.56
 @export var first_wait := 0.45
 @export var territory := 236.0
+var emerge_time := 0.0
 var state := Beat.TROT
 var path := PackedVector2Array()
 var goal := Vector2.ZERO
@@ -52,9 +53,15 @@ func _begin() -> void:
 func _act(dt: float) -> void:
 	var target := 0.0
 	velocity.y += dt*1440.0
+	if age < emerge_time:
+		move_and_slide()
+		return
 	match state:
 		Beat.TROT:
 			face = RULES.patrol_direction(self,face,territory*0.27)
+			if emerge_time > 0.0:
+				age -= emerge_time
+				emerge_time = 0.0
 			if age >= first_wait and is_on_floor() and _has_target(territory+10) and absf(rider.global_position.y-global_position.y)<84:
 				_begin()
 			if state == Beat.TROT: target = face*43.0
@@ -88,11 +95,11 @@ func _act(dt: float) -> void:
 
 func allows_patrol_contact() -> bool:
 	# The first exposed frames belong to the eruption, not a weaker body graze.
-	if state == Beat.TUNNEL or (state == Beat.BURST and age < 0.25): return false
+	if age < emerge_time or state == Beat.TUNNEL or (state == Beat.BURST and age < 0.25): return false
 	return super.allows_patrol_contact()
 
 func take_damage(amount: int, source := Vector2.ZERO) -> void:
-	if state != Beat.TUNNEL: super.take_damage(amount,source)
+	if age >= emerge_time and state != Beat.TUNNEL: super.take_damage(amount,source)
 
 func _on_hit() -> void:
 	if state == Beat.DIG: _enter(Beat.SPENT)
@@ -102,8 +109,12 @@ func _pose(dt: float) -> void:
 	var load := 0.021*sin(clock*4.6)
 	match state:
 		Beat.TROT:
-			frame = _stride([0,14,12,6,15,1,13,7])
-			load += 0.033*sin(motion.stride*TAU*2)
+			if age < emerge_time:
+				frame = motion.frame_at([9,3,8,2,16,0],age,emerge_time)
+				load = 0.80*(1.0-smoothstep(0.0,emerge_time,age))
+			else:
+				frame = _stride([0,14,12,6,15,1,13,7])
+				load += 0.033*sin(motion.stride*TAU*2)
 		Beat.DIG:
 			frame = _gather(motion.frame_at([0,16,2,8,3,9,9],age,DIG_TIME))
 			load = smoothstep(0.29,DIG_TIME,age)*0.8
@@ -121,6 +132,9 @@ func _pose(dt: float) -> void:
 
 func _draw() -> void:
 	if _is_dead: return
+	if age < emerge_time:
+		draw_set_transform(Vector2(0,body.shape.get_rect().end.y))
+		_effect(Tell.SPRAY,Rect2(-38,-22,76,24),Color(1,0.91,0.74,sin(PI*age/emerge_time)))
 	if state == Beat.DIG:
 		draw_set_transform(Vector2(0,body.shape.get_rect().end.y),0,Vector2(-face,1))
 		_effect(Tell.SPRAY,Rect2(-6,-14,33,16),Color(EMBER,smoothstep(0,DIG_TIME,age)))

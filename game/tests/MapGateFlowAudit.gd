@@ -60,7 +60,7 @@ func _test_entry_rooms_and_speed_sampling() -> void:
 		map.free()
 		return
 	var rooms := room_root.get_children()
-	_expect(rooms.size() == 17, "TestMap charts the ridge, its hollow interior, the postal hall and the rear kiln")
+	_expect(rooms.size() == 25, "the old dispatch office adds eight rooms over the ridge and rear kiln")
 	var ids: Dictionary = {}
 	for room in rooms:
 		var data: Dictionary = room.get_room_data()
@@ -75,7 +75,9 @@ func _test_entry_rooms_and_speed_sampling() -> void:
 			var exit_position: Vector2 = exit_data.get("position", Vector2.INF)
 			_expect(_smallest_room_at(rooms, exit_position) != null, "%s exit %s lies in a declared room" % [room_id, String(exit_data.get("id", ""))])
 	_expect(ids.size() == rooms.size(), "all TestMap room ids are unique")
-	for id in ["rescue_mail_hall","rescue_mail_loft","rescue_mail_back","rescue_mail_back_ledge"]:
+	for id in ["rescue_mail_hall","rescue_mail_loft","rescue_mail_back","rescue_mail_back_ledge",
+			"rescue_post_desk","rescue_post_sort","rescue_post_basin","rescue_post_haul",
+			"rescue_post_rail","rescue_post_clock","rescue_post_roof","rescue_post_balcony"]:
 		_expect(ids.has(id), "the postal branch has an independently charted "+id)
 	_expect(_smallest_room_at(rooms, Vector2(6750, 308)).room_id == "mail_viaduct", "bridge is discovered independently of the snow cutting")
 	_expect(_smallest_room_at(rooms, Vector2(6750, 830)).room_id == "post_cutting", "passing under the mailbag does not reveal its room")

@@ -6,7 +6,7 @@ extends Area2D
 ## Signed extra landing space behind an exit, never in front of it.
 @export var landing_runout := 0.0
 @export var spawn_point_name: String = "DefaultSpawn"
-@export var activation_direction: String = "any"
+@export_enum("any", "right", "left") var activation_direction: String = "any"
 @export var required_story_flag: String = ""
 @export var locked_text: String = ""
 @export var unlocked_text: String = ""
@@ -17,9 +17,11 @@ extends Area2D
 @export var equipment_locked_text: String = ""
 
 var _default_label_text: String = ""
+var _returning: CharacterBody2D
 
 func _ready() -> void:
 	add_to_group("portal")
+	set_process(false)
 	if not is_zero_approx(landing_runout):
 		# A skier can clear the low sill from a loft and land against the end wall.
 		var trigger := $CollisionShape2D as CollisionShape2D
@@ -61,6 +63,28 @@ func _on_body_entered(body: Node) -> void:
 	if not _is_unlocked():
 		refresh_requirement_display()
 		return
+	if activation_direction != "any" and body is CharacterBody2D:
+		_returning = body
+		if not _heading_in():
+			# An exit may be halfway along a continuous ridge. Crossing it
+			# from the far side is not consent to leave the mountain.
+			set_process(true)
+			return
+	_enter_pass()
+
+func _heading_in() -> bool:
+	return _returning.velocity.x * (1 if activation_direction == "right" else -1) > 1.0
+
+func _process(_dt: float) -> void:
+	if not is_instance_valid(_returning) or not overlaps_body(_returning):
+		_returning = null
+		set_process(false)
+	elif _heading_in() and _is_unlocked():
+		_enter_pass()
+
+func _enter_pass() -> void:
+	_returning = null
+	set_process(false)
 	SceneManager.go_to(target_scene, spawn_point_name, chapter_entry)
 
 func _is_unlocked() -> bool:

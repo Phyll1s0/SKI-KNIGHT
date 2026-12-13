@@ -10,10 +10,14 @@ const STATIONS := {
 	"training_yard":Vector2(60,402), "training_ridge":Vector2(180,297), "snow_shed":Vector2(201,416),
 	"mountain_pass":Vector2(300,260), "cedar_valley":Vector2(388,340),
 	"bell_shelter":Vector2(489,306), "bell_hill":Vector2(554,205), "lift_gorge":Vector2(650,256),
-	"mentor_observatory":Vector2(609,86), "glacier_pass":Vector2(740,325),
+	"mentor_observatory":Vector2(405,172), "glacier_pass":Vector2(740,325),
 	"post_cutting":Vector2(907,400), "mail_viaduct":Vector2(785,215), "east_post":Vector2(1090,330),
 	"rescue_mail_hall":Vector2(963,220), "rescue_mail_loft":Vector2(1070,119),
 	"rescue_mail_back":Vector2(923,91), "rescue_mail_back_ledge":Vector2(800,50),
+	"rescue_post_desk":Vector2(174,92), "rescue_post_sort":Vector2(398,66),
+	"rescue_post_basin":Vector2(617,99), "rescue_post_haul":Vector2(564,-18),
+	"rescue_post_rail":Vector2(379,-30), "rescue_post_clock":Vector2(194,-8),
+	"rescue_post_roof":Vector2(276,-139), "rescue_post_balcony":Vector2(642,-111),
 
 	"melt_camp":Vector2(42,350), "three_ice_tongues":Vector2(251,421),
 	"weigh_west_flume":Vector2(146,310), "glacier_weighhouse":Vector2(247,266),
@@ -57,6 +61,15 @@ const STATIONS := {
 	"drumhouse":Vector2(564,352), "chain_intake":Vector2(742,399),
 	"die_bed":Vector2(951,388), "stamp_walk":Vector2(1082,282),
 	"bell_hollow":Vector2(1230,445), "echo_vault":Vector2(1255,337),
+	"rescue_cast_stove":Vector2(1345,248), "rescue_cast_canal":Vector2(1508,280),
+	"rescue_cast_heel":Vector2(1581,157), "rescue_cast_tongue":Vector2(1416,132),
+	"rescue_cast_drum":Vector2(1237,155), "rescue_cast_gallery":Vector2(1208,44),
+	"rescue_cast_pour":Vector2(1397,22), "rescue_cast_pit":Vector2(1340,-90),
+	"rescue_cast_glass":Vector2(1170,-122), "rescue_cast_copper":Vector2(1007,-90),
+	"rescue_cast_cauldron":Vector2(948,-205), "rescue_cast_etch":Vector2(1105,-241),
+	"rescue_cast_dome":Vector2(1260,-212), "rescue_cast_scrap":Vector2(1488,-74),
+	"rescue_cast_wall":Vector2(1649,-129), "rescue_cast_bath":Vector2(1538,-246),
+	"rescue_cast_choir":Vector2(1010,-345),
 
 	"rescue_crown_run":Vector2(696,-39), "rescue_crown_roost":Vector2(840,-68),
 	"pilgrimage_ridge":Vector2(55,418), "rescue_lune_0":Vector2(91,291),
@@ -71,21 +84,31 @@ const STATIONS := {
 
 # Bends keep longer bypasses clear of intermediate rooms. Ordered west to east.
 const BENDS := {
+	"rescue_post_balcony:mail_viaduct":[Vector2(713,-34),Vector2(713,128)],
+	"rescue_cast_choir:stamp_walk":[Vector2(831,-253),Vector2(814,-87),Vector2(1067,16),Vector2(1124,163)],
 	"rescue_prism_pass:rescue_prism_works":[Vector2(5,111),Vector2(5,240)],
 	"buried_watchtower:guard_antechamber":[Vector2(164,409),Vector2(327,409)],
-	"lake_inlet:gauge_traverse":[Vector2(663,403),Vector2(815,411),Vector2(855,152),Vector2(892,95)],
-	"lake_inlet:rescue_sails_vale":[Vector2(763,344),Vector2(852,248),Vector2(820,143)],
+	"lake_inlet:gauge_traverse":[Vector2(667,437),Vector2(759,423),Vector2(841,290),Vector2(843,175),Vector2(874,102)],
+	"lake_inlet:rescue_sails_vale":[Vector2(537,231),Vector2(514,143),Vector2(551,90)],
 	"cirque_mouth:cirque_pass":[Vector2(610,452),Vector2(928,452),Vector2(1098,404)],
 	"weigh_west_flume:weigh_east_flume":[Vector2(205,351),Vector2(300,351)],
-	"three_ice_tongues:nightwatch_gallery":[Vector2(406,268),Vector2(395,170)],
+	"three_ice_tongues:nightwatch_gallery":[Vector2(392,382),Vector2(424,318),Vector2(411,210),Vector2(393,154)],
 	"melt_camp:rescue_thaw_hall":[Vector2(49,250)],
-	"rescue_thaw_hall:nightwatch_gallery":[Vector2(201,170)],
+	"rescue_thaw_hall:nightwatch_gallery":[Vector2(183,169),Vector2(230,146),Vector2(271,124)],
 	"lake_inlet:gauge_basin":[Vector2(664,426)],
 	"blue_lantern_entrance:black_square_maze":[Vector2(261,161)],
-	"spillway_turn:inspection_walk":[Vector2(113,312),Vector2(308,311)],
+	"spillway_turn:inspection_walk":[Vector2(133,305),Vector2(239,300),Vector2(312,322)],
 	"pilgrimage_ridge:crown_steps":[Vector2(199,401)],
 	"crown_steps:throne_antechamber":[Vector2(518,339)],
-	"snow_king_arena:new_snow_descent":[Vector2(931,289)]
+	"snow_king_arena:new_snow_descent":[Vector2(931,289)],
+	"rescue_post_basin:rescue_post_balcony":[Vector2(666,23),Vector2(660,-34)],
+	"mentor_observatory:lift_gorge":[Vector2(470,120),Vector2(539,134),Vector2(637,170)],
+	"cirque_balloon:cirque_pass":[Vector2(1090,113),Vector2(1139,205),Vector2(1136,260)],
+	"second_lock_wind_gate:rescue_flag_roost":[Vector2(450,18),Vector2(474,-48)],
+	"gauge_traverse:gauge_station":[Vector2(1094,28),Vector2(1192,71),Vector2(1199,223)],
+	"gauge_basin:gauge_station":[Vector2(957,406),Vector2(1049,370)],
+	"rescue_cast_choir:rescue_cast_dome":[Vector2(1132,-333),Vector2(1207,-295)],
+	"blue_lantern_entrance:spillway_turn":[Vector2(-21,239),Vector2(-14,342)]
 }
 const GOLD := Color("#f3cf8e")
 const EDGE := Color("#9bc8cf")
@@ -114,6 +137,12 @@ static func missing_skill(edge: Dictionary) -> bool:
 		"卡宾": return not SkillManager.has_skill(SkillManager.Skill.CARVING)
 		"冰刃": return not SkillManager.has_skill(SkillManager.Skill.ICE_BLADE)
 	return false
+
+static func node_radius(room: Dictionary) -> float:
+	return clampf(27+room.rect.size.x*0.009,30,46)
+
+static func symbol_scale(view: Transform2D) -> float:
+	return clampf(view.x.length() / 0.86, 0.5, 1.0)
 
 static func frame(rooms: Array[Dictionary], size: Vector2, zoom: float, focus: String, compact: bool) -> Transform2D:
 	var box := Rect2(station(rooms[0]),Vector2.ZERO)
@@ -193,8 +222,8 @@ static func stroke(c: Control, links: Array[Dictionary], view: Transform2D, rout
 		var i := route_ids.find(link.a)
 		var active: bool = not link.locked and i>=0 and abs(route_ids.find(link.b)-i)==1 and route_ids.has(link.b)
 		var color := GOLD if active else (Color("#bc9383") if link.locked else (Color("#78b4ab") if link.cave else EDGE))
-		var width := 3.2 if compact else (11.0 if link.cave else 14.0)
-		c.draw_polyline(line,Color("#09131e"),width+4,true)
+		var width := 3.2 if compact else (11.0 if link.cave else 14.0) * symbol_scale(view)
+		c.draw_polyline(line,Color("#09131e"),width+(3 if compact else 10),true)
 		c.draw_polyline(line,color,width,true)
 		if compact: continue
 		c.draw_polyline(line,Color("#594832") if active else ROCK,width-3.5,true)
@@ -204,7 +233,7 @@ static func stroke(c: Control, links: Array[Dictionary], view: Transform2D, rout
 		if link.locked:
 			INK.glyph(c,"lock",line[1].lerp(line[2],0.5))
 
-static func relief(c: Control, room: Dictionary, pos: Vector2, selected: bool, match_filter: bool, width: float, preview := false) -> void:
+static func relief(c: Control, room: Dictionary, pos: Vector2, selected: bool, match_filter: bool, width: float, preview := false, scale := 1.0) -> void:
 	# Hand-cut rock shelves: the top catches light, the underside is hatched.
 	var cave: bool = String(room.id).begins_with("rescue_") or room.id in ["buried_river","snow_shed","inspection_walk","drumhouse"]
 	var fill := Color("#34615f") if cave else Color("#39586e")
@@ -223,8 +252,8 @@ static func relief(c: Control, room: Dictionary, pos: Vector2, selected: bool, m
 		var taper := 1.0 - pow(absf(u),3.5)
 		var x := u*width
 		var h := 8 + taper*(12+5*cos(seed_value+u*3)+2*sin(i*17+seed_value))
-		top.append(pos+Vector2(x,-h))
-		base.append(pos+Vector2(x,8+taper*(10+4*sin(seed_value+i*7))))
+		top.append(pos+Vector2(x,-h*scale))
+		base.append(pos+Vector2(x,scale*(8+taper*(10+4*sin(seed_value+i*7)))))
 	base.reverse()
 	var face := top+base
 	if preview:

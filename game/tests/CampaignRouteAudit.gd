@@ -19,6 +19,7 @@ func _run() -> void:
 	_check(GameManager.player_hp == GameManager.player_max_hp, "first trough crosses without damage")
 	await _check_post_road(yard)
 	await _check_note_focus(yard)
+	await _check_gorge_return(yard)
 	yard.free()
 	await get_tree().physics_frame
 
@@ -191,6 +192,30 @@ func _check_travel_journal(map) -> void:
 	key.pressed = true
 	KeybindManager._input(key)
 	_check(KeybindManager.get_prompt_text("interact") == "F", "keyboard prompt returns to the bound key")
+
+func _check_gorge_return(map) -> void:
+	var p = map.get_node("Player")
+	var box = map.get_node("HiddenCacheEntryObservatory")
+	_check(not SkillManager.can_double_jump(), "return lesson starts without the backflip")
+	p.travel_rescue_passage(Vector2(4550, 515))
+	for i in 24: await get_tree().physics_frame
+	Input.action_press("jump")
+	var highest: float = p.position.y
+	for i in 70:
+		await get_tree().physics_frame
+		highest = minf(highest, p.position.y)
+		_check(not box.can_focus() and InteractionFocus._nearest_target(p, true) != box,
+			"one spring never takes a high shelf through the floor")
+	Input.action_release("jump")
+	_check(highest > 360 and p.is_on_floor(), "the first lift gorge visit leaves the observatory for later")
+	p.travel_rescue_passage(Vector2(4728, 831))
+	var landed := false
+	for i in 145:
+		await get_tree().physics_frame
+		if p.is_on_floor() and p.position.x > 4762 and p.position.y < 631:
+			landed = true
+			break
+	_check(landed, "a neutral skier floats onto the east rim, not back into the flue: " + str(p.position))
 
 func _check_post_road(map) -> void:
 	var p: CharacterBody2D = map.get_node("Player")

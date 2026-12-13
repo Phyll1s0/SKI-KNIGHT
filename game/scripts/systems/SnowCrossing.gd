@@ -8,14 +8,21 @@ const SNOW_POST := Rect2(1214, 515, 56, 355)
 const Structures := preload("res://scripts/systems/AlpineStructures.gd")
 
 func _ready() -> void:
-	for i in range(1, profile.size()):
-		var a := profile[i - 1]
-		var b := profile[i]
+	install_deck(self, profile, 13)
+
+static func install_deck(deck: StaticBody2D, edge: PackedVector2Array, depth := 14.0) -> void:
+	for i in range(1, edge.size()):
+		var a := edge[i - 1]
+		var b := edge[i]
 		assert(b.x > a.x)
 		var face := CollisionPolygon2D.new()
 		face.one_way_collision = true
-		face.polygon = PackedVector2Array([a, b, b + Vector2.DOWN * 13, a + Vector2.DOWN * 13])
-		add_child(face)
+		# The one-way test measures vertical penetration, not normal depth.
+		# At ski speed an uphill step can climb several pixels in one tick.
+		var rise := absf((b.y-a.y)/(b.x-a.x))
+		face.one_way_collision_margin = clampf(1.0 + rise*17.0,1.0,8.0)
+		face.polygon = PackedVector2Array([a,b,b+Vector2.DOWN*depth,a+Vector2.DOWN*depth])
+		deck.add_child(face)
 
 func surface_y(x: float) -> float:
 	for i in range(1, profile.size()):

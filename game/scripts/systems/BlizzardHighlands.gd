@@ -279,13 +279,12 @@ func _enter_chapel() -> void:
 		GameManager.set_story_flag(_BOSS2_INTRO_SEEN_FLAG, true)
 		if is_instance_valid(_boss2) and _boss2.has_method("play_narrative_intro_pose"):
 			await _boss2.play_narrative_intro_pose()
-		await SceneManager.show_story_quote(_BOSS2_INTRO_QUOTE, 5.0)
 
 func _record_boss2_identity() -> void:
 	StoryLogManager.record_entry(
 		_BOSS2_IDENTITY_ENTRY_ID,
 		"第二守锁者：赫尔岑",
-		"冻结守卫曾任风门卫长。她把盾钉在门外，不是阻止骑士上山，而是防止门后的白夜寒气借风下山。",
+		"冻结守卫曾任风门卫长。她把盾钉在门外，不是阻止骑士上山，而是防止门后的白夜寒气借风下山。" + "\n\n" + _BOSS2_INTRO_QUOTE,
 		"冻结守卫竞技场",
 		"守锁者身份"
 	)
@@ -293,8 +292,8 @@ func _record_boss2_identity() -> void:
 func _on_boss2_defeated() -> void:
 	GameManager.set_story_flag(_BOSS2_DEFEATED_FLAG, true)
 	_set_ice_cave_portal_unlocked(true)
+	StoryLogManager.add_postscript(_BOSS2_IDENTITY_ENTRY_ID,_BOSS2_DEFEAT_QUOTE)
 	SaveSystem.save()
-	await SceneManager.show_story_quote(_BOSS2_DEFEAT_QUOTE, 4.8)
 
 func _set_ice_cave_portal_unlocked(is_unlocked: bool) -> void:
 	if not is_instance_valid(_portal_to_ice_cave):

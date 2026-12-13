@@ -31,7 +31,6 @@ const _DESCENT_TRIAL_START_WINDOW_END_X := 4420.0
 const _DESCENT_TRIAL_FINISH_X := 7600.0
 const _DESCENT_TRIAL_TIME_LIMIT := 15.0
 const _DESCENT_TRIAL_MIN_START_SPEED := 300.0
-const _ENDING_QUOTE_DURATION := 3.8
 const _ENDING_QUOTES: Array[String] = [
 	"王冠落地。守了半生门的人，第一次让风从身边过去。",
 	"你等了一会儿。山下响了两声铃。\n师父说过：一声是问路。两声，是有人等你回来。"
@@ -464,10 +463,12 @@ func _on_final_boss_defeated() -> void:
 	_set_post_boss_savepoints_enabled(true)
 	_set_exit_portal_unlocked(true)
 	_set_final_ending_visuals_visible(true)
+	StoryLogManager.add_postscript(_FINAL_BOSS_IDENTITY_ENTRY_ID,"\n".join(_ENDING_QUOTES))
 	SaveSystem.save()
-	await _play_final_ending_sequence()
-	SaveSystem.save()
-	NotificationManager.show_item_acquired("新雪道已开启", "沿王座右侧的雪道滑向山脚")
+	SoundManager.play_narrative_chime()
+	var reply := create_tween()
+	reply.tween_interval(0.7)
+	reply.tween_callback(SoundManager.play_narrative_chime)
 
 func _on_exit_portal_reached(body: Node) -> void:
 	if _victory_cg_triggered or not body.is_in_group("player"):
@@ -591,13 +592,6 @@ func _set_final_ending_visuals_visible(is_visible: bool) -> void:
 	if _final_ending_visuals != null:
 		_final_ending_visuals.visible = is_visible
 
-func _play_final_ending_sequence() -> void:
-	await SceneManager.show_story_quote(_ENDING_QUOTES[0], _ENDING_QUOTE_DURATION)
-	SoundManager.play_narrative_chime()
-	await get_tree().create_timer(0.7).timeout
-	SoundManager.play_narrative_chime()
-	await SceneManager.show_story_quote(_ENDING_QUOTES[1], _ENDING_QUOTE_DURATION)
-
 func _on_final_boss_trigger_body_entered(body: Node) -> void:
 	if not body.is_in_group("player") or GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG):
 		return
@@ -610,13 +604,12 @@ func _on_final_boss_trigger_body_entered(body: Node) -> void:
 		GameManager.set_story_flag(_FINAL_BOSS_INTRO_SEEN_FLAG, true)
 		if is_instance_valid(_snow_king) and _snow_king.has_method("play_narrative_intro_pose"):
 			await _snow_king.play_narrative_intro_pose()
-		await SceneManager.show_story_quote(_FINAL_BOSS_INTRO_QUOTE, 6.2)
 
 func _record_final_boss_identity() -> void:
 	StoryLogManager.record_entry(
 		_FINAL_BOSS_IDENTITY_ENTRY_ID,
 		"最后一扇门：初代守山者",
-		"所谓雪山之王，是雪痕骑士团第一位守山者。他以王冠与肉身压住白夜之核最后的裂口，王名只是漫长职责留下的误称。",
+		"所谓雪山之王，是雪痕骑士团第一位守山者。他以王冠与肉身压住白夜之核最后的裂口，王名只是漫长职责留下的误称。" + "\n\n" + _FINAL_BOSS_INTRO_QUOTE,
 		"断冠王座",
 		"最终真相"
 	)

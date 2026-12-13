@@ -9,6 +9,7 @@ class_name MapRoom
 @export var room_rect: Rect2 = Rect2()
 var outline := PackedVector2Array()
 @export var camera_rect: Rect2 = Rect2()
+var camera_zoom := 0.0
 @export var exits: Array[Dictionary] = []
 @export var show_title_on_discovery: bool = true
 

@@ -5,6 +5,7 @@ extends Area2D
 @export var horizontal_force: float = 0.0
 @export var max_horizontal_speed: float = 560.0
 @export var jump_entry := false
+@export var landing_drift := 0.0
 @export var column_size := Vector2(120, 280)
 
 var _bodies := {} # Rider -> has already caught this updraft.
@@ -58,8 +59,12 @@ func _physics_process(delta: float) -> void:
 			if not _bodies[body] and body.velocity.y > -280.0:
 				continue
 			_bodies[body] = true
-			if is_zero_approx(Input.get_axis("move_left","move_right")):
+			if is_zero_approx(landing_drift) and is_zero_approx(Input.get_axis("move_left","move_right")):
 				body.velocity.x = move_toward(body.velocity.x, 0.0, 950.0 * delta)
+		# An open recovery flue must carry a stationary rider past its lip.
+		if landing_drift != 0.0 and is_zero_approx(Input.get_axis("move_left", "move_right")):
+			if absf(body.velocity.x) < absf(landing_drift):
+				body.velocity.x = move_toward(body.velocity.x, landing_drift, 920.0 * delta)
 		body.velocity.y = minf(body.velocity.y, lift_speed)
 		if not is_zero_approx(horizontal_force):
 			body.velocity.x = clampf(

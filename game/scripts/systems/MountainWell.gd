@@ -232,14 +232,7 @@ func _shelf(points: Array, offset := Vector2.ZERO) -> StaticBody2D:
 	body.position = offset
 	body.name = "UpperRunout" if offset!=Vector2.ZERO else "SnowLedge"
 	add_child(body)
-	var top := PackedVector2Array(points)
-	for i in range(1,top.size()):
-		var a := top[i-1]
-		var b := top[i]
-		var col := CollisionPolygon2D.new()
-		col.one_way_collision = true
-		col.polygon = PackedVector2Array([a,b,b+Vector2.DOWN*14,a+Vector2.DOWN*14])
-		body.add_child(col)
+	preload("res://scripts/systems/SnowCrossing.gd").install_deck(body,points)
 	return body
 
 func _support_galleries() -> void:

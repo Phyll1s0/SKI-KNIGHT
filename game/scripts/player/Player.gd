@@ -812,6 +812,11 @@ func _handle_body_collision() -> void:
 		if absf(to_enemy.y) > helmet_collision_vertical_range or not CONTACT_RULES.share_lane(self, enemy):
 			continue
 		_collision_hit_set[enemy] = true
+		# Body callbacks arrive after movement. Let the active forward swing
+		# own this pass; a helmet hit now would erase the enemy's charge first.
+		if _strike_facing == move_dir and ((_is_attacking and attack_area.monitoring) \
+				or (_attack_visual_timer > 0.0 and _attack_hit_bodies.has(enemy))):
+			continue
 		var dmg := int(float(attack_damage) * EquipmentManager.collision_damage_mult())
 		_spawn_enemy_hit_feedback(enemy, enemy_pos, true)
 		enemy.take_damage(dmg, global_position)

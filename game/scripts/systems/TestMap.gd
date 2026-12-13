@@ -149,8 +149,9 @@ func _build_entry_valley_extension() -> void:
 		Vector2(5051,735),Vector2(5060,735)])
 	_carve_ridge(terrain,"InspectionRidge",west,bed,48)
 	_carve_ridge(terrain,"EastGorgeRim",east,bed,43)
-	var lookout := PackedVector2Array([Vector2(4470,311),Vector2(4520,296),
-		Vector2(4580,286),Vector2(4650,288),Vector2(4710,299),Vector2(4740,309)])
+	var lookout := PackedVector2Array([Vector2(4240,362),Vector2(4300,346),
+		Vector2(4410,346),Vector2(4470,345),Vector2(4520,330),
+		Vector2(4580,320),Vector2(4650,322),Vector2(4710,333),Vector2(4740,343)])
 	_carve_ridge(terrain,"MentorObservatoryShelf",lookout,west,47)
 	_add_terrain_mass(terrain, "PostRoadSnowBed", PackedVector2Array([
 		Vector2(5360, 680), Vector2(5500, 717), Vector2(5710, 790),
@@ -408,10 +409,10 @@ func _setup_map_rooms() -> void:
 			"landmark": "高处旧测风仪与封存工具箱",
 			"challenge": "获得后空翻后返回，连续两段起跳抵达高台",
 			"challenge_flag": "hidden_cache_entry_observatory",
-			"rect": Rect2(4400, -180, 450, 540),
+			"rect": Rect2(4230, -180, 620, 564),
 			"camera": Rect2(3980, -180, 1280, 980),
 			"exits": [
-				_make_room_exit("observatory_to_gorge", Vector2(4600, 287), "down", "lift_gorge", "branch"),
+				_make_room_exit("observatory_to_gorge", Vector2(4600, 321), "down", "lift_gorge", "branch"),
 			],
 		},
 		{
@@ -460,6 +461,7 @@ func _setup_map_rooms() -> void:
 			],
 		},
 	]
+	preload("res://scripts/systems/LastPost.gd").new().build(self,definitions)
 	setup_map_rooms(definitions)
 
 func _setup_noncombat_interaction() -> void:

@@ -401,6 +401,7 @@ arena_max_x = 4460.0
 
 [node name="PortalToIceCave" parent="." instance=ExtResource("6")]
 landing_runout = 28.0
+activation_direction = "right"
 position = Vector2(3740, 220)
 monitoring = false
 monitorable = false

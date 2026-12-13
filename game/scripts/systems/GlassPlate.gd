@@ -10,6 +10,10 @@ const SIGNAL := Rect2(741, 629, 431, 598)
 const VIEWS := {
 	"plate_wind": "spillway_sails",
 	"plate_ice": "haul_gallery",
+	"plate_post": "postal_sunrise",
+	"plate_forge": "hollow_belfry",
+	"furnace": "blue_bell_foundry",
+	"plate_lune": "moon_parallax",
 }
 
 var rider: CharacterBody2D
