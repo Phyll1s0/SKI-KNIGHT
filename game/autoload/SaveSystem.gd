@@ -17,6 +17,7 @@ func slot_path(slot: int) -> String:
 	return "user://skiknight_save.json" if slot==1 else "user://skiknight_save_%02d.json"%slot
 
 func select_slot(slot: int) -> void:
+	if GameManager.developer_mode_enabled: return
 	if slot<1 or slot>SLOT_COUNT: return
 	active_slot = slot
 	var prefs := ConfigFile.new()
@@ -43,6 +44,7 @@ const PEAK_DESCENT_START_X := 4100.0
 
 # 保存装备掉落，不更新复活点（供死亡时调用）
 func save_equipment_drops_only() -> void:
+	if GameManager.developer_mode_enabled: return
 	print("[SaveSystem] save_equipment_drops_only: current memory has %d drops" % GameManager.pending_equipment_drops.size())
 	var data: Dictionary = {}
 	
@@ -72,6 +74,7 @@ func save_equipment_drops_only() -> void:
 
 # 从存档加载装备掉落列表（不影响其他数据）
 func load_equipment_drops_only() -> void:
+	if GameManager.developer_mode_enabled: return
 	print("[SaveSystem] load_equipment_drops_only: memory before clear has %d drops" % GameManager.pending_equipment_drops.size())
 	if not FileAccess.file_exists(SAVE_PATH):
 		print("[SaveSystem] No save file exists")
@@ -93,8 +96,8 @@ func load_equipment_drops_only() -> void:
 			print("[SaveSystem] Loaded drop: id=%s slot=%d level=%d" % [entry.get("id", "?"), entry.get("slot", -1), entry.get("level", -1)])
 	print("[SaveSystem] Loaded %d drops into memory" % GameManager.pending_equipment_drops.size())
 
-func save() -> void:
-	var data := {
+func capture_progress() -> Dictionary:
+	return {
 		"player_hp":     GameManager.player_hp,
 		"player_max_hp": GameManager.player_max_hp,
 		"player_exp":    GameManager.player_exp,
@@ -131,11 +134,35 @@ func save() -> void:
 		"respawn_y":    GameManager.respawn_position.y,
 		"respawn_scene": GameManager.respawn_scene,
 	}
+
+func save() -> void:
+	if GameManager.developer_mode_enabled or get_tree().current_scene == null: return
+	var data := capture_progress()
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	file.store_string(JSON.stringify(data, "\t"))
 	file.close()
 
+# Closing a book must not bank health, purchases or a new spawn point.
+func save_bookmark() -> void:
+	if GameManager.developer_mode_enabled or not FileAccess.file_exists(SAVE_PATH):
+		return
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	if not data is Dictionary or not data.get("story_log") is Dictionary:
+		return
+	var journal: Dictionary = data.story_log
+	if not journal.get("entries") is Dictionary or not journal.entries.has(StoryLogManager.bookmark):
+		return
+	journal.bookmark = StoryLogManager.bookmark
+	journal.episode = StoryLogManager.episode
+	journal.leaf = StoryLogManager.leaf
+	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify(data, "\t"))
+		file.close()
+
+
 func save_room_progress_only() -> void:
+	if GameManager.developer_mode_enabled: return
 	if not FileAccess.file_exists(SAVE_PATH):
 		return
 	var read_file := FileAccess.open(SAVE_PATH, FileAccess.READ)
@@ -167,17 +194,8 @@ func _saved_level(data: Dictionary) -> int:
 			level += 1
 	return clampi(level,1,cap)
 
-func load_save(show_chapter := false) -> bool:
-	if not FileAccess.file_exists(SAVE_PATH):
-		return false
-	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	var text := file.get_as_text()
-	file.close()
-	var parsed: Variant = JSON.parse_string(text)
-	if not parsed is Dictionary:
-		return false
-	var data: Dictionary = parsed
-
+# The lab reuses the save schema but not slot migrations, healing, or scene redirects.
+func apply_progress(data: Dictionary, from_slot := false) -> void:
 	var saved_story_flags: Variant = data.get("story_flags", null)
 	GameManager.story_flags = saved_story_flags.duplicate(true) if saved_story_flags is Dictionary else {}
 	GameManager.player_exp = data.get("player_exp",0)
@@ -198,17 +216,17 @@ func load_save(show_chapter := false) -> bool:
 	GameManager.current_room_scene = ""
 	GameManager.current_room_id = ""
 	GameManager.current_room_name = ""
-	if GameManager.evolution_count >= 1:
+	if from_slot and GameManager.evolution_count >= 1:
 		GameManager.set_story_flag(BOSS1_DEFEATED_FLAG, true)
-	if GameManager.evolution_count >= 2:
+	if from_slot and GameManager.evolution_count >= 2:
 		GameManager.set_story_flag(BOSS2_DEFEATED_FLAG, true)
-	if not saved_story_flags is Dictionary and GameManager.evolution_count >= 3:
+	if from_slot and not saved_story_flags is Dictionary and GameManager.evolution_count >= 3:
 		GameManager.set_story_flag(BOSS3_DEFEATED_FLAG, true)
 	GameManager.clear_death_retry_state()
 	GameManager.pending_equipment_drops.clear()
 	for entry in data.get("pending_equipment_drops", []):
 		if entry is Dictionary:
-			GameManager.pending_equipment_drops.append(entry)
+			GameManager.pending_equipment_drops.append(entry.duplicate(true))
 
 	for skill in SkillManager.unlocked_skills: SkillManager.unlocked_skills[skill] = false
 	GameManager.has_ice_blade = false
@@ -242,6 +260,24 @@ func load_save(show_chapter := false) -> bool:
 	else:
 		# 旧存档无 respawn_scene 字段，从 current_scene 推断（存档点必定在存档时所在的场景）
 		GameManager.respawn_scene = data.get("current_scene", "")
+	if not from_slot:
+		GameManager.player_max_hp = data.player_max_hp
+		GameManager.player_hp = data.player_hp
+		GameManager.player_attack = data.player_attack
+
+func load_save(show_chapter := false) -> bool:
+	if GameManager.developer_mode_enabled: return false
+	if not FileAccess.file_exists(SAVE_PATH):
+		return false
+	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var text := file.get_as_text()
+	file.close()
+	var parsed: Variant = JSON.parse_string(text)
+	if not parsed is Dictionary:
+		return false
+	var data: Dictionary = parsed
+
+	apply_progress(data, true)
 	if _is_illegal_peak_post_boss_spawn(GameManager.respawn_scene, GameManager.respawn_position):
 		GameManager.respawn_position = Vector2.ZERO
 
@@ -286,5 +322,6 @@ func has_save() -> bool:
 	return FileAccess.file_exists(SAVE_PATH)
 
 func delete_save() -> void:
+	if GameManager.developer_mode_enabled: return
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))

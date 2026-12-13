@@ -184,7 +184,7 @@ func _build_ui() -> void:
 	_refit_button = _choice("Refit","装备改良",EquipmentManager.gear_icon(EquipmentManager.Slot.SNOWBOARD),_show_bench.bind(true))
 	_choice("Oaths","调整雪誓徽记",FOLIO.icon(FOLIO.MOUNT),open_oath_menu)
 	_choice("Map","区域地图",_keepsake(Rect2(1040,510,486,500)),open_area_map)
-	_choice("StoryLog","查看剧情日志",FOLIO.icon(FOLIO.LETTER),open_story_log)
+	_choice("StoryLog","翻阅手记",FOLIO.icon(FOLIO.LETTER),open_story_log)
 	_skin_button = _choice("CosmeticSkin","发色",_pin(1),toggle_cosmetic_skin)
 	_choice("Close","启程",_pin(0),close_menu)
 	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

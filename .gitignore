@@ -4,6 +4,9 @@
 *.swo
 *~
 
+# Machine-local QA unlock (never bundle this in releases)
+game/.trail-lab.cfg
+
 # Local notes
 temp.txt
 share_to_friend.md

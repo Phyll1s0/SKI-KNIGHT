@@ -20,6 +20,7 @@ var xp: Label
 var purse: Label
 var kit: Label
 var leave: Button
+var notes: Button
 var loadout: Control
 var life := 1.0
 var experience := 0.0
@@ -61,8 +62,20 @@ func _ready() -> void:
 	kit = Book.paragraph(page,Rect2(693,462,493,97),19,Book.TEAL,3)
 	kit.name = "Kit"
 	kit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	leave = Book.button(page,"合上",Rect2(867,575,150,54),func(): get_parent()._show_journal(false))
+	notes = Book.button(page,"翻阅",Rect2(757,575,154,54),_open_notes)
+	notes.name = "Letters"
+	leave = Book.button(page,"合上",Rect2(972,575,154,54),func(): get_parent()._show_journal(false))
 	leave.name = "Back"
+
+func _open_notes() -> void:
+	var reader := get_tree().get_first_node_in_group("story_log_ui")
+	if reader == null or reader.is_open(): return
+	hide()
+	reader.closed.connect(func():
+		show()
+		notes.grab_focus()
+	,CONNECT_ONE_SHOT)
+	reader.open_log()
 
 func _gauges() -> void:
 	Book.gauge(page,Rect2(776,178,380,5),life,Color("#cf695a"))

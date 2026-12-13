@@ -28,9 +28,15 @@ const BOSS_IDENTITY_COMPLETE_FLAG := "three_boss_identities_complete"
 
 var read_entries: Dictionary = {}
 var read_order: Array[String] = []
+var bookmark := ""
+var episode := -1
+var leaf := 0
 
 
 func reset() -> void:
+	bookmark = ""
+	episode = -1
+	leaf = 0
 	read_entries.clear()
 	read_order.clear()
 	log_changed.emit()
@@ -58,6 +64,9 @@ func record_entry(
 	}
 	if not was_read:
 		read_order.append(clean_id)
+		bookmark = clean_id
+		episode = -1
+		leaf = 0
 	GameManager.set_story_flag(get_read_flag(clean_id), true)
 	_check_collection_progress()
 	entry_read.emit(clean_id)
@@ -122,14 +131,23 @@ func serialize() -> Dictionary:
 	return {
 		"entries": read_entries.duplicate(true),
 		"order": read_order.duplicate(),
+		"bookmark": bookmark,
+		"episode": episode,
+		"leaf": leaf,
 	}
 
 
 func deserialize(data: Variant) -> void:
+	bookmark = ""
+	episode = -1
+	leaf = 0
 	read_entries.clear()
 	read_order.clear()
 	if data is Dictionary:
 		var saved: Dictionary = data
+		bookmark = str(saved.get("bookmark",""))
+		if typeof(saved.get("episode")) in [TYPE_FLOAT,TYPE_INT]: episode = int(saved.episode)
+		if typeof(saved.get("leaf")) in [TYPE_FLOAT,TYPE_INT]: leaf = maxi(0, int(saved.leaf))
 		var entries_value: Variant = saved.get("entries", {})
 		if entries_value is Dictionary:
 			for entry_value in entries_value.values():
@@ -157,6 +175,10 @@ func deserialize(data: Variant) -> void:
 		if String(entry_id) not in read_order:
 			read_order.append(String(entry_id))
 		GameManager.set_story_flag(get_read_flag(String(entry_id)), true)
+	if not read_entries.has(bookmark):
+		leaf = 0
+		episode = -1
+		bookmark = "" if read_order.is_empty() else read_order.back()
 	_check_collection_progress()
 	log_changed.emit()
 

@@ -51,12 +51,17 @@ func _arrive(id: String) -> bool:
 
 
 func _check_collection() -> void:
+	const Story := preload("res://scripts/systems/BellChronicle.gd")
+	_expect(Story.complete(), "every numbered leaf is recoverable in one journey")
 	_expect(arrival_ticks.size() == 3, "return to the village after the summit")
 	_expect(
 		_seen.size() >= 14 and _targets.size() >= 54 and _reading.size() >= 40,
 		"survey every chapter, both saddles and the village"
 	)
 	var data = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
+	for volume in Story.VOLUMES:
+		for page in volume.slots:
+			_expect(data.story_log.entries.has(page), "bind and save " + page)
 	for id in _targets:
 		_expect(
 			GameManager.has_story_flag(id) and data.story_flags.get(id, false),

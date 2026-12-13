@@ -16,6 +16,7 @@ const INK := preload("res://scripts/ui/SummitUI.gd")
 var _menu_input_guard_active: bool = true
 
 func _ready() -> void:
+	TrailLab.abandon()
 	get_tree().paused = false
 	quit_btn.visible = not OS.has_feature("web")
 	_menu_input_guard_active = true

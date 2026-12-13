@@ -1,0 +1,114 @@
+extends Node
+
+const Story := preload("res://scripts/systems/BellChronicle.gd")
+const Reader := preload("res://scenes/ui/StoryLog.tscn")
+var failed := false
+
+
+func _ready() -> void:
+	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
+		get_tree().quit(2)
+		return
+	process_mode = PROCESS_MODE_ALWAYS
+	_run.call_deferred()
+
+
+func _check(ok: bool, what: String) -> void:
+	if not ok:
+		print("BOOK_FAIL ", what)
+		failed = true
+
+
+func _add(id: String, body := "雪停了。") -> void:
+	StoryLogManager.record_entry(id, "旧信", body, "邮路", "纸条", false)
+
+
+func _run() -> void:
+	var pages: Array[String] = []
+	for i in Story.VOLUMES.size():
+		var chapter: Dictionary = Story.VOLUMES[i]
+		for id in chapter.slots:
+			_check(not id in pages and Story.number(id) == pages.size() + 1, "page " + id)
+			pages.append(id)
+		for key in chapter.stitch:
+			_check(key in chapter.slots, "key " + key)
+	_check(pages.size() == 72, "stable binding")
+	var logbook = Reader.instantiate()
+	add_child(logbook)
+	logbook.open_log()
+	_check(logbook._detail_title.text == "空白页" and logbook.get_visible_entry_ids().is_empty(), "blank leaf")
+	logbook.close_log()
+	for id in Story.VOLUMES[0].stitch:
+		GameManager.set_story_flag(StoryLogManager.get_read_flag(id))
+	_check(not Story.ready(0), "flag without a readable note")
+	var keys: Array = Story.VOLUMES[0].stitch
+	_add(keys[2])
+	logbook.open_log()
+	_check(not logbook._index._marks[0].visible or logbook._index._marks[0].disabled, "unseen")
+	_check(logbook._index._marks[0].tooltip_text.is_empty(), "no tooltip spoiler")
+	_check(logbook._index._slots[Story.number(keys[2]) - 1] == keys[2], "fixed slot")
+	_add(keys[1])
+	_check(logbook._index._story.disabled and not Story.ready(0), "unfinished episode")
+	_add(keys[0])
+	_add(keys[0])
+	_check(Story.ready(0) and not Story.ready(1) and StoryLogManager.get_read_count() == 3, "three linked notes")
+	logbook._index._story.pressed.emit()
+	logbook._move(1)
+	_check(
+		logbook._spread.visible and logbook._spread._episode == 0 and logbook._spread._next.disabled,
+		"stop at gap"
+	)
+	logbook._return_to_notes()
+	logbook.close_log()
+	_add("travelers_letter", "一封很长的信，一行接着一行，隔着整座山。\n".repeat(20))
+	var old := StoryLogManager.serialize()
+	old.erase("leaf")
+	old.erase("bookmark")
+	old.erase("episode")
+	StoryLogManager.deserialize(old)
+	logbook.open_log()
+	_check(logbook._detail_body.pages.size() > 1 and logbook._choice == "travelers_letter", "legacy letter")
+	SaveSystem.save()
+	var gold := GameManager.gold
+	GameManager.gold += 19
+	logbook._move(1)
+	logbook.close_log()
+	var data = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
+	_check(data.gold == gold and data.story_log.leaf == 1, "bookmark only")
+	StoryLogManager.deserialize(data.story_log)
+	logbook.open_log()
+	_check(logbook._detail_body.sheet == 1, "resume continuation")
+	logbook.close_log()
+	pages.reverse()
+	for id in pages:
+		if id != "home_negatives":
+			_add(id)
+	_check(Story.ready(5) and not Story.complete(), "home chapter precedes colophon")
+	_add("home_negatives")
+	_check(Story.complete(), "colophon earned")
+	SaveSystem.save()
+	logbook.open_log()
+	pages.reverse()
+	pages.append("travelers_letter")
+	_check(logbook.get_visible_entry_ids() == pages, "chronological binding plus legacy letters")
+	logbook._choose_volume(0)
+	logbook._read(0)
+	for v in 7:
+		var spread = logbook._spread
+		_check(spread.visible and spread._episode == v and spread._painting.texture != null, "spread %d" % v)
+		for half in [spread._left, spread._right]:
+			_check(half.pages.size() == 1 and half.get_content_height() <= half.size.y, "type area %d" % v)
+		logbook._move(1)
+	logbook.close_log()
+	StoryLogManager.deserialize(JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH)).story_log)
+	logbook.open_log()
+	_check(logbook._spread.visible and logbook._spread._episode == 6, "return to last page")
+	logbook._return_to_notes()
+	logbook._choose_volume(6)
+	logbook._read(6)
+	_check(not logbook._spread.visible, "loose leaves are not a colophon")
+	logbook.close_log()
+	_check(not get_tree().paused, "reading pause released")
+	if not failed:
+		print("BELL_CHRONICLE_AUDIT_OK")
+	get_tree().quit(int(failed))

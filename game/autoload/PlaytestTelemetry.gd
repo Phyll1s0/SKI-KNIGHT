@@ -38,6 +38,7 @@ const EARLY_CONTENT: Array[Dictionary] = [
 ]
 
 var session_active: bool = false
+var _lab_pause_msec := -1
 var events: Array[Dictionary] = []
 var last_report: Dictionary = {}
 var last_report_paths: Dictionary = {}
@@ -109,7 +110,19 @@ func start_new_save_session() -> void:
 		_on_room_changed(GameManager.current_room_scene, GameManager.current_room_id, GameManager.current_room_name)
 
 
+func suspend_for_lab() -> void:
+	if not session_active: return
+	_lab_pause_msec = Time.get_ticks_msec()
+	session_active = false
+
+func resume_from_lab() -> void:
+	if _lab_pause_msec < 0: return
+	_session_start_msec += Time.get_ticks_msec() - _lab_pause_msec
+	_lab_pause_msec = -1
+	session_active = true
+
 func discard_session() -> void:
+	_lab_pause_msec = -1
 	session_active = false
 	_session_start_msec = -1
 	events.clear()

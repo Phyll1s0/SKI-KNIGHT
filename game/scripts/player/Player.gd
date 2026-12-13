@@ -45,6 +45,7 @@ var _edge_planted := false
 var _strike_speed := 0.0
 var _brake_held := false
 var _home_braking := 0.0
+var _lab_brake := false
 var _brake_started := false
 var _contact_hold := 0.0
 var _contacted_patrols := {}
@@ -427,6 +428,13 @@ func _get_current_pit_death_y() -> float:
 # ── Movement ───────────────────────────────────────────────
 func _handle_movement(delta: float) -> void:
 	var input_dir: float = Input.get_axis("move_left", "move_right")
+	if _lab_brake:
+		if input_dir or _stagger_timer > 0 or Input.is_action_pressed("jump") or Input.is_action_pressed("attack") \
+				or Input.is_action_pressed("skill") or Input.is_action_pressed("brake") or Input.is_action_pressed("interact"):
+			_lab_brake = false
+		else:
+			velocity.x = 0.0
+			return
 
 	if _stagger_timer > 0.0:
 		# Keep the impulse readable, but never take away the brake near an edge.
@@ -578,6 +586,7 @@ func travel_rescue_passage(at: Vector2) -> void:
 
 func _place_in_passage(at: Vector2) -> void:
 	_home_braking = 0.0
+	_lab_brake = false
 	_cancel_swing()
 	_clear_edge()
 	_spring_jump = false
@@ -1382,6 +1391,7 @@ signal respawn_countdown(seconds_left: int)
 signal respawned
 # ── Hit / Death ────────────────────────────────────────────
 func take_damage(amount: int, hit_source_position: Vector2 = Vector2.ZERO, source_name: String = "", weight: int = RiderImpact.LIGHT) -> void:
+	if GameManager.developer_mode_enabled and GameManager.developer_invulnerable: return
 	if _invincible_timer > 0.0 or _is_dead or is_traversing_depth() or aboard_balloon:
 		return
 	var final_damage: int = _get_incoming_damage_value(amount, source_name)
@@ -1422,6 +1432,7 @@ func take_damage(amount: int, hit_source_position: Vector2 = Vector2.ZERO, sourc
 
 # Exposure is attrition, not an attack. It neither grants combat immunity nor breaks a swing.
 func lose_warmth(amount: int) -> void:
+	if GameManager.developer_mode_enabled and GameManager.developer_invulnerable: return
 	if _is_dead or is_traversing_depth() or aboard_balloon or amount <= 0:
 		return
 	_last_damage_source = "寒冷区域"
@@ -1577,6 +1588,7 @@ func respawn() -> void:
 	GameManager.player_hp = hp
 	GameManager.hp_changed.emit(hp, max_hp)
 	
+	if GameManager.developer_mode_enabled and TrailLab.retry_on_death(): return
 	print("[Player] Equipment after respawn:")
 	var items := EquipmentManager.get_equipped_items()
 	print("[Player] Equipped items: %d" % items.size())

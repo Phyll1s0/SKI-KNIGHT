@@ -97,11 +97,14 @@ func go_to(scene_path: String, spawn_point: String = "DefaultSpawn", chapter_ent
 	var pause_for_title := _introducing and not get_tree().paused
 	if pause_for_title:
 		get_tree().paused = true
+	var lab_move := not TrailLab.pending.is_empty()
+	if lab_move: TrailLab.prepare()
 	get_tree().change_scene_to_file(_target_scene)
 	await get_tree().process_frame               # 等新场景的 _ready 执行完
 	await get_tree().process_frame
 	_refresh_tree_ui_theme()
 	var map := get_tree().current_scene
+	if lab_move: await TrailLab.arrive(map)
 	if _introducing and map != null and map.has_method("_refresh_room_membership"):
 		map._refresh_room_membership()
 		await _chapter.play(map.encounter_chapter, map.area_title)

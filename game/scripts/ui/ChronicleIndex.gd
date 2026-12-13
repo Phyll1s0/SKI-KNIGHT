@@ -1,0 +1,187 @@
+extends Control
+
+signal select_page(id: String)
+signal select_volume(volume: int)
+signal read_volume(volume: int)
+
+const Story := preload("res://scripts/systems/BellChronicle.gd")
+const Book := preload("res://scripts/ui/RidgeLedger.gd")
+const Plates := preload("res://scripts/systems/GlassPlate.gd")
+const Gold := Book.INK.GOLD
+const CAPACITY := 18
+const PERSONAL := 6
+
+var _volume := -1
+var _choice := ""
+var _slots: Array = []
+var _count: Label
+var _chapter: Label
+var _tabs: Array[Button] = []
+var _marks: Array[Button] = []
+var _stitched := {}
+var _story: Button
+var _thread: Control
+
+
+func _ready() -> void:
+	size = Vector2(635, 678)
+	mouse_filter = MOUSE_FILTER_IGNORE
+	Book.image(self, Book.emblem(Book.QUILL), Rect2(96, 63, 66, 66))
+	Book.title(self, "回铃手记", Rect2(167, 56, 175, 79), 42)
+	_count = Book.label(self, "", Rect2(366, 78, 195, 41), 18, Book.TEAL, HORIZONTAL_ALIGNMENT_RIGHT)
+	Book.band(self, 144, 110, 559)
+	for i in 7:
+		var tag: String = "散" if i == PERSONAL else Story.NUMERALS[i]
+		var tab := Book.button(self, tag, Rect2(104 + 68 * i, 156, 63, 44), select_volume.emit.bind(i))
+		tab.focus_mode = FOCUS_NONE
+		_tabs.append(tab)
+		tab.draw.connect(_underline.bind(tab, i))
+	_chapter = Book.label(self, "", Rect2(104, 209, 462, 43), 22, Book.INK.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
+	for i in CAPACITY:
+		var slot := Button.new()
+		slot.focus_mode = FOCUS_NONE
+		slot.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		slot.flat = true
+		for state in ["normal", "pressed", "hover", "focus", "disabled"]:
+			slot.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+		add_child(slot)
+		slot.position = Vector2(104 + 78 * (i % 6), 266 + 89 * floori(i / 6.0))
+		slot.size = Vector2(72, 80)
+		slot.draw.connect(_stamp.bind(slot, i))
+		slot.pressed.connect(_choose.bind(i))
+		_marks.append(slot)
+	_thread = Control.new()
+	_thread.position = Vector2(135, 548)
+	_thread.size = Vector2(402, 31)
+	_thread.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_thread)
+	_thread.draw.connect(_draw_thread)
+	_story = Book.button(self, "", Rect2(150, 583, 370, 55), func(): read_volume.emit(_volume))
+	_story.focus_mode = FOCUS_NONE
+	_story.add_theme_color_override("font_color", Gold)
+	_story.add_theme_color_override("font_disabled_color", Book.TEAL)
+
+
+func _choose(i: int) -> void:
+	if i < _slots.size() and StoryLogManager.read_entries.has(_slots[i]):
+		select_page.emit(_slots[i])
+
+
+func _underline(tab: Button, group: int) -> void:
+	if group == _volume:
+		Book.rule(tab, Vector2(13, 42), Vector2(50, 42), Gold)
+	elif Story.ready(group):
+		Book.lozenge(tab, Vector2(31, 42), 3.5, Book.TEAL)
+
+
+func _icon(entry: Dictionary) -> Texture2D:
+	if entry.id in Plates.VIEWS or entry.type in ["底片", "山景"]:
+		return Plates.icon()
+	match entry.type:
+		"碑文":
+			return Book.icon(Book.STONE)
+		"守锁者身份", "最终真相":
+			return Book.icon(Book.STEEL)
+		"尾签", "测绘":
+			return Book.icon(Book.COMPASS)
+	return Book.icon(Book.LETTER)
+
+
+func _stamp(button: Button, slot: int) -> void:
+	if slot >= _slots.size():
+		return
+	var id: String = _slots[slot]
+	var focus := _choice == id
+	var available := StoryLogManager.read_entries.has(id)
+	var shade := Gold if focus else Book.TEAL
+	var c := Vector2(36, 30)
+	if focus or (available and button.is_hovered()):
+		button.draw_arc(c, 30.0, -PI * 0.94, PI * 0.94, 52, shade, 1.5, true)
+	if available:
+		var entry: Dictionary = StoryLogManager.read_entries[id]
+		button.draw_texture_rect(
+			_icon(entry), Rect2(12, 6, 48, 48), false, Color.WHITE if focus else Color("#dbc9b5")
+		)
+	else:
+		button.draw_arc(c, 15.0, PI * 1.13, PI * 1.87, 24, Book.STITCH, 1.0, true)
+		button.draw_arc(c, 15.0, PI * 0.13, PI * 0.87, 24, Book.STITCH, 1.0, true)
+	if _stitched.has(id):
+		var dot := c + Vector2(19, -17) if available else c
+		Book.lozenge(button, dot, 6.0 if available else 4.0, Color("#dd7654") if available else Book.STITCH)
+	if available and _volume != PERSONAL:
+		button.draw_string(
+			SceneManager.get_ui_font(),
+			Vector2(0, 78),
+			"%02d" % Story.number(id),
+			HORIZONTAL_ALIGNMENT_CENTER,
+			72,
+			16,
+			shade
+		)
+
+
+func _draw_thread() -> void:
+	var thread := Color("#d87351")
+	var line := Color("#a37b597d")
+	var x := 201.0 - (_stitched.size() - 1) * 26.0
+	Book.rule(_thread, Vector2(14, 16), Vector2(388, 16), line)
+	for id in _stitched:
+		var p := Vector2(x, 16)
+		_thread.draw_circle(p, 10, Color("#101b21"), true, -1, true)
+		var joined := StoryLogManager.read_entries.has(id)
+		_thread.draw_circle(p, 7, thread if joined else Book.STITCH, false, 1.5, true)
+		if joined:
+			Book.lozenge(_thread, p, 4, Gold)
+		x += 52.0
+
+
+func bind(volume: int, id: String, loose: Array[String]) -> void:
+	_volume = volume
+	_choice = id
+	var personal := volume == PERSONAL
+	_stitched.clear()
+	_tabs[PERSONAL].visible = not loose.is_empty()
+	for i in _tabs.size():
+		var tab := _tabs[i]
+		var available: bool
+		if i == PERSONAL:
+			available = not loose.is_empty()
+		else:
+			available = Story.VOLUMES[i].slots.any(func(mark): return StoryLogManager.read_entries.has(mark))
+		tab.disabled = not available
+		tab.position.x = 101 + (68 if _tabs[PERSONAL].visible else 81) * i
+		tab.add_theme_color_override("font_color", Gold if i == volume else Book.TEAL)
+		tab.queue_redraw()
+	if personal:
+		var from := maxi(loose.find(id), 0)
+		from -= from % CAPACITY
+		_slots = loose.slice(from, from + CAPACITY)
+		_chapter.text = "散页"
+	else:
+		var record: Dictionary = Story.VOLUMES[volume]
+		_slots = record.slots
+		for mark in record.stitch:
+			_stitched[mark] = true
+		var arrived := _slots.any(func(mark): return StoryLogManager.read_entries.has(mark))
+		_chapter.text = record.area if arrived else ""
+	_count.text = "收录   %d" % StoryLogManager.get_read_count()
+	for i in CAPACITY:
+		var mark := _marks[i]
+		mark.visible = i < _slots.size()
+		if not mark.visible:
+			continue
+		var entry := StoryLogManager.get_entry(_slots[i])
+		mark.disabled = entry.is_empty()
+		mark.mouse_default_cursor_shape = CURSOR_ARROW if mark.disabled else CURSOR_POINTING_HAND
+		mark.tooltip_text = entry.get("title", "")
+		mark.queue_redraw()
+	_thread.visible = not personal
+	_thread.queue_redraw()
+	_story.visible = not personal and not id.is_empty()
+	_story.disabled = not Story.ready(volume)
+	if not _story.disabled:
+		_story.text = "连读    ·    " + Story.VOLUMES[volume].title
+	elif volume == 5:
+		_story.text = "回铃    ·    未完"
+	else:
+		_story.text = "回铃    ·    残篇"

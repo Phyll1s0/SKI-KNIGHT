@@ -74,7 +74,7 @@ func _check_camp(map) -> void:
 	await _pad(JOY_BUTTON_DPAD_RIGHT)
 	await _pad(JOY_BUTTON_A)
 	var book = get_tree().get_first_node_in_group("story_log_ui")
-	_expect(book.visible and book._list.item_count == 0, "empty journal at the camp")
+	_expect(book.visible and book.get_visible_entry_ids().is_empty(), "empty journal at the camp")
 	await _pad(JOY_BUTTON_B)
 	_expect(camp.visible and camp._choices.get_node("StoryLog").has_focus(), "journal returns to its camp button")
 	await _pad(JOY_BUTTON_B)

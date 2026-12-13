@@ -1,246 +1,209 @@
-extends Control
+extends CanvasLayer
 
-const CHEAT_KEYWORD := "cheat"
-const CHEAT_PASSWORD := "123456"
-const CHEAT_BUFFER_LIMIT := 12
+const Book := preload("res://scripts/ui/RidgeLedger.gd")
+const Console := preload("res://scripts/debug/LabConsole.gd")
+const SHORTCUTS := {
+	KEY_F1: "cursor",
+	KEY_T: "cursor",
+	KEY_F2: "gold",
+	KEY_G: "gold",
+	KEY_F3: "rank",
+	KEY_L: "rank",
+	KEY_F4: "kit",
+	KEY_U: "kit",
+	KEY_F5: "undo",
+	KEY_Z: "undo",
+	KEY_F6: "bounds",
+	KEY_F7: "mark",
+	KEY_F8: "recall",
+	KEY_F10: "again",
+	KEY_F11: "immune"
+}
+var _sequence := ""
+var _secret := ""
+var _screen: Control
+var _mask: Label
+var _message: Label
+var _badge: Label
+var _note: Label
+var _clock := 0.0
+var _last_status := ""
 
-@onready var panel: Panel = $Panel
-@onready var title_label: Label = $Panel/VBox/Title
-@onready var status_label: Label = $Panel/VBox/Status
-@onready var input_label: Label = $Panel/VBox/InputLabel
-@onready var help_label: Label = $Panel/VBox/Help
-
-var _cheat_buffer: String = ""
-var _password_input: String = ""
-var _awaiting_password: bool = false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_refresh_ui()
+	if not TrailLab.configured():
+		set_process_input(false)
+		set_process(false)
+		return
+	set_process(GameManager.developer_mode_enabled)
 
-func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventKey):
+
+func _process(dt: float) -> void:
+	if not GameManager.developer_mode_enabled:
+		if is_instance_valid(_badge):
+			_badge.hide()
+		if is_instance_valid(_note):
+			_note.hide()
+		set_process(false)
 		return
-	var key_event := event as InputEventKey
-	if not key_event.pressed or key_event.echo:
-		return
-	if _awaiting_password:
-		_handle_password_input(key_event)
+	if not is_instance_valid(_badge):
+		var caption := Control.new()
+		caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(caption)
+		caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_badge = Book.label(caption, "", Rect2(-232, 14, 210, 30), 16, Book.INK.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+		_note = Book.label(caption, "", Rect2(-560, 47, 538, 31), 17, Book.INK.IVORY, HORIZONTAL_ALIGNMENT_RIGHT)
+		for line in [_note, _badge]:
+			line.anchor_left = 1
+			line.anchor_right = 1
+			line.add_theme_color_override("font_outline_color", Color("#0a1523"))
+			line.add_theme_constant_override("outline_size", 5)
+	var quiet := is_instance_valid(_screen) or get_tree().paused or SceneManager.is_world_input_blocked()
+	_badge.visible = not quiet
+	_badge.text = "试滑   F9" + ("   ·   免伤" if GameManager.developer_invulnerable else "")
+	if GameManager.developer_status_message != _last_status:
+		_last_status = GameManager.developer_status_message
+		_note.text = _last_status
+		_clock = 2.0
+	_note.visible = not quiet and _clock > 0
+	if not quiet:
+		_clock = maxf(0.0, _clock - dt)
+
+
+func _input(event: InputEvent) -> void:
+	if is_instance_valid(_screen) and KeybindManager.panel_back(event):
+		_close()
 		get_viewport().set_input_as_handled()
 		return
-	if GameManager.developer_mode_enabled and _handle_dev_shortcuts(key_event):
+	if not event is InputEventKey or not event.pressed:
+		return
+	var code: Key = event.keycode if event.keycode else event.physical_keycode
+	if is_instance_valid(_screen):
+		if code == KEY_F9 and not event.echo:
+			_close()
+		elif _screen is Console:
+			if code >= KEY_F2 and SHORTCUTS.has(code):
+				if not event.echo:
+					_run(SHORTCUTS[code])
+				get_viewport().set_input_as_handled()
+				return
+			if _screen.handle_key(event):
+				get_viewport().set_input_as_handled()
+			return
+		elif not event.echo:
+			_digit(event, code)
 		get_viewport().set_input_as_handled()
 		return
-	_track_cheat_keyword(key_event)
-
-func _track_cheat_keyword(event: InputEventKey) -> void:
-	if event.unicode <= 0:
+	if event.echo or event.alt_pressed or event.ctrl_pressed or event.meta_pressed or InteractionFocus._blocked():
 		return
-	var character := String.chr(event.unicode)
-	if character.is_empty() or not character.is_valid_identifier():
-		return
-	_cheat_buffer += character.to_lower()
-	if _cheat_buffer.length() > CHEAT_BUFFER_LIMIT:
-		_cheat_buffer = _cheat_buffer.right(CHEAT_BUFFER_LIMIT)
-	if _cheat_buffer.ends_with(CHEAT_KEYWORD):
-		_awaiting_password = true
-		_password_input = ""
-		GameManager.developer_status_message = "请输入密码 123456"
-		_refresh_ui()
-
-func _handle_password_input(event: InputEventKey) -> void:
-	if event.keycode == KEY_ESCAPE:
-		_awaiting_password = false
-		_password_input = ""
-		GameManager.developer_status_message = "已取消开发者模式验证"
-		_refresh_ui()
-		return
-	if event.keycode == KEY_BACKSPACE:
-		if not _password_input.is_empty():
-			_password_input = _password_input.left(_password_input.length() - 1)
-			_refresh_ui()
-		return
-	if event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
-		if _password_input == CHEAT_PASSWORD:
-			GameManager.developer_mode_enabled = true
-			_awaiting_password = false
-			GameManager.developer_status_message = "开发者模式已开启（切换地图/死亡后保持）"
+	var active := GameManager.developer_mode_enabled
+	if not active and event.unicode >= 32:
+		_sequence = (_sequence + String.chr(event.unicode).to_lower()).right(5)
+	if code == KEY_F9 or _sequence == "cheat":
+		_sequence = ""
+		if active:
+			_open()
 		else:
-			_awaiting_password = false
-			_password_input = ""
-			GameManager.developer_status_message = "密码错误，重新输入 cheat 可再次验证"
-		_refresh_ui()
+			_lock()
+	elif active and SHORTCUTS.has(code):
+		_run(SHORTCUTS[code])
+	else:
 		return
-	if event.unicode <= 0:
+	get_viewport().set_input_as_handled()
+
+
+func _lock() -> void:
+	get_tree().paused = true
+	_secret = ""
+	_screen = Control.new()
+	add_child(_screen)
+	_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var paper := Book.image(_screen, Book.NIGHT, Rect2())
+	paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	paper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	var box := Control.new()
+	_screen.add_child(box)
+	box.set_anchors_preset(Control.PRESET_CENTER)
+	box.size = Vector2(412, 352)
+	box.position = (_screen.size - box.size) * 0.5
+	Book.image(box, Book.emblem(Book.SHUT), Rect2(169, 0, 74, 74))
+	Book.title(box, "试滑手册", Rect2(0, 80, 412, 73))
+	_mask = Book.label(box, "", Rect2(0, 162, 412, 45), 26, Book.INK.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	Book.band(box, 211, 49, 363)
+	_message = Book.label(box, "访问码", Rect2(0, 226, 412, 38), 17, Book.TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+	Book.button(box, "返回", Rect2(56, 279, 130, 50), _close)
+	Book.button(box, "解锁", Rect2(226, 279, 130, 50), _submit)
+
+
+func _digit(event: InputEventKey, code: Key) -> void:
+	match code:
+		KEY_ENTER, KEY_KP_ENTER:
+			_submit()
+			return
+		KEY_BACKSPACE:
+			_secret = _secret.left(maxi(0, _secret.length() - 1))
+		_:
+			if _secret.length() >= 16:
+				return
+			if event.unicode >= 48 and event.unicode <= 57:
+				_secret += String.chr(event.unicode)
+			elif code >= KEY_0 and code <= KEY_9:
+				_secret += str(code - KEY_0)
+			elif code >= KEY_KP_0 and code <= KEY_KP_9:
+				_secret += str(code - KEY_KP_0)
+	_mask.text = "•".repeat(_secret.length())
+
+
+func _submit() -> void:
+	var allowed := TrailLab.unlock(_secret)
+	_secret = ""
+	_mask.text = ""
+	if allowed:
+		set_process(true)
+		_open()
+	else:
+		var delay := TrailLab.cooldown()
+		_message.text = "稍后重试 · %d s" % delay if delay > 0 else "访问码不正确"
+
+
+func _open() -> void:
+	if _screen:
+		_screen.queue_free()
+	get_tree().paused = true
+	var panel := Console.new()
+	panel.action.connect(_run)
+	_screen = panel
+	add_child(panel)
+
+
+func _close() -> void:
+	_secret = ""
+	if _screen:
+		_screen.hide()
+		_screen.queue_free()
+		_screen = null
+	get_tree().paused = false
+
+
+func _run(verb: String, arg := "") -> void:
+	if not GameManager.developer_mode_enabled:
 		return
-	var character := String.chr(event.unicode)
-	if character.is_valid_int():
-		_password_input += character
-		_refresh_ui()
-
-func _handle_dev_shortcuts(event: InputEventKey) -> bool:
-	var keycode: int = event.keycode
-	if keycode == KEY_F1 or keycode == KEY_T:
-		_save_snapshot()
-		_teleport_player_to_mouse()
-		return true
-	if keycode == KEY_F2 or keycode == KEY_G:
-		_save_snapshot()
-		GameManager.add_gold(500)
-		GameManager.developer_status_message = "开发者模式：金币 +500"
-		_refresh_ui()
-		return true
-	if keycode == KEY_F3 or keycode == KEY_L:
-		_save_snapshot()
-		_grant_level_up()
-		return true
-	if keycode == KEY_F4 or keycode == KEY_U:
-		_save_snapshot()
-		_apply_full_upgrade()
-		return true
-	if keycode == KEY_F5 or keycode == KEY_Z:
-		_restore_snapshot()
-		return true
-	if keycode == KEY_F6:
-		GameManager.developer_room_debug_visible = not GameManager.developer_room_debug_visible
-		GameManager.developer_status_message = "开发者模式：房间/镜头边界%s" % (
-			"已显示" if GameManager.developer_room_debug_visible else "已隐藏"
-		)
-		_refresh_ui()
-		return true
-	return false
-
-func _teleport_player_to_mouse() -> void:
-	var player: CharacterBody2D = _get_player()
-	if player == null:
-		GameManager.developer_status_message = "开发者模式：当前场景没有玩家"
-		_refresh_ui()
-		return
-	var camera: Camera2D = get_viewport().get_camera_2d()
-	var target_position: Vector2 = camera.get_global_mouse_position() if camera != null else player.get_global_mouse_position()
-	player.global_position = target_position
-	player.velocity = Vector2.ZERO
-	# 不修改 respawn_position/respawn_scene（传送不应该污染复活点数据）
-	GameManager.developer_status_message = "开发者模式：已传送到 (%.0f, %.0f)" % [target_position.x, target_position.y]
-	_refresh_ui()
-
-func _grant_level_up() -> void:
-	if GameManager.player_level >= GameManager._get_level_cap() and GameManager.evolution_count < 3:
-		GameManager.evolve()
-	var next_threshold: int = GameManager.exp_needed_for_next_level()
-	if next_threshold <= 0:
-		GameManager.developer_status_message = "开发者模式：当前已满级"
-		_refresh_ui()
-		return
-	var needed_delta: int = max(next_threshold - GameManager.player_exp, 0)
-	GameManager.gain_exp(needed_delta)
-	GameManager.developer_status_message = "开发者模式：提升到 Lv.%d" % GameManager.player_level
-	_refresh_ui()
-
-func _apply_full_upgrade() -> void:
-	while GameManager.evolution_count < 3:
-		GameManager.evolve()
-	GameManager.set_story_flag("boss1_defeated", true)
-	GameManager.set_story_flag("boss2_defeated", true)
-	GameManager.set_story_flag("boss3_defeated", true)
-	while GameManager.exp_needed_for_next_level() > 0:
-		var needed_delta: int = max(GameManager.exp_needed_for_next_level() - GameManager.player_exp, 0)
-		if needed_delta <= 0:
-			break
-		GameManager.gain_exp(needed_delta)
-	SkillManager.unlock(SkillManager.Skill.ICE_BLADE)
-	EquipmentManager.equip(EquipmentManager.Slot.HELMET, 1)
-	EquipmentManager.equip(EquipmentManager.Slot.GOGGLES, 2)
-	EquipmentManager.equip(EquipmentManager.Slot.SNOWBOARD, 1)
-	EquipmentManager.equip(EquipmentManager.Slot.SUIT, 1)
-	for oath_id in SnowOathManager.OATH_ORDER:
-		SnowOathManager.unlock_oath(oath_id, false)
-	GameManager.add_gold(2000)
-	GameManager.player_hp = GameManager.player_max_hp
-	GameManager.hp_changed.emit(GameManager.player_hp, GameManager.player_max_hp)
-	GameManager.developer_status_message = "开发者模式：已满级、满装、全技能、全雪誓、金币补齐"
-	_refresh_ui()
-
-func _save_snapshot() -> void:
-	var player: CharacterBody2D = _get_player()
-	GameManager.developer_undo_snapshot = {
-		"player_level":     GameManager.player_level,
-		"player_exp":       GameManager.player_exp,
-		"player_hp":        GameManager.player_hp,
-		"player_max_hp":    GameManager.player_max_hp,
-		"evolution_count":  GameManager.evolution_count,
-		"gold":             GameManager.gold,
-		"has_suit_fragment":GameManager.has_suit_fragment,
-		"has_goggles_part": GameManager.has_goggles_part,
-		"story_flags":      GameManager.story_flags.duplicate(true),
-		"respawn_position": GameManager.respawn_position,
-		"equipment_level":  EquipmentManager.equipment_level.duplicate(),
-		"unlocked_level":   EquipmentManager.unlocked_level.duplicate(),
-		"unlocked_skills":  SkillManager.unlocked_skills.duplicate(),
-		"story_log":        StoryLogManager.serialize(),
-		"snow_oaths":       SnowOathManager.serialize(),
-		"player_position":  player.global_position if player != null else Vector2.ZERO,
-	}
-
-func _restore_snapshot() -> void:
-	if GameManager.developer_undo_snapshot.is_empty():
-		GameManager.developer_status_message = "开发者模式：没有可撤销的操作"
-		_refresh_ui()
-		return
-	# GameManager 状态
-	var snapshot: Dictionary = GameManager.developer_undo_snapshot
-	GameManager.player_level    = snapshot["player_level"]
-	GameManager.player_exp      = snapshot["player_exp"]
-	GameManager.player_hp       = snapshot["player_hp"]
-	GameManager.player_max_hp   = snapshot["player_max_hp"]
-	GameManager.evolution_count = snapshot["evolution_count"]
-	GameManager.gold            = snapshot["gold"]
-	GameManager.has_suit_fragment = snapshot["has_suit_fragment"]
-	GameManager.has_goggles_part  = snapshot["has_goggles_part"]
-	GameManager.story_flags       = snapshot.get("story_flags", {}).duplicate(true)
-	GameManager.respawn_position  = snapshot["respawn_position"]
-	GameManager.hp_changed.emit(GameManager.player_hp, GameManager.player_max_hp)
-	GameManager.exp_changed.emit(GameManager.player_exp, GameManager.exp_needed_for_next_level())
-	GameManager.level_up.emit(GameManager.player_level)
-	GameManager.gold_changed.emit(GameManager.gold)
-	GameManager.evolved.emit(GameManager.evolution_count)
-	# 装备状态
-	for slot: int in snapshot["equipment_level"]:
-		EquipmentManager.equipment_level[slot] = snapshot["equipment_level"][slot]
-		EquipmentManager.unlocked_level[slot]  = snapshot["unlocked_level"][slot]
-		EquipmentManager.equipment_changed.emit(slot, EquipmentManager.equipment_level[slot])
-	# 技能状态
-	SkillManager.unlocked_skills = snapshot["unlocked_skills"].duplicate()
-	StoryLogManager.deserialize(snapshot.get("story_log", {}))
-	SnowOathManager.deserialize(snapshot.get("snow_oaths", {}))
-	# 玩家位置
-	var player: CharacterBody2D = _get_player()
-	if player != null:
-		player.global_position = snapshot["player_position"]
-		player.velocity = Vector2.ZERO
-	GameManager.developer_undo_snapshot = {}
-	GameManager.developer_status_message = "开发者模式：已撤销上一次操作"
-	_refresh_ui()
-
-func _get_player() -> CharacterBody2D:
-	var players: Array = get_tree().get_nodes_in_group("player")
-	if players.is_empty():
-		return null
-	return players[0] as CharacterBody2D
-
-func _refresh_ui() -> void:
-	panel.visible = GameManager.developer_mode_enabled or _awaiting_password
-	if not panel.visible:
-		return
-	if _awaiting_password:
-		title_label.text = "开发者模式验证"
-		status_label.text = GameManager.developer_status_message
-		input_label.visible = true
-		input_label.text = "密码: %s" % "*".repeat(_password_input.length())
-		help_label.text = "回车确认，Esc 取消"
-		return
-	title_label.text = "开发者模式"
-	status_label.text = GameManager.developer_status_message
-	input_label.visible = false
-	help_label.text = "F1/T 传送到鼠标位置\nF2/G +500 金币\nF3/L 升 1 级\nF4/U 满级/满装/全技能\nF5/Z 撤销上一次操作\nF6 房间/镜头边界"
+	match verb:
+		"close":
+			_close()
+		"travel":
+			_close()
+			TrailLab.jump_to(arg)
+		"cursor":
+			var p = get_tree().current_scene.get_node("Player")
+			TrailLab.blink(p.get_global_mouse_position())
+		"mark":
+			TrailLab.mark()
+		"back", "recall", "again", "undo", "leave":
+			_close()
+			TrailLab.call(verb)
+		_:
+			TrailLab.tweak(verb)
+	if _screen is Console:
+		_screen.refresh_actions()

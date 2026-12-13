@@ -59,8 +59,8 @@ var current_room_id: String = ""
 var current_room_name: String = ""
 var developer_mode_enabled: bool = false
 var developer_room_debug_visible: bool = false
-var developer_status_message: String = "在游戏中输入 cheat 以开启开发者模式"
-var developer_undo_snapshot: Dictionary = {}
+var developer_status_message := ""
+var developer_invulnerable := false
 var rest_pacing_samples: Array[Dictionary] = []
 
 # ── Signals ────────────────────────────────────────────────
