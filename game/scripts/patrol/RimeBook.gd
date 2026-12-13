@@ -320,6 +320,7 @@ func _blue_harbour() -> void:
 	relay(fog_hat,2,"cove_warm",Objects.LAMP,"引火",{"needs":"pilot_signal","hint":"高台的灯没有应答。"})
 	channel(life_station,5,"cove_warm")
 	reward(life_station,5,Objects.BUOY,"归还","第七个人","船沿齐刷刷刻了六道线。\n他们把落水的第七个人拉上来时，她还高举着不让沾水的药。",["lost_buoy","pilot_signal","cove_warm"],"栈桥下有条断了的浮索。")
+	run_to_fork(life_station, "blue_harbour", routes.rime_tail, base(routes.rime_tail, 1, 0.64))
 
 func _rill_race() -> void:
 	season("rill_race", 2)
@@ -396,7 +397,12 @@ func _tidal_clock() -> void:
 	link(ebb_chime, slack_tide, RIGHT, LEFT)
 	link(slack_tide, high_tide, RIGHT, LEFT)
 	link(high_tide, tide_face, RIGHT, LEFT)
-	link(tide_face, hour_house, RIGHT, 5, "clock_hour", "钟盘缺了半面。", "needle_home")
+	# The dial returns to the other end of the very same clock bench.
+	var walk: PackedVector2Array = hour_house.sections[2].bridge
+	connect_landings(
+		tide_face, base(tide_face, RIGHT), hour_house, Land.foot(walk, hour_house.sections[2].mid + 386.0),
+		"clock_hour", "needle_home", {"hint": "钟盘缺了半面。"}
+	)
 	link(clock_cut, low_tide, 2, 1, "", "", "inlet_freed")
 	link(ebb_chime, tide_face, 6, 3, "", "", "gap_tide")
 	link(high_tide, hour_house, 5, 4, "", "", "tide_return")

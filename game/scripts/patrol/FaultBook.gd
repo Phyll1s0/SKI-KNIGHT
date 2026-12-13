@@ -365,6 +365,7 @@ func _organ_stop() -> void:
 	power(diapason,6,"organ_air")
 	channel(organ_loft,3,"organ_air")
 	reward(organ_loft,6,Objects.ORGAN,"送风","空出来的一个音","他们总在最后一音之前停一停。\n让举着药箱走在最后的那个人，也能从井底答上一声。",["bronze_one","bronze_two","bronze_three","bronze_four","whistle_free","organ_air"],"铜簧两对，银簧一对。折管两端各有一对。")
+	run_to_fork(organ_loft, "organ_stop", routes.empty_cage, base(routes.empty_cage, 0, 0.10))
 
 func _ore_shift() -> void:
 	season("ore_shift", 3)

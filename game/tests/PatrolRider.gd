@@ -360,8 +360,10 @@ func abbey() -> void:
 
 
 func fault() -> void:
-	if complete: await organ_stop()
-	await door("empty_cage")
+	if complete:
+		await organ_stop()
+	else:
+		await door("empty_cage")
 	if complete:
 		await use("fault_reversed", false)
 	await door("east_bearings")
@@ -542,7 +544,6 @@ func blue_harbour() -> void:
 	await use("cove_warm")
 	await door("life_station")
 	await use("blue_harbour")
-	await door("narrows")
 	await door("rime_tail")
 
 func rill_race() -> void:
@@ -670,7 +671,7 @@ func organ_stop() -> void:
 	await signal_pass("organ_air")
 	await door("organ_loft")
 	await use("organ_stop")
-	await door("chime_shore")
+	await door("empty_cage")
 
 func ore_shift() -> void:
 	await door("sorting_gate")
