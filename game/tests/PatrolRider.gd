@@ -76,6 +76,9 @@ func coast(x: float, radius := 12.0) -> void:
 		var keys := [KEY_D if dx > 0 else KEY_A]
 		if p.is_on_floor() and dx * v > 0 and absf(v) > 44 and v * v / 1730 > absf(dx) - 7:
 			keys = [KEY_S]
+		var watch = map.active.actors.get("rain_watch")
+		if is_instance_valid(watch) and absf(p.global_position.x-watch.global_position.x)<652 and absf(v)>205:
+			keys = [KEY_S]
 		_aim(x, keys)
 		trip._hold(keys)
 		await trip._frames(1)
@@ -95,7 +98,7 @@ func _land(x: float, lift: bool = false) -> void:
 	var dx := x - p.position.x
 	var dir := KEY_D if dx > 0 else KEY_A
 	if not lift:
-		await trip._hop(dir, 18)
+		await trip._hop(dir, 31)
 	for tick in 135:
 		dx = x - p.position.x
 		if tick > 3 and p.is_on_floor() and not lift:
@@ -118,23 +121,32 @@ func _approach(place: Vector2) -> void:
 		if not section.has("landing") or section.landing.distance_to(place) > 46:
 			continue
 		if section.has("steps"):
-			var count := 0
-			for target: Vector2 in section.steps:
-				if count == 0:
-					await coast(target.x)
-					if failed:
-						return
-					if p.position.y - field.origin.y > target.y + 2:
-						await trip._hop(KEY_S, 27)
+			# A missed landing has a lower return. Skate back to the foot of
+			# the staircase and take the second approach from nearer the lip.
+			var reached := false
+			for attempt in 2:
+				for j in section.steps.size():
+					var target: Vector2 = section.steps[j]
+					if j == 0:
 						await coast(target.x)
-				else:
-					var previous: Vector2 = section.steps[count - 1]
-					await coast(previous.x + signf(target.x - previous.x) * 72)
-					await _land(target.x)
-				count += 1
-				if p.position.y - field.origin.y > target.y:
-					_fail("step at %s" % target)
-					return
+						if failed: return
+						if p.position.y - field.origin.y > target.y + 2:
+							await trip._hop(KEY_S, 27)
+							await coast(target.x)
+					else:
+						var previous: Vector2 = section.steps[j - 1]
+						var takeoff := 72.0 if attempt == 0 else 98.0
+						await coast(previous.x + signf(target.x - previous.x) * takeoff)
+						await _land(target.x)
+					if failed: return
+					reached = p.position.y - field.origin.y <= target.y
+					if not reached:
+						print("MISSED_STEP ", field.id, " ", target, " ", p.position - field.origin)
+						break
+				if reached: break
+			if not reached:
+				_fail("staircase in " + field.id)
+				return
 		elif section.has("lower"):
 			await coast(section.lower.x)
 			if failed:
@@ -173,7 +185,10 @@ func use(flag: String, expect := true) -> void:
 	await _approach(info.place)
 	if failed:
 		return
-	await trip._tap(KEY_F)
+	if info.kind == "scale":
+		trip._hold([KEY_S])
+	else:
+		await trip._tap(KEY_F)
 	await trip._frames(16)
 	var claimed := StoryLogManager.is_read(flag) if info.kind == "plate" else GameManager.has_story_flag(flag)
 	if claimed != expect:
@@ -218,7 +233,9 @@ func guard(flag: String, side := 1) -> void:
 	if failed or GameManager.has_story_flag(flag):
 		return
 	var enemy = map.active.actors[flag]
-	await coast(enemy.position.x - 204 * side)
+	# Approach before the first tell so neutral braking is not part of a dodge.
+	var gap := 475.0 if flag in ["orbit_watcher","vane_sentinel"] else 204.0
+	await coast(enemy.position.x - gap * side)
 	if failed:
 		return
 	if not await trip._skirmish(str(map.active.name) + "/" + flag):
@@ -226,6 +243,7 @@ func guard(flag: String, side := 1) -> void:
 
 
 func pine() -> void:
+	if complete: await rail_letter()
 	await door("post_yard")
 	if complete:
 		await use("post_sled_away", false)
@@ -234,6 +252,7 @@ func pine() -> void:
 	if complete:
 		await door("pine_cellar")
 		await use("ash_sleeping")
+		await cedar_wax()
 		await door("timber_cut")
 	await door("turn_basin")
 	if complete:
@@ -254,6 +273,7 @@ func pine() -> void:
 		await door("forage")
 	await door("wind_fir")
 	await door("white_mail")
+	if complete: await night_baton()
 	await coast(map.active.route.width - 265)
 
 
@@ -275,10 +295,12 @@ func sawmill() -> void:
 func rime() -> void:
 	if GameManager.player_hp * 3 <= GameManager.player_max_hp:
 		await use("flume_spare")
+	if complete: await blue_harbour()
 	await door("horsehead")
 	if complete:
 		await use("rime_raised", false)
 	await door("shingle")
+	if complete: await rill_race()
 	if complete:
 		await use("level_nick")
 	await door("flood_lamp")
@@ -299,16 +321,19 @@ func rime() -> void:
 	await door("loop_pool")
 	await use("rime_balanced")
 	await door("silt_mouth")
+	if complete: await tidal_clock()
 	await coast(map.active.route.width - 265)
 
 
 func abbey() -> void:
+	if complete: await twin_vanes()
 	await door("weather_tower")
 	if complete:
 		await use("abbey_veered", false)
 	await door("lee_breach")
 	if complete:
 		await use("tattered_sleeve")
+		await woven_shelter()
 	await door("slack_hall")
 	if complete:
 		await door("fold_closet")
@@ -330,10 +355,12 @@ func abbey() -> void:
 	await door("singing_roof")
 	await use("wake_bell_moving")
 	await door("wake_arch")
+	if complete: await rescue_kite()
 	await coast(map.active.route.width - 265)
 
 
 func fault() -> void:
+	if complete: await organ_stop()
 	await door("empty_cage")
 	if complete:
 		await use("fault_reversed", false)
@@ -352,6 +379,7 @@ func fault() -> void:
 		if complete:
 			await use("handed_notes")
 		await door("tooth_cut")
+	if complete: await ore_shift()
 	await door("ladle_yard")
 	await guard("ladle_master")
 	await use("chime_tongue")
@@ -363,6 +391,7 @@ func fault() -> void:
 	await door("undertone")
 	await door("strike_walk")
 	await door("upstroke")
+	if complete: await bronze_eclipse()
 	await door("drawbar")
 	if complete:
 		await door("hammer_crypt")
@@ -372,6 +401,7 @@ func fault() -> void:
 
 
 func lune() -> void:
+	if complete: await waxing_dial()
 	await door("ring_seat")
 	if complete:
 		await use("lunar_drive", false)
@@ -380,6 +410,7 @@ func lune() -> void:
 	if complete:
 		await use("two_poles")
 	await door("pale_caldera")
+	if complete: await old_summit()
 	await door("last_orbit")
 	await guard("orbit_watcher")
 	await use("moon_vernier")
@@ -393,6 +424,7 @@ func lune() -> void:
 	await door("shadow_cup")
 	await door("brass_ridge")
 	await door("east_eye")
+	if complete: await earthshine()
 	await use("focus_halo")
 	await door("ring_seat")
 	await use("lunar_drive")
@@ -403,3 +435,373 @@ func lune() -> void:
 	await door("wane_dock")
 	await use("moon_descender")
 	await coast(map.active.route.width - 265)
+func check_tow(key: String) -> void:
+	if failed: return
+	var car = map.active.get_node_or_null("Tow"+key)
+	if not is_instance_valid(car) or car.rider!=p: _fail("missing freight "+key)
+
+func rest_if_wounded(key: String) -> void:
+	if not failed and GameManager.player_hp*2 < GameManager.player_max_hp and not GameManager.has_story_flag(key):
+		await use(key)
+
+func signal_pass(key: String) -> void:
+	if failed or GameManager.has_story_flag(key): return
+	var segment: Dictionary = {}
+	for section in map.active.route.sections:
+		if section.get("signal","")==key: segment=section
+	if segment.is_empty():
+		_fail("missing signal "+key)
+		return
+	var end: float = segment.start+segment.length
+	await coast(end-50)
+	for lap in 2:
+		if GameManager.has_story_flag(key): return
+		await coast(segment.start+45)
+		if GameManager.has_story_flag(key): return
+		await coast(end-50)
+	if not GameManager.has_story_flag(key): _fail("missed gates "+key)
+
+func rail_letter() -> void:
+	await door("siding")
+	await door("red_intake")
+	await door("mail_pit")
+	await use("take_canvas")
+	await check_tow("take_canvas")
+	await door("red_intake")
+	await check_tow("take_canvas")
+	await door("bore_round")
+	await door("lamp_oil")
+	await use("lamp_fed")
+	await door("steam_house")
+	await use("cancelled_mail")
+	await door("stamp_sort")
+	await door("rope_floor")
+	await use("brass_cord")
+	await door("red_platform")
+	await use("rail_letter")
+	await door("siding")
+	await door("fir_line")
+
+func cedar_wax() -> void:
+	await door("sap_kiln")
+	await door("amber_west")
+	await use("north_resin")
+	await door("blue_pith")
+	await use("heart_oil")
+	await door("spout_run")
+	await door("steamer")
+	await use("tank_switch")
+	await door("pink_pitch")
+	await door("sun_tree")
+	await use("sun_tree_tap")
+	await door("turn_apron")
+	await door("long_wick")
+	await use("winter_wax")
+	await use("cedar_wax")
+	await door("sap_kiln")
+	await door("pine_cellar")
+
+func night_baton() -> void:
+	await door("night_green")
+	await signal_pass("race_start")
+	await door("lantern_mile")
+	await signal_pass("race_coast")
+	await door("thin_span")
+	await signal_pass("race_wide")
+	await door("reed_house")
+	await signal_pass("race_bells")
+	await use("night_relay")
+	await door("frost_hand")
+	await signal_pass("race_turn")
+	await door("bell_cap")
+	await use("bell_twine")
+	await door("lantern_tarn")
+	await signal_pass("race_water")
+	await door("short_rise")
+	await signal_pass("race_end")
+	await door("racer_gate")
+	await use("night_baton")
+	await door("white_mail")
+
+func blue_harbour() -> void:
+	await door("narrows")
+	await door("watch_jetty")
+	await use("floating_lever")
+	await door("skiff_hold")
+	await use("lost_buoy")
+	await door("watch_jetty")
+	await check_tow("lost_buoy")
+	await door("boot_point")
+	await door("moor_line")
+	await door("signal_hill")
+	await use("coals_glow")
+	await use("lighthouse_sees")
+	await door("ice_pilot")
+	await signal_pass("pilot_bells")
+	await use("pilot_signal")
+	await door("fog_hat")
+	await use("cove_warm")
+	await door("life_station")
+	await use("blue_harbour")
+	await door("narrows")
+	await door("rime_tail")
+
+func rill_race() -> void:
+	await door("sluice_house")
+	await door("head_pool")
+	await door("reflected_dam")
+	await use("upper_weir")
+	await door("tube_neck")
+	await door("blue_pump")
+	await use("deep_pump")
+	await use("pump_float")
+	await door("spring_sill")
+	await door("red_pool")
+	await use("red_pigment")
+	await door("hollow_aqueduct")
+	await door("press_gate")
+	await use("check_valve")
+	await use("rill_race")
+	await door("head_pool")
+	await door("sluice_house")
+	await door("shingle")
+
+func tidal_clock() -> void:
+	await door("hour_house")
+	await use("tidal_clock", false)
+	await door("low_tide")
+	await door("pendulum")
+	await signal_pass("open_hour")
+	await door("amber_watch")
+	await use("fast_catch")
+	await door("clock_cut")
+	await door("colour_pass")
+	await door("ebb_chime")
+	await signal_pass("first_wave")
+	await signal_pass("last_wave")
+	await door("slack_tide")
+	await use("slow_catch")
+	await door("high_tide")
+	await door("tide_face")
+	await use("clock_hour")
+	await door("hour_house")
+	await use("tidal_clock")
+	await door("silt_mouth")
+
+func twin_vanes() -> void:
+	await door("wind_mill")
+	await use("twin_vanes", false)
+	await door("west_tooth")
+	await door("spire_knot")
+	await door("cloud_spokes")
+	await use("west_wheel")
+	await door("lee_quarry")
+	await door("wind_mill")
+	await door("boreal_porch")
+	await door("weather_cock")
+	await use("brass_joint")
+	await door("sail_cloister")
+	await door("east_cloth")
+	await use("east_wheel")
+	await door("spire_knot")
+	await door("west_tooth")
+	await door("wind_mill")
+	await use("twin_vanes")
+	await door("nunatak")
+
+func woven_shelter() -> void:
+	await door("dyer_hall")
+	await use("red_bobbin")
+	await door("red_card")
+	await door("spun_walk")
+	await door("shuttle_hull")
+	await use("ash_shuttle")
+	await door("spare_bed")
+	await use("spare_lining")
+	await door("fray_cliff")
+	await door("bright_loom")
+	await use("ready_loom")
+	await door("fray_cliff")
+	await signal_pass("braid_weft")
+	await door("knot_row")
+	await use("strung_warp")
+	await door("camp_cloth")
+	await use("woven_shelter")
+	await door("dyer_hall")
+	await door("lee_breach")
+
+func rescue_kite() -> void:
+	await door("kite_yard")
+	await door("lost_train")
+	await door("folded_wing")
+	await use("swallow_haul")
+	await door("reel_cave")
+	await check_tow("swallow_haul")
+	await use("cotton_reel")
+	await door("feather_gap")
+	await door("shrine_drum")
+	await signal_pass("sound_for_help")
+	await door("sky_stair")
+	await use("cut_frost")
+	await door("tie_light")
+	await use("light_for_help")
+	await door("search_party")
+	await door("paper_wing")
+	await check_tow("swallow_haul")
+	await signal_pass("gather_wind")
+	await use("rescue_kite")
+	await door("folded_wing")
+	await door("lost_train")
+	await door("kite_yard")
+	await door("wake_arch")
+
+func organ_stop() -> void:
+	await door("organ_loft")
+	await use("organ_stop", false)
+	await door("market_echo")
+	await door("bass_court")
+	await signal_pass("bronze_one")
+	await door("stop_box")
+	await use("reed_stopper")
+	await door("bass_court")
+	await signal_pass("bronze_two")
+	await door("prayer_reed")
+	await signal_pass("bronze_three")
+	await door("bent_pipe")
+	await door("air_strut")
+	await door("high_court")
+	await signal_pass("bronze_four")
+	await use("whistle_free")
+	await door("diapason")
+	await signal_pass("organ_air")
+	await door("organ_loft")
+	await use("organ_stop")
+	await door("chime_shore")
+
+func ore_shift() -> void:
+	await door("sorting_gate")
+	await use("cart_chain")
+	await door("spare_axle")
+	await check_tow("cart_chain")
+	await door("heel_brake")
+	await use("weight_in")
+	await door("cup_ring")
+	await signal_pass("cup_motion")
+	await door("heart_rail")
+	await use("foundry_stamp")
+	await door("blue_log")
+	await use("ore_tally")
+	await door("sling_room")
+	await door("bone_scale")
+	await check_tow("cart_chain")
+	await use("weight_out")
+	await door("last_cart")
+	await use("ore_shift")
+	await door("spare_axle")
+	await door("sorting_gate")
+	await door("tooth_cut")
+
+func bronze_eclipse() -> void:
+	await door("casting_sun")
+	await door("west_heat")
+	await door("ore_petal")
+	await use("sun_brace")
+	await door("iris_slit")
+	await use("sun_seed")
+	await door("vesper_dam")
+	await door("bell_water")
+	await signal_pass("water_echo")
+	if not failed and map.active.actors.rain_watch.state != 0: _fail("awoke the listener")
+	await door("flame_basin")
+	await use("molten_gold")
+	await door("sun_tapper")
+	await signal_pass("sun_rings")
+	await use("sun_knocker")
+	await door("eclipse_room")
+	await use("iris_set")
+	await door("melt_nave")
+	await use("bronze_eclipse")
+	await door("casting_sun")
+	await door("upstroke")
+
+func waxing_dial() -> void:
+	await door("star_lobby")
+	await use("gather_brass")
+	await door("mercury_bowl")
+	await door("broken_eye")
+	await use("night_lens")
+	await door("sidereal_stair")
+	await door("morning_glass")
+	await use("dawn_light")
+	await door("two_meridians")
+	await door("evening_glass")
+	await use("dusk_light")
+	await door("tilt_yard")
+	await signal_pass("starlight")
+	await door("pale_scale")
+	await use("waxing_dial")
+	await door("mercury_bowl")
+	await door("star_lobby")
+	await door("eastern_halo")
+
+func old_summit() -> void:
+	await door("moss_gate")
+	await door("flag_base")
+	await vault("rise_one")
+	await door("red_angle")
+	await door("fire_slope")
+	await signal_pass("cross_slope")
+	await door("long_gaze")
+	await use("petal")
+	await door("blue_rise")
+	await vault("rise_two")
+	await door("split_bark")
+	await door("last_banner")
+	await vault("rise_three")
+	await door("old_mark")
+	await use("old_summit")
+	await door("flag_base")
+	await door("moss_gate")
+	await door("pale_caldera")
+
+func vault(key: String) -> void:
+	if failed or GameManager.has_story_flag(key): return
+	var rim:=PackedVector2Array()
+	for s in map.active.route.sections:
+		if s.get("leap","")==key: rim=s.bridge
+	if rim.is_empty():
+		_fail("no pennants "+key)
+		return
+	await coast(rim[0].x+36)
+	if failed: return
+	await trip._hop(KEY_D,25)
+	trip._hold([KEY_D])
+	for k in 480:
+		if p.position.x>rim[2].x-45: break
+		await trip._frames(1)
+	print("TAKEOFF ",key," ",p.position-map.active.route.origin," goal ",rim[2]," speed ",p.velocity)
+	await trip._hop(KEY_D,34)
+	await coast(rim[4].x)
+	if not GameManager.has_story_flag(key): _fail("missed jump "+key)
+
+func earthshine() -> void:
+	await door("return_glow")
+	await use("moon_dust")
+	await door("copper_arc")
+	await door("silver_claw")
+	await door("rim_light")
+	await vault("night_vault")
+	await door("lens_cell")
+	await use("polar_film")
+	await door("white_bow")
+	await use("sky_east")
+	await door("snow_glass")
+	await use("sky_west")
+	await door("crossing_ears")
+	await vault("night_arc")
+	await signal_pass("night_lap")
+	await door("earthrise")
+	await use("earthshine")
+	await door("drift_quiet")
+	await door("return_glow")
+	await door("east_eye")

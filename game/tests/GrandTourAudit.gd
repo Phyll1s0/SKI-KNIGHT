@@ -105,7 +105,7 @@ func _check_collection() -> void:
 
 
 func _run() -> void:
-	pad = false
+	pad = OS.get_cmdline_user_args().has("controller")
 	if not await _start_journey():
 		return
 	if not await _cabin_and_viaduct():

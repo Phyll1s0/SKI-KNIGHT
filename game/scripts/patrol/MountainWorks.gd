@@ -1,5 +1,6 @@
 extends "res://scripts/systems/InteractionTarget.gd"
 
+const Objects := preload("res://scripts/patrol/SideGoods.gd")
 const Timber := preload("res://scripts/patrol/Timber.gd")
 const Relics := preload("res://scripts/systems/TrailRelics.gd")
 const Gear := preload("res://scripts/systems/TrailHardware.gd")
@@ -25,6 +26,8 @@ func _init() -> void:
 func _ready() -> void:
 	var kind: String = data.kind
 	match kind:
+		"relay":
+			main = Objects.at(self,data.object,Vector2.DOWN*Objects.bury(data.object))
 		"medicine":
 			main = Timber.plant(self, Timber.MEDICINE, Vector2.DOWN * 4, 114, 0)
 		"brake":
@@ -37,6 +40,16 @@ func _ready() -> void:
 			main = Timber.plant(self, Timber.SLED, Vector2.DOWN * 2, 109, 0)
 		_:
 			main = _mount(data.prop)
+	if data.flag == "rescue_kite":
+		var flying := Objects.at(self,Objects.FLIER,Vector2(86,-126),98,-1)
+		flying.name = "SignalKite"
+		var line := Line2D.new()
+		line.name = "KiteString"
+		line.default_color = Color("#c7a571")
+		line.width = 1.8
+		line.antialiased = true
+		line.z_index = -2
+		add_child(line)
 	if data.has("part"):
 		var size: Vector2 = Gear.SIZES[data.get("prop", Gear.Part.SHUTTLE)]
 		var seat: Vector2 = data.get("seat", Vector2(0, -size.y * 0.57))
@@ -49,6 +62,17 @@ func _ready() -> void:
 	_caption()
 
 
+func _launch(stage: float) -> void:
+	var kite := $SignalKite as Sprite2D
+	var line := $KiteString as Line2D
+	kite.visible = stage > 0
+	line.visible = kite.visible
+	var height := 97.0 * stage
+	kite.position = Vector2(126 * stage, -34 - height - 42 * sin(stage*PI))
+	kite.rotation = lerpf(-0.38,0.22,stage)
+	var knot := kite.position + Vector2(-12,-54).rotated(kite.rotation)
+	line.points = PackedVector2Array([Vector2(15,-27),knot*0.48+Vector2(2,-3),knot])
+
 func _mount(prop: int) -> Sprite2D:
 	var mechanism := Gear.new()
 	mechanism.part = prop
@@ -60,12 +84,19 @@ func _mount(prop: int) -> Sprite2D:
 func _changed(flag: String, active: bool) -> void:
 	if flag == data.flag:
 		taken = active
-	if flag == data.flag or flag == data.get("needs", ""):
+	if flag == data.flag or flag == data.get("needs", "") or flag in data.get("requires",[]) or (flag == "spare_lining" and data.get("lining",false)):
 		_apply()
 		_caption()
 
 
 func _apply() -> void:
+	if data.kind == "relay":
+		if data.flag == "rescue_kite": _launch(1 if taken else 0)
+		main.modulate = Color.WHITE if _fits() else Color("#8698ab")
+		if taken:
+			main.modulate = Color("#ffe6b9")
+			if data.object == Objects.SAIL: Objects.turn(main)
+			if data.has("dispatch") or data.get("take",false): main.hide()
 	if fitting:
 		fitting.modulate = Color.WHITE if _fits() else Color("#8299a3ae")
 		if taken:
@@ -86,6 +117,10 @@ func _apply() -> void:
 
 
 func _fits() -> bool:
+	if data.get("lining",false) and not EquipmentManager.has_unlocked(EquipmentManager.Slot.SUIT) and not GameManager.has_story_flag("spare_lining"):
+		return false
+	for key: String in data.get("requires",[]):
+		if not GameManager.has_story_flag(key): return false
 	return not data.has("needs") or GameManager.has_story_flag(data.needs)
 
 
@@ -130,9 +165,22 @@ func use_focused() -> void:
 	if data.kind == "sled":
 		get_parent().release_sled(position)
 	GameManager.set_story_flag(data.flag)
+	if data.kind == "relay":
+		if data.flag == "rescue_kite":
+			_launch(0)
+			create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT).tween_method(_launch,0.0,1.0,1.6)
+		if data.has("dispatch"):
+			get_parent().attach_load(data)
+		elif main.visible:
+			var rise := create_tween().set_trans(Tween.TRANS_SINE)
+			rise.tween_property(main,"rotation",0.11,0.1)
+			rise.tween_property(main,"rotation",-0.09,0.14)
+			rise.tween_property(main,"rotation",0.0,0.21)
+		if data.get("finish",false):
+			SoundManager.play_narrative_chime()
 	if data.get("camp", false):
 		get_parent().world.make_camp(global_position + Vector2.UP * 30)
 	if not data.label.is_empty():
 		NotificationManager.show_item_acquired(data.label, "")
-	SoundManager.play_narrative_chime()
+	if not data.get("finish",false): SoundManager.play_narrative_chime()
 	SaveSystem.save()

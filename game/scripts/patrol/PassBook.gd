@@ -78,6 +78,9 @@ func trail(id: String, label: String, station: Vector2, paint: int, bends: Array
 			}
 		)
 	path.append(path[-1] + Vector2.RIGHT * Land.PAD)
+	for segment in sections:
+		if segment.act == WINCH:
+			path = _station_sill(path, segment.start + segment.length*(0.63 if segment.west else 0.37))
 	var origin := Vector2(0, -routes.size() * Land.STRATA)
 	var rect := Rect2(origin, Vector2(path[-1].x, Land.HEIGHT))
 	var route := {
@@ -105,6 +108,22 @@ func trail(id: String, label: String, station: Vector2, paint: int, bends: Array
 	for i in sections.size():
 		_shape(route, i)
 	return route
+
+
+# Give a waiting carriage its own flat sill. On an incline a rider can be
+# close enough to trigger the winch yet below the one-way deck at departure.
+func _station_sill(path: PackedVector2Array, at: float) -> PackedVector2Array:
+	var bed:=PackedVector2Array()
+	var y:=Land.foot(path,at).y
+	for p in path:
+		if p.x < at-350.0: bed.append(p)
+	for dx: float in [-350,-280,-210,-145,-118,118,145,210,280,350]:
+		var sample:=Land.foot(path,at+dx)
+		sample.y=lerpf(y,sample.y,smoothstep(118.0,350.0,absf(dx)))
+		bed.append(sample)
+	for p in path:
+		if p.x > at+350.0: bed.append(p)
+	return bed
 
 
 func right(edge: Dictionary) -> float:
@@ -140,6 +159,7 @@ func stop(edge: Dictionary, i: int, kind: String, flag: String, label := "", opt
 func connect_route(
 	a: Dictionary, pa: int, b: Dictionary, pb: int, lock := "", back_lock := "", opts := {}
 ) -> void:
+	assert(not a.ports.any(func(gate): return gate.target == b.id), "duplicate path %s / %s" % [a.id,b.id])
 	var from := position(a, pa)
 	var to := position(b, pb)
 	var a_side := _connection(a, from, b, to, lock)
@@ -213,7 +233,7 @@ func _shape(edge: Dictionary, i: int) -> void:
 	match sec.act:
 		SPUR, STAMP, SWITCHBACK, COVE, TUNING, DROP:
 			var count := 2 if sec.act in [SPUR, COVE] else (4 if sec.act in [DROP, TUNING] else 3)
-			var run := 256.0 if count <= 3 else 212.0
+			var run := 256.0 if count <= 3 else 238.0
 			var flats: Array[Vector2] = []
 			# Advance along a contour. The final ledge sits over the hollow;
 			# fall through a missed approach to the undamaged lower line.
@@ -227,6 +247,15 @@ func _shape(edge: Dictionary, i: int) -> void:
 				_deck(edge, Land.span(center - half, center + half))
 			sec.steps = flats
 			sec.landing = flats[-1] + Vector2.UP * 6
+			# On a falling face the downhill side can be far below the steps.
+			# Give a skier coasting off the last sill a real, reachable runout.
+			var return_lip: Vector2 = flats[-1]
+			for k in 3:
+				var toe := return_lip+Vector2(365.0*dir,196.0)
+				if Land.foot(bed,toe.x).y < return_lip.y+288:
+					break
+				_deck(edge,Land.span(toe-Vector2(162,18*dir),toe+Vector2(162,18*dir)))
+				return_lip = toe
 		OVERLOOK, BRIDGE, TRESTLE, TRAVERSE, FORK:
 			var start := base(edge, i, 0.16)
 			var finish := base(edge, i, 0.84)
@@ -274,6 +303,23 @@ func _shape(edge: Dictionary, i: int) -> void:
 				var lip := high - Vector2.RIGHT * dir * 263 + Vector2.DOWN * rise * 0.5
 				if Land.foot(bed, lip.x).y > lip.y + 70.0:
 					_deck(edge, Land.span(lip - Vector2.RIGHT * 147, lip + Vector2.RIGHT * 147))
-			var toe := end + Vector2.RIGHT * dir * 227 + Vector2.DOWN * 193
-			if Land.foot(bed, toe.x).y > toe.y + 74.0:
-				_deck(edge, Land.span(toe - Vector2.RIGHT * 173, toe + Vector2.RIGHT * 169))
+			_runout(edge, end + Vector2.DOWN * 56, dir)
+
+
+func _runout(edge: Dictionary, lip: Vector2, dir: int) -> void:
+	# On a descending face a short horizontal sill can still leave a full
+	# storey below it. Trace the snow under both the take-off and landing.
+	var bed: PackedVector2Array = edge.ground
+	for step in 3:
+		var touch := lip.x + dir * 330.0
+		var travel := lip.x + dir * 655.0
+		var depth := maxf(Land.foot(bed, touch).y, Land.foot(bed, travel).y) - lip.y
+		if depth <= 258.0:
+			break
+		var a := lip + Vector2(49.0 * dir, minf(depth * 0.39, 132.0))
+		var b := Vector2(lip.x + 487.0 * dir, minf(lip.y + depth * 0.56, lip.y + 216.0))
+		a.y = minf(a.y, Land.foot(bed, a.x).y - 35.0)
+		b.y = minf(b.y, Land.foot(bed, b.x).y - 38.0)
+		if b.y < a.y - 34.0: break
+		_deck(edge, Land.span(a,b) if dir>0 else Land.span(b,a))
+		lip = b

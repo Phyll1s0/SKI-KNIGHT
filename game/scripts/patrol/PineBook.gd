@@ -1,4 +1,4 @@
-extends "res://scripts/patrol/PassBook.gd"
+extends "res://scripts/patrol/ExpeditionBook.gd"
 
 const Fittings := preload("res://scripts/systems/TrailHardware.gd").Part
 
@@ -351,3 +351,126 @@ func _init() -> void:
 		"灯下的旧名册",
 		{"story": "我第一次跟师父进山，就是她替我在这里签的名。\n她的名字下面，有四个淡淡的指印。", "prop": Fittings.PENDANT}
 	)
+	_rail_letter()
+
+	_cedar_wax()
+
+	_night_baton()
+
+func _rail_letter() -> void:
+	season("rail_letter", 0)
+	var siding := reach("siding", "电铃岔口", Vector2(-1,3), -1, [
+		bend(Land.SPRING, POSTS,true),bend(Land.NARROW, SPUR),bend(Land.MEADOW, BRIDGE),bend(Land.WEIR, DIVE,true),bend(Land.SHELF, FORK),bend(Land.SLIP, FIR),bend(Land.BANK, GLIDE)])
+	var red_intake := reach("red_intake", "岩松分拣线", Vector2(-2,3), -1, [
+		bend(Land.FAN, GLIDE),bend(Land.BELL, TORCH),bend(Land.HUMP, SHEPHERD,true),bend(Land.SLIP, SPUR),bend(Land.WAVE, TRAVERSE),bend(Land.DELTA, FIR,true),bend(Land.BEND, POSTS)])
+	var mail_pit := reach("mail_pit", "无名取件间", Vector2(-2,4), 3, [
+		bend(Land.SHELF, RUSH),bend(Land.BANK, FIR,true),bend(Land.KNEE, DRUM),bend(Land.TWIN, BRIDGE,true),bend(Land.NARROW, TORCH),bend(Land.DELTA, SPUR),bend(Land.SWITCH, GLIDE)],true)
+	var bore_round := reach("bore_round", "雪道涵洞", Vector2(-3,3), 0, [
+		bend(Land.MEADOW, OVERLOOK),bend(Land.SHELF, TORCH,true),bend(Land.DRUMLIN, GLIDE),bend(Land.TWIN, FIR),bend(Land.NARROW, BRIDGE),bend(Land.MORAINE, RUSH,true),bend(Land.WEIR, DRUM),bend(Land.KNEE, POSTS)])
+	var lamp_oil := reach("lamp_oil", "灯油坡", Vector2(-3,2), -1, [
+		bend(Land.FAN, SHEPHERD,true),bend(Land.SWITCH, CARVE),bend(Land.CREVASSE, TORCH),bend(Land.MEADOW, WINCH),bend(Land.NARROW, DIVE),bend(Land.BELL, TRAVERSE),bend(Land.BANK, POSTS)])
+	var steam_house := reach("steam_house", "司炉小屋", Vector2(-3,1), 4, [
+		bend(Land.BELL, GLIDE),bend(Land.SLIP, DRUM,true),bend(Land.TROUGH, POSTS),bend(Land.HUMP, FIR),bend(Land.TWIN, STAMP,true),bend(Land.RUNOUT, CARVE),bend(Land.FAN, TORCH)])
+	var stamp_sort := reach("stamp_sort", "退信浮桥", Vector2(-2,1), -1, [
+		bend(Land.DRUMLIN, GLIDE,true),bend(Land.SHELF, BRIDGE),bend(Land.NARROW, FIR),bend(Land.ICEFALL, TRAVERSE,true),bend(Land.BEND, CARVE),bend(Land.BELL, FORK),bend(Land.WEIR, POSTS)])
+	var rope_floor := reach("rope_floor", "铁索层", Vector2(-2,2), 2, [
+		bend(Land.MORAINE, CREST),bend(Land.BANK, SHEPHERD),bend(Land.TWIN, DRUM),bend(Land.WAVE, BRIDGE),bend(Land.NEEDLE, GLIDE,true),bend(Land.SHELF, WINCH),bend(Land.MEADOW, FIR,true)])
+	var red_platform := reach("red_platform", "回信月台", Vector2(-1,2), -1, [
+		bend(Land.WEIR, BRIDGE),bend(Land.BOWL, DRUM,true),bend(Land.SPRING, OVERLOOK),bend(Land.FAN, SHEPHERD,true),bend(Land.BANK, FIR),bend(Land.MEADOW, SPUR),bend(Land.TROUGH, GLIDE)])
+	link(routes.fir_line, siding, 3, LEFT)
+	link(siding, red_intake, RIGHT, LEFT)
+	link(red_intake, mail_pit, 3, LEFT)
+	link(red_intake, bore_round, RIGHT, LEFT, "take_canvas", "袋架空了。低处还悬着一根皮带。")
+	link(bore_round, lamp_oil, RIGHT, LEFT)
+	link(lamp_oil, steam_house, RIGHT, LEFT, "lamp_fed", "司炉小屋的灯熄着。")
+	link(steam_house, stamp_sort, RIGHT, LEFT, "cancelled_mail", "邮戳还没落下。")
+	link(stamp_sort, rope_floor, RIGHT, LEFT)
+	link(rope_floor, red_platform, RIGHT, LEFT)
+	link(red_platform, siding, RIGHT, 1, "rail_letter", "邮车还停在台边。", "rail_tram_return")
+	dispatch(mail_pit,5,"take_canvas","rail_letter",Objects.BAG,"背上信袋")
+	relay(lamp_oil,3,"lamp_fed",Objects.LAMP,"添灯油")
+	relay(steam_house,4,"cancelled_mail",Objects.BOX,"盖戳",{"needs":"take_canvas","hint":"投递口有一道褪色的皮带印。"})
+	relay(rope_floor,5,"brass_cord",Objects.BANNER,"拉索")
+	reward(red_platform,5,Objects.BOX,"交信","最后一趟邮车","最旧的那封，收件人一栏写着我的小名。\n拆开才知道，我刚学会刹车的那天，师父给整条线写了信。",["brass_cord","cancelled_mail"],"候车铃没响，铁索上还挂着雪。")
+
+func _cedar_wax() -> void:
+	season("cedar_wax", 4)
+	var sap_kiln := reach("sap_kiln", "炭窑后墙", Vector2(0,1), 3, [
+		bend(Land.MEADOW, TORCH),bend(Land.DELTA, CARVE,true),bend(Land.RUNOUT, SPUR),bend(Land.HUMP, CREST),bend(Land.SHELF, OVERLOOK,true),bend(Land.BELL, POSTS),bend(Land.WEIR, DRUM)])
+	var amber_west := reach("amber_west", "背阴松坡", Vector2(-1,1), -1, [
+		bend(Land.FAN, POSTS,true),bend(Land.SWITCH, FIR),bend(Land.HEADWALL, DIVE),bend(Land.SHELF, BRIDGE),bend(Land.TWIN, GLIDE),bend(Land.SLIP, SPUR),bend(Land.NARROW, DRUM)])
+	var blue_pith := reach("blue_pith", "树心空井", Vector2(-1,0), 0, [
+		bend(Land.KNEE, GLIDE),bend(Land.SPRING, TORCH,true),bend(Land.MORAINE, TRESTLE),bend(Land.MEADOW, FIR,true),bend(Land.BOWL, GUST),bend(Land.FAN, CARVE,true)],true)
+	var spout_run := reach("spout_run", "树梢流道", Vector2(0,0), -1, [
+		bend(Land.TWIN, CARVE),bend(Land.SERRATE, TORCH,true),bend(Land.DELTA, SWITCHBACK),bend(Land.TROUGH, HEADWIND),bend(Land.BEND, CREST),bend(Land.RUNOUT, DRUM,true),bend(Land.NARROW, FORK),bend(Land.SWITCH, GLIDE)])
+	var steamer := reach("steamer", "移桶台", Vector2(1,0), 4, [
+		bend(Land.BOWL, OVERLOOK),bend(Land.MEADOW, WINCH),bend(Land.TWIN, CARVE,true),bend(Land.HUMP, CREST),bend(Land.BANK, TRAVERSE),bend(Land.FAN, RUSH),bend(Land.WEIR, TORCH)])
+	var pink_pitch := reach("pink_pitch", "晨脂林", Vector2(1,-1), -1, [
+		bend(Land.HEADWALL, FIR),bend(Land.FAN, RUSH),bend(Land.SPRING, FORK,true),bend(Land.WAVE, DIVE),bend(Land.SHELF, GLIDE),bend(Land.DELTA, SPUR,true),bend(Land.CREVASSE, TORCH)])
+	var sun_tree := reach("sun_tree", "向阳树脊", Vector2(2,-1), -1, [
+		bend(Land.TROUGH, POSTS),bend(Land.ICEFALL, BRIDGE),bend(Land.MEADOW, DRUM),bend(Land.SHELF, OVERLOOK,true),bend(Land.SWITCH, FIR),bend(Land.NARROW, TRAVERSE),bend(Land.SLIP, STAMP,true),bend(Land.FAN, CARVE)])
+	var turn_apron := reach("turn_apron", "锅炉护墙", Vector2(2,0), 4, [
+		bend(Land.MEADOW, GLIDE),bend(Land.BELL, SWITCHBACK),bend(Land.KNEE, DIVE,true),bend(Land.HEADWALL, TORCH),bend(Land.WEIR, BRIDGE),bend(Land.TROUGH, RUSH,true),bend(Land.DRUMLIN, POSTS)])
+	var long_wick := reach("long_wick", "蜡线吊桥", Vector2(1,1), -1, [
+		bend(Land.WEIR, CARVE,true),bend(Land.DELTA, TRAVERSE),bend(Land.SPRING, DRUM),bend(Land.BOWL, FIR),bend(Land.MORAINE, GLIDE),bend(Land.WAVE, SPUR),bend(Land.FAN, POSTS,true)])
+	link(routes.pine_cellar, sap_kiln, LEFT, LEFT)
+	link(sap_kiln, amber_west, RIGHT, LEFT)
+	link(sap_kiln,spout_run,4,1)
+	link(amber_west, blue_pith, RIGHT, LEFT)
+	link(blue_pith, spout_run, RIGHT, LEFT)
+	link(spout_run, steamer, RIGHT, LEFT)
+	link(steamer, pink_pitch, 1, LEFT)
+	link(pink_pitch, sun_tree, RIGHT, LEFT)
+	link(sun_tree, turn_apron, RIGHT, LEFT)
+	link(turn_apron, long_wick, RIGHT, LEFT)
+	link(long_wick, sap_kiln, RIGHT, 2, "cedar_wax", "木桶上有三道颜色不同的蜡印。", "spirit_seal")
+	link(steamer, turn_apron, RIGHT, 1, "sun_tree_tap", "朝阳那只木桶还没挂回。", "turned_resin")
+	relay(amber_west,5,"north_resin",Objects.SAP,"舀松脂",{"take":true})
+	relay(blue_pith,4,"heart_oil",Objects.SAP,"接树油",{"take":true})
+	relay(steamer,0,"tank_switch",Objects.SLUICE,"开蒸汽")
+	power(steamer,1,"tank_switch")
+	relay(sun_tree,6,"sun_tree_tap",Objects.SAP,"刮树蜡",{"take":true})
+	relay(long_wick,2,"winter_wax",Objects.LAMP,"点炉",{"requires":["heart_oil","north_resin","sun_tree_tap"],"hint":"还缺一道香气。树心、阴坡、向阳面。"})
+	reward(long_wick,5,Objects.SAP,"收蜡","一枚暖手的蜡","她教我把板翻过来，在板底画小小的圆。\n如今剥掉一冬的蜡，最底下，还有我小时候歪歪扭扭的圆。",["winter_wax"],"炉膛还是凉的。")
+
+func _night_baton() -> void:
+	season("night_baton", 0)
+	var night_green := reach("night_green", "起铃坪", Vector2(5,4), -1, [
+		bend(Land.SHELF, CARVE),bend(Land.SPRING, DRUM),bend(Land.TWIN, BRIDGE,true),bend(Land.BELL, RUSH),bend(Land.MORAINE, FIR,true),bend(Land.SWITCH, GLIDE),bend(Land.FAN, POSTS)])
+	var lantern_mile := reach("lantern_mile", "长灯岭", Vector2(6,4), -1, [
+		bend(Land.BELL, CARVE),bend(Land.CREVASSE, TRAVERSE),bend(Land.DRUMLIN, CREST,true),bend(Land.SWITCH, POSTS),bend(Land.BANK, RUSH),bend(Land.WEIR, OVERLOOK),bend(Land.MEADOW, TORCH,true)])
+	var thin_span := reach("thin_span", "狭湾门", Vector2(7,4), 0, [
+		bend(Land.SWITCH, HEADWIND),bend(Land.WEIR, TRAVERSE,true),bend(Land.DELTA, RUSH),bend(Land.SHELF, FIR),bend(Land.SLIP, BRIDGE),bend(Land.MEADOW, GLIDE),bend(Land.NARROW, DRUM)])
+	var reed_house := reach("reed_house", "旧竞逐台", Vector2(7,3), -1, [
+		bend(Land.FAN, DRUM),bend(Land.SPRING, FIR),bend(Land.KNEE, SHEPHERD,true),bend(Land.SHELF, SPUR),bend(Land.FAN, CARVE),bend(Land.BOWL, FORK,true),bend(Land.ICEFALL, GLIDE)])
+	var frost_hand := reach("frost_hand", "凝霜弯", Vector2(7,2), 2, [
+		bend(Land.MEADOW, CARVE),bend(Land.WEIR, HEADWIND,true),bend(Land.HUMP, BRIDGE,true),bend(Land.SWITCH, FIR),bend(Land.DELTA, TORCH),bend(Land.BELL, RUSH),bend(Land.FAN, TRAVERSE)])
+	var bell_cap := reach("bell_cap", "织铃工坊", Vector2(6,2), -1, [
+		bend(Land.BELL, GLIDE),bend(Land.FAN, TORCH,true),bend(Land.MORAINE, POSTS),bend(Land.DELTA, DRUM),bend(Land.NARROW, SPUR),bend(Land.MEADOW, FIR)],true)
+	var lantern_tarn := reach("lantern_tarn", "望月湖肩", Vector2(6,3), -1, [
+		bend(Land.BANK, RUSH),bend(Land.TROUGH, BRIDGE,true),bend(Land.SHELF, DIVE),bend(Land.SPRING, POSTS,true),bend(Land.FAN, CARVE),bend(Land.BEND, TRESTLE),bend(Land.TUNNEL, GLIDE)])
+	var short_rise := reach("short_rise", "薄暮折线", Vector2(5,2), 0, [
+		bend(Land.FAN, CREST),bend(Land.DELTA, DRUM,true),bend(Land.DRUMLIN, CARVE),bend(Land.SWITCH, OVERLOOK),bend(Land.MEADOW, FIR),bend(Land.TROUGH, GLIDE),bend(Land.SPRING, TORCH)])
+	var racer_gate := reach("racer_gate", "听铃屋", Vector2(4,2), -1, [
+		bend(Land.CREVASSE, CARVE),bend(Land.FAN, FIR),bend(Land.WEIR, GLIDE),bend(Land.WAVE, TRAVERSE,true),bend(Land.MEADOW, DRUM),bend(Land.SWITCH, SPUR),bend(Land.HUMP, RUSH)])
+	link(routes.white_mail, night_green, 3, LEFT)
+	link(night_green, lantern_mile, RIGHT, LEFT)
+	link(lantern_mile, thin_span, RIGHT, LEFT, "", "")
+	link(thin_span, reed_house, RIGHT, LEFT)
+	link(reed_house, frost_hand, RIGHT, LEFT)
+	link(frost_hand, bell_cap, RIGHT, LEFT)
+	link(bell_cap, lantern_tarn, RIGHT, LEFT)
+	link(lantern_tarn, short_rise, RIGHT, LEFT)
+	link(short_rise, racer_gate, RIGHT, LEFT)
+	link(racer_gate, routes.white_mail, RIGHT, 1, "night_baton", "铃声还没传到。", "night_shuttle")
+	link(lantern_mile, lantern_tarn, 5, 1, "", "")
+	signal_run(night_green,0,"race_start",242)
+	signal_run(lantern_mile,3,"race_coast",265)
+	signal_run(thin_span,2,"race_wide",284)
+	signal_run(reed_house,0,"race_bells",0)
+	relay(reed_house,3,"night_relay",Objects.BANNER,"接旗",{"requires":["race_start","race_coast","race_wide","race_bells"],"hint":"灯的铜片要在风里振响。坪、岭、狭湾，还有屋前的两只铃。"})
+	signal_run(frost_hand,5,"race_turn",318)
+	relay(bell_cap,4,"bell_twine",Objects.LOOM,"编带")
+	signal_run(lantern_tarn,4,"race_water",304)
+	signal_run(short_rise,1,"race_end",0)
+	reward(racer_gate,5,Objects.BANNER,"系铃","山路上的星星","规矩是跑头名的去熄灯。\n我们都记着一条，偏偏忘了那句话的后半句：要等最后一个人到家。",["night_relay","race_turn","bell_twine","race_water","race_end"],"接旗要从旧台来。冰弯、工坊、湖肩、薄暮的灯都亮了吗？")

@@ -12,7 +12,7 @@ import tempfile
 GAME = Path(__file__).resolve().parents[1]
 SUITES = {
     "flow": ("CampaignLifecycle", "CampaignRoute", "MapGateFlow", "TrailStation", "FieldFolio", "Homecoming",
-             "GrandTour", "RidgeJourney", "PassExtension", "CourseRun", "CompassJourney", "WindPace"),
+             "GrandTour", "RidgeFloor", "RidgeJourney", "PassExtension", "CourseRun", "CompassJourney", "WindPace"),
     "animation": ("VisualAudio", "EnemyState", "RiderRecovery", "LatePatrol",
                   "RegionalRoster", "AlpineDuel", "FoundryCombat", "Workshop", "MotionContinuity"),
 }
@@ -98,6 +98,8 @@ def main():
             for fps in rates:
                 title = f"{label} ({fps} fps)" if len(rates) > 1 else label
                 limit = 470000 if "Journey" in label or label.startswith(("Homecoming", "PassExtension")) else 42000
+                if label == "RidgeFloorAudit":
+                    limit = 125000
                 if label.startswith("FirstAscent"):
                     limit = 165000
                 if label == "GrandTourAudit":

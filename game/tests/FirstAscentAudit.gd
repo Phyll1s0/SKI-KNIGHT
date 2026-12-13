@@ -240,7 +240,7 @@ func _skirmish(actor: String) -> bool:
 	var charging: bool = enemy.scene_file_path.ends_with("/RedSailCaptain.tscn")
 	var lunar: bool = enemy.scene_file_path.ends_with("/AstralPriestess.tscn")
 	var clearing_charge := false
-	for i in (3200 if lunar else 950):
+	for i in (3200 if lunar else (1350 if charging else 950)):
 		low = mini(low, GameManager.player_hp)
 		if not is_instance_valid(rider) or rider._is_dead:
 			_fail("lost to " + actor)
@@ -260,7 +260,7 @@ func _skirmish(actor: String) -> bool:
 			keys = [toward]
 		# At one blade's reach the second bell comes back late. Let it leave before jumping.
 		var echo: bool = enemy.scene_file_path.ends_with("/BellCourier.tscn") and enemy.enraged
-		if charging and enemy.state==enemy.Beat.TELL and enemy.warning-enemy.age<0.24:
+		if charging and enemy.state==enemy.Beat.TELL and enemy.warning-enemy.age<0.32:
 			clearing_charge = true
 		# Three columns 124 apart. Slide into the interval, not up into the second fall.
 		if lunar:
@@ -272,6 +272,8 @@ func _skirmish(actor: String) -> bool:
 				else:
 					keys = [KEY_D if lane>0 else KEY_A]
 				evaded = true
+		elif charging and enemy.state==enemy.Beat.TELL and dx<178 and absf(rider.velocity.x)>40:
+			keys=[KEY_S]
 		elif charging and clearing_charge and enemy.state in [enemy.Beat.TELL,enemy.Beat.COMMIT]:
 			keys = [KEY_SPACE] if enemy.state==enemy.Beat.TELL or enemy.age<0.31 else [KEY_S]
 			evaded = true

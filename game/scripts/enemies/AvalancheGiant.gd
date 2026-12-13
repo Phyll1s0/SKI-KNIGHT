@@ -678,6 +678,16 @@ func _reposition_during_recovery(delta: float, duration: float, distance: float,
 	var delta_x := _player.global_position.x - global_position.x
 	if _state_timer > duration - 0.14 and absf(delta_x) > 12.0:
 		_set_facing(delta_x)
+	# At the edge, the skiable run-out is behind the giant. Plant the
+	# chain and recoil toward the middle instead of pinning the rider.
+	if _phase2 and _last_attack in ["rush","reel"] and arena_max_x > arena_min_x:
+		var margin := minf(_player.global_position.x - arena_min_x, arena_max_x - _player.global_position.x)
+		if margin < 76.0 and absf(delta_x) < 230.0:
+			var center := (arena_min_x + arena_max_x)*0.5
+			var roll := clampf(_state_timer / duration,0.0,1.0)
+			var release := signf(center-global_position.x)*335.0*sin(PI*roll)
+			velocity.x = move_toward(velocity.x,release,2100.0*delta)
+			return
 	velocity.x = _COMBAT_RULES.get_recovery_velocity(
 		velocity.x, delta_x, _state_timer, duration, distance, speed, delta
 	)

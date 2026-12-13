@@ -1,4 +1,4 @@
-extends "res://scripts/patrol/PassBook.gd"
+extends "res://scripts/patrol/ExpeditionBook.gd"
 
 const Fittings := preload("res://scripts/systems/TrailHardware.gd").Part
 
@@ -288,3 +288,145 @@ func _init() -> void:
 		"旗绳绷紧了",
 		{"prop": Fittings.FORKS, "needs": "abbey_veered", "verb": "提旗"}
 	)
+	_twin_vanes()
+
+	_woven_shelter()
+
+	_rescue_kite()
+
+func _twin_vanes() -> void:
+	season("twin_vanes", 1)
+	var wind_mill := reach("wind_mill", "风门阶", Vector2(0,2), -1, [
+		bend(Land.SHELF, SHEPHERD),bend(Land.TROUGH, TRESTLE),bend(Land.FAN, GUST),bend(Land.SWITCH, FIR),bend(Land.KNEE, GLIDE,true),bend(Land.WEIR, FLUE),bend(Land.ICEFALL, RUSH)])
+	var west_tooth := reach("west_tooth", "西齿界", Vector2(-1,2), 0, [
+		bend(Land.BELL, CREST),bend(Land.TWIN, POSTS),bend(Land.NARROW, BRIDGE,true),bend(Land.MEADOW, HEADWIND),bend(Land.HEADWALL, SHEPHERD),bend(Land.RUNOUT, CARVE,true),bend(Land.MORAINE, OVERLOOK),bend(Land.BANK, RUSH)])
+	var spire_knot := reach("spire_knot", "绕索塔", Vector2(-2,2), -1, [
+		bend(Land.MORAINE, CREST),bend(Land.DELTA, WINCH),bend(Land.BOWL, RUSH),bend(Land.MEADOW, GLIDE),bend(Land.SPRING, FIR),bend(Land.BANK, SWITCHBACK),bend(Land.DRUMLIN, SHEPHERD)])
+	var cloud_spokes := reach("cloud_spokes", "拨云西翼", Vector2(-2,1), -1, [
+		bend(Land.NEEDLE, CARVE,true),bend(Land.NARROW, DIVE),bend(Land.FAN, TRESTLE),bend(Land.TROUGH, TORCH),bend(Land.SHELF, STAMP),bend(Land.ICEFALL, DRUM),bend(Land.WEIR, GUST)])
+	var lee_quarry := reach("lee_quarry", "旧压石场", Vector2(-1,1), 3, [
+		bend(Land.SPRING, HEADWIND),bend(Land.SERRATE, TORCH),bend(Land.RUNOUT, POSTS),bend(Land.SWITCH, CREST),bend(Land.KNEE, BRIDGE),bend(Land.DELTA, FIR),bend(Land.ICEFALL, RUSH)])
+	var boreal_porch := reach("boreal_porch", "北檐", Vector2(0,1), 1, [
+		bend(Land.WAVE, CARVE,true),bend(Land.WEIR, TORCH),bend(Land.BELL, WINCH),bend(Land.SPRING, SHEPHERD),bend(Land.HUMP, TRAVERSE),bend(Land.DELTA, FIR),bend(Land.BANK, GLIDE)])
+	var weather_cock := reach("weather_cock", "黄铜轴室", Vector2(0,0), 2, [
+		bend(Land.HEADWALL, GLIDE),bend(Land.MEADOW, STAMP),bend(Land.NARROW, DIVE),bend(Land.SERRATE, TORCH),bend(Land.TWIN, CREST),bend(Land.FAN, RUSH,true)],true)
+	var sail_cloister := reach("sail_cloister", "折帆回廊", Vector2(-1,0), -1, [
+		bend(Land.KNEE, DRUM),bend(Land.FAN, HEADWIND),bend(Land.WEIR, OVERLOOK),bend(Land.SPRING, GLIDE,true),bend(Land.MORAINE, DIVE),bend(Land.BANK, CARVE),bend(Land.NARROW, TRESTLE),bend(Land.DELTA, POSTS)])
+	var east_cloth := reach("east_cloth", "日出东翼", Vector2(-2,0), -1, [
+		bend(Land.MORAINE, OVERLOOK,true),bend(Land.BOWL, CREST),bend(Land.FAN, HEADWIND),bend(Land.TWIN, CARVE,true),bend(Land.RUNOUT, TUNING),bend(Land.SHELF, GLIDE),bend(Land.DRUMLIN, TORCH)])
+	link(routes.nunatak, wind_mill, 2, LEFT)
+	link(wind_mill, west_tooth, RIGHT, LEFT)
+	link(west_tooth, spire_knot, RIGHT, LEFT)
+	link(spire_knot, cloud_spokes, RIGHT, LEFT)
+	link(cloud_spokes, lee_quarry, 6, LEFT)
+	link(lee_quarry, wind_mill, RIGHT, 2, "", "", "west_rigging")
+	link(wind_mill, boreal_porch, 5, LEFT)
+	link(boreal_porch, weather_cock, RIGHT, LEFT)
+	link(weather_cock, sail_cloister, RIGHT, LEFT)
+	link(sail_cloister, east_cloth, RIGHT, LEFT)
+	link(east_cloth, spire_knot, RIGHT, 1, "", "", "draper_hoist")
+	link(east_cloth, cloud_spokes, 0, 2, "", "", "overlap")
+	link(lee_quarry, boreal_porch, 4, 2, "east_wheel", "东翼的绳索还没收紧。", "crosswind_hook")
+	relay(cloud_spokes,4,"west_wheel",Objects.SAIL,"拨帆")
+	channel(cloud_spokes,6,"west_wheel")
+	channel(wind_mill,2,"west_wheel")
+	relay(weather_cock,1,"brass_joint",Objects.GEAR,"取轴销",{"take":true})
+	relay(east_cloth,4,"east_wheel",Objects.SAIL,"张帆",{"needs":"brass_joint","hint":"轴座上有新磨过的铜痕。"})
+	power(spire_knot,1,"east_wheel")
+	power(boreal_porch,2,"east_wheel")
+	reward(wind_mill,1,Objects.SAIL,"并网","剪开的云","东翼把风送进了云里，西翼又把它吹回来。\n师父总把晾药的布架在这两股风交手的地方。",["west_wheel","east_wheel"],"长索一头绕过西齿，一头伸向北檐。")
+
+func _woven_shelter() -> void:
+	season("woven_shelter", 2)
+	var dyer_hall := reach("dyer_hall", "晒布场", Vector2(2,4), -1, [
+		bend(Land.TWIN, CARVE),bend(Land.BANK, BRIDGE),bend(Land.DRUMLIN, TORCH),bend(Land.SLIP, SHEPHERD,true),bend(Land.SPRING, WINCH),bend(Land.TUNNEL, STAMP),bend(Land.ICEFALL, RUSH)])
+	var red_card := reach("red_card", "绒梳垛", Vector2(1,4), 0, [
+		bend(Land.TWIN, POSTS,true),bend(Land.SPRING, HEADWIND),bend(Land.MEADOW, TRAVERSE),bend(Land.WEIR, DIVE),bend(Land.SERRATE, TORCH),bend(Land.KNEE, RUSH),bend(Land.DELTA, FORK)])
+	var spun_walk := reach("spun_walk", "纺线天梯", Vector2(0,4), -1, [
+		bend(Land.BANK, CREST),bend(Land.WAVE, TRAVERSE),bend(Land.FAN, SHEPHERD),bend(Land.BELL, GLIDE,true),bend(Land.WEIR, FLUE),bend(Land.NARROW, DRUM),bend(Land.SHELF, GLIDE)])
+	var shuttle_hull := reach("shuttle_hull", "悬梭间", Vector2(0,5), 2, [
+		bend(Land.MORAINE, TORCH),bend(Land.KNEE, DIVE,true),bend(Land.FAN, POSTS),bend(Land.WEIR, HEADWIND),bend(Land.DELTA, TUNING),bend(Land.DRUMLIN, CREST),bend(Land.BANK, OVERLOOK)])
+	var bright_loom := reach("bright_loom", "日织堂", Vector2(1,5), -1, [
+		bend(Land.TROUGH, SHEPHERD),bend(Land.SHELF, COVE),bend(Land.WAVE, TORCH),bend(Land.MEADOW, HEADWIND),bend(Land.WEIR, FORK),bend(Land.HUMP, FIR),bend(Land.TWIN, GLIDE)])
+	var spare_bed := reach("spare_bed", "旧毡窖", Vector2(0,6), 3, [
+		bend(Land.HUMP, TRESTLE),bend(Land.RUNOUT, SHEPHERD),bend(Land.SLIP, DRUM,true),bend(Land.TROUGH, TRAVERSE),bend(Land.FAN, SWITCHBACK),bend(Land.NEEDLE, GLIDE)],true)
+	var fray_cliff := reach("fray_cliff", "流苏岩", Vector2(1,6), -1, [
+		bend(Land.HEADWALL, DIVE),bend(Land.BANK, GLIDE),bend(Land.TWIN, HEADWIND),bend(Land.MORAINE, DRUM),bend(Land.WEIR, TRESTLE),bend(Land.KNEE, FIR),bend(Land.SPRING, RUSH)])
+	var knot_row := reach("knot_row", "百结廊", Vector2(2,6), 1, [
+		bend(Land.SERRATE, HEADWIND),bend(Land.SHELF, CREST),bend(Land.WAVE, TORCH),bend(Land.TROUGH, CARVE,true),bend(Land.WEIR, TRAVERSE),bend(Land.BANK, FIR),bend(Land.DELTA, STAMP)])
+	var camp_cloth := reach("camp_cloth", "缝雪营", Vector2(2,5), -1, [
+		bend(Land.DRUMLIN, GLIDE,true),bend(Land.KNEE, FIR),bend(Land.ICEFALL, OVERLOOK),bend(Land.TUNNEL, HEADWIND),bend(Land.BELL, POSTS),bend(Land.RUNOUT, SWITCHBACK),bend(Land.TWIN, TORCH)])
+	link(routes.lee_breach, dyer_hall, 4, LEFT)
+	link(dyer_hall, red_card, RIGHT, LEFT)
+	link(red_card, spun_walk, RIGHT, LEFT)
+	link(spun_walk, shuttle_hull, 4, LEFT)
+	link(shuttle_hull, bright_loom, RIGHT, LEFT)
+	link(shuttle_hull, spare_bed, 6, LEFT)
+	link(spare_bed, fray_cliff, RIGHT, 0)
+	link(bright_loom, fray_cliff, RIGHT, LEFT)
+	link(fray_cliff, knot_row, RIGHT, LEFT)
+	link(knot_row, camp_cloth, RIGHT, LEFT)
+	link(camp_cloth, dyer_hall, RIGHT, 1, "woven_shelter", "避风帘还在半空。", "cot_opened")
+	link(bright_loom, red_card, 1, 6, "", "", "spool_yard")
+	link(camp_cloth, bright_loom, 2, 4, "", "", "cloth_west")
+	relay(dyer_hall,5,"red_bobbin",Objects.SPOOL,"抽纱",{"take":true})
+	channel(spun_walk,4,"red_bobbin")
+	power(dyer_hall,4,"red_bobbin")
+	link(dyer_hall,bright_loom,4,2,"ready_loom","梭子没落在织机上。","leaving_loom")
+	relay(shuttle_hull,4,"ash_shuttle",Objects.SHUTTLE,"取梭",{"take":true})
+	relay(spare_bed,4,"spare_lining",Objects.QUILT,"收毡",{"take":true,"story":"这层衬布下，藏了一双给小孩子的针织手套。\n五个指尖各有一颗星。"})
+	spare_bed.stops.back().label = "小号的衬里"
+	relay(bright_loom,5,"ready_loom",Objects.LOOM,"穿梭",{"requires":["ash_shuttle","red_bobbin"],"hint":"横梭拉在左间。红线从晒布场垂下来。"})
+	signal_run(fray_cliff,3,"braid_weft",0)
+	relay(knot_row,6,"strung_warp",Objects.BANNER,"织毯",{"requires":["ready_loom","braid_weft"],"lining":true,"hint":"流苏岩的铜铃穿着线。没穿雪服，得借悬梭间下面那床毡。"})
+	reward(camp_cloth,5,Objects.LOOM,"支帐","门帘上多了一道线","傍晚回来的巡山员把湿透的红布掀起一角。\n隔着一层绒，孩子们数星星的声音小了许多。",["strung_warp"],"帐绳另一头在百结廊。")
+
+func _rescue_kite() -> void:
+	season("rescue_kite", 0)
+	var kite_yard := reach("kite_yard", "放缆坪", Vector2(3,1), -1, [
+		bend(Land.TWIN, GLIDE),bend(Land.CREVASSE, TORCH),bend(Land.HUMP, BRIDGE,true),bend(Land.SHELF, DRUM),bend(Land.HEADWALL, FIR),bend(Land.WEIR, GUST),bend(Land.KNEE, POSTS)])
+	var lost_train := reach("lost_train", "旧担架道", Vector2(4,1), 1, [
+		bend(Land.WEIR, CARVE),bend(Land.SPRING, SHEPHERD),bend(Land.SWITCH, FORK,true),bend(Land.DRUMLIN, POSTS),bend(Land.BANK, DIVE),bend(Land.TWIN, TORCH),bend(Land.FAN, FLUE)])
+	var folded_wing := reach("folded_wing", "红翅暗仓", Vector2(5,1), -1, [
+		bend(Land.NARROW, TORCH),bend(Land.DELTA, SWITCHBACK),bend(Land.TROUGH, HEADWIND),bend(Land.SLIP, CREST,true),bend(Land.BELL, TRAVERSE),bend(Land.BANK, RUSH)],true)
+	var reel_cave := reach("reel_cave", "卷线穴", Vector2(6,1), 3, [
+		bend(Land.CREVASSE, DIVE,true),bend(Land.WEIR, WINCH),bend(Land.WAVE, RUSH),bend(Land.KNEE, SHEPHERD),bend(Land.FAN, STAMP),bend(Land.HEADWALL, POSTS),bend(Land.TUNNEL, FIR)])
+	var feather_gap := reach("feather_gap", "羽缝", Vector2(6,0), 2, [
+		bend(Land.KNEE, FIR),bend(Land.BELL, RUSH),bend(Land.BANK, OVERLOOK,true),bend(Land.NEEDLE, TORCH),bend(Land.WEIR, GLIDE),bend(Land.RUNOUT, CREST),bend(Land.SPRING, FLUE)])
+	var shrine_drum := reach("shrine_drum", "报风鼓", Vector2(6,-1), -1, [
+		bend(Land.BELL, CARVE,true),bend(Land.RUNOUT, FIR),bend(Land.TWIN, POSTS),bend(Land.SPRING, TORCH),bend(Land.TROUGH, DRUM),bend(Land.NARROW, RUSH),bend(Land.WEIR, GUST)])
+	var sky_stair := reach("sky_stair", "寄风石阶", Vector2(5,-1), -1, [
+		bend(Land.DRUMLIN, GLIDE),bend(Land.WEIR, DIVE),bend(Land.MORAINE, TRAVERSE),bend(Land.DELTA, TORCH),bend(Land.KNEE, CARVE),bend(Land.TUNNEL, TUNING),bend(Land.SWITCH, HEADWIND)])
+	var tie_light := reach("tie_light", "寻人火", Vector2(4,-1), 0, [
+		bend(Land.HUMP, FORK,true),bend(Land.BELL, HEADWIND),bend(Land.ICEFALL, CREST),bend(Land.FAN, SHEPHERD),bend(Land.SLIP, POSTS),bend(Land.WEIR, DRUM),bend(Land.MEADOW, WINCH)])
+	var search_party := reach("search_party", "空营房", Vector2(4,0), 2, [
+		bend(Land.NARROW, CARVE),bend(Land.BANK, TORCH),bend(Land.HEADWALL, DIVE),bend(Land.TROUGH, OVERLOOK,true),bend(Land.FAN, SHEPHERD),bend(Land.KNEE, CREST),bend(Land.RUNOUT, GLIDE)])
+	var paper_wing := reach("paper_wing", "天灯垭口", Vector2(5,0), -1, [
+		bend(Land.SWITCH, CREST,true),bend(Land.DELTA, TRAVERSE),bend(Land.FAN, DRUM),bend(Land.WEIR, TORCH),bend(Land.HUMP, RUSH),bend(Land.SHELF, FLUE),bend(Land.BANK, GLIDE)])
+	link(routes.wake_arch, kite_yard, 4, LEFT)
+	link(kite_yard, lost_train, RIGHT, LEFT)
+	link(lost_train, folded_wing, RIGHT, LEFT)
+	link(folded_wing, reel_cave, RIGHT, LEFT)
+	link(reel_cave, feather_gap, RIGHT, LEFT)
+	link(feather_gap, shrine_drum, 6, LEFT)
+	link(shrine_drum, sky_stair, 6, LEFT)
+	link(sky_stair, tie_light, RIGHT, LEFT)
+	link(tie_light, search_party, RIGHT, LEFT)
+	link(search_party, paper_wing, RIGHT, LEFT)
+	link(paper_wing, folded_wing, RIGHT, 1, "rescue_kite", "伞绳还没升起。", "paper_cross")
+	link(paper_wing, feather_gap, 0, 2, "", "", "paper_dive")
+	link(search_party, lost_train, 3, 6, "", "", "party_snow")
+	link(tie_light, kite_yard, 0, 5, "", "", "hill_dawn")
+	dispatch(folded_wing,2,"swallow_haul","rescue_kite",Objects.KITE,"系上红鸢")
+	power(reel_cave,1,"swallow_haul")
+	relay(reel_cave,4,"cotton_reel",Objects.REEL,"接长索",{"needs":"swallow_haul","hint":"担架道尽头的红布垂在雪上。","take":true})
+	channel(feather_gap,6,"cotton_reel")
+	signal_run(shrine_drum,4,"sound_for_help",0)
+	channel(shrine_drum,6,"sound_for_help")
+	relay(sky_stair,5,"cut_frost",Objects.PENNANT,"解旗")
+	power(tie_light,6,"cut_frost")
+	relay(tie_light,6,"light_for_help",Objects.FIRE,"拢火")
+	channel(lost_train,6,"light_for_help")
+	signal_run(paper_wing,4,"gather_wind",376)
+	channel(paper_wing,5,"gather_wind")
+	reward(paper_wing,5,Objects.REEL,"放飞","从坡下看","飞起来的不是信，是巡山员缝的红鸢。\n一阵风后，远处多了三粒灯火。一粒比一粒低，沿着山背走回了家。",["light_for_help","sound_for_help","cotton_reel","cut_frost"],"鼓楼向晚，点起火才有人看见。")

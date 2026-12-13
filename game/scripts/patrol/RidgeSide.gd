@@ -19,6 +19,17 @@ var dispatch: Sprite2D
 var freight_velocity := 0.0
 
 
+static func snowline(outline: PackedVector2Array) -> StaticBody2D:
+	var floor_body := StaticBody2D.new()
+	floor_body.name = "Snowline"
+	var surface := CollisionPolygon2D.new()
+	# A chain of independent line contacts can snag the forward ski at an
+	# exact shared vertex. Keep the bed solid beneath the continuous profile.
+	surface.polygon = outline
+	floor_body.add_child(surface)
+	return floor_body
+
+
 func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	world = parent
 	book = travel
@@ -30,19 +41,16 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	rider = world.get_node("Player")
 	world.add_child(self)
 	sky = Sprite2D.new()
-	sky.texture = load("res://assets/generated/backgrounds/%s" % route.sky)
+	if route.has("print"):
+		sky.texture = preload("res://scripts/patrol/SnowPrints.gd").develop(route.print)
+	else:
+		sky.texture = load("res://assets/generated/backgrounds/%s" % route.sky)
 	sky.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	sky.z_index = -12
 	sky.modulate = Color("#c1d2df")
 	add_child(sky)
 	_rock = Land.bedrock(ground)
-	var floor_body := StaticBody2D.new()
-	floor_body.name = "Snowline"
-	var surface := CollisionPolygon2D.new()
-	# A chain of independent line contacts can snag the forward ski at an
-	# exact shared vertex. Keep the bed solid beneath the continuous profile.
-	surface.polygon = _rock
-	floor_body.add_child(surface)
+	var floor_body := snowline(_rock)
 	for x: float in [0.0, route.width]:
 		var face := CollisionShape2D.new()
 		var wall := RectangleShape2D.new()
@@ -80,7 +88,19 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		_place(feature)
 	for index in route.sections.size():
 		_paint_bend(index)
+	if route.has("assignment"):
+		for line in book.routes.values():
+			if line.get("assignment","") != route.assignment: continue
+			for task in line.stops:
+				if task.has("dispatch") and GameManager.has_story_flag(task.flag) and not GameManager.has_story_flag(task.dispatch):
+					attach_load(task)
 	_process(0.0)
+
+func attach_load(task: Dictionary) -> void:
+	var tow := preload("res://scripts/patrol/TowLine.gd").new()
+	tow.name = "Tow"+task.flag
+	tow.prepare(rider,task.dispatch,task.object)
+	add_child(tow)
 
 
 func _steer_air(key: String, opened: bool, flow: Area2D, required: String) -> void:
@@ -122,7 +142,8 @@ func _buttress(port: Dictionary) -> void:
 func _place(item: Dictionary) -> void:
 	var thing: Node2D
 	var foot: Vector2 = item.place
-	if item.kind not in ["sled", "guard", "patrol"]:
+	var tilt := 0.0
+	if item.kind not in ["sled", "guard", "patrol", "scale"]:
 		# Put the piece next to the natural braking point. The prop and its
 		# trigger share a foot even on one-way shelves with no solid ray hit.
 		var contour: PackedVector2Array = ground
@@ -133,6 +154,10 @@ func _place(item: Dictionary) -> void:
 				break
 		var seat_x := clampf(foot.x + 53, contour[0].x + 36, contour[-1].x - 36)
 		foot = _foot(contour, seat_x)
+		if item.kind == "relay":
+			var chord := _foot(contour, seat_x + 34) - _foot(contour, seat_x - 34)
+			tilt = clampf(chord.angle(),-0.14,0.14)
+			foot.y += maxf(0.0,absf(chord.y)*0.5-4.8)
 	match item.kind:
 		"relic":
 			thing = Relic.lay(self, item.flag, item.flag, foot)
@@ -141,12 +166,21 @@ func _place(item: Dictionary) -> void:
 			icon.position = Vector2.DOWN * 26
 		"plate":
 			thing = _negative(item.flag, foot, item.label, item.story, route.name)
+		"scale":
+			var beam := preload("res://scripts/patrol/Weighbeam.gd").new()
+			beam.name=item.flag
+			beam.data=item
+			beam.rider=rider
+			beam.position=foot
+			beam.rotation=_pitch(foot.x,185)
+			add_child(beam)
+			thing=beam
 		"guard", "patrol":
 			if GameManager.has_story_flag(item.flag):
 				return
 			var actor = load("res://scenes/enemies/%s.tscn" % item.actor).instantiate()
 			actor.name = item.flag
-			actor.position = item.place + Vector2.UP * 54
+			actor.position = item.place + Vector2.UP * (156 if actor.is_in_group("air_patrol") else 54)
 			if item.kind == "guard":
 				actor.victory_flag = item.flag
 			else:
@@ -166,6 +200,7 @@ func _place(item: Dictionary) -> void:
 			bench.rider = rider
 			bench.position = foot
 			bench.place = route.name
+			bench.rotation = tilt
 			add_child(bench)
 			thing = bench
 	marks[item.flag] = thing
@@ -195,6 +230,9 @@ func _paint_bend(i: int) -> void:
 				add_child(post)
 				var limit := 275.0 if action == Book.CARVE else (370.0 if action == Book.RUSH else 195.0)
 				activities.append({"kind": "flag", "pos": at, "obj": post, "speed": limit, "last": INF})
+				if seg.has("signal"):
+					activities[-1].speed = seg.pace
+					_hook_signal(activities[-1],seg.signal,j,count)
 		Book.FIR, Book.DIVE, Book.CREST:
 			for u: float in [0.22, 0.74] if action == Book.DIVE else [0.46]:
 				var at := _timber_foot(i, u)
@@ -231,9 +269,19 @@ func _paint_bend(i: int) -> void:
 				post.z_index = -1
 				add_child(post)
 				activities.append({"kind": "bell", "pos": at, "obj": post, "down": false})
+				if seg.has("signal"):
+					_hook_signal(activities[-1],seg.signal,0 if u<0.5 else 1,2)
+				if seg.has("tone"):
+					activities[-1].tone = seg.tone + (0 if u<0.5 else 1)
 		Book.FLOAT:
 			var at := book.base(route, i, 0.28 if side > 0 else 0.72)
 			_draft("SlopeWind", at, 180, 365)
+	if seg.has("leap"):
+		var pair := preload("res://scripts/patrol/CornicePair.gd").new()
+		pair.path=seg.bridge
+		pair.rider=rider
+		pair.key=seg.leap
+		add_child(pair)
 	_decorate(i)
 
 
@@ -315,6 +363,33 @@ func _decorate(index: int) -> void:
 		prop.modulate = Color("#b7c9d6")
 
 
+# Each flag or bell can be recovered separately, in either direction.
+func _hook_signal(post: Dictionary,key: String,slot: int,count: int) -> void:
+	const Goods := preload("res://scripts/patrol/SideGoods.gd")
+	post.signal_id = key
+	post.stamp = key+"_"+str(slot)
+	post.total = count
+	post.down = GameManager.has_story_flag(post.stamp)
+	var lamp := Goods.at(self,Goods.LAMP,_foot(ground,post.pos.x-55)+Vector2.DOWN*3,48,-1)
+	lamp.modulate = Color("#ffdfa6") if post.down else Color("#515765")
+	post.lamp = lamp
+	if post.kind=="flag" and post.down:
+		post.obj.cross_gate(true)
+
+func _stamp(post: Dictionary) -> void:
+	if not post.has("stamp") or GameManager.has_story_flag(post.stamp): return
+	GameManager.set_story_flag(post.stamp)
+	post.down = true
+	post.lamp.modulate = Color("#ffdfa6")
+	var all := true
+	for i in post.total:
+		if not GameManager.has_story_flag(post.signal_id+"_"+str(i)):
+			all = false
+	if all:
+		GameManager.set_story_flag(post.signal_id)
+		SoundManager.play_narrative_chime()
+	SaveSystem.save()
+
 func _physics_process(dt: float) -> void:
 	if not is_instance_valid(rider) or rider.is_traversing_depth() or rider._is_dead:
 		return
@@ -336,12 +411,14 @@ func _physics_process(dt: float) -> void:
 			continue
 		var speed := absf(rider.velocity.x)
 		if check.kind == "flag":
+			if check.get("down",false): continue
 			if absf(delta.x) > 67:
 				check.obj.guide(speed, check.speed, 810)
 			if absf(check.last) < 45 and delta.x * check.last <= 0 and delta.y < 102 and delta.y > 0:
 				var fast: bool = speed >= check.speed
 				check.obj.cross_gate(fast)
 				if fast:
+					_stamp(check)
 					_push(66)
 			check.last = delta.x
 			continue
@@ -382,7 +459,11 @@ func _physics_process(dt: float) -> void:
 				if swings:
 					check.down = true
 					check.obj.strike(0.6 * rider._strike_facing)
-					SoundManager.play_home_bell(false)
+					_stamp(check)
+					if check.has("tone"):
+						SoundManager.play_pipe(check.tone)
+					else:
+						SoundManager.play_home_bell(false)
 					_push(162)
 
 

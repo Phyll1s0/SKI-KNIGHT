@@ -32,7 +32,8 @@ static func can_develop() -> bool:
 	return true
 
 static func view_for(id: String) -> Texture2D:
-	if not VIEWS.has(id): return null
+	if not VIEWS.has(id):
+		return preload("res://scripts/patrol/SnowPrints.gd").develop(id)
 	return load("res://assets/generated/backgrounds/%s.webp" % VIEWS[id])
 
 static func icon() -> AtlasTexture:

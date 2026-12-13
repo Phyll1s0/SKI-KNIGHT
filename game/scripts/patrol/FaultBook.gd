@@ -1,4 +1,4 @@
-extends "res://scripts/patrol/PassBook.gd"
+extends "res://scripts/patrol/ExpeditionBook.gd"
 
 const Fittings := preload("res://scripts/systems/TrailHardware.gd").Part
 
@@ -311,3 +311,150 @@ func _init() -> void:
 		"末班钟",
 		{"story": "倒链不是为了运矿。\n钟声一到，井下每个吊篮都会往山脚的方向转。", "prop": Fittings.CRYSTAL}
 	)
+	_organ_stop()
+
+	_ore_shift()
+
+	_bronze_eclipse()
+
+func _organ_stop() -> void:
+	season("organ_stop", 2)
+	var organ_loft := reach("organ_loft", "风匣台", Vector2(0,2), -1, [
+		bend(Land.DRUMLIN, TORCH),bend(Land.SHELF, FORK),bend(Land.TROUGH, CARVE),bend(Land.WEIR, GUST),bend(Land.TWIN, FIR),bend(Land.BELL, TORCH),bend(Land.FAN, SWITCHBACK)])
+	var market_echo := reach("market_echo", "余音栈", Vector2(-1,2), 2, [
+		bend(Land.SLIP, DRUM,true),bend(Land.ICEFALL, TORCH),bend(Land.MEADOW, TRAVERSE),bend(Land.RUNOUT, CREST),bend(Land.DELTA, SHEPHERD),bend(Land.HUMP, TORCH),bend(Land.BELL, RUSH)])
+	var bass_court := reach("bass_court", "低簧堂", Vector2(-2,2), -1, [
+		bend(Land.TWIN, DRUM,true),bend(Land.TUNNEL, TORCH),bend(Land.BANK, BRIDGE),bend(Land.HEADWALL, CREST),bend(Land.KNEE, DRUM),bend(Land.MORAINE, TORCH),bend(Land.FAN, GUST)])
+	var stop_box := reach("stop_box", "哑管暗箱", Vector2(-2,3), 3, [
+		bend(Land.BELL, TORCH),bend(Land.WEIR, DIVE),bend(Land.SLIP, GLIDE,true),bend(Land.SHELF, TUNING),bend(Land.RUNOUT, TORCH),bend(Land.SWITCH, POSTS)],true)
+	var prayer_reed := reach("prayer_reed", "祈声道", Vector2(-2,1), -1, [
+		bend(Land.NARROW, GLIDE),bend(Land.SHELF, TORCH),bend(Land.NEEDLE, HEADWIND),bend(Land.BANK, OVERLOOK),bend(Land.DRUMLIN, FIR),bend(Land.TUNNEL, DRUM),bend(Land.WEIR, WINCH)])
+	var bent_pipe := reach("bent_pipe", "折管阶", Vector2(-1,1), 1, [
+		bend(Land.TWIN, DIVE),bend(Land.BELL, TORCH),bend(Land.KNEE, TRAVERSE),bend(Land.HEADWALL, RUSH,true),bend(Land.RUNOUT, TORCH),bend(Land.DELTA, SWITCHBACK),bend(Land.SERRATE, GLIDE)])
+	var air_strut := reach("air_strut", "沉气孔", Vector2(-1,0), 3, [
+		bend(Land.WAVE, TORCH),bend(Land.MORAINE, CREST),bend(Land.FAN, FLUE),bend(Land.BANK, TORCH),bend(Land.TWIN, CARVE,true),bend(Land.BELL, DRUM),bend(Land.BANK, OVERLOOK)])
+	var high_court := reach("high_court", "银簧堂", Vector2(0,0), -1, [
+		bend(Land.SPRING, GLIDE),bend(Land.WEIR, DIVE),bend(Land.MEADOW, TORCH),bend(Land.DELTA, DRUM),bend(Land.NEEDLE, HEADWIND,true),bend(Land.SHELF, COVE),bend(Land.DRUMLIN, TORCH)])
+	var diapason := reach("diapason", "合音廊", Vector2(0,1), -1, [
+		bend(Land.WAVE, POSTS,true),bend(Land.TROUGH, TORCH),bend(Land.SWITCH, FIR),bend(Land.NARROW, DRUM),bend(Land.BELL, HEADWIND),bend(Land.BANK, TORCH),bend(Land.WEIR, WINCH)])
+	link(routes.chime_shore, organ_loft, 3, LEFT)
+	link(organ_loft, market_echo, RIGHT, LEFT)
+	link(market_echo, bass_court, RIGHT, LEFT)
+	link(bass_court, stop_box, 2, LEFT)
+	link(bass_court, prayer_reed, 6, LEFT)
+	link(prayer_reed, bent_pipe, 6, LEFT)
+	link(bent_pipe, air_strut, RIGHT, LEFT)
+	link(air_strut, high_court, RIGHT, LEFT)
+	link(high_court, diapason, RIGHT, LEFT)
+	link(diapason, organ_loft, 6, 3, "", "", "loft_open")
+	link(air_strut, market_echo, 2, 4, "", "", "air_spindle")
+	link(diapason, bent_pipe, 2, 5, "", "", "reed_bow")
+	carillon(bass_court,0,"bronze_one",0)
+	carillon(bass_court,4,"bronze_two",1)
+	channel(bass_court,6,"bronze_two")
+	relay(stop_box,3,"reed_stopper",Objects.PIPE,"抽出哑簧",{"take":true})
+	carillon(prayer_reed,5,"bronze_three",2)
+	power(prayer_reed,6,"bronze_three")
+	channel(air_strut,2,"bronze_two")
+	carillon(high_court,3,"bronze_four",3)
+	relay(high_court,5,"whistle_free",Objects.ORGAN,"复簧",{"needs":"reed_stopper","hint":"低簧堂的桥下，最小的一管是哑的。"})
+	carillon(diapason,3,"organ_air",4)
+	power(diapason,6,"organ_air")
+	channel(organ_loft,3,"organ_air")
+	reward(organ_loft,6,Objects.ORGAN,"送风","空出来的一个音","他们总在最后一音之前停一停。\n让举着药箱走在最后的那个人，也能从井底答上一声。",["bronze_one","bronze_two","bronze_three","bronze_four","whistle_free","organ_air"],"铜簧两对，银簧一对。折管两端各有一对。")
+
+func _ore_shift() -> void:
+	season("ore_shift", 3)
+	var sorting_gate := reach("sorting_gate", "换签厅", Vector2(5,3), -1, [
+		bend(Land.SPRING, GLIDE,true),bend(Land.BANK, TORCH),bend(Land.WEIR, FORK),bend(Land.SLIP, CREST),bend(Land.TUNNEL, STAMP),bend(Land.KNEE, TORCH),bend(Land.WAVE, CARVE)])
+	var spare_axle := reach("spare_axle", "斜井尾", Vector2(6,3), 2, [
+		bend(Land.BELL, TORCH),bend(Land.TWIN, DIVE),bend(Land.WEIR, TRESTLE),bend(Land.FAN, TORCH),bend(Land.MEADOW, SHEPHERD),bend(Land.SERRATE, POSTS),bend(Land.KNEE, HEADWIND)])
+	var heel_brake := reach("heel_brake", "旧磅道", Vector2(7,3), -1, [
+		bend(Land.DELTA, TORCH),bend(Land.WAVE, RUSH,true),bend(Land.SHELF, OVERLOOK),bend(Land.DRUMLIN, HEADWIND),bend(Land.FAN, CARVE),bend(Land.MEADOW, TORCH),bend(Land.WEIR, WINCH)])
+	var cup_ring := reach("cup_ring", "承杯井", Vector2(7,4), 1, [
+		bend(Land.TWIN, FIR,true),bend(Land.HUMP, TORCH),bend(Land.KNEE, FORK),bend(Land.DRUMLIN, DRUM),bend(Land.HEADWALL, CREST),bend(Land.TROUGH, TORCH),bend(Land.DELTA, FLUE)])
+	var heart_rail := reach("heart_rail", "矿心轨", Vector2(7,5), -1, [
+		bend(Land.RUNOUT, TORCH),bend(Land.MORAINE, GLIDE),bend(Land.NARROW, TRAVERSE),bend(Land.SLIP, DIVE),bend(Land.TUNNEL, SWITCHBACK),bend(Land.BANK, TORCH),bend(Land.ICEFALL, CARVE)])
+	var blue_log := reach("blue_log", "蓝铜签库", Vector2(6,5), 0, [
+		bend(Land.DRUMLIN, TORCH,true),bend(Land.WEIR, DRUM),bend(Land.FAN, SHEPHERD),bend(Land.CREVASSE, TORCH),bend(Land.DELTA, TUNING),bend(Land.BELL, GLIDE)],true)
+	var sling_room := reach("sling_room", "吊筐道", Vector2(5,5), -1, [
+		bend(Land.SWITCH, SHEPHERD),bend(Land.BANK, TORCH),bend(Land.NEEDLE, FIR),bend(Land.FAN, TRESTLE),bend(Land.DRUMLIN, POSTS),bend(Land.SPRING, TORCH),bend(Land.RUNOUT, WINCH)])
+	var bone_scale := reach("bone_scale", "骨衡台", Vector2(5,4), 3, [
+		bend(Land.TROUGH, TORCH),bend(Land.HEADWALL, DIVE,true),bend(Land.WEIR, GLIDE),bend(Land.MEADOW, CREST),bend(Land.FAN, TORCH),bend(Land.BANK, SHEPHERD),bend(Land.SHELF, WINCH)])
+	var last_cart := reach("last_cart", "末班车台", Vector2(6,4), -1, [
+		bend(Land.ICEFALL, TORCH),bend(Land.KNEE, CREST),bend(Land.SPRING, OVERLOOK),bend(Land.BELL, TORCH,true),bend(Land.TWIN, DRUM),bend(Land.NARROW, GLIDE),bend(Land.TUNNEL, SWITCHBACK)])
+	link(routes.tooth_cut, sorting_gate, 1, LEFT)
+	link(sorting_gate, spare_axle, RIGHT, LEFT)
+	link(spare_axle, heel_brake, RIGHT, LEFT)
+	link(heel_brake, cup_ring, 6, LEFT)
+	link(cup_ring, heart_rail, RIGHT, LEFT)
+	link(heart_rail, blue_log, RIGHT, LEFT)
+	link(blue_log, sling_room, RIGHT, LEFT)
+	link(sling_room, bone_scale, 6, LEFT)
+	link(bone_scale, last_cart, 6, LEFT)
+	link(last_cart, spare_axle, RIGHT, 2, "ore_shift", "装货的车还没来。", "shift_home")
+	link(bone_scale, sorting_gate, 2, 2, "", "", "scale_high")
+	link(last_cart, cup_ring, 2, 2, "", "", "lap_catch")
+	link(last_cart, blue_log, 5, 1, "", "", "kiln_swing")
+	dispatch(sorting_gate,4,"cart_chain","ore_shift",Objects.CART,"接车")
+	scale_stop(heel_brake,4,"weight_in","cart_chain")
+	power(heel_brake,6,"weight_in")
+	carillon(cup_ring,3,"cup_motion",0)
+	channel(cup_ring,6,"cup_motion")
+	relay(heart_rail,4,"foundry_stamp",Objects.GEAR,"取冲头",{"take":true})
+	relay(blue_log,4,"ore_tally",Objects.LETTERS,"打号",{"needs":"foundry_stamp","hint":"冲头在矿心轨的高架上。"})
+	power(sling_room,6,"ore_tally")
+	scale_stop(bone_scale,4,"weight_out","cart_chain")
+	power(bone_scale,6,"weight_out")
+	reward(last_cart,6,Objects.CART,"卸车","空车多重","满载和卸货后的签条叠在一起，恰好差一个人的分量。\n原来那年偷偷上山搭便车的孩子，师父早就知道了。",["weight_in","weight_out","ore_tally"],"门上钉着两张磅单，都有一排蓝色编号。")
+
+func _bronze_eclipse() -> void:
+	season("bronze_eclipse", 1)
+	var casting_sun := reach("casting_sun", "日铸井", Vector2(2,0), -1, [
+		bend(Land.ICEFALL, TORCH),bend(Land.FAN, CARVE),bend(Land.MEADOW, SHEPHERD),bend(Land.WEIR, WINCH),bend(Land.DRUMLIN, CREST),bend(Land.DELTA, STAMP),bend(Land.WAVE, TORCH)])
+	var west_heat := reach("west_heat", "西炉肩", Vector2(1,0), 3, [
+		bend(Land.KNEE, GLIDE,true),bend(Land.NARROW, TORCH),bend(Land.SPRING, TRAVERSE),bend(Land.BELL, FIR),bend(Land.TUNNEL, DRUM),bend(Land.MEADOW, TORCH),bend(Land.HEADWALL, RUSH)])
+	var ore_petal := reach("ore_petal", "冻莲锻台", Vector2(1,-1), -1, [
+		bend(Land.BANK, TORCH),bend(Land.MEADOW, GLIDE),bend(Land.WAVE, CREST,true),bend(Land.TROUGH, TORCH),bend(Land.RUNOUT, DROP),bend(Land.DRUMLIN, TRESTLE),bend(Land.TWIN, RUSH)])
+	var iris_slit := reach("iris_slit", "铜瞳暗格", Vector2(1,-2), 2, [
+		bend(Land.WEIR, TORCH),bend(Land.TWIN, POSTS),bend(Land.BANK, SWITCHBACK),bend(Land.BELL, DRUM),bend(Land.FAN, TORCH,true),bend(Land.NEEDLE, OVERLOOK)],true)
+	var vesper_dam := reach("vesper_dam", "暮水池", Vector2(2,-2), -1, [
+		bend(Land.KNEE, TORCH,true),bend(Land.BANK, FIR),bend(Land.WEIR, FLUE),bend(Land.TROUGH, GLIDE),bend(Land.BELL, TRESTLE),bend(Land.ICEFALL, TORCH),bend(Land.SHELF, DRUM)])
+	var bell_water := reach("bell_water", "水钟架", Vector2(3,-2), 0, [
+		bend(Land.MEADOW, DRUM),bend(Land.NARROW, TORCH),bend(Land.DRUMLIN, SHEPHERD,true),bend(Land.FAN, OVERLOOK),bend(Land.WAVE, DIVE),bend(Land.SPRING, TORCH),bend(Land.RUNOUT, WINCH)])
+	var flame_basin := reach("flame_basin", "融金槽", Vector2(4,-2), -1, [
+		bend(Land.SERRATE, TORCH),bend(Land.SHELF, FIR),bend(Land.FAN, CARVE),bend(Land.TROUGH, BRIDGE),bend(Land.WAVE, DIVE,true),bend(Land.BELL, TORCH),bend(Land.NARROW, DRUM)])
+	var sun_tapper := reach("sun_tapper", "守锣台", Vector2(4,-1), 1, [
+		bend(Land.BANK, TORCH),bend(Land.DELTA, DRUM),bend(Land.SPRING, HEADWIND),bend(Land.ICEFALL, GLIDE,true),bend(Land.SHELF, TORCH),bend(Land.TUNNEL, TUNING),bend(Land.TWIN, RUSH)])
+	var eclipse_room := reach("eclipse_room", "黑日工坊", Vector2(3,-1), -1, [
+		bend(Land.HEADWALL, DIVE,true),bend(Land.BANK, TORCH),bend(Land.WAVE, CARVE),bend(Land.WEIR, WINCH),bend(Land.SHELF, DRUM),bend(Land.SPRING, TORCH),bend(Land.SLIP, GLIDE)])
+	var melt_nave := reach("melt_nave", "火轮中轴", Vector2(2,-1), -1, [
+		bend(Land.FAN, TORCH),bend(Land.DRUMLIN, POSTS),bend(Land.TROUGH, TRAVERSE),bend(Land.DELTA, DIVE),bend(Land.SHELF, TORCH),bend(Land.TUNNEL, STAMP),bend(Land.WEIR, GUST)])
+	link(routes.upstroke, casting_sun, 2, LEFT)
+	link(casting_sun, west_heat, RIGHT, LEFT)
+	link(west_heat, ore_petal, RIGHT, LEFT)
+	link(ore_petal, iris_slit, RIGHT, LEFT)
+	link(iris_slit, vesper_dam, RIGHT, LEFT)
+	link(vesper_dam, bell_water, RIGHT, LEFT)
+	link(bell_water, flame_basin, 6, LEFT)
+	link(flame_basin, sun_tapper, RIGHT, LEFT)
+	link(sun_tapper, eclipse_room, RIGHT, LEFT)
+	link(eclipse_room, melt_nave, RIGHT, LEFT)
+	link(melt_nave, casting_sun, 6, 3, "bronze_eclipse", "铜轴熄了。", "sun_lock")
+	link(melt_nave, ore_petal, 1, 5, "", "", "sun_walk")
+	link(vesper_dam, melt_nave, 2, 0, "", "", "sun_float")
+	link(eclipse_room, bell_water, 6, 3, "", "", "high_mould")
+	relay(ore_petal,4,"sun_brace",Objects.SUN,"起模",{"take":true})
+	relay(iris_slit,2,"sun_seed",Objects.LENS,"拾铜瞳",{"take":true})
+	channel(vesper_dam,2,"sun_seed")
+	carillon(bell_water,0,"water_echo",2)
+	stop(bell_water,0,"patrol","rain_watch","",{"actor":"ListeningBell","at":0.49})
+	power(bell_water,6,"water_echo")
+	relay(flame_basin,3,"molten_gold",Objects.FIRE,"熔金",{"needs":"sun_brace","hint":"锻台还搁着金色的模子。"})
+	carillon(sun_tapper,1,"sun_rings",3)
+	relay(sun_tapper,5,"sun_knocker",Objects.GONG,"落锤",{"requires":["molten_gold","sun_rings"],"hint":"两面铜锣，要趁热。"})
+	power(eclipse_room,3,"sun_knocker")
+	relay(eclipse_room,3,"iris_set",Objects.SUN,"嵌瞳",{"needs":"sun_seed","hint":"冻莲深处的小窗正漏着一线金光。"})
+	reward(melt_nave,5,Objects.GONG,"起转","井底的太阳","我们用碎铜和水造了一个太阳。\n黑暗中换班的工人，抬头也能看见村里的日出。",["iris_set","sun_knocker","water_echo"],"白昼在河里倒着走。")
+	channel(melt_nave,6,"bronze_eclipse")
+	power(casting_sun,3,"bronze_eclipse")

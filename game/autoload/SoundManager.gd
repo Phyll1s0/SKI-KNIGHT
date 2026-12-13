@@ -125,6 +125,12 @@ func play_home_bell(reply: bool) -> void:
 	bell.volume_db = -20.0 if reply else -14.0
 	_play_with_pitch(bell, 1.08 if reply else 0.77)
 
+func play_pipe(step: int) -> void:
+	const SCALE := [0,2,3,7,10,12]
+	var bell: AudioStreamPlayer = $ListeningBell
+	bell.volume_db = -18.0
+	_play_with_pitch(bell,0.62 * pow(2.0,SCALE[clampi(step,0,SCALE.size()-1)] / 12.0))
+
 func play_narrative_chime() -> void:
 	if _narrative_cooldown > 0.0:
 		return
