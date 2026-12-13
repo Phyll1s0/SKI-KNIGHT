@@ -209,6 +209,8 @@ func _spring_trials(p: CharacterBody2D) -> void:
 		_expect(p.velocity.x * side > 400 and p.velocity.y == p.jump_force and p._invincible_timer==0,
 			"spring gives distance, not extra height or protection")
 		Input.action_release("brake")
+		Input.action_release(steer)
+		Input.action_press(steer, 0.72)
 		var poses: Array[int] = []
 		var top := stem.y
 		for frame in 85:
@@ -233,6 +235,15 @@ func _spring_trials(p: CharacterBody2D) -> void:
 	Input.action_release("jump")
 	await _frames(3)
 	_expect(p.velocity.y > -300, "a light tap still cuts the ascent")
+	Input.action_press("move_left", 0.25)
+	await _frames(10)
+	Input.action_release("move_left")
+	_expect(not p.is_on_floor() and p.velocity.x < 0 and absf(p.velocity.x) < p.walk_speed * 0.3,
+		"a small tilt after a neutral takeoff only trims the landing")
+	Input.action_press("move_right", 0.4)
+	await _frames(10)
+	Input.action_release("move_right")
+	_expect(p.velocity.x > 0 and not p.is_on_floor(), "leaning against the glide still reverses it")
 	p.travel_rescue_passage(Vector2(440,376))
 	await _frames(4)
 	p.velocity.x=p.max_ski_speed

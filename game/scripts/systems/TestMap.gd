@@ -497,7 +497,9 @@ func _create_control_gate(
 	area.collision_mask = 2
 	var collision := CollisionShape2D.new()
 	var shape := RectangleShape2D.new()
-	shape.size = gate_size
+	# Time the leading boot at the staff. The wider approach zone used
+	# for missed gates must not sample a rider still releasing the brake.
+	shape.size = Vector2(4.0, gate_size.y)
 	collision.shape = shape
 	area.add_child(collision)
 	parent.add_child(area)
@@ -514,7 +516,7 @@ func _create_strike_target(parent: Node2D) -> void:
 	parent.add_child(_strike_target_root)
 
 func _on_control_gate_body_entered(body: Node, gate_index: int) -> void:
-	if body != _player or not is_instance_valid(_player):
+	if body != _player or not is_instance_valid(_player) or _player.velocity.x <= 0.0:
 		return
 	if gate_index == 0:
 		if _player.velocity.x <= 60.0:

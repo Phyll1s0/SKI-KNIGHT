@@ -1,6 +1,17 @@
 extends "res://tests/HomecomingAudit.gd"
 
 # No grants, position changes or input actions injected into the rider.
+var stick := OS.get_cmdline_user_args().has("stick")
+
+func _key(key: Key, down: bool) -> void:
+	if not stick or key not in [KEY_A, KEY_D]:
+		super._key(key, down)
+		return
+	var tilt := InputEventJoypadMotion.new()
+	tilt.axis = JOY_AXIS_LEFT_X
+	tilt.axis_value = (0.94 if key == KEY_D else -0.94) if down else 0.0
+	Input.parse_input_event(tilt)
+
 func _run() -> void:
 	if not await _start_journey(): return
 	await _take_letter()
@@ -50,6 +61,9 @@ func _roof_run() -> void:
 	_expect(skis.loaded and worst <= 7.0, "front and tail follow the hollow without snapping: " + str(worst))
 	_hold([KEY_S, KEY_D, KEY_SPACE])
 	var poses: Array[int] = []
+	var takeoff := 0.0
+	var premature := false
+	var steady := true
 	var roof := false
 	var skim := false
 	var clear := false
@@ -57,9 +71,14 @@ func _roof_run() -> void:
 		await _frames(1)
 		if tick == 2: _hold([KEY_D, KEY_SPACE])
 		if tick == 24: _hold([KEY_D])
-		if rider._current_anim_name == "jump_edge" and rider.sprite.frame not in poses:
-			poses.append(rider.sprite.frame)
+		if rider._current_anim_name == "jump_edge":
+			if rider.sprite.frame not in poses: poses.append(rider.sprite.frame)
+			if takeoff == 0.0: takeoff = rider.velocity.x
+			steady = steady and is_equal_approx(rider.velocity.x, takeoff)
 		var x := rider.position.x
+		for flag in trail._pennants:
+			if x < flag.position.x - 20.0 and flag.trim in [flag.Trim.TAKEN, flag.Trim.MISSED]:
+				premature = true
 		if x >= 1350 and x < 1450 and rider.is_on_floor() and rider.position.y < 540: roof = true
 		if x >= 1660 and x < 1693 and not rider.is_on_floor():
 			skim = true
@@ -69,10 +88,12 @@ func _roof_run() -> void:
 		elif x > 2355 and x < 2400: _hold([KEY_D, KEY_J])
 		elif x >= 1920: _hold([KEY_D])
 		if x > 2640: break
+	_expect(steady, "forward lean carries the takeoff speed")
+	_expect(not premature, "a gate cannot score or fail before the boots reach its post")
 	_expect(poses.size() == 7 and roof and skim and clear, "a single seven-pose spring reaches the roof and carries over the shaft")
 	_expect(not GameManager.is_room_discovered(trail.scene_file_path, "snow_shed"), "staying on the roof leaves the interior unexplored")
 	_expect(GameManager.has_story_flag("training_room_mastered"), "checking speed twice earns the run and a charged bell hit")
 	for flag in trail._pennants:
 		_expect(flag.trim == flag.Trim.TAKEN, "all four pennants acknowledged")
 	_expect(GameManager.player_hp == hp and not GameManager.developer_mode_enabled, "the exercise is clean on a new save")
-	print("COURSE poses=", poses, " max contact turn=", snappedf(worst, 0.1), " hp=", hp, " gamepad=", pad)
+	print("COURSE poses=", poses, " max contact turn=", snappedf(worst, 0.1), " hp=", hp, " gamepad=", pad, " stick=", stick, " launch=", takeoff)

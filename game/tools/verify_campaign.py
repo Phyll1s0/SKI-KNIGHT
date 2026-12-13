@@ -79,6 +79,8 @@ def main():
         if any(test.stem == "CourseRunAudit" for test in tests):
             cases.append(("CourseRunAudit (keyboard)",
                           ["res://tests/CourseRunAudit.tscn", "--", "keyboard"]))
+            cases.append(("CourseRunAudit (stick)",
+                          ["res://tests/CourseRunAudit.tscn", "--", "stick"]))
         passed = total = 0
         wind_reference = []
         for label, args in cases:

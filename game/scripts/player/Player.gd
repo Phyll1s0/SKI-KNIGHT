@@ -528,13 +528,16 @@ func _handle_movement(delta: float) -> void:
 			velocity.x = clamp(velocity.x, -max_ski_speed, max_ski_speed)
 	else:
 		if input_dir != 0:
-			var air_target_speed := maxf(walk_speed, minf(absf(velocity.x), max_ski_speed))
+			# Leaning forward sets a minimum steering speed; it must not
+			# multiply the speed carried off the lip again on every tick.
+			var carried := minf(absf(velocity.x), max_ski_speed)
+			var air_target_speed := maxf(walk_speed * absf(input_dir), carried)
 			var air_steering := air_ctrl * EquipmentManager.steering_multiplier()
 			if velocity.x * input_dir < -20.0:
 				air_steering += oath_turn_assist * 0.48
 			velocity.x = move_toward(
 				velocity.x,
-				input_dir * air_target_speed,
+				signf(input_dir) * air_target_speed,
 				air_steering * control_assist * delta
 			)
 
