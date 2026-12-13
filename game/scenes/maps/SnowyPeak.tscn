@@ -1,10 +1,9 @@
 [gd_scene format=3 uid="uid://snowypeak_scene"]
 
-[ext_resource type="PackedScene" path="res://scenes/enemies/SkyWatch.tscn" id="skywatch"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/MirrorSkater.tscn" id="dancer"]
 [ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="1"]
 [ext_resource type="Script" path="res://scripts/systems/SnowyPeak.gd" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/HUD.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://scenes/enemies/SnowmanSoldier.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/CrownOracle.tscn" id="oracle"]
 [ext_resource type="PackedScene" path="res://scenes/systems/Portal.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://scenes/systems/SavePoint.tscn" id="7"]
@@ -40,12 +39,11 @@ cold_damage_per_sec = 2
 encounter_chapter = 5
 area_title = "雪山顶峰"
 
-[node name="CrownMoth" parent="." instance=ExtResource("skywatch")]
+[node name="CrestFalcon" parent="." instance=ExtResource("harrier")]
 position = Vector2(2030, 232)
 
-[node name="MoonLamp" parent="." instance=ExtResource("skywatch")]
-position = Vector2(948, -2740)
-lantern = true
+[node name="HighDancer" parent="." instance=ExtResource("dancer")]
+position = Vector2(948, -2690)
 
 [node name="HUD" parent="." instance=ExtResource("3")]
 
@@ -127,9 +125,8 @@ log_source = "王座前庭"
 message_text = "王只是风替他留下的名字。他留在这里，不过是最后一扇门。"
 
 ; Keep the trailhead, both cave mouths and the final rest clear of patrols.
-[node name="Snowman3" parent="." instance=ExtResource("4")]
+[node name="PassDancer" parent="." instance=ExtResource("dancer")]
 position = Vector2(1120, 795)
-patrol_range = 54.0
 
 [node name="StairFalcon" parent="." instance=ExtResource("harrier")]
 position = Vector2(1650, 584)
@@ -145,7 +142,7 @@ charge_speed = 310.0
 charge_max_duration = 1.0
 
 [node name="StepOracle" parent="." instance=ExtResource("oracle")]
-position = Vector2(2140, 568)
+position = Vector2(2030, 606)
 
 [node name="VigilOracle" parent="." instance=ExtResource("oracle")]
 position = Vector2(1550, -1152)

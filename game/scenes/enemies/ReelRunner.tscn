@@ -1,11 +1,23 @@
 [gd_scene format=3]
 [ext_resource type="Script" path="res://scripts/enemies/MineMachine.gd" id="rig"]
+[ext_resource type="Texture2D" path="res://assets/generated/animation/reel_runner.webp" id="base"]
+[ext_resource type="Texture2D" path="res://assets/generated/animation/reel_runner_motion.webp" id="motion"]
 [sub_resource type="RectangleShape2D" id="hull"]
 size = Vector2(44,36)
-[node name="ReelRunner" type="CharacterBody2D"]
+[node name="ReelRunner" type="CharacterBody2D" groups=["enemy"]]
 collision_layer = 4
 collision_mask = 1
 floor_snap_length = 9.0
 script = ExtResource("rig")
+max_hp = 68
+attack_damage = 23
+exp_reward = 18
+motion_sheet = ExtResource("motion")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture = ExtResource("base")
+texture_filter = 2
+hframes = 3
+vframes = 2
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("hull")

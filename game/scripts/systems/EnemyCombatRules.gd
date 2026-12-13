@@ -147,8 +147,17 @@ static func _resolve_room_id(enemy: Node2D, world_position: Vector2) -> String:
 	return selected_id
 
 static func _player_is_in_safe_node(player: Node2D) -> bool:
+	return near_shelter(player,player.global_position)
+
+static func inside_room(actor: Node, id: String, at: Vector2) -> bool:
+	for room in actor.get_tree().get_nodes_in_group("map_room"):
+		if room.has_method("contains_world_position") and room.contains_world_position(at) and room.get_room_data().id == id:
+			return true
+	return false
+
+static func near_shelter(actor: Node, at: Vector2) -> bool:
 	for group_name in ["savepoint", "shop"]:
-		for node in player.get_tree().get_nodes_in_group(group_name):
-			if node is Node2D and player.global_position.distance_to((node as Node2D).global_position) <= SAFE_NODE_RADIUS:
+		for node in actor.get_tree().get_nodes_in_group(group_name):
+			if node is Node2D and at.distance_to((node as Node2D).global_position) <= SAFE_NODE_RADIUS:
 				return true
 	return false

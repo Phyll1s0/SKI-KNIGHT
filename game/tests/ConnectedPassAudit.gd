@@ -112,7 +112,7 @@ func _run() -> void:
 	var before_drop := GameManager.player_hp
 	await _ski(p,1465)
 	_expect(p.position.y > 725 and p.position.y < 789,"drop through the melt shaft to the middle cave: "+str(p.position))
-	_expect(map.has_node("DarkAmbushCatLeft") and map.has_node("DarkAmbushCatRight") and
+	_expect(map.has_node("DarkMinerLeft") and map.has_node("DarkMinerRight") and
 		before_drop-GameManager.player_hp <= 8,"land between the ambushers without a heavy hit")
 	get_tree().current_scene = self
 	map.free()

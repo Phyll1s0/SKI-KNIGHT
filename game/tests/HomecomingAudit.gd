@@ -40,7 +40,31 @@ func _key(key: Key, down: bool) -> void:
 func _run() -> void:
 	if not await _start_journey(): return
 	if not await _cross_pass("TestMap"): return
-	if not await _cross_pass("GlacierMaze", [3200, 4410, 6630]): return
+	if not await _approach_glacier(): return
+	if not await _court(3315, "star_vault", "IceLynxBoss", "boss1_defeated", 540, 400): return
+
+	if not await _cross_pass("BlizzardHighlands"): return
+	await _rest(300)
+	await _cross_highlands()
+	await _rest(3000)
+	if not await _court(3280, "wind_chapel", "FrozenGuardBoss", "boss2_defeated", 540, 460): return
+
+	if not await _cross_pass("IceCave"): return
+	await _rest(250)
+	await _cross_cave()
+	await _rest(3528)
+	if not await _court(3860, "chain_crucible", "AvalancheGiantBoss", "boss3_defeated", 545, 450): return
+
+	if not await _cross_pass("SnowyPeak"): return
+	await _rest(300)
+	# Pad: read the interception. Keyboard: hold the same line through it.
+	if pad: await _bait_wing()
+	await _rest(2500)
+	if not await _court(3230, "crown_sanctum", "SnowKingBoss", "final_boss_defeated", 628, 920): return
+	await _descend()
+
+func _approach_glacier() -> bool:
+	if not await _cross_pass("GlacierMaze", [3200, 4410, 6630]): return false
 	await _rest(250)
 	await _stop_at(824)
 	await _tap(KEY_F)
@@ -49,19 +73,15 @@ func _run() -> void:
 	await _stop_at(3250)
 	await _frames(279)
 	_expect(rider.is_on_floor() and rider.position.y < 158, "walk-on lift reaches the vault")
-	if not await _court(3315, "star_vault", "IceLynxBoss", "boss1_defeated", 540, 400): return
+	return true
 
-	if not await _cross_pass("BlizzardHighlands"): return
-	await _rest(300)
+func _cross_highlands() -> void:
 	await _stop_at(3038)
 	await _tap(KEY_SPACE)
 	await _frames(110)
 	_expect(rider.is_on_floor() and rider.position.y < 300, "wind carries the rider to the chapel camp")
-	await _rest(3000)
-	if not await _court(3280, "wind_chapel", "FrozenGuardBoss", "boss2_defeated", 540, 460): return
 
-	if not await _cross_pass("IceCave"): return
-	await _rest(250)
+func _cross_cave() -> void:
 	# Brake at the foot of the ramp, then clear the resonator and take the lower walk.
 	await _stop_at(1670)
 	_hold([KEY_D])
@@ -82,16 +102,6 @@ func _run() -> void:
 	_expect(rider.position.y <= 760 and GameManager.player_hp == GameManager.player_max_hp,
 		"no forced damage aboard the skip")
 	await _stop_at(3442)
-	await _rest(3528)
-	if not await _court(3860, "chain_crucible", "AvalancheGiantBoss", "boss3_defeated", 545, 450): return
-
-	if not await _cross_pass("SnowyPeak"): return
-	await _rest(300)
-	# Pad: read the interception. Keyboard: hold the same line through it.
-	if pad: await _bait_wing()
-	await _rest(2500)
-	if not await _court(3230, "crown_sanctum", "SnowKingBoss", "final_boss_defeated", 628, 920): return
-	await _descend()
 
 func _bait_wing() -> void:
 	var wing = rider.get_parent().get_node("StairFalcon")

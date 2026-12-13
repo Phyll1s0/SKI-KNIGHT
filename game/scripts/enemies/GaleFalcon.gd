@@ -2,8 +2,6 @@ extends "res://scripts/enemies/AlpinePatrol.gd"
 
 # A flanking melee attacker. Only the front of the moving wing cuts.
 enum Beat { WATCH, FLANK, FOLD, CUT, LOW, RETURN }
-const FLIGHT := preload("res://assets/generated/animation/gale_falcon.webp")
-const TURN := preload("res://assets/generated/animation/gale_falcon_turn.webp")
 const PIVOTS := [Vector2(190,320), Vector2(188,319), Vector2(198,270),
 	Vector2(195,295), Vector2(216,262), Vector2(186,280),
 	Vector2(202,271), Vector2(212,261), Vector2(205,284),
@@ -147,11 +145,7 @@ func _pose(dt: float) -> void:
 		Beat.RETURN:
 			pitch = -0.28
 			if age < 0.077: frame = 1
-	sprite.texture = FLIGHT if frame < 6 else TURN
-	_paint(frame % 6, PIVOTS[frame].x, tint)
-	sprite.offset.y = 256.0 - PIVOTS[frame].y
-	sprite.rotation = lerp_angle(sprite.rotation, face * pitch, 1.0 - exp(-25.0 * dt))
-	sprite.scale = Vector2.ONE * 0.232
+	_hover_pose(frame,PIVOTS[frame],0.232,face*pitch,dt,tint)
 
 func _draw() -> void:
 	if _is_dead: return

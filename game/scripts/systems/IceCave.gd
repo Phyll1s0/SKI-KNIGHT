@@ -3,7 +3,7 @@ extends "res://scripts/systems/BaseMap.gd"
 # 主灯鼓励停板辨路；高级雪镜在移动时也能扩大视野。
 
 const _MAP_VISUAL_HELPER := preload("res://scripts/systems/MapVisualHelper.gd")
-const _ICE_CAT_SCENE := preload("res://scenes/enemies/IceCat.tscn")
+const _MINER := preload("res://scenes/enemies/CinderMole.tscn")
 const _CAVE_DARK_SURFACE := "res://assets/generated/terrain/cave_dark_labyrinth_surface.png"
 const _CAVE_FOREGROUND_TEXTURE := "res://assets/generated/foregrounds/ice_cave_lantern_foreground.png"
 const _MAP_WIDTH := 4600.0
@@ -15,11 +15,7 @@ const _BOSS3_DEFEAT_QUOTE := "锁链落进新凿的槽。槽边一深一浅，�
 const _BOSS3_IDENTITY_ENTRY_ID := "boss_identity_third_lock"
 const _DARK_AMBUSH_FLAG := "ice_cave_dark_ambush_complete"
 const _CHAIN_MEMORY_CACHE_FLAG := "hidden_cache_chain_memory"
-const _RESONATORS := {
-	"rescue_echo_back": "WellListener",
-	"black_square_maze": "CrystalShell",
-	"buried_river": "RiverShell",
-}
+const _LANES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const _DARKNESS_LAYER := 4
 const _HUD_LAYER_ABOVE_DARKNESS := 8
 const _DARKNESS_VIEW_HALF_SIZE := Vector2(160.0, 105.0)
@@ -368,6 +364,25 @@ func _ensure_cave_darkness_overlay() -> void:
 	_darkness_layer.add_child(veil)
 	_update_cave_darkness_overlay()
 
+# Several trails can share a room. Only the strongest nearby tell on
+# the skier's side of the snow can cut a path through the darkness.
+func _active_resonance() -> Vector4:
+	var best := 0.0
+	var light := Vector4.ZERO
+	for source in get_tree().get_nodes_in_group("enemy"):
+		if not source.has_method("light_strength") or not is_ancestor_of(source): continue
+		if not source.is_physics_processing() or not source.is_visible_in_tree(): continue
+		var d: float = _player.global_position.distance_to(source.global_position)
+		if d >= 485 or _LANES.get_spawn_room_id(source) != GameManager.current_room_id: continue
+		var power: float = source.light_strength() * (1.0-smoothstep(356,485,d))
+		var score := power * (1.0 - 0.25 * d / 485)
+		if score <= best or not _LANES.share_lane(source,_player): continue
+		var view := get_canvas_transform()
+		var center: Vector2 = view * source.light_origin()
+		light = Vector4(center.x,center.y,139.0*view.x.length(),power)
+		best = score
+	return light
+
 func _update_cave_darkness_overlay() -> void:
 	if _darkness_material == null or not is_instance_valid(_player):
 		return
@@ -385,15 +400,7 @@ func _update_cave_darkness_overlay() -> void:
 	if in_court: center_uv = Vector2(0.5,0.5)
 	_darkness_material.set_shader_parameter("center_uv", center_uv)
 	_darkness_material.set_shader_parameter("viewport_size", viewport_size)
-	# Only this room's active resonance can extend the beam, never one above a shelf.
-	var chime := Vector4.ZERO
-	if _RESONATORS.has(GameManager.current_room_id):
-		var source = get_node_or_null(_RESONATORS[GameManager.current_room_id])
-		if source != null and source.light_strength() > 0.0:
-			var view := get_canvas_transform()
-			var center: Vector2 = view * source.light_origin()
-			chime = Vector4(center.x, center.y, 139.0 * view.x.length(), source.light_strength())
-	_darkness_material.set_shader_parameter("chime", chime)
+	_darkness_material.set_shader_parameter("chime", _active_resonance())
 	var profile := _get_darkness_profile()
 	var half_size: Vector2 = profile["half_size"]
 	if in_court: half_size = viewport_size * Vector2(0.46,0.40)
@@ -634,24 +641,20 @@ func start_dark_ambush(persist_on_complete: bool = true, show_notification: bool
 	var trigger := _get_dark_ambush_trigger()
 	if trigger != null:
 		trigger.set_deferred("monitoring", false)
-	for spawn_data in [
-		["DarkAmbushCatLeft", Vector2(1320, 748), 1.0],
-		["DarkAmbushCatRight", Vector2(1580, 748), -1.0],
-	]:
-		var cat := _ICE_CAT_SCENE.instantiate()
-		cat.name = String(spawn_data[0])
-		cat.global_position = spawn_data[1]
-		cat.max_hp = 34
-		cat.slash_damage = 6
-		cat.pounce_damage = 8
-		cat.exp_reward = 8
-		cat.gold_min = 1
-		cat.gold_max = 2
-		cat.patrol_range = 95.0
-		cat.detect_range = 230.0
-		cat.defeated.connect(_on_dark_ambush_enemy_defeated, CONNECT_ONE_SHOT)
-		add_child(cat)
-		cat.set("_patrol_dir", int(spawn_data[2]))
+	# Offset the two miners so the first eruption leaves an escape line.
+	for i in 2:
+		var miner := _MINER.instantiate()
+		miner.name = "DarkMinerLeft" if i == 0 else "DarkMinerRight"
+		miner.position = Vector2(1320 if i == 0 else 1580,748)
+		miner.max_hp = 48
+		miner.attack_damage = 21
+		miner.first_wait = 0.59 if i == 0 else 1.73
+		miner.face = -1 if i == 0 else 1
+		miner.exp_reward = 9
+		miner.gold_min = 1
+		miner.gold_max = 2
+		miner.defeated.connect(_on_dark_ambush_enemy_defeated, CONNECT_ONE_SHOT)
+		add_child(miner)
 	if show_notification:
 		NotificationManager.show_item_acquired(
 			"黑方迷道",

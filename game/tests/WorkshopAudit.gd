@@ -85,33 +85,44 @@ func _route(map) -> void:
 	_expect(GameManager.chart_has_room(map.scene_file_path,prefix+"pass") and not GameManager.chart_has_room(map.scene_file_path,prefix+"works"),prefix+" no spoilers")
 	_expect(wing.to_local(p.position).y<500 and p.is_on_floor(),prefix+" high route from a single jump")
 	await _ski(p,wing.position.x+1960)
-	_expect(GameManager.current_room_id==prefix+"works" and not b.casting,prefix+" safe arena entry")
+	_expect(GameManager.current_room_id==prefix+"works" and b.state==b.Beat.PATROL,prefix+" safe arena entry")
 	_expect(GameManager.chart_has_room(map.scene_file_path,prefix+"works"),prefix+" inked court")
-	b.position = Vector2(2610,555)
-	b.velocity = Vector2.ZERO
-	p.travel_rescue_passage(wing.position+Vector2(2330,550))
-	for frame in 18:
-		await _frames(1)
-		if b.casting: break
-	_expect(b.casting,prefix+" automatic targeting")
-	p._invincible_timer = 0
-	var before := GameManager.player_hp
-	await _frames(36)
-	_expect(b.casting and b.beats.size()==5 and GameManager.player_hp==before,prefix+" readable windup")
-	await _frames(65)
-	_expect(before-GameManager.player_hp==b.attack_damage,prefix+" one hit per cast")
-	b._cancel()
-	b._player = p
-	b._begin_cast()
-	p.travel_rescue_passage(wing.position+Vector2(2950,540))
-	await _frames(12)
-	p._invincible_timer = 0
-	before = GameManager.player_hp
-	await _frames(87)
-	_expect(GameManager.player_hp==before and b.casting,prefix+" locked aim can be evaded")
+	Input.action_press("brake")
+	for trial in 2:
+		var side := -1 if b.position.x>2400 else 1
+		p.travel_rescue_passage(wing.position+Vector2(b.position.x+side*216,552))
+		for frame in 120:
+			await _frames(1)
+			if b.state == b.Beat.TELL: break
+		_expect(b.state==b.Beat.TELL,prefix+" automatic targeting")
+		var aim: Vector2 = b.aim
+		var blink := Vector2.INF
+		if wing.style==2 and trial==0:
+			blink = b.gate
+			_expect(blink.is_finite() and blink.distance_to(b.global_position)>69,prefix+"visible blink preview")
+		p._invincible_timer = 0
+		var before := GameManager.player_hp
+		await _frames(29)
+		_expect(b.state==b.Beat.TELL and b.aim==aim and GameManager.player_hp==before,prefix+" readable windup")
+		if blink.is_finite():
+			_expect(b.arrived and b.global_position.distance_to(blink)<4,prefix+"teleports to the same mark")
+		if trial == 1:
+			p.travel_rescue_passage(wing.position+Vector2(b.position.x-side*423,548))
+			p._invincible_timer = 0
+		for frame in 142:
+			await _frames(1)
+			if b.state == b.Beat.RECOVER: break
+		_expect(b.state==b.Beat.RECOVER,prefix+" return to recovery")
+		if trial == 0:
+			_expect(before-GameManager.player_hp==b.attack_damage,prefix+" one hit per cast")
+		else:
+			_expect(b.aim==aim and GameManager.player_hp==before,prefix+" locked aim can be evaded")
+	Input.action_release("brake")
 	# Use the actual sword hitbox for the finishing blow.
+	var purse := GameManager.gold
+	var reward: int = b.gold_max*2
 	b.take_damage(b.max_hp-1,p.position)
-	p.travel_rescue_passage(b.global_position+Vector2(-42,0))
+	p.travel_rescue_passage(wing.position+Vector2(b.position.x-50,553))
 	Input.action_press("move_right")
 	await _frames(2)
 	Input.action_release("move_right")
@@ -122,6 +133,7 @@ func _route(map) -> void:
 	_expect(GameManager.has_story_flag(wing.flag) and not exit.locked(),prefix+" award and unlock")
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
 	_expect(data.story_flags.has(wing.flag) and GameManager.respawn_position==checkpoint,prefix+" saved without moving checkpoint")
+	_expect(GameManager.gold==purse+reward and int(data.gold)==GameManager.gold,prefix+" single saved reward")
 	await _ski(p,wing.position.x+3370)
 	await _cross(wing.get_node("Gate1"),prefix+"0")
 	await _cross(exit,prefix+"works")

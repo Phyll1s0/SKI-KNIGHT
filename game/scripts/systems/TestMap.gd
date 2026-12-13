@@ -33,7 +33,9 @@ var _control_reward_cooldown: float = 0.0
 var _strike_reward_cooldown: float = 0.0
 var _training_notice_cooldown: float = 0.0
 var _strike_feedback_cooldown: float = 0.0
-var _strike_target_root: Node2D = null
+const PracticeBell := preload("res://scripts/systems/RescueBell.gd")
+var _strike_target_root: PracticeBell
+var _bell_swing: Tween
 
 
 func _ready() -> void:
@@ -138,7 +140,8 @@ func _build_entry_valley_extension() -> void:
 	var west := PackedVector2Array([Vector2(4225,550),Vector2(4270,544),Vector2(4350,554),
 		Vector2(4420,571),Vector2(4480,568),Vector2(4550,554),Vector2(4600,551),Vector2(4695,564)])
 	var east := PackedVector2Array([Vector2(4762,576),Vector2(4800,580),Vector2(4860,605),
-		Vector2(4940,653),Vector2(5000,680),Vector2(5060,711),Vector2(5120,723)])
+		Vector2(4932,656),Vector2(4970,688),Vector2(5008,715),Vector2(5036,730),
+		Vector2(5051,735),Vector2(5060,735)])
 	_carve_ridge(terrain,"InspectionRidge",west,bed,48)
 	_carve_ridge(terrain,"EastGorgeRim",east,bed,43)
 	var lookout := PackedVector2Array([Vector2(4470,311),Vector2(4520,296),
@@ -493,22 +496,14 @@ func _create_control_gate(
 	area.body_entered.connect(_on_control_gate_body_entered.bind(gate_index))
 
 func _create_strike_target(parent: Node2D) -> void:
-	_strike_target_root = Node2D.new()
+	_strike_target_root = PracticeBell.new()
 	_strike_target_root.name = "SnowflowStrikeTarget"
-	_strike_target_root.position = _STRIKE_TARGET_POSITION
-	_strike_target_root.draw.connect(_draw_practice_bell)
+	# Seat the two uprights in the bank, with the bronze over the ski line.
+	_strike_target_root.position = _STRIKE_TARGET_POSITION + Vector2(-18,34)
+	_strike_target_root.scale = Vector2.ONE*0.82
+	_strike_target_root.z_as_relative = false
+	_strike_target_root.z_index = -1
 	parent.add_child(_strike_target_root)
-
-func _draw_practice_bell() -> void:
-	var bell := _strike_target_root
-	var timber := Color("#705750")
-	bell.draw_polyline(PackedVector2Array([Vector2(-21,32),Vector2(-25,-28),Vector2(9,-33)]),timber,6,true)
-	bell.draw_line(Vector2(-23,-12),Vector2(-6,-30),timber,4,true)
-	bell.draw_line(Vector2(4,-32),Vector2(4,-13),Color("#545359"),2,true)
-	bell.draw_colored_polygon(PackedVector2Array([Vector2(-2,-14),Vector2(8,-14),
-		Vector2(12,0),Vector2(17,5),Vector2(-10,5),Vector2(-5,-1)]),Color("#c18c55"))
-	bell.draw_line(Vector2(-9,4),Vector2(17,4),Color("#ebc98d"),3,true)
-	bell.draw_circle(Vector2(4,7),3,Color("#6f5241"))
 
 func _on_control_gate_body_entered(body: Node, gate_index: int) -> void:
 	if body != _player or not is_instance_valid(_player):
@@ -577,8 +572,7 @@ func _on_player_attack_performed(world_position: Vector2, snowflow_ratio: float)
 	if snowflow_ratio < SnowOathManager.get_snowflow_tier_one_ratio():
 		if _strike_feedback_cooldown <= 0.0:
 			_strike_feedback_cooldown = 1.8
-			_strike_target_root.modulate = Color("#9aafa9")
-			create_tween().tween_property(_strike_target_root, "modulate", Color.WHITE, 0.4)
+			_pulse_strike_target(false)
 			NotificationManager.record_entry(
 				"斩击雪势不足",
 				"旧铜铃只轻轻响了一下。"
@@ -607,15 +601,16 @@ func _award_training_completion(flag_name: String, title: String, first_completi
 	if first_completion:
 		SaveSystem.save()
 
-func _pulse_strike_target() -> void:
-	if not is_instance_valid(_strike_target_root):
-		return
-	_strike_target_root.scale = Vector2.ONE
-	_strike_target_root.modulate = Color(1.0, 0.88, 0.46, 1.0)
-	var tween := create_tween()
-	tween.tween_property(_strike_target_root, "scale", Vector2(1.28, 1.28), 0.08)
-	tween.parallel().tween_property(_strike_target_root, "modulate", Color.WHITE, 0.16)
-	tween.tween_property(_strike_target_root, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK)
+func _pulse_strike_target(strong := true) -> void:
+	if not is_instance_valid(_strike_target_root): return
+	if _bell_swing: _bell_swing.kill()
+	var impulse := 0.56 if strong else 0.14
+	if _player.velocity.x < 0: impulse = -impulse
+	if strong: SoundManager.play_narrative_chime()
+	_bell_swing = create_tween().set_trans(Tween.TRANS_SINE)
+	_bell_swing.tween_property(_strike_target_root,"swing",impulse,0.09).set_ease(Tween.EASE_OUT)
+	for angle in [-0.57,0.29,-0.13,0.0]:
+		_bell_swing.tween_property(_strike_target_root,"swing",impulse*angle,0.16).set_ease(Tween.EASE_IN_OUT)
 
 func _refresh_training_progress() -> void:
 	if GameManager.has_story_flag(_CONTROL_CHALLENGE_FLAG) \

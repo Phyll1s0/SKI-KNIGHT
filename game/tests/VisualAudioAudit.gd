@@ -292,6 +292,35 @@ func _test_audio_runtime() -> void:
 		_expect(is_zero_approx(SoundManager._step_trail_trim("KingRise",-19,0.01)),"combat does not inherit trail attenuation")
 
 
+func _test_highland_edges(map: Node, section: MeshInstance2D) -> void:
+	const RIDGE := preload("res://scripts/systems/RidgeContour.gd")
+	var vertices: PackedVector2Array = section.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var saddle: Node2D = map.get_node("WindSaddle")
+	var snow: PackedVector2Array = saddle.get_child(0).polygon
+	for point in snow.slice(3,-4):
+		_expect(vertices.has(saddle.position+point),"wind saddle paint meets snow at "+str(point))
+	for id in ["WatchEaves","BellLoft","TrenchGallery","WindShoulder","BelfrySpur","HighCorridor","LeeCrest"]:
+		var ridge = map.get_node(id)
+		_expect(ridge.get_script()==RIDGE and ridge.visible and ridge.externally_skinned
+			and ridge.thickness>=40 and not ridge.valley_floor.is_empty(),id+" has a painted ridge")
+		for point in ridge.profile:
+			_expect(vertices.has(ridge.position+point),id+" snow drawn on ridge vertex "+str(point))
+		var faces: Array = ridge.find_children("*","CollisionPolygon2D",false,false)
+		_expect(faces.size()==ridge.profile.size()-1,id+" continuous collision")
+		for i in faces.size():
+			var face := faces[i] as CollisionPolygon2D
+			_expect(face.one_way_collision and not face.disabled and face.polygon[0]==ridge.profile[i]
+				and face.polygon[1]==ridge.profile[i+1],id+" paint follows ski edge "+str(i))
+	var west = map.get_node("HighCorridor")
+	var east = map.get_node("LeeCrest")
+	var join: Vector2 = east.position+east.profile[0]-west.position-west.profile[-1]
+	_expect(join.x >= 0 and join.x <= 32 and join.y >= 0 and join.y <= 28,"upper ridge clears at cruising speed")
+	var lower = map.get_node("TrenchGallery")
+	for p in east.profile:
+		var x: float = p.x+east.position.x-lower.position.x
+		if x > lower.profile[-1].x: break
+		_expect(lower.surface_y(x)+lower.position.y-(p.y+east.position.y)>128,"clearance under the lee crest")
+
 func _test_map_visual_runtime() -> void:
 	GameManager.story_flags = {
 		"boss1_defeated": true,
@@ -330,6 +359,8 @@ func _test_map_visual_runtime() -> void:
 				_expect(landing.externally_skinned and landing.profile.size() >= 8, id+" uses a continuous sculpted landing")
 				for pt in landing.profile:
 					_expect(vertices.has(landing.position + pt), id+" has snow exactly on the riding edge at "+str(pt))
+		elif path.get_file() == "BlizzardHighlands.tscn":
+			_test_highland_edges(map,section)
 		elif path.get_file() != "TestMap.tscn":
 			_expect(not shelves.is_empty(), "%s has painted landings" % path.get_file())
 		for shelf: Sprite2D in shelves:

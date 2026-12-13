@@ -70,10 +70,10 @@ func _setup_noncombat_interaction() -> void:
 	ensure_world_interaction({
 		"name": "CalibrateWatchtowerWindVane",
 		"id": "highland_wind_vane_calibrated",
-		"position": Vector2(1080, 810),
+		"position": Vector2(1080, 811),
 		"display_name": "哨塔风向标",
 		"prompt": "校准风向标",
-		"completion": "百叶转向了。每六秒，送人过峡谷的顺风从两秒延长到三秒半。",
+		"completion": "风标转正。红帆卸风，顺风延长。",
 		"style": 2,
 		"gold": 24,
 	})

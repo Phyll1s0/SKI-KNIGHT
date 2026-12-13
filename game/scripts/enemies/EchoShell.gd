@@ -2,7 +2,9 @@ extends "res://scripts/enemies/AlpinePatrol.gd"
 
 enum Beat { LISTEN, RAISE, FIRST, RING, SECOND, RECOVER }
 const SOLES := [Vector2(257,427),Vector2(264,427),Vector2(285,429),
-	Vector2(253,438),Vector2(269,437),Vector2(263,436)]
+	Vector2(253,438),Vector2(269,437),Vector2(263,436),
+	Vector2(271,434),Vector2(266,439),Vector2(260,434),
+	Vector2(265,441),Vector2(253,445),Vector2(256,438)]
 const REACH := 211.0
 const RAISE_TIME := 0.57
 const ANSWER := 0.46
@@ -27,24 +29,7 @@ func _trace_floor() -> void:
 	var foot := _floor_below(global_position, 70.0)
 	if foot.is_empty(): return
 	for side in [-1, 1]:
-		var here: Vector2 = foot.position
-		var samples := PackedVector2Array([here])
-		for i in 24:
-			var ahead := here + Vector2(side * 9, -13)
-			var hit := _floor_below(ahead, 26)
-			if hit.is_empty() or absf(hit.position.y-here.y) > 10.0:
-				break
-			var path := PhysicsRayQueryParameters2D.create(here + Vector2.UP * 8, hit.position + Vector2.UP * 8, 1)
-			if not get_world_2d().direct_space_state.intersect_ray(path).is_empty():
-				break
-			here = hit.position
-			samples.append(here)
-		waves.append(samples)
-
-func _at(sample: PackedVector2Array, distance: float) -> Vector2:
-	var u := clampf(distance / 9.0, 0.0, sample.size() - 1)
-	var start := floori(u)
-	return sample[start].lerp(sample[mini(start+1, sample.size()-1)], u-start)
+		waves.append(_snow_line(foot.position, side, 24))
 
 func _pulse() -> void:
 	crest = REACH * (age / PULSE)
@@ -54,7 +39,7 @@ func _pulse() -> void:
 	for wave in waves:
 		if crest > (wave.size()-1) * 9.0:
 			continue
-		var d := rider.global_position - _at(wave, crest)
+		var d := rider.global_position - _on_line(wave, crest)
 		if absf(d.x) < 28 and d.y <= 5 and d.y > -58:
 			_hit("鸣晶甲 · 初震" if state == Beat.FIRST else "鸣晶甲 · 回震", RiderImpact.HEAVY)
 
@@ -84,7 +69,7 @@ func _act(dt: float) -> void:
 func light_origin() -> Vector2:
 	if waves.size() < 2: return global_position
 	var side := 0 if rider.global_position.x < global_position.x else 1
-	return _at(waves[side], crest) + Vector2.UP * 18
+	return _on_line(waves[side], crest) + Vector2.UP * 18
 
 func light_strength() -> float:
 	if _is_dead: return 0.0
@@ -109,17 +94,17 @@ func _pose(dt: float) -> void:
 	var lean := 0.0
 	match state:
 		Beat.RAISE:
-			frame = 1 if age < 0.24 else 2
+			frame = motion.frame_at([1,6,7,2,2,2],age,RAISE_TIME)
 			lean = -0.10 * smoothstep(0.15, RAISE_TIME, age)
 		Beat.FIRST, Beat.SECOND:
-			frame = 3
+			frame = motion.frame_at([10,3,3,9,9,1],age,PULSE)
 			load = 0.13 * (1.0 - smoothstep(0, 0.22, age))
 			lean = 0.06
 		Beat.RING:
-			frame = 1 if age < 0.13 else 4
+			frame = motion.frame_at([1,6,7,4,4],age,ANSWER)
 			lean = -0.09
 		Beat.RECOVER:
-			frame = 5 if age < 0.92 else 0
+			frame = motion.frame_at([8,5,5,11,11,0],age,1.15)
 			load = 0.05 * (1.0 - smoothstep(0, 0.95, age))
 	_plant(frame, SOLES[frame], 0.206, dt, lean, load)
 	if state == Beat.RING:
@@ -133,10 +118,10 @@ func _draw() -> void:
 		for i in range(4, -1, -1):
 			var back := crest - i * 12.0
 			if back < 0: continue
-			var at := to_local(_at(wave, back))
+			var at := to_local(_on_line(wave, back))
 			var size := Vector2(61 - i * 8, 44 - i * 6)
 			var fade := (1.0 - i * 0.19) * (1.0 - smoothstep(0.47, PULSE, age))
-			var ground := _at(wave, back + 5) - _at(wave, back - 5)
+			var ground := _on_line(wave, back + 5) - _on_line(wave, back - 5)
 			var slope := atan2(ground.y * signf(ground.x), absf(ground.x))
 			draw_set_transform(at, slope, Vector2(signf(ground.x),1))
 			_effect(Tell.GEODE if i == 0 else Tell.SHARDS, Rect2(Vector2(-size.x/2, 3 - size.y), size), Color(hue, fade))

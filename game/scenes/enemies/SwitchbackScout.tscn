@@ -3,6 +3,9 @@
 [ext_resource type="Script" path="res://scripts/enemies/SwitchbackScout.gd" id="script"]
 [ext_resource type="Texture2D" path="res://assets/generated/animation/switchback_scout.webp" id="sheet"]
 
+[ext_resource type="Texture2D" path="res://assets/generated/animation/switchback_scout_motion.webp" id="motion"]
+[ext_resource type="Texture2D" path="res://assets/generated/animation/switchback_scout_step.webp" id="step"]
+
 [sub_resource type="RectangleShape2D" id="body"]
 size = Vector2(32, 48)
 
@@ -12,6 +15,8 @@ collision_mask = 1
 floor_max_angle = 0.96
 floor_snap_length = 14.0
 script = ExtResource("script")
+motion_sheet = ExtResource("motion")
+action_sheet = ExtResource("step")
 max_hp = 78
 attack_damage = 24
 exp_reward = 36

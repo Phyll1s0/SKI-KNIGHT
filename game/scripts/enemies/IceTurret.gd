@@ -2,7 +2,12 @@ extends StaticBody2D
 
 const _HIT_EFFECT := preload("res://scenes/effects/HitEffect.tscn")
 const _STAGE_SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
-const _GENERATED_SHEET_PATH := "res://assets/generated/animation/guardian_spurs.webp"
+const PAGES := [
+	preload("res://assets/generated/animation/guardian_spurs.webp"),
+	preload("res://assets/generated/animation/guardian_spurs_motion.webp"),
+	preload("res://assets/generated/animation/guardian_spurs_cast.webp")
+]
+const FEET := [466,466,466,0,0,0,467,467,467,466,466,466,469,469,469,469,469,469]
 const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
 
@@ -24,7 +29,6 @@ const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeli
 const FRAME_IDLE := 0
 const FRAME_CHARGE := 2
 const FRAME_FIRE := 2
-const FRAME_DEAD := 0
 const SOLE := 466.0
 const _TERRAIN_MASK := 1
 
@@ -76,10 +80,7 @@ func _apply_stage_scaling() -> void:
 func _apply_generated_sprite_sheet() -> void:
 	if sprite == null:
 		return
-	var texture := load(_GENERATED_SHEET_PATH) as Texture2D
-	if texture == null:
-		return
-	sprite.texture = texture
+	sprite.texture = PAGES[0]
 	sprite.hframes = 3
 	sprite.vframes = 2
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -146,24 +147,28 @@ func _update_attack_visual(delta: float = 0.0) -> void:
 		return
 	var load := 0.0
 	var lean := 0.0
+	var pose := FRAME_IDLE
 	match state:
-		State.IDLE:
-			sprite.frame = FRAME_IDLE
 		State.CHARGE_TRACK:
 			var t := 1.0 - _state_timer/(CHARGE_DURATION-AIM_LOCK_DURATION)
-			sprite.frame = 1
+			pose = _ANIMATION_TIMELINE.frame_at([13,7,14,1,8],t,1)
 			load = -0.055*t
 		State.CHARGE_LOCKED:
-			sprite.frame = FRAME_CHARGE
+			pose = 15 if _state_timer>0.14 else FRAME_CHARGE
 			load = -0.055
 		State.FIRE_ACTIVE:
-			sprite.frame = FRAME_FIRE
+			pose = 16 if _state_timer>0.105 else 9
 			var kick := sin(PI*clampf(1.0-_state_timer/FIRE_DURATION,0.0,1.0))
 			load = 0.14*kick
 			lean = (-0.14 if not sprite.flip_h else 0.14)*kick
 		State.RECOVERY:
-			_ANIMATION_TIMELINE.apply(sprite,[2,1,0,0],RECOVERY_DURATION-_state_timer,RECOVERY_DURATION)
-	_stance.plant_on_snow(sprite, body_collision, SOLE, _base_sprite_scale, lean, load, delta, 0.22)
+			pose = _ANIMATION_TIMELINE.frame_at([9,10,10,17,12,12,6,11,0],RECOVERY_DURATION-_state_timer,RECOVERY_DURATION)
+	_show_frame(pose)
+	_stance.plant_on_snow(sprite, body_collision, FEET[pose], _base_sprite_scale, lean, load, delta, 0.22)
+
+func _show_frame(pose: int) -> void:
+	if sprite.texture != PAGES[pose/6]: sprite.texture = PAGES[pose/6]
+	sprite.frame = pose%6
 
 func _start_charge() -> void:
 	_aim_at_player()
@@ -201,7 +206,7 @@ func _set_idle() -> void:
 		state = State.IDLE
 	_hide_aim_line()
 	if sprite and not _is_dead:
-		sprite.frame = FRAME_IDLE
+		_show_frame(FRAME_IDLE)
 		sprite.modulate = Color(1.0, 1.0, 1.0, 1.0)
 		sprite.scale = _base_sprite_scale
 
@@ -294,7 +299,7 @@ func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void
 
 func _set_idle_visual_only() -> void:
 	if sprite != null and not _is_dead:
-		sprite.frame = FRAME_IDLE
+		_show_frame(FRAME_IDLE)
 		sprite.modulate = Color.WHITE
 		sprite.scale = _base_sprite_scale
 
@@ -303,7 +308,7 @@ func _die() -> void:
 	state = State.DEAD
 	_hide_aim_line()
 	if sprite:
-		sprite.frame = FRAME_DEAD
+		_show_frame(12)
 		sprite.modulate = Color(0.5, 0.5, 0.5, 1.0)
 		sprite.scale = _base_sprite_scale
 	GameManager.gain_exp(exp_reward)

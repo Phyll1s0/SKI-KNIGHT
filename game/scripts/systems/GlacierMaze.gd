@@ -42,16 +42,6 @@ const _DISABLED_CAVE_BRANCH_NODES: Array[String] = [
 	"CrackedBridgeA",
 	"CrackedBridgeB",
 	"StorySteleDeepLock",
-	"CaveSnowman1",
-	"CaveSnowman2",
-	"CaveTurret",
-]
-const _REDUCED_ENCOUNTER_NODES: Array[String] = [
-	"SnowmanPillar",
-	"Turret2",
-	"Snowman7",
-	"Snowman6",
-	"SnowmanMid3",
 ]
 const _REDUCED_PLATFORM_NODES: Array[String] = [
 	"IcePillar1",
@@ -107,6 +97,11 @@ func _dress_first_lock() -> void:
 	var hall := $FirstLockGateVisual
 	hall.z_index = -6
 	const Span := preload("res://scripts/systems/TrailUnderpass.gd")
+	var flume := $Weighhouse/EastFlume
+	var bed: PackedVector2Array = Transform2D(0, flume.position) * flume.profile
+	for shelf in [$HighExitStepA, $HighExitStepB]:
+		var edge: PackedVector2Array = Transform2D(0, shelf.position) * shelf.profile
+		Span.span(self, Span.ICE, edge, bed, -8, shelf == $HighExitStepB)
 	Span.span(hall, Span.MASONRY, PackedVector2Array([Vector2(-245,44),Vector2(245,44)]),
 		PackedVector2Array([Vector2(-245,322),Vector2(245,322)]), -2)
 	Art.place(hall,"WatchStandard",Art.STAR,Vector2(8,-158),Vector2(103,121))
@@ -295,8 +290,6 @@ func _simplify_glacier_play_space() -> void:
 	if GameManager.respawn_scene == scene_file_path and GameManager.respawn_position.y > _READABLE_CAMERA_BOTTOM:
 		GameManager.respawn_position = $SavePoint1.position
 	for node_name in _DISABLED_CAVE_BRANCH_NODES:
-		_disable_optional_node(node_name)
-	for node_name in _REDUCED_ENCOUNTER_NODES:
 		_disable_optional_node(node_name)
 	for node_name in _REDUCED_PLATFORM_NODES:
 		_disable_optional_node(node_name)
@@ -489,6 +482,9 @@ func _add_glacier_archive_geometry() -> void:
 	add_child(body)
 	var collision := CollisionPolygon2D.new()
 	collision.name = "Collision"
+	# The archive is out of normal jump range. Leave the patrol jump below
+	# it unobstructed; hitting the decorative ice keel used to kill the arc.
+	collision.one_way_collision = true
 	collision.polygon = polygon
 	body.add_child(collision)
 	var visual := Polygon2D.new()
@@ -584,7 +580,7 @@ func _setup_glacier_rooms() -> void:
 			"landmark": "第一锁测绘台与冻结巡夜档案",
 			"challenge": "获得后空翻后从旧巡山廊返回高处",
 			"challenge_flag": "hidden_cache_glacier_archive",
-			"rect": Rect2(2200, -180, 420, 340),
+			"rect": Rect2(2200, -180, 420, 264),
 			"camera": Rect2(1800, -180, 1220, 880),
 			"exits": [
 				make_room_exit("archive_to_gallery", Vector2(2270, 81), "down", "nightwatch_gallery", "branch"),

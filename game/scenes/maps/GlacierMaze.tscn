@@ -4,7 +4,8 @@
 [ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="1"]
 [ext_resource type="Script" path="res://scripts/systems/GlacierMaze.gd" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/HUD.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://scenes/enemies/SnowmanSoldier.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/IceCat.tscn" id="cat"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/GlacierGuard.tscn" id="guard"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/IceTurret.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://scenes/systems/Portal.tscn" id="6"]
 [ext_resource type="Script" path="res://scripts/systems/SpawnPoint.gd" id="8"]
@@ -13,6 +14,7 @@
 [ext_resource type="PackedScene" path="res://scenes/systems/Shop.tscn" id="12"]
 [ext_resource type="PackedScene" path="res://scenes/systems/CableCar.tscn" id="13"]
 [ext_resource type="Script" path="res://scripts/systems/SnowCrossing.gd" id="crossing"]
+[ext_resource type="Script" path="res://scripts/systems/RidgeContour.gd" id="ridge"]
 [ext_resource type="PackedScene" path="res://scenes/maps/GlacierWeighhouse.tscn" id="weighhouse"]
 [ext_resource type="PackedScene" path="res://scenes/maps/EastCirque.tscn" id="cirque"]
 [ext_resource type="PackedScene" path="res://scenes/systems/StoryStele.tscn" id="14"]
@@ -59,9 +61,6 @@ size = Vector2(260, 20)
 size = Vector2(200, 20)
 
 [sub_resource type="RectangleShape2D" id="Sh_plat_md"]
-size = Vector2(140, 20)
-
-[sub_resource type="RectangleShape2D" id="Sh_plat_sm"]
 size = Vector2(140, 20)
 
 [sub_resource type="RectangleShape2D" id="Sh_plat_xs"]
@@ -325,22 +324,24 @@ note_text = "第一道锁从来不是为了挡住上山的人。\n它测量每�
 signature_text = "—— 第一锁封存档案"
 
 [node name="HighExitStepA" type="StaticBody2D" parent="."]
-position = Vector2(2600, 300)
-[node name="Col" type="CollisionShape2D" parent="HighExitStepA"]
-shape = SubResource("Sh_plat_sm")
-
-[node name="Visual" type="Polygon2D" parent="HighExitStepA"]
-polygon = PackedVector2Array(-70.0, -10.0, 70.0, -10.0, 70.0, 10.0, -70.0, 10.0)
-color = Color(0.45, 0.58, 0.80, 1.0)
+position = Vector2(2430, 298)
+z_index = -1
+script = ExtResource("ridge")
+profile = PackedVector2Array(0,0, 48,-6, 96,-1, 160,-4, 210,-8, 260,-17)
+stone = 2
+thickness = 34.0
+valley_floor = PackedVector2Array(0,278, 50,272, 210,276, 260,271)
+rock_frame = Rect2(2400, 170, 538, 405)
 
 [node name="HighExitStepB" type="StaticBody2D" parent="."]
-position = Vector2(2820, 240)
-[node name="Col" type="CollisionShape2D" parent="HighExitStepB"]
-shape = SubResource("Sh_plat_xs")
-
-[node name="Visual" type="Polygon2D" parent="HighExitStepB"]
-polygon = PackedVector2Array(-60.0, -10.0, 60.0, -10.0, 60.0, 10.0, -60.0, 10.0)
-color = Color(0.45, 0.58, 0.80, 1.0)
+position = Vector2(2754, 236)
+z_index = -1
+script = ExtResource("ridge")
+profile = PackedVector2Array(0,0, 46,-2, 94,-14, 134,-21, 158,-21)
+stone = 2
+thickness = 31.0
+valley_floor = PackedVector2Array(0,328, 66,322, 136,346, 158,356)
+rock_frame = Rect2(2400, 170, 538, 405)
 
 [node name="FirstLockGateVisual" type="Node2D" parent="."]
 position = Vector2(3100, 130)
@@ -379,7 +380,7 @@ display_name = "锁门前补给点"
 cooldown_seconds = 24.0
 
 ; ─ 冰柱跳板段（x=1560~1800, y≈700，三块超滑窄冰台，凌空穿线挑战）──
-; 玩家需在超滑小台上连续精准跳跃；SnowmanPillar 踩在第二块上
+; 玩家需在超滑小台上连续精准跳跃
 [node name="IcePillar1" type="StaticBody2D" parent="."]
 position = Vector2(1560, 704)
 physics_material_override = SubResource("PhysMat_slick_pillar")
@@ -536,71 +537,34 @@ message_text = "第一锁听雪面，第二锁听风门，第三锁听山腹深�
 ; ── 入口段 (FloorA, x=0~800) ──
 ; The camp and first ice tongue are for choosing a line, not combat.
 
-; ── FloorB段 + 冰柱区 (x=1350~1900) ──
-[node name="SnowmanPillar" parent="." instance=ExtResource("4")]
-position = Vector2(1840, 724)
-; 移到恢复台，避免初次通过冰柱时被身体堵路
+; Leave the brake lever clear. The upper gallery is an optional duel.
+[node name="WeighhouseCat" parent="." instance=ExtResource("cat")]
+position = Vector2(1870, 785)
+max_hp = 68
+slash_damage = 17
+pounce_damage = 20
+patrol_range = 48.0
+detect_range = 168.0
+pounce_windup = 0.46
 
 [node name="Turret2" parent="." instance=ExtResource("5")]
-position = Vector2(2350, 705)
-; 移到支线平台，主线不再被炮台直接压住
+position = Vector2(2490, 725)
+max_hp = 65
+attack_damage = 17
+fire_interval = 2.1
+detect_range = 226.0
 
-; ── 冰区B段守卫编组 (x=1900~2500) ──
-[node name="Snowman4" parent="." instance=ExtResource("4")]
-position = Vector2(1870, 785)
-attack_damage = 19
-patrol_range = 48.0
-detect_range = 160.0
-allow_slide_step = false
-slash_windup = 0.36
-; 守住秤盘出口，留出扳动制动梁的空间。
+[node name="GalleryMoth" parent="." instance=ExtResource("skywatch")]
+position = Vector2(1630, 112)
 
-[node name="Snowman5" parent="." instance=ExtResource("4")]
-position = Vector2(2530, 752)
-attack_damage = 20
-patrol_range = 66.0
-slide_windup = 0.32
-slide_recovery = 0.50
-
-; ── FloorC段守卫编组 (x=2500~3100) ──
-[node name="Snowman7" parent="." instance=ExtResource("4")]
-position = Vector2(2640, 858)
-
-[node name="Snowman6" parent="." instance=ExtResource("4")]
-position = Vector2(2740, 858)
-; 右下补给区前移，守卫后撤，避免堵住存档点和商人
+[node name="GlacierGuard" parent="." instance=ExtResource("guard")]
+position = Vector2(2240, 194)
 
 [node name="Turret4" parent="." instance=ExtResource("5")]
-position = Vector2(2600, 270)
-; 改到 HighExitStepA 顶部，避免覆盖右下补给区
-
-; ── 中层平台守卫 ──
-; The old mid guard fell onto the melt lever when the ledge was removed.
-
-[node name="SnowmanMid3" parent="." instance=ExtResource("4")]
-position = Vector2(2480, 542)
-
-; ── 上层走廊巡逻（UpperCorridor/UpperCorridorExt，高风险高回报路线）──
-[node name="SnowmanUpper1" parent="." instance=ExtResource("4")]
-position = Vector2(1954, 252)
-patrol_range = 66.0
-
-[node name="TurretHighC" parent="." instance=ExtResource("5")]
-position = Vector2(2200, 250)
-; UpperCorridorExt 顶，炮台封堵上层路线 (UpperCorridorExt 顶 y=270, 炮台底=250+20=270 ✓)
-
-; ── 地下洞窟敌人（均放在平台表面上）──
-[node name="CaveSnowman1" parent="." instance=ExtResource("4")]
-position = Vector2(880, 1165)
-; 站在 CavePlatA 上 (CavePlatA 顶 y=1190, 生成 y=1165-48=1117 自然落地 ✓)
-
-[node name="CaveSnowman2" parent="." instance=ExtResource("4")]
-position = Vector2(1700, 1315)
-; 站在 CavePlatD 上 (CavePlatD 顶 y=1340, 生成 y=1315-48=1267 自然落地 ✓)
-
-[node name="CaveTurret" parent="." instance=ExtResource("5")]
-position = Vector2(840, 1550)
-; 站在 CaveShelf 上 (CaveShelf 顶 y=1570, 炮台底=1550+20=1570 ✓)
+position = Vector2(2640, 264)
+max_hp = 65
+attack_damage = 18
+detect_range = 165.0
 
 ; ─ 道具 ─────────────────────────────────────────────────────────────
 ; 头盔由入口商人出售；冰刃留在第三幕隐藏哨塔，避免重复解锁。

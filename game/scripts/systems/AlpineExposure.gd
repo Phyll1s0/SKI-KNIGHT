@@ -12,8 +12,7 @@ const BEDS := [
 	["GroundLeft", "Mountain/PackedDrift", "PassRunout", "EntryValleyTerrain/CedarValleyMass",
 	 "EntryValleyTerrain/BellShelterMass", "EntryValleyTerrain/GorgeRunout", "EntryValleyTerrain/PostRoadSnowBed"],
 	["GlacierMoraine", "EastCirque/BasinSnow"],
-	["FloorEntry", "SlopeEntryR", "SlopePreRidge", "FloorRidge1", "SlopeRidge1R", "SlopeRidge2L",
-	 "FloorRidge2", "SlopeTrenchEntry", "StormTrench", "SlopeTrenchExit", "FloorExit", "SlopeFinalR", "SlopeFinalL", "FloorFinal", "SurveyLake/FloorLake", "SurveyLake/ShelfWest", "SurveyLake/ShelfEast"],
+	["FloorEntry", "SlopeEntryR", "WindSaddle", "SlopeTrenchEntry", "StormTrench", "SlopeTrenchExit", "FloorExit", "SlopeFinalR", "SlopeFinalL", "FloorFinal", "SurveyLake/FloorLake", "SurveyLake/ShelfWest", "SurveyLake/ShelfEast"],
 	["SummitSpine", "HomewardRun"],
 	["FloorMidA", "SlopeEntryR", "SlopeMid1L", "FloorMidB", "FloorMidC", "FloorMidD",
 	 "ChainMemoryFloor", "FloorDeepA", "FloorDeepB", "SlopeDeep1R", "SlopeDeep2L", "SlopeDeepSteepR"]]
@@ -106,7 +105,7 @@ static func install(map: Node2D) -> void:
 			var left := section[0].x
 			var right := section[-1].x
 			var xs: Array[float] = [left, right]
-			if zone == 0:
+			if zone in [0,2]:
 				# Taper the underside of a cornice, never the rideable edge.
 				for inset in [8, 20, 43, 64]:
 					if right - left > 2 * inset:
@@ -120,9 +119,9 @@ static func install(map: Node2D) -> void:
 			for x in xs:
 				var top: float = ledge.surface_y(x)
 				var bed := maxf(top + 5.0, Ridge.height_at(ledge.valley_floor, x))
-				if zone == 0:
+				if zone in [0,2]:
 					var inset := minf(x - left, right - x)
-					var depth := lerpf(9, ledge.thickness + 30, smoothstep(0, 64, inset))
+					var depth := lerpf(9, ledge.thickness + (30 if zone==0 else 93), smoothstep(0, 64, inset))
 					bed = minf(bed, top + depth)
 				section.append(Vector2(x, bed))
 			var local: Transform2D = map.global_transform.affine_inverse() * ledge.global_transform

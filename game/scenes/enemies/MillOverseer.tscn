@@ -1,0 +1,36 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/MillOverseer.gd" id="script"]
+[ext_resource type="Texture2D" path="res://assets/generated/animation/mill_overseer.webp" id="sheet"]
+
+[ext_resource type="Texture2D" path="res://assets/generated/animation/mill_overseer_stride.webp" id="motion"]
+[ext_resource type="Texture2D" path="res://assets/generated/animation/mill_overseer_cast.webp" id="action"]
+
+[sub_resource type="RectangleShape2D" id="body"]
+size = Vector2(107, 141)
+
+[node name="MillOverseer" type="CharacterBody2D" groups=["enemy", "pass_elite"]]
+collision_layer = 4
+collision_mask = 1
+floor_max_angle = 0.96
+floor_snap_length = 14.0
+script = ExtResource("script")
+motion_sheet = ExtResource("motion")
+action_sheet = ExtResource("action")
+max_hp = 174
+attack_damage = 27
+exp_reward = 90
+reach = 358
+warning = 0.81
+active = 1.32
+recovery = 1.06
+gait = 82
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture = ExtResource("sheet")
+texture_filter = 2
+hframes = 3
+vframes = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("body")

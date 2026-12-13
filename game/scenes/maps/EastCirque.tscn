@@ -3,7 +3,7 @@
 [ext_resource type="PackedScene" path="res://scenes/systems/WindColumn.tscn" id="wind"]
 [ext_resource type="PackedScene" path="res://scenes/systems/HiddenCache.tscn" id="cache"]
 [ext_resource type="PackedScene" path="res://scenes/systems/SupplyPoint.tscn" id="supply"]
-[ext_resource type="PackedScene" path="res://scenes/enemies/SnowmanSoldier.tscn" id="patrol"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/IceCat.tscn" id="patrol"]
 
 [node name="EastCirque" type="Node2D"]
 script = ExtResource("cirque")
@@ -56,5 +56,8 @@ display_name = "冰斗暖棚药箱"
 
 [node name="RidgePatrol" parent="." instance=ExtResource("patrol")]
 position = Vector2(5850,366)
+max_hp = 68
+slash_damage = 18
+pounce_damage = 20
 patrol_range = 94.0
 detect_range = 210.0

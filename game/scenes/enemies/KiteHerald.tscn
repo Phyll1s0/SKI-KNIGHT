@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/KiteHerald.gd" id="script"]
+[ext_resource type="Texture2D" path="res://assets/generated/animation/kite_herald.webp" id="sheet"]
+
+[ext_resource type="Texture2D" path="res://assets/generated/animation/kite_herald_motion.webp" id="motion"]
+
+[sub_resource type="CircleShape2D" id="body"]
+radius = 18.0
+
+[node name="KiteHerald" type="CharacterBody2D" groups=["enemy", "air_patrol"]]
+collision_layer = 4
+collision_mask = 1
+motion_mode = 1
+script = ExtResource("script")
+motion_sheet = ExtResource("motion")
+max_hp = 57
+attack_damage = 22
+exp_reward = 31
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture = ExtResource("sheet")
+texture_filter = 2
+hframes = 3
+vframes = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("body")

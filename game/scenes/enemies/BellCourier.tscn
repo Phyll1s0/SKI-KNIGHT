@@ -1,0 +1,36 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/BellCourier.gd" id="script"]
+[ext_resource type="Texture2D" path="res://assets/generated/animation/bell_courier.webp" id="sheet"]
+
+[ext_resource type="Texture2D" path="res://assets/generated/animation/bell_courier_stride.webp" id="motion"]
+[ext_resource type="Texture2D" path="res://assets/generated/animation/bell_courier_cast.webp" id="action"]
+
+[sub_resource type="RectangleShape2D" id="body"]
+size = Vector2(54, 88)
+
+[node name="BellCourier" type="CharacterBody2D" groups=["enemy", "pass_elite"]]
+collision_layer = 4
+collision_mask = 1
+floor_max_angle = 0.96
+floor_snap_length = 14.0
+script = ExtResource("script")
+motion_sheet = ExtResource("motion")
+action_sheet = ExtResource("action")
+max_hp = 102
+attack_damage = 22
+exp_reward = 61
+victory_flag = "bell_courier_relieved"
+reach = 231
+warning = 0.86
+recovery = 1.22
+gait = 65
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture = ExtResource("sheet")
+texture_filter = 2
+hframes = 3
+vframes = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("body")

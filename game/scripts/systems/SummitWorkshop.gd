@@ -4,21 +4,28 @@ const RIDGE := preload("res://scripts/systems/RidgeContour.gd")
 const ART := preload("res://scripts/systems/AlpineStructures.gd")
 const DOOR := preload("res://scenes/systems/RescueDoor.tscn")
 const PLATE := preload("res://assets/generated/backgrounds/summit_workshops.png")
-const SOLDIER := preload("res://scenes/enemies/SnowmanSoldier.tscn")
-const CAT := preload("res://scenes/enemies/IceCat.tscn")
-const ELITE := preload("res://scenes/enemies/WorkshopWarden.tscn")
+const IBEX := preload("res://scenes/enemies/RimeIbex.tscn")
+const MINER := preload("res://scenes/enemies/CinderMole.tscn")
+const SHELL := preload("res://scenes/enemies/EchoShell.tscn")
+const DANCER := preload("res://scenes/enemies/MirrorSkater.tscn")
+const ORACLE := preload("res://scenes/enemies/CrownOracle.tscn")
+const ELITES := [
+	preload("res://scenes/enemies/RedSailCaptain.tscn"),
+	preload("res://scenes/enemies/MillOverseer.tscn"),
+	preload("res://scenes/enemies/AstralPriestess.tscn"),
+]
 const SPLIT := 1810
 const WIDTH := 3550
 const PLANS := [
 	{"names":["晾帆坡","红翼工棚"],"ports":[725,785],"slot":EquipmentManager.Slot.SNOWBOARD,
 	"trace":"师父药橇上的红帆，缝线和这里的一样。","mark":ART.PENNANT,
-	"grade":[470,525,655,699,633,585],"arc":[395,375,435,505],"patrol":[[980,SOLDIER]]},
+	"grade":[470,525,655,699,633,585],"arc":[395,375,435,505],"patrol":[[980,IBEX]]},
 	{"names":["引水槽","水轮炉心"],"ports":[1050,1070],"slot":EquipmentManager.Slot.HELMET,
 	"trace":"闸轮下压着一段烧焦的头盔衬带。","mark":ART.SERAC,
-	"grade":[560,545,700,712,692,585],"arc":[453,402,427,475],"patrol":[[895,CAT],[1450,SOLDIER]]},
+	"grade":[560,545,700,712,692,585],"arc":[453,402,427,475],"patrol":[[895,MINER],[1450,SHELL]]},
 	{"names":["子午阶","旧观星台"],"ports":[790,818],"slot":EquipmentManager.Slot.GOGGLES,
 	"trace":"镜架上最后一道刻度，对准了山脚的灯。","mark":ART.STAR,
-	"grade":[638,609,682,665,570,585],"arc":[517,418,392,450],"patrol":[[755,SOLDIER],[1350,CAT]]},
+	"grade":[638,609,682,665,570,585],"arc":[517,418,392,450],"patrol":[[755,DANCER],[1350,ORACLE]]},
 ]
 
 var rider: CharacterBody2D
@@ -79,18 +86,24 @@ func _build(map: Node2D, rooms: Array[Dictionary], well: Node2D) -> void:
 	sky.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	sky.z_index = -8
 	sky.modulate = Color("#cedae2")
+	var atmosphere := ShaderMaterial.new()
+	atmosphere.shader = preload("res://scripts/effects/WorkshopAir.gdshader")
+	atmosphere.set_shader_parameter("saturation",[0.52,0.65,0.74][style])
+	atmosphere.set_shader_parameter("haze",[Color("#34495f"),Color("#24475b"),Color("#343750")][style])
+	sky.material = atmosphere
 	add_child(sky)
 	_register(map,rooms,well)
 	for spawn: Array in plan.patrol:
 		var guard = spawn[1].instantiate()
 		guard.name = "Sentry"+str(spawn[0])
-		guard.position = Vector2(spawn[0],RIDGE.height_at(snow,spawn[0])-30)
-		guard.patrol_range = 108
+		var half: float = guard.get_node("CollisionShape2D").shape.get_rect().end.y
+		guard.position = Vector2(spawn[0],RIDGE.height_at(snow,spawn[0])-half-14)
 		add_child(guard)
 	if not GameManager.has_story_flag(flag):
-		var warden := ELITE.instantiate()
-		warden.style = style
-		warden.position = Vector2(2610,551)
+		var warden := (ELITES[style] as PackedScene).instantiate()
+		warden.name = "WorkshopWarden"
+		var height: float = warden.get_node("CollisionShape2D").shape.get_rect().end.y
+		warden.position = Vector2(2610,585-height-2)
 		warden.defeated.connect(_restore,CONNECT_ONE_SHOT)
 		add_child(warden)
 

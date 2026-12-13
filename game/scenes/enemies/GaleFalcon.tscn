@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/enemies/GaleFalcon.gd" id="script"]
 [ext_resource type="Texture2D" path="res://assets/generated/animation/gale_falcon.webp" id="sheet"]
+[ext_resource type="Texture2D" path="res://assets/generated/animation/gale_falcon_turn.webp" id="turn"]
 
 [sub_resource type="CircleShape2D" id="body"]
 radius = 17.0
@@ -11,6 +12,7 @@ collision_layer = 4
 collision_mask = 1
 motion_mode = 1
 script = ExtResource("script")
+motion_sheet = ExtResource("turn")
 max_hp = 65
 attack_damage = 23
 exp_reward = 33

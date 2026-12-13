@@ -71,6 +71,9 @@ func _run() -> void:
 	for id in ["Reel","Caliper","Bell"]:
 		var machine = cave.get_node("ChainFoundry/"+id)
 		machine.set_physics_process(false)
+		# The machine only engages on its own side of the room boundary.
+		p.travel_rescue_passage(machine.global_position+Vector2(32,-8))
+		cave._refresh_room_membership()
 		machine.player = dummy
 		machine.face = 1
 		machine._enter(machine.Beat.PREPARE)

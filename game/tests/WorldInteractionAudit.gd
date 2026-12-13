@@ -101,23 +101,20 @@ func _test_region_rules(map: Node) -> void:
 	match map.encounter_chapter:
 		2:
 			var tower = map.get_node("Turret2")
-			tower._apply_stage_scaling()
+			tower._apply_stage_scaling() # This placement check runs outside the scene tree.
 			var cold: float = tower._reload_delay()
 			GameManager.story_flags["glacier_melt_beacon_lit"] = true
 			_expect(tower._reload_delay() > cold, "a lit beacon delays refreezing")
 			GameManager.story_flags.erase("glacier_melt_beacon_lit")
-		3, 4:
-			var tower = map.get_node("Turret1")
-			tower._apply_stage_scaling()
-			tower.require_clear_shot = false
-			tower._player = map.get_node("Player")
-			tower._player.position = Vector2(1400, 600)
-			_expect(tower._has_clear_shot(), "an exposed rider can be tracked")
-			if map.encounter_chapter == 3:
-				tower._player.position = Vector2(950, 750)
-			else:
-				map._lamp_focus = 1.0
-			_expect(not tower._has_clear_shot(), "shelter or focused blue light breaks tracking")
+		3:
+			var kite = map.get_node("VaneKite")
+			_expect(not kite.sheltered(Vector2(1400,600)), "a skier on the crest is exposed")
+			_expect(kite.sheltered(Vector2(950,750)), "a lee bank blocks the kite's gust")
+		4:
+			var press = map.get_node("InspectionPress")
+			_expect(not press._blinded(), "the press can register a passing rider")
+			map._lamp_focus = 1.0
+			_expect(press._blinded(), "a focused blue lamp breaks tracking")
 		5:
 			var lift = map.get_node("CableCar1")
 			var shelf = map.get_node("ShelfA")

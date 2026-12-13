@@ -3,6 +3,8 @@
 [ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="1"]
 [ext_resource type="Script" path="res://scripts/systems/TestMap.gd" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/SnowmanSoldier.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/BellCourier.tscn" id="courier"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/ConeRoller.tscn" id="roller"]
 [ext_resource type="PackedScene" path="res://scenes/ui/HUD.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/IceTurret.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://scenes/systems/EquipmentPickup.tscn" id="6"]
@@ -280,14 +282,8 @@ log_source = "风铃庇护所"
 note_text = "末班药橇没等到回执。驿站的窗还亮着，桥下的旧邮袋却一夜比一夜重。\n今早，袋口的霜里多了一枚小小的掌印。"
 signature_text = "—— 师父的旧地图批注"
 
-[node name="EnemyBellHill" parent="." instance=ExtResource("3")]
-position = Vector2(4330, 529)
-patrol_range = 56.0
-slash_windup = 0.36
-slash_recovery = 0.54
-attack_damage = 16
-chase_speed = 120.0
-detect_range = 220.0
+[node name="BellCourier" parent="." instance=ExtResource("courier")]
+position = Vector2(4452, 516)
 
 [node name="HiddenCacheEntryValleyUpper" parent="." instance=ExtResource("13")]
 position = Vector2(4590, 533)
@@ -365,14 +361,8 @@ contributes_to_trail = false
 [node name="PostHouseRest" parent="." instance=ExtResource("9")]
 position = Vector2(6348, 894)
 
-[node name="PostRoadPatrol" parent="." instance=ExtResource("3")]
-position = Vector2(6850, 828)
-patrol_range = 68.0
-detect_range = 220.0
-move_speed = 62.0
-attack_damage = 18
-slash_windup = 0.38
-allow_slide_step = false
+[node name="PostRoadPatrol" parent="." instance=ExtResource("roller")]
+position = Vector2(6860, 816)
 
 ; Portal → Glacier Maze
 [node name="PortalToGlacier" parent="." instance=ExtResource("7")]

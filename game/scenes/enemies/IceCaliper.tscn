@@ -1,5 +1,12 @@
 [gd_scene format=3]
 [ext_resource type="PackedScene" path="res://scenes/enemies/ReelRunner.tscn" id="machine"]
+[ext_resource type="Texture2D" path="res://assets/generated/animation/ice_caliper.webp" id="base"]
+[ext_resource type="Texture2D" path="res://assets/generated/animation/ice_caliper_motion.webp" id="motion"]
 [node name="IceCaliper" instance=ExtResource("machine")]
 kind = 1
-max_hp = 54
+motion_sheet = ExtResource("motion")
+max_hp = 75
+attack_damage = 24
+
+[node name="Sprite2D" parent="." index="0"]
+texture = ExtResource("base")

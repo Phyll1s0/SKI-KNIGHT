@@ -10,7 +10,7 @@ A 2D skiing action-exploration adventure, built in Godot 4.
   <img src="https://img.shields.io/badge/Godot-4.6%2B-478CBF?logo=godotengine&logoColor=white" alt="Godot 4.6 or newer">
   <img src="https://img.shields.io/badge/Language-GDScript-5B9B56" alt="Written in GDScript">
   <img src="https://img.shields.io/badge/Campaign-5%20Acts%20%2B%20Epilogue-3A7CA5" alt="Five playable acts and village epilogue">
-  <img src="https://img.shields.io/badge/QA-36%20Headless%20Audits-D7A23B" alt="36 automated Godot campaign audits">
+  <img src="https://img.shields.io/badge/QA-39%20Headless%20Audits-D7A23B" alt="39 automated Godot campaign audits">
 </p>
 
 <p>
@@ -42,7 +42,8 @@ Under the glacier, a freight bucket still runs between two abandoned loading doc
 
 - **Carry speed into a stop.** Snowflow boosts melee strikes at 60% and 85% of top speed. Brake on the ground at either tier and a short gold line appears under the gauge. Swing within **0.78 seconds** to spend that speed on one attack, even at a standstill. Try it at the training bell.
 - **Unlock four alpine techniques.** Progress through the locks and side routes to earn **Parallel Skiing** (higher speed, instant snow braking, steeper slopes), **Ice Blade** (ranged frost slash, upgraded to dual diagonal blades with Lv.2 Goggles), **Back Flip** (double jump for high archives and observatories), and **Carving** (all-surface braking and a momentum-preserving carving dash).
-- **Read the fight and recover cleanly.** Regular sentries, ice turrets, ice cats, armored bears, three underground mine machines, and four multi-phase lockkeepers telegraph every move through windup, active, and recovery beats. In the four keeper chambers, a narrow health bar turns amber in phase two. The knight's 14-frame swing keeps the blade trail and hitbox on the same clock. Impacts split into **Graze**, **Light**, and **Heavy**: pellets graze without breaking your swing, heavy blows knock you back while still letting you brake during stagger, and a pulsing frost tint gives you room to recover before another hit can connect.
+- **Learn the mountain's patrols.** Each act has its own elite and at least three regular enemy types. Across the five acts, 19 ordinary species share just two borders. Brace against a kite's downdraft, jump a moving crest of ice, or catch a spellcaster before she vanishes. Follow the mark in the snow, not the silhouette she leaves behind.
+- **Read the fight and recover cleanly.** Four multi-phase lockkeepers guard their own chambers. A narrow health bar turns amber in phase two. The knight's 14-frame swing keeps the blade trail and hitbox on the same clock. Glancing pellets leave your swing intact; a heavy blow pushes you back, but you can brake during the stagger.
 - **Watch the high passes.** Switchback Scouts cut back after braking. Gale Falcons fold their wings before a close pass you can interrupt in midair. In the caves, Echo Shells send a second pulse along the snow, and a Listening Bell hunts by sound. On the summit, Crown Oracles mark the slope twice.
 - **Refit gear and shape your Snow Oaths.** Find eight hidden parts to upgrade **Skis**, **Helmet**, **Goggles**, and **Suit**. At camp, choose from **9 Snow Oaths** (`雪誓徽记`) in three rows: **Control**, **Melee**, and **Exploration**. The clasp shows which of your 3–6 slots each emblem uses. Press `I` on the trail to inspect your setup.
 - **Rest and regroup.** Opening a camp restores health, refreshes Oaths, and saves to the active slot. Keeper victories save before the story resumes. The three locks raise the level cap from 3 to 5, 7, and finally 10. Excess experience carries over.
@@ -202,18 +203,18 @@ game/
 │   ├── maps/         # 9 standalone maps + 5 embedded sub-regions (Weighhouse, EastCirque,
 │   │                 # SurveyLake, UnderIceWorks, ChainFoundry)
 │   ├── player/       # Player.tscn, IceBlade.tscn
-│   ├── enemies/      # Normal foes, 3 mine machines, 4 lockkeepers + ArmoredIceBear
+│   ├── enemies/      # 19 ordinary enemies, 5 regional elites, 4 lockkeepers
 │   ├── systems/      # Interactables, CableCar, WindColumn, RescueDoor, Portals, Shops
 │   └── ui/           # MainMenu, HUD, Minimap, FullMap, RestMenu, SnowOathMenu, StoryLog, ...
 ├── scripts/
 │   ├── effects/      # Shaders (SnowLip, ShelfRind, SnowContact, SnowUpdraft, ColdGlass,
 │   │                 # SpurMist, CaveShoulders) + HitEffect, SteelContact, SnowAmbient
 │   ├── player/       # Player, TwinSkis, RiderImpact, IceBlade
-│   ├── enemies/      # 4 lockkeepers, MineMachine, ArmoredIceBear, SnowmanSoldier, IceCat, IceTurret
+│   ├── enemies/      # Regional patrols, elite duels, and lockkeepers
 │   ├── systems/      # MountainVista, AlpineExposure, AlpineStructures, TrailHardware,
 │   │                 # TrailProp, TrailEdges, Firn, SnowContact, RescuePassage, MountainWell, ...
 │   └── ui/           # MountainChart, TerrainSurvey, TrailChartInk, MapMarkerLayout, RefitBench, ...
-├── tests/            # 34 audit scenes + visual snapshot scenes
+├── tests/            # 38 audit scenes + visual snapshot scenes
 └── tools/            # verify_campaign.py, preview_web.cjs, build_audio_assets.py,
                       # build_generated_atlases.py, pack_alpine_cast.py
 ```
@@ -223,12 +224,12 @@ game/
 From the repository root, run the clean-room QA runner (copies only Git-tracked files into a temporary directory, performs a fresh Godot asset import, and runs every audit against a disposable save profile):
 
 ```bash
-python3 game/tools/verify_campaign.py                   # Full 36-audit suite
+python3 game/tools/verify_campaign.py                   # Full 39-audit suite
 python3 game/tools/verify_campaign.py --suite flow      # Saves, gates, stations and both fresh-slot runs
 python3 game/tools/verify_campaign.py --suite animation # Movement, impacts, enemies, and audio
 ```
 
-The flow suite checks the camp loadout, journal, surveyed exits and two complete, input-only trips from a new slot to the village. One uses simulated gamepad events on the high descent. The keyboard run takes the valley route and tests a loss and rematch in each keeper chamber. The animation suite also checks airborne counters, late patrols on both levels of the trail, and the paired tuning forks in the echo gallery.
+The flow suite checks the camp loadout, journal, surveyed exits and three complete, input-only trips from a new slot to the village. The gamepad run takes the high descent. One keyboard run takes the valley and tests a loss and rematch in each keeper chamber. The other crosses the patrol gallery, fights both early sentinels, and returns via the watchtower ridge and buried river. The animation suite also checks airborne counters, late patrols on both levels of the trail, and the paired tuning forks in the echo gallery.
 
 Stage any newly added runtime assets before running `verify_campaign.py`, since the runner intentionally excludes untracked files so missing assets can never be masked by a local cache.
 

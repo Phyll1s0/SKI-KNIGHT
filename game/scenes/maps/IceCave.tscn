@@ -1,19 +1,17 @@
 [gd_scene format=3 uid="uid://icecave_scene"]
 
-[ext_resource type="PackedScene" path="res://scenes/enemies/SkyWatch.tscn" id="skywatch"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/ShaftPress.tscn" id="press"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/EchoShell.tscn" id="resonator"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/ListeningBell.tscn" id="listener"]
 [ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="1"]
 [ext_resource type="Script" path="res://scripts/systems/IceCave.gd" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/HUD.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://scenes/enemies/SnowmanSoldier.tscn" id="4"]
-[ext_resource type="PackedScene" path="res://scenes/enemies/IceTurret.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/CinderMole.tscn" id="miner"]
 [ext_resource type="PackedScene" path="res://scenes/systems/Portal.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://scenes/systems/SavePoint.tscn" id="7"]
 [ext_resource type="PackedScene" path="res://scenes/systems/SkillPickup.tscn" id="8"]
 [ext_resource type="PackedScene" path="res://scenes/systems/SkillGate.tscn" id="9"]
 [ext_resource type="Script" path="res://scripts/systems/SpawnPoint.gd" id="10"]
-[ext_resource type="PackedScene" path="res://scenes/enemies/ArmoredIceBear.tscn" id="12"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/AvalancheGiant.tscn" id="13"]
 [ext_resource type="PackedScene" path="res://scenes/systems/StoryStele.tscn" id="14"]
 [ext_resource type="PackedScene" path="res://scenes/systems/BreakableIcePlatform.tscn" id="15"]
@@ -99,13 +97,11 @@ pit_death_y = 1910.0
 encounter_chapter = 4
 area_title = "地下冰窟"
 
-[node name="ArchiveLamp" parent="." instance=ExtResource("skywatch")]
+[node name="ArchiveListener" parent="." instance=ExtResource("listener")]
 position = Vector2(2750, 312)
-lantern = true
 
-[node name="PressLamp" parent="." instance=ExtResource("skywatch")]
+[node name="FoundryPress" parent="." instance=ExtResource("press")]
 position = Vector2(5110, 1260)
-lantern = true
 
 [node name="HUD" parent="." instance=ExtResource("3")]
 
@@ -412,33 +408,12 @@ display_name = "巨人门前补给点"
 cooldown_seconds = 28.0
 
 ; ─ 敌人（入口减压，深层维持高威胁）──────────────────────────────
-; 中层入口段
-[node name="Turret1" parent="." instance=ExtResource("5")]
-position = Vector2(1080, 758)
-
-[node name="ArmoredIceBear1" parent="." instance=ExtResource("12")]
-position = Vector2(2310, 758)
-patrol_range = 72.0
-
-; 中层 B段
-[node name="Turret2" parent="." instance=ExtResource("5")]
-position = Vector2(1700, 758)
-
-; West patrol stays beyond the first turret; leave the camp approach open.
-[node name="SnowmanDeep1" parent="." instance=ExtResource("4")]
-position = Vector2(1350, 1058)
-patrol_range = 64.0
+; Never put a ceiling press directly over a chest or a return passage.
+[node name="TunnelMiner" parent="." instance=ExtResource("miner")]
+position = Vector2(1300, 1054)
 
 [node name="CrystalShell" parent="." instance=ExtResource("resonator")]
 position = Vector2(1895, 939)
-
-[node name="ArmoredIceBear2" parent="." instance=ExtResource("12")]
-position = Vector2(2800, 1058)
-patrol_range = 76.0
-
-[node name="Snowman4" parent="." instance=ExtResource("4")]
-position = Vector2(2988, 738)
-patrol_range = 40.0
 
 [node name="WellListener" parent="." instance=ExtResource("listener")]
 position = Vector2(3888, -2753)
@@ -446,23 +421,15 @@ position = Vector2(3888, -2753)
 [node name="RiverShell" parent="." instance=ExtResource("resonator")]
 position = Vector2(2790, 1571)
 
-; 中层出口段
-[node name="Snowman5" parent="." instance=ExtResource("4")]
-position = Vector2(2600, 758)
+[node name="InspectionPress" parent="." instance=ExtResource("press")]
+position = Vector2(2860, 1155)
 
-[node name="Turret3" parent="." instance=ExtResource("5")]
-position = Vector2(2750, 629)
-detect_range = 192.0
+[node name="GalleryMiner" parent="." instance=ExtResource("miner")]
+position = Vector2(1947, 432)
+territory = 119.0
 
-; 上层钟乳石廊道守卫
-[node name="SnowmanUpper1" parent="." instance=ExtResource("4")]
-position = Vector2(1860, 458)
-patrol_range = 58.0
-detect_range = 156.0
-
-[node name="SnowmanUpper2" parent="." instance=ExtResource("4")]
-position = Vector2(2020, 458)
-patrol_range = 44.0
+[node name="ExitMiner" parent="." instance=ExtResource("miner")]
+position = Vector2(2910, 728)
 
 ; ─ 传送门 ─────────────────────────────────────────────────────
 [node name="PortalBack" parent="." instance=ExtResource("6")]

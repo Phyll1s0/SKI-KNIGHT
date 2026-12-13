@@ -46,7 +46,7 @@ func _run() -> void:
 		get_tree().current_scene = self
 		map.free()
 		await _frames(5)
-	_expect(count==7,"all seven diving patrols")
+	_expect(count==4,"two frost moths each on the glacier and highland routes")
 	await _old_slot()
 	for f in failures: push_error(f)
 	if failures.is_empty(): print("SNOWLINE_AUDIT_OK")

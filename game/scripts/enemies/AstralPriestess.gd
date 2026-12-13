@@ -1,0 +1,84 @@
+extends "res://scripts/enemies/PassElite.gd"
+
+# A stationary luminous seal announces the blink; three starfalls close in
+# toward the original position of the skier, never their new position.
+const SOLES := [Vector2(223,473),Vector2(207,468),Vector2(220,476),
+	Vector2(211,474),Vector2(221,471),Vector2(235,472),
+	Vector2(231,479),Vector2(225,464),Vector2(232,470),
+	Vector2(225,447),Vector2(229,467),Vector2(226,487),
+	Vector2(234,477),Vector2(228,477),Vector2(232,409),
+	Vector2(220,472),Vector2(203,471),Vector2(232,452)]
+const SKY := Color("#aedfff")
+const SUN := Color("#ffd987")
+const SHIFT := 0.33
+var gate := Vector2.INF
+var stars := PackedVector2Array()
+var arrived := false
+
+func _sound() -> SoundManager.Action:
+	return SoundManager.Action.FROST
+
+func _prepare() -> void:
+	stars.clear()
+	arrived = false
+	var d := absf(aim.x-origin.x)
+	var direction := -face if d < 196 else face
+	gate = _blink_site(direction,163 if d < 196 else 111,304)
+	var center := _floor_below(aim,180)
+	if center.is_empty():
+		_enter(Beat.RECOVER)
+		return
+	for side in [-1,1,0]:
+		var hit := _floor_below(center.position+Vector2(side*124,-55),90)
+		if not hit.is_empty(): stars.append(hit.position)
+	if enraged: stars.reverse()
+
+func _windup() -> void:
+	if not gate.is_finite() or age < SHIFT: return
+	if absf(gate.x-rider.global_position.x) >= 102:
+		arrived = true
+		global_position = gate
+		reset_physics_interpolation()
+		_face_rider()
+	gate = Vector2.INF
+
+func _release(i: int) -> float:
+	return (0.0 if i == 0 else 0.37) if enraged else (0.0 if i < 2 else 0.38)
+
+func _strike(_dt: float) -> void:
+	if age >= 0.36 and chain == 0:
+		SoundManager.play_enemy_action(self,SoundManager.Action.FROST)
+		chain = 1
+	for i in stars.size():
+		var t := age-_release(i)
+		if t >= 0 and t <= 0.18:
+			_danger(stars[i]+Vector2.UP*94,Vector2(45,102),"司曜巫女 · 合星")
+
+func _pose(dt: float) -> void:
+	var frame := motion.frame_at([12,2,13,14,14,13,12,15,3,3,16],age,warning)
+	if state == Beat.COMMIT: frame = motion.frame_at([4,4,16,3,16,4,17,17],age,active)
+	_stand(frame,SOLES,0.396,dt)
+	var drift := 13.0 + 4*sin(clock*3.4)
+	if state == Beat.RECOVER: drift *= smoothstep(0.47,recovery,age)
+	sprite.position.y -= drift
+	if state == Beat.TELL and (gate.is_finite() or arrived):
+		sprite.position.y -= 28.0*(1-smoothstep(0.0,0.18,absf(age-SHIFT)))
+		sprite.modulate.a = 0.10+0.9*smoothstep(0.0,0.18,absf(age-SHIFT))
+	else:
+		sprite.modulate.a = 1.0
+
+func _draw() -> void:
+	if _is_dead or state not in [Beat.TELL,Beat.COMMIT]: return
+	if state == Beat.TELL: _blink_mark(gate,age/SHIFT,SKY)
+	for i in stars.size():
+		var t := (age-warning if state == Beat.TELL else age)-_release(i)
+		var color := SUN if _release(i)==0 else SKY
+		var p := stars[i]
+		if t < 0:
+			var u := smoothstep(-0.8,0,t)
+			_warning_at(p,44,Color(color,0.5+0.5*u),u)
+			draw_set_transform(to_local(p)+Vector2.UP*(210-28*u),u*PI)
+			_effect(Tell.SEAL,Rect2(-19,-19,38,38),color)
+		elif t < 0.31:
+			draw_set_transform(to_local(p))
+			_effect(Tell.COLUMN,Rect2(-52,-200,104,208),Color(color,1-smoothstep(0.12,0.31,t)))

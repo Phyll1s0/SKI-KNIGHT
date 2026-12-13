@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" path="res://scripts/enemies/SkyWatch.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/generated/animation/sky_watch.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/generated/animation/sky_watch_motion.webp" id="motion"]
+[ext_resource type="Texture2D" path="res://assets/generated/animation/sky_watch_cast.webp" id="action"]
 
 [sub_resource type="CircleShape2D" id="Body"]
 radius = 19.0
@@ -10,6 +12,11 @@ radius = 19.0
 collision_layer = 4
 collision_mask = 1
 script = ExtResource("1")
+motion_sheet = ExtResource("motion")
+action_sheet = ExtResource("action")
+max_hp = 58
+attack_damage = 19
+exp_reward = 22
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 texture = ExtResource("2")

@@ -78,11 +78,12 @@ func _run() -> void:
 				var hit := box.get_world_2d().direct_space_state.intersect_ray(ray)
 				_expect(not hit.is_empty() and box.has_node("SnowContact")
 						and absf(box.position.y) < 22, station+" sits on its own reachable shelf")
-			var tower: Sprite2D = map.get_node("Turret3/Sprite2D")
-			var sole := tower.to_global(Vector2(0,tower.get_rect().position.y + 466))
+			var shell = map.get_node("CrystalShell")
+			var paint: Sprite2D = shell.sprite
+			var sole := paint.to_global(Vector2(0,paint.get_rect().position.y + shell.SOLES[paint.frame].y))
 			var probe := PhysicsRayQueryParameters2D.create(sole - Vector2(0,4),sole + Vector2(0,4),1)
-			var snow := tower.get_world_2d().direct_space_state.intersect_ray(probe)
-			_expect(not snow.is_empty() and absf(sole.y-snow.position.y)<2.0, "tower base follows the steep ice face")
+			var snow := paint.get_world_2d().direct_space_state.intersect_ray(probe)
+			_expect(not snow.is_empty() and absf(sole.y-snow.position.y)<2.0, "crystal shell follows the steep ice face")
 		elif map_name == "TestMap":
 			GameManager.player_hp = 1
 			target.cooldown_seconds = 2.0

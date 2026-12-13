@@ -4,13 +4,13 @@ extends "res://tests/SkiTraversalAudit.gd"
 # tested separately by Homecoming; no attacks or state changes are forced here.
 const RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const PLACES := {
-	"CrestFalcon": ["BlizzardHighlands", Vector2(1450,243)],
+	"CrestFalcon": ["SnowyPeak", Vector2(1940,326)],
 	"StairFalcon": ["SnowyPeak", Vector2(1555,724)],
 	"GullyScout": ["BlizzardHighlands", Vector2(2260,994)],
 	"ShelfScout": ["BlizzardHighlands", Vector2(2370,514)],
 	"CrystalShell": ["IceCave", Vector2(1785,973)],
 	"RiverShell": ["IceCave", Vector2(2660,1567)],
-	"StepOracle": ["SnowyPeak", Vector2(1960,650)],
+	"StepOracle": ["SnowyPeak", Vector2(1850,695)],
 	"VigilOracle": ["SnowyPeak", Vector2(1380,-1130)],
 	"WellListener": ["IceCave", Vector2(3750,-2628)],
 }
@@ -57,9 +57,10 @@ func _run() -> void:
 	if failures.is_empty(): print("LATE_PATROL_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
 
-func _open(id: String) -> void:
+func _open(id: String, site: Array = []) -> void:
+	if site.is_empty(): site = PLACES[id]
 	label = id + ": "
-	world = load("res://scenes/maps/" + PLACES[id][0] + ".tscn").instantiate()
+	world = load("res://scenes/maps/" + site[0] + ".tscn").instantiate()
 	world.area_title = ""
 	world.cold_zone = false
 	get_tree().root.add_child(world)
@@ -73,7 +74,7 @@ func _open(id: String) -> void:
 			other.collision_layer = 0
 	GameManager.heal(999)
 	Input.action_press("brake")
-	rider.travel_rescue_passage(PLACES[id][1])
+	rider.travel_rescue_passage(site[1])
 	rider._invincible_timer = 0
 	world._refresh_room_membership()
 	_expect(RULES.get_spawn_room_id(foe) == GameManager.current_room_id, label + "correct room")
@@ -243,11 +244,11 @@ func _cover() -> void:
 	barrier.shape = RectangleShape2D.new()
 	barrier.shape.size = Vector2(12, 170)
 	wall.add_child(barrier)
-	wall.position = Vector2(1495, 210)
+	wall.position = Vector2(1985, 296)
 	world.add_child(wall)
 	await _wait("WATCH", 105)
 	await _frames(55)
-	_expect(_beat() == "WATCH" and foe.position.x > 1501, "cannot attack through a wall")
+	_expect(_beat() == "WATCH" and foe.position.x > 1991, "cannot attack through a wall")
 	_expect(GameManager.player_hp == GameManager.player_max_hp, "blocked wing is harmless")
 	await _close()
 

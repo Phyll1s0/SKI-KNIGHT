@@ -255,15 +255,16 @@ func _register_enemies() -> void:
 					values[key] = authored.get_node_property_value(i,j)
 			tuning[instance.name] = values
 	for child in get_children():
-		if child.is_in_group("enemy"):
+		if child.is_in_group("enemy") and not child.is_queued_for_deletion():
 			var rec := _EnemyRecord.new()
 			rec.scene_path = child.scene_file_path
 			rec.spawn_pos  = child.global_position
 			rec.node_name  = child.name
 			rec.tuning = tuning.get(child.name,{})
 			_enemy_records.append(rec)
-			# 监听树退出（死亡 queue_free 后触发）
-			child.tree_exited.connect(_on_enemy_removed.bind(rec))
+			# Elite victories persist; only ordinary patrols rejoin the respawn queue.
+			if not child.is_in_group("pass_elite"):
+				child.tree_exited.connect(_on_enemy_removed.bind(rec))
 	# Runtime passes build one-way floors after super._ready(). Raycast once their transforms sync.
 	get_tree().physics_frame.connect(_place_initial_patrols, CONNECT_ONE_SHOT)
 

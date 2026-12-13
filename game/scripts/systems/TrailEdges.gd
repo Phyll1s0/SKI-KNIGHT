@@ -53,8 +53,7 @@ static func install(map: Node2D, zone: int, floor_at: Callable) -> void:
 		shelf.position.y = (depth - size.y) * 0.5 - 0.8
 		shelf.z_index = -1
 		var top := map.to_local(col.to_global(Vector2.UP * size.y * 0.5))
-		# These landings already sit on the watchtower balcony.
-		if zone == 2 and body.name in [&"MidPlatB", &"MidPlatC", &"HiddenRoomFloor", &"HighRidgeA"]: continue
+
 		var floor_y: float = floor_at.call(top.x, top.y)
 		if is_inf(floor_y) and zone == 3: floor_y = 1100.0
 		if is_inf(floor_y) or floor_y - top.y < depth: continue
@@ -63,12 +62,7 @@ static func install(map: Node2D, zone: int, floor_at: Callable) -> void:
 static func _add_spur(col: CollisionShape2D, zone: int, size: Vector2, drop: float) -> void:
 	# Recessed behind all routes; the white shelf alone carries the rider.
 	if zone == 1: return # The patrol steps share the continuous western cirque wall.
-	if zone == 2 and col.get_parent().name == &"MidPlatF":
-		const ART := preload("res://scripts/systems/AlpineStructures.gd")
-		var foot := Vector2(0, drop-size.y*0.5+100)
-		ART.place(col,"WatchPier",ART.STONE_PIER,foot,Vector2(145,drop+93),Color("#a1b3c9"),-9)
-		ART.place(col,"WatchSill",ART.PLANK,Vector2(0,22),Vector2(size.x*0.88,24),Color("#c1d2e0"),-8)
-		return
+
 	var frame := 1 if zone == 4 else (2 if zone == 3 else 0)
 	var rock := Sprite2D.new()
 	rock.name = "Buttress"

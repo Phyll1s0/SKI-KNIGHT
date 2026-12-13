@@ -2,7 +2,11 @@ extends "res://scripts/enemies/AlpinePatrol.gd"
 
 enum Beat { GLIDE, BRACE, DASH, BRAKE, REVERSE, RECOVER }
 const SOLES := [Vector2(228,447),Vector2(242,446),Vector2(260,446),
-	Vector2(197,428),Vector2(145,429),Vector2(222,428)]
+	Vector2(197,428),Vector2(145,429),Vector2(222,428),
+	Vector2(240,453),Vector2(249,456),Vector2(261,455),
+	Vector2(262,447),Vector2(240,449),Vector2(247,447),
+	Vector2(229,468),Vector2(208,468),Vector2(230,468),
+	Vector2(220,442),Vector2(244,439),Vector2(217,442)]
 const BRACE_TIME := 0.50
 const BRAKE_TIME := 0.47
 const LEASH := 262.0
@@ -73,6 +77,7 @@ func _act(dt: float) -> void:
 		velocity.x = move_toward(velocity.x, speed, (4000.0 if state == Beat.DASH else 5500.0) * dt)
 	velocity.y += 1090.0 * dt
 	move_and_slide()
+	motion.walk(self,state==Beat.GLIDE,54,dt)
 	if state == Beat.DASH and absf(velocity.x) > 85.0:
 		var gap := rider.global_position - global_position
 		if gap.x * face >= -11 and gap.x * face <= 41 and absf(gap.y) < 38:
@@ -93,20 +98,23 @@ func _pose(dt: float) -> void:
 	var lean := 0.0
 	match state:
 		Beat.GLIDE:
-			if cos(clock * 3.6) > 0.28: frame = 1
+			frame = _stride([8,14,12,15,13,6,1,7])
+			weight += 0.039*sin(motion.stride*TAU)
+			lean = 0.03*sin(motion.stride*TAU-0.5)
 		Beat.BRACE, Beat.REVERSE:
 			var t := smoothstep(0.0, BRACE_TIME if state == Beat.BRACE else 0.21, age)
-			frame = 1 if t < 0.44 else 2
+			frame = motion.frame_at([1,7,16,2,2,9],t,1)
+			if state == Beat.BRACE: frame = _gather(frame)
 			weight = 0.11 * t
 			lean = 0.075*t
 		Beat.DASH:
-			frame = 3
+			frame = motion.frame_at([9,15,3,13,3],age,0.34)
 			lean = 0.09
 		Beat.BRAKE:
-			frame = 4 if age < 0.35 else 0
+			frame = motion.frame_at([10,17,4,4,17,11,7],age,BRAKE_TIME)
 			lean = -0.12 * (1.0 - smoothstep(0, 0.36, age))
 		Beat.RECOVER:
-			frame = 5 if age < 0.57 else (2 if age < 0.72 else 1)
+			frame = motion.frame_at([5,5,5,5,11,16,2,7,14,1,8],age,0.94)
 			weight = 0.075 * (1.0 - smoothstep(0, 0.54, age))
 	_plant(frame, SOLES[frame], 0.183, dt, lean, weight)
 	if frame == 2: sprite.self_modulate = Color(1.35, 1.09, 0.99)

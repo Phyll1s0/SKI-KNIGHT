@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dq5hdtyk851nw"
-path="res://.godot/imported/mine_machines.svg-0bf195a93e4421cd4bff8a03fa78dc37.ctex"
+uid="uid://y78mhfldi6o6"
+path="res://.godot/imported/red_sail_captain_cast.webp-d48b5919de0238f279794d17f33fbac0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/mine_machines.svg"
-dest_files=["res://.godot/imported/mine_machines.svg-0bf195a93e4421cd4bff8a03fa78dc37.ctex"]
+source_file="res://assets/generated/animation/red_sail_captain_cast.webp"
+dest_files=["res://.godot/imported/red_sail_captain_cast.webp-d48b5919de0238f279794d17f33fbac0.ctex"]
 
 [params]
 
@@ -38,6 +38,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=1.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false
