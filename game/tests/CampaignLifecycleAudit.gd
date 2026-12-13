@@ -52,7 +52,9 @@ func _run() -> void:
 		GameManager.gold = slot*11
 		GameManager.sighted_places.clear()
 		SaveSystem.save()
+		_check_interruption()
 		SaveSystem.save_room_progress_only()
+		_expect(not FileAccess.file_exists(SaveSystem.SAVE_PATH + ".pending"), "retry replaces partial staging file")
 		SaveSystem.save_equipment_drops_only()
 	for slot in range(2,6):
 		var record: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.slot_path(slot)))
@@ -125,6 +127,21 @@ func _run() -> void:
 		push_error(issue)
 	if failures.is_empty(): print("CAMPAIGN_LIFECYCLE_AUDIT_OK")
 	get_tree().quit(int(not failures.is_empty()))
+
+func _check_interruption() -> void:
+	var path := SaveSystem.SAVE_PATH
+	var pending := path + ".pending"
+	var original := FileAccess.get_file_as_bytes(path)
+	# A temporary directory at the staging location forces an open failure.
+	_expect(DirAccess.make_dir_absolute(pending) == OK, "simulate a blocked write")
+	_expect(SaveSystem._replace_slot(original) != OK, "surface failed writes")
+	_expect(DirAccess.remove_absolute(pending) == OK, "remove simulated blockage")
+	var interrupted := FileAccess.open(pending, FileAccess.WRITE)
+	interrupted.store_buffer(original.slice(0, original.size() >> 1))
+	interrupted.close()
+	_expect(FileAccess.get_file_as_bytes(path) == original, "the previous save must survive interruption")
+	_expect(SaveSystem._read_slot().get("gold") == GameManager.gold, "never read the partial copy")
+
 
 func _at(path: String) -> bool:
 	var scene := get_tree().current_scene

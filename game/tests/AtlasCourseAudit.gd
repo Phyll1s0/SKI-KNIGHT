@@ -193,6 +193,18 @@ func _pin(m: CanvasLayer) -> void:
 	m._focus_pass("TestMap")
 	m.close_map()
 	_check(GameManager.atlas_goal.is_empty(), "clear the bookmark from the current region")
+	m.open_map()
+	m._toggle_atlas()
+	m._focus_pass("ForestPost")
+	m.close_map()
+	var known := MapRoom.new()
+	known._scene_path = Saddle.scene_file("ForestPost")
+	known.room_id = "fir_line"
+	_check(GameManager.is_room_discovered(known._scene_path, known.room_id), "returning to a surveyed room")
+	known.activate_for_player(self)
+	known.free()
+	disk = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
+	_check(disk.atlas_goal == "" and disk.gold == gold and disk.player_hp == hp, "arrival persists only the map")
 	GameManager.gold = gold
 	GameManager.player_hp = hp
 

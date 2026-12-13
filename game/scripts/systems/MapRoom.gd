@@ -28,14 +28,16 @@ func contains_world_position(world_position: Vector2) -> bool:
 	return encloses(room_rect, outline, world_position)
 
 func activate_for_player(player: Node) -> void:
+	var previous_goal := GameManager.atlas_goal
 	var first_discovery := GameManager.discover_room(_scene_path, room_id)
 	GameManager.enter_room(_scene_path, room_id, display_name)
 	if player is Node2D:
 		SnowOathManager.register_room_entry(_scene_path, room_id, (player as Node2D).global_position)
 	_apply_camera_bounds(player)
-	if first_discovery:
-		if show_title_on_discovery:
-			create_tween().tween_callback(_show_discovery_title).set_delay(0.24)
+	if first_discovery and show_title_on_discovery:
+		create_tween().tween_callback(_show_discovery_title).set_delay(0.24)
+	# Atlas targets are visited regions, so arrival usually isn't a discovery.
+	if first_discovery or previous_goal != GameManager.atlas_goal:
 		SaveSystem.save_room_progress_only()
 
 func _apply_camera_bounds(player: Node) -> void:

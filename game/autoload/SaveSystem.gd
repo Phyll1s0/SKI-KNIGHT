@@ -42,35 +42,53 @@ const BOSS3_DEFEATED_FLAG := "boss3_defeated"
 const FINAL_BOSS_DEFEATED_FLAG := "final_boss_defeated"
 const PEAK_DESCENT_START_X := 4100.0
 
-# 保存装备掉落，不更新复活点（供死亡时调用）
-func save_equipment_drops_only() -> void:
-	if GameManager.developer_mode_enabled: return
-	print("[SaveSystem] save_equipment_drops_only: current memory has %d drops" % GameManager.pending_equipment_drops.size())
-	var data: Dictionary = {}
-	
-	# 如果有现有存档，读取并保持其他字段不变
-	if FileAccess.file_exists(SAVE_PATH):
-		var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
-		var text := file.get_as_text()
-		file.close()
-		var parsed: Variant = JSON.parse_string(text)
-		if parsed is Dictionary:
-			data = parsed
-			print("[SaveSystem] Loaded existing save, had %d drops" % data.get("pending_equipment_drops", []).size())
-	
-	# 更新 pending_equipment_drops
-	data["pending_equipment_drops"] = GameManager.pending_equipment_drops
-	print("[SaveSystem] Saving %d drops to file" % GameManager.pending_equipment_drops.size())
-	
-	# 如果是新存档，至少保存当前场景信息
-	if not data.has("current_scene"):
-		var current_scene: Node = get_tree().current_scene
-		if current_scene != null:
-			data["current_scene"] = current_scene.scene_file_path
-	
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	file.store_string(JSON.stringify(data, "\t"))
+# A partial save must start from disk, never from the skier's unsaved loadout.
+func _read_slot() -> Dictionary:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return {}
+	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if not file:
+		return {}
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
 	file.close()
+	return parsed if parsed is Dictionary else {}
+
+
+# Leave the last complete journey in place if a write stops partway through.
+func _write_slot(data: Dictionary) -> void:
+	if GameManager.developer_mode_enabled:
+		return
+	var result := _replace_slot(JSON.stringify(data, "\t").to_utf8_buffer())
+	if result != OK:
+		push_error("Could not update " + SAVE_PATH + ": " + error_string(result))
+
+
+func _replace_slot(bytes: PackedByteArray) -> Error:
+	var path := SAVE_PATH
+	var pending := path + ".pending"
+	var file := FileAccess.open(pending, FileAccess.WRITE)
+	if not file:
+		return FileAccess.get_open_error()
+	var written := file.store_buffer(bytes)
+	file.flush()
+	var intact := written and file.get_error() == OK and file.get_length() == bytes.size()
+	file.close()
+	var result := DirAccess.rename_absolute(pending, path) if intact else ERR_FILE_CANT_WRITE
+	if result != OK:
+		DirAccess.remove_absolute(pending)
+	return result
+
+
+func save_equipment_drops_only() -> void:
+	if GameManager.developer_mode_enabled:
+		return
+	var data := _read_slot()
+	if data.is_empty() and FileAccess.file_exists(SAVE_PATH):
+		return
+	data["pending_equipment_drops"] = GameManager.pending_equipment_drops
+	if not data.has("current_scene") and get_tree().current_scene:
+		data["current_scene"] = get_tree().current_scene.scene_file_path
+	_write_slot(data)
 
 # 从存档加载装备掉落列表（不影响其他数据）
 func load_equipment_drops_only() -> void:
@@ -137,18 +155,17 @@ func capture_progress() -> Dictionary:
 	}
 
 func save() -> void:
-	if GameManager.developer_mode_enabled or get_tree().current_scene == null: return
-	var data := capture_progress()
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	file.store_string(JSON.stringify(data, "\t"))
-	file.close()
+	if GameManager.developer_mode_enabled or get_tree().current_scene == null:
+		return
+	_write_slot(capture_progress())
+
 
 # Closing a book must not bank health, purchases or a new spawn point.
 func save_bookmark() -> void:
-	if GameManager.developer_mode_enabled or not FileAccess.file_exists(SAVE_PATH):
+	if GameManager.developer_mode_enabled:
 		return
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
-	if not data is Dictionary or not data.get("story_log") is Dictionary:
+	var data := _read_slot()
+	if not data.get("story_log") is Dictionary:
 		return
 	var journal: Dictionary = data.story_log
 	if not journal.get("entries") is Dictionary or not journal.entries.has(StoryLogManager.bookmark):
@@ -156,33 +173,20 @@ func save_bookmark() -> void:
 	journal.bookmark = StoryLogManager.bookmark
 	journal.episode = StoryLogManager.episode
 	journal.leaf = StoryLogManager.leaf
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if file:
-		file.store_string(JSON.stringify(data, "\t"))
-		file.close()
+	_write_slot(data)
 
 
 func save_room_progress_only() -> void:
-	if GameManager.developer_mode_enabled: return
-	if not FileAccess.file_exists(SAVE_PATH):
+	if GameManager.developer_mode_enabled:
 		return
-	var read_file := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	if read_file == null:
+	var data := _read_slot()
+	if data.is_empty():
 		return
-	var parsed: Variant = JSON.parse_string(read_file.get_as_text())
-	read_file.close()
-	if not parsed is Dictionary:
-		return
-	var data: Dictionary = parsed
 	data["discovered_rooms"] = GameManager.discovered_rooms
 	data["charted_tracks"] = GameManager.charted_tracks
 	data["atlas_goal"] = GameManager.atlas_goal
 	data["sighted_places"] = GameManager.sighted_places
-	var write_file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if write_file == null:
-		return
-	write_file.store_string(JSON.stringify(data, "\t"))
-	write_file.close()
+	_write_slot(data)
 
 func _saved_level(data: Dictionary) -> int:
 	var cap := GameManager.LEVEL_CAPS[clampi(data.get("evolution_count",0),0,3)]
@@ -325,5 +329,6 @@ func has_save() -> bool:
 
 func delete_save() -> void:
 	if GameManager.developer_mode_enabled: return
-	if FileAccess.file_exists(SAVE_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	for path in [SAVE_PATH, SAVE_PATH + ".pending"]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
