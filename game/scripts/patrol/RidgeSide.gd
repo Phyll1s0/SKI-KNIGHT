@@ -76,7 +76,8 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 			GameManager.story_flag_changed.connect(sync)
 			_steer_air(pair[2], GameManager.has_story_flag(pair[2]), draft, pair[2])
 	for port in route.ports:
-		_buttress(port)
+		if not port.has("coach"):
+			_buttress(port)
 		var gate := Door.instantiate()
 		gate.set_script(Gate)
 		gate.name = "Door_" + port.target

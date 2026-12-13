@@ -157,8 +157,9 @@ func _build_entry_valley_extension() -> void:
 		Vector2(5360, 680), Vector2(5500, 717), Vector2(5710, 790),
 		Vector2(5860, 790), Vector2(6100, 861), Vector2(6270, 904),
 		Vector2(6440, 904), Vector2(6610, 861), Vector2(6810, 849),
-		Vector2(7000, 867), Vector2(7270, 809), Vector2(7520, 742),
-		Vector2(7710, 686), Vector2(8040, 686),
+		Vector2(7000, 867), Vector2(7270, 809), Vector2(7414, 758),
+		Vector2(7445, 748), Vector2(7537, 748), Vector2(7572, 738),
+		Vector2(7670, 695), Vector2(7705, 686), Vector2(8040, 686),
 	]), _ENTRY_VALLEY_BOTTOM, Color(0.36, 0.51, 0.62))
 
 func _carve_ridge(parent: Node2D, id: String, edge: PackedVector2Array, bed: PackedVector2Array, depth: float) -> void:

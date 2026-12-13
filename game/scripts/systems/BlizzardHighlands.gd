@@ -24,6 +24,7 @@ const _SHELTER_ZONES: Array[Dictionary] = [
 	{"name": "湖畔救生棚", "rect": Rect2(5250, 740, 420, 300)},
 	{"name": "雪尺水房", "rect": Rect2(6860, 260, 1190, 800)},
 	{"name": "背风湖岸", "rect": Rect2(8050, 565, 1950, 635)},
+	{"name": "折风岬", "rect": Rect2(9060, 308, 302, 166)},
 ]
 
 # 强风参数
@@ -43,6 +44,13 @@ var _wind_vane: Control
 @onready var _portal_to_ice_cave_collision: CollisionShape2D = $PortalToIceCave/CollisionShape2D
 
 # BaseMap 已处理 cold_zone 扣血，cold_zone = true 在场景导出属性里设置
+
+func _enter_tree() -> void:
+	# Once the east shelf becomes a boarding platform, guard the western
+	# approach to the survey scale. Set the patrol origin before enemy ready.
+	if GameManager.has_story_flag("wind_abbey_passed"):
+		$SurveyLake/DriftCaliper.position = Vector2(8052, 470)
+
 
 func _ready() -> void:
 	var migrated_rest := migrate_removed_rest_respawn(

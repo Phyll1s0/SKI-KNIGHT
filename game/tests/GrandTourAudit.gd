@@ -491,6 +491,9 @@ func _reservoir() -> bool:
 	await _stop_at(9100)
 	await _slide(9480)
 	await _stop_at(9484)
+	if GameManager.current_room_id != "wind_spur" or InteractionFocus.focused != rider.get_parent().get_node("RunMouth"):
+		_fail("skated past the western lip of the updraft: " + str(rider.position))
+		return false
 	if not await _flag_course(true):
 		return false
 	if not await _court(7423, "wind_chapel", "FrozenGuardBoss", "boss2_defeated"):

@@ -46,6 +46,7 @@ var routes := {}
 var chapter: int
 var parent_map: String
 var first: String
+var interchange: String
 var last: String
 var title: String
 var summit_flag: String
@@ -55,6 +56,33 @@ var artwork: Array[String] = []
 var tile := 0
 var collectables := {}
 var crossings: Array[Dictionary] = []
+
+
+# The coach only stops on surveyed stretches of the main road. A completed
+# flag alone must not unlock an undiscovered room in an older save.
+func coach_stops(scene: String) -> Array[Dictionary]:
+	var stops: Array[Dictionary] = []
+	if not GameManager.has_story_flag(completed) or not GameManager.has_story_flag(summit_flag):
+		return stops
+	for id: String in [first, interchange, last]:
+		var lane: Dictionary = routes[id]
+		# Skating forward from the 428px spawn never touches the 265px exit behind it.
+		var x := 428.0
+		var spawn := "DefaultSpawn"
+		if id == interchange:
+			x = 548.0
+			spawn = "SurveyLinkMiddle"
+		elif id == last:
+			x = right(lane)
+			spawn = "SurveyLinkSummit"
+		var point := Land.foot(lane.ground, x)
+		if not GameManager.chart_has_room(scene, id) or not GameManager.chart_shows(scene, id, lane.origin + point):
+			if id == first:
+				# An incomplete legacy survey must still lead to the regular start.
+				return stops
+			continue
+		stops.append({"id": id, "name": lane.name, "spawn": spawn, "foot": point})
+	return stops
 
 
 func bend(shape: int, act: int, west := false) -> Vector3i:

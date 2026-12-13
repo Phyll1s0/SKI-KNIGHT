@@ -16,7 +16,13 @@ func _ready() -> void:
 	return_mark = connection.returning or connection.has("downhill")
 	depth_marks = 0 if connection.deep else (2 if connection.get("spine", false) else 1)
 	super._ready()
-	if connection.has("chute") or get_parent().route.category == preload("res://scripts/patrol/PassBook.gd").DESCENT:
+	if connection.has("coach"):
+		mouth.hide()
+		$Bell.hide()
+		passage_verb = "回山路"
+		preload("res://scripts/patrol/MailCoach.gd").park(self)
+		_refresh()
+	elif connection.has("chute") or get_parent().route.category == preload("res://scripts/patrol/PassBook.gd").DESCENT:
 		mouth.hide()
 		$Bell.hide()
 		var chapter: int = circuit.encounter_chapter

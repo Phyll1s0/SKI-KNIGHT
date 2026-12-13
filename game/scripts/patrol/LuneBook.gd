@@ -8,6 +8,7 @@ func _init() -> void:
 	parent_map = "SnowyPeak"
 	title = "弦月台"
 	first = "eastern_halo"
+	interchange = "pale_caldera"
 	last = "wane_dock"
 	home_link = "snow_king_arena"
 	completed = "moon_traverse_passed"
@@ -379,6 +380,7 @@ func _waxing_dial() -> void:
 	signal_run(tilt_yard,2,"starlight",405)
 	channel(pale_scale,4,"starlight")
 	reward(pale_scale,6,Objects.MOON,"合影","两次星升","东边那颗和西边那颗，其实是同一颗。\n「你在山脚看到的，和我在山顶看到的，也是。」",["dawn_light","dusk_light","starlight"],"晨昏两座观星楼，镜面都蒙着雪。")
+	run_to_fork(pale_scale, "waxing_dial", routes.eastern_halo, base(routes.eastern_halo, 1, 0.65))
 
 func _old_summit() -> void:
 	season("old_summit", 2)

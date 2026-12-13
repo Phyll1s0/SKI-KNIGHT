@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://scenes/systems/SupplyPoint.tscn" id="supply"]
 
 [ext_resource type="Script" path="res://scripts/systems/RidgeContour.gd" id="drift"]
+[ext_resource type="Script" path="res://scripts/systems/SnowCrossing.gd" id="grate"]
 [ext_resource type="PackedScene" path="res://scenes/systems/WindColumn.tscn" id="jet"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/ReelRunner.tscn" id="runner"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/IceCaliper.tscn" id="caliper"]
@@ -85,7 +86,13 @@ position = Vector2(8690, 466)
 script = ExtResource("drift")
 stone = 3
 thickness = 62.0
-profile = PackedVector2Array(0, 0, 130, -8, 272, -37, 416, -52, 540, -49, 680, -23, 809, 20, 917, 45, 975, 47)
+profile = PackedVector2Array(0, 0, 130, -8, 272, -37, 416, -50, 640, -50, 680, -41, 726, -8, 765, 12, 790, 15, 832, 15, 858, 11, 916, -6, 942, -8)
+
+[node name="WindGrate" type="StaticBody2D" parent="."]
+position = Vector2(9632, 458)
+script = ExtResource("grate")
+profile = PackedVector2Array(0, 0, 107, 0, 179, -4, 258, -13)
+rope_rail = true
 
 [node name="EastDraft" parent="." instance=ExtResource("jet")]
 position = Vector2(9730, 694)

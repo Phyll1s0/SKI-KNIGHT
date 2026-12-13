@@ -58,6 +58,20 @@ func _ready() -> void:
 			"spine": true
 		}
 	)
+	for stop in book.coach_stops(scene_file_path):
+		if stop.spawn == "DefaultSpawn":
+			continue
+		var lane: Dictionary = book.routes[stop.id]
+		var landing := Spawn.new()
+		landing.name = stop.spawn
+		landing.point_name = stop.spawn
+		landing.position = lane.origin + stop.foot + Vector2.UP * 26
+		add_child(landing)
+		if stop.id == book.interchange:
+			lane.ports.append({
+				"place":stop.foot, "name":"回山路", "target":"west", "lock":"",
+				"returning":true, "deep":false, "coach":true
+			})
 	for path in book.routes.values():
 		sheets.append(path)
 		for connection in path.ports:
@@ -78,11 +92,6 @@ func _ready() -> void:
 				back.destination_scene = _leaving(forward)
 				back.destination_name = GameManager.AREA_NAMES[back.destination_scene.get_file().get_basename()]
 				path.exits.append(back)
-	var second := Spawn.new()
-	second.name = "SurveyLinkSummit"
-	second.point_name = second.name
-	second.position = exit.origin + book.base(exit, Book.RIGHT) + Vector2.UP * 26
-	add_child(second)
 	setup_map_rooms(sheets)
 	super._ready()
 	_refresh_room_membership()

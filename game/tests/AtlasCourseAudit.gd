@@ -107,6 +107,41 @@ func _passes() -> void:
 	GameManager.story_flags.clear()
 
 
+func _on_snow(lane: Dictionary, where: Vector2) -> bool:
+	if not where.is_finite():
+		return false
+	var local: Vector2 = where - lane.origin
+	var snow := [lane.ground]
+	for deck in lane.decks:
+		snow.append(deck.surface)
+	for profile in snow:
+		for i in range(1, profile.size()):
+			var at := Geometry2D.get_closest_point_to_segment(local, profile[i-1], profile[i])
+			if at.distance_to(local) < 1.0:
+				return true
+	return false
+
+
+func _forks(scene: String, book, rooms: Array[Dictionary]) -> void:
+	var count := 0
+	for lane in rooms:
+		for edge in lane.exits:
+			if not edge.get("earned_descent", false):
+				continue
+			count += 1
+			var pair: Array[Dictionary] = [lane, book.routes[edge.target_room]]
+			_check(_on_snow(book.routes[lane.id], edge.position), "launch shelf in " + lane.id)
+			_check(_on_snow(pair[1], edge.passage_peer), "reachable downhill landing from " + lane.id)
+			_check(Chart.unseen_secret(scene, edge), "no unearned ink")
+			_check(Chart.route(pair, lane.id, edge.target_room).is_empty(), "no early descent")
+			GameManager.set_story_flag(edge.unlock_flag)
+			_check(not Chart.unseen_secret(scene, edge), "the new opening can now be drawn")
+			_check(Chart.route(pair, lane.id, edge.target_room).size()==2, "return straight to fork")
+			_check(Chart.route(pair, edge.target_room, lane.id).is_empty(), "no reverse ascent")
+			GameManager.set_story_flag(edge.unlock_flag, false)
+	_check(count == (1 if book.chapter in [3,5] else 0), "earned paths in " + scene)
+
+
 func _geometry(rooms: Array[Dictionary]) -> void:
 	var links := Chart.paths(rooms)
 	var unique := {}
@@ -183,6 +218,7 @@ func _run() -> void:
 			_pin(m)
 		if root.has_method("survey_routes"):
 			var book = root.book
+			_forks(root.scene_file_path, book, sheet)
 			var found := 0
 			for lane in book.routes.values():
 				if lane.has("assignment"):

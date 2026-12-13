@@ -74,7 +74,7 @@ texture_repeat = 3
 physics_material_override = SubResource("PM_peak_ice")
 z_index = -3
 [node name="Profile" type="CollisionPolygon2D" parent="SummitSpine"]
-polygon = PackedVector2Array(0,880, 507,880, 545,877, 587,869, 609,867, 705,867, 733,861, 794,831, 828,823, 850,822, 966,822, 1020,828, 1080,832, 1135,826, 1230,804, 1290,790, 1460,790, 1530,783, 1640,746, 1700,742, 1780,748, 1840,741, 1930,710, 2030,663, 2110,633, 2220,592, 2310,558, 2390,528, 2460,504, 2520,500, 2560,486, 2650,429, 2740,357, 2780,329, 2800,320, 2800,1300, 0,1300)
+polygon = PackedVector2Array(0,880, 507,880, 545,877, 587,869, 609,867, 705,867, 733,861, 794,831, 828,823, 850,822, 966,822, 1020,828, 1080,832, 1135,826, 1230,804, 1290,790, 1460,790, 1530,783, 1640,746, 1700,742, 1780,748, 1840,741, 1930,710, 2030,663, 2110,633, 2220,592, 2310,558, 2390,528, 2460,504, 2510,500, 2542,483, 2638,406, 2724,338, 2746,324, 2760,320, 2800,320, 2800,1300, 0,1300)
 
 ; A single snowbed runs from the summit through both lift basins to the village.
 [node name="HomewardRun" type="StaticBody2D" parent="."]
@@ -113,7 +113,7 @@ display_name = "绝顶冲锋补给点"
 cooldown_seconds = 26.0
 
 [node name="StorySteleBeforeKing" parent="." instance=ExtResource("14")]
-position = Vector2(2900, 297)
+position = Vector2(2927, 297)
 entry_id = "king_is_last_gate"
 entry_title = "王座前誓言"
 log_source = "王座前庭"

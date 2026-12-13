@@ -14,7 +14,7 @@ const STOPS := {
 		"room": "east_post",
 		"first": "fir_line",
 		"land": Vector2(7705, 687),
-		"post": Vector2(7491, 749)
+		"post": Vector2(7491, 748)
 	},
 	"GlacierMaze":
 	{
@@ -23,7 +23,7 @@ const STOPS := {
 		"room": "cirque_pass",
 		"first": "rime_tail",
 		"land": Vector2(7852, 688),
-		"post": Vector2(7618, 748)
+		"post": Vector2(7618, 754)
 	},
 	"BlizzardHighlands":
 	{
@@ -31,7 +31,7 @@ const STOPS := {
 		"scene": "WindAbbey",
 		"room": "wind_spur",
 		"first": "nunatak",
-		"land": Vector2(9428, 462),
+		"land": Vector2(9303, 416),
 		"post": Vector2(9194, 416)
 	},
 	"IceCave":
@@ -50,7 +50,7 @@ const STOPS := {
 		"room": "snow_king_arena",
 		"first": "eastern_halo",
 		"land": Vector2(3014, 320),
-		"post": Vector2(2705, 385)
+		"post": Vector2(2805, 320)
 	}
 }
 
@@ -94,6 +94,8 @@ static func install(map: Node2D) -> void:
 	# Once through, the original route remains clear. Older saves get the
 	# same optional trailhead without acquiring a lock retroactively.
 	var sign = STATION.instantiate()
+	if GameManager.has_story_flag(port.scene.to_snake_case() + "_passed"):
+		sign.set_script(preload("res://scripts/patrol/ReturnPost.gd"))
 	sign.name = "PatrolPost"
 	sign.position = port.post
 	sign.rider = map.get_node("Player")

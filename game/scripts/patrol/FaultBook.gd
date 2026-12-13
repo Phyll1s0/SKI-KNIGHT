@@ -8,6 +8,7 @@ func _init() -> void:
 	parent_map = "IceCave"
 	title = "井下钟班"
 	first = "chime_shore"
+	interchange = "tooth_cut"
 	last = "drawbar"
 	home_link = "giant_lock_room"
 	completed = "chime_fault_passed"

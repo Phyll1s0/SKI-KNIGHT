@@ -8,6 +8,7 @@ func _init() -> void:
 	parent_map = "BlizzardHighlands"
 	title = "风轮修院"
 	first = "nunatak"
+	interchange = "lee_breach"
 	last = "wake_arch"
 	home_link = "wind_spur"
 	completed = "wind_abbey_passed"
@@ -334,6 +335,8 @@ func _twin_vanes() -> void:
 	channel(wind_mill,2,"west_wheel")
 	relay(weather_cock,1,"brass_joint",Objects.GEAR,"取轴销",{"take":true})
 	relay(east_cloth,4,"east_wheel",Objects.SAIL,"张帆",{"needs":"brass_joint","hint":"轴座上有新磨过的铜痕。"})
+	var mill_walk: PackedVector2Array = wind_mill.sections[1].bridge
+	run_to_fork(east_cloth, "east_wheel", wind_mill, Land.foot(mill_walk, wind_mill.sections[1].mid + 339.0))
 	power(spire_knot,1,"east_wheel")
 	power(boreal_porch,2,"east_wheel")
 	reward(wind_mill,1,Objects.SAIL,"并网","剪开的云","东翼把风送进了云里，西翼又把它吹回来。\n师父总把晾药的布架在这两股风交手的地方。",["west_wheel","east_wheel"],"长索一头绕过西齿，一头伸向北檐。")

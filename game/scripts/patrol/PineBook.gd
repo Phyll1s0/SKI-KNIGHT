@@ -8,6 +8,7 @@ func _init() -> void:
 	parent_map = "TestMap"
 	title = "雪松邮路"
 	first = "fir_line"
+	interchange = "timber_cut"
 	last = "white_mail"
 	home_link = "east_post"
 	completed = "forest_post_passed"

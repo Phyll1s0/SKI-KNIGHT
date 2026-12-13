@@ -80,6 +80,18 @@ func run_home(
 	run.ports[-1].downhill = true
 
 
+# Only the upper exit exists. The player can still take the old two-way
+# tunnels, but finishing this mechanism also opens a clean line to the fork.
+func run_to_fork(high: Dictionary, key: String, low: Dictionary, drop: Vector2) -> void:
+	var launch := _return_lip(high, key)
+	var gate := _connection(high, launch, low, drop, key)
+	gate.chute = true
+	gate.downhill = true
+	var exit: Dictionary = high.exits[-1]
+	exit.kind = "shortcut"
+	exit.earned_descent = true
+
+
 func _return_lip(high: Dictionary, key: String) -> Vector2:
 	for item in high.stops:
 		if item.flag != key:

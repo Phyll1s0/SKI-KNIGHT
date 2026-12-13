@@ -11,6 +11,8 @@ func _ready() -> void:
 	for lip in [$"../WindLip", $"../KiteRock"]:
 		Span.span(self, Span.GRANITE, lip.transform * lip.profile, bed, -2, lip == $"../KiteRock")
 	$"../EastDraft".mark_launch(Vector2(9792,929))
+	# Anchor the far end in the bank, leaving the updraft open between piers.
+	Art.place(self, "WindBrace", Art.TIMBER_PIER, Vector2(9862, 933), Vector2(116, 480), Color("#9fadba"))
 	Art.place(self, "WindBreak", Art.CRAG, Vector2(10028,934), Vector2(252,615), Color("#9eb3ce"))
 	var ice := Node2D.new()
 	ice.name = "ShoreIceLens"

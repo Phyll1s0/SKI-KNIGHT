@@ -10,6 +10,7 @@ var data: Dictionary
 var place: String
 var main: Sprite2D
 var fitting: Sprite2D
+var glass: Sprite2D
 var taken := false
 var _inspected := false
 
@@ -28,6 +29,11 @@ func _ready() -> void:
 	match kind:
 		"relay":
 			main = Objects.at(self,data.object,Vector2.DOWN*Objects.bury(data.object))
+			if data.has("glass"):
+				main.flip_h = data.get("turn", false)
+				glass = Objects.at(self, data.glass, Vector2.ZERO, 24)
+				glass.name = "Filter"
+				glass.offset = Vector2.ZERO
 		"medicine":
 			main = Timber.plant(self, Timber.MEDICINE, Vector2.DOWN * 4, 114, 0)
 		"brake":
@@ -62,6 +68,20 @@ func _ready() -> void:
 	_caption()
 
 
+# The filter leaves its tray on the tripod and twists into the brass ring.
+# Only the filter moves; a mirror pointing west has the same fixed feet.
+func _focus_glass(stage: float) -> void:
+	var side := -1.0 if main.flip_h else 1.0
+	var ring := Vector2(side * 43.4, -89.0)
+	var tray := Vector2(1.5 * side, -32.0)
+	var seat := smoothstep(0.58, 1.0, stage)
+	glass.position = tray.lerp(ring, stage) + Vector2(side * 25, -16) * sin(PI * stage)
+	glass.rotation = side * lerpf(0.04, -0.33, seat)
+	var height: float = 24.0 / glass.region_rect.size.y
+	glass.scale = Vector2(height * lerpf(1.0, 0.45, seat), height)
+	glass.modulate = Color("#e2ddce").lerp(Color(1.68, 1.51, 1.25), seat)
+
+
 func _launch(stage: float) -> void:
 	var kite := $SignalKite as Sprite2D
 	var line := $KiteString as Line2D
@@ -91,6 +111,9 @@ func _changed(flag: String, active: bool) -> void:
 
 func _apply() -> void:
 	if data.kind == "relay":
+		if glass:
+			glass.visible = taken or _fits()
+			_focus_glass(1.0 if taken else 0.0)
 		if data.flag == "rescue_kite": _launch(1 if taken else 0)
 		main.modulate = Color.WHITE if _fits() else Color("#8698ab")
 		if taken:
@@ -171,7 +194,11 @@ func use_focused() -> void:
 			create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT).tween_method(_launch,0.0,1.0,1.6)
 		if data.has("dispatch"):
 			get_parent().attach_load(data)
-		elif main.visible:
+		elif glass:
+			_focus_glass(0.0)
+			var focus := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			focus.tween_method(_focus_glass, 0.0, 1.0, 0.64)
+		elif main.visible and data.object != Objects.SAIL:
 			var rise := create_tween().set_trans(Tween.TRANS_SINE)
 			rise.tween_property(main,"rotation",0.11,0.1)
 			rise.tween_property(main,"rotation",-0.09,0.14)

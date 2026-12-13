@@ -601,8 +601,6 @@ func twin_vanes() -> void:
 	await door("sail_cloister")
 	await door("east_cloth")
 	await use("east_wheel")
-	await door("spire_knot")
-	await door("west_tooth")
 	await door("wind_mill")
 	await use("twin_vanes")
 	await door("nunatak")
@@ -735,8 +733,6 @@ func waxing_dial() -> void:
 	await signal_pass("starlight")
 	await door("pale_scale")
 	await use("waxing_dial")
-	await door("mercury_bowl")
-	await door("star_lobby")
 	await door("eastern_halo")
 
 func old_summit() -> void:
