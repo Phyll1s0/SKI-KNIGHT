@@ -289,6 +289,14 @@ func _test_shop_and_hidden_challenge() -> void:
 	_expect(bear.register_player_melee_hit(0.85, false), "bear challenge accepts a tier-two melee interrupt")
 	_expect(GameManager.has_story_flag("armored_bear_hidden_challenge_complete"), "bear challenge writes its persistent flag")
 	_expect(SnowOathManager.is_unlocked("frost_break_spike"), "bear challenge unlocks frost break spike")
+
+	GameManager.story_flags = {}
+	SnowOathManager.reset()
+	SnowOathManager.unlock_oath("light_snow_blade", false)
+	_expect(SnowOathManager.set_loadout(["light_snow_blade"]), "equip the lower snowflow threshold")
+	_expect(not bear.register_player_melee_hit(0.79, false), "light snow blade still needs tier two")
+	_expect(bear.register_player_melee_hit(0.80, false), "the bear accepts the equipped tier-two threshold")
+	_expect(not bear.register_player_melee_hit(1.0, false), "repeat hits cannot award the challenge again")
 	bear.free()
 
 

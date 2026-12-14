@@ -424,7 +424,7 @@ func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 		_change_state(State.HURT)
 
 func register_player_melee_hit(snowflow_ratio: float, persist_progress: bool = true) -> bool:
-	if state != State.CHARGING or snowflow_ratio < 0.85 \
+	if state != State.CHARGING or snowflow_ratio < SnowOathManager.get_snowflow_tier_two_ratio() \
 			or GameManager.has_story_flag(_HIDDEN_CHALLENGE_FLAG):
 		return false
 	GameManager.set_story_flag(_HIDDEN_CHALLENGE_FLAG, true)
