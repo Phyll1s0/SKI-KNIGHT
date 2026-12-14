@@ -44,15 +44,17 @@ func _draw() -> void:
 			_splinters(PI + 0.65, 0.8, 3, 27.0, SILVER, t)
 		Impact.Kind.ANSWER:
 			_splinters(-0.45, 0.56, 5, 42.0, HONEY, t)
-			_splinters(PI - 0.43, 0.13, 2, 28.0, HONEY, t)
+			_splinters(PI - 0.43, 0.13, 2, 13.0, HONEY, t)
 		_:
 			_splinters(-0.36, 0.61, 4, 26.0, HONEY if hit.heavy else SILVER, t)
 	if glint > 0.0:
 		var ray := Vector2(4, -10) if hit.kind == Impact.Kind.ARMOUR else Vector2(14, -7)
+		var tail := -ray
 		if hit.kind == Impact.Kind.ANSWER:
-			ray *= 1.62
-		draw_colored_polygon(PackedVector2Array([-ray, Vector2(-3, -2), ray,
-			Vector2(3, 2)]), Color(1.0, 0.99, 0.91, glint))
+			ray *= 1.36
+			tail *= 0.42
+		draw_colored_polygon(PackedVector2Array([tail, Vector2(-2, -1.7), ray,
+			Vector2(2, 1.7)]), Color(1.0, 0.99, 0.91, glint))
 
 
 func _splinters(center: float, spread: float, count: int, reach: float, ink: Color, t: float) -> void:

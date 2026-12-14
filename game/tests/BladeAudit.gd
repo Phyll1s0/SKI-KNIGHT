@@ -24,6 +24,8 @@ func _run() -> void:
 	add_child(rider)
 	await _frames(16)
 	_check_keepers()
+	await _check_opening()
+	await _check_plant()
 	await _check_cut()
 	await _check_ice()
 	await _check_return()
@@ -74,6 +76,60 @@ func _check_keepers() -> void:
 	kite.free()
 
 
+func _check_opening() -> void:
+	var guard = _actor("FrozenGuard", 98)
+	guard.state = guard.State.GUARD
+	guard._facing = -1.0
+	var start: int = guard.hp
+	Input.action_press("attack")
+	await _frames(8)
+	Input.action_release("attack")
+	var loss: int = start - guard.hp
+	_expect(loss > 0 and rider._impact_lean < 0.0 and not Achievements.earned.has("answer"),
+		"the front plate turns the sword back and is not an opening")
+	await _frames(35)
+	guard._facing = 1.0
+	rider.velocity.x = rider.max_ski_speed * 0.9
+	Input.action_press("brake")
+	await _frames(3)
+	Input.action_release("brake")
+	_expect(rider.edge_time > 0.0 and not Achievements.earned.has("edge"), "braking alone does not spend the edge")
+	Input.action_press("attack")
+	await _frames(8)
+	Input.action_release("attack")
+	_expect(guard.hp < start - loss * 2 and rider._impact_lean > 0.0 and guard.state == guard.State.STAGGER,
+		"the reverse angle carries the same sword past the shield")
+	_expect(Achievements.earned.has("answer") and Achievements.earned.has("edge"),
+		"one opening can carry both a stored edge and a reply")
+	guard.free()
+	await _frames(36)
+
+
+func _check_plant() -> void:
+	for path in ["hold", "release", "miss"]:
+		var before := rider.position as Vector2
+		var foe = _actor("IceTurret", 285 if path == "miss" else 128)
+		rider.velocity.x = rider.max_ski_speed
+		Input.action_press("brake")
+		await _frames(3)
+		if path == "release":
+			Input.action_release("brake")
+		Input.action_press("attack")
+		await _frames(7)
+		Input.action_release("attack")
+		_expect(rider._attack_hit_bodies.has(foe) == (path != "miss"), "banked contact: " + path)
+		_expect((rider.velocity.x < 135.0) == (path == "hold"), "press the edge only on a held hit: " + path)
+		_expect(rider._invincible_timer <= 0.0 and rider.position.x > before.x, "no protection or teleport")
+		var edge: Vector2 = rider.attack_collision.shape.get_rect().position
+		var near_x: float = rider.attack_area.position.x + edge.x
+		_expect(absf(near_x) < 0.1, "the forward swipe cannot cut a body wholly behind the boots")
+		foe.free()
+		Input.action_press("brake")
+		await _frames(33)
+		Input.action_release("brake")
+		await _frames(3)
+
+
 func _check_cut() -> void:
 	SnowOathManager.unlock_oath("frost_break_spike",false)
 	SnowOathManager.set_loadout(["frost_break_spike"])
@@ -83,6 +139,7 @@ func _check_cut() -> void:
 	Input.action_press("attack")
 	await _frames(6)
 	Input.action_release("attack")
+	_expect(rider._blade_draw == rider.BladeDraw.WIDE, "an underground target does not telegraph itself through the animation")
 	_expect(mole.hp == hp and rider._attack_hit_bodies.is_empty() and rider._impact_at < 0.0
 		and rider._melee_chain_count == 0 and _sparks() == 0, "a buried target grants no chain, sound, hold or spark")
 	mole.free()
@@ -96,6 +153,7 @@ func _check_cut() -> void:
 	Input.action_release("attack")
 	_expect(rider._attack_hit_bodies.size() == 2 and _sparks() == 2, "one near-face contact per body in a shared swing")
 	_expect(Achievements.earned.has("double_cut"), "one cut through two sentries earns a secret")
+	_expect(rider.sprite.frame in [13, 59] and rider._blade_draw == rider.BladeDraw.CLOSE, "first spark must land with an extended blade")
 	await _frames(1)
 	_expect(rider._swing_pose_time() < rider._ATTACK_POSE_DURATION - rider._attack_visual_timer, "the wrist loads briefly")
 	await _frames(6)
@@ -145,7 +203,7 @@ func _check_ice() -> void:
 	Input.action_press("attack")
 	await _frames(8)
 	Input.action_release("attack")
-	_expect(not shot.returned and not rider._returned_ice, "a parry cannot reach through a wall")
+	_expect(not shot.returned and not rider._returned_ice and rider._blade_draw == rider.BladeDraw.WIDE, "a parry cannot reach through a wall")
 	shot.free()
 	wall.free()
 	await _frames(34)
@@ -169,6 +227,8 @@ func _check_return() -> void:
 	Input.action_release("attack")
 	_expect(shot.returned and shot.direction.x > 0.99 and rider._returned_ice, "a frontal cut reverses the actual ice ball")
 	_expect(not Achievements.earned.has("return_ice"), "batting a ball away is not a return hit")
+	_expect(rider.sprite.frame == 13 and rider._blade_draw == rider.BladeDraw.HIGH,
+		"the parry is held in front, never overhead: " + str([rider.sprite.frame, rider._blade_draw]))
 	var second = _shot(70,Vector2.LEFT)
 	await _frames(3)
 	_expect(not second.returned, "only one shot per blade")
@@ -178,6 +238,25 @@ func _check_return() -> void:
 		"the returned ball must reach a real target, without hurting its rider")
 	_expect(Achievements.earned.has("return_ice"), "the returning ball reached a real target")
 	turret.free()
+
+	# A diagonal shot enters high and later than a flat one. Catch it
+	# before the follow-through; the glint leaves along the actual rebound.
+	var high = _shot(100, Vector2(-1, 0.24))
+	high.position.y -= 35
+	Input.action_press("attack")
+	await _frames(5)
+	Input.action_release("attack")
+	_expect(not high.returned and rider._blade_draw == rider.BladeDraw.HIGH, "no early return on a high shot")
+	await _frames(6)
+	_expect(high.returned and rider.sprite.frame == 13, "the high cut meets the ice before lowering")
+	var glint := false
+	for node in get_children():
+		if node is Spark and node.hit.direction.is_equal_approx(high.direction):
+			glint = true
+	_expect(glint, "a parry spark follows the outgoing shot, not the ground")
+	high.free()
+	await _frames(28)
+
 	var rear = _shot(-89,Vector2.RIGHT)
 	Input.action_press("attack")
 	await _frames(7)

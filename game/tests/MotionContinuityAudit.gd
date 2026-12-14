@@ -177,6 +177,8 @@ func _bear_swipe(site: Vector2, interrupt: bool) -> void:
 func _check_feet(paint: Sprite2D) -> void:
 	var swipe: bool = "SWIPE_SHEET" in foe and paint.texture == foe.SWIPE_SHEET
 	var shoe: Vector2 = foe.SWIPE_FEET[paint.frame] if swipe else foe.STEP_FEET[paint.frame]
+	if "REACTIONS" in foe and paint.texture == foe.REACTIONS:
+		shoe = foe.SUPPORT[paint.frame]
 	var bounds := paint.get_rect()
 	if paint.flip_h: shoe.x = bounds.size.x - shoe.x
 	var sole := paint.to_global(bounds.position + shoe)
@@ -196,11 +198,35 @@ func _interrupt(id: String, site: Array, lethal: bool) -> void:
 	foe.take_damage(foe.hp if lethal else 1,rider.global_position)
 	_expect(paint.texture!=foe.STEP_SHEET and is_zero_approx(paint.offset.x),label+"restores the combat atlas")
 	_expect(foe._is_dead==lethal,label+"correct interruption state")
-	await _frames(4)
+	if id == "Enemy5":
+		await _watch_sentry([4,5,6,7] if lethal else [1,2,3], 21 if lethal else 12)
+		if not lethal:
+			_expect(foe.state != foe.State.HURT and paint.texture != foe.REACTIONS, label+"back on patrol")
+			foe._start_brace()
+			foe._attack_action_timer = 0.2
+			foe.take_damage(1, foe.global_position + Vector2.RIGHT * foe._facing_dir * 40)
+			await _watch_sentry([0,2,0,3], 12)
+			_expect(foe.take_posture_damage(1),label+"broken stance")
+			await _watch_sentry([1,5,6,2,0,3], 23)
+			_expect(foe.state != foe.State.HURT and paint.texture != foe.REACTIONS, label+"rises after a break")
+	else:
+		await _frames(4)
 	for area in ["AttackArea","PounceArea","ChargeArea"]:
 		if foe.has_node(area):
 			_expect(not foe.get_node(area).monitoring,label+"no live hit after interruption")
 	await _close()
+
+func _watch_sentry(expected: Array, ticks: int) -> void:
+	var seen := []
+	var paint: Sprite2D = foe.sprite
+	for tick in ticks:
+		await _frames(1)
+		if paint.texture == foe.REACTIONS:
+			_expect(not foe.attack_area.monitoring, label+"no strike in a reaction")
+			_check_feet(paint)
+			if seen.is_empty() or seen.back() != paint.frame:
+				seen.append(paint.frame)
+	_expect(seen == expected, label+"reaction "+str(seen)+" expected "+str(expected))
 
 func _check_frost() -> void:
 	var ball := preload("res://scenes/enemies/IceBall.tscn").instantiate()

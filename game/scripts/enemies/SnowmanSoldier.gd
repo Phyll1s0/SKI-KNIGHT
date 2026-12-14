@@ -4,8 +4,16 @@ const _STAGE_SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
 const _ATTACK_TELEGRAPH := preload("res://scripts/systems/BossAttackTelegraph.gd")
 const STEP_SHEET := preload("res://assets/generated/animation/patrol_sentry_march.webp")
 const STEP_SIZE := 0.166
-const STEP_FEET := [Vector2(193,412),Vector2(197,409),Vector2(192,408),Vector2(191,410),
-	Vector2(193,405),Vector2(197,405),Vector2(193,405),Vector2(193,405)]
+const STEP_FEET := [Vector2(215,378),Vector2(216,378),Vector2(216,377),Vector2(219,378),
+	Vector2(217,379),Vector2(215,379),Vector2(213,378),Vector2(218,379)]
+const REACTIONS := preload("res://assets/generated/animation/patrol_sentry_struck.tres")
+# The pivot moves from the planted boot to the hip as the sentry falls.
+const SUPPORT := [Vector2(216,378), Vector2(241,377), Vector2(215,378), Vector2(234,378),
+	Vector2(243,371), Vector2(238,356), Vector2(222,366), Vector2(252,368)]
+const FLINCH := [1,1,2,2,3,3]
+const BLOCK := [0,0,2,0,0,3]
+const BREAK := [1,1,5,6,6,6,6,2,2,0,3,3]
+const FALL := [4,5,6,7,7]
 const _GENERATED_SHEET_PATH := "res://assets/generated/animation/patrol_sentry_motion.webp"
 const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
@@ -38,6 +46,8 @@ var _attack_timer: float = 0.0
 var _attack_action_timer: float = 0.0
 var _attack_hit_done: bool = false
 var _hurt_timer: float = 0.0
+var _hurt_duration := 0.18
+var _reaction := FLINCH
 var _facing_dir: float = 1.0
 
 var _is_dead: bool = false
@@ -106,6 +116,7 @@ func _apply_generated_sprite_sheet() -> void:
 	if texture == null:
 		return
 	sprite.texture = texture
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	sprite.hframes = 6
 	sprite.vframes = 6
 	sprite.scale = Vector2.ONE * 0.55
@@ -196,7 +207,7 @@ func _update_weight_transfer(delta: float) -> void:
 		tilt = _facing_dir*0.19*draw
 		load = draw*0.14
 	elif state == State.HURT:
-		tilt = -_facing_dir*0.14
+		tilt = -_facing_dir * 0.06 * (_hurt_timer / _hurt_duration)
 	_stance.sample_ground(self, $CollisionShape2D)
 	_stance.plant_on_snow(sprite, $CollisionShape2D, 140, Vector2.ONE * 0.55, tilt, load, delta, 0.35)
 
@@ -410,12 +421,25 @@ func _try_apply_slash_hit() -> void:
 		_attack_hit_done = true
 		_player.take_damage(attack_damage, global_position, "雪人冰刃横斩")
 
+func _start_hurt(sequence: Array, duration: float) -> void:
+	_stance.end_step(sprite, 140)
+	attack_area.set_deferred("monitoring", false)
+	if _telegraph != null:
+		_telegraph.hide_warning()
+	_reaction = sequence
+	_hurt_duration = duration
+	_hurt_timer = duration
+	state = State.HURT
+
 func _do_hurt(delta: float) -> void:
-	_ANIMATION_TIMELINE.apply(sprite, [0,30,31,30,0],0.18-_hurt_timer,0.18)
 	_hurt_timer -= delta
 	velocity.x = move_toward(velocity.x, 0.0, 700.0 * delta)
 	if _hurt_timer <= 0.0:
+		_stance.end_step(sprite, 140)
 		state = State.CHASE if is_instance_valid(_player) else State.PATROL
+		return
+	var cell := _ANIMATION_TIMELINE.frame_at(_reaction, _hurt_duration - _hurt_timer, _hurt_duration)
+	_stance.planted_pose(sprite, REACTIONS, SUPPORT, STEP_SIZE / 0.55, 0, cell)
 
 func _face_player() -> void:
 	if is_instance_valid(_player):
@@ -455,34 +479,27 @@ func take_damage(amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
 		return
 	_stance.end_step(sprite,140)
 	# One shield contact during the planted part of the step. A crossed blade bypasses it.
-	if state == State.BRACE and _attack_action_timer < 0.33 and _attack_action_timer > 0.075 \
-			and _hit_pos != Vector2.ZERO and (_hit_pos.x-global_position.x)*_facing_dir > 0:
+	var blocked := state == State.BRACE and _attack_action_timer < 0.33 and _attack_action_timer > 0.075 \
+			and _hit_pos != Vector2.ZERO and (_hit_pos.x-global_position.x)*_facing_dir > 0
+	if blocked:
 		amount = maxi(1,ceili(amount*0.67))
 	hp -= amount
-	_stance.recoil.kick(global_position.x - _hit_pos.x, 0.064 if state == State.BRACE else 0.14)
+	_stance.recoil.kick(global_position.x - _hit_pos.x, 0.064 if blocked else 0.14)
 	if hp <= 0:
 		_die()
+		return
+	var dir := signf(global_position.x - _hit_pos.x) if _hit_pos != Vector2.ZERO else 1.0
+	if state in [State.ATTACK_RECOVERY, State.SLIDE_RECOVERY]:
+		# Finish the visible follow-through instead of flashing an idle frame.
+		velocity.x = dir * 70.0
 	else:
-		if _telegraph != null:
-			_telegraph.hide_warning()
-		sprite.frame = 0
-		# Brief stagger: push back
-		var dir: float = sign(global_position.x - (_hit_pos.x if _hit_pos != Vector2.ZERO else global_position.x - 1.0))
 		velocity.x = dir * 150.0
-		attack_area.set_deferred("monitoring",false)
-		if state in [State.ATTACK_RECOVERY, State.SLIDE_RECOVERY]:
-			velocity.x = move_toward(velocity.x, 0.0, 80.0)
-		else:
-			_hurt_timer = 0.18
-			state = State.HURT
+		_start_hurt(BLOCK if blocked else FLINCH, 0.18)
 
 func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> bool:
 	if _is_dead or state in [State.ATTACK_RECOVERY, State.SLIDE_RECOVERY]:
 		return false
-	attack_area.set_deferred("monitoring",false)
-	_stance.end_step(sprite,140)
-	_hurt_timer = 0.36
-	state = State.HURT
+	_start_hurt(BREAK, 0.36)
 	return true
 
 func _die() -> void:
@@ -492,15 +509,20 @@ func _die() -> void:
 	attack_area.set_deferred("monitoring",false)
 	if _telegraph != null:
 		_telegraph.hide_warning()
-	sprite.frame = 2
 	GameManager.gain_exp(exp_reward)
 	var gold_amount: int = randi_range(gold_min, gold_max)
 	GameManager.drop_gold(gold_amount, get_parent(), global_position)
 	GameManager.on_enemy_killed()
-	# Fade out then free
-	var tween := create_tween()
-	tween.tween_property(self, "modulate:a", 0.0, 0.5)
+	var tween := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tween.tween_method(_fall, 0.0, 1.0, 0.30)
+	tween.parallel().tween_property(self, "modulate:a", 0.0, 0.25).set_delay(0.25)
 	tween.tween_callback(queue_free)
+
+func _fall(t: float) -> void:
+	var cell := _ANIMATION_TIMELINE.frame_at(FALL, t, 1.0)
+	_stance.planted_pose(sprite, REACTIONS, SUPPORT, STEP_SIZE / 0.55, 0, cell)
+	_stance.plant_on_snow(sprite, $CollisionShape2D, 140, Vector2.ONE * 0.55,
+		0.0, 0.0, get_physics_process_delta_time(), 0.75)
 
 # ── Detect area callbacks ───────────────────────────────────
 func _on_detect_area_body_entered(body: Node) -> void:

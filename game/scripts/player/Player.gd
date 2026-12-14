@@ -52,6 +52,9 @@ const Sparks := preload("res://scripts/effects/SteelContact.gd")
 var _impact_at := -1.0
 var _impact_pause := 0.0
 var _impact_lean := 0.0
+var _impact_point := Vector2.ZERO
+enum BladeDraw { WIDE, CLOSE, HIGH }
+var _blade_draw := BladeDraw.WIDE
 var _contacted_patrols := {}
 @onready var _blade_ribbon := Node2D.new()
 var _stride_phase := 0.0
@@ -248,12 +251,10 @@ func _update_attack_hitbox() -> void:
 		return
 	var range_bonus: float = EquipmentManager.attack_range_bonus()
 	var forward_reach: float = attack_forward_reach * (1.0 + range_bonus)
-	var backward_reach: float = forward_reach * 0.1
-	var total_width: float = forward_reach + backward_reach
-	var center_offset: float = (forward_reach - backward_reach) * 0.5
+	var center_offset: float = forward_reach * 0.5
 	var shape: RectangleShape2D = attack_collision.shape as RectangleShape2D
 	if shape != null:
-		shape.size = Vector2(total_width, attack_vertical_size)
+		shape.size = Vector2(forward_reach, attack_vertical_size)
 	var direction := _strike_facing if _is_attacking else _facing
 	attack_area.rotation = _grade()
 	attack_area.position = Vector2(center_offset * direction, 0.0).rotated(attack_area.rotation)
@@ -922,6 +923,8 @@ func _handle_attack() -> void:
 		_returned_ice = false
 		_impact_at = -1.0
 		_strike_facing = _facing
+		_update_attack_hitbox()
+		_blade_draw = _opening_draw()
 		SoundManager.play_player_attack()
 	if not _is_attacking:
 		return
@@ -934,11 +937,40 @@ func _handle_attack() -> void:
 		_update_attack_hitbox()
 		attack_area.monitoring = true
 
+# Only choose a drawing here. Damage and returns still need a live contact
+# during the active window. Allow for about one step of closing distance.
+func _opening_draw() -> BladeDraw:
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = attack_collision.shape
+	query.transform = attack_collision.global_transform
+	query.collision_mask = attack_area.collision_mask
+	query.collide_with_areas = true
+	query.margin = 32.0
+	var opening := BladeDraw.WIDE
+	for result in get_world_2d().direct_space_state.intersect_shape(query, 8):
+		var actor := result.collider as Node2D
+		if actor is Area2D:
+			actor = actor.get_parent() as FrostShot
+		if actor == null or not actor.is_visible_in_tree():
+			continue
+		if actor is FrostShot:
+			if _can_meet_ice(actor):
+				return BladeDraw.HIGH
+			continue
+		if not actor.is_in_group("enemy"):
+			continue
+		if actor.has_method("has_solid_body") and not actor.has_solid_body():
+			continue
+		if (actor.global_position.x - global_position.x) * _strike_facing >= 0.0 and CONTACT_RULES.share_lane(self, actor):
+			opening = BladeDraw.CLOSE
+	return opening
+
+
 const TIP_PIXELS := [Vector2(121,14),Vector2(198,36),Vector2(226,99),Vector2(207,156)]
 
 func _draw_sword_ribbon() -> void:
 	# Follow the painted tips of frames 11-14 instead of an independent emitter.
-	var age := _swing_pose_time()
+	var age := _swing_drawing_time()
 	var t := clampf(inverse_lerp(_SWORD_START,_SWORD_END,age),0,1)
 	var weight := sin(PI*t)
 	if weight < 0.02: return
@@ -967,6 +999,25 @@ func _draw_sword_ribbon() -> void:
 	for pt in inside: tint.append(Color(0.20,0.72,0.98,0))
 	_blade_ribbon.draw_polygon(line+inside,tint)
 	_blade_ribbon.draw_polyline_colors(line,lights,1.8,true)
+	if _impact_at >= 0.0:
+		_contact_fan(line[-1])
+
+
+# Let the last sliver of snow travel from the painted blade to the actual
+# impact, even for long-reach goggles. Never draw toward a prospective target.
+func _contact_fan(tip: Vector2) -> void:
+	var elapsed := _ATTACK_POSE_DURATION - _attack_visual_timer - _impact_at
+	var flash := 1.0 - smoothstep(0.015, 0.065, elapsed)
+	var strike := to_local(_impact_point)
+	var span := strike - tip
+	if flash <= 0.0 or span.x * _strike_facing <= 2.0 or span.length() > 82.0:
+		return
+	var normal := span.orthogonal().normalized() * _strike_facing
+	var width := minf(6.0, 0.16 * span.length()) * flash
+	var belly := tip.lerp(strike, 0.44)
+	_blade_ribbon.draw_colored_polygon(PackedVector2Array([
+		tip, belly + normal * width, strike, belly - normal * width * 0.22,
+	]), Color(0.91, 0.98, 1.0, flash * 0.81))
 
 func _cancel_swing() -> void:
 	_strike_speed = 0.0
@@ -978,28 +1029,31 @@ func _cancel_swing() -> void:
 	attack_area.set_deferred("monitoring", false)
 	_blade_ribbon.hide()
 
+func _can_meet_ice(ball: FrostShot) -> bool:
+	if ball.returned or ball.is_queued_for_deletion():
+		return false
+	var axis := Vector2(_strike_facing, 0).rotated(attack_area.global_rotation)
+	return axis.dot(ball.direction) <= -0.45 and axis.dot(ball.global_position - global_position) >= 17.0 \
+		and CONTACT_RULES.share_lane(self, ball)
+
+
 # One incoming shot per cut. The return follows the shot's actual path;
 # neither the shooter nor a target behind the player is auto-selected.
 func _meet_ice(area: Area2D) -> void:
 	if _returned_ice or not _is_attacking or not attack_area.monitoring:
 		return
 	var ball := area.get_parent() as FrostShot
-	if ball == null or ball.returned or ball.is_queued_for_deletion():
-		return
-	var axis := Vector2(_strike_facing, 0).rotated(attack_area.global_rotation)
-	if axis.dot(ball.direction) > -0.45 or axis.dot(ball.global_position - global_position) < 17.0:
-		return
-	if not CONTACT_RULES.share_lane(self, ball):
+	if ball == null or not _can_meet_ice(ball):
 		return
 	ball.send_back(attack_damage)
 	_returned_ice = true
-	meet_steel(ball.global_position)
+	meet_steel(ball.global_position, ball.direction)
 
 
-func meet_steel(point: Vector2) -> void:
+func meet_steel(point: Vector2, outgoing := Vector2.ZERO) -> void:
 	var hit := Impact.new()
 	hit.kind = Impact.Kind.ANSWER
-	hit.direction = Vector2(_strike_facing, 0).rotated(attack_area.global_rotation)
+	hit.direction = outgoing if outgoing != Vector2.ZERO else Vector2(_strike_facing, 0).rotated(attack_area.global_rotation)
 	hit.heavy = true
 	hit.point = point
 	_meet_blade(hit)
@@ -1016,6 +1070,11 @@ func _try_hit_attack_body(id: int) -> void:
 	var axis := Vector2(_strike_facing, 0).rotated(attack_area.global_rotation)
 	if not hit.land(body, global_position, axis, _get_attack_damage_value(), _strike_flow()):
 		return
+	# Holding the brake through a banked cut digs the edges in on contact.
+	# It does not grant invulnerability or slow a ride-by with the brake up.
+	if _attack_hit_bodies.is_empty() and _brake_held and _strike_speed > 0.0 \
+			and is_on_floor() and velocity.x * _strike_facing > 0.0:
+		velocity.x *= 0.24
 	_attack_hit_bodies[body] = true
 	if EquipmentManager.has_equipment(EquipmentManager.Slot.HELMET):
 		_collision_hit_set[body] = true
@@ -1167,7 +1226,7 @@ func _configure_generated_animation_player() -> void:
 func _play_anim(anim_name: String, delta: float = 0.0) -> void:
 	if anim_name == "attack":
 		# The sword and its hitbox share physics time, even when a hit briefly holds the pose.
-		var age := _swing_pose_time()
+		var age := _swing_drawing_time()
 		if anim and _current_anim_name != anim_name:
 			anim.play(anim_name)
 			anim.pause()
@@ -1277,7 +1336,7 @@ func _update_sprite_motion_pose(tuck: float) -> void:
 
 	if _attack_visual_timer > 0.0:
 		var attack_weight := _EDGE_SETTLE.sample(1.0-_attack_visual_timer / _ATTACK_POSE_DURATION)
-		var phase := _swing_pose_time() / _ATTACK_POSE_DURATION
+		var phase := _swing_drawing_time() / _ATTACK_POSE_DURATION
 		var lean := -0.068*(1.0-smoothstep(0.06,0.28,phase)) + 0.14*sin(PI*smoothstep(0.15,0.94,phase))
 		if _impact_at >= 0.0:
 			var elapsed := _ATTACK_POSE_DURATION - _attack_visual_timer - _impact_at
@@ -1445,6 +1504,10 @@ func _meet_blade(hit: Impact) -> void:
 	if _impact_at >= 0.0:
 		return
 	_impact_at = _ATTACK_POSE_DURATION - _attack_visual_timer
+	_impact_point = hit.point
+	if _blade_draw == BladeDraw.WIDE:
+		_blade_draw = BladeDraw.CLOSE
+		_play_anim("attack")
 	match hit.kind:
 		Impact.Kind.ARMOUR:
 			_impact_pause = 0.038
@@ -1455,6 +1518,25 @@ func _meet_blade(hit: Impact) -> void:
 		_:
 			_impact_pause = 0.032 if hit.heavy else 0.020
 			_impact_lean = 0.092 if hit.heavy else 0.057
+
+
+# A close cut starts at the shoulder and meets the target blade-first.
+# Keep the full wind-up on open snow, and rejoin it by the follow-through.
+func _swing_drawing_time() -> float:
+	var age := _swing_pose_time()
+	if _blade_draw == BladeDraw.WIDE or age >= _SWORD_END:
+		return age
+	const FORWARD := 0.13
+	if age < _SWORD_START:
+		return lerpf(0.028, FORWARD, age / _SWORD_START)
+	# Across a steep chute a shot may enter high and late. Stay level
+	# until the follow-through, without extending the live overlap.
+	if _blade_draw == BladeDraw.HIGH:
+		const LEVEL_UNTIL := 0.155
+		if age < LEVEL_UNTIL:
+			return lerpf(FORWARD, 0.144, inverse_lerp(_SWORD_START, LEVEL_UNTIL, age))
+		return lerpf(0.144, _SWORD_END, inverse_lerp(LEVEL_UNTIL, _SWORD_END, age))
+	return lerpf(FORWARD, _SWORD_END, inverse_lerp(_SWORD_START, _SWORD_END, age))
 
 
 func _swing_pose_time() -> float:
