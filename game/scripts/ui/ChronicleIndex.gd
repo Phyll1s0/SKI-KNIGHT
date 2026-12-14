@@ -46,7 +46,7 @@ func _ready() -> void:
 		for state in ["normal", "pressed", "hover", "focus", "disabled"]:
 			slot.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 		add_child(slot)
-		slot.position = Vector2(104 + 78 * (i % 6), 266 + 89 * floori(i / 6.0))
+		slot.position.y = 266 + 89 * floori(i / 6.0)
 		slot.size = Vector2(72, 80)
 		slot.draw.connect(_stamp.bind(slot, i))
 		slot.pressed.connect(_choose.bind(i))
@@ -178,6 +178,8 @@ func bind(volume: int, id: String, loose: Array[String]) -> void:
 		mark.visible = i < _slots.size()
 		if not mark.visible:
 			continue
+		var offset := (6 - _slots.size()) * 39 if volume == 5 else 0
+		mark.position.x = 104 + 78 * (i % 6) + offset
 		var entry := StoryLogManager.get_entry(_slots[i])
 		mark.disabled = entry.is_empty()
 		mark.mouse_default_cursor_shape = CURSOR_ARROW if mark.disabled else CURSOR_POINTING_HAND

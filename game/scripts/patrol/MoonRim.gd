@@ -4,7 +4,7 @@ extends Node2D
 # the next note, even though it has the same x as a landing overhead.
 const Goods := preload("res://scripts/patrol/SideGoods.gd")
 const Land := preload("res://scripts/patrol/Relief.gd")
-const VOICE := [0, 2, 1, 3, 5]
+const Song := preload("res://scripts/systems/RimSong.gd")
 const LIP := 104.0
 const DRIVE := "lunar_drive"
 
@@ -13,6 +13,8 @@ var flags: Array[Sprite2D] = []
 var skier: CharacterBody2D
 var takeoff := -1
 var phrase := 0
+var _between := 0.0
+var _beats: Array[int] = []
 
 
 func _ready() -> void:
@@ -40,7 +42,8 @@ func _power(key: String, live: bool) -> void:
 		mark.rotation = 0.0 if live else 0.24
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	_between = minf(_between + delta, 10.0)
 	if skier._is_dead or skier.is_traversing_depth():
 		takeoff = -1
 		return
@@ -65,9 +68,16 @@ func _landing(_height: float) -> void:
 	if foot.x < bank[0].x - 14 or foot.x > bank[-1].x + 14 or absf(foot.y - Land.foot(bank, foot.x).y) > 14:
 		phrase = 0
 		return
-	SoundManager.play_pipe(VOICE[i])
+	SoundManager.play_pipe(Song.NOTES[i])
 	phrase = i + 1 if i == 0 or phrase == i else 0
+	if phrase == 1:
+		_beats.clear()
+	elif phrase > 1:
+		_beats.append(roundi(_between * 1000))
+	_between = 0.0
 	if phrase == flags.size():
+		StoryLogManager.moon_song.restore(_beats)
+		SaveSystem.save()
 		var echo := create_tween()
 		echo.tween_interval(0.48)
 		echo.tween_callback(SoundManager.play_home_bell.bind(true))

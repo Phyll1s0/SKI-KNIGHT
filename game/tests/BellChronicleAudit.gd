@@ -38,6 +38,63 @@ func _check_clicks(book: CanvasLayer) -> void:
 		_check(book.visible and not book._spread.visible and book._position == 1, "mouse bound to " + action)
 
 
+func _window(book) -> void:
+	const Song := preload("res://scripts/systems/RimSong.gd")
+	var song := StoryLogManager.moon_song
+	var old := StoryLogManager.serialize()
+	old.erase("moon_song")
+	var count := StoryLogManager.get_read_count()
+	for bad in [null, 3, "moon", [], [42, 77, 66], [1, -2, 3, 4], [0, 1, 2, 3], [1, 2, "3", 4], [2, 3, 4, 10001]]:
+		song.restore(bad)
+		_check(song.intervals.is_empty(), "ignore broken song")
+	var steps := [2267, 4283, 5600, 2000]
+	song.restore(steps)
+	SaveSystem.save()
+	StoryLogManager.reset()
+	_check(song.intervals.is_empty(), "a new journey starts silent")
+	StoryLogManager.deserialize(SaveSystem._read_slot().story_log)
+	_check(song.intervals == steps and StoryLogManager.get_read_count() == count, "four beats without another page")
+	book.open_log()
+	book._by_id("firelight_home")
+	var window = book._chimes
+	_check(not window.visible, "no picture before the village answers")
+	GameManager.set_story_flag(Song.ANSWER)
+	book._by_id("firelight_home")
+	_check(window.is_visible_in_tree() and not book._pin.visible, "a window, not a destination")
+	for mark in book._index._marks:
+		if mark.visible:
+			_check(not mark.get_global_rect().intersects(window.get_global_rect()), "no overlapping stamps")
+	_check(not book._index._thread.get_global_rect().intersects(window.get_global_rect()), "clear of the binding")
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_Y
+	pad.pressed = true
+	book._input(pad)
+	var voices: Array[int] = []
+	var beats: Array[int] = []
+	for tick in 118:
+		await get_tree().process_frame
+		for i in window.lamps.size():
+			if window.lamps[i].modulate.r > 1.1 and not i in voices:
+				voices.append(i)
+				beats.append(tick)
+	_check(voices == [4, 3, 2, 1, 0], "lights run back from the peak")
+	if beats.size() == 5:
+		_check(beats[3] - beats[2] > beats[4] - beats[3], "braking before the last gap survives")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = window.get_global_rect().get_center()
+	for down in [true, false]:
+		click.pressed = down
+		get_viewport().push_input(click.duplicate(), true)
+	_check(window._notes != null and window._notes.is_running(), "click the illustration")
+	book._by_id("mentor_departure_warning")
+	_check(not window.visible and not window._notes.is_running(), "page turn cancels the echo")
+	book.close_log()
+	StoryLogManager.deserialize(old)
+	_check(song.intervals.is_empty(), "a legacy slot cannot inherit another skier's timing")
+	GameManager.set_story_flag(Song.ANSWER, false)
+
+
 func _run() -> void:
 	var pages: Array[String] = []
 	for i in Story.VOLUMES.size():
@@ -162,6 +219,7 @@ func _run() -> void:
 		logbook.close_log()
 		GameManager.set_story_flag(first, false)
 		GameManager.set_story_flag(other, false)
+	await _window(logbook)
 	_check(not get_tree().paused, "reading pause released")
 	if not failed:
 		print("BELL_CHRONICLE_AUDIT_OK")

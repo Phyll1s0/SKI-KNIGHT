@@ -5,6 +5,7 @@ const _TRAIL_COMPLETE_FLAG := "hidden_cache_trail_complete"
 const _MENTOR_ACTION_COMPLETE_FLAG := "mentor_action_line_complete"
 const _LOCKKEEPER_COMPLETE_FLAG := "three_lockkeeper_records_complete"
 const Relay := preload("res://scripts/systems/HandoffBell.gd")
+const Song := preload("res://scripts/systems/RimSong.gd")
 const Prints := preload("res://scripts/patrol/SnowPrints.gd")
 const _RETURN_LAMP := preload("res://scripts/systems/ReturnLamp.gd")
 const _ENDING_VILLAGE_INTRO := "山脚没有欢呼。\n门开了一条缝。一线炉火从我的两块雪板中间，照到来时的路上。"
@@ -57,18 +58,32 @@ func _try_call(at: Vector2, _flow: float) -> void:
 	_reply.tween_callback($AnswerBell.strike.bind(0.56 * _player._facing))
 	_reply.tween_callback(SoundManager.play_home_bell.bind(false))
 	_reply.tween_interval(1.04)
-	if not StoryLogManager.is_read("under_lake_signal"): return
-	for i in [2, 3]:
-		_reply.tween_callback(_echo.bind(i))
-		_reply.tween_interval(0.52)
-	_reply.tween_callback(_remember_reply)
-	if Relay.paired():
+	var signal_known := StoryLogManager.is_read("under_lake_signal")
+	if signal_known:
+		for i in [2, 3]:
+			_reply.tween_callback(_echo.bind(i))
+			_reply.tween_interval(0.52)
+		_reply.tween_callback(_remember_reply)
+	# A solo crossing is its own tune. It cannot grant the mine letter
+	# or light any permanent station the player never visited.
+	if not StoryLogManager.moon_song.intervals.is_empty():
+		StoryLogManager.moon_song.reply(_reply, _flash)
+		_reply.tween_callback(_remember_song)
+		_reply.tween_interval(0.46)
+		_reply.tween_callback(SoundManager.play_home_bell.bind(false))
+	elif signal_known and Relay.paired():
 		# The first two notes always come from the same stations. The answering
 		# wave runs down the village wire without interrupting the skier.
 		for i in [4, 3, 2, 1, 0]:
 			_reply.tween_callback(_flash.bind(i))
 			_reply.tween_interval(0.16)
 		_reply.tween_callback(SoundManager.play_home_bell.bind(false))
+
+func _remember_song() -> void:
+	if not GameManager.has_story_flag(Song.ANSWER):
+		GameManager.set_story_flag(Song.ANSWER)
+		SaveSystem.save()
+
 
 func _echo(station: int) -> void:
 	SoundManager.play_home_bell(true)

@@ -31,9 +31,11 @@ var read_order: Array[String] = []
 var bookmark := ""
 var episode := -1
 var leaf := 0
+var moon_song := preload("res://scripts/systems/RimSong.gd").new()
 
 
 func reset() -> void:
+	moon_song.intervals.clear()
 	bookmark = ""
 	episode = -1
 	leaf = 0
@@ -142,10 +144,12 @@ func serialize() -> Dictionary:
 		"bookmark": bookmark,
 		"episode": episode,
 		"leaf": leaf,
+		"moon_song": moon_song.intervals.duplicate(),
 	}
 
 
 func deserialize(data: Variant) -> void:
+	moon_song.restore(data.get("moon_song", []) if data is Dictionary else [])
 	bookmark = ""
 	episode = -1
 	leaf = 0

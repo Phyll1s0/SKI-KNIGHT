@@ -63,6 +63,10 @@ func _check_collection() -> void:
 	for zone in data.discovered_rooms.values():
 		rooms += zone.size()
 	_expect(rooms >= 368, "visit all the roads, including both saddle levels: " + str(rooms))
+	var voice := preload("res://scripts/systems/RimSong.gd").new()
+	voice.restore(data.story_log.get("moon_song"))
+	_expect(voice.intervals.size() == 4 and voice.intervals == StoryLogManager.moon_song.intervals,
+		"the village remembers this run's landing times")
 	print("DISCOVERED_ROOMS ", rooms)
 	var placed := 0
 	for volume in Story.VOLUMES:
@@ -94,6 +98,7 @@ func _check_collection() -> void:
 		"rescue_crown_run_prize",
 		"hidden_cache_trail_complete",
 		"home_bell_answered",
+		"moon_song_returned",
 		"west_saddle_bell",
 		"north_saddle_bell",
 		"boss1_defeated",

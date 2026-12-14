@@ -12,7 +12,9 @@ const Paper := preload("res://scripts/ui/TurningLeaf.gd")
 const Plates := preload("res://scripts/systems/GlassPlate.gd")
 const Gold := Book.INK.GOLD
 const Pin := preload("res://scripts/ui/BookPin.gd")
+const Chimes := preload("res://scripts/ui/WindowChimes.gd")
 var _pin: Pin
+var _chimes: Chimes
 
 var _did_pause_tree := false
 var _entries: Array[Dictionary] = []
@@ -101,6 +103,8 @@ func _input(event: InputEvent) -> void:
 		_move(1 if event.is_action_pressed("ui_right") else -1)
 	elif event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down"):
 		_change_volume(1 if event.is_action_pressed("ui_down") else -1)
+	elif event.is_action_pressed("skill") and _chimes.is_visible_in_tree():
+		_chimes.listen()
 	elif event.is_action_pressed("skill") and _pin.is_visible_in_tree():
 		_pin.toggle()
 	elif event.is_action_pressed("open_map") and _pin.is_visible_in_tree():
@@ -140,6 +144,8 @@ func _build_ui() -> void:
 	Book.bind(host, _ledger)
 	_index = Index.new()
 	_ledger.add_child(_index)
+	_chimes = Chimes.new()
+	_index.add_child(_chimes)
 	_index.select_page.connect(_by_id)
 	_index.select_volume.connect(_choose_volume)
 	_index.read_volume.connect(_read)
@@ -224,6 +230,7 @@ func _refresh_entries() -> void:
 	_index.show()
 	if _entries.is_empty():
 		_index.bind(0, "", _loose)
+		_chimes.hide()
 		_detail_title.text = "空白页"
 		_detail_meta.text = ""
 		_pin.hide()
@@ -304,6 +311,7 @@ func _select(i: int, from_end := false) -> void:
 	_detail_meta.mouse_filter = Control.MOUSE_FILTER_STOP if _pin.visible else Control.MOUSE_FILTER_IGNORE
 	_detail_meta.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_detail_meta.tooltip_text = "[%s] 查看来处" % KeybindManager.get_prompt_text("open_map") if _pin.visible else ""
+	_chimes.offer(_volume)
 	_print.texture = Plates.view_for(_choice)
 	_print.visible = _print.texture != null
 	var top := 449 if _print.visible else 228
