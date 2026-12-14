@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://dkunsvvc8pucy" path="res://scripts/ui/MainMenu.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/ui/OptionsPanel.gd" id="options"]
+[ext_resource type="Script" path="res://scripts/ui/AchievementBook.gd" id="achievements"]
 [ext_resource type="PackedScene" path="res://scenes/ui/KeybindSettings.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/GamepadSettings.tscn" id="3"]
 [ext_resource type="Texture2D" path="res://assets/generated/backgrounds/snow_mountain_parallax_dawn.png" id="dawn"]
@@ -91,10 +92,10 @@ anchor_bottom = 0.0
 offset_left = -140.0
 offset_top = 354.0
 offset_right = 140.0
-offset_bottom = 636.0
+offset_bottom = 688.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 6
 
 [node name="ContinueBtn" type="Button" parent="MainButtons"]
 custom_minimum_size = Vector2(280, 52)
@@ -112,7 +113,14 @@ text = "新游戏"
 
 [node name="SlotBtn" type="Button" parent="MainButtons"]
 custom_minimum_size = Vector2(280,44)
+theme_override_font_sizes/font_size = 22
 text = "存档 01"
+
+[node name="AchievementsBtn" type="Button" parent="MainButtons"]
+custom_minimum_size = Vector2(280, 52)
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "成就"
 
 [node name="SettingsBtn" type="Button" parent="MainButtons"]
 custom_minimum_size = Vector2(280, 52)
@@ -163,6 +171,12 @@ custom_minimum_size = Vector2(280,52)
 [node name="Replace" type="Button" parent="Overwrite"]
 text = "替换并开始"
 custom_minimum_size = Vector2(280,52)
+
+[node name="AchievementsPage" type="Control" parent="."]
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("achievements")
 
 [node name="KeybindSettings" parent="." instance=ExtResource("2")]
 

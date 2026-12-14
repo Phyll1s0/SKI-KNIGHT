@@ -65,4 +65,5 @@ func _strike(id: int) -> void:
 	var hit := Impact.new()
 	if hit.land(body, global_position, direction, damage):
 		Sparks.new().play(get_parent(), hit)
+		Achievements.on_return_hit()
 		queue_free()

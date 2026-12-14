@@ -73,9 +73,9 @@ func part_for_cache(cache_id: String) -> String:
 func _refit_flag(slot: Slot, rank: int) -> String:
 	return "refit_%s_%d" % [REFITS[slot].id, rank]
 
-func refit_rank(slot: Slot) -> int:
+func refit_rank(slot: Slot, flags: Dictionary = GameManager.story_flags) -> int:
 	for rank in range(MAX_REFIT, 0, -1):
-		if GameManager.has_story_flag(_refit_flag(slot, rank)):
+		if flags.get(_refit_flag(slot, rank), false):
 			return rank
 	return 0
 

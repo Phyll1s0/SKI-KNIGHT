@@ -17,6 +17,16 @@ func _ready() -> void:
 		if button is Button:
 			INK.style_button(button)
 	$VBox/EquipmentBtn.pressed.connect(_show_kit)
+	$VBox/AchievementsBtn.pressed.connect(_show_achievements.bind(true))
+	$AchievementsPage.back.connect(_show_achievements.bind(false))
+
+func _show_achievements(open: bool) -> void:
+	$VBox.visible = not open
+	if open:
+		$AchievementsPage.open(true)
+	else:
+		$AchievementsPage.hide()
+		$VBox/AchievementsBtn.grab_focus()
 
 func _show_controls(open: bool) -> void:
 	$VBox.visible = not open
@@ -44,6 +54,7 @@ func open_menu() -> void:
 	if kit != null:
 		kit.hide()
 	$Controls.hide()
+	$AchievementsPage.hide()
 	_show_journal(false)
 	get_tree().paused = true
 

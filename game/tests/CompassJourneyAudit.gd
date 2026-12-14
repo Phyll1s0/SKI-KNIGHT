@@ -62,11 +62,12 @@ func _run_to_keeper() -> bool:
 func _resume_trial(checkpoint: Vector2, entrance: int, gold: int) -> void:
 	var hp := GameManager.player_max_hp
 	await _tap(KEY_ESCAPE)
-	for i in 4: await _tap(KEY_DOWN)
-	var button := get_viewport().gui_get_focus_owner()
-	if not is_instance_valid(button) or button.name != "MenuBtn":
-		_fail("cannot reach main menu from the course")
-		return
+	for next in ["EquipmentBtn", "JournalBtn", "AchievementsBtn", "SettingsBtn", "MenuBtn"]:
+		await _tap(KEY_DOWN)
+		var button := get_viewport().gui_get_focus_owner()
+		if not is_instance_valid(button) or button.name != next:
+			_fail("cannot reach " + next + " from the course")
+			return
 	await _tap(KEY_ENTER)
 	await _frames(128)
 	var menu := get_tree().current_scene

@@ -27,6 +27,8 @@ func _ready() -> void:
 	$Overwrite/Keep.pressed.connect(_cancel_new_game)
 	$Overwrite/Replace.pressed.connect(_confirm_new_game)
 	settings_menu.back.connect(_on_back_pressed)
+	$MainButtons/AchievementsBtn.pressed.connect(_open_achievements)
+	$AchievementsPage.back.connect(_close_achievements)
 	for group in [main_buttons, $Overwrite]:
 		for item in group.get_children():
 			if item is Button:
@@ -161,6 +163,17 @@ func _start_fresh() -> void:
 	PlaytestTelemetry.start_new_save_session()
 	SceneManager.go_to("res://scenes/ui/NewGameIntro.tscn")
 
+func _open_achievements() -> void:
+	if _menu_input_guard_active or SceneManager.is_transitioning() or not main_buttons.visible:
+		return
+	main_buttons.hide()
+	$AchievementsPage.open(false)
+
+func _close_achievements() -> void:
+	$AchievementsPage.hide()
+	main_buttons.show()
+	$MainButtons/AchievementsBtn.grab_focus()
+
 func _on_settings_pressed() -> void:
 	if _menu_input_guard_active:
 		return
@@ -199,6 +212,7 @@ func _set_menu_input_enabled(enabled: bool) -> void:
 	settings_btn.disabled = not enabled
 	quit_btn.disabled = not enabled
 	$MainButtons/SlotBtn.disabled = not enabled
+	$MainButtons/AchievementsBtn.disabled = not enabled
 
 func _is_menu_activation_still_pressed() -> bool:
 	return _is_action_pressed_if_exists("ui_accept") \

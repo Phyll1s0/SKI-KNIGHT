@@ -27,8 +27,8 @@ func select_slot(slot: int) -> void:
 func slot_label(slot: int) -> String:
 	var path := slot_path(slot)
 	if not FileAccess.file_exists(path): return "空白"
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not data is Dictionary: return "无法读取"
+	var data := read_slot(slot)
+	if data.is_empty(): return "无法读取"
 	var area := String(data.get("current_scene","")).get_file().get_basename()
 	return "%s · Lv.%d"%[GameManager.AREA_NAMES.get(area,"山中"),_saved_level(data)]
 
@@ -44,9 +44,14 @@ const PEAK_DESCENT_START_X := 4100.0
 
 # A partial save must start from disk, never from the skier's unsaved loadout.
 func _read_slot() -> Dictionary:
-	if not FileAccess.file_exists(SAVE_PATH):
+	return read_slot(active_slot)
+
+
+func read_slot(slot: int) -> Dictionary:
+	var path := slot_path(slot)
+	if not FileAccess.file_exists(path):
 		return {}
-	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var file := FileAccess.open(path, FileAccess.READ)
 	if not file:
 		return {}
 	var parsed: Variant = JSON.parse_string(file.get_as_text())
@@ -64,7 +69,10 @@ func _write_slot(data: Dictionary) -> void:
 
 
 func _replace_slot(bytes: PackedByteArray) -> Error:
-	var path := SAVE_PATH
+	return replace_file(SAVE_PATH, bytes)
+
+
+func replace_file(path: String, bytes: PackedByteArray) -> Error:
 	var pending := path + ".pending"
 	var file := FileAccess.open(pending, FileAccess.WRITE)
 	if not file:
@@ -122,7 +130,7 @@ const GEAR_KEYS := {
 }
 
 
-func _gear_levels(levels: Dictionary) -> Dictionary:
+func gear_levels(levels: Dictionary) -> Dictionary:
 	var ranks := {}
 	for slot in GEAR_KEYS:
 		ranks[GEAR_KEYS[slot]] = levels[slot]
@@ -148,8 +156,8 @@ func capture_progress() -> Dictionary:
 		"atlas_goal": GameManager.atlas_goal,
 		"atlas_room": GameManager.atlas_room,
 		"sighted_places": GameManager.sighted_places,
-		"equipment": _gear_levels(EquipmentManager.equipment_level),
-		"equipment_progress": _gear_levels(EquipmentManager.unlocked_level),
+		"equipment": gear_levels(EquipmentManager.equipment_level),
+		"equipment_progress": gear_levels(EquipmentManager.unlocked_level),
 		"skills":       SkillManager.serialize(),
 		"story_log": StoryLogManager.serialize(),
 		"snow_oaths": SnowOathManager.serialize(),
@@ -208,6 +216,21 @@ func _saved_level(data: Dictionary) -> int:
 	return clampi(level,1,cap)
 
 # The lab reuses the save schema but not slot migrations, healing, or scene redirects.
+# Early saves tracked evolution before they had separate keeper flags.
+func legacy_keeper_flags(data: Dictionary) -> Array[String]:
+	var count: Variant = data.get("evolution_count")
+	var old: Array[String] = []
+	if typeof(count) not in [TYPE_INT, TYPE_FLOAT]:
+		return old
+	if count >= 1:
+		old.append(BOSS1_DEFEATED_FLAG)
+	if count >= 2:
+		old.append(BOSS2_DEFEATED_FLAG)
+	if count >= 3 and not data.get("story_flags") is Dictionary:
+		old.append(BOSS3_DEFEATED_FLAG)
+	return old
+
+
 func apply_progress(data: Dictionary, from_slot := false) -> void:
 	var saved_story_flags: Variant = data.get("story_flags", null)
 	GameManager.story_flags = saved_story_flags.duplicate(true) if saved_story_flags is Dictionary else {}
@@ -231,12 +254,9 @@ func apply_progress(data: Dictionary, from_slot := false) -> void:
 	GameManager.current_room_scene = ""
 	GameManager.current_room_id = ""
 	GameManager.current_room_name = ""
-	if from_slot and GameManager.evolution_count >= 1:
-		GameManager.set_story_flag(BOSS1_DEFEATED_FLAG, true)
-	if from_slot and GameManager.evolution_count >= 2:
-		GameManager.set_story_flag(BOSS2_DEFEATED_FLAG, true)
-	if from_slot and not saved_story_flags is Dictionary and GameManager.evolution_count >= 3:
-		GameManager.set_story_flag(BOSS3_DEFEATED_FLAG, true)
+	if from_slot:
+		for flag in legacy_keeper_flags(data):
+			GameManager.set_story_flag(flag, true)
 	GameManager.clear_death_retry_state()
 	GameManager.pending_equipment_drops.clear()
 	for entry in data.get("pending_equipment_drops", []):

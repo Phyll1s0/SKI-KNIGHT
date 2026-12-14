@@ -63,6 +63,20 @@ func _check_collection() -> void:
 	for zone in data.discovered_rooms.values():
 		rooms += zone.size()
 	_expect(rooms >= 368, "visit all the roads, including both saddle levels: " + str(rooms))
+	var survey := Achievements.survey
+	_expect(survey.room_count == rooms and survey.targets.size() == _targets.size(),
+		"the medal book counts exactly the roads and objects seen by a complete skier")
+	for key in survey.targets:
+		_expect(_targets.has(key) and survey.targets.count(key) == 1, "one placed target: " + key)
+	for key in _reading:
+		_expect(survey.pages.has(key), "the page tally includes the inscription: " + key)
+	var stored := survey.measure(data)
+	for key in survey.CHECKLIST:
+		_expect(stored[key].x == stored[key].y, "archive the entire category: " + key + " " + str(stored[key]))
+	for key in survey.KEEPERS + ["home","summit","excursions","bells","moon_song_returned",
+			"oaths","rooms","refits","compasses","pages","armored_bear_hidden_challenge_complete","answer"]:
+		_expect(Achievements.earned.has(key), "earn the medal on the road: " + key)
+	print("SUMMIT_MEDALS ", Achievements.earned.keys())
 	var voice := preload("res://scripts/systems/RimSong.gd").new()
 	voice.restore(data.story_log.get("moon_song"))
 	_expect(voice.intervals.size() == 4 and voice.intervals == StoryLogManager.moon_song.intervals,

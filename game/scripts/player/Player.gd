@@ -1024,6 +1024,7 @@ func _try_hit_attack_body(id: int) -> void:
 		hit.kind = Impact.Kind.BREAK
 	_meet_blade(hit)
 	Sparks.new().play(get_parent(), hit)
+	Achievements.on_cut(hit, _strike_speed > 0.0, _attack_hit_bodies.size())
 
 func _apply_melee_chain_posture(body: Node, health_damage: int) -> bool:
 	if not SnowOathManager.is_equipped("frost_break_spike"):

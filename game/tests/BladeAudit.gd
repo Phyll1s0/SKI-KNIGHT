@@ -95,6 +95,7 @@ func _check_cut() -> void:
 	await _frames(7)
 	Input.action_release("attack")
 	_expect(rider._attack_hit_bodies.size() == 2 and _sparks() == 2, "one near-face contact per body in a shared swing")
+	_expect(Achievements.earned.has("double_cut"), "one cut through two sentries earns a secret")
 	await _frames(1)
 	_expect(rider._swing_pose_time() < rider._ATTACK_POSE_DURATION - rider._attack_visual_timer, "the wrist loads briefly")
 	await _frames(6)
@@ -106,6 +107,7 @@ func _check_cut() -> void:
 	Input.action_release("attack")
 	_expect(a.state == a.State.RECOVERY or b.state == b.State.RECOVERY,
 		"the third confirmed contact interrupts a live turret")
+	_expect(Achievements.earned.has("break"), "a successful interruption earns its seal")
 	a.free()
 	b.free()
 	await _frames(35)
@@ -166,6 +168,7 @@ func _check_return() -> void:
 	await _frames(7)
 	Input.action_release("attack")
 	_expect(shot.returned and shot.direction.x > 0.99 and rider._returned_ice, "a frontal cut reverses the actual ice ball")
+	_expect(not Achievements.earned.has("return_ice"), "batting a ball away is not a return hit")
 	var second = _shot(70,Vector2.LEFT)
 	await _frames(3)
 	_expect(not second.returned, "only one shot per blade")
@@ -173,6 +176,7 @@ func _check_return() -> void:
 	await _frames(31)
 	_expect(not is_instance_valid(shot) and turret.hp == hp - 10 and rider.hp == health,
 		"the returned ball must reach a real target, without hurting its rider")
+	_expect(Achievements.earned.has("return_ice"), "the returning ball reached a real target")
 	turret.free()
 	var rear = _shot(-89,Vector2.RIGHT)
 	Input.action_press("attack")

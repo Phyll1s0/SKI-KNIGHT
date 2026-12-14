@@ -36,6 +36,7 @@ SoundManager="*res://scenes/systems/SoundManager.tscn"
 NotificationManager="*res://autoload/NotificationManager.gd"
 PlaytestTelemetry="*res://autoload/PlaytestTelemetry.gd"
 TrailLab="*res://autoload/TrailLab.gd"
+Achievements="*res://autoload/Achievements.gd"
 
 [display]
 

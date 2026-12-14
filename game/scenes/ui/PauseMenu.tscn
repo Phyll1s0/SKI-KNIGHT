@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/ui/PauseMenu.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/ui/OptionsPanel.gd" id="options"]
+[ext_resource type="Script" path="res://scripts/ui/AchievementBook.gd" id="achievements"]
 [ext_resource type="PackedScene" path="res://scenes/ui/KeybindSettings.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/GamepadSettings.tscn" id="3"]
 
@@ -50,6 +51,11 @@ text = "手记"
 custom_minimum_size = Vector2(320, 48)
 theme_override_font_sizes/font_size = 18
 
+[node name="AchievementsBtn" type="Button" parent="VBox"]
+custom_minimum_size = Vector2(320, 48)
+theme_override_font_sizes/font_size = 18
+text = "成就"
+
 [node name="SettingsBtn" type="Button" parent="VBox"]
 text = "设置"
 custom_minimum_size = Vector2(320, 48)
@@ -71,6 +77,12 @@ visible = false
 anchor_right = 1.0
 anchor_bottom = 1.0
 script = ExtResource("leaf")
+
+[node name="AchievementsPage" type="Control" parent="."]
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("achievements")
 
 [node name="KeybindSettings" parent="." instance=ExtResource("2")]
 

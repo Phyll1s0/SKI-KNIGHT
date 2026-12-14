@@ -19,6 +19,9 @@ func _clear_menu_entry() -> void:
 		last_entry = ""
 		_queue.clear()
 
+func is_busy() -> bool:
+	return _notification_instance != null and _notification_instance.is_showing()
+
 func record_entry(item_name: String, description: String) -> void:
 	last_entry = item_name if description.is_empty() else "%s：%s" % [item_name, description.strip_edges()]
 
@@ -26,7 +29,7 @@ func show_item_acquired(item_name: String, description: String) -> void:
 	record_entry(item_name, description)
 	if _notification_instance == null:
 		return
-	if _notification_instance.has_method("is_showing") and _notification_instance.call("is_showing"):
+	if is_busy():
 		_queue.append({"name": item_name, "desc": description})
 		return
 	_show_now(item_name, description)
