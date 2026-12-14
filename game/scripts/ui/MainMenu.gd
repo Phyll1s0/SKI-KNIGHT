@@ -174,7 +174,7 @@ func _on_quit_pressed() -> void:
 		return
 	if OS.has_feature("web"):
 		return
-	get_tree().quit()
+	SoundManager.request_quit()
 
 func _on_back_pressed() -> void:
 	if _menu_input_guard_active:

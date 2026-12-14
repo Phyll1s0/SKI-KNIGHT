@@ -11,6 +11,7 @@ import tempfile
 
 GAME = Path(__file__).resolve().parents[1]
 SUITES = {
+    "audio": ("VisualAudio", "KeeperChamber", "TrailRetry", "ScoreExit"),
     "flow": ("CampaignLifecycle", "CampaignRoute", "MapGateFlow", "TrailStation", "FieldFolio", "Homecoming",
              "TrailLab", "BellChronicle", "AtlasCourse", "MailCoach", "Waystone", "BookPin",
              "GrandTour", "RidgeFloor", "RidgeJourney", "PassExtension", "CourseRun", "CompassJourney", "WindPace"),
@@ -112,6 +113,9 @@ def main():
                 if label == "GrandTourAudit":
                     limit = 1500000
                 command = ["--fixed-fps", str(fps), "--quit-after", str(limit), *args]
+                if label == "ScoreExitAudit":
+                    # AudioServer mixes in wall time, not simulated physics ticks.
+                    command = ["--audio-driver", "Dummy", "--max-fps", "60", "--quit-after", "240", *args]
                 passed += run(game, options.godot, command, title, "AUDIT_OK",
                               wind_reference if wind else None, clocks)
                 total += 1

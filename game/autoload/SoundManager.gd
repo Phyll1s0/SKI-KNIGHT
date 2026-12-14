@@ -38,6 +38,7 @@ var _trail_trim_db := 0.0
 var _bell_hold := 0.0
 var _bell_trim_db := 0.0
 var _score_shutdown := false
+var _quitting := false
 var _ski_target_db := -80.0
 var _ski_motion_age := 1.0
 var _brake_cooldown := 0.0
@@ -67,10 +68,15 @@ func _ready() -> void:
 	_set_stream_looping(_ski_loop.stream)
 	_set_stream_looping(_wind_loop.stream)
 	_set_stream_looping(_cave_loop.stream)
-	if not get_tree().root.tree_exiting.is_connected(_release_all_audio_for_shutdown):
-		get_tree().root.tree_exiting.connect(_release_all_audio_for_shutdown)
+	var tree := get_tree()
+	tree.root.tree_exiting.connect(_release_all_audio_for_shutdown)
+	if not OS.has_feature("web"):
+		tree.root.close_requested.connect(request_quit)
+		tree.auto_accept_quit = false
 
 func _process(delta: float) -> void:
+	if _score_shutdown:
+		return
 	_update_score(delta)
 	_action_cooldown = maxf(0, _action_cooldown - delta)
 	_ski_motion_age += delta
@@ -205,7 +211,26 @@ func _stop_all_audio() -> void:
 		elif child is AudioStreamPlayer:
 			(child as AudioStreamPlayer).stop()
 
+func request_quit() -> void:
+	if _quitting:
+		return
+	_quitting = true
+	var tree := get_tree()
+	tree.paused = true
+	var fade := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_ignore_time_scale(true)
+	var master := AudioServer.get_bus_volume_db(0)
+	fade.tween_method(func(db: float): AudioServer.set_bus_volume_db(0, db), master, master - 60.0, 0.08) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await fade.finished
+	_release_all_audio_for_shutdown()
+	# The mixer drops its playback references asynchronously, after stop().
+	await tree.create_timer(0.08, true, false, true).timeout
+	tree.quit()
+
+
 func _release_all_audio_for_shutdown() -> void:
+	if _score_shutdown:
+		return
 	_score_shutdown = true
 	for child in get_children():
 		if child is ScorePlayer:
@@ -275,7 +300,6 @@ func score_for(scene_name: String, room: String, scene: Node) -> String:
 	return key if MUSIC_MAP.has(key) else ""
 
 func _update_score(delta: float) -> void:
-	if _score_shutdown: return
 	var scene := get_tree().current_scene
 	if scene:
 		var room := GameManager.current_room_id if GameManager.current_room_scene == scene.scene_file_path else ""
