@@ -2,18 +2,6 @@
 
 [ext_resource type="Script" path="res://scripts/ui/KeybindSettings.gd" id="1"]
 
-[sub_resource type="StyleBoxFlat" id="Style_panel"]
-bg_color = Color(0.06, 0.09, 0.16, 0.96)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.58, 0.8, 1.0, 0.92)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
-
 [node name="KeybindSettings" type="Control"]
 layout_mode = 3
 anchors_preset = 15
@@ -40,39 +28,29 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -250.0
-offset_top = -210.0
-offset_right = 250.0
-offset_bottom = 210.0
+offset_left = -280.0
+offset_top = -280.0
+offset_right = 280.0
+offset_bottom = 280.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_styles/panel = SubResource("Style_panel")
 
 [node name="VBox" type="VBoxContainer" parent="Overlay/Panel"]
 layout_mode = 1
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 18.0
-offset_top = 16.0
-offset_right = -18.0
-offset_bottom = -16.0
+offset_left = 32.0
+offset_top = 24.0
+offset_right = -32.0
+offset_bottom = -24.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 12
 
 [node name="Title" type="Label" parent="Overlay/Panel/VBox"]
 layout_mode = 2
 text = "按键设置"
 horizontal_alignment = 1
-theme_override_font_sizes/font_size = 28
-theme_override_colors/font_color = Color(0.7, 0.9, 1.0, 1.0)
-
-[node name="Subtitle" type="Label" parent="Overlay/Panel/VBox"]
-layout_mode = 2
-text = "可为主要操作设置自定义主按键，方向/备用键会保留。"
-horizontal_alignment = 1
-theme_override_font_sizes/font_size = 13
-theme_override_colors/font_color = Color(0.82, 0.9, 1.0, 0.78)
 
 [node name="Scroll" type="ScrollContainer" parent="Overlay/Panel/VBox"]
 custom_minimum_size = Vector2(0, 268)
@@ -86,9 +64,9 @@ theme_override_constants/separation = 8
 
 [node name="Hint" type="Label" parent="Overlay/Panel/VBox"]
 layout_mode = 2
-text = "点击右侧按钮修改按键。Esc 关闭，Backspace 恢复该项默认键。"
-theme_override_font_sizes/font_size = 12
-theme_override_colors/font_color = Color(0.84, 0.9, 0.96, 0.72)
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.7, 0.84, 0.84, 1)
 
 [node name="Footer" type="HBoxContainer" parent="Overlay/Panel/VBox"]
 layout_mode = 2
@@ -98,12 +76,12 @@ theme_override_constants/separation = 12
 [node name="ResetBtn" type="Button" parent="Overlay/Panel/VBox/Footer"]
 layout_mode = 2
 text = "恢复默认"
-custom_minimum_size = Vector2(120, 38)
+custom_minimum_size = Vector2(154, 44)
 
 [node name="CloseBtn" type="Button" parent="Overlay/Panel/VBox/Footer"]
 layout_mode = 2
 text = "关闭"
-custom_minimum_size = Vector2(120, 38)
+custom_minimum_size = Vector2(154, 44)
 
 [connection signal="pressed" from="Overlay/Panel/VBox/Footer/ResetBtn" to="." method="_on_reset_pressed"]
 [connection signal="pressed" from="Overlay/Panel/VBox/Footer/CloseBtn" to="." method="_on_close_pressed"]

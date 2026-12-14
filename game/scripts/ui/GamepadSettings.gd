@@ -1,5 +1,7 @@
 extends Control
 
+const Book := preload("res://scripts/ui/RidgeLedger.gd")
+
 @onready var sensitivity_slider: HSlider = $Overlay/Panel/VBox/Content/SensitivityRow/Slider
 @onready var sensitivity_value: Label = $Overlay/Panel/VBox/Content/SensitivityRow/ValueLabel
 @onready var mapping_list: VBoxContainer = $Overlay/Panel/VBox/Content/Scroll/MappingList
@@ -15,6 +17,8 @@ func _ready() -> void:
 	visible = false
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	Book.style_input_panel($Overlay/Panel)
+	Book.style_slider(sensitivity_slider, $Overlay/Panel/VBox/Content/SensitivityRow/SensitivityLabel)
 	# 确保按钮在树暂停时也能接收点击事件
 	$Overlay/Panel/VBox/Footer/CloseBtn.process_mode = Node.PROCESS_MODE_ALWAYS
 	$Overlay/Panel/VBox/Footer/ResetBtn.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -85,15 +89,18 @@ func _build_mapping_list() -> void:
 		
 		var action_label := Label.new()
 		action_label.text = mapping["action"]
-		action_label.custom_minimum_size = Vector2(130.0, 28.0)
+		action_label.custom_minimum_size = Vector2(130, 36)
+		action_label.add_theme_font_size_override("font_size", 19)
 		action_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		action_label.add_theme_color_override("font_color", Color(0.7, 0.9, 1.0))
+		action_label.add_theme_color_override("font_color", Book.TEAL)
 		
 		var key_label := Label.new()
 		key_label.text = mapping["key"]
-		key_label.custom_minimum_size = Vector2(250.0, 28.0)
+		key_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		key_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		key_label.add_theme_font_size_override("font_size", 19)
 		key_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		key_label.add_theme_color_override("font_color", Color(0.85, 0.95, 1.0, 0.9))
+		key_label.add_theme_color_override("font_color", Book.INK.IVORY)
 		
 		row.add_child(action_label)
 		row.add_child(key_label)

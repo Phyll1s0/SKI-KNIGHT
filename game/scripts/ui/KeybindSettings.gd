@@ -1,5 +1,7 @@
 extends Control
 
+const Book := preload("res://scripts/ui/RidgeLedger.gd")
+
 @onready var action_list: VBoxContainer = $Overlay/Panel/VBox/Scroll/ActionList
 @onready var hint_label: Label = $Overlay/Panel/VBox/Hint
 @onready var overlay: ColorRect = $Overlay
@@ -14,6 +16,7 @@ func _ready() -> void:
 	visible = false
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	Book.style_input_panel(panel)
 	_center_panel()
 	if not resized.is_connected(_center_panel):
 		resized.connect(_center_panel)
@@ -43,10 +46,14 @@ func _rebuild_rows() -> void:
 		row.add_theme_constant_override("separation", 10)
 		var name_label := Label.new()
 		name_label.text = label_text
-		name_label.custom_minimum_size = Vector2(180.0, 34.0)
+		name_label.custom_minimum_size = Vector2(180, 39)
+		name_label.add_theme_font_size_override("font_size", 19)
+		name_label.add_theme_color_override("font_color", Book.TEAL)
 		name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		var key_button := Button.new()
-		key_button.custom_minimum_size = Vector2(170.0, 34.0)
+		key_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		key_button.add_theme_font_size_override("font_size", 19)
+		Book.INK.style_button(key_button)
 		key_button.focus_mode = Control.FOCUS_ALL
 		key_button.focus_entered.connect(func(): $Overlay/Panel/VBox/Scroll.ensure_control_visible(key_button))
 		key_button.pressed.connect(_begin_listening.bind(action_name))
@@ -166,7 +173,7 @@ func _center_panel() -> void:
 	var viewport_size := get_viewport_rect().size
 	var available_width: float = maxf(viewport_size.x - 48.0, 280.0)
 	var available_height: float = maxf(viewport_size.y - 48.0, 320.0)
-	var panel_size := Vector2(minf(560.0, available_width), minf(480.0, available_height))
+	var panel_size := Vector2(minf(560.0, available_width), minf(560.0, available_height))
 	panel.anchor_left = 0.5
 	panel.anchor_top = 0.5
 	panel.anchor_right = 0.5

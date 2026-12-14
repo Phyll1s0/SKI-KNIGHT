@@ -35,8 +35,19 @@ func _options() -> void:
 			_expect(label.get_theme_font_size("font_size") == 38, "one heading size for " + label.text)
 			headings.erase(label.text)
 	_expect(headings.is_empty(), "all four headings on the settings spread")
+	var keys = menu.get_node("KeybindSettings")
+	keys.open_panel()
+	await _frames(4)
+	_check_input_panel(keys, controls)
+	keys.close_panel()
+	var restored := get_viewport().gui_get_focus_owner()
+	_expect(restored is Button and restored.text == "按键设置", "restore keybind focus")
 	var pad = menu.get_node("GamepadSettings")
 	pad.open_panel()
+	await _frames(4)
+	_check_input_panel(pad, controls)
+	var mappings: ScrollContainer = pad.mapping_list.get_parent()
+	_expect(not mappings.get_v_scroll_bar().visible, "all gamepad actions fit on one page")
 	var initial: float = pad.sensitivity_slider.value
 	pad.sensitivity_slider.value = 0.91
 	_expect(pad.sensitivity_slider.has_focus() and is_equal_approx(InputMap.action_get_deadzone("move_left"),0.09),"increasing sensitivity reduces dead zone")
@@ -58,6 +69,16 @@ func _options() -> void:
 	_expect(AudioServer.is_bus_mute(AudioServer.get_bus_index("Score")),"score muted")
 	_expect(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Trail")),"effects remain audible")
 	for option in ["music","steady_brake"]: TrailOptions.change(option,old[option])
+
+func _check_input_panel(dialog: Control, options: Control) -> void:
+	var ink := preload("res://scripts/ui/SummitUI.gd")
+	var panel: Panel = dialog.get_node("Overlay/Panel")
+	var title: Label = panel.get_node("VBox/Title")
+	var footer: HBoxContainer = panel.get_node("VBox/Footer")
+	var inside := panel.get_global_rect().grow(-16)
+	_expect(inside.encloses(title.get_global_rect()) and inside.encloses(footer.get_global_rect()), "dialog insets: " + title.text)
+	_expect(title.get_theme_font("font") == ink.BRUSH_FACE and title.get_theme_font_size("font_size") == 38, "dialog heading: " + title.text)
+	_expect(options.first.get_focus_mode_with_override() == Control.FOCUS_NONE, "focus stays in " + title.text)
 
 func _tower() -> void:
 	var map = load("res://scenes/maps/BlizzardHighlands.tscn").instantiate()

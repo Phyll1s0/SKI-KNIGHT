@@ -94,31 +94,14 @@ func _slider(x: float, y: float, title: String, key: String) -> void:
 	var slider := HSlider.new()
 	slider.name = key
 	slider.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-	slider.texture_filter = TEXTURE_FILTER_LINEAR
 	slider.value = TrailOptions.values[key]
-	var gap := GradientTexture2D.new()
-	gap.width = 26
-	gap.height = 26
-	gap.gradient = Gradient.new()
-	gap.gradient.colors = PackedColorArray([Color.TRANSPARENT,Color.TRANSPARENT])
-	for state in ["grabber","grabber_highlight","grabber_disabled"]:
-		slider.add_theme_icon_override(state,gap)
-	for state in ["slider","grabber_area","grabber_area_highlight","focus"]:
-		slider.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	page.add_child(slider)
 	slider.position = Vector2(x,y+36)
 	slider.size = Vector2(WIDTH,36)
-	slider.mouse_entered.connect(slider.grab_focus)
+	Book.style_slider(slider, caption)
 	slider.value_changed.connect(func(value):
 		amount.text = "%d%%" % value
 		TrailOptions.change(key,value)
-	)
-	var gem := Book.emblem(Book.GEM)
-	slider.draw.connect(func():
-		var ink := INK.GOLD if slider.has_focus() else Book.TEAL
-		caption.add_theme_color_override("font_color",ink)
-		Book.gauge(slider,Rect2(13,15,WIDTH-26,5),slider.ratio,ink.darkened(0.2))
-		slider.draw_texture_rect(gem,Rect2(slider.ratio*(WIDTH-26),4,26,27),false)
 	)
 
 func _bindings(x: float, y: float, title: String, panel: Control) -> void:
@@ -126,5 +109,6 @@ func _bindings(x: float, y: float, title: String, panel: Control) -> void:
 	Book.image(button,Book.emblem(Book.ARROW),Rect2(WIDTH-59,7,45,31))
 	button.pressed.connect(panel.open_panel)
 	panel.visibility_changed.connect(func():
+		page.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if panel.visible else Control.FOCUS_BEHAVIOR_INHERITED
 		if not panel.visible and is_visible_in_tree(): button.grab_focus()
 	)

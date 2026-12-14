@@ -77,7 +77,7 @@ def extend(font):
 def repertoire():
     # Include room names and journal text: a title can be assembled at runtime.
     points = set(range(32, 127))
-    points.update(map(ord, "行囊"))  # Retained for older entries.
+    points.update(map(ord, "行囊自定义项"))  # Retained for older entries.
     for folder in ("scripts", "autoload", "scenes"):
         for path in (GAME / folder).rglob("*"):
             if path.suffix in {".gd", ".tscn", ".tres"}:
