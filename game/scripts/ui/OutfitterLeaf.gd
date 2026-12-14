@@ -30,10 +30,7 @@ func prepare(location: String, craft: bool, close: Callable) -> void:
 	pattern = Control.new()
 	pattern.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	page.add_child(pattern)
-	Book.band(pattern,346,130,249)
-	Book.band(pattern,346,431,550)
-	Book.image(pattern,Relics.icon(Relics.PATTERN),Rect2(273,326,39,39))
-	Book.label(pattern,"问衣料",Rect2(324,324,104,43),22,INK.GOLD)
+	Book.band(pattern,346,130,550)
 	for i in Relics.FABRIC.size():
 		var x := 193+i*147
 		var item: Array = Relics.GOODS[Relics.FABRIC[i]]
@@ -54,7 +51,7 @@ func prepare(location: String, craft: bool, close: Callable) -> void:
 	reply.hide()
 	Book.image(page,Book.emblem(Book.COIN),Rect2(279,567,39,39))
 	gold = Book.label(page,"",Rect2(332,562,199,47),28,INK.GOLD)
-	Book.title(page,"整备" if craft else "行商货单",Rect2(695,55,492,68),42)
+	Book.title(page,"整备" if craft else "货单",Rect2(695,55,492,68),42)
 	leave = Book.button(page,"离开",Rect2(862,562,159,53),close)
 	leave.name = "Leave"
 

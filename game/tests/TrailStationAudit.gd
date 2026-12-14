@@ -173,6 +173,8 @@ func _test_outfitter(shop, workshop) -> void:
 	for seller in [leaf, workshop.shop_panel]:
 		var titles := 0
 		for label in seller.page.find_children("*", "Label", true, false):
+			if seller.pattern.is_ancestor_of(label):
+				_expect(not label.visible or label.text.is_empty(), "no instructions beside the fabric samples")
 			if label.get_theme_font_size("font_size") == 42:
 				titles += 1
 				_expect(label.get_theme_font("font") == Ink.BRUSH_FACE, "handwritten stock and merchant names")

@@ -19,7 +19,7 @@ func _run() -> void:
 	await _frames(20)
 	for ch in "雪誓徽记剧情日志回锋纹逆风留言第一守锁者岚爪回铃手记瞭望台·":
 		_expect(load(FOLIO.INK.BRUSH).has_char(ch.unicode_at(0)), "brush glyph " + ch)
-	for line in ["驮橇行商", "行商货单", "守锁工坊", "整备", "风雪针样", "显示", "声音", "操控", "辅助", "察看", "点火", "登篮", "返航", "山路拾遗"]:
+	for line in ["驮橇行商", "货单", "守锁工坊", "整备", "风雪针样", "显示", "声音", "操控", "辅助", "察看", "点火", "登篮", "返航", "山路拾遗"]:
 		_check_type(line, FOLIO.INK.BRUSH_FACE)
 	_check_type("舊巡山廊", FOLIO.INK.PRINT_FACE)
 	var title := Label.new()
