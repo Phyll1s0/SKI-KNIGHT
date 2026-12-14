@@ -20,6 +20,7 @@ var _chapter: Label
 var _tabs: Array[Button] = []
 var _marks: Array[Button] = []
 var _stitched := {}
+var _prints: Dictionary[String, AtlasTexture] = {}
 var _story: Button
 var _chapter_only: Button
 var _thread: Control
@@ -109,13 +110,12 @@ func _stamp(button: Button, slot: int) -> void:
 		button.draw_arc(c, 30.0, -PI * 0.94, PI * 0.94, 52, shade, 1.5, true)
 	if available:
 		var tint := Color.WHITE if focus else Color("#dbc9b5")
-		if Exposure.developed(id):
+		if _prints.has(id):
 			# The index hints at a changed page without revealing its answer.
 			button.draw_set_transform(c, -0.085)
 			button.draw_rect(Rect2(-22, -14, 46, 33), Color("#0a101aab"))
 			button.draw_rect(Rect2(-23, -16, 46, 32), tint * Color("#d4ba8d"))
-			var printout := Exposure.first_print(id)
-			button.draw_texture_rect_region(printout, Rect2(-21, -14, 42, 26),
+			button.draw_texture_rect_region(_prints[id], Rect2(-21, -14, 42, 26),
 				Rect2(111, 0, 538, 333), tint)
 			button.draw_set_transform(Vector2.ZERO)
 		else:
@@ -127,7 +127,7 @@ func _stamp(button: Button, slot: int) -> void:
 		button.draw_arc(c, 15.0, PI * 0.13, PI * 0.87, 24, Book.STITCH, 1.0, true)
 	if _stitched.has(id):
 		var dot := c + Vector2(19, -17) if available else c
-		Book.lozenge(button, dot, 6.0 if available else 4.0, Color("#dd7654") if available else Book.STITCH)
+		Book.lozenge(button, dot, 6.0 if available else 4.0, Color("#dd7654") if Story.stitched(id) else Book.STITCH)
 	if available and _volume != PERSONAL:
 		button.draw_string(
 			SceneManager.get_ui_font(),
@@ -148,7 +148,7 @@ func _draw_thread() -> void:
 	for id in _stitched:
 		var p := Vector2(x, 16)
 		_thread.draw_circle(p, 10, Color("#101b21"), true, -1, true)
-		var joined := StoryLogManager.read_entries.has(id)
+		var joined := Story.stitched(id)
 		_thread.draw_circle(p, 7, thread if joined else Book.STITCH, false, 1.5, true)
 		if joined:
 			Book.lozenge(_thread, p, 4, Gold)
@@ -160,6 +160,9 @@ func bind(volume: int, id: String, loose: Array[String]) -> void:
 	_choice = id
 	var personal := volume == PERSONAL
 	_stitched.clear()
+	# Drawing retains a texture RID, not its atlas. Keep this volume's prints
+	# alive even when the facing page changes to an unrelated illustration.
+	_prints.clear()
 	_tabs[PERSONAL].visible = not loose.is_empty()
 	for i in _tabs.size():
 		var tab := _tabs[i]
@@ -194,6 +197,8 @@ func bind(volume: int, id: String, loose: Array[String]) -> void:
 		mark.position.x = 104 + 78 * (i % 6) + offset
 		var entry := StoryLogManager.get_entry(_slots[i])
 		mark.disabled = entry.is_empty()
+		if not mark.disabled and Exposure.developed(_slots[i]):
+			_prints[_slots[i]] = Exposure.first_print(_slots[i])
 		mark.mouse_default_cursor_shape = CURSOR_ARROW if mark.disabled else CURSOR_POINTING_HAND
 		mark.tooltip_text = entry.get("title", "")
 		mark.queue_redraw()

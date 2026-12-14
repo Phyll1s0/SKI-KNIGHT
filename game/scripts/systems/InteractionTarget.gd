@@ -28,6 +28,10 @@ func within_reach(player: Node2D, radius: float) -> bool:
 func allows_airborne_reach() -> bool:
 	return false
 
+# A recovery notice has no actionable button. Some passages have only a key.
+func offers_action() -> bool:
+	return true
+
 func use_focused() -> void:
 	pass
 

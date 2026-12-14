@@ -76,7 +76,7 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 		var bag := _station(self,BAG,_foot(terrace,6350+i*54),61,-1)
 		packed.append(bag)
 	lens = _negative(PRINT,_foot(terrace,6640),"倒着盖的邮戳",
-		"四个袋口都朝山下，邮戳却盖在信封背面。师父把回信的邮资也付了。","朝日投递台")
+		"四只邮袋口全朝山下，铜戳却偏偏盖在信封背面。师父连回信的邮资也提前付好了——她从来没打算只送一趟单程信。","朝日投递台")
 	if lens.is_node_ready():
 		_refresh_seals()
 	else:

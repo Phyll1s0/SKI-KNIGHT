@@ -153,16 +153,16 @@ func _build_ui() -> void:
 	_ledger.add_child(_entry)
 	_entry.position = Vector2(640, 0)
 	_entry.size = Vector2(640, 680)
-	_detail_title = Book.title(_entry, "", Rect2(60, 72, 479, 70), 40)
+	_detail_title = Book.title(_entry, "", Rect2(60, 55, 479, 64), 40)
 	_detail_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_detail_meta = Book.label(_entry, "", Rect2(60, 144, 479, 40), 18, Book.TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+	_detail_meta = Book.label(_entry, "", Rect2(60, 122, 479, 40), 18, Book.TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 	_detail_meta.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_detail_meta.gui_input.connect(_source_input)
 	_pin = Pin.new()
-	_pin.position = Vector2(464, 134)
+	_pin.position = Vector2(464, 111)
 	_pin.size = Vector2(58, 62)
 	_entry.add_child(_pin)
-	Book.band(_entry, 196, 91, 510)
+	Book.band(_entry, 176, 91, 510)
 	_detail_body = Print.new()
 	_detail_body.name = "Letter"
 	_entry.add_child(_detail_body)
@@ -296,8 +296,8 @@ func _select(i: int, from_end := false) -> void:
 	_volume = Story.index_of(_choice)
 	_index.bind(_volume, _choice, _loose)
 	Book.INK.set_title(_detail_title, entry.title)
-	_detail_title.add_theme_font_size_override("font_size", 33 if entry.title.length() > 11 else 40)
-	_detail_meta.text = entry.type if entry.source.is_empty() else "%s   ·   %s" % [entry.type, entry.source]
+	_detail_title.add_theme_font_size_override("font_size", 36 if entry.title.length() > 10 else 40)
+	_detail_meta.text = Story.byline(entry)
 	var origin: Array = entry.get("origin", [])
 	if origin.size() == 2:
 		_pin.offer(origin[0], origin[1])
@@ -310,21 +310,25 @@ func _select(i: int, from_end := false) -> void:
 	_detail_meta.tooltip_text = "[%s] 查看来处" % KeybindManager.get_prompt_text("open_map") if _pin.visible else ""
 	_chimes.offer(_volume)
 	_print.bind(_choice)
-	var words := Story.letter_text(entry)
-	if Exposure.PAIRS.has(_choice):
-		# Leave room for a signature before sizing the illustration.
-		_detail_body.typeset(words, Rect2(50, 367, 499, 213))
-		var top := 367.0
-		if _detail_body.pages.size() == 1:
-			top = minf(449, 580 - _detail_body.get_content_height())
-			_detail_body.position.y = top
-			_detail_body.size.y = 580 - top
-		_print.fit((top - _print.position.y - 12) / _print.size.y)
-	else:
-		var top := 449 if _print.visible else 228
-		_detail_body.typeset(words, Rect2(72, top, 458, 580 - top))
+	_fit_letter(Story.letter_text(entry))
 	_show_sheet(_detail_body.pages.size() - 1 if from_end else 0)
 	_animate(_entry, step)
+
+
+func _fit_letter(words: String) -> void:
+	# Keep the same type size on every leaf. Give the print the space left by
+	# the shaped text, including the signature or any postscript earned later.
+	const FOOT := 580.0
+	const GUTTER := 12.0
+	var top := 344.0 if _print.visible else 192.0
+	_detail_body.typeset(words, Rect2(43, top, 514, FOOT - top))
+	if _detail_body.pages.size() == 1:
+		var limit := _print.position.y + _print.size.y + GUTTER if _print.visible else 228.0
+		top = minf(limit, FOOT - _detail_body.get_content_height())
+		_detail_body.position.y = top
+		_detail_body.size.y = FOOT - top
+	if _print.visible:
+		_print.fit((top - _print.position.y - GUTTER) / _print.size.y)
 
 
 func _show_sheet(index: int) -> void:

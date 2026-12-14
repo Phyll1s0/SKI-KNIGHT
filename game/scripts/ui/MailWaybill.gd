@@ -7,11 +7,11 @@ const Chart := preload("res://scripts/ui/MountainChart.gd")
 const Trip := preload("res://scripts/patrol/PassBook.gd")
 const PAINT := preload("res://assets/generated/backgrounds/mail_sleigh.webp")
 const MARGINS := [
-	"去程装信，回程捎人。\n师父那只邮袋，至今还占着半张座。",
-	"车辙横过冰河。\n水轮转一圈，车铃就轻轻碰一下。",
-	"车夫不看时辰，只看檐上的风筝。\n它们掉过头来，便是回程的风。",
-	"空车往下，重车往上。\n今天绞盘多转了一程，等我上车。",
-	"最后一班邮橇没有时刻。\n谁还没有下山，它就等谁。"
+	"去程装满家书，回程捎人回家。\n师父那只旧邮袋，至今还替她占着半张座。",
+	"车辙切过封冻的冰河。\n水轮每转满一圈，檐下铜铃就轻轻碰响一声。",
+	"老车夫从不看怀表，只看檐上迎风的红鸢。\n它们掉头朝向山脚，便是该回程的风。",
+	"空车下井，重车升崖。\n今天绞盘特意多转了半程，等最后一个归人上车。",
+	"末班邮橇从不写发车时刻。\n只要山上还有一个人没下来，它就一直亮着灯等。"
 ]
 const GOLD := Page.INK.GOLD
 var _stops: Array[Dictionary] = []

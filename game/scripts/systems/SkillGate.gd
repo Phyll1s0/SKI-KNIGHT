@@ -1,11 +1,11 @@
 extends Area2D
-# SkillGate — 技能门控
-# 玩家接触时检查是否持有指定技能；未持有则显示提示并阻止通行（静态碰撞体）
+# A closed crossing shows the timber seal. Only a failed attempt gets
+# a brief observation; learned ability names belong to the atlas.
 
 const WAYMARKS := preload("res://assets/generated/foregrounds/alpine_waymarks.webp")
 
 @export_enum("ICE_BLADE:0", "PARALLEL_SKIING:1", "BACK_FLIP:2", "CARVING:3") var required_skill: int = 1
-@export var hint_text: String = "需要特定技能才能通过"
+@export var hint_text: String = "旧板痕断在这里"
 @export_range(80.0, 360.0, 10.0) var gate_height: float = 120.0
 @export_enum("AUTO:0", "LEFT:1", "RIGHT:2") var safe_side: int = 0
 @export_range(64.0, 180.0, 4.0) var preview_distance: float = 108.0
@@ -13,7 +13,6 @@ const WAYMARKS := preload("res://assets/generated/foregrounds/alpine_waymarks.we
 
 @onready var collision: CollisionShape2D = get_node_or_null("Blocker/BlockCollision")
 @onready var trigger_collision: CollisionShape2D = get_node_or_null("CollisionShape2D")
-@onready var hint: Label = get_node_or_null("HintLabel")
 @onready var sprite: Sprite2D = get_node_or_null("Sprite2D")
 
 var _gate_visual: Node2D = null
@@ -23,35 +22,13 @@ var _hint_timer: float = 0.0
 
 func _ready() -> void:
 	add_to_group("ability_gate")
-	_ensure_hint_label()
+	add_to_group("passage_cue")
 	_configure_collision_shapes()
 	_plant_barrier()
 	_ensure_approach_preview()
 	_apply_gate_state()
-	if hint != null:
-		hint.text = hint_text
-		hint.position = Vector2(-130.0, -104.0)
-		hint.size = Vector2(260.0, 48.0)
-		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		hint.visible = false
 	if not SkillManager.skill_unlocked.is_connected(_on_skill_unlocked):
 		SkillManager.skill_unlocked.connect(_on_skill_unlocked)
-
-func _ensure_hint_label() -> void:
-	if hint != null:
-		return
-	hint = Label.new()
-	hint.name = "HintLabel"
-	hint.add_theme_font_size_override("font_size", 13)
-	hint.add_theme_color_override("font_color", Color(1.0, 0.62, 0.28, 1.0))
-	hint.add_theme_color_override("font_shadow_color", Color(0.02, 0.05, 0.09, 0.96))
-	hint.add_theme_constant_override("shadow_offset_x", 2)
-	hint.add_theme_constant_override("shadow_offset_y", 2)
-	var ui_font := SceneManager.get_ui_font()
-	if ui_font != null:
-		hint.add_theme_font_override("font", ui_font)
-	add_child(hint)
 
 func _configure_collision_shapes() -> void:
 	for shape_node in [collision, trigger_collision]:
@@ -63,10 +40,10 @@ func _configure_collision_shapes() -> void:
 
 
 func _process(delta: float) -> void:
-	if _hint_timer > 0.0:
-		_hint_timer -= delta
-		if _hint_timer <= 0.0 and hint != null:
-			hint.visible = false
+	_hint_timer = maxf(0.0, _hint_timer - delta)
+
+func blocked_hint() -> String:
+	return hint_text if _hint_timer > 0.0 and not is_gate_open() else ""
 
 func is_gate_open() -> bool:
 	return SkillManager.has_skill(required_skill as SkillManager.Skill)
@@ -81,8 +58,8 @@ func _apply_gate_state() -> void:
 		_approach_preview.visible = not gate_open
 	if sprite != null:
 		sprite.visible = not gate_open and sprite.texture != null
-	if gate_open and hint != null:
-		hint.visible = false
+	if gate_open:
+		_hint_timer = 0.0
 
 func _plant_barrier() -> void:
 	var fence := Sprite2D.new()
@@ -120,9 +97,7 @@ func _on_body_entered(body: Node) -> void:
 		_apply_gate_state()
 	else:
 		_return_body_to_safe_side(body)
-		if hint != null:
-			hint.visible = true
-			_hint_timer = 2.5
+		_hint_timer = 1.65
 
 func _return_body_to_safe_side(body: Node) -> void:
 	if not body is Node2D:

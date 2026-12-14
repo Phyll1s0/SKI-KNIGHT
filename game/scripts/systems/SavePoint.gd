@@ -25,8 +25,6 @@ func _ready() -> void:
 	_rest_menu.configure(self)
 	if not body_exited.is_connected(_on_body_exited):
 		body_exited.connect(_on_body_exited)
-	if not KeybindManager.prompt_changed.is_connected(_refresh_prompt):
-		KeybindManager.prompt_changed.connect(_refresh_prompt)
 	_refresh_prompt()
 
 func _process(delta: float) -> void:
@@ -101,10 +99,13 @@ func _update_respawn_for_body(body: CharacterBody2D) -> void:
 func _show_saved_feedback() -> void:
 	if quiet_arrival:
 		return
-	_saved_feedback = 1.2
+	_saved_feedback = 0.75
 	_refresh_prompt()
 
 func _refresh_prompt() -> void:
 	if prompt_label == null:
 		return
-	prompt_label.text = ("已记录 · " if _saved_feedback > 0 else "") + "[%s] 休息" % KeybindManager.get_prompt_text("interact")
+	prompt_label.text = "已存档" if _saved_feedback > 0 else "休息"
+
+func offers_action() -> bool:
+	return _saved_feedback <= 0.0

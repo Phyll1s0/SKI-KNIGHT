@@ -8,19 +8,18 @@ extends Area2D
 @export var spawn_point_name: String = "DefaultSpawn"
 @export_enum("any", "right", "left") var activation_direction: String = "any"
 @export var required_story_flag: String = ""
-@export var locked_text: String = ""
-@export var unlocked_text: String = ""
 @export var required_equipment_slot_a: int = -1
 @export var required_equipment_level_a: int = 1
 @export var required_equipment_slot_b: int = -1
 @export var required_equipment_level_b: int = 1
-@export var equipment_locked_text: String = ""
 
-var _default_label_text: String = ""
 var _returning: CharacterBody2D
+var _frost_left := 0.0
 
 func _ready() -> void:
 	add_to_group("portal")
+	add_to_group("passage_cue")
+	body_exited.connect(_on_body_exited)
 	set_process(false)
 	if not is_zero_approx(landing_runout):
 		# A skier can clear the low sill from a loft and land against the end wall.
@@ -31,10 +30,6 @@ func _ready() -> void:
 		trigger.position.x += landing_runout * 0.5
 	set_collision_mask_value(1, false)
 	set_collision_mask_value(2, true)
-	var label := get_node_or_null("PortalLabel") as Label
-	if label != null:
-		_default_label_text = label.text
-		label.hide()
 	if not EquipmentManager.equipment_changed.is_connected(_on_equipment_changed):
 		EquipmentManager.equipment_changed.connect(_on_equipment_changed)
 	if not GameManager.story_flag_changed.is_connected(_on_story_flag_changed):
@@ -53,7 +48,11 @@ func _physics_process(_delta: float) -> void:
 	set_physics_process(false)
 
 func blocked_hint() -> String:
-	return $PortalLabel.text if not _is_unlocked() else ""
+	return "霜封" if _frost_left > 0.0 else ""
+
+func _on_body_exited(body: Node) -> void:
+	if body.is_in_group("player"):
+		_frost_left = 0.0
 
 func _on_body_entered(body: Node) -> void:
 	if not body.is_in_group("player"):
@@ -62,24 +61,28 @@ func _on_body_entered(body: Node) -> void:
 		return
 	if not _is_unlocked():
 		refresh_requirement_display()
+		if activation_direction == "any" or (body is CharacterBody2D and _heading_in(body)):
+			_frost_left = 1.65
+			set_process(true)
 		return
 	if activation_direction != "any" and body is CharacterBody2D:
 		_returning = body
-		if not _heading_in():
+		if not _heading_in(_returning):
 			# An exit may be halfway along a continuous ridge. Crossing it
 			# from the far side is not consent to leave the mountain.
 			set_process(true)
 			return
 	_enter_pass()
 
-func _heading_in() -> bool:
-	return _returning.velocity.x * (1 if activation_direction == "right" else -1) > 1.0
+func _heading_in(rider: CharacterBody2D) -> bool:
+	return rider.velocity.x * (1 if activation_direction == "right" else -1) > 1.0
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	_frost_left = maxf(0.0, _frost_left - dt)
 	if not is_instance_valid(_returning) or not overlaps_body(_returning):
 		_returning = null
-		set_process(false)
-	elif _heading_in() and _is_unlocked():
+		set_process(_frost_left > 0.0)
+	elif _heading_in(_returning) and _is_unlocked():
 		_enter_pass()
 
 func _enter_pass() -> void:
@@ -89,43 +92,19 @@ func _enter_pass() -> void:
 		SceneManager.go_to(target_scene, spawn_point_name, chapter_entry)
 
 func _is_unlocked() -> bool:
-	return _is_story_unlocked() and _missing_equipment_labels().is_empty()
-
-func _is_story_unlocked() -> bool:
 	var flag := required_story_flag.strip_edges()
-	return flag.is_empty() or GameManager.has_story_flag(flag)
+	return (flag.is_empty() or GameManager.has_story_flag(flag)) \
+		and _has_equipment(required_equipment_slot_a, required_equipment_level_a) \
+		and _has_equipment(required_equipment_slot_b, required_equipment_level_b)
+
+func _has_equipment(slot: int, level: int) -> bool:
+	return slot < 0 or EquipmentManager.has_equipment(slot as EquipmentManager.Slot, maxi(level, 1))
 
 func refresh_requirement_display() -> void:
-	var label := get_node_or_null("PortalLabel") as Label
-	if label == null:
-		return
-	$TrailProp.set_barred(not _is_unlocked())
-	if not _is_story_unlocked():
-		if not locked_text.strip_edges().is_empty():
-			label.text = locked_text
-		return
-	var missing := _missing_equipment_labels()
-	if not missing.is_empty():
-		label.text = equipment_locked_text if not equipment_locked_text.strip_edges().is_empty() \
-			else "还需要：%s" % "、".join(missing)
-		return
-	if not unlocked_text.strip_edges().is_empty():
-		label.text = unlocked_text
-	elif not _default_label_text.is_empty():
-		label.text = _default_label_text
-
-func _missing_equipment_labels() -> Array[String]:
-	var missing: Array[String] = []
-	_append_missing_equipment(missing, required_equipment_slot_a, required_equipment_level_a)
-	_append_missing_equipment(missing, required_equipment_slot_b, required_equipment_level_b)
-	return missing
-
-func _append_missing_equipment(missing: Array[String], slot: int, level: int) -> void:
-	if slot < 0:
-		return
-	if EquipmentManager.has_equipment(slot as EquipmentManager.Slot, maxi(level, 1)):
-		return
-	missing.append(EquipmentManager.get_label_text(slot as EquipmentManager.Slot, maxi(level, 1)))
+	var open := _is_unlocked()
+	$TrailProp.set_barred(not open)
+	if open:
+		_frost_left = 0.0
 
 func _on_equipment_changed(_slot: int, _level: int) -> void:
 	refresh_requirement_display()

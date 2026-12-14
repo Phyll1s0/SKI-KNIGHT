@@ -5,6 +5,13 @@ extends RefCounted
 const Relay := preload("res://scripts/systems/HandoffBell.gd")
 const PAINT := "res://assets/generated/backgrounds/bell_chronicle.webp"
 const NUMERALS := ["一", "二", "三", "四", "五", "归"]
+# The portrait is filed on sight. Its final stitch is the keeper's reply,
+# which the rider has not heard on entering the hall or retrying a duel.
+const REPLIES := {
+	"boss_identity_second_lock": "boss2_defeated",
+	"boss_identity_third_lock": "boss3_defeated",
+	"snow_king_last_gate_identity": "final_boss_defeated",
+}
 const VOLUMES := [
 	{
 		"area": "雪松邮路",
@@ -14,8 +21,8 @@ const VOLUMES := [
 		[
 			"mentor_departure_warning",
 			"rescue_knot_sketch",
-			"mentor_training_rule",
 			"mentor_broken_wind_direction",
+			"mentor_training_rule",
 			"mentor_route_annotation",
 			"viaduct_last_delivery",
 			"rescue_mail_record",
@@ -33,8 +40,8 @@ const VOLUMES := [
 		"stitch": ["mentor_departure_warning", "mentor_route_annotation", "rescue_mail_record"],
 		"letters":
 		[
-			"我在麻袋里摸到那张回执时，险些扔了它。\n没有名字，只有一枚小手印，\n掌心沾着半颗绿星。\n\n我脱下手套，比了一比。\n手指长了一截。小指还往里弯一点。",
-			"小时候，师父准我给药橇盖戳。\n我够不着桌子，就坐在车辕上，\n蘸一掌铜绿，啪地拍下去。\n\n她把回执撕成两半。一半进邮袋，\n另一半裹进围巾，捎给暖炉边的人。\n\n「等两半碰了头，这趟差事才算完。」"
+			"我从冻硬的麻袋底摸出这张回执时，险些扔了。\n签收栏空着，只按着一枚极小的手印，\n掌心沾满铜绿，正好印出半颗星。\n\n我摘下手套比了比。\n掌纹长开了一截，小指却还往里弯着。",
+			"那年大封雪，师父把我塞进药橇带下山。\n我还不会写名字，只够得着车辕，\n蘸一掌铜绿，啪地拍在回执上。\n\n她把纸撕成两半。一半塞进邮袋，\n另一半裹进红围巾，留给山上守炉的人。\n\n「等两半重新碰头，\n山路就算真正接上了。」"
 		]
 	},
 	{
@@ -46,8 +53,8 @@ const VOLUMES := [
 			"white_night_first_warning",
 			"winter_pattern",
 			"mentor_glacier_beacon_action",
-			"glacier_sled_tare",
 			"first_lock_patrol_record",
+			"glacier_sled_tare",
 			"rescue_thaw_record",
 			"cirque_pilot_log",
 			"blue_harbour",
@@ -63,8 +70,8 @@ const VOLUMES := [
 		"stitch": ["mentor_glacier_beacon_action", "glacier_sled_tare", "rescue_thaw_record"],
 		"letters":
 		[
-			"围巾冻在铜管上。我呵了好久的气，\n才敢揭下里面那张纸。\n两半一拼，星星有了五个尖角。\n\n背面是秤房的账。上山的三只药箱，\n和下山的三个孩子，一两也不差。",
-			"我在秤底摸到一截银护腕。\n护腕一松，回程的秤盘就翘了起来。\n原来有人把自己的铠甲压在了这边。\n\n银边上有两排牙印。我认得。\n小时候我摔进雪窝，岚爪叼着我的护腕，\n就是这样，一步一步倒着走。\n\n最深的那道印里，夹着一小片红帆布。"
+			"红围巾冻在退冰的铜管上。我呵了很久的气，\n才敢把里头那半张纸揭下来。\n两半一拼，铜绿的星终于齐了五个角。\n\n纸背是秤房旧账：上山三只药箱，\n下山三个孩子——总重一两也不差。",
+			"我探手摸到秤底，扣出一截银护腕。\n护腕一松，回程的秤盘当即翘了起来。\n当年有人拆下自己的铠甲，压住了回程的秤。\n\n银边上留着两排深牙印，我认得。\n小时候我滚进雪窝，岚爪叼着我的袖口，\n就是这样，一步一步把我倒拖回雪道。\n\n最深那道牙印里，还夹着一小片红帆布。"
 		]
 	},
 	{
@@ -82,14 +89,14 @@ const VOLUMES := [
 			"woven_shelter",
 			"inverted_sails",
 			"rescue_kite",
-			"boss_identity_second_lock",
-			"plate_wind"
+			"plate_wind",
+			"boss_identity_second_lock"
 		],
 		"stitch": ["mentor_highland_watch_action", "rescue_sail_record", "boss_identity_second_lock"],
 		"letters":
 		[
-			"我把那片红布贴到西窗的破口上。\n严丝合缝。风一停，三双小手套\n从帆布后面落下来。\n\n拇指都缝错了边。最小的那双，\n袖口绣着师父的名字，字也反了。",
-			"我把手套举到铜盾前。\n盾里映出一行端端正正的字。\n\n盾后有人笑了一声。\n\n「她来借针，说给你补一只。\n等她还针，满屋的孩子都有了。」\n\n风吹得门里的梯子轻轻响。\n一根红线沿着梯脚，一直垂下去。"
+			"我把那片红帆布贴上西窗的破口。\n严丝合缝。风一止，三双小小的针织手套\n从帆布暗袋里簌簌落下来。\n\n拇指全缝反了。最小的那双袖口，\n歪歪扭扭绣着师父的名字，字也是反的。",
+			"我把手套举到赫尔岑的铜盾前。\n冷硬的盾面里，那行字端端正正。\n\n盾后传出一声很轻的笑。\n\n「她摸黑来借针，说只给你补一只。\n等天亮还针时，三个孩子每人都有了。」\n\n风穿过撤开的门，吹得下井的铁梯轻响。\n一根没剪断的红线，顺着梯脚垂进黑暗。"
 		]
 	},
 	{
@@ -109,14 +116,14 @@ const VOLUMES := [
 			"forge_witness",
 			"lockkeeper_third_chain_map",
 			"under_lake_signal",
-			"boss_identity_third_lock",
-			"plate_forge"
+			"plate_forge",
+			"boss_identity_third_lock"
 		],
-		"stitch": ["rescue_echo_record", "lockkeeper_third_chain_map", "under_lake_signal"],
+		"stitch": ["rescue_echo_record", "lockkeeper_third_chain_map", "boss_identity_third_lock"],
 		"letters":
 		[
-			"试铃簿上的小圆点，两两之间空着半拍。\n我照着敲了一遍。钟声滚进井里，\n很久才有一声回来。\n\n我又敲了一次，故意抢了半拍。\n\n底下那个人，居然也抢了半拍。",
-			"我趴在井沿上笑。\n小时候师父教我敲铃，总嫌我性子急。\n\n链子落进新凿的石槽。\n巨人腾出一只手，用小指推来空篮。\n\n篮底是师父的手套，掌心缝着值班表。\n我翻了十几页。每天的最后一班，\n写的都是同一个名字。"
+			"试铃簿上每一组圆点，中间都空着半拍。\n我照着敲了一遍。钟声滚进深井，\n过了很久，底下才还来一声。\n\n我又敲了一回，故意抢了半拍。\n\n井底的钟声，居然也抢了半拍。",
+			"我趴在井沿上笑出了声。\n小时候师父教我叩铃，总嫌我心急；\n原来这些年，奥尔玛一直记着我的拍子。\n\n锁链落进师父新凿的石槽，卸下了半副重担。\n巨人腾出一只手，用小指推来一只空吊篮。\n\n篮底叠着师父的手套，掌心缝着值班表。\n我连翻十几页——每一夜的最后一班，\n写的都是同一个名字。"
 		]
 	},
 	{
@@ -127,7 +134,6 @@ const VOLUMES := [
 		[
 			"mentor_summit_retreat_action",
 			"rescue_crown_record",
-			"king_is_last_gate",
 			"waxing_dial",
 			"two_poles",
 			"petal",
@@ -135,33 +141,34 @@ const VOLUMES := [
 			"plate_lune",
 			"earthshine",
 			"star_station",
+			"king_is_last_gate",
 			"snow_king_last_gate_identity",
 			"new_road_marker"
 		],
 		"stitch": ["mentor_summit_retreat_action", "rescue_crown_record", "snow_king_last_gate_identity"],
 		"letters":
 		[
-			"王冠掉在雪里，额头上留了一圈白印。\n跟我摘下雪镜时的一模一样。\n\n他从怀里取出半截铅笔，\n把值班表最后一格往旁边画宽了一点。\n\n「两个人够吗？」",
-			"我把纸铺在雪板上。\n山脚的灯，一盏一盏亮到板刃旁。\n我照着灯火往下分格，\n画到铅笔只剩个头。\n\n山下传来一声铃。他数了数格子，\n从雪里摸出一根红绳，轻轻提了一下。\n\n「行。明早我扫村口。」"
+			"王冠滚落雪地，他额上留下一圈浅白印子，\n和我摘下雪镜时的晒痕一模一样。\n\n他从大衣里摸出半截旧铅笔，\n把值班表最后一格往旁边画宽了一点。\n\n「两个人，守得住吗？」",
+			"我把纸铺在雪板上。\n山脚的灯火一盏接一盏，亮到我的板刃边。\n我照着每一扇亮窗往下分格，\n一直画到铅笔只剩木头。\n\n一声铃顺着暖风飘上山脊。\n他数完那满纸格子，扯了扯雪里的红绳。\n\n「行。明天早班，我去扫村口。」"
 		]
 	},
 	{
 		"area": "山脚村庄",
 		"title": "两碗汤",
 		"first": 70,
-		"slots": ["home_negatives", "firelight_home", "rescue_village_reply"],
+		"slots": ["firelight_home", "rescue_village_reply", "home_negatives"],
 		"stitch": ["firelight_home"],
 		"letters":
 		[
-			"我推门时，汤已经热过三回了。\n桌上两只碗，窗边两只旧铜铃。\n\n左边一根短绳，师父坐着就够得着。\n右边那根红的，穿过窗框，\n消失在朝山顶去的雪路上。",
-			"「第一声，是我叫你吃饭。」\n「那第二声呢？」\n\n「今天，头一回有人在山顶拉它。」\n\n窗外，那个人正笨手笨脚地扫雪。\n\n我拼好回执，头一回签上自己的名字。\n师父把汤推过来。\n\n「下回趁热。」"
+			"推开木门时，炉上的汤已经热过三回了。\n桌上摆着两只碗，窗框悬着两只旧铜铃。\n\n左边一根短绳，师父坐着就能拉响；\n右边那根红的，穿过窗缝，\n沿着新修好的灯线一路通往山脊。",
+			"「头一声，叫你吃饭。」「第二声呢？」\n「山腰接早班的。一个打铁，一个盖邮戳。\n当年跟你挤一辆药橇，也这样抢着拉铃。」\n\n窗外，额上有道白印的那个人\n正笨手笨脚地扫雪。\n\n我拼好旧回执，头一回签上自己的名字。\n师父把汤推过来：「下回趁热。」"
 		]
 	}
 ]
 
 const COLOPHON := [
-	"今天翻完了整本手记。书背鼓着，\n原来还压着一张很小的纸。\n\n上面的字出奇难看。\n\n「今天，我会刹车了。师父说，\n我可以送很近很近的信。」",
-	"纸背上，收信人三个字：明天的我。\n\n我在下面画了一双长长的雪板，\n又郑重地补了一句：\n\n「送到了。路比你想的远一点。」"
+	"今晚翻完一整本手记，摸到书背有些鼓，\n拆开折角，里头夹着一张很小的纸。\n\n上面的字歪歪扭扭，出奇难看：\n\n「今天我学会刹车了。师父说，\n等我停得住，就能送很近很近的信。」",
+	"纸背的收信人栏只写着四个字：\n明天的我。\n\n我在底下画了一双长长的雪板，\n又郑重补上一行回执：\n\n「信都送到了。\n山路比你想的，还要远一点。」"
 ]
 
 
@@ -169,10 +176,31 @@ static func postscribed(id: String) -> bool:
 	return id == "under_lake_signal" and Relay.paired()
 
 
+static func byline(entry: Dictionary) -> String:
+	# Early editions used enemy names and arena labels for these places.
+	# Show the actual postmark on the page, without rewriting old saves.
+	var keeper: bool = entry.type in ["守锁者身份", "最终真相"]
+	var source: String = entry.source
+	if keeper or entry.id in ["king_is_last_gate", "new_road_marker"]:
+		const Journey := preload("res://scripts/systems/MountainJourney.gd")
+		var origin: Array = entry.get("origin", [])
+		if origin.size() == 2:
+			source = Journey.ROOMS.get(origin[0], {}).get(origin[1], source)
+	if source.is_empty():
+		return entry.type
+	return source if keeper else "%s   ·   %s" % [entry.type, source]
+
+
 static func letter_text(entry: Dictionary) -> String:
+	# Read early editions without the old route lists; leave saved letters intact.
+	const Relics := preload("res://scripts/systems/TrailRelics.gd")
+	if entry.id == "winter_pattern" and "工坊压缝" in entry.body:
+		return Relics.PATTERN_TEXT
+	if entry.id == "cirque_pilot_log" and entry.body.trim_prefix("云上").begins_with("测风所失联第七天。"):
+		return Relics.PILOT_LOG
 	if not postscribed(entry.id):
 		return entry.body
-	return entry.body + "\n\n我敲慢了半拍，山那边也慢了半拍。\n红绳底下有一行歪歪扭扭的小字。\n「今天换我。你先吃。」"
+	return entry.body + "\n\n我故意慢了半拍。山那边也慢了半拍。\n红绳下压着一行字：「今天我值班。你先吃。」"
 
 
 static func illustration(volume: int) -> AtlasTexture:
@@ -184,6 +212,12 @@ static func illustration(volume: int) -> AtlasTexture:
 	return image
 
 
+static func stitched(id: String) -> bool:
+	return StoryLogManager.read_entries.has(id) and (
+		not REPLIES.has(id) or GameManager.has_story_flag(REPLIES[id])
+	)
+
+
 static func ready(volume: int) -> bool:
 	if volume < 0 or volume >= VOLUMES.size():
 		return false
@@ -192,7 +226,7 @@ static func ready(volume: int) -> bool:
 			if not ready(previous):
 				return false
 	for id in VOLUMES[volume].stitch:
-		if not StoryLogManager.read_entries.has(id):
+		if not stitched(id):
 			return false
 	return true
 

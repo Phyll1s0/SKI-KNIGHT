@@ -72,11 +72,7 @@ func _ready() -> void:
 	slide.rotation = -0.1
 	slide.visible = not StoryLogManager.is_read(entry)
 	if not slide.visible: camera.self_modulate = Color("#acc3ce")
-	KeybindManager.prompt_changed.connect(_prompt)
-	_prompt()
-
-func _prompt() -> void:
-	prompt_label.text = "[%s] 取底片" % KeybindManager.get_prompt_text("interact")
+	prompt_label.text = "取片"
 
 func approach_radius() -> float:
 	return 99.0 if not StoryLogManager.is_read(entry) else 0.0

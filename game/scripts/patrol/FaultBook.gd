@@ -257,13 +257,13 @@ func _init() -> void:
 		1,
 		"chime",
 		"fault_reversed",
-		"回链倒转",
+		"空篮转向了山脚",
 		{
 			"prop": Fittings.FORKS,
 			"part": Parts.TONGUE,
 			"needs": "foundry_test_note",
-			"hint": "铜水街的工印下，空着一枚钟舌。",
-			"verb": "挂钟舌"
+			"hint": "钟舌的挂钩空着。",
+			"verb": "挂起"
 		}
 	)
 	stop(
@@ -276,7 +276,7 @@ func _init() -> void:
 			"prop": Fittings.BLUE_LAMP,
 			"needs": "abbey_prism",
 			"part": Parts.PRISM,
-			"hint": "灯上的凹口，和青玻璃气窗的颜色一样。",
+			"hint": "灯槽里有青玻璃屑。",
 			"verb": "折光"
 		}
 	)
@@ -286,7 +286,7 @@ func _init() -> void:
 		"record",
 		"handed_notes",
 		"凹进铜里的印子",
-		{"story": "手印从小到大，只有第二枚戴着手套。\n煤渣里有一条熟悉的红线。", "prop": Fittings.GAUGE}
+		{"story": "铜模上留着一排从小到大的手印，唯独第二枚还隔着毛线手套的纹路。\n炉底冷透的煤渣里，埋着一截烧剩的红线头。", "prop": Fittings.GAUGE}
 	)
 	stop(ladle_yard, 4, "guard", "ladle_master", "", {"actor": "MillOverseer", "at": 0.325})
 	stop(ladle_yard, 4, "relic", "chime_tongue")
@@ -301,7 +301,7 @@ func _init() -> void:
 			"prop": Fittings.FORKS,
 			"part": Parts.TONGUE,
 			"needs": "chime_tongue",
-			"hint": "金属上留着钟舌敲击的凹痕。",
+			"hint": "铜面有一圈敲痕。",
 			"verb": "试音"
 		}
 	)
@@ -311,7 +311,7 @@ func _init() -> void:
 		"record",
 		"forge_witness",
 		"末班钟",
-		{"story": "倒链不是为了运矿。\n钟声一到，井下每个吊篮都会往山脚的方向转。", "prop": Fittings.CRYSTAL}
+		{"story": "反绞铁链从来不是为了把矿石拉出井口。\n只要末班钟声一落，整座暗井的每一只吊篮，都会朝着山脚的方向转起来。", "prop": Fittings.CRYSTAL}
 	)
 	_organ_stop()
 
@@ -396,7 +396,7 @@ func _organ_stop() -> void:
 	carillon(diapason,3,"organ_air",4)
 	power(diapason,6,"organ_air")
 	channel(organ_loft,3,"organ_air")
-	reward(organ_loft,6,Objects.ORGAN,"送风","空出来的一个音","他们总在最后一音之前停一停。\n让举着药箱走在最后的那个人，也能从井底答上一声。",["bronze_one","bronze_two","bronze_three","bronze_four","whistle_free","organ_air"],"铜管里还有空拍。")
+	reward(organ_loft,6,Objects.ORGAN,"送风","空出来的一个音","井下试音时，钟班总在最后一个音落下前停顿半拍。\n他们说，得留出空当，好让背着药箱走在队尾的那个人，也能从深井里答上一声。",["bronze_one","bronze_two","bronze_three","bronze_four","whistle_free","organ_air"],"铜管里还有空拍。")
 	run_to_fork(organ_loft, "organ_stop", routes.empty_cage, base(routes.empty_cage, 0, 0.10))
 
 func _ore_shift() -> void:
@@ -438,11 +438,11 @@ func _ore_shift() -> void:
 	carillon(cup_ring,3,"cup_motion",0)
 	channel(cup_ring,6,"cup_motion")
 	relay(heart_rail,4,"foundry_stamp",Objects.GEAR,"取冲头",{"take":true})
-	relay(blue_log,4,"ore_tally",Objects.LETTERS,"打号",{"needs":"foundry_stamp","hint":"冲头在矿心轨的高架上。"})
+	relay(blue_log,4,"ore_tally",Objects.LETTERS,"打号",{"needs":"foundry_stamp","hint":"印台上少了冲头。"})
 	power(sling_room,6,"ore_tally")
 	scale_stop(bone_scale,4,"weight_out","cart_chain")
 	power(bone_scale,6,"weight_out")
-	reward(last_cart,6,Objects.CART,"卸车","空车多重","满载和卸货后的签条叠在一起，恰好差一个人的分量。\n原来那年偷偷上山搭便车的孩子，师父早就知道了。",["weight_in","weight_out","ore_tally"],"门上钉着两张磅单，都有一排蓝色编号。")
+	reward(last_cart,6,Objects.CART,"卸车","空车多重","满载与卸货后的两张磅单叠在一起，算来算去，总差着一个瘦小孩子的分量。\n原来大封雪那年偷偷钻进空矿车躲风的孩子，师父和奥尔玛早就心照不宣。",["weight_in","weight_out","ore_tally"],"两张磅单对不上。")
 
 func _bronze_eclipse() -> void:
 	season("bronze_eclipse", 1)
@@ -486,11 +486,11 @@ func _bronze_eclipse() -> void:
 	carillon(bell_water,0,"water_echo",2)
 	stop(bell_water,0,"patrol","rain_watch","",{"actor":"ListeningBell","at":0.49})
 	power(bell_water,6,"water_echo")
-	relay(flame_basin,3,"molten_gold",Objects.FIRE,"熔金",{"needs":"sun_brace","hint":"锻台还搁着金色的模子。"})
+	relay(flame_basin,3,"molten_gold",Objects.FIRE,"熔金",{"needs":"sun_brace","hint":"模子还空着。"})
 	carillon(sun_tapper,1,"sun_rings",3)
-	relay(sun_tapper,5,"sun_knocker",Objects.GONG,"落锤",{"requires":["molten_gold","sun_rings"],"hint":"两面铜锣，要趁热。"})
+	relay(sun_tapper,5,"sun_knocker",Objects.GONG,"落锤",{"requires":["molten_gold","sun_rings"],"hint":"铜锣还没热。"})
 	power(eclipse_room,3,"sun_knocker")
-	relay(eclipse_room,3,"iris_set",Objects.SUN,"嵌瞳",{"needs":"sun_seed","hint":"冻莲深处的小窗正漏着一线金光。"})
-	reward(melt_nave,5,Objects.GONG,"起转","井底的太阳","我们用碎铜和水造了一个太阳。\n黑暗中换班的工人，抬头也能看见村里的日出。",["iris_set","sun_knocker","water_echo"],"白昼在河里倒着走。")
+	relay(eclipse_room,3,"iris_set",Objects.SUN,"嵌瞳",{"needs":"sun_seed","hint":"铜镜里没有光。"})
+	reward(melt_nave,5,Objects.GONG,"起转","井底的太阳","钟匠们用碎铜镜与回流水，在暗井中央映出了一轮不落的太阳。\n常年在幽暗里换班的矿工，只要抬起头，就能看见山脚村里的日出。",["iris_set","sun_knocker","water_echo"],"白昼在河里倒着走。")
 	channel(melt_nave,6,"bronze_eclipse")
 	power(casting_sun,3,"bronze_eclipse")

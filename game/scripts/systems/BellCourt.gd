@@ -19,7 +19,7 @@ func build(map: Node2D, definitions: Array[Dictionary], foyer: Node2D) -> void:
 	_register(ROOM,"炉心厅",Rect2(0,0,1780,944),"收起双锤的铸钟师",Conductor.WON)
 	foyer._tunnel(self,"ChoirArch",foyer.CAST,ROOM,foyer.citadel,Vector2(215,648),"up",foyer.OPEN)
 	lens = _negative(PRINT,Vector2(1370,648),"空出的一席",
-		"炉前一排杯子，独有最矮的一只没沾煤灰。杯底刻着我的小名。","炉心厅")
+		"炉边的钟模里刻着：「不报时。只给山脚报平安。」\n一排粗陶杯，独有最矮的那只没沾煤灰。翻过杯底，是凿子刻的我的小名。","炉心厅")
 	_passage("FounderHome",Vector2(4780,1560),Vector2(1570,648),"stamp_walk",ROOM,
 		"up",StoryLogManager.get_read_flag(PRINT))
 	_reward(GameManager.has_story_flag(Conductor.WON))

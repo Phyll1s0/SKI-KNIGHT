@@ -66,5 +66,5 @@ entry_id = "glacier_sled_tare"
 entry_title = "秤盘背面的欠条"
 interaction_radius = 72.0
 log_source = "运药秤房"
-note_text = "去程：药箱三只。回程：孩子三名。\n两行总重一模一样。有人用自己的铠甲抵了秤。"
+note_text = "去程：药箱三只。回程：孩子三名。\n两行秤码一两不差——不是孩子太轻，是有人卸下自己的银护腕，悄悄压在了回程的秤底。"
 signature_text = "秤房交班簿，末页"

@@ -68,11 +68,9 @@ display_name = "湖畔救生箱"
 [node name="GaugeBook" parent="." instance=ExtResource("cache")]
 position = Vector2(6370, 382)
 cache_id = "highland_survey_fieldbook"
-cache_title = "北岸水位手簿"
-cache_description = "末页有师父的字：先收起渡绳，让孩子们到北岸。水位再高，回家的路也得画在上面。"
 gold_reward = 55
 contributes_to_trail = false
-prompt_action_text = "翻开手簿"
+prompt_action_text = "翻阅"
 
 [node name="WindLip" type="StaticBody2D" parent="."]
 position = Vector2(7900, 528)
@@ -112,8 +110,6 @@ position = Vector2(9130, 384)
 [node name="WindTrace" parent="." instance=ExtResource("cache")]
 position = Vector2(8330, 429)
 cache_id = "highland_wind_trace"
-cache_title = "浮冰上的刻痕"
-cache_description = "尺背刻着一长两短。湖底也传来同样的敲击声。"
-prompt_action_text = "拾起断尺"
+prompt_action_text = "拾取"
 gold_reward = 34
 contributes_to_trail = false

@@ -78,10 +78,10 @@ func _apply_final_copy() -> void:
 		title.text = "第一束晨光"
 	var sub := get_node_or_null("VBox/Sub") as Label
 	if sub != null:
-		sub.text = "天刚亮，送药的雪橇越过了山口。"
+		sub.text = "天色刚亮，送药的雪橇稳稳越过了第一道山口。"
 	var ending := get_node_or_null("VBox/EndingText") as Label
 	if ending != null:
-		ending.text = "你把岚爪交还的牵绳系在第二辆车上。\n有人正给下一趟装药。炉边留了两副碗筷。"
+		ending.text = "你把岚爪交还的牵绳系上第二辆药橇。\n村口正有人给下一班装药，炉边留好了两副温热的碗筷。"
 	var epilogue_btn := get_node_or_null("VBox/EpilogueBtn") as Button
 	if epilogue_btn != null:
 		epilogue_btn.text = "回到山脚村庄"

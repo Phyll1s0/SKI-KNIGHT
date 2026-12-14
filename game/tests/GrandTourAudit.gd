@@ -59,6 +59,10 @@ func _check_collection() -> void:
 		"survey every chapter, both saddles and the village"
 	)
 	var data = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
+	const Finds := preload("res://scripts/systems/TrailFinds.gd")
+	for key in Finds.ITEMS:
+		_expect(data.story_flags.get(key, false), "keepsake was earned on the road: " + key)
+	print("KEEPSAKES ", Finds.collected().size(), "/", Finds.ITEMS.size())
 	var rooms := 0
 	for zone in data.discovered_rooms.values():
 		rooms += zone.size()
@@ -139,6 +143,66 @@ func _check_collection() -> void:
 	)
 
 
+# Use the real letters, including any extra lines earned in this run.
+func _check_bound_pages() -> void:
+	const Ink := preload("res://scripts/ui/SummitUI.gd")
+	var book := get_tree().get_first_node_in_group("story_log_ui") as StoryLog
+	_expect(book != null, "village journal available")
+	if book == null:
+		return
+	book.open_log()
+	for id in book.get_visible_entry_ids():
+		book._by_id(id)
+		var title := book._detail_title
+		var face := title.get_theme_font("font")
+		var pixels := title.get_theme_font_size("font_size")
+		_expect(face == Ink.BRUSH_FACE, "embedded brush for " + id)
+		_expect(face.get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels).x <= title.size.x,
+			"uncut title for " + id)
+		var body := book._detail_body
+		_expect(body.pages.size() == 1, "one numbered leaf, including its signature: " + id)
+		if book._print.visible:
+			_expect(book._print.position.y + book._print.size.y * book._print.scale.y < body.position.y,
+				"illustration clears the letter: " + id)
+		for i in body.pages.size():
+			body.display(i)
+			_expect(not body.pages[i].is_empty() and body.get_content_height() <= body.size.y,
+				"complete lines on sheet %d of %s" % [i, id])
+	book.close_log()
+
+
+# The loose paper is wider than a bound page. Recheck its actual margins
+# with the fully answered village letter, without changing any read flags.
+func _check_loose_pages() -> void:
+	var checked := 0
+	for entry: Dictionary in StoryLogManager.read_entries.values():
+		if entry.type != "纸条":
+			continue
+		var parts := String(entry.body).rsplit("\n\n", true, 1)
+		_expect(parts.size() == 2, "signed letter: " + entry.id)
+		if parts.size() < 2:
+			continue
+		var note := preload("res://scenes/systems/PaperNote.tscn").instantiate() as LETTER
+		note.entry_title = entry.title
+		note.note_text = parts[0]
+		note.signature_text = parts[1]
+		add_child(note)
+		note.note_panel.show()
+		note.dim.show()
+		for step in 5:
+			await get_tree().process_frame
+		var body := note.body_label
+		_expect(body.get_line_count() <= body.get_visible_line_count() and
+				body.text.replace("\n", "") == note.note_text.replace("\n", ""), "full text: " + entry.id)
+		_expect(note.note_panel.get_global_rect().end.y < note.fold.get_global_rect().position.y,
+				"paper clears the closing action: " + entry.id)
+		if entry.id == "rescue_knot_sketch":
+			_expect(body.text.get_slice("\n", 2).length() > 4, "keep the final scarf clause together")
+		note.free()
+		checked += 1
+	_expect(checked >= 18, "all field letters, including the village reply")
+
+
 func _run() -> void:
 	pad = OS.get_cmdline_user_args().has("controller")
 	if not await _start_journey():
@@ -180,6 +244,8 @@ func _run() -> void:
 	_hold([])
 	await _frames(24)
 	_check_collection()
+	_check_bound_pages()
+	await _check_loose_pages()
 	if failures.is_empty():
 		print("GRAND_TOUR_AUDIT_OK")
 	else:

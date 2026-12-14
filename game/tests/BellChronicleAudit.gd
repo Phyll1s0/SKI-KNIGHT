@@ -155,6 +155,8 @@ func _exposures(book) -> void:
 		book.open_log()
 		book._by_id(id)
 		_check(printout.visible and not printout._reveal, "clue before answer " + id)
+		_check(book._index._prints.has("mentor_departure_warning") == (id == "mentor_route_annotation"),
+			"keep only the current volume's thumbnails while turning to " + id)
 		GameManager.set_story_flag(known[id])
 		book._by_id(id)
 		_check(printout._reveal != null, "second exposure " + id)
@@ -162,6 +164,9 @@ func _exposures(book) -> void:
 
 
 func _run() -> void:
+	var early := {"id": "boss_identity_third_lock", "type": "守锁者身份", "source": "雪崩巨人竞技场",
+			"origin": ["IceCave", "chain_crucible"]}
+	_check(Story.byline(early) == "铸锁炉心" and early.source == "雪崩巨人竞技场", "show the court's actual name")
 	var pages: Array[String] = []
 	for i in Story.VOLUMES.size():
 		var chapter: Dictionary = Story.VOLUMES[i]
@@ -227,10 +232,19 @@ func _run() -> void:
 	logbook.close_log()
 	pages.reverse()
 	for id in pages:
-		if id != "home_negatives":
+		if id not in ["home_negatives", "under_lake_signal"]:
 			_add(id)
-	_check(Story.ready(5) and not Story.complete(), "home chapter precedes colophon")
+	for id in Story.REPLIES:
+		var volume := Story.index_of(id)
+		GameManager.set_story_flag(Story.REPLIES[id], false)
+		_check(StoryLogManager.is_read(id) and not Story.stitched(id), "portrait without a parting reply: " + id)
+		_check(not Story.ready(volume) and not Story.ready(5), "no future memory on a retry: " + id)
+		GameManager.set_story_flag(Story.REPLIES[id])
+		_check(Story.ready(volume), "a keeper's last line closes the volume: " + id)
+	_check(Story.ready(5) and not Story.complete(), "the village can be read without the saddle echo")
 	_add("home_negatives")
+	_check(not Story.complete(), "the colophon still needs the two-saddle letter")
+	_add("under_lake_signal")
 	_check(Story.complete(), "colophon earned")
 	SaveSystem.save()
 	logbook.open_log()

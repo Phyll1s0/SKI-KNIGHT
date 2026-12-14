@@ -142,14 +142,14 @@ position = Vector2(360, 870)
 entry_id = "white_night_first_warning"
 entry_title = "白夜初霜碑"
 log_source = "融冰营地"
-message_text = "若霜还肯让你辨认此字，白夜便尚未张眼。"
+message_text = "若霜雪还肯让你辨认此字，石下的白夜便尚未彻底张眼。"
 
 [node name="PaperNoteCampA" parent="." instance=ExtResource("16")]
 position = Vector2(1420, 850)
 entry_id = "mentor_glacier_beacon_action"
 entry_title = "融冰烽火修复记录"
 log_source = "融冰营地"
-note_text = "我把暖炉留在退冰的水声里。今天第一次，岚爪没认出我。\n它伏低时，颈环在冰上划出了一道长痕。"
+note_text = "烽火点好了。冰坡那三道刹痕，是我留的。\n岚爪今天头一回没认出我。白夜的霜封住记性，只剩守门的老规矩。\n我借着下坡的雪势，用旧骑士剑震裂颈环上的霜壳。它认出我的手，舔了一下。\n转眼，霜又合上了。"
 signature_text = "—— 北岭守夜人"
 
 [node name="WallLeft" type="StaticBody2D" parent="."]
@@ -297,7 +297,7 @@ position = Vector2(1240, 248)
 entry_id = "first_lock_patrol_record"
 entry_title = "旧巡山道记录"
 log_source = "旧巡山廊"
-note_text = "桥上两道浅痕，桥下两道深痕。出山时空了的橇，为什么回来反而重了？\n值夜人说，有个孩子抱着信睡在暖炉旁。"
+note_text = "桥上两道浅雪痕，桥下两道深雪痕。出山时卸空了药箱的雪橇，为何折返时反而压得更沉？\n天亮前，炉边蜷着三个抱信的小孩。\n老队长守了末班，摘下雪镜，额上白了一圈。最小的伸手去擦，没擦掉。"
 signature_text = "—— 第一锁巡山记录"
 
 [node name="HiddenCacheGlacierHighRoute" parent="." instance=ExtResource("18")]
@@ -305,16 +305,12 @@ position = Vector2(1752, 252)
 interaction_radius = 78.0
 cache_id = "glacier_high_route_patrol_cache"
 gold_reward = 10
-cache_title = "旧巡山人的腰包"
-cache_description = "腰包里是旧金币，系口却用了两截红布。一个结打得紧，另一个小得只能套进孩子的手腕。"
 contributes_to_trail = false
 
 [node name="HiddenCacheGlacierArchive" parent="." instance=ExtResource("18")]
 position = Vector2(2325, 38)
 cache_id = "hidden_cache_glacier_archive"
 gold_reward = 17
-cache_title = "第一锁测绘袋"
-cache_description = "后空翻让你越过最后一段高度差。袋里收着第一锁最初的山体剖面和巡夜路线。"
 contributes_to_trail = false
 
 [node name="PaperNoteGlacierArchive" parent="." instance=ExtResource("16")]
@@ -322,7 +318,7 @@ position = Vector2(2500, 40)
 entry_id = "lockkeeper_first_archive"
 entry_title = "第一守锁者封存档案"
 log_source = "封冰档案室"
-note_text = "第一道锁从来不是为了挡住上山的人。\n它测量每一道雪痕，确认山腹里的东西有没有学会模仿我们。"
+note_text = "第一道锁从来不是为了阻拦回家的人。\n它细听每一道切过雪面的板痕，确认山腹里的白夜没有学会模仿骑士的脚步。"
 signature_text = "—— 第一锁封存档案"
 
 [node name="HighExitStepA" type="StaticBody2D" parent="."]
@@ -368,8 +364,6 @@ color = Color(0.68, 0.79, 0.94, 1.0)
 position = Vector2(3005, 146)
 cache_id = "hidden_cache_glacier_lock"
 gold_reward = 13
-cache_title = "守夜人暗格"
-cache_description = "冰川深处的守夜人把补给封在锁门上方，留给愿意爬到高处的人。"
 cache_mark_name = "第一锁门纹"
 
 [node name="SupplyPointBossAntechamber" parent="." instance=ExtResource("19")]
@@ -529,7 +523,7 @@ position = Vector2(2268, -16848)
 entry_id = "three_lock_rhyme"
 entry_title = "三锁铭文"
 log_source = "悬橇栈道"
-message_text = "第一锁听雪面，第二锁听风门，第三锁听山腹深处未停的心跳。"
+message_text = "第一锁听雪面，第二锁听风门，第三锁听山腹深处从未停歇的心跳。"
 
 ; ─ 敌人（降低早期夹击密度，保留中后段路线选择压力）────────────────
 ; ── 入口段 (FloorA, x=0~800) ──
@@ -620,7 +614,6 @@ target_scene = "res://scenes/maps/BlizzardHighlands.tscn"
 chapter_entry = true
 spawn_point_name = "FromGlacier"
 required_story_flag = "boss1_defeated"
-locked_text = "击败冰川雪豹后开启"
 
 [node name="CollisionShape2D" parent="PortalToBlizzard" index="2"]
 disabled = true

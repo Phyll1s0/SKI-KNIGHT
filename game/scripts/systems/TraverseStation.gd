@@ -24,7 +24,6 @@ func _ready() -> void:
 		post.z_index = -1
 		add_child(post)
 	GameManager.story_flag_changed.connect(_changed)
-	KeybindManager.prompt_changed.connect(_refresh)
 	_refresh()
 
 func boss_closed() -> bool:
@@ -41,7 +40,7 @@ func can_focus() -> bool:
 func use_focused() -> void:
 	if not can_focus() or SceneManager.is_world_input_blocked(): return
 	if not is_open():
-		NotificationManager.show_item_acquired(destination_name,"山锁未解。" if boss_closed() else "门闩在对面的路站。")
+		InteractionFocus.observe(self, "锁上结了霜" if boss_closed() else "门闩在另一侧")
 		return
 	if from_home and not GameManager.has_story_flag(latch):
 		GameManager.set_story_flag(latch,true)
@@ -53,7 +52,7 @@ func _changed(flag: String, _on: bool) -> void:
 
 func _refresh() -> void:
 	if survey:
-		prompt_label.text = "[ %s ]" % KeybindManager.get_prompt_text("interact")
+		prompt_label.text = ""
 		return
-	prompt_label.text = "[%s] %s" % [KeybindManager.get_prompt_text("interact"),destination_name]
+	prompt_label.text = "穿行" if is_open() else "察看"
 	post.set_depleted(not is_open())

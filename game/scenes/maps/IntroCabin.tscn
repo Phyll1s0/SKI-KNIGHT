@@ -10,7 +10,11 @@
 [ext_resource type="Script" path="res://scripts/ui/IntroCabinTutorial.gd" id="7"]
 [ext_resource type="PackedScene" path="res://scenes/systems/SavePoint.tscn" id="8"]
 [ext_resource type="Script" path="res://scripts/systems/SnowCrossing.gd" id="ledge"]
-[ext_resource type="PackedScene" path="res://scenes/systems/RescueBell.tscn" id="bell"]
+[ext_resource type="Texture2D" path="res://assets/generated/foregrounds/training_bell_foreground.png" id="bell"]
+[ext_resource type="Texture2D" path="res://assets/generated/foregrounds/survey_camera.webp" id="knot"]
+
+[sub_resource type="RectangleShape2D" id="Shape_clapper"]
+size = Vector2(28, 49)
 
 [sub_resource type="RectangleShape2D" id="Shape_floor"]
 size = Vector2(1120, 40)
@@ -27,7 +31,7 @@ size = Vector2(200, 20)
 [node name="IntroCabin" type="Node2D"]
 script = ExtResource("1")
 camera_limit_right = 1185
-camera_limit_bottom = 834
+camera_limit_bottom = 842
 
 [node name="Background" type="Sprite2D" parent="."]
 texture = ExtResource("refuge")
@@ -37,10 +41,6 @@ position = Vector2(0, 293)
 scale = Vector2(0.63, 0.63)
 
 [node name="HUD" parent="." instance=ExtResource("3")]
-
-[node name="SnowParticles" parent="HUD"]
-visible = false
-emitting = false
 
 [node name="CabinControls" type="Node" parent="."]
 script = ExtResource("7")
@@ -102,22 +102,49 @@ interaction_radius = 104.0
 entry_id = "mentor_departure_warning"
 entry_title = "逆风留言"
 log_source = "山脚小屋"
-note_text = "药橇又停在第一锁了。岚爪从没让那串铃在雪里响一整夜。\n我去看看。炉上有汤。听见两声铃，就回来吃饭。"
+note_text = "药橇又停在第一锁了。岚爪从没让那串铃在雪里空响一整夜。\n我先上去看看。炉上有汤，听见两声铃，就回来吃饭。"
 signature_text = "—— 师父"
 
 [node name="LoftStep" type="StaticBody2D" parent="."]
 position = Vector2(451,641)
 script = ExtResource("ledge")
 profile = PackedVector2Array(0,0,122,0)
+externally_skinned = true
 
 [node name="MapLoft" type="StaticBody2D" parent="."]
 position = Vector2(603,564)
 script = ExtResource("ledge")
 profile = PackedVector2Array(0,0,370,0)
-rope_rail = true
+externally_skinned = true
 
-[node name="PracticeBell" parent="." instance=ExtResource("bell")]
-position = Vector2(891,564)
+[node name="PracticeBell" type="Area2D" parent="."]
+position = Vector2(860, 330)
+z_index = -1
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+
+[node name="Clapper" type="CollisionShape2D" parent="PracticeBell"]
+position = Vector2(0, 193)
+shape = SubResource("Shape_clapper")
+
+[node name="Bronze" type="Sprite2D" parent="PracticeBell"]
+texture_filter = 2
+position = Vector2(2, 176)
+texture = ExtResource("bell")
+region_enabled = true
+region_rect = Rect2(256, 105, 62, 111)
+region_filter_clip_enabled = true
+scale = Vector2(0.82, 0.82)
+
+[node name="RedKnot" type="Sprite2D" parent="PracticeBell"]
+texture_filter = 2
+position = Vector2(-1, 208)
+texture = ExtResource("knot")
+region_enabled = true
+region_rect = Rect2(895, 418, 96, 158)
+region_filter_clip_enabled = true
+scale = Vector2(0.17, 0.17)
 
 [node name="KnotSketch" parent="." instance=ExtResource("6")]
 position = Vector2(784,547)
@@ -125,5 +152,5 @@ interaction_radius = 90.0
 entry_id = "rescue_knot_sketch"
 entry_title = "两种绳结"
 log_source = "木屋夹楼"
-note_text = "师父每送一趟药，就在铜铃上系个红布结。\n我把结画得太大了，倒像她的围巾。"
+note_text = "师父每送完一趟药，就在铜铃上系个红布结。\n我照着画进本子，却把结画得太大，倒像当年裹着我下山的那条围巾。"
 signature_text = "旧练习册 · 第七页"

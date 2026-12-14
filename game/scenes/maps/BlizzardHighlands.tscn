@@ -127,14 +127,14 @@ position = Vector2(946, 791)
 entry_id = "mentor_highland_watch_action"
 entry_title = "逆风哨塔复位记录"
 log_source = "被埋哨塔"
-message_text = "守夜人把三座测风标重新转向山顶，又拆下哨塔背风面的木板，为后来者搭出一处避风台。她没有强攻风门；她先让山路还能救人。"
+message_text = "三座测风标已重新拨向山顶，背风面的木板拆下来搭了半间避风棚。\n不必去撞风门。先把狂风读顺了，后来的人才回得去。"
 
 [node name="PaperNoteWindOutpost" parent="." instance=ExtResource("18")]
 position = Vector2(1768, 857)
 entry_id = "lockkeeper_second_wind_rule"
 entry_title = "第二守锁者风门守则"
 log_source = "横风长廊"
-note_text = "风门锁的守卫还站着。\n她举盾的时候，别跟她硬拼。绕到风背后，山会替你给出一条短路。"
+note_text = "赫尔岑还守在风门外。\n她举起铜盾时，千万别硬顶——顺着风势绕到她背后，风眼自己会为你让出一条窄路。"
 signature_text = "—— 北岭守夜人"
 
 [node name="WallLeft" type="StaticBody2D" parent="."]
@@ -287,8 +287,6 @@ label_text = "冰刃投掷解锁！"
 position = Vector2(719, 386)
 cache_id = "hidden_cache_watchtower"
 gold_reward = 65
-cache_title = "哨塔夹层补给"
-cache_description = "被埋哨塔的木梁里还夹着一包金币，旁边刻着旧巡山人的记号。"
 cache_mark_name = "旧哨塔风标"
 
 [node name="RidgeUpdraftA" parent="." instance=ExtResource("17")]
@@ -321,7 +319,7 @@ cooldown_seconds = 16.0
 [node name="ParallelSkiGate" parent="." instance=ExtResource("10")]
 position = Vector2(590, 820)
 required_skill = 1
-hint_text = "需要「平行式滑雪」技能（击败冰川雪豹后获得）"
+hint_text = "雪里有两道平行的板痕"
 safe_side = 1
 
 ; ─ 工坊商人（Zone1 安全地带，SavePoint1 旁边）──────────────────
@@ -345,7 +343,6 @@ position = Vector2(700, 650)
 shortcut_flag = "watchtower_frontcourt_shortcut"
 display_name = "哨塔维修隧道"
 destination = Vector2(2870, 835.5)
-locked_other_side_text = "隧道深处被封住了，需要从守卫前庭那一侧打开。"
 
 [node name="FrontcourtShortcutSeal" parent="." instance=ExtResource("21")]
 position = Vector2(2870, 860)
@@ -354,7 +351,6 @@ display_name = "哨塔维修隧道"
 destination = Vector2(700, 625.5)
 can_unlock_here = true
 required_skill = 0
-unlock_description = "冰刃切开了前庭封门。哨塔与守卫前庭之间的维修隧道已经双向开放。"
 
 [node name="SavePointBossApproach" parent="." instance=ExtResource("8")]
 position = Vector2(3000, 260)
@@ -409,8 +405,6 @@ target_scene = "res://scenes/maps/IceCave.tscn"
 chapter_entry = true
 spawn_point_name = "DefaultSpawn"
 required_story_flag = "boss2_defeated"
-locked_text = "击败冻结守卫后开启"
-unlocked_text = "► 前往地下冰窟"
 
 [node name="CollisionShape2D" parent="PortalToIceCave" index="2"]
 disabled = true

@@ -19,6 +19,9 @@ func _run() -> void:
 	await _frames(20)
 	for ch in "雪誓徽记剧情日志回锋纹逆风留言第一守锁者岚爪回铃手记瞭望台·":
 		_expect(load(FOLIO.INK.BRUSH).has_char(ch.unicode_at(0)), "brush glyph " + ch)
+	for line in ["驮橇行商", "行商货单", "守锁工坊", "整备", "风雪针样", "显示", "声音", "操控", "辅助", "察看", "点火", "登篮", "返航", "山路拾遗"]:
+		_check_type(line, FOLIO.INK.BRUSH_FACE)
+	_check_type("舊巡山廊", FOLIO.INK.PRINT_FACE)
 	var title := Label.new()
 	FOLIO.INK.heading(title, 38)
 	FOLIO.INK.set_title(title, "舊巡山廊")
@@ -31,10 +34,76 @@ func _run() -> void:
 	await _check_field(map)
 	await _check_chart(map)
 	await _check_hidden_entrance(map)
+	await _check_objects(map)
 	for failure in failures:
 		push_error("FIELD_FOLIO: " + failure)
 	if failures.is_empty(): print("FIELD_FOLIO_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _check_type(words: String, expected: Font) -> void:
+	var server := TextServerManager.get_primary_interface()
+	var face := FOLIO.INK.title_face(words)
+	_expect(face == expected, "face for " + words)
+	var run := server.create_shaped_text()
+	server.shaped_text_add_string(run, words, face.get_rids(), 42)
+	server.shaped_text_shape(run)
+	var glyphs := server.shaped_text_get_glyphs(run)
+	_expect(glyphs.size() == words.length(), "glyph count for " + words)
+	for glyph in glyphs:
+		_expect(glyph.font_rid == expected.get_rids()[0] and glyph.index > 0, "mixed or missing glyph in " + words)
+	server.free_rid(run)
+
+
+func _check_objects(map) -> void:
+	const Finds := preload("res://scripts/systems/TrailFinds.gd")
+	var pause = map._get_pause_menu()
+	var journal = pause.get_node("Journal")
+	for key: String in Finds.ITEMS:
+		GameManager.set_story_flag(key, false)
+	pause.open_menu()
+	pause._show_journal(true)
+	_expect(not journal.objects.visible, "nothing hinted at in an empty pack")
+	var pages := StoryLogManager.get_read_count()
+	GameManager.set_story_flag("coat_copper")
+	pause._show_journal(true)
+	journal.objects.pressed.emit()
+	var collection = journal.keepsakes
+	_expect(collection.entries == ["coat_copper"] and not collection.counter.visible, "only the recovered spool")
+	await _key(KEY_ESCAPE)
+	_expect(get_tree().paused and journal.visible and journal.objects.has_focus(), "one back returns to the index")
+	for key: String in Finds.ITEMS:
+		GameManager.set_story_flag(key)
+	pause._show_journal(true)
+	journal.objects.pressed.emit()
+	_expect(collection.entries[collection.selected] == "coat_copper", "reopening follows the item, not its slot")
+	while collection.previous.visible:
+		collection.previous.pressed.emit()
+	for key in Finds.Relics.GOODS:
+		_expect(collection.entries.has(key), "every fitting can be inspected: " + key)
+	var cutouts := {}
+	for i in collection.entries.size():
+		var id: String = collection.entries[i]
+		if i > 0 and i % collection.COUNT == 0:
+			await _key(KEY_PAGEDOWN)
+		collection.marks[i % collection.COUNT].grab_focus()
+		_expect(collection.title.text == Finds.ITEMS[id][1] and collection.stamp.texture != null, id)
+		var image: AtlasTexture = collection.stamp.texture
+		var key := image.atlas.resource_path + str(image.region)
+		_expect(not cutouts.has(key), "each memento has its own silhouette: " + id)
+		_expect(Rect2(Vector2.ZERO, image.atlas.get_size()).encloses(image.region), "illustration inside the sheet: " + id)
+		cutouts[key] = id
+		_expect(collection.title.get_theme_font("font") == FOLIO.INK.BRUSH_FACE, "legible " + id)
+		_expect(collection.letter.get_line_count() <= collection.letter.max_lines_visible, "no overflow: " + id)
+	_expect(not collection.next.visible and collection.previous.visible, "last collected spread")
+	var final_index: int = collection.selected
+	collection.marks[-1].pressed.emit()
+	collection.next.pressed.emit()
+	_expect(collection.selected == final_index, "empty slots and the end of the book never wrap")
+	await _pad(JOY_BUTTON_B)
+	_expect(journal.visible and journal.objects.has_focus(), "gamepad returns to keepsakes button")
+	_expect(pages == StoryLogManager.get_read_count(), "keepsakes never mint journal pages")
+	pause.close_menu()
+
 
 func _check_camp(map) -> void:
 	var camp = map.get_node("SavePoint1")._rest_menu

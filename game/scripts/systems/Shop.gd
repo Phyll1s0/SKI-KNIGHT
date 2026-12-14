@@ -1,6 +1,4 @@
 extends "res://scripts/systems/InteractionTarget.gd"
-# Shop — 商人/铁匠 NPC
-# 玩家进入范围后显示 [F] 提示，按 F 开/关购买面板
 
 const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHelper.gd")
 
@@ -46,8 +44,7 @@ func _ready() -> void:
 		shop_panel.offer(stock[0],stock[1],icon,stock[2],_purchase.bind(id))
 	_INTERACTION_VISUALS.expand_collision_shape(self, interaction_radius)
 	GameManager.gold_changed.connect(_refresh_ui)
-	KeybindManager.prompt_changed.connect(_refresh_input_hints)
-	_refresh_input_hints()
+	prompt_label.text = "交易" if shop_role == ROLE_MERCHANT else "整备"
 	_refresh_player_presence.call_deferred()
 
 func _process(_delta: float) -> void:
@@ -60,6 +57,8 @@ func has_open_panel() -> bool:
 	return _open
 
 func use_focused() -> void:
+	if _open and shop_panel.fold_pattern():
+		return
 	_toggle_shop()
 
 func _toggle_shop() -> void:
@@ -68,19 +67,12 @@ func _toggle_shop() -> void:
 	shop_panel.visible = _open
 	get_tree().paused = _open
 	if _open:
-		if not EquipmentManager.has_unlocked(Slots.SUIT) and not StoryLogManager.is_read("winter_pattern"):
-			var samples: Array[String] = []
-			for i in Relics.FABRIC.size():
-				samples.append("%s　·　%s" % [Relics.GOODS[Relics.FABRIC[i]][1],Relics.CLUES[i]])
-			StoryLogManager.record_entry("winter_pattern","风雪针样",
-				"「哪儿最挡风？我总看他们把旧东西留在哪儿。」\n\n"+"\n".join(samples)+"\n\n工坊压缝　·　%d G" % SUIT_COST,
-				shop_name, "商人手记")
+		shop_panel.fold_pattern()
+		if not StoryLogManager.is_read("winter_pattern"):
+			StoryLogManager.record_entry("winter_pattern", "风雪针样", Relics.PATTERN_TEXT, shop_name, "商人手记")
 		_refresh_ui()
 	else:
 		get_viewport().gui_release_focus()
-
-func _refresh_input_hints() -> void:
-	prompt_label.text = "[%s] %s" % [KeybindManager.get_prompt_text("interact"), "交易" if shop_role == ROLE_MERCHANT else "整备"]
 
 func _owned(id: int) -> bool:
 	if id == OATH: return GameManager.has_story_flag(ICE_PULSE_OATH_FLAG)

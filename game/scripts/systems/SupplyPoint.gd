@@ -3,7 +3,7 @@ extends "res://scripts/systems/InteractionTarget.gd"
 const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHelper.gd")
 
 @export var display_name: String = "雪地补给点"
-@export var prompt_action_text: String = "使用补给"
+@export var prompt_action_text: String = "补给"
 @export var interaction_radius: float = 115.0
 @export var cooldown_seconds: float = 20.0
 @export var show_notification: bool = true
@@ -19,8 +19,6 @@ func _ready() -> void:
 	set_collision_mask_value(1, false)
 	set_collision_mask_value(2, true)
 	_INTERACTION_VISUALS.expand_collision_shape(self, interaction_radius, Vector2(190.0, 120.0))
-	if not KeybindManager.prompt_changed.is_connected(_refresh_prompt):
-		KeybindManager.prompt_changed.connect(_refresh_prompt)
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 	_refresh_prompt()
@@ -62,14 +60,14 @@ func _refresh_prompt() -> void:
 	if prompt_label == null:
 		return
 	if _recovery_feedback > 0.0:
-		prompt_label.text = "生命已回满"
+		prompt_label.text = "已回满"
 	elif _cooldown_timer > 0.0 or GameManager.player_hp >= GameManager.player_max_hp:
 		prompt_label.text = ""
 	else:
-		prompt_label.text = "[%s] %s" % [
-			KeybindManager.get_prompt_text("interact"),
-			prompt_action_text,
-		]
+		prompt_label.text = prompt_action_text
+
+func offers_action() -> bool:
+	return _recovery_feedback <= 0.0
 
 func _on_body_entered(body: Node) -> void:
 	if body.is_in_group("player"):

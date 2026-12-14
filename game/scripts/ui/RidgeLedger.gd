@@ -27,6 +27,8 @@ static func bind(host: Control, leaf: Control) -> void:
 	leaf.size = SIZE
 	var binding := image(leaf,BOOK,Rect2(Vector2.ZERO,SIZE))
 	binding.stretch_mode = TextureRect.STRETCH_SCALE
+	# The leaf draws rules and gauges on its own canvas item.
+	binding.show_behind_parent = true
 	leaf.move_child(binding,0)
 	var frame := func():
 		leaf.scale = Vector2.ONE * minf(host.size.x / SIZE.x,host.size.y / SIZE.y)

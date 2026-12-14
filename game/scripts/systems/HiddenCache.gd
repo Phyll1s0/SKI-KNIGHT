@@ -24,10 +24,11 @@ static func trail_count() -> int:
 @export_multiline var cache_description: String = "你找到了一处被雪埋住的补给。"
 @export var cache_mark_name: String = ""
 @export var contributes_to_trail: bool = true
-@export var prompt_action_text: String = "打开补给"
+@export var prompt_action_text: String = "打开"
 @export var interaction_radius: float = 130.0
 
 const Relics := preload("res://scripts/systems/TrailRelics.gd")
+const Finds := preload("res://scripts/systems/TrailFinds.gd")
 const Hardware := preload("res://scripts/systems/TrailHardware.gd")
 @onready var visual_root: Hardware = $VisualRoot
 
@@ -42,16 +43,20 @@ func _ready() -> void:
 	set_collision_mask_value(1, false)
 	set_collision_mask_value(2, true)
 	_resolved_cache_id = _resolve_cache_id()
+	if Finds.ITEMS.has(_resolved_cache_id):
+		var entry: Array = Finds.ITEMS[_resolved_cache_id]
+		cache_title = entry[1]
+		cache_description = entry[2]
+	elif _resolved_cache_id == "cirque_pilot_log":
+		cache_description = Relics.PILOT_LOG
 	if Relics.SEALS.has(_resolved_cache_id):
 		GameManager.story_flag_changed.connect(_catch_released)
 	_opened = GameManager.has_story_flag(_resolved_cache_id)
-	if _keepsake() != Hardware.Part.CACHE and prompt_action_text == "打开补给":
+	if _keepsake() != Hardware.Part.CACHE and prompt_action_text == "打开":
 		prompt_action_text = "拾取"
 	prompt_label.size = Vector2(180.0, 30.0)
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_INTERACTION_VISUALS.expand_collision_shape(self, interaction_radius, Vector2(180.0, 120.0))
-	if not KeybindManager.prompt_changed.is_connected(_refresh_prompt):
-		KeybindManager.prompt_changed.connect(_refresh_prompt)
 	_refresh_prompt()
 	_apply_open_visuals(false)
 	body_entered.connect(_on_body_entered)
@@ -92,7 +97,7 @@ func _open_cache() -> void:
 		return
 	if _sealed():
 		var seal: Array = Relics.SEALS[_resolved_cache_id]
-		NotificationManager.show_item_acquired(seal[2],seal[3])
+		InteractionFocus.observe(self, seal[1], seal[2])
 		return
 	_opened = true
 	GameManager.set_story_flag(_resolved_cache_id, true)
@@ -102,33 +107,19 @@ func _open_cache() -> void:
 	if _resolved_cache_id in ["highland_wind_trace", "foundry_return_chime"] \
 			and GameManager.has_story_flag("highland_wind_trace") and GameManager.has_story_flag("foundry_return_chime"):
 		StoryLogManager.record_entry("under_lake_signal", "一长两短",
-			"湖上丢了一把尺，冰下丢了一支音叉。\n把断尺抵在耳边，敲一下。\n\n隔着一座山，师父回了两声。", "折风岬 · 回声穹桥", "回音", false)
+			"测风湖边丢了一把断尺，冰井深处落了一支音叉。\n把断尺贴在耳边，轻轻敲一下——\n\n隔着厚厚的雪山，那边干脆地回了两声。", "折风岬 · 回声穹桥", "回音", false)
 	_apply_open_visuals()
 	var part := EquipmentManager.part_for_cache(_resolved_cache_id)
-	var reward := cache_title if part.is_empty() else "%s ×1  ·  休息点改良" % part
+	var reward := cache_title if part.is_empty() else part
 	NotificationManager.show_item_acquired(reward, _make_reward_description())
 	_check_trail_completion()
 	SaveSystem.save()
 
 func _keepsake() -> Hardware.Part:
-	match _resolved_cache_id:
-		"viaduct_last_mailbag", "cirque_pilot_log", "highland_survey_fieldbook", "hidden_cache_glacier_archive":
-			return Hardware.Part.MAIL
-		"cirque_matches", "hidden_cache_training_peak", "hidden_cache_watchtower", "glacier_high_route_patrol_cache", "well_lune_part":
-			return Hardware.Part.PACK
-		"hidden_cache_glacier_lock", "hidden_cache_summit_shelf", "hidden_cache_entry_observatory":
-			return Hardware.Part.CAIRN
-		GameManager.GUIDE_COMPASS: return Hardware.Part.GUIDE_DIAL
-		GameManager.HOME_COMPASS: return Hardware.Part.HOME_DIAL
-		"cirque_blue_core", "well_prism_part":
-			return Hardware.Part.CRYSTAL
-		"back_mountain_mail": return Hardware.Part.POSTMARK
-		"back_mountain_thaw", "highland_wind_trace": return Hardware.Part.GAUGE
-		"back_mountain_sail", "well_vane_part": return Hardware.Part.SHUTTLE
-		"back_mountain_echo", "foundry_return_chime": return Hardware.Part.FORKS
-		"back_mountain_crown": return Hardware.Part.ASTROLABE
-		Hardware.SUN_BEARING: return Hardware.Part.SUN_PLATE
-		Hardware.MOON_BEARING: return Hardware.Part.MOON_PLATE
+	if _resolved_cache_id == "cirque_pilot_log":
+		return Hardware.Part.MAIL
+	if Finds.ITEMS.has(_resolved_cache_id) and not Relics.GOODS.has(_resolved_cache_id):
+		return Finds.ITEMS[_resolved_cache_id][0]
 	return Hardware.Part.CACHE
 
 func _apply_open_visuals(animate := true) -> void:
@@ -164,10 +155,7 @@ func _apply_open_visuals(animate := true) -> void:
 	visual_root.self_modulate = Color("#8d9ba8") if _opened else Color.WHITE
 
 func _refresh_prompt() -> void:
-	prompt_label.text = "[%s] %s" % [
-		KeybindManager.get_prompt_text("interact"),
-		Relics.SEALS[_resolved_cache_id][1] if _sealed() else prompt_action_text,
-	]
+	prompt_label.text = "察看" if _sealed() else prompt_action_text
 
 func _resolve_cache_id() -> String:
 	var cleaned_id := cache_id.strip_edges()

@@ -41,6 +41,7 @@ func _run() -> void:
 	_test_entry_rooms_and_speed_sampling()
 	_test_title_placement_contract()
 	await _test_skill_gate_preview_and_safety()
+	await _test_frozen_mouth()
 	_restore_skills()
 	if _failures.is_empty():
 		print("MAP_GATE_FLOW_AUDIT_OK")
@@ -157,12 +158,15 @@ func _test_skill_gate_preview_and_safety() -> void:
 	gate._on_body_entered(player)
 	_expect(player.global_position.x <= gate.global_position.x - gate.safe_return_offset + 0.1, "an 850px/s crossing is returned to the safe side")
 	_expect(is_zero_approx(player.velocity.x), "gate safety correction removes velocity toward the seal")
-	_expect(gate.hint != null and gate.hint.visible, "the failed crossing displays its requirement")
+	await get_tree().process_frame
+	_expect(not gate.has_node("HintLabel") and InteractionFocus.caption.text == gate.hint_text
+			and InteractionFocus.caption.binding.is_empty(), "failed crossing leaves one keyless clue on the HUD")
 
 	SkillManager.unlock(SkillManager.Skill.CARVING)
 	await get_tree().process_frame
 	_expect(gate.is_gate_open(), "unlocking the required ability opens the gate immediately")
 	_expect(gate.collision.disabled, "the opened gate disables its StaticBody collision")
+	_expect(gate.blocked_hint().is_empty(), "no observation remains after unlocking")
 	_expect(gate._approach_preview != null and not gate._approach_preview.visible, "the approach preview disappears after unlock")
 	player.free()
 	gate.free()
@@ -174,6 +178,60 @@ func _test_skill_gate_preview_and_safety() -> void:
 	]:
 		var scene_source := FileAccess.get_file_as_string(scene_path)
 		_expect(scene_source.contains("safe_side = 1"), "%s declares the reachable side of its ability gate" % scene_path.get_file())
+
+
+func _test_frozen_mouth() -> void:
+	var door = preload("res://scenes/systems/Portal.tscn").instantiate()
+	door.target_scene = "res://scenes/maps/IceCave.tscn"
+	door.required_story_flag = "test_frozen_mouth"
+	door.activation_direction = "right"
+	door.position = Vector2(400, 300)
+	add_child(door)
+	var player := MockPlayer.new()
+	player.collision_layer = 2
+	var shape := CollisionShape2D.new()
+	shape.shape = RectangleShape2D.new()
+	player.add_child(shape)
+	player.position = door.position + Vector2(70, -30)
+	add_child(player)
+	await get_tree().process_frame
+	_expect(not InteractionFocus.caption.visible and not door.has_node("PortalLabel"),
+			"passing a closed mouth does not label it")
+	player.velocity = Vector2.LEFT * 270.0
+	await _at_mouth(door, player, 0.0)
+	_expect(door.overlaps_body(player) and door.blocked_hint().is_empty(),
+			"no caption from the back of a one-way mouth")
+	await _at_mouth(door, player, -70.0)
+	player.velocity.x = 270.0
+	await _at_mouth(door, player, 0.0)
+	_expect(InteractionFocus.caption.text == "霜封" and InteractionFocus.caption.binding.is_empty(),
+			"only a failed crossing briefly reveals frost, not a destination or requirement")
+	door._process(1.8)
+	_expect(door.blocked_hint().is_empty(), "waiting by the timber does not repeat the clue")
+	await _at_mouth(door, player, -70.0)
+	await _at_mouth(door, player, 0.0)
+	_expect(not door.blocked_hint().is_empty(), "a new crossing can try the seal again")
+	await _at_mouth(door, player, -70.0)
+	_expect(door.blocked_hint().is_empty(), "retreat clears the clue")
+	await _at_mouth(door, player, 0.0)
+	door.required_story_flag = ""
+	door.refresh_requirement_display()
+	_expect(door.blocked_hint().is_empty(), "unsealing the exit clears the clue immediately")
+	player.free()
+	door.free()
+
+
+func _at_mouth(door: Area2D, player: CharacterBody2D, offset: float) -> void:
+	player.position = door.position + Vector2(offset, -30)
+	# A move between draws reaches the Area2D on a later physics step.
+	var inside := is_zero_approx(offset)
+	for tick in 6:
+		await get_tree().physics_frame
+		if door.overlaps_body(player) == inside:
+			break
+	_expect(door.overlaps_body(player) == inside, "the rider crossed the portal boundary")
+	await get_tree().process_frame
+	await get_tree().process_frame
 
 
 func _restore_skills() -> void:

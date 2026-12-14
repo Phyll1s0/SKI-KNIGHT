@@ -7,11 +7,14 @@ const GOLD := Color("#ffda94")
 const BRUSH_FACE := preload(BRUSH)
 const PRINT_FACE := preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 
-# Choose one face for the whole title, including titles read from old saves.
+# A system fallback may answer has_char() even if this brush has no ink
+# for that glyph. Check the embedded face before shaping the whole line.
 static func title_face(text: String) -> Font:
+	var server := TextServerManager.get_primary_interface()
+	var brush := BRUSH_FACE.get_rids()[0]
 	for i in text.length():
 		var code := text.unicode_at(i)
-		if code > 32 and not BRUSH_FACE.has_char(code):
+		if code > 32 and not server.font_has_char(brush, code):
 			return PRINT_FACE
 	return BRUSH_FACE
 

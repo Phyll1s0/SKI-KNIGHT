@@ -8,7 +8,7 @@ const Relay := preload("res://scripts/systems/HandoffBell.gd")
 const Song := preload("res://scripts/systems/RimSong.gd")
 const Prints := preload("res://scripts/patrol/SnowPrints.gd")
 const _RETURN_LAMP := preload("res://scripts/systems/ReturnLamp.gd")
-const _ENDING_VILLAGE_INTRO := "山脚没有欢呼。\n门开了一条缝。一线炉火从我的两块雪板中间，照到来时的路上。"
+const _ENDING_VILLAGE_INTRO := "山脚没有欢呼，也没有钟鼓。\n木门虚掩着开了一条缝，一线暖融融的炉火顺着门槛淌出来，刚好照在我的两块雪板之间。"
 
 var _reply: Tween
 var _lamps: Array[_RETURN_LAMP] = []
@@ -25,7 +25,7 @@ func _ready() -> void:
 		$Background/Sky.color = Color("#0e2041")
 		if not StoryLogManager.is_read("home_negatives"):
 			StoryLogManager.record_entry("home_negatives", "第六张底片",
-				"五张底片在炉边晾着。第六张，是我按的快门。\n\n师父不肯坐在镜头前，等我架好相机，早把围巾挂在了门外。\n这回，我把她的窗子也照了进去。", "山脚村庄", "底片", false)
+				"五张旧底片并排晾在炉火边。第六张，是轮到我按下的快门。\n\n师父照旧不肯坐进镜头，等我支好木架，她早把红围巾挂到了门外。\n但这回，我把她亮着灯的窗子和门前那条新雪道，一起照了进去。", "山脚村庄", "底片", false)
 			SaveSystem.save.call_deferred()
 	vista.z_index = -7
 	add_child(vista)
@@ -112,13 +112,13 @@ func _write_rescue_reply() -> void:
 		if StoryLogManager.is_read("rescue_%s_record" % route.id):
 			finds.append(route.object)
 	var ledger = $ReplyLedger
-	var opening := "桌上只有两只空碗。明天我们从山脚开始，替第一段路系上红布。" if finds.is_empty() else "我画下沿途的记号：%s。孩子从末尾往回指：「这样认，送药的人就能回家了。」" % "、".join(finds)
-	var answer := "隔壁响了一声。我把手放在铃绳上。"
+	var opening := "桌上还留着两只空碗。明天一早，我们从山脚起程，替第一段雪路重新系上红布。" if finds.is_empty() else "我在本子上画下沿途找回的物证：%s。孩子从最后一页往回指：「照着这些认路，往后送药的人就都不会迷路了。」" % "、".join(finds)
+	var answer := "隔壁屋檐轻轻响了一声。我伸出手，稳稳握住窗边的铃绳。"
 	if GameManager.has_story_flag("home_bell_answered"):
-		answer = "我敲了一声长铃。风门、矿井，两盏灯依次亮了。"
+		answer = "我拉响一声长铃。远处风门与矿井的方向，两盏灯依次应声亮起。"
 		if Relay.paired():
-			answer += "又有一线灯火从雪峰一路亮到我家窗下。"
-	ledger.note_text = opening + "\n" + answer + "楼下传来师父的声音：「这次你坐着，我盛汤。」"
+			answer += "紧接着，一线琥珀灯火从雪峰一路奔下来，亮到我家窗前。"
+	ledger.note_text = opening + "\n" + answer + "楼下传来师父轻快的声音：「这回你坐着歇会儿，换我盛汤。」"
 	ledger.body_label.text = ledger.note_text
 
 func _remember_homecoming() -> void:
@@ -135,11 +135,11 @@ func _remember_homecoming() -> void:
 func _build_intro_quote() -> String:
 	var lines: Array[String] = [_ENDING_VILLAGE_INTRO]
 	if GameManager.has_story_flag(_MENTOR_ACTION_COMPLETE_FLAG):
-		lines.append("五张旧记录摊在一起，师父画的折返线终于连上了。终点是我家的饭桌。")
+		lines.append("五份旧记录摊在饭桌上，师父五次进山画出的折返线终于首尾相接——终点不在王座，就在这口热锅旁。")
 	if GameManager.has_story_flag(_LOCKKEEPER_COMPLETE_FLAG):
-		lines.append("村口的孩子正照着新刻的木牌，念三位守锁者的名字。最拗口的那个，念了两遍。")
+		lines.append("村口新立起三块木牌。孩子正歪着头，一字一顿念岚爪、赫尔岑与奥尔玛的名字；最拗口的那个，他认真念了两遍。")
 	if GameManager.has_story_flag(_TRAIL_COMPLETE_FLAG):
-		lines.append("我把湿手套挂在新缝的开路人旗旁边。两样东西一起往下滴水。")
+		lines.append("我把湿透的手套挂在新缝的开路人旗旁，两样东西并排往下滴着化雪水。")
 	return "\n".join(lines)
 
 func _hang_station_lamps() -> void:

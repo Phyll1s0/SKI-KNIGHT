@@ -30,14 +30,8 @@ func hang(world: Node2D, at: Vector2, angle: float, north: bool) -> void:
 	frame.rotation = angle
 	swing = frame.material as ShaderMaterial
 	rider.attack_performed.connect(_strike)
-	KeybindManager.prompt_changed.connect(_legend)
-	_legend()
+	prompt_label.text = "叩铃"
 	_tint()
-
-
-func _legend() -> void:
-	prompt_label.text = "[%s] 叩铃" % KeybindManager.get_prompt_text("interact")
-
 
 func _tint() -> void:
 	frame.modulate = Color("#ffefcd") if GameManager.has_story_flag(side) else Color("#a8c3d8")

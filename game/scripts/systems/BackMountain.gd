@@ -11,23 +11,23 @@ const ROUTES := {
 	"mail":{"names":["炭窑背道","烘袋斜廊"],"mark":"烟道下的红砖烘床","tint":Color("#9e7963"),
 		"bed":[Vector2(0,566),Vector2(385,580),Vector2(740,646),Vector2(1110,665),Vector2(1460,565),Vector2(1700,554)],
 		"decks":[[Vector2(310,528),Vector2(550,495),Vector2(890,438),Vector2(1100,436)]],
-		"prize":Vector2(987,437),"item":"熏黑的邮戳","desc":"旧邮袋烘干以后，先在背面盖一道煤印，才放行下一班。"},
+		"prize":Vector2(987,437)},
 	"thaw":{"names":["蓝冰背槽","融水量台"],"mark":"带水垢的斜行升斗","tint":Color("#6ca0ab"),
 		"bed":[Vector2(0,590),Vector2(360,636),Vector2(820,678),Vector2(1230,675),Vector2(1600,615),Vector2(1930,570)],
 		"decks":[[Vector2(700,389),Vector2(1020,379),Vector2(1330,395)],[Vector2(1420,495),Vector2(1560,506)]],
-		"prize":Vector2(1050,381),"item":"第一枚水尺","desc":"铜片背后的刻度是反的：测的不是水有多深，是冰还要融多少。"},
+		"prize":Vector2(1050,381)},
 	"sail":{"names":["背风折廊","收帆横梁"],"mark":"岩檐下卷起的旧挡风布","tint":Color("#8c9890"),"reverse":true,
 		"bed":[Vector2(0,572),Vector2(300,607),Vector2(735,692),Vector2(1130,686),Vector2(1510,643),Vector2(1900,599),Vector2(2120,595)],
 		"decks":[[Vector2(596,414),Vector2(840,413),Vector2(1030,436),Vector2(1320,478),Vector2(1580,535),Vector2(1830,550)]],
-		"prize":Vector2(830,413),"item":"收帆梭","desc":"最后一幅帆没有升上桅杆。帆角的磨痕说明，它替伤员挡过整夜的风。"},
+		"prize":Vector2(830,413)},
 	"echo":{"names":["层岩鸣井","第二听音台"],"mark":"上下错开的双层听音架","tint":Color("#778cac"),
 		"bed":[Vector2(0,592),Vector2(395,627),Vector2(750,670),Vector2(1130,702),Vector2(1430,686),Vector2(1820,598),Vector2(2040,603)],
 		"decks":[[Vector2(290,523),Vector2(520,511),Vector2(760,515)],[Vector2(635,420),Vector2(900,405),Vector2(1250,392)]],
-		"prize":Vector2(1130,396),"item":"一对听音叉","desc":"两音相抵，落雪无声。井底的铜铃仍听得见破风。"},
+		"prize":Vector2(1130,396)},
 	"crown":{"names":["山背观星隙","缺月栈"],"mark":"断栈上仍朝村庄开的窄窗","tint":Color("#a19b96"),
 		"bed":[Vector2(0,564),Vector2(400,587),Vector2(782,640),Vector2(1090,673),Vector2(1470,604),Vector2(1850,543)],
 		"decks":[[Vector2(345,515),Vector2(600,488),Vector2(865,450)],[Vector2(966,448),Vector2(1200,438),Vector2(1370,456)]],
-		"prize":Vector2(1200,438),"item":"不指王座的星盘","desc":"黄铜圆盘只有一道划线。从缺月栈看去，它正好指着村庄的灯。"}
+		"prize":Vector2(1200,438)}
 }
 
 var route: Dictionary
@@ -109,8 +109,6 @@ func build(path: Node2D, map: Node2D, rooms: Array[Dictionary], hall: String, lo
 	prize.name = "Keepsake"
 	prize.position = route.prize+Vector2.UP*21
 	prize.cache_id = "back_mountain_"+station
-	prize.cache_title = route.item
-	prize.cache_description = route.desc
 	prize.contributes_to_trail = false
 	prize.gold_reward = {"mail": 6, "thaw": 9}.get(station, 24)
 	prize.interaction_radius = 78
@@ -144,7 +142,7 @@ func build(path: Node2D, map: Node2D, rooms: Array[Dictionary], hall: String, lo
 	rooms.append({"id":lower,"hidden":true,"name":route.names[0],"landmark":route.mark,"rect":camera,"camera":camera,"challenge":"沿山腹换到夹层，或寻路上架",
 		"exits":[_exit(map,lower,hall,inner_entry,hall_door),_exit(map,lower,loft,inner_exit,loft_door),
 		map.make_room_exit(lower+"_up",global_position+route.prize+Vector2.DOWN*115,"up",upper,"branch")]})
-	rooms.append({"id":upper,"hidden":true,"name":route.names[1],"landmark":route.item,"rect":deck_region,"camera":camera,"challenge":"取走旧物，再落回底道",
+	rooms.append({"id":upper,"hidden":true,"name":route.names[1],"landmark":prize.cache_title,"rect":deck_region,"camera":camera,"challenge":"取走旧物，再落回底道",
 		"challenge_flag":prize.cache_id,"exits":[map.make_room_exit(upper+"_down",global_position+route.prize,"down",lower,"branch")]})
 
 func _exit(map: Node, from: String, to: String, here: Node2D, there: Node2D) -> Dictionary:

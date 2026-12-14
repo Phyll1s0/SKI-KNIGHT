@@ -30,11 +30,7 @@ func _ready() -> void:
 	var center: Vector2 = OUTWARD[mark] if looking_out else INWARD[mark]
 	_view.set_shader_parameter("sight", Vector2(center.x,(mark+center.y)/3.0))
 	material = _view
-	KeybindManager.prompt_changed.connect(_refresh_prompt)
-	_refresh_prompt()
-
-func _refresh_prompt() -> void:
-	prompt_label.text = "[ %s ]" % KeybindManager.get_prompt_text("interact")
+	prompt_label.text = ""
 
 func can_focus() -> bool:
 	if not is_instance_valid(rider) or rider.is_traversing_depth() or not rider.is_on_floor():

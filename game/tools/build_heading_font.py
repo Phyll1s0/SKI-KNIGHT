@@ -77,7 +77,8 @@ def extend(font):
 def repertoire():
     # Include room names and journal text: a title can be assembled at runtime.
     points = set(range(32, 127))
-    points.update(map(ord, "行囊自定义项"))  # Retained for older entries.
+    # Keep previous editions legible when old letters are restored from a save.
+    points.update(map(ord, "行囊自定义项“”　事剖呀因垫如强忘恨愿扁挣捡振棒楣楚漫牲牺猎睡税筝纤肉脱许话谓负贡责赶踩辰造食属泊涸蹄颜误吸撑随"))
     for folder in ("scripts", "autoload", "scenes"):
         for path in (GAME / folder).rglob("*"):
             if path.suffix in {".gd", ".tscn", ".tres"}:
@@ -98,9 +99,15 @@ if __name__ == "__main__":
         parser.error("Choose a separate destination for the subset")
     face = TTFont(options.source, recalcTimestamp=False)
     extend(face)
+    points = repertoire()
+    # FontTools silently drops unknown codepoints. Navigation symbols use the
+    # print face, but a new name must not ship with even one missing letter.
+    missing = sorted(chr(n) for n in points - face.getBestCmap().keys() if chr(n).isalpha())
+    if missing:
+        parser.error("Missing heading glyphs: " + " ".join(missing))
     settings = subset.Options(name_IDs=["*"], name_languages=["*"], name_legacy=True, layout_features=["*"])
     job = subset.Subsetter(options=settings)
-    job.populate(unicodes=repertoire())
+    job.populate(unicodes=points)
     job.subset(face)
     face.save(options.output)
     print(f"{len(face.getBestCmap())} characters: {options.output}")

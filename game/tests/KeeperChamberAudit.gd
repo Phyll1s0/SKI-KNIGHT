@@ -48,6 +48,7 @@ func _run() -> void:
 			map._dark_ambush_active = false
 		_expect(Hall.BOUNDS.has_point(boss.position) and boss.is_on_floor(),chapter+" guardian stands on the inner floor")
 		if chapter == "SnowyPeak":
+			_expect(not map.get_node("StorySteleNoCrown").is_visible_in_tree(), "no broken crown before the duel")
 			boss.hp = ceili(boss.max_hp*0.5)+1
 			await _frames(4)
 			_expect(SoundManager._score_key==cue,"the crown holds its first arrangement above half health")
@@ -60,6 +61,8 @@ func _run() -> void:
 		var purse := GameManager.gold
 		var reward: int = {"BlizzardHighlands":56, "IceCave":80, "SnowyPeak":110}[chapter]
 		boss._die()
+		if chapter == "SnowyPeak":
+			_expect(map.get_node("StorySteleNoCrown").is_visible_in_tree(), "the crown becomes a waymark")
 		var disk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
 		_expect(disk.gold == purse + reward, chapter + " saves the full reward before any coin can touch the rider")
 		_expect(disk.story_flags.get(info[4],false),chapter+" saves before the victory sequence")

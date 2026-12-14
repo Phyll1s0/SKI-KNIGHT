@@ -344,6 +344,7 @@ func _court(x: int, room: String, actor: String, flag: String) -> bool:
 	if not saved is Dictionary or not saved.story_flags.get(flag, false):
 		_fail("unsaved victory: " + room)
 		return false
+	_check_keeper_memory(room, saved)
 	_expect(saved.gold == purse + reward and GameManager.gold == saved.gold,
 		room + " deposits the full purse before saving, without a second payout")
 	await _stop_at(2580 if room == "star_vault" else 2950)
@@ -351,6 +352,27 @@ func _court(x: int, room: String, actor: String, flag: String) -> bool:
 	await _frames(70 if room == "wind_chapel" else 75)
 	_expect(GameManager.current_room_id != room, "the defeated keeper releases " + room)
 	return true
+
+# Inspect the victory save itself. The ordinary and complete routes reach
+# each lock with different pages; neither route should unlock a memory early.
+func _check_keeper_memory(room: String, saved: Dictionary) -> void:
+	var entries: Dictionary = saved.story_log.entries
+	match room:
+		"star_vault":
+			var note: String = entries.boss_identity_first_lock.body
+			_expect("牵绳" in note and ("整星" in note) == bool(saved.story_flags.get(StoryLogManager.LENS_FLAG, false)),
+					"the lynx remembers only a reunited receipt")
+		"wind_chapel":
+			var note: String = entries.boss_identity_second_lock.body
+			_expect("铜盾" in note and ("摘手套" in note) == entries.has("woven_shelter"),
+					"the guard remembers mending the shelter")
+		"chain_crucible":
+			var note: String = entries.boss_identity_third_lock.body
+			_expect("石槽" in note and ("抢了半拍" in note) == entries.has("organ_stop"),
+					"the keeper returns the half beat")
+		"crown_sanctum":
+			_expect("最后一扇门" in entries.snow_king_last_gate_identity.body, "the last keeper's own words")
+
 
 # No fixture damage or teleport: approach without dodging, wait for the
 # real death transition, then press interact at the automatic retry spawn.

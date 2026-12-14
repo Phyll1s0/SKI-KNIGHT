@@ -8,9 +8,6 @@ const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHe
 @export var destination: Vector2 = Vector2.ZERO
 @export var can_unlock_here: bool = false
 @export var required_skill: int = -1
-@export var required_skill_name: String = "冰刃"
-@export var unlock_description: String = "封门已经打开，捷径现在可以双向使用。"
-@export var locked_other_side_text: String = "捷径需要从另一侧打开"
 
 var _player_nearby: CharacterBody2D = null
 var _travel_cooldown: float = 0.0
@@ -26,7 +23,6 @@ func _ready() -> void:
 	collision_mask = 2
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
-	KeybindManager.prompt_changed.connect(_refresh_prompt)
 	_INTERACTION_VISUALS.expand_collision_shape(self, 120.0, Vector2(170, 130))
 	mouth = Passage.new()
 	mouth.name = "MaintenanceTunnel"
@@ -67,14 +63,11 @@ func try_unlock_shortcut(
 		return true
 	if not can_unlock_here:
 		if show_notification:
-			NotificationManager.show_item_acquired(display_name, locked_other_side_text)
+			InteractionFocus.observe(self, "闩在另一侧")
 		return false
 	if required_skill >= 0 and not SkillManager.has_skill(required_skill as SkillManager.Skill):
 		if show_notification:
-			NotificationManager.show_item_acquired(
-				display_name,
-				"需要%s才能切开这层封冰。" % required_skill_name
-			)
+			InteractionFocus.observe(self, "封冰纹丝不动")
 		return false
 	return unlock_shortcut(persist_progress, show_notification)
 
@@ -83,7 +76,7 @@ func unlock_shortcut(persist_progress: bool = true, show_notification: bool = tr
 		return false
 	GameManager.set_story_flag(shortcut_flag, true)
 	if show_notification:
-		NotificationManager.show_item_acquired(display_name, unlock_description)
+		InteractionFocus.observe(self, "冰裂开了")
 	if persist_progress:
 		SaveSystem.save()
 	return true
@@ -102,8 +95,8 @@ func _apply_visual_state() -> void:
 func _refresh_prompt() -> void:
 	if prompt_label == null:
 		return
-	var action_name := "穿行" if _is_unlocked() else ("破开封门" if can_unlock_here else "检查封门")
-	prompt_label.text = "[%s] %s" % [KeybindManager.get_prompt_text("interact"), action_name]
+	var action_name := "穿行" if _is_unlocked() else ("破封" if can_unlock_here else "察看")
+	prompt_label.text = action_name
 
 func _on_body_entered(body: Node) -> void:
 	if body.is_in_group("player"):

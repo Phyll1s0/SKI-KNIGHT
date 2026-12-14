@@ -219,7 +219,7 @@ func _init() -> void:
 		"rime_valley_return",
 		{"part": Parts.DIAL, "hint": "入水的闸叶没动。"}
 	)
-	connect_route(horsehead, 0, spill_ice, LEFT, "rime_raised", "", {"hint": "旧马蹄下，一道干涸的水线。"})
+	connect_route(horsehead, 0, spill_ice, LEFT, "rime_raised", "", {"hint": "水痕已经干了。"})
 	connect_route(spill_ice, RIGHT, rime_flume, LEFT)
 	connect_route(rime_flume, RIGHT, vent_gorge, LEFT)
 	connect_route(vent_gorge, RIGHT, loop_pool, LEFT)
@@ -234,7 +234,7 @@ func _init() -> void:
 		"valve",
 		"rime_raised",
 		"上槽来水",
-		{"prop": Fittings.WINCH, "needs": "rime_inlet", "part": Parts.DIAL, "hint": "进水端压着白浪灯壁的石印。", "verb": "压水"}
+		{"prop": Fittings.WINCH, "needs": "rime_inlet", "part": Parts.DIAL, "hint": "水口留着一道浪纹。", "verb": "压水"}
 	)
 	stop(
 		shingle,
@@ -242,7 +242,7 @@ func _init() -> void:
 		"record",
 		"level_nick",
 		"刻痕",
-		{"story": "上游的刻度又矮了一指。\n那头巡雪者绕到立管背后，舔干了最后一滴水。", "prop": Fittings.GAUGE}
+		{"story": "上游水尺的刻痕又矮了一指。\n巡雪的岚爪绕到立管背后，安静舔干了渗出来的最后一滴融水，没惊动任何人。", "prop": Fittings.GAUGE}
 	)
 	stop(
 		lamp_well,
@@ -250,7 +250,7 @@ func _init() -> void:
 		"record",
 		"lamp_glove",
 		"半只绒手套",
-		{"story": "手套里缝着一把鱼刺。\n刚来这儿的时候，我以为那是师父的绣花针。", "prop": Fittings.PACK}
+		{"story": "冻硬的半只绒手套里别着一根磨光的鱼骨针。\n刚住进山脚木屋那阵，我还天真地以为，那是师父用来给雪服绣星星的银针。", "prop": Fittings.PACK}
 	)
 	stop(standpipe, 4, "guard", "rime_pipe_watch", "", {"actor": "GlacierGuard", "at": 0.325})
 	stop(standpipe, 4, "relic", "rime_gauge")
@@ -260,7 +260,7 @@ func _init() -> void:
 		"valve",
 		"rime_inlet",
 		"上游放流",
-		{"prop": Fittings.GAUGE, "needs": "rime_gauge", "part": Parts.DIAL, "hint": "轴上缺了片弧形铜片。", "verb": "嵌上弧尺"}
+		{"prop": Fittings.GAUGE, "needs": "rime_gauge", "part": Parts.DIAL, "hint": "轴上缺了片弧形铜片。", "verb": "嵌合"}
 	)
 	stop(spill_ice, 0, "medicine", "spill_tin")
 	stop(
@@ -268,8 +268,8 @@ func _init() -> void:
 		2,
 		"valve",
 		"rime_balanced",
-		"冰下的回流声",
-		{"prop": Fittings.SHUTTLE, "needs": "rime_raised", "verb": "转动分水梭"}
+		"水从旧槽流回来了",
+		{"prop": Fittings.SHUTTLE, "needs": "rime_raised", "verb": "分水"}
 	)
 	_blue_harbour()
 
@@ -309,7 +309,7 @@ func _blue_harbour() -> void:
 	link(ice_pilot, fog_hat, RIGHT, LEFT)
 	link(fog_hat, life_station, RIGHT, LEFT)
 	link(life_station, narrows, RIGHT, 6, "blue_harbour", "碎冰还没让出港口。", "hatchet_lever")
-	link(moor_line, fog_hat, 1, 3, "pilot_signal", "领航灯的背后，泊着一只小船。")
+	link(moor_line, fog_hat, 1, 3, "pilot_signal", "船还没离岸。")
 	relay(watch_jetty,1,"floating_lever",Objects.SLUICE,"灌舱",{"at":0.74})
 	power(watch_jetty,3,"floating_lever")
 	dispatch(skiff_hold,4,"lost_buoy","blue_harbour",Objects.BUOY,"拾救生圈")
@@ -317,10 +317,10 @@ func _blue_harbour() -> void:
 	power(signal_hill,6,"coals_glow")
 	relay(signal_hill,6,"lighthouse_sees",Objects.SCOPE,"望海",{"needs":"coals_glow"})
 	signal_run(ice_pilot,5,"pilot_bells",0)
-	relay(ice_pilot,6,"pilot_signal",Objects.LAMP,"回号",{"requires":["lighthouse_sees","pilot_bells"],"hint":"远处的灯亮了，还没听见这里的钟。"})
+	relay(ice_pilot,6,"pilot_signal",Objects.LAMP,"回号",{"requires":["lighthouse_sees","pilot_bells"],"hint":"灯亮了，钟没响。"})
 	relay(fog_hat,2,"cove_warm",Objects.LAMP,"引火",{"needs":"pilot_signal","hint":"高台的灯没有应答。"})
 	channel(life_station,5,"cove_warm")
-	reward(life_station,5,Objects.BUOY,"归还","第七个人","船沿齐刷刷刻了六道线。\n他们把落水的第七个人拉上来时，她还高举着不让沾水的药。",["lost_buoy","pilot_signal","cove_warm"],"栈桥下有条断了的浮索。")
+	reward(life_station,5,Objects.BUOY,"归还","第七个人","救生艇船沿齐刷刷刻着六道记号，那是冰川引水站最后留守的六个人。\n他们把落进冰湾的第七个人拽上来时，她嘴唇冻青，双臂却还高高举着那只不肯沾水的药箱。",["lost_buoy","pilot_signal","cove_warm"],"栈桥下有条断了的浮索。")
 	run_to_fork(life_station, "blue_harbour", routes.rime_tail, base(routes.rime_tail, 1, 0.64))
 
 func _rill_race() -> void:
@@ -357,13 +357,13 @@ func _rill_race() -> void:
 	link(hollow_aqueduct, sluice_house, 6, 4, "", "", "backwash")
 	relay(reflected_dam,2,"upper_weir",Objects.SLUICE,"提闸")
 	power(tube_neck,5,"upper_weir")
-	relay(blue_pump,4,"deep_pump",Objects.SLUICE,"灌泵",{"needs":"upper_weir","hint":"门楣的水痕一直延伸到倒堰。"})
+	relay(blue_pump,4,"deep_pump",Objects.SLUICE,"灌泵",{"needs":"upper_weir","hint":"泵里没水。"})
 	power(blue_pump,6,"deep_pump")
 	relay(blue_pump,6,"pump_float",Objects.BUOY,"放浮子",{"needs":"deep_pump"})
 	relay(red_pool,4,"red_pigment",Objects.SAP,"取砂",{"take":true})
 	channel(hollow_aqueduct,6,"pump_float")
 	relay(press_gate,1,"check_valve",Objects.SLUICE,"换向",{"needs":"pump_float","hint":"底泵的铜浮子没露出水。"})
-	reward(press_gate,4,Objects.SLUICE,"开百叶","第一次化开时","红砂原是师父拿来标水路的。\n水色沿暗河一点点亮起。冻住的那年，没人知道河底还藏了一条河。",["check_valve","red_pigment"],"浮子上的凹槽沾着朱砂。")
+	reward(press_gate,4,Objects.SLUICE,"开百叶","第一次化开时","朱砂原是师父用来标记暗河去向的。\n红砂顺着冰压百叶一点点亮过冻渠——大封雪冻住山谷那年，谁也没料到厚冰底下，还藏着一条肯往山下流的活水。",["check_valve","red_pigment"],"浮子上的凹槽沾着朱砂。")
 	power(sluice_house,4,"check_valve")
 
 func _tidal_clock() -> void:
@@ -407,14 +407,14 @@ func _tidal_clock() -> void:
 	link(clock_cut, low_tide, 2, 1, "", "", "inlet_freed")
 	link(ebb_chime, tide_face, 6, 3, "", "", "gap_tide")
 	link(high_tide, hour_house, 5, 4, "", "", "tide_return")
-	var face := relay(tide_face,5,"clock_hour",Objects.HOUR,"合钟盘",{"requires":["fast_catch","slow_catch"],"hint":"长针指向上游，短针落在回流线下方。"})
+	var face := relay(tide_face,5,"clock_hour",Objects.HOUR,"合钟盘",{"requires":["fast_catch","slow_catch"],"hint":"两针错开了。"})
 	signal_run(pendulum,4,"open_hour",310)
-	relay(amber_watch,3,"fast_catch",Objects.HOUR,"松摆锤",{"needs":"open_hour","hint":"来路的两面小旗还没扬起。"})
+	relay(amber_watch,3,"fast_catch",Objects.HOUR,"松摆锤",{"needs":"open_hour","hint":"旗子还垂着。"})
 	channel(clock_cut,2,"fast_catch")
 	signal_run(ebb_chime,0,"first_wave",0)
 	signal_run(ebb_chime,4,"last_wave",0)
 	channel(ebb_chime,6,"last_wave")
-	var slow := relay(slack_tide,6,"slow_catch",Objects.HOUR,"提摆锤",{"requires":["first_wave","last_wave"],"hint":"回流线的钟声一头轻一头重。"})
+	var slow := relay(slack_tide,6,"slow_catch",Objects.HOUR,"提摆锤",{"requires":["first_wave","last_wave"],"hint":"钟声一轻一重。"})
 	recall(tide_face, face, slack_tide, slow, "走回水道")
 	power(hour_house,4,"slow_catch")
-	reward(hour_house,2,Objects.HOUR,"调钟","潮水的刻度","当救援员发现两面钟都慢了，她没有校准它们。\n她把最后一个人的名字，刻在两针相遇的地方。",["clock_hour"],"两枚摆锤，一枚封在上游，一枚沉在下游。")
+	reward(hour_house,2,Objects.HOUR,"调钟","潮水的刻度","发现上下游两面潮钟都走慢了半刻，守水人并没有把它们拨快。\n她只在两根铜针重合的刻度上，轻轻刻下最后一名还没下山之人的名字。",["clock_hour"],"摆锤还没成对。")

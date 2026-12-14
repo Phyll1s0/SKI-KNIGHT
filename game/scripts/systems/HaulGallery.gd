@@ -62,7 +62,7 @@ func build(map: Node2D, definitions: Array[Dictionary], inner_door: Vector2) -> 
 		"display_name":"运药索", "prompt":"松闸", "completion":"吊篮动了。", "style":4})
 	map.get_node("StorySteleDeepLock").position = to_global(_foot(roof,2220))
 	_negative(PRINT,_foot(loft,4430),"逆行的吊篮",
-		"下山的空篮上结了霜。放大之后，底下还有一只手，攥着药橇上的红绳。","绞盘暗室")
+		"往山下放的空吊篮结满了霜。凑近底片细看，篮底还扒着一只戴破手套的小手，死死攥着药橇垂下来的红绳。","绞盘暗室")
 
 	_register(BASIN,"运药斜井",Rect2(0,0,3420,1540),"冰壁上的两道橇痕",RELEASE)
 	_register(TRESTLE,"悬橇栈道",Rect2(490,739,2790,293),"三锁铭文",StoryLogManager.get_read_flag("three_lock_rhyme"))

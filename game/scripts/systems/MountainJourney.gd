@@ -192,21 +192,29 @@ const VIEWS := {
 
 # Only the open book has a caption, and only for the trail under the skis.
 const INSCRIPTIONS := {
-	"rail_letter": ["候车铃已响过，怎么还有一车的信？", "最后一封信上的小名，我认得。"],
-	"cedar_wax": ["旧蜡的气味，像三片不同的松林。", "吊桥下，送药的灯一盏接一盏。"],
-	"night_baton": ["交棒的人回来了，湖边的灯怎么还没熄？", "灯留给最后到家的人。"],
-	"blue_harbour": ["栈桥的浮索少了一个圈。", "救上来七个人，药一点也没湿。"],
-	"rill_race": ["百叶上的红砂，是从上游来的。", "雪底下果真还有一条河。"],
-	"tidal_clock": ["两面钟停在同一刻，摆锤却不见了。", "两针相遇的时候，有人在这里等过。"],
-	"twin_vanes": ["两股风隔着回廊，谁也推不动那片帆。", "东西两翼的风，终于碰了头。"],
-	"woven_shelter": ["穿堂风一吹，织机上就缺了一线。", "布帘暖了，外头的风还在。"],
-	"rescue_kite": ["那只红鸢向着山谷，像在找人。", "山背上多了三盏往家走的灯。"],
-	"organ_stop": ["折管深处，少了半句曲子。", "空一拍，等井下答铃。"],
-	"ore_shift": ["空车和重车的磅单，为什么要钉在一起？", "卸完的空车，正好能载人回去。"],
-	"bronze_eclipse": ["河里有一轮碎了的太阳。", "下面换班的人也能看见天亮了。"],
-	"waxing_dial": ["星从东边升起，怎么又从西边升了一次？", "两座楼，原来望着同一颗星。"],
-	"old_summit": ["旗绳断了，结还在两头。", "旧旗上写的是山脚的门牌。"],
-	"earthshine": ["师父说过，夜色最淡时，别只看天上。", "远处亮着一盏等人的灯。"],
+	"rail_letter": ["袋底有封信，邮戳重得透了纸。", "学会刹车那天，整条邮路都知道了。"],
+	"cedar_wax": ["一刮旧蜡，满手松香。", "那个歪歪扭扭的圆，是我画的。"],
+	"night_baton": ["头名早到了，怎么还亮着灯？", "最后一扇门合上，我才吹灭灯。"],
+	"blue_harbour": ["船沿六道刻痕，舱里七双湿手套。", "她的袖子结了冰，药箱却是干的。"],
+	"rill_race": ["指尖沾了点红，跟师父砚底的一样。", "雪底下，一线朱砂还在往山下走。"],
+	"tidal_clock": ["两只钟，连慢都慢得一样。", "两针一碰，正好遮住那个人的名字。"],
+	"twin_vanes": ["风扯着衣角，哪来的药草香？", "两股风挤在一起，药架上一片叶也不动。"],
+	"woven_shelter": ["掀开帘子，冻硬的布刮得手疼。", "我趴下来，正好看见帘底那线灯光。"],
+	"rescue_kite": ["线轴上缠了根红头发似的细丝。", "三粒灯火，一粒比一粒低。"],
+	"organ_stop": ["铜管响到最后，总像是岔了气。", "那半拍，够队尾的人应一声。"],
+	"ore_shift": ["空车的磅单，怎么也记了份重量？", "那点分量，我小时候刚刚好。"],
+	"bronze_eclipse": ["水面碎成一片，晃得我睁不开眼。", "在井底，我也等到了一回日出。"],
+	"waxing_dial": ["这颗星，我今晚见过两回了。", "山脚推开窗，也能看见这一颗。"],
+	"old_summit": ["旗角挤满了数字，一行比一行小。", "最后那个门牌，是我家。"],
+	"earthshine": ["师父总嫌我只顾着仰头看天。", "极光一退，那点暖黄才露出来。"],
+}
+
+const STATIONS := {
+	"ForestPost": ["信袋压了一层雪，底下的松木还香。", "木屑还粘在袖口，邮铃已经跑远了。"],
+	"RimeWorks": ["水面冻得发白，尺尖却在轻轻颤。", "我把耳朵贴在冰上，听见水又走了。"],
+	"WindAbbey": ["风灌满了领口，屋脊上的钟却没响。", "风还这么大，钟声倒能传过山口了。"],
+	"ChimeFault": ["空篮碰着井沿，一下，又一下。", "吊篮转向山脚，连铁索都轻了。"],
+	"MoonTraverse": ["月亮落在刻度旁，差了指甲那么宽。", "板尖映出了月亮。桥那头也是。"],
 }
 
 
@@ -239,62 +247,49 @@ static func view(scene: Node) -> Texture2D:
 static func question(scene: Node) -> String:
 	if scene == null:
 		return ""
+	var zone := area(scene)
 	if scene.has_method("survey_routes") and is_instance_valid(scene.active):
 		var key: String = scene.active.route.get("assignment", "")
 		if INSCRIPTIONS.has(key):
 			return INSCRIPTIONS[key][int(GameManager.has_story_flag(key))]
-		if GameManager.has_story_flag(scene.book.summit_flag):
-			return ["邮车已经赶上了前面的药橇。", "水声又回到秤房底下了。", "山口的铃在顺风响。", "吊篮转向了山脚。", "桥面上终于落下了月光。"][
-				scene.book.chapter - 1
-			]
+		if STATIONS.has(zone):
+			return STATIONS[zone][int(GameManager.has_story_flag(scene.book.summit_flag))]
+	if STATIONS.has(zone):
+		return STATIONS[zone][0]
 	match GameManager.current_room_id:
 		"rescue_flag_run", "rescue_flag_roost":
 			return (
-				"师父的滑痕，刻在领滑员的罗盘上。"
+				"罗盘背面两条细痕，正好合上她的板刃。"
 				if GameManager.has_story_flag(GameManager.GUIDE_COMPASS)
-				else "回风旗谷尽头，埋着领滑员的罗盘。"
+				else "旗杆下的双痕，我在师父的旧罗盘上见过。"
 			)
 		"rescue_crown_run", "rescue_crown_roost":
-			return "归途罗盘的针尖指向山脚。" if GameManager.has_story_flag(GameManager.HOME_COMPASS) else "双旗下的刻痕，和归途罗盘的一样。"
+			return "罗盘的针只认山脚。" if GameManager.has_story_flag(GameManager.HOME_COMPASS) else "两道旗影，像罗盘上合拢的双针。"
 		"gauge_station", "gauge_basin", "gauge_traverse":
 			return (
-				"北岸的尺，为什么在听冰下的声音？"
+				"我松开手，尺背还在一下一下震。"
 				if GameManager.has_story_flag("highland_lake_gauge_raised")
-				else "北岸的缆绳，一直垂到东边那扇暖窗。"
+				else "冰下那一声闷响，震掉了缆绳上的雪。"
 			)
-	match area(scene):
+	match zone:
 		"IntroCabin", "TestMap":
-			return "两声铃响，就回家吃饭。" if GameManager.has_story_flag("final_boss_defeated") else "师父去找药橇了。山上怎么只响了一声铃？"
-		"ForestPost":
-			return "邮车的滑痕，到横锯林就断了。"
+			return "这回两声都听清了。" if GameManager.has_story_flag("final_boss_defeated") else "炉上的汤还冒着气。怎么只响了一声铃？"
 		"GlacierMaze":
-			return "药橇空着，秤盘为什么没升起来？" if not GameManager.has_story_flag("boss1_defeated") else "药橇上那缕红线，一直飘向风门。"
-		"RimeWorks":
-			return "引水渠冻住了，上闸的水尺却一直在动。"
+			return "岚爪松开嘴，牵绳上还沾着热气。" if GameManager.has_story_flag("boss1_defeated") else "橇上明明空着，秤盘却还坠着。"
 		"BlizzardHighlands":
-			return "守卫的盾，为什么朝着山下？" if not GameManager.has_story_flag("boss2_defeated") else "师父没有往上走。盾后是一架下井的梯子。"
-		"WindAbbey":
-			return "钟还挂在屋脊上，风少了一片叶子。"
+			return "师父的红线挂在铁梯上，往下垂。" if GameManager.has_story_flag("boss2_defeated") else "盾上积的雪，全朝着我来的那一面。"
 		"IceCave":
-			return (
-				"那第二声铃，是回声，还是有人在答？" if not GameManager.has_story_flag("boss3_defeated") else "锁链松了。换班表上还剩最后一个人。"
-			)
-		"ChimeFault":
-			return "空吊篮还朝着矿井，交班钟少了钟舌。"
+			return "锁链一松，我才听见他喘气。" if GameManager.has_story_flag("boss3_defeated") else "我敲快了半拍。回声也会抢拍子吗？"
 		"SnowyPeak":
-			return "最后一班，谁来接？" if not GameManager.has_story_flag("final_boss_defeated") else "山脚的灯亮了。汤还热着吗？"
-		"MoonTraverse":
-			return "月光照在断桥上，刻度却偏了一格。"
+			return "铅笔屑吹了一袖子。汤还热着吗？" if GameManager.has_story_flag("final_boss_defeated") else "风把值班表翻到了最后一格。"
 		"PackTraverse", "NorthTraverse":
 			if Relay.paired():
-				return "听清了。一声是我，两声是山那边。"
-			if GameManager.has_story_flag(Relay.NORTH):
-				return "北壁的铃绳，绷到枕木尽头就断了。"
-			if GameManager.has_story_flag(Relay.WEST):
-				return "有一截红绳，挂在矿工踩出来的窄脊上。"
-			return "三座驿站的驮铃，用的是同一根绳。" if area(scene) == "PackTraverse" else "冰脊的另一侧，传来井下的钟声。"
+				return "我只拉了一下。隔着山，有人还了两声。"
+			if GameManager.has_story_flag(Relay.NORTH) or GameManager.has_story_flag(Relay.WEST):
+				return "松开手，绳子还在往山那边收。"
+			return "旧骑士团的换班道。走了这么久，一道锁也没见着。" if zone == "PackTraverse" else "枕木上的绳槽，磨得跟驮铃下的一样深。"
 		"EndingVillage":
 			return (
-				"门开着。桌上摆了两只碗。" if GameManager.has_story_flag("descent_homecoming_complete") else "村口的板痕一直通到训练坡。"
+				"两只碗沿都烫手。" if GameManager.has_story_flag("descent_homecoming_complete") else "村口有道歪歪扭扭的刹车印。"
 			)
 	return ""

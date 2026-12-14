@@ -3,6 +3,9 @@ extends Control
 const Book := preload("res://scripts/ui/RidgeLedger.gd")
 const INK := preload("res://scripts/ui/SummitUI.gd")
 const Journey := preload("res://scripts/systems/MountainJourney.gd")
+const Spread := preload("res://scripts/ui/KeepsakeSpread.gd")
+var keepsakes: Spread
+var objects: Button
 var page: Control
 var vista: TextureRect
 var area: Label
@@ -37,7 +40,7 @@ func _ready() -> void:
 	route = Book.paragraph(page,Rect2(109,427,461,91),24,INK.IVORY,2)
 	route.name = "Route"
 	route.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	last = Book.paragraph(page,Rect2(109,524,461,48),20,Book.TEAL,1)
+	last = Book.paragraph(page,Rect2(109,514,461,74),20,Book.TEAL,2)
 	last.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	Book.title(page,"山行手记",Rect2(695,50,485,72),44)
@@ -59,8 +62,26 @@ func _ready() -> void:
 	kit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	notes = Book.button(page,"翻阅",Rect2(757,575,154,54),_open_notes)
 	notes.name = "Letters"
+	objects = Book.button(page,"拾遗",Rect2(871,575,138,54),_open_objects)
+	objects.name = "Finds"
 	leave = Book.button(page,"合上",Rect2(972,575,154,54),func(): get_parent()._show_journal(false))
 	leave.name = "Back"
+
+func _open_objects() -> void:
+	var found := Spread.Finds.collected()
+	if found.is_empty():
+		return
+	if not keepsakes:
+		keepsakes = Spread.new()
+		add_child(keepsakes)
+		keepsakes.closed.connect(_return_to_index)
+	page.hide()
+	keepsakes.open(found)
+
+func _return_to_index() -> void:
+	keepsakes.hide()
+	page.show()
+	objects.grab_focus()
 
 func _open_notes() -> void:
 	var reader := get_tree().get_first_node_in_group("story_log_ui")
@@ -77,6 +98,12 @@ func _gauges() -> void:
 	Book.gauge(page,Rect2(776,241,380,5),experience,Color("#73b5c9"))
 
 func refresh(objective: String) -> void:
+	if keepsakes:
+		keepsakes.hide()
+	page.show()
+	objects.visible = not Spread.Finds.collected().is_empty()
+	notes.position.x = 708 if objects.visible else 757
+	leave.position.x = 1017 if objects.visible else 972
 	var scene := get_tree().current_scene
 	var here := Journey.area(scene)
 	vista.texture = Journey.view(scene)
@@ -87,7 +114,14 @@ func refresh(objective: String) -> void:
 	route.text = objective
 	last.text = NotificationManager.last_entry.get_slice("：",0).get_slice("\n",0)
 	last.visible = not last.text.is_empty()
-	if last.visible: last.text = "最近  ·  "+last.text
+	if last.visible:
+		# A blocked pickup leaves just its physical detail in the open journal.
+		var recent := "最近  ·  " + last.text
+		for seal: Array in Spread.Finds.Relics.SEALS.values():
+			if last.text == seal[1]:
+				recent = seal[2]
+				break
+		last.text = recent
 	hp.text = "生命      %d / %d" % [GameManager.player_hp, GameManager.player_max_hp]
 	rank.text = "等级      %d" % GameManager.player_level
 	var needed := GameManager.exp_needed_for_next_level()

@@ -62,8 +62,6 @@ visual_style = 4
 [node name="InspectionBox" parent="." instance=ExtResource("5")]
 position = Vector2(2650, 1305)
 cache_id = "underice_inspection_box"
-cache_title = "检修员的铁匣"
-cache_description = "一枚黄铜筹码，上面是巨人交班用的手印。"
 contributes_to_trail = false
 gold_reward = 22
 

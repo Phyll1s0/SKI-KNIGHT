@@ -132,13 +132,6 @@ func _select(slot: EquipmentManager.Slot) -> void:
 	stock.text = "%s  ×%d" % [recipe.part, count]
 	if full:
 		stock.text = "改良已满"
-	elif count == 0:
-		for source: String in recipe.sources:
-			if not GameManager.has_story_flag(source):
-				stock.text += "    ·    " + recipe.sources[source]
-				break
-	elif not workshop and equipped:
-		stock.text += "    ·    可在休息点改良"
 	if not workshop:
 		stock.text = {
 			EquipmentManager.Slot.SNOWBOARD:"压住两道板刃，稳稳收住下坡的速度。",

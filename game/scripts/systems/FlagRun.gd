@@ -71,8 +71,8 @@ static func install(map: Node2D, rooms: Array[Dictionary], hard: bool) -> void:
 	var finish := ORIGIN + Vector2(end.x+126,end.y)
 	var entry := run._door(map,"RunMouth",mouth,"入谷")
 	var back := run._door(map,"RunReturn",start,"返回")
-	var exit := run._door(map,"RunFinish",finish,"下山" if hard else "回风门")
-	var bypass := run._door(map,"RunBypass",apron,"上山" if hard else "回旗谷")
+	var exit := run._door(map,"RunFinish",finish,"下山" if hard else "出谷")
+	var bypass := run._door(map,"RunBypass",apron,"上山" if hard else "入谷")
 	entry.other = back
 	back.other = entry
 	exit.other = bypass
@@ -216,9 +216,7 @@ func _ready() -> void:
 	prize.position = Vector2(width-414,course[-1].y)
 	prize.cache_id = GameManager.HOME_COMPASS if advanced else GameManager.GUIDE_COMPASS
 	prize.contributes_to_trail = false
-	prize.cache_title = "归途罗盘" if advanced else "领滑员的罗盘"
-	prize.cache_description = "守锁者收招时，首次命中恢复 3% 生命。\n针尖指向山脚。「这次换你领路。」" if advanced else "生命上限永久 +%d。\n盘背的两道滑痕，和师父旧雪板上的一样。" % GameManager.GUIDE_VITALITY
-	prize.prompt_action_text = "取下罗盘"
+	prize.prompt_action_text = "摘取"
 	prize.gold_reward = 54 if advanced else 32
 	add_child(prize)
 	var cradle := Kit.new()

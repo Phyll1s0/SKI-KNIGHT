@@ -6,7 +6,7 @@ const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHe
 @export var entry_id: String = ""
 @export var entry_title: String = "无名碑文"
 @export var log_source: String = ""
-@export var prompt_action_text: String = "查看碑文"
+@export var prompt_action_text: String = "读碑"
 @export var quote_duration: float = 5.0
 @export var interaction_radius: float = 155.0
 
@@ -24,8 +24,7 @@ func _ready() -> void:
 	prompt_label.size = Vector2(260.0, 32.0)
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_INTERACTION_VISUALS.expand_collision_shape(self, interaction_radius, Vector2(220.0, 172.0))
-	KeybindManager.prompt_changed.connect(_refresh_prompt)
-	_refresh_prompt()
+	prompt_label.text = prompt_action_text
 	_refresh_player_presence.call_deferred()
 
 func _process(_delta: float) -> void:
@@ -70,12 +69,6 @@ func _resolve_log_source() -> String:
 	if not GameManager.current_room_name.is_empty():
 		return GameManager.current_room_name
 	return "雪山旧路"
-
-func _refresh_prompt() -> void:
-	prompt_label.text = "[%s] %s" % [
-		KeybindManager.get_prompt_text("interact"),
-		prompt_action_text,
-	]
 
 func _on_body_entered(body: Node) -> void:
 	if not body.is_in_group("player"):

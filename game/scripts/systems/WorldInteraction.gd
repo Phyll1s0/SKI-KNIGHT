@@ -35,9 +35,7 @@ func _ready() -> void:
 		body_entered.connect(_on_body_entered)
 	if not body_exited.is_connected(_on_body_exited):
 		body_exited.connect(_on_body_exited)
-	if not KeybindManager.prompt_changed.is_connected(_refresh_prompt):
-		KeybindManager.prompt_changed.connect(_refresh_prompt)
-	_refresh_prompt()
+	prompt_label.text = prompt_action_text
 	_apply_completion_visual()
 	_refresh_player_presence.call_deferred()
 
@@ -67,7 +65,6 @@ func interact(persist_progress: bool = true, show_notification: bool = true) -> 
 	if heal_ratio > 0.0:
 		GameManager.heal(maxi(1, int(ceil(float(GameManager.player_max_hp) * heal_ratio))))
 	_apply_completion_visual()
-	_refresh_prompt()
 	if show_notification:
 		var result_text := completion_text
 		if gold_reward > 0:
@@ -142,13 +139,6 @@ func _apply_completion_visual() -> void:
 		(_visual_root as Hardware).set_lit(_is_complete)
 
 
-func _refresh_prompt() -> void:
-	prompt_label.text = "[%s] %s" % [
-		KeybindManager.get_prompt_text("interact"),
-		prompt_action_text,
-	]
-
-
 func _on_body_entered(body: Node) -> void:
 	if body is CharacterBody2D and body.is_in_group("player"):
 		_refresh_player_presence()
@@ -157,7 +147,6 @@ func _on_body_entered(body: Node) -> void:
 func _on_body_exited(body: Node) -> void:
 	if body == _player_nearby:
 		_player_nearby = null
-		_refresh_prompt()
 
 
 func _refresh_player_presence() -> void:
@@ -171,4 +160,3 @@ func _refresh_player_presence() -> void:
 	else:
 		var player := players[0] as CharacterBody2D
 		_player_nearby = player if within_reach(player, interaction_radius) else null
-	_refresh_prompt()

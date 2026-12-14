@@ -6,8 +6,8 @@ const _BLIZZARD_SURFACE_TEXTURE := "res://assets/generated/terrain/blizzard_hard
 const _BLIZZARD_FOREGROUND_TEXTURE := "res://assets/generated/foregrounds/blizzard_flag_foreground.png"
 const _BOSS2_DEFEATED_FLAG := "boss2_defeated"
 const _BOSS2_INTRO_SEEN_FLAG := "boss2_intro_seen"
-const _BOSS2_INTRO_QUOTE := "盾内侧的铭牌写着：风门卫长，赫尔岑。\n她背向王座、面朝来路；守的从来是不该被风吹开的第二扇门。"
-const _BOSS2_DEFEAT_QUOTE := "赫尔岑终于把盾放平了。盾后不是王座，是一条下井的梯子。\n「她来过。她没往上走，她去找风是从哪里漏出来的。」"
+const _BOSS2_INTRO_QUOTE := "盾面内侧刻着：风门卫长，赫尔岑。\n「别站风口。上一个不听的，围巾至今还挂在塔尖。」"
+const _BOSS2_DEFEAT_QUOTE := "霜从盾缘碎下来。赫尔岑把铜盾放平，露出一道垂进井里的铁梯。\n「你师父？往下走了。她嫌这儿漏风。」"
 const _BOSS2_IDENTITY_ENTRY_ID := "boss_identity_second_lock"
 const _WIND_CYCLE_DURATION := 6.0
 const _TAILWIND_WINDOW_DURATION := 2.0
@@ -40,7 +40,6 @@ var _wind_vane: Control
 
 @onready var _boss2: Node2D = $FrozenGuardBoss
 @onready var _portal_to_ice_cave: Area2D = $PortalToIceCave
-@onready var _portal_to_ice_cave_label: Label = $PortalToIceCave/PortalLabel
 @onready var _portal_to_ice_cave_collision: CollisionShape2D = $PortalToIceCave/CollisionShape2D
 
 # BaseMap 已处理 cold_zone 扣血，cold_zone = true 在场景导出属性里设置
@@ -73,7 +72,7 @@ func _setup_noncombat_interaction() -> void:
 	ensure_world_interaction({
 		"name": "RaiseLakeGauge", "id": "highland_lake_gauge_raised",
 		"position": Vector2(7520, 784), "display_name": "水房起绳机",
-		"prompt": "收紧北岸索绳", "style": 4,
+		"prompt": "收绳", "style": 4,
 		"completion": "浮标升到了红线。身后的索道重新吃上力，能载你回北岸标尺廊了。",
 	})
 	ensure_world_interaction({
@@ -81,7 +80,7 @@ func _setup_noncombat_interaction() -> void:
 		"id": "highland_wind_vane_calibrated",
 		"position": Vector2(1080, 811),
 		"display_name": "哨塔风向标",
-		"prompt": "校准风向标",
+		"prompt": "校准",
 		"completion": "风标转正。红帆卸风，顺风延长。",
 		"style": 2,
 		"gold": 24,
@@ -295,15 +294,18 @@ func _record_boss2_identity() -> void:
 	StoryLogManager.record_entry(
 		_BOSS2_IDENTITY_ENTRY_ID,
 		"第二守锁者：赫尔岑",
-		"冻结守卫曾任风门卫长。她把盾钉在门外，不是阻止骑士上山，而是防止门后的白夜寒气借风下山。" + "\n\n" + _BOSS2_INTRO_QUOTE,
-		"冻结守卫竞技场",
+		"她背向王座，面朝来路，把盾钉进了风口。" + "\n\n" + _BOSS2_INTRO_QUOTE,
+		"风眼礼堂",
 		"守锁者身份"
 	)
 
 func _on_boss2_defeated() -> void:
 	GameManager.set_story_flag(_BOSS2_DEFEATED_FLAG, true)
 	_set_ice_cave_portal_unlocked(true)
-	StoryLogManager.add_postscript(_BOSS2_IDENTITY_ENTRY_ID,_BOSS2_DEFEAT_QUOTE)
+	var ending := _BOSS2_DEFEAT_QUOTE
+	if StoryLogManager.is_read("woven_shelter"):
+		ending += "\n她捻起我袖上的红线：「西窗补上了？这下能摘手套了。」"
+	StoryLogManager.add_postscript(_BOSS2_IDENTITY_ENTRY_ID, ending)
 	SaveSystem.save()
 
 func _set_ice_cave_portal_unlocked(is_unlocked: bool) -> void:
@@ -314,8 +316,6 @@ func _set_ice_cave_portal_unlocked(is_unlocked: bool) -> void:
 	if is_instance_valid(_portal_to_ice_cave_collision):
 		_portal_to_ice_cave_collision.set_deferred("disabled", not is_unlocked)
 	_portal_to_ice_cave.get_node("TrailProp").set_barred(not is_unlocked)
-	if is_instance_valid(_portal_to_ice_cave_label):
-		_portal_to_ice_cave_label.text = "► 前往地下冰窟" if is_unlocked else "击败冻结守卫后开启"
 	if is_unlocked and _portal_to_ice_cave.has_method("refresh_requirement_display"):
 		_portal_to_ice_cave.call_deferred("refresh_requirement_display")
 

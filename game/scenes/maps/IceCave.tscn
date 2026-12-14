@@ -130,14 +130,14 @@ position = Vector2(465, 750)
 entry_id = "white_night_below_stone"
 entry_title = "石下白夜碑"
 log_source = "蓝灯洞口"
-message_text = "若你以为山顶才是尽头，就还没有听见石下的白夜。"
+message_text = "若你以为风暴只在云上肆虐，便还没有听见石层深处白夜的吐息。"
 
 [node name="PaperNoteLastRecord" parent="." instance=ExtResource("16")]
 position = Vector2(1840, 482)
 entry_id = "mentor_core_warning"
 entry_title = "师父的核心警告"
 log_source = "黑方迷道"
-note_text = "我在高处见过那个人。\n不是山把他留下，是他自己没有退。若你终究走到尽头，先裂其冠，再问其名。"
+note_text = "我在极高处见过那个人。不是这座山把他留了下来，是他自己一步未退。\n真正将醒的东西不在云巅，而在石下。若你终究走到尽头——先裂其冠，再问其名。"
 signature_text = "—— 师父"
 
 [node name="WallLeft" type="StaticBody2D" parent="."]
@@ -312,7 +312,7 @@ position = Vector2(3676, 778)
 entry_id = "third_lock_chain_truth"
 entry_title = "锁链真相碑"
 log_source = "白夜核心前庭"
-message_text = "锁链不是拖住巨人的。巨人，是压住锁链的人。"
+message_text = "这些铁链从来不是用来捆住巨人的。是巨人，用脊背替整座山压住了铁链。"
 
 [node name="ArchiveApproach" type="StaticBody2D" parent="."]
 position = Vector2(2100,490)
@@ -334,14 +334,12 @@ shape = SubResource("Sh_memory")
 position = Vector2(2070, 466)
 cache_id = "hidden_cache_upper_cave"
 gold_reward = 80
-cache_title = "钟乳石廊道暗箱"
-cache_description = "暗箱里有一枚旧登山章和几枚金币。它们被冰封着，像在等白夜过去。"
 cache_mark_name = "白夜锁片"
 
 [node name="ChainMemoryCarvingGate" parent="." instance=ExtResource("9")]
 position = Vector2(2380, 340)
 required_skill = 3
-hint_text = "卡宾切线能穿过这道回折锁槽"
+hint_text = "刃痕在锁槽里拐了弯"
 gate_height = 320.0
 safe_side = 1
 
@@ -350,16 +348,14 @@ position = Vector2(2780, 462)
 entry_id = "lockkeeper_third_chain_map"
 entry_title = "第三守锁者锁链测绘图"
 log_source = "锁链记忆室"
-note_text = "第三锁不是被巨人挣断的。师父曾从这里进入核心，把失控的锁链重新绕回山腹。她知道山顶那个人是谁，却选择先救仍在山路上的人。"
+note_text = "奥尔玛没松手。石下的寒脉又涨了一寸。\n我顺着旧槽，把两道回链绕进了山腹。\n今晚他能腾出一只手，回一声铃了。\n山顶那人我认得。先让路上的人平安回家。"
 signature_text = "—— 第三锁测绘图背面的笔迹"
-prompt_action_text = "阅读行动记录"
+prompt_action_text = "翻阅"
 
 [node name="HiddenCacheChainMemory" parent="." instance=ExtResource("17")]
 position = Vector2(3020, 462)
 cache_id = "hidden_cache_chain_memory"
 gold_reward = 55
-cache_title = "锁链测绘匣"
-cache_description = "匣中没有装备，只有师父重新布置第三锁的路线证据与余下路费。"
 cache_mark_name = ""
 contributes_to_trail = false
 
@@ -436,7 +432,6 @@ target_scene = "res://scenes/maps/SnowyPeak.tscn"
 chapter_entry = true
 spawn_point_name = "DefaultSpawn"
 required_story_flag = "boss3_defeated"
-locked_text = "击败雪崩巨人后开启"
 
 [node name="CollisionShape2D" parent="PortalToPeak" index="2"]
 disabled = true

@@ -80,4 +80,4 @@ func bind(id: String) -> void:
 
 func fit(fraction: float) -> void:
 	scale = Vector2.ONE * fraction
-	position = Vector2(40.0 + 0.5*size.x*(1.0-fraction), 210)
+	position = Vector2(40.0 + 0.5*size.x*(1.0-fraction), 190)

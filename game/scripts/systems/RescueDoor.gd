@@ -22,7 +22,6 @@ var sill := Vector2.ZERO
 func _ready() -> void:
 	add_to_group("room_shortcut")
 	GameManager.story_flag_changed.connect(_flag_changed)
-	KeybindManager.prompt_changed.connect(_refresh)
 	if into_wall or timber_hatch:
 		z_index = -1
 		prompt_label.z_index = 12
@@ -62,7 +61,7 @@ func use_focused() -> void:
 	if not can_focus() or not is_instance_valid(other):
 		return
 	if locked() and not opens_from_here:
-		NotificationManager.show_item_acquired("从另一侧闩住了" if missing_part.is_empty() else missing_part, caption)
+		InteractionFocus.observe(self, "从另一侧闩住了" if missing_part.is_empty() else missing_part)
 		return
 	if locked():
 		GameManager.set_story_flag(unlock_flag,true)
@@ -90,4 +89,4 @@ func _refresh() -> void:
 	if mouth != null: mouth.set_barred(locked())
 	$Bell.latched = locked() and not opens_from_here
 	var action := "抬闩" if locked() and opens_from_here else ("察看" if locked() else passage_verb)
-	prompt_label.text = "[%s] %s" % [KeybindManager.get_prompt_text("interact"), action]
+	prompt_label.text = action

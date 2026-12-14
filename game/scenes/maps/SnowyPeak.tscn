@@ -85,7 +85,7 @@ polygon = PackedVector2Array(2800,320, 3660,320, 3720,326, 3790,349, 3870,393, 3
 [node name="CarvingGate" parent="." instance=ExtResource("8")]
 position = Vector2(200, 840)
 required_skill = 3
-hint_text = "需要《卡宾》技能才能挑战顶峰"
+hint_text = "冰上只留下一道弧"
 safe_side = 1
 
 [node name="StorySteleSummitEntry" parent="." instance=ExtResource("14")]
@@ -93,7 +93,7 @@ position = Vector2(460, 862)
 entry_id = "mentor_summit_retreat_action"
 entry_title = "守夜人的折返路标"
 log_source = "朝圣山脊"
-message_text = "她已经走到这里，却转身重开沿途营火、放下绳索，并把总闸钥匙留给后来者。碑背只刻着一句：看见最后一扇门以后，先替山下留一条能回去的路。"
+message_text = "走到这里才明白，单靠一个人顶住山顶，换不来第二个春天。\n我折返重开了沿途营火、放好绳索，把总闸钥匙系在红绳下。\n看见最后一扇门以后——先替山下留一条能回去的路。"
 
 [node name="SummitUpdraftA" parent="." instance=ExtResource("15")]
 position = Vector2(1225, 570)
@@ -116,8 +116,8 @@ cooldown_seconds = 26.0
 position = Vector2(2927, 297)
 entry_id = "king_is_last_gate"
 entry_title = "王座前誓言"
-log_source = "王座前庭"
-message_text = "王只是风替他留下的名字。他留在这里，不过是最后一扇门。"
+log_source = "王座山门"
+message_text = "「我守到山脚最后一扇窗熄灯。」\n落款那一格，铅笔尖折在石缝里。"
 
 ; Keep the trailhead, both cave mouths and the final rest clear of patrols.
 [node name="PassDancer" parent="." instance=ExtResource("dancer")]
@@ -158,8 +158,8 @@ spawn_point_name = "FromPeak"
 position = Vector2(3430, 302)
 entry_id = "new_road_marker"
 entry_title = "新路标"
-log_source = "雪王竞技场"
-message_text = "破碎的王冠被埋进雪里，像一块新的路标。\n从今往后，这里不再叫王座。它只是通往山另一侧的路。"
+log_source = "王座山门"
+message_text = "半截断冠插进雪里。尖角朝着山脚，系上了红绳。\n背面两行新刻的小字：「往返。夜里也通。」"
 
 [node name="SnowKingBoss" parent="." instance=ExtResource("11")]
 position = Vector2(3860, -8890)
@@ -190,8 +190,6 @@ valley_floor = PackedVector2Array(0,370, 235,404, 498,466, 796,408, 992,361, 113
 position = Vector2(5080, 386)
 cache_id = "hidden_cache_summit_shelf"
 gold_reward = 110
-cache_title = "王座后方的路费"
-cache_description = "王座背后的高台藏着最后一份路费。它不像贡品，更像有人替后来者提前付过的雪道税。"
 cache_mark_name = "新路标冠纹"
 
 [node name="CableCar2" parent="." instance=ExtResource("10")]
@@ -219,8 +217,6 @@ position = Vector2(7690, 865)
 monitoring = false
 monitorable = false
 required_story_flag = "final_boss_defeated"
-locked_text = "击败雪山之王后开启"
-unlocked_text = "► 抵达山脚"
 
 [node name="CollisionShape2D" parent="PortalExit" index="2"]
 disabled = true

@@ -13,8 +13,8 @@ const ICE_ZONES: Array = [
 	[2700.0, 3200.0, 84.0],   # 冰区C：保留深冰挑战，给玩家更多修正空间
 ]
 const DEFAULT_FRICTION: float = 190.0
-const _BOSS1_INTRO_QUOTE := "旧颈环上还留着名字：岚爪，第一锁的巡雪者。\n它不是猎食者，是第一道锁留下的速度。"
-const _BOSS1_DEFEAT_QUOTE := "岚爪松开嘴。齿间挂着的不是猎物，是送药雪橇的牵绳。\n它把绳交到你手里，转身向风门刨出两道深痕。"
+const _BOSS1_INTRO_QUOTE := "旧颈环内侧刻着它的职衔：岚爪，第一锁巡雪者。\n我伸出从前被它叼破的袖口。颈环上的白霜又厚了一层。"
+const _BOSS1_DEFEAT_QUOTE := "颈环上的霜壳落了一地。岚爪闻了闻我的袖口，松开了药橇的牵绳。\n它把绳结推到我板刃前，朝风里刨了两下。"
 const _BOSS1_DEFEATED_FLAG := "boss1_defeated"
 const _BOSS1_INTRO_SEEN_FLAG := "boss1_intro_seen"
 const _BOSS1_IDENTITY_ENTRY_ID := "boss_identity_first_lock"
@@ -50,7 +50,6 @@ const _REDUCED_PLATFORM_NODES: Array[String] = [
 
 @onready var _boss1: Node2D = $IceLynxBoss
 @onready var _portal_to_blizzard: Area2D = $PortalToBlizzard
-@onready var _portal_label: Label = $PortalToBlizzard/PortalLabel
 @onready var _portal_collision: CollisionShape2D = $PortalToBlizzard/CollisionShape2D
 const VAULT := Rect2(2460,-5160,1280,720)
 const Gallery := preload("res://scripts/systems/HaulGallery.gd")
@@ -154,7 +153,7 @@ func _setup_noncombat_interaction() -> void:
 		"id": "glacier_melt_beacon_lit",
 		"position": Vector2(824, 812),
 		"display_name": "融冰营地烽火",
-		"prompt": "点亮烽火",
+		"prompt": "点燃",
 		"completion": "西侧吊篮解冻了。",
 		"style": 1,
 		"heal_ratio": 0.12,
@@ -189,7 +188,7 @@ func _build_lock_vault() -> void:
 		door.position = INNER_DOOR if inside else OUTER_DOOR
 		door.into_wall = true
 		door.keeper_index = 0
-		door.passage_verb = "出洞" if inside else "挑战岚爪"
+		door.passage_verb = "出洞" if inside else "迎战"
 		door.rider = _player
 		add_child(door)
 		if inside:
@@ -240,7 +239,7 @@ func _set_blizzard_portal_unlocked(is_unlocked: bool) -> void:
 	_return_door.set("rider",_player if is_unlocked else null)
 	$LockShutter/Col.set_deferred("disabled", is_unlocked)
 	$LockShutter.visible = not is_unlocked
-	$VaultMouth.passage_verb = "入洞" if is_unlocked else "挑战岚爪"
+	$VaultMouth.passage_verb = "入洞" if is_unlocked else "迎战"
 	$VaultMouth._refresh()
 	if not is_instance_valid(_portal_to_blizzard):
 		return
@@ -249,15 +248,13 @@ func _set_blizzard_portal_unlocked(is_unlocked: bool) -> void:
 	if is_instance_valid(_portal_collision):
 		_portal_collision.set_deferred("disabled", not is_unlocked)
 	_portal_to_blizzard.get_node("TrailProp").set_barred(not is_unlocked)
-	if is_instance_valid(_portal_label):
-		_portal_label.text = "► 前往暴风雪高地" if is_unlocked else "击败冰川雪豹后开启"
 
 func _on_boss1_defeated() -> void:
 	GameManager.set_story_flag(_BOSS1_DEFEATED_FLAG, true)
 	_set_blizzard_portal_unlocked(true)
 	var ending := _BOSS1_DEFEAT_QUOTE
 	if GameManager.has_story_flag(StoryLogManager.LENS_FLAG):
-		ending = "岚爪嗅了嗅拼好的回执，终于松开了牵绳。\n绳结里夹着师父的银线。冰窟另一头，两道雪痕伸进了风里。"
+		ending = "白霜簌簌落下。岚爪低头嗅了嗅拼成整星的旧回执，松开了药橇牵绳。\n绳结里缠着一缕师父的银线。冰窟尽头，两道熟悉的雪痕正稳稳滑进风里。"
 	StoryLogManager.add_postscript(_BOSS1_IDENTITY_ENTRY_ID,ending)
 	SaveSystem.save()
 
@@ -273,8 +270,8 @@ func _record_boss1_identity() -> void:
 	StoryLogManager.record_entry(
 		_BOSS1_IDENTITY_ENTRY_ID,
 		"第一守锁者：岚爪",
-		"雪豹颈环内侧刻着旧职衔：第一锁巡雪者。它负责辨认骑士雪痕，并以速度截住任何模仿者。" + "\n\n" + _BOSS1_INTRO_QUOTE,
-		"冰川雪豹竞技场",
+		"它在蓝冰上伏低身躯，刨出三道旧巡山痕——那是当年骑士团校速的起跑线。" + "\n\n" + _BOSS1_INTRO_QUOTE,
+		"星霜冰窟",
 		"守锁者身份"
 	)
 

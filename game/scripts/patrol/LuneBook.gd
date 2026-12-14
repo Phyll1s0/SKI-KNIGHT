@@ -263,7 +263,7 @@ func _init() -> void:
 		2,
 		"focus_halo",
 		"halo_inside",
-		{"part": Parts.SEXTANT, "hint": "目镜里的两座月台还没重合。"}
+		{"part": Parts.SEXTANT, "hint": "月影还没重合。"}
 	)
 	connect_route(
 		ring_seat, 4, axle_ledge, LEFT, "lunar_drive", "", {"part": Parts.SEXTANT, "hint": "月台的刻度停在了东面。"}
@@ -283,7 +283,7 @@ func _init() -> void:
 			"prop": Fittings.ASTROLABE,
 			"part": Parts.SEXTANT,
 			"needs": "focus_halo",
-			"hint": "游标槽外刻着两圈月影。外圈有一道划痕。",
+			"hint": "槽边刻着两弯月。",
 			"verb": "合轨"
 		}
 	)
@@ -293,12 +293,12 @@ func _init() -> void:
 		"record",
 		"two_poles",
 		"刻错的星图",
-		{"story": "这里的北，不朝着天。\n它指向山脚，指向你家的窗。", "prop": Fittings.HOME_DIAL}
+		{"story": "这座石壁上刻的北极，从来不指天顶。\n它稳稳朝向山脚，朝向那扇亮着灯的小窗。", "prop": Fittings.HOME_DIAL}
 	)
 	stop(last_orbit, 4, "guard", "orbit_watcher", "", {"actor": "AstralPriestess", "at": 0.325})
 	stop(last_orbit, 4, "relic", "moon_vernier")
 	stop(dawn_scope, 1, "medicine", "halo_tin", "", {"at": 0.26})
-	stop(moon_eye, 2, "plate", "plate_lune", "月背", {"story": "五张底片的右下角都有同一双手。\n这回，背后还照进了她的影子。"})
+	stop(moon_eye, 2, "plate", "plate_lune", "月背", {"story": "一路收齐的五张底片，右下角总露着同一双帮人扶稳相机的手。\n到了这一张，背后终于也照进了师父站在风里的影子。"})
 	run_to_fork(moon_eye, "plate_lune", dawn_scope, base(dawn_scope, 3, 0.58), Passage.SKYLIGHT)
 	stop(
 		east_eye,
@@ -310,7 +310,7 @@ func _init() -> void:
 			"prop": Fittings.GUIDE_DIAL,
 			"part": Parts.SEXTANT,
 			"needs": "moon_vernier",
-			"hint": "空着的滑槽正对着月台。",
+			"hint": "滑槽是空的。",
 			"verb": "对焦"
 		}
 	)
@@ -320,14 +320,14 @@ func _init() -> void:
 		"record",
 		"star_station",
 		"一封没寄的请假条",
-		{"story": "今夜换班，早些回家。\n小的那个，学会用双板了。", "prop": Fittings.MAIL}
+		{"story": "今夜换班，想早些回家一趟。\n当年抱下山的那个最小的孩子，今天学会用双板刹车了。", "prop": Fittings.MAIL}
 	)
 	stop(
 		wane_dock,
 		4,
 		"dial",
 		"moon_descender",
-		"星桥放下了",
+		"桥影接上了村灯",
 		{"prop": Fittings.MOON_PLATE, "needs": "lunar_drive", "hint": "极轴还没转。", "verb": "落桥"}
 	)
 	_waxing_dial()
@@ -414,15 +414,15 @@ func _waxing_dial() -> void:
 	relay(star_lobby,4,"gather_brass",Objects.SPYGLASS,"取观镜",{"take":true})
 	var lens := relay(broken_eye,4,"night_lens",Objects.LENS,"起镜",{"take":true})
 	channel(sidereal_stair,2,"night_lens")
-	relay(morning_glass,5,"dawn_light",Objects.SCOPE,"观东天",{"needs":"gather_brass","hint":"观镜的皮匣还在恒星台。","glass":Objects.SUN})
+	relay(morning_glass,5,"dawn_light",Objects.SCOPE,"观东天",{"needs":"gather_brass","hint":"镜架上空着。","glass":Objects.SUN})
 	channel(morning_glass,6,"dawn_light")
 	power(evening_glass,2,"dawn_light")
-	var dusk := relay(evening_glass,5,"dusk_light",Objects.SCOPE,"观西天",{"needs":"night_lens","hint":"水星盏下压着一面破镜。","glass":Objects.LENS,"turn":true})
+	var dusk := relay(evening_glass,5,"dusk_light",Objects.SCOPE,"观西天",{"needs":"night_lens","hint":"镜里有道裂纹。","glass":Objects.LENS,"turn":true})
 	recall(evening_glass, dusk, broken_eye, lens, "折回镜室")
 	power(star_lobby,5,"dusk_light")
 	signal_run(tilt_yard,2,"starlight",405)
 	channel(pale_scale,4,"starlight")
-	reward(pale_scale,6,Objects.MOON,"合影","两次星升","东边那颗和西边那颗，其实是同一颗。\n「你在山脚看到的，和我在山顶看到的，也是。」",["dawn_light","dusk_light","starlight"],"晨昏两座观星楼，镜面都蒙着雪。")
+	reward(pale_scale,6,Objects.MOON,"合影","两次星升","东楼测到的那颗星，和西楼守到的那一颗，原是同一颗。\n「你在山脚推窗看见的，和我在山顶守夜看见的，也是。」",["dawn_light","dusk_light","starlight"],"镜面蒙着雪。")
 	run_to_fork(pale_scale, "waxing_dial", routes.eastern_halo, base(routes.eastern_halo, 1, 0.65))
 
 func _old_summit() -> void:
@@ -462,12 +462,12 @@ func _old_summit() -> void:
 	channel(red_angle,3,"rise_one")
 	signal_run(fire_slope,2,"cross_slope",338)
 	power(fire_slope,6,"cross_slope")
-	relay(long_gaze,4,"petal",Objects.LETTERS,"取拓片",{"take":true,"story":"石面有半朵压扁的干花。\n她后来缝在我袖子上的花，和这朵一模一样。"})
+	relay(long_gaze,4,"petal",Objects.LETTERS,"取拓片",{"take":true,"story":"冰冷的石缝里压着半朵干透的雪绒花。\n大封雪过后，师父替我缝在袖口遮补丁的那朵花，和它一模一样。"})
 	long_gaze.stops.back().label = "石缝里的花"
 	leap(blue_rise,3,"rise_two")
 	channel(split_bark,6,"rise_two")
 	leap(last_banner,3,"rise_three")
-	reward(old_mark,4,Objects.PENNANT,"举旗","没有名字的峰","师父的旧旗上排着一串不认识的名字。\n回头看才发现，都是山脚挨家挨户的门牌。",["rise_one","rise_two","rise_three"],"断桥两头的旗子，要在同一跳里扬起。")
+	reward(old_mark,4,Objects.PENNANT,"举旗","没有名字的峰","师父留在雪脊上的旧旗，密密麻麻排着一串我不认得的名字。\n顺着山势回头一望才明白——那全是山脚村里挨家挨户的门牌。",["rise_one","rise_two","rise_three"],"两面旗错开了。")
 
 func _earthshine() -> void:
 	season("earthshine", 3)
@@ -510,10 +510,10 @@ func _earthshine() -> void:
 	leap(rim_light,3,"night_vault")
 	power(rim_light,6,"night_vault")
 	relay(lens_cell,3,"polar_film",Objects.PRISM,"取分色镜",{"take":true})
-	relay(white_bow,4,"sky_east",Objects.SCOPE,"对焦",{"glass":Objects.PRISM,"needs":"moon_dust","hint":"背光处需用暗镜。"})
-	relay(snow_glass,5,"sky_west",Objects.SCOPE,"合光",{"glass":Objects.SUN,"turn":true,"needs":"polar_film","hint":"北弦尽头，窄门透着彩光。"})
+	relay(white_bow,4,"sky_east",Objects.SCOPE,"对焦",{"glass":Objects.PRISM,"needs":"moon_dust","hint":"镜面太晃眼了。"})
+	relay(snow_glass,5,"sky_west",Objects.SCOPE,"合光",{"glass":Objects.SUN,"turn":true,"needs":"polar_film","hint":"只漏进一线光。"})
 	leap(crossing_ears,3,"night_arc")
 	signal_run(crossing_ears,6,"night_lap",413)
-	reward(earthrise,5,Objects.MOON,"留影","白夜里的一盏灯","极光最淡的那一刻，我看见山脚亮起了一盏灯。\n「若你先到家，给后面的人留一盏。哪怕只剩一盏。」",["sky_east","sky_west","night_arc","night_lap"],"双隙的风只肯顺着旗子吹。")
+	reward(earthrise,5,Objects.MOON,"留影","白夜里的一盏灯","极光褪得最淡的那一瞬，山脚雪原里亮起了一点微黄的灯火。\n「若你先滑回村，替后面还在路上的人留一盏灯——哪怕只剩一盏。」",["sky_east","sky_west","night_arc","night_lap"],"双隙的风只肯顺着旗子吹。")
 	channel(earthrise,6,"earthshine")
 	channel(return_glow,5,"earthshine")

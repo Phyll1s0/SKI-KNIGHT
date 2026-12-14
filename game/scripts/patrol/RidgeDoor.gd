@@ -14,7 +14,7 @@ func _ready() -> void:
 	missing_part = connection.get("hint", "另一端还拴着。")
 	passage_verb = "滑降" if connection.has("downhill") else "穿过"
 	if connection.has("vent"):
-		passage_verb = connection.vent
+		passage_verb = "折返"
 	elif connection.has("skylight"):
 		passage_verb = "登阶" if circuit.encounter_chapter == 3 else "滑降"
 	into_wall = true
@@ -32,7 +32,7 @@ func _ready() -> void:
 	elif connection.has("coach"):
 		mouth.hide()
 		$Bell.hide()
-		passage_verb = "回山路"
+		passage_verb = "乘橇"
 		preload("res://scripts/patrol/MailCoach.gd").park(self)
 		_refresh()
 	elif connection.has("chute") or get_parent().route.category == preload("res://scripts/patrol/PassBook.gd").DESCENT:
@@ -99,6 +99,6 @@ func use_focused() -> void:
 	if not can_focus():
 		return
 	if locked():
-		NotificationManager.show_item_acquired(missing_part, "")
+		InteractionFocus.observe(self, missing_part)
 		return
 	circuit.depart(self)

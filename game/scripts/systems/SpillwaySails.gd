@@ -36,7 +36,7 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 		add_child(cloth)
 		vanes.append(cloth)
 	_negative(PRINT,_foot(loft,553),"背风的一面",
-		"风门卫长背对着镜头。她把挡风的盾，撑在了一排小雪橇上。","回风轮室")
+		"风门卫长赫尔岑背对着镜头，铜盾斜斜插进雪地，替身后那一排挤满孩子的雪橇挡住了整夜暴风。","回风轮室")
 
 	var flag := StoryLogManager.get_read_flag(PRINT)
 	_register(VALE,"溢洪引槽",Rect2(0,0,3900,1300),"向东下倾的水槽",flag)

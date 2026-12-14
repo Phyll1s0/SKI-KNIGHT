@@ -151,14 +151,14 @@ position = Vector2(912, 694)
 entry_id = "mentor_broken_wind_direction"
 entry_title = "折风路标"
 log_source = "废弃训练场"
-message_text = "沿着风折断的方向往上。山先给你的那张脸，通常不是真的。"
+message_text = "沿着风折断的方向往上。山最先露给你的那张脸，往往不是真的。"
 
 [node name="PaperNoteTraining" parent="." instance=ExtResource("11")]
 position = Vector2(1050, 675)
 entry_id = "mentor_training_rule"
 entry_title = "旧训练坡批注"
 log_source = "废弃训练场"
-note_text = "小骑士，雪镜留给你了。镜框上那颗星，是岚爪的颈牌。\n小时候你总怕它。其实每回你摔倒，先跑回来找我的都是它。"
+note_text = "小骑士，旧雪镜留给你。镜框上那颗铜星，原是岚爪的颈牌。\n小时候你总躲着它走，其实每回你在训练坡摔进雪窝，先跑回来咬我衣角报信的都是它。\n别急着冲顶——先学会停住，再谈上山。"
 signature_text = "—— 师父"
 
 ; ──────────────────────────────────────────────────────────────────────
@@ -218,8 +218,6 @@ profile = PackedVector2Array(0,0, 80,-2, 160,0)
 position = Vector2(1680, 259)
 cache_id = "hidden_cache_training_peak"
 gold_reward = 8
-cache_title = "训练场旧背包"
-cache_description = "旧滑雪训练场留下的金币袋。它被藏在最高的平台上，像师父故意留给回头看的人。"
 cache_mark_name = "训练坡旧刻线"
 
 ; ════════════════════════════════════════════════════════════════════════
@@ -280,7 +278,7 @@ position = Vector2(3940, 688)
 entry_id = "mentor_route_annotation"
 entry_title = "风铃庇护所地图批注"
 log_source = "风铃庇护所"
-note_text = "末班药橇没等到回执。驿站的窗还亮着，桥下的旧邮袋却一夜比一夜重。\n今早，袋口的霜里多了一枚小小的掌印。"
+note_text = "末班药橇一直没等到回执。驿站的灯整夜亮着，桥下那只旧邮袋却一夜比一夜沉。\n今早去翻袋口，霜里多了一枚小小的掌印——和我多年前抱下山的那双一样。"
 signature_text = "—— 师父的旧地图批注"
 
 [node name="BellCourier" parent="." instance=ExtResource("courier")]
@@ -290,8 +288,6 @@ position = Vector2(4452, 516)
 position = Vector2(4590, 533)
 cache_id = "hidden_cache_entry_valley_upper"
 gold_reward = 7
-cache_title = "旧升降架工具箱"
-cache_description = "你沿着摇晃的高架绕过沟底，在废弃工具箱里找到了一袋维修金币。"
 contributes_to_trail = false
 
 [node name="GorgeRime" parent="." instance=ExtResource("gorge_ice")]
@@ -310,8 +306,6 @@ landing_drift = 98.0
 position = Vector2(4550, 292)
 cache_id = "hidden_cache_entry_observatory"
 gold_reward = 16
-cache_title = "师父的测风罗盘"
-cache_description = "获得后空翻后，你终于能回到旧升降沟最高处。盘背刻着师父曾反复测量第一道锁的风向。"
 contributes_to_trail = false
 
 [node name="PaperNoteEntryObservatory" parent="." instance=ExtResource("11")]
@@ -319,7 +313,7 @@ position = Vector2(4700, 294)
 entry_id = "mentor_first_lock_route"
 entry_title = "瞭望台测风箱留言"
 log_source = "师父瞭望台"
-note_text = "从这里看，药橇的两道雪痕一直到冰川才断。\n奇怪的是，岚爪的脚印在旁边来回走了一整夜。"
+note_text = "从这里望下去，药橇的两道板痕一直延到冰川口才断。\n奇怪的是，岚爪的爪印在空橇旁来回绕了一整夜，像在等一个它认得、却迟迟没下坡的人。"
 signature_text = "—— 师父"
 
 [node name="StorySteleGlacierPass" parent="." instance=ExtResource("10")]
@@ -327,7 +321,7 @@ position = Vector2(5000, 762)
 entry_id = "first_lock_pass_stone"
 entry_title = "第一锁山口碑"
 log_source = "第一锁山口"
-message_text = "巡雪者岚爪，值守第一锁。\n石上有一串爪印，星徽被磨得发亮。"
+message_text = "巡雪者岚爪，值守第一锁。\n碑脚留着一串极深的爪印，星徽被来往的掌心磨得发亮。"
 
 [node name="PostViaduct" type="Node2D" parent="."]
 position = Vector2(5360, 0)
@@ -367,8 +361,6 @@ wait_time = 1.2
 [node name="Mailbag" parent="." instance=ExtResource("13")]
 position = Vector2(6834, 324)
 cache_id = "viaduct_last_mailbag"
-cache_title = "末班邮袋"
-cache_description = "夹层里是旧车资，袋口写着「桥下值班房」。窗灯还亮着；在那里歇脚时，可以把这封迟到的信留下。"
 gold_reward = 8
 contributes_to_trail = false
 

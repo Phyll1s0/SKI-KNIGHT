@@ -36,14 +36,13 @@ func _ready() -> void:
 	rim.self_modulate = Color("#e7e8ed")
 	add_child(rim)
 	_update_caption()
-	KeybindManager.prompt_changed.connect(_update_caption)
 	set_physics_process(false)
 
 func _update_caption() -> void:
-	var action := "乘往云上测风所" if dock == 0 else "乘回探空台"
 	if not GameManager.has_story_flag(FIRE):
-		action = "点燃引航灯" if _has_spark() else "察看引航灯"
-	prompt_label.text = "[%s] %s" % [KeybindManager.get_prompt_text("interact"),action]
+		prompt_label.text = "点火" if _has_spark() else "察看"
+	else:
+		prompt_label.text = "登篮" if dock == 0 else "返航"
 
 func _has_spark() -> bool:
 	return GameManager.has_story_flag("cirque_matches")
@@ -63,7 +62,7 @@ func use_focused() -> void:
 	if not can_focus() or SceneManager.is_world_input_blocked(): return
 	if not GameManager.has_story_flag(FIRE):
 		if not _has_spark():
-			NotificationManager.show_item_acquired("引航灯","灯芯受了潮。锡盒上印着一顶红帐篷。")
+			InteractionFocus.observe(self, "灯芯受潮了")
 			return
 		GameManager.set_story_flag(FIRE)
 		SoundManager.play_narrative_chime()

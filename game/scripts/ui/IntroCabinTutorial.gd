@@ -56,4 +56,5 @@ func _refresh() -> void:
 	var keys := PackedStringArray()
 	for action in lesson.actions:
 		keys.append(KeybindManager.get_prompt_text(action))
-	InteractionFocus.idle_caption = "[%s] %s" % [" / ".join(keys), lesson.label]
+	InteractionFocus.idle_keys = " / ".join(keys)
+	InteractionFocus.idle_caption = lesson.label

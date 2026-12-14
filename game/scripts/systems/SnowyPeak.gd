@@ -15,7 +15,7 @@ const DESCENT_START_X: float = 4100.0
 const _PEAK_WIND_END_X := 2400.0
 const _FINAL_BOSS_DEFEATED_FLAG := "final_boss_defeated"
 const _FINAL_BOSS_INTRO_SEEN_FLAG := "final_boss_intro_seen"
-const _FINAL_BOSS_INTRO_QUOTE := "你还是踩着旧雪上来了。不是为冠，不是为恨，只因山下的火已经比风先冷。\n王只是风替我留下的名字。我留在这里，不过是最后一扇门。"
+const _FINAL_BOSS_INTRO_QUOTE := "「村口那盏灯，还亮着吗？」\n他把手搭在结满霜的冠上。「他们叫我王。其实，我只是最后一扇门。」"
 const _FINAL_BOSS_IDENTITY_ENTRY_ID := "snow_king_last_gate_identity"
 const _FINAL_ARENA_LAYOUT_NAME := "GeneratedFinalBossArenaLayout"
 const _FINAL_ENTRY_GATE_NAME := "FinalBossEntryGate"
@@ -32,8 +32,8 @@ const _DESCENT_TRIAL_FINISH_X := 7600.0
 const _DESCENT_TRIAL_TIME_LIMIT := 15.0
 const _DESCENT_TRIAL_MIN_START_SPEED := 300.0
 const _ENDING_QUOTES: Array[String] = [
-	"王冠落地。守了半生门的人，第一次让风从身边过去。",
-	"你等了一会儿。山下响了两声铃。\n师父说过：一声是问路。两声，是有人等你回来。"
+	"王冠裂开，落进深雪。守了半生门的人，头一回让风从肩头过去。",
+	"我收住板。山下传来两声铃，第二声稍微抢了一点。\n炉上的汤，不知道师父热到第几回了。"
 ]
 
 var _wind_dir: float = 1.0
@@ -53,7 +53,6 @@ var _descent_status_label: Label = null
 @onready var _snow_king: Node2D = $SnowKingBoss
 @onready var _post_boss_savepoints: Array[Area2D] = []
 @onready var _exit_portal: Area2D = $PortalExit
-@onready var _exit_portal_label: Label = $PortalExit/PortalLabel
 @onready var _exit_portal_collision: CollisionShape2D = $PortalExit/CollisionShape2D
 
 func _ready() -> void:
@@ -80,7 +79,7 @@ func _setup_noncombat_interaction() -> void:
 		"id": "summit_cable_winch_started",
 		"position": Vector2(3650, 302),
 		"display_name": "新雪道缆车总闸",
-		"prompt": "启动总闸",
+		"prompt": "合闸",
 		"completion": "谷底的两条缆索重新绷紧了。",
 		"style": 4,
 	})
@@ -589,6 +588,7 @@ func _ensure_final_ending_visuals() -> void:
 	visuals.add_child(dawn)
 
 func _set_final_ending_visuals_visible(is_visible: bool) -> void:
+	$StorySteleNoCrown.visible = is_visible
 	if _final_ending_visuals != null:
 		_final_ending_visuals.visible = is_visible
 
@@ -609,9 +609,9 @@ func _record_final_boss_identity() -> void:
 	StoryLogManager.record_entry(
 		_FINAL_BOSS_IDENTITY_ENTRY_ID,
 		"最后一扇门：初代守山者",
-		"所谓雪山之王，是雪痕骑士团第一位守山者。他以王冠与肉身压住白夜之核最后的裂口，王名只是漫长职责留下的误称。" + "\n\n" + _FINAL_BOSS_INTRO_QUOTE,
-		"断冠王座",
-		"最终真相"
+		"他站在白夜最深的裂口。披风里露出一角旧袖章，和邮袋上的落款一样淡。" + "\n\n" + _FINAL_BOSS_INTRO_QUOTE,
+		"无冠圣堂",
+		"守锁者身份"
 	)
 
 func _lock_final_boss_arena() -> void:
@@ -645,7 +645,5 @@ func _set_exit_portal_unlocked(is_unlocked: bool) -> void:
 	if is_instance_valid(_exit_portal_collision):
 		_exit_portal_collision.set_deferred("disabled", not is_unlocked)
 	_exit_portal.get_node("TrailProp").set_barred(not is_unlocked)
-	if is_instance_valid(_exit_portal_label):
-		_exit_portal_label.text = "► 抵达山脚" if is_unlocked else "击败雪山之王后开启"
 	if is_unlocked and _exit_portal.has_method("refresh_requirement_display"):
 		_exit_portal.call_deferred("refresh_requirement_display")

@@ -1,6 +1,7 @@
 extends "res://scripts/systems/InteractionTarget.gd"
 
 const Ink := preload("res://scripts/ui/SummitUI.gd")
+const Print := preload("res://scripts/ui/Letterpress.gd")
 const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHelper.gd")
 
 @export_multiline var note_text: String = ""
@@ -8,7 +9,7 @@ const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHe
 @export var entry_title: String = "师父的留言"
 @export var log_source: String = ""
 @export var signature_text: String = "—— 师父"
-@export var prompt_action_text: String = "阅读纸条"
+@export var prompt_action_text: String = "读信"
 @export var interaction_radius: float = 108.0
 
 @onready var dim: ColorRect = $NoteCanvas/Dim
@@ -42,12 +43,24 @@ func _ready() -> void:
 	_INTERACTION_VISUALS.expand_collision_shape(self, interaction_radius, Vector2(200.0, 130.0))
 	_apply_note_font_overrides()
 	fold.pressed.connect(_toggle_note)
-	body_label.text = note_text
+	body_label.resized.connect(_set_lines)
+	_set_lines()
 	Ink.set_title(title_label, entry_title)
 	signature_label.text = signature_text
-	KeybindManager.prompt_changed.connect(_refresh_input_hints)
-	_refresh_input_hints()
+	prompt_label.text = prompt_action_text
+	fold.text = "收起"
 	_refresh_player_presence.call_deferred()
+
+func _set_lines() -> void:
+	if body_label.size.x <= 0.0:
+		body_label.text = note_text
+		return
+	var paragraphs := note_text.split("\n")
+	var font := body_label.get_theme_font("font")
+	var pixels := body_label.get_theme_font_size("font_size")
+	for i in paragraphs.size():
+		paragraphs[i] = Print.compose(paragraphs[i], font, pixels, body_label.size.x)
+	body_label.text = "\n".join(paragraphs)
 
 func _process(_delta: float) -> void:
 	_refresh_player_presence()
@@ -64,13 +77,6 @@ func has_open_panel() -> bool:
 func use_focused() -> void:
 	_toggle_note()
 
-func _refresh_input_hints() -> void:
-	prompt_label.text = "[%s] %s" % [
-		KeybindManager.get_prompt_text("interact"),
-		prompt_action_text,
-	]
-	fold.text = "[ %s ]  收起" % KeybindManager.get_prompt_text("interact")
-
 func _apply_note_font_overrides() -> void:
 	Ink.heading(title_label, 39)
 	title_label.add_theme_color_override("font_color", Color("#233645"))
@@ -84,6 +90,7 @@ func _toggle_note() -> void:
 	dim.visible = _open
 	note_panel.visible = _open
 	if _open:
+		_set_lines()
 		note_panel.pivot_offset = note_panel.size * 0.5
 		_unfold = create_tween().set_parallel(true).set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 		_unfold.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)

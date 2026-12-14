@@ -105,8 +105,6 @@ func build(map: Node2D, rooms: Array[Dictionary], design: Dictionary) -> void:
 	cache.name = "RefitCache"
 	cache.cache_id = "well_%s_part" % route.key
 	cache.position = route.cache + Vector2.UP * 21
-	cache.cache_title = route.names[2]
-	cache.cache_description = ["风帆的银线，仍带着余温。", "冰瀑磨亮了这一片晶石。", "月光下，旧雪服的银衬依然完好。"][route.mark]
 	cache.gold_reward = 10
 	cache.interaction_radius = 76
 	cache.contributes_to_trail = false

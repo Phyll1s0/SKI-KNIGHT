@@ -253,7 +253,7 @@ func _init() -> void:
 			"needs": "wind_pivot_free",
 			"part": Parts.VANE,
 			"verb": "翻叶",
-			"hint": "西窗外的帆轴不转了。"
+			"hint": "帆轴不转了。"
 		}
 	)
 	stop(
@@ -262,7 +262,7 @@ func _init() -> void:
 		"record",
 		"tattered_sleeve",
 		"旗手的袖记",
-		{"prop": Fittings.POSTMARK, "story": "塔里吹下来的风，带着松脂和红布纤维。\n整面西窗的叶柄，都搁在换叶台。"}
+		{"prop": Fittings.POSTMARK, "story": "塔里漏下来的穿堂风里，混着松脂味和撕碎的红帆布线头。\n整面西窗卸下来的风车叶柄，此刻全都搁在换叶台边。"}
 	)
 	stop(
 		fold_closet,
@@ -270,7 +270,7 @@ func _init() -> void:
 		"record",
 		"inverted_sails",
 		"反向的帆",
-		{"story": "「师父，井里哪有风？」\n「但有光呀。」\n帆的里衬上留着三道细长的彩边。", "prop": Fittings.SHUTTLE}
+		{"story": "「师父，地下冰井里哪来的风？」\n「没有风，但能把上面的光折下去。」\n帆布里衬的折角上，还留着折光棱镜透出的三道细长彩边。", "prop": Fittings.SHUTTLE}
 	)
 	stop(blue_transom, 4, "relic", "abbey_prism")
 	run_to_fork(blue_transom, "abbey_prism", slack_hall, base(slack_hall, 1, 0.63), Passage.SKYLIGHT)
@@ -290,7 +290,7 @@ func _init() -> void:
 		5,
 		"fan",
 		"wake_bell_moving",
-		"旗绳绷紧了",
+		"背风面也响了一声",
 		{"prop": Fittings.FORKS, "needs": "abbey_veered", "verb": "提旗"}
 	)
 	_twin_vanes()
@@ -333,7 +333,7 @@ func _twin_vanes() -> void:
 	link(sail_cloister, east_cloth, RIGHT, LEFT)
 	link(east_cloth, spire_knot, RIGHT, 1, "", "", "draper_hoist")
 	link(east_cloth, cloud_spokes, 0, 2, "", "", "overlap")
-	link(lee_quarry, boreal_porch, 4, 2, "east_wheel", "东翼的绳索还没收紧。", "crosswind_hook")
+	link(lee_quarry, boreal_porch, 4, 2, "east_wheel", "绳索还松着。", "crosswind_hook")
 	relay(cloud_spokes,4,"west_wheel",Objects.SAIL,"拨帆")
 	channel(cloud_spokes,6,"west_wheel")
 	channel(wind_mill,2,"west_wheel")
@@ -344,7 +344,7 @@ func _twin_vanes() -> void:
 	run_to_fork(east_cloth, "east_wheel", wind_mill, Land.foot(mill_walk, wind_mill.sections[1].mid + 339.0))
 	power(spire_knot,1,"east_wheel")
 	power(boreal_porch,2,"east_wheel")
-	reward(wind_mill,1,Objects.SAIL,"合帆","剪开的云","东翼把风送进了云里，西翼又把它吹回来。\n师父总把晾药的布架在这两股风交手的地方。",["west_wheel","east_wheel"],"长索一头绕过西齿，一头伸向北檐。")
+	reward(wind_mill,1,Objects.SAIL,"合帆","剪开的云","东翼风轮把狂风送进云端，西翼又把残风卷回修院。\n师父总把给孩子们晾药草的布架，支在这两股风交手后恰好安静的空当里。",["west_wheel","east_wheel"],"两股风错开了。")
 
 func _woven_shelter() -> void:
 	season("woven_shelter", 2)
@@ -384,12 +384,12 @@ func _woven_shelter() -> void:
 	power(dyer_hall,4,"red_bobbin")
 	link(dyer_hall,bright_loom,4,2,"ready_loom","梭子没落在织机上。","leaving_loom")
 	relay(shuttle_hull,4,"ash_shuttle",Objects.SHUTTLE,"取梭",{"take":true})
-	relay(spare_bed,4,"spare_lining",Objects.QUILT,"收毡",{"take":true,"story":"这层衬布下，藏了一双给小孩子的针织手套。\n五个指尖各有一颗星。"})
+	relay(spare_bed,4,"spare_lining",Objects.QUILT,"收毡",{"take":true,"story":"掀开这层厚毡衬里，底下整整齐齐压着一双给小孩子织的毛线手套。\n五只指尖各绣着一颗小小的星，针脚虽歪，却密得透不进一丝风。"})
 	spare_bed.stops.back().label = "小号的衬里"
-	relay(bright_loom,5,"ready_loom",Objects.LOOM,"穿梭",{"requires":["ash_shuttle","red_bobbin"],"hint":"横梭拉在左间。红线从晒布场垂下来。"})
+	relay(bright_loom,5,"ready_loom",Objects.LOOM,"穿梭",{"requires":["ash_shuttle","red_bobbin"],"hint":"梭眼里还缺根线。"})
 	signal_run(fray_cliff,3,"braid_weft",0)
-	relay(knot_row,6,"strung_warp",Objects.BANNER,"织毯",{"requires":["ready_loom","braid_weft"],"lining":true,"hint":"流苏岩的铜铃穿着线。没穿雪服，得借悬梭间下面那床毡。"})
-	reward(camp_cloth,5,Objects.LOOM,"支帐","门帘上多了一道线","傍晚回来的巡山员把湿透的红布掀起一角。\n隔着一层绒，孩子们数星星的声音小了许多。",["strung_warp"],"帐绳另一头在百结廊。")
+	relay(knot_row,6,"strung_warp",Objects.BANNER,"织毯",{"requires":["ready_loom","braid_weft"],"lining":true,"hint":"少一层挡风的衬。"})
+	reward(camp_cloth,5,Objects.LOOM,"支帐","门帘上多了一道线","傍晚归队的巡山员掀开冻得发硬的红布帘，抖落一身碎雪。\n添了厚绒，孩子们又贴着帘子数星星了。\n老队长把帘子下沿折高一指，说末班回来的人，隔着雪也好看见灯。",["strung_warp"],"帐绳还松着。")
 
 func _rescue_kite() -> void:
 	season("rescue_kite", 0)
@@ -429,7 +429,7 @@ func _rescue_kite() -> void:
 	link(tie_light, kite_yard, 0, 5, "", "", "hill_dawn")
 	dispatch(folded_wing,2,"swallow_haul","rescue_kite",Objects.KITE,"系上红鸢")
 	power(reel_cave,1,"swallow_haul")
-	relay(reel_cave,4,"cotton_reel",Objects.REEL,"接长索",{"needs":"swallow_haul","hint":"担架道尽头的红布垂在雪上。","take":true})
+	relay(reel_cave,4,"cotton_reel",Objects.REEL,"接长索",{"needs":"swallow_haul","hint":"绳子还短一截。","take":true})
 	channel(feather_gap,6,"cotton_reel")
 	signal_run(shrine_drum,4,"sound_for_help",0)
 	channel(shrine_drum,6,"sound_for_help")
@@ -439,4 +439,4 @@ func _rescue_kite() -> void:
 	channel(lost_train,6,"light_for_help")
 	signal_run(paper_wing,4,"gather_wind",376)
 	channel(paper_wing,5,"gather_wind")
-	reward(paper_wing,5,Objects.REEL,"放飞","从坡下看","飞起来的不是信，是巡山员缝的红鸢。\n一阵风后，远处多了三粒灯火。一粒比一粒低，沿着山背走回了家。",["light_for_help","sound_for_help","cotton_reel","cut_frost"],"鼓楼向晚，点起火才有人看见。")
+	reward(paper_wing,5,Objects.REEL,"放飞","从坡下看","乘风升起来的不是家书，是修院旗手亲手缝制的红鸢。\n风鸢刚越过雪脊，远处暗谷里便依次亮起三粒灯火——一粒比一粒低，稳稳沿着山背滑回了家。",["light_for_help","sound_for_help","cotton_reel","cut_frost"],"鸢尾还垂着。")

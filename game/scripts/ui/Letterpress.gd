@@ -31,7 +31,8 @@ func typeset(words: String, area: Rect2, px := 22) -> void:
 		if part.is_empty():
 			gap = SPACE
 			continue
-		var paragraph := _shape(part, font, px)
+		var paragraph := TextParagraph.new()
+		compose(part, font, px, size.x, paragraph)
 		var lines := paragraph.get_line_count()
 		var block := paragraph.get_size().y + (lines - 1) * LEADING
 		if y > 0 and block <= size.y and y + gap + block > size.y:
@@ -52,9 +53,8 @@ func typeset(words: String, area: Rect2, px := 22) -> void:
 
 # Some export templates lack Chinese line breaking. Keep punctuation
 # attached to the word even there, without modifying the saved letter.
-func _shape(part: String, font: Font, px: int) -> TextParagraph:
-	var paragraph := TextParagraph.new()
-	paragraph.width = size.x
+static func compose(part: String, font: Font, px: int, width: float, paragraph := TextParagraph.new()) -> String:
+	paragraph.width = width
 	paragraph.break_flags = TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE | TextServer.BREAK_MANDATORY
 	paragraph.add_string(part, font, px, "zh")
 	var line := 1
@@ -74,11 +74,11 @@ func _shape(part: String, font: Font, px: int) -> TextParagraph:
 			paragraph.clear()
 			paragraph.add_string(part, font, px, "zh")
 		line += 1
-	return paragraph
+	return part
 
 
 # Prefer a whole closing clause over an isolated word on a new line.
-func _tail_break(part: String, prior: int, start: int) -> int:
+static func _tail_break(part: String, prior: int, start: int) -> int:
 	var end := part.length()
 	var best := start
 	var score := end - prior

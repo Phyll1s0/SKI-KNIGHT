@@ -110,7 +110,7 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	note.log_source = design.loft
 	note.note_text = design.letter
 	note.signature_text = "旧救援道 · %s" % design.object
-	note.prompt_action_text = "查看%s" % design.object
+	note.prompt_action_text = "细看"
 	add_child(note)
 
 	var camera := Rect2(position+Vector2(0,-70),Vector2(width,1020))

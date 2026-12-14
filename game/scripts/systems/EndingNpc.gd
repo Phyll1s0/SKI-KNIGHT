@@ -16,8 +16,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("story_point")
 	$Portrait.frame = portrait
-	KeybindManager.prompt_changed.connect(_refresh_prompt)
-	_refresh_prompt()
+	prompt_label.text = prompt_action_text
 
 
 func can_focus() -> bool:
@@ -50,13 +49,3 @@ func get_resolved_dialogue() -> String:
 	):
 		return response_dialogue
 	return dialogue_text
-
-
-func _refresh_prompt() -> void:
-	prompt_label.text = (
-		"[%s] %s"
-		% [
-			KeybindManager.get_prompt_text("interact"),
-			prompt_action_text,
-		]
-	)

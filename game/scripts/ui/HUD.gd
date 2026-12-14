@@ -50,7 +50,7 @@ func _find_player() -> void:
 	_player.respawned.connect(func(): respawn.text = "")
 
 func _process(delta: float) -> void:
-	$SnowParticles.emitting = TrailOptions.values.snow
+	$SnowParticles.emitting = $SnowParticles.visible and TrailOptions.values.snow
 	if not is_instance_valid(_player):
 		return
 	_hold = maxf(_hold-delta,0.0)

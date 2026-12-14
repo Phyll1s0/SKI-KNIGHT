@@ -1,6 +1,6 @@
 extends CanvasLayer
-# ItemNotification — 装备/技能获得时的全屏提示
-# 显示物品名称和描述，自动淡入淡出
+# Only the name appears in the world. The book holds the description.
+const Ink := preload("res://scripts/ui/SummitUI.gd")
 
 @onready var panel: CenterContainer = $Panel
 @onready var item_name_label: Label = $Panel/VBox/ItemName
@@ -10,8 +10,17 @@ var _done_callback: Callable = Callable()
 
 func _ready() -> void:
 	layer = 99
+	Ink.heading(item_name_label, 27)
 	panel.modulate.a = 0.0
 	hide()
+
+func _notification(what: int) -> void:
+	# A paused scene stops the tween. Keep it off the pages of an open book.
+	if what == NOTIFICATION_PAUSED and is_node_ready():
+		panel.hide()
+	elif what == NOTIFICATION_UNPAUSED and is_node_ready():
+		panel.show()
+
 
 func is_showing() -> bool:
 	return _is_showing
@@ -21,16 +30,13 @@ func show_notification(item_name: String, _description: String, done_callback: C
 		return
 	_is_showing = true
 	_done_callback = done_callback
-	item_name_label.text = item_name
+	Ink.set_title(item_name_label, item_name)
 	show()
-	
+
 	var tween := create_tween()
 	tween.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	# 淡入
 	tween.tween_property(panel, "modulate:a", 1.0, 0.18)
-	# 停留
 	tween.tween_interval(1.4)
-	# 淡出
 	tween.tween_property(panel, "modulate:a", 0.0, 0.32)
 	tween.tween_callback(func():
 		hide()

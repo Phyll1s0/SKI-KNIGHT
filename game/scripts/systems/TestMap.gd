@@ -59,7 +59,7 @@ func _deliver_last_post() -> void:
 		return
 	GameManager.set_story_flag("viaduct_mail_delivered", true)
 	StoryLogManager.record_entry("viaduct_last_delivery", "末班回执",
-		"回执上只有歪歪扭扭的两行字：“药已经收到。请告诉开车的姐姐，今晚不用等灯。”落款是很多年前的冬天。你把回执放进窗里的空格，这一班终于到站了。",
+		"褪了色的回执上只有两行歪斜的字：「药已收到，孩子们都暖和过来了。请告诉驾橇的姐姐，今晚别在风口等灯。」\n墨水冻了。末班那格，老队长用铅笔头签的字，得把纸斜过来才看得见。",
 		"背风邮沟 · 值班房", "回信", false)
 	NotificationManager.show_item_acquired("末班回执", "窗后的人收下了邮袋。回信已收入日志。")
 
@@ -471,7 +471,7 @@ func _setup_noncombat_interaction() -> void:
 		"id": "entry_route_marker_repaired",
 		"position": Vector2(5050, 720),
 		"display_name": "第一锁旧路标",
-		"prompt": "扶正路标",
+		"prompt": "扶正",
 		"completion": "歪倒的箭头重新指向冰川入口，山口的主路现在更容易辨认。",
 		"style": 0,
 		"gold": 3,

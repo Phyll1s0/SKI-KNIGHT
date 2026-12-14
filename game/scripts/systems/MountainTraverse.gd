@@ -220,8 +220,6 @@ func _place_record() -> void:
 	var x := 3200.0 if north else 2140.0
 	cache.position=Vector2(x,high_surface(x)-21)
 	cache.cache_id=Kit.MOON_BEARING if north else Kit.SUN_BEARING
-	cache.cache_title="背面的测绘片" if north else "向阳面的测绘片"
-	cache.cache_description="北壁刻着月。两座峰，和驮道上那扇门一样。" if north else "向阳面刻着日。背面少了半轮月。"
 	cache.gold_reward=28
 	cache.contributes_to_trail=false
 	cache.interaction_radius=80

@@ -10,8 +10,8 @@ const _MAP_WIDTH := 4600.0
 const VISIBILITY_DARK_COLOR := Color(0.05, 0.08, 0.15, 1.0)  # 背景极暗色调
 const _BOSS3_DEFEATED_FLAG := "boss3_defeated"
 const _BOSS3_INTRO_SEEN_FLAG := "boss3_intro_seen"
-const _BOSS3_INTRO_QUOTE := "锁链铆牌上只剩一个名字：奥尔玛，第三锁搬链者。\n胸炉点亮，绞鼓收链，铸锤随之落地，山腹里的白夜也随之呼吸。"
-const _BOSS3_DEFEAT_QUOTE := "锁链落进新凿的槽。槽边一深一浅，是师父的板痕。\n原来她已经替守门人分走了重量。还差王冠那一头。"
+const _BOSS3_INTRO_QUOTE := "抹开铆牌上的炉灰。奥尔玛，第三锁搬链者。\n胸炉一亮，绞鼓就收紧一圈。重锤还没落地，我的板底已经在颤。"
+const _BOSS3_DEFEAT_QUOTE := "肩甲上的霜裂开了。铁链落进新凿的石槽，槽边一深一浅，是师父的板痕。\n奥尔玛直起腰。横梁没动。"
 const _BOSS3_IDENTITY_ENTRY_ID := "boss_identity_third_lock"
 const _DARK_AMBUSH_FLAG := "ice_cave_dark_ambush_complete"
 const _CHAIN_MEMORY_CACHE_FLAG := "hidden_cache_chain_memory"
@@ -76,7 +76,6 @@ const _DARKNESS_SHADER_CODE := \
 
 @onready var _boss3: Node2D = $AvalancheGiantBoss
 @onready var _portal_to_peak: Area2D = $PortalToPeak
-@onready var _portal_label: Label = $PortalToPeak/PortalLabel
 @onready var _portal_collision: CollisionShape2D = $PortalToPeak/CollisionShape2D
 
 var _darkness_layer: CanvasLayer = null
@@ -179,7 +178,7 @@ func _setup_noncombat_interaction() -> void:
 		"id": "ice_cave_blue_lantern_relit",
 		"position": Vector2(750, 698),
 		"display_name": "蓝灯洞口主灯",
-		"prompt": "重燃蓝灯",
+		"prompt": "点灯",
 		"completion": "刹住双板，蓝光会照亮落脚点，也能扰乱冰塔的追踪。",
 		"style": 3,
 	})
@@ -508,7 +507,7 @@ func _setup_cave_rooms() -> void:
 		{
 			"id": "giant_lock_room",
 			"name": "巨人锁室",
-			"landmark": "第三锁链、白夜脉动与雪崩巨人竞技场",
+			"landmark": "第三锁链和石槽里未化的霜",
 			"challenge": "击败雪崩巨人，夺回卡宾切线",
 			"challenge_flag": _BOSS3_DEFEATED_FLAG,
 			"rect": Rect2(3600, -180, 1100, 1630),
@@ -728,8 +727,8 @@ func _record_boss3_identity() -> void:
 	StoryLogManager.record_entry(
 		_BOSS3_IDENTITY_ENTRY_ID,
 		"第三守锁者：奥尔玛",
-		"雪崩巨人原是第三锁搬链者。他将地脉锁链绕过山腹支柱，用自己的重量替全队压住最深的裂口。" + "\n\n" + _BOSS3_INTRO_QUOTE,
-		"雪崩巨人竞技场",
+		"他拿脊背压着两道锁链。每挪一步，头顶的横梁就往下沉一寸。" + "\n\n" + _BOSS3_INTRO_QUOTE,
+		"铸锁炉心",
 		"守锁者身份"
 	)
 
@@ -753,11 +752,12 @@ func _set_peak_portal_unlocked(is_unlocked: bool) -> void:
 	if is_instance_valid(_portal_collision):
 		_portal_collision.set_deferred("disabled", not is_unlocked)
 	_portal_to_peak.get_node("TrailProp").set_barred(not is_unlocked)
-	if is_instance_valid(_portal_label):
-		_portal_label.text = "► 前往雪山顶峰" if is_unlocked else "击败雪崩巨人后开启"
 
 func _on_boss3_defeated() -> void:
 	GameManager.set_story_flag(_BOSS3_DEFEATED_FLAG, true)
 	_set_peak_portal_unlocked(true)
-	StoryLogManager.add_postscript(_BOSS3_IDENTITY_ENTRY_ID,_BOSS3_DEFEAT_QUOTE)
+	var ending := _BOSS3_DEFEAT_QUOTE
+	if StoryLogManager.is_read("organ_stop"):
+		ending += "\n我抢了半拍。井底那把锤也跟着抢了半拍。"
+	StoryLogManager.add_postscript(_BOSS3_IDENTITY_ENTRY_ID, ending)
 	SaveSystem.save()

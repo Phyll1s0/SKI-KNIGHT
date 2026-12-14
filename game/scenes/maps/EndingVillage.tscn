@@ -142,7 +142,7 @@ entry_id = "rescue_village_reply"
 entry_title = "明天轮到我"
 log_source = "山脚晾铃台"
 signature_text = "村里的第一班回铃人"
-prompt_action_text = "读回信"
+prompt_action_text = "读信"
 
 [node name="Mailbox" type="Sprite2D" parent="ReplyLedger"]
 z_index = 0
@@ -170,26 +170,26 @@ position = Vector2(160, 650)
 [node name="GuideNpc" parent="." instance=ExtResource("6")]
 position = Vector2(370, 680)
 display_name = "守路老人"
-dialogue_text = "以前我们只教孩子往山下滑。\n明天开始，也许可以教他们怎样安全地上山。"
+dialogue_text = "以前每到冬天，我们只教孩子往山下滑、往屋里躲。\n从明天起，总算能教他们怎样看风、怎样稳稳当当往山上走一回了。"
 response_flag = "mentor_action_line_complete"
-response_dialogue = "你师父回来过五次：修坡、点火、校准风标、重绕锁链，最后又转身替你留退路。\n她不是败在山顶。她是在等一个不用重复她牺牲的人。"
+response_dialogue = "你师父这些年悄悄回山五趟——修训练坡、点融冰火、拨风标、重绕锁链，到了顶峰又转身替后来人留钥匙。\n她从来不是败在山顶，她是不肯让谁再一个人替整座山守夜。"
 portrait = 0
 
 [node name="SmithNpc" parent="." instance=ExtResource("6")]
 position = Vector2(586, 680)
 display_name = "铁匠"
-dialogue_text = "我听见风停了，炉火也终于不再倒着烧。\n你的雪板留下来吧，我会把它挂在门口，告诉别人路是能修出来的。"
+dialogue_text = "今早头一回听见北风停转，我这炉火也不再倒着往外扑烟。\n旧雪板要是肯留下来，我就挂在铁匠铺檐下，让过路人都知道，封死的雪山也是能滑出路来的。"
 response_flag = "three_lockkeeper_records_complete"
-response_dialogue = "岚爪、风门卫长、搬链者。三块旧名牌我都重新打好了。\n村口以后记住他们守过什么，不会再只把他们画成怪物。"
+response_dialogue = "岚爪、赫尔岑、奥尔玛——三块旧铜名牌我都照你带回的档案重新打好了。\n往后村里的孩子路过，会记住他们替山脚挡过什么，不再只把他们画成雪怪。"
 quote_duration = 5.8
 portrait = 1
 
 [node name="ChildNpc" parent="." instance=ExtResource("6")]
 position = Vector2(854, 680)
 display_name = "村里的孩子"
-dialogue_text = "山顶真的有王冠吗？\n那我以后要去看路标，不看王冠。"
+dialogue_text = "山顶真的有闪闪发亮的王冠吗？\n那我以后上山也要先看路标，不看王冠。"
 response_flag = "hidden_cache_trail_complete"
-response_dialogue = "我照你带回来的旧地图找到了三条秘密路！\n等我长大，我也要带着补给上山，不去找王冠，只去把路灯点亮。"
+response_dialogue = "我照着你带回来的旧地图，把五处藏补给的小路全抄进本子里了！\n等我长高一点，也要背着红布和干粮上山——不去找王冠，只去把每一盏路灯点亮。"
 portrait = 2
 
 [node name="ReturnToPass" parent="." instance=ExtResource("5")]
@@ -198,12 +198,8 @@ position = Vector2(1180,650)
 target_scene = "res://scenes/maps/TestMap.tscn"
 spawn_point_name = "FromVillage"
 chapter_entry = true
-unlocked_text = "回山巡路"
 
 [node name="PortalToMenu" parent="." instance=ExtResource("5")]
 position = Vector2(18, 650)
 target_scene = "res://scenes/ui/MainMenu.tscn"
 spawn_point_name = "DefaultSpawn"
-
-[node name="PortalLabel" parent="PortalToMenu" index="1"]
-text = "► 回到主菜单"

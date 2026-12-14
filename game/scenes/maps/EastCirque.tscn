@@ -16,9 +16,7 @@ lift_speed = -388.0
 [node name="IceCore" parent="." instance=ExtResource("cache")]
 position = Vector2(4585,783)
 cache_id = "cirque_blue_core"
-cache_title = "蓝冰层样"
-cache_description = "透明冰芯里封着一根红线。师父用它标过那年埋住整条旧道的雪。"
-prompt_action_text = "取出冰芯"
+prompt_action_text = "取样"
 gold_reward = 38
 contributes_to_trail = false
 
@@ -27,26 +25,21 @@ position = Vector2(6700,346)
 interaction_radius = 146.0
 cache_id = "cirque_pilot_log"
 cache_title = "探空气球的尾签"
-cache_description = "测风所失联第七天。封蜡火柴留在谷底的红帐篷。"
-prompt_action_text = "翻看尾签"
+prompt_action_text = "读签"
 gold_reward = 50
 contributes_to_trail = false
 
 [node name="Matches" parent="." instance=ExtResource("cache")]
 position = Vector2(5200,976)
 cache_id = "cirque_matches"
-cache_title = "封蜡火柴"
-cache_description = "盒盖刻着气球。红白风袋扬起的地方，风往山顶吹。"
-prompt_action_text = "捡起火柴盒"
+prompt_action_text = "拾取"
 gold_reward = 0
 contributes_to_trail = false
 
 [node name="CloudWax" parent="." instance=ExtResource("cache")]
 position = Vector2(11050,-647)
 cache_id = "cirque_cloud_spurs"
-cache_title = "逆风齿蜡"
-cache_description = "测风员在板底刻下细密的倒纹。持续向坡顶蹬行时，上坡速度提高 24%。"
-prompt_action_text = "打开测风箱"
+prompt_action_text = "开箱"
 gold_reward = 90
 contributes_to_trail = false
 

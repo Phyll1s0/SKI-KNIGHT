@@ -30,6 +30,16 @@ func _run() -> void:
 		var p: CharacterBody2D = map.get_node("Player")
 		if map_name == "IntroCabin":
 			_expect(not InteractionFocus.caption.visible, "no hint over the first cabin view")
+			var snow = map.get_node("HUD/SnowParticles")
+			_expect(not snow.visible and not snow.emitting, "the cabin keeps weather outside the glass")
+			var was_snowing: bool = TrailOptions.values.snow
+			for enabled in [false, true]:
+				TrailOptions.values.snow = enabled
+				await _frames(2)
+				_expect(map._flurries.visible == enabled and not snow.emitting, "only the windows follow the snow setting")
+			TrailOptions.values.snow = was_snowing
+			_expect(map.get_node("LoftStep").externally_skinned and map.get_node("MapLoft").externally_skinned,
+					"the dry indoor walkways use timber instead of snow")
 			await _frames(185)
 			_expect(InteractionFocus.caption.visible and InteractionFocus.caption.text.contains("移动"),
 					"idle lesson uses the interaction ribbon")
@@ -41,6 +51,9 @@ func _run() -> void:
 			_expect(InteractionFocus.caption.text == target.prompt_label.text,
 					"the letter takes the place of the lesson")
 			_expect(p.is_on_floor() and InteractionFocus.focused == target and InteractionFocus.caption.visible and not target.prompt_label.visible, "letter prompt is only on the HUD")
+			var deck: Vector2 = map.get_canvas_transform() * Vector2(318,790)
+			_expect(deck.y + 12.0 < InteractionFocus.caption.get_global_rect().get_center().y - 18.0,
+					"the action key leaves room for the skis")
 			# An interaction may arrive before the next HUD focus update.
 			InteractionFocus.focused = null
 			_press_interact()
@@ -77,6 +90,8 @@ func _run() -> void:
 			_expect(target.has_open_panel() and target.shop_panel.rows.size()==2 and get_tree().paused, "trader only lists stock sold here")
 			var buy: Button = target.shop_panel.rows[0].buy
 			_expect(not buy.disabled and buy.has_focus(), "helmet can be bought at the sled")
+			await _test_outfitter(target, workshop)
+			buy.grab_focus()
 			buy.pressed.emit()
 			_expect(not buy.visible and target.shop_panel.leave.has_focus(),"only exit takes focus once the stock is locked")
 			buy.pressed.emit()
@@ -138,6 +153,75 @@ func _run() -> void:
 		push_error(issue)
 	if failures.is_empty(): print("TRAIL_STATION_AUDIT_OK")
 	get_tree().quit(int(not failures.is_empty()))
+
+func _test_outfitter(shop, workshop) -> void:
+	const Book := preload("res://scripts/systems/BellChronicle.gd")
+	const Ink := preload("res://scripts/ui/SummitUI.gd")
+	const Relics := preload("res://scripts/systems/TrailRelics.gd")
+	var leaf = shop.shop_panel
+	var gold := GameManager.gold
+	var editions := [
+		{"id":"winter_pattern","body":"炭窑烘袋廊　融水量台　云上测风所\n工坊压缝　·　80 G"},
+		{"id":"cirque_pilot_log","body":"云上测风所失联第七天。气球还能起飞，封蜡火柴留在了谷底那顶红帐篷里。"},
+		{"id":"cirque_pilot_log","body":"测风所失联第七天。封蜡火柴留在谷底的红帐篷。"},
+	]
+	for original in editions:
+		var raw: String = original.body
+		var corrected := Book.letter_text(original)
+		var revised: String = Relics.PATTERN_TEXT if original.id == "winter_pattern" else Relics.PILOT_LOG
+		_expect(corrected == revised and original.body == raw, "legacy reading does not change the save")
+	for seller in [leaf, workshop.shop_panel]:
+		var titles := 0
+		for label in seller.page.find_children("*", "Label", true, false):
+			if label.get_theme_font_size("font_size") == 42:
+				titles += 1
+				_expect(label.get_theme_font("font") == Ink.BRUSH_FACE, "handwritten stock and merchant names")
+			for place in ["炭窑烘袋廊", "融水量台", "云上测风所"]:
+				_expect(not label.text.contains(place), "no address beneath the materials")
+		_expect(titles == 2, "two matching page titles")
+	_expect(StoryLogManager.get_entry("winter_pattern").body == Relics.PATTERN_TEXT, "optional tailor notation")
+	_expect(not leaf.reply.visible, "no conversation before asking")
+	_pad_button(JOY_BUTTON_DPAD_LEFT)
+	await _frames(2)
+	_expect(leaf.swatches[-1].has_focus() and not leaf.reply.visible, "focus alone gives no directions")
+	_pad_button(JOY_BUTTON_A)
+	await _frames(2)
+	_expect(leaf.reply.visible and leaf.reply.text == Relics.FABRIC_TALES[2], "ask by controller")
+	_pad_button(JOY_BUTTON_B)
+	await _frames(2)
+	_expect(not leaf.reply.visible and shop.has_open_panel(), "pad back folds the reply, not the shop")
+	_pad_button(JOY_BUTTON_DPAD_RIGHT)
+	await _frames(2)
+	_expect(leaf.rows[0].buy.has_focus() and GameManager.gold == gold, "return to stock without buying")
+	# A rebound interaction must not swallow a click on a swatch.
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = leaf.swatches[1].get_global_rect().get_center()
+	InputMap.action_add_event("interact", click)
+	for down in [true, false]:
+		var event := click.duplicate() as InputEventMouseButton
+		event.pressed = down
+		get_viewport().push_input(event, true)
+	InputMap.action_erase_event("interact", click)
+	await _frames(2)
+	_expect(leaf.reply.visible and leaf.reply.text == Relics.FABRIC_TALES[1], "merchant speaks about the chosen fabric")
+	_press_interact()
+	_expect(not leaf.reply.visible and shop.has_open_panel() and get_tree().paused, "back folds the reply first")
+	leaf.swatches[0].grab_focus()
+	leaf.swatches[0].pressed.emit()
+	leaf.swatches[2].grab_focus()
+	_expect(not leaf.reply.visible, "moving to a different sample does not answer for it")
+	_expect(GameManager.gold == gold and not EquipmentManager.has_equipment(EquipmentManager.Slot.HELMET),
+			"talking cannot purchase equipment")
+
+
+func _pad_button(key: JoyButton) -> void:
+	for down in [true, false]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = key
+		event.pressed = down
+		get_viewport().push_input(event)
+
 
 func _test_reach(p: CharacterBody2D, note) -> void:
 	# The tabletop is the sole exception. A shelf at the same height blocks.

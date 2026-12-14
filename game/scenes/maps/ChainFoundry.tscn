@@ -36,9 +36,7 @@ position = Vector2(5875,1325)
 [node name="CastMark" parent="." instance=ExtResource("cache")]
 position = Vector2(6080,1340)
 cache_id = "foundry_third_impression"
-cache_title = "第三锁的空印模"
-cache_description = "锁面铸着三道杠，背面却留着一只掌印。巨人把手垫在这里，让最后一班人先走。"
-prompt_action_text = "拓下掌印"
+prompt_action_text = "拓印"
 gold_reward = 48
 contributes_to_trail = false
 [node name="ToolChest" parent="." instance=ExtResource("kit")]
@@ -66,8 +64,6 @@ upper_station_offset = -96.0
 [node name="ReturnChime" parent="." instance=ExtResource("cache")]
 position = Vector2(6880, 1275)
 cache_id = "foundry_return_chime"
-cache_title = "报平安的音叉"
-cache_description = "一长两短。矿工把音叉抵在冰壁上，告诉湖上的人：这一班都回来了。"
-prompt_action_text = "拾起音叉"
+prompt_action_text = "拾取"
 gold_reward = 42
 contributes_to_trail = false

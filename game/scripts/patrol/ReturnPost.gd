@@ -21,7 +21,7 @@ func _ready() -> void:
 func _refresh() -> void:
 	super._refresh()
 	if has_node("MailCoach"):
-		prompt_label.text = "[%s] 搭邮橇" % KeybindManager.get_prompt_text("interact")
+		prompt_label.text = "乘橇"
 
 
 func use_focused() -> void:

@@ -15,7 +15,6 @@ var main: Sprite2D
 var fitting: Sprite2D
 var glass: Sprite2D
 var taken := false
-var _inspected := false
 
 
 func _init() -> void:
@@ -78,7 +77,6 @@ func _ready() -> void:
 	taken = GameManager.has_story_flag(data.flag)
 	_apply()
 	GameManager.story_flag_changed.connect(_changed)
-	KeybindManager.prompt_changed.connect(_caption)
 	_caption()
 
 
@@ -177,7 +175,7 @@ func _caption() -> void:
 		verb = "补给"
 	elif data.kind == "record":
 		verb = "拾取"
-	prompt_label.text = "[%s] %s" % [KeybindManager.get_prompt_text("interact"), verb]
+	prompt_label.text = verb
 
 
 func can_focus() -> bool:
@@ -220,7 +218,6 @@ func use_focused() -> void:
 			rider.reach_for_keepsake(global_position)
 			if main is Instrument:
 				main.strike()
-			_inspected = true
 			return
 		if main is Console:
 			main.listen()
@@ -231,9 +228,7 @@ func use_focused() -> void:
 				return
 		if main is Drive:
 			main.touch()
-		if not _inspected:
-			NotificationManager.show_item_acquired(data.get("hint", "还缺一件。"), "")
-		_inspected = true
+		InteractionFocus.observe(self, data.get("hint", "还缺一件。"))
 		return
 	if data.kind == "medicine":
 		if GameManager.player_hp >= GameManager.player_max_hp:

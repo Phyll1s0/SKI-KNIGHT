@@ -3,9 +3,14 @@ extends Node
 const Target := preload("res://scripts/systems/InteractionTarget.gd")
 var focused: Target
 var _panel: Target
-var caption := Label.new()
+var caption := preload("res://scripts/ui/InteractionCue.gd").new()
 var idle_caption := ""
-var _ribbon := Node2D.new()
+var idle_keys := ""
+var _binding := ""
+var _inspection: Target
+var _observation := ""
+var _inspected_action := ""
+var _observation_left := 0.0
 var _focus_time := 0.0
 const REACH_WINDOW := 0.12
 var _pending: Target
@@ -18,41 +23,12 @@ func _ready() -> void:
 	var overlay := CanvasLayer.new()
 	overlay.layer = 8
 	add_child(overlay)
-	caption.name = "InteractionCaption"
 	overlay.add_child(caption)
-	caption.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	caption.offset_left = 16
-	caption.offset_right = -16
-	caption.offset_top = -45
-	caption.offset_bottom = -9
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	caption.add_theme_font_size_override("font_size",22)
-	caption.add_theme_color_override("font_color",Color("#ecf4ee"))
-	caption.add_theme_color_override("font_outline_color",Color("#17232c"))
-	caption.add_theme_constant_override("outline_size",5)
-	caption.add_theme_font_override("font", SceneManager.get_ui_font())
-	caption.add_child(_ribbon)
-	_ribbon.show_behind_parent = true
-	_ribbon.draw.connect(_paint_ribbon)
-	caption.resized.connect(_ribbon.queue_redraw)
-	caption.hide()
+	KeybindManager.prompt_changed.connect(_refresh_key)
+	_refresh_key()
 
-func _paint_ribbon() -> void:
-	if caption.text.is_empty():
-		return
-	var width := caption.get_theme_font("font").get_string_size(caption.text,
-			HORIZONTAL_ALIGNMENT_LEFT, -1, caption.get_theme_font_size("font_size")).x
-	var half := minf(width * 0.5 + 14.0, caption.size.x * 0.5 - 20.0)
-	var c := caption.size * 0.5
-	var ink := Color("#172630df")
-	_ribbon.draw_rect(Rect2(c - Vector2(half, 16), Vector2(half * 2, 32)), ink)
-	for side: float in [-1.0, 1.0]:
-		var edge := c + Vector2(side * half, 0)
-		_ribbon.draw_colored_polygon(PackedVector2Array([edge + Vector2(0,-16),
-				edge + Vector2(side * 14,0), edge + Vector2(0,16)]), ink)
-		_ribbon.draw_line(edge, edge + Vector2(side * 6,0), Color("#cba671"), 1.5, true)
+func _refresh_key() -> void:
+	_binding = KeybindManager.get_prompt_text("interact")
 
 func has_open_panel() -> bool:
 	return is_instance_valid(_panel) and _panel.has_open_panel()
@@ -120,17 +96,38 @@ func _physics_process(delta: float) -> void:
 	_pending = null
 	if same: _use(chosen)
 
+# A failed attempt borrows the action line; it isn't an item pickup.
+func observe(target: Target, detail: String, memory := "") -> void:
+	_inspection = target
+	_observation = detail
+	_inspected_action = target.prompt_label.text
+	_observation_left = 1.65
+	if not memory.is_empty():
+		NotificationManager.record_entry(detail, memory)
+
+
 func _process(delta: float) -> void:
 	var player := _available_rider()
 	var previous := focused
 	focused = _nearest_target(player)
 	_focus_time = _focus_time + delta if focused == previous and is_instance_valid(focused) else delta
 	var message := focused.prompt_label.text if is_instance_valid(focused) else ""
-	if player != null and message.is_empty():
+	var key := _binding if is_instance_valid(focused) and focused.offers_action() else ""
+	if _observation_left > 0.0:
+		_observation_left -= delta
+		if focused == _inspection and is_instance_valid(focused) and message == _inspected_action:
+			message = _observation
+			key = ""
+		else:
+			_observation_left = 0.0
+	if player != null and not is_instance_valid(focused):
 		var within := 116.0 * 116.0
-		for exit: Node2D in get_tree().get_nodes_in_group("portal"):
-			if not exit.is_visible_in_tree() or not exit.has_method("blocked_hint"): continue
-			var distance := exit.global_position.distance_squared_to(player.global_position)
+		for exit: Node2D in get_tree().get_nodes_in_group("passage_cue"):
+			if not exit.is_visible_in_tree(): continue
+			var offset := exit.to_local(player.global_position)
+			if exit.is_in_group("ability_gate"):
+				offset.y = maxf(0.0, absf(offset.y) - exit.gate_height * 0.5)
+			var distance := offset.length_squared()
 			if distance < within:
 				var hint: String = exit.blocked_hint()
 				if not hint.is_empty():
@@ -138,7 +135,8 @@ func _process(delta: float) -> void:
 					message = hint
 	if player != null and not is_instance_valid(focused) and message.is_empty():
 		message = idle_caption
-	# A fly-by may last only a few frames. Silence the ribbon, never the
+		if not message.is_empty(): key = idle_keys
+	# A fly-by may last only a few frames. Hide the cue, never the
 	# interaction. Braking brings it back without a new proximity event.
 	if player is CharacterBody2D and is_instance_valid(focused) and not focused.allows_airborne_reach():
 		var speed := absf(player.velocity.x)
@@ -146,11 +144,8 @@ func _process(delta: float) -> void:
 			_focus_time = 0.0
 		if _focus_time < 0.065 or (_focus_time < 0.18 and speed > 130.0 and not caption.visible):
 			message = ""
-	caption.visible = not message.is_empty()
-	caption.modulate.a = move_toward(caption.modulate.a, 1.0, delta * 11.0) if caption.visible else 0.0
-	if caption.text != message:
-		caption.text = message
-		_ribbon.queue_redraw()
+			key = ""
+	caption.present(message, key, delta)
 
 func _blocked() -> bool:
 	if get_tree().paused or has_open_panel() or SceneManager.is_world_input_blocked():
@@ -162,10 +157,13 @@ func _blocked() -> bool:
 func _input(event: InputEvent) -> void:
 	# The panel keeps ownership until it closes, even when a note pauses the tree.
 	if has_open_panel():
-		if event.is_action_pressed("interact") or event.is_action_pressed("ui_cancel"):
+		# Don't let a mouse binding swallow clicks on the open book.
+		var dismiss := event.is_action_pressed("interact") and not event is InputEventMouseButton
+		if dismiss or KeybindManager.panel_back(event):
 			get_viewport().set_input_as_handled()
 			_panel.use_focused()
-			_panel = null
+			if not has_open_panel():
+				_panel = null
 		return
 	if event.is_action_pressed("interact"):
 		_pending = null
