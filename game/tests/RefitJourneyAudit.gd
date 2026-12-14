@@ -9,6 +9,49 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_run.call_deferred()
 
+func _bonuses() -> Array:
+	return [
+		EquipmentManager.max_speed_bonus(), EquipmentManager.attack_range_bonus(),
+		EquipmentManager.attack_damage_bonus(), EquipmentManager.fall_damage_reduction(),
+		EquipmentManager.collision_damage_reduction(), EquipmentManager.collision_damage_mult(),
+		EquipmentManager.has_lighting(), EquipmentManager.is_cold_proof()
+	]
+
+
+func _gear_roundtrip() -> void:
+	# The starter board has wax but no shop speed bonus.
+	EquipmentManager.equip(BOARD)
+	_expect(EquipmentManager.max_speed_bonus() == 150.0, "shop runners fitted before save")
+	var original := SaveSystem.active_slot
+	var equipped := EquipmentManager.equipment_level.duplicate()
+	var available := EquipmentManager.unlocked_level.duplicate()
+	var effects := _bonuses()
+	for i in range(1, SaveSystem.SLOT_COUNT + 1):
+		SaveSystem.select_slot(i)
+		SaveSystem.save()
+		for slot in EquipmentManager.Slot.values():
+			EquipmentManager.unequip(slot)
+		var disk := SaveSystem._read_slot()
+		SaveSystem.apply_progress(disk, true)
+		_expect(_bonuses() == effects, "gear bonuses survive disk slot " + str(i))
+		for slot in EquipmentManager.Slot.values():
+			var worn: Variant = EquipmentManager.equipment_level[slot]
+			var owned: Variant = EquipmentManager.unlocked_level[slot]
+			_expect(worn is int and worn == equipped[slot], "integer worn level")
+			_expect(owned is int and owned == available[slot], "integer unlocked level")
+		if i == SaveSystem.SLOT_COUNT:
+			var old := disk.duplicate(true)
+			old.erase("equipment_progress")
+			SaveSystem.apply_progress(old, true)
+			_expect(_bonuses() == effects and EquipmentManager.unlocked_level == equipped, "legacy worn gear")
+			disk.equipment.snowboard = 0.0
+			SaveSystem.apply_progress(disk, true)
+			_expect(EquipmentManager.has_unlocked(BOARD) and EquipmentManager.max_speed_bonus() == 0,
+				"a dropped board stays unlocked but cannot add speed")
+	SaveSystem.select_slot(original)
+	SaveSystem.apply_progress(SaveSystem._read_slot(), true)
+
+
 func _run() -> void:
 	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
 		push_error("RefitJourneyAudit needs a disposable profile")
@@ -169,6 +212,7 @@ func _run() -> void:
 	_expect(p._get_incoming_damage_value(8, "冰球炮弹") == 8, "drop suspends lining")
 	EquipmentManager.equip(SUIT)
 	_expect(EquipmentManager.refit_bonus(SUIT) == 2, "recovery restores lining")
+	_gear_roundtrip()
 	SceneManager.go_to(target, "FromCabin", true)
 	await _frames(58)
 	_expect(SceneManager._chapter.visible and SceneManager._chapter.title == "雪山入口", "a return from another act replays its title")

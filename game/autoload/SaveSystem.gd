@@ -114,6 +114,21 @@ func load_equipment_drops_only() -> void:
 			print("[SaveSystem] Loaded drop: id=%s slot=%d level=%d" % [entry.get("id", "?"), entry.get("slot", -1), entry.get("level", -1)])
 	print("[SaveSystem] Loaded %d drops into memory" % GameManager.pending_equipment_drops.size())
 
+const GEAR_KEYS := {
+	EquipmentManager.Slot.HELMET: "helmet",
+	EquipmentManager.Slot.GOGGLES: "goggles",
+	EquipmentManager.Slot.SNOWBOARD: "snowboard",
+	EquipmentManager.Slot.SUIT: "suit",
+}
+
+
+func _gear_levels(levels: Dictionary) -> Dictionary:
+	var ranks := {}
+	for slot in GEAR_KEYS:
+		ranks[GEAR_KEYS[slot]] = levels[slot]
+	return ranks
+
+
 func capture_progress() -> Dictionary:
 	return {
 		"player_hp":     GameManager.player_hp,
@@ -133,18 +148,8 @@ func capture_progress() -> Dictionary:
 		"atlas_goal": GameManager.atlas_goal,
 		"atlas_room": GameManager.atlas_room,
 		"sighted_places": GameManager.sighted_places,
-		"equipment": {
-			"helmet":    EquipmentManager.equipment_level[EquipmentManager.Slot.HELMET],
-			"goggles":   EquipmentManager.equipment_level[EquipmentManager.Slot.GOGGLES],
-			"snowboard": EquipmentManager.equipment_level[EquipmentManager.Slot.SNOWBOARD],
-			"suit":      EquipmentManager.equipment_level[EquipmentManager.Slot.SUIT],
-		},
-		"equipment_progress": {
-			"helmet":    EquipmentManager.unlocked_level[EquipmentManager.Slot.HELMET],
-			"goggles":   EquipmentManager.unlocked_level[EquipmentManager.Slot.GOGGLES],
-			"snowboard": EquipmentManager.unlocked_level[EquipmentManager.Slot.SNOWBOARD],
-			"suit":      EquipmentManager.unlocked_level[EquipmentManager.Slot.SUIT],
-		},
+		"equipment": _gear_levels(EquipmentManager.equipment_level),
+		"equipment_progress": _gear_levels(EquipmentManager.unlocked_level),
 		"skills":       SkillManager.serialize(),
 		"story_log": StoryLogManager.serialize(),
 		"snow_oaths": SnowOathManager.serialize(),
@@ -244,23 +249,15 @@ func apply_progress(data: Dictionary, from_slot := false) -> void:
 	StoryLogManager.deserialize(data.get("story_log", {}))
 	SnowOathManager.deserialize(data.get("snow_oaths", {}))
 
-	var eq: Dictionary = data.get("equipment",{})
-	EquipmentManager.equipment_level[EquipmentManager.Slot.HELMET]    = eq.get("helmet",    0)
-	EquipmentManager.equipment_level[EquipmentManager.Slot.GOGGLES]   = eq.get("goggles",   0)
-	EquipmentManager.equipment_level[EquipmentManager.Slot.SNOWBOARD] = eq.get("snowboard", 0)
-	EquipmentManager.equipment_level[EquipmentManager.Slot.SUIT]      = eq.get("suit",      0)
-
-	if data.has("equipment_progress"):
-		var progress: Dictionary = data["equipment_progress"]
-		EquipmentManager.unlocked_level[EquipmentManager.Slot.HELMET]    = progress.get("helmet", EquipmentManager.equipment_level[EquipmentManager.Slot.HELMET])
-		EquipmentManager.unlocked_level[EquipmentManager.Slot.GOGGLES]   = progress.get("goggles", EquipmentManager.equipment_level[EquipmentManager.Slot.GOGGLES])
-		EquipmentManager.unlocked_level[EquipmentManager.Slot.SNOWBOARD] = progress.get("snowboard", EquipmentManager.equipment_level[EquipmentManager.Slot.SNOWBOARD])
-		EquipmentManager.unlocked_level[EquipmentManager.Slot.SUIT]      = progress.get("suit", EquipmentManager.equipment_level[EquipmentManager.Slot.SUIT])
-	else:
-		EquipmentManager.unlocked_level[EquipmentManager.Slot.HELMET]    = EquipmentManager.equipment_level[EquipmentManager.Slot.HELMET]
-		EquipmentManager.unlocked_level[EquipmentManager.Slot.GOGGLES]   = EquipmentManager.equipment_level[EquipmentManager.Slot.GOGGLES]
-		EquipmentManager.unlocked_level[EquipmentManager.Slot.SNOWBOARD] = EquipmentManager.equipment_level[EquipmentManager.Slot.SNOWBOARD]
-		EquipmentManager.unlocked_level[EquipmentManager.Slot.SUIT]      = EquipmentManager.equipment_level[EquipmentManager.Slot.SUIT]
+	# JSON turns levels into floats. Equipment bonuses use integer match arms,
+	# so a visible level 1 could silently lose its bonuses after continuing.
+	var eq: Dictionary = data.get("equipment", {})
+	var progress: Dictionary = data.get("equipment_progress", {})
+	for slot in GEAR_KEYS:
+		var key: String = GEAR_KEYS[slot]
+		var rank := int(eq.get(key, 0))
+		EquipmentManager.equipment_level[slot] = rank
+		EquipmentManager.unlocked_level[slot] = int(progress.get(key, rank))
 
 	GameManager.respawn_position = Vector2.ZERO
 	if data.has("respawn_x") and data.has("respawn_y"):
