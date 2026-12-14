@@ -2,6 +2,8 @@ extends Node2D
 
 # Load one real hillside at a time. This inspects scenery and footprints;
 # GrandTour covers progression and reaches the same platforms on skis.
+const Span := preload("res://scripts/systems/TrailUnderpass.gd")
+const Timber := preload("res://scripts/patrol/Timber.gd")
 const Drive := preload("res://scripts/patrol/RidgeDrive.gd")
 const Wayside := preload("res://scripts/patrol/WaysideMouth.gd")
 const Land := preload("res://scripts/patrol/Relief.gd")
@@ -15,6 +17,9 @@ var recoveries := 0
 var instruments := 0
 var drives := {}
 var parked := false
+var piers := 0
+var bays := 0
+var lamps := 0
 
 
 func _ready() -> void:
@@ -80,6 +85,33 @@ func _foundation(hill, at: Vector2, mesh: PackedVector2Array, label: String) -> 
 		var sink := foot.y - Land.foot(roll, foot.x).y
 		_check(absf(sink - Land.SINK) < 0.1, label + " foundation")
 		_check(mesh[j].y - mesh[j-1].y > 12, label + " folded masonry")
+
+
+func _supports(hill) -> void:
+	var id: String = hill.route.id
+	for part in hill.get_children():
+		if part is MeshInstance2D and part.texture in Span.SOURCES:
+			bays += 1
+			var vertices := part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector2Array
+			for i in range(0, vertices.size(), 4):
+				var foot: Vector2 = hill._strut(vertices[i])
+				_check(vertices[i + 3].y >= foot.y - 0.5, id + " arch over air")
+		elif part is Polygon2D and part.texture == Span.PIERS:
+			piers += 1
+			var mesh: PackedVector2Array = part.polygon
+			for i in range(0, mesh.size(), 4):
+				for j in 3:
+					_check(mesh[i + j + 1].y > mesh[i + j].y, id + " folded pier")
+				var top := mesh[i] - Vector2.DOWN * 10.0
+				var low: Vector2 = hill._strut(top)
+				_check(absf(low.y + 15.0 - mesh[i + 3].y) < 1, id + " pier off bank")
+		elif part is Sprite2D and part.texture == Timber.SHEET and part.region_rect == Timber.CUTS[Timber.LANTERN]:
+			# Sample the opaque foot in the atlas, not the bottom of its transparent rectangle.
+			lamps += 1
+			var x: float = part.position.x + (41.0 if part.flip_h else -41.0) * part.scale.x
+			for dx in [-68, 0, 68]:
+				var edge := Land.foot(hill.ground, x + dx * part.scale.x)
+				_check(part.position.y - 16 * part.scale.y >= edge.y and part.z_index < -3, id + " hanging lamp")
 
 
 func _relief_valve(map, lane: Dictionary, gate: Dictionary) -> void:
@@ -226,6 +258,7 @@ func _run() -> void:
 				GameManager.set_story_flag("bronze_four", false)
 				GameManager.set_story_flag("bronze_four_0", false)
 				_check(console.valves[3] == 0.0, "clearing fourth stroke")
+			_supports(map.active)
 			for port in lane.ports:
 				_threshold(map, lane, port)
 			for key in map.active.marks:
@@ -240,6 +273,8 @@ func _run() -> void:
 	_check(plates.size() == Prints.PLATES.size(), "all assignments")
 	for key in Prints.PLATES:
 		_check(plates.get(key, 0) == 2, key + " has a matched entrance and exit")
+	_check(bays > 0 and piers > 0 and lamps > 0, "support survey")
+	print("BAYS ", bays, " PIERS ", piers, " LAMPS ", lamps)
 	print("PASSAGES ", ports, " FITTED ", fitted, " PAIRED ", plates.size())
 	if errors == 0:
 		print("WAYSTONE_AUDIT_OK")

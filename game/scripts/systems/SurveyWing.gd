@@ -60,10 +60,32 @@ func _rail(id: String, points: Array, tile: int, split := 750.0) -> PackedVector
 		for p in edge:
 			if p.x > left and p.x < right: roof.append(p)
 		roof.append(_foot(edge,right))
-		var landing := PackedVector2Array([_strut(roof[0]),_strut(roof[-1])])
-		Span.span(self,tile,roof,landing,-5,bay%2==1,bay>0,bay+1<bays)
+		var landing := _arch_seat(roof)
+		var reverse := not Span.COLUMNS.has(tile) and bay % 2 == 1
+		Span.span(self, tile, roof, landing, -5, reverse, bay > 0, bay + 1 < bays)
+	if Span.COLUMNS.has(tile):
+		for bay in range(1, bays):
+			Span.pier(self, tile, edge, edge[0].x + length * bay / bays, length / bays, _strut)
 	_lowlands.append(edge)
 	return edge
+
+# A chord across a hollow leaves both buttresses hanging. Sample the
+# same columns as the arch mesh, then carry the deeper foundation behind
+# the end of any short shelf so one thin step cannot stretch a single quad.
+func _arch_seat(roof: PackedVector2Array) -> PackedVector2Array:
+	var left := roof[0].x
+	var width := roof[-1].x - left
+	var count := ceili(width / Span.SAMPLE)
+	var bank := PackedVector2Array()
+	for i in count + 1:
+		bank.append(_strut(_foot(roof, left + width * i / count)))
+	var reach := width / count * 0.82
+	for i in range(1, bank.size()):
+		bank[i].y = maxf(bank[i].y, bank[i - 1].y - reach)
+	for i in range(bank.size() - 2, -1, -1):
+		bank[i].y = maxf(bank[i].y, bank[i + 1].y - reach)
+	return bank
+
 
 func _strut(top: Vector2) -> Vector2:
 	var base := _foot(ground,top.x)
