@@ -549,7 +549,7 @@ pounce_windup = 0.46
 position = Vector2(2320, 553)
 
 [node name="PassScout" parent="." instance=ExtResource("scout")]
-position = Vector2(7500, 445)
+position = Vector2(7580, 508)
 
 [node name="Turret2" parent="." instance=ExtResource("5")]
 position = Vector2(2490, 725)

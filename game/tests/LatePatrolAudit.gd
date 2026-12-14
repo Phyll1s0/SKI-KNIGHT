@@ -7,7 +7,7 @@ const PLACES := {
 	"CrestFalcon": ["SnowyPeak", Vector2(1940,326)],
 	"StairFalcon": ["SnowyPeak", Vector2(1555,724)],
 	"FlumeScout": ["GlacierMaze", Vector2(2170,535)],
-	"PassScout": ["GlacierMaze", Vector2(7340,388)],
+	"PassScout": ["GlacierMaze", Vector2(7420,513)],
 	"CrystalShell": ["IceCave", Vector2(1785,973)],
 	"RiverShell": ["IceCave", Vector2(2660,1567)],
 	"StepOracle": ["SnowyPeak", Vector2(1850,695)],

@@ -9,7 +9,7 @@ const SERAC := [Vector2(4970,535),Vector2(5026,527),Vector2(5074,504),Vector2(51
 const VALLEY := [Vector2(3400,710),Vector2(3520,710),Vector2(3680,735),Vector2(3940,789),Vector2(4270,865),Vector2(4590,943),Vector2(4870,997),Vector2(5090,1006),Vector2(5350,990),Vector2(5610,947),Vector2(5870,915),Vector2(6100,916),Vector2(6350,955),Vector2(6560,985),Vector2(6780,985),Vector2(7000,951),Vector2(7220,876),Vector2(7470,792),Vector2(7540,763),Vector2(7580,754),Vector2(7656,754),Vector2(7696,743),Vector2(7784,695),Vector2(7824,688),Vector2(7940,688),Vector2(7980,679),Vector2(8072,659),Vector2(8180,650),Vector2(8520,650),Vector2(8720,661)]
 const RIDGE_W := [Vector2(3350,170),Vector2(3540,170),Vector2(3780,202),Vector2(4020,259),Vector2(4300,302),Vector2(4620,383),Vector2(4780,434),Vector2(4920,465)]
 const RIDGE_M := [Vector2(5100,488),Vector2(5270,493),Vector2(5550,463),Vector2(5880,398),Vector2(6140,375),Vector2(6365,375)]
-const RIDGE_E := [Vector2(6520,381),Vector2(6790,360),Vector2(7090,378),Vector2(7310,415),Vector2(7510,482),Vector2(7780,542)]
+const RIDGE_E := [Vector2(6520,381),Vector2(6790,360),Vector2(7010,373),Vector2(7060,384),Vector2(7110,411),Vector2(7260,505),Vector2(7310,532),Vector2(7360,545),Vector2(7430,548),Vector2(7490,544),Vector2(7650,541),Vector2(7780,542)]
 const BENCH := [Vector2(3710,638),Vector2(3890,620),Vector2(4180,572),Vector2(4430,547),Vector2(4660,550),Vector2(4880,584),Vector2(5090,619),Vector2(5270,667),Vector2(5460,724)]
 const CORE := [Vector2(4350,790),Vector2(4490,800),Vector2(4650,802),Vector2(4760,800)]
 

@@ -612,6 +612,17 @@ func _place_in_passage(at: Vector2) -> void:
 
 var aboard_balloon := false
 
+func ride_basket(at: Vector2, returning: bool, seated: float, sway: float) -> void:
+	const POSES := [0, 24, 1, 54, 5]
+	global_position = at
+	sprite.flip_h = returning
+	sprite.frame = POSES[roundi(seated * (POSES.size()-1))]
+	sprite.position = _rider_rest
+	sprite.rotation = sway
+	sprite.scale = _BASE_SPRITE_SCALE
+	_skis.visible = seated < 0.32
+	_skis.pitch = 0.0
+
 func is_traversing_depth() -> bool:
 	return _depth_elapsed >= 0.0
 

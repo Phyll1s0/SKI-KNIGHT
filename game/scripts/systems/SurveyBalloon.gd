@@ -2,6 +2,9 @@ extends "res://scripts/systems/InteractionTarget.gd"
 
 const ART := preload("res://scripts/systems/AlpineStructures.gd")
 const TRAVEL := 7.6
+const BOARD := 0.38
+const SIZE := Vector2(175, 258)
+const RIM_HEIGHT := 81.0
 const FIRE := "cirque_burner_lit"
 var flame := preload("res://scripts/systems/TrailHardware.gd").new()
 var rim := Sprite2D.new()
@@ -9,22 +12,26 @@ var docks: PackedVector2Array
 var rider: CharacterBody2D
 var dock := 0
 var elapsed := -1.0
+var step_from: Vector2
+var framing: float
+@onready var camera: Camera2D = rider.get_node("Camera2D")
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	position = docks[0]
 	flame.part = flame.Part.FLAME
-	flame.position.y = -76
+	flame.position.y = -89
 	flame.visible = GameManager.has_story_flag(FIRE)
 	add_child(flame)
-	flame.scale *= 0.42
+	flame.scale *= 0.47
 	GameManager.story_flag_changed.connect(_on_flag)
 	rim.hide()
 	rim.texture = ART.WORKS
 	rim.region_enabled = true
-	rim.region_rect = Rect2(ART.BALLOON.position+Vector2(0,418),Vector2(323,58))
-	rim.scale = Vector2(150,221)/ART.BALLOON.size
-	rim.position.y = 3.0-29.0*rim.scale.y
+	var lip := Vector2(0, ART.BALLOON.size.y - RIM_HEIGHT)
+	rim.region_rect = Rect2(ART.BALLOON.position + lip, ART.BALLOON.size - lip)
+	rim.scale = SIZE / ART.BALLOON.size
+	rim.position.y = 3.0 - RIM_HEIGHT*0.5*rim.scale.y
 	rim.z_index = 12
 	rim.self_modulate = Color("#e7e8ed")
 	add_child(rim)
@@ -62,32 +69,53 @@ func use_focused() -> void:
 		SoundManager.play_narrative_chime()
 		SaveSystem.save()
 		return
-	rider.travel_rescue_passage(global_position+Vector2.UP*20)
+	framing = camera.position.y
+	step_from = rider.global_position
+	rider.travel_rescue_passage(step_from)
 	rider.aboard_balloon = true
-	rim.show()
-	rider.sprite.frame = 5
-	rider.sprite.rotation = 0
-	rider.sprite.position = Vector2.ZERO
-	rider.sprite.flip_h = dock == 1
-	rider.get_node("Sprite2D/TwinSkis").hide()
-	elapsed = 0
+	elapsed = 0.0
 	set_physics_process(true)
 
 func _physics_process(dt: float) -> void:
-	elapsed = minf(TRAVEL,elapsed+dt)
-	var t := smoothstep(0,1,elapsed/TRAVEL)
-	position = docks[dock].lerp(docks[1-dock],t)-Vector2.DOWN*458*sin(PI*t)
-	flame.modulate.a = 0.85+0.15*sin(elapsed*12.0)
-	rider.global_position = global_position+Vector2.UP*21
-	if elapsed>=TRAVEL:
+	elapsed = minf(TRAVEL, elapsed + dt)
+	var t := clampf(inverse_lerp(BOARD, TRAVEL - BOARD, elapsed), 0.0, 1.0)
+	var direction := 1.0 if dock == 0 else -1.0
+	position = _flight(t if dock == 0 else 1.0-t)
+	camera.position.y = framing - 95.0*smoothstep(0.0, 1.38, minf(elapsed, TRAVEL-elapsed))
+	rotation = sin(PI*t) * (0.019*sin(elapsed*2.8) - direction*0.026*cos(PI*t))
+	flame.modulate.a = 0.85 + 0.15*sin(elapsed*12.0)
+
+	# Step over the near wall before moving the basket. The seat follows its
+	# local pivot, keeping both boots above the wicker floor on either heading.
+	var leaving := elapsed >= TRAVEL - BOARD
+	var seat := smoothstep(0.0, BOARD, minf(elapsed, TRAVEL-elapsed))
+	var step_to := global_position + Vector2(direction*36, -29)
+	var passenger := step_to if leaving else step_from
+	passenger = passenger.lerp(to_global(Vector2(4*direction, -31)), seat)
+	passenger += Vector2(-6*direction, -9)*sin(PI*seat)
+	rim.visible = seat > 0.32
+	rider.ride_basket(passenger, dock == 1, seat, rotation + 0.08*direction*sin(PI*seat))
+	if elapsed >= TRAVEL:
 		dock = 1-dock
-		elapsed = -1
+		elapsed = -1.0
+		position = docks[dock]
+		rotation = 0.0
+		flame.modulate.a = 1.0
 		rider.aboard_balloon = false
-		rim.hide()
-		rider.get_node("Sprite2D/TwinSkis").show()
-		rider.travel_rescue_passage(global_position+Vector2(36 if dock==1 else -36,-29))
+		rider.travel_rescue_passage(step_to)
+		SoundManager.play_landing_snow(0.23)
 		_update_caption()
 		set_physics_process(false)
 
+# The western shoulder stands 290 above the station. Crest before it,
+# then settle into the bowl; on the way back follow the same path in reverse.
+func _flight(t: float) -> Vector2:
+	const CREST := 0.71
+	var high := docks[1].y - 438.0
+	var rise := smoothstep(0.0, CREST, t)
+	var settle := smoothstep(CREST, 1.0, t)
+	return Vector2(lerpf(docks[0].x, docks[1].x, smoothstep(0, 1, t)),
+		lerpf(lerpf(docks[0].y, high, rise), docks[1].y, settle))
+
 func _draw() -> void:
-	ART.stamp(self,ART.BALLOON,Vector2.DOWN*3,Vector2(150,221),Color("#e7e8ed"))
+	ART.stamp(self,ART.BALLOON,Vector2.DOWN*3,SIZE,Color("#e7e8ed"))

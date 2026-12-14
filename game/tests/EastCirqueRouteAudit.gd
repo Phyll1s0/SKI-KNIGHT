@@ -75,6 +75,7 @@ func _run() -> void:
 	_expect(GameManager.has_story_flag("cirque_pilot_log"),"upper route delivers the balloon tag")
 	_expect(StoryLogManager.is_read("cirque_pilot_log"),"the fuel clue remains in the journal")
 	var balloon = map.get_node("EastCirque/SoundingBalloon")
+	var original_frame := (p.get_node("Camera2D") as Camera2D).position
 	GameManager.set_story_flag("cirque_matches",false)
 	GameManager.set_story_flag("glacier_melt_beacon_lit")
 	await _ski(p,7020)
@@ -91,7 +92,14 @@ func _run() -> void:
 	_expect(GameManager.charted_tracks[SCENE.resource_path]["cirque_balloon"] == chalk,
 		"flight is not inked as a rideable trail from the launch station")
 	_expect(p.aboard_balloon and p.position.y<400 and p.position.x>7230,"the basket carries its passenger above the ridge")
-	await _frames(365)
+	var body := p.get_node("Sprite2D") as Sprite2D
+	var sole: Vector2 = balloon.to_local(body.to_global(Vector2(0, 189 + body.get_rect().position.y)))
+	_expect(sole.y < -2.0 and sole.y > -16.0 and not body.get_node("TwinSkis").visible and balloon.rim.visible,
+		"boots stay inside the wicker basket: "+str(sole))
+	await _frames(202)
+	_expect(balloon.position.x > 9390 and balloon.position.x < 9700 and balloon.position.y < -840,
+		"the basket clears the west shoulder rather than tunnelling under the crag")
+	await _frames(163)
 	_expect(not p.aboard_balloon and p.is_on_floor() and balloon.dock==1 and not GameManager.has_story_flag("boss1_defeated"),"cloud station does not bypass the guardian")
 	_expect(GameManager.current_room_id=="cirque_cloud","air route has an isolated landing: "+str(p.position))
 	await _ski(p,11050)
@@ -100,10 +108,26 @@ func _run() -> void:
 	_expect(GameManager.has_story_flag("cirque_cloud_spurs"),"claim uphill wax at the wind station: "+str(p.position))
 	await _ski(p,10040)
 	_press_interact()
-	await _frames(490)
+	await _frames(127)
+	_expect(balloon.position.x > 9390 and balloon.position.x < 9700 and balloon.position.y < -840,
+		"the return flight climbs over the shoulder before descending")
+	await _frames(363)
+	_expect((p.get_node("Camera2D") as Camera2D).position == original_frame, "framing restored after landing")
 	_expect(balloon.dock==0 and not p.aboard_balloon and p.is_on_floor(),"the same basket flies back to the launch spur")
-	await _ski(p,8080)
-	_expect(GameManager.current_room_id=="cirque_pass","high route rejoins the pass on snow")
+	_expect(body.get_node("TwinSkis").visible and not balloon.rim.visible, "skis are back on after landing")
+	# The long jump should clear both the patrol and the drop to the saddle.
+	var scout := map.get_node("PassScout") as CharacterBody2D
+	hp = GameManager.player_hp
+	Input.action_press("move_right")
+	for frame in 140:
+		if p.is_on_floor() and scout.position.x - p.position.x < 185: break
+		await _frames(1)
+	_expect(p.position.x < scout.position.x and p.velocity.x > 450, "reachable takeoff above the scout")
+	await _hop_toward("move_right", 30)
+	await _ski(p,7908)
+	_expect(GameManager.current_room_id == "cirque_pass" and p.is_on_floor() and
+		InteractionFocus.focused == map.get_node("SledHatch") and GameManager.player_hp == hp,
+		"a running vault over the scout lands at the hatch without a second hit: " + str(p.position))
 	p.travel_rescue_passage(Vector2(4280,800))
 	await _ski(p,4320)
 	await _hop_toward("move_right",30)
