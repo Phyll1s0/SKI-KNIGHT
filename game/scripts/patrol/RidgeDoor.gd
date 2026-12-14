@@ -15,6 +15,8 @@ func _ready() -> void:
 	passage_verb = "滑降" if connection.has("downhill") else "穿过"
 	if connection.has("vent"):
 		passage_verb = connection.vent
+	elif connection.has("skylight"):
+		passage_verb = "登阶" if circuit.encounter_chapter == 3 else "滑降"
 	into_wall = true
 	timber_hatch = circuit.encounter_chapter in [1, 3, 4]
 	return_mark = connection.returning or connection.has("downhill")
@@ -54,6 +56,8 @@ func _ready() -> void:
 
 
 func _make_mouth() -> TrailProp:
+	if connection.has("skylight"):
+		return Wayside.new()
 	if connection.has("coach") or connection.has("chute"):
 		return super._make_mouth()
 	if connection.has("return_line"):
@@ -88,7 +92,7 @@ func _refresh() -> void:
 
 
 func can_focus() -> bool:
-	return visible and super.can_focus()
+	return visible and not (connection.has("skylight") and locked()) and super.can_focus()
 
 
 func use_focused() -> void:

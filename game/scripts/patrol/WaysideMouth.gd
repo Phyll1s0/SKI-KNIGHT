@@ -5,6 +5,7 @@ const VALLEYS := preload("res://assets/generated/foregrounds/wayside_valleys.web
 const HEIGHTS := preload("res://assets/generated/foregrounds/wayside_heights.webp")
 const SKY := preload("res://assets/generated/foregrounds/wayside_sky.webp")
 const WORKS := preload("res://assets/generated/foregrounds/wayside_works.webp")
+const SKYLIGHTS := preload("res://assets/generated/foregrounds/skylight_returns.webp")
 const LIGHT := preload("res://scripts/effects/WaysideLight.gdshader")
 const TINT := [Color("#dbd9d9"), Color("#bee1f2"), Color("#ddd9e3"), Color("#a9c3d7"), Color("#e6e2ed")]
 const PASS := [
@@ -16,6 +17,7 @@ const ROW := [Vector2(0, 486), Vector2(500, 496), Vector2(0, 488), Vector2(494, 
 var plate := ""
 var light: ShaderMaterial
 var arch: Polygon2D
+var _shutter: Tween
 
 
 func _ready() -> void:
@@ -28,7 +30,10 @@ func _ready() -> void:
 	arch = Polygon2D.new()
 	arch.name = "Lintel"
 	arch.texture = WORKS if chapter in [1, 4] else SKY
-	if not plate.is_empty():
+	if door.connection.has("skylight"):
+		arch.texture = SKYLIGHTS
+		section = Rect2(1 if chapter == 2 else 888, 0, 885, 873)
+	elif not plate.is_empty():
 		var col: int = Prints.PLATES[plate][1]
 		var band: Vector2 = ROW[chapter]
 		section = Rect2(col * 512, band.x, 512, band.y)
@@ -58,5 +63,27 @@ func _reply(key: String, done: bool) -> void:
 
 
 func set_barred(closed: bool) -> void:
-	super.set_barred(closed)
 	light.set_shader_parameter("lit", not closed if plate.is_empty() else GameManager.has_story_flag(plate))
+	if arch.texture != SKYLIGHTS:
+		super.set_barred(closed)
+		return
+	# A return visit loads the open arch directly; only the pickup moves the shutter.
+	if _shutter and _shutter.is_running():
+		if not closed:
+			return
+		_shutter.kill()
+	if closed or not barrier.visible:
+		barrier.visible = closed
+		barrier.position.y = 0
+		barrier.modulate.a = 1.0
+		light.set_shader_parameter("opening", 0.0 if closed else 1.0)
+		return
+	_shutter = create_tween().set_parallel()
+	_shutter.tween_method(_open_glass, 0.0, 1.0, 0.85)
+	_shutter.tween_property(barrier, "position:y", 72.0, 0.46).set_delay(0.21).set_trans(Tween.TRANS_CUBIC)
+	_shutter.tween_property(barrier, "modulate:a", 0.0, 0.25).set_delay(0.42)
+	_shutter.chain().tween_callback(barrier.hide)
+
+
+func _open_glass(progress: float) -> void:
+	light.set_shader_parameter("opening", progress)

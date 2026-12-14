@@ -273,6 +273,7 @@ func _init() -> void:
 		{"story": "「师父，井里哪有风？」\n「但有光呀。」\n帆的里衬上留着三道细长的彩边。", "prop": Fittings.SHUTTLE}
 	)
 	stop(blue_transom, 4, "relic", "abbey_prism")
+	run_to_fork(blue_transom, "abbey_prism", slack_hall, base(slack_hall, 1, 0.63), Passage.SKYLIGHT)
 	stop(wind_vane_room, 4, "guard", "vane_sentinel", "", {"actor": "RedSailCaptain", "at": 0.325})
 	stop(wind_vane_room, 4, "relic", "abbey_vane")
 	stop(canvas_gully, 3, "medicine", "sail_tin")

@@ -139,7 +139,7 @@ func _forks(scene: String, book, rooms: Array[Dictionary]) -> void:
 			_check(Chart.route(pair, lane.id, edge.target_room).size()==2, "return straight to fork")
 			_check(Chart.route(pair, edge.target_room, lane.id).is_empty(), "no reverse ascent")
 			GameManager.set_story_flag(edge.unlock_flag, false)
-	_check(count == 1, "earned paths in " + scene)
+	_check(count == (2 if book.chapter in [3, 5] else 1), "earned paths in " + scene)
 
 
 func _geometry(rooms: Array[Dictionary]) -> void:

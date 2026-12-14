@@ -299,6 +299,7 @@ func _init() -> void:
 	stop(last_orbit, 4, "relic", "moon_vernier")
 	stop(dawn_scope, 1, "medicine", "halo_tin", "", {"at": 0.26})
 	stop(moon_eye, 2, "plate", "plate_lune", "月背", {"story": "五张底片的右下角都有同一双手。\n这回，背后还照进了她的影子。"})
+	run_to_fork(moon_eye, "plate_lune", dawn_scope, base(dawn_scope, 3, 0.58), Passage.SKYLIGHT)
 	stop(
 		east_eye,
 		2,

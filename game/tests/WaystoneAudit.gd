@@ -70,6 +70,17 @@ func _threshold(map, lane: Dictionary, gate: Dictionary) -> void:
 	if gate.has("vent"):
 		_check(not door.visible and not door.can_focus(), label + " closed valve")
 		_relief_valve(map, lane, gate)
+	if gate.has("skylight"):
+		var collectible: String = "abbey_prism" if lane.id == "blue_transom" else "plate_lune"
+		var latch := collectible if collectible == "abbey_prism" else StoryLogManager.get_read_flag(collectible)
+		var prize: Vector2 = hill.marks[collectible].position
+		var span: float = gate.place.x - prize.x
+		_check(span >= 220 and span <= 300, label + " visible from the landing")
+		_check(not door.can_focus() and gate.lock == latch and door.locked(), label + " waits for the keepsake")
+		_check(door.mouth is Wayside and door.mouth.arch.texture == Wayside.SKYLIGHTS, label + " painted gable")
+		GameManager.set_story_flag(latch)
+		_check(not door.locked() and door.mouth._shutter != null, label + " the pickup moves the shutter")
+		GameManager.set_story_flag(latch, false)
 	if not door.mouth is Wayside:
 		return
 	fitted += 1

@@ -3,6 +3,7 @@ extends "res://scripts/patrol/PassBook.gd"
 # An excursion has its own colour, hand-off points, and a way out. Joining
 # them after all the old runs keeps the physical coordinates of older saves.
 const Objects := preload("res://scripts/patrol/SideGoods.gd")
+enum Passage { CHUTE, MAIL_CAR, SKYLIGHT }
 var _plate: String
 var _archive: int
 
@@ -109,21 +110,33 @@ func run_home(
 
 # Only the upper exit exists. The player can still take the old two-way
 # tunnels, but finishing this mechanism also opens a clean line to the fork.
-func run_to_fork(high: Dictionary, key: String, low: Dictionary, drop: Vector2, tram := false) -> void:
-	var launch := _return_lip(high, key)
-	var gate := _connection(high, launch, low, drop, key)
-	if tram:
-		gate.tram = true
-		gate.hint = "邮袋还没交到站里。"
-	else:
-		gate.chute = true
-		gate.downhill = true
-	var exit: Dictionary = high.exits[-1]
+func run_to_fork(
+	source: Dictionary, key: String, fork: Dictionary, drop: Vector2, way := Passage.CHUTE
+) -> void:
+	# Keep the opening shutter in view while the skier is still at the prize.
+	var launch := _return_lip(source, key, 278.0 if way == Passage.SKYLIGHT else 368.0)
+	# Plates already persist as journal entries, including on old saves.
+	var latch := key
+	for item in source.stops:
+		if item.flag == key and item.kind == "plate":
+			latch = StoryLogManager.get_read_flag(key)
+	var gate := _connection(source, launch, fork, drop, latch)
+	match way:
+		Passage.MAIL_CAR:
+			gate.tram = true
+			gate.hint = "邮袋还没交到站里。"
+		Passage.SKYLIGHT:
+			gate.skylight = true
+			gate.returning = true
+		Passage.CHUTE:
+			gate.chute = true
+			gate.downhill = true
+	var exit: Dictionary = source.exits[-1]
 	exit.kind = "shortcut"
 	exit.earned_descent = true
 
 
-func _return_lip(high: Dictionary, key: String) -> Vector2:
+func _return_lip(high: Dictionary, key: String, offset := 368.0) -> Vector2:
 	for item in high.stops:
 		if item.flag != key:
 			continue
@@ -139,6 +152,6 @@ func _return_lip(high: Dictionary, key: String) -> Vector2:
 				snow.append_array(Land.span(snow[-1], end).slice(1))
 				deck.surface = snow
 				_runout(high, end, 1)
-			return Land.foot(snow, here.x + 368)
+			return Land.foot(snow, here.x + offset)
 	assert(false, "No upper landing for " + key)
 	return Vector2.INF
