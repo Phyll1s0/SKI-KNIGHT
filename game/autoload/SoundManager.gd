@@ -57,7 +57,7 @@ func _ready() -> void:
 			channel.bus = "Score" if channel == _music else "Trail"
 	# Changing pitch on one player also bends the tails of its earlier notes.
 	_reeds.append($OrganPipe)
-	for i in 3:
+	for i in 4:
 		var pipe := $OrganPipe.duplicate() as AudioStreamPlayer
 		pipe.name = "OrganPipe%d" % (i + 2)
 		add_child(pipe)
@@ -141,17 +141,26 @@ func play_boss_telegraph() -> void:
 
 func play_home_bell(reply: bool) -> void:
 	_bell_hold = 1.25
-	# The lower, longer stroke is close; the two answering strokes are distant.
-	var bell: AudioStreamPlayer = $ListeningBell
-	bell.volume_db = -20.0 if reply else -14.0
-	_play_with_pitch(bell, 1.08 if reply else 0.77)
+	_play($ReplyBell if reply else $HomeBell)
+
 
 func play_pipe(step: int) -> void:
+	# Keep the mechanisms in the harmony of the local trail. The stored
+	# five-jump phrase is absolute, even when heard from a different page.
+	var scale: Array = [55, 57, 59, 62, 64, 67]
+	match _score_key:
+		"GlacierMaze": scale = [55, 57, 60, 62, 65, 67]
+		"BlizzardHighlands": scale = [55, 57, 60, 62, 64, 67]
+		"IceCave": scale = [55, 58, 60, 63, 65, 67]
+	play_pipe_note(scale[clampi(step, 0, scale.size() - 1)])
+
+
+func play_pipe_note(midi: int) -> void:
 	_bell_hold = maxf(_bell_hold, 0.92)
-	const SCALE := [0, 2, 3, 7, 10, 12]
 	var pipe := _reeds[_next_reed]
 	_next_reed = (_next_reed + 1) % _reeds.size()
-	_play_with_pitch(pipe, pow(2.0, SCALE[clampi(step, 0, SCALE.size()-1)] / 12.0))
+	# The recorded pipe sounds at G3.
+	_play_with_pitch(pipe, pow(2.0, (clampi(midi, 55, 67) - 55) / 12.0))
 
 func play_narrative_chime() -> void:
 	if _narrative_cooldown > 0.0:
@@ -163,9 +172,7 @@ func _play_with_pitch(player: AudioStreamPlayer, pitch: float) -> void:
 	if player == null or player.stream == null:
 		return
 	player.pitch_scale = pitch
-	if DisplayServer.get_name() == "headless":
-		return
-	player.play()
+	_play(player)
 
 func _update_loop_playback(player: AudioStreamPlayer, target_db: float) -> void:
 	if DisplayServer.get_name() == "headless":
@@ -187,21 +194,21 @@ func _get_environment_targets() -> Vector2:
 	var scene_name := ""
 	if get_tree().current_scene != null:
 		scene_name = get_tree().current_scene.name
+	# Follow the same slow envelope as the score. Short hops must not
+	# switch the weather, and the four duels retain their full ambience.
+	var motion := -_trail_trim_db / SLIDE_TRIM_DB if _score_key in TRAIL_SCORES else 1.0
 	match scene_name:
 		"TestMap":
 			if GameManager.current_room_id in ENTRY_OPEN_AIR:
 				return Vector2(-31.0, -80.0)
 		"BlizzardHighlands":
-			if _score_key == "BlizzardHighlands":
-				# Wind fills the foreground again as the skis pick up speed.
-				return Vector2(lerpf(-23,-18,smoothstep(-37,-24,_ski_loop.volume_db)), -80.0)
-			return Vector2(-18.0, -80.0)
+			return Vector2(lerpf(-29.0, -18.0, motion), -80.0)
 		"SnowyPeak":
-			return Vector2(-22.0, -80.0)
+			return Vector2(lerpf(-27.0, -22.0, motion), -80.0)
 		"GlacierMaze":
 			return Vector2(-31.0, -80.0)
 		"IceCave":
-			return Vector2(-38.0, -21.0)
+			return Vector2(-38.0, lerpf(-27.0, -21.0, motion))
 	return Vector2(-80.0, -80.0)
 
 func _stop_all_audio() -> void:
@@ -261,7 +268,7 @@ const MUSIC_MAP: Dictionary = {
 
 # ── 工具 ─────────────────────────────────────────────────────
 func _play(player: AudioStreamPlayer) -> void:
-	if player and player.stream != null:
+	if player and player.stream != null and DisplayServer.get_name() != "headless":
 		player.play()
 
 func play_player_attack()  -> void: _play(_player_attack)
@@ -285,6 +292,7 @@ const NEIGHBOURS := {"IntroCabin":"MainMenu","EndingVillage":"Hearth","Victory":
 	"ChimeFault":"IceCave","MoonTraverse":"SnowyPeak",
 	"NewGameIntro":"MainMenu","PackTraverse":"TestMap","NorthTraverse":"BlizzardHighlands"}
 const TRAIL_SCORES := ["TestMap","GlacierMaze","BlizzardHighlands","IceCave","SnowyPeak"]
+const SLIDE_TRIM_DB := 4.5
 const ENTRY_OPEN_AIR := ["training_yard","training_ridge","mountain_pass","cedar_valley","bell_hill",
 	"lift_gorge","mentor_observatory","glacier_pass","post_cutting","mail_viaduct","east_post"]
 
@@ -337,7 +345,7 @@ func _step_trail_trim(key: String, snow_db: float, delta: float) -> float:
 		_trail_trim_db = 0.0
 		return 0.0
 	# Follow sustained ski contact, not individual footfalls or short hops.
-	var target := -4.5*smoothstep(-37.0,-24.0,snow_db)
+	var target := -SLIDE_TRIM_DB * smoothstep(-37.0, -24.0, snow_db)
 	_trail_trim_db = move_toward(_trail_trim_db,target,delta*(2.8 if target<_trail_trim_db else 1.6))
 	return _trail_trim_db
 

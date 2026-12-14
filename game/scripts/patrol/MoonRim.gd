@@ -68,7 +68,7 @@ func _landing(_height: float) -> void:
 	if foot.x < bank[0].x - 14 or foot.x > bank[-1].x + 14 or absf(foot.y - Land.foot(bank, foot.x).y) > 14:
 		phrase = 0
 		return
-	SoundManager.play_pipe(Song.NOTES[i])
+	SoundManager.play_pipe_note(Song.NOTES[i])
 	phrase = i + 1 if i == 0 or phrase == i else 0
 	if phrase == 1:
 		_beats.clear()

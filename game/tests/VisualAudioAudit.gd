@@ -49,6 +49,7 @@ const MAP_SCENES: Array[Dictionary] = [
 ]
 const AUDIO_NODES: Array[String] = [
 	"EnemySwish", "EnemyRush", "EnemyHeavy", "EnemyFrost", "ListeningBell", "PlayerHurt",
+	"HomeBell", "ReplyBell", "OrganPipe",
 	"SkiLoop", "WindLoop", "CaveLoop", "BrakeSnow", "LandingSnow",
 	"IceCrack", "BossTelegraph", "NarrativeChime",
 ]
@@ -315,7 +316,14 @@ func _test_score_transitions() -> void:
 		_expect(SoundManager.score_for(scene, "", self) == "Hearth", scene + " keeps the homecoming variation")
 	SoundManager.play_music_for_scene(previous)
 
+	var warning := SoundManager.get_node("ListeningBell") as AudioStreamPlayer
+	var warning_pitch := warning.pitch_scale
 	SoundManager.play_home_bell(false)
+	SoundManager.play_home_bell(true)
+	_expect(is_equal_approx(warning.pitch_scale, warning_pitch), "reply bells cannot bend a combat warning")
+	if DisplayServer.get_name() == "headless":
+		for channel in ["HomeBell", "ReplyBell"]:
+			_expect(not SoundManager.get_node(channel).playing, "silent route checks must not start " + channel)
 	_expect(is_equal_approx(SoundManager._step_bell_trim("Hearth", 0.14), -6.0), "make room for the bell")
 	SoundManager._step_bell_trim("Hearth", 0.86)
 	for pitch in [0, 2, 3, 1, 0]:

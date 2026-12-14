@@ -50,6 +50,18 @@ volume_db = -12.0
 stream = ExtResource("bell")
 volume_db = -16.0
 
+[node name="HomeBell" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("bell")
+volume_db = -14.0
+pitch_scale = 0.6798
+max_polyphony = 2
+
+[node name="ReplyBell" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("bell")
+volume_db = -20.0
+pitch_scale = 0.9074
+max_polyphony = 2
+
 [node name="OrganPipe" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("pipe")
 volume_db = -22.0

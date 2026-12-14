@@ -68,6 +68,7 @@ func _window(book) -> void:
 	var pad := InputEventJoypadButton.new()
 	pad.button_index = JOY_BUTTON_Y
 	pad.pressed = true
+	var first_reed := SoundManager._next_reed
 	book._input(pad)
 	var voices: Array[int] = []
 	var beats: Array[int] = []
@@ -78,6 +79,11 @@ func _window(book) -> void:
 				voices.append(i)
 				beats.append(tick)
 	_check(voices == [4, 3, 2, 1, 0], "lights run back from the peak")
+	var melody: Array[int] = []
+	for i in Song.NOTES.size():
+		var reed := SoundManager._reeds[(first_reed + i) % SoundManager._reeds.size()]
+		melody.append(55 + roundi(12 * log(reed.pitch_scale) / log(2.0)))
+	_check(melody == [62, 64, 66, 62, 59], "the window replies in the five notes of the prelude")
 	if beats.size() == 5:
 		_check(beats[3] - beats[2] > beats[4] - beats[3], "braking before the last gap survives")
 	var click := InputEventMouseButton.new()

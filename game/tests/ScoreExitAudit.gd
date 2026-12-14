@@ -21,7 +21,17 @@ func _run() -> void:
 	await tree.process_frame
 	var music := SoundManager._music
 	music.play()
-	await tree.create_timer(0.56).timeout
+	await tree.create_timer(0.45).timeout
+	# Exercise the tails of two simultaneous bells on the real audio clock.
+	var home: AudioStreamPlayer = SoundManager.get_node("HomeBell")
+	var reply: AudioStreamPlayer = SoundManager.get_node("ReplyBell")
+	home.play()
+	reply.play()
+	await tree.create_timer(0.11).timeout
+	if not home.playing or not reply.playing:
+		push_error("The bell tails must overlap at exit")
+		tree.quit(1)
+		return
 	if not music.playing or music.get_playback_position() <= 0.0 or tree.auto_accept_quit:
 		push_error("Menu audio or the close handler never started")
 		tree.quit(1)
@@ -34,5 +44,10 @@ func _run() -> void:
 
 
 func _exit_tree() -> void:
-	if quitting and SoundManager._score_shutdown and SoundManager._music.stream == null:
-		print("SCORE_EXIT_AUDIT_OK")
+	if not quitting or not SoundManager._score_shutdown:
+		return
+	for node in SoundManager.get_children():
+		if node is AudioStreamPlayer and node.stream != null:
+			push_error("Still retained at shutdown: %s" % node.name)
+			return
+	print("SCORE_EXIT_AUDIT_OK")

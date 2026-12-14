@@ -2,7 +2,8 @@ extends RefCounted
 
 # Five notes, four intervals. Only the timing of the last complete run
 # is kept, in milliseconds of active play, never a replay of player inputs.
-const NOTES := [0, 2, 1, 3, 5]
+# The first five melody notes of the piano prelude, D E F# D B.
+const NOTES := [62, 64, 66, 62, 59]
 const ANSWER := "moon_song_returned"
 var intervals: Array[int] = []
 
@@ -30,5 +31,5 @@ func reply(sequence: Tween, light: Callable) -> void:
 		if i > 0:
 			var beat := 1.32 * intervals[i - 1] / total
 			sequence.tween_interval(clampf(beat, 0.15, 0.56))
-		sequence.tween_callback(SoundManager.play_pipe.bind(NOTES[i]))
+		sequence.tween_callback(SoundManager.play_pipe_note.bind(NOTES[i]))
 		sequence.tween_callback(light.bind(NOTES.size() - 1 - i))
