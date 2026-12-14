@@ -14,7 +14,7 @@ func _ready() -> void:
 	missing_part = connection.get("hint", "另一端还拴着。")
 	passage_verb = "滑降" if connection.has("downhill") else "穿过"
 	if connection.has("vent"):
-		passage_verb = "穿过风道"
+		passage_verb = connection.vent
 	into_wall = true
 	timber_hatch = circuit.encounter_chapter in [1, 3, 4]
 	return_mark = connection.returning or connection.has("downhill")

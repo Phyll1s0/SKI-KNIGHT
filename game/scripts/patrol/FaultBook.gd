@@ -365,12 +365,7 @@ func _organ_stop() -> void:
 	# is before the four steps; the stopper still has to be climbed for.
 	var vent := "whistle_free" if GameManager.has_story_flag("whistle_free") else "pipe_relief"
 	var sill := _return_lip(high_court, "whistle_free")
-	connect_landings(high_court, sill, stop_box, base(stop_box, 3, 0.108), vent, vent)
-	for room in [high_court, stop_box]:
-		room.ports[-1].vent = true
-		room.ports[-1].return_line = "organ_stop"
-		room.exits[-1].kind = "shortcut"
-		room.exits[-1].concealed_valve = true
+	relief(high_court, sill, stop_box, base(stop_box, 3, 0.108), vent, "穿过风道")
 	carillon(diapason,3,"organ_air",4)
 	power(diapason,6,"organ_air")
 	channel(organ_loft,3,"organ_air")

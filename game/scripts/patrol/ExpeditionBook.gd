@@ -44,6 +44,26 @@ func reward(r: Dictionary, i: int, art: int, verb: String, title: String, words:
 func dispatch(r: Dictionary, i: int, flag: String, goal: String, cargo: int, verb: String) -> void:
 	relay(r,i,flag,cargo,verb,{"dispatch":goal})
 
+# A failed fitting can reveal a two-way service passage. The far sill is
+# below the workbench, so the original climb and the part are still required.
+func relief(here: Dictionary, lip: Vector2, there: Dictionary, foot: Vector2, latch: String, verb: String) -> void:
+	connect_landings(here, lip, there, foot, latch, latch)
+	for room in [here, there]:
+		room.ports[-1].vent = verb
+		room.ports[-1].return_line = _plate
+		room.exits[-1].kind = "shortcut"
+		room.exits[-1].concealed_valve = true
+
+
+func recall(here: Dictionary, bench: Dictionary, there: Dictionary, part: Dictionary, verb: String) -> void:
+	assert(here.stops.has(bench) and there.stops.has(part) and here.assignment == there.assignment)
+	# Tuck the return into the previous step, in view of the hands at the bench.
+	var lip: Vector2 = here.sections[bench.section].steps[-2]
+	bench.opens = part.flag + "_relief"
+	bench.recall = {"room": there.id, "missing": part.flag}
+	relief(here, lip, there, base(there, part.section, 0.108), bench.opens, verb)
+
+
 func signal_run(r: Dictionary, i: int, flag: String, pace: float) -> void:
 	var section: Dictionary = r.sections[i]
 	assert(section.act in [POSTS,CARVE,GLIDE,RUSH,DRUM])

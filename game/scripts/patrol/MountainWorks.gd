@@ -2,6 +2,7 @@ extends "res://scripts/systems/InteractionTarget.gd"
 
 const Objects := preload("res://scripts/patrol/SideGoods.gd")
 const Console := preload("res://scripts/patrol/WindChest.gd")
+const Instrument := preload("res://scripts/patrol/TrailInstrument.gd")
 const Timber := preload("res://scripts/patrol/Timber.gd")
 const Relics := preload("res://scripts/systems/TrailRelics.gd")
 const Gear := preload("res://scripts/systems/TrailHardware.gd")
@@ -31,6 +32,9 @@ func _ready() -> void:
 		"relay":
 			if data.object == Objects.ORGAN:
 				main = Console.new()
+				add_child(main)
+			elif Instrument.accepts(data.flag):
+				main = Instrument.new()
 				add_child(main)
 			else:
 				main = Objects.at(self,data.object,Vector2.DOWN*Objects.bury(data.object))
@@ -116,7 +120,7 @@ func _changed(flag: String, active: bool) -> void:
 
 func _apply() -> void:
 	if data.kind == "relay":
-		if main is Console:
+		if main is Console or main is Instrument:
 			main.refresh()
 			return
 		if glass:
@@ -126,7 +130,7 @@ func _apply() -> void:
 		main.modulate = Color.WHITE if _fits() else Color("#8698ab")
 		if taken:
 			main.modulate = Color("#ffe6b9")
-			if data.object == Objects.SAIL: Objects.turn(main)
+			if data.object == Objects.SAIL: Objects.turn(main, data.flag == "east_wheel")
 			if data.has("dispatch") or data.get("take",false): main.hide()
 	if fitting:
 		fitting.modulate = Color.WHITE if _fits() else Color("#8299a3ae")
@@ -181,20 +185,42 @@ func can_focus() -> bool:
 	)
 
 
+func _open_relief(fitted: bool) -> bool:
+	if not data.has("opens") or GameManager.has_story_flag(data.opens):
+		return false
+	if data.has("recall"):
+		if fitted or GameManager.has_story_flag(data.recall.missing):
+			return false
+		if not GameManager.chart_has_room(get_parent().world.scene_file_path, data.recall.room):
+			return false
+	GameManager.set_story_flag(data.opens)
+	if not fitted:
+		SaveSystem.save()
+	return true
+
+
 func use_focused() -> void:
 	if not can_focus():
 		return
 	if taken:
 		main.listen()
 		return
-	if data.has("opens") and not GameManager.has_story_flag(data.opens):
-		GameManager.set_story_flag(data.opens)
-		if not _fits():
-			SaveSystem.save()
-	if not _fits():
+	var fitted := _fits()
+	var opened := _open_relief(fitted)
+	if not fitted:
+		if opened and data.has("recall"):
+			rider.reach_for_keepsake(global_position)
+			if main is Instrument:
+				main.strike()
+			_inspected = true
+			return
 		if main is Console:
 			main.listen()
 			return
+		if main is Instrument:
+			main.strike()
+			if data.get("finish", false):
+				return
 		if not _inspected:
 			NotificationManager.show_item_acquired(data.get("hint", "还缺一件。"), "")
 		_inspected = true
@@ -216,6 +242,8 @@ func use_focused() -> void:
 			create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT).tween_method(_launch,0.0,1.0,1.6)
 		if main is Console:
 			main.listen()
+		elif main is Instrument:
+			main.strike()
 		elif data.has("dispatch"):
 			get_parent().attach_load(data)
 		elif glass:
@@ -231,6 +259,6 @@ func use_focused() -> void:
 		get_parent().world.make_camp(global_position + Vector2.UP * 30)
 	if not data.label.is_empty():
 		NotificationManager.show_item_acquired(data.label, "")
-	if not main is Console:
+	if not main is Console and not main is Instrument:
 		SoundManager.play_narrative_chime()
 	SaveSystem.save()

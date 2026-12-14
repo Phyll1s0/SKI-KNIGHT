@@ -44,9 +44,13 @@ static func bury(type: int) -> float:
 		LOOM, SAIL, CART, REEL, QUILT, BANNER, PENNANT: return 7.0
 		_: return 3.0
 
-static func turn(tower: Sprite2D) -> void:
+static func turn(tower: Sprite2D, east := false) -> void:
 	var vane := tower.get_node("Rotor") as Sprite2D
 	if vane.has_meta("turning"): return
 	vane.set_meta("turning",true)
-	var steady := vane.create_tween().set_loops()
-	steady.tween_property(vane,"rotation",TAU,4.1).as_relative()
+	var arc := -TAU if east else TAU
+	var start := vane.create_tween()
+	start.tween_property(vane, "rotation", arc * 0.1, 0.82).as_relative().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	start.finished.connect(func():
+		vane.create_tween().set_loops().tween_property(vane, "rotation", arc, 4.1).as_relative()
+	)

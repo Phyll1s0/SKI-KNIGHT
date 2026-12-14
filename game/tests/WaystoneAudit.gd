@@ -10,6 +10,8 @@ var errors := 0
 var ports := 0
 var plates := {}
 var fitted := 0
+var recoveries := 0
+var instruments := 0
 
 
 func _ready() -> void:
@@ -59,6 +61,7 @@ func _threshold(map, lane: Dictionary, gate: Dictionary) -> void:
 		_check(car.global_position.is_equal_approx(start), "return car to platform")
 	if gate.has("vent"):
 		_check(not door.visible and not door.can_focus(), label + " closed valve")
+		_relief_valve(map, lane, gate)
 	if not door.mouth is Wayside:
 		return
 	var mesh: PackedVector2Array = door.mouth.arch.polygon
@@ -72,16 +75,79 @@ func _threshold(map, lane: Dictionary, gate: Dictionary) -> void:
 		_check(mesh[j].y - mesh[j-1].y > 12, label + " folded masonry")
 
 
-func _relief_valve(map) -> void:
-	var pair: Array[Dictionary] = [map.book.routes.high_court, map.book.routes.stop_box]
-	for room in pair:
-		var edge: Dictionary = room.exits.filter(func(e): return e.has("concealed_valve")).front()
-		_check(Chart.unseen_secret(map.scene_file_path, edge), "a silent vent has no ink")
-		_check(Chart.route(pair, room.id, edge.target_room).is_empty(), "no inverted route")
-		GameManager.set_story_flag("pipe_relief")
-		_check(Chart.route(pair, room.id, edge.target_room).size() == 2, "two-way recovery")
-		_check(not GameManager.has_story_flag("reed_stopper"), "valve is not a free reed")
-		GameManager.set_story_flag("pipe_relief", false)
+func _relief_valve(map, lane: Dictionary, gate: Dictionary) -> void:
+	var edge: Dictionary = lane.exits.filter(func(e): return e.target_room == gate.target).front()
+	var pair: Array[Dictionary] = [lane, map.book.routes[gate.target]]
+	var door = map.active.gates[gate.target]
+	var key: String = gate.lock
+	var file: String = map.scene_file_path
+	var owners: Array = lane.stops.filter(func(s): return s.get("opens", "") == key)
+	_check(edge.has("concealed_valve") and Chart.unseen_secret(file, edge), "a closed return has no ink")
+	_check(Chart.route(pair, lane.id, gate.target).is_empty(), "no inverted route")
+	if owners.is_empty():
+		GameManager.set_story_flag(key)
+	else:
+		recoveries += 1
+		var task: Dictionary = owners.front()
+		var station = map.active.marks[task.flag]
+		var part: String = task.get("recall", {}).get("missing", "reed_stopper")
+		if task.has("recall"):
+			_check(gate.place.distance_to(task.place) < 325.0, key + " in sight from the bench")
+			var ground: Dictionary = GameManager.charted_tracks.get(file, {})
+			var saved: Dictionary = ground.get(gate.target, {})
+			ground.erase(gate.target)
+			_check(not station._open_relief(false) and not door.visible, "no hint of unvisited " + gate.target)
+			if not saved.is_empty():
+				ground[gate.target] = saved
+			GameManager.discover_room(file, gate.target)
+			GameManager.chart_ground(file, gate.target, gate.peer)
+			GameManager.set_story_flag(part)
+			_check(not station._open_relief(station._fits()), "no extra gate after picking up " + part)
+			GameManager.set_story_flag(part, false)
+		_check(station._open_relief(station._fits()), "first attempt opens " + key)
+		_check(not station._open_relief(false), "cannot repeat " + key)
+		var state: Dictionary = SaveSystem._read_slot().get("story_flags", {})
+		_check(state.get(key, false) and not state.get(part, false), "saved return is not a free " + part)
+		_check(not station._fits() and not GameManager.has_story_flag(task.flag), "no free completion")
+	_check(door.visible and not door.locked(), "open return " + key)
+	_check(Chart.route(pair, lane.id, gate.target).size() == 2, "two-way recovery " + key)
+	_check(Chart.route(pair, gate.target, lane.id).size() == 2, "recovery lead-in " + key)
+	GameManager.set_story_flag(key, false)
+	_check(not door.visible, "reset " + key)
+
+
+func _instrument(id: String, bench) -> void:
+	var inputs: Array = {
+		"clock_hour": ["fast_catch", "slow_catch"], "twin_vanes": ["west_wheel", "east_wheel"],
+		"waxing_dial": ["dawn_light", "dusk_light"], "earthshine": ["sky_east", "sky_west"],
+	}.get(id, [])
+	if inputs.is_empty():
+		return
+	var meter = bench.main
+	instruments += 1
+	_check(meter.drive == Vector2.ZERO, id + " at rest")
+	GameManager.set_story_flag(inputs[1])
+	meter._process(1.0)
+	_check(meter.drive == Vector2.DOWN, id + " right before left")
+	GameManager.set_story_flag(inputs[0])
+	meter._process(1.0)
+	_check(meter.drive == Vector2.ONE and meter.focus == 0.0, id + " waiting for the rider")
+	if meter.optical:
+		_check(not bench._fits(), "other half of the optics is still needed")
+		for flag in bench.data.requires:
+			GameManager.set_story_flag(flag)
+		_check(meter.optical.get_shader_parameter("alignment") == 1.0, id + " aligned")
+	_check(bench._fits(), id + " ready")
+	GameManager.set_story_flag(id)
+	meter._process(0.25)
+	_check(meter.focus > 0 and meter.focus < 1, id + " eased fitting")
+	meter.refresh(true)
+	_check(meter.focus == 1 and meter.drive == Vector2.ONE, id + " re-entry")
+	GameManager.set_story_flag(id, false)
+	for flag in bench.data.requires:
+		GameManager.set_story_flag(flag, false)
+	meter.refresh(true)
+	_check(meter.drive == Vector2.ZERO and meter.focus == 0.0, id + " cleared")
 
 
 func _run() -> void:
@@ -111,12 +177,12 @@ func _run() -> void:
 				_threshold(map, lane, port)
 			for key in map.active.marks:
 				_outside(map.active, map.active.marks[key].position, Vector2(130, 103), key)
-		if chapter == "ChimeFault":
-			_relief_valve(map)
+				_instrument(key, map.active.marks[key])
 		get_tree().current_scene = null
 		map.queue_free()
 		for i in 3:
 			await get_tree().physics_frame
+	_check(recoveries == 4 and instruments == 4, "all relief passages and instruments")
 	_check(plates.size() == Prints.PLATES.size(), "all assignments")
 	for key in Prints.PLATES:
 		_check(plates.get(key, 0) == 2, key + " has a matched entrance and exit")
