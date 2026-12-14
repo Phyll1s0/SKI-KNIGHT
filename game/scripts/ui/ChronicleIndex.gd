@@ -8,6 +8,7 @@ const Story := preload("res://scripts/systems/BellChronicle.gd")
 const Book := preload("res://scripts/ui/RidgeLedger.gd")
 const Plates := preload("res://scripts/systems/GlassPlate.gd")
 const Gold := Book.INK.GOLD
+const Exposure := preload("res://scripts/ui/JournalExposure.gd")
 const CAPACITY := 18
 const PERSONAL := 6
 
@@ -43,6 +44,7 @@ func _ready() -> void:
 		slot.focus_mode = FOCUS_NONE
 		slot.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 		slot.flat = true
+		slot.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		for state in ["normal", "pressed", "hover", "focus", "disabled"]:
 			slot.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 		add_child(slot)
@@ -106,10 +108,20 @@ func _stamp(button: Button, slot: int) -> void:
 	if focus or (available and button.is_hovered()):
 		button.draw_arc(c, 30.0, -PI * 0.94, PI * 0.94, 52, shade, 1.5, true)
 	if available:
-		var entry: Dictionary = StoryLogManager.read_entries[id]
-		button.draw_texture_rect(
-			_icon(entry), Rect2(12, 6, 48, 48), false, Color.WHITE if focus else Color("#dbc9b5")
-		)
+		var tint := Color.WHITE if focus else Color("#dbc9b5")
+		if Exposure.developed(id):
+			# The index hints at a changed page without revealing its answer.
+			button.draw_set_transform(c, -0.085)
+			button.draw_rect(Rect2(-22, -14, 46, 33), Color("#0a101aab"))
+			button.draw_rect(Rect2(-23, -16, 46, 32), tint * Color("#d4ba8d"))
+			var printout := Exposure.first_print(id)
+			button.draw_texture_rect_region(printout, Rect2(-21, -14, 42, 26),
+				Rect2(111, 0, 538, 333), tint)
+			button.draw_set_transform(Vector2.ZERO)
+		else:
+			button.draw_texture_rect(
+				_icon(StoryLogManager.read_entries[id]), Rect2(12, 6, 48, 48), false, tint
+			)
 	else:
 		button.draw_arc(c, 15.0, PI * 1.13, PI * 1.87, 24, Book.STITCH, 1.0, true)
 		button.draw_arc(c, 15.0, PI * 0.13, PI * 0.87, 24, Book.STITCH, 1.0, true)

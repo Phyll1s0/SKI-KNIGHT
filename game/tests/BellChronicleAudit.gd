@@ -95,6 +95,66 @@ func _window(book) -> void:
 	GameManager.set_story_flag(Song.ANSWER, false)
 
 
+func _exposures(book) -> void:
+	const Glacier := "res://scenes/maps/GlacierMaze.tscn"
+	StoryLogManager.reset()
+	GameManager.story_flags.clear()
+	GameManager.clear_room_progress()
+	_add("cirque_pilot_log")
+	GameManager.set_story_flag("cirque_burner_lit")
+	book.open_log()
+	var printout = book._print
+	_check(printout.visible and not printout._reveal, "lighting the burner is not visiting the station")
+	book.close_log()
+	GameManager.discover_room(Glacier, "cirque_cloud")
+	book.open_log()
+	_check(printout._reveal != null, "a flight develops the tag even without the pin")
+	for tick in 140:
+		await get_tree().physics_frame
+	_check(is_equal_approx(printout.material.get_shader_parameter("develop"), 1.0), "ink develops while paused")
+	book.close_log()
+	StoryLogManager.reset()
+	GameManager.set_story_flag("abbey_veered")
+	_add("mentor_highland_watch_action")
+	var cabin := preload("res://scenes/maps/IntroCabin.tscn").instantiate()
+	var letter := cabin.get_node("PaperNote")
+	var words := "%s\n\n%s" % [letter.note_text, letter.signature_text]
+	cabin.free()
+	_add("mentor_departure_warning", words)
+	book.open_log()
+	book._by_id("mentor_highland_watch_action")
+	_check(printout._reveal != null, "operating the vanes before finding their record")
+	book._by_id("mentor_departure_warning")
+	_check(not printout._reveal and printout.material.get_shader_parameter("develop") == 0.0,
+		"turning the page cancels the last exposure and keeps the second bowl hidden")
+	var body = book._detail_body
+	_check(body.pages.size() == 1 and body.text == words and body.position.y + body.get_content_height() <= 580,
+		"keep the signature on the first letter")
+	_check(printout.position.y + printout.size.y * printout.scale.y < body.position.y, "type clears the painting")
+	book.close_log()
+	_add("firelight_home")
+	book.open_log()
+	book._by_id("mentor_departure_warning")
+	_check(printout._reveal != null, "the first letter remembers coming home")
+	book.close_log()
+	_check(not printout._reveal and StoryLogManager.get_read_count() == 3, "no timer or extra page")
+
+	var known := {
+		"mentor_route_annotation": "viaduct_mail_delivered",
+		"lockkeeper_third_chain_map": "fault_reversed",
+		"mentor_summit_retreat_action": "lunar_drive",
+	}
+	for id in known:
+		_add(id)
+		book.open_log()
+		book._by_id(id)
+		_check(printout.visible and not printout._reveal, "clue before answer " + id)
+		GameManager.set_story_flag(known[id])
+		book._by_id(id)
+		_check(printout._reveal != null, "second exposure " + id)
+		book.close_log()
+
+
 func _run() -> void:
 	var pages: Array[String] = []
 	for i in Story.VOLUMES.size():
@@ -220,6 +280,7 @@ func _run() -> void:
 		GameManager.set_story_flag(first, false)
 		GameManager.set_story_flag(other, false)
 	await _window(logbook)
+	await _exposures(logbook)
 	_check(not get_tree().paused, "reading pause released")
 	if not failed:
 		print("BELL_CHRONICLE_AUDIT_OK")

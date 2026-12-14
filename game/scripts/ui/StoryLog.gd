@@ -9,7 +9,7 @@ const Index := preload("res://scripts/ui/ChronicleIndex.gd")
 const Spread := preload("res://scripts/ui/BoundStory.gd")
 const Print := preload("res://scripts/ui/Letterpress.gd")
 const Paper := preload("res://scripts/ui/TurningLeaf.gd")
-const Plates := preload("res://scripts/systems/GlassPlate.gd")
+const Exposure := preload("res://scripts/ui/JournalExposure.gd")
 const Gold := Book.INK.GOLD
 const Pin := preload("res://scripts/ui/BookPin.gd")
 const Chimes := preload("res://scripts/ui/WindowChimes.gd")
@@ -29,7 +29,7 @@ var _entry: Control
 var _detail_title: Label
 var _detail_meta: Label
 var _detail_body: Print
-var _print: TextureRect
+var _print: Exposure
 var _number: Label
 var _prev: Button
 var _next: Button
@@ -166,11 +166,8 @@ func _build_ui() -> void:
 	_detail_body = Print.new()
 	_detail_body.name = "Letter"
 	_entry.add_child(_detail_body)
-	_print = Book.image(_entry, null, Rect2(40, 210, 519, 227))
-	_print.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	var wash := ShaderMaterial.new()
-	wash.shader = preload("res://scripts/effects/AlbumWash.gdshader")
-	_print.material = wash
+	_print = Exposure.new()
+	_entry.add_child(_print)
 	_prev = Book.button(_entry, "〈", Rect2(62, 586, 80, 56), _move.bind(-1))
 	_next = Book.button(_entry, "〉", Rect2(459, 586, 80, 56), _move.bind(1))
 	_prev.tooltip_text = "上一页"
@@ -312,10 +309,20 @@ func _select(i: int, from_end := false) -> void:
 	_detail_meta.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_detail_meta.tooltip_text = "[%s] 查看来处" % KeybindManager.get_prompt_text("open_map") if _pin.visible else ""
 	_chimes.offer(_volume)
-	_print.texture = Plates.view_for(_choice)
-	_print.visible = _print.texture != null
-	var top := 449 if _print.visible else 228
-	_detail_body.typeset(Story.letter_text(entry), Rect2(72, top, 458, 580 - top))
+	_print.bind(_choice)
+	var words := Story.letter_text(entry)
+	if Exposure.PAIRS.has(_choice):
+		# Leave room for a signature before sizing the illustration.
+		_detail_body.typeset(words, Rect2(50, 367, 499, 213))
+		var top := 367.0
+		if _detail_body.pages.size() == 1:
+			top = minf(449, 580 - _detail_body.get_content_height())
+			_detail_body.position.y = top
+			_detail_body.size.y = 580 - top
+		_print.fit((top - _print.position.y - 12) / _print.size.y)
+	else:
+		var top := 449 if _print.visible else 228
+		_detail_body.typeset(words, Rect2(72, top, 458, 580 - top))
 	_show_sheet(_detail_body.pages.size() - 1 if from_end else 0)
 	_animate(_entry, step)
 
