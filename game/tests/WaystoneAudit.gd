@@ -2,6 +2,7 @@ extends Node2D
 
 # Load one real hillside at a time. This inspects scenery and footprints;
 # GrandTour covers progression and reaches the same platforms on skis.
+const Drive := preload("res://scripts/patrol/RidgeDrive.gd")
 const Wayside := preload("res://scripts/patrol/WaysideMouth.gd")
 const Land := preload("res://scripts/patrol/Relief.gd")
 const Prints := preload("res://scripts/patrol/SnowPrints.gd")
@@ -12,6 +13,8 @@ var plates := {}
 var fitted := 0
 var recoveries := 0
 var instruments := 0
+var drives := {}
+var parked := false
 
 
 func _ready() -> void:
@@ -64,14 +67,18 @@ func _threshold(map, lane: Dictionary, gate: Dictionary) -> void:
 		_relief_valve(map, lane, gate)
 	if not door.mouth is Wayside:
 		return
-	var mesh: PackedVector2Array = door.mouth.arch.polygon
-	var roll: PackedVector2Array = hill._support(gate.place)
 	fitted += 1
 	_check(door.mouth.barrier.visible == door.locked(), label + " barrier")
+	_foundation(hill, gate.place, door.mouth.arch.polygon, label)
+
+
+func _foundation(hill, at: Vector2, mesh: PackedVector2Array, label: String) -> void:
+	var roll: PackedVector2Array = hill._support(at)
+	_check(mesh.size() >= 6 and mesh.size() % 3 == 0, label + " no footing")
 	for j in range(2, mesh.size(), 3):
-		var foot: Vector2 = mesh[j] + gate.place
+		var foot: Vector2 = mesh[j] + at
 		var sink := foot.y - Land.foot(roll, foot.x).y
-		_check(absf(sink - 7.0) < 0.1, label + " foundation")
+		_check(absf(sink - Land.SINK) < 0.1, label + " foundation")
 		_check(mesh[j].y - mesh[j-1].y > 12, label + " folded masonry")
 
 
@@ -116,7 +123,53 @@ func _relief_valve(map, lane: Dictionary, gate: Dictionary) -> void:
 	_check(not door.visible, "reset " + key)
 
 
+func _drive(id: String, bench) -> void:
+	var meter := bench.main as Drive
+	_check(meter != null, id + " main drive")
+	if not meter:
+		return
+	drives[id] = true
+	_foundation(bench.get_parent(), bench.position, meter.plinth.polygon, id)
+	_check(meter.assembly == Drive.STATIONS.find(id), id + " drive type")
+	var rest := meter.gear.rotation
+	meter.touch()
+	meter._process(0.12)
+	_check(meter.socket.visible and not meter.running and not is_equal_approx(rest, meter.gear.rotation), id + " stuck")
+	meter._process(0.8)
+	_check(is_equal_approx(rest, meter.gear.rotation), id + " returns to rest")
+	meter.refresh(true, true)
+	meter._process(0.38)
+	var fitting := meter.gear.rotation
+	_check(meter.socket.visible and not is_equal_approx(fitting, rest), id + " insertion")
+	meter._process(0.27)
+	_check(not meter.socket.visible and not is_equal_approx(meter.gear.rotation, fitting), id + " active")
+	meter.refresh(false, false)
+	_check(meter.socket.visible and is_equal_approx(meter.gear.rotation, rest), id + " reset")
+
+
+func _sled(bench) -> void:
+	var hill = bench.get_parent()
+	hill.release_sled(bench.position)
+	for i in 1600:
+		if hill.freight_velocity == 0:
+			break
+		hill._roll_sled(1.0 / 60)
+	var at: Vector2 = hill.dispatch.position
+	_check(is_zero_approx(hill.freight_velocity) and is_equal_approx(at.x, hill.loading_bay), "stops by the pass")
+	_check(is_equal_approx(at.y, Land.foot(hill.ground, at.x).y + 3.0), "runners on the snow")
+	_outside(hill, at, Vector2(106, 80), "bay")
+	hill._park_sled()
+	_check(hill.dispatch.position.is_equal_approx(at), "same bay on re-entry")
+	parked = true
+
+
 func _instrument(id: String, bench) -> void:
+	if id in Drive.STATIONS:
+		_drive(id, bench)
+		return
+	if id == "post_sled_away":
+		_sled(bench)
+		return
 	var inputs: Array = {
 		"clock_hour": ["fast_catch", "slow_catch"], "twin_vanes": ["west_wheel", "east_wheel"],
 		"waxing_dial": ["dawn_light", "dusk_light"], "earthshine": ["sky_east", "sky_west"],
@@ -182,6 +235,7 @@ func _run() -> void:
 		map.queue_free()
 		for i in 3:
 			await get_tree().physics_frame
+	_check(drives.size() == Drive.STATIONS.size() and parked, "all four drives and the delivery")
 	_check(recoveries == 4 and instruments == 4, "all relief passages and instruments")
 	_check(plates.size() == Prints.PLATES.size(), "all assignments")
 	for key in Prints.PLATES:

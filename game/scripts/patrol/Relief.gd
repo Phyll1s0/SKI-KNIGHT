@@ -70,6 +70,7 @@ const LINE := 920.0
 const STRATA := 3100.0
 const HEIGHT := 1660.0
 const PAD := 675.0
+const SINK := 7.0
 
 
 # Make soft grade transitions without moving the designed landing flats.
@@ -102,6 +103,32 @@ static func grade(out: PackedVector2Array, kind: int, mirror: bool) -> float:
 
 static func foot(bed: PackedVector2Array, x: float) -> Vector2:
 	return Vector2(x, Contour.height_at(bed, x))
+
+
+# Fit the base to the occupied snow surface. A ray can find a lower road
+# through a one-way bridge. Keep the lintel and the machinery level.
+static func fit_stonework(
+	stone: Polygon2D, sill: Vector2, deck: PackedVector2Array, cut: Rect2, height: float
+) -> void:
+	var width := height * cut.size.x / cut.size.y
+	var points := PackedVector2Array()
+	var texels := PackedVector2Array()
+	var faces: Array[PackedInt32Array] = []
+	for i in 17:
+		var t := i / 16.0
+		var x := (t - 0.5) * width
+		var rise := foot(deck, sill.x + x).y - sill.y
+		for v: float in [0.0, 0.63, 1.0]:
+			var y := (v - 1.0) * height + SINK
+			points.append(Vector2(x, y + rise * smoothstep(0.56, 1.0, v)))
+			texels.append(cut.position + cut.size * Vector2(t, v))
+		if i > 0:
+			for j in 2:
+				var k := i * 3 + j
+				faces.append(PackedInt32Array([k - 3, k, k + 1, k - 2]))
+	stone.polygon = points
+	stone.uv = texels
+	stone.polygons = faces
 
 
 static func bedrock(ground: PackedVector2Array) -> PackedVector2Array:

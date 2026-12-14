@@ -17,6 +17,7 @@ var activities: Array[Dictionary] = []
 var lamps: Array[Sprite2D] = []
 var dispatch: Sprite2D
 var freight_velocity := 0.0
+var loading_bay := 0.0
 
 
 static func snowline(outline: PackedVector2Array) -> StaticBody2D:
@@ -67,7 +68,11 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		_rail("Sill", Array(deck.surface), deck.tile)
 	add_child(Snow.side_route(book.parent_map, _rock, shelves, -3))
 	for pair in route.lifts:
-		_lift("Funicular", pair[0], pair[1], pair[2] if pair.size() > 2 else "")
+		var crossing := not is_equal_approx(pair[0].x, pair[1].x)
+		var car := _lift("Counterweight" if crossing else "Funicular", pair[0], pair[1], pair[2] if pair.size() > 2 else "")
+		if crossing:
+			car.speed = 626.0
+			car.upper_station_offset = 112.0
 	for pair in route.drafts:
 		var rise: float = pair[0].y - pair[1].y
 		var draft := _draft("Thermal", pair[0], rise, 525 if rise < 410 else 582)
@@ -89,8 +94,18 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		gates[port.target] = gate
 	for feature in route.stops:
 		_place(feature)
+		if feature.kind == "sled":
+			loading_bay = book.right(route) - 239.0
+			if GameManager.has_story_flag(feature.flag):
+				_park_sled()
 	for index in route.sections.size():
 		_paint_bend(index)
+	if route.has("answer"):
+		_wire_answer(route.answer)
+	if route.has("rim"):
+		var rim := preload("res://scripts/patrol/MoonRim.gd").new()
+		rim.name = "MoonRim"
+		add_child(rim)
 	if route.has("assignment"):
 		for line in book.routes.values():
 			if line.get("assignment","") != route.assignment: continue
@@ -98,6 +113,51 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 				if task.has("dispatch") and GameManager.has_story_flag(task.flag) and not GameManager.has_story_flag(task.dispatch):
 					attach_load(task)
 	_process(0.0)
+
+# The shaft sits left of the centre of the painted lamp. Sink both edges
+# of the foot under the snow, keeping the post upright even on steep grades.
+func _lantern(x: float, height: float, reverse := false) -> Sprite2D:
+	var scale_factor := height / Timber.CUTS[Timber.LANTERN].size.y
+	var centre := x + (41.0 if reverse else -41.0) * scale_factor
+	var half := 68.0 * scale_factor
+	var bottom := maxf(_foot(ground, centre - half).y, _foot(ground, centre + half).y)
+	var anchor := Vector2(x, maxf(_foot(ground, centre).y, bottom) + 22.0 * scale_factor)
+	var post := Timber.plant(self, Timber.LANTERN, anchor, height, -4)
+	post.flip_h = reverse
+	return post
+
+
+# Two switches send the rider back downhill. The first answer stays in
+# the camera; the last is at the foot of the hoist, not on the upper road.
+func _wire_answer(line: Dictionary) -> void:
+	var signal_lights: Array[Sprite2D] = []
+	for x in line.sills:
+		var post := _lantern(x, 108, true)
+		post.modulate = Color(1.42, 1.18, 0.78) if GameManager.has_story_flag(line.key) else Color("#647287")
+		signal_lights.append(post)
+	var bell: Node2D
+	if line.has("bell"):
+		var bells := activities.filter(func(a): return a.kind == "bell")
+		bell = bells[line.bell].obj
+	GameManager.story_flag_changed.connect(_answer.bind(line.key, signal_lights, bell))
+
+
+func _answer(flag: String, live: bool, circuit: String, posts: Array[Sprite2D], bell: Node2D) -> void:
+	if flag != circuit:
+		return
+	if not live:
+		for post in posts:
+			post.modulate = Color("#647287")
+		return
+	var wave := create_tween()
+	if bell:
+		wave.tween_interval(0.33)
+		wave.tween_callback(bell.strike.bind(-0.67))
+		wave.tween_callback(SoundManager.play_home_bell.bind(true))
+	for post in posts:
+		wave.tween_property(post, "modulate", Color(1.86, 1.47, 1.08), 0.21)
+		wave.tween_property(post, "modulate", Color(1.42, 1.18, 0.78), 0.34)
+
 
 func attach_load(task: Dictionary) -> void:
 	var tow := preload("res://scripts/patrol/TowLine.gd").new()
@@ -165,13 +225,13 @@ func _place(item: Dictionary) -> void:
 	var thing: Node2D
 	var foot: Vector2 = item.place
 	var tilt := 0.0
-	if item.kind not in ["sled", "guard", "patrol", "scale"]:
+	if item.kind not in ["guard", "patrol", "scale"]:
 		# Put the piece next to the natural braking point. The prop and its
 		# trigger share a foot even on one-way shelves with no solid ray hit.
 		var contour := _support(foot)
 		var seat_x := clampf(foot.x + 53, contour[0].x + 36, contour[-1].x - 36)
 		foot = _foot(contour, seat_x)
-		if item.kind == "relay":
+		if item.kind in ["relay", "sled"]:
 			var chord := _foot(contour, seat_x + 34) - _foot(contour, seat_x - 34)
 			tilt = clampf(chord.angle(),-0.14,0.14)
 			foot.y += maxf(0.0,absf(chord.y)*0.5-4.8)
@@ -225,8 +285,29 @@ func _place(item: Dictionary) -> void:
 
 func release_sled(at: Vector2) -> void:
 	dispatch = Timber.plant(self, Timber.SLED, at, 109)
+	dispatch.rotation = _pitch(at.x, 52)
 	freight_velocity = 86.0
 	SoundManager.play_home_bell(false)
+
+
+func _park_sled() -> void:
+	if not is_instance_valid(dispatch):
+		dispatch = Timber.plant(self, Timber.SLED, Vector2.ZERO, 109)
+	freight_velocity = 0.0
+	dispatch.position = _foot(ground, loading_bay) + Vector2.DOWN * 3
+	dispatch.rotation = _pitch(loading_bay, 52)
+
+
+func _roll_sled(dt: float) -> void:
+	var gap := loading_bay - dispatch.position.x
+	var goal := minf(618.0, sqrt(maxf(0.0, 1000.0 * gap)))
+	freight_velocity = move_toward(freight_velocity, goal, (325.0 if goal > freight_velocity else 500.0) * dt)
+	var x := dispatch.position.x + freight_velocity * dt
+	if x >= loading_bay or gap < 0.5:
+		_park_sled()
+		return
+	dispatch.position = _foot(ground, x) + Vector2.DOWN * 3
+	dispatch.rotation = _pitch(x, 52)
 
 
 func _paint_bend(i: int) -> void:
@@ -255,18 +336,19 @@ func _paint_bend(i: int) -> void:
 				var at := _timber_foot(i, u)
 				if not at.is_finite():
 					continue
-				var obstacle := Timber.plant(self, Timber.LOG, at + Vector2.DOWN * 3, 56)
+				var obstacle := Timber.plant(self, Timber.LOG, at + Vector2.DOWN * 7, 56, -4)
 				obstacle.rotation = _pitch(at.x, 28)
 				activities.append({"kind": "log", "pos": at, "obj": obstacle, "down": false})
 		Book.SHEPHERD, Book.HANDOFF:
 			if (route.ports + route.stops).any(func(item): return absf(item.place.x - mid.x) < 200):
 				mid = book.base(route, i, 0.26)
-			var lever := Timber.plant(self, Timber.BRAKE, mid, 88)
+			var lever := Timber.plant(self, Timber.BRAKE, mid + Vector2.DOWN * 5, 88, -4)
+			lever.rotation = _pitch(mid.x, 32)
 			activities.append({"kind": "chock", "pos": mid, "obj": lever, "down": false})
 		Book.TORCH:
 			for u: float in [0.29, 0.76]:
 				var at := book.base(route, i, u)
-				var lantern := Timber.plant(self, Timber.LANTERN, at, 141)
+				var lantern := _lantern(at.x, 141)
 				lamps.append(lantern)
 				activities.append({"kind": "light", "pos": at, "obj": lantern, "down": false})
 
@@ -372,7 +454,7 @@ func _decorate(index: int) -> void:
 		)
 		crag.flip_h = shape % 2 == 0
 	if shape % 4 == 0:
-		Timber.plant(self, Timber.LANTERN, _foot(ground, x + 185) + Vector2.DOWN * 4, 124, -3)
+		_lantern(x + 185, 124)
 	if section.has("steps") or section.has("bridge") or section.has("lower"):
 		return
 	for u: float in [0.19, 0.68] if shape % 2 == 0 else [0.34, 0.81]:
@@ -427,13 +509,8 @@ func _stamp(post: Dictionary) -> void:
 func _physics_process(dt: float) -> void:
 	if not is_instance_valid(rider) or rider.is_traversing_depth() or rider._is_dead:
 		return
-	if is_instance_valid(dispatch):
-		freight_velocity = move_toward(freight_velocity, 618.0, 325 * dt)
-		var x := dispatch.position.x + freight_velocity * dt
-		dispatch.position = _foot(ground, x)
-		dispatch.rotation = _pitch(x, 52)
-		if x >= view.size.x - 203 or x - rider.global_position.x > 1620:
-			dispatch.queue_free()
+	if freight_velocity > 0.0 and is_instance_valid(dispatch):
+		_roll_sled(dt)
 	var here := to_local(rider.global_position)
 	for check in activities:
 		var delta: Vector2 = check.pos - here

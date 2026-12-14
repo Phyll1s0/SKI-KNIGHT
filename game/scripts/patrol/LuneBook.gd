@@ -46,6 +46,7 @@ func _init() -> void:
 		],
 		MAIN
 	)
+	_moon_rim(ring_seat)
 	var blue_ladder := trail(
 		"blue_ladder",
 		"蓝砂悬梯",
@@ -335,6 +336,46 @@ func _init() -> void:
 	_earthshine()
 	run_home("flag_fall", "旧旗雪脊", Vector2(5.29, 4.84), "old_summit", "old_mark", "pale_caldera", 6,
 		[bend(Land.MORAINE, CREST), bend(Land.WAVE, POSTS)])
+
+# The dial and the last flue share a second snow line. Each opening is over
+# a traversable trough rather than a pit; there is no new key or checkpoint.
+func _moon_rim(room: Dictionary) -> void:
+	var rim: Array[PackedVector2Array] = []
+	var start := _deck_at(room, room.sections[1].landing)
+	var finish := _deck_at(room, room.sections[4].upper + Vector2(-248, 238))
+	# Leave the shaft clear on the right. Catch early takeoffs on the left
+	# and set the last launch far enough back for upgraded runners.
+	var shelf: PackedVector2Array = finish.surface
+	shelf.insert(0, shelf[0] + Vector2(-153, 21))
+	finish.surface = shelf
+	rim.append(start.surface)
+	var runs := [
+		[Vector2(6970, 720), Vector2(7120, 720), Vector2(7540, 805),
+			Vector2(7910, 812), Vector2(8160, 801), Vector2(8310, 797)],
+		[Vector2(8610, 776), Vector2(8890, 789), Vector2(9490, 815),
+			Vector2(10175, 794), Vector2(10820, 796), Vector2(11375, 765)],
+		[Vector2(11718, 737), Vector2(12160, 696), Vector2(12620, 651),
+			Vector2(13070, 670), Vector2(13490, 747), Vector2(13960, 759), Vector2(14280, 742)],
+		[Vector2(14655, 728), Vector2(14810, 727), Vector2(15110, 683),
+			Vector2(15380, 675), Vector2(15560, 666)]
+	]
+	for points in runs:
+		var arc := PackedVector2Array([points[0]])
+		Land.append_grade(arc, PackedVector2Array(points))
+		rim.append(arc)
+		_deck(room, arc)
+	rim.append(finish.surface)
+	room.rim = rim
+
+
+func _deck_at(room: Dictionary, at: Vector2) -> Dictionary:
+	for deck in room.decks:
+		var snow: PackedVector2Array = deck.surface
+		if at.x >= snow[0].x and at.x <= snow[-1].x and absf(Land.foot(snow, at.x).y - at.y) < 8:
+			return deck
+	assert(false, "Missing landing at " + str(at))
+	return {}
+
 
 func _waxing_dial() -> void:
 	season("waxing_dial", 0)

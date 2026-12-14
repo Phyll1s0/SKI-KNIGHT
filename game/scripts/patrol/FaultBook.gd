@@ -46,6 +46,7 @@ func _init() -> void:
 		],
 		MAIN
 	)
+	_counterweight_run(empty_cage)
 	var east_bearings := trail(
 		"east_bearings",
 		"承轴暗斜道",
@@ -319,6 +320,32 @@ func _init() -> void:
 	_bronze_eclipse()
 	run_home("hollow_rail", "空车回线", Vector2(4.32, 4.42), "ore_shift", "last_cart", "tooth_cut", 6,
 		[bend(Land.TUNNEL, TORCH), bend(Land.SLIP, DRUM)])
+
+# The return chain rises gently from the bell and feeds the existing bridge.
+# A missed boarding leaves the original two flag gates below unobstructed.
+func _counterweight_run(room: Dictionary) -> void:
+	var dock_x: float = room.sections[1].mid + 331.0
+	room.ground = _station_sill(room.ground, dock_x)
+	var platform := Land.foot(room.ground, dock_x)
+	var arch: Dictionary = room.sections[3]
+	# A skier arriving at Clockwell before the chain runs can still ski
+	# off this end. Align it with the shoulder, not the deep trough.
+	var upper := Vector2(arch.bridge[0].x - 923.0, platform.y - 98.0)
+	room.lifts.append([platform, upper, "fault_reversed"])
+	var tie: Vector2 = upper + Vector2.RIGHT * 90
+	var profile := PackedVector2Array([tie])
+	Land.append_grade(profile, PackedVector2Array([
+		tie, tie + Vector2(180, 0), tie + Vector2(477, 49),
+		tie + Vector2(729, 119), arch.bridge[0]
+	]))
+	for deck in room.decks:
+		if deck.surface == arch.bridge:
+			profile.append_array(arch.bridge.slice(1))
+			deck.surface = profile
+			arch.bridge = profile
+			return
+	assert(false, "No clockwell bridge for the return chain")
+
 
 func _organ_stop() -> void:
 	season("organ_stop", 2)

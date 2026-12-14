@@ -393,6 +393,7 @@ func fault() -> void:
 	await use("foundry_test_note")
 	await door("empty_cage")
 	await use("fault_reversed")
+	if complete: await _ride_chain()
 	await door("undertone")
 	await door("strike_walk")
 	await door("upstroke")
@@ -433,6 +434,7 @@ func lune() -> void:
 	await use("focus_halo")
 	await door("ring_seat")
 	await use("lunar_drive")
+	if complete: await _ride_rim()
 	await door("axle_ledge")
 	await door("crossbeam")
 	if complete:
@@ -440,6 +442,48 @@ func lune() -> void:
 	await door("wane_dock")
 	await use("moon_descender")
 	await coast(map.active.route.width - 265)
+
+
+func _ride_chain() -> void:
+	if failed:
+		return
+	var car = map.active.get_node("Counterweight")
+	await coast(car.global_position.x)
+	if failed:
+		return
+	trip._hold([KEY_S])
+	var berth: Vector2 = car.survey_track()[-1]
+	for tick in 410:
+		await trip._frames(1)
+		if car.global_position.distance_to(berth) > 0.25:
+			continue
+		if absf(p.global_position.x - berth.x) < 95 and p.is_on_floor():
+			return
+		break
+	_fail("missed the return chain")
+
+
+func _ride_rim() -> void:
+	if failed:
+		return
+	var rim = map.active.get_node("MoonRim")
+	var health: int = GameManager.player_hp
+	for flag in rim.flags:
+		trip._hold([KEY_D])
+		for tick in 1100:
+			if p.position.x >= flag.global_position.x:
+				break
+			await trip._frames(1)
+		if not p.is_on_floor() or absf(p.position.x - flag.global_position.x) > 20:
+			_fail("not on the lip at " + str(flag.position))
+			return
+		await trip._hop(KEY_D, 30)
+	var plume: Vector2 = map.active.route.sections[4].lower
+	await coast(plume.x)
+	if rim.phrase != 5 or GameManager.player_hp < health:
+		_fail("missed a moon shelf: " + str(rim.phrase))
+
+
 func check_tow(key: String) -> void:
 	if failed: return
 	var car = map.active.get_node_or_null("Tow"+key)

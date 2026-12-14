@@ -37,7 +37,8 @@ func _ready() -> void:
 	arch.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	arch.self_modulate = TINT[chapter]
 	add_child(arch)
-	_settle(door.position, side._support(door.position), section)
+	const Land := preload("res://scripts/patrol/Relief.gd")
+	Land.fit_stonework(arch, door.position, side._support(door.position), section, 219.0 if plate.is_empty() else 202.0)
 	light = ShaderMaterial.new()
 	light.shader = LIGHT
 	light.set_shader_parameter("base_uv", section.position / arch.texture.get_size())
@@ -59,29 +60,3 @@ func _reply(key: String, done: bool) -> void:
 func set_barred(closed: bool) -> void:
 	super.set_barred(closed)
 	light.set_shader_parameter("lit", not closed if plate.is_empty() else GameManager.has_story_flag(plate))
-
-
-# Fit only the foundations to the *occupied* snow surface. Projecting rays
-# here can hit the lower road through a one-way bridge.
-func _settle(sill: Vector2, deck: PackedVector2Array, cut: Rect2) -> void:
-	const Land := preload("res://scripts/patrol/Relief.gd")
-	var height := 219.0 if plate.is_empty() else 202.0
-	var width := height * cut.size.x / cut.size.y
-	var points := PackedVector2Array()
-	var texels := PackedVector2Array()
-	var faces: Array[PackedInt32Array] = []
-	for i in 17:
-		var t := i / 16.0
-		var x := (t - 0.5) * width
-		var rise := Land.foot(deck, sill.x + x).y - sill.y
-		for v: float in [0.0, 0.63, 1.0]:
-			var y := (v - 1.0) * height + 7.0
-			points.append(Vector2(x, y + rise * smoothstep(0.56, 1.0, v)))
-			texels.append(cut.position + cut.size * Vector2(t, v))
-		if i > 0:
-			for j in 2:
-				var k := i * 3 + j
-				faces.append(PackedInt32Array([k - 3, k, k + 1, k - 2]))
-	arch.polygon = points
-	arch.uv = texels
-	arch.polygons = faces

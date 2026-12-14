@@ -47,6 +47,7 @@ func _init() -> void:
 		],
 		MAIN
 	)
+	horsehead.answer = {"key": "rime_raised", "sills": [3890, 2530], "bell": 0}
 	var shingle := trail(
 		"shingle",
 		"台阶石滩",

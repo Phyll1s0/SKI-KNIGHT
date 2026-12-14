@@ -2,6 +2,7 @@ extends "res://scripts/systems/InteractionTarget.gd"
 
 const Objects := preload("res://scripts/patrol/SideGoods.gd")
 const Console := preload("res://scripts/patrol/WindChest.gd")
+const Drive := preload("res://scripts/patrol/RidgeDrive.gd")
 const Instrument := preload("res://scripts/patrol/TrailInstrument.gd")
 const Timber := preload("res://scripts/patrol/Timber.gd")
 const Relics := preload("res://scripts/systems/TrailRelics.gd")
@@ -54,7 +55,11 @@ func _ready() -> void:
 		"sled":
 			main = Timber.plant(self, Timber.SLED, Vector2.DOWN * 2, 109, 0)
 		_:
-			main = _mount(data.prop)
+			if data.flag in Drive.STATIONS:
+				main = Drive.new()
+				add_child(main)
+			else:
+				main = _mount(data.prop)
 	if data.flag == "rescue_kite":
 		var flying := Objects.at(self,Objects.FLIER,Vector2(86,-126),98,-1)
 		flying.name = "SignalKite"
@@ -65,7 +70,7 @@ func _ready() -> void:
 		line.antialiased = true
 		line.z_index = -2
 		add_child(line)
-	if data.has("part"):
+	if data.has("part") and not main is Drive:
 		var size: Vector2 = Gear.SIZES[data.get("prop", Gear.Part.SHUTTLE)]
 		var seat: Vector2 = data.get("seat", Vector2(0, -size.y * 0.57))
 		var height: float = data.get("height", minf(37.0, size.y * 0.57))
@@ -119,6 +124,9 @@ func _changed(flag: String, active: bool) -> void:
 
 
 func _apply() -> void:
+	if main is Drive:
+		main.refresh(_fits(), taken)
+		return
 	if data.kind == "relay":
 		if main is Console or main is Instrument:
 			main.refresh()
@@ -221,6 +229,8 @@ func use_focused() -> void:
 			main.strike()
 			if data.get("finish", false):
 				return
+		if main is Drive:
+			main.touch()
 		if not _inspected:
 			NotificationManager.show_item_acquired(data.get("hint", "还缺一件。"), "")
 		_inspected = true
@@ -259,6 +269,8 @@ func use_focused() -> void:
 		get_parent().world.make_camp(global_position + Vector2.UP * 30)
 	if not data.label.is_empty():
 		NotificationManager.show_item_acquired(data.label, "")
-	if not main is Console and not main is Instrument:
+	if main is Drive:
+		main.touch()
+	elif not main is Console and not main is Instrument and data.kind != "sled":
 		SoundManager.play_narrative_chime()
 	SaveSystem.save()

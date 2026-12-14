@@ -47,6 +47,9 @@ func _init() -> void:
 		],
 		MAIN
 	)
+	# Give both skis a place to stop under the wind wheel.
+	weather_tower.ground = _station_sill(weather_tower.ground, weather_tower.sections[3].mid)
+	weather_tower.answer = {"key": "abbey_veered", "sills": [12850, 11030, 9560]}
 	var lee_breach := trail(
 		"lee_breach",
 		"缺角风墙",
