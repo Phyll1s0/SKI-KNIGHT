@@ -76,7 +76,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 			GameManager.story_flag_changed.connect(sync)
 			_steer_air(pair[2], GameManager.has_story_flag(pair[2]), draft, pair[2])
 	for port in route.ports:
-		if not port.has("coach"):
+		if not port.has("coach") and not port.has("tram") and not port.has("vent"):
 			_buttress(port)
 		var gate := Door.instantiate()
 		gate.set_script(Gate)
@@ -239,7 +239,7 @@ func _paint_bend(i: int) -> void:
 			var count := 3 if action == Book.POSTS else 2
 			for j in count:
 				var along := 0.24 + (0.52 * j) / (count - 1)
-				var at := book.base(route, i, along)
+				var at := _course_mark(i, along)
 				var post := Flag.new()
 				post.position = at
 				post.scale.x = side
@@ -259,7 +259,7 @@ func _paint_bend(i: int) -> void:
 				obstacle.rotation = _pitch(at.x, 28)
 				activities.append({"kind": "log", "pos": at, "obj": obstacle, "down": false})
 		Book.SHEPHERD, Book.HANDOFF:
-			if route.ports.any(func(port): return absf(port.place.x - mid.x) < 152):
+			if (route.ports + route.stops).any(func(item): return absf(item.place.x - mid.x) < 200):
 				mid = book.base(route, i, 0.26)
 			var lever := Timber.plant(self, Timber.BRAKE, mid, 88)
 			activities.append({"kind": "chock", "pos": mid, "obj": lever, "down": false})
@@ -272,7 +272,7 @@ func _paint_bend(i: int) -> void:
 
 		Book.HEADWIND:
 			for u: float in [0.24, 0.52, 0.8]:
-				var at := book.base(route, i, u)
+				var at := _course_mark(i, u)
 				var silk := Flag.new()
 				silk.position = at
 				silk.scale.x = -side
@@ -300,6 +300,20 @@ func _paint_bend(i: int) -> void:
 		pair.key=seg.leap
 		add_child(pair)
 	_decorate(i)
+
+
+# Flags and their timing checks share a real foot. Keep a racing gate out
+# of a doorway, but don't move a marker on a separate road below a bridge.
+func _course_mark(i: int, along: float) -> Vector2:
+	var at := book.base(route, i, along)
+	for features in [route.ports, route.stops]:
+		for item in features:
+			var delta: Vector2 = at - item.place
+			if absf(delta.y) > 130 or absf(delta.x) > 192:
+				continue
+			var side := -1.0 if delta.x < 0 else 1.0
+			at = _foot(ground, item.place.x + side * 238.0)
+	return at
 
 
 # A hop over a fallen spruce should not secretly become a 300 px fall.
@@ -365,6 +379,8 @@ func _decorate(index: int) -> void:
 		var at := book.base(route, index, u)
 		if activities.any(func(item): return absf(item.pos.x - at.x) < 196):
 			continue
+		if route.ports.any(func(item): return absf(item.place.x - at.x) < 205):
+			continue
 		if route.stops.any(func(item): return absf(item.place.x - at.x) < 198):
 			continue
 		var half := 34 + shape % 3 * 6
@@ -404,7 +420,8 @@ func _stamp(post: Dictionary) -> void:
 			all = false
 	if all:
 		GameManager.set_story_flag(post.signal_id)
-		SoundManager.play_narrative_chime()
+		if not post.has("tone"):
+			SoundManager.play_narrative_chime()
 	SaveSystem.save()
 
 func _physics_process(dt: float) -> void:

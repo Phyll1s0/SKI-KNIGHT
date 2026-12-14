@@ -202,7 +202,10 @@ func connect_landings(
 ) -> void:
 	assert(not a.ports.any(func(gate): return gate.target == b.id), "duplicate path %s / %s" % [a.id, b.id])
 	var a_side := _connection(a, from, b, to, lock)
-	_connection(b, to, a, from, back_lock)
+	# Return silk belongs to the reverse of the authored crossing, not the
+	# room's position in the save-stable list of ski runs.
+	var reverse := _connection(b, to, a, from, back_lock)
+	reverse.returning = true
 	a_side.merge(opts, true)
 	if not back_lock.is_empty() and not a_side.has("unlatch"):
 		a_side.unlatch = back_lock
@@ -235,7 +238,7 @@ func _connection(a: Dictionary, here: Vector2, b: Dictionary, there: Vector2, fl
 		"lock": flag,
 		"name": b.name,
 		"deep": b.hidden,
-		"returning": routes.keys().find(a.id) > routes.keys().find(b.id)
+		"returning": false
 	}
 	a.ports.append(gate)
 	return gate

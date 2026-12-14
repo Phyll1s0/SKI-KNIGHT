@@ -35,7 +35,7 @@ func _ready() -> void:
 			if return_mark:
 				silk.self_modulate = Color(1.4,2.3,2.8)
 				silk.rotation = -0.65
-		mouth = TrailProp.new()
+		mouth = _make_mouth()
 		mouth.name = "RecessedMouth"
 		mouth.kind = mouth.Kind.ENTRANCE
 		mouth.compact = true
@@ -48,6 +48,9 @@ func _ready() -> void:
 		mouth.z_index = -3
 		add_child(mouth)
 	_refresh()
+
+func _make_mouth() -> TrailProp:
+	return TrailProp.new()
 
 func locked() -> bool:
 	return not unlock_flag.is_empty() and not GameManager.has_story_flag(unlock_flag)

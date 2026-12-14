@@ -164,11 +164,12 @@ func depart(gate: Door) -> void:
 		var spawn := "DefaultSpawn" if glacier else "SurveyLinkReturn"
 		SceneManager.go_to(_leaving(upward), spawn, glacier)
 		return
-	if not _player.enter_depth_passage(gate.global_position, step.peer + Vector2.UP * 26.5):
+	if not _player.enter_depth_passage(gate.global_position, step.peer + Vector2.UP * 26.5, gate.carriage):
 		return
 	if step.has("unlatch"):
 		GameManager.set_story_flag(step.unlatch)
-	SoundManager.play_portal()
+	if gate.carriage == null:
+		SoundManager.play_portal()
 
 
 # Inactive slopes have no bodies to scan. Keep exactly the same polylines in

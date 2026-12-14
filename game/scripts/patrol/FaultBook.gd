@@ -360,11 +360,21 @@ func _organ_stop() -> void:
 	power(prayer_reed,6,"bronze_three")
 	channel(air_strut,2,"bronze_two")
 	carillon(high_court,3,"bronze_four",3)
-	relay(high_court,5,"whistle_free",Objects.ORGAN,"复簧",{"needs":"reed_stopper","hint":"低簧堂的桥下，最小的一管是哑的。"})
+	relay(high_court,5,"whistle_free",Objects.ORGAN,"复簧",{"needs":"reed_stopper","opens":"pipe_relief","hint":"风道里传来一声空响。"})
+	# Trying the wind chest from above unseats a relief valve. The low end
+	# is before the four steps; the stopper still has to be climbed for.
+	var vent := "whistle_free" if GameManager.has_story_flag("whistle_free") else "pipe_relief"
+	var sill := _return_lip(high_court, "whistle_free")
+	connect_landings(high_court, sill, stop_box, base(stop_box, 3, 0.108), vent, vent)
+	for room in [high_court, stop_box]:
+		room.ports[-1].vent = true
+		room.ports[-1].return_line = "organ_stop"
+		room.exits[-1].kind = "shortcut"
+		room.exits[-1].concealed_valve = true
 	carillon(diapason,3,"organ_air",4)
 	power(diapason,6,"organ_air")
 	channel(organ_loft,3,"organ_air")
-	reward(organ_loft,6,Objects.ORGAN,"送风","空出来的一个音","他们总在最后一音之前停一停。\n让举着药箱走在最后的那个人，也能从井底答上一声。",["bronze_one","bronze_two","bronze_three","bronze_four","whistle_free","organ_air"],"铜簧两对，银簧一对。折管两端各有一对。")
+	reward(organ_loft,6,Objects.ORGAN,"送风","空出来的一个音","他们总在最后一音之前停一停。\n让举着药箱走在最后的那个人，也能从井底答上一声。",["bronze_one","bronze_two","bronze_three","bronze_four","whistle_free","organ_air"],"铜管里还有空拍。")
 	run_to_fork(organ_loft, "organ_stop", routes.empty_cage, base(routes.empty_cage, 0, 0.10))
 
 func _ore_shift() -> void:

@@ -395,6 +395,13 @@ func _rail_letter() -> void:
 	relay(steam_house,4,"cancelled_mail",Objects.BOX,"盖戳",{"needs":"take_canvas","hint":"投递口有一道褪色的皮带印。"})
 	relay(rope_floor,5,"brass_cord",Objects.BANNER,"拉索")
 	reward(red_platform,5,Objects.BOX,"交信","最后一趟邮车","最旧的那封，收件人一栏写着我的小名。\n拆开才知道，我刚学会刹车的那天，师父给整条线写了信。",["brass_cord","cancelled_mail"],"候车铃没响，铁索上还挂着雪。")
+	run_to_fork(red_platform, "rail_letter", routes.post_yard, position(routes.post_yard, 0), true)
+	# The return end of the platform meets the uphill bank. A skier who
+	# passed beneath the postbox can turn back without repeating both steps.
+	var platform: Dictionary = red_platform.decks[-1]
+	var edge: Vector2 = platform.surface[-1]
+	var merge := Land.foot(red_platform.ground, edge.x + 335)
+	platform.surface.append_array(Land.span(edge, merge).slice(1))
 
 func _cedar_wax() -> void:
 	season("cedar_wax", 4)

@@ -1,7 +1,9 @@
 extends "res://scripts/systems/RescueDoor.gd"
 
+const Wayside := preload("res://scripts/patrol/WaysideMouth.gd")
 const Prints := preload("res://scripts/systems/SignalArch.gd")
 var arch: Sprite2D
+var carriage: Node2D
 var connection: Dictionary
 var circuit: Node2D
 
@@ -11,12 +13,21 @@ func _ready() -> void:
 	unlock_flag = connection.lock
 	missing_part = connection.get("hint", "另一端还拴着。")
 	passage_verb = "滑降" if connection.has("downhill") else "穿过"
+	if connection.has("vent"):
+		passage_verb = "穿过风道"
 	into_wall = true
 	timber_hatch = circuit.encounter_chapter in [1, 3, 4]
 	return_mark = connection.returning or connection.has("downhill")
 	depth_marks = 0 if connection.deep else (2 if connection.get("spine", false) else 1)
 	super._ready()
-	if connection.has("coach"):
+	if connection.has("tram"):
+		mouth.hide()
+		$Bell.hide()
+		passage_verb = "乘邮车"
+		carriage = preload("res://scripts/patrol/PostTram.gd").new()
+		add_child(carriage)
+		_refresh()
+	elif connection.has("coach"):
 		mouth.hide()
 		$Bell.hide()
 		passage_verb = "回山路"
@@ -28,6 +39,8 @@ func _ready() -> void:
 		var chapter: int = circuit.encounter_chapter
 		arch = Prints.place(self, chapter - 1, [203, 212, 225, 214, 225][chapter - 1], -4)
 		get_parent().seat_arch(arch, position)
+	elif mouth is Wayside:
+		$Bell.hide()
 	elif connection.deep:
 		# A recess in the actual hillside, not an unexplored marker on the map.
 		$Bell.hide()
@@ -40,8 +53,31 @@ func _ready() -> void:
 		_refresh()
 
 
+func _make_mouth() -> TrailProp:
+	if connection.has("coach") or connection.has("chute"):
+		return super._make_mouth()
+	if connection.has("return_line"):
+		if not connection.has("vent") and locked():
+			return super._make_mouth()
+	elif connection.has("trailhead"):
+		if connection.deep and not GameManager.chart_has_room(circuit.scene_file_path, connection.target):
+			return super._make_mouth()
+	elif not connection.get("spine", false):
+		return super._make_mouth()
+	return Wayside.new()
+
+
 func _refresh() -> void:
 	super._refresh()
+	if is_instance_valid(carriage):
+		carriage.power(not locked())
+	if connection.has("vent"):
+		var unseated := not visible and not locked()
+		visible = not locked()
+		if unseated:
+			modulate.a = 0.0
+			create_tween().tween_property(self, "modulate:a", 1.0, 0.42)
+			SoundManager.play_pipe(0)
 	if connection.has("chute"):
 		var closed := not visible
 		visible = not locked()

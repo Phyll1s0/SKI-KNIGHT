@@ -87,6 +87,7 @@ const BENDS := {
 	"east_cloth:wind_mill":[Vector2(-463,31), Vector2(-510,165), Vector2(-437,301), Vector2(-208,326), Vector2(-88,305)],
 	"pale_scale:eastern_halo":[Vector2(-291,397), Vector2(-196,406), Vector2(-65,406)],
 	"east_cloth:spire_knot":[Vector2(-413,49),Vector2(-431,113),Vector2(-421,183)],
+	"stop_box:high_court":[Vector2(-420,300),Vector2(-425,-28),Vector2(-368,-75),Vector2(-58,-69)],
 	"air_strut:market_echo":[Vector2(-118,58),Vector2(-102,145),Vector2(-132,207)],
 	"east_eye:ring_seat":[Vector2(119,291),Vector2(106,363),Vector2(130,417)],
 	"evening_glass:star_lobby":[Vector2(-127,276),Vector2(-106,349),Vector2(-119,411)],
@@ -128,7 +129,7 @@ const INK := preload("res://scripts/ui/TrailChartInk.gd")
 
 # A concealed entrance has no bearing, icon or preview, even with a survey bell.
 static func unseen_secret(scene: String, edge: Dictionary) -> bool:
-	if edge.get("earned_descent", false) and locked(edge):
+	if (edge.get("earned_descent", false) or edge.get("concealed_valve", false)) and locked(edge):
 		return true
 	return edge.get("hidden", false) and not GameManager.chart_has_room(
 		edge.get("destination_scene", scene), edge.target_room)

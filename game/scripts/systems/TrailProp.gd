@@ -116,17 +116,20 @@ func _ready() -> void:
 			var shoulders := ShaderMaterial.new()
 			shoulders.shader = preload("res://scripts/effects/CaveShoulders.gdshader")
 			material = shoulders
-		barrier = Sprite2D.new()
-		barrier.name = "TimberBarrier"
-		barrier.texture = WAYMARKS
-		barrier.hframes = 4
-		barrier.vframes = 3
-		barrier.frame = 7
-		barrier.centered = false
-		barrier.offset = Vector2(-160, -240)
-		barrier.scale = Vector2(0.71, 0.39) if natural else Vector2(0.64, 0.57)
-		barrier.hide()
-		add_child(barrier)
+		_install_barrier(natural)
+
+func _install_barrier(natural: bool) -> void:
+	barrier = Sprite2D.new()
+	barrier.name = "TimberBarrier"
+	barrier.texture = WAYMARKS
+	barrier.hframes = 4
+	barrier.vframes = 3
+	barrier.frame = 7
+	barrier.centered = false
+	barrier.offset = Vector2(-160, -240)
+	barrier.scale = Vector2(0.71, 0.39) if natural else Vector2(0.64, 0.57)
+	barrier.hide()
+	add_child(barrier)
 
 func _embed_in_ridge() -> void:
 	var ridge := Sprite2D.new()
@@ -179,8 +182,8 @@ func _physics_process(_delta: float) -> void:
 func _region_for_map(map_name: String) -> Region:
 	match map_name:
 		"IntroCabin", "EndingVillage": return Region.CABIN
-		"GlacierMaze", "GlacierWeighhouse", "IceCave", "UnderIceWorks", "ChainFoundry", "SurveyLake", "EastCirque": return Region.GLACIER
-		"SnowyPeak", "NorthTraverse": return Region.SUMMIT
+		"GlacierMaze", "RimeWorks", "GlacierWeighhouse", "IceCave", "UnderIceWorks", "ChainFoundry", "SurveyLake", "EastCirque": return Region.GLACIER
+		"SnowyPeak", "NorthTraverse", "MoonTraverse": return Region.SUMMIT
 		_: return Region.TIMBER
 
 func set_depleted(depleted: bool) -> void:

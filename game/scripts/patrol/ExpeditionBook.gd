@@ -20,6 +20,13 @@ func reach(id: String, label: String, station: Vector2, sky: int, bends: Array, 
 func link(a: Dictionary, b: Dictionary, from := RIGHT, to := LEFT, flag := "", hint := "", back := "") -> void:
 	var detail := {} if hint.is_empty() else {"hint":hint}
 	connect_route(a,from,b,to,flag,back,detail)
+	# Mark both ends of the first crossing, never an exit unlocked from inside.
+	if not a.has("assignment") and b.has("assignment"):
+		a.ports[-1].trailhead = b.assignment
+		b.ports[-1].trailhead = b.assignment
+	elif a.has("assignment") and not b.has("assignment"):
+		a.ports[-1].return_line = a.assignment
+		b.ports[-1].return_line = a.assignment
 
 func relay(r: Dictionary, i: int, key: String, art: int, verb: String, options := {}) -> Dictionary:
 	var detail := {"object":art,"verb":verb}
@@ -82,11 +89,15 @@ func run_home(
 
 # Only the upper exit exists. The player can still take the old two-way
 # tunnels, but finishing this mechanism also opens a clean line to the fork.
-func run_to_fork(high: Dictionary, key: String, low: Dictionary, drop: Vector2) -> void:
+func run_to_fork(high: Dictionary, key: String, low: Dictionary, drop: Vector2, tram := false) -> void:
 	var launch := _return_lip(high, key)
 	var gate := _connection(high, launch, low, drop, key)
-	gate.chute = true
-	gate.downhill = true
+	if tram:
+		gate.tram = true
+		gate.hint = "邮袋还没交到站里。"
+	else:
+		gate.chute = true
+		gate.downhill = true
 	var exit: Dictionary = high.exits[-1]
 	exit.kind = "shortcut"
 	exit.earned_descent = true

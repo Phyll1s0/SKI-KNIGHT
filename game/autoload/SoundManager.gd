@@ -23,6 +23,8 @@ extends Node
 @onready var _narrative_chime: AudioStreamPlayer = $NarrativeChime
 
 var _other_music := AudioStreamPlayer.new()
+var _reeds: Array[AudioStreamPlayer] = []
+var _next_reed := 0
 var _score_key := ""
 var _mix_time := 0.0
 var _mix_duration := 1.25
@@ -47,6 +49,13 @@ func _ready() -> void:
 	for channel in get_children():
 		if channel is AudioStreamPlayer:
 			channel.bus = "Score" if channel == _music else "Trail"
+	# Changing pitch on one player also bends the tails of its earlier notes.
+	_reeds.append($OrganPipe)
+	for i in 3:
+		var pipe := $OrganPipe.duplicate() as AudioStreamPlayer
+		pipe.name = "OrganPipe%d" % (i + 2)
+		add_child(pipe)
+		_reeds.append(pipe)
 	_other_music.bus = _music.bus
 	_other_music.name = "ScoreB"
 	add_child(_other_music)
@@ -126,10 +135,10 @@ func play_home_bell(reply: bool) -> void:
 	_play_with_pitch(bell, 1.08 if reply else 0.77)
 
 func play_pipe(step: int) -> void:
-	const SCALE := [0,2,3,7,10,12]
-	var bell: AudioStreamPlayer = $ListeningBell
-	bell.volume_db = -18.0
-	_play_with_pitch(bell,0.62 * pow(2.0,SCALE[clampi(step,0,SCALE.size()-1)] / 12.0))
+	const SCALE := [0, 2, 3, 7, 10, 12]
+	var pipe := _reeds[_next_reed]
+	_next_reed = (_next_reed + 1) % _reeds.size()
+	_play_with_pitch(pipe, pow(2.0, SCALE[clampi(step, 0, SCALE.size()-1)] / 12.0))
 
 func play_narrative_chime() -> void:
 	if _narrative_cooldown > 0.0:

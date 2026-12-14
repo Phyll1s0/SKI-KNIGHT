@@ -139,6 +139,25 @@ def listening_bell() -> np.ndarray:
     return tone * envelope(len(time), 0.018, 0.22)
 
 
+def wind_pipe() -> np.ndarray:
+    # A stopped wooden pipe. Keep the breath local to this instrument so that
+    # rebuilding it separately cannot change the seed of any other cue.
+    t = np.arange(round(SAMPLE_RATE * 1.32)) / SAMPLE_RATE
+    rng = np.random.default_rng(2517)
+    air = np.convolve(rng.normal(size=len(t)), np.hanning(63) / 31.0, mode="same")
+    phase = 2 * np.pi * 196.0 * t + 0.11 * np.sin(2 * np.pi * 3.4 * t)
+    phase += 0.53 * np.exp(-48.0 * t)
+    tone = np.sin(phase) + 0.09 * np.sin(2 * phase) + 0.19 * np.sin(3 * phase)
+    tone += 0.04 * np.sin(5 * phase) * np.exp(-8.0 * t)
+    breath = 0.22 * air * np.exp(-7.0 * t) + 0.018 * air
+    voice = (tone + breath) * np.exp(-2.25 * t) * envelope(len(t), 0.052, 0.92)
+    echo = voice.copy()
+    for delay, volume in ((0.127, 0.21), (0.237, 0.11), (0.38, 0.07)):
+        offset = round(delay * SAMPLE_RATE)
+        echo[offset:] += voice[:-offset] * volume
+    return echo * envelope(len(t), 0.01, 0.28)
+
+
 def narrative_chime() -> np.ndarray:
     duration = 2.2
     length = round(SAMPLE_RATE * duration)
@@ -172,6 +191,7 @@ def main() -> None:
     write_wav("ice_crack.wav", ice_crack())
     build_combat()
     write_wav("listening_bell.wav", listening_bell())
+    write_wav("wind_pipe.wav", wind_pipe())
     write_wav("narrative_chime.wav", narrative_chime())
     write_wav("cave_ambience_loop.wav", cave_ambience())
 

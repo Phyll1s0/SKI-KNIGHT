@@ -62,6 +62,7 @@ var _passage_shade: ColorRect
 const _DEPTH_IN := 0.26
 const _DEPTH_OUT := 0.23
 var _depth_elapsed := -1.0
+var _depth_carriage: Node2D
 var _flag_recovery := false
 var _depth_target := Vector2.ZERO
 var _depth_foot := Vector2.ZERO
@@ -614,10 +615,13 @@ var aboard_balloon := false
 func is_traversing_depth() -> bool:
 	return _depth_elapsed >= 0.0
 
-func enter_depth_passage(mouth: Vector2, destination: Vector2) -> bool:
+func enter_depth_passage(mouth: Vector2, destination: Vector2, carriage: Node2D = null) -> bool:
 	if is_traversing_depth() or _is_dead or not is_on_floor():
 		return false
 	_begin_passage(mouth, destination, false)
+	if carriage:
+		_depth_carriage = carriage
+		carriage.board(self, mouth, destination)
 	return true
 
 func return_to_flag(destination: Vector2) -> void:
@@ -663,7 +667,10 @@ func _seat_passage_exit(at: Vector2) -> Vector2:
 
 func _step_depth_passage(dt: float) -> void:
 	var previous := _depth_elapsed
-	_depth_elapsed += dt * (2.0 if _flag_recovery else 1.0)
+	var rate := 2.0 if _flag_recovery else 1.0
+	if is_instance_valid(_depth_carriage):
+		rate = _depth_carriage.RATE
+	_depth_elapsed += dt * rate
 	if previous < _DEPTH_IN and _depth_elapsed >= _DEPTH_IN:
 		_place_in_passage(_depth_target if _flag_recovery else _seat_passage_exit(_depth_target))
 		# A missed flag starts airborne. Seat the skis while the screen is covered
@@ -689,10 +696,16 @@ func _step_depth_passage(dt: float) -> void:
 	var boot: Vector2 = Vector2.DOWN*(sprite.get_rect().position.y+Skis.CONTACT_ROW)*sprite.scale.y
 	sprite.position = foot - boot.rotated(sprite.rotation)
 	sprite.modulate.a = 1.0-smoothstep(0.40,1.0,depth)
+	if is_instance_valid(_depth_carriage):
+		_passage_shade.modulate.a = smoothstep(0.66, 0.98, depth)
+		_depth_carriage.advance(entering, depth, sprite)
 	if _depth_elapsed >= _DEPTH_IN+_DEPTH_OUT:
 		_finish_depth_passage()
 
 func _finish_depth_passage() -> void:
+	if is_instance_valid(_depth_carriage):
+		_depth_carriage.release(_depth_elapsed >= _DEPTH_IN + _DEPTH_OUT)
+		_depth_carriage = null
 	if is_instance_valid(_passage_shade): _passage_shade.hide()
 	_depth_elapsed = -1.0
 	_flag_recovery = false

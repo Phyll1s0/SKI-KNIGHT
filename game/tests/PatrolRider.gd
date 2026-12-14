@@ -209,10 +209,11 @@ func door(target: String, expect := true) -> void:
 	if InteractionFocus.focused != gate:
 		_fail("cannot reach " + target + ", instead " + str(InteractionFocus.focused))
 		return
+	var transit := 190 if gate.connection.has("tram") else 114
 	await trip._tap(KEY_F)
 	if target in ["east", "west"] and expect:
 		return
-	for tick in 114:
+	for tick in transit:
 		if not p.is_traversing_depth() and p.is_on_floor():
 			break
 		await trip._frames(1)
@@ -243,8 +244,10 @@ func guard(flag: String, side := 1) -> void:
 
 
 func pine() -> void:
-	if complete: await rail_letter()
-	await door("post_yard")
+	if complete:
+		await rail_letter()
+	else:
+		await door("post_yard")
 	if complete:
 		await use("post_sled_away", false)
 		await door("post_incline", false)
@@ -481,8 +484,7 @@ func rail_letter() -> void:
 	await use("brass_cord")
 	await door("red_platform")
 	await use("rail_letter")
-	await door("siding")
-	await door("fir_line")
+	await door("post_yard")
 
 func cedar_wax() -> void:
 	await door("sap_kiln")

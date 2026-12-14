@@ -1,6 +1,7 @@
 extends "res://scripts/systems/InteractionTarget.gd"
 
 const Objects := preload("res://scripts/patrol/SideGoods.gd")
+const Console := preload("res://scripts/patrol/WindChest.gd")
 const Timber := preload("res://scripts/patrol/Timber.gd")
 const Relics := preload("res://scripts/systems/TrailRelics.gd")
 const Gear := preload("res://scripts/systems/TrailHardware.gd")
@@ -28,7 +29,11 @@ func _ready() -> void:
 	var kind: String = data.kind
 	match kind:
 		"relay":
-			main = Objects.at(self,data.object,Vector2.DOWN*Objects.bury(data.object))
+			if data.object == Objects.ORGAN:
+				main = Console.new()
+				add_child(main)
+			else:
+				main = Objects.at(self,data.object,Vector2.DOWN*Objects.bury(data.object))
 			if data.has("glass"):
 				main.flip_h = data.get("turn", false)
 				glass = Objects.at(self, data.glass, Vector2.ZERO, 24)
@@ -111,6 +116,9 @@ func _changed(flag: String, active: bool) -> void:
 
 func _apply() -> void:
 	if data.kind == "relay":
+		if main is Console:
+			main.refresh()
+			return
 		if glass:
 			glass.visible = taken or _fits()
 			_focus_glass(1.0 if taken else 0.0)
@@ -149,8 +157,10 @@ func _fits() -> bool:
 
 func _caption() -> void:
 	var verb: String = data.get("verb", "调整")
-	if not _fits():
-		verb = "察看"
+	if taken and main is Console:
+		verb = "听奏"
+	elif not _fits():
+		verb = "试风" if main is Console else "察看"
 	elif data.kind == "medicine":
 		verb = "补给"
 	elif data.kind == "record":
@@ -161,7 +171,9 @@ func _caption() -> void:
 func can_focus() -> bool:
 	if data.kind == "medicine" and GameManager.player_hp >= GameManager.player_max_hp:
 		return false
-	if taken or not is_instance_valid(rider) or not rider.is_on_floor() or rider.is_traversing_depth():
+	if taken and data.flag != "organ_stop":
+		return false
+	if not is_instance_valid(rider) or not rider.is_on_floor() or rider.is_traversing_depth():
 		return false
 	return (
 		absf(rider.global_position.y - global_position.y + 25.0) < 56
@@ -172,7 +184,17 @@ func can_focus() -> bool:
 func use_focused() -> void:
 	if not can_focus():
 		return
+	if taken:
+		main.listen()
+		return
+	if data.has("opens") and not GameManager.has_story_flag(data.opens):
+		GameManager.set_story_flag(data.opens)
+		if not _fits():
+			SaveSystem.save()
 	if not _fits():
+		if main is Console:
+			main.listen()
+			return
 		if not _inspected:
 			NotificationManager.show_item_acquired(data.get("hint", "还缺一件。"), "")
 		_inspected = true
@@ -192,7 +214,9 @@ func use_focused() -> void:
 		if data.flag == "rescue_kite":
 			_launch(0)
 			create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT).tween_method(_launch,0.0,1.0,1.6)
-		if data.has("dispatch"):
+		if main is Console:
+			main.listen()
+		elif data.has("dispatch"):
 			get_parent().attach_load(data)
 		elif glass:
 			_focus_glass(0.0)
@@ -203,11 +227,10 @@ func use_focused() -> void:
 			rise.tween_property(main,"rotation",0.11,0.1)
 			rise.tween_property(main,"rotation",-0.09,0.14)
 			rise.tween_property(main,"rotation",0.0,0.21)
-		if data.get("finish",false):
-			SoundManager.play_narrative_chime()
 	if data.get("camp", false):
 		get_parent().world.make_camp(global_position + Vector2.UP * 30)
 	if not data.label.is_empty():
 		NotificationManager.show_item_acquired(data.label, "")
-	if not data.get("finish",false): SoundManager.play_narrative_chime()
+	if not main is Console:
+		SoundManager.play_narrative_chime()
 	SaveSystem.save()
