@@ -5,15 +5,15 @@ const ART := preload("res://scripts/systems/AlpineStructures.gd")
 const DOOR := preload("res://scenes/systems/RescueDoor.tscn")
 const PLATE := preload("res://assets/generated/backgrounds/summit_workshops.png")
 const FOUNDATIONS := preload("res://assets/generated/terrain/workshop_foundations.webp")
-const IBEX := preload("res://scenes/enemies/RimeIbex.tscn")
-const MINER := preload("res://scenes/enemies/CinderMole.tscn")
-const SHELL := preload("res://scenes/enemies/EchoShell.tscn")
-const DANCER := preload("res://scenes/enemies/MirrorSkater.tscn")
-const ORACLE := preload("res://scenes/enemies/CrownOracle.tscn")
+const IBEX := "res://scenes/enemies/RimeIbex.tscn"
+const MINER := "res://scenes/enemies/CinderMole.tscn"
+const SHELL := "res://scenes/enemies/EchoShell.tscn"
+const DANCER := "res://scenes/enemies/MirrorSkater.tscn"
+const ORACLE := "res://scenes/enemies/CrownOracle.tscn"
 const ELITES := [
-	preload("res://scenes/enemies/RedSailCaptain.tscn"),
-	preload("res://scenes/enemies/MillOverseer.tscn"),
-	preload("res://scenes/enemies/AstralPriestess.tscn"),
+	"res://scenes/enemies/RedSailCaptain.tscn",
+	"res://scenes/enemies/MillOverseer.tscn",
+	"res://scenes/enemies/AstralPriestess.tscn",
 ]
 const SPLIT := 1810
 const WIDTH := 3550
@@ -95,13 +95,13 @@ func _build(map: Node2D, rooms: Array[Dictionary], well: Node2D) -> void:
 	add_child(sky)
 	_register(map,rooms,well)
 	for spawn: Array in plan.patrol:
-		var guard = spawn[1].instantiate()
+		var guard := (load(spawn[1]) as PackedScene).instantiate()
 		guard.name = "Sentry"+str(spawn[0])
 		var half: float = guard.get_node("CollisionShape2D").shape.get_rect().end.y
 		guard.position = Vector2(spawn[0],RIDGE.height_at(snow,spawn[0])-half-14)
 		add_child(guard)
 	if not GameManager.has_story_flag(flag):
-		var warden := (ELITES[style] as PackedScene).instantiate()
+		var warden := (load(ELITES[style]) as PackedScene).instantiate()
 		warden.name = "WorkshopWarden"
 		var height: float = warden.get_node("CollisionShape2D").shape.get_rect().end.y
 		warden.position = Vector2(2610,585-height-2)

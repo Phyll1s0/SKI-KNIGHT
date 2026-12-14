@@ -1,6 +1,7 @@
 extends "res://tests/SkiTraversalAudit.gd"
 
 const MENU := "res://scenes/ui/MainMenu.tscn"
+const INTRO := "res://scenes/ui/NewGameIntro.tscn"
 const CABIN := "res://scenes/maps/IntroCabin.tscn"
 const PEAK := "res://scenes/maps/SnowyPeak.tscn"
 const VILLAGE := "res://scenes/maps/EndingVillage.tscn"
@@ -25,9 +26,16 @@ func _run() -> void:
 	_expect(SaveSystem.active_slot==5 and not menu.continue_btn.visible,"selecting an empty slot leaves Continue unavailable")
 	menu._open_slots()
 	menu.get_node("Slots").get_child(0).pressed.emit()
+	var prelude := SoundManager._music
 	menu.start_btn.pressed.emit()
-	await _frames(400)
+	await _frames(110)
+	if not _at(INTRO): return
+	_expect(ResourceLoader.has_cached(CABIN), "the cabin is ready before the opening line fades")
+	await _frames(290)
 	if not _at(CABIN): return
+	_expect(SoundManager._music == prelude and SoundManager._score_key == "MainMenu", "carry the prelude into the cabin")
+	for file in ["summit_workshops.png", "bell_chronicle.webp", "return_summit.webp"]:
+		_expect(not ResourceLoader.has_cached("res://assets/generated/backgrounds/" + file), "defer " + file)
 	var cabin = get_tree().current_scene
 	GameManager.gold = 37
 	# Simulate the previous build: a claimed compass, but no vitality bonus yet.
@@ -116,7 +124,16 @@ func _run() -> void:
 	menu = get_tree().current_scene
 	menu.start_btn.pressed.emit()
 	menu.get_node("Overwrite/Replace").pressed.emit()
-	await _frames(400)
+	await _frames(49)
+	if not _at(INTRO): return
+	var skip := InputEventAction.new()
+	skip.action = "ui_cancel"
+	skip.pressed = true
+	get_viewport().push_input(skip)
+	skip = skip.duplicate()
+	skip.pressed = false
+	get_viewport().push_input(skip)
+	await _frames(80)
 	if not _at(CABIN): return
 	_expect(GameManager.sighted_places.is_empty(),"overwriting a game starts without stamps")
 	_expect(GameManager.gold == 0 and not GameManager.has_story_flag("final_boss_defeated"), "confirmed fresh game resets progress")

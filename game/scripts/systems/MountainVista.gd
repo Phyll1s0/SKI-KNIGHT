@@ -1,12 +1,12 @@
 extends CanvasLayer
 
 const NEAR := preload("res://assets/generated/backgrounds/near_divides.webp")
-const DAWN := preload("res://assets/generated/backgrounds/snow_mountain_parallax_dawn.png")
-const VIEWS := [DAWN,
-	preload("res://assets/generated/backgrounds/glacier_gorge.webp"),
-	preload("res://assets/generated/backgrounds/blizzard_highlands_painterly_backdrop.png"),
-	preload("res://assets/generated/backgrounds/aurora_spire.png"),
-	preload("res://assets/generated/backgrounds/ice_cave_painterly_backdrop.png")]
+const VIEWS := [
+	"res://assets/generated/backgrounds/snow_mountain_parallax_dawn.png",
+	"res://assets/generated/backgrounds/glacier_gorge.webp",
+	"res://assets/generated/backgrounds/blizzard_highlands_painterly_backdrop.png",
+	"res://assets/generated/backgrounds/aurora_spire.png",
+	"res://assets/generated/backgrounds/ice_cave_painterly_backdrop.png"]
 const LIGHT := [Color("#e5ecf4"), Color("#f4f7ff"), Color("#b8c7d9"), Color("#ced0df"), Color("#7390aa")]
 
 var horizon := Sprite2D.new()
@@ -24,7 +24,7 @@ func configure(zone: int, length: float) -> void:
 	summit = zone == 3
 	cave = zone == 4
 	horizon.name = "Horizon"
-	horizon.texture = VIEWS[zone]
+	horizon.texture = load(VIEWS[zone])
 	horizon.modulate = LIGHT[zone]
 	divide.name = "NearDivide"
 	divide.texture = NEAR

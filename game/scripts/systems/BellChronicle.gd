@@ -3,7 +3,7 @@ extends RefCounted
 # Page numbers belong to the binding, not to the order a skier happened to
 # arrive. Never renumber these slots when appending another set of letters.
 const Relay := preload("res://scripts/systems/HandoffBell.gd")
-const PAINT := preload("res://assets/generated/backgrounds/bell_chronicle.webp")
+const PAINT := "res://assets/generated/backgrounds/bell_chronicle.webp"
 const NUMERALS := ["一", "二", "三", "四", "五", "归"]
 const VOLUMES := [
 	{
@@ -177,7 +177,7 @@ static func letter_text(entry: Dictionary) -> String:
 
 static func illustration(volume: int) -> AtlasTexture:
 	var image := AtlasTexture.new()
-	image.atlas = PAINT
+	image.atlas = load(PAINT)
 	var cut := Vector2(768, 341)
 	image.region = Rect2(Vector2(volume % 2, floori(volume / 2.0)) * cut + Vector2(4, 4), cut - Vector2(8, 8))
 	image.filter_clip = true

@@ -33,7 +33,7 @@ static func can_develop() -> bool:
 
 static func view_for(id: String) -> Texture2D:
 	if preload("res://scripts/systems/BellChronicle.gd").postscribed(id):
-		return preload("res://assets/generated/backgrounds/saddle_reply.webp")
+		return load("res://assets/generated/backgrounds/saddle_reply.webp")
 	if not VIEWS.has(id):
 		return preload("res://scripts/patrol/SnowPrints.gd").develop(id)
 	return load("res://assets/generated/backgrounds/%s.webp" % VIEWS[id])

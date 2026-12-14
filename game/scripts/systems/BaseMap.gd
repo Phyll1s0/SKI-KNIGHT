@@ -152,24 +152,29 @@ func _ensure_room_debug_overlay() -> void:
 	overlay.map_root = self
 	add_child(overlay)
 
+# The cabin and patrol maps share BaseMap but never visit the five main galleries.
+# Keep their artwork and the late workshop encounters out of the first load.
+func _add_galleries(definitions: Array[Dictionary], chapter: String) -> void:
+	var passage = load("res://scripts/systems/RescuePassage.gd").new()
+	passage.name = "RescuePassage"
+	add_child(passage)
+	passage.build(self, definitions)
+	var wells = load("res://scripts/systems/MountainWell.gd")
+	if not wells.ROUTES.has(chapter):
+		return
+	var well = wells.new()
+	well.name = "MountainWell"
+	add_child(well)
+	well.build(self, definitions, wells.ROUTES[chapter])
+	load("res://scripts/systems/SummitWorkshop.gd").install(self, definitions, well)
+
 func setup_map_rooms(definitions: Array[Dictionary], root_name: String = "MapRooms") -> void:
 	if has_node(root_name):
 		return
-	var routes := preload("res://scripts/systems/RescuePassage.gd")
-	if root_name == "MapRooms" and routes.DATA.has(scene_file_path.get_file().get_basename()):
-		var passage := routes.new()
-		passage.name = "RescuePassage"
-		add_child(passage)
-		passage.build(self, definitions)
 	if root_name == "MapRooms":
-		var wells := preload("res://scripts/systems/MountainWell.gd")
 		var chapter := scene_file_path.get_file().get_basename()
-		if wells.ROUTES.has(chapter):
-			var well := wells.new()
-			well.name = "MountainWell"
-			add_child(well)
-			well.build(self,definitions,wells.ROUTES[chapter])
-			preload("res://scripts/systems/SummitWorkshop.gd").install(self,definitions,well)
+		if preload("res://scripts/systems/RescueRouteData.gd").ROUTES.has(chapter):
+			_add_galleries(definitions, chapter)
 		preload("res://scripts/systems/TraverseLinks.gd").append_exits(self,definitions)
 		preload("res://scripts/patrol/PatrolLinks.gd").append_exits(self,definitions)
 	var unmarked := {}

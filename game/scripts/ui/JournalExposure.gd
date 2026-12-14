@@ -1,8 +1,8 @@
 extends TextureRect
 
 const Plates := preload("res://scripts/systems/GlassPlate.gd")
-const OUT := preload("res://assets/generated/backgrounds/outbound_pairs.webp")
-const BACK := preload("res://assets/generated/backgrounds/homeward_pairs.webp")
+const OUT := "res://assets/generated/backgrounds/outbound_pairs.webp"
+const BACK := "res://assets/generated/backgrounds/homeward_pairs.webp"
 # The left print belongs to the letter. The matching right print belongs to
 # something the skier actually did, even if it happened before finding the page.
 const PAIRS := {
@@ -54,7 +54,7 @@ static func developed(id: String) -> bool:
 
 static func first_print(id: String) -> AtlasTexture:
 	var plate := AtlasTexture.new()
-	plate.atlas = PAIRS[id][0]
+	plate.atlas = load(PAIRS[id][0])
 	var cell := plate.atlas.get_size() / Vector2(2, 3)
 	plate.region = Rect2(Vector2(0, roundf(cell.y * PAIRS[id][1])), cell.floor()).grow(-4)
 	plate.filter_clip = true

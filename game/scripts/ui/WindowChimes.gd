@@ -2,7 +2,7 @@ extends Button
 
 const Hardware := preload("res://scripts/systems/TrailHardware.gd")
 const Song := preload("res://scripts/systems/RimSong.gd")
-const PLATE := preload("res://assets/generated/backgrounds/warm_window.webp")
+const PLATE := "res://assets/generated/backgrounds/warm_window.webp"
 const REST := Color("#c3aa8c")
 var lamps: Array[Hardware] = []
 var _notes: Tween
@@ -16,7 +16,7 @@ func _ready() -> void:
 	size = Vector2(519, 227)
 	scale = Vector2.ONE * 0.80
 	var photo := TextureRect.new()
-	photo.texture = PLATE
+	photo.texture = load(PLATE)
 	photo.mouse_filter = MOUSE_FILTER_IGNORE
 	photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	photo.size = size

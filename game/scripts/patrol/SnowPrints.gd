@@ -36,8 +36,8 @@ static func develop(mark: String) -> Texture2D:
 
 static func return_view(chapter: int) -> Texture2D:
 	if chapter <= 3:
-		return _band(preload("res://assets/generated/backgrounds/return_highlands.webp"), chapter - 1, 3)
-	return _band(preload("res://assets/generated/backgrounds/return_summit.webp"), chapter - 4, 2)
+		return _band(load("res://assets/generated/backgrounds/return_highlands.webp"), chapter - 1, 3)
+	return _band(load("res://assets/generated/backgrounds/return_summit.webp"), chapter - 4, 2)
 
 
 static func _band(sheet: Texture2D, row: int, rows: int) -> AtlasTexture:

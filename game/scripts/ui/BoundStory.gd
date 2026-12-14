@@ -56,7 +56,7 @@ func present(volume: int) -> void:
 	_act.text = "卷底    ·    旧练习册" if last else "回铃    /    " + Story.NUMERALS[volume]
 	Ink.set_title(_title, "给明天的我" if last else chapter.title)
 	_painting.texture = (
-		preload("res://assets/generated/backgrounds/foothill_reunion.webp")
+		load("res://assets/generated/backgrounds/foothill_reunion.webp")
 		if last
 		else Story.illustration(volume)
 	)
