@@ -134,6 +134,27 @@ static func unseen_secret(scene: String, edge: Dictionary) -> bool:
 	return edge.get("hidden", false) and not GameManager.chart_has_room(
 		edge.get("destination_scene", scene), edge.target_room)
 
+# The thread joins known rooms, even if a skier arrived on a one-way
+# chute. An exact mark on snow requires a separate sighting in ChartPlaces.
+static func surveyed(scene: String, rooms: Array[Dictionary]) -> Array[Dictionary]:
+	var discovered: Array[Dictionary] = []
+	for room in rooms:
+		if not GameManager.chart_has_room(scene, room.id):
+			continue
+		var entry := room.duplicate()
+		entry.exits = room.exits.filter(func(edge):
+			if unseen_secret(scene, edge):
+				return false
+			if GameManager.chart_shows(scene, room.id, edge.position):
+				return true
+			return SnowOathManager.reveals_unknown_requirements() or (
+				not edge.has("destination_scene") and GameManager.chart_has_room(scene, edge.target_room)
+			)
+		)
+		discovered.append(entry)
+	return discovered
+
+
 static func station(room: Dictionary) -> Vector2:
 	if room.has("station") and room.station.is_finite():
 		return room.station

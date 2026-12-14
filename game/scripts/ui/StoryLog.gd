@@ -11,6 +11,8 @@ const Print := preload("res://scripts/ui/Letterpress.gd")
 const Paper := preload("res://scripts/ui/TurningLeaf.gd")
 const Plates := preload("res://scripts/systems/GlassPlate.gd")
 const Gold := Book.INK.GOLD
+const Pin := preload("res://scripts/ui/BookPin.gd")
+var _pin: Pin
 
 var _did_pause_tree := false
 var _entries: Array[Dictionary] = []
@@ -99,6 +101,10 @@ func _input(event: InputEvent) -> void:
 		_move(1 if event.is_action_pressed("ui_right") else -1)
 	elif event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down"):
 		_change_volume(1 if event.is_action_pressed("ui_down") else -1)
+	elif event.is_action_pressed("skill") and _pin.is_visible_in_tree():
+		_pin.toggle()
+	elif event.is_action_pressed("open_map") and _pin.is_visible_in_tree():
+		_show_origin()
 	elif event.is_action_pressed("attack") and not _spread.visible:
 		# The pad's interact button is also Back while a book is open.
 		_read(_volume)
@@ -145,6 +151,11 @@ func _build_ui() -> void:
 	_detail_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_detail_meta = Book.label(_entry, "", Rect2(60, 144, 479, 40), 18, Book.TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 	_detail_meta.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_detail_meta.gui_input.connect(_source_input)
+	_pin = Pin.new()
+	_pin.position = Vector2(464, 134)
+	_pin.size = Vector2(58, 62)
+	_entry.add_child(_pin)
 	Book.band(_entry, 196, 91, 510)
 	_detail_body = Print.new()
 	_detail_body.name = "Letter"
@@ -172,6 +183,27 @@ func _build_ui() -> void:
 	close.tooltip_text = "合上"
 
 
+func _source_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		_detail_meta.accept_event()
+		_show_origin()
+
+
+func _show_origin() -> void:
+	if not _pin.is_visible_in_tree():
+		return
+	var chart := get_tree().get_first_node_in_group("full_map_ui") as FullMap
+	if not chart or chart.is_open():
+		return
+	# The book retains pause ownership, even when opened from a rest stop.
+	chart.open_map()
+	if not chart.is_open():
+		return
+	hide()
+	chart.map_closed.connect(show, CONNECT_ONE_SHOT)
+	chart.preview_page(_pin.zone, _pin.room)
+
+
 func _on_log_changed() -> void:
 	if visible:
 		_refresh_entries()
@@ -194,6 +226,9 @@ func _refresh_entries() -> void:
 		_index.bind(0, "", _loose)
 		_detail_title.text = "空白页"
 		_detail_meta.text = ""
+		_pin.hide()
+		_detail_meta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_detail_meta.tooltip_text = ""
 		_detail_body.typeset("", Rect2())
 		_print.hide()
 		_number.text = ""
@@ -259,6 +294,16 @@ func _select(i: int, from_end := false) -> void:
 	_detail_title.text = entry.title
 	_detail_title.add_theme_font_size_override("font_size", 33 if entry.title.length() > 11 else 40)
 	_detail_meta.text = entry.type if entry.source.is_empty() else "%s   ·   %s" % [entry.type, entry.source]
+	var origin: Array = entry.get("origin", [])
+	if origin.size() == 2:
+		_pin.offer(origin[0], origin[1])
+	else:
+		_pin.hide()
+	_detail_meta.position.x = 137 if _pin.visible else 60
+	_detail_meta.size.x = 325 if _pin.visible else 479
+	_detail_meta.mouse_filter = Control.MOUSE_FILTER_STOP if _pin.visible else Control.MOUSE_FILTER_IGNORE
+	_detail_meta.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_detail_meta.tooltip_text = "[%s] 查看来处" % KeybindManager.get_prompt_text("open_map") if _pin.visible else ""
 	_print.texture = Plates.view_for(_choice)
 	_print.visible = _print.texture != null
 	var top := 449 if _print.visible else 228

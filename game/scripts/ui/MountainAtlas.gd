@@ -121,6 +121,8 @@ func _draw_station(zone: String, center: Vector2, path: Array) -> void:
 	)
 	if zone == selected:
 		draw_line(at + Vector2(2, 7), at + Vector2(width - 2, 7), Chart.GOLD, 1.5, true)
+	if zone == GameManager.atlas_goal:
+		preload("res://scripts/ui/BookPin.gd").paint(self, center + Vector2(radius * 0.74, -radius * 0.36), 45)
 	if zone == chart.here:
 		Ink.rider(self, center + Vector2(-radius * 0.77, radius * 0.53), 1.0, 1.31)
 

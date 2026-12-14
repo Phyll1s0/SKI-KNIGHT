@@ -389,7 +389,11 @@ func _rail_letter() -> void:
 	link(steam_house, stamp_sort, RIGHT, LEFT, "cancelled_mail", "邮戳还没落下。")
 	link(stamp_sort, rope_floor, RIGHT, LEFT)
 	link(rope_floor, red_platform, RIGHT, LEFT)
-	link(red_platform, siding, RIGHT, 1, "rail_letter", "邮车还停在台边。", "rail_tram_return")
+	# The stamped receipt also lifts the shutter at the siding. Riding the
+	# post car instead of walking out should not strand the return latch.
+	link(red_platform, siding, RIGHT, 1, "rail_letter", "邮车还停在台边。", "rail_letter")
+	for room in [red_platform, siding]:
+		room.ports[-1].return_line = "rail_letter"
 	dispatch(mail_pit,5,"take_canvas","rail_letter",Objects.BAG,"背上信袋")
 	relay(lamp_oil,3,"lamp_fed",Objects.LAMP,"添灯油")
 	relay(steam_house,4,"cancelled_mail",Objects.BOX,"盖戳",{"needs":"take_canvas","hint":"投递口有一道褪色的皮带印。"})

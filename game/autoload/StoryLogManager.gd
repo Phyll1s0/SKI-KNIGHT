@@ -55,6 +55,12 @@ func record_entry(
 	if clean_id.is_empty() or clean_body.is_empty():
 		return false
 	var was_read := read_entries.has(clean_id)
+	var origin: Array = read_entries.get(clean_id, {}).get("origin", [])
+	if not was_read:
+		var scene := get_tree().current_scene
+		var room := GameManager.current_room_id
+		if scene and scene.scene_file_path == GameManager.current_room_scene and not room.is_empty():
+			origin = [scene.scene_file_path.get_file().get_basename(), room]
 	read_entries[clean_id] = {
 		"id": clean_id,
 		"title": title.strip_edges() if not title.strip_edges().is_empty() else "无题记录",
@@ -62,6 +68,8 @@ func record_entry(
 		"source": source.strip_edges(),
 		"type": entry_type.strip_edges() if not entry_type.strip_edges().is_empty() else "记录",
 	}
+	if not origin.is_empty():
+		read_entries[clean_id].origin = origin
 	if not was_read:
 		read_order.append(clean_id)
 		bookmark = clean_id
@@ -165,6 +173,9 @@ func deserialize(data: Variant) -> void:
 					"source": String(entry.get("source", "")),
 					"type": String(entry.get("type", "记录")),
 				}
+				var origin := preload("res://scripts/systems/Postmarks.gd").from_entry(entry)
+				if not origin.is_empty():
+					read_entries[entry_id].origin = origin
 		var order_value: Variant = saved.get("order", [])
 		if order_value is Array:
 			for order_id_value in order_value:

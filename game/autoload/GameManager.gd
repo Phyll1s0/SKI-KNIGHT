@@ -55,6 +55,7 @@ const AREA_NAMES := {
 }
 var charted_tracks: Dictionary = {}
 var atlas_goal := ""
+var atlas_room := ""
 var sighted_places: Dictionary = {}
 var current_room_scene: String = ""
 var current_room_id: String = ""
@@ -75,6 +76,7 @@ signal game_completed
 signal story_flag_changed(flag_name: String, value: bool)
 signal room_discovered(scene_path: String, room_id: String)
 signal room_changed(scene_path: String, room_id: String, room_name: String)
+signal destination_changed
 
 # Cumulative thresholds. Unspent experience carries over between locks.
 const EXP_TABLE: Array[int] = [0,300,850,1500,2250,3060,3930,4820,5760,6750,99999999]
@@ -292,8 +294,30 @@ func chart_shows(scene: String, id: String, at: Vector2) -> bool:
 	var cell := Vector2i((at/CHART_CELL).floor())
 	return Rows.has(cells, cell)
 
-func restore_chart(saved: Variant, stamps: Variant = null, goal: Variant = "") -> void:
-	atlas_goal = ""
+func can_mark(zone: String, room: String = "") -> bool:
+	if not AREA_NAMES.has(zone) or zone in ["IntroCabin", "EndingVillage"]:
+		return false
+	var scene := "res://scenes/maps/%s.tscn" % zone
+	if not room.is_empty():
+		return chart_has_room(scene, room)
+	var sheet: Dictionary = charted_tracks.get(scene, {})
+	return sheet.keys().any(func(id): return chart_has_room(scene, id))
+
+
+func mark_destination(zone: String, room: String = "") -> bool:
+	if zone.is_empty():
+		room = ""
+	elif not can_mark(zone, room):
+		return false
+	if atlas_goal == zone and atlas_room == room:
+		return false
+	atlas_goal = zone
+	atlas_room = room
+	destination_changed.emit()
+	return true
+
+
+func restore_chart(saved: Variant, stamps: Variant = null, goal: Variant = "", room: Variant = "") -> void:
 	charted_tracks.clear()
 	sighted_places.clear()
 	if stamps is Dictionary:
@@ -315,12 +339,16 @@ func restore_chart(saved: Variant, stamps: Variant = null, goal: Variant = "") -
 			if copy.is_empty(): continue
 			if not charted_tracks.has(scene): charted_tracks[scene] = {}
 			charted_tracks[scene][id] = copy
-			if goal is String and not goal.is_empty() and scene.get_file().get_basename() == goal:
-				atlas_goal = goal
+	# An invalid room must never degrade into a pin for the whole region.
+	if goal is String and room is String and can_mark(goal, room):
+		mark_destination(goal, room)
+	else:
+		mark_destination("")
 
 func enter_room(scene_path: String, room_id: String, room_name: String) -> void:
 	if not atlas_goal.is_empty() and scene_path.get_file().get_basename() == atlas_goal:
-		atlas_goal = ""
+		if atlas_room.is_empty() or room_id == atlas_room:
+			mark_destination("")
 	if current_room_scene == scene_path and current_room_id == room_id:
 		return
 	current_room_scene = scene_path
@@ -329,7 +357,7 @@ func enter_room(scene_path: String, room_id: String, room_name: String) -> void:
 	room_changed.emit(scene_path, room_id, room_name)
 
 func clear_room_progress() -> void:
-	atlas_goal = ""
+	mark_destination("")
 	discovered_rooms.clear()
 	charted_tracks.clear()
 	sighted_places.clear()

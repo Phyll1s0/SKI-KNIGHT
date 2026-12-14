@@ -18,6 +18,11 @@ var _hover_mouth := Vector2.INF
 var _near_gate := {}
 var _mouth_links: Array[Dictionary] = []
 const Atlas := preload("res://scripts/ui/MountainAtlas.gd")
+const Pin := preload("res://scripts/ui/BookPin.gd")
+var _pin: Pin
+var _step := {}
+var _showing_step := false
+var _page_address := {}
 var _atlas: Atlas
 var _overview: Button
 var _switch_view: Button
@@ -71,6 +76,7 @@ func _ready() -> void:
 	add_to_group("full_map_ui")
 
 func open_map() -> void:
+	_page_address.clear()
 	_collect_map_data()
 	if _rooms.is_empty():
 		return
@@ -82,6 +88,7 @@ func open_map() -> void:
 	_index_exits()
 	_atlas.chart.build(_scene_path, _home, _get_discovered_rooms())
 	_trace_pass(GameManager.atlas_goal)
+	_refresh_step()
 	_hover = ""
 	_clicked_pin = false
 	_exit_pin = Vector2.INF
@@ -94,6 +101,20 @@ func open_map() -> void:
 		_did_pause_tree = false
 	_map_canvas.queue_redraw()
 	map_opened.emit()
+
+# Reading the address is a preview. It does not move the persistent pin.
+func preview_page(zone: String, room: String) -> void:
+	if not GameManager.can_mark(zone, room):
+		return
+	if zone == _atlas.chart.here:
+		if select_room(room):
+			_zoom = 1.0
+	elif _atlas.chart.zones.has(zone) and _atlas.chart.zones.has(_atlas.chart.here):
+		_page_address[zone] = room
+		_toggle_atlas()
+		_atlas.selected = zone
+		_atlas.queue_redraw()
+
 
 func close_map() -> void:
 	if not visible:
@@ -131,6 +152,7 @@ func select_room(room_id: String) -> bool:
 				set_filter(MapFilter.ALL)
 			_heading_for = ""
 			_selected_room_id = room_id
+			_showing_step = false
 			_arrival = Vector2.INF
 			_pan = Vector2.ZERO
 			_map_canvas.queue_redraw()
@@ -166,6 +188,7 @@ func _matches() -> Array[Dictionary]:
 
 func set_filter(index: int) -> void:
 	_heading_for = ""
+	_showing_step = false
 	if index < 0 or index >= FILTER_NAMES.size() or _tabs.is_tab_hidden(index):
 		index = MapFilter.ALL
 	_arrival = Vector2.INF
@@ -282,12 +305,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		var closer := event.is_action_pressed("minimap_zoom_in")
 		if not closer and _zoom <= 1.001 and _overview.visible:
 			_toggle_atlas()
-		elif closer and _zoom < SURVEY_ZOOM - 0.001:
-			_change_zoom(SURVEY_ZOOM - _zoom)
-		elif not closer and is_equal_approx(_zoom, SURVEY_ZOOM):
-			_change_zoom(1.0 - _zoom)
+		elif (closer and _zoom < SURVEY_ZOOM - 0.001) or (not closer and is_equal_approx(_zoom, SURVEY_ZOOM)):
+			_toggle_survey()
 		else:
 			_change_zoom(0.2 if closer else -0.2)
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("skill") and not event is InputEventMouseButton and _pin.is_visible_in_tree():
+		_pin.toggle()
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("interact") and not _near_gate.is_empty() and _follow_mouth(_near_gate):
@@ -344,6 +369,11 @@ func _build_ui() -> void:
 	_tabs.tab_changed.connect(_on_filter_changed)
 	_screen.add_child(_tabs)
 	_build_guide()
+	_pin = Pin.new()
+	_pin.position = Vector2(838, 16)
+	_pin.size = Vector2(56, 56)
+	_screen.add_child(_pin)
+	_pin.switched.connect(_pin_pressed)
 	_overview = FOLIO.button(_screen,"全山",Rect2(1022,18,112,53),_toggle_atlas)
 	_overview.focus_mode = Control.FOCUS_NONE
 	_overview.hide()
@@ -455,16 +485,7 @@ func _select_initial_room() -> void:
 	_selected_room_id = String(discovered[0].get("id", "")) if not discovered.is_empty() else ""
 
 func _get_discovered_rooms() -> Array[Dictionary]:
-	var discovered: Array[Dictionary] = []
-	for room in _rooms:
-		if GameManager.chart_has_room(_scene_path, String(room.get("id", ""))):
-			var entry := room.duplicate()
-			entry.exits = room.exits.filter(func(edge):
-				if CHART.unseen_secret(_scene_path,edge): return false
-				return GameManager.chart_shows(_scene_path,room.id,edge.position) or SnowOathManager.reveals_unknown_requirements() or (
-					not edge.has("destination_scene") and GameManager.chart_has_room(_scene_path,edge.target_room)))
-			discovered.append(entry)
-	return discovered
+	return CHART.surveyed(_scene_path, _rooms)
 
 func _get_selected_room(rooms: Array[Dictionary] = _get_discovered_rooms()) -> Dictionary:
 	for room in rooms:
@@ -526,7 +547,10 @@ func _draw_survey(room: Dictionary, magnification: float) -> void:
 	var known := _get_discovered_rooms()
 	var trails := INK.terrain(_map_canvas,_survey,offset,scale,plot,_scene_path)
 	var markers: Array[Dictionary] = []
-	if _active_filter == MapFilter.ALL: markers = _survey_markers(known,offset,scale,plot)
+	if _active_filter == MapFilter.ALL:
+		markers = _survey_markers(known, offset, scale, plot)
+		if room.id == _home:
+			PLACES.guide(markers, _step, offset, scale, plot)
 	if _has_player and GameManager.chart_has_room(_scene_path,_home):
 		markers.append({"anchor":offset+(_player_position+Vector2.DOWN*24)*scale-Vector2.DOWN*26,
 			"kind":"player","priority":100,"locked":true})
@@ -555,11 +579,13 @@ func _draw_survey(room: Dictionary, magnification: float) -> void:
 					"toe":toe,"priority":90})
 				continue
 	markers.assign(markers.filter(func(m): return plot.has_point(m.anchor)))
-	if not _heading_for.is_empty() and _arrival.is_finite():
-		var target := offset + _arrival * scale
-		if plot.has_point(target):
-			markers.append({"anchor":target+Vector2.UP*39, "kind":"focus", "symbol":"portal",
-				"toe":target, "dir":Vector2.UP, "priority":95})
+	# A selected crossing may already be a stamped cave at the same point.
+	if not _heading_for.is_empty() and _arrival.is_finite() and room.id != _home:
+		for mark in markers:
+			if mark.has("point") and mark.point.kind in ["boss", "cave"] and mark.point.pos.distance_to(_arrival) < 81:
+				mark.guided = true
+				mark.priority = 94
+				break
 	var placed := preload("res://scripts/ui/MapMarkerLayout.gd").layout(markers,plot.grow(-26),48,9,trails)
 	var blocked: Array[Rect2] = [Rect2(30,7,310,48)]
 	for mark in placed:
@@ -579,8 +605,11 @@ func _draw_survey(room: Dictionary, magnification: float) -> void:
 		if mark.kind=="player":
 			INK.rider(_map_canvas,p,_player_facing,1.6)
 		else:
-			INK.place(_map_canvas,mark.kind,p,36.0)
-			if mark.destination != "":
+			if mark.get("guided", false):
+				Pin.paint(_map_canvas, p, 43.0)
+			else:
+				INK.place(_map_canvas,mark.kind,p,36.0)
+			if mark.get("destination", "") != "":
 				_register_mouth(p,mark)
 	_draw_pair(blocked)
 	_map_canvas.draw_string_outline(_font,Vector2(45,43),room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,23,6,Color("#101820"))
@@ -699,6 +728,9 @@ func _draw_full_map() -> void:
 	_centers.clear()
 	_mouth_links.clear()
 	_near_gate = {}
+	_pin.offer(_atlas.chart.here, _selected_room_id, _selected_room_id == _home or not _heading_for.is_empty())
+	if _atlas.visible or _active_filter != MapFilter.ALL:
+		_pin.hide()
 	_overview.visible = _active_filter == MapFilter.ALL and _atlas.chart.zones.size() > 1
 	_overview.text = "返回" if _atlas.visible else "全山"
 	_switch_view.visible = not _atlas.visible and _active_filter == MapFilter.ALL and rooms.size() > 1
@@ -726,12 +758,18 @@ func _draw_full_map() -> void:
 	for room in rooms:
 		_centers[room.id] = _view * CHART.station(room)
 	var stops := PLACES.services(_scene_path,_sites,_rooms) if _active_filter==MapFilter.ALL else {}
+	var marked := GameManager.atlas_room if _active_filter == MapFilter.ALL and GameManager.atlas_goal == _atlas.chart.here else ""
+	if not marked.is_empty() and _centers.has(marked):
+		var sites: Array = stops.get(marked, [])
+		sites.append("bookmark")
+		stops[marked] = sites
 	var taken: Array[Rect2] = []
 	var ink_scale := CHART.symbol_scale(_view)
 	var half := Vector2(21,21)*ink_scale
 	for id in _centers:
 		var space := half
-		if stops.has(id) and stops[id].size()>1: space = space.max(Vector2(28,15))
+		if stops.has(id):
+			space = space.max(Vector2(12 * stops[id].size() + 4, 18))
 		if id==_home: space = space.max(Vector2(21,20))
 		taken.append(Rect2(_centers[id]-space,space*2))
 	for link in links:
@@ -791,10 +829,13 @@ func _draw_full_map() -> void:
 			for n in stamps.size():
 				var spot := p+Vector2.RIGHT*(n-(stamps.size()-1)*0.5)*size
 				if stamps.size()>1: _map_canvas.draw_circle(spot,13,CHART.ROCK,true,-1,true)
-				INK.place(_map_canvas,stamps[n],spot,size)
+				if stamps[n] == "bookmark":
+					Pin.paint(_map_canvas, spot, 36.0)
+				else:
+					INK.place(_map_canvas,stamps[n],spot,size)
 		else:
 			_map_canvas.draw_circle(p,3.2,CHART.GOLD if focus else INK.FADED,true,-1,true)
-		var rank := 5 if focus else (4 if id == _home else 1)
+		var rank := 5 if focus else (4 if id in [_home, marked] else 1)
 		if rank < 4:
 			if stops.has(id) or room.get("descent", false) or room.exits.any(func(e): return e.has("destination_scene")):
 				rank = 3
@@ -934,15 +975,35 @@ func _focus_pass(target: String) -> void:
 		set_filter(MapFilter.ALL)
 	elif not _trace_pass(target):
 		return
-	if GameManager.atlas_goal != target:
-		GameManager.atlas_goal = target
+	var room: String = _page_address.get(target, GameManager.atlas_room if target == GameManager.atlas_goal else "")
+	if GameManager.mark_destination(target, room):
 		SaveSystem.save_room_progress_only()
+	_refresh_step()
 	_toggle_atlas()
 
 
-# A bookmark remembers the mountain, never a door coordinate. A new lock,
-# another approach, or a changed route must be reflected on the next visit.
+func _refresh_step() -> void:
+	_step = PLACES.bearing(_scene_path, _home, _rooms, _player_position, _sites, _survey)
+
+
+func _pin_pressed() -> void:
+	_refresh_step()
+	if GameManager.atlas_goal.is_empty():
+		_heading_for = ""
+		_showing_step = false
+		_arrival = Vector2.INF
+		_selected_room_id = _home
+	_map_canvas.queue_redraw()
+
+
+# A bookmark remembers a room, never a door coordinate. Each arrival
+# picks the next crossing again from the skier's side of the latch.
 func _trace_pass(target: String) -> bool:
+	if target == _atlas.chart.here and not GameManager.atlas_room.is_empty():
+		if not select_room(GameManager.atlas_room):
+			return false
+		_zoom = 1.0
+		return true
 	var border: Dictionary = _atlas.chart.exits.get(target, {})
 	if border.is_empty() or not select_room(border.room):
 		return false
@@ -952,8 +1013,23 @@ func _trace_pass(target: String) -> bool:
 	return true
 
 func _toggle_survey() -> void:
-	var target := SURVEY_ZOOM if _zoom < SURVEY_ZOOM - 0.001 else 1.0
-	_change_zoom(target - _zoom)
+	var close := _zoom >= SURVEY_ZOOM - 0.001
+	if close and _showing_step:
+		_trace_pass(GameManager.atlas_goal)
+		_showing_step = false
+	elif not close and not _step.is_empty() and _on_course():
+		# A long postal gallery can span fifteen screens. Show the skier's
+		# side of the next gate, not the midpoint of the distant room.
+		select_room(_home)
+		_arrival = _step.at
+		_showing_step = true
+	_change_zoom((1.0 if close else SURVEY_ZOOM) - _zoom)
+
+
+func _on_course() -> bool:
+	if GameManager.atlas_goal == _atlas.chart.here:
+		return not GameManager.atlas_room.is_empty() and _selected_room_id == GameManager.atlas_room
+	return not _heading_for.is_empty()
 
 func _hits_pin(point: Vector2) -> bool:
 	return _active_filter != MapFilter.ALL and point.distance_squared_to(_exit_pin) < 23.0 * 23.0

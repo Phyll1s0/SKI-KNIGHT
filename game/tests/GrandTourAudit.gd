@@ -64,9 +64,14 @@ func _check_collection() -> void:
 		rooms += zone.size()
 	_expect(rooms >= 368, "visit all the roads, including both saddle levels: " + str(rooms))
 	print("DISCOVERED_ROOMS ", rooms)
+	var placed := 0
 	for volume in Story.VOLUMES:
 		for page in volume.slots:
 			_expect(data.story_log.entries.has(page), "bind and save " + page)
+			var origin: Array = data.story_log.entries.get(page, {}).get("origin", [])
+			if origin.size() == 2 and GameManager.can_mark(origin[0], origin[1]):
+				placed += 1
+	_expect(placed >= 67, "preserve the places of all on-mountain notes: " + str(placed))
 	for id in _targets:
 		_expect(
 			GameManager.has_story_flag(id) and data.story_flags.get(id, false),

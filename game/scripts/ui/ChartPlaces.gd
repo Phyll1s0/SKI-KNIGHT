@@ -9,7 +9,11 @@ static func collect(map: Node, survey) -> Array[Dictionary]:
 	var sites: Array[Dictionary] = []
 	for group: String in ["shop", "savepoint", "room_shortcut", "portal"]:
 		for node: Node2D in map.get_tree().get_nodes_in_group(group):
-			if not map.is_ancestor_of(node) or not node.is_visible_in_tree():
+			if not map.is_ancestor_of(node):
+				continue
+			# A valve or chute can open without rebuilding its hillside. Keep
+			# it in the contact list, but never stamp it while behind the wall.
+			if not node.is_visible_in_tree() and group != "room_shortcut":
 				continue
 			var kind := group
 			if group == "room_shortcut":
@@ -77,6 +81,8 @@ static func encounter(scene: String, here: Vector2, points: Array[Dictionary]) -
 
 
 static func visible(scene: String, point: Dictionary, rooms: Array[Dictionary]) -> bool:
+	if is_instance_valid(point.get("node")) and not point.node.is_visible_in_tree():
+		return false
 	if not GameManager.sighted_places.get(scene, {}).has(point.key):
 		return false
 	if not point.room.is_empty() and not GameManager.chart_has_room(scene, point.room):
@@ -91,6 +97,55 @@ static func visible(scene: String, point: Dictionary, rooms: Array[Dictionary]) 
 				):
 					return false
 	return true
+
+
+static func bearing(scene: String, id: String, rooms: Array[Dictionary], skier: Vector2,
+		points: Array[Dictionary], survey) -> Dictionary:
+	const Passes := preload("res://scripts/systems/KnownPasses.gd")
+	var step := Passes.next_exit(scene, id, rooms, skier)
+	if step.is_empty():
+		return {}
+	if step.gate:
+		for point in points:
+			if point.kind not in ["cave", "boss"] or point.pos.distance_to(step.at) >= 81:
+				continue
+			if visible(scene, point, rooms):
+				return {"at": point.pos, "key": point.key, "node": point.node}
+		return {}
+	# Junction coordinates describe a room boundary, often just above the
+	# ramp. Place the clasp on that side's actual ink, never on a lower floor.
+	var best := 110.0
+	var mark := {}
+	for run in survey.inked_runs(scene, id):
+		if run[2]:
+			continue
+		var foot := Geometry2D.get_closest_point_to_segment(step.at, run[0], run[1])
+		var gap := foot.distance_to(step.at)
+		if gap < best:
+			best = gap
+			mark = {"at": foot}
+	return mark
+
+
+# The clasp borrows the real site's place. Never draw a second symbol on
+# top of it, or introduce a new cave stamp just because a route passes there.
+static func guide(markers: Array[Dictionary], step: Dictionary, offset: Vector2, scale: float, plot: Rect2) -> void:
+	if step.is_empty():
+		return
+	var toe: Vector2 = offset + step.at * scale
+	if not plot.has_point(toe):
+		return
+	if step.has("key"):
+		for pin in markers:
+			if pin.point.key == step.key:
+				pin.guided = true
+				pin.priority = 94
+				return
+		return
+	markers.append({
+		"kind": "bookmark", "guided": true, "priority": 94, "toe": toe,
+		"anchor": toe + Vector2.UP * (15 if scale < 0.2 else 28)
+	})
 
 
 static func services(scene: String, points: Array[Dictionary], rooms: Array[Dictionary]) -> Dictionary:

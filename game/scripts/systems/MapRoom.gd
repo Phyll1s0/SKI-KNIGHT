@@ -36,7 +36,7 @@ func activate_for_player(player: Node) -> void:
 	_apply_camera_bounds(player)
 	if first_discovery and show_title_on_discovery:
 		create_tween().tween_callback(_show_discovery_title).set_delay(0.24)
-	# Atlas targets are visited regions, so arrival usually isn't a discovery.
+	# Reaching a pinned room is usually a revisit. Persist only the cleared pin and survey.
 	if first_discovery or previous_goal != GameManager.atlas_goal:
 		SaveSystem.save_room_progress_only()
 

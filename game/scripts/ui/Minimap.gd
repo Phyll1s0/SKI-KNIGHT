@@ -15,6 +15,11 @@ const _MARKER_LAYOUT := preload("res://scripts/ui/MapMarkerLayout.gd")
 const CHART := preload("res://scripts/ui/MountainChart.gd")
 const INK := preload("res://scripts/ui/TrailChartInk.gd")
 const PLACES := preload("res://scripts/ui/ChartPlaces.gd")
+const Pin := preload("res://scripts/ui/BookPin.gd")
+
+var _pin: Sprite2D
+var _step := {}
+var _retrace := true
 
 var _minimap_scale: float = LOCAL_ZOOM
 var _player: Node2D = null
@@ -42,6 +47,9 @@ func _ready() -> void:
 	draw_area.gui_input.connect(_on_chart_input)
 	GameManager.room_discovered.connect(_on_room_discovered)
 	GameManager.room_changed.connect(_on_room_changed)
+	GameManager.destination_changed.connect(_invalidate)
+	GameManager.story_flag_changed.connect(_invalidate)
+	SkillManager.skill_unlocked.connect(_invalidate)
 	call_deferred("_find_nodes")
 
 func _stow() -> void:
@@ -111,6 +119,7 @@ func _find_nodes() -> void:
 	_scene_path = _map.scene_file_path
 	_survey.collect(_map, _rooms)
 	_collect_map_points()
+	_invalidate()
 
 func _collect_rooms() -> void:
 	_rooms.clear()
@@ -152,6 +161,35 @@ func _survey_position(at: Vector2) -> void:
 	_last_ink = cell
 	_ink_room = id
 
+func _invalidate(_event = null, _state = null) -> void:
+	_retrace = true
+
+
+func _hang_clasp() -> void:
+	_retrace = false
+	if is_instance_valid(_pin):
+		_pin.hide()
+		_pin.queue_free()
+		_pin = null
+	_step = {}
+	if GameManager.atlas_goal.is_empty() or _scene_path != GameManager.current_room_scene:
+		return
+	_step = PLACES.bearing(_scene_path, GameManager.current_room_id, _rooms, _player.global_position, _points, _survey)
+	if not is_instance_valid(_step.get("node")):
+		return
+	var door: Node2D = _step.node
+	_pin = Sprite2D.new()
+	_pin.name = "RouteClasp"
+	_pin.texture = Pin.CLASP
+	_pin.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_pin.z_index = 1
+	_pin.z_as_relative = false
+	_pin.scale = Vector2.ONE * (46.0 / Pin.CLASP.get_height())
+	_pin.offset.y = 97.0
+	_pin.position = Vector2(56, -134) if door.has_node("RecessedMouth/Lintel") else Vector2(39, -132)
+	door.add_child(_pin)
+
+
 func _process(delta: float) -> void:
 	if is_instance_valid(_player) and not get_tree().paused and not SceneManager.is_world_input_blocked():
 		if not _rooms.is_empty(): _survey_position(_player.global_position)
@@ -160,6 +198,13 @@ func _process(delta: float) -> void:
 		if _on_trail and not _player.aboard_balloon and not _player.is_traversing_depth() and not _player._is_dead:
 			if PLACES.encounter(_scene_path,_player.global_position,_points):
 				SaveSystem.save_room_progress_only()
+				_invalidate()
+		if _retrace:
+			_hang_clasp()
+		if is_instance_valid(_pin):
+			var distance: float = _pin.get_parent().global_position.distance_to(_player.global_position)
+			_pin.modulate.a = 1.0 - smoothstep(485.0, 670.0, distance)
+			_pin.rotation = 0.048 * sin(Time.get_ticks_msec() * 0.0035)
 	if not panel.visible:
 		return
 	if get_tree().paused or SceneManager.is_world_input_blocked() or InteractionFocus.has_open_panel():
@@ -199,6 +244,8 @@ func _overview() -> bool:
 		draw_area.draw_circle(at,3.0,CHART.EDGE,true,-1,true)
 		if room.id == GameManager.current_room_id:
 			rider_at = at
+		elif room.id == GameManager.atlas_room and _scene_path.get_file().get_basename() == GameManager.atlas_goal:
+			Pin.paint(draw_area, at, 21.0)
 	if rider_at.is_finite(): INK.rider(draw_area,rider_at,_get_player_facing())
 	return true
 
@@ -219,6 +266,7 @@ func _draw_survey(offset: Vector2, scale: float) -> void:
 		if not _point_visible(point): continue
 		var mark := PLACES.marker(point,offset,scale,true)
 		if PLOT.has_point(mark.toe): markers.append(mark)
+	PLACES.guide(markers, _step, offset, scale, PLOT)
 	var here := offset+_player.global_position*scale
 	markers.append({"anchor":here-Vector2.DOWN*8,"kind":"player","draw_kind":"player","priority":100,"locked":true})
 	_draw_markers(markers,trails)
@@ -300,6 +348,7 @@ func _draw_markers(markers: Array[Dictionary], trails: Array) -> void:
 	for i in range(placed.size()-1,-1,-1):
 		var mark := placed[i]
 		if mark.kind=="player": INK.rider(draw_area,mark.position,_get_player_facing(),0.88)
+		elif mark.get("guided", false): Pin.paint(draw_area, mark.position, 25.0)
 		else: INK.place(draw_area,mark.kind,mark.position,21.0)
 
 func _get_player_facing() -> float:
@@ -321,4 +370,5 @@ func _on_room_discovered(scene_path: String, _room_id: String) -> void:
 func _on_room_changed(scene_path: String, _room_id: String, _room_name: String) -> void:
 	if scene_path != _scene_path:
 		return
+	_invalidate()
 	draw_area.queue_redraw()
