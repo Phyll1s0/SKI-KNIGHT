@@ -222,14 +222,14 @@ func _refresh() -> void:
 	_star.disabled = _found.is_empty()
 	if _found.is_empty():
 		_area.text = ""
-		_location.text = "山径索引"
+		Book.INK.set_title(_location, "山径索引")
 		_view.texture = Book.NIGHT
 		_star.text = "收藏"
 		return
 	var item := _found[_cursor]
 	TrailLab.last_selection = item.key
 	_area.text = "%s    /    %s    /    %s" % [ACTS[item.act], item.area, item.kind]
-	_location.text = item.title
+	Book.INK.set_title(_location, item.title)
 	_location.add_theme_font_size_override("font_size", 35 if item.title.length() <= 13 else 28)
 	_view.texture = load("res://assets/generated/backgrounds/" + LANDSCAPES[item.act - 1])
 	_star.text = "取消收藏" if TrailLab.favorites.has(item.key) else "收藏"

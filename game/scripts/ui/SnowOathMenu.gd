@@ -288,7 +288,7 @@ func _refresh_detail() -> void:
 		status = "待装配" if pinned else "待取下"
 	_portrait.texture = FOLIO.pin(_selected_oath_id)
 	_portrait.modulate = Color.WHITE if unlocked else Color("#a5afbb")
-	_detail_name.text = def.name
+	INK.set_title(_detail_name, def.name)
 	_detail_category.text = "%s   ·   %d 格   ·   %s" % [def.category, def.cost, status]
 	_detail_category.add_theme_color_override("font_color", FAMILIES[def.category][1])
 	_detail_description.text = String(def.description).replace("；", "\n")

@@ -4,11 +4,25 @@ const BRUSH := "res://assets/fonts/MaShanZheng-Chapters.ttf"
 const IVORY := Color("#fff4dd")
 const GOLD := Color("#ffda94")
 
+const BRUSH_FACE := preload(BRUSH)
+const PRINT_FACE := preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
+
+# Choose one face for the whole title, including titles read from old saves.
+static func title_face(text: String) -> Font:
+	for i in text.length():
+		var code := text.unicode_at(i)
+		if code > 32 and not BRUSH_FACE.has_char(code):
+			return PRINT_FACE
+	return BRUSH_FACE
+
+static func set_title(label: Label, text: String) -> void:
+	var face := title_face(text)
+	if not label.has_theme_font_override("font") or label.get_theme_font("font") != face:
+		label.add_theme_font_override("font", face)
+	label.text = text
+
 static func heading(label: Label, pixels: int) -> void:
-	var face := FontVariation.new()
-	face.base_font = load(BRUSH)
-	face.fallbacks = [preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")]
-	label.add_theme_font_override("font", face)
+	set_title(label, label.text)
 	label.add_theme_font_size_override("font_size", pixels)
 	label.add_theme_color_override("font_color", IVORY)
 

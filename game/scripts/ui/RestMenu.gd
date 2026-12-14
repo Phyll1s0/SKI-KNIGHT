@@ -39,7 +39,7 @@ func open_menu() -> bool:
 	else:
 		_did_pause_tree = false
 	var room_name := GameManager.current_room_name
-	_status_label.text = room_name if not room_name.is_empty() else "风雪暂歇"
+	INK.set_title(_status_label, room_name if not room_name.is_empty() else "风雪暂歇")
 	_refresh_skin_button()
 	_show_bench(false)
 	_focus_choice(_refit_button)
@@ -102,7 +102,7 @@ func toggle_cosmetic_skin(persist_progress: bool = true) -> bool:
 		if player.has_method("refresh_cosmetic_skin"):
 			player.call("refresh_cosmetic_skin")
 	_refresh_skin_button()
-	_status_label.text = "当前外观：%s" % ("晨曦淡金发" if equip_blonde else "冰蓝银白发")
+	INK.set_title(_status_label, "当前外观：%s" % ("晨曦淡金发" if equip_blonde else "冰蓝银白发"))
 	if persist_progress:
 		SaveSystem.save()
 	return true

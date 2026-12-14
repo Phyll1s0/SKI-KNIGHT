@@ -81,7 +81,7 @@ func open(route: Trip, scene: String, stops: Array[Dictionary]) -> void:
 	art.region = Rect2((i % 2) * 768 + 6, floori(i / 2.0) * 341 + 6, 756, 328)
 	art.filter_clip = true
 	_plate.texture = art
-	_title.text = route.title
+	Page.INK.set_title(_title, route.title)
 	_note.text = MARGINS[i]
 	_index = 0
 	_step(0)
@@ -91,7 +91,7 @@ func open(route: Trip, scene: String, stops: Array[Dictionary]) -> void:
 
 func _step(delta: int) -> void:
 	_index = wrapi(_index + delta, 0, _stops.size())
-	_destination.text = _stops[_index].name
+	Page.INK.set_title(_destination, _stops[_index].name)
 	_map.queue_redraw()
 
 

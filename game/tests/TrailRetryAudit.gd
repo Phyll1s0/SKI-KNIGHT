@@ -25,7 +25,16 @@ func _options() -> void:
 	menu.open_menu()
 	menu._show_controls(true)
 	await _frames(2)
-	_expect(menu.get_node("Controls").first.has_focus(),"pause options have initial focus")
+	var controls = menu.get_node("Controls")
+	_expect(controls.first.has_focus(),"pause options have initial focus")
+	var ink := preload("res://scripts/ui/SummitUI.gd")
+	var headings := ["显示", "声音", "操控", "辅助"]
+	for label in controls.page.get_children():
+		if label is Label and label.text in headings:
+			_expect(label.get_theme_font("font") == ink.BRUSH_FACE, "one brush face for " + label.text)
+			_expect(label.get_theme_font_size("font_size") == 38, "one heading size for " + label.text)
+			headings.erase(label.text)
+	_expect(headings.is_empty(), "all four headings on the settings spread")
 	var pad = menu.get_node("GamepadSettings")
 	pad.open_panel()
 	var initial: float = pad.sensitivity_slider.value

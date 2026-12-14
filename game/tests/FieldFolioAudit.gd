@@ -17,8 +17,15 @@ func _run() -> void:
 	get_tree().root.add_child(map)
 	get_tree().current_scene = map
 	await _frames(20)
-	for ch in "雪誓徽记剧情日志回锋纹逆风留言第一守锁者岚爪":
+	for ch in "雪誓徽记剧情日志回锋纹逆风留言第一守锁者岚爪回铃手记瞭望台·":
 		_expect(load(FOLIO.INK.BRUSH).has_char(ch.unicode_at(0)), "brush glyph " + ch)
+	var title := Label.new()
+	FOLIO.INK.heading(title, 38)
+	FOLIO.INK.set_title(title, "舊巡山廊")
+	_expect(title.get_theme_font("font") == SceneManager.get_ui_font(), "fallback as a whole title")
+	FOLIO.INK.set_title(title, "回铃手记")
+	_expect(title.get_theme_font("font") == FOLIO.INK.BRUSH_FACE, "turning a page restores the brush")
+	title.free()
 	await _ski(map.get_node("Player"), 400)
 	await _check_camp(map)
 	await _check_field(map)

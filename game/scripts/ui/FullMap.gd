@@ -470,7 +470,7 @@ func _collect_map_data() -> void:
 			_player_position = node.global_position
 			_has_player = true
 			break
-	_title_label.text = _get_area_display_name(scene)
+	FOLIO.INK.set_title(_title_label, _get_area_display_name(scene))
 
 func _get_area_display_name(scene: Node) -> String:
 	var area := scene.scene_file_path.get_file().get_basename()
@@ -944,13 +944,13 @@ func _toggle_atlas() -> void:
 	if _atlas.visible:
 		_atlas.hide()
 		_tabs.visible = not _passes.is_empty() or not _frontiers.is_empty()
-		_title_label.text = GameManager.AREA_NAMES.get(_atlas.chart.here, "山中")
+		FOLIO.INK.set_title(_title_label, GameManager.AREA_NAMES.get(_atlas.chart.here, "山中"))
 	elif _atlas.chart.zones.size() > 1 and _atlas.chart.zones.has(_atlas.chart.here):
 		_dragging = false
 		_panning = false
 		_tabs.hide()
 		_atlas.display()
-		_title_label.text = "雪山总览"
+		FOLIO.INK.set_title(_title_label, "雪山总览")
 	_map_canvas.queue_redraw()
 
 func _atlas_input(event: InputEvent) -> void:

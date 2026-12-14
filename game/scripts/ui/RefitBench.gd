@@ -72,7 +72,7 @@ func _strip(layout: Control) -> HBoxContainer:
 
 func open(at_rest: bool) -> void:
 	workshop = at_rest
-	heading.text = "改良" if workshop else "雪具"
+	INK.set_title(heading, "改良" if workshop else "雪具")
 	show()
 	if workshop:
 		for slot: EquipmentManager.Slot in slots:
@@ -105,7 +105,7 @@ func _select(slot: EquipmentManager.Slot) -> void:
 	var count := EquipmentManager.parts_available(slot)
 	var equipped := EquipmentManager.refit_equipped(slot)
 	var full := rank == EquipmentManager.MAX_REFIT
-	item.text = EquipmentManager.EQUIPMENT_ICON_PATHS[slot].label
+	INK.set_title(item, EquipmentManager.EQUIPMENT_ICON_PATHS[slot].label)
 	var unit := "" if slot == EquipmentManager.Slot.SUIT else "%"
 	var current := EquipmentManager.refit_bonus(slot)
 	var perk := ""

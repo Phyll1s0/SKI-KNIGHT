@@ -17,10 +17,9 @@ func _ready() -> void:
 	set_process(false)
 
 func play(number: int, place: String) -> void:
-	if brush == null:
-		brush = load(INK.BRUSH)
 	act = number - 1
 	title = place
+	brush = INK.title_face(ACTS[act] + title)
 	elapsed = 0.0
 	show()
 	set_process(true)

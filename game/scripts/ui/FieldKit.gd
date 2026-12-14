@@ -104,7 +104,7 @@ func _show_page(equipment: bool) -> void:
 		strip.remove_child(old)
 		old.queue_free()
 	if gear:
-		heading.text = "雪具"
+		INK.set_title(heading, "雪具")
 		summary.text = "Lv. %d     ·     生命  %d / %d     ·     基础攻击  %d" % [GameManager.player_level, GameManager.player_hp, GameManager.player_max_hp, GameManager.player_attack]
 		var next := GameManager.exp_needed_for_next_level()
 		if next > 0:
@@ -129,7 +129,7 @@ func _show_page(equipment: bool) -> void:
 				perk += "    ·    " + EquipmentManager.FITTINGS[slot].effect
 			_tile(EquipmentManager.gear_icon(slot),EquipmentManager.EQUIPMENT_ICON_PATHS[slot].label,perk if active else "未装备",active)
 	else:
-		heading.text = "雪誓徽记"
+		INK.set_title(heading, "雪誓徽记")
 		summary.text = "誓位    %d  /  %d" % [SnowOathManager.get_used_capacity(),SnowOathManager.get_capacity()]
 		for id in SnowOathManager.equipped_oaths:
 			var item := SnowOathManager.get_definition(id)
@@ -145,7 +145,7 @@ func _tile(icon: Texture2D, title: String, description: String, active: bool,
 	tile.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	INK.style_button(tile)
 	tile.focus_entered.connect(func():
-		caption.text = title
+		INK.set_title(caption, title)
 		detail.text = description
 		if points > 0:
 			summary.text = "%s   ·   占 %d 格      誓位   %d / %d" % [category, points, SnowOathManager.get_used_capacity(), SnowOathManager.get_capacity()]

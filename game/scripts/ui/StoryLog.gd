@@ -228,7 +228,7 @@ func _refresh_entries() -> void:
 	if _entries.is_empty():
 		_index.bind(0, "", _loose)
 		_chimes.hide()
-		_detail_title.text = "空白页"
+		Book.INK.set_title(_detail_title, "空白页")
 		_detail_meta.text = ""
 		_pin.hide()
 		_detail_meta.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -295,7 +295,7 @@ func _select(i: int, from_end := false) -> void:
 	StoryLogManager.episode = -1
 	_volume = Story.index_of(_choice)
 	_index.bind(_volume, _choice, _loose)
-	_detail_title.text = entry.title
+	Book.INK.set_title(_detail_title, entry.title)
 	_detail_title.add_theme_font_size_override("font_size", 33 if entry.title.length() > 11 else 40)
 	_detail_meta.text = entry.type if entry.source.is_empty() else "%s   ·   %s" % [entry.type, entry.source]
 	var origin: Array = entry.get("origin", [])

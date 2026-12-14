@@ -43,7 +43,7 @@ func _ready() -> void:
 	_apply_note_font_overrides()
 	fold.pressed.connect(_toggle_note)
 	body_label.text = note_text
-	title_label.text = entry_title
+	Ink.set_title(title_label, entry_title)
 	signature_label.text = signature_text
 	KeybindManager.prompt_changed.connect(_refresh_input_hints)
 	_refresh_input_hints()

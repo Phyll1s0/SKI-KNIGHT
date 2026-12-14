@@ -81,7 +81,7 @@ func refresh(objective: String) -> void:
 	var here := Journey.area(scene)
 	vista.texture = Journey.view(scene)
 	area.text = GameManager.AREA_NAMES.get(here, "雪山")
-	room.text = GameManager.current_room_name if not GameManager.current_room_name.is_empty() else area.text
+	INK.set_title(room, GameManager.current_room_name if not GameManager.current_room_name.is_empty() else area.text)
 	if room.text == area.text: area.text = "山脚" if here=="IntroCabin" else "雪山"
 	room.add_theme_font_size_override("font_size",36 if room.text.length()>10 else 43)
 	route.text = objective
