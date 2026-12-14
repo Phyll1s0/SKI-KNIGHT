@@ -4,7 +4,6 @@ signal defeated
 
 const RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
-const FLASH := preload("res://scenes/effects/HitEffect.tscn")
 # The widest play view is under 1,000 world units. Wake well before entry,
 # and allow a committed strike or a return to roost to finish on departure.
 const ACTIVE_RADIUS := 1500.0
@@ -31,6 +30,7 @@ var face := -1
 var struck := false
 var hit_glint := 0.0
 var _flinch := 0.0
+var _reaction := preload("res://scripts/systems/EnemyAnimationTimeline.gd").Recoil.new()
 var _step_pose := 0
 var _step_face := -1
 var motion := preload("res://scripts/systems/EnemyAnimationTimeline.gd").new()
@@ -67,7 +67,7 @@ func _physics_process(dt: float) -> void:
 	clock += dt
 	age += dt
 	hit_glint = maxf(0.0, hit_glint - dt)
-	_flinch = move_toward(_flinch,0.0,dt * 0.66)
+	_flinch = _reaction.step(dt)
 	_act(dt)
 	_pose(dt)
 	if hit_glint > 0.0:
@@ -76,6 +76,9 @@ func _physics_process(dt: float) -> void:
 
 # Burrowing and blink transitions hide the physical body, not just its attack.
 func allows_patrol_contact() -> bool:
+	return has_solid_body()
+
+func has_solid_body() -> bool:
 	return sprite.is_visible_in_tree() and sprite.modulate.a >= 0.5
 
 func _has_target(radius: float) -> bool:
@@ -203,14 +206,11 @@ func _effect(key: Tell, box: Rect2, tint := Color.WHITE) -> void:
 func take_damage(amount: int, source := Vector2.ZERO) -> void:
 	if _is_dead: return
 	_awake_left = RUN_OUT
-	var fx := FLASH.instantiate()
-	get_parent().add_child(fx)
-	fx.strike(global_position, source)
 	hp -= amount
 	if hp > 0:
 		hit_glint = 0.074
 		var away := signf(global_position.x-source.x) if source != Vector2.ZERO else -float(face)
-		_flinch = away * (0.072 if is_in_group("pass_elite") else 0.135)
+		_reaction.kick(away, 0.095 if is_in_group("pass_elite") else 0.155)
 		_on_hit()
 		return
 	_is_dead = true

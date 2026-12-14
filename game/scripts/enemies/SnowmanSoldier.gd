@@ -1,6 +1,5 @@
 extends CharacterBody2D
 
-const _HIT_EFFECT := preload("res://scenes/effects/HitEffect.tscn")
 const _STAGE_SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
 const _ATTACK_TELEGRAPH := preload("res://scripts/systems/BossAttackTelegraph.gd")
 const STEP_SHEET := preload("res://assets/generated/animation/patrol_sentry_march.webp")
@@ -460,10 +459,7 @@ func take_damage(amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
 			and _hit_pos != Vector2.ZERO and (_hit_pos.x-global_position.x)*_facing_dir > 0:
 		amount = maxi(1,ceili(amount*0.67))
 	hp -= amount
-	# 受击粒子特效
-	var fx := _HIT_EFFECT.instantiate()
-	get_parent().add_child(fx)
-	fx.strike(global_position, _hit_pos)
+	_stance.recoil.kick(global_position.x - _hit_pos.x, 0.064 if state == State.BRACE else 0.14)
 	if hp <= 0:
 		_die()
 	else:
@@ -480,13 +476,14 @@ func take_damage(amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
 			_hurt_timer = 0.18
 			state = State.HURT
 
-func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
+func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> bool:
 	if _is_dead or state in [State.ATTACK_RECOVERY, State.SLIDE_RECOVERY]:
-		return
+		return false
 	attack_area.set_deferred("monitoring",false)
 	_stance.end_step(sprite,140)
 	_hurt_timer = 0.36
 	state = State.HURT
+	return true
 
 func _die() -> void:
 	_stance.end_step(sprite,140)

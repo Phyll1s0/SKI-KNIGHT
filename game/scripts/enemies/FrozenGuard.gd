@@ -139,6 +139,7 @@ func _apply_generated_sprite_sheet() -> void:
 	_using_generated_sheet = true
 
 var counter_open := false
+var _reaction := _ANIMATION_TIMELINE.Recoil.new()
 var _step_frame := 0
 
 func _change_state(new_state: State) -> void:
@@ -455,7 +456,9 @@ func _physics_process(delta: float) -> void:
 			drive = 0.055 * sin(PI * clampf(_state_timer / GLIDE_TIME, 0, 1))
 		State.RIPOSTE:
 			drive = 0.055 * smoothstep(0.04, 0.18, _state_timer)
-	_ANIMATION_TIMELINE.plant_pose(sprite,$CollisionShape2D,217,_GENERATED_SPRITE_SCALE,_facing*(drive-brace),brace,delta)
+	var kick := _reaction.step(delta)
+	_ANIMATION_TIMELINE.plant_pose(sprite,$CollisionShape2D,217,_GENERATED_SPRITE_SCALE,
+		_facing*(drive-brace) + kick,brace + 0.32 * absf(kick),delta)
 
 var _phase2_stagger_time: float = 2.0  # 护盾破碎硬直时间
 
@@ -557,9 +560,9 @@ func _hit_player_in_box(forward_range: float, half_height: float, damage: int, s
 		_player.take_damage(damage, global_position, source_name, RiderImpact.HEAVY)
 
 # ── 受击 / 死亡 ─────────────────────────────────────────────
-func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
+func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> bool:
 	if _is_dead:
-		return
+		return false
 
 	var actual: int = amount
 
@@ -568,15 +571,16 @@ func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 	var in_front := (from_x-global_position.x)*_facing > 0
 	if not _shield_broken and state in [State.MARCH, State.GUARD] and in_front:
 		actual = maxi(1, roundi(amount * (0.15 if state == State.GUARD else 0.30)))
-		if state == State.GUARD and not _deflected:
+		if state == State.GUARD:
 			_deflected = true
-			SoundManager.play_enemy_action(self, SoundManager.Action.FROST)
 		elif state == State.MARCH and _guard_timer <= 0 and _combat_grace_timer <= 0:
 			_change_state(State.GUARD)
 	elif state == State.GUARD and not in_front:
 		_guard_timer = guard_cooldown
 		_change_state(State.STAGGER)
-	if actual > 0 and counter_open:
+	_reaction.kick(global_position.x - from_x, 0.024 if actual < amount else (0.12 if counter_open else 0.066))
+	var answered := actual > 0 and counter_open
+	if answered:
 		counter_open = false
 		if state == State.RECOVERY:
 			# One bonus per opening. Frontal mashing cannot earn a back counter.
@@ -591,7 +595,7 @@ func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 	hp -= actual
 	if hp <= 0:
 		_die()
-		return
+		return answered
 
 	# 护盾中弹闪白，背刺或破盾后才产生硬直
 	if sprite:
@@ -603,6 +607,7 @@ func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 		var dir: float = sign(global_position.x - (hit_pos.x if hit_pos != Vector2.ZERO else global_position.x - 1.0))
 		velocity.x = dir * 100.0
 		_change_state(State.HURT)
+	return answered
 
 func _die() -> void:
 	_is_dead = true
@@ -653,9 +658,10 @@ func _on_spin_area_body_entered(body: Node) -> void:
 		_attack_hit_done = true
 		body.take_damage(spin_damage, global_position, "冻结守卫旋斩")
 
-func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
+func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> bool:
 	if _is_dead or state in [State.GLIDE, State.STAGGER]:
-		return
+		return false
 	march_area.set_deferred("monitoring", false)
 	spin_area.set_deferred("monitoring", false)
 	_change_state(State.STAGGER)
+	return true

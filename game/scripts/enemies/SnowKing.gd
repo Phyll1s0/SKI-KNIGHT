@@ -146,6 +146,7 @@ func _apply_generated_sprite_sheet() -> void:
 	_using_generated_sheet = true
 
 var counter_open := false
+var _reaction := _ANIMATION_TIMELINE.Recoil.new()
 var _step_frame := 0
 
 func _change_state(new_state: State) -> void:
@@ -511,7 +512,9 @@ func _physics_process(delta: float) -> void:
 			State.CHARGE_STOP: lean = -0.085*(1.0-smoothstep(0,0.38,_state_timer))
 			State.CLEAVE: lean = 0.13*smoothstep(0,0.13,_state_timer)
 			State.SLAM_LAND: load = 0.12*(1.0-smoothstep(0,0.28,_state_timer))
-		_ANIMATION_TIMELINE.plant_pose(sprite,$CollisionShape2D,217,_GENERATED_SPRITE_SCALE,_facing*lean,load,delta)
+		var kick := _reaction.step(delta)
+		_ANIMATION_TIMELINE.plant_pose(sprite,$CollisionShape2D,217,_GENERATED_SPRITE_SCALE,
+			_facing*lean + kick,load + 0.27 * absf(kick),delta)
 	var changing_side := state in [State.ROAM,State.RECOVERY,State.CHARGE_STOP,State.CROWN_PASS]
 	_pivot.turn(sprite,changing_side or (_pivot.visible and _state_timer < 0.14),217,delta)
 	_crown_spread = lerpf(_crown_spread,crown_target,1-exp(-8*delta))
@@ -798,16 +801,18 @@ func _fire_blizzard() -> void:
 		ball.init(rotated_dir)
 
 # ── 受击 / 死亡 ─────────────────────────────────────────────
-func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
+func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> bool:
 	if _is_dead or not has_solid_body():
-		return
-	if amount > 0 and counter_open:
+		return false
+	_reaction.kick(global_position.x - hit_pos.x, 0.097 if counter_open else 0.045)
+	var answered := amount > 0 and counter_open
+	if answered:
 		counter_open = false
 		GameManager.on_boss_hit()
 	hp -= amount
 	if hp <= 0:
 		_die()
-		return
+		return answered
 	if sprite:
 		var tween := create_tween()
 		tween.tween_property(sprite, "modulate", Color(2, 2, 2), 0.05)
@@ -818,6 +823,7 @@ func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 		velocity.x = dir * 80.0
 		_stagger_lockout_timer = stagger_lockout * (0.72 if _phase2 else 1.0)
 		_change_state(State.HURT)
+	return answered
 
 func _should_stagger_from_hit() -> bool:
 	if _stagger_lockout_timer > 0.0:
@@ -867,13 +873,14 @@ func _on_wind_area_body_entered(body: Node) -> void:
 		_attack_hit_done = true
 		body.take_damage(wind_damage, global_position, "雪山之王风暴冲击", RiderImpact.HEAVY)
 
-func take_posture_damage(_amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
+func take_posture_damage(_amount: int, hit_pos: Vector2 = Vector2.ZERO) -> bool:
 	if _is_dead or state in [State.SLAM_AIR, State.PHASE2_RAGE, State.RECOVERY, State.CHARGE_STOP]:
-		return
+		return false
 	# Breaking the cast is possible before departure and after reassembly.
 	if state == State.CROWN_PASS and _pass_progress() > 0.0 and _pass_progress() < 1.0:
-		return
+		return false
 	var dir: float = sign(global_position.x - (hit_pos.x if hit_pos != Vector2.ZERO else global_position.x - 1.0))
 	velocity.x = dir * 64.0
 	_stagger_lockout_timer = stagger_lockout
 	_change_state(State.HURT)
+	return true

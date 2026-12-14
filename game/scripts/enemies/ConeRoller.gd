@@ -52,8 +52,11 @@ func _act(dt: float) -> void:
 func _on_hit() -> void:
 	if state == Beat.CURL: _enter(Beat.UNFURL)
 
-func take_posture_damage(_amount: int, _from := Vector2.ZERO) -> void:
-	if state == Beat.ROLL: _enter(Beat.UNFURL)
+func take_posture_damage(_amount: int, _from := Vector2.ZERO) -> bool:
+	if state == Beat.ROLL:
+		_enter(Beat.UNFURL)
+		return true
+	return false
 
 func _pose(dt: float) -> void:
 	if state == Beat.ROLL:

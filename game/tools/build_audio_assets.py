@@ -129,6 +129,41 @@ def build_combat() -> None:
         write_wav(name + ".wav", sound * envelope(n, 0.003, duration * 0.3))
 
 
+def build_blade() -> None:
+    # Short, dry contacts. The blade's air peaks just as the first cut is active.
+    rng = np.random.default_rng(0xED6E)
+    t = np.arange(round(SAMPLE_RATE * 0.265)) / SAMPLE_RATE
+
+    def brush(width: int) -> np.ndarray:
+        kernel = np.hanning(width)
+        air = np.convolve(rng.standard_normal(t.size), kernel, mode="same")
+        return air / air.std()
+
+    def ring(hz: float, decay: float, delay: float = 0.0) -> np.ndarray:
+        age = np.maximum(t - delay, 0.0)
+        return np.sin(2 * np.pi * hz * age) * np.exp(-age * decay)
+
+    def emit(name: str, sound: np.ndarray) -> None:
+        write_wav("blade_" + name + ".wav", sound * envelope(len(t), 0.001, 0.066))
+
+    air = brush(52) * np.exp(-((t - 0.060) / 0.044)**2)
+    edge = brush(22) * np.exp(-((t - 0.078) / 0.021)**2)
+    emit("draw", air + 0.42 * edge + 0.19 * brush(115) * np.exp(-10 * t))
+    emit("cast", edge + 0.55 * air + 0.32 * ring(983, 21, 0.052) + 0.17 * ring(1477, 25, 0.069))
+    cut = 0.72 * brush(22) * np.exp(-106 * t) + 0.36 * brush(72) * np.exp(-33 * t)
+    bite = cut + 0.87 * ring(142, 44) + 0.55 * ring(236, 53) + 0.26 * ring(351, 65)
+    emit("bite", bite + 0.10 * air + 0.12 * ring(761, 41))
+    # Stopped by metal: light, inharmonic and short. No deep body underneath.
+    bind = cut + 0.48 * ring(492, 33) + 0.38 * ring(831, 23) + 0.19 * ring(1359, 36, 0.007)
+    emit("bind", bind + 0.14 * ring(839, 32) + 0.20 * ring(283, 51))
+    emit("answer", bite + 0.48 * ring(96, 27) + 0.25 * ring(587, 19, 0.015)
+         + 0.15 * ring(880, 23, 0.028) + 0.17 * edge)
+    chips = sum(0.21 * ring(rng.uniform(525, 1790), rng.uniform(48, 107), delay)
+                for delay in rng.uniform(0.007, 0.112, 11))
+    emit("split", bite + 0.95 * ring(90, 21) + 0.36 * ring(178, 35, 0.019) + chips)
+    emit("fall", brush(103) * np.exp(-19 * t) + 0.63 * ring(73, 17) + chips * 0.46)
+
+
 def listening_bell() -> np.ndarray:
     # Two close, damped forks beat against each other below the pickup chime.
     time = np.arange(round(SAMPLE_RATE * 0.78)) / SAMPLE_RATE
@@ -190,6 +225,7 @@ def main() -> None:
     write_wav("mountain_wind_loop.wav", mountain_wind())
     write_wav("ice_crack.wav", ice_crack())
     build_combat()
+    build_blade()
     write_wav("listening_bell.wav", listening_bell())
     write_wav("wind_pipe.wav", wind_pipe())
     write_wav("narrative_chime.wav", narrative_chime())

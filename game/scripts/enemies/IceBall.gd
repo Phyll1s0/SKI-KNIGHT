@@ -1,6 +1,9 @@
 extends Node2D
 
-# 冰球弹丸：由炮台生成，直线飞行，击中玩家或地形后消失
+const Impact := preload("res://scripts/systems/BladeImpact.gd")
+const Sparks := preload("res://scripts/effects/SteelContact.gd")
+
+var returned := false
 
 @export var speed: float = 300.0
 @export var damage: int = 10
@@ -13,7 +16,8 @@ var _timer: float = 0.0
 @onready var sprite: Sprite2D = $Sprite2D
 
 func _ready() -> void:
-	# 检测地形 (layer 1) 和玩家 (layer 2)
+	# The blade can see the projectile, but it has no physical body to graze.
+	area.collision_layer = 4
 	area.set_collision_mask_value(1, true)
 	area.set_collision_mask_value(2, true)
 
@@ -28,10 +32,37 @@ func _physics_process(delta: float) -> void:
 	if _timer >= lifetime:
 		queue_free()
 
+func send_back(limit: int) -> void:
+	returned = true
+	_timer = 0.0
+	direction = -direction
+	rotation = direction.angle()
+	speed *= 1.55
+	damage = mini(damage, limit)
+	sprite.self_modulate = Color(1.85, 1.19, 0.68)
+	area.set_deferred("collision_layer", 0)
+	area.set_deferred("collision_mask", 1 | 4)
+
+
 func _on_area_2d_body_entered(body: Node) -> void:
-	# 只伤害玩家，穿过敌人和中性物体
+	if is_queued_for_deletion():
+		return
 	if body.is_in_group("enemy"):
+		if returned:
+			_strike.call_deferred(body.get_instance_id())
 		return
 	if body.is_in_group("player"):
+		if returned:
+			return
 		body.take_damage(damage, global_position, "冰球炮弹", RiderImpact.GRAZE)
 	queue_free()
+
+
+func _strike(id: int) -> void:
+	var body := instance_from_id(id) as Node2D
+	if is_queued_for_deletion() or body == null:
+		return
+	var hit := Impact.new()
+	if hit.land(body, global_position, direction, damage):
+		Sparks.new().play(get_parent(), hit)
+		queue_free()

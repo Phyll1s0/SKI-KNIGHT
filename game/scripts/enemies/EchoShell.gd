@@ -86,9 +86,11 @@ func _on_hit() -> void:
 	if state == Beat.RING:
 		_enter(Beat.RECOVER)
 
-func take_posture_damage(_amount: int, _from := Vector2.ZERO) -> void:
+func take_posture_damage(_amount: int, _from := Vector2.ZERO) -> bool:
 	if not _is_dead and state in [Beat.RAISE, Beat.RING]:
 		_enter(Beat.RECOVER)
+		return true
+	return false
 
 func _pose(dt: float) -> void:
 	var frame := motion.frame_at([0,0,0,12,12,0],clock,1.72,true)

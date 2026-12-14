@@ -7,6 +7,26 @@ var _action := 0.0
 var _contact := Vector2.ZERO
 var stride := 0.0
 
+# A short compression and a softer return. The animation samples the offset
+# before planting the foot; the physics body and the attack clock never move.
+class Recoil:
+	var _time := 1.0
+	var _force := 0.0
+
+	func kick(away: float, strength: float) -> void:
+		_time = 0.0
+		_force = signf(away) * strength
+
+	func step(dt: float) -> float:
+		if _time >= 0.22:
+			return 0.0
+		_time += dt
+		var push := 1.0 - smoothstep(0.035, 0.119, _time)
+		var spring := smoothstep(0.07, 0.135, _time) * (1.0 - smoothstep(0.135, 0.22, _time))
+		return _force * (push - 0.28 * spring)
+
+var recoil := Recoil.new()
+
 # The older combat atlases use a different pixel density and layout from
 # the eight-cell pose sheets. Keep the contact point when a hit interrupts either.
 var _key_page: Texture2D
@@ -83,7 +103,9 @@ func plant_on_snow(sprite: Sprite2D, col: CollisionShape2D, row: float, base: Ve
 	_pitch = lerp_angle(_pitch, _contact.y, 1.0 - exp(-28.0 * dt))
 	# Let the ankles take more of the grade than the torso.
 	var blend := 1.0 - exp(-18.0 * dt)
-	_action = lerp_angle(_action, lean, blend)
+	var kick := recoil.step(dt)
+	load += 0.34 * absf(kick)
+	_action = lerp_angle(_action, lean + kick, blend)
 	sprite.rotation = _action + _pitch * 0.91
 	sprite.skew = -_pitch * (0.91 - stance)
 	sprite.scale = sprite.scale.lerp(base * Vector2(1.0 + load * 0.35, 1.0 - load), blend)

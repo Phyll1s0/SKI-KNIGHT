@@ -15,7 +15,7 @@ SUITES = {
     "flow": ("CampaignLifecycle", "CampaignRoute", "MapGateFlow", "TrailStation", "FieldFolio", "Homecoming",
              "TrailLab", "BellChronicle", "AtlasCourse", "MailCoach", "Waystone", "BookPin",
              "GrandTour", "RidgeFloor", "RidgeJourney", "PassExtension", "CourseRun", "CompassJourney", "WindPace"),
-    "animation": ("VisualAudio", "EnemyState", "RiderRecovery", "LatePatrol",
+    "animation": ("VisualAudio", "Blade", "EnemyState", "RiderRecovery", "LatePatrol",
                   "RegionalRoster", "AlpineDuel", "FoundryCombat", "Workshop", "MotionContinuity"),
 }
 

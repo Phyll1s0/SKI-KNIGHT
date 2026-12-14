@@ -47,7 +47,11 @@ var _brake_held := false
 var _home_braking := 0.0
 var _lab_brake := false
 var _brake_started := false
-var _contact_hold := 0.0
+const Impact := preload("res://scripts/systems/BladeImpact.gd")
+const Sparks := preload("res://scripts/effects/SteelContact.gd")
+var _impact_at := -1.0
+var _impact_pause := 0.0
+var _impact_lean := 0.0
 var _contacted_patrols := {}
 @onready var _blade_ribbon := Node2D.new()
 var _stride_phase := 0.0
@@ -121,6 +125,8 @@ var _climb_time := 0.0
 var _on_uphill: bool = false   # 正在上坡（走路动画 而非滑雪）
 var _facing: int = 1   # 1 = right, -1 = left
 var _last_safe_position: Vector2 = Vector2.ZERO
+const FrostShot := preload("res://scripts/enemies/IceBall.gd")
+var _returned_ice := false
 var _attack_hit_bodies: Dictionary = {}
 var _carving_dash_timer: float = 0.0
 var _carving_dash_cooldown_timer: float = 0.0
@@ -188,6 +194,7 @@ func _ready() -> void:
 	set_collision_layer_value(2, true)
 	attack_area.set_collision_mask_value(1, false)
 	attack_area.set_collision_mask_value(3, true)
+	attack_area.area_entered.connect(_meet_ice)
 	$RiderContact.body_exited.connect(func(body: Node2D): _contacted_patrols.erase(body))
 	_update_attack_hitbox()
 	_last_safe_position = global_position
@@ -348,7 +355,6 @@ func _physics_process(delta: float) -> void:
 	_jump_stretch_timer = maxf(_jump_stretch_timer - delta, 0.0)
 	_attack_visual_timer = maxf(_attack_visual_timer - delta, 0.0)
 	_air_kick = maxf(_air_kick - delta, 0.0)
-	_contact_hold = maxf(0.0,_contact_hold-delta)
 	_fieldwork_remaining = maxf(0.0,_fieldwork_remaining-delta)
 	_stride_phase = fmod(_stride_phase+absf(velocity.x)*delta/37.0,TAU)
 	_snow_spray_timer = maxf(_snow_spray_timer - delta, 0.0)
@@ -844,15 +850,17 @@ func _handle_body_collision() -> void:
 			continue
 		if absf(to_enemy.y) > helmet_collision_vertical_range or not CONTACT_RULES.share_lane(self, enemy):
 			continue
-		_collision_hit_set[enemy] = true
 		# Body callbacks arrive after movement. Let the active forward swing
 		# own this pass; a helmet hit now would erase the enemy's charge first.
 		if _strike_facing == move_dir and ((_is_attacking and attack_area.monitoring) \
 				or (_attack_visual_timer > 0.0 and _attack_hit_bodies.has(enemy))):
 			continue
 		var dmg := int(float(attack_damage) * EquipmentManager.collision_damage_mult())
-		_spawn_enemy_hit_feedback(enemy, enemy_pos, true)
-		enemy.take_damage(dmg, global_position)
+		var hit := Impact.new()
+		if hit.land(enemy, global_position, Vector2(move_dir, 0), dmg):
+			_collision_hit_set[enemy] = true
+			hit.heavy = true
+			Sparks.new().play(get_parent(), hit)
 
 # ── Jump ───────────────────────────────────────────────────
 
@@ -911,6 +919,8 @@ func _handle_attack() -> void:
 		_clear_edge()
 		attack_performed.emit(global_position, _strike_flow())
 		_attack_hit_bodies.clear()
+		_returned_ice = false
+		_impact_at = -1.0
 		_strike_facing = _facing
 		SoundManager.play_player_attack()
 	if not _is_attacking:
@@ -928,7 +938,7 @@ const TIP_PIXELS := [Vector2(121,14),Vector2(198,36),Vector2(226,99),Vector2(207
 
 func _draw_sword_ribbon() -> void:
 	# Follow the painted tips of frames 11-14 instead of an independent emitter.
-	var age := _ATTACK_POSE_DURATION-_attack_visual_timer
+	var age := _swing_pose_time()
 	var t := clampf(inverse_lerp(_SWORD_START,_SWORD_END,age),0,1)
 	var weight := sin(PI*t)
 	if weight < 0.02: return
@@ -963,48 +973,74 @@ func _cancel_swing() -> void:
 	_is_attacking = false
 	_attack_buffer_timer = 0.0
 	_attack_visual_timer = 0.0
-	_contact_hold = 0.0
+	_impact_at = -1.0
 	_attack_hit_bodies.clear()
 	attack_area.set_deferred("monitoring", false)
 	_blade_ribbon.hide()
 
-func _try_hit_attack_body(body: Node) -> void:
-	if not _is_attacking or not attack_area.monitoring or not is_instance_valid(body) or not body.is_in_group("enemy"):
+# One incoming shot per cut. The return follows the shot's actual path;
+# neither the shooter nor a target behind the player is auto-selected.
+func _meet_ice(area: Area2D) -> void:
+	if _returned_ice or not _is_attacking or not attack_area.monitoring:
 		return
-	if body.get("_is_dead") == true:
+	var ball := area.get_parent() as FrostShot
+	if ball == null or ball.returned or ball.is_queued_for_deletion():
 		return
-	if not body.has_method("take_damage"):
+	var axis := Vector2(_strike_facing, 0).rotated(attack_area.global_rotation)
+	if axis.dot(ball.direction) > -0.45 or axis.dot(ball.global_position - global_position) < 17.0:
 		return
-	if _attack_hit_bodies.has(body) or (body is Node2D and not CONTACT_RULES.share_lane(self, body)):
+	if not CONTACT_RULES.share_lane(self, ball):
+		return
+	ball.send_back(attack_damage)
+	_returned_ice = true
+	meet_steel(ball.global_position)
+
+
+func meet_steel(point: Vector2) -> void:
+	var hit := Impact.new()
+	hit.kind = Impact.Kind.ANSWER
+	hit.direction = Vector2(_strike_facing, 0).rotated(attack_area.global_rotation)
+	hit.heavy = true
+	hit.point = point
+	_meet_blade(hit)
+	Sparks.new().play(get_parent(), hit)
+
+
+func _try_hit_attack_body(id: int) -> void:
+	var body := instance_from_id(id) as Node2D
+	if not _is_attacking or not attack_area.monitoring or body == null:
+		return
+	if _attack_hit_bodies.has(body) or not CONTACT_RULES.share_lane(self, body):
+		return
+	var hit := Impact.new()
+	var axis := Vector2(_strike_facing, 0).rotated(attack_area.global_rotation)
+	if not hit.land(body, global_position, axis, _get_attack_damage_value(), _strike_flow()):
 		return
 	_attack_hit_bodies[body] = true
-	var hit_position := attack_area.global_position
-	if body is Node2D:
-		hit_position = (body as Node2D).global_position - Vector2(_strike_facing*8,3)
-	var damage := _get_attack_damage_value()
-	if body.has_method("register_player_melee_hit"):
-		body.call("register_player_melee_hit", _strike_flow())
-	body.take_damage(damage, global_position)
-	_apply_melee_chain_posture(body, damage)
-	_spawn_enemy_hit_feedback(body, hit_position, _strike_speed > 0.0)
+	if EquipmentManager.has_equipment(EquipmentManager.Slot.HELMET):
+		_collision_hit_set[body] = true
+	hit.heavy = _strike_speed > 0.0 or _strike_flow() >= SnowOathManager.get_snowflow_tier_two_ratio()
+	if _apply_melee_chain_posture(body, hit.damage):
+		hit.kind = Impact.Kind.BREAK
+	_meet_blade(hit)
+	Sparks.new().play(get_parent(), hit)
 
-func _apply_melee_chain_posture(body: Node, health_damage: int) -> void:
+func _apply_melee_chain_posture(body: Node, health_damage: int) -> bool:
 	if not SnowOathManager.is_equipped("frost_break_spike"):
 		_melee_chain_count = 0
 		_melee_chain_timer = 0.0
-		return
+		return false
 	if _melee_chain_timer <= 0.0:
 		_melee_chain_count = 0
 	_melee_chain_count += 1
 	_melee_chain_timer = 1.2
 	if _melee_chain_count < 3:
-		return
+		return false
 	_melee_chain_count = 0
 	var posture_damage := maxi(1, int(round(
 		float(health_damage) * (SnowOathManager.get_third_hit_posture_multiplier() - 1.0)
 	)))
-	if body.has_method("take_posture_damage"):
-		body.call("take_posture_damage", posture_damage, global_position)
+	return body.has_method("take_posture_damage") and body.take_posture_damage(posture_damage, global_position)
 
 # ── Sprite flip + 动画状态机 ──────────────────────────────
 func _update_sprite(delta: float) -> void:
@@ -1130,7 +1166,7 @@ func _configure_generated_animation_player() -> void:
 func _play_anim(anim_name: String, delta: float = 0.0) -> void:
 	if anim_name == "attack":
 		# The sword and its hitbox share physics time, even when a hit briefly holds the pose.
-		var age := _ATTACK_POSE_DURATION - _attack_visual_timer
+		var age := _swing_pose_time()
 		if anim and _current_anim_name != anim_name:
 			anim.play(anim_name)
 			anim.pause()
@@ -1240,8 +1276,13 @@ func _update_sprite_motion_pose(tuck: float) -> void:
 
 	if _attack_visual_timer > 0.0:
 		var attack_weight := _EDGE_SETTLE.sample(1.0-_attack_visual_timer / _ATTACK_POSE_DURATION)
-		var phase := 1.0-_attack_visual_timer/_ATTACK_POSE_DURATION
+		var phase := _swing_pose_time() / _ATTACK_POSE_DURATION
 		var lean := -0.068*(1.0-smoothstep(0.06,0.28,phase)) + 0.14*sin(PI*smoothstep(0.15,0.94,phase))
+		if _impact_at >= 0.0:
+			var elapsed := _ATTACK_POSE_DURATION - _attack_visual_timer - _impact_at
+			var pressure := 1.0 - smoothstep(_impact_pause, _impact_pause + 0.072, elapsed)
+			lean += _impact_lean * pressure
+			target_scale.y *= 1.0 - 0.039 * pressure
 		target_rotation += _strike_facing * lean
 		target_position.x += _strike_facing * (38.0*lean+2.0*attack_weight)
 		target_scale.x *= 1.0 + 0.025 * attack_weight
@@ -1398,17 +1439,29 @@ func _has_hidden_oath_target_within(radius: float) -> bool:
 			return true
 	return false
 
-func _spawn_enemy_hit_feedback(_enemy: Node, hit_position: Vector2, heavy: bool = false) -> void:
-	var fx := preload("res://scripts/effects/SteelContact.gd").new()
-	fx.direction = signf(hit_position.x-global_position.x)
-	if is_zero_approx(fx.direction):
-		fx.direction = float(_strike_facing)
-	fx.weight = 1.32 if heavy else 1.0+0.18*get_snowflow_ratio()
-	get_parent().add_child(fx)
-	fx.global_position = hit_position
-	if _contact_hold<=0.0:
-		SoundManager.play_enemy_hurt()
-	_contact_hold = 0.05
+# Hold the illustrated wrist, not the input window, the slope or the opponent.
+func _meet_blade(hit: Impact) -> void:
+	if _impact_at >= 0.0:
+		return
+	_impact_at = _ATTACK_POSE_DURATION - _attack_visual_timer
+	match hit.kind:
+		Impact.Kind.ARMOUR:
+			_impact_pause = 0.038
+			_impact_lean = -0.19
+		Impact.Kind.ANSWER, Impact.Kind.BREAK:
+			_impact_pause = 0.046
+			_impact_lean = 0.14
+		_:
+			_impact_pause = 0.032 if hit.heavy else 0.020
+			_impact_lean = 0.092 if hit.heavy else 0.057
+
+
+func _swing_pose_time() -> float:
+	var age := _ATTACK_POSE_DURATION - _attack_visual_timer
+	if _impact_at < 0.0:
+		return age
+	var lag := minf(_impact_pause, maxf(0.0, age - _impact_at))
+	return age - lag * (1.0 - smoothstep(_impact_at + _impact_pause, _ATTACK_POSE_DURATION, age))
 
 # ── Signals ───────────────────────────────────────────────
 signal respawn_countdown(seconds_left: int)
@@ -1669,9 +1722,8 @@ func _update_hit_tint() -> void:
 		sprite.self_modulate = Color.WHITE.lerp(Color(0.72,0.92,1.0,0.65), (0.55+0.45*pulse)*smoothstep(0,0.18,_invincible_timer))
 
 # ── Attack hit callback ────────────────────────────────────
-# J 键攻击——固定伤害，造型与速度/头盔无关
 func _on_attack_area_body_entered(body: Node) -> void:
-	_try_hit_attack_body.call_deferred(body)
+	_try_hit_attack_body.call_deferred(body.get_instance_id())
 
 # ── Ice Blade skill ────────────────────────────────────────
 func _handle_skill(delta: float) -> void:
@@ -1683,6 +1735,7 @@ func _handle_skill(delta: float) -> void:
 		_fire_ice_blade()
 
 func _fire_ice_blade() -> void:
+	SoundManager.play_skill_iceblade()
 	var blade: Node2D = ICE_BLADE_SCENE.instantiate()
 	get_parent().add_child(blade)
 	blade.global_position = global_position

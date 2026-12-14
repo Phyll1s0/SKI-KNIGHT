@@ -5,7 +5,6 @@ extends CharacterBody2D
 signal silenced
 
 const Brass := preload("res://scripts/systems/ChoirBrass.gd")
-const Spark := preload("res://scripts/effects/SteelContact.gd")
 const ART := preload("res://assets/generated/animation/furnace_conductor.webp")
 const WON := "cast_conductor_silenced"
 const MAX_HP := 720
@@ -27,6 +26,7 @@ var _disc: Sprite2D
 var _start := Vector2.ZERO
 var _rim := Vector2.ZERO
 var _glint := 0.0
+var _reaction := preload("res://scripts/systems/EnemyAnimationTimeline.gd").Recoil.new()
 var _wound := 0.0
 var _pattern := 0
 var _double := false
@@ -257,11 +257,7 @@ func _strike(damage: int, point: Vector2) -> void:
 
 func _deflect(point: Vector2, half: Vector2) -> bool:
 	if not Brass.cut_reaches(rider,point,half): return false
-	var flash := Spark.new()
-	flash.direction = rider._strike_facing
-	flash.weight = 1.55
-	add_child(flash)
-	flash.global_position = point
+	rider.meet_steel(point)
 	_disc.hide()
 	_hide_arms()
 	_enter(Beat.OPEN)
@@ -295,7 +291,7 @@ func _body(dt: float) -> void:
 	_sprite.frame = clampi(roundi(_pose),0,59)
 	_sprite.flip_h = _turned>0
 	_sprite.scale = Vector2(0.91*lerpf(0.58,1.0,absf(_turned)),0.91-_wound*0.10)
-	_sprite.rotation = -0.085*_face*_wound + velocity.x*0.00019
+	_sprite.rotation = -0.085*_face*_wound + velocity.x*0.00019 + _reaction.step(dt)
 	_sprite.position = Vector2.DOWN*80
 	_sprite.self_modulate = Color.WHITE.lerp(Color("#afc9db"),_wound)
 	if _glint>0: _sprite.self_modulate = Color(1.87,1.56,1.28)
@@ -303,6 +299,7 @@ func _body(dt: float) -> void:
 func take_damage(amount: int, _from := Vector2.ZERO) -> void:
 	if _is_dead or not is_physics_processing(): return
 	var armour := 1.5 if beat == Beat.OPEN else (0.85 if beat in [Beat.LISTEN,Beat.RECOVER] else 0.48)
+	_reaction.kick(global_position.x - _from.x, 0.085 * armour)
 	hp -= maxi(1,roundi(amount*armour))
 	_glint = 0.082
 	if hp>0: return
@@ -311,7 +308,6 @@ func take_damage(amount: int, _from := Vector2.ZERO) -> void:
 	set_deferred("collision_layer",0)
 	_hide_arms()
 	_disc.hide()
-	SoundManager.play_enemy_die()
 	GameManager.award_keeper_gold(53,get_parent(),global_position)
 	GameManager.on_enemy_killed()
 	GameManager.gain_exp(112)

@@ -120,9 +120,11 @@ func _on_hit() -> void:
 	if state == Beat.FOLD:
 		_enter(Beat.LOW)
 
-func take_posture_damage(_amount: int, _source := Vector2.ZERO) -> void:
+func take_posture_damage(_amount: int, _source := Vector2.ZERO) -> bool:
 	if not _is_dead and state in [Beat.FLANK, Beat.FOLD, Beat.CUT]:
 		_enter(Beat.LOW)
+		return true
+	return false
 
 func _pose(dt: float) -> void:
 	var frame := motion.frame_at(FLAP, clock, 0.86, true)

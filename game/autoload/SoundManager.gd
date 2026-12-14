@@ -25,6 +25,11 @@ const ScorePlayer := preload("res://scripts/systems/ScorePlayer.gd")
 @onready var _boss_telegraph: AudioStreamPlayer = $BossTelegraph
 @onready var _narrative_chime: AudioStreamPlayer = $NarrativeChime
 
+const Impact := preload("res://scripts/systems/BladeImpact.gd")
+var _contact_kind := Impact.Kind.MISS
+var _contact_heavy := false
+var _finish := false
+
 var _other_music := ScorePlayer.new()
 var _reeds: Array[AudioStreamPlayer] = []
 var _next_reed := 0
@@ -78,6 +83,8 @@ func _process(delta: float) -> void:
 	if _score_shutdown:
 		return
 	_update_score(delta)
+	if _contact_kind != Impact.Kind.MISS:
+		_play_contact()
 	_action_cooldown = maxf(0, _action_cooldown - delta)
 	_ski_motion_age += delta
 	_brake_cooldown = maxf(_brake_cooldown - delta, 0.0)
@@ -274,11 +281,28 @@ func _play(player: AudioStreamPlayer) -> void:
 func play_player_attack()  -> void: _play(_player_attack)
 func play_player_hurt()    -> void: _play_with_pitch(_player_hurt, randf_range(0.97, 1.03))
 func play_player_jump()    -> void: _play(_player_jump)
-func play_enemy_hurt()     -> void: _play(_enemy_hurt)
-func play_enemy_die()      -> void: _play(_enemy_die)
 func play_skill_iceblade() -> void: _play(_skill_iceblade)
 func play_portal()         -> void: _play(_portal)
 func play_pickup()         -> void: _play(_pickup)
+
+# One chord per swing, even when a cut or split ice blade catches a group.
+func play_contact(hit: Impact) -> void:
+	if hit.kind >= _contact_kind:
+		_contact_kind = hit.kind
+		_contact_heavy = hit.heavy
+	_finish = _finish or hit.lethal
+
+func _play_contact() -> void:
+	match _contact_kind:
+		Impact.Kind.BREAK: _play($PostureBreak)
+		Impact.Kind.ANSWER: _play($CounterCut)
+		Impact.Kind.ARMOUR: _play($ShieldBind)
+		Impact.Kind.CUT: _play_with_pitch(_enemy_hurt, 0.85 if _contact_heavy else 1.0)
+	if _finish:
+		_play(_enemy_die)
+	_contact_kind = Impact.Kind.MISS
+	_contact_heavy = false
+	_finish = false
 
 const SECOND_PHASE_GROUP := &"guardian_second_phase"
 const DUELS := {

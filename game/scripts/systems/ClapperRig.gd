@@ -2,7 +2,6 @@ extends Node2D
 
 # Pivot, toothed wheel, double cable and striking surface all follow one arc.
 const Brass := preload("res://scripts/systems/ChoirBrass.gd")
-const Contact := preload("res://scripts/effects/SteelContact.gd")
 var rider: CharacterBody2D
 var latch: String
 var speed := 2.7
@@ -74,11 +73,7 @@ func _physics_process(dt: float) -> void:
 	if Brass.cut_reaches(rider,point,Vector2(19,30)):
 		_lift_angle = angle
 		_hoisted = 0.001
-		var sparks := Contact.new()
-		sparks.direction = rider._strike_facing
-		sparks.weight = 1.36
-		add_child(sparks)
-		sparks.global_position = point
+		rider.meet_steel(point)
 		GameManager.set_story_flag(latch)
 		SoundManager.play_home_bell(true)
 		SaveSystem.save()

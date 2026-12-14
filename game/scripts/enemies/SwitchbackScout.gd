@@ -85,9 +85,11 @@ func _on_hit() -> void:
 	if state == Beat.BRAKE:
 		_enter(Beat.RECOVER)
 
-func take_posture_damage(_amount: int, _from := Vector2.ZERO) -> void:
+func take_posture_damage(_amount: int, _from := Vector2.ZERO) -> bool:
 	if not _is_dead and state != Beat.RECOVER:
 		_enter(Beat.RECOVER)
+		return true
+	return false
 
 func _pose(dt: float) -> void:
 	var frame := 0

@@ -1,4 +1,8 @@
 extends Node2D
+
+const Impact := preload("res://scripts/systems/BladeImpact.gd")
+const Sparks := preload("res://scripts/effects/SteelContact.gd")
+const Frost := preload("res://scenes/effects/HitEffect.tscn")
 # 冰刃弹丸：玩家发射，直线飞行，穿透0个敌人（命中即消失）
 
 @export var speed: float = 500.0
@@ -21,23 +25,29 @@ func _physics_process(delta: float) -> void:
 	position += direction * speed * delta
 	_timer += delta
 	if _timer >= lifetime:
-		_spawn_hit_effect()
 		queue_free()
 
-func _spawn_hit_effect() -> void:
-	# 留空接口：后续加粒子特效
-	pass
 
 func _on_area_2d_body_entered(body: Node) -> void:
-	if body.is_in_group("player"):
-		return   # 不伤害自己
-	if body.has_method("take_damage"):
-		body.take_damage(damage, global_position)
+	# Changes to a guard's collision areas must wait for the overlap flush.
+	if not body.is_in_group("player"):
+		_land.call_deferred(body.get_instance_id())
+
+
+func _land(id: int) -> void:
+	var body := instance_from_id(id) as Node2D
+	if is_queued_for_deletion() or body == null:
+		return
+	if body.is_in_group("enemy"):
+		var hit := Impact.new()
+		if not hit.land(body, global_position, direction, damage):
+			return
+		Sparks.new().play(get_parent(), hit)
 		_hit_count += 1
-		if _hit_count > pierce:
-			_spawn_hit_effect()
-			queue_free()
+		if _hit_count <= pierce:
+			return
 	else:
-		# 命中地形/障碍物，立即消失
-		_spawn_hit_effect()
-		queue_free()
+		var frost := Frost.instantiate()
+		get_parent().add_child(frost)
+		frost.strike(global_position, global_position - direction)
+	queue_free()

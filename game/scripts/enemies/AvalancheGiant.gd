@@ -151,6 +151,7 @@ func _apply_generated_sprite_sheet() -> void:
 	_using_generated_sheet = true
 
 var counter_open := false
+var _reaction := _ANIMATION_TIMELINE.Recoil.new()
 var _step_frame := 0
 
 func _change_state(new_state: State) -> void:
@@ -598,7 +599,9 @@ func _pose_load(dt: float) -> void:
 		State.SLAM_LAND: squash = 0.12*(1-smoothstep(0,0.28,_state_timer))
 		State.ROAM: tilt = 0.032*clampf(absf(velocity.x)/move_speed,0,1)
 	var ease := 1.0-exp(-22*dt)
-	sprite.rotation = lerp_angle(sprite.rotation,_facing*tilt,ease)
+	var kick := _reaction.step(dt)
+	squash += 0.31 * absf(kick)
+	sprite.rotation = lerp_angle(sprite.rotation,_facing*tilt + kick,ease)
 	sprite.scale = sprite.scale.lerp(_GENERATED_SPRITE_SCALE*Vector2(1+squash*0.44,1-squash),ease)
 	var boot := Vector2(0,(sprite.get_rect().position.y+_sole())*sprite.scale.y)
 	sprite.position = Vector2.DOWN*46-boot.rotated(sprite.rotation)
@@ -751,22 +754,25 @@ func _hit_player_in_radius(radius: float, half_height: float, damage: int, sourc
 		return true
 	return false
 
-func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
+func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> bool:
 	if _is_dead:
-		return
-	if amount > 0 and counter_open:
+		return false
+	_reaction.kick(global_position.x - hit_pos.x, 0.087 if counter_open else 0.042)
+	var answered := amount > 0 and counter_open
+	if answered:
 		counter_open = false
 		GameManager.on_boss_hit()
 	hp -= amount
 	if hp <= 0:
 		_die()
-		return
+		return answered
 	_flash_body(Color(2.0, 2.0, 2.0, 1.0), 0.05, 0.12)
 	if _should_stagger_from_hit():
 		var dir: float = sign(global_position.x - (hit_pos.x if hit_pos != Vector2.ZERO else global_position.x - 1.0))
 		velocity.x = dir * (64.0 if _phase2 else 90.0)
 		_stagger_lockout_timer = stagger_lockout * (0.65 if _phase2 else 1.0)
 		_change_state(State.HURT)
+	return answered
 
 func _should_stagger_from_hit() -> bool:
 	if _stagger_lockout_timer > 0.0:
@@ -824,10 +830,11 @@ func _on_avalanche_area_body_entered(body: Node) -> void:
 		_attack_hit_done = true
 		body.take_damage(avalanche_damage, global_position, "雪崩巨人雪崩冲击", RiderImpact.HEAVY)
 
-func take_posture_damage(_amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
+func take_posture_damage(_amount: int, hit_pos: Vector2 = Vector2.ZERO) -> bool:
 	if _is_dead or state in [State.SLAM_AIR, State.ENRAGE, State.RECOVERY, State.RUSH_RECOVER]:
-		return
+		return false
 	var dir: float = sign(global_position.x - (hit_pos.x if hit_pos != Vector2.ZERO else global_position.x - 1.0))
 	velocity.x = dir * 70.0
 	_stagger_lockout_timer = stagger_lockout
 	_change_state(State.HURT)
+	return true

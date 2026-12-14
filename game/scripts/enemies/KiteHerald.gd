@@ -77,10 +77,12 @@ func allows_patrol_contact() -> bool:
 	if (caught or trimmed) and state in [Beat.SLACK, Beat.LIFT]: return false
 	return super.allows_patrol_contact()
 
-func register_player_melee_hit(_flow: float) -> void:
+func register_player_melee_hit(_flow: float) -> bool:
 	if state in [Beat.REEF, Beat.OPEN]:
 		caught = true
 		_enter(Beat.SLACK)
+		return true
+	return false
 
 func _pose(dt: float) -> void:
 	var frame := motion.frame_at([12,0,13,1,14,15,7,16,6,17,6,0],clock,1.02,true)

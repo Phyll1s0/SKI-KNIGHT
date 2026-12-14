@@ -19,12 +19,21 @@
 [ext_resource type="AudioStream" path="res://assets/audio/wind_pipe.wav" id="pipe"]
 [ext_resource type="AudioStream" path="res://assets/audio/player_hurt.wav" id="player_hurt"]
 
+[ext_resource type="AudioStream" path="res://assets/audio/blade_draw.wav" id="blade_draw"]
+[ext_resource type="AudioStream" path="res://assets/audio/blade_bite.wav" id="blade_bite"]
+[ext_resource type="AudioStream" path="res://assets/audio/blade_fall.wav" id="blade_fall"]
+[ext_resource type="AudioStream" path="res://assets/audio/blade_cast.wav" id="blade_cast"]
+[ext_resource type="AudioStream" path="res://assets/audio/blade_bind.wav" id="blade_bind"]
+[ext_resource type="AudioStream" path="res://assets/audio/blade_answer.wav" id="blade_answer"]
+[ext_resource type="AudioStream" path="res://assets/audio/blade_split.wav" id="blade_split"]
+
 [node name="SoundManager" type="Node"]
 process_mode = 3
 script = ExtResource("1")
 
 [node name="PlayerAttack" type="AudioStreamPlayer" parent="."]
-volume_db = 0.0
+stream = ExtResource("blade_draw")
+volume_db = -15.0
 
 [node name="PlayerHurt" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("player_hurt")
@@ -70,13 +79,28 @@ volume_db = -22.0
 volume_db = -3.0
 
 [node name="EnemyHurt" type="AudioStreamPlayer" parent="."]
-volume_db = -2.0
+stream = ExtResource("blade_bite")
+volume_db = -10.0
+
+[node name="ShieldBind" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("blade_bind")
+volume_db = -14.0
+
+[node name="CounterCut" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("blade_answer")
+volume_db = -10.0
+
+[node name="PostureBreak" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("blade_split")
+volume_db = -11.0
 
 [node name="EnemyDie" type="AudioStreamPlayer" parent="."]
-volume_db = 0.0
+stream = ExtResource("blade_fall")
+volume_db = -15.0
 
 [node name="SkillIceBlade" type="AudioStreamPlayer" parent="."]
-volume_db = 2.0
+stream = ExtResource("blade_cast")
+volume_db = -13.0
 
 [node name="Portal" type="AudioStreamPlayer" parent="."]
 volume_db = -1.0

@@ -72,6 +72,7 @@ var _narrative_intro_active: bool = false
 enum State { IDLE, APPROACH, POUNCE_WINDUP, POUNCE_AIR, RECOVER, MELEE_WINDUP, MELEE, HURT, DEAD, BOUND }
 var state: State = State.IDLE
 var counter_open := false
+var _reaction := _ANIMATION_TIMELINE.Recoil.new()
 var _flinch_cooldown := 0.0
 var _claws := 0
 var _bound_goal := 0.0
@@ -267,7 +268,9 @@ func _update_visual(dt := 0.0) -> void:
 		if foot >= 1 and foot <= 12:
 			sprite.frame = foot
 	if dt>0.0:
-		_ANIMATION_TIMELINE.plant_pose(sprite,body_collision,SOLE,_GENERATED_SPRITE_SCALE,lean,load,dt)
+		var kick := _reaction.step(dt)
+		_ANIMATION_TIMELINE.plant_pose(sprite,body_collision,SOLE,_GENERATED_SPRITE_SCALE,
+			lean + kick,load + 0.32 * absf(kick),dt)
 	var turning := state == State.APPROACH or (state in [State.POUNCE_WINDUP,State.MELEE_WINDUP] and _state_timer < 0.18)
 	_pivot.turn(sprite, turning and not _narrative_intro_active, SOLE, dt)
 
@@ -576,10 +579,12 @@ func _finish_pounce() -> void:
 	_change_state(State.RECOVER)
 
 # ── 受击 / 死亡 ─────────────────────────────────────────────
-func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
+func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> bool:
 	if _is_dead:
-		return
-	if amount > 0 and counter_open:
+		return false
+	_reaction.kick(global_position.x - hit_pos.x, 0.143 if counter_open else 0.078)
+	var answered := amount > 0 and counter_open
+	if answered:
 		counter_open = false
 		GameManager.on_boss_hit()
 		amount = roundi(amount * 1.25)
@@ -593,6 +598,7 @@ func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 		velocity.x = dir*90.0
 		_set_facing(-dir)
 		_change_state(State.HURT)
+	return answered
 
 func _die() -> void:
 	_is_dead = true
@@ -660,11 +666,12 @@ func _on_pounce_area_body_entered(body: Node) -> void:
 		else:
 			body.take_damage(_get_pounce_damage(), global_position, "冰川雪豹扑击", RiderImpact.HEAVY)
 
-func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
+func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> bool:
 	if _is_dead or state in [State.POUNCE_AIR,State.BOUND]:
-		return
+		return false
 	_braking_frame = 0
 	attack_area.set_deferred("monitoring",false)
 	pounce_area.set_deferred("monitoring",false)
 	_recovery_duration = 0.65
 	_change_state(State.RECOVER)
+	return true

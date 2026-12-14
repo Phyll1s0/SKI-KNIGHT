@@ -1,6 +1,5 @@
 extends StaticBody2D
 
-const _HIT_EFFECT := preload("res://scenes/effects/HitEffect.tscn")
 const _STAGE_SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
 const PAGES := [
 	preload("res://assets/generated/animation/guardian_spurs_watch.webp"),
@@ -253,10 +252,7 @@ func take_damage(amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
 	if _is_dead:
 		return
 	hp -= amount
-	# 受击粒子特效
-	var fx := _HIT_EFFECT.instantiate()
-	get_parent().add_child(fx)
-	fx.strike(global_position, _hit_pos)
+	_stance.recoil.kick(global_position.x - _hit_pos.x, 0.076)
 	# 受击闪白（不打断充能帧，只改颜色）
 	if sprite:
 		var tween := create_tween()
@@ -265,12 +261,13 @@ func take_damage(amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
 	if hp <= 0:
 		_die()
 
-func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
+func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> bool:
 	if _is_dead or state == State.RECOVERY:
-		return
+		return false
 	state = State.RECOVERY
 	_state_timer = 0.60
 	_set_idle_visual_only()
+	return true
 
 func _set_idle_visual_only() -> void:
 	if sprite != null and not _is_dead:

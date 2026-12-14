@@ -98,9 +98,11 @@ func _act(_dt: float) -> void:
 func _on_hit() -> void:
 	if state == Beat.LISTEN: _listen()
 
-func take_posture_damage(_amount: int, _from := Vector2.ZERO) -> void:
+func take_posture_damage(_amount: int, _from := Vector2.ZERO) -> bool:
 	if not _is_dead and state in [Beat.RING, Beat.DIVE]:
 		_enter(Beat.REST)
+		return true
+	return false
 
 func _pose(dt: float) -> void:
 	var frame := motion.frame_at([0,12,13,10,6,14,1,14,6,10,13,12],clock,1.27,true)

@@ -66,8 +66,11 @@ func _act(dt: float) -> void:
 		velocity.x = face * 85.0 if RULES.has_footing_ahead(self, face) else 0.0
 		SoundManager.play_enemy_action(self, SoundManager.Action.HEAVY)
 
-func take_posture_damage(_amount: int, _source := Vector2.ZERO) -> void:
-	if state == Beat.KNEEL: _enter(Beat.SKID)
+func take_posture_damage(_amount: int, _source := Vector2.ZERO) -> bool:
+	if state == Beat.KNEEL:
+		_enter(Beat.SKID)
+		return true
+	return false
 
 func _pose(dt: float) -> void:
 	var frame := 0

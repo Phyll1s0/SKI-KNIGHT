@@ -1,0 +1,183 @@
+extends "res://tests/SkiTraversalAudit.gd"
+
+const Impact := preload("res://scripts/systems/BladeImpact.gd")
+const Spark := preload("res://scripts/effects/SteelContact.gd")
+const Ice := preload("res://scenes/enemies/IceBall.tscn")
+var rider
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
+		get_tree().quit(2)
+		return
+	var ground := StaticBody2D.new()
+	var floor_line := CollisionPolygon2D.new()
+	floor_line.polygon = PackedVector2Array([Vector2(0,400), Vector2(1200,400), Vector2(1200,500), Vector2(0,500)])
+	ground.add_child(floor_line)
+	add_child(ground)
+	rider = preload("res://scenes/player/Player.tscn").instantiate()
+	rider.position = Vector2(370,365)
+	add_child(rider)
+	await _frames(16)
+	_check_keepers()
+	await _check_cut()
+	await _check_ice()
+	await _check_return()
+	await _frames(30)
+	for reason in failures: push_error(reason)
+	if failures.is_empty(): print("BLADE_AUDIT_OK")
+	get_tree().quit(int(not failures.is_empty()))
+
+
+func _actor(id: String, offset: float):
+	var foe = load("res://scenes/enemies/" + id + ".tscn").instantiate()
+	foe.position = rider.position + Vector2(offset, 0)
+	add_child(foe)
+	foe.set_physics_process(false)
+	return foe
+
+
+func _check_keepers() -> void:
+	var guard = _actor("FrozenGuard", 100)
+	guard._facing = -1.0
+	guard.state = guard.State.GUARD
+	var shield := Impact.new()
+	_expect(shield.land(guard,rider.position,Vector2.RIGHT,20,0.0), "shield chip is real damage")
+	_expect(shield.kind == Impact.Kind.ARMOUR and shield.damage == 3 and shield.point.x < guard.position.x,
+		"front edge hits the plate, not the body's centre")
+	var back := Impact.new()
+	back.land(guard,guard.position + Vector2(65,0),Vector2.LEFT,20,0.0)
+	_expect(back.counter and back.kind == Impact.Kind.ANSWER and guard.state == guard.State.STAGGER,
+		"going behind the same guard spends one real opening")
+	var other := Impact.new()
+	other.land(guard,guard.position + Vector2(60,0),Vector2.LEFT,20)
+	_expect(not other.counter and other.kind == Impact.Kind.CUT, "no second answer during the same opening")
+	guard.free()
+	var king = _actor("SnowKing", 72)
+	king.state = king.State.CROWN_PASS
+	king._state_timer = king.CROWN_LIFT + king.CROWN_AIR * 0.5
+	var hp: int = king.hp
+	var hidden := Impact.new()
+	_expect(not hidden.land(king,rider.position,Vector2.RIGHT,20,0.0) and king.hp == hp,
+		"in transit the king has no body")
+	_expect(not king.take_posture_damage(5) and hidden.kind == Impact.Kind.MISS, "no false posture break in transit")
+	king.free()
+	var kite = _actor("KiteHerald",75)
+	kite.state = kite.Beat.REEF
+	var cut := Impact.new()
+	cut.land(kite,rider.position,Vector2.RIGHT,5,0.6)
+	_expect(cut.kind == Impact.Kind.BREAK and kite.caught, "catching a sail interrupts the actual move")
+	kite.free()
+
+
+func _check_cut() -> void:
+	SnowOathManager.unlock_oath("frost_break_spike",false)
+	SnowOathManager.set_loadout(["frost_break_spike"])
+	var mole = _actor("CinderMole",58)
+	mole.state = mole.Beat.TUNNEL
+	var hp: int = mole.hp
+	Input.action_press("attack")
+	await _frames(6)
+	Input.action_release("attack")
+	_expect(mole.hp == hp and rider._attack_hit_bodies.is_empty() and rider._impact_at < 0.0
+		and rider._melee_chain_count == 0 and _sparks() == 0, "a buried target grants no chain, sound, hold or spark")
+	mole.free()
+	await _frames(35)
+	var a = _actor("IceTurret",64)
+	var b = _actor("IceTurret",78)
+	hp = a.hp
+	var damage: int = rider._get_attack_damage_value()
+	Input.action_press("attack")
+	await _frames(7)
+	Input.action_release("attack")
+	_expect(rider._attack_hit_bodies.size() == 2 and _sparks() == 2, "one near-face contact per body in a shared swing")
+	await _frames(1)
+	_expect(rider._swing_pose_time() < rider._ATTACK_POSE_DURATION - rider._attack_visual_timer, "the wrist loads briefly")
+	await _frames(6)
+	_expect(a.hp == hp - damage and b.hp == hp - damage and not rider.attack_area.monitoring,
+		"strike lag cannot extend damage or tick twice: " + str([a.hp,b.hp,hp,damage,rider.attack_area.monitoring]))
+	await _frames(24)
+	Input.action_press("attack")
+	await _frames(8)
+	Input.action_release("attack")
+	_expect(a.state == a.State.RECOVERY or b.state == b.State.RECOVERY,
+		"the third confirmed contact interrupts a live turret")
+	a.free()
+	b.free()
+	await _frames(35)
+
+
+func _sparks() -> int:
+	var count := 0
+	for n in get_children():
+		if n is Spark: count += 1
+	return count
+
+
+func _check_ice() -> void:
+	# Two bodies in one flush cannot both consume a non-piercing throw.
+	var a = _actor("IceTurret", 102)
+	var b = _actor("IceTurret", 102)
+	var hp: int = a.hp + b.hp
+	var ice := preload("res://scenes/player/IceBlade.tscn").instantiate()
+	add_child(ice)
+	ice.global_position = rider.global_position
+	ice.init(Vector2.RIGHT, 7)
+	await _frames(21)
+	_expect(not is_instance_valid(ice) and a.hp + b.hp == hp - 7, "one shard, one recipient")
+	a.free()
+	b.free()
+	var wall := StaticBody2D.new()
+	var box := CollisionShape2D.new()
+	box.shape = RectangleShape2D.new()
+	box.shape.size = Vector2(12, 120)
+	wall.add_child(box)
+	wall.position = rider.position + Vector2(41, 0)
+	add_child(wall)
+	var shot = _shot(80, Vector2.LEFT)
+	shot.speed = 50.0
+	Input.action_press("attack")
+	await _frames(8)
+	Input.action_release("attack")
+	_expect(not shot.returned and not rider._returned_ice, "a parry cannot reach through a wall")
+	shot.free()
+	wall.free()
+	await _frames(34)
+
+
+func _shot(x: float, dir: Vector2):
+	var shot := Ice.instantiate()
+	add_child(shot)
+	shot.global_position = rider.global_position + Vector2(x,0)
+	shot.init(dir)
+	return shot
+
+
+func _check_return() -> void:
+	var turret = _actor("IceTurret",228)
+	var hp: int = turret.hp
+	var health: int = rider.hp
+	var shot = _shot(102,Vector2.LEFT)
+	Input.action_press("attack")
+	await _frames(7)
+	Input.action_release("attack")
+	_expect(shot.returned and shot.direction.x > 0.99 and rider._returned_ice, "a frontal cut reverses the actual ice ball")
+	var second = _shot(70,Vector2.LEFT)
+	await _frames(3)
+	_expect(not second.returned, "only one shot per blade")
+	second.free()
+	await _frames(31)
+	_expect(not is_instance_valid(shot) and turret.hp == hp - 10 and rider.hp == health,
+		"the returned ball must reach a real target, without hurting its rider")
+	turret.free()
+	var rear = _shot(-89,Vector2.RIGHT)
+	Input.action_press("attack")
+	await _frames(7)
+	Input.action_release("attack")
+	_expect(not rear.returned, "cannot catch a ball from behind")
+	await _frames(16)
+	_expect(rider.hp < health, "a failed return still deals contact damage")

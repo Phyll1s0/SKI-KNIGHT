@@ -98,8 +98,11 @@ func allows_patrol_contact() -> bool:
 	if age < emerge_time or state == Beat.TUNNEL or (state == Beat.BURST and age < 0.25): return false
 	return super.allows_patrol_contact()
 
+func has_solid_body() -> bool:
+	return age >= emerge_time and state != Beat.TUNNEL and super.has_solid_body()
+
 func take_damage(amount: int, source := Vector2.ZERO) -> void:
-	if age >= emerge_time and state != Beat.TUNNEL: super.take_damage(amount,source)
+	if has_solid_body(): super.take_damage(amount,source)
 
 func _on_hit() -> void:
 	if state == Beat.DIG: _enter(Beat.SPENT)

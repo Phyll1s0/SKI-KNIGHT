@@ -93,13 +93,17 @@ func _act(dt: float) -> void:
 		Beat.APPEAR:
 			if age >= 0.31: _enter(Beat.VIGIL)
 
-func register_player_melee_hit(_flow: float) -> void:
+func register_player_melee_hit(_flow: float) -> bool:
 	if state == Beat.SECOND:
 		_enter(Beat.EXHAUSTED)
+		return true
+	return false
 
-func take_posture_damage(_amount: int, _from := Vector2.ZERO) -> void:
+func take_posture_damage(_amount: int, _from := Vector2.ZERO) -> bool:
 	if not _is_dead and state in [Beat.TRACE, Beat.SECOND]:
 		_enter(Beat.EXHAUSTED)
+		return true
+	return false
 
 func _pose(dt: float) -> void:
 	var frame := 0

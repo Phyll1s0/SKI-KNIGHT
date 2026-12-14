@@ -82,8 +82,11 @@ func _act(dt: float) -> void:
 	move_and_slide()
 	motion.walk(self,state==Beat.GLIDE,79,dt)
 
-func register_player_melee_hit(_flow: float) -> void:
-	if state == Beat.POISE: _enter(Beat.BRAKE)
+func register_player_melee_hit(_flow: float) -> bool:
+	if state == Beat.POISE:
+		_enter(Beat.BRAKE)
+		return true
+	return false
 
 func _pose(dt: float) -> void:
 	var frame := 0

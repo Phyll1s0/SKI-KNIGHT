@@ -1,6 +1,5 @@
 extends CharacterBody2D
 
-const _HIT_EFFECT := preload("res://scenes/effects/HitEffect.tscn")
 const _PLACEHOLDER_VISUALS := preload("res://scripts/systems/BossPlaceholderVisuals.gd")
 const _STAGE_SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
 const POSES := preload("res://scripts/systems/KeeperPoses.gd")
@@ -407,9 +406,7 @@ func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> void:
 		if hit_from_front and state != State.CHARGING:
 			actual = max(1, int(round(amount * 0.6)))
 	hp -= actual
-	var fx := _HIT_EFFECT.instantiate()
-	get_parent().add_child(fx)
-	fx.strike(global_position, hit_pos)
+	_stance.recoil.kick(global_position.x - hit_pos.x, 0.052 if actual < amount else 0.103)
 	if hp <= 0:
 		_die()
 		return
@@ -440,14 +437,15 @@ func register_player_melee_hit(snowflow_ratio: float, persist_progress: bool = t
 		SaveSystem.save()
 	return true
 
-func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
+func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> bool:
 	if _is_dead or state in [State.CHARGE_STOP, State.WALL_STAGGER, State.SWIPE_RECOVERY]:
-		return
+		return false
 	attack_area.set_deferred("monitoring", false)
 	charge_area.set_deferred("monitoring", false)
 	if _telegraph != null:
 		_telegraph.hide_warning()
 	_change_state(State.WALL_STAGGER)
+	return true
 
 func _die() -> void:
 	_stance.end_step(sprite,217)
