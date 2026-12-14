@@ -1,4 +1,7 @@
 extends Node
+
+const ScorePlayer := preload("res://scripts/systems/ScorePlayer.gd")
+
 # SoundManager — Autoload
 # 统一管理短音效、滑雪连续声和区域环境声。
 
@@ -12,7 +15,7 @@ extends Node
 @onready var _skill_iceblade: AudioStreamPlayer = $SkillIceBlade
 @onready var _portal:         AudioStreamPlayer = $Portal
 @onready var _pickup:         AudioStreamPlayer = $Pickup
-@onready var _music:          AudioStreamPlayer = $Music
+@onready var _music:          ScorePlayer = $Music
 @onready var _ski_loop:       AudioStreamPlayer = $SkiLoop
 @onready var _wind_loop:      AudioStreamPlayer = $WindLoop
 @onready var _cave_loop:      AudioStreamPlayer = $CaveLoop
@@ -22,7 +25,7 @@ extends Node
 @onready var _boss_telegraph: AudioStreamPlayer = $BossTelegraph
 @onready var _narrative_chime: AudioStreamPlayer = $NarrativeChime
 
-var _other_music := AudioStreamPlayer.new()
+var _other_music := ScorePlayer.new()
 var _reeds: Array[AudioStreamPlayer] = []
 var _next_reed := 0
 var _score_key := ""
@@ -32,6 +35,8 @@ var _from_gain := 0.0
 var _to_gain := 0.0
 var _music_target := 0.0
 var _trail_trim_db := 0.0
+var _bell_hold := 0.0
+var _bell_trim_db := 0.0
 var _score_shutdown := false
 var _ski_target_db := -80.0
 var _ski_motion_age := 1.0
@@ -129,12 +134,14 @@ func play_boss_telegraph() -> void:
 	_play_with_pitch(_boss_telegraph, randf_range(0.96, 1.04))
 
 func play_home_bell(reply: bool) -> void:
+	_bell_hold = 1.25
 	# The lower, longer stroke is close; the two answering strokes are distant.
 	var bell: AudioStreamPlayer = $ListeningBell
 	bell.volume_db = -20.0 if reply else -14.0
 	_play_with_pitch(bell, 1.08 if reply else 0.77)
 
 func play_pipe(step: int) -> void:
+	_bell_hold = maxf(_bell_hold, 0.92)
 	const SCALE := [0, 2, 3, 7, 10, 12]
 	var pipe := _reeds[_next_reed]
 	_next_reed = (_next_reed + 1) % _reeds.size()
@@ -193,19 +200,22 @@ func _get_environment_targets() -> Vector2:
 
 func _stop_all_audio() -> void:
 	for child in get_children():
-		if child is AudioStreamPlayer:
+		if child is ScorePlayer:
+			child.release()
+		elif child is AudioStreamPlayer:
 			(child as AudioStreamPlayer).stop()
 
 func _release_all_audio_for_shutdown() -> void:
 	_score_shutdown = true
 	for child in get_children():
-		if child is AudioStreamPlayer:
+		if child is ScorePlayer:
+			child.release()
+		elif child is AudioStreamPlayer:
 			var player := child as AudioStreamPlayer
 			player.stop()
 			player.stream = null
 
-# ── 音乐槽（5 张地图 + 主菜单） ──────────────────────────────
-# key: 场景文件名（不含路径和扩展名）, value: 资源路径
+# 片头、回村、五幕与四位守锁者的双阶段乐曲。
 const MUSIC_MAP: Dictionary = {
 	"Guard":             "res://assets/sounds/music/keepers.ogg",
 	"GuardRise":         "res://assets/sounds/music/keepers_rise.ogg",
@@ -216,6 +226,7 @@ const MUSIC_MAP: Dictionary = {
 	"King":              "res://assets/sounds/music/crownless.ogg",
 	"KingRise":          "res://assets/sounds/music/crownless_rise.ogg",
 	"MainMenu":          "res://assets/sounds/music/main_menu.ogg",
+	"Hearth":            "res://assets/sounds/music/hearth.ogg",
 	"TestMap":           "res://assets/sounds/music/snow_entrance.ogg",
 	"GlacierMaze":       "res://assets/sounds/music/glacier_maze.ogg",
 	"BlizzardHighlands": "res://assets/sounds/music/blizzard.ogg",
@@ -244,7 +255,7 @@ const DUELS := {
 	"chain_crucible":{"cue":"Giant","flag":"boss3_defeated","actor":^"AvalancheGiantBoss"},
 	"crown_sanctum":{"cue":"King","flag":"final_boss_defeated","actor":^"SnowKingBoss"},
 }
-const NEIGHBOURS := {"IntroCabin":"TestMap","EndingVillage":"MainMenu","Victory":"MainMenu",
+const NEIGHBOURS := {"IntroCabin":"MainMenu","EndingVillage":"Hearth","Victory":"Hearth",
 	"ForestPost":"TestMap","RimeWorks":"GlacierMaze","WindAbbey":"BlizzardHighlands",
 	"ChimeFault":"IceCave","MoonTraverse":"SnowyPeak",
 	"NewGameIntro":"MainMenu","PackTraverse":"TestMap","NorthTraverse":"BlizzardHighlands"}
@@ -253,6 +264,9 @@ const ENTRY_OPEN_AIR := ["training_yard","training_ridge","mountain_pass","cedar
 	"lift_gorge","mentor_observatory","glacier_pass","post_cutting","mail_viaduct","east_post"]
 
 func score_for(scene_name: String, room: String, scene: Node) -> String:
+	# The prelude continues indoors. Re-entering from the snow is not a new game.
+	if scene_name == "IntroCabin" and _score_key == "TestMap":
+		return "TestMap"
 	if DUELS.has(room) and not GameManager.has_story_flag(DUELS[room].flag):
 		var actor := scene.get_node_or_null(DUELS[room].actor)
 		if actor:
@@ -266,18 +280,33 @@ func _update_score(delta: float) -> void:
 	if scene:
 		var room := GameManager.current_room_id if GameManager.current_room_scene == scene.scene_file_path else ""
 		play_music_for_scene(score_for(scene.scene_file_path.get_file().get_basename(),room,scene))
+	_music.advance(_score_key.ends_with("Rise"), delta)
 	var trim := _step_trail_trim(_score_key,_ski_loop.volume_db,delta)
+	trim += _step_bell_trim(_score_key,delta)
 	var gain := _music_target*db_to_linear(trim)
 	if _mix_time <= 0.0:
-		if _score_key in TRAIL_SCORES: _music.volume_linear = gain
+		if _score_key in TRAIL_SCORES or _score_key == "Hearth":
+			_music.apply_mix(gain, _music.phase)
 		return
 	_mix_time = maxf(0.0,_mix_time-delta)
 	var blend := smoothstep(0.0,1.0,1.0-_mix_time/_mix_duration)
-	_music.volume_linear = lerpf(_to_gain,gain,blend)
-	_other_music.volume_linear = _from_gain*(1.0-blend)
+	_music.apply_mix(lerpf(_to_gain, gain, blend), _music.phase)
+	_other_music.apply_mix(_from_gain * (1.0 - blend), _other_music.phase)
 	if _mix_time == 0.0:
-		_other_music.stop()
-		if _score_key.is_empty(): _music.stop()
+		_other_music.release()
+
+
+func _step_bell_trim(key: String, delta: float) -> float:
+	if key not in TRAIL_SCORES and key != "Hearth":
+		_bell_hold = 0.0
+		_bell_trim_db = 0.0
+		return 0.0
+	# Make space for the player's tune. Five notes should cause a single dip.
+	var sounding := _bell_hold > 0.0
+	_bell_hold = maxf(0.0, _bell_hold - delta)
+	_bell_trim_db = move_toward(_bell_trim_db, -6.0 if sounding else 0.0, delta * (48.0 if sounding else 3.8))
+	return _bell_trim_db
+
 
 func _step_trail_trim(key: String, snow_db: float, delta: float) -> float:
 	if key not in TRAIL_SCORES:
@@ -288,30 +317,36 @@ func _step_trail_trim(key: String, snow_db: float, delta: float) -> float:
 	_trail_trim_db = move_toward(_trail_trim_db,target,delta*(2.8 if target<_trail_trim_db else 1.6))
 	return _trail_trim_db
 
+
 func play_music_for_scene(key: String) -> void:
-	if key == _score_key: return
-	var rising := not _score_key.is_empty() and key == _score_key + "Rise"
+	if key == _score_key:
+		return
+	var old := _score_key.trim_suffix("Rise")
+	var base := key.trim_suffix("Rise")
 	_score_key = key
+	if old == base:
+		return
+
 	var outgoing := _music
 	_music = _other_music
 	_other_music = outgoing
-	_from_gain = outgoing.volume_linear if outgoing.playing else 0.0
-	_music.stop()
-	_to_gain = 0.0
-	_music.volume_linear = 0.0
-	_music_target = db_to_linear(-5.5 if key.trim_suffix("Rise") in ["Lynx","Guard","Giant","King"] else -9.0)
-	if MUSIC_MAP.has(key):
-		var stream := load(String(MUSIC_MAP[key])) as AudioStreamOggVorbis
-		if stream:
-			stream.loop = true
-			_music.stream = stream
-			# Both mixes have exactly the same bars and tempo. Keep the current phrase.
-			var at := 0.0
-			if rising and outgoing.playing:
-				at = fposmod(outgoing.get_playback_position()+AudioServer.get_time_since_last_mix(),stream.get_length())
-			if DisplayServer.get_name() != "headless": _music.play(at)
-	_mix_duration = 0.48 if rising else 1.25
+	_from_gain = outgoing.gain if outgoing.playing else 0.0
+	# Turning back during a fade must not restart the receding phrase.
+	var returning := _music.playing and _music.cue == base
+	_to_gain = _music.gain if returning else 0.0
+	var duet := MUSIC_MAP.has(base + "Rise")
+	_music_target = db_to_linear(-5.5 if duet else -9.0)
+	if not returning:
+		var calm := load(MUSIC_MAP[base]) as AudioStreamOggVorbis if MUSIC_MAP.has(base) else null
+		var rise := load(MUSIC_MAP[base + "Rise"]) as AudioStreamOggVorbis if duet else null
+		_music.begin(base, calm, rise, key.ends_with("Rise"))
+	_mix_duration = 1.25
+	if old == "MainMenu" and key == "TestMap":
+		_mix_duration = 1.8
+	elif key == "MainMenu" and _from_gain == 0.0:
+		_mix_duration = 0.65
 	_mix_time = _mix_duration
+
 
 func stop_music() -> void:
 	play_music_for_scene("")

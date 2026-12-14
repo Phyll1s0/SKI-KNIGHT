@@ -1,98 +1,230 @@
 # /// script
-# dependencies = ["mido==1.3.3", "numpy>=2", "soundfile>=0.13", "pyloudnorm==0.1.1"]
+# dependencies = ["numpy>=2", "scipy>=1.14", "soundfile>=0.13", "pyloudnorm==0.1.1"]
 # ///
-"""Render the five trail scores (only Glacier Maze and Snowy Peak require the SoundFont).
+"""Render the seven noncombat cues: uv run game/tools/render_score.py /path/to/VCSL
 
-uv run game/tools/render_score.py /path/to/GeneralUser-GS.sf2
+Piano (Steinway B), concert harp, bass recorder and marimba: VCSL, CC0.
+https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e
+Pass the checkout root or a flat folder of the named keys. --sources prints
+their repository paths. No samples are downloaded by the game.
 """
+
 import argparse
 from pathlib import Path
 
-from render_feature_music import OUT, RIDGE, Score, render
-from trail_atmospheres import BEDS, render_bed
+from trail_atmospheres import (
+    HARP,
+    PIANO,
+    RATE,
+    SOURCES,
+    WIND,
+    WOOD,
+    Take,
+    master,
+    room,
+    source_file,
+)
+
+# Two bells at the door. Each line is one four-beat bar: its real duration
+# in seconds, the left hand, then the melody. Notes are (beat, MIDI pitch,
+# sounding beats, touch). Leave the last beat empty at the end of each phrase.
+# fmt: off
+TITLE = [
+    # The cabin door opens below middle C. Let the third of the chord
+    # arrive in the second bar; save the upper register for the climb.
+    (4.28, [(.52,50,3.32,.43),(1.28,57,2.38,.23)],[(1.94,62,1.99,.60)]),
+    (4.03, [(.04,47,3.73,.34),(.95,54,2.09,.21)],
+           [(.24,64,1.06,.46),(1.52,66,2.21,.61)]),
+    (4.12, [(.03,43,3.49,.36),(.88,50,2.58,.22)],
+           [(.18,62,2.06,.55),(2.53,59,1.28,.45)]),
+    (4.66, [(.01,45,3.54,.33),(.82,52,2.51,.20)],
+           [(.22,57,1.12,.40),(1.85,64,1.58,.51)]),
+
+    (3.92, [(0,50,3.78,.39),(1.19,57,2.40,.26)],
+           [(.16,62,1.29,.67),(1.58,66,.97,.57),(2.62,69,1.39,.68)]),
+    (3.47, [(0,49,3.44,.36),(1.27,57,2.16,.22)],
+           [(.28,71,1.34,.62),(1.76,69,1.10,.59),(3.05,64,.84,.42)]),
+    (3.35, [(0,47,3.56,.42),(1.03,54,2.42,.26)],
+           [(.07,66,1.38,.71),(1.47,64,.69,.48),(2.18,62,1.69,.63)]),
+    (3.60, [(.01,43,3.28,.37),(.94,50,2.01,.25),(1.97,54,1.22,.21)],
+           [(.12,59,2.57,.58),(3.48,62,.55,.45)]),
+
+    (3.28, [(0,42,3.57,.40),(1.04,50,2.33,.25),(1.88,57,1.75,.24)],
+           [(.10,69,2.41,.79),(2.65,66,.78,.53),(3.43,64,.52,.45)]),
+    (3.26, [(0,40,3.72,.33),(.96,47,2.33,.23),(1.88,50,1.64,.24)],
+           [(.08,67,1.35,.72),(1.61,66,.62,.46),(2.29,64,1.52,.57)]),
+    (3.57, [(0,45,3.78,.37),(1.05,52,2.42,.25)],
+           [(.13,62,1.76,.60),(2.24,61,1.35,.46)]),
+    (4.06, [(0,50,3.48,.34),(.12,57,2.83,.20)],[(.21,62,3.01,.63)]),
+
+    # The answering voice begins on the low B.
+    (3.47, [(0,43,3.69,.41),(1.39,50,2.17,.30)],
+           [(.18,59,1.43,.65),(1.65,62,.66,.55),(2.23,66,1.53,.71)]),
+    (3.34, [(0,45,3.78,.37),(1.08,52,2.53,.28)],
+           [(.09,64,2.42,.66),(2.75,61,.91,.41)]),
+    (3.21, [(0,47,3.83,.35),(1.43,54,1.90,.21)],
+           [(.08,62,1.29,.62),(1.48,66,.52,.56),(2.04,69,1.60,.75)]),
+    (3.53, [(0,42,3.45,.41),(.96,49,2.20,.28)],
+           [(.14,68,1.96,.51),(2.23,69,1.44,.67)]),
+
+    (3.09, [(0,43,3.53,.43),(.99,50,2.51,.35),(2.92,59,.91,.23)],
+           [(.12,71,1.47,.78),(1.62,69,.59,.61),(2.20,67,1.66,.55)]),
+    (3.21, [(0,45,3.59,.38),(.94,52,2.77,.24)],
+           [(.07,64,1.84,.51),(2.26,69,1.52,.74)]),
+    (3.50, [(0,50,3.41,.34),(1.19,57,2.16,.20)],
+           [(.16,66,1.32,.67),(1.67,64,.48,.43),(2.13,62,1.55,.56)]),
+    (3.95, [(.04,52,2.86,.27),(.14,57,2.62,.22)],[(.26,61,2.68,.45)]),
+
+    # One high crest, without adding another instrument.
+    (3.19, [(0,47,3.59,.47),(.79,54,2.69,.29),(1.92,62,1.74,.31)],
+           [(.08,66,1.28,.68),(1.43,69,.60,.56),(2.06,71,1.42,.75),(3.50,73,.47,.56)]),
+    (3.48, [(0,43,3.82,.45),(.97,50,2.69,.33),(1.98,59,1.84,.29)],
+           [(.13,74,2.31,.81),(2.56,73,.57,.46),(3.12,71,.81,.56)]),
+    (3.15, [(0,42,3.61,.41),(.87,50,2.66,.27),(1.79,57,1.89,.26)],
+           [(.08,69,1.59,.71),(1.82,66,.74,.47),(2.61,62,1.20,.59)]),
+    (3.45, [(0,40,3.77,.35),(1.10,47,2.09,.25)],
+           [(.06,64,1.39,.61),(1.59,67,.58,.49),(2.18,66,1.58,.60)]),
+    (3.32, [(0,43,3.60,.36),(.83,50,2.77,.23)],
+           [(.12,59,1.50,.52),(1.78,62,.49,.48),(2.29,69,1.37,.63)]),
+    (3.54, [(0,45,3.69,.38),(.99,52,2.49,.25)],
+           [(.09,67,1.39,.58),(1.50,66,.59,.50),(2.17,64,1.43,.53)]),
+    (3.73, [(.01,50,3.59,.34),(1.21,57,1.73,.24)],
+           [(.09,62,2.74,.59)]),
+    (4.19, [(0,43,3.36,.24),(.23,50,3.24,.18)],[(.41,59,2.73,.38)]),
+
+    # The hearth: one last question, now in the left hand's register.
+    (3.51, [(0,38,3.46,.33)],[(.36,54,1.41,.48),(1.83,57,.59,.39),(2.34,59,1.52,.54)]),
+    (3.42, [(.09,43,3.37,.28)],[(.28,57,1.94,.45),(2.65,55,1.17,.43)]),
+    (3.91, [(.01,45,3.73,.30),(.98,52,2.28,.22)],[(.19,62,1.44,.45),(2.25,61,1.41,.37)]),
+    (4.55, [(0,38,3.55,.26),(.15,57,3.04,.17)],[(.25,62,3.15,.51)]),
+]
+# fmt: on
 
 
-def phrase(s, channel, at, notes, velocity, transpose=0):
-    for i, (offset, pitch, duration) in enumerate(notes):
-        s.note(channel, at+offset, pitch+transpose, duration, velocity-(0,5,2,7)[i%4])
+def title(bank):
+    piano = Take(bank, sum(duration for duration, _, _ in TITLE))
+    start = 0
+    for duration, left, right in TITLE:
+        beat = duration / 4
+        for at, key, length, touch in left + right:
+            piano.play(start + beat * at, key, beat * length, touch)
+        start += duration
+    return room(piano.audio, 0.24, 2.65)
 
 
-def sounding_ice():
-    s = Score(79,24*4)
-    s.patch(0,46,84,40,42)  # harp
-    s.patch(1,11,77,70,46)  # vibraphone
-    s.patch(2,73,76,37,43)  # flute answers from across the gorge
-    s.patch(3,42,80,65,29)
-    beds = [(50,57,64),(48,55,62),(43,55,59),(50,57,62),
-            (47,54,62),(45,55,64),(48,55,62),(45,57,64)]
-    calls = [
-        [(.5,69,.9),(2,72,1.25),(4.75,71,.58),(6,67,1.15)],
-        [(0,62,1.32),(2.75,67,.64),(4,69,1.8)],
-        [(.75,66,.68),(2,69,.78),(3.5,74,1.35),(6.5,71,.79)],
-        [(0,67,1.65),(3,64,1.20),(5.5,62,1.42)],
-    ]
-    for bar in range(24):
-        b = bar*4
-        r,m,h = beds[bar%8]
-        for off,k,d in [(0,r,2.12),(1.53,m,1.45),(3.02,h,.88)]:
-            if (off>3 and bar%2) or (bar%4==3 and off>1): continue
-            s.note(0,b+off,k,d,59 if off==0 else 48)
-        if not bar%2:
-            notes = calls[(bar//2)%4]
-            # Keep the shape of the call, an octave down. Let the answer finish
-            # the phrase instead of doubling every note with a bright echo.
-            phrase(s,1,b,notes[:-1],63,-12)
-            off,k,d = notes[-1]
-            s.note(2,b+off+.12,k if k<=67 else k-12,d+.22,55)
-        if 4<=bar<22: s.note(3,b+.24,r,3.06,51)
-    return s
+# Length of breath, sympathetic bass, then seconds from the start of the phrase.
+# Only one foreground voice; at the summit the harp and piano take turns.
+# fmt: off
+PINE = [
+    (12.9,50, [(2.2,57,2.4),(4.02,66,1.61),(5.68,64,1.1),(6.76,62,2.96)]),
+    (14.6,43, [(1.4,59,1.53),(3.34,62,2.45),(6.15,69,1.39),(7.86,67,2.56)]),
+    (13.1,47, [(2.1,66,1.76),(3.77,69,.78),(4.63,71,2.50),(7.60,62,1.99)]),
+    (13.8,45, [(2.6,64,2.54),(5.25,61,2.21),(7.68,57,1.86)]),
+    (12.6,43, [(1.8,55,1.79),(3.40,62,2.17),(5.72,59,2.9)]),
+    (15.1,42, [(2.3,57,1.75),(4.04,62,1.72),(5.56,66,1.43),(7.11,64,1.92),(9.42,62,2.63)]),
+    (14.5,40, [(1.5,55,1.86),(3.52,59,1.54),(5.71,62,2.53),(8.70,64,1.58)]),
+    (13.9,50, [(2.5,66,1.77),(4.35,64,.85),(5.42,62,2.45),(8.95,57,2.68)]),
+]
+ICE = [
+    (12.6,50, [(2.10,62,2.8),(3.46,65,1.47),(4.33,64,2.15),(6.93,57,2.78)]),
+    (15.7,43, [(1.43,55,2.47),(2.66,62,1.71),(4.61,59,2.27),(8.55,57,3.07)]),
+    (11.1,48, [(1.84,60,2.33),(3.48,64,1.86),(4.31,67,1.69),(6.05,62,1.95)]),
+    (15.0,45, [(2.94,64,2.28),(5.36,60,1.38),(6.25,59,1.97),(8.68,57,2.7)]),
+    (12.6,50, [(1.6,53,2.91),(3.47,57,2.03),(4.62,62,2.46),(6.14,65,1.63),(7.87,62,1.56)]),
+    (14.8,46, [(2.24,58,2.65),(4.47,62,2.23),(6.73,65,2.7)]),
+    (13.6,43, [(1.4,67,2.01),(2.82,65,1.47),(4.01,62,2.9),(7.56,55,2.58)]),
+    (14.8,50, [(2.28,59,1.83),(3.74,62,1.85),(6.24,57,2.52),(8.88,50,3.92)]),
+]
+SAILS = [
+    (14.6,45, [(2.43,64,2.12),(5.13,60,1.04),(6.34,62,2.22)]),
+    (12.6,43, [(1.66,59,1.38),(3.11,62,2.45),(6.18,67,1.96)]),
+    (15.4,48, [(1.53,67,2.34),(4.18,64,1.32),(5.69,62,2.28),(8.75,60,2.08)]),
+    (13.5,40, [(2.85,59,2.50),(5.79,64,1.7)]),
+    (14.5,45, [(2.77,60,1.50),(4.65,64,1.12),(6.14,69,2.64)]),
+    (13.5,43, [(1.98,67,1.39),(3.63,62,2.30),(6.93,59,2.32)]),
+    (12.9,50, [(1.79,62,1.42),(3.38,65,2.77),(6.57,64,1.95)]),
+    (17.2,45, [(2.15,64,2.19),(5.10,60,1.51),(7.01,59,1.34),(8.75,57,2.91)]),
+]
+FAULT = [
+    (13.6,41, [(2.82,53,1.9),(4.39,60,1.62),(6.71,55,1.88)]),
+    (15.2,48, [(1.97,48,2.2),(4.63,55,1.57),(6.38,56,1.77),(9.32,55,1.61)]),
+    (13.1,44, [(1.63,51,1.68),(3.32,60,1.27),(5.27,56,2.61)]),
+    (15.6,39, [(2.98,51,2.25),(5.65,58,1.62),(9.84,55,2.04)]),
+    (14.9,41, [(2.52,48,1.96),(4.62,53,1.46),(6.42,60,1.73),(8.18,63,1.55)]),
+    (14.2,46, [(2.48,62,2.06),(5.62,58,1.64),(7.49,53,2.6)]),
+    (12.7,48, [(1.83,55,1.44),(3.6,56,1.67),(5.41,51,1.53),(7.29,48,1.94)]),
+    (16.5,41, [(2.82,53,1.64),(5.97,60,1.89),(8.52,53,2.32)]),
+]
+CROWN = [
+    (13.6,47, [(2.39,59,2.64),(4.06,66,1.52),(5.42,64,1.74),(7.66,62,2.31)]),
+    (14.5,43, [(2.1,55,2.39),(3.79,62,1.81),(6.28,71,1.95),(8.83,69,1.86)]),
+    (13.2,50, [(1.47,66,1.84),(3.11,69,.94),(4.08,71,1.73),(6.73,69,2.17)]),
+    (11.9,45, [(2.84,64,2.1),(5.01,61,1.47),(7.21,57,2.45)]),
+    (14.7,47, [(2.16,62,1.37),(3.67,66,2.58),(6.18,71,1.78),(8.03,74,2.54)]),
+    (14.1,43, [(1.77,71,1.85),(3.97,69,1.45),(5.53,67,1.78),(8.07,62,2.29)]),
+    (13.6,45, [(1.68,69,1.91),(4.37,67,1.26),(5.79,66,1.58),(7.62,64,2.68)]),
+    (15.4,50, [(2.73,62,2.87),(5.88,57,1.88),(8.14,50,2.78)]),
+]
 
+# The two bowls: a familiar contour, now settling down instead of climbing.
+HOME = [
+    (12.8,50, [(1.98,66,1.61),(3.58,69,.92),(4.49,71,2.27),(7.16,69,2.92)]),
+    (13.4,43, [(2.18,66,1.50),(3.75,64,1.08),(4.89,62,2.78),(7.95,59,2.49)]),
+    (12.6,42, [(2.27,62,2.42),(5.0,57,1.7),(6.95,54,2.39)]),
+    (14.9,45, [(1.86,57,1.87),(3.88,62,1.9),(6.15,61,1.91),(8.06,57,2.83)]),
+    (12.5,47, [(1.35,59,1.57),(3.08,62,1.09),(4.28,66,2.47),(6.98,64,1.72)]),
+    (13.3,43, [(1.39,62,2.46),(4.14,59,1.87),(6.86,55,2.83)]),
+    (11.8,45, [(1.57,57,1.81),(3.66,64,1.92),(6.43,61,2.36)]),
+    (15.3,50, [(1.7,62,2.41),(4.49,57,1.94),(7.66,50,3.7)]),
+]
+# fmt: on
 
-def last_ascent():
-    s = Score(78,32*3)
-    s.patch(0,60,79,60,47)  # solitary horn, further back than the cello
-    s.patch(1,0,84,39,40)
-    s.patch(2,42,90,72,30)
-    s.patch(3,48,75,81,40)
-    beds = [(38,57,66),(37,57,64),(35,54,62),(43,55,62),
-            (42,57,62),(40,55,64),(45,57,64),(38,54,62)]
-    ridge = [
-        [(.5,62,1.77),(2.5,66,1.16),(4,69,1.55)],
-        [(0,71,2.32),(3.25,67,.89),(4.5,62,1.15)],
-        [(.75,66,1.27),(2.5,69,1.57),(4.5,67,1.12)],
-        [(0,64,1.63),(2,61,.84),(3.5,62,1.83)],
-    ]
-    for bar in range(32):
-        b = bar*3
-        r,lo,hi = beds[bar%8]
-        s.note(1,b,r+12,1.88,58)
-        for off,k in [(.81,lo),(1.85,hi)]:
-            if bar%4==3 and off>1: continue
-            s.note(1,b+off,k,1.12,49)
-        if 16<=bar<24:
-            # The cello recalls the title melody, now up on the pass.
-            phrase(s,2,b,RIDGE[bar%8],67,-12)
-        elif bar%8 in (0,4,6):
-            phrase(s,0,b,ridge[(bar//2)%4],64)
-        if 8<=bar<16 or bar>=24:
-            s.note(2,b+.07,r,2.35,65)
-        if bar>=24 and bar%4!=3: s.note(3,b+.19,hi,2.52,46)
-    return s
-
-
+# Phrasing, instrument(s), reverb send, decay in seconds, measured loudness.
 TRAILS = {
-    "glacier_maze": (sounding_ice,-27.5,1450), "snowy_peak": (last_ascent,-26,2200),
+    "snow_entrance": (PINE, (PIANO,), 0.33, 2.89, -26.5),
+    "glacier_maze": (ICE, (HARP,), 0.39, 3.65, -27.4),
+    "blizzard": (SAILS, (WIND,), 0.36, 3.31, -27.5),
+    "ice_cave": (FAULT, (WOOD,), 0.48, 4.75, -27.6),
+    "snowy_peak": (CROWN, (PIANO, HARP), 0.39, 3.57, -26.4),
+    "hearth": (HOME, (PIANO,), 0.22, 2.30, -24.1),
 }
 
+
+def trail(bank, name):
+    phrases, voices, send, length, target = TRAILS[name]
+    take = Take(bank, sum(row[0] for row in phrases), soft=True)
+    start = 0
+    for i, (duration, root, line) in enumerate(phrases):
+        voice = voices[i % len(voices)]
+        level = {PIANO: 0.61, HARP: 0.55, WIND: 0.38, WOOD: 0.56}[voice]
+        take.resonance(start - 1.6, root, duration + 3.3, 0.14 if voice != WIND else 0.19)
+        for j, (when, pitch, hold) in enumerate(line):
+            touch = (1, 0.78, 0.90, 0.72, 0.64)[j]
+            take.play(start + when, pitch, hold, touch * level, voice)
+        start += duration
+    return room(take.audio, send, length), target
+
+
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("soundfont", type=Path)
-    parser.add_argument("--only", nargs="+", choices=[*TRAILS,*BEDS])
-    args = parser.parse_args()
-    OUT.mkdir(parents=True, exist_ok=True)
-    for name in args.only or [*TRAILS,*BEDS]:
-        if name in BEDS:
-            render_bed(name, OUT/(name+".ogg"))
-            continue
-        compose,target,cutoff = TRAILS[name]
-        render(compose(), OUT/(name+".ogg"), args.soundfont, target, lowpass_hz=cutoff)
+    args = argparse.ArgumentParser(description=__doc__)
+    args.add_argument("library", type=Path, nargs="?")
+    args.add_argument("--sources", action="store_true")
+    args.add_argument("--only", nargs="+", choices=["main_menu", *TRAILS])
+    args.add_argument("--out", type=Path, default=Path(__file__).resolve().parents[1] / "assets/sounds/music")
+    options = args.parse_args()
+    songs = options.only or ["main_menu", *TRAILS]
+    if options.sources:
+        need = set()
+        for name in songs:
+            need.update(TRAILS[name][1] if name in TRAILS else [PIANO])
+        for instrument in sorted(need):
+            for root in SOURCES[instrument][1]:
+                print(source_file(instrument, root))
+        raise SystemExit
+    if options.library is None:
+        args.error("Supply the VCSL folder. --sources lists the required keys.")
+    options.out.mkdir(parents=True, exist_ok=True)
+    for name in songs:
+        mix, target = (title(options.library), -21.5) if name == "main_menu" else trail(options.library, name)
+        print(name, f"{len(mix) / RATE:.2f}s")
+        master(mix, target, options.out / (name + ".ogg"))

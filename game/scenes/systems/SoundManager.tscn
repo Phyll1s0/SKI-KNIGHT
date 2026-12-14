@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://soundmanager_scene"]
 
 [ext_resource type="Script" path="res://autoload/SoundManager.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/systems/ScorePlayer.gd" id="score"]
 [ext_resource type="AudioStream" path="res://assets/audio/ski_friction_loop.wav" id="2_ski"]
 [ext_resource type="AudioStream" path="res://assets/audio/brake_snow.wav" id="3_brake"]
 [ext_resource type="AudioStream" path="res://assets/audio/landing_snow.wav" id="4_land"]
@@ -104,5 +105,6 @@ stream = ExtResource("8_story")
 volume_db = -9.0
 
 [node name="Music" type="AudioStreamPlayer" parent="."]
+script = ExtResource("score")
 volume_db = -6.0
-bus = "Music"
+bus = "Score"

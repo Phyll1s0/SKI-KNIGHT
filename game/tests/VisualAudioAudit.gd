@@ -80,6 +80,7 @@ func _run() -> void:
 	_test_common_pose_registration()
 	_test_rest_skin_switch()
 	_test_audio_runtime()
+	_test_score_transitions()
 	_test_vfx_runtime()
 	await _test_map_visual_runtime()
 	_test_build_pipeline_contracts()
@@ -299,6 +300,33 @@ func _test_audio_runtime() -> void:
 		_expect(is_zero_approx(SoundManager._step_trail_trim(key,-80,3)),key+" restores the phrase once the skis settle")
 		SoundManager._step_trail_trim(key,-19,3)
 		_expect(is_zero_approx(SoundManager._step_trail_trim("KingRise",-19,0.01)),"combat does not inherit trail attenuation")
+
+
+func _test_score_transitions() -> void:
+	var previous := SoundManager._score_key
+	SoundManager.play_music_for_scene("MainMenu")
+	var piano := SoundManager._music
+	for scene in ["NewGameIntro", "IntroCabin"]:
+		SoundManager.play_music_for_scene(SoundManager.score_for(scene, "", self))
+		_expect(SoundManager._music == piano and SoundManager._score_key == "MainMenu", scene + " continues the prelude")
+	SoundManager.play_music_for_scene("TestMap")
+	_expect(SoundManager.score_for("IntroCabin", "", self) == "TestMap", "returning for the letter does not restart the title")
+	for scene in ["Victory", "EndingVillage"]:
+		_expect(SoundManager.score_for(scene, "", self) == "Hearth", scene + " keeps the homecoming variation")
+	SoundManager.play_music_for_scene(previous)
+
+	SoundManager.play_home_bell(false)
+	_expect(is_equal_approx(SoundManager._step_bell_trim("Hearth", 0.14), -6.0), "make room for the bell")
+	SoundManager._step_bell_trim("Hearth", 0.86)
+	for pitch in [0, 2, 3, 1, 0]:
+		SoundManager.play_pipe(pitch)
+		_expect(is_equal_approx(SoundManager._step_bell_trim("Hearth", 0.48), -6.0), "no swell between the notes")
+	SoundManager._step_bell_trim("Hearth", 0.50)
+	_expect(SoundManager._step_bell_trim("Hearth", 0.10) < -5.0, "the last note decays before the piano returns")
+	_expect(is_zero_approx(SoundManager._step_bell_trim("Hearth", 2.0)), "homecoming recovers from the bell")
+	SoundManager.play_pipe(2)
+	_expect(SoundManager._step_bell_trim("TestMap", 0.14) < -5.0, "the player's tune is audible on the trail")
+	_expect(is_zero_approx(SoundManager._step_bell_trim("KingRise", 0.01)), "no bell attenuation in combat")
 
 
 func _test_highland_edges(map: Node, section: MeshInstance2D) -> void:

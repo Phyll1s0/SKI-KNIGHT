@@ -9,12 +9,7 @@ func _run() -> void:
 	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
 		get_tree().quit(2)
 		return
-	for key in SoundManager.MUSIC_MAP:
-		var audio := load(String(SoundManager.MUSIC_MAP[key])) as AudioStreamOggVorbis
-		_expect(audio != null and audio.get_length()>28,key+" has a full score")
-		if key.ends_with("Rise") and audio:
-			var first := load(String(SoundManager.MUSIC_MAP[key.trim_suffix("Rise")])) as AudioStreamOggVorbis
-			_expect(is_equal_approx(first.get_length(),audio.get_length()),key+" matches the first loop bar for bar")
+	_test_arrangements()
 	for chapter: String in Hall.HALLS:
 		var info: Array = Hall.HALLS[chapter]
 		GameManager.set_story_flag(info[4],false)
@@ -59,6 +54,9 @@ func _run() -> void:
 		boss.hp = roundi(boss.max_hp*(0.5 if chapter=="SnowyPeak" else 0.32))
 		await _frames(6)
 		_expect(boss._phase2 and SoundManager._score_key==cue+"Rise",chapter+" escalates on the actual phase change")
+		var pair := SoundManager._music.stream as AudioStreamSynchronized
+		_expect(pair != null and pair.get_sync_stream_volume(0) < 0.0 and pair.get_sync_stream_volume(1) > -70.0,
+			chapter + " blends rather than cutting on the first frame of phase two")
 		var purse := GameManager.gold
 		var reward: int = {"BlizzardHighlands":56, "IceCave":80, "SnowyPeak":110}[chapter]
 		boss._die()
@@ -80,3 +78,36 @@ func _run() -> void:
 	for issue in failures: push_error(issue)
 	if failures.is_empty(): print("KEEPER_CHAMBER_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+
+func _test_arrangements() -> void:
+	var paths := {}
+	for key in SoundManager.MUSIC_MAP:
+		var path := String(SoundManager.MUSIC_MAP[key])
+		_expect(not paths.has(path), key + " has its own arrangement")
+		paths[path] = true
+		var audio := load(path) as AudioStreamOggVorbis
+		var minimum := 28.0
+		if key == "MainMenu":
+			minimum = 110.0
+		elif key == "Hearth" or key in SoundManager.TRAIL_SCORES:
+			minimum = 90.0
+		_expect(audio != null and audio.get_length() > minimum, key + " has a full score")
+		if key.ends_with("Rise") and audio:
+			var first := load(String(SoundManager.MUSIC_MAP[key.trim_suffix("Rise")])) as AudioStreamOggVorbis
+			_expect(first != null and is_equal_approx(first.get_length(),audio.get_length()),key+" matches the first loop bar for bar")
+	for key in ["Lynx", "Guard", "Giant", "King"]:
+		SoundManager.play_music_for_scene(key)
+		var voice := SoundManager._music
+		var duet := voice.stream as AudioStreamSynchronized
+		_expect(duet != null and duet.stream_count == 2, key + " starts both phases on one clock")
+		if duet == null:
+			continue
+		_expect(duet.get_sync_stream(0).resource_path == SoundManager.MUSIC_MAP[key]
+			and duet.get_sync_stream(1).resource_path == SoundManager.MUSIC_MAP[key + "Rise"],
+			key + " keeps the correct arrangement pair")
+		_expect(is_zero_approx(duet.get_sync_stream_volume(0)) and duet.get_sync_stream_volume(1) <= -79.9,
+			key + " starts with the second arrangement silent")
+		SoundManager.play_music_for_scene(key + "Rise")
+		_expect(SoundManager._music == voice and voice.stream == duet, key + " never seeks or restarts on a hit")
+	SoundManager.stop_music()
