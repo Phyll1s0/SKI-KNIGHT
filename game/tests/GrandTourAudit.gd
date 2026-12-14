@@ -73,9 +73,8 @@ func _check_collection() -> void:
 	var stored := survey.measure(data)
 	for key in survey.CHECKLIST:
 		_expect(stored[key].x == stored[key].y, "archive the entire category: " + key + " " + str(stored[key]))
-	for key in survey.KEEPERS + ["home","summit","excursions","bells","moon_song_returned",
-			"oaths","rooms","refits","compasses","pages","armored_bear_hidden_challenge_complete","answer"]:
-		_expect(Achievements.earned.has(key), "earn the medal on the road: " + key)
+	for medal in Achievements.MEDALS:
+		_expect(Achievements.earned.has(medal[0]), "earn the medal on the road: " + medal[0])
 	print("SUMMIT_MEDALS ", Achievements.earned.keys())
 	var voice := preload("res://scripts/systems/RimSong.gd").new()
 	voice.restore(data.story_log.get("moon_song"))
@@ -218,6 +217,7 @@ func _cabin_and_viaduct() -> bool:
 	await _use(4590)
 	await _use(5050)
 	await _use(5000)
+	await _return_fire()
 	await _stop_at(5735)
 	var lift = rider.get_parent().get_node("MailLift")
 	_hold([KEY_S])
@@ -257,6 +257,26 @@ func _cabin_and_viaduct() -> bool:
 		return false
 	await _rest(250)
 	return true
+
+
+# Wait at the first lock stone. A deflection alone is not enough; the
+# returning shot has to reach the turret.
+func _return_fire() -> void:
+	const Frost := preload("res://scripts/enemies/IceBall.gd")
+	for tick in 480:
+		if Achievements.earned.has("return_ice"):
+			break
+		var keys := [KEY_S, KEY_D]
+		for shot in rider.get_parent().get_children():
+			if shot is Frost and not shot.returned and shot.direction.x < 0 \
+					and shot.global_position.distance_to(rider.global_position) < 97:
+				keys.append(KEY_J)
+				break
+		_hold(keys)
+		await _frames(1)
+	_hold([KEY_S])
+	await _frames(5)
+	_expect(Achievements.earned.has("return_ice"), "play a return at the first lock stone")
 
 
 func _weighhouse() -> bool:
@@ -717,6 +737,7 @@ func _inspection() -> bool:
 	await _use(2070, "HiddenCacheUpperCave")
 	await _use(2262, "SupplyPointUpperCave")
 	await _stop_at(1466)
+	await _draw_pair()
 	await _clear_mine()
 	await _stop_at(1585)
 	await _slide(1674)
@@ -1311,6 +1332,37 @@ func _workshop(stars := false) -> void:
 	_hold([])
 	await _frames(45)
 	_expect(GameManager.has_story_flag(shop.flag), "workshop fight")
+
+
+# Give each headlamp a different mark. Two short steps put both
+# eruptions in front of the blade, without taking a hit to set it up.
+func _draw_pair() -> void:
+	var cave = rider.get_parent()
+	var west = cave.get_node("DarkMinerLeft")
+	var east = cave.get_node("DarkMinerRight")
+	var anchor := rider.position.x
+	var before := GameManager.player_hp
+	for tick in 210:
+		var steps := 0
+		if west.state != west.Beat.TROT:
+			steps = 1
+		if east.state != east.Beat.TROT:
+			steps = 2
+		var dx := anchor - 55.0 * steps - rider.position.x
+		var vx := rider.velocity.x
+		var keys := [KEY_S, KEY_D]
+		if absf(dx) > 4 and (dx * vx <= 0 or vx * vx / 1550.0 < absf(dx) - 3):
+			keys = [KEY_A if dx < 0 else KEY_D]
+		if east.state == east.Beat.BURST and rider._facing > 0:
+			_hold([KEY_S, KEY_J])
+			await _frames(2)
+			_hold([KEY_S])
+			await _frames(17)
+			break
+		_hold(keys)
+		await _frames(1)
+	_expect(GameManager.player_hp == before and Achievements.earned.has("double_cut"),
+		"both exposed miners in one clean swing")
 
 
 func _clear_mine() -> void:
