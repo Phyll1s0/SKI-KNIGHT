@@ -59,6 +59,11 @@ At dawn, the soup is still warm on the stove, and a note waits beside a brass be
   - **`B` — Backpack (`背包`):** Only what you are currently carrying—gold, counted refit materials, unsewn fabrics, trail fragments, undelivered mailbag, and keepsakes. Delivering an item or fitting a part removes it from the pack while preserving its entry in your permanent **43-item Keepsakes** ledger (`山路拾遗`, inside the pause folio).
   - **Camps & 5 Save Slots:** Resting at a camp heals, refreshes Oaths, swaps hair appearance once all five trail fragments are gathered (`晨曦` / `霜白`), and writes to the active slot; lockkeeper victories save automatically and raise the level cap from 3 → 5 → 7 → 10 with excess XP carried over.
 
+| Foothill Village at dawn | At the artisan bench |
+| :---: | :---: |
+| ![Morning sunlight across the snow-roofed foothill village, red bell arch, and smith courtyard](docs/blog/images/foothill-village.webp) | ![The ski artisan inspecting worn gear alongside available refit materials](docs/blog/images/ski-artisan.webp) |
+| Step straight out of the cabin onto the village street and smith's yard before heading up the pass. | Bring alpine parts to the village smith or Act III shed to refit skis, helmet, goggles, and suit. |
+
 ### Stitched Chronicle & 20 Mountain Achievements
 - **Bell Chronicle (`回铃手记`, `N`).** Binds **72 numbered pages** into six fixed-order volumes (*半颗星*, *比药箱重一点*, *反针*, *空的半拍*, *换班的人*, *两碗汤*) regardless of discovery order. Connecting key threads stitches each volume into an illustrated two-page spread; collecting all 72 pages unlocks a seventh colophon spread (*给明天的我*). Ringing the twin saddle bells—or composing your own melody along Moon Traverse (`RimSong`)—sends live light-and-chime replies down the village signal wire and updates your village letter in place.
 - **20 Mountain Achievements (`雪山成就`).** Tracked across all five save slots in an enamel-badge folio accessible from both the Main Menu and Pause Menu, grouped into *Lockkeepers & Homecoming*, *Mountain Collection*, *Technique & Circuits*, and five secret *Hidden Echoes*—with a live 100% completion checklist across rooms, pages, oaths, refits, techniques, and world objects.
@@ -92,6 +97,16 @@ Continuous overscanned mountain vistas, painted timber-and-masonry architecture,
 ![The red-and-cream Survey Balloon waiting on the glacier cliff edge above the mist](docs/blog/images/glacier-balloon.webp)
 
 <sub>The <strong>Survey Balloon</strong> at <code>探空台</code> lifts the knight into the cloud weather station above Glacier Maze, opening the aerial Haul Gallery and one of the mountain's five glass plates.</sub>
+
+| Act I · Mail Viaduct | Act II · Glacier Weighbridge |
+| :---: | :---: |
+| ![The knight carving across the snow-covered posthouse roof beneath towering masonry viaduct arches and sunrise peaks](docs/blog/images/mail-viaduct.webp) | ![The knight carving down a glacier ramp beneath translucent cyan ice and a giant brass weighbridge dial](docs/blog/images/glacier-ice.webp) |
+| Stone viaduct arches and pine-lined roofs overlooking the sunrise valley. | Translucent blue glacier overhangs, weighbridge mechanics, and low-friction ice slopes. |
+
+| Act III · Frozen Survey Lake | Act V · Alpenglow Summit Descent |
+| :---: | :---: |
+| ![The knight skiing across cracked turquoise highland lake ice past a timber windmill wheelhouse and trestle piers](docs/blog/images/survey-lake.webp) | ![The knight carving beneath a timber bridge and natural stone arch under green auroras and alpenglow peaks](docs/blog/images/summit-descent.webp) |
+| Cracked highland lake ice, timber wheelhouses, and storm-swept mountain ridges. | Soaring snowbridges, timber decks, and aurora-lit peaks along the summit descent. |
 
 <a id="soundtrack"></a>
 ## Soundtrack & Audio
@@ -132,20 +147,30 @@ Map ink is earned only by physically skiing the terrain (`96×72` world cells pe
 <a id="screenshots"></a>
 ## Screenshots
 
-| Moon Traverse Circuit | East Cirque · Pocket Map |
+| Act IV · Subterranean Ice Cave | Act V · Snowy Peak & Aurora |
 | :---: | :---: |
-| ![The knight carving through the Moon Traverse circuit under a crescent moon and aurora](docs/blog/images/moon-traverse.webp) | ![The knight at the painted East Cirque expedition tent with the dark pocket map open](docs/blog/images/cirque-pocket-map.webp) |
-| One of five connected mountain circuits beneath the aurora. | Hold `Tab` to glance at inked slopes and visited marks; release to stow. |
+| ![The knight skiing through a dark glacial cavern illuminated by a glowing blue lantern and frost formations](docs/blog/images/ice-cave.webp) | ![The knight carving past a moon-crested stone archway beneath green auroras and alpenglow ruins](docs/blog/images/snowy-peak.webp) |
+| Deep sapphire caverns lit by blue lanterns and Nightglow Goggles. | High-altitude lunar ruins, sweeping auroras, and ridge patrols. |
 
-| Wind-Eye Chapel · Herzen | Chain Crucible · Orma |
+| Windwheel Abbey Circuit | Moon Traverse Circuit |
 | :---: | :---: |
-| ![The knight facing Frozen Guard Herzen inside the vaulted stone Wind-Eye Chapel](docs/blog/images/wind-chapel-guard.webp) | ![The knight facing Avalanche Giant Orma beneath the giant chain drum in the Chain Crucible](docs/blog/images/chain-crucible-giant.webp) |
-| Vaulted stone chapel and shield-riposte duel without HUD bars. | Subterranean chain drum, iron floor, and sweeping tether strikes. |
+| ![The knight carving past a lantern-lit stone archway and towering cyan glacier spire in mountain mist](docs/blog/images/wind-abbey.webp) | ![The knight carving through the Moon Traverse circuit under a crescent moon, aurora, and shooting star](docs/blog/images/moon-traverse.webp) |
+| Mist-veiled stone arches and glacier spires along the Windwheel Abbey circuit. | Crescent moon, aurora skies, and shooting stars across the Moon Traverse circuit. |
 
-| Crownless Sanctum · Snow King | Snow Oath Brooch Matrix & Clasp |
+| East Cirque · Pocket Map | Wind-Eye Chapel · Herzen |
 | :---: | :---: |
-| ![The knight facing the Snow King in the Crownless Sanctum above an astrolabe ice floor](docs/blog/images/crown-sanctum-king.webp) | ![Snow Oath menu showing nine gilded brooches in three discipline rows and the top slot clasp](docs/blog/images/snow-oath-clasp.webp) |
-| Broken hanging crown and engraved astrolabe beneath the summit ice. | Nine brooches across Control, Melee, and Exploration in a 3–6 point clasp. |
+| ![The knight at the painted East Cirque expedition tent with the dark pocket map open](docs/blog/images/cirque-pocket-map.webp) | ![The knight facing Frozen Guard Herzen inside the vaulted stone Wind-Eye Chapel](docs/blog/images/wind-chapel-guard.webp) |
+| Hold `Tab` to glance at inked slopes and visited marks; release to stow. | Vaulted stone chapel and shield-riposte duel without HUD bars. |
+
+| Chain Crucible · Orma | Crownless Sanctum · Snow King |
+| :---: | :---: |
+| ![The knight facing Avalanche Giant Orma beneath the giant chain drum in the Chain Crucible](docs/blog/images/chain-crucible-giant.webp) | ![The knight facing the Snow King in the Crownless Sanctum above an astrolabe ice floor](docs/blog/images/crown-sanctum-king.webp) |
+| Subterranean chain drum, iron floor, and sweeping tether strikes. | Broken hanging crown and engraved astrolabe beneath the summit ice. |
+
+| Snow Oath Brooch Clasp | Mountain Achievements |
+| :---: | :---: |
+| ![Snow Oath menu showing nine gilded brooches in three discipline rows and the top slot clasp](docs/blog/images/snow-oath-clasp.webp) | ![Enamel achievement folio showing nine earned badges with the first lockkeeper selected and secret echoes sealed](docs/blog/images/summit-medals.webp) |
+| Nine brooches across Control, Melee, and Exploration in a 3–6 point clasp. | Twenty enamel medals across four rows, tracked across all five save slots. |
 
 <details>
 <summary><strong>Character Action Reference Artwork</strong></summary>
