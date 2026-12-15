@@ -19,6 +19,7 @@ func _run() -> void:
 	_check_catalogue()
 	await _check_title()
 	_check_slots()
+	_check_patrol_index()
 	await _check_ride()
 	for reason in failures:
 		push_error("ACHIEVEMENTS: " + reason)
@@ -46,6 +47,26 @@ func _check_catalogue() -> void:
 	var page: String = catalogue.pages[0]
 	var book: Dictionary = catalogue.measure({"story_log": {"entries": {page: {"id": page, "body": " "}}}})
 	_expect(book.pages.x == 0, "an empty page is not a story")
+
+
+func _check_patrol_index() -> void:
+	var index: Dictionary = Survey.PATROLS.data
+	_expect(index.size() == Survey.Mountain.BOOKS.size(), "one achievement index per patrol circuit")
+	for zone in Survey.Mountain.BOOKS:
+		var path := "res://scripts/patrol/%sBook.gd" % Survey.Mountain.BOOKS[zone]
+		_expect(not ResourceLoader.has_cached(path), "the menu and slot reads do not need " + path)
+		var book = load(path).new()
+		var rooms: Array = book.routes.keys()
+		var objects := []
+		for route in book.routes.values():
+			for stop in route.stops:
+				if stop.kind != "plate" and book.collectables.has(stop.flag):
+					objects.append(stop.flag)
+		rooms.sort()
+		objects.sort()
+		var live := {"rooms": rooms, "objects": objects}
+		if index.get(zone) != live:
+			_expect(false, "refresh %s in achievement_targets.json:\n%s" % [zone, JSON.stringify(live, "\t")])
 
 
 func _check_title() -> void:

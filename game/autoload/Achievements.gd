@@ -32,14 +32,17 @@ const MEDALS := [
 ]
 const SECRETS := ["return_ice", "double_cut", "armored_bear_hidden_challenge_complete", "bells", "moon_song_returned"]
 
-var survey: Survey
+var survey: Survey:
+	get:
+		if survey == null:
+			survey = Survey.new()
+		return survey
 var earned := {}
 var _queued := false
 var _dirty := false
 
 
 func _ready() -> void:
-	survey = Survey.new()
 	_load_archive()
 	_backfill()
 	var notice := preload("res://scripts/ui/AchievementToast.gd").new()

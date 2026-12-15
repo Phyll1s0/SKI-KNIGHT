@@ -4,6 +4,9 @@ extends RefCounted
 # nodes and never loads another player's slot into the running game.
 const Mountain := preload("res://scripts/systems/MountainJourney.gd")
 const Chronicle := preload("res://scripts/systems/BellChronicle.gd")
+# AchievementsAudit rebuilds this from the live routes. Reading a save should
+# never have to construct the terrain, props or patrols of all five circuits.
+const PATROLS := preload("res://scripts/patrol/achievement_targets.json")
 const GEAR := {"helmet": 1, "goggles": 2, "snowboard": 1, "suit": 1}
 const SKILLS := ["ice_blade", "parallel_skiing", "back_flip", "carving"]
 const KEEPERS := ["boss1_defeated", "boss2_defeated", "boss3_defeated", "final_boss_defeated"]
@@ -55,13 +58,10 @@ func _init() -> void:
 		pages.append_array(volume.slots)
 	for zone in Mountain.ROOMS:
 		_index(zone, Mountain.ROOMS[zone].keys())
-	for zone in Mountain.BOOKS:
-		var book = load("res://scripts/patrol/%sBook.gd" % Mountain.BOOKS[zone]).new()
-		_index(zone, book.routes.keys())
-		for route in book.routes.values():
-			for stop in route.stops:
-				if stop.kind != "plate" and book.collectables.has(stop.flag):
-					targets.append(stop.flag)
+	for zone in PATROLS.data:
+		var circuit: Dictionary = PATROLS.data[zone]
+		_index(zone, circuit.rooms)
+		targets.append_array(circuit.objects)
 
 
 func _index(zone: String, keys: Array) -> void:
