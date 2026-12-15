@@ -14,10 +14,13 @@ var camera_zoom := 0.0
 @export var exits: Array[Dictionary] = []
 @export var show_title_on_discovery: bool = true
 
-var _scene_path: String = ""
+var map_path: String = ""
+
+func _enter_tree() -> void:
+	map_path = _resolve_scene_path()
+
 func _ready() -> void:
 	add_to_group("map_room")
-	_scene_path = _resolve_scene_path()
 
 # Stacked paths share a bounding box. The silhouette separates the floors
 # for both live discovery and the map's survey of skiable surfaces.
@@ -27,12 +30,25 @@ static func encloses(bounds: Rect2, contour: PackedVector2Array, point: Vector2)
 func contains_world_position(world_position: Vector2) -> bool:
 	return encloses(room_rect, outline, world_position)
 
+# The narrower room wins at a crossing. Equal areas keep the original tree order.
+static func at_point(rooms: Array, point: Vector2) -> MapRoom:
+	var selected: MapRoom
+	var area := INF
+	for room: MapRoom in rooms:
+		if not room.contains_world_position(point):
+			continue
+		var size := room.room_rect.size.x * room.room_rect.size.y
+		if size < area or (size == area and room.is_inside_tree() and selected.is_greater_than(room)):
+			selected = room
+			area = size
+	return selected
+
 func activate_for_player(player: Node) -> void:
 	var previous_goal := GameManager.atlas_goal
-	var first_discovery := GameManager.discover_room(_scene_path, room_id)
-	GameManager.enter_room(_scene_path, room_id, display_name)
+	var first_discovery := GameManager.discover_room(map_path, room_id)
+	GameManager.enter_room(map_path, room_id, display_name)
 	if player is Node2D:
-		SnowOathManager.register_room_entry(_scene_path, room_id, (player as Node2D).global_position)
+		SnowOathManager.register_room_entry(map_path, room_id, (player as Node2D).global_position)
 	_apply_camera_bounds(player)
 	if first_discovery and show_title_on_discovery:
 		create_tween().tween_callback(_show_discovery_title).set_delay(0.24)
@@ -60,7 +76,7 @@ func _apply_camera_bounds(player: Node) -> void:
 func _show_discovery_title() -> void:
 	if not TrailOptions.values.titles or SceneManager.is_chapter_intro(): return
 	# Record a brief crossing immediately without flashing two titles at a fork.
-	if GameManager.current_room_scene != _scene_path or GameManager.current_room_id != room_id: return
+	if GameManager.current_room_scene != map_path or GameManager.current_room_id != room_id: return
 	var scene := get_tree().current_scene
 	if scene == null or not scene.has_method("show_room_title"):
 		return
@@ -78,7 +94,7 @@ func get_room_data() -> Dictionary:
 		"outline": outline,
 		"camera_rect": camera_rect,
 		"exits": exits.duplicate(true),
-		"scene_path": _scene_path,
+		"scene_path": map_path,
 	}
 
 func _resolve_scene_path() -> String:

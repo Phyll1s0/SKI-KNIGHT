@@ -154,28 +154,17 @@ static func _resolve_room_id(enemy: Node2D, world_position: Vector2) -> String:
 	var cached := String(enemy.get_meta("combat_spawn_room_id", ""))
 	if not cached.is_empty():
 		return cached
-	var selected_id := ""
-	var selected_area := INF
-	for room in enemy.get_tree().get_nodes_in_group("map_room"):
-		if not room.has_method("contains_world_position") \
-				or not bool(room.call("contains_world_position", world_position)):
-			continue
-		var data: Dictionary = room.call("get_room_data")
-		var rect: Rect2 = data.get("rect", Rect2())
-		var area := rect.size.x * rect.size.y
-		if area < selected_area:
-			selected_area = area
-			selected_id = String(data.get("id", ""))
-	if not selected_id.is_empty():
-		enemy.set_meta("combat_spawn_room_id", selected_id)
-	return selected_id
+	var room := MapRoom.at_point(enemy.get_tree().get_nodes_in_group("map_room"), world_position)
+	if not room: return ""
+	enemy.set_meta("combat_spawn_room_id", room.room_id)
+	return room.room_id
 
 static func _player_is_in_safe_node(player: Node2D) -> bool:
 	return near_shelter(player,player.global_position)
 
 static func inside_room(actor: Node, id: String, at: Vector2) -> bool:
-	for room in actor.get_tree().get_nodes_in_group("map_room"):
-		if room.has_method("contains_world_position") and room.contains_world_position(at) and room.get_room_data().id == id:
+	for room: MapRoom in actor.get_tree().get_nodes_in_group("map_room"):
+		if room.room_id == id and room.contains_world_position(at):
 			return true
 	return false
 
