@@ -95,6 +95,16 @@ func _check_pack(map) -> void:
 		and bag.wallet.text == "0", "empty pocket is not a grid of locked items")
 	await _press(KEY_ESCAPE)
 	_expect(not get_tree().paused and not map._get_pause_menu().visible, "close once without opening pause")
+	var pause = map._get_pause_menu()
+	var button: Button = pause.get_node("VBox/BackpackBtn")
+	await _press(KEY_ESCAPE)
+	await _click(button)
+	_expect(bag.visible and bag.get_canvas_layer_node().layer > pause.get_canvas_layer_node().layer,
+		"the pause shade stays behind the open pack")
+	await _click(bag.leave)
+	_expect(not bag.visible and get_tree().paused and button.has_focus(), "clicking back returns to the pack button")
+	await _press(KEY_ESCAPE)
+	_expect(not pause.visible and not get_tree().paused, "one more back resumes skiing")
 	SaveSystem.select_slot(1)
 	SaveSystem.save()
 	SaveSystem.select_slot(2)
@@ -180,6 +190,15 @@ func _visit(map, shop) -> void:
 		await _press(JOY_BUTTON_B, true)
 	_expect(not shop.has_open_panel() and not get_tree().paused, "leave " + spot)
 	get_tree().paused = false
+
+func _click(button: Button) -> void:
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		event.position = button.get_global_rect().get_center()
+		get_viewport().push_input(event, true)
+		await _frames(2)
 
 func _press(index: int, pad := false) -> void:
 	for down in [true, false]:

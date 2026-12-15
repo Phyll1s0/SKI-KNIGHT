@@ -22,7 +22,7 @@ func _ready() -> void:
 	add_child(preload("res://scripts/ui/FieldKit.gd").new())
 	var pack_layer := CanvasLayer.new()
 	pack_layer.name = "PackLayer"
-	pack_layer.layer = 194
+	pack_layer.layer = $PauseLayer.layer + 1
 	add_child(pack_layer)
 	pack_layer.add_child(preload("res://scripts/ui/Backpack.gd").new())
 	GameManager.evolved.connect(_learn_turn)
