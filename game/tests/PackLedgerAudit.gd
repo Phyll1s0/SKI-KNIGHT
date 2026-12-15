@@ -75,6 +75,11 @@ func _check_stock() -> void:
 	EquipmentManager.equip(Slot.GOGGLES, 2)
 	EquipmentManager.equip(Slot.HELMET)
 	EquipmentManager.equip(Slot.SNOWBOARD)
+	const Shop := preload("res://scripts/systems/Shop.gd")
+	for slot in EquipmentManager.worn_slots():
+		var label := EquipmentManager.gear_name(slot)
+		var notice := NotificationManager.get_equipment_description(slot, EquipmentManager.equipment_level[slot])
+		_expect(label == Shop.OFFERS[slot][0] and notice.name == label, "same name in the shop, pickup and gear: " + label)
 	_expect(Pack.contents().is_empty(), "no finished equipment in inventory")
 	EquipmentManager.unequip(Slot.SUIT)
 	EquipmentManager.unequip(Slot.GOGGLES)

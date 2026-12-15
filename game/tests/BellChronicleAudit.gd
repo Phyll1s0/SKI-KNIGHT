@@ -174,6 +174,32 @@ func _exposures(book) -> void:
 		book.close_log()
 
 
+func _earlier_edition(book) -> void:
+	var reply := "rescue_village_reply"
+	var pages := {}
+	for id: String in Story.EARLY_TITLES:
+		pages[id] = {"id": id, "title": Story.EARLY_TITLES[id][0], "body": "雪停了。\n\n署名"}
+	StoryLogManager.deserialize({"entries": pages, "order": pages.keys(), "bookmark": reply})
+	var original := StoryLogManager.serialize().duplicate(true)
+	book.open_log()
+	_check(book._choice == reply and book._number.text == "第 71 页", "the renamed village reply reopens at the saved leaf")
+	for id: String in pages:
+		book._by_id(id)
+		var expected: String = Story.EARLY_TITLES[id][1]
+		var slot: int = book._index._slots.find(id)
+		_check(slot >= 0 and book._index._marks[slot].tooltip_text == expected
+			and book._detail_title.text == expected, "index and letter share the new heading: " + id)
+	book._by_id(reply)
+	book.close_log()
+	_check(original == StoryLogManager.serialize(), "display aliases do not rewrite signed letters, order or bookmark")
+	_check(Story.display_title({"id":reply, "title":"旧信"}) == "旧信"
+		and Story.display_title({"id":"other", "title":pages[reply].title}) == pages[reply].title,
+		"only the named edition of the matching page is revised")
+	for pair in [["冰川迷宫·守锁工坊", "冰川东营·风雪工棚"], ["风门前庭·装备工坊", "风门前庭·避风匠棚"]]:
+		var card := {"id":"winter_pattern", "type":"商人手记", "source":pair[0]}
+		_check(Story.byline(card).ends_with(pair[1]) and card.source == pair[0], "preserve the original shop stamp")
+
+
 func _enter_village():
 	var village = load("res://scenes/maps/EndingVillage.tscn").instantiate()
 	get_tree().root.add_child(village)
@@ -389,6 +415,7 @@ func _run() -> void:
 		GameManager.set_story_flag(other, false)
 	await _window(logbook)
 	await _exposures(logbook)
+	_earlier_edition(logbook)
 	_check(not get_tree().paused, "reading pause released")
 	await _return_letter()
 	if not failed:

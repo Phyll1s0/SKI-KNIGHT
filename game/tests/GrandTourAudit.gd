@@ -56,6 +56,9 @@ func _arrive(id: String) -> bool:
 func _check_collection() -> void:
 	const Story := preload("res://scripts/systems/BellChronicle.gd")
 	_expect(Story.complete(), "every numbered leaf is recoverable in one journey")
+	for id: String in Story.EARLY_TITLES:
+		_expect(StoryLogManager.get_entry(id).get("title", "") == Story.EARLY_TITLES[id][1],
+			"freshly collected pages already carry the current title: " + id)
 	_expect(arrival_ticks.size() == 3, "return to the village after the summit")
 	_expect(
 		_seen.size() >= 14 and _targets.size() >= 54 and _reading.size() >= 40,
