@@ -142,12 +142,12 @@ func _physics_process(delta: float) -> void:
 	_pounce_timer = max(_pounce_timer - delta, 0.0)
 	_melee_timer = max(_melee_timer - delta, 0.0)
 
-	if not is_instance_valid(_player):
-		for node in get_tree().get_nodes_in_group("player"):
-			if global_position.distance_to(node.global_position) <= detect_range \
-					and _can_hunt(node):
-				_player = node
-				break
+	var rider := SceneManager.current_rider()
+	if _player != rider:
+		_player = null
+		if rider != null and global_position.distance_squared_to(rider.global_position) <= detect_range * detect_range \
+				and _can_hunt(rider):
+			_player = rider
 
 	if not is_on_floor():
 		velocity.y += gravity * delta

@@ -129,11 +129,11 @@ func _physics_process(delta: float) -> void:
 	_slide_cooldown = maxf(_slide_cooldown - delta, 0.0)
 
 	# 保底玩家检测
-	if not is_instance_valid(_player):
-		for node in get_tree().get_nodes_in_group("player"):
-			if global_position.distance_to(node.global_position) <= detect_range:
-				_player = node
-				break
+	var rider := SceneManager.current_rider()
+	if _player != rider:
+		_player = null
+		if rider != null and global_position.distance_squared_to(rider.global_position) <= detect_range * detect_range:
+			_player = rider
 
 	# Apply gravity
 	if not is_on_floor():

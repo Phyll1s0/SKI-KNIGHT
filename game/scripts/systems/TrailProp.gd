@@ -3,6 +3,8 @@ extends Sprite2D
 enum Region { CABIN, TIMBER, GLACIER, SUMMIT }
 enum Kind { LETTER, SUPPLIES, STELE, REST, ENTRANCE, SIGN, OUTFITTER }
 
+const Contact := preload("res://scripts/systems/SnowContact.gd")
+const POWDER_FOOT := preload("res://scripts/effects/PowderFoot.gdshader")
 const WAYMARKS := preload("res://assets/generated/foregrounds/alpine_waymarks.webp")
 const OUTFITTERS := preload("res://assets/generated/foregrounds/trail_outfitters.webp")
 const ROCK_MOUTHS := preload("res://assets/generated/terrain/recessed_mouths.webp")
@@ -160,7 +162,7 @@ func fit_rock_to_floor() -> void:
 func _physics_process(_delta: float) -> void:
 	# Anchor the illustration, not the authored interaction area or map marker.
 	var width := [40, 66, 68, 62, 112, 32, 114][kind] as int
-	preload("res://scripts/systems/SnowContact.gd").seat(self, width, kind in [Kind.SUPPLIES,Kind.LETTER])
+	Contact.seat(self, width, kind in [Kind.SUPPLIES,Kind.LETTER])
 	fit_rock_to_floor()
 	var contact := get_node_or_null("SnowContact") as Node2D
 	if _bank_props and contact != null and kind in [Kind.SUPPLIES,Kind.REST,Kind.OUTFITTER,Kind.STELE]:
@@ -172,7 +174,7 @@ func _physics_process(_delta: float) -> void:
 			left = right
 			right = swap
 		var foot := ShaderMaterial.new()
-		foot.shader = preload("res://scripts/effects/PowderFoot.gdshader")
+		foot.shader = POWDER_FOOT
 		foot.set_shader_parameter("left_foot",left)
 		foot.set_shader_parameter("right_foot",right)
 		foot.set_shader_parameter("snow",Color("#cee6f4") if region==Region.GLACIER else Color("#f2e6db"))

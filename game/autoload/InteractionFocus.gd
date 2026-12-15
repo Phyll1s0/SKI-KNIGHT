@@ -15,6 +15,8 @@ var _focus_time := 0.0
 const REACH_WINDOW := 0.12
 var _pending: Target
 var _reach_left := 0.0
+var _targets: Array[Target] = []
+var _passages: Array[Node2D] = []
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -33,10 +35,22 @@ func _refresh_key() -> void:
 func has_open_panel() -> bool:
 	return is_instance_valid(_panel) and _panel.has_open_panel()
 
+func register_target(target: Target) -> void:
+	_targets.append(target)
+
+func unregister_target(target: Target) -> void:
+	_targets.erase(target)
+	if _pending == target:
+		_pending = null
+	if focused == target:
+		focused = null
+	if _inspection == target:
+		_inspection = null
+		_observation_left = 0.0
+
 func _available_rider() -> Node2D:
-	if _blocked():
-		return null
-	return get_tree().get_first_node_in_group("player") as Node2D
+	var rider := SceneManager.current_rider()
+	return null if _blocked(rider) else rider
 
 func _nearest_target(player: Node2D, at_press := false) -> Target:
 	if player == null:
@@ -44,7 +58,7 @@ func _nearest_target(player: Node2D, at_press := false) -> Target:
 	var nearest: Target
 	var best := INF
 	var airborne: bool = player is CharacterBody2D and not player.is_on_floor()
-	for target: Target in get_tree().get_nodes_in_group("world_interaction_target"):
+	for target in _targets:
 		if not target.is_visible_in_tree() or not player.get_parent().is_ancestor_of(target):
 			continue
 		if airborne and not target.allows_airborne_reach():
@@ -69,7 +83,7 @@ func _approaching(player: CharacterBody2D) -> Target:
 		return null
 	var nearest: Target
 	var best := INF
-	for target: Target in get_tree().get_nodes_in_group("world_interaction_target"):
+	for target in _targets:
 		var radius := target.approach_radius()
 		if radius <= 0 or not target.is_visible_in_tree() or not player.get_parent().is_ancestor_of(target):
 			continue
@@ -106,6 +120,34 @@ func observe(target: Target, detail: String, memory := "") -> void:
 		NotificationManager.record_entry(detail, memory)
 
 
+# Gates speak only after a failed crossing. Their timers and unlock state can
+# change while the skier is stationary, so keep live sources rather than text.
+func note_passage(mouth: Node2D) -> void:
+	if not _passages.has(mouth):
+		_passages.append(mouth)
+
+func _passage_hint(player: Node2D) -> String:
+	var within := 116.0 * 116.0
+	var message := ""
+	for i in range(_passages.size() - 1, -1, -1):
+		var mouth := _passages[i]
+		if not is_instance_valid(mouth) or not mouth.is_inside_tree():
+			_passages.remove_at(i)
+			continue
+		var hint: String = mouth.blocked_hint()
+		if hint.is_empty():
+			_passages.remove_at(i)
+			continue
+		if not mouth.is_visible_in_tree() or not player.get_parent().is_ancestor_of(mouth):
+			continue
+		var offset := mouth.to_local(player.global_position)
+		if mouth.is_in_group(&"ability_gate"):
+			offset.y = maxf(0.0, absf(offset.y) - mouth.gate_height * 0.5)
+		if offset.length_squared() < within:
+			within = offset.length_squared()
+			message = hint
+	return message
+
 func _process(delta: float) -> void:
 	var player := _available_rider()
 	var previous := focused
@@ -120,19 +162,8 @@ func _process(delta: float) -> void:
 			key = ""
 		else:
 			_observation_left = 0.0
-	if player != null and not is_instance_valid(focused):
-		var within := 116.0 * 116.0
-		for exit: Node2D in get_tree().get_nodes_in_group("passage_cue"):
-			if not exit.is_visible_in_tree(): continue
-			var offset := exit.to_local(player.global_position)
-			if exit.is_in_group("ability_gate"):
-				offset.y = maxf(0.0, absf(offset.y) - exit.gate_height * 0.5)
-			var distance := offset.length_squared()
-			if distance < within:
-				var hint: String = exit.blocked_hint()
-				if not hint.is_empty():
-					within = distance
-					message = hint
+	if player != null and not is_instance_valid(focused) and not _passages.is_empty():
+		message = _passage_hint(player)
 	if player != null and not is_instance_valid(focused) and message.is_empty():
 		message = idle_caption
 		if not message.is_empty(): key = idle_keys
@@ -147,10 +178,9 @@ func _process(delta: float) -> void:
 			key = ""
 	caption.present(message, key, delta)
 
-func _blocked() -> bool:
+func _blocked(rider: CharacterBody2D = SceneManager.current_rider()) -> bool:
 	if get_tree().paused or has_open_panel() or SceneManager.is_world_input_blocked():
 		return true
-	var rider := get_tree().get_first_node_in_group("player")
 	return rider != null and (rider.get("_is_dead") == true or
 		(rider.has_method("is_traversing_depth") and (rider.is_traversing_depth() or rider.aboard_balloon)))
 

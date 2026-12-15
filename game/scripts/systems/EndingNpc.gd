@@ -22,7 +22,7 @@ func _ready() -> void:
 func can_focus() -> bool:
 	if _showing_quote:
 		return false
-	var skier := get_tree().get_first_node_in_group("player") as Node2D
+	var skier := SceneManager.current_rider()
 	if not is_instance_valid(skier):
 		return false
 	var gap := skier.global_position - global_position

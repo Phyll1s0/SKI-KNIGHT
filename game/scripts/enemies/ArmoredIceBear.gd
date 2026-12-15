@@ -129,11 +129,11 @@ func _physics_process(delta: float) -> void:
 	_state_timer += delta
 	_charge_timer = max(_charge_timer - delta, 0.0)
 
-	if not is_instance_valid(_player):
-		for node in get_tree().get_nodes_in_group("player"):
-			if _can_notice(node):
-				_player = node
-				break
+	var rider := SceneManager.current_rider()
+	if _player != rider:
+		_player = null
+		if rider != null and _can_notice(rider):
+			_player = rider
 
 	if not is_on_floor():
 		velocity.y += gravity * delta

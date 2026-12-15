@@ -42,6 +42,7 @@ func _run() -> void:
 	_test_title_placement_contract()
 	await _test_skill_gate_preview_and_safety()
 	await _test_frozen_mouth()
+	await _test_rider_handoff()
 	_restore_skills()
 	if _failures.is_empty():
 		print("MAP_GATE_FLOW_AUDIT_OK")
@@ -207,7 +208,10 @@ func _test_frozen_mouth() -> void:
 	_expect(InteractionFocus.caption.text == "霜封" and InteractionFocus.caption.binding.is_empty(),
 			"only a failed crossing briefly reveals frost, not a destination or requirement")
 	door._process(1.8)
+	await get_tree().process_frame
+	await get_tree().process_frame
 	_expect(door.blocked_hint().is_empty(), "waiting by the timber does not repeat the clue")
+	_expect(not InteractionFocus.caption.visible, "the caption expires even while the skier stands still")
 	await _at_mouth(door, player, -70.0)
 	await _at_mouth(door, player, 0.0)
 	_expect(not door.blocked_hint().is_empty(), "a new crossing can try the seal again")
@@ -217,8 +221,53 @@ func _test_frozen_mouth() -> void:
 	door.required_story_flag = ""
 	door.refresh_requirement_display()
 	_expect(door.blocked_hint().is_empty(), "unsealing the exit clears the clue immediately")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_expect(not InteractionFocus.caption.visible, "a newly passable mouth does not keep old frost text")
 	player.free()
 	door.free()
+
+
+func _test_rider_handoff() -> void:
+	var old := MockPlayer.new()
+	add_child(old)
+	_expect(SceneManager.current_rider() == old, "cache a skier on the first lookup")
+	var drop = preload("res://scenes/systems/EquipmentPickup.tscn").instantiate()
+	drop.runtime_drop = true
+	drop.pickup_delay = 0.05
+	add_child(drop)
+	await get_tree().create_timer(0.12).timeout
+	_expect(is_instance_valid(drop) and drop._require_player_reenter, "no instant reclaim at the fall site")
+	remove_child(old)
+	_expect(SceneManager.current_rider() == null, "detaching the old map invalidates its still-live rider")
+	var next := MockPlayer.new()
+	next.position.x = 100
+	add_child(next)
+	_expect(SceneManager.current_rider() == next, "the replacement can be found before freeing the old skier")
+	old.free()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_expect(is_instance_valid(drop) and not drop._require_player_reenter, "replacement left the drop radius")
+	next.position.x = 40
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_expect(not is_instance_valid(drop), "pick up at the edge of the original radius")
+	var note = preload("res://scenes/systems/PaperNote.tscn").instantiate()
+	for visit in 2:
+		add_child(note)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_expect(note.can_focus() and InteractionFocus._targets.count(note) == 1, "one live note per visit")
+		InteractionFocus._pending = note
+		InteractionFocus._reach_left = InteractionFocus.REACH_WINDOW
+		InteractionFocus.observe(note, "…")
+		remove_child(note)
+		_expect(not InteractionFocus._targets.has(note), "the unloaded note no longer competes for focus")
+		_expect(InteractionFocus._pending == null and InteractionFocus._inspection == null,
+			"an early press and a passing observation cannot follow a reattached note")
+	note.free()
+	next.free()
+	_expect(SceneManager.current_rider() == null, "forget a freed skier")
 
 
 func _at_mouth(door: Area2D, player: CharacterBody2D, offset: float) -> void:
