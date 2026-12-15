@@ -84,6 +84,10 @@ def main():
                  else [game / "tests" / (n + "Audit.tscn") for n in SUITES[options.suite]])
         if not tests:
             return 1
+        if any(test.stem == "VisualAudioAudit" for test in tests):
+            for builder in ("build_generated_atlases.py", "build_audio_assets.py"):
+                if not (game / "tools" / builder).is_file():
+                    raise SystemExit(f"Missing project tool: {builder}")
         cases = [(test.stem, ["res://tests/" + test.name]) for test in tests]
         if any(test.stem == "HomecomingAudit" for test in tests):
             cases.append(("HomecomingAudit (keyboard)", ["res://tests/HomecomingAudit.tscn", "--", "keyboard"]))
