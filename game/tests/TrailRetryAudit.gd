@@ -14,10 +14,27 @@ func _run() -> void:
 	for chapter in ["GlacierMaze","BlizzardHighlands","IceCave","SnowyPeak"]:
 		await _retry(chapter)
 	PlaytestTelemetry.discard_session()
+	await _leave_during_fade()
 	SoundManager._release_all_audio_for_shutdown()
 	for issue in failures: push_error(issue)
 	if failures.is_empty(): print("TRAIL_RETRY_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _leave_during_fade() -> void:
+	var rider = preload("res://scenes/player/Player.tscn").instantiate()
+	var ice = preload("res://scenes/systems/BreakableIcePlatform.tscn").instantiate()
+	add_child(rider)
+	add_child(ice)
+	rider.set_physics_process(false)
+	ice._crack()
+	rider.die()
+	await _frames(5)
+	_expect(ice._breaking and rider._is_dead, "interrupt both effects before completion")
+	rider.queue_free()
+	ice.queue_free()
+	GameManager.clear_death_retry_state()
+	await _frames(70)
+	_expect(get_tree().current_scene == self, "a discarded rider cannot reload the room")
 
 func _options() -> void:
 	var menu = load("res://scenes/ui/PauseMenu.tscn").instantiate()
@@ -159,6 +176,11 @@ func _retry(chapter: String) -> void:
 			"the public approach has no second arena floor or grille")
 		_expect(map.get_node("CourtEntry").position.y < -8000 and map.get_node("CourtReturn").locked() and not map.get_node("CourtReturn").can_focus(),
 			"the only sealed entrance is inside the crucible")
+	var drop_policy: bool = map.drop_equipment_on_death
+	for enabled in [true, false]:
+		map.drop_equipment_on_death = enabled
+		_expect(map._player._should_drop_equipment_on_death() == enabled, chapter+" honors the room's drop policy")
+	map.drop_equipment_on_death = drop_policy
 	map._player.travel_rescue_passage(map.get_node(gate).position+Vector2.UP*29)
 	await _frames(40)
 	_press_interact()

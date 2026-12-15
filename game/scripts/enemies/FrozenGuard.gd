@@ -23,6 +23,7 @@ const Pivot := preload("res://scripts/effects/VaultPivot.gd")
 const _GENERATED_SPRITE_SCALE := Vector2(1.14, 1.14)
 
 signal defeated
+signal _intro_settled
 
 # ── Stats ──────────────────────────────────────────────────
 @export var max_hp: int = 1030
@@ -260,18 +261,24 @@ func play_narrative_intro_pose() -> void:
 	_set_facing(_player.global_position.x - global_position.x if is_instance_valid(_player) else -1.0)
 	_change_state(State.BASH_WINDUP)
 	if _using_generated_sheet:
-		var brace := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		brace.tween_method(_set_shield_brace, 0.0, 1.0, 0.42)
-		await brace.finished
-		_spawn_narrative_gate_seal()
-		var settle := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		settle.tween_method(_set_shield_brace, 1.0, 0.0, 0.34)
-		await settle.finished
+		_brace_entry()
+		await _intro_settled
 	_combat_grace_timer = maxf(_combat_grace_timer, 1.35)
 	_recovery_duration = 0.75
 	_narrative_intro_active = false
 	_change_state(State.RECOVERY)
 	counter_open = false
+
+func _brace_entry() -> void:
+	var brace := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	brace.tween_method(_set_shield_brace, 0.0, 1.0, 0.42)
+	brace.finished.connect(_settle_intro)
+
+func _settle_intro() -> void:
+	_spawn_narrative_gate_seal()
+	var settle := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	settle.tween_method(_set_shield_brace, 1.0, 0.0, 0.34)
+	settle.finished.connect(_intro_settled.emit)
 
 func _set_shield_brace(t: float) -> void:
 	sprite.texture = STANCE

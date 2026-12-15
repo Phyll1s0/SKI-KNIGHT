@@ -1437,7 +1437,9 @@ func die(fell_into_pit: bool = false) -> void:
 	tween.parallel().tween_property(sprite, "modulate:a", 0.0, 0.5)
 
 	# “死亡完成”后自动回到最近复活点
-	await tween.finished
+	tween.tween_callback(_finish_death)
+
+func _finish_death() -> void:
 	GameManager.clear_death_retry_state()
 	respawn()
 
@@ -1469,7 +1471,7 @@ func _should_drop_equipment_on_death() -> bool:
 	var current_scene: Node = get_tree().current_scene
 	if current_scene == null:
 		return false
-	return bool(current_scene.get("drop_equipment_on_death"))
+	return current_scene.get("drop_equipment_on_death") == true
 
 func _drop_equipped_items(fell_into_pit: bool) -> void:
 	var items := EquipmentManager.get_equipped_items()
