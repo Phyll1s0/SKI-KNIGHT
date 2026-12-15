@@ -142,14 +142,10 @@ func _apply_level_bonus() -> void:
 
 # ── 进化（击败 Boss 后调用）──────────────────────────────────
 func evolve() -> void:
-	if evolution_count >= 3:
+	if evolution_count >= SkillManager.KEEPER_TURNS.size():
 		return
 	evolution_count += 1
-	# 自动根据进化次数解锁对应技能
-	match evolution_count:
-		1: SkillManager.unlock(SkillManager.Skill.PARALLEL_SKIING)
-		2: SkillManager.unlock(SkillManager.Skill.BACK_FLIP)
-		3: SkillManager.unlock(SkillManager.Skill.CARVING)
+	SkillManager.unlock(SkillManager.KEEPER_TURNS[evolution_count - 1])
 	gain_exp(0)
 	evolved.emit(evolution_count)
 

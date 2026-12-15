@@ -1,5 +1,6 @@
 extends "res://tests/FirstAscentAudit.gd"
 
+const Voice := preload("res://scripts/ui/TrailVoice.gd")
 # Full, input-only run. The default pad route takes the high line; passing
 # -- keyboard checks the ordinary valley descent with the same four fights.
 # -- retry takes one real loss per chamber before playing to win.
@@ -347,14 +348,23 @@ func _court(x: int, room: String, actor: String, flag: String) -> bool:
 	_check_keeper_memory(room, saved)
 	var line: String = {"star_vault":"牵绳", "wind_chapel":"铁梯", "chain_crucible":"横梁",
 		"crown_sanctum":"他们叫我王。其实，我只是最后一扇门。"}[room]
-	var echo := rider.get_parent().get_node_or_null("HUD/Echo") as Label
-	_expect(echo != null and line in echo.text, "the open door leaves one unprompted echo in " + room)
+	var echo := rider.get_parent().get_node_or_null("HUD/Echo") as Voice
+	var keeper: String = {"star_vault":"岚爪", "wind_chapel":"赫尔岑", "chain_crucible":"奥尔玛",
+		"crown_sanctum":"雪王"}[room]
+	_expect(echo != null and line in echo.line.text and echo.speaker.text == keeper
+		and echo.speaker.get_theme_font("font") == Voice.Ink.BRUSH_FACE
+		and echo.line.get_theme_font("font") == Voice.Ink.PRINT_FACE,
+		"the open door leaves one signed, readable echo in " + room)
 	_expect(saved.gold == purse + reward and GameManager.gold == saved.gold,
 		room + " deposits the full purse before saving, without a second payout")
 	await _stop_at(2580 if room == "star_vault" else 2950)
 	await _tap(KEY_F)
-	await _frames(70 if room == "wind_chapel" else 75)
+	await _frames(20)
+	if room != "crown_sanctum":
+		await _watch_upgrade({"star_vault":"平行式", "wind_chapel":"后空翻", "chain_crucible":"卡宾"}[room])
+	await _frames(50 if room == "wind_chapel" else 55)
 	_expect(GameManager.current_room_id != room, "the defeated keeper releases " + room)
+	_expect(not get_tree().has_group("story_echo"), "the keeper's voice does not follow through the door")
 	return true
 
 # Inspect the victory save itself. The ordinary and complete routes reach
@@ -599,8 +609,8 @@ func _descend() -> void:
 	for flag in ["descent_homecoming_complete", "ending_village_intro_seen"]:
 		_expect(saved.story_flags.get(flag, false), "missing village flag: " + flag)
 	_expect(saved.respawn_scene.ends_with("EndingVillage.tscn"), "resume in the village")
-	var echo := rider.get_parent().get_node_or_null("HUD/Echo") as Label
-	_expect(echo != null and echo.is_visible_in_tree() and echo.text in saved.story_log.entries.firelight_home.body,
+	var echo := rider.get_parent().get_node_or_null("HUD/Echo") as Voice
+	_expect(echo != null and echo.is_visible_in_tree() and echo.line.text in saved.story_log.entries.firelight_home.body,
 		"the first line at home is visible without opening the journal")
 	for trail in ["TestMap", "GlacierMaze"]:
 		var across: float = _crossings.get(trail, 0.0)

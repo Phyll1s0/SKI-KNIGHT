@@ -264,7 +264,10 @@ func _test_vfx_runtime() -> void:
 	var slash := hit_effect.get_node_or_null("IceSlash") as Sprite2D
 	_expect(hit_effect.get_script() != null and slash != null and slash.texture != null, "hit effect uses the generated ice slash texture")
 	hit_effect.free()
-	_expect(SceneManager.get_node_or_null("OverlayCanvas/StoryChimeMotes") != null, "story quote overlay owns generated chime motes")
+	var conversation := SceneManager._conversation
+	_expect(conversation.motes.get_parent() == conversation and conversation.is_inside_tree()
+		and conversation.motes.texture == preload("res://assets/generated/effects/story_chime_motes_effect.png"),
+		"the conversation owns the generated chime motes and fades with them")
 	var player_source := FileAccess.get_file_as_string("res://scripts/player/Player.gd")
 	var crack_source := FileAccess.get_file_as_string("res://scripts/systems/BreakableIcePlatform.gd")
 	var cue := BossAttackTelegraph.new()

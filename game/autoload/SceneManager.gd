@@ -10,10 +10,8 @@ const SAVE_RESPAWN_POINT := "__SAVE_RESPAWN__"
 const COURT_RETRY := "__COURT_RETRY__"
 const STORY_QUOTE_DURATION := 5.0
 const STORY_QUOTE_FADE_DURATION := 0.45
-const Ink := preload("res://scripts/ui/SummitUI.gd")
 const UI_FONT_PATH := "res://assets/fonts/NotoSansCJKsc-Regular.otf"
 const UI_DEFAULT_FONT_SIZE := 16
-const STORY_CHIME_MOTES_TEXTURE := preload("res://assets/generated/effects/story_chime_motes_effect.png")
 
 var _target_scene: String = ""
 var _spawn_point_name: String = "DefaultSpawn"
@@ -26,10 +24,7 @@ var _ui_theme: Theme = null
 # 运行时创建的遮罩节点（避免依赖外部 .tscn）
 var _overlay: ColorRect = null
 var _canvas: CanvasLayer = null
-var _conversation := TextureRect.new()
-var _speaker := Label.new()
-var _story_label := Label.new()
-var _story_motes: Sprite2D = null
+var _conversation := preload("res://scripts/ui/TrailVoice.gd").new()
 var _chapter := preload("res://scripts/ui/ChapterTitle.gd").new()
 var _introducing := false
 
@@ -55,54 +50,9 @@ func _ready() -> void:
 	_chapter.name = "ChapterTitle"
 	_canvas.add_child(_chapter)
 
-	_setup_conversation()
-
-
-func _setup_conversation() -> void:
-	# Leave the village and both speakers in view. The black travel fade belongs
-	# to scene changes only, never to a conversation or a stone inscription.
-	var shade := GradientTexture2D.new()
-	shade.width = 1
-	shade.height = 512
-	shade.fill_to = Vector2.DOWN
-	shade.gradient = Gradient.new()
-	shade.gradient.offsets = PackedFloat32Array([0, 0.23, 0.5, 0.8])
-	shade.gradient.colors = PackedColorArray([Color("#04111de6"), Color("#04111dd8"),
-		Color("#04111d44"), Color("#04111d00")])
 	_conversation.name = "Conversation"
-	_conversation.texture = shade
-	_conversation.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_conversation.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_conversation.hide()
 	_canvas.add_child(_conversation)
-	_conversation.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-	_story_motes = Sprite2D.new()
-	_story_motes.name = "StoryChimeMotes"
-	_story_motes.texture = STORY_CHIME_MOTES_TEXTURE
-	_story_motes.hide()
-	_canvas.add_child(_story_motes)
-
-	var lines := VBoxContainer.new()
-	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lines.alignment = BoxContainer.ALIGNMENT_CENTER
-	_conversation.add_child(lines)
-	lines.anchor_left = 0.1
-	lines.anchor_right = 0.9
-	lines.anchor_top = 0.075
-	lines.anchor_bottom = 0.34
-	for label in [_speaker, _story_label]:
-		lines.add_child(label)
-		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.add_theme_color_override("font_outline_color", Color("#02101ec0"))
-		label.add_theme_constant_override("outline_size", 4)
-	Ink.heading(_speaker, 32)
-	_speaker.add_theme_color_override("font_color", Ink.GOLD)
-	_story_label.add_theme_font_override("font", get_ui_font())
-	_story_label.add_theme_font_size_override("font_size", 23)
-	_story_label.add_theme_color_override("font_color", Ink.IVORY)
-	_story_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
 func go_to(scene_path: String, spawn_point: String = "DefaultSpawn", chapter_entry := false) -> void:
@@ -182,14 +132,9 @@ func show_story_quote(text: String, total_duration: float = STORY_QUOTE_DURATION
 	var did_pause_tree: bool = not get_tree().paused
 	if did_pause_tree:
 		get_tree().paused = true
-	_speaker.visible = not speaker.is_empty()
-	Ink.set_title(_speaker, speaker)
-	_story_label.text = quote_text
-	_conversation.modulate.a = 0.0
+	_conversation.write(speaker, quote_text)
+	_conversation.illuminate(0.0, 0.0)
 	_conversation.show()
-	_story_motes.position = get_viewport().get_visible_rect().size * Vector2(0.5, 0.07)
-	_story_motes.modulate.a = 0.0
-	_story_motes.show()
 	# Only a conversation or a tablet the player opened uses this overlay.
 	# Keep a single playback clock so even a skip during fade-in leaves no tween behind.
 	_close_quote = false
@@ -197,13 +142,9 @@ func show_story_quote(text: String, total_duration: float = STORY_QUOTE_DURATION
 	while elapsed < total_duration and not _close_quote and not _is_transitioning:
 		var envelope := minf(elapsed, total_duration-elapsed)
 		var ink := smoothstep(0.0, STORY_QUOTE_FADE_DURATION, envelope)
-		_conversation.modulate.a = ink
-		_story_motes.modulate.a = ink * 0.32
-		_story_motes.scale = Vector2.ONE * lerpf(0.45, 0.61, elapsed/total_duration)
-		_story_motes.rotation = lerpf(-0.04, 0.04, elapsed/total_duration)
+		_conversation.illuminate(ink, elapsed / total_duration)
 		await get_tree().process_frame
 		elapsed += get_process_delta_time()
-	_story_motes.hide()
 	_conversation.hide()
 	if did_pause_tree:
 		get_tree().paused = false

@@ -171,7 +171,8 @@ func _restore() -> void:
 	GameManager.set_story_flag(flag)
 	SaveSystem.save()
 	var fit: Dictionary = EquipmentManager.FITTINGS[plan.slot]
-	NotificationManager.show_item_acquired(fit.label,fit.effect)
+	NotificationManager.record_entry(fit.label,fit.effect)
+	preload("res://scripts/ui/GearReveal.gd").on_departure(rider, plan.slot, fit.label, fit.effect)
 
 func _process(_delta: float) -> void:
 	if not is_instance_valid(rider) or absf(rider.global_position.y-global_position.y)>1600: return

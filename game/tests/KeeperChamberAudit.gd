@@ -71,7 +71,9 @@ func _run() -> void:
 		_expect(not back.locked() and not back.mouth.barrier.visible, chapter + " clears the seal with the collision")
 		_expect(InteractionFocus.focused==back,chapter+" return door has input focus")
 		_press_interact()
-		await _frames(65)
+		await _frames(30)
+		await _watch_upgrade()
+		await _frames(35)
 		_expect(camera.zoom==trail_zoom and rider.position.distance_to(gate.position)<100,chapter+" returns to the original trail")
 		_expect(not map.get_node("HUD").has_node("BossGauge"),chapter+" leaves no keeper gauge on the trail")
 		get_tree().current_scene = self

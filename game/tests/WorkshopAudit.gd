@@ -60,7 +60,10 @@ func _cross(door, destination: String) -> void:
 	_expect(InteractionFocus.focused==door,"focus "+door.name+" at "+str(door.rider.global_position))
 	Input.action_press("brake")
 	_press_interact()
-	await _frames(60)
+	await _frames(24)
+	if door.name == &"Gate1":
+		await _watch_upgrade(EquipmentManager.FITTINGS[door.get_parent().plan.slot].label)
+	await _frames(36)
 	Input.action_release("brake")
 	_expect(GameManager.current_room_id==destination,"expected "+destination+" got "+GameManager.current_room_id)
 

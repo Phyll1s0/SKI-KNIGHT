@@ -111,7 +111,9 @@ func _run() -> void:
 	_expect(saved is Dictionary and saved.story_flags.get("boss1_defeated", false), "victory autosaved")
 	await _stop_at(2580)
 	await _tap(KEY_F)
-	await _frames(75)
+	await _frames(20)
+	await _watch_upgrade("平行式")
+	await _frames(55)
 	await _leave_haul()
 	await _stop_at(8140)
 	await _tap(KEY_F)
@@ -433,6 +435,8 @@ func _tap(key: Key) -> void:
 	await _frames(2)
 	_hold([])
 	await _frames(5)
+	if get_tree().has_group("gear_reveal"):
+		await _watch_upgrade()
 
 func _hold(next: Array) -> void:
 	if GameManager.developer_mode_enabled:

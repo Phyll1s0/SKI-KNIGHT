@@ -1,5 +1,6 @@
 extends Node2D
 
+const Voice := preload("res://scripts/ui/TrailVoice.gd")
 var failures: Array[String] = []
 
 func _ready() -> void:
@@ -185,7 +186,7 @@ func _check_return_visits() -> void:
 	child.use_focused()
 	await get_tree().create_timer(0.5).timeout
 	_check(SceneManager.is_world_input_blocked() and SceneManager._conversation.visible
-		and SceneManager._speaker.text == child.display_name and SceneManager._story_label.text == child.get_resolved_dialogue()
+		and SceneManager._conversation.speaker.text == child.display_name and SceneManager._conversation.line.text == child.get_resolved_dialogue()
 		and is_zero_approx(SceneManager._overlay.color.a), "conversation keeps the village visible with a separate speaker")
 	_tap_interact()
 	for i in 2:
@@ -193,7 +194,7 @@ func _check_return_visits() -> void:
 	_check(not child._showing_quote and not SceneManager._conversation.visible and not get_tree().paused,
 		"interact dismisses the conversation without pausing the route")
 	SceneManager.show_story_quote("白夜", 0.6)
-	_check(not SceneManager._speaker.visible, "a stone does not inherit the last speaker")
+	_check(not SceneManager._conversation.speaker.visible, "a stone does not inherit the last speaker")
 	_tap_interact()
 	for i in 2:
 		await get_tree().process_frame
@@ -201,8 +202,8 @@ func _check_return_visits() -> void:
 		"closing an inscription during its fade leaves no input lock")
 	var first := StoryLogManager.get_entry("firelight_home")
 	_check(not first.is_empty() and first.body.count("\n") == 0, "first homecoming before the collections")
-	var echo := village.get_node_or_null("HUD/Echo") as Label
-	_check(echo != null and echo.text == first.body and not get_tree().paused, "a single line, not a modal")
+	var echo := village.get_node_or_null("HUD/Echo") as Voice
+	_check(echo != null and echo.line.text == first.body and not get_tree().paused, "a single line, not a modal")
 	if echo:
 		get_tree().paused = true
 		await get_tree().process_frame

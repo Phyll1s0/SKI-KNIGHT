@@ -170,6 +170,8 @@ func _check_ride() -> void:
 	var notice = Achievements.get_node("Notice")
 	_expect(not notice.visible and map.get_node("HUD/Echo").visible, "a medal waits for the story line")
 	await _frames(240)
+	_expect(not map.get_node("HUD").has_node("Echo") and not notice.visible, "leave a beat for an immediate departure")
+	await _frames(17)
 	_expect(events == ["moon_song_returned", "return_ice"] and notice.visible, "single queued toast per achievement")
 	_expect(not get_tree().paused and not SaveSystem.has_save(), "cosmetic rewards neither pause nor create a journey")
 	await _key(KEY_ESCAPE)

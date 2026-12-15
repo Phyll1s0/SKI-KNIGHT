@@ -3,6 +3,8 @@ extends CanvasLayer
 # Field pages are a snapshot. Only the camp can change a loadout.
 const INK := preload("res://scripts/ui/SummitUI.gd")
 const FOLIO := preload("res://scripts/ui/FieldFolio.gd")
+const Details := preload("res://scripts/ui/GearDetails.gd")
+var details: Details
 var gear := false
 var heading: Label
 var strip: HBoxContainer
@@ -18,6 +20,8 @@ func _ready() -> void:
 	hide()
 
 func _input(event: InputEvent) -> void:
+	if details and details.visible:
+		return
 	if event.is_action_pressed("field_kit") and not (visible and event.is_action_pressed("ui_down")):
 		if visible:
 			_close()
@@ -97,9 +101,13 @@ func _build() -> void:
 	INK.style_button(leave)
 	leave.pressed.connect(_close)
 	body.add_child(leave)
+	details = Details.new()
+	add_child(details)
+	details.closed.connect(func(slot: int): strip.get_child(EquipmentManager.REFITS.keys().find(slot)).grab_focus())
 
 func _show_page(equipment: bool) -> void:
 	gear = equipment
+	detail.visible = not gear
 	for old in strip.get_children():
 		strip.remove_child(old)
 		old.queue_free()
@@ -110,24 +118,11 @@ func _show_page(equipment: bool) -> void:
 		if next > 0:
 			summary.text += "     ·     经验  %d / %d" % [GameManager.player_exp,next]
 		for slot: EquipmentManager.Slot in EquipmentManager.REFITS:
-			var active := EquipmentManager.refit_equipped(slot)
-			var recipe: Dictionary = EquipmentManager.REFITS[slot]
-			var perk := "%s +%d%s" % [recipe.stat,EquipmentManager.refit_bonus(slot),"" if slot==EquipmentManager.Slot.SUIT else "%"]
-			if slot == EquipmentManager.Slot.SNOWBOARD:
-				perk = "疾滑双板" if EquipmentManager.has_equipment(slot) else "初行双板"
-				if EquipmentManager.refit_bonus(slot) > 0:
-					perk += "    ·    转向 +%d%%" % EquipmentManager.refit_bonus(slot)
-			elif slot == EquipmentManager.Slot.GOGGLES:
-				perk = "攻击距离 +%d%%    ·    伤害 +%d%%" % [roundi(100*EquipmentManager.attack_range_bonus()),roundi(100*EquipmentManager.attack_damage_bonus())]
-			elif slot == EquipmentManager.Slot.SUIT:
-				perk = "防寒" if EquipmentManager.refit_bonus(slot)==0 else "防寒    ·    " + perk
-			elif slot == EquipmentManager.Slot.HELMET:
-				perk = "碰撞减伤 %d%%    ·    击退减免 %d%%" % [roundi(100*EquipmentManager.collision_damage_reduction()),roundi(100*(1-EquipmentManager.knockback_received_multiplier()))]
-			if slot == EquipmentManager.Slot.SNOWBOARD and GameManager.has_story_flag("cirque_cloud_spurs"):
-				perk += "    ·    逆风齿蜡  上坡 +24%"
-			if EquipmentManager.fitted(slot) and slot == EquipmentManager.Slot.SNOWBOARD:
-				perk += "    ·    " + EquipmentManager.FITTINGS[slot].effect
-			_tile(EquipmentManager.gear_icon(slot),EquipmentManager.EQUIPMENT_ICON_PATHS[slot].label,perk if active else "未装备",active)
+			_tile(EquipmentManager.gear_icon(slot), EquipmentManager.gear_name(slot),
+				"", EquipmentManager.refit_equipped(slot))
+			var button := strip.get_child(-1) as Button
+			button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			button.pressed.connect(details.open.bind(slot, false))
 	else:
 		INK.set_title(heading, "雪誓徽记")
 		summary.text = "誓位    %d  /  %d" % [SnowOathManager.get_used_capacity(),SnowOathManager.get_capacity()]

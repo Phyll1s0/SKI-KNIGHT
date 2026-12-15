@@ -38,6 +38,7 @@ const REFITS := {
 		"sources":{"well_vane_part":"帆轴天窗", "well_lune_part":"月弧天台"}},
 }
 const MAX_REFIT := 2
+const BASE_SKI_SPEED := 580
 
 # Permanent fittings follow their host gear. No mutable stat to stack on reload.
 const FITTINGS := {
@@ -51,6 +52,15 @@ func fitted(slot: Slot) -> bool:
 
 func steering_multiplier() -> float:
 	return 1.2 if fitted(Slot.SNOWBOARD) else 1.0
+
+func gear_name(slot: Slot) -> String:
+	if slot == Slot.SNOWBOARD:
+		return "疾滑双板" if has_equipment(slot) else "初行双板"
+	if slot == Slot.GOGGLES and has_lighting():
+		return "雪镜 II"
+	if slot == Slot.SUIT and is_cold_proof():
+		return "高级雪服"
+	return EQUIPMENT_ICON_PATHS[slot].label
 
 func gear_icon(slot: Slot) -> AtlasTexture:
 	var icon := AtlasTexture.new()
@@ -187,9 +197,11 @@ func collision_damage_reduction() -> float:
 		_: return 0.0
 
 # 头盔：减少受击时的横向击退速度
-func knockback_received_multiplier() -> float:
-	var base := 0.5 - refit_bonus(Slot.HELMET) * 0.01 if has_equipment(Slot.HELMET) else 1.0
-	return base * (0.8 if fitted(Slot.HELMET) else 1.0)
+func knockback_received_multiplier(added_ranks := 0) -> float:
+	if not has_equipment(Slot.HELMET):
+		return 1.0
+	var bonus := refit_bonus(Slot.HELMET) + added_ranks * int(REFITS[Slot.HELMET].step)
+	return (0.5 - bonus * 0.01) * (0.8 if fitted(Slot.HELMET) else 1.0)
 
 # 头盔：减少坠落伤害
 func fall_damage_reduction() -> float:

@@ -1,5 +1,6 @@
 extends CharacterBody2D
 
+signal passage_covered
 signal attack_performed(world_position: Vector2, snowflow_ratio: float)
 signal landed(descent: float)
 
@@ -83,7 +84,7 @@ const _BLONDE_SKIN_EQUIPPED_FLAG := "heroine_blonde_skin_equipped"
 const _SNOW_SPRAY_MIN_SPEED: float = 120.0
 const _SNOWFLOW_TIER_ONE_DAMAGE_MULT: float = 1.15
 const _SNOWFLOW_TIER_TWO_DAMAGE_MULT: float = 1.30
-const _BASE_MAX_SKI_SPEED: float = 580.0
+const _BASE_MAX_SKI_SPEED: float = EquipmentManager.BASE_SKI_SPEED
 const _COYOTE_TIME: float = 0.13
 const _JUMP_BUFFER_TIME: float = 0.15
 const _ATTACK_BUFFER_TIME: float = 0.18
@@ -189,6 +190,7 @@ func _ready() -> void:
 	if not GameManager.story_flag_changed.is_connected(_on_story_flag_changed):
 		GameManager.story_flag_changed.connect(_on_story_flag_changed)
 	EquipmentManager.equipment_changed.connect(_on_equipment_changed)
+	SkillManager.skill_unlocked.connect(func(_skill: int): _apply_equipment_stats())
 	_apply_equipment_stats()
 	# 玩家在 layer 2，不与敌人体 (layer 3) 发生物理碰撞
 	set_collision_layer_value(1, false)
@@ -689,6 +691,8 @@ func _step_depth_passage(dt: float) -> void:
 		rate = _depth_carriage.RATE
 	_depth_elapsed += dt * rate
 	if previous < _DEPTH_IN and _depth_elapsed >= _DEPTH_IN:
+		if not _flag_recovery:
+			passage_covered.emit()
 		_place_in_passage(_depth_target if _flag_recovery else _seat_passage_exit(_depth_target))
 		# A missed flag starts airborne. Seat the skis while the screen is covered
 		# so the first visible tick can accept a grounded push, not a second jump.

@@ -16,6 +16,7 @@ const ICE_PULSE_OATH_COST := 60
 const ICE_PULSE_OATH_FLAG := "oath_ice_pulse_purchased"
 
 const Relics := preload("res://scripts/systems/TrailRelics.gd")
+const Reveal := preload("res://scripts/ui/GearReveal.gd")
 const Leaf := preload("res://scripts/ui/OutfitterLeaf.gd")
 const Slots := preload("res://autoload/EquipmentManager.gd").Slot
 const OATH := -1
@@ -100,9 +101,11 @@ func _refresh_ui(_amount: int = 0) -> void:
 	shop_panel.refresh_focus()
 
 func _purchase(id: int, persist := true) -> bool:
+	if is_inside_tree() and Reveal.active(get_tree()): return false
 	if id not in _shelf or _owned(id) or not _missing(id).is_empty(): return false
 	var price: int = OFFERS[id][2]
 	if GameManager.gold < price: return false
+	var gain := ""
 	if id == OATH:
 		GameManager.set_story_flag(ICE_PULSE_OATH_FLAG,true)
 		SnowOathManager.sync_progress_unlocks(true)
@@ -115,10 +118,13 @@ func _purchase(id: int, persist := true) -> bool:
 		if is_new:
 			var notice := NotificationManager.get_equipment_description(id,level)
 			NotificationManager.record_entry(notice.name,notice.desc)
+			gain = "照明 · 攻击距离 +10% · 伤害 +20%" if id == Slots.GOGGLES else notice.desc
 	# gold_changed redraws the shelf after both the item and its ingredients have changed.
 	GameManager.add_gold(-price)
 	PlaytestTelemetry.record_purchase(OFFERS[id][0],price)
 	if persist: SaveSystem.save()
+	if _open and not gain.is_empty():
+		Reveal.play(self, id, OFFERS[id][0], gain)
 	return true
 
 func purchase_ice_pulse_oath(persist_progress: bool = true) -> bool:

@@ -93,6 +93,8 @@ func _run() -> void:
 			await _test_outfitter(target, workshop)
 			buy.grab_focus()
 			buy.pressed.emit()
+			await _watch_upgrade("头盔")
+			_expect(get_tree().paused and target.has_open_panel(), "the shop keeps its pause after the reveal")
 			_expect(not buy.visible and target.shop_panel.leave.has_focus(),"only exit takes focus once the stock is locked")
 			buy.pressed.emit()
 			_expect(GameManager.gold == 15 and EquipmentManager.has_equipment(EquipmentManager.Slot.HELMET),

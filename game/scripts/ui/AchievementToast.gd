@@ -10,6 +10,7 @@ var _banner: Control
 var _title: Label
 var _seal: TextureRect
 var _elapsed := 0.0
+var _settle := 0.0
 
 
 func _ready() -> void:
@@ -51,13 +52,23 @@ func _process(delta: float) -> void:
 	if path == MENU:
 		_pending.clear()
 		_elapsed = 0.0
+		_settle = 0.0
 		hide()
 		set_process(false)
 		return
+	# Don't start a banner in the gap between a keeper's last line and the door fade.
+	var rider := get_tree().get_first_node_in_group("player")
+	if get_tree().has_group("story_echo") or (rider and rider.has_method("is_traversing_depth") and rider.is_traversing_depth()):
+		_settle = 0.3
+		hide()
+		return
 	if not path.begins_with("res://scenes/maps/") or get_tree().paused \
-			or SceneManager.is_world_input_blocked() or NotificationManager.is_busy() or get_tree().has_group("story_echo") \
+			or SceneManager.is_world_input_blocked() or NotificationManager.is_busy() \
 			or GameManager.player_hp <= 0 or GameManager.developer_mode_enabled:
 		hide()
+		return
+	if _settle > 0.0:
+		_settle -= delta
 		return
 	if _elapsed == 0.0:
 		if _banner == null:

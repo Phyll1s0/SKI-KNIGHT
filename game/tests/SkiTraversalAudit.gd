@@ -38,6 +38,17 @@ func _press_interact() -> void:
 	event.pressed = false
 	get_viewport().push_input(event)
 
+func _watch_upgrade(expected := "") -> void:
+	var clip = get_tree().get_first_node_in_group("gear_reveal")
+	if not expected.is_empty():
+		_expect(clip != null and clip.is_visible_in_tree() and get_tree().paused
+			and clip.title == expected and not clip.gain.is_empty(), "missing upgrade: " + expected)
+	if clip == null: return
+	for tick in 246:
+		if not is_instance_valid(clip) or not clip.is_inside_tree(): return
+		await get_tree().physics_frame
+	_expect(false, "upgrade did not yield control: " + expected)
+
 func _frames(n: int) -> void:
 	for i in n:
 		await get_tree().physics_frame

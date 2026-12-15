@@ -1331,6 +1331,9 @@ func _use(x: int, expect: String = "", k: Key = KEY_F) -> void:
 	if not expect.is_empty():
 		_expect(thing != null and thing.name == expect, "use " + expect + " at " + str(x))
 	await _tap(k)
+	if expect == "Gate1":
+		await _frames(14)
+		await _watch_upgrade()
 	if SceneManager.is_world_input_blocked():
 		if SceneManager._is_showing_story_quote:
 			await _tap(KEY_F)

@@ -306,7 +306,7 @@ func _on_boss2_defeated() -> void:
 	if StoryLogManager.is_read("woven_shelter"):
 		ending += "\n她捻起我袖上的红线：「门帘添了绒？这下能摘手套了。」"
 	StoryLogManager.add_postscript(_BOSS2_IDENTITY_ENTRY_ID, ending)
-	$HUD.show_echo("赫尔岑放平铜盾，露出一架垂进井里的铁梯。")
+	$HUD.show_echo("她放平铜盾，露出一架垂进井里的铁梯。", "赫尔岑")
 	SaveSystem.save()
 
 func _set_ice_cave_portal_unlocked(is_unlocked: bool) -> void:

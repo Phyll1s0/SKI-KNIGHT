@@ -5,6 +5,12 @@ const HELMET := EquipmentManager.Slot.HELMET
 const LENS := EquipmentManager.Slot.GOGGLES
 const SUIT := EquipmentManager.Slot.SUIT
 
+func _effects(page: Control) -> String:
+	var lines := PackedStringArray()
+	for cell in page.rows.find_children("*", "Label", true, false):
+		lines.append(cell.text)
+	return " ".join(lines)
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_run.call_deferred()
@@ -51,6 +57,53 @@ func _gear_roundtrip() -> void:
 	SaveSystem.select_slot(original)
 	SaveSystem.apply_progress(SaveSystem._read_slot(), true)
 
+
+func _check_fitted_pages() -> void:
+	const Bench := preload("res://scripts/ui/RefitBench.gd")
+	var bench := Bench.new()
+	add_child(bench)
+	get_tree().paused = true
+	_expect(not get_tree().has_group("gear_reveal"), "loading all five slots never replays upgrades")
+	for skill in SkillManager.KEEPER_TURNS:
+		SkillManager.unlock(skill)
+	for flag in ["cirque_cloud_spurs", "workshop_vane", "workshop_prism", "workshop_lune"]:
+		GameManager.set_story_flag(flag)
+	bench.open(true)
+	bench.slots[BOARD].pressed.emit()
+	var page := bench.details
+	await _frames(4)
+	_expect(page.rows.get_child_count() == 7 and page.rows.get_rect().end.y + 8 <= page.stock.position.y,
+		"all seven ski effects fit above the workshop stock")
+	_expect("极速 +150" in _effects(page) and "极速 +120" in _effects(page) and not page.action.visible,
+		"both speed gains are separate and a fully waxed pair cannot spend again")
+	page._select(LENS)
+	_expect("雪镜 II" == page.item.text and "+40%" in _effects(page) and "+30%" in _effects(page),
+		"the upgraded and fitted lens includes attack and reach")
+	GameManager.set_story_flag("refit_felt_2", false)
+	page._select(HELMET)
+	_expect(page.action.visible and "68%  →  76%" in _effects(page), "liner preview accounts for the existing suspension")
+	page.action.pressed.emit()
+	await _frames(14)
+	var clip = get_tree().get_first_node_in_group("gear_reveal")
+	_expect(clip != null and "68%  →  76%" in clip.gain and clip.elapsed < clip.TITLE,
+		"the moving crest precedes the new total")
+	_press_interact()
+	await _frames(1)
+	_expect(is_instance_valid(clip) and clip.elapsed > clip.TITLE and not page.visible,
+		"fast-forward lands on the caption, not the shop underneath")
+	var back := InputEventJoypadButton.new()
+	back.button_index = JOY_BUTTON_B
+	back.pressed = true
+	get_viewport().push_input(back)
+	await _frames(15)
+	_expect(not is_instance_valid(clip) and get_tree().paused and bench.slots[HELMET].has_focus(),
+		"gamepad skip keeps the camp open on the same piece")
+	bench.slots[HELMET].pressed.emit()
+	_expect("+76%" in _effects(page) and not page.action.visible and
+		is_equal_approx(EquipmentManager.knockback_received_multiplier(), 0.24),
+		"reading back a fitted helmet matches actual knockback")
+	bench.free()
+	get_tree().paused = false
 
 func _run() -> void:
 	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
@@ -152,11 +205,20 @@ func _run() -> void:
 	var pair := EquipmentManager.gear_icon(BOARD)
 	_expect(pair.region == Art.REGIONS[Art.Part.SKIS] and pair.get_width() == pair.get_height(),
 		"the fitting icon keeps both skis in proportion")
-	_expect(bench.is_visible_in_tree() and bench.selected == BOARD and bench.action.visible, "starter board is ready")
-	_expect("0%  →  15%" in bench.stat.text, "the workshop keeps its before and after preview")
-	bench.action.pressed.emit()
+	_expect(bench.is_visible_in_tree() and bench.selected == BOARD and bench.overview.visible
+		and not bench.details.visible, "the first page is a quiet gear shelf")
+	bench.slots[BOARD].pressed.emit()
+	var page = bench.details
+	_expect(page.visible and page.action.has_focus() and "0%  →  15%" in _effects(page),
+		"only the open workshop page previews the next rank")
+	page.action.pressed.emit()
+	var clip = get_tree().get_first_node_in_group("gear_reveal")
+	_expect(clip != null and "0%  →  15%" in clip.gain, "the reveal carries the change just applied")
 	_expect(EquipmentManager.refit_bonus(BOARD) == 15 and not EquipmentManager.refit(BOARD)
 		and not EquipmentManager.has_equipment(BOARD), "refitting never unlocks the shop board")
+	await _watch_upgrade("初行双板")
+	_expect(get_tree().paused and bench.overview.visible and bench.slots[BOARD].has_focus(),
+		"the reveal gives the selected ski back to the resting rider")
 	bench.leave.pressed.emit()
 	rest.close_menu()
 	var field = map.get_node("HUD/FieldKit")
@@ -166,27 +228,40 @@ func _run() -> void:
 		key.pressed = true
 		get_viewport().push_input(key)
 		await _frames(2)
+		if action == "move_right":
+			field.strip.get_child(0).pressed.emit()
+			_expect(field.details.visible and not field.details.action.visible and "15%" in _effects(field.details),
+				"the field page inspects the same rank without spending")
+			var back := InputEventAction.new()
+			back.action = "ui_cancel"
+			back.pressed = true
+			get_viewport().push_input(back)
+			_expect(not field.details.visible and field.strip.get_child(0).has_focus(), "only the gear page closes")
 		if action != "ui_cancel":
 			_expect(field.visible and get_tree().paused and field.gear==(action=="move_right"),"inspect kit: "+action)
 	_expect(not field.visible and not get_tree().paused,"kit returns control to the rider")
 	var pause = map._get_pause_menu()
 	pause.open_menu()
 	pause.get_node("VBox/EquipmentBtn").pressed.emit()
-	pause.kit.slots[BOARD].grab_focus()
-	_expect("初行双板" in pause.kit.stat.text and "15%" in pause.kit.stat.text, "the first pair remembers its real upgrade")
-	pause.kit.slots[LENS].grab_focus()
-	_expect(pause.kit.item.text == "雪镜" and not pause.kit.action.visible, "pause inspects gear without spending")
-	_expect(NotificationManager.LENS not in pause.kit.stock.text, "no future part in the gear book")
+	_expect(pause.kit.overview.visible and not pause.kit.details.visible, "no stat line on the pause shelf")
+	pause.kit.slots[BOARD].pressed.emit()
+	page = pause.kit.details
+	_expect("初行双板" in page.item.text and "15%" in _effects(page), "the first pair remembers its real upgrade")
+	page._select(LENS)
+	_expect(page.item.text == "雪镜" and not page.action.visible and not page.stock.visible, "pause inspects gear without spending")
+	_expect(NotificationManager.LENS not in _effects(page), "no future part in the gear book")
 	GameManager.has_goggles_part = true
 	GameManager.has_suit_fragment = true
-	pause.kit.slots[SUIT].grab_focus()
-	_expect(NotificationManager.PATTERN in pause.kit.stock.text and "衣料" in pause.kit.stock.text, "the paper pattern and samples are one fitting")
-	pause.kit.slots[LENS].grab_focus()
-	_expect(NotificationManager.LENS in pause.kit.stock.text and "雪镜 II" in pause.kit.stock.text, "the loose lens belongs to the second goggles")
+	page._select(SUIT)
+	_expect(NotificationManager.PATTERN in _effects(page) and "衣料" in _effects(page), "the paper pattern and samples are one fitting")
+	page._select(LENS)
+	_expect(NotificationManager.LENS in _effects(page) and "雪镜 II" in _effects(page), "the loose lens belongs to the second goggles")
 	for skill in [SkillManager.Skill.PARALLEL_SKIING, SkillManager.Skill.BACK_FLIP, SkillManager.Skill.CARVING]:
 		SkillManager.unlock(skill)
-	pause.kit.slots[BOARD].grab_focus()
-	_expect("极速 +120" in pause.kit.stock.text and "二段跳" in pause.kit.stock.text and "刹车" in pause.kit.stock.text, "moves remain legible after the duel")
+	page._select(BOARD)
+	var effects := _effects(page)
+	_expect("极速 +120" in effects and "二段跳" in effects and "刹车" in effects, "the moves share a page, not a single line")
+	page.leave.pressed.emit()
 	pause.kit.leave.pressed.emit()
 	_expect(pause.get_node("VBox/EquipmentBtn").has_focus(), "return restores equipment focus")
 	pause.close_menu()
@@ -233,6 +308,7 @@ func _run() -> void:
 	EquipmentManager.equip(SUIT)
 	_expect(EquipmentManager.refit_bonus(SUIT) == 2, "recovery restores lining")
 	_gear_roundtrip()
+	await _check_fitted_pages()
 	SceneManager.go_to(target, "FromCabin", true)
 	await _frames(58)
 	_expect(SceneManager._chapter.visible and SceneManager._chapter.title == "雪山入口", "a return from another act replays its title")

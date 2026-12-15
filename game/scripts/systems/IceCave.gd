@@ -748,5 +748,5 @@ func _on_boss3_defeated() -> void:
 	if StoryLogManager.is_read("organ_stop"):
 		ending += "\n我抢了半拍。井底那把锤也跟着抢了半拍。"
 	StoryLogManager.add_postscript(_BOSS3_IDENTITY_ENTRY_ID, ending)
-	$HUD.show_echo("奥尔玛松开了链子。头顶的横梁一动没动。")
+	$HUD.show_echo("他松开了链子。头顶的横梁一动没动。", "奥尔玛")
 	SaveSystem.save()

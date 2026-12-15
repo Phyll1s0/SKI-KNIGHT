@@ -136,7 +136,7 @@ func _remember_homecoming(reunion: bool) -> void:
 		changed = true
 	if first:
 		GameManager.set_story_flag(_ENDING_VILLAGE_INTRO_FLAG)
-		$HUD.show_echo(_HOME_LIGHT)
+		$HUD.show_echo(_HOME_LIGHT, "山脚村庄")
 	if first or changed:
 		SaveSystem.save()
 

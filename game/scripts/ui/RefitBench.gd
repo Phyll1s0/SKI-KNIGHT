@@ -5,20 +5,19 @@ signal back
 const INK := preload("res://scripts/ui/SummitUI.gd")
 const Reward := preload("res://scripts/systems/BossRewardPickup.gd")
 const DAWN := preload("res://assets/generated/backgrounds/snow_mountain_parallax_dawn.png")
-const FROST := Color("#a8cde1")
+const Details := preload("res://scripts/ui/GearDetails.gd")
 var slots := {}
 var selected := EquipmentManager.Slot.SNOWBOARD
 var workshop := false
 var heading := Label.new()
 var item := Label.new()
-var stat := Label.new()
-var stock := Label.new()
-var action := Button.new()
+var overview := VBoxContainer.new()
+var details := Details.new()
 var leave := Button.new()
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var layout := VBoxContainer.new()
+	var layout := overview
 	layout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layout.alignment = BoxContainer.ALIGNMENT_CENTER
 	layout.add_theme_constant_override("separation", 12)
@@ -31,6 +30,7 @@ func _ready() -> void:
 		button.name = EquipmentManager.REFITS[slot].id
 		button.custom_minimum_size = Vector2(178, 190)
 		button.flat = true
+		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		var blank := StyleBoxEmpty.new()
 		for state in ["normal", "hover", "focus", "pressed"]:
@@ -43,19 +43,14 @@ func _ready() -> void:
 		slots[slot] = button
 	_label(layout, item, 54)
 	INK.heading(item, 39)
-	_label(layout, stat, 38)
-	_label(layout, stock, 36)
-	stock.add_theme_color_override("font_color", FROST)
-	var commands := _strip(layout)
-	for button: Button in [action, leave]:
-		button.custom_minimum_size = Vector2(184, 54)
-		button.add_theme_font_size_override("font_size", 22)
-		INK.style_button(button)
-		commands.add_child(button)
-	action.text = "改良"
-	action.pressed.connect(_fit)
 	leave.text = "返回"
+	leave.custom_minimum_size = Vector2(184, 54)
+	leave.add_theme_font_size_override("font_size", 22)
+	INK.style_button(leave)
+	_strip(layout).add_child(leave)
 	leave.pressed.connect(back.emit)
+	add_child(details)
+	details.closed.connect(_return_to_slots)
 
 func _label(layout: Control, label: Label, height: int) -> void:
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -72,6 +67,8 @@ func _strip(layout: Control) -> HBoxContainer:
 	return strip
 
 func open(at_rest: bool) -> void:
+	details.hide()
+	overview.show()
 	workshop = at_rest
 	INK.set_title(heading, "改良" if workshop else "雪具")
 	show()
@@ -86,87 +83,21 @@ func open(at_rest: bool) -> void:
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.16)
 
 func _activate(slot: EquipmentManager.Slot) -> void:
+	overview.hide()
+	details.open(slot, workshop)
+
+func _return_to_slots(slot: EquipmentManager.Slot) -> void:
+	overview.show()
+	slots[slot].grab_focus()
 	_select(slot)
-	if action.visible:
-		action.grab_focus()
-
-func _fit() -> void:
-	if workshop and EquipmentManager.refit(selected):
-		SoundManager.play_narrative_chime()
-		slots[selected].grab_focus()
-		_select(selected)
-		stock.text = "%s  −1" % EquipmentManager.REFITS[selected].part
-
-func _gear_detail(slot: EquipmentManager.Slot, equipped: bool) -> String:
-	const Slots := EquipmentManager.Slot
-	const Skills := SkillManager.Skill
-	const Relics := preload("res://scripts/systems/TrailRelics.gd")
-	match slot:
-		Slots.SNOWBOARD:
-			var moves := PackedStringArray()
-			for skill in [Skills.PARALLEL_SKIING, Skills.BACK_FLIP, Skills.CARVING]:
-				if SkillManager.has_skill(skill):
-					var move := NotificationManager.get_skill_description(skill)
-					moves.append(move.name + "  " + move.desc)
-			return "    ·    ".join(moves)
-		Slots.GOGGLES:
-			if Reward.has_part(slot):
-				return NotificationManager.LENS + "    ·    雪镜 II"
-			if equipped:
-				return "伤害 +%d%%" % roundi(100 * EquipmentManager.attack_damage_bonus())
-		Slots.SUIT:
-			if Reward.has_part(slot):
-				return "%s    ·    衣料 %d/%d" % [NotificationManager.PATTERN, Relics.thread_count(), Relics.FABRIC.size()]
-		Slots.HELMET:
-			if equipped:
-				return "坠落减伤 %d%%" % roundi(100 * EquipmentManager.fall_damage_reduction())
-	return ""
 
 func _select(slot: EquipmentManager.Slot) -> void:
 	selected = slot
 	for button: Button in slots.values():
 		button.queue_redraw()
-	var recipe: Dictionary = EquipmentManager.REFITS[slot]
-	var rank := EquipmentManager.refit_rank(slot)
-	var count := EquipmentManager.parts_available(slot)
-	var equipped := EquipmentManager.refit_equipped(slot)
-	var full := rank == EquipmentManager.MAX_REFIT
-	INK.set_title(item, EquipmentManager.EQUIPMENT_ICON_PATHS[slot].label)
-	var unit := "" if slot == EquipmentManager.Slot.SUIT else "%"
-	var current := EquipmentManager.refit_bonus(slot)
-	var perk := ""
-	match slot:
-		EquipmentManager.Slot.HELMET:
-			current = roundi(100 * (1.0 - EquipmentManager.knockback_received_multiplier()))
-			perk = "碰撞减伤 %d%%" % roundi(100*EquipmentManager.collision_damage_reduction())
-		EquipmentManager.Slot.GOGGLES:
-			current = roundi(100 * EquipmentManager.attack_range_bonus())
-			perk = "照亮冰窟" if EquipmentManager.has_lighting() else "看清破绽"
-		EquipmentManager.Slot.SNOWBOARD:
-			perk = "疾滑双板" if EquipmentManager.has_equipment(slot) else "初行双板"
-		EquipmentManager.Slot.SUIT:
-			perk = "抵御严寒"
-	if EquipmentManager.fitted(slot) and slot != EquipmentManager.Slot.HELMET:
-		var fit: Dictionary = EquipmentManager.FITTINGS[slot]
-		perk = fit.label + " " + fit.effect
-	if equipped:
-		stat.text = perk
-		if workshop or current > 0:
-			stat.text += "    ·    %s  %d%s" % [recipe.stat, current, unit]
-		if workshop and not full:
-			stat.text += "  →  %d%s" % [current + (8 if slot == EquipmentManager.Slot.HELMET and EquipmentManager.fitted(slot) else recipe.step), unit]
-	else:
-		stat.text = "待找回" if EquipmentManager.has_unlocked(slot) else "尚未获得"
-	stock.text = "%s  ×%d" % [recipe.part, count]
-	if full:
-		stock.text = "改良已满"
-	if not workshop:
-		stock.text = _gear_detail(slot, equipped)
-	action.visible = workshop and EquipmentManager.can_refit(slot)
-	for button: Button in slots.values():
-		button.focus_neighbor_bottom = button.get_path_to(action if action.visible else leave)
-	for button: Button in [action, leave]:
-		button.focus_neighbor_top = button.get_path_to(slots[slot])
+		button.focus_neighbor_bottom = button.get_path_to(leave)
+	INK.set_title(item, EquipmentManager.gear_name(slot))
+	leave.focus_neighbor_top = leave.get_path_to(slots[slot])
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#06101b"))
@@ -194,4 +125,6 @@ func _draw_slot(button: Button, slot: EquipmentManager.Slot, icon: Texture2D) ->
 			p - Vector2(5,0), p + Vector2(0,-7)])
 		if i < EquipmentManager.refit_rank(slot):
 			button.draw_colored_polygon(gem, INK.GOLD)
+		elif workshop and EquipmentManager.can_refit(slot) and i == EquipmentManager.refit_rank(slot):
+			button.draw_circle(p, 2.5, INK.GOLD)
 		button.draw_polyline(gem, tint, 1.5, true)

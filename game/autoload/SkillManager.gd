@@ -10,6 +10,8 @@ enum Skill {
 	CARVING,          # 卡宾（进化3：打败Boss3雪崩巨人）
 }
 
+const KEEPER_TURNS := [Skill.PARALLEL_SKIING, Skill.BACK_FLIP, Skill.CARVING]
+
 # 已解锁的技能集合
 var unlocked_skills: Dictionary = {
 	Skill.ICE_BLADE:       false,

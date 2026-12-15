@@ -13,12 +13,14 @@ var _healing := 0.0
 var _pulse := 0.0
 @onready var respawn: Label = $RespawnLabel
 var _player: CharacterBody2D
-var _echo: Label
+const Voice := preload("res://scripts/ui/TrailVoice.gd")
+var _echo: Voice
 var _echo_time := 0.0
 const ECHO_DURATION := 4.0
 
 func _ready() -> void:
 	add_child(preload("res://scripts/ui/FieldKit.gd").new())
+	GameManager.evolved.connect(_learn_turn)
 	hp_bar.draw.connect(_draw_gauge)
 	var coin := preload("res://scripts/systems/TrailHardware.gd").new()
 	coin.part = coin.Part.COIN
@@ -45,26 +47,23 @@ func _ready() -> void:
 func _update_gold(amount: int) -> void:
 	wallet.text = str(amount)
 
+func _learn_turn(count: int) -> void:
+	if get_tree().current_scene != get_parent() or GameManager.current_room_id not in [
+		"star_vault", "wind_chapel", "chain_crucible"]:
+		return
+	var skill: int = SkillManager.KEEPER_TURNS[count - 1]
+	var move := NotificationManager.get_skill_description(skill)
+	preload("res://scripts/ui/GearReveal.gd").on_departure(_player, EquipmentManager.Slot.SNOWBOARD, move.name, move.desc)
+
 # The echo belongs to this slope, not the global inventory or the modal dialogue.
-func show_echo(line: String) -> void:
+func show_echo(line: String, title := "") -> void:
 	if not _echo:
-		_echo = Label.new()
+		_echo = Voice.new()
 		_echo.name = "Echo"
-		_echo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(_echo)
+		move_child(_echo, 0)
 		_echo.add_to_group("story_echo")
-		_echo.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-		# Leave the snow line above and the interaction key below unobstructed.
-		_echo.offset_top = -101
-		_echo.offset_bottom = -57
-		_echo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_echo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_echo.add_theme_font_override("font", SceneManager.get_ui_font())
-		_echo.add_theme_font_size_override("font_size", 24)
-		_echo.add_theme_color_override("font_color", Color("#fff4dd"))
-		_echo.add_theme_color_override("font_outline_color", Color("#05151ef0"))
-		_echo.add_theme_constant_override("outline_size", 6)
-	_echo.text = line
+	_echo.write(title, line, true)
 	_echo_time = 0.0
 	_echo.hide()
 
@@ -72,20 +71,27 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_PAUSED and _echo:
 		_echo.hide()
 
-func _advance_echo(delta: float) -> void:
-	if GameManager.player_hp <= 0 or SceneManager.is_transitioning() or _echo_time >= ECHO_DURATION:
+func _finish_echo() -> void:
+	if _echo:
 		_echo.queue_free()
 		_echo = null
+
+func _advance_echo(delta: float) -> void:
+	if GameManager.player_hp <= 0 or SceneManager.is_transitioning() or _echo_time >= ECHO_DURATION:
+		_finish_echo()
 		return
 	_echo.visible = not SceneManager.is_world_input_blocked() and not NotificationManager.is_busy()
 	if _echo.visible:
 		_echo_time += delta
-		_echo.modulate.a = smoothstep(0, 0.38, _echo_time) * smoothstep(0, 0.72, ECHO_DURATION - _echo_time)
+		var alpha := smoothstep(0, 0.38, _echo_time) * smoothstep(0, 0.72, ECHO_DURATION - _echo_time)
+		_echo.illuminate(alpha, _echo_time / ECHO_DURATION)
 
 func _find_player() -> void:
 	_player = get_parent().get_node_or_null("Player") as CharacterBody2D
 	if _player == null:
 		return
+	# A menu may interrupt a line; walking through the door ends it.
+	_player.passage_covered.connect(_finish_echo)
 	_player.respawn_countdown.connect(_on_respawn_countdown)
 	_player.respawned.connect(func(): respawn.text = "")
 
