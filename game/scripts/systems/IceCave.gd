@@ -3,6 +3,7 @@ extends "res://scripts/systems/BaseMap.gd"
 # 主灯鼓励停板辨路；高级雪镜在移动时也能扩大视野。
 
 const _MAP_VISUAL_HELPER := preload("res://scripts/systems/MapVisualHelper.gd")
+const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 const _MINER := preload("res://scenes/enemies/CinderMole.tscn")
 const _CAVE_DARK_SURFACE := "res://assets/generated/terrain/cave_dark_labyrinth_surface.png"
 const _CAVE_FOREGROUND_TEXTURE := "res://assets/generated/foregrounds/ice_cave_lantern_foreground.png"
@@ -16,71 +17,19 @@ const _BOSS3_IDENTITY_ENTRY_ID := "boss_identity_third_lock"
 const _DARK_AMBUSH_FLAG := "ice_cave_dark_ambush_complete"
 const _CHAIN_MEMORY_CACHE_FLAG := "hidden_cache_chain_memory"
 const _LANES := preload("res://scripts/systems/EnemyCombatRules.gd")
-const _DARKNESS_LAYER := 4
-const _HUD_LAYER_ABOVE_DARKNESS := 8
-const _DARKNESS_VIEW_HALF_SIZE := Vector2(160.0, 105.0)
-const _DARKNESS_FEATHER := 155.0
-const _DARKNESS_OUTER_COLOR := Color(0.006, 0.018, 0.050, 0.96)
-const _DARKNESS_RIM_COLOR := Color(0.34, 0.70, 1.0, 0.20)
-const _DARKNESS_EDGE_GLOW := 0.18
-const _DARKNESS_GRAIN_STRENGTH := 0.035
-const _DARKNESS_BREATH_AMOUNT := 9.0
-const _DARKNESS_BREATH_SPEED := 1.8
+const Veil := preload("res://scripts/effects/CaveVeil.gd")
 const Sluice := preload("res://scripts/systems/MineSluice.gd")
 const _DARK_AMBUSH_LAYOUT_NAME := "GeneratedDarkAmbush"
 const _DARK_AMBUSH_LEFT_GATE := "DarkAmbushLeftGate"
 const _DARK_AMBUSH_RIGHT_GATE := "DarkAmbushRightGate"
 const _DARK_AMBUSH_TRIGGER := "DarkAmbushTrigger"
-const _DARKNESS_SHADER_CODE := \
-	"shader_type canvas_item;\n" + \
-	"uniform vec2 center_uv = vec2(0.5, 0.5);\n" + \
-	"uniform vec4 gates = vec4(0.0);\n" + \
-	"uniform float lamplight = 0.0;\n" + \
-	"uniform float lamp_radius = 97.0;\n" + \
-	"uniform vec4 chime = vec4(0.0);\n" + \
-	"uniform vec2 viewport_size = vec2(1280.0, 720.0);\n" + \
-	"uniform vec2 half_size = vec2(160.0, 105.0);\n" + \
-	"uniform float feather = 155.0;\n" + \
-	"uniform float time = 0.0;\n" + \
-	"uniform vec4 darkness_color : source_color = vec4(0.006, 0.018, 0.050, 0.96);\n" + \
-	"uniform vec4 rim_color : source_color = vec4(0.34, 0.70, 1.0, 0.20);\n" + \
-	"uniform float edge_glow = 0.18;\n" + \
-	"uniform float grain_strength = 0.035;\n" + \
-	"uniform float breath_amount = 9.0;\n" + \
-	"uniform float breath_speed = 1.8;\n" + \
-	"void fragment() {\n" + \
-	"	vec2 pixel = SCREEN_UV * viewport_size;\n" + \
-	"	vec2 center = center_uv * viewport_size;\n" + \
-	"	float breath = sin(time * breath_speed) * breath_amount;\n" + \
-	"	vec2 active_half_size = half_size + vec2(breath, breath * 0.62);\n" + \
-	"	vec2 box_delta = abs(pixel - center) - active_half_size;\n" + \
-	"	float signed_distance = length(max(box_delta, vec2(0.0))) + min(max(box_delta.x, box_delta.y), 0.0);\n" + \
-	"	float darkness = smoothstep(0.0, feather, signed_distance);\n" + \
-	"	if (chime.w > 0.0) {\n" + \
-	"		vec2 shaft = chime.xy - center;\n" + \
-	"		float t = clamp(dot(pixel - center, shaft) / max(1.0, dot(shaft, shaft)), 0.0, 1.0);\n" + \
-	"		float d = length(pixel - center - shaft * t);\n" + \
-	"		darkness *= 1.0 - chime.w * (1.0 - smoothstep(chime.z * 0.42, chime.z, d));\n" + \
-	"	}\n" + \
-	"	if (lamplight > 0.0) {\n" + \
-	"		vec2 stretch = vec2(1.0, 0.63);\n" + \
-	"		float arch = min(length((pixel-gates.xy)*stretch), length((pixel-gates.zw)*stretch));\n" + \
-	"		darkness *= 1.0 - lamplight * (1.0 - smoothstep(lamp_radius * 0.29, lamp_radius, arch));\n" + \
-	"	}\n" + \
-	"	float edge = 1.0 - smoothstep(0.0, feather * 0.65, abs(signed_distance));\n" + \
-	"	float grain = fract(sin(dot(pixel + vec2(time * 17.0, time * 29.0), vec2(12.9898, 78.233))) * 43758.5453);\n" + \
-	"	float grain_alpha = (grain - 0.5) * grain_strength * darkness;\n" + \
-	"	vec3 veil_color = mix(darkness_color.rgb, rim_color.rgb, edge * edge_glow);\n" + \
-	"	COLOR = vec4(veil_color, clamp(darkness_color.a * darkness + grain_alpha, 0.0, darkness_color.a));\n" + \
-	"}\n"
 
 @onready var _boss3: Node2D = $AvalancheGiantBoss
 @onready var _portal_to_peak: Area2D = $PortalToPeak
 @onready var _portal_collision: CollisionShape2D = $PortalToPeak/CollisionShape2D
 
-var _darkness_layer: CanvasLayer = null
+var _darkness_layer: Veil
 var _darkness_material: ShaderMaterial = null
-var _darkness_time := 0.0
 var _lamp_focus := 0.0
 var _sluices: Array[Sluice] = []
 var _dark_ambush_active := false
@@ -93,7 +42,6 @@ func _ready() -> void:
 	)
 	_upgrade_map_readability()
 	add_child(preload("res://scripts/systems/ChainArchive.gd").new())
-	const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 	Span.below_floor(self, "FloorMidB", 1080)
 	Span.below_floor(self, "ChainMemoryFloor", 780, true)
 	Span.below_floor(self, "FloorMidC", 1080)
@@ -136,7 +84,6 @@ func _ready() -> void:
 
 func _connect_mine_shelter() -> void:
 	const Deck := preload("res://scripts/systems/SnowCrossing.gd")
-	const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 	# Keep the melt slot over the river open. A short hop lands on the rising
 	# rail, while dropping through the slot still leads to the inspection walk.
 	var roof := PackedVector2Array()
@@ -167,7 +114,6 @@ func _hang_ice(slab: CollisionShape2D, ramp: CollisionShape2D, depth: float, fli
 	var right := to_local(ramp.to_global(ramp.shape.get_rect().end))
 	var edge := PackedVector2Array([left - Vector2(slab.shape.get_rect().size.x, 0),
 		left - Vector2(76, 0), left.lerp(right, 0.6) - Vector2(19, 9), right])
-	const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 	var top := Transform2D(0, Vector2.UP * (depth * 0.31 + 6.0))
 	var bottom := Transform2D(0, Vector2.DOWN * depth * 0.69)
 	Span.span(self, Span.FRINGE, top * edge, bottom * edge, -1, flip)
@@ -185,11 +131,10 @@ func _setup_noncombat_interaction() -> void:
 
 func _process(delta: float) -> void:
 	super._process(delta)
-	_darkness_time += delta
 	var surveying := is_instance_valid(_player) and _player.is_on_floor() and absf(_player.velocity.x) < 65.0 and Input.is_action_pressed("brake")
 	var lit := GameManager.has_story_flag("ice_cave_blue_lantern_relit")
 	_lamp_focus = move_toward(_lamp_focus, 1.0 if surveying and lit else 0.0, delta * 2.5)
-	_update_cave_darkness_overlay()
+	_update_cave_darkness_overlay(delta)
 
 func blocks_turret_sight(_at: Vector2) -> bool:
 	# A deliberate brake can break a tracking beam, but not a committed shot.
@@ -230,6 +175,32 @@ func _upgrade_map_readability() -> void:
 		22.0
 	)
 	_add_cave_route_landmarks()
+	_dress_mine_banks()
+
+func _dress_mine_banks() -> void:
+	const ROCK := preload("res://assets/generated/foregrounds/slate_icewall.webp")
+	const RIME := preload("res://assets/generated/foregrounds/mine_beacons.webp")
+	const FACE := Rect2(542, 33, 976, 968)
+	const CRYSTALS := Rect2(621, 749, 632, 337)
+	# Keep the lower opening clear. The fringe follows the underside of the
+	# upper fork, never its walkable edge or the mouth of the shaft.
+	var ramp: Node2D = $SlopeDeepEntry
+	var underside: PackedVector2Array = ramp.valley_floor.slice(0, 6)
+	var top := Transform2D(0, Vector2.UP * 14.0)
+	var bottom := Transform2D(0, Vector2.DOWN * 15.0)
+	Span.span(ramp, Span.FRINGE, top * underside, bottom * underside, -1)
+	var banks := Node2D.new()
+	banks.name = "MineBanks"
+	banks.z_index = -5
+	banks.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	add_child(banks)
+	banks.draw.connect(func() -> void:
+		banks.draw_texture_rect_region(ROCK, Rect2(866, 478, 310, 645), FACE, Color("#5382aeaa"))
+		banks.draw_texture_rect_region(ROCK, Rect2(2687, 611, 198, 179), FACE, Color("#6a8ba7"))
+		banks.draw_texture_rect_region(ROCK, Rect2(4510, 251, 423, 905), FACE, Color("#7093b0"))
+		banks.draw_texture_rect_region(RIME, Rect2(351, 729, 113, 59), CRYSTALS, Color("#88b3d7"))
+		banks.draw_texture_rect_region(RIME, Rect2(2480, 433, 115, 60), CRYSTALS, Color("#6e9dc8"))
+	)
 
 func _add_cave_macro_world() -> void:
 	if has_node("GeneratedCaveWorld"):
@@ -282,22 +253,12 @@ func _add_cave_route_landmarks() -> void:
 	landmarks.z_index = -2
 	add_child(landmarks)
 
-	for arch in [
-		["EntryMouthArch", Vector2(500, 800), 190.0, 150.0],
-		["DeepSeamArch", Vector2(2840, 1100), 240.0, 190.0],
-	]:
-		_MAP_VISUAL_HELPER.add_route_arch(
-			landmarks,
-			String(arch[0]),
-			arch[1],
-			float(arch[2]),
-			float(arch[3]),
-			Color(0.28, 0.46, 0.66, 0.58),
-			-1
-		)
+	_MAP_VISUAL_HELPER.add_route_arch(
+		landmarks, "DeepSeamArch", Vector2(2840, 1100), 240.0, 190.0,
+		Color(0.28, 0.46, 0.66, 0.58), -1
+	)
 
 	for cluster in [
-		["EntryBlueCrystals", Vector2(620, 792), 0.70],
 		["MidBlueCrystals", Vector2(1480, 790), 0.64],
 		["UpperColdCrystals", Vector2(1980, 492), 0.72],
 		["DeepBlueCrystals", Vector2(2460, 1027), 0.88],
@@ -311,138 +272,99 @@ func _add_cave_route_landmarks() -> void:
 			-1
 		)
 
-	_MAP_VISUAL_HELPER.add_small_cairn(
-		landmarks, "PeakExitCairn", Vector2(4350, 780), Color("#89a5ba"), 1
-	)
-
 
 func _ensure_cave_darkness_overlay() -> void:
 	if _darkness_layer != null:
 		return
-	var hud := get_node_or_null("HUD") as CanvasLayer
-	if hud != null:
-		hud.layer = max(hud.layer, _HUD_LAYER_ABOVE_DARKNESS)
-
-	_darkness_layer = CanvasLayer.new()
+	# Read this frame's smoothed scroll, not the previous camera transform.
+	var camera: Camera2D = _player.get_node("Camera2D")
+	camera.process_priority = process_priority - 1
+	_darkness_layer = Veil.new()
 	_darkness_layer.name = "CaveDarknessOverlay"
-	_darkness_layer.layer = _DARKNESS_LAYER
 	add_child(_darkness_layer)
-
-	var shader := Shader.new()
-	shader.code = _DARKNESS_SHADER_CODE
-	_darkness_material = ShaderMaterial.new()
-	_darkness_material.shader = shader
-	_darkness_material.set_shader_parameter("half_size", _DARKNESS_VIEW_HALF_SIZE)
-	_darkness_material.set_shader_parameter("feather", _DARKNESS_FEATHER)
-	_darkness_material.set_shader_parameter("darkness_color", _DARKNESS_OUTER_COLOR)
-	_darkness_material.set_shader_parameter("rim_color", _DARKNESS_RIM_COLOR)
-	_darkness_material.set_shader_parameter("edge_glow", _DARKNESS_EDGE_GLOW)
-	_darkness_material.set_shader_parameter("grain_strength", _DARKNESS_GRAIN_STRENGTH)
-	_darkness_material.set_shader_parameter("breath_amount", _DARKNESS_BREATH_AMOUNT)
-	_darkness_material.set_shader_parameter("breath_speed", _DARKNESS_BREATH_SPEED)
-
-	var veil := ColorRect.new()
-	veil.name = "Veil"
-	veil.anchor_right = 1.0
-	veil.anchor_bottom = 1.0
-	veil.offset_left = 0.0
-	veil.offset_top = 0.0
-	veil.offset_right = 0.0
-	veil.offset_bottom = 0.0
-	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	veil.material = _darkness_material
-	_darkness_layer.add_child(veil)
+	_darkness_material = _darkness_layer.shade
 	_update_cave_darkness_overlay()
 
 # Several trails can share a room. Only the strongest nearby tell on
 # the skier's side of the snow can cut a path through the darkness.
 func _active_resonance() -> Vector4:
+	const RANGE := 485.0
 	var best := 0.0
 	var light := Vector4.ZERO
-	for source in get_tree().get_nodes_in_group("enemy"):
-		if not source.has_method("light_strength") or not is_ancestor_of(source): continue
+	var eye := _player.global_position
+	for source in get_tree().get_nodes_in_group(&"enemy"):
+		if not source is Node2D: continue
+		var distance_sq := eye.distance_squared_to(source.global_position)
+		if distance_sq >= RANGE * RANGE: continue
+		if not source.has_method(&"light_strength") or not is_ancestor_of(source): continue
 		if not source.is_physics_processing() or not source.is_visible_in_tree(): continue
-		var d: float = _player.global_position.distance_to(source.global_position)
-		if d >= 485 or _LANES.get_spawn_room_id(source) != GameManager.current_room_id: continue
-		var power: float = source.light_strength() * (1.0-smoothstep(356,485,d))
-		var score := power * (1.0 - 0.25 * d / 485)
-		if score <= best or not _LANES.share_lane(source,_player): continue
+		if _LANES.get_spawn_room_id(source) != GameManager.current_room_id: continue
+		var d := sqrt(distance_sq)
+		var power: float = source.light_strength() * (1.0 - smoothstep(356.0, RANGE, d))
+		var score := power * (1.0 - 0.25 * d / RANGE)
+		if score <= best or not _LANES.share_lane(source, _player): continue
 		var view := get_canvas_transform()
 		var center: Vector2 = view * source.light_origin()
 		light = Vector4(center.x,center.y,139.0*view.x.length(),power)
 		best = score
 	return light
 
-func _update_cave_darkness_overlay() -> void:
+func _update_cave_darkness_overlay(delta := 0.0) -> void:
 	if _darkness_material == null or not is_instance_valid(_player):
 		return
-	var viewport_size := get_viewport_rect().size
-	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
-		return
-	var screen_position: Vector2 = _player.get_global_transform_with_canvas().origin
-	var center_uv := Vector2(
-		clampf(screen_position.x / viewport_size.x, 0.0, 1.0),
-		clampf(screen_position.y / viewport_size.y, 0.0, 1.0)
-	)
-	_darkness_material.set_shader_parameter("time", _darkness_time)
-	# Once through the threshold, both sides of the hammer sweep must be visible.
+	# The duel takes the full court. The old waiting hall only needs a lamp.
 	var in_court := GameManager.current_room_id in ["chain_crucible","rescue_prism_works","rescue_cast_choir"]
-	if in_court: center_uv = Vector2(0.5,0.5)
-	_darkness_material.set_shader_parameter("center_uv", center_uv)
-	_darkness_material.set_shader_parameter("viewport_size", viewport_size)
 	_darkness_material.set_shader_parameter("chime", _active_resonance())
-	var light := 0.0 if _sluices.is_empty() else _sluices[0].lowered
+	var light := 0.0 if _sluices.is_empty() else smoothstep(0.43, 0.94, _sluices[0].lowered)
 	if light > 0.0:
 		var west := _sluices[0].light()
 		var east := _sluices[1].light()
 		_darkness_material.set_shader_parameter("gates", Vector4(west.x, west.y, east.x, east.y))
 	_darkness_material.set_shader_parameter("lamplight", 0.86 * light)
 	var profile := _get_darkness_profile()
-	var half_size: Vector2 = profile["half_size"]
-	if in_court: half_size = viewport_size * Vector2(0.46,0.40)
+	var half_size := Vector2(profile.x, profile.y)
+	if in_court: half_size = get_viewport_rect().size * Vector2(0.46,0.40)
 	if GameManager.current_room_id in ["chain_memory_room","stamp_walk","echo_vault"]:
 		# Show the side fins before the lamp commits to its vertical strike.
 		half_size = half_size.max(Vector2(245,228)*_player.get_node("Camera2D").zoom)
-	if GameManager.current_room_id not in ["giant_lock_room", "chain_crucible"]:
+	if GameManager.current_room_id != "chain_crucible":
 		half_size += Vector2(86, 48) * _lamp_focus
 		if EquipmentManager.has_equipment(EquipmentManager.Slot.GOGGLES, 2):
 			half_size += Vector2(38, 20)
-	_darkness_material.set_shader_parameter("half_size", half_size)
-	_darkness_material.set_shader_parameter("feather", profile["feather"])
-	var darkness_alpha: float = profile["alpha"]
-	if GameManager.current_room_id == "rescue_prism_pass":
-		darkness_alpha *= 0.52
-	_darkness_material.set_shader_parameter(
-		"darkness_color",
-		Color(_DARKNESS_OUTER_COLOR.r, _DARKNESS_OUTER_COLOR.g, _DARKNESS_OUTER_COLOR.b, darkness_alpha)
-	)
+	_darkness_layer.follow(_player, delta, half_size, profile.z, in_court)
 
-func _get_darkness_profile() -> Dictionary:
+# Half width, half height and falloff, all in canvas pixels.
+func _get_darkness_profile() -> Vector3:
 	if GameManager.current_room_id.begins_with("rescue_cast_"):
-		return {"half_size":Vector2(376,205),"feather":206.0,"alpha":0.78}
+		return Vector3(376, 205, 206)
 	if _dark_ambush_active and GameManager.current_room_id == "black_square_maze":
-		return {"half_size": Vector2(125, 84), "feather": 125.0, "alpha": 0.985}
+		return Vector3(125, 84, 125)
 	match GameManager.current_room_id:
+		"rescue_prism_pass":
+			# Reveal both grades of the mill race without exposing distant rooms.
+			return Vector3(367, 219, 168)
 		"rescue_prism_0", "rescue_prism_1", "rescue_prism_2":
-			return {"half_size":Vector2(300,209),"feather":172.0,"alpha":0.88}
-		"spillway_turn", "drumhouse": return {"half_size":Vector2(315,185),"feather":180.0,"alpha":0.88}
-		"bell_hollow", "echo_vault": return {"half_size":Vector2(294,196),"feather":178.0,"alpha":0.88}
-		"inspection_walk", "buried_river": return {"half_size":Vector2(295,193),"feather":165.0,"alpha":0.90}
-		"rescue_echo_hall": return {"half_size":Vector2(232,148),"feather":145.0,"alpha":0.91}
-		"rescue_echo_loft", "rescue_echo_back_ledge": return {"half_size":Vector2(310,184),"feather":168.0,"alpha":0.83}
+			return Vector3(300, 209, 172)
+		"spillway_turn", "drumhouse": return Vector3(315, 185, 180)
+		"bell_hollow", "echo_vault": return Vector3(294, 196, 178)
+		"inspection_walk", "buried_river": return Vector3(295, 193, 165)
+		"rescue_echo_hall": return Vector3(232, 148, 145)
+		"rescue_echo_loft", "rescue_echo_back_ledge": return Vector3(310, 184, 168)
 		"blue_lantern_entrance":
-			return {"half_size": Vector2(270, 170), "feather": 170.0, "alpha": 0.88}
+			return Vector3(254, 158, 146)
 		"black_square_maze":
-			return {"half_size": Vector2(150, 100), "feather": 150.0, "alpha": 0.97}
+			return Vector3(150, 100, 150)
 		"broken_bridge_well":
-			return {"half_size": Vector2(190, 125), "feather": 165.0, "alpha": 0.95}
+			return Vector3(190, 125, 165)
 		"white_night_core_antechamber":
-			return {"half_size": Vector2(250, 155), "feather": 175.0, "alpha": 0.90}
-		"chain_crucible", "giant_lock_room":
-			return {"half_size": Vector2(560, 300), "feather": 105.0, "alpha": 0.76}
+			return Vector3(250, 155, 175)
+		"giant_lock_room":
+			return Vector3(277, 182, 160)
+		"chain_crucible":
+			return Vector3(560, 300, 105)
 		"chain_memory_room":
-			return {"half_size": Vector2(240, 145), "feather": 155.0, "alpha": 0.91}
-	return {"half_size": _DARKNESS_VIEW_HALF_SIZE, "feather": _DARKNESS_FEATHER, "alpha": _DARKNESS_OUTER_COLOR.a}
+			return Vector3(240, 145, 155)
+	return Vector3(160, 105, 155)
 
 func _setup_cave_rooms() -> void:
 	var definitions: Array[Dictionary] = [

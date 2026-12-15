@@ -8,6 +8,7 @@ const POWDER_FOOT := preload("res://scripts/effects/PowderFoot.gdshader")
 const WAYMARKS := preload("res://assets/generated/foregrounds/alpine_waymarks.webp")
 const OUTFITTERS := preload("res://assets/generated/foregrounds/trail_outfitters.webp")
 const ROCK_MOUTHS := preload("res://assets/generated/terrain/recessed_mouths.webp")
+const PIT_MOUTHS := preload("res://assets/generated/foregrounds/pit_thresholds.webp")
 
 @export var kind: Kind = Kind.LETTER
 var region: Region = Region.TIMBER
@@ -23,10 +24,22 @@ var rock: Polygon2D
 func _ready() -> void:
 	var ancestor := get_parent()
 	var highlands := false
+	var mine := false
 	while ancestor != null:
 		if ancestor.scene_file_path.begins_with("res://scenes/maps/"):
 			var map_name := ancestor.scene_file_path.get_file().get_basename()
 			region = _region_for_map(map_name)
+			mine = map_name in ["IceCave", "UnderIceWorks", "ChainFoundry"]
+			if mine and kind == Kind.STELE:
+				texture = load("res://assets/generated/foregrounds/slate_icewall.webp")
+				region_enabled = true
+				region_filter_clip_enabled = true
+				region_rect = Rect2(22, 130, 487, 853)
+				offset.y = -region_rect.size.y * 0.5 + 62.0
+				scale = Vector2.ONE * 0.115
+				z_index = -2
+				texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+				return
 			_bank_props = map_name in ["TestMap","GlacierMaze"]
 			highlands = map_name == "BlizzardHighlands"
 			break
@@ -66,6 +79,12 @@ func _ready() -> void:
 		factor = 0.26
 		natural = true
 		self_modulate = Color("#ebdcdd") if frame == 1 else Color("#c8d4ec")
+	elif natural and mine:
+		texture = PIT_MOUTHS
+		hframes = 2
+		frame = 1 if compact else 0
+		factor = 0.283 if compact else 0.34
+		self_modulate = Color("#bed5eb")
 	elif natural:
 		texture = ROCK_MOUTHS
 		hframes = 2
@@ -95,13 +114,16 @@ func _ready() -> void:
 		offset += [Vector2(-4,63), Vector2(14,59), Vector2(-4,51), Vector2(6,51)][frame]
 	elif wayfinder:
 		offset.y = -771
+	elif texture == PIT_MOUTHS:
+		# Both adits share the same sill, above the transparent atlas margin.
+		offset.y = -644
 	elif natural:
 		offset.y += 10.0
 	elif kind == Kind.OUTFITTER:
 		offset.y += 7.0
 	scale = Vector2.ONE * factor
 	if natural:
-		if keeper_index < 0 and not wayfinder: scale.y *= 1.12
+		if texture == ROCK_MOUTHS: scale.y *= 1.12
 		if get_parent().name == &"PortalBack":
 			scale.x *= -1.0
 		rock = preload("res://scripts/effects/RecessedRock.gd").new()
@@ -110,7 +132,7 @@ func _ready() -> void:
 		add_child(rock)
 	elif kind == Kind.OUTFITTER and frame == 1:
 		scale.x *= -1.0
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if texture == PIT_MOUTHS else CanvasItem.TEXTURE_FILTER_LINEAR
 	if kind == Kind.ENTRANCE:
 		if not natural:
 			if region != Region.CABIN and not compact:
@@ -130,6 +152,8 @@ func _install_barrier(natural: bool) -> void:
 	barrier.centered = false
 	barrier.offset = Vector2(-160, -240)
 	barrier.scale = Vector2(0.71, 0.39) if natural else Vector2(0.64, 0.57)
+	if texture == PIT_MOUTHS:
+		barrier.scale = Vector2(1.03, 0.62)
 	barrier.hide()
 	add_child(barrier)
 

@@ -23,6 +23,18 @@ func _run() -> void:
 	GameManager.set_story_flag(flag,false)
 	await _frames(12)
 	_expect(not skip.is_active() and not works.get_node("SkipHatch").get_child(0).disabled, "the east shortcut is physically sealed from above")
+	var clutch := works.get_node("DrumClutch/WorldObject") as Sprite2D
+	var lamp := skip.get_node("Hanger/BoardingLamp") as Sprite2D
+	var hook := skip.get_node("Hanger") as Node2D
+	var deck: CollisionShape2D = skip.get_node("Col")
+	var edge := deck.to_global(deck.shape.get_rect().position)
+	var cradle := clutch.global_transform * clutch.get_rect()
+	_expect(cradle.end.x < hook.global_position.x and cradle.end.y <= edge.y + 5,
+		"the operative drum stands on the bank, clear of the cable")
+	var strap_start := hook.global_position + Vector2.UP * 82.0
+	var strap_end := hook.global_position.lerp(edge, 0.88)
+	_expect(lamp.global_position.distance_to(Geometry2D.get_closest_point_to_segment(
+		lamp.global_position, strap_start, strap_end)) < 0.5, "the lamp hangs from the left cable")
 	# Cross the lip before turning. Braking a board width short can leave
 	# the tail planted on the ramp and send the rider back up the approach.
 	await _ski(rider,855)

@@ -230,7 +230,7 @@ script = ExtResource("ridge")
 stone = 2
 rock_frame = Rect2(796,467,1304,620)
 profile = PackedVector2Array(0,0, 40,-13, 84,-40, 146,-91, 211,-150, 264,-193, 304,-212)
-valley_floor = PackedVector2Array(0,78, 68,78, 180,264, 304,378)
+valley_floor = PackedVector2Array(0,4, 30,9, 53,21, 87,17, 137,-7, 187,-56, 249,-76, 304,-109)
 
 [node name="SlopeDeep1R" type="StaticBody2D" parent="."]
 position = Vector2(1600, 1080)
@@ -293,12 +293,14 @@ shape = SubResource("Sh_plat_xs")
 
 
 [node name="CrackedDeepBridgeA" parent="." instance=ExtResource("15")]
-position = Vector2(1220, 1000)
+position = Vector2(1165, 981)
+span = 120.0
 break_delay = 0.8
 respawn_delay = 2.6
 
 [node name="CrackedDeepBridgeB" parent="." instance=ExtResource("15")]
-position = Vector2(2020, 1040)
+position = Vector2(2060, 1040)
+span = 80.0
 break_delay = 0.65
 respawn_delay = 2.8
 

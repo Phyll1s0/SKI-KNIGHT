@@ -5,6 +5,7 @@ const _ICE_CRACK_BURST_TEXTURE := preload("res://assets/generated/effects/ice_cr
 
 @export var break_delay: float = 0.65
 @export var respawn_delay: float = 2.4
+@export_range(64.0, 160.0, 1.0) var span := 160.0
 
 @onready var collision: CollisionShape2D = $CollisionShape2D
 @onready var trigger: Area2D = $Trigger
@@ -16,6 +17,15 @@ var _breaking: bool = false
 var _broken: bool = false
 
 func _ready() -> void:
+	var full_width: float = collision.shape.get_rect().size.x
+	if not is_equal_approx(span, full_width):
+		# Keep the shelf and its landing sensor in world units. Only scale
+		# the paint; the same packed scene is used by full-width glacier ice.
+		var sensor := $Trigger/CollisionShape2D as CollisionShape2D
+		_resize_box(collision, span)
+		_resize_box(sensor, span + sensor.shape.get_rect().size.x - full_width)
+		for ink: Node2D in [visual, crack_a, crack_b]:
+			ink.scale.x = span / full_width
 	visual.texture = preload("res://assets/generated/terrain/glacier_cracked_surface.png")
 	var coords := PackedVector2Array()
 	for point in visual.polygon:
@@ -27,6 +37,11 @@ func _ready() -> void:
 	trigger.body_entered.connect(_on_trigger_body_entered)
 	set_physics_process(false)
 	_set_cracks_visible(false)
+
+func _resize_box(box: CollisionShape2D, width: float) -> void:
+	var shape := box.shape.duplicate() as RectangleShape2D
+	shape.size.x = width
+	box.shape = shape
 
 func _draw_crust() -> void:
 	var frost := PackedVector2Array([Vector2(-80,-11), Vector2(80,-11)])
@@ -89,11 +104,12 @@ func _spawn_crack_burst() -> void:
 	burst.texture = _ICE_CRACK_BURST_TEXTURE
 	burst.position = Vector2(0.0, -10.0)
 	burst.scale = Vector2.ONE * 0.34
+	burst.scale.x *= visual.scale.x
 	burst.modulate = Color(0.72, 0.94, 1.0, 0.86)
 	burst.z_index = 6
 	add_child(burst)
 	var tween := create_tween().set_parallel(true)
-	tween.tween_property(burst, "scale", Vector2.ONE * 0.48, break_delay)
+	tween.tween_property(burst, "scale", Vector2(visual.scale.x, 1.0) * 0.48, break_delay)
 	tween.tween_property(burst, "modulate:a", 0.0, break_delay)
 	await tween.finished
 	if is_instance_valid(burst):

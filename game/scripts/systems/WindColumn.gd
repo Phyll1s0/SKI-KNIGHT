@@ -23,12 +23,12 @@ func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 
-func mark_launch(foot: Vector2) -> void:
+func mark_launch(world_foot: Vector2) -> void:
 	# A hand-placed pennant takes precedence over the terrain pass.
 	if has_node("WindSilk"): return
 	const Art := preload("res://scripts/systems/AlpineStructures.gd")
 	# The staff is off-centre on the plate. Bury its shoe in the snow.
-	var silk := Art.place(self, "WindSilk", Art.PENNANT, to_local(foot) + Vector2(17,9),
+	var silk := Art.place(self, "WindSilk", Art.PENNANT, to_local(world_foot) + Vector2(17,9),
 		Vector2(86,106), Color.WHITE, -3)
 	var gust := ShaderMaterial.new()
 	gust.shader = preload("res://scripts/effects/WindSilk.gdshader")

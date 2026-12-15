@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://scenes/systems/WorldInteraction.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://scenes/systems/HiddenCache.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://scenes/systems/SupplyPoint.tscn" id="6"]
+[ext_resource type="Texture2D" path="res://assets/generated/foregrounds/west_hoist.webp" id="hoist"]
 
 [node name="UnderIceWorks" type="Node2D"]
 script = ExtResource("1")
@@ -37,6 +38,14 @@ speed = 202.0
 wait_time = 1.1
 pass_from_below = true
 
+[node name="UpperMount" type="Sprite2D" parent="WestCounterweight"]
+texture_filter = 4
+texture = ExtResource("hoist")
+centered = false
+offset = Vector2(-1557, -272)
+scale = Vector2(0.088, 0.088)
+self_modulate = Color(0.79, 0.91, 1, 1)
+
 [node name="EastSkip" parent="." instance=ExtResource("3")]
 position = Vector2(3344, 1532)
 scale = Vector2(0.53, 1)
@@ -46,12 +55,13 @@ wait_time = 2.1
 await_rider = true
 two_way_call = true
 upper_station_offset = 74.0
+lower_headframe = false
 first_boarding_time = 0.45
 activation_flag = "ice_cave_drum_coupled"
 pass_from_below = true
 
 [node name="DrumClutch" parent="." instance=ExtResource("4")]
-position = Vector2(3298, 1502)
+position = Vector2(3256, 1502)
 z_index = 2
 interaction_id = "ice_cave_drum_coupled"
 display_name = "东井卷扬机"

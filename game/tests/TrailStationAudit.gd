@@ -103,6 +103,14 @@ func _run() -> void:
 			await _frames(3)
 			_expect(not target.has_open_panel() and not get_tree().paused, "rider returns to the track")
 		elif map_name == "IceCave":
+			for path in ["PortalBack/TrailProp", "PortalToPeak/TrailProp",
+					"RescuePassage/TrailMouth/RecessedMouth", "RescuePassage/Shutter/RecessedMouth"]:
+				var opening = map.get_node(path)
+				_expect(opening.texture == opening.PIT_MOUTHS and opening.frame == int(opening.compact)
+						and opening.rock.texture == opening.texture,
+						path+" uses a banked mine entrance, not an outdoor snowbank")
+			_expect(map.get_node("PortalToPeak/TrailProp").barrier.visible,
+					"the snow-peak exit still shows its closed gate before the keeper falls")
 			for station in ["SupplyPointUpperCave","SupplyPointDeepCave"]:
 				var box: Sprite2D = map.get_node(station+"/TrailProp")
 				var foot := box.global_position
@@ -116,6 +124,7 @@ func _run() -> void:
 			var probe := PhysicsRayQueryParameters2D.create(sole - Vector2(0,4),sole + Vector2(0,4),1)
 			var snow := paint.get_world_2d().direct_space_state.intersect_ray(probe)
 			_expect(not snow.is_empty() and absf(sole.y-snow.position.y)<2.0, "crystal shell follows the steep ice face")
+			await _test_ice_landing(map, p)
 		elif map_name == "TestMap":
 			_expect(InteractionFocus.idle_caption.is_empty(), "no lesson follows the skier outside")
 			var purse := GameManager.gold
@@ -155,6 +164,49 @@ func _run() -> void:
 		push_error(issue)
 	if failures.is_empty(): print("TRAIL_STATION_AUDIT_OK")
 	get_tree().quit(int(not failures.is_empty()))
+
+func _test_ice_landing(map: Node2D, p: CharacterBody2D) -> void:
+	var stable: CollisionShape2D = map.get_node("DeepPlatB/Col")
+	var ice = map.get_node("CrackedDeepBridgeA")
+	var bounds: Rect2 = ice.collision.shape.get_rect()
+	var tip: Vector2 = ice.collision.to_global(Vector2(bounds.end.x, bounds.position.y))
+	var ledge := stable.to_global(stable.shape.get_rect().position)
+	_expect(tip.is_equal_approx(ledge),
+		"the cracked landing ends flush with the permanent shelf")
+	var slope: CollisionShape2D = map.get_node("SlopeDeep1R/Col")
+	var lip: CollisionShape2D = map.get_node("CrackedDeepBridgeB").collision
+	var bank_end := slope.to_global(slope.shape.get_rect().end)
+	var ice_start := lip.to_global(lip.shape.get_rect().position)
+	_expect(is_equal_approx(bank_end.x, ice_start.x),
+		"the narrow ice lip begins at the edge of the rock, not behind it")
+	var lift = map.get_node("UnderIceWorks/WestCounterweight")
+	var mount := lift.get_node("LiftTrack").find_child("UpperMount", true, false) as Sprite2D
+	var axle: Vector2 = lift._end + (lift._hook.global_position - lift.global_position)
+	_expect(mount != null and mount.global_position.is_equal_approx(axle),
+		"the west bracket meets the pulley at the top of its travel")
+	var start: Vector2 = lift.global_position
+	for bridge in [ice, map.get_node("CrackedDeepBridgeB"), map.get_node("CrackedDeepBridgeC")]:
+		var width: float = bridge.collision.shape.get_rect().size.x
+		var sensor: CollisionShape2D = bridge.get_node("Trigger/CollisionShape2D")
+		var edge: PackedVector2Array = bridge.visual.polygon
+		_expect(is_equal_approx((edge[1].x - edge[0].x) * bridge.visual.scale.x, width)
+			and is_equal_approx(sensor.shape.get_rect().size.x, width + 4),
+			bridge.name + " has matching paint, footing and pressure sensor")
+	p.travel_rescue_passage(stable.global_position + Vector2.UP * 60)
+	await _frames(24)
+	_expect(p.is_on_floor() and not ice._breaking, "the solid landing does not crack its neighbour")
+	p.travel_rescue_passage(ice.global_position + Vector2.UP * 60)
+	await _frames(24)
+	_expect(p.is_on_floor() and ice._breaking and ice.crack_a.visible, "landing on thin ice shows the first crack")
+	p.travel_rescue_passage(map.get_node("DefaultSpawn").global_position)
+	await _frames(55)
+	_expect(ice.collision.disabled and not ice.visual.visible and not stable.disabled, "only thin ice disappears")
+	await _frames(165)
+	_expect(not ice.collision.disabled and ice.trigger.monitoring and ice.visual.visible
+		and not ice.crack_a.visible, "the shelf and sensor return together")
+	_expect(mount != null and mount.global_position.is_equal_approx(axle)
+		and not lift.global_position.is_equal_approx(start),
+		"the bracket stays on the cliff as the lift moves")
 
 func _test_outfitter(shop, workshop) -> void:
 	const Book := preload("res://scripts/systems/BellChronicle.gd")
