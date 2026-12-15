@@ -75,12 +75,13 @@ func _build_mapping_list() -> void:
 	# 手柄按键映射说明
 	var mappings := [
 		{"action": "移动", "key": "左摇杆 左/右 或 方向键"},
-		{"action": "跳跃", "key": KeybindManager.get_display_text_by_kind("jump", "joy_button")},
-		{"action": "刹车", "key": KeybindManager.get_display_text_by_kind("brake", "joy_button")},
-		{"action": "攻击", "key": KeybindManager.get_display_text_by_kind("attack", "joy_button")},
-		{"action": "技能", "key": KeybindManager.get_display_text_by_kind("skill", "joy_button")},
-		{"action": "交互", "key": KeybindManager.get_display_text_by_kind("interact", "joy_button")},
-		{"action": "暂停/取消", "key": KeybindManager.get_display_text_by_kind("ui_cancel", "joy_button")},
+		{"action": "跳跃", "key": KeybindManager.get_gamepad_text("jump")},
+		{"action": "刹车", "key": KeybindManager.get_gamepad_text("brake")},
+		{"action": "攻击", "key": KeybindManager.get_gamepad_text("attack")},
+		{"action": "技能", "key": KeybindManager.get_gamepad_text("skill")},
+		{"action": "交互", "key": KeybindManager.get_gamepad_text("interact")},
+		{"action": "背包", "key": KeybindManager.get_gamepad_text("open_pack")},
+		{"action": "暂停/取消", "key": KeybindManager.get_gamepad_text("ui_cancel")},
 	]
 	
 	for mapping in mappings:
@@ -89,7 +90,7 @@ func _build_mapping_list() -> void:
 		
 		var action_label := Label.new()
 		action_label.text = mapping["action"]
-		action_label.custom_minimum_size = Vector2(130, 36)
+		action_label.custom_minimum_size = Vector2(130, 33)
 		action_label.add_theme_font_size_override("font_size", 19)
 		action_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		action_label.add_theme_color_override("font_color", Book.TEAL)

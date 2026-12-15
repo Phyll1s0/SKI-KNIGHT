@@ -104,6 +104,9 @@ const ACTIONS := [
 		"action": "open_pack",
 		"label": "背包",
 		"default_binding": {"kind": "key", "keycode": KEY_B},
+		"fallback_bindings": [
+			{"kind": "joy_trigger", "axis": JOY_AXIS_TRIGGER_LEFT},
+		],
 	},
 	{
 		"action": "open_story_log",
@@ -213,7 +216,7 @@ func _input(event: InputEvent) -> void:
 
 func get_prompt_text(action_name: String) -> String:
 	for binding in _get_all_bindings(action_name):
-		if (binding.kind == "joy_button") == _pad_prompts:
+		if (binding.kind in ["joy_button", "joy_trigger"]) == _pad_prompts:
 			return _binding_to_text(binding).trim_prefix("手柄 ")
 	return get_display_text(action_name)
 
@@ -228,11 +231,10 @@ func get_combined_display_text(action_name: String) -> String:
 		texts.append(binding_text)
 	return " / ".join(texts) if not texts.is_empty() else "未设置"
 
-func get_display_text_by_kind(action_name: String, binding_kind: String) -> String:
+func get_gamepad_text(action_name: String) -> String:
 	for binding in _get_all_bindings(action_name):
-		if String(binding.get("kind", "")) != binding_kind:
-			continue
-		return _binding_to_text(binding)
+		if binding.kind in ["joy_button", "joy_trigger"]:
+			return _binding_to_text(binding)
 	return "未设置"
 
 func input_device() -> String:
@@ -281,9 +283,8 @@ func apply_bindings() -> void:
 		if not InputMap.has_action(action_name):
 			InputMap.add_action(action_name)
 		InputMap.action_erase_events(action_name)
-		_add_binding_event(action_name, _get_primary_binding(action_name))
-		for fallback_binding in entry.get("fallback_bindings", []):
-			_add_binding_event(action_name, _normalize_binding(fallback_binding))
+		for binding in _get_all_bindings(action_name):
+			_add_binding_event(action_name, binding)
 	# 始终为移动动作添加左摇杆轴绑定（不可自定义，确保模拟输入正常）
 	_add_joy_axis_event("move_left",  JOY_AXIS_LEFT_X, -1.0)
 	_add_joy_axis_event("move_right", JOY_AXIS_LEFT_X,  1.0)
@@ -324,6 +325,8 @@ func _get_all_bindings(action_name: String) -> Array[Dictionary]:
 		var normalized_binding: Dictionary = _normalize_binding(fallback_binding)
 		if normalized_binding.is_empty():
 			continue
+		if normalized_binding.kind == "joy_trigger" and primary_binding.get("kind") == "joy_button":
+			continue
 		if bindings.has(normalized_binding):
 			continue
 		bindings.append(normalized_binding)
@@ -331,6 +334,9 @@ func _get_all_bindings(action_name: String) -> Array[Dictionary]:
 
 func _add_binding_event(action_name: String, binding: Dictionary) -> void:
 	if binding.is_empty():
+		return
+	if binding.kind == "joy_trigger":
+		_add_joy_axis_event(action_name, binding.axis, 1.0)
 		return
 	for existing in InputMap.action_get_events(action_name):
 		if _serialize_event(existing) == binding:
@@ -354,6 +360,9 @@ func _normalize_binding(value: Variant) -> Dictionary:
 			return {"kind": "key", "keycode": int(binding.get("keycode", KEY_NONE))}
 		"mouse_button":
 			return {"kind": "mouse_button", "button_index": int(binding.get("button_index", MOUSE_BUTTON_NONE))}
+		"joy_trigger":
+			var axis := int(binding.get("axis", -1))
+			return {"kind": "joy_trigger", "axis": axis} if axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT] else {}
 		"joy_button":
 			return {"kind": "joy_button", "button_index": int(binding.get("button_index", -1))}
 		_:
@@ -415,6 +424,8 @@ func _binding_to_text(binding: Dictionary) -> String:
 		"mouse_button":
 			var mouse_button: int = int(binding.get("button_index", MOUSE_BUTTON_NONE))
 			return String(_MOUSE_BUTTON_NAMES.get(mouse_button, "鼠标按键 %d" % mouse_button))
+		"joy_trigger":
+			return "左扳机 LT" if binding.axis == JOY_AXIS_TRIGGER_LEFT else "右扳机 RT"
 		"joy_button":
 			var joy_button: int = int(binding.get("button_index", -1))
 			return String(_JOY_BUTTON_NAMES.get(joy_button, "手柄按钮 %d" % joy_button))

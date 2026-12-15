@@ -8,6 +8,7 @@ var wallet: Label
 var coin: TextureRect
 var bag: TextureRect
 var _paused_here := false
+var _trigger_held := false
 
 func _ready() -> void:
 	name = "Backpack"
@@ -94,6 +95,13 @@ func _illustrate(image: TextureRect, id: String) -> void:
 		_: illustrate(image, stacks[id].art)
 
 func _input(event: InputEvent) -> void:
+	# A trigger reports motion, not a single button press. Re-arm only near rest.
+	if event is InputEventJoypadMotion and event.is_action("open_pack"):
+		if event.axis_value <= 0.25:
+			_trigger_held = false
+		if _trigger_held or event.axis_value < 0.65:
+			return
+		_trigger_held = true
 	if event.is_action_pressed("open_pack") and not (visible and event is InputEventMouseButton):
 		if visible:
 			closed.emit()

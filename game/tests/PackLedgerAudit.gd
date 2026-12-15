@@ -85,10 +85,35 @@ func _check_stock() -> void:
 	EquipmentManager.unequip(Slot.GOGGLES)
 	_expect(Pack.contents().is_empty(), "a lost coat or lens does not refund parts")
 
+func _squeeze(values: Array, axis := JOY_AXIS_TRIGGER_LEFT) -> void:
+	for value in values:
+		var event := InputEventJoypadMotion.new()
+		event.axis = axis
+		event.axis_value = value
+		get_viewport().push_input(event)
+		await _frames(1)
+
 func _check_pack(map) -> void:
 	var bag = get_tree().get_first_node_in_group("backpack_ui")
 	KeybindManager.set_primary_key("attack", KEY_B)
 	_expect(KeybindManager.get_primary_event("open_pack") == null, "an older B binding wins")
+	_expect(KeybindManager.get_gamepad_text("open_pack") == "左扳机 LT", "pack still has a pad shortcut")
+	await _squeeze([1.0, 0.0], JOY_AXIS_TRIGGER_RIGHT)
+	await _squeeze([0.06, 0.32, 0.58, 0.0])
+	_expect(not bag.visible, "resting on LT or pulling RT leaves the pack closed")
+	await _squeeze([0.7, 0.84, 1.0, 0.54, 0.72])
+	_expect(bag.visible and get_tree().paused, "one squeeze opens once despite continuous pressure")
+	await _squeeze([0.22, 0.74, 0.99, 0.0])
+	_expect(not bag.visible and not get_tree().paused, "releasing and pressing LT again closes the pack")
+	var paddle := InputEventJoypadButton.new()
+	paddle.button_index = JOY_BUTTON_PADDLE1
+	KeybindManager.set_primary_event("open_pack", paddle)
+	await _squeeze([1.0, 0.0])
+	_expect(not bag.visible and KeybindManager.get_gamepad_text("open_pack") == KeybindManager.get_display_text("open_pack"),
+		"a custom gamepad button replaces the trigger and updates the settings label")
+	await _press(JOY_BUTTON_PADDLE1, true)
+	_expect(bag.visible, "open with the rebound controller button")
+	await _press(JOY_BUTTON_B, true)
 	KeybindManager.reset_to_default()
 	await _press(KEY_B)
 	_expect(bag.visible and get_tree().paused and bag.entries.is_empty() and bag.bag.visible
@@ -97,6 +122,12 @@ func _check_pack(map) -> void:
 	_expect(not get_tree().paused and not map._get_pause_menu().visible, "close once without opening pause")
 	var pause = map._get_pause_menu()
 	var button: Button = pause.get_node("VBox/BackpackBtn")
+	await _press(KEY_ESCAPE)
+	await _squeeze([1.0])
+	_expect(not bag.visible and pause.visible, "LT never steals input from a modal")
+	await _press(KEY_ESCAPE)
+	await _squeeze([0.90, 0.0])
+	_expect(not bag.visible and not get_tree().paused, "a held squeeze cannot fire after the menu closes")
 	await _press(KEY_ESCAPE)
 	await _click(button)
 	_expect(bag.visible and bag.get_canvas_layer_node().layer > pause.get_canvas_layer_node().layer,
