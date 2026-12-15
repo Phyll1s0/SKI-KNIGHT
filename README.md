@@ -4,21 +4,23 @@
 
 **One mountain. Four locks. A sword and a pair of skis.**
 
-A 2D skiing action-exploration adventure, built in Godot 4.
+A 2D skiing action-exploration adventure built in Godot 4.
 
 <p>
   <img src="https://img.shields.io/badge/Godot-4.6%2B-478CBF?logo=godotengine&logoColor=white" alt="Godot 4.6 or newer">
   <img src="https://img.shields.io/badge/Language-GDScript-5B9B56" alt="Written in GDScript">
-  <img src="https://img.shields.io/badge/Campaign-5%20Acts%20%C2%B7%205%20Circuits%20%C2%B7%20Epilogue-3A7CA5" alt="Five acts, five mountain circuits, and village epilogue">
-  <img src="https://img.shields.io/badge/QA-67%20Headless%20Audits-D7A23B" alt="67 automated Godot campaign audit runs">
+  <img src="https://img.shields.io/badge/World-19%20Maps%20%C2%B7%20368%20Rooms-3A7CA5" alt="19 maps and 368 rooms across five acts, five circuits, and village">
+  <img src="https://img.shields.io/badge/Chronicle-72%20Pages%20%C2%B7%2020%20Medals-8C6D46" alt="72 bound chronicle pages and 20 achievements">
+  <img src="https://img.shields.io/badge/QA-67%20Headless%20Runs-D7A23B" alt="67 automated headless Godot audit runs">
 </p>
 
 <p>
-  <a href="#run">Play locally</a> &middot;
   <a href="#gameplay">Gameplay</a> &middot;
   <a href="#the-mountain">The Mountain</a> &middot;
+  <a href="#soundtrack">Soundtrack</a> &middot;
   <a href="#maps">Maps</a> &middot;
   <a href="#screenshots">Screenshots</a> &middot;
+  <a href="#run">Play Locally</a> &middot;
   <a href="#controls">Controls</a> &middot;
   <a href="#architecture">Architecture</a>
 </p>
@@ -29,143 +31,146 @@ A 2D skiing action-exploration adventure, built in Godot 4.
 
 </div>
 
-On the lip of the glacier cliff, a red-and-cream survey balloon holds warm air above a weather station you cannot ski up to directly. Far below it, five old patrol circuits still thread the cedar post road, the ice aqueduct, the wind abbey, the chime fault, and the lunar observatory back onto the main mountain—and five glass camera plates wait along the side routes for someone to carry them down to the foothill village.
+At dawn, the soup is still warm on the stove, and a note waits beside a brass bell: your mentor's medicine sled stopped short of the first lock, and Lan Zhao has never left that bell ringing alone through the night. Step out the cabin door into the foothill village, cross the smith's yard, and climb a continuous mountain of **19 connected maps and 368 rooms** where every slope is both a path and a weapon.
 
-**SKI KNIGHT** (`滑雪骑士`) follows a young knight stepping out of a dawn cabin to find out why her mentor's medicine sled stopped short of the first lock. Across five painted acts, five connected mountain circuits, and a playable descent into the village below, the same slope can be a runway, a shortcut home, or the run-up to a sword strike.
+**SKI KNIGHT** (`滑雪骑士`) blends momentum-driven 2D skiing with quiet, HUD-free boss duels, progressive hand-inked cartography, and a 72-page stitched chronicle told through letters, glass camera plates, and passing voices on the ridge.
 
-> **First run:** Open [`game/project.godot`](game/project.godot) in **Godot 4.6+** and press **F5**. The playable build has a Simplified Chinese interface and supports keyboard, mouse, and Xbox-style controllers across **five save slots**. [Setup instructions below.](#run)
+> **Quick start:** Open [`game/project.godot`](game/project.godot) in **Godot 4.6+** and press **F5**. The playable build uses a Simplified Chinese interface with custom brush typography (`MaShanZheng-Chapters.ttf`), supports keyboard, mouse, and Xbox-style controllers, and saves across **five slots**. [Full setup instructions below.](#run)
 
 ![The knight carving across the sunlit Snow Entrance ridge on twin skis with the brass-and-ink trail gauge](docs/blog/images/snow-entrance.webp)
 
 <a id="gameplay"></a>
 ## Gameplay
 
-- **Carry speed into a stop.** Snowflow boosts melee strikes at 60% and 85% of top speed. Brake on the ground at either tier and a short gold line appears beneath the momentum gauge: swing within **0.78 seconds** (extendable in Trail Options) to spend that speed on one boosted attack, or brake until the skis catch and press a direction with Jump for an **edge spring**—trading the stored strike for horizontal reach rather than height. Aerial swings, partial-stick takeoff momentum, and sustained uphill striding keep speed usable across every kind of terrain.
-- **Unlock four alpine techniques.** Progress through the locks and side routes to earn **Parallel Skiing** (higher top speed, instant snow braking, steeper climbs), **Ice Blade** (ranged frost slash, upgraded to dual diagonal blades with Nightglow Goggles (`照夜雪镜`)), **Back Flip** (double jump for high archives and flag runs), and **Carving** (all-surface braking and a momentum-preserving carving dash).
-- **Read the lockkeepers' footwork, not a HUD.** Four multi-phase lockkeepers guard dedicated chambers beyond the mountain's passes and late ridge trials—**Starfrost Vault**, **Wind-Eye Chapel**, **Chain Crucible**, and **Crownless Sanctum**. There is no keeper health bar and no floating arrow guide: read planted turns, frost gathers, solid body contact, and steel-clash timing directly off the chamber floor. The knight's 14-frame swing keeps blade ribbon and hitbox on one clock, and a loss returns you straight outside the chamber door without moving camp.
-- **Learn the mountain's patrols.** The five acts field **3 / 4 / 5 / 5 / 4** regular enemy species—19 in all—plus **five persistent regional elites** (including the three Summit Workshop guardians) and an optional forge duel against the **Bronze Cantor** inside the Ice Cave's Bronze Choir. Only two regular species cross into a neighboring act. Brake against a Kite Herald's downdraft, silence Listening Bells with a pair of tuning forks, interrupt a Gale Falcon mid-dive, or follow a Mirror Skater's cut in the snow rather than her silhouette.
-- **Choose your kit.** The glacier outfitter can sew a Starweave Suit (`星纹雪服`) from three mountain fabrics. Windrider Skis (`乘风双板`) raise your top speed. Press `I` to inspect worn gear, learned techniques, and equipped Snow Oaths. The nine Oaths span **Control**, **Melee**, and **Exploration**, with room for three to six points in your clasp.
-- **Pack light.** `B` shows your gold, material counts, and the keepsakes you're carrying. Deliver a mailbag or fit a part and it leaves the pack, but its entry stays in the journal.
-- **Bring parts back to the smith.** Eight parts allow two refits each for skis, helmet, goggles, and suit. Only the village smith and the Act III workshop (`避风匠棚`) perform refits. The three Summit Workshops hold separate permanent fittings.
-- **Travel by illustrated folio and five save slots.** The pause journal (`山行手记`), outfitters, and trail options share a leather-bound field book. Opening a camp automatically heals, refreshes Oaths, and writes to the active slot; lockkeeper victories save before the story continues, raising the level cap from 3 to 5, 7, and 10 with excess experience carried over.
-- **Bring the mountain home.** The bookmarked Story Log (`回铃手记`, `N`) binds letters and photographs in a fixed order, even when you discover them out of sequence. Return with all five glass plates to develop a sixth negative. On later visits, the village letter can change without losing your place in the book.
+### Skiing Momentum & Swordplay
+- **Carry speed into a stop.** Skiing past **60%** and **85%** of top speed builds two tiers of Snowflow, empowering melee strikes. Brake on the ground at either tier and a gold mark holds beneath the momentum gauge for **0.78 seconds** (extendable via `long_edge` in Trail Options): swing to spend that speed on one boosted cut, or brake to a catch and press direction + Jump for an **edge spring**—trading the stored strike for horizontal reach.
+- **Weighty sword contact (`BladeImpact`).** The knight's 14-frame swing keeps blade ribbon and hitbox on one clock, resolving distinct visual and audio feedback for clean cuts, shield binds, **counter-strikes** (`见招还招`) during a lockkeeper's recovery window, and **posture breaks** (`断势`). Timed swings can also **deflect incoming ice projectiles back at patrols** (`原路奉还`) or cleave two foes in one stroke (`一笔两划`), while patrols buckle across snow on heavy contact.
+- **Four alpine techniques.** Unlock **Parallel Skiing** (`平行式`, higher top speed, instant snow braking, steeper climbs), **Ice Blade** (`冰刃`, ranged frost slash, upgraded to dual diagonal blades with Nightglow Goggles), **Back Flip** (`后空翻`, double jump for upper archives and flag runs), and **Carving** (`卡宾`, all-surface braking and a momentum-preserving carving dash).
+
+### HUD-Free Lockkeepers & Regional Patrols
+- **Four multi-phase lockkeepers, zero boss HUD.** Fight **Lan Zhao** (`星霜冰窟`), **Herzen** (`风眼礼堂`), **Orma** (`铸锁炉心`), and the **Snow King** (`无冠圣堂`) in painted chambers with no boss health bar and no floating arrow hints. Read planted turns, frost gathers, solid body contact, and steel-clash timing directly off the floor. A defeat sets you back outside the chamber door without moving camp; victory unveils new techniques and passes a brief, non-blocking village-lettering echo (`TrailVoice`) across the snow.
+- **19 regular patrols, 5 regional elites, and an optional forge duel.** The five acts field **3 / 4 / 5 / 5 / 4** regular enemy species (only two cross into a neighboring act), five persistent elites (including three Summit Workshop guardians), and an optional duel against the **Bronze Cantor** in the Ice Cave's Bronze Choir. Brake against a Kite Herald's downdraft, silence Listening Bells with tuning forks, cut a Gale Falcon mid-dive, or read a Mirror Skater's ski tracks instead of her silhouette.
+
+### Village, Workshops, Kit & Backpack
+- **Two-way home loop.** The cabin door opens directly onto the foothill village street and the village smith (`铁匠`) both before the climb and after the summit—bring alpine parts home for refits at any time, and return after the final lock to find warm soup, responsive villagers, lit station lamps along the signal wire, and an aurora sky if you carried home all five glass plates.
+- **Workshops & tailored gear.** Visit the **Pack-Sled Merchant** (`驮橇行商`) and **Wind-Snow Shed** (`风雪工棚`) in Glacier Maze, the **Leeward Artisan Shed** (`避风匠棚`) in Blizzard Highlands, and the village **Smith** (`铁匠`). Gather three mountain fabrics (`烘袋绒`, `暖铜线`, `星纹风布`) to stitch the **Starweave Suit** (`星纹雪服`), fit the **Brightglass Lens** (`明光镜片`) into your goggles to craft **Nightglow Goggles** (`照夜雪镜`), trade up from **First-Track Skis** (`初行双板`) to **Windrider Skis** (`乘风双板`), and collect eight hidden parts (`松脂蜡`, `暖帽绒`, `透晶片`, `织银衬`) for up to two artisan refits per piece—plus three permanent Summit Workshop fittings (`帆骨尾翼`, `水轮悬衬`, `校星镜片`).
+- **Focused field tools.**
+  - **`I` — Field Kit (`徽记 · 雪具 · 招式`):** Read-only inspection of equipped **Snow Oaths** (9 brooches across Control, Melee, and Exploration in a 3–6 point clasp), worn gear stats, and live animated technique previews.
+  - **`B` — Backpack (`背包`):** Only what you are currently carrying—gold, counted refit materials, unsewn fabrics, trail fragments, undelivered mailbag, and keepsakes. Delivering an item or fitting a part removes it from the pack while preserving its entry in your permanent **43-item Keepsakes** ledger (`山路拾遗`, inside the pause folio).
+  - **Camps & 5 Save Slots:** Resting at a camp heals, refreshes Oaths, swaps hair appearance once all five trail fragments are gathered (`晨曦` / `霜白`), and writes to the active slot; lockkeeper victories save automatically and raise the level cap from 3 → 5 → 7 → 10 with excess XP carried over.
+
+### Stitched Chronicle & 20 Mountain Achievements
+- **Bell Chronicle (`回铃手记`, `N`).** Binds **72 numbered pages** into six fixed-order volumes (*半颗星*, *比药箱重一点*, *反针*, *空的半拍*, *换班的人*, *两碗汤*) regardless of discovery order. Connecting key threads stitches each volume into an illustrated two-page spread; collecting all 72 pages unlocks a seventh colophon spread (*给明天的我*). Ringing the twin saddle bells—or composing your own melody along Moon Traverse (`RimSong`)—sends live light-and-chime replies down the village signal wire and updates your village letter in place.
+- **20 Mountain Achievements (`雪山成就`).** Tracked across all five save slots in an enamel-badge folio accessible from both the Main Menu and Pause Menu, grouped into *Lockkeepers & Homecoming*, *Mountain Collection*, *Technique & Circuits*, and five secret *Hidden Echoes*—with a live 100% completion checklist across rooms, pages, oaths, refits, techniques, and world objects.
 
 ![The knight facing Ice Lynx Lan Zhao inside the painted Starfrost Vault without a boss HUD](docs/blog/images/star-vault-lynx.webp)
 
-<sub>The first lockkeeper, <strong>Ice Lynx &middot; Lan Zhao</strong>, inside the painted Starfrost Vault (<code>星霜冰窟</code>): low rushes sweep the floor, arcing pounces threaten only on descent, and every cue comes from posture and snow spray rather than HUD bars or arrow guides.</sub>
+<sub>First lockkeeper <strong>Lan Zhao</strong> inside <strong>Starfrost Vault</strong> (<code>星霜冰窟</code>): low rushes sweep the floor, arcing pounces threaten only on descent, and every opening is read from posture and snow spray.</sub>
 
 <a id="the-mountain"></a>
 ## The Mountain
 
-Continuous overscanned mountain panoramas, painted stone-and-timber architecture, slope-seated snowbank contacts, and world-anchored firn edges unite a dawn cabin, five calligraphy-titled acts, five embedded sub-regions, two cross-divide corridors, five connected mountain circuits, and a playable village epilogue:
+Continuous overscanned mountain vistas, painted timber-and-masonry architecture, slope-seated snowbank contacts, and world-anchored firn edges connect **19 maps** across **368 rooms**:
 
 | Act & Region | Landmarks & Route Structure | Lockkeeper |
 | --- | --- | --- |
-| **Prologue · Dawn Cabin** | Leave the cabin, cross the smith’s courtyard, and pass under the timber arch onto the training slope. The home door opens both ways. | — |
+| **Prologue · Dawn Cabin & Village** | Leave the warm hearth (`IntroCabin`), step through the two-way home door onto the village street and smith's yard, and pass under the timber arch onto the training slope. | — |
 | **Act I · Snow Entrance** (`雪山入口`) | Wind pennants, bell and **Snow Shed** roof jump, cedar valley, wind-bell shelter, lift gorge, mentor observatory, masonry **Mail Viaduct**, and the eight-room **Lost Post Road** (`LastPost`). | — |
-| **Act II · Glacier Maze** (`冰川迷宫`) | Melt camp, travelling merchant, East Cirque outfitter (`风雪工棚`), three low-friction ice tongues, lowerable **Glacier Weighbridge**, arched first-lock porch, two-level **East Cirque** border pass, and the **Survey Balloon** ascending to the cloud station and **Haul Gallery**. | **Ice Lynx · Lan Zhao** *(`星霜冰窟` · First Lock)* |
-| **Act III · Blizzard Highlands** (`暴风雪高地`) | Cycling crosswinds, calibrated wind vane, workshop in the wind-gate forecourt, updraft rifts, frozen **Survey Lake** loop, **Spillway Sails**, and the **Wind-Return Flag Run** (`回风旗谷`) guarding the chapel approach. | **Frozen Guard · Herzen** *(`风眼礼堂` · Second Lock)* |
-| **Act IV · Ice Cave** (`地下冰窟`) | Darkness veil widened by braking or Nightglow Goggles, blue entrance lantern, buried river, hoist in the **Under-Ice Works**, **Chain Foundry** freight bucket, and the **Bronze Choir** (`CastingCanal` → `Counterpoise` → `BellCourt`, home of the optional **Bronze Cantor**). | **Avalanche Giant · Orma** *(`铸锁炉心` · Third Lock)* |
+| **Act II · Glacier Maze** (`冰川迷宫`) | Melt camp, **Pack-Sled Merchant** (`驮橇行商`), **Wind-Snow Shed** (`风雪工棚`), three low-friction ice tongues, lowerable **Glacier Weighbridge**, arched first-lock porch, two-level **East Cirque** border pass, and the **Survey Balloon** ascending to the cloud station and **Haul Gallery**. | **Lan Zhao** *(`星霜冰窟` · First Lock)* |
+| **Act III · Blizzard Highlands** (`暴风雪高地`) | Cycling crosswinds, calibrated wind vane, **Leeward Artisan Shed** (`避风匠棚`), updraft rifts, frozen **Survey Lake** loop, **Spillway Sails**, and the **Wind-Return Flag Run** (`回风旗谷`) guarding the chapel approach. | **Herzen** *(`风眼礼堂` · Second Lock)* |
+| **Act IV · Ice Cave** (`地下冰窟`) | Darkness veil widened by braking or Nightglow Goggles, blue entrance lantern, buried river, hoist in the **Under-Ice Works**, **Chain Foundry** freight bucket, and the **Bronze Choir** (`CastingCanal` → `Counterpoise` → `BellCourt`, home of the optional **Bronze Cantor**). | **Orma** *(`铸锁炉心` · Third Lock)* |
 | **Act V · Snowy Peak** (`雪山顶峰`) | Alpenglow ridge, jetstream gusts, **Star-Hung Flag Ridge** (`悬星旗脊`), broken-crown sanctum, and the post-boss **New Snow Descent** with updraft ribbons and high flag-walk back toward the valley. | **Snow King** *(`无冠圣堂` · The Last Gate)* |
-| **Epilogue · Village** (`山脚村庄`) | Signal wire holding five station return lamps, collection memorials, responsive villagers, supper at the cabin, and the road back to Snow Entrance. Bring home all five glass plates for an **aurora** visible even through the cabin windows. | — |
+| **Epilogue · Foothill Village** (`山脚村庄`) | Signal wire holding five station return lamps, collection memorials, responsive villagers, warm supper inside the cabin, and the road back up to Snow Entrance. Carry home all five glass plates to awaken the **aurora** over the village and cabin windows. | — |
 
-### Five Connected Circuits & Deeper Layers
-
-- **Five Mountain Circuits (`ForestPost`, `RimeWorks`, `WindAbbey`, `ChimeFault`, `MoonTraverse`):** Each act connects seamlessly to an outlying circuit—the **Cedar Post Road**, **Glacier Aqueduct**, **Windwheel Abbey**, **Under-Shaft Chime Fault**, and **Crescent Moon Traverse**—looping back onto the mountain with its own backdrop, timber architecture, patrols, and photographic glass plate.
-- **Behind the Trail (`RescuePassage` & `BackMountain`):** Beside each region's rescue bell sits a recessed mountain arch. Press **F** on the ground to step inside—every act hides an interior circuit with its own mechanism (sorting racks, thawing pipes, storm sails, acoustic shaft, watchtower telescope), a one-way latch shortcut, a witness letter, and a deeper back-mountain keepsake.
-- **Mountain Wells & Summit Workshops (`MountainWell` & `SummitWorkshop`):** Catch an updraft through the windmill beams, ride a hoist behind the frozen falls, or cross the moonlit arcade to reach three hidden workshops guarded by persistent elites—each awarding a refit part and a permanent fitting (`帆骨尾翼`, `水轮悬衬`, or `校星镜片`).
-- **Late Compass Flag Runs (`FlagRun`):** Red and blue pennants mark two aerial courses guarding the late lockkeepers (`回风旗谷` and `悬星旗脊`). Miss a gap and you return to the last blue flag without losing health or moving camp; clearing each run earns a permanent compass (`领滑员的罗盘` / `归途罗盘`) and unlocks a surface return bypass.
-- **Across the Divide (`PackTraverse` & `NorthTraverse`):** Press **F** at the chevron on the Mail Viaduct to reach the pack road linking the five acts through home-opened stations, and return the twin sun and moon survey plates to join the high roads directly after the second lock.
+### Connected Circuits & Hidden Layers
+- **Five Outlying Circuits (`ForestPost`, `RimeWorks`, `WindAbbey`, `ChimeFault`, `MoonTraverse`):** Each act loops into a full mountain circuit—the Cedar Post Road, Glacier Aqueduct, Windwheel Abbey, Under-Shaft Chime Fault, and Crescent Moon Traverse—with its own architecture, regional patrols, 15 excursion trials, and photographic glass plates.
+- **Behind the Trail (`RescuePassage` & `BackMountain`):** Beside each act's rescue bell sits a recessed mountain arch (`F` on the ground) hiding an interior mechanism (sorting racks, thawing pipes, storm sails, acoustic shaft, watchtower telescope), a one-way shortcut latch, a witness letter, and a back-mountain keepsake.
+- **Mountain Wells & Summit Workshops (`MountainWell` & `SummitWorkshop`):** Ride an updraft through windmill beams, a hoist behind frozen falls, or a moonlit arcade to reach three elite-guarded workshops awarding refit materials and permanent fittings.
+- **Late Compass Flag Runs (`FlagRun`):** Two aerial pennant courses (`回风旗谷`, `悬星旗脊`) guard the late chambers. Missing a gap resets cleanly to the last blue flag without losing health; clearing each run earns a permanent compass (`领滑员的罗盘` / `归途罗盘`) and unlocks a surface return bypass.
+- **Cross-Divide Corridors (`PackTraverse` & `NorthTraverse`):** Link all five acts through home-opened saddle stations, uniting the high roads directly once the sun and moon survey plates are returned.
 
 ![The red-and-cream Survey Balloon waiting on the glacier cliff edge above the mist](docs/blog/images/glacier-balloon.webp)
 
 <sub>The <strong>Survey Balloon</strong> at <code>探空台</code> lifts the knight into the cloud weather station above Glacier Maze, opening the aerial Haul Gallery and one of the mountain's five glass plates.</sub>
 
-### Soundtrack
+<a id="soundtrack"></a>
+## Soundtrack & Audio
 
-The soundtrack consists of **14 original Vorbis tracks**—[Before the First Run](game/assets/sounds/music/main_menu.ogg) opens the title screen on fingerpicked nylon strings and piano, five quiet trail scores pull back dynamically when skis cut across snow, and four lockkeeper scores crossfade mid-phrase into their Phase-II arrangements.
+The score features **15 original Vorbis tracks** alongside **22 procedural WAV foley and combat-impact assets**. Trail scores dynamically pull back as skis carve snow or bells ring, and every lockkeeper cue crossfades mid-phrase into its Phase-II arrangement:
 
-| Trail | Exploration music |
+| Location / Scene | Exploration & Atmosphere |
 | --- | --- |
-| Snow Entrance | [First Tracks](game/assets/sounds/music/snow_entrance.ogg): four soft notes rise and settle over warm chords. The exposed trail has a light breeze; the snow shed stays sheltered. |
-| Glacier Maze | [Sounding Ice](game/assets/sounds/music/glacier_maze.ogg): a low vibraphone calls over a sparse harp; a soft flute finishes each phrase. The music recedes beneath the skis on sustained glides. |
-| Blizzard Highlands | [Lee of the Ridge](game/assets/sounds/music/blizzard.ogg): a long ridge call gets two shorter answering notes; sustained glides bring the wind forward. |
-| Ice Cave | [Under the Lamp](game/assets/sounds/music/ice_cave.ogg): a low semitone question drops into a softer echo across the cavern. There is no percussion to compete with the machinery. |
-| Snowy Peak | [Last Ascent](game/assets/sounds/music/snowy_peak.ogg): distant horn phrases leave breaks for the wind. At the midpoint the cello recalls the title melody; the score sits further back while skiing. |
+| Main Menu & Cabin | [Before the First Run](game/assets/sounds/music/main_menu.ogg) — fingerpicked nylon strings and piano opening the climb |
+| Homecoming Village & Hearth | [Hearth](game/assets/sounds/music/hearth.ogg) — solo piano in the warm lower register once you bring the mountain home |
+| Snow Entrance | [First Tracks](game/assets/sounds/music/snow_entrance.ogg) — four rising notes over warm chords; exposed ridges carry light wind while the snow shed stays sheltered |
+| Glacier Maze | [Sounding Ice](game/assets/sounds/music/glacier_maze.ogg) — low vibraphone over sparse harp and soft flute, receding beneath sustained glides |
+| Blizzard Highlands | [Lee of the Ridge](game/assets/sounds/music/blizzard.ogg) — a long ridge call answered by two shorter notes as sustained glides bring the wind forward |
+| Ice Cave | [Under the Lamp](game/assets/sounds/music/ice_cave.ogg) — low semitone question dropping into cavern echoes, free of percussion so the machinery speaks |
+| Snowy Peak | [Last Ascent](game/assets/sounds/music/snowy_peak.ogg) — distant horn phrases leaving room for high wind, with cello recalling the title theme at the midpoint |
 
-| Guardian | Duel | Phase II |
+| Lockkeeper | Phase I | Phase II |
 | --- | --- | --- |
-| Lan Zhao | [Beneath the Ice](game/assets/sounds/music/starfrost.ogg): viola leans a semitone above the bass; clipped plucks fall silent before the lunge | [Closing Distance](game/assets/sounds/music/starfrost_rise.ogg): tremolo strings and low toms close in without speeding up |
-| Herzen | [Break the White Lock](game/assets/sounds/music/keepers.ogg): the original twin-guitar rocker | [Shieldbreak](game/assets/sounds/music/keepers_rise.ogg): a harmonized guitar answers over double kicks |
-| Orma | [Diehammer](game/assets/sounds/music/diehammer.ogg): five beats to lift and drop the hammer | [The Second Stroke](game/assets/sounds/music/diehammer_rise.ogg): muted guitar and metal accents cross the beat |
-| Snow King | [The Weight of the Crown](game/assets/sounds/music/crownless.ogg): a low D under organ, cello and timpani | [White Reign](game/assets/sounds/music/crownless_rise.ogg): the same slow tread beneath distorted guitars, choir and running strings |
+| Lan Zhao | [Beneath the Ice](game/assets/sounds/music/starfrost.ogg) — viola leaning a semitone above bass; clipped plucks go silent before the lunge | [Closing Distance](game/assets/sounds/music/starfrost_rise.ogg) — tremolo strings and low toms closing in without accelerating |
+| Herzen | [Break the White Lock](game/assets/sounds/music/keepers.ogg) — twin-guitar alpine rocker | [Shieldbreak](game/assets/sounds/music/keepers_rise.ogg) — harmonized lead over double kicks |
+| Orma | [Diehammer](game/assets/sounds/music/diehammer.ogg) — five-beat forge pulse lifting and dropping the hammer | [The Second Stroke](game/assets/sounds/music/diehammer_rise.ogg) — muted guitar and metallic cross-accents |
+| Snow King | [The Weight of the Crown](game/assets/sounds/music/crownless.ogg) — low D beneath organ, cello, and timpani | [White Reign](game/assets/sounds/music/crownless_rise.ogg) — the same slow tread under distorted guitars, choir, and running strings |
 
-The unmetered beds in Acts I, III, and IV use additive synthesis (`trail_atmospheres.py`); the instrumental pieces use S. Christian Collins' [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) via FluidSynth (`render_score.py` and `render_feature_music.py`).
+Unmetered trail beds use additive synthesis (`trail_atmospheres.py`); instrumental tracks are rendered with S. Christian Collins' [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) via FluidSynth (`render_score.py`, `render_feature_music.py`); and all 22 WAV effects—including seven distinct sword-contact layers (`blade_draw`, `blade_bite`, `blade_bind`, `blade_answer`, `blade_split`, `blade_fall`, `blade_cast`)—are generated deterministically via `build_audio_assets.py`.
 
 <a id="maps"></a>
 ## Progressive Survey Maps & Elevation Atlas
 
-You earn map ink only by physically skiing the terrain (`96×72` world cells persisted per save; reuniting early rescue letters widens your charting brush while wearing Goggles). **Visited-only sketching (`ChartPlaces`)** stamps camps, outfitters, cave mouths, and lockkeeper chambers only once you have seen them—removing room item checklists and enemy radar so the map reads like a real mountain survey.
+Map ink is earned only by physically skiing the terrain (`96×72` world cells persisted per save; reuniting the early sled letters widens your charting brush while wearing goggles). **Visited-only sketching (`ChartPlaces`)** stamps camps, sheds, cave mouths, and chambers only after you reach them—keeping the chart free of enemy radar or item checklists.
 
-- **Hold-to-Peek Pocket Map (`Hold Tab` / `Hold R3`):** Unfolds a dark topographic survey sheet in the upper right without pausing gameplay—showing inked snowlines, your rider marker, a fading ski trail, and visited camp or door marks. Release to clear the screen.
-- **Side-Elevation Mountain Atlas (`M` / `Back`):** Switch between the silver-ink regional route overview (`全山`) and zoomed terrain snowlines (`雪道`), filter by all routes / unexplored exits / skill passages (`Enter` or controller `A`), and **click any paired cave mouth** to unfold a live inset of its destination snowline before you cross. The Pathfinding Bell sketches one room beyond the trail without naming it or revealing its contents.
+- **Hold-to-Peek Pocket Map (`Hold Tab` / `Hold R3`):** Unfolds a dark topographic survey sheet in the upper right without pausing, showing inked snowlines, your rider marker, a fading ski trail, and visited marks. Release to clear.
+- **Side-Elevation Mountain Atlas (`M` / `Back`):** Switch between the silver-ink regional overview (`全山`) and zoomed terrain snowlines (`雪道`), cycle filters (`Enter` / `A`), and **click any paired cave mouth** to inspect a live inset of its destination snowline before crossing. The **Pathfinding Bell** (`寻路铃`) sketches one room ahead without naming it or spoiling its contents.
 
 ![Glacier Maze side-elevation mountain chart drawn in silver ink over nocturnal peaks](docs/blog/images/region-map.webp)
 
-*In-engine Glacier Maze chart with regional discovery expanded for demonstration, linking the Melt Camp, Weighbridge, East Cirque, Survey Balloon station, and Starfrost Vault (`星霜冰窟`).*
+<sub>In-engine Glacier Maze chart (expanded for demonstration) connecting Melt Camp, Weighbridge, East Cirque, Survey Balloon station, and Starfrost Vault.</sub>
 
 <a id="screenshots"></a>
 ## Screenshots
 
-| Dawn Cabin | Moon Traverse Circuit |
+| Moon Traverse Circuit | East Cirque · Pocket Map |
 | :---: | :---: |
-| ![The knight standing inside the dawn cabin with skis, lantern, and frosted mountain window](docs/blog/images/intro-cabin.webp) | ![The knight carving through the Moon Traverse circuit under a crescent moon and aurora](docs/blog/images/moon-traverse.webp) |
-| A quiet departure room looking out onto the pass. | One of five connected mountain circuits under the aurora. |
+| ![The knight carving through the Moon Traverse circuit under a crescent moon and aurora](docs/blog/images/moon-traverse.webp) | ![The knight at the painted East Cirque expedition tent with the dark pocket map open](docs/blog/images/cirque-pocket-map.webp) |
+| One of five connected mountain circuits beneath the aurora. | Hold `Tab` to glance at inked slopes and visited marks; release to stow. |
 
 | Wind-Eye Chapel · Herzen | Chain Crucible · Orma |
 | :---: | :---: |
 | ![The knight facing Frozen Guard Herzen inside the vaulted stone Wind-Eye Chapel](docs/blog/images/wind-chapel-guard.webp) | ![The knight facing Avalanche Giant Orma beneath the giant chain drum in the Chain Crucible](docs/blog/images/chain-crucible-giant.webp) |
-| Vaulted mountain chapel with chamber door and shield-riposte duel. | Subterranean chain drum, iron ice floor, and sweeping tether strikes. |
+| Vaulted stone chapel and shield-riposte duel without HUD bars. | Subterranean chain drum, iron floor, and sweeping tether strikes. |
 
-| Crownless Sanctum · Snow King | East Cirque · Pocket Map |
+| Crownless Sanctum · Snow King | Snow Oath Brooch Matrix & Clasp |
 | :---: | :---: |
-| ![The knight facing the Snow King in the Crownless Sanctum above an astrolabe ice floor](docs/blog/images/crown-sanctum-king.webp) | ![The knight at the painted East Cirque expedition tent with the dark pocket map open](docs/blog/images/cirque-pocket-map.webp) |
-| Broken hanging crown and engraved astrolabe beneath the summit ice. | Hold `Tab` to glance at inked slopes and visited marks; release to stow. |
-
-| Illustrated Field Folio (`山行手记`) | Outfitter Ledger & Starweave Pattern |
-| :---: | :---: |
-| ![Two-page leather-bound Field Folio displaying the current vista, objective, stats, and gear](docs/blog/images/journey-folio.webp) | ![Two-page Outfitter Ledger displaying the travelling merchant, three Starweave Suit fabrics, and shop offers](docs/blog/images/outfitter-ledger.webp) |
-| Two-page travel journal bound with your current vista and kit. | Gather three mountain fabrics (`风雪针样`) to tailor the Starweave Suit. |
-
-| Snow Oath Brooch Matrix & Clasp | Story Log & Developed Glass Plate |
-| :---: | :---: |
-| ![Snow Oath menu showing nine gilded brooches in three discipline rows and the top slot clasp](docs/blog/images/snow-oath-clasp.webp) | ![Bookmarked Story Log parchment page displaying the developed sixth Glass Plate of the aurora village](docs/blog/images/story-log-plate.webp) |
-| Nine emblems across Control, Melee, and Exploration in a 3–6 slot clasp. | Bookmarked parchment entries that develop your photographic glass plates. |
+| ![The knight facing the Snow King in the Crownless Sanctum above an astrolabe ice floor](docs/blog/images/crown-sanctum-king.webp) | ![Snow Oath menu showing nine gilded brooches in three discipline rows and the top slot clasp](docs/blog/images/snow-oath-clasp.webp) |
+| Broken hanging crown and engraved astrolabe beneath the summit ice. | Nine brooches across Control, Melee, and Exploration in a 3–6 point clasp. |
 
 <details>
 <summary><strong>Character Action Reference Artwork</strong></summary>
 
 ![The heroine's standing, skiing, braking, jumping, and combat poses](docs/blog/images/heroine-actions.png)
 
-*Action reference artwork (not a gameplay screenshot). The runtime rider uses an optical-flow 60-frame motion atlas (`alpine_rider_motion.webp`) paired with slope-feeling procedural twin skis (`TwinSkis.gd`), blade-tip slash ribbons, and an unlockable dawn-blonde appearance.*
+*Action reference sheet (not a gameplay screenshot). The runtime rider uses an optical-flow 60-frame motion atlas (`alpine_rider_motion.webp`) paired with slope-reactive procedural twin skis (`TwinSkis.gd`), blade-tip slash ribbons, and an unlockable dawn-blonde appearance.*
 
 </details>
 
 <a id="run"></a>
-## Run
+## Play Locally
 
 **Requires Godot 4.6 or newer.**
 
-1. Clone or download this repository:
+1. Clone this repository:
    ```bash
    git clone https://github.com/Phyll1s0/SKI-KNIGHT.git
    cd SKI-KNIGHT
    ```
-2. Open `game/project.godot` in the Godot editor and let the assets import:
+2. Open `game/project.godot` in Godot and let assets import once:
    ```bash
    godot --editor --path game
    ```
-3. Press **F5** to start from the main menu. After the initial import, you can launch directly from the terminal:
+3. Press **F5** to launch from the main menu, or run directly from the terminal after import:
    ```bash
    godot --path game
    ```
@@ -173,101 +178,100 @@ You earn map ink only by physically skiing the terrain (`96×72` world cells per
 <a id="controls"></a>
 ## Controls
 
-Prompts switch automatically between keyboard and controller input. All primary bindings can be remapped in **Settings → Keybind Settings**, analog stick deadzone can be tuned in **Gamepad Settings**, and comfort options (`steady_brake`, `long_edge`, audio mix, snow/title toggles) live in **Options**.
+Prompts switch automatically between keyboard and gamepad input. Primary bindings can be remapped in **Settings → Keybind Settings**, analog deadzone is configurable in **Gamepad Settings**, and comfort options (`steady_brake`, `long_edge`, music/SFX mix, snow and title toggles) live in **Options**.
 
 | Action | Keyboard Default | Gamepad Default |
 | --- | --- | --- |
 | Move | `A` / `D` *(or `←` / `→`)* | Left Stick / D-Pad |
 | Jump / Double Jump | `Space` *(or `W` / `↑`)* | `A` |
-| Brake / Carving Dash (hold a direction) | `S` *(or `↓`)* | `L3` *(Left Stick Press)* |
+| Brake / Carving Dash (hold direction) | `S` *(or `↓`)* | `L3` *(Left Stick Press)* |
 | Edge Spring | Hold `S` to a stop at speed, then `A` or `D` + `Space` | Hold `L3` to a stop, then direction + `A` |
 | Melee Attack (ground or aerial) | `J` | `X` |
 | Ice Blade Skill | `K` | `Y` |
-| Interact / Enter Passage / Board Balloon | `F` | `B` |
+| Interact / Enter Arch / Board Balloon / Home Door | `F` | `B` |
 | Glance at Pocket Map | Hold `Tab` | Hold `R3` *(Right Stick Press)* |
 | Regional Elevation Atlas | `M` | `Back` / `View` |
 | Pan / Inspect Atlas / Follow Cave Mouth | Drag / Click / Arrow keys | D-Pad / Left Stick |
 | Cycle Atlas Filters | `Enter` | `A` |
-| Story Log / Turn Pages | `N`, then `←` / `→` | D-Pad Up, then Left / Right |
-| Backpack | `B` or Pause → Backpack | Pause → Backpack, or the first rest tile |
-| Inspect Field Kit (Oaths, Gear & Techniques) | `I`, then `A` / `D` or `←` / `→` | D-Pad Down, then Left / Right |
 | Zoom Map | `=` / `-` *(or scroll)* | `LB` / `RB` |
-| Pause / Travel Folio / Cancel | `Esc` | `Start` / `Menu` |
+| Bell Chronicle (`回铃手记`) / Turn Pages | `N`, then `←` / `→` | D-Pad Up, then Left / Right |
+| Field Kit (`徽记 · 雪具 · 招式`) | `I`, then `A` / `D` or `←` / `→` | D-Pad Down, then Left / Right |
+| Backpack (`背包`) | `B` *(or Pause → 背包)* | Pause → 背包, or first rest tile |
+| Pause / Travel Folio / Achievements / Cancel | `Esc` | `Start` / `Menu` |
 
 <a id="architecture"></a>
 ## Architecture & Verification
 
 <details>
-<summary><strong>Project Layout, Automated Audits, WebGL Previews, and Asset Pipeline</strong></summary>
+<summary><strong>Project Layout, Automated Audits (67 Headless Runs), WebGL Previews, and Asset Pipeline</strong></summary>
 
 ```text
 game/
-├── autoload/         # 13 singletons: GameManager (charted_tracks & sighted_places),
+├── autoload/         # 15 singletons: GameManager (charted_tracks & sighted_places),
 │                     # EquipmentManager, SkillManager, SnowOathManager, StoryLogManager,
 │                     # SaveSystem (5 slots), SceneManager, InteractionFocus,
 │                     # KeybindManager, SoundManager, NotificationManager,
-│                     # TrailOptions, PlaytestTelemetry
+│                     # TrailOptions, PlaytestTelemetry, TrailLab, Achievements
+├── assets/
+│   ├── audio/        # 22 procedural WAV combat, snow, wind, bell, and ambience assets
+│   ├── fonts/        # Subset custom brush heading font (MaShanZheng-Chapters.ttf)
+│   ├── generated/    # Packed optical-flow motion atlases, vistas, terrain, and UI sheets
+│   └── sounds/music/ # 15 original Vorbis (.ogg) tracks
 ├── scenes/
-│   ├── maps/         # 19 maps: IntroCabin, 5 main acts, EndingVillage, 5 embedded
-│   │                 # sub-regions (Weighhouse, EastCirque, SurveyLake, UnderIceWorks,
-│   │                 # ChainFoundry), 2 divides (PackTraverse, NorthTraverse), and
-│   │                 # 5 mountain circuits (ForestPost, RimeWorks, WindAbbey,
-│   │                 # ChimeFault, MoonTraverse)
+│   ├── maps/         # 19 maps: IntroCabin, 5 acts, EndingVillage, 5 embedded sub-regions,
+│   │                 # 2 cross-divide corridors, and 5 outlying mountain circuits (368 rooms)
 │   ├── player/       # Player.tscn, IceBlade.tscn
-│   ├── enemies/      # 19 regular patrol species, 5 regional elites, 4 lockkeepers
-│   │                 # (+ scripted BronzeCantor optional forge boss)
+│   ├── enemies/      # 29 scenes (19 patrols, 5 elites, 4 lockkeepers, IceBall projectile)
 │   ├── systems/      # Interactables, CableCar, WindColumn, RescueDoor, Portals, Shops
 │   └── ui/           # MainMenu, HUD, Minimap, FullMap, RestMenu, SnowOathMenu, StoryLog, ...
 ├── scripts/
-│   ├── effects/      # Shaders (SnowLip, ShelfRind, SnowContact, SnowUpdraft, ColdGlass,
-│   │                 # SpurMist, CaveShoulders, AlbumWash) + HitEffect, SteelContact
+│   ├── effects/      # 25 custom .gdshader shaders (SnowLip, SnowContact, TurnLeaf, Unstruck,
+│   │                 # Enamel, BellSwing, PowderFoot, MoonGlass, WorkshopAir, ...) + VFX
 │   ├── player/       # Player, TwinSkis, RiderImpact, IceBlade
 │   ├── enemies/      # Regional patrols, elites, BronzeCantor, and lockkeepers
-│   ├── patrol/       # Five mountain circuit builders (PineBook, RimeBook, AbbeyBook,
-│   │                 # FaultBook, LuneBook, PassBook, PatrolLinks, MountainWorks)
-│   ├── systems/      # MountainVista, AlpineExposure, TrailHardware, SurveyBalloon,
-│   │                 # HaulGallery, LastPost, SpillwaySails, CastingCanal, Counterpoise,
-│   │                 # BellCourt, GlassPlate, KeeperChamber, FlagRun, SummitWorkshop, ...
-│   └── ui/           # FieldFolio, RidgeLedger, JourneyLeaf, OutfitterLeaf, TrailGauge,
-│                     # ChartPlaces, ProfileInk, MountainChart, TerrainSurvey, Backpack, ArtisanBench, ...
+│   ├── patrol/       # Five circuit builders (PineBook, RimeBook, AbbeyBook, FaultBook,
+│   │                 # LuneBook, PassBook, PatrolLinks, MountainWorks, ReturnPost)
+│   ├── systems/      # BladeImpact, BellChronicle, AchievementSurvey, TrailPack, TrailFinds,
+│   │                 # TrailRelics, HomeDoor, HomeTable, VillageSmith, SurveyBalloon,
+│   │                 # GlassPlate, KeeperChamber, FlagRun, SummitWorkshop, ...
+│   └── ui/           # FieldFolio, RidgeLedger, JourneyLeaf, OutfitterLeaf, ArtisanBench,
+│                     # Backpack, GearDetails, GearReveal, TrailVoice, AchievementBook,
+│                     # ChronicleIndex, BoundStory, ChartPlaces, MountainChart, ...
 ├── tests/            # 55 *Audit.tscn headless scenes (67 runs via verify_campaign.py)
-└── tools/            # verify_campaign.py, preview_web.cjs, render_score.py,
-                      # render_feature_music.py, trail_atmospheres.py, build_audio_assets.py,
-                      # build_generated_atlases.py, pack_alpine_cast.py,
-                      # pack_rider_motion.py, pack_vault_lynx.py, pack_patrol_sentry.py
+└── tools/            # 13 scripts: verify_campaign.py, preview_web.cjs, build_heading_font.py,
+                      # render_score.py, render_feature_music.py, trail_atmospheres.py,
+                      # build_audio_assets.py, build_generated_atlases.py, pack_* scripts
 ```
 
 ### Automated Campaign Verification & WebGL Previews
 
-From the repository root, run the clean-room QA runner (copies only Git-tracked files into a temporary directory, performs a fresh Godot asset import, and runs every audit against a disposable save profile):
+From the repository root, run the clean-room QA runner (copies only Git-tracked files into a temporary directory, runs a fresh Godot asset import, and executes every audit against a disposable save profile):
 
 ```bash
-python3 game/tools/verify_campaign.py                   # Full campaign, UI, rendering, and movement audits
-python3 game/tools/verify_campaign.py --suite flow      # Saves, gates, folio, circuits, and full journeys
-python3 game/tools/verify_campaign.py --suite animation # Movement, impacts, patrols, workshops, and audio
+python3 game/tools/verify_campaign.py                   # All 67 runs across 55 *Audit.tscn scenes
+python3 game/tools/verify_campaign.py --suite flow      # Saves, gates, folio, pack, refits, circuits, journeys
+python3 game/tools/verify_campaign.py --suite animation # Movement, sword impacts, patrols, workshops, audio
+python3 game/tools/verify_campaign.py --suite audio     # Audio cues, keeper chambers, retries, score exit
 ```
 
-The flow suite follows a fresh slot from the cabin through the four locks and home again. It covers keyboard, gamepad, retries, the backpack, refits, and the full collection route. `GrandTourAudit` checks the titles written by the world; `BellChronicleAudit` reopens older editions and checks the journal and village bell at 8, 60, and 120 FPS.
+- **Full-campaign journeys:** `HomecomingAudit` (gamepad, keyboard, and chamber rematches) and `GrandTourAudit` drive a fresh slot from the cabin through all 368 rooms, 72 chronicle pages, 20 achievements, both flag runs, the Bronze Cantor, all five glass plates, and the aurora village.
+- **Edition & frame-rate checks:** `BellChronicleAudit` checks legacy save display compatibility, stitched spreads, and dual village-bell replies across 8, 60, and 120 FPS; `PackLedgerAudit` and `RefitJourneyAudit` verify backpack accounting, two-way home visits, and artisan refits; `WindPaceAudit` verifies identical ski trajectories across 30, 60, and 120 FPS; `CourseRunAudit` validates takeoff momentum and edge springs across keyboard, D-pad, and partial analog stick at 8 and 60 FPS.
+- **Combat & roster animation checks:** The animation suite samples all 19 patrol species, five regional elites, and four lockkeepers in their native terrain—verifying sword impacts, reflected ice balls, posture breaks, recovery frames, and audio cues.
 
-`WindPaceAudit` compares the exact ski line at 30, 60, and 120 FPS. `CourseRunAudit` checks takeoff momentum and edge springs using a keyboard, D-pad, and partial analog input at 8 and 60 FPS.
+Stage newly added runtime assets before running `verify_campaign.py`, since the runner intentionally excludes untracked files so missing assets cannot be masked by local caches.
 
-The animation suite checks all 19 patrol species, five regional elites, and the four lockkeepers in their own terrain—sampling visible combat poses, planted turns, interrupted strides, recovery frames, and audio cues.
-
-Stage any newly added runtime assets before running `verify_campaign.py`, since the runner intentionally excludes untracked files so missing assets can never be masked by a local cache.
-
-To verify isolated headless WebGL release exports (`playwright-core` + Chrome required; never mutates the worktree):
+To verify isolated headless WebGL exports (`playwright-core` + Chrome required; never mutates the worktree):
 
 ```bash
 node game/tools/preview_web.cjs /tmp/ski-preview TestMap GlacierMaze
 ```
 
-### Asset, Audio & Telemetry Notes
+### Asset, Font & Telemetry Pipeline
 
-- `game/tools/render_score.py`, `render_feature_music.py`, and `trail_atmospheres.py` produce the **14 original `.ogg` music tracks** (title waltz, 5 trail cues, 4 lockkeeper duel scores, and 4 bar-aligned Phase-II arrangements).
-- `game/tools/build_audio_assets.py` synthesizes **14 procedural WAV foley/ambient assets** (`ski_friction_loop`, `brake_snow`, `landing_snow`, `mountain_wind_loop`, `ice_crack`, `narrative_chime`, `cave_ambience_loop`, plus `enemy_swish`, `enemy_rush`, `enemy_heavy`, `enemy_frost`, `listening_bell`, `player_hurt`, `boss_telegraph`).
-- `game/tools/pack_rider_motion.py`, `pack_vault_lynx.py`, `pack_patrol_sentry.py`, `pack_alpine_cast.py`, and `build_generated_atlases.py` build OpenCV DIS optical-flow motion atlases, boot-pivot registrations, terrain strata, and foreground sheets.
-- Local playtest telemetry (`PlaytestTelemetry`) can export 30-minute run reports (deaths, room stalls, purchases, levels, and boss splits) as JSON/CSV under `user://playtests`.
-- Runtime assets and Godot `.import` sidecars are tracked with the project; `.godot/` caches, exported builds, and private design notes are ignored via `.gitignore`.
+- **Music & audio (`render_score.py`, `render_feature_music.py`, `trail_atmospheres.py`, `build_audio_assets.py`):** Build all 15 `.ogg` tracks and 22 deterministic `.wav` foley/combat assets.
+- **Heading typography (`build_heading_font.py`):** Subsets Ma Shan Zheng 2.003 (SIL OFL) with custom synthesized glyphs (`瞭`, `·`) into `MaShanZheng-Chapters.ttf`, verifying zero missing heading characters across all scenes and scripts.
+- **Atlases (`pack_rider_motion.py`, `pack_vault_lynx.py`, `pack_patrol_sentry.py`, `pack_alpine_cast.py`, `build_generated_atlases.py`):** Build OpenCV DIS optical-flow motion atlases, boot-pivot registrations, terrain strata, and foreground sheets.
+- **Local playtest telemetry (`PlaytestTelemetry`):** Exports 30-minute run reports (deaths, room stalls, purchases, levels, and boss splits) as JSON/CSV under `user://playtests`.
 
 </details>
 
@@ -275,6 +279,6 @@ node game/tools/preview_web.cjs /tmp/ski-preview TestMap GlacierMaze
 
 ## Read More
 
-For a deeper look at the skiing feel, mountain architecture, survey maps, and ideas behind the game:
+For a deeper look at the skiing feel, mountain architecture, survey maps, and craft behind the game:
 
 **[Read the SKI KNIGHT dev journal on phyll1s0.com](https://phyll1s0.com/posts/ski-knight)**
