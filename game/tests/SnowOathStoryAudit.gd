@@ -27,7 +27,8 @@ func _run() -> void:
 	_test_story_log_and_unlock_chain()
 	_test_oath_and_story_interfaces()
 	_test_shop_and_hidden_challenge()
-	_test_static_integration_contracts()
+	_test_progress_round_trip()
+	_test_rider_oaths()
 	_restore_snapshot()
 
 	if _failures.is_empty():
@@ -207,20 +208,21 @@ func _test_story_log_and_unlock_chain() -> void:
 	_expect(StoryLogManager.get_read_count() == 3 and StoryLogManager.is_read("lockkeeper_third_chain_map"), "story entries survive serialization")
 
 	var found_ids: Dictionary = {}
-	var id_pattern := RegEx.new()
-	id_pattern.compile('entry_id = "([^"]+)"')
 	for scene_path in MAP_SCENES:
-		var source := FileAccess.get_file_as_string(scene_path)
-		for match_result in id_pattern.search_all(source):
-			var entry_id := match_result.get_string(1)
+		var map := (load(scene_path) as PackedScene).instantiate()
+		for prop in map.find_children("*", "", true, false):
+			var entry_id = prop.get("entry_id")
+			if not entry_id is String or entry_id.is_empty(): continue
 			_expect(not found_ids.has(entry_id), "%s is a unique story entry id" % entry_id)
 			found_ids[entry_id] = true
+		map.free()
 	_expect(found_ids.has("rescue_knot_sketch") and found_ids.has("rescue_village_reply"),"both bookend rooms have stable journal entries")
 	for route: Dictionary in preload("res://scripts/systems/RescueRouteData.gd").ROUTES.values():
 		var key := "rescue_%s_record" % route.id
 		_expect(not found_ids.has(key),"rescue witness %s does not overwrite another note" % key)
 		found_ids[key] = true
-	_expect(found_ids.size() == 27, "twenty legacy entries, two bookends and five route records have unique ids")
+	_expect(found_ids.has("glacier_sled_tare"), "the nested weighhouse contributes its own ledger")
+	_expect(found_ids.size() == 28, "twenty legacy entries, two bookends, one weighhouse and five route records have unique ids")
 	for required_id in StoryLogManager.LOCKKEEPER_RECORD_IDS:
 		_expect(found_ids.has(required_id), "%s is placed in a map" % required_id)
 
@@ -232,6 +234,13 @@ func _test_oath_and_story_interfaces() -> void:
 		SnowOathManager.unlock_oath(oath_id, false)
 	var oath_menu = (load("res://scenes/ui/SnowOathMenu.tscn") as PackedScene).instantiate()
 	add_child(oath_menu)
+	for action in InputMap.get_actions():
+		if not action.begins_with("open_"): continue
+		var event := InputEventAction.new()
+		event.action = action
+		event.pressed = true
+		oath_menu._input(event)
+		_expect(not oath_menu.visible, "%s cannot open the loadout outside a rest stop" % action)
 	oath_menu.open_menu()
 	oath_menu.toggle_pending_oath("light_snow_blade", true)
 	oath_menu.toggle_pending_oath("long_slope_heart", true)
@@ -300,20 +309,69 @@ func _test_shop_and_hidden_challenge() -> void:
 	bear.free()
 
 
-func _test_static_integration_contracts() -> void:
-	var save_source := FileAccess.get_file_as_string("res://autoload/SaveSystem.gd")
-	_expect(save_source.contains('"snow_oaths": SnowOathManager.serialize()'), "SaveSystem writes Snow Oaths")
-	_expect(save_source.contains('SnowOathManager.deserialize(data.get("snow_oaths", {}))'), "SaveSystem reads Snow Oaths with an old-save fallback")
-	_expect(save_source.contains('"story_log": StoryLogManager.serialize()'), "SaveSystem writes the story log")
-	_expect(save_source.contains('StoryLogManager.deserialize(data.get("story_log", {}))'), "SaveSystem reads the story log with an old-save fallback")
-	var oath_menu_source := FileAccess.get_file_as_string("res://scripts/ui/SnowOathMenu.gd")
-	_expect(not oath_menu_source.contains('is_action_pressed("open_'), "Snow Oath loadouts cannot be opened directly during play")
-	var developer_source := FileAccess.get_file_as_string("res://autoload/TrailLab.gd")
-	_expect(developer_source.contains("for oath_id in SnowOathManager.OATH_ORDER") and developer_source.contains("SnowOathManager.unlock_oath(oath_id, false)"), "developer full upgrade unlocks all nine oaths")
-	var player_source := FileAccess.get_file_as_string("res://scripts/player/Player.gd")
-	_expect(player_source.contains("SnowOathManager.get_snowflow_melee_multiplier() if snowflow_mult > 1.0 else 1.0"), "ice pulse never buffs low-speed melee")
-	_expect(player_source.contains("_melee_chain_timer = 1.2") and player_source.contains("get_third_hit_posture_multiplier"), "frost break uses a 1.2-second three-hit chain")
-	_expect(player_source.contains("ceil(float(GameManager.player_max_hp) * 0.35)"), "camp rope keeps exactly thirty-five percent health")
+func _test_progress_round_trip() -> void:
+	var prior := SaveSystem.capture_progress().duplicate(true)
+	var room := GameManager.current_room_id
+	_reset_test_state()
+	SnowOathManager.unlock_oath("ice_pulse_blade", false)
+	_expect(SnowOathManager.set_loadout(["ice_pulse_blade"]), "progress starts with an equipped oath")
+	StoryLogManager.record_entry("lockkeeper_first_archive", "档案", "牵绳", "冰川", "纸条", false)
+	var data: Dictionary = JSON.parse_string(JSON.stringify(SaveSystem.capture_progress()))
+	SnowOathManager.reset()
+	StoryLogManager.reset()
+	SaveSystem.apply_progress(data, true)
+	_expect(SnowOathManager.is_equipped("ice_pulse_blade") and StoryLogManager.is_read("lockkeeper_first_archive"),
+		"loadout and journal survive a slot round trip")
+	data.erase("snow_oaths")
+	data.erase("story_log")
+	SaveSystem.apply_progress(data, true)
+	_expect(SnowOathManager.equipped_oaths.is_empty() and StoryLogManager.get_read_count() == 0,
+		"a legacy slot inherits neither the last loadout nor journal")
+	SaveSystem.apply_progress(prior)
+	GameManager.current_room_id = room
+
+
+class PostureTarget extends Node2D:
+	var posture_loss := 0
+
+	func take_posture_damage(amount: int, _origin: Vector2) -> bool:
+		posture_loss += amount
+		return true
+
+
+func _test_rider_oaths() -> void:
+	_reset_test_state()
+	for id in ["ice_pulse_blade", "frost_break_spike", "camp_return_rope"]:
+		SnowOathManager.unlock_oath(id, false)
+	var rider = preload("res://scenes/player/Player.tscn").instantiate()
+	add_child(rider)
+	for ratio in [0.1, 1.0]:
+		rider.velocity.x = rider.max_ski_speed * ratio
+		SnowOathManager.set_loadout([])
+		var base: int = rider._get_attack_damage_value()
+		SnowOathManager.set_loadout(["ice_pulse_blade"])
+		var buffed: int = rider._get_attack_damage_value()
+		_expect(buffed == base if ratio < 0.5 else buffed > base, "ice pulse only helps at speed")
+
+	SnowOathManager.set_loadout(["frost_break_spike"])
+	var target := PostureTarget.new()
+	for hit in 3:
+		var broken: bool = rider._apply_melee_chain_posture(target, 20)
+		_expect(broken == (hit == 2), "only the third hit breaks posture")
+		_expect_close(rider._melee_chain_timer, 1.2, "hits refresh the chain window")
+	_expect(target.posture_loss == 7, "only the 35 percent posture bonus reaches the target")
+	target.free()
+
+	SnowOathManager.set_loadout(["camp_return_rope"])
+	var room := GameManager.current_room_id
+	GameManager.current_room_id = "audit_camp"
+	GameManager.player_max_hp = 101
+	SnowOathManager.register_room_entry(scene_file_path, "audit_camp", Vector2(50, 180))
+	_expect(rider._try_oath_fall_rescue() and GameManager.player_hp == 36
+		and rider.global_position == Vector2(50, 152), "camp rope rounds 35 percent up at the room entry")
+	_expect(not rider._try_oath_fall_rescue(), "a second fall cannot reuse the same charge")
+	GameManager.current_room_id = room
+	rider.free()
 
 
 func _expect(condition: bool, label: String) -> void:

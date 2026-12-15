@@ -172,6 +172,8 @@ func _run() -> void:
 	await _settle()
 	_check(get_tree().current_scene.scene_file_path == baseline.current_scene, "location history")
 	TrailLab.tweak("kit")
+	for id in SnowOathManager.OATH_ORDER:
+		_check(SnowOathManager.is_unlocked(id), "test kit unlocks " + id)
 	TrailLab.leave()
 	await _settle()
 	_check(

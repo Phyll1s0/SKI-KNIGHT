@@ -40,7 +40,6 @@ func _run() -> void:
 	_old_ice_blade = GameManager.has_ice_blade
 	_test_entry_rooms_and_speed_sampling()
 	_test_room_registration()
-	_test_title_placement_contract()
 	await _test_skill_gate_preview_and_safety()
 	await _test_frozen_mouth()
 	await _test_rider_handoff()
@@ -152,14 +151,25 @@ func _test_room_registration() -> void:
 	rooms.add_child(other)
 	rooms.move_child(other, 0)
 	_expect(MapRoom.at_point(map._rooms, rider.position) == other, "equal areas follow tree order after reordering")
+	_test_title_placement_contract(map)
 	map.free()
 
 
-func _test_title_placement_contract() -> void:
-	var source := FileAccess.get_file_as_string("res://scripts/systems/BaseMap.gd")
-	_expect(source.contains("title.position = Vector2(32.0, 242.0)"), "room title starts below the left HUD")
-	_expect(!source.contains("subtitle := Label"), "landmark descriptions stay in the atlas instead of a second discovery caption")
-	_expect(source.contains("_room_title_tween.kill()"), "a fading title cannot remove a newly discovered room title")
+func _test_title_placement_contract(map: Node) -> void:
+	var enabled: bool = TrailOptions.values.titles
+	TrailOptions.values.titles = true
+	map.show_room_title("A")
+	var old: Tween = map._room_title_tween
+	map.show_room_title("B")
+	var content: Control = map._room_title_content
+	_expect(old != null and not old.is_valid(), "an old fade cannot remove the new title")
+	_expect(content != null and content.get_child_count() == 1,
+		"landmark descriptions stay in the atlas, off the discovery caption")
+	if content != null:
+		var title := content.get_child(0) as Label
+		_expect(title != null and title.text == "B" and title.position == Vector2(32, 242),
+			"the newest room title starts below the left HUD")
+	TrailOptions.values.titles = enabled
 
 
 func _test_skill_gate_preview_and_safety() -> void:
@@ -198,6 +208,7 @@ func _test_skill_gate_preview_and_safety() -> void:
 	_expect(gate.blocked_hint().is_empty(), "no observation remains after unlocking")
 	_expect(gate._approach_preview != null and not gate._approach_preview.visible, "the approach preview disappears after unlock")
 	player.free()
+	var gate_script = gate.get_script()
 	gate.free()
 
 	for scene_path in [
@@ -205,8 +216,14 @@ func _test_skill_gate_preview_and_safety() -> void:
 		"res://scenes/maps/IceCave.tscn",
 		"res://scenes/maps/SnowyPeak.tscn",
 	]:
-		var scene_source := FileAccess.get_file_as_string(scene_path)
-		_expect(scene_source.contains("safe_side = 1"), "%s declares the reachable side of its ability gate" % scene_path.get_file())
+		var map := (load(scene_path) as PackedScene).instantiate()
+		var count := 0
+		for item in map.find_children("*", "Area2D", true, false):
+			if item.get_script() != gate_script: continue
+			count += 1
+			_expect(item.safe_side == 1, "%s returns to the reachable side" % map.get_path_to(item))
+		_expect(count > 0, "%s has an ability gate" % scene_path.get_file())
+		map.free()
 
 
 func _test_frozen_mouth() -> void:

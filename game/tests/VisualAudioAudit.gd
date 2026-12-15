@@ -83,10 +83,10 @@ func _run() -> void:
 	_test_rest_skin_switch()
 	_test_audio_runtime()
 	_test_score_transitions()
-	_test_vfx_runtime()
+	await _test_vfx_runtime()
 	await _test_rider_spray()
 	await _test_map_visual_runtime()
-	_test_build_pipeline_contracts()
+	_test_imported_scenery()
 	_restore_snapshot()
 	_cleanup_children()
 	SoundManager._release_all_audio_for_shutdown()
@@ -123,7 +123,7 @@ func _test_animation_assets() -> void:
 			continue
 		_expect(int(texture.get_width()) == int(definition.get("cell_width", 0)) * 12, "%s contains twelve equal horizontal frames" % path)
 		_expect(int(texture.get_height()) == int(definition.get("height", 0)), "%s has its normalized anchor height" % path)
-		var image := Image.load_from_file(ProjectSettings.globalize_path(path))
+		var image := texture.get_image()
 		_expect(image != null and image.detect_alpha() != Image.ALPHA_NONE, "%s preserves alpha" % path)
 		if image != null:
 			_expect(image.get_pixel(0, 0).a <= 0.02 and image.get_pixel(image.get_width() - 1, image.get_height() - 1).a <= 0.02, "%s has transparent outer corners" % path)
@@ -195,7 +195,7 @@ func _test_boss_timelines() -> void:
 		var lynx := scene_path.ends_with("IceLynx.tscn")
 		_expect(enemy_sprite != null and enemy_sprite.hframes*enemy_sprite.vframes == (117 if lynx else 60), "%s uses its full pose atlas" % scene_path.get_file())
 		if lynx:
-			var image := Image.load_from_file(ProjectSettings.globalize_path(enemy_sprite.texture.resource_path))
+			var image := enemy_sprite.texture.get_image()
 			_expect(image.get_size()==Vector2i(2592,2080),"vault atlas cell dimensions match the sprite")
 			for i in 117:
 				var cell := image.get_region(Rect2i((i%9)*288,floori(i/9.0)*160,288,160))
@@ -239,7 +239,7 @@ func _test_common_pose_registration() -> void:
 func _check_painted_floor(enemy: Node, frame: int) -> void:
 	var sprite: Sprite2D = enemy.get_node("Sprite2D")
 	var col: CollisionShape2D = enemy.get_node("CollisionShape2D")
-	var image := Image.load_from_file(ProjectSettings.globalize_path(sprite.texture.resource_path))
+	var image := sprite.texture.get_image()
 	var width := roundi(float(image.get_width()) / sprite.hframes)
 	var height := image.get_height()/sprite.vframes
 	var painted_sole := -1
@@ -271,7 +271,7 @@ func _test_vfx_runtime() -> void:
 		_expect(texture != null and texture.get_width() >= 128 and texture.get_height() >= 128, "%s is imported at gameplay resolution" % path.get_file())
 		if texture == null:
 			continue
-		var image := Image.load_from_file(ProjectSettings.globalize_path(path))
+		var image := texture.get_image()
 		_expect(image != null and image.detect_alpha() != Image.ALPHA_NONE, "%s preserves transparent edges" % path.get_file())
 	var hit_effect := HIT_EFFECT_SCENE.instantiate()
 	add_child(hit_effect)
@@ -282,7 +282,18 @@ func _test_vfx_runtime() -> void:
 	_expect(conversation.motes.get_parent() == conversation and conversation.is_inside_tree()
 		and conversation.motes.texture == preload("res://assets/generated/effects/story_chime_motes_effect.png"),
 		"the conversation owns the generated chime motes and fades with them")
-	var crack_source := FileAccess.get_file_as_string("res://scripts/systems/BreakableIcePlatform.gd")
+	var ice := preload("res://scenes/systems/BreakableIcePlatform.tscn").instantiate()
+	add_child(ice)
+	ice.break_delay = 0.10
+	ice.respawn_delay = 0.10
+	ice._crack()
+	var burst := ice.get_node_or_null("GeneratedIceCrackBurst") as Sprite2D
+	_expect(burst != null and burst.is_visible_in_tree()
+		and burst.texture == preload("res://assets/generated/effects/ice_crack_burst_effect.png"),
+		"cracking ice paints the imported burst on the platform")
+	await get_tree().create_timer(0.4).timeout
+	_expect(not is_instance_valid(burst) and ice.visual.visible, "the shelf returns without stale ice fragments")
+	ice.free()
 	var cue := BossAttackTelegraph.new()
 	add_child(cue)
 	cue.boss_audio = false
@@ -294,7 +305,6 @@ func _test_vfx_runtime() -> void:
 	cue.hide_warning()
 	_expect(not cue.visible, "no persistent prediction cue")
 	cue.free()
-	_expect(crack_source.contains("GeneratedIceCrackBurst"), "breakable ice dispatches the generated crack burst")
 
 
 func _test_rider_spray() -> void:
@@ -498,9 +508,7 @@ func _test_map_visual_runtime() -> void:
 		await get_tree().process_frame
 
 
-func _test_build_pipeline_contracts() -> void:
-	_expect(FileAccess.file_exists("res://tools/build_generated_atlases.py"), "generated atlas pipeline is reproducible")
-	_expect(FileAccess.file_exists("res://tools/build_audio_assets.py"), "audio asset pipeline is reproducible")
+func _test_imported_scenery() -> void:
 	var foregrounds := [
 		"training_bell_foreground.png",
 		"glacier_crystal_foreground.png",
@@ -510,8 +518,12 @@ func _test_build_pipeline_contracts() -> void:
 	]
 	for foreground in foregrounds:
 		_expect(ResourceLoader.exists("res://assets/generated/foregrounds/%s" % foreground), "%s is imported" % foreground)
-	var helper_source := FileAccess.get_file_as_string("res://scripts/systems/MapVisualHelper.gd")
-	_expect(helper_source.contains("_BLIZZARD_STREAK_TEXTURE if particle_style == 2"), "highland particles use the generated blizzard streak")
+	var storm := Node2D.new()
+	MAP_VISUAL_HELPER._add_region_particles(storm, 2, Rect2(0,0,800,400), Color.WHITE)
+	var flakes := storm.get_node_or_null("RegionParticles") as CPUParticles2D
+	_expect(flakes != null and flakes.texture == preload("res://assets/generated/effects/blizzard_streak_effect.png"),
+		"highland particles use the generated blizzard streak")
+	storm.free()
 
 
 func _cleanup_children() -> void:
