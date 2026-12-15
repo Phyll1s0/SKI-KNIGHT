@@ -75,7 +75,7 @@ At dawn, the soup is still warm on the stove, and a note waits beside a brass be
 <a id="the-mountain"></a>
 ## The Mountain
 
-Continuous overscanned mountain vistas, painted timber-and-masonry architecture, slope-seated snowbank contacts, and world-anchored firn edges connect **19 maps** across **368 rooms**:
+Across **368 rooms**, the mountain spans **19 map scenes**. Fourteen are independent routes and hubs. Five are built into the slopes around them: the Weighhouse and East Cirque, Survey Lake, the Under-Ice Works, and the Chain Foundry.
 
 | Act & Region | Landmarks & Route Structure | Lockkeeper |
 | --- | --- | --- |
@@ -243,7 +243,7 @@ game/
 │   ├── generated/    # Packed optical-flow motion atlases, vistas, terrain, and UI sheets
 │   └── sounds/music/ # 15 original Vorbis (.ogg) tracks
 ├── scenes/
-│   ├── maps/         # 19 maps: IntroCabin, 5 acts, EndingVillage, 5 embedded sub-regions,
+│   ├── maps/         # 19 map scenes: cabin, village, 5 acts, 5 embedded sub-regions,
 │   │                 # 2 cross-divide corridors, and 5 outlying mountain circuits (368 rooms)
 │   ├── player/       # Player.tscn, IceBlade.tscn
 │   ├── enemies/      # 29 scenes (19 patrols, 5 elites, 4 lockkeepers, IceBall projectile)
