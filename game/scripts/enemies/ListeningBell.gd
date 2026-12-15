@@ -29,13 +29,12 @@ func light_origin() -> Vector2:
 	return global_position
 
 func light_strength() -> float:
-	if _is_dead or not is_instance_valid(rider): return 0.0
+	if _is_dead or state == Beat.LISTEN or not is_instance_valid(rider): return 0.0
 	var near := 1.0 - smoothstep(EARSHOT, EARSHOT + 90, global_position.distance_to(rider.global_position))
 	var level := 1.0
 	match state:
-		Beat.LISTEN: level = 0.55
-		Beat.RING: level = lerpf(0.55, 1.0, smoothstep(0.0, 0.14, age))
-		Beat.RETURN: level = lerpf(1.0, 0.55, smoothstep(0.0, 0.68, age))
+		Beat.RING: level = smoothstep(0.0, 0.14, age)
+		Beat.RETURN: level = 1.0 - smoothstep(0.0, 0.68, age)
 	return level * near
 
 func _hear_swing(_at: Vector2, _flow: float) -> void:

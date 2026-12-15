@@ -38,6 +38,8 @@ func _run() -> void:
 	# Cross the lip before turning. Braking a board width short can leave
 	# the tail planted on the ramp and send the rider back up the approach.
 	await _ski(rider,855)
+	var beacon := cave.get_node("RelightBlueEntranceLantern")
+	_expect(InteractionFocus.focused == beacon, "the uphill fork does not hide the lamp from its downhill side")
 	Input.action_press("move_right")
 	for frame in 60:
 		await get_tree().physics_frame
@@ -46,6 +48,7 @@ func _run() -> void:
 	_at("old west lip", 885,735,810)
 	await _ski(rider,470)
 	_at("turn below intake",470,1200,1280)
+	_expect(InteractionFocus.focused != beacon, "the lamp cannot be reached from the river")
 	await _ski(rider,1700)
 	_at("river beneath gallery",1700,1540,1605)
 	_expect(GameManager.current_room_id == "buried_river", "lower river is charted independently")

@@ -49,6 +49,8 @@ func _sequence(id: String, site: Array) -> void:
 	var tell := -1
 	var action := -1
 	var rest := -1
+	if site[0] == "IceCave":
+		_expect(is_zero_approx(foe.light_strength()), label + "no light through the dark before the tell")
 	for i in 320:
 		var beat := _beat()
 		var sprite: Sprite2D = foe.sprite
@@ -78,12 +80,24 @@ func _sequence(id: String, site: Array) -> void:
 	else:
 		_expect(hp-GameManager.player_hp == foe.attack_damage,label+"one hit, never stacked")
 	_expect(not world._is_enemy_overlapping_terrain(foe,foe.body),label+"clear after attack")
+	if id == "GalleryMiner":
+		_expect(is_zero_approx(foe.light_strength()), label + "the lamp dims after surfacing")
+	if id == "InspectionPress":
+		for tick in 130:
+			_check_cable(foe.sprite, _beat())
+			if _beat() == "IDLE": break
+			await _frames(1)
+		_expect(_beat() == "IDLE" and hp - GameManager.player_hp == foe.attack_damage,
+			label + "the winch retracts after a single hit")
+		_expect(is_zero_approx(foe.light_strength()), label + "no idle glow once retracted")
 
 func _check_cable(paint: Sprite2D, beat: String) -> void:
 	var page := [foe.resting_sheet, foe.motion_sheet, foe.action_sheet].find(paint.texture)
 	var index := page * 6 + paint.frame
 	var local_ring: Vector2 = paint.get_rect().position + foe.RINGS[index]
 	_expect(foe.ring.distance_to(paint.transform * local_ring) < 0.5, label + "hoist stays at the ring")
+	_expect(foe.anchored and foe.pulley.is_finite() and foe.to_global(foe.ring).y > foe.pulley.y + 12.0,
+		label + "the ring hangs clear of the ice even at full compression")
 	if beat in ["IMPACT", "JAM"]:
 		var foot := paint.to_global(paint.get_rect().position + foe.SHOES[index])
 		var height: float = (foot - foe.deck).dot(Vector2.UP.rotated(foe.bank))

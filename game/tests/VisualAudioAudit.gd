@@ -398,6 +398,23 @@ func _test_score_transitions() -> void:
 	_expect(is_zero_approx(SoundManager._step_bell_trim("KingRise", 0.01)), "no bell attenuation in combat")
 
 
+func _test_ice_edges(map: Node, section: MeshInstance2D) -> void:
+	var vertices: PackedVector2Array = section.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for id in ["FloorMidB", "FloorMidC", "ChainMemoryFloor"]:
+		var slab: CollisionShape2D = map.get_node(id + "/Col")
+		var bounds := slab.shape.get_rect()
+		for x in [bounds.position.x, bounds.end.x]:
+			var lip := slab.to_global(Vector2(x, bounds.position.y))
+			_expect(vertices.has(lip), id + " keeps the landing point at " + str(lip))
+			_expect(not vertices.has(lip + Vector2.DOWN * bounds.size.y), id + " hides the square heel below " + str(lip))
+	var ramp = map.get_node("CoreBridge")
+	var bank: CollisionShape2D = map.get_node("FloorMidC/Col")
+	var edge := bank.shape.get_rect()
+	_expect(ramp.to_global(ramp.profile[0]) == bank.to_global(Vector2(edge.end.x, edge.position.y)),
+		"the eastern rise meets the shelf at the same height")
+	for point in ramp.profile:
+		_expect(vertices.has(ramp.to_global(point)), "the eastern snowline follows the rise at " + str(point))
+
 func _test_highland_edges(map: Node, section: MeshInstance2D) -> void:
 	const RIDGE := preload("res://scripts/systems/RidgeContour.gd")
 	var vertices: PackedVector2Array = section.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
@@ -485,6 +502,8 @@ func _test_map_visual_runtime() -> void:
 			_test_highland_edges(map,section)
 		elif path.get_file() != "TestMap.tscn":
 			_expect(not shelves.is_empty(), "%s has painted landings" % path.get_file())
+		if path.get_file() == "IceCave.tscn":
+			_test_ice_edges(map, section)
 		for shelf: Sprite2D in shelves:
 			var col := shelf.get_parent() as CollisionShape2D
 			var width := shelf.region_rect.size.x * shelf.scale.x

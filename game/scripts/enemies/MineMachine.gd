@@ -65,10 +65,10 @@ func light_origin() -> Vector2:
 func light_strength() -> float:
 	if _is_dead: return 0.0
 	match beat:
-		Beat.PREPARE: return lerpf(0.2,0.92,smoothstep(0,PREP[kind]*0.55,age))
+		Beat.PREPARE: return 0.92 * smoothstep(0.0, PREP[kind] * 0.55, age)
 		Beat.STRIKE: return 0.92
-		Beat.REST: return lerpf(0.92,0.20,smoothstep(0,0.43,age))
-	return 0.2
+		Beat.REST: return 0.92 * (1.0 - smoothstep(0.0, 0.43, age))
+	return 0.0
 
 func _enter(next: Beat) -> void:
 	beat = next
