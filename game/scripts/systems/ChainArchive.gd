@@ -17,7 +17,6 @@ func _ready() -> void:
 	var edge := CollisionPolygon2D.new()
 	edge.polygon = PackedVector2Array(VAULT)
 	add_child(edge)
-	ART.place(self, "Buttress", ART.CRAG, Vector2(3156, 491), Vector2(137, 373), Color("#82b3d3"))
 	for i in 3:
 		var pendant := ART.place(self, "Pendant%d" % i, ART.SERAC, VAULT[10 + i] + Vector2.UP * 21,
 			Vector2(153, [102, 66, 124][i]), Color("#76aec8"))

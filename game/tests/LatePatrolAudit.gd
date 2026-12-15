@@ -328,6 +328,7 @@ func _listener() -> void:
 		await _frames(9)
 	_expect(rider.position.x > foe.home.x + 60 and peak < 275 and _beat() == "LISTEN",
 		"quiet edging passes under the bell")
+	_expect(world._active_resonance() == Vector4.ZERO, "a listening bell does not reveal the gallery")
 	await _slash()
 	await _wait("RING", 10)
 	await _frames(12)

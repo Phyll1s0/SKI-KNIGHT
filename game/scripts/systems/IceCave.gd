@@ -119,7 +119,7 @@ func _hang_ice(slab: CollisionShape2D, ramp: CollisionShape2D, depth: float, fli
 	Span.span(self, Span.FRINGE, top * edge, bottom * edge, -1, flip)
 
 func _setup_noncombat_interaction() -> void:
-	ensure_world_interaction({
+	var lantern := ensure_world_interaction({
 		"name": "RelightBlueEntranceLantern",
 		"id": "ice_cave_blue_lantern_relit",
 		"position": Vector2(750, 698),
@@ -128,6 +128,8 @@ func _setup_noncombat_interaction() -> void:
 		"completion": "蓝灯亮了，冰塔偏了头。",
 		"style": 3,
 	})
+	# The one-way lip overlaps the lamp's approach, not a wall between the two.
+	lantern.countertop = $SlopeDeepEntry
 
 func _process(delta: float) -> void:
 	super._process(delta)
@@ -200,6 +202,7 @@ func _dress_mine_banks() -> void:
 		banks.draw_texture_rect_region(ROCK, Rect2(4510, 251, 423, 905), FACE, Color("#7093b0"))
 		banks.draw_texture_rect_region(RIME, Rect2(351, 729, 113, 59), CRYSTALS, Color("#88b3d7"))
 		banks.draw_texture_rect_region(RIME, Rect2(2480, 433, 115, 60), CRYSTALS, Color("#6e9dc8"))
+		banks.draw_texture_rect_region(RIME, Rect2(3081, 452, 78, 41), CRYSTALS, Color("#a5cfe6"))
 	)
 
 func _add_cave_macro_world() -> void:

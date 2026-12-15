@@ -17,11 +17,14 @@ func _check_machine(stage, id: String, dummy: Punchbag) -> void:
 	stage._refresh_room_membership()
 	machine.player = dummy
 	machine.face = 1
+	machine._enter(machine.Beat.PATROL)
+	_expect(is_zero_approx(machine.light_strength()), "no idle light from " + id)
 	machine._enter(machine.Beat.PREPARE)
 	dummy.position = machine.global_position+Vector2(27,0)
 	machine._physics_process(0.016)
 	_expect(dummy.hits==0,"machine windup never deals contact damage: "+id)
 	machine._enter(machine.Beat.STRIKE)
+	_expect(machine.light_strength() > 0.8, "visible strike from " + id)
 	if machine.kind == machine.Kind.CALIPER:
 		dummy.position = machine.global_position+Vector2(121,0)
 		machine._physics_process(0.16)

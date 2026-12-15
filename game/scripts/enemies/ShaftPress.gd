@@ -28,6 +28,7 @@ var lift := Vector2.ZERO
 var platform_y := 0.0
 var bank := 0.0
 var pulley := Vector2.INF
+var anchored := false
 var ring := Vector2.ZERO
 
 func _ready() -> void:
@@ -37,7 +38,11 @@ func _ready() -> void:
 
 func light_strength() -> float:
 	if _is_dead: return 0.0
-	return 0.18 if state == Beat.IDLE else 0.98
+	match state:
+		Beat.IDLE: return 0.0
+		Beat.CRANK: return 0.98 * smoothstep(0.0, 0.1, age)
+		Beat.WINCH: return 0.98 * (1.0 - smoothstep(0.0, RISE, age))
+	return 0.98
 
 func light_origin() -> Vector2:
 	return global_position if not deck.is_finite() else global_position.lerp(deck,0.47)
@@ -64,6 +69,7 @@ func _act(_dt: float) -> void:
 				deck = ice.position
 				var rope := PhysicsRayQueryParameters2D.create(dock,dock+Vector2.UP*720,1,[get_rid()])
 				var ceiling := get_world_2d().direct_space_state.intersect_ray(rope)
+				anchored = not ceiling.is_empty()
 				pulley = ceiling.get("position",rope.to)
 				# The vertical support distance of a circle grows on a grade.
 				var normal: Vector2 = ice.normal
@@ -123,6 +129,9 @@ func _draw() -> void:
 		draw_line(pin,ring,Color("#171f29"),5.2,true)
 		draw_line(pin,ring,Color("#785e43"),2.8,true)
 		draw_line(pin+Vector2.LEFT,ring+Vector2.LEFT,Color("#d2bb95"),0.9,true)
+		if anchored:
+			const Rig := preload("res://scripts/systems/TrailEdges.gd")
+			draw_texture_rect_region(Rig.SHEET, Rect2(pin - Vector2(14, 12), Vector2(28, 24)), Rig.PULLEY)
 		draw_arc(ring+Vector2.UP*2,4,0,TAU,10,Color("#362d27"),2.5,true)
 		draw_arc(ring+Vector2.UP*2,3,PI,1.9*PI,7,Color("#ffc581"),1.3,true)
 	if state in [Beat.CRANK,Beat.DROP]:

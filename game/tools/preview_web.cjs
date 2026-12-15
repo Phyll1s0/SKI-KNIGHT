@@ -17,25 +17,40 @@ const sections = new Map([
   ['ChainFoundry', ['IceCave', 4930, 1606, 'die_bed']],
 ]);
 
-async function captureScene(page, issues) {
+async function captureScene(page, issues, map) {
+  let failure;
   // A cleared WebGL surface is a valid PNG. Check the composited screenshot,
   // not the WebGL drawing buffer (which can be discarded after presentation).
   for (let attempt = 0; attempt < 6; attempt++) {
     await page.waitForTimeout(attempt === 0 ? 4200 : 1400);
     if (issues.length) throw new Error(issues.slice(0, 5).join('\n'));
     const png = await page.locator('#canvas').screenshot();
-    const painted = await page.evaluate(async data => {
+    failure = await page.evaluate(async ({ data, map }) => {
       const image = new Image();
       image.src = 'data:image/png;base64,' + data;
       await image.decode();
       const ctx = new OffscreenCanvas(64, 36).getContext('2d');
       ctx.drawImage(image, 0, 0, 64, 36);
       const pixels = new Uint32Array(ctx.getImageData(0, 0, 64, 36).data.buffer);
-      return new Set(pixels).size > 64;
-    }, png.toString('base64'));
-    if (painted) return png;
+      if (new Set(pixels).size <= 64) return 'Canvas stayed blank after loading';
+      if (map === 'IceCave') {
+        // At the western spawn the far right should contain neither scenery
+        // nor flakes. Sample the presented frame, not just the shader tint.
+        const pool = new Uint32Array(ctx.getImageData(3, 11, 17, 15).data.buffer);
+        if (new Set(pool).size < 48) return 'Cave rider and slope are obscured';
+        const w = Math.floor(image.width / 6), h = Math.floor(image.height / 2);
+        const far = new OffscreenCanvas(w, h).getContext('2d');
+        far.drawImage(image, image.width - w, Math.floor(h / 2), w, h, 0, 0, w, h);
+        const strip = far.getImageData(0, 0, w, h).data;
+        for (let i = 0; i < strip.length; i += 4) {
+          if (strip[i] || strip[i + 1] || strip[i + 2]) return 'Light outside the cave entrance';
+        }
+      }
+      return null;
+    }, { data: png.toString('base64'), map });
+    if (!failure) return png;
   }
-  throw new Error('Canvas stayed blank after loading');
+  throw new Error(failure);
 }
 
 async function preview(output, ...maps) {
@@ -129,7 +144,7 @@ func _physics_process(_delta: float) -> void:
       const error = await page.evaluate(() => document.querySelector('#status-notice')?.textContent);
       if (error) throw new Error(error);
       const file = path.join(output, map + '.png');
-      const png = await captureScene(page, issues);
+      const png = await captureScene(page, issues, map);
       await page.close();
       if (room && room !== reached) throw new Error(`${map}: expected ${room}, got ${reached || 'no landing'}`);
       if (issues.length) throw new Error(issues.slice(0, 5).join('\n'));

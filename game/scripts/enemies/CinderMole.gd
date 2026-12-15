@@ -25,7 +25,11 @@ func light_origin() -> Vector2:
 
 func light_strength() -> float:
 	if _is_dead: return 0.0
-	return 0.4 if state in [Beat.TROT,Beat.SPENT] else 0.94
+	match state:
+		Beat.TROT: return 0.0
+		Beat.DIG: return 0.94 * smoothstep(0.0, 0.1, age)
+		Beat.SPENT: return 0.94 * (1.0 - smoothstep(0.0, 0.23, age))
+	return 0.94
 
 func _enter(next: Beat) -> void:
 	state = next

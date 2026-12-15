@@ -55,7 +55,16 @@ static func install(map: Node2D) -> void:
 				polygon = SURVEY._shape_to_polygon(child.shape)
 			if polygon.size() < 3: continue
 			for i in polygon.size(): polygon[i] = map.to_local(child.to_global(polygon[i]))
-			if zone == 4 and path == "FloorMidA":
+			var ice_shelf := zone == 4 and path in ["FloorMidB", "FloorMidC", "ChainMemoryFloor"]
+			if ice_shelf:
+				var crest := preload("res://scripts/systems/TrailUnderpass.gd").slab_edge(map, path)
+				if path == "FloorMidC":
+					# The escape ramp and the shelf share one lip. Taper only at open ends.
+					var ramp := map.get_node("CoreBridge") as Ridge
+					crest.append_array(ramp.transform * ramp.profile.slice(1))
+					ramp.externally_skinned = true
+				polygon = cornice(crest, 145.0 if path == "FloorMidC" else 52.0)
+			elif zone == 4 and path == "FloorMidA":
 				# Follow the actual slopes above. Below, taper the bed into the open
 				# inspection shaft instead of ending on the collider's square corner.
 				var descent: CollisionShape2D = map.get_node("SlopeMid1L/Col")
@@ -78,7 +87,7 @@ static func install(map: Node2D) -> void:
 				polygon.append(Vector2(limits.end.x, 1520))
 				polygon = Geometry2D.convex_hull(polygon)
 				polygon.resize(polygon.size() - 1)
-			if path in CIRQUE_SHELVES or path.begins_with("SurveyLake/Shelf"):
+			if ice_shelf or path in CIRQUE_SHELVES or path.begins_with("SurveyLake/Shelf"):
 				shelves.append(polygon)
 			else:
 				_join(shells, polygon)
@@ -88,6 +97,11 @@ static func install(map: Node2D) -> void:
 	var verts := PackedVector2Array()
 	var uvs := PackedVector2Array()
 	var margins := PackedColorArray()
+	# Do not union a one-way ice roof with the slope beneath it. Their
+	# different snow depths would form a vertical seam at the meeting point.
+	if zone == 4:
+		shells.append_array(shelves)
+		shelves.clear()
 	for outline in shells: _cut_section(outline, zone, verts, uvs, margins)
 	for shelf in shelves: _cut_section(shelf, zone, verts, uvs, margins, true)
 	# A gallery is solid only along its lip. Share the valley's snow and world
@@ -95,7 +109,7 @@ static func install(map: Node2D) -> void:
 	var gallery_root := map.get_node_or_null("EntryValleyTerrain") if zone == 0 else map
 	if gallery_root != null and zone != 1:
 		for ledge in gallery_root.get_children():
-			if not ledge is Ridge or ledge.valley_floor.is_empty():
+			if not ledge is Ridge or ledge.valley_floor.is_empty() or ledge.externally_skinned:
 				continue
 			var section: PackedVector2Array = ledge.profile.duplicate()
 			# A bank may continue beyond the lip or stop short at a drop.

@@ -407,7 +407,7 @@ position = Vector2(3888, -2753)
 position = Vector2(2790, 1571)
 
 [node name="InspectionPress" parent="." instance=ExtResource("press")]
-position = Vector2(2860, 1155)
+position = Vector2(2860, 1205)
 
 [node name="GalleryMiner" parent="." instance=ExtResource("miner")]
 position = Vector2(1947, 432)
