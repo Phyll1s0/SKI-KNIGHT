@@ -31,7 +31,7 @@ func configure(zone: int, length: float) -> void:
 	divide.region_enabled = true
 	divide.region_filter_clip_enabled = true
 	divide.region_rect = Rect2(0, 530, 1536, 452) if zone in [1,4] else Rect2(0, 0, 1536, 509)
-	divide.modulate = Color("#7794b8") if cave else Color(LIGHT[zone], 0.86)
+	divide.modulate = Color("#6484a4", 0.58) if cave else Color(LIGHT[zone], 0.86)
 	if summit:
 		horizon.modulate = Color("#f3f6ff")
 		divide.modulate = Color("#636997",0.63)
@@ -60,5 +60,8 @@ func _process(_delta: float) -> void:
 	var frame := divide.region_rect.size
 	var scale_factor := maxf(screen.x * 2.16 / frame.x, screen.y * 0.83 / frame.y)
 	divide.scale = Vector2.ONE * scale_factor
-	divide.position = Vector2((screen.x - frame.x * scale_factor) * progress,
+	# The tall glacier horns belong outdoors. Keep only the low moraine in
+	# the cave so the stone bridge and entrance lantern read against open air.
+	var drift := lerpf(0.27, 0.73, progress) if cave else progress
+	divide.position = Vector2((screen.x - frame.x * scale_factor) * drift,
 			screen.y * (1.26 - height * 0.24) - frame.y * scale_factor)

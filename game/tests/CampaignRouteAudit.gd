@@ -2,9 +2,19 @@ extends Node2D
 
 const Voice := preload("res://scripts/ui/TrailVoice.gd")
 var failures: Array[String] = []
+var _watched_cave: Node2D
+var _light_error := 0.0
 
 func _ready() -> void:
+	process_priority = 10
+	set_process(false)
 	call_deferred("_run")
+
+func _process(_delta: float) -> void:
+	var view := get_viewport_rect().size
+	var uv: Vector2 = _watched_cave._darkness_material.get_shader_parameter("center_uv")
+	var rider: Vector2 = _watched_cave._player.get_global_transform_with_canvas().origin
+	_light_error = maxf(_light_error, (uv * view).distance_to(rider))
 
 func _run() -> void:
 	print("Campaign QA user dir: ", OS.get_user_data_dir())
@@ -123,9 +133,25 @@ func _run() -> void:
 	ridge.free()
 	await get_tree().physics_frame
 	var cave = _load_map("IceCave")
+	_watched_cave = cave
+	set_process(true)
 	await _slide_to(cave, 746)
+	set_process(false)
+	_watched_cave = null
+	_check(_light_error < 1.0, "the light stays on the moving skier after camera smoothing")
 	var lantern = cave.get_node("RelightBlueEntranceLantern")
 	_check(cave._player.position.distance_to(lantern.position) < lantern.interaction_radius, "entrance lamp reachable from the shelf")
+	var foot: Vector2 = lantern.get_node("WorldObject").global_position
+	var slope := get_world_2d().direct_space_state.intersect_ray(
+		PhysicsRayQueryParameters2D.create(foot + Vector2.UP * 42, foot + Vector2.DOWN * 12, 1))
+	_check(not slope.is_empty() and slope.collider == cave.get_node("SlopeMid1L")
+		and foot.y > slope.position.y and foot.y - slope.position.y < 20,
+		"the iron foot is set into the snow instead of floating at the fork")
+	_check(cave._darkness_material.get_shader_parameter("darkness_color") == Color.BLACK,
+		"the cave is opaque black beyond the feathered light")
+	var matte: CanvasLayer = cave.get_node("CaveDarknessOverlay")
+	_check(matte.get_node("SnowParticles").get_index() < matte.get_node("Veil").get_index()
+		and matte.layer < cave.get_node("HUD").layer, "only the HUD is above the veil, not the snow")
 	lantern.interact(false, false)
 	Input.action_press("brake")
 	for i in range(90):

@@ -3,9 +3,10 @@ extends StaticBody2D
 const ART := preload("res://assets/generated/foregrounds/mine_sluice.webp")
 const MOUNT := Rect2(486, 115, 767, 383)
 const RAIL := Rect2(144, 0, 248, 1249)
-const LAMP := Rect2(730, 665, 272, 432)
+const GLASS := preload("res://assets/generated/foregrounds/mine_beacons.webp")
+const LAMP := Rect2(796, 172, 292, 448)
 const HEIGHT := 251.0
-const LIGHT := Vector2(0, -98)
+const TRAVEL := HEIGHT + 4.0
 
 var remaining := 0
 var lowered := 0.0
@@ -45,12 +46,12 @@ func _lower(amount: float) -> void:
 	queue_redraw()
 
 func light() -> Vector2:
-	return get_global_transform_with_canvas() * LIGHT
+	return get_global_transform_with_canvas() * Vector2(0, -HEIGHT + TRAVEL * lowered - 102.0)
 
 func _draw() -> void:
 	# The rail rolls into its own lintel; nothing projects through the upper road.
 	if lowered > 0.001:
-		var end := -HEIGHT + (HEIGHT + 4.0) * lowered
+		var end := -HEIGHT + TRAVEL * lowered
 		var source := Rect2(RAIL.position + Vector2.DOWN * RAIL.size.y * (1.0 - lowered),
 			RAIL.size * Vector2(1, lowered))
 		draw_texture_rect_region(ART, Rect2(-33, -HEIGHT, 66, end + HEIGHT), source, Color("#cadff5"))
@@ -58,5 +59,5 @@ func _draw() -> void:
 			var hook := end - 148.0 + i * 53.0
 			if hook < -HEIGHT: continue
 			var glow := Color(1.38, 1.26, 1.06) if i < remaining else Color(0.24, 0.36, 0.46)
-			draw_texture_rect_region(ART, Rect2(-14, hook, 28, 44), LAMP, glow)
+			draw_texture_rect_region(GLASS, Rect2(-14, hook, 28, 44), LAMP, glow)
 	draw_texture_rect_region(ART, Rect2(-74, -HEIGHT - 16, 148, 74), MOUNT, Color("#bdcee6"))

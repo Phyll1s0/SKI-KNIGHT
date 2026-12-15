@@ -25,6 +25,7 @@ func _run() -> void:
 		await get_tree().process_frame
 		print("VISUAL_CLUTTER_MAP %s" % scene_path.get_file())
 		_check_surface_crossings(map)
+		_check_survey_pennants(map)
 		for candidate in map.find_children("*", "Line2D", true, false):
 			var line := candidate as Line2D
 			if line == null or not line.visible or line.default_color.a < 0.06:
@@ -53,6 +54,16 @@ func _run() -> void:
 	for failure in _failures:
 		push_error("MAP_VISUAL_CLUTTER_AUDIT: %s" % failure)
 	get_tree().quit(1)
+
+
+func _check_survey_pennants(map: Node) -> void:
+	const Pass := preload("res://scripts/systems/PlatePass.gd")
+	for shaft in get_tree().get_nodes_in_group("wind_column"):
+		if not map.is_ancestor_of(shaft) or not shaft.get_parent() is Pass: continue
+		var flag := shaft.get_node_or_null("WindSilk") as Sprite2D
+		var foot: Vector2 = shaft.survey_draft()[0]
+		if not flag or flag.global_position.distance_to(foot) > 24.0:
+			_failures.append("%s has a pennant outside its own launch" % map.get_path_to(shaft))
 
 
 func _check_surface_crossings(map: Node) -> void:

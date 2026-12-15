@@ -26,7 +26,7 @@ const GROVES := [
 	[[330,1,142],[1060,1,100],[2420,3,115]],
 	[[310,2,149],[1590,2,104],[2510,2,72],[3320,2,128]],
 	[[570,3,82],[1250,5,96],[2200,5,119],[5150,5,72]],
-	[[435,4,128],[1530,4,118],[2570,4,150]]]
+	[]] # The mine has its own slate and crystal formations, not the outdoor treeline.
 
 static func install(map: Node2D) -> void:
 	var zone := REGIONS.find(map.scene_file_path.get_file().get_basename())
@@ -55,6 +55,17 @@ static func install(map: Node2D) -> void:
 				polygon = SURVEY._shape_to_polygon(child.shape)
 			if polygon.size() < 3: continue
 			for i in polygon.size(): polygon[i] = map.to_local(child.to_global(polygon[i]))
+			if zone == 4 and path == "FloorMidA":
+				# Follow the actual slopes above. Below, taper the bed into the open
+				# inspection shaft instead of ending on the collider's square corner.
+				var descent: CollisionShape2D = map.get_node("SlopeMid1L/Col")
+				var lip := map.to_local(descent.to_global(descent.shape.get_rect().end))
+				var west := polygon[0].x
+				for point in polygon: west = minf(west, point.x)
+				polygon = PackedVector2Array([Vector2(west, lip.y), lip, lip + Vector2(-17, 19),
+					lip + Vector2(-52, 26), lip + Vector2(-63, 47), lip + Vector2(-112, 59),
+					lip + Vector2(-132, 87), lip + Vector2(-206, 99), lip + Vector2(-292, 157),
+					Vector2(west, 1020)])
 			# These exposed beds have no lower route. Carry their silhouettes below
 			# the camera, retaining the real underside everywhere a rider can pass.
 			# Concave runout inserts already overlap the floor: a convex hull
@@ -165,7 +176,7 @@ static func install(map: Node2D) -> void:
 		tree.position = Vector2(x, y + float(spec[2]) * 0.095)
 		tree.scale = Vector2.ONE * float(spec[2]) / 410.0
 		tree.z_index = -7
-		tree.self_modulate = Color("#cbd3d8") if zone != 4 else Color("#789aa8")
+		tree.self_modulate = Color("#cbd3d8")
 		map.add_child(tree)
 
 # A cutaway uses the same strata as the slope outside. It must not contribute

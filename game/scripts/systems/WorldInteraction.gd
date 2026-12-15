@@ -110,6 +110,8 @@ func _build_visual() -> void:
 		_visual_root = fixture
 	_visual_root.name = "WorldObject"
 	_visual_root.z_index = -1
+	if visual_style == 3:
+		_add_lantern_reflection()
 	add_child(_visual_root)
 	if visual_style == 1:
 		_flame = Hardware.new()
@@ -125,14 +127,41 @@ func _build_visual() -> void:
 		flicker.tween_property(_flame, "scale", size, 0.47)
 
 
+func _add_lantern_reflection() -> void:
+	# Set the stone foot behind the snow crest, clear of the upper fork.
+	_visual_root.position.x = -21.0
+	_visual_root.z_index = -3
+	var falloff := GradientTexture2D.new()
+	falloff.gradient = Gradient.new()
+	falloff.gradient.colors = PackedColorArray([Color.WHITE, Color.TRANSPARENT])
+	falloff.gradient.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CUBIC
+	falloff.fill = GradientTexture2D.FILL_RADIAL
+	falloff.fill_from = Vector2(0.5, 0.5)
+	falloff.fill_to = Vector2(1.0, 0.5)
+	falloff.width = 258
+	falloff.height = 176
+	var spill := PointLight2D.new()
+	spill.name = "IceReflection"
+	spill.position = _visual_root.position + Vector2(0, -5)
+	spill.texture = falloff
+	spill.color = Color("#8ceaff")
+	# Catch the snow only, not the glass, rider or backdrop.
+	spill.energy = 0.42
+	spill.range_z_min = -2
+	spill.range_z_max = -2
+	add_child(spill)
+
+
 func _apply_completion_visual() -> void:
-	_visual_root.self_modulate = Color.WHITE if _is_complete else Color("#b4c2ce")
+	# The cold-glass shader already dims the lantern, without dimming its frame twice.
+	_visual_root.self_modulate = Color.WHITE if _is_complete or visual_style == 3 else Color("#b4c2ce")
 	if visual_style in [0, 2]:
 		_visual_root.rotation = 0.0 if _is_complete else 0.24
 	if _flame != null:
 		_flame.visible = _is_complete
 	if visual_style == 3:
 		(_visual_root as Hardware).set_lit(_is_complete)
+		$IceReflection.enabled = _is_complete
 
 
 func _on_body_entered(body: Node) -> void:

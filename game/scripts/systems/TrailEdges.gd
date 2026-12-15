@@ -14,9 +14,9 @@ const SHELVES := ["HighStep*", "HighExitStep*", "UpperCorridor*",
 	"SortingHatchEast", "MidPlat*", "MidBridge*", "DeepPlat*", "UpperExit*",
 	"HighRidge*", "HighCorridor", "HiddenRoomFloor"]
 
-static func piece(parent: Node2D, rect: Rect2, size: Vector2) -> Sprite2D:
+static func piece(parent: Node2D, rect: Rect2, size: Vector2, sheet: Texture2D = SHEET) -> Sprite2D:
 	var art := Sprite2D.new()
-	art.texture = SHEET
+	art.texture = sheet
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	art.region_enabled = true
 	art.region_filter_clip_enabled = true
@@ -47,7 +47,9 @@ static func install(map: Node2D, zone: int, floor_at: Callable) -> void:
 		var depth := clampf(size.x * 0.19, 20.0, size.y + 14.0)
 		var shelf := piece(col, REGIONS[zone], Vector2(size.x, depth))
 		shelf.name = "SnowShelf"
-		if zone!=0:
+		if zone == 4:
+			depth = _dress_ice_shelf(col, shelf, size)
+		elif zone != 0:
 			shelf.texture = preload("res://assets/generated/terrain/firn_section.webp")
 			var span := minf(1490,size.x*3.3)
 			shelf.region_rect = Rect2(fposmod(col.global_position.x*1.8,1536-span),12,span,370)
@@ -58,7 +60,7 @@ static func install(map: Node2D, zone: int, floor_at: Callable) -> void:
 			rind.set_shader_parameter("cells",shelf.region_rect.size)
 			rind.set_shader_parameter("seed_phase",col.global_position.x)
 			shelf.material = rind
-			shelf.self_modulate = [Color.WHITE,Color("#d1f1ff"),Color("#dce5ff"),Color("#ffe3d6"),Color("#9cbddc")][zone]
+			shelf.self_modulate = [Color.WHITE,Color("#d1f1ff"),Color("#dce5ff"),Color("#ffe3d6")][zone]
 		shelf.position.y = (depth - size.y) * 0.5 - 0.8
 		shelf.z_index = -1
 		var top := map.to_local(col.to_global(Vector2.UP * size.y * 0.5))
@@ -67,6 +69,25 @@ static func install(map: Node2D, zone: int, floor_at: Callable) -> void:
 		if is_inf(floor_y) and zone == 3: floor_y = 1100.0
 		if is_inf(floor_y) or floor_y - top.y < depth: continue
 		_add_spur(col, zone, size, floor_y - top.y)
+
+static func _dress_ice_shelf(col: CollisionShape2D, shelf: Sprite2D, size: Vector2) -> float:
+	var depth := clampf(size.x * 0.39, 32.0, 59.0)
+	shelf.texture = preload("res://assets/generated/foregrounds/mine_beacons.webp")
+	shelf.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	shelf.region_rect = Rect2(9, 743, 601, 427)
+	shelf.scale = Vector2(size.x, depth) / shelf.region_rect.size
+	shelf.flip_h = int(col.global_position.x / 100) % 2 == 0
+	shelf.self_modulate = Color("#99bfde")
+	# A single continuous cap sits on the collider, not the icicle tips.
+	var cap := Node2D.new()
+	cap.name = "SnowCap"
+	cap.position = -size * 0.5
+	col.add_child(cap)
+	var edge := PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0)])
+	cap.draw.connect(func() -> void:
+		preload("res://scripts/systems/Firn.gd").crest(cap, edge, 17.0, Color("#e7f5ff"), true)
+	)
+	return depth
 
 static func _add_spur(col: CollisionShape2D, zone: int, size: Vector2, drop: float) -> void:
 	# Recessed behind all routes; the white shelf alone carries the rider.

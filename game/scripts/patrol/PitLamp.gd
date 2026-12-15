@@ -1,30 +1,15 @@
-extends CanvasLayer
+extends "res://scripts/effects/CaveVeil.gd"
 
 # The same matte as the old mine. Light belongs to the rider and the next
 # physical lanterns; it is never derived from map progress.
-const Cave := preload("res://scripts/systems/IceCave.gd")
-var shade: ShaderMaterial
-var elapsed := 0.0
 var tracing: Node2D
 
 
 func _ready() -> void:
 	tracing = get_parent()
-	layer = Cave._DARKNESS_LAYER
-	var hud := tracing.get_node("HUD") as CanvasLayer
-	hud.layer = maxi(hud.layer, Cave._HUD_LAYER_ABOVE_DARKNESS)
-	var shader := Shader.new()
-	shader.code = Cave._DARKNESS_SHADER_CODE
-	shade = ShaderMaterial.new()
-	shade.shader = shader
-	shade.set_shader_parameter("feather", 176.0)
+	process_priority = 1 # After the camera has smoothed its scroll.
+	super._ready()
 	shade.set_shader_parameter("lamp_radius", 146.0)
-	shade.set_shader_parameter("darkness_color", Color(0.008, 0.021, 0.054, 0.91))
-	var veil := ColorRect.new()
-	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	veil.material = shade
-	add_child(veil)
 
 
 func _process(delta: float) -> void:
@@ -70,10 +55,6 @@ func _process(delta: float) -> void:
 			and p.global_position.distance_to(foe.global_position) < 630
 		):
 			span = span.max(Vector2(516, 272))
-	elapsed += delta
-	shade.set_shader_parameter("time", elapsed)
-	shade.set_shader_parameter("viewport_size", view)
-	shade.set_shader_parameter("half_size", span)
-	shade.set_shader_parameter("center_uv", p.get_global_transform_with_canvas().origin / view)
+	follow(p, delta, span, 176.0)
 	shade.set_shader_parameter("gates", lamps)
 	shade.set_shader_parameter("lamplight", 0.97)

@@ -121,6 +121,9 @@ func _test_region_rules(map: Node) -> void:
 			var deck_end: Vector2 = lift.position + lift.travel_offset + lift.get_node("Col").shape.size * Vector2(0.5, -0.5)
 			_expect(deck_end.is_equal_approx(shelf.position + shelf.profile[0]), "west lift docks flush with the shelf")
 			var east = map.get_node("CableCar2")
+			var winch := map.get_node("StartDescentCableWinch") as WorldInteraction
+			_expect(lift.activation_flag == winch.interaction_id and east.activation_flag == winch.interaction_id,
+				"both summit cable cars require the master winch")
 			var stop: Vector2 = east.position + east.travel_offset
 			_expect((stop + Vector2(100,-10)).is_equal_approx(map.get_node("ShelfB").position), "east lift docks at the upper crossing")
 
@@ -155,11 +158,22 @@ func _test_blue_lantern_oath_unlock() -> void:
 	add_child(lantern)
 	lantern.set_process(false)
 	var glass := lantern.get_node("WorldObject") as Sprite2D
+	var reflection := lantern.get_node("IceReflection") as PointLight2D
 	_expect(glass.material != null, "cold glass masks the blue lamp before activation")
+	_expect(not reflection.enabled, "an unlit lantern casts no light on the snow")
 	lantern.interact(false, false)
 	_expect(glass.material == null, "lighting the cave restores the luminous glass")
+	_expect(reflection.enabled and reflection.range_z_min > glass.z_index,
+		"the lit beacon catches the snow without bleaching its own glass")
 	_expect(SnowOathManager.is_unlocked("snow_lamp_wick"), "relighting the cave entrance lamp unlocks snow lamp wick")
 	lantern.free()
+	var restored := WORLD_INTERACTION_SCENE.instantiate() as WorldInteraction
+	restored.interaction_id = "ice_cave_blue_lantern_relit"
+	restored.visual_style = 3
+	add_child(restored)
+	_expect(restored.get_node("IceReflection").enabled and restored.get_node("WorldObject").material == null,
+		"the lit beacon and its reflection return together on re-entry")
+	restored.free()
 
 
 func _test_cable_winch_activation() -> void:
@@ -186,9 +200,6 @@ func _test_cable_winch_activation() -> void:
 	GameManager.set_story_flag("summit_cable_winch_started", true)
 	_expect(cable.is_active(), "starting the master winch activates summit cable cars immediately")
 	cable.free()
-	var peak_source := FileAccess.get_file_as_string("res://scenes/maps/SnowyPeak.tscn")
-	var flag_count := peak_source.count('activation_flag = "summit_cable_winch_started"')
-	_expect(flag_count == 2, "both summit cable cars require the master winch")
 
 
 func _test_tunnel_pair() -> void:

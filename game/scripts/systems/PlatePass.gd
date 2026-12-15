@@ -138,5 +138,5 @@ func _draft(id: String, foot: Vector2, rise: float, speed: float) -> Area2D:
 	gust.lift_speed = -speed
 	gust.jump_entry = true
 	add_child(gust)
-	gust.mark_launch(foot)
+	gust.mark_launch(to_global(foot))
 	return gust

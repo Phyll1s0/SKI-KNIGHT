@@ -12,6 +12,7 @@ extends AnimatableBody2D
 @export var await_rider := false
 @export var two_way_call := false
 @export var upper_station_offset := 0.0
+@export var lower_headframe := true
 var _boarded := 0.0
 var _elapsed := 0.0
 var _recalled := false
@@ -71,6 +72,8 @@ func _physics_process(delta: float) -> void:
 	# The illustrated pulley includes a hook, so let it swing about the axle.
 	var impulse := sin(PI * clampf(edge / ramp, 0.0, 1.0))
 	_hook.rotation = _dir * signf(t - 0.5) * impulse * 0.09
+	if _lantern:
+		_lantern.rotation = -_hook.rotation * 0.78
 	global_position = next
 	if _elapsed >= duration:
 		_wait = minf(wait_time,0.18) if _recalled else wait_time
@@ -124,6 +127,11 @@ func _build_rig() -> void:
 		var anchor := Marker2D.new()
 		anchor.position = foot
 		track.add_child(anchor)
+		# A wall bracket is drawn around its axle, not the moving deck.
+		if foot.y == minf(0, span.y) and has_node("UpperMount"):
+			var mount := get_node("UpperMount") as Sprite2D
+			mount.reparent(anchor, false)
+			mount.position = head
 	var hanger := Node2D.new()
 	hanger.name = "Hanger"
 	hanger.z_as_relative = false
@@ -137,23 +145,27 @@ func _build_rig() -> void:
 	_hook = Art.piece(hanger, Art.PULLEY, Vector2(37, 33))
 	_hook.position = head
 	if await_rider:
-		var lamp := preload("res://scripts/systems/TrailHardware.gd").new()
-		lamp.part = lamp.Part.PENDANT
-		hanger.add_child(lamp)
-		lamp.scale *= 0.70
-		lamp.position = head + Vector2(-reach.x*0.66,73)
-		_lantern = lamp
+		# Pivot at the top link, on the actual strap even on a narrow car.
+		_lantern = Art.piece(hanger, Rect2(798, 10, 288, 610), Vector2(19, 40),
+			preload("res://assets/generated/foregrounds/mine_beacons.webp"))
+		_lantern.name = "BoardingLamp"
+		_lantern.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_lantern.offset.y = _lantern.region_rect.size.y * 0.5
+		_lantern.position = (head + Vector2.DOWN * 14).lerp(-reach, 0.45)
 
 # Wait for static terrain and one-way decks to enter the physics space.
 func _seat_stations() -> void:
 	const Art := preload("res://scripts/systems/AlpineStructures.gd")
 	for anchor: Marker2D in $LiftTrack.get_children():
+		if anchor.has_node("UpperMount"): continue
+		if not lower_headframe and anchor.position.y == maxf(0, travel_offset.y): continue
 		var first := upper_station_offset if anchor.position.y == minf(0,travel_offset.y) else 0.0
 		for dx: float in [first, 32, -32, 72, -72, 132, -132, 164, -164]:
 			var at := anchor.global_position + Vector2.RIGHT * dx
 			var ray := PhysicsRayQueryParameters2D.create(at + Vector2.UP * 42, at + Vector2.DOWN * 64, 1, [get_rid()])
 			var hit := get_world_2d().direct_space_state.intersect_ray(ray)
 			if hit.is_empty() or hit.normal.y > -0.5 or hit.collider is AnimatableBody2D: continue
+			if hit.collider.is_in_group("fracture_ice"): continue
 			var depth: float = hit.position.y - at.y
 			# The axle is 22% below the cap in the painted terminal.
 			var height := (102.0 + depth) / 0.78
