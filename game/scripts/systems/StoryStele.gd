@@ -83,18 +83,12 @@ func _on_body_exited(body: Node) -> void:
 func _refresh_player_presence() -> void:
 	if not is_inside_tree():
 		return
-	var player := _get_player()
+	var player := SceneManager.current_rider()
 	if player == null:
 		_set_player_nearby(false)
 		return
 	var distance := global_position.distance_to(player.global_position)
 	_set_player_nearby(distance <= interaction_radius)
-
-func _get_player() -> Node2D:
-	var players := get_tree().get_nodes_in_group("player")
-	if players.is_empty():
-		return null
-	return players[0] as Node2D
 
 func _set_player_nearby(is_nearby: bool) -> void:
 	_player_nearby = is_nearby

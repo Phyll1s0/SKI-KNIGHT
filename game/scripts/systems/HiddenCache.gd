@@ -88,7 +88,7 @@ func allows_airborne_reach() -> bool:
 	return _resolved_cache_id == "viaduct_last_mailbag"
 
 func use_focused() -> void:
-	var rider := _get_player()
+	var rider := SceneManager.current_rider()
 	if not _opened and is_instance_valid(rider) and rider.has_method("reach_for_keepsake"):
 		rider.reach_for_keepsake(global_position)
 	_open_cache()
@@ -202,17 +202,11 @@ func _refresh_player_presence() -> void:
 	if _opened:
 		_set_player_nearby(false)
 		return
-	var player := _get_player()
+	var player := SceneManager.current_rider()
 	if player == null:
 		_set_player_nearby(false)
 		return
 	_set_player_nearby(within_reach(player, interaction_radius))
-
-func _get_player() -> Node2D:
-	var players := get_tree().get_nodes_in_group("player")
-	if players.is_empty():
-		return null
-	return players[0] as Node2D
 
 func _set_player_nearby(is_nearby: bool) -> void:
 	_player_nearby = is_nearby

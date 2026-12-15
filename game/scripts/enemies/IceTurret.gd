@@ -92,12 +92,12 @@ func _physics_process(delta: float) -> void:
 		_sampled_at = global_position
 
 	# 保底玩家检测
-	if not is_instance_valid(_player):
-		for node in get_tree().get_nodes_in_group("player"):
-			if global_position.distance_to(node.global_position) <= detect_range \
-					and _COMBAT_RULES.can_chase(self, node, detect_range):
-				_player = node
-				break
+	var rider := SceneManager.current_rider()
+	if _player != rider:
+		_player = null
+		if rider != null and global_position.distance_squared_to(rider.global_position) <= detect_range * detect_range \
+				and _COMBAT_RULES.can_chase(self, rider, detect_range):
+			_player = rider
 	if is_instance_valid(_player) and not _COMBAT_RULES.can_chase(self, _player, detect_range):
 		_player = null
 		_set_idle()

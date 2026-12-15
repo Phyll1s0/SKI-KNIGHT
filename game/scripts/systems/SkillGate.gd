@@ -22,7 +22,7 @@ var _hint_timer: float = 0.0
 
 func _ready() -> void:
 	add_to_group("ability_gate")
-	add_to_group("passage_cue")
+	set_process(false)
 	_configure_collision_shapes()
 	_plant_barrier()
 	_ensure_approach_preview()
@@ -41,6 +41,8 @@ func _configure_collision_shapes() -> void:
 
 func _process(delta: float) -> void:
 	_hint_timer = maxf(0.0, _hint_timer - delta)
+	if _hint_timer == 0.0:
+		set_process(false)
 
 func blocked_hint() -> String:
 	return hint_text if _hint_timer > 0.0 and not is_gate_open() else ""
@@ -60,6 +62,7 @@ func _apply_gate_state() -> void:
 		sprite.visible = not gate_open and sprite.texture != null
 	if gate_open:
 		_hint_timer = 0.0
+		set_process(false)
 
 func _plant_barrier() -> void:
 	var fence := Sprite2D.new()
@@ -98,6 +101,8 @@ func _on_body_entered(body: Node) -> void:
 	else:
 		_return_body_to_safe_side(body)
 		_hint_timer = 1.65
+		InteractionFocus.note_passage(self)
+		set_process(true)
 
 func _return_body_to_safe_side(body: Node) -> void:
 	if not body is Node2D:

@@ -150,9 +150,5 @@ func _refresh_player_presence() -> void:
 		return
 	if _is_complete:
 		return
-	var players := get_tree().get_nodes_in_group("player")
-	if players.is_empty() or not players[0] is CharacterBody2D:
-		_player_nearby = null
-	else:
-		var player := players[0] as CharacterBody2D
-		_player_nearby = player if within_reach(player, interaction_radius) else null
+	var player := SceneManager.current_rider()
+	_player_nearby = player if player != null and within_reach(player, interaction_radius) else null

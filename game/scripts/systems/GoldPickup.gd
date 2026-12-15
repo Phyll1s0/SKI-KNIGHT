@@ -46,7 +46,7 @@ func _physics_process(delta: float) -> void:
 		visual_root.position.y = sin(_time * float_speed) * float_amplitude
 	if not _can_pickup:
 		return
-	var player: Node2D = _get_player()
+	var player: Node2D = SceneManager.current_rider()
 	if player == null:
 		return
 	var distance: float = global_position.distance_to(player.global_position)
@@ -56,13 +56,6 @@ func _physics_process(delta: float) -> void:
 	if prepaid or distance <= magnet_radius:
 		var speed := maxf(magnet_speed, distance * 6.0) if prepaid else magnet_speed
 		global_position = global_position.move_toward(player.global_position, speed * delta)
-
-func _get_player() -> Node2D:
-	var players: Array = get_tree().get_nodes_in_group("player")
-	if players.is_empty():
-		return null
-	var player: Node = players[0]
-	return player as Node2D
 
 func _on_body_entered(body: Node) -> void:
 	_try_collect(body)

@@ -1,5 +1,7 @@
 extends Sprite2D
 
+const Contact := preload("res://scripts/systems/SnowContact.gd")
+
 enum Part { BRAZIER, FLAME, VANE, WINCH, BLUE_LAMP, POST, CACHE, EMPTY_CACHE, SPIKES, LIFT, COIN, PENDANT, MAIL, SKIS, CRYSTAL, PACK, CAIRN, GATE,
 	POSTMARK, GAUGE, SHUTTLE, FORKS, ASTROLABE, GUIDE_DIAL, HOME_DIAL, CRADLE, SUN_PLATE, MOON_PLATE }
 const KEEPSAKES := "res://assets/generated/foregrounds/pass_keepsakes.png"
@@ -75,6 +77,6 @@ func set_lit(lit: bool) -> void:
 
 func _physics_process(_delta: float) -> void:
 	# Only paint moves. The map owns all collision shapes and interaction radii.
-	preload("res://scripts/systems/SnowContact.gd").seat(self, SIZES[part].x,
+	Contact.seat(self, SIZES[part].x,
 		part >= Part.POSTMARK or part in [Part.WINCH, Part.CACHE, Part.EMPTY_CACHE, Part.MAIL, Part.PACK], 3.0)
 	set_physics_process(false)

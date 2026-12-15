@@ -18,7 +18,6 @@ var _frost_left := 0.0
 
 func _ready() -> void:
 	add_to_group("portal")
-	add_to_group("passage_cue")
 	body_exited.connect(_on_body_exited)
 	set_process(false)
 	if not is_zero_approx(landing_runout):
@@ -63,6 +62,7 @@ func _on_body_entered(body: Node) -> void:
 		refresh_requirement_display()
 		if activation_direction == "any" or (body is CharacterBody2D and _heading_in(body)):
 			_frost_left = 1.65
+			InteractionFocus.note_passage(self)
 			set_process(true)
 		return
 	if activation_direction != "any" and body is CharacterBody2D:

@@ -1,5 +1,7 @@
 extends Node2D
 
+const CONTACT := preload("res://scripts/effects/SnowContact.gdshader")
+
 # Fit once, after the map has installed its generated collision polygons.
 static func seat(art: Sprite2D, width: float, align: bool, sink := 2.0) -> void:
 	var point := art.global_position
@@ -21,7 +23,7 @@ static func seat(art: Sprite2D, width: float, align: bool, sink := 2.0) -> void:
 	bank.global_transform = Transform2D(angle,best.position)
 	bank.span = width * 0.57
 	var snow := ShaderMaterial.new()
-	snow.shader = preload("res://scripts/effects/SnowContact.gdshader")
+	snow.shader = CONTACT
 	snow.set_shader_parameter("span",bank.span)
 	bank.material = snow
 

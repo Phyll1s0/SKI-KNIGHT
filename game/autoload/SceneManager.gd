@@ -27,6 +27,15 @@ var _canvas: CanvasLayer = null
 var _conversation := preload("res://scripts/ui/TrailVoice.gd").new()
 var _chapter := preload("res://scripts/ui/ChapterTitle.gd").new()
 var _introducing := false
+var _rider: CharacterBody2D
+
+
+# Detection is local to each actor. The single skier they can detect belongs
+# to the scene, and may leave the tree before the old map is freed.
+func current_rider() -> CharacterBody2D:
+	if not is_instance_valid(_rider) or not _rider.is_inside_tree() or not _rider.is_in_group(&"player"):
+		_rider = get_tree().get_first_node_in_group(&"player") as CharacterBody2D
+	return _rider if _rider != null and not _rider.is_queued_for_deletion() else null
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
