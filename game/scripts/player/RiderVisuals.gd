@@ -1,0 +1,159 @@
+extends RefCounted
+
+const Skis := preload("res://scripts/player/TwinSkis.gd")
+const Timeline := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
+const BASE_SCALE := Vector2(0.40, 0.40)
+const FROST := "res://assets/generated/animation/alpine_rider_motion.webp"
+const DAWN := "res://assets/generated/animation/alpine_rider_blonde_motion.webp"
+
+const _ANIM_SEQUENCES := {
+	"jump_edge":[5,52,3,49,4,42,6],
+	"jump_idle":[50,4,42,6], "jump_fast":[49,4,42,6], "jump_again":[6,43,7,44,3,37,22,37,3,44,7,43,6],
+	"land_fast":[7,51,5,52,3,53,20],
+	"idle":[0], "glide":[1,31,2,32,20,33,23,34], "ski":[20,35,21,36,22,37,3,38,22,39,23,40],
+	"run":[1,25,16,26,17,27,18,28,19,29,2,30],
+	"unbrace":[5,54,1,24,0], "rise":[2,31,1,24,0],
+	"brake":[2,41,5], "jump":[48,4,42,6], "fall":[6,43,7], "land":[7,51,5,52,3,45,2], "gather":[0,24,1,54,5,55,7,51,5,54,1,24,0],
+	"attack":[8,9,10,56,11,57,12,58,13,59,14,46,15,47], "hurt":[5], "dead":[7],
+}
+const _ANIM_FRAME_SECONDS := {
+	"jump_edge":0.033, "jump_idle":0.038,"jump_fast":0.038,"land_fast":0.021,
+	"rise":0.026,"unbrace":0.035,
+	"idle":0.36,"glide":0.08,"ski":0.0525,"run":0.0475,"brake":0.04,"jump":0.038,
+	"fall":0.07,"land":0.021,"gather":0.027,"hurt":0.18,"dead":0.18,
+}
+const _LOOPING_ANIMATIONS: Array[String] = ["idle","glide","ski","run"]
+
+var current := ""
+var rest := Vector2(0, -4)
+var _cursor := 0
+var _elapsed := 0.0
+var _swing_keys: Array
+var _kick_step: float
+var sprite: Sprite2D
+var anim: AnimationPlayer
+var skis: Skis
+
+func _init(image: Sprite2D, boards: Skis, player: AnimationPlayer) -> void:
+	sprite = image
+	skis = boards
+	anim = player
+
+func reset() -> void:
+	current = ""
+	_cursor = 0
+	_elapsed = 0.0
+
+func _frame_seconds(clip: String) -> float:
+	return _kick_step if clip == "jump_again" else float(_ANIM_FRAME_SECONDS.get(clip, 0.12))
+
+# The rider owns the gameplay windows. Both playback paths use its clock.
+func configure(keys: Array, attack_duration: float, kick_duration: float) -> void:
+	_swing_keys = keys
+	_kick_step = kick_duration / _ANIM_SEQUENCES.jump_again.size()
+	if anim == null:
+		return
+	# Apply the frame before planting the two bindings, including at low render FPS.
+	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	if anim.has_animation_library(""):
+		anim.remove_animation_library("")
+	var library := AnimationLibrary.new()
+	for animation_name_value in _ANIM_SEQUENCES.keys():
+		var animation_name := String(animation_name_value)
+		var sequence: Array = _ANIM_SEQUENCES[animation_name]
+		var frame_seconds := _frame_seconds(animation_name)
+		var generated_animation := Animation.new()
+		generated_animation.length = maxf(frame_seconds * float(sequence.size()), 0.05)
+		if animation_name == "attack":
+			generated_animation.length = attack_duration
+		generated_animation.loop_mode = Animation.LOOP_LINEAR if animation_name in _LOOPING_ANIMATIONS else Animation.LOOP_NONE
+		var track_index := generated_animation.add_track(Animation.TYPE_VALUE)
+		generated_animation.track_set_path(track_index, NodePath("Sprite2D:frame"))
+		generated_animation.value_track_set_update_mode(track_index, Animation.UPDATE_DISCRETE)
+		for frame_index in range(sequence.size()):
+			generated_animation.track_insert_key(
+				track_index,
+				_swing_keys[frame_index] if animation_name == "attack" else float(frame_index) * frame_seconds,
+				int(sequence[frame_index])
+			)
+		library.add_animation(animation_name, generated_animation)
+	anim.add_animation_library("", library)
+
+func play(anim_name: String, delta: float, pace: float, age: float) -> void:
+	if anim_name == "attack":
+		# The sword and its hitbox share physics time, even when a hit briefly holds the pose.
+		if anim and current != anim_name:
+			anim.play(anim_name)
+			anim.pause()
+		current = anim_name
+		if anim:
+			anim.seek(age,true)
+		else:
+			var index := clampi(_swing_keys.bsearch(age,false)-1,0,_swing_keys.size()-1)
+			sprite.frame = _ANIM_SEQUENCES.attack[index]
+		return
+	if not anim:
+		_advance_strip(anim_name, delta)
+		return
+	if not anim.has_animation(anim_name):
+		return
+	if anim_name == "ski" or anim_name == "run":
+		anim.speed_scale = lerpf(0.78, 1.45, pace)
+	else:
+		anim.speed_scale = 1.0
+	if current != anim_name:
+		var sync_stride := current in ["glide","run","ski"] and anim_name in ["glide","run","ski"] and anim.is_playing()
+		var stride_phase := anim.current_animation_position / maxf(anim.current_animation_length,0.001) if sync_stride else 0.0
+		current = anim_name
+		anim.play(anim_name)
+		if sync_stride:
+			anim.seek(stride_phase * anim.get_animation(anim_name).length,true)
+		else:
+			anim.advance(0.0)
+	elif anim.is_playing():
+		anim.advance(delta)
+
+func _advance_strip(anim_name: String, delta: float) -> void:
+	if sprite == null:
+		return
+	if not _ANIM_SEQUENCES.has(anim_name):
+		return
+	var sequence: Array = _ANIM_SEQUENCES[anim_name]
+	if sequence.is_empty():
+		return
+	if current != anim_name:
+		current = anim_name
+		_cursor = 0
+		_elapsed = 0.0
+		sprite.frame = int(sequence[_cursor])
+		return
+	_elapsed += delta
+	var frame_seconds: float = _frame_seconds(anim_name)
+	while _elapsed >= frame_seconds and sequence.size() > 1:
+		_elapsed -= frame_seconds
+		_cursor = (_cursor + 1) % sequence.size() if anim_name in _LOOPING_ANIMATIONS else mini(_cursor + 1,sequence.size()-1)
+		sprite.frame = int(sequence[_cursor])
+
+func set_skin(use_blonde: bool, collider: CollisionShape2D) -> void:
+	var texture_path := DAWN if use_blonde else FROST
+	var texture := load(texture_path) as Texture2D
+	if texture == null:
+		return
+	var held := sprite.frame
+	sprite.texture = texture
+	sprite.hframes = 12
+	sprite.vframes = 5
+	sprite.frame = held
+	sprite.scale = BASE_SCALE
+	Timeline.align_soles(sprite, collider, Skis.CONTACT_ROW)
+	rest = sprite.position
+
+func face(left: bool) -> void:
+	if sprite.flip_h != left:
+		sprite.flip_h = left
+		skis.refresh()
+
+func plant() -> void:
+	skis.pitch = skis.pitch_on(skis.bank_angle)
+	var boot := skis.contact()
+	sprite.position.y = skis.foot_y + (sprite.position.x + boot.x) * tan(skis.bank_angle) - boot.y

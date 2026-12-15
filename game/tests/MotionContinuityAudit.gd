@@ -44,6 +44,8 @@ func _run() -> void:
 	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
 		get_tree().quit(2)
 		return
+	# The first turret volley starts on a random offset. Keep the hit frame reproducible here.
+	seed(98937)
 	GameManager.developer_mode_enabled = false
 	TrailOptions.values.titles = false
 	GameManager.story_flags.clear()

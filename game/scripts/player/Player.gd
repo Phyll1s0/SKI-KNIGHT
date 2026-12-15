@@ -23,10 +23,9 @@ var hp: int = max_hp
 @export var fall_damage_base: int = 10
 const _FALL_DAMAGE_MULTIPLIER: float = 0.5
 const _ICE_SURFACE_FRICTION_THRESHOLD: float = 60.0
-const _BASE_SPRITE_SCALE := Vector2(0.40, 0.40)
-const _BASE_SPRITE_POSITION := Vector2(0.0, -4.0)
+const RiderVisuals := preload("res://scripts/player/RiderVisuals.gd")
+const _BASE_SPRITE_SCALE := RiderVisuals.BASE_SCALE
 const Skis := preload("res://scripts/player/TwinSkis.gd")
-var _rider_rest := _BASE_SPRITE_POSITION
 const _VISUAL_ROTATION_LERP: float = 0.18
 const _VISUAL_SCALE_LERP: float = 0.22
 const _VISUAL_OFFSET_LERP: float = 0.20
@@ -35,6 +34,7 @@ const _JUMP_STRETCH_DURATION: float = 0.18
 const _ATTACK_POSE_DURATION: float = 0.29
 const _SWORD_START := 0.055
 const _SWORD_END := 0.185
+const _SWING_KEYS := [0.0,0.015,0.032,0.048,_SWORD_START,0.08,0.096,0.112,0.129,0.145,0.161,_SWORD_END,_SWORD_END+0.019,0.25]
 var _strike_facing := 1
 const EDGE_WINDOW := 0.78
 var edge_time := 0.0
@@ -57,7 +57,8 @@ var _impact_point := Vector2.ZERO
 enum BladeDraw { WIDE, CLOSE, HIGH }
 var _blade_draw := BladeDraw.WIDE
 var _contacted_patrols := {}
-@onready var _blade_ribbon := Node2D.new()
+const RiderVfx := preload("res://scripts/player/RiderVfx.gd")
+var _fx: RiderVfx
 var _stride_phase := 0.0
 var _settle_time := 0.0
 var _brake_load := 0.0
@@ -77,8 +78,6 @@ var _depth_foot := Vector2.ZERO
 var _depth_start_scale := Vector2.ONE
 var _depth_start_rotation := 0.0
 const _EDGE_SETTLE := preload("res://assets/generated/animation/knight_edge_settle.tres")
-const _GENERATED_HEROINE_SHEET_PATH := "res://assets/generated/animation/alpine_rider_motion.webp"
-const _GENERATED_HEROINE_BLONDE_SHEET_PATH := "res://assets/generated/animation/alpine_rider_blonde_motion.webp"
 const _BLONDE_SKIN_UNLOCK_FLAG := "heroine_blonde_skin_unlocked"
 const _BLONDE_SKIN_EQUIPPED_FLAG := "heroine_blonde_skin_equipped"
 const _SNOW_SPRAY_MIN_SPEED: float = 120.0
@@ -107,9 +106,6 @@ var _attack_buffer_timer: float = 0.0
 var _skill_timer: float = 0.0
 const ICE_BLADE_SCENE := preload("res://scenes/player/IceBlade.tscn")
 const _EQUIPMENT_PICKUP_SCENE := preload("res://scenes/systems/EquipmentPickup.tscn")
-const _SKI_SPRAY_TEXTURE := preload("res://assets/generated/effects/ski_spray_effect.png")
-const _BRAKE_SPRAY_TEXTURE := preload("res://assets/generated/effects/brake_spray_effect.png")
-const _LANDING_PUFF_TEXTURE := preload("res://assets/generated/effects/landing_puff_effect.png")
 
 # ── Hit / invincibility ────────────────────────────────────
 @export var invincible_duration: float = 1.45
@@ -139,9 +135,8 @@ var _landing_squash_timer: float = 0.0
 var _jump_stretch_timer: float = 0.0
 var _attack_visual_timer: float = 0.0
 var _snow_spray_timer: float = 0.0
-var _current_anim_name: String = ""
-var _anim_frame_cursor: int = 0
-var _anim_frame_timer: float = 0.0
+var _current_anim_name: String:
+	get: return _visuals.current
 var _coyote_timer: float = 0.0
 var _jump_buffer_timer: float = 0.0
 var _tap_in_buffer := false
@@ -168,24 +163,22 @@ var _helmet_query_shape: RectangleShape2D = RectangleShape2D.new()
 @onready var _skis: Skis = $Sprite2D/TwinSkis
 @onready var attack_area: Area2D = $AttackArea
 @onready var attack_collision: CollisionShape2D = $AttackArea/AttackCollision
-var anim: AnimationPlayer = null   # 等美术资源就绪后接入
+@onready var anim: AnimationPlayer = get_node_or_null("AnimationPlayer")
+@onready var _visuals := RiderVisuals.new(sprite, _skis, anim)
 
 func _ready() -> void:
 	add_to_group("player")
-	_apply_generated_heroine_sheet()
+	refresh_cosmetic_skin()
 	sprite.frame_changed.connect(_register_board_contact)
-	_blade_ribbon.z_index = 6
-	_blade_ribbon.hide()
-	add_child(_blade_ribbon)
-	_blade_ribbon.draw.connect(_draw_sword_ribbon)
+	_fx = RiderVfx.new(self, sprite)
+	_fx.ribbon.draw.connect(_draw_sword_ribbon)
 	attack_area.monitoring = false
 	# 场景加载时清除死亡重试状态（死亡后场景重载，旧实例的 await 不会继续执行）
 	GameManager.clear_death_retry_state()
 	GameManager.hp_changed.connect(_on_game_hp_changed)
 	# 从 GameManager 同步 HP，确保跨地图 HP 保留
 	_on_game_hp_changed(GameManager.player_hp, GameManager.player_max_hp)
-	anim = get_node_or_null("AnimationPlayer")
-	_configure_generated_animation_player()
+	_visuals.configure(_SWING_KEYS, _ATTACK_POSE_DURATION, _AIR_KICK_TIME)
 	if not GameManager.story_flag_changed.is_connected(_on_story_flag_changed):
 		GameManager.story_flag_changed.connect(_on_story_flag_changed)
 	EquipmentManager.equipment_changed.connect(_on_equipment_changed)
@@ -203,28 +196,13 @@ func _ready() -> void:
 	_airborne_peak_y = global_position.y
 	_last_grounded_y = global_position.y
 	_ensure_oath_detection_ring()
-	print("[Player] _ready OK pos=", global_position)
-
-func _apply_generated_heroine_sheet() -> void:
-	if sprite == null:
-		return
-	var use_blonde := GameManager.has_story_flag(_BLONDE_SKIN_UNLOCK_FLAG) \
-		and GameManager.has_story_flag(_BLONDE_SKIN_EQUIPPED_FLAG)
-	var texture_path := _GENERATED_HEROINE_BLONDE_SHEET_PATH if use_blonde else _GENERATED_HEROINE_SHEET_PATH
-	var texture := load(texture_path) as Texture2D
-	if texture == null:
-		return
-	var held := sprite.frame
-	sprite.texture = texture
-	sprite.hframes = 12
-	sprite.vframes = 5
-	sprite.frame = held
-	sprite.scale = _BASE_SPRITE_SCALE
-	preload("res://scripts/systems/EnemyAnimationTimeline.gd").align_soles(sprite,$CollisionShape2D,Skis.CONTACT_ROW)
-	_rider_rest = sprite.position
 
 func refresh_cosmetic_skin() -> void:
-	_apply_generated_heroine_sheet()
+	if sprite == null:
+		return
+	var blonde := GameManager.has_story_flag(_BLONDE_SKIN_UNLOCK_FLAG) \
+		and GameManager.has_story_flag(_BLONDE_SKIN_EQUIPPED_FLAG)
+	_visuals.set_skin(blonde, $CollisionShape2D)
 
 func _on_story_flag_changed(flag_name: String, _value: bool) -> void:
 	if flag_name == _BLONDE_SKIN_UNLOCK_FLAG or flag_name == _BLONDE_SKIN_EQUIPPED_FLAG:
@@ -384,9 +362,9 @@ func _physics_process(delta: float) -> void:
 			_handle_jump()
 			_handle_attack()
 		_handle_skill(delta)
-	_blade_ribbon.visible = _is_attacking and attack_area.monitoring
-	if _blade_ribbon.visible:
-		_blade_ribbon.queue_redraw()
+	_fx.ribbon.visible = _is_attacking and attack_area.monitoring
+	if _fx.ribbon.visible:
+		_fx.ribbon.queue_redraw()
 
 	move_and_slide()
 	var on_floor_now: bool = is_on_floor()
@@ -624,7 +602,7 @@ func ride_basket(at: Vector2, returning: bool, seated: float, sway: float) -> vo
 	global_position = at
 	sprite.flip_h = returning
 	sprite.frame = POSES[roundi(seated * (POSES.size()-1))]
-	sprite.position = _rider_rest
+	sprite.position = _visuals.rest
 	sprite.rotation = sway
 	sprite.scale = _BASE_SPRITE_SCALE
 	_skis.visible = seated < 0.32
@@ -668,7 +646,7 @@ func _begin_passage(mouth: Vector2, destination: Vector2, recovery: bool) -> voi
 	_depth_start_rotation = sprite.rotation
 	$Sprite2D/TwinSkis.pitch = 0.0
 	_depth_start_scale = sprite.scale
-	_current_anim_name = ""
+	_visuals.reset()
 	velocity = Vector2.ZERO
 	_jump_buffer_timer = 0.0
 	_carving_dash_timer = 0.0
@@ -732,9 +710,9 @@ func _finish_depth_passage() -> void:
 	sprite.modulate.a = 1.0
 	sprite.scale = _BASE_SPRITE_SCALE
 	sprite.rotation = 0.0
-	sprite.position = _rider_rest
+	sprite.position = _visuals.rest
 	_coyote_timer = 0.0
-	_current_anim_name = ""
+	_visuals.reset()
 
 func reach_for_keepsake(at: Vector2) -> void:
 	if _is_dead or not is_on_floor() or is_traversing_depth() or _is_attacking or _flinch_timer>0.0:
@@ -968,58 +946,10 @@ func _opening_draw() -> BladeDraw:
 	return opening
 
 
-const TIP_PIXELS := [Vector2(121,14),Vector2(198,36),Vector2(226,99),Vector2(207,156)]
-
 func _draw_sword_ribbon() -> void:
-	# Follow the painted tips of frames 11-14 instead of an independent emitter.
-	var age := _swing_drawing_time()
-	var t := clampf(inverse_lerp(_SWORD_START,_SWORD_END,age),0,1)
-	var weight := sin(PI*t)
-	if weight < 0.02: return
-	var index := sprite.frame-11
-	var halfway := sprite.frame in [57,58,59]
-	if halfway: index = sprite.frame-57
-	if index < 0 or index > 3: return
-	var hub := Vector2(128,100)
-	var tip: Vector2 = TIP_PIXELS[index]-hub
-	if halfway:
-		tip = tip.slerp(TIP_PIXELS[index+1]-hub,0.5)
-	var hub_local := sprite.get_rect().position+hub
-	var line := PackedVector2Array()
-	var lights := PackedColorArray()
-	var inside := PackedVector2Array()
-	for i in 19:
-		var u := i/18.0
-		var ray := tip.rotated(-(1.0-u)*minf(t*4.6,1.32))
-		ray.x *= _strike_facing
-		var edge := hub_local+ray
-		line.append(sprite.transform*edge)
-		lights.append(Color(1.0,0.83,0.49,weight*u) if _strike_speed > 0 else Color(0.83,0.97,1.0,weight*u))
-		inside.append(sprite.transform*(edge-ray.normalized()*(0.3+14.0*sin(PI*u)*weight)))
-	inside.reverse()
-	var tint := lights.duplicate()
-	for pt in inside: tint.append(Color(0.20,0.72,0.98,0))
-	_blade_ribbon.draw_polygon(line+inside,tint)
-	_blade_ribbon.draw_polyline_colors(line,lights,1.8,true)
-	if _impact_at >= 0.0:
-		_contact_fan(line[-1])
-
-
-# Let the last sliver of snow travel from the painted blade to the actual
-# impact, even for long-reach goggles. Never draw toward a prospective target.
-func _contact_fan(tip: Vector2) -> void:
-	var elapsed := _ATTACK_POSE_DURATION - _attack_visual_timer - _impact_at
-	var flash := 1.0 - smoothstep(0.015, 0.065, elapsed)
-	var strike := to_local(_impact_point)
-	var span := strike - tip
-	if flash <= 0.0 or span.x * _strike_facing <= 2.0 or span.length() > 82.0:
-		return
-	var normal := span.orthogonal().normalized() * _strike_facing
-	var width := minf(6.0, 0.16 * span.length()) * flash
-	var belly := tip.lerp(strike, 0.44)
-	_blade_ribbon.draw_colored_polygon(PackedVector2Array([
-		tip, belly + normal * width, strike, belly - normal * width * 0.22,
-	]), Color(0.91, 0.98, 1.0, flash * 0.81))
+	var phase := clampf(inverse_lerp(_SWORD_START, _SWORD_END, _swing_drawing_time()), 0, 1)
+	var elapsed := _ATTACK_POSE_DURATION - _attack_visual_timer - _impact_at if _impact_at >= 0.0 else -1.0
+	_fx.draw_blade(phase, _strike_facing, _strike_speed > 0.0, elapsed, _impact_point)
 
 func _cancel_swing() -> void:
 	_strike_speed = 0.0
@@ -1029,7 +959,7 @@ func _cancel_swing() -> void:
 	_impact_at = -1.0
 	_attack_hit_bodies.clear()
 	attack_area.set_deferred("monitoring", false)
-	_blade_ribbon.hide()
+	_fx.ribbon.hide()
 
 func _can_meet_ice(ball: FrostShot) -> bool:
 	if ball.returned or ball.is_queued_for_deletion():
@@ -1108,11 +1038,7 @@ func _apply_melee_chain_posture(body: Node, health_damage: int) -> bool:
 func _update_sprite(delta: float) -> void:
 	_skis.read_bank(self, $CollisionShape2D.shape.get_rect().end, delta)
 	_skis.loaded = _can_spring()
-	if sprite:
-		var facing_left := _get_visual_facing() == -1
-		if sprite.flip_h != facing_left:
-			sprite.flip_h = facing_left
-			_skis.refresh()
+	_visuals.face(_get_visual_facing() < 0)
 	var visual_input := Input.get_axis("move_left", "move_right")
 	var is_turning_against_momentum := absf(velocity.x) > 64.0 and not is_zero_approx(visual_input) \
 			and signf(visual_input) != signf(velocity.x)
@@ -1177,109 +1103,9 @@ func _update_sprite(delta: float) -> void:
 	_skis.bank = lerpf(_skis.bank,edge + 0.21*tuck,1.0-exp(-(15.0+6.0*tuck)*delta))
 	_update_sprite_motion_pose(tuck)
 
-const _ANIM_SEQUENCES := {
-	"jump_edge":[5,52,3,49,4,42,6],
-	"jump_idle":[50,4,42,6], "jump_fast":[49,4,42,6], "jump_again":[6,43,7,44,3,37,22,37,3,44,7,43,6],
-	"land_fast":[7,51,5,52,3,53,20],
-	"idle":[0], "glide":[1,31,2,32,20,33,23,34], "ski":[20,35,21,36,22,37,3,38,22,39,23,40],
-	"run":[1,25,16,26,17,27,18,28,19,29,2,30],
-	"unbrace":[5,54,1,24,0], "rise":[2,31,1,24,0],
-	"brake":[2,41,5], "jump":[48,4,42,6], "fall":[6,43,7], "land":[7,51,5,52,3,45,2], "gather":[0,24,1,54,5,55,7,51,5,54,1,24,0],
-	"attack":[8,9,10,56,11,57,12,58,13,59,14,46,15,47], "hurt":[5], "dead":[7],
-}
-const _SWING_KEYS := [0.0,0.015,0.032,0.048,_SWORD_START,0.08,0.096,0.112,0.129,0.145,0.161,_SWORD_END,_SWORD_END+0.019,0.25]
-const _ANIM_FRAME_SECONDS := {
-	"jump_edge":0.033, "jump_idle":0.038,"jump_fast":0.038,"jump_again":_AIR_KICK_TIME/13.0,"land_fast":0.021,
-	"rise":0.026,"unbrace":0.035,
-	"idle":0.36,"glide":0.08,"ski":0.0525,"run":0.0475,"brake":0.04,"jump":0.038,
-	"fall":0.07,"land":0.021,"gather":0.027,"hurt":0.18,"dead":0.18,
-}
-const _LOOPING_ANIMATIONS: Array[String] = ["idle","glide","ski","run"]
-
-func _configure_generated_animation_player() -> void:
-	if anim == null:
-		return
-	# Apply the frame before planting the two bindings, including at low render FPS.
-	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	if anim.has_animation_library(""):
-		anim.remove_animation_library("")
-	var library := AnimationLibrary.new()
-	for animation_name_value in _ANIM_SEQUENCES.keys():
-		var animation_name := String(animation_name_value)
-		var sequence: Array = _ANIM_SEQUENCES[animation_name]
-		var frame_seconds := float(_ANIM_FRAME_SECONDS.get(animation_name, 0.12))
-		var generated_animation := Animation.new()
-		generated_animation.length = maxf(frame_seconds * float(sequence.size()), 0.05)
-		if animation_name == "attack":
-			generated_animation.length = _ATTACK_POSE_DURATION
-		generated_animation.loop_mode = Animation.LOOP_LINEAR if animation_name in _LOOPING_ANIMATIONS else Animation.LOOP_NONE
-		var track_index := generated_animation.add_track(Animation.TYPE_VALUE)
-		generated_animation.track_set_path(track_index, NodePath("Sprite2D:frame"))
-		generated_animation.value_track_set_update_mode(track_index, Animation.UPDATE_DISCRETE)
-		for frame_index in range(sequence.size()):
-			generated_animation.track_insert_key(
-				track_index,
-				_SWING_KEYS[frame_index] if animation_name == "attack" else float(frame_index) * frame_seconds,
-				int(sequence[frame_index])
-			)
-		library.add_animation(animation_name, generated_animation)
-	anim.add_animation_library("", library)
-
 func _play_anim(anim_name: String, delta: float = 0.0) -> void:
-	if anim_name == "attack":
-		# The sword and its hitbox share physics time, even when a hit briefly holds the pose.
-		var age := _swing_drawing_time()
-		if anim and _current_anim_name != anim_name:
-			anim.play(anim_name)
-			anim.pause()
-		_current_anim_name = anim_name
-		if anim:
-			anim.seek(age,true)
-		else:
-			var index := clampi(_SWING_KEYS.bsearch(age,false)-1,0,_SWING_KEYS.size()-1)
-			sprite.frame = _ANIM_SEQUENCES.attack[index]
-		return
-	if not anim:
-		_play_generated_frame_sequence(anim_name, delta)
-		return
-	if not anim.has_animation(anim_name):
-		return
-	if anim_name == "ski" or anim_name == "run":
-		anim.speed_scale = lerpf(0.78, 1.45, clampf(absf(velocity.x) / maxf(max_ski_speed, 1.0), 0.0, 1.0))
-	else:
-		anim.speed_scale = 1.0
-	if _current_anim_name != anim_name:
-		var sync_stride := _current_anim_name in ["glide","run","ski"] and anim_name in ["glide","run","ski"] and anim.is_playing()
-		var stride_phase := anim.current_animation_position / maxf(anim.current_animation_length,0.001) if sync_stride else 0.0
-		_current_anim_name = anim_name
-		anim.play(anim_name)
-		if sync_stride:
-			anim.seek(stride_phase * anim.get_animation(anim_name).length,true)
-		else:
-			anim.advance(0.0)
-	elif anim.is_playing():
-		anim.advance(delta)
-
-func _play_generated_frame_sequence(anim_name: String, delta: float) -> void:
-	if sprite == null:
-		return
-	if not _ANIM_SEQUENCES.has(anim_name):
-		return
-	var sequence: Array = _ANIM_SEQUENCES[anim_name]
-	if sequence.is_empty():
-		return
-	if _current_anim_name != anim_name:
-		_current_anim_name = anim_name
-		_anim_frame_cursor = 0
-		_anim_frame_timer = 0.0
-		sprite.frame = int(sequence[_anim_frame_cursor])
-		return
-	_anim_frame_timer += delta
-	var frame_seconds: float = float(_ANIM_FRAME_SECONDS.get(anim_name, 0.12))
-	while _anim_frame_timer >= frame_seconds and sequence.size() > 1:
-		_anim_frame_timer -= frame_seconds
-		_anim_frame_cursor = (_anim_frame_cursor + 1) % sequence.size() if anim_name in _LOOPING_ANIMATIONS else mini(_anim_frame_cursor + 1,sequence.size()-1)
-		sprite.frame = int(sequence[_anim_frame_cursor])
+	var age := _swing_drawing_time() if anim_name == "attack" else 0.0
+	_visuals.play(anim_name, delta, get_snowflow_ratio(), age)
 
 func _get_visual_facing() -> int:
 	if _stagger_timer > 0.0:
@@ -1293,8 +1119,8 @@ func _update_sprite_motion_pose(tuck: float) -> void:
 		return
 	var target_rotation: float = 0.0
 	var target_scale: Vector2 = _BASE_SPRITE_SCALE
-	var target_position := _rider_rest
-	var speed_ratio: float = clampf(absf(velocity.x) / maxf(max_ski_speed, 1.0), 0.0, 1.0)
+	var target_position := _visuals.rest
+	var speed_ratio: float = get_snowflow_ratio()
 	var travel_dir: float = signf(velocity.x)
 	if is_zero_approx(travel_dir):
 		travel_dir = float(_get_visual_facing())
@@ -1368,12 +1194,10 @@ func _update_sprite_motion_pose(tuck: float) -> void:
 
 func _register_board_contact() -> void:
 	if not _is_dead and is_on_floor() and not is_traversing_depth():
-		_skis.pitch = _skis.pitch_on(_skis.bank_angle)
-		var boot := _skis.contact()
-		sprite.position.y = _skis.foot_y + (sprite.position.x+boot.x)*tan(_skis.bank_angle) - boot.y
+		_visuals.plant()
 
 func _update_environment_feedback(on_floor_now: bool) -> void:
-	var speed_ratio := clampf(absf(velocity.x) / maxf(max_ski_speed, 1.0), 0.0, 1.0)
+	var speed_ratio := get_snowflow_ratio()
 	var is_braking := _brake_held and absf(velocity.x) > 16.0
 	SoundManager.update_player_motion(speed_ratio, is_braking, on_floor_now)
 	if not on_floor_now or _snow_spray_timer > 0.0:
@@ -1390,68 +1214,7 @@ func _update_environment_feedback(on_floor_now: bool) -> void:
 	_snow_spray_timer = lerpf(0.13, 0.045, clampf(strength, 0.0, 1.0))
 
 func _spawn_snow_spray(strength: float, burst: bool = false) -> void:
-	var parent := get_parent()
-	if parent == null:
-		return
-	var speed := absf(velocity.x)
-	var travel_dir := signf(velocity.x)
-	if is_zero_approx(travel_dir):
-		travel_dir = float(_facing)
-	var spray_dir := -travel_dir
-	_spawn_generated_snow_effect(strength, burst, spray_dir)
-	var count := roundi(lerpf(1.0, 9.0 if burst else 5.0, clampf(strength, 0.0, 1.0)))
-	var grade := _grade()
-	var base_color := Color(0.78, 0.95, 1.0, 0.76) if _on_ice_surface else Color(0.92, 0.98, 1.0, 0.82)
-	for _index in range(count):
-		var fleck := Line2D.new()
-		fleck.name = "PlayerSnowFleck"
-		fleck.width = randf_range(1.0, 2.4)
-		fleck.default_color = base_color
-		fleck.z_index = -1
-		fleck.rotation = grade
-		var local_end := Vector2(
-			spray_dir * randf_range(10.0, 34.0 + speed * 0.025),
-			randf_range(-18.0, 7.0)
-		)
-		fleck.points = PackedVector2Array([Vector2.ZERO, local_end])
-		parent.add_child(fleck)
-		fleck.global_position = global_position + Vector2(0, 21) + Vector2(
-			spray_dir * randf_range(14.0, 26.0), randf_range(-2.0, 2.0)).rotated(grade)
-		var tween := create_tween()
-		tween.tween_property(fleck, "position", fleck.position + Vector2(spray_dir * randf_range(10.0, 28.0), randf_range(-10.0, 5.0)), 0.22)
-		tween.parallel().tween_property(fleck, "modulate:a", 0.0, 0.22)
-		tween.tween_callback(fleck.queue_free)
-
-func _spawn_generated_snow_effect(strength: float, burst: bool, spray_dir: float) -> void:
-	var parent := get_parent()
-	if parent == null:
-		return
-	var visual := Sprite2D.new()
-	visual.name = "GeneratedSnowInteraction"
-	var is_braking := _brake_held and absf(velocity.x) > 16.0
-	visual.texture = _LANDING_PUFF_TEXTURE if burst else (_BRAKE_SPRAY_TEXTURE if is_braking else _SKI_SPRAY_TEXTURE)
-	visual.flip_h = spray_dir > 0.0
-	visual.z_index = -1
-	visual.rotation = _grade()
-	var base_scale := lerpf(0.11, 0.35, clampf(strength, 0.0, 1.0))
-	var size := visual.texture.get_size()
-	if burst:
-		# The source is a ring seen from above. Project its near lip onto the slope.
-		visual.region_enabled = true
-		visual.region_rect = Rect2(0, size.y * 0.52, size.x, size.y * 0.48)
-		visual.offset.y = -size.y * 0.18
-		visual.scale = Vector2(1.2, 0.58) * base_scale
-	else:
-		visual.offset = Vector2(spray_dir * size.x * 0.34, -size.y * (0.39 if is_braking else 0.27))
-		visual.scale = Vector2(1.0, 0.79 if is_braking else 0.60) * base_scale
-	visual.modulate = Color(0.82, 0.96, 1.0, 0.72) if _on_ice_surface else Color(1.0, 1.0, 1.0, 0.82)
-	parent.add_child(visual)
-	visual.modulate.a *= clampf(strength * 0.9 + 0.22, 0.30, 1.0)
-	visual.global_position = global_position + Vector2(0, 21) + Vector2(0 if burst else spray_dir * 20.0, 0).rotated(_grade())
-	var tween := visual.create_tween().set_parallel(true)
-	tween.tween_property(visual, "scale", visual.scale * 1.18, 0.28)
-	tween.tween_property(visual, "modulate:a", 0.0, 0.28)
-	tween.chain().tween_callback(visual.queue_free)
+	_fx.spray(strength, burst, _grade(), _facing, _brake_held, _on_ice_surface)
 
 func _ensure_oath_detection_ring() -> void:
 	if _oath_detection_ring != null:
@@ -1790,10 +1553,8 @@ func respawn() -> void:
 		sprite.modulate = Color(1, 1, 1, 1)
 		sprite.scale = _BASE_SPRITE_SCALE
 		sprite.rotation = 0.0
-		sprite.position = _rider_rest
-		_current_anim_name = ""
-		_anim_frame_cursor = 0
-		_anim_frame_timer = 0.0
+		sprite.position = _visuals.rest
+		_visuals.reset()
 	apply_floor_snap()
 	respawned.emit()
 
