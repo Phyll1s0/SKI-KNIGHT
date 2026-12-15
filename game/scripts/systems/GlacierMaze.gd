@@ -271,7 +271,7 @@ func _show_boss1_intro_once() -> void:
 func _record_boss1_identity() -> void:
 	StoryLogManager.record_entry(
 		_BOSS1_IDENTITY_ENTRY_ID,
-		"第一守锁者：岚爪",
+		"巡雪的岚爪",
 		"它在蓝冰上伏低身躯，刨出三道旧巡山痕——那是当年骑士团校速的起跑线。" + "\n\n" + _BOSS1_INTRO_QUOTE,
 		"星霜冰窟",
 		"守锁者身份"

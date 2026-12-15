@@ -181,6 +181,11 @@ static func byline(entry: Dictionary) -> String:
 	# Show the actual postmark on the page, without rewriting old saves.
 	var keeper: bool = entry.type in ["守锁者身份", "最终真相"]
 	var source: String = entry.source
+	const EARLY_SHOPS := {
+		"冰川迷宫·守锁工坊": "冰川东营·风雪工棚",
+		"风门前庭·装备工坊": "风门前庭·避风匠棚",
+	}
+	source = EARLY_SHOPS.get(source, source)
 	if keeper or entry.id in ["king_is_last_gate", "new_road_marker"]:
 		const Journey := preload("res://scripts/systems/MountainJourney.gd")
 		var origin: Array = entry.get("origin", [])
@@ -192,6 +197,29 @@ static func byline(entry: Dictionary) -> String:
 
 
 # Corrections are for display only. Preserve any signatures and later marginalia.
+const EARLY_TITLES := {
+	"rescue_village_reply": ["明天轮到我", "窗边的铃绳"],
+	"mentor_training_rule": ["旧训练坡批注", "镜框上的铜星"],
+	"mentor_route_annotation": ["风铃庇护所地图批注", "风铃下的旧图"],
+	"mentor_first_lock_route": ["瞭望台测风箱留言", "空橇旁的爪印"],
+	"first_lock_pass_stone": ["第一锁山口碑", "磨亮的星徽"],
+	"wood_index": ["上料号", "瀑布后的空筐"],
+	"white_night_first_warning": ["白夜初霜碑", "笔画里的霜"],
+	"mentor_glacier_beacon_action": ["融冰烽火修复记录", "霜又合上了"],
+	"first_lock_patrol_record": ["旧巡山道记录", "桥下的深痕"],
+	"lockkeeper_first_archive": ["第一守锁者封存档案", "听雪的锁"],
+	"level_nick": ["刻痕", "矮了一指的水尺"],
+	"boss_identity_first_lock": ["第一守锁者：岚爪", "巡雪的岚爪"],
+	"boss_identity_second_lock": ["第二守锁者：赫尔岑", "风口里的赫尔岑"],
+	"white_night_below_stone": ["石下白夜碑", "石头还在响"],
+	"lockkeeper_third_chain_map": ["第三守锁者锁链测绘图", "腾出一只手"],
+	"boss_identity_third_lock": ["第三守锁者：奥尔玛", "链下的奥尔玛"],
+	"mentor_summit_retreat_action": ["守夜人的折返路标", "沿途的火"],
+	"king_is_last_gate": ["王座前誓言", "折断的铅笔尖"],
+	"snow_king_last_gate_identity": ["最后一扇门：初代守山者", "最后一扇门"],
+	"new_road_marker": ["新路标", "夜里也通"],
+}
+
 const EARLY_LINES := {
 	"mentor_route_annotation": ["今早去翻袋口，霜里多了一枚小小的掌印——和我多年前抱下山的那双一样。", "今早霜一化，旧回执上露出一枚铜绿的小手印。\n小指还是弯的，和十年前我抱她下山时一样。"],
 	"boss_identity_second_lock": ["西窗补上了？", "门帘添了绒？"],
@@ -202,6 +230,14 @@ const EARLY_LINES := {
 	"mentor_core_warning": ["若你终究走到尽头——先裂其冠，再问其名。", "直到冠上的霜裂开一线，他才认出我来。"],
 	"mentor_summit_retreat_action": ["\n看见最后一扇门以后——先替山下留一条能回去的路。", ""],
 }
+
+
+static func display_title(entry: Dictionary) -> String:
+	var title: String = entry.get("title", "")
+	var id: String = entry.get("id", "")
+	if EARLY_TITLES.has(id) and title == EARLY_TITLES[id][0]:
+		return EARLY_TITLES[id][1]
+	return title
 
 
 static func letter_text(entry: Dictionary) -> String:

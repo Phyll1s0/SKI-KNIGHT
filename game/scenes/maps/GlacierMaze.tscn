@@ -140,14 +140,14 @@ position = Vector2(100, 840)
 [node name="StorySteleEntrance" parent="." instance=ExtResource("14")]
 position = Vector2(360, 870)
 entry_id = "white_night_first_warning"
-entry_title = "白夜初霜碑"
+entry_title = "笔画里的霜"
 log_source = "融冰营地"
 message_text = "碑上只剩「白夜」两个字。日头晒了一晌，霜还在从笔画里往外长。"
 
 [node name="PaperNoteCampA" parent="." instance=ExtResource("16")]
 position = Vector2(1420, 850)
 entry_id = "mentor_glacier_beacon_action"
-entry_title = "融冰烽火修复记录"
+entry_title = "霜又合上了"
 log_source = "融冰营地"
 note_text = "烽火点好了。冰坡那三道刹痕，是我留的。\n岚爪今天头一回没认出我。白夜的霜封住记性，只剩守门的老规矩。\n我借着下坡的雪势，用旧骑士剑震裂颈环上的霜壳。它认出我的手，舔了一下。\n转眼，霜又合上了。"
 signature_text = "—— 北岭守夜人"
@@ -295,7 +295,7 @@ color = Color(0.45, 0.58, 0.80, 1.0)
 [node name="PaperNoteUpperPatrol" parent="." instance=ExtResource("16")]
 position = Vector2(1240, 248)
 entry_id = "first_lock_patrol_record"
-entry_title = "旧巡山道记录"
+entry_title = "桥下的深痕"
 log_source = "旧巡山廊"
 note_text = "桥上两道浅雪痕，桥下两道深雪痕。出山时卸空了药箱的雪橇，为何折返时反而压得更沉？\n天亮前，炉边蜷着三个抱信的小孩。\n老队长守了末班，摘下雪镜，额上白了一圈。最小的伸手去擦，没擦掉。"
 signature_text = "—— 第一锁巡山记录"
@@ -316,7 +316,7 @@ contributes_to_trail = false
 [node name="PaperNoteGlacierArchive" parent="." instance=ExtResource("16")]
 position = Vector2(2500, 40)
 entry_id = "lockkeeper_first_archive"
-entry_title = "第一守锁者封存档案"
+entry_title = "听雪的锁"
 log_source = "封冰档案室"
 note_text = "第一道锁从来不是为了阻拦回家的人。\n它细听每一道切过雪面的板痕，确认山腹里的白夜没有学会模仿骑士的脚步。"
 signature_text = "—— 第一锁封存档案"
@@ -587,7 +587,7 @@ cooldown_seconds = 18.0
 
 [node name="ShopMerchantRight" parent="." instance=ExtResource("12")]
 position = Vector2(3628, 711)
-shop_name = "冰川迷宫·守锁工坊"
+shop_name = "冰川东营·风雪工棚"
 shop_role = 1
 
 ; ─ 传送门 ────────────────────────────────────────────────────────────

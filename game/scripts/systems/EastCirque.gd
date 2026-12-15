@@ -124,7 +124,7 @@ func append_rooms(map: Node, rooms: Array[Dictionary]) -> void:
 	var lip: Vector2 = RIDGE_E[-1]
 	var valley_exit := Vector2(lip.x, _height(VALLEY, lip.x))
 	var specs := [
-		[mouth,"东冰斗口","守锁工坊，雪门上刻着风向标",Rect2(3400,-180,1480,1340),[
+		[mouth,"东冰斗口","风雪工棚，雪门上刻着风向标",Rect2(3400,-180,1480,1340),[
 			map.make_room_exit("mouth_workshop",Vector2(3400,710),"left","first_lock_antechamber","main"),map.make_room_exit("mouth_bench",Vector2(3710,638),"up",bench,"branch"),
 			map.make_room_exit("mouth_core",Vector2(4350,790),"up",core,"branch"),map.make_room_exit("mouth_camp",Vector2(4880,997),"right",shelter,"main"),
 			map.make_room_exit("mouth_pass",Vector2(3456,710),"right",pass_id,"shortcut","",RETURN_FLAG)]],

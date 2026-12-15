@@ -30,7 +30,7 @@ enum Slot { HELMET, GOGGLES, SNOWBOARD, SUIT }
 const REFITS := {
 	Slot.SNOWBOARD: {"id":"wax", "part":"松脂蜡", "stat":"转向辅助", "step":15,
 		"sources":{"hidden_cache_training_peak":"训练坡顶", "hidden_cache_entry_valley_upper":"旧升降架"}},
-	Slot.HELMET: {"id":"felt", "part":"缓冲绒", "stat":"击退减免", "step":10,
+	Slot.HELMET: {"id":"felt", "part":"暖帽绒", "stat":"击退减免", "step":10,
 		"sources":{"hidden_cache_glacier_lock":"第一锁门上方", "hidden_cache_watchtower":"哨塔夹层"}},
 	Slot.GOGGLES: {"id":"lens", "part":"透晶片", "stat":"攻击距离", "step":5,
 		"sources":{"hidden_cache_glacier_archive":"第一锁测绘箱", "well_prism_part":"三晶天井"}},
@@ -55,11 +55,11 @@ func steering_multiplier() -> float:
 
 func gear_name(slot: Slot) -> String:
 	if slot == Slot.SNOWBOARD:
-		return "疾滑双板" if has_equipment(slot) else "初行双板"
+		return "乘风双板" if has_equipment(slot) else "初行双板"
 	if slot == Slot.GOGGLES and has_lighting():
-		return "雪镜 II"
+		return "照夜雪镜"
 	if slot == Slot.SUIT and is_cold_proof():
-		return "高级雪服"
+		return "星纹雪服"
 	return EQUIPMENT_ICON_PATHS[slot].label
 
 func gear_icon(slot: Slot) -> AtlasTexture:

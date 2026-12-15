@@ -241,7 +241,7 @@ func _init() -> void:
 		5,
 		"record",
 		"level_nick",
-		"刻痕",
+		"矮了一指的水尺",
 		{"story": "上游水尺的刻痕又矮了一指。\n巡雪的岚爪绕到立管背后，安静舔干了渗出来的最后一滴融水，没惊动任何人。", "prop": Fittings.GAUGE}
 	)
 	stop(

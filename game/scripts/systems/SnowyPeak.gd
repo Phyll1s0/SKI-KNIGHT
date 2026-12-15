@@ -602,7 +602,7 @@ func _on_final_boss_trigger_body_entered(body: Node) -> void:
 func _record_final_boss_identity() -> void:
 	StoryLogManager.record_entry(
 		_FINAL_BOSS_IDENTITY_ENTRY_ID,
-		"最后一扇门：初代守山者",
+		"最后一扇门",
 		"他站在白夜最深的裂口。披风里露出一角旧袖章，和邮袋上的落款一样淡。" + "\n\n" + _FINAL_BOSS_INTRO_QUOTE,
 		"无冠圣堂",
 		"守锁者身份"

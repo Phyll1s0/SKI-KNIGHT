@@ -295,8 +295,9 @@ func _select(i: int, from_end := false) -> void:
 	StoryLogManager.episode = -1
 	_volume = Story.index_of(_choice)
 	_index.bind(_volume, _choice, _loose)
-	Book.INK.set_title(_detail_title, entry.title)
-	_detail_title.add_theme_font_size_override("font_size", 36 if entry.title.length() > 10 else 40)
+	var heading := Story.display_title(entry)
+	Book.INK.set_title(_detail_title, heading)
+	_detail_title.add_theme_font_size_override("font_size", 36 if heading.length() > 10 else 40)
 	_detail_meta.text = Story.byline(entry)
 	var origin: Array = entry.get("origin", [])
 	if origin.size() == 2:

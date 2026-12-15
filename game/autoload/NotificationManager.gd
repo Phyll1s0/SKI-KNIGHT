@@ -45,7 +45,7 @@ func _on_notification_done() -> void:
 	_show_now(next.name, next.effect)
 
 const PATTERN := "旧雪服纸样"
-const LENS := "照明镜片"
+const LENS := "明光镜片"
 
 func get_equipment_description(slot: int, level: int) -> Dictionary:
 	match slot:
@@ -53,12 +53,12 @@ func get_equipment_description(slot: int, level: int) -> Dictionary:
 			return {"name": "头盔", "desc": "碰撞与坠落减伤 30% · 击退减半"}
 		EquipmentManager.Slot.GOGGLES:
 			if level >= 2:
-				return {"name": "雪镜 II", "desc": "照明 · 攻击距离 +20% · 伤害 +30%"}
+				return {"name": "照夜雪镜", "desc": "照明 · 攻击距离 +20% · 伤害 +30%"}
 			return {"name": "雪镜", "desc": "攻击距离与伤害 +10%"}
 		EquipmentManager.Slot.SNOWBOARD:
-			return {"name": "疾滑双板", "desc": "极速 +150"}
+			return {"name": "乘风双板", "desc": "极速 +150"}
 		EquipmentManager.Slot.SUIT:
-			return {"name": "雪服", "desc": "抵御严寒"}
+			return {"name": "星纹雪服", "desc": "抵御严寒"}
 	return {"name": "雪具", "desc": ""}
 
 
