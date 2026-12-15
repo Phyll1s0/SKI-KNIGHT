@@ -59,9 +59,19 @@ At dawn, the soup is still warm on the stove, and a note waits beside a brass be
   - **`B` — Backpack (`背包`):** Only what you are currently carrying—gold, counted refit materials, unsewn fabrics, trail fragments, undelivered mailbag, and keepsakes. Delivering an item or fitting a part removes it from the pack while preserving its entry in your permanent **43-item Keepsakes** ledger (`山路拾遗`, inside the pause folio).
   - **Camps & 5 Save Slots:** Resting at a camp heals, refreshes Oaths, swaps hair appearance once all five trail fragments are gathered (`晨曦` / `霜白`), and writes to the active slot; lockkeeper victories save automatically and raise the level cap from 3 → 5 → 7 → 10 with excess XP carried over.
 
+| Before the climb | At the artisan bench |
+| :---: | :---: |
+| ![The knight beside the dawn cabin window at sunrise with a sealed letter on the table](docs/blog/images/intro-cabin.webp) | ![The ski artisan inspecting worn gear alongside available refit materials](docs/blog/images/ski-artisan.webp) |
+| The first letter waits on the table; the home door opens straight onto the village street. | Bring alpine parts to the village smith or Act III shed to refit skis, helmet, goggles, and suit. |
+
 ### Stitched Chronicle & 20 Mountain Achievements
 - **Bell Chronicle (`回铃手记`, `N`).** Binds **72 numbered pages** into six fixed-order volumes (*半颗星*, *比药箱重一点*, *反针*, *空的半拍*, *换班的人*, *两碗汤*) regardless of discovery order. Connecting key threads stitches each volume into an illustrated two-page spread; collecting all 72 pages unlocks a seventh colophon spread (*给明天的我*). Ringing the twin saddle bells—or composing your own melody along Moon Traverse (`RimSong`)—sends live light-and-chime replies down the village signal wire and updates your village letter in place.
 - **20 Mountain Achievements (`雪山成就`).** Tracked across all five save slots in an enamel-badge folio accessible from both the Main Menu and Pause Menu, grouped into *Lockkeepers & Homecoming*, *Mountain Collection*, *Technique & Circuits*, and five secret *Hidden Echoes*—with a live 100% completion checklist across rooms, pages, oaths, refits, techniques, and world objects.
+
+| A clue in its fixed place | A volume stitched together |
+| :---: | :---: |
+| ![Page five of the Bell Chronicle showing a numbered volume index beside an illustrated letter](docs/blog/images/story-log-plate.webp) | ![Half a Star, the first illustrated stitched spread with the red cord and bell of a medicine sled](docs/blog/images/bell-chronicle.webp) |
+| Every letter keeps its page number and develops its illustration as mountain threads connect. | Once key threads join, read the volume as a two-page illustrated spread anytime. |
 
 ![The knight facing Ice Lynx Lan Zhao inside the painted Starfrost Vault without a boss HUD](docs/blog/images/star-vault-lynx.webp)
 
@@ -132,10 +142,20 @@ Map ink is earned only by physically skiing the terrain (`96×72` world cells pe
 <a id="screenshots"></a>
 ## Screenshots
 
+| Travel Folio (`山行手记`) | Backpack (`背包`) |
+| :---: | :---: |
+| ![Two-page Travel Folio displaying the current highland vista, worn gear, equipped brooches, and Keepsakes button](docs/blog/images/journey-folio.webp) | ![Two-page Backpack displaying pine wax, counted refit materials, loose parts, and carried keepsakes](docs/blog/images/trail-pack.webp) |
+| Inspect your current vista, gear, Oaths, or open the 43-item Keepsakes ledger (`拾遗`). | Counted materials and keepsakes leave the pack once fitted or delivered, while staying in the book. |
+
+| Pack-Sled Merchant (`驮橇行商`) | Mountain Achievements (`雪山成就`) |
+| :---: | :---: |
+| ![Pack-Sled Merchant ledger with three mountain fabric swatches and a helmet for sale](docs/blog/images/outfitter-ledger.webp) | ![Enamel achievement folio showing nine earned badges with the first lockkeeper selected and secret echoes sealed](docs/blog/images/summit-medals.webp) |
+| Select any fabric swatch to ask where the trail leads—without map spoilers. | Twenty enamel medals across four rows, tracked across all five save slots. |
+
 | Moon Traverse Circuit | East Cirque · Pocket Map |
 | :---: | :---: |
 | ![The knight carving through the Moon Traverse circuit under a crescent moon and aurora](docs/blog/images/moon-traverse.webp) | ![The knight at the painted East Cirque expedition tent with the dark pocket map open](docs/blog/images/cirque-pocket-map.webp) |
-| One of five connected mountain circuits beneath the aurora. | Hold `Tab` to glance at inked slopes and visited marks; release to stow. |
+| One of five connected mountain circuits beneath the aurora and shooting stars. | Hold `Tab` to glance at inked slopes and visited marks; release to stow. |
 
 | Wind-Eye Chapel · Herzen | Chain Crucible · Orma |
 | :---: | :---: |
@@ -146,6 +166,10 @@ Map ink is earned only by physically skiing the terrain (`96×72` world cells pe
 | :---: | :---: |
 | ![The knight facing the Snow King in the Crownless Sanctum above an astrolabe ice floor](docs/blog/images/crown-sanctum-king.webp) | ![Snow Oath menu showing nine gilded brooches in three discipline rows and the top slot clasp](docs/blog/images/snow-oath-clasp.webp) |
 | Broken hanging crown and engraved astrolabe beneath the summit ice. | Nine brooches across Control, Melee, and Exploration in a 3–6 point clasp. |
+
+![Returning to the same cabin at night, now with two bowls of hot soup, twin bells, and an aurora beyond the window](docs/blog/images/cabin-homecoming.webp)
+
+<sub>The same cabin window on the way home: two bowls of soup, twin bells on the frame, and an aurora sky once all five glass plates return to the village.</sub>
 
 <details>
 <summary><strong>Character Action Reference Artwork</strong></summary>
