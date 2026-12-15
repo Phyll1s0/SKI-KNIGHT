@@ -71,13 +71,16 @@ func _window(book) -> void:
 	var first_reed := SoundManager._next_reed
 	book._input(pad)
 	var voices: Array[int] = []
-	var beats: Array[int] = []
-	for tick in 118:
+	var beats: Array[float] = []
+	var elapsed := 0.0
+	while window._notes and window._notes.is_running() and elapsed < 2.2:
 		await get_tree().process_frame
+		elapsed += get_process_delta_time()
 		for i in window.lamps.size():
 			if window.lamps[i].modulate.r > 1.1 and not i in voices:
 				voices.append(i)
-				beats.append(tick)
+				beats.append(elapsed)
+	_check(window._notes and not window._notes.is_running(), "the window answers within one musical bar")
 	_check(voices == [4, 3, 2, 1, 0], "lights run back from the peak")
 	var melody: Array[int] = []
 	for i in Song.NOTES.size():
@@ -204,15 +207,29 @@ func _return_letter() -> void:
 		"returning with a rescue record updates the signed page without reopening it")
 	GameManager.set_story_flag(Story.Relay.WEST)
 	GameManager.set_story_flag(Story.Relay.NORTH)
+	const Lamp := preload("res://scripts/systems/ReturnLamp.gd")
+	for i in [1, 3]:
+		GameManager.set_story_flag(Lamp.FLAGS[i])
 	StoryLogManager.moon_song.restore([300, 200, 400, 300])
 	village._try_call(village.get_node("AnswerBell").global_position + Vector2(21, -29), 0.0)
 	var flashes := []
+	var swings := {}
 	while village._reply.is_running():
 		await get_tree().process_frame
 		for lamp in village._lamps:
-			if lamp.modulate.r > 1.5 and (flashes.is_empty() or flashes.back() != lamp.station):
-				flashes.append(lamp.station)
+			if not lamp._gleam or not lamp._gleam.visible or swings.get(lamp.station) == lamp._swing:
+				continue
+			swings[lamp.station] = lamp._swing
+			var tint: Color = lamp._gleam.modulate
+			_check((tint.b > tint.r) == (flashes.size() >= 2 and flashes.size() < 7),
+				"only the five moon notes shine blue, including at an already-lit station")
+			flashes.append(lamp.station)
 	_check(flashes == [2, 3, 4, 3, 2, 1, 0, 4, 3, 2, 1, 0], "the signal, song and amber wave all play")
+	await get_tree().create_timer(0.55).timeout
+	for lamp in village._lamps:
+		_check(lamp._gleam and not lamp._gleam.visible and lamp.lamp.position == Lamp.HANG_AT
+			and is_zero_approx(lamp.lamp.rotation) and lamp.lit == (lamp.station in [1, 3])
+			and (lamp.lamp.material == null) == lamp.lit, "the receiving line settles back to the real station lights")
 	var saved: Dictionary = SaveSystem._read_slot().story_log
 	_check("琥珀" in saved.entries.rescue_village_reply.body and saved.order == order
 		and saved.bookmark == "rescue_mail_record", "a later paired reply keeps the page and bookmark")

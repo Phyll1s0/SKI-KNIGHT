@@ -102,7 +102,14 @@ def main():
         for label, args in cases:
             wind = label == "WindPaceAudit"
             # One slow draw can span the skier's entire approach buffer.
-            rates = (60, 30, 120) if wind else (60, 8) if label.startswith("CourseRunAudit") else (60,)
+            if wind:
+                rates = (60, 30, 120)
+            elif label == "BellChronicleAudit":
+                rates = (60, 8, 120)
+            elif label.startswith("CourseRunAudit"):
+                rates = (60, 8)
+            else:
+                rates = (60,)
             for fps in rates:
                 title = f"{label} ({fps} fps)" if len(rates) > 1 else label
                 limit = 470000 if "Journey" in label or label.startswith(("Homecoming", "PassExtension")) else 42000
