@@ -27,6 +27,16 @@ game/assets/art_prompts/
 game/assets/generated/ART_ASSETS.md
 docs/blog/introducing-ski-knight.md
 
+# Local art sources and their Godot import sidecars. Keep the runtime
+# timelines, transparent atlases and script/shader UIDs under version control.
+/game/assets/generated/**/*_chroma.png*
+/game/assets/generated/animation/*_action_sheet_transparent.png*
+/game/assets/generated/animation/*_sheet_4x2[256]0.png*
+/game/assets/generated/animation/player_heroine*_sheet_*x144.png*
+/game/assets/generated/characters/*_reference.png*
+/game/assets/generated/sprites/boss_elite_reference_transparent.png*
+/game/assets/generated/textures/snow_terrain_tileset.png*
+
 # Godot generated cache
 game/.godot/
 game/.import/
