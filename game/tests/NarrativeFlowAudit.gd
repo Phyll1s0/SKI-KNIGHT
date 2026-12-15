@@ -112,6 +112,17 @@ func _test_boss_intro_actions() -> void:
 				_expect(not is_instance_valid(imprint),"%s clears its opening before combat" % boss.name)
 		boss.queue_free()
 		await get_tree().process_frame
+		# Leave once during anticipation and once during recovery. The audit
+		# runner rejects leaked tweens even when the scene otherwise succeeds.
+		for delay in [0.05, 0.58]:
+			var interrupted := scene.instantiate()
+			add_child(interrupted)
+			interrupted.set_physics_process(false)
+			interrupted.play_narrative_intro_pose()
+			await get_tree().create_timer(delay).timeout
+			_expect(interrupted._narrative_intro_active, "leave %s mid-pose" % interrupted.name)
+			interrupted.queue_free()
+			await get_tree().process_frame
 
 
 func _test_ending_responses() -> void:

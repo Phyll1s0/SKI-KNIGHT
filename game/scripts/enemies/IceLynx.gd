@@ -3,6 +3,7 @@ extends CharacterBody2D
 # 高机动性：扑跳冲击 + 近战抓击，死亡掉落「平行式滑雪」技能
 
 signal defeated
+signal _intro_settled
 
 const _PLACEHOLDER_VISUALS := preload("res://scripts/systems/BossPlaceholderVisuals.gd")
 const Windup := preload("res://scripts/systems/BossAttackTelegraph.gd")
@@ -284,18 +285,24 @@ func play_narrative_intro_pose() -> void:
 	_set_facing(_player.global_position.x - global_position.x if is_instance_valid(_player) else -1.0)
 	_change_state(State.POUNCE_WINDUP)
 	if _using_generated_sheet:
-		sprite.frame = 0
-		var crouch := create_tween()
-		crouch.tween_method(_score_ice, 0.0, 1.0, 0.34)
-		await crouch.finished
-		_spawn_narrative_scratch_marks()
-		var settle := create_tween()
-		settle.tween_method(_score_ice, 1.0, 2.0, 0.30)
-		await settle.finished
+		_score_entry()
+		await _intro_settled
 	_combat_grace_timer = maxf(_combat_grace_timer, 1.25)
 	_recovery_duration = 0.70
 	_narrative_intro_active = false
 	_change_state(State.RECOVER)
+
+func _score_entry() -> void:
+	sprite.frame = 0
+	var crouch := create_tween()
+	crouch.tween_method(_score_ice, 0.0, 1.0, 0.34)
+	crouch.finished.connect(_settle_intro)
+
+func _settle_intro() -> void:
+	_spawn_narrative_scratch_marks()
+	var settle := create_tween()
+	settle.tween_method(_score_ice, 1.0, 2.0, 0.30)
+	settle.finished.connect(_intro_settled.emit)
 
 func _score_ice(t: float) -> void:
 	if t <= 1.0:

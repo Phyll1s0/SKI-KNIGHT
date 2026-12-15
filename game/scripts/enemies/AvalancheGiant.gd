@@ -12,6 +12,7 @@ const Pivot := preload("res://scripts/effects/VaultPivot.gd")
 const _GENERATED_SPRITE_SCALE := Vector2(1.08, 1.08)
 
 signal defeated
+signal _intro_settled
 
 @export var max_hp: int = 1490
 @export var punch_damage: int = 37
@@ -266,21 +267,27 @@ func play_narrative_intro_pose() -> void:
 	_set_facing(_player.global_position.x - global_position.x if is_instance_valid(_player) else -1.0)
 	_change_state(State.SLAM_LAND)
 	if _using_generated_sheet:
-		# Lift the entire linkage, then separate the two halves on impact.
-		_set_chain_pull(0.0)
-		var strike := create_tween()
-		strike.tween_method(_set_chain_pull, 0.0, 1.0, 0.38)
-		strike.tween_method(_set_chain_pull, 1.0, 2.0, 0.16)
-		await strike.finished
-		_spawn_narrative_chains()
-		var settle := create_tween()
-		settle.tween_method(_set_chain_pull, 2.0, 3.0, 0.34)
-		await settle.finished
+		_haul_entry()
+		await _intro_settled
 	_combat_grace_timer = maxf(_combat_grace_timer, 1.35)
 	_recovery_duration = 0.80
 	_narrative_intro_active = false
 	_change_state(State.RECOVERY)
 	counter_open = false
+
+func _haul_entry() -> void:
+	# Lift the entire linkage, then separate the two halves on impact.
+	_set_chain_pull(0.0)
+	var strike := create_tween()
+	strike.tween_method(_set_chain_pull, 0.0, 1.0, 0.38)
+	strike.tween_method(_set_chain_pull, 1.0, 2.0, 0.16)
+	strike.finished.connect(_settle_intro)
+
+func _settle_intro() -> void:
+	_spawn_narrative_chains()
+	var settle := create_tween()
+	settle.tween_method(_set_chain_pull, 2.0, 3.0, 0.34)
+	settle.finished.connect(_intro_settled.emit)
 
 func _set_chain_pull(t: float) -> void:
 	if t < 1.0:

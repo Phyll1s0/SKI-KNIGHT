@@ -111,6 +111,5 @@ func _spawn_crack_burst() -> void:
 	var tween := create_tween().set_parallel(true)
 	tween.tween_property(burst, "scale", Vector2(visual.scale.x, 1.0) * 0.48, break_delay)
 	tween.tween_property(burst, "modulate:a", 0.0, break_delay)
-	await tween.finished
-	if is_instance_valid(burst):
-		burst.queue_free()
+	# Leaving the room kills the bound tween without emitting finished.
+	tween.chain().tween_callback(burst.queue_free)

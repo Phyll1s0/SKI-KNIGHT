@@ -31,6 +31,7 @@ var _cast_axis := Vector2.RIGHT
 const _GENERATED_SPRITE_SCALE := Vector2(1.32, 1.32)
 
 signal defeated
+signal _intro_settled
 
 # ── Stats ──────────────────────────────────────────────────
 @export var max_hp: int = 1650
@@ -245,23 +246,29 @@ func play_narrative_intro_pose() -> void:
 	_set_facing(_player.global_position.x - global_position.x if is_instance_valid(_player) else -1.0)
 	_change_state(State.BLIZZARD_CAST)
 	if _using_generated_sheet:
-		var rest_modulate := sprite.modulate
-		var reveal := create_tween().set_parallel(true)
-		reveal.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		reveal.tween_method(_raise_crown, 0.0, 1.0, 0.48)
-		reveal.tween_property(sprite, "modulate", Color(1.20, 1.30, 1.48, 1.0), 0.48)
-		await reveal.finished
-		_spawn_narrative_crown_rift()
-		var settle := create_tween().set_parallel(true)
-		settle.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		settle.tween_method(_raise_crown, 1.0, 0.0, 0.42)
-		settle.tween_property(sprite, "modulate", rest_modulate, 0.42)
-		await settle.finished
+		_crown_entry()
+		await _intro_settled
 	_combat_grace_timer = maxf(_combat_grace_timer, 1.5)
 	_recovery_duration = 0.85
 	_narrative_intro_active = false
 	_change_state(State.RECOVERY)
 	counter_open = false
+
+func _crown_entry() -> void:
+	var rest_modulate := sprite.modulate
+	var reveal := create_tween().set_parallel(true)
+	reveal.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	reveal.tween_method(_raise_crown, 0.0, 1.0, 0.48)
+	reveal.tween_property(sprite, "modulate", Color(1.20, 1.30, 1.48, 1.0), 0.48)
+	reveal.finished.connect(_settle_intro.bind(rest_modulate))
+
+func _settle_intro(rest_modulate: Color) -> void:
+	_spawn_narrative_crown_rift()
+	var settle := create_tween().set_parallel(true)
+	settle.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	settle.tween_method(_raise_crown, 1.0, 0.0, 0.42)
+	settle.tween_property(sprite, "modulate", rest_modulate, 0.42)
+	settle.finished.connect(_intro_settled.emit)
 
 func _raise_crown(t: float) -> void:
 	POSES.quarter(sprite,"king",[0,3,6,8],t)
