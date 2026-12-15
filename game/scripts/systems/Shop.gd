@@ -4,6 +4,7 @@ const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHe
 
 @export var shop_name: String = "冰川营地·驮橇行商"
 @export_enum("MERCHANT:0", "WORKSHOP:1") var shop_role: int = 0
+@export var has_bench := false
 @export var interaction_radius: float = 150.0
 
 const ROLE_MERCHANT := 0
@@ -17,6 +18,7 @@ const ICE_PULSE_OATH_FLAG := "oath_ice_pulse_purchased"
 
 const Relics := preload("res://scripts/systems/TrailRelics.gd")
 const Reveal := preload("res://scripts/ui/GearReveal.gd")
+const Bench := preload("res://scripts/ui/ArtisanBench.gd")
 const Leaf := preload("res://scripts/ui/OutfitterLeaf.gd")
 const Slots := preload("res://autoload/EquipmentManager.gd").Slot
 const OATH := -1
@@ -30,6 +32,7 @@ const OFFERS := {
 @onready var shop_panel: Leaf = $ShopCanvas/ShopPanel
 var _player_nearby := false
 var _open := false
+var bench: Bench
 var _shelf: Array = []
 
 func _ready() -> void:
@@ -38,14 +41,14 @@ func _ready() -> void:
 	set_collision_mask_value(2, true)
 	var craft := shop_role == ROLE_WORKSHOP
 	_shelf = [Slots.HELMET,Slots.SUIT,Slots.SNOWBOARD,Slots.GOGGLES] if craft else [Slots.HELMET,OATH]
-	shop_panel.prepare(shop_name,craft,_toggle_shop)
+	shop_panel.prepare(shop_name,craft,_toggle_shop,_open_bench if has_bench else Callable())
 	for id: int in _shelf:
 		var stock: Array = OFFERS[id]
 		var icon := Leaf.Book.pin("ice_pulse_blade") if id == OATH else EquipmentManager.gear_icon(id)
 		shop_panel.offer(stock[0],stock[1],icon,stock[2],_purchase.bind(id))
-	_INTERACTION_VISUALS.expand_collision_shape(self, interaction_radius)
 	GameManager.gold_changed.connect(_refresh_ui)
-	prompt_label.text = "交易" if shop_role == ROLE_MERCHANT else "整备"
+	_INTERACTION_VISUALS.expand_collision_shape(self, interaction_radius)
+	prompt_label.text = ["交易","整备"][shop_role]
 	_refresh_player_presence.call_deferred()
 
 func _process(_delta: float) -> void:
@@ -57,7 +60,26 @@ func can_focus() -> bool:
 func has_open_panel() -> bool:
 	return _open
 
+func _open_bench() -> void:
+	if not _open or not has_bench or Reveal.active(get_tree()):
+		return
+	shop_panel.hide()
+	if bench == null:
+		bench = Bench.new()
+		bench.name = "Artisan"
+		$ShopCanvas.add_child(bench)
+		bench.closed.connect(_leave_bench)
+	bench.open()
+
+func _leave_bench() -> void:
+	bench.hide()
+	shop_panel.show()
+	shop_panel.refit.grab_focus()
+
 func use_focused() -> void:
+	if _open and bench and bench.visible:
+		bench.back()
+		return
 	if _open and shop_panel.fold_pattern():
 		return
 	_toggle_shop()
@@ -73,6 +95,7 @@ func _toggle_shop() -> void:
 			StoryLogManager.record_entry("winter_pattern", "风雪针样", Relics.PATTERN_TEXT, shop_name, "商人手记")
 		_refresh_ui()
 	else:
+		if bench: bench.hide()
 		get_viewport().gui_release_focus()
 
 func _owned(id: int) -> bool:
@@ -80,29 +103,24 @@ func _owned(id: int) -> bool:
 	var level := 2 if id == Slots.GOGGLES else 1
 	return int(EquipmentManager.equipment_level[id]) >= level
 
-func _missing(id: int) -> String:
+func _available(id: int) -> bool:
 	match id:
-		Slots.SUIT:
-			var count := Relics.thread_count()
-			if count != Relics.FABRIC.size(): return "衣料  %d / 3" % count
-		Slots.GOGGLES:
-			if not EquipmentManager.has_equipment(Slots.GOGGLES): return "缺雪镜"
-			if not GameManager.has_goggles_part: return "缺" + NotificationManager.LENS
-		OATH:
-			if not GameManager.has_story_flag("boss1_defeated"): return "第一锁未解"
-	return ""
+		Slots.SUIT: return Relics.thread_count() == Relics.FABRIC.size()
+		Slots.GOGGLES: return EquipmentManager.has_equipment(Slots.GOGGLES) and GameManager.has_goggles_part
+		OATH: return GameManager.has_story_flag("boss1_defeated")
+	return true
 
 func _refresh_ui(_amount: int = 0) -> void:
 	if not _open: return
 	for i in _shelf.size():
 		var id: int = _shelf[i]
-		shop_panel.update_offer(i,_missing(id),_owned(id))
+		shop_panel.update_offer(i,_available(id),_owned(id))
 	shop_panel.update_pattern()
 	shop_panel.refresh_focus()
 
 func _purchase(id: int, persist := true) -> bool:
 	if is_inside_tree() and Reveal.active(get_tree()): return false
-	if id not in _shelf or _owned(id) or not _missing(id).is_empty(): return false
+	if id not in _shelf or _owned(id) or not _available(id): return false
 	var price: int = OFFERS[id][2]
 	if GameManager.gold < price: return false
 	var gain := ""
@@ -145,8 +163,7 @@ func _refresh_player_presence() -> void:
 	if player == null:
 		_set_player_nearby(false)
 		return
-	var distance := global_position.distance_to(player.global_position)
-	_set_player_nearby(distance <= interaction_radius)
+	_set_player_nearby(within_reach(player, interaction_radius))
 
 func _get_player() -> Node2D:
 	var players := get_tree().get_nodes_in_group("player")

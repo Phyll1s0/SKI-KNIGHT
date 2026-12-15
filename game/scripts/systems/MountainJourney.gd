@@ -231,6 +231,10 @@ static func view(scene: Node) -> Texture2D:
 		return scene.active.sky.texture
 	if zone in ["PackTraverse", "NorthTraverse"] and is_instance_valid(scene.sky):
 		return scene.sky.texture
+	if zone in ["IntroCabin", "EndingVillage"]:
+		const Foothills := preload("res://scripts/systems/FoothillVista.gd")
+		if Foothills.aurora_visible():
+			return Foothills.NIGHT
 	var image_name: String = VIEWS.get(zone, "survey_night.webp")
 	var place := GameManager.current_room_id
 	if place.begins_with("rescue_haul"):

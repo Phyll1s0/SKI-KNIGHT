@@ -17,6 +17,7 @@ func _ready() -> void:
 		if button is Button:
 			INK.style_button(button)
 	$VBox/EquipmentBtn.pressed.connect(_show_kit)
+	$VBox/BackpackBtn.pressed.connect(_show_backpack)
 	$VBox/AchievementsBtn.pressed.connect(_show_achievements.bind(true))
 	$AchievementsPage.back.connect(_show_achievements.bind(false))
 
@@ -33,6 +34,18 @@ func _show_controls(open: bool) -> void:
 	$Controls.visible = open
 	if not open: $VBox/SettingsBtn.grab_focus()
 
+func _show_backpack() -> void:
+	var bag := get_tree().get_first_node_in_group("backpack_ui")
+	if not bag or bag.visible:
+		return
+	$VBox.hide()
+	bag.closed.connect(_hide_backpack, CONNECT_ONE_SHOT)
+	bag.open_pack()
+
+func _hide_backpack() -> void:
+	$VBox.show()
+	$VBox/BackpackBtn.grab_focus()
+
 func _show_kit() -> void:
 	$VBox.hide()
 	if kit == null:
@@ -40,7 +53,7 @@ func _show_kit() -> void:
 		kit.name = "Equipment"
 		kit.back.connect(_hide_kit)
 		add_child(kit)
-	kit.open(false)
+	kit.open()
 
 func _hide_kit() -> void:
 	kit.hide()

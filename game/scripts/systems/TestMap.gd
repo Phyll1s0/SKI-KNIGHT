@@ -38,6 +38,7 @@ var _strike_target_root: PracticeBell
 
 
 func _ready() -> void:
+	preload("res://scripts/systems/SignalArch.gd").village_gate($VillageRoad)
 	$GroundLeft/Visual.polygon = $GroundLeft/Shape.polygon
 	$PassRunout/Visual.polygon = $PassRunout/Shape.polygon
 	$GorgeRecoveryGust/ColumnVisual.modulate.a = 0.66
@@ -312,7 +313,7 @@ func _setup_map_rooms() -> void:
 			"rect": Rect2(-580, -180, 1860, 1340),
 			"camera": Rect2(-580, -180, 2340, 1180),
 			"exits": [
-				{"id":"yard_to_village","position":Vector2(-490,704),"direction":"left","target_room":"ending_village","kind":"portal","destination_scene":"res://scenes/maps/EndingVillage.tscn","destination_name":"山脚村庄"},
+				{"id":"yard_to_village","position":$VillageRoad.position,"direction":"left","target_room":"ending_village","kind":"portal","destination_scene":"res://scenes/maps/EndingVillage.tscn","destination_name":"山脚村庄"},
 				_make_room_exit("yard_to_ridge", Vector2(1280, 580), "right", "training_ridge", "main"),
 				_make_room_exit("yard_to_shed", Vector2(1230, 680), "right", "snow_shed", "branch"),
 			],

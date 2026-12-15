@@ -30,7 +30,9 @@ const CUTS := {
 	"well_lune_part": Rect2(942, 943, 302, 298),
 }
 
-var page := Control.new()
+var heading: Label
+var leave: Button
+var page: Control
 var stamp: TextureRect
 var title: Label
 var letter: Label
@@ -45,10 +47,15 @@ var selected := 0
 
 func _ready() -> void:
 	name = "Keepsakes"
+	_build()
+
+
+func _build() -> void:
+	page = Control.new()
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(page)
 	Book.bind(self, page)
-	Book.title(page, "山路拾遗", Rect2(95, 57, 490, 64), 42)
+	heading = Book.title(page, "山路拾遗", Rect2(95, 57, 490, 64), 42)
 	Book.band(page, 131, 138, 542)
 	for i in COUNT:
 		var mark := Book.button(page, "", Rect2(0, 0, 144, 128), _choose.bind(i))
@@ -65,7 +72,7 @@ func _ready() -> void:
 	Book.band(page, 380, 775, 1105)
 	letter = Book.paragraph(page, Rect2(715, 394, 450, 156), 22, Ink.IVORY, 4)
 	letter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	Book.button(page, "返回", Rect2(866, 567, 150, 55), closed.emit)
+	leave = Book.button(page, "返回", Rect2(866, 567, 150, 55), closed.emit)
 
 
 func _turn_button(x: float, direction: int) -> Button:
@@ -129,6 +136,13 @@ func _choose(i: int) -> void:
 		return
 	selected = index
 	var id := entries[selected]
+	_describe(id)
+	_illustrate(stamp, id)
+	for mark in marks:
+		mark.queue_redraw()
+
+
+func _describe(id: String) -> void:
 	var entry: Array = Finds.ITEMS[id]
 	Ink.set_title(title, entry[1])
 	letter.text = entry[2]
@@ -146,12 +160,13 @@ func _choose(i: int) -> void:
 	effects.text = "  ·  ".join(notes)
 	effects.visible = not notes.is_empty()
 	stamp.position.y = 130 if effects.visible else 152
-	_illustrate(stamp, id)
-	for mark in marks:
-		mark.queue_redraw()
 
 
 func _illustrate(image: TextureRect, id: String) -> void:
+	illustrate(image, id)
+
+
+static func illustrate(image: TextureRect, id: String) -> void:
 	image.material = null
 	if CUTS.has(id):
 		var study := AtlasTexture.new()

@@ -16,20 +16,28 @@ var _lamps: Array[_RETURN_LAMP] = []
 func _ready() -> void:
 	get_tree().paused = false
 	GameManager.player_hp = GameManager.player_max_hp
+	# Kitchen and street share the same doorstep, before and after the descent.
+	if GameManager.has_story_flag("village_departure") or GameManager.has_story_flag("descent_homecoming_complete"):
+		area_title = ""
+	else:
+		GameManager.set_story_flag("village_departure")
+	$ReturnToPass.chapter_entry = not GameManager.is_room_discovered($ReturnToPass.target_scene, "training_yard")
 	super._ready()
+	$Player/Camera2D.limit_left = -322
+	preload("res://scripts/systems/SignalArch.gd").village_gate($ReturnToPass)
 	GameManager.enter_room(scene_file_path, "ending_village", "山脚村庄")
-	var vista := preload("res://scripts/systems/FoothillVista.gd").new()
+	const Foothills := preload("res://scripts/systems/FoothillVista.gd")
+	var vista := Foothills.new()
 	vista.village = true
-	vista.reunion = GameManager.has_story_flag("descent_homecoming_complete") and preload("res://scripts/systems/GlassPlate.gd").can_develop()
+	vista.reunion = Foothills.aurora_visible()
 	if vista.reunion:
 		$Background/Sky.color = Color("#0e2041")
+		$HomeDoor/Cabin.self_modulate = Color("#d1d6fd")
 	vista.z_index = -7
 	add_child(vista)
 	$ReplyLedger/TrailProp.hide()
 	_hang_station_lamps()
 	if not GameManager.has_story_flag("descent_homecoming_complete"):
-		$PortalToMenu.hide()
-		$PortalToMenu.set_deferred("monitoring",false)
 		$ReplyLedger.queue_free()
 		$AnswerBell.queue_free()
 		$GuideNpc.dialogue_text = "你师父出门那会儿，锅里的汤还没开呢。"

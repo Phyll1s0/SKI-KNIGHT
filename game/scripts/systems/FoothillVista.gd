@@ -6,12 +6,15 @@ const FIRN := preload("res://scripts/systems/Firn.gd")
 var village := false
 var reunion := false
 
+static func aurora_visible() -> bool:
+	return GameManager.has_story_flag("descent_homecoming_complete") and preload("res://scripts/systems/GlassPlate.gd").can_develop()
+
 func _draw() -> void:
 	if village:
 		var home := NIGHT if reunion else HOMES
-		draw_texture_rect(home,Rect2(-270,-22,1900,828),false)
-		var top := PackedVector2Array([Vector2(-60,676),Vector2(1340,676)])
-		var rock := PackedVector2Array([top[0],top[1],Vector2(1340,928),Vector2(-60,928)])
+		draw_texture_rect(home,Rect2(-350,-22,1980,828),false)
+		var top := PackedVector2Array([Vector2(-350,676),Vector2(1340,676)])
+		var rock := PackedVector2Array([top[0],top[1],Vector2(1340,928),Vector2(-350,928)])
 		draw_colored_polygon(rock,Color("#aebdce"),PackedVector2Array([Vector2(0,0.18),Vector2(1,0.18),Vector2(1,1),Vector2(0,1)]),FIRN.SECTION)
 		FIRN.crest(self,top,68)
 	else:

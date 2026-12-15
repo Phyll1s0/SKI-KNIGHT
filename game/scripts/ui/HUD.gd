@@ -20,6 +20,11 @@ const ECHO_DURATION := 4.0
 
 func _ready() -> void:
 	add_child(preload("res://scripts/ui/FieldKit.gd").new())
+	var pack_layer := CanvasLayer.new()
+	pack_layer.name = "PackLayer"
+	pack_layer.layer = 194
+	add_child(pack_layer)
+	pack_layer.add_child(preload("res://scripts/ui/Backpack.gd").new())
 	GameManager.evolved.connect(_learn_turn)
 	hp_bar.draw.connect(_draw_gauge)
 	var coin := preload("res://scripts/systems/TrailHardware.gd").new()

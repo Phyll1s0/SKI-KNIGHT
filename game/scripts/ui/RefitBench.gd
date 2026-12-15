@@ -3,12 +3,10 @@ extends Control
 signal back
 
 const INK := preload("res://scripts/ui/SummitUI.gd")
-const Reward := preload("res://scripts/systems/BossRewardPickup.gd")
 const DAWN := preload("res://assets/generated/backgrounds/snow_mountain_parallax_dawn.png")
 const Details := preload("res://scripts/ui/GearDetails.gd")
 var slots := {}
 var selected := EquipmentManager.Slot.SNOWBOARD
-var workshop := false
 var heading := Label.new()
 var item := Label.new()
 var overview := VBoxContainer.new()
@@ -66,25 +64,25 @@ func _strip(layout: Control) -> HBoxContainer:
 	layout.add_child(strip)
 	return strip
 
-func open(at_rest: bool) -> void:
+func open() -> void:
 	details.hide()
 	overview.show()
-	workshop = at_rest
-	INK.set_title(heading, "改良" if workshop else "雪具")
+	INK.set_title(heading, "雪具")
+	var worn := EquipmentManager.worn_slots()
+	for slot in slots:
+		slots[slot].visible = slot in worn
+	if selected not in worn:
+		selected = worn[0]
 	show()
-	if workshop:
-		for slot: EquipmentManager.Slot in slots:
-			if EquipmentManager.can_refit(slot):
-				selected = slot
-				break
 	slots[selected].grab_focus()
 	_select(selected)
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.16)
 
 func _activate(slot: EquipmentManager.Slot) -> void:
-	overview.hide()
-	details.open(slot, workshop)
+	if EquipmentManager.refit_equipped(slot):
+		overview.hide()
+		details.open(slot)
 
 func _return_to_slots(slot: EquipmentManager.Slot) -> void:
 	overview.show()
@@ -105,7 +103,7 @@ func _draw() -> void:
 
 func _draw_slot(button: Button, slot: EquipmentManager.Slot, icon: Texture2D) -> void:
 	var active := selected == slot
-	var center := button.size * 0.5 - Vector2(0, 12)
+	var center := button.size * 0.5
 	var tint := INK.GOLD if active else Color("#628296")
 	for side in [-1, 1]:
 		var a := PI if side < 0 else 0.0
@@ -113,18 +111,4 @@ func _draw_slot(button: Button, slot: EquipmentManager.Slot, icon: Texture2D) ->
 		if active:
 			button.draw_circle(center + Vector2(77 * side, 0), 4, tint)
 	var span := Vector2.ONE * (132 if active else 111)
-	var color := Color.WHITE if EquipmentManager.refit_equipped(slot) else Color(0.49, 0.62, 0.75, 0.7)
-	button.draw_texture_rect(icon, Rect2(center - span * 0.5, span), false, color)
-	if Reward.has_part(slot):
-		var part := Reward.emblem(slot)
-		var bounds := part.get_size() * (43.0 / maxf(part.get_width(), part.get_height()))
-		button.draw_texture_rect(part, Rect2(center + Vector2(41, 49) - bounds * 0.5, bounds), false)
-	for i in EquipmentManager.MAX_REFIT:
-		var p := center + Vector2(i * 21 - 10.5, 83)
-		var gem := PackedVector2Array([p + Vector2(0,-7), p + Vector2(5,0), p + Vector2(0,7),
-			p - Vector2(5,0), p + Vector2(0,-7)])
-		if i < EquipmentManager.refit_rank(slot):
-			button.draw_colored_polygon(gem, INK.GOLD)
-		elif workshop and EquipmentManager.can_refit(slot) and i == EquipmentManager.refit_rank(slot):
-			button.draw_circle(p, 2.5, INK.GOLD)
-		button.draw_polyline(gem, tint, 1.5, true)
+	button.draw_texture_rect(icon, Rect2(center - span * 0.5, span), false)

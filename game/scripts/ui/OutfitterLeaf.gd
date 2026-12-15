@@ -6,6 +6,7 @@ const PEOPLE := preload("res://assets/generated/foregrounds/ledger_traders.webp"
 var page: Control
 var gold: Label
 var leave: Button
+var refit: Button
 var rows: Array[Dictionary] = []
 var workshop := false
 const Relics := preload("res://scripts/systems/TrailRelics.gd")
@@ -15,16 +16,20 @@ var swatches: Array[Button] = []
 var reply: Label
 var _asked := -1
 
-func prepare(location: String, craft: bool, close: Callable) -> void:
-	workshop = craft
-	page = Control.new()
-	add_child(page)
-	Book.bind(self,page)
+static func portrait_for(craft: bool) -> AtlasTexture:
 	var merchant := AtlasTexture.new()
 	merchant.atlas = PEOPLE
 	var half := PEOPLE.get_size()*Vector2(0.5,1)
 	merchant.region = Rect2(Vector2.ZERO if craft else Vector2.RIGHT*half.x,half)
 	merchant.filter_clip = true
+	return merchant
+
+func prepare(location: String, craft: bool, close: Callable, at_bench: Callable) -> void:
+	workshop = craft
+	page = Control.new()
+	add_child(page)
+	Book.bind(self,page)
+	var merchant := portrait_for(craft)
 	Book.title(page,location.split("·")[-1],Rect2(94,55,492,68),42)
 	portrait = Book.image(page,merchant,Rect2(136,121,412,390))
 	pattern = Control.new()
@@ -54,6 +59,12 @@ func prepare(location: String, craft: bool, close: Callable) -> void:
 	Book.title(page,"整备" if craft else "货单",Rect2(695,55,492,68),42)
 	leave = Book.button(page,"离开",Rect2(862,562,159,53),close)
 	leave.name = "Leave"
+	if at_bench.is_valid():
+		leave.position.x = 976
+		refit = Book.button(page,"改良",Rect2(746,562,159,53),at_bench)
+		refit.name = "Refit"
+		leave.focus_neighbor_left = leave.get_path_to(refit)
+		refit.focus_neighbor_right = refit.get_path_to(leave)
 
 func _ask(index: int) -> void:
 	if _asked == index:
@@ -72,33 +83,32 @@ func fold_pattern() -> bool:
 	return true
 
 func offer(item: String, effect: String, texture: Texture2D, cost: int, action: Callable) -> Button:
-	var h := 102.0 if workshop else 154.0
-	var y := (141.0 if workshop else 185.0) + rows.size()*h
-	Book.band(page,y,694,1183)
-	var icon := Book.image(page,texture,Rect2(691,y+h/2-45,90,90))
-	var mid := y+h*0.5
-	Book.label(page,item,Rect2(790,mid-38,212,38),24,INK.IVORY)
-	Book.label(page,effect,Rect2(790,mid+6,231,34),18,Book.TEAL)
-	var price := Book.label(page,str(cost),Rect2(1090,mid-37,81,32),20,INK.GOLD)
-	var token := Book.image(page,Book.emblem(Book.COIN),Rect2(1055,mid-35,26,26))
-	var buy := Book.button(page,"购买",Rect2(1022,mid-2,151,45),action)
+	var line := Control.new()
+	line.mouse_filter = MOUSE_FILTER_IGNORE
+	page.add_child(line)
+	Book.band(line,-51,694,1183)
+	Book.image(line,texture,Rect2(691,-45,90,90))
+	Book.label(line,item,Rect2(790,-38,212,38),24,INK.IVORY)
+	Book.label(line,effect,Rect2(790,6,231,34),18,Book.TEAL)
+	var price := Book.label(line,str(cost),Rect2(1090,-37,81,32),20,INK.GOLD)
+	var token := Book.image(line,Book.emblem(Book.COIN),Rect2(1055,-35,26,26))
+	var buy := Book.button(line,"购买",Rect2(1022,-2,151,45),action)
 	buy.name = "Buy"+str(rows.size())
-	var note := Book.label(page,"",Rect2(1014,mid-5,167,42),19,Book.SOFT,HORIZONTAL_ALIGNMENT_CENTER)
-	rows.append({"buy":buy,"icon":icon,"note":note,"token":token,"price":price,"cost":cost})
+	var note := Book.label(line,"",Rect2(1014,-5,167,42),19,Book.SOFT,HORIZONTAL_ALIGNMENT_CENTER)
+	rows.append({"line":line,"buy":buy,"note":note,"token":token,"price":price,"cost":cost})
 	return buy
 
-func update_offer(index: int, unavailable: String, owned: bool) -> void:
+func update_offer(index: int, available: bool, owned: bool) -> void:
 	var row := rows[index]
-	var missing := not unavailable.is_empty()
-	var expensive: bool = GameManager.gold < row.cost
-	var can_buy := not owned and not missing and not expensive
-	row.note.text = "已持有" if owned else (unavailable if missing else "金币不足")
+	# A counter can offer a real purchase, but shouldn't print future tiers.
+	row.line.visible = available or owned
+	var can_buy: bool = available and not owned and GameManager.gold >= row.cost
+	row.note.text = "已持有" if owned else "金币不足"
 	row.note.visible = not can_buy
-	row.note.modulate = Color.WHITE if missing or owned else Color("#ffbd96")
+	row.note.modulate = Color.WHITE if owned else Color("#ffbd96")
 	row.price.visible = not owned
 	row.token.visible = not owned
-	row.note.position.y = row.icon.position.y + (24.0 if owned else 40.0)
-	row.icon.modulate = Color("#81909e") if missing else Color.WHITE
+	row.note.position.y = -21.0 if owned else -5.0
 	row.buy.disabled = not can_buy
 	row.buy.visible = can_buy
 
@@ -114,12 +124,28 @@ func update_pattern() -> void:
 func refresh_focus() -> void:
 	gold.text = str(GameManager.gold)
 	if not is_visible_in_tree(): return
-	var first := leave
-	for row in rows:
+	var stock := rows.filter(func(row: Dictionary): return row.line.visible)
+	var first := refit if refit else leave
+	var last: Button
+	var step := minf(154.0, 408.0 / maxi(1, stock.size()))
+	var samples := swatches[-1]
+	for i in stock.size():
+		var row: Dictionary = stock[i]
+		row.line.position.y = 345 + (i - (stock.size()-1) * 0.5) * step
 		var buy: Button = row.buy
-		if not buy.disabled and first == leave:
+		if buy.disabled:
+			continue
+		if last == null:
 			first = buy
-		buy.focus_neighbor_left = buy.get_path_to(swatches[-1]) if pattern.visible else NodePath()
-	leave.focus_neighbor_left = leave.get_path_to(swatches[-1]) if pattern.visible else NodePath()
-	swatches[-1].focus_neighbor_right = swatches[-1].get_path_to(first)
+		buy.focus_neighbor_left = buy.get_path_to(samples) if pattern.visible else NodePath()
+		buy.focus_neighbor_top = buy.get_path_to(last) if last else NodePath()
+		if last:
+			last.focus_neighbor_bottom = last.get_path_to(buy)
+		last = buy
+	var footer := refit if refit else leave
+	footer.focus_neighbor_left = footer.get_path_to(samples) if pattern.visible else NodePath()
+	footer.focus_neighbor_top = footer.get_path_to(last) if last else NodePath()
+	if last:
+		last.focus_neighbor_bottom = last.get_path_to(footer)
+	samples.focus_neighbor_right = samples.get_path_to(first)
 	first.grab_focus()

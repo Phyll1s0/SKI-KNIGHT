@@ -1,11 +1,21 @@
 extends CanvasLayer
 
-# Field pages are a snapshot. Only the camp can change a loadout.
+# Field pages are read-only.
 const INK := preload("res://scripts/ui/SummitUI.gd")
 const FOLIO := preload("res://scripts/ui/FieldFolio.gd")
 const Details := preload("res://scripts/ui/GearDetails.gd")
 var details: Details
-var gear := false
+enum Page { OATHS, GEAR, MOVES }
+const Skill := SkillManager.Skill
+const MOVES := {
+	Skill.PARALLEL_SKIING: ["ski", 22],
+	Skill.ICE_BLADE: ["attack", 13],
+	Skill.BACK_FLIP: ["jump_again", 6],
+	Skill.CARVING: ["brake", 5],
+}
+var page := Page.GEAR
+var pages: Array[Page] = []
+var arrows: Array[Button] = []
 var heading: Label
 var strip: HBoxContainer
 var caption: Label
@@ -32,13 +42,23 @@ func _input(event: InputEvent) -> void:
 			get_tree().paused = true
 			if not built: _build()
 			show()
-			_show_page(false)
+			pages.clear()
+			if not SnowOathManager.equipped_oaths.is_empty():
+				pages.append(Page.OATHS)
+			pages.append(Page.GEAR)
+			if MOVES.keys().any(SkillManager.has_skill):
+				pages.append(Page.MOVES)
+			for arrow in arrows:
+				arrow.visible = pages.size() > 1
+			_show_page(pages[0])
 	elif not visible:
 		return
 	elif KeybindManager.panel_back(event):
 		_close()
-	elif event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right") or event.is_action_pressed("move_left") or event.is_action_pressed("move_right"):
-		_show_page(not gear)
+	elif event.is_action_pressed("ui_left") or event.is_action_pressed("move_left"):
+		_turn(-1)
+	elif event.is_action_pressed("ui_right") or event.is_action_pressed("move_right"):
+		_turn(1)
 	elif event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down"):
 		var current := get_viewport().gui_get_focus_owner()
 		var idx := current.get_index() if current and current.get_parent() == strip else 0
@@ -48,7 +68,12 @@ func _input(event: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 
+func _turn(step: int) -> void:
+	if pages.size() > 1:
+		_show_page(pages[posmod(pages.find(page) + step, pages.size())])
+
 func _close() -> void:
+	get_viewport().gui_release_focus()
 	hide()
 	get_tree().paused = false
 
@@ -77,7 +102,8 @@ func _build() -> void:
 		arrow.custom_minimum_size = Vector2(90,82)
 		arrow.add_theme_font_size_override("font_size",34)
 		INK.style_button(arrow)
-		arrow.pressed.connect(func(): _show_page(not gear))
+		arrows.append(arrow)
+		arrow.pressed.connect(_turn.bind(side))
 		tabs.add_child(arrow)
 		if side < 0:
 			heading.custom_minimum_size.x = 315
@@ -103,37 +129,75 @@ func _build() -> void:
 	body.add_child(leave)
 	details = Details.new()
 	add_child(details)
-	details.closed.connect(func(slot: int): strip.get_child(EquipmentManager.REFITS.keys().find(slot)).grab_focus())
+	details.closed.connect(func(slot: int): strip.get_child(EquipmentManager.worn_slots().find(slot)).grab_focus())
 
-func _show_page(equipment: bool) -> void:
-	gear = equipment
-	detail.visible = not gear
+func _show_page(which: Page) -> void:
+	page = which
+	detail.visible = page != Page.GEAR
+	summary.visible = page != Page.MOVES
 	for old in strip.get_children():
 		strip.remove_child(old)
 		old.queue_free()
-	if gear:
+	if page == Page.MOVES:
+		INK.set_title(heading, "招式")
+		for skill: SkillManager.Skill in MOVES:
+			if SkillManager.has_skill(skill):
+				_move_tile(skill)
+	elif page == Page.GEAR:
 		INK.set_title(heading, "雪具")
 		summary.text = "Lv. %d     ·     生命  %d / %d     ·     基础攻击  %d" % [GameManager.player_level, GameManager.player_hp, GameManager.player_max_hp, GameManager.player_attack]
 		var next := GameManager.exp_needed_for_next_level()
 		if next > 0:
 			summary.text += "     ·     经验  %d / %d" % [GameManager.player_exp,next]
-		for slot: EquipmentManager.Slot in EquipmentManager.REFITS:
-			_tile(EquipmentManager.gear_icon(slot), EquipmentManager.gear_name(slot),
-				"", EquipmentManager.refit_equipped(slot))
+		for slot: EquipmentManager.Slot in EquipmentManager.worn_slots():
+			_tile(EquipmentManager.gear_icon(slot), EquipmentManager.gear_name(slot), "")
 			var button := strip.get_child(-1) as Button
 			button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-			button.pressed.connect(details.open.bind(slot, false))
+			button.pressed.connect(details.open.bind(slot))
 	else:
 		INK.set_title(heading, "雪誓徽记")
 		summary.text = "誓位    %d  /  %d" % [SnowOathManager.get_used_capacity(),SnowOathManager.get_capacity()]
 		for id in SnowOathManager.equipped_oaths:
 			var item := SnowOathManager.get_definition(id)
-			_tile(FOLIO.pin(id), item.name, item.description, true, item.cost, item.category)
-		for i in SnowOathManager.get_remaining_capacity():
-			_tile(null,"空誓位","",false)
+			_tile(FOLIO.pin(id), item.name, item.description, item.cost, item.category)
 	strip.get_child(0).grab_focus()
 
-func _tile(icon: Texture2D, title: String, description: String, active: bool,
+# The preview borrows the current skin and animation library, never the
+# live sprite or its attack events. Each pose includes the actual pair of skis.
+func _move_tile(skill: SkillManager.Skill) -> void:
+	var move := NotificationManager.get_skill_description(skill)
+	_tile(null, move.name, move.desc)
+	var tile := strip.get_child(-1) as Button
+	var rider = get_tree().get_first_node_in_group("player")
+	var pose := Sprite2D.new()
+	pose.name = "Sprite2D"
+	pose.texture = rider.sprite.texture
+	pose.hframes = rider.sprite.hframes
+	pose.vframes = rider.sprite.vframes
+	pose.position = Vector2(82, 82)
+	pose.scale = Vector2.ONE * 0.54
+	var rest: int = MOVES[skill][1]
+	pose.frame = rest
+	tile.add_child(pose)
+	var skis := preload("res://scripts/player/TwinSkis.gd").new()
+	pose.add_child(skis)
+	skis.pitch = -0.18 if skill == Skill.BACK_FLIP else 0.0
+	skis.bank = 0.12 if skill == Skill.CARVING else 0.0
+	var player := AnimationPlayer.new()
+	tile.add_child(player)
+	player.add_animation_library("", rider.anim.get_animation_library(""))
+	player.speed_scale = 0.43
+	var demonstrate := func():
+		player.stop()
+		player.play(MOVES[skill][0])
+	tile.pressed.connect(demonstrate)
+	tile.focus_entered.connect(demonstrate)
+	tile.focus_exited.connect(func():
+		player.stop()
+		pose.frame = rest
+	)
+
+func _tile(icon: Texture2D, title: String, description: String,
 		points := 0, category := "") -> void:
 	var tile := Button.new()
 	tile.custom_minimum_size = Vector2(164,178)
@@ -144,8 +208,6 @@ func _tile(icon: Texture2D, title: String, description: String, active: bool,
 		detail.text = description
 		if points > 0:
 			summary.text = "%s   ·   占 %d 格      誓位   %d / %d" % [category, points, SnowOathManager.get_used_capacity(), SnowOathManager.get_capacity()]
-		elif not gear:
-			summary.text = "誓位    %d  /  %d" % [SnowOathManager.get_used_capacity(), SnowOathManager.get_capacity()]
 	)
 	tile.draw.connect(func():
 		var c := tile.size/2
@@ -158,6 +220,6 @@ func _tile(icon: Texture2D, title: String, description: String, active: bool,
 		tile.draw_circle(c,65,Color("#101e2e"),true,-1,true)
 		tile.draw_arc(c,66,0,TAU,64,INK.GOLD if tile.has_focus() else Color("#6592a799"),1.6,true)
 		if icon:
-			tile.draw_texture_rect(icon,Rect2(c-Vector2(61,61),Vector2(122,122)),false,Color.WHITE if active else Color("#77849599"))
+			tile.draw_texture_rect(icon,Rect2(c-Vector2(61,61),Vector2(122,122)),false)
 	)
 	strip.add_child(tile)

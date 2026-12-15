@@ -309,15 +309,20 @@ func _test_audio_runtime() -> void:
 
 func _test_score_transitions() -> void:
 	var previous := SoundManager._score_key
+	var home := GameManager.has_story_flag("descent_homecoming_complete")
+	GameManager.set_story_flag("descent_homecoming_complete", false)
 	SoundManager.play_music_for_scene("MainMenu")
 	var piano := SoundManager._music
 	for scene in ["NewGameIntro", "IntroCabin"]:
 		SoundManager.play_music_for_scene(SoundManager.score_for(scene, "", self))
 		_expect(SoundManager._music == piano and SoundManager._score_key == "MainMenu", scene + " continues the prelude")
+	_expect(SoundManager.score_for("EndingVillage", "", self) == "TestMap", "morning in the village opens the trail score")
 	SoundManager.play_music_for_scene("TestMap")
 	_expect(SoundManager.score_for("IntroCabin", "", self) == "TestMap", "returning for the letter does not restart the title")
-	for scene in ["Victory", "EndingVillage"]:
+	GameManager.set_story_flag("descent_homecoming_complete")
+	for scene in ["Victory", "EndingVillage", "IntroCabin"]:
 		_expect(SoundManager.score_for(scene, "", self) == "Hearth", scene + " keeps the homecoming variation")
+	GameManager.set_story_flag("descent_homecoming_complete", home)
 	SoundManager.play_music_for_scene(previous)
 
 	var warning := SoundManager.get_node("ListeningBell") as AudioStreamPlayer

@@ -109,7 +109,7 @@ func refresh(objective: String) -> void:
 	vista.texture = Journey.view(scene)
 	area.text = GameManager.AREA_NAMES.get(here, "雪山")
 	INK.set_title(room, GameManager.current_room_name if not GameManager.current_room_name.is_empty() else area.text)
-	if room.text == area.text: area.text = "山脚" if here=="IntroCabin" else "雪山"
+	if room.text == area.text: area.text = "山脚" if here in ["IntroCabin", "EndingVillage"] else "雪山"
 	room.add_theme_font_size_override("font_size",36 if room.text.length()>10 else 43)
 	route.text = objective
 	last.text = NotificationManager.last_entry.get_slice("：",0).get_slice("\n",0)
@@ -136,15 +136,11 @@ func refresh(objective: String) -> void:
 
 func _draw_kit() -> void:
 	for old in loadout.get_children(): old.free()
-	var gear := [EquipmentManager.Slot.SNOWBOARD, EquipmentManager.Slot.HELMET, EquipmentManager.Slot.GOGGLES, EquipmentManager.Slot.SUIT]
-	var titles := ["双板","头盔","雪镜","雪服"]
+	var gear := EquipmentManager.worn_slots()
 	for i in gear.size():
-		var own := i == 0 or EquipmentManager.has_equipment(gear[i])
-		var icon := Book.image(loadout,EquipmentManager.gear_icon(gear[i]),Rect2(723+116*i,332,83,76))
-		if not own: icon.modulate = Color(0.55,0.68,0.71,0.42)
-		var level := int(EquipmentManager.equipment_level[gear[i]])
-		var caption: String = titles[i] + ("  II" if level > 1 else "")
-		Book.label(loadout,caption,Rect2(714+116*i,406,102,32),18,INK.IVORY if own else Book.SOFT,HORIZONTAL_ALIGNMENT_CENTER)
+		var x := 938 + (i - (gear.size() - 1) * 0.5) * 116
+		Book.image(loadout,EquipmentManager.gear_icon(gear[i]),Rect2(x-41,332,83,76))
+		Book.label(loadout,EquipmentManager.gear_name(gear[i]),Rect2(x-57,406,114,32),18,INK.IVORY,HORIZONTAL_ALIGNMENT_CENTER)
 	var skills := PackedStringArray()
 	for skill in SkillManager.Skill.values():
 		if SkillManager.has_skill(skill):

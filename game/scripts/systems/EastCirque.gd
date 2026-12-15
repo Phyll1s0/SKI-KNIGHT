@@ -6,7 +6,7 @@ const DOOR := preload("res://scenes/systems/RescueDoor.tscn")
 const ROCK := preload("res://assets/generated/terrain/firn_section.webp")
 const RETURN_FLAG := "cirque_passage_open"
 const SERAC := [Vector2(4970,535),Vector2(5026,527),Vector2(5074,504),Vector2(5100,488)]
-const VALLEY := [Vector2(3400,710),Vector2(3520,710),Vector2(3680,735),Vector2(3940,789),Vector2(4270,865),Vector2(4590,943),Vector2(4870,997),Vector2(5090,1006),Vector2(5350,990),Vector2(5610,947),Vector2(5870,915),Vector2(6100,916),Vector2(6350,955),Vector2(6560,985),Vector2(6780,985),Vector2(7000,951),Vector2(7220,876),Vector2(7470,792),Vector2(7540,763),Vector2(7580,754),Vector2(7656,754),Vector2(7696,743),Vector2(7784,695),Vector2(7824,688),Vector2(7940,688),Vector2(7980,679),Vector2(8072,659),Vector2(8180,650),Vector2(8520,650),Vector2(8720,661)]
+const VALLEY := [Vector2(3400,710),Vector2(3508,710),Vector2(3530,715),Vector2(3568,731),Vector2(3590,735),Vector2(3680,735),Vector2(3940,789),Vector2(4270,865),Vector2(4590,943),Vector2(4870,997),Vector2(5090,1006),Vector2(5350,990),Vector2(5610,947),Vector2(5870,915),Vector2(6100,916),Vector2(6350,955),Vector2(6560,985),Vector2(6780,985),Vector2(7000,951),Vector2(7220,876),Vector2(7470,792),Vector2(7540,763),Vector2(7580,754),Vector2(7656,754),Vector2(7696,743),Vector2(7784,695),Vector2(7824,688),Vector2(7940,688),Vector2(7980,679),Vector2(8072,659),Vector2(8180,650),Vector2(8520,650),Vector2(8720,661)]
 const RIDGE_W := [Vector2(3350,170),Vector2(3540,170),Vector2(3780,202),Vector2(4020,259),Vector2(4300,302),Vector2(4620,383),Vector2(4780,434),Vector2(4920,465)]
 const RIDGE_M := [Vector2(5100,488),Vector2(5270,493),Vector2(5550,463),Vector2(5880,398),Vector2(6140,375),Vector2(6365,375)]
 const RIDGE_E := [Vector2(6520,381),Vector2(6790,360),Vector2(7010,373),Vector2(7060,384),Vector2(7110,411),Vector2(7260,505),Vector2(7310,532),Vector2(7360,545),Vector2(7430,548),Vector2(7490,544),Vector2(7650,541),Vector2(7780,542)]
@@ -27,7 +27,7 @@ func _ready() -> void:
 	Span.span(self,Span.PRISM,PackedVector2Array(RIDGE_W),PackedVector2Array(BENCH),-7)
 	Span.span(self,Span.ICE,PackedVector2Array(RIDGE_M),PackedVector2Array(VALLEY),-7)
 	Span.span(self,Span.PRISM,PackedVector2Array(RIDGE_E),PackedVector2Array(VALLEY),-7,true)
-	var west := _door("WestSnowDoor",Vector2(3510,710),false)
+	var west := _door("WestSnowDoor",Vector2(3456,710),false)
 	var east := _door("PassSnowDoor",Vector2(8140,653),true)
 	west.other = east
 	east.other = west
@@ -124,10 +124,10 @@ func append_rooms(map: Node, rooms: Array[Dictionary]) -> void:
 	var lip: Vector2 = RIDGE_E[-1]
 	var valley_exit := Vector2(lip.x, _height(VALLEY, lip.x))
 	var specs := [
-		[mouth,"东冰斗口","两扇门上刻着同一只风向标",Rect2(3400,-180,1480,1340),[
+		[mouth,"东冰斗口","守锁工坊，雪门上刻着风向标",Rect2(3400,-180,1480,1340),[
 			map.make_room_exit("mouth_workshop",Vector2(3400,710),"left","first_lock_antechamber","main"),map.make_room_exit("mouth_bench",Vector2(3710,638),"up",bench,"branch"),
 			map.make_room_exit("mouth_core",Vector2(4350,790),"up",core,"branch"),map.make_room_exit("mouth_camp",Vector2(4880,997),"right",shelter,"main"),
-			map.make_room_exit("mouth_pass",Vector2(3510,710),"right",pass_id,"shortcut","",RETURN_FLAG)]],
+			map.make_room_exit("mouth_pass",Vector2(3456,710),"right",pass_id,"shortcut","",RETURN_FLAG)]],
 		[core,"蓝冰取样龛","侧碛背阴处的蓝冰透镜",Rect2(4340,739,439,100),[
 			map.make_room_exit("core_mouth",Vector2(4350,790),"left",mouth,"branch")]],
 		[bench,"侧碛长台","蓝冰龛顶上的灰色窄脊",Rect2(3700,500,1760,205),[

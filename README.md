@@ -44,7 +44,8 @@ On the lip of the glacier cliff, a red-and-cream survey balloon holds warm air a
 - **Unlock four alpine techniques.** Progress through the locks and side routes to earn **Parallel Skiing** (higher top speed, instant snow braking, steeper climbs), **Ice Blade** (ranged frost slash, upgraded to dual diagonal blades with Lv.2 Goggles), **Back Flip** (double jump for high archives and flag runs), and **Carving** (all-surface braking and a momentum-preserving carving dash).
 - **Read the lockkeepers' footwork, not a HUD.** Four multi-phase lockkeepers guard dedicated chambers beyond the mountain's passes and late ridge trials—**Starfrost Vault**, **Wind-Eye Chapel**, **Chain Crucible**, and **Crownless Sanctum**. There is no keeper health bar and no floating arrow guide: read planted turns, frost gathers, solid body contact, and steel-clash timing directly off the chamber floor. The knight's 14-frame swing keeps blade ribbon and hitbox on one clock, and a loss returns you straight outside the chamber door without moving camp.
 - **Learn the mountain's patrols.** The five acts field **3 / 4 / 5 / 5 / 4** regular enemy species—19 in all—plus **five persistent regional elites** (including the three Summit Workshop guardians) and an optional forge duel against the **Bronze Cantor** inside the Ice Cave's Bronze Choir. Only two regular species cross into a neighboring act. Brake against a Kite Herald's downdraft, silence Listening Bells with a pair of tuning forks, interrupt a Gale Falcon mid-dive, or follow a Mirror Skater's cut in the snow rather than her silhouette.
-- **Stitch the Cold Suit, refit gear, and clasp your Snow Oaths.** Gather three fabric samples (`风雪针样`) from across the mountain so the outfitter can tailor your Cold Suit; spend eight hidden alpine parts to refit **Skis**, **Helmet**, **Goggles**, and **Suit** up to Rank 2; claim three permanent fittings from the Summit Workshops; and slot **9 Snow Oaths** (`雪誓徽记`) across **Control**, **Melee**, and **Exploration** rows into a 3–6 slot clasp. Press `I` on the trail to inspect your kit.
+- **Stitch the Cold Suit, refit gear, and clasp your Snow Oaths.** Gather three fabric samples (`风雪针样`) from across the mountain so the outfitter can tailor your Cold Suit; bring eight hidden alpine parts to the ski artisan to refit **Skis**, **Helmet**, **Goggles**, and **Suit** up to Rank 2; claim three permanent fittings from the Summit Workshops; and slot **9 Snow Oaths** (`雪誓徽记`) across **Control**, **Melee**, and **Exploration** rows into a 3–6 slot clasp. Press `I` to inspect worn gear and learned techniques.
+- **Pack light.** `B` opens your backpack with the coins, loose materials, and objects you still carry. Fitted parts leave the pack, but their stories stay in the journal. Only the village smith and the workshop in the Act III forecourt can fit parts. The glacier outfitter can stitch a coat before the high winds.
 - **Travel by illustrated folio and five save slots.** The pause journal (`山行手记`), camp outfitters, and trail options share a leather-bound field book. Opening a camp automatically heals, refreshes Oaths, and writes to the active slot; lockkeeper victories save before the story continues, raising the level cap from 3 to 5, 7, and 10 with excess experience carried over.
 - **Develop five glass plates.** Trail letters, steles, lockkeeper archives, and **five photographic glass plates** gather inside the bookmarked **Story Log** (`N`). Collecting all five plates and returning home develops a sixth negative and **reopens the foothill village under the aurora**, where ringing the village bell answers the mountain's signal wire.
 
@@ -59,13 +60,13 @@ Continuous overscanned mountain panoramas, painted stone-and-timber architecture
 
 | Act & Region | Landmarks & Route Structure | Lockkeeper |
 | --- | --- | --- |
-| **Prologue · Dawn Cabin** | Warm hearth, loft knot-sketch, and gentle first run straight onto the mountainside. | — |
+| **Prologue · Dawn Cabin** | Leave the cabin, cross the smith’s courtyard, and pass under the timber arch onto the training slope. The home door opens both ways. | — |
 | **Act I · Snow Entrance** (`雪山入口`) | Wind pennants, bell and **Snow Shed** roof jump, cedar valley, wind-bell shelter, lift gorge, mentor observatory, masonry **Mail Viaduct**, and the eight-room **Lost Post Road** (`LastPost`). | — |
 | **Act II · Glacier Maze** (`冰川迷宫`) | Melt camp & travelling outfitter, three low-friction ice tongues, lowerable **Glacier Weighbridge**, arched first-lock porch, two-level **East Cirque** border pass, and the **Survey Balloon** ascending to the cloud station and **Haul Gallery**. | **Ice Lynx · Lan Zhao** *(`星霜冰窟` · First Lock)* |
 | **Act III · Blizzard Highlands** (`暴风雪高地`) | Cycling crosswinds, calibrated wind vane, sheltered watchtower workshop, updraft rifts, frozen **Survey Lake** loop, **Spillway Sails**, and the **Wind-Return Flag Run** (`回风旗谷`) guarding the chapel approach. | **Frozen Guard · Herzen** *(`风眼礼堂` · Second Lock)* |
 | **Act IV · Ice Cave** (`地下冰窟`) | Darkness veil widened by braking or Lv.2 Goggles, blue entrance lantern, buried river, hoist in the **Under-Ice Works**, **Chain Foundry** freight bucket, and the **Bronze Choir** (`CastingCanal` → `Counterpoise` → `BellCourt`, home of the optional **Bronze Cantor**). | **Avalanche Giant · Orma** *(`铸锁炉心` · Third Lock)* |
 | **Act V · Snowy Peak** (`雪山顶峰`) | Alpenglow ridge, jetstream gusts, **Star-Hung Flag Ridge** (`悬星旗脊`), broken-crown sanctum, and the post-boss **New Snow Descent** with updraft ribbons and high flag-walk back toward the valley. | **Snow King** *(`无冠圣堂` · The Last Gate)* |
-| **Epilogue · Village** (`山脚村庄`) | Signal wire holding five station return lamps, collection memorials, responsive villagers, a direct road back up to Snow Entrance, and an **aurora reopening** once all five glass plates come home. | — |
+| **Epilogue · Village** (`山脚村庄`) | Signal wire holding five station return lamps, collection memorials, responsive villagers, supper at the cabin, and the road back to Snow Entrance. Bring home all five glass plates for an **aurora** visible even through the cabin windows. | — |
 
 ### Five Connected Circuits & Deeper Layers
 
@@ -187,7 +188,8 @@ Prompts switch automatically between keyboard and controller input. All primary 
 | Pan / Inspect Atlas / Follow Cave Mouth | Drag / Click / Arrow keys | D-Pad / Left Stick |
 | Cycle Atlas Filters | `Enter` | `A` |
 | Story Log / Turn Pages | `N`, then `←` / `→` | D-Pad Up, then Left / Right |
-| Inspect Field Kit (Oaths & Gear) | `I`, then `A` / `D` or `←` / `→` | D-Pad Down, then Left / Right |
+| Backpack | `B` or Pause → Backpack | Pause → Backpack, or the first rest tile |
+| Inspect Field Kit (Oaths, Gear & Techniques) | `I`, then `A` / `D` or `←` / `→` | D-Pad Down, then Left / Right |
 | Zoom Map | `=` / `-` *(or scroll)* | `LB` / `RB` |
 | Pause / Travel Folio / Cancel | `Esc` | `Start` / `Menu` |
 
@@ -239,12 +241,12 @@ game/
 From the repository root, run the clean-room QA runner (copies only Git-tracked files into a temporary directory, performs a fresh Godot asset import, and runs every audit against a disposable save profile):
 
 ```bash
-python3 game/tools/verify_campaign.py                   # Full 53-run suite (44 audit scenes)
+python3 game/tools/verify_campaign.py                   # Full campaign, UI, rendering, and movement audits
 python3 game/tools/verify_campaign.py --suite flow      # Saves, gates, folio, circuits, and full journeys
 python3 game/tools/verify_campaign.py --suite animation # Movement, impacts, patrols, workshops, and audio
 ```
 
-The flow suite checks the camp loadout, illustrated field folio, visited-only charts, paired cave mouths, and end-to-end input-driven journeys from a fresh slot to the village—including the completionist `GrandTourAudit` across the Lost Post Road, Survey Balloon, Haul Gallery, Spillway Sails, Bronze Choir, Bronze Cantor, all five Glass Plates, and the aurora village reopening; multi-route `HomecomingAudit` runs (gamepad, keyboard, and chamber rematches); `PassExtensionAudit` and `RidgeJourneyAudit` across the mountain circuits and Summit Workshops; `CompassJourneyAudit` across both late Flag Runs; `WindPaceAudit` comparing the exact ski line across 30, 60, and 120 fps; and `CourseRunAudit` verifying takeoff momentum and edge springs across keyboard, D-pad, and partial analog stick at 60 fps and 8 fps.
+The flow suite checks the camp loadout, backpack, artisan refits, illustrated field folio, visited-only charts, paired cave mouths, and end-to-end input-driven journeys from a fresh slot to the village—including the completionist `GrandTourAudit` across the Lost Post Road, Survey Balloon, Haul Gallery, Spillway Sails, Bronze Choir, Bronze Cantor, all five Glass Plates, and the aurora village reopening; multi-route `HomecomingAudit` runs (gamepad, keyboard, and chamber rematches); `PassExtensionAudit` and `RidgeJourneyAudit` across the mountain circuits and Summit Workshops; `CompassJourneyAudit` across both late Flag Runs; `WindPaceAudit` comparing the exact ski line across 30, 60, and 120 fps; and `CourseRunAudit` verifying takeoff momentum and edge springs across keyboard, D-pad, and partial analog stick at 60 fps and 8 fps.
 
 The animation suite checks all 19 patrol species, five regional elites, and the four lockkeepers in their own terrain—sampling visible combat poses, planted turns, interrupted strides, recovery frames, and audio cues.
 

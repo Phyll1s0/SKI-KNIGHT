@@ -55,6 +55,11 @@ func _ride_patrol(scene: String, entry_x := 0) -> bool:
 	return true
 
 func _cross_pass(destination: String, jumps: Array = []) -> bool:
+	if destination == "TestMap" and rider.get_parent().name == &"IntroCabin":
+		if not await _cross_pass("EndingVillage"):
+			return false
+		_expect(GameManager.current_room_id == "ending_village" and not StoryLogManager.is_read("firelight_home"),
+			"leave through the village without claiming the ending")
 	var forest := destination == "GlacierMaze" and rider.get_parent().name == &"TestMap" and not GameManager.has_story_flag("forest_post_passed")
 	_hold([KEY_D])
 	var release := -1

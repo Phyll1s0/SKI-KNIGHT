@@ -84,7 +84,6 @@ const _BLONDE_SKIN_EQUIPPED_FLAG := "heroine_blonde_skin_equipped"
 const _SNOW_SPRAY_MIN_SPEED: float = 120.0
 const _SNOWFLOW_TIER_ONE_DAMAGE_MULT: float = 1.15
 const _SNOWFLOW_TIER_TWO_DAMAGE_MULT: float = 1.30
-const _BASE_MAX_SKI_SPEED: float = EquipmentManager.BASE_SKI_SPEED
 const _COYOTE_TIME: float = 0.13
 const _JUMP_BUFFER_TIME: float = 0.15
 const _ATTACK_BUFFER_TIME: float = 0.18
@@ -242,7 +241,7 @@ func _on_equipment_changed(_slot: int, _level: int) -> void:
 
 func _apply_equipment_stats() -> void:
 	# 雪板升级：最高速度加成；叠加平行式滑雪技能
-	max_ski_speed = _BASE_MAX_SKI_SPEED + EquipmentManager.max_speed_bonus() + SkillManager.parallel_speed_bonus()
+	max_ski_speed = EquipmentManager.ski_speed()
 	# 攻击框位置随雪镜距离加成更新（在攻击时动态取）
 	_update_attack_hitbox()
 

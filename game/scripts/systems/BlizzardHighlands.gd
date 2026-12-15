@@ -325,7 +325,7 @@ func _setup_highland_rooms() -> void:
 		{
 			"id": "buried_watchtower",
 			"name": "被埋哨塔",
-			"landmark": "半埋塔楼、守锁工坊与冰刃藏室",
+			"landmark": "半埋塔楼、营火与冰刃藏室",
 			"challenge_flag": "hidden_cache_watchtower",
 			"rect": Rect2(0, -180, 1000, 1340),
 			"camera": Rect2(0, -180, 1500, 1180),

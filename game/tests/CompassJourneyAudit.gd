@@ -62,12 +62,19 @@ func _run_to_keeper() -> bool:
 func _resume_trial(checkpoint: Vector2, entrance: int, gold: int) -> void:
 	var hp := GameManager.player_max_hp
 	await _tap(KEY_ESCAPE)
-	for next in ["EquipmentBtn", "JournalBtn", "AchievementsBtn", "SettingsBtn", "MenuBtn"]:
+	for next in ["EquipmentBtn", "BackpackBtn", "JournalBtn", "AchievementsBtn", "SettingsBtn", "MenuBtn"]:
 		await _tap(KEY_DOWN)
 		var button := get_viewport().gui_get_focus_owner()
 		if not is_instance_valid(button) or button.name != next:
 			_fail("cannot reach " + next + " from the course")
 			return
+		if next == "BackpackBtn":
+			await _tap(KEY_ENTER)
+			var bag = get_tree().get_first_node_in_group("backpack_ui")
+			_expect(bag.visible and bag.wallet.text == str(gold) and bag.entries.has(GameManager.GUIDE_COMPASS),
+				"the new compass and the purse travel back to camp")
+			await _tap(KEY_ESCAPE)
+			_expect(get_tree().paused and button.has_focus(), "close the pack before saving the run")
 	await _tap(KEY_ENTER)
 	await _frames(128)
 	var menu := get_tree().current_scene
