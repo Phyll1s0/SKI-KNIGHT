@@ -7,6 +7,37 @@ const path = require('node:path');
 const os = require('node:os');
 const http = require('node:http');
 
+// These are scenery subtrees, not playable roots. Use the real map's spawn,
+// camera and rider, including normal scene-path-based room registration.
+const sections = new Map([
+  ['GlacierWeighhouse', ['GlacierMaze', 1440, 630, 'glacier_weighhouse']],
+  ['EastCirque', ['GlacierMaze', 5120, 940, 'cirque_bivouac']],
+  ['SurveyLake', ['BlizzardHighlands', 5340, 860, 'gauge_basin']],
+  ['UnderIceWorks', ['IceCave', 1740, 1500, 'buried_river']],
+  ['ChainFoundry', ['IceCave', 4930, 1606, 'die_bed']],
+]);
+
+async function captureScene(page, issues) {
+  // A cleared WebGL surface is a valid PNG. Check the composited screenshot,
+  // not the WebGL drawing buffer (which can be discarded after presentation).
+  for (let attempt = 0; attempt < 6; attempt++) {
+    await page.waitForTimeout(attempt === 0 ? 4200 : 1400);
+    if (issues.length) throw new Error(issues.slice(0, 5).join('\n'));
+    const png = await page.locator('#canvas').screenshot();
+    const painted = await page.evaluate(async data => {
+      const image = new Image();
+      image.src = 'data:image/png;base64,' + data;
+      await image.decode();
+      const ctx = new OffscreenCanvas(64, 36).getContext('2d');
+      ctx.drawImage(image, 0, 0, 64, 36);
+      const pixels = new Uint32Array(ctx.getImageData(0, 0, 64, 36).data.buffer);
+      return new Set(pixels).size > 64;
+    }, png.toString('base64'));
+    if (painted) return png;
+  }
+  throw new Error('Canvas stayed blank after loading');
+}
+
 async function preview(output, ...maps) {
   if (!output || !maps.length || maps.some(m => !/^[A-Za-z0-9_]+$/.test(m))) {
     throw new Error('Expected an output directory and map names');
@@ -40,33 +71,69 @@ async function preview(output, ...maps) {
     for (const entry of ['assets','scenes','autoload','scripts','tests','export_presets.cfg','image.png','image.png.import']) {
       fs.cpSync(path.join(game, entry), path.join(project, entry), { recursive: true, mode: fs.constants.COPYFILE_FICLONE });
     }
+    if (maps.some(m => sections.has(m))) {
+      fs.writeFileSync(path.join(project, 'PreviewSpawn.gd'), `extends Node
+func _enter_tree() -> void:
+    get_tree().node_added.connect(_place)
+
+func _place(node: Node) -> void:
+    if node is Marker2D and node.name == &"DefaultSpawn" and node.get_parent().get_parent() == get_tree().root:
+        node.position = ProjectSettings.get_setting("application/preview_spawn")
+        # The player records its starting height in _ready, before BaseMap places it.
+        node.get_parent().get_node("Player").position = node.position
+        get_tree().node_added.disconnect(_place)
+
+# Freeze on contact, before a downhill slide can change the room or the map.
+func _physics_process(_delta: float) -> void:
+    var scene := get_tree().current_scene
+    if not scene: return
+    var rider := scene.get_node_or_null("Player") as CharacterBody2D
+    if not rider or not rider.is_on_floor(): return
+    var camera := rider.get_node("Camera2D") as Camera2D
+    camera.reset_smoothing()
+    camera.force_update_scroll()
+    set_physics_process(false)
+    # Allow the cave light and other screen-space effects to see the new camera.
+    await RenderingServer.frame_post_draw
+    scene.process_mode = Node.PROCESS_MODE_DISABLED
+    print("PREVIEW_ROOM:", get_node("/root/GameManager").current_room_id)
+`);
+    }
     const run = (...args) => execFileSync('godot', ['--headless', '--path', project, ...args],
       { stdio: ['ignore', 'ignore', 'inherit'] });
     await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
     browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader'] });
-    for (const map of maps) {
-      fs.writeFileSync(path.join(project, 'project.godot'), config.replace(/^run\/main_scene=.*$/m, 'run/main_scene="res://scenes/maps/' + map + '.tscn"'));
-      if (map === maps[0]) run('--editor', '--import');
+    for (const [i, map] of maps.entries()) {
+      const [host, x, y, room] = sections.get(map) || [map];
+      let settings = config.replace(/^run\/main_scene=.*$/m, 'run/main_scene="res://scenes/maps/' + host + '.tscn"');
+      if (host !== map) {
+        settings = settings.replace('[autoload]', `preview_spawn=Vector2(${x}, ${y})\n\n[autoload]\nPreviewSpawn="*res://PreviewSpawn.gd"`);
+      }
+      fs.writeFileSync(path.join(project, 'project.godot'), settings);
+      if (i === 0) run('--editor', '--import');
       run('--export-release', 'Web', path.join(build, 'index.html'));
       execFileSync('godot', ['--headless', '--path', build, '--script', path.join(__dirname, 'verify_release.gd'),
         '--', path.join(build, 'index.pck')], { stdio: 'inherit' });
       const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
       const issues = [];
+      let reached;
       page.on('pageerror', e => issues.push(String(e)));
       page.on('console', m => {
+        if (m.text().startsWith('PREVIEW_ROOM:')) reached = m.text().slice('PREVIEW_ROOM:'.length);
+        if (room && m.text().startsWith('[PlayerDamage]')) issues.push(m.text());
         if (process.env.SKI_WEB_DEBUG) console.log(m.text().slice(0, 320));
         if (/SCRIPT ERROR|^ERROR:/.test(m.text())) issues.push(m.text());
       });
       await page.goto('http://127.0.0.1:' + server.address().port + '/index.html?map=' + map);
-      await page.waitForFunction(() => !document.querySelector('#status') || document.querySelector('#status-notice')?.textContent, null, { timeout: 60000 });
+      await page.waitForFunction(() => !document.querySelector('#status') || document.querySelector('#status-notice')?.textContent, null, { timeout: 120000 });
       const error = await page.evaluate(() => document.querySelector('#status-notice')?.textContent);
       if (error) throw new Error(error);
-      // Let the first shader compilation and the chapter fade finish.
-      await page.waitForTimeout(4200);
       const file = path.join(output, map + '.png');
-      await page.locator('#canvas').screenshot({ path: file });
+      const png = await captureScene(page, issues);
       await page.close();
+      if (room && room !== reached) throw new Error(`${map}: expected ${room}, got ${reached || 'no landing'}`);
       if (issues.length) throw new Error(issues.slice(0, 5).join('\n'));
+      fs.writeFileSync(file, png);
       console.log(file);
     }
   } finally {
