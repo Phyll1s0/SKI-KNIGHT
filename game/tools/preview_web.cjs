@@ -48,6 +48,8 @@ async function preview(output, ...maps) {
       fs.writeFileSync(path.join(project, 'project.godot'), config.replace(/^run\/main_scene=.*$/m, 'run/main_scene="res://scenes/maps/' + map + '.tscn"'));
       if (map === maps[0]) run('--editor', '--import');
       run('--export-release', 'Web', path.join(build, 'index.html'));
+      execFileSync('godot', ['--headless', '--path', build, '--script', path.join(__dirname, 'verify_release.gd'),
+        '--', path.join(build, 'index.pck')], { stdio: 'inherit' });
       const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
       const issues = [];
       page.on('pageerror', e => issues.push(String(e)));

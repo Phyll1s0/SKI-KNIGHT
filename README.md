@@ -267,9 +267,9 @@ game/
 │                     # Backpack, GearDetails, GearReveal, TrailVoice, AchievementBook,
 │                     # ChronicleIndex, BoundStory, ChartPlaces, MountainChart, ...
 ├── tests/            # 55 *Audit.tscn headless scenes (67 runs via verify_campaign.py)
-└── tools/            # 13 scripts: verify_campaign.py, preview_web.cjs, build_heading_font.py,
+└── tools/            # 14 scripts: verify_campaign.py, verify_release.gd, preview_web.cjs,
                       # render_score.py, render_feature_music.py, trail_atmospheres.py,
-                      # build_audio_assets.py, build_generated_atlases.py, pack_* scripts
+                      # build_audio_assets.py, build_generated_atlases.py, build_heading_font.py, pack_* scripts
 ```
 
 ### Automated Campaign Verification & WebGL Previews
@@ -289,7 +289,7 @@ python3 game/tools/verify_campaign.py --suite audio     # Audio cues, keeper cha
 
 Stage newly added runtime assets before running `verify_campaign.py`, since the runner intentionally excludes untracked files so missing assets cannot be masked by local caches.
 
-To verify isolated headless WebGL exports (`playwright-core` + Chrome required; never mutates the worktree):
+To check release packs for missing runtime assets and unintended source files, then capture isolated WebGL previews (`playwright-core` + Chrome required; never mutates the worktree):
 
 ```bash
 node game/tools/preview_web.cjs /tmp/ski-preview TestMap GlacierMaze
