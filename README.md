@@ -252,7 +252,7 @@ game/
 ├── scripts/
 │   ├── effects/      # 25 custom .gdshader shaders (SnowLip, SnowContact, TurnLeaf, Unstruck,
 │   │                 # Enamel, BellSwing, PowderFoot, MoonGlass, WorkshopAir, ...) + VFX
-│   ├── player/       # Player, TwinSkis, RiderImpact, IceBlade
+│   ├── player/       # Player, RiderVisuals, RiderVfx, TwinSkis, RiderImpact, IceBlade
 │   ├── enemies/      # Regional patrols, elites, BronzeCantor, and lockkeepers
 │   ├── patrol/       # Five circuit builders (PineBook, RimeBook, AbbeyBook, FaultBook,
 │   │                 # LuneBook, PassBook, PatrolLinks, MountainWorks, ReturnPost)

@@ -84,6 +84,7 @@ func _run() -> void:
 	_test_audio_runtime()
 	_test_score_transitions()
 	_test_vfx_runtime()
+	await _test_rider_spray()
 	await _test_map_visual_runtime()
 	_test_build_pipeline_contracts()
 	_restore_snapshot()
@@ -149,11 +150,22 @@ func _test_player_timeline_and_skin() -> void:
 	_check_painted_floor(player,0)
 	var attack: Animation = player.anim.get_animation("attack")
 	_expect(attack.track_get_key_count(0)==14, "fourteen sword keys share the gameplay clock")
+	var strip := PLAYER_SCENE.instantiate()
+	strip.get_node("AnimationPlayer").free()
+	add_child(strip)
+	strip.set_physics_process(false)
 	var seen := {}
 	for i in 19:
 		player._attack_visual_timer = maxf(0.0,player._ATTACK_POSE_DURATION-i/60.0)
 		player._play_anim("attack")
+		strip._attack_visual_timer = player._attack_visual_timer
+		strip._play_anim("attack")
+		_expect(strip.sprite.frame == player.sprite.frame, "fallback swing matches key at tick " + str(i))
 		seen[player.sprite.frame] = true
+	strip._play_anim("jump_again")
+	strip._play_anim("jump_again", 0.024)
+	_expect(strip.sprite.frame == 43, "the fallback restarts a new gesture after a swing")
+	strip.free()
 	_expect(seen.size()==14, "each sword drawing is visible at 60 Hz")
 	var skis = player.sprite.get_node("TwinSkis")
 	_expect(player.anim.get_animation("ski").track_get_key_count(0)==12 and is_equal_approx(player.anim.get_animation("ski").length,0.63),"twice as many skiing poses without accelerating the cycle")
@@ -163,9 +175,11 @@ func _test_player_timeline_and_skin() -> void:
 		_expect(fore.distance_to(aft)>19.0,"separate ski bindings at frame "+str(frame))
 	player.take_damage(1)
 	_expect(player._flinch_timer > 0.0 and player._flinch_timer < player._invincible_timer, "regaining a riding pose does not end damage protection")
+	player.sprite.frame = 58
 	GameManager.set_story_flag("heroine_blonde_skin_unlocked", true)
 	GameManager.set_story_flag("heroine_blonde_skin_equipped", true)
 	player.refresh_cosmetic_skin()
+	_expect(player.sprite.frame == 58, "changing hair keeps the active in-between drawing")
 	_expect(default_path != player.sprite.texture.resource_path and player.sprite.texture.resource_path.contains("blonde"), "blonde skin swaps the runtime atlas")
 	_check_painted_floor(player,0)
 	player.free()
@@ -268,7 +282,6 @@ func _test_vfx_runtime() -> void:
 	_expect(conversation.motes.get_parent() == conversation and conversation.is_inside_tree()
 		and conversation.motes.texture == preload("res://assets/generated/effects/story_chime_motes_effect.png"),
 		"the conversation owns the generated chime motes and fades with them")
-	var player_source := FileAccess.get_file_as_string("res://scripts/player/Player.gd")
 	var crack_source := FileAccess.get_file_as_string("res://scripts/systems/BreakableIcePlatform.gd")
 	var cue := BossAttackTelegraph.new()
 	add_child(cue)
@@ -281,8 +294,37 @@ func _test_vfx_runtime() -> void:
 	cue.hide_warning()
 	_expect(not cue.visible, "no persistent prediction cue")
 	cue.free()
-	_expect(player_source.contains("GeneratedSnowInteraction"), "player dispatches ski, brake and landing texture feedback")
 	_expect(crack_source.contains("GeneratedIceCrackBurst"), "breakable ice dispatches the generated crack burst")
+
+
+func _test_rider_spray() -> void:
+	var lane := Node2D.new()
+	add_child(lane)
+	var rider = PLAYER_SCENE.instantiate()
+	lane.add_child(rider)
+	rider.set_physics_process(false)
+	for action: String in ["ski", "brake", "landing"]:
+		var start := lane.get_child_count()
+		var landing := action == "landing"
+		rider.velocity.x = -210.0 if action == "brake" else 210.0
+		rider._brake_held = action == "brake"
+		rider._snow_spray_timer = 0.0
+		if landing:
+			rider._spawn_snow_spray(1.0, true)
+		else:
+			rider._update_environment_feedback(true)
+		_expect(lane.get_child_count() > start + 1, action + " raises a plume and loose flecks")
+		if lane.get_child_count() <= start:
+			continue
+		var plume := lane.get_child(start) as Sprite2D
+		var effect: String = "landing_puff" if landing else action + "_spray"
+		_expect(plume and plume.texture.resource_path.ends_with(effect + "_effect.png")
+				and plume.flip_h == (rider.velocity.x < 0) and plume.region_enabled == landing,
+				action + " shows the correct texture behind the boards")
+	rider.free()
+	await get_tree().create_timer(0.45).timeout
+	_expect(lane.get_child_count() == 0, "all snow fades even when the rider leaves first")
+	lane.free()
 
 
 func _test_audio_runtime() -> void:
