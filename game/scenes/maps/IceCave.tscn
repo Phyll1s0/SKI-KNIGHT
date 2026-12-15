@@ -128,7 +128,7 @@ position = Vector2(100, 740)
 [node name="StorySteleCaveEntry" parent="." instance=ExtResource("14")]
 position = Vector2(465, 750)
 entry_id = "white_night_below_stone"
-entry_title = "石下白夜碑"
+entry_title = "石头还在响"
 log_source = "蓝灯洞口"
 message_text = "「白夜」。\n我把耳朵贴在这两个字上。头顶的风早就停了，石头里还在响。"
 
@@ -345,7 +345,7 @@ safe_side = 1
 [node name="PaperNoteChainMemory" parent="." instance=ExtResource("16")]
 position = Vector2(2780, 462)
 entry_id = "lockkeeper_third_chain_map"
-entry_title = "第三守锁者锁链测绘图"
+entry_title = "腾出一只手"
 log_source = "锁链记忆室"
 note_text = "奥尔玛没松手。石下的寒脉又涨了一寸。\n我顺着旧槽，把两道回链绕进了山腹。\n今晚他能腾出一只手，回一声铃了。\n山顶那人我认得。先让路上的人平安回家。"
 signature_text = "—— 第三锁测绘图背面的笔迹"

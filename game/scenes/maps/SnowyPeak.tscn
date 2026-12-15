@@ -91,7 +91,7 @@ safe_side = 1
 [node name="StorySteleSummitEntry" parent="." instance=ExtResource("14")]
 position = Vector2(460, 862)
 entry_id = "mentor_summit_retreat_action"
-entry_title = "守夜人的折返路标"
+entry_title = "沿途的火"
 log_source = "朝圣山脊"
 message_text = "昨晚我折回去，把沿途的火重新生了起来。回头一看，雪地里已经多了两行板痕。\n总闸钥匙系上了红绳。这回戴着手套也摸得着。"
 
@@ -115,7 +115,7 @@ cooldown_seconds = 26.0
 [node name="StorySteleBeforeKing" parent="." instance=ExtResource("14")]
 position = Vector2(2927, 297)
 entry_id = "king_is_last_gate"
-entry_title = "王座前誓言"
+entry_title = "折断的铅笔尖"
 log_source = "王座山门"
 message_text = "「我守到山脚最后一扇窗熄灯。」\n落款那一格，铅笔尖折在石缝里。"
 
@@ -157,7 +157,7 @@ spawn_point_name = "FromPeak"
 [node name="StorySteleNoCrown" parent="." instance=ExtResource("14")]
 position = Vector2(3430, 302)
 entry_id = "new_road_marker"
-entry_title = "新路标"
+entry_title = "夜里也通"
 log_source = "王座山门"
 message_text = "半截断冠插进雪里。尖角朝着山脚，系上了红绳。\n背面两行新刻的小字：「往返。夜里也通。」"
 

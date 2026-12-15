@@ -293,7 +293,7 @@ func _enter_chapel() -> void:
 func _record_boss2_identity() -> void:
 	StoryLogManager.record_entry(
 		_BOSS2_IDENTITY_ENTRY_ID,
-		"第二守锁者：赫尔岑",
+		"风口里的赫尔岑",
 		"她背向王座，面朝来路，把盾钉进了风口。" + "\n\n" + _BOSS2_INTRO_QUOTE,
 		"风眼礼堂",
 		"守锁者身份"
@@ -364,7 +364,7 @@ func _setup_highland_rooms() -> void:
 		{
 			"id": "guard_antechamber",
 			"name": "守卫前庭",
-			"landmark": "背风营地、工坊与封冰捷径门",
+			"landmark": "背风营地、匠棚与封冰捷径门",
 			"challenge_flag": "watchtower_frontcourt_shortcut",
 			"rect": Rect2(2900, 360, 900, 800),
 			"camera": Rect2(2350, 120, 2040, 1040),

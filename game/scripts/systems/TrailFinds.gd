@@ -10,8 +10,8 @@ const Part := Hardware.Part
 # In reading order, not the order in which the skier found them.
 # [art, title, inscription]; guide parts keep their own atlas.
 const ITEMS := {
-	"hidden_cache_training_peak": [Part.PACK, "训练场旧背包", "袋底的松脂蜡裹着一片木头。\n师父在上面刻了两道弧。\n\n「第一课。先学会停，再比谁快。」"],
-	"hidden_cache_entry_valley_upper": [Part.CACHE, "旧升降架工具箱", "扳手底下压着一块蜡，捏一下就软了。\n原来修升降架的人也得自己滑着回去。"],
+	"hidden_cache_training_peak": [Part.PACK, "松脂蜡旧包", "袋底的松脂蜡裹着一片木头。\n师父在上面刻了两道弧。\n\n「第一课。先学会停，再比谁快。」"],
+	"hidden_cache_entry_valley_upper": [Part.CACHE, "压着板蜡的铁箱", "扳手底下压着一块蜡，捏一下就软了。\n原来修升降架的人也得自己滑着回去。"],
 	"hidden_cache_entry_observatory": [Part.CAIRN, "师父的测风罗盘", "盘背刻满密密的短线。\n师父每来一次就添一笔，\n最后两笔挤到了背带底下。"],
 	"viaduct_last_mailbag": [Part.MAIL, "末班邮袋", "车资还缝在夹层里。\n收件人写着「桥下值班房」，\n信封背面画了一扇亮窗。"],
 	"back_mountain_mail": [Part.POSTMARK, "熏黑的邮戳", "烘信人最后盖的一戳，煤黑印在信封背面。\n正面朝着火烘，墨水一点没花。"],
@@ -22,7 +22,7 @@ const ITEMS := {
 
 	"hidden_cache_glacier_lock": [Part.CAIRN, "守夜人暗格", "一片星纹木牌，裹在头盔的旧绒里。\n\n「第二课。雪印上积了几粒新雪？\n猜猜我走了多久。」"],
 	"glacier_high_route_patrol_cache": [Part.PACK, "旧巡山人的腰包", "系口用了两截红布。一个结打得紧，\n另一个小得只够套住孩子的手腕。"],
-	"hidden_cache_glacier_archive": [Part.MAIL, "第一锁测绘袋", "把透晶片压在图上，山腹多出一行细字。\n「今夜替岚爪巡半圈。」"],
+	"hidden_cache_glacier_archive": [Part.MAIL, "夹着透晶的图袋", "把透晶片压在图上，山腹多出一行细字。\n「今夜替岚爪巡半圈。」"],
 	"cirque_blue_core": [Part.CRYSTAL, "蓝冰层样", "隔着一掌厚的蓝冰，我认出师父的红线。\n大封雪那年，雪一下子盖过了整根路桩。"],
 	Relics.CLASP_FLAG: Relics.GOODS[Relics.CLASP_FLAG],
 	Relics.MATCH_FLAG: Relics.GOODS[Relics.MATCH_FLAG],
@@ -43,9 +43,9 @@ const ITEMS := {
 	"abbey_prism": Relics.GOODS.abbey_prism,
 
 	"hidden_cache_upper_cave": [Part.CACHE, "结冰的木片", "木片上结的冰化开了，\n第三道刻线比前两道短。\n\n「第四课。敲完别急，等人家答。」"],
-	"hidden_cache_chain_memory": [Part.CACHE, "锁链测绘匣", "纸上原来画着一条绷直的链。\n师父划掉一截，添了道石槽。\n那一笔划得重，纸背都凸了起来。"],
+	"hidden_cache_chain_memory": [Part.CACHE, "回链图匣", "纸上原来画着一条绷直的链。\n师父划掉一截，添了道石槽。\n那一笔划得重，纸背都凸了起来。"],
 	"underice_inspection_box": [Part.CACHE, "检修员的铁匣", "检修员用黄铜铸了枚交班筹。\n巨人的掌印缩得这样小，\n我一握拳，就把它藏住了。"],
-	"foundry_third_impression": [Part.CACHE, "第三锁的空印模", "锁面三道杠，翻过来却是半个掌印。\n那天浇铸时，他的手还托在下面。"],
+	"foundry_third_impression": [Part.CACHE, "反面的空印模", "锁面三道杠，翻过来却是半个掌印。\n那天浇铸时，他的手还托在下面。"],
 	"foundry_return_chime": [Part.FORKS, "报平安的音叉", "矿工把叉柄抵在冰壁上。一长，两短。\n远在湖面的人听见，\n就知道这一班都回来了。"],
 	"back_mountain_echo": [Part.FORKS, "一对听音叉", "听铃人下班前，把一支留在井口，\n另一支递给了接班的姑娘。两支靠拢，\n我连袖口的颤动都听得见。"],
 	"well_prism_part": [Part.CRYSTAL, "冰瀑透晶片", "冰瀑磨圆了镜片的棱角。往眼前一遮，\n水花分成了千万颗亮晶晶的珠子。"],

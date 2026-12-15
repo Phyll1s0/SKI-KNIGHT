@@ -24,9 +24,9 @@ const Slots := preload("res://autoload/EquipmentManager.gd").Slot
 const OATH := -1
 const OFFERS := {
 	Slots.HELMET: ["头盔","碰撞减伤 30% · 击退减半",HELMET_COST],
-	Slots.SUIT: ["高级雪服","抵御严寒",SUIT_COST],
-	Slots.SNOWBOARD: ["疾滑双板","极速 +150",SNOWBOARD_COST],
-	Slots.GOGGLES: ["雪镜 II","照明 · 攻击范围 +20%",GOGGLES_UPGRADE_COST],
+	Slots.SUIT: ["星纹雪服","抵御严寒",SUIT_COST],
+	Slots.SNOWBOARD: ["乘风双板","极速 +150",SNOWBOARD_COST],
+	Slots.GOGGLES: ["照夜雪镜","照明 · 攻击范围 +20%",GOGGLES_UPGRADE_COST],
 	OATH: ["冰脉刃","有雪势时近战 +10%",ICE_PULSE_OATH_COST],
 }
 @onready var shop_panel: Leaf = $ShopCanvas/ShopPanel

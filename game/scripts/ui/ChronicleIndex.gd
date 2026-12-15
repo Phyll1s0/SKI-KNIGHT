@@ -200,7 +200,7 @@ func bind(volume: int, id: String, loose: Array[String]) -> void:
 		if not mark.disabled and Exposure.developed(_slots[i]):
 			_prints[_slots[i]] = Exposure.first_print(_slots[i])
 		mark.mouse_default_cursor_shape = CURSOR_ARROW if mark.disabled else CURSOR_POINTING_HAND
-		mark.tooltip_text = entry.get("title", "")
+		mark.tooltip_text = Story.display_title(entry) if not entry.is_empty() else ""
 		mark.queue_redraw()
 	_thread.visible = not personal
 	_thread.queue_redraw()

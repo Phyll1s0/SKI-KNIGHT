@@ -84,7 +84,7 @@ func _check_fitted_pages() -> void:
 	_expect("极速 850" in _effects(page) and "平行式" not in _effects(page) and "→" not in _effects(page),
 		"the board reads the current speed, not a progression chart")
 	page._select(LENS)
-	_expect("雪镜 II" == page.item.text and "+40%" in _effects(page) and "+30%" in _effects(page),
+	_expect("照夜雪镜" == page.item.text and "+40%" in _effects(page) and "+30%" in _effects(page),
 		"the upgraded and fitted lens includes attack and reach")
 	GameManager.set_story_flag("refit_felt_2", false)
 	page._select(HELMET)
@@ -300,7 +300,7 @@ func _run() -> void:
 	page._move(1)
 	_expect(page.selected == BOARD and "二段跳" not in _effects(page), "only learned turns appear")
 	page._select(LENS)
-	_expect(NotificationManager.LENS not in _effects(page) and "雪镜 II" not in _effects(page), "loose parts never preview another tier")
+	_expect(NotificationManager.LENS not in _effects(page) and "照夜雪镜" not in _effects(page), "loose parts never preview another tier")
 	for skill in [SkillManager.Skill.PARALLEL_SKIING, SkillManager.Skill.BACK_FLIP, SkillManager.Skill.CARVING]:
 		SkillManager.unlock(skill)
 	page._select(BOARD)

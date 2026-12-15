@@ -714,7 +714,7 @@ func _enter_crucible() -> void:
 func _record_boss3_identity() -> void:
 	StoryLogManager.record_entry(
 		_BOSS3_IDENTITY_ENTRY_ID,
-		"第三守锁者：奥尔玛",
+		"链下的奥尔玛",
 		"他拿脊背压着两道锁链。每挪一步，头顶的横梁就往下沉一寸。" + "\n\n" + _BOSS3_INTRO_QUOTE,
 		"铸锁炉心",
 		"守锁者身份"

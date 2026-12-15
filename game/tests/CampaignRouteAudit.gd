@@ -283,7 +283,7 @@ func _check_lesson_rewards() -> void:
 	while NotificationManager.is_busy():
 		await get_tree().process_frame
 	toast.visibility_changed.disconnect(remember)
-	_check(titles == ["路标 1/5", "缓冲绒  ·  路标 2/5", "松脂蜡  ·  路标 3/5", "路标 4/5", "缓冲绒  ·  路标 5/5"],
+	_check(titles == ["路标 1/5", "暖帽绒  ·  路标 2/5", "松脂蜡  ·  路标 3/5", "路标 4/5", "暖帽绒  ·  路标 5/5"],
 		"the queued title remembers the fragment count at pickup, even on a reversed trail: %s" % [titles])
 	_check(bonuses == ["", "", "刹车蓄势 +0.15 秒", "", "晨曦发色"],
 		"only the third and fifth finds in pickup order carry a bonus: %s" % [bonuses])

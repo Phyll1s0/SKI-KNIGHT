@@ -310,7 +310,7 @@ position = Vector2(300, 840)
 
 [node name="SupplyPointWorkshop" parent="." instance=ExtResource("20")]
 position = Vector2(380, 840)
-display_name = "工坊补给点"
+display_name = "匠棚补给点"
 cooldown_seconds = 16.0
 
 ; ─ 平行式滑雪技能门（Zone1→Zone2 分界，无技能无法进入风暴地带）──
@@ -322,7 +322,7 @@ safe_side = 1
 
 [node name="WorkshopMerchantBossApproach" parent="." instance=ExtResource("13")]
 position = Vector2(3510, 231)
-shop_name = "风门前庭·装备工坊"
+shop_name = "风门前庭·避风匠棚"
 shop_role = 1
 has_bench = true
 

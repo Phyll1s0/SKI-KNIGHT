@@ -342,7 +342,7 @@ func _init() -> void:
 			"verb": "合齿"
 		}
 	)
-	stop(saw_cradle, 2, "record", "wood_index", "上料号", {"story": "收工时，空筐还在原地打转。\n锯坊早熄了灯，瀑布后头却咔嗒、咔嗒，响了一夜。"})
+	stop(saw_cradle, 2, "record", "wood_index", "瀑布后的空筐", {"story": "收工时，空筐还在原地打转。\n锯坊早熄了灯，瀑布后头却咔嗒、咔嗒，响了一夜。"})
 	stop(saw_bridge, 4, "relic", "post_winch_gear")
 	stop(
 		lantern_room,
