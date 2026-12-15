@@ -346,7 +346,10 @@ func _court(x: int, room: String, actor: String, flag: String) -> bool:
 		_fail("unsaved victory: " + room)
 		return false
 	_check_keeper_memory(room, saved)
-	var line: String = {"star_vault":"牵绳", "wind_chapel":"铁梯", "chain_crucible":"横梁",
+	var entries: Dictionary = saved.story_log.entries
+	var line: String = {"star_vault":"整星" if saved.story_flags.get(StoryLogManager.LENS_FLAG, false) else "松了口",
+		"wind_chapel":"门帘添了绒" if entries.has("woven_shelter") else "铁梯",
+		"chain_crucible":"抢了半拍" if entries.has("organ_stop") else "横梁",
 		"crown_sanctum":"他们叫我王。其实，我只是最后一扇门。"}[room]
 	var echo := rider.get_parent().get_node_or_null("HUD/Echo") as Voice
 	var keeper: String = {"star_vault":"岚爪", "wind_chapel":"赫尔岑", "chain_crucible":"奥尔玛",
@@ -355,6 +358,10 @@ func _court(x: int, room: String, actor: String, flag: String) -> bool:
 		and echo.speaker.get_theme_font("font") == Voice.Ink.BRUSH_FACE
 		and echo.line.get_theme_font("font") == Voice.Ink.PRINT_FACE,
 		"the open door leaves one signed, readable echo in " + room)
+	var postscript: String = {"整星":"boss_identity_first_lock", "门帘添了绒":"boss_identity_second_lock",
+		"抢了半拍":"boss_identity_third_lock"}.get(line, "")
+	if not postscript.is_empty():
+		_expect(echo != null and echo.line.text in entries[postscript].body, "the special echo matches the saved line in " + room)
 	_expect(saved.gold == purse + reward and GameManager.gold == saved.gold,
 		room + " deposits the full purse before saving, without a second payout")
 	await _stop_at(2580 if room == "star_vault" else 2950)
@@ -617,10 +624,28 @@ func _descend() -> void:
 		_expect(across > 0.0 and across < 0.78, trail + " shows the next slope before the boundary: " + str(across))
 	if StoryLogManager.is_read("under_lake_signal"):
 		await _ring_home_bell()
+	if not await _visit_home(): return
 	_expect(not GameManager.developer_mode_enabled and not get_tree().paused, "normal play resumes")
 	for fault in failures: push_error(fault)
 	if failures.is_empty(): print("HOMECOMING_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _visit_home() -> bool:
+	var before := StoryLogManager.get_read_count()
+	var echo := GameManager.has_story_flag("home_bell_answered")
+	await _stop_at(116)
+	_expect(InteractionFocus.focused == rider.get_parent().get_node("HomeDoor"), "return to the lit door")
+	await _tap(KEY_F)
+	if not await _arrive("IntroCabin"): return false
+	var cabin := rider.get_parent()
+	_expect(cabin.has_node("Supper") and not cabin.has_node("CabinControls"), "the two bowls replace the tutorial on return")
+	await _stop_at(318)
+	_expect(InteractionFocus.focused == cabin.get_node("PaperNote"), "the first letter can still be collected")
+	if not await _cross_pass("EndingVillage"): return false
+	await _frames(42)
+	_expect(not rider.get_parent().has_node("HUD/Echo") and StoryLogManager.get_read_count() == before
+		and GameManager.has_story_flag("home_bell_answered") == echo, "the reunion and chimes do not replay")
+	return true
 
 func _ring_home_bell() -> void:
 	var village := rider.get_parent()

@@ -25,9 +25,9 @@ anchor_top = 0.5
 anchor_right = 0.19
 anchor_bottom = 0.5
 offset_left = -160.0
-offset_top = -200.0
+offset_top = -231.0
 offset_right = 160.0
-offset_bottom = 228.0
+offset_bottom = 231.0
 theme_override_constants/separation = 9
 
 [node name="Title" type="Label" parent="VBox"]
@@ -43,6 +43,11 @@ theme_override_font_sizes/font_size = 18
 
 [node name="EquipmentBtn" type="Button" parent="VBox"]
 text = "雪具"
+custom_minimum_size = Vector2(320, 48)
+theme_override_font_sizes/font_size = 18
+
+[node name="BackpackBtn" type="Button" parent="VBox"]
+text = "背包"
 custom_minimum_size = Vector2(320, 48)
 theme_override_font_sizes/font_size = 18
 

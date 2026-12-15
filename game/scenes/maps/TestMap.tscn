@@ -82,12 +82,12 @@ point_name = "FromCabin"
 
 [node name="VillageRoad" parent="." instance=ExtResource("7")]
 landing_runout = -72.0
-position = Vector2(-490, 704)
+position = Vector2(-490, 680)
 target_scene = "res://scenes/maps/EndingVillage.tscn"
 spawn_point_name = "FromTraining"
 
 [node name="FromVillage" type="Marker2D" parent="."]
-position = Vector2(-386, 672)
+position = Vector2(-313, 656)
 script = ExtResource("8")
 point_name = "FromVillage"
 
@@ -109,20 +109,11 @@ position = Vector2(200, 656)
 [node name="GroundLeft" type="StaticBody2D" parent="."]
 
 [node name="Shape" type="CollisionPolygon2D" parent="GroundLeft"]
-polygon = PackedVector2Array(-580, 721, -460, 716, -310, 693, -198, 661, -96, 645, 12, 653, 52, 658, 97, 672, 136, 679, 174, 680, 425, 680, 530, 675, 614, 660, 705, 637, 756, 632, 815, 641, 900, 680, 950, 701, 978, 708, 1008, 708, 1040, 698, 1080, 680, 1230, 680, 1230, 1160, -580, 1160)
+polygon = PackedVector2Array(-580, 680, -224, 680, -167, 678, -88, 664, -38, 659, 14, 661, 60, 668, 122, 678, 174, 680, 425, 680, 530, 675, 614, 660, 705, 637, 756, 632, 815, 641, 900, 680, 950, 701, 978, 708, 1008, 708, 1040, 698, 1080, 680, 1230, 680, 1230, 1160, -580, 1160)
 
 [node name="Visual" type="Polygon2D" parent="GroundLeft"]
 z_index = -2
 color = Color(0.39, 0.53, 0.68, 1.0)
-
-[node name="CabinEaves" type="Sprite2D" parent="."]
-texture = ExtResource("post_house")
-z_index = -5
-centered = false
-position = Vector2(-287, 438)
-modulate = Color(0.93, 0.96, 1, 1)
-texture_filter = 5
-scale = Vector2(0.58, 0.58)
 
 [node name="WallLeft" type="StaticBody2D" parent="."]
 position = Vector2(-568, 460)

@@ -311,7 +311,7 @@ const DUELS := {
 	"chain_crucible":{"cue":"Giant","flag":"boss3_defeated","actor":^"AvalancheGiantBoss"},
 	"crown_sanctum":{"cue":"King","flag":"final_boss_defeated","actor":^"SnowKingBoss"},
 }
-const NEIGHBOURS := {"IntroCabin":"MainMenu","EndingVillage":"Hearth","Victory":"Hearth",
+const NEIGHBOURS := {"IntroCabin":"MainMenu","Victory":"Hearth",
 	"ForestPost":"TestMap","RimeWorks":"GlacierMaze","WindAbbey":"BlizzardHighlands",
 	"ChimeFault":"IceCave","MoonTraverse":"SnowyPeak",
 	"NewGameIntro":"MainMenu","PackTraverse":"TestMap","NorthTraverse":"BlizzardHighlands"}
@@ -322,8 +322,11 @@ const ENTRY_OPEN_AIR := ["training_yard","training_ridge","mountain_pass","cedar
 
 func score_for(scene_name: String, room: String, scene: Node) -> String:
 	# The prelude continues indoors. Re-entering from the snow is not a new game.
-	if scene_name == "IntroCabin" and _score_key == "TestMap":
-		return "TestMap"
+	if scene_name in ["IntroCabin", "EndingVillage"]:
+		if GameManager.has_story_flag("descent_homecoming_complete"):
+			return "Hearth"
+		if scene_name == "EndingVillage" or _score_key == "TestMap":
+			return "TestMap"
 	if DUELS.has(room) and not GameManager.has_story_flag(DUELS[room].flag):
 		var actor := scene.get_node_or_null(DUELS[room].actor)
 		if actor:

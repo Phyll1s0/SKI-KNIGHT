@@ -101,6 +101,11 @@ const ACTIONS := [
 		],
 	},
 	{
+		"action": "open_pack",
+		"label": "背包",
+		"default_binding": {"kind": "key", "keycode": KEY_B},
+	},
+	{
 		"action": "open_story_log",
 		"label": "剧情日志",
 		"default_binding": {"kind": "key", "keycode": KEY_N},
@@ -302,7 +307,12 @@ func _get_primary_binding(action_name: String) -> Dictionary:
 	if custom_bindings.has(action_name):
 		return _normalize_binding(custom_bindings[action_name])
 	var entry: Dictionary = _action_meta.get(action_name, {})
-	return _normalize_binding(entry.get("default_binding", {}))
+	var binding := _normalize_binding(entry.get("default_binding", {}))
+	# Existing saves may already have put a movement or combat action on B.
+	# Respect that choice; the pack remains on both menus until rebound.
+	if action_name == "open_pack" and binding in custom_bindings.values():
+		return {}
+	return binding
 
 func _get_all_bindings(action_name: String) -> Array[Dictionary]:
 	var bindings: Array[Dictionary] = []

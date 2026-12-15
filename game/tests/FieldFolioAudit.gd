@@ -19,7 +19,7 @@ func _run() -> void:
 	await _frames(20)
 	for ch in "雪誓徽记剧情日志回锋纹逆风留言第一守锁者岚爪回铃手记瞭望台·":
 		_expect(load(FOLIO.INK.BRUSH).has_char(ch.unicode_at(0)), "brush glyph " + ch)
-	for line in ["驮橇行商", "货单", "守锁工坊", "整备", "风雪针样", "显示", "声音", "操控", "辅助", "察看", "点火", "登篮", "返航", "山路拾遗"]:
+	for line in ["驮橇行商", "货单", "守锁工坊", "整备", "风雪针样", "显示", "声音", "操控", "辅助", "察看", "点火", "登篮", "返航", "山路拾遗", "背包", "修板匠", "改良", "招式"]:
 		_check_type(line, FOLIO.INK.BRUSH_FACE)
 	_check_type("舊巡山廊", FOLIO.INK.PRINT_FACE)
 	var title := Label.new()
@@ -193,8 +193,21 @@ func _check_field(map) -> void:
 	_expect(not book.visible and not get_tree().paused, "journal key resumes skiing")
 	var kit = map.get_node("HUD/FieldKit")
 	await _pad(JOY_BUTTON_DPAD_DOWN)
+	_expect(kit.visible and kit.strip.get_child_count() == 1 and kit.caption.text == "回锋纹",
+		"only the pinned oath appears in the field, empty sockets remain at camp")
 	await _pad(JOY_BUTTON_DPAD_DOWN)
-	_expect(kit.visible and kit.strip.get_child(1).has_focus(), "down moves the read-only field strip")
+	_expect(kit.visible and kit.strip.get_child(0).has_focus(), "down wraps a single pin")
+	await _pad(JOY_BUTTON_B)
+	SnowOathManager.unlock_oath("light_snow_blade", false)
+	_expect(SnowOathManager.set_loadout(["return_edge", "light_snow_blade"]), "two worn pins")
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	_expect(kit.visible and kit.strip.get_child_count() == 2 and kit.strip.get_child(1).has_focus(),
+		"down moves the read-only field strip")
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	_expect(kit.heading.text == "雪具" and kit.strip.get_child_count() == 1, "one worn pair, no empty gear sockets")
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	_expect(kit.heading.text == "雪誓徽记", "no placeholder page for unlearned moves")
 	await _pad(JOY_BUTTON_B)
 	_expect(not kit.visible and not get_tree().paused, "close the field strip")
 

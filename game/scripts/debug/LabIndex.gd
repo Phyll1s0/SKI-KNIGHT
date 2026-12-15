@@ -46,8 +46,7 @@ const STOPS := {
 	"BlizzardHighlands":
 	{
 		"SavePoint1": "高地营火",
-		"WorkshopMerchant": "工坊商人",
-		"WorkshopMerchantBossApproach": "前庭商人",
+		"WorkshopMerchantBossApproach": "前庭工坊",
 		"RunMouth": "风旗起点",
 		"RunFinish": "风旗终点",
 		"CourtMouth": "寒冰守卫门前",

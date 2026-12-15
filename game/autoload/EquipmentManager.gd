@@ -107,6 +107,24 @@ func parts_available(slot: Slot) -> int:
 func refit_equipped(slot: Slot) -> bool:
 	return slot == Slot.SNOWBOARD or has_equipment(slot)
 
+# The starter pair is always worn, even before the first purchase.
+func worn_slots() -> Array[Slot]:
+	var worn: Array[Slot] = []
+	for slot: Slot in REFITS:
+		if refit_equipped(slot):
+			worn.append(slot)
+	return worn
+
+func refit_effect(slot: Slot) -> String:
+	var value := refit_bonus(slot)
+	if slot == Slot.HELMET:
+		value = roundi(100 * (1.0 - knockback_received_multiplier()))
+	elif slot == Slot.GOGGLES:
+		value = roundi(100 * attack_range_bonus())
+	if value == 0:
+		return ""
+	return "+%d%s" % [value, "" if slot == Slot.SUIT else "%"]
+
 func can_refit(slot: Slot) -> bool:
 	return refit_equipped(slot) and refit_rank(slot) < MAX_REFIT and parts_available(slot) > 0
 
@@ -197,10 +215,10 @@ func collision_damage_reduction() -> float:
 		_: return 0.0
 
 # 头盔：减少受击时的横向击退速度
-func knockback_received_multiplier(added_ranks := 0) -> float:
+func knockback_received_multiplier() -> float:
 	if not has_equipment(Slot.HELMET):
 		return 1.0
-	var bonus := refit_bonus(Slot.HELMET) + added_ranks * int(REFITS[Slot.HELMET].step)
+	var bonus := refit_bonus(Slot.HELMET)
 	return (0.5 - bonus * 0.01) * (0.8 if fitted(Slot.HELMET) else 1.0)
 
 # 头盔：减少坠落伤害
@@ -234,6 +252,10 @@ func max_speed_bonus() -> float:
 	match equipment_level[Slot.SNOWBOARD]:
 		1: return 150.0
 		_: return 0.0
+
+# The board page and the movement cap must include the very same earned bonuses.
+func ski_speed() -> float:
+	return BASE_SKI_SPEED + max_speed_bonus() + SkillManager.parallel_speed_bonus()
 
 # 高级雪服：防寒（布尔值）
 func is_cold_proof() -> bool:

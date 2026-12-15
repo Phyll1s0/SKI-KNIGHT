@@ -586,7 +586,7 @@ display_name = "右侧营地补给点"
 cooldown_seconds = 18.0
 
 [node name="ShopMerchantRight" parent="." instance=ExtResource("12")]
-position = Vector2(2920, 860)
+position = Vector2(3628, 711)
 shop_name = "冰川迷宫·守锁工坊"
 shop_role = 1
 

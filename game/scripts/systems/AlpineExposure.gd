@@ -22,7 +22,7 @@ const CIRQUE_SHELVES := ["SealedIceArchiveShelf", "EastCirque/LockSpur", "EastCi
 	"EastCirque/LateralMoraine", "EastCirque/CorePocket", "EastCirque/FallenSerac", "SecretRoom", "BossRoomCeiling"]
 # x, grove illustration, height in world units. Leave junctions, landmarks and arenas open.
 const GROVES := [
-	[[535,0,135],[855,3,96],[3188,0,185],[3480,3,127],[3920,0,105],[5580,3,118],[7370,0,154]],
+	[[-172,0,197],[37,3,109],[535,0,135],[855,3,96],[3188,0,185],[3480,3,127],[3920,0,105],[5580,3,118],[7370,0,154]],
 	[[330,1,142],[1060,1,100],[2420,3,115]],
 	[[310,2,149],[1590,2,104],[2510,2,72],[3320,2,128]],
 	[[570,3,82],[1250,5,96],[2200,5,119],[5150,5,72]],

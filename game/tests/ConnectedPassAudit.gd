@@ -25,10 +25,15 @@ func _run() -> void:
 	get_tree().current_scene = cabin
 	await _frames(12)
 	Input.action_press("move_right")
-	for i in 300:
+	var crossed_village := false
+	for i in 730:
 		await _frames(1)
-		if SceneManager.is_transitioning(): break
+		var street := get_tree().current_scene
+		if not is_instance_valid(street): continue
+		if street.name == &"EndingVillage": crossed_village = true
+		if street.name == &"TestMap": break
 	Input.action_release("move_right")
+	_expect(crossed_village, "holding right passes through the village before training")
 	await _frames(255)
 	var map = get_tree().current_scene
 	if map.scene_file_path != MAPS+"TestMap.tscn":

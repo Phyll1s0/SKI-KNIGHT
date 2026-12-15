@@ -1,5 +1,6 @@
 extends "res://scripts/systems/BaseMap.gd"
 
+const Foothills := preload("res://scripts/systems/FoothillVista.gd")
 const PANES := [Rect2(357, 170, 478, 427), Rect2(1699, 318, 102, 140)]
 @onready var _flurries := Node2D.new()
 @onready var _bell: Area2D = $PracticeBell
@@ -7,11 +8,22 @@ var _answer: Tween
 
 func _ready() -> void:
 	super._ready()
+	var homecoming := GameManager.has_story_flag("descent_homecoming_complete")
+	if homecoming:
+		add_child(preload("res://scripts/systems/HomeTable.gd").new())
+	if homecoming or GameManager.has_story_flag("village_departure") or SceneManager.get_spawn_point_name() == "FromVillage":
+		$CabinControls.queue_free()
+		$SavePointStart.quiet_arrival = false
 	GameManager.enter_room(scene_file_path, "intro_cabin", "山脚小屋")
 	# The tabletop is a jumpable prop, not a separate storey.
 	$PaperNote.countertop = $Table
 	$HUD/TrailGauge.hide()
 	$HUD/SnowParticles.hide()
+	if Foothills.aurora_visible():
+		var aurora := Node2D.new()
+		aurora.name = "Aurora"
+		aurora.draw.connect(_draw_night.bind(aurora))
+		$Background.add_child(aurora)
 	$Background.add_child(_flurries)
 	_flurries.draw.connect(_draw_glass)
 	_bell.draw.connect(_draw_cord)
@@ -56,6 +68,20 @@ func _process(delta: float) -> void:
 	_flurries.visible = TrailOptions.values.snow
 	if _flurries.visible:
 		_flurries.queue_redraw()
+
+
+# One view per window. Crop at the sash, never paint over the timber.
+func _draw_night(glass: Node2D) -> void:
+	for frame: Rect2 in [Rect2(353, 166, 486, 438), Rect2(1694, 342, 112, 120)]:
+		var large := frame.size.x > 200
+		var sky := Vector2(219, 7) if large else Vector2(674, 81)
+		var step := 1.36 if large else 1.95
+		var sash := Rect2(572, 384, 20, 16) if large else Rect2(1741, 396, 10, 10)
+		for x: Vector2 in [Vector2(frame.position.x, sash.position.x), Vector2(sash.end.x, frame.end.x)]:
+			for y: Vector2 in [Vector2(frame.position.y, sash.position.y), Vector2(sash.end.y, frame.end.y)]:
+				var pane := Rect2(x.x, y.x, x.y - x.x, y.y - y.x)
+				var source := Rect2(sky + (pane.position - frame.position) * step, pane.size * step)
+				glass.draw_texture_rect_region(Foothills.NIGHT, pane, source, Color(1, 1, 1, 0.94))
 
 
 # Work in the painted backdrop's coordinates, behind both wooden mullions.

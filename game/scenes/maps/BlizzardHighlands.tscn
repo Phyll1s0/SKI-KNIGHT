@@ -320,16 +320,11 @@ required_skill = 1
 hint_text = "雪里有两道平行的板痕"
 safe_side = 1
 
-; ─ 工坊商人（Zone1 安全地带，SavePoint1 旁边）──────────────────
-[node name="WorkshopMerchant" parent="." instance=ExtResource("13")]
-position = Vector2(460, 820)
-shop_name = "暴风雪高地·工坊"
-shop_role = 1
-
 [node name="WorkshopMerchantBossApproach" parent="." instance=ExtResource("13")]
 position = Vector2(3510, 231)
 shop_name = "风门前庭·装备工坊"
 shop_role = 1
+has_bench = true
 
 [node name="SupplyPointRidge" parent="." instance=ExtResource("20")]
 position = Vector2(1860, 838)

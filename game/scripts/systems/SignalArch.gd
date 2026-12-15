@@ -7,6 +7,23 @@ const BOTTOM := 484.0
 const DARK := Color("#0b1824")
 
 
+# The same open timberwork frames both sides of the village road.
+static func village_gate(mouth: Area2D) -> void:
+	const Bridge := preload("res://scripts/systems/TrailUnderpass.gd")
+	mouth.get_node("TrailProp").hide()
+	var gate := Sprite2D.new()
+	gate.name = "VillageGate"
+	gate.texture = Bridge.CROSSINGS
+	gate.region_enabled = true
+	gate.region_filter_clip_enabled = true
+	gate.region_rect = Bridge.TILES[Bridge.TRESTLE]
+	gate.offset.y = -gate.region_rect.size.y * 0.5
+	gate.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	gate.scale = Vector2.ONE * 0.214
+	gate.z_index = -4
+	mouth.add_child(gate)
+
+
 static func bell(parent: Node2D, height: float, z: int) -> Sprite2D:
 	var frame := place(parent, BELL, height, z)
 	var swing := ShaderMaterial.new()

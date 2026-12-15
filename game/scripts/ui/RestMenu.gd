@@ -6,13 +6,11 @@ var _did_pause_tree := false
 var _screen: Control = null
 var _status_label: Label = null
 var _skin_button: Button = null
-var _refit_button: Button
+var _pack_button: Button
 @onready var _caption := Label.new()
 @onready var _choices := HBoxContainer.new()
 const FOLIO := preload("res://scripts/ui/FieldFolio.gd")
 const INK := preload("res://scripts/ui/SummitUI.gd")
-const BENCH := preload("res://scripts/ui/RefitBench.gd")
-var _bench: BENCH
 
 const _BLONDE_SKIN_UNLOCK_FLAG := "heroine_blonde_skin_unlocked"
 const _BLONDE_SKIN_EQUIPPED_FLAG := "heroine_blonde_skin_equipped"
@@ -41,8 +39,8 @@ func open_menu() -> bool:
 	var room_name := GameManager.current_room_name
 	INK.set_title(_status_label, room_name if not room_name.is_empty() else "风雪暂歇")
 	_refresh_skin_button()
-	_show_bench(false)
-	_focus_choice(_refit_button)
+	_pack_button.grab_focus()
+	_focus_choice(_pack_button)
 	return true
 
 func close_menu() -> void:
@@ -63,6 +61,9 @@ func restore_and_save(persist_progress: bool = true) -> bool:
 	if restored:
 		close_menu()
 	return restored
+
+func open_backpack() -> bool:
+	return _browse("backpack_ui", "Backpack", "open_pack", "closed")
 
 func open_area_map() -> bool:
 	return _browse("full_map_ui", "Map", "open_map", "map_closed")
@@ -122,27 +123,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
 	if KeybindManager.panel_back(event):
-		if _bench != null and _bench.visible:
-			_show_bench(false)
-		else:
-			close_menu()
+		close_menu()
 		get_viewport().set_input_as_handled()
-
-func _show_bench(active: bool) -> void:
-	$Screen/Panel.visible = not active
-	if active:
-		if _bench == null:
-			_bench = BENCH.new()
-			_bench.name = "RefitBench"
-			_bench.back.connect(_show_bench.bind(false))
-			_screen.add_child(_bench)
-		_bench.open(true)
-	else:
-		if _bench != null:
-			_bench.hide()
-		var ready_parts := EquipmentManager.REFITS.keys().any(EquipmentManager.can_refit)
-		_refit_button.set_meta("caption","装备改良  ◆" if ready_parts else "装备改良")
-		_refit_button.grab_focus()
 
 func _build_ui() -> void:
 	var font := SceneManager.get_ui_font()
@@ -181,7 +163,8 @@ func _build_ui() -> void:
 	_choices.alignment = BoxContainer.ALIGNMENT_CENTER
 	_choices.add_theme_constant_override("separation",15)
 	content.add_child(_choices)
-	_refit_button = _choice("Refit","装备改良",EquipmentManager.gear_icon(EquipmentManager.Slot.SNOWBOARD),_show_bench.bind(true))
+	const Art := preload("res://scripts/systems/TrailHardware.gd")
+	_pack_button = _choice("Backpack","背包",_keepsake(Art.REGIONS[Art.Part.PACK]),open_backpack)
 	_choice("Oaths","雪誓徽记",FOLIO.icon(FOLIO.MOUNT),open_oath_menu)
 	_choice("Map","区域地图",_keepsake(Rect2(1040,510,486,500)),open_area_map)
 	_choice("StoryLog","手记",FOLIO.icon(FOLIO.LETTER),open_story_log)

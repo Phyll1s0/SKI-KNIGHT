@@ -303,10 +303,12 @@ func _on_boss2_defeated() -> void:
 	GameManager.set_story_flag(_BOSS2_DEFEATED_FLAG, true)
 	_set_ice_cave_portal_unlocked(true)
 	var ending := _BOSS2_DEFEAT_QUOTE
+	var echo := "她放平铜盾，露出一架垂进井里的铁梯。"
 	if StoryLogManager.is_read("woven_shelter"):
-		ending += "\n她捻起我袖上的红线：「门帘添了绒？这下能摘手套了。」"
+		echo = "她捻起我袖上的红线：「门帘添了绒？这下能摘手套了。」"
+		ending += "\n" + echo
 	StoryLogManager.add_postscript(_BOSS2_IDENTITY_ENTRY_ID, ending)
-	$HUD.show_echo("她放平铜盾，露出一架垂进井里的铁梯。", "赫尔岑")
+	$HUD.show_echo(echo, "赫尔岑")
 	SaveSystem.save()
 
 func _set_ice_cave_portal_unlocked(is_unlocked: bool) -> void:
@@ -325,7 +327,7 @@ func _setup_highland_rooms() -> void:
 		{
 			"id": "buried_watchtower",
 			"name": "被埋哨塔",
-			"landmark": "半埋塔楼、守锁工坊与冰刃藏室",
+			"landmark": "半埋塔楼、营火与冰刃藏室",
 			"challenge_flag": "hidden_cache_watchtower",
 			"rect": Rect2(0, -180, 1000, 1340),
 			"camera": Rect2(0, -180, 1500, 1180),

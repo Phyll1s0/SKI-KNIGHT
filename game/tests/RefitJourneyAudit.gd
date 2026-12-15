@@ -1,5 +1,6 @@
 extends "res://tests/SkiTraversalAudit.gd"
 
+const Pack := preload("res://scripts/systems/TrailPack.gd")
 const BOARD := EquipmentManager.Slot.SNOWBOARD
 const HELMET := EquipmentManager.Slot.HELMET
 const LENS := EquipmentManager.Slot.GOGGLES
@@ -10,6 +11,12 @@ func _effects(page: Control) -> String:
 	for cell in page.rows.find_children("*", "Label", true, false):
 		lines.append(cell.text)
 	return " ".join(lines)
+
+func _action(id: String) -> void:
+	var press := InputEventAction.new()
+	press.action = id
+	press.pressed = true
+	get_viewport().push_input(press)
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -68,42 +75,65 @@ func _check_fitted_pages() -> void:
 		SkillManager.unlock(skill)
 	for flag in ["cirque_cloud_spurs", "workshop_vane", "workshop_prism", "workshop_lune"]:
 		GameManager.set_story_flag(flag)
-	bench.open(true)
+	bench.open()
 	bench.slots[BOARD].pressed.emit()
 	var page := bench.details
 	await _frames(4)
-	_expect(page.rows.get_child_count() == 7 and page.rows.get_rect().end.y + 8 <= page.stock.position.y,
-		"all seven ski effects fit above the workshop stock")
-	_expect("极速 +150" in _effects(page) and "极速 +120" in _effects(page) and not page.action.visible,
-		"both speed gains are separate and a fully waxed pair cannot spend again")
+	_expect(page.rows.get_child_count() == 4 and page.rows.get_rect().end.y + 8 <= page.leave.position.y,
+		"all fitted effects fit above return")
+	_expect("极速 850" in _effects(page) and "平行式" not in _effects(page) and "→" not in _effects(page),
+		"the board reads the current speed, not a progression chart")
 	page._select(LENS)
 	_expect("雪镜 II" == page.item.text and "+40%" in _effects(page) and "+30%" in _effects(page),
 		"the upgraded and fitted lens includes attack and reach")
 	GameManager.set_story_flag("refit_felt_2", false)
 	page._select(HELMET)
-	_expect(page.action.visible and "68%  →  76%" in _effects(page), "liner preview accounts for the existing suspension")
-	page.action.pressed.emit()
+	_expect("+68%" in _effects(page) and "76%" not in _effects(page), "only the current reduction is visible")
+	bench.hide()
+	get_tree().paused = false
+	SceneManager.go_to("res://scenes/maps/EndingVillage.tscn")
+	await _frames(72)
+	var shop = get_tree().current_scene.get_node("SmithNpc")
+	await _ski(get_tree().current_scene.get_node("Player"), shop.position.x)
+	_press_interact()
+	var artisan = shop.bench
+	artisan.choices[HELMET].pressed.emit()
+	artisan.confirm.pressed.emit()
 	await _frames(14)
 	var clip = get_tree().get_first_node_in_group("gear_reveal")
-	_expect(clip != null and "68%  →  76%" in clip.gain and clip.elapsed < clip.TITLE,
+	_expect(clip != null and "+76%" in clip.gain and "→" not in clip.gain and clip.elapsed < clip.TITLE,
 		"the moving crest precedes the new total")
 	_press_interact()
 	await _frames(1)
-	_expect(is_instance_valid(clip) and clip.elapsed > clip.TITLE and not page.visible,
+	_expect(is_instance_valid(clip) and clip.elapsed > clip.TITLE and artisan.shelf.visible,
 		"fast-forward lands on the caption, not the shop underneath")
 	var back := InputEventJoypadButton.new()
 	back.button_index = JOY_BUTTON_B
 	back.pressed = true
 	get_viewport().push_input(back)
 	await _frames(15)
-	_expect(not is_instance_valid(clip) and get_tree().paused and bench.slots[HELMET].has_focus(),
-		"gamepad skip keeps the camp open on the same piece")
-	bench.slots[HELMET].pressed.emit()
-	_expect("+76%" in _effects(page) and not page.action.visible and
+	_expect(not is_instance_valid(clip) and get_tree().paused and artisan.choices[HELMET].has_focus(),
+		"gamepad skip keeps the workshop open on the same piece")
+	artisan.choices[HELMET].pressed.emit()
+	_expect("+76%" in _effects(artisan.details) and
 		is_equal_approx(EquipmentManager.knockback_received_multiplier(), 0.24),
 		"reading back a fitted helmet matches actual knockback")
+	shop.use_focused()
+	shop.use_focused()
+	_expect(not get_tree().paused, "leave the workshop")
 	bench.free()
-	get_tree().paused = false
+
+func _walk_to_exit(direction := "move_right") -> bool:
+	Input.action_press(direction)
+	for i in 390:
+		await get_tree().physics_frame
+		if SceneManager.is_transitioning(): break
+	Input.action_release(direction)
+	if SceneManager.is_transitioning(): return true
+	push_error("footpath blocked at " + str(get_tree().current_scene.get_node("Player").position))
+	get_tree().quit(1)
+	return false
+
 
 func _run() -> void:
 	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
@@ -114,19 +144,26 @@ func _run() -> void:
 	get_tree().root.add_child(cabin)
 	get_tree().current_scene = cabin
 	await _frames(10)
-	var portal = cabin.get_node("DoorPortal")
-	var target: String = portal.target_scene
 	_expect(InteractionFocus.focused == null, "no prompt competes with the first movement")
-	Input.action_press("move_right")
-	for frame in 270:
-		await get_tree().physics_frame
-		if SceneManager.is_transitioning():
-			break
-	Input.action_release("move_right")
-	if not SceneManager.is_transitioning():
-		push_error("ground route from the desk to the door is blocked")
+	if not await _walk_to_exit(): return
+	await _frames(104)
+	var street = get_tree().current_scene
+	if street.name != &"EndingVillage":
+		push_error("the cabin must open onto the village street")
 		get_tree().quit(1)
 		return
+	var target: String = street.get_node("ReturnToPass").target_scene
+	_expect(InteractionFocus.focused == street.get_node("HomeDoor") and not street.has_node("ReplyLedger"),
+		"the first step outside is the same door, not the ending")
+	_press_interact()
+	await _frames(88)
+	cabin = get_tree().current_scene
+	_expect(cabin.name == &"IntroCabin" and not cabin.has_node("CabinControls") and not cabin.has_node("Supper")
+		and absf(cabin.get_node("Player").position.x - cabin.get_node("FromVillage").position.x) < 1,
+		"back inside the door with no tutorial or automatic exit")
+	if not await _walk_to_exit(): return
+	await _frames(82)
+	if not await _walk_to_exit(): return
 	await _frames(106)
 	var map = get_tree().current_scene
 	_expect(map.scene_file_path == target and SceneManager._chapter.visible and
@@ -139,18 +176,11 @@ func _run() -> void:
 	await _frames(68)
 	_expect(not SceneManager.is_transitioning() and not get_tree().paused, "skip releases the rider")
 	_expect(GameManager.discovered_rooms.has(target), "chapter discovery recorded")
-	_expect(absf(map.get_node("Player").position.x - map.get_node("FromCabin").position.x) < 1, "entry stays level while idle")
 	var rider = map.get_node("Player")
-	Input.action_press("move_left")
-	await _frames(54)
-	Input.action_release("move_left")
-	_expect(rider.is_on_floor() and rider.position.x > -480 and rider.position.x < 140 and rider.position.y < 730,
-		"skiing towards the village stays on the snowbank: " + str(rider.position))
-	Input.action_press("move_left")
-	for i in 520:
-		await get_tree().physics_frame
-		if SceneManager.is_transitioning(): break
-	Input.action_release("move_left")
+	await _frames(240)
+	_expect(rider.is_on_floor() and absf(rider.position.x - map.get_node("FromVillage").position.x) < 1,
+		"the snowbank holds a stationary rider clear of the return gate")
+	if not await _walk_to_exit("move_left"): return
 	await _frames(65)
 	var village := get_tree().current_scene
 	if village.name != &"EndingVillage":
@@ -158,12 +188,9 @@ func _run() -> void:
 		get_tree().quit(1)
 		return
 	_expect(not GameManager.has_story_flag("ending_village_intro_seen") and not village.has_node("ReplyLedger"),"a first-act walk cannot consume the epilogue")
-	Input.action_press("move_right")
-	for i in 220:
-		await get_tree().physics_frame
-		if SceneManager.is_transitioning(): break
-	Input.action_release("move_right")
-	await _frames(200)
+	if not await _walk_to_exit(): return
+	_expect(not SceneManager.is_chapter_intro(), "the same village road does not replay act one")
+	await _frames(84)
 	map = get_tree().current_scene
 	if map.scene_file_path != target:
 		push_error("village road does not lead back to the first pass")
@@ -198,73 +225,113 @@ func _run() -> void:
 	_expect(rest.open_menu(), "open a real rest point")
 	var rest_disk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
 	_expect(rest_disk.player_hp==GameManager.player_max_hp and rest_disk.gold==gold,"camp arrival restores and saves before selecting a tile")
-	rest._refit_button.pressed.emit()
+	_expect(not rest._choices.has_node("Refit"), "the bell cannot consume parts")
+	rest._pack_button.pressed.emit()
 	await _frames(5)
-	var bench = rest._bench
+	var bag = get_tree().get_first_node_in_group("backpack_ui")
+	_expect(bag.visible and not rest.visible and bag.stacks.wax.amount == 1 and bag.amounts[0].text == "×1" and bag.wallet.text == str(gold),
+		"the bell opens the pack with the earned wax and gold")
+	_expect(bag.stacks.keys().size() == 2 and bag.stacks.has("trail"), "no skis or goggles in the bag")
+	bag.leave.pressed.emit()
+	_expect(get_tree().paused and rest._pack_button.has_focus(), "return to camp, without a second rest")
+	rest.close_menu()
 	const Art := preload("res://scripts/systems/TrailHardware.gd")
 	var pair := EquipmentManager.gear_icon(BOARD)
 	_expect(pair.region == Art.REGIONS[Art.Part.SKIS] and pair.get_width() == pair.get_height(),
 		"the fitting icon keeps both skis in proportion")
-	_expect(bench.is_visible_in_tree() and bench.selected == BOARD and bench.overview.visible
-		and not bench.details.visible, "the first page is a quiet gear shelf")
-	bench.slots[BOARD].pressed.emit()
-	var page = bench.details
-	_expect(page.visible and page.action.has_focus() and "0%  →  15%" in _effects(page),
-		"only the open workshop page previews the next rank")
-	page.action.pressed.emit()
+	if not await _walk_to_exit("move_left"): return
+	await _frames(76)
+	map = get_tree().current_scene
+	p = map.get_node("Player")
+	var shop = map.get_node("SmithNpc")
+	await _ski(p, shop.position.x)
+	_expect(InteractionFocus.focused == shop, "ski back to the village smith with the wax")
+	_press_interact()
+	var artisan = shop.bench
+	_expect(artisan.shelf.visible and artisan.choices.keys() == [BOARD, LENS],
+		"only the current pair and first goggles can be inspected")
+	artisan.choices[BOARD].pressed.emit()
+	_expect(artisan.confirm.has_focus() and artisan.cost.text == "松脂蜡", "confirm one wax")
+	_press_interact()
+	_expect(artisan.shelf.visible and EquipmentManager.parts_available(BOARD)==1, "cancel saves the wax")
+	artisan.choices[BOARD].pressed.emit()
+	artisan.confirm.pressed.emit()
+	artisan.confirm.pressed.emit()
 	var clip = get_tree().get_first_node_in_group("gear_reveal")
-	_expect(clip != null and "0%  →  15%" in clip.gain, "the reveal carries the change just applied")
+	_expect(clip != null and "+15%" in clip.gain and "→" not in clip.gain, "show only the gain just applied")
 	_expect(EquipmentManager.refit_bonus(BOARD) == 15 and not EquipmentManager.refit(BOARD)
 		and not EquipmentManager.has_equipment(BOARD), "refitting never unlocks the shop board")
 	await _watch_upgrade("初行双板")
-	_expect(get_tree().paused and bench.overview.visible and bench.slots[BOARD].has_focus(),
-		"the reveal gives the selected ski back to the resting rider")
-	bench.leave.pressed.emit()
-	rest.close_menu()
+	_expect(get_tree().paused and artisan.shelf.visible and artisan.choices[BOARD].has_focus(),
+		"the reveal returns to the artisan")
+	_press_interact()
+	_expect(not get_tree().paused and not Pack.contents().has("wax"), "no loose wax after fitting")
+	if not await _walk_to_exit(): return
+	await _frames(87)
+	map = get_tree().current_scene
+	p = map.get_node("Player")
+	bag = get_tree().get_first_node_in_group("backpack_ui")
+	_expect(map.scene_file_path == target and not GameManager.has_story_flag("ending_village_intro_seen")
+		and GameManager.respawn_scene == target and GameManager.gold == gold, "the visit does not move the checkpoint or cost gold")
 	var field = map.get_node("HUD/FieldKit")
-	for action in ["field_kit","move_right","move_left","ui_cancel"]:
-		var key := InputEventAction.new()
-		key.action = action
-		key.pressed = true
-		get_viewport().push_input(key)
-		await _frames(2)
-		if action == "move_right":
-			field.strip.get_child(0).pressed.emit()
-			_expect(field.details.visible and not field.details.action.visible and "15%" in _effects(field.details),
-				"the field page inspects the same rank without spending")
-			var back := InputEventAction.new()
-			back.action = "ui_cancel"
-			back.pressed = true
-			get_viewport().push_input(back)
-			_expect(not field.details.visible and field.strip.get_child(0).has_focus(), "only the gear page closes")
-		if action != "ui_cancel":
-			_expect(field.visible and get_tree().paused and field.gear==(action=="move_right"),"inspect kit: "+action)
+	_action("field_kit")
+	await _frames(2)
+	_expect(field.visible and get_tree().paused and field.page == field.Page.GEAR and field.pages.size() == 1,
+		"the field book has no empty badges or unlearned moves")
+	field.strip.get_child(0).pressed.emit()
+	_expect(field.details.visible and field.strip.get_child_count() == 2 and "15%" in _effects(field.details),
+		"the field page inspects the same rank without spending")
+	_action("ui_cancel")
+	_expect(not field.details.visible and field.strip.get_child(0).has_focus(), "only the gear page closes")
+	_action("ui_cancel")
 	_expect(not field.visible and not get_tree().paused,"kit returns control to the rider")
 	var pause = map._get_pause_menu()
 	pause.open_menu()
 	pause.get_node("VBox/EquipmentBtn").pressed.emit()
 	_expect(pause.kit.overview.visible and not pause.kit.details.visible, "no stat line on the pause shelf")
 	pause.kit.slots[BOARD].pressed.emit()
-	page = pause.kit.details
+	var page = pause.kit.details
 	_expect("初行双板" in page.item.text and "15%" in _effects(page), "the first pair remembers its real upgrade")
-	page._select(LENS)
-	_expect(page.item.text == "雪镜" and not page.action.visible and not page.stock.visible, "pause inspects gear without spending")
+	page._move(1)
+	_expect(page.item.text == "雪镜" and not pause.kit.slots[HELMET].visible and not pause.kit.slots[SUIT].visible, "skip the unowned helmet and suit")
 	_expect(NotificationManager.LENS not in _effects(page), "no future part in the gear book")
 	GameManager.has_goggles_part = true
 	GameManager.has_suit_fragment = true
-	page._select(SUIT)
-	_expect(NotificationManager.PATTERN in _effects(page) and "衣料" in _effects(page), "the paper pattern and samples are one fitting")
+	page._move(1)
+	_expect(page.selected == BOARD and "二段跳" not in _effects(page), "only learned turns appear")
 	page._select(LENS)
-	_expect(NotificationManager.LENS in _effects(page) and "雪镜 II" in _effects(page), "the loose lens belongs to the second goggles")
+	_expect(NotificationManager.LENS not in _effects(page) and "雪镜 II" not in _effects(page), "loose parts never preview another tier")
 	for skill in [SkillManager.Skill.PARALLEL_SKIING, SkillManager.Skill.BACK_FLIP, SkillManager.Skill.CARVING]:
 		SkillManager.unlock(skill)
 	page._select(BOARD)
 	var effects := _effects(page)
-	_expect("极速 +120" in effects and "二段跳" in effects and "刹车" in effects, "the moves share a page, not a single line")
+	_expect("极速 700" in effects and p.max_ski_speed == 700 and "二段跳" not in effects and "刹车" not in effects,
+		"the actual speed includes learned technique; skill names are not ski tiers")
 	page.leave.pressed.emit()
 	pause.kit.leave.pressed.emit()
 	_expect(pause.get_node("VBox/EquipmentBtn").has_focus(), "return restores equipment focus")
+	pause.get_node("VBox/BackpackBtn").pressed.emit()
+	_expect(bag.visible and bag.stacks.pattern.label == NotificationManager.PATTERN
+		and bag.stacks.lens_piece.label == NotificationManager.LENS, "both loose parts move to the pack")
+	bag.leave.pressed.emit()
+	_expect(get_tree().paused and pause.get_node("VBox/BackpackBtn").has_focus(), "bag returns to pause")
 	pause.close_menu()
+	_action("field_kit")
+	_action("move_right")
+	await _frames(2)
+	_expect(field.page == field.Page.MOVES and field.strip.get_child_count() == 3 and field.caption.text == "平行式",
+		"only the three earned turns appear on their own page")
+	var preview = field.strip.get_child(0).get_node("Sprite2D")
+	var initial: int = p.sprite.frame
+	var frame: int = preview.frame
+	await _frames(12)
+	_expect(preview.frame != frame and p.sprite.frame == initial and get_tree().paused,
+		"the preview moves, but the skier stays paused")
+	_action("ui_down")
+	_expect(field.caption.text == "后空翻" and field.detail.text == "二段跳", "browse a learned move")
+	_action("move_left")
+	_expect(field.page == field.Page.GEAR, "return from technique to gear")
+	_action("ui_cancel")
 	GameManager.story_flags.clear()
 	_expect(SaveSystem.load_save(), "load a refit save")
 	await _frames(72)

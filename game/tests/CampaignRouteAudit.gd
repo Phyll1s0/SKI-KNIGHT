@@ -392,7 +392,8 @@ func _check_post_road(map) -> void:
 	_check(p.position.distance_to(map.get_node("Mailbag").position) < 100, "a single normal jump reaches the postal reward")
 	_tap_interact()
 	await get_tree().process_frame
-	_check(GameManager.has_story_flag("viaduct_last_mailbag"), "mailbag reward can actually be collected on the bridge")
+	const Pack := preload("res://scripts/systems/TrailPack.gd")
+	_check("viaduct_last_mailbag" in Pack.contents(), "the mailbag goes into the pack on the bridge")
 	var mini = map.get_node("HUD/Minimap")
 	var local: Dictionary = mini._get_room_map_transform()
 	mini._minimap_scale = mini.SCALE_MIN
@@ -423,6 +424,8 @@ func _check_post_road(map) -> void:
 	_check(rest.is_open(), "postal inn has a usable rest menu")
 	_check(rest.restore_and_save(false), "the inn can confirm its rest action")
 	_check(GameManager.has_story_flag("viaduct_mail_delivered") and StoryLogManager.read_entries.has("viaduct_last_delivery"), "choosing to rest delivers the bag and records the reply")
+	_check("viaduct_last_mailbag" not in Pack.contents() and "viaduct_last_mailbag" in Pack.Finds.collected(),
+		"the delivered bag leaves the pack but remains in the collection")
 
 func _check_patrol_floor(map) -> void:
 	var rig := Node2D.new()

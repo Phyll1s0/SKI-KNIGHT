@@ -20,6 +20,9 @@ func _collect_patrol() -> bool:
 func _arrive(id: String) -> bool:
 	if not await super._arrive(id):
 		return false
+	# The ledger and the last negative only appear on the return trip.
+	if id == "EndingVillage" and not GameManager.has_story_flag("descent_homecoming_complete"):
+		return true
 	if _seen.has(id):
 		return true
 	_seen[id] = true
@@ -487,6 +490,19 @@ func _first_lock() -> bool:
 	if not await _court(696, "star_vault", "IceLynxBoss", "boss1_defeated"):
 		return false
 	await _leave_haul()
+	# The eastern snow door puts the tailor within a short return trip.
+	await _use(8140, "PassSnowDoor")
+	await _stop_at(3628)
+	if InteractionFocus.focused != rider.get_parent().get_node("ShopMerchantRight"):
+		_fail("the glacier tailor is out of reach at " + str(rider.position))
+		return false
+	await _tap(KEY_F)
+	await _tap(KEY_ENTER)
+	if not EquipmentManager.is_cold_proof():
+		_fail("the three swatches must make a coat before the wind")
+		return false
+	await _tap(KEY_F)
+	await _use(3456, "WestSnowDoor")
 	if not await _cross_pass("BlizzardHighlands"):
 		return false
 	await _rest(300)
@@ -494,11 +510,6 @@ func _first_lock() -> bool:
 
 
 func _wind_workshop() -> bool:
-	await _stop_at(460)
-	await _tap(KEY_F)
-	await _tap(KEY_ENTER)
-	_expect(EquipmentManager.is_cold_proof(),"the three swatches make a coat before the wind")
-	await _tap(KEY_F)
 	await _use(946)
 	await _use(1080)
 	await _use(1768)
@@ -1097,22 +1108,21 @@ func _saddles_and_refits() -> bool:
 	await _tap(KEY_F)
 	for i in 2:
 		await _tap(KEY_ENTER)
-	if get_tree().paused:
-		await _tap(KEY_F)
+	# Stay at the outfitter. Each fitted piece gives focus to the next
+	# job for which we brought a part; the bell no longer performs refits.
+	var shop = rider.get_parent().get_node("WorkshopMerchantBossApproach")
+	_expect(shop.has_open_panel() and shop.shop_panel.refit.has_focus(), "reach the craftswoman with all eight parts")
+	await _tap(KEY_ENTER)
+	for slot: EquipmentManager.Slot in EquipmentManager.REFITS:
+		for rank in EquipmentManager.MAX_REFIT:
+			await _tap(KEY_ENTER)
+			await _tap(KEY_ENTER)
+			_expect(EquipmentManager.refit_rank(slot) == rank + 1, "finish refit %d/%d" % [slot, rank])
+	await _tap(KEY_ESCAPE)
+	await _tap(KEY_ESCAPE)
 	await _stop_at(3000)
 	await _tap(KEY_F)
-	await _frames(26)
-	await _tap(KEY_ENTER)
-	for slot in 4:
-		for rank in 2:
-			await _tap(KEY_ENTER)
-			await _tap(KEY_ENTER)
-		if slot != 3:
-			await _tap(KEY_RIGHT)
 	await _tap(KEY_ESCAPE)
-	await _tap(KEY_ESCAPE)
-	for slot in 4:
-		_expect(EquipmentManager.refit_rank(slot) == 2, "finish refit " + str(slot))
 	if not await _cross_pass("IceCave"):
 		return false
 	await _stop_at(1670)
