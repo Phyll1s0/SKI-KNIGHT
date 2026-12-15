@@ -162,7 +162,6 @@ func _door(parent: Node2D, id: String, at: Vector2, lock: String) -> Area2D:
 	door.into_wall = true
 	door.timber_hatch = style==0
 	door.unlock_flag = lock
-	door.caption = plan.names[1]
 	parent.add_child(door)
 	ART.place(door,"Insignia",plan.mark,Vector2(20,-112 if style==0 else -67),Vector2(58,63),Color.WHITE,1)
 	return door

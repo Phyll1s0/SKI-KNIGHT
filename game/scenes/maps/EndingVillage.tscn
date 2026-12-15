@@ -170,26 +170,26 @@ position = Vector2(160, 650)
 [node name="GuideNpc" parent="." instance=ExtResource("6")]
 position = Vector2(370, 680)
 display_name = "守路老人"
-dialogue_text = "以前每到冬天，我们只教孩子往山下滑、往屋里躲。\n从明天起，总算能教他们怎样看风、怎样稳稳当当往山上走一回了。"
+dialogue_text = "从前教孩子滑雪，头一句总是「往山下滑」。\n今早他们问我，上坡怎么蹬。"
 response_flag = "mentor_action_line_complete"
-response_dialogue = "你师父这些年悄悄回山五趟——修训练坡、点融冰火、拨风标、重绕锁链，到了顶峰又转身替后来人留钥匙。\n她从来不是败在山顶，她是不肯让谁再一个人替整座山守夜。"
+response_dialogue = "你师父回山五趟，回来总管我借针。\n最后一回，她把两班人的名字缝在了同一面旗上。"
 portrait = 0
 
 [node name="SmithNpc" parent="." instance=ExtResource("6")]
 position = Vector2(586, 680)
 display_name = "铁匠"
-dialogue_text = "今早头一回听见北风停转，我这炉火也不再倒着往外扑烟。\n旧雪板要是肯留下来，我就挂在铁匠铺檐下，让过路人都知道，封死的雪山也是能滑出路来的。"
+dialogue_text = "北风停了，炉子总算不往我脸上扑烟了。\n你那副旧板，舍得给我挂在檐下吗？"
 response_flag = "three_lockkeeper_records_complete"
-response_dialogue = "岚爪、赫尔岑、奥尔玛——三块旧铜名牌我都照你带回的档案重新打好了。\n往后村里的孩子路过，会记住他们替山脚挡过什么，不再只把他们画成雪怪。"
+response_dialogue = "岚爪、赫尔岑、奥尔玛。三块铜牌都照你带回的旧册子打好了。\n有个小家伙天天来，非要自己描最后一笔。"
 quote_duration = 5.8
 portrait = 1
 
 [node name="ChildNpc" parent="." instance=ExtResource("6")]
 position = Vector2(854, 680)
 display_name = "村里的孩子"
-dialogue_text = "山顶真的有闪闪发亮的王冠吗？\n那我以后上山也要先看路标，不看王冠。"
+dialogue_text = "我在这儿等你的铃呢！"
 response_flag = "hidden_cache_trail_complete"
-response_dialogue = "我照着你带回来的旧地图，把五处藏补给的小路全抄进本子里了！\n等我长高一点，也要背着红布和干粮上山——不去找王冠，只去把每一盏路灯点亮。"
+response_dialogue = "五条小路，我都画下来啦！"
 portrait = 2
 
 [node name="ReturnToPass" parent="." instance=ExtResource("5")]

@@ -13,6 +13,9 @@ var _healing := 0.0
 var _pulse := 0.0
 @onready var respawn: Label = $RespawnLabel
 var _player: CharacterBody2D
+var _echo: Label
+var _echo_time := 0.0
+const ECHO_DURATION := 4.0
 
 func _ready() -> void:
 	add_child(preload("res://scripts/ui/FieldKit.gd").new())
@@ -42,6 +45,43 @@ func _ready() -> void:
 func _update_gold(amount: int) -> void:
 	wallet.text = str(amount)
 
+# The echo belongs to this slope, not the global inventory or the modal dialogue.
+func show_echo(line: String) -> void:
+	if not _echo:
+		_echo = Label.new()
+		_echo.name = "Echo"
+		_echo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_echo)
+		_echo.add_to_group("story_echo")
+		_echo.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		# Leave the snow line above and the interaction key below unobstructed.
+		_echo.offset_top = -101
+		_echo.offset_bottom = -57
+		_echo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_echo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_echo.add_theme_font_override("font", SceneManager.get_ui_font())
+		_echo.add_theme_font_size_override("font_size", 24)
+		_echo.add_theme_color_override("font_color", Color("#fff4dd"))
+		_echo.add_theme_color_override("font_outline_color", Color("#05151ef0"))
+		_echo.add_theme_constant_override("outline_size", 6)
+	_echo.text = line
+	_echo_time = 0.0
+	_echo.hide()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED and _echo:
+		_echo.hide()
+
+func _advance_echo(delta: float) -> void:
+	if GameManager.player_hp <= 0 or SceneManager.is_transitioning() or _echo_time >= ECHO_DURATION:
+		_echo.queue_free()
+		_echo = null
+		return
+	_echo.visible = not SceneManager.is_world_input_blocked() and not NotificationManager.is_busy()
+	if _echo.visible:
+		_echo_time += delta
+		_echo.modulate.a = smoothstep(0, 0.38, _echo_time) * smoothstep(0, 0.72, ECHO_DURATION - _echo_time)
+
 func _find_player() -> void:
 	_player = get_parent().get_node_or_null("Player") as CharacterBody2D
 	if _player == null:
@@ -50,6 +90,8 @@ func _find_player() -> void:
 	_player.respawned.connect(func(): respawn.text = "")
 
 func _process(delta: float) -> void:
+	if _echo:
+		_advance_echo(delta)
 	$SnowParticles.emitting = $SnowParticles.visible and TrailOptions.values.snow
 	if not is_instance_valid(_player):
 		return

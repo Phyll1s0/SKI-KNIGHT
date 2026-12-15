@@ -114,7 +114,7 @@ func _show_page(equipment: bool) -> void:
 			var recipe: Dictionary = EquipmentManager.REFITS[slot]
 			var perk := "%s +%d%s" % [recipe.stat,EquipmentManager.refit_bonus(slot),"" if slot==EquipmentManager.Slot.SUIT else "%"]
 			if slot == EquipmentManager.Slot.SNOWBOARD:
-				perk = "疾滑雪板" if EquipmentManager.has_equipment(slot) else "初行雪板"
+				perk = "疾滑双板" if EquipmentManager.has_equipment(slot) else "初行双板"
 				if EquipmentManager.refit_bonus(slot) > 0:
 					perk += "    ·    转向 +%d%%" % EquipmentManager.refit_bonus(slot)
 			elif slot == EquipmentManager.Slot.GOGGLES:
@@ -135,7 +135,7 @@ func _show_page(equipment: bool) -> void:
 			var item := SnowOathManager.get_definition(id)
 			_tile(FOLIO.pin(id), item.name, item.description, true, item.cost, item.category)
 		for i in SnowOathManager.get_remaining_capacity():
-			_tile(null,"未镶嵌","休息时可调整雪誓",false)
+			_tile(null,"空誓位","",false)
 	strip.get_child(0).grab_focus()
 
 func _tile(icon: Texture2D, title: String, description: String, active: bool,

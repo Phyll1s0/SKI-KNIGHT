@@ -21,8 +21,8 @@ z_index = -1
 script = ExtResource("2")
 
 [node name="PromptLabel" type="Label" parent="."]
+visible = false
 position = Vector2(-58, -48)
-text = "[F] 阅读纸条"
 theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(0.96, 0.93, 0.76, 1)
 theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
@@ -84,7 +84,7 @@ theme_override_styles/panel = SubResource("Style_note_panel")
 layout_mode = 2
 theme_override_constants/margin_left = 76
 theme_override_constants/margin_top = 54
-theme_override_constants/margin_right = 76
+theme_override_constants/margin_right = 120
 theme_override_constants/margin_bottom = 197
 
 [node name="VBox" type="VBoxContainer" parent="NoteCanvas/NotePanel/Margin"]
@@ -105,7 +105,6 @@ layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/line_spacing = 7
 autowrap_mode = 3
-text = "等风逆着天穹回流，山就快醒了。\n到那时，别留在山下。"
 theme_override_font_sizes/font_size = 22
 theme_override_colors/font_color = Color(0.137, 0.212, 0.271, 1)
 

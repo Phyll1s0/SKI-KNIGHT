@@ -4,7 +4,7 @@ const INITIAL_DELAY := 2.8
 const GAP_DURATION := 1.6
 const LESSONS := [
 	{"actions": ["move_left", "move_right"], "label": "移动"},
-	{"actions": ["brake"], "label": "按住刹车"},
+	{"actions": ["brake"], "label": "刹车"},
 	{"actions": ["jump"], "label": "跳跃"},
 	{"actions": ["attack"], "label": "攻击"},
 ]

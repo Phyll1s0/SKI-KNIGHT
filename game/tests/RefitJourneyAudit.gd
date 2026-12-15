@@ -148,7 +148,12 @@ func _run() -> void:
 	rest._refit_button.pressed.emit()
 	await _frames(5)
 	var bench = rest._bench
+	const Art := preload("res://scripts/systems/TrailHardware.gd")
+	var pair := EquipmentManager.gear_icon(BOARD)
+	_expect(pair.region == Art.REGIONS[Art.Part.SKIS] and pair.get_width() == pair.get_height(),
+		"the fitting icon keeps both skis in proportion")
 	_expect(bench.is_visible_in_tree() and bench.selected == BOARD and bench.action.visible, "starter board is ready")
+	_expect("0%  →  15%" in bench.stat.text, "the workshop keeps its before and after preview")
 	bench.action.pressed.emit()
 	_expect(EquipmentManager.refit_bonus(BOARD) == 15 and not EquipmentManager.refit(BOARD)
 		and not EquipmentManager.has_equipment(BOARD), "refitting never unlocks the shop board")
@@ -167,8 +172,21 @@ func _run() -> void:
 	var pause = map._get_pause_menu()
 	pause.open_menu()
 	pause.get_node("VBox/EquipmentBtn").pressed.emit()
+	pause.kit.slots[BOARD].grab_focus()
+	_expect("初行双板" in pause.kit.stat.text and "15%" in pause.kit.stat.text, "the first pair remembers its real upgrade")
 	pause.kit.slots[LENS].grab_focus()
 	_expect(pause.kit.item.text == "雪镜" and not pause.kit.action.visible, "pause inspects gear without spending")
+	_expect(NotificationManager.LENS not in pause.kit.stock.text, "no future part in the gear book")
+	GameManager.has_goggles_part = true
+	GameManager.has_suit_fragment = true
+	pause.kit.slots[SUIT].grab_focus()
+	_expect(NotificationManager.PATTERN in pause.kit.stock.text and "衣料" in pause.kit.stock.text, "the paper pattern and samples are one fitting")
+	pause.kit.slots[LENS].grab_focus()
+	_expect(NotificationManager.LENS in pause.kit.stock.text and "雪镜 II" in pause.kit.stock.text, "the loose lens belongs to the second goggles")
+	for skill in [SkillManager.Skill.PARALLEL_SKIING, SkillManager.Skill.BACK_FLIP, SkillManager.Skill.CARVING]:
+		SkillManager.unlock(skill)
+	pause.kit.slots[BOARD].grab_focus()
+	_expect("极速 +120" in pause.kit.stock.text and "二段跳" in pause.kit.stock.text and "刹车" in pause.kit.stock.text, "moves remain legible after the duel")
 	pause.kit.leave.pressed.emit()
 	_expect(pause.get_node("VBox/EquipmentBtn").has_focus(), "return restores equipment focus")
 	pause.close_menu()
@@ -205,6 +223,8 @@ func _run() -> void:
 	_expect(EquipmentManager.refit_bonus(BOARD) == 30 and is_equal_approx(EquipmentManager.knockback_received_multiplier(), 0.3), "control and knockback")
 	_expect(is_equal_approx(EquipmentManager.attack_range_bonus(), 0.2) and not EquipmentManager.has_lighting(), "reach does not grant lighting")
 	EquipmentManager.equip(LENS, 2)
+	const Reward := preload("res://scripts/systems/BossRewardPickup.gd")
+	_expect(not Reward.has_part(LENS) and not Reward.has_part(SUIT), "finished gear no longer shows its ingredients")
 	_expect(is_equal_approx(EquipmentManager.attack_range_bonus(), 0.3), "reach carries to new lenses")
 	_expect(p._get_incoming_damage_value(8, "冰球炮弹") == 6 and p._get_incoming_damage_value(2, "冰球炮弹") == 1 and
 		p._get_incoming_damage_value(8, "坠落") == 8 and p._get_incoming_damage_value(8, "寒冷区域") == 8, "lining only softens direct hits")

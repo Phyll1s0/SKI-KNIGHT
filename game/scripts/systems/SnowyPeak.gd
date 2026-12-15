@@ -15,7 +15,8 @@ const DESCENT_START_X: float = 4100.0
 const _PEAK_WIND_END_X := 2400.0
 const _FINAL_BOSS_DEFEATED_FLAG := "final_boss_defeated"
 const _FINAL_BOSS_INTRO_SEEN_FLAG := "final_boss_intro_seen"
-const _FINAL_BOSS_INTRO_QUOTE := "「村口那盏灯，还亮着吗？」\n他把手搭在结满霜的冠上。「他们叫我王。其实，我只是最后一扇门。」"
+const _LAST_GATE := "「他们叫我王。其实，我只是最后一扇门。」"
+const _FINAL_BOSS_INTRO_QUOTE := "「村口那盏灯，还亮着吗？」\n他把手搭在结满霜的冠上。" + _LAST_GATE
 const _FINAL_BOSS_IDENTITY_ENTRY_ID := "snow_king_last_gate_identity"
 const _FINAL_ARENA_LAYOUT_NAME := "GeneratedFinalBossArenaLayout"
 const _FINAL_ENTRY_GATE_NAME := "FinalBossEntryGate"
@@ -234,7 +235,6 @@ func _setup_peak_rooms() -> void:
 			"id": "pilgrimage_ridge",
 			"name": "朝圣山脊",
 			"landmark": "顶峰营地、卡宾锁槽与第一道逆风脊",
-			"challenge": "穿过卡宾锁槽，在风柱间建立稳定攀登节奏",
 			"challenge_flag": "",
 			"rect": Rect2(0, -160, 1200, 1280),
 			"camera": Rect2(0, -160, 1600, 1160),
@@ -247,7 +247,6 @@ func _setup_peak_rooms() -> void:
 			"id": "crown_steps",
 			"name": "王冠阶",
 			"landmark": "迎风雪坡、铜月石拱与山脊气流",
-			"challenge": "沿月台或迎风雪坡抵达前庭",
 			"challenge_flag": "",
 			"rect": Rect2(1200, -160, 1200, 1280),
 			"camera": Rect2(800, -160, 2000, 1160),
@@ -260,7 +259,6 @@ func _setup_peak_rooms() -> void:
 			"id": "throne_antechamber",
 			"name": "王座前庭",
 			"landmark": "最后存档石、补给旗与断冠碑",
-			"challenge": "在唯一终局休息节点整理状态，读完最后门碑",
 			"challenge_flag": _FINAL_BOSS_INTRO_SEEN_FLAG,
 			"rect": Rect2(2400, -160, 450, 1280),
 			"camera": Rect2(2050, -160, 1450, 1040),
@@ -273,7 +271,6 @@ func _setup_peak_rooms() -> void:
 			"id": "snow_king_arena",
 			"name": "王座山门",
 			"landmark": "折断的冠冕与双旗",
-			"challenge": "旗脊之上，是王最后停留的地方",
 			"challenge_flag": _FINAL_BOSS_DEFEATED_FLAG,
 			"rect": Rect2(2850, -160, 1250, 1280),
 			"camera": Rect2(2340, -160, 2360, 1040),
@@ -286,7 +283,6 @@ func _setup_peak_rooms() -> void:
 			"id": "new_snow_descent",
 			"name": "新雪道下山",
 			"landmark": "双缆车站、雪势喷流与山脚新路标",
-			"challenge": "选择安全缆车线，或在15秒内完成高雪势线",
 			"challenge_flag": _DESCENT_TRIAL_FLAG,
 			"rect": Rect2(4100, -160, 3900, 1280),
 			"camera": Rect2(3540, -160, 4460, 1280),
@@ -304,7 +300,7 @@ func _setup_peak_rooms() -> void:
 		for p: Vector2 in span:
 			ribbon.append(p + Vector2.DOWN * 12)
 	ribbon.append(Vector2(6250,140))
-	definitions.append({"id":"summit_ribbon","name":"归乡旗栈","landmark":"两列风绳中间的断栈","challenge":"沿高线跨过缺口，或落回风谷",
+	definitions.append({"id":"summit_ribbon","name":"归乡旗栈","landmark":"两列风绳中间的断栈",
 		"rect":Rect2(5090,140,1160,275),"outline":ribbon,"camera":Rect2(4510,20,2330,1000),
 		"exits":[make_room_exit("ribbon_to_descent",Vector2(6250,401),"down","new_snow_descent","main")]})
 	preload("res://scripts/systems/FlagRun.gd").install(self,definitions,true)
@@ -420,11 +416,11 @@ func _update_descent_trial(delta: float) -> void:
 		complete_descent_trial()
 	elif _descent_trial_elapsed > _DESCENT_TRIAL_TIME_LIMIT or _player.velocity.x < -20.0:
 		_descent_trial_active = false
-		GameManager.developer_status_message = "高雪势线超时：可从王座后自动存档重试"
+		GameManager.developer_status_message = "连滑中断"
 
 func complete_descent_trial(
 	persist_progress: bool = true,
-	show_notification: bool = true
+	play_chime: bool = true
 ) -> bool:
 	if GameManager.has_story_flag(_DESCENT_TRIAL_FLAG):
 		return false
@@ -432,11 +428,8 @@ func complete_descent_trial(
 	GameManager.set_story_flag(_DESCENT_TRIAL_FLAG, true)
 	GameManager.add_gold(100)
 	GameManager.gain_exp(200)
-	if show_notification:
-		NotificationManager.show_item_acquired(
-			"高雪势线",
-			"双峰连滑\n+100 G  +200 EXP"
-		)
+	if play_chime:
+		SoundManager.play_narrative_chime()
 	if persist_progress:
 		SaveSystem.save()
 	return true
@@ -463,6 +456,7 @@ func _on_final_boss_defeated() -> void:
 	_set_exit_portal_unlocked(true)
 	_set_final_ending_visuals_visible(true)
 	StoryLogManager.add_postscript(_FINAL_BOSS_IDENTITY_ENTRY_ID,"\n".join(_ENDING_QUOTES))
+	$HUD.show_echo(_LAST_GATE)
 	SaveSystem.save()
 	SoundManager.play_narrative_chime()
 	var reply := create_tween()

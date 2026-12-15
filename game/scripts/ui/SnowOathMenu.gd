@@ -26,7 +26,6 @@ var _status_label: Label
 var _detail_name: Label
 var _detail_category: Label
 var _detail_description: Label
-var _detail_source: Label
 var _confirm_button: Button
 var _toggle_button: Button
 var _mount: Texture2D
@@ -111,7 +110,7 @@ func _build_ui() -> void:
 	_screen.add_child(_belt)
 	_belt.draw.connect(_draw_loadout)
 	_belt.gui_input.connect(_on_belt_input)
-	_confirm_button = FOLIO.button(_screen, "确认装配", Rect2(810,613,198,64), confirm_loadout)
+	_confirm_button = FOLIO.button(_screen, "装配", Rect2(810,613,198,64), confirm_loadout)
 	_confirm_button.add_theme_color_override("font_color", GOLD)
 	var cancel := FOLIO.button(_screen, "取消", Rect2(1026,613,132,64), close_menu)
 	_status_label = FOLIO.label(_screen, "", Rect2(78,620,613,49), 20, INK.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
@@ -124,8 +123,6 @@ func _build_ui() -> void:
 	_detail_category = _detail("", 417, 36, 18)
 	_detail_description = _detail("", 460, 69, 20)
 	_detail_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detail_source = _detail("", 540, 48, 17)
-	_detail_source.add_theme_color_override("font_color", Color("#d1d9d9"))
 	_toggle_button = FOLIO.button(_screen, "", Rect2(904,536,164,53), _toggle_selected)
 	_toggle_button.add_theme_color_override("font_color", GOLD)
 	_toggle_button.focus_neighbor_bottom = _confirm_button.get_path()
@@ -255,7 +252,7 @@ func _sync() -> void:
 	_capacity_label.text = "誓位   %d / %d" % [used, capacity]
 	_capacity_label.add_theme_color_override("font_color", WARNING if used > capacity else GOLD)
 	_confirm_button.disabled = used > capacity
-	_status_label.text = "誓位不足，还差 %d 格" % (used - capacity) if used > capacity else ""
+	_status_label.text = "还差 %d 格" % (used - capacity) if used > capacity else ""
 	_status_label.add_theme_color_override("font_color", WARNING)
 	_belt.queue_redraw()
 	for id in _tiles:
@@ -292,7 +289,6 @@ func _refresh_detail() -> void:
 	_detail_category.text = "%s   ·   %d 格   ·   %s" % [def.category, def.cost, status]
 	_detail_category.add_theme_color_override("font_color", FAMILIES[def.category][1])
 	_detail_description.text = String(def.description).replace("；", "\n")
-	_detail_source.text = "" if unlocked else def.source
 	_toggle_button.visible = unlocked
 	_toggle_button.text = "取下" if pinned else "装上"
 	var tile: Button = _tiles[_selected_oath_id]

@@ -2,61 +2,85 @@
 
 [ext_resource type="Script" path="res://scripts/ui/Victory.gd" id="1"]
 
+[sub_resource type="Gradient" id="EveningShade"]
+offsets = PackedFloat32Array(0, 0.31, 0.65, 1)
+colors = PackedColorArray(0.015, 0.046, 0.076, 0.88, 0.018, 0.055, 0.09, 0.78, 0.02, 0.05, 0.08, 0.19, 0.03, 0.05, 0.09, 0.04)
+
+[sub_resource type="GradientTexture2D" id="DawnShade"]
+gradient = SubResource("EveningShade")
+width = 512
+height = 1
+
 [node name="Victory" type="Control"]
 script = ExtResource("1")
 anchor_right = 1.0
 anchor_bottom = 1.0
+z_index = 20
 visible = false
 process_mode = 3
 
 [node name="BG" type="ColorRect" parent="."]
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0.0, 0.018, 0.045, 0.58)
+color = Color(0.016, 0.042, 0.068, 1)
+
+[node name="Dawn" type="TextureRect" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+expand_mode = 1
+stretch_mode = 6
+mouse_filter = 2
+
+[node name="Shade" type="TextureRect" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+texture = SubResource("DawnShade")
+expand_mode = 1
+mouse_filter = 2
 
 [node name="VBox" type="VBoxContainer" parent="."]
-anchor_left = 0.5
+anchor_left = 0.27
 anchor_top = 0.5
-anchor_right = 0.5
+anchor_right = 0.27
 anchor_bottom = 0.5
 offset_left = -200.0
-offset_top = -172.0
+offset_top = -196.0
 offset_right = 200.0
 offset_bottom = 202.0
-theme_override_constants/separation = 14
+theme_override_constants/separation = 10
+alignment = 1
 
 [node name="Title" type="Label" parent="VBox"]
 text = "第一束晨光"
 horizontal_alignment = 1
-theme_override_colors/font_color = Color(1.0, 0.88, 0.48, 1.0)
-theme_override_font_sizes/font_size = 40
 
 [node name="Sub" type="Label" parent="VBox"]
-text = "白冠雪山解封，旧王名埋进雪里。"
+text = "天刚亮，第一辆药橇已经过了山口。"
 horizontal_alignment = 1
 theme_override_colors/font_color = Color(0.85, 0.95, 1.0, 0.9)
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 21
 
 [node name="EndingText" type="Label" parent="VBox"]
-text = "你没有坐上王座。
-你把破碎的冠冕立成路标，让山下的人以后能沿着风停下的方向上山。"
+text = "我把岚爪交还的牵绳系上第二辆药橇。\n炉边摆着两只碗。汤还热着。"
 horizontal_alignment = 1
 autowrap_mode = 3
 theme_override_colors/font_color = Color(0.92, 0.97, 1.0, 0.94)
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 21
 
 [node name="Spacer" type="Control" parent="VBox"]
-custom_minimum_size = Vector2(0, 8)
+custom_minimum_size = Vector2(0, 22)
 
 [node name="EpilogueBtn" type="Button" parent="VBox"]
-text = "回到山脚村庄"
-custom_minimum_size = Vector2(320, 48)
-theme_override_font_sizes/font_size = 18
+text = "回村"
+size_flags_horizontal = 4
+custom_minimum_size = Vector2(148, 48)
+theme_override_font_sizes/font_size = 21
 
 [node name="MenuBtn" type="Button" parent="VBox"]
-text = "返回主菜单"
-custom_minimum_size = Vector2(320, 42)
-theme_override_font_sizes/font_size = 16
+text = "主菜单"
+size_flags_horizontal = 4
+custom_minimum_size = Vector2(148, 42)
+theme_override_font_sizes/font_size = 21
 
 [connection signal="pressed" from="VBox/EpilogueBtn" to="." method="_on_epilogue_pressed"]
 [connection signal="pressed" from="VBox/MenuBtn" to="." method="_on_main_menu_pressed"]

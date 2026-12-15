@@ -4,6 +4,7 @@ signal closed
 
 const Book := preload("res://scripts/ui/RidgeLedger.gd")
 const Finds := preload("res://scripts/systems/TrailFinds.gd")
+const Marks := preload("res://scripts/systems/HiddenCache.gd")
 const Ink := preload("res://scripts/ui/SummitUI.gd")
 const COLS := 3
 const COUNT := 9
@@ -33,6 +34,7 @@ var page := Control.new()
 var stamp: TextureRect
 var title: Label
 var letter: Label
+var effects: Label
 var counter: Label
 var previous: Button
 var next: Button
@@ -59,6 +61,7 @@ func _ready() -> void:
 	counter = Book.label(page, "", Rect2(286, 568, 108, 53), 20, Book.TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 	title = Book.title(page, "", Rect2(690, 59, 499, 65), 40)
 	stamp = Book.image(page, null, Rect2(800, 152, 280, 196))
+	effects = Book.label(page, "", Rect2(685, 337, 510, 38), 19, Ink.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	Book.band(page, 380, 775, 1105)
 	letter = Book.paragraph(page, Rect2(715, 394, 450, 156), 22, Ink.IVORY, 4)
 	letter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -129,6 +132,20 @@ func _choose(i: int) -> void:
 	var entry: Array = Finds.ITEMS[id]
 	Ink.set_title(title, entry[1])
 	letter.text = entry[2]
+	var notes := PackedStringArray()
+	var part := EquipmentManager.part_for_cache(id)
+	if not part.is_empty():
+		notes.append(part)
+	if id in Marks._TRAIL_CACHE_IDS:
+		var count := Marks.trail_count()
+		notes.append(Marks.trail_label(count))
+		if count >= Marks.EDGE_AT:
+			notes.append(Marks.edge_effect())
+		if GameManager.has_story_flag(Marks._BLONDE_SKIN_UNLOCK_FLAG):
+			notes.append(Marks.HAIR)
+	effects.text = "  ·  ".join(notes)
+	effects.visible = not notes.is_empty()
+	stamp.position.y = 130 if effects.visible else 152
 	_illustrate(stamp, id)
 	for mark in marks:
 		mark.queue_redraw()

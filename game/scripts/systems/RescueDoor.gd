@@ -3,7 +3,6 @@ extends "res://scripts/systems/InteractionTarget.gd"
 var other: Area2D
 var unlock_flag := ""
 var opens_from_here := false
-var caption := ""
 var missing_part := ""
 var socket: Sprite2D
 var rider: CharacterBody2D

@@ -86,8 +86,6 @@ func _run() -> void:
 	_check(not gate._is_unlocked(), "guardian still gates cave")
 	await _check_survey_lake(ridge)
 	_check(not gate._is_unlocked(), "the optional lake never unlocks the cave portal")
-	GameManager.set_story_flag("boss2_defeated", true)
-	_check(gate._is_unlocked(), "guardian alone opens cave on a no-purchase run")
 	_check(not ridge._is_cold_exposed(Vector2(1700, 800)) and not ridge._is_cold_exposed(Vector2(1700, 540))
 			and ridge._is_cold_exposed(Vector2(2200, 540)) and ridge._is_cold_exposed(Vector2(2200, 815)),
 		"both routes lose warmth beyond their windbreaks")
@@ -100,8 +98,18 @@ func _run() -> void:
 	var letter = ridge.get_node("PaperNoteWindOutpost")
 	ridge._player.position = letter.position + Vector2.UP * 32
 	ridge._player.velocity = Vector2.ZERO
+	# The lake test ends at the chapter threshold. Open the real gate only after moving away.
+	StoryLogManager.record_entry("rescue_sail_record", "反针", "西窗补好了。", "风门", "手记", false)
+	ridge._record_boss2_identity()
+	ridge._on_boss2_defeated()
+	var account: String = StoryLogManager.get_entry("boss_identity_second_lock").body
+	_check("铜盾" in account and "摘手套" not in account and "西窗" not in account,
+		"the window repair alone is not the felt behind the door")
+	_check(gate._is_unlocked(), "guardian alone opens cave on a no-purchase run")
 	for i in 12:
 		await get_tree().physics_frame
+	_check(not SceneManager.is_transitioning() and gate._returning == null,
+		"opening the gate cannot pull a rider away from the outpost on a stale overlap")
 	_check(ridge._player.is_on_floor() and InteractionFocus.focused == letter, "wind letter is reachable on snow, clear of the supply station")
 	_tap_interact()
 	await get_tree().process_frame
@@ -142,13 +150,7 @@ func _run() -> void:
 	GameManager.set_story_flag("summit_cable_winch_started", false)
 	peak.free()
 	await get_tree().physics_frame
-	GameManager.set_story_flag("descent_homecoming_complete", true)
-	GameManager.set_story_flag("ending_village_intro_seen", true)
-	var village = _load_map("EndingVillage")
-	var lamps = village.get_node("VillageSignalWire").get_children()
-	_check(lamps.size() == 5 and lamps[1].lit and lamps[2].lit and not lamps[0].lit and lamps[3].lit and not lamps[4].lit, "partial run lights exactly its own stations")
-	_check(village.get_node("ChildNpc").get_resolved_dialogue().contains("营地、风门、矿井"), "village remembers specific repairs")
-	village.free()
+	await _check_return_visits()
 	await get_tree().create_timer(3.0).timeout
 	SoundManager._release_all_audio_for_shutdown()
 	if FileAccess.file_exists(SaveSystem.SAVE_PATH):
@@ -158,6 +160,133 @@ func _run() -> void:
 	if failures.is_empty():
 		print("CAMPAIGN_ROUTE_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _visit():
+	var village = _load_map("EndingVillage", true)
+	get_tree().current_scene = village
+	for i in 5:
+		await get_tree().process_frame
+	return village
+
+func _leave(village: Node) -> void:
+	get_tree().current_scene = self
+	village.free()
+
+func _check_return_visits() -> void:
+	var village = await _visit()
+	_check(not StoryLogManager.is_read("firelight_home") and not village.has_node("HUD/Echo"), "no epilogue on the early village detour")
+	_leave(village)
+	GameManager.set_story_flag("descent_homecoming_complete")
+	village = await _visit()
+	var lamps = village.get_node("VillageSignalWire").get_children()
+	_check(lamps.size() == 5 and lamps[1].lit and lamps[2].lit and not lamps[0].lit and lamps[3].lit and not lamps[4].lit, "partial run lights exactly its own stations")
+	_check(village.get_node("ChildNpc").get_resolved_dialogue().contains("营地、风门、矿井"), "village remembers specific repairs")
+	var child = village.get_node("ChildNpc")
+	child.use_focused()
+	await get_tree().create_timer(0.5).timeout
+	_check(SceneManager.is_world_input_blocked() and SceneManager._conversation.visible
+		and SceneManager._speaker.text == child.display_name and SceneManager._story_label.text == child.get_resolved_dialogue()
+		and is_zero_approx(SceneManager._overlay.color.a), "conversation keeps the village visible with a separate speaker")
+	_tap_interact()
+	for i in 2:
+		await get_tree().process_frame
+	_check(not child._showing_quote and not SceneManager._conversation.visible and not get_tree().paused,
+		"interact dismisses the conversation without pausing the route")
+	SceneManager.show_story_quote("白夜", 0.6)
+	_check(not SceneManager._speaker.visible, "a stone does not inherit the last speaker")
+	_tap_interact()
+	for i in 2:
+		await get_tree().process_frame
+	_check(not SceneManager.is_world_input_blocked() and not get_tree().paused,
+		"closing an inscription during its fade leaves no input lock")
+	var first := StoryLogManager.get_entry("firelight_home")
+	_check(not first.is_empty() and first.body.count("\n") == 0, "first homecoming before the collections")
+	var echo := village.get_node_or_null("HUD/Echo") as Label
+	_check(echo != null and echo.text == first.body and not get_tree().paused, "a single line, not a modal")
+	if echo:
+		get_tree().paused = true
+		await get_tree().process_frame
+		_check(not echo.visible, "an open menu covers even the last echo")
+		get_tree().paused = false
+		await get_tree().create_timer(0.55).timeout
+		_check(echo.visible and echo.modulate.a > 0.95, "the line resumes after the menu closes")
+		await get_tree().create_timer(3.7).timeout
+		_check(not village.has_node("HUD/Echo"), "the echo clears in four seconds")
+	_leave(village)
+
+	# Arrive in a different order from the paragraphs, once more with nothing new.
+	const Lamps := preload("res://scripts/systems/ReturnLamp.gd")
+	var seen: Array[String] = []
+	var watch := func(id: String): seen.append(id)
+	StoryLogManager.entry_read.connect(watch)
+	for step in 4:
+		if step < 2:
+			var ids := StoryLogManager.LOCKKEEPER_RECORD_IDS if step == 0 else StoryLogManager.MENTOR_ACTION_IDS
+			for id in ids:
+				if not StoryLogManager.is_read(id):
+					StoryLogManager.record_entry(id, id, id, "山里", "手记", false)
+		elif step == 2:
+			await _check_lesson_rewards()
+			for plate in ["plate_post", "plate_ice", "plate_wind", "plate_forge", "plate_lune"]:
+				StoryLogManager.record_entry(plate, plate, plate, "山里", "底片", false)
+		StoryLogManager.bookmark = "lockkeeper_first_archive"
+		StoryLogManager.episode = 1
+		StoryLogManager.leaf = 2
+		var order := StoryLogManager.read_order.duplicate()
+		seen.clear()
+		for station in Lamps.FLAGS.size():
+			GameManager.set_story_flag(Lamps.FLAGS[station], station < [0, 1, 5, 5][step])
+		village = await _visit()
+		var answer: String = village.get_node("ChildNpc").get_resolved_dialogue()
+		_check((["借你", "山口那盏灯", "全亮啦", "全亮啦"][step] in answer)
+			and ("五条小路" in answer) == (step >= 2) and answer.count("\n") <= 1,
+			"the child counts the actual lamps, separate from drawing all five trails")
+		var page := StoryLogManager.get_entry("firelight_home")
+		_check(not village.has_node("HUD/Echo") and "firelight_home" not in seen, "the return visit is quiet")
+		if step == 2:
+			order.append("home_negatives")
+		_check(StoryLogManager.read_order == order and page.get("origin") == first.get("origin"), "page 70 stays in its original slot")
+		_check("三块铜牌" in page.body and ("五张纸" in page.body) == (step >= 1) and ("手套" in page.body) == (step >= 2)
+			and page.body.count("\n") == mini(3,step+1), "new collections add their paragraphs exactly once")
+		var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH)).story_log
+		_check(saved.entries.firelight_home.body == page.body and saved.bookmark == "lockkeeper_first_archive"
+			and saved.episode == 1 and saved.leaf == 2, "the updated body and the existing reading position survive saving")
+		_check(saved.entries.has("home_negatives") == (step >= 2), "a new village plate doesn't take the bookmark")
+		_leave(village)
+	StoryLogManager.entry_read.disconnect(watch)
+
+func _check_lesson_rewards() -> void:
+	const Marks := preload("res://scripts/systems/HiddenCache.gd")
+	# Completing the keeper records may still be showing the oath earned above.
+	while NotificationManager.is_busy():
+		await get_tree().process_frame
+	var toast = NotificationManager._notification_instance
+	var bonuses: Array[String] = []
+	var titles: Array[String] = []
+	var remember := func():
+		if toast.visible:
+			titles.append(toast.item_name_label.text)
+			bonuses.append(toast.effect_label.text if toast.effect_label.visible else "")
+	toast.visibility_changed.connect(remember)
+	var gold := GameManager.gold
+	for id in Marks._TRAIL_CACHE_IDS:
+		GameManager.set_story_flag(id, false)
+	for i in [4, 1, 0, 3, 2]:
+		var cache = preload("res://scenes/systems/HiddenCache.tscn").instantiate()
+		cache.cache_id = Marks._TRAIL_CACHE_IDS[i]
+		cache.gold_reward = 0
+		add_child(cache)
+		cache._open_cache()
+		cache._open_cache()
+		cache.free()
+	while NotificationManager.is_busy():
+		await get_tree().process_frame
+	toast.visibility_changed.disconnect(remember)
+	_check(titles == ["路标 1/5", "缓冲绒  ·  路标 2/5", "松脂蜡  ·  路标 3/5", "路标 4/5", "缓冲绒  ·  路标 5/5"],
+		"the queued title remembers the fragment count at pickup, even on a reversed trail: %s" % [titles])
+	_check(bonuses == ["", "", "刹车蓄势 +0.15 秒", "", "晨曦发色"],
+		"only the third and fifth finds in pickup order carry a bonus: %s" % [bonuses])
+	_check(GameManager.gold == gold + 180 and GameManager.has_story_flag("heroine_blonde_skin_unlocked"), "pay the fifth find once")
 
 func _load_map(map_name: String, at_root := false):
 	var map = load("res://scenes/maps/%s.tscn" % map_name).instantiate()

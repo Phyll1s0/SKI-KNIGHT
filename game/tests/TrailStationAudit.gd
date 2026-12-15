@@ -162,6 +162,7 @@ func _test_outfitter(shop, workshop) -> void:
 	var gold := GameManager.gold
 	var editions := [
 		{"id":"winter_pattern","body":"炭窑烘袋廊　融水量台　云上测风所\n工坊压缝　·　80 G"},
+		{"id":"winter_pattern","body":"针样背面，有三道旧折痕。"},
 		{"id":"cirque_pilot_log","body":"云上测风所失联第七天。气球还能起飞，封蜡火柴留在了谷底那顶红帐篷里。"},
 		{"id":"cirque_pilot_log","body":"测风所失联第七天。封蜡火柴留在谷底的红帐篷。"},
 	]
@@ -170,7 +171,20 @@ func _test_outfitter(shop, workshop) -> void:
 		var corrected := Book.letter_text(original)
 		var revised: String = Relics.PATTERN_TEXT if original.id == "winter_pattern" else Relics.PILOT_LOG
 		_expect(corrected == revised and original.body == raw, "legacy reading does not change the save")
+	for id in Book.EARLY_LINES:
+		var pair: Array = Book.EARLY_LINES[id]
+		var legacy := {"id": id, "body": "前文" + pair[0] + "\n\n落款"}
+		var expected: String = "前文" + pair[1] + "\n\n落款"
+		_expect(Book.letter_text(legacy) == expected and pair[0] in legacy.body, "keep the margins in old editions: " + id)
+	var voices: Array[String] = []
 	for seller in [leaf, workshop.shop_panel]:
+		for i in Relics.FABRIC.size():
+			seller.swatches[i].pressed.emit()
+			var words: String = seller.reply.text
+			_expect(words not in voices and seller.reply.get_line_count() <= 2, "distinct and brief answers at both counters")
+			_expect("炭窑烘袋廊" not in words and "融水量台" not in words and "云上测风所" not in words, "no itinerary")
+			voices.append(words)
+			seller.fold_pattern()
 		var titles := 0
 		for label in seller.page.find_children("*", "Label", true, false):
 			if seller.pattern.is_ancestor_of(label):

@@ -92,12 +92,12 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	var loft := "rescue_%s_loft" % design.id
 	var inner_w := Vector2(110,_surface(110))
 	var inner_e := Vector2(width-120,_surface(width-120))
-	var ext_w := _mouth("TrailMouth",west-position,design.mark,map)
-	var ext_e := _mouth("Shutter",east-position,"旧道侧闩",map,latch)
+	var ext_w := _mouth("TrailMouth",west-position,map)
+	var ext_e := _mouth("Shutter",east-position,map,latch)
 	ext_w.sill = survey.threshold(west,56)
 	ext_e.sill = survey.threshold(east,56)
-	var in_w := _mouth("WayBack",inner_w,"回到来路",map)
-	var in_e := _mouth("InsideLatch",inner_e,"回到主路",map,latch,true)
+	var in_w := _mouth("WayBack",inner_w,map)
+	var in_e := _mouth("InsideLatch",inner_e,map,latch,true)
 	ext_w.other = in_w
 	in_w.other = ext_w
 	ext_e.other = in_e
@@ -115,14 +115,13 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 
 	var camera := Rect2(position+Vector2(0,-70),Vector2(width,1020))
 	var loft_rect := Rect2(position+Vector2(ledge_a-22,-60),Vector2(ledge_b-ledge_a+44,upper+72))
-	var access_hint: String = {"lift":"搭升斗上夹层","ramp":"跳上矮木槽去投递窗","return_ramp":"从东侧矮搭板折回夹层"}[design.access]
 	var hall_exits := [_paired(map.make_room_exit(hall+"_west",position+inner_w,"left",design.rooms[0],"branch"),west),
 		_paired(map.make_room_exit(hall+"_east",position+inner_e,"right",design.rooms[1],"shortcut","",latch),east),
 		map.make_room_exit(hall+"_up",position+access_pos,"up",loft,"branch")]
 	definitions.append({"id":hall,"name":design.hall,"landmark":design.landmark,"rect":Rect2(position+Vector2(0,-100),Vector2(width,1120)),"camera":camera,
-		"challenge":"沿底道到东端抬闩；%s" % access_hint,"challenge_flag":latch,"exits":hall_exits})
+		"challenge_flag":latch,"exits":hall_exits})
 	definitions.append({"id":loft,"name":design.loft,"landmark":design.object,"rect":loft_rect,"camera":camera,
-		"challenge":"读过留下的记录，再落回下层雪道","challenge_flag":StoryLogManager.get_read_flag(note.entry_id),
+		"challenge_flag":StoryLogManager.get_read_flag(note.entry_id),
 		"exits":[map.make_room_exit(loft+"_down",position+Vector2(ledge_a+12,upper-20),"down",hall,"branch")]})
 	for room in definitions:
 		if room.id == design.rooms[0]:
@@ -144,11 +143,10 @@ func _surface(x: float) -> float:
 			return remap(x,floor_line[i-1].x,floor_line[i].x,floor_line[i-1].y,floor_line[i].y)
 	return floor_line[-1].y
 
-func _mouth(id: String, at: Vector2, caption: String, map: Node2D, flag := "", opens := false) -> Area2D:
+func _mouth(id: String, at: Vector2, map: Node2D, flag := "", opens := false) -> Area2D:
 	var door = DOOR.instantiate()
 	door.name = id
 	door.position = at
-	door.caption = caption
 	door.unlock_flag = flag
 	door.opens_from_here = opens
 	door.rider = map.get_node("Player")

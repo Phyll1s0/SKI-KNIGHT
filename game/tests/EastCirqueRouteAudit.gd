@@ -177,7 +177,17 @@ func _run() -> void:
 	await _frames(95)
 	_expect(lynx._phase2 and SoundManager._score_key=="LynxRise","the chase opens up when the lynx enters phase two")
 	lynx.take_damage(lynx.hp)
-	await _frames(430)
+	await _frames(30)
+	const Reward := preload("res://scripts/systems/BossRewardPickup.gd")
+	var drops: Array[Reward] = []
+	for node in map.get_children():
+		if node is Reward:
+			drops.append(node)
+	_expect(drops.size() == 2 and drops[0].texture != drops[1].texture and GameManager.has_suit_fragment and SkillManager.has_skill(SkillManager.Skill.PARALLEL_SKIING),
+		"the pattern and skis are separate illustrations of rewards already received")
+	await _frames(65)
+	_expect(drops.all(func(drop): return not is_instance_valid(drop)), "no uncollectable tokens left hanging above the vault")
+	await _frames(335)
 	_expect(GameManager.has_story_flag("boss1_defeated") and map.get_node("LockShutter/Col").disabled,"defeating the guardian releases the pass")
 	_expect(SoundManager._score_key=="GlacierMaze","the glacier score returns after victory")
 	var victory: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))

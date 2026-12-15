@@ -634,12 +634,9 @@ func _spawn_boss_reward() -> void:
 	var parent_node: Node = get_parent()
 	if parent_node == null:
 		return
-	var reward: Area2D = _BOSS_REWARD_PICKUP_SCENE.instantiate()
-	reward.reward_kind = 2
-	reward.label_text = "雪镜升级零件"
-	reward.launch_velocity = Vector2(0.0, -145.0)
+	var reward := _BOSS_REWARD_PICKUP_SCENE.instantiate()
 	parent_node.add_child(reward)
-	reward.global_position = global_position + Vector2(0.0, -14.0)
+	reward.launch(EquipmentManager.Slot.GOGGLES, global_position + Vector2.UP * 14)
 
 # ── Area 回调 ───────────────────────────────────────────────
 func _on_detect_area_body_entered(body: Node) -> void:

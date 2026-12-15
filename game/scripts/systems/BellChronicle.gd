@@ -191,11 +191,27 @@ static func byline(entry: Dictionary) -> String:
 	return source if keeper else "%s   ·   %s" % [entry.type, source]
 
 
+# Corrections are for display only. Preserve any signatures and later marginalia.
+const EARLY_LINES := {
+	"mentor_route_annotation": ["今早去翻袋口，霜里多了一枚小小的掌印——和我多年前抱下山的那双一样。", "今早霜一化，旧回执上露出一枚铜绿的小手印。\n小指还是弯的，和十年前我抱她下山时一样。"],
+	"boss_identity_second_lock": ["西窗补上了？", "门帘添了绒？"],
+	"mentor_broken_wind_direction": ["沿着风折断的方向往上。", "风从断口往山里吹。"],
+	"mentor_training_rule": ["\n别急着冲顶——先学会停住，再谈上山。", ""],
+	"mentor_highland_watch_action": ["\n不必去撞风门。先把狂风读顺了，后来的人才回得去。", ""],
+	"lockkeeper_second_wind_rule": ["她举起铜盾时，千万别硬顶——顺着风势绕到她背后，风眼自己会为你让出一条窄路。", "她把铜盾往我这边挪了挪，灯火便不晃了。"],
+	"mentor_core_warning": ["若你终究走到尽头——先裂其冠，再问其名。", "直到冠上的霜裂开一线，他才认出我来。"],
+	"mentor_summit_retreat_action": ["\n看见最后一扇门以后——先替山下留一条能回去的路。", ""],
+}
+
+
 static func letter_text(entry: Dictionary) -> String:
 	# Read early editions without the old route lists; leave saved letters intact.
 	const Relics := preload("res://scripts/systems/TrailRelics.gd")
-	if entry.id == "winter_pattern" and "工坊压缝" in entry.body:
+	if entry.id == "winter_pattern" and ("工坊压缝" in entry.body or entry.body.begins_with("针样背面，有三道")):
 		return Relics.PATTERN_TEXT
+	if EARLY_LINES.has(entry.id):
+		var change: Array = EARLY_LINES[entry.id]
+		return entry.body.replace(change[0], change[1])
 	if entry.id == "cirque_pilot_log" and entry.body.trim_prefix("云上").begins_with("测风所失联第七天。"):
 		return Relics.PILOT_LOG
 	if not postscribed(entry.id):

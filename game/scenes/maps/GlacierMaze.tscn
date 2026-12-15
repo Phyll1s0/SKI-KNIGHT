@@ -142,7 +142,7 @@ position = Vector2(360, 870)
 entry_id = "white_night_first_warning"
 entry_title = "白夜初霜碑"
 log_source = "融冰营地"
-message_text = "若霜雪还肯让你辨认此字，石下的白夜便尚未彻底张眼。"
+message_text = "碑上只剩「白夜」两个字。日头晒了一晌，霜还在从笔画里往外长。"
 
 [node name="PaperNoteCampA" parent="." instance=ExtResource("16")]
 position = Vector2(1420, 850)
@@ -364,7 +364,6 @@ color = Color(0.68, 0.79, 0.94, 1.0)
 position = Vector2(3005, 146)
 cache_id = "hidden_cache_glacier_lock"
 gold_reward = 13
-cache_mark_name = "第一锁门纹"
 
 [node name="SupplyPointBossAntechamber" parent="." instance=ExtResource("19")]
 position = Vector2(2920, 146)

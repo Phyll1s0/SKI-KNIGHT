@@ -18,9 +18,9 @@ script = ExtResource("2")
 kind = 2
 
 [node name="PromptLabel" type="Label" parent="."]
+visible = false
 position = Vector2(-130, -162)
 size = Vector2(260, 32)
-text = "[F] 查看碑文"
 horizontal_alignment = 1
 theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(0.94, 0.95, 0.84, 1)

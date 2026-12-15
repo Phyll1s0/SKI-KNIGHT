@@ -116,7 +116,7 @@ func refresh(objective: String) -> void:
 	last.visible = not last.text.is_empty()
 	if last.visible:
 		# A blocked pickup leaves just its physical detail in the open journal.
-		var recent := "最近  ·  " + last.text
+		var recent := last.text
 		for seal: Array in Spread.Finds.Relics.SEALS.values():
 			if last.text == seal[1]:
 				recent = seal[2]

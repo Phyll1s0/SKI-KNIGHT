@@ -55,7 +55,7 @@ func use_focused() -> void:
 	interact()
 
 
-func interact(persist_progress: bool = true, show_notification: bool = true) -> bool:
+func interact(persist_progress: bool = true, give_feedback: bool = true) -> bool:
 	if _is_complete:
 		return false
 	_is_complete = true
@@ -65,13 +65,9 @@ func interact(persist_progress: bool = true, show_notification: bool = true) -> 
 	if heal_ratio > 0.0:
 		GameManager.heal(maxi(1, int(ceil(float(GameManager.player_max_hp) * heal_ratio))))
 	_apply_completion_visual()
-	if show_notification:
-		var result_text := completion_text
-		if gold_reward > 0:
-			result_text += "\n+%d G" % gold_reward
-		if heal_ratio > 0.0:
-			result_text += "\n恢复%d%%最大生命" % int(round(heal_ratio * 100.0))
-		NotificationManager.show_item_acquired(display_name, result_text)
+	if give_feedback:
+		SoundManager.play_narrative_chime()
+		NotificationManager.record_entry(completion_text, "")
 	if persist_progress:
 		SaveSystem.save()
 	completed.emit(_resolved_id)

@@ -279,10 +279,10 @@ func _init() -> void:
 		1,
 		"post_sled_runner",
 		"post_chute_open",
-		{"part": Parts.SHOE, "hint": "滑木没上车。"}
+		{"part": Parts.SHOE, "hint": "橇底悬着。"}
 	)
 	connect_route(
-		post_yard, RIGHT, post_incline, LEFT, "post_sled_away", "", {"part": Parts.SHOE, "hint": "邮橇还没出场。"}
+		post_yard, RIGHT, post_incline, LEFT, "post_sled_away", "", {"part": Parts.SHOE, "hint": "车辙断了。"}
 	)
 	connect_route(post_incline, RIGHT, forage, LEFT)
 	connect_route(forage, RIGHT, wind_fir, LEFT)
@@ -297,7 +297,7 @@ func _init() -> void:
 		{
 			"needs": "post_sled_runner",
 			"part": Parts.SHOE,
-			"hint": "车底少了副滑木。",
+			"hint": "橇底空着两排钉眼。",
 			"verb": "装回",
 			"seat": Vector2(14, -17),
 			"height": 36
@@ -324,7 +324,7 @@ func _init() -> void:
 	connect_route(resin_stacks, RIGHT, saw_cradle, 1, "", "mill_log_drop")
 	connect_route(resin_stacks, 3, lantern_room, LEFT)
 	connect_route(
-		post_incline, 2, saw_apron, LEFT, "post_winch_live", "", {"part": Parts.GEAR, "hint": "绞盘缺了半圈齿。"}
+		post_incline, 2, saw_apron, LEFT, "post_winch_live", "", {"part": Parts.GEAR, "hint": "绞盘空转。"}
 	)
 	connect_route(saw_apron, RIGHT, wind_fir, 2, "", "mill_return_raised")
 	stop(
@@ -342,7 +342,7 @@ func _init() -> void:
 			"verb": "合齿"
 		}
 	)
-	stop(saw_cradle, 2, "record", "wood_index", "上料号", {"story": "空筐斜道缺了一枚回转齿轮。\n昨夜锯坊早就收了工，可锯齿瀑布那边，铁齿咬合的声音一直响到天明。"})
+	stop(saw_cradle, 2, "record", "wood_index", "上料号", {"story": "收工时，空筐还在原地打转。\n锯坊早熄了灯，瀑布后头却咔嗒、咔嗒，响了一夜。"})
 	stop(saw_bridge, 4, "relic", "post_winch_gear")
 	stop(
 		lantern_room,
@@ -394,7 +394,7 @@ func _rail_letter() -> void:
 	link(red_platform, siding, RIGHT, 1, "rail_letter", "邮车还停在台边。", "rail_letter")
 	for room in [red_platform, siding]:
 		room.ports[-1].return_line = "rail_letter"
-	dispatch(mail_pit,5,"take_canvas","rail_letter",Objects.BAG,"背上信袋")
+	dispatch(mail_pit,5,"take_canvas","rail_letter",Objects.BAG,"背起")
 	relay(lamp_oil,3,"lamp_fed",Objects.LAMP,"添灯油")
 	relay(steam_house,4,"cancelled_mail",Objects.BOX,"盖戳",{"needs":"take_canvas","hint":"皮带印还在。"})
 	relay(rope_floor,5,"brass_cord",Objects.BANNER,"拉索")
@@ -441,10 +441,10 @@ func _cedar_wax() -> void:
 	link(steamer, turn_apron, RIGHT, 1, "sun_tree_tap", "桶架空了一格。", "turned_resin")
 	relay(amber_west,5,"north_resin",Objects.SAP,"舀松脂",{"take":true})
 	relay(blue_pith,4,"heart_oil",Objects.SAP,"接树油",{"take":true})
-	relay(steamer,0,"tank_switch",Objects.SLUICE,"开蒸汽")
+	relay(steamer,0,"tank_switch",Objects.SLUICE,"开阀")
 	power(steamer,1,"tank_switch")
 	relay(sun_tree,6,"sun_tree_tap",Objects.SAP,"刮树蜡",{"take":true})
-	relay(long_wick,2,"winter_wax",Objects.LAMP,"点炉",{"requires":["heart_oil","north_resin","sun_tree_tap"],"hint":"蜡里还缺一种松香。"})
+	relay(long_wick,2,"winter_wax",Objects.LAMP,"点炉",{"requires":["heart_oil","north_resin","sun_tree_tap"],"hint":"锅里的蜡还结着块。"})
 	reward(long_wick,5,Objects.SAP,"收蜡","一枚暖手的蜡","小时候她教我把雪板翻过来，拿松脂蜡在板底画小小的圆。\n今天刮开积了一冬的旧蜡，最贴木纹的那一层，还留着我当年歪歪扭扭的圆圈。",["winter_wax"],"炉膛还是凉的。")
 
 func _night_baton() -> void:
@@ -482,9 +482,9 @@ func _night_baton() -> void:
 	signal_run(lantern_mile,3,"race_coast",265)
 	signal_run(thin_span,2,"race_wide",284)
 	signal_run(reed_house,0,"race_bells",0)
-	relay(reed_house,3,"night_relay",Objects.BANNER,"接旗",{"requires":["race_start","race_coast","race_wide","race_bells"],"hint":"还有几盏灯没响。"})
+	relay(reed_house,3,"night_relay",Objects.BANNER,"接旗",{"requires":["race_start","race_coast","race_wide","race_bells"],"hint":"铃声断了。"})
 	signal_run(frost_hand,5,"race_turn",318)
 	relay(bell_cap,4,"bell_twine",Objects.LOOM,"编带")
 	signal_run(lantern_tarn,4,"race_water",304)
 	signal_run(short_rise,1,"race_end",0)
-	reward(racer_gate,5,Objects.BANNER,"系铃","山路上的星星","旧邮路的规矩是跑头名的人去熄沿途的灯。\n后来所有人都记得前半句，唯独师父在屋梁上刻了后半句：灯要亮到最后一个人进门。",["night_relay","race_turn","bell_twine","race_water","race_end"],"夜路上还有暗处。")
+	reward(racer_gate,5,Objects.BANNER,"系铃","山路上的星星","旧邮路的规矩是跑头名的人去熄沿途的灯。\n后来所有人都记得前半句，唯独师父在屋梁上刻了后半句：灯要亮到最后一个人进门。",["night_relay","race_turn","bell_twine","race_water","race_end"],"灯火断了几处。")

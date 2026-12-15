@@ -429,10 +429,6 @@ func register_player_melee_hit(snowflow_ratio: float, persist_progress: bool = t
 		return false
 	GameManager.set_story_flag(_HIDDEN_CHALLENGE_FLAG, true)
 	SnowOathManager.sync_progress_unlocks(true)
-	NotificationManager.show_item_acquired(
-		"破甲切线",
-		"你在铠甲冰熊冲锋时用二档雪势正面打断了它。"
-	)
 	if persist_progress:
 		SaveSystem.save()
 	return true

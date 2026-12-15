@@ -32,7 +32,6 @@ var _control_stage: int = 0
 var _control_elapsed: float = 0.0
 var _control_reward_cooldown: float = 0.0
 var _strike_reward_cooldown: float = 0.0
-var _training_notice_cooldown: float = 0.0
 var _strike_feedback_cooldown: float = 0.0
 const PracticeBell := preload("res://scripts/systems/RescueBell.gd")
 var _strike_target_root: PracticeBell
@@ -61,14 +60,13 @@ func _deliver_last_post() -> void:
 	StoryLogManager.record_entry("viaduct_last_delivery", "末班回执",
 		"褪了色的回执上只有两行歪斜的字：「药已收到，孩子们都暖和过来了。请告诉驾橇的姐姐，今晚别在风口等灯。」\n墨水冻了。末班那格，老队长用铅笔头签的字，得把纸斜过来才看得见。",
 		"背风邮沟 · 值班房", "回信", false)
-	NotificationManager.show_item_acquired("末班回执", "窗后的人收下了邮袋。回信已收入日志。")
+	NotificationManager.show_item_acquired("末班回执", "窗后递来一张折好的回执。")
 
 func _process(delta: float) -> void:
 	super._process(delta)
 	_frame_gorge_descent()
 	_control_reward_cooldown = maxf(_control_reward_cooldown - delta, 0.0)
 	_strike_reward_cooldown = maxf(_strike_reward_cooldown - delta, 0.0)
-	_training_notice_cooldown = maxf(_training_notice_cooldown - delta, 0.0)
 	_strike_feedback_cooldown = maxf(_strike_feedback_cooldown - delta, 0.0)
 	if not _control_active:
 		return
@@ -76,7 +74,7 @@ func _process(delta: float) -> void:
 	_pennants[_control_stage].guide(_get_player_snowflow_ratio(), next.min, next.max)
 	_control_elapsed += delta
 	if _control_elapsed > _CONTROL_TIME_LIMIT:
-		_fail_control_challenge("雪门已经暗下去，返回第一道门可以重新开始。")
+		_fail_control_challenge()
 	elif is_instance_valid(_player) and (_player.global_position.x < 1220.0 \
 			or _player.position.x > next.position.x + next.size.x or _player._is_dead):
 		for pennant in _pennants:
@@ -311,7 +309,6 @@ func _setup_map_rooms() -> void:
 			"id": "training_yard",
 			"name": "废弃训练场",
 			"landmark": "雪坡风铃与红旗",
-			"challenge": "取得雪镜，熟悉基础滑行与跳跃",
 			"rect": Rect2(-580, -180, 1860, 1340),
 			"camera": Rect2(-580, -180, 2340, 1180),
 			"exits": [
@@ -324,7 +321,6 @@ func _setup_map_rooms() -> void:
 			"id": "training_ridge",
 			"name": "训练山脊",
 			"landmark": "四道雪门与雪沟斩击靶",
-			"challenge": "完成控速穿门与带速斩击",
 			"challenge_flag": "training_room_mastered",
 			"rect": Rect2(1280, -180, 1320, 1340),
 			"camera": Rect2(790, -180, 2310, 1180),
@@ -337,7 +333,6 @@ func _setup_map_rooms() -> void:
 		},
 		{
 			"id":"snow_shed","name":"山腹防雪棚","landmark":"两盏油灯与屋脊透光的检修井",
-			"challenge":"沿棚底穿山，或从两侧检修台跳回峰顶",
 			"rect":Rect2(1230,420,930,484),"outline":$Mountain.shelter_outline(),"camera":Rect2(750,0,1890,960),
 			"exits":[_make_room_exit("shed_to_west",Vector2(1230,680),"left","training_yard","branch"),
 				_make_room_exit("shed_to_crest",Vector2(1680,443),"up","training_ridge","branch"),
@@ -346,7 +341,6 @@ func _setup_map_rooms() -> void:
 			"id": "mountain_pass",
 			"name": "山口营地",
 			"landmark": "补给旗与背风存档石",
-			"challenge": "整理状态后进入更大的山谷",
 			"rect": Rect2(2600, -180, 440, 1340),
 			"camera": Rect2(2110, -180, 1430, 1180),
 			"exits": [
@@ -358,7 +352,6 @@ func _setup_map_rooms() -> void:
 			"id": "cedar_valley",
 			"name": "松雪谷",
 			"landmark": "覆雪雪松与缓降谷底",
-			"challenge": "在长缓坡中控制速度并处理单个守卫",
 			"rect": Rect2(3040, -180, 580, 1340),
 			"camera": Rect2(2540, -180, 1580, 1180),
 			"exits": [
@@ -370,7 +363,6 @@ func _setup_map_rooms() -> void:
 			"id": "bell_shelter",
 			"name": "风铃庇护所",
 			"landmark": "旧钟架、补给点与安全存档石",
-			"challenge": "休息、补给并阅读师父的地图批注",
 			"rect": Rect2(3620, -180, 380, 1340),
 			"camera": Rect2(3120, -180, 1400, 1180),
 			"exits": [
@@ -382,7 +374,6 @@ func _setup_map_rooms() -> void:
 			"id": "bell_hill",
 			"name": "钟坡",
 			"landmark": "倾斜钟脊与上下路线分岔",
-			"challenge": "击败坡顶守卫并选择沟底或高架",
 			"rect": Rect2(4000, -180, 350, 1340),
 			"camera": Rect2(3480, -180, 1510, 1180),
 			"exits": [
@@ -394,7 +385,6 @@ func _setup_map_rooms() -> void:
 			"id": "lift_gorge",
 			"name": "旧升降沟",
 			"landmark": "测风台下的雪脊与两脊之间的风口",
-			"challenge": "沿高脊寻找工具箱，或顺沟底滑回主路",
 			"challenge_flag": "hidden_cache_entry_valley_upper",
 			"rect": Rect2(4350, 360, 550, 800),
 			"camera": Rect2(3810, -60, 1590, 1210),
@@ -408,7 +398,6 @@ func _setup_map_rooms() -> void:
 			"id": "mentor_observatory",
 			"name": "师父瞭望台",
 			"landmark": "高处旧测风仪与封存工具箱",
-			"challenge": "获得后空翻后返回，连续两段起跳抵达高台",
 			"challenge_flag": "hidden_cache_entry_observatory",
 			"rect": Rect2(4230, -180, 620, 564),
 			"camera": Rect2(3980, -180, 1280, 980),
@@ -420,7 +409,6 @@ func _setup_map_rooms() -> void:
 			"id": "glacier_pass",
 			"name": "第一锁山口",
 			"landmark": "合流雪线与指向旧邮路的锁门碑",
-			"challenge": "顺旧邮路线寻找通往冰川的东站",
 			"rect": Rect2(4900, -180, 460, 1340),
 			"camera": Rect2(4080, -180, 1830, 1180),
 			"exits": [
@@ -431,7 +419,7 @@ func _setup_map_rooms() -> void:
 		{
 			"id": "post_cutting", "name": "背风邮沟",
 			"challenge_flag": "viaduct_mail_delivered",
-			"landmark": "暖窗值班房与高架桥墩", "challenge": "沿雪沟抵达东站，或从绞盘旁搭乘升降台",
+			"landmark": "暖窗值班房与高架桥墩",
 			"rect": Rect2(5360, 530, 2120, 630), "camera": Rect2(4850, -160, 3190, 1320),
 			"exits": [
 				_make_room_exit("post_to_pass", Vector2(5360, 680), "left", "glacier_pass", "main"),
@@ -442,7 +430,7 @@ func _setup_map_rooms() -> void:
 		},
 		{
 			"id": "mail_viaduct", "name": "悬空运邮桥",
-			"landmark": "铁锈色桁架与末班邮车信号臂", "challenge": "越过断缝取回邮袋，沿东引桥滑回雪沟",
+			"landmark": "铁锈色桁架与末班邮车信号臂",
 			"challenge_flag": "viaduct_last_mailbag",
 			"rect": Rect2(5360, -180, 2120, 710), "camera": Rect2(4850, -180, 3190, 1240),
 			"exits": [
@@ -453,7 +441,7 @@ func _setup_map_rooms() -> void:
 		},
 		{
 			"id": "east_post", "name": "冰川东邮站",
-			"landmark": "入雪的木引桥与冰川界门", "challenge": "在上、下邮路的合流处进入冰川",
+			"landmark": "入雪的木引桥与冰川界门",
 			"rect": Rect2(7480, -180, 560, 1340), "camera": Rect2(6630, -160, 1410, 1320),
 			"exits": [
 				_make_room_exit("east_to_post", Vector2(7480, 748), "left", "post_cutting", "main"),
@@ -472,7 +460,7 @@ func _setup_noncombat_interaction() -> void:
 		"position": Vector2(5050, 720),
 		"display_name": "第一锁旧路标",
 		"prompt": "扶正",
-		"completion": "歪倒的箭头重新指向冰川入口，山口的主路现在更容易辨认。",
+		"completion": "路牌立住了。",
 		"style": 0,
 		"gold": 3,
 	})
@@ -531,12 +519,6 @@ func _on_control_gate_body_entered(body: Node, gate_index: int) -> void:
 		_control_active = true
 		_control_stage = 1
 		_control_elapsed = 0.0
-		if _training_notice_cooldown <= 0.0:
-			_training_notice_cooldown = 5.0
-			NotificationManager.record_entry(
-				"控速穿门",
-				"风穿过旧旗门，铃声比雪板先到。"
-			)
 		return
 	if not _control_active or gate_index != _control_stage:
 		return
@@ -544,11 +526,8 @@ func _on_control_gate_body_entered(body: Node, gate_index: int) -> void:
 	var rule: Dictionary = _CONTROL_GATE_RULES[gate_index]
 	var minimum_ratio := float(rule["min"])
 	var maximum_ratio := float(rule["max"])
-	if ratio < minimum_ratio:
-		_fail_control_challenge("第 %d 道门雪势不足，需要更连贯地滑行。" % gate_index)
-		return
-	if ratio > maximum_ratio:
-		_fail_control_challenge("第 %d 道门速度过快，提前刹车再切入。" % gate_index)
+	if ratio < minimum_ratio or ratio > maximum_ratio:
+		_fail_control_challenge()
 		return
 	_pennants[gate_index].cross_gate(true)
 	if gate_index == _CONTROL_GATE_RULES.size() - 1:
@@ -561,11 +540,10 @@ func _get_player_snowflow_ratio() -> float:
 		return 0.0
 	return float(_player.call("get_snowflow_ratio"))
 
-func _fail_control_challenge(reason: String) -> void:
+func _fail_control_challenge() -> void:
 	_pennants[_control_stage].cross_gate(false)
 	_control_active = false
 	_control_stage = 0
-	NotificationManager.record_entry("控速穿门", reason)
 
 func _complete_control_challenge() -> void:
 	_control_active = false
@@ -573,7 +551,7 @@ func _complete_control_challenge() -> void:
 	var first_completion := not GameManager.has_story_flag(_CONTROL_CHALLENGE_FLAG)
 	if not first_completion and _control_reward_cooldown > 0.0:
 		return
-	_award_training_completion(_CONTROL_CHALLENGE_FLAG, "控速穿门", first_completion)
+	_award_training_completion(_CONTROL_CHALLENGE_FLAG, first_completion)
 	_control_reward_cooldown = 4.0
 
 func _on_player_attack_performed(world_position: Vector2, snowflow_ratio: float) -> void:
@@ -583,29 +561,21 @@ func _on_player_attack_performed(world_position: Vector2, snowflow_ratio: float)
 		if _strike_feedback_cooldown <= 0.0:
 			_strike_feedback_cooldown = 1.8
 			_pulse_strike_target(false)
-			NotificationManager.record_entry(
-				"斩击雪势不足",
-				"旧铜铃只轻轻响了一下。"
-			)
 		return
 	var first_completion := not GameManager.has_story_flag(_STRIKE_CHALLENGE_FLAG)
 	if not first_completion and _strike_reward_cooldown > 0.0:
 		return
 	_pulse_strike_target()
-	_award_training_completion(_STRIKE_CHALLENGE_FLAG, "带速斩击", first_completion)
+	_award_training_completion(_STRIKE_CHALLENGE_FLAG, first_completion)
 	_strike_reward_cooldown = 12.0
 
-func _award_training_completion(flag_name: String, title: String, first_completion: bool) -> void:
+func _award_training_completion(flag_name: String, first_completion: bool) -> void:
 	var exp_reward := _TRAINING_FIRST_EXP if first_completion else _TRAINING_REPEAT_EXP
 	if first_completion:
 		GameManager.set_story_flag(flag_name, true)
 		GameManager.add_gold(_TRAINING_FIRST_GOLD)
 	GameManager.gain_exp(exp_reward)
-	NotificationManager.show_item_acquired(
-		"%s完成" % title if first_completion else "%s复训" % title,
-		("师父留下的训练记录亮了起来。" if first_completion else "动作比上一次更干净。") \
-			+ "\n" + ("+%d G  " % _TRAINING_FIRST_GOLD if first_completion else "") + "+%d EXP" % exp_reward
-	)
+	SoundManager.play_narrative_chime()
 	_refresh_training_progress()
 	if first_completion:
 		SaveSystem.save()

@@ -166,14 +166,14 @@ func _fits() -> bool:
 
 
 func _caption() -> void:
-	var verb: String = data.get("verb", "调整")
+	var verb: String = data.get("verb", "察看")
 	if taken and main is Console:
-		verb = "听奏"
+		verb = "重听"
 	elif not _fits():
-		verb = "试风" if main is Console else "察看"
+		verb = "试音" if main is Console else "察看"
 	elif data.kind == "medicine":
 		verb = "补给"
-	elif data.kind == "record":
+	elif data.kind in ["record", "plate", "cache", "relic"]:
 		verb = "拾取"
 	prompt_label.text = verb
 
@@ -228,7 +228,8 @@ func use_focused() -> void:
 				return
 		if main is Drive:
 			main.touch()
-		InteractionFocus.observe(self, data.get("hint", "还缺一件。"))
+		if data.has("hint"):
+			InteractionFocus.observe(self, data.hint)
 		return
 	if data.kind == "medicine":
 		if GameManager.player_hp >= GameManager.player_max_hp:
@@ -262,7 +263,7 @@ func use_focused() -> void:
 			rise.tween_property(main,"rotation",0.0,0.21)
 	if data.get("camp", false):
 		get_parent().world.make_camp(global_position + Vector2.UP * 30)
-	if not data.label.is_empty():
+	if not data.label.is_empty() and (data.has("story") or data.kind in ["relic", "cache"]):
 		NotificationManager.show_item_acquired(data.label, "")
 	if main is Drive:
 		main.touch()

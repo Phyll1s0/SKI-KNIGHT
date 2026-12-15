@@ -55,7 +55,7 @@ func _process(delta: float) -> void:
 		set_process(false)
 		return
 	if not path.begins_with("res://scenes/maps/") or get_tree().paused \
-			or SceneManager.is_world_input_blocked() or NotificationManager.is_busy() \
+			or SceneManager.is_world_input_blocked() or NotificationManager.is_busy() or get_tree().has_group("story_echo") \
 			or GameManager.player_hp <= 0 or GameManager.developer_mode_enabled:
 		hide()
 		return

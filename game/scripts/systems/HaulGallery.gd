@@ -81,8 +81,7 @@ func build(map: Node2D, definitions: Array[Dictionary], inner_door: Vector2) -> 
 	_passage("SledHatch",snow,_foot(ground,218),"cirque_pass",BASIN,"down","",true)
 	var hatch := map.get_node("SledHatch")
 	hatch.unlock_flag = latch
-	hatch.missing_part = "空销孔"
-	hatch.caption = "红绳的另一头，系着测风所的风袋。"
+	hatch.missing_part = "销孔空着"
 	hatch.socket = Relics.mount(hatch,Relics.PIN,Vector2(58,-86),53)
 	hatch._refresh()
 	for room in rooms:

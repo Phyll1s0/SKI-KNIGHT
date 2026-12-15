@@ -14,7 +14,7 @@ const EQUIPMENT_ICON_PATHS := {
 	},
 	Slot.SNOWBOARD: {
 		1: "res://assets/sprites/equipment/snowboard_upgrade.png",
-		"label": "雪板"
+		"label": "双板"
 	},
 	Slot.SUIT: {
 		1: "res://assets/sprites/equipment/suit.png",
@@ -54,14 +54,22 @@ func steering_multiplier() -> float:
 
 func gear_icon(slot: Slot) -> AtlasTexture:
 	var icon := AtlasTexture.new()
+	icon.filter_clip = true
+	if slot == Slot.SNOWBOARD:
+		const Art := preload("res://scripts/systems/TrailHardware.gd")
+		icon.atlas = load(Art.KEEPSAKES)
+		icon.region = Art.REGIONS[Art.Part.SKIS]
+		# Keep the paired skis upright in square slots and on the snow.
+		var pad := icon.region.size.y - icon.region.size.x
+		icon.margin = Rect2(pad * 0.5, 0, pad, 0)
+		return icon
 	icon.atlas = load("res://assets/sprites/equipment/alpine_kit.png")
 	var cell := icon.atlas.get_size() * 0.5
 	var origin: Vector2 = {
-		Slot.SNOWBOARD: Vector2.ZERO, Slot.HELMET: Vector2.RIGHT,
+		Slot.HELMET: Vector2.RIGHT,
 		Slot.GOGGLES: Vector2.DOWN, Slot.SUIT: Vector2.ONE
 	}[slot]
 	icon.region = Rect2(cell * origin, cell)
-	icon.filter_clip = true
 	return icon
 
 func part_for_cache(cache_id: String) -> String:

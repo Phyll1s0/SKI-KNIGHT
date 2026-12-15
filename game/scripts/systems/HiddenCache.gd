@@ -11,6 +11,15 @@ const _TRAIL_CACHE_IDS: Array[String] = [
 const _TRAIL_COMPLETE_FLAG := "hidden_cache_trail_complete"
 const _BLONDE_SKIN_UNLOCK_FLAG := "heroine_blonde_skin_unlocked"
 const _TRAIL_COMPLETE_GOLD := 180
+const EDGE_AT := 3
+const EDGE_BONUS := 0.15
+const HAIR := "晨曦发色"
+
+static func edge_effect() -> String:
+	return "刹车蓄势 +%.2f 秒" % EDGE_BONUS
+
+static func trail_label(count: int) -> String:
+	return "路标 %d/%d" % [count, _TRAIL_CACHE_IDS.size()]
 
 static func trail_count() -> int:
 	var found := 0
@@ -20,9 +29,8 @@ static func trail_count() -> int:
 
 @export var cache_id: String = ""
 @export var gold_reward: int = 45
-@export var cache_title: String = "隐蔽补给箱"
-@export_multiline var cache_description: String = "你找到了一处被雪埋住的补给。"
-@export var cache_mark_name: String = ""
+@export var cache_title: String = "旧补给"
+@export_multiline var cache_description: String = ""
 @export var contributes_to_trail: bool = true
 @export var prompt_action_text: String = "打开"
 @export var interaction_radius: float = 130.0
@@ -111,8 +119,18 @@ func _open_cache() -> void:
 	_apply_open_visuals()
 	var part := EquipmentManager.part_for_cache(_resolved_cache_id)
 	var reward := cache_title if part.is_empty() else part
-	NotificationManager.show_item_acquired(reward, _make_reward_description())
-	_check_trail_completion()
+	var effect := ""
+	if contributes_to_trail and _resolved_cache_id in _TRAIL_CACHE_IDS:
+		var count := trail_count()
+		reward = trail_label(count) if part.is_empty() else "%s  ·  %s" % [part, trail_label(count)]
+		if count == EDGE_AT:
+			effect = edge_effect()
+		elif count == _TRAIL_CACHE_IDS.size() and not GameManager.has_story_flag(_TRAIL_COMPLETE_FLAG):
+			GameManager.set_story_flag(_TRAIL_COMPLETE_FLAG)
+			GameManager.set_story_flag(_BLONDE_SKIN_UNLOCK_FLAG)
+			GameManager.add_gold(_TRAIL_COMPLETE_GOLD)
+			effect = HAIR
+	NotificationManager.show_item_acquired(reward, cache_description, effect)
 	SaveSystem.save()
 
 func _keepsake() -> Hardware.Part:
@@ -165,29 +183,6 @@ func _resolve_cache_id() -> String:
 	if get_tree().current_scene != null and not get_tree().current_scene.scene_file_path.is_empty():
 		scene_name = get_tree().current_scene.scene_file_path.get_file().get_basename()
 	return "hidden_cache_%s_%s" % [scene_name, name]
-
-func _make_reward_description() -> String:
-	var description := cache_description
-	if contributes_to_trail and _resolved_cache_id in _TRAIL_CACHE_IDS:
-		description += "\n路标碎片 %d/5  %s" % [trail_count(),cache_mark_name]
-		if trail_count() == 3:
-			description += "  ·  刹车蓄势 +0.15 秒"
-	if gold_reward > 0: description += "\n+%d G" % gold_reward
-	return description
-
-func _check_trail_completion() -> void:
-	if not contributes_to_trail:
-		return
-	if GameManager.has_story_flag(_TRAIL_COMPLETE_FLAG):
-		return
-	if trail_count() < _TRAIL_CACHE_IDS.size(): return
-	GameManager.set_story_flag(_TRAIL_COMPLETE_FLAG, true)
-	GameManager.set_story_flag(_BLONDE_SKIN_UNLOCK_FLAG, true)
-	GameManager.add_gold(_TRAIL_COMPLETE_GOLD)
-	NotificationManager.show_item_acquired(
-		"开路人徽记与晨曦发色",
-		"五处旧补给里的路标碎片拼成了一枚徽记。\n淡金发外观已解锁，可在休息节点切换。\n隐藏支线完成，+%d G" % _TRAIL_COMPLETE_GOLD
-	)
 
 func _on_body_entered(body: Node) -> void:
 	if body.is_in_group("player"):

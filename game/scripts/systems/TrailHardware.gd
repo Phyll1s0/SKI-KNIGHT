@@ -2,6 +2,7 @@ extends Sprite2D
 
 enum Part { BRAZIER, FLAME, VANE, WINCH, BLUE_LAMP, POST, CACHE, EMPTY_CACHE, SPIKES, LIFT, COIN, PENDANT, MAIL, SKIS, CRYSTAL, PACK, CAIRN, GATE,
 	POSTMARK, GAUGE, SHUTTLE, FORKS, ASTROLABE, GUIDE_DIAL, HOME_DIAL, CRADLE, SUN_PLATE, MOON_PLATE }
+const KEEPSAKES := "res://assets/generated/foregrounds/pass_keepsakes.png"
 const SURVEY_IMAGE := "res://assets/generated/foregrounds/survey_saddle.webp"
 const SUN_BEARING := "pack_arch_bearing"
 const MOON_BEARING := "north_divide_bearing"
@@ -51,7 +52,7 @@ func display(piece: Part) -> void:
 	elif part >= Part.POSTMARK:
 		texture = load("res://assets/generated/foregrounds/mountain_relics.webp")
 	elif part >= Part.MAIL:
-		texture = load("res://assets/generated/foregrounds/pass_keepsakes.png")
+		texture = load(KEEPSAKES)
 	elif part != Part.LIFT:
 		texture = load("res://assets/generated/foregrounds/trail_hardware.webp")
 	else:

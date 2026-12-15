@@ -234,7 +234,7 @@ func _init() -> void:
 		"valve",
 		"rime_raised",
 		"上槽来水",
-		{"prop": Fittings.WINCH, "needs": "rime_inlet", "part": Parts.DIAL, "hint": "水口留着一道浪纹。", "verb": "压水"}
+		{"prop": Fittings.WINCH, "needs": "rime_inlet", "part": Parts.DIAL, "hint": "水口留着一道浪纹。", "verb": "压闸"}
 	)
 	stop(
 		shingle,
@@ -260,7 +260,7 @@ func _init() -> void:
 		"valve",
 		"rime_inlet",
 		"上游放流",
-		{"prop": Fittings.GAUGE, "needs": "rime_gauge", "part": Parts.DIAL, "hint": "轴上缺了片弧形铜片。", "verb": "嵌合"}
+		{"prop": Fittings.GAUGE, "needs": "rime_gauge", "part": Parts.DIAL, "hint": "轴上空着一道弧槽。", "verb": "嵌合"}
 	)
 	stop(spill_ice, 0, "medicine", "spill_tin")
 	stop(
@@ -312,10 +312,10 @@ func _blue_harbour() -> void:
 	link(moor_line, fog_hat, 1, 3, "pilot_signal", "船还没离岸。")
 	relay(watch_jetty,1,"floating_lever",Objects.SLUICE,"灌舱",{"at":0.74})
 	power(watch_jetty,3,"floating_lever")
-	dispatch(skiff_hold,4,"lost_buoy","blue_harbour",Objects.BUOY,"拾救生圈")
+	dispatch(skiff_hold,4,"lost_buoy","blue_harbour",Objects.BUOY,"拾取")
 	relay(signal_hill,1,"coals_glow",Objects.LAMP,"拨亮")
 	power(signal_hill,6,"coals_glow")
-	relay(signal_hill,6,"lighthouse_sees",Objects.SCOPE,"望海",{"needs":"coals_glow"})
+	relay(signal_hill,6,"lighthouse_sees",Objects.SCOPE,"瞭望",{"needs":"coals_glow"})
 	signal_run(ice_pilot,5,"pilot_bells",0)
 	relay(ice_pilot,6,"pilot_signal",Objects.LAMP,"回号",{"requires":["lighthouse_sees","pilot_bells"],"hint":"灯亮了，钟没响。"})
 	relay(fog_hat,2,"cove_warm",Objects.LAMP,"引火",{"needs":"pilot_signal","hint":"高台的灯没有应答。"})
@@ -402,19 +402,19 @@ func _tidal_clock() -> void:
 	var walk: PackedVector2Array = hour_house.sections[2].bridge
 	connect_landings(
 		tide_face, base(tide_face, RIGHT), hour_house, Land.foot(walk, hour_house.sections[2].mid + 386.0),
-		"clock_hour", "needle_home", {"hint": "钟盘缺了半面。"}
+		"clock_hour", "needle_home", {"hint": "钟面只剩一半。"}
 	)
 	link(clock_cut, low_tide, 2, 1, "", "", "inlet_freed")
 	link(ebb_chime, tide_face, 6, 3, "", "", "gap_tide")
 	link(high_tide, hour_house, 5, 4, "", "", "tide_return")
 	var face := relay(tide_face,5,"clock_hour",Objects.HOUR,"合钟盘",{"requires":["fast_catch","slow_catch"],"hint":"两针错开了。"})
 	signal_run(pendulum,4,"open_hour",310)
-	relay(amber_watch,3,"fast_catch",Objects.HOUR,"松摆锤",{"needs":"open_hour","hint":"旗子还垂着。"})
+	relay(amber_watch,3,"fast_catch",Objects.HOUR,"松开",{"needs":"open_hour","hint":"旗子还垂着。"})
 	channel(clock_cut,2,"fast_catch")
 	signal_run(ebb_chime,0,"first_wave",0)
 	signal_run(ebb_chime,4,"last_wave",0)
 	channel(ebb_chime,6,"last_wave")
-	var slow := relay(slack_tide,6,"slow_catch",Objects.HOUR,"提摆锤",{"requires":["first_wave","last_wave"],"hint":"钟声一轻一重。"})
-	recall(tide_face, face, slack_tide, slow, "走回水道")
+	var slow := relay(slack_tide,6,"slow_catch",Objects.HOUR,"提起",{"requires":["first_wave","last_wave"],"hint":"钟声一轻一重。"})
+	recall(tide_face, face, slack_tide, slow, "折返")
 	power(hour_house,4,"slow_catch")
-	reward(hour_house,2,Objects.HOUR,"调钟","潮水的刻度","发现上下游两面潮钟都走慢了半刻，守水人并没有把它们拨快。\n她只在两根铜针重合的刻度上，轻轻刻下最后一名还没下山之人的名字。",["clock_hour"],"摆锤还没成对。")
+	reward(hour_house,2,Objects.HOUR,"调钟","潮水的刻度","两面潮钟都慢了半刻。守水人没拨快它们。\n她只在两根铜针重合的刻度上，轻轻刻下最后一名还没下山之人的名字。",["clock_hour"],"钟摆只响了一边。")

@@ -93,7 +93,7 @@ position = Vector2(460, 862)
 entry_id = "mentor_summit_retreat_action"
 entry_title = "守夜人的折返路标"
 log_source = "朝圣山脊"
-message_text = "走到这里才明白，单靠一个人顶住山顶，换不来第二个春天。\n我折返重开了沿途营火、放好绳索，把总闸钥匙系在红绳下。\n看见最后一扇门以后——先替山下留一条能回去的路。"
+message_text = "昨晚我折回去，把沿途的火重新生了起来。回头一看，雪地里已经多了两行板痕。\n总闸钥匙系上了红绳。这回戴着手套也摸得着。"
 
 [node name="SummitUpdraftA" parent="." instance=ExtResource("15")]
 position = Vector2(1225, 570)
@@ -190,7 +190,6 @@ valley_floor = PackedVector2Array(0,370, 235,404, 498,466, 796,408, 992,361, 113
 position = Vector2(5080, 386)
 cache_id = "hidden_cache_summit_shelf"
 gold_reward = 110
-cache_mark_name = "新路标冠纹"
 
 [node name="CableCar2" parent="." instance=ExtResource("10")]
 position = Vector2(5920, 730)

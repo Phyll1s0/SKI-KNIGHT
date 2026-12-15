@@ -66,7 +66,6 @@ var _speed_route_active: bool = false
 var _speed_route_stage: int = 0
 var _speed_route_elapsed: float = 0.0
 var _speed_route_repeat_cooldown: float = 0.0
-var _speed_route_notice_cooldown: float = 0.0
 
 func _ready() -> void:
 	var migrated_rest := migrate_removed_rest_respawn(
@@ -154,7 +153,7 @@ func _setup_noncombat_interaction() -> void:
 		"position": Vector2(824, 812),
 		"display_name": "融冰营地烽火",
 		"prompt": "点燃",
-		"completion": "西侧吊篮解冻了。",
+		"completion": "缆绳上的冰掉了。",
 		"style": 1,
 		"heal_ratio": 0.12,
 	})
@@ -167,7 +166,7 @@ func _build_lock_vault() -> void:
 	add_child(vault)
 	var backdrop := Sprite2D.new()
 	backdrop.texture = preload("res://assets/generated/backgrounds/first_vault.webp")
-	backdrop.position = Vector2(640,388)
+	backdrop.position = Vector2(640,356)
 	backdrop.scale = Vector2(1392,788)/backdrop.texture.get_size()
 	backdrop.z_index = -8
 	vault.add_child(backdrop)
@@ -255,7 +254,8 @@ func _on_boss1_defeated() -> void:
 	var ending := _BOSS1_DEFEAT_QUOTE
 	if GameManager.has_story_flag(StoryLogManager.LENS_FLAG):
 		ending = "白霜簌簌落下。岚爪低头嗅了嗅拼成整星的旧回执，松开了药橇牵绳。\n绳结里缠着一缕师父的银线。冰窟尽头，两道熟悉的雪痕正稳稳滑进风里。"
-	StoryLogManager.add_postscript(_BOSS1_IDENTITY_ENTRY_ID,ending)
+	StoryLogManager.add_postscript(_BOSS1_IDENTITY_ENTRY_ID, ending)
+	$HUD.show_echo("岚爪松了口。药橇的牵绳落在我脚边。")
 	SaveSystem.save()
 
 func _show_boss1_intro_once() -> void:
@@ -508,7 +508,6 @@ func _setup_glacier_rooms() -> void:
 			"id": "melt_camp",
 			"name": "融冰营地",
 			"landmark": "入口碑、铁匙商人与第一处暖火",
-			"challenge": "点燃坡顶烽火可化开低道冰刺；向上跳进木槽可前往秤房",
 			"rect": Rect2(0, -180, 900, 1340),
 			"camera": Rect2(0, -180, 1420, 1180),
 			"exits": [
@@ -521,7 +520,6 @@ func _setup_glacier_rooms() -> void:
 			"id": "three_ice_tongues",
 			"name": "三段冰舌",
 			"landmark": "三片递减摩擦冰面与远处的运药秤盘",
-			"challenge": "营地道稳定推进；修通秤桥后可从东营沿金旗返滑",
 			"challenge_flag": "glacier_speed_route_complete",
 			"rect": Rect2(900, 360, 1800, 800),
 			"camera": Rect2(380, 120, 2830, 1040),
@@ -537,7 +535,6 @@ func _setup_glacier_rooms() -> void:
 			"id": "nightwatch_gallery",
 			"name": "旧巡山廊",
 			"landmark": "蓝线高路、巡山手记与两名高路守卫",
-			"challenge": "穿过高路守卫并找到巡山人的腰包",
 			"challenge_flag": "glacier_high_route_patrol_cache",
 			"rect": Rect2(800, -180, 2060, 540),
 			"camera": Rect2(300, -180, 3090, 960),
@@ -552,7 +549,6 @@ func _setup_glacier_rooms() -> void:
 			"id": "first_lock_antechamber",
 			"name": "第一锁前庭",
 			"landmark": "守锁工坊、补给营地与回爬缆车",
-			"challenge": "缆车上接风廊，低处通往冰斗",
 			"rect": Rect2(2700, 360, 700, 800),
 			"camera": Rect2(2300, 120, 1830, 1040),
 			"exits": [
@@ -566,7 +562,6 @@ func _setup_glacier_rooms() -> void:
 			"id": "lynx_lock_room",
 			"name": "风廊换索台",
 			"landmark": "八芒星下的旧门廊",
-			"challenge": "越过门廊，滑入东冰斗",
 			"rect": Rect2(2860, -180, 540, 540),
 			"camera": Rect2(2360, -180, 1590, 940),
 			"exits": [
@@ -577,14 +572,13 @@ func _setup_glacier_rooms() -> void:
 		},
 		{
 			"id":"star_vault", "name":"星霜冰窟", "rect":VAULT, "camera":VAULT,
-			"landmark":"结霜的巡雪者徽记", "challenge":"岚爪", "challenge_flag":"boss1_defeated",
+			"landmark":"结霜的巡雪者徽记", "challenge_flag":"boss1_defeated",
 			"exits":[make_room_exit("vault_to_haul",INNER_DOOR,"down",Gallery.VESTIBULE,"boss","","boss1_defeated").merged({"passage_peer":OUTER_DOOR})],
 		},
 		{
 			"id": "sealed_ice_archive",
 			"name": "封冰档案室",
 			"landmark": "第一锁测绘台与冻结巡夜档案",
-			"challenge": "获得后空翻后从旧巡山廊返回高处",
 			"challenge_flag": "hidden_cache_glacier_archive",
 			"rect": Rect2(2200, -180, 420, 264),
 			"camera": Rect2(1800, -180, 1220, 880),
@@ -595,22 +589,22 @@ func _setup_glacier_rooms() -> void:
 	]
 	var flume_camera := Rect2(200,55,3070,1030)
 	definitions.append_array([
-		{"id":"weigh_west_flume","name":"西引雪槽","landmark":"钉在桥墩上的运药木槽","challenge":"从营地跳上木槽，顺槽找到秤房",
+		{"id":"weigh_west_flume","name":"西引雪槽","landmark":"钉在桥墩上的运药木槽",
 			"rect":Rect2(275,548,995,253),"camera":flume_camera,"exits":[
 				make_room_exit("flume_to_camp",Vector2(306,775),"left","melt_camp","branch"),
 				make_room_exit("flume_to_scales",Vector2(1262,620),"down","glacier_weighhouse","branch"),
 				make_room_exit("west_over_weighbridge",Vector2(1270,582),"right","weigh_east_flume","shortcut","","glacier_weighbridge_lowered")]},
-		{"id":"glacier_weighhouse","name":"运药秤房","landmark":"双叶秤桥和悬在梁上的大表盘","challenge":"在接雪槽松开配重；沿检修台上行可回旧巡山廊",
+		{"id":"glacier_weighhouse","name":"运药秤房","landmark":"双叶秤桥和悬在梁上的大表盘",
 			"challenge_flag":"glacier_weighbridge_lowered","rect":Rect2(1270,295,555,467),"camera":flume_camera,"exits":[
 				make_room_exit("scales_to_west",Vector2(1270,620),"left","weigh_west_flume","branch"),
 				make_room_exit("scales_to_east",Vector2(1825,565),"right","weigh_east_flume","main"),
 				make_room_exit("scales_to_snow",Vector2(1798,778),"down","three_ice_tongues","branch"),
 				make_room_exit("scales_to_sorting",Vector2(1665,391),"up","weigh_sorting_loft","branch")]},
-		{"id":"weigh_sorting_loft","name":"秤盘夹楼","landmark":"旧药柜与压在秤盘背后的交班簿","challenge":"循梁上的缺口回到巡山廊",
+		{"id":"weigh_sorting_loft","name":"秤盘夹楼","landmark":"旧药柜与压在秤盘背后的交班簿",
 			"rect":Rect2(1462,302,224,94),"camera":flume_camera,"exits":[
 				make_room_exit("sorting_to_scales",Vector2(1665,391),"down","glacier_weighhouse","branch"),
 				make_room_exit("sorting_to_gallery",Vector2(1550,302),"up","nightwatch_gallery","branch")]},
-		{"id":"weigh_east_flume","name":"东送橇道","landmark":"降到工坊屋后的卸货坡","challenge":"秤桥合拢后，从东端向西沿金旗把空橇滑回营地",
+		{"id":"weigh_east_flume","name":"东送橇道","landmark":"降到工坊屋后的卸货坡",
 			# A jump over the scout stays on the flume, below the patrol gallery.
 			"rect":Rect2(1825,360,1340,363),"camera":flume_camera,"exits":[
 				make_room_exit("east_to_scales",Vector2(1825,565),"left","glacier_weighhouse","main"),
@@ -676,14 +670,11 @@ func _on_speed_route_checkpoint(body: Node, checkpoint_index: int) -> void:
 			_relay[2].reset()
 			_speed_route_stage = 1
 			_speed_route_elapsed = 0.0
-			if _speed_route_notice_cooldown <= 0.0:
-				_speed_route_notice_cooldown = 5.0
-				NotificationManager.record_entry("空橇回营", "秤针回到了零。")
 		1:
 			if not _speed_route_active or _speed_route_stage != 1:
 				return
 			if ratio < 0.35:
-				_fail_speed_route("通过中门时雪势不足 35%。")
+				_fail_speed_route()
 				return
 			_relay[1].cross_gate(true)
 			_speed_route_stage = 2
@@ -691,7 +682,7 @@ func _on_speed_route_checkpoint(body: Node, checkpoint_index: int) -> void:
 			if not _speed_route_active or _speed_route_stage != 2:
 				return
 			if ratio < 0.32:
-				_fail_speed_route("抵达终点时速度已经完全散掉。")
+				_fail_speed_route()
 				return
 			_complete_speed_route()
 
@@ -703,7 +694,6 @@ func _update_speed_route(delta: float) -> void:
 		_post_reset -= delta
 		if _post_reset <= 0: _reset_return_flags()
 	_speed_route_repeat_cooldown = maxf(_speed_route_repeat_cooldown - delta, 0.0)
-	_speed_route_notice_cooldown = maxf(_speed_route_notice_cooldown - delta, 0.0)
 	if not _speed_route_active:
 		return
 	if is_instance_valid(_player) and _speed_route_stage in [1, 2]:
@@ -711,7 +701,7 @@ func _update_speed_route(delta: float) -> void:
 			0.35 if _speed_route_stage == 1 else 0.32, 2.0)
 	_speed_route_elapsed += delta
 	if _speed_route_elapsed > _SPEED_ROUTE_TIME_LIMIT:
-		_fail_speed_route("金色路标熄灭了。")
+		_fail_speed_route()
 	elif is_instance_valid(_player) and _player.global_position.x > 3080.0:
 		_speed_route_active = false
 		_speed_route_stage = 0
@@ -722,12 +712,11 @@ func _get_player_snowflow_ratio() -> float:
 		return 0.0
 	return float(_player.call("get_snowflow_ratio"))
 
-func _fail_speed_route(reason: String) -> void:
+func _fail_speed_route() -> void:
 	_relay[_speed_route_stage].cross_gate(false)
 	_post_reset = 1.35
 	_speed_route_active = false
 	_speed_route_stage = 0
-	NotificationManager.record_entry("疾滑道未完成", reason)
 
 func _complete_speed_route() -> void:
 	_relay[2].cross_gate(true)
@@ -742,9 +731,6 @@ func _complete_speed_route() -> void:
 		GameManager.add_gold(_SPEED_ROUTE_FIRST_GOLD)
 	GameManager.gain_exp(exp_reward)
 	_speed_route_repeat_cooldown = 6.0
-	NotificationManager.show_item_acquired(
-		"疾滑道首通" if first_completion else "疾滑道复训",
-		"你把速度留在了正确的雪线上。\n" + ("+%d G  " % _SPEED_ROUTE_FIRST_GOLD if first_completion else "") + "+%d EXP" % exp_reward
-	)
+	SoundManager.play_narrative_chime()
 	if first_completion:
 		SaveSystem.save()

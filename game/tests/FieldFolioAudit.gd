@@ -71,8 +71,10 @@ func _check_objects(map) -> void:
 	_expect(collection.entries == ["coat_copper"] and not collection.counter.visible, "only the recovered spool")
 	await _key(KEY_ESCAPE)
 	_expect(get_tree().paused and journal.visible and journal.objects.has_focus(), "one back returns to the index")
+	const Marks := preload("res://scripts/systems/HiddenCache.gd")
 	for key: String in Finds.ITEMS:
 		GameManager.set_story_flag(key)
+	GameManager.set_story_flag(Marks._BLONDE_SKIN_UNLOCK_FLAG)
 	pause._show_journal(true)
 	journal.objects.pressed.emit()
 	_expect(collection.entries[collection.selected] == "coat_copper", "reopening follows the item, not its slot")
@@ -94,6 +96,15 @@ func _check_objects(map) -> void:
 		cutouts[key] = id
 		_expect(collection.title.get_theme_font("font") == FOLIO.INK.BRUSH_FACE, "legible " + id)
 		_expect(collection.letter.get_line_count() <= collection.letter.max_lines_visible, "no overflow: " + id)
+		var line: Label = collection.effects
+		if id in Marks._TRAIL_CACHE_IDS:
+			_expect(line.visible and "路标 5/5" in line.text and "刹车蓄势 +0.15 秒" in line.text and "晨曦发色" in line.text,
+				"all five lessons recall both earned bonuses: " + id)
+		else:
+			_expect("路标" not in line.text and "发色" not in line.text, "no stale bonus on " + id)
+		if line.visible:
+			var width := line.get_theme_font("font").get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, line.get_theme_font_size("font_size")).x
+			_expect(width <= 510.0 and not line.get_rect().intersects(collection.letter.get_rect()), "one clear line of effects: " + id)
 	_expect(not collection.next.visible and collection.previous.visible, "last collected spread")
 	var final_index: int = collection.selected
 	collection.marks[-1].pressed.emit()
@@ -115,6 +126,7 @@ func _check_camp(map) -> void:
 	_expect(camp.visible and get_tree().paused, "interact at the first bell")
 	if not camp.visible: return
 	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	_expect(camp._caption.text == "雪誓徽记", "the focused pin opens the named page")
 	await _pad(JOY_BUTTON_A)
 	_expect(oaths.visible and not camp.visible and get_tree().paused, "open equipment without breaking camp")
 	if not oaths.visible: return
@@ -132,6 +144,12 @@ func _check_camp(map) -> void:
 	await _pad(JOY_BUTTON_DPAD_DOWN)
 	await _pad(JOY_BUTTON_A)
 	_expect(oaths.get_pending_cost() == 3 and not oaths._toggle_button.visible, "locked pin cannot be equipped")
+	for label in oaths.find_children("*", "Label", true, false):
+		if label.is_visible_in_tree():
+			for pin in SnowOathManager.OATHS.values():
+				_expect(not label.text.contains(pin.source), "no unlock keys on the page")
+			for hint in ["隐藏破甲挑战", "读完三位", "击败第一", "从冰川商人", "雪山入口", "重燃蓝灯"]:
+				_expect(not label.text.contains(hint), "no directions to an undiscovered pin")
 	await _pad(JOY_BUTTON_B)
 	_expect(SnowOathManager.equipped_oaths.is_empty() and get_tree().paused and camp.visible
 		and camp._choices.get_node("Oaths").has_focus(), "cancel discards changes and restores focus at the bell")
@@ -148,6 +166,7 @@ func _check_camp(map) -> void:
 	await _pad(JOY_BUTTON_B)
 	_expect(camp.visible and camp._choices.get_node("Map").has_focus(), "map returns to its camp button")
 	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	_expect(camp._caption.text == "手记", "the book has a short caption")
 	await _pad(JOY_BUTTON_A)
 	var book = get_tree().get_first_node_in_group("story_log_ui")
 	_expect(book.visible and book.get_visible_entry_ids().is_empty(), "empty journal at the camp")

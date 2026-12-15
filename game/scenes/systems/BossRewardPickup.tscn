@@ -2,31 +2,6 @@
 
 [ext_resource type="Script" path="res://scripts/systems/BossRewardPickup.gd" id="1"]
 
-[sub_resource type="CircleShape2D" id="Shape_trigger"]
-radius = 22.0
-
-[node name="BossRewardPickup" type="Area2D"]
-script = ExtResource("1")
-collision_layer = 0
-collision_mask = 2
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
-shape = SubResource("Shape_trigger")
-
-[node name="VisualRoot" type="Node2D" parent="."]
+[node name="BossRewardPickup" type="Sprite2D"]
 z_index = 8
-
-[node name="Badge" type="Polygon2D" parent="VisualRoot"]
-polygon = PackedVector2Array(0, -14, 10, -10, 14, 0, 10, 10, 0, 14, -10, 10, -14, 0, -10, -10)
-color = Color(0.36, 0.82, 1, 1)
-
-[node name="InnerBadge" type="Polygon2D" parent="VisualRoot"]
-polygon = PackedVector2Array(0, -10, 7, -7, 10, 0, 7, 7, 0, 10, -7, 7, -10, 0, -7, -7)
-color = Color(0.88, 0.97, 1, 1)
-
-[node name="Glyph" type="Line2D" parent="VisualRoot"]
-width = 2.0
-default_color = Color(0.13, 0.23, 0.28, 1)
-antialiased = true
-
-[connection signal="body_entered" from="." to="." method="_on_body_entered"]
+script = ExtResource("1")

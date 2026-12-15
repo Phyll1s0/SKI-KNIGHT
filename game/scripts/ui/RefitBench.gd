@@ -3,6 +3,7 @@ extends Control
 signal back
 
 const INK := preload("res://scripts/ui/SummitUI.gd")
+const Reward := preload("res://scripts/systems/BossRewardPickup.gd")
 const DAWN := preload("res://assets/generated/backgrounds/snow_mountain_parallax_dawn.png")
 const FROST := Color("#a8cde1")
 var slots := {}
@@ -94,7 +95,32 @@ func _fit() -> void:
 		SoundManager.play_narrative_chime()
 		slots[selected].grab_focus()
 		_select(selected)
-		stock.text = "改良完成   ·   %s  −1" % EquipmentManager.REFITS[selected].part
+		stock.text = "%s  −1" % EquipmentManager.REFITS[selected].part
+
+func _gear_detail(slot: EquipmentManager.Slot, equipped: bool) -> String:
+	const Slots := EquipmentManager.Slot
+	const Skills := SkillManager.Skill
+	const Relics := preload("res://scripts/systems/TrailRelics.gd")
+	match slot:
+		Slots.SNOWBOARD:
+			var moves := PackedStringArray()
+			for skill in [Skills.PARALLEL_SKIING, Skills.BACK_FLIP, Skills.CARVING]:
+				if SkillManager.has_skill(skill):
+					var move := NotificationManager.get_skill_description(skill)
+					moves.append(move.name + "  " + move.desc)
+			return "    ·    ".join(moves)
+		Slots.GOGGLES:
+			if Reward.has_part(slot):
+				return NotificationManager.LENS + "    ·    雪镜 II"
+			if equipped:
+				return "伤害 +%d%%" % roundi(100 * EquipmentManager.attack_damage_bonus())
+		Slots.SUIT:
+			if Reward.has_part(slot):
+				return "%s    ·    衣料 %d/%d" % [NotificationManager.PATTERN, Relics.thread_count(), Relics.FABRIC.size()]
+		Slots.HELMET:
+			if equipped:
+				return "坠落减伤 %d%%" % roundi(100 * EquipmentManager.fall_damage_reduction())
+	return ""
 
 func _select(slot: EquipmentManager.Slot) -> void:
 	selected = slot
@@ -117,14 +143,16 @@ func _select(slot: EquipmentManager.Slot) -> void:
 			current = roundi(100 * EquipmentManager.attack_range_bonus())
 			perk = "照亮冰窟" if EquipmentManager.has_lighting() else "看清破绽"
 		EquipmentManager.Slot.SNOWBOARD:
-			perk = "疾滑雪板" if EquipmentManager.has_equipment(slot) else "初行雪板"
+			perk = "疾滑双板" if EquipmentManager.has_equipment(slot) else "初行双板"
 		EquipmentManager.Slot.SUIT:
 			perk = "抵御严寒"
 	if EquipmentManager.fitted(slot) and slot != EquipmentManager.Slot.HELMET:
 		var fit: Dictionary = EquipmentManager.FITTINGS[slot]
 		perk = fit.label + " " + fit.effect
 	if equipped:
-		stat.text = "%s    ·    %s  %d%s" % [perk, recipe.stat, current, unit]
+		stat.text = perk
+		if workshop or current > 0:
+			stat.text += "    ·    %s  %d%s" % [recipe.stat, current, unit]
 		if workshop and not full:
 			stat.text += "  →  %d%s" % [current + (8 if slot == EquipmentManager.Slot.HELMET and EquipmentManager.fitted(slot) else recipe.step), unit]
 	else:
@@ -133,12 +161,7 @@ func _select(slot: EquipmentManager.Slot) -> void:
 	if full:
 		stock.text = "改良已满"
 	if not workshop:
-		stock.text = {
-			EquipmentManager.Slot.SNOWBOARD:"压住两道板刃，稳稳收住下坡的速度。",
-			EquipmentManager.Slot.GOGGLES:"沿镜缘找破绽；换上照明镜片，冰窟也有了轮廓。",
-			EquipmentManager.Slot.HELMET:"内衬吃下撞击，双板不易被掀离雪道。",
-			EquipmentManager.Slot.SUIT:"挡住寒风，也为近身交锋留下一层防护。"
-		}[slot] if equipped else ""
+		stock.text = _gear_detail(slot, equipped)
 	action.visible = workshop and EquipmentManager.can_refit(slot)
 	for button: Button in slots.values():
 		button.focus_neighbor_bottom = button.get_path_to(action if action.visible else leave)
@@ -161,6 +184,10 @@ func _draw_slot(button: Button, slot: EquipmentManager.Slot, icon: Texture2D) ->
 	var span := Vector2.ONE * (132 if active else 111)
 	var color := Color.WHITE if EquipmentManager.refit_equipped(slot) else Color(0.49, 0.62, 0.75, 0.7)
 	button.draw_texture_rect(icon, Rect2(center - span * 0.5, span), false, color)
+	if Reward.has_part(slot):
+		var part := Reward.emblem(slot)
+		var bounds := part.get_size() * (43.0 / maxf(part.get_width(), part.get_height()))
+		button.draw_texture_rect(part, Rect2(center + Vector2(41, 49) - bounds * 0.5, bounds), false)
 	for i in EquipmentManager.MAX_REFIT:
 		var p := center + Vector2(i * 21 - 10.5, 83)
 		var gem := PackedVector2Array([p + Vector2(0,-7), p + Vector2(5,0), p + Vector2(0,7),

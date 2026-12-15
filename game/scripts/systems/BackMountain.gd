@@ -122,12 +122,12 @@ func build(path: Node2D, map: Node2D, rooms: Array[Dictionary], hall: String, lo
 	var lower := "rescue_%s_back" % station
 	var upper := lower+"_ledge"
 	var origin_x := float(path.design.width)*0.23
-	var hall_door = path._mouth("DeepMouth",Vector2(origin_x,path._surface(origin_x)),"山腹深处",map)
-	var loft_door = path._mouth("LoftMouth",Vector2(float(path.design.width)*0.69,path.design.upper),"夹层背口",map)
+	var hall_door = path._mouth("DeepMouth",Vector2(origin_x,path._surface(origin_x)),map)
+	var loft_door = path._mouth("LoftMouth",Vector2(float(path.design.width)*0.69,path.design.upper),map)
 	var entry_x := width-110 if route.get("reverse",false) else 110.0
 	var exit_x := width-entry_x
-	var inner_entry = path._mouth("RearEntry",position+Vector2(entry_x,_height(entry_x)),"回前廊",map)
-	var inner_exit = path._mouth("RearExit",position+Vector2(exit_x,_height(exit_x)),"上夹层",map)
+	var inner_entry = path._mouth("RearEntry",position+Vector2(entry_x,_height(entry_x)),map)
+	var inner_exit = path._mouth("RearExit",position+Vector2(exit_x,_height(exit_x)),map)
 	hall_door.other = inner_entry
 	inner_entry.other = hall_door
 	loft_door.other = inner_exit
@@ -139,10 +139,10 @@ func build(path: Node2D, map: Node2D, rooms: Array[Dictionary], hall: String, lo
 		if room.id==loft: room.exits.append(to_high)
 	var deck_region := Rect2(global_position+route.prize-Vector2(185,170),Vector2(370,205))
 	var camera := Rect2(global_position,Vector2(width,1000))
-	rooms.append({"id":lower,"hidden":true,"name":route.names[0],"landmark":route.mark,"rect":camera,"camera":camera,"challenge":"沿山腹换到夹层，或寻路上架",
+	rooms.append({"id":lower,"hidden":true,"name":route.names[0],"landmark":route.mark,"rect":camera,"camera":camera,
 		"exits":[_exit(map,lower,hall,inner_entry,hall_door),_exit(map,lower,loft,inner_exit,loft_door),
 		map.make_room_exit(lower+"_up",global_position+route.prize+Vector2.DOWN*115,"up",upper,"branch")]})
-	rooms.append({"id":upper,"hidden":true,"name":route.names[1],"landmark":prize.cache_title,"rect":deck_region,"camera":camera,"challenge":"取走旧物，再落回底道",
+	rooms.append({"id":upper,"hidden":true,"name":route.names[1],"landmark":prize.cache_title,"rect":deck_region,"camera":camera,
 		"challenge_flag":prize.cache_id,"exits":[map.make_room_exit(upper+"_down",global_position+route.prize,"down",lower,"branch")]})
 
 func _exit(map: Node, from: String, to: String, here: Node2D, there: Node2D) -> Dictionary:

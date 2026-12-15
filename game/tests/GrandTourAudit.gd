@@ -192,6 +192,10 @@ func _check_loose_pages() -> void:
 		for step in 5:
 			await get_tree().process_frame
 		var body := note.body_label
+		# The painted bookmark on the right dips below the first baseline.
+		var ribbon_left := note.note_panel.get_global_rect().end.x - 110.0
+		_expect(body.get_global_rect().end.x < ribbon_left and note.title_label.get_global_rect().end.x < ribbon_left,
+			"the title and first line clear the bookmark: " + entry.id)
 		_expect(body.get_line_count() <= body.get_visible_line_count() and
 				body.text.replace("\n", "") == note.note_text.replace("\n", ""), "full text: " + entry.id)
 		_expect(note.note_panel.get_global_rect().end.y < note.fold.get_global_rect().position.y,

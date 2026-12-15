@@ -19,17 +19,18 @@ var _snapshot: Dictionary = {}
 
 
 func _ready() -> void:
+	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-") or SaveSystem.has_save():
+		get_tree().quit(2)
+		return
 	call_deferred("_run")
 
 
 func _run() -> void:
 	_take_snapshot()
 	_reset_test_state()
-	_test_mentor_action_line()
-	_test_lockkeeper_identity_line()
+	await _test_trail_records()
 	await _test_boss_intro_actions()
 	_test_ending_responses()
-	_test_final_gate_contract()
 	_restore_snapshot()
 	if _failures.is_empty():
 		print("NARRATIVE_FLOW_AUDIT_OK")
@@ -57,29 +58,29 @@ func _restore_snapshot() -> void:
 	StoryLogManager.deserialize(_snapshot.get("story_log", {}))
 
 
-func _test_mentor_action_line() -> void:
-	var placed_ids := _get_placed_entry_ids()
-	for entry_id in StoryLogManager.MENTOR_ACTION_IDS:
-		_expect(placed_ids.has(entry_id), "%s is placed as a mentor action in one of the five acts" % entry_id)
-	for index in range(StoryLogManager.MENTOR_ACTION_IDS.size() - 1):
-		var entry_id: String = StoryLogManager.MENTOR_ACTION_IDS[index]
-		StoryLogManager.record_entry(entry_id, "行动 %d" % index, "师父行动证据", "审计", "师父行动", false)
-	_expect(not GameManager.has_story_flag(StoryLogManager.MENTOR_ACTION_COMPLETE_FLAG), "four mentor actions do not complete the five-act line")
-	var final_id: String = String(StoryLogManager.MENTOR_ACTION_IDS.back())
-	StoryLogManager.record_entry(final_id, "第五幕行动", "师父折返留下归路", "雪山顶峰", "师父行动", false)
-	_expect(GameManager.has_story_flag(StoryLogManager.MENTOR_ACTION_COMPLETE_FLAG), "all five mentor actions complete the line")
+# Use the instantiated maps, not source files: a release pack contains compiled scenes.
+func _test_trail_records() -> void:
+	for act in MAP_SCENES.size():
+		var region = load(MAP_SCENES[act]).instantiate()
+		var id := StoryLogManager.MENTOR_ACTION_IDS[act]
+		var copies := 0
+		for item in region.find_children("*", "Area2D", true, false):
+			if item.get("entry_id") == id and item.has_method("mark_read"):
+				copies += 1
+				item.mark_read(false)
+		_expect(copies == 1 and StoryLogManager.is_read(id), "%s is readable in act %d" % [id, act + 1])
+		_expect(GameManager.has_story_flag(StoryLogManager.MENTOR_ACTION_COMPLETE_FLAG) == (act == 4),
+			"only the fifth act completes the mentor line")
 
-
-func _test_lockkeeper_identity_line() -> void:
-	for index in range(StoryLogManager.BOSS_IDENTITY_IDS.size()):
-		var entry_id: String = StoryLogManager.BOSS_IDENTITY_IDS[index]
-		StoryLogManager.record_entry(entry_id, "守锁者 %d" % index, "身份线索", "Boss 场", "守锁者身份", false)
-	_expect(GameManager.has_story_flag(StoryLogManager.BOSS_IDENTITY_COMPLETE_FLAG), "three Boss identity clues complete their collection")
-	var map_sources := ""
-	for scene_path in MAP_SCENES:
-		map_sources += FileAccess.get_file_as_string(scene_path.replace("scenes/maps", "scripts/systems").replace(".tscn", ".gd"))
-	for entry_id in StoryLogManager.BOSS_IDENTITY_IDS:
-		_expect(map_sources.contains(entry_id), "%s is recorded by its Boss arena" % entry_id)
+		if act in [1, 2, 3]:
+			var keeper := StoryLogManager.BOSS_IDENTITY_IDS[act - 1]
+			region.call("_record_boss%d_identity" % act)
+			_expect(StoryLogManager.is_read(keeper), "the arena records " + keeper)
+			_expect(GameManager.has_story_flag(StoryLogManager.BOSS_IDENTITY_COMPLETE_FLAG) == (act == 3),
+				"three different identities complete the line")
+		elif act == 4:
+			await _test_final_gate_contract(region)
+		region.free()
 
 
 func _test_boss_intro_actions() -> void:
@@ -114,38 +115,52 @@ func _test_boss_intro_actions() -> void:
 
 
 func _test_ending_responses() -> void:
-	var npc_scene := load("res://scenes/systems/EndingNpc.tscn") as PackedScene
-	var npc := npc_scene.instantiate()
-	npc.dialogue_text = "基础对白"
-	npc.response_flag = "audit_collection_complete"
-	npc.response_dialogue = "收集回应对白"
-	add_child(npc)
-	_expect(npc.get_resolved_dialogue() == "基础对白", "ending NPC uses its base response before collection")
-	GameManager.set_story_flag("audit_collection_complete", true)
-	_expect(npc.get_resolved_dialogue() == "收集回应对白", "ending NPC responds to a completed collection")
-	npc.queue_free()
-	var village_scene := FileAccess.get_file_as_string("res://scenes/maps/EndingVillage.tscn")
-	for flag_name in ["mentor_action_line_complete", "three_lockkeeper_records_complete", "hidden_cache_trail_complete"]:
-		_expect(village_scene.contains(flag_name), "ending village has a response for %s" % flag_name)
-	_expect(village_scene.contains("MentorLantern") and village_scene.contains("LockkeeperMemorial"), "ending village changes visually for narrative collections")
+	var village = load("res://scenes/maps/EndingVillage.tscn").instantiate()
+	# Each recollection needs to agree with the person and the object beside them,
+	# regardless of the order in which the skier finished the three collections.
+	var replies := [
+		["mentor_action_line_complete", "GuideNpc", "MentorLantern", "五张纸"],
+		["three_lockkeeper_records_complete", "SmithNpc", "LockkeeperMemorial", "三块铜牌"],
+		["hidden_cache_trail_complete", "ChildNpc", "TrailblazerBanner", "开路人旗"],
+	]
+	for mask in 8:
+		for i in replies.size():
+			GameManager.set_story_flag(replies[i][0], bool(mask & (1 << i)))
+		village._refresh_collection_memorials()
+		var page: String = village._build_intro_quote()
+		for row in replies:
+			var active := GameManager.has_story_flag(row[0])
+			var npc = village.get_node(row[1])
+			var expected: String = npc.response_dialogue if active else npc.dialogue_text
+			_expect(npc.dialogue_text != npc.response_dialogue and npc.get_resolved_dialogue() == expected,
+				"%s has the right response for %d" % [row[1], mask])
+			_expect(village.get_node(row[2]).visible == active and (row[3] in page) == active,
+				"%s matches the homecoming page for %d" % [row[2], mask])
+	village.free()
 
 
-func _test_final_gate_contract() -> void:
-	var peak_source := FileAccess.get_file_as_string("res://scripts/systems/SnowyPeak.gd")
-	var victory_source := FileAccess.get_file_as_string("res://scripts/ui/Victory.gd")
-	_expect(peak_source.contains("最后一扇门") and peak_source.contains("snow_king_last_gate_identity"), "the final arena explicitly reveals the King as the last gate")
-	_expect(peak_source.contains("_lock_final_boss_arena") and peak_source.contains("_FINAL_EXIT_GATE_NAME"), "the final arena locks both escape directions")
-	_expect(victory_source.contains("final_boss_remnant_cg.png") and victory_source.contains("EndingVillage.tscn"), "victory CG leads into the responsive ending village")
+func _test_final_gate_contract(peak) -> void:
+	peak._record_final_boss_identity()
+	var king := StoryLogManager.get_entry("snow_king_last_gate_identity")
+	_expect("最后一扇门" in king.get("body", ""), "the King gives his own identity")
+	peak._ensure_final_boss_arena_layout()
+	var court = peak.get_node("GeneratedFinalBossArenaLayout")
+	var entrance := court.get_node("FinalBossEntryGate/Col") as CollisionShape2D
+	var exit := court.get_node("FinalBossExitGate/Col") as CollisionShape2D
+	_expect(entrance.disabled and not exit.disabled, "the court admits the skier before the encounter")
+	peak._lock_final_boss_arena()
+	await get_tree().process_frame
+	_expect(not entrance.disabled and not exit.disabled, "the final arena locks both escape directions")
 
-
-func _get_placed_entry_ids() -> Dictionary:
-	var result: Dictionary = {}
-	var pattern := RegEx.new()
-	pattern.compile('entry_id = "([^"]+)"')
-	for scene_path in MAP_SCENES:
-		for match_result in pattern.search_all(FileAccess.get_file_as_string(scene_path)):
-			result[match_result.get_string(1)] = true
-	return result
+	# HomecomingAudit actually presses this button and checks the village spawn.
+	var screen = peak.get_node("HUD/VictoryOverlay")
+	screen.owner = null
+	screen.get_parent().remove_child(screen)
+	add_child(screen)
+	_expect(screen.get_node("Dawn").texture == preload("res://assets/generated/cg/final_boss_remnant_cg.png")
+		and screen.get_node("VBox/EpilogueBtn").pressed.is_connected(screen._on_epilogue_pressed),
+		"the victory scene shows the final painting and offers the epilogue")
+	screen.free()
 
 
 func _expect(condition: bool, label: String) -> void:

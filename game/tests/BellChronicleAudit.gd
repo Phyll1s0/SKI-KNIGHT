@@ -145,15 +145,23 @@ func _exposures(book) -> void:
 	book.close_log()
 	_check(not printout._reveal and StoryLogManager.get_read_count() == 3, "no timer or extra page")
 
+	const OLD_NOTE := "末班药橇一直没等到回执。驿站的灯整夜亮着，桥下那只旧邮袋却一夜比一夜沉。\n今早去翻袋口，霜里多了一枚小小的掌印——和我多年前抱下山的那双一样。\n\n—— 师父的旧地图批注"
 	var known := {
 		"mentor_route_annotation": "viaduct_mail_delivered",
 		"lockkeeper_third_chain_map": "fault_reversed",
 		"mentor_summit_retreat_action": "lunar_drive",
 	}
 	for id in known:
-		_add(id)
+		if id == "mentor_route_annotation":
+			_add(id, OLD_NOTE)
+		else:
+			_add(id)
 		book.open_log()
 		book._by_id(id)
+		if id == "mentor_route_annotation":
+			_check(body.pages.size() == 1 and "旧回执上" in body.text and "十年前" in body.text
+				and body.text.ends_with("师父的旧地图批注"), "the old handprint and signature fit below the plate")
+			_check(StoryLogManager.get_entry(id).body == OLD_NOTE, "never rewrite the original letter")
 		_check(printout.visible and not printout._reveal, "clue before answer " + id)
 		_check(book._index._prints.has("mentor_departure_warning") == (id == "mentor_route_annotation"),
 			"keep only the current volume's thumbnails while turning to " + id)

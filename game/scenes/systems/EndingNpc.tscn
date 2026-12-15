@@ -17,11 +17,11 @@ scale = Vector2(0.31, 0.31)
 offset = Vector2(0, -148)
 
 [node name="PromptLabel" type="Label" parent="."]
+visible = false
 offset_left = -88.0
 offset_top = -88.0
 offset_right = 88.0
 offset_bottom = -60.0
-text = "[E] 交谈"
 horizontal_alignment = 1
 theme_override_font_sizes/font_size = 13
 theme_override_constants/outline_size = 3

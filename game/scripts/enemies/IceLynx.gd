@@ -624,19 +624,10 @@ func _spawn_boss_rewards() -> void:
 	var parent_node: Node = get_parent()
 	if parent_node == null:
 		return
-	var suit_reward: Area2D = _BOSS_REWARD_PICKUP_SCENE.instantiate()
-	suit_reward.reward_kind = 1
-	suit_reward.label_text = "旧雪服纸样"
-	suit_reward.launch_velocity = Vector2(-85.0, -125.0)
-	parent_node.add_child(suit_reward)
-	suit_reward.global_position = global_position + Vector2(-20.0, -8.0)
-
-	var skill_reward: Area2D = _BOSS_REWARD_PICKUP_SCENE.instantiate()
-	skill_reward.reward_kind = 0
-	skill_reward.label_text = "平行式滑雪"
-	skill_reward.launch_velocity = Vector2(92.0, -138.0)
-	parent_node.add_child(skill_reward)
-	skill_reward.global_position = global_position + Vector2(22.0, -12.0)
+	for slot in [EquipmentManager.Slot.SUIT, EquipmentManager.Slot.SNOWBOARD]:
+		var reward := _BOSS_REWARD_PICKUP_SCENE.instantiate()
+		parent_node.add_child(reward)
+		reward.launch(slot, global_position + Vector2.UP * 12)
 
 # ── Area 回调 ───────────────────────────────────────────────
 func _on_detect_area_body_entered(body: Node) -> void:

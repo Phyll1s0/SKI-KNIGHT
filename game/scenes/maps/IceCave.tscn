@@ -130,14 +130,14 @@ position = Vector2(465, 750)
 entry_id = "white_night_below_stone"
 entry_title = "石下白夜碑"
 log_source = "蓝灯洞口"
-message_text = "若你以为风暴只在云上肆虐，便还没有听见石层深处白夜的吐息。"
+message_text = "「白夜」。\n我把耳朵贴在这两个字上。头顶的风早就停了，石头里还在响。"
 
 [node name="PaperNoteLastRecord" parent="." instance=ExtResource("16")]
 position = Vector2(1840, 482)
 entry_id = "mentor_core_warning"
-entry_title = "师父的核心警告"
+entry_title = "冠下的霜"
 log_source = "黑方迷道"
-note_text = "我在极高处见过那个人。不是这座山把他留了下来，是他自己一步未退。\n真正将醒的东西不在云巅，而在石下。若你终究走到尽头——先裂其冠，再问其名。"
+note_text = "上回见他，冠沿的霜已经冻住了眉毛。\n我喊了好几声，他都没应。直到霜裂开一线，他才认出我来。\n他问，山脚的灯还亮着吗？"
 signature_text = "—— 师父"
 
 [node name="WallLeft" type="StaticBody2D" parent="."]
@@ -310,9 +310,9 @@ respawn_delay = 2.8
 [node name="StorySteleCore" parent="." instance=ExtResource("14")]
 position = Vector2(3676, 778)
 entry_id = "third_lock_chain_truth"
-entry_title = "锁链真相碑"
+entry_title = "横梁下的刻痕"
 log_source = "白夜核心前庭"
-message_text = "这些铁链从来不是用来捆住巨人的。是巨人，用脊背替整座山压住了铁链。"
+message_text = "铁链下面，横梁磨出了两道深深的凹痕。\n正好搁下一副肩甲。"
 
 [node name="ArchiveApproach" type="StaticBody2D" parent="."]
 position = Vector2(2100,490)
@@ -334,7 +334,6 @@ shape = SubResource("Sh_memory")
 position = Vector2(2070, 466)
 cache_id = "hidden_cache_upper_cave"
 gold_reward = 80
-cache_mark_name = "白夜锁片"
 
 [node name="ChainMemoryCarvingGate" parent="." instance=ExtResource("9")]
 position = Vector2(2380, 340)
@@ -356,7 +355,6 @@ prompt_action_text = "翻阅"
 position = Vector2(3020, 462)
 cache_id = "hidden_cache_chain_memory"
 gold_reward = 55
-cache_mark_name = ""
 contributes_to_trail = false
 
 [node name="SupplyPointUpperCave" parent="." instance=ExtResource("18")]

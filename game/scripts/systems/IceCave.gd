@@ -179,7 +179,7 @@ func _setup_noncombat_interaction() -> void:
 		"position": Vector2(750, 698),
 		"display_name": "蓝灯洞口主灯",
 		"prompt": "点灯",
-		"completion": "刹住双板，蓝光会照亮落脚点，也能扰乱冰塔的追踪。",
+		"completion": "蓝灯亮了，冰塔偏了头。",
 		"style": 3,
 	})
 
@@ -450,7 +450,6 @@ func _setup_cave_rooms() -> void:
 			"id": "blue_lantern_entrance",
 			"name": "蓝灯洞口",
 			"landmark": "入口蓝晶、旧测绘石与第一盏安全灯",
-			"challenge": "重燃主灯，停板辨认黑方迷道的落脚点",
 			"challenge_flag": "",
 			"rect": Rect2(0, -180, 900, 1630),
 			"camera": Rect2(0, -180, 1450, 1260),
@@ -464,14 +463,13 @@ func _setup_cave_rooms() -> void:
 			"id": "black_square_maze",
 			"name": "黑方迷道",
 			"landmark": "方形灯域、双层符文与封闭伏击室",
-			"challenge": "只依靠灯域符文识路，清除一次黑暗伏击",
 			"challenge_flag": _DARK_AMBUSH_FLAG,
 			"rect": Rect2(900, -180, 1300, 1630),
 			"camera": Rect2(430, -180, 2310, 1460),
 			"exits": [
 				make_room_exit("maze_to_entrance", Vector2(900, 760), "left", "blue_lantern_entrance", "main"),
-				make_room_exit("maze_upper_to_well", Vector2(2200, 520), "right", "broken_bridge_well", "branch", "上层稳路"),
-				make_room_exit("maze_lower_to_well", Vector2(2200, 1060), "right", "broken_bridge_well", "branch", "下层危险捷径"),
+				make_room_exit("maze_upper_to_well", Vector2(2200, 520), "right", "broken_bridge_well", "branch"),
+				make_room_exit("maze_lower_to_well", Vector2(2200, 1060), "right", "broken_bridge_well", "branch"),
 				make_room_exit("maze_to_shaft", Vector2(2136,1090), "down", "inspection_walk", "branch"),
 			],
 		},
@@ -479,13 +477,12 @@ func _setup_cave_rooms() -> void:
 			"id": "broken_bridge_well",
 			"name": "碎桥深井",
 			"landmark": "三段碎冰桥、深井锁链与上下双线",
-			"challenge": "选择上层稳路或下层危险捷径，在白夜核心前重新合流",
 			"challenge_flag": "",
 			"rect": Rect2(2200, -180, 1100, 1630),
 			"camera": Rect2(1680, -180, 2150, 1460),
 			"exits": [
-				make_room_exit("well_upper_to_maze", Vector2(2200, 520), "left", "black_square_maze", "branch", "上层稳路"),
-				make_room_exit("well_lower_to_maze", Vector2(2200, 1060), "left", "black_square_maze", "branch", "下层危险捷径"),
+				make_room_exit("well_upper_to_maze", Vector2(2200, 520), "left", "black_square_maze", "branch"),
+				make_room_exit("well_lower_to_maze", Vector2(2200, 1060), "left", "black_square_maze", "branch"),
 				make_room_exit("well_to_core", Vector2(3300, 680), "right", "white_night_core_antechamber", "main"),
 				make_room_exit("well_to_memory", Vector2(2350, 488), "right", "chain_memory_room", "ability", "卡宾"),
 			],
@@ -494,7 +491,6 @@ func _setup_cave_rooms() -> void:
 			"id": "white_night_core_antechamber",
 			"name": "白夜核心前庭",
 			"landmark": "核心幽光、巨型锁链与门前补给",
-			"challenge": "整理状态并读懂巨人为何压住锁链",
 			"challenge_flag": _BOSS3_INTRO_SEEN_FLAG,
 			"rect": Rect2(3300, -180, 300, 1630),
 			"camera": Rect2(2780, -180, 1370, 1260),
@@ -508,7 +504,6 @@ func _setup_cave_rooms() -> void:
 			"id": "giant_lock_room",
 			"name": "巨人锁室",
 			"landmark": "第三锁链和石槽里未化的霜",
-			"challenge": "击败雪崩巨人，夺回卡宾切线",
 			"challenge_flag": _BOSS3_DEFEATED_FLAG,
 			"rect": Rect2(3600, -180, 1100, 1630),
 			"camera": Rect2(3090, 120, 1610, 1040),
@@ -521,7 +516,6 @@ func _setup_cave_rooms() -> void:
 			"id": "chain_memory_room",
 			"name": "锁链记忆室",
 			"landmark": "回折冰槽、旧锁链图与师父行动记录",
-			"challenge": "Boss3 后用卡宾穿过回折冰槽，取回师父的关键证据",
 			"challenge_flag": _CHAIN_MEMORY_CACHE_FLAG,
 			"rect": Rect2(2360, 150, 800, 360),
 			"camera": Rect2(1840, 60, 1850, 900),
@@ -537,23 +531,23 @@ func _setup_cave_rooms() -> void:
 			rect.end.y = 1090
 			room.rect = rect
 	definitions.append_array([
-		{"id":"spillway_turn","name":"西井回水弯","landmark":"折返木槽与磨白的堰唇","challenge":"顺堰滑下，从矮跳台选上栈或河床",
+		{"id":"spillway_turn","name":"西井回水弯","landmark":"折返木槽与磨白的堰唇",
 		"rect":Rect2(350,1090,800,835),"camera":Rect2(190,730,1540,1050),
 		"exits":[make_room_exit("spillway_to_entrance",Vector2(780,1090),"up","blue_lantern_entrance","branch"),
 			make_room_exit("spillway_to_walk",Vector2(1150,1405),"right","inspection_walk","branch"),
 			make_room_exit("spillway_to_river",Vector2(1150,1475),"right","buried_river","main")]},
-		{"id":"inspection_walk","name":"量冰栈桥","landmark":"贯穿两层的配重井与铆钉尺","challenge":"在高架上寻找检修员的铁匣",
+		{"id":"inspection_walk","name":"量冰栈桥","landmark":"贯穿两层的配重井与铆钉尺",
 		"challenge_flag":"underice_inspection_box","rect":Rect2(1150,1090,1970,355),"camera":Rect2(780,800,2670,950),
 		"exits":[make_room_exit("walk_to_spillway",Vector2(1150,1405),"left","spillway_turn","branch"),
 			make_room_exit("walk_to_maze",Vector2(2136,1090),"up","black_square_maze","branch"),
 			make_room_exit("walk_to_river",Vector2(2136,1445),"down","buried_river","branch"),
 			make_room_exit("walk_to_drum",Vector2(3120,1415),"right","drumhouse","branch")]},
-		{"id":"buried_river","name":"伏冰河床","landmark":"冰下绿水、滴泉和高架桥墩","challenge":"沿河床找滴泉，或从配重井返回碎冰桥",
+		{"id":"buried_river","name":"伏冰河床","landmark":"冰下绿水、滴泉和高架桥墩",
 		"rect":Rect2(1150,1445,1970,480),"camera":Rect2(760,1020,2710,850),
 		"exits":[make_room_exit("river_to_spillway",Vector2(1150,1475),"left","spillway_turn","main"),
 			make_room_exit("river_to_walk",Vector2(2136,1445),"up","inspection_walk","branch"),
 			make_room_exit("river_to_drum",Vector2(3120,1490),"right","drumhouse","main")]},
-		{"id":"drumhouse","name":"东井卷扬房","landmark":"铜轮、立井和绷紧的双股钢索","challenge":"在井底合闸，乘矿斗回白夜核心前庭",
+		{"id":"drumhouse","name":"东井卷扬房","landmark":"铜轮、立井和绷紧的双股钢索",
 		"challenge_flag":"ice_cave_drum_coupled","rect":Rect2(3120,1090,405,835),"camera":Rect2(2430,720,1420,1130),
 		"exits":[make_room_exit("drum_to_walk",Vector2(3120,1415),"left","inspection_walk","branch"),
 			make_room_exit("drum_to_river",Vector2(3120,1490),"left","buried_river","main"),
@@ -562,23 +556,23 @@ func _setup_cave_rooms() -> void:
 	])
 	var rail_camera := Rect2(4100,900,4390,1010)
 	definitions.append_array([
-		{"id":"chain_intake","name":"卸链巷","landmark":"开在卷扬房下方的半扇拱门","challenge":"沿旧链槽越过凿冰钟的落点",
+		{"id":"chain_intake","name":"卸链巷","landmark":"开在卷扬房下方的半扇拱门",
 			"rect":Rect2(3525,1370,1135,540),"camera":Rect2(3100,1010,2090,900),"exits":[
 			make_room_exit("intake_drum",Vector2(3525,1500),"left","drumhouse","main"),make_room_exit("intake_bed",Vector2(4660,1650),"right","die_bed","main")]},
-		{"id":"die_bed","name":"冷模沟","landmark":"下沟的鸣晶甲与上方的吊斗","challenge":"走下沟，或从西边跳上装料栈",
+		{"id":"die_bed","name":"冷模沟","landmark":"下沟的鸣晶甲与上方的吊斗",
 			"rect":Rect2(4660,1120,1990,790),"camera":rail_camera,"exits":[make_room_exit("bed_intake",Vector2(4660,1650),"left","chain_intake","main"),
 			make_room_exit("bed_rail",Vector2(4760,1549),"up","stamp_walk","branch"),
 			make_room_exit("bed_hollow",Vector2(6650,1619),"right","bell_hollow","branch")]},
-		{"id":"stamp_walk","name":"冲印长栈","landmark":"渡过冷模沟的吊斗与掌印模","challenge":"乘斗到对岸，在钟罩落地后取印",
+		{"id":"stamp_walk","name":"冲印长栈","landmark":"渡过冷模沟的吊斗与掌印模",
 			"challenge_flag":"foundry_third_impression","rect":Rect2(4690,1020,1635,553),"camera":rail_camera,
 			"outline":PackedVector2Array([Vector2(4690,1020),Vector2(6325,1020),Vector2(6325,1530),
 				Vector2(6080,1440),Vector2(5130,1475),Vector2(4920,1560),Vector2(4690,1573)]),"exits":[
 			make_room_exit("walk_bed",Vector2(6325,1518),"down","die_bed","branch")]},
-		{"id":"bell_hollow","name":"听冰槽","landmark":"悬铃和垂到槽底的旧矿斗","challenge":"放轻板声，在东端乘斗",
+		{"id":"bell_hollow","name":"听冰槽","landmark":"悬铃和垂到槽底的旧矿斗",
 			"rect":Rect2(6650,1408,1840,502),"camera":rail_camera,"exits":[
 			make_room_exit("hollow_bed",Vector2(6650,1619),"left","die_bed","branch"),
 			make_room_exit("hollow_vault",Vector2(8276,1684),"up","echo_vault","branch")]},
-		{"id":"echo_vault","name":"回声穹桥","landmark":"冰晶拱顶与铸锤","challenge":"沿穹桥找回矿班的音叉",
+		{"id":"echo_vault","name":"回声穹桥","landmark":"冰晶拱顶与铸锤",
 			"challenge_flag":"foundry_return_chime","rect":Rect2(6650,700,1840,708),"camera":rail_camera,"exits":[
 			make_room_exit("vault_hollow",Vector2(8060,1250),"down","bell_hollow","branch"),
 			make_room_exit("vault_bed",Vector2(6650,1330),"left","die_bed","branch")]},
@@ -644,7 +638,7 @@ func _on_dark_ambush_trigger_body_entered(body: Node) -> void:
 	# The room title already introduces the encounter. Keep the reward notice only.
 	start_dark_ambush.call_deferred(true, false)
 
-func start_dark_ambush(persist_on_complete: bool = true, show_notification: bool = true) -> bool:
+func start_dark_ambush(persist_on_complete: bool = true, play_sound: bool = true) -> bool:
 	if _dark_ambush_active or GameManager.has_story_flag(_DARK_AMBUSH_FLAG):
 		return false
 	_dark_ambush_active = true
@@ -672,11 +666,8 @@ func start_dark_ambush(persist_on_complete: bool = true, show_notification: bool
 		miner.gold_max = 2
 		miner.defeated.connect(_on_dark_ambush_enemy_defeated, CONNECT_ONE_SHOT)
 		add_child(miner)
-	if show_notification:
-		NotificationManager.show_item_acquired(
-			"黑方迷道",
-			"两边的绞闸落下了。"
-		)
+	if play_sound:
+		SoundManager.play_ice_crack()
 	return true
 
 func _on_dark_ambush_enemy_defeated() -> void:
@@ -685,13 +676,12 @@ func _on_dark_ambush_enemy_defeated() -> void:
 	_dark_ambush_remaining = maxi(_dark_ambush_remaining - 1, 0)
 	if _dark_ambush_remaining == 0:
 		complete_dark_ambush(_dark_ambush_persist_on_complete)
-		SoundManager.play_ice_crack()
 	else:
 		_set_dark_ambush_locked(true)
 
 func complete_dark_ambush(
 	persist_progress: bool = true,
-	show_notification: bool = true
+	play_sound: bool = true
 ) -> bool:
 	if not _dark_ambush_active and GameManager.has_story_flag(_DARK_AMBUSH_FLAG):
 		return false
@@ -701,10 +691,8 @@ func complete_dark_ambush(
 	GameManager.add_gold(25)
 	_set_dark_ambush_locked(false)
 	_vent_melt_shaft.call_deferred()
-	if show_notification:
-		NotificationManager.show_item_acquired(
-			"矿闸升起", "+25 G"
-		)
+	if play_sound:
+		SoundManager.play_ice_crack()
 	if persist_progress:
 		SaveSystem.save()
 	return true
@@ -760,4 +748,5 @@ func _on_boss3_defeated() -> void:
 	if StoryLogManager.is_read("organ_stop"):
 		ending += "\n我抢了半拍。井底那把锤也跟着抢了半拍。"
 	StoryLogManager.add_postscript(_BOSS3_IDENTITY_ENTRY_ID, ending)
+	$HUD.show_echo("奥尔玛松开了链子。头顶的横梁一动没动。")
 	SaveSystem.save()

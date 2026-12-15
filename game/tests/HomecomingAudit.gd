@@ -345,6 +345,10 @@ func _court(x: int, room: String, actor: String, flag: String) -> bool:
 		_fail("unsaved victory: " + room)
 		return false
 	_check_keeper_memory(room, saved)
+	var line: String = {"star_vault":"牵绳", "wind_chapel":"铁梯", "chain_crucible":"横梁",
+		"crown_sanctum":"他们叫我王。其实，我只是最后一扇门。"}[room]
+	var echo := rider.get_parent().get_node_or_null("HUD/Echo") as Label
+	_expect(echo != null and line in echo.text, "the open door leaves one unprompted echo in " + room)
 	_expect(saved.gold == purse + reward and GameManager.gold == saved.gold,
 		room + " deposits the full purse before saving, without a second payout")
 	await _stop_at(2580 if room == "star_vault" else 2950)
@@ -364,7 +368,7 @@ func _check_keeper_memory(room: String, saved: Dictionary) -> void:
 					"the lynx remembers only a reunited receipt")
 		"wind_chapel":
 			var note: String = entries.boss_identity_second_lock.body
-			_expect("铜盾" in note and ("摘手套" in note) == entries.has("woven_shelter"),
+			_expect("铜盾" in note and ("门帘添了绒" in note) == entries.has("woven_shelter") and "西窗" not in note,
 					"the guard remembers mending the shelter")
 		"chain_crucible":
 			var note: String = entries.boss_identity_third_lock.body
@@ -595,6 +599,9 @@ func _descend() -> void:
 	for flag in ["descent_homecoming_complete", "ending_village_intro_seen"]:
 		_expect(saved.story_flags.get(flag, false), "missing village flag: " + flag)
 	_expect(saved.respawn_scene.ends_with("EndingVillage.tscn"), "resume in the village")
+	var echo := rider.get_parent().get_node_or_null("HUD/Echo") as Label
+	_expect(echo != null and echo.is_visible_in_tree() and echo.text in saved.story_log.entries.firelight_home.body,
+		"the first line at home is visible without opening the journal")
 	for trail in ["TestMap", "GlacierMaze"]:
 		var across: float = _crossings.get(trail, 0.0)
 		_expect(across > 0.0 and across < 0.78, trail + " shows the next slope before the boundary: " + str(across))

@@ -56,7 +56,7 @@ position = Vector2(1470, 704)
 interaction_id = "glacier_weighbridge_lowered"
 display_name = "运药秤房"
 prompt_action_text = "松闸"
-completion_text = "两边的雪槽咬合了。空药橇也能一路滑到东营。"
+completion_text = "两道雪槽合拢了。"
 visual_style = 4
 interaction_radius = 80.0
 

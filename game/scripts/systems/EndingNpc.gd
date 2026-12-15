@@ -37,7 +37,7 @@ func _show_dialogue() -> void:
 	if _showing_quote:
 		return
 	_showing_quote = true
-	await SceneManager.show_story_quote("%s\n%s" % [display_name, get_resolved_dialogue()], quote_duration)
+	await SceneManager.show_story_quote(get_resolved_dialogue(), quote_duration, display_name)
 	_showing_quote = false
 
 

@@ -86,7 +86,7 @@ func _missing(id: int) -> String:
 			if count != Relics.FABRIC.size(): return "衣料  %d / 3" % count
 		Slots.GOGGLES:
 			if not EquipmentManager.has_equipment(Slots.GOGGLES): return "缺雪镜"
-			if not GameManager.has_goggles_part: return "缺镜片零件"
+			if not GameManager.has_goggles_part: return "缺" + NotificationManager.LENS
 		OATH:
 			if not GameManager.has_story_flag("boss1_defeated"): return "第一锁未解"
 	return ""

@@ -276,8 +276,9 @@ func _update_edge(delta: float) -> void:
 		_settle_time = 0.34
 
 func edge_window() -> float:
+	const Marks := preload("res://scripts/systems/HiddenCache.gd")
 	var base := EDGE_WINDOW*1.5 if TrailOptions.values.long_edge else EDGE_WINDOW
-	return base + (0.15 if preload("res://scripts/systems/HiddenCache.gd").trail_count() >= 3 else 0.0)
+	return base + (Marks.EDGE_BONUS if Marks.trail_count() >= Marks.EDGE_AT else 0.0)
 
 func _clear_edge() -> void:
 	_edge_planted = false

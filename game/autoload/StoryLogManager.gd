@@ -50,7 +50,8 @@ func record_entry(
 	body: String,
 	source: String,
 	entry_type: String = "记录",
-	persist_progress: bool = true
+	persist_progress: bool = true,
+	turn_page: bool = true
 ) -> bool:
 	var clean_id := entry_id.strip_edges()
 	var clean_body := body.strip_edges()
@@ -74,6 +75,7 @@ func record_entry(
 		read_entries[clean_id].origin = origin
 	if not was_read:
 		read_order.append(clean_id)
+	if not was_read and turn_page:
 		bookmark = clean_id
 		episode = -1
 		leaf = 0
@@ -84,6 +86,15 @@ func record_entry(
 	if persist_progress and not was_read:
 		SaveSystem.save()
 	return not was_read
+
+
+# A later visit can change a page without rediscovering it or moving the bookmark.
+func revise_body(entry_id: String, body: String) -> bool:
+	if not read_entries.has(entry_id) or body.is_empty() or read_entries[entry_id].body == body:
+		return false
+	read_entries[entry_id].body = body
+	log_changed.emit()
+	return true
 
 
 # Keep a keeper's parting clue with its sketch. The victory save follows this call.

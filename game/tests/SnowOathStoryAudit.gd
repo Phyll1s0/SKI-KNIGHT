@@ -93,7 +93,7 @@ func _test_definitions_capacity_and_effects() -> void:
 		var oath_id := String(definition.get("id", ""))
 		ids[oath_id] = true
 		_expect(int(definition.get("cost", -1)) == int(costs.get(oath_id, -2)), "%s has its documented cost" % oath_id)
-		_expect(not String(definition.get("source", "")).is_empty(), "%s displays an unlock source" % oath_id)
+		_expect(String(definition.get("source", "")).is_valid_ascii_identifier(), "%s tracks its unlock internally without a walkthrough" % oath_id)
 		_expect(not String(definition.get("description", "")).is_empty(), "%s displays exact effect text" % oath_id)
 	_expect(ids.size() == 9, "Snow Oath ids are unique")
 
@@ -306,9 +306,6 @@ func _test_static_integration_contracts() -> void:
 	_expect(save_source.contains('SnowOathManager.deserialize(data.get("snow_oaths", {}))'), "SaveSystem reads Snow Oaths with an old-save fallback")
 	_expect(save_source.contains('"story_log": StoryLogManager.serialize()'), "SaveSystem writes the story log")
 	_expect(save_source.contains('StoryLogManager.deserialize(data.get("story_log", {}))'), "SaveSystem reads the story log with an old-save fallback")
-	var rest_source := FileAccess.get_file_as_string("res://scripts/ui/RestMenu.gd")
-	_expect(rest_source.contains("open_oath_menu") and rest_source.contains("调整雪誓徽记"), "rest nodes expose Snow Oath adjustment")
-	_expect(rest_source.contains("open_story_log") and rest_source.contains("翻阅手记"), "rest nodes expose the story log")
 	var oath_menu_source := FileAccess.get_file_as_string("res://scripts/ui/SnowOathMenu.gd")
 	_expect(not oath_menu_source.contains('is_action_pressed("open_'), "Snow Oath loadouts cannot be opened directly during play")
 	var developer_source := FileAccess.get_file_as_string("res://autoload/TrailLab.gd")

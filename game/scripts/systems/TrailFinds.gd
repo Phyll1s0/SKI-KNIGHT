@@ -33,7 +33,7 @@ const ITEMS := {
 	"back_mountain_thaw": [Part.GAUGE, "第一枚水尺", "守水人临走把尺翻了个面。\n背上的数倒着排，冰每薄一寸，\n离开闸便近一寸。"],
 	"rime_gauge": Relics.GOODS.rime_gauge,
 
-	"hidden_cache_watchtower": [Part.PACK, "哨塔夹层补给", "小风标裹着软绒。迎风的木纹磨平了。\n\n「第三课。风大的时候，\n看看雪往哪儿落。」"],
+	"hidden_cache_watchtower": [Part.PACK, "哨塔的小风标", "小风标裹着软绒。迎风的木纹磨平了。\n\n「第三课。风大的时候，\n看看雪往哪儿落。」"],
 	"highland_survey_fieldbook": [Part.MAIL, "北岸水位手簿", "末页一团水渍。师父先画了渡绳，\n水涨一截，她就往上挪一笔。\n最上面，三个孩子已经到了岸边。"],
 	"highland_wind_trace": [Part.GAUGE, "浮冰上的刻痕", "断尺背上一长两短。\n我用指甲刮过那三道槽，\n冰底下也响了三下。"],
 	"back_mountain_sail": [Part.SHUTTLE, "收帆梭", "帆工收起最后一幅帆，没卷上桅杆。\n梭眼里那根红线，把帆角缝在了担架上。"],
@@ -42,8 +42,8 @@ const ITEMS := {
 	"abbey_vane": Relics.GOODS.abbey_vane,
 	"abbey_prism": Relics.GOODS.abbey_prism,
 
-	"hidden_cache_upper_cave": [Part.CACHE, "钟乳石廊道暗箱", "木片上结的冰化开了，\n第三道刻线比前两道短。\n\n「第四课。敲完别急，等人家答。」"],
-	"hidden_cache_chain_memory": [Part.CACHE, "锁链测绘匣", "纸上原来画着一条绷直的链。\n师父划掉一截，添了道石槽。\n铅笔下得重，纸背也凸了起来。"],
+	"hidden_cache_upper_cave": [Part.CACHE, "结冰的木片", "木片上结的冰化开了，\n第三道刻线比前两道短。\n\n「第四课。敲完别急，等人家答。」"],
+	"hidden_cache_chain_memory": [Part.CACHE, "锁链测绘匣", "纸上原来画着一条绷直的链。\n师父划掉一截，添了道石槽。\n那一笔划得重，纸背都凸了起来。"],
 	"underice_inspection_box": [Part.CACHE, "检修员的铁匣", "检修员用黄铜铸了枚交班筹。\n巨人的掌印缩得这样小，\n我一握拳，就把它藏住了。"],
 	"foundry_third_impression": [Part.CACHE, "第三锁的空印模", "锁面三道杠，翻过来却是半个掌印。\n那天浇铸时，他的手还托在下面。"],
 	"foundry_return_chime": [Part.FORKS, "报平安的音叉", "矿工把叉柄抵在冰壁上。一长，两短。\n远在湖面的人听见，\n就知道这一班都回来了。"],
@@ -52,7 +52,7 @@ const ITEMS := {
 	"chime_tongue": Relics.GOODS.chime_tongue,
 	Hardware.MOON_BEARING: [Part.MOON_PLATE, "背面的测绘片", "月牙下有道磨亮的绳槽。交班簿上写着：\n「两头各守一班。红绳就这一根。」"],
 
-	"hidden_cache_summit_shelf": [Part.CAIRN, "王座后方的路费", "拼上最后一片木牌。我小时候\n只认得背面那行字的头两个。\n\n「第五课。回头看看，谁还没跟上？」"],
+	"hidden_cache_summit_shelf": [Part.CAIRN, "木牌背面的字", "小时候，师父指着这行字，\n我只认得「回头」。\n\n「第五课。回头看看，谁还没跟上？」"],
 	"back_mountain_crown": [Part.ASTROLABE, "不指王座的星盘", "观星人封窗前，把盘座转了半圈。\n铜线上头一颗是星，\n底下那一排全是村里的窗。"],
 	"well_lune_part": [Part.PACK, "月台旧银衬", "外衣已经磨破，拆下来的衬子却完好。\n翻到里面，每一针都借了一点月光。"],
 	State.HOME_COMPASS: [Part.HOME_DIAL, "归途罗盘", "针尖指着山脚。「这次换你领路。」\n\n守锁者收招时，首次命中恢复 3% 生命。"],

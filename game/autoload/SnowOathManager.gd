@@ -19,48 +19,48 @@ const OATH_ORDER: Array[String] = [
 const OATHS := {
 	"return_edge": {
 		"name": "回锋纹", "category": "控速", "cost": 1,
-		"source": "雪山入口·控速穿门",
-		"description": "转向加速度 +20%；受击后操控辅助延长 0.1 秒",
+		"source": "training_control_gate_complete",
+		"description": "转向加速度 +20%；受击后辅助转向延长 0.1 秒",
 	},
 	"light_snow_blade": {
 		"name": "轻雪刃", "category": "控速", "cost": 2,
-		"source": "冰川迷宫·疾滑道首通",
-		"description": "一档雪势从 60% 降至 54%；二档雪势从 85% 降至 80%",
+		"source": "glacier_speed_route_complete",
+		"description": "一档雪势 60% → 54%；二档雪势 85% → 80%",
 	},
 	"long_slope_heart": {
 		"name": "长坡心", "category": "控速", "cost": 2,
-		"source": "暴风雪高地·顺风穿廊",
-		"description": "下坡加速度 +12%；平地达到一档雪势后，摩擦力 -20%",
+		"source": "blizzard_tailwind_trial_complete",
+		"description": "下坡加速度 +12%；一档雪势起，平地摩擦力 −20%",
 	},
 	"ice_pulse_blade": {
 		"name": "冰脉刃", "category": "近战", "cost": 2,
-		"source": "击败第一守锁者后从冰川商人购买",
-		"description": "有雪势时，近战伤害 +10%；低速攻击不变",
+		"source": "oath_ice_pulse_purchased",
+		"description": "有雪势时近战伤害 +10%",
 	},
 	"frost_break_spike": {
 		"name": "破霜钉", "category": "近战", "cost": 2,
-		"source": "铠甲冰熊·隐藏破甲挑战",
-		"description": "1.2 秒内连续近战命中三次；第三击的架势伤害 +35%",
+		"source": "armored_bear_hidden_challenge_complete",
+		"description": "1.2 秒内近战三连击；第三击架势伤害 +35%",
 	},
 	"nightwatch_warmth": {
 		"name": "守夜余温", "category": "近战", "cost": 1,
-		"source": "读完三位守锁者手记",
-		"description": "首次清空房间内的敌人；恢复最大生命的 8%",
+		"source": "three_lockkeeper_records_complete",
+		"description": "首次清空房间；恢复 8% 生命",
 	},
 	"pathfinding_bell": {
 		"name": "寻路铃", "category": "探索", "cost": 1,
-		"source": "雪山入口·风铃庇护所",
+		"source": "bell_shelter",
 		"description": "看清岔路所需的招式；显出相邻未知房间的轮廓",
 	},
 	"snow_lamp_wick": {
 		"name": "雪灯芯", "category": "探索", "cost": 1,
-		"source": "地下冰窟·重燃蓝灯支线",
-		"description": "接近隐藏补给或未读手记时；260 像素内泛起微光",
+		"source": "ice_cave_blue_lantern_relit",
+		"description": "靠近旧补给或未读信件时发光",
 	},
 	"camp_return_rope": {
 		"name": "回营绳", "category": "探索", "cost": 2,
-		"source": "雪山顶峰·高雪势线",
-		"description": "坠崖后以 35% 生命回到入口；每个房间一次，休息后重置",
+		"source": "summit_high_snow_line_complete",
+		"description": "坠崖后以 35% 生命回到入口；每间一次，休息后恢复",
 	},
 }
 
@@ -132,10 +132,7 @@ func unlock_oath(oath_id: String, show_notification: bool = true) -> bool:
 	oath_unlocked.emit(oath_id)
 	if show_notification:
 		var definition: Dictionary = OATHS[oath_id]
-		NotificationManager.show_item_acquired(
-			"雪誓徽记 · %s" % String(definition["name"]),
-			"%s\n可在休息节点装配。" % String(definition["description"])
-		)
+		NotificationManager.show_item_acquired(definition.name, definition.description)
 	return true
 
 func set_loadout(requested: Array) -> bool:
@@ -152,21 +149,12 @@ func set_loadout(requested: Array) -> bool:
 	return true
 
 func sync_progress_unlocks(show_notification: bool = true) -> void:
-	var unlock_flags := {
-		"return_edge": "training_control_gate_complete",
-		"light_snow_blade": "glacier_speed_route_complete",
-		"long_slope_heart": "blizzard_tailwind_trial_complete",
-		"ice_pulse_blade": "oath_ice_pulse_purchased",
-		"frost_break_spike": "armored_bear_hidden_challenge_complete",
-		"nightwatch_warmth": "three_lockkeeper_records_complete",
-		"snow_lamp_wick": "ice_cave_blue_lantern_relit",
-		"camp_return_rope": "summit_high_snow_line_complete",
-	}
-	for oath_id in unlock_flags:
-		if GameManager.has_story_flag(String(unlock_flags[oath_id])):
-			unlock_oath(String(oath_id), show_notification)
-	if GameManager.is_room_discovered(_TEST_MAP_PATH, "bell_shelter"):
-		unlock_oath("pathfinding_bell", show_notification)
+	for oath_id in OATH_ORDER:
+		var source: String = OATHS[oath_id].source
+		var found := GameManager.is_room_discovered(_TEST_MAP_PATH, source) if oath_id == "pathfinding_bell" else GameManager.has_story_flag(source)
+		if found:
+			unlock_oath(oath_id, show_notification)
+
 
 func serialize() -> Dictionary:
 	var unlocked: Array[String] = []

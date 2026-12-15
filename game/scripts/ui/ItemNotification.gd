@@ -1,9 +1,10 @@
 extends CanvasLayer
-# Only the name appears in the world. The book holds the description.
+# Only an earned effect can accompany a pickup. The prose stays in the book.
 const Ink := preload("res://scripts/ui/SummitUI.gd")
 
 @onready var panel: CenterContainer = $Panel
 @onready var item_name_label: Label = $Panel/VBox/ItemName
+@onready var effect_label: Label = $Panel/VBox/Effect
 
 var _is_showing: bool = false
 var _done_callback: Callable = Callable()
@@ -11,6 +12,8 @@ var _done_callback: Callable = Callable()
 func _ready() -> void:
 	layer = 99
 	Ink.heading(item_name_label, 27)
+	effect_label.add_theme_font_override("font", Ink.PRINT_FACE)
+	effect_label.add_theme_color_override("font_color", Ink.GOLD)
 	panel.modulate.a = 0.0
 	hide()
 
@@ -25,18 +28,22 @@ func _notification(what: int) -> void:
 func is_showing() -> bool:
 	return _is_showing
 
-func show_notification(item_name: String, _description: String, done_callback: Callable = Callable()) -> void:
+func show_notification(item_name: String, effect: String, done_callback: Callable = Callable()) -> void:
 	if _is_showing:
 		return
 	_is_showing = true
 	_done_callback = done_callback
 	Ink.set_title(item_name_label, item_name)
+	effect_label.text = effect
+	effect_label.visible = not effect.is_empty()
+	panel.offset_bottom = -63
+	panel.offset_top = -137 if effect_label.visible else -103
 	show()
 
 	var tween := create_tween()
 	tween.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tween.tween_property(panel, "modulate:a", 1.0, 0.18)
-	tween.tween_interval(1.4)
+	tween.tween_interval(2.2 if effect_label.visible else 1.4)
 	tween.tween_property(panel, "modulate:a", 0.0, 0.32)
 	tween.tween_callback(func():
 		hide()

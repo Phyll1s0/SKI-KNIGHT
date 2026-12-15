@@ -135,7 +135,6 @@ shape = SubResource("Shape_wall_left")
 position = Vector2(1180, 651)
 slot = 1
 level = 1
-label_text = "雪镜 Lv.1"
 
 ; SavePoint 1 — tutorial
 [node name="SavePoint1" parent="." instance=ExtResource("9")]
@@ -151,14 +150,14 @@ position = Vector2(912, 694)
 entry_id = "mentor_broken_wind_direction"
 entry_title = "折风路标"
 log_source = "废弃训练场"
-message_text = "沿着风折断的方向往上。山最先露给你的那张脸，往往不是真的。"
+message_text = "风从断口往山里吹。山先露的那张脸，往往不是真的。"
 
 [node name="PaperNoteTraining" parent="." instance=ExtResource("11")]
 position = Vector2(1050, 675)
 entry_id = "mentor_training_rule"
 entry_title = "旧训练坡批注"
 log_source = "废弃训练场"
-note_text = "小骑士，旧雪镜留给你。镜框上那颗铜星，原是岚爪的颈牌。\n小时候你总躲着它走，其实每回你在训练坡摔进雪窝，先跑回来咬我衣角报信的都是它。\n别急着冲顶——先学会停住，再谈上山。"
+note_text = "小骑士，旧雪镜留给你。镜框上那颗铜星，原是岚爪的颈牌。\n你小时候总躲着它走。可你一头栽进雪窝，头一个跑来咬我衣角的，总是它。"
 signature_text = "—— 师父"
 
 ; ──────────────────────────────────────────────────────────────────────
@@ -218,7 +217,6 @@ profile = PackedVector2Array(0,0, 80,-2, 160,0)
 position = Vector2(1680, 259)
 cache_id = "hidden_cache_training_peak"
 gold_reward = 8
-cache_mark_name = "训练坡旧刻线"
 
 ; ════════════════════════════════════════════════════════════════════════
 ; The training roll and catch basin meet the cedar valley on one downhill profile.
@@ -278,7 +276,7 @@ position = Vector2(3940, 688)
 entry_id = "mentor_route_annotation"
 entry_title = "风铃庇护所地图批注"
 log_source = "风铃庇护所"
-note_text = "末班药橇一直没等到回执。驿站的灯整夜亮着，桥下那只旧邮袋却一夜比一夜沉。\n今早去翻袋口，霜里多了一枚小小的掌印——和我多年前抱下山的那双一样。"
+note_text = "末班药橇一直没等到回执。驿站的灯整夜亮着。\n桥下那只旧邮袋，一夜比一夜沉。\n\n今早霜一化，旧回执上露出一枚铜绿的小手印。\n小指还是弯的，和十年前我抱她下山时一样。"
 signature_text = "—— 师父的旧地图批注"
 
 [node name="BellCourier" parent="." instance=ExtResource("courier")]

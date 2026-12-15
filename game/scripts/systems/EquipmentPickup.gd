@@ -3,13 +3,12 @@ extends Area2D
 
 @export_enum("HELMET:0", "GOGGLES:1", "SNOWBOARD:2", "SUIT:3") var slot: int = 0
 @export var level: int = 1
-@export var label_text: String = "装备"   # 显示在拾取提示上
+@export var label_text: String = "装备"
 @export var runtime_drop: bool = false
 @export var drop_id: String = ""
 @export var pickup_delay: float = 0.0
 
 @onready var sprite: Sprite2D = $Sprite2D
-@onready var label: Label = $Label
 
 var _needs_grounding := false
 var _can_pickup: bool = true
@@ -86,12 +85,10 @@ func _physics_process(_delta: float) -> void:
 		_try_collect(player)
 
 func _sync_visuals() -> void:
-	label.text = label_text
 	var eq_slot: int = slot
 	sprite.texture = EquipmentManager.gear_icon(eq_slot)
 	sprite.scale = Vector2.ONE * (48.0 / sprite.texture.get_width())
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	label.hide()
 
 func _on_body_entered(body: Node) -> void:
 	print("[EqPickup] _on_body_entered: body=%s is_player=%s" % [body.name, body.is_in_group("player")])

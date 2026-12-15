@@ -57,7 +57,7 @@ func _on_body_exited(body: Node) -> void:
 func _on_body_entered(body: Node) -> void:
 	if not body.is_in_group("player"):
 		return
-	if target_scene == "":
+	if target_scene.is_empty() or not _at_mouth(body):
 		return
 	if not _is_unlocked():
 		refresh_requirement_display()
@@ -74,12 +74,24 @@ func _on_body_entered(body: Node) -> void:
 			return
 	_enter_pass()
 
+# Area2D's contact list can be a physics tick behind the live transforms
+# after a passage, a respawn or a gate opening under a moving skier.
+func _at_mouth(body: CollisionObject2D) -> bool:
+	var mouth := $CollisionShape2D as CollisionShape2D
+	if mouth.disabled:
+		return false
+	for id in body.get_shape_owners():
+		var rider := body.shape_owner_get_owner(id) as CollisionShape2D
+		if rider and not rider.disabled and mouth.shape.collide(mouth.global_transform, rider.shape, rider.global_transform):
+			return true
+	return false
+
 func _heading_in(rider: CharacterBody2D) -> bool:
 	return rider.velocity.x * (1 if activation_direction == "right" else -1) > 1.0
 
 func _process(dt: float) -> void:
 	_frost_left = maxf(0.0, _frost_left - dt)
-	if not is_instance_valid(_returning) or not overlaps_body(_returning):
+	if not is_instance_valid(_returning) or not overlaps_body(_returning) or not _at_mouth(_returning):
 		_returning = null
 		set_process(_frost_left > 0.0)
 	elif _heading_in(_returning) and _is_unlocked():

@@ -124,7 +124,7 @@ func run_to_fork(
 	match way:
 		Passage.MAIL_CAR:
 			gate.tram = true
-			gate.hint = "邮袋还没交到站里。"
+			gate.hint = "袋架空着。"
 		Passage.SKYLIGHT:
 			gate.skylight = true
 			gate.returning = true

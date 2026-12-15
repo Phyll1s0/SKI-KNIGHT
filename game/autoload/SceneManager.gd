@@ -10,8 +10,7 @@ const SAVE_RESPAWN_POINT := "__SAVE_RESPAWN__"
 const COURT_RETRY := "__COURT_RETRY__"
 const STORY_QUOTE_DURATION := 5.0
 const STORY_QUOTE_FADE_DURATION := 0.45
-const STORY_QUOTE_FONT_SIZE := 34
-const STORY_QUOTE_GLYPH_SPACING := 2
+const Ink := preload("res://scripts/ui/SummitUI.gd")
 const UI_FONT_PATH := "res://assets/fonts/NotoSansCJKsc-Regular.otf"
 const UI_DEFAULT_FONT_SIZE := 16
 const STORY_CHIME_MOTES_TEXTURE := preload("res://assets/generated/effects/story_chime_motes_effect.png")
@@ -27,7 +26,9 @@ var _ui_theme: Theme = null
 # 运行时创建的遮罩节点（避免依赖外部 .tscn）
 var _overlay: ColorRect = null
 var _canvas: CanvasLayer = null
-var _story_label: Label = null
+var _conversation := TextureRect.new()
+var _speaker := Label.new()
+var _story_label := Label.new()
 var _story_motes: Sprite2D = null
 var _chapter := preload("res://scripts/ui/ChapterTitle.gd").new()
 var _introducing := false
@@ -54,35 +55,55 @@ func _ready() -> void:
 	_chapter.name = "ChapterTitle"
 	_canvas.add_child(_chapter)
 
+	_setup_conversation()
+
+
+func _setup_conversation() -> void:
+	# Leave the village and both speakers in view. The black travel fade belongs
+	# to scene changes only, never to a conversation or a stone inscription.
+	var shade := GradientTexture2D.new()
+	shade.width = 1
+	shade.height = 512
+	shade.fill_to = Vector2.DOWN
+	shade.gradient = Gradient.new()
+	shade.gradient.offsets = PackedFloat32Array([0, 0.23, 0.5, 0.8])
+	shade.gradient.colors = PackedColorArray([Color("#04111de6"), Color("#04111dd8"),
+		Color("#04111d44"), Color("#04111d00")])
+	_conversation.name = "Conversation"
+	_conversation.texture = shade
+	_conversation.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_conversation.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_conversation.hide()
+	_canvas.add_child(_conversation)
+	_conversation.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
 	_story_motes = Sprite2D.new()
 	_story_motes.name = "StoryChimeMotes"
 	_story_motes.texture = STORY_CHIME_MOTES_TEXTURE
-	_story_motes.centered = true
-	_story_motes.visible = false
-	_story_motes.modulate.a = 0.0
-	_story_motes.process_mode = Node.PROCESS_MODE_ALWAYS
+	_story_motes.hide()
 	_canvas.add_child(_story_motes)
 
-	_story_label = Label.new()
-	_story_label.visible = false
-	_story_label.anchor_left = 0.5
-	_story_label.anchor_top = 0.5
-	_story_label.anchor_right = 0.5
-	_story_label.anchor_bottom = 0.5
-	_story_label.offset_left = -460.0
-	_story_label.offset_top = -72.0
-	_story_label.offset_right = 460.0
-	_story_label.offset_bottom = 72.0
-	_story_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_story_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_story_label.autowrap_mode = 3
-	_story_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_story_label.process_mode = Node.PROCESS_MODE_ALWAYS
-	_story_label.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0, 1.0))
-	_story_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.92))
-	_story_label.add_theme_constant_override("shadow_offset_x", 2)
-	_story_label.add_theme_constant_override("shadow_offset_y", 2)
-	_canvas.add_child(_story_label)
+	var lines := VBoxContainer.new()
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.alignment = BoxContainer.ALIGNMENT_CENTER
+	_conversation.add_child(lines)
+	lines.anchor_left = 0.1
+	lines.anchor_right = 0.9
+	lines.anchor_top = 0.075
+	lines.anchor_bottom = 0.34
+	for label in [_speaker, _story_label]:
+		lines.add_child(label)
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.add_theme_color_override("font_outline_color", Color("#02101ec0"))
+		label.add_theme_constant_override("outline_size", 4)
+	Ink.heading(_speaker, 32)
+	_speaker.add_theme_color_override("font_color", Ink.GOLD)
+	_story_label.add_theme_font_override("font", get_ui_font())
+	_story_label.add_theme_font_size_override("font_size", 23)
+	_story_label.add_theme_color_override("font_color", Ink.IVORY)
+	_story_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
 
 func go_to(scene_path: String, spawn_point: String = "DefaultSpawn", chapter_entry := false) -> void:
 	if _is_transitioning:
@@ -150,7 +171,7 @@ func get_ui_font() -> Font:
 		_ui_font = load(UI_FONT_PATH) as Font
 	return _ui_font
 
-func show_story_quote(text: String, total_duration: float = STORY_QUOTE_DURATION) -> void:
+func show_story_quote(text: String, total_duration: float = STORY_QUOTE_DURATION, speaker := "") -> void:
 	if _is_transitioning or _is_showing_story_quote:
 		return
 	var quote_text: String = text.strip_edges()
@@ -161,32 +182,29 @@ func show_story_quote(text: String, total_duration: float = STORY_QUOTE_DURATION
 	var did_pause_tree: bool = not get_tree().paused
 	if did_pause_tree:
 		get_tree().paused = true
+	_speaker.visible = not speaker.is_empty()
+	Ink.set_title(_speaker, speaker)
 	_story_label.text = quote_text
-	_story_label.modulate.a = 0.0
-	_story_label.visible = true
-	_story_motes.position = get_viewport().get_visible_rect().size * 0.5
-	_story_motes.scale = Vector2.ONE * 0.72
-	_story_motes.rotation = -0.04
+	_conversation.modulate.a = 0.0
+	_conversation.show()
+	_story_motes.position = get_viewport().get_visible_rect().size * Vector2(0.5, 0.07)
 	_story_motes.modulate.a = 0.0
-	_story_motes.visible = true
-	_apply_story_quote_style()
+	_story_motes.show()
 	# Only a conversation or a tablet the player opened uses this overlay.
 	# Keep a single playback clock so even a skip during fade-in leaves no tween behind.
 	_close_quote = false
 	var elapsed := 0.0
-	while elapsed < total_duration and not _close_quote:
+	while elapsed < total_duration and not _close_quote and not _is_transitioning:
 		var envelope := minf(elapsed, total_duration-elapsed)
 		var ink := smoothstep(0.0, STORY_QUOTE_FADE_DURATION, envelope)
-		_overlay.color.a = ink * 0.92
-		_story_label.modulate.a = ink
-		_story_motes.modulate.a = ink * 0.52
-		_story_motes.scale = Vector2.ONE * lerpf(0.72, 0.84, elapsed/total_duration)
+		_conversation.modulate.a = ink
+		_story_motes.modulate.a = ink * 0.32
+		_story_motes.scale = Vector2.ONE * lerpf(0.45, 0.61, elapsed/total_duration)
 		_story_motes.rotation = lerpf(-0.04, 0.04, elapsed/total_duration)
 		await get_tree().process_frame
 		elapsed += get_process_delta_time()
-	_overlay.color.a = 0.0
-	_story_motes.visible = false
-	_story_label.visible = false
+	_story_motes.hide()
+	_conversation.hide()
 	if did_pause_tree:
 		get_tree().paused = false
 	_is_showing_story_quote = false
@@ -199,16 +217,6 @@ func _fade(from_alpha: float, to_alpha: float) -> void:
 	tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tween.tween_property(_overlay, "color:a", to_alpha, FADE_DURATION)
 	await tween.finished
-
-func _apply_story_quote_style() -> void:
-	_story_label.add_theme_font_size_override("font_size", STORY_QUOTE_FONT_SIZE)
-	var base_font: Font = get_ui_font()
-	if base_font == null:
-		return
-	var spaced_font := FontVariation.new()
-	spaced_font.base_font = base_font
-	spaced_font.spacing_glyph = STORY_QUOTE_GLYPH_SPACING
-	_story_label.add_theme_font_override("font", spaced_font)
 
 func _ensure_global_ui_theme() -> void:
 	var tree := get_tree()

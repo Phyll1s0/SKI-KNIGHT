@@ -252,7 +252,7 @@ func _init() -> void:
 			"prop": Fittings.VANE,
 			"needs": "wind_pivot_free",
 			"part": Parts.VANE,
-			"verb": "翻叶",
+			"verb": "转动",
 			"hint": "帆轴不转了。"
 		}
 	)
@@ -262,7 +262,7 @@ func _init() -> void:
 		"record",
 		"tattered_sleeve",
 		"旗手的袖记",
-		{"prop": Fittings.POSTMARK, "story": "塔里漏下来的穿堂风里，混着松脂味和撕碎的红帆布线头。\n整面西窗卸下来的风车叶柄，此刻全都搁在换叶台边。"}
+		{"prop": Fittings.POSTMARK, "story": "塔里漏下来的穿堂风里，混着松脂味和撕碎的红帆布线头。\n西窗拆下的叶柄沾满松脂。旗手捧了一路，袖口全粘在了一起。"}
 	)
 	stop(
 		fold_closet,
@@ -283,7 +283,7 @@ func _init() -> void:
 		"fan",
 		"wind_pivot_free",
 		"西窗松了",
-		{"prop": Fittings.WINCH, "part": Parts.VANE, "needs": "abbey_vane", "verb": "归轴", "hint": "少了个叶柄。"}
+		{"prop": Fittings.WINCH, "part": Parts.VANE, "needs": "abbey_vane", "verb": "装回", "hint": "轴心空着。"}
 	)
 	stop(
 		singing_roof,
@@ -339,7 +339,7 @@ func _twin_vanes() -> void:
 	channel(wind_mill,2,"west_wheel")
 	var pin := relay(weather_cock,1,"brass_joint",Objects.GEAR,"取轴销",{"take":true})
 	var wheel := relay(east_cloth,4,"east_wheel",Objects.SAIL,"张帆",{"needs":"brass_joint","hint":"轴座上有新磨过的铜痕。"})
-	recall(east_cloth, wheel, weather_cock, pin, "穿过轴廊")
+	recall(east_cloth, wheel, weather_cock, pin, "折返")
 	var mill_walk: PackedVector2Array = wind_mill.sections[1].bridge
 	run_to_fork(east_cloth, "east_wheel", wind_mill, Land.foot(mill_walk, wind_mill.sections[1].mid + 339.0))
 	power(spire_knot,1,"east_wheel")
@@ -386,9 +386,9 @@ func _woven_shelter() -> void:
 	relay(shuttle_hull,4,"ash_shuttle",Objects.SHUTTLE,"取梭",{"take":true})
 	relay(spare_bed,4,"spare_lining",Objects.QUILT,"收毡",{"take":true,"story":"掀开这层厚毡衬里，底下整整齐齐压着一双给小孩子织的毛线手套。\n五只指尖各绣着一颗小小的星，针脚虽歪，却密得透不进一丝风。"})
 	spare_bed.stops.back().label = "小号的衬里"
-	relay(bright_loom,5,"ready_loom",Objects.LOOM,"穿梭",{"requires":["ash_shuttle","red_bobbin"],"hint":"梭眼里还缺根线。"})
+	relay(bright_loom,5,"ready_loom",Objects.LOOM,"穿梭",{"requires":["ash_shuttle","red_bobbin"],"hint":"梭眼空着。"})
 	signal_run(fray_cliff,3,"braid_weft",0)
-	relay(knot_row,6,"strung_warp",Objects.BANNER,"织毯",{"requires":["ready_loom","braid_weft"],"lining":true,"hint":"少一层挡风的衬。"})
+	relay(knot_row,6,"strung_warp",Objects.BANNER,"织毯",{"requires":["ready_loom","braid_weft"],"lining":true,"hint":"毯子透风。"})
 	reward(camp_cloth,5,Objects.LOOM,"支帐","门帘上多了一道线","傍晚归队的巡山员掀开冻得发硬的红布帘，抖落一身碎雪。\n添了厚绒，孩子们又贴着帘子数星星了。\n老队长把帘子下沿折高一指，说末班回来的人，隔着雪也好看见灯。",["strung_warp"],"帐绳还松着。")
 
 func _rescue_kite() -> void:
@@ -427,9 +427,9 @@ func _rescue_kite() -> void:
 	link(paper_wing, feather_gap, 0, 2, "", "", "paper_dive")
 	link(search_party, lost_train, 3, 6, "", "", "party_snow")
 	link(tie_light, kite_yard, 0, 5, "", "", "hill_dawn")
-	dispatch(folded_wing,2,"swallow_haul","rescue_kite",Objects.KITE,"系上红鸢")
+	dispatch(folded_wing,2,"swallow_haul","rescue_kite",Objects.KITE,"系紧")
 	power(reel_cave,1,"swallow_haul")
-	relay(reel_cave,4,"cotton_reel",Objects.REEL,"接长索",{"needs":"swallow_haul","hint":"绳子还短一截。","take":true})
+	relay(reel_cave,4,"cotton_reel",Objects.REEL,"接绳",{"needs":"swallow_haul","hint":"绳子还短一截。","take":true})
 	channel(feather_gap,6,"cotton_reel")
 	signal_run(shrine_drum,4,"sound_for_help",0)
 	channel(shrine_drum,6,"sound_for_help")

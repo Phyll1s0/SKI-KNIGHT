@@ -24,12 +24,4 @@ collision_mask = 2
 [node name="TriggerShape" type="CollisionShape2D" parent="TriggerArea"]
 shape = SubResource("Shape_trigger")
 
-[node name="HintLabel" type="Label" parent="."]
-position = Vector2(-60, -80)
-text = "需要装备"
-theme_override_font_sizes/font_size = 13
-theme_override_colors/font_color = Color(1.0, 0.4, 0.2, 1)
-autowrap_mode = 3
-
 [connection signal="body_entered" from="TriggerArea" to="." method="_on_trigger_area_body_entered"]
-[connection signal="body_exited" from="TriggerArea" to="." method="_on_trigger_area_body_exited"]

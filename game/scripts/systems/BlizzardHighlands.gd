@@ -73,7 +73,7 @@ func _setup_noncombat_interaction() -> void:
 		"name": "RaiseLakeGauge", "id": "highland_lake_gauge_raised",
 		"position": Vector2(7520, 784), "display_name": "水房起绳机",
 		"prompt": "收绳", "style": 4,
-		"completion": "浮标升到了红线。身后的索道重新吃上力，能载你回北岸标尺廊了。",
+		"completion": "浮标贴上了红线。",
 	})
 	ensure_world_interaction({
 		"name": "CalibrateWatchtowerWindVane",
@@ -81,7 +81,7 @@ func _setup_noncombat_interaction() -> void:
 		"position": Vector2(1080, 811),
 		"display_name": "哨塔风向标",
 		"prompt": "校准",
-		"completion": "风标转正。红帆卸风，顺风延长。",
+		"completion": "红帆鼓起来了。",
 		"style": 2,
 		"gold": 24,
 	})
@@ -304,8 +304,9 @@ func _on_boss2_defeated() -> void:
 	_set_ice_cave_portal_unlocked(true)
 	var ending := _BOSS2_DEFEAT_QUOTE
 	if StoryLogManager.is_read("woven_shelter"):
-		ending += "\n她捻起我袖上的红线：「西窗补上了？这下能摘手套了。」"
+		ending += "\n她捻起我袖上的红线：「门帘添了绒？这下能摘手套了。」"
 	StoryLogManager.add_postscript(_BOSS2_IDENTITY_ENTRY_ID, ending)
+	$HUD.show_echo("赫尔岑放平铜盾，露出一架垂进井里的铁梯。")
 	SaveSystem.save()
 
 func _set_ice_cave_portal_unlocked(is_unlocked: bool) -> void:
@@ -325,7 +326,6 @@ func _setup_highland_rooms() -> void:
 			"id": "buried_watchtower",
 			"name": "被埋哨塔",
 			"landmark": "半埋塔楼、守锁工坊与冰刃藏室",
-			"challenge": "取得冰刃，确认哨塔曾监视山顶封印",
 			"challenge_flag": "hidden_cache_watchtower",
 			"rect": Rect2(0, -180, 1000, 1340),
 			"camera": Rect2(0, -180, 1500, 1180),
@@ -339,7 +339,6 @@ func _setup_highland_rooms() -> void:
 			"id": "crosswind_corridor",
 			"name": "横风长廊",
 			"landmark": "残墙避风点与六秒风向标",
-			"challenge": "登上高路，在两秒顺风窗内穿越整段长廊",
 			"challenge_flag": _TAILWIND_TRIAL_FLAG,
 			"rect": Rect2(1000, -180, 900, 1340),
 			"camera": Rect2(600, -180, 1760, 1180),
@@ -352,7 +351,6 @@ func _setup_highland_rooms() -> void:
 			"id": "wind_column_rift",
 			"name": "风柱裂口",
 			"landmark": "暴风沟底、三段风柱与上下合流线",
-			"challenge": "利用风柱离开沟底，不被横风推回低路",
 			"rect": Rect2(1900, -180, 1000, 1340),
 			"camera": Rect2(1500, -180, 1800, 1340),
 			"exits": [
@@ -365,7 +363,6 @@ func _setup_highland_rooms() -> void:
 			"id": "guard_antechamber",
 			"name": "守卫前庭",
 			"landmark": "背风营地、工坊与封冰捷径门",
-			"challenge": "从风门下方穿过，沿水尺前往东岸",
 			"challenge_flag": "watchtower_frontcourt_shortcut",
 			"rect": Rect2(2900, 360, 900, 800),
 			"camera": Rect2(2350, 120, 2040, 1040),
@@ -380,7 +377,6 @@ func _setup_highland_rooms() -> void:
 			"id": "second_lock_wind_gate",
 			"name": "第二锁风门",
 			"landmark": "风门神龛与回程暗梯",
-			"challenge": "折风岬上，红旗通往礼堂",
 			"challenge_flag": _BOSS2_DEFEATED_FLAG,
 			"rect": Rect2(2900, -180, 1140, 540),
 			"camera": Rect2(2350, -180, 2250, 1050),
@@ -393,29 +389,29 @@ func _setup_highland_rooms() -> void:
 		},
 	]
 	definitions.append_array([
-		{"id":"lake_inlet", "name":"溢洪堤", "landmark":"放绳旗、堤背雪坡与西岸标尺", "challenge":"沿水尺下到湖底，辨认头顶的北岸回路",
+		{"id":"lake_inlet", "name":"溢洪堤", "landmark":"放绳旗、堤背雪坡与西岸标尺",
 		 "rect":Rect2(3800,-180,1000,1380), "camera":Rect2(3280,-100,2050,1300),
 		 "exits":[make_room_exit("inlet_to_crest",Vector2(4020,291),"left","second_lock_wind_gate","branch"),
 			make_room_exit("inlet_to_guard",Vector2(3800,732),"left","guard_antechamber","branch"),
 			make_room_exit("inlet_to_basin",Vector2(4800,862),"right","gauge_basin","main")]},
-		{"id":"gauge_basin", "name":"测雪湖盆", "landmark":"三跨高栈、冻湖水尺与湖畔救生棚", "challenge":"在救生棚补给，沿冻湖找到东岸水房",
+		{"id":"gauge_basin", "name":"测雪湖盆", "landmark":"三跨高栈、冻湖水尺与湖畔救生棚",
 		 "rect":Rect2(4800,595,2240,605), "camera":Rect2(4260,140,3330,1060),
 		 "exits":[make_room_exit("basin_to_inlet",Vector2(4800,862),"left","lake_inlet","main"),
 			make_room_exit("basin_to_station",Vector2(7040,881),"right","gauge_station","main")]},
-		{"id":"gauge_traverse", "name":"北岸标尺廊", "landmark":"凌空测量栈桥与巡山人手簿", "challenge":"取回旧手簿，顺着西端雪舌滑回溢洪堤", "challenge_flag":"highland_survey_fieldbook",
+		{"id":"gauge_traverse", "name":"北岸标尺廊", "landmark":"凌空测量栈桥与巡山人手簿", "challenge_flag":"highland_survey_fieldbook",
 		 "rect":Rect2(4800,-180,2240,775), "camera":Rect2(4260,-180,3330,1180),
 		 "exits":[make_room_exit("gallery_drop_west",Vector2(4800,563),"left","lake_inlet","branch"),
 			make_room_exit("gallery_to_lift",Vector2(7010,448),"down","gauge_station","shortcut","","highland_lake_gauge_raised")]},
-		{"id":"gauge_station", "name":"雪尺水房", "landmark":"暖窗水房、起绳机与湖面浮标", "challenge":"收紧索绳，乘索道沿北岸高路折返", "challenge_flag":"highland_lake_gauge_raised",
+		{"id":"gauge_station", "name":"雪尺水房", "landmark":"暖窗水房、起绳机与湖面浮标", "challenge_flag":"highland_lake_gauge_raised",
 		 "rect":Rect2(7040,-180,1060,1380), "camera":Rect2(6630,-160,3370,1360),
 		 "exits":[make_room_exit("station_to_basin",Vector2(7040,881),"left","gauge_basin","main"),
 			make_room_exit("station_to_gallery",Vector2(7430,790),"up","gauge_traverse","shortcut","","highland_lake_gauge_raised"),
 			make_room_exit("station_to_lee",Vector2(8100,758),"right","east_lee","main")]},
-		{"id":"east_lee", "name":"背风湖岸", "landmark":"岩拱下的水尺和倒卷的风旗", "challenge":"借东岬的升风回到岩顶",
+		{"id":"east_lee", "name":"背风湖岸", "landmark":"岩拱下的水尺和倒卷的风旗",
 		 "rect":Rect2(8100,565,1900,635), "camera":Rect2(6630,-160,3370,1360),
 		 "exits":[make_room_exit("lee_to_station",Vector2(8100,758),"left","gauge_station","branch"),
 			make_room_exit("lee_to_spur",Vector2(9730,889),"up","wind_spur","main")]},
-		{"id":"wind_spur", "name":"折风岬", "landmark":"两道风蚀岩梁与折断的水尺", "challenge":"越过岩缝，带回湖底的回音", "challenge_flag":"highland_wind_trace",
+		{"id":"wind_spur", "name":"折风岬", "landmark":"两道风蚀岩梁与折断的水尺", "challenge_flag":"highland_wind_trace",
 		 "rect":Rect2(8100,-180,1900,745), "camera":Rect2(6630,-160,3370,1360),
 		 "exits":[make_room_exit("spur_to_lee",Vector2(8650,463),"down","east_lee","branch"),
 			make_room_exit("spur_to_station",Vector2(8100,486),"left","gauge_station","branch")]},
@@ -494,18 +490,15 @@ func _update_tailwind_trial() -> void:
 
 func complete_tailwind_trial(
 	persist_progress: bool = true,
-	show_notification: bool = true
+	play_chime: bool = true
 ) -> bool:
 	if GameManager.has_story_flag(_TAILWIND_TRIAL_FLAG):
 		return false
 	GameManager.set_story_flag(_TAILWIND_TRIAL_FLAG, true)
 	GameManager.add_gold(40)
 	GameManager.gain_exp(80)
-	if show_notification:
-		NotificationManager.show_item_acquired(
-			"顺风穿廊",
-			"你在风向改变前穿过了整段高路。\n+40 G  +80 EXP"
-		)
+	if play_chime:
+		SoundManager.play_narrative_chime()
 	if persist_progress:
 		SaveSystem.save()
 	return true

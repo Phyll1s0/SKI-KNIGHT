@@ -9,7 +9,6 @@ var circuit: Node2D
 
 
 func _ready() -> void:
-	caption = connection.name
 	unlock_flag = connection.lock
 	missing_part = connection.get("hint", "另一端还拴着。")
 	passage_verb = "滑降" if connection.has("downhill") else "穿过"

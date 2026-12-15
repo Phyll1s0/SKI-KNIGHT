@@ -52,7 +52,7 @@ func _ready() -> void:
 			"name": "出山",
 			"target": "east",
 			"lock": book.summit_flag,
-			"hint": exit.get("hint", "风雪还没停。"),
+			"hint": exit.get("hint", "风还没停。"),
 			"returning": false,
 			"deep": false,
 			"spine": true

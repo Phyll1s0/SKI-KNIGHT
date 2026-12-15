@@ -105,7 +105,6 @@ func _door(id: String, at: Vector2, opens: bool) -> Area2D:
 	door.unlock_flag = RETURN_FLAG
 	door.timber_hatch = true
 	door.opens_from_here = opens
-	door.caption = "通风廊的门闩在东山口。"
 	door.rider = get_parent().get_node("Player")
 	add_child(door)
 	return door
@@ -125,44 +124,44 @@ func append_rooms(map: Node, rooms: Array[Dictionary]) -> void:
 	var lip: Vector2 = RIDGE_E[-1]
 	var valley_exit := Vector2(lip.x, _height(VALLEY, lip.x))
 	var specs := [
-		[mouth,"东冰斗口","两扇门上刻着同一只风向标","沿谷底入山，或从西端跳上侧碛",Rect2(3400,-180,1480,1340),[
+		[mouth,"东冰斗口","两扇门上刻着同一只风向标",Rect2(3400,-180,1480,1340),[
 			map.make_room_exit("mouth_workshop",Vector2(3400,710),"left","first_lock_antechamber","main"),map.make_room_exit("mouth_bench",Vector2(3710,638),"up",bench,"branch"),
 			map.make_room_exit("mouth_core",Vector2(4350,790),"up",core,"branch"),map.make_room_exit("mouth_camp",Vector2(4880,997),"right",shelter,"main"),
 			map.make_room_exit("mouth_pass",Vector2(3510,710),"right",pass_id,"shortcut","",RETURN_FLAG)]],
-		[core,"蓝冰取样龛","侧碛背阴处的蓝冰透镜","从西唇跳入，沿台面取冰芯",Rect2(4340,739,439,100),[
+		[core,"蓝冰取样龛","侧碛背阴处的蓝冰透镜",Rect2(4340,739,439,100),[
 			map.make_room_exit("core_mouth",Vector2(4350,790),"left",mouth,"branch")]],
-		[bench,"侧碛长台","蓝冰龛顶上的灰色窄脊","过裂口接上高脊，或从台尾回到暖棚",Rect2(3700,500,1760,205),[
+		[bench,"侧碛长台","蓝冰龛顶上的灰色窄脊",Rect2(3700,500,1760,205),[
 			map.make_room_exit("bench_mouth",Vector2(3710,638),"left",mouth,"main"),map.make_room_exit("bench_crest",Vector2(5100,488),"up",crest,"branch"),
 			map.make_room_exit("bench_camp",Vector2(5460,724),"down",shelter,"main")]],
-		[spur,"换索长坡","门廊下的长下坡","两道索痕都消失在东风鞍口",Rect2(3400,-180,1630,675),[
+		[spur,"换索长坡","门廊下的长下坡",Rect2(3400,-180,1630,675),[
 			map.make_room_exit("spur_lynx",Vector2(3400,170),"left","lynx_lock_room","main"),
 			map.make_room_exit("spur_crest",Vector2(4920,465),"right",crest,"main"),map.make_room_exit("spur_bench",Vector2(4920,465),"down",bench,"branch")]],
-		[crest,"云刃分水脊","白雪勾出的蓝冰刃","沿高脊到风井，缺口下有接落的山台",Rect2(5030,-180,1410,700),[
+		[crest,"云刃分水脊","白雪勾出的蓝冰刃",Rect2(5030,-180,1410,700),[
 			map.make_room_exit("crest_spur",Vector2(5100,488),"left",spur,"main"),map.make_room_exit("crest_bench",Vector2(5100,488),"down",bench,"branch"),
 			map.make_room_exit("crest_chimney",Vector2(6365,375),"down",chimney,"branch"),map.make_room_exit("crest_balloon",Vector2(6440,372),"right",balloon,"main")]],
-		[shelter,"背风宿营地","谷腹的赤色救援帐篷","休息、补给，再从帐篷东口去风井",Rect2(4880,-180,1200,1340),[
+		[shelter,"背风宿营地","谷腹的赤色救援帐篷",Rect2(4880,-180,1200,1340),[
 			map.make_room_exit("camp_mouth",Vector2(4880,997),"left",mouth,"main"),map.make_room_exit("camp_bench",Vector2(5460,724),"up",bench,"branch"),
 			map.make_room_exit("camp_chimney",Vector2(6080,916),"right",chimney,"main")]],
-		[chimney,"鸣风井","白练悬在谷底之上","从井底起跳搭风上脊；贴雪走可直接通过",Rect2(6080,-180,850,1340),[
+		[chimney,"鸣风井","白练悬在谷底之上",Rect2(6080,-180,850,1340),[
 			map.make_room_exit("chimney_camp",Vector2(6080,916),"left",shelter,"main"),map.make_room_exit("chimney_balloon",Vector2(6440,376),"up",balloon,"branch"),
 			map.make_room_exit("chimney_crest",Vector2(6365,375),"up",crest,"branch"),map.make_room_exit("chimney_ascent",Vector2(6930,959),"right",approach,"main")]],
-		[balloon,"探空台","系在崖边的赭红色气球","沿东坡滑回山口，或搭探空气球越过谷肩",Rect2(6440,-180,lip.x-6440,740),[
+		[balloon,"探空台","系在崖边的赭红色气球",Rect2(6440,-180,lip.x-6440,740),[
 			map.make_room_exit("balloon_crest",Vector2(6440,372),"left",crest,"main"),map.make_room_exit("balloon_chimney",Vector2(6510,381),"down",chimney,"branch"),
 			map.make_room_exit("balloon_flight",Vector2(7020,370),"up","cirque_cloud","branch","","cirque_burner_lit"),map.make_room_exit("balloon_pass",lip,"right",pass_id,"main")]],
-		[approach,"冰斗东坡","外坡尽头的风蚀岩肩","从气球崖下方爬出冰斗",Rect2(6930,560,lip.x-6930,600),[
+		[approach,"冰斗东坡","外坡尽头的风蚀岩肩",Rect2(6930,560,lip.x-6930,600),[
 			map.make_room_exit("ascent_chimney",Vector2(6930,959),"left",chimney,"main"),map.make_room_exit("ascent_pass",valley_exit,"right",pass_id,"main")]],
-		[pass_id,"东风鞍口","风廊石门与高地界碑","从内侧解闩可直返工坊；第一锁解除后方可过境",Rect2(lip.x,-180,8700-lip.x,1340),[
+		[pass_id,"东风鞍口","风廊石门与高地界碑",Rect2(lip.x,-180,8700-lip.x,1340),[
 			map.make_room_exit("pass_ridge",lip,"up",balloon,"branch"),map.make_room_exit("pass_ascent",valley_exit,"left",approach,"main"),map.make_room_exit("pass_mouth",Vector2(8140,653),"left",mouth,"shortcut","",RETURN_FLAG),
 			map.make_room_exit("pass_highland",Vector2(8480,650),"right","blizzard_highlands","portal","","boss1_defeated")]]]
 	var cloud := Rect2(9530,-1320,1910,1180)
-	rooms.append({"id":"cirque_cloud","name":"云上测风所","landmark":"半埋的风塔","challenge":"循红旗返回吊篮",
+	rooms.append({"id":"cirque_cloud","name":"云上测风所","landmark":"半埋的风塔",
 		"rect":cloud,"camera":cloud,"exits":[map.make_room_exit("cloud_return",Vector2(10040,-500),"down",balloon,"branch")]})
 	for row: Array in specs:
-		var r: Rect2 = row[4]
+		var r: Rect2 = row[3]
 		var left := maxf(2850,r.position.x-560)
 		var right := minf(8700,r.end.x+560)
-		rooms.append({"id":row[0],"name":row[1],"landmark":row[2],"challenge":row[3],"rect":r,
-			"camera":Rect2(left,-180,right-left,1340),"exits":row[5]})
+		rooms.append({"id":row[0],"name":row[1],"landmark":row[2],"rect":r,
+			"camera":Rect2(left,-180,right-left,1340),"exits":row[4]})
 
 func _landmarks(c: Node2D) -> void:
 	Art.stamp(c,Art.HUT,Vector2(11152,-607),Vector2(188,246))
