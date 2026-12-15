@@ -85,12 +85,6 @@ horizontal_alignment = 2
 theme_override_font_sizes/font_size = 19
 theme_override_colors/font_color = Color(0.7, 0.84, 0.84, 1)
 
-[node name="MappingLabel" type="Label" parent="Overlay/Panel/VBox/Content"]
-layout_mode = 2
-text = "按键映射"
-theme_override_font_sizes/font_size = 20
-theme_override_colors/font_color = Color(1, 0.85, 0.58, 1)
-
 [node name="Scroll" type="ScrollContainer" parent="Overlay/Panel/VBox/Content"]
 custom_minimum_size = Vector2(0, 180)
 layout_mode = 2

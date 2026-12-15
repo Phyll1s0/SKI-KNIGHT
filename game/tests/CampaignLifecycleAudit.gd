@@ -19,6 +19,7 @@ func _run() -> void:
 	get_tree().root.add_child(menu)
 	get_tree().current_scene = menu
 	await _frames(70)
+	_expect(get_window().title == menu.get_node("Subtitle").text, "window title matches the menu")
 	_expect(menu.start_btn.has_focus() and not menu.continue_btn.visible, "new player starts on New Game")
 	menu.get_node("MainButtons/SlotBtn").pressed.emit()
 	_expect(menu.get_node("Slots").visible and menu.get_node("Slots").get_child_count()==6,"five save slots and a back command")

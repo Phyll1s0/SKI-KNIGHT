@@ -38,6 +38,7 @@ func current_rider() -> CharacterBody2D:
 	return _rider if _rider != null and not _rider.is_queued_for_deletion() else null
 
 func _ready() -> void:
+	get_window().title = "SKI KNIGHT"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_ensure_global_ui_theme()
 	if not get_tree().node_added.is_connected(_on_tree_node_added):

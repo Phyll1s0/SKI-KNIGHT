@@ -47,7 +47,13 @@ func _options() -> void:
 	await _frames(4)
 	_check_input_panel(pad, controls)
 	var mappings: ScrollContainer = pad.mapping_list.get_parent()
-	_expect(not mappings.get_v_scroll_bar().visible, "all gamepad actions fit on one page")
+	_expect(not mappings.get_v_scroll_bar().visible and not mappings.get_h_scroll_bar().visible,
+			"all gamepad actions fit on one page")
+	var pack_row := false
+	for row in pad.mapping_list.get_children():
+		if row.get_child(0).text == "背包":
+			pack_row = row.get_child(1).text == "左扳机 LT" and mappings.get_global_rect().encloses(row.get_global_rect())
+	_expect(pack_row, "the default backpack trigger is visible without scrolling")
 	var initial: float = pad.sensitivity_slider.value
 	pad.sensitivity_slider.value = 0.91
 	_expect(pad.sensitivity_slider.has_focus() and is_equal_approx(InputMap.action_get_deadzone("move_left"),0.09),"increasing sensitivity reduces dead zone")

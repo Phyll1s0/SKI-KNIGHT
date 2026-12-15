@@ -221,7 +221,7 @@ Prompts switch automatically between keyboard and gamepad input. Primary binding
 | Zoom Map | `=` / `-` *(or scroll)* | `LB` / `RB` |
 | Bell Chronicle (`回铃手记`) / Turn Pages | `N`, then `←` / `→` | D-Pad Up, then Left / Right |
 | Field Kit (`徽记 · 雪具 · 招式`) | `I`, then `A` / `D` or `←` / `→` | D-Pad Down, then Left / Right |
-| Backpack (`背包`) | `B` *(or Pause → 背包)* | Pause → 背包, or first rest tile |
+| Backpack (`背包`) | `B` *(or Pause → 背包)* | `LT` *(or Pause → 背包, first rest tile)* |
 | Pause / Travel Folio / Achievements / Cancel | `Esc` | `Start` / `Menu` |
 
 <a id="architecture"></a>
