@@ -39,6 +39,7 @@ func _run() -> void:
 	_old_double_jump = GameManager.has_double_jump
 	_old_ice_blade = GameManager.has_ice_blade
 	_test_entry_rooms_and_speed_sampling()
+	_test_room_registration()
 	_test_title_placement_contract()
 	await _test_skill_gate_preview_and_safety()
 	await _test_frozen_mouth()
@@ -124,7 +125,34 @@ func _smallest_room_at(rooms: Array, world_position: Vector2):
 		if selected == null or area < selected_area:
 			selected = room
 			selected_area = area
+	_expect(MapRoom.at_point(rooms, world_position) == selected, "live room selection matches the survey at %s" % world_position)
 	return selected
+
+
+func _test_room_registration() -> void:
+	var map = TEST_MAP_SCENE.instantiate()
+	add_child(map)
+	var rooms: Node = map.get_node("MapRooms")
+	var shed: MapRoom = rooms.get_node("Room_snow_shed")
+	var rider: CharacterBody2D = map.get_node("Player")
+	rider.position = Vector2(1750, 489)
+	map._refresh_room_membership()
+	_expect(map._active_room == shed and shed.map_path == map.scene_file_path, "shelter belongs to the live map")
+	rooms.remove_child(shed)
+	_expect(map._active_room == null and not map._rooms.has(shed), "removing the active room clears its registration")
+	rooms.add_child(shed)
+	map._refresh_room_membership()
+	_expect(map._active_room == shed and map._rooms.count(shed) == 1, "returning shelter registers exactly once")
+	rider.position = Vector2(1750, 393)
+	map._refresh_room_membership()
+	_expect(map._active_map_room_id == "training_ridge", "the roof and the room below it remain distinct")
+	var roof: MapRoom = rooms.get_node("Room_training_ridge")
+	var other := MapRoom.new()
+	other.room_rect = roof.room_rect
+	rooms.add_child(other)
+	rooms.move_child(other, 0)
+	_expect(MapRoom.at_point(map._rooms, rider.position) == other, "equal areas follow tree order after reordering")
+	map.free()
 
 
 func _test_title_placement_contract() -> void:

@@ -4,7 +4,6 @@ extends Node2D
 
 const _EQUIPMENT_PICKUP_SCENE := preload("res://scenes/systems/EquipmentPickup.tscn")
 const _ROOM_DEBUG_OVERLAY := preload("res://scripts/systems/RoomDebugOverlay.gd")
-const _MAP_ROOM_SCRIPT := preload("res://scripts/systems/MapRoom.gd")
 const _WORLD_INTERACTION_SCENE := preload("res://scenes/systems/WorldInteraction.tscn")
 const _TITLE_LAYER := 11
 const _TITLE_TOTAL_TIME := 2.5
@@ -37,7 +36,10 @@ var _enemy_unstuck_timer: float = 0.0
 var _room_title_layer: CanvasLayer = null
 var _room_title_content: Control = null
 var _room_title_tween: Tween
-var _active_map_room_id: String = ""
+var _rooms: Array[MapRoom] = []
+var _active_room: MapRoom
+var _active_map_room_id: String:
+	get: return _active_room.room_id if _active_room else ""
 var _court_id := ""
 var _court_flag := ""
 var _room_clear_check_timer := 0.0
@@ -79,36 +81,21 @@ var _road_zoom := Vector2.ZERO
 func _refresh_room_membership() -> void:
 	if not is_instance_valid(_player):
 		return
-	var selected_room: Node = null
-	var selected_area := INF
-	for room in get_tree().get_nodes_in_group("map_room"):
-		if not is_ancestor_of(room) or not room.has_method("contains_world_position"):
-			continue
-		if not bool(room.call("contains_world_position", _player.global_position)):
-			continue
-		var data: Dictionary = room.call("get_room_data")
-		var rect: Rect2 = data.get("rect", Rect2())
-		var room_area := rect.size.x * rect.size.y
-		if selected_room == null or room_area < selected_area:
-			selected_room = room
-			selected_area = room_area
-	if selected_room == null:
-		_active_map_room_id = ""
+	var room := MapRoom.at_point(_rooms, _player.global_position)
+	if room == _active_room:
 		return
-	var selected_data: Dictionary = selected_room.call("get_room_data")
-	var selected_id := String(selected_data.get("id", ""))
-	if selected_id == _active_map_room_id:
+	_active_room = room
+	if not room:
 		return
-	_active_map_room_id = selected_id
-	selected_room.call("activate_for_player", _player)
+	room.activate_for_player(_player)
 	var camera := _player.get_node_or_null("Camera2D") as Camera2D
 	if not camera: return
 	if _road_zoom != Vector2.ZERO:
 		camera.zoom = _road_zoom
 		_road_zoom = Vector2.ZERO
 	var chamber := get_node_or_null("KeeperChamber")
-	if chamber: chamber.frame_room(selected_id,camera)
-	var framing: float = selected_room.camera_zoom
+	if chamber: chamber.frame_room(room.room_id,camera)
+	var framing := room.camera_zoom
 	if framing > 0.0:
 		_road_zoom = camera.zoom
 		camera.zoom = Vector2.ONE * framing
@@ -118,22 +105,14 @@ func _update_room_clear_oath(delta: float) -> void:
 	if _room_clear_check_timer > 0.0 or _active_map_room_id.is_empty():
 		return
 	_room_clear_check_timer = 0.35
-	var active_room: Node = null
-	for room in get_tree().get_nodes_in_group("map_room"):
-		if is_ancestor_of(room) and String(room.get("room_id")) == _active_map_room_id:
-			active_room = room
-			break
-	if active_room == null:
-		return
-	var room_data: Dictionary = active_room.call("get_room_data")
-	var room_rect: Rect2 = room_data.get("rect", Rect2())
+	var room_rect := _active_room.room_rect
 	var living_enemies := 0
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if not is_ancestor_of(enemy) or not enemy is Node2D or enemy.is_queued_for_deletion():
 			continue
 		if room_rect.has_point((enemy as Node2D).global_position):
 			living_enemies += 1
-	var scene_path := String(room_data.get("scene_path", scene_file_path))
+	var scene_path := _active_room.map_path
 	var key := "%s::%s" % [scene_path, _active_map_room_id]
 	if living_enemies > 0:
 		_room_had_enemies[key] = true
@@ -168,6 +147,17 @@ func _add_galleries(definitions: Array[Dictionary], chapter: String) -> void:
 	well.build(self, definitions, wells.ROUTES[chapter])
 	load("res://scripts/systems/SummitWorkshop.gd").install(self, definitions, well)
 
+func _room_entered(room: Node) -> void:
+	if room is MapRoom:
+		_rooms.append(room)
+
+func _room_exiting(room: Node) -> void:
+	if not room is MapRoom:
+		return
+	_rooms.erase(room)
+	if _active_room == room:
+		_active_room = null
+
 func setup_map_rooms(definitions: Array[Dictionary], root_name: String = "MapRooms") -> void:
 	if has_node(root_name):
 		return
@@ -183,9 +173,11 @@ func setup_map_rooms(definitions: Array[Dictionary], root_name: String = "MapRoo
 			unmarked[definition.id] = true
 	var room_root := Node2D.new()
 	room_root.name = root_name
+	room_root.child_entered_tree.connect(_room_entered)
+	room_root.child_exiting_tree.connect(_room_exiting)
 	add_child(room_root)
 	for definition in definitions:
-		var room = _MAP_ROOM_SCRIPT.new()
+		var room := MapRoom.new()
 		room.name = "Room_%s" % String(definition["id"])
 		room.room_id = String(definition["id"])
 		room.display_name = String(definition["name"])

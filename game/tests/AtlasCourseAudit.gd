@@ -259,9 +259,9 @@ func _pin(m: CanvasLayer) -> void:
 	m._focus_pass("ForestPost")
 	m.close_map()
 	var known := MapRoom.new()
-	known._scene_path = Saddle.scene_file("ForestPost")
+	known.map_path = Saddle.scene_file("ForestPost")
 	known.room_id = "fir_line"
-	_check(GameManager.is_room_discovered(known._scene_path, known.room_id), "returning to a surveyed room")
+	_check(GameManager.is_room_discovered(known.map_path, known.room_id), "returning to a surveyed room")
 	known.activate_for_player(self)
 	known.free()
 	disk = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
