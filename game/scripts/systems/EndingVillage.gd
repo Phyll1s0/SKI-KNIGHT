@@ -70,7 +70,7 @@ func _try_call(at: Vector2, _flow: float) -> void:
 	# A solo crossing is its own tune. It cannot grant the mine letter
 	# or light any permanent station the player never visited.
 	if not StoryLogManager.moon_song.intervals.is_empty():
-		StoryLogManager.moon_song.reply(_reply, _flash)
+		StoryLogManager.moon_song.reply(_reply, _flash.bind(true))
 		_reply.tween_callback(_remember_song)
 		_reply.tween_interval(0.46)
 		_reply.tween_callback(SoundManager.play_home_bell.bind(false))
@@ -93,13 +93,8 @@ func _echo(station: int) -> void:
 	_flash(station)
 
 
-func _flash(station: int) -> void:
-	var lamp := _lamps[station]
-	lamp.lamp.set_lit(true)
-	lamp.modulate = Color(1.6, 1.38, 1.12)
-	var fade := lamp.create_tween()
-	fade.tween_property(lamp, "modulate", Color.WHITE, 0.46)
-	fade.tween_callback(lamp.lamp.set_lit.bind(lamp.lit))
+func _flash(station: int, moonlight := false) -> void:
+	_lamps[station].answer(moonlight)
 
 func _remember_reply() -> void:
 	var first := not GameManager.has_story_flag("home_bell_answered")
