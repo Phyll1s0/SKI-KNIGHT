@@ -46,9 +46,9 @@ func _ready() -> void:
 		for npc in [$GuideNpc,$SmithNpc,$ChildNpc]: npc.response_flag = ""
 		return
 	_player.attack_performed.connect(_try_call)
-	_write_rescue_reply()
+	var revised := _write_rescue_reply()
 	_refresh_collection_memorials()
-	_remember_homecoming.call_deferred(vista.reunion)
+	_remember_homecoming.call_deferred(vista.reunion, revised)
 
 func _try_call(at: Vector2, _flow: float) -> void:
 	if _reply and _reply.is_running(): return
@@ -74,7 +74,7 @@ func _try_call(at: Vector2, _flow: float) -> void:
 		_reply.tween_callback(_remember_song)
 		_reply.tween_interval(0.46)
 		_reply.tween_callback(SoundManager.play_home_bell.bind(false))
-	elif signal_known and Relay.paired():
+	if signal_known and Relay.paired():
 		# The first two notes always come from the same stations. The answering
 		# wave runs down the village wire without interrupting the skier.
 		for i in [4, 3, 2, 1, 0]:
@@ -102,14 +102,12 @@ func _flash(station: int) -> void:
 	fade.tween_callback(lamp.lamp.set_lit.bind(lamp.lit))
 
 func _remember_reply() -> void:
-	if GameManager.has_story_flag("home_bell_answered"): return
+	var first := not GameManager.has_story_flag("home_bell_answered")
 	GameManager.set_story_flag("home_bell_answered")
-	_write_rescue_reply()
-	if not $ReplyLedger.is_unread():
-		$ReplyLedger.mark_read(false)
-	SaveSystem.save()
+	if _write_rescue_reply() or first:
+		SaveSystem.save()
 
-func _write_rescue_reply() -> void:
+func _write_rescue_reply() -> bool:
 	var finds := PackedStringArray()
 	for route: Dictionary in preload("res://scripts/systems/RescueRouteData.gd").ROUTES.values():
 		if StoryLogManager.is_read("rescue_%s_record" % route.id):
@@ -123,8 +121,9 @@ func _write_rescue_reply() -> void:
 			answer += "紧接着，一线琥珀灯火从雪峰一路奔下来，亮到我家窗前。"
 	ledger.note_text = opening + "\n" + answer + "楼下，师父敲了敲碗沿：「这回你坐着，换我盛汤。」"
 	ledger.body_label.text = ledger.note_text
+	return StoryLogManager.revise_body(ledger.entry_id, ledger.journal_body())
 
-func _remember_homecoming(reunion: bool) -> void:
+func _remember_homecoming(reunion: bool, changed: bool) -> void:
 	if SceneManager.is_transitioning():
 		await SceneManager.scene_transition_finished
 	else:
@@ -132,10 +131,9 @@ func _remember_homecoming(reunion: bool) -> void:
 	if get_tree().current_scene != self:
 		return
 	var first := not GameManager.has_story_flag(_ENDING_VILLAGE_INTRO_FLAG)
-	var changed := false
 	if reunion and not StoryLogManager.is_read("home_negatives"):
 		changed = StoryLogManager.record_entry("home_negatives", "第六张底片",
-			"五张旧底片并排晾在炉火边。第六张，轮到我按快门了。\n\n师父照旧不肯坐进镜头。等我支好木架，她早把红围巾挂到了门外。\n这回，我把她亮着灯的窗子和门前的新雪道一起照了进去。", "山脚村庄", "底片", false, false)
+			"五张旧底片并排晾在炉火边。第六张，轮到我按快门了。\n\n师父照旧不肯坐进镜头。等我支好木架，她早把红围巾挂到了门外。\n这回，我把她亮着灯的窗子和门前的新雪道一起照了进去。", "山脚村庄", "底片", false, false) or changed
 	var body := _build_intro_quote()
 	if StoryLogManager.read_entries.has("firelight_home"):
 		changed = StoryLogManager.revise_body("firelight_home", body) or changed

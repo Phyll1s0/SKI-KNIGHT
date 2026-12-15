@@ -745,8 +745,10 @@ func _on_boss3_defeated() -> void:
 	GameManager.set_story_flag(_BOSS3_DEFEATED_FLAG, true)
 	_set_peak_portal_unlocked(true)
 	var ending := _BOSS3_DEFEAT_QUOTE
+	var echo := "他松开了链子。头顶的横梁一动没动。"
 	if StoryLogManager.is_read("organ_stop"):
-		ending += "\n我抢了半拍。井底那把锤也跟着抢了半拍。"
+		echo = "我抢了半拍。井底那把锤也跟着抢了半拍。"
+		ending += "\n" + echo
 	StoryLogManager.add_postscript(_BOSS3_IDENTITY_ENTRY_ID, ending)
-	$HUD.show_echo("他松开了链子。头顶的横梁一动没动。", "奥尔玛")
+	$HUD.show_echo(echo, "奥尔玛")
 	SaveSystem.save()

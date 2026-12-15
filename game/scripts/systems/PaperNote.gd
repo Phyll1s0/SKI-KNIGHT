@@ -107,11 +107,14 @@ func _toggle_note() -> void:
 			get_tree().paused = false
 			_did_pause_tree = false
 
+func journal_body() -> String:
+	return "%s\n\n%s" % [note_text, signature_text]
+
 func mark_read(persist_progress: bool = true) -> bool:
 	return StoryLogManager.record_entry(
 		_resolved_entry_id if not _resolved_entry_id.is_empty() else _resolve_entry_id(),
 		entry_title,
-		"%s\n\n%s" % [note_text, signature_text],
+		journal_body(),
 		_resolve_log_source(),
 		"纸条",
 		persist_progress

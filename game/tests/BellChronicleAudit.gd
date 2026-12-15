@@ -171,6 +171,69 @@ func _exposures(book) -> void:
 		book.close_log()
 
 
+func _enter_village():
+	var village = load("res://scenes/maps/EndingVillage.tscn").instantiate()
+	get_tree().root.add_child(village)
+	get_tree().current_scene = village
+	for i in 4: await get_tree().process_frame
+	return village
+
+
+func _return_letter() -> void:
+	StoryLogManager.reset()
+	GameManager.story_flags.clear()
+	GameManager.set_story_flag("descent_homecoming_complete")
+	GameManager.set_story_flag("ending_village_intro_seen")
+	GameManager.set_story_flag("home_bell_answered")
+	_add("firelight_home", preload("res://scripts/systems/EndingVillage.gd")._HOME_LIGHT)
+	_add("under_lake_signal")
+	var village = await _enter_village()
+	village._remember_reply()
+	_check(village.get_node("ReplyLedger").is_unread() and not StoryLogManager.read_entries.has("rescue_village_reply"),
+		"the bell cannot open an unread letter")
+	get_tree().current_scene = self
+	village.free()
+	_add("rescue_village_reply", "旧回信")
+	_add("rescue_mail_record")
+	SaveSystem.save()
+	var order := StoryLogManager.read_order.duplicate()
+	village = await _enter_village()
+	var ledger = village.get_node("ReplyLedger")
+	var page: String = SaveSystem._read_slot().story_log.entries.rescue_village_reply.body
+	_check("麻布投递袋" in page and "琥珀" not in page and page.ends_with(ledger.signature_text),
+		"returning with a rescue record updates the signed page without reopening it")
+	GameManager.set_story_flag(Story.Relay.WEST)
+	GameManager.set_story_flag(Story.Relay.NORTH)
+	StoryLogManager.moon_song.restore([300, 200, 400, 300])
+	village._try_call(village.get_node("AnswerBell").global_position + Vector2(21, -29), 0.0)
+	var flashes := []
+	while village._reply.is_running():
+		await get_tree().process_frame
+		for lamp in village._lamps:
+			if lamp.modulate.r > 1.5 and (flashes.is_empty() or flashes.back() != lamp.station):
+				flashes.append(lamp.station)
+	_check(flashes == [2, 3, 4, 3, 2, 1, 0, 4, 3, 2, 1, 0], "the signal, song and amber wave all play")
+	var saved: Dictionary = SaveSystem._read_slot().story_log
+	_check("琥珀" in saved.entries.rescue_village_reply.body and saved.order == order
+		and saved.bookmark == "rescue_mail_record", "a later paired reply keeps the page and bookmark")
+	var paired: String = saved.entries.rescue_village_reply.body
+	village._remember_reply()
+	_check(paired == ledger.journal_body() and paired.count(ledger.signature_text) == 1
+		and not village._write_rescue_reply(), "repeat strikes do not append, duplicate the signature or dirty the page")
+	get_tree().current_scene = self
+	village.free()
+
+	# An older save can already have both saddles, but still carry the short letter.
+	StoryLogManager.revise_body("rescue_village_reply", page)
+	SaveSystem.save()
+	village = await _enter_village()
+	saved = SaveSystem._read_slot().story_log
+	_check(saved.entries.rescue_village_reply.body == paired and saved.order == order
+		and saved.bookmark == "rescue_mail_record", "returning after pairing repairs the old page without a second strike")
+	get_tree().current_scene = self
+	village.free()
+
+
 func _run() -> void:
 	var early := {"id": "boss_identity_third_lock", "type": "守锁者身份", "source": "雪崩巨人竞技场",
 			"origin": ["IceCave", "chain_crucible"]}
@@ -310,6 +373,7 @@ func _run() -> void:
 	await _window(logbook)
 	await _exposures(logbook)
 	_check(not get_tree().paused, "reading pause released")
+	await _return_letter()
 	if not failed:
 		print("BELL_CHRONICLE_AUDIT_OK")
 	get_tree().quit(int(failed))

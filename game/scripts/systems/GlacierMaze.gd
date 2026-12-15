@@ -252,10 +252,12 @@ func _on_boss1_defeated() -> void:
 	GameManager.set_story_flag(_BOSS1_DEFEATED_FLAG, true)
 	_set_blizzard_portal_unlocked(true)
 	var ending := _BOSS1_DEFEAT_QUOTE
+	var echo := "它松了口。药橇的牵绳落在我脚边。"
 	if GameManager.has_story_flag(StoryLogManager.LENS_FLAG):
-		ending = "白霜簌簌落下。岚爪低头嗅了嗅拼成整星的旧回执，松开了药橇牵绳。\n绳结里缠着一缕师父的银线。冰窟尽头，两道熟悉的雪痕正稳稳滑进风里。"
+		echo = "白霜簌簌落下。岚爪低头嗅了嗅拼成整星的旧回执，松开了药橇牵绳。"
+		ending = echo + "\n绳结里缠着一缕师父的银线。冰窟尽头，两道熟悉的雪痕正稳稳滑进风里。"
 	StoryLogManager.add_postscript(_BOSS1_IDENTITY_ENTRY_ID, ending)
-	$HUD.show_echo("它松了口。药橇的牵绳落在我脚边。", "岚爪")
+	$HUD.show_echo(echo, "岚爪")
 	SaveSystem.save()
 
 func _show_boss1_intro_once() -> void:
