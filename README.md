@@ -59,9 +59,19 @@ At dawn, the soup is still warm on the stove, and a note waits beside a brass be
   - **`B` — Backpack (`背包`):** Only what you are currently carrying—gold, counted refit materials, unsewn fabrics, trail fragments, undelivered mailbag, and keepsakes. Delivering an item or fitting a part removes it from the pack while preserving its entry in your permanent **43-item Keepsakes** ledger (`山路拾遗`, inside the pause folio).
   - **Camps & 5 Save Slots:** Resting at a camp heals, refreshes Oaths, swaps hair appearance once all five trail fragments are gathered (`晨曦` / `霜白`), and writes to the active slot; lockkeeper victories save automatically and raise the level cap from 3 → 5 → 7 → 10 with excess XP carried over.
 
+| Before the climb | At the bench |
+| :---: | :---: |
+| ![The knight beside the cabin window at sunrise, with a sealed letter on the table](docs/blog/images/intro-cabin.webp) | ![The ski artisan inspecting a board beside the available gear and refit materials](docs/blog/images/ski-artisan.webp) |
+| The first letter is on the table. The front door opens onto the village street. | The artisan works with what you bring back. Here, pine wax is ready for a pair of skis. |
+
 ### Stitched Chronicle & 20 Mountain Achievements
 - **Bell Chronicle (`回铃手记`, `N`).** Binds **72 numbered pages** into six fixed-order volumes (*半颗星*, *比药箱重一点*, *反针*, *空的半拍*, *换班的人*, *两碗汤*) regardless of discovery order. Connecting key threads stitches each volume into an illustrated two-page spread; collecting all 72 pages unlocks a seventh colophon spread (*给明天的我*). Ringing the twin saddle bells—or composing your own melody along Moon Traverse (`RimSong`)—sends live light-and-chime replies down the village signal wire and updates your village letter in place.
 - **20 Mountain Achievements (`雪山成就`).** Tracked across all five save slots in an enamel-badge folio accessible from both the Main Menu and Pause Menu, grouped into *Lockkeepers & Homecoming*, *Mountain Collection*, *Technique & Circuits*, and five secret *Hidden Echoes*—with a live 100% completion checklist across rooms, pages, oaths, refits, techniques, and world objects.
+
+| A clue in its place | A chapter stitched together |
+| :---: | :---: |
+| ![Page five of the Bell Chronicle, with a small handprint on the mailbag beside an index of letters, photographs and stone inscriptions](docs/blog/images/story-log-plate.webp) | ![Half a Star, the first illustrated spread, with the red cord and bell of a medicine sled](docs/blog/images/bell-chronicle.webp) |
+| A note keeps its page number even if you find it out of order. | Read the connected pages as one story whenever you like. |
 
 ![The knight facing Ice Lynx Lan Zhao inside the painted Starfrost Vault without a boss HUD](docs/blog/images/star-vault-lynx.webp)
 
@@ -131,6 +141,25 @@ Map ink is earned only by physically skiing the terrain (`96×72` world cells pe
 
 <a id="screenshots"></a>
 ## Screenshots
+
+<details>
+<summary><strong>Inside the field book: travel, trading and medals</strong></summary>
+
+| Journey folio | Backpack |
+| :---: | :---: |
+| ![A highland watchtower entry beside four worn pieces of gear, three equipped brooches and the Keepsakes button](docs/blog/images/journey-folio.webp) | ![Pine wax selected in the backpack beside gold, counted supplies and keepsakes](docs/blog/images/trail-pack.webp) |
+| Inspect the current loadout or turn to the keepsake collection. | Refitting a pair of skis uses wax. The pack count drops, but the find stays in the book. |
+
+| Pack-Sled Merchant | Mountain achievements |
+| :---: | :---: |
+| ![Glacier merchant with three fabric swatches and a helmet for sale](docs/blog/images/outfitter-ledger.webp) | ![Nine earned enamel medals, with the first lockkeeper selected and two secret badges still sealed](docs/blog/images/summit-medals.webp) |
+| Ask about a fabric by selecting its swatch. | Each medal opens to its own illustration and progress. |
+
+![Returning to the same cabin at night, now with two bowls of hot soup, a pair of bells and an aurora beyond the window](docs/blog/images/cabin-homecoming.webp)
+
+The same window on the way home. Two bowls, two bells, and a different sky.
+
+</details>
 
 | Moon Traverse Circuit | East Cirque · Pocket Map |
 | :---: | :---: |
