@@ -33,6 +33,18 @@ func _ready() -> void:
 			var map_name := ancestor.scene_file_path.get_file().get_basename()
 			region = _region_for_map(map_name)
 			_indoors = map_name == "IntroCabin"
+			const Clearing := preload("res://scripts/systems/BellClearing.gd")
+			if map_name in ["TestMap", "PackTraverse"] and Clearing.SIGNS.has(get_parent().name):
+				Clearing.set_mark(self, get_parent().name)
+				_bank_props = true
+				return
+			if map_name == "TestMap" and kind == Kind.ENTRANCE:
+				if get_parent().name == &"PortalToGlacier":
+					_fit_post_gate()
+					return
+				if Clearing.DOORS.has(get_parent().name):
+					_fit_post_hut(Clearing.DOORS[get_parent().name])
+					return
 			if map_name == "SnowyPeak" and kind == Kind.ENTRANCE and get_parent().name == &"PortalExit":
 				# The village arch IS the exit. Pin its threshold to the trigger
 				# rather than crossfading two opaque skies behind a third cave.
@@ -160,6 +172,74 @@ func _ready() -> void:
 			shoulders.shader = preload("res://scripts/effects/CaveShoulders.gdshader")
 			material = shoulders
 		_install_barrier(natural)
+
+func _fit_post_hut(cell: int) -> void:
+	get_parent().get_node("Bell").hide()
+	centered = false
+	texture = preload("res://scripts/systems/BellClearing.gd").HUTS
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	hframes = 2
+	vframes = 2
+	frame = cell
+	offset = Vector2(-319, -601 if cell < 2 else -569)
+	scale = Vector2.ONE * [0.34, 0.276, 0.255, 0.272][cell]
+	self_modulate = Color("#e2e6ec")
+	_install_barrier(false)
+	if cell == 3:
+		const Poles := preload("res://scripts/systems/AlpineStructures.gd")
+		barrier.hframes = 1
+		barrier.vframes = 1
+		barrier.texture = Poles.GATES
+		barrier.region_enabled = true
+		barrier.region_rect = Poles.GRILLE
+		barrier.region_filter_clip_enabled = true
+		barrier.offset = Vector2(-Poles.GRILLE.size.x / 2.0, -Poles.GRILLE.size.y)
+		barrier.scale = Vector2(0.41, 0.46)
+	else:
+		barrier.scale = Vector2(0.49, 0.42)
+	var view := "snow_mountain_parallax_dawn.png"
+	var sky := Vector2(0.52, 0.53)
+	var span := Vector2(0.35, 0.37)
+	match get_parent().name:
+		&"PostArch", &"RoofDispatch":
+			view = "postal_sunrise.webp"
+		&"TrailMouth", &"Shutter", &"RearEntry", &"RearExit":
+			view = "postal_vaults.webp"
+			sky = Vector2(0.5, 0.78)
+			span.y = 0.235
+		&"DeepMouth", &"LoftMouth":
+			view = "back_mountain_galleries.webp"
+			sky.y = 0.1
+			span.y = 0.155
+	glimpse(load("res://assets/generated/backgrounds/" + view), sky, span)
+	_window.set_shader_parameter("center", Vector2(0.50, 0.80 if cell < 2 else 0.73))
+	_window.set_shader_parameter("aperture", Vector2(0.224, 0.37))
+	_window.set_shader_parameter("tuck_sides", false)
+
+
+func _fit_post_gate() -> void:
+	# Match the same fork as Portal._enter_pass, including pre-patrol saves.
+	var forest := preload("res://scripts/patrol/PatrolLinks.gd").needs_pass("ForestPost")
+	centered = false
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	vframes = 2
+	if forest:
+		texture = load("res://assets/generated/foregrounds/wayside_valleys.webp")
+		hframes = 3
+		offset = Vector2(-257, -484)
+		scale = Vector2.ONE * 0.39
+		Lantern.spill(self, Vector2(-103, -112), Vector2(166, 126), Lantern.AMBER, 0.38)
+	else:
+		texture = load("res://assets/generated/foregrounds/wayside_works.webp")
+		hframes = 2
+		offset = Vector2(-309, -567)
+		scale = Vector2.ONE * 0.35
+		Lantern.spill(self, Vector2(0, -117), Vector2(182, 127), Lantern.BLUE, 0.42)
+	_install_barrier(false)
+	barrier.scale = Vector2(0.39, 0.34)
+	var view := "fir_hospice.webp" if forest else "glacier_gorge.webp"
+	glimpse(load("res://assets/generated/backgrounds/" + view),
+		Vector2(0.20, 0.55) if forest else Vector2(0.62, 0.28), Vector2(0.22, 0.42))
 
 func _dress_summit() -> bool:
 	if kind == Kind.SIGN and sign_kind == 1:

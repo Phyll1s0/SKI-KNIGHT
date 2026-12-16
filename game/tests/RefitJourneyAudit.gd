@@ -164,7 +164,13 @@ func _run() -> void:
 	if not await _walk_to_exit(): return
 	await _frames(82)
 	if not await _walk_to_exit(): return
-	await _frames(106)
+	var street_before_title := get_tree().current_scene
+	await _frames(30)
+	_expect(get_tree().current_scene == street_before_title and SceneManager._chapter.visible and
+		SceneManager._chapter.title == "雪山入口" and get_tree().paused,
+		"the chapter title starts before the cold scene load")
+	await get_tree().scene_changed
+	await _frames(6)
 	var map = get_tree().current_scene
 	_expect(map.scene_file_path == target and SceneManager._chapter.visible and
 		SceneManager._chapter.title == "雪山入口" and get_tree().paused and

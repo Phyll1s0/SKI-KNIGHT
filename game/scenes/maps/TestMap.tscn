@@ -306,7 +306,7 @@ note_text = "从这里望下去，药橇的两道板痕一直延到冰川口才�
 signature_text = "—— 师父"
 
 [node name="StorySteleGlacierPass" parent="." instance=ExtResource("10")]
-position = Vector2(5000, 762)
+position = Vector2(4960, 788)
 entry_id = "first_lock_pass_stone"
 entry_title = "磨亮的星徽"
 log_source = "第一锁山口"
@@ -332,6 +332,7 @@ offset = Vector2(0, -227)
 position = Vector2(5735, 810)
 pass_from_below = true
 travel_offset = Vector2(0, -464)
+postal_hoist = true
 speed = 140.0
 wait_time = 1.8
 
@@ -339,6 +340,7 @@ wait_time = 1.8
 [node name="ParcelHoist" parent="." instance=ExtResource("post_car")]
 position = Vector2(6646, 346)
 travel_offset = Vector2(0, 506)
+postal_hoist = true
 speed = 184.0
 activation_flag = "viaduct_last_mailbag"
 pass_from_below = true

@@ -13,10 +13,7 @@ var swing := 0.0:
 	set(value):
 		if not is_equal_approx(swing, value):
 			swing = value
-			if _bell:
-				_bell.set_shader_parameter("swing", value * 0.22)
-			else:
-				queue_redraw()
+			_apply_swing()
 var latched := false:
 	set(value):
 		latched = value
@@ -28,6 +25,12 @@ func _ready() -> void:
 		var frame := preload("res://scripts/systems/SignalArch.gd").bell(self, 117, -2)
 		frame.position = Vector2(21, 3)
 		_bell = frame.material as ShaderMaterial
+
+func _apply_swing() -> void:
+	if _bell:
+		_bell.set_shader_parameter("swing", swing * 0.22)
+	else:
+		queue_redraw()
 
 func strike(impulse: float) -> void:
 	if latched: return

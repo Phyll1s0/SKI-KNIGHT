@@ -2,6 +2,9 @@ extends Node2D
 
 const Art := preload("res://scripts/systems/AlpineStructures.gd")
 const Section := preload("res://scripts/systems/RidgeContour.gd")
+const WALL := preload("res://assets/generated/foregrounds/snow_gallery.webp")
+const Lantern := preload("res://scripts/systems/PassLantern.gd")
+const PRINT := Rect2(1148, 386, 1064, 351)
 const WEST := [Vector2(1230,585),Vector2(1300,579),Vector2(1440,515),Vector2(1550,447),Vector2(1620,412)]
 const EAST := [Vector2(1743,418),Vector2(1850,453),Vector2(1950,511),Vector2(2070,565),Vector2(2160,585)]
 const LOW := [Vector2(1230,680),Vector2(1290,680),Vector2(1400,702),Vector2(1490,697),Vector2(1610,678),
@@ -11,18 +14,26 @@ func _ready() -> void:
 	_mass("WestCap",WEST)
 	_mass("EastCap",EAST)
 	_mass("PackedDrift",LOW)
-	Art.place(self,"EaveBrace",Art.TRESTLE,Vector2(1140,690),Vector2(52,79),Color("#a1afbf"),-1)
-	Art.place(self,"WestAbutment",Art.TRESTLE,Vector2(1265,694),Vector2(100,105),Color("#b6c2cb"))
-	for deck in [$WestMezzanine, $EastMezzanine]:
-		var width := 96.0 if deck == $EastMezzanine else 147.0
-		var base := Vector2(deck.position.x + 10.0 + width * 0.5, 0)
-		base.y = _height(LOW,base.x) + 8.0
-		Art.place(self, str(deck.name)+"Frame", Art.TRESTLE, base,
-			Vector2(width,base.y-deck.position.y),Color("#bdc4cb"))
-		move_child(get_child(-1),0)
+	_brace("EaveBrace", $WestEave, 1140, 57)
+	_brace("WestAbutment", $WestEave, 1218, 64)
+	_brace("WestMezzanineFrame", $WestMezzanine, 1598, 139)
+	_brace("EastMezzanineFrame", $EastMezzanine, 1708, 91)
+	_brace("ApronBrace", $EastMezzanine, 1822, 69)
+	_brace("EastAbutment", $EastApron, 2162, 88)
+	_brace("RunoutBrace", $EastApron, 2255, 51)
+	for u in [0.22, 0.782]:
+		var wick := PRINT.position + Vector2(u, 0.69) * PRINT.size
+		Lantern.spill(self, wick, Vector2(192, 232), Lantern.AMBER, 0.4)
 
 func _height(path: Array, x: float) -> float:
 	return Section.height_at(PackedVector2Array(path), x)
+
+func _brace(id: String, deck: StaticBody2D, x: float, width: float) -> void:
+	var foot := _height(LOW, x) + 8
+	var top: float = deck.position.y + deck.surface_y(x - deck.position.x)
+	var frame := Art.place(self, id, Art.TRESTLE, Vector2(x, foot),
+		Vector2(width, foot - top), Color("#9ca9bc"))
+	move_child(frame, 0)
 
 func _mass(id: String, edge: Array) -> void:
 	var face := PackedVector2Array(edge)
@@ -60,11 +71,16 @@ func shelter_outline() -> PackedVector2Array:
 func _draw() -> void:
 	var west := _roof_edge(true)
 	var east := _roof_edge(false)
-	# Recess the back wall slightly; only the two solid lips carry snow.
-	var roof := west + PackedVector2Array([west[-1] + Vector2(9,10),east[0] - Vector2(9,0)]) + east
-	var bed := PackedVector2Array(LOW)
-	bed.append_array(PackedVector2Array([Vector2(2270,680),Vector2(2310,677),Vector2(2350,680)]))
-	Section.draw_wall(self, roof, bed, Section.Stone.TIMBER, Color("#c6ced3"))
+	# Clip one continuous painting to the rafters. Recess the wall across
+	# the shaft so the gap stays open even when seen from the lookout.
+	var face := PackedVector2Array([Vector2(1218, 590)]) + west.slice(3)
+	face.append_array(PackedVector2Array([west[-1] + Vector2(0, 25), east[0] + Vector2(0, 11)]))
+	face.append_array(east.slice(0, EAST.size() + 1))
+	face.append_array(PackedVector2Array([Vector2(2160, 727), Vector2(1218, 727)]))
+	var uv := PackedVector2Array()
+	for p in face:
+		uv.append((p - PRINT.position) / PRINT.size)
+	draw_colored_polygon(face, Color("#dadfeb"), uv, WALL)
 	for edge in [west, east]:
 		_draw_eave(edge)
 

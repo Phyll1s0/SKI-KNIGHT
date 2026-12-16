@@ -61,6 +61,7 @@ quiet_arrival = true
 
 [node name="Player" parent="." instance=ExtResource("2")]
 position = Vector2(174, 766)
+snow_underfoot = false
 
 [node name="Floor" type="StaticBody2D" parent="."]
 position = Vector2(640, 810)

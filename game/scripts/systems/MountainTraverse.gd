@@ -46,7 +46,8 @@ func _ready() -> void:
 	for spec: Array in strips:
 		_add_strip(spec)
 		if not spec[1]: shelves.append(Exposure.cornice(PackedVector2Array(spec[2])))
-	add_child(Exposure.side_route("GlacierMaze" if north else "TestMap",floor_shape,shelves))
+	var bank := floor_shape if north else Exposure.past_frame(floor_shape, width)
+	add_child(Exposure.side_route("GlacierMaze" if north else "TestMap",bank,shelves))
 	_support_strips()
 	_mark_catch()
 	_place_bell()
@@ -175,12 +176,15 @@ func _add_strip(spec: Array) -> void:
 
 func _build_sky() -> void:
 	sky=Sprite2D.new()
-	var crop:=AtlasTexture.new()
-	crop.atlas=VIEWS
-	var h:=VIEWS.get_height()/2.0
-	crop.region=Rect2(1,h+1 if north else 1,VIEWS.get_width()-2,h-2)
-	crop.filter_clip=true
-	sky.texture=crop
+	if north:
+		var crop := AtlasTexture.new()
+		crop.atlas = VIEWS
+		var h := VIEWS.get_height() / 2.0
+		crop.region = Rect2(1, h + 1, VIEWS.get_width() - 2, h - 2)
+		crop.filter_clip = true
+		sky.texture = crop
+	else:
+		sky.texture = preload("res://assets/generated/backgrounds/postal_divide.webp")
 	sky.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	sky.z_index=-15
 	add_child(sky)
@@ -200,8 +204,17 @@ func _process(delta: float) -> void:
 	var center:=cam.get_screen_center_position()
 	var span:=get_viewport_rect().size/cam.zoom
 	var sky_size:=Vector2(maxf(1780,span.x+width*0.16+64),maxf(635,span.y+155))
-	sky.scale=sky_size/sky.texture.get_size()
-	sky.position=Vector2(center.x+(width/2-center.x)*0.16,center.y+25+(600-center.y)*0.12)
+	if north:
+		sky.scale = sky_size / sky.texture.get_size()
+		sky.position = Vector2(center.x+(width/2-center.x)*0.16,center.y+25+(600-center.y)*0.12)
+	else:
+		# Follow the upper and lower lines of the same valley. Keep both
+		# ends of the panorama in reach without stretching the clock face.
+		var size := sky.texture.get_size()
+		sky.scale = Vector2.ONE * maxf(sky_size.x / size.x, sky_size.y / size.y)
+		var travel := (center.x - span.x * 0.5) / maxf(1, width - span.x)
+		var shift := (0.5 - clampf(travel, 0, 1)) * (size.x * sky.scale.x - span.x - 8)
+		sky.position = center + Vector2(shift, 36 + (600 - center.y) * 0.09)
 
 func _place_rest(x: float) -> void:
 	var fire=preload("res://scenes/systems/SavePoint.tscn").instantiate()

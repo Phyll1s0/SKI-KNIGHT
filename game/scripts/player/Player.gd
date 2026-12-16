@@ -6,6 +6,7 @@ signal landed(descent: float)
 
 # ── Stats ──────────────────────────────────────────────────
 @export var max_hp: int = 100
+@export var snow_underfoot := true
 var hp: int = max_hp
 
 # ── Movement ───────────────────────────────────────────────
@@ -319,7 +320,8 @@ func _physics_process(delta: float) -> void:
 		_update_edge(delta)
 	if _brake_started and was_on_floor and absf(velocity.x) > 40.0:
 		PlaytestTelemetry.record_brake(absf(velocity.x))
-		SoundManager.play_brake_snow()
+		if snow_underfoot:
+			SoundManager.play_brake_snow()
 	# 掉坑死亡线由地图控制；有深层路线的地图会把它放到更低处。
 	var pit_death_y := _get_current_pit_death_y()
 	if pit_death_y > 0.0 and global_position.y > pit_death_y:
@@ -554,7 +556,8 @@ func _update_fall_damage_state(was_on_floor: bool, on_floor_now: bool) -> void:
 				_landing_squash_timer = 0.0 if _skimming_lip(descent) else _LANDING_SQUASH_DURATION
 				_landing_load = lerpf(0.18, 1.0, smoothstep(12, 235, descent))
 				_spawn_snow_spray(_landing_load, true)
-				SoundManager.play_landing_snow(_landing_load)
+				if snow_underfoot:
+					SoundManager.play_landing_snow(_landing_load)
 				landed.emit(descent)
 			_apply_fall_damage_if_needed(descent)
 		_last_grounded_y = global_position.y
@@ -1199,8 +1202,8 @@ func _register_board_contact() -> void:
 func _update_environment_feedback(on_floor_now: bool) -> void:
 	var speed_ratio := get_snowflow_ratio()
 	var is_braking := _brake_held and absf(velocity.x) > 16.0
-	SoundManager.update_player_motion(speed_ratio, is_braking, on_floor_now)
-	if not on_floor_now or _snow_spray_timer > 0.0:
+	SoundManager.update_player_motion(speed_ratio, is_braking, on_floor_now and snow_underfoot)
+	if not snow_underfoot or not on_floor_now or _snow_spray_timer > 0.0:
 		return
 	var speed := absf(velocity.x)
 	if speed < _SNOW_SPRAY_MIN_SPEED and not is_braking:
@@ -1214,7 +1217,8 @@ func _update_environment_feedback(on_floor_now: bool) -> void:
 	_snow_spray_timer = lerpf(0.13, 0.045, clampf(strength, 0.0, 1.0))
 
 func _spawn_snow_spray(strength: float, burst: bool = false) -> void:
-	_fx.spray(strength, burst, _grade(), _facing, _brake_held, _on_ice_surface)
+	if snow_underfoot:
+		_fx.spray(strength, burst, _grade(), _facing, _brake_held, _on_ice_surface)
 
 func _ensure_oath_detection_ring() -> void:
 	if _oath_detection_ring != null:

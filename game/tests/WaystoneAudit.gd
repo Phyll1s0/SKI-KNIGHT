@@ -67,12 +67,17 @@ func _threshold(map, lane: Dictionary, gate: Dictionary) -> void:
 			_check(door.mouth is Wayside and door.mouth.plate == gate.trailhead, label + " portrait")
 	if gate.get("spine", false):
 		_check(door.mouth is Wayside and door.mouth.plate.is_empty(), label + " main")
-		if map.book.chapter >= 4 and map.book.routes.has(gate.target):
+		if map.book.chapter in [1, 4, 5] and map.book.routes.has(gate.target):
 			_check(gate.has("landmark"), label + " internal pass needs a landmark")
 	if gate.has("landmark"):
 		var mine: bool = map.book.chapter == 4
-		var crop: Rect2 = (Wayside.MINE_MOUTHS if mine else Wayside.PEAK_MOUTHS)[gate.landmark]
-		var art := Wayside.FOUNDRY if mine else Wayside.LUNAR
+		var art: Texture2D = Wayside.FOUNDRY if mine else Wayside.LUNAR
+		var cuts := Wayside.MINE_MOUTHS if mine else Wayside.PEAK_MOUTHS
+		if map.book.chapter == 1:
+			art = Wayside.POST_ATLAS[gate.landmark]
+			cuts = Wayside.POST_MOUTHS
+			_check(door.mouth.light.get_shader_parameter("destination") != null, label + " next valley")
+		var crop: Rect2 = cuts[gate.landmark]
 		_check(door.mouth is Wayside and door.mouth.arch.texture == art
 				and door.mouth.light.get_shader_parameter("base_uv").is_equal_approx(crop.position / art.get_size()),
 				label + " painted stonework")
@@ -241,7 +246,9 @@ func _drive(id: String, bench) -> void:
 
 func _sled(bench) -> void:
 	var hill = bench.get_parent()
+	_check(bench.main.region_rect == Timber.ON_BLOCKS, "the unfinished sled rests on its stands")
 	hill.release_sled(bench.position)
+	_check(hill.dispatch.region_rect == Timber.RUNNING, "the mail departs on the new runner")
 	for i in 1600:
 		if hill.freight_velocity == 0:
 			break
@@ -251,7 +258,8 @@ func _sled(bench) -> void:
 	_check(is_equal_approx(at.y, Land.foot(hill.ground, at.x).y + 3.0), "runners on the snow")
 	_outside(hill, at, Vector2(106, 80), "bay")
 	hill._park_sled()
-	_check(hill.dispatch.position.is_equal_approx(at), "same bay on re-entry")
+	_check(hill.dispatch.position.is_equal_approx(at) and hill.dispatch.region_rect == Timber.RUNNING,
+			"the repaired sled remains at the same bay")
 	parked = true
 
 
@@ -295,7 +303,29 @@ func _instrument(id: String, bench) -> void:
 	_check(meter.drive == Vector2.ZERO and meter.focus == 0.0, id + " cleared")
 
 
+func _check_post_room(hill, seen: Dictionary) -> void:
+	var sky := hill.sky as Sprite2D
+	var scene := sky.texture as AtlasTexture
+	var id: String = hill.route.id
+	_check(scene != null and scene.filter_clip, id + " crops its own room")
+	if not scene: return
+	var key := scene.atlas.resource_path + str(scene.region)
+	_check(not seen.has(key), id + " does not reuse a neighbouring room")
+	seen[key] = true
+	var split := scene.atlas.get_height() * 0.5
+	_check(scene.region.end.y < split or scene.region.position.y > split, id + " keeps the skyline out")
+	var camera := hill.rider.get_node("Camera2D") as Camera2D
+	camera.reset_smoothing()
+	camera.force_update_scroll()
+	hill._process(0.0)
+	var view := camera.get_viewport_rect().size / camera.zoom
+	var drift := (camera.get_screen_center_position() - sky.global_position).abs()
+	var margin := (scene.get_size() * sky.scale - view) / 2.0 - drift
+	_check(margin.x >= 1.0 and margin.y >= 1.0, id + " fills the viewport at the entrance")
+
+
 func _run() -> void:
+	var post_rooms := {}
 	TrailOptions.values.titles = false
 	for chapter in ["ForestPost", "RimeWorks", "WindAbbey", "ChimeFault", "MoonTraverse"]:
 		var map = load("res://scenes/maps/" + chapter + ".tscn").instantiate()
@@ -309,6 +339,8 @@ func _run() -> void:
 			map._refresh_room_membership()
 			await get_tree().physics_frame
 			_check(map.active.route.id == lane.id, lane.id)
+			if map.active._under_cover():
+				_check_post_room(map.active, post_rooms)
 			if lane.sky == "pump_hall.webp" and not lane.has("print") and lane.category != map.book.DESCENT:
 				var strip := map.active.sky.texture as AtlasTexture
 				_check(strip != null and strip.filter_clip, lane.id + " crops the lake panorama")
@@ -345,6 +377,7 @@ func _run() -> void:
 		map.queue_free()
 		for i in 3:
 			await get_tree().physics_frame
+	_check(post_rooms.size() == 5, "five distinct interiors on the cedar route")
 	_check(drives.size() == Drive.STATIONS.size() and parked, "all four drives and the delivery")
 	_check(recoveries == 4 and instruments == 4, "all relief passages and instruments")
 	_check(plates.size() == Prints.PLATES.size(), "all assignments")
@@ -356,6 +389,7 @@ func _run() -> void:
 	print("HOLLOWS ", hollows, " TWILIGHT ", dawns.size())
 	for ruin in [Slate.CASCADE, Slate.FLYWHEEL, Slate.COLUMN, Slate.SIPHON]:
 		_check(works.has(ruin), "missing district landmark " + str(ruin))
+	_check(landmarks.get(1, 0) >= 18, "nine paired post road crossings")
 	_check(landmarks.get(4, 0) >= 24 and landmarks.get(5, 0) >= 26, "foundry and lunar crossings")
 	for key in Prints.PLATES:
 		_check(plates.get(key, 0) == 2, key + " has a matched entrance and exit")

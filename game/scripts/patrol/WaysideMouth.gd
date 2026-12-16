@@ -1,6 +1,9 @@
 extends "res://scripts/systems/TrailProp.gd"
 
 const Prints := preload("res://scripts/patrol/SnowPrints.gd")
+const Arch := preload("res://scripts/patrol/Timber.gd").Arch
+const CEDAR := preload("res://assets/generated/foregrounds/post_passages.webp")
+const HIGHROAD := preload("res://assets/generated/foregrounds/post_highroad.webp")
 const VALLEYS := preload("res://assets/generated/foregrounds/wayside_valleys.webp")
 const HEIGHTS := preload("res://assets/generated/foregrounds/wayside_heights.webp")
 const SKY := preload("res://assets/generated/foregrounds/wayside_sky.webp")
@@ -22,6 +25,12 @@ const PASS := [
 	Rect2(1024, 516, 512, 462), Rect2(622, 0, 623, 573)
 ]
 const ROW := [Vector2(0, 486), Vector2(500, 496), Vector2(0, 488), Vector2(494, 486), Vector2(0, 494)]
+const POST_ATLAS := [CEDAR, CEDAR, CEDAR, CEDAR, HIGHROAD, HIGHROAD, HIGHROAD, HIGHROAD, VALLEYS, WORKS]
+const POST_MOUTHS := [Rect2(12, 16, 620, 581), Rect2(645, 37, 618, 560),
+	Rect2(7, 611, 623, 574), Rect2(643, 611, 621, 574),
+	Rect2(10, 6, 622, 594), Rect2(640, 40, 626, 560),
+	Rect2(10, 610, 625, 575), Rect2(641, 611, 624, 574),
+	Rect2(0, 0, 512, 486), PASS[1]]
 
 var plate := ""
 var unmarked := false
@@ -54,10 +63,14 @@ func _ready() -> void:
 		section = Rect2(col * 512, band.x, 512, band.y)
 		arch.texture = [VALLEYS, VALLEYS, HEIGHTS, HEIGHTS, SKY][chapter]
 		GameManager.story_flag_changed.connect(_reply)
+	elif chapter == 0 and door.connection.target in ["west", "east"]:
+		section = _post_arch(Arch.POST if door.connection.target == "west" else Arch.FROST)
 	elif door.connection.has("landmark"):
 		section = _landmark(chapter, door.connection.landmark)
 	_fit(chapter, side._support(door.position), section, 219.0 if plate.is_empty() else 202.0, door.connection.returning)
-	if chapter == 3:
+	if chapter == 0 and door.connection.get("spine", false):
+		_post_view(side.book.routes, door.connection.target)
+	elif chapter == 3:
 		side.lamps.append(self)
 
 
@@ -82,7 +95,32 @@ func _hollow(chapter: int, side: Node2D, door: Node2D) -> void:
 		side.lamps.append(self)
 
 
+func _post_arch(index: int) -> Rect2:
+	arch.texture = POST_ATLAS[index]
+	return POST_MOUTHS[index]
+
+
+func _post_view(routes: Dictionary, target: String) -> void:
+	var horizon := Vector2(0.5, 0.5)
+	var view: Texture2D
+	if target == "west":
+		view = load("res://assets/generated/backgrounds/snow_mountain_parallax_dawn.png")
+	elif target == "east":
+		view = load("res://assets/generated/backgrounds/glacier_gorge.webp")
+		horizon = Vector2(0.62, 0.28)
+	else:
+		view = Prints.panorama(routes[target])
+		# Shader samplers see the whole sheet, not AtlasTexture.region.
+		if view is AtlasTexture:
+			horizon = view.region.get_center() / view.atlas.get_size()
+			view = view.atlas
+	light.set_shader_parameter("destination", view)
+	light.set_shader_parameter("sight", horizon)
+
+
 func _landmark(chapter: int, index: int) -> Rect2:
+	if chapter == 0:
+		return _post_arch(index)
 	var mine := chapter == 3
 	arch.texture = FOUNDRY if mine else LUNAR
 	# Two lamps flank one opening; light the snow, not the sky behind it.
@@ -106,7 +144,7 @@ func _fit(chapter: int, deck: PackedVector2Array, section: Rect2, height: float,
 	arch.material = light
 	_install_barrier(false)
 	barrier.scale = Vector2(0.48, 0.37) * minf(height / 202.0, 1.0)
-	if chapter >= 3 and arch.texture != SKYLIGHTS:
+	if chapter in [0, 3, 4] and arch.texture != SKYLIGHTS:
 		# Shear the rails between the two feet. Rotating the whole piece
 		# would tip both posts uphill and leave the lower one in the air.
 		var sill: Vector2 = get_parent().position

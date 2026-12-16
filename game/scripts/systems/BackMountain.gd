@@ -121,7 +121,10 @@ func build(path: Node2D, map: Node2D, rooms: Array[Dictionary], hall: String, lo
 
 	var lower := "rescue_%s_back" % station
 	var upper := lower+"_ledge"
-	var origin_x := float(path.design.width)*0.23
+	var origin_x := float(path.design.width) * 0.23
+	if station == "mail":
+		# The sorting ramp used to cross the kiln doorway at head height.
+		origin_x = path.get_node("MailChute").position.x - 108.0
 	var hall_door = path._mouth("DeepMouth",Vector2(origin_x,path._surface(origin_x)),map)
 	var loft_door = path._mouth("LoftMouth",Vector2(float(path.design.width)*0.69,path.design.upper),map)
 	var entry_x := width-110 if route.get("reverse",false) else 110.0

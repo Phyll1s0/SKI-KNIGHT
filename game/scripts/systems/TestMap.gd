@@ -4,7 +4,6 @@ const _MAP_VISUAL_HELPER := preload("res://scripts/systems/MapVisualHelper.gd")
 const TrailArt := preload("res://scripts/systems/AlpineStructures.gd")
 const Section := preload("res://scripts/systems/RidgeContour.gd")
 const _TRAINING_SURFACE_TEXTURE := "res://assets/generated/terrain/training_powder_surface.png"
-const _TRAINING_FOREGROUND_TEXTURE := "res://assets/generated/foregrounds/training_bell_foreground.png"
 const _REMOVED_SAVEPOINT_XS: Array[float] = [1200.0, 2630.0, 2860.0]
 const _REMOVED_SAVEPOINT_TOLERANCE: float = 96.0
 const _SAFE_RESPAWN_Y: float = 656.0
@@ -13,8 +12,7 @@ const _ENTRY_VALLEY_BOTTOM: float = 1160.0
 const _CONTROL_CHALLENGE_FLAG := "training_control_gate_complete"
 const _STRIKE_CHALLENGE_FLAG := "training_snowflow_strike_complete"
 const _CONTROL_TIME_LIMIT := 15.0
-const _STRIKE_TARGET_POSITION := Vector2(2480.0, 700.0)
-const _STRIKE_TARGET_RADIUS := 175.0
+const _STRIKE_HOOK := Vector2(2480, 653)
 const _TRAINING_FIRST_GOLD := 4
 const _TRAINING_FIRST_EXP := 60
 const _TRAINING_REPEAT_EXP := 5
@@ -33,7 +31,7 @@ var _control_elapsed: float = 0.0
 var _control_reward_cooldown: float = 0.0
 var _strike_reward_cooldown: float = 0.0
 var _strike_feedback_cooldown: float = 0.0
-const PracticeBell := preload("res://scripts/systems/RescueBell.gd")
+const PracticeBell := preload("res://scripts/systems/CourseBell.gd")
 var _strike_target_root: PracticeBell
 
 
@@ -48,6 +46,10 @@ func _ready() -> void:
 	_build_entry_valley_extension()
 	super._ready()
 	_setup_map_rooms()
+	# Settle on the actual entrance before the chapter fades in.
+	_refresh_room_membership()
+	$Player/Camera2D.reset_smoothing()
+	$Player/Camera2D.force_update_scroll()
 	_setup_noncombat_interaction()
 	_upgrade_training_snow_texture()
 	_add_entry_valley_landmarks()
@@ -88,10 +90,12 @@ func _frame_gorge_descent() -> void:
 	# Reveal the ice beyond the blind crest, then let the skier catch up with
 	# the camera. Preserve the upper ridge view when jumping onto it.
 	var at := _player.position
-	var crest := smoothstep(3890, 4160, at.x) * (1.0 - smoothstep(4310, 4720, at.x))
-	var low_road := smoothstep(420, 575, at.y)
+	var crest := smoothstep(3800, 4120, at.x) * (1.0 - smoothstep(4250, 4730, at.x))
+	# A short jump can run underneath the one-way ledge. Keep the
+	# landing in frame until the skis actually rise above its lip.
+	var low_road := smoothstep(478, 561, at.y)
 	var camera: Camera2D = _player.get_node("Camera2D")
-	camera.position = Vector2(78, clampf(750 - at.y, 0, 120)) * crest * low_road
+	camera.position = Vector2(135, clampf(755 - at.y, 0, 133)) * crest * low_road
 
 func get_rest_pacing_plan() -> Array[Dictionary]:
 	return [
@@ -210,17 +214,22 @@ func _add_entry_valley_landmarks() -> void:
 	world.name = "GeneratedEntryValleyWorld"
 	world.z_index = -12
 	add_child(world)
-	_MAP_VISUAL_HELPER.add_region_foreground_set(
-		world, "TrainingBellForegroundSet", _TRAINING_FOREGROUND_TEXTURE,
-		[
-			{"position": Vector2(397, 596), "scale": 0.44, "z_index": -2},
-			{"position": Vector2(3720, 622), "scale": 0.48, "flip_h": true, "z_index": -2},
-		],
-		0, Rect2(0, 120, _ENTRY_VALLEY_RIGHT, 820), Color(0.92, 0.98, 1.0, 0.48)
-	)
+	var flurries := Node2D.new()
+	flurries.name = "TrainingBellForegroundSet"
+	world.add_child(flurries)
+	_MAP_VISUAL_HELPER.add_region_particles(flurries, 0, Rect2(0, 120, _ENTRY_VALLEY_RIGHT, 820),
+		Color(0.92, 0.98, 1.0, 0.48))
 	TrailArt.place(world, "TrainingFlag", TrailArt.PENNANT, Vector2(1070,702), Vector2(84,103))
 	TrailArt.place(world, "LookoutFrame", TrailArt.TRESTLE, Vector2(1680,435), Vector2(200,156), Color("#b2bfca"))
-	world.draw.connect(_draw_spur.bind(world))
+	# A continuous stone shoulder ties both shelves to the bottom of the gorge.
+	var spur := Sprite2D.new()
+	spur.name = "OverlookSpur"
+	spur.texture = preload("res://assets/generated/foregrounds/overlook_spur.webp")
+	spur.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	spur.position = Vector2(4548, 598)
+	spur.scale = Vector2(0.77, 0.78)
+	spur.self_modulate = Color("#b6c9dd")
+	world.add_child(spur)
 	var drift := Node2D.new()
 	drift.name = "DriftAtEaves"
 	drift.z_index = -4
@@ -233,15 +242,6 @@ func _powder(drift: Node2D) -> void:
 		Vector2(153,670),Vector2(196,677),Vector2(220,681)]),29,Color("#b6ccdf"),true)
 	Snow.crest(drift,PackedVector2Array([Vector2(319,681),Vector2(349,675),Vector2(374,668),
 		Vector2(400,667),Vector2(432,675),Vector2(478,680)]),25,Color("#b8d0e6"),true)
-
-func _draw_spur(world: Node2D) -> void:
-	Section.draw_scree(world,PackedVector2Array([Vector2(4000,752),Vector2(4122,675),
-		Vector2(4184,630),Vector2(4225,617),Vector2(4290,603),Vector2(4356,543),
-		Vector2(4383,536),Vector2(4421,467),Vector2(4454,443),Vector2(4488,389),
-		Vector2(4518,370),Vector2(4562,317),Vector2(4614,308),Vector2(4662,330),
-		Vector2(4690,371),Vector2(4711,384),Vector2(4744,467),Vector2(4784,515),
-		Vector2(4820,535),Vector2(4872,598),Vector2(4945,664),Vector2(5030,700),
-		Vector2(5102,729),Vector2(5160,747)]),1160,Color("#a2baca"))
 
 func _correct_removed_savepoint2_respawn_if_needed() -> void:
 	if not GameManager.respawn_scene.is_empty() and GameManager.respawn_scene != scene_file_path:
@@ -298,8 +298,6 @@ func _setup_training_challenges() -> void:
 		)
 
 	_create_strike_target(training)
-	if is_instance_valid(_player) and _player.has_signal("attack_performed"):
-		_player.connect("attack_performed", Callable(self, "_on_player_attack_performed"))
 	_refresh_training_progress()
 
 func _setup_map_rooms() -> void:
@@ -501,12 +499,12 @@ func _create_control_gate(
 func _create_strike_target(parent: Node2D) -> void:
 	_strike_target_root = PracticeBell.new()
 	_strike_target_root.name = "SnowflowStrikeTarget"
-	# Seat the two uprights in the bank, with the bronze over the ski line.
-	_strike_target_root.position = _STRIKE_TARGET_POSITION + Vector2(-18,34)
-	_strike_target_root.scale = Vector2.ONE*0.82
+	_strike_target_root.position = _STRIKE_HOOK
 	_strike_target_root.z_as_relative = false
 	_strike_target_root.z_index = -1
 	parent.add_child(_strike_target_root)
+	if is_instance_valid(_player):
+		_player.attack_area.area_entered.connect(_on_blade_contact)
 
 func _on_control_gate_body_entered(body: Node, gate_index: int) -> void:
 	if body != _player or not is_instance_valid(_player) or _player.velocity.x <= 0.0:
@@ -555,17 +553,16 @@ func _complete_control_challenge() -> void:
 	_award_training_completion(_CONTROL_CHALLENGE_FLAG, first_completion)
 	_control_reward_cooldown = 4.0
 
-func _on_player_attack_performed(world_position: Vector2, snowflow_ratio: float) -> void:
-	if world_position.distance_to(_STRIKE_TARGET_POSITION) > _STRIKE_TARGET_RADIUS:
-		return
-	if snowflow_ratio < SnowOathManager.get_snowflow_tier_one_ratio():
+func _on_blade_contact(area: Area2D) -> void:
+	if area != _strike_target_root.bronze or not _player.attack_area.monitoring: return
+	if (area.global_position.x - _player.global_position.x) * _player._strike_facing < 0.0: return
+	if _player._strike_flow() < SnowOathManager.get_snowflow_tier_one_ratio() or _strike_reward_cooldown > 0.0:
 		if _strike_feedback_cooldown <= 0.0:
 			_strike_feedback_cooldown = 1.8
 			_pulse_strike_target(false)
+			SoundManager.play_home_bell(false)
 		return
 	var first_completion := not GameManager.has_story_flag(_STRIKE_CHALLENGE_FLAG)
-	if not first_completion and _strike_reward_cooldown > 0.0:
-		return
 	_pulse_strike_target()
 	_award_training_completion(_STRIKE_CHALLENGE_FLAG, first_completion)
 	_strike_reward_cooldown = 12.0
@@ -576,7 +573,10 @@ func _award_training_completion(flag_name: String, first_completion: bool) -> vo
 		GameManager.set_story_flag(flag_name, true)
 		GameManager.add_gold(_TRAINING_FIRST_GOLD)
 	GameManager.gain_exp(exp_reward)
-	SoundManager.play_narrative_chime()
+	if flag_name == _STRIKE_CHALLENGE_FLAG:
+		SoundManager.play_home_bell(true)
+	else:
+		SoundManager.play_narrative_chime()
 	_refresh_training_progress()
 	if first_completion:
 		SaveSystem.save()
@@ -584,8 +584,7 @@ func _award_training_completion(flag_name: String, first_completion: bool) -> vo
 func _pulse_strike_target(strong := true) -> void:
 	if not is_instance_valid(_strike_target_root): return
 	var impulse := 0.56 if strong else 0.14
-	_strike_target_root.strike(-impulse if _player.velocity.x < 0 else impulse)
-	if strong: SoundManager.play_narrative_chime()
+	_strike_target_root.strike(impulse * _player._strike_facing)
 
 func _refresh_training_progress() -> void:
 	if GameManager.has_story_flag(_CONTROL_CHALLENGE_FLAG) \

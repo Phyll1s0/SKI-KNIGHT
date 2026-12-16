@@ -52,7 +52,7 @@ func _ready() -> void:
 		"rack":
 			main = Timber.plant(self, Timber.RACK, Vector2.DOWN * 3, 140, 0)
 		"sled":
-			main = Timber.plant(self, Timber.SLED, Vector2.DOWN * 2, 109, 0)
+			main = Timber.mail_sled(self, Vector2.DOWN * 3, true)
 		_:
 			if data.flag in Drive.STATIONS:
 				main = Drive.new()
@@ -74,6 +74,8 @@ func _ready() -> void:
 		var seat: Vector2 = data.get("seat", Vector2(0, -size.y * 0.57))
 		var height: float = data.get("height", minf(37.0, size.y * 0.57))
 		fitting = Relics.mount(self, data.part, seat, height)
+		if data.kind == "sled":
+			fitting.rotation = 0.64
 	taken = GameManager.has_story_flag(data.flag)
 	_apply()
 	GameManager.story_flag_changed.connect(_changed)
@@ -140,6 +142,8 @@ func _apply() -> void:
 			if data.has("dispatch") or data.get("take",false): main.hide()
 	if fitting:
 		fitting.modulate = Color.WHITE if _fits() else Color("#8299a3ae")
+		if data.kind == "sled":
+			fitting.visible = _fits() and not taken
 		if taken:
 			fitting.rotation = -0.16 if data.kind == "dial" else 0.0
 			fitting.modulate = Color("#efcc8e")
