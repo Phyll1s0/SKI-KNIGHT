@@ -21,13 +21,13 @@ const SPLIT := 1810
 const WIDTH := 3550
 const PLANS := [
 	{"names":["晾帆坡","红翼工棚"],"ports":[725,785],"slot":EquipmentManager.Slot.SNOWBOARD,
-	"trace":"师父药橇上的红帆，缝线和这里的一样。",
+	"trace":"师父药橇上的红帆，缝线和这里的一样。","reply":"帆骨替板尾稳住了风。原来她当年也借过这儿的针线。",
 	"grade":[470,525,655,699,633,585],"arc":[395,375,435,505],"patrol":[[980,IBEX]]},
 	{"names":["引水槽","水轮炉心"],"ports":[1050,1070],"slot":EquipmentManager.Slot.HELMET,
-	"trace":"闸轮下压着一段烧焦的头盔衬带。",
+	"trace":"闸轮下压着一段烧焦的头盔衬带。","reply":"衬垫贴紧了额角。井底水声很大，却不再震得人发晕。",
 	"grade":[560,545,700,712,692,585],"arc":[453,402,427,475],"patrol":[[895,MINER],[1450,SHELL]]},
 	{"names":["子午阶","旧观星台"],"ports":[790,818],"slot":EquipmentManager.Slot.GOGGLES,
-	"trace":"镜架上最后一道刻度，对准了山脚的灯。",
+	"trace":"镜架上最后一道刻度，对准了山脚的灯。","reply":"镜片合上刻度时，连剑尖落下的影子都清楚了一寸。",
 	"grade":[638,609,682,665,570,585],"arc":[517,418,392,450],"patrol":[[755,DANCER],[1350,ORACLE]]},
 ]
 
@@ -59,6 +59,11 @@ var plan: Dictionary
 var snow: PackedVector2Array
 var sky := Sprite2D.new()
 var flag: String
+var rooms_inside: Array[String] = []
+
+func memory(room: String) -> String:
+	if room not in rooms_inside: return ""
+	return plan.reply if GameManager.has_story_flag(flag) else plan.trace
 
 static func install(map: Node2D, rooms: Array[Dictionary], well: Node2D) -> void:
 	var wing := new()
@@ -165,6 +170,7 @@ func _register(map: Node2D, rooms: Array[Dictionary], well: Node2D) -> void:
 	var bounds := Rect2(position,Vector2(WIDTH,950))
 	for i in 2:
 		var id := prefix+("pass" if i==0 else "works")
+		rooms_inside.append(id)
 		var host := prefix+("2" if i==0 else "0")
 		var x: float = plan.ports[i]
 		var edge := PackedVector2Array(well.route.ledges[2 if style==2 else 1] if i==0 else well.route.bed)

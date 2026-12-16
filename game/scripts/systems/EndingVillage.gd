@@ -45,9 +45,14 @@ func _ready() -> void:
 	if not GameManager.has_story_flag("descent_homecoming_complete"):
 		$ReplyLedger.queue_free()
 		$AnswerBell.queue_free()
-		$GuideNpc.dialogue_text = "你师父出门那会儿，锅里的汤还没开呢。"
-		$SmithNpc.dialogue_text = "板刃刚磨过。回来时，我听听它过雪的声音。"
-		$ChildNpc.dialogue_text = "山上要是有人回铃，在这里也听得见吗？"
+		var has_lights := _RETURN_LAMP.FLAGS.any(GameManager.has_story_flag)
+		if GameManager.has_story_flag("boss1_defeated") or has_lights:
+			$GuideNpc.dialogue_text = ("山腰亮起灯那会儿，村里人都推开了窗。" if has_lights else "第一道锁松开那会儿，山口的风都轻了。") + "路上风大，歇口气再走。"
+			$SmithNpc.dialogue_text = "带了山上的旧料子？放案上，我替你顺顺刃口。"
+		else:
+			$GuideNpc.dialogue_text = "你师父出门那会儿，锅里的汤还没开呢。"
+			$SmithNpc.dialogue_text = "板刃刚磨过。回来时，我听听它过雪的声音。"
+			$ChildNpc.dialogue_text = "山上要是有人回铃，在这里也听得见吗？"
 		for npc in [$GuideNpc,$SmithNpc,$ChildNpc]: npc.response_flag = ""
 		return
 	_player.attack_performed.connect(_try_call)

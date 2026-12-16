@@ -287,6 +287,7 @@ func _enter_chapel() -> void:
 	_record_boss2_identity()
 	if not GameManager.has_story_flag(_BOSS2_INTRO_SEEN_FLAG):
 		GameManager.set_story_flag(_BOSS2_INTRO_SEEN_FLAG, true)
+		$HUD.show_echo("风门卫长 · 背向王座的铜盾", "赫尔岑")
 		if is_instance_valid(_boss2) and _boss2.has_method("play_narrative_intro_pose"):
 			await _boss2.play_narrative_intro_pose()
 
@@ -305,8 +306,8 @@ func _on_boss2_defeated() -> void:
 	var ending := _BOSS2_DEFEAT_QUOTE
 	var echo := "她放平铜盾，露出一架垂进井里的铁梯。"
 	if StoryLogManager.is_read("woven_shelter"):
-		echo = "她捻起我袖上的红线：「门帘添了绒？这下能摘手套了。」"
-		ending += "\n" + echo
+		echo = "她放平铜盾露出一架铁梯，捻起我袖上的红线：「门帘添了绒？这下能摘手套了。」"
+		ending = echo + "\n「你师父？往下走了。她嫌这儿漏风。」"
 	StoryLogManager.add_postscript(_BOSS2_IDENTITY_ENTRY_ID, ending)
 	$HUD.show_echo(echo, "赫尔岑")
 	SaveSystem.save()

@@ -120,7 +120,7 @@ func _update_room_clear_oath(delta: float) -> void:
 	if not bool(_room_had_enemies.get(key, false)):
 		return
 	if SnowOathManager.claim_room_clear_heal(scene_path, _active_map_room_id):
-		NotificationManager.show_item_acquired("守夜余温", "本房威胁已清除，恢复8%最大生命。")
+		NotificationManager.show_item_acquired("守夜余温", "风雪歇了，暖意回到袖口。")
 		SaveSystem.save()
 
 func _ensure_room_debug_overlay() -> void:

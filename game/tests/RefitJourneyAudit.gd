@@ -153,6 +153,7 @@ func _run() -> void:
 		get_tree().quit(1)
 		return
 	var target: String = street.get_node("ReturnToPass").target_scene
+	_expect(street.get_node("SmithNpc/PromptLabel").text == "交谈", "no bench work before the first fitting")
 	_expect(InteractionFocus.focused == street.get_node("HomeDoor") and not street.has_node("ReplyLedger"),
 		"the first step outside is the same door, not the ending")
 	_press_interact()
@@ -252,6 +253,7 @@ func _run() -> void:
 	var shop = map.get_node("SmithNpc")
 	await _ski(p, shop.position.x)
 	_expect(InteractionFocus.focused == shop, "ski back to the village smith with the wax")
+	_expect(shop.prompt_label.text == "改良", "the smith recognises a usable part")
 	_press_interact()
 	var artisan = shop.bench
 	_expect(artisan.shelf.visible and artisan.choices.keys() == [BOARD, LENS],
@@ -272,6 +274,7 @@ func _run() -> void:
 		"the reveal returns to the artisan")
 	_press_interact()
 	_expect(not get_tree().paused and not Pack.contents().has("wax"), "no loose wax after fitting")
+	_expect(shop.prompt_label.text == "交谈", "the smith changes his prompt before leaving his bench")
 	if not await _walk_to_exit(): return
 	await _frames(87)
 	map = get_tree().current_scene

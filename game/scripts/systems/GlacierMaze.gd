@@ -265,6 +265,7 @@ func _show_boss1_intro_once() -> void:
 	if GameManager.has_story_flag(_BOSS1_INTRO_SEEN_FLAG):
 		return
 	GameManager.set_story_flag(_BOSS1_INTRO_SEEN_FLAG, true)
+	$HUD.show_echo("第一锁巡雪者 · 爪痕下的起跑线", "岚爪")
 	if is_instance_valid(_boss1) and _boss1.has_method("play_narrative_intro_pose"):
 		await _boss1.play_narrative_intro_pose()
 
@@ -508,7 +509,7 @@ func _setup_glacier_rooms() -> void:
 		{
 			"id": "melt_camp",
 			"name": "融冰营地",
-			"landmark": "入口碑、铁匙商人与第一处暖火",
+			"landmark": "入口碑、驮橇行商与第一处暖火",
 			"rect": Rect2(0, -180, 900, 1340),
 			"camera": Rect2(0, -180, 1420, 1180),
 			"exits": [

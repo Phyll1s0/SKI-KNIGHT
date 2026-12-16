@@ -15,8 +15,7 @@ const DESCENT_START_X: float = 4100.0
 const _PEAK_WIND_END_X := 2400.0
 const _FINAL_BOSS_DEFEATED_FLAG := "final_boss_defeated"
 const _FINAL_BOSS_INTRO_SEEN_FLAG := "final_boss_intro_seen"
-const _LAST_GATE := "「他们叫我王。其实，我只是最后一扇门。」"
-const _FINAL_BOSS_INTRO_QUOTE := "「村口那盏灯，还亮着吗？」\n他把手搭在结满霜的冠上。" + _LAST_GATE
+const Book := preload("res://scripts/systems/BellChronicle.gd")
 const _FINAL_BOSS_IDENTITY_ENTRY_ID := "snow_king_last_gate_identity"
 const _FINAL_ARENA_LAYOUT_NAME := "GeneratedFinalBossArenaLayout"
 const _FINAL_ENTRY_GATE_NAME := "FinalBossEntryGate"
@@ -34,8 +33,8 @@ const _DESCENT_TRIAL_FINISH_X := 7600.0
 const _DESCENT_TRIAL_TIME_LIMIT := 15.0
 const _DESCENT_TRIAL_MIN_START_SPEED := 300.0
 const _ENDING_QUOTES: Array[String] = [
-	"王冠裂开，落进深雪。守了半生门的人，头一回让风从肩头过去。",
-	"我收住板。山下传来两声铃，第二声稍微抢了一点。\n炉上的汤，不知道师父热到第几回了。"
+	Book.CROWN_CRACK,
+	"我收住板。山下传来两声铃，第二声稍微抢了一点。\n" + Book.CROWN_SOUP,
 ]
 
 var _wind_dir: float = 1.0
@@ -104,6 +103,10 @@ func _physics_process(delta: float) -> void:
 	elif px >= DESCENT_START_X and not _victory_cg_triggered:
 		# Zone4: 微风向右，助力下山（不对抗）
 		_player.velocity.x += descent_wind_force * delta
+		if GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG) and not GameManager.has_story_flag("mentor_unmasked") \
+				and not GameManager.has_story_flag("descent_homecoming_complete") and _active_map_room_id == "new_snow_descent":
+			GameManager.set_story_flag("mentor_unmasked")
+			$HUD.show_echo("霜壳落尽，额上那圈白印露了出来。师父笑着推了推雪镜：「走吧，回去喝汤。」", "雪山顶峰")
 	_update_descent_trial(delta)
 	_update_descent_status_ui()
 
@@ -246,7 +249,7 @@ func _setup_peak_rooms() -> void:
 			"camera": Rect2(2340, -160, 2360, 1040),
 			"exits": [
 				make_room_exit("arena_to_antechamber", Vector2(2850, 320), "left", "throne_antechamber", "boss"),
-				make_room_exit("arena_to_descent", Vector2(4100, 560), "right", "new_snow_descent", "boss", "击败雪山之王"),
+				make_room_exit("arena_to_descent", Vector2(4100, 560), "right", "new_snow_descent", "boss", "", _FINAL_BOSS_DEFEATED_FLAG),
 			],
 		},
 		{
@@ -257,7 +260,7 @@ func _setup_peak_rooms() -> void:
 			"rect": Rect2(4100, -160, 3900, 1280),
 			"camera": Rect2(3540, -160, 4460, 1280),
 			"exits": [
-				make_room_exit("descent_to_arena", Vector2(4100, 560), "left", "snow_king_arena", "boss", "击败雪山之王"),
+				make_room_exit("descent_to_arena", Vector2(4100, 560), "left", "snow_king_arena", "boss", "", _FINAL_BOSS_DEFEATED_FLAG),
 				make_room_exit("descent_to_victory", _exit_portal.position, "right", "ending_village", "portal"),
 			],
 		},
@@ -427,12 +430,10 @@ func _on_final_boss_defeated() -> void:
 	_set_exit_portal_unlocked(true)
 	_set_final_ending_visuals_visible(true)
 	StoryLogManager.add_postscript(_FINAL_BOSS_IDENTITY_ENTRY_ID,"\n".join(_ENDING_QUOTES))
-	$HUD.show_echo(_LAST_GATE, "雪王")
+	$HUD.show_echo(Book.LAST_GATE, "雪王")
 	SaveSystem.save()
-	SoundManager.play_narrative_chime()
-	var reply := create_tween()
-	reply.tween_interval(0.7)
-	reply.tween_callback(SoundManager.play_narrative_chime)
+	SoundManager.play_home_bell(false)
+	create_tween().tween_callback(SoundManager.play_home_bell.bind(true)).set_delay(0.48)
 
 func _on_exit_portal_reached(body: Node) -> void:
 	if _victory_cg_triggered or not body.is_in_group("player"):
@@ -560,6 +561,7 @@ func _on_final_boss_trigger_body_entered(body: Node) -> void:
 	_record_final_boss_identity()
 	if not GameManager.has_story_flag(_FINAL_BOSS_INTRO_SEEN_FLAG):
 		GameManager.set_story_flag(_FINAL_BOSS_INTRO_SEEN_FLAG, true)
+		$HUD.show_echo(Book.CROWN_QUESTION, "雪王")
 		if is_instance_valid(_snow_king) and _snow_king.has_method("play_narrative_intro_pose"):
 			await _snow_king.play_narrative_intro_pose()
 
@@ -567,7 +569,7 @@ func _record_final_boss_identity() -> void:
 	StoryLogManager.record_entry(
 		_FINAL_BOSS_IDENTITY_ENTRY_ID,
 		"最后一扇门",
-		"他站在白夜最深的裂口。披风里露出一角旧袖章，和邮袋上的落款一样淡。" + "\n\n" + _FINAL_BOSS_INTRO_QUOTE,
+		Book.CROWN_SIGHT + "\n\n" + Book.CROWN_QUESTION + "\n" + Book.CROWN_HAND + Book.LAST_GATE,
 		"无冠圣堂",
 		"守锁者身份"
 	)

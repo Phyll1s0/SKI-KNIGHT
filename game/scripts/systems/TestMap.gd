@@ -61,7 +61,7 @@ func _deliver_last_post() -> void:
 		return
 	GameManager.set_story_flag("viaduct_mail_delivered", true)
 	StoryLogManager.record_entry("viaduct_last_delivery", "末班回执",
-		"褪了色的回执上只有两行歪斜的字：「药已收到，孩子们都暖和过来了。请告诉驾橇的姐姐，今晚别在风口等灯。」\n墨水冻了。末班那格，老队长用铅笔头签的字，得把纸斜过来才看得见。",
+		"褪了色的回执上只有两行歪斜的字：「药已收到，孩子们都暖和过来了。请告诉驾橇的人，今晚别在风口等灯。」\n墨水冻了。末班那格，老队长用铅笔头签的字，得把纸斜过来才看得见。",
 		"背风邮沟 · 值班房", "回信", false)
 	NotificationManager.show_item_acquired("末班回执", "窗后递来一张折好的回执。")
 

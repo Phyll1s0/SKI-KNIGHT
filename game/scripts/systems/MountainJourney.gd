@@ -252,6 +252,11 @@ static func question(scene: Node) -> String:
 	if scene == null:
 		return ""
 	var zone := area(scene)
+	var shop = scene.get_node_or_null("SummitWorkshop")
+	if shop:
+		var thought: String = shop.memory(GameManager.current_room_id)
+		if not thought.is_empty():
+			return thought
 	if scene.has_method("survey_routes") and is_instance_valid(scene.active):
 		var key: String = scene.active.route.get("assignment", "")
 		if INSCRIPTIONS.has(key):
