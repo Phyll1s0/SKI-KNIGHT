@@ -1281,7 +1281,10 @@ func _after_crown() -> bool:
 
 
 func _bell_reply() -> bool:
+	var partner = rider.get_parent().get_node_or_null("MentorOnSkis")
 	await _slide(4056)
+	_expect(is_instance_valid(partner) and partner.visible and partner.position.x < rider.position.x and
+			partner.position.distance_to(rider.position) < 175, "two sets of tracks on the way home")
 	await _hop(KEY_D, 22)
 	await _stop_at(5080)
 	await _slide(5520)

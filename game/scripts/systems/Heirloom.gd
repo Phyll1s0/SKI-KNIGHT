@@ -2,7 +2,6 @@ extends "res://scripts/systems/InteractionTarget.gd"
 
 const SHEET := preload("res://assets/generated/foregrounds/crown_heirlooms.webp")
 const CROWN := Rect2(7,202,608,286)
-const MENTOR := Rect2(635,13,610,526)
 const DUTY := Rect2(86,606,495,625)
 const SCARF := Rect2(690,610,500,617)
 var _act: Callable

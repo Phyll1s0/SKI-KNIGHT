@@ -2,6 +2,7 @@ extends "res://tests/SkiTraversalAudit.gd"
 
 const Fate := preload("res://scripts/systems/SummitFate.gd")
 const Hall := preload("res://scripts/systems/KeeperChamber.gd")
+const Mentor := preload("res://scripts/systems/HomewardMentor.gd")
 const Echo := preload("res://scripts/enemies/WhiteNightEcho.gd")
 const Peak := preload("res://scenes/maps/SnowyPeak.tscn")
 const WEST := Fate.Relay.WEST
@@ -102,7 +103,12 @@ func _rematch() -> void:
 		if not king: return
 		_expect(GameManager.has_story_flag(KING) and SoundManager._score_key == "King","permanent lock and temporary cue")
 		king.take_damage(9999)
-		await _frames(190)
+		await _frames(113)
+		var actor = peak.get_node_or_null("HomewardMentor")
+		_expect(actor != null and actor.position.y == Hall.THRESHOLD.y and actor.pose == (
+				Mentor.Pose.BRACE if high else Mentor.Pose.GOGGLES), "the mentor stands or braces on the actual floor")
+		_expect(not peak.has_node("MentorOnSkis"),"no companion before the echo falls")
+		await _frames(77)
 		_expect(GameManager.gold == purse and experience == GameManager.player_exp, "no repeated loot or experience")
 		_expect(StoryLogManager.get_entry(PORTRAIT) == leaf,"the first encounter is not rewritten")
 		if not high:
@@ -118,6 +124,9 @@ func _rematch() -> void:
 	_expect(boss != null and boss.phase == 1 and p.hp == p.max_hp and p.edge_speed == p.max_ski_speed,
 			"the mentor protects one full opening")
 	if not boss: return
+	var guide = peak.get_node_or_null("HomewardMentor")
+	_expect(guide != null and guide.facing < 0 and guide.position.distance_to(door.position) < 90.0,
+			"the mentor braces against the return door, not the far wall")
 	_expect(boss._weather.global_position.is_equal_approx(Vector2(Hall.BOUNDS.position.x,Hall.THRESHOLD.y)),
 			"wind and ice share the chamber floor")
 	for phase in [2,3]:
@@ -144,6 +153,13 @@ func _rematch() -> void:
 	_expect(door.rider == p and not peak.can_retry_court() and GameManager.has_story_flag(Fate.CLEAR)
 			and not GameManager.has_story_flag(Fate.RIFT), "the shadow leaves no lock")
 	_expect(Fate.ending() == Fate.Tier.LAMPS and not StoryLogManager.is_read("home_negatives"), "no automatic photograph")
+	await _frames(196)
+	_expect(is_instance_valid(guide) and guide.pose == Mentor.Pose.PENCIL and absf(guide.position.x-p.position.x) < 82,
+			"the pencil changes hands before the mentor leaves")
+	_expect(peak.has_node("MentorOnSkis") and not peak.get_node("MentorOnSkis").visible,
+			"no duplicate skier inside the court")
+	await _frames(170)
+	_expect(not is_instance_valid(guide),"the handover finishes without confirmation")
 	Fate.arrive()
 	_expect(Fate.ending() == Fate.Tier.AURORA and GameManager.has_story_flag(Fate.LIGHTS) and not GameManager.has_story_flag(Fate.PRINT),
 			"three endings; the shutter is separate")

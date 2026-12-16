@@ -33,17 +33,21 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-func _fold(t: float) -> Vector2:
-	var reach := lerpf(108,199,_speed)
-	var drop := lerpf(71,4,_speed)
-	var crest := sin(_tick - t*6.7) * (6.0+_speed*10.0)
-	return Vector2(reach*_air*t, (drop + crest)*t + sin(t*PI)*9)
+static func _fold(t: float, tick: float, air: float, speed: float) -> Vector2:
+	var reach := lerpf(108,199,speed)
+	var drop := lerpf(71,4,speed)
+	var crest := sin(tick - t*6.7) * (6.0+speed*10.0)
+	return Vector2(reach*air*t, (drop + crest)*t + sin(t*PI)*9)
 
 
 func _draw() -> void:
 	var image := get_parent() as Sprite2D
 	var anchor := image.get_rect().position + collar + Vector2(-12,0)
 	if image.flip_h: anchor.x = -anchor.x
+	paint_hem(self,anchor,_tick,_air,_speed)
+
+
+static func paint_hem(canvas: Node2D, anchor: Vector2, tick: float, air: float, speed: float) -> void:
 	var size := Art.SHEET.get_size()
 	# Take the embroidered end from the actual scarf hanging in the doorway.
 	var top := Vector2.ZERO
@@ -52,13 +56,13 @@ func _draw() -> void:
 	var right := Vector2.ZERO
 	for i in STRIPS + 1:
 		var t := float(i)/STRIPS
-		var p := anchor + _fold(t)
-		var normal := (_fold(t+0.01)-_fold(t-0.01)).normalized().orthogonal()
+		var p := anchor + _fold(t,tick,air,speed)
+		var normal := (_fold(t+0.01,tick,air,speed)-_fold(t-0.01,tick,air,speed)).normalized().orthogonal()
 		var half := normal * lerpf(7.0,15.5,t)
 		var u := HEM[0].lerp(HEM[3],t) / size
 		var v := HEM[1].lerp(HEM[2],t) / size
 		if i > 0:
-			draw_primitive(PackedVector2Array([top,bottom,p+half,p-half]),
+			canvas.draw_primitive(PackedVector2Array([top,bottom,p+half,p-half]),
 				PackedColorArray([Color.WHITE,Color.WHITE,Color.WHITE,Color.WHITE]),
 				PackedVector2Array([left,right,v,u]),Art.SHEET)
 		top = p-half

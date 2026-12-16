@@ -116,7 +116,8 @@ func _physics_process(delta: float) -> void:
 		if GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG) and not GameManager.has_story_flag("mentor_unmasked") \
 				and not GameManager.has_story_flag("descent_homecoming_complete") and _active_map_room_id == "new_snow_descent":
 			GameManager.set_story_flag("mentor_unmasked")
-			$HUD.show_echo("霜壳落尽，额上那圈白印露了出来。师父笑着推了推雪镜：「走吧，回去喝汤。」", "雪山顶峰")
+			if not GameManager.has_story_flag(Fate.CLEAR):
+				$HUD.show_echo("霜壳落尽，额上那圈白印露了出来。师父笑着推了推雪镜：「走吧，回去喝汤。」", "雪山顶峰")
 	_update_descent_trial(delta)
 	_update_descent_status_ui()
 
@@ -456,6 +457,9 @@ func _light_homeward_run() -> void:
 	var streaks := $GeneratedPeakWorld.get_node_or_null("PeakJetstream") as CanvasItem
 	if streaks:
 		streaks.hide()
+	var partner := preload("res://scripts/systems/MentorTracks.gd").new()
+	partner.name = "MentorOnSkis"
+	add_child(partner)
 	$FlagRun.light_pass(sky,aurora)
 	$CourtReturn.mouth.glimpse(sky,Vector2(0.62,0.24),Vector2(0.39,0.47))
 	$CourtMouth.mouth.glimpse(sky,Vector2(0.38,0.14),Vector2(0.31,0.24))

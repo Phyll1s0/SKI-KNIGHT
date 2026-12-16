@@ -3,6 +3,7 @@ extends Node
 # The broken crown, not a second quest menu, is the challenge selector.
 const Fate := preload("res://scripts/systems/SummitFate.gd")
 const Relic := preload("res://scripts/systems/Heirloom.gd")
+const Mentor := preload("res://scripts/systems/HomewardMentor.gd")
 const King := preload("res://scenes/enemies/SnowKing.tscn")
 const Echo := preload("res://scripts/enemies/WhiteNightEcho.gd")
 const Hall := preload("res://scripts/systems/KeeperChamber.gd")
@@ -10,7 +11,7 @@ const Ice := preload("res://scripts/enemies/IceBall.gd")
 const FLOOR_Y := Hall.THRESHOLD.y
 var crown: Relic
 var peak
-var guide: Sprite2D
+var guide: Mentor
 var shadow: Echo
 var active := false
 var _returning := false
@@ -50,6 +51,8 @@ func _challenge() -> void:
 
 
 func _seal() -> void:
+	if is_instance_valid(guide):
+		guide.queue_free()
 	active = true
 	crown.hide()
 	peak.get_node("CourtReturn").rider = null
@@ -64,6 +67,14 @@ func _release() -> void:
 	create_tween().tween_callback(crown.show).set_delay(2.5)
 
 
+func _mentor() -> Mentor:
+	var actor := Mentor.new()
+	actor.name = "HomewardMentor"
+	actor.z_index = -2
+	peak.add_child(actor)
+	return actor
+
+
 func after_crown() -> void:
 	var tier := Fate.crown_broken()
 	# No late snowball can land during the handover or follow the rider out.
@@ -72,6 +83,14 @@ func after_crown() -> void:
 			child.queue_free()
 	if tier == Fate.Tier.AURORA:
 		_seal()
+	if tier != Fate.Tier.AURORA or not _returning:
+		guide = _mentor()
+		var x: float = peak._snow_king.position.x
+		var player_x: float = peak._player.position.x
+		if absf(x - player_x) < 78:
+			x = player_x + (88 if player_x < Hall.BOUNDS.get_center().x else -88)
+		guide.unmask(Vector2(x,FLOOR_Y),player_x < x)
+	if tier == Fate.Tier.AURORA:
 		if _returning:
 			_rift(false)
 		else:
@@ -96,11 +115,10 @@ func retry() -> void:
 
 func _rift(again: bool) -> void:
 	peak.get_node("KeeperChamber").open_sky(false, again)
-	guide = Relic.prop(peak, Relic.MENTOR, Vector2(4325,FLOOR_Y+2), 135)
-	guide.z_index = -3
-	guide.modulate = Color(0.67,0.77,0.93,0.0)
+	guide = _mentor()
+	guide.brace(Hall.THRESHOLD + Vector2.RIGHT*83, again)
 	var mist := create_tween()
-	mist.tween_property(guide, "modulate:a", 1.0, 0.45 if again else 1.4)
+	mist.tween_interval(0.45 if again else 1.4)
 	if again:
 		mist.tween_callback(_send_in)
 	else:
@@ -133,11 +151,7 @@ func _clear_sky() -> void:
 	_release()
 	peak.refresh_home_pass()
 	SaveSystem.save()
-	var parting := create_tween()
-	parting.tween_property(guide, "modulate", Color.WHITE, 1.4)
-	parting.tween_callback(_hand_over).set_delay(1.8)
-	parting.tween_property(guide,"modulate:a",0.0,1.1).set_delay(1.3)
-	parting.tween_callback(guide.queue_free)
+	guide.offer(peak._player, _hand_over)
 
 
 func _hand_over() -> void:

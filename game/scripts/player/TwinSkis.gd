@@ -116,10 +116,10 @@ func _draw() -> void:
 	if not rider: return
 	var f := rider.frame
 	draw_set_transform(Vector2.ZERO,0,Vector2(-1 if rider.flip_h else 1,1))
-	_ski(_mount(f,false),false,pitch + bank + _tail_lift(f))
-	_ski(_mount(f,true),true,pitch-bank*0.4)
+	paint_ski(self,_mount(f,false),false,pitch + bank + _tail_lift(f),loaded)
+	paint_ski(self,_mount(f,true),true,pitch-bank*0.4,loaded)
 
-func _ski(boot: Vector2, near: bool, angle: float) -> void:
+static func paint_ski(canvas: Node2D, boot: Vector2, near: bool, angle: float, braced := false) -> void:
 	var points := PackedVector2Array([Vector2(-77,-4),Vector2(-67,0),Vector2(62,0),
 		Vector2(77,-3),Vector2(87,-12),Vector2(90,-11),Vector2(87,-3),
 		Vector2(77,3),Vector2(62,5),Vector2(-65,5),Vector2(-75,2)])
@@ -128,12 +128,12 @@ func _ski(boot: Vector2, near: bool, angle: float) -> void:
 	# The far edge is foreshortened; its tip remains visible behind the near ski.
 	var base := boot+Vector2(0,0 if near else -3)
 	for i in points.size(): points[i] = base+points[i].rotated(angle)
-	draw_colored_polygon(points,lacquer)
-	draw_polyline(points+PackedVector2Array([points[0]]),ink,1.7,true)
-	draw_polyline(points.slice(1,5),Color("#f8d89a") if near else Color("#bfdbed"),2.0,true)
-	draw_line(base+Vector2(42,1).rotated(angle),base+Vector2(60,1).rotated(angle),Color("#dd7353"),2.4,true)
-	if near and loaded:
-		draw_polyline(points.slice(4,10),Color("#fff0ba"),3.5,true)
+	canvas.draw_colored_polygon(points,lacquer)
+	canvas.draw_polyline(points+PackedVector2Array([points[0]]),ink,1.7,true)
+	canvas.draw_polyline(points.slice(1,5),Color("#f8d89a") if near else Color("#bfdbed"),2.0,true)
+	canvas.draw_line(base+Vector2(42,1).rotated(angle),base+Vector2(60,1).rotated(angle),Color("#dd7353"),2.4,true)
+	if near and braced:
+		canvas.draw_polyline(points.slice(4,10),Color("#fff0ba"),3.5,true)
 
 func _paint_boots() -> void:
 	if not rider: return
