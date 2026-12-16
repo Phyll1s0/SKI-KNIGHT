@@ -189,6 +189,16 @@ func _trial(m) -> void:
 	_expect(kit.visible and kit.text.contains("领滑罗盘") and kit.text.contains("归途罗盘")==run.advanced,"only earned compasses appear in the journal")
 	journal.close_menu()
 	GameManager.heal(999)
+	Input.action_press("move_right")
+	for tick in 180:
+		await _frames(1)
+		if p.is_traversing_depth(): break
+	Input.action_release("move_right")
+	_expect(p.is_traversing_depth(), "slide past the far edge of "+run.room_id)
+	await _frames(78)
+	_expect(InteractionFocus.focused == m.get_node("CourtMouth") and p.is_on_floor(),
+			"an overshoot returns to the bell, not the first flag")
+	_expect(save_at == GameManager.respawn_position, "a run-out is not a new checkpoint")
 	await _ski(p,m.get_node("RunFinish").position.x)
 	_press_interact()
 	await _frames(80)

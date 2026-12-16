@@ -290,11 +290,15 @@ func _physics_process(_delta: float) -> void:
 		_mark(-1)
 	if not inside or rider.is_traversing_depth(): return
 	if p.y > 707 or p.x < 0 or p.x > width:
-		# Pennants react to a clean landing, but the only retry point is the trailhead.
+		# The court sits near the outer edge. A run-out past an earned bell
+		# is not a failed jump; misses between pennants still restart the run.
 		var first: Vector3 = course[0]
+		var retry := to_global(Vector2(first.z*0.5,first.y-24.5))
+		if p.x > width and GameManager.has_story_flag(room_id+"_crossed"):
+			retry = (CROWN_BELL if advanced else WIND_BELL) + Vector2.UP*24.5
 		_started = false
 		_mark(-1)
-		rider.return_to_flag(to_global(Vector2(first.z*0.5,first.y-24.5)))
+		rider.return_to_flag(retry)
 	elif rider.is_on_floor():
 		for i in course.size():
 			if _moving(i): continue
