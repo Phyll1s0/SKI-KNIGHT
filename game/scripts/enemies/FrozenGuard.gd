@@ -186,7 +186,7 @@ func _stagger(seconds: float) -> void:
 func _enter_phase2() -> void:
 	_phase2 = true
 	add_to_group(SoundManager.SECOND_PHASE_GROUP)
-	SoundManager.play_ice_crack()
+	SoundManager.play_ice_strike()
 	_blink_timer = 0.0
 	_casts_here = 2
 	_stagger(2.0)
@@ -342,7 +342,6 @@ func _clear_shards() -> void:
 
 func returned_frost() -> void:
 	if has_solid_body() and state != State.STAGGER:
-		SoundManager.play_ice_crack()
 		_stagger(1.42)
 
 
@@ -383,7 +382,7 @@ func _physics_process(delta: float) -> void:
 		State.FROST_DRAW:
 			_telegraph.gather(Vector2(0,FLOOR_Y),_state_timer/GATHER)
 			if _state_timer >= GATHER:
-				SoundManager.play_ice_crack()
+				SoundManager.play_ice_strike()
 				_change_state(State.FROST_BREAK)
 		State.FROST_BREAK:
 			_frost()

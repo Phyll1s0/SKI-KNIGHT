@@ -103,12 +103,13 @@ def build_combat() -> None:
     rng = np.random.default_rng(0xC01D)
     # duration, leading edge, air bandwidth, low impact, individual ice crystals
     for name, duration, onset, cutoff, impact, grains in [
-        ("enemy_swish", 0.30, 0.065, 1550, 0.06, 4),
+        ("enemy_swish", 0.30, 0.065, 980, 0.08, 4),
         ("enemy_rush", 0.43, 0.035, 670, 0.25, 27),
         ("enemy_heavy", 0.46, 0.046, 430, 0.86, 12),
-        ("enemy_frost", 0.35, 0.008, 2550, 0.21, 21),
+        ("enemy_frost", 0.35, 0.023, 1240, 0.21, 21),
         ("player_hurt", 0.29, 0.006, 505, 1.04, 9),
         ("boss_telegraph", 0.67, 0.12, 290, 0.65, 34),
+        ("ice_strike", 0.47, 0.019, 490, 0.64, 12),
     ]:
         n = round(duration * SAMPLE_RATE)
         t = np.arange(n) / SAMPLE_RATE
@@ -123,9 +124,23 @@ def build_combat() -> None:
             sound += impact * np.sin(2 * np.pi * hz * dt) * np.exp(-dt * 9 / duration) * (80 / hz)
         for delay in rng.uniform(onset * 0.6, duration * 0.62, grains):
             u = np.maximum(t - delay, 0)
-            hz = rng.uniform(850, 4100) if name == "enemy_frost" else rng.uniform(460, 2200)
+            if name == "ice_strike":
+                hz = rng.uniform(240, 1120)
+            elif name == "enemy_frost":
+                hz = rng.uniform(510, 1690)
+            else:
+                hz = rng.uniform(460, 2200)
             grain = np.sin(2 * np.pi * hz * u) * np.exp(-u * rng.uniform(35, 140))
-            sound += grain * 0.23 * np.exp(-delay * 3 / duration)
+            sound += grain * (0.13 if name == "enemy_frost" else 0.23) * np.exp(-delay * 3 / duration)
+        if name == "ice_strike":
+            # Two brief flexes in the same ice sheet as the hammer lands.
+            for delay, hz in [(0.039, 294), (0.083, 441)]:
+                u = np.maximum(t - delay, 0)
+                sound += 0.15 * np.sin(2 * np.pi * hz * u) * np.exp(-37 * u)
+        if name in ("enemy_swish", "enemy_frost", "enemy_rush", "ice_strike"):
+            # Keep the wind-up audible without the bright hiss of repeated casts.
+            kernel = np.hanning(21)
+            sound = np.convolve(sound, kernel / kernel.sum(), mode="same")
         write_wav(name + ".wav", sound * envelope(n, 0.003, duration * 0.3))
 
 
@@ -149,7 +164,7 @@ def build_blade() -> None:
     air = brush(52) * np.exp(-((t - 0.060) / 0.044)**2)
     edge = brush(22) * np.exp(-((t - 0.078) / 0.021)**2)
     emit("draw", air + 0.42 * edge + 0.19 * brush(115) * np.exp(-10 * t))
-    emit("cast", edge + 0.55 * air + 0.32 * ring(983, 21, 0.052) + 0.17 * ring(1477, 25, 0.069))
+    emit("cast", 0.42 * edge + 0.85 * air + 0.18 * ring(655, 24, 0.052) + 0.09 * ring(983, 29, 0.069))
     cut = 0.72 * brush(22) * np.exp(-106 * t) + 0.36 * brush(72) * np.exp(-33 * t)
     bite = cut + 0.87 * ring(142, 44) + 0.55 * ring(236, 53) + 0.26 * ring(351, 65)
     emit("bite", bite + 0.10 * air + 0.12 * ring(761, 41))

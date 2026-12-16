@@ -132,6 +132,7 @@ func _rematch() -> void:
 	_expect(boss._weather.global_position.is_equal_approx(Vector2(Hall.BOUNDS.position.x,Hall.THRESHOLD.y)),
 			"wind and ice share the chamber floor")
 	await _threshold(boss,2)
+	_locks(boss)
 	boss._coil(Echo.Move.LAST_EDGE)
 	for n in 3:
 		_expect(boss.register_player_melee_hit(0.0) == (n == 2), "a three-cut answer")
@@ -144,6 +145,7 @@ func _rematch() -> void:
 	boss.returned_frost()
 	_expect(boss.state == Echo.State.BREAK, "a returned blade breaks the cast")
 	await _threshold(boss,3)
+	_expect(boss._weather._waves.is_empty(), "old fractures cannot reach the next phase")
 	if not await _shield(boss):
 		get_tree().current_scene = self
 		peak.queue_free()
@@ -189,6 +191,26 @@ func _threshold(boss: Echo, next: int) -> void:
 	_expect(boss.has_solid_body(), "the next set can be answered")
 
 
+func _locks(boss: Echo) -> void:
+	boss._coil(Echo.Move.BLADES)
+	boss._change(Echo.State.CAST,2.12)
+	_expect(not boss.take_posture_damage(10,boss.rider.position), "a nail cannot skip the two returns")
+	boss.returned_frost()
+	_expect(boss.state == Echo.State.CAST and not boss.counter_open, "one return leaves the volley alive")
+	boss.returned_frost()
+	_expect(boss.state == Echo.State.BREAK and boss.counter_open, "a pair interrupts the volley")
+	boss._coil(Echo.Move.REAP)
+	boss.returned_frost()
+	_expect(boss.state == Echo.State.COIL, "a stray return cannot interrupt the claw")
+	var ground := boss._weather
+	var target := Hall.BOUNDS.get_center().x+212
+	ground.fracture(boss.position.x,target)
+	ground.advance(0.2,boss.rider)
+	_expect(ground._waves.size() == 2 and ground._waves[0].age > 0 and ground._waves[1].age < 0
+			and is_equal_approx(ground._waves[1].x + ground.position.x,target),
+			"the returning hammer stays over the old track while the first fracture moves")
+
+
 func _shield(boss: Echo) -> bool:
 	var storm := boss.tempest
 	var hp := boss.hp
@@ -219,6 +241,8 @@ func _parry_volley(boss: Echo) -> bool:
 	var storm := boss.tempest
 	var hp := boss.hp
 	var plates := {}
+	var heights := {}
+	var lifted := false
 	var held := []
 	var checked_foreign := false
 	var late_edge := false
@@ -229,6 +253,10 @@ func _parry_volley(boss: Echo) -> bool:
 			_expect(false, "the core left before the last reflected blade could reach it")
 			break
 		plates[storm.shell] = true
+		if storm.mode == T.Mode.VOLLEY:
+			heights[storm.shell] = storm._high
+			if not storm._breakers.is_empty() and boss.rider.position.y < Echo.BED-110:
+				lifted = true
 		if not checked_foreign and storm.mode == T.Mode.VOLLEY:
 			var foreign := Echo.Shot.instantiate() as Echo.Edge
 			foreign.returned = true
@@ -258,6 +286,10 @@ func _parry_volley(boss: Echo) -> bool:
 			and boss.hp == hp and not boss.counter_open,
 		"each returned edge removes one facet without touching health")
 	_expect(boss._echoes.is_empty(),"a volley cannot follow the rider into an opening")
+	_expect(lifted and storm._breakers.is_empty(), "jump the low breaker before reflecting the high edge")
+	for i in range(1,storm.max_shell):
+		_expect(heights.has(i) and heights.has(i+1) and heights[i] != heights[i+1],
+				"each broken facet changes the parry height")
 	if storm.mode != T.Mode.OPEN:
 		return false
 	boss.take_damage(99999)

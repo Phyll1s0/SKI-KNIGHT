@@ -17,6 +17,8 @@ const DROP_TIME := 0.33
 const WAVE_SPEED := 824.0
 const WAVE_HEIGHT := 102.0
 const AIM_HEIGHT := 33.0
+const HIGH_EDGE := 164.0
+const BREAKER_HEIGHT := 84.0
 const FACETS := 2
 const SPLIT_TIME := 0.23
 enum Mode { FORM, RISE, CORNICE, AVALANCHE, DRAW, VOLLEY, RETURN, OPEN, REVERSE }
@@ -42,6 +44,9 @@ var _splinter := 0.0
 var _crack := Vector2.ZERO
 var _left_edge := 0
 var _round := 0
+var _seal := 0
+var _high := false
+var _breakers: Array[Vector2] = []
 var _late := false
 var _wave := false
 var _wind_dir := 1.0
@@ -115,7 +120,7 @@ func _rise() -> void:
 
 func _reverse() -> void:
 	_crossing = true
-	_wave = false
+	_wave = _round%2 == 0
 	_wind_dir = signf(_rider.global_position.x-anchor.x)
 	_to = Vector2(_lane(),-322)
 	_enter(Mode.REVERSE,0.62)
@@ -124,6 +129,8 @@ func _reverse() -> void:
 
 func _hazard() -> void:
 	_hazard_x = anchor.x if _wave else _rider.global_position.x
+	if _wave:
+		_wind_dir = 1.0 if _rider.global_position.x > anchor.x else -1.0
 	_enter(Mode.AVALANCHE if _wave else Mode.CORNICE, SHEAR_TIME + (1.18 if _wave else DROP_TIME+0.26))
 	SoundManager.play_enemy_action(get_parent(),SoundManager.Action.RUSH if _wave else SoundManager.Action.FROST)
 
@@ -156,15 +163,17 @@ func _strike(delta: float) -> void:
 
 
 func _draw_back() -> void:
-	# Settle to the height of a standing parry, on the open side of the court.
-	_to = Vector2(_lane(), -69)
-	_enter(Mode.DRAW, 0.64)
-	SoundManager.play_home_bell(false)
+	# The body and the forming blade announce the next height. A miss never
+	# changes it; breaking a facet always does, even across a reversal.
+	_high = (_seal+max_shell-shell)%2 == 1
+	_to = Vector2(_lane(), -HIGH_EDGE-19.0 if _high else -69.0)
+	_enter(Mode.DRAW, 0.52 if _late else 0.64)
+	SoundManager.play_combat_bell(false)
 
 
 func _volley() -> void:
 	_thrown = 0
-	_next = 0.58 if _crossing else 0.46
+	_next = 0.58 if _high or _crossing else 0.42
 	_enter(Mode.VOLLEY,5.2)
 
 
@@ -176,7 +185,9 @@ func _shoot() -> void:
 		return
 	var sign_x := signf(gap)
 	var speed := 776.0 if _late else 652.0
-	var origin := Vector2(anchor.x + sign_x*58,-AIM_HEIGHT)
+	var origin := Vector2(anchor.x + sign_x*58,-HIGH_EDGE if _high else -AIM_HEIGHT)
+	if _high:
+		_breakers.append(Vector2(origin.x,speed*sign_x))
 	cast.emit(to_global(origin),Vector2(sign_x,0),speed,74 if _late else 65)
 	_thrown += 1
 	if _thrown == 3:
@@ -184,14 +195,34 @@ func _shoot() -> void:
 		return
 	# A long and two short bell strokes; mirror the spacing across the court.
 	var short := _thrown == 1 if _crossing else _thrown == 2
-	if _late:
+	if _high:
+		_next = time + (1.18 if short else 1.44)
+	elif _late:
 		_next = time + (0.72 if short else 1.19)
 	else:
 		_next = time + (0.87 if short else 1.17)
 
 
+# Each high edge travels with a low lip of snow. The lip cannot be
+# parried; it breaks up when the corresponding facet shatters.
+func _roll(delta: float) -> void:
+	var p := to_local(_rider.global_position)
+	for i in range(_breakers.size()-1,-1,-1):
+		var front := _breakers[i]
+		front.x += front.y*delta
+		if absf(p.x-front.x)<42 and p.y > -BREAKER_HEIGHT-15:
+			_rider.take_damage(89 if _late else 78,to_global(Vector2(front.x,-34)),"卷雪",RiderImpact.HEAVY)
+			_breakers.remove_at(i)
+		elif absf(front.x-CENTER)>Hall.BOUNDS.size.x*0.5+85:
+			_breakers.remove_at(i)
+		else:
+			_breakers[i] = front
+
+
 func advance(delta: float, enraged: bool, blade_in_flight: bool) -> void:
 	_late = enraged
+	if not _breakers.is_empty():
+		_roll(delta)
 	_age += delta
 	time = minf(duration,time+delta)
 	_impact = maxf(0.0,_impact-delta*5.6)
@@ -211,10 +242,10 @@ func advance(delta: float, enraged: bool, blade_in_flight: bool) -> void:
 		Mode.CORNICE,Mode.AVALANCHE:
 			_charge = smoothstep(0.0,SHEAR_TIME,time)
 			if time >= SHEAR_TIME and time-delta < SHEAR_TIME:
-				SoundManager.play_ice_crack()
+				SoundManager.play_ice_strike()
 			_strike(delta)
 			if t >= 1.0:
-				if _wave and _late:
+				if _wave and _late and not _crossing:
 					_wave = false
 					_hazard()
 				else:
@@ -232,6 +263,7 @@ func advance(delta: float, enraged: bool, blade_in_flight: bool) -> void:
 			anchor = _from.lerp(_to,smoothstep(0.0,0.46,time))
 			anchor.y += 5.0*sin(_age*5)
 			if t >= 1.0:
+				_seal += 1
 				max_shell = FACETS+1 if _late else FACETS
 				shell = max_shell
 				_left_edge = 0
@@ -261,14 +293,16 @@ func return_edge(from_left: bool) -> bool:
 	_block = 0.0
 	shell -= 1
 	_impact = 1.0
-	SoundManager.play_ice_crack()
+	_breakers.clear()
+	# The returning blade already supplies the impact. Ring only on exposure.
 	if shell == 0:
 		var gap := _rider.global_position.x - anchor.x
-		_to = Vector2(anchor.x+signf(gap)*maxf(0,absf(gap)-216),-66)
-		_enter(Mode.OPEN, 2.38 if not _late else 2.04)
-		SoundManager.play_home_bell(true)
+		_to = Vector2(anchor.x+signf(gap)*maxf(0,absf(gap)-296),-66)
+		_enter(Mode.OPEN, 2.10 if not _late else 1.82)
 	elif max_shell > FACETS and shell == FACETS:
 		_reverse()
+	else:
+		_draw_back()
 	return true
 
 
@@ -345,8 +379,15 @@ func _draw() -> void:
 			var drift := Vector2.UP.rotated((i-3)*0.47)*(67.0+i%3*18)*age
 			drift.y += 93*age*age
 			_paint(FANG,_crack+drift,Vector2(12,24)*_splinter,i+age*7,Color.WHITE)
+	for front in _breakers:
+		var direction := signf(front.y)
+		_paint(SURGE,Vector2(front.x-direction*31,-BREAKER_HEIGHT*0.45),
+				Vector2(174,BREAKER_HEIGHT),0,Color.WHITE,direction)
 	if mode == Mode.VOLLEY:
 		var sign_x := signf(_rider.global_position.x-anchor.x)
-		var origin := Vector2(anchor.x+sign_x*65,-AIM_HEIGHT)
+		var origin := Vector2(anchor.x+sign_x*65,-HIGH_EDGE if _high else -AIM_HEIGHT)
+		if _high:
+			var h := BREAKER_HEIGHT*(0.25+0.75*_charge)
+			_paint(SURGE,Vector2(anchor.x+sign_x*27,-h*0.45),Vector2(174,h),0,white,sign_x)
 		_paint(SEED,origin,Vector2(15,44)*_charge,PI*0.5,white)
 	draw_set_transform(Vector2.ZERO)

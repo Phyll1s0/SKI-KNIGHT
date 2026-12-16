@@ -64,6 +64,8 @@ func keys_for(boss: W) -> Array:
 		if rider.velocity.y>=0 and dx<160 and gap*rider._facing < 0:
 			keys.append(toward)
 	if state == W.State.SET:
+		if move == W.Move.REAP and remaining < 0.23:
+			_jump = _frame + 14
 		if move == W.Move.TALONS and age >= 7:
 			_jump = _frame + 16
 		if move in [W.Move.TRACE,W.Move.CARVE] and remaining < 0.17:
@@ -84,8 +86,14 @@ func keys_for(boss: W) -> Array:
 		if (state == W.State.VAULT and age >= 34) or state == W.State.DROP:
 			keys = [KEY_S]
 			_jump = _frame + 14
-		if state == W.State.OPEN and dx<142:
-			keys = [KEY_S] if dx>86 else [away]
+		if state == W.State.OPEN:
+			if age == 0:
+				_run = away
+			keys = [_run] if age < 43 else [KEY_S]
+			# Leave time to land before the claw sequence. A late jump clears
+			# the second fracture but costs the aerial dodge on the return.
+			if boss.time >= W.Weather.SECOND_FALL-0.25 and rider.is_on_floor():
+				_jump = _frame + 22
 	if catch_ice:
 		if state in [W.State.CAST,W.State.VAULT]:
 			keys = [toward,KEY_S]
@@ -121,6 +129,8 @@ func _storm(boss: W, close: Array, toward: Key) -> Array:
 			_cut(keys)
 	else:
 		keys = [KEY_S,toward]
+		if t.mode == T.Mode.VOLLEY and t._high and t._next-t.time < 0.14 and p.is_on_floor():
+			_jump = _frame + 34
 		_parry(keys,boss)
 	if _frame <= _jump:
 		keys.append(KEY_SPACE)
