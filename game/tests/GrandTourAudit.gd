@@ -1206,74 +1206,26 @@ func _after_crown() -> bool:
 	if not boss:
 		_fail("no echo after the mentor's handover")
 		return false
+	var drill := preload("res://tests/WhiteNightDrill.gd").new()
 	var phases := {}
-	var moves := {}
-	var old := -1
-	var since := 0
-	var dodge := -1
-	var run_direction := KEY_D
 	var low := GameManager.player_hp
-	for frame in 16000:
+	for frame in 30000:
 		if not is_instance_valid(boss) or boss.hp <= 0 or not is_instance_valid(rider) or rider._is_dead:
 			break
 		if not phases.has(boss.phase):
 			phases[boss.phase] = [frame, rider.hp]
 		low = mini(low,rider.hp)
-		var gap := boss.position.x - rider.position.x
-		var dx := absf(gap)
-		var toward := KEY_D if gap > 0 else KEY_A
-		var away := KEY_A if gap > 0 else KEY_D
-		var move := boss.move
-		var state := boss.state
-		if old != state:
-			since = 0
-			old = state
-			if state == W.State.COIL:
-				moves[move] = moves.get(move,0)+1
-		var keys := [toward] if dx > 98 or gap*rider._facing < 0 else [KEY_S]
-		var remaining := boss.duration - boss.time
-		if state == W.State.COIL:
-			if remaining < 0.31 and move in [W.Move.TRACE, W.Move.CARVE, W.Move.TALONS]:
-				dodge = frame + 9
-			if move == W.Move.LAST_EDGE and dx < 128:
-				keys = [KEY_S] if gap*rider._facing > 0 else [toward]
-			if move == W.Move.SHIELD:
-				# A single jump clears the edge, not the crest of the shield.
-				if remaining >= 0.31: dodge = frame + 2
-				elif remaining > 0.26: dodge = frame - 1
-				else: dodge = frame + 16
-		if move == W.Move.HAMMER:
-			if state == W.State.VAULT and since < 34:
-				if since == 0: run_direction = KEY_D if rider.position.x < W.CENTER else KEY_A
-				keys = [run_direction]
-			if (state == W.State.VAULT and since > 33) or state == W.State.DROP:
-				keys = [KEY_S]
-				dodge = frame + 15
-			if state == W.State.OPEN and dx < 142:
-				keys = [KEY_S] if dx > 86 else [away]
-		if state == W.State.SET:
-			if move == W.Move.TALONS and since >= 8:
-				dodge = frame + 18
-			if move in [W.Move.TRACE, W.Move.CARVE] and remaining < 0.2:
-				dodge = frame + 17
-		if move == W.Move.BLADES and state in [W.State.VAULT,W.State.CAST] and boss.phase > 1:
-			if dx < 235: keys = [KEY_S] if dx > 157 else [away]
-			if state == W.State.VAULT: dodge = frame - 1
-			if state == W.State.CAST and dx < 320 and since in [9,39,66]: dodge = frame + 10
-		if frame <= dodge: keys.append(KEY_SPACE)
-		# Stop chaining attacks to catch the blade, then cut through its charge.
-		var edge := move == W.Move.LAST_EDGE and state in [W.State.COIL,W.State.TRACK,W.State.STORM]
-		if (edge and state == W.State.COIL and since >= 18 and (since-18)%17 == 0) or (not edge and frame%17 == 0):
-			keys.append(KEY_J)
-		_hold(keys)
-		since += 1
+		_hold(drill.keys_for(boss))
 		await _frames(1)
 	_hold([])
-	print("ECHO DUEL ", phases, " LOW ",low," LEFT ", GameManager.player_hp," MOVES ",moves)
+	print("ECHO DUEL ", phases, " LOW ",low," LEFT ", GameManager.player_hp,
+		" MOVES ",drill.moves," HAZARDS ",drill.modes)
 	if not GameManager.has_story_flag(Fate.CLEAR):
 		_fail("lost white night: %d" % (boss.hp if is_instance_valid(boss) else -1))
 		return false
-	_expect(phases.keys() == [1,2,3] and moves.size() == W.Move.size(), "all three phases and all seven moves")
+	_expect(phases.keys() == [1,2,3] and drill.moves.size() == W.Move.size(), "three phases and seven moves")
+	for mode in [W.Tempest.Mode.AVALANCHE,W.Tempest.Mode.CORNICE,W.Tempest.Mode.REVERSE,W.Tempest.Mode.OPEN]:
+		_expect(drill.modes.has(mode), "storm: " + W.Tempest.Mode.keys()[mode])
 	_expect(not GameManager.has_story_flag(Fate.RIFT) and not GameManager.has_story_flag(Fate.PRINT),
 		"the sky clears without developing the photograph")
 	await _frames(317)

@@ -1,95 +1,143 @@
 extends Node2D
 
-# The mirror uses the rider's real ski mounts and in-between cels. Its playback
-# clock belongs to the move, so a stopped frame can never advance the blade.
-const Rider := preload("res://scripts/player/RiderVisuals.gd")
-const Boards := preload("res://scripts/player/TwinSkis.gd")
-const TEXTURE := preload("res://assets/generated/animation/alpine_rider_motion.webp")
-const TINTS := [Color("#79dfff"),Color("#b7a3ff"),Color("#ff957a")]
-const RATIO := 0.94
-# The skier tucks her chin to her chest in a carve. The visor doesn't follow the collar.
-const VISOR := [
-	Vector2(141,49),Vector2(159,62),Vector2(169,78),Vector2(164,100),Vector2(173,72),Vector2(109,68),
-	Vector2(149,80),Vector2(143,95),Vector2(169,78),Vector2(169,76),Vector2(166,76),Vector2(164,77),
-	Vector2(156,66),Vector2(154,76),Vector2(164,79),Vector2(163,78),Vector2(170,44),Vector2(163,42),
-	Vector2(170,49),Vector2(158,43),Vector2(170,56),Vector2(181,68),Vector2(185,77),Vector2(173,62),
-	Vector2(149,55),Vector2(165,54),Vector2(167,43),Vector2(167,45),Vector2(165,46),Vector2(161,59),
-	Vector2(164,70),Vector2(164,70),Vector2(170,68),Vector2(172,60),Vector2(166,62),Vector2(175,63),
-	Vector2(183,73),Vector2(176,87),Vector2(174,88),Vector2(180,70),Vector2(172,59),Vector2(165,78),
-	Vector2(161,76),Vector2(146,87),Vector2(153,98),Vector2(166,90),Vector2(163,78),Vector2(162,70),
-	Vector2(171,76),Vector2(168,87),Vector2(155,60),Vector2(126,83),Vector2(117,63),Vector2(167,79),
-	Vector2(136,67),Vector2(125,80),Vector2(165,76),Vector2(160,72),Vector2(154,70),Vector2(159,78)]
-var image := Sprite2D.new()
-var skis := Boards.new()
-var wash := ShaderMaterial.new()
-var _last := ""
-var _trail_timer := 0.0
+# One anchor per drawing: midpoint between the bindings, on the lower ski edge.
+const SKATER := preload("res://assets/generated/animation/white_night_skater.webp")
+const RELICS := preload("res://assets/generated/animation/white_night_relics.webp")
+const DRAWINGS := [
+	Rect2(6,8,422,408), Rect2(450,67,412,350), Rect2(891,116,427,300), Rect2(1334,20,432,395),
+	Rect2(3,446,421,406), Rect2(443,490,447,361), Rect2(894,444,431,357), Rect2(1336,482,430,375)]
+const FEET := [Vector2(226,400), Vector2(655,391), Vector2(1112,389), Vector2(1585,399),
+	Vector2(231,823), Vector2(613,822), Vector2(1144,767), Vector2(1560,826)]
+const BELL := Rect2(23,0,576,622)
+const CLAW := Rect2(633,72,618,512)
+const BUCKLER := Rect2(73,635,506,616)
+const MALLET := Rect2(673,632,559,620)
+const TINTS := [Color("#79dfff"),Color("#cdbbff")]
+enum Part { BELL, CLAW, BUCKLER, MALLET }
+
+var _cloth := ShaderMaterial.new()
+var _ski := Sprite2D.new()
+var _clock := 0.0
+var _frame := -1
+var _phase := 1
 var _flash := 0.0
 var _kick := 0.0
+var _assembly := 0.0
+var _leader := Part.BELL
+var _force := 0.0
+var _lean := 0.0
+var _limbs := [Vector2(46,-60),Vector2(-53,-88),Vector2(-44,-48)]
 
 
 func _ready() -> void:
-	image.texture = TEXTURE
-	image.hframes = 12
-	image.vframes = 5
-	image.texture_filter = TEXTURE_FILTER_LINEAR
-	image.scale = Vector2.ONE * RATIO
-	wash.shader = preload("res://scripts/effects/WhiteNightSkin.gdshader")
-	image.material = wash
-	add_child(image)
-	image.add_child(skis)
-	skis.self_modulate = Color("#afeaff")
+	texture_filter = TEXTURE_FILTER_LINEAR
+	_ski.texture = SKATER
+	_ski.region_enabled = true
+	_cloth.shader = preload("res://scripts/effects/WhiteNightSkin.gdshader")
+	_ski.material = _cloth
+	add_child(_ski)
+	_drawing(0)
 
 
-func tint(phase: int) -> void:
-	wash.set_shader_parameter("frost", TINTS[phase - 1])
+func _drawing(index: int) -> void:
+	if _frame == index:
+		return
+	_frame = index
+	var region: Rect2 = DRAWINGS[index]
+	_ski.region_rect = region
+	_ski.offset = region.get_center() - FEET[index]
+	var atlas := SKATER.get_size()
+	_cloth.set_shader_parameter("cell", Vector4(region.position.x / atlas.x, region.position.y / atlas.y,
+		region.size.x / atlas.x, region.size.y / atlas.y))
 
 
 func hit(from_left: bool) -> void:
-	_flash = 0.095
+	_flash = 0.13
 	_kick = 1.0 if from_left else -1.0
 
 
-func pose(clip: String, time: float, side: float, delta: float, lean: float, charge: float,
-		air: bool, trail: bool) -> void:
-	if _last != clip:
-		_last = clip
-		skis.loaded = clip == "brake"
-	var frames: Array = Rider._ANIM_SEQUENCES[clip]
-	image.frame = frames[clampi(floori(time * frames.size()), 0, frames.size()-1)]
-	wash.set_shader_parameter("visor",VISOR[image.frame])
-	var left := side < 0
-	if image.flip_h != left:
-		image.flip_h = left
-		skis.refresh()
-	_flash = maxf(0.0, _flash - delta)
-	var impact := _flash / 0.095
-	wash.set_shader_parameter("focus", charge)
-	wash.set_shader_parameter("spark", impact * 0.8)
-	image.rotation = lean * side + 0.06 * _kick * impact
-	skis.pitch = skis.pitch_on(0.0) if not air else 0.0
-	image.scale = Vector2(RATIO+charge*0.03, RATIO-charge*0.075)
-	var foot := skis.contact()
-	image.position = Vector2(-foot.x * 0.55 + 8 * _kick * impact, -foot.y + 1.0)
-	if air and clip == "jump_again":
-		# Turn around the hips in flight. The ski edges only anchor take-off and landing.
-		var lift := smoothstep(0.0,0.18,time) * smoothstep(0.0,0.18,1.0-time)
-		image.position = image.position.lerp(Vector2(0,-80),lift)
-	_trail_timer -= delta
-	if trail and _trail_timer <= 0:
-		_trail_timer = 0.052
-		var after := Sprite2D.new()
-		after.texture = image.texture
-		after.hframes = image.hframes
-		after.vframes = image.vframes
-		after.frame = image.frame
-		after.flip_h = image.flip_h
-		after.material = wash
-		after.z_index = -1
-		after.self_modulate.a = 0.31
-		add_child(after)
-		after.top_level = true
-		after.global_transform = image.global_transform
-		var melt := after.create_tween()
-		melt.tween_property(after, "self_modulate:a", 0.0, 0.18)
-		melt.tween_callback(after.queue_free)
+func ride(frame: int, side: float, delta: float, lean: float, charge: float, in_air: bool) -> void:
+	_clock += delta
+	_flash = maxf(0,_flash-delta)
+	var hit_ratio := _flash / 0.13
+	_drawing(frame)
+	_cloth.set_shader_parameter("impact",hit_ratio)
+	_cloth.set_shader_parameter("charge",charge)
+	_cloth.set_shader_parameter("gust",_clock*12)
+	# Keep one continuous centre of mass across the lean, check and slash cels.
+	var bank := sin(4.5*_clock) * 0.014
+	var bend := 1.0 + bank - 0.085*charge
+	var size := Vector2(side*0.425,0.425*bend)
+	var angle := lean * side + 0.09 * _kick * hit_ratio
+	var recoil := Vector2(_kick*hit_ratio*6,0)
+	if in_air:
+		var pivot := Vector2(0,-62)
+		_ski.transform = Transform2D(angle,pivot-pivot.rotated(angle)+recoil).scaled_local(size)
+	else:
+		# Lean above the bindings. Rotating the whole sprite buries the ski tails.
+		_ski.transform = Transform2D(Vector2(size.x,0),Vector2.DOWN.rotated(angle)*size.y,recoil)
+
+
+# The bell comes loose from the skis. The three outer pieces have inertia;
+# which one swings forward is the tell for the next attack.
+func assemble(stage: int, side: float, delta: float, lead: Part, power: float, tilt: float, formation := 1.0) -> void:
+	_phase = stage
+	_clock += delta
+	_flash = maxf(0,_flash-delta)
+	_assembly = formation
+	_ski.visible = stage == 2 and formation < 0.55
+	if _ski.visible:
+		_ski.modulate.a = 1.0 - smoothstep(0.0,0.55,formation)
+		var rise := Vector2.UP*38*formation
+		_ski.transform = Transform2D(-0.6*side*formation,rise).scaled_local(Vector2(side,1)*0.425)
+	_leader = lead
+	_force = power
+	_lean = tilt
+	var facing := side * (1.0 - 0.12*power)
+	var targets := [Vector2(54,-68),Vector2(-52,-97),Vector2(-50,-50)]
+	match lead:
+		Part.CLAW:
+			targets[0] = Vector2(55+37*power, -61-20*power)
+		Part.BUCKLER:
+			targets[0] = Vector2(-46,-84)
+			targets[1] = Vector2(51+19*power,-86-8*power)
+		Part.MALLET:
+			targets[2] = Vector2(48,-65-105*power)
+	for i in 3:
+		var point: Vector2 = targets[i]
+		point.x *= facing
+		point.y += sin(_clock*3.7+i*2.1)*7
+		_limbs[i] = _limbs[i].lerp(point, 1.0-exp(-delta*16))
+	queue_redraw()
+
+
+func _part(rect: Rect2, at: Vector2, span: float, tilt: float, facing: float, light: float) -> void:
+	var size := rect.size * (span / rect.size.y)
+	draw_set_transform(at,tilt,Vector2(facing,1))
+	var tint := Color.WHITE * (light + _flash*6)
+	tint.a = smoothstep(0.0,0.44,_assembly)
+	draw_texture_rect_region(RELICS,Rect2(-size*0.5,size),rect,tint)
+
+
+func _draw() -> void:
+	if _phase == 1 or _assembly <= 0:
+		return
+	var outward := (1.0-_assembly)*1.9
+	var center := Vector2(_kick*_flash*52,-87+sin(_clock*3.4)*4)
+	var lead := int(_leader)-1
+	for i in 3:
+		if i != lead:
+			_limb(i,center,outward,false)
+	_part(BELL, center, 155, _lean+sin(_clock*2.2)*0.052, 1.0, 1.05)
+	if lead >= 0:
+		_limb(lead,center,outward,true)
+	draw_set_transform(Vector2.ZERO)
+
+
+func _limb(i: int, center: Vector2, outward: float, leading: bool) -> void:
+	var point: Vector2 = _limbs[i]
+	var direction := 1.0 if point.x >= 0 else -1.0
+	var pulse := _force if leading else 0.0
+	var h: float = [64,86,81][i] + [28,94,46][i]*pulse
+	_part([CLAW,BUCKLER,MALLET][i],point+(point-center)*outward, h,
+		0.12*sin(_clock*4+i)+outward*direction,direction,1.1+pulse*0.5 if leading else 0.66)

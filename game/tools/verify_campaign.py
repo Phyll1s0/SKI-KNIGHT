@@ -14,7 +14,7 @@ SUITES = {
     "audio": ("VisualAudio", "KeeperChamber", "TrailRetry", "ScoreExit"),
     "flow": ("CampaignLifecycle", "CampaignRoute", "MapGateFlow", "TrailStation", "FieldFolio", "PackLedger", "RefitJourney", "Achievements", "Homecoming",
              "TrailLab", "BellChronicle", "AtlasCourse", "MailCoach", "Waystone", "BookPin",
-             "GrandTour", "RidgeFloor", "RidgeJourney", "PassExtension", "CourseRun", "CompassJourney", "WindPace"),
+             "GrandTour", "WhiteNight", "RidgeFloor", "RidgeJourney", "PassExtension", "CourseRun", "CompassJourney", "WindPace"),
     "animation": ("VisualAudio", "Blade", "EnemyState", "RiderRecovery", "LatePatrol",
                   "RegionalRoster", "AlpineDuel", "FoundryCombat", "Workshop", "MotionContinuity"),
 }

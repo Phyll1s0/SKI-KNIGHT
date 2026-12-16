@@ -11,6 +11,8 @@ const REQUIRED := [
 	"assets/generated/animation/mentor_handover.webp", "assets/generated/animation/mentor_homebound.webp",
 	"assets/generated/backgrounds/white_night_court.webp", "assets/generated/backgrounds/crown_starlight.webp",
 	"assets/generated/effects/white_night_forms.webp", "assets/generated/foregrounds/crown_heirlooms.webp",
+	"assets/generated/animation/white_night_skater.webp", "assets/generated/animation/white_night_relics.webp",
+	"assets/generated/backgrounds/white_night_maw.webp", "assets/generated/effects/white_night_heart.webp",
 	"assets/generated/foregrounds/ending_medals.webp", "assets/generated/cg/five_station_dawn.webp",
 	"assets/sounds/music/white_night.ogg", "assets/sounds/music/white_night_rise.ogg",
 	"assets/generated/foregrounds/mine_beacons.webp", "assets/generated/foregrounds/slate_icewall.webp",

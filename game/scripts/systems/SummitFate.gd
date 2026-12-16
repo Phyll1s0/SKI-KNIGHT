@@ -35,6 +35,10 @@ static func qualified() -> Tier:
 
 
 static func crown_broken() -> Tier:
+	# A pre-upgrade save may have a pending rift but incomplete archive data.
+	# The freshly defeated mentor must still be able to release that route.
+	if GameManager.has_story_flag(RIFT):
+		return Tier.AURORA
 	var tier := qualified()
 	if tier == Tier.AURORA:
 		GameManager.set_story_flag(RIFT)

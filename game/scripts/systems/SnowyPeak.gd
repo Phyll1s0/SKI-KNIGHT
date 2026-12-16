@@ -598,7 +598,7 @@ func _on_final_boss_trigger_body_entered(body: Node) -> void:
 		return
 	if GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG):
 		if GameManager.has_story_flag(Fate.RIFT):
-			_duel.retry()
+			_duel.challenge.call_deferred()
 		return
 	_lock_final_boss_arena()
 	var trigger := _get_final_boss_trigger()
