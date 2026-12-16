@@ -3,7 +3,6 @@ extends CharacterBody2D
 # 高机动性：扑跳冲击 + 近战抓击，死亡掉落「平行式滑雪」技能
 
 signal defeated
-signal _intro_settled
 
 const _PLACEHOLDER_VISUALS := preload("res://scripts/systems/BossPlaceholderVisuals.gd")
 const Windup := preload("res://scripts/systems/BossAttackTelegraph.gd")
@@ -286,7 +285,10 @@ func play_narrative_intro_pose() -> void:
 	_change_state(State.POUNCE_WINDUP)
 	if _using_generated_sheet:
 		_score_entry()
-		await _intro_settled
+	else:
+		_finish_intro()
+
+func _finish_intro() -> void:
 	_combat_grace_timer = maxf(_combat_grace_timer, 1.25)
 	_recovery_duration = 0.70
 	_narrative_intro_active = false
@@ -302,7 +304,7 @@ func _settle_intro() -> void:
 	_spawn_narrative_scratch_marks()
 	var settle := create_tween()
 	settle.tween_method(_score_ice, 1.0, 2.0, 0.30)
-	settle.finished.connect(_intro_settled.emit)
+	settle.finished.connect(_finish_intro)
 
 func _score_ice(t: float) -> void:
 	if t <= 1.0:

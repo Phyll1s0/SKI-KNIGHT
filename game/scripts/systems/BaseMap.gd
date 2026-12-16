@@ -566,7 +566,7 @@ func _get_collision_exclude(body: Node2D) -> Array[RID]:
 func register_court(room: String, flag: String, mouth: Vector2) -> void:
 	_court_id = room
 	_court_flag = flag
-	# Only the death transition targets this entrance. Never move the saved camp.
+	# A retry or resumed crossing lands outside. Never move the saved camp.
 	if SceneManager.get_spawn_point_name() == SceneManager.COURT_RETRY:
 		_player.travel_rescue_passage(mouth + Vector2.UP * 29)
 		_player.get_node("Camera2D").reset_smoothing()

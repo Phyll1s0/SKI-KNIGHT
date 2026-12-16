@@ -609,7 +609,7 @@ func _on_final_boss_trigger_body_entered(body: Node) -> void:
 		GameManager.set_story_flag(_FINAL_BOSS_INTRO_SEEN_FLAG, true)
 		$HUD.show_echo(Book.CROWN_QUESTION, "雪王")
 		if is_instance_valid(_snow_king) and _snow_king.has_method("play_narrative_intro_pose"):
-			await _snow_king.play_narrative_intro_pose()
+			_snow_king.play_narrative_intro_pose()
 
 func _record_final_boss_identity() -> void:
 	StoryLogManager.record_entry(

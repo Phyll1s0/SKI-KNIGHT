@@ -74,6 +74,10 @@ static func _file(scene: String) -> String:
 	return "res://scenes/maps/" + scene + ".tscn"
 
 
+static func return_position(stage: String) -> Vector2:
+	return STOPS[stage].land + Vector2.UP * 26
+
+
 static func install(map: Node2D) -> void:
 	var stage := map.scene_file_path.get_file().get_basename()
 	if not STOPS.has(stage):
@@ -82,7 +86,7 @@ static func install(map: Node2D) -> void:
 	var berth := SPAWN.new()
 	berth.name = RETURN
 	berth.point_name = RETURN
-	berth.position = port.land + Vector2.UP * 26
+	berth.position = return_position(stage)
 	map.add_child(berth)
 	if SceneManager.get_spawn_point_name() == RETURN:
 		# Do not leave a future death/load pointing behind the pass just exited.

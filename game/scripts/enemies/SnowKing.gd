@@ -32,7 +32,6 @@ var _cast_axis := Vector2.RIGHT
 const _GENERATED_SPRITE_SCALE := Vector2(1.32, 1.32)
 
 signal defeated
-signal _intro_settled
 
 # ── Stats ──────────────────────────────────────────────────
 @export var max_hp: int = 1650
@@ -247,7 +246,10 @@ func play_narrative_intro_pose() -> void:
 	_change_state(State.BLIZZARD_CAST)
 	if _using_generated_sheet:
 		_crown_entry()
-		await _intro_settled
+	else:
+		_finish_intro()
+
+func _finish_intro() -> void:
 	_combat_grace_timer = maxf(_combat_grace_timer, 1.5)
 	_recovery_duration = 0.85
 	_narrative_intro_active = false
@@ -268,7 +270,7 @@ func _settle_intro(rest_modulate: Color) -> void:
 	settle.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	settle.tween_method(_raise_crown, 1.0, 0.0, 0.42)
 	settle.tween_property(sprite, "modulate", rest_modulate, 0.42)
-	settle.finished.connect(_intro_settled.emit)
+	settle.finished.connect(_finish_intro)
 
 func _raise_crown(t: float) -> void:
 	POSES.quarter(sprite,"king",[0,3,6,8],t)

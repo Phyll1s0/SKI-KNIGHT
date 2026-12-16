@@ -32,7 +32,6 @@ enum State {
 }
 
 signal defeated
-signal _intro_settled
 
 @export var max_hp := 1030
 @export var march_speed := 112.0
@@ -135,7 +134,9 @@ func play_narrative_intro_pose() -> void:
 	_set_facing(_player.position.x-position.x if is_instance_valid(_player) else -1.0)
 	_pivot.turn(sprite,false,SOLE,0)
 	_raise_seal()
-	await _intro_settled
+
+
+func _finish_intro() -> void:
 	_narrative_intro_active = false
 	_combat_grace_timer = 1.35
 	_recover(0.75)
@@ -147,7 +148,7 @@ func _raise_seal() -> void:
 	entry.tween_method(_lift_seal,0.0,1.0,0.42)
 	entry.tween_callback(_stamp)
 	entry.tween_method(_lift_seal,1.0,0.0,0.34)
-	entry.finished.connect(_intro_settled.emit)
+	entry.finished.connect(_finish_intro)
 
 
 func _lift_seal(t: float) -> void:

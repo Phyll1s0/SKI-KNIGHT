@@ -635,7 +635,7 @@ func _enter_crucible() -> void:
 		GameManager.set_story_flag(_BOSS3_INTRO_SEEN_FLAG, true)
 		$HUD.show_echo("第三锁搬链者 · 脊背上的横梁", "奥尔玛")
 		if is_instance_valid(_boss3) and _boss3.has_method("play_narrative_intro_pose"):
-			await _boss3.play_narrative_intro_pose()
+			_boss3.play_narrative_intro_pose()
 
 func _record_boss3_identity() -> void:
 	StoryLogManager.record_entry(

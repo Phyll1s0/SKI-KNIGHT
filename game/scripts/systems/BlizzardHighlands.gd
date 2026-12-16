@@ -289,7 +289,7 @@ func _enter_chapel() -> void:
 		GameManager.set_story_flag(_BOSS2_INTRO_SEEN_FLAG, true)
 		$HUD.show_echo("风门巫师 · 逆风执杖", "赫尔岑")
 		if is_instance_valid(_boss2) and _boss2.has_method("play_narrative_intro_pose"):
-			await _boss2.play_narrative_intro_pose()
+			_boss2.play_narrative_intro_pose()
 
 func _record_boss2_identity() -> void:
 	StoryLogManager.record_entry(

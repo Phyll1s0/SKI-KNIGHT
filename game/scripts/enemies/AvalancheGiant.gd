@@ -12,7 +12,6 @@ const Pivot := preload("res://scripts/effects/VaultPivot.gd")
 const _GENERATED_SPRITE_SCALE := Vector2(1.08, 1.08)
 
 signal defeated
-signal _intro_settled
 
 @export var max_hp: int = 1490
 @export var punch_damage: int = 37
@@ -268,7 +267,10 @@ func play_narrative_intro_pose() -> void:
 	_change_state(State.SLAM_LAND)
 	if _using_generated_sheet:
 		_haul_entry()
-		await _intro_settled
+	else:
+		_finish_intro()
+
+func _finish_intro() -> void:
 	_combat_grace_timer = maxf(_combat_grace_timer, 1.35)
 	_recovery_duration = 0.80
 	_narrative_intro_active = false
@@ -287,7 +289,7 @@ func _settle_intro() -> void:
 	_spawn_narrative_chains()
 	var settle := create_tween()
 	settle.tween_method(_set_chain_pull, 2.0, 3.0, 0.34)
-	settle.finished.connect(_intro_settled.emit)
+	settle.finished.connect(_finish_intro)
 
 func _set_chain_pull(t: float) -> void:
 	if t < 1.0:
