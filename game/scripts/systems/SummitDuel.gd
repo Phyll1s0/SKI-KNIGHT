@@ -19,7 +19,7 @@ var _returning := false
 
 func _ready() -> void:
 	peak = get_parent()
-	crown = Relic.place(peak, "BrokenCrown", Vector2(3460,FLOOR_Y-14), "再试一程", _challenge)
+	crown = Relic.place(peak, "BrokenCrown", Vector2(3460,FLOOR_Y-14), "再试一程", challenge)
 	crown.z_index = -1
 	Relic.prop(crown, Relic.CROWN, Vector2.DOWN*23, 55)
 	crown.visible = GameManager.has_story_flag("final_boss_defeated")
@@ -27,11 +27,8 @@ func _ready() -> void:
 		peak.get_node("KeeperChamber").open_sky(true, true)
 
 
-func _challenge() -> void:
+func challenge() -> void:
 	if active or not crown.visible or not GameManager.has_story_flag("final_boss_defeated"):
-		return
-	if GameManager.has_story_flag(Fate.RIFT):
-		retry()
 		return
 	_seal()
 	_returning = true
@@ -76,6 +73,10 @@ func _mentor() -> Mentor:
 
 
 func after_crown() -> void:
+	# An unfinished rift remembers the route, never a win for this attempt.
+	if not is_instance_valid(peak._snow_king) or not peak._snow_king._is_dead:
+		return
+	var retrying := GameManager.has_story_flag(Fate.RIFT)
 	var tier := Fate.crown_broken()
 	# No late snowball can land during the handover or follow the rider out.
 	for child in peak.get_children():
@@ -92,7 +93,7 @@ func after_crown() -> void:
 		guide.unmask(Vector2(x,FLOOR_Y),player_x < x)
 	if tier == Fate.Tier.AURORA:
 		if _returning:
-			_rift(false)
+			_rift(retrying)
 		else:
 			create_tween().tween_callback(_rift.bind(false)).set_delay(3.1)
 	else:
@@ -104,13 +105,6 @@ func after_crown() -> void:
 			peak.get_node("HUD").show_echo(answer, "师父")
 	peak.refresh_home_pass()
 	SaveSystem.save()
-
-
-func retry() -> void:
-	if active or not GameManager.has_story_flag(Fate.RIFT):
-		return
-	_seal()
-	_rift.call_deferred(true)
 
 
 func _rift(again: bool) -> void:
@@ -139,7 +133,10 @@ func _send_in() -> void:
 	shadow = Echo.new()
 	shadow.name = "WhiteNightEcho"
 	shadow.rider = rider
-	shadow.position = Vector2(4060 if rider.position.x < Hall.BOUNDS.get_center().x else 3260, FLOOR_Y)
+	# The handover can finish at either wall. Leave room for both sets of skis
+	# inside the camera, even if the rider stops moving during the handover.
+	var side := 1.0 if rider.position.x < Hall.BOUNDS.get_center().x else -1.0
+	shadow.position = Vector2(rider.position.x + side*466, FLOOR_Y)
 	shadow.defeated.connect(_clear_sky, CONNECT_ONE_SHOT)
 	peak.add_child(shadow)
 

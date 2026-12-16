@@ -4,6 +4,8 @@ const Fate := preload("res://scripts/systems/SummitFate.gd")
 const Hall := preload("res://scripts/systems/KeeperChamber.gd")
 const Mentor := preload("res://scripts/systems/HomewardMentor.gd")
 const Echo := preload("res://scripts/enemies/WhiteNightEcho.gd")
+const T := Echo.Tempest
+const Impact := preload("res://scripts/systems/BladeImpact.gd")
 const Peak := preload("res://scenes/maps/SnowyPeak.tscn")
 const WEST := Fate.Relay.WEST
 const NORTH := Fate.Relay.NORTH
@@ -129,14 +131,7 @@ func _rematch() -> void:
 			"the mentor braces against the return door, not the far wall")
 	_expect(boss._weather.global_position.is_equal_approx(Vector2(Hall.BOUNDS.position.x,Hall.THRESHOLD.y)),
 			"wind and ice share the chamber floor")
-	for phase in [2,3]:
-		boss.take_damage(99999)
-		var fence: int = boss.hp
-		boss.take_damage(99999)
-		_expect(boss.phase == phase and boss.hp == fence and boss.hp > 0 and not boss.has_solid_body(),
-				"an overkill blow cannot skip phase %d" % phase)
-		await _frames(170 if phase == 2 else 118)
-		_expect(boss.has_solid_body(), "the next set can be answered")
+	await _threshold(boss,2)
 	boss._coil(Echo.Move.LAST_EDGE)
 	for n in 3:
 		_expect(boss.register_player_melee_hit(0.0) == (n == 2), "a three-cut answer")
@@ -148,6 +143,12 @@ func _rematch() -> void:
 	boss._coil(Echo.Move.LAST_EDGE)
 	boss.returned_frost()
 	_expect(boss.state == Echo.State.BREAK, "a returned blade breaks the cast")
+	await _threshold(boss,3)
+	if not await _shield(boss):
+		get_tree().current_scene = self
+		peak.queue_free()
+		await _frames(3)
+		return
 	boss.take_damage(99999)
 	await _frames(15)
 	_expect(door.rider == p and not peak.can_retry_court() and GameManager.has_story_flag(Fate.CLEAR)
@@ -163,6 +164,12 @@ func _rematch() -> void:
 	Fate.arrive()
 	_expect(Fate.ending() == Fate.Tier.AURORA and GameManager.has_story_flag(Fate.LIGHTS) and not GameManager.has_story_flag(Fate.PRINT),
 			"three endings; the shutter is separate")
+	p.travel_rescue_passage(signpost.position + Vector2.UP*13)
+	await _frames(65)
+	_press_interact()
+	await _frames(78)
+	_expect(peak.has_node("SnowKingBoss") and not peak.has_node("WhiteNightEcho") and door.rider == null,
+		"the broken crown still starts with the mentor after the hidden ending")
 	GameManager.set_story_flag(NORTH,false)
 	Fate.crown_broken()
 	Fate.arrive()
@@ -170,6 +177,96 @@ func _rematch() -> void:
 	get_tree().current_scene = self
 	peak.queue_free()
 	await _frames(3)
+
+
+func _threshold(boss: Echo, next: int) -> void:
+	boss.take_damage(99999)
+	var fence := boss.hp
+	boss.take_damage(99999)
+	_expect(boss.phase == next and boss.hp == Echo.LIMIT[next-1] and boss.hp == fence and not boss.has_solid_body(),
+			"overkill cannot skip phase %d" % next)
+	await _frames(ceili(boss.duration * 60) + 4)
+	_expect(boss.has_solid_body(), "the next set can be answered")
+
+
+func _shield(boss: Echo) -> bool:
+	var storm := boss.tempest
+	var hp := boss.hp
+	var rider := boss.rider
+	_expect(not boss._figure.visible and storm.shell == 2, "the last stage has no rider silhouette")
+	boss.take_damage(99999)
+	var hit := Impact.new()
+	_expect(not hit.land(boss,rider.position,Vector2.RIGHT,99999,1.0), "a banked cut cannot open the shell")
+	_expect(not boss.take_posture_damage(9999,rider.position), "no posture bypass")
+	boss.returned_frost()
+	_expect(boss.hp == hp and storm.shell == 2 and not boss.counter_open, "no damage or forged return")
+	if not await _parry_volley(boss):
+		return false
+	boss.take_damage(280,rider.position)
+	_expect(boss.hp < hp and not boss.counter_open, "the exposed seam accepts a separate strike")
+	await _frames(ceili(storm.duration*60) + 4)
+	var left := boss.hp
+	boss.take_damage(99999)
+	_expect(boss.hp == left and storm.shell == 3, "the core refreezes behind three new facets at half health")
+	return await _parry_volley(boss)
+
+
+# Use actual sword and projectile contacts in both directions. The last
+# return must never count as the first hit on the exposed core.
+func _parry_volley(boss: Echo) -> bool:
+	const KEYS := { KEY_J:"attack", KEY_SPACE:"jump", KEY_S:"brake", KEY_D:"move_right", KEY_A:"move_left" }
+	var drill := preload("res://tests/WhiteNightDrill.gd").new()
+	var storm := boss.tempest
+	var hp := boss.hp
+	var plates := {}
+	var held := []
+	var checked_foreign := false
+	var late_edge := false
+	for tick in 1100:
+		if boss.rider._is_dead or storm.mode == T.Mode.OPEN:
+			break
+		if late_edge and storm.mode != T.Mode.RETURN:
+			_expect(false, "the core left before the last reflected blade could reach it")
+			break
+		plates[storm.shell] = true
+		if not checked_foreign and storm.mode == T.Mode.VOLLEY:
+			var foreign := Echo.Shot.instantiate() as Echo.Edge
+			foreign.returned = true
+			_expect(not boss.catch_return(foreign), "only the current volley can chip the shell")
+			foreign.free()
+			checked_foreign = true
+		for blade in boss._echoes:
+			# Simulate the last blade still crossing the court at the end
+			# of the recovery timer. It must finish the actual return trip.
+			if not late_edge and storm.shell == 1 and is_instance_valid(blade) and blade.returned:
+				storm._enter(T.Mode.RETURN,0.01)
+				late_edge = true
+			if is_instance_valid(blade) and not blade.returned and not blade.is_queued_for_deletion():
+				_expect(not boss.catch_return(blade),"unreflected frost cannot be credited")
+		var keys := drill.keys_for(boss)
+		for key in held:
+			if key not in keys:
+				Input.action_release(KEYS[key])
+		for key in keys:
+			if key not in held:
+				Input.action_press(KEYS[key])
+		held = keys
+		await _frames(1)
+	for key in held:
+		Input.action_release(KEYS[key])
+	_expect(late_edge and checked_foreign and plates.size() == storm.max_shell and storm.shell == 0 \
+			and boss.hp == hp and not boss.counter_open,
+		"each returned edge removes one facet without touching health")
+	_expect(boss._echoes.is_empty(),"a volley cannot follow the rider into an opening")
+	if storm.mode != T.Mode.OPEN:
+		return false
+	boss.take_damage(99999)
+	_expect(boss.hp == hp, "a lingering hit cannot slip through the shattering ice")
+	await _frames(ceili(T.SPLIT_TIME*60)+1)
+	_expect(storm.exposed() and boss.counter_open, "the opening starts with the visible gold core")
+	if storm.max_shell == 3:
+		_expect(drill.modes.has(T.Mode.REVERSE), "the last shell crosses the court after its first return")
+	return storm.exposed()
 
 
 func _return_after_loss() -> void:
@@ -190,18 +287,35 @@ func _return_after_loss() -> void:
 	var purse := GameManager.gold
 	peak._player.travel_rescue_passage(peak.get_node("CourtMouth").position+Vector2.UP*29)
 	await _frames(55)
-	for visit in 2:
+	for visit in 4:
 		_expect(InteractionFocus.focused == peak.get_node("CourtMouth"),"retry within reach of the real entrance")
 		_press_interact()
+		await _frames(137)
+		var king = peak.get_node_or_null("SnowKingBoss")
+		_expect(king != null and not peak.has_node("WhiteNightEcho") and peak.can_retry_court(),
+				"the pending rift still requires the mentor on attempt %d" % visit)
+		if not king: break
+		peak._duel.challenge()
+		peak._duel.after_crown()
+		_expect(peak._snow_king == king and not peak.has_node("HomewardMentor"),
+			"an unfinished duel cannot be restarted or handed over while she is alive")
+		king.take_damage(9999)
 		await _frames(134)
 		var echo = peak.get_node_or_null("WhiteNightEcho")
-		_expect(echo != null and not peak.has_node("SnowKingBoss") and peak.can_retry_court(),"retry the rift, not both keepers")
+		_expect(echo != null and not peak.has_node("SnowKingBoss") and peak.can_retry_court(),
+				"the storm arrives only after this win")
 		if not echo: break
 		_expect(echo.hp == Echo.MAX_HP and echo.phase == 1 and peak._player.hp == peak._player.max_hp,
 			"one fair restart on both sides of the duel")
 		_expect(peak.get_node("CourtReturn").rider == null and peak._exit_portal_collision.disabled,
 			"the sanctuary and the descent stay sealed during the first white night")
-		if visit > 0: break
+		if visit == 3: break
+		# Test the retry route after a loss in each form. The full campaign
+		# audit fights each one through with player inputs instead.
+		await _frames(153)
+		for step in visit:
+			await _threshold(echo,step+2)
+		_expect(echo.phase == visit+1,"reached the intended form before losing")
 		var rider = peak._player
 		var lost := false
 		for frame in 4200:
@@ -209,7 +323,7 @@ func _return_after_loss() -> void:
 				lost = true
 				break
 			await _frames(1)
-		_expect(lost,"a motionless rider cannot outlast white night")
+		_expect(lost,"a motionless rider cannot outlast form %d" % (visit+1))
 		if not lost: break
 		for frame in 500:
 			await _frames(1)

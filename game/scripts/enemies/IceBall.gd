@@ -92,9 +92,18 @@ func _on_area_2d_body_entered(body: Node) -> void:
 
 func _strike(id: int) -> void:
 	var body := instance_from_id(id) as Node2D
-	if is_queued_for_deletion() or body == null:
+	if not returned or is_queued_for_deletion() or body == null:
 		return
 	var hit := Impact.new()
+	# The storm catches its own returning edge before health damage is resolved.
+	if body.has_method("catch_return") and body.catch_return(self):
+		hit.kind = Impact.Kind.BREAK
+		hit.point = global_position
+		hit.direction = direction
+		Sparks.new().play(get_parent(), hit)
+		Achievements.on_return_hit()
+		queue_free()
+		return
 	if hit.land(body, global_position, direction, damage):
 		if body.has_method("returned_frost"):
 			body.returned_frost()

@@ -3,11 +3,13 @@ extends CharacterBody2D
 signal defeated
 
 enum Move { TRACE, CARVE, BLADES, TALONS, SHIELD, HAMMER, LAST_EDGE }
-enum State { REVEAL, TRACK, COIL, PASS, SET, TURN, VAULT, CAST, DROP, OPEN, BREAK, STORM, DEAD }
+enum State { REVEAL, TRACK, COIL, PASS, SET, TURN, VAULT, CAST, DROP, OPEN, BREAK, STORM, TEMPEST, DEAD }
 
 const Hall := preload("res://scripts/systems/KeeperChamber.gd")
 const Figure := preload("res://scripts/enemies/WhiteNightFigure.gd")
 const Weather := preload("res://scripts/enemies/WhiteNightWeather.gd")
+const Tempest := preload("res://scripts/enemies/WhiteNightTempest.gd")
+const Edge := preload("res://scripts/enemies/IceBall.gd")
 const Shot := preload("res://scenes/enemies/IceBall.tscn")
 const Tracks := preload("res://scripts/player/RiderVfx.gd")
 const LEFT := Hall.BOUNDS.position.x + 79.0
@@ -15,16 +17,15 @@ const RIGHT := Hall.BOUNDS.end.x - 79.0
 const BED := Hall.THRESHOLD.y
 const CENTER := (LEFT+RIGHT)*0.5
 const FROST := Color(0.78,0.97,1.0)
-const LIMIT := [0,1320,660,0]
+const LIMIT := [0,1610,820,0]
 const SETS := [
 	[Move.TRACE,Move.CARVE,Move.BLADES],
-	[Move.TALONS,Move.SHIELD,Move.HAMMER,Move.BLADES],
-	[Move.LAST_EDGE,Move.SHIELD,Move.TALONS,Move.BLADES,Move.HAMMER],
+	[Move.TALONS,Move.SHIELD,Move.HAMMER,Move.BLADES,Move.LAST_EDGE],
 ]
 const ACTIONS := [SoundManager.Action.SWISH, SoundManager.Action.RUSH, SoundManager.Action.FROST,
 	SoundManager.Action.SWISH, SoundManager.Action.BELL, SoundManager.Action.HEAVY, SoundManager.Action.BELL]
-const WINDUP := [0.68,0.55,0.58,0.52,0.78,0.54,2.12]
-const MAX_HP := 2160
+const WINDUP := [0.56,0.47,0.49,0.46,0.68,0.48,1.82]
+const MAX_HP := 2400
 const TOUCH := preload("res://scripts/systems/KeeperContact.gd")
 var rider: CharacterBody2D
 var hp := MAX_HP
@@ -40,6 +41,7 @@ var _combat_grace_timer := 0.0
 var _narrative_intro_active := true
 var _figure := Figure.new()
 var _weather := Weather.new()
+var tempest: Tempest
 var _cursor := 0
 var _start := Vector2.ZERO
 var _goal := 0.0
@@ -48,7 +50,7 @@ var _step := 0
 var _follow := false
 var _throws := 0
 var _cracks := 0
-var _echoes: Array[Node2D] = []
+var _echoes: Array[Edge] = []
 
 
 func _ready() -> void:
@@ -62,15 +64,14 @@ func _ready() -> void:
 	core.shape = box
 	core.position.y = -58
 	add_child(core)
-	TOUCH.install(self, Vector2(53,99), 36)
+	TOUCH.install(self, Vector2(53,99), 49)
 	add_child(_figure)
 	_weather.top_level = true
 	add_child(_weather)
-	_figure.tint(1)
 	_face()
 	_change(State.REVEAL,2.35)
 	_figure.modulate.a = 0.0
-	_voice("无面的雪影压低板尖。雪面上，滑出与我一模一样的两道刃痕。")
+	_voice("旧铃底下空无一人。两道板痕，却和我的一模一样。")
 
 
 func _voice(words: String) -> void:
@@ -100,7 +101,7 @@ func _track() -> void:
 	_step = 0
 	_follow = false
 	_face()
-	_change(State.TRACK,[0.0,0.70,0.58,0.34][phase])
+	_change(State.TRACK,0.48 if phase == 1 else 0.34)
 
 
 func _coil(next: Move, linked := false) -> void:
@@ -110,17 +111,15 @@ func _coil(next: Move, linked := false) -> void:
 	_cracks = 0
 	_throws = 0
 	_face()
-	var seconds: float = WINDUP[move]
-	if phase == 3 and move != Move.LAST_EDGE:
-		seconds *= 0.89
-	_change(State.COIL,seconds)
+	_change(State.COIL,WINDUP[move] + (0.22 if linked and move == Move.TRACE else 0.0))
 	SoundManager.play_enemy_action(self,ACTIONS[move])
 
 
 # Sample the skid once. At no point during a pass is the end adjusted to
 # catch a player who reversed, jumped or carved after the blade was raised.
 func _pass() -> void:
-	var extra := 164.0 if move == Move.CARVE else 102.0
+	# Finish the return cut beside a clean landing, not on its exact centre.
+	var extra := 164.0 if move == Move.CARVE else 186.0
 	var speed := 1340.0
 	match move:
 		Move.TALONS:
@@ -159,28 +158,22 @@ func _after_pass() -> void:
 	if move == Move.TRACE or move == Move.CARVE or (move == Move.TALONS and _step < 2):
 		Tracks.snow_plume(get_parent(),global_position,0.86,false,-side,0,true,true)
 		_face()
-		_change(State.SET,0.48 if move == Move.TRACE else (0.30 if move == Move.CARVE else 0.36))
+		_change(State.SET,0.40 if move == Move.TRACE else (0.26 if move == Move.CARVE else 0.31))
 		SoundManager.play_brake_snow()
 	else:
 		_open()
 
 
 func _open() -> void:
-	if phase == 3 and not _follow:
-		match move:
-			Move.SHIELD:
-				_coil(Move.HAMMER,true)
-				return
-			Move.TALONS:
-				_coil(Move.CARVE,true)
-				return
-			Move.HAMMER:
-				_coil(Move.LAST_EDGE,true)
-				return
-	var rest := 1.0 if phase == 1 else (0.83 if phase == 2 else 0.64)
-	if move == Move.LAST_EDGE:
-		rest = 1.48
-	_change(State.OPEN,rest)
+	if not _follow:
+		if phase == 1 and move == Move.CARVE and _cursor % 2 == 0:
+			_coil(Move.TRACE,true)
+			return
+		if phase == 2 and move in [Move.SHIELD,Move.HAMMER]:
+			_coil(Move.HAMMER if move == Move.SHIELD else Move.BLADES,true)
+			return
+	var rest := 0.80 if phase == 1 else 0.61
+	_change(State.OPEN,1.30 if move == Move.LAST_EDGE else rest)
 
 
 func _swing(reach: float, height: float, amount: int, label: String) -> void:
@@ -197,32 +190,38 @@ func _travel(t: float) -> void:
 	position.x = lerpf(_start.x,_goal,t*(1.35-0.35*t))
 	if move == Move.TALONS:
 		position.y = BED-23.0*sin(t*PI)
-		_swing(115,82,51 if phase < 3 else 60,"霜爪")
+		_swing(115,82,65,"霜爪")
 	elif move == Move.SHIELD:
-		_swing(107,193,54 if phase < 3 else 64,"逆风盾浪")
+		_swing(107,193,74,"逆风盾浪")
 	elif move == Move.LAST_EDGE:
-		_swing(143,128,87,"白夜合锋")
+		_swing(143,128,94,"白夜合锋")
 	else:
-		_swing(94,83,46 if phase < 3 else 58,"切雪")
+		_swing(94,83,58,"切雪")
 	if t >= 1.0:
 		position.y = BED
 		_after_pass()
 
 
 func _aim() -> void:
-	var shot = Shot.instantiate()
-	shot.name = "FrostEdge"
-	shot.damage = 36 if phase < 3 else 49
-	shot.speed = 468 if phase < 3 else 596
-	shot.lifetime = 3.4
-	shot.position = position + Vector2(side*28,-59)
-	var aim: Vector2 = rider.position-shot.position
-	# Leave a parry angle even if the knight slides just below the boards.
+	var origin := position + Vector2(side*28,-59)
+	var aim := rider.position-origin
 	if absf(aim.x)<absf(aim.y)*0.58:
 		aim.x = side*absf(aim.y)*0.58
+	_shoot(origin,aim,520.0 if phase == 1 else 588.0,47 if phase == 1 else 56)
+
+
+func _shoot(origin: Vector2, aim: Vector2, speed: float, damage: int) -> void:
+	var shot := Shot.instantiate() as Edge
+	shot.name = "FrostEdge"
+	shot.damage = damage
+	shot.speed = speed
+	shot.lifetime = 3.4
+	shot.position = origin
 	get_parent().add_child(shot)
 	shot.init(aim)
-	shot.as_frost_edge(Figure.TINTS[phase-1].lightened(0.48))
+	shot.as_frost_edge(FROST if phase == 3 else Figure.TINTS[phase-1].lightened(0.48))
+	if phase == 3:
+		shot.sprite.scale *= 1.55
 	_echoes = _echoes.filter(is_instance_valid)
 	_echoes.append(shot)
 	SoundManager.play_skill_iceblade()
@@ -234,14 +233,28 @@ func _clear_blades() -> void:
 			blade.queue_free()
 	_echoes.clear()
 
+
 func _physics_process(delta: float) -> void:
 	if _is_dead or not is_instance_valid(rider) or rider.get("_is_dead"):
+		return
+	if state == State.TEMPEST:
+		var waiting := tempest.mode == Tempest.Mode.RETURN
+		var was_exposed := tempest.exposed()
+		tempest.advance(delta,hp*2 <= LIMIT[2],waiting and _echoes.any(is_instance_valid))
+		if waiting and tempest.mode == Tempest.Mode.RISE:
+			_clear_blades()
+		position = tempest.to_global(tempest.anchor) + Vector2.DOWN*58
+		var volley := tempest.mode in [Tempest.Mode.VOLLEY,Tempest.Mode.RETURN]
+		_combat_grace_timer = 0.0 if volley else 1.0
+		var core_visible := tempest.exposed()
+		if was_exposed != core_visible:
+			counter_open = core_visible
 		return
 	time = minf(time+delta,duration)
 	var t := time/duration
 	_combat_grace_timer = maxf(0.0,_combat_grace_timer-delta)
-	if not _narrative_intro_active:
-		_weather.advance(delta,rider,phase)
+	if phase == 2 and state != State.STORM:
+		_weather.advance(delta,rider)
 	match state:
 		State.REVEAL:
 			_figure.modulate.a = smoothstep(0.0,0.53,t)
@@ -272,27 +285,32 @@ func _physics_process(delta: float) -> void:
 					_step += 1
 					_pass()
 				else:
-					_goal = clampf(position.x + side*(104 if move == Move.TRACE else 64),LEFT,RIGHT)
+					# A short run against the wall also needs a shorter follow-through.
+					var reach := 104.0 if move == Move.TRACE else 64.0
+					var stride := clampf((rider.position.x-position.x)*side-80.0,0,reach)
+					_goal = clampf(position.x + side*stride,LEFT,RIGHT)
 					SoundManager.play_enemy_action(self,SoundManager.Action.SWISH)
 					_change(State.TURN,0.41)
 		State.TURN:
 			position.x = lerpf(_start.x,_goal,smoothstep(0.02,0.66,t))
 			if t > 0.14 and t < 0.7:
-				_swing(129,102,54 if phase < 3 else 67,"回锋")
+				_swing(129,102,64,"回锋")
 			if t >= 1.0:
 				_open()
 		State.VAULT:
-			position.x = lerpf(_start.x,_goal,smoothstep(0.0,1.0,t))
+			# Vault clear of the rider before crossing them in a corner.
+			var launch := 0.34 if move == Move.BLADES and (_goal-_start.x)*side > 0 else 0.0
+			position.x = lerpf(_start.x,_goal,smoothstep(launch,1.0,t))
 			var lift := 258.0 if move == Move.HAMMER else 136.0
 			position.y = BED - lift * sin(t*PI*0.5)
 			if t >= 1.0:
 				_face()
 				_throws = 0
 				_change(State.DROP if move == Move.HAMMER else State.CAST,
-						0.28 if move == Move.HAMMER else (1.99 if phase < 3 else 1.54))
+						0.27 if move == Move.HAMMER else 1.84)
 		State.CAST:
 			position.y = _start.y - 4*sin(TAU*t)
-			if _throws < 3 and time >= 0.09 + _throws*(0.59 if phase < 3 else 0.41):
+			if _throws < 3 and time >= 0.09 + _throws*0.56:
 				_face()
 				_aim()
 				_throws += 1
@@ -303,17 +321,27 @@ func _physics_process(delta: float) -> void:
 			if t >= 1.0:
 				if move == Move.HAMMER:
 					Tracks.snow_plume(get_parent(),global_position,1.0,true,side,0,false,true)
-					_weather.fracture(position.x,phase == 3)
+					_weather.fracture(position.x)
 				_open()
 		State.OPEN, State.BREAK:
+			if state == State.BREAK:
+				position.x = lerpf(_start.x,_goal,smoothstep(0.0,0.39,time))
 			position.y = lerpf(_start.y,BED,smoothstep(0,0.32,time))
 			if t >= 1.0:
 				_track()
 		State.STORM:
-			position = _start.lerp(Vector2(CENTER,BED), smoothstep(0.0,0.58,t))
-			position.y -= 54*sin(PI*t)
-			if t >= 1.0:
-				_track()
+			if phase == 2:
+				position = _start.lerp(Vector2(CENTER,BED), smoothstep(0.0,0.58,t))
+				position.y -= 54*sin(PI*t)
+				if t >= 1.0:
+					_track()
+			else:
+				tempest.reveal(t)
+				position = tempest.to_global(tempest.anchor) + Vector2.DOWN*58
+				if t >= 1.0:
+					_figure.hide()
+					_change(State.TEMPEST,1.0)
+					_combat_grace_timer = 1.0
 	_pose(delta)
 	queue_redraw()
 
@@ -323,21 +351,40 @@ func _turn_phase() -> void:
 	_cursor = 0
 	_clear_blades()
 	_weather.calm()
-	_figure.tint(phase)
-	_change(State.STORM,2.76 if phase == 2 else 1.88)
+	_change(State.STORM,2.62 if phase == 2 else 2.44)
 	if phase == 2:
-		_voice("裂口深处响起一长两短的空铃。十年前的狂风，顺着四道锁的旧痕一起卷了回来。")
+		_voice("一长，两短。四道锁在同一口钟里响了。")
 		SoundManager.play_home_bell(false)
 		var answer := create_tween()
 		for beat in [0.83,0.29]:
 			answer.tween_callback(SoundManager.play_home_bell.bind(true)).set_delay(beat)
 	else:
-		_voice("铃声忽然停了。它也压下板刃，等我先动。")
+		_voice("钟声断了。整座山，在吸气。")
+		tempest = Tempest.new()
+		add_child(tempest)
+		tempest.form(rider,position)
+		tempest.cast.connect(_shoot)
+		_weather.hide()
 		SoundManager.play_ice_crack()
 
 
 func has_solid_body() -> bool:
 	return not _is_dead and not _narrative_intro_active
+
+
+# A closed shell ignores every normal damage channel. Only an edge launched in
+# this volley and physically returned to our collider can remove one plate.
+func catch_return(blade: Edge) -> bool:
+	if state != State.TEMPEST or not is_instance_valid(blade) or not _echoes.has(blade) \
+			or not blade.returned or blade.is_queued_for_deletion():
+		return false
+	if not tempest.return_edge(blade.global_position.x < global_position.x):
+		return false
+	_echoes.erase(blade)
+	if tempest.mode in [Tempest.Mode.REVERSE,Tempest.Mode.OPEN]:
+		_combat_grace_timer = tempest.duration
+		_clear_blades()
+	return true
 
 
 func register_player_melee_hit(flow: float) -> bool:
@@ -354,12 +401,14 @@ func take_posture_damage(amount: int, _point: Vector2) -> bool:
 
 
 func returned_frost() -> void:
-	if has_solid_body() and state != State.BREAK:
+	if phase < 3 and has_solid_body() and state != State.BREAK:
 		_shatter()
 
 
 func _shatter() -> bool:
 	SoundManager.play_ice_crack()
+	var gap := rider.position.x-position.x
+	_goal = position.x + signf(gap)*maxf(0,absf(gap)-176)
 	_change(State.BREAK,2.48 if move == Move.LAST_EDGE else 1.76)
 	_clear_blades()
 	return true
@@ -368,15 +417,26 @@ func _shatter() -> bool:
 func take_damage(amount: int, from: Vector2 = Vector2.ZERO) -> bool:
 	if not has_solid_body() or amount <= 0:
 		return false
+	if phase == 3 and not tempest.exposed():
+		if tempest.shell > 0:
+			tempest.deflect()
+		return false
 	var answer := counter_open
 	if answer:
 		counter_open = false
 		GameManager.on_boss_hit()
-	_figure.hit(from.x < position.x)
-	var direct := state in [State.TRACK,State.BREAK,State.OPEN,State.COIL,State.SET]
-	var dealt := amount if direct else maxi(1, roundi(amount*0.55))
-	if state == State.BREAK:
-		dealt = ceili(dealt*1.42)
+	var dealt := amount
+	if phase == 3:
+		tempest.hit()
+		dealt = ceili(amount*1.52)
+	else:
+		_figure.hit(from.x < position.x)
+		if state == State.BREAK:
+			dealt = ceili(amount*1.66)
+		elif state == State.OPEN:
+			dealt = ceili(amount*1.30)
+		elif state not in [State.TRACK,State.OPEN,State.COIL,State.SET]:
+			dealt = maxi(1,roundi(amount*0.55))
 	# No single strike (including an arriving ice blade) can erase a phase.
 	hp = maxi(hp-dealt,LIMIT[phase])
 	if hp == 0:
@@ -393,10 +453,8 @@ func _die() -> void:
 	_change(State.DEAD,1.0)
 	_exhale()
 	defeated.emit()
-	var thaw := create_tween().set_parallel()
-	thaw.tween_property(_figure,"modulate:a",0.0,0.94)
-	thaw.tween_property(_figure,"position:y",-62.0,1.08)
-	thaw.chain().tween_callback(queue_free)
+	tempest.fade()
+	create_tween().tween_callback(queue_free).set_delay(1.15)
 
 
 func _exhale() -> void:
@@ -418,71 +476,79 @@ func _exhale() -> void:
 	shards.color = FROST
 	add_child(shards)
 
+
 func _pose(delta: float) -> void:
 	var t := time/duration
-	var air := position.y < BED - 4
-	var trail := state in [State.PASS, State.TURN, State.DROP]
-	var clip := "glide"
+	var coil := smoothstep(0,0.9,t)
+	if phase >= 2:
+		var part := Figure.Part.BELL
+		var formation := 1.0
+		var force := 0.0
+		if state == State.STORM:
+			formation = smoothstep(0,0.76,t) if phase == 2 else 1.0-smoothstep(0,0.58,t)
+		elif state == State.COIL:
+			force = coil
+		elif state in [State.PASS,State.SET]:
+			force = 1.0
+		elif state == State.VAULT:
+			force = 1.0
+		elif state == State.DROP:
+			force = 1.0-t
+		match move:
+			Move.TALONS: part = Figure.Part.CLAW
+			Move.SHIELD: part = Figure.Part.BUCKLER
+			Move.HAMMER: part = Figure.Part.MALLET
+		_figure.assemble(phase,side,delta,part,force,side*(0.28 if state == State.BREAK else -0.09*force),formation)
+		return
+	var frame := 1
 	var lean := 0.0
-	var charge := 0.0
+	var light := 0.0
 	match state:
 		State.REVEAL:
-			clip = "gather"
+			frame = 0 if t<0.73 else 1
 		State.TRACK:
-			clip = "ski" if absf(rider.position.x - position.x) > 230 else "glide"
+			frame = 1 if t<0.7 else 2
 		State.COIL:
-			clip = "brake"
-			charge = smoothstep(0,1,t)
-			lean = (-0.11 if move in [Move.TALONS, Move.HAMMER] else 0.09) * charge
+			frame = 2 if t<0.44 else (3 if move == Move.CARVE else 4)
+			light = coil
+			lean = -0.12 * coil
 		State.PASS:
-			clip = "attack" if move not in [Move.SHIELD,Move.CARVE] else "ski"
-			charge = 1-t
-			lean = 0.13*sin(t*PI)
+			frame = 2 if move == Move.CARVE else 5
+			light = 1-t
+			lean = 0.05*sin(t*PI)
 		State.SET:
-			clip = "brake"
-			lean = -0.16*sin(t*PI)
-			charge = t
+			frame = 3 if t<0.55 else 4
+			light = t
+			lean = -0.13*sin(t*PI)
 		State.TURN:
-			clip = "attack"
-			lean = 0.09*sin(t*TAU)
+			frame = 4 if t<0.14 else 5
+			lean = 0.05*sin(t*TAU)
 		State.VAULT:
-			clip = "jump_again" if move == Move.BLADES else "jump_edge"
-			lean = -TAU * smoothstep(0,1,t) if move == Move.BLADES else -0.12*sin(t*PI)
+			frame = 6
+			lean = -TAU * smoothstep(0,1,t)
 		State.CAST:
-			clip = "attack"
-			t = fmod(time,0.59 if phase < 3 else 0.41)/0.41
+			frame = 6 if fmod(time,0.56)>0.24 else 5
+			light = 1.0-fmod(time,0.56)/0.56
 		State.DROP:
-			clip = "fall"
+			frame = 6 if t<0.78 else 2
 			lean = 0.23*t
 		State.OPEN:
-			clip = "land" if time < 0.27 else "rise"
-			t = time / 0.27 if time < 0.27 else (time-0.27)/(duration-0.27)
+			frame = 2 if time<0.23 else (1 if t<0.76 else 0)
 		State.BREAK:
-			clip = "hurt" if t < 0.7 else "unbrace"
-			t = maxf(0,(t-0.7)/0.3)
-			lean = -0.14*(1-t)
-		State.STORM:
-			charge = sin(PI*t)
-			clip = "gather"
-	_figure.pose(clip,t,side,delta,lean,charge,air,trail)
+			frame = 7 if t<0.75 else 1
+			lean = -0.09*(1-t)
+	_figure.ride(frame,side,delta,lean,light,position.y<BED-4)
 
 
 func _draw() -> void:
-	if _is_dead:
+	if _is_dead or phase == 3:
 		return
 	draw_set_transform(Vector2.ZERO,0,Vector2(side,1.0))
 	var t := time/duration
-	if move == Move.SHIELD and state in [State.COIL,State.PASS]:
-		var h := 188.0 * (smoothstep(0,0.78,t) if state == State.COIL else 1.0)
-		draw_texture_rect_region(Weather.FORMS, Rect2(-16,-h,142,h), Weather.WALL)
 	if state in [State.PASS,State.TURN] and move != Move.SHIELD:
-		var scale_x := 196 if move == Move.LAST_EDGE else 158
-		draw_texture_rect_region(Weather.FORMS,Rect2(-25,-116,scale_x,117),Weather.TALON,
-				Color(Figure.TINTS[phase-1].lightened(0.5),0.84 * sin(PI*t)))
-	if move == Move.TALONS and state in [State.COIL,State.SET]:
-		draw_texture_rect_region(Weather.FORMS,Rect2(14,-87,71,66),Weather.TALON,Color(FROST,t))
-	if move == Move.HAMMER and state in [State.VAULT,State.DROP]:
-		draw_texture_rect_region(Weather.FORMS,Rect2(-55,12,113,-95),Weather.SPIRE)
+		var span := 196 if move == Move.LAST_EDGE else 158
+		draw_texture_rect_region(Weather.FORMS,Rect2(-25,-116,span,117),Weather.TALON,
+				Color(Figure.TINTS[phase-1].lightened(0.5),0.8*sin(PI*t)))
 	if move == Move.LAST_EDGE and state == State.COIL:
 		for i in range(_cracks,3):
 			draw_texture_rect_region(Weather.FORMS,Rect2(-89+i*12,-142-i*10,99,96),Weather.TALON,
