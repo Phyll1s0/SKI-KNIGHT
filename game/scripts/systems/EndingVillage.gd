@@ -45,15 +45,20 @@ func _ready() -> void:
 	if not GameManager.has_story_flag("descent_homecoming_complete"):
 		$ReplyLedger.queue_free()
 		$AnswerBell.queue_free()
-		$GuideNpc.dialogue_text = "你师父出门那会儿，锅里的汤还没开呢。"
-		$SmithNpc.dialogue_text = "板刃刚磨过。回来时，我听听它过雪的声音。"
-		$ChildNpc.dialogue_text = "山上要是有人回铃，在这里也听得见吗？"
+		var has_lights := _RETURN_LAMP.FLAGS.any(GameManager.has_story_flag)
+		if GameManager.has_story_flag("boss1_defeated") or has_lights:
+			$GuideNpc.dialogue_text = ("山腰亮起灯那会儿，村里人都推开了窗。" if has_lights else "第一道锁松开那会儿，山口的风都轻了。") + "路上风大，歇口气再走。"
+			$SmithNpc.dialogue_text = "带了山上的旧料子？放案上，我替你顺顺刃口。"
+		else:
+			$GuideNpc.dialogue_text = "你师父出门那会儿，锅里的汤还没开呢。"
+			$SmithNpc.dialogue_text = "板刃刚磨过。回来时，我听听它过雪的声音。"
+			$ChildNpc.dialogue_text = "山上要是有人回铃，在这里也听得见吗？"
 		for npc in [$GuideNpc,$SmithNpc,$ChildNpc]: npc.response_flag = ""
 		return
 	_player.attack_performed.connect(_try_call)
 	var revised := _write_rescue_reply()
 	_refresh_collection_memorials()
-	_remember_homecoming.call_deferred(vista.reunion, revised)
+	_remember_homecoming.call_deferred(revised)
 
 func _try_call(at: Vector2, _flow: float) -> void:
 	if _reply and _reply.is_running(): return
@@ -123,7 +128,7 @@ func _write_rescue_reply() -> bool:
 	ledger.body_label.text = ledger.note_text
 	return StoryLogManager.revise_body(ledger.entry_id, ledger.journal_body())
 
-func _remember_homecoming(reunion: bool, changed: bool) -> void:
+func _remember_homecoming(changed: bool) -> void:
 	if SceneManager.is_transitioning():
 		await SceneManager.scene_transition_finished
 	else:
@@ -131,9 +136,12 @@ func _remember_homecoming(reunion: bool, changed: bool) -> void:
 	if get_tree().current_scene != self:
 		return
 	var first := not GameManager.has_story_flag(_ENDING_VILLAGE_INTRO_FLAG)
-	if reunion and not StoryLogManager.is_read("home_negatives"):
-		changed = StoryLogManager.record_entry("home_negatives", "第六张底片",
-			"五张旧底片并排晾在炉火边。第六张，轮到我按快门了。\n\n师父照旧不肯坐进镜头。等我支好木架，她早把红围巾挂到了门外。\n这回，我把她亮着灯的窗子和门前的新雪道一起照了进去。", "山脚村庄", "底片", false, false) or changed
+	if GameManager.has_story_flag(preload("res://scripts/systems/SummitFate.gd").LIGHTS):
+		# A distant wave, not an answer to the player's bell.
+		var welcome := create_tween()
+		for i in [4, 3, 2, 1, 0]:
+			welcome.tween_interval(0.27)
+			welcome.tween_callback(_flash.bind(i))
 	var body := _build_intro_quote()
 	if StoryLogManager.read_entries.has("firelight_home"):
 		changed = StoryLogManager.revise_body("firelight_home", body) or changed

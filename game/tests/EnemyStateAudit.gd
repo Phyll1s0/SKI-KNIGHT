@@ -637,8 +637,9 @@ func _test_ice_lynx_boss(player: MockPlayer) -> void:
 	_expect(not boss._pivot.visible and boss.sprite.self_modulate.a == 1.0, "a flinch interrupts a turn immediately")
 
 
-func _verify_stride_entry(boss, walk: int, tell: int, target: int) -> void:
+func _verify_stride_entry(boss, walk: int, tell: int, target: int, stride := 0.0) -> void:
 	boss._change_state(walk)
+	if stride > 0.0: boss._stride = stride
 	boss._state_timer = 0.21
 	boss._update_visual()
 	var entry: int = boss.sprite.frame
@@ -687,66 +688,131 @@ func _verify_body_touch(boss: Node, player: MockPlayer) -> void:
 	player.reset_hits()
 
 func _test_frozen_guard_boss(player: MockPlayer) -> void:
-	var boss = _spawn_enemy("guard", Vector2(2600.0, 0.0))
-	if boss == null:
-		return
+	var boss = _spawn_enemy("guard", Vector2(2600,0))
+	if boss == null: return
 	var states := _states(boss)
-	_verify_body_touch(boss,player)
 	boss._player = player
+	boss.gravity = 0
+	boss.velocity = Vector2.ZERO
+	boss.arena_min_x = 1800
+	boss.arena_max_x = 3400
+	_verify_body_touch(boss,player)
 	_verify_pivot(boss,6)
-	boss._stride = 0.24
-	_verify_stride_entry(boss, states.MARCH, states.SPIN_WINDUP, 21)
-	player.global_position = boss.global_position + Vector2(24.0, 0.0)
-	_expect(boss.get_phase_attack_set().size() <= 3, "frozen guard phase has no more than three base attacks")
-	_expect(not boss.march_area.monitoring and not boss.spin_area.monitoring, "frozen guard starts with damage areas disabled")
-	boss._change_state(states.SPINNING)
-	boss._attack_hit_done = false
-	player.reset_hits()
-	boss._on_spin_area_body_entered(player)
-	boss._on_spin_area_body_entered(player)
-	_expect(player.hit_count == 1, "frozen guard active frame can hit only once")
-	boss._change_state(states.RECOVERY)
-	var hp_before: int = boss.hp
-	boss.take_damage(1)
-	_expect(boss.hp == hp_before - 1 and boss.state == states.RECOVERY, "frozen guard recovery remains punishable")
-	_guard_feint(boss, player, states)
-	boss.arena_min_x = 2500.0
-	boss.arena_max_x = 2700.0
-	boss.global_position.x = 2708.0
-	boss._change_state(states.BASHING)
-	boss._physics_process(0.01)
-	_expect(boss.state == states.RECOVERY, "frozen guard enters recovery after bashing into an arena edge")
-	boss._enter_phase2()
-	_expect(boss.state == states.STAGGER and boss._phase2_stagger_time >= 2.0, "frozen guard phase change grants a two-second break window")
-	_expect(not boss.has_node("SlamArea"), "no residual jump attack in the chapel")
-	boss.global_position.x = 2510
-	player.global_position = boss.global_position + Vector2(212,0)
-	boss._change_state(states.SPIN_WINDUP)
-	player.global_position.x -= 250
-	boss._state_timer = 0.78
-	boss._physics_process(0.016)
-	boss.take_damage(1)
-	_expect(boss.state==states.SPINNING and boss._spin_to==2666,"ordinary hits cannot cancel a committed broken-shield spin")
-	for frame in 21: boss._physics_process(0.016)
-	_expect(absf(boss.global_position.x-2666)<2 and not boss.spin_area.monitoring,"spin stops at the announced edge")
-	player.position = boss.position - Vector2(110,0)
+	_verify_stride_entry(boss,states.MARCH,states.FROST_DRAW,8,0.43)
+	_verify_stride_entry(boss,states.MARCH,states.BLIZZARD,6,0.24)
+	_verify_stride_entry(boss,states.MARCH,states.GALE_WINDUP,4,0.35)
+	_expect(not boss.has_node("SpinArea") and not boss.has_node("MarchArea") and not boss.has_node("SlamArea"),
+			"no old moving damage shapes in the chapel")
+	_expect(boss.get_phase_attack_set() == ["volley","frost","ward"],"three opening spells")
+	_expect(not boss._open_veil(), "no blink off a missing floor")
+	boss._set_facing(1)
+	player.position = boss.position+Vector2(126,0)
 	boss._change_state(states.GUARD)
-	var stop: float = boss._glide_to
-	player.position.x = boss.position.x + 185
-	boss._state_timer = boss.GUARD_TIME
-	boss._physics_process(1.0/60)
-	boss._physics_process(1.0/60)
-	_expect(boss.state == states.GLIDE and boss.velocity.y >= 0.0 and boss._glide_to == stop,
-		"the broken shield still commits to one direction and stays grounded")
+	var hp: int = boss.hp
+	for i in 16: boss._physics_process(1.0/60)
+	boss.take_damage(20,player.position)
+	_expect(boss.hp == hp-3 and boss._deflected,"the bronze ward absorbs a frontal hit")
+	boss.take_damage(20,boss.position-Vector2(40,0))
+	_expect(boss.hp == hp-23 and boss.state == states.STAGGER,"slipping behind the ward breaks it")
+	boss._change_state(states.GUARD)
+	for i in 54: boss._physics_process(1.0/60)
+	_expect(boss.state == states.RECOVERY and boss.counter_open, "waiting out the ward opens a counter")
+	_expect(boss.sprite.frame == 63, "the arm stays extended until the rider can counter")
+	var release := []
+	for i in 42:
+		boss._physics_process(1.0/60)
+		if boss.sprite.frame in [65,60,0] and not release.has(boss.sprite.frame):
+			release.append(boss.sprite.frame)
+	_expect(release == [65,60,0] and boss.sprite.frame == 0,
+			"an untouched shield lowers to the knee before settling")
+	_expect(boss.take_damage(1) and not boss.take_damage(1), "one reward per answer")
+	boss._change_state(states.GUARD)
+	var block := {}
+	for i in 54:
+		if i == 19: boss.take_damage(20,player.position)
+		boss._physics_process(1.0/60)
+		block[boss.sprite.frame] = true
+		if boss.state != states.GUARD: break
+	_expect(boss.state == states.GALE_WINDUP,"striking the plate draws a wave")
+	_expect(block.has(63) and block.has(64) and block.size() >= 16 and boss.sprite.frame == 64,
+			"the raised shield recoils before the wizard sends the wave back")
+	for i in 44: boss._physics_process(1.0/60)
+	_expect(boss.state == states.GALE_CAST and boss.sprite.frame == 4,
+			"the riposte starts with the same horizontal grip as an independent gust")
+	for i in 17: boss._physics_process(1.0/60)
+	_expect(boss.state == states.RECOVERY and boss.sprite.frame == 5,
+			"the low thrust keeps its stance through the first recovery frame")
+	boss._gale.cancel()
+	# Let the normal selector remember this follow-up, not the earlier riposte.
+	player.position = boss.position + Vector2(320,0)
+	boss._change_state(states.MARCH)
+	boss._state_timer = 0.45
+	boss._do_march(1.0/60)
+	_expect(boss.state == states.BLIZZARD, "backing out after the riposte invites a ranged reply")
+	var path: Vector2 = boss._aim
+	player.position.x -= 460
+	var poses := {}
+	for i in 47:
+		boss._physics_process(1.0/60)
+		poses[boss.sprite.frame] = true
+	_expect(boss.state == states.VOLLEY and boss._shards.size() == 3 and poses.size() >= 12,
+			"a full staff lift releases a three-way volley")
+	_expect(boss.sprite.frame == 6,"the angled staff releases the fan without jumping to a different pose")
+	var middle = boss._shards[1]
+	_expect(middle.direction.is_equal_approx(path) and path.x > 0,"crossing the staff cannot bend a shot")
+	_expect(absf(middle.position.y-player.position.y)<20,"a grounded sword can reach the centre")
+	for shard in boss._shards:
+		_expect(shard.sprite.region_enabled and shard.direction.y<=0.046 and shard.direction.x>0,
+				"all three seals clear the floor and stay on the committed side")
+	_expect(boss._shards[0].direction.y < path.y and boss._shards[2].direction.y < boss._shards[0].direction.y,
+			"two different angles above the sword-height return")
+	boss.returned_frost()
+	_expect(boss.state == states.STAGGER and boss.counter_open and middle.is_queued_for_deletion()
+			and boss._shards.is_empty(), "a return interrupts the caster and clears the entire fan")
+	boss._enter_phase2()
+	_expect(boss.state == states.STAGGER and boss._stun >= 2.0,"the broken ward leaves a long opening")
+	_expect(boss.get_phase_attack_set() == ["volley","frost","gale"], "the low wind replaces the ward")
+	player.position = boss.position+Vector2(125,0)
+	boss._change_state(states.FROST_DRAW)
+	var origin: float = boss._pillars[0]
+	player.position.x -= 246
+	player.reset_hits()
+	for i in 53: boss._physics_process(1.0/60)
+	_expect(boss.state == states.FROST_BREAK and boss._pillars.size() == 2 and boss._pillars[0] == origin and
+			player.hit_count == 0,"neither spire follows a skier who has left the snow")
+	_expect(boss.sprite.frame == 45,"the staff starts to drop before the first pillar is live")
+	player.position.x = origin
+	for i in 13: boss._physics_process(1.0/60)
+	player.position.x = boss._pillars[1]
+	for i in 27: boss._physics_process(1.0/60)
+	_expect(player.hit_count == 1 and boss.state == states.RECOVERY and boss.counter_open,
+			"two staggered spires cannot hit twice")
+	_guard_wind(boss,player)
+	_late_block(boss,player)
 
-	_guard_wind(boss, player)
+func _late_block(boss, player: MockPlayer) -> void:
+	boss._set_facing(1)
+	player.position = boss.position + Vector2(112,0)
+	boss._change_state(boss.State.GUARD)
+	for i in 52: boss._physics_process(1.0/60)
+	boss.take_damage(20,player.position)
+	boss._physics_process(1.0/60)
+	_expect(boss.state == boss.State.GALE_WINDUP and boss.sprite.frame == 63,
+			"last-tick contact cannot jump straight to a recoiled plate")
+	var seen := {}
+	for i in 44:
+		boss._physics_process(1.0/60)
+		seen[boss.sprite.frame] = true
+	_expect(seen.has(64) and seen.has(65) and boss.state == boss.State.GALE_CAST,
+			"a late block still recoils and releases on the same beat")
+	boss._gale.cancel()
 
 func _guard_wind(boss, player: MockPlayer) -> void:
 	boss.arena_min_x = 1800
 	boss.arena_max_x = 3400
 	boss._combat_grace_timer = 0.0
-	boss._bash_timer = 0.0
 	boss._change_state(boss.State.MARCH)
+	boss._state_timer = 0.45
 	player.position = boss.position + Vector2(320, 0)
 	player.reset_hits()
 	boss._do_march(1.0 / 60)
@@ -774,29 +840,62 @@ func _guard_wind(boss, player: MockPlayer) -> void:
 	blade._physics_process(0.15)
 	_expect(player.hit_count == 1 and not blade.visible, "a long step sweeps a single hit, not the trailing spray")
 
-func _guard_feint(boss, player: MockPlayer, states: Dictionary) -> void:
-	player.position = boss.position + Vector2(126,0)
-	boss._change_state(states.GUARD)
-	var hp: int = boss.hp
-	boss.take_damage(20, player.position)
-	_expect(boss.hp == hp-3 and boss._deflected, "the painted shield actually absorbs a frontal hit")
-	boss.take_damage(20, boss.position-Vector2(40,0))
-	_expect(boss.hp == hp-23 and boss.state == states.STAGGER, "crossing the guard can break her stance")
-	boss._change_state(states.GUARD)
+func _guard_crossing(player: MockPlayer, side: int) -> void:
+	var mage = _spawn_enemy("guard",Vector2(12000+side*520,1472))
+	mage.arena_min_x = 11200
+	mage.arena_max_x = 12800
+	mage._player = player
+	mage._combat_grace_timer = 0.0
+	mage.velocity.y = 320.0
+	mage.move_and_slide()
+	player.position = mage.position+Vector2(184*side,4)
+	mage._set_facing(side)
+	mage._stride = 0.44
+	mage._update_visual()
+	var planted: int = mage.sprite.frame
+	_expect(mage._open_veil(), "a cornered mage has a retreat on either bank")
+	_expect(planted != 0 and mage.sprite.frame == planted,"the side step begins on the planted foot")
+	var start: Vector2 = mage.position
+	var finish: Vector2 = mage._veil_to
+	_expect(absf(finish.x-12000)<708.1 and absf(finish.x-player.position.x)>240,
+			"the landing leaves a path behind the mage")
+	player.position.x -= 428*side
+	var vanished := 0
 	var poses := {}
-	var stop: float = boss._glide_to
-	player.reset_hits()
-	for tick in 118:
-		if tick > 60 and boss.state == states.MARCH: break
-		if boss.sprite.texture == boss.POINT_SHEET: poses[boss.sprite.frame] = true
-		boss.velocity.y = 0
-		player.position = boss.position + Vector2(112,0)
-		boss._physics_process(1.0/60)
-		if boss.state == states.RIPOSTE:
-			_expect(absf(boss.position.x-stop)<1.0 and boss.velocity.y >= 0, "the point stops at the committed planted foot")
-		if tick < 54: _expect(player.hit_count == 0, "no hit before the point reaches out")
-	_expect(poses.size() >= 46 and player.hit_count == 1 and boss._attack_hit_done, "distinct planted frames and one riposte")
-	_expect(boss.position.x < stop and boss.sprite.texture==boss.STANCE and boss.state==states.MARCH, "the guard steps back into her march")
+	var hp: int = mage.hp
+	for tick in 60:
+		mage._physics_process(1.0/60)
+		poses[mage.sprite.frame] = true
+		_expect(mage.position.is_equal_approx(start) or mage.position.is_equal_approx(finish),
+				"only flakes move across the court")
+		if not mage.has_solid_body():
+			vanished += 1
+			mage.take_damage(30)
+			_expect(not mage.take_posture_damage(2) and mage.sprite.modulate.a<0.55, "no impact on an absent target")
+		if mage.state != mage.State.VEIL: break
+	_expect(vanished > 6 and poses.size() >= 10 and mage.position.is_equal_approx(finish),
+			"the caster completes one legible crossing at the chosen position")
+	_expect(mage.hp == hp and mage.has_solid_body() and mage.state == mage.State.MARCH and mage._combat_grace_timer>0,
+			"solid and punishable before the landing can hurt")
+	player.position = mage.position + Vector2(220*side,0)
+	mage._set_facing(side)
+	mage._change_state(mage.State.BLIZZARD)
+	mage._volley()
+	for shard in mage._shards:
+		_expect(shard.direction.x * side > 0.8 and shard.direction.y <= 0.046, "the fan mirrors on both banks")
+	mage._clear_shards()
+	# Reproduce the next two calls after the rider closes on the door.
+	mage.position.x = 12000+side*222
+	player.position.x = 12000+side*344
+	mage._set_facing(side)
+	_expect(mage._open_veil() and (mage._veil_to.x-12000)*side<0
+			and absf(player.position.x-mage._veil_to.x)>410,"the long step draws pursuit away from either door")
+	mage._change_state(mage.State.MARCH)
+	mage.position.x = 12000-side*131
+	player.position.x = 12000-side*9
+	_expect(mage._open_veil() and (mage._veil_to.x-12000)*side>0
+			and absf(player.position.x-mage._veil_to.x)<300,"the next short step crosses the skier")
+	mage.free()
 
 
 func _test_avalanche_giant_boss(player: MockPlayer) -> void:
@@ -972,6 +1071,7 @@ func _test_keeper_footwork(player: MockPlayer) -> void:
 	add_child(ground)
 	await get_tree().physics_frame
 	for side in [-1, 1]:
+		_guard_crossing(player,side)
 		var edge: float = 12000.0 - 800.0 * side
 		var giant = _spawn_enemy("giant",Vector2(edge+side*8,1452))
 		_prepare_court(giant,player)

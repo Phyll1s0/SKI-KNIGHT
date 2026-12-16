@@ -109,6 +109,15 @@ func _exposures(book) -> void:
 	StoryLogManager.reset()
 	GameManager.story_flags.clear()
 	GameManager.clear_room_progress()
+	_add("plate_lune", "师父的影子。")
+	var last_plate := StoryLogManager.get_entry("plate_lune")
+	_check("五道" not in Story.letter_text(last_plate), "the observatory is not necessarily the fifth find")
+	for id in ["plate_post", "plate_ice", "plate_wind", "plate_forge"]:
+		_add(id)
+	_check("五道底片槽都齐了" in Story.letter_text(last_plate) and last_plate.body == "师父的影子。",
+			"the last plate adds a marginal note, regardless of order")
+	StoryLogManager.reset()
+	GameManager.story_flags.clear()
 	_add("cirque_pilot_log")
 	GameManager.set_story_flag("cirque_burner_lit")
 	book.open_log()
@@ -179,12 +188,19 @@ func _earlier_edition(book) -> void:
 	var pages := {}
 	for id: String in Story.EARLY_TITLES:
 		pages[id] = {"id": id, "title": Story.EARLY_TITLES[id][0], "body": "雪停了。\n\n署名"}
+	pages.mentor_core_warning.body = "上回见他，冠沿的霜已经冻住了眉毛。\n我喊了好几声，他都没应。直到霜裂开一线，他才认出我来。\n他问，山脚的灯还亮着吗？\n\n署名"
+	pages.snow_king_last_gate_identity.body = "他站在白夜最深的裂口。披风里露出一角旧袖章，和邮袋上的落款一样淡。\n\n他把手搭在结满霜的冠上。\n炉上的汤，不知道师父热到第几回了。\n\n晚来的回信"
 	StoryLogManager.deserialize({"entries": pages, "order": pages.keys(), "bookmark": reply})
 	var original := StoryLogManager.serialize().duplicate(true)
 	book.open_log()
 	_check(book._choice == reply and book._number.text == "第 71 页", "the renamed village reply reopens at the saved leaf")
 	for id: String in pages:
 		book._by_id(id)
+		if id == "mentor_core_warning":
+			_check("震裂我额上的霜" in book._detail_body.text and book._detail_body.text.ends_with("署名"), "the old warning keeps its signature")
+		if id == "snow_king_last_gate_identity":
+			_check("他站在" not in book._detail_body.text and "红围巾" in book._detail_body.text and "师父把旧雪镜" in book._detail_body.text
+					and book._detail_body.text.ends_with("晚来的回信"), "only revise known lines in legacy portraits")
 		var expected: String = Story.EARLY_TITLES[id][1]
 		var slot: int = book._index._slots.find(id)
 		_check(slot >= 0 and book._index._marks[slot].tooltip_text == expected
@@ -281,6 +297,14 @@ func _return_letter() -> void:
 
 
 func _run() -> void:
+	var wind := {"id": "boss_identity_second_lock",
+			"body": "她背向王座，面朝来路，把盾钉进了风口。\n她放平铜盾露出一架铁梯，「西窗补上了？」\n署名"}
+	var letter := Story.letter_text(wind)
+	_check(Story.WIND_SIGHT in letter and "他把铜盾" in letter and "门帘添了绒？" in letter
+			and letter.ends_with("署名") and "西窗" in wind.body, "show the sorcerer without rewriting old pages")
+	wind.body = "霜从盾缘碎下来。赫尔岑把铜盾放平，露出一道垂进井里的铁梯。\n「你师父？往下走了。她嫌这儿漏风。」"
+	_check(Story.letter_text(wind) == Story.WIND_REST + "\n「你师父？往下走了。她嫌这儿漏风。」",
+			"the older postscript still refers to the mentor in the second line")
 	var early := {"id": "boss_identity_third_lock", "type": "守锁者身份", "source": "雪崩巨人竞技场",
 			"origin": ["IceCave", "chain_crucible"]}
 	_check(Story.byline(early) == "铸锁炉心" and early.source == "雪崩巨人竞技场", "show the court's actual name")
@@ -389,6 +413,12 @@ func _run() -> void:
 		_check(spread.visible and spread._episode == v and spread._painting.texture != null, "spread %d" % v)
 		for half in [spread._left, spread._right]:
 			_check(half.pages.size() == 1 and half.get_content_height() <= half.size.y, "type area %d" % v)
+		if v == 4:
+			_check("师父从大衣里摸出半截旧铅笔" in spread._left.text and "明天早班" in spread._right.text, "one face under the crown")
+		if v == 5:
+			_check("她额上那圈浅白印子" in spread._right.text and "窗外，额上" not in spread._right.text, "no third person outside")
+		if v == 6:
+			_check(spread._title.text == "折角里的回执" and "回铃手记" in spread._seal.text, "folded receipt closes the binding")
 		logbook._move(1)
 	logbook.close_log()
 	_check(logbook._paper == null, "closing during a turn releases the snapshots")

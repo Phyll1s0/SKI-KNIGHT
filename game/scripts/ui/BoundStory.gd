@@ -54,21 +54,26 @@ func present(volume: int) -> void:
 	var chapter: Dictionary = Story.VOLUMES[mini(volume, 5)]
 	var story: Array = Story.COLOPHON if last else chapter.letters
 	_act.text = "卷底    ·    旧练习册" if last else "回铃    /    " + Story.NUMERALS[volume]
-	Ink.set_title(_title, "给明天的我" if last else chapter.title)
+	Ink.set_title(_title, "折角里的回执" if last else chapter.title)
 	_painting.texture = (
 		load("res://assets/generated/backgrounds/foothill_reunion.webp")
 		if last
 		else Story.illustration(volume)
 	)
+	# Leave more of the leaf to long letters without shrinking their type.
+	_painting.size.y = 227
+	_act.position.y = 322
 	_left.typeset(story[0], Rect2(106, 366, 469, 220))
 	_right.typeset(story[1], Rect2(722, 223, 445, 324))
 	if _left.pages.size() > 1:
-		_left.typeset(story[0], Rect2(106, 366, 469, 220), 20)
+		_painting.size.y = 181
+		_act.position.y = 276
+		_left.typeset(story[0], Rect2(85, 320, 510, 266))
 	if _right.pages.size() > 1:
 		_right.typeset(story[1], Rect2(722, 223, 445, 324), 20)
 	_previous.disabled = not available(volume - 1)
 	_next.disabled = not available(volume + 1)
-	_seal.text = "雪痕骑士    ·    完" if last else chapter.area
+	_seal.text = "回铃手记    ·    完" if last else chapter.area
 	show()
 
 

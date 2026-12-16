@@ -57,7 +57,7 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	add_child(backdrop)
 
 	var upper := float(design.upper)
-	var ledge_a := roundf(width*0.45)
+	var ledge_a := roundf(width*(0.35 if design.id == "crown" else 0.45))
 	var ledge_b := roundf(width*0.73)
 	var landing := Vector2(ledge_a,upper)
 	var shelf_end := Vector2(ledge_b,upper)
@@ -117,7 +117,8 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	in_e.other = ext_e
 	var note = NOTE.instantiate()
 	note.name = "Witness"
-	note.position = landing.lerp(shelf_end,0.24) + Vector2.UP*25
+	var desk := Vector2(roundf(width*0.45),upper)
+	note.position = desk.lerp(shelf_end,0.24) + Vector2.UP*25
 	note.entry_id = "rescue_%s_record" % design.id
 	note.entry_title = design.title
 	note.log_source = design.loft
@@ -125,6 +126,14 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	note.signature_text = "旧救援道 · %s" % design.object
 	note.prompt_action_text = "细看"
 	add_child(note)
+	if design.id == "crown":
+		# Look back past the duty book before the duel. The descent is too late.
+		var lesson = preload("res://scenes/systems/HiddenCache.tscn").instantiate()
+		lesson.name = "HiddenCacheSummitShelf"
+		lesson.position = landing + Vector2(96, -20)
+		lesson.cache_id = "hidden_cache_summit_shelf"
+		lesson.gold_reward = 110
+		add_child(lesson)
 
 	var camera := Rect2(position+Vector2(0,-70),Vector2(width,1020))
 	var loft_rect := Rect2(position+Vector2(ledge_a-22,-60),Vector2(ledge_b-ledge_a+44,upper+72))

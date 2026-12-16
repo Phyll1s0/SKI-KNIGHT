@@ -97,7 +97,11 @@ func _test_boss_intro_actions() -> void:
 			var paint := boss.get_node("Sprite2D") as Sprite2D
 			var frames := {}
 			paint.frame_changed.connect(func(): frames[paint.frame] = true)
-			await boss.play_narrative_intro_pose()
+			boss.play_narrative_intro_pose()
+			for frame in 120:
+				if not boss._narrative_intro_active: break
+				await get_tree().process_frame
+			_expect(not boss._narrative_intro_active, "%s settles before combat" % boss.name)
 			_expect(frames.size() >= 8 and paint.flip_h and paint.frame == 0,
 				"%s faces the entrance, moves through registered poses and settles" % boss.name)
 			_expect(not boss.counter_open, "%s does not offer a counter for entering the room" % boss.name)

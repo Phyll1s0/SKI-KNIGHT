@@ -3,6 +3,9 @@ extends Node2D
 const Door := preload("res://scenes/systems/RescueDoor.tscn")
 const Court := preload("res://assets/generated/backgrounds/keeper_courts.webp")
 const Sanctuary := preload("res://assets/generated/backgrounds/crown_sanctum.webp")
+const RIFT_SKY := preload("res://assets/generated/backgrounds/white_night_court.webp")
+var _sky := 0.0
+var _thaw: Tween
 const Beds := preload("res://assets/generated/terrain/keeper_beds.webp")
 const FOOTINGS := {"BlizzardHighlands":Rect2(0,5,1536,332),
 	"IceCave":Rect2(0,343,1536,334), "SnowyPeak":Rect2(0,685,1536,337)}
@@ -115,10 +118,31 @@ func _ready() -> void:
 		wall.add_child(col)
 		add_child(wall)
 
+func open_sky(clear: bool, instant := false) -> void:
+	if _thaw:
+		_thaw.kill()
+	var target := 2.0 if clear else 1.0
+	if instant:
+		_sky = target
+		queue_redraw()
+	else:
+		_thaw = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_thaw.tween_method(_change_sky, _sky, target, 1.4)
+
+func _change_sky(value: float) -> void:
+	_sky = value
+	queue_redraw()
+
 func _draw() -> void:
 	var frame := Rect2(-96,-90,1912,1000)
 	if chapter == "SnowyPeak":
 		draw_texture_rect(Sanctuary,Rect2(-96,-115,1912,940),false)
+		if _sky > 0.0:
+			var vista := Rect2(-68,-42,1856,BED+42)
+			if _sky < 2.0:
+				draw_texture_rect_region(RIFT_SKY, vista, Rect2(0,1,1536,509), Color(Color.WHITE,minf(1.0,_sky)))
+			if _sky > 1.0:
+				draw_texture_rect_region(RIFT_SKY, vista, Rect2(0,514,1536,509), Color(Color.WHITE,_sky-1.0))
 	else:
 		var size := Court.get_size()
 		var half := size.y*0.5

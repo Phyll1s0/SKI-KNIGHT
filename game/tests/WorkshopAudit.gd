@@ -106,6 +106,8 @@ func _route(map) -> void:
 	await _frames(22)
 	await _cross(gate,prefix+"pass")
 	if GameManager.current_room_id!=prefix+"pass": return
+	const Story := preload("res://scripts/systems/MountainJourney.gd")
+	_expect(Story.question(map) == wing.plan.trace, prefix+" first impression")
 	await _ski(p,wing.position.x+339)
 	await _hop_toward("move_right",43)
 	await _ski(p,wing.position.x+730)
@@ -164,6 +166,7 @@ func _route(map) -> void:
 	Input.action_release("attack")
 	await _frames(36)
 	_expect(GameManager.has_story_flag(wing.flag) and not exit.locked(),prefix+" award and unlock")
+	_expect(Story.question(map) == wing.plan.reply and wing.plan.trace != wing.plan.reply, prefix+" new thought after the fitting")
 	_expect(not exit.mouth.barrier.visible and not exit.other.mouth.barrier.visible,
 		prefix+" both shutters lift on the award")
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))

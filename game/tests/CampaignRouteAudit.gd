@@ -200,6 +200,24 @@ func _leave(village: Node) -> void:
 	village.free()
 
 func _check_return_visits() -> void:
+	var remembered := GameManager.story_flags.duplicate()
+	GameManager.story_flags.clear()
+	var morning = await _visit()
+	_check("汤还没开" in morning.get_node("GuideNpc").get_resolved_dialogue(), "first walk starts with the pot")
+	_leave(morning)
+	GameManager.set_story_flag("boss1_defeated")
+	var thaw = await _visit()
+	_check("第一道锁" in thaw.get_node("GuideNpc").get_resolved_dialogue()
+			and "旧料子" in thaw.get_node("SmithNpc").get_resolved_dialogue(), "an open pass need not mean a lit station")
+	_leave(thaw)
+	GameManager.set_story_flag("boss1_defeated", false)
+	GameManager.set_story_flag("glacier_melt_beacon_lit")
+	var lit = await _visit()
+	_check("推开了窗" in lit.get_node("GuideNpc").get_resolved_dialogue()
+			and "营地" in lit.get_node("ChildNpc").get_resolved_dialogue(), "an early lamp keeps the child's count")
+	_check(not StoryLogManager.is_read("firelight_home"), "a hillside errand is not the epilogue")
+	_leave(lit)
+	GameManager.story_flags = remembered
 	var village = await _visit()
 	_check(not StoryLogManager.is_read("firelight_home") and not village.has_node("HUD/Echo"), "no epilogue on the early village detour")
 	_leave(village)
@@ -270,15 +288,13 @@ func _check_return_visits() -> void:
 			"the child counts the actual lamps, separate from drawing all five trails")
 		var page := StoryLogManager.get_entry("firelight_home")
 		_check(not village.has_node("HUD/Echo") and "firelight_home" not in seen, "the return visit is quiet")
-		if step == 2:
-			order.append("home_negatives")
 		_check(StoryLogManager.read_order == order and page.get("origin") == first.get("origin"), "page 70 stays in its original slot")
 		_check("三块铜牌" in page.body and ("五张纸" in page.body) == (step >= 1) and ("手套" in page.body) == (step >= 2)
 			and page.body.count("\n") == mini(3,step+1), "new collections add their paragraphs exactly once")
 		var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH)).story_log
 		_check(saved.entries.firelight_home.body == page.body and saved.bookmark == "lockkeeper_first_archive"
 			and saved.episode == 1 and saved.leaf == 2, "the updated body and the existing reading position survive saving")
-		_check(saved.entries.has("home_negatives") == (step >= 2), "a new village plate doesn't take the bookmark")
+		_check(not saved.entries.has("home_negatives"), "the village cannot press the cabin shutter")
 		_leave(village)
 	StoryLogManager.entry_read.disconnect(watch)
 

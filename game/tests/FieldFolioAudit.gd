@@ -21,6 +21,8 @@ func _run() -> void:
 		_expect(load(FOLIO.INK.BRUSH).has_char(ch.unicode_at(0)), "brush glyph " + ch)
 	for line in ["驮橇行商", "货单", "风雪工棚", "避风匠棚", "整备", "风雪针样", "星纹雪服", "照夜雪镜", "乘风双板", "明光镜片", "暖帽绒", "显示", "声音", "操控", "辅助", "察看", "点火", "登篮", "返航", "山路拾遗", "背包", "修板匠", "改良", "招式"]:
 		_check_type(line, FOLIO.INK.BRUSH_FACE)
+	for line in ["赫尔岑", "蓝袍巫师", "风门巫师 · 逆风执杖", "白夜回响", "灯火连山", "白夜尽头", "第六张底片", "北岭红围巾"]:
+		_check_type(line, FOLIO.INK.BRUSH_FACE)
 	_check_type("舊巡山廊", FOLIO.INK.PRINT_FACE)
 	var title := Label.new()
 	FOLIO.INK.heading(title, 38)

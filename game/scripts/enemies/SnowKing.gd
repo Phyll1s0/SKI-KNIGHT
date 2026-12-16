@@ -6,8 +6,9 @@ const _PLACEHOLDER_VISUALS := preload("res://scripts/systems/BossPlaceholderVisu
 const _BOSS_ATTACK_TELEGRAPH := preload("res://scripts/systems/BossAttackTelegraph.gd")
 const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const _ANIMATION_TIMELINE := preload("res://scripts/systems/EnemyAnimationTimeline.gd")
-const _GENERATED_SHEET_PATH := "res://assets/generated/animation/snow_king_motion.webp"
+const _GENERATED_SHEET_PATH := "res://assets/generated/animation/rime_crown_motion.webp"
 const POSES := preload("res://scripts/systems/KeeperPoses.gd")
+const Step := preload("res://scripts/effects/FrostStep.gd")
 const Pivot := preload("res://scripts/effects/VaultPivot.gd")
 const _GENERATED_FRAME_COUNT := 12
 const FROST_TELL := 0.55
@@ -31,7 +32,6 @@ var _cast_axis := Vector2.RIGHT
 const _GENERATED_SPRITE_SCALE := Vector2(1.32, 1.32)
 
 signal defeated
-signal _intro_settled
 
 # ── Stats ──────────────────────────────────────────────────
 @export var max_hp: int = 1650
@@ -72,7 +72,6 @@ var _facing: float = 1.0
 var _cleave_timer: float = 1.8
 var _stagger_lockout_timer: float = 0.0
 var _using_generated_sheet: bool = false
-var _crown_spread := 0.0
 var _attack_hit_done := false
 var _cast_fired := false
 var _recovery_duration := 0.60
@@ -247,7 +246,10 @@ func play_narrative_intro_pose() -> void:
 	_change_state(State.BLIZZARD_CAST)
 	if _using_generated_sheet:
 		_crown_entry()
-		await _intro_settled
+	else:
+		_finish_intro()
+
+func _finish_intro() -> void:
 	_combat_grace_timer = maxf(_combat_grace_timer, 1.5)
 	_recovery_duration = 0.85
 	_narrative_intro_active = false
@@ -268,7 +270,7 @@ func _settle_intro(rest_modulate: Color) -> void:
 	settle.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	settle.tween_method(_raise_crown, 1.0, 0.0, 0.42)
 	settle.tween_property(sprite, "modulate", rest_modulate, 0.42)
-	settle.finished.connect(_intro_settled.emit)
+	settle.finished.connect(_finish_intro)
 
 func _raise_crown(t: float) -> void:
 	POSES.quarter(sprite,"king",[0,3,6,8],t)
@@ -492,7 +494,6 @@ func _physics_process(delta: float) -> void:
 	if state == State.CHARGING:
 		_run.wake(_RUN_FOOT, _charge_dir, _state_timer / 1.05)
 	_update_visual()
-	var crown_target := 1.0 if state in [State.CHARGE_WINDUP,State.CLEAVE_WINDUP,State.PHASE2_RAGE,State.CROWN_PASS] else 0.0
 	if _using_generated_sheet:
 		var lean := 0.0
 		var load := 0.0
@@ -524,7 +525,6 @@ func _physics_process(delta: float) -> void:
 			_facing*lean + kick,load + 0.27 * absf(kick),delta)
 	var changing_side := state in [State.ROAM,State.RECOVERY,State.CHARGE_STOP,State.CROWN_PASS]
 	_pivot.turn(sprite,changing_side or (_pivot.visible and _state_timer < 0.14),217,delta)
-	_crown_spread = lerpf(_crown_spread,crown_target,1-exp(-8*delta))
 	queue_redraw()
 
 # The moving crest is the only active part. The smaller crystals trailing it fade harmlessly.
@@ -628,7 +628,7 @@ func _pass_progress() -> float:
 
 func _pass_opacity() -> float:
 	if state != State.CROWN_PASS: return 1.0
-	return smoothstep(0.08,0.47,absf(_pass_progress()-0.5))
+	return Step.opacity(_pass_progress())
 
 func has_solid_body() -> bool:
 	return _pass_opacity() >= 0.55
@@ -644,45 +644,20 @@ func _travel_crown_pass(_delta: float) -> void:
 	if _state_timer >= CROWN_TIME:
 		_change_state(State.ROAM)
 
-func _draw_crossing() -> void:
-	var air := _pass_progress()
-	if air <= 0 or air >= 1: return
-	var cell := _BOSS_ATTACK_TELEGRAPH.FLAKE.get_size() / Vector2(3,2)
-	for i in 13:
-		var u := clampf(air * 1.48 - 0.04*i, 0.0, 1.0)
-		if u <= 0 or u >= 1: continue
-		var curl := sin(u*PI)
-		var p := to_local(_pass_from.lerp(_pass_to,smoothstep(0,1,u)))
-		p.y -= 42.0 + 37.0 * cos(i*14.0) + (110 + sin(u*TAU+i)*40) * curl
-		var key := (i+int(air*18))%6
-		var size := 0.28 + 0.14*cos(i*12.0)
-		draw_set_transform(p,TAU*u+i,Vector2.ONE*size)
-		draw_texture_rect_region(_BOSS_ATTACK_TELEGRAPH.FLAKE, Rect2(-26,-24,52,48),
-			Rect2(Vector2(key%3,floori(key/3.0))*cell,cell),Color(0.88,1.1,1.3,curl))
-	draw_set_transform(Vector2.ZERO)
-
 func _draw() -> void:
 	if _is_dead:
 		return
 	if state in [State.SLAM_AIR, State.SLAM_LAND]:
 		_falling_ice()
 	if state == State.CROWN_PASS:
-		_draw_crossing()
+		Step.paint(self,_pass_from,_pass_to,_pass_progress())
 	if state == State.CROWN_PASS and _state_timer >= CROWN_LIFT + CROWN_AIR:
 		var settle := smoothstep(CROWN_LIFT+CROWN_AIR,CROWN_TIME,_state_timer)
 		var bloom := sin(PI * sqrt(settle))
 		var crest := _RUN_FOOT
 		draw_texture_rect_region(CROWN_ART.ART,Rect2(crest-Vector2(54,54),Vector2(108,60)),
 			CROWN_ART.PATCH[CROWN_ART.Kind.CROWN],Color(0.78,0.96,1.0,bloom))
-	var silver := Color("#afd7df")
 	var gold := Color("#edc38a") if _phase2 else Color("#d4e6dc")
-	silver.a = _pass_opacity()
-	gold.a = silver.a
-	for i in [-1,0,1]:
-		var p := Vector2(i*(22+16*_crown_spread),-180-absf(i)*6-13*_crown_spread)
-		draw_set_transform(p,i*(0.22+0.32*_crown_spread),Vector2.ONE)
-		draw_colored_polygon(PackedVector2Array([Vector2(0,-12),Vector2(4,1),Vector2(0,10),Vector2(-4,1)]),silver)
-		draw_line(Vector2(0,-12),Vector2(0,6),gold,2,true)
 	draw_set_transform(Vector2.ZERO,0,Vector2(_facing,1))
 	if state == State.FROST_BREAK:
 		_draw_frost()
@@ -806,6 +781,7 @@ func _fire_blizzard() -> void:
 		get_parent().add_child(ball)
 		ball.global_position = muzzle.global_position
 		ball.init(rotated_dir)
+		ball.as_frost_edge(Color("#b9f9ff"))
 
 # ── 受击 / 死亡 ─────────────────────────────────────────────
 func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> bool:
@@ -843,10 +819,11 @@ func _die() -> void:
 	_is_dead = true
 	_change_state(State.DEAD)
 	queue_redraw()
-	GameManager.set_story_flag("final_boss_defeated", true)
-	GameManager.gain_exp(exp_reward)
-	GameManager.award_keeper_gold(110, get_parent(), global_position)
-	GameManager.on_enemy_killed()
+	if not GameManager.has_story_flag("final_boss_defeated"):
+		GameManager.set_story_flag("final_boss_defeated", true)
+		GameManager.gain_exp(exp_reward)
+		GameManager.award_keeper_gold(110, get_parent(), global_position)
+		GameManager.on_enemy_killed()
 	defeated.emit()
 	var tween := create_tween()
 	tween.tween_property(self, "modulate:a", 0.0, 1.2)

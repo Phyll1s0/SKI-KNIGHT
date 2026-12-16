@@ -57,6 +57,10 @@ func _draw_cord() -> void:
 func _touch_bell(area: Area2D) -> void:
 	if area != _bell or (_answer and _answer.is_running()):
 		return
+	if has_node("Supper") and not GameManager.has_story_flag("cabin_bell_answered"):
+		GameManager.set_story_flag("cabin_bell_answered")
+		$HUD.show_echo("头一声落进屋里，第二声顺着窗缝滑向了山口。", "山脚小屋")
+		SaveSystem.save()
 	# The second chime in the letter can be heard without opening it.
 	var tilt := -0.09 if _player.global_position.x < _bell.global_position.x else 0.09
 	SoundManager.play_home_bell(false)

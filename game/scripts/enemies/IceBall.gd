@@ -4,6 +4,7 @@ const Impact := preload("res://scripts/systems/BladeImpact.gd")
 const Sparks := preload("res://scripts/effects/SteelContact.gd")
 
 var returned := false
+var _source := "冰球炮弹"
 
 @export var speed: float = 300.0
 @export var damage: int = 10
@@ -25,10 +26,41 @@ func init(dir: Vector2) -> void:
 	direction = dir.normalized()
 	rotation = direction.angle()
 
+func as_wind_seal() -> void:
+	const Press := preload("res://scripts/effects/KeeperImprint.gd")
+	_source = "风门霜印"
+	sprite.frame = 0
+	sprite.hframes = 1
+	sprite.vframes = 1
+	sprite.texture = Press.ART
+	sprite.region_enabled = true
+	sprite.region_rect = Press.PATCH[Press.Kind.LOCK]
+	sprite.offset = Vector2.ZERO
+	sprite.scale = Vector2(30,30)/sprite.region_rect.size
+
+
+# A crescent has the same parry and contact rules as a shard. Put the
+# leading rim over the hit circle and let the painted tail trail behind.
+func as_frost_edge(tint: Color) -> void:
+	_source = "霜刃"
+	sprite.frame = 0
+	sprite.hframes = 1
+	sprite.vframes = 1
+	sprite.texture = preload("res://assets/generated/effects/ice_slash_effect.png")
+	sprite.flip_h = true
+	sprite.offset = Vector2.ZERO
+	sprite.position = Vector2(-8,0)
+	sprite.scale = Vector2(37,30)/sprite.texture.get_size()
+	sprite.self_modulate = tint
+
+
 func _physics_process(delta: float) -> void:
 	position += direction * speed * delta
 	_timer += delta
-	sprite.frame = floori(_timer * 18.0) % (sprite.hframes * sprite.vframes)
+	if sprite.region_enabled:
+		sprite.rotation += delta * 3.0
+	elif sprite.hframes > 1:
+		sprite.frame = floori(_timer * 18.0) % (sprite.hframes * sprite.vframes)
 	if _timer >= lifetime:
 		queue_free()
 
@@ -54,7 +86,7 @@ func _on_area_2d_body_entered(body: Node) -> void:
 	if body.is_in_group("player"):
 		if returned:
 			return
-		body.take_damage(damage, global_position, "冰球炮弹", RiderImpact.GRAZE)
+		body.take_damage(damage, global_position, _source, RiderImpact.GRAZE)
 	queue_free()
 
 
@@ -64,6 +96,8 @@ func _strike(id: int) -> void:
 		return
 	var hit := Impact.new()
 	if hit.land(body, global_position, direction, damage):
+		if body.has_method("returned_frost"):
+			body.returned_frost()
 		Sparks.new().play(get_parent(), hit)
 		Achievements.on_return_hit()
 		queue_free()

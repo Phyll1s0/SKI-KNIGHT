@@ -29,6 +29,7 @@ func _ready() -> void:
 	collision_mask = 2
 	_resolved_id = _resolve_id()
 	_is_complete = GameManager.has_story_flag(_resolved_id)
+	GameManager.story_flag_changed.connect(_sync_station)
 	_INTERACTION_VISUALS.expand_collision_shape(self, interaction_radius, Vector2(170.0, 120.0))
 	_build_visual()
 	if not body_entered.is_connected(_on_body_entered):
@@ -38,6 +39,12 @@ func _ready() -> void:
 	prompt_label.text = prompt_action_text
 	_apply_completion_visual()
 	_refresh_player_presence.call_deferred()
+
+
+func _sync_station(id: String, on: bool) -> void:
+	if id == _resolved_id and on != _is_complete:
+		_is_complete = on
+		_apply_completion_visual()
 
 
 func _process(_delta: float) -> void:

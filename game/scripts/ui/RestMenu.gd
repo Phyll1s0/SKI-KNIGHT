@@ -5,7 +5,9 @@ var _save_point: Node = null
 var _did_pause_tree := false
 var _screen: Control = null
 var _status_label: Label = null
+const Wrap := preload("res://scripts/player/NorthScarf.gd")
 var _skin_button: Button = null
+var _wrap_button: Button
 var _pack_button: Button
 @onready var _caption := Label.new()
 @onready var _choices := HBoxContainer.new()
@@ -108,9 +110,24 @@ func toggle_cosmetic_skin(persist_progress: bool = true) -> bool:
 		SaveSystem.save()
 	return true
 
+func toggle_scarf(persist_progress := true) -> bool:
+	if not GameManager.has_story_flag(Wrap.Fate.PRINT):
+		return false
+	var wear := not GameManager.has_story_flag(Wrap.Fate.SCARF)
+	GameManager.set_story_flag(Wrap.Fate.SCARF,wear)
+	_refresh_skin_button()
+	INK.set_title(_status_label, "北岭红" if wear else "轻装")
+	if persist_progress:
+		SaveSystem.save()
+	return true
+
 func _refresh_skin_button() -> void:
 	if _skin_button == null:
 		return
+	_wrap_button.visible = GameManager.has_story_flag(Wrap.Fate.PRINT)
+	_wrap_button.disabled = not _wrap_button.visible
+	_wrap_button.set_meta("caption","围巾  ·  %s" % ("收起" if GameManager.has_story_flag(Wrap.Fate.SCARF) else "北岭红"))
+	if _wrap_button.has_focus(): _focus_choice(_wrap_button)
 	var unlocked := GameManager.has_story_flag(_BLONDE_SKIN_UNLOCK_FLAG)
 	_skin_button.visible = unlocked
 	_skin_button.disabled = not unlocked
@@ -169,6 +186,7 @@ func _build_ui() -> void:
 	_choice("Map","区域地图",_keepsake(Rect2(1040,510,486,500)),open_area_map)
 	_choice("StoryLog","手记",FOLIO.icon(FOLIO.LETTER),open_story_log)
 	_skin_button = _choice("CosmeticSkin","发色",_pin(1),toggle_cosmetic_skin)
+	_wrap_button = _choice("NorthScarf","围巾",Wrap.icon(),toggle_scarf)
 	_choice("Close","启程",_pin(0),close_menu)
 	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_caption.add_theme_font_override("font",font)
@@ -195,7 +213,7 @@ func _choice(id: String, title: String, icon: Texture2D, action: Callable) -> Bu
 	var button := Button.new()
 	button.name = id
 	button.set_meta("caption",title)
-	button.custom_minimum_size = Vector2(150,150)
+	button.custom_minimum_size = Vector2(138,150)
 	button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	INK.style_button(button)
 	button.draw.connect(func():
@@ -204,7 +222,8 @@ func _choice(id: String, title: String, icon: Texture2D, action: Callable) -> Bu
 		var d := 110 if active else 88
 		button.draw_circle(c,62,Color("#081728bb"),true,-1,true)
 		button.draw_arc(c,61,0,TAU,64,INK.GOLD if active else Color("#89adc477"),1.6,true)
-		button.draw_texture_rect(icon,Rect2(c-Vector2.ONE*d/2,Vector2.ONE*d),false)
+		var span := icon.get_size() * (float(d) / maxf(icon.get_width(),icon.get_height()))
+		button.draw_texture_rect(icon,Rect2(c-span/2,span),false)
 	)
 	button.focus_entered.connect(_focus_choice.bind(button))
 	button.pressed.connect(action)

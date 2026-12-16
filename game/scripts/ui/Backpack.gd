@@ -92,6 +92,7 @@ func _illustrate(image: TextureRect, id: String) -> void:
 		"pattern": image.texture = Pack.Reward.emblem(Pack.Slot.SUIT)
 		"lens_piece": image.texture = Pack.Reward.emblem(Pack.Slot.GOGGLES)
 		"trail": image.texture = Book.icon(Book.STONE)
+		"north_scarf": image.texture = preload("res://scripts/player/NorthScarf.gd").icon()
 		_: illustrate(image, stacks[id].art)
 
 func _input(event: InputEvent) -> void:

@@ -185,6 +185,20 @@ func _test_player_timeline_and_skin() -> void:
 	player.free()
 
 
+func _test_court_art(actor: Sprite2D, file: String) -> void:
+	var atlas := actor.texture.get_image()
+	_expect(actor.texture.resource_path.get_file() == file, "the right actor wears " + file)
+	var size := atlas.get_size() / Vector2i(actor.hframes,actor.vframes)
+	for y in actor.vframes:
+		for x in actor.hframes:
+			var cell := atlas.get_region(Rect2i(Vector2i(x,y)*size,size))
+			# Ignore near-transparent WebP noise when measuring painted bounds.
+			cell.convert(Image.FORMAT_RGBA4444)
+			var box := cell.get_used_rect()
+			_expect(box.size.y > size.y/3 and box.position.x > 0 and box.end.x < size.x,
+					"%s clean silhouette at %d/%d" % [file,x,y])
+
+
 func _test_boss_timelines() -> void:
 	for scene_path in BOSS_SCENES:
 		var packed := load(scene_path) as PackedScene
@@ -193,7 +207,12 @@ func _test_boss_timelines() -> void:
 		enemy.set_physics_process(false)
 		var enemy_sprite := enemy.get_node_or_null("Sprite2D") as Sprite2D
 		var lynx := scene_path.ends_with("IceLynx.tscn")
-		_expect(enemy_sprite != null and enemy_sprite.hframes*enemy_sprite.vframes == (117 if lynx else 60), "%s uses its full pose atlas" % scene_path.get_file())
+		var mage := scene_path.ends_with("FrozenGuard.tscn")
+		var poses_expected := 117 if lynx else (96 if mage else 60)
+		_expect(enemy_sprite != null and enemy_sprite.hframes*enemy_sprite.vframes == poses_expected, "%s uses its full pose atlas" % scene_path.get_file())
+		if mage or scene_path.ends_with("SnowKing.tscn"):
+			_test_court_art(enemy_sprite,"wind_sorcerer_motion.webp" if mage else "rime_crown_motion.webp")
+			_test_court_art(enemy._pivot,"sceptre_turn.webp" if mage else "rime_crown_turn.webp")
 		if lynx:
 			var image := enemy_sprite.texture.get_image()
 			_expect(image.get_size()==Vector2i(2592,2080),"vault atlas cell dimensions match the sprite")

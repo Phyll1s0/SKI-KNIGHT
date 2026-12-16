@@ -4,7 +4,21 @@ extends Node2D
 const BOWL := preload("res://assets/generated/foregrounds/home_bowl.webp")
 const BRONZE := preload("res://assets/generated/foregrounds/training_bell_foreground.png")
 const PLACES := [256.0, 380.0]
+const Fate := preload("res://scripts/systems/SummitFate.gd")
+const Relic := preload("res://scripts/systems/Heirloom.gd")
+const Plate := preload("res://scripts/systems/GlassPlate.gd")
+const WELCOME := [
+	"",
+	"炉上的汤还冒着热气。这回，两只碗都是满的。",
+	"窗框那根红绳绷得直直的，一路连向山腰五盏亮着的灯。",
+	"白夜散尽了。极光正落在窗格上，五张旧底片晾在炉边，木架相机已经对准了门外。"
+]
+const EXPOSURE := "五张旧底片并排晾在炉火边。第六张，轮到我按快门了。\n\n师父照旧不肯坐进镜头。等我支好木架，她早把红围巾挂到了门外。\n这回，我把她亮着灯的窗子、屋里冒着热气的两只碗，和极光下再无白夜的新雪道一起照了进去。"
 var _steam := 0.0
+var _bells: Array[Sprite2D] = []
+var _shutter: Tween
+var _camera: Sprite2D
+@onready var _hud = $"../HUD"
 
 func _ready() -> void:
 	name = "Supper"
@@ -16,8 +30,111 @@ func _ready() -> void:
 		bowl.scale = Vector2.ONE * 0.18
 		bowl.position = Vector2(x, 702)
 		add_child(bowl)
-	_hang_bell(264, 512, Color("#603828"))
-	_hang_bell(483, 482, Color("#b32b1d"))
+	var soup = Relic.place(self,"TwoBowls",Vector2(252,729),"察看",
+		_echo.bind("两只粗陶碗并排摆在桌心，碗沿都烫手。勺柄一左一右，刚好够着两把椅子。"))
+	soup.countertop = $"../Table"
+	# The letter between the bowls must win focus from either direction.
+	soup.reach = 62.0
+	var tier := Fate.ending()
+	if tier == Fate.Tier.DAWN:
+		_hang_bell(264,512,Color("#603828"))
+		_hang_bell(483,482,Color("#b32b1d"))
+	else:
+		_duty_board(tier == Fate.Tier.AURORA)
+	if tier == Fate.Tier.AURORA:
+		_camera = Plate.mount(self,Plate.CAMERA,Vector2(570,792),115)
+		Relic.place(self,"Shutter",Vector2(570,752),"留影",_take_picture)
+		Relic.prop(self,Relic.SCARF,Vector2(1051,684),104)
+	_book()
+	_greet.call_deferred(tier)
+
+
+func _echo(line: String) -> void:
+	_hud.show_echo(line, "山脚小屋")
+
+
+func _greet(tier: int) -> void:
+	if SceneManager.is_transitioning():
+		await SceneManager.scene_transition_finished
+	else:
+		await get_tree().process_frame
+	var flag := "hearth_greeting_%d" % tier
+	if get_tree().current_scene == get_parent() and not GameManager.has_story_flag(flag):
+		GameManager.set_story_flag(flag)
+		_echo(WELCOME[tier])
+		SaveSystem.save()
+
+
+func _book() -> void:
+	if has_node("Colophon") or not Fate.Book.complete():
+		return
+	const Studies := preload("res://scripts/ui/KeepsakeSpread.gd")
+	var page := Sprite2D.new()
+	page.texture = Studies.STUDIES
+	page.region_enabled = true
+	page.region_rect = Studies.CUTS.highland_survey_fieldbook
+	page.region_filter_clip_enabled = true
+	page.position = Vector2(412,692)
+	page.scale = Vector2(0.14,0.12)
+	add_child(page)
+	var journal = Relic.place(self,"Colophon",Vector2(410,727),"翻开",
+		_echo.bind("书背折角里的那张小纸，墨迹早淡了。新添在底下的那双长雪板，笔锋还亮着。"))
+	journal.countertop = $"../Table"
+	journal.reach = 62.0
+
+
+func _duty_board(developed: bool) -> void:
+	Relic.prop(self,Relic.DUTY,Vector2(700,716),120)
+	Relic.place(self,"RollCall",Vector2(700,736),"细看",
+		_echo.bind("值班表的格子画得宽宽的。铁匠铺、邮站、山脚小屋，每行后头都按了枚还带体温的指印。"))
+	var cord := Line2D.new()
+	cord.width = 2.7
+	cord.default_color = Color("#b64432")
+	cord.antialiased = true
+	cord.add_point(Vector2(222,405))
+	add_child(cord)
+	for i in 5:
+		var x := 254 + 58 * i
+		cord.add_point(Vector2(x,405))
+		_hang_bell(x,450+absf(i-2)*19,cord.default_color)
+		if developed:
+			var slide := Plate.mount(self,Plate.SLIDE,Vector2(x,434),27)
+			slide.rotation = 0.05 if i%2 else -0.07
+	cord.add_point(Vector2(522,405))
+
+
+func _take_picture() -> void:
+	if _shutter and _shutter.is_running():
+		return
+	var first := not GameManager.has_story_flag(Fate.PRINT)
+	if StoryLogManager.is_read("home_negatives"):
+		StoryLogManager.revise_body("home_negatives",EXPOSURE)
+	else:
+		StoryLogManager.record_entry("home_negatives","第六张底片",EXPOSURE,"山脚小屋","底片",false,false)
+	GameManager.set_story_flag(Fate.PRINT)
+	_book()
+	SaveSystem.save()
+	$"../Player".reach_for_keepsake(_camera.global_position)
+	_hud.show_echo("快门落下的那一瞬，师父早把红围巾挂到了门外。我把亮着灯的窗、热着汤的屋子，和极光下的新雪道一并照了进去。","第六张底片")
+	SoundManager.play_narrative_chime()
+	_shutter = create_tween()
+	_shutter.tween_property(_camera,"modulate",Color(2.2,2.0,1.6),0.065)
+	_shutter.tween_property(_camera,"modulate",Color.WHITE,0.25)
+	StoryLogManager.moon_song.reply(_shutter,_chime)
+	_shutter.tween_interval(0.82)
+	if first:
+		_shutter.tween_callback(NotificationManager.show_item_acquired.bind("北岭红围巾","","可在营火穿戴"))
+
+
+func _chime(index: int) -> void:
+	var bell := _bells[index]
+	var chime := create_tween()
+	chime.tween_property(bell,"rotation",0.37,0.09)
+	chime.parallel().tween_property(bell,"modulate",Color(1.8,2.4,2.6),0.09)
+	chime.tween_property(bell,"rotation",-0.18,0.24)
+	chime.tween_property(bell,"rotation",0.0,0.23)
+	chime.parallel().tween_property(bell,"modulate",Color.WHITE,0.23)
+
 
 func _hang_bell(x: float, y: float, color: Color) -> void:
 	var rope := Line2D.new()
@@ -34,6 +151,7 @@ func _hang_bell(x: float, y: float, color: Color) -> void:
 	bell.scale = Vector2.ONE * 0.39
 	bell.position = Vector2(x, y + 13)
 	add_child(bell)
+	_bells.append(bell)
 
 func _process(delta: float) -> void:
 	_steam += delta

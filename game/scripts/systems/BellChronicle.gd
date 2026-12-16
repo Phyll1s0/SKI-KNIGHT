@@ -12,6 +12,15 @@ const REPLIES := {
 	"boss_identity_third_lock": "boss3_defeated",
 	"snow_king_last_gate_identity": "final_boss_defeated",
 }
+const LAST_GATE := "「他们叫我王。其实，我只是最后一扇门。」"
+const CROWN_QUESTION := "「村口那盏灯，还亮着吗？」"
+const WIND_SIGHT := "蓝袍巫师把铜盾钉进风口。杖尖一晃，人已经站到风的另一头。"
+const WIND_REST := "赫尔岑收起冰杖，放平铜盾，露出一架垂进井里的铁梯。"
+const WIND_LAMP := "他拿杖柄把铜盾往我这边拨了拨，还怪我手不稳。"
+const CROWN_SIGHT := "她站在白夜最深的裂口。披风下露出一角结霜的红围巾，和邮袋上的系结一样旧。"
+const CROWN_HAND := "她把手搭在结满霜的冠上。"
+const CROWN_CRACK := "霜冠裂开，落进深雪。冠下露出一圈熟悉的浅白晒痕——她抬手蹭了蹭眉梢的碎冰，头一回让风从肩头过去。"
+const CROWN_SOUP := "师父把旧雪镜推上额头：「走吧，炉上的汤，再不喝就真凉了。」"
 const VOLUMES := [
 	{
 		"area": "雪松邮路",
@@ -148,8 +157,8 @@ const VOLUMES := [
 		"stitch": ["mentor_summit_retreat_action", "rescue_crown_record", "snow_king_last_gate_identity"],
 		"letters":
 		[
-			"王冠滚落雪地，他额上留下一圈浅白印子，\n和我摘下雪镜时的晒痕一模一样。\n\n他从大衣里摸出半截旧铅笔，\n把值班表最后一格往旁边画宽了一点。\n\n「两个人，守得住吗？」",
-			"我把纸铺在雪板上。\n山脚的灯火一盏接一盏，亮到我的板刃边。\n我照着每一扇亮窗往下分格，\n一直画到铅笔只剩木头。\n\n一声铃顺着暖风飘上山脊。\n他数完那满纸格子，扯了扯雪里的红绳。\n\n「行。明天早班，我去扫村口。」"
+			"霜冠滚落雪地，她额上留下一圈浅白印子，\n和我摘下雪镜时的晒痕一模一样——\n也是小时候我伸手去擦、怎么也擦不掉的那一圈。\n\n师父从大衣里摸出半截旧铅笔，\n把值班表最后一格往旁边画宽了一点。\n\n「两个人，守得住吗？」",
+			"我把纸铺在雪板上。\n山脚的灯火一盏接一盏，亮到我的板刃边。\n我照着每一扇亮窗往下分格，\n一直画到铅笔只剩木头。\n\n一声铃顺着暖风飘上山脊。\n师父数完那满纸格子，扯了扯雪里的红绳。\n\n「行。明天早班，我先去扫村口。」"
 		]
 	},
 	{
@@ -161,14 +170,14 @@ const VOLUMES := [
 		"letters":
 		[
 			"推开木门时，炉上的汤已经热过三回了。\n桌上摆着两只碗，窗框悬着两只旧铜铃。\n\n左边一根短绳，师父坐着就能拉响；\n右边那根红的，穿过窗缝，\n沿着新修好的灯线一路通往山脊。",
-			"「头一声，叫你吃饭。」「第二声呢？」\n「山腰接早班的。一个打铁，一个盖邮戳。\n当年跟你挤一辆药橇，也这样抢着拉铃。」\n\n窗外，额上有道白印的那个人\n正笨手笨脚地扫雪。\n\n我拼好旧回执，头一回签上自己的名字。\n师父把汤推过来：「下回趁热。」"
+			"「头一声，叫你吃饭。」「第二声呢？」\n「山腰接早班的。一个打铁，一个盖邮戳。\n当年跟你挤一辆药橇，也这样抢着拉铃。」\n\n炉火晃了晃，她额上那圈浅白印子\n在暖光里淡得几乎看不见了。\n\n我拼好旧回执，头一回签上自己的名字。\n师父把汤推过来：「下回趁热。」"
 		]
 	}
 ]
 
 const COLOPHON := [
-	"今晚翻完一整本手记，摸到书背有些鼓，\n拆开折角，里头夹着一张很小的纸。\n\n上面的字歪歪扭扭，出奇难看：\n\n「今天我学会刹车了。师父说，\n等我停得住，就能送很近很近的信。」",
-	"纸背的收信人栏只写着四个字：\n明天的我。\n\n我在底下画了一双长长的雪板，\n又郑重补上一行回执：\n\n「信都送到了。\n山路比你想的，还要远一点。」"
+	"今晚翻完一整本手记，摸到书背有些鼓。\n拆开折角，里头夹着一张很小的纸。\n\n上面的字歪歪扭扭，几乎辨不清：\n\n「今天我学会刹车了。师父说，\n等我停得住，就能送很近很近的信。」",
+	"纸背的收信人栏歪斜地写着：\n能停住的那一天。\n\n我在底下画了一双长长的雪板，\n又郑重补上一行回执：\n\n「信都送到了。\n山路比你想的，还要远一点。」"
 ]
 
 
@@ -226,12 +235,14 @@ const EARLY_TITLES := {
 
 const EARLY_LINES := {
 	"mentor_route_annotation": ["今早去翻袋口，霜里多了一枚小小的掌印——和我多年前抱下山的那双一样。", "今早霜一化，旧回执上露出一枚铜绿的小手印。\n小指还是弯的，和十年前我抱她下山时一样。"],
-	"boss_identity_second_lock": ["西窗补上了？", "门帘添了绒？"],
 	"mentor_broken_wind_direction": ["沿着风折断的方向往上。", "风从断口往山里吹。"],
 	"mentor_training_rule": ["\n别急着冲顶——先学会停住，再谈上山。", ""],
 	"mentor_highland_watch_action": ["\n不必去撞风门。先把狂风读顺了，后来的人才回得去。", ""],
-	"lockkeeper_second_wind_rule": ["她举起铜盾时，千万别硬顶——顺着风势绕到她背后，风眼自己会为你让出一条窄路。", "她把铜盾往我这边挪了挪，灯火便不晃了。"],
-	"mentor_core_warning": ["若你终究走到尽头——先裂其冠，再问其名。", "直到冠上的霜裂开一线，他才认出我来。"],
+	"lockkeeper_second_wind_rule": ["她举起铜盾时，千万别硬顶——顺着风势绕到她背后，风眼自己会为你让出一条窄路。", "杖尖一动，铜盾挪到我这边，灯火便不晃了。"],
+	"mentor_core_warning": ["上回见他，冠沿的霜已经冻住了眉毛。\n我喊了好几声，他都没应。直到霜裂开一线，他才认出我来。\n他问，山脚的灯还亮着吗？", "越往高处走，白夜的霜爬得越快。这回轮到我的眉梢也结了冰。\n若等会儿连我也忘了怎么松手，别喊名字——先震裂我额上的霜。\n记得告诉我，山脚的灯还亮着吗？"],
+	"viaduct_last_delivery": ["请告诉驾橇的姐姐，", "请告诉驾橇的人，"],
+	"lockkeeper_third_chain_map": ["山顶那人我认得。", "山顶那扇门，总得有人先顶住。"],
+	"rescue_crown_record": ["那支冻僵的笔自己把格子往旁画宽了一寸。\n师父在格边补了一行：「先留两个位子；山下的灯亮起来，就会有人上来接班。」", "那支冻僵的铅笔把格子往旁画宽了一寸。\n格边还留着师父熟悉的小字：「先留两个位子；山下的灯亮起来，就再也不用一个人守到天亮了。」"],
 	"mentor_summit_retreat_action": ["\n看见最后一扇门以后——先替山下留一条能回去的路。", ""],
 }
 
@@ -249,6 +260,25 @@ static func letter_text(entry: Dictionary) -> String:
 	const Relics := preload("res://scripts/systems/TrailRelics.gd")
 	if entry.id == "winter_pattern" and ("工坊压缝" in entry.body or entry.body.begins_with("针样背面，有三道")):
 		return Relics.PATTERN_TEXT
+	if entry.id == "plate_lune" and preload("res://scripts/systems/GlassPlate.gd").can_develop():
+		return entry.body + "\n五道底片槽都齐了，正好拿回炉火边晾一晾。"
+	if entry.id == "mentor_core_warning" and "若你终究走到尽头——先裂其冠，再问其名。" in entry.body:
+		return entry.body.replace("若你终究走到尽头——先裂其冠，再问其名。", "若等会儿连我也忘了怎么松手，别喊名字——先震裂我额上的霜。")
+	if entry.id == "lockkeeper_second_wind_rule" and "她那头连灯火都没晃" in entry.body:
+		return entry.body.replace("她那头连灯火都没晃", "他那头连灯火都没晃").replace("她把铜盾往我这边挪了挪，还怪我手不稳。",WIND_LAMP)
+	if entry.id == "boss_identity_second_lock":
+		var page: String = entry.body
+		page = page.replace("西窗补上了？","门帘添了绒？")
+		page = page.replace("她背向王座，面朝来路，把盾钉进了风口。",WIND_SIGHT)
+		page = page.replace("她放平铜盾露出一架铁梯，","他把铜盾放平，露出铁梯，")
+		page = page.replace("霜从盾缘碎下来。赫尔岑把铜盾放平，露出一道垂进井里的铁梯。",WIND_REST)
+		return page.replace("她放平铜盾，露出一架垂进井里的铁梯。",WIND_REST)
+	if entry.id == "snow_king_last_gate_identity":
+		var page: String = entry.body
+		page = page.replace("他站在白夜最深的裂口。披风里露出一角旧袖章，和邮袋上的落款一样淡。", CROWN_SIGHT)
+		page = page.replace("他把手搭在结满霜的冠上。", CROWN_HAND)
+		page = page.replace("王冠裂开，落进深雪。守了半生门的人，头一回让风从肩头过去。", CROWN_CRACK)
+		return page.replace("炉上的汤，不知道师父热到第几回了。", CROWN_SOUP)
 	if EARLY_LINES.has(entry.id):
 		var change: Array = EARLY_LINES[entry.id]
 		return entry.body.replace(change[0], change[1])

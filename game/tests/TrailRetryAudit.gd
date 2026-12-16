@@ -14,11 +14,55 @@ func _run() -> void:
 	for chapter in ["GlacierMaze","BlizzardHighlands","IceCave","SnowyPeak"]:
 		await _retry(chapter)
 	PlaytestTelemetry.discard_session()
+	await _continue_wind_trial()
 	await _leave_during_fade()
 	SoundManager._release_all_audio_for_shutdown()
 	for issue in failures: push_error(issue)
 	if failures.is_empty(): print("TRAIL_RETRY_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _continue_wind_trial() -> void:
+	const Patrol := preload("res://scripts/patrol/PatrolLinks.gd")
+	var camp := Patrol.return_position("BlizzardHighlands")
+	GameManager.respawn_scene = SaveSystem.BLIZZARD_HIGHLANDS_SCENE
+	GameManager.respawn_position = camp
+	GameManager.evolution_count = 1
+	GameManager.story_flags = {"boss1_defeated":true, "wind_abbey_passed":true}
+	_expect(not SaveSystem._resume_wind_trial(), "the abbey alone cannot skip the flags")
+	GameManager.set_story_flag("rescue_flag_run_crossed")
+	GameManager.set_story_flag("wind_abbey_passed",false)
+	_expect(not SaveSystem._resume_wind_trial(), "a crossing alone does not bypass the abbey")
+	GameManager.set_story_flag("wind_abbey_passed")
+	GameManager.respawn_position = Vector2(3000,260)
+	_expect(not SaveSystem._resume_wind_trial(), "leave a chosen shelter alone")
+	GameManager.respawn_position = camp
+	GameManager.set_story_flag("boss2_defeated")
+	_expect(not SaveSystem._resume_wind_trial(), "no forced return to a cleared chapel")
+	GameManager.set_story_flag("boss2_defeated",false)
+	var data := SaveSystem.capture_progress()
+	data.current_scene = GameManager.respawn_scene
+	SaveSystem._write_slot(data)
+	var holder := Node.new()
+	get_tree().root.add_child(holder)
+	get_tree().current_scene = holder
+	if not SaveSystem.load_save():
+		_expect(false, "read the wind crossing save")
+		get_tree().current_scene = self
+		holder.free()
+		return
+	await SceneManager.scene_transition_finished
+	await _frames(18)
+	var map = get_tree().current_scene
+	_expect(InteractionFocus.focused == map.get_node("CourtMouth") and not map.can_retry_court(),
+			"continue outside the earned chapel, not in combat")
+	_expect(GameManager.respawn_position == camp and not GameManager.has_story_flag("boss2_intro_seen"),
+			"keep the camp and let the rider start the encounter")
+	_press_interact()
+	await _frames(62)
+	_expect(map.can_retry_court(), "the chapel still opens by hand after continuing")
+	get_tree().current_scene = self
+	map.free()
+	await _frames(5)
 
 func _leave_during_fade() -> void:
 	var rider = preload("res://scenes/player/Player.tscn").instantiate()

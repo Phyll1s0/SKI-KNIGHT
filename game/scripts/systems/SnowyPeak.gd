@@ -15,8 +15,10 @@ const DESCENT_START_X: float = 4100.0
 const _PEAK_WIND_END_X := 2400.0
 const _FINAL_BOSS_DEFEATED_FLAG := "final_boss_defeated"
 const _FINAL_BOSS_INTRO_SEEN_FLAG := "final_boss_intro_seen"
-const _LAST_GATE := "「他们叫我王。其实，我只是最后一扇门。」"
-const _FINAL_BOSS_INTRO_QUOTE := "「村口那盏灯，还亮着吗？」\n他把手搭在结满霜的冠上。" + _LAST_GATE
+const Book := preload("res://scripts/systems/BellChronicle.gd")
+const Fate := preload("res://scripts/systems/SummitFate.gd")
+const Duel := preload("res://scripts/systems/SummitDuel.gd")
+var _duel: Duel
 const _FINAL_BOSS_IDENTITY_ENTRY_ID := "snow_king_last_gate_identity"
 const _FINAL_ARENA_LAYOUT_NAME := "GeneratedFinalBossArenaLayout"
 const _FINAL_ENTRY_GATE_NAME := "FinalBossEntryGate"
@@ -34,8 +36,8 @@ const _DESCENT_TRIAL_FINISH_X := 7600.0
 const _DESCENT_TRIAL_TIME_LIMIT := 15.0
 const _DESCENT_TRIAL_MIN_START_SPEED := 300.0
 const _ENDING_QUOTES: Array[String] = [
-	"王冠裂开，落进深雪。守了半生门的人，头一回让风从肩头过去。",
-	"我收住板。山下传来两声铃，第二声稍微抢了一点。\n炉上的汤，不知道师父热到第几回了。"
+	Book.CROWN_CRACK,
+	"我收住板。山下传来两声铃，第二声稍微抢了一点。\n" + Book.CROWN_SOUP,
 ]
 
 var _wind_dir: float = 1.0
@@ -73,15 +75,22 @@ func _ready() -> void:
 		_exit_portal.body_entered.connect(_on_exit_portal_reached)
 
 func _setup_noncombat_interaction() -> void:
-	ensure_world_interaction({
-		"name": "StartDescentCableWinch",
+	var station := {
 		"id": "summit_cable_winch_started",
-		"position": Vector2(3650, 302),
 		"display_name": "新雪道缆车总闸",
 		"prompt": "合闸",
 		"completion": "谷底的两条缆索重新绷紧了。",
 		"style": 4,
-	})
+	}
+	ensure_world_interaction(station.merged({
+		"name": "StartDescentCableWinch", "position": Vector2(3650, 302),
+	}))
+	# Either lever closes the same circuit. The lower one is behind the king.
+	const Course := preload("res://scripts/systems/FlagRun.gd")
+	var lever := ensure_world_interaction(station.merged({
+		"name": "CrestCableWinch", "position": Course.CROWN_BELL - Vector2(415, 18),
+	}))
+	lever.z_index = 2
 
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
@@ -104,6 +113,11 @@ func _physics_process(delta: float) -> void:
 	elif px >= DESCENT_START_X and not _victory_cg_triggered:
 		# Zone4: 微风向右，助力下山（不对抗）
 		_player.velocity.x += descent_wind_force * delta
+		if GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG) and not GameManager.has_story_flag("mentor_unmasked") \
+				and not GameManager.has_story_flag("descent_homecoming_complete") and _active_map_room_id == "new_snow_descent":
+			GameManager.set_story_flag("mentor_unmasked")
+			if not GameManager.has_story_flag(Fate.CLEAR):
+				$HUD.show_echo("霜壳落尽，额上那圈白印露了出来。师父笑着推了推雪镜：「走吧，回去喝汤。」", "雪山顶峰")
 	_update_descent_trial(delta)
 	_update_descent_status_ui()
 
@@ -175,19 +189,19 @@ func _add_peak_macro_world() -> void:
 
 
 func _configure_final_boss_flow() -> void:
+	_duel = Duel.new()
+	_duel.name = "SummitDuel"
+	add_child(_duel)
 	if GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG):
 		_final_boss_fight_active = false
 		_ending_sequence_started = true
 		if is_instance_valid(_snow_king):
 			_snow_king.queue_free()
 		_set_final_boss_gate_locked(_FINAL_ENTRY_GATE_NAME, false)
-		_set_final_boss_gate_locked(_FINAL_EXIT_GATE_NAME, false)
 		var trigger := _get_final_boss_trigger()
 		if trigger != null:
-			trigger.set_deferred("monitoring", false)
-		_set_post_boss_savepoints_enabled(true)
-		_set_exit_portal_unlocked(true)
-		_set_final_ending_visuals_visible(true)
+			trigger.set_deferred("monitoring", GameManager.has_story_flag(Fate.RIFT))
+		refresh_home_pass()
 		return
 	_final_boss_fight_active = false
 	_ending_sequence_started = false
@@ -246,7 +260,7 @@ func _setup_peak_rooms() -> void:
 			"camera": Rect2(2340, -160, 2360, 1040),
 			"exits": [
 				make_room_exit("arena_to_antechamber", Vector2(2850, 320), "left", "throne_antechamber", "boss"),
-				make_room_exit("arena_to_descent", Vector2(4100, 560), "right", "new_snow_descent", "boss", "击败雪山之王"),
+				make_room_exit("arena_to_descent", Vector2(4100, 560), "right", "new_snow_descent", "boss", "", _FINAL_BOSS_DEFEATED_FLAG),
 			],
 		},
 		{
@@ -257,7 +271,7 @@ func _setup_peak_rooms() -> void:
 			"rect": Rect2(4100, -160, 3900, 1280),
 			"camera": Rect2(3540, -160, 4460, 1280),
 			"exits": [
-				make_room_exit("descent_to_arena", Vector2(4100, 560), "left", "snow_king_arena", "boss", "击败雪山之王"),
+				make_room_exit("descent_to_arena", Vector2(4100, 560), "left", "snow_king_arena", "boss", "", _FINAL_BOSS_DEFEATED_FLAG),
 				make_room_exit("descent_to_victory", _exit_portal.position, "right", "ending_village", "portal"),
 			],
 		},
@@ -415,6 +429,41 @@ func _update_descent_status_ui() -> void:
 		_descent_status_label.text = "%.1f s" % maxf(_DESCENT_TRIAL_TIME_LIMIT - _descent_trial_elapsed, 0.0)
 		_descent_status_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.32, 0.98))
 
+func can_retry_court() -> bool:
+	return super.can_retry_court() or (_duel != null and _duel.active and _active_map_room_id == _court_id)
+
+func refresh_home_pass() -> void:
+	var open := not Fate.needs_duel()
+	_set_final_boss_gate_locked(_FINAL_EXIT_GATE_NAME, not open)
+	_set_post_boss_savepoints_enabled(open)
+	_set_exit_portal_unlocked(open)
+	_set_final_ending_visuals_visible(open)
+	if open and GameManager.has_story_flag(Fate.CLEAR):
+		_light_homeward_run()
+
+func _light_homeward_run() -> void:
+	var vista := $MountainVista
+	if vista.horizon.material != null:
+		return
+	var sky := load("res://assets/generated/backgrounds/crown_starlight.webp") as Texture2D
+	var aurora := ShaderMaterial.new()
+	aurora.shader = preload("res://scripts/effects/CrownSky.gdshader")
+	vista.horizon.texture = sky
+	vista.horizon.material = aurora
+	vista.divide.modulate = Color("#778cc5")
+	$ExposedMountainside.modulate = Color("#bdd6ff")
+	$GeneratedPeakWorld.modulate = Color("#adbfe3")
+	_final_ending_visuals.get_node("DawnBeam").hide()
+	var streaks := $GeneratedPeakWorld.get_node_or_null("PeakJetstream") as CanvasItem
+	if streaks:
+		streaks.hide()
+	var partner := preload("res://scripts/systems/MentorTracks.gd").new()
+	partner.name = "MentorOnSkis"
+	add_child(partner)
+	$FlagRun.light_pass(sky,aurora)
+	$CourtReturn.mouth.glimpse(sky,Vector2(0.62,0.24),Vector2(0.39,0.47))
+	$CourtMouth.mouth.glimpse(sky,Vector2(0.38,0.14),Vector2(0.31,0.24))
+
 func _on_final_boss_defeated() -> void:
 	if _ending_sequence_started:
 		return
@@ -422,26 +471,20 @@ func _on_final_boss_defeated() -> void:
 	GameManager.set_story_flag(_FINAL_BOSS_DEFEATED_FLAG, true)
 	_final_boss_fight_active = false
 	_set_final_boss_gate_locked(_FINAL_ENTRY_GATE_NAME, false)
-	_set_final_boss_gate_locked(_FINAL_EXIT_GATE_NAME, false)
-	_set_post_boss_savepoints_enabled(true)
-	_set_exit_portal_unlocked(true)
-	_set_final_ending_visuals_visible(true)
 	StoryLogManager.add_postscript(_FINAL_BOSS_IDENTITY_ENTRY_ID,"\n".join(_ENDING_QUOTES))
-	$HUD.show_echo(_LAST_GATE, "雪王")
-	SaveSystem.save()
-	SoundManager.play_narrative_chime()
-	var reply := create_tween()
-	reply.tween_interval(0.7)
-	reply.tween_callback(SoundManager.play_narrative_chime)
+	$HUD.show_echo(Book.LAST_GATE, "雪王")
+	_duel.after_crown()
+	SoundManager.play_home_bell(false)
+	create_tween().tween_callback(SoundManager.play_home_bell.bind(true)).set_delay(0.48)
 
 func _on_exit_portal_reached(body: Node) -> void:
-	if _victory_cg_triggered or not body.is_in_group("player"):
+	if _victory_cg_triggered or not body.is_in_group("player") or Fate.needs_duel() or _duel.active:
 		return
 	if not GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG):
 		return
 	_victory_cg_triggered = true
 	_player.pull_up_at_home()
-	GameManager.set_story_flag("descent_homecoming_complete", true)
+	Fate.arrive()
 	GameManager.respawn_scene = "res://scenes/maps/EndingVillage.tscn"
 	GameManager.respawn_position = Vector2.ZERO
 	SaveSystem.save()
@@ -551,7 +594,11 @@ func _set_final_ending_visuals_visible(is_visible: bool) -> void:
 		_final_ending_visuals.visible = is_visible
 
 func _on_final_boss_trigger_body_entered(body: Node) -> void:
-	if not body.is_in_group("player") or GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG):
+	if not body.is_in_group("player"):
+		return
+	if GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG):
+		if GameManager.has_story_flag(Fate.RIFT):
+			_duel.retry()
 		return
 	_lock_final_boss_arena()
 	var trigger := _get_final_boss_trigger()
@@ -560,14 +607,15 @@ func _on_final_boss_trigger_body_entered(body: Node) -> void:
 	_record_final_boss_identity()
 	if not GameManager.has_story_flag(_FINAL_BOSS_INTRO_SEEN_FLAG):
 		GameManager.set_story_flag(_FINAL_BOSS_INTRO_SEEN_FLAG, true)
+		$HUD.show_echo(Book.CROWN_QUESTION, "雪王")
 		if is_instance_valid(_snow_king) and _snow_king.has_method("play_narrative_intro_pose"):
-			await _snow_king.play_narrative_intro_pose()
+			_snow_king.play_narrative_intro_pose()
 
 func _record_final_boss_identity() -> void:
 	StoryLogManager.record_entry(
 		_FINAL_BOSS_IDENTITY_ENTRY_ID,
 		"最后一扇门",
-		"他站在白夜最深的裂口。披风里露出一角旧袖章，和邮袋上的落款一样淡。" + "\n\n" + _FINAL_BOSS_INTRO_QUOTE,
+		Book.CROWN_SIGHT + "\n\n" + Book.CROWN_QUESTION + "\n" + Book.CROWN_HAND + Book.LAST_GATE,
 		"无冠圣堂",
 		"守锁者身份"
 	)

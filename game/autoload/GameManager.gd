@@ -38,7 +38,7 @@ const LEVEL_CAPS: Array[int] = [FOOTHILL_CAP, 5, 7, 10]
 # ── 金币 & 道具碎片 ─────────────────────────────────────────
 var gold: int = 0
 var has_suit_fragment: bool = false   # Boss1（冰川雪豹）掉落，合成高级雪服需要
-var has_goggles_part: bool = false    # Boss2（冻结守卫）掉落，升级雪镜二级需要
+var has_goggles_part: bool = false    # Boss2（风门巫师）掉落，升级雪镜二级需要
 var pending_equipment_drops: Array[Dictionary] = []
 var death_retry_pending: bool = false
 var story_flags: Dictionary = {}

@@ -134,7 +134,7 @@ position = Vector2(1768, 857)
 entry_id = "lockkeeper_second_wind_rule"
 entry_title = "盾后的灯"
 log_source = "横风长廊"
-note_text = "上回和赫尔岑在风门分一碗汤，我这头泼了半碗，她那头连灯火都没晃。\n她把铜盾往我这边挪了挪，还怪我手不稳。"
+note_text = "上回和赫尔岑在风门分一碗汤，我这头泼了半碗，他那头连灯火都没晃。\n他拿杖柄把铜盾往我这边拨了拨，还怪我手不稳。"
 signature_text = "—— 北岭守夜人"
 
 [node name="WallLeft" type="StaticBody2D" parent="."]

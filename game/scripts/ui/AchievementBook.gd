@@ -8,7 +8,7 @@ const Art := preload("res://scripts/ui/MedalInk.gd")
 const Survey := preload("res://scripts/systems/AchievementSurvey.gd")
 const CENTER := HORIZONTAL_ALIGNMENT_CENTER
 const RIGHT_PAGE := 944.0
-const ROW_STEP := 124.0
+const ROW_STEP := 119.0
 
 var buttons: Array[Button] = []
 var selected := 0
@@ -25,6 +25,12 @@ var _checks := {}
 var _marks := {}
 var _leave: Button
 var _appear: Tween
+var _groups: Array[Control] = []
+var _last: Array[int] = []
+var _folio := 0
+var _number: Label
+var _previous: Button
+var _next: Button
 
 
 func open(in_game: bool) -> void:
@@ -48,9 +54,20 @@ func open(in_game: bool) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if is_visible_in_tree() and KeybindManager.panel_back(event):
-		get_viewport().set_input_as_handled()
+	if not is_visible_in_tree():
+		return
+	var shoulder := -1
+	if event is InputEventJoypadButton and event.pressed:
+		shoulder = event.button_index
+	if KeybindManager.panel_back(event):
 		back.emit()
+	elif event.is_action_pressed("ui_page_up") or shoulder == JOY_BUTTON_LEFT_SHOULDER:
+		_turn(-1)
+	elif event.is_action_pressed("ui_page_down") or shoulder == JOY_BUTTON_RIGHT_SHOULDER:
+		_turn(1)
+	else:
+		return
+	get_viewport().set_input_as_handled()
 
 
 func _build() -> void:
@@ -64,13 +81,13 @@ func _build() -> void:
 	_leaf.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	Book.title(_leaf, "雪山成就", Rect2(88, 52, 248, 68), 46)
 	_count = Book.label(_leaf, "", Rect2(392, 64, 161, 52), 24, INK.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-	for row in Achievements.ROWS.size():
-		var y := 132.0 + row * ROW_STEP
-		Book.label(_leaf, Achievements.ROWS[row], Rect2(251, y, 170, 32), 18, Book.TEAL, CENTER)
-		Book.band(_leaf, y + 16, 115, 262)
-		Book.band(_leaf, y + 16, 410, 557)
-		for col in Art.COLUMNS:
-			_make_slot(Vector2(100 + col * 95, y + 33))
+	_leave = Book.button(_leaf, "返回", Rect2(869, 586, 150, 50), back.emit)
+	_number = Book.label(_leaf, "", Rect2(264,610,144,49), 20, Book.TEAL, CENTER)
+	_previous = _page_arrow(179, -1)
+	_next = _page_arrow(409, 1)
+	for sheet in Art.PAGES:
+		_make_page(sheet)
+	_show_folio()
 	_state = Book.label(_leaf, "", Rect2(701, 71, 486, 38), 19, INK.GOLD, CENTER)
 	_leaf.draw.connect(_engraving)
 	_portrait = Book.image(_leaf, null, Rect2(842, 141, 204, 204))
@@ -81,11 +98,55 @@ func _build() -> void:
 	_detail.horizontal_alignment = CENTER
 	_meter = Book.label(_leaf, "", Rect2(702, 518, 484, 38), 18, INK.GOLD, CENTER)
 	_make_checklist()
-	_leave = Book.button(_leaf, "返回", Rect2(869, 586, 150, 50), back.emit)
-	_connect_grid()
 
 
-func _make_slot(at: Vector2) -> void:
+func _page_arrow(x: float, direction: int) -> Button:
+	var button := Book.button(_leaf,"",Rect2(x,607,84,55),_turn.bind(direction))
+	Book.image(button,Book.emblem(Book.ARROW),Rect2(24,17,36,21)).flip_h = direction < 0
+	return button
+
+
+func _make_page(sheet: Dictionary) -> void:
+	var group := Control.new()
+	group.mouse_filter = MOUSE_FILTER_IGNORE
+	_leaf.add_child(group)
+	group.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_groups.append(group)
+	var cols: int = sheet.x.size()
+	var step := 95.0 if cols >= 5 else 142.0
+	var first := buttons.size()
+	_last.append(first)
+	for row in sheet.rows.size():
+		var y: float = 124.0 + (4 - sheet.rows.size()) * ROW_STEP * 0.47 + row * ROW_STEP
+		Book.label(group,sheet.rows[row],Rect2(251,y,170,32),18,Book.TEAL,CENTER)
+		Book.band(group, y+16, 115, 262)
+		Book.band(group, y+16, 410, 557)
+		for col in cols:
+			var x := 290.0 + (col - (cols-1)*0.5)*step
+			_make_slot(group,Vector2(x,y+(58 if sheet.rows.size()==1 else 33)))
+	if sheet.rows.size() == 1:
+		Book.band(group,445,115,557)
+	_connect_grid(first,cols)
+
+
+func _show_folio() -> void:
+	for i in _groups.size():
+		_groups[i].visible = i == _folio
+	_previous.visible = _folio > 0
+	_next.visible = _folio+1 < _groups.size()
+	_number.text = "%d  /  %d" % [_folio+1,_groups.size()]
+
+
+func _turn(direction: int) -> void:
+	var dest := _folio + direction
+	if dest < 0 or dest >= _groups.size(): return
+	_last[_folio] = selected
+	_folio = dest
+	_show_folio()
+	buttons[_last[_folio]].grab_focus()
+
+
+func _make_slot(group: Control, at: Vector2) -> void:
 	var i := buttons.size()
 	var btn := Button.new()
 	btn.name = "Medal%02d" % i
@@ -93,7 +154,7 @@ func _make_slot(at: Vector2) -> void:
 	var empty := StyleBoxEmpty.new()
 	for style in ["normal", "pressed", "hover", "focus"]:
 		btn.add_theme_stylebox_override(style, empty)
-	_leaf.add_child(btn)
+	group.add_child(btn)
 	buttons.append(btn)
 	btn.position = at
 	btn.size = Vector2(92, 90)
@@ -107,16 +168,15 @@ func _make_slot(at: Vector2) -> void:
 	btn.pressed.connect(btn.grab_focus)
 
 
-func _connect_grid() -> void:
-	var n := Art.COLUMNS
-	for i in buttons.size():
+func _connect_grid(start: int, n: int) -> void:
+	for i in range(start,buttons.size()):
 		var btn := buttons[i]
-		var left := i - 1 if i % n != 0 else i + n - 1
-		var right := i + 1 if i % n != n - 1 else i - n + 1
-		btn.focus_neighbor_left = btn.get_path_to(buttons[left])
-		btn.focus_neighbor_right = btn.get_path_to(buttons[right])
-		btn.focus_neighbor_top = btn.get_path_to(buttons[maxi(i - n, i % n)])
-		btn.focus_neighbor_bottom = btn.get_path_to(buttons[i + n] if i + n < buttons.size() else _leave)
+		var col := (i-start) % n
+		var row := i - col
+		btn.focus_neighbor_left = btn.get_path_to(buttons[row + posmod(col-1,n)])
+		btn.focus_neighbor_right = btn.get_path_to(buttons[row + (col+1)%n])
+		btn.focus_neighbor_top = btn.get_path_to(buttons[maxi(i-n,start+col)])
+		btn.focus_neighbor_bottom = btn.get_path_to(buttons[i+n] if i+n < buttons.size() else _leave)
 
 
 func _rim(i: int) -> void:

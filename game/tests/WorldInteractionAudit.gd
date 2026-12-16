@@ -122,10 +122,22 @@ func _test_region_rules(map: Node) -> void:
 			_expect(deck_end.is_equal_approx(shelf.position + shelf.profile[0]), "west lift docks flush with the shelf")
 			var east = map.get_node("CableCar2")
 			var winch := map.get_node("StartDescentCableWinch") as WorldInteraction
+			var crest := map.get_node("CrestCableWinch") as WorldInteraction
+			_expect(crest.interaction_id == winch.interaction_id, "one circuit on either side of the court")
+			for lever in [crest,winch]:
+				map.remove_child(lever)
+				add_child(lever)
+			for first in [crest,winch]:
+				var second := winch if first == crest else crest
+				_expect(first.interact(false,false) and second.is_completed() and not second.interact(false,false),
+					"both handles turn together and cannot pay twice")
+				GameManager.set_story_flag(winch.interaction_id,false)
+			crest.free()
 			_expect(lift.activation_flag == winch.interaction_id and east.activation_flag == winch.interaction_id,
 				"both summit cable cars require the master winch")
 			var stop: Vector2 = east.position + east.travel_offset
 			_expect((stop + Vector2(100,-10)).is_equal_approx(map.get_node("ShelfB").position), "east lift docks at the upper crossing")
+			winch.free()
 
 func _test_interaction_persistence_and_reward() -> void:
 	var interaction := WORLD_INTERACTION_SCENE.instantiate() as WorldInteraction

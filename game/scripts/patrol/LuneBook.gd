@@ -305,7 +305,7 @@ func _init() -> void:
 		"record",
 		"two_poles",
 		"刻错的星图",
-		{"story": "这座石壁上刻的北极，从来不指天顶。\n它稳稳朝向山脚，朝向那扇亮着灯的小窗。", "prop": Fittings.HOME_DIAL}
+		{"story": "这座石壁上刻的北极，从来不指天顶。\n它稳稳朝向山脚，朝向那扇亮着灯的小窗。\n踩过失准月台那几步时，风把鞋底的拍子一路往山下送了。", "prop": Fittings.HOME_DIAL}
 	)
 	stop(last_orbit, 4, "guard", "orbit_watcher", "", {"actor": "AstralPriestess", "at": 0.325})
 	stop(last_orbit, 4, "relic", "moon_vernier")

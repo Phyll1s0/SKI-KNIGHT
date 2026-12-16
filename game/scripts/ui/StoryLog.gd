@@ -322,7 +322,11 @@ func _fit_letter(words: String) -> void:
 	const FOOT := 580.0
 	const GUTTER := 12.0
 	var top := 344.0 if _print.visible else 192.0
-	_detail_body.typeset(words, Rect2(43, top, 514, FOOT - top))
+	var area := Rect2(43, top, 514, FOOT - top)
+	_detail_body.typeset(words, area)
+	if not _print.visible and _detail_body.pages.size() > 1:
+		# Leave room for the signed postscript without shrinking the print.
+		_detail_body.typeset(words, area, 22, 1.0, 5.0)
 	if _detail_body.pages.size() == 1:
 		var limit := _print.position.y + _print.size.y + GUTTER if _print.visible else 228.0
 		top = minf(limit, FOOT - _detail_body.get_content_height())

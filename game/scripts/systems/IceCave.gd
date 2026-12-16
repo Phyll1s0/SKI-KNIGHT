@@ -434,7 +434,7 @@ func _setup_cave_rooms() -> void:
 			"camera": Rect2(3090, 120, 1610, 1040),
 			"exits": [
 				make_room_exit("giant_to_core", Vector2(3600, 760), "left", "white_night_core_antechamber", "boss"),
-				make_room_exit("giant_to_peak", Vector2(4480, 780), "right", "snowy_peak", "portal", "击败雪崩巨人"),
+				make_room_exit("giant_to_peak", Vector2(4480, 780), "right", "snowy_peak", "portal", "", _BOSS3_DEFEATED_FLAG),
 			],
 		},
 		{
@@ -633,8 +633,9 @@ func _enter_crucible() -> void:
 	_record_boss3_identity()
 	if not GameManager.has_story_flag(_BOSS3_INTRO_SEEN_FLAG):
 		GameManager.set_story_flag(_BOSS3_INTRO_SEEN_FLAG, true)
+		$HUD.show_echo("第三锁搬链者 · 脊背上的横梁", "奥尔玛")
 		if is_instance_valid(_boss3) and _boss3.has_method("play_narrative_intro_pose"):
-			await _boss3.play_narrative_intro_pose()
+			_boss3.play_narrative_intro_pose()
 
 func _record_boss3_identity() -> void:
 	StoryLogManager.record_entry(
@@ -672,8 +673,8 @@ func _on_boss3_defeated() -> void:
 	var ending := _BOSS3_DEFEAT_QUOTE
 	var echo := "他松开了链子。头顶的横梁一动没动。"
 	if StoryLogManager.is_read("organ_stop"):
-		echo = "我抢了半拍。井底那把锤也跟着抢了半拍。"
-		ending += "\n" + echo
+		echo = "铁链落进石槽，横梁一动没动。我抢了半拍，井底那把锤也跟着抢了半拍。"
+		ending = echo + "\n槽边一深一浅，是师父的板痕。"
 	StoryLogManager.add_postscript(_BOSS3_IDENTITY_ENTRY_ID, ending)
 	$HUD.show_echo(echo, "奥尔玛")
 	SaveSystem.save()

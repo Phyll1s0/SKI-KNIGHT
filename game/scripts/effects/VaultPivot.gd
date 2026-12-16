@@ -16,17 +16,18 @@ func _init(kind: Kind = Kind.VAULT) -> void:
 			texture = load("res://assets/generated/animation/vault_pivot.webp")
 			_soles = [Vector2(321,375),Vector2(313,378),Vector2(323,378),Vector2(305,378),Vector2(302,378)]
 			_vault = true
-		Kind.WARDEN:
-			texture = load("res://assets/generated/animation/warden_turn.webp")
-			_soles = [Vector2(252,463),Vector2(254,463),Vector2(255,463),
-				Vector2(261,463),Vector2(264,463),Vector2(265,463)]
-			_scale = Vector2.ONE*203.0/439.0
 		Kind.ENGINE:
 			texture = load("res://assets/generated/animation/foundry_turn.webp")
 			# The last cell is the counterweight, never a turn.
 			_soles = [Vector2(260,433),Vector2(252,433),Vector2(250,433),Vector2(256,432),Vector2(253,430)]
 			_scale = Vector2(190.0/334.0,203.0/387.0)
 		Kind.CROWN:
+			texture = load("res://assets/generated/animation/rime_crown_turn.webp")
+			_soles = []
+			_soles.resize(6)
+			_soles.fill(Vector2(160,217))
+			_scale = Vector2.ONE
+		Kind.WARDEN:
 			texture = load("res://assets/generated/animation/sceptre_turn.webp")
 			_soles = [Vector2(248,420),Vector2(251,420),Vector2(260,420),
 				Vector2(256,421),Vector2(256,421),Vector2(258,421)]

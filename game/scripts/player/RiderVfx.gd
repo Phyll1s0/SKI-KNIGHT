@@ -73,7 +73,7 @@ func spray(strength: float, burst: bool, grade: float, facing: int, braking: boo
 	if is_zero_approx(travel_dir):
 		travel_dir = float(facing)
 	var spray_dir := -travel_dir
-	_snow_plume(parent, strength, burst, spray_dir, grade, braking and speed > 16.0, icy)
+	snow_plume(parent, rider.global_position + Vector2(0,21), strength, burst, spray_dir, grade, braking and speed > 16.0, icy)
 	var count := roundi(lerpf(1.0, 9.0 if burst else 5.0, clampf(strength, 0.0, 1.0)))
 	var base_color := Color(0.78, 0.95, 1.0, 0.76) if icy else Color(0.92, 0.98, 1.0, 0.82)
 	for _index in range(count):
@@ -96,7 +96,7 @@ func spray(strength: float, burst: bool, grade: float, facing: int, braking: boo
 		tween.parallel().tween_property(fleck, "modulate:a", 0.0, 0.22)
 		tween.tween_callback(fleck.queue_free)
 
-func _snow_plume(parent: Node, strength: float, burst: bool, spray_dir: float, grade: float,
+static func snow_plume(parent: Node, at: Vector2, strength: float, burst: bool, spray_dir: float, grade: float,
 		is_braking: bool, icy: bool) -> void:
 	var visual := Sprite2D.new()
 	visual.name = "GeneratedSnowInteraction"
@@ -118,7 +118,7 @@ func _snow_plume(parent: Node, strength: float, burst: bool, spray_dir: float, g
 	visual.modulate = Color(0.82, 0.96, 1.0, 0.72) if icy else Color(1.0, 1.0, 1.0, 0.82)
 	parent.add_child(visual)
 	visual.modulate.a *= clampf(strength * 0.9 + 0.22, 0.30, 1.0)
-	visual.global_position = rider.global_position + Vector2(0, 21) + Vector2(0 if burst else spray_dir * 20.0, 0).rotated(grade)
+	visual.global_position = at + Vector2(0 if burst else spray_dir * 20.0, 0).rotated(grade)
 	var tween := visual.create_tween().set_parallel(true)
 	tween.tween_property(visual, "scale", visual.scale * 1.18, 0.28)
 	tween.tween_property(visual, "modulate:a", 0.0, 0.28)

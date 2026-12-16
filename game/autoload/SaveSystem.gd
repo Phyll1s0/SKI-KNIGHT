@@ -327,9 +327,25 @@ func load_save(show_chapter := false) -> bool:
 	if _is_illegal_blizzard_scene(go_scene):
 		go_scene = GLACIER_MAZE_SCENE
 		spawn_target = "FromBlizzard"
+	elif go_scene == BLIZZARD_HIGHLANDS_SCENE and data.get("current_scene") == go_scene \
+			and _resume_wind_trial():
+		spawn_target = SceneManager.COURT_RETRY
 	if not go_scene.is_empty():
 		SceneManager.go_to(go_scene, spawn_target, show_chapter)
 	return true
+
+
+# The abbey drops the rider at the start of the flags, far from the unlocked
+# lift. Continue outside the chapel without replacing a chosen rest point.
+func _resume_wind_trial() -> bool:
+	if not GameManager.has_story_flag("wind_abbey_passed") \
+			or not GameManager.has_story_flag("rescue_flag_run_crossed") \
+			or GameManager.has_story_flag(BOSS2_DEFEATED_FLAG):
+		return false
+	var patrol := load("res://scripts/patrol/PatrolLinks.gd")
+	return GameManager.respawn_scene == BLIZZARD_HIGHLANDS_SCENE \
+			and GameManager.respawn_position.is_equal_approx(patrol.return_position("BlizzardHighlands"))
+
 
 func _is_illegal_blizzard_scene(scene_path: String) -> bool:
 	return scene_path in [BLIZZARD_HIGHLANDS_SCENE, "res://scenes/maps/WindAbbey.tscn"] and not GameManager.has_story_flag(BOSS1_DEFEATED_FLAG)

@@ -5,7 +5,7 @@ class_name BossAttackTelegraph
 const POWDER := preload("res://assets/generated/effects/alpine_tells.webp")
 const SPRAY := Rect2(28, 566, 477, 385)
 const FLAKE := preload("res://assets/generated/animation/hoarfrost_pulse.webp")
-enum Cue { LOAD, CAST, WAKE }
+enum Cue { LOAD, CAST, WAKE, SEAL }
 
 var boss_audio := true
 var _cue := Cue.LOAD
@@ -33,6 +33,9 @@ func gather(foot: Vector2, progress: float, size := 1.0) -> void:
 func cast(hand: Vector2, progress: float) -> void:
 	_pose(Cue.CAST, hand, progress, 1.0)
 
+func seal(hand: Vector2, progress: float) -> void:
+	_pose(Cue.SEAL, hand, progress, 1.0)
+
 func wake(foot: Vector2, direction: float, progress: float) -> void:
 	_direction = direction
 	_pose(Cue.WAKE, foot, progress, 1.0)
@@ -42,6 +45,12 @@ func hide_warning() -> void:
 
 func _draw() -> void:
 	match _cue:
+		Cue.SEAL:
+			const Press := preload("res://scripts/effects/KeeperImprint.gd")
+			var size := 7.0+14.0*smoothstep(0,0.62,_phase)-6.0*smoothstep(0.82,1.0,_phase)
+			draw_set_transform(Vector2.ZERO,1.78*_phase)
+			draw_texture_rect_region(Press.ART,Rect2(-size,-size,2*size,2*size),
+					Press.PATCH[Press.Kind.LOCK],Color(1.2,1.2,1.1,smoothstep(0,0.22,_phase)))
 		Cue.CAST:
 			var cell := FLAKE.get_size() / Vector2(3, 2)
 			var key := mini(5, floori(_phase * 6.0))
