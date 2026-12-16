@@ -7,6 +7,7 @@
 [ext_resource type="AudioStream" path="res://assets/audio/landing_snow.wav" id="4_land"]
 [ext_resource type="AudioStream" path="res://assets/audio/mountain_wind_loop.wav" id="5_wind"]
 [ext_resource type="AudioStream" path="res://assets/audio/ice_crack.wav" id="6_crack"]
+[ext_resource type="AudioStream" path="res://assets/audio/ice_strike.wav" id="strike"]
 [ext_resource type="AudioStream" path="res://assets/audio/boss_telegraph.wav" id="7_boss"]
 [ext_resource type="AudioStream" path="res://assets/audio/narrative_chime.wav" id="8_story"]
 [ext_resource type="AudioStream" path="res://assets/audio/cave_ambience_loop.wav" id="9_cave"]
@@ -53,7 +54,7 @@ volume_db = -12.0
 
 [node name="EnemyFrost" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("enemy_frost")
-volume_db = -12.0
+volume_db = -15.0
 
 [node name="ListeningBell" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("bell")
@@ -100,7 +101,7 @@ volume_db = -15.0
 
 [node name="SkillIceBlade" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("blade_cast")
-volume_db = -13.0
+volume_db = -17.0
 
 [node name="Portal" type="AudioStreamPlayer" parent="."]
 volume_db = -1.0
@@ -132,9 +133,13 @@ volume_db = -8.0
 stream = ExtResource("6_crack")
 volume_db = -7.0
 
+[node name="IceStrike" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("strike")
+volume_db = -17.0
+
 [node name="BossTelegraph" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("7_boss")
-volume_db = -8.0
+volume_db = -13.0
 
 [node name="NarrativeChime" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("8_story")

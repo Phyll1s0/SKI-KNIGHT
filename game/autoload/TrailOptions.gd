@@ -1,21 +1,35 @@
 extends Node
 
 const FILE := "user://trail_settings.cfg"
+const MIX := {"music":"Score", "effects":"Trail", "combat":"Combat"}
 const DEFAULTS := {"snow":true, "titles":true, "fullscreen":false, "music":100.0,
-	"effects":100.0, "deadzone":0.15, "steady_brake":false, "long_edge":false}
+	"effects":100.0, "combat":50.0, "deadzone":0.15, "steady_brake":false, "long_edge":false}
 var values := DEFAULTS.duplicate()
 
 func _ready() -> void:
-	for bus in ["Score","Trail"]:
+	for bus in MIX.values():
 		if AudioServer.get_bus_index(bus) < 0:
-			AudioServer.add_bus()
+			# Grow in place. Web sample playback inserts add_bus(-1) before
+			# Master and would attenuate the whole mix with the last fader.
+			AudioServer.bus_count += 1
 			AudioServer.set_bus_name(AudioServer.bus_count-1,bus)
 	var settings := ConfigFile.new()
 	if settings.load(FILE) == OK:
-		for key in DEFAULTS:
-			var value: Variant = settings.get_value("options",key,DEFAULTS[key])
-			if typeof(value)==typeof(DEFAULTS[key]): values[key]=value
+		values = _preferences(settings)
 	for key in values: _apply(key)
+
+func _preferences(settings: ConfigFile) -> Dictionary:
+	var saved := DEFAULTS.duplicate()
+	for key in DEFAULTS:
+		var value: Variant = settings.get_value("options",key,DEFAULTS[key])
+		if key in MIX and (value is float or value is int) and is_finite(float(value)):
+			saved[key] = clampf(float(value),0.0,100.0)
+		elif key not in MIX and typeof(value) == typeof(DEFAULTS[key]):
+			saved[key] = value
+	# Previously all sound effects shared one slider. Preserve a quiet or muted save.
+	if not settings.has_section_key("options","combat"):
+		saved.combat = saved.effects * DEFAULTS.combat / 100.0
+	return saved
 
 func change(key: String, value: Variant) -> void:
 	values[key] = value
@@ -26,8 +40,8 @@ func change(key: String, value: Variant) -> void:
 
 func _apply(key: String) -> void:
 	match key:
-		"music","effects":
-			var bus := AudioServer.get_bus_index("Score" if key=="music" else "Trail")
+		"music","effects","combat":
+			var bus := AudioServer.get_bus_index(MIX[key])
 			var level := clampf(values[key],0,100)
 			AudioServer.set_bus_mute(bus,level==0)
 			AudioServer.set_bus_volume_db(bus,linear_to_db(maxf(0.001,level/100.0)))

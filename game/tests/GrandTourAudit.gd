@@ -1223,7 +1223,7 @@ func _after_crown() -> bool:
 	if not GameManager.has_story_flag(Fate.CLEAR):
 		_fail("lost white night: %d" % (boss.hp if is_instance_valid(boss) else -1))
 		return false
-	_expect(phases.keys() == [1,2,3] and drill.moves.size() == W.Move.size(), "three phases and seven moves")
+	_expect(phases.keys() == [1,2,3] and drill.moves.size() == W.Move.size(), "three phases and all attacks")
 	for mode in [W.Tempest.Mode.AVALANCHE,W.Tempest.Mode.CORNICE,W.Tempest.Mode.REVERSE,W.Tempest.Mode.OPEN]:
 		_expect(drill.modes.has(mode), "storm: " + W.Tempest.Mode.keys()[mode])
 	_expect(not GameManager.has_story_flag(Fate.RIFT) and not GameManager.has_story_flag(Fate.PRINT),

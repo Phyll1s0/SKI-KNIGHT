@@ -88,6 +88,24 @@ func _options() -> void:
 	await _frames(2)
 	var controls = menu.get_node("Controls")
 	_expect(controls.first.has_focus(),"pause options have initial focus")
+	var legacy := ConfigFile.new()
+	legacy.set_value("options","effects",0)
+	_expect(TrailOptions._preferences(legacy).combat == 0.0, "old silent profiles stay silent")
+	legacy.set_value("options","effects",36.0)
+	_expect(TrailOptions._preferences(legacy).combat == 18.0, "preserve quiet audio on migration")
+	legacy.set_value("options","combat",12.0)
+	_expect(TrailOptions._preferences(legacy).combat == 12.0, "never halve a saved combat level twice")
+	var combat: HSlider = controls.page.get_node("combat")
+	var ambience: HSlider = controls.page.get_node("effects")
+	var initial_combat := combat.value
+	_expect(not combat.get_global_rect().intersects(ambience.get_global_rect()), "separate attack mix row")
+	combat.value = 0
+	var saved := ConfigFile.new()
+	_expect(saved.load(TrailOptions.FILE)==OK and saved.get_value("options","combat")==0.0,
+			"combat mute persists")
+	_expect(AudioServer.is_bus_mute(AudioServer.get_bus_index("Combat")) and
+			not AudioServer.is_bus_mute(AudioServer.get_bus_index("Trail")), "quiet weapons, audible snow")
+	combat.value = initial_combat
 	var ink := preload("res://scripts/ui/SummitUI.gd")
 	var headings := ["显示", "声音", "操控", "辅助"]
 	for label in controls.page.get_children():

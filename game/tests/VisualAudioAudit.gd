@@ -357,6 +357,21 @@ func _test_rider_spray() -> void:
 
 
 func _test_audio_runtime() -> void:
+	_expect(AudioServer.get_bus_name(0) == &"Master", "mix controls do not replace master")
+	for bus in TrailOptions.MIX.values():
+		var index := AudioServer.get_bus_index(bus)
+		_expect(index > 0 and AudioServer.get_bus_send(index) == &"Master", bus + " feeds master independently")
+	for channel in ["PlayerAttack","PlayerHurt","EnemyHurt","EnemyDie","EnemySwish","EnemyRush",
+			"EnemyHeavy","EnemyFrost","SkillIceBlade","ListeningBell","IceStrike","ShieldBind",
+			"CounterCut","PostureBreak","BossTelegraph"]:
+		var voice := SoundManager.get_node(channel) as AudioStreamPlayer
+		_expect(voice.bus == &"Combat" and voice.stream != null, channel + " follows the combat fader")
+	for channel in ["HomeBell","ReplyBell","OrganPipe","SkiLoop","WindLoop","IceCrack","BrakeSnow"]:
+		_expect(SoundManager.get_node(channel).bus == &"Trail", channel + " survives combat mute")
+	var strike := SoundManager.get_node("IceStrike") as AudioStreamPlayer
+	_expect(strike.stream != null and strike.stream != SoundManager.get_node("IceCrack").stream
+			and strike.stream.get_length() < 0.55,
+			"a short impact replaces the long crack in combat")
 	for node_name in AUDIO_NODES:
 		var player := SoundManager.get_node_or_null(node_name) as AudioStreamPlayer
 		_expect(player != null and player.stream != null and player.stream.get_length() > 0.2, "%s has a real imported audio stream" % node_name)

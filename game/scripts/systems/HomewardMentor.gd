@@ -82,14 +82,23 @@ func brace(post: Vector2, again: bool) -> void:
 
 
 func offer(rider: CharacterBody2D, line: Callable) -> void:
-	var start := position.x
-	# Choose a stopping place once. If the player turns away, never tow the
-	# planted skis sideways or spin the outstretched hand across the screen.
-	var side := -1.0 if rider.position.x < start - 8.0 else 1.0
-	var finish := clampf(rider.position.x - side*64.0, start-56.0, 4440)
 	var step := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	step.tween_property(self,"modulate",Color.WHITE,1.0)
 	step.parallel().tween_property(self,"pose",Pose.KNEEL,0).set_delay(0.35)
+	step.tween_callback(_push_off.bind(rider,line))
+
+
+func _push_off(rider: CharacterBody2D, line: Callable) -> void:
+	if not is_instance_valid(rider):
+		queue_free()
+		return
+	# Let an airborne finisher land, then choose the stop once at push-off.
+	# Never drag planted skis after a rider who decides to leave.
+	const Hall := preload("res://scripts/systems/KeeperChamber.gd")
+	var start := position.x
+	var side := -1.0 if rider.position.x < start - 8.0 else 1.0
+	var finish := clampf(rider.position.x-side*64.0,Hall.BOUNDS.position.x+80,Hall.BOUNDS.end.x-80)
+	var step := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	step.tween_method(_approach.bind(rider,start,finish-start,side),0.0,1.0,1.94)
 	step.tween_callback(func():
 		_wear_skis = false

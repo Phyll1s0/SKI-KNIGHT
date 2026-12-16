@@ -105,7 +105,7 @@ func _enter(next: Beat) -> void:
 			SoundManager.play_enemy_action(self,SoundManager.Action.RUSH)
 		Beat.OPEN:
 			velocity.x = -_face*95.0
-			SoundManager.play_home_bell(false)
+			SoundManager.play_combat_bell(false)
 
 func _physics_process(dt: float) -> void:
 	if _is_dead or not is_instance_valid(rider) or rider._is_dead or rider.is_traversing_depth(): return

@@ -51,6 +51,7 @@ var _landing_cooldown := 0.0
 var _ice_crack_cooldown := 0.0
 enum Action { SWISH, RUSH, HEAVY, FROST, BELL }
 @onready var _actions: Array[AudioStreamPlayer] = [$EnemySwish, $EnemyRush, $EnemyHeavy, $EnemyFrost, $ListeningBell]
+var _action_levels: Array[float] = []
 var _action_cooldown := 0.0
 var _boss_telegraph_cooldown := 0.0
 var _narrative_cooldown := 0.0
@@ -60,6 +61,12 @@ func _ready() -> void:
 	for channel in get_children():
 		if channel is AudioStreamPlayer:
 			channel.bus = "Score" if channel == _music else "Trail"
+	for channel in _actions:
+		channel.bus = "Combat"
+		_action_levels.append(channel.volume_db)
+	for channel in [_player_attack, _player_hurt, _enemy_hurt, _enemy_die, _skill_iceblade,
+			$ShieldBind, $CounterCut, $PostureBreak, $IceStrike, _boss_telegraph]:
+		channel.bus = "Combat"
 	# Changing pitch on one player also bends the tails of its earlier notes.
 	_reeds.append($OrganPipe)
 	for i in 4:
@@ -129,6 +136,14 @@ func play_ice_crack() -> void:
 	_ice_crack_cooldown = 0.22
 	_play_with_pitch(_ice_crack, randf_range(0.92, 1.08))
 
+func play_ice_strike() -> void:
+	_play($IceStrike)
+
+func play_combat_bell(reply: bool) -> void:
+	# The same bell in the village still belongs to the environment.
+	$ListeningBell.volume_db = _action_levels[Action.BELL] - (2.0 if reply else 0.0)
+	_play_with_pitch($ListeningBell, 0.9074 if reply else 0.6798)
+
 func play_enemy_action(source: Node2D, action: Action) -> void:
 	if _action_cooldown > 0.0: return
 	var screen := source.get_viewport_rect()
@@ -136,7 +151,7 @@ func play_enemy_action(source: Node2D, action: Action) -> void:
 	if not screen.grow(64).has_point(point): return
 	_action_cooldown = 0.075
 	var channel := _actions[action]
-	var level := -16.0 if action == Action.BELL else -10.0
+	var level := _action_levels[action]
 	channel.volume_db = level - 7.0 * clampf(point.distance_to(screen.get_center()) / (screen.size.x * 0.5), 0, 1)
 	_play_with_pitch(channel, randf_range(0.96, 1.03))
 

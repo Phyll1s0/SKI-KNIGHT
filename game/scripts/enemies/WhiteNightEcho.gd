@@ -2,7 +2,7 @@ extends CharacterBody2D
 
 signal defeated
 
-enum Move { TRACE, CARVE, BLADES, TALONS, SHIELD, HAMMER, LAST_EDGE }
+enum Move { TRACE, CARVE, BLADES, TALONS, SHIELD, HAMMER, LAST_EDGE, REAP }
 enum State { REVEAL, TRACK, COIL, PASS, SET, TURN, VAULT, CAST, DROP, OPEN, BREAK, STORM, TEMPEST, DEAD }
 
 const Hall := preload("res://scripts/systems/KeeperChamber.gd")
@@ -18,13 +18,13 @@ const BED := Hall.THRESHOLD.y
 const CENTER := (LEFT+RIGHT)*0.5
 const FROST := Color(0.78,0.97,1.0)
 const LIMIT := [0,1610,820,0]
-const SETS := [
-	[Move.TRACE,Move.CARVE,Move.BLADES],
-	[Move.TALONS,Move.SHIELD,Move.HAMMER,Move.BLADES,Move.LAST_EDGE],
-]
+const SKATE := [Move.TRACE,Move.CARVE,Move.BLADES]
+const LOCKS := [Move.TALONS,Move.REAP,Move.SHIELD,Move.BLADES,Move.LAST_EDGE]
 const ACTIONS := [SoundManager.Action.SWISH, SoundManager.Action.RUSH, SoundManager.Action.FROST,
-	SoundManager.Action.SWISH, SoundManager.Action.BELL, SoundManager.Action.HEAVY, SoundManager.Action.BELL]
-const WINDUP := [0.56,0.47,0.49,0.46,0.68,0.48,1.82]
+	SoundManager.Action.SWISH, SoundManager.Action.BELL, SoundManager.Action.HEAVY,
+	SoundManager.Action.BELL, SoundManager.Action.SWISH]
+const WINDUP := [0.56,0.47,0.49,0.46,0.68,0.48,1.82,0.62]
+const OVERHEAD := 122.0
 const MAX_HP := 2400
 const TOUCH := preload("res://scripts/systems/KeeperContact.gd")
 var rider: CharacterBody2D
@@ -43,6 +43,8 @@ var _figure := Figure.new()
 var _weather := Weather.new()
 var tempest: Tempest
 var _cursor := 0
+var _relics: Array = []
+var _linked_locks := false
 var _start := Vector2.ZERO
 var _goal := 0.0
 var _struck := false
@@ -96,7 +98,23 @@ func _face() -> void:
 
 
 func _track() -> void:
-	move = SETS[phase-1][_cursor % SETS[phase-1].size()]
+	if phase == 1:
+		move = SKATE[_cursor % SKATE.size()]
+	else:
+		# Each relic leads once before the bell closes. Distance changes the order,
+		# never the tell, and no amount of kiting can skip a relic.
+		if _relics.is_empty():
+			_linked_locks = hp*2 <= LIMIT[1]+LIMIT[2]
+			_relics = LOCKS.duplicate()
+			if _linked_locks:
+				_relics.erase(Move.REAP)
+		var far := absf(position.x-rider.position.x) > 342
+		var preferred := Move.BLADES if far else (Move.SHIELD if _linked_locks else Move.REAP)
+		if _cursor > 0 and _relics.has(preferred):
+			_relics.erase(preferred)
+			move = preferred
+		else:
+			move = _relics.pop_front()
 	_cursor += 1
 	_step = 0
 	_follow = false
@@ -122,6 +140,9 @@ func _pass() -> void:
 	var extra := 164.0 if move == Move.CARVE else 186.0
 	var speed := 1340.0
 	match move:
+		Move.REAP:
+			extra = 234.0 if _step == 0 else 112.0
+			speed = 1050.0 if _step == 0 else 1330.0
 		Move.TALONS:
 			extra = 87.0
 			speed = 1210.0
@@ -155,24 +176,38 @@ func _release() -> void:
 
 
 func _after_pass() -> void:
-	if move == Move.TRACE or move == Move.CARVE or (move == Move.TALONS and _step < 2):
+	if move == Move.REAP and _step == 0:
+		_face()
+		_change(State.SET,0.49)
+		_combat_grace_timer = duration
+	elif move == Move.TRACE or move == Move.CARVE or (move == Move.TALONS and _step < 2):
 		Tracks.snow_plume(get_parent(),global_position,0.86,false,-side,0,true,true)
 		_face()
 		_change(State.SET,0.40 if move == Move.TRACE else (0.26 if move == Move.CARVE else 0.31))
-		SoundManager.play_brake_snow()
+		SoundManager.play_enemy_action(self,SoundManager.Action.SWISH)
 	else:
 		_open()
 
 
 func _open() -> void:
+	if _linked_locks and move == Move.SHIELD:
+		# In the second half the shield carries the claw overhead. The mallet
+		# only drops after the low return, not directly behind the shield.
+		_coil(Move.REAP,true)
+		return
+	if _linked_locks and move == Move.REAP:
+		_coil(Move.HAMMER,true)
+		return
 	if not _follow:
 		if phase == 1 and move == Move.CARVE and _cursor % 2 == 0:
 			_coil(Move.TRACE,true)
 			return
-		if phase == 2 and move in [Move.SHIELD,Move.HAMMER]:
-			_coil(Move.HAMMER if move == Move.SHIELD else Move.BLADES,true)
+		if phase == 2 and move == Move.SHIELD:
+			_coil(Move.HAMMER,true)
 			return
 	var rest := 0.80 if phase == 1 else 0.61
+	if move == Move.HAMMER:
+		rest = Weather.SECOND_FALL + 0.38
 	_change(State.OPEN,1.30 if move == Move.LAST_EDGE else rest)
 
 
@@ -188,7 +223,11 @@ func _swing(reach: float, height: float, amount: int, label: String) -> void:
 
 func _travel(t: float) -> void:
 	position.x = lerpf(_start.x,_goal,t*(1.35-0.35*t))
-	if move == Move.TALONS:
+	if move == Move.REAP:
+		if _step == 0:
+			position.y = BED-OVERHEAD+13.0*sin(PI*t)
+		_swing(126,112,77,"掠空折爪" if _step == 0 else "回身扫雪")
+	elif move == Move.TALONS:
 		position.y = BED-23.0*sin(t*PI)
 		_swing(115,82,65,"霜爪")
 	elif move == Move.SHIELD:
@@ -198,7 +237,8 @@ func _travel(t: float) -> void:
 	else:
 		_swing(94,83,58,"切雪")
 	if t >= 1.0:
-		position.y = BED
+		if move != Move.REAP or _step > 0:
+			position.y = BED
 		_after_pass()
 
 
@@ -234,13 +274,22 @@ func _clear_blades() -> void:
 	_echoes.clear()
 
 
+func _awaiting_return() -> bool:
+	for blade in _echoes:
+		if not is_instance_valid(blade) or blade.is_queued_for_deletion():
+			continue
+		if blade.returned or Hall.BOUNDS.grow(35).has_point(blade.global_position):
+			return true
+	return false
+
+
 func _physics_process(delta: float) -> void:
 	if _is_dead or not is_instance_valid(rider) or rider.get("_is_dead"):
 		return
 	if state == State.TEMPEST:
 		var waiting := tempest.mode == Tempest.Mode.RETURN
 		var was_exposed := tempest.exposed()
-		tempest.advance(delta,hp*2 <= LIMIT[2],waiting and _echoes.any(is_instance_valid))
+		tempest.advance(delta,hp*2 <= LIMIT[2],waiting and _awaiting_return())
 		if waiting and tempest.mode == Tempest.Mode.RISE:
 			_clear_blades()
 		position = tempest.to_global(tempest.anchor) + Vector2.DOWN*58
@@ -249,6 +298,8 @@ func _physics_process(delta: float) -> void:
 		var core_visible := tempest.exposed()
 		if was_exposed != core_visible:
 			counter_open = core_visible
+			if core_visible:
+				SoundManager.play_combat_bell(true)
 		return
 	time = minf(time+delta,duration)
 	var t := time/duration
@@ -272,6 +323,8 @@ func _physics_process(delta: float) -> void:
 			if t >= 1.0:
 				_coil(move)
 		State.COIL:
+			if move == Move.REAP:
+				position.y = BED-OVERHEAD*smoothstep(0.0,0.76,t)
 			if move == Move.LAST_EDGE and _throws == 0 and t >= 0.17:
 				_throws = 1
 				_aim()
@@ -280,8 +333,10 @@ func _physics_process(delta: float) -> void:
 		State.PASS:
 			_travel(t)
 		State.SET:
+			if move == Move.REAP:
+				position.y = lerpf(_start.y,BED,smoothstep(0.28,0.98,t))
 			if t >= 1.0:
-				if move == Move.TALONS:
+				if move in [Move.TALONS,Move.REAP]:
 					_step += 1
 					_pass()
 				else:
@@ -307,10 +362,11 @@ func _physics_process(delta: float) -> void:
 				_face()
 				_throws = 0
 				_change(State.DROP if move == Move.HAMMER else State.CAST,
-						0.27 if move == Move.HAMMER else 1.84)
+						0.27 if move == Move.HAMMER else (2.12 if phase == 2 else 1.84))
 		State.CAST:
 			position.y = _start.y - 4*sin(TAU*t)
-			if _throws < 3 and time >= 0.09 + _throws*0.56:
+			var beat := 0.68 if phase == 2 else 0.56
+			if _throws < 3 and time >= 0.09 + _throws*beat:
 				_face()
 				_aim()
 				_throws += 1
@@ -321,7 +377,7 @@ func _physics_process(delta: float) -> void:
 			if t >= 1.0:
 				if move == Move.HAMMER:
 					Tracks.snow_plume(get_parent(),global_position,1.0,true,side,0,false,true)
-					_weather.fracture(position.x)
+					_weather.fracture(position.x,rider.position.x)
 				_open()
 		State.OPEN, State.BREAK:
 			if state == State.BREAK:
@@ -354,10 +410,10 @@ func _turn_phase() -> void:
 	_change(State.STORM,2.62 if phase == 2 else 2.44)
 	if phase == 2:
 		_voice("一长，两短。四道锁在同一口钟里响了。")
-		SoundManager.play_home_bell(false)
+		SoundManager.play_combat_bell(false)
 		var answer := create_tween()
 		for beat in [0.83,0.29]:
-			answer.tween_callback(SoundManager.play_home_bell.bind(true)).set_delay(beat)
+			answer.tween_callback(SoundManager.play_combat_bell.bind(true)).set_delay(beat)
 	else:
 		_voice("钟声断了。整座山，在吸气。")
 		tempest = Tempest.new()
@@ -365,7 +421,7 @@ func _turn_phase() -> void:
 		tempest.form(rider,position)
 		tempest.cast.connect(_shoot)
 		_weather.hide()
-		SoundManager.play_ice_crack()
+		SoundManager.play_ice_strike()
 
 
 func has_solid_body() -> bool:
@@ -381,9 +437,9 @@ func catch_return(blade: Edge) -> bool:
 	if not tempest.return_edge(blade.global_position.x < global_position.x):
 		return false
 	_echoes.erase(blade)
-	if tempest.mode in [Tempest.Mode.REVERSE,Tempest.Mode.OPEN]:
-		_combat_grace_timer = tempest.duration
-		_clear_blades()
+	# A second returning shot from this lane must not break the next facet.
+	_combat_grace_timer = tempest.duration
+	_clear_blades()
 	return true
 
 
@@ -397,19 +453,29 @@ func register_player_melee_hit(flow: float) -> bool:
 func take_posture_damage(amount: int, _point: Vector2) -> bool:
 	if amount < 1 or not has_solid_body() or state not in [State.COIL,State.SET,State.CAST]:
 		return false
+	if phase == 2 and move != Move.LAST_EDGE:
+		return false
 	return _shatter()
 
 
 func returned_frost() -> void:
-	if phase < 3 and has_solid_body() and state != State.BREAK:
-		_shatter()
+	if phase == 3 or not has_solid_body() or state == State.BREAK:
+		return
+	if phase == 2:
+		if move == Move.BLADES and state in [State.CAST,State.DROP,State.OPEN]:
+			_cracks += 1
+			if _cracks < 2:
+				return
+		elif move != Move.LAST_EDGE or state != State.COIL:
+			return
+	_shatter()
 
 
 func _shatter() -> bool:
-	SoundManager.play_ice_crack()
 	var gap := rider.position.x-position.x
 	_goal = position.x + signf(gap)*maxf(0,absf(gap)-176)
-	_change(State.BREAK,2.48 if move == Move.LAST_EDGE else 1.76)
+	var window := 1.10 if phase == 2 else 1.76
+	_change(State.BREAK,2.10 if move == Move.LAST_EDGE else window)
 	_clear_blades()
 	return true
 
@@ -495,10 +561,15 @@ func _pose(delta: float) -> void:
 		elif state == State.DROP:
 			force = 1.0-t
 		match move:
-			Move.TALONS: part = Figure.Part.CLAW
+			Move.TALONS, Move.REAP: part = Figure.Part.CLAW
 			Move.SHIELD: part = Figure.Part.BUCKLER
 			Move.HAMMER: part = Figure.Part.MALLET
-		_figure.assemble(phase,side,delta,part,force,side*(0.28 if state == State.BREAK else -0.09*force),formation)
+		var tilt := 0.28 if state == State.BREAK else -0.09*force
+		if move == Move.REAP and state in [State.COIL,State.SET,State.PASS]:
+			tilt = -0.34*force if _step == 0 else 0.18
+			if state == State.SET:
+				tilt = lerpf(-0.34,0.18,t)
+		_figure.assemble(phase,side,delta,part,force,side*tilt,formation)
 		return
 	var frame := 1
 	var lean := 0.0
@@ -553,4 +624,8 @@ func _draw() -> void:
 		for i in range(_cracks,3):
 			draw_texture_rect_region(Weather.FORMS,Rect2(-89+i*12,-142-i*10,99,96),Weather.TALON,
 				Color(1.0,0.6+0.1*i,0.47,0.40+0.59*t))
+	if phase == 2 and move == Move.BLADES and state in [State.CAST,State.DROP]:
+		for i in range(_cracks,2):
+			var y := -174.0+sin(time*7+i*PI)*4.0
+			draw_texture_rect_region(Tempest.ICE,Rect2(-43+i*53,y,33,51),Tempest.FANG)
 	draw_set_transform(Vector2.ZERO)

@@ -26,8 +26,9 @@ func _ready() -> void:
 	_bindings(LEFT,434,"按键设置",$"../KeybindSettings")
 	_bindings(LEFT,492,"手柄与摇杆",$"../GamepadSettings")
 	_section(RIGHT,88,Book.LYRE,"声音")
-	_slider(RIGHT,171,"音乐","music")
-	_slider(RIGHT,255,"音效与风雪","effects")
+	_slider(RIGHT,172,"音乐","music")
+	_slider(RIGHT,221,"环境","effects")
+	_slider(RIGHT,270,"招式","combat")
 	_section(RIGHT,350,Book.POLES,"辅助")
 	_toggle(RIGHT,434,"刹车不触发冲刺","steady_brake")
 	_toggle(RIGHT,492,"延长蓄势时间","long_edge")
@@ -89,15 +90,15 @@ func _toggle(x: float, y: float, title: String, key: String) -> void:
 	if not first: first = check
 
 func _slider(x: float, y: float, title: String, key: String) -> void:
-	var caption := Book.label(page,title,Rect2(x+12,y,269,37),22,INK.IVORY)
-	var amount := Book.label(page,"%d%%" % TrailOptions.values[key],Rect2(x+295,y,117,37),20,Book.TEAL,HORIZONTAL_ALIGNMENT_RIGHT)
+	var caption := Book.label(page,title,Rect2(x+12,y,70,46),22,INK.IVORY)
+	var amount := Book.label(page,"%d%%" % TrailOptions.values[key],Rect2(x+338,y,74,46),20,Book.TEAL,HORIZONTAL_ALIGNMENT_RIGHT)
 	var slider := HSlider.new()
 	slider.name = key
 	slider.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	slider.value = TrailOptions.values[key]
 	page.add_child(slider)
-	slider.position = Vector2(x,y+36)
-	slider.size = Vector2(WIDTH,36)
+	slider.position = Vector2(x+78,y+3)
+	slider.size = Vector2(258,40)
 	Book.style_slider(slider, caption)
 	slider.value_changed.connect(func(value):
 		amount.text = "%d%%" % value
