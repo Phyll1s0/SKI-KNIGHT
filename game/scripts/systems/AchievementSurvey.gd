@@ -139,6 +139,12 @@ func measure(data: Dictionary) -> Dictionary:
 	}
 	for key in KEEPERS + ["armored_bear_hidden_challenge_complete", "moon_song_returned"]:
 		marks[key] = Vector2i(int(bool(flags.get(key, false))), 1)
+	# A legacy negative is a page, not proof of having fought the echo or used the shutter.
+	var clear: bool = flags.get("white_night_echo",false) and flags.get("final_boss_defeated",false)
+	marks.ending_lamps = Vector2i(int(cleared and flags.get("ending_lamps",false)),1)
+	marks.white_night_echo = Vector2i(int(clear),1)
+	marks.ending_aurora = Vector2i(int(cleared and clear and flags.get("aurora_homecoming",false)
+		and flags.get("ending_aurora",false)),1)
 	var complete := 0
 	for key in CHECKLIST:
 		if marks[key].x == marks[key].y:

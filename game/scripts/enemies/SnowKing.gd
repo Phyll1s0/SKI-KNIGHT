@@ -843,10 +843,11 @@ func _die() -> void:
 	_is_dead = true
 	_change_state(State.DEAD)
 	queue_redraw()
-	GameManager.set_story_flag("final_boss_defeated", true)
-	GameManager.gain_exp(exp_reward)
-	GameManager.award_keeper_gold(110, get_parent(), global_position)
-	GameManager.on_enemy_killed()
+	if not GameManager.has_story_flag("final_boss_defeated"):
+		GameManager.set_story_flag("final_boss_defeated", true)
+		GameManager.gain_exp(exp_reward)
+		GameManager.award_keeper_gold(110, get_parent(), global_position)
+		GameManager.on_enemy_killed()
 	defeated.emit()
 	var tween := create_tween()
 	tween.tween_property(self, "modulate:a", 0.0, 1.2)

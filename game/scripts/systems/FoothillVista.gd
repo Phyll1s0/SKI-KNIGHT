@@ -18,7 +18,8 @@ func snow_color() -> Color:
 	return NIGHTFALL if reunion else (DUSK if homeward else DAY)
 
 static func aurora_visible() -> bool:
-	return GameManager.has_story_flag("descent_homecoming_complete") and preload("res://scripts/systems/GlassPlate.gd").can_develop()
+	const Fate := preload("res://scripts/systems/SummitFate.gd")
+	return Fate.ending() == Fate.Tier.AURORA
 
 func _ready() -> void:
 	# Keep lit snow in front of the footings. The distant houses do not

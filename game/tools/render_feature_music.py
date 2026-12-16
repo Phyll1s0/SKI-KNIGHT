@@ -333,6 +333,66 @@ def crownless(rage=False):
     return s
 
 
+def white_night(rage=False):
+    # The last five notes of the crown, played backwards in the left hand.
+    # Both prints follow exactly the same rubato at the end of each phrase.
+    s = Score(120, 32 * 4)
+    s.patch(0, 0, 91, 56, 39)  # piano
+    s.patch(1, 42, 104, 75, 28)  # cello
+    s.patch(2, 48, 76, 45, 38)  # bowed reply
+    s.patch(3, 43, 94, 62, 16)
+    s.patch(4, 47, 105, 68, 26)
+    s.patch(5, 29, 80, 30, 12)
+    s.patch(6, 30, 76, 100, 13)
+    s.patch(7, 52, 72, 61, 53)
+    s.patch(9, 0, 89, 64, 12)
+    roots = (38, 34, 36, 33, 38, 41, 39, 33)
+    line = ((58, 62, 65), (64, 62, 57), (55, 60, 64), (61, 57, 52),
+            (53, 57, 62), (65, 69, 67), (63, 58, 55), (57, 61, 64))
+    for bar in range(32):
+        b, chord = bar * 4, bar % 8
+        root, reply = roots[chord], line[chord]
+        answer = 8 <= bar < 16 or bar >= 24
+        # The missing fourth beat is where the sword or the bell can answer.
+        release = chord in (3, 7)
+        for j, (beat, length) in enumerate(((0, 1.63), (2, .54), (2.75, .55))):
+            v = 74 if j == 0 else 58
+            pitch = reply[j]
+            s.note(0, b + beat + .014, pitch + (12 if answer else 0), length, v)
+            if not answer or chord in (0, 4):
+                s.note(1, b + beat, pitch - 12, length, v + 12)
+        s.note(3, b, root, 2.80 if release else 3.75, 84)
+        s.note(2, b + .11, root + 19, 2.54 if release else 3.47, 65)
+        if answer:
+            s.note(2, b + .09, root + 12, 2.72, 71)
+            s.note(7, b + .18, reply[0], 2.5 if release else 3.60, 60)
+        else:
+            for beat in (.76, 1.5, 2.52):
+                s.note(0, b + beat, root + 12, .36, 49)
+        s.note(4, b, root, 1.2, 77)
+        if chord in (1, 5, 7):
+            s.note(4, b + 2, root + 7, .72, 69)
+        if not rage:
+            continue
+        for beat in (0, .75, 1.5, 2.5, 3.25, 3.75):
+            if release and beat >= 3:
+                continue
+            accent = beat in (0, 1.5, 3.25)
+            for ch, lag in ((5, .0), (6, .018)):
+                for pitch in (root, root + 7):
+                    s.note(ch, b + beat + lag, pitch, .42 if accent else .20, 85 if accent else 64)
+            s.note(9, b + beat, 36, .18, 103 if accent else 78)
+        s.note(9, b + 2.01, 38, .21, 99)
+        if chord == 0:
+            s.note(9, b, 49, .61, 68)
+        for half in range(6 if release else 8):
+            s.note(9, b + half * .5, 42, .12, 49 if half % 2 else 67)
+        if release:
+            for i in range(3):
+                s.note(9, b + 3 + .28 * i, (47, 45, 41)[i], .22, 76 + 7 * i)
+    return s
+
+
 def render(score, path, bank, target):
     with tempfile.TemporaryDirectory() as d:
         midi, wave = Path(d) / "cue.mid", Path(d) / "cue.wav"
@@ -382,6 +442,7 @@ DUELS = {
     "starfrost": (starfrost, -18.7, -16.9),
     "diehammer": (diehammer, -18.4, -16.7),
     "crownless": (crownless, -17.7, -15.7),
+    "white_night": (white_night, -18.5, -16.5),
 }
 
 if __name__ == "__main__":

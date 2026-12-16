@@ -200,9 +200,8 @@ func _moving(i: int) -> bool:
 
 func _ready() -> void:
 	backdrop = Sprite2D.new()
-	backdrop.texture = load("res://assets/generated/backgrounds/crown_daybreak.webp" if advanced else "res://assets/generated/backgrounds/wind_abutment.webp")
+	_paint(load("res://assets/generated/backgrounds/crown_daybreak.webp" if advanced else "res://assets/generated/backgrounds/wind_abutment.webp"))
 	backdrop.z_index = -8
-	backdrop.scale = Vector2.ONE*maxf(3140.0/backdrop.texture.get_width(),1100.0/backdrop.texture.get_height())
 	backdrop.position = Vector2(1120,540)
 	backdrop.modulate = Color("#9faec1") if advanced else Color("#a9bdd1")
 	add_child(backdrop)
@@ -307,3 +306,15 @@ func _physics_process(_delta: float) -> void:
 					GameManager.set_story_flag(room_id+"_crossed",true)
 					SaveSystem.save()
 				break
+
+
+func _paint(view: Texture2D) -> void:
+	backdrop.texture = view
+	backdrop.scale = Vector2.ONE*maxf(3140.0/view.get_width(),1100.0/view.get_height())
+
+
+func light_pass(view: Texture2D, sky: ShaderMaterial) -> void:
+	_paint(view)
+	backdrop.material = sky
+	for gate in ["RunReturn","RunFinish","RunMouth","RunBypass"]:
+		get_parent().get_node(gate).mouth.glimpse(view,Vector2(0.62,0.24),Vector2(0.39,0.47))

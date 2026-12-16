@@ -365,6 +365,8 @@ func _court(x: int, room: String, actor: String, flag: String) -> bool:
 		_expect(echo != null and echo.line.text in entries[postscript].body, "the special echo matches the saved line in " + room)
 	_expect(saved.gold == purse + reward and GameManager.gold == saved.gold,
 		room + " deposits the full purse before saving, without a second payout")
+	if room == "crown_sanctum" and not await _after_crown():
+		return false
 	await _stop_at(2580 if room == "star_vault" else 2950)
 	await _tap(KEY_F)
 	await _frames(20)
@@ -374,6 +376,11 @@ func _court(x: int, room: String, actor: String, flag: String) -> bool:
 	_expect(GameManager.current_room_id != room, "the defeated keeper releases " + room)
 	_expect(not get_tree().has_group("story_echo"), "the keeper's voice does not follow through the door")
 	return true
+
+func _after_crown() -> bool:
+	_expect(not GameManager.has_story_flag("crown_rift_open"), "a first-line ascent doesn't need the hidden duel")
+	return true
+
 
 # Inspect the victory save itself. The ordinary and complete routes reach
 # each lock with different pages; neither route should unlock a memory early.

@@ -58,7 +58,7 @@ func _ready() -> void:
 	_player.attack_performed.connect(_try_call)
 	var revised := _write_rescue_reply()
 	_refresh_collection_memorials()
-	_remember_homecoming.call_deferred(vista.reunion, revised)
+	_remember_homecoming.call_deferred(revised)
 
 func _try_call(at: Vector2, _flow: float) -> void:
 	if _reply and _reply.is_running(): return
@@ -128,7 +128,7 @@ func _write_rescue_reply() -> bool:
 	ledger.body_label.text = ledger.note_text
 	return StoryLogManager.revise_body(ledger.entry_id, ledger.journal_body())
 
-func _remember_homecoming(reunion: bool, changed: bool) -> void:
+func _remember_homecoming(changed: bool) -> void:
 	if SceneManager.is_transitioning():
 		await SceneManager.scene_transition_finished
 	else:
@@ -136,9 +136,12 @@ func _remember_homecoming(reunion: bool, changed: bool) -> void:
 	if get_tree().current_scene != self:
 		return
 	var first := not GameManager.has_story_flag(_ENDING_VILLAGE_INTRO_FLAG)
-	if reunion and not StoryLogManager.is_read("home_negatives"):
-		changed = StoryLogManager.record_entry("home_negatives", "第六张底片",
-			"五张旧底片并排晾在炉火边。第六张，轮到我按快门了。\n\n师父照旧不肯坐进镜头。等我支好木架，她早把红围巾挂到了门外。\n这回，我把她亮着灯的窗子和门前的新雪道一起照了进去。", "山脚村庄", "底片", false, false) or changed
+	if GameManager.has_story_flag(preload("res://scripts/systems/SummitFate.gd").LIGHTS):
+		# A distant wave, not an answer to the player's bell.
+		var welcome := create_tween()
+		for i in [4, 3, 2, 1, 0]:
+			welcome.tween_interval(0.27)
+			welcome.tween_callback(_flash.bind(i))
 	var body := _build_intro_quote()
 	if StoryLogManager.read_entries.has("firelight_home"):
 		changed = StoryLogManager.revise_body("firelight_home", body) or changed

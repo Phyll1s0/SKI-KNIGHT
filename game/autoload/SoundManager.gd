@@ -264,6 +264,8 @@ const MUSIC_MAP: Dictionary = {
 	"GiantRise":         "res://assets/sounds/music/diehammer_rise.ogg",
 	"King":              "res://assets/sounds/music/crownless.ogg",
 	"KingRise":          "res://assets/sounds/music/crownless_rise.ogg",
+	"WhiteNight":        "res://assets/sounds/music/white_night.ogg",
+	"WhiteNightRise":    "res://assets/sounds/music/white_night_rise.ogg",
 	"MainMenu":          "res://assets/sounds/music/main_menu.ogg",
 	"Hearth":            "res://assets/sounds/music/hearth.ogg",
 	"TestMap":           "res://assets/sounds/music/snow_entrance.ogg",
@@ -327,7 +329,12 @@ func score_for(scene_name: String, room: String, scene: Node) -> String:
 			return "Hearth"
 		if scene_name == "EndingVillage" or _score_key == "TestMap":
 			return "TestMap"
-	if DUELS.has(room) and not GameManager.has_story_flag(DUELS[room].flag):
+	if room == "crown_sanctum" and scene.has_node("WhiteNightEcho"):
+		var shadow = scene.get_node("WhiteNightEcho")
+		if not shadow._is_dead:
+			return "WhiteNightRise" if shadow.phase >= 3 else "WhiteNight"
+	if DUELS.has(room) and (not GameManager.has_story_flag(DUELS[room].flag) \
+			or (room == "crown_sanctum" and scene.has_method("can_retry_court") and scene.can_retry_court())):
 		var actor := scene.get_node_or_null(DUELS[room].actor)
 		if actor:
 			return String(DUELS[room].cue) + ("Rise" if actor.is_in_group(SECOND_PHASE_GROUP) else "")
@@ -339,7 +346,9 @@ func _update_score(delta: float) -> void:
 	if scene:
 		var room := GameManager.current_room_id if GameManager.current_room_scene == scene.scene_file_path else ""
 		play_music_for_scene(score_for(scene.scene_file_path.get_file().get_basename(),room,scene))
-	_music.advance(_score_key.ends_with("Rise"), delta)
+	var between: bool = _score_key == "WhiteNight" and scene != null and scene.has_node("WhiteNightEcho") \
+		and scene.get_node("WhiteNightEcho").phase == 2
+	_music.advance(_score_key.ends_with("Rise"), delta, between)
 	var trim := _step_trail_trim(_score_key,_ski_loop.volume_db,delta)
 	trim += _step_bell_trim(_score_key,delta)
 	var gain := _music_target*db_to_linear(trim)

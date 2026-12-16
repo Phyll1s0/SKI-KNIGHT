@@ -25,6 +25,8 @@ var hp: int = max_hp
 const _FALL_DAMAGE_MULTIPLIER: float = 0.5
 const _ICE_SURFACE_FRICTION_THRESHOLD: float = 60.0
 const RiderVisuals := preload("res://scripts/player/RiderVisuals.gd")
+const Wrap := preload("res://scripts/player/NorthScarf.gd")
+var _wrap: Wrap
 const _BASE_SPRITE_SCALE := RiderVisuals.BASE_SCALE
 const Skis := preload("res://scripts/player/TwinSkis.gd")
 const _VISUAL_ROTATION_LERP: float = 0.18
@@ -204,8 +206,27 @@ func refresh_cosmetic_skin() -> void:
 	var blonde := GameManager.has_story_flag(_BLONDE_SKIN_UNLOCK_FLAG) \
 		and GameManager.has_story_flag(_BLONDE_SKIN_EQUIPPED_FLAG)
 	_visuals.set_skin(blonde, $CollisionShape2D)
+	_refresh_scarf()
+
+func _refresh_scarf() -> void:
+	var wear := GameManager.has_story_flag(Wrap.Fate.PRINT) and GameManager.has_story_flag(Wrap.Fate.SCARF)
+	if wear and not _wrap:
+		_wrap = Wrap.new()
+		_wrap.name = "NorthScarf"
+		_wrap.collar = RiderVisuals.COLLAR[sprite.frame]
+		sprite.add_child(_wrap)
+		sprite.frame_changed.connect(_place_wrap)
+	elif not wear and _wrap:
+		sprite.frame_changed.disconnect(_place_wrap)
+		_wrap.queue_free()
+		_wrap = null
+
+func _place_wrap() -> void:
+	_wrap.collar = RiderVisuals.COLLAR[sprite.frame]
 
 func _on_story_flag_changed(flag_name: String, _value: bool) -> void:
+	if flag_name in [Wrap.Fate.PRINT,Wrap.Fate.SCARF]:
+		_refresh_scarf()
 	if flag_name == _BLONDE_SKIN_UNLOCK_FLAG or flag_name == _BLONDE_SKIN_EQUIPPED_FLAG:
 		refresh_cosmetic_skin()
 
@@ -254,6 +275,12 @@ func _update_edge(delta: float) -> void:
 		edge_time = edge_window()
 		_edge_planted = true
 		_settle_time = 0.34
+
+func receive_first_edge() -> void:
+	# The gift is a banked cut, not a forced dash into the rift.
+	edge_speed = max_ski_speed
+	edge_time = 3.2
+	_settle_time = 0.34
 
 func edge_window() -> float:
 	const Marks := preload("res://scripts/systems/HiddenCache.gd")

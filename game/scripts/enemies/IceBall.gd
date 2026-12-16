@@ -64,6 +64,8 @@ func _strike(id: int) -> void:
 		return
 	var hit := Impact.new()
 	if hit.land(body, global_position, direction, damage):
+		if body.has_method("returned_frost"):
+			body.returned_frost()
 		Sparks.new().play(get_parent(), hit)
 		Achievements.on_return_hit()
 		queue_free()

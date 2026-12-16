@@ -66,8 +66,8 @@ func apply_mix(level: float, progress: float) -> void:
 			duet.set_sync_stream_volume(1, linear_to_db(maxf(0.0001, weight)))
 
 
-func advance(raised: bool, delta: float) -> void:
-	var target := 1.0 if raised else 0.0
+func advance(raised: bool, delta: float, between := false) -> void:
+	var target := 0.46 if between else (1.0 if raised else 0.0)
 	if phase != target:
 		apply_mix(gain, move_toward(phase, target, delta / PHASE_SECONDS))
 

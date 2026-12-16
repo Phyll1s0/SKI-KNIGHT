@@ -15,7 +15,6 @@
 [ext_resource type="PackedScene" path="res://scenes/enemies/ArmoredIceBear.tscn" id="13"]
 [ext_resource type="PackedScene" path="res://scenes/systems/StoryStele.tscn" id="14"]
 [ext_resource type="PackedScene" path="res://scenes/systems/WindColumn.tscn" id="15"]
-[ext_resource type="PackedScene" path="res://scenes/systems/HiddenCache.tscn" id="16"]
 [ext_resource type="PackedScene" path="res://scenes/systems/SupplyPoint.tscn" id="17"]
 [ext_resource type="Script" path="res://scripts/systems/RidgeContour.gd" id="ridge"]
 
@@ -183,11 +182,6 @@ stone = 3
 thickness = 68.0
 profile = PackedVector2Array(0,0, 95,0, 254,8, 390,1, 510,0, 590,8, 674,38, 825,114, 972,195, 1110,269, 1190,304, 1248,319, 1290,320)
 valley_floor = PackedVector2Array(0,370, 235,404, 498,466, 796,408, 992,361, 1130,325, 1290,320)
-
-[node name="HiddenCacheSummitShelf" parent="." instance=ExtResource("16")]
-position = Vector2(5080, 386)
-cache_id = "hidden_cache_summit_shelf"
-gold_reward = 110
 
 [node name="CableCar2" parent="." instance=ExtResource("10")]
 position = Vector2(5920, 730)

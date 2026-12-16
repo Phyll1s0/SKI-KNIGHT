@@ -21,6 +21,8 @@ func _arrive(id: String) -> bool:
 	if not await super._arrive(id):
 		return false
 	# The ledger and the last negative only appear on the return trip.
+	if id == "IntroCabin" and rider.get_parent().has_node("Supper/Shutter"):
+		_reading["home_negatives"] = id
 	if id == "EndingVillage" and not GameManager.has_story_flag("descent_homecoming_complete"):
 		return true
 	if _seen.has(id):
@@ -37,8 +39,6 @@ func _arrive(id: String) -> bool:
 						_reading[item.flag] = course.id
 					if item.kind != "plate":
 						_targets[item.flag] = course.id
-	if id == "EndingVillage":
-		_reading["home_negatives"] = id
 	for object in rider.get_parent().find_children("*", "Node2D", true, false):
 		if object is CACHE:
 			_targets[object._resolved_cache_id] = id
@@ -1175,24 +1175,115 @@ func _last_lock() -> bool:
 	await _use(1200, "Keepsake")
 	await _use(1740, "RearExit")
 	await _use(1221, "Witness")
+	await _use(922, "HiddenCacheSummitShelf")
+	_expect(GameManager.has_story_flag("hidden_cache_trail_complete"), "all five lessons before the last duel")
 	await _use(2240, "InsideLatch")
 	await _rest(2500)
 	await _use(2900, "StorySteleBeforeKing")
 	if not await _flag_course(true):
 		return false
+	await _use(9892, "CrestCableWinch")
+	_expect(GameManager.has_story_flag("summit_cable_winch_started"), "the fifth lamp burns before the crown")
 	if not await _court(10307, "crown_sanctum", "SnowKingBoss", "final_boss_defeated"):
 		return false
 	await _ride_bypass()
 	await _use(3430, "StorySteleNoCrown")
-	await _use(3650, "StartDescentCableWinch")
+	_expect(rider.get_parent().get_node("StartDescentCableWinch").is_completed(), "link the lower lever")
 	await _stop_at(3460)
+	return true
+
+
+func _after_crown() -> bool:
+	const W := preload("res://scripts/enemies/WhiteNightEcho.gd")
+	const Fate := preload("res://scripts/systems/SummitFate.gd")
+	_expect(GameManager.has_story_flag(Fate.RIFT), "the complete ascent tears the crown open")
+	var court := rider.get_parent()
+	for tick in 800:
+		if court.has_node("WhiteNightEcho"):
+			break
+		await _frames(1)
+	var boss := court.get_node_or_null("WhiteNightEcho") as W
+	if not boss:
+		_fail("no echo after the mentor's handover")
+		return false
+	var phases := {}
+	var moves := {}
+	var old := -1
+	var since := 0
+	var dodge := -1
+	var run_direction := KEY_D
+	var low := GameManager.player_hp
+	for frame in 16000:
+		if not is_instance_valid(boss) or boss.hp <= 0 or not is_instance_valid(rider) or rider._is_dead:
+			break
+		if not phases.has(boss.phase):
+			phases[boss.phase] = [frame, rider.hp]
+		low = mini(low,rider.hp)
+		var gap := boss.position.x - rider.position.x
+		var dx := absf(gap)
+		var toward := KEY_D if gap > 0 else KEY_A
+		var away := KEY_A if gap > 0 else KEY_D
+		var move := boss.move
+		var state := boss.state
+		if old != state:
+			since = 0
+			old = state
+			if state == W.State.COIL:
+				moves[move] = moves.get(move,0)+1
+		var keys := [toward] if dx > 98 or gap*rider._facing < 0 else [KEY_S]
+		var remaining := boss.duration - boss.time
+		if state == W.State.COIL:
+			if remaining < 0.31 and move in [W.Move.TRACE, W.Move.CARVE, W.Move.TALONS]:
+				dodge = frame + 9
+			if move == W.Move.LAST_EDGE and dx < 128:
+				keys = [KEY_S] if gap*rider._facing > 0 else [toward]
+			if move == W.Move.SHIELD:
+				# A single jump clears the edge, not the crest of the shield.
+				if remaining >= 0.31: dodge = frame + 2
+				elif remaining > 0.26: dodge = frame - 1
+				else: dodge = frame + 16
+		if move == W.Move.HAMMER:
+			if state == W.State.VAULT and since < 34:
+				if since == 0: run_direction = KEY_D if rider.position.x < W.CENTER else KEY_A
+				keys = [run_direction]
+			if (state == W.State.VAULT and since > 33) or state == W.State.DROP:
+				keys = [KEY_S]
+				dodge = frame + 15
+			if state == W.State.OPEN and dx < 142:
+				keys = [KEY_S] if dx > 86 else [away]
+		if state == W.State.SET:
+			if move == W.Move.TALONS and since >= 8:
+				dodge = frame + 18
+			if move in [W.Move.TRACE, W.Move.CARVE] and remaining < 0.2:
+				dodge = frame + 17
+		if move == W.Move.BLADES and state in [W.State.VAULT,W.State.CAST] and boss.phase > 1:
+			if dx < 235: keys = [KEY_S] if dx > 157 else [away]
+			if state == W.State.VAULT: dodge = frame - 1
+			if state == W.State.CAST and dx < 320 and since in [9,39,66]: dodge = frame + 10
+		if frame <= dodge: keys.append(KEY_SPACE)
+		# Stop chaining attacks to catch the blade, then cut through its charge.
+		var edge := move == W.Move.LAST_EDGE and state in [W.State.COIL,W.State.TRACK,W.State.STORM]
+		if (edge and state == W.State.COIL and since >= 18 and (since-18)%17 == 0) or (not edge and frame%17 == 0):
+			keys.append(KEY_J)
+		_hold(keys)
+		since += 1
+		await _frames(1)
+	_hold([])
+	print("ECHO DUEL ", phases, " LOW ",low," LEFT ", GameManager.player_hp," MOVES ",moves)
+	if not GameManager.has_story_flag(Fate.CLEAR):
+		_fail("lost white night: %d" % (boss.hp if is_instance_valid(boss) else -1))
+		return false
+	_expect(phases.keys() == [1,2,3] and moves.size() == W.Move.size(), "all three phases and all seven moves")
+	_expect(not GameManager.has_story_flag(Fate.RIFT) and not GameManager.has_story_flag(Fate.PRINT),
+		"the sky clears without developing the photograph")
+	await _frames(317)
 	return true
 
 
 func _bell_reply() -> bool:
 	await _slide(4056)
 	await _hop(KEY_D, 22)
-	await _use(5080, "HiddenCacheSummitShelf")
+	await _stop_at(5080)
 	await _slide(5520)
 	await _hop(KEY_D, 22)
 	_hold([KEY_D])
@@ -1220,6 +1311,16 @@ func _bell_reply() -> bool:
 	await _use(840, "ChildNpc")
 	await _use(610, "SmithNpc")
 	await _use(370, "GuideNpc")
+	_expect(not StoryLogManager.is_read("home_negatives"), "wait for the shutter")
+	await _stop_at(116)
+	await _tap(KEY_F)
+	if not await _arrive("IntroCabin"): return false
+	await _use(700,"RollCall")
+	await _use(570,"Shutter")
+	await _frames(235)
+	_expect(StoryLogManager.is_read("home_negatives") and GameManager.has_story_flag("ending_aurora"),
+		"the sixth photograph is a choice, not a village reward")
+	await _use(410,"Colophon")
 	return true
 
 

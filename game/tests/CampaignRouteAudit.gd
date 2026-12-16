@@ -288,15 +288,13 @@ func _check_return_visits() -> void:
 			"the child counts the actual lamps, separate from drawing all five trails")
 		var page := StoryLogManager.get_entry("firelight_home")
 		_check(not village.has_node("HUD/Echo") and "firelight_home" not in seen, "the return visit is quiet")
-		if step == 2:
-			order.append("home_negatives")
 		_check(StoryLogManager.read_order == order and page.get("origin") == first.get("origin"), "page 70 stays in its original slot")
 		_check("三块铜牌" in page.body and ("五张纸" in page.body) == (step >= 1) and ("手套" in page.body) == (step >= 2)
 			and page.body.count("\n") == mini(3,step+1), "new collections add their paragraphs exactly once")
 		var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH)).story_log
 		_check(saved.entries.firelight_home.body == page.body and saved.bookmark == "lockkeeper_first_archive"
 			and saved.episode == 1 and saved.leaf == 2, "the updated body and the existing reading position survive saving")
-		_check(saved.entries.has("home_negatives") == (step >= 2), "a new village plate doesn't take the bookmark")
+		_check(not saved.entries.has("home_negatives"), "the village cannot press the cabin shutter")
 		_leave(village)
 	StoryLogManager.entry_read.disconnect(watch)
 

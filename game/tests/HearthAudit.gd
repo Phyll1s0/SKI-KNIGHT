@@ -1,0 +1,125 @@
+extends "res://tests/SkiTraversalAudit.gd"
+
+const Fate := preload("res://scripts/systems/SummitFate.gd")
+const Cabin := preload("res://scenes/maps/IntroCabin.tscn")
+const Bag := preload("res://scripts/systems/TrailPack.gd")
+const Table := preload("res://scripts/systems/HomeTable.gd")
+const Ink := preload("res://scripts/ui/SummitUI.gd")
+const SKIN := "heroine_blonde_skin_unlocked"
+var cabin
+var rider
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _enter() -> void:
+	cabin = Cabin.instantiate()
+	cabin.area_title = ""
+	get_tree().root.add_child(cabin)
+	get_tree().current_scene = cabin
+	rider = cabin._player
+	await _frames(22)
+
+
+func _leave() -> void:
+	get_tree().current_scene = self
+	cabin.queue_free()
+	await _frames(4)
+
+
+func _visit(x: int, thing: String, press := false) -> void:
+	rider.travel_rescue_passage(Vector2(x,766))
+	await _frames(20)
+	var target = InteractionFocus.focused
+	_expect(target != null and target.name == thing,"reach " + thing + " without opening another object")
+	if press and target and target.name == thing:
+		_press_interact()
+		await _frames(6)
+		_expect(not get_tree().paused and not SceneManager.is_world_input_blocked(), "free to leave " + thing)
+
+
+func _run() -> void:
+	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-") or SaveSystem.has_save():
+		get_tree().quit(2)
+		return
+	var start := SaveSystem.capture_progress().duplicate(true)
+	await _enter()
+	_expect(not cabin.has_node("Supper"),"no endgame props at the start")
+	await _leave()
+	for id in ["boss1_defeated","boss2_defeated","boss3_defeated","final_boss_defeated",Fate.HOME]:
+		GameManager.set_story_flag(id)
+	for tier in range(1,4):
+		if tier == 2:
+			GameManager.set_story_flag(Fate.LIGHTS)
+		elif tier == 3:
+			GameManager.set_story_flag(Fate.CLEAR)
+			GameManager.set_story_flag(Fate.NIGHT)
+			# The previous build gave this page away at the gate.
+			StoryLogManager.record_entry("home_negatives","第六张底片","门前的新雪道","山脚村庄","底片",false)
+			StoryLogManager.record_entry("firelight_home","门开着","两盏灯","山脚村庄","归途",false)
+			StoryLogManager.moon_song.restore([250,425,390,205])
+		await _enter()
+		var table = cabin.get_node("Supper")
+		_expect(cabin.has_node("HUD/Echo") and cabin.get_node("HUD/Echo").line.text == Table.WELCOME[tier],
+			"one welcome appropriate to this ending")
+		_expect(table.has_node("RollCall") == (tier >= 2) and table.has_node("Shutter") == (tier == 3),
+			"only physical mementos of completed journeys appear")
+		_expect(cabin.has_node("Background/Aurora") == (tier == 3),"the northern night waits for the ride home")
+		_expect(not Bag.contents().has("north_scarf"),"no scarf before exposure")
+		await _visit(250,"TwoBowls",true)
+		await _visit(318,"PaperNote")
+		if tier >= 2:
+			await _visit(700,"RollCall",true)
+			_expect(table._bells.size() == 5,"five bells on the window")
+		if tier == 3:
+			await _test_camera()
+		await _leave()
+	var slot := SaveSystem.read_slot(SaveSystem.active_slot)
+	SaveSystem.apply_progress(slot,true)
+	await _enter()
+	_expect(not cabin.has_node("HUD/Echo") and cabin._player._wrap != null,"save restores the scarf, not the greeting")
+	await _leave()
+	SaveSystem.select_slot(2)
+	SaveSystem.apply_progress(start,false)
+	await _enter()
+	_expect(not cabin.has_node("Supper") and not Bag.contents().has("north_scarf") and not rider._wrap,
+		"global medals unlock neither clothing nor postgame scenes in a new slot")
+	await _leave()
+	for issue in failures: push_error("HEARTH: " + issue)
+	if failures.is_empty(): print("HEARTH_AUDIT_OK")
+	get_tree().quit(int(not failures.is_empty()))
+
+
+func _test_camera() -> void:
+	var order := StoryLogManager.read_order.duplicate()
+	var bookmark := StoryLogManager.bookmark
+	_expect(not Achievements.earned.has(Fate.PRINT), "an older negative is not a new medal")
+	await _visit(570,"Shutter",true)
+	await _frames(200)
+	var page := StoryLogManager.get_entry("home_negatives")
+	_expect(page.body == Table.EXPOSURE and not page.has("origin") and StoryLogManager.bookmark == bookmark
+		and StoryLogManager.read_order == order, "revise a legacy plate without moving the bookmark or page")
+	_expect(Achievements.earned.has(Fate.PRINT) and Bag.contents().has("north_scarf"),"first shutter awards the garment and seal")
+	# Some existing slots recorded the plate with a real village room.
+	StoryLogManager.read_entries.home_negatives.origin = ["EndingVillage","lamplight"]
+	StoryLogManager.revise_body("home_negatives","门前的新雪道")
+	_press_interact()
+	await _frames(200)
+	_expect(StoryLogManager.get_entry("home_negatives").origin == ["EndingVillage","lamplight"]
+		and StoryLogManager.get_entry("home_negatives").body == Table.EXPOSURE,"keep the old location when adding the last line")
+	_expect(order == StoryLogManager.read_order and not GameManager.has_story_flag(Fate.SCARF),"repeat photos never auto-equip or duplicate")
+	var rest := RestMenu.new()
+	add_child(rest)
+	GameManager.set_story_flag(SKIN)
+	var strength := GameManager.player_attack
+	var coins := GameManager.gold
+	_expect(rest.toggle_scarf(false) and rider._wrap != null,"tie the new scarf")
+	_expect(rest.toggle_cosmetic_skin(false) and rider._wrap and rider.sprite.texture.resource_path.ends_with("blonde_motion.webp"),
+		"the hair palette and wool can coexist")
+	_expect(rest.toggle_scarf(false) and not rider._wrap,"untie the scarf")
+	_expect(rest.toggle_scarf() and GameManager.player_attack == strength and GameManager.gold == coins, "cosmetics do not change stats")
+	for label in ["北岭红围巾","北岭红","轻装","留影","察看","翻开","细看","归途余韵"]:
+		_expect(Ink.title_face(label) == Ink.BRUSH_FACE, "complete title type for " + label)
+	rest.queue_free()

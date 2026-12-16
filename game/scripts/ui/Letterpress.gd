@@ -17,7 +17,7 @@ func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 
 
-func typeset(words: String, area: Rect2, px := 22) -> void:
+func typeset(words: String, area: Rect2, px := 22, leading := LEADING, space := SPACE) -> void:
 	position = area.position
 	size = area.size
 	sheet = 0
@@ -29,12 +29,12 @@ func typeset(words: String, area: Rect2, px := 22) -> void:
 	var font := SceneManager.get_ui_font()
 	for part in words.split("\n"):
 		if part.is_empty():
-			gap = SPACE
+			gap = space
 			continue
 		var paragraph := TextParagraph.new()
 		compose(part, font, px, size.x, paragraph)
 		var lines := paragraph.get_line_count()
-		var block := paragraph.get_size().y + (lines - 1) * LEADING
+		var block := paragraph.get_size().y + (lines - 1) * leading
 		if y > 0 and block <= size.y and y + gap + block > size.y:
 			pages.append([])
 			y = 0.0
@@ -46,7 +46,7 @@ func typeset(words: String, area: Rect2, px := 22) -> void:
 				pages.append([])
 				y = 0.0
 			pages.back().append([paragraph, line, y, h])
-			y += h + LEADING
+			y += h + leading
 		gap = 0.0
 	queue_redraw()
 

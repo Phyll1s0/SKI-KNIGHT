@@ -31,18 +31,23 @@ func _run() -> void:
 func _check_catalogue() -> void:
 	var catalogue = Achievements.survey
 	_expect(Achievements.earned.is_empty(), "clean player starts with no medals")
-	_expect(Achievements.MEDALS.size() == Art.COLUMNS * Achievements.ROWS.size(), "complete medal sheet")
+	_expect(Art.PAGES.size() == 2 and Achievements.MEDALS.size() == 23, "the second sheet extends the original twenty")
+	_expect(Art.icon(19).atlas == Art.SHEET and Art.icon(20).atlas == Art.ENDINGS,
+		"the last old stamp and first new stamp sit on separate sheets")
 	for i in Achievements.MEDALS.size():
 		var medal: Array = Achievements.MEDALS[i]
 		_expect(Achievements.index_of(medal[0]) == i, "distinct id " + medal[0])
 		_expect(Ink.title_face(medal[1]) == Ink.BRUSH_FACE, "one typeface for " + medal[1])
-		_expect(Achievements.concealed(medal[0]) == (i >= 15), "conceal only the last row")
+		_expect(Achievements.concealed(medal[0]) == (i >= 15), "conceal the last row and all ending seals")
 		var art := Art.icon(i)
 		_expect(Rect2(Vector2.ZERO, art.atlas.get_size()).encloses(art.region), "unclipped enamel")
 	var tally: Dictionary = catalogue.measure({"story_flags": [], "skills": "old",
 		"snow_oaths": {"unlocked": [SnowOathManager.OATH_ORDER[1], SnowOathManager.OATH_ORDER[1], "fake"]}})
 	_expect(tally.oaths == Vector2i(1, 9) and tally.summit == Vector2i(0, 8), "count unique valid entries only")
 	var old: Dictionary = catalogue.measure({"evolution_count": 3, "story_flags": {}})
+	var legacy := catalogue.measure({"story_flags":{"descent_homecoming_complete": true},
+		"story_log":{"entries":{"home_negatives":{"body":"旧底片"}}}})
+	_expect(not legacy.ending_aurora.x and not legacy.white_night_echo.x,"an old negative does not prove either deed")
 	_expect(old.boss2_defeated.x == 1 and old.boss3_defeated.x == 0, "do not presume the third lock in modern slots")
 	var page: String = catalogue.pages[0]
 	var book: Dictionary = catalogue.measure({"story_log": {"entries": {page: {"id": page, "body": " "}}}})
@@ -87,12 +92,22 @@ func _check_title() -> void:
 		await _pad(JOY_BUTTON_DPAD_DOWN)
 	_expect(book.selected == 16 and book._detail.text.is_empty() and book._heading.text == "隐藏成就",
 		"gamepad lands on a sealed entry")
+	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+	_expect(book.buttons[20].has_focus() and not book.buttons[16].is_visible_in_tree() and book._detail.text == "",
+		"shoulder opens a sealed spread without spilling the requirements")
+	await _key(KEY_LEFT)
+	_expect(book.selected == 22 and book._portrait.texture.atlas != Art.ENDINGS, "three medallions wrap on their own page")
+	await _key(KEY_PAGEUP)
+	_expect(book.buttons[16].has_focus() and not book.buttons[22].is_visible_in_tree(), "page up remembers the old row")
 	_expect(book._portrait.texture.atlas != Art.SHEET, "no image spoiler")
 	await _pad(JOY_BUTTON_DPAD_DOWN)
 	_expect(book._leave.has_focus(), "reach the return command")
 	await _key(KEY_UP)
 	_expect(book.buttons[16].has_focus(), "resume from the last inspected medal")
 	for i in book.buttons.size():
+		if i == 20:
+			await _key(KEY_PAGEDOWN)
+			_expect(book.selected == 22, "page down remembers the ending seal")
 		var button: Button = book.buttons[i]
 		button.grab_focus()
 		await _frames(1)

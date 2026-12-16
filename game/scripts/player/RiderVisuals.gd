@@ -6,6 +6,19 @@ const BASE_SCALE := Vector2(0.40, 0.40)
 const FROST := "res://assets/generated/animation/alpine_rider_motion.webp"
 const DAWN := "res://assets/generated/animation/alpine_rider_blonde_motion.webp"
 
+# Right edge of the collar on each registered motion cel, before reflection.
+const COLLAR := [
+	Vector2(143,66),Vector2(156,69),Vector2(165,74),Vector2(163,88),Vector2(171,68),Vector2(109,80),
+	Vector2(147,81),Vector2(141,86),Vector2(167,72),Vector2(165,75),Vector2(164,72),Vector2(162,75),
+	Vector2(154,58),Vector2(151,66),Vector2(162,72),Vector2(160,73),Vector2(171,50),Vector2(163,46),
+	Vector2(169,54),Vector2(158,50),Vector2(170,49),Vector2(181,55),Vector2(183,72),Vector2(172,59),
+	Vector2(149,64),Vector2(162,58),Vector2(167,50),Vector2(166,53),Vector2(164,53),Vector2(161,60),
+	Vector2(160,68),Vector2(160,71),Vector2(166,63),Vector2(171,51),Vector2(165,59),Vector2(175,54),
+	Vector2(182,64),Vector2(173,85),Vector2(173,75),Vector2(177,66),Vector2(170,54),Vector2(161,75),
+	Vector2(157,79),Vector2(144,84),Vector2(153,86),Vector2(164,79),Vector2(161,71),Vector2(158,67),
+	Vector2(167,73),Vector2(166,78),Vector2(155,67),Vector2(124,78),Vector2(119,78),Vector2(163,76),
+	Vector2(135,82),Vector2(124,85),Vector2(162,75),Vector2(158,73),Vector2(152,64),Vector2(155,70)]
+
 const _ANIM_SEQUENCES := {
 	"jump_edge":[5,52,3,49,4,42,6],
 	"jump_idle":[50,4,42,6], "jump_fast":[49,4,42,6], "jump_again":[6,43,7,44,3,37,22,37,3,44,7,43,6],
