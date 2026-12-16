@@ -31,6 +31,13 @@ func _apply_swing() -> void:
 	bronze.rotation = -swing
 
 
+func strike(impulse: float) -> void:
+	if latched: return
+	super.strike(impulse)
+	# Only the practice target moves a hit shape; the village bell follows its song.
+	_ring.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+
+
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * 0.10)
 	draw_texture_rect_region(COURSE, Rect2(-EYE, FRAME.size), FRAME)

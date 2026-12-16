@@ -35,7 +35,7 @@ func _apply_swing() -> void:
 func strike(impulse: float) -> void:
 	if latched: return
 	if _ring: _ring.kill()
-	_ring = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_trans(Tween.TRANS_SINE)
+	_ring = create_tween().set_trans(Tween.TRANS_SINE)
 	_ring.tween_property(self, "swing", impulse, 0.09).set_ease(Tween.EASE_OUT)
 	for angle in [-0.57, 0.29, -0.13, 0.0]:
 		_ring.tween_property(self, "swing", impulse * angle, 0.16).set_ease(Tween.EASE_IN_OUT)
