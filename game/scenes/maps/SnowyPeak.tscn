@@ -37,7 +37,7 @@ script = ExtResource("2")
 cold_zone = true
 cold_damage_per_sec = 2
 encounter_chapter = 5
-area_title = "雪山顶峰"
+area_title = "雪冠绝顶"
 
 [node name="CrestFalcon" parent="." instance=ExtResource("harrier")]
 position = Vector2(2030, 232)
@@ -106,14 +106,14 @@ position = Vector2(2500, 476)
 
 [node name="SupplyPointSummitRun" parent="." instance=ExtResource("17")]
 position = Vector2(1308, 767)
-display_name = "绝顶冲锋补给点"
+display_name = "冠阶药箱"
 cooldown_seconds = 26.0
 
 [node name="StorySteleBeforeKing" parent="." instance=ExtResource("14")]
 position = Vector2(2927, 297)
 entry_id = "king_is_last_gate"
 entry_title = "折断的铅笔尖"
-log_source = "王座山门"
+log_source = "雪冠山门"
 message_text = "「我守到山脚最后一扇窗熄灯。」\n落款那一格，铅笔尖折在石缝里。"
 
 ; Keep the trailhead, both cave mouths and the final rest clear of patrols.
@@ -155,7 +155,7 @@ spawn_point_name = "FromPeak"
 position = Vector2(3430, 302)
 entry_id = "new_road_marker"
 entry_title = "夜里也通"
-log_source = "王座山门"
+log_source = "雪冠山门"
 message_text = "半截断冠插进雪里。尖角朝着山脚，系上了红绳。\n背面两行新刻的小字：「往返。夜里也通。」"
 
 [node name="SnowKingBoss" parent="." instance=ExtResource("11")]

@@ -45,7 +45,7 @@ const VOLUMES := [
 		]
 	},
 	{
-		"area": "冰川迷宫",
+		"area": "冰川引水",
 		"title": "比药箱重一点",
 		"first": 18,
 		"slots":
@@ -181,11 +181,17 @@ static func byline(entry: Dictionary) -> String:
 	# Show the actual postmark on the page, without rewriting old saves.
 	var keeper: bool = entry.type in ["守锁者身份", "最终真相"]
 	var source: String = entry.source
-	const EARLY_SHOPS := {
+	const EARLY_SOURCES := {
 		"冰川迷宫·守锁工坊": "冰川东营·风雪工棚",
 		"风门前庭·装备工坊": "风门前庭·避风匠棚",
+		"废弃训练场": "旧试板坪",
+		"风铃庇护所": "风铃雪棚",
+		"黑方迷道": "墨冰迷廊",
+		"白夜核心前庭": "白夜井口",
+		"锁链记忆室": "回链石室",
+		"王座山门": "雪冠山门",
 	}
-	source = EARLY_SHOPS.get(source, source)
+	source = EARLY_SOURCES.get(source, source)
 	if keeper or entry.id in ["king_is_last_gate", "new_road_marker"]:
 		const Journey := preload("res://scripts/systems/MountainJourney.gd")
 		var origin: Array = entry.get("origin", [])

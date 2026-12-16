@@ -653,16 +653,16 @@ func _on_detect_area_body_exited(body: Node) -> void:
 func _on_attack_area_body_entered(body: Node) -> void:
 	if state == State.MELEE and _state_timer>=CLAW_SWING*0.24 and _state_timer<CLAW_SWING*0.80 and not _attack_hit_done and body.has_method("take_damage"):
 		_attack_hit_done = true
-		body.take_damage(_get_melee_damage(), global_position, "冰川雪豹抓击")
+		body.take_damage(_get_melee_damage(), global_position, "岚爪抓击")
 
 func _on_pounce_area_body_entered(body: Node) -> void:
 	if state == State.POUNCE_AIR and ((_rush and _state_timer/_flight_time>=0.15 and _state_timer/_flight_time<0.82) or (not _rush and velocity.y>=0)) and not _attack_hit_done \
 			and body.has_method("take_damage"):
 		_attack_hit_done = true
 		if _rush:
-			body.take_damage(_get_melee_damage(),global_position,"冰川雪豹疾走")
+			body.take_damage(_get_melee_damage(),global_position,"岚爪疾走")
 		else:
-			body.take_damage(_get_pounce_damage(), global_position, "冰川雪豹扑击", RiderImpact.HEAVY)
+			body.take_damage(_get_pounce_damage(), global_position, "岚爪扑击", RiderImpact.HEAVY)
 
 func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> bool:
 	if _is_dead or state in [State.POUNCE_AIR,State.BOUND]:

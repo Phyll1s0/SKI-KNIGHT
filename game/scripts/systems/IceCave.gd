@@ -386,7 +386,7 @@ func _setup_cave_rooms() -> void:
 		},
 		{
 			"id": "black_square_maze",
-			"name": "黑方迷道",
+			"name": "墨冰迷廊",
 			"landmark": "方形灯域、双层符文与封闭伏击室",
 			"challenge_flag": _DARK_AMBUSH_FLAG,
 			"rect": Rect2(900, -180, 1300, 1630),
@@ -414,8 +414,8 @@ func _setup_cave_rooms() -> void:
 		},
 		{
 			"id": "white_night_core_antechamber",
-			"name": "白夜核心前庭",
-			"landmark": "核心幽光、巨型锁链与门前补给",
+			"name": "白夜井口",
+			"landmark": "寒脉幽光、巨型锁链与门前药箱",
 			"challenge_flag": _BOSS3_INTRO_SEEN_FLAG,
 			"rect": Rect2(3300, -180, 300, 1630),
 			"camera": Rect2(2780, -180, 1370, 1260),
@@ -427,19 +427,19 @@ func _setup_cave_rooms() -> void:
 		},
 		{
 			"id": "giant_lock_room",
-			"name": "巨人锁室",
+			"name": "重链锁室",
 			"landmark": "第三锁链和石槽里未化的霜",
 			"challenge_flag": _BOSS3_DEFEATED_FLAG,
 			"rect": Rect2(3600, -180, 1100, 1630),
 			"camera": Rect2(3090, 120, 1610, 1040),
 			"exits": [
 				make_room_exit("giant_to_core", Vector2(3600, 760), "left", "white_night_core_antechamber", "boss"),
-				make_room_exit("giant_to_peak", Vector2(4480, 780), "right", "snowy_peak", "portal", "击败雪崩巨人"),
+				make_room_exit("giant_to_peak", Vector2(4480, 780), "right", "snowy_peak", "portal", "", _BOSS3_DEFEATED_FLAG),
 			],
 		},
 		{
 			"id": "chain_memory_room",
-			"name": "锁链记忆室",
+			"name": "回链石室",
 			"landmark": "回折冰槽、旧锁链图与师父行动记录",
 			"challenge_flag": _CHAIN_MEMORY_CACHE_FLAG,
 			"rect": Rect2(2360, 150, 800, 360),

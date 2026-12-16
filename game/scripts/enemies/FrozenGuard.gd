@@ -379,7 +379,7 @@ func _physics_process(delta: float) -> void:
 		State.RIPOSTE:
 			velocity.x = 0.0
 			if _state_timer >= 0.128 and _state_timer <= 0.22:
-				_hit_player_in_box(137.0, 63.0, riposte_damage, "冻结守卫回锋")
+				_hit_player_in_box(137.0, 63.0, riposte_damage, "赫尔岑回锋")
 			if _state_timer >= POINT_TIME:
 				_guard_timer = guard_cooldown
 				_recovery_duration = 0.66 if _attack_hit_done else 0.84
@@ -399,7 +399,7 @@ func _physics_process(delta: float) -> void:
 			var drive := smoothstep(0,0.08,_state_timer)*(1.0-smoothstep(0.22,0.34,_state_timer))
 			velocity.x = _facing * shield_bash_speed * 1.32 * drive
 			if _state_timer >= 0.08 and _state_timer <= 0.26:
-				_hit_player_in_box(96.0, 44.0, shield_bash_damage, "冻结守卫盾击")
+				_hit_player_in_box(96.0, 44.0, shield_bash_damage, "赫尔岑盾击")
 			if _state_timer >= 0.34:
 				velocity.x = 0.0
 				_bash_timer = shield_bash_cooldown
@@ -660,7 +660,7 @@ func _on_march_area_body_entered(body: Node) -> void:
 func _on_spin_area_body_entered(body: Node) -> void:
 	if state == State.SPINNING and not _attack_hit_done and body.has_method("take_damage"):
 		_attack_hit_done = true
-		body.take_damage(spin_damage, global_position, "冻结守卫旋斩")
+		body.take_damage(spin_damage, global_position, "赫尔岑旋斩")
 
 func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> bool:
 	if _is_dead or state in [State.GLIDE, State.STAGGER]:

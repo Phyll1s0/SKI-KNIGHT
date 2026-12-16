@@ -195,9 +195,18 @@ func _earlier_edition(book) -> void:
 	_check(Story.display_title({"id":reply, "title":"旧信"}) == "旧信"
 		and Story.display_title({"id":"other", "title":pages[reply].title}) == pages[reply].title,
 		"only the named edition of the matching page is revised")
-	for pair in [["冰川迷宫·守锁工坊", "冰川东营·风雪工棚"], ["风门前庭·装备工坊", "风门前庭·避风匠棚"]]:
+	for pair in [
+		["冰川迷宫·守锁工坊", "冰川东营·风雪工棚"],
+		["风门前庭·装备工坊", "风门前庭·避风匠棚"],
+		["废弃训练场", "旧试板坪"],
+		["风铃庇护所", "风铃雪棚"],
+		["黑方迷道", "墨冰迷廊"],
+		["白夜核心前庭", "白夜井口"],
+		["锁链记忆室", "回链石室"],
+		["王座山门", "雪冠山门"],
+	]:
 		var card := {"id":"winter_pattern", "type":"商人手记", "source":pair[0]}
-		_check(Story.byline(card).ends_with(pair[1]) and card.source == pair[0], "preserve the original shop stamp")
+		_check(Story.byline(card).ends_with(pair[1]) and card.source == pair[0], "preserve the original source stamp: " + pair[0])
 
 
 func _enter_village():

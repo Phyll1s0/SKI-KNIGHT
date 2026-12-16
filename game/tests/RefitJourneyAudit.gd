@@ -167,13 +167,13 @@ func _run() -> void:
 	var street_before_title := get_tree().current_scene
 	await _frames(30)
 	_expect(get_tree().current_scene == street_before_title and SceneManager._chapter.visible and
-		SceneManager._chapter.title == "雪山入口" and get_tree().paused,
+		SceneManager._chapter.title == "北岭山口" and get_tree().paused,
 		"the chapter title starts before the cold scene load")
 	await get_tree().scene_changed
 	await _frames(6)
 	var map = get_tree().current_scene
 	_expect(map.scene_file_path == target and SceneManager._chapter.visible and
-		SceneManager._chapter.title == "雪山入口" and get_tree().paused and
+		SceneManager._chapter.title == "北岭山口" and get_tree().paused and
 		SceneManager._overlay.color.a == 1.0, "first crossing holds a full black title")
 	var skip := InputEventAction.new()
 	skip.action = "ui_accept"
@@ -205,7 +205,7 @@ func _run() -> void:
 	rider = map.get_node("Player")
 	await _ski(rider, 240)
 	_expect(rider.position.x > 220, "the snowbank feeds back onto the main track")
-	for glyph in "第一二三四五幕雪山入口冰川迷宫暴风高地下窟顶峰":
+	for glyph in "第一二三四五幕北岭山口星霜冰川折风高脊深井窟雪冠绝顶":
 		_expect(SceneManager._chapter.brush.has_char(glyph.unicode_at(0)), "chapter glyph: " + glyph)
 	SceneManager.go_to(target, "FromCabin", true)
 	_expect(not SceneManager.is_chapter_intro(), "reloading the same scene skips its title")
@@ -384,7 +384,7 @@ func _run() -> void:
 	await _check_fitted_pages()
 	SceneManager.go_to(target, "FromCabin", true)
 	await _frames(58)
-	_expect(SceneManager._chapter.visible and SceneManager._chapter.title == "雪山入口", "a return from another act replays its title")
+	_expect(SceneManager._chapter.visible and SceneManager._chapter.title == "北岭山口", "a return from another act replays its title")
 	await SceneManager.scene_transition_finished
 	for failure in failures:
 		push_error(failure)

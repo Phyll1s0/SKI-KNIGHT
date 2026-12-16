@@ -23,7 +23,7 @@ const Leaf := preload("res://scripts/ui/OutfitterLeaf.gd")
 const Slots := preload("res://autoload/EquipmentManager.gd").Slot
 const OATH := -1
 const OFFERS := {
-	Slots.HELMET: ["头盔","碰撞减伤 30% · 击退减半",HELMET_COST],
+	Slots.HELMET: ["巡山雪盔","碰撞减伤 30% · 击退减半",HELMET_COST],
 	Slots.SUIT: ["星纹雪服","抵御严寒",SUIT_COST],
 	Slots.SNOWBOARD: ["乘风双板","极速 +150",SNOWBOARD_COST],
 	Slots.GOGGLES: ["照夜雪镜","照明 · 攻击范围 +20%",GOGGLES_UPGRADE_COST],

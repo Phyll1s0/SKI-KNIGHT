@@ -10,10 +10,10 @@ const COURTS := {"star_vault":"boss1", "wind_chapel":"boss2", "chain_crucible":"
 var _retry_room := ""
 var _retry_start := 0.0
 const BOSS_LABELS := {
-	"boss1": "冰川雪豹·岚爪",
-	"boss2": "冻结守卫·赫尔岑",
-	"boss3": "雪崩巨人·奥尔玛",
-	"final_boss": "雪山之王",
+	"boss1": "巡雪者·岚爪",
+	"boss2": "风门卫长·赫尔岑",
+	"boss3": "搬链者·奥尔玛",
+	"final_boss": "雪王",
 }
 const BOSS_INTRO_FLAGS := {
 	"boss1_intro_seen": "boss1",
@@ -34,7 +34,7 @@ const EARLY_CONTENT: Array[Dictionary] = [
 	{"id": "entry_route_marker_repaired", "label": "扶正第一锁旧路标", "source": "flag", "priority": "可选"},
 	{"id": "glacier_melt_beacon_lit", "label": "点亮融冰营地烽火", "source": "flag", "priority": "推荐"},
 	{"id": "glacier_speed_route_complete", "label": "完成冰川疾滑道", "source": "flag", "priority": "可选"},
-	{"id": "helmet", "label": "购买头盔", "source": "equipment", "priority": "主线经济"},
+	{"id": "helmet", "label": "购买巡山雪盔", "source": "equipment", "priority": "主线经济"},
 ]
 
 var session_active: bool = false
@@ -401,14 +401,15 @@ func _build_target_results(elapsed: float, deaths: Array[Dictionary], navigation
 		return String(event.get("type", "")) == "room_enter" and String(event.get("scene", "")).ends_with("GlacierMaze.tscn")
 	)
 	var helmet_bought_at := _first_event_seconds(func(event: Dictionary) -> bool:
-		return String(event.get("type", "")) == "purchase" and String(event.get("item", "")).contains("头盔")
+		var item := String(event.get("item", ""))
+		return String(event.get("type", "")) == "purchase" and (item.contains("雪盔") or item.contains("头盔"))
 	)
 	var boss1_started_at := float(_boss_started_seconds.get("boss1", -1.0))
 	return [
 		{"metric": "死亡次数", "target": "<= 3", "actual": deaths.size(), "status": "通过" if deaths.size() <= 3 else "需复查"},
 		{"metric": "迷路点", "target": "<= 1 个165秒房间停留", "actual": navigation_stalls.size(), "status": "通过" if navigation_stalls.size() <= 1 else "需复查"},
-		{"metric": "进入冰川迷宫", "target": "<= 20:00", "actual_seconds": glacier_entered_at, "status": _timing_status(glacier_entered_at, 1200.0, elapsed)},
-		{"metric": "购买头盔", "target": "<= 26:00", "actual_seconds": helmet_bought_at, "status": _timing_status(helmet_bought_at, 1560.0, elapsed)},
+		{"metric": "进入星霜冰川", "target": "<= 20:00", "actual_seconds": glacier_entered_at, "status": _timing_status(glacier_entered_at, 1200.0, elapsed)},
+		{"metric": "购买巡山雪盔", "target": "<= 26:00", "actual_seconds": helmet_bought_at, "status": _timing_status(helmet_bought_at, 1560.0, elapsed)},
 		{"metric": "遇见Boss1", "target": "<= 30:00", "actual_seconds": boss1_started_at, "status": _timing_status(boss1_started_at, SESSION_DURATION_SECONDS, elapsed)},
 		{"metric": "30分钟等级", "target": "Lv.2-Lv.3", "actual": GameManager.player_level, "status": "通过" if GameManager.player_level >= 2 and GameManager.player_level <= 3 else "需复查"},
 		{"metric": "购买记录完整", "target": "每笔含时刻/价格/余额", "actual": purchases.size(), "status": "通过" if _purchase_rows_complete(purchases) else "需复查"},

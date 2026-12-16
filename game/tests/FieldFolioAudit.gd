@@ -19,7 +19,7 @@ func _run() -> void:
 	await _frames(20)
 	for ch in "雪誓徽记剧情日志回锋纹逆风留言第一守锁者岚爪回铃手记瞭望台·":
 		_expect(load(FOLIO.INK.BRUSH).has_char(ch.unicode_at(0)), "brush glyph " + ch)
-	for line in ["驮橇行商", "货单", "风雪工棚", "避风匠棚", "整备", "风雪针样", "星纹雪服", "照夜雪镜", "乘风双板", "明光镜片", "暖帽绒", "显示", "声音", "操控", "辅助", "察看", "点火", "登篮", "返航", "山路拾遗", "背包", "修板匠", "改良", "招式"]:
+	for line in ["驮橇行商", "货单", "风雪工棚", "避风匠棚", "整备", "风雪针样", "星纹雪服", "照夜雪镜", "乘风双板", "巡山雪盔", "明光镜片", "暖帽绒", "显示", "声音", "操控", "辅助", "察看", "点火", "登篮", "返航", "山路拾遗", "背包", "修板匠", "改良", "招式", "北岭山口", "星霜冰川", "折风高脊", "深井冰窟", "雪冠绝顶", "旧试板坪", "墨冰迷廊", "归程新雪道", "回到营火", "回铃手记"]:
 		_check_type(line, FOLIO.INK.BRUSH_FACE)
 	_check_type("舊巡山廊", FOLIO.INK.PRINT_FACE)
 	var title := Label.new()
@@ -148,7 +148,7 @@ func _check_camp(map) -> void:
 		if label.is_visible_in_tree():
 			for pin in SnowOathManager.OATHS.values():
 				_expect(not label.text.contains(pin.source), "no unlock keys on the page")
-			for hint in ["隐藏破甲挑战", "读完三位", "击败第一", "从冰川商人", "雪山入口", "重燃蓝灯"]:
+			for hint in ["隐藏破甲挑战", "读完三位", "击败第一", "从冰川商人", "北岭山口", "雪山入口", "重燃蓝灯"]:
 				_expect(not label.text.contains(hint), "no directions to an undiscovered pin")
 	await _pad(JOY_BUTTON_B)
 	_expect(SnowOathManager.equipped_oaths.is_empty() and get_tree().paused and camp.visible

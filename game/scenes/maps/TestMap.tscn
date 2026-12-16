@@ -49,7 +49,7 @@ size = Vector2(40, 600)
 ; ── Root ────────────────────────────────────────────────────────────────
 [node name="TestMap" type="Node2D"]
 script = ExtResource("2")
-area_title = "雪山入口"
+area_title = "北岭山口"
 camera_limit_bottom = 1040
 camera_limit_right = 8040
 pit_death_y = 1500.0
@@ -133,21 +133,21 @@ position = Vector2(400, 660)
 
 [node name="SupplyPointTraining" parent="." instance=ExtResource("14")]
 position = Vector2(1450, 678)
-display_name = "训练场补给点"
+display_name = "试板坪药箱"
 cooldown_seconds = 12.0
 
 [node name="StorySteleIntro" parent="." instance=ExtResource("10")]
 position = Vector2(912, 694)
 entry_id = "mentor_broken_wind_direction"
 entry_title = "折风路标"
-log_source = "废弃训练场"
+log_source = "旧试板坪"
 message_text = "风从断口往山里吹。山先露的那张脸，往往不是真的。"
 
 [node name="PaperNoteTraining" parent="." instance=ExtResource("11")]
 position = Vector2(1050, 675)
 entry_id = "mentor_training_rule"
 entry_title = "镜框上的铜星"
-log_source = "废弃训练场"
+log_source = "旧试板坪"
 note_text = "小骑士，旧雪镜留给你。镜框上那颗铜星，原是岚爪的颈牌。\n你小时候总躲着它走。可你一头栽进雪窝，头一个跑来咬我衣角的，总是它。"
 signature_text = "—— 师父"
 
@@ -239,7 +239,7 @@ detect_range = 220.0
 
 [node name="SupplyPointBeforeGlacier" parent="." instance=ExtResource("14")]
 position = Vector2(2723, 671)
-display_name = "山口补给点"
+display_name = "山口药箱"
 cooldown_seconds = 16.0
 
 [node name="Turret2" parent="." instance=ExtResource("5")]
@@ -259,14 +259,14 @@ position = Vector2(3720, 680)
 
 [node name="SupplyPointBellShelter" parent="." instance=ExtResource("14")]
 position = Vector2(3820, 680)
-display_name = "风铃庇护所"
+display_name = "风铃雪棚药箱"
 cooldown_seconds = 12.0
 
 [node name="PaperNoteBellShelter" parent="." instance=ExtResource("11")]
 position = Vector2(3940, 688)
 entry_id = "mentor_route_annotation"
 entry_title = "风铃下的旧图"
-log_source = "风铃庇护所"
+log_source = "风铃雪棚"
 note_text = "末班药橇一直没等到回执。驿站的灯整夜亮着。\n桥下那只旧邮袋，一夜比一夜沉。\n\n今早霜一化，旧回执上露出一枚铜绿的小手印。\n小指还是弯的，和十年前我抱她下山时一样。"
 signature_text = "—— 师父的旧地图批注"
 

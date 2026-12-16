@@ -548,7 +548,7 @@ func _setup_glacier_rooms() -> void:
 		},
 		{
 			"id": "first_lock_antechamber",
-			"name": "第一锁前庭",
+			"name": "霜锁前阶",
 			"landmark": "补给营地与回爬缆车",
 			"rect": Rect2(2700, 360, 700, 800),
 			"camera": Rect2(2300, 120, 1830, 1040),

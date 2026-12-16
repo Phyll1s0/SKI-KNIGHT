@@ -86,7 +86,7 @@ cold_damage_per_sec = 3
 camera_limit_right = 10000
 camera_limit_bottom = 1200
 encounter_chapter = 3
-area_title = "暴风雪高地"
+area_title = "折风高脊"
 
 [node name="VaneMoth" parent="." instance=ExtResource("skywatch")]
 position = Vector2(5610, 297)
@@ -310,7 +310,7 @@ position = Vector2(300, 840)
 
 [node name="SupplyPointWorkshop" parent="." instance=ExtResource("20")]
 position = Vector2(380, 840)
-display_name = "匠棚补给点"
+display_name = "匠棚药箱"
 cooldown_seconds = 16.0
 
 ; ─ 平行式滑雪技能门（Zone1→Zone2 分界，无技能无法进入风暴地带）──
@@ -328,7 +328,7 @@ has_bench = true
 
 [node name="SupplyPointRidge" parent="." instance=ExtResource("20")]
 position = Vector2(1860, 838)
-display_name = "山脊补给点"
+display_name = "山脊药箱"
 cooldown_seconds = 22.0
 
 [node name="WatchtowerShortcutReturn" parent="." instance=ExtResource("21")]
@@ -350,7 +350,7 @@ position = Vector2(3000, 260)
 
 [node name="SupplyPointBossApproach" parent="." instance=ExtResource("20")]
 position = Vector2(3624, 650)
-display_name = "风门前补给点"
+display_name = "风门前药箱"
 cooldown_seconds = 26.0
 
 ; ─ 敌人（入口留出控风练习距离，后段逐步加压）──────────────────────

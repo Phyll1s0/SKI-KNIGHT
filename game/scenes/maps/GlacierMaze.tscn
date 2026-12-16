@@ -104,7 +104,7 @@ script = ExtResource("2")
 camera_limit_right = 8700
 camera_limit_bottom = 1840
 pit_death_y = 1880.0
-area_title = "冰川迷宫"
+area_title = "星霜冰川"
 encounter_chapter = 2
 
 ; ── Background（冰川迷宫：深蓝冰穴）─────────────────────────────────────
@@ -367,7 +367,7 @@ gold_reward = 13
 
 [node name="SupplyPointBossAntechamber" parent="." instance=ExtResource("19")]
 position = Vector2(2920, 146)
-display_name = "锁门前补给点"
+display_name = "锁门前药箱"
 cooldown_seconds = 24.0
 
 ; ─ 冰柱跳板段（x=1560~1800, y≈700，三块超滑窄冰台，凌空穿线挑战）──
@@ -582,7 +582,7 @@ position = Vector2(5390, 960)
 
 [node name="SupplyPointRightCamp" parent="." instance=ExtResource("19")]
 position = Vector2(2650, 780)
-display_name = "右侧营地补给点"
+display_name = "东营药箱"
 cooldown_seconds = 18.0
 
 [node name="ShopMerchantRight" parent="." instance=ExtResource("12")]

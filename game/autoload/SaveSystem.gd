@@ -30,7 +30,7 @@ func slot_label(slot: int) -> String:
 	var data := read_slot(slot)
 	if data.is_empty(): return "无法读取"
 	var area := String(data.get("current_scene","")).get_file().get_basename()
-	return "%s · Lv.%d"%[GameManager.AREA_NAMES.get(area,"山中"),_saved_level(data)]
+	return "%s · 等级 %d"%[GameManager.AREA_NAMES.get(area,"山中"),_saved_level(data)]
 
 const GLACIER_MAZE_SCENE := "res://scenes/maps/GlacierMaze.tscn"
 const BLIZZARD_HIGHLANDS_SCENE := "res://scenes/maps/BlizzardHighlands.tscn"

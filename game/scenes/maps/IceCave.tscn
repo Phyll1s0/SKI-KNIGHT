@@ -95,7 +95,7 @@ camera_limit_right = 8490
 camera_limit_bottom = 1900
 pit_death_y = 1910.0
 encounter_chapter = 4
-area_title = "地下冰窟"
+area_title = "深井冰窟"
 
 [node name="ArchiveListener" parent="." instance=ExtResource("listener")]
 position = Vector2(2750, 312)
@@ -136,7 +136,7 @@ message_text = "「白夜」。\n我把耳朵贴在这两个字上。头顶的�
 position = Vector2(1840, 482)
 entry_id = "mentor_core_warning"
 entry_title = "冠下的霜"
-log_source = "黑方迷道"
+log_source = "墨冰迷廊"
 note_text = "上回见他，冠沿的霜已经冻住了眉毛。\n我喊了好几声，他都没应。直到霜裂开一线，他才认出我来。\n他问，山脚的灯还亮着吗？"
 signature_text = "—— 师父"
 
@@ -313,7 +313,7 @@ respawn_delay = 2.8
 position = Vector2(3676, 778)
 entry_id = "third_lock_chain_truth"
 entry_title = "横梁下的刻痕"
-log_source = "白夜核心前庭"
+log_source = "白夜井口"
 message_text = "铁链下面，横梁磨出了两道深深的凹痕。\n正好搁下一副肩甲。"
 
 [node name="ArchiveApproach" type="StaticBody2D" parent="."]
@@ -348,7 +348,7 @@ safe_side = 1
 position = Vector2(2780, 462)
 entry_id = "lockkeeper_third_chain_map"
 entry_title = "腾出一只手"
-log_source = "锁链记忆室"
+log_source = "回链石室"
 note_text = "奥尔玛没松手。石下的寒脉又涨了一寸。\n我顺着旧槽，把两道回链绕进了山腹。\n今晚他能腾出一只手，回一声铃了。\n山顶那人我认得。先让路上的人平安回家。"
 signature_text = "—— 第三锁测绘图背面的笔迹"
 prompt_action_text = "翻阅"
@@ -361,7 +361,7 @@ contributes_to_trail = false
 
 [node name="SupplyPointUpperCave" parent="." instance=ExtResource("18")]
 position = Vector2(2262, 484)
-display_name = "钟乳廊补给点"
+display_name = "钟乳廊药箱"
 cooldown_seconds = 24.0
 
 ; ─ 存档点（4个均匀分布）────────────────────────────────────────
@@ -370,7 +370,7 @@ position = Vector2(250, 760)
 
 [node name="SupplyPointEntrance" parent="." instance=ExtResource("18")]
 position = Vector2(1002, 913)
-display_name = "冰窟入口补给点"
+display_name = "洞口药箱"
 cooldown_seconds = 18.0
 
 [node name="SavePoint2" parent="." instance=ExtResource("7")]
@@ -381,7 +381,7 @@ position = Vector2(1590, 1056)
 
 [node name="SupplyPointDeepCave" parent="." instance=ExtResource("18")]
 position = Vector2(2270, 957)
-display_name = "深层补给点"
+display_name = "深井药箱"
 cooldown_seconds = 26.0
 
 [node name="SavePoint4" parent="." instance=ExtResource("7")]
@@ -389,7 +389,7 @@ position = Vector2(3528, 756)
 
 [node name="SupplyPointGiantGate" parent="." instance=ExtResource("18")]
 position = Vector2(4100, 757)
-display_name = "巨人门前补给点"
+display_name = "炉心前药箱"
 cooldown_seconds = 28.0
 
 ; ─ 敌人（入口减压，深层维持高威胁）──────────────────────────────

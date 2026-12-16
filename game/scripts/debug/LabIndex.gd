@@ -7,7 +7,7 @@ const ACTS := Journey.ACTS
 const KEEPERS := {
 	"star_vault": ["岚爪", "boss1_defeated", "IceLynxBoss"],
 	"wind_chapel": ["寒冰守卫", "boss2_defeated", "FrozenGuardBoss"],
-	"chain_crucible": ["雪崩巨人", "boss3_defeated", "AvalancheGiantBoss"],
+	"chain_crucible": ["奥尔玛", "boss3_defeated", "AvalancheGiantBoss"],
 	"crown_sanctum": ["雪王", "final_boss_defeated", "SnowKingBoss"]
 }
 const BOOKS := Journey.BOOKS
@@ -62,7 +62,7 @@ const STOPS := {
 		"SavePoint2": "上层营火",
 		"SavePoint3": "深井营火",
 		"SavePoint4": "锁室营火",
-		"CourtMouth": "雪崩巨人门前",
+		"CourtMouth": "奥尔玛门前",
 		"DrumClutch": "卷筒机关",
 		"InspectionBox": "检修箱",
 		"CastMark": "旧印模",

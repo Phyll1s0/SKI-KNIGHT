@@ -85,4 +85,4 @@ gold_reward = 22
 
 [node name="WaterFlask" parent="." instance=ExtResource("6")]
 position = Vector2(1710, 1573)
-display_name = "滴泉补给"
+display_name = "滴泉药箱"

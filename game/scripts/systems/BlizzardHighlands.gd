@@ -20,7 +20,7 @@ const _SHELTER_ZONES: Array[Dictionary] = [
 	{"name": "山脊残墙", "rect": Rect2(1610, 690, 330, 250)},
 	{"name": "背风岩檐", "rect": Rect2(1610, 388, 245, 214)},
 	{"name": "风廊营地", "rect": Rect2(2910, 730, 350, 250)},
-	{"name": "守卫前庭", "rect": Rect2(2910, 120, 370, 250)},
+	{"name": "风门前庭", "rect": Rect2(2910, 120, 370, 250)},
 	{"name": "湖畔救生棚", "rect": Rect2(5250, 740, 420, 300)},
 	{"name": "雪尺水房", "rect": Rect2(6860, 260, 1190, 800)},
 	{"name": "背风湖岸", "rect": Rect2(8050, 565, 1950, 635)},
@@ -363,7 +363,7 @@ func _setup_highland_rooms() -> void:
 		},
 		{
 			"id": "guard_antechamber",
-			"name": "守卫前庭",
+			"name": "风门前庭",
 			"landmark": "背风营地、匠棚与封冰捷径门",
 			"challenge_flag": "watchtower_frontcourt_shortcut",
 			"rect": Rect2(2900, 360, 900, 800),

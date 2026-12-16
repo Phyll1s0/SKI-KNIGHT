@@ -394,7 +394,7 @@ func _physics_process(delta: float) -> void:
 		State.CLEAVE:
 			velocity.x = 0.0
 			if _state_timer>=0.05 and _state_timer<=0.165:
-				_hit_player_in_box(_cleave_reach(),52,cleave_damage,"雪山之王王斩")
+				_hit_player_in_box(_cleave_reach(),52,cleave_damage,"雪王斩")
 			if _state_timer >= 0.2:
 				if _phase2:
 					_change_state(State.FROST_DRAW)
@@ -868,7 +868,7 @@ func _on_charge_area_body_entered(body: Node) -> void:
 	if state == State.CHARGING and _state_timer <= 0.30 and not _attack_hit_done \
 			and body.has_method("take_damage"):
 		_attack_hit_done = true
-		body.take_damage(charge_damage, global_position, "雪山之王冲锋", RiderImpact.HEAVY)
+		body.take_damage(charge_damage, global_position, "雪王冲锋", RiderImpact.HEAVY)
 
 func _on_slam_area_body_entered(body: Node) -> void:
 	if state == State.SLAM_LAND and not _attack_hit_done and body.has_method("take_damage"):
@@ -878,7 +878,7 @@ func _on_slam_area_body_entered(body: Node) -> void:
 func _on_wind_area_body_entered(body: Node) -> void:
 	if state == State.WIND_BURST and not _attack_hit_done and body.has_method("take_damage"):
 		_attack_hit_done = true
-		body.take_damage(wind_damage, global_position, "雪山之王风暴冲击", RiderImpact.HEAVY)
+		body.take_damage(wind_damage, global_position, "雪王风暴冲击", RiderImpact.HEAVY)
 
 func take_posture_damage(_amount: int, hit_pos: Vector2 = Vector2.ZERO) -> bool:
 	if _is_dead or state in [State.SLAM_AIR, State.PHASE2_RAGE, State.RECOVERY, State.CHARGE_STOP]:
