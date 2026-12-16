@@ -14,7 +14,7 @@ const BEAR_WALK := [0, 12, 13, 14, 1, 15, 16, 17, 2, 18, 19, 20, 3, 23, 22, 21, 
 static func windup(sprite: Sprite2D, keys: Array, elapsed: float, duration: float,
 		entry_frame: int, actor := "") -> void:
 	var gait := WALK
-	if actor == "king": gait = CROWN_WALK
+	if actor in ["king","seal"]: gait = CROWN_WALK
 	if actor == "bear": gait = BEAR_WALK
 	var step := maxi(0, gait.find(entry_frame))
 	var reverse := actor == "bear" and step > 8
@@ -42,7 +42,10 @@ static func quarter(sprite: Sprite2D, actor: String, keys: Array, progress: floa
 		return
 	var pair := links.find([minf(a,b),maxf(a,b)])
 	assert(pair>=0, "missing pose link %s %d -> %d" % [actor,a,b])
-	sprite.frame = sprite.hframes+3*pair+(step-1 if a<b else 3-step)
+	# The wind mage shares the first 60 staff cells, then six shield
+	# keys and their own registered inbetweens.
+	var first := 66 if actor == "seal" else sprite.hframes
+	sprite.frame = first+3*pair+(step-1 if a<b else 3-step)
 
 static func play(sprite: Sprite2D, keys: Array, elapsed: float, duration: float, loop := false) -> void:
 	var count := keys.size()-1

@@ -11,7 +11,7 @@ var _retry_room := ""
 var _retry_start := 0.0
 const BOSS_LABELS := {
 	"boss1": "冰川雪豹·岚爪",
-	"boss2": "冻结守卫·赫尔岑",
+	"boss2": "风门巫师·赫尔岑",
 	"boss3": "雪崩巨人·奥尔玛",
 	"final_boss": "雪山之王",
 }

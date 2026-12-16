@@ -297,6 +297,14 @@ func _return_letter() -> void:
 
 
 func _run() -> void:
+	var wind := {"id": "boss_identity_second_lock",
+			"body": "她背向王座，面朝来路，把盾钉进了风口。\n她放平铜盾露出一架铁梯，「西窗补上了？」\n署名"}
+	var letter := Story.letter_text(wind)
+	_check(Story.WIND_SIGHT in letter and "他把铜盾" in letter and "门帘添了绒？" in letter
+			and letter.ends_with("署名") and "西窗" in wind.body, "show the sorcerer without rewriting old pages")
+	wind.body = "霜从盾缘碎下来。赫尔岑把铜盾放平，露出一道垂进井里的铁梯。\n「你师父？往下走了。她嫌这儿漏风。」"
+	_check(Story.letter_text(wind) == Story.WIND_REST + "\n「你师父？往下走了。她嫌这儿漏风。」",
+			"the older postscript still refers to the mentor in the second line")
 	var early := {"id": "boss_identity_third_lock", "type": "守锁者身份", "source": "雪崩巨人竞技场",
 			"origin": ["IceCave", "chain_crucible"]}
 	_check(Story.byline(early) == "铸锁炉心" and early.source == "雪崩巨人竞技场", "show the court's actual name")

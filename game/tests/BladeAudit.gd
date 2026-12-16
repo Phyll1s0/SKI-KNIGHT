@@ -45,8 +45,14 @@ func _actor(id: String, offset: float):
 
 func _check_keepers() -> void:
 	var guard = _actor("FrozenGuard", 100)
-	guard._facing = -1.0
-	guard.state = guard.State.GUARD
+	guard._set_facing(-1.0)
+	guard._change_state(guard.State.GUARD)
+	var early := Impact.new()
+	early.land(guard,rider.position,Vector2.RIGHT,20,0.0)
+	_expect(early.kind == Impact.Kind.CUT and early.damage == 20 and not guard._deflected,
+			"the plate cannot block a sword while still behind the cloak")
+	guard._state_timer = guard.BRACE
+	guard._update_visual()
 	var shield := Impact.new()
 	_expect(shield.land(guard,rider.position,Vector2.RIGHT,20,0.0), "shield chip is real damage")
 	_expect(shield.kind == Impact.Kind.ARMOUR and shield.damage == 3 and shield.point.x < guard.position.x,
@@ -78,8 +84,10 @@ func _check_keepers() -> void:
 
 func _check_opening() -> void:
 	var guard = _actor("FrozenGuard", 98)
-	guard.state = guard.State.GUARD
-	guard._facing = -1.0
+	guard._set_facing(-1.0)
+	guard._change_state(guard.State.GUARD)
+	guard._state_timer = guard.BRACE
+	guard._update_visual()
 	var start: int = guard.hp
 	Input.action_press("attack")
 	await _frames(8)

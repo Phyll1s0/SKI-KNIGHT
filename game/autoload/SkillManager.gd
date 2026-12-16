@@ -6,7 +6,7 @@ extends Node
 enum Skill {
 	ICE_BLADE,        # 冰刃投掷（暴风雪高地宝箱）
 	PARALLEL_SKIING,  # 平行式滑雪（进化1：打败Boss1冰川雪豹）
-	BACK_FLIP,        # 后空翻/二段跳（进化2：打败Boss2冻结守卫）
+	BACK_FLIP,        # 后空翻/二段跳（进化2：打败Boss2风门巫师）
 	CARVING,          # 卡宾（进化3：打败Boss3雪崩巨人）
 }
 

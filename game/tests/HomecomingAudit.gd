@@ -456,61 +456,54 @@ func _retry_entrance(room: String, actor: String) -> bool:
 	return true
 
 func _guard_drill(boss) -> void:
+	# Keyboard holds a cut for the centre shard. The pad route vaults the fan.
 	var move := ""
 	var t := 0
-	var leap_dir := KEY_D
-	var launch := -100
 	var low := GameManager.player_hp
 	var counts := {}
-	for frame in 9300:
+	var strike := -80
+	for frame in 10800:
 		if not is_instance_valid(boss) or boss.hp <= 0 or not is_instance_valid(rider) or rider._is_dead: break
 		var state: String = boss.State.keys()[boss.state]
-		var gap: float = boss.position.x - rider.position.x
+		var gap: float = boss.position.x-rider.position.x
 		var dx := absf(gap)
-		var toward := KEY_D if gap > 0 else KEY_A
-		var away := KEY_A if gap > 0 else KEY_D
-		if state!=move:
-			move=state
-			t=0
-			if move=="GUARD" and dx<248:
-				launch=frame+5
-				leap_dir=toward
-			counts[move]=counts.get(move,0)+1
-		var keys := [toward] if dx>118 or gap * rider._facing < 0 else [KEY_S]
-		if dx<81:keys=[away]
-		elif rider.is_on_floor() and rider.velocity.x*gap>0 and rider.velocity.x*rider.velocity.x/1550.0>dx-105.0 and gap*rider._facing>0:keys=[KEY_S]
-		if move in ["GUARD","GLIDE","RIPOSTE"]:
-			if move=="GUARD": keys=[away] if t>5 else [KEY_S]
-			elif move=="GLIDE": keys=[away] if dx<255 else [KEY_S]
-			elif t<13: keys=[KEY_S]
-		elif move in ["SPIN_WINDUP","SPINNING"]:
-			if move=="SPIN_WINDUP":keys=[away] if t>5 and dx<282 else [KEY_S]
-			elif t<16: keys=[away] if dx<224 else [KEY_S]
-		elif move in ["GALE_WINDUP","GALE_CAST"]:
-			if move=="GALE_WINDUP":
-				keys=[KEY_S] if dx<168 else [toward]
-				if t>=33 and dx < 251:keys.append(KEY_SPACE)
-			else:keys=[KEY_S,KEY_SPACE]
-		elif move in ["BASH_WINDUP","BASHING"]:
-			if move=="BASH_WINDUP":
-				keys=[KEY_S]
-				if t>=12: keys.append(KEY_SPACE)
-			else: keys=[away,KEY_SPACE] if t<16 else [KEY_S]
-		var delay:=frame-launch
-		if delay>=0 and delay<60:
-			keys=[leap_dir] if delay<45 else [KEY_S]
-			if delay>=9 and delay<42:keys.append(KEY_SPACE)
-		if frame % 17 == 0 and rider.is_on_floor() and dx<145:
+		var toward := KEY_D if gap>0 else KEY_A
+		var away := KEY_A if gap>0 else KEY_D
+		if move != state:
+			move = state
+			t = 0
+			counts[move] = counts.get(move,0)+1
+		var keys := [toward] if dx>118 or gap*rider._facing < 0 else [KEY_S]
+		if dx<78:
+			keys=[away]
+		elif rider.is_on_floor() and rider.velocity.x*gap>0 and rider.velocity.x*rider.velocity.x/1550.0 > dx-105 and gap*rider._facing>0:
+			keys=[KEY_S]
+		var swing := dx<145 and rider.is_on_floor()
+		if move == "VEIL": keys = [KEY_S]
+		match move:
+			"GUARD":
+				swing = false
+			"FROST_DRAW","FROST_BREAK":
+				if move == "FROST_BREAK" or t >= 31: keys = [KEY_S,KEY_SPACE]
+			"GALE_WINDUP","GALE_CAST":
+				if move == "GALE_CAST" or t >= 27: keys = [KEY_S,KEY_SPACE]
+			"BLIZZARD","VOLLEY":
+				if pad:
+					if move == "VOLLEY" or t >= 28: keys = [KEY_S,KEY_SPACE]
+				else:
+					swing = dx < 247 if move == "VOLLEY" else t >= 42
+		if swing and frame-strike>=15:
 			keys.append(KEY_J)
+			strike=frame
 		_hold(keys)
 		t+=1
 		await _frames(1)
 		low=mini(low,GameManager.player_hp)
 	_hold([])
-	print("FrozenGuardBoss"," low HP: ",low," actions: ",counts)
-	_expect(counts.has("GLIDE") and counts.has("RIPOSTE") and counts.has("SPINNING"),
-			"the guard commits to the ground slide and the turning strike")
-	_expect(counts.has("GALE_CAST") and counts.has("PEEL"),"broken shield and pressure replies")
+	print("FrozenGuardBoss low HP: ",low," actions: ",counts)
+	_expect(counts.has("VEIL") and counts.has("VOLLEY") and counts.has("FROST_BREAK"),
+			"the wizard changes sides and casts both ice spells")
+	_expect(counts.has("STAGGER") and counts.has("GALE_CAST"),"the broken ward releases the west wind")
 
 func _fight(boss, actor: String) -> void:
 	if actor == "FrozenGuardBoss":

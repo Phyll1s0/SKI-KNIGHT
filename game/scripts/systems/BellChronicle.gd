@@ -14,6 +14,9 @@ const REPLIES := {
 }
 const LAST_GATE := "「他们叫我王。其实，我只是最后一扇门。」"
 const CROWN_QUESTION := "「村口那盏灯，还亮着吗？」"
+const WIND_SIGHT := "蓝袍巫师把铜盾钉进风口。杖尖一晃，人已经站到风的另一头。"
+const WIND_REST := "赫尔岑收起冰杖，放平铜盾，露出一架垂进井里的铁梯。"
+const WIND_LAMP := "他拿杖柄把铜盾往我这边拨了拨，还怪我手不稳。"
 const CROWN_SIGHT := "她站在白夜最深的裂口。披风下露出一角结霜的红围巾，和邮袋上的系结一样旧。"
 const CROWN_HAND := "她把手搭在结满霜的冠上。"
 const CROWN_CRACK := "霜冠裂开，落进深雪。冠下露出一圈熟悉的浅白晒痕——她抬手蹭了蹭眉梢的碎冰，头一回让风从肩头过去。"
@@ -232,11 +235,10 @@ const EARLY_TITLES := {
 
 const EARLY_LINES := {
 	"mentor_route_annotation": ["今早去翻袋口，霜里多了一枚小小的掌印——和我多年前抱下山的那双一样。", "今早霜一化，旧回执上露出一枚铜绿的小手印。\n小指还是弯的，和十年前我抱她下山时一样。"],
-	"boss_identity_second_lock": ["西窗补上了？", "门帘添了绒？"],
 	"mentor_broken_wind_direction": ["沿着风折断的方向往上。", "风从断口往山里吹。"],
 	"mentor_training_rule": ["\n别急着冲顶——先学会停住，再谈上山。", ""],
 	"mentor_highland_watch_action": ["\n不必去撞风门。先把狂风读顺了，后来的人才回得去。", ""],
-	"lockkeeper_second_wind_rule": ["她举起铜盾时，千万别硬顶——顺着风势绕到她背后，风眼自己会为你让出一条窄路。", "她把铜盾往我这边挪了挪，灯火便不晃了。"],
+	"lockkeeper_second_wind_rule": ["她举起铜盾时，千万别硬顶——顺着风势绕到她背后，风眼自己会为你让出一条窄路。", "杖尖一动，铜盾挪到我这边，灯火便不晃了。"],
 	"mentor_core_warning": ["上回见他，冠沿的霜已经冻住了眉毛。\n我喊了好几声，他都没应。直到霜裂开一线，他才认出我来。\n他问，山脚的灯还亮着吗？", "越往高处走，白夜的霜爬得越快。这回轮到我的眉梢也结了冰。\n若等会儿连我也忘了怎么松手，别喊名字——先震裂我额上的霜。\n记得告诉我，山脚的灯还亮着吗？"],
 	"viaduct_last_delivery": ["请告诉驾橇的姐姐，", "请告诉驾橇的人，"],
 	"lockkeeper_third_chain_map": ["山顶那人我认得。", "山顶那扇门，总得有人先顶住。"],
@@ -262,6 +264,15 @@ static func letter_text(entry: Dictionary) -> String:
 		return entry.body + "\n五道底片槽都齐了，正好拿回炉火边晾一晾。"
 	if entry.id == "mentor_core_warning" and "若你终究走到尽头——先裂其冠，再问其名。" in entry.body:
 		return entry.body.replace("若你终究走到尽头——先裂其冠，再问其名。", "若等会儿连我也忘了怎么松手，别喊名字——先震裂我额上的霜。")
+	if entry.id == "lockkeeper_second_wind_rule" and "她那头连灯火都没晃" in entry.body:
+		return entry.body.replace("她那头连灯火都没晃", "他那头连灯火都没晃").replace("她把铜盾往我这边挪了挪，还怪我手不稳。",WIND_LAMP)
+	if entry.id == "boss_identity_second_lock":
+		var page: String = entry.body
+		page = page.replace("西窗补上了？","门帘添了绒？")
+		page = page.replace("她背向王座，面朝来路，把盾钉进了风口。",WIND_SIGHT)
+		page = page.replace("她放平铜盾露出一架铁梯，","他把铜盾放平，露出铁梯，")
+		page = page.replace("霜从盾缘碎下来。赫尔岑把铜盾放平，露出一道垂进井里的铁梯。",WIND_REST)
+		return page.replace("她放平铜盾，露出一架垂进井里的铁梯。",WIND_REST)
 	if entry.id == "snow_king_last_gate_identity":
 		var page: String = entry.body
 		page = page.replace("他站在白夜最深的裂口。披风里露出一角旧袖章，和邮袋上的落款一样淡。", CROWN_SIGHT)

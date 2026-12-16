@@ -73,9 +73,11 @@ func _draw() -> void:
 	for x in FLUES:
 		for i in 2:
 			var turn := fmod(_time * 1.08 + float(i)*0.5, 1.0)
-			var opacity := _intensity * 0.45 * sin(turn * PI)
+			var opacity := _intensity * 0.66 * sin(turn * PI)
 			var dx := sin(_time*3.0 + i*PI)*7.0 + 13.0*_gust
-			draw_texture_rect_region(FORMS,Rect2(x-79+dx,-216-70*turn,158,224),DRAFT,Color(0.74,0.96,1.0,opacity))
+			draw_texture_rect_region(FORMS,Rect2(x-79+dx,-206-40*turn,158,224),DRAFT,Color(0.74,0.96,1.0,opacity))
+			draw_texture_rect_region(BossAttackTelegraph.POWDER,Rect2(x-45+dx,-16-26*turn,90,24+12*turn),
+					BossAttackTelegraph.SPRAY,Color(0.76,0.9,1.0,opacity*0.8))
 	if _age < 0:
 		return
 	for sign_x: float in [-1.0,1.0]:

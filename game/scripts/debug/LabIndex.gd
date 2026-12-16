@@ -6,7 +6,7 @@ const Journey := preload("res://scripts/systems/MountainJourney.gd")
 const ACTS := Journey.ACTS
 const KEEPERS := {
 	"star_vault": ["岚爪", "boss1_defeated", "IceLynxBoss"],
-	"wind_chapel": ["寒冰守卫", "boss2_defeated", "FrozenGuardBoss"],
+	"wind_chapel": ["风门巫师", "boss2_defeated", "FrozenGuardBoss"],
 	"chain_crucible": ["雪崩巨人", "boss3_defeated", "AvalancheGiantBoss"],
 	"crown_sanctum": ["雪王", "final_boss_defeated", "SnowKingBoss"]
 }
@@ -49,7 +49,7 @@ const STOPS := {
 		"WorkshopMerchantBossApproach": "前庭工坊",
 		"RunMouth": "风旗起点",
 		"RunFinish": "风旗终点",
-		"CourtMouth": "寒冰守卫门前",
+		"CourtMouth": "风门巫师门前",
 		"RaiseLakeGauge": "水尺机关",
 		"CalibrateWatchtowerWindVane": "风向仪",
 		"PatrolPost": "修院入口",

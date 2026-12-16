@@ -9,6 +9,7 @@ const Hall := preload("res://scripts/systems/KeeperChamber.gd")
 const Figure := preload("res://scripts/enemies/WhiteNightFigure.gd")
 const Weather := preload("res://scripts/enemies/WhiteNightWeather.gd")
 const Shot := preload("res://scenes/enemies/IceBall.tscn")
+const Tracks := preload("res://scripts/player/RiderVfx.gd")
 const LEFT := Hall.BOUNDS.position.x + 79.0
 const RIGHT := Hall.BOUNDS.end.x - 79.0
 const BED := Hall.THRESHOLD.y
@@ -156,6 +157,7 @@ func _release() -> void:
 
 func _after_pass() -> void:
 	if move == Move.TRACE or move == Move.CARVE or (move == Move.TALONS and _step < 2):
+		Tracks.snow_plume(get_parent(),global_position,0.86,false,-side,0,true,true)
 		_face()
 		_change(State.SET,0.48 if move == Move.TRACE else (0.30 if move == Move.CARVE else 0.36))
 		SoundManager.play_brake_snow()
@@ -220,8 +222,7 @@ func _aim() -> void:
 		aim.x = side*absf(aim.y)*0.58
 	get_parent().add_child(shot)
 	shot.init(aim)
-	shot.sprite.scale *= 1.55
-	shot.sprite.self_modulate = Figure.TINTS[phase-1].lightened(0.48)
+	shot.as_frost_edge(Figure.TINTS[phase-1].lightened(0.48))
 	_echoes = _echoes.filter(is_instance_valid)
 	_echoes.append(shot)
 	SoundManager.play_skill_iceblade()
@@ -301,6 +302,7 @@ func _physics_process(delta: float) -> void:
 			position.y = lerpf(_start.y,BED,t*t)
 			if t >= 1.0:
 				if move == Move.HAMMER:
+					Tracks.snow_plume(get_parent(),global_position,1.0,true,side,0,false,true)
 					_weather.fracture(position.x,phase == 3)
 				_open()
 		State.OPEN, State.BREAK:

@@ -1,13 +1,13 @@
 extends "res://scripts/systems/BaseMap.gd"
 # Houses and lee pockets protect against the same wind that drives the skier.
 
+const WindBook := preload("res://scripts/systems/BellChronicle.gd")
 const _MAP_VISUAL_HELPER := preload("res://scripts/systems/MapVisualHelper.gd")
 const _BLIZZARD_SURFACE_TEXTURE := "res://assets/generated/terrain/blizzard_hardpack_surface.png"
 const _BLIZZARD_FOREGROUND_TEXTURE := "res://assets/generated/foregrounds/blizzard_flag_foreground.png"
 const _BOSS2_DEFEATED_FLAG := "boss2_defeated"
 const _BOSS2_INTRO_SEEN_FLAG := "boss2_intro_seen"
 const _BOSS2_INTRO_QUOTE := "盾面内侧刻着：风门卫长，赫尔岑。\n「别站风口。上一个不听的，围巾至今还挂在塔尖。」"
-const _BOSS2_DEFEAT_QUOTE := "霜从盾缘碎下来。赫尔岑把铜盾放平，露出一道垂进井里的铁梯。\n「你师父？往下走了。她嫌这儿漏风。」"
 const _BOSS2_IDENTITY_ENTRY_ID := "boss_identity_second_lock"
 const _WIND_CYCLE_DURATION := 6.0
 const _TAILWIND_WINDOW_DURATION := 2.0
@@ -287,7 +287,7 @@ func _enter_chapel() -> void:
 	_record_boss2_identity()
 	if not GameManager.has_story_flag(_BOSS2_INTRO_SEEN_FLAG):
 		GameManager.set_story_flag(_BOSS2_INTRO_SEEN_FLAG, true)
-		$HUD.show_echo("风门卫长 · 背向王座的铜盾", "赫尔岑")
+		$HUD.show_echo("风门巫师 · 逆风执杖", "赫尔岑")
 		if is_instance_valid(_boss2) and _boss2.has_method("play_narrative_intro_pose"):
 			await _boss2.play_narrative_intro_pose()
 
@@ -295,7 +295,7 @@ func _record_boss2_identity() -> void:
 	StoryLogManager.record_entry(
 		_BOSS2_IDENTITY_ENTRY_ID,
 		"风口里的赫尔岑",
-		"她背向王座，面朝来路，把盾钉进了风口。" + "\n\n" + _BOSS2_INTRO_QUOTE,
+		WindBook.WIND_SIGHT + "\n\n" + _BOSS2_INTRO_QUOTE,
 		"风眼礼堂",
 		"守锁者身份"
 	)
@@ -303,11 +303,10 @@ func _record_boss2_identity() -> void:
 func _on_boss2_defeated() -> void:
 	GameManager.set_story_flag(_BOSS2_DEFEATED_FLAG, true)
 	_set_ice_cave_portal_unlocked(true)
-	var ending := _BOSS2_DEFEAT_QUOTE
-	var echo := "她放平铜盾，露出一架垂进井里的铁梯。"
+	var echo := WindBook.WIND_REST
 	if StoryLogManager.is_read("woven_shelter"):
-		echo = "她放平铜盾露出一架铁梯，捻起我袖上的红线：「门帘添了绒？这下能摘手套了。」"
-		ending = echo + "\n「你师父？往下走了。她嫌这儿漏风。」"
+		echo = "他把铜盾放平，露出铁梯，捻起我袖上的红线：「门帘添了绒？这下能摘手套了。」"
+	var ending := echo + "\n「你师父？往下走了。她嫌这儿漏风。」"
 	StoryLogManager.add_postscript(_BOSS2_IDENTITY_ENTRY_ID, ending)
 	$HUD.show_echo(echo, "赫尔岑")
 	SaveSystem.save()
