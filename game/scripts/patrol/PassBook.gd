@@ -196,6 +196,9 @@ func connect_route(
 ) -> void:
 	connect_landings(a, position(a, pa), b, position(b, pb), lock, back_lock, opts)
 
+func marked_pass(a: Dictionary, b: Dictionary, landmark: int) -> void:
+	connect_route(a, RIGHT, b, LEFT, "", "", {"landmark": landmark})
+
 
 func connect_landings(
 	a: Dictionary, from: Vector2, b: Dictionary, to: Vector2, lock := "", back_lock := "", opts := {}
@@ -206,6 +209,10 @@ func connect_landings(
 	# room's position in the save-stable list of ski runs.
 	var reverse := _connection(b, to, a, from, back_lock)
 	reverse.returning = true
+	# Share only the landmark. Locks, sockets and one-way clues belong
+	# to the side that owns them.
+	if opts.has("landmark"):
+		reverse.landmark = opts.landmark
 	a_side.merge(opts, true)
 	if not back_lock.is_empty() and not a_side.has("unlatch"):
 		a_side.unlatch = back_lock

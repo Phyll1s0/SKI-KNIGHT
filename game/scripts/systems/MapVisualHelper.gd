@@ -69,10 +69,10 @@ static func add_region_foreground_set(
 		sprite.flip_h = bool(definition.get("flip_h", false))
 		sprite.z_index = int(definition.get("z_index", -2))
 		root.add_child(sprite)
-	_add_region_particles(root, particle_style, particle_rect, particle_color)
+	add_region_particles(root, particle_style, particle_rect, particle_color)
 	return root
 
-static func _add_region_particles(
+static func add_region_particles(
 		parent: Node,
 		particle_style: int,
 		particle_rect: Rect2,

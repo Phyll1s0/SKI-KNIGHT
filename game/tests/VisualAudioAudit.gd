@@ -533,12 +533,31 @@ func _test_imported_scenery() -> void:
 		"glacier_crystal_foreground.png",
 		"blizzard_flag_foreground.png",
 		"ice_cave_lantern_foreground.png",
-		"summit_crown_foreground.png",
+		"summit_relics.webp",
+		"relay_lanterns.webp",
+		"windward_slate.webp",
+		"foundry_passages.webp",
+		"lunar_passages.webp",
+		"crown_piers.webp",
+		"crown_terraces.webp",
+		"bellward.webp",
+		"astral_hoist.webp",
+		"east_capstan.webp",
+		"home_windlass.webp",
+		"gallery_jambs.webp",
+		"frozen_works.webp",
+		"quiet_hollows.webp",
+		"hearth_joinery.webp",
+		"street_drifts.webp",
 	]
+	_expect(ResourceLoader.exists("res://assets/generated/backgrounds/blue_ladder.webp"),
+		"the lunar traverse has its own backdrop")
+	_expect(ResourceLoader.exists("res://assets/generated/backgrounds/alpenglow.webp"),
+		"the caldera shares its horizon with the return pass")
 	for foreground in foregrounds:
 		_expect(ResourceLoader.exists("res://assets/generated/foregrounds/%s" % foreground), "%s is imported" % foreground)
 	var storm := Node2D.new()
-	MAP_VISUAL_HELPER._add_region_particles(storm, 2, Rect2(0,0,800,400), Color.WHITE)
+	MAP_VISUAL_HELPER.add_region_particles(storm, 2, Rect2(0,0,800,400), Color.WHITE)
 	var flakes := storm.get_node_or_null("RegionParticles") as CPUParticles2D
 	_expect(flakes != null and flakes.texture == preload("res://assets/generated/effects/blizzard_streak_effect.png"),
 		"highland particles use the generated blizzard streak")

@@ -3,6 +3,12 @@ extends AnimatableBody2D
 # travel_offset: 相对起始位置的终点偏移（通常为水平方向）
 # 玩家站在平台上时，move_and_slide 自动继承平台速度
 
+const Lantern := preload("res://scripts/systems/PassLantern.gd")
+const Hardware := preload("res://scripts/systems/TrailHardware.gd")
+const SUMMIT := "summit_cable_winch_started"
+const DRUM := "ice_cave_drum_coupled"
+const WHEEL_RADIUS := 23.0
+
 @export var travel_offset: Vector2 = Vector2(400.0, 0.0)
 @export var speed: float = 110.0       # 像素 / 秒
 @export var wait_time: float = 1.6     # 到达端点后停留秒数
@@ -18,6 +24,12 @@ var _elapsed := 0.0
 var _recalled := false
 var _hook: Sprite2D
 var _lantern: Sprite2D
+var _spill: PointLight2D
+var observatory_rail := false
+var _wheel: Sprite2D
+var _shaft: Node2D
+var _mooring: Sprite2D
+var _dock_light: PointLight2D
 
 var _start: Vector2
 var _end: Vector2
@@ -33,8 +45,8 @@ func _ready() -> void:
 	_active = activation_flag.is_empty() or GameManager.has_story_flag(activation_flag)
 	_wait = first_boarding_time
 	GameManager.story_flag_changed.connect(_on_story_flag_changed)
-	_apply_active_visual()
 	_build_rig()
+	_apply_active_visual()
 
 func _physics_process(delta: float) -> void:
 	if not _stations_seated:
@@ -71,10 +83,15 @@ func _physics_process(delta: float) -> void:
 	var next := _start.lerp(_end, fraction if _dir > 0 else 1.0 - fraction)
 	# The illustrated pulley includes a hook, so let it swing about the axle.
 	var impulse := sin(PI * clampf(edge / ramp, 0.0, 1.0))
-	_hook.rotation = _dir * signf(t - 0.5) * impulse * 0.09
+	if _wheel:
+		_wheel.rotation = (_start.y - next.y) / WHEEL_RADIUS
+	else:
+		_hook.rotation = _dir * signf(t - 0.5) * impulse * 0.09
 	if _lantern:
 		_lantern.rotation = -_hook.rotation * 0.78
 	global_position = next
+	if _shaft:
+		_shaft.queue_redraw()
 	if _elapsed >= duration:
 		_wait = minf(wait_time,0.18) if _recalled else wait_time
 		_recalled = false
@@ -106,6 +123,16 @@ func _on_story_flag_changed(flag_name: String, value: bool) -> void:
 		_apply_active_visual()
 
 func _apply_active_visual() -> void:
+	if activation_flag in [SUMMIT, DRUM]:
+		# A stopped lift is still a solid object. Only the lamp goes out.
+		modulate = Color.WHITE if _active else Color("#93a1b8")
+		if _spill:
+			_spill.enabled = _active
+			(_lantern as Hardware).set_lit(_active)
+			if _mooring:
+				_mooring.material = _lantern.material
+				_dock_light.enabled = _active
+		return
 	modulate = Color.WHITE if _active else Color(0.50, 0.58, 0.66, 0.72)
 
 func _build_rig() -> void:
@@ -120,9 +147,18 @@ func _build_rig() -> void:
 	track.z_index = -3
 	add_child(track)
 	track.global_position = _start + Vector2.UP * deck.y * 0.5
+	if observatory_rail:
+		_build_rail(track)
+		return
 	var head := Vector2.UP * height
 	var span := _end - _start
-	track.draw.connect(_draw_rope.bind(track, head, head + span))
+	# The shaft and the two summit cranes wind in the hauling rope. Only
+	# through cableways have a fixed line below the moving carriage.
+	if activation_flag == SUMMIT or (has_node("UpperMount") and is_zero_approx(span.x)):
+		_shaft = track
+		track.draw.connect(_draw_hoist.bind(head + span))
+	else:
+		track.draw.connect(_draw_rope.bind(track, head, head + span))
 	for foot: Vector2 in [Vector2.ZERO, span]:
 		var anchor := Marker2D.new()
 		anchor.position = foot
@@ -132,6 +168,8 @@ func _build_rig() -> void:
 			var mount := get_node("UpperMount") as Sprite2D
 			mount.reparent(anchor, false)
 			mount.position = head
+			if activation_flag == DRUM:
+				Lantern.spill(mount, Vector2(914, 375), Vector2(121, 116), Lantern.AMBER, 0.34)
 	var hanger := Node2D.new()
 	hanger.name = "Hanger"
 	hanger.z_as_relative = false
@@ -144,14 +182,51 @@ func _build_rig() -> void:
 
 	_hook = Art.piece(hanger, Art.PULLEY, Vector2(37, 33))
 	_hook.position = head
+	if activation_flag == SUMMIT:
+		$Visual.z_index = -3
+		hanger.z_index = -3
 	if await_rider:
 		# Pivot at the top link, on the actual strap even on a narrow car.
-		_lantern = Art.piece(hanger, Rect2(798, 10, 288, 610), Vector2(19, 40),
-			preload("res://assets/generated/foregrounds/mine_beacons.webp"))
+		if activation_flag in [SUMMIT, DRUM]:
+			var pendant := Hardware.new()
+			pendant.part = Hardware.Part.PENDANT
+			hanger.add_child(pendant)
+			Lantern.fit(pendant, Lantern.PENDANT, 42, Vector2(158, 10))
+			_lantern = pendant
+			_spill = Lantern.spill(pendant, Lantern.glass(pendant), Vector2(106, 86), Lantern.AMBER, 0.52)
+		else:
+			_lantern = Art.piece(hanger, Rect2(798, 10, 288, 610), Vector2(19, 40),
+				preload("res://assets/generated/foregrounds/mine_beacons.webp"))
+			_lantern.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			_lantern.offset.y = _lantern.region_rect.size.y * 0.5
 		_lantern.name = "BoardingLamp"
-		_lantern.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		_lantern.offset.y = _lantern.region_rect.size.y * 0.5
 		_lantern.position = (head + Vector2.DOWN * 14).lerp(-reach, 0.45)
+
+# The crown lifts travel along fixed brass rails, not a suspended cable.
+# Keep the axle in world space and the snow on the moving collision edge.
+func _build_rail(track: Node2D) -> void:
+	const SHEET := preload("res://assets/generated/foregrounds/astral_hoist.webp")
+	const Art := preload("res://scripts/systems/TrailEdges.gd")
+	_stations_seated = true
+	track.z_index = -5
+	var cap := travel_offset.y - 168.0
+	var column := Art.piece(track, Rect2(84, 0, 195, 1024), Vector2(122, 624), SHEET)
+	column.name = "Rail"
+	column.position = Vector2(-6.5, cap + 312)
+	column.self_modulate = Color("#c3cbdf")
+	_wheel = Art.piece(track, Rect2(640, 63, 574, 574), Vector2.ONE * (WHEEL_RADIUS * 574 / 279), SHEET)
+	_wheel.name = "Capstan"
+	_wheel.position = Vector2(0, cap + 126)
+	var deck := $Visual as Sprite2D
+	deck.texture = SHEET
+	deck.region_rect = Rect2(334, 792, 1181, 143)
+	deck.centered = false
+	deck.offset = Vector2(-590, -11)
+	deck.scale = Vector2($Col.shape.size.x / 1157.0, 0.245)
+	deck.position = Vector2.UP * $Col.shape.size.y * 0.5
+	deck.z_index = -2
+	for sprite in [column, _wheel, deck]:
+		sprite.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 # Wait for static terrain and one-way decks to enter the physics space.
 func _seat_stations() -> void:
@@ -159,14 +234,23 @@ func _seat_stations() -> void:
 	for anchor: Marker2D in $LiftTrack.get_children():
 		if anchor.has_node("UpperMount"): continue
 		if not lower_headframe and anchor.position.y == maxf(0, travel_offset.y): continue
-		var first := upper_station_offset if anchor.position.y == minf(0,travel_offset.y) else 0.0
-		for dx: float in [first, 32, -32, 72, -72, 132, -132, 164, -164]:
+		var upper := anchor.position.y == minf(0,travel_offset.y)
+		var first := upper_station_offset if upper else 0.0
+		if activation_flag == SUMMIT:
+			first = maxf(132, first) if upper else 71.0
+		var probes := [first, 32, -32, 72, -72, 132, -132, 164, -164]
+		if activation_flag == SUMMIT and upper:
+			probes = [first, 144, 132, 164]
+		for dx: float in probes:
 			var at := anchor.global_position + Vector2.RIGHT * dx
 			var ray := PhysicsRayQueryParameters2D.create(at + Vector2.UP * 42, at + Vector2.DOWN * 64, 1, [get_rid()])
 			var hit := get_world_2d().direct_space_state.intersect_ray(ray)
 			if hit.is_empty() or hit.normal.y > -0.5 or hit.collider is AnimatableBody2D: continue
 			if hit.collider.is_in_group("fracture_ice"): continue
 			var depth: float = hit.position.y - at.y
+			if activation_flag == SUMMIT:
+				_fit_return_stop(anchor, dx, depth, upper)
+				break
 			# The axle is 22% below the cap in the painted terminal.
 			var height := (102.0 + depth) / 0.78
 			Art.place(anchor,"Headframe",Art.TOWER,Vector2(dx,depth+6),
@@ -178,6 +262,28 @@ func _seat_stations() -> void:
 				anchor.queue_redraw()
 			break
 
+func _fit_return_stop(anchor: Node2D, dx: float, depth: float, upper: bool) -> void:
+	const Stop := preload("res://assets/generated/foregrounds/home_windlass.webp")
+	const Art := preload("res://scripts/systems/TrailEdges.gd")
+	# Set the crane pivot on the final hook position. Its plinth sits
+	# further inland on the real upper bank, even where that bank slopes.
+	if upper:
+		var cut := Rect2(5, 4, 1243, 790)
+		var scale_to_bank := Vector2(dx / 974.0, (96.0 + depth + 7.0) / 548.0)
+		var arm := Art.piece(anchor, cut, cut.size * scale_to_bank, Stop)
+		arm.name = "Windlass"
+		arm.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		arm.position.y = -96.0
+		arm.centered = false
+		arm.offset = cut.position - Vector2(68, 238)
+	else:
+		_mooring = Art.piece(anchor, Rect2(250, 911, 736, 339), Vector2(94, 43), Stop)
+		_mooring.name = "Mooring"
+		_mooring.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_mooring.position = Vector2(dx, depth - 13)
+		_dock_light = Lantern.spill(anchor, _mooring.position + Vector2(-38, -4), Vector2(91, 56), Lantern.AMBER, 0.36)
+		_apply_active_visual()
+
 func _draw_arm(anchor: Node2D, dx: float) -> void:
 	var hook := Vector2.UP * 96
 	var cap := hook + Vector2.RIGHT * dx
@@ -186,6 +292,11 @@ func _draw_arm(anchor: Node2D, dx: float) -> void:
 	anchor.draw_texture_rect_region(Art.SHEET,span,Art.PLANK)
 	anchor.draw_line(hook,cap+Vector2.DOWN*35,Color("#544945"),5,true)
 	anchor.draw_line(hook,cap+Vector2.DOWN*35,Color("#907352"),2,true)
+
+func _draw_hoist(axle: Vector2) -> void:
+	var hook := _shaft.to_local(_hook.global_position)
+	if hook.y > axle.y + 1.0:
+		_draw_rope(_shaft, axle, hook)
 
 func _draw_rope(canvas: Node2D, a: Vector2, b: Vector2) -> void:
 	canvas.draw_line(a, b, Color("#263040"), 4.5, true)

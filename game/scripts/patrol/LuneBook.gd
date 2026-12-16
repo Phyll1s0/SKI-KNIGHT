@@ -1,6 +1,8 @@
 extends "res://scripts/patrol/ExpeditionBook.gd"
 
 const Fittings := preload("res://scripts/systems/TrailHardware.gd").Part
+enum Arch { ORBIT, ROSE, CRESCENT, BELFRY }
+const TWILIGHT := 4
 
 
 func _init() -> void:
@@ -13,7 +15,8 @@ func _init() -> void:
 	home_link = "snow_king_arena"
 	completed = "moon_traverse_passed"
 	summit_flag = "moon_descender"
-	artwork.assign(["lunar_observatory.webp", "moon_parallax.webp", "crown_daybreak.webp", "survey_night.webp"])
+	artwork.assign(["lunar_observatory.webp", "moon_parallax.webp", "crown_daybreak.webp",
+			"blue_ladder.webp", "alpenglow.webp"])
 	tile = Spans.MOON
 	var eastern_halo := trail(
 		"eastern_halo",
@@ -83,7 +86,7 @@ func _init() -> void:
 		"pale_caldera",
 		"弦月沉斗",
 		Vector2(4, 4),
-		2,
+		TWILIGHT,
 		[
 			bend(Land.WAVE, TORCH, true),
 			bend(Land.TROUGH, TRAVERSE),
@@ -99,7 +102,7 @@ func _init() -> void:
 		"last_orbit",
 		"外环祭室",
 		Vector2(4, 3),
-		0,
+		TWILIGHT,
 		[
 			bend(Land.SHELF, FIR),
 			bend(Land.WEIR, HEADWIND, true),
@@ -130,7 +133,7 @@ func _init() -> void:
 		"shadow_cup",
 		"星芒斗",
 		Vector2(3, 2),
-		1,
+		TWILIGHT,
 		[
 			bend(Land.HUMP, HEADWIND),
 			bend(Land.WEIR, FORK),
@@ -146,7 +149,7 @@ func _init() -> void:
 		"brass_ridge",
 		"铜弧山脊",
 		Vector2(2, 2),
-		3,
+		TWILIGHT,
 		[
 			bend(Land.DELTA, CREST, true),
 			bend(Land.SPRING, GLIDE),
@@ -221,7 +224,7 @@ func _init() -> void:
 		"shadow_box",
 		"背月箱",
 		Vector2(4, 1),
-		2,
+		TWILIGHT,
 		[
 			bend(Land.NARROW, GLIDE),
 			bend(Land.SWITCH, HEADWIND, true),
@@ -235,7 +238,7 @@ func _init() -> void:
 		"moon_eye",
 		"失焦镜室",
 		Vector2(3, 1),
-		0,
+		TWILIGHT,
 		[
 			bend(Land.WEIR, CREST, true),
 			bend(Land.SPRING, TORCH),
@@ -245,17 +248,25 @@ func _init() -> void:
 		],
 		HIDDEN
 	)
-	connect_route(eastern_halo, RIGHT, ring_seat, LEFT)
-	connect_route(ring_seat, RIGHT, blue_ladder, LEFT)
-	connect_route(blue_ladder, RIGHT, meridian, LEFT)
-	connect_route(meridian, RIGHT, pale_caldera, LEFT)
-	connect_route(pale_caldera, RIGHT, last_orbit, LEFT)
+	# The sun clears the rim only in the meridian gallery. Looking back
+	# across the bowl reveals the same viaduct and dome in reverse order.
+	last_orbit.sunward = true
+	shadow_cup.sunward = true
+	shadow_box.sunward = true
+	for lane in [shadow_cup, brass_ridge, shadow_box, moon_eye]:
+		lane.look_back = true
+	marked_pass(eastern_halo, ring_seat, Arch.ORBIT)
+	marked_pass(ring_seat, blue_ladder, Arch.ROSE)
+	marked_pass(blue_ladder, meridian, Arch.CRESCENT)
+	marked_pass(meridian, pale_caldera, Arch.BELFRY)
+	marked_pass(pale_caldera, last_orbit, Arch.ORBIT)
 	connect_route(
-		last_orbit, RIGHT, dawn_scope, LEFT, "moon_vernier", "", {"part": Parts.SEXTANT, "hint": "刻度旁只剩一道凹痕。"}
+		last_orbit, RIGHT, dawn_scope, LEFT, "moon_vernier", "",
+		{"part": Parts.SEXTANT, "hint": "刻度旁只剩一道凹痕。", "landmark": Arch.ROSE}
 	)
-	connect_route(dawn_scope, RIGHT, shadow_cup, LEFT)
-	connect_route(shadow_cup, RIGHT, brass_ridge, LEFT)
-	connect_route(brass_ridge, RIGHT, east_eye, LEFT)
+	marked_pass(dawn_scope, shadow_cup, Arch.CRESCENT)
+	marked_pass(shadow_cup, brass_ridge, Arch.BELFRY)
+	marked_pass(brass_ridge, east_eye, Arch.ORBIT)
 	connect_route(
 		east_eye,
 		RIGHT,
@@ -263,13 +274,14 @@ func _init() -> void:
 		2,
 		"focus_halo",
 		"halo_inside",
-		{"part": Parts.SEXTANT, "hint": "月影还没重合。"}
+		{"part": Parts.SEXTANT, "hint": "月影还没重合。", "landmark": Arch.CRESCENT}
 	)
 	connect_route(
-		ring_seat, 4, axle_ledge, LEFT, "lunar_drive", "", {"part": Parts.SEXTANT, "hint": "月台的刻度停在了东面。"}
+		ring_seat, 4, axle_ledge, LEFT, "lunar_drive", "",
+		{"part": Parts.SEXTANT, "hint": "月台的刻度停在了东面。", "landmark": Arch.BELFRY}
 	)
-	connect_route(axle_ledge, RIGHT, crossbeam, LEFT)
-	connect_route(crossbeam, RIGHT, wane_dock, LEFT)
+	marked_pass(axle_ledge, crossbeam, Arch.ROSE)
+	marked_pass(crossbeam, wane_dock, Arch.CRESCENT)
 	connect_route(dawn_scope, 3, shadow_box, LEFT)
 	connect_route(shadow_box, RIGHT, moon_eye, LEFT)
 	channel(ring_seat, 4, "lunar_drive")
@@ -431,11 +443,11 @@ func _old_summit() -> void:
 		bend(Land.BELL, CREST,true),bend(Land.DRUMLIN, GLIDE),bend(Land.WEIR, HEADWIND),bend(Land.MEADOW, DRUM),bend(Land.NARROW, RUSH),bend(Land.DELTA, FORK),bend(Land.SPRING, TORCH)])
 	var flag_base := reach("flag_base", "低旗阵", Vector2(6,4), -1, [
 		bend(Land.TWIN, POSTS),bend(Land.HUMP, CREST),bend(Land.SHELF, CARVE),bend(Land.FAN, TRAVERSE),bend(Land.WAVE, TORCH),bend(Land.SPRING, GLIDE,true),bend(Land.RUNOUT, DRUM)])
-	var red_angle := reach("red_angle", "折旗陉", Vector2(7,4), 3, [
+	var red_angle := reach("red_angle", "折旗陉", Vector2(7,4), TWILIGHT, [
 		bend(Land.KNEE, FIR),bend(Land.BANK, OVERLOOK),bend(Land.ICEFALL, GLIDE),bend(Land.WEIR, FLUE),bend(Land.SHELF, DIVE),bend(Land.NEEDLE, RUSH),bend(Land.TWIN, CARVE)])
 	var fire_slope := reach("fire_slope", "折返火线", Vector2(7,3), -1, [
 		bend(Land.MORAINE, CREST),bend(Land.DRUMLIN, HEADWIND),bend(Land.SWITCH, POSTS,true),bend(Land.TWIN, TORCH),bend(Land.FAN, STAMP),bend(Land.BELL, GLIDE),bend(Land.WEIR, WINCH)])
-	var long_gaze := reach("long_gaze", "干花台", Vector2(7,2), 1, [
+	var long_gaze := reach("long_gaze", "干花台", Vector2(7,2), TWILIGHT, [
 		bend(Land.SLIP, HEADWIND,true),bend(Land.BELL, OVERLOOK),bend(Land.TUNNEL, DRUM),bend(Land.WEIR, TORCH),bend(Land.SHELF, TUNING),bend(Land.CREVASSE, GLIDE,true)],true)
 	var blue_rise := reach("blue_rise", "蓝旗阵", Vector2(6,2), -1, [
 		bend(Land.BEND, CREST),bend(Land.TWIN, POSTS),bend(Land.SPRING, CREST),bend(Land.BOWL, TRAVERSE,true),bend(Land.BANK, HEADWIND),bend(Land.NEEDLE, TORCH),bend(Land.FAN, RUSH)])
@@ -445,6 +457,9 @@ func _old_summit() -> void:
 		bend(Land.BANK, FIR,true),bend(Land.ICEFALL, POSTS),bend(Land.WAVE, HEADWIND),bend(Land.FAN, TRAVERSE),bend(Land.NARROW, TORCH),bend(Land.TWIN, DRUM),bend(Land.SWITCH, GLIDE,true)])
 	var old_mark := reach("old_mark", "无名峰", Vector2(6,3), -1, [
 		bend(Land.TROUGH, CREST),bend(Land.SPRING, OVERLOOK),bend(Land.FAN, RUSH),bend(Land.WEIR, TORCH),bend(Land.DELTA, DROP),bend(Land.DRUMLIN, POSTS),bend(Land.BELL, GLIDE)])
+	red_angle.sunward = true
+	long_gaze.sunward = true
+	long_gaze.look_back = true
 	link(routes.pale_caldera, moss_gate, 3, LEFT)
 	link(moss_gate, flag_base, RIGHT, LEFT)
 	link(flag_base, red_angle, RIGHT, LEFT)

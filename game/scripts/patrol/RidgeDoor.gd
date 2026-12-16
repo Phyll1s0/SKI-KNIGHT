@@ -61,13 +61,21 @@ func _make_mouth() -> TrailProp:
 		return super._make_mouth()
 	if connection.has("return_line"):
 		if not connection.has("vent") and locked():
-			return super._make_mouth()
+			return _unmarked()
 	elif connection.has("trailhead"):
 		if connection.deep and not GameManager.chart_has_room(circuit.scene_file_path, connection.target):
-			return super._make_mouth()
+			return _unmarked()
 	elif not connection.get("spine", false):
-		return super._make_mouth()
+		return _unmarked()
 	return Wayside.new()
+
+
+func _unmarked() -> TrailProp:
+	if circuit.encounter_chapter < 4:
+		return super._make_mouth()
+	var hollow := Wayside.new()
+	hollow.unmarked = true
+	return hollow
 
 
 func _refresh() -> void:

@@ -73,7 +73,8 @@ func build(map: Node2D, rooms: Array[Dictionary], design: Dictionary) -> void:
 	for pts: Array in route.ledges:
 		_shelf(pts)
 		shelves.append(Exposure.cornice(PackedVector2Array(pts)))
-	bed.add_child(Exposure.side_route(region, shell, shelves))
+	var wall := Exposure.past_frame(shell, WIDTH) if route.mark != MOUTH.Mark.VANE else shell
+	bed.add_child(Exposure.side_route(region, wall, shelves))
 	_support_galleries()
 	if route.has("runout"):
 		var runout := _shelf(route.runout, -position)
@@ -123,13 +124,28 @@ func _close_gallery(foot: Vector2, side: int) -> void:
 	var end := foot.x - 18 * side
 	var body := _mass("EastButtress" if side > 0 else "WestButtress", PackedVector2Array([
 		Vector2(end,-56), Vector2(end+side*118,-56), foot+Vector2(side*100,66), Vector2(end,foot.y+66)]))
-	var timber: bool = route.mark == MOUTH.Mark.VANE
-	var face := Art.TIMBER_PIER if timber else Art.STONE_PIER
-	var ink := Color("#a5b3c1") if timber else Color("#839bb1")
+	if route.mark != MOUTH.Mark.VANE:
+		const Jambs := preload("res://assets/generated/foregrounds/gallery_jambs.webp")
+		const Edge := preload("res://scripts/systems/TrailEdges.gd")
+		var cave: bool = route.mark == MOUTH.Mark.ICE
+		var source := Rect2(112 if cave else 624, 0, 292, 1535)
+		var size := Vector2(257, foot.y + 161)
+		var pillar := Edge.piece(body,source,size,Jambs)
+		pillar.name = "Abutment"
+		pillar.flip_h = side < 0
+		pillar.z_index = -5
+		pillar.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		pillar.position = foot + Vector2(78 * side, 38 - size.y * 0.5)
+		pillar.self_modulate = Color("#a5c9e0") if cave else Color("#b6bed6")
+		var mask := ShaderMaterial.new()
+		mask.shader = preload("res://scripts/effects/Underpass.gdshader")
+		pillar.material = mask
+		return
+	var ink := Color("#a5b3c1")
 	Art.place(body,"RockFace",Art.CRAG,foot+Vector2(36*side,46),Vector2(199,foot.y+132),ink,-5)
-	Art.place(body,"Abutment",face,foot+Vector2(30*side,16),Vector2(110,foot.y*0.56+21),ink,-2)
-	Art.place(body,"Rafter",face,foot+Vector2(30*side,-foot.y*0.54),Vector2(110,foot.y*0.58),ink,-3)
-	if timber and side > 0:
+	Art.place(body,"Abutment",Art.TIMBER_PIER,foot+Vector2(30*side,16),Vector2(110,foot.y*0.56+21),ink,-2)
+	Art.place(body,"Rafter",Art.TIMBER_PIER,foot+Vector2(30*side,-foot.y*0.54),Vector2(110,foot.y*0.58),ink,-3)
+	if side > 0:
 		Art.place(body,"Guide",Art.STREAMER,foot+Vector2(-33,-88),Vector2(61,43),Color.WHITE,-1).flip_h = true
 
 func _register_rooms(map: Node2D, rooms: Array[Dictionary]) -> void:
@@ -247,10 +263,11 @@ func _support_galleries() -> void:
 			Span.span(self, Span.PRISM, lower, bed)
 			Span.span(self, Span.PRISM, upper, lower, -5, true)
 		MOUTH.Mark.MOON:
-			Span.span(self, Span.GRANITE, lower, bed)
-			# The east pier rests on the rising spur; the west pier on the lakebed.
-			var landing := bed.slice(0,3)
-			landing.append_array(lower)
+			Span.span(self, Span.COMPASS, lower, bed)
+			# Both the west and middle piers reach the valley. The middle
+			# footing is just west of the rising spur, not on its tapered tip.
+			var landing := bed.slice(0,4)
+			landing.append_array(lower.slice(1))
 			Span.span(self, Span.MOON, upper, landing)
 			for i in [2,3]:
 				Span.span(self, Span.MASONRY, PackedVector2Array(route.ledges[i]), upper, -5, i==3)

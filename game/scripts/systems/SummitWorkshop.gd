@@ -2,6 +2,8 @@ extends Node2D
 
 const RIDGE := preload("res://scripts/systems/RidgeContour.gd")
 const ART := preload("res://scripts/systems/AlpineStructures.gd")
+const Exposure := preload("res://scripts/systems/AlpineExposure.gd")
+const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 const DOOR := preload("res://scenes/systems/RescueDoor.tscn")
 const PLATE := preload("res://assets/generated/backgrounds/summit_workshops.png")
 const FOUNDATIONS := preload("res://assets/generated/terrain/workshop_foundations.webp")
@@ -19,15 +21,37 @@ const SPLIT := 1810
 const WIDTH := 3550
 const PLANS := [
 	{"names":["晾帆坡","红翼工棚"],"ports":[725,785],"slot":EquipmentManager.Slot.SNOWBOARD,
-	"trace":"师父药橇上的红帆，缝线和这里的一样。","mark":ART.PENNANT,
+	"trace":"师父药橇上的红帆，缝线和这里的一样。",
 	"grade":[470,525,655,699,633,585],"arc":[395,375,435,505],"patrol":[[980,IBEX]]},
 	{"names":["引水槽","水轮炉心"],"ports":[1050,1070],"slot":EquipmentManager.Slot.HELMET,
-	"trace":"闸轮下压着一段烧焦的头盔衬带。","mark":ART.SERAC,
+	"trace":"闸轮下压着一段烧焦的头盔衬带。",
 	"grade":[560,545,700,712,692,585],"arc":[453,402,427,475],"patrol":[[895,MINER],[1450,SHELL]]},
 	{"names":["子午阶","旧观星台"],"ports":[790,818],"slot":EquipmentManager.Slot.GOGGLES,
-	"trace":"镜架上最后一道刻度，对准了山脚的灯。","mark":ART.STAR,
+	"trace":"镜架上最后一道刻度，对准了山脚的灯。",
 	"grade":[638,609,682,665,570,585],"arc":[517,418,392,450],"patrol":[[755,DANCER],[1350,ORACLE]]},
 ]
+
+class WorkshopMouth extends "res://scripts/patrol/WaysideMouth.gd":
+	var summit: bool
+	var deck: PackedVector2Array
+	var returning: bool
+
+	func _ready() -> void:
+		# The adjoining ledges overlap in plan. Use the owning deck, not a ray
+		# which might find the gallery above or the floor two storeys down.
+		set_physics_process(false)
+		arch = Polygon2D.new()
+		arch.name = "Lintel"
+		var zone := 4 if summit else 3
+		var section := _landmark(zone, 0 if summit else 2) # Armillary or waterwheel.
+		_fit(zone, deck, section, 168.0, returning)
+		const Well := preload("res://scripts/systems/WellMouth.gd")
+		var mark := Well.Mark.MOON if summit else Well.Mark.ICE
+		var sight := Vector2(0.74, 0.39) if summit else Vector2(0.75, 0.45)
+		if returning:
+			sight = Well.INWARD[mark]
+		light.set_shader_parameter("destination", Well.PLATES if returning else PLATE)
+		light.set_shader_parameter("sight", Vector2(sight.x, (mark + sight.y)/3.0))
 
 var rider: CharacterBody2D
 var style: int
@@ -70,14 +94,26 @@ func _build(map: Node2D, rooms: Array[Dictionary], well: Node2D) -> void:
 	var high := RIDGE.new()
 	high.position.x = 443
 	high.profile = PackedVector2Array([Vector2(0,arc[0]),Vector2(320,arc[1]),Vector2(700,arc[2]),Vector2(1110,arc[3])])
-	high.stone = [RIDGE.Stone.TIMBER,RIDGE.Stone.ICE,RIDGE.Stone.WIND][style]
+	high.name = "UpperGallery"
+	high.externally_skinned = style != 0
 	high.thickness = 42
 	high.z_index = -2
 	add_child(high)
-	for x in [325,810]:
-		var bottom := RIDGE.height_at(snow,x+443)
-		var support: Rect2 = [ART.TIMBER_PIER,ART.CRAG,ART.STONE_PIER][style]
-		ART.place(self,"Pillar",support,Vector2(x+443,bottom+14),Vector2(98,bottom-high.surface_y(x)+22),Color("#91aabc"),-5)
+	if style == 0:
+		for x in [325,810]:
+			var bottom := RIDGE.height_at(snow,x+443)
+			ART.place(self,"Pillar",ART.TIMBER_PIER,Vector2(x+443,bottom+14),Vector2(98,bottom-high.surface_y(x)+22),Color("#91aabc"),-5)
+	else:
+		var roof := high.transform * high.profile
+		var ridge := Exposure.side_route("SnowyPeak" if style == 2 else "IceCave",
+			PackedVector2Array(), [Exposure.cornice(roof, 60.0, 48.0)], -2)
+		add_child(ridge)
+		if style == 2:
+			Span.span(self, Span.MOON, roof, snow)
+		else:
+			var mid := Vector2(996, RIDGE.height_at(roof,996))
+			Span.span(self, Span.FOUNDRY, PackedVector2Array([roof[0],roof[1],mid]), snow, -5, false, false, true)
+			Span.span(self, Span.FOUNDRY, PackedVector2Array([mid,roof[2],roof[3]]), snow, -5, true, true)
 	var band := AtlasTexture.new()
 	band.atlas = PLATE
 	var h := PLATE.get_height()/3.0
@@ -134,9 +170,9 @@ func _register(map: Node2D, rooms: Array[Dictionary], well: Node2D) -> void:
 		var edge := PackedVector2Array(well.route.ledges[2 if style==2 else 1] if i==0 else well.route.bed)
 		var foot := Vector2(x,RIDGE.height_at(edge,x))
 		var lock := "" if i==0 else flag
-		var outside := _door(well,"WorkshopGate"+str(i),foot,lock)
+		var outside := _door(well,"WorkshopGate"+str(i),foot,lock,edge)
 		outside.sill = Vector2(RIDGE.height_at(edge,x-65),RIDGE.height_at(edge,x+65))-Vector2.ONE*foot.y
-		var inside := _door(self,"Gate"+str(i),Vector2(146,snow[0].y) if i==0 else Vector2(3370,585),lock)
+		var inside := _door(self,"Gate"+str(i),Vector2(146,snow[0].y) if i==0 else Vector2(3370,585),lock,snow)
 		inside.passage_verb = "返回"
 		outside.other = inside
 		inside.other = outside
@@ -154,7 +190,7 @@ func _register(map: Node2D, rooms: Array[Dictionary], well: Node2D) -> void:
 		rooms.append({"id":id,"name":plan.names[i],"landmark":plan.names[1],"challenge":plan.trace,
 			"challenge_flag":flag,"rect":rect,"camera":bounds,"show_title":false,"exits":[back,through]})
 
-func _door(parent: Node2D, id: String, at: Vector2, lock: String) -> Area2D:
+func _door(parent: Node2D, id: String, at: Vector2, lock: String, deck: PackedVector2Array) -> Area2D:
 	var door := DOOR.instantiate()
 	door.name = id
 	door.position = at
@@ -162,8 +198,15 @@ func _door(parent: Node2D, id: String, at: Vector2, lock: String) -> Area2D:
 	door.into_wall = true
 	door.timber_hatch = style==0
 	door.unlock_flag = lock
+	if style != 0:
+		var mouth := WorkshopMouth.new()
+		mouth.summit = style == 2
+		mouth.deck = deck
+		mouth.returning = parent == self
+		door.mouth = mouth
 	parent.add_child(door)
-	ART.place(door,"Insignia",plan.mark,Vector2(20,-112 if style==0 else -67),Vector2(58,63),Color.WHITE,1)
+	if style == 0:
+		ART.place(door,"Insignia",ART.PENNANT,Vector2(20,-112),Vector2(58,63),Color.WHITE,1)
 	return door
 
 func _restore() -> void:

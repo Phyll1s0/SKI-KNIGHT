@@ -73,6 +73,28 @@ func _wind_lines(m) -> void:
 	await _ski(p,2900)
 	_expect(p.is_on_floor() and absf(p.position.x-2900)<24 and p.position.y<560,"continuous mid gallery")
 
+func _crown_art(run) -> void:
+	for i in run.course.size():
+		var d: Vector3 = run.course[i]
+		if run._moving(i):
+			var lift = run.get_node("Saddle%d" % i)
+			var deck := lift.get_node("Visual") as Sprite2D
+			var wheel := lift.get_node("LiftTrack/Capstan") as Sprite2D
+			var top := deck.to_global(Vector2(0, deck.offset.y + 11))
+			_expect(absf(top.y - lift.global_position.y + 10) < 0.1 and wheel.get_parent().top_level,
+					"moving snow meets the collision edge under a fixed wheel")
+			var raised: float = lift._start.y - lift.global_position.y
+			_expect(absf(wheel.rotation * lift.WHEEL_RADIUS - raised) < 2.0,
+					"the wheel follows actual deck travel")
+		else:
+			var ledge = run.get_node("Landing%d" % i)
+			var face := ledge.get_node("Outcrop") as Polygon2D
+			_expect(ledge.externally_skinned and face.polygon[0].y == 0.0
+					and face.polygon[0].x <= 0.0 and face.polygon[1].x >= d.z,
+					"stone meets the full width of landing %d" % i)
+			_expect(run._flags[i].size() == (2 if i in run.HIGH_JUMPS else 1),
+					"twin pennants stay on the high jumps")
+
 func _trial(m) -> void:
 	var run = m.get_node("FlagRun")
 	var p = m._player
@@ -92,7 +114,15 @@ func _trial(m) -> void:
 	Input.action_release("brake")
 	_expect(m._active_map_room_id == run.room_id,"enter "+run.room_id)
 	if m._active_map_room_id != run.room_id: return
+	if run.advanced: _crown_art(run)
 	var bypass = m.get_node("RunBypass")
+	if run.advanced:
+		var start: ShaderMaterial = mouth.mouth._window
+		var finish: ShaderMaterial = bypass.mouth._window
+		_expect(start != null and finish != null and start.get_shader_parameter("destination") == run.backdrop.texture
+				and finish.get_shader_parameter("destination") == run.backdrop.texture
+				and start.get_shader_parameter("sight") != finish.get_shader_parameter("sight"),
+				"adjacent gates overlook different landmarks on the same ridge")
 	_expect(not bypass.visible and not bypass.can_focus() and m.get_node("CourtMouth").locked(),
 		"no shortcuts lead straight to an unearned keeper")
 	var missed := false

@@ -25,11 +25,24 @@ func _run() -> void:
 			_expect(not map.has_node("CarvingGate/Blocker/BlockCollisionVisual"), "invisible gate collider never acquires a snow platform")
 			_expect(absf(mouth.position.y - 880) < 5 and mouth.get_node("CollisionShape2D").global_position.y > 815,
 					"return mouth and its trigger both meet the summit track")
-			_expect(map.get_node("StorySteleSummitEntry/TrailProp").frame == 2, "summit memorial uses carved rock")
+			var carvings := []
+			for stele in ["StorySteleSummitEntry", "StorySteleBeforeKing", "StorySteleNoCrown"]:
+				var stone = map.get_node(stele + "/TrailProp")
+				_expect(stone.texture.resource_path.ends_with("summit_relics.webp")
+						and stone.region_enabled and not carvings.has(stone.region_rect)
+						and stone.has_node("SnowContact"), stele + " has distinct, grounded stonework")
+				carvings.append(stone.region_rect)
+			var town = map.get_node("PortalExit/TrailProp")
+			_expect(town.texture.resource_path.ends_with("bellward.webp") and town.rock == null
+					and town.has_node("ReflectedLight") and is_instance_valid(town.barrier),
+					"the lit village arch is the actual exit, without a second cave")
 		_expect(prop.texture != null and prop.frame == samples[map_name][1], "%s uses correct station art" % map_name)
 		var p: CharacterBody2D = map.get_node("Player")
 		if map_name == "IntroCabin":
 			_expect(not InteractionFocus.caption.visible, "no hint over the first cabin view")
+			_expect(map.has_node("Joinery") and not prop.has_node("SnowContact")
+					and not map.get_node("KnotSketch/TrailProp").has_node("SnowContact"),
+					"the letter and sketch rest on dry timber")
 			var snow = map.get_node("HUD/SnowParticles")
 			_expect(not snow.visible and not snow.emitting, "the cabin keeps weather outside the glass")
 			var was_snowing: bool = TrailOptions.values.snow
@@ -182,7 +195,7 @@ func _test_ice_landing(map: Node2D, p: CharacterBody2D) -> void:
 	var lift = map.get_node("UnderIceWorks/WestCounterweight")
 	var mount := lift.get_node("LiftTrack").find_child("UpperMount", true, false) as Sprite2D
 	var axle: Vector2 = lift._end + (lift._hook.global_position - lift.global_position)
-	_expect(mount != null and mount.global_position.is_equal_approx(axle),
+	_expect(mount != null and lift._shaft == lift.get_node("LiftTrack") and mount.global_position.is_equal_approx(axle),
 		"the west bracket meets the pulley at the top of its travel")
 	var start: Vector2 = lift.global_position
 	for bridge in [ice, map.get_node("CrackedDeepBridgeB"), map.get_node("CrackedDeepBridgeC")]:

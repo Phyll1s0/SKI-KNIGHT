@@ -1,5 +1,8 @@
 extends "res://scripts/effects/CaveVeil.gd"
 
+const Lantern := preload("res://scripts/systems/PassLantern.gd")
+const Wayside := preload("res://scripts/patrol/WaysideMouth.gd")
+
 # The same matte as the old mine. Light belongs to the rider and the next
 # physical lanterns; it is never derived from map progress.
 var tracing: Node2D
@@ -36,6 +39,10 @@ func _process(delta: float) -> void:
 		var at: Vector2 = light.get_global_transform_with_canvas().origin
 		if light.name == "PassArch":
 			at = light.get_global_transform_with_canvas() * Vector2(-63, -203)
+		elif light is Wayside:
+			at = light.get_global_transform_with_canvas() * light.wick
+		elif light.texture == Lantern.PLATE:
+			at = light.get_global_transform_with_canvas() * Lantern.glass(light)
 		else:
 			at.y -= 84
 		if at.x < -90 or at.x > view.x + 90 or at.y < -90 or at.y > view.y + 90:

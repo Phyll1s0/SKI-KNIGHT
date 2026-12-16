@@ -3,6 +3,7 @@ extends Node2D
 const Art := preload("res://scripts/systems/AlpineStructures.gd")
 const Flag := preload("res://scripts/systems/CoursePennant.gd")
 const SPURS := preload("res://assets/generated/foregrounds/flag_buttresses.webp")
+const Slate := preload("res://scripts/systems/WindwardSlate.gd")
 const Kit := preload("res://scripts/systems/TrailHardware.gd")
 const Ridge := preload("res://scripts/systems/RidgeContour.gd")
 const Door := preload("res://scenes/systems/RescueDoor.tscn")
@@ -78,6 +79,14 @@ static func install(map: Node2D, rooms: Array[Dictionary], hard: bool) -> void:
 	exit.other = bypass
 	bypass.other = exit
 	run._home_door = bypass
+	if hard:
+		# Two adjacent doors at the crest: sunrise at the start of the run,
+		# the broken crown at the far landing. Both returns overlook the pass.
+		const North := preload("res://assets/generated/backgrounds/aurora_spire.png")
+		entry.mouth.glimpse(run.backdrop.texture, Vector2(0.42,0.41), Vector2(0.34,0.58))
+		bypass.mouth.glimpse(run.backdrop.texture, Vector2(0.80,0.38), Vector2(0.28,0.55))
+		for door in [back,exit]:
+			door.mouth.glimpse(North, Vector2(0.62,0.26), Vector2(0.39,0.47))
 	run._marker = Flag.new()
 	run._marker.name = "TrialPennant"
 	run._marker.position = Vector2(71, -86)
@@ -146,7 +155,10 @@ func _mark(index: int) -> void:
 		for flag: Flag in _flags[lit]: flag.cross_gate(true)
 
 func _outcrop(ridge: Node2D, index: int, d: Vector3) -> void:
-	var pattern := [1, 2, 0, 2, 1] if advanced else [0, 0, 1, 0, 1]
+	if advanced:
+		_crown_bed(ridge, index, d)
+		return
+	var pattern := [0, 0, 1, 0, 1]
 	var cell: int = pattern[index % pattern.size()]
 	var crag := Sprite2D.new()
 	crag.name = "Outcrop"
@@ -162,11 +174,26 @@ func _outcrop(ridge: Node2D, index: int, d: Vector3) -> void:
 	var height := 1110.0 - d.y
 	crag.scale = Vector2(span, height) / crag.region_rect.size
 	crag.position = Vector2(d.z * 0.5 + (0.135 if crag.flip_h else -0.135) * span, height * 0.5 + 4)
-	crag.self_modulate = Color("#dbcbd2") if advanced else Color("#b7cde4")
+	crag.self_modulate = Color("#b7cde4")
 	var veil := ShaderMaterial.new()
 	veil.shader = preload("res://scripts/effects/SpurMist.gdshader")
 	crag.material = veil
 	ridge.add_child(crag)
+
+func _crown_bed(ridge: Ridge, index: int, d: Vector3) -> void:
+	ridge.externally_skinned = true
+	var width := d.z
+	var wide := index == 0 or index == course.size() - 1
+	# Ice veins follow the twin flags. Only the last fixed pier bears
+	# the compass, just before the moving saddle and the crown landing.
+	var cell := 2 if index in HIGH_JUMPS else (1 if index in [3, 9, 12, 17] else 0)
+	if index == course.size() - 3: cell = 3
+	if wide:
+		cell = 0 if index == 0 else 1
+		Slate.bed(ridge, ridge.profile, 178, Slate.STRATA, 338, index == 0)
+		if index > 0:
+			Slate.bed(ridge, ridge.profile, width - 187, Slate.NEEDLE, 298, true)
+	Slate.crown(ridge, cell, wide, width, 1120.0 - d.y)
 
 func _moving(i: int) -> bool:
 	return i in [4,8,13,16,20,23] if advanced else i in [5,11,15]
@@ -189,11 +216,13 @@ func _ready() -> void:
 			lift.scale.x = d.z/200.0
 			lift.travel_offset = Vector2(0,-68 if advanced else -48)
 			lift.pass_from_below = true
+			lift.observatory_rail = advanced
 			lift.speed = 74 if advanced else 46
 			lift.wait_time = 0.5 if advanced else 0.85
 			add_child(lift)
 			_lifts.append(lift)
 			lift.set_physics_process(false)
+			if advanced: continue
 			var top: float = d.y + lift.travel_offset.y - 124.0
 			Art.place(self,"Hoist%d"%i, Art.TIMBER_PIER, Vector2(d.x+d.z*0.5,1110),
 				Vector2(130,1110-top),Color("#8d9fb2"),-4)

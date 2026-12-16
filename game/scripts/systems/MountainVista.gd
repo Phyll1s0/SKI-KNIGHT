@@ -34,7 +34,7 @@ func configure(zone: int, length: float) -> void:
 	divide.modulate = Color("#6484a4", 0.58) if cave else Color(LIGHT[zone], 0.86)
 	if summit:
 		horizon.modulate = Color("#f3f6ff")
-		divide.modulate = Color("#636997",0.63)
+		divide.modulate = Color("#8d99bf")
 	if glacier: divide.modulate = Color("#7798b3", 0.58)
 	for plane in [horizon, divide]:
 		plane.centered = false
@@ -59,6 +59,14 @@ func _process(_delta: float) -> void:
 	horizon.position = (screen - image * zoom) * Vector2(progress, 0.02 + height * 0.32 if glacier or summit else 0.20 + 0.6 * height)
 	var frame := divide.region_rect.size
 	var scale_factor := maxf(screen.x * 2.16 / frame.x, screen.y * 0.83 / frame.y)
+	if summit:
+		# Keep the nearer ridge below the skyline; its peaks must occlude
+		# the distant valleys, never double the silhouette of the moon.
+		scale_factor = maxf(screen.x * 1.29 / frame.x, screen.y * 0.56 / frame.y)
+		divide.scale = Vector2.ONE * scale_factor
+		divide.position = Vector2((screen.x - frame.x * scale_factor) * progress,
+				screen.y * (1.13 - height * 0.13) - frame.y * scale_factor)
+		return
 	divide.scale = Vector2.ONE * scale_factor
 	# The tall glacier horns belong outdoors. Keep only the low moraine in
 	# the cave so the stone bridge and entrance lantern read against open air.

@@ -3,7 +3,7 @@ extends Node2D
 const CONTACT := preload("res://scripts/effects/SnowContact.gdshader")
 
 # Fit once, after the map has installed its generated collision polygons.
-static func seat(art: Sprite2D, width: float, align: bool, sink := 2.0) -> void:
+static func seat(art: Sprite2D, width: float, align: bool, sink := 2.0, powder := true) -> void:
 	var point := art.global_position
 	var space := art.get_world_2d().direct_space_state
 	var best := {}
@@ -17,15 +17,21 @@ static func seat(art: Sprite2D, width: float, align: bool, sink := 2.0) -> void:
 	var angle := Vector2.UP.angle_to(best.normal)
 	art.global_position = best.position + Vector2.DOWN * sink
 	if align: art.global_rotation = angle
+	if powder: drift(art, Transform2D(angle, best.position), width)
+
+# A beam may have several feet on the same surveyed bank. Only a loose
+# object needs the raycast above; fixed buildings already know their sill.
+static func drift(art: Node2D, foot: Transform2D, width: float) -> Node2D:
 	var bank := new()
 	bank.name = "SnowContact"
 	art.add_child(bank)
-	bank.global_transform = Transform2D(angle,best.position)
+	bank.global_transform = foot
 	bank.span = width * 0.57
 	var snow := ShaderMaterial.new()
 	snow.shader = CONTACT
 	snow.set_shader_parameter("span",bank.span)
 	bank.material = snow
+	return bank
 
 var span: float
 

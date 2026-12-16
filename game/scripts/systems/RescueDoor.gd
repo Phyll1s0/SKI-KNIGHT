@@ -33,7 +33,11 @@ func _ready() -> void:
 			if return_mark:
 				silk.self_modulate = Color(1.4,2.3,2.8)
 				silk.rotation = -0.65
-		mouth = _make_mouth()
+		if mouth == null:
+			mouth = _make_mouth()
+		else:
+			# A fitted portal already includes its own lamps and door furniture.
+			$Bell.hide()
 		mouth.name = "RecessedMouth"
 		mouth.kind = mouth.Kind.ENTRANCE
 		mouth.compact = true

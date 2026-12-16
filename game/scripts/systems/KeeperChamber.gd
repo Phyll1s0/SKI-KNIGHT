@@ -57,6 +57,13 @@ static func install(map: Node2D, definitions: Array[Dictionary], key: String) ->
 		door.passage_verb = "出厅" if door == inside else "入厅"
 		map.add_child(door)
 	inside.mouth.scale *= 0.78
+	if key == "SnowyPeak":
+		outside.mouth.glimpse(Sanctuary, Vector2(0.397,0.49), Vector2(0.185,0.51))
+		inside.mouth.glimpse(map.get_node("FlagRun").backdrop.texture, Vector2(0.80,0.38), Vector2(0.29,0.55))
+	elif key == "IceCave":
+		outside.mouth.glimpse(Court, Vector2(0.62,0.76), Vector2(0.29,0.35))
+		const Ice := preload("res://assets/generated/backgrounds/ice_cave_painterly_backdrop.png")
+		inside.mouth.glimpse(Ice, Vector2(0.32,0.44), Vector2(0.36,0.53))
 	hall.return_door = inside
 	map.register_court(data[0],data[4],outside.position)
 	GameManager.story_flag_changed.connect(hall._flag_changed)

@@ -9,17 +9,20 @@ const WAYMARKS := preload("res://assets/generated/foregrounds/alpine_waymarks.we
 const OUTFITTERS := preload("res://assets/generated/foregrounds/trail_outfitters.webp")
 const ROCK_MOUTHS := preload("res://assets/generated/terrain/recessed_mouths.webp")
 const PIT_MOUTHS := preload("res://assets/generated/foregrounds/pit_thresholds.webp")
+const Lantern := preload("res://scripts/systems/PassLantern.gd")
 
 @export var kind: Kind = Kind.LETTER
 var region: Region = Region.TIMBER
 var sign_kind := 0
 var _bank_props := false
+var _indoors := false
 var compact := false
 var wayfinder := false
 var keeper_index := -1
 var timbered := false
 var barrier: Sprite2D
 var rock: Polygon2D
+var _window: ShaderMaterial
 
 func _ready() -> void:
 	var ancestor := get_parent()
@@ -29,6 +32,22 @@ func _ready() -> void:
 		if ancestor.scene_file_path.begins_with("res://scenes/maps/"):
 			var map_name := ancestor.scene_file_path.get_file().get_basename()
 			region = _region_for_map(map_name)
+			_indoors = map_name == "IntroCabin"
+			if map_name == "SnowyPeak" and kind == Kind.ENTRANCE and get_parent().name == &"PortalExit":
+				# The village arch IS the exit. Pin its threshold to the trigger
+				# rather than crossfading two opaque skies behind a third cave.
+				texture = load("res://assets/generated/foregrounds/bellward.webp")
+				texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+				centered = false
+				offset = Vector2(-1232, -683)
+				scale = Vector2.ONE * 0.69
+				z_index = -12
+				_install_barrier(true)
+				Lantern.spill(self, Vector2(0,-30), Vector2(175, 105), Lantern.AMBER, 0.5)
+				return
+			if region == Region.SUMMIT and _dress_summit():
+				_bank_props = true
+				return
 			mine = map_name in ["IceCave", "UnderIceWorks", "ChainFoundry"]
 			if mine and kind == Kind.STELE:
 				texture = load("res://assets/generated/foregrounds/slate_icewall.webp")
@@ -142,6 +161,36 @@ func _ready() -> void:
 			material = shoulders
 		_install_barrier(natural)
 
+func _dress_summit() -> bool:
+	if kind == Kind.SIGN and sign_kind == 1:
+		Lantern.fit(self, Lantern.ARROW, 63, Vector2(196, 571))
+		return true
+	if kind not in [Kind.STELE, Kind.REST]: return false
+	texture = load("res://assets/generated/foregrounds/summit_relics.webp")
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	region_enabled = true
+	region_filter_clip_enabled = true
+	centered = false
+	if kind == Kind.REST:
+		region_rect = Rect2(760, 559, 753, 449)
+		offset = Vector2(-374, -428)
+		scale = Vector2.ONE * 0.145
+	else:
+		match get_parent().entry_id:
+			"king_is_last_gate":
+				region_rect = Rect2(807, 144, 643, 358)
+				offset = Vector2(-314, -341)
+				scale = Vector2.ONE * 0.145
+			"new_road_marker":
+				region_rect = Rect2(14, 640, 683, 362)
+				offset = Vector2(-304, -339)
+				scale = Vector2.ONE * 0.174
+			_:
+				region_rect = Rect2(155, 3, 458, 504)
+				offset = Vector2(-212, -493)
+				scale = Vector2.ONE * 0.151
+	return true
+
 func _install_barrier(natural: bool) -> void:
 	barrier = Sprite2D.new()
 	barrier.name = "TimberBarrier"
@@ -174,9 +223,35 @@ func _embed_in_ridge() -> void:
 	ridge.show_behind_parent = true
 	add_child(ridge)
 
+# Project the other side onto the hollow, including when a banked portal
+# replaces its sprite with a fitted polygon on the first physics frame.
+func glimpse(view: Texture2D, sight: Vector2, field: Vector2) -> void:
+	_window = ShaderMaterial.new()
+	_window.shader = preload("res://scripts/effects/WellThreshold.gdshader")
+	_window.set_shader_parameter("destination", view)
+	_window.set_shader_parameter("grid", Vector2(hframes, vframes))
+	_window.set_shader_parameter("sight", sight)
+	_window.set_shader_parameter("field", field)
+	_window.set_shader_parameter("focus", 0.52)
+	_window.set_shader_parameter("boarded", barrier.visible)
+	if wayfinder:
+		_window.set_shader_parameter("aperture", Vector2(0.46,0.42))
+	elif timbered:
+		_window.set_shader_parameter("aperture", Vector2(0.28,0.53))
+		_window.set_shader_parameter("tuck_sides", true)
+	else:
+		_window.set_shader_parameter("center", Vector2(0.50,0.69))
+		_window.set_shader_parameter("aperture", Vector2(0.33,0.49))
+	if rock != null:
+		rock.material = _window
+	else:
+		material = _window
+
 func set_barred(closed: bool) -> void:
 	if barrier != null:
 		barrier.visible = closed
+	if _window:
+		_window.set_shader_parameter("boarded", closed)
 
 func fit_rock_to_floor() -> void:
 	if rock != null:
@@ -186,10 +261,15 @@ func fit_rock_to_floor() -> void:
 func _physics_process(_delta: float) -> void:
 	# Anchor the illustration, not the authored interaction area or map marker.
 	var width := [40, 66, 68, 62, 112, 32, 114][kind] as int
-	Contact.seat(self, width, kind in [Kind.SUPPLIES,Kind.LETTER])
+	var high := region == Region.SUMMIT and _bank_props
+	if high: width = roundi(region_rect.size.x * scale.x * 0.88)
+	var follow_slope := kind in [Kind.SUPPLIES, Kind.LETTER] or (high and kind == Kind.REST)
+	Contact.seat(self, width, follow_slope, 2.0, not _indoors)
 	fit_rock_to_floor()
 	var contact := get_node_or_null("SnowContact") as Node2D
-	if _bank_props and contact != null and kind in [Kind.SUPPLIES,Kind.REST,Kind.OUTFITTER,Kind.STELE]:
+	if high and kind == Kind.REST and contact:
+		Lantern.spill(self, offset + Vector2(195, 222), Vector2(148, 106), Lantern.AMBER, 0.42)
+	if _bank_props and contact != null and (high or kind in [Kind.SUPPLIES,Kind.REST,Kind.OUTFITTER,Kind.STELE]):
 		var edge := contact.global_transform.x.normalized()*width*0.5
 		var left := to_local(contact.global_position-edge)
 		var right := to_local(contact.global_position+edge)

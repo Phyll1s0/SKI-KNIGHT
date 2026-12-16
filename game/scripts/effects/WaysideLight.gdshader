@@ -8,6 +8,8 @@ uniform bool lit;
 uniform bool main_pass;
 uniform bool back;
 uniform float opening = -1.0;
+uniform sampler2D destination : source_color, filter_linear, repeat_disable;
+uniform vec2 sight = vec2(0.0);
 
 void fragment() {
 	vec2 p = (UV - base_uv) / span_uv;
@@ -22,6 +24,14 @@ void fragment() {
 	}
 	float waver = 0.96 + 0.04 * sin(TIME * 3.6 + d.x * 1.4);
 	COLOR.rgb += mix(cold, warm, float(lit && (!main_pass || !back))) * inside * shade * strength * waver;
+	// Workshop doors look into the opposite room. The outer sill and the
+	// dark sides of the tunnel stay opaque; a barred door shows no vista.
+	if (lit && sight.y > 0.0) {
+		vec2 pane = (p - vec2(0.5, 0.805)) / vec2(0.165, 0.225);
+		float aperture = (1.0 - smoothstep(0.68, 1.09, length(pane))) * shade;
+		vec3 glimpse = texture(destination, sight + pane * vec2(0.095, 0.091)).rgb;
+		COLOR.rgb = mix(COLOR.rgb, glimpse, aperture * 0.88);
+	}
 	if (opening >= 0.0) {
 		float crown = 1.0 - smoothstep(0.34, 0.55, p.y);
 		float glint = 1.0 - smoothstep(0.015, 0.19, abs(p.x + p.y * 0.42 - opening * 1.85 + 0.22));

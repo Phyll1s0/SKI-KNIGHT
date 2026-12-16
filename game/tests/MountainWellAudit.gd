@@ -64,7 +64,12 @@ func _check_galleries() -> void:
 		if not arch is MeshInstance2D: continue
 		_expect(arch.z_index < -3,chapter+" framing stays behind both routes")
 		var mesh: PackedVector2Array = arch.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-		for i in [0,mesh.size()-4]:
+		var feet := [0,mesh.size()-4]
+		if arch.texture == preload("res://scripts/systems/TrailUnderpass.gd").VAULTS:
+			# A double arch has a third, central support. The lunar one
+			# rests just beyond the left end of the ramp on the valley floor.
+			feet.append(floori(mesh.size()/8.0)*4)
+		for i: int in feet:
 			var top := mesh[i]
 			var foot := mesh[i+3]
 			var seated := false
