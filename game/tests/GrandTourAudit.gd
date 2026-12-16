@@ -291,8 +291,8 @@ func _cabin_and_viaduct() -> bool:
 	if not await _skirmish("BellCourier"):
 		return false
 	await _use(4590)
-	await _use(5050)
-	await _use(5000)
+	await _use(5050, "RepairFirstLockRouteMarker")
+	await _use(5000, "StorySteleGlacierPass")
 	await _return_fire()
 	await _stop_at(5735)
 	var lift = rider.get_parent().get_node("MailLift")
@@ -321,7 +321,7 @@ func _cabin_and_viaduct() -> bool:
 			break
 	await _rest(6348)
 	await _use(6010)
-	await _use(6222)
+	await _use(6055, "DeepMouth")
 	await _stop_at(5940)
 	await _hop(KEY_D, 23)
 	await _use(6366, "WoolRoll")
@@ -710,7 +710,18 @@ func _return_with_double_jump() -> bool:
 	return true
 
 
+func _check_post_bags(count: int) -> void:
+	var post = rider.get_parent().get_node("LastPost")
+	for i in post.MARKS.size():
+		var collected: bool = i < count
+		_expect(post.packed[i].get_parent() == post.get_node("DispatchRack"), "a distinct hook for each letter")
+		_expect(post.packed[i].visible == collected and post.letters[i].visible != collected,
+			"bag %d changes hooks after stamp %d" % [i, count])
+	_expect(post.lens.slide.visible == (count == post.MARKS.size()), "only a full rack exposes the plate")
+
+
 func _last_post() -> bool:
+	_check_post_bags(0)
 	await _use(4354, "PostArch")
 	await _frames(51)
 	await _stop_at(790)
@@ -718,7 +729,9 @@ func _last_post() -> bool:
 	await _hop(KEY_D, 31)
 	await _stop_at(1410)
 	await _stop_at(1970)
+	_check_post_bags(1)
 	await _stop_at(5990)
+	_check_post_bags(2)
 	await _stop_at(6988)
 	_hold([KEY_S])
 	for i in 520:
@@ -730,6 +743,7 @@ func _last_post() -> bool:
 	await _hop(KEY_A, 34)
 	await _stop_at(4680)
 	await _stop_at(3740)
+	_check_post_bags(3)
 	await _slide(3562, KEY_A)
 	await _hop(KEY_A, 33)
 	await _stop_at(2680)
@@ -748,6 +762,7 @@ func _last_post() -> bool:
 	await _slide(2500)
 	await _hop(KEY_D, 38)
 	await _stop_at(3790)
+	_check_post_bags(4)
 	await _slide(3980)
 	await _hop(KEY_D, 36)
 	await _stop_at(5320)

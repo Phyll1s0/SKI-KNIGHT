@@ -13,10 +13,7 @@ var swing := 0.0:
 	set(value):
 		if not is_equal_approx(swing, value):
 			swing = value
-			if _bell:
-				_bell.set_shader_parameter("swing", value * 0.22)
-			else:
-				queue_redraw()
+			_apply_swing()
 var latched := false:
 	set(value):
 		latched = value
@@ -29,10 +26,16 @@ func _ready() -> void:
 		frame.position = Vector2(21, 3)
 		_bell = frame.material as ShaderMaterial
 
+func _apply_swing() -> void:
+	if _bell:
+		_bell.set_shader_parameter("swing", swing * 0.22)
+	else:
+		queue_redraw()
+
 func strike(impulse: float) -> void:
 	if latched: return
 	if _ring: _ring.kill()
-	_ring = create_tween().set_trans(Tween.TRANS_SINE)
+	_ring = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_trans(Tween.TRANS_SINE)
 	_ring.tween_property(self, "swing", impulse, 0.09).set_ease(Tween.EASE_OUT)
 	for angle in [-0.57, 0.29, -0.13, 0.0]:
 		_ring.tween_property(self, "swing", impulse * angle, 0.16).set_ease(Tween.EASE_IN_OUT)

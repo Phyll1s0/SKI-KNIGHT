@@ -12,6 +12,7 @@ const STORY_QUOTE_DURATION := 5.0
 const STORY_QUOTE_FADE_DURATION := 0.45
 const UI_FONT_PATH := "res://assets/fonts/NotoSansCJKsc-Regular.otf"
 const UI_DEFAULT_FONT_SIZE := 16
+const JOURNEY := preload("res://scripts/systems/MountainJourney.gd")
 
 var _target_scene: String = ""
 var _spawn_point_name: String = "DefaultSpawn"
@@ -72,7 +73,9 @@ func go_to(scene_path: String, spawn_point: String = "DefaultSpawn", chapter_ent
 	_target_scene    = scene_path
 	_spawn_point_name = spawn_point
 	var previous := get_tree().current_scene
-	_introducing = chapter_entry and preload("res://scripts/systems/RescueRouteData.gd").ROUTES.has(scene_path.get_file().get_basename()) and (previous == null or previous.scene_file_path != scene_path)
+	var zone := scene_path.get_file().get_basename()
+	var act := JOURNEY.SPINE.find(zone)
+	_introducing = chapter_entry and act >= 0 and (previous == null or previous.scene_file_path != scene_path)
 	scene_transition_started.emit()
 	await _fade(0.0, 1.0)                         # 淡出 → 黑屏
 	var pause_for_title := _introducing and not get_tree().paused
@@ -80,6 +83,10 @@ func go_to(scene_path: String, spawn_point: String = "DefaultSpawn", chapter_ent
 		get_tree().paused = true
 	var lab_move := not TrailLab.pending.is_empty()
 	if lab_move: TrailLab.prepare()
+	# On single-threaded Web, even a threaded scene request can block rendering.
+	# Paint the chapter first and spend its still interval loading the slope.
+	if _introducing:
+		await _chapter.raise_title(act + 1, GameManager.AREA_NAMES[zone])
 	get_tree().change_scene_to_file(_target_scene)
 	await get_tree().process_frame               # 等新场景的 _ready 执行完
 	await get_tree().process_frame
@@ -88,7 +95,8 @@ func go_to(scene_path: String, spawn_point: String = "DefaultSpawn", chapter_ent
 	if lab_move: await TrailLab.arrive(map)
 	if _introducing and map != null and map.has_method("_refresh_room_membership"):
 		map._refresh_room_membership()
-		await _chapter.play(map.encounter_chapter, map.area_title)
+	if _chapter.visible:
+		await _chapter.finish_title()
 	await _fade(1.0, 0.0)                         # 淡入 → 正常
 	if pause_for_title:
 		get_tree().paused = false

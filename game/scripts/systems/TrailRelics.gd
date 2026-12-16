@@ -83,8 +83,12 @@ const GOODS := {
 
 static func icon(part: int) -> AtlasTexture:
 	var result := AtlasTexture.new()
-	result.atlas = SHEET
-	result.region = PARTS[part]
+	if part == SHOE:
+		result.atlas = load("res://assets/generated/foregrounds/pine_runner.webp")
+		result.region = Rect2(Vector2.ZERO, result.atlas.get_size())
+	else:
+		result.atlas = SHEET
+		result.region = PARTS[part]
 	result.filter_clip = true
 	return result
 
@@ -93,7 +97,7 @@ static func mount(host: Node2D, part: int, point: Vector2, height: float) -> Spr
 	var image := Sprite2D.new()
 	image.texture = icon(part)
 	image.position = point
-	image.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	image.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if part == SHOE else CanvasItem.TEXTURE_FILTER_LINEAR
 	image.scale = Vector2.ONE * height / image.texture.get_height()
 	host.add_child(image)
 	return image

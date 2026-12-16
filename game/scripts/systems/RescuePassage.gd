@@ -35,10 +35,23 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	for x: float in [0.0,width-12]:
 		_solid("Buttress",PackedVector2Array([Vector2(x,-160),Vector2(x+12,-160),Vector2(x+12,946),Vector2(x,946)]))
 	var backdrop := Sprite2D.new()
-	backdrop.texture = PLATES[design.plate]
+	if design.id == "mail":
+		var dispatch := AtlasTexture.new()
+		dispatch.atlas = preload("res://assets/generated/backgrounds/postal_vaults.webp")
+		dispatch.region = Rect2(0, 523, 1536, 490)
+		dispatch.filter_clip = true
+		backdrop.texture = dispatch
+	else:
+		backdrop.texture = PLATES[design.plate]
 	backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	backdrop.position = Vector2(width/2,401)
-	backdrop.scale = Vector2(width+64,1120)/backdrop.texture.get_size()
+	if design.id == "mail":
+		# The conveyor sits above the gallery; never stretch the windows to fill the bedrock.
+		backdrop.position.y = 338
+		backdrop.scale = Vector2.ONE * maxf((width + 64) / backdrop.texture.get_width(),
+				834.0 / backdrop.texture.get_height())
+	else:
+		backdrop.scale = Vector2(width+64,1120)/backdrop.texture.get_size()
 	backdrop.modulate = Color("#bec5c7")
 	backdrop.z_index = -8
 	add_child(backdrop)
@@ -181,6 +194,24 @@ func _walkway(id: String, a: Vector2, b: Vector2, rail: bool) -> void:
 
 func _draw_frame(frame: Node2D, a: Vector2, b: Vector2) -> void:
 	const Art := preload("res://scripts/systems/AlpineStructures.gd")
+	if design.id == "mail":
+		# The dispatch window is indoors. The truss follows the working ramp;
+		# no second, non-rideable roof over the sorting rail.
+		var start := $MailChute.position as Vector2
+		var pitch := a - start
+		for u in [0.045, 0.30, 0.63]:
+			var top := start.lerp(a, u)
+			var drop := _surface(top.x) - top.y + 7
+			var width := clampf(drop * 0.65, 47.0, 94.0)
+			frame.draw_set_transform_matrix(Transform2D(pitch / pitch.x, Vector2.DOWN, top))
+			frame.draw_texture_rect_region(Art.SHEET, Rect2(-width/2, 0, width, drop),
+					Art.TRESTLE, Color("#9c9cb1"))
+		frame.draw_set_transform(Vector2.ZERO)
+		for u in [0.035, 0.50, 0.965]:
+			var top := a.lerp(b, u)
+			frame.draw_texture_rect_region(Art.PIERS, Rect2(top.x - 40, top.y, 80, _surface(top.x) - top.y + 6),
+					Art.TIMBER_PIER, Color("#9ca9bd"))
+		return
 	var peak := a.lerp(b,0.57)+Vector2.UP*207
 	var left := a+Vector2(18,-155)
 	var right := b+Vector2(-18,-167)

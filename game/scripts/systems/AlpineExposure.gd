@@ -3,7 +3,7 @@ extends RefCounted
 const SURVEY := preload("res://scripts/systems/MapVisualHelper.gd")
 const Ridge := preload("res://scripts/systems/RidgeContour.gd")
 const TREELINE := preload("res://assets/generated/foregrounds/alpine_treeline.webp")
-const FACES := [preload("res://assets/generated/terrain/exposure_timber.webp"),
+const FACES := [preload("res://assets/generated/terrain/morning_snowbank.webp"),
 	preload("res://assets/generated/terrain/exposure_firn.webp"),
 	preload("res://assets/generated/terrain/exposure_storm.webp"),
 	preload("res://assets/generated/terrain/exposure_alpenglow.webp")]
@@ -22,7 +22,7 @@ const CIRQUE_SHELVES := ["SealedIceArchiveShelf", "EastCirque/LockSpur", "EastCi
 	"EastCirque/LateralMoraine", "EastCirque/CorePocket", "EastCirque/FallenSerac", "SecretRoom", "BossRoomCeiling"]
 # x, grove illustration, height in world units. Leave junctions, landmarks and arenas open.
 const GROVES := [
-	[[-172,0,197],[37,3,109],[535,0,135],[855,3,96],[3188,0,185],[3480,3,127],[3920,0,105],[5580,3,118],[7370,0,154]],
+	[[-211,0,246],[565,0,142],[2935,1,174],[3072,0,237],[3541,0,193],[3916,1,119],[5480,3,132],[7325,0,196]],
 	[[330,1,142],[1060,1,100],[2420,3,115]],
 	[[310,2,149],[1590,2,104],[2510,2,72],[3320,2,128]],
 	[], # Summit outcrops and wind pines sit on surveyed banks in SnowyPeak.
@@ -111,7 +111,12 @@ static func install(map: Node2D) -> void:
 			ledge.externally_skinned = true
 			ledge.queue_redraw()
 	for outline in shells:
-		var face := past_frame(outline, map._MAP_WIDTH) if zone == 3 else outline
+		var face := outline
+		if zone == 3:
+			face = past_frame(outline, map._MAP_WIDTH)
+		elif zone == 0:
+			var yard := map.get_node("GroundLeft/Shape") as CollisionPolygon2D
+			face = past_frame(outline, map.camera_limit_right, yard.polygon[0].x)
 		_cut_section(face, zone, verts, uvs, margins)
 	for shelf in shelves: _cut_section(shelf, zone, verts, uvs, margins, true)
 	# A gallery is solid only along its lip. Share the valley's snow and world
@@ -153,6 +158,8 @@ static func install(map: Node2D) -> void:
 	var rock := _surface(zone, verts, uvs, margins, -2)
 	map.add_child(rock)
 	var floor_at := _bed_below.bind(shells)
+	if zone == 0:
+		preload("res://scripts/systems/BellClearing.gd").install(map, floor_at.bind(-INF))
 	for shaft in map.get_tree().get_nodes_in_group("wind_column"):
 		if not map.is_ancestor_of(shaft) or not shaft.jump_entry:
 			continue
@@ -205,14 +212,14 @@ static func install(map: Node2D) -> void:
 
 # An edge at the camera limit isn't a cliff. Extend the painting only;
 # collisions, the survey and the chart keep the real ends of the track.
-static func past_frame(outline: PackedVector2Array, width: float) -> PackedVector2Array:
+static func past_frame(outline: PackedVector2Array, right: float, left := 0.0) -> PackedVector2Array:
 	var face := PackedVector2Array()
 	for i in outline.size():
 		var p := outline[i]
 		# Insert a skirt along the outboard wall. Moving the original corner
 		# would also move the slope underneath the last door or marker.
-		if is_equal_approx(p.x, outline[i-1].x) and (is_zero_approx(p.x) or is_equal_approx(p.x,width)):
-			var extension := Vector2.LEFT * 192.0 if is_zero_approx(p.x) else Vector2.RIGHT * 192.0
+		if is_equal_approx(p.x, outline[i-1].x) and (is_equal_approx(p.x, left) or is_equal_approx(p.x, right)):
+			var extension := Vector2.LEFT * 192.0 if is_equal_approx(p.x, left) else Vector2.RIGHT * 192.0
 			face.append(outline[i-1] + extension)
 			face.append(p + extension)
 		face.append(p)
@@ -253,7 +260,7 @@ static func _surface(zone: int, verts: PackedVector2Array, uvs: PackedVector2Arr
 	var snow := ShaderMaterial.new()
 	snow.shader = preload("res://scripts/effects/SnowLip.gdshader")
 	snow.set_shader_parameter("firn",preload("res://assets/generated/terrain/firn_section.webp"))
-	snow.set_shader_parameter("blend", [0.2,0.93,0.76,0.48,0.89][zone])
+	snow.set_shader_parameter("blend", [0.24,0.93,0.76,0.48,0.89][zone])
 	snow.set_shader_parameter("anchored_strata", true)
 	snow.set_shader_parameter("rock_tint",[Color.WHITE,Color("#d7f5ff"),Color("#d3dbea"),Color("#ffe2d1"),Color("#8bc2db")][zone])
 	rock.material = snow
@@ -306,6 +313,9 @@ static func _crossings(poly: PackedVector2Array, x: float) -> Array[PackedVector
 
 static func _cut_section(poly: PackedVector2Array, zone: int, verts: PackedVector2Array, uv: PackedVector2Array, margins: PackedColorArray, shelf := false, gallery := false) -> void:
 	var overhang := gallery and zone == 3
+	# The foothill plate has more powder above the first seam of slate.
+	var snow_line := 0.225 if zone == 0 else 0.105
+	var bed_depth := 0.74 if zone == 0 else 0.86
 	var ends: Array[Vector3] = []
 	# Only weather a bare cliff face. An internal joint must remain opaque.
 	for i in poly.size():
@@ -351,7 +361,7 @@ static func _cut_section(poly: PackedVector2Array, zone: int, verts: PackedVecto
 							depth -= smoothstep(minf(38,bed*0.3), minf(265,bed), d)
 						sides.append(Color(margin,depth,light,1))
 						column.append(Vector2(x,y+d))
-						var v := 0.105 * minf(1.0,d/powder) + 0.86*(1.0-exp(-maxf(0.0,d-powder)/245.0))
+						var v := snow_line * minf(1.0,d/powder) + bed_depth*(1.0-exp(-maxf(0.0,d-powder)/245.0))
 						tex.append(Vector2(x/895.0+0.19,0.008+v))
 					pair.append(column)
 					coords.append(tex)

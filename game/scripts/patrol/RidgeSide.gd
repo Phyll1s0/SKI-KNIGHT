@@ -55,6 +55,12 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	sky.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	sky.z_index = -12
 	sky.modulate = Color("#c1d2df")
+	if _under_cover():
+		# A close interior needs less overscan than a distant skyline.
+		sky_margin = Vector2(250, 110)
+		sky.modulate = Color("#abbccf")
+	if book.chapter == 1 and route.id in ["sled_shop", "post_incline"]:
+		sky.modulate = Color("#94acc4")
 	add_child(sky)
 	_rock = Land.bedrock(ground)
 	var floor_body := snowline(_rock)
@@ -75,7 +81,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	_lowlands.append(ground)
 	for deck in route.decks:
 		_rail("Sill", Array(deck.surface), deck.tile)
-	var bank := Snow.past_frame(_rock, route.width) if book.chapter >= 4 else _rock
+	var bank := Snow.past_frame(_rock, route.width) if book.chapter in [1, 4, 5] else _rock
 	var cutaway := Snow.side_route(book.parent_map, bank, shelves, -3)
 	if book.chapter == 5:
 		var tint := Color("#c1c8ed")
@@ -114,7 +120,10 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		gates[port.target] = gate
 	for feature in route.stops:
 		_place(feature)
+		if feature.flag == "post_sled_runner":
+			Timber.yard(self, _support(feature.place), feature.place.x, Timber.BENCH, 157)
 		if feature.kind == "sled":
+			Timber.yard(self, ground, feature.place.x - 176, Timber.COUNTER, 201)
 			loading_bay = book.right(route) - 239.0
 			if GameManager.has_story_flag(feature.flag):
 				_park_sled()
@@ -213,13 +222,19 @@ func _steer_air(key: String, opened: bool, flow: Area2D, required: String) -> vo
 	sock.rotation = 0.0 if opened else 0.47
 
 
+func _under_cover() -> bool:
+	return book.chapter == 1 and route.id in ["pine_cellar", "kerf", "lantern_room", "mail_pit", "sap_kiln"]
+
+
 func _buttress(port: Dictionary) -> void:
 	const ROCKS := preload("res://assets/generated/foregrounds/sill_mountains.webp")
 	var x: float = port.place.x
+	if _under_cover():
+		return
 	# The upper gallery already has its own piers. Leave the lower lane open.
 	if book.chapter >= 4 and _foot(ground, x).y - port.place.y > 82.0:
 		return
-	if port.has("landmark"):
+	if port.has("landmark") and book.chapter >= 4:
 		var crop := Slate.STRATA if book.chapter == 5 else Slate.ICE
 		var at := x + (-101 if port.returning else 101)
 		Slate.bed(self, ground, at, crop, 358 if book.chapter == 5 else 228,
@@ -339,15 +354,19 @@ func _place(item: Dictionary) -> void:
 
 
 func release_sled(at: Vector2) -> void:
-	dispatch = Timber.plant(self, Timber.SLED, at, 109)
+	dispatch = Timber.mail_sled(self, at + Vector2.DOWN * 3, false)
 	dispatch.rotation = _pitch(at.x, 52)
+	# The same box drops off the trestles onto the new runner.
+	dispatch.offset.y -= Timber.ON_BLOCKS.size.y - Timber.RUNNING.size.y
+	var settle := dispatch.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	settle.tween_property(dispatch, "offset:y", -Timber.RUNNING.size.y * 0.5, 0.17)
 	freight_velocity = 86.0
 	SoundManager.play_home_bell(false)
 
 
 func _park_sled() -> void:
 	if not is_instance_valid(dispatch):
-		dispatch = Timber.plant(self, Timber.SLED, Vector2.ZERO, 109)
+		dispatch = Timber.mail_sled(self, Vector2.ZERO, false)
 	freight_velocity = 0.0
 	dispatch.position = _foot(ground, loading_bay) + Vector2.DOWN * 3
 	dispatch.rotation = _pitch(loading_bay, 52)
@@ -491,7 +510,16 @@ func _decorate(index: int) -> void:
 	var shape: int = section.shape
 	var location := _foot(ground, x)
 	var height := 164 + shape % 6 * 41
-	if book.chapter <= 2 or (book.chapter == 3 and shape % 3 == 1):
+	if _under_cover():
+		# Keep working lamps and obstacles, but no firs on the warehouse floor.
+		if index in [0, 3]:
+			Timber.yard(self, ground, x, Timber.LOGS, 96 if section.west else 78)
+		return
+	if book.chapter == 1 and route.id in ["post_incline", "lantern_crane"] and index in [1, 4]:
+		Timber.yard(self, ground, x, Timber.BASKET, 198)
+	elif book.chapter == 1 and route.id in ["timber_cut", "saw_bridge", "sled_shop"] and index % 3 == 0:
+		Timber.yard(self, ground, x, Timber.LOGS, 114)
+	elif book.chapter <= 2 or (book.chapter == 3 and shape % 3 == 1):
 		var pines := Timber.plant(
 			self, Timber.COPSE if shape % 2 else Timber.PINE, location + Vector2.DOWN * 40, height, -7
 		)

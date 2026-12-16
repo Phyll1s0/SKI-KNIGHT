@@ -58,9 +58,9 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	_ridge_end(clock[0]-Vector2(178,0),false)
 	_ridge_end(terrace[-1]+Vector2(270,0),true)
 
-	var carriage := _lift("MailSling",_foot(ground,6940),Vector2(6940,1275))
-	var second := _lift("ClockSling",_foot(clock,422),Vector2(422,484))
-	var express := _lift("DispatchSling",Vector2(7170,427),_foot(ground,7170),RECALL)
+	var carriage := _lift("MailSling", _foot(ground,6940), Vector2(6940,1275), "", true)
+	var second := _lift("ClockSling", _foot(clock,422), Vector2(422,484), "", true)
+	var express := _lift("DispatchSling", Vector2(7170,427), _foot(ground,7170), RECALL, true)
 	express.speed = 345
 	_draft("BagVent",_foot(gantry,3670),577,471)
 	_draft("Leeward",_foot(wing,2370),681,502)
@@ -72,9 +72,8 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	_imprint(ground,5680)
 	_imprint(rail,4250,true)
 	_imprint(dormer,3640)
-	for i in MARKS.size():
-		var bag := _station(self,BAG,_foot(terrace,6350+i*54),61,-1)
-		packed.append(bag)
+	# Empty hooks belong to the scene. A bag only arrives after its stamp.
+	packed = preload("res://scripts/systems/RescueWorks.gd").hang_mail(self, _foot(terrace, 6450))
 	lens = _negative(PRINT,_foot(terrace,6640),"倒着盖的邮戳",
 		"四只邮袋口全朝山下，铜戳却偏偏盖在信封背面。师父连回信的邮资也提前付好了——她从来没打算只送一趟单程信。","朝日投递台")
 	if lens.is_node_ready():
@@ -124,8 +123,7 @@ func _refresh_seals() -> void:
 		if taken and silk[i].trim != Flag.Trim.TAKEN: silk[i].cross_gate(true)
 		_lit(stamps[i],not taken)
 		letters[i].visible = not taken
-		_lit(packed[i],taken)
-		packed[i].self_modulate = Color.WHITE if taken else Color(0.59,0.74,0.93,0.64)
+		packed[i].visible = taken
 		complete = complete and taken
 	_lit(lens.camera,complete)
 	lens.slide.visible = complete and not StoryLogManager.is_read(PRINT)

@@ -17,11 +17,33 @@ func _run() -> void:
 	await _take_letter()
 	if not await _cross_pass("TestMap"): return
 	await _roof_run()
+	await _answer_bell()
 	_hold([])
 	await _frames(90)
 	for fault in failures: push_error(fault)
 	if failures.is_empty(): print("COURSE_RUN_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _answer_bell() -> void:
+	var trail := rider.get_parent()
+	var bell = trail._strike_target_root
+	var rung: Tween = bell._ring
+	await _stop_at(2530)
+	_hold([KEY_D])
+	await _frames(3)
+	await _tap(KEY_J)
+	await _frames(12)
+	_expect(rider._strike_facing == 1 and bell._ring == rung, "a cut facing away is silent")
+	await _stop_at(2530)
+	_hold([KEY_A])
+	await _frames(3)
+	await _tap(KEY_J)
+	_expect(rider._strike_facing == -1 and bell._ring != rung, "the return cut touches the bell from the east")
+	_expect(bell.swing < 0 and trail._strike_feedback_cooldown > 0, "a slow cut nudges the bronze left")
+	_expect(is_equal_approx(bell.bronze.rotation, -bell.swing), "the hit shape follows the bronze")
+	_hold([])
+	await _frames(52)
+	_expect(is_zero_approx(bell.bronze.rotation), "the bronze settles back under its hook")
 
 func _take_letter() -> void:
 	var note = rider.get_parent().get_node("PaperNote")

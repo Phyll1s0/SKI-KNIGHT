@@ -1,6 +1,7 @@
 extends "res://scripts/patrol/ExpeditionBook.gd"
 
 const Fittings := preload("res://scripts/systems/TrailHardware.gd").Part
+const Arch := preload("res://scripts/patrol/Timber.gd").Arch
 
 
 func _init() -> void:
@@ -18,8 +19,12 @@ func _init() -> void:
 			"fir_hospice.webp",
 			"postal_sunrise.webp",
 			"snow_mountain_parallax_dawn.png",
-			"rescue_depot.webp",
-			"sawmill_valley.webp"
+			"charcoal_hearths.webp",
+			"sawmill_valley.webp",
+			"cedar_mill.webp",
+			"sled_district.webp",
+			"timber_lampworks.webp",
+			"postal_vaults.webp"
 		]
 	)
 	tile = Spans.POST
@@ -57,7 +62,7 @@ func _init() -> void:
 		"timber_cut",
 		"横锯林",
 		Vector2(1, 2),
-		0,
+		5,
 		[
 			bend(Land.SWITCH, DRUM),
 			bend(Land.DELTA, BRIDGE, true),
@@ -73,7 +78,7 @@ func _init() -> void:
 		"turn_basin",
 		"采脂斗",
 		Vector2(2, 2),
-		2,
+		5,
 		[
 			bend(Land.SPRING, GLIDE, true),
 			bend(Land.BEND, FIR),
@@ -89,7 +94,7 @@ func _init() -> void:
 		"sled_shop",
 		"滑木匠铺",
 		Vector2(2, 1),
-		1,
+		6,
 		[
 			bend(Land.FAN, BRIDGE),
 			bend(Land.KNEE, RUSH, true),
@@ -104,7 +109,7 @@ func _init() -> void:
 		"post_incline",
 		"空筐斜道",
 		Vector2(2, 3),
-		3,
+		6,
 		[
 			bend(Land.KNEE, POSTS),
 			bend(Land.MORAINE, CARVE, true),
@@ -205,7 +210,7 @@ func _init() -> void:
 		"kerf",
 		"枕木缝",
 		Vector2(3, 0),
-		3,
+		7,
 		[
 			bend(Land.FAN, WINCH),
 			bend(Land.MEADOW, FIR),
@@ -249,7 +254,7 @@ func _init() -> void:
 		"lantern_room",
 		"煤油灯室",
 		Vector2(5, 1),
-		3,
+		7,
 		[
 			bend(Land.FAN, POSTS, true),
 			bend(Land.SHELF, RUSH),
@@ -268,10 +273,10 @@ func _init() -> void:
 		SIDE
 	)
 
-	connect_route(fir_line, RIGHT, post_yard, LEFT)
-	connect_route(post_yard, 3, timber_cut, LEFT)
-	connect_route(timber_cut, RIGHT, turn_basin, LEFT)
-	connect_route(turn_basin, RIGHT, sled_shop, LEFT)
+	marked_pass(fir_line, post_yard, Arch.HORN)
+	connect_route(post_yard, 3, timber_cut, LEFT, "", "", {"landmark": Arch.MILL})
+	marked_pass(timber_cut, turn_basin, Arch.LARCH)
+	marked_pass(turn_basin, sled_shop, Arch.SHOP)
 	connect_route(
 		sled_shop,
 		RIGHT,
@@ -279,14 +284,15 @@ func _init() -> void:
 		1,
 		"post_sled_runner",
 		"post_chute_open",
-		{"part": Parts.SHOE, "hint": "橇底悬着。"}
+		{"part": Parts.SHOE, "hint": "橇底悬着。", "landmark": Arch.POST}
 	)
 	connect_route(
-		post_yard, RIGHT, post_incline, LEFT, "post_sled_away", "", {"part": Parts.SHOE, "hint": "车辙断了。"}
+		post_yard, RIGHT, post_incline, LEFT, "post_sled_away", "",
+		{"part": Parts.SHOE, "hint": "车辙断了。", "landmark": Arch.PULLEY}
 	)
-	connect_route(post_incline, RIGHT, forage, LEFT)
-	connect_route(forage, RIGHT, wind_fir, LEFT)
-	connect_route(wind_fir, RIGHT, white_mail, LEFT)
+	marked_pass(post_incline, forage, Arch.HERB)
+	marked_pass(forage, wind_fir, Arch.WIND)
+	marked_pass(wind_fir, white_mail, Arch.CLOCK)
 	connect_route(timber_cut, 4, pine_cellar, RIGHT)
 	stop(
 		post_yard,
@@ -299,8 +305,8 @@ func _init() -> void:
 			"part": Parts.SHOE,
 			"hint": "橇底空着两排钉眼。",
 			"verb": "装回",
-			"seat": Vector2(14, -17),
-			"height": 36
+			"seat": Vector2(0, -20),
+			"height": 125
 		}
 	)
 	stop(sled_shop, 4, "guard", "post_courier_relief", "", {"actor": "BellCourier", "at": 0.325})
@@ -366,7 +372,7 @@ func _rail_letter() -> void:
 		bend(Land.SPRING, POSTS,true),bend(Land.NARROW, SPUR),bend(Land.MEADOW, BRIDGE),bend(Land.WEIR, DIVE,true),bend(Land.SHELF, FORK),bend(Land.SLIP, FIR),bend(Land.BANK, GLIDE)])
 	var red_intake := reach("red_intake", "岩松分拣线", Vector2(-2,3), -1, [
 		bend(Land.FAN, GLIDE),bend(Land.BELL, TORCH),bend(Land.HUMP, SHEPHERD,true),bend(Land.SLIP, SPUR),bend(Land.WAVE, TRAVERSE),bend(Land.DELTA, FIR,true),bend(Land.BEND, POSTS)])
-	var mail_pit := reach("mail_pit", "无名取件间", Vector2(-2,4), 3, [
+	var mail_pit := reach("mail_pit", "无名取件间", Vector2(-2,4), 8, [
 		bend(Land.SHELF, RUSH),bend(Land.BANK, FIR,true),bend(Land.KNEE, DRUM),bend(Land.TWIN, BRIDGE,true),bend(Land.NARROW, TORCH),bend(Land.DELTA, SPUR),bend(Land.SWITCH, GLIDE)],true)
 	var bore_round := reach("bore_round", "雪道涵洞", Vector2(-3,3), 0, [
 		bend(Land.MEADOW, OVERLOOK),bend(Land.SHELF, TORCH,true),bend(Land.DRUMLIN, GLIDE),bend(Land.TWIN, FIR),bend(Land.NARROW, BRIDGE),bend(Land.MORAINE, RUSH,true),bend(Land.WEIR, DRUM),bend(Land.KNEE, POSTS)])

@@ -19,6 +19,7 @@ const WHEEL_RADIUS := 23.0
 @export var two_way_call := false
 @export var upper_station_offset := 0.0
 @export var lower_headframe := true
+@export var postal_hoist := false
 var _boarded := 0.0
 var _elapsed := 0.0
 var _recalled := false
@@ -123,7 +124,7 @@ func _on_story_flag_changed(flag_name: String, value: bool) -> void:
 		_apply_active_visual()
 
 func _apply_active_visual() -> void:
-	if activation_flag in [SUMMIT, DRUM]:
+	if postal_hoist or activation_flag in [SUMMIT, DRUM]:
 		# A stopped lift is still a solid object. Only the lamp goes out.
 		modulate = Color.WHITE if _active else Color("#93a1b8")
 		if _spill:
@@ -152,11 +153,12 @@ func _build_rig() -> void:
 		return
 	var head := Vector2.UP * height
 	var span := _end - _start
-	# The shaft and the two summit cranes wind in the hauling rope. Only
-	# through cableways have a fixed line below the moving carriage.
-	if activation_flag == SUMMIT or (has_node("UpperMount") and is_zero_approx(span.x)):
+	# Only through cableways keep a fixed line below the moving deck.
+	# The mail hoists start at opposite ends of the same kind of shaft.
+	if postal_hoist or activation_flag == SUMMIT or (has_node("UpperMount") and is_zero_approx(span.x)):
 		_shaft = track
-		track.draw.connect(_draw_hoist.bind(head + span))
+		var axle := head + (span if span.y < 0 else Vector2.ZERO)
+		track.draw.connect(_draw_hoist.bind(axle))
 	else:
 		track.draw.connect(_draw_rope.bind(track, head, head + span))
 	for foot: Vector2 in [Vector2.ZERO, span]:
@@ -182,12 +184,16 @@ func _build_rig() -> void:
 
 	_hook = Art.piece(hanger, Art.PULLEY, Vector2(37, 33))
 	_hook.position = head
-	if activation_flag == SUMMIT:
+	if postal_hoist:
+		# The skier can pass up through the planks from the lower road.
+		$Visual.z_index = -1
+		hanger.z_index = -2
+	elif activation_flag == SUMMIT:
 		$Visual.z_index = -3
 		hanger.z_index = -3
-	if await_rider:
+	if postal_hoist or await_rider:
 		# Pivot at the top link, on the actual strap even on a narrow car.
-		if activation_flag in [SUMMIT, DRUM]:
+		if postal_hoist or activation_flag in [SUMMIT, DRUM]:
 			var pendant := Hardware.new()
 			pendant.part = Hardware.Part.PENDANT
 			hanger.add_child(pendant)

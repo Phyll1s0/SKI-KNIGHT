@@ -13,6 +13,7 @@ const PIECES := [
 ]
 
 var sky: Sprite2D
+var sky_margin := Vector2(1380, 252)
 var _lowlands: Array[PackedVector2Array] = []
 
 func _station(parent: Node2D, part: int, foot: Vector2, height: float, layer := -2) -> Sprite2D:
@@ -44,7 +45,8 @@ func _process(_dt: float) -> void:
 	var center := to_local(cam.get_screen_center_position())
 	var size := sky.texture.get_size()
 	var span := get_viewport_rect().size / cam.zoom
-	var ratio := maxf((span.x+1380.0)/size.x,(span.y+252.0)/size.y)
+	var cover := (span + sky_margin) / size
+	var ratio := maxf(cover.x, cover.y)
 	var slide := (center-span*0.5)/(view.size-span).max(Vector2.ONE)
 	sky.scale = Vector2.ONE*ratio
 	sky.position = center + (Vector2(0.5,0.5)-slide.clamp(Vector2.ZERO,Vector2.ONE))*(size*ratio-span-Vector2(8,8))
@@ -95,7 +97,7 @@ func _strut(top: Vector2) -> Vector2:
 		if p.y > top.y + 16.0 and p.y < base.y: base = p
 	return base
 
-func _lift(id: String, low: Vector2, high: Vector2, flag := "") -> Node2D:
+func _lift(id: String, low: Vector2, high: Vector2, flag := "", postal := false) -> Node2D:
 	var carriage := HOIST.instantiate()
 	carriage.name = id
 	carriage.position = low + Vector2.DOWN * 10
@@ -106,6 +108,7 @@ func _lift(id: String, low: Vector2, high: Vector2, flag := "") -> Node2D:
 	carriage.await_rider = true
 	carriage.two_way_call = true
 	carriage.activation_flag = flag
+	carriage.postal_hoist = postal
 	add_child(carriage)
 	return carriage
 

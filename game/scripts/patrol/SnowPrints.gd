@@ -40,6 +40,16 @@ static func wheel_house(id: String) -> bool:
 
 static func panorama(route: Dictionary) -> Texture2D:
 	var sheet := load("res://assets/generated/backgrounds/%s" % route.sky) as Texture2D
+	if route.sky == "charcoal_hearths.webp":
+		return _band(sheet, int(route.id == "sap_kiln"), 2)
+	if route.sky == "timber_lampworks.webp":
+		return _band(sheet, int(route.id == "lantern_room"), 2)
+	if route.sky == "postal_vaults.webp":
+		return _band(sheet, 0, 2)
+	if route.sky == "cedar_mill.webp":
+		return _band(sheet, int(route.id == "turn_basin"), 2)
+	if route.sky == "sled_district.webp":
+		return _band(sheet, int(route.id == "post_incline"), 2)
 	if route.sky == "pump_hall.webp":
 		# The shaft stitches the two banks horizontally. Here a room sees
 		# only one bank, or the upper lake would hang over the player's head.
