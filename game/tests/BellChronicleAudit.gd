@@ -247,6 +247,8 @@ func _return_letter() -> void:
 				continue
 			swings[lamp.station] = lamp._swing
 			var tint: Color = lamp._gleam.modulate
+			_check(lamp._spill.enabled and lamp._spill.global_position.is_equal_approx(lamp._gleam.global_position),
+				"reflected light follows the swinging glass")
 			_check((tint.b > tint.r) == (flashes.size() >= 2 and flashes.size() < 7),
 				"only the five moon notes shine blue, including at an already-lit station")
 			flashes.append(lamp.station)
@@ -255,7 +257,8 @@ func _return_letter() -> void:
 	for lamp in village._lamps:
 		_check(lamp._gleam and not lamp._gleam.visible and lamp.lamp.position == Lamp.HANG_AT
 			and is_zero_approx(lamp.lamp.rotation) and lamp.lit == (lamp.station in [1, 3])
-			and (lamp.lamp.material == null) == lamp.lit, "the receiving line settles back to the real station lights")
+			and lamp._spill.enabled == lamp.lit and (lamp.lamp.material == null) == lamp.lit,
+			"the receiving line settles back to the real station lights")
 	var saved: Dictionary = SaveSystem._read_slot().story_log
 	_check("琥珀" in saved.entries.rescue_village_reply.body and saved.order == order
 		and saved.bookmark == "rescue_mail_record", "a later paired reply keeps the page and bookmark")

@@ -8,6 +8,8 @@ const Relay := preload("res://scripts/systems/HandoffBell.gd")
 const Song := preload("res://scripts/systems/RimSong.gd")
 const Prints := preload("res://scripts/patrol/SnowPrints.gd")
 const _RETURN_LAMP := preload("res://scripts/systems/ReturnLamp.gd")
+const Lantern := preload("res://scripts/systems/PassLantern.gd")
+const Foothills := preload("res://scripts/systems/FoothillVista.gd")
 const _HOME_LIGHT := "门虚掩着。炉火的光落在我的两块雪板之间。"
 
 var _reply: Tween
@@ -26,15 +28,18 @@ func _ready() -> void:
 	$Player/Camera2D.limit_left = -322
 	preload("res://scripts/systems/SignalArch.gd").village_gate($ReturnToPass)
 	GameManager.enter_room(scene_file_path, "ending_village", "山脚村庄")
-	const Foothills := preload("res://scripts/systems/FoothillVista.gd")
 	var vista := Foothills.new()
-	vista.village = true
+	vista.name = "Foothills"
+	vista.homeward = GameManager.has_story_flag("descent_homecoming_complete")
 	vista.reunion = Foothills.aurora_visible()
 	if vista.reunion:
 		$Background/Sky.color = Color("#0e2041")
 		$HomeDoor/Cabin.self_modulate = Color("#d1d6fd")
+	elif vista.homeward:
+		$HomeDoor/Cabin.self_modulate = Color("#ece9ff")
 	vista.z_index = -7
 	add_child(vista)
+	_seat_village(vista)
 	$ReplyLedger/TrailProp.hide()
 	_hang_station_lamps()
 	if not GameManager.has_story_flag("descent_homecoming_complete"):
@@ -151,6 +156,32 @@ func _build_intro_quote() -> String:
 		lines.append("我的手套和新缝的开路人旗挤在一根晾衣绳上。")
 	return "\n".join(lines)
 
+func _seat_village(vista: Foothills) -> void:
+	const Contact := preload("res://scripts/systems/SnowContact.gd")
+	# Offsets from each sprite's centre to its load-bearing feet. Keeping
+	# drifts and light under the memorials respects their discovery state.
+	for base in [
+		[$HomeDoor, -126, 430], [$EavesStep, 60, 124],
+		[$ReplyBalcony, 34, 62], [$ReplyBalcony, 308, 62],
+		[$ReturnToPass, -73, 46], [$ReturnToPass, 73, 46],
+		[$TrailblazerBanner, -14, 32], [$MentorLantern, -13, 36], [$LockkeeperMemorial, 0, 87],
+		[$GuideNpc, 3, 37], [$SmithNpc, 3, 43], [$ChildNpc, -3, 27],
+	]:
+		var owner_node: Node2D = base[0]
+		var foot := Vector2(owner_node.position.x + base[1], Foothills.STREET)
+		var bank := Contact.drift(owner_node, Transform2D(0, to_global(foot)), base[2])
+		bank.z_as_relative = false
+		bank.z_index = 0
+		bank.self_modulate = vista.snow_color()
+	var warm := 0.66 if vista.reunion else (0.57 if vista.homeward else 0.45)
+	Lantern.spill($HomeDoor, Vector2(-52, -32), Vector2(252, 195), Lantern.AMBER, warm)
+	Lantern.spill($EavesStep, Vector2(60, 52), Vector2(143, 140), Lantern.AMBER, warm)
+	Lantern.spill($MentorLantern, Vector2(77, -79), Vector2(152, 218), Lantern.AMBER, warm)
+	Lantern.spill($LockkeeperMemorial, Vector2(0, 73), Vector2(122, 85), Lantern.AMBER, warm * 0.64)
+	if vista.reunion:
+		for portrait in [$GuideNpc/Portrait, $SmithNpc/Portrait, $ChildNpc/Portrait]:
+			portrait.self_modulate = Color("#d8e0ff")
+
 func _hang_station_lamps() -> void:
 	# The five hanging stations fit between the two carved posts under the gallery.
 	var wire := Line2D.new()
@@ -172,12 +203,12 @@ func _hang_station_lamps() -> void:
 		lamp.station = i
 		lamp.hanging = true
 		lamp.scale = Vector2.ONE * 0.67
-		lamp.position = knot + Vector2(0.0, 17.5)
+		lamp.position = knot
 		wire.add_child(lamp)
 		_lamps.append(lamp)
 		if Prints.replied(i):
 			const Art := preload("res://scripts/systems/AlpineStructures.gd")
-			var ribbon := Art.place(lamp, "RedThread", Art.STREAMER, Vector2(1, -12), Vector2(31, 16))
+			var ribbon := Art.place(lamp, "RedThread", Art.STREAMER, Vector2(8, 11), Vector2(23, 12))
 			ribbon.rotation = 0.34
 		if lamp.lit:
 			replies.append(_RETURN_LAMP.STATIONS[i])

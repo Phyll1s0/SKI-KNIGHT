@@ -6,6 +6,15 @@ const HEIGHTS := preload("res://assets/generated/foregrounds/wayside_heights.web
 const SKY := preload("res://assets/generated/foregrounds/wayside_sky.webp")
 const WORKS := preload("res://assets/generated/foregrounds/wayside_works.webp")
 const SKYLIGHTS := preload("res://assets/generated/foregrounds/skylight_returns.webp")
+const FOUNDRY := preload("res://assets/generated/foregrounds/foundry_passages.webp")
+const LUNAR := preload("res://assets/generated/foregrounds/lunar_passages.webp")
+const MINE_MOUTHS := [Rect2(9, 23, 623, 532), Rect2(643, 8, 628, 547),
+	Rect2(10, 626, 622, 519), Rect2(643, 600, 628, 545)]
+const PEAK_MOUTHS := [Rect2(10, 29, 627, 555), Rect2(643, 11, 626, 573),
+	Rect2(10, 640, 626, 536), Rect2(643, 627, 628, 549)]
+const HOLLOWS := preload("res://assets/generated/foregrounds/quiet_hollows.webp")
+const RECESSES := [Rect2(3, 51, 761, 421), Rect2(772, 49, 760, 423),
+	Rect2(3, 566, 761, 390), Rect2(771, 682, 762, 274)]
 const LIGHT := preload("res://scripts/effects/WaysideLight.gdshader")
 const TINT := [Color("#dbd9d9"), Color("#bee1f2"), Color("#ddd9e3"), Color("#a9c3d7"), Color("#e6e2ed")]
 const PASS := [
@@ -15,6 +24,8 @@ const PASS := [
 const ROW := [Vector2(0, 486), Vector2(500, 496), Vector2(0, 488), Vector2(494, 486), Vector2(0, 494)]
 
 var plate := ""
+var unmarked := false
+var wick := Vector2(0, -56)
 var light: ShaderMaterial
 var arch: Polygon2D
 var _shutter: Tween
@@ -25,11 +36,15 @@ func _ready() -> void:
 	var door := get_parent()
 	var side := door.get_parent()
 	var chapter: int = side.book.chapter - 1
-	plate = door.connection.get("trailhead", door.connection.get("return_line", ""))
+	if not unmarked:
+		plate = door.connection.get("trailhead", door.connection.get("return_line", ""))
 	var section: Rect2 = PASS[chapter]
 	arch = Polygon2D.new()
 	arch.name = "Lintel"
 	arch.texture = WORKS if chapter in [1, 4] else SKY
+	if unmarked:
+		_hollow(chapter, side, door)
+		return
 	if door.connection.has("skylight"):
 		arch.texture = SKYLIGHTS
 		section = Rect2(1 if chapter == 2 else 888, 0, 885, 873)
@@ -39,22 +54,69 @@ func _ready() -> void:
 		section = Rect2(col * 512, band.x, 512, band.y)
 		arch.texture = [VALLEYS, VALLEYS, HEIGHTS, HEIGHTS, SKY][chapter]
 		GameManager.story_flag_changed.connect(_reply)
+	elif door.connection.has("landmark"):
+		section = _landmark(chapter, door.connection.landmark)
+	_fit(chapter, side._support(door.position), section, 219.0 if plate.is_empty() else 202.0, door.connection.returning)
+	if chapter == 3:
+		side.lamps.append(self)
+
+
+# A side turn is lower than a named pass. A secret keeps its bare stone
+# silhouette even before its expedition gets a portrait on the map.
+func _hollow(chapter: int, side: Node2D, door: Node2D) -> void:
+	var hidden: bool = door.connection.deep
+	var mine := chapter == 3
+	var slot := (0 if mine else 2) + int(hidden)
+	var section: Rect2 = RECESSES[slot]
+	var height: float = [158, 116, 148, 106][slot]
+	var axis: float = [0.566, 0.504, 0.532, 0.514][slot]
+	arch.texture = HOLLOWS
+	_fit(chapter, side._support(door.position), section, height, door.connection.returning, axis)
+	if hidden:
+		arch.self_modulate *= Color("#a1b6cb")
+		return
+	var glass := Vector2(334, 386) if mine else Vector2(295, 826)
+	wick = (glass - section.position - section.size * Vector2(axis, 1)) * height / section.size.y
+	Lantern.spill(self, wick, Vector2(104, 91), Lantern.AMBER, 0.25, -3, -3)
+	if mine:
+		side.lamps.append(self)
+
+
+func _landmark(chapter: int, index: int) -> Rect2:
+	var mine := chapter == 3
+	arch.texture = FOUNDRY if mine else LUNAR
+	# Two lamps flank one opening; light the snow, not the sky behind it.
+	Lantern.spill(self, Vector2(0, -35), Vector2(245, 135), Lantern.AMBER, 0.26, -3, -3)
+	return (MINE_MOUTHS if mine else PEAK_MOUTHS)[index]
+
+
+func _fit(chapter: int, deck: PackedVector2Array, section: Rect2, height: float,
+		returning: bool, axis := 0.5) -> void:
 	arch.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	arch.self_modulate = TINT[chapter]
 	add_child(arch)
 	const Land := preload("res://scripts/patrol/Relief.gd")
-	Land.fit_stonework(arch, door.position, side._support(door.position), section, 219.0 if plate.is_empty() else 202.0)
+	Land.fit_stonework(arch, get_parent().position, deck, section, height, axis)
 	light = ShaderMaterial.new()
 	light.shader = LIGHT
 	light.set_shader_parameter("base_uv", section.position / arch.texture.get_size())
 	light.set_shader_parameter("span_uv", section.size / arch.texture.get_size())
 	light.set_shader_parameter("main_pass", plate.is_empty())
-	light.set_shader_parameter("back", door.connection.returning)
+	light.set_shader_parameter("back", returning)
 	arch.material = light
 	_install_barrier(false)
-	barrier.scale = Vector2(0.48, 0.37)
-	if chapter == 3:
-		side.lamps.append(self)
+	barrier.scale = Vector2(0.48, 0.37) * minf(height / 202.0, 1.0)
+	if chapter >= 3 and arch.texture != SKYLIGHTS:
+		# Shear the rails between the two feet. Rotating the whole piece
+		# would tip both posts uphill and leave the lower one in the air.
+		var sill: Vector2 = get_parent().position
+		var dx := 107.0 * barrier.scale.x
+		var left := Land.foot(deck, sill.x - dx).y
+		var right := Land.foot(deck, sill.x + dx).y
+		var pitch := (right - left) / (2.0 * dx)
+		var toe := Vector2(0, (left + right) * 0.5 - sill.y + 3.0)
+		barrier.transform = Transform2D(Vector2(1, pitch) * barrier.scale.x,
+				Vector2.DOWN * barrier.scale.y, toe)
 
 
 func _reply(key: String, done: bool) -> void:
@@ -63,7 +125,8 @@ func _reply(key: String, done: bool) -> void:
 
 
 func set_barred(closed: bool) -> void:
-	light.set_shader_parameter("lit", not closed if plate.is_empty() else GameManager.has_story_flag(plate))
+	var hidden: bool = unmarked and get_parent().connection.deep
+	light.set_shader_parameter("lit", not closed and not hidden if plate.is_empty() else GameManager.has_story_flag(plate))
 	if arch.texture != SKYLIGHTS:
 		super.set_barred(closed)
 		return

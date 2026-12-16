@@ -8,10 +8,12 @@ const Drive := preload("res://scripts/patrol/RidgeDrive.gd")
 const Wayside := preload("res://scripts/patrol/WaysideMouth.gd")
 const Land := preload("res://scripts/patrol/Relief.gd")
 const Prints := preload("res://scripts/patrol/SnowPrints.gd")
+const Slate := preload("res://scripts/systems/WindwardSlate.gd")
 const Chart := preload("res://scripts/ui/MountainChart.gd")
 var errors := 0
 var ports := 0
 var plates := {}
+var landmarks := {}
 var fitted := 0
 var recoveries := 0
 var instruments := 0
@@ -20,6 +22,10 @@ var parked := false
 var piers := 0
 var bays := 0
 var lamps := 0
+var banks := [0, 0]
+var works := {}
+var hollows := {}
+var dawns := {}
 
 
 func _ready() -> void:
@@ -52,11 +58,30 @@ func _threshold(map, lane: Dictionary, gate: Dictionary) -> void:
 	if gate.has("trailhead"):
 		plates[gate.trailhead] = 1 + plates.get(gate.trailhead, 0)
 		if gate.deep and not GameManager.chart_has_room(map.scene_file_path, gate.target):
-			_check(not door.mouth is Wayside, label + " undiscovered")
+			if map.book.chapter >= 4:
+				_check(door.mouth is Wayside and door.mouth.unmarked and door.mouth.plate.is_empty(),
+						label + " no emblem before discovery")
+			else:
+				_check(not door.mouth is Wayside, label + " undiscovered")
 		else:
 			_check(door.mouth is Wayside and door.mouth.plate == gate.trailhead, label + " portrait")
 	if gate.get("spine", false):
 		_check(door.mouth is Wayside and door.mouth.plate.is_empty(), label + " main")
+		if map.book.chapter >= 4 and map.book.routes.has(gate.target):
+			_check(gate.has("landmark"), label + " internal pass needs a landmark")
+	if gate.has("landmark"):
+		var mine: bool = map.book.chapter == 4
+		var crop: Rect2 = (Wayside.MINE_MOUTHS if mine else Wayside.PEAK_MOUTHS)[gate.landmark]
+		var art := Wayside.FOUNDRY if mine else Wayside.LUNAR
+		_check(door.mouth is Wayside and door.mouth.arch.texture == art
+				and door.mouth.light.get_shader_parameter("base_uv").is_equal_approx(crop.position / art.get_size()),
+				label + " painted stonework")
+		var others: Array = map.book.routes[gate.target].ports
+		_check(others.any(func(p): return p.target == lane.id and p.get("landmark") == gate.landmark),
+				label + " same landmark on the way back")
+		_check(lane.ports.filter(func(p): return p.get("landmark") == gate.landmark).size() == 1,
+				label + " distinct at forks")
+		landmarks[map.book.chapter] = 1 + landmarks.get(map.book.chapter, 0)
 	if gate.has("tram"):
 		_check(door.locked() and is_instance_valid(door.carriage), "mail car waits for the bag")
 		var car = door.carriage
@@ -83,8 +108,25 @@ func _threshold(map, lane: Dictionary, gate: Dictionary) -> void:
 		GameManager.set_story_flag(latch, false)
 	if not door.mouth is Wayside:
 		return
+	if door.mouth.unmarked:
+		var mine: bool = map.book.chapter == 4
+		var slot: int = (0 if mine else 2) + int(gate.deep)
+		hollows[slot] = 1 + hollows.get(slot, 0)
+		var art = door.mouth.arch
+		_check(art.texture == Wayside.HOLLOWS and art.uv[0] == Wayside.RECESSES[slot].position,
+				label + " wrong district or hidden portrait")
+		_check(hill.lamps.has(door.mouth) == (mine and not gate.deep), label + " physical wick only")
+		if gate.deep:
+			_check(not door.mouth.light.get_shader_parameter("lit"), label + " hidden recess shines")
 	fitted += 1
 	_check(door.mouth.barrier.visible == door.locked(), label + " barrier")
+	if map.book.chapter >= 4 and not gate.has("skylight"):
+		var rail: Transform2D = door.mouth.barrier.transform
+		_check(absf(rail.y.x) < 0.001, label + " posts are plumb")
+		for x: float in [-107, 107]:
+			var toe: Vector2 = gate.place + rail * Vector2(x, 0)
+			var deck: PackedVector2Array = hill._support(gate.place)
+			_check(absf(toe.y - Land.foot(deck, toe.x).y - 3.0) < 0.1, label + " rail off ledge")
 	_foundation(hill, gate.place, door.mouth.arch.polygon, label)
 
 
@@ -116,6 +158,13 @@ func _supports(hill) -> void:
 				var top := mesh[i] - Vector2.DOWN * 10.0
 				var low: Vector2 = hill._strut(top)
 				_check(absf(low.y + 15.0 - mesh[i + 3].y) < 1, id + " pier off bank")
+		elif part is Sprite2D and part.texture == Slate.WORKS:
+			works[part.region_rect] = true
+			var size: Vector2 = part.region_rect.size * part.scale
+			var base: float = part.position.y + size.y * 0.08 - part.scale.y * 9.0
+			for u: float in [-0.46, -0.25, 0, 0.25, 0.46]:
+				var at := Land.foot(hill.ground, part.position.x + size.x * u)
+				_check(base >= at.y and part.z_index < -3, id + " ruin hanging over the snow")
 		elif part is Sprite2D and part.texture == Timber.SHEET and part.region_rect == Timber.CUTS[Timber.LANTERN]:
 			# Sample the opaque foot in the atlas, not the bottom of its transparent rectangle.
 			lamps += 1
@@ -260,6 +309,23 @@ func _run() -> void:
 			map._refresh_room_membership()
 			await get_tree().physics_frame
 			_check(map.active.route.id == lane.id, lane.id)
+			if lane.sky == "pump_hall.webp" and not lane.has("print") and lane.category != map.book.DESCENT:
+				var strip := map.active.sky.texture as AtlasTexture
+				_check(strip != null and strip.filter_clip, lane.id + " crops the lake panorama")
+				if strip:
+					var half := strip.atlas.get_height() * 0.5
+					var bank := int(strip.region.position.y >= half)
+					banks[bank] += 1
+					_check(strip.region.position.y > bank * half and strip.region.end.y < (bank + 1) * half,
+						lane.id + " no waterline across the sky")
+			if lane.sky == "alpenglow.webp":
+				var glow := map.active.sky.texture as AtlasTexture
+				_check(glow != null and glow.filter_clip, lane.id + " one row of the horizon")
+				if glow:
+					var half := glow.atlas.get_height() * 0.5
+					var sunlit := glow.region.position.y >= half
+					_check(sunlit or glow.region.end.y < half, lane.id + " single horizon")
+					dawns[lane.id] = [sunlit, map.active.sky.flip_h]
 			if lane.id == "high_court":
 				var console = map.active.marks.whistle_free.main
 				GameManager.set_story_flag("bronze_four_0")
@@ -282,6 +348,15 @@ func _run() -> void:
 	_check(drives.size() == Drive.STATIONS.size() and parked, "all four drives and the delivery")
 	_check(recoveries == 4 and instruments == 4, "all relief passages and instruments")
 	_check(plates.size() == Prints.PLATES.size(), "all assignments")
+	_check(banks == [3, 3], "three ice shores and three wheel galleries: " + str(banks))
+	_check(dawns.get("pale_caldera") == [false, false] and dawns.get("last_orbit") == [true, false]
+			and dawns.get("shadow_cup") == [true, true] and dawns.get("brass_ridge") == [false, true],
+			"the outbound climb and back slope share a dawn")
+	_check(hollows.size() == 4, "lit and concealed entrances in both districts")
+	print("HOLLOWS ", hollows, " TWILIGHT ", dawns.size())
+	for ruin in [Slate.CASCADE, Slate.FLYWHEEL, Slate.COLUMN, Slate.SIPHON]:
+		_check(works.has(ruin), "missing district landmark " + str(ruin))
+	_check(landmarks.get(4, 0) >= 24 and landmarks.get(5, 0) >= 26, "foundry and lunar crossings")
 	for key in Prints.PLATES:
 		_check(plates.get(key, 0) == 2, key + " has a matched entrance and exit")
 	_check(bays > 0 and piers > 0 and lamps > 0, "support survey")

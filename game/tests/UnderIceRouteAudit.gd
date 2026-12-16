@@ -25,6 +25,12 @@ func _run() -> void:
 	_expect(not skip.is_active() and not works.get_node("SkipHatch").get_child(0).disabled, "the east shortcut is physically sealed from above")
 	var clutch := works.get_node("DrumClutch/WorldObject") as Sprite2D
 	var lamp := skip.get_node("Hanger/BoardingLamp") as Sprite2D
+	var pool := lamp.get_node("ReflectedLight") as PointLight2D
+	var head := skip.get_node("LiftTrack").find_child("UpperMount", true, false) as Sprite2D
+	var crown := head.global_position
+	_expect(not pool.enabled and skip._shaft == skip.get_node("LiftTrack")
+		and skip._hook.global_position.is_equal_approx(crown - skip.travel_offset),
+		"the unpowered car hangs below the east bracket with the boarding lamp off")
 	var hook := skip.get_node("Hanger") as Node2D
 	var deck: CollisionShape2D = skip.get_node("Col")
 	var edge := deck.to_global(deck.shape.get_rect().position)
@@ -83,7 +89,7 @@ func _run() -> void:
 	_press_interact()
 	await _frames(5)
 	var hatch := works.get_node("SkipHatch")
-	_expect(GameManager.has_story_flag(flag) and skip.is_active(), "the clutch powers the skip")
+	_expect(GameManager.has_story_flag(flag) and skip.is_active() and pool.enabled, "the clutch powers the skip and its lamp")
 	await _frames(80)
 	_expect(skip.position.y == 1532 and not hatch.get_child(0).disabled, "skip and cover wait for boarding")
 	var before_ride := GameManager.player_hp
@@ -97,6 +103,8 @@ func _run() -> void:
 	_expect(not cave.get_node("PortalToPeak")._is_unlocked(),"new route cannot bypass boss")
 	await _frames(150)
 	_expect(skip.position.y == 790, "the upper stop holds for a return trip")
+	_expect(head.global_position.is_equal_approx(crown) and skip._hook.global_position.is_equal_approx(crown),
+		"the cable reels up to the fixed cantilever")
 	await _ski(rider,3344)
 	await _frames(280)
 	_at("the rider can descend from the upper stop",3344,1480,1510)

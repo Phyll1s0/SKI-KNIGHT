@@ -1,6 +1,7 @@
 extends "res://scripts/patrol/ExpeditionBook.gd"
 
 const Fittings := preload("res://scripts/systems/TrailHardware.gd").Part
+enum Arch { ICE, BELL, GEAR, PIPES }
 
 
 func _init() -> void:
@@ -224,17 +225,17 @@ func _init() -> void:
 		HIDDEN
 	)
 
-	connect_route(chime_shore, RIGHT, empty_cage, LEFT)
-	connect_route(empty_cage, RIGHT, east_bearings, LEFT)
-	connect_route(east_bearings, RIGHT, hearth_bend, LEFT)
-	connect_route(hearth_bend, RIGHT, tooth_cut, LEFT)
+	marked_pass(chime_shore, empty_cage, Arch.ICE)
+	marked_pass(empty_cage, east_bearings, Arch.GEAR)
+	marked_pass(east_bearings, hearth_bend, Arch.BELL)
+	marked_pass(hearth_bend, tooth_cut, Arch.ICE)
 	connect_route(
 		east_bearings, 2, lost_headroom, LEFT, "prism_throws", "", {"part": Parts.PRISM, "hint": "矿灯的光没落到井里。"}
 	)
 	connect_route(lost_headroom, RIGHT, tooth_cut, 4, "", "prism_from_below")
-	connect_route(tooth_cut, RIGHT, ladle_yard, LEFT)
-	connect_route(ladle_yard, RIGHT, gear_fall, LEFT)
-	connect_route(gear_fall, RIGHT, clockwell, LEFT)
+	marked_pass(tooth_cut, ladle_yard, Arch.PIPES)
+	marked_pass(ladle_yard, gear_fall, Arch.GEAR)
+	marked_pass(gear_fall, clockwell, Arch.ICE)
 	connect_route(
 		clockwell,
 		RIGHT,
@@ -242,14 +243,15 @@ func _init() -> void:
 		3,
 		"foundry_test_note",
 		"shaft_cleared",
-		{"part": Parts.TONGUE, "hint": "校音台还没有回声。"}
+		{"part": Parts.TONGUE, "hint": "校音台还没有回声。", "landmark": Arch.BELL}
 	)
 	connect_route(
-		empty_cage, 4, undertone, LEFT, "fault_reversed", "", {"part": Parts.TONGUE, "hint": "吊钟不响，回链不转。"}
+		empty_cage, 4, undertone, LEFT, "fault_reversed", "",
+		{"part": Parts.TONGUE, "hint": "吊钟不响，回链不转。", "landmark": Arch.PIPES}
 	)
-	connect_route(undertone, RIGHT, strike_walk, LEFT)
-	connect_route(strike_walk, RIGHT, upstroke, LEFT)
-	connect_route(upstroke, RIGHT, drawbar, LEFT)
+	marked_pass(undertone, strike_walk, Arch.BELL)
+	marked_pass(strike_walk, upstroke, Arch.GEAR)
+	marked_pass(upstroke, drawbar, Arch.ICE)
 	connect_route(drawbar, 2, hammer_crypt, LEFT)
 	power(empty_cage, 4, "fault_reversed")
 	stop(

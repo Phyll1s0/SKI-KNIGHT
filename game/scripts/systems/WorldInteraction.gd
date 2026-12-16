@@ -112,6 +112,8 @@ func _build_visual() -> void:
 	_visual_root.z_index = -1
 	if visual_style == 3:
 		_add_lantern_reflection()
+	elif _resolved_id == "summit_cable_winch_started":
+		_visual_root.z_index = -3
 	add_child(_visual_root)
 	if visual_style == 1:
 		_flame = Hardware.new()

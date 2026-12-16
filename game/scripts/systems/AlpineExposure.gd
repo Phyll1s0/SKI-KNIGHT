@@ -25,7 +25,7 @@ const GROVES := [
 	[[-172,0,197],[37,3,109],[535,0,135],[855,3,96],[3188,0,185],[3480,3,127],[3920,0,105],[5580,3,118],[7370,0,154]],
 	[[330,1,142],[1060,1,100],[2420,3,115]],
 	[[310,2,149],[1590,2,104],[2510,2,72],[3320,2,128]],
-	[[570,3,82],[1250,5,96],[2200,5,119],[5150,5,72]],
+	[], # Summit outcrops and wind pines sit on surveyed banks in SnowyPeak.
 	[]] # The mine has its own slate and crystal formations, not the outdoor treeline.
 
 static func install(map: Node2D) -> void:
@@ -102,7 +102,17 @@ static func install(map: Node2D) -> void:
 	if zone == 4:
 		shells.append_array(shelves)
 		shelves.clear()
-	for outline in shells: _cut_section(outline, zone, verts, uvs, margins)
+	if zone == 3:
+		# The upper runs actually meet the valley. Paint their solid overhangs
+		# first so the lower bank buries the tips, just like the lift footings.
+		for ledge: Ridge in [map.get_node("ShelfA"), map.get_node("ShelfB")]:
+			var lip := cornice(ledge.transform * ledge.profile, 62.0, ledge.thickness + 20.0)
+			_cut_section(lip, zone, verts, uvs, margins, false, true)
+			ledge.externally_skinned = true
+			ledge.queue_redraw()
+	for outline in shells:
+		var face := past_frame(outline, map._MAP_WIDTH) if zone == 3 else outline
+		_cut_section(face, zone, verts, uvs, margins)
 	for shelf in shelves: _cut_section(shelf, zone, verts, uvs, margins, true)
 	# A gallery is solid only along its lip. Share the valley's snow and world
 	# strata, but never feed its recessed face into pathfinding or prop seating.
@@ -117,7 +127,7 @@ static func install(map: Node2D) -> void:
 			var left := section[0].x
 			var right := section[-1].x
 			var xs: Array[float] = [left, right]
-			if zone in [0, 2, 3]:
+			if zone in [0, 2]:
 				# Taper the underside of a cornice, never the rideable edge.
 				for inset in [8, 20, 43, 64]:
 					if right - left > 2 * inset:
@@ -131,7 +141,7 @@ static func install(map: Node2D) -> void:
 			for x in xs:
 				var top: float = ledge.surface_y(x)
 				var bed := maxf(top + 5.0, Ridge.height_at(ledge.valley_floor, x))
-				if zone in [0, 2, 3]:
+				if zone in [0, 2]:
 					var inset := minf(x - left, right - x)
 					var depth := lerpf(9, ledge.thickness + (30 if zone==0 else 93), smoothstep(0, 64, inset))
 					bed = minf(bed, top + depth)
@@ -193,6 +203,21 @@ static func install(map: Node2D) -> void:
 		tree.self_modulate = Color("#cbd3d8")
 		map.add_child(tree)
 
+# An edge at the camera limit isn't a cliff. Extend the painting only;
+# collisions, the survey and the chart keep the real ends of the track.
+static func past_frame(outline: PackedVector2Array, width: float) -> PackedVector2Array:
+	var face := PackedVector2Array()
+	for i in outline.size():
+		var p := outline[i]
+		# Insert a skirt along the outboard wall. Moving the original corner
+		# would also move the slope underneath the last door or marker.
+		if is_equal_approx(p.x, outline[i-1].x) and (is_zero_approx(p.x) or is_equal_approx(p.x,width)):
+			var extension := Vector2.LEFT * 192.0 if is_zero_approx(p.x) else Vector2.RIGHT * 192.0
+			face.append(outline[i-1] + extension)
+			face.append(p + extension)
+		face.append(p)
+	return face
+
 # A cutaway uses the same strata as the slope outside. It must not contribute
 # a second valley floor to the surface survey or move any actors.
 static func side_route(region: String, bed: PackedVector2Array, shelves: Array[PackedVector2Array], layer := -3) -> MeshInstance2D:
@@ -207,14 +232,14 @@ static func side_route(region: String, bed: PackedVector2Array, shelves: Array[P
 
 # Exposed snow curls under the lip. Only the underside varies, never the
 # collision line or the open gap between two halves of a jump.
-static func cornice(top: PackedVector2Array, taper := 100.0) -> PackedVector2Array:
+static func cornice(top: PackedVector2Array, taper := 100.0, depth := 38.0) -> PackedVector2Array:
 	var shell := top.duplicate()
 	for i in range(top.size()-1,0,-1):
 		var steps := ceili((top[i].x-top[i-1].x)/18.0)
 		for k in steps:
 			var p := top[i].lerp(top[i-1],float(k)/steps)
 			var width := smoothstep(0,taper,minf(p.x-top[0].x,top[-1].x-p.x))
-			shell.append(p+Vector2.DOWN*(5+width*(38+10*sin(p.x*0.025)+5*sin(p.x*0.12))))
+			shell.append(p+Vector2.DOWN*(5+width*(depth+10*sin(p.x*0.025)+5*sin(p.x*0.12))))
 	shell.append(top[0]+Vector2.DOWN*5)
 	return shell
 
@@ -280,6 +305,7 @@ static func _crossings(poly: PackedVector2Array, x: float) -> Array[PackedVector
 	return edges
 
 static func _cut_section(poly: PackedVector2Array, zone: int, verts: PackedVector2Array, uv: PackedVector2Array, margins: PackedColorArray, shelf := false, gallery := false) -> void:
+	var overhang := gallery and zone == 3
 	var ends: Array[Vector3] = []
 	# Only weather a bare cliff face. An internal joint must remain opaque.
 	for i in poly.size():
@@ -307,15 +333,23 @@ static func _cut_section(poly: PackedVector2Array, zone: int, verts: PackedVecto
 					if shelf: powder = clampf(bed*0.45,9,30)
 					var column := PackedVector2Array()
 					var tex := PackedVector2Array()
-					for d: float in [0.0, minf(powder,bed), minf(powder+60,bed), minf(powder+185,bed), bed]:
+					var bands: Array[float] = [0.0, minf(powder,bed), minf(powder+60,bed), minf(powder+185,bed), bed]
+					if overhang:
+						powder = minf(powder, bed * 0.51)
+						bands = [0.0, powder, bed * 0.77, bed - 1.5, bed]
+					for d: float in bands:
 						var margin := 1.0
 						for cliff in ends:
 							var dy := y+d-clampf(y+d,cliff.y,cliff.z)
 							margin = minf(margin, Vector2(x-cliff.x,dy).length()/48.0)
 						var depth := 1.0
-						if gallery:
+						var light := 1.0
+						if overhang:
+							light -= 0.49 * smoothstep(powder * 0.52, bed, d)
+							depth = minf(1.0, (bed - d) / 1.5)
+						elif gallery:
 							depth -= smoothstep(minf(38,bed*0.3), minf(265,bed), d)
-						sides.append(Color(margin,depth,1,1))
+						sides.append(Color(margin,depth,light,1))
 						column.append(Vector2(x,y+d))
 						var v := 0.105 * minf(1.0,d/powder) + 0.86*(1.0-exp(-maxf(0.0,d-powder)/245.0))
 						tex.append(Vector2(x/895.0+0.19,0.008+v))

@@ -7,6 +7,9 @@ const Gate := preload("res://scripts/patrol/RidgeDoor.gd")
 const Relic := preload("res://scripts/systems/TrailRelics.gd")
 const Art := preload("res://scripts/systems/AlpineStructures.gd")
 const Land := preload("res://scripts/patrol/Relief.gd")
+const Lantern := preload("res://scripts/systems/PassLantern.gd")
+const Slate := preload("res://scripts/systems/WindwardSlate.gd")
+const Prints := preload("res://scripts/patrol/SnowPrints.gd")
 
 var route: Dictionary
 var book: Book
@@ -43,11 +46,12 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	world.add_child(self)
 	sky = Sprite2D.new()
 	if route.category == Book.DESCENT:
-		sky.texture = preload("res://scripts/patrol/SnowPrints.gd").return_view(book.chapter)
+		sky.texture = Prints.return_view(book.chapter)
 	elif route.has("print"):
-		sky.texture = preload("res://scripts/patrol/SnowPrints.gd").develop(route.print)
+		sky.texture = Prints.develop(route.print)
 	else:
-		sky.texture = load("res://assets/generated/backgrounds/%s" % route.sky)
+		sky.texture = Prints.panorama(route)
+		sky.flip_h = route.get("look_back", false)
 	sky.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	sky.z_index = -12
 	sky.modulate = Color("#c1d2df")
@@ -61,12 +65,28 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		face.position = Vector2(x, Land.HEIGHT * 0.5)
 		face.shape = wall
 		floor_body.add_child(face)
-		_ridge_end(Land.foot(ground, x), x > 0, 1)
+		if book.chapter == 5:
+			Slate.bed(self, ground, x, Slate.NEEDLE, 241, x == 0)
+		elif book.chapter == 4:
+			Slate.bed(self, ground, x, Slate.ICE, 314, x == 0)
+		else:
+			_ridge_end(Land.foot(ground, x), x > 0, 1)
 	add_child(floor_body)
 	_lowlands.append(ground)
 	for deck in route.decks:
 		_rail("Sill", Array(deck.surface), deck.tile)
-	add_child(Snow.side_route(book.parent_map, _rock, shelves, -3))
+	var bank := Snow.past_frame(_rock, route.width) if book.chapter >= 4 else _rock
+	var cutaway := Snow.side_route(book.parent_map, bank, shelves, -3)
+	if book.chapter == 5:
+		var tint := Color("#c1c8ed")
+		if route.sky == "crown_daybreak.webp":
+			tint = Color("#ffe2d1")
+		elif route.get("sunward", false):
+			tint = Color("#edd4e0")
+		elif route.sky == "alpenglow.webp":
+			tint = Color("#d7ccee")
+		cutaway.material.set_shader_parameter("rock_tint", tint)
+	add_child(cutaway)
 	for pair in route.lifts:
 		var crossing := not is_equal_approx(pair[0].x, pair[1].x)
 		var car := _lift("Counterweight" if crossing else "Funicular", pair[0], pair[1], pair[2] if pair.size() > 2 else "")
@@ -117,6 +137,23 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 # The shaft sits left of the centre of the painted lamp. Sink both edges
 # of the foot under the snow, keeping the post upright even on steep grades.
 func _lantern(x: float, height: float, reverse := false) -> Sprite2D:
+	if book.chapter in [4, 5]:
+		var mine := book.chapter == 4
+		var cut := Lantern.PIT if mine else Lantern.BRASS
+		var lamp := Sprite2D.new()
+		var toe := Vector2(175, 540) if mine else Vector2(106, 579)
+		if reverse: toe.x = cut.size.x - toe.x
+		Lantern.fit(lamp, cut, height * (0.73 if mine else 0.80), toe)
+		lamp.flip_h = reverse
+		lamp.z_index = -4
+		var radius := (102.0 if mine else 68.0) * lamp.scale.x
+		lamp.position = Vector2(x, maxf(_foot(ground,x-radius).y, _foot(ground,x+radius).y) + 2.0)
+		add_child(lamp)
+		# The facing row is a signal circuit, not a permanent pool of light.
+		if not reverse:
+			Lantern.spill(lamp, Lantern.glass(lamp), Vector2(216, 225),
+				Lantern.BLUE if mine else Lantern.AMBER, 0.38)
+		return lamp
 	var scale_factor := height / Timber.CUTS[Timber.LANTERN].size.y
 	var centre := x + (41.0 if reverse else -41.0) * scale_factor
 	var half := 68.0 * scale_factor
@@ -179,9 +216,27 @@ func _steer_air(key: String, opened: bool, flow: Area2D, required: String) -> vo
 func _buttress(port: Dictionary) -> void:
 	const ROCKS := preload("res://assets/generated/foregrounds/sill_mountains.webp")
 	var x: float = port.place.x
+	# The upper gallery already has its own piers. Leave the lower lane open.
+	if book.chapter >= 4 and _foot(ground, x).y - port.place.y > 82.0:
+		return
+	if port.has("landmark"):
+		var crop := Slate.STRATA if book.chapter == 5 else Slate.ICE
+		var at := x + (-101 if port.returning else 101)
+		Slate.bed(self, ground, at, crop, 358 if book.chapter == 5 else 228,
+				not port.returning if book.chapter == 5 else port.returning)
+		return
+	if book.chapter >= 4:
+		# A shaft has shoulders of its own. Keep secret turns and unopened
+		# chutes out of the skyline, with a flank only behind built gates.
+		if not port.deep and (port.spine or port.has("trailhead") or port.has("return_line")):
+			var peak := book.chapter == 5
+			var flank := Slate.NEEDLE if peak else Slate.ICE
+			Slate.bed(self, ground, x + (-86 if port.returning else 86), flank,
+					263 if peak else 238, not port.returning if peak else port.returning)
+		return
 	var face := Sprite2D.new()
 	face.texture = ROCKS
-	var slot: int = [0, 1, 2, 3, 1][book.chapter - 1]
+	var slot: int = book.chapter - 1
 	if port.deep and book.chapter == 1:
 		slot = 3
 	face.region_enabled = true
@@ -197,7 +252,7 @@ func _buttress(port: Dictionary) -> void:
 	face.scale = Vector2(height * 1.24, height) / face.region_rect.size
 	face.position = Vector2(x + (-22 if port.returning else 24), bottom + 58)
 	face.flip_h = port.returning
-	face.modulate = Color("#9eb1c8") if book.chapter != 4 else Color("#8ea7bd")
+	face.modulate = Color("#9eb1c8")
 	face.z_index = -8
 	add_child(face)
 
@@ -442,6 +497,25 @@ func _decorate(index: int) -> void:
 		)
 		pines.flip_h = section.west
 		pines.modulate = Color("#a0b6cb")
+	elif book.chapter == 5:
+		var cell: Rect2 = [Slate.NEEDLE, Slate.STRATA, Slate.RUIN, Slate.STRATA][(index + shape) % 4]
+		Slate.bed(self, ground, x, cell, 148 + shape % 5 * 27, section.west)
+	elif book.chapter == 4:
+		# Keep the jagged ice walls for the ends of the gallery. Here
+		# each district leaves its own low silhouette behind the snow.
+		var cell := Slate.CASCADE
+		if index % 3 != 1:
+			match route.sky:
+				"blue_bell_foundry.webp":
+					cell = Slate.FLYWHEEL if index % 3 == 0 else Slate.SIPHON
+				"hollow_belfry.webp":
+					cell = Slate.COLUMN
+				"pump_hall.webp":
+					cell = Slate.FLYWHEEL if Prints.wheel_house(route.id) else Slate.CASCADE
+				_:
+					cell = Slate.COLUMN if section.west else Slate.ICE
+		var breadth := 160 + shape % 5 * 21 if cell == Slate.ICE else 222 + shape % 5 * 24
+		Slate.bed(self, ground, x, cell, breadth, section.west)
 	else:
 		var crag := Art.place(
 			self,
@@ -469,6 +543,13 @@ func _decorate(index: int) -> void:
 		var low := maxf(_foot(ground, at.x - half).y, _foot(ground, at.x + half).y)
 		at.y = low + 12
 		var prop: Sprite2D
+		if book.chapter in [4, 5]:
+			var stone := Slate.STRATA if u < 0.5 else Slate.NEEDLE
+			if book.chapter == 4:
+				stone = Slate.CRYSTALS if u < 0.5 else Slate.CASCADE
+			Slate.bed(self, ground, at.x, stone,
+				82 + shape % 4 * 12, u > 0.5)
+			continue
 		if book.chapter == 1 and shape % 3:
 			prop = Timber.plant(self, Timber.PINE if shape % 2 else Timber.COPSE, at, 128 + shape % 4 * 29, -6)
 		else:

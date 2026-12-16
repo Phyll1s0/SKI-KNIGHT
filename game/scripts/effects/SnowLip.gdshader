@@ -6,10 +6,10 @@ uniform sampler2D firn : source_color, filter_linear;
 uniform float blend;
 uniform bool anchored_strata = false;
 varying vec2 rock_edge;
-varying float gallery_opacity;
+varying vec2 gallery; // underside opacity and ambient light
 void vertex() {
 	rock_edge = vec2(COLOR.r, VERTEX.y);
-	gallery_opacity = COLOR.g;
+	gallery = COLOR.gb;
 }
 void fragment() {
 	// Stagger the mirrored faces so the strata don't form a chevron at tile edges.
@@ -51,5 +51,5 @@ void fragment() {
 	float edge = smoothstep(0.0,0.28,d)*strata;
 	float coverage = smoothstep(edge-0.06,edge+0.03,rock_edge.x+0.04);
 	float bevel = smoothstep(edge,edge+0.18,rock_edge.x);
-	COLOR = vec4(crest*mix(0.73,1.0,max(bevel,ice)),stone.a*coverage*gallery_opacity);
+	COLOR = vec4(crest*mix(0.73,1.0,max(bevel,ice))*gallery.y,stone.a*coverage*gallery.x);
 }

@@ -34,6 +34,21 @@ static func develop(mark: String) -> Texture2D:
 	return _band(load("res://assets/generated/backgrounds/%s_expeditions.webp" % plate[0]), plate[1], 3)
 
 
+static func wheel_house(id: String) -> bool:
+	return id in ["east_bearings", "bone_scale", "west_heat"]
+
+
+static func panorama(route: Dictionary) -> Texture2D:
+	var sheet := load("res://assets/generated/backgrounds/%s" % route.sky) as Texture2D
+	if route.sky == "pump_hall.webp":
+		# The shaft stitches the two banks horizontally. Here a room sees
+		# only one bank, or the upper lake would hang over the player's head.
+		return _band(sheet, int(wheel_house(route.id)), 2)
+	if route.sky == "alpenglow.webp":
+		return _band(sheet, int(route.get("sunward", false)), 2)
+	return sheet
+
+
 static func return_view(chapter: int) -> Texture2D:
 	if chapter <= 3:
 		return _band(load("res://assets/generated/backgrounds/return_highlands.webp"), chapter - 1, 3)

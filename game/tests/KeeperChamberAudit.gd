@@ -37,6 +37,11 @@ func _run() -> void:
 		KeybindManager.prompt_changed.emit()
 		_expect(back.locked() and back.rider == null and back.mouth.barrier.visible,
 			chapter + " keeps the painted threshold shut when prompts refresh")
+		var window: ShaderMaterial = back.mouth._window
+		if chapter in ["IceCave", "SnowyPeak"]:
+			var surface = back.mouth.rock if back.mouth.rock != null else back.mouth
+			_expect(window != null and window == surface.material and window.get_shader_parameter("boarded"),
+				chapter + " sealed door hides the other side")
 		_expect(not back.can_focus() and SoundManager._score_key==cue,chapter+" seals and scores the duel")
 		var boss = map.get_node({"BlizzardHighlands":"FrozenGuardBoss","IceCave":"AvalancheGiantBoss","SnowyPeak":"SnowKingBoss"}[chapter])
 		_expect(not map.get_node("HUD").has_method("_draw_keeper") and boss.hp > 0, chapter+" does not expose the active keeper gauge")
@@ -69,6 +74,8 @@ func _run() -> void:
 		await _frames(950 if chapter == "SnowyPeak" else 450)
 		_expect(GameManager.has_story_flag(info[4]) and back.can_focus() and SoundManager._score_key==chapter,chapter+" restores the exit and chapter score")
 		_expect(not back.locked() and not back.mouth.barrier.visible, chapter + " clears the seal with the collision")
+		if window != null:
+			_expect(not window.get_shader_parameter("boarded"), chapter + " sees through the open door")
 		_expect(InteractionFocus.focused==back,chapter+" return door has input focus")
 		_press_interact()
 		await _frames(30)

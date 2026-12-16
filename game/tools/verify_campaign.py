@@ -91,8 +91,8 @@ def main():
         cases = [(test.stem, ["res://tests/" + test.name]) for test in tests]
         if any(test.stem == "HomecomingAudit" for test in tests):
             cases.append(("HomecomingAudit (keyboard)", ["res://tests/HomecomingAudit.tscn", "--", "keyboard"]))
-            cases.append(("HomecomingAudit (keyboard, rematches)",
-                          ["res://tests/HomecomingAudit.tscn", "--", "keyboard", "retry"]))
+            cases.append(("HomecomingAudit (keyboard, rematches, lifts)",
+                          ["res://tests/HomecomingAudit.tscn", "--", "keyboard", "retry", "lifts"]))
         if any(test.stem == "MailCoachAudit" for test in tests):
             cases.append(("MailCoachAudit (keyboard)", ["res://tests/MailCoachAudit.tscn", "--", "keyboard"]))
         if any(test.stem == "CourseRunAudit" for test in tests):

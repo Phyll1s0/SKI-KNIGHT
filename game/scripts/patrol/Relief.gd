@@ -108,7 +108,7 @@ static func foot(bed: PackedVector2Array, x: float) -> Vector2:
 # Fit the base to the occupied snow surface. A ray can find a lower road
 # through a one-way bridge. Keep the lintel and the machinery level.
 static func fit_stonework(
-	stone: Polygon2D, sill: Vector2, deck: PackedVector2Array, cut: Rect2, height: float
+	stone: Polygon2D, sill: Vector2, deck: PackedVector2Array, cut: Rect2, height: float, axis := 0.5
 ) -> void:
 	var width := height * cut.size.x / cut.size.y
 	var points := PackedVector2Array()
@@ -116,11 +116,14 @@ static func fit_stonework(
 	var faces: Array[PackedInt32Array] = []
 	for i in 17:
 		var t := i / 16.0
-		var x := (t - 0.5) * width
+		var x := (t - axis) * width
 		var rise := foot(deck, sill.x + x).y - sill.y
+		# On a steep shoulder, lift the upper stones with the base rather
+		# than compressing the entire grade into the bottom third.
+		var lift := rise - clampf(rise, -height * 0.20, height * 0.25)
 		for v: float in [0.0, 0.63, 1.0]:
 			var y := (v - 1.0) * height + SINK
-			points.append(Vector2(x, y + rise * smoothstep(0.56, 1.0, v)))
+			points.append(Vector2(x, y + lerpf(lift, rise, smoothstep(0.56, 1.0, v))))
 			texels.append(cut.position + cut.size * Vector2(t, v))
 		if i > 0:
 			for j in 2:

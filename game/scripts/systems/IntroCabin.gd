@@ -1,6 +1,8 @@
 extends "res://scripts/systems/BaseMap.gd"
 
 const Foothills := preload("res://scripts/systems/FoothillVista.gd")
+const JOINERY := preload("res://assets/generated/foregrounds/hearth_joinery.webp")
+const Lantern := preload("res://scripts/systems/PassLantern.gd")
 const PANES := [Rect2(357, 170, 478, 427), Rect2(1699, 318, 102, 140)]
 @onready var _flurries := Node2D.new()
 @onready var _bell: Area2D = $PracticeBell
@@ -35,9 +37,13 @@ func _ready() -> void:
 	$MapLoft.z_index = -2
 	$LoftStep.z_index = -2
 	var scenery := Node2D.new()
+	scenery.name = "Joinery"
+	scenery.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	scenery.z_index = -4
 	scenery.draw.connect(_draw_joinery.bind(scenery))
 	add_child(scenery)
+	if homecoming:
+		Lantern.spill(self, Vector2(293, 702), Vector2(346, 163), Lantern.AMBER, 0.34, -10, -3)
 
 func _draw_cord() -> void:
 	_bell.draw_line(Vector2.ZERO, Vector2(0, 134), Color("#231515"), 4, true)
@@ -100,25 +106,20 @@ func _draw_glass() -> void:
 
 
 func _draw_joinery(c: Node2D) -> void:
-	const TIMBER := Color("#442c26")
-	const LIGHT := Color("#b8764b")
-	c.draw_rect(Rect2(-16,818,1310,260),Color("#131822"))
 	var timber: Texture2D = $Background.texture
-	# Leave the action cue a clear strip of floor below the rider's skis.
-	c.draw_texture_rect_region(timber, Rect2(0,818,1186,25), Rect2(0,796,1881,40))
-	for x in [240, 400, 473, 551, 627, 946]:
-		var y := 710 if x < 451 else (641 if x < 603 else 564)
-		c.draw_texture_rect_region(timber, Rect2(x - 6, y, 12, 790 - y), Rect2(197,406,30,350))
-		c.draw_line(Vector2(x - 5,y),Vector2(x - 5,789),LIGHT,1.5)
-		var dx := 30 if x in [240,473,627] else -30
-		c.draw_line(Vector2(x,y + 45),Vector2(x + dx,y + 8),TIMBER,7,true)
-	for plank: Rect2 in [Rect2(219,710,202,14), Rect2(451,641,122,15), Rect2(603,564,370,17)]:
-		c.draw_rect(Rect2(plank.position + Vector2.DOWN * 3, plank.size), Color("#100e1777"))
-		c.draw_texture_rect_region(timber, plank, Rect2(293,615,594,36))
-		for side in [plank.position.x + 9, plank.end.x - 9]:
-			c.draw_circle(Vector2(side, plank.get_center().y), 1.5, TIMBER)
-			c.draw_circle(Vector2(side, plank.get_center().y - 1), 1.0, LIGHT)
-	for x in [615, 729, 844, 960]:
-		c.draw_texture_rect_region(timber, Rect2(x - 4, 525, 8, 39), Rect2(198, 410, 26, 179))
-	c.draw_texture_rect_region(timber, Rect2(604, 518, 368, 8), Rect2(312, 616, 548, 31))
-	c.draw_line(Vector2(1042,790),Vector2(1165,790),Color("#fff2cf"),2,true)
+	c.draw_texture_rect_region(timber, Rect2(0, 818, 1186, 25), Rect2(0, 796, 1881, 40))
+	var floor_y: float = $Floor.position.y - $Floor/CollisionShape2D.shape.size.y * 0.5
+	var top: Vector2 = $Table/CollisionShape2D.shape.size
+	_furnish(c, $Table.position - top * 0.5, top.x, floor_y, Rect2(1001, 121, 523, 187), 13)
+	_furnish(c, $LoftStep.position, $LoftStep.profile[-1].x, floor_y, Rect2(1101, 363, 308, 465), 6)
+	_furnish(c, $MapLoft.position, $MapLoft.profile[-1].x, floor_y, Rect2(8, 86, 962, 844), 182)
+	c.draw_texture_rect_region(JOINERY, Rect2(1040, floor_y - 5, 124, 9), Rect2(990, 880, 530, 44))
+
+
+# Pin the usable top to the collision surface, leaving the rail above it.
+func _furnish(c: Node2D, top: Vector2, span: float, floor_y: float, cell: Rect2, rail: float) -> void:
+	var scale_y := (floor_y + 1.0 - top.y) / (cell.size.y - rail)
+	var target := Rect2(top - Vector2.DOWN * rail * scale_y, Vector2(span, cell.size.y * scale_y))
+	c.draw_texture_rect_region(JOINERY, Rect2(target.position + Vector2(4, 3), target.size),
+			cell, Color("#120d195c"))
+	c.draw_texture_rect_region(JOINERY, target, cell)

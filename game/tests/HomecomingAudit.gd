@@ -4,6 +4,7 @@ const Voice := preload("res://scripts/ui/TrailVoice.gd")
 # Full, input-only run. The default pad route takes the high line; passing
 # -- keyboard checks the ordinary valley descent with the same four fights.
 # -- retry takes one real loss per chamber before playing to win.
+# -- lifts stops to power the winch and takes both summit lifts.
 const BUTTONS := {
 	KEY_D: JOY_BUTTON_DPAD_RIGHT, KEY_A: JOY_BUTTON_DPAD_LEFT, KEY_S: JOY_BUTTON_LEFT_STICK,
 	KEY_SPACE: JOY_BUTTON_A, KEY_ENTER: JOY_BUTTON_A, KEY_ESCAPE: JOY_BUTTON_START,
@@ -582,9 +583,48 @@ func _fight(boss, actor: String) -> void:
 			"an exit from the local detection circle cannot cancel the charge")
 		_expect(counts.has("PHASE2_RAGE"), "the crown enters its second phase")
 
+func _ride_summit_lifts() -> bool:
+	var map := rider.get_parent()
+	var west := map.get_node("CableCar1") as AnimatableBody2D
+	var east := map.get_node("CableCar2") as AnimatableBody2D
+	await _stop_at(3650)
+	for lift in [west, east]:
+		var rig := lift.get_node("LiftTrack") as Node2D
+		var arm := rig.find_child("Windlass",true,false) as Sprite2D
+		var axle: Vector2 = lift._end + (lift._hook.global_position - lift.global_position)
+		_expect(arm != null and arm.global_position.is_equal_approx(axle) and lift._shaft == rig,
+			"the fixed crane takes up the line above the basket")
+		_expect(not lift.get_node("Hanger/BoardingLamp/ReflectedLight").enabled and not lift._dock_light.enabled
+			and lift._mooring.material != null, "no power before the winch")
+	await _tap(KEY_F)
+	if not GameManager.has_story_flag("summit_cable_winch_started"):
+		_fail("the winch cannot be reached on skis")
+		return false
+	for lift in [west, east]:
+		_expect(lift.get_node("Hanger/BoardingLamp/ReflectedLight").enabled and lift._dock_light.enabled
+			and lift._mooring.material == null, "the winch lights the dock and moving lamps together")
+		var stop: Vector2 = lift.position + lift.travel_offset
+		await _stop_at(roundi(lift.position.x))
+		for frame in 360:
+			await _frames(1)
+			if lift.position.is_equal_approx(stop): break
+		if not lift.position.is_equal_approx(stop) or not rider.is_on_floor() or rider.position.y > stop.y:
+			_fail("lost a rider at " + str(lift.name))
+			return false
+		_hold([KEY_D])
+		for frame in 180:
+			await _frames(1)
+			if rider.position.x > stop.x + 145: break
+		if rider.position.x <= stop.x + 145 or rider.position.y > 435 or not rider.is_on_floor():
+			_fail("cannot ski off " + str(lift.name))
+			return false
+	return true
+
 func _descend() -> void:
 	var before := GameManager.player_hp
-	var lips := [4060, 5520] if pad else []
+	var lifts := OS.get_cmdline_user_args().has("lifts")
+	if lifts and not await _ride_summit_lifts(): return
+	var lips := [4060, 5520] if pad and not lifts else []
 	var release := -1
 	_hold([KEY_D])
 	for frame in 1200:
@@ -605,7 +645,7 @@ func _descend() -> void:
 		_fail("the unbroken descent must end at the victory screen")
 		return
 	_expect(rider.position.x < 7810.0 and is_zero_approx(rider.velocity.x), "the rider brakes before the village wall even with the direction held")
-	_expect(GameManager.has_story_flag("summit_high_snow_line_complete") == pad,
+	_expect(GameManager.has_story_flag("summit_high_snow_line_complete") == (pad and not lifts),
 		"only crossing both ridges awards the high line")
 	await _tap(KEY_ENTER)
 	if not await _arrive("EndingVillage"): return
@@ -631,6 +671,8 @@ func _descend() -> void:
 	get_tree().quit(0 if failures.is_empty() else 1)
 
 func _visit_home() -> bool:
+	var street = rider.get_parent().get_node("Foothills")
+	_expect(street.homeward and street.snow_color() != street.DAY, "the descent ends in a twilight or moonlit village")
 	var before := StoryLogManager.get_read_count()
 	var echo := GameManager.has_story_flag("home_bell_answered")
 	await _stop_at(116)
@@ -638,6 +680,8 @@ func _visit_home() -> bool:
 	await _tap(KEY_F)
 	if not await _arrive("IntroCabin"): return false
 	var cabin := rider.get_parent()
+	_expect(cabin.has_node("Joinery") and not cabin.has_node("PaperNote/TrailProp/SnowContact"),
+		"the table stays dry after the descent")
 	_expect(cabin.has_node("Supper") and not cabin.has_node("CabinControls"), "the two bowls replace the tutorial on return")
 	await _stop_at(318)
 	_expect(InteractionFocus.focused == cabin.get_node("PaperNote"), "the first letter can still be collected")

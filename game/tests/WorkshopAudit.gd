@@ -67,6 +67,29 @@ func _cross(door, destination: String) -> void:
 	Input.action_release("brake")
 	_expect(GameManager.current_room_id==destination,"expected "+destination+" got "+GameManager.current_room_id)
 
+func _check_cutaway(wing, well, prefix: String) -> void:
+	const Land := preload("res://scripts/patrol/Relief.gd")
+	const Wayside := preload("res://scripts/patrol/WaysideMouth.gd")
+	var high = wing.get_node("UpperGallery")
+	_expect(high.externally_skinned and wing.has_node("ExposedMountainside"),
+		prefix+" one snowline for the upper gallery")
+	var entry := PackedVector2Array(well.route.ledges[2 if wing.style == 2 else 1])
+	var gates := [well.get_node("WorkshopGate0"), well.get_node("WorkshopGate1")]
+	for i in 2:
+		var outside = gates[i]
+		for gate in [outside, outside.other]:
+			_expect(gate.mouth is Wayside and not gate.has_node("Insignia"),prefix+" uncovered arch")
+			if not gate.mouth is Wayside: continue
+			var door = gate.mouth
+			_expect(door.arch.texture == outside.mouth.arch.texture and door.arch.uv == outside.mouth.arch.uv,
+				prefix+" same landmark on both sides")
+			_expect(door.barrier.visible == (i == 1),prefix+" only the return gate is barred")
+			var deck: PackedVector2Array = wing.snow if gate != outside else (
+				entry if i == 0 else PackedVector2Array(well.route.bed))
+			for index in range(2,door.arch.polygon.size(),3):
+				var foot: Vector2 = door.arch.polygon[index] + gate.position
+				_expect(absf(foot.y - Land.foot(deck,foot.x).y - Land.SINK) < 0.1, prefix+" jamb follows its own ledge")
+
 func _route(map) -> void:
 	var p = map._player
 	var well = map.get_node("MountainWell")
@@ -75,6 +98,7 @@ func _route(map) -> void:
 	var gate = well.get_node("WorkshopGate0")
 	var exit = well.get_node("WorkshopGate1")
 	var prefix: String = "rescue_"+well.route.key+"_"
+	if wing.style != 0: _check_cutaway(wing,well,prefix)
 	var checkpoint: Vector2 = GameManager.respawn_position
 	_expect(exit.locked() and wing.get_node("Gate1").locked(),"no reverse route before duel")
 	p.travel_rescue_passage(gate.global_position+Vector2.UP*32)
@@ -140,6 +164,8 @@ func _route(map) -> void:
 	Input.action_release("attack")
 	await _frames(36)
 	_expect(GameManager.has_story_flag(wing.flag) and not exit.locked(),prefix+" award and unlock")
+	_expect(not exit.mouth.barrier.visible and not exit.other.mouth.barrier.visible,
+		prefix+" both shutters lift on the award")
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
 	_expect(data.story_flags.has(wing.flag) and GameManager.respawn_position==checkpoint,prefix+" saved without moving checkpoint")
 	_expect(GameManager.gold==purse+reward and int(data.gold)==GameManager.gold,prefix+" single saved reward")

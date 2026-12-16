@@ -6,7 +6,7 @@ extends "res://scripts/systems/BaseMap.gd"
 const _MAP_VISUAL_HELPER := preload("res://scripts/systems/MapVisualHelper.gd")
 const _WIND_COLUMN_SCENE := preload("res://scenes/systems/WindColumn.tscn")
 const _SUMMIT_SURFACE_TEXTURE := "res://assets/generated/terrain/summit_dawn_surface.png"
-const _SUMMIT_FOREGROUND_TEXTURE := "res://assets/generated/foregrounds/summit_crown_foreground.png"
+const Slate := preload("res://scripts/systems/WindwardSlate.gd")
 const _MAP_WIDTH := 8000.0
 
 @export var peak_wind_force: float = 160.0    # Zone1-3 极风
@@ -25,7 +25,8 @@ const _FINAL_ARENA_TRIGGER_NAME := "FinalBossArenaTrigger"
 const _DESCENT_TRIAL_FLAG := "summit_high_snow_line_complete"
 const FLAG_WALK := [
 	[Vector2(5090,326), Vector2(5325,308), Vector2(5555,319), Vector2(5735,347)],
-	[Vector2(5850,358), Vector2(5995,367), Vector2(6140,386), Vector2(6250,401)],
+	# The lift slides into a level berth shared with the last 200 px of the bridge.
+	[Vector2(5850,358), Vector2(5908,366), Vector2(6000,392), Vector2(6050,401), Vector2(6250,401)],
 ]
 const _DESCENT_TRIAL_START_X := 4140.0
 const _DESCENT_TRIAL_START_WINDOW_END_X := 4420.0
@@ -65,9 +66,6 @@ func _ready() -> void:
 	_ensure_final_boss_arena_layout()
 	_ensure_descent_route_options()
 	preload("res://scripts/systems/AlpineExposure.gd").install(self)
-	var foothills := preload("res://scripts/systems/FoothillVista.gd").new()
-	foothills.z_index = -12
-	add_child(foothills)
 	_ensure_descent_status_ui()
 	_ensure_final_ending_visuals()
 	_configure_final_boss_flow()
@@ -150,58 +148,30 @@ func _add_peak_macro_world() -> void:
 		return
 	var world := Node2D.new()
 	world.name = "GeneratedPeakWorld"
-	world.z_index = -18
 	add_child(world)
-	_MAP_VISUAL_HELPER.add_region_foreground_set(
-		world,
-		"SummitCrownForegroundSet",
-		_SUMMIT_FOREGROUND_TEXTURE,
-		[
-			{"position": Vector2(1070, 760), "scale": 0.34, "z_index": -2},
-			{"position": Vector2(3500, 190), "scale": 0.46, "z_index": -2},
-			{"position": Vector2(6120, 580), "scale": 0.36, "flip_h": true, "z_index": -2},
-		],
-		4,
-		Rect2(0, 40, _MAP_WIDTH, 900),
-		Color(1.0, 0.86, 0.52, 0.42)
-	)
-
-
-	for drift in [
-		["BaseSnowShelf", Vector2(520, 902), 960.0, 82.0],
-		["RidgeSnowLedge", Vector2(1800, 764), 1080.0, 78.0],
-		["SummitSnowCrown", Vector2(3320, 342), 1280.0, 88.0],
-		["ValleyMistA", Vector2(4680, 790), 780.0, 78.0],
-		["ValleyMistB", Vector2(6060, 748), 820.0, 74.0],
-		["FinalRunoutMist", Vector2(7500, 966), 980.0, 84.0],
-	]:
-		_MAP_VISUAL_HELPER.add_snow_drift(
-			world,
-			String(drift[0]),
-			drift[1],
-			float(drift[2]),
-			float(drift[3]),
-			Color(0.86, 0.96, 1.0, 0.22),
-			-5
-		)
-
-	for spire in [
-		["SummitFangA", Vector2(3120, 334), 64.0, 190.0],
-		["SummitFangB", Vector2(3740, 334), 72.0, 220.0],
-		["ValleyFangA", Vector2(4480, 778), 54.0, 160.0],
-		["ValleyFangB", Vector2(6200, 736), 62.0, 180.0],
-		["RunoutFang", Vector2(7920, 958), 48.0, 150.0],
-	]:
-		_MAP_VISUAL_HELPER.add_ice_spire(
-			world,
-			String(spire[0]),
-			spire[1],
-			float(spire[2]),
-			float(spire[3]),
-			Color(0.76, 0.92, 1.0, 0.24),
-			-4
-		)
-	_MAP_VISUAL_HELPER.add_wind_streaks(world, "PeakJetstream", _MAP_WIDTH, 70.0, 960.0, 96, Vector2(190.0, -46.0), Color(0.86, 0.95, 1.0, 0.16), -2)
+	var approach: PackedVector2Array = $SummitSpine/Profile.polygon.slice(0, -2)
+	var return_run: PackedVector2Array = $HomewardRun/Profile.polygon.slice(0, -2)
+	Slate.bed(world, approach, 210, Slate.STRATA, 188)
+	Slate.bed(world, approach, 724, Slate.NEEDLE, 145, true)
+	Slate.bed(world, approach, 1050, Slate.STRATA, 235)
+	Slate.bed(world, approach, 1570, Slate.RUIN, 199)
+	Slate.bed(world, approach, 2362, Slate.NEEDLE, 178)
+	Slate.bed(world, return_run, 3175, Slate.STRATA, 342, true)
+	Slate.bed(world, return_run, 3582, Slate.RUIN, 172)
+	Slate.bed(world, return_run, 3790, Slate.STRATA, 181)
+	Slate.bed(world, return_run, 4815, Slate.PINE, 226)
+	Slate.bed(world, return_run, 5660, Slate.NEEDLE, 134)
+	Slate.bed(world, return_run, 6315, Slate.STRATA, 185)
+	Slate.bed(world, return_run, 6920, Slate.PINE, 216, true)
+	# Only the real broken crown appears, at the post-duel inscription.
+	var flurries := Node2D.new()
+	flurries.name = "SummitCrownForegroundSet"
+	flurries.z_index = -9
+	world.add_child(flurries)
+	_MAP_VISUAL_HELPER.add_region_particles(flurries, 4,
+		Rect2(0, 40, _MAP_WIDTH, 900), Color(1.0, 0.88, 0.61, 0.32))
+	_MAP_VISUAL_HELPER.add_wind_streaks(world, "PeakJetstream", _MAP_WIDTH, 70.0, 960.0,
+		34, Vector2(126.0, -28.0), Color(0.86, 0.95, 1.0, 0.10), -8)
 
 
 func _configure_final_boss_flow() -> void:
@@ -342,6 +312,7 @@ func _ensure_descent_route_options() -> void:
 	for segment in FLAG_WALK:
 		var rail := preload("res://scripts/systems/SnowCrossing.gd").new()
 		rail.position = segment[0]
+		rail.z_index = -1
 		rail.profile = rail.transform.affine_inverse() * PackedVector2Array(segment)
 		rail.rope_rail = true
 		routes.add_child(rail)
@@ -507,7 +478,6 @@ func _ensure_final_boss_arena_layout() -> void:
 		false
 	))
 	_add_final_boss_trigger(arena)
-	_dress_summit_court()
 
 func _make_final_boss_gate(
 	node_name: String,
@@ -548,12 +518,6 @@ func _add_final_boss_trigger(arena: Node) -> void:
 	trigger.add_child(collision)
 	trigger.body_entered.connect(_on_final_boss_trigger_body_entered)
 	arena.add_child(trigger)
-
-func _dress_summit_court() -> void:
-	const ART := preload("res://scripts/systems/AlpineStructures.gd")
-	var wall := $SummitTempleVista as Node2D
-	ART.place(wall,"WestButtress",ART.CRAG,Vector2(3050,329),Vector2(108,206),Color("#99aabb"))
-	ART.place(wall,"EastButtress",ART.STONE_PIER,Vector2(3532,326),Vector2(78,246),Color("#95a4b6"))
 
 func _ensure_final_ending_visuals() -> void:
 	if has_node("GeneratedFinalEndingVisuals"):

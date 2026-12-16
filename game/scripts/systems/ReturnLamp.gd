@@ -7,7 +7,8 @@ const FLAGS := [
 ]
 const STATIONS := ["山口", "营地", "风门", "矿井", "缆车"]
 const Hardware := preload("res://scripts/systems/TrailHardware.gd")
-const HANG_AT := Vector2(0, 32)
+const Lantern := preload("res://scripts/systems/PassLantern.gd")
+const HANG_AT := Vector2.ZERO
 const FLASH := Color(1.60, 1.38, 1.12)
 const MOON := Color("#a0dbff")
 const AMBER := Color("#ffc157")
@@ -17,6 +18,7 @@ var hanging := false
 var lit := false
 var _gleam: Sprite2D
 var _swing: Tween
+var _spill: PointLight2D
 
 func _ready() -> void:
 	lit = GameManager.has_story_flag(FLAGS[station])
@@ -26,13 +28,25 @@ func _ready() -> void:
 	lamp.grounded = not hanging
 	lamp.position = HANG_AT if hanging else Vector2(-22, 45)
 	add_child(lamp)
+	if hanging:
+		# The ring is the pivot. Both the painted chain and its light swing with it.
+		Lantern.fit(lamp, Lantern.PENDANT, 53, Vector2(158, 10))
+		_spill = Lantern.spill(lamp, Lantern.glass(lamp), Vector2(102, 118),
+			Lantern.AMBER, 0.46, -5, -4)
+	_apply_lamp()
+
+func _apply_lamp() -> void:
 	lamp.set_lit(lit)
+	if _spill:
+		_spill.enabled = lit
+		_spill.color = Lantern.AMBER
+		_spill.energy = 0.46
 
 func _on_flag_changed(flag: String, value: bool) -> void:
 	if flag == FLAGS[station]:
 		lit = value
 		if not _swing or not _swing.is_running():
-			lamp.set_lit(lit)
+			_apply_lamp()
 
 # A lit station still needs to answer visibly. The lamp moves about its hook,
 # while the permanent light remains a property of the station, not the tune.
@@ -51,6 +65,8 @@ func answer(moonlight: bool) -> void:
 		_swing.kill()
 	lamp.set_lit(true)
 	_gleam.modulate = MOON if moonlight else AMBER
+	_spill.enabled = true
+	_spill.color = _gleam.modulate
 	_ring(0.0, moonlight)
 	_gleam.show()
 	_swing = create_tween()
@@ -59,11 +75,10 @@ func answer(moonlight: bool) -> void:
 
 func _ring(t: float, moonlight: bool) -> void:
 	var angle := sin(t * TAU) * (1.0 - t) * (-0.29 if moonlight else 0.39)
-	var drop := Vector2.DOWN * Hardware.SIZES[Hardware.Part.PENDANT].y
 	lamp.rotation = angle
-	lamp.position = HANG_AT - drop + drop.rotated(angle)
 	modulate = FLASH.lerp(Color.WHITE, t)
-	_gleam.position = lamp.position + Vector2(0, -14).rotated(angle)
+	_spill.energy = lerpf(1.08, 0.46 if lit else 0.0, t)
+	_gleam.position = lamp.transform * Lantern.glass(lamp)
 	_gleam.scale = Vector2.ONE * (1.0 + sin(t * PI) * 0.56)
 	_gleam.modulate.a = 0.92 * (1.0 - smoothstep(0.18, 1.0, t))
 
@@ -72,4 +87,4 @@ func _settle() -> void:
 	lamp.rotation = 0.0
 	lamp.position = HANG_AT
 	modulate = Color.WHITE
-	lamp.set_lit(lit)
+	_apply_lamp()
