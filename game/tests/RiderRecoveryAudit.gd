@@ -138,11 +138,40 @@ func _run() -> void:
 	_expect(p._stagger_timer==0 and p.velocity.y>=0 and p.velocity.y<=falling,"airborne projectiles do not reverse a fall or lock steering")
 	await _air_trials(p)
 	await _work_trials(p)
+	await _link_trials(p)
 	p.free()
 	await _frames(130)
 	for fault in failures: push_error(fault)
 	if failures.is_empty(): print("RIDER_RECOVERY_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _link_trials(p: CharacterBody2D) -> void:
+	for action in ["pivot", "attack", "jump"]:
+		p.travel_rescue_passage(Vector2(220,376))
+		Input.action_press("move_right")
+		await _frames(10)
+		p.velocity.x = 400
+		await _frames(3)
+		if action == "pivot":
+			Input.action_release("move_right")
+			Input.action_press("move_left")
+		else:
+			Input.action_press(action)
+		var frames := {}
+		for tick in (75 if action == "jump" else 23):
+			await _frames(1)
+			if action == "attack" and tick == 2: Input.action_release(action)
+			if action == "jump" and tick == 16: Input.action_release(action)
+			if p.sprite.frame >= 60: frames[p.sprite.frame] = true
+		Input.action_release("move_left")
+		Input.action_release("move_right")
+		var expected := [60,61,62,63,64,65]
+		if action == "attack": expected = [66,67,68,78,79,80,81,69,82,70,83,71]
+		if action == "jump": expected = [72,73,74,75,76,77]
+		for key in expected:
+			_expect(frames.has(key), action + " missed " + str(key) + " in " + str(frames.keys()))
+		await _frames(32)
+
 
 func _work_trials(p: CharacterBody2D) -> void:
 	p.travel_rescue_passage(Vector2(440,376))

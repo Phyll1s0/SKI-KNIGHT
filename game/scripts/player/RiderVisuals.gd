@@ -17,12 +17,16 @@ const COLLAR := [
 	Vector2(182,64),Vector2(173,85),Vector2(173,75),Vector2(177,66),Vector2(170,54),Vector2(161,75),
 	Vector2(157,79),Vector2(144,84),Vector2(153,86),Vector2(164,79),Vector2(161,71),Vector2(158,67),
 	Vector2(167,73),Vector2(166,78),Vector2(155,67),Vector2(124,78),Vector2(119,78),Vector2(163,76),
-	Vector2(135,82),Vector2(124,85),Vector2(162,75),Vector2(158,73),Vector2(152,64),Vector2(155,70)]
+	Vector2(135,82),Vector2(124,85),Vector2(162,75),Vector2(158,73),Vector2(152,64),Vector2(155,70),
+	Vector2(161,76),Vector2(158,77),Vector2(136,79),Vector2(133,76),Vector2(127,80),Vector2(121,78),
+	Vector2(166,86),Vector2(159,85),Vector2(156,87),Vector2(159,87),Vector2(151,87),Vector2(159,90),
+	Vector2(162,92),Vector2(170,64),Vector2(137,101),Vector2(144,74),Vector2(150,110),Vector2(159,82),
+	Vector2(157,84),Vector2(164,86),Vector2(158,85),Vector2(162,84),Vector2(162,84),Vector2(160,84)]
 
 const _ANIM_SEQUENCES := {
 	"jump_edge":[5,52,3,49,4,42,6],
-	"jump_idle":[50,4,42,6], "jump_fast":[49,4,42,6], "jump_again":[6,43,7,44,3,37,22,37,3,44,7,43,6],
-	"land_fast":[7,51,5,52,3,53,20],
+	"jump_idle":[50,4,42,6], "jump_fast":[72,77,73,73,74], "jump_again":[6,43,7,44,3,37,22,37,3,44,7,43,6],
+	"fall_fast":[74,72,77,75], "land_fast":[75,77,72,76,76,72,77,3,38,22],
 	"idle":[0], "glide":[1,31,2,32,20,33,23,34], "ski":[20,35,21,36,22,37,3,38,22,39,23,40],
 	"run":[1,25,16,26,17,27,18,28,19,29,2,30],
 	"unbrace":[5,54,1,24,0], "rise":[2,31,1,24,0],
@@ -35,7 +39,7 @@ const _ANIM_SEQUENCES := {
 	"hurt":[54,5,51,7,51,5,54,1], "dead":[7],
 }
 const _ANIM_FRAME_SECONDS := {
-	"jump_edge":0.033, "jump_idle":0.038,"jump_fast":0.038,"land_fast":0.021,
+	"jump_edge":0.033, "jump_idle":0.038,"jump_fast":0.038,"fall_fast":0.054,"land_fast":0.016,
 	"rise":0.026,"unbrace":0.035,"sheathe":0.027,
 	"idle":0.36,"glide":0.08,"ski":0.0525,"run":0.0475,"brake":0.04,"jump":0.038,
 	"fall":0.07,"land":0.021,"gather":0.027,"hurt":0.033,"dead":0.18,
@@ -55,6 +59,7 @@ var skis: Skis
 var shoulder := Vector2.ZERO
 var wrist := Vector2.ZERO
 var _previous := -1
+var _pivot := -1.0
 var _bend := ShaderMaterial.new()
 
 func _init(image: Sprite2D, boards: Skis, player: AnimationPlayer) -> void:
@@ -69,6 +74,7 @@ func reset() -> void:
 	_cursor = 0
 	_elapsed = 0.0
 	_previous = -1
+	_pivot = -1.0
 	shoulder = Vector2.ZERO
 	_bend.set_shader_parameter("shoulder", shoulder)
 	wrist = Vector2.ZERO
@@ -210,7 +216,7 @@ func set_skin(use_blonde: bool, collider: CollisionShape2D) -> void:
 	var held := sprite.frame
 	sprite.texture = texture
 	sprite.hframes = 12
-	sprite.vframes = 5
+	sprite.vframes = 7
 	sprite.frame = held
 	sprite.scale = BASE_SCALE
 	Timeline.align_soles(sprite, collider, Skis.CONTACT_ROW)
@@ -220,6 +226,21 @@ func face(left: bool) -> void:
 	if sprite.flip_h != left:
 		sprite.flip_h = left
 		skis.refresh()
+
+# Countersteering unwinds the pivot; never delay a hit or a jump to finish it.
+func turning(left: bool, allowed: bool, delta: float) -> bool:
+	if allowed and _pivot < 0.0 and left != sprite.flip_h and current in ["ski","glide","run"]:
+		_pivot = 0.0
+	if allowed and _pivot >= 0.0:
+		_pivot += delta * (-1.0 if left == sprite.flip_h else 1.0)
+		if _pivot >= 0.0 and _pivot < 0.18:
+			current = "pivot"
+			sprite.frame = 60 + mini(5,int(_pivot / 0.03))
+			return true
+	_pivot = -1.0
+	face(left)
+	return false
+
 
 func plant() -> void:
 	skis.pitch = skis.pitch_on(skis.bank_angle)

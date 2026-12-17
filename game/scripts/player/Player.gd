@@ -48,6 +48,7 @@ const _AIR_KICK_TIME := 0.28
 var _air_kick := 0.0
 var _edge_planted := false
 var _strike_speed := 0.0
+var _glide_cut := false
 var _brake_held := false
 var _home_braking := 0.0
 var _lab_brake := false
@@ -975,6 +976,7 @@ func _handle_attack() -> void:
 		_is_attacking = true
 		_attack_visual_timer = _ATTACK_POSE_DURATION
 		_strike_speed = edge_speed
+		_glide_cut = is_on_floor() and absf(velocity.x) > 160.0 and velocity.x * _facing > 0.0
 		_clear_edge()
 		attack_performed.emit(global_position, _strike_flow())
 		_attack_hit_bodies.clear()
@@ -1031,6 +1033,7 @@ func _draw_sword_ribbon() -> void:
 	_fx.draw_blade(phase, _strike_facing, _strike_speed > 0.0, elapsed, _impact_point)
 
 func _cancel_swing() -> void:
+	_glide_cut = false
 	_reply = RiderImpact.Reply.NORMAL
 	_strike_speed = 0.0
 	_is_attacking = false
@@ -1122,8 +1125,11 @@ func _update_sprite(delta: float) -> void:
 	if _fieldwork_remaining > 0.0 and (not is_on_floor() or absf(velocity.x) >= 48.0 or
 			_is_dead or _flinch_timer > 0.0 or _attack_visual_timer > 0.0):
 		_fieldwork_remaining = 0.0
-	_visuals.face(_get_visual_facing() < 0)
 	var visual_input := Input.get_axis("move_left", "move_right")
+	var may_turn := is_on_floor() and not _is_dead and _flinch_timer <= 0 and _attack_visual_timer <= 0 \
+			and (not is_zero_approx(visual_input) or _current_anim_name == "pivot") \
+			and _landing_squash_timer <= 0 and _fieldwork_remaining <= 0 and not _brake_held
+	var turning := _visuals.turning(_get_visual_facing() < 0, may_turn, delta)
 	var is_turning_against_momentum := absf(velocity.x) > 64.0 and not is_zero_approx(visual_input) \
 			and signf(visual_input) != signf(velocity.x)
 	# A second push can arrive before the first jump has even reached its apex.
@@ -1142,7 +1148,7 @@ func _update_sprite(delta: float) -> void:
 		elif _skimming_lip(global_position.y - _airborne_peak_y):
 			_play_anim(_current_anim_name, delta)
 		elif velocity.y >= 70:
-			_play_anim("fall",delta)
+			_play_anim("fall_fast" if _current_anim_name in ["jump_fast","fall_fast"] else "fall",delta)
 		else:
 			var lift := _current_anim_name
 			if not lift.begins_with("jump"):
@@ -1158,6 +1164,8 @@ func _update_sprite(delta: float) -> void:
 		_play_anim(landing,delta)
 	elif _fieldwork_remaining > 0.0:
 		_play_anim(_gesture, delta)
+	elif turning:
+		pass
 	elif is_turning_against_momentum or (_brake_held and _carving_dash_timer <= 0.0 and
 			(absf(velocity.x) > 16.0 or _settle_time > 0.0)):
 		_play_anim("brake", delta)
@@ -1187,7 +1195,7 @@ func _update_sprite(delta: float) -> void:
 		_place_wrap()
 	if not is_on_floor():
 		_skis.approach_landing(self,delta)
-	var edge := -0.075 if _current_anim_name == "brake" else (lerpf(0.06,0.01,smoothstep(-300,360,velocity.y)) if not is_on_floor() else 0.0)
+	var edge := -0.075 if _current_anim_name in ["brake","pivot"] else (lerpf(0.06,0.01,smoothstep(-300,360,velocity.y)) if not is_on_floor() else 0.0)
 	var tuck := sin(PI * _air_kick / _AIR_KICK_TIME)
 	var response := _reply_weight()
 	edge += response.z
@@ -1210,9 +1218,14 @@ func _play_anim(anim_name: String, delta: float = 0.0) -> void:
 	var age := _swing_drawing_time() if anim_name == "attack" else 0.0
 	var finish := -1
 	if anim_name == "attack" and _reply != RiderImpact.Reply.NORMAL and not _is_attacking:
-		var poses: Array = RiderImpact.FINISH[_reply]
+		var poses: Array = RiderImpact.GLIDE_FINISH[_reply] if _glide_cut else RiderImpact.FINISH[_reply]
 		var t := 1.0 - _attack_visual_timer / (_ATTACK_POSE_DURATION - _SWORD_END)
 		finish = poses[clampi(int(t * poses.size()), 0, poses.size() - 1)]
+	elif anim_name == "attack" and _glide_cut:
+		# The low blade follows the same contact and hit-stop clock as a standing cut.
+		const SLIDE := [66,67,68,78,79,80,81,69,82,70,83,71,72,77]
+		const KEYS := [0.0,0.015,0.032,0.048,0.064,0.08,0.096,0.112,0.145,0.161,0.182,0.20,0.224,0.255]
+		finish = SLIDE[clampi(KEYS.bsearch(age,false)-1,0,SLIDE.size()-1)]
 	_visuals.play(anim_name, delta, get_snowflow_ratio(), age, finish)
 
 func _get_visual_facing() -> int:

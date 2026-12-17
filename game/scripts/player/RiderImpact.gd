@@ -13,6 +13,15 @@ const FINISH := {
 	Reply.RETURN: [58, 12, 58, 13, 59, 14],
 }
 
+# Keep the downhill knee loaded through contact before returning to a tuck.
+const GLIDE_FINISH := {
+	Reply.LOW_CUT: [70, 83, 83, 71, 72, 77],
+	Reply.REBOUND: [82, 69, 81, 69, 82, 70],
+	Reply.DRIVE: [70, 70, 83, 71, 71, 72],
+	Reply.LIFT: [82, 69, 69, 82, 70, 83],
+	Reply.RETURN: [69, 81, 80, 81, 69, 82],
+}
+
 # Forward lean, knee compression and separation of the two edges.
 const WEIGHT := {
 	Reply.LOW_CUT: Vector3(0.095, 0.095, -0.05),

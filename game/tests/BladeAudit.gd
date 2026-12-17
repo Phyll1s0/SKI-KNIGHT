@@ -30,6 +30,7 @@ func _run() -> void:
 	await _check_cut()
 	await _check_ice()
 	await _check_return()
+	await _check_keeper_releases(true)
 	await _frames(30)
 	for reason in failures: push_error(reason)
 	if failures.is_empty(): print("BLADE_AUDIT_OK")
@@ -116,11 +117,15 @@ func _check_opening() -> void:
 	await _frames(36)
 
 
-func _check_keeper_releases() -> void:
+func _check_keeper_releases(gliding := false) -> void:
 	var tracks := []
 	var replies := {"IceLynx": RiderImpact.Reply.LOW_CUT, "AvalancheGiant": RiderImpact.Reply.DRIVE,
 		"SnowKing": RiderImpact.Reply.LIFT}
 	for id in replies:
+		if gliding:
+			rider.travel_rescue_passage(Vector2(300,376))
+			await _frames(10)
+			rider.velocity.x = 260
 		var foe = _actor(id, 98)
 		var start: int = foe.hp
 		var release := []
@@ -133,6 +138,8 @@ func _check_keeper_releases() -> void:
 			await _frames(1)
 			if not rider._is_attacking and rider._current_anim_name == "attack":
 				release.append(rider.sprite.frame)
+		if gliding:
+			_expect(release.all(func(f): return f >= 66), id+" keeps a low stance after a gliding hit")
 		_expect(foe.hp == after and release.size() >= 5 and not tracks.has(release), id+" unique recovery and one impact")
 		tracks.append(release)
 		foe.free()
