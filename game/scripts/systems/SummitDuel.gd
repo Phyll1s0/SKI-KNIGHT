@@ -108,6 +108,7 @@ func after_crown() -> void:
 
 
 func _rift(again: bool) -> void:
+	Echo.Change.prepare_audio()
 	peak.get_node("KeeperChamber").open_sky(false, again)
 	guide = _mentor()
 	guide.brace(Hall.THRESHOLD + Vector2.RIGHT*83, again)

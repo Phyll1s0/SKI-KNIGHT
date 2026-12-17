@@ -2,6 +2,7 @@ extends AudioStreamPlayer
 ## One cue, optionally with a second arrangement sharing its downbeat.
 
 const PHASE_SECONDS := 0.48
+const BETWEEN := 0.46
 
 var cue := ""
 var gain := 0.0
@@ -28,12 +29,24 @@ func begin(key: String, calm: AudioStreamOggVorbis, rise: AudioStreamOggVorbis, 
 			duet.set_sync_stream(0, calm)
 			duet.set_sync_stream(1, rise)
 			stream = duet
-	phase = 1.0 if raised else 0.0
-	apply_mix(0.0, phase)
+	first_bar(1.0 if raised else 0.0)
+
+
+func first_bar(weight: float) -> void:
+	# Only re-strike after a through-composed pause, never on a normal
+	# phase blend. Both stems must return to the same sample.
+	apply_mix(0.0, weight)
 	if DisplayServer.get_name() != "headless":
 		play()
 		if _web_rise and _web_rise.stream:
 			_web_rise.play()
+
+
+func hold(held: bool) -> void:
+	if stream_paused != held:
+		stream_paused = held
+		if _web_rise and _web_rise.stream:
+			_web_rise.stream_paused = held
 
 
 func _prepare_samples(calm: AudioStreamOggVorbis, rise: AudioStreamOggVorbis) -> void:
@@ -67,12 +80,13 @@ func apply_mix(level: float, progress: float) -> void:
 
 
 func advance(raised: bool, delta: float, between := false) -> void:
-	var target := 0.46 if between else (1.0 if raised else 0.0)
+	var target := BETWEEN if between else (1.0 if raised else 0.0)
 	if phase != target:
 		apply_mix(gain, move_toward(phase, target, delta / PHASE_SECONDS))
 
 
 func release() -> void:
+	hold(false)
 	stop()
 	stream = null
 	if _web_rise:

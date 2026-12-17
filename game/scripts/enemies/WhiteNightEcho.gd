@@ -9,6 +9,7 @@ const Hall := preload("res://scripts/systems/KeeperChamber.gd")
 const Figure := preload("res://scripts/enemies/WhiteNightFigure.gd")
 const Weather := preload("res://scripts/enemies/WhiteNightWeather.gd")
 const Tempest := preload("res://scripts/enemies/WhiteNightTempest.gd")
+const Change := preload("res://scripts/enemies/WhiteNightChange.gd")
 const Edge := preload("res://scripts/enemies/IceBall.gd")
 const Shot := preload("res://scenes/enemies/IceBall.tscn")
 const Tracks := preload("res://scripts/player/RiderVfx.gd")
@@ -16,6 +17,7 @@ const LEFT := Hall.BOUNDS.position.x + 79.0
 const RIGHT := Hall.BOUNDS.end.x - 79.0
 const BED := Hall.THRESHOLD.y
 const CENTER := (LEFT+RIGHT)*0.5
+const CORE_OFFSET := Vector2(0,-58)
 const FROST := Color(0.78,0.97,1.0)
 const LIMIT := [0,1610,820,0]
 const SKATE := [Move.TRACE,Move.CARVE,Move.BLADES]
@@ -42,6 +44,7 @@ var _narrative_intro_active := true
 var _figure := Figure.new()
 var _weather := Weather.new()
 var tempest: Tempest
+var changeover: Change
 var _cursor := 0
 var _relics: Array = []
 var _linked_locks := false
@@ -64,7 +67,7 @@ func _ready() -> void:
 	var box := RectangleShape2D.new()
 	box.size = Vector2(66,116)
 	core.shape = box
-	core.position.y = -58
+	core.position = CORE_OFFSET
 	add_child(core)
 	TOUCH.install(self, Vector2(53,99), 49)
 	add_child(_figure)
@@ -292,7 +295,7 @@ func _physics_process(delta: float) -> void:
 		tempest.advance(delta,hp*2 <= LIMIT[2],waiting and _awaiting_return())
 		if waiting and tempest.mode == Tempest.Mode.RISE:
 			_clear_blades()
-		position = tempest.to_global(tempest.anchor) + Vector2.DOWN*58
+		position = tempest.to_global(tempest.anchor) - CORE_OFFSET
 		var volley := tempest.mode in [Tempest.Mode.VOLLEY,Tempest.Mode.RETURN]
 		_combat_grace_timer = 0.0 if volley else 1.0
 		var core_visible := tempest.exposed()
@@ -302,6 +305,12 @@ func _physics_process(delta: float) -> void:
 				SoundManager.play_combat_bell(true)
 		return
 	time = minf(time+delta,duration)
+	if state == State.STORM:
+		# 120 BPM. Correct floating-point residue on exact sixteenths only:
+		# 270 ticks must reach the 4.5 s downbeat, not fall one tick short.
+		var beat := snappedf(time,0.125)
+		if is_equal_approx(beat,time):
+			time = beat
 	var t := time/duration
 	_combat_grace_timer = maxf(0.0,_combat_grace_timer-delta)
 	if phase == 2 and state != State.STORM:
@@ -386,18 +395,25 @@ func _physics_process(delta: float) -> void:
 			if t >= 1.0:
 				_track()
 		State.STORM:
+			changeover.advance(time)
 			if phase == 2:
-				position = _start.lerp(Vector2(CENTER,BED), smoothstep(0.0,0.58,t))
-				position.y -= 54*sin(PI*t)
+				position = _start.lerp(Vector2(CENTER,BED), smoothstep(0.29,2.45,time))
+				position.y -= 147.0*smoothstep(0.26,1.55,time)*(1.0-smoothstep(2.28,3.26,time))
 				if t >= 1.0:
+					_finish_change()
 					_track()
+					# Regain the chase camera before a landing can deal contact damage.
+					_combat_grace_timer = duration
 			else:
-				tempest.reveal(t)
-				position = tempest.to_global(tempest.anchor) + Vector2.DOWN*58
+				tempest.reveal(time)
+				position = tempest.to_global(tempest.anchor) - Change.BELL_OFFSET
 				if t >= 1.0:
+					_finish_change()
 					_figure.hide()
+					position = tempest.to_global(tempest.anchor) - CORE_OFFSET
 					_change(State.TEMPEST,1.0)
 					_combat_grace_timer = 1.0
+					return
 	_pose(delta)
 	queue_redraw()
 
@@ -407,21 +423,25 @@ func _turn_phase() -> void:
 	_cursor = 0
 	_clear_blades()
 	_weather.calm()
-	_change(State.STORM,2.62 if phase == 2 else 2.44)
-	if phase == 2:
-		_voice("一长，两短。四道锁在同一口钟里响了。")
-		SoundManager.play_combat_bell(false)
-		var answer := create_tween()
-		for beat in [0.83,0.29]:
-			answer.tween_callback(SoundManager.play_combat_bell.bind(true)).set_delay(beat)
-	else:
-		_voice("钟声断了。整座山，在吸气。")
+	_change(State.STORM,Change.GATHER if phase == 2 else Change.AWAKEN)
+	if phase == 3:
 		tempest = Tempest.new()
 		add_child(tempest)
 		tempest.form(rider,position)
 		tempest.cast.connect(_shoot)
 		_weather.hide()
-		SoundManager.play_ice_strike()
+	changeover = Change.new()
+	add_child(changeover)
+	changeover.begin(phase,position,rider)
+
+
+func mountain_awake() -> bool:
+	return phase == 3 and (not changeover or time >= Change.BREAKTHROUGH)
+
+
+func _finish_change() -> void:
+	changeover.finish()
+	changeover = null
 
 
 func has_solid_body() -> bool:
@@ -545,14 +565,14 @@ func _exhale() -> void:
 
 func _pose(delta: float) -> void:
 	var t := time/duration
+	if state == State.STORM:
+		_figure.turn(phase,side,delta,time)
+		return
 	var coil := smoothstep(0,0.9,t)
 	if phase >= 2:
 		var part := Figure.Part.BELL
-		var formation := 1.0
 		var force := 0.0
-		if state == State.STORM:
-			formation = smoothstep(0,0.76,t) if phase == 2 else 1.0-smoothstep(0,0.58,t)
-		elif state == State.COIL:
+		if state == State.COIL:
 			force = coil
 		elif state in [State.PASS,State.SET]:
 			force = 1.0
@@ -569,7 +589,7 @@ func _pose(delta: float) -> void:
 			tilt = -0.34*force if _step == 0 else 0.18
 			if state == State.SET:
 				tilt = lerpf(-0.34,0.18,t)
-		_figure.assemble(phase,side,delta,part,force,side*tilt,formation)
+		_figure.assemble(phase,side,delta,part,force,side*tilt)
 		return
 	var frame := 1
 	var lean := 0.0

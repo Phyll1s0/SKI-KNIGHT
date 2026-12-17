@@ -131,7 +131,7 @@ func _rematch() -> void:
 			"the mentor braces against the return door, not the far wall")
 	_expect(boss._weather.global_position.is_equal_approx(Vector2(Hall.BOUNDS.position.x,Hall.THRESHOLD.y)),
 			"wind and ice share the chamber floor")
-	await _threshold(boss,2)
+	await _threshold(boss,2,true)
 	_locks(boss)
 	boss._coil(Echo.Move.LAST_EDGE)
 	for n in 3:
@@ -144,7 +144,7 @@ func _rematch() -> void:
 	boss._coil(Echo.Move.LAST_EDGE)
 	boss.returned_frost()
 	_expect(boss.state == Echo.State.BREAK, "a returned blade breaks the cast")
-	await _threshold(boss,3)
+	await _threshold(boss,3,true)
 	_expect(boss._weather._waves.is_empty(), "old fractures cannot reach the next phase")
 	if not await _shield(boss):
 		get_tree().current_scene = self
@@ -181,14 +181,66 @@ func _rematch() -> void:
 	await _frames(3)
 
 
-func _threshold(boss: Echo, next: int) -> void:
+func _threshold(boss: Echo, next: int, pause := false) -> void:
+	var camera := get_viewport().get_camera_2d()
+	var zoom := camera.zoom
+	var hud := boss.get_parent().get_node("HUD/TrailGauge") as Control
+	var snow := boss.get_parent().get_node("HUD/SnowParticles") as GPUParticles2D
+	var ink := hud.modulate
+	var flakes := snow.modulate
+	var health: int = boss.rider.hp
 	boss.take_damage(99999)
 	var fence := boss.hp
 	boss.take_damage(99999)
 	_expect(boss.phase == next and boss.hp == Echo.LIMIT[next-1] and boss.hp == fence and not boss.has_solid_body(),
 			"overkill cannot skip phase %d" % next)
-	await _frames(ceili(boss.duration * 60) + 4)
-	_expect(boss.has_solid_body(), "the next set can be answered")
+	var turn := boss.changeover
+	var tracks := {}
+	for child in turn.get_children():
+		if child is AudioStreamPlayer:
+			tracks[child.bus] = child.stream
+			_expect(not child.stream.loop and absf(child.stream.get_length()-boss.duration) < 0.05,
+				"the one-shot fits inside the form change")
+	_expect(tracks.get(&"Score") == (Echo.Change.PEAL if next == 2 else Echo.Change.INHALE)
+			and tracks.get(&"Trail") == (null if next == 2 else Echo.Change.FAULT),
+			"the bell, breath and mountain honour the player's separate sliders")
+	var beat := roundi(turn.downbeat()*60)
+	var total := roundi(boss.duration*60)
+	await _frames(beat-18)
+	var lens := get_viewport().get_camera_2d()
+	_expect(lens != camera and lens.zoom.x < zoom.x and hud.modulate.a == 0 and
+			(next == 2 or (snow.modulate.a == 0 and lens.zoom.x < 0.8)),
+			"the whole court comes into view before the impact")
+	var x := absf(boss.rider.global_position.x - lens.get_screen_center_position().x)
+	_expect((x+48.0)*lens.zoom.x < lens.get_viewport_rect().size.x*0.5,"the rider stays inside the frame")
+	_expect(not turn._played and SoundManager._score_key == "WhiteNight" and is_zero_approx(SoundManager._music.gain),
+			"the old loop cannot cover the breath before the downbeat")
+	_expect(SoundManager._turn_trim_db <= -10.0,"a late landing cannot bury the last bell or the held breath")
+	if pause:
+		var elapsed := turn.age
+		get_tree().paused = true
+		await _frames(25)
+		get_tree().paused = false
+		_expect(turn.age == elapsed and not turn._played, "opening a menu cannot spend the downbeat")
+	await _frames(18)
+	_expect(boss.time == turn.downbeat() and boss.mountain_awake() == (next == 3),
+			"the impact falls on the intended physics tick")
+	await _frames(12)
+	_expect(turn._played and not turn.take_downbeat() and SoundManager._music.gain > 0.0 and
+			SoundManager._score_key == ("WhiteNight" if next == 2 else "WhiteNightRise") and
+			is_equal_approx(SoundManager._music.phase,0.46 if next == 2 else 1.0),
+			"the correct arrangement lands once while the form is still changing")
+	_expect(not boss.take_damage(99999) and boss.hp == fence and not boss.has_solid_body() and boss._echoes.is_empty(),
+			"neither the stage impact nor a leftover blade can skip the shield")
+	await _frames(total-beat-12)
+	_expect(boss.changeover == null,"the last musical beat and the playable form share a tick")
+	await _frames(4)
+	_expect(boss.has_solid_body() and boss.rider.hp == health and boss._combat_grace_timer > 0,
+			"no contact hit before the handback")
+	_expect(boss.changeover == null and not is_instance_valid(turn) and is_zero_approx(SoundManager._turn_trim_db)
+			and camera.is_current() and camera.zoom == zoom
+			and hud.modulate == ink and snow.modulate == flakes,
+			"the skier gets the original lens, gauge and snowfall back")
 
 
 func _locks(boss: Echo) -> void:
@@ -341,7 +393,19 @@ func _return_after_loss() -> void:
 			"one fair restart on both sides of the duel")
 		_expect(peak.get_node("CourtReturn").rider == null and peak._exit_portal_collision.disabled,
 			"the sanctuary and the descent stay sealed during the first white night")
-		if visit == 3: break
+		if visit == 3:
+			await _frames(153)
+			var camera := get_viewport().get_camera_2d()
+			var gauge := peak.get_node("HUD/TrailGauge") as Control
+			var tint := gauge.modulate
+			echo.take_damage(99999)
+			await _frames(45)
+			_expect(not camera.is_current(), "a retry owns a fresh cutaway")
+			echo.queue_free()
+			await _frames(5)
+			_expect(camera.is_current() and gauge.modulate == tint and is_zero_approx(SoundManager._turn_trim_db),
+					"leaving the fight during a cutaway cannot leave a hidden HUD or an orphan camera")
+			break
 		# Test the retry route after a loss in each form. The full campaign
 		# audit fights each one through with player inputs instead.
 		await _frames(153)
