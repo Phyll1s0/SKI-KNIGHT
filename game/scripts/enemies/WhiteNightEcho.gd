@@ -287,7 +287,11 @@ func _awaiting_return() -> bool:
 
 
 func _physics_process(delta: float) -> void:
-	if _is_dead or not is_instance_valid(rider) or rider.get("_is_dead"):
+	if _is_dead:
+		if tempest.advance_thaw(delta):
+			queue_free()
+		return
+	if not is_instance_valid(rider) or rider.get("_is_dead"):
 		return
 	if state == State.TEMPEST:
 		var waiting := tempest.mode == Tempest.Mode.RETURN
@@ -536,31 +540,9 @@ func _die() -> void:
 	_is_dead = true
 	_clear_blades()
 	_weather.calm()
-	_change(State.DEAD,1.0)
-	_exhale()
+	_change(State.DEAD,Tempest.THAW_TIME)
+	tempest.thaw()
 	defeated.emit()
-	tempest.fade()
-	create_tween().tween_callback(queue_free).set_delay(1.15)
-
-
-func _exhale() -> void:
-	var shards := CPUParticles2D.new()
-	shards.position.y = -57
-	shards.amount = 125
-	shards.one_shot = true
-	shards.explosiveness = 0.8
-	shards.lifetime = 1.12
-	shards.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	shards.emission_rect_extents = Vector2(36,59)
-	shards.direction = Vector2.UP
-	shards.spread = 84
-	shards.initial_velocity_min = 36
-	shards.initial_velocity_max = 294
-	shards.gravity = Vector2(64,-30)
-	shards.scale_amount_min = 1.0
-	shards.scale_amount_max = 3.0
-	shards.color = FROST
-	add_child(shards)
 
 
 func _pose(delta: float) -> void:

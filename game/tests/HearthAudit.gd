@@ -116,9 +116,15 @@ func _test_camera() -> void:
 	var strength := GameManager.player_attack
 	var coins := GameManager.gold
 	_expect(rest.toggle_scarf(false) and rider._wrap != null,"tie the new scarf")
+	var own_wrap = rider._wrap
+	rider.borrow_scarf(rider.global_position,1.0)
+	rider.return_scarf()
+	_expect(rider._wrap == own_wrap and not rider._borrowed_scarf,"a rematch leaves the chosen scarf alone")
 	_expect(rest.toggle_cosmetic_skin(false) and rider._wrap and rider.sprite.texture.resource_path.ends_with("blonde_motion.webp"),
 		"the hair palette and wool can coexist")
 	_expect(rest.toggle_scarf(false) and not rider._wrap,"untie the scarf")
+	rider.borrow_scarf(rider.global_position,1.0)
+	_expect(not rider._wrap and not rider._borrowed_scarf,"a rematch respects a stowed scarf")
 	_expect(rest.toggle_scarf() and GameManager.player_attack == strength and GameManager.gold == coins, "cosmetics do not change stats")
 	for label in ["北岭红围巾","北岭红","轻装","留影","察看","翻开","细看","归途余韵"]:
 		_expect(Ink.title_face(label) == Ink.BRUSH_FACE, "complete title type for " + label)

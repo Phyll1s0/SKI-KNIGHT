@@ -483,9 +483,48 @@ def inhale():
     return s
 
 
+def daybreak():
+    # Unwind the four descending tones from the storm, without the drums.
+    # The teacher is already sliding in when the open fifth rings out.
+    s = Score(120, 9)
+    s.patch(0, 0, 99, 57, 46)
+    s.patch(1, 42, 80, 70, 35)
+    s.patch(2, 48, 71, 74, 49)
+    s.patch(3, 46, 68, 50, 38)
+    for t, p, v in [(.7, 50, 67), (1.33, 57, 58), (2.27, 62, 61), (3.0, 64, 46), (3.4, 69, 49)]:
+        s.note(0, t, p, 7.4 - t, v)
+        s.note(3, t + .036, p, 5.0 - t, v - 16)
+    s.note(1, .35, 38, 4.65, 51)
+    for t, p in [(1.2, 45), (1.65, 52), (2.3, 57), (3.35, 62)]:
+        s.note(2, t, p, 6.15 - t, 46)
+    return s
+
+
+def facet(path):
+    # A short, rounded knock on ice, not another bell at each parry.
+    t = np.arange(round(.56 * RATE)) / RATE
+    x = np.zeros_like(t)
+    for detune, gain, decay in [(1, .7, 12), (1.49, .5, 17), (2.05, .25, 21), (3.71, .09, 28)]:
+        phase = 2 * np.pi * 196 * detune * (t + .0025 * (1 - np.exp(-45*t)))
+        x += gain * np.sin(phase) * np.exp(-t * decay)
+    hiss = np.random.default_rng(781).standard_normal(len(t))
+    hiss = signal.sosfilt(signal.butter(2, (210, 2100), btype="bandpass", fs=RATE, output="sos"), hiss)
+    x += hiss * (.7 * np.exp(-t * 42) + .32 * np.exp(-np.abs(t-.066) * 73))
+    x *= (1 - np.exp(-t * 380)) * np.clip((t[-1] - t)/.08, 0, 1)
+    master(np.column_stack((x, x)), -19.5, path)
+
+
 def render_bridge(name, path, bank):
     ringing = name == "white_night_peal"
-    if name == "white_night_fault":
+    if name == "white_night_facet":
+        facet(path)
+        return
+    if name == "white_night_daybreak":
+        audio, count, _ = perform(daybreak(), bank)
+        mix = audio[:count].copy()
+        t = np.arange(count) / RATE
+        target = -16.9
+    elif name == "white_night_fault":
         t = np.arange(6 * RATE) / RATE
         # A stereo rush of displaced air over a narrow, centred rock fall.
         rng = np.random.default_rng(780)
@@ -535,7 +574,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("soundfont", type=Path)
     parser.add_argument("--out", type=Path, default=OUT)
-    bridges = ["white_night_peal", "white_night_inhale", "white_night_fault"]
+    bridges = ["white_night_peal", "white_night_inhale", "white_night_fault",
+               "white_night_facet", "white_night_daybreak"]
     cues = [key + suffix for key in DUELS for suffix in ("", "_rise")] + bridges
     parser.add_argument("--only", nargs="+", choices=cues)
     args = parser.parse_args()

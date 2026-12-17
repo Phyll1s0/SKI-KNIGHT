@@ -151,18 +151,60 @@ func _rematch() -> void:
 		peak.queue_free()
 		await _frames(3)
 		return
+	var sky: T = boss.tempest
+	var chase: Camera2D = p.get_node("Camera2D")
+	var wide := chase.zoom
+	var bookmark := StoryLogManager.bookmark
+	_expect(Fate.Book.CROWN_DAWN not in Fate.Book.letter_text(leaf), "no dawn on the unbroken rift")
 	boss.take_damage(99999)
 	await _frames(15)
 	_expect(door.rider == p and not peak.can_retry_court() and GameManager.has_story_flag(Fate.CLEAR)
 			and not GameManager.has_story_flag(Fate.RIFT), "the shadow leaves no lock")
+	_expect(sky.mode == T.Mode.THAW and sky.shell == 0 and not boss.has_solid_body()
+			and not boss.take_damage(1) and boss._echoes.is_empty() and sky._breakers.is_empty(),
+			"the last blow retires every attack before the aurora")
+	_expect(SoundManager._score_key == SoundManager.CODA and SoundManager._music.stream == SoundManager.DAYBREAK
+			and not SoundManager.DAYBREAK.loop and absf(SoundManager.DAYBREAK.get_length()-4.5)<0.025
+			and SoundManager._turn_trim_db < 0.0, "a single phrase answers the final blow")
+	var held := sky.time
+	get_tree().paused = true
+	await _frames(25)
+	get_tree().paused = false
+	_expect(sky.time == held and SoundManager._score_key == SoundManager.CODA,
+			"pausing does not skip the first light")
 	_expect(Fate.ending() == Fate.Tier.LAMPS and not StoryLogManager.is_read("home_negatives"), "no automatic photograph")
+	var after := Fate.Book.letter_text(leaf)
+	_expect(after.count(Fate.Book.CROWN_DAWN) == 1 and after == Fate.Book.letter_text(leaf)
+			and StoryLogManager.get_entry(PORTRAIT) == leaf and StoryLogManager.bookmark == bookmark,
+			"an old portrait gains a single margin without altering ink or bookmark")
 	await _frames(196)
-	_expect(is_instance_valid(guide) and guide.pose == Mentor.Pose.PENCIL and absf(guide.position.x-p.position.x) < 82,
+	_expect(not is_instance_valid(sky) and SoundManager._score_key == "SnowyPeak"
+			and is_zero_approx(SoundManager._turn_trim_db), "the quiet summit takes over before the next challenge")
+	_expect(is_instance_valid(guide) and guide.pose == Mentor.Pose.PENCIL and guide._wear_skis and absf(guide.position.x-p.position.x) < 82
+			and p._facing == -guide.facing,
 			"the pencil changes hands before the mentor leaves")
+	_expect(not signpost.visible and chase.is_current() and chase.zoom.x > wide.x,
+			"linger with the mentor without a rematch prompt or camera takeover")
 	_expect(peak.has_node("MentorOnSkis") and not peak.get_node("MentorOnSkis").visible,
 			"no duplicate skier inside the court")
-	await _frames(170)
-	_expect(not is_instance_valid(guide),"the handover finishes without confirmation")
+	await _frames(22)
+	_expect(p._wrap != null and p._borrowed_scarf and not GameManager.has_story_flag(Fate.PRINT)
+			and not GameManager.has_story_flag(Fate.SCARF), "the descent scarf is not a wardrobe unlock")
+	var boots: Vector2 = guide.position
+	var leave := "move_right" if p.position.x < T.CENTER else "move_left"
+	Input.action_press(leave)
+	await _frames(40)
+	Input.action_release(leave)
+	_expect(guide.pose == Mentor.Pose.SMILE and guide.position == boots,
+			"a departing skier is not chased by the outstretched hand")
+	_expect(chase.zoom == wide and is_zero_approx(p._nod_remaining),
+			"input takes priority over the nod and eases out of the closer view")
+	await _frames(108)
+	_expect(not is_instance_valid(guide) and chase.zoom == wide and door.rider == p,
+			"the handover releases the view without confirmation")
+	_expect(peak.has_node("HUD/Echo") and not signpost.visible, "no rematch prompt over the farewell")
+	await _frames(90)
+	_expect(not peak.has_node("HUD/Echo") and signpost.visible, "the broken crown returns after the line")
 	Fate.arrive()
 	_expect(Fate.ending() == Fate.Tier.AURORA and GameManager.has_story_flag(Fate.LIGHTS) and not GameManager.has_story_flag(Fate.PRINT),
 			"three endings; the shutter is separate")
@@ -172,6 +214,9 @@ func _rematch() -> void:
 	await _frames(78)
 	_expect(peak.has_node("SnowKingBoss") and not peak.has_node("WhiteNightEcho") and door.rider == null,
 		"the broken crown still starts with the mentor after the hidden ending")
+	_expect(not p._borrowed_scarf and not p._wrap, "the borrowed hem returns for a rematch")
+	if peak.has_node("SnowKingBoss"):
+		await _leave_at_dawn(peak,door)
 	GameManager.set_story_flag(NORTH,false)
 	Fate.crown_broken()
 	Fate.arrive()
@@ -179,6 +224,34 @@ func _rematch() -> void:
 	get_tree().current_scene = self
 	peak.queue_free()
 	await _frames(3)
+
+
+func _leave_at_dawn(peak,door) -> void:
+	peak.get_node("SnowKingBoss").take_damage(9999)
+	await _frames(190)
+	var boss := peak.get_node_or_null("WhiteNightEcho") as Echo
+	if not boss:
+		_expect(false, "the rematch reaches the rift again")
+		return
+	await _threshold(boss,2)
+	await _threshold(boss,3)
+	if not await _shield(boss):
+		return
+	boss.take_damage(99999)
+	peak._player.travel_rescue_passage(door.position+Vector2.UP*24)
+	await _frames(12)
+	_expect(door.can_focus() and SoundManager._score_key == SoundManager.CODA,
+			"the door accepts the rider during the coda")
+	_press_interact()
+	await _frames(72)
+	_expect(not is_instance_valid(boss) and not peak.has_node("HomewardMentor")
+			and not get_tree().has_group("story_echo") and not Hall.BOUNDS.has_point(peak._player.position),
+			"no second mentor, toast delay or recital follows through the door")
+	_press_interact()
+	await _frames(72)
+	_expect(Hall.BOUNDS.has_point(peak._player.position) and not peak.has_node("SnowKingBoss")
+			and SoundManager._score_key == "SnowyPeak" and peak.get_node("BrokenCrown").visible,
+			"immediate re-entry leaves the choice to rematch with the skier")
 
 
 func _threshold(boss: Echo, next: int, pause := false) -> void:
@@ -278,6 +351,7 @@ func _shield(boss: Echo) -> bool:
 		return false
 	boss.take_damage(280,rider.position)
 	_expect(boss.hp < hp and not boss.counter_open, "the exposed seam accepts a separate strike")
+	_expect(storm._force > 0 and storm._force < 0.62, "a sword cut never replays the full split")
 	await _frames(ceili(storm.duration*60) + 4)
 	var left := boss.hp
 	boss.take_damage(99999)
@@ -338,6 +412,8 @@ func _parry_volley(boss: Echo) -> bool:
 			and boss.hp == hp and not boss.counter_open,
 		"each returned edge removes one facet without touching health")
 	_expect(boss._echoes.is_empty(),"a volley cannot follow the rider into an opening")
+	_expect(storm._splinter > 0 and is_equal_approx(storm._force,1.0),
+			"the returned edge fractures the crown before any core damage")
 	_expect(lifted and storm._breakers.is_empty(), "jump the low breaker before reflecting the high edge")
 	for i in range(1,storm.max_shell):
 		_expect(heights.has(i) and heights.has(i+1) and heights[i] != heights[i+1],

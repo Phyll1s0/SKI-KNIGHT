@@ -216,6 +216,25 @@ func _earlier_edition(book) -> void:
 		_check(Story.byline(card).ends_with(pair[1]) and card.source == pair[0], "preserve the original shop stamp")
 
 
+func _last_gate(book) -> void:
+	const Peak := preload("res://scripts/systems/SnowyPeak.gd")
+	const ID := "snow_king_last_gate_identity"
+	var body := Story.CROWN_SIGHT + "\n\n" + Story.CROWN_QUESTION + "\n" + Story.CROWN_HAND + Story.LAST_GATE
+	body += "\n\n" + "\n".join(Peak._ENDING_QUOTES)
+	StoryLogManager.reset()
+	_add(ID, body)
+	for clear in [false,true]:
+		GameManager.set_story_flag(Story.CROWN_CLEAR,clear)
+		book.open_log()
+		book._by_id(ID)
+		var leaf = book._detail_body
+		_check(leaf.pages.size() == 1 and Story.LAST_GATE in leaf.text, "the last gate fits its original leaf")
+		_check(leaf.text.ends_with(Story.CROWN_DAWN if clear else Story.CROWN_SOUP)
+				and (Story.CROWN_SOUP in leaf.text) != clear, "the summit has only one farewell")
+		book.close_log()
+	_check(StoryLogManager.get_entry(ID).body == body, "the earlier ink stays in the save")
+
+
 func _enter_village():
 	var village = load("res://scenes/maps/EndingVillage.tscn").instantiate()
 	get_tree().root.add_child(village)
@@ -449,6 +468,7 @@ func _run() -> void:
 	await _window(logbook)
 	await _exposures(logbook)
 	_earlier_edition(logbook)
+	_last_gate(logbook)
 	_check(not get_tree().paused, "reading pause released")
 	await _return_letter()
 	if not failed:

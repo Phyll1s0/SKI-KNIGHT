@@ -22,7 +22,8 @@ const HIGH_EDGE := 164.0
 const BREAKER_HEIGHT := 84.0
 const FACETS := 2
 const SPLIT_TIME := 0.23
-enum Mode { FORM, RISE, CORNICE, AVALANCHE, DRAW, VOLLEY, RETURN, OPEN, REVERSE }
+const THAW_TIME := 2.40
+enum Mode { FORM, RISE, CORNICE, AVALANCHE, DRAW, VOLLEY, RETURN, OPEN, REVERSE, THAW }
 
 var mode := Mode.FORM
 var time := 0.0
@@ -43,6 +44,11 @@ var _bond := 1.0
 var _block := 0.0
 var _splinter := 0.0
 var _crack := Vector2.ZERO
+var _chip := AudioStreamPlayer.new()
+var _ripple := -1.0
+var _force := 0.0
+var _side := 1.0
+var _glow := ShaderMaterial.new()
 var _left_edge := 0
 var _round := 0
 var _seal := 0
@@ -71,6 +77,20 @@ func _ready() -> void:
 	_sky.material = _wind
 	_sky.modulate.a = 0.0
 	add_child(_sky)
+	_chip.bus = &"Combat"
+	_chip.stream = Change.CHIP
+	_chip.volume_db = -9.5
+	if OS.has_feature("web"):
+		_chip.playback_type = AudioServer.PLAYBACK_TYPE_SAMPLE
+	add_child(_chip)
+	var light := Sprite2D.new()
+	light.texture = SKY
+	light.scale = Vector2(1856, 800) / SKY.get_size()
+	light.position = Vector2(CENTER,-200)
+	_glow.shader = preload("res://scripts/effects/WhiteNightWake.gdshader")
+	light.material = _glow
+	light.z_index = -1
+	add_child(light)
 
 
 func form(rider: CharacterBody2D, origin: Vector2) -> void:
@@ -231,6 +251,8 @@ func advance(delta: float, enraged: bool, blade_in_flight: bool) -> void:
 	if not _breakers.is_empty():
 		_roll(delta)
 	_age += delta
+	if _ripple >= 0.0:
+		_ripple += delta
 	time = minf(duration,time+delta)
 	_impact = maxf(0.0,_impact-delta*5.6)
 	_block = maxf(0.0,_block-delta*4.5)
@@ -271,13 +293,23 @@ func advance(delta: float, enraged: bool, blade_in_flight: bool) -> void:
 			anchor.y += 5.0*sin(_age*5)
 			if t >= 1.0:
 				_seal += 1
-				max_shell = FACETS+1 if _late else FACETS
+				max_shell = _fresh_crown()
 				shell = max_shell
 				_left_edge = 0
 				_rise()
 	_bond = move_toward(_bond, 0.0 if mode == Mode.OPEN else 1.0, delta*3.4)
 	_pressure = lerpf(_pressure, minf(1.0,_charge + _impact*0.4), 1.0-exp(-delta*7.0))
 	_draw_wind()
+
+
+func _fresh_crown() -> int:
+	return FACETS+1 if _late else FACETS
+
+
+func _closing() -> float:
+	# Accelerate into the seal. Leave a sliver of gold until the last hit.
+	var t := clampf(1.0-(duration-time)/0.26,0.0,1.0)
+	return t*t*(2.0-t)
 
 
 func _draw_wind() -> void:
@@ -287,13 +319,34 @@ func _draw_wind() -> void:
 	_wind.set_shader_parameter("breath",_age)
 	_wind.set_shader_parameter("strain",_pressure)
 	_wind.set_shader_parameter("gust",_wind_dir if mode == Mode.AVALANCHE else 0.0)
+	if mode != Mode.FORM:
+		var opening := 1.0-_closing() if mode == Mode.OPEN else 0.0
+		var dawn := mode == Mode.THAW
+		var pulse := 0.0 if _ripple < 0 else _force * (1.0-smoothstep(0.0,0.80,_ripple))
+		_wind.set_shader_parameter("pulse",pulse)
+		_wind.set_shader_parameter("elapsed",maxf(0,_ripple))
+		_wind.set_shader_parameter("fury",1.0 if _late else 0.0)
+		_wind.set_shader_parameter("clearing",time if dawn else 0.0)
+		_glow.set_shader_parameter("source",anchor-Vector2(CENTER,0))
+		_glow.set_shader_parameter("air",_age)
+		_glow.set_shader_parameter("warmth",float(dawn)+opening*smoothstep(0.04,SPLIT_TIME,time))
+		_glow.set_shader_parameter("drift",time if dawn else 0.0)
+		_glow.set_shader_parameter("strength",0.15*_pressure + pulse*0.66 + 0.40*opening)
 	queue_redraw()
+
+
+func _rebound(point: Vector2, strength: float) -> void:
+	# Ripples stay where the blade hit even if the next move crosses the court.
+	_ripple = 0.0
+	_force = strength
+	_wind.set_shader_parameter("origin",(point-_sky.position)/(_sky.scale*SKY.get_size())+Vector2(0.5,0.5))
 
 
 func return_edge(from_left: bool) -> bool:
 	if mode not in [Mode.VOLLEY,Mode.RETURN] or shell <= 0:
 		return false
 	_crack = _shard(0 if from_left else shell-1)
+	_side = -1.0 if from_left else 1.0
 	if from_left:
 		_left_edge += 1
 	_splinter = 1.0
@@ -301,7 +354,11 @@ func return_edge(from_left: bool) -> bool:
 	shell -= 1
 	_impact = 1.0
 	_breakers.clear()
-	# The returning blade already supplies the impact. Ring only on exposure.
+	_rebound(anchor,1.0 if shell == 0 else 0.62)
+	_chip.pitch_scale = 0.87 + (max_shell-shell)*0.09
+	if DisplayServer.get_name() != "headless":
+		_chip.play()
+	# The full bell is reserved for actual exposure.
 	if shell == 0:
 		var gap := _rider.global_position.x - anchor.x
 		_to = Vector2(anchor.x+signf(gap)*maxf(0,absf(gap)-296),-66)
@@ -326,11 +383,25 @@ func exposed() -> bool:
 
 func hit() -> void:
 	_impact = 1.0
+	_rebound(anchor,0.44)
 
 
-func fade() -> void:
-	var thaw := create_tween()
-	thaw.tween_property(self,"modulate:a",0.0,0.74)
+func thaw() -> void:
+	_enter(Mode.THAW,THAW_TIME)
+	add_to_group("story_echo")
+	_breakers.clear()
+	_rebound(anchor,1.0)
+	_draw_wind()
+
+
+func advance_thaw(delta: float) -> bool:
+	time += delta
+	_age += delta
+	_ripple = time
+	_pressure = 1.0-smoothstep(0.0,0.54,time)
+	_bond = 0.0
+	_draw_wind()
+	return time + 0.000001 >= THAW_TIME
 
 
 func _paint(region: Rect2, at: Vector2, size: Vector2, angle := 0.0, color := Color.WHITE, sign_x := 1.0) -> void:
@@ -339,7 +410,10 @@ func _paint(region: Rect2, at: Vector2, size: Vector2, angle := 0.0, color := Co
 
 
 func _shard(index: int) -> Vector2:
-	var angle := (float(index+_left_edge)-0.5*(max_shell-1))*0.61 + sin(_age*3.6)*0.065
+	var slot := float(index+_left_edge)-0.5*(max_shell-1)
+	if mode == Mode.OPEN:
+		slot = float(index)-0.5*(_fresh_crown()-1)
+	var angle := slot*0.61 + sin(_age*3.6)*0.065
 	return anchor+Vector2.UP.rotated(angle)*(101+_charge*12)
 
 
@@ -352,8 +426,16 @@ func _open_eye() -> void:
 	var span := Vector2(152,154) * lerpf(1.18+reveal_core*1.42,1.0,seal)
 	var opacity := Color(1,1,1,reveal_core)
 	_paint(SEED,anchor,Vector2(84,131)*span.y/154.0,0,opacity)
-	# Cut the painted shell along its jagged seam. No second, targetable
-	# core is spawned, and the two halves meet exactly before play resumes.
+	_split_shell(anchor,span,opacity,cleave*0.199,cleave*0.085)
+	for i in shell:
+		var shard := _shard(i)
+		var point := anchor+(shard-anchor).rotated((1-i*2)*0.92*(1.0-seal))*(2.95-1.95*seal)
+		_paint(FANG,point,Vector2(33,53)*(2.24-1.24*seal),(point-anchor).angle()-PI/2,Color(1,1,1,seal))
+	draw_set_transform(Vector2.ZERO)
+
+
+# The seam revealed at the summit is the one the rider can break.
+func _split_shell(at: Vector2, span: Vector2, opacity: Color, gap: float, tilt: float, roll := 0.0) -> void:
 	for side: float in [-1,1]:
 		var rim := PackedVector2Array([Vector2(side*0.5,-0.5)])
 		for i in 21:
@@ -364,12 +446,50 @@ func _open_eye() -> void:
 		for i in rim.size():
 			uv.append((SHELL.get_center()+rim[i]*SHELL.size)/ICE.get_size())
 			rim[i] *= span
-		draw_set_transform(anchor+Vector2(side*span.x*0.199*cleave,0),side*cleave*0.085)
+		draw_set_transform(at+Vector2(side*span.x*gap,0),side*tilt+roll)
 		draw_polygon(rim,PackedColorArray([opacity]),uv,ICE)
-	for i in shell:
-		var shard := _shard(i)
-		var point := anchor+(shard-anchor).rotated((1-i*2)*0.92*(1.0-seal))*(2.95-1.95*seal)
-		_paint(FANG,point,Vector2(33,53)*(2.24-1.24*seal),(point-anchor).angle()-PI/2,Color(1,1,1,seal))
+
+
+func _powder(x: float, direction: float, height: float, strength: float) -> void:
+	if not TrailOptions.values.snow or strength <= 0:
+		return
+	draw_set_transform(Vector2(x,0),0,Vector2(direction,1))
+	draw_texture_rect_region(BossAttackTelegraph.POWDER,Rect2(-height*2.6,-height,height*2.8,height),
+			BossAttackTelegraph.SPRAY,Color(0.71,0.85,1.0,strength))
+
+
+func _break_ice() -> void:
+	var u := 1.0-_splinter
+	for i in 9:
+		var shard: Rect2 = Change.STONES[i%3]
+		var drift := Vector2(_side*(38+26*(i%4)), -54-(i*47)%105)*u
+		drift.y += 123*u*u
+		var size := shard.size * ((14.0+4*(i%4))*_splinter/shard.size.x)
+		draw_set_transform(_crack+drift,i+_side*u*5)
+		draw_texture_rect_region(Change.DEBRIS,Rect2(-size*0.5,size),shard)
+
+
+func _dissolve() -> void:
+	var inhale := smoothstep(0.0,0.15,time)
+	var burst := smoothstep(0.12,0.46,time)
+	if burst < 1.0:
+		var scale_up := Vector2(1.0-0.32*inhale+burst,1.0+0.36*burst)
+		_paint(SEED,anchor+Vector2.UP*burst*55,Vector2(84,131)*scale_up,0,
+				Color(1.8+burst,1.6+burst,1.18+burst,1.0-burst))
+	# The gold veins turn into windblown motes. Keep the trail above the skis.
+	for i in (34 if TrailOptions.values.snow else 9):
+		var t := (time-0.12-float(i%6)*0.036)/(1.21+float(i%7)*0.13)
+		if t <= 0.0 or t >= 1.0:
+			continue
+		var up := 1.0-pow(1.0-t,3)
+		var flutter := sin(9.0*t+i*11.6)
+		var x := sin(i*21.7)*(59.0+38*(i%6))*up + (71+24*flutter)*t
+		var y := -(61+(i*17)%109)*up - t*t*(179+(i*57)%225)
+		var point := anchor+Vector2(x,y)
+		var glint := Color(1.94,1.46,0.82).lerp(Color(0.68,1.28,1.57),smoothstep(0.13,0.74,t))
+		glint.a = (1.0-smoothstep(0.48,1.0,t))*smoothstep(0,0.11,t)
+		var extent := (1.3-0.92*up)*(0.86+flutter*0.21)
+		_paint(SEED,point,Vector2(14,25)*extent,i+t*3.6,glint)
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -377,12 +497,19 @@ func _draw() -> void:
 	if mode == Mode.FORM:
 		_open_eye()
 		return
+	if mode == Mode.THAW:
+		_dissolve()
+		return
 	if mode == Mode.CORNICE:
 		var shake := sin(time*47.0) * _charge * 2.5
 		var point := Vector2(_hazard_x+shake,_tip_y()-94)
 		var tint := Color.WHITE
 		tint.a = smoothstep(0.0,0.23,time) * (1.0-smoothstep(SHEAR_TIME+DROP_TIME,duration,time))
 		_paint(FANG,point,Vector2(152,191),0,tint)
+		var hit := clampf((time-SHEAR_TIME-DROP_TIME)/0.26,0.0,1.0)
+		if hit > 0.0:
+			for side: float in [-1,1]:
+				_powder(_hazard_x+side*hit*154,side,76.0-38*hit,sin(hit*PI)*0.79)
 		if time < SHEAR_TIME:
 			# Snow shaken loose from the cornice is the only warning on the snow.
 			for i in 9:
@@ -392,33 +519,37 @@ func _draw() -> void:
 		var h := WAVE_HEIGHT * (0.22+0.78*smoothstep(0.0,SHEAR_TIME,time))
 		var edge := Color.WHITE
 		edge.a = 1.0-smoothstep(duration-0.12,duration,time)
+		_powder(_surge_x()-_wind_dir*42,_wind_dir,h*(0.87+0.11*sin(_age*18)),edge.a*_charge*0.71)
 		_paint(SURGE,Vector2(_surge_x()-_wind_dir*39, -h*0.43), Vector2(233,h*1.1),0,edge,_wind_dir)
-	var aperture := smoothstep(0,SPLIT_TIME,time) if mode == Mode.OPEN else 0.0
-	if mode == Mode.OPEN:
-		aperture -= 0.43*smoothstep(duration-0.29,duration,time)
 	var size := 1.0 + 0.024*sin(_age*5.6) + _impact*0.12 + _charge*0.065
 	var spin := 0.05*sin(_age*4) + 0.1*_impact
 	var white := Color.WHITE * (1.04+_impact*0.65+_charge*0.35)
 	white.a = 1
 	var core := Vector2(anchor.x,minf(anchor.y,-64*size))
 	_paint(SEED,core,Vector2(84,131)*size,spin,white)
-	if aperture < 1.0:
+	var closing := 0.0
+	if mode == Mode.OPEN:
+		var aperture := smoothstep(0,SPLIT_TIME,time)
+		closing = _closing()
+		if aperture < 1.0 or closing > 0.0:
+			var gap := aperture*(1.0-closing)
+			var rim := Vector2(anchor.x,minf(anchor.y,-77*size))+Vector2.UP*(14*sin(gap*PI))
+			white.a = 1.0-aperture*aperture+closing
+			_split_shell(rim,Vector2(152,154)*size,white,0.72*gap,0.52*gap,-spin*(1.0-gap))
+	else:
 		var ice := white.lerp(Color(0.5,0.78,1.0),_block)
-		ice.a = 1.0-aperture
-		var shake := sin(_block*TAU*2.0)*_block*4.0
-		var shell_size := Vector2(152,154)*size*(1.0+0.48*aperture)
+		var shake := sin(_block*TAU*2.0)*_block*4.0-_side*sin(_splinter*TAU)*_splinter*11
+		var shell_size := Vector2(152,154)*size
 		var centre := Vector2(anchor.x+shake,minf(anchor.y,-0.5*shell_size.y))
 		_paint(SHELL,centre,shell_size,-spin,ice)
 	# Each piece of the floating crown breaks off when a returned blade lands.
-	for i in shell:
+	for i in (_fresh_crown() if closing > 0.0 else shell):
 		var shard := _shard(i)
+		if closing > 0.0:
+			shard += (shard-anchor)*0.55*(1.0-closing)
 		_paint(FANG,shard,Vector2(33,53),(shard-anchor).angle()-PI/2,white)
 	if _splinter > 0.0:
-		var age := 1.0-_splinter
-		for i in 7:
-			var drift := Vector2.UP.rotated((i-3)*0.47)*(67.0+i%3*18)*age
-			drift.y += 93*age*age
-			_paint(FANG,_crack+drift,Vector2(12,24)*_splinter,i+age*7,Color.WHITE)
+		_break_ice()
 	for front in _breakers:
 		var direction := signf(front.y)
 		_paint(SURGE,Vector2(front.x-direction*31,-BREAKER_HEIGHT*0.45),
@@ -426,8 +557,10 @@ func _draw() -> void:
 	if mode == Mode.VOLLEY:
 		var sign_x := signf(_rider.global_position.x-anchor.x)
 		var origin := Vector2(anchor.x+sign_x*65,-HIGH_EDGE if _high else -AIM_HEIGHT)
-		if _high:
-			var h := BREAKER_HEIGHT*(0.25+0.75*_charge)
-			_paint(SURGE,Vector2(anchor.x+sign_x*27,-h*0.45),Vector2(174,h),0,white,sign_x)
+		if _high and _charge > 0:
+			# Gather a small crest at the foot of the blade, not a second
+			# flattened wave left on the floor after the real one moves off.
+			var crest := Vector2(174,BREAKER_HEIGHT) * lerpf(0.42,1.0,_charge)
+			_paint(SURGE,Vector2(anchor.x+sign_x*27,-crest.y*0.45),crest,0,Color(white,_charge),sign_x)
 		_paint(SEED,origin,Vector2(15,44)*_charge,PI*0.5,white)
 	draw_set_transform(Vector2.ZERO)
