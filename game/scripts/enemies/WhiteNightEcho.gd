@@ -15,7 +15,9 @@ const Shot := preload("res://scenes/enemies/IceBall.tscn")
 const Tracks := preload("res://scripts/player/RiderVfx.gd")
 const LEFT := Hall.BOUNDS.position.x + 79.0
 const RIGHT := Hall.BOUNDS.end.x - 79.0
-const BED := Hall.THRESHOLD.y
+# The origin is both the sole of the hull and the endpoint of sword rays.
+# Keep it just above the floor so neither the ray nor terrain recovery hits it.
+const BED := Hall.THRESHOLD.y - 0.5
 const CENTER := (LEFT+RIGHT)*0.5
 const CORE_OFFSET := Vector2(0,-58)
 const FROST := Color(0.78,0.97,1.0)
@@ -287,7 +289,11 @@ func _awaiting_return() -> bool:
 
 
 func _physics_process(delta: float) -> void:
-	if _is_dead or not is_instance_valid(rider) or rider.get("_is_dead"):
+	if _is_dead:
+		if tempest.advance_thaw(delta):
+			queue_free()
+		return
+	if not is_instance_valid(rider) or rider.get("_is_dead"):
 		return
 	if state == State.TEMPEST:
 		var waiting := tempest.mode == Tempest.Mode.RETURN
@@ -517,12 +523,13 @@ func take_damage(amount: int, from: Vector2 = Vector2.ZERO) -> bool:
 		dealt = ceili(amount*1.52)
 	else:
 		_figure.hit(from.x < position.x)
-		if state == State.BREAK:
-			dealt = ceili(amount*1.66)
-		elif state == State.OPEN:
-			dealt = ceili(amount*1.30)
-		elif state not in [State.TRACK,State.OPEN,State.COIL,State.SET]:
-			dealt = maxi(1,roundi(amount*0.55))
+		# Every clean hit counts. The first reply gets the ringing bell;
+		# subsequent cuts meet the returning frost, then the closed guard.
+		if answer:
+			dealt = ceili(amount * (1.66 if state == State.BREAK else 1.30))
+		else:
+			var recovering := state in [State.OPEN, State.BREAK]
+			dealt = maxi(1, roundi(amount * (0.68 if recovering else 0.36)))
 	# No single strike (including an arriving ice blade) can erase a phase.
 	hp = maxi(hp-dealt,LIMIT[phase])
 	if hp == 0:
@@ -536,34 +543,13 @@ func _die() -> void:
 	_is_dead = true
 	_clear_blades()
 	_weather.calm()
-	_change(State.DEAD,1.0)
-	_exhale()
+	_change(State.DEAD,Tempest.THAW_TIME)
+	tempest.thaw()
 	defeated.emit()
-	tempest.fade()
-	create_tween().tween_callback(queue_free).set_delay(1.15)
-
-
-func _exhale() -> void:
-	var shards := CPUParticles2D.new()
-	shards.position.y = -57
-	shards.amount = 125
-	shards.one_shot = true
-	shards.explosiveness = 0.8
-	shards.lifetime = 1.12
-	shards.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	shards.emission_rect_extents = Vector2(36,59)
-	shards.direction = Vector2.UP
-	shards.spread = 84
-	shards.initial_velocity_min = 36
-	shards.initial_velocity_max = 294
-	shards.gravity = Vector2(64,-30)
-	shards.scale_amount_min = 1.0
-	shards.scale_amount_max = 3.0
-	shards.color = FROST
-	add_child(shards)
 
 
 func _pose(delta: float) -> void:
+	_figure.reveal_bell(counter_open,delta)
 	var t := time/duration
 	if state == State.STORM:
 		_figure.turn(phase,side,delta,time)

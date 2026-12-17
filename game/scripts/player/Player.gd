@@ -27,6 +27,7 @@ const _ICE_SURFACE_FRICTION_THRESHOLD: float = 60.0
 const RiderVisuals := preload("res://scripts/player/RiderVisuals.gd")
 const Wrap := preload("res://scripts/player/NorthScarf.gd")
 var _wrap: Wrap
+var _borrowed_scarf := false
 const _BASE_SPRITE_SCALE := RiderVisuals.BASE_SCALE
 const Skis := preload("res://scripts/player/TwinSkis.gd")
 const _VISUAL_ROTATION_LERP: float = 0.18
@@ -69,6 +70,8 @@ var _landing_load := 0.0
 var _rest_phase := 0.0
 const _FIELDWORK_DURATION := 0.34
 var _fieldwork_remaining := 0.0
+const _NOD_DURATION := 0.68
+var _nod_remaining := 0.0
 var _reach_dir := 1.0
 var _passage_shade: ColorRect
 const _DEPTH_IN := 0.26
@@ -208,8 +211,22 @@ func refresh_cosmetic_skin() -> void:
 	_visuals.set_skin(blonde, $CollisionShape2D)
 	_refresh_scarf()
 
+# A loan for the descent, local to this rider. Only the photograph unlocks
+# a permanent outfit. Respect the campfire choice on later challenges.
+func borrow_scarf(from: Vector2, wind: float) -> void:
+	if _wrap or GameManager.has_story_flag(Wrap.Fate.PRINT):
+		return
+	_borrowed_scarf = true
+	_refresh_scarf()
+	_wrap.receive(from, wind)
+
+func return_scarf() -> void:
+	if _borrowed_scarf:
+		_borrowed_scarf = false
+		_refresh_scarf()
+
 func _refresh_scarf() -> void:
-	var wear := GameManager.has_story_flag(Wrap.Fate.PRINT) and GameManager.has_story_flag(Wrap.Fate.SCARF)
+	var wear := _borrowed_scarf or (GameManager.has_story_flag(Wrap.Fate.PRINT) and GameManager.has_story_flag(Wrap.Fate.SCARF))
 	if wear and not _wrap:
 		_wrap = Wrap.new()
 		_wrap.name = "NorthScarf"
@@ -364,6 +381,8 @@ func _physics_process(delta: float) -> void:
 	_attack_visual_timer = maxf(_attack_visual_timer - delta, 0.0)
 	_air_kick = maxf(_air_kick - delta, 0.0)
 	_fieldwork_remaining = maxf(0.0,_fieldwork_remaining-delta)
+	if _nod_remaining > 0.0:
+		_nod_remaining = maxf(0.0,_nod_remaining-delta) if _can_accept_keepsake() else 0.0
 	_stride_phase = fmod(_stride_phase+absf(velocity.x)*delta/37.0,TAU)
 	_snow_spray_timer = maxf(_snow_spray_timer - delta, 0.0)
 	_hurt_control_timer = maxf(_hurt_control_timer - delta, 0.0)
@@ -658,6 +677,7 @@ func _begin_passage(mouth: Vector2, destination: Vector2, recovery: bool) -> voi
 	_flag_recovery = recovery
 	_cancel_swing()
 	_fieldwork_remaining = 0.0
+	_nod_remaining = 0.0
 	if anim: anim.pause()
 	if not is_instance_valid(_passage_shade):
 		var layer := CanvasLayer.new()
@@ -750,6 +770,21 @@ func reach_for_keepsake(at: Vector2) -> void:
 	_reach_dir = signf(at.x-global_position.x)
 	if is_zero_approx(_reach_dir): _reach_dir = _facing
 	_fieldwork_remaining = _FIELDWORK_DURATION
+
+# An offered keepsake is at shoulder height. Never crouch to the ground
+# or turn an ongoing attack, jump or directional input into a gesture.
+func _can_accept_keepsake() -> bool:
+	return not _is_dead and is_on_floor() and not is_traversing_depth() and absf(velocity.x) < 20.0 \
+			and not _is_attacking and _attack_visual_timer <= 0 and _flinch_timer <= 0 \
+			and is_zero_approx(Input.get_axis("move_left","move_right")) and not Input.is_action_pressed("attack") \
+			and not Input.is_action_pressed("skill") and not Input.is_action_pressed("jump")
+
+func accept_keepsake(at: Vector2) -> bool:
+	if not _can_accept_keepsake():
+		return false
+	_facing = -1 if at.x < global_position.x else 1
+	_nod_remaining = _NOD_DURATION
+	return true
 
 func _apply_fall_damage_if_needed(fall_height: float) -> void:
 	if fall_height <= fall_damage_height_threshold:
@@ -1168,6 +1203,11 @@ func _update_sprite_motion_pose(tuck: float) -> void:
 		elif _current_anim_name == "idle":
 			target_scale.y *= 1.0 + 0.012 * sin(_rest_phase)
 			target_rotation += travel_dir * 0.008 * sin(_rest_phase * 2.0)
+			if _nod_remaining > 0.0:
+				var nod := sin(PI*_nod_remaining/_NOD_DURATION)
+				target_rotation += _facing*nod*0.105
+				target_position.x += _facing*nod*3.5
+				target_scale.y *= 1.0-0.04*nod
 	else:
 		target_rotation += travel_dir * clampf(velocity.y / 1200.0, -0.055, 0.075)
 		target_scale.x *= 0.98

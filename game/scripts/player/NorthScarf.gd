@@ -8,6 +8,9 @@ var collar: Vector2
 var _tick := 0.0
 var _air := 0.0
 var _speed := 0.0
+var _from: Vector2
+var _passing := 0.0
+const PASS_TIME := 0.52
 
 static func icon() -> AtlasTexture:
 	var wrap := AtlasTexture.new()
@@ -22,13 +25,27 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
+func receive(from: Vector2, wind: float) -> void:
+	_from = from
+	_air = wind
+	_passing = PASS_TIME
+	# Stay behind both figures until the trailing end clears the mentor.
+	z_as_relative = false
+	z_index = -3
+
+
 func _process(delta: float) -> void:
 	var image := get_parent() as Sprite2D
 	var skier := image.get_parent() as CharacterBody2D
 	var flow := smoothstep(20,570,absf(skier.velocity.x))
 	_speed = lerpf(_speed,flow,1.0-exp(-7.2*delta))
 	var wind := (1.0 if image.flip_h else -1.0) * 0.65 - clampf(skier.velocity.x/640,-1,1)*0.35
-	_air = move_toward(_air,wind,delta*9.0)
+	if _passing > 0.0:
+		_passing = maxf(0.0,_passing-delta)
+		if _passing == 0.0:
+			z_as_relative = true
+			z_index = 0
+	_air = move_toward(_air,wind,delta*(3.5 if _passing > 0.0 else 9.0))
 	_tick = fmod(_tick + delta * (4.0 + _speed*9.0), TAU)
 	queue_redraw()
 
@@ -44,6 +61,10 @@ func _draw() -> void:
 	var image := get_parent() as Sprite2D
 	var anchor := image.get_rect().position + collar + Vector2(-12,0)
 	if image.flip_h: anchor.x = -anchor.x
+	if _passing > 0.0:
+		var t := smoothstep(0.0,PASS_TIME,_passing)
+		# Dip through the offered hand before settling behind the collar.
+		anchor += (to_local(_from)-anchor).limit_length(200.0)*t + Vector2.DOWN*25.0*sin(t*PI)
 	paint_hem(self,anchor,_tick,_air,_speed)
 
 

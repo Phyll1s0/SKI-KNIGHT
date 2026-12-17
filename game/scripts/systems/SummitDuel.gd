@@ -48,6 +48,7 @@ func challenge() -> void:
 
 
 func _seal() -> void:
+	peak._player.return_scarf()
 	if is_instance_valid(guide):
 		guide.queue_free()
 	active = true
@@ -56,12 +57,27 @@ func _seal() -> void:
 	peak.get_node("CourtReturn").mouth.set_barred(true)
 
 
-func _release() -> void:
+func _release(wait_for_mentor := false) -> void:
 	active = false
 	peak.get_node("CourtReturn").rider = peak._player
 	peak.get_node("CourtReturn").mouth.set_barred(false)
 	# Do not let a buffered interaction restart a just-finished encounter.
-	create_tween().tween_callback(crown.show).set_delay(2.5)
+	if wait_for_mentor:
+		guide.tree_exited.connect(_uncover_crown, CONNECT_ONE_SHOT)
+	else:
+		create_tween().tween_callback(crown.show).set_delay(2.5)
+
+
+func _uncover_crown() -> void:
+	if not is_inside_tree() or not is_instance_valid(crown):
+		return
+	# The invitation to ski home can outlast the mentor, especially after
+	# a pause. A quick departure dismisses that line under the door fade.
+	var farewell := peak.get_node_or_null("HUD/Echo") as Node
+	if farewell:
+		farewell.tree_exited.connect(crown.show, CONNECT_ONE_SHOT)
+	else:
+		crown.show()
 
 
 func _mentor() -> Mentor:
@@ -76,7 +92,7 @@ func after_crown() -> void:
 	# An unfinished rift remembers the route, never a win for this attempt.
 	if not is_instance_valid(peak._snow_king) or not peak._snow_king._is_dead:
 		return
-	var retrying := GameManager.has_story_flag(Fate.RIFT)
+	var retrying := GameManager.has_story_flag(Fate.RIFT) or GameManager.has_story_flag(Fate.CLEAR)
 	var tier := Fate.crown_broken()
 	# No late snowball can land during the handover or follow the rider out.
 	for child in peak.get_children():
@@ -109,7 +125,9 @@ func after_crown() -> void:
 
 func _rift(again: bool) -> void:
 	Echo.Change.prepare_audio()
-	peak.get_node("KeeperChamber").open_sky(false, again)
+	# A cleared court already shows the aurora. Let the storm cover it
+	# during the shadow's entrance, even on a shortened rematch.
+	peak.get_node("KeeperChamber").open_sky(false, again and not GameManager.has_story_flag(Fate.CLEAR))
 	guide = _mentor()
 	guide.brace(Hall.THRESHOLD + Vector2.RIGHT*83, again)
 	var mist := create_tween()
@@ -137,21 +155,25 @@ func _send_in() -> void:
 	# The handover can finish at either wall. Leave room for both sets of skis
 	# inside the camera, even if the rider stops moving during the handover.
 	var side := 1.0 if rider.position.x < Hall.BOUNDS.get_center().x else -1.0
-	shadow.position = Vector2(rider.position.x + side*466, FLOOR_Y)
+	shadow.position = Vector2(rider.position.x + side*466, Echo.BED)
 	shadow.defeated.connect(_clear_sky, CONNECT_ONE_SHOT)
 	peak.add_child(shadow)
 
 
 func _clear_sky() -> void:
 	Fate.echo_broken()
-	peak.get_node("KeeperChamber").open_sky(true)
-	peak.get_node("HUD").show_echo("最后一剑落定，漫天白雾碎成了细亮的光。风雪退尽，头顶亮起一整片极光。", "雪山顶峰")
-	_release()
+	# The storm itself peels away from the last hit. Put dawn behind it now.
+	peak.get_node("KeeperChamber").open_sky(true, true)
+	_release(true)
 	peak.refresh_home_pass()
 	SaveSystem.save()
+	# The door is already usable. A quick exit ends the tableau under
+	# cover, even if the skier comes straight back from the other side.
+	peak._player.passage_covered.connect(guide.queue_free, CONNECT_ONE_SHOT)
+	peak._player.passage_covered.connect(shadow.queue_free, CONNECT_ONE_SHOT)
 	guide.offer(peak._player, _hand_over)
 
 
 func _hand_over() -> void:
 	if not active and peak._active_map_room_id == "crown_sanctum":
-		peak.get_node("HUD").show_echo("她把那截铅笔头放进我掌心，又解下红围巾披到我肩上：「风真停了。走吧，咱们一起滑下山。」", "师父")
+		peak.get_node("HUD").show_echo(Fate.Book.HOMEWARD, "师父")

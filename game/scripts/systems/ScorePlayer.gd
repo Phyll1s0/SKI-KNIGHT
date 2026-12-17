@@ -8,15 +8,19 @@ var cue := ""
 var gain := 0.0
 var phase := 0.0
 var _web_rise: AudioStreamPlayer
+var _playhead := 0.0
+var _held := false
 
 
-func begin(key: String, calm: AudioStreamOggVorbis, rise: AudioStreamOggVorbis, raised: bool) -> void:
+func begin(key: String, calm: AudioStreamOggVorbis, rise: AudioStreamOggVorbis, raised: bool, looping := true) -> void:
 	release()
 	if calm == null:
 		return
 	cue = key
-	calm.loop = true
+	calm.loop = looping
 	stream = calm
+	if not looping and OS.has_feature("web"):
+		playback_type = AudioServer.PLAYBACK_TYPE_SAMPLE
 	if rise != null:
 		rise.loop = true
 		if OS.has_feature("web"):
@@ -36,17 +40,48 @@ func first_bar(weight: float) -> void:
 	# Only re-strike after a through-composed pause, never on a normal
 	# phase blend. Both stems must return to the same sample.
 	apply_mix(0.0, weight)
+	start_together()
+
+
+func start_together(offset := 0.0) -> void:
+	_held = false
+	_playhead = offset
+	# The browser also uses samples for default single-stem trail cues.
+	set_process(OS.has_feature("web"))
 	if DisplayServer.get_name() != "headless":
-		play()
+		play(offset)
 		if _web_rise and _web_rise.stream:
-			_web_rise.play()
+			_web_rise.play(offset)
 
 
-func hold(held: bool) -> void:
-	if stream_paused != held:
+func _process(delta: float) -> void:
+	if playing:
+		_playhead += delta
+
+
+func hold(held: bool, at := -1.0) -> void:
+	if OS.has_feature("web"):
+		_hold_samples(held,at)
+	elif stream_paused != held:
 		stream_paused = held
-		if _web_rise and _web_rise.stream:
-			_web_rise.stream_paused = held
+
+
+func _hold_samples(held: bool, at: float) -> void:
+	# Web samples count previous pauses again on a second resume. Stop
+	# both stems and give them one offset measured only while playing.
+	if held and playing:
+		_held = true
+		if at >= 0.0:
+			_playhead = at
+		if stream is AudioStreamOggVorbis and stream.loop:
+			_playhead = fposmod(_playhead,stream.get_length())
+		stop()
+		if _web_rise:
+			_web_rise.stop()
+	elif not held and _held:
+		_held = false
+		if _playhead < stream.get_length():
+			start_together(_playhead)
 
 
 func _prepare_samples(calm: AudioStreamOggVorbis, rise: AudioStreamOggVorbis) -> void:
@@ -86,6 +121,8 @@ func advance(raised: bool, delta: float, between := false) -> void:
 
 
 func release() -> void:
+	_held = false
+	set_process(false)
 	hold(false)
 	stop()
 	stream = null

@@ -41,7 +41,14 @@ var _from_gain := 0.0
 var _to_gain := 0.0
 var _music_target := 0.0
 var _trail_trim_db := 0.0
-var _turn_trim_db := 0.0
+# Landings can occur between two render frames. Read the turn's physics
+# clock instead of reusing the previous frame's weather attenuation.
+var _turn: Node
+var _turn_trim_db: float:
+	get:
+		if _score_key == CODA:
+			return -13.0
+		return _turn.snow_trim_db() if is_instance_valid(_turn) and not _turn.is_queued_for_deletion() else 0.0
 var _bell_hold := 0.0
 var _bell_trim_db := 0.0
 var _score_shutdown := false
@@ -273,6 +280,10 @@ func _release_all_audio_for_shutdown() -> void:
 			player.stop()
 			player.stream = null
 
+# A single nine-beat reply, not a chapter loop.
+const CODA := "WhiteNightCoda"
+const DAYBREAK := preload("res://assets/sounds/music/white_night_daybreak.ogg")
+
 # 片头、回村、五幕与四位守锁者的双阶段乐曲。
 const MUSIC_MAP: Dictionary = {
 	"Guard":             "res://assets/sounds/music/keepers.ogg",
@@ -350,8 +361,9 @@ func score_for(scene_name: String, room: String, scene: Node) -> String:
 			return "TestMap"
 	if room == "crown_sanctum" and scene.has_node("WhiteNightEcho"):
 		var shadow = scene.get_node("WhiteNightEcho")
-		if not shadow._is_dead:
-			return "WhiteNightRise" if shadow.mountain_awake() else "WhiteNight"
+		if shadow._is_dead:
+			return CODA
+		return "WhiteNightRise" if shadow.mountain_awake() else "WhiteNight"
 	if DUELS.has(room) and (not GameManager.has_story_flag(DUELS[room].flag) \
 			or (room == "crown_sanctum" and scene.has_method("can_retry_court") and scene.can_retry_court())):
 		var actor := scene.get_node_or_null(DUELS[room].actor)
@@ -366,24 +378,28 @@ func _update_score(delta: float) -> void:
 		var room := GameManager.current_room_id if GameManager.current_room_scene == scene.scene_file_path else ""
 		play_music_for_scene(score_for(scene.scene_file_path.get_file().get_basename(),room,scene))
 	var shadow = scene.get_node_or_null("WhiteNightEcho") if _music.cue == "WhiteNight" and scene else null
-	var turn = shadow.changeover if shadow else null
+	_turn = shadow.changeover if shadow else null
 	var between: bool = shadow != null and _score_key == "WhiteNight" and shadow.phase >= 2
-	_turn_trim_db = turn.snow_trim_db() if turn else 0.0
-	if _music.cue == "WhiteNight":
-		_music.hold(turn != null and get_tree().paused)
-		if turn and get_tree().paused:
+	if _music.cue == CODA or _other_music.cue == CODA:
+		_music.hold(get_tree().paused)
+		_other_music.hold(get_tree().paused)
+		if get_tree().paused:
 			return
-	if turn and turn.take_downbeat():
+	if _music.cue == "WhiteNight":
+		_music.hold(_turn != null and get_tree().paused)
+		if _turn and get_tree().paused:
+			return
+	if _turn and _turn.take_downbeat():
 		_music.first_bar(ScorePlayer.BETWEEN if between else 1.0)
 	else:
 		_music.advance(_score_key.ends_with("Rise"), delta, between)
 	var trim := _step_trail_trim(_score_key,_ski_loop.volume_db,delta)
 	trim += _step_bell_trim(_score_key,delta)
 	var gain := _music_target*db_to_linear(trim)
-	if turn:
-		gain *= turn.score_gain()
+	if _turn:
+		gain *= _turn.score_gain()
 	if _mix_time <= 0.0:
-		if turn or _score_key in TRAIL_SCORES or _score_key == "Hearth":
+		if _turn or _score_key in TRAIL_SCORES or _score_key == "Hearth":
 			_music.apply_mix(gain, _music.phase)
 		return
 	_mix_time = maxf(0.0,_mix_time-delta)
@@ -434,12 +450,16 @@ func play_music_for_scene(key: String) -> void:
 	_to_gain = _music.gain if returning else 0.0
 	var duet := MUSIC_MAP.has(base + "Rise")
 	_music_target = db_to_linear(-5.5 if duet else -9.0)
-	if not returning:
+	if not returning and base == CODA:
+		_music.begin(CODA, DAYBREAK, null, false, false)
+	elif not returning:
 		var calm := load(MUSIC_MAP[base]) as AudioStreamOggVorbis if MUSIC_MAP.has(base) else null
 		var rise := load(MUSIC_MAP[base + "Rise"]) as AudioStreamOggVorbis if duet else null
 		_music.begin(base, calm, rise, key.ends_with("Rise"))
 	_mix_duration = 1.25
-	if old == "MainMenu" and key == "TestMap":
+	if key == CODA:
+		_mix_duration = 0.18
+	elif old == "MainMenu" and key == "TestMap":
 		_mix_duration = 1.8
 	elif key == "MainMenu" and _from_gain == 0.0:
 		_mix_duration = 0.65

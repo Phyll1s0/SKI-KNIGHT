@@ -3,9 +3,11 @@ extends Node2D
 # One clock, in seconds from the hit that ended the previous form. The camera,
 # the weather and both musical cues follow physics, including menu pauses.
 const Hall := preload("res://scripts/systems/KeeperChamber.gd")
+const Phrase := preload("res://scripts/systems/ScorePlayer.gd")
 const PEAL := preload("res://assets/sounds/music/white_night_peal.ogg")
 const INHALE := preload("res://assets/sounds/music/white_night_inhale.ogg")
 const FAULT := preload("res://assets/sounds/music/white_night_fault.ogg")
+const CHIP := preload("res://assets/sounds/music/white_night_facet.ogg")
 const FACE := preload("res://assets/generated/backgrounds/white_night_summit.webp")
 const SPLIT := preload("res://scripts/effects/WhiteNightFault.gdshader")
 const SHAFTS := preload("res://scripts/effects/WhiteNightLight.gdshader")
@@ -36,13 +38,14 @@ var _flakes: Color
 var _ink: Color
 var _fault: ShaderMaterial
 var _light := ShaderMaterial.new()
+var _phrases: Array[Phrase] = []
 
 
 static func prepare_audio() -> void:
 	# Decode on entry to the rift, not between the last hit and the first
 	# drum. A browser's audio clock keeps running through a blocking decode.
 	if OS.has_feature("web"):
-		for cue in [PEAL, INHALE, FAULT]:
+		for cue in [PEAL, INHALE, FAULT, CHIP, SoundManager.DAYBREAK]:
 			if not AudioServer.is_stream_registered_as_sample(cue):
 				AudioServer.register_stream_as_sample(cue)
 
@@ -97,15 +100,22 @@ func begin(stage: int, origin: Vector2, rider: Node2D) -> void:
 
 
 func _cue(audio: AudioStreamOggVorbis, channel: StringName, level: float) -> void:
-	var player := AudioStreamPlayer.new()
+	var player := Phrase.new()
 	player.stream = audio
 	player.bus = channel
 	player.volume_db = level
 	if OS.has_feature("web"):
 		player.playback_type = AudioServer.PLAYBACK_TYPE_SAMPLE
+		player.process_mode = Node.PROCESS_MODE_ALWAYS
+		_phrases.append(player)
 	add_child(player)
-	if DisplayServer.get_name() != "headless":
-		player.play()
+	player.start_together()
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_PAUSED,NOTIFICATION_UNPAUSED]:
+		for part in _phrases:
+			part.hold(what == NOTIFICATION_PAUSED,age)
 
 
 func downbeat() -> float:

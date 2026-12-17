@@ -14,6 +14,10 @@ func _run() -> void:
 	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-") or DisplayServer.get_name() != "headless":
 		tree.quit(2)
 		return
+	if not _check_sample_holds():
+		push_error("A repeated pause skipped part of the closing phrase")
+		tree.quit(1)
+		return
 	var menu := preload("res://scenes/ui/MainMenu.tscn").instantiate()
 	tree.root.add_child(menu)
 	tree.current_scene = menu
@@ -41,6 +45,28 @@ func _run() -> void:
 	menu._on_quit_pressed()
 	quitting = SoundManager._quitting and tree.root.close_requested.is_connected(SoundManager.request_quit)
 	tree.root.close_requested.emit()
+
+
+func _check_sample_holds() -> bool:
+	# Exercise the browser transport with the dummy mixer. The headless
+	# guard skips play(), so start each resumed segment explicitly.
+	var part := SoundManager.ScorePlayer.new()
+	add_child(part)
+	part.stream = SoundManager.DAYBREAK
+	part.volume_db = -80.0
+	for span: float in [0.1,1.25,1.3166667,0.3]:
+		part.play(part._playhead)
+		part._process(span)
+		part._hold_samples(true,-1.0)
+		part._process(1.0)
+		part._hold_samples(false,-1.0)
+	var ok := is_equal_approx(part._playhead,2.9666667)
+	part.play()
+	part._hold_samples(true,0.73)
+	ok = ok and is_equal_approx(part._playhead,0.73)
+	part.release()
+	part.queue_free()
+	return ok and not part._held and not part.playing
 
 
 func _exit_tree() -> void:

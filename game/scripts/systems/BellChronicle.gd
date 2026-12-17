@@ -21,6 +21,9 @@ const CROWN_SIGHT := "她站在白夜最深的裂口。披风下露出一角结�
 const CROWN_HAND := "她把手搭在结满霜的冠上。"
 const CROWN_CRACK := "霜冠裂开，落进深雪。冠下露出一圈熟悉的浅白晒痕——她抬手蹭了蹭眉梢的碎冰，头一回让风从肩头过去。"
 const CROWN_SOUP := "师父把旧雪镜推上额头：「走吧，炉上的汤，再不喝就真凉了。」"
+const CROWN_CLEAR := "white_night_echo"
+const HOMEWARD := "「风真停了。走吧，咱们一起滑下山。」"
+const CROWN_DAWN := "极光下，师父把那截铅笔头放进我手心，又把红围巾披在我肩上。\n" + HOMEWARD
 const VOLUMES := [
 	{
 		"area": "雪松邮路",
@@ -278,7 +281,15 @@ static func letter_text(entry: Dictionary) -> String:
 		page = page.replace("他站在白夜最深的裂口。披风里露出一角旧袖章，和邮袋上的落款一样淡。", CROWN_SIGHT)
 		page = page.replace("他把手搭在结满霜的冠上。", CROWN_HAND)
 		page = page.replace("王冠裂开，落进深雪。守了半生门的人，头一回让风从肩头过去。", CROWN_CRACK)
-		return page.replace("炉上的汤，不知道师父热到第几回了。", CROWN_SOUP)
+		page = page.replace("炉上的汤，不知道师父热到第几回了。", CROWN_SOUP)
+		# One farewell per edition. Keep a legacy signature in its original place.
+		if GameManager.has_story_flag(CROWN_CLEAR):
+			page = page.replace(CROWN_CRACK, "霜冠落进雪里，露出师父眼边那圈熟悉的晒痕。")
+			if CROWN_SOUP in page:
+				return page.replace(CROWN_SOUP, CROWN_DAWN)
+			if CROWN_DAWN not in page:
+				page += "\n\n" + CROWN_DAWN
+		return page
 	if EARLY_LINES.has(entry.id):
 		var change: Array = EARLY_LINES[entry.id]
 		return entry.body.replace(change[0], change[1])
