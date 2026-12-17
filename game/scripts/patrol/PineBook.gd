@@ -167,6 +167,8 @@ func _init() -> void:
 		],
 		MAIN
 	)
+	# Returning from the shop also sets the berth for older repaired-sled saves.
+	post_yard.ground = _station_sill(post_yard.ground, post_yard.sections[1].mid)
 	# Hook and crest measured along each bend. Leave the approach to
 	# the stalled mail, the loft fight and the departure buffers quiet.
 	fir_line.sections[0].rise = Vector2(1850, 2820)

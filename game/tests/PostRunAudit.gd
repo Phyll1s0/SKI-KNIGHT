@@ -149,6 +149,10 @@ func _ride_patrol(scene: String, entry_x := 0) -> bool:
 	_expect(GameManager.has_story_flag("post_sled_runner") and not GameManager.has_story_flag("post_sled_away"),
 		"keep the runner without mending the sled")
 	if not await _glide("post_yard"): return false
+	if resume:
+		var sill := rider.position
+		await _frames(180)
+		_expect(rider.position.distance_to(sill) < 3.0, "no downhill drift at the shop return")
 	await trip.use("post_sled_away")
 	if trip.failed: return false
 	if not await _resume_post("post_yard", "post_sled_away"): return false
