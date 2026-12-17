@@ -111,10 +111,10 @@ func _pose(dt: float) -> void:
 			frame = motion.frame_at([13,6,14,1,15,7,2,2],age,RING_TIME)
 			roll = sin(age * 40.0) * 0.15
 		Beat.DIVE:
-			frame = motion.frame_at([7,15,16,3,9,9],age,DIVE_TIME)
-			roll = 0.13 * face
+			frame = motion.frame_at([2,7,15,16,3,9,11],age,DIVE_TIME)
+			roll = 0.13 * face * sin(PI * age / DIVE_TIME)
 		Beat.WHIRL:
-			frame = motion.frame_at([11,4,4,10],age,WHIRL_TIME)
+			frame = motion.frame_at([11,4,11,9,10],age,WHIRL_TIME)
 			roll = -face * TAU * smoothstep(0.0, WHIRL_TIME, age)
 		Beat.REST:
 			frame = motion.frame_at([10,17,5,8,8,8,8,8,5,17,12,13],age,1.10)
@@ -122,6 +122,10 @@ func _pose(dt: float) -> void:
 		Beat.RETURN:
 			frame = motion.frame_at([13,10,6,14,15,7,2,7,14,6,13,12],age,0.68)
 	_hover_pose(frame,PIVOTS[frame],0.236,roll,dt)
+	if state == Beat.RING:
+		sprite.scale *= Vector2(1.0, 1.0 - 0.09 * sin(PI * age / RING_TIME))
+	elif state == Beat.DIVE:
+		sprite.scale *= Vector2(1.0 + 0.075 * sin(PI * age / DIVE_TIME), 1.0)
 	if state == Beat.WHIRL: sprite.rotation = roll
 
 func _draw() -> void:

@@ -20,6 +20,8 @@ func _run() -> void:
 	var works := cave.get_node("UnderIceWorks")
 	var skip := works.get_node("EastSkip")
 	var flag: String = skip.activation_flag
+	_expect(works._signals.size() == 2 and works._signals.all(func(s): return not s.get_node("ReflectedLight").enabled),
+		"both landings are dark before the clutch engages")
 	GameManager.set_story_flag(flag,false)
 	await _frames(12)
 	_expect(not skip.is_active() and not works.get_node("SkipHatch").get_child(0).disabled, "the east shortcut is physically sealed from above")
@@ -90,6 +92,8 @@ func _run() -> void:
 	await _frames(5)
 	var hatch := works.get_node("SkipHatch")
 	_expect(GameManager.has_story_flag(flag) and skip.is_active() and pool.enabled, "the clutch powers the skip and its lamp")
+	_expect(works._signals.all(func(s): return s.get_node("ReflectedLight").enabled),
+		"the upper bearing answers the lower landing")
 	await _frames(80)
 	_expect(skip.position.y == 1532 and not hatch.get_child(0).disabled, "skip and cover wait for boarding")
 	var before_ride := GameManager.player_hp

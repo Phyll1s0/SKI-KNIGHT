@@ -105,9 +105,9 @@ func _act(_dt: float) -> void:
 func _pose(dt: float) -> void:
 	var frame := motion.frame_at([0,6,12,13,12,6],clock,2.25,true)
 	match state:
-		Beat.CRANK: frame = motion.frame_at([6,13,8,2,9,16,9],age,CHARGE)
+		Beat.CRANK: frame = motion.frame_at([6,13,8,2,9,16,9,2],age,CHARGE)
 		Beat.DROP: frame = motion.frame_at([2,14,15,10,3],age,PLUNGE)
-		Beat.IMPACT: frame = motion.frame_at([16,11,4],age,0.16)
+		Beat.IMPACT: frame = motion.frame_at([3,10,16,11,4],age,0.16)
 		Beat.JAM: frame = motion.frame_at([4,11,5,5,5,11,5,5,4,16],age,1.22)
 		Beat.WINCH: frame = motion.frame_at([16,9,8,13,17,1,7,7,1,6,0],age,RISE)
 	var pivot: Vector2 = SHOES[frame] - Vector2(0,body.shape.get_rect().end.y/0.186)

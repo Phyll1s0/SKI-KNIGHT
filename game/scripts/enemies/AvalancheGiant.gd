@@ -153,8 +153,12 @@ func _apply_generated_sprite_sheet() -> void:
 var counter_open := false
 var _reaction := _ANIMATION_TIMELINE.Recoil.new()
 var _step_frame := 0
+var _rush_exit := 1.0
 
 func _change_state(new_state: State) -> void:
+	if new_state == State.RUSH_RECOVER:
+		# A wall may interrupt the drive before the leading foot comes down.
+		_rush_exit = _rush_progress()
 	_step_frame = sprite.frame if state == State.ROAM and sprite != null else 0
 	# A stop leading straight into recovery is one opening, not two.
 	const OPENINGS := [State.RECOVERY, State.RUSH_RECOVER]
@@ -220,9 +224,12 @@ func _update_visual() -> void:
 		State.RUSH_WINDUP:
 			POSES.windup(sprite, [0, 3, 7], _state_timer, _RUSH_TELL, _step_frame)
 		State.RUSHING:
-			POSES.play(sprite, [7, 3, 4, 5], _state_timer, 0.43)
+			POSES.play(sprite, [7, 3, 4, 5], _rush_progress(), 1.0)
 		State.RUSH_RECOVER:
-			POSES.play(sprite, [5, 7, 3, 0], _state_timer, 0.41)
+			if _state_timer < 0.09:
+				POSES.play(sprite, [7, 3, 4, 5], lerpf(_rush_exit, 1.0, smoothstep(0, 0.09, _state_timer)), 1.0)
+			else:
+				POSES.play(sprite, [5, 4, 3, 0], _state_timer - 0.09, 0.44)
 		State.SLAM_WINDUP:
 			sprite.frame = roundi(29*smoothstep(0,_CHAIN_LIFT,_state_timer))
 		State.SLAM_AIR:
@@ -570,6 +577,10 @@ func _draw_stamp() -> void:
 		steel.lerp(heat, extension))
 
 # The casting atlas adds 80 px above the same boot to contain the raised arm.
+func _rush_progress() -> float:
+	var t := clampf(_state_timer / _RUSH_TIME, 0.0, 1.0)
+	return 0.64 * t + 0.36 * smoothstep(0.0, 0.46, t)
+
 func _sole() -> float:
 	return 297.0 if sprite.texture == CAST else 217.0
 
@@ -601,7 +612,11 @@ func _pose_load(dt: float) -> void:
 		State.RUSH_RECOVER:
 			tilt = -0.07*sin(PI*_state_timer/0.55)
 			squash = 0.085*sin(PI*_state_timer/0.55)
-		State.RUSHING: tilt = 0.12*clampf(absf(velocity.x)/rush_speed,0,1)
+		State.RUSHING:
+			var push := smoothstep(0.0, 0.13, _state_timer)
+			var skid := smoothstep(_RUSH_TIME - 0.19, _RUSH_TIME, _state_timer)
+			squash = 0.095 * (1.0 - push) + 0.072 * skid
+			tilt = 0.12 * push - 0.19 * skid
 		State.SLAM_AIR:
 			squash = -0.045
 			tilt = lerpf(-0.09,0.14,smoothstep(0,_CHAIN_FLIGHT,_state_timer))

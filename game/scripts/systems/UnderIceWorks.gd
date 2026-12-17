@@ -10,6 +10,9 @@ const BED: Array[Vector2] = [Vector2(365,1240), Vector2(464,1270), Vector2(580,1
 const Cable := preload("res://scripts/systems/CableCar.gd")
 const SECTION := preload("res://scripts/systems/IceworksSection.gd")
 const CLUTCH := "ice_cave_drum_coupled"
+const Lantern := preload("res://scripts/systems/PassLantern.gd")
+const Hardware := preload("res://scripts/systems/TrailHardware.gd")
+var _signals: Array[Sprite2D] = []
 var _hatch: StaticBody2D
 @onready var _skip: Cable = $EastSkip
 
@@ -38,6 +41,23 @@ func _ready() -> void:
 		Vector2(3400,796),Vector2(3291,796)]))
 	_hatch.get_child(0).one_way_collision = true
 	Art.place(_hatch,"Shutter",Art.PLANK,Vector2(3345,799),Vector2(112,20),Color("#bacbd6"))
+	for side in [-1, 1]:
+		var footing := Vector2(3345 + side * 89, 1122)
+		var post := Art.place(self, "SkipGuide", Art.TIMBER_PIER, footing,
+			Vector2(70, 346), Color("#75869e"), -3)
+		post.flip_h = side < 0
+		Art.place(self, "GuideCap", Art.PLANK, Vector2(footing.x,801),
+			Vector2(78,22),Color("#96adc8"),-1)
+	# The same lamp on the cantilever and the lower arch brackets the open shaft.
+	for hook in [Vector2(3452,1299), Vector2(3388,672)]:
+		var lamp := Hardware.new()
+		lamp.part = Hardware.Part.PENDANT
+		lamp.position = hook
+		lamp.z_index = -1
+		add_child(lamp)
+		Lantern.fit(lamp, Lantern.PENDANT, 58, Vector2(158, 10))
+		Lantern.spill(lamp, Lantern.glass(lamp), Vector2(215,185), Lantern.AMBER, 0.58, -6, 0)
+		_signals.append(lamp)
 	_clutch_changed(CLUTCH,GameManager.has_story_flag(CLUTCH))
 	GameManager.story_flag_changed.connect(_clutch_changed)
 
@@ -52,6 +72,9 @@ func _solid(id: String, points: PackedVector2Array) -> StaticBody2D:
 
 func _clutch_changed(id: String, active: bool) -> void:
 	if id == CLUTCH:
+		for lamp in _signals:
+			lamp.set_lit(active)
+			lamp.get_node("ReflectedLight").enabled = active
 		set_physics_process(active)
 		_set_cover(true)
 		if is_inside_tree() and active:
