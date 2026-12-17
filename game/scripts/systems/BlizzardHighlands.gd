@@ -58,6 +58,11 @@ func _ready() -> void:
 	)
 	_upgrade_map_readability()
 	super._ready()
+	# The old runout ended beyond the wind. Seat the skier under the grate,
+	# but leave the jump and the decision to catch the draft to the player.
+	var shoe := preload("res://scripts/patrol/PostBuffer.gd").new()
+	var bed: PackedVector2Array = $SurveyLake/FloorLake/Col.polygon.slice(0,-2)
+	shoe.mount($SurveyLake, _player, bed, $SurveyLake/EastDraft.position.x - 36.0, 1.0, "", true)
 	_setup_highland_rooms()
 	_setup_noncombat_interaction()
 	_ensure_wind_status_ui()

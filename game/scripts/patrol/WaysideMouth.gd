@@ -9,6 +9,9 @@ const HEIGHTS := preload("res://assets/generated/foregrounds/wayside_heights.web
 const SKY := preload("res://assets/generated/foregrounds/wayside_sky.webp")
 const WORKS := preload("res://assets/generated/foregrounds/wayside_works.webp")
 const SKYLIGHTS := preload("res://assets/generated/foregrounds/skylight_returns.webp")
+const ABBEY := preload("res://assets/generated/foregrounds/abbey_passages.png")
+const ABBEY_MOUTHS := [Rect2(1, 1, 622, 562), Rect2(627, 104, 626, 459),
+	Rect2(1, 660, 622, 531), Rect2(627, 599, 626, 592)]
 const FOUNDRY := preload("res://assets/generated/foregrounds/foundry_passages.webp")
 const LUNAR := preload("res://assets/generated/foregrounds/lunar_passages.webp")
 const MINE_MOUTHS := [Rect2(9, 23, 623, 532), Rect2(643, 8, 628, 547),
@@ -68,7 +71,7 @@ func _ready() -> void:
 	elif door.connection.has("landmark"):
 		section = _landmark(chapter, door.connection.landmark)
 	_fit(chapter, side._support(door.position), section, 219.0 if plate.is_empty() else 202.0, door.connection.returning)
-	if chapter == 0 and door.connection.get("spine", false):
+	if (chapter == 0 and door.connection.get("spine", false)) or arch.texture == ABBEY:
 		_post_view(side.book.routes, door.connection.target)
 	elif chapter == 3:
 		side.lamps.append(self)
@@ -121,6 +124,9 @@ func _post_view(routes: Dictionary, target: String) -> void:
 func _landmark(chapter: int, index: int) -> Rect2:
 	if chapter == 0:
 		return _post_arch(index)
+	if chapter == 2:
+		arch.texture = ABBEY
+		return ABBEY_MOUTHS[index]
 	var mine := chapter == 3
 	arch.texture = FOUNDRY if mine else LUNAR
 	# Two lamps flank one opening; light the snow, not the sky behind it.
@@ -144,7 +150,7 @@ func _fit(chapter: int, deck: PackedVector2Array, section: Rect2, height: float,
 	arch.material = light
 	_install_barrier(false)
 	barrier.scale = Vector2(0.48, 0.37) * minf(height / 202.0, 1.0)
-	if chapter in [0, 3, 4] and arch.texture != SKYLIGHTS:
+	if chapter in [0, 2, 3, 4] and arch.texture != SKYLIGHTS:
 		# Shear the rails between the two feet. Rotating the whole piece
 		# would tip both posts uphill and leave the lower one in the air.
 		var sill: Vector2 = get_parent().position

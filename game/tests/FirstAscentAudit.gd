@@ -4,6 +4,7 @@ extends "res://tests/SkiTraversalAudit.gd"
 # select a save, use a device or fight. No fixture spawns or progress grants.
 var rider: CharacterBody2D
 var held := []
+var miss_vane := false
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
@@ -36,7 +37,7 @@ func _ride_patrol(scene: String, entry_x := 0) -> bool:
 	match scene:
 		"ForestPost": await travel.pine()
 		"RimeWorks": await travel.rime()
-		"WindAbbey": await travel.abbey()
+		"WindAbbey": await travel.abbey(miss_vane)
 		"ChimeFault": await travel.fault()
 		"MoonTraverse": await travel.lune()
 		_:

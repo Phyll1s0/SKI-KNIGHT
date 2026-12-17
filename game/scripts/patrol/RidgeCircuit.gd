@@ -77,7 +77,7 @@ func _ready() -> void:
 		for connection in path.ports:
 			if book.routes.has(connection.target):
 				var far: Dictionary = book.routes[connection.target]
-				connection.spine = path.category == Book.MAIN and far.category == Book.MAIN
+				connection.spine = path.category == Book.MAIN and far.category == Book.MAIN and not connection.has("vent")
 			else:
 				var forward: bool = connection.target == "east"
 				var back := make_room_exit(

@@ -51,13 +51,14 @@ func relief(here: Dictionary, lip: Vector2, there: Dictionary, foot: Vector2, la
 	connect_landings(here, lip, there, foot, latch, latch)
 	for room in [here, there]:
 		room.ports[-1].vent = verb
-		room.ports[-1].return_line = _plate
+		room.ports[-1].return_line = here.get("assignment", "")
 		room.exits[-1].kind = "shortcut"
 		room.exits[-1].concealed_valve = true
 
 
 func recall(here: Dictionary, bench: Dictionary, there: Dictionary, part: Dictionary, verb: String) -> void:
-	assert(here.stops.has(bench) and there.stops.has(part) and here.assignment == there.assignment)
+	assert(here.stops.has(bench) and there.stops.has(part))
+	assert(here.get("assignment", "") == there.get("assignment", ""))
 	# Tuck the return into the previous step, in view of the hands at the bench.
 	var lip: Vector2 = here.sections[bench.section].steps[-2]
 	bench.opens = part.flag + "_relief"
