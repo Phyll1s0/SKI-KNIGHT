@@ -17,7 +17,9 @@ const WHEEL_RADIUS := 23.0
 @export var first_boarding_time := 0.0
 @export var await_rider := false
 @export var two_way_call := false
+@export var relay_lamp := false
 @export var upper_station_offset := 0.0
+@export var lower_station_offset := 0.0
 @export var lower_headframe := true
 @export var postal_hoist := false
 @export var shore_winch := false
@@ -130,7 +132,7 @@ func _on_story_flag_changed(flag_name: String, value: bool) -> void:
 		_apply_active_visual()
 
 func _apply_active_visual() -> void:
-	if postal_hoist or activation_flag in [SUMMIT, DRUM]:
+	if postal_hoist or activation_flag in [SUMMIT, DRUM] or relay_lamp:
 		# A stopped lift is still a solid object. Only the lamp goes out.
 		modulate = Color.WHITE if _active else Color("#93a1b8")
 		if _spill:
@@ -199,7 +201,7 @@ func _build_rig() -> void:
 		hanger.z_index = -3
 	if postal_hoist or await_rider:
 		# Pivot at the top link, on the actual strap even on a narrow car.
-		if postal_hoist or activation_flag in [SUMMIT, DRUM]:
+		if postal_hoist or activation_flag in [SUMMIT, DRUM] or relay_lamp:
 			var pendant := Hardware.new()
 			pendant.part = Hardware.Part.PENDANT
 			hanger.add_child(pendant)
@@ -247,7 +249,7 @@ func _seat_stations() -> void:
 		if anchor.has_node("UpperMount"): continue
 		if not lower_headframe and anchor.position.y == maxf(0, travel_offset.y): continue
 		var upper := anchor.position.y == minf(0,travel_offset.y)
-		var first := upper_station_offset if upper else 0.0
+		var first := upper_station_offset if upper else lower_station_offset
 		if activation_flag == SUMMIT:
 			first = maxf(132, first) if upper else 71.0
 		var probes := [first, 32, -32, 72, -72, 132, -132, 164, -164]

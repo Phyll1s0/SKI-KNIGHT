@@ -167,6 +167,8 @@ func _pass() -> void:
 
 func _release() -> void:
 	if move == Move.BLADES:
+		if phase == 2:
+			_weather.suspend_hammer(rider.position.x)
 		# Give the return a clear line. At a wall, vault across instead.
 		var room := (position.x-LEFT) if side > 0 else (RIGHT-position.x)
 		_goal = clampf(position.x-side*370,LEFT,RIGHT)

@@ -84,6 +84,8 @@ func _reach_drumhouse() -> void:
 	var map := get_tree().current_scene
 	var foundry := map.get_node("ChainFoundry")
 	var press = map.get_node("VaultPress")
+	var skip = foundry.get_node("ChimeSkip")
+	_expect(not skip.is_active() and not skip._spill.enabled, "the west lift needs the original east crossing")
 	var sleeping: float = press.clock
 	await _clear(foundry.get_node("IntakeBell"), KEY_D)
 	await _clear(foundry.get_node("DieShell"), KEY_D)
@@ -120,6 +122,14 @@ func _reach_drumhouse() -> void:
 	_expect(saved.story_flags.get("highland_wind_trace", false) and saved.story_flags.get("foundry_return_chime", false),
 		"both objects survive the autosave")
 	_expect(not map.get_node("PortalToPeak")._is_unlocked(), "the mine is not a way around the giant")
+	_expect(skip.is_active() and skip._spill.enabled, "recovering the chime relights the west skip")
+	await _stop_at(6540)
+	for landing in [1646, 1356, 1646]:
+		for tick in 320:
+			if absf(skip.position.y - landing) < 0.1: break
+			await _frames(1)
+		_expect(absf(skip.position.y-landing)<1 and absf(rider.position.y+34-landing)<5 and rider.is_on_floor(),
+			"ride the west shortcut through both landings: %s at %s" % [rider.position, skip.position])
 	await _stop_at(6525)
 	await _trace_loop("die_bed", "bell_hollow", "echo_vault")
 	await _tap(KEY_F)

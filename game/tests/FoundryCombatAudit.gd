@@ -92,6 +92,16 @@ func _run() -> void:
 	_press_interact()
 	await _frames(3)
 	_expect(GameManager.player_hp == GameManager.player_max_hp, "the kit replenishes health before the return crossing")
+	var hits := []
+	var watch := func(_current: int, _maximum: int): hits.append(p._last_damage_source)
+	GameManager.hp_changed.connect(watch)
+	await _ski(p,5530)
+	GameManager.hp_changed.disconnect(watch)
+	var service = cave.get_node("ChainFoundry/ServiceWalk")
+	var snow: float = service.global_position.y + service.surface_y(p.global_position.x-service.global_position.x)
+	_expect(p.is_on_floor() and absf(p.global_position.y+25-snow)<5 and "坠落" not in hits,
+			"the service walk catches a missed bucket without fall damage: "+str(p.position))
+	await _ski(p,5110)
 	await _ski(p,5530)
 	_expect(p.position.y>1640 and GameManager.current_room_id=="die_bed","upper ramp rejoins the usable lower gallery: "+str(p.position))
 	_expect(not cave.get_node("PortalToPeak")._is_unlocked(),"factory branch never bypasses the giant")
