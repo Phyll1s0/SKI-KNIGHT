@@ -94,6 +94,8 @@ const BENDS := {
 	"east_eye:ring_seat":[Vector2(119,291),Vector2(106,363),Vector2(130,417)],
 	"evening_glass:star_lobby":[Vector2(-127,276),Vector2(-106,349),Vector2(-119,411)],
 	"kite_run:paper_wing":[Vector2(543,-28),Vector2(600,-55),Vector2(748,-62),Vector2(832,-37)],
+	"camp_cloth:slack_hall":[Vector2(411,539),Vector2(446,462),Vector2(477,397)],
+	"ladle_yard:hollow_rail":[Vector2(784,282),Vector2(811,368),Vector2(806,454)],
 	"hollow_rail:last_cart":[Vector2(861,544),Vector2(957,537),Vector2(1012,515)],
 	"flag_fall:old_mark":[Vector2(981,530),Vector2(997,425)],
 	"post_yard:sled_shop":[Vector2(235,287),Vector2(278,177)],

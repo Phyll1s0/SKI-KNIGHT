@@ -370,7 +370,7 @@ func _woven_shelter() -> void:
 	var knot_row := reach("knot_row", "百结廊", Vector2(2,6), 1, [
 		bend(Land.SERRATE, HEADWIND),bend(Land.SHELF, CREST),bend(Land.WAVE, TORCH),bend(Land.TROUGH, CARVE,true),bend(Land.WEIR, TRAVERSE),bend(Land.BANK, FIR),bend(Land.DELTA, STAMP)])
 	var camp_cloth := reach("camp_cloth", "缝雪营", Vector2(2,5), -1, [
-		bend(Land.DRUMLIN, GLIDE,true),bend(Land.KNEE, FIR),bend(Land.ICEFALL, OVERLOOK),bend(Land.TUNNEL, HEADWIND),bend(Land.BELL, POSTS),bend(Land.RUNOUT, SWITCHBACK),bend(Land.TWIN, TORCH)])
+		bend(Land.DRUMLIN, GLIDE,true),bend(Land.KNEE, FIR),bend(Land.ICEFALL, OVERLOOK),bend(Land.TUNNEL, HEADWIND),bend(Land.BELL, POSTS),bend(Land.RUNOUT, SWITCHBACK),bend(Land.TWIN, GUST)])
 	link(routes.lee_breach, dyer_hall, 4, LEFT)
 	link(dyer_hall, red_card, RIGHT, LEFT)
 	link(red_card, spun_walk, RIGHT, LEFT)
@@ -395,6 +395,11 @@ func _woven_shelter() -> void:
 	signal_run(fray_cliff,3,"braid_weft",0)
 	relay(knot_row,6,"strung_warp",Objects.BANNER,"织毯",{"requires":["ready_loom","braid_weft"],"lining":true,"hint":"毯子透风。"})
 	reward(camp_cloth,5,Objects.LOOM,"支帐","门帘上多了一道线","傍晚归队的巡山员掀开冻得发硬的红布帘，抖落一身碎雪。\n添了厚绒，孩子们又贴着帘子数星星了。\n老队长把帘子下沿折高一指，说末班回来的人，隔着雪也好看见灯。",["strung_warp"],"帐绳还松着。")
+
+	# The taut cloth catches the updraft. Keep the low exit back to the dyers.
+	channel(camp_cloth, 6, "woven_shelter")
+	relief(camp_cloth, position(camp_cloth, 6), routes.slack_hall,
+		base(routes.slack_hall, 0, 0.74), "woven_shelter", "乘风")
 
 func _rescue_kite() -> void:
 	season("rescue_kite", 0)

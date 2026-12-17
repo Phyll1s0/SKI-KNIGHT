@@ -237,7 +237,7 @@ func guard(flag: String, side := 1) -> void:
 		return
 	var enemy = map.active.actors[flag]
 	# Approach before the first tell so neutral braking is not part of a dodge.
-	var gap := 475.0 if flag in ["orbit_watcher","vane_sentinel"] else 204.0
+	var gap := 475.0 if flag in ["orbit_watcher","vane_sentinel","ladle_master"] else 204.0
 	await coast(enemy.position.x - gap * side)
 	if failed:
 		return
@@ -372,7 +372,7 @@ func abbey(miss_vane := false) -> void:
 		await woven_shelter()
 	else:
 		await _abbey_runout("slack_hall")
-	await door("slack_hall")
+		await door("slack_hall")
 	if complete:
 		await door("fold_closet")
 		await use("inverted_sails")
@@ -423,8 +423,10 @@ func fault() -> void:
 		if complete:
 			await use("handed_notes")
 		await door("tooth_cut")
-	if complete: await ore_shift()
-	await door("ladle_yard")
+	if complete:
+		await ore_shift()
+	else:
+		await door("ladle_yard")
 	await guard("ladle_master")
 	await use("chime_tongue")
 	await door("gear_fall")
@@ -707,9 +709,10 @@ func woven_shelter() -> void:
 	await door("knot_row")
 	await use("strung_warp")
 	await door("camp_cloth")
+	if not failed and map.active.gates.slack_hall.visible:
+		_fail("open sail before stretching the cloth")
 	await use("woven_shelter")
-	await door("dyer_hall")
-	await door("lee_breach")
+	await door("slack_hall")
 
 func rescue_kite() -> void:
 	await door("kite_yard")
@@ -777,7 +780,9 @@ func ore_shift() -> void:
 	await door("last_cart")
 	await use("ore_shift")
 	await door("hollow_rail")
-	await door("tooth_cut")
+	await door("ladle_yard")
+	if not failed and (map.active.gates.hollow_rail.locked() or not map.active.gates.hollow_rail.visible):
+		_fail("cage did not unlatch on arrival")
 
 func bronze_eclipse() -> void:
 	await door("casting_sun")

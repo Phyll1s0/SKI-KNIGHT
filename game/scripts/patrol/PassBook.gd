@@ -293,7 +293,12 @@ func _shape(edge: Dictionary, i: int) -> void:
 				var center := Vector2(x + j * step * dir, y - (j + 1) * (93.0 if count <= 3 else 104.0))
 				flats.append(center)
 				var half := Vector2((298.0 if j == count - 1 else run) * 0.5, 3 * dir)
-				_deck(edge, Land.span(center - half, center + half))
+				# Catch the ski tips a little sooner at the high workshop steps.
+				# Don't move the sockets, return doors or saved landing positions.
+				var lip := Vector2.ZERO
+				if chapter in [3, 4] and j > 0 and sec.act in [SPUR, TUNING, DROP]:
+					lip.x = 26.0 * dir
+				_deck(edge, Land.span(center - half - lip, center + half))
 			sec.steps = flats
 			sec.landing = flats[-1] + Vector2.UP * 6
 			# On a falling face the downhill side can be far below the steps.
