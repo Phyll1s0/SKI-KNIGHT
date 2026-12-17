@@ -20,6 +20,7 @@ const ScorePlayer := preload("res://scripts/systems/ScorePlayer.gd")
 @onready var _wind_loop:      AudioStreamPlayer = $WindLoop
 @onready var _cave_loop:      AudioStreamPlayer = $CaveLoop
 @onready var _brake_snow:     AudioStreamPlayer = $BrakeSnow
+@onready var _brake_level := _brake_snow.volume_db
 @onready var _landing_snow:   AudioStreamPlayer = $LandingSnow
 @onready var _ice_crack:      AudioStreamPlayer = $IceCrack
 @onready var _boss_telegraph: AudioStreamPlayer = $BossTelegraph
@@ -40,6 +41,7 @@ var _from_gain := 0.0
 var _to_gain := 0.0
 var _music_target := 0.0
 var _trail_trim_db := 0.0
+var _turn_trim_db := 0.0
 var _bell_hold := 0.0
 var _bell_trim_db := 0.0
 var _score_shutdown := false
@@ -101,8 +103,9 @@ func _process(delta: float) -> void:
 	_narrative_cooldown = maxf(_narrative_cooldown - delta, 0.0)
 	if _ski_motion_age > 0.22:
 		_ski_target_db = -80.0
-	_ski_loop.volume_db = move_toward(_ski_loop.volume_db, _ski_target_db, 52.0 * delta)
+	_ski_loop.volume_db = move_toward(_ski_loop.volume_db, maxf(-80.0, _ski_target_db+_turn_trim_db), 52.0 * delta)
 	var environment := _get_environment_targets()
+	environment.x = maxf(-80.0, environment.x + _turn_trim_db)
 	_wind_loop.volume_db = move_toward(_wind_loop.volume_db, float(environment[0]), 30.0 * delta)
 	_cave_loop.volume_db = move_toward(_cave_loop.volume_db, float(environment[1]), 30.0 * delta)
 	_update_loop_playback(_ski_loop, _ski_target_db)
@@ -121,13 +124,14 @@ func play_brake_snow() -> void:
 	if _brake_cooldown > 0.0:
 		return
 	_brake_cooldown = 0.33
+	_brake_snow.volume_db = _brake_level + _turn_trim_db
 	_play_with_pitch(_brake_snow, randf_range(0.84, 0.93))
 
 func play_landing_snow(intensity: float = 0.5) -> void:
 	if _landing_cooldown > 0.0:
 		return
 	_landing_cooldown = 0.12
-	_landing_snow.volume_db = lerpf(-15.0, -4.0, clampf(intensity, 0.0, 1.0))
+	_landing_snow.volume_db = lerpf(-15.0, -4.0, clampf(intensity, 0.0, 1.0)) + _turn_trim_db
 	_play_with_pitch(_landing_snow, randf_range(0.90, 1.06))
 
 func play_ice_crack() -> void:
@@ -347,7 +351,7 @@ func score_for(scene_name: String, room: String, scene: Node) -> String:
 	if room == "crown_sanctum" and scene.has_node("WhiteNightEcho"):
 		var shadow = scene.get_node("WhiteNightEcho")
 		if not shadow._is_dead:
-			return "WhiteNightRise" if shadow.phase >= 3 else "WhiteNight"
+			return "WhiteNightRise" if shadow.mountain_awake() else "WhiteNight"
 	if DUELS.has(room) and (not GameManager.has_story_flag(DUELS[room].flag) \
 			or (room == "crown_sanctum" and scene.has_method("can_retry_court") and scene.can_retry_court())):
 		var actor := scene.get_node_or_null(DUELS[room].actor)
@@ -361,14 +365,25 @@ func _update_score(delta: float) -> void:
 	if scene:
 		var room := GameManager.current_room_id if GameManager.current_room_scene == scene.scene_file_path else ""
 		play_music_for_scene(score_for(scene.scene_file_path.get_file().get_basename(),room,scene))
-	var between: bool = _score_key == "WhiteNight" and scene != null and scene.has_node("WhiteNightEcho") \
-		and scene.get_node("WhiteNightEcho").phase == 2
-	_music.advance(_score_key.ends_with("Rise"), delta, between)
+	var shadow = scene.get_node_or_null("WhiteNightEcho") if _music.cue == "WhiteNight" and scene else null
+	var turn = shadow.changeover if shadow else null
+	var between: bool = shadow != null and _score_key == "WhiteNight" and shadow.phase >= 2
+	_turn_trim_db = turn.snow_trim_db() if turn else 0.0
+	if _music.cue == "WhiteNight":
+		_music.hold(turn != null and get_tree().paused)
+		if turn and get_tree().paused:
+			return
+	if turn and turn.take_downbeat():
+		_music.first_bar(ScorePlayer.BETWEEN if between else 1.0)
+	else:
+		_music.advance(_score_key.ends_with("Rise"), delta, between)
 	var trim := _step_trail_trim(_score_key,_ski_loop.volume_db,delta)
 	trim += _step_bell_trim(_score_key,delta)
 	var gain := _music_target*db_to_linear(trim)
+	if turn:
+		gain *= turn.score_gain()
 	if _mix_time <= 0.0:
-		if _score_key in TRAIL_SCORES or _score_key == "Hearth":
+		if turn or _score_key in TRAIL_SCORES or _score_key == "Hearth":
 			_music.apply_mix(gain, _music.phase)
 		return
 	_mix_time = maxf(0.0,_mix_time-delta)

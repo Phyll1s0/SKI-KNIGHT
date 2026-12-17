@@ -3,6 +3,7 @@ extends Node2D
 # One anchor per drawing: midpoint between the bindings, on the lower ski edge.
 const SKATER := preload("res://assets/generated/animation/white_night_skater.webp")
 const RELICS := preload("res://assets/generated/animation/white_night_relics.webp")
+const Change := preload("res://scripts/enemies/WhiteNightChange.gd")
 const DRAWINGS := [
 	Rect2(6,8,422,408), Rect2(450,67,412,350), Rect2(891,116,427,300), Rect2(1334,20,432,395),
 	Rect2(3,446,421,406), Rect2(443,490,447,361), Rect2(894,444,431,357), Rect2(1336,482,430,375)]
@@ -22,7 +23,9 @@ var _frame := -1
 var _phase := 1
 var _flash := 0.0
 var _kick := 0.0
-var _assembly := 0.0
+var _turn := -1.0
+var _shed := Transform2D.IDENTITY
+var _facing := 1.0
 var _leader := Part.BELL
 var _force := 0.0
 var _lean := 0.0
@@ -80,16 +83,12 @@ func ride(frame: int, side: float, delta: float, lean: float, charge: float, in_
 
 # The bell comes loose from the skis. The three outer pieces have inertia;
 # which one swings forward is the tell for the next attack.
-func assemble(stage: int, side: float, delta: float, lead: Part, power: float, tilt: float, formation := 1.0) -> void:
+func assemble(stage: int, side: float, delta: float, lead: Part, power: float, tilt: float) -> void:
 	_phase = stage
 	_clock += delta
 	_flash = maxf(0,_flash-delta)
-	_assembly = formation
-	_ski.visible = stage == 2 and formation < 0.55
-	if _ski.visible:
-		_ski.modulate.a = 1.0 - smoothstep(0.0,0.55,formation)
-		var rise := Vector2.UP*38*formation
-		_ski.transform = Transform2D(-0.6*side*formation,rise).scaled_local(Vector2(side,1)*0.425)
+	_turn = -1.0
+	_ski.hide()
 	_leader = lead
 	_force = power
 	_lean = tilt
@@ -111,33 +110,130 @@ func assemble(stage: int, side: float, delta: float, lead: Part, power: float, t
 	queue_redraw()
 
 
-func _part(rect: Rect2, at: Vector2, span: float, tilt: float, facing: float, light: float) -> void:
+func turn(stage: int, side: float, delta: float, age: float) -> void:
+	if stage == 2:
+		if _turn < 0:
+			_shed = _ski.transform
+		assemble(stage,side,delta,Part.BELL,0,0)
+		if age < 1.1:
+			var lift := smoothstep(0.07,0.98,age)
+			_ski.show()
+			_ski.transform = Transform2D(-side*0.42*lift,Vector2(-side*26,14)*lift) * _shed
+			_cloth.set_shader_parameter("impact", _flash/0.13)
+			_cloth.set_shader_parameter("gust", _clock*12)
+			_cloth.set_shader_parameter("shed",smoothstep(0.13,1.04,age))
+	else:
+		# Start the outward throw from the last actual shield / claw / hammer pose.
+		_phase = stage
+		_clock += delta
+		_flash = maxf(0,_flash-delta)
+		queue_redraw()
+	_facing = side
+	_turn = age
+
+
+func _part(rect: Rect2, at: Vector2, span: float, tilt: float, facing: float, light: float,
+		opacity := 1.0, atlas: Texture2D = RELICS) -> void:
 	var size := rect.size * (span / rect.size.y)
 	draw_set_transform(at,tilt,Vector2(facing,1))
 	var tint := Color.WHITE * (light + _flash*6)
-	tint.a = smoothstep(0.0,0.44,_assembly)
-	draw_texture_rect_region(RELICS,Rect2(-size*0.5,size),rect,tint)
+	tint.a = opacity
+	draw_texture_rect_region(atlas,Rect2(-size*0.5,size),rect,tint)
 
 
 func _draw() -> void:
-	if _phase == 1 or _assembly <= 0:
+	if _phase == 1:
 		return
-	var outward := (1.0-_assembly)*1.9
-	var center := Vector2(_kick*_flash*52,-87+sin(_clock*3.4)*4)
+	var center := Change.BELL_OFFSET + Vector2(_kick*_flash*52, sin(_clock*3.4)*4)
+	if _turn >= 0:
+		if _phase == 2:
+			_gather(center)
+		else:
+			_unbind(center)
+		draw_set_transform(Vector2.ZERO)
+		return
 	var lead := int(_leader)-1
 	for i in 3:
 		if i != lead:
-			_limb(i,center,outward,false)
+			_limb(i,false)
 	_part(BELL, center, 155, _lean+sin(_clock*2.2)*0.052, 1.0, 1.05)
 	if lead >= 0:
-		_limb(lead,center,outward,true)
+		_limb(lead,true)
 	draw_set_transform(Vector2.ZERO)
 
 
-func _limb(i: int, center: Vector2, outward: float, leading: bool) -> void:
+const PARTS := [CLAW,BUCKLER,MALLET]
+const SPANS := [64.0,86.0,81.0]
+const REACH := [28.0,94.0,46.0]
+
+
+func _limb(i: int, leading: bool) -> void:
 	var point: Vector2 = _limbs[i]
 	var direction := 1.0 if point.x >= 0 else -1.0
 	var pulse := _force if leading else 0.0
-	var h: float = [64,86,81][i] + [28,94,46][i]*pulse
-	_part([CLAW,BUCKLER,MALLET][i],point+(point-center)*outward, h,
-		0.12*sin(_clock*4+i)+outward*direction,direction,1.1+pulse*0.5 if leading else 0.66)
+	var h: float = SPANS[i] + REACH[i]*pulse
+	_part(PARTS[i],point,h,0.12*sin(_clock*4+i),direction,1.1+pulse*0.5 if leading else 0.66)
+
+
+func _chain(center: Vector2, point: Vector2, tension: float) -> void:
+	if tension <= 0.0:
+		return
+	var span := center.distance_to(point)
+	var count := maxi(1,ceili(span/42))
+	var first := center
+	for link in count:
+		var u := float(link+1)/count
+		var next := center.lerp(point,u)+Vector2.DOWN*span*0.19*sin(PI*u)*tension
+		var width := first.distance_to(next)+10
+		_part(Change.CHAIN,(first+next)*0.5,width*0.59,first.angle_to_point(next)+0.29,
+			1,1.3,tension,Change.DEBRIS)
+		first = next
+
+
+func _gather(center: Vector2) -> void:
+	var settle := smoothstep(Change.STRIKE,3.28,_turn)
+	for i in 3:
+		var strike: float = [Change.BELLS[1],Change.BELLS[2],Change.STRIKE][i]
+		var fly := smoothstep(strike-0.89,strike,_turn)
+		if fly <= 0:
+			continue
+		var hand: Vector2 = _limbs[i]
+		var sign_x := signf(hand.x)
+		var origin: Vector2 = [Vector2(272,72),Vector2(-311,104),Vector2(-94,-225)][i]
+		origin.x *= _facing
+		var out := hand + (hand-center)*(1.0-settle)*0.97
+		var point := (center+origin).lerp(out,fly)
+		point.y -= sin(fly*PI)*85
+		var size: float = SPANS[i]*(1.0 + 0.46*fly*(1.0-settle))
+		var twist := 0.12*sin(_clock*4+i) + (1.0-fly)*sign_x*3.85
+		var strike_light := exp(-absf(_turn-strike)*9)
+		_chain(center,point,smoothstep(0,0.25,fly)*(1.0-settle))
+		_part(PARTS[i],point,size,twist,sign_x,lerpf(1.15,0.66,settle)+0.8*strike_light,smoothstep(0,0.23,fly))
+	var scale_up := smoothstep(0.32,0.95,_turn)
+	var arc := sin((_turn-0.5)*8.1)*0.42*(1.0-smoothstep(0.5,2.55,_turn))
+	var size := lerpf(39,210,scale_up) - 55*settle
+	_part(BELL,center+Vector2.UP*25*(1.0-scale_up),size,arc+sin(_clock*2.2)*0.052,1,
+		1.05+0.65*exp(-absf(_turn-Change.STRIKE)*6),smoothstep(0.27,0.64,_turn))
+
+
+func _unbind(center: Vector2) -> void:
+	if _turn > 3.47:
+		return
+	for i in 3:
+		var from: Vector2 = _limbs[i]
+		var fling := smoothstep(0.12+i*0.08,1.06+i*0.14,_turn)
+		var pull := smoothstep(1.28+i*0.26,2.54+i*0.34,_turn)
+		var drift: Vector2 = [Vector2(285,-84),Vector2(-340,-46),Vector2(-196,118)][i]
+		drift.x *= _facing
+		var path := (from-center).lerp(drift,fling).rotated((0.42*fling+1.5*pull)*_facing)
+		var point := center+path*(1.0-pull)
+		var power := _force if i+1 == _leader else 0.0
+		var span: float = (SPANS[i]+REACH[i]*power)*(1.0+0.52*fling)*(1.0-0.93*pull)
+		_chain(center,point,smoothstep(0.0,0.21,fling)*(1.0-smoothstep(0.56,0.86,fling)))
+		_part(PARTS[i],point,span,0.12*sin(_clock*4+i)+signf(drift.x)*(fling+pull)*3.4,
+			signf(from.x),0.71+0.51*fling,1.0-smoothstep(0.77,1.0,pull))
+	var snap := smoothstep(0.14,0.62,_turn)
+	var shrink := smoothstep(1.35,2.66,_turn)
+	var twist := _lean+sin(_clock*2.2)*0.052+_facing*(0.64*snap-1.9*shrink)
+	_part(BELL,center,155*(1.0+0.23*snap)*(1.0-shrink),twist,1.0,
+		1.05+1.2*shrink,1.0-smoothstep(0.5,0.98,shrink))

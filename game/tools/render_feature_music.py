@@ -393,7 +393,7 @@ def white_night(rage=False):
     return s
 
 
-def render(score, path, bank, target):
+def perform(score, bank):
     with tempfile.TemporaryDirectory() as d:
         midi, wave = Path(d) / "cue.mid", Path(d) / "cue.wav"
         score.save(midi)
@@ -425,6 +425,11 @@ def render(score, path, bank, target):
     count = round(score.length * score.tempo / 1e6 * rate)
     if len(audio) < count:
         audio = np.pad(audio, ((0, count - len(audio)), (0, 0)))
+    return audio, count, rate
+
+
+def render(score, path, bank, target):
+    audio, count, rate = perform(score, bank)
     mix = audio[:count].copy()
     tail = audio[count : count + min(count, rate * 3)].copy()
     if len(tail):
@@ -434,6 +439,87 @@ def render(score, path, bank, target):
     # doesn't produce a click. Keep the attack channel clear above the cymbals.
     band = signal.butter(2, (39, 7300), btype="bandpass", fs=rate, output="sos")
     mix = signal.sosfilt(band, np.concatenate((mix[-rate:], mix)), axis=0)[rate:]
+    master(mix, target, path)
+
+
+def peal():
+    # The old bell answers in the rhythm of the four locks. The duet takes
+    # beat 5; let the resonance decay over it instead of printing a second kit.
+    s = Score(120, 7)
+    s.patch(0, 42, 94, 48, 35)
+    s.patch(1, 47, 93, 65, 20)
+    s.patch(2, 48, 85, 80, 38)
+    for beat, pitch, length in [(1, 38, 1.85), (3, 45, .6), (3.75, 41, .64)]:
+        s.note(0, beat, pitch, length, 89)
+        s.note(1, beat, pitch, length, 82)
+        s.note(2, beat + .03, pitch + 12, length, 72)
+    for i, pitch in enumerate([48, 50, 52, 49]):
+        s.note(0, 4.5 + i * .125, pitch, .107, 62 + 6 * i)
+    return s
+
+
+def inhale():
+    s = Score(120, 12)
+    s.patch(0, 43, 97, 55, 25)  # basses
+    s.patch(1, 47, 93, 66, 24)
+    s.patch(2, 48, 85, 88, 51)
+    s.patch(3, 52, 84, 40, 51)  # distant voices
+    s.patch(4, 60, 96, 67, 26)  # horns
+    # The D pedal gives way under the same long / short / short figure.
+    for beat, dur, pitch, v in [(1.5, 2.74, 38, 46), (4.5, .88, 34, 63), (5.5, .86, 33, 78)]:
+        s.note(0, beat, pitch, dur, v + 6)
+        s.note(1, beat, pitch, min(dur, .59), v)
+    for i, pitch in enumerate([50, 53, 57, 62]):
+        s.note(3, 3.25 + i * .55, pitch, 4.6 - i * .55, 52 + 6 * i)
+    for i, pitch in enumerate([38, 41, 45, 46, 48, 49]):
+        s.note(2, 5 + i * .5, pitch, .44, 60 + i * 6)
+    for i in range(11):
+        s.note(1, 6 + i * .1875, 40 - i % 2 * 7, .155, 43 + 4 * i)
+    # A held breath, then the ice opens on beat 9. Leave the high register
+    # to the falling snow and the piano in white_night_rise.
+    for i, pitch in enumerate([38, 45, 50]):
+        s.note(4, 9 + i * .014, pitch, 1.68, 87 - i * 7)
+    s.note(3, 9, 57, 1.8, 72)
+    return s
+
+
+def render_bridge(name, path, bank):
+    ringing = name == "white_night_peal"
+    if name == "white_night_fault":
+        t = np.arange(6 * RATE) / RATE
+        # A stereo rush of displaced air over a narrow, centred rock fall.
+        rng = np.random.default_rng(780)
+        def wind(lo, hi):
+            band = signal.butter(2, (lo, hi), btype="bandpass", fs=RATE, output="sos")
+            w = signal.sosfilt(band, rng.standard_normal((len(t), 2)), axis=0)
+            return w / w.std()
+
+        air = np.interp(t, [0, .45, 1.9, 2.85, 4, 4.26, 4.5, 4.58, 5.9],
+                       [0, 0, .20, .34, .63, 0, 0, .88, 0])
+        mix = wind(126, 1080) * air[:, None] * .42
+        rock = wind(43, 146).mean(axis=1)
+        for at, size in [(.14, .31), (1.42, .53), (2.47, .67), (3.3, .49), (4.5, 1.0)]:
+            age = np.maximum(t - at, 0)
+            env = (1 - np.exp(-age * 85)) * np.exp(-3.7 * age)
+            mix += (size * env * (rock + np.sin(2 * np.pi * (56 * age + 2.2 * (1 - np.exp(-age * 9))))))[:, None]
+        target = -25.5
+    else:
+        audio, count, _ = perform(peal() if ringing else inhale(), bank)
+        mix = audio[:count].copy()
+        t = np.arange(count) / RATE
+        if ringing:
+            # Three soft bronze strikes with inharmonic, progressively shorter partials.
+            for at, hz, sustain in [(.5, 146.83, 1.3), (1.5, 220, .48), (1.875, 174.61, .45)]:
+                u = np.maximum(t - at, 0)
+                for n, ratio in enumerate([.5, 1, 1.204, 1.502, 2.006, 2.718, 4.116]):
+                    env = (1 - np.exp(-u * 144)) * np.exp(-u * (1.35 + n * .54) / sustain)
+                    mix += (.037 * env * np.sin(2 * np.pi * hz * ratio * u) / (1 + .66 * n))[:, None]
+        else:
+            mix *= np.interp(t, [0, 4, 4.19, 4.498, 4.52], [1, 1, 0, 0, 1])[:, None]
+        target = -19.4 if ringing else -18.5
+    band = signal.butter(2, (38, 3750), btype="bandpass", fs=RATE, output="sos")
+    mix = signal.sosfilt(band, mix, axis=0)
+    mix *= np.clip((t[-1] - t) / .34, 0, 1)[:, None] ** 2
     master(mix, target, path)
 
 
@@ -449,11 +535,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("soundfont", type=Path)
     parser.add_argument("--out", type=Path, default=OUT)
-    cues = [key + suffix for key in DUELS for suffix in ("", "_rise")]
+    bridges = ["white_night_peal", "white_night_inhale", "white_night_fault"]
+    cues = [key + suffix for key in DUELS for suffix in ("", "_rise")] + bridges
     parser.add_argument("--only", nargs="+", choices=cues)
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     for name in args.only or cues:
+        if name in bridges:
+            render_bridge(name, args.out / (name + ".ogg"), args.soundfont)
+            continue
         factory, first, second = DUELS[name.removesuffix("_rise")]
         rage = name.endswith("_rise")
         score = factory(rage)

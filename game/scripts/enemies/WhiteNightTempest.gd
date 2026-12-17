@@ -4,6 +4,7 @@ extends Node2D
 signal cast(origin: Vector2, direction: Vector2, speed: float, damage: int)
 
 const Hall := preload("res://scripts/systems/KeeperChamber.gd")
+const Change := preload("res://scripts/enemies/WhiteNightChange.gd")
 const ICE := preload("res://assets/generated/effects/white_night_heart.webp")
 const SKY := preload("res://assets/generated/backgrounds/white_night_maw.webp")
 const SEED := Rect2(116,4,370,614)
@@ -74,19 +75,25 @@ func _ready() -> void:
 
 func form(rider: CharacterBody2D, origin: Vector2) -> void:
 	_rider = rider
-	_from = to_local(origin) + Vector2.UP*85
+	_from = to_local(origin) + Change.BELL_OFFSET
 	anchor = _from
 	_to = Vector2(CENTER,-320)
 
 
-func reveal(t: float) -> void:
-	_sky.modulate.a = smoothstep(0.0,0.82,t)
-	anchor = _from.lerp(_to,smoothstep(0.0,0.84,t))
-	modulate.a = smoothstep(0.08,0.72,t)
-	_charge = sin(PI*t)
-	_pressure = _charge
+func reveal(seconds: float) -> void:
+	# The broken tower is drawn at this anchor first. Its pieces vanish
+	# into the same point from which the encased heart emerges.
+	time = seconds
+	_age = seconds-Change.AWAKEN
+	var return_to_play := smoothstep(Change.RETURN_START,Change.AWAKEN,seconds)
+	var height := lerpf(820.0, Hall.BED+42, return_to_play)
+	_sky.scale.y = height / SKY.get_height()
+	_sky.position.y = -height*0.5
+	_sky.modulate.a = smoothstep(1.68,3.22,seconds)
+	anchor = _from.lerp(Vector2(CENTER,Change.EYE.y),smoothstep(0.31,2.68,seconds)).lerp(_to,return_to_play)
+	_pressure = smoothstep(3.40,Change.BREAKTHROUGH,seconds)*(1.0-return_to_play)
 	_draw_wind()
-	if t >= 1.0:
+	if seconds >= Change.AWAKEN:
 		_rise()
 
 
@@ -336,7 +343,40 @@ func _shard(index: int) -> Vector2:
 	return anchor+Vector2.UP.rotated(angle)*(101+_charge*12)
 
 
+func _open_eye() -> void:
+	var reveal_core := smoothstep(3.96,4.52,time)
+	if reveal_core <= 0:
+		return
+	var cleave := smoothstep(4.35,Change.BREAKTHROUGH+0.10,time)*(1.0-smoothstep(4.92,5.52,time))
+	var seal := smoothstep(4.99,Change.AWAKEN,time)
+	var span := Vector2(152,154) * lerpf(1.18+reveal_core*1.42,1.0,seal)
+	var opacity := Color(1,1,1,reveal_core)
+	_paint(SEED,anchor,Vector2(84,131)*span.y/154.0,0,opacity)
+	# Cut the painted shell along its jagged seam. No second, targetable
+	# core is spawned, and the two halves meet exactly before play resumes.
+	for side: float in [-1,1]:
+		var rim := PackedVector2Array([Vector2(side*0.5,-0.5)])
+		for i in 21:
+			var y := float(i)/20.0-0.5
+			rim.append(Vector2(0.018*sin(56*y)+0.011*cos(83*y),y))
+		rim.append(Vector2(side*0.5,0.5))
+		var uv := PackedVector2Array()
+		for i in rim.size():
+			uv.append((SHELL.get_center()+rim[i]*SHELL.size)/ICE.get_size())
+			rim[i] *= span
+		draw_set_transform(anchor+Vector2(side*span.x*0.199*cleave,0),side*cleave*0.085)
+		draw_polygon(rim,PackedColorArray([opacity]),uv,ICE)
+	for i in shell:
+		var shard := _shard(i)
+		var point := anchor+(shard-anchor).rotated((1-i*2)*0.92*(1.0-seal))*(2.95-1.95*seal)
+		_paint(FANG,point,Vector2(33,53)*(2.24-1.24*seal),(point-anchor).angle()-PI/2,Color(1,1,1,seal))
+	draw_set_transform(Vector2.ZERO)
+
+
 func _draw() -> void:
+	if mode == Mode.FORM:
+		_open_eye()
+		return
 	if mode == Mode.CORNICE:
 		var shake := sin(time*47.0) * _charge * 2.5
 		var point := Vector2(_hazard_x+shake,_tip_y()-94)
