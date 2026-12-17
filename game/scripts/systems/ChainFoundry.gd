@@ -26,6 +26,7 @@ func _ready() -> void:
 	const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 	Span.beneath($LoadingRack, Span.TRESTLE, 4765, 5332, _bed_y, -4)
 	Span.beneath($PressWalk, Span.FOUNDRY, 5705, 6250, _bed_y, -4, true)
+	Span.beneath($LoadingRack, Span.FOUNDRY, 4690, 4802, _bed_y, -4, true)
 	Span.span(self, Span.PRISM, $EchoVault.transform * $EchoVault.profile, bed, -4)
 	var backdrop := Node2D.new()
 	backdrop.name = "CastingHall"
