@@ -4,6 +4,8 @@ const _SKI_SPRAY_TEXTURE := preload("res://assets/generated/effects/ski_spray_ef
 const _BRAKE_SPRAY_TEXTURE := preload("res://assets/generated/effects/brake_spray_effect.png")
 const _LANDING_PUFF_TEXTURE := preload("res://assets/generated/effects/landing_puff_effect.png")
 const TIP_PIXELS := [Vector2(121,14),Vector2(198,36),Vector2(226,99),Vector2(207,156)]
+const GLIDE_TIPS := {68:Vector2(115,7),78:Vector2(133,3),79:Vector2(174,20),
+	80:Vector2(223,50),81:Vector2(235,78),69:Vector2(241,104),82:Vector2(225,133),70:Vector2(208,179)}
 
 var ribbon := Node2D.new()
 var rider: CharacterBody2D
@@ -23,9 +25,9 @@ func draw_blade(t: float, facing: int, powered: bool, contact_age: float, point:
 	var index := sprite.frame-11
 	var halfway := sprite.frame in [57,58,59]
 	if halfway: index = sprite.frame-57
-	if index < 0 or index > 3: return
+	if not GLIDE_TIPS.has(sprite.frame) and (index < 0 or index > 3): return
 	var hub := Vector2(128,100)
-	var tip: Vector2 = TIP_PIXELS[index]-hub
+	var tip: Vector2 = GLIDE_TIPS[sprite.frame]-hub if GLIDE_TIPS.has(sprite.frame) else TIP_PIXELS[index]-hub
 	if halfway:
 		tip = tip.slerp(TIP_PIXELS[index+1]-hub,0.5)
 	var hub_local := sprite.get_rect().position+hub

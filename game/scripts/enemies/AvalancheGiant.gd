@@ -763,6 +763,10 @@ func _hit_player_in_radius(radius: float, half_height: float, damage: int, sourc
 		return true
 	return false
 
+func blade_reply() -> int:
+	return RiderImpact.Reply.DRIVE
+
+
 func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> bool:
 	if _is_dead:
 		return false

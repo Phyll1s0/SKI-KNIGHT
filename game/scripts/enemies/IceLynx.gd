@@ -588,6 +588,10 @@ func _finish_pounce() -> void:
 	_change_state(State.RECOVER)
 
 # ── 受击 / 死亡 ─────────────────────────────────────────────
+func blade_reply() -> int:
+	return RiderImpact.Reply.LOW_CUT
+
+
 func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> bool:
 	if _is_dead:
 		return false

@@ -9,6 +9,10 @@ const REAR := [Vector2(110,184),Vector2(110,186),Vector2(108,180),Vector2(109,17
 	Vector2(113,182),Vector2(114,182),Vector2(116,182),Vector2(110,182)]
 const FRONT_X := [146,145,148,148,171,145,141,149,154,154,154,156,154,160,157,158,167,153,174,145,143,143,140,147]
 const TWEEN_PAIRS := preload("res://scripts/player/rider_tweens.json")
+const LINK_FIRST := 60
+# New painted pairs are registered symmetrically around the boot midpoint.
+const LINK_HEEL := [109,109,100,97,96,93,108,108,108,107,108,108,
+	112,116,116,117,114,115,109,108,108,109,109,108]
 const CONTACT_ROW := 189.0
 var bank_angle := 0.0
 var foot_y := 0.0
@@ -48,6 +52,10 @@ func refresh() -> void:
 	fittings.queue_redraw()
 
 func _mount(index: int, near: bool) -> Vector2:
+	if index >= LINK_FIRST:
+		var heel: float = LINK_HEEL[index - LINK_FIRST]
+		var front := Vector2(256.0 - heel,184)
+		return rider.get_rect().position + front + (Vector2.ZERO if near else Vector2(heel-front.x,0).rotated(pitch))
 	if index >= REAR.size():
 		var pair: Array = TWEEN_PAIRS.data[index-REAR.size()]
 		return _mount(pair[0],near).lerp(_mount(pair[1],near),0.5)
@@ -107,6 +115,7 @@ func contact() -> Vector2:
 	return rider.transform.basis_xform(point)
 
 func _tail_lift(index: int) -> float:
+	if index >= LINK_FIRST: return 0.075 if index == 74 else 0.0
 	if index >= REAR.size():
 		var pair: Array = TWEEN_PAIRS.data[index-REAR.size()]
 		return (_tail_lift(pair[0])+_tail_lift(pair[1]))*0.5
@@ -116,10 +125,11 @@ func _draw() -> void:
 	if not rider: return
 	var f := rider.frame
 	draw_set_transform(Vector2.ZERO,0,Vector2(-1 if rider.flip_h else 1,1))
-	paint_ski(self,_mount(f,false),false,pitch + bank + _tail_lift(f),loaded)
-	paint_ski(self,_mount(f,true),true,pitch-bank*0.4,loaded)
+	var span: float = [1.0,0.94,0.84,0.68,0.58,0.79][f-60] if f >= 60 and f < 66 else 1.0
+	paint_ski(self,_mount(f,false),false,pitch + bank + _tail_lift(f),loaded,span)
+	paint_ski(self,_mount(f,true),true,pitch-bank*0.4,loaded,span)
 
-static func paint_ski(canvas: Node2D, boot: Vector2, near: bool, angle: float, braced := false) -> void:
+static func paint_ski(canvas: Node2D, boot: Vector2, near: bool, angle: float, braced := false, span := 1.0) -> void:
 	var points := PackedVector2Array([Vector2(-77,-4),Vector2(-67,0),Vector2(62,0),
 		Vector2(77,-3),Vector2(87,-12),Vector2(90,-11),Vector2(87,-3),
 		Vector2(77,3),Vector2(62,5),Vector2(-65,5),Vector2(-75,2)])
@@ -127,11 +137,11 @@ static func paint_ski(canvas: Node2D, boot: Vector2, near: bool, angle: float, b
 	var lacquer := Color("#398f9b") if near else Color("#455b78")
 	# The far edge is foreshortened; its tip remains visible behind the near ski.
 	var base := boot+Vector2(0,0 if near else -3)
-	for i in points.size(): points[i] = base+points[i].rotated(angle)
+	for i in points.size(): points[i] = base+(points[i]*Vector2(span,1)).rotated(angle)
 	canvas.draw_colored_polygon(points,lacquer)
 	canvas.draw_polyline(points+PackedVector2Array([points[0]]),ink,1.7,true)
 	canvas.draw_polyline(points.slice(1,5),Color("#f8d89a") if near else Color("#bfdbed"),2.0,true)
-	canvas.draw_line(base+Vector2(42,1).rotated(angle),base+Vector2(60,1).rotated(angle),Color("#dd7353"),2.4,true)
+	canvas.draw_line(base+Vector2(42*span,1).rotated(angle),base+Vector2(60*span,1).rotated(angle),Color("#dd7353"),2.4,true)
 	if near and braced:
 		canvas.draw_polyline(points.slice(4,10),Color("#fff0ba"),3.5,true)
 

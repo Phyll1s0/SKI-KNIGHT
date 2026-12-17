@@ -244,7 +244,14 @@ func use_focused() -> void:
 			return
 		GameManager.heal(44)
 		rider.hp = GameManager.player_hp
-	rider.reach_for_keepsake(global_position)
+	var gesture := "gather"
+	if data.flag == "rime_inlet" or data.kind in ["dial", "rack"]:
+		gesture = "fit"
+	elif data.kind in ["sled", "brake"]:
+		gesture = "haul"
+	elif data.kind == "valve" or main is Drive:
+		gesture = "turn"
+	rider.reach_for_keepsake(global_position, gesture)
 	if data.has("story"):
 		StoryLogManager.record_entry(data.flag, data.label, data.story, place, data.get("paper", "遗物"), false)
 		if data.flag == "undelivered_mail":

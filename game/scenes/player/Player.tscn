@@ -21,7 +21,7 @@ position = Vector2(0, -4)
 scale = Vector2(0.40, 0.40)
 texture = ExtResource("2")
 hframes = 12
-vframes = 4
+vframes = 7
 texture_filter = 5
 
 [node name="TwinSkis" type="Node2D" parent="Sprite2D"]

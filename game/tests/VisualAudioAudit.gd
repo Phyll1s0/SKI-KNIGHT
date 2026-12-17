@@ -142,7 +142,7 @@ func _test_player_timeline_and_skin() -> void:
 	player.set_physics_process(false)
 	_expect(player.sprite.scale.is_equal_approx(Vector2(0.4, 0.4)) and
 			player.get_node("CollisionShape2D").shape.size == Vector2(28,48), "rider art is smaller without shrinking the physics body")
-	_expect(player.sprite.hframes * player.sprite.vframes == 60, "rider has 60 registered artwork frames")
+	_expect(player.sprite.hframes * player.sprite.vframes == 84, "rider has 84 registered artwork frames")
 	_expect(player.anim != null, "player has an AnimationPlayer")
 	for animation_name in ["idle", "run", "ski", "brake", "jump", "attack", "hurt", "dead"]:
 		_expect(player.anim.has_animation(animation_name), "player AnimationPlayer contains %s" % animation_name)
@@ -169,7 +169,7 @@ func _test_player_timeline_and_skin() -> void:
 	_expect(seen.size()==14, "each sword drawing is visible at 60 Hz")
 	var skis = player.sprite.get_node("TwinSkis")
 	_expect(player.anim.get_animation("ski").track_get_key_count(0)==12 and is_equal_approx(player.anim.get_animation("ski").length,0.63),"twice as many skiing poses without accelerating the cycle")
-	for frame in 60:
+	for frame in 84:
 		var fore: Vector2 = skis._mount(frame,true)
 		var aft: Vector2 = skis._mount(frame,false)
 		_expect(fore.distance_to(aft)>19.0,"separate ski bindings at frame "+str(frame))

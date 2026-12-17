@@ -59,6 +59,8 @@ func can_focus() -> bool:
 	return _player_nearby != null and not _is_complete
 
 func use_focused() -> void:
+	if visual_style == 4 and can_focus() and _player_nearby.has_method("reach_for_keepsake"):
+		_player_nearby.reach_for_keepsake(global_position, "haul")
 	interact()
 
 
@@ -71,7 +73,7 @@ func interact(persist_progress: bool = true, give_feedback: bool = true) -> bool
 		GameManager.add_gold(gold_reward)
 	if heal_ratio > 0.0:
 		GameManager.heal(maxi(1, int(ceil(float(GameManager.player_max_hp) * heal_ratio))))
-	_apply_completion_visual()
+	_apply_completion_visual(give_feedback)
 	if give_feedback:
 		SoundManager.play_narrative_chime()
 		NotificationManager.record_entry(completion_text, "")
@@ -161,7 +163,7 @@ func _add_lantern_reflection() -> void:
 	add_child(spill)
 
 
-func _apply_completion_visual() -> void:
+func _apply_completion_visual(animate := false) -> void:
 	# The cold-glass shader already dims the lantern, without dimming its frame twice.
 	_visual_root.self_modulate = Color.WHITE if _is_complete or visual_style == 3 else Color("#b4c2ce")
 	if visual_style in [0, 2]:
@@ -171,6 +173,8 @@ func _apply_completion_visual() -> void:
 	if visual_style == 3:
 		(_visual_root as Hardware).set_lit(_is_complete)
 		$IceReflection.enabled = _is_complete
+	elif visual_style == 4:
+		(_visual_root as Hardware).set_winch(_is_complete, animate, _player_nearby)
 
 
 func _on_body_entered(body: Node) -> void:

@@ -131,7 +131,10 @@ func _test_region_rules(map: Node) -> void:
 				var second := winch if first == crest else crest
 				_expect(first.interact(false,false) and second.is_completed() and not second.interact(false,false),
 					"both handles turn together and cannot pay twice")
+				for lever in [first,second]:
+					_expect(lever._visual_root.material.get_shader_parameter("pull") == 1.0, "both cranks hold the released angle")
 				GameManager.set_story_flag(winch.interaction_id,false)
+				_expect(first._visual_root.material.get_shader_parameter("pull") == 0.0, "reset returns the handle")
 			crest.free()
 			_expect(lift.activation_flag == winch.interaction_id and east.activation_flag == winch.interaction_id,
 				"both summit cable cars require the master winch")

@@ -25,7 +25,14 @@ def build(name):
         d = flow.calc(gray[a], gray[b], None)
         tile = cv2.remap(tiles[a], x - d[:,:,0]*0.5, y - d[:,:,1]*0.5, cv2.INTER_LINEAR)
         out.paste(Image.fromarray(tile), (i % 12*w, i // 12*h))
-    out.save(ART / (name + "_motion.webp"), lossless=True, method=6)
+    # The last two rows are painted, registered links, not generated half-poses.
+    path = ART / (name + "_motion.webp")
+    with Image.open(path) as registered:
+        if registered.size != (sheet.width, h * 7):
+            raise ValueError(f"Missing painted rider links in {path}")
+        atlas = registered.convert("RGBA")
+    atlas.paste(out)
+    atlas.save(path, lossless=True, method=6)
 
 
 def pack_actor(source, name, cols, keys):

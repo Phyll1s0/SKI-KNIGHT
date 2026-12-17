@@ -31,6 +31,7 @@ const SIZES := [
 
 @export var part: Part
 @export var grounded := false
+var _pull: Tween
 
 func _ready() -> void:
 	# GoldPickup is preloaded by an autoload before first-run texture import.
@@ -70,6 +71,45 @@ func display(piece: Part) -> void:
 		Part.GATE: offset.x = 0.28 * region_rect.size.x
 		Part.GUIDE_DIAL: offset.x = -70
 		Part.HOME_DIAL: offset.x = 39
+
+func set_winch(released: bool, animate := false, rider: CharacterBody2D = null) -> void:
+	if not material:
+		var crank := ShaderMaterial.new()
+		crank.shader = preload("res://scripts/effects/WinchHandle.gdshader")
+		material = crank
+	if _pull:
+		_pull.kill()
+	var handle := material as ShaderMaterial
+	handle.set_shader_parameter("pull", 1.0 if released and not animate else 0.0)
+	if released and animate:
+		_pull = create_tween().set_trans(Tween.TRANS_SINE)
+		_pull.tween_interval(0.13)
+		_pull.tween_property(handle, "shader_parameter/pull", 1.0, 0.31)
+		if is_instance_valid(rider) and rider.has_method("winch_grip"):
+			var cord := Node2D.new()
+			add_child(cord)
+			cord.draw.connect(_draw_cord.bind(cord, rider, handle))
+			var release := cord.create_tween()
+			release.tween_method(func(_t: float): cord.queue_redraw(), 0.0, 1.0, 0.59)
+			release.tween_callback(cord.queue_free)
+
+
+func _draw_cord(cord: Node2D, rider: CharacterBody2D, handle: ShaderMaterial) -> void:
+	if not is_instance_valid(rider): return
+	var grip: Vector2 = rider.winch_grip()
+	if not grip.is_finite(): return
+	var angle := -1.09 * float(handle.get_shader_parameter("pull"))
+	var pin := Vector2(132,-121) + Vector2(30,-73).rotated(angle)
+	if flip_h: pin.x = -pin.x
+	var end := to_local(grip)
+	var points := PackedVector2Array()
+	var sag := minf(28.0, pin.distance_to(end)*0.09)
+	for i in 11:
+		var t := i / 10.0
+		points.append(pin.lerp(end,t) + Vector2.DOWN * (4.0*t*(1.0-t)*sag))
+	cord.draw_polyline(points, Color("#42212a"), 10.0, true)
+	cord.draw_polyline(points, Color("#e49261"), 4.0, true)
+
 
 func set_lit(lit: bool) -> void:
 	if lit:
