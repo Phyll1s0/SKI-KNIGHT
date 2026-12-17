@@ -113,6 +113,16 @@ func _adjust_view() -> void:
 func _physics_process(delta: float) -> void:
 	heat = maxf(0.0, heat - delta)
 	super._physics_process(delta)
+	if is_instance_valid(active) and active.route.has("loft"):
+		var offset: Vector2 = active.to_local(_player.global_position) - active.route.loft
+		var approach := 1.0 - smoothstep(420, 1140, absf(offset.x))
+		var focus := Vector2(0, -clampf(offset.y * 0.59, 0, 142))
+		if active.route.has("pouch"):
+			# Bias towards the rack before the takeoff, from either direction.
+			var dx: float = active.route.pouch.x - active.route.loft.x - offset.x
+			focus.x = clampf(dx * 0.3, -124, 124)
+			focus.y = -clampf(offset.y * 0.68, 0, 152)
+		$Player/Camera2D.position = approach * focus
 	if (
 		_pending_berth
 		and not SceneManager.is_world_input_blocked()
@@ -133,6 +143,8 @@ func _refresh_room_membership() -> void:
 	if not book.routes.has(_active_map_room_id):
 		return
 	if is_instance_valid(active):
+		if active.route.has("loft"):
+			$Player/Camera2D.position = Vector2.ZERO
 		remove_child(active)
 		active.queue_free()
 	active = Hill.new()

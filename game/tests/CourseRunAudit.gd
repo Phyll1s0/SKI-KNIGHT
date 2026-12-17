@@ -89,6 +89,7 @@ func _roof_run() -> void:
 	var roof := false
 	var skim := false
 	var clear := false
+	var carried := false
 	for tick in 380:
 		await _frames(1)
 		if tick == 2: _hold([KEY_D, KEY_SPACE])
@@ -98,6 +99,8 @@ func _roof_run() -> void:
 			if takeoff == 0.0: takeoff = rider.velocity.x
 			steady = steady and is_equal_approx(rider.velocity.x, takeoff)
 		var x := rider.position.x
+		if x > 2480 and x < 2640 and trail._strike_target_root.is_physics_processing():
+			carried = true
 		for flag in trail._pennants:
 			if x < flag.position.x - 20.0 and flag.trim in [flag.Trim.TAKEN, flag.Trim.MISSED]:
 				premature = true
@@ -111,6 +114,7 @@ func _roof_run() -> void:
 		elif x >= 1920: _hold([KEY_D])
 		if x > 2640: break
 	_expect(steady, "forward lean carries the takeoff speed")
+	_expect(carried, "the lesson already carries the skis out of the dip")
 	_expect(not premature, "a gate cannot score or fail before the boots reach its post")
 	_expect(poses.size() == 7 and roof and skim and clear, "a single seven-pose spring reaches the roof and carries over the shaft")
 	_expect(not GameManager.is_room_discovered(trail.scene_file_path, "snow_shed"), "staying on the roof leaves the interior unexplored")

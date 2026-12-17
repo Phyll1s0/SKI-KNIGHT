@@ -14,7 +14,7 @@ SUITES = {
     "audio": ("VisualAudio", "KeeperChamber", "TrailRetry", "ScoreExit"),
     "flow": ("CampaignLifecycle", "CampaignRoute", "MapGateFlow", "TrailStation", "FieldFolio", "PackLedger", "RefitJourney", "Achievements", "Homecoming",
              "TrailLab", "BellChronicle", "AtlasCourse", "MailCoach", "Waystone", "BookPin",
-             "GrandTour", "WhiteNight", "RidgeFloor", "RidgeJourney", "PassExtension", "CourseRun", "CompassJourney", "WindPace"),
+             "GrandTour", "WhiteNight", "RidgeFloor", "RidgeJourney", "PassExtension", "CourseRun", "PostRun", "CompassJourney", "WindPace"),
     "animation": ("VisualAudio", "Blade", "EnemyState", "RiderRecovery", "LatePatrol",
                   "RegionalRoster", "AlpineDuel", "FoundryCombat", "Workshop", "MotionContinuity"),
 }
@@ -110,20 +110,24 @@ def main():
                 rates = (60, 30, 120)
             elif label == "BellChronicleAudit":
                 rates = (60, 8, 120)
-            elif label.startswith("CourseRunAudit"):
+            elif label.startswith(("CourseRunAudit", "PostRunAudit")):
                 rates = (60, 8)
             else:
                 rates = (60,)
             for fps in rates:
                 title = f"{label} ({fps} fps)" if len(rates) > 1 else label
                 limit = 470000 if "Journey" in label or label.startswith(("Homecoming", "PassExtension")) else 42000
-                if label == "RidgeFloorAudit":
+                if label in ("RidgeFloorAudit", "PostRunAudit"):
                     limit = 125000
                 if label.startswith("FirstAscent"):
                     limit = 165000
                 if label == "GrandTourAudit":
                     limit = 1500000
                 command = ["--fixed-fps", str(fps), "--quit-after", str(limit), *args]
+                if label == "PostRunAudit" and fps == 8:
+                    # Reloading restores health. Keep the normal duel on one uninterrupted save.
+                    title = f"{label} (resume, {fps} fps)"
+                    command.extend(["--", "resume"])
                 if label == "ScoreExitAudit":
                     # AudioServer mixes in wall time, not simulated physics ticks.
                     command = ["--audio-driver", "Dummy", "--max-fps", "60", "--quit-after", "240", *args]

@@ -28,7 +28,16 @@ func _ready() -> void:
 	Span.span(self,Span.ICE,PackedVector2Array(RIDGE_M),PackedVector2Array(VALLEY),-7)
 	Span.span(self,Span.PRISM,PackedVector2Array(RIDGE_E),PackedVector2Array(VALLEY),-7,true)
 	var west := _door("WestSnowDoor",Vector2(3456,710),false)
+	var case := preload("res://scripts/systems/PatrolChest.gd").new()
+	case.name = "PatrolChest"
+	case.position = Vector2(5252, _valley_y(5252) + 4.0)
+	case.rotation = Vector2(260, -16).angle()
+	add_child(case)
 	var east := _door("PassSnowDoor",Vector2(8140,653),true)
+	if not GameManager.has_story_flag("boss1_defeated"):
+		var stop := preload("res://scripts/patrol/PostBuffer.gd").new()
+		stop.name = "PassBuffer"
+		stop.mount(self, east.rider, PackedVector2Array(VALLEY), east.position.x, 1, "boss1_defeated", true)
 	west.other = east
 	east.other = west
 	_build_cloud_station()
@@ -175,7 +184,7 @@ func _rockwork(c: MeshInstance2D) -> void:
 	var approach := [Vector2(540,666),Vector2(600,538),Vector2(685,536),Vector2(763,462),
 		Vector2(846,456),Vector2(945,371),Vector2(986,374),Vector2(1042,281),Vector2(1370,285),
 		Vector2(1470,311),Vector2(1570,436),Vector2(1670,285),Vector2(1848,282),Vector2(1990,410),
-		Vector2(2110,280),Vector2(2246,281),Vector2(2327,350),Vector2(2430,381),
+		Vector2(2110,280),Vector2(2330,281),Vector2(2400,303),Vector2(2450,365),
 		Vector2(2567,304),Vector2(2638,306),Vector2(2795,242),Vector2(2840,248),Vector2(2910,403)]
 	# Sample the recessed wall separately from the skiable collision edge. Rounded
 	# saddles leave the sorting hatch and the sagging patrol bridge open to sky.

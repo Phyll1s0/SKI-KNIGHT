@@ -47,7 +47,8 @@ func _init() -> void:
 		],
 		MAIN
 	)
-	horsehead.answer = {"key": "rime_raised", "sills": [3890, 2530], "bell": 0}
+	horsehead.answer = {"key": "rime_raised", "sills": [5260, 4720, 3890, 3090, 2530], "bell": 0}
+	horsehead.sections[1].bell_stops = [0.28, 0.87]
 	var shingle := trail(
 		"shingle",
 		"台阶石滩",
@@ -210,23 +211,36 @@ func _init() -> void:
 	connect_route(flood_lamp, 4, lamp_well, LEFT)
 	connect_route(flood_lamp, RIGHT, standpipe, LEFT)
 	connect_route(standpipe, RIGHT, head_gate, LEFT)
-	connect_route(
+	# The dry wheel and the return port share a sightline. After the
+	# upper gate opens, the skier can see the hub turn from the sill.
+	connect_landings(
 		head_gate,
-		RIGHT,
+		position(head_gate, RIGHT),
 		horsehead,
-		2,
+		base(horsehead, 1, 0.655),
 		"rime_inlet",
 		"rime_valley_return",
-		{"part": Parts.DIAL, "hint": "入水的闸叶没动。"}
+		{"hint": "入水的闸叶没动。"}
 	)
 	connect_route(horsehead, 0, spill_ice, LEFT, "rime_raised", "", {"hint": "水痕已经干了。"})
 	connect_route(spill_ice, RIGHT, rime_flume, LEFT)
 	connect_route(rime_flume, RIGHT, vent_gorge, LEFT)
 	connect_route(vent_gorge, RIGHT, loop_pool, LEFT)
 	connect_route(
-		loop_pool, RIGHT, silt_mouth, LEFT, "rime_balanced", "", {"part": Parts.DIAL, "hint": "池里的水还在打转。"}
+		loop_pool, RIGHT, silt_mouth, LEFT, "rime_balanced", "", {"hint": "池里的水还在打转。"}
 	)
 	power(horsehead, 0, "rime_raised")
+	rime_tail.loft = position(rime_tail, 2)
+	standpipe.loft = position(standpipe, 4)
+	horsehead.loft = position(horsehead, 0)
+	head_gate.loft = position(head_gate, 4)
+	loop_pool.loft = position(loop_pool, 2)
+	# Missing the bridge is recoverable from below. The eddy only
+	# catches a jump; it never fires a passing skier into the air.
+	var eddy := Land.foot(head_gate.ground, head_gate.loft.x - 186)
+	head_gate.drafts.append([eddy, Vector2(eddy.x, head_gate.loft.y + 31)])
+	head_gate.weir = {"seat": eddy, "flag": "rime_inlet"}
+	loop_pool.weir = {"seat": loop_pool.sections[2].lower, "flag": "rime_balanced"}
 	stop(rime_tail, 2, "medicine", "flume_spare")
 	stop(
 		horsehead,
@@ -234,7 +248,7 @@ func _init() -> void:
 		"valve",
 		"rime_raised",
 		"上槽来水",
-		{"prop": Fittings.WINCH, "needs": "rime_inlet", "part": Parts.DIAL, "hint": "水口留着一道浪纹。", "verb": "压闸"}
+		{"prop": Fittings.WINCH, "needs": "rime_inlet", "hint": "水口留着一道浪纹。", "verb": "压闸", "camp": true}
 	)
 	stop(
 		shingle,
@@ -253,14 +267,14 @@ func _init() -> void:
 		{"story": "冻硬的半只绒手套里别着一根磨光的鱼骨针。\n刚住进山脚木屋那阵，我还天真地以为，那是师父用来给雪服绣星星的银针。", "prop": Fittings.PACK}
 	)
 	stop(standpipe, 4, "guard", "rime_pipe_watch", "", {"actor": "GlacierGuard", "at": 0.325})
-	stop(standpipe, 4, "relic", "rime_gauge")
+	stop(standpipe, 4, "relic", "rime_gauge", "", {"camp": true})
 	stop(
 		head_gate,
 		4,
 		"valve",
 		"rime_inlet",
 		"上游放流",
-		{"prop": Fittings.GAUGE, "needs": "rime_gauge", "part": Parts.DIAL, "hint": "轴上空着一道弧槽。", "verb": "嵌合"}
+		{"needs": "rime_gauge", "hint": "铜圈里空着。", "verb": "嵌合", "camp": true}
 	)
 	stop(spill_ice, 0, "medicine", "spill_tin")
 	stop(
@@ -269,7 +283,7 @@ func _init() -> void:
 		"valve",
 		"rime_balanced",
 		"水从旧槽流回来了",
-		{"prop": Fittings.SHUTTLE, "needs": "rime_raised", "verb": "分水"}
+		{"needs": "rime_raised", "verb": "分水", "camp": true}
 	)
 	_blue_harbour()
 
@@ -278,6 +292,21 @@ func _init() -> void:
 	_tidal_clock()
 	run_home("red_flume", "赤砂水道", Vector2(1.52, 4.47), "rill_race", "press_gate", "shingle", 4,
 		[bend(Land.WEIR, BRIDGE), bend(Land.BEND, GLIDE)])
+
+func _shape(edge: Dictionary, i: int) -> void:
+	super._shape(edge, i)
+	if edge.id != "head_gate" or edge.sections[i].act != BRIDGE:
+		return
+	# Preserve both take-offs. Lower the spillway crown so the empty
+	# dial, the rising pennant and the rider below fit in one view.
+	var section: Dictionary = edge.sections[i]
+	var deck: PackedVector2Array = section.bridge
+	for j in range(1, deck.size() - 1):
+		deck[j].y += 95.0
+	section.bridge = deck
+	section.landing = Land.foot(deck, section.mid)
+	edge.decks[-1].surface = deck
+
 
 func _blue_harbour() -> void:
 	season("blue_harbour", 0)

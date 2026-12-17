@@ -86,7 +86,7 @@ func _init() -> void:
 			bend(Land.NARROW, SPUR),
 			bend(Land.TROUGH, OVERLOOK),
 			bend(Land.DRUMLIN, RUSH, true),
-			bend(Land.RUNOUT, DRUM)
+			bend(Land.RUNOUT, GLIDE)
 		],
 		MAIN
 	)
@@ -126,7 +126,7 @@ func _init() -> void:
 		Vector2(3, 3),
 		0,
 		[
-			bend(Land.RUNOUT, DRUM),
+			bend(Land.RUNOUT, RUSH),
 			bend(Land.SLIP, CREST),
 			bend(Land.TROUGH, BRIDGE),
 			bend(Land.SPRING, SHEPHERD),
@@ -167,6 +167,45 @@ func _init() -> void:
 		],
 		MAIN
 	)
+	# Hook and crest measured along each bend. Leave the approach to
+	# the stalled mail, the loft fight and the departure buffers quiet.
+	fir_line.sections[0].rise = Vector2(1850, 2820)
+	fir_line.sections[3].rise = Vector2(2100, 3240)
+	fir_line.sections[4].rise = Vector2(2490, 3140)
+	post_yard.sections[2].rise = Vector2(1970, 2820)
+	post_yard.sections[4].rise = Vector2(2000, 3420)
+	timber_cut.sections[0].rise = Vector2(1060, 2220)
+	timber_cut.sections[2].rise = Vector2(1370, 2250)
+	timber_cut.sections[6].rise = Vector2(1880, 3330)
+	turn_basin.sections[0].rise = Vector2(810, 2150)
+	turn_basin.sections[4].rise = Vector2(2840, 4090)
+	sled_shop.sections[0].rise = Vector2(2070, 3220)
+	sled_shop.sections[2].rise = Vector2(1830, 2810)
+	post_incline.sections[0].rise = Vector2(1000, 2050)
+	post_incline.sections[2].rise = Vector2(2080, 3240)
+	post_incline.sections[5].rise = Vector2(2780, 4030)
+	forage.sections[1].rise = Vector2(2170, 3340)
+	forage.sections[2].rise = Vector2(2800, 4030)
+	wind_fir.sections[1].rise = Vector2(1950, 3440)
+	wind_fir.sections[3].rise = Vector2(46, 1240)
+	wind_fir.sections[5].rise = Vector2(1230, 2040)
+	white_mail.sections[0].rise = Vector2(190, 1510)
+	white_mail.sections[2].rise = Vector2(2360, 3230)
+	white_mail.sections[4].rise = Vector2(750, 2160)
+	# These three handoffs use the actual lift, bridge and thermal. The
+	# rack is on the upper snow, never in the sightline of a gate.
+	var lift: Dictionary = post_incline.sections[2]
+	var wind: Dictionary = wind_fir.sections[4]
+	var bridge: PackedVector2Array = forage.sections[2].bridge
+	# A skier can continue here after taking the bag. Give the trestle a
+	# level plinth on the same polyline used by the deck and the map.
+	var rack := Land.foot(bridge, bridge[0].x + 275)
+	bridge.insert(1, rack + Vector2.RIGHT * 72)
+	bridge.insert(1, rack + Vector2.LEFT * 72)
+	_pouch(post_incline, lift.lower, lift.upper.x + 258)
+	_pouch(forage, Land.foot(forage.ground, bridge[0].x), rack.x)
+	_pouch(wind_fir, wind.lower, wind.upper.x + 202)
+	white_mail.outgoing = Land.foot(white_mail.ground, white_mail.width - 894.0)
 	var pine_cellar := trail(
 		"pine_cellar",
 		"暖灰暗仓",
@@ -274,7 +313,8 @@ func _init() -> void:
 	)
 
 	marked_pass(fir_line, post_yard, Arch.HORN)
-	connect_route(post_yard, 3, timber_cut, LEFT, "", "", {"landmark": Arch.MILL})
+	connect_route(post_yard, 3, timber_cut, LEFT, "", "",
+			{"landmark": Arch.MILL, "buffer_until": "post_sled_away"})
 	marked_pass(timber_cut, turn_basin, Arch.LARCH)
 	marked_pass(turn_basin, sled_shop, Arch.SHOP)
 	connect_route(
@@ -296,11 +336,13 @@ func _init() -> void:
 	connect_route(timber_cut, 4, pine_cellar, RIGHT)
 	stop(
 		post_yard,
-		2,
+		3,
 		"sled",
 		"post_sled_away",
 		"空橇也留了座",
 		{
+			"at": 0.40,
+			"camp": true,
 			"needs": "post_sled_runner",
 			"part": Parts.SHOE,
 			"hint": "橇底空着两排钉眼。",
@@ -310,7 +352,7 @@ func _init() -> void:
 		}
 	)
 	stop(sled_shop, 4, "guard", "post_courier_relief", "", {"actor": "BellCourier", "at": 0.325})
-	stop(sled_shop, 4, "relic", "post_sled_runner")
+	stop(sled_shop, 4, "relic", "post_sled_runner", "", {"camp": true})
 	stop(
 		forage,
 		2,
@@ -365,6 +407,33 @@ func _init() -> void:
 	_night_baton()
 	run_home("lantern_pitch", "灯火滑槽", Vector2(0.54, 1.56), "cedar_wax", "long_wick", "timber_cut", 6,
 		[bend(Land.SLIP, RUSH), bend(Land.MEADOW, DRUM)])
+
+func _pouch(edge: Dictionary, takeoff: Vector2, x: float) -> void:
+	for rail in edge.decks:
+		var snow: PackedVector2Array = rail.surface
+		if x >= snow[0].x and x <= snow[-1].x:
+			edge.pouch = Land.foot(snow, x)
+			edge.standard = Land.foot(edge.ground, takeoff.x - 154.0)
+			edge.loft = takeoff.lerp(edge.pouch, 0.77)
+			return
+	assert(false, "Mail must have an upper shelf: " + edge.id)
+
+
+func _shape(edge: Dictionary, i: int) -> void:
+	if edge.id != "sled_shop" or edge.sections[i].act != SPUR:
+		super._shape(edge, i)
+		return
+	# Keep the two jumps over the courier's snow lane, but make room for
+	# the workbench, its runner and a safe landing on the same boards.
+	var lower := base(edge, i, 0.41) + Vector2.UP * 93.0
+	var upper := Vector2(edge.sections[i].mid, lower.y - 93.0)
+	var bench := Land.span(upper + Vector2(-148, -3), upper + Vector2(392, 3))
+	_deck(edge, Land.span(lower - Vector2(133, 3), lower + Vector2(133, 3)), Spans.TIMBER)
+	_deck(edge, bench, Spans.TIMBER)
+	edge.sections[i].steps = [lower, upper]
+	edge.loft = Land.foot(bench, upper.x)
+	edge.sections[i].landing = edge.loft
+
 
 func _rail_letter() -> void:
 	season("rail_letter", 0)

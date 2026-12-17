@@ -31,7 +31,7 @@ var _control_elapsed: float = 0.0
 var _control_reward_cooldown: float = 0.0
 var _strike_reward_cooldown: float = 0.0
 var _strike_feedback_cooldown: float = 0.0
-const PracticeBell := preload("res://scripts/systems/CourseBell.gd")
+const PracticeBell := preload("res://scripts/patrol/ClimbBell.gd")
 var _strike_target_root: PracticeBell
 
 
@@ -498,6 +498,9 @@ func _create_control_gate(
 
 func _create_strike_target(parent: Node2D) -> void:
 	_strike_target_root = PracticeBell.new()
+	_strike_target_root.practice = true
+	_strike_target_root.rider = _player
+	_strike_target_root.reach = 2740.0 - _STRIKE_HOOK.x
 	_strike_target_root.name = "SnowflowStrikeTarget"
 	_strike_target_root.position = _STRIKE_HOOK
 	_strike_target_root.z_as_relative = false
@@ -564,6 +567,7 @@ func _on_blade_contact(area: Area2D) -> void:
 		return
 	var first_completion := not GameManager.has_story_flag(_STRIKE_CHALLENGE_FLAG)
 	_pulse_strike_target()
+	_strike_target_root.carry()
 	_award_training_completion(_STRIKE_CHALLENGE_FLAG, first_completion)
 	_strike_reward_cooldown = 12.0
 

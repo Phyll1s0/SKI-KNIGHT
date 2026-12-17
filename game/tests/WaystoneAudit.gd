@@ -228,20 +228,26 @@ func _drive(id: String, bench) -> void:
 	drives[id] = true
 	_foundation(bench.get_parent(), bench.position, meter.plinth.polygon, id)
 	_check(meter.assembly == Drive.STATIONS.find(id), id + " drive type")
+	var water := meter.assembly == Drive.WATER
+	_check((meter.socket == null) == water, id + " only the upstream column takes the gauge")
 	var rest := meter.gear.rotation
 	meter.touch()
 	meter._process(0.12)
-	_check(meter.socket.visible and not meter.running and not is_equal_approx(rest, meter.gear.rotation), id + " stuck")
+	_check((water or meter.socket.visible) and not meter.running and not is_equal_approx(rest, meter.gear.rotation), id + " stuck")
 	meter._process(0.8)
 	_check(is_equal_approx(rest, meter.gear.rotation), id + " returns to rest")
+	if water:
+		_check(not meter.flow.get_shader_parameter("primed"), "dry before water reaches the wheel")
+		meter.refresh(true, false)
+		_check(meter.flow.get_shader_parameter("primed") and not meter.running, "water before rotation")
 	meter.refresh(true, true)
 	meter._process(0.38)
 	var fitting := meter.gear.rotation
-	_check(meter.socket.visible and not is_equal_approx(fitting, rest), id + " insertion")
+	_check((water or meter.socket.visible) and not is_equal_approx(fitting, rest), id + " insertion")
 	meter._process(0.27)
-	_check(not meter.socket.visible and not is_equal_approx(meter.gear.rotation, fitting), id + " active")
+	_check((water or not meter.socket.visible) and not is_equal_approx(meter.gear.rotation, fitting), id + " active")
 	meter.refresh(false, false)
-	_check(meter.socket.visible and is_equal_approx(meter.gear.rotation, rest), id + " reset")
+	_check((water or meter.socket.visible) and is_equal_approx(meter.gear.rotation, rest), id + " reset")
 
 
 func _sled(bench) -> void:

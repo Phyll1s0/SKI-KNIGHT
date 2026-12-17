@@ -51,6 +51,8 @@ func _aim(x: float, keys: Array) -> void:
 				and p.is_on_floor()
 			):
 				_hop = frame
+		elif check.kind == "rise" and approach < 115 and frame - _strike > 24:
+			_strike = frame
 		elif check.kind == "bell" and not check.down and approach < 100 and frame - _strike > 24:
 			_strike = frame
 	if frame - _hop < 18:
@@ -243,6 +245,13 @@ func guard(flag: String, side := 1) -> void:
 		_fail("lost to " + flag)
 
 
+func take_thermal() -> void:
+	if failed: return
+	await _approach(map.active.route.sections[4].landing)
+	if not failed and not GameManager.has_story_flag("mail_lifted_wind_fir"):
+		_fail("missed the mail above the rising air")
+
+
 func pine() -> void:
 	if complete:
 		await rail_letter()
@@ -250,6 +259,10 @@ func pine() -> void:
 		await door("post_yard")
 	if complete:
 		await use("post_sled_away", false)
+		# Take the low barrier at speed. The far end must stay latched,
+		# and the runner must be able to return to the mill from behind.
+		await trip._carry(KEY_D, int(map.active.gates.timber_cut.position.x) - 145)
+		await trip._hop(KEY_D, 28)
 		await door("post_incline", false)
 	await door("timber_cut")
 	if complete:
@@ -272,12 +285,17 @@ func pine() -> void:
 		await door("wind_fir")
 		await door("forage")
 		await use("undelivered_mail")
+		if not failed: await coast(map.active.route.pouch.x)
 	else:
 		await door("forage")
 	await door("wind_fir")
+	if complete: await take_thermal()
 	await door("white_mail")
 	if complete: await night_baton()
 	await coast(map.active.route.width - 265)
+	if complete and not failed:
+		for leg in preload("res://scripts/patrol/MailRelay.gd").LEGS:
+			if not GameManager.has_story_flag("mail_sent_" + leg): _fail("missed mail: " + leg)
 
 
 func sawmill() -> void:

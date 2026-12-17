@@ -93,12 +93,27 @@ func _ready() -> void:
 
 func _dress_first_lock() -> void:
 	const Art := preload("res://scripts/systems/AlpineStructures.gd")
+	const Patrol := preload("res://scripts/systems/PatrolChest.gd")
+	Patrol.standard(self, Vector2(2117, 274), 132.0)
+	Patrol.standard(self, Vector2(3153, 803), 97.0)
 	# Tie the archive above the patrol path into the same recessed spur.
 	Art.place(self,"ArchiveSpur",Art.CRAG,Vector2(2416,843),Vector2(583,744),Color("#7f9bb5"),-11)
 	Art.place(self,"ArchiveWestPier",Art.STONE_PIER,Vector2(2310,278),Vector2(98,161),Color("#9eb7cd"),-7)
 	var hall := $FirstLockGateVisual
 	hall.z_index = -6
 	const Span := preload("res://scripts/systems/TrailUnderpass.gd")
+	# The hoist and the three patrol steps share one timber frame. Keep
+	# the brace below the lips so the gaps read differently from snow.
+	var stair := PackedVector2Array()
+	for step: StaticBody2D in [$HighStepA, $HighStepB, $HighStepC]:
+		var half: Vector2 = step.get_node("Col").shape.size * 0.5
+		stair.append(step.position - half + Vector2(12, 1))
+		stair.append(step.position + Vector2(half.x - 18, 1 - half.y))
+	var approach: PackedVector2Array = $Weighhouse/WestFlume.transform * $Weighhouse/WestFlume.profile
+	Span.span(self, Span.TRESTLE, stair, approach, -7)
+	var walk := PackedVector2Array([Vector2(1008,270), Vector2(1472,270)])
+	var foot := Span.first_bank(walk, approach, $Weighhouse/CatchBed.transform * $Weighhouse/CatchBed.profile)
+	Span.span(self, Span.TIMBER, walk, foot, -9)
 	var flume := $Weighhouse/EastFlume
 	var bed: PackedVector2Array = Transform2D(0, flume.position) * flume.profile
 	# The two landings share a recessed rock arch. The break in the snow
@@ -360,7 +375,6 @@ func _add_glacier_mountain_world() -> void:
 		"GlacierCrystalForegroundSet",
 		_GLACIER_FOREGROUND_TEXTURE,
 		[
-			{"position": Vector2(610, 630), "scale": 0.44, "z_index": -2},
 			{"position": Vector2(3020, 570), "scale": 0.40, "z_index": -2},
 		],
 		1,
@@ -370,7 +384,6 @@ func _add_glacier_mountain_world() -> void:
 
 
 	for spire in [
-		["IceSpireA", Vector2(640, 930), 72.0, 220.0],
 		["IceSpireD", Vector2(2860, 910), 70.0, 205.0],
 	]:
 		_MAP_VISUAL_HELPER.add_ice_spire(
@@ -398,7 +411,6 @@ func _add_glacier_route_landmarks() -> void:
 	add_child(landmarks)
 
 	for cluster in [
-		["EntryCrystals", Vector2(760, 878), 0.58],
 		["BossCrystals", Vector2(2980, 180), 0.60],
 	]:
 		_MAP_VISUAL_HELPER.add_crystal_cluster(

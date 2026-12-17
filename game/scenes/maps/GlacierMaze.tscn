@@ -56,7 +56,7 @@ size = Vector2(282, 20)
 size = Vector2(500, 20)
 
 [sub_resource type="RectangleShape2D" id="Sh_plat_xl"]
-size = Vector2(260, 20)
+size = Vector2(344, 20)
 
 [sub_resource type="RectangleShape2D" id="Sh_plat_lg"]
 size = Vector2(200, 20)
@@ -195,7 +195,7 @@ scale = Vector2(1.12, 1)
 damage = 18
 
 [node name="IceSpikeTrapC" parent="." instance=ExtResource("17")]
-position = Vector2(2480, 570)
+position = Vector2(2630, 574)
 scale = Vector2(0.92, 1)
 damage = 18
 
@@ -213,6 +213,8 @@ wait_time = 2.2
 pass_from_below = true
 
 [node name="CampRelayLift" parent="." instance=ExtResource("13")]
+shore_winch = true
+lower_headframe = false
 upper_station_offset = 80.0
 position = Vector2(570, 890)
 await_rider = true
@@ -277,7 +279,7 @@ polygon = PackedVector2Array(-141,-10,141,-10,141,10,-141,10)
 color = Color(0.45, 0.58, 0.80, 1.0)
 
 [node name="UpperCorridorExt" type="StaticBody2D" parent="."]
-position = Vector2(2200, 280)
+position = Vector2(2242, 280)
 [node name="Col" type="CollisionShape2D" parent="UpperCorridorExt"]
 shape = SubResource("Sh_plat_xl")
 
@@ -289,7 +291,7 @@ profile = PackedVector2Array(0, 0, 44, 6, 85, 9, 126, 6, 170, 0)
 rope_rail = true
 
 [node name="Visual" type="Polygon2D" parent="UpperCorridorExt"]
-polygon = PackedVector2Array(-130.0, -10.0, 130.0, -10.0, 130.0, 10.0, -130.0, 10.0)
+polygon = PackedVector2Array(-172, -10, 172, -10, 172, 10, -172, 10)
 color = Color(0.45, 0.58, 0.80, 1.0)
 
 [node name="PaperNoteUpperPatrol" parent="." instance=ExtResource("16")]
@@ -322,10 +324,10 @@ note_text = "第一道锁从来不是为了阻拦回家的人。\n它细听每�
 signature_text = "—— 第一锁封存档案"
 
 [node name="HighExitStepA" type="StaticBody2D" parent="."]
-position = Vector2(2430, 298)
+position = Vector2(2476, 296)
 z_index = -1
 script = ExtResource("ridge")
-profile = PackedVector2Array(0,0, 48,-6, 96,-1, 160,-4, 210,-8, 260,-17)
+profile = PackedVector2Array(0,0, 32,-2, 68,1, 114,-2, 164,-6, 214,-15)
 stone = 2
 thickness = 36.0
 

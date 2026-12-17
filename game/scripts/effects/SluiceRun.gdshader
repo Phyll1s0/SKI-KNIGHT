@@ -2,6 +2,7 @@ shader_type canvas_item;
 
 uniform float pressure = 0.0;
 uniform float phase = 0.0;
+uniform bool primed = false;
 
 void fragment() {
 	vec2 sheet = vec2(textureSize(TEXTURE, 0));
@@ -16,5 +17,8 @@ void fragment() {
 	float ripple = sin(0.224 * px.y - phase * 6.0 + eddy);
 	vec3 ice = vec3(0.52, 0.65, 0.74) * COLOR.rgb + vec3(0.09, 0.10, 0.12);
 	vec3 melt = moving * (1.10 + 0.14 * ripple);
-	COLOR.rgb = mix(COLOR.rgb, mix(ice, melt, pressure), flow);
+	float trickle = primed ? (1.0 - pressure) * (1.0 - smoothstep(6.0, 19.0, abs(px.x - 201.0))) : 0.0;
+	float splash = 0.5 + 0.5 * sin(px.y * 0.19 - TIME * 10.0 + eddy);
+	vec3 current = mix(ice, melt, pressure) + vec3(0.32, 0.54, 0.64) * trickle * (0.68 + 0.32 * splash);
+	COLOR.rgb = mix(COLOR.rgb, current, flow);
 }

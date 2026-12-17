@@ -95,7 +95,11 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	add_child(cutaway)
 	for pair in route.lifts:
 		var crossing := not is_equal_approx(pair[0].x, pair[1].x)
-		var car := _lift("Counterweight" if crossing else "Funicular", pair[0], pair[1], pair[2] if pair.size() > 2 else "")
+		var shore := not crossing and book.chapter == 2 and route.has("loft")
+		var car := _lift("Counterweight" if crossing else "Funicular", pair[0], pair[1],
+				pair[2] if pair.size() > 2 else "", false, shore)
+		if shore and route.has("weir"):
+			car.wait_for_release = true
 		if crossing:
 			car.speed = 626.0
 			car.upper_station_offset = 112.0
@@ -118,10 +122,12 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		gate.circuit = world
 		add_child(gate)
 		gates[port.target] = gate
+		if book.chapter in [1, 2] and route.category == Book.MAIN:
+			preload("res://scripts/patrol/PostBuffer.gd").at_door(self, gate)
 	for feature in route.stops:
 		_place(feature)
 		if feature.flag == "post_sled_runner":
-			Timber.yard(self, _support(feature.place), feature.place.x, Timber.BENCH, 157)
+			Timber.yard(self, _support(feature.place), feature.place.x + 22, Timber.BENCH, 157)
 		if feature.kind == "sled":
 			Timber.yard(self, ground, feature.place.x - 176, Timber.COUNTER, 201)
 			loading_bay = book.right(route) - 239.0
@@ -129,6 +135,12 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 				_park_sled()
 	for index in route.sections.size():
 		_paint_bend(index)
+	if route.has("pouch") or route.has("outgoing"):
+		var relay := preload("res://scripts/patrol/MailRelay.gd").new()
+		relay.name = "MailRelay"
+		add_child(relay)
+	if route.has("weir") and not GameManager.has_story_flag(route.weir.flag):
+		preload("res://scripts/patrol/PostBuffer.gd").new().fit(self, route.weir.seat, 1.0, route.weir.flag)
 	if route.has("answer"):
 		_wire_answer(route.answer)
 	if route.has("rim"):
@@ -308,9 +320,20 @@ func _place(item: Dictionary) -> void:
 	match item.kind:
 		"relic":
 			thing = Relic.lay(self, item.flag, item.flag, foot)
+			if item.get("camp", false):
+				var landing := to_global(item.place + Vector2.UP * 30)
+				thing.connect("collected", func(): world.make_camp(landing), CONNECT_ONE_SHOT)
 			var icon := thing.get_node("VisualRoot") as Sprite2D
 			icon.set_physics_process(false)
 			icon.position = Vector2.DOWN * 26
+			if item.flag == "post_sled_runner":
+				icon.offset = Vector2.ZERO
+				icon.scale = Vector2.ONE * 94.0 / icon.region_rect.size.y
+				icon.position = Vector2(-15, -31)
+				icon.rotation = 0.64
+				icon.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			elif item.flag == "rime_gauge":
+				preload("res://scripts/patrol/RimeValve.gd").cradle(thing, icon)
 		"plate":
 			thing = _negative(item.flag, foot, item.label, item.story, route.name)
 		"scale":
@@ -389,12 +412,23 @@ func _paint_bend(i: int) -> void:
 	var mid := book.base(route, i)
 	var side := -1.0 if seg.west else 1.0
 	var action: int = seg.act
+	if seg.has("rise"):
+		var hook: float = seg.start + seg.rise.x
+		var bell := preload("res://scripts/patrol/ClimbBell.gd").new()
+		bell.rider = rider
+		bell.reach = seg.rise.y - seg.rise.x
+		bell.position = Vector2(hook, _foot(ground, hook - 54).y - 73)
+		bell.z_index = -1
+		add_child(bell)
+		activities.append({"kind": "rise", "pos": _foot(ground, hook), "obj": bell})
 	match action:
 		Book.CARVE, Book.POSTS, Book.RUSH, Book.GLIDE:
 			var count := 3 if action == Book.POSTS else 2
 			for j in count:
 				var along := 0.24 + (0.52 * j) / (count - 1)
 				var at := _course_mark(i, along)
+				if seg.has("rise") and absf(at.x - seg.start - seg.rise.x) < 218.0:
+					continue
 				var post := Flag.new()
 				post.position = at
 				post.scale.x = side
@@ -434,8 +468,8 @@ func _paint_bend(i: int) -> void:
 				silk.scale.x = -side
 				add_child(silk)
 			activities.append({"kind": "gust", "pos": mid, "heading": -side, "width": seg.length * 0.35})
-		Book.DRUM:
-			for u: float in [0.33, 0.68]:
+		Book.DRUM when not seg.has("rise"):
+			for u: float in seg.get("bell_stops", [0.33, 0.68]):
 				var at := book.base(route, i, u)
 				var post := preload("res://scenes/systems/RescueBell.tscn").instantiate()
 				post.position = at
@@ -627,7 +661,7 @@ func _physics_process(dt: float) -> void:
 			if absf(delta.x) < check.width and not rider.is_on_floor():
 				rider.velocity.x += check.heading * 156.0 * dt
 			continue
-		if absf(delta.x) > 410:
+		if check.kind == "rise" or absf(delta.x) > 410:
 			continue
 		var speed := absf(rider.velocity.x)
 		if check.kind == "flag":

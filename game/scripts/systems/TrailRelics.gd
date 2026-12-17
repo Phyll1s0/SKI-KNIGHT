@@ -2,6 +2,8 @@ extends RefCounted
 
 # The same silhouettes appear at the source, on the mechanism and in the tailor's book.
 const SHEET := preload("res://assets/generated/foregrounds/guide_parts.webp")
+const PATROL := "res://assets/generated/foregrounds/patrol_clasp.webp"
+const STAR := Rect2(682, 669, 508, 520)
 enum {
 	MATCHES,
 	CLASP,
@@ -86,6 +88,9 @@ static func icon(part: int) -> AtlasTexture:
 	if part == SHOE:
 		result.atlas = load("res://assets/generated/foregrounds/pine_runner.webp")
 		result.region = Rect2(Vector2.ZERO, result.atlas.get_size())
+	elif part == CLASP:
+		result.atlas = load(PATROL)
+		result.region = STAR
 	else:
 		result.atlas = SHEET
 		result.region = PARTS[part]
