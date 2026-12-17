@@ -155,7 +155,7 @@ func _send_in() -> void:
 	# The handover can finish at either wall. Leave room for both sets of skis
 	# inside the camera, even if the rider stops moving during the handover.
 	var side := 1.0 if rider.position.x < Hall.BOUNDS.get_center().x else -1.0
-	shadow.position = Vector2(rider.position.x + side*466, FLOOR_Y)
+	shadow.position = Vector2(rider.position.x + side*466, Echo.BED)
 	shadow.defeated.connect(_clear_sky, CONNECT_ONE_SHOT)
 	peak.add_child(shadow)
 

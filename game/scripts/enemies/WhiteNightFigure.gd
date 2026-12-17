@@ -29,6 +29,7 @@ var _facing := 1.0
 var _leader := Part.BELL
 var _force := 0.0
 var _lean := 0.0
+var _opening := 0.0
 var _limbs := [Vector2(46,-60),Vector2(-53,-88),Vector2(-44,-48)]
 
 
@@ -57,6 +58,12 @@ func _drawing(index: int) -> void:
 func hit(from_left: bool) -> void:
 	_flash = 0.13
 	_kick = 1.0 if from_left else -1.0
+
+
+func reveal_bell(exposed: bool, delta: float) -> void:
+	_opening = move_toward(_opening,1.0 if exposed else 0.0,delta*(12.0 if exposed else 7.0))
+	if _phase == 1:
+		_cloth.set_shader_parameter("answer",_opening)
 
 
 func ride(frame: int, side: float, delta: float, lean: float, charge: float, in_air: bool) -> void:
@@ -104,6 +111,8 @@ func assemble(stage: int, side: float, delta: float, lead: Part, power: float, t
 			targets[2] = Vector2(48,-65-105*power)
 	for i in 3:
 		var point: Vector2 = targets[i]
+		# Let the claw, buckler and hammer fall away from the bronze bell.
+		point += Vector2(signf(point.x)*26.0,24.0)*_opening
 		point.x *= facing
 		point.y += sin(_clock*3.7+i*2.1)*7
 		_limbs[i] = _limbs[i].lerp(point, 1.0-exp(-delta*16))
@@ -137,6 +146,8 @@ func _part(rect: Rect2, at: Vector2, span: float, tilt: float, facing: float, li
 	var size := rect.size * (span / rect.size.y)
 	draw_set_transform(at,tilt,Vector2(facing,1))
 	var tint := Color.WHITE * (light + _flash*6)
+	if rect == BELL and _turn < 0.0:
+		tint *= Color.WHITE.lerp(Color(1.72,1.31,0.72),_opening)
 	tint.a = opacity
 	draw_texture_rect_region(atlas,Rect2(-size*0.5,size),rect,tint)
 

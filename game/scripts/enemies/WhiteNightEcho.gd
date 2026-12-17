@@ -15,7 +15,9 @@ const Shot := preload("res://scenes/enemies/IceBall.tscn")
 const Tracks := preload("res://scripts/player/RiderVfx.gd")
 const LEFT := Hall.BOUNDS.position.x + 79.0
 const RIGHT := Hall.BOUNDS.end.x - 79.0
-const BED := Hall.THRESHOLD.y
+# The origin is both the sole of the hull and the endpoint of sword rays.
+# Keep it just above the floor so neither the ray nor terrain recovery hits it.
+const BED := Hall.THRESHOLD.y - 0.5
 const CENTER := (LEFT+RIGHT)*0.5
 const CORE_OFFSET := Vector2(0,-58)
 const FROST := Color(0.78,0.97,1.0)
@@ -521,12 +523,13 @@ func take_damage(amount: int, from: Vector2 = Vector2.ZERO) -> bool:
 		dealt = ceili(amount*1.52)
 	else:
 		_figure.hit(from.x < position.x)
-		if state == State.BREAK:
-			dealt = ceili(amount*1.66)
-		elif state == State.OPEN:
-			dealt = ceili(amount*1.30)
-		elif state not in [State.TRACK,State.OPEN,State.COIL,State.SET]:
-			dealt = maxi(1,roundi(amount*0.55))
+		# Every clean hit counts. The first reply gets the ringing bell;
+		# subsequent cuts meet the returning frost, then the closed guard.
+		if answer:
+			dealt = ceili(amount * (1.66 if state == State.BREAK else 1.30))
+		else:
+			var recovering := state in [State.OPEN, State.BREAK]
+			dealt = maxi(1, roundi(amount * (0.68 if recovering else 0.36)))
 	# No single strike (including an arriving ice blade) can erase a phase.
 	hp = maxi(hp-dealt,LIMIT[phase])
 	if hp == 0:
@@ -546,6 +549,7 @@ func _die() -> void:
 
 
 func _pose(delta: float) -> void:
+	_figure.reveal_bell(counter_open,delta)
 	var t := time/duration
 	if state == State.STORM:
 		_figure.turn(phase,side,delta,time)
