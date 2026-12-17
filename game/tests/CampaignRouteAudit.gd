@@ -96,6 +96,7 @@ func _run() -> void:
 	var gate = ridge.get_node("PortalToIceCave")
 	_check(not gate._is_unlocked(), "guardian still gates cave")
 	await _check_survey_lake(ridge)
+	_check(not ridge.has_node("SurveyLake/GaugeDraft"), "raising the gauge alone does not power the draft")
 	_check(not gate._is_unlocked(), "the optional lake never unlocks the cave portal")
 	_check(not ridge._is_cold_exposed(Vector2(1700, 800)) and not ridge._is_cold_exposed(Vector2(1700, 540))
 			and ridge._is_cold_exposed(Vector2(2200, 540)) and ridge._is_cold_exposed(Vector2(2200, 815)),
@@ -121,6 +122,11 @@ func _run() -> void:
 		await get_tree().physics_frame
 	_check(not SceneManager.is_transitioning() and gate._returning == null,
 		"opening the gate cannot pull a rider away from the outpost on a stale overlap")
+	var draft = ridge.get_node_or_null("SurveyLake/GaugeDraft")
+	_check(draft != null and ridge.get_node("HUD/Minimap")._survey.drafts.has(draft.survey_draft()),
+		"calibrating the vane second adds the same shaft to the snow and the chart")
+	_check(not ridge._is_cold_exposed(Vector2(8330,421)) and ridge._is_cold_exposed(Vector2(8540,421)),
+		"the lee is confined to the rock arch")
 	_check(ridge._player.is_on_floor() and InteractionFocus.focused == letter, "wind letter is reachable on snow, clear of the supply station")
 	_tap_interact()
 	await get_tree().process_frame
@@ -130,6 +136,10 @@ func _run() -> void:
 		await get_tree().process_frame
 	await _slide_to(ridge, 1860)
 	_check(ridge._player.position.y < 849, "the route from the outpost letter to the supply station has no crevasse")
+	ridge.free()
+	await get_tree().physics_frame
+	ridge = _load_map("BlizzardHighlands")
+	_check(ridge.has_node("SurveyLake/GaugeDraft"), "the paired draft persists on re-entry")
 	ridge.free()
 	await get_tree().physics_frame
 	var cave = _load_map("IceCave")

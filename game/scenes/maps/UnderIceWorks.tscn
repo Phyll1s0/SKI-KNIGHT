@@ -16,7 +16,7 @@ z_index = -3
 [node name="WestSpillway" type="StaticBody2D" parent="."]
 position = Vector2(550, 1235)
 script = ExtResource("2")
-profile = PackedVector2Array(0,0, 60,-40, 140,-98, 220,-155, 274,-155)
+profile = PackedVector2Array(0,0, 60,-40, 140,-98, 194,-141, 235,-168, 275,-183, 318,-188, 360,-185, 407,-171, 446,-160, 490,-155)
 rope_rail = true
 
 [node name="InspectionGallery" type="StaticBody2D" parent="."]
@@ -36,6 +36,7 @@ position = Vector2(2136, 1597)
 scale = Vector2(0.49, 1)
 travel_offset = Vector2(0, -548)
 speed = 202.0
+relay_lamp = true
 wait_time = 1.1
 pass_from_below = true
 

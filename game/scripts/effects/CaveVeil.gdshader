@@ -23,7 +23,7 @@ void fragment() {
 	vec2 box_delta = abs(pixel - center) - active_half_size;
 	float signed_distance = length(max(box_delta, vec2(0.0))) + min(max(box_delta.x, box_delta.y), 0.0);
 	float darkness = smoothstep(0.0, feather, signed_distance);
-	// Only a nearby attack may light a strip beyond the soft falloff.
+	// A nearby attack or a focused lift lamp can pierce the soft falloff.
 	if (chime.w > 0.0) {
 		vec2 shaft = chime.xy - center;
 		float t = clamp(dot(pixel - center, shaft) / max(1.0, dot(shaft, shaft)), 0.0, 1.0);

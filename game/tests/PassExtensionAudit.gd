@@ -24,7 +24,42 @@ func _trace_loop(home: String, lower: String, upper: String) -> void:
 	await _tap(KEY_M)
 	_expect(not atlas.is_open() and not get_tree().paused, "close chart after " + upper)
 
+func _reach_wind_spur() -> void:
+	if not OS.get_cmdline_user_args().has("relay"):
+		await super._reach_wind_spur()
+		return
+	var map := rider.get_parent()
+	var lake := map.get_node("SurveyLake")
+	await _stop_at(5460)
+	await _tap(KEY_F)
+	await _stop_at(7520)
+	await _tap(KEY_F)
+	await _stop_at(7880)
+	_expect(rider.position.y > 700 and lake.has_node("GaugeDraft"), "servicing both stations exposes the lake draft")
+	await _tap(KEY_SPACE)
+	await _frames(108)
+	_expect(rider.is_on_floor() and rider.position.y < 510, "the short jump lands on the western lip: " + str(rider.position))
+	await _stop_at(8330)
+	await _tap(KEY_F)
+	_expect(GameManager.has_story_flag("highland_wind_trace"), "the west ascent reaches the broken gauge")
+	_expect(not map._is_cold_exposed(rider.position), "the short lee protects the reading stop")
+	await _stop_at(8520)
+	_hold([KEY_D, KEY_SPACE])
+	await _frames(31)
+	await _stop_at(8750)
+	await _clear(lake.get_node("DriftCaliper"), KEY_D)
+	await _stop_at(9484)
+	_expect(GameManager.current_room_id == "wind_spur" and not map.get_node("PortalToIceCave")._is_unlocked(),
+		"the western ascent rejoins the flag run without opening the keeper gate")
+
 func _cross_highlands() -> void:
+	if OS.get_cmdline_user_args().has("relay"):
+		await _stop_at(1080)
+		await _tap(KEY_F)
+		_expect(GameManager.has_story_flag("highland_wind_vane_calibrated") and not rider.get_parent().has_node("SurveyLake/GaugeDraft"),
+			"the watchtower alone cannot turn the lake draft")
+		await super._cross_highlands()
+		return
 	var map := get_tree().current_scene
 	var lake := map.get_node("SurveyLake")
 	var first = lake.get_node("ShoreReel")
@@ -80,6 +115,13 @@ func _cross_highlands() -> void:
 	await super._cross_highlands()
 
 func _reach_drumhouse() -> void:
+	if OS.get_cmdline_user_args().has("relay"):
+		await _stop_at(750)
+		await _tap(KEY_F)
+		var before := GameManager.player_hp
+		await _stop_at(890)
+		_expect(rider.position.y > 990 and GameManager.player_hp == before, "the intake catches the missed jump without fall damage")
+		await _clear(rider.get_parent().get_node("TunnelMiner"), KEY_D)
 	await super._reach_drumhouse()
 	var map := get_tree().current_scene
 	var foundry := map.get_node("ChainFoundry")
@@ -99,6 +141,9 @@ func _reach_drumhouse() -> void:
 	_expect(press.clock > sleeping and press.state == press.Beat.IDLE, "press wakes without targeting the lower path")
 	_expect(GameManager.player_hp == hp, "keep moving to slip past the listener")
 	var car := foundry.get_node("EchoHoist") as Node2D
+	if OS.get_cmdline_user_args().has("relay"):
+		await _frames(12)
+		_expect(map._relay_light().w > 0.5, "the entrance lantern picks out the hoist when braking")
 	await _ride(car, true)
 	await _ride(car, false)
 	await _ride(car, true)

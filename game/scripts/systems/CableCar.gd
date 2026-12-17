@@ -199,7 +199,7 @@ func _build_rig() -> void:
 	elif activation_flag == SUMMIT:
 		$Visual.z_index = -3
 		hanger.z_index = -3
-	if postal_hoist or await_rider:
+	if postal_hoist or await_rider or relay_lamp:
 		# Pivot at the top link, on the actual strap even on a narrow car.
 		if postal_hoist or activation_flag in [SUMMIT, DRUM] or relay_lamp:
 			var pendant := Hardware.new()
