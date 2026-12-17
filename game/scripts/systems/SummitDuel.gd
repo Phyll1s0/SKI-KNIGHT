@@ -17,16 +17,20 @@ var active := false
 var _returning := false
 
 
+func _crown_verb() -> String:
+	if GameManager.has_story_flag(Fate.RIFT):
+		return "重入裂口"
+	if GameManager.has_story_flag(Fate.CLEAR):
+		return "再战师父"
+	match Fate.qualified():
+		Fate.Tier.AURORA: return "叩问断冠"
+		Fate.Tier.LAMPS: return "回铃"
+	return "再试一程"
+
+
 func _ready() -> void:
 	peak = get_parent()
-	var verb := "再试一程"
-	if GameManager.has_story_flag(Fate.RIFT):
-		verb = "重入裂口"
-	elif Fate.qualified() == Fate.Tier.AURORA:
-		verb = "叩问断冠"
-	elif Fate.qualified() == Fate.Tier.LAMPS:
-		verb = "回铃"
-	crown = Relic.place(peak, "BrokenCrown", Vector2(3460,FLOOR_Y-14), verb, challenge)
+	crown = Relic.place(peak, "BrokenCrown", Vector2(3460,FLOOR_Y-14), _crown_verb(), challenge)
 	crown.z_index = -1
 	Relic.prop(crown, Relic.CROWN, Vector2.DOWN*23, 55)
 	crown.visible = GameManager.has_story_flag("final_boss_defeated")
@@ -72,6 +76,7 @@ func _seal() -> void:
 
 func _release(wait_for_mentor := false) -> void:
 	active = false
+	crown.prompt_label.text = _crown_verb()
 	peak.get_node("CourtReturn").rider = peak._player
 	peak.get_node("CourtReturn").mouth.set_barred(false)
 	# Do not let a buffered interaction restart a just-finished encounter.

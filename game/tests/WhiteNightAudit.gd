@@ -213,6 +213,7 @@ func _rematch() -> void:
 	_expect(peak.has_node("HUD/Echo") and not signpost.visible, "no rematch prompt over the farewell")
 	await _frames(90)
 	_expect(not peak.has_node("HUD/Echo") and signpost.visible, "the broken crown returns after the line")
+	_expect(signpost.prompt_label.text == "再战师父", "clearing the rift refreshes the rematch prompt in place")
 	Fate.arrive()
 	_expect(Fate.ending() == Fate.Tier.AURORA and GameManager.has_story_flag(Fate.LIGHTS) and not GameManager.has_story_flag(Fate.PRINT),
 			"three endings; the shutter is separate")
