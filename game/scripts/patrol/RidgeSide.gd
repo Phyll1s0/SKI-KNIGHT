@@ -224,6 +224,15 @@ func attach_load(task: Dictionary) -> void:
 	add_child(tow)
 
 
+func _turn_stream(key: String, powered: bool, circuit: String, side: float,
+		stream: Dictionary, pennants: Array[Node2D]) -> void:
+	if key != circuit:
+		return
+	stream.heading = side if powered else -side
+	for pennant in pennants:
+		pennant.scale.x = stream.heading
+
+
 func _steer_air(key: String, opened: bool, flow: Area2D, required: String) -> void:
 	if key != required or not is_instance_valid(flow):
 		return
@@ -461,13 +470,20 @@ func _paint_bend(i: int) -> void:
 				activities.append({"kind": "light", "pos": at, "obj": lantern, "down": false})
 
 		Book.HEADWIND:
+			var stream := {"kind": "gust", "pos": mid, "heading": -side, "width": seg.length * 0.35}
+			activities.append(stream)
+			var pennants: Array[Node2D] = []
 			for u: float in [0.24, 0.52, 0.8]:
 				var at := _course_mark(i, u)
 				var silk := Flag.new()
 				silk.position = at
 				silk.scale.x = -side
 				add_child(silk)
-			activities.append({"kind": "gust", "pos": mid, "heading": -side, "width": seg.length * 0.35})
+				pennants.append(silk)
+			if seg.has("tailwind"):
+				var align := _turn_stream.bind(seg.tailwind, side, stream, pennants)
+				GameManager.story_flag_changed.connect(align)
+				align.call(seg.tailwind, GameManager.has_story_flag(seg.tailwind))
 		Book.DRUM when not seg.has("rise"):
 			for u: float in seg.get("bell_stops", [0.33, 0.68]):
 				var at := book.base(route, i, u)

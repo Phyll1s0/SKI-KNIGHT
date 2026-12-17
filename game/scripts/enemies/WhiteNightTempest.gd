@@ -60,6 +60,7 @@ var _wave := false
 var _wind_dir := 1.0
 var _hazard_x := 0.0
 var _fall_x := 0.0
+var _teeth := PackedFloat32Array()
 var _fall_age := FALL_END
 var _fall_hit := false
 var _hit := false
@@ -179,6 +180,10 @@ func _surge_x() -> float:
 # a dodge, nor does contact with the crest consume the falling tooth.
 func _hang_ice() -> void:
 	_fall_x = _rider.global_position.x
+	_teeth = PackedFloat32Array([_fall_x])
+	if _late:
+		# Leave a 140 px lane between fixed teeth, always towards open ground.
+		_teeth.append(_fall_x + (274.0 if _fall_x < CENTER else -274.0))
 	_fall_age = 0.0
 	_fall_hit = false
 
@@ -195,11 +200,15 @@ func _drop_ice(delta: float) -> void:
 		return
 	if before < SHEAR_TIME:
 		SoundManager.play_ice_strike()
-	var source := Vector2(_fall_x,_tip_y())
 	var p := to_local(_rider.global_position)
-	if absf(p.x-source.x) <= 67 and p.y-21 <= source.y and p.y+24 >= source.y-183:
-		_fall_hit = true
-		_rider.take_damage(68 if _late else 62, to_global(source), "悬冰", RiderImpact.HEAVY)
+	var tip := _tip_y()
+	if p.y-21 > tip or p.y+24 < tip-183:
+		return
+	for x in _teeth:
+		if absf(p.x-x) <= 67:
+			_fall_hit = true
+			_rider.take_damage(68 if _late else 62, to_global(Vector2(x, tip)), "悬冰", RiderImpact.HEAVY)
+			break
 
 
 func _strike(delta: float) -> void:
@@ -522,20 +531,20 @@ func _dissolve() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
-func _draw_cornice() -> void:
+func _draw_cornice(x: float) -> void:
 	var shake := sin(_fall_age*47.0) * smoothstep(0.0,SHEAR_TIME,_fall_age) * 2.5
-	var point := Vector2(_fall_x+shake,_tip_y()-94)
+	var point := Vector2(x+shake,_tip_y()-94)
 	var tint := Color.WHITE
 	tint.a = smoothstep(0.0,0.23,_fall_age) * (1.0-smoothstep(SHEAR_TIME+DROP_TIME,FALL_END,_fall_age))
 	_paint(FANG,point,Vector2(152,191),0,tint)
 	var hit := clampf((_fall_age-SHEAR_TIME-DROP_TIME)/0.26,0.0,1.0)
 	if hit > 0.0:
 		for side: float in [-1,1]:
-			_powder(_fall_x+side*hit*154,side,76.0-38*hit,sin(hit*PI)*0.79)
+			_powder(x+side*hit*154,side,76.0-38*hit,sin(hit*PI)*0.79)
 	if _fall_age < SHEAR_TIME:
 		# Snow shaken loose from the cornice is the only warning on the snow.
 		for i in 9:
-			var flake := Vector2(_fall_x+sin(i*16.0)*54, -264+fposmod(_fall_age*480+i*35,263))
+			var flake := Vector2(x+sin(i*16.0)*54, -264+fposmod(_fall_age*480+i*35,263))
 			_paint(FANG,flake,Vector2(7,11),i*4+_fall_age*7,Color(1.0,1.0,1.0,0.75))
 
 
@@ -547,7 +556,8 @@ func _draw() -> void:
 		_dissolve()
 		return
 	if _fall_age < FALL_END:
-		_draw_cornice()
+		for x in _teeth:
+			_draw_cornice(x)
 	if mode == Mode.AVALANCHE:
 		var h := WAVE_HEIGHT * (0.22+0.78*smoothstep(0.0,SHEAR_TIME,time))
 		var edge := Color.WHITE

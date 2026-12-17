@@ -98,14 +98,20 @@ func keys_for(boss: W) -> Array:
 		if state in [W.State.CAST,W.State.VAULT]:
 			keys = [toward,KEY_S]
 			_jump = -1
-		if move == W.Move.LAST_EDGE and dx < 148:
+		if move == W.Move.LAST_EDGE and dx < 148 + absf(rider.velocity.x)*0.09:
 			keys = [toward,KEY_S]
 		if move == W.Move.BLADES and boss.phase == 2:
 			for wave in boss._weather._waves:
 				var x: float = wave.x + boss._weather.position.x
 				if wave.age < -0.42 and absf(x-rider.position.x) < 125:
-					keys = [KEY_D if x < W.CENTER else KEY_A]
-				elif wave.age < -0.15 and absf(rider.velocity.x) > 45:
+					# Keep a fast approach instead of reversing back into the hammer.
+					var drift := rider.velocity.x
+					if absf(drift) > 170 and x + signf(drift)*250 > W.LEFT and x + signf(drift)*250 < W.RIGHT:
+						_run = KEY_D if drift > 0 else KEY_A
+					elif absf(x-rider.position.x) < 45:
+						_run = KEY_D if x < W.CENTER else KEY_A
+					keys = [_run]
+				elif wave.age < 0 and (absf(rider.velocity.x) > 45 or rider._facing * gap > 0):
 					keys = [KEY_S]
 				if wave.age > -0.14 and wave.age < 0.0:
 					_jump = _frame + 16

@@ -63,6 +63,7 @@ var _is_dead: bool = false
 var _phase2: bool = false
 var _rage_triggered: bool = false
 var _charge_dir: float = 1.0
+var _backhand_ready := true
 var _charge_timer: float = 2.0
 var _slam_timer: float = 4.0
 var _blizzard_timer: float = 3.0
@@ -358,6 +359,16 @@ func _physics_process(delta: float) -> void:
 		State.CHARGE_STOP:
 			_reposition_during_recovery(delta, 0.50, 148.0, move_speed * 0.75)
 			if _state_timer >= 0.5:
+				# A clean pass leaves a counter window, then a committed backhand.
+				if _phase2 and is_instance_valid(_player):
+					var gap := _player.global_position - global_position
+					if gap.x * _charge_dir < -70.0 and absf(gap.x) <= 358.0 and absf(gap.y) < 132.0:
+						# Give the next successful cross a different recovery.
+						_backhand_ready = not _backhand_ready
+						if not _backhand_ready:
+							_set_facing(gap.x)
+							_change_state(State.FROST_DRAW)
+							return
 				_change_state(State.ROAM)
 
 		State.SLAM_WINDUP:

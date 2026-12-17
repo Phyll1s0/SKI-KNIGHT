@@ -568,6 +568,11 @@ func _fight(boss, actor: String) -> void:
 			var age:=frame-charge
 			keys=[KEY_S] if age<23 or age>=59 else [forward]
 			if (age>=15 and age<40) or age>=44 and age<84: keys.append(KEY_SPACE)
+		if king and move == "FROST_DRAW" and gap * rider.velocity.x > 0:
+			# Bleed speed before jumping; braking in the air cannot stop the crossing.
+			if rider.velocity.x * rider.velocity.x / 1500.0 > dx - 90:
+				keys = [KEY_S]
+				if since >= 0 and since < 36: keys.append(KEY_SPACE)
 		if frame % 17 == 0 and rider.is_on_floor() and not shoulder:
 			keys.append(KEY_J)
 		_hold(keys)

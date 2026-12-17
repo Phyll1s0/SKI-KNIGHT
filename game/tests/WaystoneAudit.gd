@@ -219,7 +219,14 @@ func _relief_valve(map, lane: Dictionary, gate: Dictionary) -> void:
 		_check(not station._fits() and not GameManager.has_story_flag(task.flag), "no free completion")
 	_check(door.visible and not door.locked(), "open return " + key)
 	_check(Chart.route(pair, lane.id, gate.target).size() == 2, "two-way recovery " + key)
+	# Dispatching the ore cage and riding it are different latches.
+	var reverse: Dictionary = pair[1].ports.filter(func(port): return port.target == lane.id).front()
+	if reverse.lock != key:
+		_check(Chart.route(pair, gate.target, lane.id).is_empty(), "the far latch stays shut: " + key)
+		GameManager.set_story_flag(reverse.lock)
 	_check(Chart.route(pair, gate.target, lane.id).size() == 2, "recovery lead-in " + key)
+	if reverse.lock != key:
+		GameManager.set_story_flag(reverse.lock, false)
 	GameManager.set_story_flag(key, false)
 	_check(not door.visible, "reset " + key)
 
@@ -282,6 +289,7 @@ func _instrument(id: String, bench) -> void:
 		return
 	var inputs: Array = {
 		"clock_hour": ["fast_catch", "slow_catch"], "twin_vanes": ["west_wheel", "east_wheel"],
+		"summit_post_wind": ["night_baton", "twin_vanes"], "summit_ore_clock": ["tidal_clock", "ore_shift"],
 		"waxing_dial": ["dawn_light", "dusk_light"], "earthshine": ["sky_east", "sky_west"],
 	}.get(id, [])
 	if inputs.is_empty():
@@ -292,6 +300,8 @@ func _instrument(id: String, bench) -> void:
 	GameManager.set_story_flag(inputs[1])
 	meter._process(1.0)
 	_check(meter.drive == Vector2.DOWN, id + " right before left")
+	if id in ["summit_post_wind", "summit_ore_clock"]:
+		_check(not bench._fits(), id + " needs both earlier journeys")
 	GameManager.set_story_flag(inputs[0])
 	meter._process(1.0)
 	_check(meter.drive == Vector2.ONE and meter.focus == 0.0, id + " waiting for the rider")
@@ -389,7 +399,7 @@ func _run() -> void:
 			await get_tree().physics_frame
 	_check(post_rooms.size() == 5, "five distinct interiors on the cedar route")
 	_check(drives.size() == Drive.STATIONS.size() and parked, "all four drives and the delivery")
-	_check(recoveries == 5 and instruments == 4, "all relief passages and instruments")
+	_check(recoveries == 5 and instruments == 6, "all relief passages and instruments")
 	_check(plates.size() == Prints.PLATES.size(), "all assignments")
 	_check(banks == [3, 3], "three ice shores and three wheel galleries: " + str(banks))
 	_check(dawns.get("pale_caldera") == [false, false] and dawns.get("last_orbit") == [true, false]

@@ -330,6 +330,9 @@ func _threshold(boss: Echo, next: int, pause := false) -> void:
 		boss.get_parent()._unstuck_active_enemies()
 		_expect(boss.global_position == landing and Lanes.share_lane(boss.rider,boss),
 				"the map's terrain pass cannot lift the bell or change its targetability")
+		await _frames(22)
+		_expect(boss.state == Echo.State.COIL and boss._combat_grace_timer > 0 and boss.rider.hp == health,
+				"the landing cannot hurt a rider under the opening windup")
 	_expect(boss.changeover == null and not is_instance_valid(turn) and is_zero_approx(SoundManager._turn_trim_db)
 			and camera.is_current() and camera.zoom == zoom
 			and hud.modulate == ink and snow.modulate == flakes,
@@ -426,6 +429,12 @@ func _parry_volley(boss: Echo) -> bool:
 			break
 		plates[storm.shell] = true
 		if storm._fall_age >= T.SHEAR_TIME and storm._fall_age < T.SHEAR_TIME+T.DROP_TIME:
+			_expect(storm._teeth.size() == (2 if storm._late else 1) and is_equal_approx(storm._teeth[0], storm._fall_x),
+				"the first tooth stays on the marked track and the second only joins late")
+			if storm._teeth.size() == 2:
+				var offset: float = storm._teeth[1] - storm._teeth[0]
+				_expect(is_equal_approx(absf(offset),274) and offset * (Echo.CENTER - storm._fall_x) >= 0,
+					"the inner gap always lies on the open side of the rider")
 			together = together or storm.mode == T.Mode.VOLLEY
 			whiteout = whiteout or storm.mode == T.Mode.AVALANCHE
 		if storm.mode == T.Mode.VOLLEY:

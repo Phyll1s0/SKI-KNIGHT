@@ -1057,6 +1057,20 @@ func _test_snow_king_boss(player: MockPlayer) -> void:
 	boss._state_timer = boss.FROST_TIME
 	boss._physics_process(0.016)
 	_expect(boss.state==states.RECOVERY and boss._recovery_duration>=0.75,"king leaves a punish window after the wake")
+	for attempt in 2:
+		player.global_position = boss.global_position - Vector2(244,0)
+		boss._charge_dir = 1.0
+		boss._set_facing(1)
+		boss._change_state(states.CHARGE_STOP)
+		boss._state_timer = 0.5
+		boss._physics_process(0.016)
+		if attempt == 0:
+			_expect(boss.state == states.FROST_DRAW and boss._facing < 0, "a clean crossing winds up the backhand")
+			player.global_position = boss.global_position + Vector2(200,0)
+			boss._physics_process(0.016)
+			_expect(boss._facing < 0, "the backhand cannot track a second crossing")
+		else:
+			_expect(boss.state == states.ROAM, "the next crossing leaves the ordinary recovery")
 
 
 # Flat court with both walls: use slide physics rather than moving the stamp itself.
