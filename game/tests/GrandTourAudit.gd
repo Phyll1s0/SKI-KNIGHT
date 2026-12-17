@@ -1275,7 +1275,12 @@ func _bell_reply() -> bool:
 	await _frames(235)
 	_expect(StoryLogManager.is_read("home_negatives") and GameManager.has_story_flag("ending_aurora"),
 		"the sixth photograph is a choice, not a village reward")
-	await _use(410,"Colophon")
+	await _stop_at(410)
+	_expect(InteractionFocus.focused != null and InteractionFocus.focused.name == &"Colophon", "reach the bound journal")
+	await _tap(KEY_F)
+	var book := get_tree().get_first_node_in_group("story_log_ui") as StoryLog
+	_expect(book.visible and book._spread.visible and StoryLogManager.episode == StoryLog.Spread.COLOPHON, "open the colophon directly")
+	book.close_log()
 	return true
 
 

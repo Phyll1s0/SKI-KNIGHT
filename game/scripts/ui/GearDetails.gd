@@ -86,19 +86,19 @@ func _effects(slot: EquipmentManager.Slot) -> void:
 			_line("滑行极速", str(roundi(EquipmentManager.ski_speed())))
 			if GameManager.has_story_flag("cirque_cloud_spurs"):
 				_line("逆风齿蜡", "上坡 +24%")
-			if EquipmentManager.fitted(slot):
-				var fin: Dictionary = EquipmentManager.FITTINGS[slot]
-				_line(fin.label, fin.effect)
 		Slot.GOGGLES:
 			_line("攻击伤害", "+%d%%" % roundi(100 * EquipmentManager.attack_damage_bonus()))
 			if EquipmentManager.has_lighting():
-				_line(NotificationManager.LENS, "冰窟照明")
+				_line(NotificationManager.LENS, "照明 · 追加斜向冰刃")
 		Slot.HELMET:
 			_line("高速冲撞", "攻击力 ×%.1f" % EquipmentManager.collision_damage_mult())
 			_line("碰撞减伤", "%d%%" % roundi(100 * EquipmentManager.collision_damage_reduction()))
 			_line("坠落减伤", "%d%%" % roundi(100 * EquipmentManager.fall_damage_reduction()))
 		Slot.SUIT:
 			_line("", "抵御严寒")
+	if EquipmentManager.fitted(slot):
+		var fitting: Dictionary = EquipmentManager.FITTINGS[slot]
+		_line(fitting.label, fitting.effect)
 
 func _line(label: String, value: String) -> void:
 	var row := HBoxContainer.new()

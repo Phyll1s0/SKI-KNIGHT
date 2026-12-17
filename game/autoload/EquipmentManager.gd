@@ -5,7 +5,7 @@ extends Node
 const EQUIPMENT_ICON_PATHS := {
 	Slot.HELMET: {
 		1: "res://assets/sprites/equipment/helmet.png",
-		"label": "头盔"
+		"label": "雪盔"
 	},
 	Slot.GOGGLES: {
 		1: "res://assets/sprites/equipment/goggles_1.png",
@@ -29,7 +29,7 @@ enum Slot { HELMET, GOGGLES, SNOWBOARD, SUIT }
 # also credits old saves, without giving out the gold or trail reward twice.
 const REFITS := {
 	Slot.SNOWBOARD: {"id":"wax", "part":"松脂蜡", "stat":"转向辅助", "step":15,
-		"sources":{"hidden_cache_training_peak":"训练坡顶", "hidden_cache_entry_valley_upper":"旧升降架"}},
+		"sources":{"hidden_cache_training_peak":"试板坡顶", "hidden_cache_entry_valley_upper":"旧索架"}},
 	Slot.HELMET: {"id":"felt", "part":"暖帽绒", "stat":"击退减免", "step":10,
 		"sources":{"hidden_cache_glacier_lock":"第一锁门上方", "hidden_cache_watchtower":"哨塔夹层"}},
 	Slot.GOGGLES: {"id":"lens", "part":"透晶片", "stat":"攻击距离", "step":5,
@@ -54,6 +54,8 @@ func steering_multiplier() -> float:
 	return 1.2 if fitted(Slot.SNOWBOARD) else 1.0
 
 func gear_name(slot: Slot) -> String:
+	if slot == Slot.HELMET and has_equipment(slot):
+		return "巡山雪盔"
 	if slot == Slot.SNOWBOARD:
 		return "乘风双板" if has_equipment(slot) else "初行双板"
 	if slot == Slot.GOGGLES and has_lighting():
@@ -128,9 +130,17 @@ func refit_effect(slot: Slot) -> String:
 func can_refit(slot: Slot) -> bool:
 	return refit_equipped(slot) and refit_rank(slot) < MAX_REFIT and parts_available(slot) > 0
 
+func refit_fee(slot: Slot) -> int:
+	if refit_rank(slot) != 1:
+		return 0
+	return {Slot.GOGGLES: 80, Slot.SUIT: 105}.get(slot, 0)
+
 func refit(slot: Slot) -> bool:
-	if not can_refit(slot):
+	var fee := refit_fee(slot)
+	if not can_refit(slot) or GameManager.gold < fee:
 		return false
+	if fee > 0:
+		GameManager.add_gold(-fee)
 	GameManager.set_story_flag(_refit_flag(slot, refit_rank(slot) + 1))
 	equipment_changed.emit(slot, equipment_level[slot])
 	SaveSystem.save()

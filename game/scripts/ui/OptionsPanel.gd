@@ -103,7 +103,20 @@ func _slider(x: float, y: float, title: String, key: String) -> void:
 	slider.value_changed.connect(func(value):
 		amount.text = "%d%%" % value
 		TrailOptions.change(key,value)
+		if key != "music" and is_visible_in_tree():
+			SoundManager.preview_level(key)
 	)
+
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or event is InputEventMouse:
+		return
+	var slider := get_viewport().gui_get_focus_owner() as HSlider
+	if not slider or slider.get_parent() != page:
+		return
+	var direction := int(event.is_action_pressed("ui_right", true)) - int(event.is_action_pressed("ui_left", true))
+	if direction:
+		slider.value += direction * 5
+		get_viewport().set_input_as_handled()
 
 func _bindings(x: float, y: float, title: String, panel: Control) -> void:
 	var button := _row(x,y,title)

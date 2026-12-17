@@ -448,7 +448,7 @@ func _physics_process(delta: float) -> void:
 			var drive := smoothstep(0,0.10,_state_timer)*(1-smoothstep(_RUSH_TIME-0.19,_RUSH_TIME,_state_timer))
 			velocity.x = _facing*rush_speed*drive*1.38
 			if not _rush_hit_done and _state_timer >= 0.095 and _state_timer <= _RUSH_ACTIVE:
-				_rush_hit_done = _hit_player_in_box(132.0, 70.0, rush_damage, "雪崩巨人冰峰冲撞")
+				_rush_hit_done = _hit_player_in_box(132.0, 70.0, rush_damage, "奥尔玛冰峰冲撞")
 			if is_on_wall() or _state_timer >= _RUSH_TIME:
 				velocity.x = 0.0
 				_change_state(State.RUSH_RECOVER)
@@ -468,7 +468,7 @@ func _physics_process(delta: float) -> void:
 			if _state_timer >= 1.05 and not _enrage_quake_done:
 				_enrage_quake_done = true
 				_telegraph.hide_warning()
-				_hit_player_in_radius(185.0, 80.0, quake_damage, "雪崩巨人山崩震击")
+				_hit_player_in_radius(185.0, 80.0, quake_damage, "奥尔玛山崩震击")
 				_flash_body(Color(1.7, 1.95, 2.2, 1.0), 0.08, 0.18)
 			if _state_timer >= 1.55:
 				_slam_timer = 0.0
@@ -845,7 +845,7 @@ func _on_detect_area_body_exited(body: Node) -> void:
 func _on_punch_area_body_entered(body: Node) -> void:
 	if state == State.PUNCH and not _attack_hit_done and body.has_method("take_damage"):
 		_attack_hit_done = true
-		body.take_damage(punch_damage, global_position, "雪崩巨人重拳", RiderImpact.HEAVY)
+		body.take_damage(punch_damage, global_position, "奥尔玛重拳", RiderImpact.HEAVY)
 
 func _on_slam_area_body_entered(body: Node) -> void:
 	if state == State.SLAM_LAND and not _attack_hit_done and body.has_method("take_damage"):
@@ -856,13 +856,22 @@ func _on_avalanche_area_body_entered(body: Node) -> void:
 	if state == State.AVALANCHE_CAST and _state_timer >= 0.75 and _state_timer < 0.82 \
 			and not _attack_hit_done and body.has_method("take_damage"):
 		_attack_hit_done = true
-		body.take_damage(avalanche_damage, global_position, "雪崩巨人雪崩冲击", RiderImpact.HEAVY)
+		body.take_damage(avalanche_damage, global_position, "奥尔玛雪崩冲击", RiderImpact.HEAVY)
 
-func take_posture_damage(_amount: int, hit_pos: Vector2 = Vector2.ZERO) -> bool:
+var _posture := 0
+
+
+func take_posture_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> bool:
 	if _is_dead or state in [State.SLAM_AIR, State.ENRAGE, State.RECOVERY, State.RUSH_RECOVER]:
 		return false
+	if amount <= 0 or _stagger_lockout_timer > 0.0 or state in [State.RUSHING, State.SLAM_LAND, State.HURT]:
+		return false
+	_posture += amount
+	if _posture < 30:
+		return false
+	_posture = 0
 	var dir: float = sign(global_position.x - (hit_pos.x if hit_pos != Vector2.ZERO else global_position.x - 1.0))
 	velocity.x = dir * 70.0
-	_stagger_lockout_timer = stagger_lockout
+	_stagger_lockout_timer = maxf(4.0, stagger_lockout)
 	_change_state(State.HURT)
 	return true

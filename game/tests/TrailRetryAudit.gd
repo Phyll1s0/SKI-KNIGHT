@@ -13,6 +13,7 @@ func _run() -> void:
 	PlaytestTelemetry.start_new_save_session()
 	for chapter in ["GlacierMaze","BlizzardHighlands","IceCave","SnowyPeak"]:
 		await _retry(chapter)
+	await _choir()
 	PlaytestTelemetry.discard_session()
 	await _continue_wind_trial()
 	await _leave_during_fade()
@@ -98,6 +99,17 @@ func _options() -> void:
 	var combat: HSlider = controls.page.get_node("combat")
 	var ambience: HSlider = controls.page.get_node("effects")
 	var initial_combat := combat.value
+	for channel in ["PlayerJump", "Portal", "Pickup"]:
+		_expect(SoundManager.get_node(channel).stream != null, channel + " has a sound")
+	combat.grab_focus()
+	combat.value = 32
+	var rightEvent := InputEventKey.new()
+	rightEvent.keycode = KEY_RIGHT
+	rightEvent.pressed = true
+	get_viewport().push_input(rightEvent)
+	_expect(combat.value == 37, "direction rightEvent moves one five-point step")
+	rightEvent.pressed = false
+	get_viewport().push_input(rightEvent)
 	_expect(not combat.get_global_rect().intersects(ambience.get_global_rect()), "separate attack mix row")
 	combat.value = 0
 	var saved := ConfigFile.new()
@@ -218,6 +230,47 @@ func _pad(index: JoyButton, pressed: bool) -> void:
 	event.button_index = index
 	event.pressed = pressed
 	get_viewport().push_input(event)
+
+func _choir() -> void:
+	GameManager.set_story_flag("cast_hammers_caught")
+	GameManager.set_story_flag("cast_conductor_silenced", false)
+	SceneManager._spawn_point_name = "DefaultSpawn"
+	var map = preload("res://scenes/maps/IceCave.tscn").instantiate()
+	get_tree().root.add_child(map)
+	get_tree().current_scene = map
+	var rider = map._player
+	for path in ["CastRest", "Counterpoise/FurnaceRest"]:
+		var camp = map.get_node(path)
+		rider.travel_rescue_passage(camp.global_position + Vector2.UP*12)
+		await _frames(65)
+		_expect(InteractionFocus.focused == camp and camp.has_nearby_player(), "reachable " + path)
+		if path == "CastRest" and camp._rest_menu.open_menu():
+			var rest = camp._rest_menu
+			rest._choices.get_node("Refit").pressed.emit()
+			_expect(rest._bench.visible and get_tree().paused, "foundry artisan opens")
+			rest._bench.back()
+			_expect(rest._screen.visible and get_tree().paused, "return to the same rest")
+			rest.close_menu()
+	var saved := GameManager.respawn_position
+	var arch := "Counterpoise/ChoirArch"
+	rider.travel_rescue_passage(map.get_node(arch).global_position + Vector2.UP*29)
+	await _frames(40)
+	_press_interact()
+	await _frames(70)
+	_expect(map.can_retry_court() and map.has_node("Choir/BronzeCantor"), "optional choir is a live court")
+	if map.can_retry_court():
+		rider.die()
+		await _frames(165)
+		map = get_tree().current_scene
+		_expect(InteractionFocus.focused == map.get_node(arch) and not map.can_retry_court(), "retry at choir, not primary court")
+		_expect(saved == GameManager.respawn_position, "choir keeps previous camp")
+		_press_interact()
+		await _frames(65)
+		_expect(map.can_retry_court(), "re-enter the choir")
+	get_tree().current_scene = self
+	map.free()
+	await _frames(5)
+
 
 func _retry(chapter: String) -> void:
 	var path := "res://scenes/maps/"+chapter+".tscn"

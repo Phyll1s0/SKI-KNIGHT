@@ -80,6 +80,8 @@ func build(map: Node2D, definitions: Array[Dictionary], inner_door: Vector2) -> 
 	var latch := "" if cleared else Relics.PIN_FLAG
 	_passage("SledHatch",snow,_foot(ground,218),"cirque_pass",BASIN,"down","",true)
 	var hatch := map.get_node("SledHatch")
+	const Links := preload("res://scripts/patrol/PatrolLinks.gd")
+	hatch.passage_verb = "穿过 · 冰川引水" if Links.needs_pass("RimeWorks") else "下井 · 运药斜井"
 	hatch.unlock_flag = latch
 	hatch.missing_part = "销孔空着"
 	hatch.socket = Relics.mount(hatch,Relics.PIN,Vector2(50,-51),38)

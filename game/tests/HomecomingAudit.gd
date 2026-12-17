@@ -133,6 +133,8 @@ func _run() -> void:
 
 func _approach_glacier() -> bool:
 	if not await _cross_pass("GlacierMaze", [3200, 4410, 6630]): return false
+	_expect(GameManager.gold >= preload("res://scripts/systems/Shop.gd").HELMET_COST,
+			"the post run pays for a helmet even without detours")
 	await _rest(250)
 	await _stop_at(824)
 	await _tap(KEY_F)
@@ -393,7 +395,7 @@ func _check_keeper_memory(room: String, saved: Dictionary) -> void:
 					"the lynx remembers only a reunited receipt")
 		"wind_chapel":
 			var note: String = entries.boss_identity_second_lock.body
-			_expect("铜盾" in note and ("门帘添了绒" in note) == entries.has("woven_shelter") and "西窗" not in note,
+			_expect("冰杖" in note and "铜盾" not in note and ("门帘添了绒" in note) == entries.has("woven_shelter") and "西窗" not in note,
 					"the guard remembers mending the shelter")
 		"chain_crucible":
 			var note: String = entries.boss_identity_third_lock.body
@@ -625,11 +627,22 @@ func _descend() -> void:
 	var lifts := OS.get_cmdline_user_args().has("lifts")
 	if lifts and not await _ride_summit_lifts(): return
 	var lips := [4060, 5520] if pad and not lifts else []
+	var tested_escape := false
 	var release := -1
 	_hold([KEY_D])
 	for frame in 1200:
 		await _frames(1)
 		if get_tree().paused or rider._is_dead: break
+		if not tested_escape and get_tree().has_group("victory_sequence"):
+			tested_escape = true
+			var esc := InputEventKey.new()
+			esc.physical_keycode = KEY_ESCAPE
+			esc.keycode = KEY_ESCAPE
+			esc.pressed = true
+			get_viewport().push_input(esc)
+			esc.pressed = false
+			get_viewport().push_input(esc)
+			_expect(not get_tree().paused, "escape does not pause the glide into the village")
 		if GameManager.player_hp < before:
 			_fail("unavoidable damage on the homeward run at " + str(rider.position))
 			return
@@ -645,6 +658,7 @@ func _descend() -> void:
 		_fail("the unbroken descent must end at the victory screen")
 		return
 	_expect(rider.position.x < 7810.0 and is_zero_approx(rider.velocity.x), "the rider brakes before the village wall even with the direction held")
+	_expect(tested_escape and SoundManager._score_key == "Hearth", "the victory overlay owns the score")
 	_expect(GameManager.has_story_flag("summit_high_snow_line_complete") == (pad and not lifts),
 		"only crossing both ridges awards the high line")
 	await _tap(KEY_ENTER)

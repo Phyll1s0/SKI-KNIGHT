@@ -168,8 +168,11 @@ func depart(gate: Door) -> void:
 	var to: String = step.target
 	if not book.routes.has(to):
 		var upward := to == "east"
-		if upward:
+		if upward and not GameManager.has_story_flag(book.completed):
 			GameManager.set_story_flag(book.completed)
+			if book.chapter in [1, 2]:
+				GameManager.gain_exp(145 if book.chapter == 1 else 165)
+				GameManager.add_gold(45 if book.chapter == 1 else 12)
 		make_camp(_player.global_position)
 		SaveSystem.save()
 		var glacier := book.chapter == 1 and upward

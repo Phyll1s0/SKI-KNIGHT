@@ -114,7 +114,7 @@ func build(map: Node2D, rooms: Array[Dictionary], design: Dictionary) -> void:
 		var supply := preload("res://scenes/systems/SupplyPoint.tscn").instantiate()
 		supply.name = "GallerySupply"
 		supply.position = route.supply
-		supply.display_name = route.names[1] + "补给点"
+		supply.display_name = route.names[1] + "药箱"
 		supply.cooldown_seconds = 18.0
 		add_child(supply)
 	_register_rooms(map,rooms)

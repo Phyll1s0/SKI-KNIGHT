@@ -37,7 +37,7 @@ position = Vector2(5875,1325)
 position = Vector2(6080,1340)
 cache_id = "foundry_third_impression"
 prompt_action_text = "拓印"
-gold_reward = 48
+gold_reward = 15
 contributes_to_trail = false
 [node name="ToolChest" parent="." instance=ExtResource("kit")]
 position = Vector2(6525,1585)
@@ -65,5 +65,5 @@ upper_station_offset = -96.0
 position = Vector2(6880, 1275)
 cache_id = "foundry_return_chime"
 prompt_action_text = "拾取"
-gold_reward = 42
+gold_reward = 14
 contributes_to_trail = false

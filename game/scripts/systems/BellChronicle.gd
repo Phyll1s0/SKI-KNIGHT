@@ -14,9 +14,9 @@ const REPLIES := {
 }
 const LAST_GATE := "「他们叫我王。其实，我只是最后一扇门。」"
 const CROWN_QUESTION := "「村口那盏灯，还亮着吗？」"
-const WIND_SIGHT := "蓝袍巫师把铜盾钉进风口。杖尖一晃，人已经站到风的另一头。"
-const WIND_REST := "赫尔岑收起冰杖，放平铜盾，露出一架垂进井里的铁梯。"
-const WIND_LAMP := "他拿杖柄把铜盾往我这边拨了拨，还怪我手不稳。"
+const WIND_SIGHT := "白须巫师把冰杖插进雪里。杖尖一晃，人已经站到风的另一头。"
+const WIND_REST := "赫尔岑用冰杖挑开门帘，露出一架垂进井里的铁梯。"
+const WIND_LAMP := "他把冰杖往我这边挪了半寸，风就绕过了汤碗。"
 const CROWN_SIGHT := "她站在白夜最深的裂口。披风下露出一角结霜的红围巾，和邮袋上的系结一样旧。"
 const CROWN_HAND := "她把手搭在结满霜的冠上。"
 const CROWN_CRACK := "霜冠裂开，落进深雪。冠下露出一圈熟悉的浅白晒痕——她抬手蹭了蹭眉梢的碎冰，头一回让风从肩头过去。"
@@ -57,7 +57,7 @@ const VOLUMES := [
 		]
 	},
 	{
-		"area": "冰川迷宫",
+		"area": "冰川引水",
 		"title": "比药箱重一点",
 		"first": 18,
 		"slots":
@@ -108,7 +108,7 @@ const VOLUMES := [
 		"letters":
 		[
 			"我把那片红帆布贴上西窗的破口。\n严丝合缝。风一止，三双小小的针织手套\n从帆布暗袋里簌簌落下来。\n\n拇指全缝反了。最小的那双袖口，\n歪歪扭扭绣着师父的名字，字也是反的。",
-			"我把手套举到赫尔岑的铜盾前。\n冷硬的盾面里，那行字端端正正。\n\n盾后传出一声很轻的笑。\n\n「她摸黑来借针，说只给你补一只。\n等天亮还针时，三个孩子每人都有了。」\n\n风穿过撤开的门，吹得下井的铁梯轻响。\n一根没剪断的红线，顺着梯脚垂进黑暗。"
+			"赫尔岑把冰杖横过来。\n杖首的冰镜里，那行字端端正正。\n\n白胡子底下传出一声很轻的笑。\n\n「她摸黑来借针，说只给你补一只。\n等天亮还针时，三个孩子每人都有了。」\n\n风穿过撤开的门，吹得下井的铁梯轻响。\n一根没剪断的红线，顺着梯脚垂进黑暗。"
 		]
 	},
 	{
@@ -193,11 +193,17 @@ static func byline(entry: Dictionary) -> String:
 	# Show the actual postmark on the page, without rewriting old saves.
 	var keeper: bool = entry.type in ["守锁者身份", "最终真相"]
 	var source: String = entry.source
-	const EARLY_SHOPS := {
+	const EARLY_SOURCES := {
+		"废弃训练场": "旧试板坪",
+		"风铃庇护所": "风铃雪棚",
+		"黑方迷道": "墨冰迷廊",
+		"白夜核心前庭": "白夜井口",
+		"锁链记忆室": "回链石室",
+		"王座山门": "雪冠山门",
 		"冰川迷宫·守锁工坊": "冰川东营·风雪工棚",
 		"风门前庭·装备工坊": "风门前庭·避风匠棚",
 	}
-	source = EARLY_SHOPS.get(source, source)
+	source = EARLY_SOURCES.get(source, source)
 	if keeper or entry.id in ["king_is_last_gate", "new_road_marker"]:
 		const Journey := preload("res://scripts/systems/MountainJourney.gd")
 		var origin: Array = entry.get("origin", [])
@@ -223,7 +229,7 @@ const EARLY_TITLES := {
 	"level_nick": ["刻痕", "矮了一指的水尺"],
 	"boss_identity_first_lock": ["第一守锁者：岚爪", "巡雪的岚爪"],
 	"mentor_highland_watch_action": ["逆风哨塔复位记录", "哨塔值夜簿"],
-	"lockkeeper_second_wind_rule": ["第二守锁者风门守则", "盾后的灯"],
+	"lockkeeper_second_wind_rule": ["第二守锁者风门守则", "杖边的灯"],
 	"boss_identity_second_lock": ["第二守锁者：赫尔岑", "风口里的赫尔岑"],
 	"white_night_below_stone": ["石下白夜碑", "石头还在响"],
 	"mentor_core_warning": ["师父的核心警告", "冠下的霜"],
@@ -241,7 +247,7 @@ const EARLY_LINES := {
 	"mentor_broken_wind_direction": ["沿着风折断的方向往上。", "风从断口往山里吹。"],
 	"mentor_training_rule": ["\n别急着冲顶——先学会停住，再谈上山。", ""],
 	"mentor_highland_watch_action": ["\n不必去撞风门。先把狂风读顺了，后来的人才回得去。", ""],
-	"lockkeeper_second_wind_rule": ["她举起铜盾时，千万别硬顶——顺着风势绕到她背后，风眼自己会为你让出一条窄路。", "杖尖一动，铜盾挪到我这边，灯火便不晃了。"],
+	"lockkeeper_second_wind_rule": ["她举起铜盾时，千万别硬顶——顺着风势绕到她背后，风眼自己会为你让出一条窄路。", "杖尖一动，风拐了弯，灯火便不晃了。"],
 	"mentor_core_warning": ["上回见他，冠沿的霜已经冻住了眉毛。\n我喊了好几声，他都没应。直到霜裂开一线，他才认出我来。\n他问，山脚的灯还亮着吗？", "越往高处走，白夜的霜爬得越快。这回轮到我的眉梢也结了冰。\n若等会儿连我也忘了怎么松手，别喊名字——先震裂我额上的霜。\n记得告诉我，山脚的灯还亮着吗？"],
 	"viaduct_last_delivery": ["请告诉驾橇的姐姐，", "请告诉驾橇的人，"],
 	"lockkeeper_third_chain_map": ["山顶那人我认得。", "山顶那扇门，总得有人先顶住。"],
@@ -253,6 +259,8 @@ const EARLY_LINES := {
 static func display_title(entry: Dictionary) -> String:
 	var title: String = entry.get("title", "")
 	var id: String = entry.get("id", "")
+	if id == "lockkeeper_second_wind_rule" and title == "盾后的灯":
+		return "杖边的灯"
 	if EARLY_TITLES.has(id) and title == EARLY_TITLES[id][0]:
 		return EARLY_TITLES[id][1]
 	return title
@@ -264,16 +272,22 @@ static func letter_text(entry: Dictionary) -> String:
 	if entry.id == "winter_pattern" and ("工坊压缝" in entry.body or entry.body.begins_with("针样背面，有三道")):
 		return Relics.PATTERN_TEXT
 	if entry.id == "plate_lune" and preload("res://scripts/systems/GlassPlate.gd").can_develop():
-		return entry.body + "\n五道底片槽都齐了，正好拿回炉火边晾一晾。"
+		return entry.body + "\n五道底片槽都齐了。" + ("炉边那架相机，还留着最后一格。" if GameManager.has_story_flag("aurora_homecoming") else "叠起来，露出了峰顶那道断冠的轮廓。")
 	if entry.id == "mentor_core_warning" and "若你终究走到尽头——先裂其冠，再问其名。" in entry.body:
 		return entry.body.replace("若你终究走到尽头——先裂其冠，再问其名。", "若等会儿连我也忘了怎么松手，别喊名字——先震裂我额上的霜。")
+	if entry.id == "lockkeeper_second_wind_rule" and "他拿杖柄把铜盾" in entry.body:
+		return entry.body.replace("他拿杖柄把铜盾往我这边拨了拨，还怪我手不稳。", WIND_LAMP)
 	if entry.id == "lockkeeper_second_wind_rule" and "她那头连灯火都没晃" in entry.body:
 		return entry.body.replace("她那头连灯火都没晃", "他那头连灯火都没晃").replace("她把铜盾往我这边挪了挪，还怪我手不稳。",WIND_LAMP)
 	if entry.id == "boss_identity_second_lock":
 		var page: String = entry.body
 		page = page.replace("西窗补上了？","门帘添了绒？")
+		page = page.replace("蓝袍巫师把铜盾钉进风口。","白须巫师把冰杖插进雪里。")
+		page = page.replace("盾面内侧刻着：风门卫长","冰杖上刻着：风门巫师")
+		page = page.replace("赫尔岑收起冰杖，放平铜盾，露出一架垂进井里的铁梯。", WIND_REST)
+		page = page.replace("他把铜盾放平，露出铁梯","他用冰杖挑开门帘，露出铁梯")
 		page = page.replace("她背向王座，面朝来路，把盾钉进了风口。",WIND_SIGHT)
-		page = page.replace("她放平铜盾露出一架铁梯，","他把铜盾放平，露出铁梯，")
+		page = page.replace("她放平铜盾露出一架铁梯，","他用冰杖挑开门帘，露出铁梯，")
 		page = page.replace("霜从盾缘碎下来。赫尔岑把铜盾放平，露出一道垂进井里的铁梯。",WIND_REST)
 		return page.replace("她放平铜盾，露出一架垂进井里的铁梯。",WIND_REST)
 	if entry.id == "snow_king_last_gate_identity":

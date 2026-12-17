@@ -132,7 +132,10 @@ func unlock_oath(oath_id: String, show_notification: bool = true) -> bool:
 	oath_unlocked.emit(oath_id)
 	if show_notification:
 		var definition: Dictionary = OATHS[oath_id]
-		NotificationManager.show_item_acquired(definition.name, definition.description)
+		var first := not GameManager.has_story_flag("oath_fire_seen")
+		if first:
+			GameManager.set_story_flag("oath_fire_seen")
+		NotificationManager.show_item_acquired(definition.name, definition.description, "营火旁装配" if first else "")
 	return true
 
 func set_loadout(requested: Array) -> bool:
@@ -152,6 +155,10 @@ func sync_progress_unlocks(show_notification: bool = true) -> void:
 	for oath_id in OATH_ORDER:
 		var source: String = OATHS[oath_id].source
 		var found := GameManager.is_room_discovered(_TEST_MAP_PATH, source) if oath_id == "pathfinding_bell" else GameManager.has_story_flag(source)
+		if oath_id == "camp_return_rope":
+			found = found or GameManager.has_story_flag("forest_post_passed")
+		elif oath_id == "nightwatch_warmth":
+			found = found or GameManager.has_story_flag("rime_works_passed")
 		if found:
 			unlock_oath(oath_id, show_notification)
 

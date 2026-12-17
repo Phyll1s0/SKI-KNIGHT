@@ -117,7 +117,7 @@ func _physics_process(delta: float) -> void:
 				and not GameManager.has_story_flag("descent_homecoming_complete") and _active_map_room_id == "new_snow_descent":
 			GameManager.set_story_flag("mentor_unmasked")
 			if not GameManager.has_story_flag(Fate.CLEAR):
-				$HUD.show_echo("霜壳落尽，额上那圈白印露了出来。师父笑着推了推雪镜：「走吧，回去喝汤。」", "雪山顶峰")
+				$HUD.show_echo("霜壳落尽，额上那圈白印露了出来。师父笑着推了推雪镜：「走吧，回去喝汤。」", GameManager.AREA_NAMES.SnowyPeak)
 	_update_descent_trial(delta)
 	_update_descent_status_ui()
 
@@ -241,8 +241,8 @@ func _setup_peak_rooms() -> void:
 		},
 		{
 			"id": "throne_antechamber",
-			"name": "王座前庭",
-			"landmark": "最后存档石、补给旗与断冠碑",
+			"name": "断冠前阶",
+			"landmark": "末程营火石、药箱旗与断冠碑",
 			"challenge_flag": _FINAL_BOSS_INTRO_SEEN_FLAG,
 			"rect": Rect2(2400, -160, 450, 1280),
 			"camera": Rect2(2050, -160, 1450, 1040),
@@ -253,7 +253,7 @@ func _setup_peak_rooms() -> void:
 		},
 		{
 			"id": "snow_king_arena",
-			"name": "王座山门",
+			"name": "雪冠山门",
 			"landmark": "折断的冠冕与双旗",
 			"challenge_flag": _FINAL_BOSS_DEFEATED_FLAG,
 			"rect": Rect2(2850, -160, 1250, 1280),
@@ -265,7 +265,7 @@ func _setup_peak_rooms() -> void:
 		},
 		{
 			"id": "new_snow_descent",
-			"name": "新雪道下山",
+			"name": "归程新雪道",
 			"landmark": "双缆车站、雪势喷流与山脚新路标",
 			"challenge_flag": _DESCENT_TRIAL_FLAG,
 			"rect": Rect2(4100, -160, 3900, 1280),
@@ -411,7 +411,7 @@ func complete_descent_trial(
 		return false
 	_descent_trial_active = false
 	GameManager.set_story_flag(_DESCENT_TRIAL_FLAG, true)
-	GameManager.add_gold(100)
+	GameManager.add_gold(35)
 	GameManager.gain_exp(200)
 	if play_chime:
 		SoundManager.play_narrative_chime()

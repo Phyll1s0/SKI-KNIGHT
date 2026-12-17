@@ -241,6 +241,15 @@ func _inspect(i: int) -> void:
 	INK.set_title(_heading, "隐藏成就" if secret else medal[1])
 	_detail.position.y = 340 if full else 447
 	_detail.text = "" if secret else medal[2]
+	if secret and Achievements.earned.has("home"):
+		var traces := {
+			"ending_lamps": ["灯影", "五站亮灯，双铃回声。合起信册，山顶的断冠仍在等。"],
+			"white_night_echo": ["裂纹", "守锁人的旧册、师父的足迹、路边的旧匣，都在底片里。"],
+			"ending_aurora": ["空格", "极光落在窗台时，相机里还剩一格。"],
+		}
+		if traces.has(id):
+			INK.set_title(_heading, traces[id][0])
+			_detail.text = traces[id][1]
 	_meter.hide()
 	var tally: Vector2i = _marks.get(id, Vector2i.ZERO)
 	if full:

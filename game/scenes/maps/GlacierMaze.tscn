@@ -104,7 +104,7 @@ script = ExtResource("2")
 camera_limit_right = 8700
 camera_limit_bottom = 1840
 pit_death_y = 1880.0
-area_title = "冰川迷宫"
+area_title = "星霜冰川"
 encounter_chapter = 2
 
 ; ── Background（冰川迷宫：深蓝冰穴）─────────────────────────────────────
@@ -149,7 +149,7 @@ position = Vector2(1420, 850)
 entry_id = "mentor_glacier_beacon_action"
 entry_title = "霜又合上了"
 log_source = "融冰营地"
-note_text = "烽火点好了。冰坡那三道刹痕，是我留的。\n岚爪今天头一回没认出我。白夜的霜封住记性，只剩守门的老规矩。\n我借着下坡的雪势，用旧骑士剑震裂颈环上的霜壳。它认出我的手，舔了一下。\n转眼，霜又合上了。"
+note_text = "烽火点好了。冰坡那三道刹痕，是我留的。\n白夜封住了岚爪的记性。今天，它头一回没认出我。\n迎刃可返霜。飞冰高了，就跃起挥剑。\n我震裂颈环的霜壳。它舔了舔我的手，霜又合上了。"
 signature_text = "—— 北岭守夜人"
 
 [node name="WallLeft" type="StaticBody2D" parent="."]
@@ -369,7 +369,7 @@ gold_reward = 13
 
 [node name="SupplyPointBossAntechamber" parent="." instance=ExtResource("19")]
 position = Vector2(2920, 146)
-display_name = "锁门前补给点"
+display_name = "锁门前药箱"
 cooldown_seconds = 24.0
 
 ; ─ 冰柱跳板段（x=1560~1800, y≈700，三块超滑窄冰台，凌空穿线挑战）──
@@ -584,12 +584,13 @@ position = Vector2(5390, 960)
 
 [node name="SupplyPointRightCamp" parent="." instance=ExtResource("19")]
 position = Vector2(2650, 780)
-display_name = "右侧营地补给点"
+display_name = "东营药箱"
 cooldown_seconds = 18.0
 
 [node name="ShopMerchantRight" parent="." instance=ExtResource("12")]
 position = Vector2(3628, 711)
 shop_name = "冰川东营·风雪工棚"
+has_bench = true
 shop_role = 1
 
 ; ─ 传送门 ────────────────────────────────────────────────────────────

@@ -97,6 +97,10 @@ func build(map: Node2D, definitions: Array[Dictionary], canal: Node2D) -> void:
 	_join("cast_etch",BOILER,ETCH,Vector2(2590,1220),"right")
 	_join("cast_west",ETCH,CAST,Vector2(4070,1130),"right")
 	_join("cast_east",BATH,CAST,Vector2(5860,1090),"left")
+	var camp := preload("res://scenes/systems/SavePoint.tscn").instantiate()
+	camp.name = "FurnaceRest"
+	camp.position = _foot(ground,4660) + Vector2.UP * 24
+	add_child(camp)
 	citadel = _foot(dais,5000)
 	preload("res://scripts/systems/BellCourt.gd").new().build(map,definitions,self)
 

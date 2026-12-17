@@ -24,6 +24,9 @@ var page := Control.new()
 var shelf := Control.new()
 var fitting := Control.new()
 var voice: Label
+const Relic := preload("res://scripts/systems/Heirloom.gd")
+var commission: Button
+var order := {}
 var title: Label
 var gear: TextureRect
 var part: TextureRect
@@ -52,6 +55,7 @@ func _ready() -> void:
 	Book.title(shelf, "雪具", Rect2(697, 54, 486, 68), 43)
 	Book.band(shelf, 133, 733, 1147)
 	leave = Book.button(shelf, "返回", Rect2(860, 563, 160, 53), closed.emit)
+	commission = Book.button(shelf, "为木屋铸铃", Rect2(200, 601, 280, 48), _order)
 
 	page.add_child(fitting)
 	title = Book.title(fitting, "", Rect2(697, 54, 486, 68), 43)
@@ -72,6 +76,9 @@ func open() -> void:
 	_list()
 
 func _list() -> void:
+	order = {}
+	part.show()
+	commission.visible = not Relic.next_bell().is_empty()
 	fitting.hide()
 	shelf.show()
 	for button: Button in choices.values():
@@ -123,12 +130,41 @@ func _choose(slot: EquipmentManager.Slot) -> void:
 	gear.texture = EquipmentManager.gear_icon(slot)
 	Spread.illustrate(part, Pack.PART_ART[slot])
 	cost.text = EquipmentManager.REFITS[slot].part
-	voice.text = VOICE[slot]
+	var fee := EquipmentManager.refit_fee(slot)
+	if fee:
+		cost.text += " · %d 金" % fee
+		voice.text = VOICE[slot] + "\n持有  %d 金" % GameManager.gold
+	confirm.disabled = GameManager.gold < fee
+	confirm.text = "金币不足" if confirm.disabled else "改良"
+	if not fee:
+		voice.text = VOICE[slot]
 	fitting.show()
-	confirm.grab_focus()
+	(cancel if confirm.disabled else confirm).grab_focus()
+
+func _order() -> void:
+	order = Relic.next_bell()
+	if order.is_empty() or not shelf.is_visible_in_tree():
+		return
+	shelf.hide()
+	fitting.show()
+	part.hide()
+	gear.texture = Book.pin("pathfinding_bell")
+	Ink.set_title(title, order.title)
+	voice.text = "「挂在你家的旧铃旁。\n敲一声，它也跟着唱。」"
+	cost.text = "工钱  %d 金" % order.fee
+	voice.text += "\n持有  %d 金" % GameManager.gold
+	confirm.disabled = GameManager.gold < order.fee
+	confirm.text = "金币不足" if confirm.disabled else "铸铃"
+	cancel.grab_focus()
+	SoundManager.play_pipe_note(order.note)
 
 func _fit() -> void:
 	if not fitting.is_visible_in_tree() or Reveal.active(get_tree()):
+		return
+	if not order.is_empty():
+		if Relic.commission(order):
+			SoundManager.play_home_bell(true)
+		_list()
 		return
 	var slot := selected
 	if not EquipmentManager.refit(slot):
@@ -150,6 +186,13 @@ func back() -> void:
 		details._close()
 	elif fitting.visible:
 		fitting.hide()
+		if not order.is_empty():
+			order = {}
+			part.show()
+			shelf.show()
+			_select(selected)
+			commission.grab_focus()
+			return
 		shelf.show()
 		choices[selected].grab_focus()
 		_select(selected)

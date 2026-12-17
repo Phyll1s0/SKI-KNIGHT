@@ -6,7 +6,7 @@ signal map_closed
 
 enum MapFilter { ALL, UNKNOWN_EXIT, ABILITY_GATE }
 
-const FILTER_NAMES := ["全部路线", "通往新区域", "需要技能"]
+const FILTER_NAMES := ["全部路线", "通往新区域", "需要招式"]
 const FOLIO := preload("res://scripts/ui/FieldFolio.gd")
 const CHART := preload("res://scripts/ui/MountainChart.gd")
 const INK := preload("res://scripts/ui/TrailChartInk.gd")

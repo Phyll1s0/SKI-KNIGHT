@@ -18,6 +18,7 @@ func build(map: Node2D, definitions: Array[Dictionary], foyer: Node2D) -> void:
 	_station(self,WHEEL,Vector2(1719,654),238).flip_h = true
 	_register(ROOM,"炉心厅",Rect2(0,0,1780,944),"收起双锤的铸钟师",Conductor.WON)
 	foyer._tunnel(self,"ChoirArch",foyer.CAST,ROOM,foyer.citadel,Vector2(215,648),"up",foyer.OPEN)
+	map.register_court(ROOM, Conductor.WON, foyer.to_global(foyer.citadel), false)
 	lens = _negative(PRINT,Vector2(1370,648),"空出的一席",
 		"炉边的钟模里刻着：「不报时。只给山脚报平安。」\n一排粗陶杯，独有最矮的那只没沾煤灰。翻过杯底，是凿子刻的我的小名。","炉心厅")
 	_passage("FounderHome",Vector2(4780,1560),Vector2(1570,648),"stamp_walk",ROOM,

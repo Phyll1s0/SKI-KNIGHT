@@ -20,6 +20,7 @@ func _run() -> void:
 		var prop = target.get_node("TrailProp")
 		if map_name == "SnowyPeak":
 			var mouth = map.get_node("PortalBack")
+			_expect(mouth.destination_hint() == GameManager.AREA_NAMES.IceCave, "the west exit names its destination")
 			_expect(mouth.get_node("TrailProp").texture == mouth.get_node("TrailProp").ROCK_MOUTHS
 					and mouth.get_node("TrailProp").frame == 1, "summit uses its own rock face")
 			_expect(not map.has_node("CarvingGate/Blocker/BlockCollisionVisual"), "invisible gate collider never acquires a snow platform")
@@ -106,7 +107,7 @@ func _run() -> void:
 			await _test_outfitter(target, workshop)
 			buy.grab_focus()
 			buy.pressed.emit()
-			await _watch_upgrade("头盔")
+			await _watch_upgrade("巡山雪盔")
 			_expect(get_tree().paused and target.has_open_panel(), "the shop keeps its pause after the reveal")
 			_expect(not buy.visible and target.shop_panel.leave.has_focus(),"only exit takes focus once the stock is locked")
 			buy.pressed.emit()

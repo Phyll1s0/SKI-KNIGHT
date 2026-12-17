@@ -16,7 +16,7 @@ func _run() -> void:
 	_prepare_clean_state()
 	PlaytestTelemetry.start_new_save_session()
 	_set_elapsed_minutes(1.0)
-	GameManager.enter_room("res://scenes/maps/TestMap.tscn", "training_ground", "废弃训练场")
+	GameManager.enter_room("res://scenes/maps/TestMap.tscn", "training_ground", "旧试板坪")
 	_set_elapsed_minutes(3.8)
 	PlaytestTelemetry._process(0.0)
 	_set_elapsed_minutes(5.0)
@@ -30,7 +30,7 @@ func _run() -> void:
 	EquipmentManager.equipment_level[EquipmentManager.Slot.HELMET] = 1
 	EquipmentManager.unlocked_level[EquipmentManager.Slot.HELMET] = 1
 	GameManager.gold = 31
-	PlaytestTelemetry.record_purchase("头盔", 45)
+	PlaytestTelemetry.record_purchase("巡山雪盔", 45)
 	GameManager.player_level = 2
 	GameManager.level_up.emit(2)
 	_set_elapsed_minutes(23.0)

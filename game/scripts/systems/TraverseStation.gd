@@ -54,5 +54,5 @@ func _refresh() -> void:
 	if survey:
 		prompt_label.text = ""
 		return
-	prompt_label.text = "穿行" if is_open() else "察看"
+	prompt_label.text = ("穿行 · " + destination_name if destination_name else "穿行") if is_open() else "察看"
 	post.set_depleted(not is_open())

@@ -93,6 +93,7 @@ func _run() -> void:
 	await _frames(55)
 	_expect(GameManager.current_room_id=="cirque_pass", "the shaft needs a pin")
 	GameManager.set_story_flag("cirque_haul_pin")
+	_expect("运药斜井" in m.get_node("SledHatch").prompt_label.text, "an open hatch names the shaft")
 	_press_interact()
 	await _frames(65)
 	_expect(GameManager.current_room_id==ledge.BASIN,"the eastern hatch enters the sled rut")

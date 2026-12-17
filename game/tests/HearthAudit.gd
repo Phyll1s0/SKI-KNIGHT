@@ -50,6 +50,13 @@ func _run() -> void:
 	await _leave()
 	for id in ["boss1_defeated","boss2_defeated","boss3_defeated","final_boss_defeated",Fate.HOME]:
 		GameManager.set_story_flag(id)
+	const Relic := preload("res://scripts/systems/Heirloom.gd")
+	GameManager.gold = 179
+	_expect(not Relic.commission(Relic.BELLS[0]), "cannot overdraw the purse")
+	GameManager.gold = 720
+	for bell in Relic.BELLS:
+		_expect(Relic.commission(bell) and not Relic.commission(bell), "each bell is paid for only once")
+	_expect(GameManager.gold == 0 and Relic.next_bell().is_empty(), "commission set complete")
 	for tier in range(1,4):
 		if tier == 2:
 			GameManager.set_story_flag(Fate.LIGHTS)
@@ -61,6 +68,7 @@ func _run() -> void:
 			StoryLogManager.record_entry("firelight_home","门开着","两盏灯","山脚村庄","归途",false)
 			StoryLogManager.moon_song.restore([250,425,390,205])
 		await _enter()
+		_expect(cabin._chimes.size() == 3, "door bells remain separate from five stations")
 		var table = cabin.get_node("Supper")
 		_expect(cabin.has_node("HUD/Echo") and cabin.get_node("HUD/Echo").line.text == Table.WELCOME[tier],
 			"one welcome appropriate to this ending")
@@ -86,6 +94,7 @@ func _run() -> void:
 	await _enter()
 	_expect(not cabin.has_node("Supper") and not Bag.contents().has("north_scarf") and not rider._wrap,
 		"global medals unlock neither clothing nor postgame scenes in a new slot")
+	_expect(cabin._chimes.is_empty(), "no commissioned bells in another slot")
 	await _leave()
 	for issue in failures: push_error("HEARTH: " + issue)
 	if failures.is_empty(): print("HEARTH_AUDIT_OK")

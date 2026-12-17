@@ -7,7 +7,7 @@ const _BLIZZARD_SURFACE_TEXTURE := "res://assets/generated/terrain/blizzard_hard
 const _BLIZZARD_FOREGROUND_TEXTURE := "res://assets/generated/foregrounds/blizzard_flag_foreground.png"
 const _BOSS2_DEFEATED_FLAG := "boss2_defeated"
 const _BOSS2_INTRO_SEEN_FLAG := "boss2_intro_seen"
-const _BOSS2_INTRO_QUOTE := "盾面内侧刻着：风门卫长，赫尔岑。\n「别站风口。上一个不听的，围巾至今还挂在塔尖。」"
+const _BOSS2_INTRO_QUOTE := "冰杖上刻着：风门巫师，赫尔岑。\n「别站风口。上一个不听的，围巾至今还挂在塔尖。」"
 const _BOSS2_IDENTITY_ENTRY_ID := "boss_identity_second_lock"
 const _WIND_CYCLE_DURATION := 6.0
 const _TAILWIND_WINDOW_DURATION := 2.0
@@ -20,7 +20,7 @@ const _SHELTER_ZONES: Array[Dictionary] = [
 	{"name": "山脊残墙", "rect": Rect2(1610, 690, 330, 250)},
 	{"name": "背风岩檐", "rect": Rect2(1610, 388, 245, 214)},
 	{"name": "风廊营地", "rect": Rect2(2910, 730, 350, 250)},
-	{"name": "守卫前庭", "rect": Rect2(2910, 120, 370, 250)},
+	{"name": "风门前庭", "rect": Rect2(2910, 120, 370, 250)},
 	{"name": "湖畔救生棚", "rect": Rect2(5250, 740, 420, 300)},
 	{"name": "雪尺水房", "rect": Rect2(6860, 260, 1190, 800)},
 	{"name": "背风湖岸", "rect": Rect2(8050, 565, 1950, 635)},
@@ -105,6 +105,7 @@ func _physics_process(delta: float) -> void:
 func get_rest_pacing_plan() -> Array[Dictionary]:
 	return [
 		{"from": "SavePoint1", "to": "SavePointBossApproach", "target_seconds": 125.0},
+		{"from": "SavePointBossApproach", "to": "LakeRest", "target_seconds": 135.0},
 	]
 
 func _update_wind(delta: float) -> void:
@@ -310,7 +311,7 @@ func _on_boss2_defeated() -> void:
 	_set_ice_cave_portal_unlocked(true)
 	var echo := WindBook.WIND_REST
 	if StoryLogManager.is_read("woven_shelter"):
-		echo = "他把铜盾放平，露出铁梯，捻起我袖上的红线：「门帘添了绒？这下能摘手套了。」"
+		echo = "他用冰杖挑开门帘，露出铁梯，捻起我袖上的红线：「门帘添了绒？这下能摘手套了。」"
 	var ending := echo + "\n「你师父？往下走了。她嫌这儿漏风。」"
 	StoryLogManager.add_postscript(_BOSS2_IDENTITY_ENTRY_ID, ending)
 	$HUD.show_echo(echo, "赫尔岑")
@@ -368,7 +369,7 @@ func _setup_highland_rooms() -> void:
 		},
 		{
 			"id": "guard_antechamber",
-			"name": "守卫前庭",
+			"name": "风门前庭",
 			"landmark": "背风营地、匠棚与封冰捷径门",
 			"challenge_flag": "watchtower_frontcourt_shortcut",
 			"rect": Rect2(2900, 360, 900, 800),

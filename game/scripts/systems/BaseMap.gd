@@ -41,7 +41,7 @@ var _active_room: MapRoom
 var _active_map_room_id: String:
 	get: return _active_room.room_id if _active_room else ""
 var _court_id := ""
-var _court_flag := ""
+var _court_flags := {}
 var _room_clear_check_timer := 0.0
 var _room_had_enemies: Dictionary = {}
 var _map_elapsed := 0.0
@@ -239,7 +239,7 @@ func ensure_world_interaction(definition: Dictionary) -> WorldInteraction:
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed("ui_cancel"):
 		return
-	if _has_modal_ui_open():
+	if get_tree().has_group("victory_sequence") or _has_modal_ui_open():
 		return
 	var pause_menu := _get_pause_menu()
 	if pause_menu != null:
@@ -563,16 +563,18 @@ func _get_collision_exclude(body: Node2D) -> Array[RID]:
 	return exclude
 
 # ── 玩家落点 ──────────────────────────────────────────────────────────
-func register_court(room: String, flag: String, mouth: Vector2) -> void:
-	_court_id = room
-	_court_flag = flag
+func register_court(room: String, flag: String, mouth: Vector2, primary := true) -> void:
+	if primary:
+		_court_id = room
+	_court_flags[room] = flag
 	# A retry or resumed crossing lands outside. Never move the saved camp.
-	if SceneManager.get_spawn_point_name() == SceneManager.COURT_RETRY:
+	var spawn := SceneManager.get_spawn_point_name()
+	if spawn == SceneManager.COURT_RETRY + room or (primary and spawn == SceneManager.COURT_RETRY):
 		_player.travel_rescue_passage(mouth + Vector2.UP * 29)
 		_player.get_node("Camera2D").reset_smoothing()
 
 func can_retry_court() -> bool:
-	return not _court_id.is_empty() and _active_map_room_id == _court_id and not GameManager.has_story_flag(_court_flag)
+	return _court_flags.has(_active_map_room_id) and not GameManager.has_story_flag(_court_flags[_active_map_room_id])
 
 func _place_player() -> void:
 	var spawn_name := SceneManager.get_spawn_point_name()

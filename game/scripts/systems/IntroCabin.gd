@@ -7,6 +7,8 @@ const PANES := [Rect2(357, 170, 478, 427), Rect2(1699, 318, 102, 140)]
 @onready var _flurries := Node2D.new()
 @onready var _bell: Area2D = $PracticeBell
 var _answer: Tween
+const Relic := preload("res://scripts/systems/Heirloom.gd")
+var _chimes: Array[Sprite2D] = []
 
 func _ready() -> void:
 	super._ready()
@@ -29,6 +31,16 @@ func _ready() -> void:
 	$Background.add_child(_flurries)
 	_flurries.draw.connect(_draw_glass)
 	_bell.draw.connect(_draw_cord)
+	for bell in Relic.BELLS:
+		if not GameManager.has_story_flag(bell.flag):
+			continue
+		var chime := $PracticeBell/Bronze.duplicate() as Sprite2D
+		chime.name = bell.flag
+		chime.position = Vector2(bell.x, bell.y)
+		chime.scale = Vector2.ONE * (0.37 - _chimes.size() * 0.045)
+		chime.set_meta("note", bell.note)
+		_bell.add_child(chime)
+		_chimes.append(chime)
 	$Player/AttackArea.area_entered.connect(_touch_bell)
 	$Player/Camera2D.offset.y = 0
 	$Player/Camera2D.limit_top = 294
@@ -46,6 +58,8 @@ func _ready() -> void:
 		Lantern.spill(self, Vector2(293, 702), Vector2(346, 163), Lantern.AMBER, 0.34, -10, -3)
 
 func _draw_cord() -> void:
+	for chime in _chimes:
+		_bell.draw_line(Vector2.ZERO, chime.position, Color("#9c553c"), 2, true)
 	_bell.draw_line(Vector2.ZERO, Vector2(0, 134), Color("#231515"), 4, true)
 	_bell.draw_line(Vector2(-0.6, 1), Vector2(-0.6, 134), Color("#a13d29"), 2, true)
 	for turn in range(3, 134, 5):
@@ -71,6 +85,16 @@ func _touch_bell(area: Area2D) -> void:
 	_answer.tween_property(_bell, "rotation", tilt * 0.36, 0.30)
 	_answer.tween_property(_bell, "rotation", -tilt * 0.15, 0.29)
 	_answer.tween_property(_bell, "rotation", 0.0, 0.26)
+	for chime in _chimes:
+		_answer.tween_callback(_ring.bind(chime)).set_delay(0.26)
+
+
+func _ring(chime: Sprite2D) -> void:
+	SoundManager.play_pipe_note(chime.get_meta("note"))
+	var sway := chime.create_tween()
+	sway.tween_property(chime, "rotation", 0.33, 0.1)
+	sway.tween_property(chime, "rotation", -0.15, 0.21)
+	sway.tween_property(chime, "rotation", 0.0, 0.25)
 
 
 func _process(delta: float) -> void:

@@ -38,7 +38,7 @@ const ITEMS := {
 	"highland_wind_trace": [Part.GAUGE, "浮冰上的刻痕", "断尺背上一长两短。\n我用指甲刮过那三道槽，\n冰底下也响了三下。"],
 	"back_mountain_sail": [Part.SHUTTLE, "收帆梭", "帆工收起最后一幅帆，没卷上桅杆。\n梭眼里那根红线，把帆角缝在了担架上。"],
 	"well_vane_part": [Part.SHUTTLE, "帆里的银衬", "拆开帆角，银线贴在指尖上，\n过了好一会儿才凉。"],
-	State.GUIDE_COMPASS: [Part.GUIDE_DIAL, "领滑员的罗盘", "盘背两道滑痕，和师父的板刃一样宽。\n\n生命上限 +%d" % State.GUIDE_VITALITY],
+	State.GUIDE_COMPASS: [Part.GUIDE_DIAL, "领滑罗盘", "盘背两道滑痕，和师父的板刃一样宽。\n\n生命上限 +%d" % State.GUIDE_VITALITY],
 	"abbey_vane": Relics.GOODS.abbey_vane,
 	"abbey_prism": Relics.GOODS.abbey_prism,
 

@@ -50,7 +50,7 @@ func _physics_process(delta: float) -> void:
 	global_position.x += step*_heading
 	# Register the leading edge even on a long frame, never the trailing spray.
 	if ahead >= -5 and ahead <= step+46 and absf(offset.y) < 53:
-		_rider.take_damage(36,global_position, "风门巫师风刃", RiderImpact.HEAVY)
+		_rider.take_damage(36,global_position, "赫尔岑风刃", RiderImpact.HEAVY)
 		cancel()
 	elif _travel >= _range:
 		cancel()

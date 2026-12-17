@@ -44,7 +44,8 @@ func _ready() -> void:
 	if tier == Fate.Tier.AURORA:
 		_camera = Plate.mount(self,Plate.CAMERA,Vector2(570,792),115)
 		Relic.place(self,"Shutter",Vector2(570,752),"留影",_take_picture)
-		Relic.prop(self,Relic.SCARF,Vector2(1051,684),104)
+		if not GameManager.has_story_flag(Fate.SCARF):
+			Relic.prop(self,Relic.SCARF,Vector2(1051,684),104)
 	_book()
 	_greet.call_deferred(tier)
 
@@ -77,8 +78,10 @@ func _book() -> void:
 	page.position = Vector2(412,692)
 	page.scale = Vector2(0.14,0.12)
 	add_child(page)
-	var journal = Relic.place(self,"Colophon",Vector2(410,727),"翻开",
-		_echo.bind("书背折角里的那张小纸，墨迹早淡了。新添在底下的那双长雪板，笔锋还亮着。"))
+	var journal = Relic.place(self,"Colophon",Vector2(410,727),"翻开",func():
+		var reader := get_tree().get_first_node_in_group("story_log_ui")
+		if reader: reader.open_colophon()
+	)
 	journal.countertop = $"../Table"
 	journal.reach = 62.0
 

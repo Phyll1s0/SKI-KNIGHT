@@ -114,7 +114,7 @@ func _run() -> void:
 	ridge._record_boss2_identity()
 	ridge._on_boss2_defeated()
 	var account: String = StoryLogManager.get_entry("boss_identity_second_lock").body
-	_check("铜盾" in account and "摘手套" not in account and "西窗" not in account,
+	_check("冰杖" in account and "铜盾" not in account and "摘手套" not in account and "西窗" not in account,
 		"the window repair alone is not the felt behind the door")
 	_check(gate._is_unlocked(), "guardian alone opens cave on a no-purchase run")
 	for i in 12:

@@ -186,7 +186,7 @@ func _strike(delta: float) -> void:
 	elif absf(p.x-source.x) > 67 or p.y-21 > source.y or p.y+24 < source.y-183:
 		return
 	_hit = true
-	_rider.take_damage(93 if _late else 87, to_global(source), "逆雪" if _wave else "悬冰", RiderImpact.HEAVY)
+	_rider.take_damage(68 if _late else 62, to_global(source), "逆雪" if _wave else "悬冰", RiderImpact.HEAVY)
 
 
 func _draw_back() -> void:
@@ -215,7 +215,7 @@ func _shoot() -> void:
 	var origin := Vector2(anchor.x + sign_x*58,-HIGH_EDGE if _high else -AIM_HEIGHT)
 	if _high:
 		_breakers.append(Vector2(origin.x,speed*sign_x))
-	cast.emit(to_global(origin),Vector2(sign_x,0),speed,74 if _late else 65)
+	cast.emit(to_global(origin),Vector2(sign_x,0),speed,61 if _late else 55)
 	_thrown += 1
 	if _thrown == 3:
 		_enter(Mode.RETURN,1.45)
@@ -238,7 +238,7 @@ func _roll(delta: float) -> void:
 		var front := _breakers[i]
 		front.x += front.y*delta
 		if absf(p.x-front.x)<42 and p.y > -BREAKER_HEIGHT-15:
-			_rider.take_damage(89 if _late else 78,to_global(Vector2(front.x,-34)),"卷雪",RiderImpact.HEAVY)
+			_rider.take_damage(65 if _late else 59,to_global(Vector2(front.x,-34)),"卷雪",RiderImpact.HEAVY)
 			_breakers.remove_at(i)
 		elif absf(front.x-CENTER)>Hall.BOUNDS.size.x*0.5+85:
 			_breakers.remove_at(i)
@@ -361,7 +361,7 @@ func return_edge(from_left: bool) -> bool:
 	# The full bell is reserved for actual exposure.
 	if shell == 0:
 		var gap := _rider.global_position.x - anchor.x
-		_to = Vector2(anchor.x+signf(gap)*maxf(0,absf(gap)-296),-66)
+		_to = Vector2(anchor.x+signf(gap)*maxf(0,absf(gap)-176),-66)
 		_enter(Mode.OPEN, 2.10 if not _late else 1.82)
 	elif max_shell > FACETS and shell == FACETS:
 		_reverse()

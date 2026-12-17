@@ -6,7 +6,7 @@ const Ink := preload("res://scripts/ui/SummitUI.gd")
 const STOPS := {
 	"EndingVillage": ["SmithNpc"],
 	"TestMap": [],
-	"GlacierMaze": [],
+	"GlacierMaze": ["ShopMerchantRight"],
 	"BlizzardHighlands": ["WorkshopMerchantBossApproach"],
 	"IceCave": [],
 	"SnowyPeak": [],
@@ -39,7 +39,7 @@ func _run() -> void:
 		_expect(shops.size() == expected, "no duplicate trade stalls: " + zone)
 		for merchant in shops:
 			_expect((merchant.shop_panel.refit != null) == (String(merchant.name) in STOPS[zone]),
-				"only the forecourt seller has a bench")
+				"only workshop stalls have benches")
 		for stop: String in STOPS[zone]:
 			await _visit(map, map.get_node(stop))
 		get_tree().current_scene = self

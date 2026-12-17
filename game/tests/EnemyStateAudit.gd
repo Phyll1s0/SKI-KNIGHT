@@ -1114,11 +1114,14 @@ func _test_keeper_footwork(player: MockPlayer) -> void:
 			"the slide opens a punish window beyond the rider")
 		giant._change_state(giant.State.RUSH_WINDUP)
 		giant._physics_process(1.0/60)
-		giant.take_posture_damage(1)
+		_expect(not giant.take_posture_damage(12) and giant.take_posture_damage(18), "posture builds before a break")
 		_expect(not giant._run.visible, "interrupting the shoulder clears its print")
 		giant._change_state(giant.State.PUNCH)
 		giant.punch_area.monitoring = true
-		giant.take_posture_damage(1)
+		_expect(not giant.take_posture_damage(30), "a second break needs a cooldown")
+		giant._physics_process(0.016)
+		giant._stagger_lockout_timer = 0
+		_expect(giant.take_posture_damage(30), "new posture cycle after cooldown")
 		await get_tree().physics_frame
 		_expect(not giant.punch_area.monitoring, "a broken punch leaves no live area")
 		giant.free()

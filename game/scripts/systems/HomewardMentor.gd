@@ -37,7 +37,15 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
+var _offer_left := 0.0
+
+
 func _process(delta: float) -> void:
+	if _offer_left > 0.0:
+		_offer_left -= delta
+		if _within_reach() and _guest.accept_keepsake(global_position):
+			_offer_left = 0.0
+			pose = Pose.PENCIL
 	_tick = fmod(_tick + delta, TAU*10)
 	if is_instance_valid(_guest):
 		_elapsed += delta
@@ -230,7 +238,8 @@ func _push_off(line: Callable) -> void:
 	var step := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	step.tween_method(_approach.bind(start,side),0.0,1.0,1.94)
 	step.tween_callback(func():
-		pose = Pose.PENCIL if _within_reach() and _guest.accept_keepsake(global_position) else Pose.SMILE
+		pose = Pose.SMILE
+		_offer_left = 0.78
 	)
 	step.tween_callback(line).set_delay(0.26)
 	step.tween_property(self,"pose",Pose.SMILE,0).set_delay(1.30)

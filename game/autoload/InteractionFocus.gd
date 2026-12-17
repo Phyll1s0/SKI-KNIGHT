@@ -135,7 +135,8 @@ func _passage_hint(player: Node2D) -> String:
 			_passages.remove_at(i)
 			continue
 		var hint: String = mouth.blocked_hint()
-		if hint.is_empty():
+		var portal := mouth.is_in_group(&"portal")
+		if not portal and hint.is_empty():
 			_passages.remove_at(i)
 			continue
 		if not mouth.is_visible_in_tree() or not player.get_parent().is_ancestor_of(mouth):
@@ -144,6 +145,12 @@ func _passage_hint(player: Node2D) -> String:
 		if mouth.is_in_group(&"ability_gate"):
 			offset.y = maxf(0.0, absf(offset.y) - mouth.gate_height * 0.5)
 		if offset.length_squared() < within:
+			if portal and hint.is_empty():
+				if player is CharacterBody2D and absf(player.velocity.x) > 210.0:
+					continue
+				hint = mouth.destination_hint()
+				if hint.is_empty():
+					continue
 			within = offset.length_squared()
 			message = hint
 	return message
@@ -179,7 +186,7 @@ func _process(delta: float) -> void:
 	caption.present(message, key, delta)
 
 func _blocked(rider: CharacterBody2D = SceneManager.current_rider()) -> bool:
-	if get_tree().paused or has_open_panel() or SceneManager.is_world_input_blocked():
+	if get_tree().paused or get_tree().has_group("victory_sequence") or has_open_panel() or SceneManager.is_world_input_blocked():
 		return true
 	return rider != null and (rider.get("_is_dead") == true or
 		(rider.has_method("is_traversing_depth") and (rider.is_traversing_depth() or rider.aboard_balloon)))
