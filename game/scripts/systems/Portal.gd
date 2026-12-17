@@ -46,6 +46,16 @@ func _physics_process(_delta: float) -> void:
 	$TrailProp.fit_rock_to_floor()
 	set_physics_process(false)
 
+func destination_hint() -> String:
+	if not _is_unlocked():
+		return ""
+	var stage := target_scene.get_file().get_basename()
+	const Links := preload("res://scripts/patrol/PatrolLinks.gd")
+	var stop: Dictionary = Links.STOPS.get(String(get_parent().name), {})
+	if not stop.is_empty() and name == stop.gate and Links.needs_pass(stop.scene):
+		stage = stop.scene
+	return GameManager.AREA_NAMES.get(stage, "")
+
 func blocked_hint() -> String:
 	return "霜封" if _frost_left > 0.0 else ""
 
@@ -117,6 +127,8 @@ func refresh_requirement_display() -> void:
 	$TrailProp.set_barred(not open)
 	if open:
 		_frost_left = 0.0
+		if not target_scene.is_empty():
+			InteractionFocus.note_passage(self)
 
 func _on_equipment_changed(_slot: int, _level: int) -> void:
 	refresh_requirement_display()

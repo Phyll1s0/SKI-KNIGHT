@@ -19,7 +19,14 @@ var _returning := false
 
 func _ready() -> void:
 	peak = get_parent()
-	crown = Relic.place(peak, "BrokenCrown", Vector2(3460,FLOOR_Y-14), "再试一程", challenge)
+	var verb := "再试一程"
+	if GameManager.has_story_flag(Fate.RIFT):
+		verb = "重入裂口"
+	elif Fate.qualified() == Fate.Tier.AURORA:
+		verb = "叩问断冠"
+	elif Fate.qualified() == Fate.Tier.LAMPS:
+		verb = "回铃"
+	crown = Relic.place(peak, "BrokenCrown", Vector2(3460,FLOOR_Y-14), verb, challenge)
 	crown.z_index = -1
 	Relic.prop(crown, Relic.CROWN, Vector2.DOWN*23, 55)
 	crown.visible = GameManager.has_story_flag("final_boss_defeated")
@@ -32,6 +39,9 @@ func challenge() -> void:
 		return
 	_seal()
 	_returning = true
+	if GameManager.has_story_flag(Fate.RIFT):
+		_rift(true)
+		return
 	var king = King.instantiate()
 	king.name = "SnowKingBoss"
 	king.position = Vector2(3980,FLOOR_Y-64)
@@ -41,7 +51,10 @@ func challenge() -> void:
 	peak.add_child(king)
 	king.defeated.connect(after_crown, CONNECT_ONE_SHOT)
 	var line := "她拔出插在雪里的旧剑：「又上来了？好，让我看看这回停得稳不稳。」"
-	if Fate.qualified() >= Fate.Tier.LAMPS:
+	var tier := Fate.qualified()
+	if tier == Fate.Tier.AURORA:
+		line = "「底片里那道白光，你也看见了？这一回，别只盯着我的剑。」"
+	elif tier == Fate.Tier.LAMPS:
 		line = "「信都拼齐了，五站灯也全亮了？那这回，我用老队长的手试你一程。」"
 	peak.get_node("HUD").show_echo(line, "师父")
 	king.play_narrative_intro_pose()
@@ -117,7 +130,7 @@ func after_crown() -> void:
 		if _returning:
 			var answer := "她收剑归鞘，掸了掸袖上的雪：「比上回稳多了。快下山吧，别让汤凉了。」"
 			if tier == Fate.Tier.LAMPS:
-				answer = "她扯了扯雪里的红绳，松开手：「行。明天早班，我先去扫村口。」"
+				answer = "「沿着灯火滑出山口吧。最后一声铃，得在村口才听得见。」"
 			peak.get_node("HUD").show_echo(answer, "师父")
 	peak.refresh_home_pass()
 	SaveSystem.save()

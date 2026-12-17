@@ -2,8 +2,8 @@ extends "res://scripts/systems/InteractionTarget.gd"
 
 const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHelper.gd")
 
-@export var display_name: String = "雪地补给点"
-@export var prompt_action_text: String = "补给"
+@export var display_name: String = "雪道药箱"
+@export var prompt_action_text: String = "取药"
 @export var interaction_radius: float = 115.0
 @export var cooldown_seconds: float = 20.0
 @export var show_notification: bool = true

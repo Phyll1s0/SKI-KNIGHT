@@ -362,7 +362,7 @@ func _rill_race() -> void:
 		bend(Land.WEIR, FIR),bend(Land.DRUMLIN, RUSH),bend(Land.DELTA, SPUR),bend(Land.MEADOW, CARVE),bend(Land.HUMP, HEADWIND,true),bend(Land.TWIN, GLIDE),bend(Land.MORAINE, DRUM,true)])
 	var tube_neck := reach("tube_neck", "蛇颈管", Vector2(0,5), 2, [
 		bend(Land.KNEE, SHEPHERD),bend(Land.SPRING, TRESTLE),bend(Land.SLIP, DIVE),bend(Land.WEIR, GLIDE,true),bend(Land.ICEFALL, TORCH),bend(Land.TROUGH, WINCH),bend(Land.BANK, CARVE)])
-	var blue_pump := reach("blue_pump", "最底层泵房", Vector2(0,6), -1, [
+	var blue_pump := reach("blue_pump", "底井泵房", Vector2(0,6), -1, [
 		bend(Land.BOWL, RUSH,true),bend(Land.RUNOUT, OVERLOOK),bend(Land.MEADOW, FIR),bend(Land.CREVASSE, DRUM),bend(Land.SHELF, FORK),bend(Land.KNEE, CREST),bend(Land.WEIR, WINCH)])
 	var spring_sill := reach("spring_sill", "岩泉坝", Vector2(1,6), 1, [
 		bend(Land.NARROW, GLIDE),bend(Land.SHELF, TRAVERSE,true),bend(Land.BEND, SHEPHERD),bend(Land.TROUGH, DRUM),bend(Land.TWIN, FIR),bend(Land.SPRING, TRESTLE),bend(Land.FAN, POSTS)])

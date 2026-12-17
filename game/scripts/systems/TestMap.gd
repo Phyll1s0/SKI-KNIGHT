@@ -306,7 +306,7 @@ func _setup_map_rooms() -> void:
 	var definitions: Array[Dictionary] = [
 		{
 			"id": "training_yard",
-			"name": "废弃训练场",
+			"name": "旧试板坪",
 			"landmark": "雪坡风铃与红旗",
 			"rect": Rect2(-580, -180, 1860, 1340),
 			"camera": Rect2(-580, -180, 2340, 1180),
@@ -318,7 +318,7 @@ func _setup_map_rooms() -> void:
 		},
 		{
 			"id": "training_ridge",
-			"name": "训练山脊",
+			"name": "试雪山脊",
 			"landmark": "四道雪门与雪沟斩击靶",
 			"challenge_flag": "training_room_mastered",
 			"rect": Rect2(1280, -180, 1320, 1340),
@@ -339,7 +339,7 @@ func _setup_map_rooms() -> void:
 		{
 			"id": "mountain_pass",
 			"name": "山口营地",
-			"landmark": "补给旗与背风存档石",
+			"landmark": "药箱旗与背风营火石",
 			"rect": Rect2(2600, -180, 440, 1340),
 			"camera": Rect2(2110, -180, 1430, 1180),
 			"exits": [
@@ -360,8 +360,8 @@ func _setup_map_rooms() -> void:
 		},
 		{
 			"id": "bell_shelter",
-			"name": "风铃庇护所",
-			"landmark": "旧钟架、补给点与安全存档石",
+			"name": "风铃雪棚",
+			"landmark": "旧钟架、药箱与背风营火石",
 			"rect": Rect2(3620, -180, 380, 1340),
 			"camera": Rect2(3120, -180, 1400, 1180),
 			"exits": [
@@ -382,7 +382,7 @@ func _setup_map_rooms() -> void:
 		},
 		{
 			"id": "lift_gorge",
-			"name": "旧升降沟",
+			"name": "旧索沟",
 			"landmark": "测风台下的雪脊与两脊之间的风口",
 			"challenge_flag": "hidden_cache_entry_valley_upper",
 			"rect": Rect2(4350, 360, 550, 800),
@@ -518,6 +518,9 @@ func _on_control_gate_body_entered(body: Node, gate_index: int) -> void:
 		for pennant in _pennants:
 			pennant.reset()
 		_pennants[0].cross_gate(true)
+		if not GameManager.has_story_flag("first_silk_seen"):
+			GameManager.set_story_flag("first_silk_seen")
+			$HUD.show_echo("蓝旗正好。红了，便是太慢，或太快。", "师父的批注")
 		_control_active = true
 		_control_stage = 1
 		_control_elapsed = 0.0

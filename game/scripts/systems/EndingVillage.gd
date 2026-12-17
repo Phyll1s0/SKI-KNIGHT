@@ -55,6 +55,16 @@ func _ready() -> void:
 			$ChildNpc.dialogue_text = "山上要是有人回铃，在这里也听得见吗？"
 		for npc in [$GuideNpc,$SmithNpc,$ChildNpc]: npc.response_flag = ""
 		return
+	const Fate := preload("res://scripts/systems/SummitFate.gd")
+	if GameManager.has_story_flag(Fate.NIGHT):
+		for npc in [$GuideNpc,$SmithNpc,$ChildNpc]: npc.response_flag = ""
+		$GuideNpc.dialogue_text = "白夜散了。极光底下，连旧路都看得清了。\n" + Fate.missing_leaf()
+		$SmithNpc.dialogue_text = "我熄了炉子，铁砧上还有一条绿光。真舍不得敲下去。"
+		$ChildNpc.dialogue_text = "极光照到咱家啦！你屋里的相机，能把咱们一起拍进去吗？" if not GameManager.has_story_flag(Fate.PRINT) else "我也在那张相片里吗？我明明踮了脚呀！"
+	else:
+		var word := "\n" + Fate.trail_word()
+		$GuideNpc.dialogue_text += word
+		$GuideNpc.response_dialogue += word
 	_player.attack_performed.connect(_try_call)
 	var revised := _write_rescue_reply()
 	_refresh_collection_memorials()

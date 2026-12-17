@@ -9,6 +9,8 @@ const Wrap := preload("res://scripts/player/NorthScarf.gd")
 var _skin_button: Button = null
 var _wrap_button: Button
 var _pack_button: Button
+const Artisan := preload("res://scripts/ui/ArtisanBench.gd")
+var _bench: Artisan
 @onready var _caption := Label.new()
 @onready var _choices := HBoxContainer.new()
 const FOLIO := preload("res://scripts/ui/FieldFolio.gd")
@@ -25,6 +27,23 @@ func _ready() -> void:
 
 func configure(save_point: Node) -> void:
 	_save_point = save_point
+	if save_point.get("has_bench"):
+		var tool := _choice("Refit", "改良", FOLIO.icon(FOLIO.STEEL), _open_bench)
+		_choices.move_child(tool, 1)
+		for choice in _choices.get_children():
+			choice.custom_minimum_size.x = 114
+
+func _open_bench() -> void:
+	if not _bench:
+		_bench = Artisan.new()
+		add_child(_bench)
+		_bench.closed.connect(func():
+			_bench.hide()
+			_screen.show()
+			_resume_at("Refit")
+		)
+	_screen.hide()
+	_bench.open()
 
 func open_menu() -> bool:
 	if _save_point == null or not _save_point.has_method("has_nearby_player") \
@@ -41,6 +60,12 @@ func open_menu() -> bool:
 	var room_name := GameManager.current_room_name
 	INK.set_title(_status_label, room_name if not room_name.is_empty() else "风雪暂歇")
 	_refresh_skin_button()
+	const BINDINGS := {"Map":"open_map","StoryLog":"open_story_log","Backpack":"open_pack","Oaths":"field_kit"}
+	for choice in _choices.get_children():
+		if BINDINGS.has(String(choice.name)):
+			choice.tooltip_text = "%s · %s" % [choice.get_meta("caption"), KeybindManager.get_prompt_text(BINDINGS[String(choice.name)])]
+			if choice.name == &"Map":
+				choice.tooltip_text += "   /   小地图 · " + KeybindManager.get_prompt_text("toggle_minimap")
 	_pack_button.grab_focus()
 	_focus_choice(_pack_button)
 	return true
@@ -140,7 +165,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
 	if KeybindManager.panel_back(event):
-		close_menu()
+		if _bench and _bench.visible:
+			_bench.back()
+		else:
+			close_menu()
 		get_viewport().set_input_as_handled()
 
 func _build_ui() -> void:
@@ -226,6 +254,7 @@ func _choice(id: String, title: String, icon: Texture2D, action: Callable) -> Bu
 		button.draw_texture_rect(icon,Rect2(c-span/2,span),false)
 	)
 	button.focus_entered.connect(_focus_choice.bind(button))
+	button.mouse_entered.connect(button.grab_focus)
 	button.pressed.connect(action)
 	_choices.add_child(button)
 	return button

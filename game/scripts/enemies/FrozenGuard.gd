@@ -314,7 +314,7 @@ func _frost() -> void:
 		if age < 0.06 or age > 0.26: continue
 		if absf(boots.x-_pillars[i]) < 51 and boots.y > global_position.y+FLOOR_Y-104:
 			_struck = true
-			_player.take_damage(frost_damage,Vector2(_pillars[i],global_position.y),"回风冰棘",RiderImpact.HEAVY)
+			_player.take_damage(frost_damage,Vector2(_pillars[i],global_position.y),"赫尔岑回风冰棘",RiderImpact.HEAVY)
 			return
 
 
@@ -346,7 +346,12 @@ func returned_frost() -> void:
 		_stagger(1.42)
 
 
+var _posture := 0
+var _break_lock := 0.0
+
+
 func _physics_process(delta: float) -> void:
+	_break_lock = maxf(0.0, _break_lock - delta)
 	if _is_dead: return
 	_state_timer += delta
 	_blink_timer = maxf(0,_blink_timer-delta)
@@ -539,9 +544,16 @@ func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> bool:
 	return answered
 
 
-func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> bool:
+func take_posture_damage(amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> bool:
 	if not has_solid_body() or state in [State.VEIL,State.STAGGER] or _narrative_intro_active:
 		return false
+	if amount <= 0 or _break_lock > 0.0 or state in [State.FROST_BREAK, State.GALE_CAST]:
+		return false
+	_posture += amount
+	if _posture < 24:
+		return false
+	_posture = 0
+	_break_lock = 4.0
 	_stagger(0.96)
 	return true
 

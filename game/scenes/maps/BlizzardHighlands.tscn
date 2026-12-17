@@ -86,7 +86,7 @@ cold_damage_per_sec = 3
 camera_limit_right = 10000
 camera_limit_bottom = 1200
 encounter_chapter = 3
-area_title = "暴风雪高地"
+area_title = "折风高脊"
 
 [node name="VaneMoth" parent="." instance=ExtResource("skywatch")]
 position = Vector2(5610, 297)
@@ -132,15 +132,18 @@ message_text = "三座测风标总算转起来了。我拆了哨塔背风面的�
 [node name="PaperNoteWindOutpost" parent="." instance=ExtResource("18")]
 position = Vector2(1768, 857)
 entry_id = "lockkeeper_second_wind_rule"
-entry_title = "盾后的灯"
+entry_title = "杖边的灯"
 log_source = "横风长廊"
-note_text = "上回和赫尔岑在风门分一碗汤，我这头泼了半碗，他那头连灯火都没晃。\n他拿杖柄把铜盾往我这边拨了拨，还怪我手不稳。"
+note_text = "上回和赫尔岑在风门分一碗汤，我这头泼了半碗，他那头连灯火都没晃。\n他把冰杖往我这边挪了半寸，风就绕过了汤碗。"
 signature_text = "—— 北岭守夜人"
 
 [node name="WallLeft" type="StaticBody2D" parent="."]
 position = Vector2(20, 500)
 [node name="Col" type="CollisionShape2D" parent="WallLeft"]
 shape = SubResource("Sh_wall")
+
+[node name="LakeRest" parent="." instance=ExtResource("8")]
+position = Vector2(7715, 792)
 
 [node name="SurveyLake" parent="." instance=ExtResource("lake")]
 
@@ -310,7 +313,7 @@ position = Vector2(300, 840)
 
 [node name="SupplyPointWorkshop" parent="." instance=ExtResource("20")]
 position = Vector2(380, 840)
-display_name = "匠棚补给点"
+display_name = "匠棚药箱"
 cooldown_seconds = 16.0
 
 ; ─ 平行式滑雪技能门（Zone1→Zone2 分界，无技能无法进入风暴地带）──
@@ -328,7 +331,7 @@ has_bench = true
 
 [node name="SupplyPointRidge" parent="." instance=ExtResource("20")]
 position = Vector2(1860, 838)
-display_name = "山脊补给点"
+display_name = "山脊药箱"
 cooldown_seconds = 22.0
 
 [node name="WatchtowerShortcutReturn" parent="." instance=ExtResource("21")]
@@ -350,7 +353,7 @@ position = Vector2(3000, 260)
 
 [node name="SupplyPointBossApproach" parent="." instance=ExtResource("20")]
 position = Vector2(3624, 650)
-display_name = "风门前补给点"
+display_name = "风门前药箱"
 cooldown_seconds = 26.0
 
 ; ─ 敌人（入口留出控风练习距离，后段逐步加压）──────────────────────

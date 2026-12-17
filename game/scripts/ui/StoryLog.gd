@@ -46,6 +46,11 @@ func _ready() -> void:
 	StoryLogManager.log_changed.connect(_on_log_changed)
 
 
+func open_colophon() -> void:
+	if Story.complete() and open_log():
+		_read(Spread.COLOPHON, true)
+
+
 func open_log() -> bool:
 	if visible:
 		return true

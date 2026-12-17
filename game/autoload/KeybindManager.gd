@@ -54,7 +54,7 @@ const ACTIONS := [
 	},
 	{
 		"action": "skill",
-		"label": "技能",
+		"label": "招式",
 		"default_binding": {"kind": "key", "keycode": KEY_K},
 		"fallback_bindings": [
 			{"kind": "joy_button", "button_index": JOY_BUTTON_Y},
@@ -110,7 +110,7 @@ const ACTIONS := [
 	},
 	{
 		"action": "open_story_log",
-		"label": "剧情日志",
+		"label": "回铃手记",
 		"default_binding": {"kind": "key", "keycode": KEY_N},
 		"fallback_bindings": [
 			{"kind": "joy_button", "button_index": JOY_BUTTON_DPAD_UP},

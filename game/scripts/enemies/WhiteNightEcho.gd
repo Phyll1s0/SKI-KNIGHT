@@ -231,14 +231,14 @@ func _travel(t: float) -> void:
 	if move == Move.REAP:
 		if _step == 0:
 			position.y = BED-OVERHEAD+13.0*sin(PI*t)
-		_swing(126,112,77,"掠空折爪" if _step == 0 else "回身扫雪")
+		_swing(126,112,66,"掠空折爪" if _step == 0 else "回身扫雪")
 	elif move == Move.TALONS:
 		position.y = BED-23.0*sin(t*PI)
 		_swing(115,82,65,"霜爪")
 	elif move == Move.SHIELD:
-		_swing(107,193,74,"逆风盾浪")
+		_swing(107,193,64,"逆风盾浪")
 	elif move == Move.LAST_EDGE:
-		_swing(143,128,94,"白夜合锋")
+		_swing(143,128,68,"白夜合锋")
 	else:
 		_swing(94,83,58,"切雪")
 	if t >= 1.0:
@@ -475,6 +475,10 @@ func register_player_melee_hit(flow: float) -> bool:
 		return false
 	_cracks += 3 if flow >= SnowOathManager.get_snowflow_tier_two_ratio() else 1
 	return _shatter() if _cracks >= 3 else false
+
+
+func blade_reply() -> int:
+	return [RiderImpact.Reply.LOW_CUT, RiderImpact.Reply.LIFT, RiderImpact.Reply.RETURN][phase - 1]
 
 
 func take_posture_damage(amount: int, _point: Vector2) -> bool:

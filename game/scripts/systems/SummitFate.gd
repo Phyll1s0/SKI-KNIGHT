@@ -19,6 +19,42 @@ const RECORDS := [StoryLogManager.MENTOR_ACTION_COMPLETE_FLAG,
 	StoryLogManager.LOCKKEEPER_COMPLETE_FLAG, "hidden_cache_trail_complete"]
 
 
+static func missing_leaf() -> String:
+	for i in Book.VOLUMES.size():
+		var volume: Dictionary = Book.VOLUMES[i]
+		for id in volume.slots:
+			if not StoryLogManager.is_read(id):
+				if id == "rescue_village_reply":
+					return "窗下那本值班簿，还夹着给你的回信。"
+				if id == "home_negatives":
+					return "小屋窗边那架相机，还空着一格。"
+				return "翻到《%s》，还有一页没缝进来呢。" % volume.title
+	return "书背的折角里，像是还夹了什么。"
+
+
+static func trail_word() -> String:
+	if GameManager.has_story_flag(RIFT):
+		return "山顶的裂口还开着。你师父说，她在那头替你撑着。"
+	if (GameManager.has_story_flag(CLEAR) and not GameManager.has_story_flag(NIGHT)) or (GameManager.has_story_flag(LAMP_DUEL) and not GameManager.has_story_flag(LIGHTS)):
+		return "铃声到了，板痕却断在山上。还差滑出山口的那一程。"
+	if not Relay.paired():
+		return "两道鞍口的铃，该是一问一答的。"
+	for flag in Stations.FLAGS:
+		if not GameManager.has_story_flag(flag):
+			return "山腰还有灯没亮。以前五站能照见彼此的烟。"
+	for i in 5:
+		if not Book.ready(i):
+			return "你那本手记，第%s卷的信还没拼上吧？" % Book.NUMERALS[i]
+	if not GameManager.has_story_flag(LIGHTS) and qualified() == Tier.LAMPS:
+		return "五站灯都亮了。断冠下，你师父还等着听这回的铃声。"
+	for i in RECORDS.size():
+		if not GameManager.has_story_flag(RECORDS[i]):
+			return ["你师父上山五趟，趟趟都留下了笔迹。", "铁匠还在等三位守锁人的旧册子。", "那五条小路上，还藏着老补给匣。"][i]
+	if not Plates.can_develop():
+		return "五张底片，少一张也拼不出整座山。"
+	return "五张底片上都有同一道裂纹。跟峰顶的断冠一模一样。"
+
+
 static func qualified() -> Tier:
 	if not Relay.paired():
 		return Tier.DAWN

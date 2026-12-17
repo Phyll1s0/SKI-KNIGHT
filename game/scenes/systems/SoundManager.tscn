@@ -77,7 +77,9 @@ stream = ExtResource("pipe")
 volume_db = -22.0
 
 [node name="PlayerJump" type="AudioStreamPlayer" parent="."]
-volume_db = -3.0
+stream = ExtResource("4_land")
+volume_db = -17.0
+pitch_scale = 1.31
 
 [node name="EnemyHurt" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("blade_bite")
@@ -104,10 +106,14 @@ stream = ExtResource("blade_cast")
 volume_db = -17.0
 
 [node name="Portal" type="AudioStreamPlayer" parent="."]
-volume_db = -1.0
+stream = ExtResource("enemy_swish")
+volume_db = -17.0
+pitch_scale = 0.71
 
 [node name="Pickup" type="AudioStreamPlayer" parent="."]
-volume_db = 0.0
+stream = ExtResource("8_story")
+volume_db = -21.0
+pitch_scale = 1.16
 
 [node name="SkiLoop" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("2_ski")

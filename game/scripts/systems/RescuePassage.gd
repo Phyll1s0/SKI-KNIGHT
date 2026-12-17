@@ -132,7 +132,7 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 		lesson.name = "HiddenCacheSummitShelf"
 		lesson.position = landing + Vector2(96, -20)
 		lesson.cache_id = "hidden_cache_summit_shelf"
-		lesson.gold_reward = 110
+		lesson.gold_reward = 32
 		add_child(lesson)
 
 	var camera := Rect2(position+Vector2(0,-70),Vector2(width,1020))

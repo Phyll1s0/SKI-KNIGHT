@@ -211,9 +211,18 @@ func _earlier_edition(book) -> void:
 	_check(Story.display_title({"id":reply, "title":"旧信"}) == "旧信"
 		and Story.display_title({"id":"other", "title":pages[reply].title}) == pages[reply].title,
 		"only the named edition of the matching page is revised")
-	for pair in [["冰川迷宫·守锁工坊", "冰川东营·风雪工棚"], ["风门前庭·装备工坊", "风门前庭·避风匠棚"]]:
+	for pair in [
+		["冰川迷宫·守锁工坊", "冰川东营·风雪工棚"],
+		["风门前庭·装备工坊", "风门前庭·避风匠棚"],
+		["废弃训练场", "旧试板坪"],
+		["风铃庇护所", "风铃雪棚"],
+		["黑方迷道", "墨冰迷廊"],
+		["白夜核心前庭", "白夜井口"],
+		["锁链记忆室", "回链石室"],
+		["王座山门", "雪冠山门"],
+	]:
 		var card := {"id":"winter_pattern", "type":"商人手记", "source":pair[0]}
-		_check(Story.byline(card).ends_with(pair[1]) and card.source == pair[0], "preserve the original shop stamp")
+		_check(Story.byline(card).ends_with(pair[1]) and card.source == pair[0], "preserve the original source stamp: " + pair[0])
 
 
 func _last_gate(book) -> void:
@@ -319,7 +328,7 @@ func _run() -> void:
 	var wind := {"id": "boss_identity_second_lock",
 			"body": "她背向王座，面朝来路，把盾钉进了风口。\n她放平铜盾露出一架铁梯，「西窗补上了？」\n署名"}
 	var letter := Story.letter_text(wind)
-	_check(Story.WIND_SIGHT in letter and "他把铜盾" in letter and "门帘添了绒？" in letter
+	_check(Story.WIND_SIGHT in letter and "他用冰杖" in letter and "铜盾" not in letter and "门帘添了绒？" in letter
 			and letter.ends_with("署名") and "西窗" in wind.body, "show the sorcerer without rewriting old pages")
 	wind.body = "霜从盾缘碎下来。赫尔岑把铜盾放平，露出一道垂进井里的铁梯。\n「你师父？往下走了。她嫌这儿漏风。」"
 	_check(Story.letter_text(wind) == Story.WIND_REST + "\n「你师父？往下走了。她嫌这儿漏风。」",

@@ -66,7 +66,7 @@ func advance(delta: float, rider: CharacterBody2D) -> void:
 		if falling:
 			if wave.age >= -0.27 and not wave.struck and gap < 58 and absf(p.y-_head(wave.age)) < 72:
 				wave.struck = true
-				rider.take_damage(78, to_global(Vector2(wave.x,0)), "回声落锤", RiderImpact.HEAVY)
+				rider.take_damage(65, to_global(Vector2(wave.x,0)), "回声落锤", RiderImpact.HEAVY)
 			if wave.age < 0:
 				continue
 			SoundManager.play_ice_strike()

@@ -1555,6 +1555,7 @@ func die(fell_into_pit: bool = false) -> void:
 	_is_dead = true
 	sprite.self_modulate = Color.WHITE
 	_cancel_swing()
+	_visuals.reset()
 	_play_anim("dead")
 	PlaytestTelemetry.record_death("坠入深坑" if fell_into_pit else _last_damage_source, global_position)
 	GameManager.begin_death_retry_state()
@@ -1675,7 +1676,7 @@ func respawn() -> void:
 	var court := get_tree().current_scene
 	if court and court.has_method("can_retry_court") and court.can_retry_court():
 		target_scene = court.scene_file_path
-		spawn_target = SceneManager.COURT_RETRY
+		spawn_target = SceneManager.COURT_RETRY + court._active_map_room_id
 	if target_scene.is_empty():
 		var cs: Node = get_tree().current_scene
 		if cs != null:

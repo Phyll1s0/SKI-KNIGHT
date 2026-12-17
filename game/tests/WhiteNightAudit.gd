@@ -50,6 +50,7 @@ func _gates() -> void:
 		GameManager.set_story_flag(id)
 	GameManager.set_story_flag(WEST)
 	_expect(Fate.qualified() == Fate.Tier.DAWN, "a single saddle is silent")
+	_expect("鞍口" in Fate.trail_word(), "one clue for the unpaired relay")
 	GameManager.set_story_flag(NORTH)
 	_expect(Fate.qualified() == Fate.Tier.LAMPS and not Fate.Book.ready(5),
 		"only the first five volumes are required before coming home")
@@ -117,6 +118,7 @@ func _rematch() -> void:
 		if not high:
 			_expect(door.rider == p and signpost.visible and not peak.can_retry_court(),"the pass reopens")
 			_expect(Fate.ending() == Fate.Tier.DAWN, "winning a rematch does not skip the ride")
+			_expect("山口" in Fate.trail_word(), "the guide remembers an unfinished descent")
 			Fate.arrive()
 			_expect(Fate.ending() == Fate.Tier.LAMPS, "the lantern run banks its own ending")
 		else:
@@ -178,9 +180,13 @@ func _rematch() -> void:
 	_expect(after.count(Fate.Book.CROWN_DAWN) == 1 and after == Fate.Book.letter_text(leaf)
 			and StoryLogManager.get_entry(PORTRAIT) == leaf and StoryLogManager.bookmark == bookmark,
 			"an old portrait gains a single margin without altering ink or bookmark")
-	await _frames(196)
-	_expect(not is_instance_valid(sky) and SoundManager._score_key == "SnowyPeak"
-			and is_zero_approx(SoundManager._turn_trim_db), "the quiet summit takes over before the next challenge")
+	await _frames(160)
+	Input.action_press("move_right")
+	await _frames(3)
+	Input.action_release("move_right")
+	await _frames(33)
+	_expect(not is_instance_valid(sky) and SoundManager._score_key == SoundManager.CODA,
+			"the score outlives the thaw through the pencil handover")
 	_expect(is_instance_valid(guide) and guide.pose == Mentor.Pose.PENCIL and guide._wear_skis and absf(guide.position.x-p.position.x) < 82
 			and p._facing == -guide.facing,
 			"the pencil changes hands before the mentor leaves")
@@ -201,6 +207,7 @@ func _rematch() -> void:
 	_expect(chase.zoom == wide and is_zero_approx(p._nod_remaining),
 			"input takes priority over the nod and eases out of the closer view")
 	await _frames(108)
+	_expect(SoundManager._score_key == "SnowyPeak", "resume the summit after the closing phrase")
 	_expect(not is_instance_valid(guide) and chase.zoom == wide and door.rider == p,
 			"the handover releases the view without confirmation")
 	_expect(peak.has_node("HUD/Echo") and not signpost.visible, "no rematch prompt over the farewell")
@@ -479,19 +486,10 @@ func _return_after_loss() -> void:
 		_expect(InteractionFocus.focused == peak.get_node("CourtMouth"),"retry within reach of the real entrance")
 		_press_interact()
 		await _frames(137)
-		var king = peak.get_node_or_null("SnowKingBoss")
-		_expect(king != null and not peak.has_node("WhiteNightEcho") and peak.can_retry_court(),
-				"the pending rift still requires the mentor on attempt %d" % visit)
-		if not king: break
-		peak._duel.challenge()
-		peak._duel.after_crown()
-		_expect(peak._snow_king == king and not peak.has_node("HomewardMentor"),
-			"an unfinished duel cannot be restarted or handed over while she is alive")
-		king.take_damage(9999)
-		await _frames(134)
 		var echo = peak.get_node_or_null("WhiteNightEcho")
-		_expect(echo != null and not peak.has_node("SnowKingBoss") and peak.can_retry_court(),
-				"the storm arrives only after this win")
+		peak._duel.challenge()
+		_expect(echo != null and not peak.has_node("SnowKingBoss") and peak.can_retry_court()
+				and peak._duel.shadow == echo, "pending rift resumes once on attempt %d" % visit)
 		if not echo: break
 		_expect(echo.hp == Echo.MAX_HP and echo.phase == 1 and peak._player.hp == peak._player.max_hp,
 			"one fair restart on both sides of the duel")

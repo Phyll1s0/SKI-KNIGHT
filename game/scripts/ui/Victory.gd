@@ -40,7 +40,9 @@ func _compose(tier: Fate.Tier) -> void:
 
 
 func _on_game_completed() -> void:
+	add_to_group("victory_sequence")
 	await get_tree().create_timer(0.45, true).timeout
+	get_tree().paused = true
 	# The departing map owns this HUD. Cover its room title, snow and gauges
 	# until the scene transition replaces it, but stay below the global fade.
 	get_parent().layer = 90
@@ -48,7 +50,6 @@ func _on_game_completed() -> void:
 	_compose(Fate.ending())
 	$Dawn.modulate.a = 0.36
 	show()
-	get_tree().paused = true
 	$VBox/EpilogueBtn.grab_focus()
 	create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT).tween_property(
 		$Dawn, "modulate:a", 1.0, 2.2)

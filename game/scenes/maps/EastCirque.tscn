@@ -17,7 +17,7 @@ lift_speed = -388.0
 position = Vector2(4585,783)
 cache_id = "cirque_blue_core"
 prompt_action_text = "取样"
-gold_reward = 38
+gold_reward = 12
 contributes_to_trail = false
 
 [node name="PilotLog" parent="." instance=ExtResource("cache")]
@@ -26,7 +26,7 @@ interaction_radius = 146.0
 cache_id = "cirque_pilot_log"
 cache_title = "探空气球的尾签"
 prompt_action_text = "读签"
-gold_reward = 50
+gold_reward = 16
 contributes_to_trail = false
 
 [node name="Matches" parent="." instance=ExtResource("cache")]
@@ -40,7 +40,7 @@ contributes_to_trail = false
 position = Vector2(11050,-647)
 cache_id = "cirque_cloud_spurs"
 prompt_action_text = "开箱"
-gold_reward = 90
+gold_reward = 28
 contributes_to_trail = false
 
 [node name="BivouacKit" parent="." instance=ExtResource("supply")]

@@ -203,6 +203,10 @@ func _plant(frame: int, sole: Vector2, scale_factor: float, dt: float, lean: flo
 func _effect(key: Tell, box: Rect2, tint := Color.WHITE) -> void:
 	draw_texture_rect_region(TELLS, box, CUTS[key], tint)
 
+func blade_reply() -> int:
+	return RiderImpact.Reply.DRIVE if is_in_group("pass_elite") else RiderImpact.Reply.NORMAL
+
+
 func take_damage(amount: int, source := Vector2.ZERO) -> void:
 	if _is_dead: return
 	_awake_left = RUN_OUT

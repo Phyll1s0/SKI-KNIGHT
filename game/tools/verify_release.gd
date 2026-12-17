@@ -17,6 +17,7 @@ const REQUIRED := [
 	"assets/generated/effects/white_night_debris.webp",
 	"assets/sounds/music/white_night_peal.ogg", "assets/sounds/music/white_night_inhale.ogg",
 	"assets/sounds/music/white_night_facet.ogg", "assets/sounds/music/white_night_daybreak.ogg",
+	"scripts/player/RiderBend.gdshader", "scripts/effects/WinchHandle.gdshader", "assets/audio/ice_strike.wav",
 	"scripts/effects/WhiteNightMaw.gdshader",
 	"scripts/effects/WhiteNightWake.gdshader",
 	"assets/generated/foregrounds/ending_medals.webp", "assets/generated/cg/five_station_dawn.webp",

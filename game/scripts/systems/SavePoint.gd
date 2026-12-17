@@ -10,6 +10,7 @@ signal rested
 
 @export var pacing_id: String = ""
 @export var quiet_arrival := false
+@export var has_bench := false
 
 var _saved_feedback := 0.0
 var _player_nearby: CharacterBody2D = null

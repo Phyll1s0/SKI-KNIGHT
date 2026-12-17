@@ -281,6 +281,7 @@ func _release_all_audio_for_shutdown() -> void:
 			player.stream = null
 
 # A single nine-beat reply, not a chapter loop.
+var _coda_left := 0.0
 const CODA := "WhiteNightCoda"
 const DAYBREAK := preload("res://assets/sounds/music/white_night_daybreak.ogg")
 
@@ -309,6 +310,15 @@ const MUSIC_MAP: Dictionary = {
 func _play(player: AudioStreamPlayer) -> void:
 	if player and player.stream != null and DisplayServer.get_name() != "headless":
 		player.play()
+
+var _preview_at := 0
+
+func preview_level(key: String) -> void:
+	var now := Time.get_ticks_msec()
+	if now < _preview_at:
+		return
+	_preview_at = now + 240
+	_play(_player_attack if key == "combat" else _landing_snow)
 
 func play_player_attack()  -> void: _play(_player_attack)
 func play_player_hurt()    -> void: _play_with_pitch(_player_hurt, randf_range(0.97, 1.03))
@@ -353,6 +363,8 @@ const ENTRY_OPEN_AIR := ["training_yard","training_ridge","mountain_pass","cedar
 	"lift_gorge","mentor_observatory","glacier_pass","post_cutting","mail_viaduct","east_post"]
 
 func score_for(scene_name: String, room: String, scene: Node) -> String:
+	if scene_name == "SnowyPeak" and scene and scene.get_tree().has_group("victory_sequence"):
+		return "Hearth"
 	# The prelude continues indoors. Re-entering from the snow is not a new game.
 	if scene_name in ["IntroCabin", "EndingVillage"]:
 		if GameManager.has_story_flag("descent_homecoming_complete"):
@@ -364,6 +376,8 @@ func score_for(scene_name: String, room: String, scene: Node) -> String:
 		if shadow._is_dead:
 			return CODA
 		return "WhiteNightRise" if shadow.mountain_awake() else "WhiteNight"
+	if room == "crown_sanctum" and _score_key == CODA and _coda_left > 0.0 and not scene.has_node("SnowKingBoss"):
+		return CODA
 	if DUELS.has(room) and (not GameManager.has_story_flag(DUELS[room].flag) \
 			or (room == "crown_sanctum" and scene.has_method("can_retry_court") and scene.can_retry_court())):
 		var actor := scene.get_node_or_null(DUELS[room].actor)
@@ -373,6 +387,8 @@ func score_for(scene_name: String, room: String, scene: Node) -> String:
 	return key if MUSIC_MAP.has(key) else ""
 
 func _update_score(delta: float) -> void:
+	if not get_tree().paused:
+		_coda_left = maxf(0.0, _coda_left - delta)
 	var scene := get_tree().current_scene
 	if scene:
 		var room := GameManager.current_room_id if GameManager.current_room_scene == scene.scene_file_path else ""
@@ -451,6 +467,7 @@ func play_music_for_scene(key: String) -> void:
 	var duet := MUSIC_MAP.has(base + "Rise")
 	_music_target = db_to_linear(-5.5 if duet else -9.0)
 	if not returning and base == CODA:
+		_coda_left = DAYBREAK.get_length()
 		_music.begin(CODA, DAYBREAK, null, false, false)
 	elif not returning:
 		var calm := load(MUSIC_MAP[base]) as AudioStreamOggVorbis if MUSIC_MAP.has(base) else null
