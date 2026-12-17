@@ -330,6 +330,7 @@ func _volley() -> void:
 		ball.global_position = _release_point()
 		ball.init(_aim.rotated(deg_to_rad(angle*_facing)))
 		ball.as_wind_seal()
+		ball.reply = RiderImpact.Reply.LIFT
 		_shards.append(ball)
 	SoundManager.play_enemy_action(self,SoundManager.Action.FROST)
 
@@ -507,6 +508,10 @@ func _draw() -> void:
 				if h > 0:
 					draw_texture_rect_region(Forms.FORMS,Rect2(x-51,FLOOR_Y+2-h,102,h),
 							Forms.SPIRE,Color(0.88,1.1,1.26,gather*melt))
+
+
+func blade_reply() -> int:
+	return RiderImpact.Reply.LIFT
 
 
 func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> bool:

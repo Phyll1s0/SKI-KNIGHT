@@ -782,8 +782,13 @@ func _fire_blizzard() -> void:
 		ball.global_position = muzzle.global_position
 		ball.init(rotated_dir)
 		ball.as_frost_edge(Color("#b9f9ff"))
+		ball.reply = RiderImpact.Reply.LIFT
 
 # ── 受击 / 死亡 ─────────────────────────────────────────────
+func blade_reply() -> int:
+	return RiderImpact.Reply.LIFT
+
+
 func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> bool:
 	if _is_dead or not has_solid_body():
 		return false

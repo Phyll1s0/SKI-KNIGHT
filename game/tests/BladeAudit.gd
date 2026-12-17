@@ -25,6 +25,7 @@ func _run() -> void:
 	await _frames(16)
 	_check_keepers()
 	await _check_opening()
+	await _check_keeper_releases()
 	await _check_plant()
 	await _check_cut()
 	await _check_ice()
@@ -95,6 +96,7 @@ func _check_opening() -> void:
 	var loss: int = start - guard.hp
 	_expect(loss > 0 and rider._impact_lean < 0.0 and not Achievements.earned.has("answer"),
 		"the front plate turns the sword back and is not an opening")
+	_expect(rider._reply == RiderImpact.Reply.REBOUND, "front contact pushes the hand back")
 	await _frames(35)
 	guard._facing = 1.0
 	rider.velocity.x = rider.max_ski_speed * 0.9
@@ -107,10 +109,34 @@ func _check_opening() -> void:
 	Input.action_release("attack")
 	_expect(guard.hp < start - loss * 2 and rider._impact_lean > 0.0 and guard.state == guard.State.STAGGER,
 		"the reverse angle carries the same sword past the shield")
+	_expect(rider._reply == RiderImpact.Reply.LIFT, "an open flank does not play a shield rebound")
 	_expect(Achievements.earned.has("answer") and Achievements.earned.has("edge"),
 		"one opening can carry both a stored edge and a reply")
 	guard.free()
 	await _frames(36)
+
+
+func _check_keeper_releases() -> void:
+	var tracks := []
+	var replies := {"IceLynx": RiderImpact.Reply.LOW_CUT, "AvalancheGiant": RiderImpact.Reply.DRIVE,
+		"SnowKing": RiderImpact.Reply.LIFT}
+	for id in replies:
+		var foe = _actor(id, 98)
+		var start: int = foe.hp
+		var release := []
+		Input.action_press("attack")
+		await _frames(8)
+		Input.action_release("attack")
+		_expect(foe.hp < start and rider._reply == replies[id], id+" registers a real cut")
+		var after: int = foe.hp
+		for tick in 14:
+			await _frames(1)
+			if not rider._is_attacking and rider._current_anim_name == "attack":
+				release.append(rider.sprite.frame)
+		_expect(foe.hp == after and release.size() >= 5 and not tracks.has(release), id+" unique recovery and one impact")
+		tracks.append(release)
+		foe.free()
+		await _frames(25)
 
 
 func _check_plant() -> void:
@@ -250,6 +276,7 @@ func _check_return() -> void:
 	# A diagonal shot enters high and later than a flat one. Catch it
 	# before the follow-through; the glint leaves along the actual rebound.
 	var high = _shot(100, Vector2(-1, 0.24))
+	high.reply = RiderImpact.Reply.RETURN
 	high.position.y -= 35
 	Input.action_press("attack")
 	await _frames(5)
@@ -263,12 +290,19 @@ func _check_return() -> void:
 			glint = true
 	_expect(glint, "a parry spark follows the outgoing shot, not the ground")
 	high.free()
-	await _frames(28)
+	var follow := []
+	for tick in 28:
+		await _frames(1)
+		if not rider._is_attacking and rider._current_anim_name == "attack":
+			_expect(not rider.attack_area.monitoring, "the rising wrist cannot hit twice")
+			follow.append(rider.sprite.frame)
+	_expect(follow.has(12) and follow.has(13), "return the high edge with a rising guard")
 
 	var rear = _shot(-89,Vector2.RIGHT)
 	Input.action_press("attack")
 	await _frames(7)
 	Input.action_release("attack")
 	_expect(not rear.returned, "cannot catch a ball from behind")
+	_expect(rider._reply == RiderImpact.Reply.NORMAL, "a miss cannot repeat the last reply")
 	await _frames(16)
 	_expect(rider.hp < health, "a failed return still deals contact damage")

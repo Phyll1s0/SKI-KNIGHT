@@ -58,6 +58,7 @@ var _impact_at := -1.0
 var _impact_pause := 0.0
 var _impact_lean := 0.0
 var _impact_point := Vector2.ZERO
+var _reply := RiderImpact.Reply.NORMAL
 enum BladeDraw { WIDE, CLOSE, HIGH }
 var _blade_draw := BladeDraw.WIDE
 var _contacted_patrols := {}
@@ -68,7 +69,7 @@ var _settle_time := 0.0
 var _brake_load := 0.0
 var _landing_load := 0.0
 var _rest_phase := 0.0
-const _FIELDWORK_DURATION := 0.34
+var _gesture := "gather"
 var _fieldwork_remaining := 0.0
 const _NOD_DURATION := 0.68
 var _nod_remaining := 0.0
@@ -239,7 +240,7 @@ func _refresh_scarf() -> void:
 		_wrap = null
 
 func _place_wrap() -> void:
-	_wrap.collar = RiderVisuals.COLLAR[sprite.frame]
+	_wrap.collar = RiderVisuals.COLLAR[sprite.frame] + _visuals.shoulder
 
 func _on_story_flag_changed(flag_name: String, _value: bool) -> void:
 	if flag_name in [Wrap.Fate.PRINT,Wrap.Fate.SCARF]:
@@ -620,6 +621,8 @@ func travel_rescue_passage(at: Vector2) -> void:
 	_place_in_passage(at)
 
 func _place_in_passage(at: Vector2) -> void:
+	_fieldwork_remaining = 0.0
+	_visuals.reset()
 	_home_braking = 0.0
 	_lab_brake = false
 	_cancel_swing()
@@ -648,6 +651,9 @@ var aboard_balloon := false
 
 func ride_basket(at: Vector2, returning: bool, seated: float, sway: float) -> void:
 	const POSES := [0, 24, 1, 54, 5]
+	if _visuals.current != "":
+		_visuals.reset()
+		_fieldwork_remaining = 0.0
 	global_position = at
 	sprite.flip_h = returning
 	sprite.frame = POSES[roundi(seated * (POSES.size()-1))]
@@ -764,12 +770,19 @@ func _finish_depth_passage() -> void:
 	_coyote_timer = 0.0
 	_visuals.reset()
 
-func reach_for_keepsake(at: Vector2) -> void:
+func reach_for_keepsake(at: Vector2, gesture := "gather") -> void:
 	if _is_dead or not is_on_floor() or is_traversing_depth() or _is_attacking or _flinch_timer>0.0:
 		return
 	_reach_dir = signf(at.x-global_position.x)
 	if is_zero_approx(_reach_dir): _reach_dir = _facing
-	_fieldwork_remaining = _FIELDWORK_DURATION
+	_gesture = gesture
+	_fieldwork_remaining = _visuals.gesture_duration(gesture)
+
+
+func winch_grip() -> Vector2:
+	if _current_anim_name == "haul" and _fieldwork_remaining > 0.0 and sprite.frame in [5,51,55,7]:
+		return _visuals.glove()
+	return Vector2.INF
 
 # An offered keepsake is at shoulder height. Never crouch to the ground
 # or turn an ongoing attack, jump or directional input into a gesture.
@@ -967,6 +980,7 @@ func _handle_attack() -> void:
 		_attack_hit_bodies.clear()
 		_returned_ice = false
 		_impact_at = -1.0
+		_reply = RiderImpact.Reply.NORMAL
 		_strike_facing = _facing
 		_update_attack_hitbox()
 		_blade_draw = _opening_draw()
@@ -1017,6 +1031,7 @@ func _draw_sword_ribbon() -> void:
 	_fx.draw_blade(phase, _strike_facing, _strike_speed > 0.0, elapsed, _impact_point)
 
 func _cancel_swing() -> void:
+	_reply = RiderImpact.Reply.NORMAL
 	_strike_speed = 0.0
 	_is_attacking = false
 	_attack_buffer_timer = 0.0
@@ -1044,16 +1059,16 @@ func _meet_ice(area: Area2D) -> void:
 		return
 	ball.send_back(attack_damage)
 	_returned_ice = true
-	meet_steel(ball.global_position, ball.direction)
+	meet_steel(ball.global_position, ball.direction, ball.reply)
 
 
-func meet_steel(point: Vector2, outgoing := Vector2.ZERO) -> void:
+func meet_steel(point: Vector2, outgoing := Vector2.ZERO, reply := RiderImpact.Reply.NORMAL) -> void:
 	var hit := Impact.new()
 	hit.kind = Impact.Kind.ANSWER
 	hit.direction = outgoing if outgoing != Vector2.ZERO else Vector2(_strike_facing, 0).rotated(attack_area.global_rotation)
 	hit.heavy = true
 	hit.point = point
-	_meet_blade(hit)
+	_meet_blade(hit, reply)
 	Sparks.new().play(get_parent(), hit)
 
 
@@ -1078,7 +1093,8 @@ func _try_hit_attack_body(id: int) -> void:
 	hit.heavy = _strike_speed > 0.0 or _strike_flow() >= SnowOathManager.get_snowflow_tier_two_ratio()
 	if _apply_melee_chain_posture(body, hit.damage):
 		hit.kind = Impact.Kind.BREAK
-	_meet_blade(hit)
+	var reply: int = body.blade_reply() if body.has_method("blade_reply") else RiderImpact.Reply.NORMAL
+	_meet_blade(hit, reply)
 	Sparks.new().play(get_parent(), hit)
 	Achievements.on_cut(hit, _strike_speed > 0.0, _attack_hit_bodies.size())
 
@@ -1103,6 +1119,9 @@ func _apply_melee_chain_posture(body: Node, health_damage: int) -> bool:
 func _update_sprite(delta: float) -> void:
 	_skis.read_bank(self, $CollisionShape2D.shape.get_rect().end, delta)
 	_skis.loaded = _can_spring()
+	if _fieldwork_remaining > 0.0 and (not is_on_floor() or absf(velocity.x) >= 48.0 or
+			_is_dead or _flinch_timer > 0.0 or _attack_visual_timer > 0.0):
+		_fieldwork_remaining = 0.0
 	_visuals.face(_get_visual_facing() < 0)
 	var visual_input := Input.get_axis("move_left", "move_right")
 	var is_turning_against_momentum := absf(velocity.x) > 64.0 and not is_zero_approx(visual_input) \
@@ -1137,8 +1156,8 @@ func _update_sprite(delta: float) -> void:
 		if not landing.begins_with("land"):
 			landing = "land_fast" if absf(velocity.x)>210 else "land"
 		_play_anim(landing,delta)
-	elif _fieldwork_remaining > 0.0 and absf(velocity.x)<48:
-		_play_anim("gather", delta)
+	elif _fieldwork_remaining > 0.0:
+		_play_anim(_gesture, delta)
 	elif is_turning_against_momentum or (_brake_held and _carving_dash_timer <= 0.0 and
 			(absf(velocity.x) > 16.0 or _settle_time > 0.0)):
 		_play_anim("brake", delta)
@@ -1153,33 +1172,59 @@ func _update_sprite(delta: float) -> void:
 		else:
 			_play_anim("ski" if absf(velocity.x)>210 or (_current_anim_name=="ski" and absf(velocity.x)>155) else "glide", delta)
 	elif _current_anim_name == "hurt":
-		_play_anim("unbrace", delta)
-	elif _current_anim_name in ["land", "land_fast", "glide", "run", "ski", "attack"]:
+		_play_anim("rise" if sprite.frame == 1 else "unbrace", delta)
+	elif _current_anim_name == "attack":
+		_play_anim("sheathe", delta)
+	elif _current_anim_name in ["land", "land_fast", "glide", "run", "ski"]:
 		_play_anim("rise", delta)
-	elif _current_anim_name in ["rise", "unbrace"] and anim and anim.is_playing():
+	elif _current_anim_name in ["rise", "unbrace", "sheathe"] and anim and anim.is_playing():
 		_play_anim(_current_anim_name, delta)
 	else:
 		_play_anim("idle", delta)
 	_rest_phase = fmod(_rest_phase + delta * 2.8, TAU) if _current_anim_name == "idle" else 0.0
+	_visuals.settle(delta, _fieldwork_remaining if _current_anim_name == _gesture else 0.0)
+	if _wrap:
+		_place_wrap()
 	if not is_on_floor():
 		_skis.approach_landing(self,delta)
 	var edge := -0.075 if _current_anim_name == "brake" else (lerpf(0.06,0.01,smoothstep(-300,360,velocity.y)) if not is_on_floor() else 0.0)
 	var tuck := sin(PI * _air_kick / _AIR_KICK_TIME)
+	var response := _reply_weight()
+	edge += response.z
 	_skis.bank = lerpf(_skis.bank,edge + 0.21*tuck,1.0-exp(-(15.0+6.0*tuck)*delta))
-	_update_sprite_motion_pose(tuck)
+	_update_sprite_motion_pose(tuck, response)
+
+
+func _reply_weight() -> Vector3:
+	if _reply == RiderImpact.Reply.NORMAL or _attack_visual_timer <= 0.0:
+		return Vector3.ZERO
+	var elapsed := _ATTACK_POSE_DURATION - _attack_visual_timer - _impact_at
+	var pressure := smoothstep(0.0, 0.046, elapsed) * smoothstep(0.0, 0.096, _attack_visual_timer)
+	var weight: Vector3 = RiderImpact.WEIGHT[_reply]
+	if _reply == RiderImpact.Reply.RETURN:
+		var lift := smoothstep(0.045, 0.12, elapsed)
+		weight = weight.lerp(Vector3(0.13, -0.07, 0.055), lift)
+	return weight * pressure
 
 func _play_anim(anim_name: String, delta: float = 0.0) -> void:
 	var age := _swing_drawing_time() if anim_name == "attack" else 0.0
-	_visuals.play(anim_name, delta, get_snowflow_ratio(), age)
+	var finish := -1
+	if anim_name == "attack" and _reply != RiderImpact.Reply.NORMAL and not _is_attacking:
+		var poses: Array = RiderImpact.FINISH[_reply]
+		var t := 1.0 - _attack_visual_timer / (_ATTACK_POSE_DURATION - _SWORD_END)
+		finish = poses[clampi(int(t * poses.size()), 0, poses.size() - 1)]
+	_visuals.play(anim_name, delta, get_snowflow_ratio(), age, finish)
 
 func _get_visual_facing() -> int:
 	if _stagger_timer > 0.0:
 		return _hit_facing
 	if _attack_visual_timer>0:
 		return _strike_facing
+	if _fieldwork_remaining > 0.0:
+		return int(_reach_dir)
 	return _facing
 
-func _update_sprite_motion_pose(tuck: float) -> void:
+func _update_sprite_motion_pose(tuck: float, response := Vector3.ZERO) -> void:
 	if sprite == null or _is_dead:
 		return
 	var target_rotation: float = 0.0
@@ -1241,6 +1286,8 @@ func _update_sprite_motion_pose(tuck: float) -> void:
 			var pressure := 1.0 - smoothstep(_impact_pause, _impact_pause + 0.072, elapsed)
 			lean += _impact_lean * pressure
 			target_scale.y *= 1.0 - 0.039 * pressure
+		lean += response.x
+		target_scale.y *= 1.0 - response.y
 		target_rotation += _strike_facing * lean
 		target_position.x += _strike_facing * (38.0*lean+2.0*attack_weight)
 		target_scale.x *= 1.0 + 0.025 * attack_weight
@@ -1251,11 +1298,21 @@ func _update_sprite_motion_pose(tuck: float) -> void:
 		target_rotation -= _push_dir * recoil
 		target_position.x += _push_dir * recoil * 18.0
 		target_scale.y *= 1.0 - recoil * 0.39
-	if _current_anim_name == "gather":
-		var weight := sin(PI*clampf(_fieldwork_remaining/_FIELDWORK_DURATION,0.0,1.0))
-		target_rotation += _reach_dir*weight*0.12
-		target_position.x += _reach_dir*weight*4.0
-		target_scale.y *= 1.0-0.12*weight
+	if _fieldwork_remaining > 0.0 and _current_anim_name == _gesture:
+		var t := 1.0 - _fieldwork_remaining / _visuals.gesture_duration(_gesture)
+		var reach := sin(PI*t)
+		var sink := reach
+		match _gesture:
+			"haul":
+				reach = sin(TAU*t)
+				sink = smoothstep(0.2, 0.6, t) * (1.0 - smoothstep(0.7, 1.0, t))
+			"turn":
+				sink = reach * (0.55 - cos(TAU*t) * 0.65)
+			"fit":
+				sink = -reach * 0.25
+		target_rotation += _reach_dir * reach * 0.14
+		target_position.x += _reach_dir * reach * 7.0
+		target_scale.y *= 1.0 - 0.12*sink
 
 	sprite.rotation = lerp_angle(sprite.rotation, target_rotation, _VISUAL_ROTATION_LERP)
 	sprite.scale = sprite.scale.lerp(target_scale, _VISUAL_SCALE_LERP)
@@ -1336,10 +1393,11 @@ func _has_hidden_oath_target_within(radius: float) -> bool:
 	return false
 
 # Hold the illustrated wrist, not the input window, the slope or the opponent.
-func _meet_blade(hit: Impact) -> void:
+func _meet_blade(hit: Impact, reply := RiderImpact.Reply.NORMAL) -> void:
 	if _impact_at >= 0.0:
 		return
 	_impact_at = _ATTACK_POSE_DURATION - _attack_visual_timer
+	_reply = RiderImpact.Reply.REBOUND if hit.kind == Impact.Kind.ARMOUR else reply
 	_impact_point = hit.point
 	if _blade_draw == BladeDraw.WIDE:
 		_blade_draw = BladeDraw.CLOSE
@@ -1365,6 +1423,10 @@ func _swing_drawing_time() -> float:
 	const FORWARD := 0.13
 	if age < _SWORD_START:
 		return lerpf(0.028, FORWARD, age / _SWORD_START)
+	# Catch the return with the blade still out, rather than drawing the
+	# downward follow-through and snapping the wrist back up on the next tick.
+	if _reply in [RiderImpact.Reply.RETURN, RiderImpact.Reply.LIFT, RiderImpact.Reply.REBOUND]:
+		return lerpf(FORWARD, 0.144, inverse_lerp(_SWORD_START, _SWORD_END, age))
 	# Across a steep chute a shot may enter high and late. Stay level
 	# until the follow-through, without extending the live overlap.
 	if _blade_draw == BladeDraw.HIGH:

@@ -419,6 +419,8 @@ func _parry_volley(boss: Echo) -> bool:
 			# Simulate the last blade still crossing the court at the end
 			# of the recovery timer. It must finish the actual return trip.
 			if not late_edge and storm.shell == 1 and is_instance_valid(blade) and blade.returned:
+				_expect(blade.reply == RiderImpact.Reply.RETURN and boss.rider._reply == RiderImpact.Reply.RETURN,
+					"the rider returns the mountain's blade with the rising guard")
 				storm._enter(T.Mode.RETURN,0.01)
 				late_edge = true
 			if is_instance_valid(blade) and not blade.returned and not blade.is_queued_for_deletion():

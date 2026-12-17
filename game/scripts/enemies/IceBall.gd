@@ -4,6 +4,7 @@ const Impact := preload("res://scripts/systems/BladeImpact.gd")
 const Sparks := preload("res://scripts/effects/SteelContact.gd")
 
 var returned := false
+var reply := RiderImpact.Reply.NORMAL
 var _source := "冰球炮弹"
 
 @export var speed: float = 300.0

@@ -313,6 +313,7 @@ func _weir(jump: bool) -> bool:
 	else:
 		was = valve.wheel.rotation
 	await _tap(KEY_F)
+	_expect(rider._current_anim_name == ("fit" if jump else "turn"), "the hand matches the mechanism: "+flag)
 	await _frames(34)
 	var filling: float = valve.material.get_shader_parameter("pressure")
 	_expect(filling > 0.0 and filling < 1.0, "rising pressure follows the moving part")

@@ -265,6 +265,7 @@ func _shoot(origin: Vector2, aim: Vector2, speed: float, damage: int) -> void:
 	get_parent().add_child(shot)
 	shot.init(aim)
 	shot.as_frost_edge(FROST if phase == 3 else Figure.TINTS[phase-1].lightened(0.48))
+	shot.reply = RiderImpact.Reply.RETURN if phase == 3 else RiderImpact.Reply.LIFT
 	if phase == 3:
 		shot.sprite.scale *= 1.55
 	_echoes = _echoes.filter(is_instance_valid)

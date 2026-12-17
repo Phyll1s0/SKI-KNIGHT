@@ -25,7 +25,13 @@ func _run() -> void:
 	_expect(p.hp==hp-2 and light_speed<0 and p.is_on_floor(), "light melee pushes away on the floor")
 	p.take_damage(16, hit_from, "blocked", RiderImpact.HEAVY)
 	_expect(p.hp==hp-2 and p.velocity.x==light_speed and p._stagger_timer==light_lock, "overlap cannot add damage, stun or impulse")
-	await _frames(98)
+	var recoil_poses := {}
+	for i in 12:
+		await _frames(1)
+		if p._current_anim_name == "hurt":
+			recoil_poses[p.sprite.frame] = true
+	_expect(recoil_poses.size() >= 4, "a hit folds the knees before the rider recovers")
+	await _frames(86)
 	_expect(p._invincible_timer==0 and p.sprite.self_modulate.is_equal_approx(Color.WHITE), "the frost tint expires with protection")
 	p.velocity = Vector2.ZERO
 	p.take_damage(3, hit_from, "hammer", RiderImpact.HEAVY)
@@ -131,11 +137,39 @@ func _run() -> void:
 	p.take_damage(1,p.position-Vector2(25,0),"pellet",RiderImpact.GRAZE)
 	_expect(p._stagger_timer==0 and p.velocity.y>=0 and p.velocity.y<=falling,"airborne projectiles do not reverse a fall or lock steering")
 	await _air_trials(p)
+	await _work_trials(p)
 	p.free()
 	await _frames(130)
 	for fault in failures: push_error(fault)
 	if failures.is_empty(): print("RIDER_RECOVERY_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _work_trials(p: CharacterBody2D) -> void:
+	p.travel_rescue_passage(Vector2(440,376))
+	await _frames(25)
+	var tracks := []
+	for clip in ["fit", "haul", "turn", "gather"]:
+		var poses := []
+		var x := p.position.x
+		p.reach_for_keepsake(p.global_position + Vector2.LEFT * 31, clip)
+		for i in 48:
+			await _frames(1)
+			if p._current_anim_name != clip: continue
+			poses.append(p.sprite.frame)
+			_expect(p.sprite.flip_h and is_equal_approx(x, p.position.x), "face the fitting without moving")
+			_expect(p.sprite.frame not in [4, 42, 48], "work on both bindings")
+			_expect(absf(p.sprite.position.y + p._skis.contact().y - p._skis.foot_y) < 0.02, "work stays on the snow")
+		_expect(poses.size() >= 16 and not tracks.has(poses) and p._current_anim_name == "idle", clip+" has a distinct release")
+		tracks.append(poses)
+	p.reach_for_keepsake(p.global_position, "turn")
+	await _frames(8)
+	Input.action_press("attack")
+	await _frames(2)
+	Input.action_release("attack")
+	_expect(p._current_anim_name == "attack" and p._fieldwork_remaining == 0, "the sword cancels the crank immediately")
+	await _frames(22)
+	_expect(p._current_anim_name != "turn", "the crank does not resume after a cut")
+
 
 func _brake_release_trials(p: CharacterBody2D) -> void:
 	for duration in [1,4,8]:
