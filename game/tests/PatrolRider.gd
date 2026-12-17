@@ -346,15 +346,32 @@ func rime() -> void:
 	await coast(map.active.route.width - 265)
 
 
-func abbey() -> void:
+func _abbey_runout(target: String) -> void:
+	if failed: return
+	var gate = map.active.gates[target]
+	await coast(gate.position.x - 610.0)
+	if failed: return
+	trip._hold([KEY_D])
+	await trip._frames(195)
+	trip._hold([])
+	if InteractionFocus.focused != gate or absf(p.position.x - gate.position.x) >= 70:
+		_fail("skied past " + target)
+
+
+func abbey(miss_vane := false) -> void:
 	if complete: await twin_vanes()
+	if not complete: await _abbey_runout("weather_tower")
 	await door("weather_tower")
 	if complete:
 		await use("abbey_veered", false)
+	else:
+		await _abbey_runout("lee_breach")
 	await door("lee_breach")
 	if complete:
 		await use("tattered_sleeve")
 		await woven_shelter()
+	else:
+		await _abbey_runout("slack_hall")
 	await door("slack_hall")
 	if complete:
 		await door("fold_closet")
@@ -364,10 +381,15 @@ func abbey() -> void:
 		await door("slack_hall")
 	await door("wind_vane_room")
 	await guard("vane_sentinel")
-	await use("abbey_vane")
+	if not miss_vane: await use("abbey_vane")
 	await door("canvas_gully")
 	await door("window_return")
 	await door("sail_spindle")
+	if miss_vane:
+		await use("wind_pivot_free", false)
+		await door("wind_vane_room")
+		await use("abbey_vane")
+		await door("sail_spindle")
 	await use("wind_pivot_free")
 	await door("weather_tower")
 	await use("abbey_veered")

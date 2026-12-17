@@ -3,6 +3,7 @@ extends "res://tests/HomecomingAudit.gd"
 # Full new-slot keyboard run with two detours before their lockkeepers.
 func _run() -> void:
 	pad = false
+	miss_vane = true
 	await super._run()
 	if failures.is_empty(): print("PASS_EXTENSION_AUDIT_OK")
 
@@ -39,7 +40,11 @@ func _cross_highlands() -> void:
 	await _clear(first, KEY_D)
 	_expect(second.beat == second.Beat.PATROL, "only the near reel engages")
 	await _clear(second, KEY_D)
-	await _stop_at(9730)
+	# A first-time rider is likely to hold right until the shore runs out.
+	_hold([KEY_D])
+	await _frames(132)
+	_expect(rider.is_on_floor() and lake.get_node("EastDraft").overlaps_body(rider),
+		"the shore stops both skis inside the updraft without a precision brake")
 	_check_hidden("east_lee", "wind_spur")
 	await _tap(KEY_SPACE)
 	_hold([KEY_S])

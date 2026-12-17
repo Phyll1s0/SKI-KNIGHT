@@ -1,6 +1,7 @@
 extends "res://scripts/patrol/ExpeditionBook.gd"
 
 const Fittings := preload("res://scripts/systems/TrailHardware.gd").Part
+enum Threshold { ROTOR, SAIL, DRUM, BELL }
 
 
 func _init() -> void:
@@ -220,15 +221,15 @@ func _init() -> void:
 		HIDDEN
 	)
 
-	connect_route(nunatak, RIGHT, weather_tower, LEFT)
-	connect_route(weather_tower, RIGHT, lee_breach, LEFT)
-	connect_route(lee_breach, RIGHT, slack_hall, LEFT)
+	marked_pass(nunatak, weather_tower, Threshold.ROTOR)
+	marked_pass(weather_tower, lee_breach, Threshold.SAIL)
+	marked_pass(lee_breach, slack_hall, Threshold.DRUM)
 	connect_route(slack_hall, 1, fold_closet, LEFT)
 	connect_route(fold_closet, RIGHT, blue_transom, LEFT)
-	connect_route(slack_hall, RIGHT, wind_vane_room, LEFT)
-	connect_route(wind_vane_room, RIGHT, canvas_gully, LEFT)
-	connect_route(canvas_gully, RIGHT, window_return, LEFT)
-	connect_route(window_return, RIGHT, sail_spindle, LEFT)
+	marked_pass(slack_hall, wind_vane_room, Threshold.ROTOR)
+	marked_pass(wind_vane_room, canvas_gully, Threshold.SAIL)
+	marked_pass(canvas_gully, window_return, Threshold.ROTOR)
+	marked_pass(window_return, sail_spindle, Threshold.SAIL)
 	connect_route(
 		sail_spindle,
 		RIGHT,
@@ -236,11 +237,13 @@ func _init() -> void:
 		5,
 		"wind_pivot_free",
 		"wind_hatch_reached",
-		{"part": Parts.VANE, "hint": "帆轴没归位。"}
+		{"part": Parts.VANE, "hint": "帆轴没归位。", "landmark": Threshold.DRUM}
 	)
-	connect_route(weather_tower, 2, storm_walk, LEFT, "abbey_veered", "", {"part": Parts.VANE, "hint": "风还在往下灌。"})
-	connect_route(storm_walk, RIGHT, singing_roof, LEFT)
-	connect_route(singing_roof, RIGHT, wake_arch, LEFT, "wake_bell_moving", "", {"hint": "旗手还在听钟。"})
+	connect_route(weather_tower, 2, storm_walk, LEFT, "abbey_veered", "",
+		{"part": Parts.VANE, "hint": "风还在往下灌。", "landmark": Threshold.BELL})
+	marked_pass(storm_walk, singing_roof, Threshold.ROTOR)
+	connect_route(singing_roof, RIGHT, wake_arch, LEFT, "wake_bell_moving", "",
+		{"hint": "旗手还在听钟。", "landmark": Threshold.SAIL})
 	channel(weather_tower, 2, "abbey_veered")
 	stop(
 		weather_tower,
@@ -275,9 +278,9 @@ func _init() -> void:
 	stop(blue_transom, 4, "relic", "abbey_prism")
 	run_to_fork(blue_transom, "abbey_prism", slack_hall, base(slack_hall, 1, 0.63), Passage.SKYLIGHT)
 	stop(wind_vane_room, 4, "guard", "vane_sentinel", "", {"actor": "RedSailCaptain", "at": 0.325})
-	stop(wind_vane_room, 4, "relic", "abbey_vane")
+	var vane := stop(wind_vane_room, 4, "relic", "abbey_vane")
 	stop(canvas_gully, 3, "medicine", "sail_tin")
-	stop(
+	var spindle := stop(
 		sail_spindle,
 		4,
 		"fan",
@@ -285,6 +288,8 @@ func _init() -> void:
 		"西窗松了",
 		{"prop": Fittings.WINCH, "part": Parts.VANE, "needs": "abbey_vane", "verb": "装回", "hint": "轴心空着。"}
 	)
+	# Only an empty spindle exposes the service passage, below the guarded shelf.
+	recall(sail_spindle, spindle, wind_vane_room, vane, "折返")
 	stop(
 		singing_roof,
 		5,

@@ -122,7 +122,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		gate.circuit = world
 		add_child(gate)
 		gates[port.target] = gate
-		if book.chapter in [1, 2] and route.category == Book.MAIN:
+		if (book.chapter in [1, 2] and route.category == Book.MAIN) or book.chapter == 3:
 			preload("res://scripts/patrol/PostBuffer.gd").at_door(self, gate)
 	for feature in route.stops:
 		_place(feature)

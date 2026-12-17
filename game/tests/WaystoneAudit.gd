@@ -67,7 +67,7 @@ func _threshold(map, lane: Dictionary, gate: Dictionary) -> void:
 			_check(door.mouth is Wayside and door.mouth.plate == gate.trailhead, label + " portrait")
 	if gate.get("spine", false):
 		_check(door.mouth is Wayside and door.mouth.plate.is_empty(), label + " main")
-		if map.book.chapter in [1, 4, 5] and map.book.routes.has(gate.target):
+		if map.book.chapter in [1, 3, 4, 5] and map.book.routes.has(gate.target):
 			_check(gate.has("landmark"), label + " internal pass needs a landmark")
 	if gate.has("landmark"):
 		var mine: bool = map.book.chapter == 4
@@ -77,6 +77,10 @@ func _threshold(map, lane: Dictionary, gate: Dictionary) -> void:
 			art = Wayside.POST_ATLAS[gate.landmark]
 			cuts = Wayside.POST_MOUTHS
 			_check(door.mouth.light.get_shader_parameter("destination") != null, label + " next valley")
+		elif map.book.chapter == 3:
+			art = Wayside.ABBEY
+			cuts = Wayside.ABBEY_MOUTHS
+			_check(door.mouth.light.get_shader_parameter("destination") != null, label + " next cloister")
 		var crop: Rect2 = cuts[gate.landmark]
 		_check(door.mouth is Wayside and door.mouth.arch.texture == art
 				and door.mouth.light.get_shader_parameter("base_uv").is_equal_approx(crop.position / art.get_size()),
@@ -385,7 +389,7 @@ func _run() -> void:
 			await get_tree().physics_frame
 	_check(post_rooms.size() == 5, "five distinct interiors on the cedar route")
 	_check(drives.size() == Drive.STATIONS.size() and parked, "all four drives and the delivery")
-	_check(recoveries == 4 and instruments == 4, "all relief passages and instruments")
+	_check(recoveries == 5 and instruments == 4, "all relief passages and instruments")
 	_check(plates.size() == Prints.PLATES.size(), "all assignments")
 	_check(banks == [3, 3], "three ice shores and three wheel galleries: " + str(banks))
 	_check(dawns.get("pale_caldera") == [false, false] and dawns.get("last_orbit") == [true, false]
@@ -396,6 +400,7 @@ func _run() -> void:
 	for ruin in [Slate.CASCADE, Slate.FLYWHEEL, Slate.COLUMN, Slate.SIPHON]:
 		_check(works.has(ruin), "missing district landmark " + str(ruin))
 	_check(landmarks.get(1, 0) >= 18, "nine paired post road crossings")
+	_check(landmarks.get(3, 0) >= 22, "eleven paired abbey crossings")
 	_check(landmarks.get(4, 0) >= 24 and landmarks.get(5, 0) >= 26, "foundry and lunar crossings")
 	for key in Prints.PLATES:
 		_check(plates.get(key, 0) == 2, key + " has a matched entrance and exit")
