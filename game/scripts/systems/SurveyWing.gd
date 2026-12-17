@@ -97,7 +97,7 @@ func _strut(top: Vector2) -> Vector2:
 		if p.y > top.y + 16.0 and p.y < base.y: base = p
 	return base
 
-func _lift(id: String, low: Vector2, high: Vector2, flag := "", postal := false) -> Node2D:
+func _lift(id: String, low: Vector2, high: Vector2, flag := "", postal := false, shore := false) -> Node2D:
 	var carriage := HOIST.instantiate()
 	carriage.name = id
 	carriage.position = low + Vector2.DOWN * 10
@@ -109,6 +109,10 @@ func _lift(id: String, low: Vector2, high: Vector2, flag := "", postal := false)
 	carriage.two_way_call = true
 	carriage.activation_flag = flag
 	carriage.postal_hoist = postal
+	if shore:
+		carriage.shore_winch = true
+		carriage.upper_station_offset = 179
+		carriage.lower_headframe = false
 	add_child(carriage)
 	return carriage
 

@@ -6,6 +6,7 @@ const Finds := preload("res://scripts/systems/TrailFinds.gd")
 const Relics := Finds.Relics
 const Reward := preload("res://scripts/systems/BossRewardPickup.gd")
 const Marks := preload("res://scripts/systems/HiddenCache.gd")
+const Relay := preload("res://scripts/patrol/MailRelay.gd")
 const Slot := EquipmentManager.Slot
 const INSTALLED := {
 	"viaduct_last_mailbag": "viaduct_mail_delivered",
@@ -44,6 +45,9 @@ const PART_TEXT := {
 
 static func contents() -> Dictionary:
 	var stacks := {}
+	var mail := Relay.carried()
+	if mail > 0:
+		stacks.post_relay = _item("雪松邮袋", "", "袋口别着半张药签。\n封蜡上的小号角，和红橇上的一模一样。", mail)
 	for slot: EquipmentManager.Slot in EquipmentManager.REFITS:
 		var amount := EquipmentManager.parts_available(slot)
 		if amount > 0:

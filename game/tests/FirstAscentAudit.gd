@@ -99,16 +99,22 @@ func _run() -> void:
 	_expect(GameManager.player_hp == before, "the winch is outside patrol reach")
 	if not await _guarded_gallery(): return
 	if not await _climb_haul(): return
+	if not await _beat_lock(): return
+	for fault in failures: push_error(fault)
+	if failures.is_empty(): print("FIRST_ASCENT_AUDIT_OK")
+	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _beat_lock() -> bool:
 	await _stop_at(696)
 	await _tap(KEY_F)
-	if not await _watch_lynx(): return
+	if not await _watch_lynx(): return false
 	if GameManager.current_room_id != "star_vault" or GameManager.player_level != 1:
 		_fail("expected an unlevelled first duel")
-		return
+		return false
 	await _duel()
 	if not GameManager.has_story_flag("boss1_defeated"):
 		_fail("first ascent failed in the vault")
-		return
+		return false
 	for tick in 160:
 		if GameManager.has_story_flag("boss1_defeated") and rider.is_on_floor(): break
 		await _frames(1)
@@ -120,15 +126,14 @@ func _run() -> void:
 	await _watch_upgrade("平行式")
 	await _frames(55)
 	await _leave_haul()
+	_expect(not rider.get_parent().has_node("EastCirque/PassBuffer"), "the eastern road opens with the first lock")
 	await _stop_at(8140)
 	await _tap(KEY_F)
 	await _frames(72)
 	await _ride_glacier_lift()
 	_hold([])
 	await _frames(112)
-	for fault in failures: push_error(fault)
-	if failures.is_empty(): print("FIRST_ASCENT_AUDIT_OK")
-	get_tree().quit(0 if failures.is_empty() else 1)
+	return true
 
 # A rendered intro can end between physics ticks. Wait for the actual tell,
 # not a fixed movie duration that sometimes drops us into an active hit.
@@ -316,12 +321,18 @@ func _balloon() -> void:
 	await _stop_at(5195)
 	await _tap(KEY_F)
 	_expect(GameManager.has_story_flag("cirque_matches"), "red tent yields matches")
+	await _ride_balloon()
+
+func _reach_balloon() -> void:
 	await _stop_at(6440)
 	await _tap(KEY_SPACE)
 	for frame in 150:
 		if rider.position.y < 350: break
 		await _frames(1)
 	await _stop_at(7020)
+
+func _ride_balloon() -> void:
+	await _reach_balloon()
 	await _tap(KEY_F)
 	await _frames(40)
 	await _tap(KEY_F)
@@ -368,6 +379,9 @@ func _take_hatch() -> bool:
 func _climb_haul() -> bool:
 	await _balloon()
 	if not await _take_hatch(): return false
+	return await _ride_haul()
+
+func _ride_haul() -> bool:
 	await _stop_at(3778)
 	await _tap(KEY_F)
 	await _frames(9)

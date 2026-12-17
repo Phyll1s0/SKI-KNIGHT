@@ -82,7 +82,7 @@ func build(map: Node2D, definitions: Array[Dictionary], inner_door: Vector2) -> 
 	var hatch := map.get_node("SledHatch")
 	hatch.unlock_flag = latch
 	hatch.missing_part = "销孔空着"
-	hatch.socket = Relics.mount(hatch,Relics.PIN,Vector2(58,-86),53)
+	hatch.socket = Relics.mount(hatch,Relics.PIN,Vector2(50,-51),38)
 	hatch._refresh()
 	for room in rooms:
 		if room.id == "cirque_pass":

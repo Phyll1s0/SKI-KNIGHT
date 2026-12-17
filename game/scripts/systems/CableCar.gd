@@ -20,6 +20,8 @@ const WHEEL_RADIUS := 23.0
 @export var upper_station_offset := 0.0
 @export var lower_headframe := true
 @export var postal_hoist := false
+@export var shore_winch := false
+var wait_for_release := false
 var _boarded := 0.0
 var _elapsed := 0.0
 var _recalled := false
@@ -107,6 +109,10 @@ func _ready_to_depart(rider: CharacterBody2D, delta: float) -> bool:
 	var half_deck: Vector2 = $Col.shape.size * $Col.global_scale.abs() * 0.5
 	var aboard := rider.is_on_floor() and absf(offset.x) < half_deck.x - 4.0 \
 		and absf(offset.y + half_deck.y + 24.0) < 7.0 and absf(rider.velocity.x) < 85.0
+	# The spillway buffer can stop the skis while the rider still holds
+	# forward. Don't carry that input over the low rail as the deck rises.
+	if wait_for_release and not Input.is_action_pressed("brake"):
+		aboard = aboard and is_zero_approx(Input.get_axis("move_left", "move_right"))
 	_boarded = _boarded + delta if aboard else 0.0
 	_lantern.self_modulate = Color("#acbdca").lerp(Color(1.6,1.3,0.84),clampf(_boarded/0.32,0,1))
 	return _boarded >= 0.32
@@ -155,7 +161,7 @@ func _build_rig() -> void:
 	var span := _end - _start
 	# Only through cableways keep a fixed line below the moving deck.
 	# The mail hoists start at opposite ends of the same kind of shaft.
-	if postal_hoist or activation_flag == SUMMIT or (has_node("UpperMount") and is_zero_approx(span.x)):
+	if postal_hoist or shore_winch or activation_flag == SUMMIT or (has_node("UpperMount") and is_zero_approx(span.x)):
 		_shaft = track
 		var axle := head + (span if span.y < 0 else Vector2.ZERO)
 		track.draw.connect(_draw_hoist.bind(axle))
@@ -254,7 +260,7 @@ func _seat_stations() -> void:
 			if hit.is_empty() or hit.normal.y > -0.5 or hit.collider is AnimatableBody2D: continue
 			if hit.collider.is_in_group("fracture_ice"): continue
 			var depth: float = hit.position.y - at.y
-			if activation_flag == SUMMIT:
+			if activation_flag == SUMMIT or (shore_winch and upper and dx > 0.0):
 				_fit_return_stop(anchor, dx, depth, upper)
 				break
 			# The axle is 22% below the cap in the painted terminal.

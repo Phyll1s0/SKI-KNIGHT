@@ -3,6 +3,7 @@ extends "res://scripts/systems/InteractionTarget.gd"
 const Objects := preload("res://scripts/patrol/SideGoods.gd")
 const Console := preload("res://scripts/patrol/WindChest.gd")
 const Drive := preload("res://scripts/patrol/RidgeDrive.gd")
+const Valve := preload("res://scripts/patrol/RimeValve.gd")
 const Instrument := preload("res://scripts/patrol/TrailInstrument.gd")
 const Timber := preload("res://scripts/patrol/Timber.gd")
 const Relics := preload("res://scripts/systems/TrailRelics.gd")
@@ -56,6 +57,9 @@ func _ready() -> void:
 		_:
 			if data.flag in Drive.STATIONS:
 				main = Drive.new()
+				add_child(main)
+			elif data.flag in ["rime_inlet", "rime_balanced"]:
+				main = Valve.new()
 				add_child(main)
 			else:
 				main = _mount(data.prop)
@@ -124,7 +128,7 @@ func _changed(flag: String, active: bool) -> void:
 
 
 func _apply() -> void:
-	if main is Drive:
+	if main is Drive or main is Valve:
 		main.refresh(_fits(), taken)
 		return
 	if data.kind == "relay":
@@ -243,6 +247,8 @@ func use_focused() -> void:
 	rider.reach_for_keepsake(global_position)
 	if data.has("story"):
 		StoryLogManager.record_entry(data.flag, data.label, data.story, place, data.get("paper", "遗物"), false)
+		if data.flag == "undelivered_mail":
+			preload("res://scripts/patrol/MailRelay.gd").add_receipt()
 	if data.kind == "sled":
 		get_parent().release_sled(position)
 	GameManager.set_story_flag(data.flag)

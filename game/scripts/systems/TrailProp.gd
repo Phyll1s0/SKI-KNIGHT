@@ -34,6 +34,9 @@ func _ready() -> void:
 			region = _region_for_map(map_name)
 			_indoors = map_name == "IntroCabin"
 			const Clearing := preload("res://scripts/systems/BellClearing.gd")
+			if map_name == "GlacierMaze" and kind == Kind.ENTRANCE and get_parent().name in [&"TrailMouth", &"SledHatch"]:
+				_fit_ice_house(get_parent().name == &"SledHatch")
+				return
 			if map_name in ["TestMap", "PackTraverse"] and Clearing.SIGNS.has(get_parent().name):
 				Clearing.set_mark(self, get_parent().name)
 				_bank_props = true
@@ -215,6 +218,25 @@ func _fit_post_hut(cell: int) -> void:
 	_window.set_shader_parameter("center", Vector2(0.50, 0.80 if cell < 2 else 0.73))
 	_window.set_shader_parameter("aperture", Vector2(0.224, 0.37))
 	_window.set_shader_parameter("tuck_sides", false)
+
+
+func _fit_ice_house(haul: bool) -> void:
+	# A short arch under the west trestle and a full lintel at the sled pass.
+	# The hanging lamps are already painted into both frames.
+	get_parent().get_node("Bell").hide()
+	texture = preload("res://assets/generated/foregrounds/wayside_works.webp")
+	centered = false
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	vframes = 2
+	hframes = 2
+	frame = 0 if haul else 1
+	# The downhill foot of the camp arch rests on the flat below the lip.
+	offset = Vector2(-309, -566 if haul else -496)
+	scale = Vector2.ONE * (0.29 if haul else 0.185)
+	_install_barrier(false)
+	barrier.scale = Vector2(1.14, 0.88)
+	var view := "glacier_gorge.webp" if haul else "ice_aqueduct.webp"
+	glimpse(load("res://assets/generated/backgrounds/" + view), Vector2(0.55, 0.56), Vector2(0.23, 0.36))
 
 
 func _fit_post_gate() -> void:

@@ -140,6 +140,9 @@ func _check_pack(map) -> void:
 	SaveSystem.save()
 	SaveSystem.select_slot(2)
 	GameManager.add_gold(134)
+	for leg in Pack.Relay.LEGS:
+		GameManager.set_story_flag("mail_lifted_" + leg)
+	GameManager.set_story_flag("mail_sent_wind_fir")
 	for id in Pack.Finds.ITEMS:
 		GameManager.set_story_flag(id)
 	GameManager.has_suit_fragment = true
@@ -154,6 +157,8 @@ func _check_pack(map) -> void:
 		"one icon per find even with two waxes and five markers")
 	_expect(bag.entries.size() > bag.COUNT and not bag.entries.has("cirque_cloud_spurs")
 		and not bag.entries.has(Pack.Finds.Hardware.SUN_BEARING), "equipment and mounted survey plates stay out")
+	_expect(bag.entries.count("post_relay") == 1 and bag.stacks.post_relay.amount == 2,
+		"only undelivered mail travels in one stack")
 	_expect("highland_wind_trace" in bag.entries and "foundry_return_chime" in bag.entries
 		and "hidden_cache_chain_memory" in bag.entries, "both signal clues and the survey box travel with the rider")
 	var visited := {}
@@ -185,6 +190,9 @@ func _check_pack(map) -> void:
 	await _press(KEY_B)
 	_expect(bag.wallet.text == "134" and bag.entries.size() == visited.size(), "reopen the populated save")
 	await _press(KEY_B)
+	for leg in Pack.Relay.LEGS:
+		GameManager.set_story_flag("mail_sent_" + leg)
+	_expect(not Pack.contents().has("post_relay"), "handing off the last bag frees the slot")
 	_expect(EquipmentManager.parts_available(Slot.SNOWBOARD) == 2 and EquipmentManager.refit(Slot.SNOWBOARD)
 		and Pack.contents().wax.amount == 1 and EquipmentManager.refit(Slot.SNOWBOARD)
 		and not Pack.contents().has("wax"), "the same wax stays visible until the last fitting")

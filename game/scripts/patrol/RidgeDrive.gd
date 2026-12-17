@@ -61,7 +61,9 @@ func _ready() -> void:
 	gear.position = (BEARING[assembly] - Vector2(stone.get_center().x, stone.end.y)) * ratio + Vector2.DOWN * Land.SINK
 	gear.scale = Vector2.ONE * ratio * RATIO[assembly]
 	add_child(gear)
-	socket = Gear.mount(self, bench.data.part, _seat(), 31.0)
+	# Only the upstream column takes the dial. This wheel needs water.
+	if assembly != WATER:
+		socket = Gear.mount(self, bench.data.part, _seat(), 31.0)
 
 
 func _seat() -> Vector2:
@@ -108,19 +110,21 @@ func _process(delta: float) -> void:
 	var power := lerpf(brass, 1.0, ease)
 	plinth.modulate = Color("#a0b3c3").lerp(Color.WHITE, power)
 	gear.modulate = Color("#566578").lerp(Color(1.18, 1.11, 0.98), power)
-	socket.visible = elapsed < 0.53
-	if socket.visible:
-		var seat := smoothstep(0.04, 0.53, elapsed)
-		socket.position = _seat() + Vector2(0, -sin(PI * seat) * 10)
-		socket.rotation = 0.14 * jolt
-		socket.modulate = Color("#ffedba") if supplied else Color("#b2c8dc")
-		socket.modulate.a = (1.0 - seat) * (1.0 if supplied else 0.69 + 0.31 * resistance)
+	if socket:
+		socket.visible = elapsed < 0.53
+		if socket.visible:
+			var seat := smoothstep(0.04, 0.53, elapsed)
+			socket.position = _seat() + Vector2(0, -sin(PI * seat) * 10)
+			socket.rotation = 0.14 * jolt
+			socket.modulate = Color("#ffedba") if supplied else Color("#b2c8dc")
+			socket.modulate.a = (1.0 - seat) * (1.0 if supplied else 0.69 + 0.31 * resistance)
 	match assembly:
 		WATER, WIND:
 			var speed := 1.07 if assembly == WATER else -1.91
 			phase = fposmod(phase + speed * delta * ease, TAU)
 			gear.rotation = phase + 0.085 * jolt
 			if flow:
+				flow.set_shader_parameter("primed", supplied)
 				flow.set_shader_parameter("pressure", ease)
 				flow.set_shader_parameter("phase", phase * 3.0)
 		BELL:

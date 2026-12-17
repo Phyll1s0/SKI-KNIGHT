@@ -1,5 +1,7 @@
 extends "res://scripts/systems/InteractionTarget.gd"
 
+signal collected
+
 const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHelper.gd")
 const _TRAIL_CACHE_IDS: Array[String] = [
 	"hidden_cache_training_peak",
@@ -130,6 +132,7 @@ func _open_cache() -> void:
 			GameManager.set_story_flag(_BLONDE_SKIN_UNLOCK_FLAG)
 			GameManager.add_gold(_TRAIL_COMPLETE_GOLD)
 			effect = HAIR
+	collected.emit()
 	SaveSystem.save()
 	if _resolved_cache_id == "cirque_cloud_spurs":
 		NotificationManager.record_entry(reward, cache_description)
@@ -150,8 +153,9 @@ func _apply_open_visuals(animate := true) -> void:
 		var token := Relics.icon(Relics.GOODS[_resolved_cache_id][0])
 		visual_root.texture = token.atlas
 		visual_root.region_rect = token.region
-		visual_root.scale = Vector2.ONE * 57.0 / token.get_height()
-		visual_root.offset = Vector2.UP * token.get_height() * 0.5
+		if not animate or not _opened:
+			visual_root.scale = Vector2.ONE * 57.0 / token.get_height()
+			visual_root.offset = Vector2.UP * token.get_height() * 0.5
 		visual_root.visible = not _opened or animate
 		if _opened and animate:
 			var lift := create_tween().set_parallel()

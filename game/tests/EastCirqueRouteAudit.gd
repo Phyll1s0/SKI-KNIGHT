@@ -33,9 +33,16 @@ func _run() -> void:
 	await _ski(p,5385)
 	_expect(absf(p.position.x-5385)<25 and GameManager.current_room_id=="cirque_bivouac","unbroken valley floor reaches the bivouac: "+str(p.position))
 	_expect(GameManager.respawn_scene==SCENE.resource_path and absf(GameManager.respawn_position.x-5390)<1,"shelter is a real checkpoint")
+	p.travel_rescue_passage(GameManager.respawn_position)
+	await _frames(180)
+	_expect(p.is_on_floor() and absf(p.position.x-5390)<3,"the skier can wait at the tent without braking")
 	_expect(not GameManager.is_room_discovered(SCENE.resource_path,"cirque_core"),"passing underneath does not discover the sample pocket")
+	await _ski(p,8140)
+	_expect(absf(p.position.x-8140)<25 and p.position.y>595 and GameManager.player_hp==hp,"ordinary skiing reaches the return door without jumping or taking damage: "+str(p.position))
+	await _hop_toward("move_right", 44)
 	await _ski(p,8300)
-	_expect(absf(p.position.x-8300)<25 and p.position.y>595 and GameManager.player_hp==hp,"ordinary skiing crosses the entire basin without jumping or taking damage: "+str(p.position))
+	_expect(absf(p.position.x-8300)<25 and InteractionFocus.focused != map.get_node("EastCirque/PassSnowDoor"),
+		"the low timber is jumpable and the locked grille does not offer to enter the tunnel")
 	_expect(get_tree().current_scene==map and not map.get_node("PortalToBlizzard")._is_unlocked(),"eastern boundary cannot advance the chapter before the boss")
 	_expect(GameManager.is_room_discovered(SCENE.resource_path,"cirque_ascent") and not GameManager.is_room_discovered(SCENE.resource_path,"cirque_balloon"),
 		"following the lower stream charts the ascent but not the balloon cliff")

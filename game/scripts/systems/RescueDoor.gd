@@ -7,6 +7,7 @@ var missing_part := ""
 var socket: Sprite2D
 var rider: CharacterBody2D
 var into_wall := false
+var left_reach := 87.0
 var right_reach := 87.0
 var timber_hatch := false
 var wayfinder := false
@@ -58,7 +59,10 @@ func locked() -> bool:
 	return not unlock_flag.is_empty() and not GameManager.has_story_flag(unlock_flag)
 
 func can_focus() -> bool:
-	return is_instance_valid(rider) and not rider.is_traversing_depth() and (not into_wall or rider.is_on_floor()) and rider.global_position.x-global_position.x > -87 and rider.global_position.x-global_position.x < right_reach and absf(rider.global_position.y-global_position.y) < 85
+	if not is_instance_valid(rider) or rider.is_traversing_depth() or (into_wall and not rider.is_on_floor()):
+		return false
+	var gap := rider.global_position - global_position
+	return gap.x > -left_reach and gap.x < right_reach and absf(gap.y) < 85.0
 
 func use_focused() -> void:
 	if not can_focus() or not is_instance_valid(other):
@@ -89,7 +93,9 @@ func _flag_changed(flag: String, _value: bool) -> void:
 func _refresh() -> void:
 	if socket:
 		socket.modulate = Color(0.22,0.28,0.35,0.8) if locked() else Color.WHITE
-	if mouth != null: mouth.set_barred(locked())
-	$Bell.latched = locked() and not opens_from_here
-	var action := "抬闩" if locked() and opens_from_here else ("察看" if locked() else passage_verb)
+	var barred := locked() and not opens_from_here
+	if mouth != null: mouth.set_barred(barred if timber_hatch else locked())
+	$Bell.latched = barred
+	var action := "察看" if barred else passage_verb
+	if locked() and opens_from_here and not timber_hatch: action = "抬闩"
 	prompt_label.text = action
