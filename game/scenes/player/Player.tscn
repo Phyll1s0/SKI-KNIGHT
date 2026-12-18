@@ -32,7 +32,8 @@ script = ExtResource("skis")
 [node name="RiderContact" type="Area2D" parent="."]
 collision_layer = 0
 collision_mask = 4
-monitorable = false
+; Keep the contact sensor dynamic so it can see static ice turrets as well.
+monitorable = true
 
 [node name="Shape" type="CollisionShape2D" parent="RiderContact"]
 shape = SubResource("RectangleShape2D_body")

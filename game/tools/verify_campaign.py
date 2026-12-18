@@ -16,7 +16,7 @@ SUITES = {
              "TrailLab", "BellChronicle", "AtlasCourse", "MailCoach", "Waystone", "BookPin",
              "GrandTour", "WhiteNight", "RidgeFloor", "RidgeJourney", "PassExtension", "CourseRun", "PostRun", "CompassJourney", "WindPace"),
     "animation": ("VisualAudio", "Blade", "EnemyState", "RiderRecovery", "LatePatrol",
-                  "RegionalRoster", "AlpineDuel", "FoundryCombat", "Workshop", "MotionContinuity"),
+                  "RegionalRoster", "BodyContact", "AlpineDuel", "FoundryCombat", "Workshop", "MotionContinuity"),
 }
 
 

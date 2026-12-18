@@ -40,6 +40,8 @@ const EARLY_CONTENT: Array[Dictionary] = [
 var session_active: bool = false
 var _lab_pause_msec := -1
 var events: Array[Dictionary] = []
+# Bounded by creature types, independent of the 30-minute event trace.
+var contact_totals := {}
 var last_report: Dictionary = {}
 var last_report_paths: Dictionary = {}
 
@@ -83,12 +85,26 @@ func _process(_delta: float) -> void:
 		finalize_report("automatic_30_minute_snapshot")
 
 
+func _write_contacts() -> void:
+	if contact_totals.is_empty():
+		return
+	# A continued game doesn't have a new-save trace. Keep only the latest outing.
+	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(REPORT_DIRECTORY)) != OK:
+		return
+	var file := FileAccess.open(REPORT_DIRECTORY + "/latest_contacts.json", FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify(contact_totals, "\t"))
+
+
 func _exit_tree() -> void:
+	_write_contacts()
 	if session_active and get_elapsed_seconds() >= 5.0:
 		finalize_report("quit_before_30_minutes")
 
 
 func start_new_save_session() -> void:
+	_write_contacts()
+	contact_totals.clear()
 	_retry_room = ""
 	events.clear()
 	last_report.clear()
@@ -122,6 +138,8 @@ func resume_from_lab() -> void:
 	session_active = true
 
 func discard_session() -> void:
+	_write_contacts()
+	contact_totals.clear()
 	_lab_pause_msec = -1
 	session_active = false
 	_session_start_msec = -1
@@ -143,9 +161,26 @@ func record_brake(speed: float) -> void:
 	if session_active and _events_of_type("first_brake").is_empty():
 		_record_event("first_brake", {"speed":roundi(speed),"device":KeybindManager.input_device()})
 
-func record_hit(source: String, damage: int) -> void:
-	if session_active and damage > 0:
-		_record_event("hit", {"source":source,"damage":damage,"hp":GameManager.player_hp})
+func record_hit(source: String, damage: int, body: Node = null, raw := 0, adjusted := 0) -> void:
+	if damage <= 0 or GameManager.developer_mode_enabled or _lab_pause_msec >= 0:
+		return
+	var detail := {"source":source,"damage":damage,"hp":GameManager.player_hp}
+	if body != null:
+		var path := body.scene_file_path
+		if path.is_empty():
+			path = body.get_script().resource_path if body.get_script() else str(body.name)
+		var kind := path.get_file().get_basename()
+		if not contact_totals.has(kind):
+			contact_totals[kind] = {"hits":0, "raw":0, "absorbed":0, "excess":0, "lost_hp":0}
+		var row: Dictionary = contact_totals[kind]
+		row.hits += 1
+		row.raw += raw
+		row.absorbed += raw - adjusted
+		row.excess += adjusted - damage
+		row.lost_hp += damage
+		detail.merge({"contact":kind, "raw":raw, "adjusted":adjusted})
+	if session_active:
+		_record_event("hit", detail)
 
 func record_death(cause: String, world_position: Vector2) -> void:
 	if not session_active:
@@ -231,6 +266,7 @@ func build_report(reason: String = "preview") -> Dictionary:
 		"navigation_notes": navigation_notes,
 		"purchases": purchases,
 		"level_progress": level_events,
+		"contacts": contact_totals.duplicate(true),
 		"events": events.duplicate(true),
 	}
 

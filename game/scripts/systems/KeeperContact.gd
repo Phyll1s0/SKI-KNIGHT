@@ -45,4 +45,4 @@ func _pulse() -> void:
 	var boss = get_parent()
 	if boss._is_dead or boss._narrative_intro_active or boss._combat_grace_timer>0: return
 	if boss.has_method("has_solid_body") and not boss.has_solid_body(): return
-	target.take_damage(damage,boss.global_position,"守锁者碰撞",RiderImpact.LIGHT)
+	target.take_damage(damage,boss.global_position,"守锁者碰撞",RiderImpact.LIGHT,boss)

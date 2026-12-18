@@ -26,6 +26,7 @@ func _run() -> void:
 	StoryLogManager.reset()
 	_gates()
 	_check_drift()
+	_check_crossfire()
 	await _rematch()
 	await _return_after_loss(false)
 	await _return_after_loss(true)
@@ -35,6 +36,42 @@ func _run() -> void:
 		for failure in failures:
 			push_error("WHITE_NIGHT: " + failure)
 	get_tree().quit(int(not failures.is_empty()))
+
+
+func _check_crossfire() -> void:
+	var rider := CharacterBody2D.new()
+	var storm := T.new()
+	add_child(rider)
+	rider.add_child(storm)
+	rider.position = Vector2(T.CENTER,T.BED-24)
+	storm.form(rider,rider.position)
+	storm.anchor = Vector2(T.CENTER-435,-302)
+	storm._wave = true
+	storm._round = 1
+	storm._hazard()
+	_expect(not storm._backwash, "the first wave teaches a single jump")
+	storm._late = true
+	storm._crossing = true
+	storm._hazard()
+	var origin := storm._backwash_origin
+	_expect(storm._backwash and storm._backwash_dir == -storm._wind_dir
+		and storm._backwash_at - T.SHEAR_TIME >= 0.74, "reverse surge allows a second jump")
+	for side in [-1.0,1.0]:
+		_expect(storm._return_side(T.CENTER+side*710,side,360) == side,
+			"do not pin the rider at the outer wall")
+	storm._high = true
+	storm._volley()
+	storm._prime_crest()
+	var crest := storm._crest
+	rider.position.x += 100
+	storm._shoot()
+	_expect(origin == storm._backwash_origin and crest.y < 0 and storm._breakers[0].x == crest.x
+		and storm._breakers[0].y < 0, "the low crest launches at its tell, not at the moving rider")
+	storm.shell = 1
+	_expect(storm.return_edge(true) and storm._breakers.is_empty() and storm._fall_age >= T.FALL_END,
+		"no crossfire during a broken shell")
+	storm.free()
+	rider.free()
 
 
 func _check_drift() -> void:
@@ -390,6 +427,13 @@ func _threshold(boss: Echo, next: int, pause := false) -> void:
 func _locks(boss: Echo) -> void:
 	# A blade can always reach an unsealed form. Landing it on the bell
 	# once is stronger than pressing through the frost that follows it.
+	var phrase := boss._phrase
+	boss._phrase = 1
+	var earlier := boss._cast_beat(1)
+	boss._phrase = 2
+	_expect(boss._cast_beat(1) - earlier > 0.25 and boss._cast_beat(2) - boss._cast_beat(1) >= 0.53,
+		"a delayed middle blade still leaves time for another guard")
+	boss._phrase = phrase
 	var start := boss.hp
 	_expect(not boss.take_damage(30) and boss.hp < start, "a glancing hit is not a miss")
 	var guarded := start - boss.hp

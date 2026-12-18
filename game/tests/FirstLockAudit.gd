@@ -24,6 +24,7 @@ func _run() -> void:
 	patrol.position = p.position + Vector2.UP * 32
 	m.add_child(patrol)
 	patrol.set_physics_process(false)
+	PlaytestTelemetry.start_new_save_session()
 	var hp := GameManager.player_hp
 	var shelf := StaticBody2D.new()
 	shelf.position = p.position + Vector2.UP * 17
@@ -48,6 +49,10 @@ func _run() -> void:
 	patrol.position = p.position
 	await _frames(8)
 	_expect(GameManager.player_hp == hp - 34, "helmet absorbs 30 percent on the second crossing")
+	var contacts: Dictionary = PlaytestTelemetry.build_report().contacts
+	_expect(contacts.get("SnowmanSoldier") == {"hits":2,"raw":40,"lost_hp":34,"absorbed":6,"excess":0},
+		"no extra charge through the shelf, invulnerability or sustained overlap")
+	PlaytestTelemetry.discard_session()
 	Input.action_release("brake")
 	patrol.queue_free()
 	GameManager.gain_exp(299)
