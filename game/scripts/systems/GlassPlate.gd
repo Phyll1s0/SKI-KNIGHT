@@ -67,6 +67,7 @@ func _init() -> void:
 	z_index = -1
 
 func _ready() -> void:
+	add_to_group("story_point")
 	camera = mount(self, CAMERA, Vector2.DOWN * 4, 116)
 	slide = mount(self, SLIDE, Vector2(-18,-78), 38)
 	slide.rotation = -0.1
@@ -74,11 +75,14 @@ func _ready() -> void:
 	if not slide.visible: camera.self_modulate = Color("#acc3ce")
 	prompt_label.text = "取片"
 
+func is_unread() -> bool:
+	return not StoryLogManager.is_read(entry)
+
 func approach_radius() -> float:
-	return 99.0 if not StoryLogManager.is_read(entry) else 0.0
+	return 99.0 if is_unread() else 0.0
 
 func can_focus() -> bool:
-	return is_instance_valid(rider) and rider.is_on_floor() and not rider.is_traversing_depth() \
+	return is_unread() and is_instance_valid(rider) and rider.is_on_floor() and not rider.is_traversing_depth() \
 		and within_reach(rider, approach_radius())
 
 func use_focused() -> void:
@@ -86,6 +90,9 @@ func use_focused() -> void:
 	rider.reach_for_keepsake(global_position)
 	if not StoryLogManager.record_entry(entry,title,caption,place,"底片"): return
 	SoundManager.play_narrative_chime()
+	if can_develop() and not GameManager.has_story_flag("aurora_homecoming"):
+		var hud := get_tree().current_scene.get_node_or_null("HUD")
+		if hud: hud.show_echo("五张底片叠在一起，雪峰上露出一道断冠。", "月背")
 	var draw_out := create_tween().set_trans(Tween.TRANS_SINE)
 	draw_out.tween_property(slide,"position:y",-148.0,0.31).set_ease(Tween.EASE_OUT)
 	draw_out.parallel().tween_property(slide,"scale",slide.scale*1.75,0.31)

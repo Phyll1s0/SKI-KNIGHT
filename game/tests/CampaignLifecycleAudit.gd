@@ -163,12 +163,26 @@ func _run() -> void:
 	_expect(GameManager.sighted_places.is_empty(),"overwriting a game starts without stamps")
 	_expect(GameManager.gold == 0 and not GameManager.has_story_flag("final_boss_defeated"), "confirmed fresh game resets progress")
 	_expect(GameManager.player_max_hp==100 and not GameManager.has_story_flag(GameManager.HOME_COMPASS),"fresh rider does not inherit either compass")
+	_check_pickup_saves(get_tree().current_scene.get_node("Player"))
 	SoundManager._release_all_audio_for_shutdown()
 	await _frames(180)
 	for issue in failures:
 		push_error(issue)
 	if failures.is_empty(): print("CAMPAIGN_LIFECYCLE_AUDIT_OK")
 	get_tree().quit(int(not failures.is_empty()))
+
+func _check_pickup_saves(player: Node) -> void:
+	var skill := preload("res://scenes/systems/SkillPickup.tscn").instantiate()
+	add_child(skill)
+	skill._on_body_entered(player)
+	_expect(SaveSystem._read_slot().skills.ice_blade, "ice blade saved before the pickup fades")
+	var lens := preload("res://scenes/systems/EquipmentPickup.tscn").instantiate()
+	lens.slot = EquipmentManager.Slot.GOGGLES
+	add_child(lens)
+	lens._try_collect(player)
+	var slot := SaveSystem._read_slot()
+	_expect(slot.equipment.goggles == 1 and slot.equipment_progress.goggles == 1, "first goggles banked before leaving")
+
 
 func _check_interruption() -> void:
 	var path := SaveSystem.SAVE_PATH

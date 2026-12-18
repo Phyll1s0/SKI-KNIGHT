@@ -112,6 +112,9 @@ func _options() -> void:
 	get_viewport().push_input(rightEvent)
 	_expect(not combat.get_global_rect().intersects(ambience.get_global_rect()), "separate attack mix row")
 	combat.value = 0
+	_expect(not TrailOptions._write_delay.is_stopped(), "several slider changes queue a single pending write")
+	await _frames(20)
+	_expect(TrailOptions._write_delay.is_stopped(), "debounce runs even in the pause menu")
 	var saved := ConfigFile.new()
 	_expect(saved.load(TrailOptions.FILE)==OK and saved.get_value("options","combat")==0.0,
 			"combat mute persists")
@@ -150,6 +153,8 @@ func _options() -> void:
 	_expect(pack_row, "the default backpack trigger is visible without scrolling")
 	var initial: float = pad.sensitivity_slider.value
 	pad.sensitivity_slider.value = 0.91
+	pad.sensitivity_slider.drag_ended.emit(true)
+	_expect(TrailOptions._write_delay.is_stopped(), "drag release flushes without waiting")
 	_expect(pad.sensitivity_slider.has_focus() and is_equal_approx(InputMap.action_get_deadzone("move_left"),0.09),"increasing sensitivity reduces dead zone")
 	pad.sensitivity_slider.value = initial
 	pad.close_panel()

@@ -47,6 +47,7 @@ func _run() -> void:
 	var start := SaveSystem.capture_progress().duplicate(true)
 	await _enter()
 	_expect(not cabin.has_node("Supper"),"no endgame props at the start")
+	_expect(cabin.get_node("HearthLamp").position.x == cabin.get_node("SavePointStart").position.x, "a lamp marks the hearth stop")
 	await _leave()
 	for id in ["boss1_defeated","boss2_defeated","boss3_defeated","final_boss_defeated",Fate.HOME]:
 		GameManager.set_story_flag(id)
@@ -83,6 +84,11 @@ func _run() -> void:
 			_expect(table._bells.size() == 5,"five bells on the window")
 		if tier == 3:
 			await _test_camera()
+			for volume in Fate.Book.VOLUMES:
+				for id in volume.slots:
+					if not StoryLogManager.is_read(id):
+						StoryLogManager.record_entry(id,id,"灯火","山脚小屋","记录",false,false)
+			_expect(table.has_node("Colophon"), "the last page binds at the table without a reload")
 		await _leave()
 	var slot := SaveSystem.read_slot(SaveSystem.active_slot)
 	SaveSystem.apply_progress(slot,true)
@@ -124,7 +130,10 @@ func _test_camera() -> void:
 	GameManager.set_story_flag(SKIN)
 	var strength := GameManager.player_attack
 	var coins := GameManager.gold
+	var hook: Sprite2D = cabin.get_node("Supper/DoorScarf")
+	_expect(hook.visible, "the scarf starts on its hook")
 	_expect(rest.toggle_scarf(false) and rider._wrap != null,"tie the new scarf")
+	_expect(not hook.visible, "wearing the scarf empties the hook immediately")
 	var own_wrap = rider._wrap
 	rider.borrow_scarf(rider.global_position,1.0)
 	rider.return_scarf()
@@ -132,6 +141,7 @@ func _test_camera() -> void:
 	_expect(rest.toggle_cosmetic_skin(false) and rider._wrap and rider.sprite.texture.resource_path.ends_with("blonde_motion.webp"),
 		"the hair palette and wool can coexist")
 	_expect(rest.toggle_scarf(false) and not rider._wrap,"untie the scarf")
+	_expect(hook.visible, "the scarf returns without reloading the cabin")
 	rider.borrow_scarf(rider.global_position,1.0)
 	_expect(not rider._wrap and not rider._borrowed_scarf,"a rematch respects a stowed scarf")
 	_expect(rest.toggle_scarf() and GameManager.player_attack == strength and GameManager.gold == coins, "cosmetics do not change stats")

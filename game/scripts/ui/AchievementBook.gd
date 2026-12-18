@@ -81,6 +81,8 @@ func _build() -> void:
 	_number = Book.label(_leaf, "", Rect2(264,610,144,49), 20, Book.TEAL, CENTER)
 	_previous = _page_arrow(179, -1)
 	_next = _page_arrow(409, 1)
+	for arrow in [_previous, _next]:
+		arrow.focus_neighbor_bottom = arrow.get_path_to(_leave)
 	for sheet in Art.PAGES:
 		_make_page(sheet)
 	_show_folio()
@@ -165,6 +167,7 @@ func _make_slot(group: Control, at: Vector2) -> void:
 
 
 func _connect_grid(start: int, n: int) -> void:
+	var arrow := _next if start == 0 else _previous
 	for i in range(start,buttons.size()):
 		var btn := buttons[i]
 		var col := (i-start) % n
@@ -172,7 +175,7 @@ func _connect_grid(start: int, n: int) -> void:
 		btn.focus_neighbor_left = btn.get_path_to(buttons[row + posmod(col-1,n)])
 		btn.focus_neighbor_right = btn.get_path_to(buttons[row + (col+1)%n])
 		btn.focus_neighbor_top = btn.get_path_to(buttons[maxi(i-n,start+col)])
-		btn.focus_neighbor_bottom = btn.get_path_to(buttons[i+n] if i+n < buttons.size() else _leave)
+		btn.focus_neighbor_bottom = btn.get_path_to(buttons[i+n] if i+n < buttons.size() else arrow)
 
 
 func _rim(i: int) -> void:
@@ -219,7 +222,9 @@ func _inspect(i: int) -> void:
 	selected = i
 	var btn := buttons[i]
 	btn.queue_redraw()
-	_leave.focus_neighbor_top = _leave.get_path_to(btn)
+	var arrow := _next if _next.visible else _previous
+	arrow.focus_neighbor_top = arrow.get_path_to(btn)
+	_leave.focus_neighbor_top = _leave.get_path_to(arrow)
 	var medal: Array = Achievements.MEDALS[i]
 	var id: String = medal[0]
 	var secret := Achievements.concealed(id)

@@ -105,5 +105,5 @@ func _try_collect(body: Node) -> void:
 
 	if runtime_drop and not drop_id.is_empty():
 		GameManager.remove_pending_equipment_drop(drop_id)
-		SaveSystem.save()
+	SaveSystem.save()
 	queue_free()

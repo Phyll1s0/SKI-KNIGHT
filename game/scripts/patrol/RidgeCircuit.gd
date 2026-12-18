@@ -170,8 +170,9 @@ func depart(gate: Door) -> void:
 		var upward := to == "east"
 		if upward and not GameManager.has_story_flag(book.completed):
 			GameManager.set_story_flag(book.completed)
+			const FIRST_CROSSING_XP := {1:145, 2:165, 3:110, 4:130, 5:150}
+			GameManager.gain_exp(FIRST_CROSSING_XP[book.chapter])
 			if book.chapter in [1, 2]:
-				GameManager.gain_exp(145 if book.chapter == 1 else 165)
 				GameManager.add_gold(45 if book.chapter == 1 else 12)
 		make_camp(_player.global_position)
 		SaveSystem.save()

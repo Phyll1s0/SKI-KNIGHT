@@ -34,6 +34,7 @@ func _ready() -> void:
 	sensitivity_slider.step = 0.01
 	sensitivity_slider.value = 1.0 - _current_deadzone
 	sensitivity_slider.value_changed.connect(_on_sensitivity_changed)
+	sensitivity_slider.drag_ended.connect(TrailOptions.flush.unbind(1))
 	
 	_update_sensitivity_label()
 	_build_mapping_list()
@@ -51,6 +52,7 @@ func open_panel() -> void:
 		_did_pause_tree = true
 
 func close_panel() -> void:
+	TrailOptions.flush()
 	visible = false
 	if _did_pause_tree:
 		get_tree().paused = false

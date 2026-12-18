@@ -5,8 +5,13 @@ const MIX := {"music":"Score", "effects":"Trail", "combat":"Combat"}
 const DEFAULTS := {"snow":true, "titles":true, "fullscreen":false, "music":100.0,
 	"effects":100.0, "combat":50.0, "deadzone":0.15, "steady_brake":false, "long_edge":false}
 var values := DEFAULTS.duplicate()
+var _write_delay := Timer.new()
 
 func _ready() -> void:
+	_write_delay.one_shot = true
+	_write_delay.process_mode = Node.PROCESS_MODE_ALWAYS
+	_write_delay.timeout.connect(_write)
+	add_child(_write_delay)
 	for bus in MIX.values():
 		if AudioServer.get_bus_index(bus) < 0:
 			# Grow in place. Web sample playback inserts add_bus(-1) before
@@ -48,6 +53,20 @@ func _preferences(settings: ConfigFile) -> Dictionary:
 func change(key: String, value: Variant) -> void:
 	values[key] = value
 	_apply(key)
+	if key in MIX or key == "deadzone":
+		_write_delay.start(0.25)
+	else:
+		_write()
+
+func flush() -> void:
+	if not _write_delay.is_stopped():
+		_write()
+
+func _exit_tree() -> void:
+	flush()
+
+func _write() -> void:
+	_write_delay.stop()
 	var settings := ConfigFile.new()
 	for option in values: settings.set_value("options",option,values[option])
 	if settings.save(FILE)!=OK: push_warning("Could not save trail preferences")

@@ -14,9 +14,10 @@ func _ready() -> void:
 		return
 
 func _on_body_entered(body: Node) -> void:
-	if not body.is_in_group("player"):
+	if not body.is_in_group("player") or SkillManager.has_skill(skill as SkillManager.Skill):
 		return
 	SkillManager.unlock(skill as SkillManager.Skill)
+	SaveSystem.save()
 	# 显示技能获得通知
 	var notif: Dictionary = NotificationManager.get_skill_description(skill)
 	NotificationManager.show_item_acquired(notif["name"], notif["desc"])

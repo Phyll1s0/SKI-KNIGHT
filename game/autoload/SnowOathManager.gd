@@ -40,7 +40,7 @@ const OATHS := {
 	"frost_break_spike": {
 		"name": "破霜钉", "category": "近战", "cost": 2,
 		"source": "armored_bear_hidden_challenge_complete",
-		"description": "1.2 秒内近战三连击；第三击架势伤害 +35%",
+		"description": "连击间隔不超过 1.2 秒，第三击将伤害的 35% 追加为架势伤害",
 	},
 	"nightwatch_warmth": {
 		"name": "守夜余温", "category": "近战", "cost": 1,
@@ -159,6 +159,8 @@ func sync_progress_unlocks(show_notification: bool = true) -> void:
 			found = found or GameManager.has_story_flag("forest_post_passed")
 		elif oath_id == "nightwatch_warmth":
 			found = found or GameManager.has_story_flag("rime_works_passed")
+		elif oath_id == "frost_break_spike":
+			found = found or GameManager.has_story_flag("glacier_high_route_patrol_cache")
 		if found:
 			unlock_oath(oath_id, show_notification)
 

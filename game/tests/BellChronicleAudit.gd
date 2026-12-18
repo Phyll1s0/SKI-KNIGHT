@@ -116,6 +116,10 @@ func _exposures(book) -> void:
 		_add(id)
 	_check("五道底片槽都齐了" in Story.letter_text(last_plate) and last_plate.body == "师父的影子。",
 			"the last plate adds a marginal note, regardless of order")
+	GameManager.set_story_flag("aurora_homecoming")
+	_check("最后一格" in Story.letter_text(last_plate), "the last exposure waits by the hearth")
+	GameManager.set_story_flag("ending_aurora")
+	_check("第六张" in Story.letter_text(last_plate) and "最后一格" not in Story.letter_text(last_plate), "a printed page no longer asks for the shutter")
 	StoryLogManager.reset()
 	GameManager.story_flags.clear()
 	_add("cirque_pilot_log")
@@ -250,6 +254,29 @@ func _enter_village():
 	get_tree().current_scene = village
 	for i in 4: await get_tree().process_frame
 	return village
+
+
+func _check_village_clues() -> void:
+	StoryLogManager.reset()
+	GameManager.story_flags.clear()
+	GameManager.set_story_flag("boss1_defeated")
+	var village = await _enter_village()
+	_check("第一道锁" in village.get_node("ChildNpc").dialogue_text, "the child hasn't seen the descent yet")
+	get_tree().current_scene = self
+	village.free()
+	for volume in Story.VOLUMES:
+		for id in volume.slots:
+			if id not in ["firelight_home", "rescue_village_reply", "home_negatives"]:
+				_add(id)
+	GameManager.set_story_flag("descent_homecoming_complete")
+	GameManager.set_story_flag("aurora_homecoming")
+	village = await _enter_village()
+	var guide = village.get_node("GuideNpc")
+	_check("值班簿" in guide.dialogue_text, "the first homecoming page updates the elder")
+	_add("rescue_village_reply")
+	_check("相机" in guide.dialogue_text, "reading the ledger updates the elder without reloading")
+	get_tree().current_scene = self
+	village.free()
 
 
 func _return_letter() -> void:
@@ -420,6 +447,7 @@ func _run() -> void:
 	pages.reverse()
 	pages.append("travelers_letter")
 	_check(logbook.get_visible_entry_ids() == pages, "chronological binding plus legacy letters")
+	_check(logbook._index._count.text.ends_with("72 / 72"), "loose letters do not inflate the bound page count")
 	_check_clicks(logbook)
 	logbook._by_id("firelight_home")
 	_check(logbook._index._chapter_only.visible, "can also read just the selected part")
@@ -479,6 +507,7 @@ func _run() -> void:
 	_earlier_edition(logbook)
 	_last_gate(logbook)
 	_check(not get_tree().paused, "reading pause released")
+	await _check_village_clues()
 	await _return_letter()
 	if not failed:
 		print("BELL_CHRONICLE_AUDIT_OK")

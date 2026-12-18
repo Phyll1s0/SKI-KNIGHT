@@ -187,7 +187,13 @@ func bind(volume: int, id: String, loose: Array[String]) -> void:
 			_stitched[mark] = true
 		var arrived := _slots.any(func(mark): return StoryLogManager.read_entries.has(mark))
 		_chapter.text = record.area if arrived else ""
-	_count.text = "收录   %d" % StoryLogManager.get_read_count()
+	var total := 0
+	var bound := 0
+	for chapter in Story.VOLUMES:
+		total += chapter.slots.size()
+		for leaf_id in chapter.slots:
+			if StoryLogManager.read_entries.has(leaf_id): bound += 1
+	_count.text = "收录   %d / %d" % [bound, total]
 	for i in CAPACITY:
 		var mark := _marks[i]
 		mark.visible = i < _slots.size()

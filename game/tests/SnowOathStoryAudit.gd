@@ -24,6 +24,9 @@ func _run() -> void:
 	_test_definitions_capacity_and_effects()
 	_test_serialization_and_legacy_data()
 	_test_room_effects()
+	GameManager.set_story_flag("glacier_high_route_patrol_cache")
+	_expect(SnowOathManager.is_unlocked("frost_break_spike") and not GameManager.has_story_flag("armored_bear_hidden_challenge_complete"),
+		"the patrol pack grants the spike without the summit medal")
 	_test_story_log_and_unlock_chain()
 	_test_oath_and_story_interfaces()
 	_test_shop_and_hidden_challenge()

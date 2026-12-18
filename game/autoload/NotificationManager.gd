@@ -2,6 +2,9 @@ extends Node
 # NotificationManager — Autoload
 # 管理全局物品获得通知显示
 
+const HELMET_EFFECT := "碰撞与坠落减伤 30% · 击退减半　高速冲撞 ×1.5"
+const LENS_EFFECT := "攻击距离 +20%　伤害 +30% · 照明与斜向冰刃"
+
 const _NOTIFICATION_SCENE := preload("res://scenes/ui/ItemNotification.tscn")
 
 var _notification_instance: CanvasLayer = null
@@ -50,10 +53,10 @@ const LENS := "明光镜片"
 func get_equipment_description(slot: int, level: int) -> Dictionary:
 	match slot:
 		EquipmentManager.Slot.HELMET:
-			return {"name": "巡山雪盔", "desc": "碰撞与坠落减伤 30% · 击退减半"}
+			return {"name": "巡山雪盔", "desc": HELMET_EFFECT}
 		EquipmentManager.Slot.GOGGLES:
 			if level >= 2:
-				return {"name": "照夜雪镜", "desc": "照明 · 攻击距离 +20% · 伤害 +30% · 追加斜向冰刃"}
+				return {"name": "照夜雪镜", "desc": LENS_EFFECT}
 			return {"name": "雪镜", "desc": "攻击距离与伤害 +10%"}
 		EquipmentManager.Slot.SNOWBOARD:
 			return {"name": "乘风双板", "desc": "极速 +150"}

@@ -15,6 +15,7 @@ func _ready() -> void:
 	page = Control.new()
 	add_child(page)
 	Book.bind(self,page)
+	visibility_changed.connect(TrailOptions.flush)
 	_section(LEFT,88,Book.VISTA,"显示")
 	var y := 172.0 if not OS.has_feature("web") else 190.0
 	if not OS.has_feature("web"):
@@ -100,6 +101,7 @@ func _slider(x: float, y: float, title: String, key: String) -> void:
 	slider.position = Vector2(x+78,y+3)
 	slider.size = Vector2(258,40)
 	Book.style_slider(slider, caption)
+	slider.drag_ended.connect(TrailOptions.flush.unbind(1))
 	slider.value_changed.connect(func(value):
 		amount.text = "%d%%" % value
 		TrailOptions.change(key,value)

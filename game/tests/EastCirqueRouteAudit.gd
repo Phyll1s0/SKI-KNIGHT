@@ -255,7 +255,11 @@ func _check_tailor(workshop: Node) -> void:
 			"the old fragment is a pattern, not a free garment")
 		_expect(GameManager.gold==workshop.SUIT_COST,"an incomplete coat charges nothing")
 		GameManager.set_story_flag(Cloth.FABRIC[i])
+	GameManager.has_suit_fragment = false
+	_expect(not workshop._purchase(slot,false) and GameManager.gold == workshop.SUIT_COST, "fabric alone cannot replace the pattern")
+	GameManager.has_suit_fragment = true
 	_expect(workshop._purchase(slot,false) and GameManager.gold==0,"one coat costs exactly one tailoring fee")
+	_expect(not GameManager.has_suit_fragment, "first fitting consumes the pattern")
 	_expect(EquipmentManager.is_cold_proof() and not workshop._purchase(slot,false),"coat equipped only once")
 	EquipmentManager.unequip(slot)
 	for key in Cloth.FABRIC: GameManager.set_story_flag(key,false)

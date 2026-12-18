@@ -183,7 +183,7 @@ func _hang_ice() -> void:
 	_teeth = PackedFloat32Array([_fall_x])
 	if _late:
 		# Leave a 140 px lane between fixed teeth, always towards open ground.
-		_teeth.append(_fall_x + (274.0 if _fall_x < CENTER else -274.0))
+		_teeth.append(_fall_x + (320.0 if _fall_x < CENTER else -320.0))
 	_fall_age = 0.0
 	_fall_hit = false
 

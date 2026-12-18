@@ -49,7 +49,7 @@ static func trail_word() -> String:
 		return "五站灯都亮了。断冠下，你师父还等着听这回的铃声。"
 	for i in RECORDS.size():
 		if not GameManager.has_story_flag(RECORDS[i]):
-			return ["你师父上山五趟，趟趟都留下了笔迹。", "铁匠还在等三位守锁人的旧册子。", "那五条小路上，还藏着老补给匣。"][i]
+			return ["你师父上山五趟，趟趟都留下了笔迹。", "铁匠还在等三位守锁人的旧册子。", "那五条小路上，还留着路标碎片。"][i]
 	if not Plates.can_develop():
 		return "五张底片，少一张也拼不出整座山。"
 	return "五张底片上都有同一道裂纹。跟峰顶的断冠一模一样。"

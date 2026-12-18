@@ -46,6 +46,8 @@ func _process(delta: float) -> void:
 		if _within_reach() and _guest.accept_keepsake(global_position):
 			_offer_left = 0.0
 			pose = Pose.PENCIL
+			_passed = true
+			_guest.borrow_scarf(to_global(_collar()),-facing*0.72)
 	_tick = fmod(_tick + delta, TAU*10)
 	if is_instance_valid(_guest):
 		_elapsed += delta
@@ -53,9 +55,6 @@ func _process(delta: float) -> void:
 		_passing += delta
 		if not _within_reach():
 			pose = Pose.SMILE
-		elif not _passed and _passing >= 0.58:
-			_passed = true
-			_guest.borrow_scarf(to_global(_collar()),-facing*0.72)
 	if _view:
 		_frame_offer(delta)
 	queue_redraw()

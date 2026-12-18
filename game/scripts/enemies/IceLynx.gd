@@ -30,7 +30,7 @@ const _GENERATED_SPRITE_SCALE := Vector2(1.23, 1.23)
 @export var pounce_range_max: float = 280.0
 @export var pounce_cooldown: float = 4.2
 @export var melee_cooldown: float = 2.1
-@export var exp_reward: int = 1000
+@export var exp_reward: int = 480
 @export var attack_reach: float = 73.0
 @export var attack_hitbox_size: Vector2 = Vector2(92.0, 52.0)
 @export var arena_half_width: float = 220.0
@@ -74,6 +74,8 @@ var state: State = State.IDLE
 var counter_open := false
 var _reaction := _ANIMATION_TIMELINE.Recoil.new()
 var _flinch_cooldown := 0.0
+var _posture := 0
+var _break_cooldown := 0.0
 var _claws := 0
 var _bound_goal := 0.0
 var _corner_bound := false
@@ -412,6 +414,7 @@ func _physics_process(delta: float) -> void:
 
 	_state_timer += delta
 	_flinch_cooldown = maxf(0.0,_flinch_cooldown-delta)
+	_break_cooldown = maxf(0.0, _break_cooldown - delta)
 	_pounce_timer = max(_pounce_timer - delta, 0.0)
 	_melee_timer = max(_melee_timer - delta, 0.0)
 	_combat_grace_timer = max(_combat_grace_timer - delta, 0.0)
@@ -622,7 +625,7 @@ func _die() -> void:
 		_telegraph.hide_warning()
 	GameManager.gain_exp(exp_reward)
 	GameManager.award_keeper_gold(33, get_parent(), global_position)
-	GameManager.has_suit_fragment = true   # 用于铁匠合成高级雪服
+	GameManager.has_suit_fragment = not EquipmentManager.has_unlocked(EquipmentManager.Slot.SUIT)
 	GameManager.set_story_flag("boss1_defeated", true)
 	# 进化 #1 → 解锁平行式滑雪 + 提升等级上限至 5
 	GameManager.evolve()
@@ -638,6 +641,8 @@ func _spawn_boss_rewards() -> void:
 	if parent_node == null:
 		return
 	for slot in [EquipmentManager.Slot.SUIT, EquipmentManager.Slot.SNOWBOARD]:
+		if slot == EquipmentManager.Slot.SUIT and not GameManager.has_suit_fragment:
+			continue
 		var reward := _BOSS_REWARD_PICKUP_SCENE.instantiate()
 		parent_node.add_child(reward)
 		reward.launch(slot, global_position + Vector2.UP * 12)
@@ -670,12 +675,20 @@ func _on_pounce_area_body_entered(body: Node) -> void:
 		else:
 			body.take_damage(_get_pounce_damage(), global_position, "岚爪扑击", RiderImpact.HEAVY)
 
-func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> bool:
-	if _is_dead or state in [State.POUNCE_AIR,State.BOUND]:
+func take_posture_damage(amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> bool:
+	if _is_dead or _narrative_intro_active or amount <= 0 or _break_cooldown > 0.0:
 		return false
+	if state in [State.POUNCE_AIR, State.BOUND, State.HURT, State.RECOVER]:
+		return false
+	_posture += amount
+	if _posture < 24:
+		return false
+	_posture = 0
+	_break_cooldown = 4.0
 	_braking_frame = 0
 	attack_area.set_deferred("monitoring",false)
 	pounce_area.set_deferred("monitoring",false)
 	_recovery_duration = 0.65
 	_change_state(State.RECOVER)
+	counter_open = false
 	return true
