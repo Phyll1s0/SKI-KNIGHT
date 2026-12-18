@@ -130,6 +130,7 @@ func _options() -> void:
 	keys.open_panel()
 	await _frames(4)
 	_check_input_panel(keys, controls)
+	await _remap(keys)
 	keys.close_panel()
 	var restored := get_viewport().gui_get_focus_owner()
 	_expect(restored is Button and restored.text == "按键设置", "restore keybind focus")
@@ -140,6 +141,8 @@ func _options() -> void:
 	var mappings: ScrollContainer = pad.mapping_list.get_parent()
 	_expect(not mappings.get_v_scroll_bar().visible and not mappings.get_h_scroll_bar().visible,
 			"all gamepad actions fit on one page")
+	_expect(pad.mapping_list.columns == 2 and pad.mapping_list.get_child_count() == KeybindManager.ACTIONS.size()+1,
+		"stick plus all remappable actions fit in two columns")
 	var pack_row := false
 	for row in pad.mapping_list.get_children():
 		if row.get_child(0).text == "背包":
@@ -166,6 +169,55 @@ func _options() -> void:
 	_expect(AudioServer.is_bus_mute(AudioServer.get_bus_index("Score")),"score muted")
 	_expect(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Trail")),"effects remain audible")
 	for option in ["music","steady_brake"]: TrailOptions.change(option,old[option])
+
+func _remap(keys) -> void:
+	var old := FileAccess.open(KeybindManager.SETTINGS_PATH,FileAccess.WRITE)
+	old.store_string(JSON.stringify({"jump":{"kind":"joy_button","button_index":JOY_BUTTON_PADDLE1},
+		"attack":{"kind":"key","keycode":KEY_H}}))
+	old.close()
+	KeybindManager._load_bindings()
+	KeybindManager.apply_bindings()
+	var paddle := InputEventJoypadButton.new()
+	paddle.button_index = JOY_BUTTON_PADDLE1
+	_expect(paddle.is_action("jump") and KeybindManager.get_primary_keycode("jump") == KEY_SPACE
+		and KeybindManager.get_primary_keycode("attack") == KEY_H, "migrate legacy mixed input bindings")
+	KeybindManager.reset_to_default()
+	var rt := InputEventJoypadMotion.new()
+	rt.axis = JOY_AXIS_TRIGGER_RIGHT
+	rt.axis_value = 1.0
+	_expect(rt.is_action("brake"), "RT is the spare brake")
+	keys._buttons.jump.pressed.emit()
+	await _frames(2)
+	_pad(JOY_BUTTON_X,true)
+	_pad(JOY_BUTTON_X,false)
+	_expect(KeybindManager.get_gamepad_text("jump") == "手柄 X" and KeybindManager.get_gamepad_text("attack") == "手柄 A",
+		"swap occupied face buttons")
+	keys._buttons.attack.pressed.emit()
+	await _frames(2)
+	for axis in [JOY_AXIS_LEFT_X, JOY_AXIS_TRIGGER_LEFT]:
+		var motion := InputEventJoypadMotion.new()
+		motion.axis = axis
+		motion.axis_value = 1.0 if axis == JOY_AXIS_LEFT_X else 0.42
+		get_viewport().push_input(motion)
+	_expect(keys._listening_action == "attack", "ignore ordinary motion and resting fingers")
+	get_viewport().push_input(rt)
+	_expect(not rt.is_action("brake") and rt.is_action("attack"), "binding RT drops the spare brake")
+	keys._buttons.jump.pressed.emit()
+	await _frames(2)
+	var lt := rt.duplicate() as InputEventJoypadMotion
+	lt.axis = JOY_AXIS_TRIGGER_LEFT
+	get_viewport().push_input(lt)
+	KeybindManager._load_bindings()
+	KeybindManager.apply_bindings()
+	_expect(lt.is_action("jump") and not lt.is_action("open_pack") and rt.is_action("attack")
+		and KeybindManager.get_gamepad_text("open_pack") == "手柄 X", "trigger swaps survive reload")
+	_expect(KeybindManager.get_primary_keycode("jump") == KEY_SPACE and KeybindManager.get_primary_keycode("attack") == KEY_J,
+		"keyboard and controller slots survive together")
+	for motion in [lt,rt]:
+		motion.axis_value = 0.0
+		get_viewport().push_input(motion)
+	KeybindManager.reset_to_default()
+	await _frames(2)
 
 func _check_input_panel(dialog: Control, options: Control) -> void:
 	var ink := preload("res://scripts/ui/SummitUI.gd")

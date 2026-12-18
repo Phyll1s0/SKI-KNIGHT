@@ -14,6 +14,7 @@ const Dial := preload("res://scripts/systems/SurveyPass.gd")
 var survey: Dial
 
 func _ready() -> void:
+	add_to_group("chart_gate")
 	if survey:
 		add_child(survey)
 	else:
@@ -52,7 +53,7 @@ func _changed(flag: String, _on: bool) -> void:
 
 func _refresh() -> void:
 	if survey:
-		prompt_label.text = ""
+		prompt_label.text = "穿过"
 		return
 	prompt_label.text = ("穿行 · " + destination_name if destination_name else "穿行") if is_open() else "察看"
 	post.set_depleted(not is_open())

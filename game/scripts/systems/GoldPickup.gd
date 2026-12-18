@@ -70,6 +70,7 @@ func _try_collect(body: Node) -> void:
 		return
 	_collected = true
 	set_deferred("monitoring", false)
+	SoundManager.play_pickup()
 	if not prepaid:
 		GameManager.add_gold(max(amount, 1))
 	var tween: Tween = create_tween()

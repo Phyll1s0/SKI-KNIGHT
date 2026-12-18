@@ -964,6 +964,7 @@ func _handle_jump() -> void:
 			_jump_stretch_timer = _JUMP_STRETCH_DURATION * 0.9
 		# A tap released before landing and its release edge must only cut once.
 		if _jump_buffer_timer == 0.0:
+			SoundManager.play_player_jump()
 			cut = cut or _tap_in_buffer
 	if cut and velocity.y < -140.0:
 		velocity.y *= _JUMP_RELEASE_MULTIPLIER

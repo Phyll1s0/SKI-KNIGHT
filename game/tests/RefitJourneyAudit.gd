@@ -326,7 +326,7 @@ func _run() -> void:
 	_expect(get_tree().paused and pause.get_node("VBox/BackpackBtn").has_focus(), "bag returns to pause")
 	pause.close_menu()
 	_action("field_kit")
-	_action("move_right")
+	_action("ui_page_down")
 	await _frames(2)
 	_expect(field.page == field.Page.MOVES and field.strip.get_child_count() == 3 and field.caption.text == "平行式",
 		"only the three earned turns appear on their own page")
@@ -336,9 +336,9 @@ func _run() -> void:
 	await _frames(12)
 	_expect(preview.frame != frame and p.sprite.frame == initial and get_tree().paused,
 		"the preview moves, but the skier stays paused")
-	_action("ui_down")
+	_action("move_right")
 	_expect(field.caption.text == "后空翻" and field.detail.text == "二段跳", "browse a learned move")
-	_action("move_left")
+	_action("ui_page_up")
 	_expect(field.page == field.Page.GEAR, "return from technique to gear")
 	_action("ui_cancel")
 	GameManager.story_flags.clear()

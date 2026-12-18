@@ -60,6 +60,7 @@ func _build() -> void:
 	for i in COUNT:
 		var mark := Book.button(page, "", Rect2(0, 0, 144, 128), _choose.bind(i))
 		mark.focus_entered.connect(_choose.bind(i))
+		mark.mouse_entered.connect(mark.grab_focus)
 		mark.draw.connect(_draw_mark.bind(mark, i))
 		Book.image(mark, null, Rect2(29, 21, 86, 86))
 		marks.append(mark)
@@ -194,12 +195,11 @@ static func illustrate(image: TextureRect, id: String) -> void:
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
-	if KeybindManager.panel_back(event):
+	var step := KeybindManager.page_step(event)
+	if step != 0:
+		_turn(step)
+	elif KeybindManager.panel_back(event):
 		closed.emit()
-	elif event.is_action_pressed("ui_page_up") and previous.visible:
-		_turn(-1)
-	elif event.is_action_pressed("ui_page_down") and next.visible:
-		_turn(1)
 	else:
 		return
 	get_viewport().set_input_as_handled()

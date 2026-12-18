@@ -56,15 +56,11 @@ func open(in_game: bool) -> void:
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
-	var shoulder := -1
-	if event is InputEventJoypadButton and event.pressed:
-		shoulder = event.button_index
-	if KeybindManager.panel_back(event):
+	var step := KeybindManager.page_step(event)
+	if step != 0:
+		_turn(step)
+	elif KeybindManager.panel_back(event):
 		back.emit()
-	elif event.is_action_pressed("ui_page_up") or shoulder == JOY_BUTTON_LEFT_SHOULDER:
-		_turn(-1)
-	elif event.is_action_pressed("ui_page_down") or shoulder == JOY_BUTTON_RIGHT_SHOULDER:
-		_turn(1)
 	else:
 		return
 	get_viewport().set_input_as_handled()

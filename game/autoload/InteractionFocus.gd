@@ -192,6 +192,8 @@ func _blocked(rider: CharacterBody2D = SceneManager.current_rider()) -> bool:
 		(rider.has_method("is_traversing_depth") and (rider.is_traversing_depth() or rider.aboard_balloon)))
 
 func _input(event: InputEvent) -> void:
+	if not KeybindManager.fresh_press(event):
+		return
 	# The panel keeps ownership until it closes, even when a note pauses the tree.
 	if has_open_panel():
 		# Don't let a mouse binding swallow clicks on the open book.

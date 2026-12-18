@@ -4,6 +4,7 @@ signal bindings_changed
 signal prompt_changed
 
 var _pad_prompts := false
+var _trigger_edges := {}
 
 const SETTINGS_PATH := "user://skiknight_keybinds.json"
 const ACTIONS := [
@@ -13,8 +14,8 @@ const ACTIONS := [
 		"default_binding": {"kind": "key", "keycode": KEY_A},
 		"fallback_bindings": [
 			{"kind": "key", "keycode": KEY_LEFT},
-			{"kind": "joy_button", "button_index": JOY_BUTTON_DPAD_LEFT},
 		],
+		"pad_binding": {"kind": "joy_button", "button_index": JOY_BUTTON_DPAD_LEFT},
 	},
 	{
 		"action": "move_right",
@@ -22,8 +23,8 @@ const ACTIONS := [
 		"default_binding": {"kind": "key", "keycode": KEY_D},
 		"fallback_bindings": [
 			{"kind": "key", "keycode": KEY_RIGHT},
-			{"kind": "joy_button", "button_index": JOY_BUTTON_DPAD_RIGHT},
 		],
+		"pad_binding": {"kind": "joy_button", "button_index": JOY_BUTTON_DPAD_RIGHT},
 	},
 	{
 		"action": "jump",
@@ -32,8 +33,8 @@ const ACTIONS := [
 		"fallback_bindings": [
 			{"kind": "key", "keycode": KEY_UP},
 			{"kind": "key", "keycode": KEY_W},
-			{"kind": "joy_button", "button_index": JOY_BUTTON_A},
 		],
+		"pad_binding": {"kind": "joy_button", "button_index": JOY_BUTTON_A},
 	},
 	{
 		"action": "brake",
@@ -41,80 +42,62 @@ const ACTIONS := [
 		"default_binding": {"kind": "key", "keycode": KEY_S},
 		"fallback_bindings": [
 			{"kind": "key", "keycode": KEY_DOWN},
-			{"kind": "joy_button", "button_index": JOY_BUTTON_LEFT_STICK},
 		],
+		"pad_binding": {"kind": "joy_button", "button_index": JOY_BUTTON_LEFT_STICK},
 	},
 	{
 		"action": "attack",
 		"label": "攻击",
 		"default_binding": {"kind": "key", "keycode": KEY_J},
-		"fallback_bindings": [
-			{"kind": "joy_button", "button_index": JOY_BUTTON_X},
-		],
+		"pad_binding": {"kind": "joy_button", "button_index": JOY_BUTTON_X},
 	},
 	{
 		"action": "skill",
 		"label": "招式",
 		"default_binding": {"kind": "key", "keycode": KEY_K},
-		"fallback_bindings": [
-			{"kind": "joy_button", "button_index": JOY_BUTTON_Y},
-		],
+		"pad_binding": {"kind": "joy_button", "button_index": JOY_BUTTON_Y},
 	},
 	{
 		"action": "interact",
 		"label": "交互",
 		"default_binding": {"kind": "key", "keycode": KEY_F},
-		"fallback_bindings": [
-			{"kind": "joy_button", "button_index": JOY_BUTTON_B},
-		],
+		"pad_binding": {"kind": "joy_button", "button_index": JOY_BUTTON_B},
 	},
 	{
 		"action": "ui_cancel",
 		"label": "暂停/取消",
 		"default_binding": {"kind": "key", "keycode": KEY_ESCAPE},
-		"fallback_bindings": [
-			{"kind": "joy_button", "button_index": JOY_BUTTON_START},
-		],
+		"pad_binding": {"kind": "joy_button", "button_index": JOY_BUTTON_START},
 	},
 	{
 		"action": "toggle_minimap",
 		"label": "按住查看小地图",
 		"default_binding": {"kind": "key", "keycode": KEY_TAB},
-		"fallback_bindings": [
-			{"kind": "joy_button", "button_index": JOY_BUTTON_RIGHT_STICK},
-		],
+		"pad_binding": {"kind": "joy_button", "button_index": JOY_BUTTON_RIGHT_STICK},
 	},
 	{
 		"action": "open_map",
 		"label": "区域地图",
 		"default_binding": {"kind": "key", "keycode": KEY_M},
-		"fallback_bindings": [
-			{"kind": "joy_button", "button_index": JOY_BUTTON_BACK},
-		],
+		"pad_binding": {"kind": "joy_button", "button_index": JOY_BUTTON_BACK},
 	},
 	{
 		"action": "field_kit",
 		"label": "徽记与雪具",
 		"default_binding": {"kind": "key", "keycode": KEY_I},
-		"fallback_bindings": [
-			{"kind": "joy_button", "button_index": JOY_BUTTON_DPAD_DOWN},
-		],
+		"pad_binding": {"kind": "joy_button", "button_index": JOY_BUTTON_DPAD_DOWN},
 	},
 	{
 		"action": "open_pack",
 		"label": "背包",
 		"default_binding": {"kind": "key", "keycode": KEY_B},
-		"fallback_bindings": [
-			{"kind": "joy_trigger", "axis": JOY_AXIS_TRIGGER_LEFT},
-		],
+		"pad_binding": {"kind": "joy_trigger", "axis": JOY_AXIS_TRIGGER_LEFT},
 	},
 	{
 		"action": "open_story_log",
 		"label": "回铃手记",
 		"default_binding": {"kind": "key", "keycode": KEY_N},
-		"fallback_bindings": [
-			{"kind": "joy_button", "button_index": JOY_BUTTON_DPAD_UP},
-		],
+		"pad_binding": {"kind": "joy_button", "button_index": JOY_BUTTON_DPAD_UP},
 	},
 	{
 		"action": "minimap_zoom_in",
@@ -122,8 +105,8 @@ const ACTIONS := [
 		"default_binding": {"kind": "key", "keycode": KEY_EQUAL},
 		"fallback_bindings": [
 			{"kind": "key", "keycode": KEY_KP_ADD},
-			{"kind": "joy_button", "button_index": JOY_BUTTON_LEFT_SHOULDER},
 		],
+		"pad_binding": {"kind": "joy_button", "button_index": JOY_BUTTON_LEFT_SHOULDER},
 	},
 	{
 		"action": "minimap_zoom_out",
@@ -131,8 +114,8 @@ const ACTIONS := [
 		"default_binding": {"kind": "key", "keycode": KEY_MINUS},
 		"fallback_bindings": [
 			{"kind": "key", "keycode": KEY_KP_SUBTRACT},
-			{"kind": "joy_button", "button_index": JOY_BUTTON_RIGHT_SHOULDER},
 		],
+		"pad_binding": {"kind": "joy_button", "button_index": JOY_BUTTON_RIGHT_SHOULDER},
 	},
 ]
 
@@ -167,6 +150,8 @@ const _JOY_BUTTON_NAMES := {
 }
 
 var custom_bindings: Dictionary = {}
+var _pad_bindings: Dictionary = {}
+const EXTRA_BRAKE := {"kind": "joy_trigger", "axis": JOY_AXIS_TRIGGER_RIGHT}
 var _action_meta: Dictionary = {}
 
 func _ready() -> void:
@@ -204,7 +189,25 @@ func get_display_text(action_name: String) -> String:
 	var binding: Dictionary = _get_primary_binding(action_name)
 	return _binding_to_text(binding)
 
+# One squeeze may be delivered to several panels in the same input pass.
+# Remember its leading event until the trigger returns to rest.
+func fresh_press(event: InputEvent) -> bool:
+	if not event is InputEventJoypadMotion or event.axis not in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+		return true
+	var slot := Vector2i(event.device, event.axis)
+	if event.axis_value <= 0.25:
+		_trigger_edges.erase(slot)
+	if event.axis_value < 0.65:
+		return false
+	if not _trigger_edges.has(slot):
+		_trigger_edges[slot] = event.get_instance_id()
+	return _trigger_edges[slot] == event.get_instance_id()
+
 func _input(event: InputEvent) -> void:
+	if not fresh_press(event):
+		# Continuous gameplay (braking, steering) still polls Input directly.
+		get_viewport().set_input_as_handled()
+		return
 	var pad := _pad_prompts
 	if (event is InputEventJoypadButton and event.pressed) or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.45):
 		pad = true
@@ -232,19 +235,48 @@ func get_combined_display_text(action_name: String) -> String:
 	return " / ".join(texts) if not texts.is_empty() else "未设置"
 
 func get_gamepad_text(action_name: String) -> String:
-	for binding in _get_all_bindings(action_name):
-		if binding.kind in ["joy_button", "joy_trigger"]:
-			return _binding_to_text(binding)
-	return "未设置"
+	var text := _binding_to_text(_pad_binding(action_name))
+	if action_name == "brake" and _extra_brake():
+		text += " / RT"
+	return text
+
+func _pad_binding(action: String) -> Dictionary:
+	return _pad_bindings.get(action, _action_meta.get(action, {}).get("pad_binding", {}))
+
+func _extra_brake() -> bool:
+	return not _pad_bindings.has("brake") and EXTRA_BRAKE not in _pad_bindings.values()
+
+func _assign_pad(action: String, binding: Dictionary) -> void:
+	# Move the displaced action into the vacated slot, not onto the keyboard.
+	var previous := _pad_binding(action)
+	for other: String in _action_meta:
+		if action != other and _pad_binding(other) == binding:
+			_store_pad(other, previous)
+			break
+	_store_pad(action, binding)
+
+func _store_pad(action: String, binding: Dictionary) -> void:
+	if _action_meta[action].pad_binding == binding:
+		_pad_bindings.erase(action)
+	else:
+		_pad_bindings[action] = binding
 
 func input_device() -> String:
 	return "gamepad" if _pad_prompts else "keyboard_mouse"
 
+func page_step(event: InputEvent) -> int:
+	if event is InputEventJoypadButton and event.pressed:
+		if event.button_index == JOY_BUTTON_LEFT_SHOULDER: return -1
+		if event.button_index == JOY_BUTTON_RIGHT_SHOULDER: return 1
+	return int(event.is_action_pressed("ui_page_down")) - int(event.is_action_pressed("ui_page_up"))
+
 func panel_back(event: InputEvent) -> bool:
-	return event.is_action_pressed("ui_cancel") or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B)
+	return (event.is_action_pressed("ui_cancel") and fresh_press(event)) or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B)
 
 func conflict(action_name: String, event: InputEvent = null) -> String:
 	var binding := _serialize_event(event) if event else _normalize_binding(_action_meta[action_name].default_binding)
+	if binding.get("kind") in ["joy_button","joy_trigger"]:
+		return ""
 	for other: String in _action_meta:
 		if other != action_name and _get_all_bindings(other).has(binding):
 			return get_action_label(other)
@@ -256,7 +288,10 @@ func set_primary_event(action_name: String, event: InputEvent) -> void:
 	var binding: Dictionary = _serialize_event(event)
 	if binding.is_empty():
 		return
-	custom_bindings[action_name] = binding
+	if binding.kind in ["joy_button","joy_trigger"]:
+		_assign_pad(action_name, binding)
+	else:
+		custom_bindings[action_name] = binding
 	apply_bindings()
 	_save_bindings()
 
@@ -272,6 +307,7 @@ func set_primary_key(action_name: String, keycode: int) -> void:
 
 func reset_to_default() -> void:
 	custom_bindings.clear()
+	_pad_bindings.clear()
 	apply_bindings()
 	_save_bindings()
 
@@ -325,18 +361,17 @@ func _get_all_bindings(action_name: String) -> Array[Dictionary]:
 		var normalized_binding: Dictionary = _normalize_binding(fallback_binding)
 		if normalized_binding.is_empty():
 			continue
-		if normalized_binding.kind == "joy_trigger" and primary_binding.get("kind") == "joy_button":
-			continue
 		if bindings.has(normalized_binding):
 			continue
 		bindings.append(normalized_binding)
+	if entry.has("pad_binding"):
+		bindings.append(_pad_binding(action_name))
+	if action_name == "brake" and _extra_brake():
+		bindings.append(EXTRA_BRAKE)
 	return bindings
 
 func _add_binding_event(action_name: String, binding: Dictionary) -> void:
 	if binding.is_empty():
-		return
-	if binding.kind == "joy_trigger":
-		_add_joy_axis_event(action_name, binding.axis, 1.0)
 		return
 	for existing in InputMap.action_get_events(action_name):
 		if _serialize_event(existing) == binding:
@@ -364,7 +399,8 @@ func _normalize_binding(value: Variant) -> Dictionary:
 			var axis := int(binding.get("axis", -1))
 			return {"kind": "joy_trigger", "axis": axis} if axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT] else {}
 		"joy_button":
-			return {"kind": "joy_button", "button_index": int(binding.get("button_index", -1))}
+			var index := int(binding.get("button_index", -1))
+			return {"kind":"joy_button", "button_index":index} if index >= 0 and index < JOY_BUTTON_MAX else {}
 		_:
 			return {}
 
@@ -385,6 +421,12 @@ func _binding_to_event(binding: Dictionary) -> InputEvent:
 			mouse_event.button_index = button_index
 			mouse_event.pressed = true
 			return mouse_event
+		"joy_trigger":
+			var trigger := InputEventJoypadMotion.new()
+			trigger.device = -1
+			trigger.axis = binding.axis
+			trigger.axis_value = 1.0
+			return trigger
 		"joy_button":
 			var joy_button: int = int(binding.get("button_index", -1))
 			if joy_button < 0:
@@ -408,6 +450,8 @@ func _serialize_event(event: InputEvent) -> Dictionary:
 			"kind": "mouse_button",
 			"button_index": int(mouse_event.button_index),
 		} if mouse_event.button_index != MOUSE_BUTTON_NONE else {}
+	if event is InputEventJoypadMotion and event.axis_value >= 0.65:
+		return _normalize_binding({"kind":"joy_trigger", "axis":event.axis})
 	if event is InputEventJoypadButton:
 		var joy_event := event as InputEventJoypadButton
 		return {
@@ -434,6 +478,7 @@ func _binding_to_text(binding: Dictionary) -> String:
 
 func _load_bindings() -> void:
 	custom_bindings.clear()
+	_pad_bindings.clear()
 	if not FileAccess.file_exists(SETTINGS_PATH):
 		return
 	var file := FileAccess.open(SETTINGS_PATH, FileAccess.READ)
@@ -443,15 +488,25 @@ func _load_bindings() -> void:
 	file.close()
 	if not parsed is Dictionary:
 		return
-	for action_name in parsed.keys():
-		if _action_meta.has(String(action_name)):
-			var binding: Dictionary = _normalize_binding(parsed[action_name])
-			if not binding.is_empty():
-				custom_bindings[String(action_name)] = binding
+	# Older saves put the pad override in the only available slot.
+	for action: String in _action_meta:
+		var binding := _normalize_binding(parsed.get(action))
+		if binding.get("kind") in ["joy_button", "joy_trigger"]:
+			_assign_pad(action, binding)
+		elif not binding.is_empty():
+			custom_bindings[action] = binding
+	var pad = parsed.get("gamepad", {})
+	if pad is Dictionary:
+		for action: String in _action_meta:
+			var binding := _normalize_binding(pad.get(action))
+			if binding.get("kind") in ["joy_button", "joy_trigger"]:
+				_assign_pad(action, binding)
 
 func _save_bindings() -> void:
 	var file := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
 	if file == null:
 		return
-	file.store_string(JSON.stringify(custom_bindings, "\t"))
+	var keys := custom_bindings.duplicate()
+	keys["gamepad"] = _pad_bindings
+	file.store_string(JSON.stringify(keys, "\t"))
 	file.close()

@@ -198,17 +198,21 @@ func _check_field(map) -> void:
 	_expect(kit.visible and kit.strip.get_child_count() == 1 and kit.caption.text == "回锋纹",
 		"only the pinned oath appears in the field, empty sockets remain at camp")
 	await _pad(JOY_BUTTON_DPAD_DOWN)
-	_expect(kit.visible and kit.strip.get_child(0).has_focus(), "down wraps a single pin")
-	await _pad(JOY_BUTTON_B)
+	_expect(kit.visible and kit.leave.has_focus(), "down reaches the return button")
+	await _pad(JOY_BUTTON_A)
+	_expect(not kit.visible and not get_tree().paused, "confirm return releases the pause")
 	SnowOathManager.unlock_oath("light_snow_blade", false)
 	_expect(SnowOathManager.set_loadout(["return_edge", "light_snow_blade"]), "two worn pins")
 	await _pad(JOY_BUTTON_DPAD_DOWN)
-	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
 	_expect(kit.visible and kit.strip.get_child_count() == 2 and kit.strip.get_child(1).has_focus(),
-		"down moves the read-only field strip")
-	await _pad(JOY_BUTTON_DPAD_RIGHT)
+		"right moves the read-only field strip")
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_DPAD_UP)
+	_expect(kit.strip.get_child(1).has_focus(), "return remembers the last tile")
+	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
 	_expect(kit.heading.text == "雪具" and kit.strip.get_child_count() == 1, "one worn pair, no empty gear sockets")
-	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	await _pad(JOY_BUTTON_LEFT_SHOULDER)
 	_expect(kit.heading.text == "雪誓徽记", "no placeholder page for unlearned moves")
 	await _pad(JOY_BUTTON_B)
 	_expect(not kit.visible and not get_tree().paused, "close the field strip")
@@ -309,7 +313,16 @@ func _check_hidden_entrance(map) -> void:
 	var runs: Array = atlas._survey.inked_runs(file,secret)
 	_expect(not runs.is_empty() and atlas._survey_center(atlas._get_selected_room(),runs)==edge.passage_peer,
 		"arrive at the opposite sill, never the room midpoint")
-	atlas.close_map()
+	_expect(atlas.select_room(host), "return to the known mouth")
+	atlas._near_gate = atlas._mouth_at(place)
+	var follow := InputEventJoypadButton.new()
+	follow.button_index = JOY_BUTTON_X
+	follow.pressed = true
+	get_viewport().push_input(follow)
+	_expect(atlas.is_open() and atlas.get_selected_room_id() == secret and atlas._arrival == edge.passage_peer,
+		"X follows the paired mouth without closing the map")
+	await _pad(JOY_BUTTON_B)
+	_expect(not atlas.is_open(), "B still exits the chart")
 	SnowOathManager.set_loadout(["return_edge"])
 
 func _pin_click(atlas, twice: bool) -> void:

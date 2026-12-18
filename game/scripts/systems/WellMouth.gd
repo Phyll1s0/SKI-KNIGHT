@@ -21,6 +21,7 @@ func width() -> float:
 	return 173.0 if mark==Mark.ICE else 219.0
 
 func _ready() -> void:
+	add_to_group("chart_gate")
 	z_index = -1
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	collision_layer = 0
@@ -30,7 +31,7 @@ func _ready() -> void:
 	var center: Vector2 = OUTWARD[mark] if looking_out else INWARD[mark]
 	_view.set_shader_parameter("sight", Vector2(center.x,(mark+center.y)/3.0))
 	material = _view
-	prompt_label.text = ""
+	prompt_label.text = "穿过"
 
 func can_focus() -> bool:
 	if not is_instance_valid(rider) or rider.is_traversing_depth() or not rider.is_on_floor():

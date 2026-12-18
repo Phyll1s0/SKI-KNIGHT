@@ -114,8 +114,8 @@ func _cross(door_name: String, destination: String) -> bool:
 	if InteractionFocus.focused != door:
 		failures.append(chapter+" cannot focus "+door_name+" from "+str(well.to_local(p.position))+" expected "+str(door.position))
 		return false
-	_expect(not door.prompt_label.visible and door.prompt_label.text.is_empty() and InteractionFocus.caption.text.is_empty(),
-		chapter+" no floating text or directions at "+door_name)
+	_expect(not door.prompt_label.visible and door.prompt_label.text == "穿过"
+		and InteractionFocus.caption.text in ["", "穿过"], chapter+" a short local action without directions at "+door_name)
 	_press_interact()
 	_expect(p.is_traversing_depth(),chapter+" moves into the wall")
 	Input.action_press("brake")

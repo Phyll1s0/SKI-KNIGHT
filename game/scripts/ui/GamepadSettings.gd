@@ -4,7 +4,7 @@ const Book := preload("res://scripts/ui/RidgeLedger.gd")
 
 @onready var sensitivity_slider: HSlider = $Overlay/Panel/VBox/Content/SensitivityRow/Slider
 @onready var sensitivity_value: Label = $Overlay/Panel/VBox/Content/SensitivityRow/ValueLabel
-@onready var mapping_list: VBoxContainer = $Overlay/Panel/VBox/Content/Scroll/MappingList
+@onready var mapping_list: GridContainer = $Overlay/Panel/VBox/Content/Scroll/MappingList
 
 const DEADZONE_MIN: float = 0.05
 const DEADZONE_MAX: float = 0.5
@@ -46,7 +46,7 @@ func open_panel() -> void:
 	visible = true
 	move_to_front()
 	sensitivity_slider.grab_focus()
-	if not get_tree().paused:
+	if not get_tree().paused and get_parent().name != &"MainMenu":
 		get_tree().paused = true
 		_did_pause_tree = true
 
@@ -70,42 +70,32 @@ func _reset_to_default() -> void:
 
 func _build_mapping_list() -> void:
 	for child in mapping_list.get_children():
+		mapping_list.remove_child(child)
 		child.queue_free()
-	
-	# 手柄按键映射说明
-	var mappings := [
-		{"action": "移动", "key": "左摇杆 左/右 或 方向键"},
-		{"action": "跳跃", "key": KeybindManager.get_gamepad_text("jump")},
-		{"action": "刹车", "key": KeybindManager.get_gamepad_text("brake")},
-		{"action": "攻击", "key": KeybindManager.get_gamepad_text("attack")},
-		{"action": "技能", "key": KeybindManager.get_gamepad_text("skill")},
-		{"action": "交互", "key": KeybindManager.get_gamepad_text("interact")},
-		{"action": "背包", "key": KeybindManager.get_gamepad_text("open_pack")},
-		{"action": "暂停/取消", "key": KeybindManager.get_gamepad_text("ui_cancel")},
-	]
-	
-	for mapping in mappings:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		
-		var action_label := Label.new()
-		action_label.text = mapping["action"]
-		action_label.custom_minimum_size = Vector2(130, 33)
-		action_label.add_theme_font_size_override("font_size", 19)
-		action_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		action_label.add_theme_color_override("font_color", Book.TEAL)
-		
-		var key_label := Label.new()
-		key_label.text = mapping["key"]
-		key_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		key_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		key_label.add_theme_font_size_override("font_size", 19)
-		key_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		key_label.add_theme_color_override("font_color", Book.INK.IVORY)
-		
-		row.add_child(action_label)
-		row.add_child(key_label)
-		mapping_list.add_child(row)
+	_mapping("移动", "左摇杆")
+	for entry in KeybindManager.get_actions():
+		_mapping(entry.label, KeybindManager.get_gamepad_text(entry.action))
+
+func _mapping(action: String, key: String) -> void:
+	var row := HBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 8)
+	var action_label := Label.new()
+	action_label.text = action
+	action_label.custom_minimum_size.y = 33
+	action_label.add_theme_font_size_override("font_size", 18)
+	action_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	action_label.add_theme_color_override("font_color", Book.TEAL)
+	var key_label := Label.new()
+	key_label.text = key
+	key_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	key_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	key_label.add_theme_font_size_override("font_size", 18)
+	key_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	key_label.add_theme_color_override("font_color", Book.INK.IVORY)
+	row.add_child(action_label)
+	row.add_child(key_label)
+	mapping_list.add_child(row)
 
 func _input(event: InputEvent) -> void:
 	if visible and KeybindManager.panel_back(event):

@@ -27,6 +27,11 @@ func _run() -> void:
 	_expect(SaveSystem.active_slot==5 and not menu.continue_btn.visible,"selecting an empty slot leaves Continue unavailable")
 	menu._open_slots()
 	menu.get_node("Slots").get_child(0).pressed.emit()
+	var controls = menu.get_node("GamepadSettings")
+	controls.open_panel()
+	await _frames(4)
+	_expect(not get_tree().paused and controls.visible, "the gamepad guide does not freeze the main menu")
+	controls.close_panel()
 	var prelude := SoundManager._music
 	menu.start_btn.pressed.emit()
 	await _frames(110)
