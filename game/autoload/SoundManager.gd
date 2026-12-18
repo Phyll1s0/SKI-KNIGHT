@@ -229,6 +229,8 @@ func _set_stream_looping(stream: AudioStream) -> void:
 		wav.loop_end = int(round(wav.get_length() * float(wav.mix_rate)))
 
 func _get_environment_targets() -> Vector2:
+	if get_tree().has_group("victory_sequence"):
+		return Vector2(-80.0, -80.0)
 	var scene_name := ""
 	if get_tree().current_scene != null:
 		scene_name = get_tree().current_scene.name

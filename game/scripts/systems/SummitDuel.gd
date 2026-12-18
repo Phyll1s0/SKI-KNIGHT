@@ -15,11 +15,12 @@ var guide: Mentor
 var shadow: Echo
 var active := false
 var _returning := false
+var _fresh_rift := false
 
 
 func _crown_verb() -> String:
 	if GameManager.has_story_flag(Fate.RIFT):
-		return "重入裂口"
+		return "踏入裂口" if _fresh_rift else "重入裂口"
 	if GameManager.has_story_flag(Fate.CLEAR):
 		return "再战师父"
 	match Fate.qualified():
@@ -44,7 +45,8 @@ func challenge() -> void:
 	_seal()
 	_returning = true
 	if GameManager.has_story_flag(Fate.RIFT):
-		_rift(true)
+		_rift(not _fresh_rift)
+		_fresh_rift = false
 		return
 	var king = King.instantiate()
 	king.name = "SnowKingBoss"
@@ -69,6 +71,7 @@ func _seal() -> void:
 	if is_instance_valid(guide):
 		guide.queue_free()
 	active = true
+	peak.refresh_home_pass()
 	crown.hide()
 	peak.get_node("CourtReturn").rider = null
 	peak.get_node("CourtReturn").mouth.set_barred(true)
@@ -110,33 +113,26 @@ func after_crown() -> void:
 	# An unfinished rift remembers the route, never a win for this attempt.
 	if not is_instance_valid(peak._snow_king) or not peak._snow_king._is_dead:
 		return
-	var retrying := GameManager.has_story_flag(Fate.RIFT) or GameManager.has_story_flag(Fate.CLEAR)
 	var tier := Fate.crown_broken()
+	_fresh_rift = tier == Fate.Tier.AURORA and not GameManager.has_story_flag(Fate.CLEAR)
 	# No late snowball can land during the handover or follow the rider out.
 	for child in peak.get_children():
 		if child is Ice and Hall.BOUNDS.has_point(child.global_position):
 			child.queue_free()
-	if tier == Fate.Tier.AURORA:
-		_seal()
-	if tier != Fate.Tier.AURORA or not _returning:
-		guide = _mentor()
-		var x: float = peak._snow_king.position.x
-		var player_x: float = peak._player.position.x
-		if absf(x - player_x) < 78:
-			x = player_x + (88 if player_x < Hall.BOUNDS.get_center().x else -88)
-		guide.unmask(Vector2(x,FLOOR_Y),player_x < x)
-	if tier == Fate.Tier.AURORA:
-		if _returning:
-			_rift(retrying)
-		else:
-			create_tween().tween_callback(_rift.bind(false)).set_delay(3.1)
-	else:
-		_release()
-		if _returning:
-			var answer := "她收剑归鞘，掸了掸袖上的雪：「比上回稳多了。快下山吧，别让汤凉了。」"
-			if tier == Fate.Tier.LAMPS:
-				answer = "「沿着灯火滑出山口吧。最后一声铃，得在村口才听得见。」"
-			peak.get_node("HUD").show_echo(answer, "师父")
+	guide = _mentor()
+	var x: float = peak._snow_king.position.x
+	var player_x: float = peak._player.position.x
+	if absf(x - player_x) < 78:
+		x = player_x + (88 if player_x < Hall.BOUNDS.get_center().x else -88)
+	guide.unmask(Vector2(x,FLOOR_Y),player_x < x)
+	_release()
+	if _returning:
+		var answer := "她收剑归鞘，掸了掸袖上的雪：「比上回稳多了。快下山吧，别让汤凉了。」"
+		if tier == Fate.Tier.AURORA:
+			answer = "「裂口我守着。想先下山，就趁灯还亮着。」"
+		elif tier == Fate.Tier.LAMPS:
+			answer = "「沿着灯火滑出山口吧。最后一声铃，得在村口才听得见。」"
+		peak.get_node("HUD").show_echo(answer, "师父")
 	peak.refresh_home_pass()
 	SaveSystem.save()
 

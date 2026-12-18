@@ -25,14 +25,45 @@ func _run() -> void:
 	GameManager.story_flags = {}
 	StoryLogManager.reset()
 	_gates()
+	_check_drift()
 	await _rematch()
-	await _return_after_loss()
+	await _return_after_loss(false)
+	await _return_after_loss(true)
 	if failures.is_empty():
 		print("WHITE_NIGHT_AUDIT_OK")
 	else:
 		for failure in failures:
 			push_error("WHITE_NIGHT: " + failure)
 	get_tree().quit(int(not failures.is_empty()))
+
+
+func _check_drift() -> void:
+	var rider := CharacterBody2D.new()
+	var storm := T.new()
+	add_child(rider)
+	add_child(storm)
+	var launches := []
+	storm.cast.connect(func(at, direction, _speed, _damage):
+		launches.append((rider.position.x - at.x) * direction.x)
+	)
+	for high in [false, true]:
+		rider.position.x = T.CENTER + (680 if high else -680)
+		storm.form(rider, rider.position)
+		storm._high = high
+		storm.anchor = Vector2(rider.position.x + 21, -T.HIGH_EDGE if high else -T.AIM_HEIGHT)
+		storm._volley()
+		storm._shoot()
+		_expect(storm.mode == T.Mode.DRIFT and launches.is_empty(), "no point-blank spawn")
+		for tick in 40:
+			if high:
+				rider.position.x -= 850.0/60.0
+			storm.advance(1.0/60.0, false, false)
+		_expect(launches.size() == 1 and storm._thrown == 1 and storm._high == high
+				and launches[0] > 222.0-58.0,
+				"drift keeps the stroke and releases it towards the rider from a safe distance")
+		launches.clear()
+	storm.free()
+	rider.free()
 
 
 func _gates() -> void:
@@ -76,8 +107,11 @@ func _gates() -> void:
 	GameManager.set_story_flag(Fate.HOME,false)
 	Fate.crown_broken()
 	Fate.arrive()
-	_expect(Fate.needs_duel() and Fate.ending() == Fate.Tier.NONE, "no first-run shortcut out of the rift")
+	_expect(GameManager.has_story_flag(Fate.RIFT) and Fate.ending() == Fate.Tier.LAMPS,
+		"a full first ascent can descend without earning the aurora")
 	GameManager.set_story_flag(Fate.RIFT,false)
+	GameManager.set_story_flag(Fate.LIGHTS,false)
+	GameManager.set_story_flag(Fate.LAMP_DUEL,false)
 	GameManager.set_story_flag(Fate.HOME)
 	GameManager.set_story_flag(Fate.RECORDS[-1],false)
 
@@ -109,8 +143,7 @@ func _rematch() -> void:
 		king.take_damage(9999)
 		await _frames(113)
 		var actor = peak.get_node_or_null("HomewardMentor")
-		_expect(actor != null and actor.position.y == Hall.THRESHOLD.y and actor.pose == (
-				Mentor.Pose.BRACE if high else Mentor.Pose.GOGGLES), "the mentor stands or braces on the actual floor")
+		_expect(actor != null and actor.position.y == Hall.THRESHOLD.y and actor.pose == Mentor.Pose.GOGGLES, "the mentor stands or braces on the actual floor")
 		_expect(not peak.has_node("MentorOnSkis"),"no companion before the echo falls")
 		await _frames(77)
 		_expect(GameManager.gold == purse and experience == GameManager.player_exp, "no repeated loot or experience")
@@ -122,9 +155,12 @@ func _rematch() -> void:
 			Fate.arrive()
 			_expect(Fate.ending() == Fate.Tier.LAMPS, "the lantern run banks its own ending")
 		else:
-			_expect(GameManager.has_story_flag(Fate.RIFT) and not Fate.needs_duel() and door.rider == null,
-					"a veteran keeps the pass but cannot leave a live duel")
-	await _frames(335)
+			_expect(GameManager.has_story_flag(Fate.RIFT) and door.rider == p and signpost.visible
+					and not peak._exit_portal_collision.disabled, "the open rift is optional")
+			_press_interact()
+			await _frames(45)
+			_expect(door.rider == null and peak._exit_portal_collision.disabled, "only a live duel seals the pass")
+	await _wait_for_opening(peak)
 	var boss = peak.get_node_or_null("WhiteNightEcho")
 	_expect(boss != null and boss.phase == 1 and p.hp == p.max_hp and p.edge_speed == p.max_ski_speed,
 			"the mentor protects one full opening")
@@ -238,9 +274,20 @@ func _rematch() -> void:
 	await _frames(3)
 
 
+func _wait_for_opening(peak) -> void:
+	for frame in 620:
+		var boss := peak.get_node_or_null("WhiteNightEcho") as Echo
+		if boss and boss.has_solid_body():
+			return
+		await _frames(1)
+	_expect(false, "the first form never came out of its introduction")
+
+
 func _leave_at_dawn(peak,door) -> void:
 	peak.get_node("SnowKingBoss").take_damage(9999)
 	await _frames(190)
+	_press_interact()
+	await _wait_for_opening(peak)
 	var boss := peak.get_node_or_null("WhiteNightEcho") as Echo
 	if not boss:
 		_expect(false, "the rematch reaches the rift again")
@@ -362,13 +409,14 @@ func _locks(boss: Echo) -> void:
 	var hammer = boss._weather._waves.back()
 	_expect(hammer.age < 0.0 and is_equal_approx(hammer.x+boss._weather.position.x,cast_x),
 		"the suspended mallet is still committed when the first blade leaves")
-	boss._weather.calm()
+	boss._weather.fracture(boss.position.x,cast_x)
 	boss._change(Echo.State.CAST,2.12)
 	_expect(not boss.take_posture_damage(10,boss.rider.position), "a nail cannot skip the two returns")
 	boss.returned_frost()
 	_expect(boss.state == Echo.State.CAST and not boss.counter_open, "one return leaves the volley alive")
 	boss.returned_frost()
 	_expect(boss.state == Echo.State.BREAK and boss.counter_open, "a pair interrupts the volley")
+	_expect(boss._weather._waves.is_empty(), "the counter window clears the hammer and moving fractures")
 	before = boss.hp
 	_expect(boss.take_damage(30) and before - boss.hp > answer, "the two-blade parry earns the strongest reply")
 	boss._coil(Echo.Move.REAP)
@@ -390,12 +438,20 @@ func _shield(boss: Echo) -> bool:
 	_expect(not boss._figure.visible and storm.shell == 2, "the last stage has no rider silhouette")
 	boss.take_damage(99999)
 	var hit := Impact.new()
-	_expect(not hit.land(boss,rider.position,Vector2.RIGHT,99999,1.0), "a banked cut cannot open the shell")
+	_expect(hit.land(boss,rider.position,Vector2.RIGHT,99999,1.0) and hit.kind == Impact.Kind.ARMOUR
+			and hit.damage == 0 and boss.blade_reply() == RiderImpact.Reply.REBOUND, "a banked cut rebounds on the shell")
+	var ice = preload("res://scenes/player/IceBlade.tscn").instantiate()
+	boss.get_parent().add_child(ice)
+	ice.position = boss.position
+	ice.pierce = 2
+	ice._land(boss.get_instance_id())
+	_expect(ice.is_queued_for_deletion(), "even piercing ice stops at the closed shell")
 	_expect(not boss.take_posture_damage(9999,rider.position), "no posture bypass")
 	boss.returned_frost()
 	_expect(boss.hp == hp and storm.shell == 2 and not boss.counter_open, "no damage or forged return")
 	if not await _parry_volley(boss):
 		return false
+	_expect(boss.blade_reply() == RiderImpact.Reply.DRIVE, "melee drives into the exposed core")
 	boss.take_damage(280,rider.position)
 	_expect(boss.hp < hp and not boss.counter_open, "the exposed seam accepts a separate strike")
 	_expect(storm._force > 0 and storm._force < 0.62, "a sword cut never replays the full split")
@@ -445,6 +501,7 @@ func _parry_volley(boss: Echo) -> bool:
 			var foreign := Echo.Shot.instantiate() as Echo.Edge
 			foreign.returned = true
 			_expect(not boss.catch_return(foreign), "only the current volley can chip the shell")
+			_expect(foreign.get_node("Area2D/CollisionShape2D").shape.radius == 6.0, "ordinary ice keeps its small circle")
 			foreign.free()
 			checked_foreign = true
 		for blade in boss._echoes:
@@ -453,6 +510,8 @@ func _parry_volley(boss: Echo) -> bool:
 			if not late_edge and storm.shell == 1 and is_instance_valid(blade) and blade.returned:
 				_expect(blade.reply == RiderImpact.Reply.RETURN and boss.rider._reply == RiderImpact.Reply.RETURN,
 					"the rider returns the mountain's blade with the rising guard")
+				_expect(blade.get_node("Area2D/CollisionShape2D").shape.radius == 15.0,
+					"the enlarged edge has a matching parry circle")
 				storm._enter(T.Mode.RETURN,0.01)
 				late_edge = true
 			if is_instance_valid(blade) and not blade.returned and not blade.is_queued_for_deletion():
@@ -492,11 +551,11 @@ func _parry_volley(boss: Echo) -> bool:
 	return storm.exposed()
 
 
-func _return_after_loss() -> void:
-	# Persist only the king. Re-enter through the same doorway as a returning player.
-	GameManager.set_story_flag(Fate.HOME,false)
-	GameManager.set_story_flag(Fate.NIGHT,false)
-	GameManager.set_story_flag(Fate.CLEAR,false)
+func _return_after_loss(veteran: bool) -> void:
+	# Cover both a pending first duel and a failed rematch after the aurora.
+	GameManager.set_story_flag(Fate.HOME,veteran)
+	GameManager.set_story_flag(Fate.NIGHT,veteran)
+	GameManager.set_story_flag(Fate.CLEAR,veteran)
 	GameManager.set_story_flag(Fate.RIFT)
 	GameManager.respawn_position = Vector2(311,707)
 	GameManager.respawn_scene = "res://scenes/maps/TestMap.tscn"
@@ -510,10 +569,21 @@ func _return_after_loss() -> void:
 	var purse := GameManager.gold
 	peak._player.travel_rescue_passage(peak.get_node("CourtMouth").position+Vector2.UP*29)
 	await _frames(55)
-	for visit in 4:
+	for visit in range(2 if veteran else 0, 4):
+		_expect((Fate.ending() == Fate.Tier.AURORA) == veteran, "a pending challenge preserves the banked ending")
 		_expect(InteractionFocus.focused == peak.get_node("CourtMouth"),"retry within reach of the real entrance")
 		_press_interact()
 		await _frames(137)
+		var crown = peak.get_node("BrokenCrown")
+		_expect(not peak._get_final_boss_trigger().monitoring and not peak._duel.active
+				and peak.get_node("CourtReturn").rider == peak._player and not peak._exit_portal_collision.disabled,
+				"walking into the court never forces a retry")
+		peak._player.travel_rescue_passage(crown.position + Vector2.UP*13)
+		await _frames(56)
+		_expect(InteractionFocus.focused == crown and crown.prompt_label.text == "重入裂口",
+				"the rift can be chosen at the broken crown")
+		_press_interact()
+		await _frames(70)
 		var echo = peak.get_node_or_null("WhiteNightEcho")
 		peak._duel.challenge()
 		_expect(echo != null and not peak.has_node("SnowKingBoss") and peak.can_retry_court()
@@ -562,8 +632,8 @@ func _return_after_loss() -> void:
 			return
 		_expect(GameManager.respawn_position == Vector2(311,707) and GameManager.respawn_scene.ends_with("TestMap.tscn"),
 			"the temporary door never replaces the actual camp")
-		_expect(GameManager.gold == purse and GameManager.has_story_flag(KING) and Fate.needs_duel(),
-			"a loss cannot erase the first win, pay twice or open the pass")
+		_expect(GameManager.gold == purse and GameManager.has_story_flag(KING) and GameManager.has_story_flag(Fate.RIFT),
+			"a loss cannot erase the first win, pay twice or close the rift")
 	get_tree().current_scene = self
 	peak.queue_free()
 	await _frames(6)

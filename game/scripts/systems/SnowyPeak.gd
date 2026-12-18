@@ -200,7 +200,7 @@ func _configure_final_boss_flow() -> void:
 		_set_final_boss_gate_locked(_FINAL_ENTRY_GATE_NAME, false)
 		var trigger := _get_final_boss_trigger()
 		if trigger != null:
-			trigger.set_deferred("monitoring", GameManager.has_story_flag(Fate.RIFT))
+			trigger.set_deferred("monitoring", false)
 		refresh_home_pass()
 		return
 	_final_boss_fight_active = false
@@ -433,7 +433,7 @@ func can_retry_court() -> bool:
 	return super.can_retry_court() or (_duel != null and _duel.active and _active_map_room_id == _court_id)
 
 func refresh_home_pass() -> void:
-	var open := not Fate.needs_duel()
+	var open := not _duel.active
 	_set_final_boss_gate_locked(_FINAL_EXIT_GATE_NAME, not open)
 	_set_post_boss_savepoints_enabled(open)
 	_set_exit_portal_unlocked(open)
@@ -478,7 +478,7 @@ func _on_final_boss_defeated() -> void:
 	create_tween().tween_callback(SoundManager.play_home_bell.bind(true)).set_delay(0.48)
 
 func _on_exit_portal_reached(body: Node) -> void:
-	if _victory_cg_triggered or not body.is_in_group("player") or Fate.needs_duel() or _duel.active:
+	if _victory_cg_triggered or not body.is_in_group("player") or _duel.active:
 		return
 	if not GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG):
 		return
@@ -597,8 +597,6 @@ func _on_final_boss_trigger_body_entered(body: Node) -> void:
 	if not body.is_in_group("player"):
 		return
 	if GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG):
-		if GameManager.has_story_flag(Fate.RIFT):
-			_duel.challenge.call_deferred()
 		return
 	_lock_final_boss_arena()
 	var trigger := _get_final_boss_trigger()

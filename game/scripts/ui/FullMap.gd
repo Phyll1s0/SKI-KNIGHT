@@ -76,6 +76,8 @@ func _ready() -> void:
 	add_to_group("full_map_ui")
 
 func open_map() -> void:
+	if get_tree().has_group("victory_sequence"):
+		return
 	_page_address.clear()
 	_collect_map_data()
 	if _rooms.is_empty():

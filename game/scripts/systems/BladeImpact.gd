@@ -32,6 +32,10 @@ func land(target: Node2D, source: Vector2, axis: Vector2, amount: int, flow := -
 	counter = target.call("take_damage", amount, source) == true
 	damage = before - target.hp
 	if damage <= 0:
+		# A solid guard stops even piercing ice; invulnerable transitions do not.
+		if target.has_method("blocks_blade") and target.blocks_blade():
+			kind = Kind.ARMOUR
+			return true
 		return false
 	lethal = target.hp <= 0
 	if interrupted:

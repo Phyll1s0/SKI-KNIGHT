@@ -99,8 +99,27 @@ func _run() -> void:
 	_expect(not peak.get_node("PortalExit/TrailProp/TimberBarrier").visible, "the timber leaves the doorway on defeat")
 	_expect(GameManager.has_story_flag("final_boss_defeated") and not peak.get_node("HUD/VictoryOverlay").visible,
 			"defeating the boss opens the descent, not the victory screen")
+	var chart = peak.get_node("HUD/Minimap")
+	chart.open_full_map()
+	_expect(chart.full_map.is_open() and get_tree().paused, "the summit survey owns its pause")
+	chart._stow_for_victory()
+	_expect(not chart.full_map.is_open() and not get_tree().paused, "the survey releases its pause before victory")
 	peak.get_node("Player").travel_rescue_passage(peak.get_node("PortalExit").position)
-	await _frames(70)
+	for frame in 60:
+		if get_tree().has_group("victory_sequence"):
+			break
+		await _frames(1)
+	_expect(get_tree().has_group("victory_sequence") and not get_tree().paused, "the victory lead-in runs before pause")
+	for action in ["open_map", "toggle_minimap"]:
+		var event := InputEventAction.new()
+		event.action = action
+		event.pressed = true
+		get_viewport().push_input(event)
+		event.pressed = false
+		get_viewport().push_input(event)
+	_expect(not chart.full_map.is_open() and not chart.panel.visible and not get_tree().paused, "no map during the fade")
+	_expect(SoundManager._get_environment_targets() == Vector2(-80,-80), "the hearth replaces the wind")
+	await _frames(40)
 	var overlay = peak.get_node("HUD/VictoryOverlay")
 	_expect(overlay.visible and get_tree().paused and overlay.get_node("VBox/EpilogueBtn").has_focus(),
 			"crossing the actual finish opens victory with the epilogue selected")

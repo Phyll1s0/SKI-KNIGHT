@@ -43,6 +43,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	panel.hide()
 	full_map.map_opened.connect(_stow)
+	GameManager.game_completed.connect(_stow_for_victory)
 	draw_area.draw.connect(_on_draw)
 	draw_area.gui_input.connect(_on_chart_input)
 	GameManager.room_discovered.connect(_on_room_discovered)
@@ -51,6 +52,10 @@ func _ready() -> void:
 	GameManager.story_flag_changed.connect(_invalidate)
 	SkillManager.skill_unlocked.connect(_invalidate)
 	call_deferred("_find_nodes")
+
+func _stow_for_victory() -> void:
+	_stow()
+	full_map.close_map()
 
 func _stow() -> void:
 	panel.hide()
@@ -64,7 +69,8 @@ func _input(event: InputEvent) -> void:
 		_stow()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if InteractionFocus.has_open_panel() or get_tree().paused or SceneManager.is_world_input_blocked():
+	if get_tree().has_group("victory_sequence") or InteractionFocus.has_open_panel() \
+			or get_tree().paused or SceneManager.is_world_input_blocked():
 		return
 	if full_map != null and full_map.is_open():
 		return
