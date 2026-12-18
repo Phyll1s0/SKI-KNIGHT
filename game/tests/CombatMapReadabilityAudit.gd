@@ -86,6 +86,7 @@ func _test_map_dimensions() -> void:
 		add_child(node)
 		node.add_to_group(group)
 		fixtures.append(node)
+	var shortcut: Node2D = fixtures.back()
 	var arena = preload("res://scenes/systems/RescueDoor.tscn").instantiate()
 	arena.keeper_index = 0
 	arena.into_wall = true
@@ -95,6 +96,15 @@ func _test_map_dimensions() -> void:
 	var kinds: Array = chart._points.map(func(mark):return mark.kind)
 	kinds.sort()
 	_expect(kinds==["boss","cave","savepoint","shop"], "four landmarks only; never supplies, letters or treasure")
+	shortcut.hide()
+	chart._collect_map_points()
+	var caves: Array = chart._points.filter(func(mark): return mark.kind == "cave")
+	_expect(caves.size() == 1 and caves[0].node.is_in_group("portal"), "the visible mouth wins over a coincident hidden shortcut")
+	shortcut.show()
+	shortcut.position.x = 160
+	chart._collect_map_points()
+	caves = chart._points.filter(func(mark): return mark.kind == "cave")
+	_expect(caves.size() == 2 and caves[0].key != caves[1].key, "distinct mouths retain separate stamps")
 	_expect(chart._points.all(func(mark):return not chart._point_visible(mark)), "an unseen site is not a marker")
 	for node in fixtures: node.free()
 	var toggle := InputEventAction.new()
@@ -208,6 +218,15 @@ func _test_sighted_places() -> void:
 	_expect(Registry.services(SITE,patrol,sheets).camp.size()==2,"a known shop and fire can share a station")
 	GameManager.clear_room_progress()
 	_expect(not Registry.visible(SITE,merchant,sheets),"new slot retains no old markers")
+	const LAKE := "res://scenes/maps/BlizzardHighlands.tscn"
+	var legacy := {LAKE: {"cave:4380:806": true}, SITE: {"cave:4380:806": true}}
+	GameManager.restore_chart({}, legacy)
+	_expect(GameManager.sighted_places[LAKE] == {"cave:4720:857": true}
+		and GameManager.sighted_places[SITE] == legacy[SITE] and legacy[LAKE].has("cave:4380:806"),
+		"only the visited sail entrance follows the new saddle, without editing the source slot")
+	GameManager.restore_chart({}, {LAKE: {}})
+	_expect(GameManager.sighted_places[LAKE].is_empty(), "the moved entrance remains unknown in other slots")
+	GameManager.clear_room_progress()
 	first.free()
 
 func _test_mountain_chart() -> void:

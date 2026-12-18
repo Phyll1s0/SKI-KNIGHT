@@ -7,6 +7,7 @@ const PRIORITY := {"boss": 89, "savepoint": 84, "shop": 82, "cave": 76}
 
 static func collect(map: Node, survey) -> Array[Dictionary]:
 	var sites: Array[Dictionary] = []
+	var live := {}
 	for group: String in ["shop", "savepoint", "room_shortcut", "chart_gate", "portal"]:
 		for node: Node2D in map.get_tree().get_nodes_in_group(group):
 			if not map.is_ancestor_of(node):
@@ -25,6 +26,11 @@ static func collect(map: Node, survey) -> Array[Dictionary]:
 			var foot := node.global_position
 			foot.y = survey.nearest_floor(foot + Vector2.DOWN * 12, 87.0)
 			var key := "%s:%d:%d" % [kind, roundi(node.global_position.x), roundi(node.global_position.y)]
+			# A portal and its shortcut can share the same stamped mouth.
+			if live.has(key):
+				if not live[key].node.is_visible_in_tree() and node.is_visible_in_tree():
+					live[key].node = node
+				continue
 			sites.append(
 				{
 					"kind": kind,
@@ -35,12 +41,13 @@ static func collect(map: Node, survey) -> Array[Dictionary]:
 					"room": survey.room_at(foot + Vector2.UP * 18)
 				}
 			)
+			live[key] = sites.back()
 	# An unloaded route has no live nodes. Retain only the impressions that
 	# were made there while its hillside was actually under the skis.
 	if map.has_method("survey_routes"):
 		for key: String in GameManager.sighted_places.get(map.scene_file_path, {}):
 			var parts := key.split(":")
-			if parts.size() != 3 or not PRIORITY.has(parts[0]):
+			if live.has(key) or parts.size() != 3 or not PRIORITY.has(parts[0]):
 				continue
 			var pos := Vector2(parts[1].to_float(), parts[2].to_float())
 			if is_instance_valid(map.active) and map.active.view.has_point(pos):

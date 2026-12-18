@@ -587,8 +587,15 @@ func _reservoir() -> bool:
 	await _stop_at(4190)
 	if not await _leave("TraverseBlizzardHighlands", "BlizzardHighlands"):
 		return false
-	await _stop_at(4710)
-	await _use(4380, "TrailMouth")
+	var mouth = rider.get_parent().get_node("RescuePassage/TrailMouth")
+	await _use(roundi(mouth.global_position.x), "TrailMouth")
+	for i in 60:
+		if not rider.is_traversing_depth():
+			break
+		await _frames(1)
+	if GameManager.current_room_id != "rescue_sail_hall":
+		_fail("missed the sail passage from the survey bridge: " + str(rider.position))
+		return false
 	await _use(4716, "DeepMouth")
 	await _frames(43)
 	await _stop_at(5850)
@@ -596,6 +603,9 @@ func _reservoir() -> bool:
 	await _use(4930, "Keepsake")
 	await _use(4210, "RearExit")
 	await _use(5486, "Witness")
+	if not StoryLogManager.is_read("rescue_sail_record"):
+		_fail("missing sail record in the loft: " + str(rider.position))
+		return false
 	await _use(6660, "InsideLatch")
 	await _stop_at(5460)
 	if GameManager.player_hp < GameManager.player_max_hp:
@@ -1196,7 +1206,9 @@ func _last_lock() -> bool:
 func _after_crown() -> bool:
 	const W := preload("res://scripts/enemies/WhiteNightEcho.gd")
 	const Fate := preload("res://scripts/systems/SummitFate.gd")
-	_expect(GameManager.has_story_flag(Fate.RIFT), "the complete ascent tears the crown open")
+	if not GameManager.has_story_flag(Fate.RIFT):
+		_fail("crown still sealed: %s; prior checks: %s" % [Fate.trail_word(), failures])
+		return false
 	var court := rider.get_parent()
 	await _frames(180)
 	await _use(3460, "BrokenCrown")

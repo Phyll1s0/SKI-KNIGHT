@@ -109,8 +109,12 @@ func _beat_lock() -> bool:
 	await _stop_at(696)
 	await _tap(KEY_F)
 	if not await _watch_lynx(): return false
-	if GameManager.current_room_id != "star_vault" or GameManager.player_level != 1:
-		_fail("expected an unlevelled first duel")
+	# The two mandatory patrol crossings alone award 145 + 165 XP.
+	var entry_xp := GameManager.player_exp
+	if GameManager.current_room_id != "star_vault" or GameManager.player_level != 2 \
+			or entry_xp < 310 or entry_xp >= GameManager.EXP_TABLE[2]:
+		_fail("expected the first duel at level 2, got %d with %d XP in %s" % [
+			GameManager.player_level, entry_xp, GameManager.current_room_id])
 		return false
 	await _duel()
 	if not GameManager.has_story_flag("boss1_defeated"):
@@ -121,6 +125,8 @@ func _beat_lock() -> bool:
 		await _frames(1)
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
 	_expect(saved is Dictionary and saved.story_flags.get("boss1_defeated", false), "victory autosaved")
+	_expect(GameManager.player_exp == entry_xp + 480 and saved.player_exp == GameManager.player_exp
+		and saved.player_level == GameManager.player_level, "the first lock banks exactly one 480 XP reward")
 	await _stop_at(2580)
 	await _tap(KEY_F)
 	await _frames(20)
