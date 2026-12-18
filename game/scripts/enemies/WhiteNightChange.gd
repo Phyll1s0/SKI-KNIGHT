@@ -85,7 +85,7 @@ func begin(stage: int, origin: Vector2, rider: Node2D) -> void:
 		_fault.shader = SPLIT
 		ridge.material = _fault
 		add_child(ridge)
-		_cue(FAULT, "Trail", 0.0)
+		_cue(FAULT, "Trail", -4.0)
 	var reflection := Sprite2D.new()
 	reflection.texture = FACE
 	reflection.scale = Vector2(1856,1080) / FACE.get_size()
@@ -93,7 +93,7 @@ func begin(stage: int, origin: Vector2, rider: Node2D) -> void:
 	_light.shader = SHAFTS
 	reflection.material = _light
 	add_child(reflection)
-	_cue(INHALE if mountain else PEAL, "Score", -5.5)
+	_cue(INHALE if mountain else PEAL, "Score", -7.5)
 	advance(0.0)
 	if is_instance_valid(_framing):
 		_framing.force_update_scroll()

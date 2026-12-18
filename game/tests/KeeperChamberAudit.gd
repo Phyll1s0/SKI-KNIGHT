@@ -122,4 +122,7 @@ func _test_arrangements() -> void:
 			key + " starts with the second arrangement silent")
 		SoundManager.play_music_for_scene(key + "Rise")
 		_expect(SoundManager._music == voice and voice.stream == duet, key + " never seeks or restarts on a hit")
+		voice.advance(true, voice.PHASE_SECONDS)
+		_expect(duet.get_sync_stream_volume(0) <= -79.9 and duet.get_sync_stream_volume(1) < -1.0
+			and duet.get_sync_stream_volume(1) > -3.0, key + " keeps its second arrangement audible below unity")
 	SoundManager.stop_music()

@@ -58,6 +58,7 @@ var _ski_motion_age := 1.0
 var _brake_cooldown := 0.0
 var _landing_cooldown := 0.0
 var _ice_crack_cooldown := 0.0
+var _strike_cooldown := 0.0
 enum Action { SWISH, RUSH, HEAVY, FROST, BELL }
 @onready var _actions: Array[AudioStreamPlayer] = [$EnemySwish, $EnemyRush, $EnemyHeavy, $EnemyFrost, $ListeningBell]
 var _action_levels: Array[float] = []
@@ -106,6 +107,7 @@ func _process(delta: float) -> void:
 	_brake_cooldown = maxf(_brake_cooldown - delta, 0.0)
 	_landing_cooldown = maxf(_landing_cooldown - delta, 0.0)
 	_ice_crack_cooldown = maxf(_ice_crack_cooldown - delta, 0.0)
+	_strike_cooldown = maxf(0.0, _strike_cooldown - delta)
 	_boss_telegraph_cooldown = maxf(_boss_telegraph_cooldown - delta, 0.0)
 	_narrative_cooldown = maxf(_narrative_cooldown - delta, 0.0)
 	if _ski_motion_age > 0.22:
@@ -138,16 +140,19 @@ func play_landing_snow(intensity: float = 0.5) -> void:
 	if _landing_cooldown > 0.0:
 		return
 	_landing_cooldown = 0.12
-	_landing_snow.volume_db = lerpf(-15.0, -4.0, clampf(intensity, 0.0, 1.0)) + _turn_trim_db
-	_play_with_pitch(_landing_snow, randf_range(0.90, 1.06))
+	_landing_snow.volume_db = lerpf(-19.0, -10.0, clampf(intensity, 0.0, 1.0)) + _turn_trim_db
+	_play_with_pitch(_landing_snow, randf_range(0.90, 1.00))
 
 func play_ice_crack() -> void:
 	if _ice_crack_cooldown > 0.0:
 		return
 	_ice_crack_cooldown = 0.22
-	_play_with_pitch(_ice_crack, randf_range(0.92, 1.08))
+	_play_with_pitch(_ice_crack, randf_range(0.89, 0.99))
 
 func play_ice_strike() -> void:
+	# Multiple shards can land in one beat. Keep the first onset intact.
+	if _strike_cooldown > 0.0: return
+	_strike_cooldown = 0.115
 	_play($IceStrike)
 
 func play_combat_bell(reply: bool) -> void:
@@ -198,7 +203,7 @@ func play_pipe_note(midi: int) -> void:
 func play_narrative_chime() -> void:
 	if _narrative_cooldown > 0.0:
 		return
-	_narrative_cooldown = 0.35
+	_narrative_cooldown = 0.52
 	_play_with_pitch(_narrative_chime, 1.0)
 
 func _play_with_pitch(player: AudioStreamPlayer, pitch: float) -> void:
@@ -320,14 +325,22 @@ func preview_level(key: String) -> void:
 	if now < _preview_at:
 		return
 	_preview_at = now + 240
-	_play(_player_attack if key == "combat" else _landing_snow)
+	if key == "combat":
+		_play(_player_attack)
+	else:
+		play_landing_snow(0.5)
 
 func play_player_attack()  -> void: _play(_player_attack)
 func play_player_hurt()    -> void: _play_with_pitch(_player_hurt, randf_range(0.97, 1.03))
 func play_player_jump()    -> void: _play(_player_jump)
 func play_skill_iceblade() -> void: _play(_skill_iceblade)
 func play_portal()         -> void: _play(_portal)
-func play_pickup()         -> void: _play(_pickup)
+
+func play_pickup() -> void:
+	# These two players use the same recording. One find should ring once.
+	if _narrative_cooldown > 0.0: return
+	_narrative_cooldown = 0.24
+	_play(_pickup)
 
 # One chord per swing, even when a cut or split ice blade catches a group.
 func play_contact(hit: Impact) -> void:
@@ -467,7 +480,11 @@ func play_music_for_scene(key: String) -> void:
 	var returning := _music.playing and _music.cue == base
 	_to_gain = _music.gain if returning else 0.0
 	var duet := MUSIC_MAP.has(base + "Rise")
-	_music_target = db_to_linear(-5.5 if duet else -9.0)
+	# Leave room for attacks above the drums without burying the trail themes.
+	var level := -7.5 if duet else -9.0
+	if base in ["Giant", "Guard"]: level = -8.5
+	if base == "MainMenu": level = -11.0
+	_music_target = db_to_linear(level)
 	if not returning and base == CODA:
 		_coda_left = DAYBREAK.get_length()
 		_music.begin(CODA, DAYBREAK, null, false, false)
@@ -481,7 +498,7 @@ func play_music_for_scene(key: String) -> void:
 	elif old == "MainMenu" and key == "TestMap":
 		_mix_duration = 1.8
 	elif key == "MainMenu" and _from_gain == 0.0:
-		_mix_duration = 0.65
+		_mix_duration = 1.35
 	_mix_time = _mix_duration
 
 

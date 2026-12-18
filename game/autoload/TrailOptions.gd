@@ -13,10 +13,24 @@ func _ready() -> void:
 			# Master and would attenuate the whole mix with the last fader.
 			AudioServer.bus_count += 1
 			AudioServer.set_bus_name(AudioServer.bus_count-1,bus)
+	_shape_mix()
 	var settings := ConfigFile.new()
 	if settings.load(FILE) == OK:
 		values = _preferences(settings)
 	for key in values: _apply(key)
+
+func _shape_mix() -> void:
+	# Web samples bypass the effect rack. Source and player trims still apply.
+	if OS.has_feature("web"): return
+	var eq := AudioEffectEQ10.new()
+	# Round off cymbals and sustained upper strings, leave bass and melody intact.
+	const CURVE := [0.0, 0.0, 0.0, 0.0, 0.0, -0.5, -1.8, -3.5, -3.0, -2.0]
+	for band in CURVE.size():
+		eq.set_band_gain_db(band, CURVE[band])
+	AudioServer.add_bus_effect(AudioServer.get_bus_index("Score"), eq)
+	var peak := AudioEffectHardLimiter.new()
+	peak.ceiling_db = -2.0
+	AudioServer.add_bus_effect(0, peak)
 
 func _preferences(settings: ConfigFile) -> Dictionary:
 	var saved := DEFAULTS.duplicate()
