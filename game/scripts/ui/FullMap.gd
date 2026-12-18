@@ -64,10 +64,11 @@ var _screen: Control = null
 var _map_canvas: Control = null
 var _tabs: TabBar = null
 var _title_label: Label = null
+var _keys: Label
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	layer = 200
+	layer = 210
 	_font = SceneManager.get_ui_font()
 	if _font == null:
 		_font = ThemeDB.fallback_font
@@ -103,6 +104,7 @@ func open_map() -> void:
 	else:
 		_did_pause_tree = false
 	_map_canvas.queue_redraw()
+	_key_guide()
 	map_opened.emit()
 
 # Reading the address is a preview. It does not move the persistent pin.
@@ -301,7 +303,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_atlas_input(event)
 		return
 	# In the chart B always goes back, even though it is also Interact on skis.
-	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_X \
+	if event is InputEventJoypadButton and event.is_action_pressed("attack") and not event.is_action_pressed("open_map") \
 			and _follow_mouth(_near_gate):
 		get_viewport().set_input_as_handled()
 		return
@@ -337,7 +339,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		["ui_down", Vector2.DOWN],
 	]:
 		if event.is_action_pressed(String(action_data[0])):
-			navigate_rooms(action_data[1])
+			if not (_zoom > 1.001 and event is InputEventKey and event.shift_pressed):
+				navigate_rooms(action_data[1])
 			get_viewport().set_input_as_handled()
 			return
 
@@ -414,6 +417,10 @@ func _build_ui() -> void:
 	_map_canvas.clip_contents = true
 	_atlas = Atlas.new()
 	_map_canvas.add_child(_atlas)
+	_keys = FOLIO.label(_screen,"",Rect2(90,677,1100,30),16,Color("#a8bdbc"),HORIZONTAL_ALIGNMENT_CENTER)
+	_keys.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	KeybindManager.prompt_changed.connect(_key_guide)
+	_atlas.visibility_changed.connect(_key_guide)
 	_atlas.chosen.connect(_focus_pass)
 	_atlas.dismissed.connect(_toggle_atlas)
 	_map_canvas.draw.connect(_draw_full_map)
@@ -1060,20 +1067,44 @@ func _at(point: Vector2) -> String:
 			hit = id
 	return hit
 
+func _key_guide() -> void:
+	_keys.visible = TrailOptions.values.input_hints and not _atlas.visible
+	_map_canvas.offset_bottom = -41 if _keys.visible else -18
+	if not _keys.visible: return
+	var pad := KeybindManager.input_device() == "gamepad"
+	_keys.text = "%s 筛选      %s 钉图      %s / %s 缩放      %s 平移" % [
+		"A" if pad else "Enter", KeybindManager.get_prompt_text("skill"),
+		KeybindManager.get_prompt_text("minimap_zoom_in"), KeybindManager.get_prompt_text("minimap_zoom_out"),
+		"右摇杆" if pad else "Shift + 方向键"]
+
+func _pan_by(offset: Vector2) -> void:
+	var limit := _map_canvas.size*(_zoom-0.55)
+	if _zoom >= SURVEY_ZOOM-0.001:
+		var selected := _get_selected_room()
+		if not selected.is_empty():
+			var spans: Vector2 = selected.rect.size
+			limit = limit.max(spans*_map_canvas.size.x/3280.0*_zoom/SURVEY_ZOOM)
+	_pan = (_pan + offset).clamp(-limit,limit)
+	_map_canvas.queue_redraw()
+
+func _process(delta: float) -> void:
+	if not visible or _atlas.visible or _zoom <= 1.001: return
+	var axis := Vector2.ZERO
+	for device in Input.get_connected_joypads():
+		axis = Vector2(Input.get_joy_axis(device, JOY_AXIS_RIGHT_X), Input.get_joy_axis(device, JOY_AXIS_RIGHT_Y))
+		if axis.length() > TrailOptions.values.deadzone: break
+	if axis.length() <= TrailOptions.values.deadzone: axis = Vector2.ZERO
+	if Input.is_key_pressed(KEY_SHIFT):
+		axis += Input.get_vector("ui_left","ui_right","ui_up","ui_down")
+	if not axis.is_zero_approx(): _pan_by(-axis.limit_length()*delta*615.0)
+
 func _on_map_canvas_input(event: InputEvent) -> void:
 	if _atlas.visible: return
 	if event is InputEventMouseMotion:
 		if _dragging and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 			if _pressed.distance_to(event.position)>5: _panning = true
 			if _panning:
-				var limit := _map_canvas.size*(_zoom-0.55)
-				if _zoom>=SURVEY_ZOOM-0.001:
-					var selected := _get_selected_room()
-					if not selected.is_empty():
-						var spans: Vector2 = selected.rect.size
-						limit = limit.max(spans*_map_canvas.size.x/3280.0*_zoom/SURVEY_ZOOM)
-				_pan = (_pan+event.relative).clamp(-limit,limit)
-				_map_canvas.queue_redraw()
+				_pan_by(event.relative)
 		var pin := _hits_pin(event.position)
 		var over := "" if pin else _at(event.position)
 		var sill: Vector2 = _mouth_at(event.position).get("from",Vector2.INF)

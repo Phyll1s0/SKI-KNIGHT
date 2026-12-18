@@ -270,8 +270,21 @@ func page_step(event: InputEvent) -> int:
 		if event.button_index == JOY_BUTTON_RIGHT_SHOULDER: return 1
 	return int(event.is_action_pressed("ui_page_down")) - int(event.is_action_pressed("ui_page_up"))
 
+func navigates(event: InputEvent) -> bool:
+	for action in ["ui_left", "ui_right", "ui_up", "ui_down"]:
+		if event.is_action_pressed(action): return true
+	return false
+
 func panel_back(event: InputEvent) -> bool:
 	return (event.is_action_pressed("ui_cancel") and fresh_press(event)) or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B)
+
+func reserved_click(action: String, binding: Dictionary) -> bool:
+	return action == "ui_cancel" and binding.get("kind") == "mouse_button" and binding.get("button_index") == MOUSE_BUTTON_LEFT
+
+func restore_action(action: String) -> void:
+	if not _action_meta.has(action): return
+	_assign_pad(action, _action_meta[action].pad_binding)
+	set_primary_key(action, KEY_NONE)
 
 func conflict(action_name: String, event: InputEvent = null) -> String:
 	var binding := _serialize_event(event) if event else _normalize_binding(_action_meta[action_name].default_binding)
@@ -286,7 +299,7 @@ func set_primary_event(action_name: String, event: InputEvent) -> void:
 	if not _action_meta.has(action_name):
 		return
 	var binding: Dictionary = _serialize_event(event)
-	if binding.is_empty():
+	if binding.is_empty() or reserved_click(action_name, binding):
 		return
 	if binding.kind in ["joy_button","joy_trigger"]:
 		_assign_pad(action_name, binding)
@@ -386,13 +399,13 @@ func _make_key_binding(keycode: int) -> Dictionary:
 
 func _normalize_binding(value: Variant) -> Dictionary:
 	if value is int:
-		return _make_key_binding(int(value))
+		return {} if value == KEY_NONE else _make_key_binding(int(value))
 	if not value is Dictionary:
 		return {}
 	var binding: Dictionary = value
 	match String(binding.get("kind", "")):
 		"key":
-			return {"kind": "key", "keycode": int(binding.get("keycode", KEY_NONE))}
+			return _normalize_binding(int(binding.get("keycode", KEY_NONE)))
 		"mouse_button":
 			return {"kind": "mouse_button", "button_index": int(binding.get("button_index", MOUSE_BUTTON_NONE))}
 		"joy_trigger":
@@ -493,7 +506,7 @@ func _load_bindings() -> void:
 		var binding := _normalize_binding(parsed.get(action))
 		if binding.get("kind") in ["joy_button", "joy_trigger"]:
 			_assign_pad(action, binding)
-		elif not binding.is_empty():
+		elif not binding.is_empty() and not reserved_click(action, binding):
 			custom_bindings[action] = binding
 	var pad = parsed.get("gamepad", {})
 	if pad is Dictionary:

@@ -32,7 +32,8 @@ func _ready() -> void:
 	_slider(RIGHT,270,"招式","combat")
 	_section(RIGHT,350,Book.POLES,"辅助")
 	_toggle(RIGHT,434,"刹车不触发冲刺","steady_brake")
-	_toggle(RIGHT,492,"延长蓄势时间","long_edge")
+	_toggle(RIGHT,482,"延长蓄势时间","long_edge")
+	_toggle(RIGHT,530,"按键提示","input_hints")
 	var close := Book.button(page,"返回",Rect2(888,573,140,56),back.emit)
 	close.name = "Back"
 	visibility_changed.connect(func():

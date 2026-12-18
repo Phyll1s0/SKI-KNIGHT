@@ -18,6 +18,7 @@ var _steam := 0.0
 var _bells: Array[Sprite2D] = []
 var _shutter: Tween
 var _camera: Sprite2D
+var _scarf: Sprite2D
 @onready var _hud = $"../HUD"
 
 func _ready() -> void:
@@ -44,15 +45,17 @@ func _ready() -> void:
 	if tier == Fate.Tier.AURORA:
 		_camera = Plate.mount(self,Plate.CAMERA,Vector2(570,792),115)
 		Relic.place(self,"Shutter",Vector2(570,752),"留影",_take_picture)
-		var scarf := Relic.prop(self,Relic.SCARF,Vector2(1051,684),104)
-		scarf.name = "DoorScarf"
-		scarf.visible = not GameManager.has_story_flag(Fate.SCARF)
-		GameManager.story_flag_changed.connect(func(flag: String, worn: bool):
-			if flag == Fate.SCARF: scarf.visible = not worn
-		)
+		_scarf = Relic.prop(self,Relic.SCARF,Vector2(1051,684),104)
+		_scarf.name = "DoorScarf"
+		_scarf.visible = not GameManager.has_story_flag(Fate.SCARF)
+		GameManager.story_flag_changed.connect(_on_flag_changed)
 	StoryLogManager.entry_read.connect(_book.unbind(1))
 	_book()
 	_greet.call_deferred(tier)
+
+func _on_flag_changed(flag: String, worn: bool) -> void:
+	if flag == Fate.SCARF:
+		_scarf.visible = not worn
 
 
 func _echo(line: String) -> void:

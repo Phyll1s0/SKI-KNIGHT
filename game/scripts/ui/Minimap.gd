@@ -124,6 +124,11 @@ func _find_nodes() -> void:
 	draw_area.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not _rooms.is_empty() else Control.CURSOR_ARROW
 	_scene_path = _map.scene_file_path
 	_survey.collect(_map, _rooms)
+	# Chapter pauses can delay a portal's floor snap for several frames.
+	for gate in get_tree().get_nodes_in_group("portal"):
+		if _map.is_ancestor_of(gate) and gate.has_signal("grounded") and gate.is_physics_processing() \
+				and not gate.is_connected("grounded", _collect_map_points):
+			gate.connect("grounded", _collect_map_points, CONNECT_ONE_SHOT)
 	_collect_map_points()
 	_invalidate()
 

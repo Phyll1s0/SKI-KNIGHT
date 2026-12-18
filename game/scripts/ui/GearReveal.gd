@@ -59,7 +59,7 @@ func _exit_tree() -> void:
 
 func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
-	if elapsed < 0.16 or event.is_echo():
+	if not KeybindManager.fresh_press(event) or elapsed < 0.16 or event.is_echo():
 		return
 	if KeybindManager.panel_back(event):
 		elapsed = maxf(elapsed, END - 0.16)

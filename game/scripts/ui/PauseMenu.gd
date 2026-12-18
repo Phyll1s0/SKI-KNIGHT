@@ -61,7 +61,7 @@ func _hide_kit() -> void:
 	$VBox/EquipmentBtn.grab_focus()
 
 func open_menu() -> void:
-	if visible:
+	if visible or SceneManager.is_world_input_blocked():
 		return
 	visible = true
 	if kit != null:
@@ -79,6 +79,9 @@ func close_menu() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
+		return
+	var chart := get_tree().get_first_node_in_group("full_map_ui")
+	if chart and chart.is_open():
 		return
 	if keybind_settings != null and keybind_settings.visible:
 		return

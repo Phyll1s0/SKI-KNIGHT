@@ -1,4 +1,6 @@
 extends Area2D
+
+signal grounded
 # Portal — 传送点
 
 @export var target_scene: String = ""
@@ -45,6 +47,7 @@ func _physics_process(_delta: float) -> void:
 		global_position.y = hit.position.y + 2.0
 	$TrailProp.fit_rock_to_floor()
 	set_physics_process(false)
+	grounded.emit()
 
 func destination_hint() -> String:
 	if not _is_unlocked():

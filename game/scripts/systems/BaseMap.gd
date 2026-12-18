@@ -237,7 +237,7 @@ func ensure_world_interaction(definition: Dictionary) -> WorldInteraction:
 	return interaction
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not event.is_action_pressed("ui_cancel"):
+	if SceneManager.is_world_input_blocked() or not event.is_action_pressed("ui_cancel"):
 		return
 	if get_tree().has_group("victory_sequence") or _has_modal_ui_open():
 		return

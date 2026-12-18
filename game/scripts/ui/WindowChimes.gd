@@ -62,7 +62,7 @@ func offer(volume: int) -> void:
 
 
 func _caption() -> void:
-	tooltip_text = "[%s] 重听回铃" % KeybindManager.get_prompt_text("skill")
+	tooltip_text = "[%s] 重听回铃" % KeybindManager.get_prompt_text("brake")
 
 
 func listen() -> void:
