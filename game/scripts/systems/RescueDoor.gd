@@ -76,7 +76,8 @@ func use_focused() -> void:
 	if preload("res://scripts/patrol/PatrolLinks.gd").enter(self):
 		return
 	if into_wall:
-		rider.enter_depth_passage(global_position, other.global_position + Vector2.UP*24.5)
+		if rider.enter_depth_passage(global_position, other.global_position + Vector2.UP*24.5):
+			SoundManager.play_portal()
 		return
 	rider.travel_rescue_passage(other.global_position + Vector2.UP*33)
 	var map := rider.get_parent()

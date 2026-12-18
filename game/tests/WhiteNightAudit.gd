@@ -143,6 +143,7 @@ func _gates() -> void:
 	_expect(Fate.qualified() == Fate.Tier.AURORA, "all three memorial lines and five prints")
 	GameManager.set_story_flag(Fate.HOME,false)
 	Fate.crown_broken()
+	GameManager.set_story_flag(Fate.LAMP_DUEL,false) # Pre-invitation saves only carried RIFT.
 	Fate.arrive()
 	_expect(GameManager.has_story_flag(Fate.RIFT) and Fate.ending() == Fate.Tier.LAMPS,
 		"a full first ascent can descend without earning the aurora")
@@ -598,6 +599,7 @@ func _parry_volley(boss: Echo) -> bool:
 
 func _return_after_loss(veteran: bool) -> void:
 	# Cover both a pending first duel and a failed rematch after the aurora.
+	GameManager.set_story_flag(Fate.ENTERED,false)
 	GameManager.set_story_flag(Fate.HOME,veteran)
 	GameManager.set_story_flag(Fate.NIGHT,veteran)
 	GameManager.set_story_flag(Fate.CLEAR,veteran)
@@ -625,10 +627,14 @@ func _return_after_loss(veteran: bool) -> void:
 				"walking into the court never forces a retry")
 		peak._player.travel_rescue_passage(crown.position + Vector2.UP*13)
 		await _frames(56)
-		_expect(InteractionFocus.focused == crown and crown.prompt_label.text == "重入裂口",
+		_expect(InteractionFocus.focused == crown and crown.prompt_label.text == ("踏入裂口" if visit == 0 else "重入裂口"),
 				"the rift can be chosen at the broken crown")
 		_press_interact()
 		await _frames(70)
+		if visit == 0:
+			_expect(not peak.has_node("WhiteNightEcho") and GameManager.has_story_flag(Fate.ENTERED),
+				"an unentered rift keeps its first dialogue through a save and reload")
+			await _frames(330)
 		var echo = peak.get_node_or_null("WhiteNightEcho")
 		peak._duel.challenge()
 		_expect(echo != null and not peak.has_node("SnowKingBoss") and peak.can_retry_court()

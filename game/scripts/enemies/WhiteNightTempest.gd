@@ -217,7 +217,7 @@ func _hang_ice() -> void:
 	_fall_x = _rider.global_position.x
 	_teeth = PackedFloat32Array([_fall_x])
 	if _late:
-		# Leave a 140 px lane between fixed teeth, always towards open ground.
+		# Leave a 186 px lane between fixed teeth, always towards open ground.
 		_teeth.append(_fall_x + (320.0 if _fall_x < CENTER else -320.0))
 	_fall_age = 0.0
 	_fall_hit = false
@@ -375,6 +375,8 @@ func advance(delta: float, enraged: bool, blade_in_flight: bool) -> void:
 				if time >= SHEAR_TIME and time-delta < SHEAR_TIME and _fall_age >= FALL_END:
 					SoundManager.play_ice_strike()
 				_strike(delta)
+				if _backwash and time >= _backwash_at and time - delta < _backwash_at:
+					SoundManager.play_enemy_action(get_parent(), SoundManager.Action.RUSH)
 				_roll_back()
 			if t >= 1.0:
 				_draw_back()
@@ -514,8 +516,25 @@ func advance_thaw(delta: float) -> bool:
 
 
 func _paint(region: Rect2, at: Vector2, size: Vector2, angle := 0.0, color := Color.WHITE, sign_x := 1.0) -> void:
+	if region == SURGE:
+		_bank(ICE, region, at, sign_x, Rect2(-size*0.5,size), color)
+		return
 	draw_set_transform(at,angle,Vector2(sign_x,1))
 	draw_texture_rect_region(ICE,Rect2(-size*0.5,size),region,color)
+
+# Crop the source as well as the destination, including mirrored waves.
+func _bank(texture: Texture2D, source: Rect2, at: Vector2, facing: float, box: Rect2, tint: Color) -> void:
+	var center := (CENTER - at.x) * facing
+	var left := maxf(box.position.x, center - 848.0)
+	var right := minf(box.end.x, center + 848.0)
+	if right <= left: return
+	var scale_x := source.size.x / box.size.x
+	source.position.x += (left - box.position.x) * scale_x
+	source.size.x = (right - left) * scale_x
+	box.position.x = left
+	box.size.x = right - left
+	draw_set_transform(at, 0, Vector2(facing,1))
+	draw_texture_rect_region(texture, box, source, tint)
 
 
 func _shard(index: int) -> Vector2:
@@ -562,9 +581,8 @@ func _split_shell(at: Vector2, span: Vector2, opacity: Color, gap: float, tilt: 
 func _powder(x: float, direction: float, height: float, strength: float) -> void:
 	if not TrailOptions.values.snow or strength <= 0:
 		return
-	draw_set_transform(Vector2(x,0),0,Vector2(direction,1))
-	draw_texture_rect_region(BossAttackTelegraph.POWDER,Rect2(-height*2.6,-height,height*2.8,height),
-			BossAttackTelegraph.SPRAY,Color(0.71,0.85,1.0,strength))
+	_bank(BossAttackTelegraph.POWDER, BossAttackTelegraph.SPRAY, Vector2(x,0), direction,
+			Rect2(-height*2.6,-height,height*2.8,height), Color(0.71,0.85,1.0,strength))
 
 
 func _break_ice() -> void:

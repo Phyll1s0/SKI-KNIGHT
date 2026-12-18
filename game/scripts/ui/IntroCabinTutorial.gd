@@ -56,5 +56,8 @@ func _refresh() -> void:
 	var keys := PackedStringArray()
 	for action in lesson.actions:
 		keys.append(KeybindManager.get_prompt_text(action))
+	if KeybindManager.input_device() == "gamepad":
+		if _step == 0: keys = PackedStringArray(["左摇杆"])
+		elif _step == 1 and KeybindManager._extra_brake(): keys = PackedStringArray(["RT"])
 	InteractionFocus.idle_keys = " / ".join(keys)
 	InteractionFocus.idle_caption = lesson.label

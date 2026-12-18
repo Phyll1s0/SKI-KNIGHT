@@ -1127,6 +1127,7 @@ func _test_snow_king_boss(player: MockPlayer) -> void:
 	_expect(boss.state == states.PHASE2_RAGE and boss._phase2, "snow king phase change grants a 1.5-second safe pose")
 	_expect(not boss.charge_area.monitoring and not boss.slam_area.monitoring and not boss.wind_area.monitoring, "snow king phase change disables all damage areas")
 	_expect(boss.get_phase_attack_set().size() <= 3 and boss.get_phase_skill() == "wind", "snow king phase two has three base attacks and one phase skill")
+	boss._attack_hit_done = false
 	boss._change_state(states.WIND_BURST)
 	boss._physics_process(0.08)
 	var side: float = boss._facing
@@ -1134,6 +1135,12 @@ func _test_snow_king_boss(player: MockPlayer) -> void:
 	player.global_position.x = boss.global_position.x - 120 * side
 	boss._physics_process(0.016)
 	_expect(boss._facing == side, "crossing behind the committed wind is safe")
+	boss._state_timer = 0.39
+	boss._physics_process(0.02)
+	_expect(boss.wind_area.monitoring, "wind opens with the spray")
+	boss._physics_process(0.06)
+	boss._on_wind_area_body_entered(player)
+	_expect(not boss.wind_area.monitoring and not boss._attack_hit_done, "late wind contact cannot damage the skier")
 	boss._change_state(states.BLIZZARD_CAST)
 	player.position = boss.position+Vector2(128,-5)
 	boss._physics_process(0.48)

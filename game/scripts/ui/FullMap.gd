@@ -105,6 +105,7 @@ func open_map() -> void:
 		_did_pause_tree = false
 	_map_canvas.queue_redraw()
 	_key_guide()
+	SoundManager.play_page()
 	map_opened.emit()
 
 # Reading the address is a preview. It does not move the persistent pin.
@@ -1033,6 +1034,7 @@ func _trace_pass(target: String) -> bool:
 	return true
 
 func _toggle_survey() -> void:
+	SoundManager.play_page()
 	var close := _zoom >= SURVEY_ZOOM - 0.001
 	if close and _showing_step:
 		_trace_pass(GameManager.atlas_goal)

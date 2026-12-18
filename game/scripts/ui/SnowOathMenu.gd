@@ -77,6 +77,7 @@ func toggle_pending_oath(oath_id: String, equipped: bool) -> bool:
 		return false
 	if equipped and oath_id not in _pending_equipped:
 		_pending_equipped.append(oath_id)
+		SoundManager.play_clasp()
 	elif not equipped:
 		_pending_equipped.erase(oath_id)
 	_selected_oath_id = oath_id

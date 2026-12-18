@@ -76,6 +76,16 @@ max_polyphony = 2
 stream = ExtResource("pipe")
 volume_db = -22.0
 
+[node name="Page" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("enemy_swish")
+volume_db = -32.0
+pitch_scale = 0.79
+
+[node name="Clasp" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("blade_bind")
+volume_db = -31.0
+pitch_scale = 0.87
+
 [node name="PlayerJump" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("4_land")
 volume_db = -19.0

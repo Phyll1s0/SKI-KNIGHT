@@ -41,7 +41,8 @@ func can_focus() -> bool:
 
 func use_focused() -> void:
 	if can_focus() and is_instance_valid(peer):
-		rider.enter_depth_passage(global_position, peer.global_position + Vector2.UP * 36)
+		if rider.enter_depth_passage(global_position, peer.global_position + Vector2.UP * 36):
+			SoundManager.play_portal()
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(rider): return

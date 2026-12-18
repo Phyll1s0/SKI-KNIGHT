@@ -15,12 +15,14 @@ var guide: Mentor
 var shadow: Echo
 var active := false
 var _returning := false
-var _fresh_rift := false
+
+func _first_entry() -> bool:
+	return not GameManager.has_story_flag(Fate.ENTERED) and not GameManager.has_story_flag(Fate.CLEAR)
 
 
 func _crown_verb() -> String:
 	if GameManager.has_story_flag(Fate.RIFT):
-		return "踏入裂口" if _fresh_rift else "重入裂口"
+		return "踏入裂口" if _first_entry() else "重入裂口"
 	if GameManager.has_story_flag(Fate.CLEAR):
 		return "再战师父"
 	match Fate.qualified():
@@ -45,8 +47,7 @@ func challenge() -> void:
 	_seal()
 	_returning = true
 	if GameManager.has_story_flag(Fate.RIFT):
-		_rift(not _fresh_rift)
-		_fresh_rift = false
+		_rift(not _first_entry())
 		return
 	var king = King.instantiate()
 	king.name = "SnowKingBoss"
@@ -118,7 +119,6 @@ func after_crown() -> void:
 	if not is_instance_valid(peak._snow_king) or not peak._snow_king._is_dead:
 		return
 	var tier := Fate.crown_broken()
-	_fresh_rift = tier == Fate.Tier.AURORA and not GameManager.has_story_flag(Fate.CLEAR)
 	# No late snowball can land during the handover or follow the rider out.
 	for child in peak.get_children():
 		if child is Ice and Hall.BOUNDS.has_point(child.global_position):
@@ -134,7 +134,7 @@ func after_crown() -> void:
 		var answer := "她收剑归鞘，掸了掸袖上的雪：「比上回稳多了。快下山吧，别让汤凉了。」"
 		if tier == Fate.Tier.AURORA:
 			answer = "「裂口我守着。想先下山，就趁灯还亮着。」"
-		elif tier == Fate.Tier.LAMPS:
+		elif tier == Fate.Tier.LAMPS and not GameManager.has_story_flag(Fate.LIGHTS):
 			answer = "「沿着灯火滑出山口吧。最后一声铃，得在村口才听得见。」"
 		peak.get_node("HUD").show_echo(answer, "师父")
 	peak.refresh_home_pass()
@@ -142,6 +142,9 @@ func after_crown() -> void:
 
 
 func _rift(again: bool) -> void:
+	if not again:
+		GameManager.set_story_flag(Fate.ENTERED)
+		SaveSystem.save()
 	Echo.Change.prepare_audio()
 	# A cleared court already shows the aurora. Let the storm cover it
 	# during the shadow's entrance, even on a shortened rematch.

@@ -152,7 +152,17 @@ var _reaction := _ANIMATION_TIMELINE.Recoil.new()
 var _step_frame := 0
 var _frost_from_stop := false
 
+const WIND_START := 0.40
+const WIND_END := 0.46
+
+func _wind_live() -> bool:
+	return state == State.WIND_BURST and _state_timer >= WIND_START and _state_timer < WIND_END
+
 func _change_state(new_state: State) -> void:
+	match new_state:
+		State.CHARGING, State.CROWN_PASS: SoundManager.play_enemy_action(self, SoundManager.Action.RUSH)
+		State.CLEAVE: SoundManager.play_enemy_action(self, SoundManager.Action.SWISH)
+		State.PHASE2_RAGE: SoundManager.play_enemy_action(self, SoundManager.Action.HEAVY)
 	_step_frame = sprite.frame if state == State.ROAM and sprite != null else 0
 	if new_state == State.FROST_DRAW:
 		_frost_from_stop = state == State.CHARGE_STOP
@@ -447,6 +457,7 @@ func _physics_process(delta: float) -> void:
 			if _state_timer >= 0.78 and not _cast_fired:
 				_cast_fired = true
 				_last_attack = "blizzard"
+				SoundManager.play_enemy_action(self, SoundManager.Action.FROST)
 				_fire_blizzard()
 			if _state_timer >= 1.35:
 				_blizzard_timer = blizzard_cooldown
@@ -462,10 +473,10 @@ func _physics_process(delta: float) -> void:
 				_telegraph.gather(_RUN_FOOT, _state_timer / 0.4)
 			else:
 				_telegraph.hide_warning()
-			if _state_timer >= 0.4 and _state_timer < 0.46:
-				wind_area.monitoring = true
+			if _wind_live() and not wind_area.monitoring:
+				SoundManager.play_enemy_action(self, SoundManager.Action.RUSH)
+			wind_area.monitoring = _wind_live()
 			if _state_timer >= 0.68:
-				wind_area.monitoring = false
 				_wind_timer = wind_cooldown
 				_recovery_duration = 0.70
 				_change_state(State.RECOVERY)
@@ -674,7 +685,12 @@ func _draw() -> void:
 			CROWN_ART.PATCH[CROWN_ART.Kind.CROWN],Color(0.78,0.96,1.0,bloom))
 	var gold := Color("#edc38a") if _phase2 else Color("#d4e6dc")
 	draw_set_transform(Vector2.ZERO,0,Vector2(_facing,1))
-	if state == State.FROST_BREAK:
+	if state == State.WIND_BURST and _state_timer >= WIND_START:
+		var fade := 1.0 - smoothstep(WIND_END, 0.63, _state_timer)
+		var box: Rect2 = wind_area.get_node("WindCollision").shape.get_rect()
+		box.position += Vector2(absf(wind_area.position.x), wind_area.position.y)
+		draw_texture_rect_region(BossAttackTelegraph.POWDER, box, BossAttackTelegraph.SPRAY, Color(0.85,0.96,1,fade))
+	elif state == State.FROST_BREAK:
 		_draw_frost()
 	elif state==State.CLEAVE:
 		_draw_cleave(gold)
@@ -873,7 +889,7 @@ func _on_slam_area_body_entered(body: Node) -> void:
 		body.take_damage(slam_damage, slam_area.global_position, "王冠落霜", RiderImpact.HEAVY)
 
 func _on_wind_area_body_entered(body: Node) -> void:
-	if state == State.WIND_BURST and not _attack_hit_done and body.has_method("take_damage"):
+	if _wind_live() and not _attack_hit_done and body.has_method("take_damage"):
 		_attack_hit_done = true
 		body.take_damage(wind_damage, global_position, "雪王风暴冲击", RiderImpact.HEAVY)
 

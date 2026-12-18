@@ -388,9 +388,9 @@ func _test_audio_runtime() -> void:
 	_expect(is_equal_approx(SoundManager._strike_cooldown, 0.04), "late shards cannot restart the first hit")
 	SoundManager._narrative_cooldown = 0.0
 	SoundManager.play_pickup()
-	var hold := SoundManager._narrative_cooldown
+	var hold := SoundManager._pickup_cooldown
 	SoundManager.play_narrative_chime()
-	_expect(hold > 0 and is_equal_approx(hold, SoundManager._narrative_cooldown), "one chime for a story pickup")
+	_expect(hold > 0 and SoundManager._narrative_cooldown > hold, "a coin cannot suppress a story bell")
 	SoundManager._narrative_cooldown = 0.0
 	SoundManager.play_ice_crack()
 	SoundManager.play_boss_telegraph()

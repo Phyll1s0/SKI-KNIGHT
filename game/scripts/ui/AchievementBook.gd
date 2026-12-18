@@ -245,7 +245,7 @@ func _inspect(i: int) -> void:
 	if secret and Achievements.earned.has("home"):
 		var traces := {
 			"ending_lamps": ["灯影", "五站亮灯，双铃回声。合起信册，山顶的断冠仍在等。"],
-			"white_night_echo": ["裂纹", "守锁人的旧册、师父的足迹、路边的旧匣，都在底片里。"],
+			"white_night_echo": ["裂纹", "守锁人的旧册、师父的足迹、路标碎片，都在底片里。"],
 			"ending_aurora": ["空格", "极光落在窗台时，相机里还剩一格。"],
 		}
 		if traces.has(id):

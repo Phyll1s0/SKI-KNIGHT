@@ -416,6 +416,7 @@ func _key_guide() -> void:
 
 func _animate(leaf: Control, step: int) -> void:
 	_key_guide()
+	if step != 0: SoundManager.play_page()
 	if _turn:
 		_turn.kill()
 	for node in [_spread, _entry]:

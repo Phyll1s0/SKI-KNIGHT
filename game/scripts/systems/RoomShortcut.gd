@@ -53,6 +53,7 @@ func _interact() -> void:
 		try_unlock_shortcut()
 		return
 	if _player_nearby.enter_depth_passage(global_position, destination):
+		SoundManager.play_portal()
 		_travel_cooldown = 0.8
 
 func try_unlock_shortcut(
@@ -76,6 +77,7 @@ func unlock_shortcut(persist_progress: bool = true, show_notification: bool = tr
 		return false
 	GameManager.set_story_flag(shortcut_flag, true)
 	if show_notification:
+		SoundManager.play_ice_crack()
 		InteractionFocus.observe(self, "冰裂开了")
 	if persist_progress:
 		SaveSystem.save()
