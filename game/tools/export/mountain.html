@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+	<title>SKI KNIGHT</title>
+	$GODOT_HEAD_INCLUDE
+	<style>
+		html, body, canvas, #status, img { width:100%; height:100%; margin:0; overflow:hidden; }
+		body { background:$GODOT_SPLASH_COLOR; color:#fff4da; }
+		canvas { display:block; outline:none; touch-action:none; }
+		#status { position:fixed; inset:0; display:grid; align-items:end; justify-items:center;
+			text-align:center; transition:opacity .4s; background:#08101b; }
+		img { position:absolute; inset:0; object-fit:cover; object-position:47% center; }
+		main { position:relative; width:100%; padding:6rem 0 12vh;
+			background:linear-gradient(transparent,rgba(7,16,30,.84) 55%,#07101e); }
+		h1 { font:normal 3rem Georgia,serif; margin:0 0 1.4rem; }
+		progress { display:block; margin:auto; width:min(68%,20rem); height:3px;
+			border:none; appearance:none; background:#657381; accent-color:#ffdc97; }
+		progress::-webkit-progress-bar { background:#657381; }
+		progress::-webkit-progress-value { background:#ffdc97; }
+		output { display:block; height:1.4rem; margin-top:.7rem; font-variant-numeric:tabular-nums; }
+		p { max-width:36rem; margin:1rem auto; padding:0 1rem; overflow-wrap:anywhere; }
+		button { background:none; border:1px solid; color:inherit; padding:.45rem 1rem; }
+		@media (max-width:420px), (max-height:420px) {
+			h1 { font-size:2rem; margin-bottom:.8rem; }
+			main { padding:3rem 0 6vh; max-height:75%; overflow:auto; }
+		}
+		@media (prefers-reduced-motion:reduce) { #status { transition:none; } }
+	</style>
+</head>
+<body>
+	<canvas id="canvas" tabindex="0"></canvas>
+	<div id="status">
+		<img src="$GODOT_SPLASH" alt="">
+		<main>
+			<h1>SKI KNIGHT</h1>
+			<div id="loading">
+				<progress id="status-progress" aria-label="加载"></progress>
+				<output></output>
+			</div>
+			<div id="failure" hidden>
+				<p id="status-notice" role="alert"></p>
+				<button onclick="location.reload()">重试</button>
+			</div>
+		</main>
+	</div>
+	<script src="$GODOT_URL"></script>
+	<script>
+	// Godot 4.6 single-thread sample playback uses a Web Audio graph.
+	// Keep its volume/mute nodes, inserting the rack only on the two sends.
+	function installTrailMix(audio, scoreIndex, curve, ceilingDb) {
+		const ctx = audio.ctx;
+		const master = audio.buses?.[0];
+		const out = master?.getOutputNode?.();
+		const input = master?.getInputNode?.();
+		const score = audio.buses?.[scoreIndex]?.getOutputNode?.();
+		if (!ctx || !out || !input || !score || score === out) return false;
+		if (out === installTrailMix.installed) return true;
+		const filters = [];
+		curve.forEach((gain, i) => {
+			const hz = 31.25 * 2 ** i;
+			if (!gain || hz >= ctx.sampleRate / 2) return;
+			const filter = ctx.createBiquadFilter();
+			filter.type = 'peaking';
+			filter.frequency.value = hz;
+			filter.gain.value = gain;
+			filter.Q.value = 1.5;
+			filters.push(filter);
+		});
+		// Zero lookahead. Leave quiet samples linear, bend just the peaks.
+		const limiter = ctx.createWaveShaper();
+		const limit = 10 ** (ceilingDb / 20);
+		const knee = limit * .88;
+		limiter.curve = Float32Array.from({length:4097}, (_, i) => {
+			const x = i / 2048 - 1;
+			if (Math.abs(x) <= knee) return x;
+			return Math.sign(x) * (knee + (limit-knee) * Math.tanh((Math.abs(x)-knee)/(limit-knee)));
+		});
+		try {
+			out.disconnect(ctx.destination);
+			score.disconnect(input);
+			out.connect(limiter).connect(ctx.destination);
+			filters.reduce((node, filter) => node.connect(filter), score).connect(input);
+			installTrailMix.installed = out;
+			return true;
+		} catch (error) {
+			// Fall back to the dry mix if a template changes its routing.
+			limiter.disconnect();
+			for (const filter of filters) filter.disconnect();
+			out.connect(ctx.destination);
+			score.connect(input);
+			console.warn(error);
+			return false;
+		}
+	}
+
+	const GODOT_CONFIG = $GODOT_CONFIG;
+	async function boot() {
+		const missing = Engine.getMissingFeatures({threads:$GODOT_THREADS_ENABLED});
+		if (missing.length) throw Error(missing.join(', '));
+		const bar = document.querySelector('progress');
+		const percent = document.querySelector('output');
+		await new Engine(GODOT_CONFIG).startGame({
+			onProgress(current, total) {
+				if (total > 0) {
+					bar.max = total;
+					bar.value = current;
+					percent.value = Math.floor(100 * bar.position) + '%';
+				}
+			}
+		});
+		const overlay = document.querySelector('#status');
+		overlay.style.pointerEvents = 'none';
+		overlay.style.opacity = '0';
+		setTimeout(() => overlay.remove(), 420);
+	}
+	boot().catch(error => {
+		document.querySelector('#loading').hidden = true;
+		document.querySelector('#failure').hidden = false;
+		document.querySelector('#status-notice').textContent = String(error);
+	});
+	</script>
+</body>
+</html>

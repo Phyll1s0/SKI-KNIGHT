@@ -10,7 +10,7 @@ const SAVE_RESPAWN_POINT := "__SAVE_RESPAWN__"
 const COURT_RETRY := "__COURT_RETRY__"
 const STORY_QUOTE_DURATION := 5.0
 const STORY_QUOTE_FADE_DURATION := 0.45
-const UI_FONT_PATH := "res://assets/fonts/NotoSansCJKsc-Regular.otf"
+const UI_FONT_PATH := "res://assets/fonts/NotoSansSC-Trail.otf"
 const UI_DEFAULT_FONT_SIZE := 16
 const JOURNEY := preload("res://scripts/systems/MountainJourney.gd")
 
