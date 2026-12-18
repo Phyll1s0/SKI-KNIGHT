@@ -2,25 +2,7 @@ extends Node
 # EquipmentManager — Autoload
 # 管理所有装备的持有状态和效果加成
 
-const EQUIPMENT_ICON_PATHS := {
-	Slot.HELMET: {
-		1: "res://assets/sprites/equipment/helmet.png",
-		"label": "雪盔"
-	},
-	Slot.GOGGLES: {
-		1: "res://assets/sprites/equipment/goggles_1.png",
-		2: "res://assets/sprites/equipment/goggles_2.png",
-		"label": "雪镜"
-	},
-	Slot.SNOWBOARD: {
-		1: "res://assets/sprites/equipment/snowboard_upgrade.png",
-		"label": "双板"
-	},
-	Slot.SUIT: {
-		1: "res://assets/sprites/equipment/suit.png",
-		"label": "雪服"
-	}
-}
+const SLOT_NAMES := {Slot.HELMET: "雪盔", Slot.GOGGLES: "雪镜", Slot.SNOWBOARD: "双板", Slot.SUIT: "雪服"}
 
 # ── 装备槽枚举 ────────────────────────────────────────────
 enum Slot { HELMET, GOGGLES, SNOWBOARD, SUIT }
@@ -62,7 +44,7 @@ func gear_name(slot: Slot) -> String:
 		return "照夜雪镜"
 	if slot == Slot.SUIT and is_cold_proof():
 		return "星纹雪服"
-	return EQUIPMENT_ICON_PATHS[slot].label
+	return SLOT_NAMES[slot]
 
 func gear_icon(slot: Slot) -> AtlasTexture:
 	var icon := AtlasTexture.new()
@@ -188,14 +170,10 @@ func has_equipment(slot: Slot, min_level: int = 1) -> bool:
 func has_unlocked(slot: Slot, min_level: int = 1) -> bool:
 	return unlocked_level.get(slot, 0) >= min_level
 
-func get_icon_path(slot: Slot, level: int) -> String:
-	var meta: Dictionary = EQUIPMENT_ICON_PATHS.get(slot, {})
-	if slot == Slot.GOGGLES and level >= 2:
-		return meta.get(2, meta.get(1, ""))
-	return meta.get(1, "")
+
 
 func get_label_text(slot: Slot, level: int) -> String:
-	var base: String = EQUIPMENT_ICON_PATHS.get(slot, {}).get("label", "装备")
+	var base: String = SLOT_NAMES.get(slot, "装备")
 	return "%s Lv.%d" % [base, max(level, 1)]
 
 func get_equipped_items() -> Array[Dictionary]:

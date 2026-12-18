@@ -18,7 +18,7 @@ script = ExtResource("1")
 position = Vector2(0, -7)
 scale = Vector2(0.42, 0.42)
 hframes = 6
-texture_filter = 5
+texture_filter = 2
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("Shape_body")

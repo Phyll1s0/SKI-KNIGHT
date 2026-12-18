@@ -22,7 +22,7 @@ scale = Vector2(0.40, 0.40)
 texture = ExtResource("2")
 hframes = 12
 vframes = 7
-texture_filter = 5
+texture_filter = 2
 
 [node name="TwinSkis" type="Node2D" parent="Sprite2D"]
 script = ExtResource("skis")

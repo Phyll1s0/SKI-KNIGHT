@@ -7,6 +7,7 @@ const EXTENSIONS := [
 	"webp", "png", "svg", "jpg", "jpeg",
 ]
 const RETIRED := [
+	"GameOver.tscn", "GameOver.gd", "goggles_1.png", "goggles_2.png", "helmet.png", "suit.png", "snowboard_upgrade.png",
 	"*_timeline_12x*.png", "warden_*.webp", "wind_warden.webp", "snow_king_motion.webp",
 	"alpine_rider.png", "alpine_rider_blonde.png", "ice_cat_poses.png", "ice_turret_poses.png",
 	"pass_mortar.png", "pass_sentry.png", "snowman_guard_poses.png",
@@ -40,8 +41,11 @@ func _initialize() -> void:
 		printerr("Cannot open ", args[0])
 		quit(2)
 		return
-	for folder in ["scripts", "autoload", "scenes", "assets"]:
-		_check_sources(root, folder)
+	_check_sources(root)
+	for file in ["assets/first_light.png", "assets/fonts/NotoSansSC-Trail.otf",
+			"assets/fonts/MaShanZheng-Chapters.ttf"]:
+		if not load(_import_path("res://" + file)):
+			failures.append("Unreadable startup resource: " + file)
 	for file in ["project.binary", "assets/fonts/LICENSE.MaShanZheng.txt", "assets/fonts/LICENSE.noto-cjk.txt",
 			"assets/fonts/NotoSansSC-Trail.otf", "assets/fonts/MaShanZheng-Chapters.ttf"]:
 		_require(file)
@@ -59,6 +63,8 @@ func _initialize() -> void:
 	for file in DirAccess.get_files_at("res://.godot/imported"):
 		if _retired(file.rsplit("-", true, 1)[0]):
 			failures.append("Retired import: " + file)
+	if failures.is_empty():
+		_boot_menu(ProjectSettings.globalize_path(args[0]))
 	for failure in failures:
 		printerr(failure)
 	if failures.is_empty():
@@ -66,23 +72,43 @@ func _initialize() -> void:
 	quit(0 if failures.is_empty() else 1)
 
 
+# A bare SceneTree cannot compile MainMenu without the project's autoloads
+# and UID cache. Exercise the packed scene in its own disposable profile.
+func _boot_menu(pack: String) -> void:
+	var profile := DirAccess.create_temp("ski-boot-")
+	if profile == null:
+		failures.append("Cannot isolate the startup check")
+		return
+	var saved := {}
+	for key in ["HOME", "APPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"]:
+		saved[key] = OS.get_environment(key) if OS.has_environment(key) else null
+		OS.set_environment(key, profile.get_current_dir())
+	var log := []
+	var result := OS.execute(OS.get_executable_path(), ["--headless", "--main-pack", pack,
+			"--quit-after", "60", "res://scenes/ui/MainMenu.tscn"], log, true)
+	for key in saved:
+		if saved[key] == null: OS.unset_environment(key)
+		else: OS.set_environment(key, saved[key])
+	var report := "\n".join(log)
+	if result != 0 or "ERROR:" in report or "WARNING:" in report:
+		failures.append("Main menu boot failed: " + report)
+
 func _retired(name: String) -> bool:
 	for pattern in RETIRED:
 		if name.match(pattern): return true
 	return false
 
 
-func _check_sources(root: String, relative: String) -> void:
-	var directory := root.path_join(relative)
-	if not DirAccess.dir_exists_absolute(directory):
-		failures.append("Missing source directory: " + directory)
+func _check_sources(root: String) -> void:
+	var output := []
+	var code := OS.execute("git", ["-C", root, "-c", "core.quotePath=false", "ls-files", "--", "scripts", "autoload", "scenes", "assets"], output)
+	if code != 0 or output.is_empty() or String(output[0]).is_empty():
+		failures.append("Cannot read tracked project files")
 		return
-	for child in DirAccess.get_directories_at(directory):
-		_check_sources(root, relative.path_join(child))
-	for file in DirAccess.get_files_at(directory):
-		var ext := file.get_extension()
-		if ext in EXTENSIONS and not _retired(file):
-			_require(relative.path_join(file))
+	for path in String(output[0]).split("\n", false):
+		var ext := path.get_extension()
+		if ext in EXTENSIONS and not _retired(path.get_file()):
+			_require(path)
 			counts[ext] = counts.get(ext, 0) + 1
 
 

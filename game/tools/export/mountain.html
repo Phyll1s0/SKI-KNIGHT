@@ -21,7 +21,7 @@
 		progress::-webkit-progress-value { background:#ffdc97; }
 		output { display:block; height:1.4rem; margin-top:.7rem; font-variant-numeric:tabular-nums; }
 		p { max-width:36rem; margin:1rem auto; padding:0 1rem; overflow-wrap:anywhere; }
-		button { background:none; border:1px solid; color:inherit; padding:.45rem 1rem; }
+		button { cursor:pointer; background:none; border:1px solid; color:inherit; padding:.45rem 1rem; }
 		@media (max-width:420px), (max-height:420px) {
 			h1 { font-size:2rem; margin-bottom:.8rem; }
 			main { padding:3rem 0 6vh; max-height:75%; overflow:auto; }
@@ -51,6 +51,16 @@
 	// Keep its volume/mute nodes, inserting the rack only on the two sends.
 	function installTrailMix(audio, scoreIndex, curve, ceilingDb) {
 		const ctx = audio.ctx;
+		window.trailAudioContext = ctx;
+		// Mirror the 4.6 Web template's sample-unregister callback. Keep IDs
+		// as strings; Godot resource IDs exceed Number's exact integer range.
+		window.releaseTrailSample = id => {
+			const samples = audio.Sample;
+			if (!samples?.getSampleOrNull) return;
+			const key = id.startsWith('-') ? BigInt.asUintN(64, BigInt(id)).toString() : id;
+			const sample = samples.getSampleOrNull(id) ?? samples.getSampleOrNull(key);
+			sample?.clear?.();
+		};
 		const master = audio.buses?.[0];
 		const out = master?.getOutputNode?.();
 		const input = master?.getInputNode?.();
@@ -70,6 +80,7 @@
 		});
 		// Zero lookahead. Leave quiet samples linear, bend just the peaks.
 		const limiter = ctx.createWaveShaper();
+		limiter.oversample = '2x';
 		const limit = 10 ** (ceilingDb / 20);
 		const knee = limit * .88;
 		limiter.curve = Float32Array.from({length:4097}, (_, i) => {
@@ -98,7 +109,7 @@
 	const GODOT_CONFIG = $GODOT_CONFIG;
 	async function boot() {
 		const missing = Engine.getMissingFeatures({threads:$GODOT_THREADS_ENABLED});
-		if (missing.length) throw Error(missing.join(', '));
+		if (missing.length) throw Error('当前浏览器缺少运行支持：' + missing.join(', '));
 		const bar = document.querySelector('progress');
 		const percent = document.querySelector('output');
 		await new Engine(GODOT_CONFIG).startGame({
@@ -118,7 +129,9 @@
 	boot().catch(error => {
 		document.querySelector('#loading').hidden = true;
 		document.querySelector('#failure').hidden = false;
-		document.querySelector('#status-notice').textContent = String(error);
+		console.error(error);
+		document.querySelector('#status-notice').textContent = error.message?.startsWith('当前浏览器')
+			? error.message : '雪山加载失败，请检查网络后重试。';
 	});
 	</script>
 </body>

@@ -61,6 +61,20 @@ def extend(font):
     pen = TTGlyphPen(None)
     draw_part(font, pen, "•", [0], 170, 330, 40)
     insert(font, "·", 500, pen)
+    # A tapered right arrow for before/after values, absent from the source.
+    pen = TTGlyphPen(None)
+    pen.moveTo((78, 385))
+    pen.qCurveTo((270, 422), (718, 412))
+    pen.lineTo((580, 560))
+    pen.qCurveTo((566, 586), (606, 589))
+    pen.qCurveTo((753, 481), (904, 378))
+    pen.qCurveTo((788, 331), (609, 172))
+    pen.qCurveTo((569, 162), (584, 204))
+    pen.lineTo((716, 346))
+    pen.qCurveTo((369, 345), (144, 310))
+    pen.qCurveTo((91, 327), (78, 385))
+    pen.closePath()
+    insert(font, "→", 1000, pen)
     # Identify the derivative independently, retaining the original credit and OFL.
     names = {
         1: "Ski Knight Brush",
@@ -91,9 +105,19 @@ def repertoire():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path)
+    parser.add_argument("source", type=Path, nargs="?")
+    parser.add_argument("--check", action="store_true")
     parser.add_argument("-o", "--output", type=Path, default=OUTPUT)
     options = parser.parse_args()
+    if options.check:
+        with TTFont(options.output) as face:
+            missing = sorted(chr(n) for n in repertoire() - face.getBestCmap().keys() if chr(n).isalpha() or chr(n) == "→")
+        if missing:
+            parser.error("Regenerate the brush face. Missing: " + "".join(missing))
+        print("Heading glyphs covered")
+        parser.exit()
+    if not options.source:
+        parser.error("Pass MaShanZheng-Regular.ttf to rebuild the heading face")
     # Contour indices are specific to the pinned release.
     if hashlib.sha256(options.source.read_bytes()).hexdigest() != SOURCE_SHA256:
         parser.error("Expected the original Ma Shan Zheng 2.003, SHA256 " + SOURCE_SHA256)
