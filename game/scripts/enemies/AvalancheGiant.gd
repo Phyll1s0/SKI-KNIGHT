@@ -48,7 +48,17 @@ var _facing: float = 1.0
 var _sweep_timer: float = 2.2
 var _rush_timer: float = 2.8
 var _stagger_lockout_timer: float = 0.0
-var _rush_hit_done: bool = false
+var _linked := false
+var _sweep_connected := false
+var _feed_chain := false
+var _spent_feed := false
+const _FEED_TIME := 0.31
+const _LONG_TIP := Vector2(280, 27)
+var _rake_start := Vector2.ZERO
+var _rake_end := Vector2.ZERO
+var _rake_armed := false
+const _RAKE_OUT := 0.30
+const _RAKE_TIME := 0.77
 var _slam_mark := Vector2.ZERO
 var _enrage_quake_done: bool = false
 var _using_generated_sheet: bool = false
@@ -84,9 +94,9 @@ const _EXTENDED_TIP := Vector2(171,15)
 enum State {
 	IDLE, ROAM,
 	PUNCH_WINDUP, PUNCH,
-	SLAM_WINDUP, SLAM_AIR, SLAM_LAND,
+	SLAM_WINDUP, SLAM_AIR, SLAM_LAND, RAKE,
 	AVALANCHE_CAST,
-	SWEEP_WINDUP, SWEEP, TENSION, REEL,
+	SWEEP_WINDUP, SWEEP, TENSION, PAYOUT, REEL,
 	RUSH_WINDUP, RUSHING, RUSH_RECOVER,
 	RECOVERY, ENRAGE, HURT, DEAD
 }
@@ -154,10 +164,26 @@ var counter_open := false
 var _reaction := _ANIMATION_TIMELINE.Recoil.new()
 var _step_frame := 0
 var _rush_exit := 1.0
+var _brake_tip := Vector2(53,22)
 
 func _change_state(new_state: State) -> void:
+	if new_state in [State.ROAM, State.HURT, State.DEAD, State.IDLE, State.ENRAGE]:
+		_linked = false
+	if new_state == State.TENSION:
+		_sweep_connected = _attack_hit_done
+		_feed_chain = _can_feed_chain()
+		_spent_feed = _feed_chain
+	elif new_state not in [State.PAYOUT, State.REEL]:
+		_feed_chain = false
+	if new_state == State.SLAM_LAND:
+		_rake_armed = _phase2 and not _linked and _has_runout()
+	elif new_state != State.RAKE:
+		_rake_armed = false
+	if new_state == State.RUSHING:
+		_attack_hit_done = false
 	if new_state == State.RUSH_RECOVER:
 		# A wall may interrupt the drive before the leading foot comes down.
+		_brake_tip = _stamp_tip()
 		_rush_exit = _rush_progress()
 	_step_frame = sprite.frame if state == State.ROAM and sprite != null else 0
 	# A stop leading straight into recovery is one opening, not two.
@@ -199,7 +225,7 @@ func _change_state(new_state: State) -> void:
 func _update_visual() -> void:
 	if not _using_generated_sheet or sprite == null:
 		return
-	var casting := state in [State.SLAM_WINDUP,State.SLAM_AIR,State.SLAM_LAND] and not _narrative_intro_active
+	var casting := state in [State.SLAM_WINDUP,State.SLAM_AIR,State.SLAM_LAND,State.RAKE] and not _narrative_intro_active
 	var page := CAST if casting else STANCE
 	if sprite.texture != page:
 		sprite.texture = page
@@ -216,9 +242,14 @@ func _update_visual() -> void:
 		State.SWEEP:
 			POSES.play(sprite, [6, 3, 5], _state_timer, _SWEEP_TIME)
 		State.TENSION:
-			POSES.play(sprite,[5,4],_state_timer,_TENSION)
+			if _feed_chain:
+				POSES.play(sprite, [5,4,3], _state_timer, _TENSION)
+			else:
+				POSES.play(sprite,[5,4],_state_timer,_TENSION)
+		State.PAYOUT:
+			POSES.play(sprite, [3,4,5], _state_timer, _FEED_TIME)
 		State.REEL:
-			POSES.play(sprite,[4,3,0],_state_timer,_REEL)
+			POSES.play(sprite, [5,4,3,0] if _feed_chain else [4,3,0], _state_timer, _reel_time())
 		State.AVALANCHE_CAST:
 			POSES.windup(sprite, [0, 3, 7], _state_timer, 0.75, _step_frame)
 		State.RUSH_WINDUP:
@@ -235,7 +266,15 @@ func _update_visual() -> void:
 		State.SLAM_AIR:
 			sprite.frame = 29+roundi(15*clampf(_state_timer/_CHAIN_FLIGHT,0,1))
 		State.SLAM_LAND:
-			if casting: sprite.frame = 44+roundi(15*smoothstep(0.08,_CHAIN_LAND,_state_timer))
+			if casting:
+				var frames := 3 if _rake_armed else 15
+				sprite.frame = 44 + roundi(frames * smoothstep(0.08, _CHAIN_LAND, _state_timer))
+		State.RAKE:
+			# Lean into the extra length before the elbow takes the load back.
+			if _state_timer < _RAKE_OUT:
+				sprite.frame = 47 - roundi(4 * smoothstep(0.0, _RAKE_OUT, _state_timer))
+			else:
+				sprite.frame = 43 + roundi(16 * smoothstep(_RAKE_OUT, _RAKE_TIME, _state_timer))
 		State.RECOVERY:
 			if _last_attack.is_empty():
 				sprite.frame = 0
@@ -387,9 +426,24 @@ func _physics_process(delta: float) -> void:
 			if _state_timer >= 0.16: slam_area.monitoring = false
 			var tension := sin(PI * smoothstep(0.18, 0.49, _state_timer))
 			velocity.x = clampf(_slam_mark.x-global_position.x, -290, 290) * tension * 1.4
+			if _rake_armed and _state_timer >= 0.16:
+				if _attack_hit_done:
+					_rake_armed = false
+					_telegraph.hide_warning()
+				else:
+					_signal_weight((_state_timer - 0.16) / (_CHAIN_LAND - 0.16))
 			if _state_timer >= _CHAIN_LAND:
 				_slam_timer = slam_cooldown
 				_recovery_duration = 0.55
+				if _rake_armed:
+					_begin_rake()
+				else:
+					_change_state(State.RECOVERY)
+		State.RAKE:
+			velocity.x = 0.0
+			_sweep_contact(delta)
+			if _state_timer >= _RAKE_TIME:
+				_recovery_duration = 0.75
 				_change_state(State.RECOVERY)
 		State.AVALANCHE_CAST:
 			velocity.x = 0.0
@@ -420,35 +474,45 @@ func _physics_process(delta: float) -> void:
 				_change_state(State.TENSION)
 		State.TENSION:
 			velocity.x = 0
-			if _telegraph:
+			if _feed_chain:
+				_signal_weight(_state_timer / _TENSION)
+			else:
 				_telegraph.gather(_RUSH_FOOT, _state_timer / _TENSION)
 			if _state_timer >= _TENSION:
 				_attack_hit_done = false
-				_last_attack = "reel"
-				_change_state(State.REEL)
-				SoundManager.play_enemy_action(self,SoundManager.Action.HEAVY)
+				if _feed_chain:
+					_linked = true
+					_change_state(State.PAYOUT)
+					SoundManager.play_enemy_action(self, SoundManager.Action.SWISH)
+				else:
+					_begin_reel()
+		State.PAYOUT:
+			velocity.x = 0
+			_sweep_contact(delta)
+			if _state_timer >= _FEED_TIME:
+				_begin_reel()
 		State.REEL:
 			velocity.x = 0
 			_sweep_contact(delta)
-			if _state_timer >= _REEL:
+			if _state_timer >= _reel_time():
 				_empty_reels = mini(2, _empty_reels+1) if not _attack_hit_done else 0
-				_recovery_duration = 0.55
-				_change_state(State.RECOVERY)
+				if not _link_after_reel():
+					_recovery_duration = 0.55
+					_change_state(State.RECOVERY)
 		State.RUSH_WINDUP:
 			# Plant the back foot; the end of the skid stays on the committed ice.
 			var tuck := smoothstep(0.04,0.39,_state_timer)
 			velocity.x = (lerpf(_brace_from,_brace_x,tuck)-global_position.x)/maxf(delta,0.001)
 			_run.gather(_RUSH_FOOT, _state_timer / _RUSH_TELL)
 			if _state_timer >= _RUSH_TELL:
-				_rush_hit_done = false
 				_last_attack = "rush"
 				velocity.x = 0.0
 				_change_state(State.RUSHING)
 		State.RUSHING:
 			var drive := smoothstep(0,0.10,_state_timer)*(1-smoothstep(_RUSH_TIME-0.19,_RUSH_TIME,_state_timer))
 			velocity.x = _facing*rush_speed*drive*1.38
-			if not _rush_hit_done and _state_timer >= 0.095 and _state_timer <= _RUSH_ACTIVE:
-				_rush_hit_done = _hit_player_in_box(132.0, 70.0, rush_damage, "奥尔玛冰峰冲撞")
+			if _state_timer >= 0.095 and _state_timer <= _RUSH_ACTIVE:
+				_hit_player_in_box(132.0, 70.0, rush_damage, "奥尔玛冰峰冲撞")
 			if is_on_wall() or _state_timer >= _RUSH_TIME:
 				velocity.x = 0.0
 				_change_state(State.RUSH_RECOVER)
@@ -456,7 +520,8 @@ func _physics_process(delta: float) -> void:
 			_reposition_during_recovery(delta, 0.55, 158.0, move_speed * 0.82)
 			if _state_timer >= 0.55:
 				_rush_timer = rush_cooldown * (0.78 if _phase2 else 1.0)
-				_change_state(State.ROAM)
+				if not _link_after_rush():
+					_change_state(State.ROAM)
 		State.RECOVERY:
 			_reposition_during_recovery(delta, _recovery_duration, 150.0, move_speed * 0.76)
 			if _state_timer >= _recovery_duration:
@@ -495,6 +560,74 @@ func _physics_process(delta: float) -> void:
 	_pivot.turn(sprite,changing_side or (_pivot.visible and _state_timer < 0.14),_sole(),delta)
 	_stamp.queue_redraw()
 
+# One continuation per opener. A wall or a landed hit ends the string;
+# crossing behind the weight never turns an attack already in flight.
+func _has_runout() -> bool:
+	if not is_instance_valid(_player): return false
+	var x := _player.global_position.x
+	return arena_max_x <= arena_min_x or minf(x - arena_min_x, arena_max_x - x) > 128.0
+
+# Extra links only unwind against a retreat. The winch has to take up
+# the slack on the following swing before it can pay out again.
+func _can_feed_chain() -> bool:
+	if not _phase2 or _linked or _spent_feed or _sweep_connected or not _has_runout():
+		return false
+	var ahead := (_player.global_position.x - global_position.x) * _facing
+	if ahead < 185 or ahead > 302: return false
+	var edge := arena_max_x if _facing > 0 else arena_min_x
+	return arena_max_x <= arena_min_x or absf(edge - global_position.x) >= _LONG_TIP.x
+
+func _signal_weight(progress: float) -> void:
+	# The weight is drawn above the tell. Keep the flare over its lifting eye.
+	_telegraph.cast(_stamp_tip() * Vector2(_facing, 1) + Vector2.UP * 43, progress)
+
+func _begin_reel() -> void:
+	# The long swing and its return share a single contact.
+	_last_attack = "reel"
+	_change_state(State.REEL)
+	SoundManager.play_enemy_action(self, SoundManager.Action.HEAVY)
+
+func _link_after_reel() -> bool:
+	if not _phase2 or _linked or _sweep_connected or _attack_hit_done or _rush_timer > 0 or not _has_runout():
+		return false
+	var ahead := (_player.global_position.x - global_position.x) * _facing
+	if ahead < 88 or ahead > 303: return false
+	_linked = true
+	_empty_reels = 0
+	_change_state(State.RUSH_WINDUP)
+	return true
+
+func _link_after_rush() -> bool:
+	if not _phase2 or _linked or _attack_hit_done or not counter_open or not _has_runout():
+		return false
+	var ahead := (_player.global_position.x - global_position.x) * _facing
+	if ahead < 76 or ahead > slam_range: return false
+	if ahead <= 184.0 and _sweep_timer <= 0:
+		_change_state(State.SWEEP_WINDUP)
+	elif ahead >= 112.0 and _slam_timer <= 0:
+		_change_state(State.SLAM_WINDUP)
+	else:
+		return false
+	_linked = true
+	return true
+
+func _begin_rake() -> void:
+	_linked = true
+	_attack_hit_done = false
+	_rake_start = to_local(_slam_mark) * Vector2(_facing, 1) + Vector2.UP * 21
+	var reach := minf(slam_range, _rake_start.x + 113.0)
+	if arena_max_x > arena_min_x:
+		var edge := arena_max_x if _facing > 0 else arena_min_x
+		reach = minf(reach, absf(edge - global_position.x))
+	_rake_end = Vector2(reach, 30)
+	_change_state(State.RAKE)
+	SoundManager.play_enemy_action(self, SoundManager.Action.RUSH)
+
+func _rake_tip(age: float) -> Vector2:
+	if age < _RAKE_OUT:
+		return _rake_start.lerp(_rake_end, smoothstep(0, _RAKE_OUT, age))
+	return _rake_end.lerp(_HOME_TIP, smoothstep(_RAKE_OUT, _RAKE_TIME, age))
+
 func _swing(t: float) -> Vector2:
 	var u := smoothstep(0,1,clampf(t,0,1))
 	return _DRAWN_TIP.bezier_interpolate(Vector2(31,-87),Vector2(157,-29),_EXTENDED_TIP,u)
@@ -504,27 +637,42 @@ func _sweep_contact(dt: float) -> void:
 		return
 	var local := to_local(_player.global_position)*Vector2(_facing,1)
 	var now := _stamp_tip()
-	var before := _reel_tip(_state_timer-dt) if state == State.REEL else _swing((_state_timer-dt)/_SWEEP_TIME)
+	var before := _swing((_state_timer-dt)/_SWEEP_TIME)
+	if state == State.PAYOUT: before = _feed_tip(_state_timer-dt)
+	if state == State.REEL: before = _reel_tip(_state_timer-dt)
+	if state == State.RAKE: before = _rake_tip(_state_timer-dt)
 	var nearest := Geometry2D.get_closest_point_to_segment(local,before,now)
 	if local.x>=0 and local.distance_to(nearest)<34:
 		_attack_hit_done = true
-		_player.take_damage(sweep_damage, global_position, "第三锁链锤", RiderImpact.HEAVY)
+		var source := "第三锁链锤"
+		if state == State.RAKE: source = "奥尔玛拖锤"
+		elif _feed_chain: source = "奥尔玛放链"
+		_player.take_damage(sweep_damage, global_position, source, RiderImpact.HEAVY)
+
+func _feed_tip(age: float) -> Vector2:
+	return _EXTENDED_TIP.lerp(_LONG_TIP, smoothstep(0, _FEED_TIME, age))
+
+func _reel_time() -> float:
+	return 0.50 if _feed_chain else _REEL
 
 func _reel_tip(age: float) -> Vector2:
-	return _EXTENDED_TIP.bezier_interpolate(Vector2(146,41),Vector2(70,38),_HOME_TIP,smoothstep(0,_REEL,age))
+	var start := _LONG_TIP if _feed_chain else _EXTENDED_TIP
+	return start.bezier_interpolate(Vector2(start.x-25,41),Vector2(70,38),_HOME_TIP,smoothstep(0,_reel_time(),age))
 
 func _stamp_tip() -> Vector2:
 	match state:
 		State.SWEEP_WINDUP: return _HOME_TIP.lerp(_DRAWN_TIP,smoothstep(0,0.46,_state_timer))
 		State.SWEEP: return _swing(_state_timer/_SWEEP_TIME)
 		State.TENSION: return _EXTENDED_TIP
+		State.PAYOUT: return _feed_tip(_state_timer)
 		State.REEL: return _reel_tip(_state_timer)
+		State.RAKE: return _rake_tip(_state_timer)
 		State.RUSH_WINDUP:
 			return _HOME_TIP.lerp(Vector2(12,35),smoothstep(0.04,_RUSH_TELL,_state_timer))
 		State.RUSHING:
-			return Vector2(12,35).bezier_interpolate(Vector2(-73,28),Vector2(-34,39),Vector2(53,22),_state_timer/_RUSH_TIME)
+			return Vector2(12,35).bezier_interpolate(Vector2(-73,28),Vector2(-34,39),Vector2(53,22),clampf(_state_timer/_RUSH_TIME,0,1))
 		State.RUSH_RECOVER:
-			return Vector2(53,22).lerp(_HOME_TIP,smoothstep(0,0.40,_state_timer))
+			return _brake_tip.lerp(_HOME_TIP,smoothstep(0,0.40,_state_timer))
 		State.RECOVERY:
 			if _last_attack=="sweep":
 				return _EXTENDED_TIP.lerp(_HOME_TIP,smoothstep(0,_recovery_duration,_state_timer))
@@ -536,6 +684,7 @@ func _stamp_tip() -> Vector2:
 			if state == State.SLAM_AIR:
 				return _CAST_TIP.bezier_interpolate(Vector2(hit.x*0.42,-191),Vector2(hit.x,-123),hit,
 					clampf(_state_timer/_CHAIN_FLIGHT,0.0,1.0))
+			if _rake_armed: return hit
 			return hit.lerp(_HOME_TIP,smoothstep(0.31,_CHAIN_LAND,_state_timer))
 	return _HOME_TIP+Vector2(0,1.8*sin(_state_timer*6))*minf(1,absf(velocity.x)/60)
 
@@ -551,11 +700,29 @@ func _draw_stamp() -> void:
 	var weight := _stamp_tip()*Vector2(side,1)
 	# The winch sits on the brass waist plate, not between the knees.
 	var hand := sprite.transform*Vector2(16*side,58 if sprite.texture == CAST else 18)
+	if state in [State.RAKE, State.PAYOUT]:
+		var previous := _rake_tip(_state_timer - 0.016) if state == State.RAKE else _feed_tip(_state_timer - 0.016)
+		var travel := weight.x - side * previous.x
+		var trail := signf(travel) if not is_zero_approx(travel) else side
+		var opacity := smoothstep(0.0, 8.0, absf(travel))
+		c.draw_set_transform(Vector2(weight.x, 46), 0, Vector2(trail, 1))
+		c.draw_texture_rect_region(_DUST.POWDER, Rect2(-63,-31,65,32), _DUST.SPRAY, Color(0.88,0.96,1,opacity))
+		c.draw_set_transform(Vector2.ZERO)
 	var pull := weight.direction_to(hand)
 	var extension := smoothstep(55.0, 143.0, weight.distance_to(hand))
 	var iron_scale := 1.0 + 0.46 * extension
 	var tip := weight + pull * minf(21.0 * iron_scale, weight.distance_to(hand) * 0.78)
 	var slack := minf(18.0,tip.distance_to(hand)*0.17)
+	# Hoisting and paying out straighten the same links that go slack on impact.
+	var taut := 0.0
+	match state:
+		State.SLAM_LAND:
+			if _rake_armed: taut = smoothstep(0.16, _CHAIN_LAND, _state_timer)
+		State.RAKE: taut = 1.0 - smoothstep(0.52, _RAKE_TIME, _state_timer)
+		State.TENSION: taut = smoothstep(0.0, _TENSION, _state_timer)
+		State.PAYOUT: taut = 1.0
+		State.REEL: taut = 1.0 - smoothstep(0.0, _reel_time(), _state_timer)
+	slack *= 1.0 - 0.93 * taut
 	var bend := (hand+tip)*0.5+Vector2(0,slack)
 	var links := maxi(2,ceili(tip.distance_to(hand)/10.0))
 	for i in links:
@@ -601,11 +768,16 @@ func _pose_load(dt: float) -> void:
 			tilt = -squash
 		State.SWEEP: tilt = lerpf(-0.09,0.13,smoothstep(0,_SWEEP_TIME,_state_timer))
 		State.TENSION:
-			tilt = 0.13
-			squash = 0.1*smoothstep(0,_TENSION,_state_timer)
+			var draw := smoothstep(0, _TENSION, _state_timer)
+			tilt = 0.13 - (0.19 * draw if _feed_chain else 0.0)
+			squash = 0.1 * draw
+		State.PAYOUT:
+			var cast := smoothstep(0, _FEED_TIME, _state_timer)
+			tilt = lerpf(-0.06, 0.13, cast)
+			squash = 0.1 - 0.065 * sin(PI * cast)
 		State.REEL:
-			tilt = lerpf(0.13,-0.06,smoothstep(0,_REEL,_state_timer))
-			squash = 0.1*(1.0-smoothstep(0,_REEL,_state_timer))
+			tilt = lerpf(0.13,-0.06,smoothstep(0,_reel_time(),_state_timer))
+			squash = 0.1*(1.0-smoothstep(0,_reel_time(),_state_timer))
 		State.RUSH_WINDUP:
 			squash = 0.095*smoothstep(0,0.42,_state_timer)
 			tilt = -0.09*sin(PI*_state_timer/_RUSH_TELL)
@@ -620,7 +792,16 @@ func _pose_load(dt: float) -> void:
 		State.SLAM_AIR:
 			squash = -0.045
 			tilt = lerpf(-0.09,0.14,smoothstep(0,_CHAIN_FLIGHT,_state_timer))
-		State.SLAM_LAND: squash = 0.12*(1-smoothstep(0,0.28,_state_timer))
+		State.SLAM_LAND:
+			squash = 0.12*(1-smoothstep(0,0.28,_state_timer))
+			if _rake_armed:
+				tilt = 0.105 * smoothstep(0.14, _CHAIN_LAND, _state_timer)
+				squash += 0.075 * smoothstep(0.24, _CHAIN_LAND, _state_timer)
+		State.RAKE:
+			var heave := smoothstep(0.15, 0.52, _state_timer)
+			var settle := 1.0 - smoothstep(0.52, _RAKE_TIME, _state_timer)
+			squash = 0.075 * (1.0 - heave)
+			tilt = lerpf(0.105, -0.14, heave) * settle
 		State.ROAM: tilt = 0.032*clampf(absf(velocity.x)/move_speed,0,1)
 	var ease := 1.0-exp(-22*dt)
 	var kick := _reaction.step(dt)
@@ -862,7 +1043,7 @@ var _posture := 0
 
 
 func take_posture_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> bool:
-	if _is_dead or state in [State.SLAM_AIR, State.ENRAGE, State.RECOVERY, State.RUSH_RECOVER]:
+	if _is_dead or state in [State.SLAM_AIR, State.ENRAGE, State.RECOVERY, State.RUSH_RECOVER, State.RAKE, State.PAYOUT]:
 		return false
 	if amount <= 0 or _stagger_lockout_timer > 0.0 or state in [State.RUSHING, State.SLAM_LAND, State.HURT]:
 		return false

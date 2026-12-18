@@ -970,6 +970,82 @@ func _test_avalanche_giant_boss(player: MockPlayer) -> void:
 	boss._sweep_contact(0.016)
 	boss._sweep_contact(0.016)
 	_expect(player.hit_count==1,"only the painted returning weight hits once")
+	_test_foundry_links(boss, player)
+
+
+func _test_foundry_links(boss, player: MockPlayer) -> void:
+	var s := _states(boss)
+	var center := Vector2(3200, 0)
+	boss.position = center
+	boss.arena_min_x = center.x - 520
+	boss.arena_max_x = center.x + 520
+	boss._set_facing(1)
+	var dt := 1.0 / 60.0
+	# A successful previous swing must not silently disable the shoulder.
+	player.position = center + Vector2(100, 20)
+	player.reset_hits()
+	boss._attack_hit_done = true
+	boss._change_state(s.RUSHING)
+	for tick in 17: boss._physics_process(dt)
+	_expect(player.hit_count == 1 and player.total_damage == boss.rush_damage,
+		"shoulder has its own single contact after a damaging reel")
+	var skid: Vector2 = boss._stamp_tip()
+	boss._change_state(s.RUSH_RECOVER)
+	_expect(skid.is_equal_approx(boss._stamp_tip()), "early stop keeps the weight on the same link")
+
+	boss.position = center
+	boss.velocity = Vector2.ZERO
+	boss._change_state(s.ROAM)
+	boss._attack_hit_done = false
+	boss._sweep_timer = 0.0
+	boss._change_state(s.RUSH_RECOVER)
+	_expect(boss.take_damage(1) and not boss._link_after_rush(), "counter cancels the turn")
+	boss._change_state(s.ROAM)
+	boss._change_state(s.RUSH_RECOVER)
+	_expect(boss._link_after_rush() and boss.state == s.SWEEP_WINDUP, "unanswered skid leads into a sweep")
+	boss._rush_timer = 0.0
+	_expect(not boss._link_after_reel(), "a linked sweep cannot start a second shoulder")
+
+	boss._change_state(s.ROAM)
+	player.position = center + Vector2(230, 22)
+	player.reset_hits()
+	boss._change_state(s.TENSION)
+	for tick in 25: boss._physics_process(dt)
+	_expect(boss._telegraph.visible and boss._telegraph.position.y < boss._stamp_tip().y - 40,
+		"the payout tell is above the weight")
+	boss._physics_process(dt)
+	_expect(boss.state == s.PAYOUT and player.hit_count == 0, "hold the bright weight before releasing more chain")
+	var previous: Vector2 = boss._stamp_tip()
+	var smooth := true
+	for tick in 52:
+		boss._physics_process(dt)
+		var tip: Vector2 = boss._stamp_tip()
+		smooth = smooth and previous.distance_to(tip) < 19.0
+		previous = tip
+	_expect(smooth and boss.state == s.RECOVERY and player.hit_count == 1,
+		"long chain returns to its socket with no second hit or shoulder")
+	boss._change_state(s.ROAM)
+	boss._attack_hit_done = false
+	boss._change_state(s.TENSION)
+	_expect(not boss._feed_chain, "a long payout must alternate with a short throw")
+
+	boss._change_state(s.ROAM)
+	boss._slam_mark = center + Vector2(160,46)
+	boss._change_state(s.SLAM_LAND)
+	player.reset_hits()
+	player.position = center + Vector2(184,-90)
+	for tick in 35: boss._physics_process(dt)
+	_expect(boss.state == s.RAKE and not boss.slam_area.monitoring and
+		boss.to_global(boss._stamp_tip()).distance_to(boss._slam_mark + Vector2.UP * 21) < 1,
+		"the rake picks up the planted weight without snapping back to idle")
+	for tick in 47: boss._physics_process(dt)
+	_expect(player.hit_count == 0 and boss.counter_open, "airborne rider clears both directions and can punish")
+	for side in [-1,1]:
+		boss._change_state(s.ROAM)
+		player.position = center + Vector2(side * 475, 22)
+		boss._change_state(s.SLAM_LAND)
+		_expect(not boss._rake_armed and not boss._link_after_reel() and not boss._link_after_rush(),
+			"no follow-ups against a wall")
 
 
 func _test_snow_king_boss(player: MockPlayer) -> void:
