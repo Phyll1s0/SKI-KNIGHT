@@ -48,6 +48,7 @@ func _run() -> void:
 	get_tree().current_scene = cave
 	var p = cave._player
 	await _frames(18)
+	_expect(not cave.get_node("ChainFoundry")._drive.playing, "shaft sleeps at the cave entrance")
 	p.travel_rescue_passage(Vector2(3380,1480))
 	await _ski(p,3750)
 	_expect(absf(p.position.x-3750)<28 and GameManager.current_room_id=="chain_intake","existing drumhouse opens onto the foundry floor")
@@ -71,6 +72,12 @@ func _run() -> void:
 	await _ski(p,5260)
 	_expect(p.position.y<1425 and GameManager.current_room_id=="stamp_walk","normal jump takes the loading rack above the low fight: "+str(p.position))
 	var car = cave.get_node("ChainFoundry/Bucket")
+	var hall = cave.get_node("ChainFoundry")
+	var drive := hall._drive.stream as AudioStreamWAV
+	_expect(drive.loop_mode == AudioStreamWAV.LOOP_FORWARD and hall._drive.bus == "Trail" and hall._drive.playing,
+		"the local shaft loops on the environment bus")
+	var stroke := 0.0
+	var turn := 0.0
 	Input.action_press("brake")
 	for i in 580:
 		await get_tree().physics_frame
@@ -79,9 +86,12 @@ func _run() -> void:
 	Input.action_press("brake")
 	for i in 510:
 		await get_tree().physics_frame
+		stroke = maxf(stroke, 330.0 - hall._head.position.y)
+		turn = maxf(turn, absf(hall._flywheel.rotation))
 		if car.position.x>=5646 and p.position.x>5590 and p.position.y<1360: break
 	Input.action_release("brake")
 	_expect(p.position.x>5590 and p.position.y<1360,"a standing skier rides across the open span: "+str(p.position))
+	_expect(stroke > 40 and turn > 11 and hall._head.position.y > 328, "bucket turns the wheel and seats the die")
 	await _ski(p,6080)
 	_expect(GameManager.current_room_id=="stamp_walk" and InteractionFocus.focused==cave.get_node("ChainFoundry/CastMark"),"upper press holds a reachable cast, not an icon below the floor: "+str(p.position))
 	_press_interact()

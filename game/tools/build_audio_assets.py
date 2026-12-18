@@ -233,6 +233,30 @@ def cave_ambience() -> np.ndarray:
     return hum + air + shimmer
 
 
+def foundry_drive() -> np.ndarray:
+    # Circular filtered noise and whole cycles keep the bearing seamless.
+    rng = np.random.default_rng(4931)
+    time = np.arange(6 * SAMPLE_RATE) / SAMPLE_RATE
+    noise = rng.normal(size=len(time))
+    freq = np.fft.rfftfreq(len(time), 1 / SAMPLE_RATE)
+    grit = np.fft.irfft(np.fft.rfft(noise) * (freq / 180) / (1 + (freq / 240)**4))
+    phase = 2 * np.pi * time
+    bearing = 0.09 * np.sin(phase * 82 + 0.35 * np.sin(phase / 3))
+    bearing += 0.035 * np.sin(phase * 123)
+    return (grit + bearing) * (0.78 + 0.12 * np.cos(phase * 1.5) + 0.1 * np.sin(phase / 6))
+
+
+def foundry_ratchet() -> np.ndarray:
+    time = np.arange(round(0.67 * SAMPLE_RATE)) / SAMPLE_RATE
+    result = np.zeros_like(time)
+    for start, level in [(0, 0.6), (0.155, 0.82), (0.275, 1.0)]:
+        t = np.maximum(0, time - start)
+        click = sum(np.sin(2 * np.pi * hz * t) * gain
+                    for hz, gain in [(147, 1), (356, 0.48), (604, 0.17), (913, 0.08)])
+        result += level * click * (1 - np.exp(-t * 640)) * np.exp(-t * 21)
+    return result * envelope(len(time), 0.005, 0.1)
+
+
 def main() -> None:
     write_wav("ski_friction_loop.wav", ski_friction())
     write_wav("brake_snow.wav", brake_snow())
@@ -245,6 +269,8 @@ def main() -> None:
     write_wav("wind_pipe.wav", wind_pipe())
     write_wav("narrative_chime.wav", narrative_chime())
     write_wav("cave_ambience_loop.wav", cave_ambience())
+    write_wav("foundry_drive.wav", foundry_drive())
+    write_wav("foundry_ratchet.wav", foundry_ratchet())
 
 
 if __name__ == "__main__":

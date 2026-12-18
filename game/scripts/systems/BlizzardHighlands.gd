@@ -38,6 +38,7 @@ var _wind_timer: float = 0.0
 var _tailwind_active: bool = true
 var _tailwind_trial_active: bool = false
 var _wind_vane: Control
+@onready var _storm := preload("res://scripts/effects/RidgeStorm.gd").new()
 
 
 @onready var _boss2: Node2D = $FrozenGuardBoss
@@ -70,6 +71,11 @@ func _ready() -> void:
 	GameManager.story_flag_changed.connect(_lake_drive_changed)
 	_sync_lake_draft()
 	_ensure_wind_status_ui()
+	_storm.spindrift = $GeneratedHighlandWorld/BlizzardFlagForegroundSet/RegionParticles
+	add_child(_storm)
+	# Replace the generic screen snowfall, even when the HUD changes rooms.
+	$HUD.use_ambient_snow = false
+	$HUD/SnowParticles.hide()
 	preload("res://scripts/systems/AlpineExposure.gd").install(self)
 	_configure_boss2_flow()
 	wind_direction = -1.0
@@ -127,6 +133,7 @@ func _physics_process(delta: float) -> void:
 	if _active_map_room_id == "wind_chapel" or _active_map_room_id.begins_with("rescue_"):
 		_tailwind_trial_active = false
 		_wind_vane.hide()
+		_storm.advance(delta, 0.0, 0.0, true)
 		return
 	_update_wind(delta)
 	_apply_wind(delta)
@@ -158,7 +165,8 @@ func _is_cold_exposed(at: Vector2) -> bool:
 func _apply_wind(delta: float) -> void:
 	if not is_instance_valid(_player):
 		return
-	if _get_active_shelter_name() != "" or $RunMouth.can_focus():
+	if _wind_sheltered():
+		_storm.advance(delta, 0.0, 0.0, false)
 		return
 	# 根据玩家 x 位置计算风区强度
 	# x<400 = 峡谷入口（弱风×0.2），400-1400 = 斜坡风道（×0.75），
@@ -174,8 +182,15 @@ func _apply_wind(delta: float) -> void:
 	var input_dir: float = Input.get_axis("move_left", "move_right")
 	var applied_direction := _applied_wind_direction(input_dir)
 	var force_multiplier := 0.82 if _tailwind_active else 1.0
+	_storm.advance(delta, applied_direction, zone_mult * force_multiplier, false)
 	var resistance: float = 0.4 if input_dir * applied_direction < 0 else 1.0
 	_player.velocity.x += wind_force * applied_direction * resistance * zone_mult * force_multiplier * delta
+
+func _wind_sheltered() -> bool:
+	return not _get_active_shelter_name().is_empty() or $RunMouth.can_focus()
+
+func weather_trim_db() -> float:
+	return lerpf(-12.0, 1.0, _storm.strength)
 
 func _applied_wind_direction(input_dir: float) -> float:
 	if not _tailwind_active:
@@ -229,7 +244,7 @@ func _add_highland_mountain_world() -> void:
 			{"position": Vector2(3100, 560), "scale": 0.40, "z_index": -2},
 		],
 		2,
-		Rect2(0, 80, 3800, 940),
+		Rect2(-850, -480, 1700, 960),
 		Color(0.86, 0.96, 1.0, 0.38)
 	)
 
@@ -486,7 +501,7 @@ func _ensure_wind_status_ui() -> void:
 	_wind_vane.draw.connect(_draw_wind_vane)
 
 func _update_wind_status_ui() -> void:
-	_wind_vane.visible = _get_active_shelter_name().is_empty()
+	_wind_vane.visible = not _wind_sheltered()
 	_wind_vane.queue_redraw()
 
 func _draw_wind_vane() -> void:

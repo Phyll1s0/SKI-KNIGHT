@@ -235,7 +235,9 @@ func _get_environment_targets() -> Vector2:
 			if GameManager.current_room_id in ENTRY_OPEN_AIR:
 				return Vector2(-31.0, -80.0)
 		"BlizzardHighlands":
-			return Vector2(lerpf(-29.0, -18.0, motion), -80.0)
+			var map := get_tree().current_scene
+			var trim: float = map.weather_trim_db() if map.has_method("weather_trim_db") else 0.0
+			return Vector2(lerpf(-29.0, -18.0, motion) + trim, -80.0)
 		"SnowyPeak":
 			return Vector2(lerpf(-27.0, -22.0, motion), -80.0)
 		"GlacierMaze":

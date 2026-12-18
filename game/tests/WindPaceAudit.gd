@@ -15,6 +15,22 @@ func _run() -> void:
 		get_tree().current_scene = map
 		var rider: CharacterBody2D = map.get_node("Player")
 		await _frames(30)
+		if id == "BlizzardHighlands":
+			var field = map._storm
+			var original: bool = TrailOptions.values.snow
+			TrailOptions.values.snow = false
+			field.advance(0.3, -1, 1, false)
+			_expect(field.drift < 0 and not field.visible and not field.spindrift.visible,
+				"disabling snow keeps wind but hides both layers")
+			TrailOptions.values.snow = true
+			field.advance(0.4, 1, 1, false)
+			var loud: float = map.weather_trim_db()
+			_expect(field.visible and field.spindrift.direction.x > 0, "both layers turn downwind")
+			field.advance(0.4, 0, 0, false)
+			_expect(not field.spindrift.visible and map.weather_trim_db() < loud - 6, "lee attenuates wind")
+			field.advance(0.1, 0, 0, true)
+			_expect(not field.visible, "no snow inside")
+			TrailOptions.values.snow = original
 		Input.action_press("move_right")
 		for tick in 270:
 			if tick in [83, 171]: Input.action_press("jump")

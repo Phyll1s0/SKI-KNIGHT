@@ -2,6 +2,15 @@ extends Node2D
 
 const Art := preload("res://scripts/systems/AlpineStructures.gd")
 
+const Rig := preload("res://scripts/systems/TrailEdges.gd")
+const HOIST := preload("res://assets/generated/foregrounds/astral_hoist.webp")
+const WHEEL := Rect2(640, 63, 574, 574)
+const FOOT := Vector2(6060, 1370)
+@onready var _drive := AudioStreamPlayer2D.new()
+var _bucket_origin := 0.0
+var _flywheel: Sprite2D
+var _head: Sprite2D
+
 const SECTION := preload("res://scripts/systems/IceworksSection.gd")
 const IRON := Color("#46585b")
 const BRASS := Color("#c29570")
@@ -33,6 +42,45 @@ func _ready() -> void:
 	backdrop.z_index = -5
 	backdrop.draw.connect(_paint.bind(backdrop))
 	add_child(backdrop)
+	# Work in the press's original atlas coordinates; only the piston travels.
+	backdrop.position = FOOT - Vector2(77,151)
+	backdrop.scale = Vector2(154,151) / Art.PRESS.size
+	backdrop.modulate = Color("#b7cfdb")
+	_head = Rig.piece(backdrop, Rect2(Art.PRESS.position + Vector2(178,254),Vector2(126,116)),
+		Vector2(126,116), Art.WORKS)
+	_head.show_behind_parent = true
+	_flywheel = Rig.piece(backdrop, WHEEL, Vector2(162,162), HOIST)
+	_flywheel.position = Vector2(419,321)
+	_flywheel.modulate = Color("#b69c87")
+	_drive.name = "LineShaft"
+	_drive.position = FOOT + Vector2(-200,0)
+	_drive.stream = preload("res://assets/audio/foundry_drive.wav")
+	_drive.bus = "Trail"
+	_drive.max_distance = 1220.0
+	_drive.volume_db = -21.0
+	add_child(_drive)
+	_bucket_origin = $Bucket.position.x
+	_update_drive()
+
+func _physics_process(_dt: float) -> void:
+	var listener := get_canvas_transform().affine_inverse() * get_viewport_rect().get_center()
+	var nearby := listener.distance_squared_to(_drive.global_position) < _drive.max_distance ** 2
+	if nearby != _drive.playing:
+		if nearby:
+			_drive.play()
+		else:
+			_drive.stop()
+	if nearby:
+		_update_drive()
+
+func _update_drive() -> void:
+	var travel: float = $Bucket.position.x - _bucket_origin
+	_flywheel.rotation = travel / 23.0
+	# One slow lift and a short downstroke per half crossing. Cam stops at the dock.
+	var cam := fposmod(travel * 2.0 / $Bucket.travel_offset.x, 1.0)
+	var lift := smoothstep(0.0, 0.72, cam) - smoothstep(0.72, 1.0, cam)
+	_head.position = Vector2(241, 330 - lift * 43)
+	_drive.pitch_scale = 0.90 + lift * 0.10
 
 func _solid(id: String, shape: PackedVector2Array) -> StaticBody2D:
 	var hull := StaticBody2D.new()
@@ -47,4 +95,9 @@ func _bed_y(x: float, _top: float) -> float:
 	return preload("res://scripts/systems/RidgeContour.gd").height_at(PackedVector2Array(BED), x)
 
 func _paint(c: Node2D) -> void:
-	Art.stamp(c,Art.PRESS,Vector2(6060,1370),Vector2(154,151),Color("#b7cfdb"))
+	# Retain both uprights, the die and the upper sleeve around the moving head.
+	for strip in [Rect2(0,0,511,254), Rect2(0,254,178,116),
+			Rect2(304,254,207,116), Rect2(0,370,511,141)]:
+		c.draw_texture_rect_region(Art.WORKS, strip, Rect2(Art.PRESS.position + strip.position, strip.size))
+	c.draw_texture_rect_region(Art.WORKS, Rect2(217,254,49,21),
+		Rect2(Art.PRESS.position + Vector2(217,257), Vector2(49,21)))
