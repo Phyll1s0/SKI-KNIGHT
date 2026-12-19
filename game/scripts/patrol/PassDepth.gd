@@ -76,7 +76,9 @@ static func _clearing(room: Dictionary, actions: Array, occupied := -INF) -> Vec
 			free = minf(free, absf(x - i))
 		for deck in room.decks:
 			if deck.surface[0].x < i + 185 and deck.surface[-1].x > i - 185:
-				free -= 1000
+				# A level patch beneath a bridge is a last resort, not a
+				# clearing for a water gate, wind wheel or overhead cable.
+				free -= room.width
 				break
 		var tilt := absf(Land.foot(room.ground, i + 92).y - Land.foot(room.ground, i - 92).y)
 		free -= 10.0 * tilt

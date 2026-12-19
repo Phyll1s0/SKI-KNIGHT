@@ -217,6 +217,7 @@ func _fast_line(run: Dictionary) -> void:
 # The shaft sits left of the centre of the painted lamp. Sink both edges
 # of the foot under the snow, keeping the post upright even on steep grades.
 func _lantern(x: float, height: float, reverse := false) -> Sprite2D:
+	height = minf(height, _headroom(_foot(ground, x), 30.0))
 	if book.chapter in [4, 5]:
 		var mine := book.chapter == 4
 		var cut := Lantern.PIT if mine else Lantern.BRASS
@@ -289,7 +290,8 @@ func _turn_stream(key: String, powered: bool, circuit: String, side: float,
 		return
 	stream.heading = side if powered else -side
 	for pennant in pennants:
-		pennant.scale.x = stream.heading
+		if signf(pennant.transform.x.x) != stream.heading:
+			pennant.scale.x *= -1.0
 
 
 func _steer_air(key: String, opened: bool, flow: Area2D, required: String) -> void:
@@ -536,6 +538,7 @@ func _paint_bend(i: int) -> void:
 				var post := Flag.new()
 				post.position = at
 				post.scale.x = side
+				_fit_pennant(post, at)
 				post.z_index = -1
 				add_child(post)
 				var limit := 275.0 if action == Book.CARVE else (370.0 if action == Book.RUSH else 195.0)
@@ -549,9 +552,14 @@ func _paint_bend(i: int) -> void:
 				if not at.is_finite():
 					continue
 				if book.chapter > 1:
-					_region_feature(at, action == Book.DIVE and u > 0.5, side)
+					var second := action == Book.DIVE and u > 0.5
+					if route.id == "upstroke" and second:
+						# Swing through the opening between the two ice banks.
+						at = _foot(ground, route.run.center)
+					_region_feature(at, second, side)
 					continue
-				var obstacle := Timber.plant(self, Timber.LOG, at + Vector2.DOWN * 7, 56, -4)
+				var height := minf(56.0, _headroom(at))
+				var obstacle := Timber.plant(self, Timber.LOG, at + Vector2.DOWN * 7, height, -4)
 				obstacle.rotation = _pitch(at.x, 28)
 				activities.append({"kind": "log", "pos": at, "obj": obstacle, "down": false})
 		Book.SHEPHERD, Book.HANDOFF:
@@ -580,6 +588,7 @@ func _paint_bend(i: int) -> void:
 				var silk := Flag.new()
 				silk.position = at
 				silk.scale.x = -side
+				_fit_pennant(silk, at)
 				add_child(silk)
 				pennants.append(silk)
 			if seg.has("tailwind"):
@@ -618,6 +627,7 @@ func _region_feature(at: Vector2, second: bool, side: float) -> void:
 			activities.append({"kind": "vent" if second else "spring", "pos": at, "obj": jet})
 		3:
 			var sail := Wake.fit(self, rider, ground, at.x, Wake.SAIL, side)
+			_fit_pennant(sail, at, 1.7)
 			activities.append({"kind": "sail", "pos": at, "obj": sail})
 		4:
 			if second and not (route.stops + route.ports).any(func(s): return absf(s.place.x - at.x) < 1060):
@@ -637,8 +647,25 @@ func _region_feature(at: Vector2, second: bool, side: float) -> void:
 				Lantern.spill(crystal, Vector2.UP * 180, Vector2(172, 133), Lantern.BLUE, 0.46)
 				activities.append({"kind": "crystal", "pos": at, "obj": crystal, "down": false})
 		5:
-			var fork := Goods.at(self, Goods.PENNANT, at + Vector2.DOWN * 5, 98, -1)
+			var fork := Goods.at(self, Goods.PENNANT, at + Vector2.DOWN * 5, minf(98.0, _headroom(at)), -1)
 			activities.append({"kind": "star", "pos": at, "obj": fork, "down": false})
+
+
+# Sample the painted underside once, while building the room. The collision
+# line is higher, and raising it would put the upper route out of jump range.
+func _headroom(at: Vector2, radius := 48.0) -> float:
+	var clearance := INF
+	for shelf in shelves:
+		for point in shelf:
+			if absf(point.x - at.x) <= radius and point.y < at.y:
+				clearance = minf(clearance, at.y - point.y)
+	return maxf(28.0, clearance - 10.0)
+
+
+func _fit_pennant(marker: Node2D, at: Vector2, mast_scale := 1.0) -> void:
+	var ratio := minf(1.0, _headroom(at) / (81.0 * mast_scale))
+	# Keep a readable strip of cloth even on the shortest post.
+	marker.scale *= Vector2(maxf(0.70 / mast_scale, ratio), ratio)
 
 
 # Flags and their timing checks share a real foot. Keep a racing gate out
@@ -754,6 +781,8 @@ func _decorate(index: int) -> void:
 		return
 	for u: float in [0.19, 0.68] if shape % 2 == 0 else [0.34, 0.81]:
 		var at := book.base(route, index, u)
+		if _headroom(at, 84.0) < 160.0:
+			continue
 		if activities.any(func(item): return absf(item.pos.x - at.x) < 196):
 			continue
 		if route.ports.any(func(item): return absf(item.place.x - at.x) < 205):
