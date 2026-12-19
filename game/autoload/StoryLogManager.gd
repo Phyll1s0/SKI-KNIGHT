@@ -66,10 +66,11 @@ func _on_flag(flag: String, value: bool) -> void:
 			return
 
 
-func _mark(key: String, kind: String) -> void:
+func _mark(key: String, kind: String, announce := true) -> void:
 	unread.erase(key)
 	unread[key] = kind
-	imprint.emit(key, kind)
+	if announce:
+		imprint.emit(key, kind)
 
 
 func _discover_links(found := "") -> void:
@@ -168,7 +169,7 @@ func revise_body(entry_id: String, body: String) -> bool:
 	if not read_entries.has(entry_id) or body.is_empty() or read_entries[entry_id].body == body:
 		return false
 	read_entries[entry_id].body = body
-	unread[entry_id] = "revised"
+	_mark(entry_id, "revised", false)
 	log_changed.emit()
 	return true
 
@@ -226,16 +227,23 @@ func get_read_flag(entry_id: String) -> String:
 	return "story_entry_%s" % entry_id.strip_edges()
 
 
+func write_bookmark(journal: Dictionary) -> void:
+	journal.bookmark = bookmark
+	journal.episode = episode
+	journal.leaf = leaf
+	journal.unread = unread.duplicate()
+	# JSON sorts object keys. A newly developed photo may be an old find.
+	journal.unread_order = unread.keys()
+
+
 func serialize() -> Dictionary:
-	return {
+	var journal := {
 		"entries": read_entries.duplicate(true),
 		"order": read_order.duplicate(),
-		"bookmark": bookmark,
-		"episode": episode,
-		"leaf": leaf,
-		"unread": unread.duplicate(),
 		"moon_song": moon_song.intervals.duplicate(),
 	}
+	write_bookmark(journal)
+	return journal
 
 
 func deserialize(data: Variant) -> void:
@@ -298,6 +306,11 @@ func deserialize(data: Variant) -> void:
 				unread[key] = kind
 			elif read_entries.has(key) and (kind in ["page", "revised"] or (kind == "print" and _revealed.has(key))):
 				unread[key] = kind
+		# Only reorder validated marks. Earlier slots still know the pickup order.
+		var keys: Array = data.unread_order if data.get("unread_order") is Array else read_order
+		for key in keys:
+			if key is String and unread.has(key):
+				_mark(key, unread[key], false)
 	_restoring = false
 	log_changed.emit()
 

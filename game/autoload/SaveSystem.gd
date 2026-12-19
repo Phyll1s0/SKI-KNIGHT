@@ -184,10 +184,7 @@ func save_bookmark() -> void:
 	var journal: Dictionary = data.story_log
 	if not journal.get("entries") is Dictionary or not journal.entries.has(StoryLogManager.bookmark):
 		return
-	journal.bookmark = StoryLogManager.bookmark
-	journal.episode = StoryLogManager.episode
-	journal.leaf = StoryLogManager.leaf
-	journal.unread = StoryLogManager.unread.duplicate()
+	StoryLogManager.write_bookmark(journal)
 	_write_slot(data)
 
 
