@@ -419,6 +419,16 @@ func _init() -> void:
 	shelter(routes.siding, 3, 0.5)
 	sentinel(routes.steam_house, 2, 0.4, "BellCourier", "kiln_bell_quiet")
 	staff_paths(["SnowmanSoldier", "ConeRoller"])
+	watched_purse(routes.sun_tree, 7, 0.5, 10, "ConeRoller", -340)
+	watched_purse(routes.mail_pit, 0, 0.6, 12, "ConeRoller", -340)
+	watched_purse(routes.blue_pith, 5, 0.5, 13, "SnowmanSoldier", -340)
+	watched_purse(routes.lantern_crane, 2, 0.6, 10, "SnowmanSoldier", -540)
+	watched_purse(routes.bell_cap, 1, 0.5, 13, "SnowmanSoldier", -340)
+	watched_purse(routes.saw_bridge, 3, 0.32, 10, "ConeRoller", 320)
+	watched_purse(routes.bore_round, 1, 0.4, 11, "SnowmanSoldier", -340)
+	watched_purse(routes.long_wick, 0, 0.5, 12, "ConeRoller", 340)
+	strongbox(routes.lantern_room, 0, 0.6, 0, "大小大", "守灯人的信",
+		"大钟送我出门，小钟喊我回头。大钟又响，我才走。")
 
 	run_home("lantern_pitch", "灯火滑槽", Vector2(0.54, 1.56), "cedar_wax", "long_wick", "timber_cut", 6,
 		[bend(Land.SLIP, RUSH), bend(Land.MEADOW, DRUM)])

@@ -155,6 +155,7 @@ var _push_dir := 1.0
 var _hit_facing := 1
 var _stagger_timer := 0.0
 var _melee_chain_timer: float = 0.0
+var _ember_cooldown := 0.0
 var _melee_chain_count: int = 0
 var _oath_detection_timer: float = 0.0
 var _oath_target_nearby := false
@@ -393,6 +394,7 @@ func _physics_process(delta: float) -> void:
 	_flinch_timer = maxf(_flinch_timer - delta, 0.0)
 	_stagger_timer = maxf(_stagger_timer - delta, 0.0)
 	_melee_chain_timer = maxf(_melee_chain_timer - delta, 0.0)
+	_ember_cooldown = maxf(_ember_cooldown - delta, 0.0)
 	if _melee_chain_timer <= 0.0:
 		_melee_chain_count = 0
 	var _prev_inv := _invincible_timer
@@ -434,7 +436,7 @@ func _physics_process(delta: float) -> void:
 
 func _update_action_buffers(delta: float, was_on_floor: bool) -> void:
 	if was_on_floor:
-		_coyote_timer = _COYOTE_TIME
+		_coyote_timer = _COYOTE_TIME + (0.08 if SnowOathManager.is_equipped("swallow_tail") else 0.0)
 	else:
 		_coyote_timer = maxf(_coyote_timer - delta, 0.0)
 	if Input.is_action_just_pressed("jump"):
@@ -1102,6 +1104,9 @@ func _try_hit_attack_body(id: int) -> void:
 	if EquipmentManager.has_equipment(EquipmentManager.Slot.HELMET):
 		_collision_hit_set[body] = true
 	hit.heavy = _strike_speed > 0.0 or _strike_flow() >= SnowOathManager.get_snowflow_tier_two_ratio()
+	if hit.damage > 0 and _ember_cooldown <= 0 and hp > 0 and hp < max_hp and SnowOathManager.is_equipped("ember_knot"):
+		_ember_cooldown = 2.0
+		GameManager.heal(3)
 	if hit.damage > 0 and _apply_melee_chain_posture(body, hit.damage):
 		hit.kind = Impact.Kind.BREAK
 	_meet_blade(hit, reply)

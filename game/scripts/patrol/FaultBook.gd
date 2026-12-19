@@ -333,6 +333,22 @@ func _init() -> void:
 	shelter(routes.last_cart, 3, 0.5)
 	sentinel(routes.bone_scale, 0, 0.6, "MillOverseer", "bone_scale_still")
 	staff_paths(["EchoShell", "CinderMole", "ListeningBell"])
+	watched_purse(routes.heart_rail, 6, 0.4, 16, "CinderMole", -340)
+	watched_purse(routes.market_echo, 6, 0.5, 16, "EchoShell", -340)
+	watched_purse(routes.stop_box, 0, 0.5, 19, "CinderMole", -340)
+	watched_purse(routes.sling_room, 1, 0.12, 16, "EchoShell", -340)
+	watched_purse(routes.iris_slit, 4, 0.5, 19, "CinderMole", -340)
+	watched_purse(routes.bent_pipe, 4, 0.4, 14, "ListeningBell", 380)
+	watched_purse(routes.spare_axle, 6, 0.12, 15, "EchoShell", -340)
+	watched_purse(routes.west_heat, 6, 0.5, 16, "ListeningBell", -380)
+	strongbox(routes.blue_log, 5, 0.5, 0, "小大大小", "炉边的便条",
+		"小钟开工，小钟收工。中间，大钟只敲两下。")
+	strongbox(routes.hammer_crypt, 1, 0.12, 38, "大大小大", "锤柄上的纸条",
+		"两声大钟落锤，一声小钟翻面。最后那声大钟，是留给你的。")
+	strongbox(routes.stop_box, 4, 0.88, 36, "小小大大小", "管工的调子",
+		"两声小钟，两声大钟。收工时，最细的那根管子还应了一声小钟。")
+	strongbox(routes.iris_slit, 0, 0.72, 72, "大小小大小", "透光的铜片",
+		"大钟一响，小钟连答两声。大钟再响，小钟只答一声。")
 
 	run_home("hollow_rail", "空车回线", Vector2(4.32, 4.42), "ore_shift", "last_cart", "tooth_cut", 6,
 		[bend(Land.TUNNEL, WINCH), bend(Land.SLIP, DRUM)])

@@ -121,8 +121,10 @@ func measure(data: Dictionary) -> Dictionary:
 		if typeof(level) in [TYPE_FLOAT, TYPE_INT] and level >= GEAR[key]:
 			equipped += 1
 	var upgraded := 0
+	var upgrades := 0
 	for slot in EquipmentManager.REFITS:
 		upgraded += EquipmentManager.refit_rank(slot, flags)
+		upgrades += EquipmentManager.refit_limit(slot)
 	var cleared: bool = flags.get("descent_homecoming_complete", false) and _count(flags, KEEPERS) == KEEPERS.size()
 	var marks := {
 		"rooms": Vector2i(visited, room_count),
@@ -130,7 +132,7 @@ func measure(data: Dictionary) -> Dictionary:
 		"objects": Vector2i(_count(flags, targets), targets.size()),
 		"oaths": Vector2i(oath_count, SnowOathManager.OATH_ORDER.size()),
 		"gear": Vector2i(equipped, GEAR.size()),
-		"refits": Vector2i(upgraded, EquipmentManager.MAX_REFIT * EquipmentManager.REFITS.size()),
+		"refits": Vector2i(upgraded, upgrades),
 		"skills": Vector2i(_count(_dict(data.get("skills")), SKILLS), SKILLS.size()),
 		"home": Vector2i(int(cleared), 1),
 		"compasses": Vector2i(_count(flags, COMPASSES), COMPASSES.size()),

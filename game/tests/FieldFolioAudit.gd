@@ -132,7 +132,7 @@ func _check_camp(map) -> void:
 	await _pad(JOY_BUTTON_A)
 	_expect(oaths.visible and not camp.visible and get_tree().paused, "open equipment without breaking camp")
 	if not oaths.visible: return
-	_expect(oaths._tiles.size() == 12 and oaths._tiles.return_edge.has_focus(), "focus enters the first available pin")
+	_expect(oaths._tiles.size() == 15 and oaths._tiles.return_edge.has_focus(), "focus enters the first available pin")
 	for id in SnowOathManager.OATH_ORDER:
 		var icon := preload("res://scripts/ui/FieldFolio.gd").pin(id)
 		_expect(Rect2(Vector2.ZERO, icon.atlas.get_size()).encloses(icon.region), id + " has a valid icon")

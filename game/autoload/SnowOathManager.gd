@@ -4,7 +4,11 @@ signal oath_unlocked(oath_id: String)
 signal equipment_changed(equipped: Array[String])
 signal capacity_changed(capacity: int)
 
-const MAX_CAPACITY := 9
+const MAX_CAPACITY := 11
+const SOCKETS := {
+	"twin_blue_transom": {"name":"青铜誓扣", "rim":Color("#efad75")},
+	"twin_return_glow": {"name":"月银誓扣", "rim":Color("#c5eaff")},
+}
 const CHAPTERS := ["GlacierMaze", "BlizzardHighlands", "IceCave", "SnowyPeak"]
 
 const OATH_ORDER: Array[String] = [
@@ -20,9 +24,24 @@ const OATH_ORDER: Array[String] = [
 	"pine_spur",
 	"sail_edge",
 	"dusk_spring",
+	"swallow_tail",
+	"ember_knot",
+	"echo_lens",
 ]
 
 const OATHS := {
+	"swallow_tail": {
+		"name": "飞羽扣", "category": "控速", "cost": 1,
+		"source": "twin_lantern_room", "description": "滑出崖边后，可起跳的时间延长 0.08 秒",
+	},
+	"ember_knot": {
+		"name": "赤心结", "category": "近战", "cost": 2,
+		"source": "twin_skiff_hold", "description": "近战造成伤害时恢复 3 点生命，每 2 秒一次",
+	},
+	"echo_lens": {
+		"name": "回光镜", "category": "探索", "cost": 1,
+		"source": "twin_blue_log", "description": "冰窟可见范围 +20%；远处有宝箱或信件时发光",
+	},
 	"pine_spur": {
 		"name": "松针扣", "category": "控速", "cost": 1,
 		"source": "kiln_bell_quiet", "description": "上坡加速度 +18%",
@@ -121,6 +140,13 @@ func get_definition(oath_id: String) -> Dictionary:
 	definition["id"] = oath_id
 	return definition
 
+func earned_clasps() -> Array[Dictionary]:
+	var clasps: Array[Dictionary] = []
+	for flag in SOCKETS:
+		if GameManager.has_story_flag(flag):
+			clasps.append(SOCKETS[flag])
+	return clasps
+
 func get_capacity() -> int:
 	# Old slots may predate the room chart. Preserve their earned sockets.
 	var depth := clampi(GameManager.evolution_count, 0, 3)
@@ -129,7 +155,7 @@ func get_capacity() -> int:
 		if rooms is Dictionary and rooms.values().has(true):
 			depth = maxi(depth, i + 1)
 	var levels := clampi(floori(GameManager.player_level / 5.0), 0, 2)
-	return mini(MAX_CAPACITY, 3 + depth + levels)
+	return mini(MAX_CAPACITY, 3 + depth + levels + earned_clasps().size())
 
 func get_used_capacity(loadout: Array = equipped_oaths) -> int:
 	var used := 0
@@ -264,6 +290,8 @@ func reveals_unknown_requirements() -> bool:
 	return is_equipped("pathfinding_bell")
 
 func get_hidden_pulse_radius() -> float:
+	if is_equipped("echo_lens"):
+		return 660.0 if is_equipped("snow_lamp_wick") else 480.0
 	return 260.0 if is_equipped("snow_lamp_wick") else 0.0
 
 func has_fall_rescue() -> bool:
@@ -299,7 +327,9 @@ func reset_rest_charges() -> void:
 func _room_key(scene_path: String, room_id: String) -> String:
 	return "%s::%s" % [scene_path, room_id]
 
-func _on_story_flag_changed(_flag_name: String, value: bool) -> void:
+func _on_story_flag_changed(flag_name: String, value: bool) -> void:
+	if flag_name in SOCKETS:
+		capacity_changed.emit(get_capacity())
 	if value:
 		sync_progress_unlocks(true)
 

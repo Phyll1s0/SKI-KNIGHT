@@ -133,7 +133,8 @@ func _check_collection() -> void:
 	]:
 		_expect(GameManager.has_story_flag(id) and data.story_flags.get(id, false), "complete and save " + id)
 	for slot in 4:
-		_expect(EquipmentManager.refit_rank(slot) == 2, "both refits " + str(slot))
+		_expect(EquipmentManager.refit_rank(slot) == EquipmentManager.refit_limit(slot), "all refits " + str(slot))
+		_expect(EquipmentManager.parts_available(slot) == 0, "all materials used " + str(slot))
 	for id in SnowOathManager.OATH_ORDER:
 		_expect(SnowOathManager.is_unlocked(id), "unlock " + id)
 	print(
@@ -1139,10 +1140,12 @@ func _saddles_and_refits() -> bool:
 	# Stay at the outfitter. Each fitted piece gives focus to the next
 	# job for which we brought a part; the bell no longer performs refits.
 	var shop = rider.get_parent().get_node("WorkshopMerchantBossApproach")
-	_expect(shop.has_open_panel() and shop.shop_panel.refit.has_focus(), "reach the craftswoman with all eight parts")
+	_expect(shop.has_open_panel() and shop.shop_panel.refit.has_focus(), "reach the craftswoman before the moon crossing")
 	await _tap(KEY_ENTER)
 	for slot: EquipmentManager.Slot in EquipmentManager.REFITS:
-		for rank in EquipmentManager.MAX_REFIT:
+		# The last cake of wax is still behind the moon crossing.
+		var passes := 3 if slot == EquipmentManager.Slot.SNOWBOARD else EquipmentManager.refit_limit(slot)
+		for rank in passes:
 			await _tap(KEY_ENTER)
 			await _tap(KEY_ENTER)
 			_expect(EquipmentManager.refit_rank(slot) == rank + 1, "finish refit %d/%d" % [slot, rank])
@@ -1280,7 +1283,13 @@ func _bell_reply() -> bool:
 		_expect(lantern.has_node("RedThread"), "all three excursions in the district were completed")
 	await _stop_at(890)
 	await _use(840, "ChildNpc")
-	await _use(610, "SmithNpc")
+	await _stop_at(610)
+	_expect(InteractionFocus.focused == village.get_node("SmithNpc"), "return to the village smith")
+	await _tap(KEY_F)
+	await _tap(KEY_ENTER)
+	await _tap(KEY_ENTER)
+	_expect(EquipmentManager.refit_bonus(EquipmentManager.Slot.SNOWBOARD) == 45, "seal the skis with the last cake")
+	await _tap(KEY_ESCAPE)
 	await _use(370, "GuideNpc")
 	_expect(not StoryLogManager.is_read("home_negatives"), "wait for the shutter")
 	await _stop_at(116)

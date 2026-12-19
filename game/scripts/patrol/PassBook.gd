@@ -35,6 +35,7 @@ enum {
 	TUNING
 }
 
+const STOP_SHIFT := 53.0
 const LEFT := -1
 const RIGHT := -2
 const MAIN := 0

@@ -20,7 +20,10 @@ static func pin(id: String) -> AtlasTexture:
 	var index := SnowOathManager.OATH_ORDER.find(id)
 	var region := AtlasTexture.new()
 	const Goods := preload("res://scripts/patrol/SideGoods.gd")
-	const CUT := {"pine_spur": Goods.PENNANT, "sail_edge": Goods.KITE, "dusk_spring": Goods.MOON}
+	const CUT := {
+		"pine_spur": Goods.PENNANT, "sail_edge": Goods.KITE, "dusk_spring": Goods.MOON,
+		"swallow_tail": Goods.FLIER, "ember_knot": Goods.SPOOL, "echo_lens": Goods.LENS,
+	}
 	if CUT.has(id):
 		var item: int = CUT[id]
 		region.atlas = Goods.WIND if item >= Goods.FAN else Goods.IMAGE

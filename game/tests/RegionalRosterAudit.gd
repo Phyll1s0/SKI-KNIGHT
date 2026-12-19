@@ -45,6 +45,7 @@ func _side_roads(stage: String) -> void:
 	var book = map.book
 	var camps := 0
 	var guards := 0
+	var coffers := 0
 	var rooms := 0
 	var marks := {}
 	for room in book.routes.values():
@@ -52,10 +53,16 @@ func _side_roads(stage: String) -> void:
 			continue
 		rooms += 1
 		var here := 0
+		var purses := 0
+		var sentries := 0
 		for task in room.stops:
+			if task.kind == "cache" and task.has("gold"):
+				if task.tune.is_empty(): purses += 1
+				await _check_coffer(map, room, task)
+				coffers += 1
 			if task.kind == "shelter":
 				camps += 1
-				map.get_node("Player").travel_rescue_passage(room.origin + task.place + Vector2(53, -38))
+				map.get_node("Player").travel_rescue_passage(room.origin + task.place + Vector2(book.STOP_SHIFT, -38))
 				await _frames(36)
 				var saved := SaveSystem.read_slot(SaveSystem.active_slot)
 				_expect(map.active.route.id == room.id and map.active.marks.has(task.flag), room.id + " visible fire")
@@ -64,20 +71,89 @@ func _side_roads(stage: String) -> void:
 			if task.kind not in ["patrol", "guard"]:
 				continue
 			here += 1
+			if task.has("watching"): sentries += 1
 			if task.kind == "guard": guards += 1
 			_expect(not marks.has(task.flag), room.id + " independent patrol clear flag")
 			marks[task.flag] = true
 			_expect(task.actor in STAGES[book.parent_map], room.id + " native species")
 			for other in room.ports + room.stops:
 				if other == task: continue
+				if task.has("watching") and other.get("flag") == task.watching:
+					var reach := absf(other.place.x + book.STOP_SHIFT - task.place.x)
+					_expect(other.kind == "cache" and other.tune.is_empty() and reach >= 280 and
+						reach <= 550 and absf(other.place.y - task.place.y) < 130, room.id + " nearby sentry")
+					continue
 				var gap := absf(other.place.x - task.place.x)
 				_expect(gap >= 950 or absf(other.place.y - task.place.y) > 250, room.id + " room to brake before " + other.get("flag", "gate"))
-		_expect(here > 0 and here <= 3, room.id + " side encounter density")
+		_expect(sentries == purses and purses <= 1, room.id + " one sentry per purse")
+		_expect(here - sentries > 0 and here - sentries <= 3, room.id + " independent side patrols")
 	_expect(camps == 1 and guards == 1, stage + " one side fire and one optional sentinel")
+	_expect(coffers == 8 + mini(book.chapter, 4), stage + " eight purses and hidden lockboxes")
 	print("SIDE_ROSTER ", stage, " rooms=", rooms, " foes=", marks.size(), " fires=", camps)
 	get_tree().current_scene = self
 	map.free()
 	await _frames(3)
+
+func _check_coffer(map, room: Dictionary, task: Dictionary) -> void:
+	var player = map.get_node("Player")
+	var point: Vector2 = room.origin + task.place + Vector2(map.book.STOP_SHIFT, -34)
+	player.travel_rescue_passage(point)
+	var arrival_hp := GameManager.player_hp
+	await _frames(36)
+	var box = map.active.marks[task.flag]
+	_expect(box.can_focus() and not box._opened, task.flag + " reachable on skis")
+	var gold := GameManager.gold
+	var wax := EquipmentManager.parts_available(EquipmentManager.Slot.SNOWBOARD)
+	var clasps := SnowOathManager.earned_clasps().size()
+	if task.tune.is_empty():
+		var sentry := "sentry_" + str(room.id)
+		var actor = map.active.actors.get(sentry)
+		_expect(is_instance_valid(actor) and room.stops.any(
+			func(stop): return stop.flag == sentry and stop.get("watching") == task.flag),
+			task.flag + " can be opened with a living sentry")
+		if is_instance_valid(actor):
+			_expect(actor.is_on_floor() or actor.is_in_group("air_patrol"), sentry + " stable footing")
+			_expect(actor.exp_reward == 0 and actor.gold_max == 0, sentry + " no second payout")
+		_expect(GameManager.player_hp == arrival_hp, task.flag + " time to interact before first hit")
+		_expect(task.gold >= 10 and task.gold <= 20, task.flag + " a modest single payout")
+	if not task.tune.is_empty():
+		_expect(room.hidden, task.flag + " behind a secret entrance")
+		box.use_focused()
+		box._ring(1 if task.tune[0] == "大" else -1)
+		_expect(not box._unlatched() and box._heard.is_empty(), task.flag + " rejects wrong opening")
+		for note in task.tune:
+			box._ring(-1 if note == "大" else 1)
+		var saved := SaveSystem.read_slot(SaveSystem.active_slot)
+		_expect(saved.story_flags.get(task.flag + "_tuned", false) and not saved.story_flags.has(task.flag),
+			task.flag + " unlock and award are separate saves")
+		box = _reload_coffer(map, box, saved)
+		_expect(box._unlatched() and not box._opened and box.can_focus(),
+			task.flag + " return to a solved but unclaimed box")
+		_expect(wax == EquipmentManager.parts_available(EquipmentManager.Slot.SNOWBOARD) and
+			clasps == SnowOathManager.earned_clasps().size(), task.flag + " nothing paid before opening")
+	box.use_focused()
+	box.use_focused()
+	var archive := SaveSystem.read_slot(SaveSystem.active_slot)
+	if task.tune.is_empty():
+		_expect(not archive.story_flags.has("sentry_" + room.id), task.flag + " claiming is not a kill")
+	box = _reload_coffer(map, box, archive)
+	box.use_focused()
+	_expect(box._opened and not box.can_focus() and archive.story_flags.get(task.flag, false),
+		task.flag + " stays open")
+	_expect(GameManager.gold == gold + task.gold and archive.gold == GameManager.gold, task.flag + " paid once and saved")
+	var has_wax := not EquipmentManager.part_for_cache(task.flag).is_empty()
+	_expect(EquipmentManager.parts_available(EquipmentManager.Slot.SNOWBOARD) == wax + int(has_wax),
+		task.flag + " wax paid once")
+	_expect(SnowOathManager.earned_clasps().size() == clasps + int(task.flag in SnowOathManager.SOCKETS),
+		task.flag + " clasp paid once")
+
+func _reload_coffer(map, box, archive: Dictionary):
+	var task: Dictionary = box.data
+	box.free()
+	GameManager.story_flags.clear()
+	SaveSystem.apply_progress(archive, true)
+	map.active._place(task)
+	return map.active.marks[task.flag]
 
 func _damage(actor) -> int:
 	if "slash_damage" in actor: return maxi(actor.slash_damage,actor.pounce_damage)

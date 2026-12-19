@@ -157,8 +157,8 @@ func _build_collection() -> void:
 		columns[kind] += 1
 		var tile := Button.new()
 		tile.name = id
-		tile.position = Vector2(188 + column * 137, 121 + row * 163)
-		tile.size = Vector2(136, 141)
+		tile.position = Vector2(188 + column * 110, 121 + row * 163)
+		tile.size = Vector2(110, 141)
 		tile.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		var blank := StyleBoxEmpty.new()
 		for style in ["normal","hover","focus","pressed"]:
@@ -179,11 +179,11 @@ func _draw_pin(tile: Button, def: Dictionary, icon: Texture2D) -> void:
 	var hue: Color = FAMILIES[def.category][1]
 	var chosen := tile.has_focus()
 	if equipped:
-		tile.draw_texture_rect(_mount, Rect2(center - Vector2.ONE*59, Vector2.ONE*118), false)
+		tile.draw_texture_rect(_mount, Rect2(center - Vector2.ONE*51, Vector2.ONE*102), false)
 	else:
-		tile.draw_circle(center, 48, Color("#0d1c27b0"), true, -1, true)
-		tile.draw_arc(center, 48, 0, TAU, 64, Color(hue, 0.64 if unlocked else 0.22), 1.3, true)
-	var r := 35 if equipped else 39
+		tile.draw_circle(center, 43, Color("#0d1c27b0"), true, -1, true)
+		tile.draw_arc(center, 43, 0, TAU, 64, Color(hue, 0.64 if unlocked else 0.22), 1.3, true)
+	var r := 31 if equipped else 35
 	tile.draw_texture_rect(icon, Rect2(center - Vector2.ONE*r, Vector2.ONE*(r*2)), false,
 		Color.WHITE if unlocked else Color("#828d9bc6"))
 	if not unlocked:
@@ -193,8 +193,8 @@ func _draw_pin(tile: Button, def: Dictionary, icon: Texture2D) -> void:
 		FOLIO.lozenge(tile, Vector2(x,129), 5.2, GOLD if equipped else Color(hue, 0.92 if unlocked else 0.35))
 	if chosen:
 		for sign_x in [-1,1]:
-			var p := center + Vector2(56*sign_x,0)
-			tile.draw_colored_polygon(PackedVector2Array([p, p+Vector2(9*sign_x,-6),p+Vector2(9*sign_x,6)]), INK.IVORY)
+			var p := center + Vector2(46*sign_x,0)
+			tile.draw_colored_polygon(PackedVector2Array([p, p+Vector2(8*sign_x,-6),p+Vector2(8*sign_x,6)]), INK.IVORY)
 
 func _pitch() -> float:
 	var count := maxi(get_pending_cost(), SnowOathManager.get_capacity())
@@ -206,6 +206,8 @@ func _draw_loadout() -> void:
 	var step := _pitch()
 	var start := Vector2(step*0.5, _belt.size.y*0.5)
 	var radius := minf(29.0,step*0.38)
+	var clasps := SnowOathManager.earned_clasps()
+	var first_clasp := capacity - clasps.size()
 	for i in maxi(capacity,used):
 		var p := start + Vector2.RIGHT*i*step
 		var hue := WARNING if i >= capacity else (GOLD if i < used else Color("#718791"))
@@ -214,6 +216,11 @@ func _draw_loadout() -> void:
 		_belt.draw_circle(p,radius,Color("#0a1822"),true,-1,true)
 		_belt.draw_arc(p,radius,0,TAU,56,hue,1.4,true)
 		FOLIO.lozenge(_belt,p,4.0,hue)
+		if i >= first_clasp and i < capacity:
+			var rim: Color = clasps[i - first_clasp].rim
+			for angle in [-PI / 2, PI / 2]:
+				_belt.draw_arc(p,radius+3,angle-0.93,angle+0.93,24,rim,2.0,true)
+				FOLIO.lozenge(_belt,p+Vector2.from_angle(angle)*(radius+3),3.5,rim)
 	var slot := 0
 	for id in _pending_equipped:
 		var cost: int = SnowOathManager.get_definition(id).cost

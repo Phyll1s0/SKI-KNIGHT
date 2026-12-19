@@ -10,8 +10,10 @@ enum Slot { HELMET, GOGGLES, SNOWBOARD, SUIT }
 # Each opened cache supplies one part. Deriving stock from the existing flags
 # also credits old saves, without giving out the gold or trail reward twice.
 const REFITS := {
-	Slot.SNOWBOARD: {"id":"wax", "part":"松脂蜡", "stat":"转向辅助", "step":15,
-		"sources":{"hidden_cache_training_peak":"试板坡顶", "hidden_cache_entry_valley_upper":"旧索架"}},
+	Slot.SNOWBOARD: {"id":"wax", "part":"松脂蜡", "stat":"转向辅助",
+		"sources":{"hidden_cache_training_peak":"试板坡顶", "hidden_cache_entry_valley_upper":"旧索架",
+			"twin_lamp_well":"灯芯井", "twin_fold_closet":"叠帆间", "twin_hammer_crypt":"封炉配重窖",
+			"twin_stop_box":"哑管暗箱", "twin_shadow_box":"背月箱"}},
 	Slot.HELMET: {"id":"felt", "part":"暖帽绒", "stat":"击退减免", "step":10,
 		"sources":{"hidden_cache_glacier_lock":"第一锁门上方", "hidden_cache_watchtower":"哨塔夹层"}},
 	Slot.GOGGLES: {"id":"lens", "part":"透晶片", "stat":"攻击距离", "step":5,
@@ -19,7 +21,12 @@ const REFITS := {
 	Slot.SUIT: {"id":"lining", "part":"织银衬", "stat":"受击减伤", "step":1,
 		"sources":{"well_vane_part":"帆轴天窗", "well_lune_part":"月弧天台"}},
 }
-const MAX_REFIT := 2
+const BOARD_REFITS := [
+	{"wax":1, "fee":0, "bonus":15},
+	{"wax":1, "fee":0, "bonus":30},
+	{"wax":2, "fee":90, "bonus":38},
+	{"wax":3, "fee":150, "bonus":45},
+]
 const BASE_SKI_SPEED := 580
 
 # Permanent fittings follow their host gear. No mutable stat to stack on reload.
@@ -75,8 +82,11 @@ func part_for_cache(cache_id: String) -> String:
 func _refit_flag(slot: Slot, rank: int) -> String:
 	return "refit_%s_%d" % [REFITS[slot].id, rank]
 
+func refit_limit(slot: Slot) -> int:
+	return BOARD_REFITS.size() if slot == Slot.SNOWBOARD else 2
+
 func refit_rank(slot: Slot, flags: Dictionary = GameManager.story_flags) -> int:
-	for rank in range(MAX_REFIT, 0, -1):
+	for rank in range(refit_limit(slot), 0, -1):
 		if flags.get(_refit_flag(slot, rank), false):
 			return rank
 	return 0
@@ -86,7 +96,19 @@ func parts_available(slot: Slot) -> int:
 	for source: String in REFITS[slot].sources:
 		if GameManager.has_story_flag(source):
 			count += 1
-	return maxi(0, count - refit_rank(slot))
+	var rank := refit_rank(slot)
+	if slot == Slot.SNOWBOARD:
+		for i in rank:
+			count -= int(BOARD_REFITS[i].wax)
+	else:
+		count -= rank
+	return maxi(0, count)
+
+func parts_required(slot: Slot) -> int:
+	var rank := refit_rank(slot)
+	if rank >= refit_limit(slot):
+		return 0
+	return BOARD_REFITS[rank].wax if slot == Slot.SNOWBOARD else 1
 
 func refit_equipped(slot: Slot) -> bool:
 	return slot == Slot.SNOWBOARD or has_equipment(slot)
@@ -110,9 +132,13 @@ func refit_effect(slot: Slot) -> String:
 	return "+%d%s" % [value, "" if slot == Slot.SUIT else "%"]
 
 func can_refit(slot: Slot) -> bool:
-	return refit_equipped(slot) and refit_rank(slot) < MAX_REFIT and parts_available(slot) > 0
+	var need := parts_required(slot)
+	return refit_equipped(slot) and need > 0 and parts_available(slot) >= need
 
 func refit_fee(slot: Slot) -> int:
+	if slot == Slot.SNOWBOARD:
+		var rank := refit_rank(slot)
+		return BOARD_REFITS[rank].fee if rank < BOARD_REFITS.size() else 0
 	if refit_rank(slot) != 1:
 		return 0
 	return {Slot.GOGGLES: 80, Slot.SUIT: 105}.get(slot, 0)
@@ -129,7 +155,10 @@ func refit(slot: Slot) -> bool:
 	return true
 
 func refit_bonus(slot: Slot) -> int:
-	return refit_rank(slot) * int(REFITS[slot].step) if refit_equipped(slot) else 0
+	var rank := refit_rank(slot)
+	if rank == 0 or not refit_equipped(slot):
+		return 0
+	return BOARD_REFITS[rank - 1].bonus if slot == Slot.SNOWBOARD else rank * int(REFITS[slot].step)
 
 # 每件装备的等级（0 = 未持有，1 = 基础，2 = 升级版）
 var equipment_level: Dictionary = {

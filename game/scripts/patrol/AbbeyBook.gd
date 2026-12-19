@@ -315,6 +315,20 @@ func _init() -> void:
 	shelter(routes.camp_cloth, 3, 0.6)
 	sentinel(routes.sail_cloister, 1, 0.5, "RedSailCaptain", "cloister_sail_furled")
 	staff_paths(["RimeIbex", "KiteHerald", "SkyWatch"])
+	watched_purse(routes.lost_train, 0, 0.5, 14, "RimeIbex", -340)
+	watched_purse(routes.spire_knot, 3, 0.5, 14, "SkyWatch", -380)
+	watched_purse(routes.spun_walk, 6, 0.6, 15, "KiteHerald", -380)
+	watched_purse(routes.folded_wing, 5, 0.12, 16, "RimeIbex", -340)
+	watched_purse(routes.search_party, 1, 0.12, 15, "KiteHerald", -380)
+	watched_purse(routes.lee_quarry, 6, 0.4, 12, "KiteHerald", -380)
+	watched_purse(routes.spare_bed, 1, 0.32, 13, "RimeIbex", 320)
+	watched_purse(routes.knot_row, 0, 0.6, 14, "SkyWatch", -380)
+	strongbox(routes.weather_cock, 5, 0.5, 18, "大小小大", "缝帆人的信",
+		"两声大钟之间，夹着两声小钟。那是你缝的暗号。")
+	strongbox(routes.fold_closet, 3, 0.88, 30, "大大小小", "帆角的针脚",
+		"大钟两响，叠帆。小钟也响两下，把绳头藏进折里。")
+	strongbox(routes.blue_transom, 3, 0.6, 32, "小大小大", "窗沿的字",
+		"我敲小钟，你敲大钟。这样一来一回，走了两趟。")
 
 	run_home("kite_run", "红鸢归坡", Vector2(2.65, 0.05), "rescue_kite", "paper_wing", "wake_arch", 6,
 		[bend(Land.WAVE, FLOAT), bend(Land.FAN, TRAVERSE)])

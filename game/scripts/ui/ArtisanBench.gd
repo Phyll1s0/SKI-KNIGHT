@@ -108,6 +108,11 @@ func _list() -> void:
 		if can_work:
 			Spread.illustrate(Book.image(button, null, Rect2(310, 27, 46, 46)), Pack.PART_ART[slot])
 			verb.position.x += 22
+		elif EquipmentManager.parts_required(slot) > 1:
+			var stock := "%d / %d" % [EquipmentManager.parts_available(slot), EquipmentManager.parts_required(slot)]
+			Spread.illustrate(Book.image(button, null, Rect2(274, 31, 38, 38)), Pack.PART_ART[slot])
+			Book.label(button, stock, Rect2(317, 5, 62, 90), 18, Book.SOFT)
+			verb.position.x += 34
 	choices[selected].grab_focus()
 	_select(selected)
 
@@ -131,6 +136,10 @@ func _choose(slot: EquipmentManager.Slot) -> void:
 	gear.texture = EquipmentManager.gear_icon(slot)
 	Spread.illustrate(part, Pack.PART_ART[slot])
 	cost.text = EquipmentManager.REFITS[slot].part
+	var need := EquipmentManager.parts_required(slot)
+	if need > 1:
+		cost.text += " ×%d" % need
+	cost.add_theme_font_size_override("font_size", 22 if need > 1 else 25)
 	var fee := EquipmentManager.refit_fee(slot)
 	if fee:
 		cost.text += " · %d 金" % fee

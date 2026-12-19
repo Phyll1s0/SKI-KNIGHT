@@ -10,6 +10,7 @@ const Land := preload("res://scripts/patrol/Relief.gd")
 const Lantern := preload("res://scripts/systems/PassLantern.gd")
 const Slate := preload("res://scripts/systems/WindwardSlate.gd")
 const Prints := preload("res://scripts/patrol/SnowPrints.gd")
+const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 
 var route: Dictionary
 var book: Book
@@ -21,6 +22,7 @@ var lamps: Array[Sprite2D] = []
 var dispatch: Sprite2D
 var freight_velocity := 0.0
 var loading_bay := 0.0
+var patch: Patch
 
 
 static func snowline(outline: PackedVector2Array) -> StaticBody2D:
@@ -139,6 +141,15 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 				_park_sled()
 	for index in route.sections.size():
 		_paint_bend(index)
+	if route.category in [Book.SIDE, Book.HIDDEN] and route.width > 7500:
+		var x := Patch.fit(route, activities)
+		if x > 0:
+			patch = Patch.new()
+			patch.bed = ground
+			patch.position = _foot(ground, x)
+			patch.ice = String(route.id).hash() % 2 == 0
+			patch.z_index = -2
+			add_child(patch)
 	if route.has("pouch") or route.has("outgoing"):
 		var relay := preload("res://scripts/patrol/MailRelay.gd").new()
 		relay.name = "MailRelay"
@@ -324,13 +335,21 @@ func _place(item: Dictionary) -> void:
 		# Put the piece next to the natural braking point. The prop and its
 		# trigger share a foot even on one-way shelves with no solid ray hit.
 		var contour := _support(foot)
-		var seat_x := clampf(foot.x + 53, contour[0].x + 36, contour[-1].x - 36)
+		var seat_x := clampf(foot.x + Book.STOP_SHIFT, contour[0].x + 36, contour[-1].x - 36)
 		foot = _foot(contour, seat_x)
 		if item.kind in ["relay", "sled"]:
 			var chord := _foot(contour, seat_x + 34) - _foot(contour, seat_x - 34)
 			tilt = clampf(chord.angle(),-0.14,0.14)
 			foot.y += maxf(0.0,absf(chord.y)*0.5-4.8)
 	match item.kind:
+		"cache" when item.has("gold"):
+			var box := preload("res://scripts/patrol/TrailCoffer.gd").new()
+			box.name = item.flag
+			box.data = item
+			box.position = foot
+			box.rider = rider
+			add_child(box)
+			thing = box
 		"shelter":
 			var camp := preload("res://scenes/systems/SavePoint.tscn").instantiate()
 			camp.name = item.flag
@@ -484,7 +503,7 @@ func _paint_bend(i: int) -> void:
 			activities.append({"kind": "chock", "pos": mid, "obj": lever, "down": false})
 		Book.TORCH:
 			for u: float in [0.29, 0.76]:
-				var at := book.base(route, i, u)
+				var at := _course_mark(i, u)
 				var lantern := _lantern(at.x, 141)
 				lamps.append(lantern)
 				activities.append({"kind": "light", "pos": at, "obj": lantern, "down": false})
@@ -691,6 +710,9 @@ func _physics_process(dt: float) -> void:
 	if freight_velocity > 0.0 and is_instance_valid(dispatch):
 		_roll_sled(dt)
 	var here := to_local(rider.global_position)
+	if patch and absf(here.x - patch.position.x) < Patch.HALF and rider.is_on_floor() \
+			and not Input.is_action_pressed("brake") and absf(here.y - _foot(ground, here.x).y + 24) < 16:
+		rider.velocity.x = patch.glide(rider.velocity.x, rider.max_ski_speed, dt)
 	for check in activities:
 		var delta: Vector2 = check.pos - here
 		if check.kind == "gust":
