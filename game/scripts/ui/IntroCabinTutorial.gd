@@ -1,63 +1,68 @@
 extends Node
 
-const INITIAL_DELAY := 2.8
-const GAP_DURATION := 1.6
-const LESSONS := [
-	{"actions": ["move_left", "move_right"], "label": "移动"},
-	{"actions": ["brake"], "label": "刹车"},
-	{"actions": ["jump"], "label": "跳跃"},
-	{"actions": ["attack"], "label": "攻击"},
-]
-
+# Offer a single gesture where it has a use. InteractionFocus gives nearby
+# letters, doors and people priority over this idle cue.
+const LABELS := {"move": "移动", "jump": "跳跃", "attack": "挥剑", "brake": "刹车"}
+var outdoors := false
+var _elapsed := 0.0
+var _action := ""
 var _tried := {}
-var _step := 0
-var _delay := INITIAL_DELAY
-
+@onready var rider: CharacterBody2D = get_parent().get_node("Player")
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	KeybindManager.prompt_changed.connect(_refresh)
 
-
 func _exit_tree() -> void:
 	InteractionFocus.idle_caption = ""
-
+	InteractionFocus.idle_keys = ""
 
 func _process(delta: float) -> void:
 	if SceneManager.is_world_input_blocked():
 		return
-	# A rider can jump onto the table before the first lesson has appeared.
-	for i in range(_step, LESSONS.size()):
-		if _tried.has(i):
-			continue
-		for action in LESSONS[i].actions:
-			if Input.is_action_pressed(action) or Input.is_action_just_pressed(action):
-				_tried[i] = true
-				break
-
-	if _tried.has(_step):
-		while _tried.has(_step):
-			_step += 1
-		InteractionFocus.idle_caption = ""
-		_delay = maxf(_delay, GAP_DURATION)
-		if _step == LESSONS.size():
-			set_process(false)
+	_elapsed += delta
+	if absf(rider.velocity.x) > 20.0:
+		_tried.move = true
+	if Input.is_action_just_pressed("jump") or (not rider.is_on_floor() and rider.velocity.y < -100):
+		_tried.jump = true
+	if outdoors and Input.is_action_pressed("brake") and absf(rider.velocity.x) > 25.0:
+		_tried.brake = true
+	var next := _lesson(rider.position)
+	if next == _action:
 		return
-	if _delay > 0.0:
-		_delay -= delta
-		if _delay <= 0.0:
-			_refresh()
+	_action = next
+	_refresh()
 
+func _lesson(at: Vector2) -> String:
+	if not rider.is_on_floor():
+		return ""
+	if not outdoors:
+		if not _tried.has("move") and _elapsed >= 1.6:
+			return "move"
+		if at.y < 560 and absf(at.x - 860) < 154 and not _tried.has("attack"):
+			if Input.is_action_just_pressed("attack"):
+				_tried.attack = true
+				return ""
+			return "attack"
+		if at.x > 270 and at.x < 579 and not _tried.has("jump") and absf(rider.velocity.x) < 165:
+			return "jump"
+		return ""
+	if at.x < -85 and rider.velocity.x > 175 and not _tried.has("brake"):
+		return "brake"
+	if at.x >= -85 and at.x < 270 and not _tried.has("jump"):
+		return "jump"
+	if at.x >= 630 and at.x <= 831 and at.y < 515 and not GameManager.has_story_flag("first_village_chime"):
+		return "attack"
+	return ""
 
 func _refresh() -> void:
-	if _delay > 0.0 or _step >= LESSONS.size():
-		return
-	var lesson: Dictionary = LESSONS[_step]
-	var keys := PackedStringArray()
-	for action in lesson.actions:
-		keys.append(KeybindManager.get_prompt_text(action))
-	if KeybindManager.input_device() == "gamepad":
-		if _step == 0: keys = PackedStringArray(["左摇杆"])
-		elif _step == 1 and KeybindManager._extra_brake(): keys = PackedStringArray(["RT"])
-	InteractionFocus.idle_keys = " / ".join(keys)
-	InteractionFocus.idle_caption = lesson.label
+	InteractionFocus.idle_caption = LABELS.get(_action, "")
+	if _action.is_empty():
+		InteractionFocus.idle_keys = ""
+	elif _action == "move":
+		InteractionFocus.idle_keys = "左摇杆" if KeybindManager.input_device() == "gamepad" else (
+			KeybindManager.get_prompt_text("move_left") + " / " + KeybindManager.get_prompt_text("move_right"))
+	elif _action == "brake" and KeybindManager.input_device() == "gamepad" and KeybindManager._extra_brake():
+		InteractionFocus.idle_keys = "RT"
+	else:
+		InteractionFocus.idle_keys = KeybindManager.get_prompt_text(_action)

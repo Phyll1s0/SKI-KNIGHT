@@ -1292,7 +1292,7 @@ func _bell_reply() -> bool:
 	await _tap(KEY_ESCAPE)
 	await _use(370, "GuideNpc")
 	_expect(not StoryLogManager.is_read("home_negatives"), "wait for the shutter")
-	await _stop_at(116)
+	await _stop_at(roundi(village.get_node("HomeDoor").position.x))
 	await _tap(KEY_F)
 	if not await _arrive("IntroCabin"): return false
 	await _use(700,"RollCall")

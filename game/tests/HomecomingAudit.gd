@@ -700,7 +700,7 @@ func _visit_home() -> bool:
 	_expect(street.homeward and street.snow_color() != street.DAY, "the descent ends in a twilight or moonlit village")
 	var before := StoryLogManager.get_read_count()
 	var echo := GameManager.has_story_flag("home_bell_answered")
-	await _stop_at(116)
+	await _stop_at(roundi(rider.get_parent().get_node("HomeDoor").position.x))
 	_expect(InteractionFocus.focused == rider.get_parent().get_node("HomeDoor"), "return to the lit door")
 	await _tap(KEY_F)
 	if not await _arrive("IntroCabin"): return false

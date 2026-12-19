@@ -3,6 +3,13 @@ extends Control
 
 const INPUT_GUARD_DURATION := 0.25
 const INK := preload("res://scripts/ui/SummitUI.gd")
+const Book := preload("res://scripts/ui/RidgeLedger.gd")
+const Journey := preload("res://scripts/systems/MountainJourney.gd")
+var _folio := Control.new()
+var _leaf := Control.new()
+var _plate: TextureRect
+var _place: Label
+var _number: Label
 
 @onready var title_label: Label = $Title
 @onready var subtitle: Label = $Subtitle
@@ -42,10 +49,29 @@ func _refresh_save_ui() -> void:
 	$MainButtons/SlotBtn.text = "存档 %02d" % SaveSystem.active_slot
 
 func _build_slots() -> void:
+	add_child(_folio)
+	move_child(_folio, $Slots.get_index())
+	_folio.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_folio.add_child(_leaf)
+	Book.bind(_folio, _leaf)
+	_number = Book.title(_leaf, "", Rect2(112, 94, 452, 64), 38)
+	_plate = Book.image(_leaf, null, Rect2(112, 198, 452, 240))
+	_plate.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	Book.band(_leaf, 462, 123, 553)
+	_place = Book.label(_leaf, "", Rect2(106, 482, 464, 56), 25, INK.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
+	Book.title(_leaf, "存档", Rect2(710, 94, 450, 64), 40)
+	Book.band(_leaf, 175, 746, 1124)
+	_folio.hide()
+	$Slots.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
+	$Slots.size.x = 452
+	_folio.resized.connect(_fit_slots)
+	_fit_slots()
 	$MainButtons/SlotBtn.pressed.connect(_open_slots)
 	for n in range(1,SaveSystem.SLOT_COUNT+1):
 		var button := Button.new()
-		button.custom_minimum_size.y = 44
+		button.custom_minimum_size.y = 59
+		button.add_theme_font_size_override("font_size", 23)
+		button.focus_entered.connect(_preview_slot.bind(n))
 		button.pressed.connect(_choose_slot.bind(n))
 		$Slots.add_child(button)
 		INK.style_button(button)
@@ -56,11 +82,31 @@ func _build_slots() -> void:
 	$Slots.add_child(back)
 	INK.style_button(back)
 
+func _fit_slots() -> void:
+	$Slots.scale = _leaf.scale
+	$Slots.position = _leaf.position + Vector2(709, 198) * _leaf.scale
+
+func _preview_slot(n: int) -> void:
+	var record := SaveSystem.read_slot(n)
+	var area := str(record.get("current_scene", "")).get_file().get_basename()
+	for i in Journey.ACTS.size():
+		if area in Journey.ACTS[i] and not area in Journey.VIEWS:
+			area = Journey.SPINE[i]
+			break
+	_plate.texture = load("res://assets/generated/backgrounds/" + Journey.VIEWS.get(area, "dawn_refuge.png"))
+	_number.text = "%02d" % n
+	_place.text = "山脚小屋" if not FileAccess.file_exists(SaveSystem.slot_path(n)) else SaveSystem.slot_label(n)
+	_plate.modulate.a = 0.6
+	_plate.create_tween().tween_property(_plate, "modulate:a", 1.0, 0.2)
+
 func _open_slots() -> void:
 	if _menu_input_guard_active or SceneManager.is_transitioning(): return
 	for i in SaveSystem.SLOT_COUNT:
-		$Slots.get_child(i).text = "%02d     %s" % [i+1,SaveSystem.slot_label(i+1)]
+		var label := SaveSystem.slot_label(i+1)
+		$Slots.get_child(i).text = "%02d     %s" % [i+1,"新旅程" if label == "空白" else label]
 	main_buttons.hide()
+	_folio.show()
+	_fit_slots()
 	$Slots.show()
 	$Slots.get_child(SaveSystem.active_slot-1).grab_focus()
 
@@ -72,6 +118,7 @@ func _choose_slot(n: int) -> void:
 
 func _close_slots() -> void:
 	$Slots.hide()
+	_folio.hide()
 	main_buttons.show()
 	$MainButtons/SlotBtn.grab_focus()
 

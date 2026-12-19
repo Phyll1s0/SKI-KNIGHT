@@ -15,11 +15,8 @@
 [ext_resource type="Script" path="res://scripts/systems/HomeDoor.gd" id="door"]
 [ext_resource type="Script" path="res://scripts/systems/VillageSmith.gd" id="smith"]
 
-[sub_resource type="RectangleShape2D" id="Sh_ground"]
-size = Vector2(1680, 56)
-
 [sub_resource type="RectangleShape2D" id="Sh_step"]
-size = Vector2(220, 24)
+size = Vector2(760, 24)
 
 [node name="EndingVillage" type="Node2D"]
 script = ExtResource("1")
@@ -43,7 +40,7 @@ color = Color(0.52, 0.70, 0.86, 1.0)
 visible = false
 z_index = -3
 texture_filter = 2
-position = Vector2(250, 611)
+position = Vector2(38, 611)
 scale = Vector2(0.240506, 0.283757)
 texture = ExtResource("wood")
 region_enabled = true
@@ -73,19 +70,24 @@ region_rect = Rect2(302, 606, 460, 396)
 region_filter_clip_enabled = true
 
 [node name="WestBank" type="StaticBody2D" parent="."]
-position = Vector2(-296,600)
+position = Vector2(-1260,410)
 rotation = 1.5708
 
 [node name="Col" type="CollisionShape2D" parent="WestBank"]
 shape = SubResource("Sh_step")
 
 [node name="Ground" type="StaticBody2D" parent="."]
-position = Vector2(500, 704)
 
-[node name="Col" type="CollisionShape2D" parent="Ground"]
-shape = SubResource("Sh_ground")
+[node name="Col" type="CollisionPolygon2D" parent="Ground"]
+polygon = PackedVector2Array(-1440, 492, -835, 492, -765, 496, -680, 509, -562, 538, -344, 609, -219, 645, -114, 667, -36, 675, 8, 676, 1340, 676, 1340, 930, -1440, 930)
 
 [node name="HUD" parent="." instance=ExtResource("3")]
+
+[node name="LogBench" type="StaticBody2D" parent="."]
+position = Vector2(139,581)
+script = ExtResource("ledge")
+profile = PackedVector2Array(0,0,120,0)
+externally_skinned = true
 
 [node name="EavesStep" type="StaticBody2D" parent="."]
 position = Vector2(892,581)
@@ -104,16 +106,16 @@ region_rect = Rect2(905, 188, 616, 280)
 region_filter_clip_enabled = true
 
 [node name="ReplyBalcony" type="StaticBody2D" parent="."]
-position = Vector2(486,511)
+position = Vector2(346,511)
 script = ExtResource("ledge")
-profile = PackedVector2Array(0,0,345,0)
+profile = PackedVector2Array(0,0,485,0)
 externally_skinned = true
 
 [node name="Gallery" type="Sprite2D" parent="ReplyBalcony"]
 z_index = -5
 texture_filter = 2
-position = Vector2(172.5, 83)
-scale = Vector2(0.405929, 0.404063)
+position = Vector2(242.5, 83)
+scale = Vector2(0.57066, 0.404063)
 texture = ExtResource("wood")
 region_enabled = true
 region_rect = Rect2(18, 30, 877, 443)
@@ -143,7 +145,7 @@ region_rect = Rect2(1160, 542, 350, 465)
 region_filter_clip_enabled = true
 
 [node name="HomeDoor" type="Area2D" parent="."]
-position = Vector2(116, 654)
+position = Vector2(-962, 470)
 collision_layer = 0
 collision_mask = 0
 script = ExtResource("door")
@@ -160,7 +162,7 @@ visible = false
 text = "回家"
 
 [node name="FromHome" type="Marker2D" parent="."]
-position = Vector2(116, 650)
+position = Vector2(-962, 466)
 script = ExtResource("4")
 point_name = "FromHome"
 
@@ -178,7 +180,7 @@ point_name = "FromTraining"
 position = Vector2(160, 650)
 
 [node name="GuideNpc" parent="." instance=ExtResource("6")]
-position = Vector2(370, 676)
+position = Vector2(320, 676)
 display_name = "守路老人"
 dialogue_text = "从前教孩子滑雪，头一句总是「往山下滑」。\n今早他们问我，上坡怎么蹬。"
 response_flag = "mentor_action_line_complete"
