@@ -5,6 +5,7 @@ const BRASS := Color("#d5b67c")
 const INK := Color("#102131")
 var wallet: Label
 @onready var hp_bar: Control = $TrailGauge
+var use_ambient_snow := true
 @onready var _snow: GPUParticles2D = $SnowParticles
 var _health := 1.0
 var _trail := 1.0
@@ -104,7 +105,7 @@ func _find_player() -> void:
 func _process(delta: float) -> void:
 	if _echo:
 		_advance_echo(delta)
-	_snow.emitting = _snow.visible and TrailOptions.values.snow
+	_snow.emitting = use_ambient_snow and _snow.visible and TrailOptions.values.snow
 	if not is_instance_valid(_player):
 		return
 	_hold = maxf(_hold-delta,0.0)
@@ -193,5 +194,5 @@ func _on_respawn_countdown(seconds_left: int) -> void:
 
 func _on_map_room_changed(path: String, id: String, _title: String) -> void:
 	var map := get_parent()
-	if is_instance_valid(map) and map.scene_file_path == path and map.has_node("RescuePassage"):
+	if is_instance_valid(map) and map.scene_file_path == path and map.has_node("RescuePassage") and use_ambient_snow:
 		_snow.visible = not id.begins_with("rescue_") and id not in ["snow_shed","spillway_turn","inspection_walk","buried_river","drumhouse"]

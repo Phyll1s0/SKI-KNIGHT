@@ -109,6 +109,7 @@ position = Vector2(7140, 1562)
 [node name="VaultPress" parent="." instance=ExtResource("press")]
 position = Vector2(7530, 1004)
 approach_lead = 0.22
+vault_echo = true
 
 [node name="HUD" parent="." instance=ExtResource("3")]
 

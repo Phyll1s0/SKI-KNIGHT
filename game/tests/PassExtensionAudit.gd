@@ -159,7 +159,7 @@ func _reach_drumhouse() -> void:
 	await _wait_for_press()
 	await _stop_at(6880)
 	_expect(GameManager.current_room_id == "echo_vault" and GameManager.player_hp == hp,
-		"braking outside the hammer and crossing during recovery is safe")
+		"vault the ground echo and cross during recovery")
 	await _tap(KEY_F)
 	_expect(GameManager.has_story_flag("foundry_return_chime") and StoryLogManager.is_read("under_lake_signal"),
 		"two keepsakes tell one story")
@@ -186,8 +186,16 @@ func _reach_drumhouse() -> void:
 func _wait_for_press() -> void:
 	await _stop_at(7660)
 	var press = rider.get_parent().get_node("VaultPress")
+	var jumped := false
 	for tick in 199:
-		if press.state==press.Beat.WINCH and press.age>=0.20: return
+		if not jumped and press.state == press.Beat.JAM and press.age >= 0.08:
+			_expect(press._banks.size() == 2 and press._banks[1].size() >= 18, "the echo follows the bridge")
+			jumped = true
+			await _tap(KEY_SPACE)
+			_hold([KEY_S])
+		if press.state == press.Beat.WINCH and press.age >= 0.20:
+			_expect(jumped or GameManager.has_story_flag("ice_cave_blue_lantern_relit"), "avoid the echo or interrupt the crank")
+			return
 		await _frames(1)
 	_fail("foundry crank did not release")
 

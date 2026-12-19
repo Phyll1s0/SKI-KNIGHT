@@ -21,6 +21,10 @@ const CHARGE := 0.49
 const PLUNGE := 0.24
 const WARN := Color("#ffbe63")
 @export_range(0.0, 0.35, 0.01) var approach_lead := 0.0
+@export var vault_echo := false
+var _banks: Array[PackedVector2Array] = []
+var _ratchet: AudioStreamPlayer2D
+const WAVE_TIME := 0.57
 var state := Beat.IDLE
 var dock := Vector2.ZERO
 var deck := Vector2.INF
@@ -34,6 +38,12 @@ var ring := Vector2.ZERO
 func _ready() -> void:
 	dock = global_position
 	lift = dock
+	_ratchet = AudioStreamPlayer2D.new()
+	_ratchet.stream = preload("res://assets/audio/foundry_ratchet.wav")
+	_ratchet.volume_db = -17.0
+	_ratchet.bus = "Combat"
+	_ratchet.max_distance = 540.0
+	add_child(_ratchet)
 	super._ready()
 
 func light_strength() -> float:
@@ -50,9 +60,17 @@ func light_origin() -> Vector2:
 func _enter(next: Beat) -> void:
 	state = next
 	age = 0.0
+	if state == Beat.CRANK:
+		_ratchet.pitch_scale = 1.0
+		_ratchet.play()
 	if state == Beat.DROP: SoundManager.play_enemy_action(self,SoundManager.Action.RUSH)
 	if state == Beat.IMPACT: SoundManager.play_enemy_action(self,SoundManager.Action.HEAVY)
-	if state == Beat.WINCH: lift = global_position
+	if state == Beat.WINCH:
+		_ratchet.stop()
+		if global_position.y > dock.y:
+			_ratchet.pitch_scale = 0.72
+			_ratchet.play(0.24)
+		lift = global_position
 
 func _blinded() -> bool:
 	var map := get_parent()
@@ -75,6 +93,9 @@ func _act(_dt: float) -> void:
 				var normal: Vector2 = ice.normal
 				bank = Vector2.UP.angle_to(normal)
 				platform_y = deck.y - (body.shape.get_rect().end.y + 0.3) / -normal.y
+				if vault_echo:
+					for side in [-1, 1]:
+						_banks.append(_snow_line(deck, side, 19))
 			# A ridge press can hear approaching skis sooner. It never moves
 			# its strike or shortens the crank after the warning has begun.
 			var lead := clampf(-signf(gap.x) * rider.velocity.x * approach_lead, 0.0, 76.0)
@@ -97,10 +118,23 @@ func _act(_dt: float) -> void:
 				_hit("悬锤机 · 震雪",RiderImpact.HEAVY)
 			if age >= 0.16: _enter(Beat.JAM)
 		Beat.JAM:
+			if vault_echo and age < WAVE_TIME and not struck:
+				for path in _banks:
+					var crest := _crest(path)
+					if not crest.is_finite(): continue
+					var gap_to_ice := rider.global_position - crest
+					if absf(gap_to_ice.x) < 18 and gap_to_ice.y >= -49 and gap_to_ice.y < 8:
+						_hit("悬锤机 · 冰涌", RiderImpact.HEAVY)
 			if age >= 1.22: _enter(Beat.WINCH)
 		Beat.WINCH:
 			global_position = lift.lerp(dock,smoothstep(0,RISE,age))
 			if age >= RISE: _enter(Beat.IDLE)
+
+# Damage and drawing use the same path. Never carry the wave over an edge.
+func _crest(path: PackedVector2Array) -> Vector2:
+	var distance := lerpf(60.0, 171.0, age / WAVE_TIME)
+	if distance > (path.size() - 1) * 9.0: return Vector2.INF
+	return _on_line(path, distance)
 
 func _pose(dt: float) -> void:
 	var frame := motion.frame_at([0,6,12,13,12,6],clock,2.25,true)
@@ -132,8 +166,30 @@ func _draw() -> void:
 		if anchored:
 			const Rig := preload("res://scripts/systems/TrailEdges.gd")
 			draw_texture_rect_region(Rig.SHEET, Rect2(pin - Vector2(14, 12), Vector2(28, 24)), Rig.PULLEY)
+		# A fixed bearing on the cable, not a second weight riding the hammer.
+		if vault_echo:
+			var hub := to_local(dock) + Vector2.UP * 106
+			if hub.y > pin.y + 24:
+				var spin := (global_position.y - dock.y) / 16.0
+				draw_set_transform(hub, spin)
+				draw_texture_rect_region(preload("res://assets/generated/foregrounds/astral_hoist.webp"),
+					Rect2(-19,-19,38,38), Rect2(640,63,574,574), Color("#b8cfdd"))
+				draw_set_transform(Vector2.ZERO)
 		draw_arc(ring+Vector2.UP*2,4,0,TAU,10,Color("#362d27"),2.5,true)
 		draw_arc(ring+Vector2.UP*2,3,PI,1.9*PI,7,Color("#ffc581"),1.3,true)
+	if state == Beat.WINCH and lift.y > dock.y and age < 0.48:
+		var t := age / 0.48
+		for side in [-1, 1]:
+			draw_set_transform(to_local(deck), bank, Vector2(side, 1))
+			_effect(Tell.SPRAY, Rect2(10 + t*24, -22 - 29*t, 55, 35), Color(0.66,0.88,1,0.85*(1-t)))
+		draw_set_transform(Vector2.ZERO)
+	if vault_echo and state == Beat.JAM and age < WAVE_TIME:
+		for path in _banks:
+			var crest := _crest(path)
+			if not crest.is_finite(): continue
+			draw_set_transform(to_local(crest), bank)
+			_effect(Tell.SHARDS, Rect2(-21,-35,42,39), Color("#bdf4ff"))
+		draw_set_transform(Vector2.ZERO)
 	if state in [Beat.CRANK,Beat.DROP]:
 		var t := smoothstep(0,CHARGE,age) if state == Beat.CRANK else 1.0
 		draw_set_transform(to_local(deck),bank,Vector2(1,0.21))
@@ -141,6 +197,16 @@ func _draw() -> void:
 		draw_set_transform(to_local(deck),bank)
 		for side in [-1,1]:
 			_effect(Tell.SHARDS,Rect2(side*66-15,-25*t,30,25*t+2),WARN)
+	if state == Beat.IMPACT or (state == Beat.JAM and age < 0.30):
+		var elapsed := age if state == Beat.IMPACT else 0.16 + age
+		draw_set_transform(to_local(deck), bank)
+		for i in 12:
+			var vx := (94.0 + (i * 53) % 179) * (-1 if i % 2 else 1)
+			var vy := -85.0 - (i * 37) % 128
+			var chip := Vector2(vx * (elapsed + 0.09), elapsed * (vy + 430 * elapsed))
+			if chip.y < 0:
+				draw_line(chip, chip + Vector2(vx, vy + 860*elapsed)*0.024,
+					Color(1.0, 0.76, 0.41, 1.0 - elapsed/0.46), 1.8, true)
 	if state == Beat.IMPACT or (state == Beat.JAM and age < 0.18):
 		draw_set_transform(to_local(deck),bank)
 		_effect(Tell.SHARDS,Rect2(-79,-55,158,61),Color(1,1,1,1 if state == Beat.IMPACT else 1-age/0.18))
