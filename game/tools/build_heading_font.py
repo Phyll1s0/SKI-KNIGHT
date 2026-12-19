@@ -95,6 +95,7 @@ def repertoire():
     points.update(map(ord, "行囊自定义项“”　事剖呀因垫如强忘恨愿扁挣捡振棒楣楚漫牲牺猎睡税筝纤肉脱许话谓负贡责赶踩辰造食属泊涸蹄颜误吸撑随"))
     points.update(map(ord, "乱什供凶变吐吧呼增容将巅帮彻利危境夺奏建循态懂据攀曾状理罩视证识辨扰抄捆拗掩搓摔敬春昼术杂果槛欢此汽泛海淌疫硌称筷箭粮素肆蒸蔽虐虚警踪追适醒镶闪陡零费找绽"))
     points.update(map(ord, "威射旋笨胁除"))
+    points.update(map(ord, "剧情日志忽效范豹输"))
     for folder in ("scripts", "autoload", "scenes"):
         for path in (GAME / folder).rglob("*"):
             if path.suffix in {".gd", ".tscn", ".tres"}:
