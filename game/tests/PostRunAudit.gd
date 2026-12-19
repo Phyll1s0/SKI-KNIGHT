@@ -363,12 +363,13 @@ func _run_out(x: float, toward := KEY_D) -> bool:
 	var still := 0
 	for tick in 5900:
 		var keys := [toward]
-		if post.book.chapter == 2 or hill.route.id == "fir_line":
-			trip._aim(x, keys)
+		# Every main approach now has a patrol. Jump or cut without braking.
+		trip._aim(x, keys)
+		_expect(KEY_S not in keys and keys[0] == toward, "no assisted braking at the sill")
 		_hold(keys)
 		await _frames(1)
 		if rider._is_dead or not is_instance_valid(hill):
-			_fail("lost before " + str(x))
+			_fail("lost in %s before %.0f at %.0f, HP %d" % [GameManager.current_room_id, x, last, GameManager.player_hp])
 			return false
 		still = still + 1 if absf(last - rider.position.x) < 0.08 and rider.is_on_floor() else 0
 		last = rider.position.x
