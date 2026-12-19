@@ -8,10 +8,11 @@ const MAP_SCENES: Array[String] = [
 	"res://scenes/maps/SnowyPeak.tscn",
 ]
 const BOSS_SCENES: Array[Dictionary] = [
-	{"path": "res://scenes/enemies/IceLynx.tscn", "marker": "NarrativeScratchMarks"},
-	{"path": "res://scenes/enemies/FrozenGuard.tscn", "marker": "NarrativeGateSeal"},
-	{"path": "res://scenes/enemies/AvalancheGiant.tscn", "marker": "NarrativeChains"},
-	{"path": "res://scenes/enemies/SnowKing.tscn", "marker": "NarrativeCrownRift"},
+	# Seconds from the first pose to the imprint, then to the end of recovery.
+	{"path": "res://scenes/enemies/IceLynx.tscn", "marker": "NarrativeScratchMarks", "beats": Vector2(0.34, 0.64)},
+	{"path": "res://scenes/enemies/FrozenGuard.tscn", "marker": "NarrativeGateSeal", "beats": Vector2(0.42, 0.76)},
+	{"path": "res://scenes/enemies/AvalancheGiant.tscn", "marker": "NarrativeChains", "beats": Vector2(0.54, 0.88)},
+	{"path": "res://scenes/enemies/SnowKing.tscn", "marker": "NarrativeCrownRift", "beats": Vector2(0.48, 0.90)},
 ]
 
 var _failures: Array[String] = []
@@ -97,10 +98,19 @@ func _test_boss_intro_actions() -> void:
 			var paint := boss.get_node("Sprite2D") as Sprite2D
 			var frames := {}
 			paint.frame_changed.connect(func(): frames[paint.frame] = true)
+			var start := Engine.get_physics_frames()
+			var mark := -1
 			boss.play_narrative_intro_pose()
 			for frame in 120:
+				if mark == -1 and boss.has_node(definition.marker):
+					mark = Engine.get_physics_frames() - start
 				if not boss._narrative_intro_active: break
-				await get_tree().process_frame
+				await get_tree().physics_frame
+			# Physics-frame observers see the imprint on the tick after it was placed.
+			var expected := Vector2i((definition.beats * Engine.physics_ticks_per_second).ceil()) + Vector2i.ONE
+			var actual := Vector2i(mark, Engine.get_physics_frames() - start)
+			var drift := (actual - expected).abs()
+			_expect(maxi(drift.x, drift.y) <= 1, "%s imprint and recovery: %s vs %s" % [boss.name, actual, expected])
 			_expect(not boss._narrative_intro_active, "%s settles before combat" % boss.name)
 			_expect(frames.size() >= 8 and paint.flip_h and paint.frame == 0,
 				"%s faces the entrance, moves through registered poses and settles" % boss.name)

@@ -303,13 +303,13 @@ func _finish_intro() -> void:
 
 func _score_entry() -> void:
 	sprite.frame = 0
-	var crouch := create_tween()
+	var crouch := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	crouch.tween_method(_score_ice, 0.0, 1.0, 0.34)
 	crouch.finished.connect(_settle_intro)
 
 func _settle_intro() -> void:
 	_spawn_narrative_scratch_marks()
-	var settle := create_tween()
+	var settle := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	settle.tween_method(_score_ice, 1.0, 2.0, 0.30)
 	settle.finished.connect(_finish_intro)
 

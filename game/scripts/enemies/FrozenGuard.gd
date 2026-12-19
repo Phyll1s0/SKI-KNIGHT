@@ -146,7 +146,7 @@ func _finish_intro() -> void:
 
 
 func _raise_seal() -> void:
-	var entry := create_tween()
+	var entry := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	entry.tween_method(_lift_seal,0.0,1.0,0.42)
 	entry.tween_callback(_stamp)
 	entry.tween_method(_lift_seal,1.0,0.0,0.34)

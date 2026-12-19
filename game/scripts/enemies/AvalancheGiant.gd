@@ -340,14 +340,14 @@ func _finish_intro() -> void:
 func _haul_entry() -> void:
 	# Lift the entire linkage, then separate the two halves on impact.
 	_set_chain_pull(0.0)
-	var strike := create_tween()
+	var strike := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	strike.tween_method(_set_chain_pull, 0.0, 1.0, 0.38)
 	strike.tween_method(_set_chain_pull, 1.0, 2.0, 0.16)
 	strike.finished.connect(_settle_intro)
 
 func _settle_intro() -> void:
 	_spawn_narrative_chains()
-	var settle := create_tween()
+	var settle := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	settle.tween_method(_set_chain_pull, 2.0, 3.0, 0.34)
 	settle.finished.connect(_finish_intro)
 

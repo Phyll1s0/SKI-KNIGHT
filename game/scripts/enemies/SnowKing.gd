@@ -275,7 +275,7 @@ func _finish_intro() -> void:
 
 func _crown_entry() -> void:
 	var rest_modulate := sprite.modulate
-	var reveal := create_tween().set_parallel(true)
+	var reveal := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_parallel(true)
 	reveal.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	reveal.tween_method(_raise_crown, 0.0, 1.0, 0.48)
 	reveal.tween_property(sprite, "modulate", Color(1.20, 1.30, 1.48, 1.0), 0.48)
@@ -283,7 +283,7 @@ func _crown_entry() -> void:
 
 func _settle_intro(rest_modulate: Color) -> void:
 	_spawn_narrative_crown_rift()
-	var settle := create_tween().set_parallel(true)
+	var settle := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_parallel(true)
 	settle.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	settle.tween_method(_raise_crown, 1.0, 0.0, 0.42)
 	settle.tween_property(sprite, "modulate", rest_modulate, 0.42)
