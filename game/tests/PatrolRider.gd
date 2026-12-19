@@ -49,7 +49,11 @@ func _aim(x: float, keys: Array) -> void:
 		var approach := dx * direction
 		if approach < 0 or approach > 290 or direction * p.velocity.x < 18:
 			continue
-		if check.kind == "log" and not check.down:
+		if check.kind == "hammer":
+			var head: Vector2 = check.obj.head() - p.global_position
+			if head.x * direction > 0 and head.x * direction < 132 and absf(head.y) < 81 and frame - _strike > 28:
+				_strike = frame
+		elif check.kind in ["log", "crystal"] and not check.down:
 			if approach < 88 + absf(p.velocity.x) * 0.073 and frame - _strike > 24:
 				_strike = frame
 			elif (
@@ -193,6 +197,10 @@ func use(flag: String, expect := true) -> void:
 	if info.is_empty():
 		_fail("missing stop " + flag)
 		return
+	if info.has("sentry") and not map.active.marks[flag]._unlatched():
+		await _purse_duel(info)
+		if failed:
+			return
 	await _approach(info.place)
 	if failed:
 		return
@@ -204,6 +212,43 @@ func use(flag: String, expect := true) -> void:
 	var claimed := StoryLogManager.is_read(flag) if info.kind == "plate" else GameManager.has_story_flag(flag)
 	if claimed != expect:
 		_fail("use " + flag + " focused " + str(InteractionFocus.focused))
+
+
+func _purse_duel(info: Dictionary) -> void:
+	var box = map.active.marks[info.flag]
+	var foe = map.active.actors[info.sentry]
+	var attack := -60
+	var leap := -60
+	for i in ceili(absf(foe.position.x - p.position.x) / 2.7) + 900:
+		if p._is_dead or not is_instance_valid(foe) or box._unlatched():
+			break
+		var gap: Vector2 = foe.global_position - p.global_position
+		var distance := absf(gap.x)
+		var toward := KEY_D if gap.x > 0 else KEY_A
+		var away := KEY_A if gap.x > 0 else KEY_D
+		var speed := p.velocity.x * signf(gap.x)
+		var keys := [toward]
+		if distance < 420:
+			if distance < 53 and i - attack > 6:
+				keys = [away]
+			elif gap.x * p._facing > 0 and (distance < 83 or speed > 0 and speed * speed / 1920 > distance - 74):
+				keys = [KEY_S] if p.is_on_floor() else [away] if speed > 65 else []
+			var surge: bool = foe.scene_file_path.ends_with("/EchoShell.tscn") and (
+				(foe.state == foe.Beat.RAISE and foe.age > 0.32) or (foe.state == foe.Beat.RING and foe.age > 0.21))
+			if (gap.y < -76 or surge) and distance < 215 and p.is_on_floor() and i - leap > 29:
+				leap = i
+			if i - leap < 23:
+				keys.append(KEY_SPACE)
+			if distance < 108 + maxf(0.0, speed * 0.07) and absf(gap.y) < 62 and i - attack >= 33:
+				keys = [toward, KEY_J] + ([KEY_SPACE] if i - leap < 23 else [])
+				attack = i
+		else:
+			_aim(foe.global_position.x, keys)
+		trip._hold(keys)
+		await trip._frames(1)
+	trip._hold([])
+	if p._is_dead or not box._unlatched():
+		_fail("failed to free " + info.flag)
 
 
 func door(target: String, expect := true) -> void:
@@ -509,6 +554,7 @@ func lune() -> void:
 			await coast(bridge[4].x)
 			if p.position.y > map.active.route.origin.y + bridge[4].y:
 				_fail("missed the upper post road")
+			await rest_if_wounded("summit_post_tin")
 	await door("meridian")
 	if complete:
 		await use("two_poles")
@@ -519,6 +565,7 @@ func lune() -> void:
 	await use("moon_vernier")
 	await door("dawn_scope")
 	if complete:
+		await rest_if_wounded("halo_tin")
 		await door("shadow_box")
 		await _chime("shadow_box", "小大小小大")
 		await door("moon_eye")
@@ -791,6 +838,8 @@ func woven_shelter() -> void:
 	await use("spare_lining")
 	await door("fray_cliff")
 	await door("bright_loom")
+	if GameManager.player_hp < GameManager.player_max_hp:
+		await use("weaver_tin")
 	await use("ready_loom")
 	await door("fray_cliff")
 	await signal_pass("braid_weft")

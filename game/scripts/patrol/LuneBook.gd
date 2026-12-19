@@ -361,6 +361,8 @@ func _init() -> void:
 	shelter(routes.old_mark, 2, 0.5)
 	sentinel(routes.evening_glass, 1, 0.5, "AstralPriestess", "dusk_glass_clear")
 	staff_paths(["MirrorSkater", "GaleFalcon"])
+	# Keep the original patrol flags and the retreat before the dusk duel.
+	shelter(routes.morning_glass, 0, 0.38)
 	watched_purse(routes.split_bark, 0, 0.5, 18, "GaleFalcon", -380)
 	watched_purse(routes.mercury_bowl, 6, 0.4, 18, "MirrorSkater", 480)
 	watched_purse(routes.long_gaze, 3, 0.5, 20, "MirrorSkater", -340)
@@ -380,6 +382,7 @@ func _init() -> void:
 
 	run_home("flag_fall", "旧旗雪脊", Vector2(5.29, 4.84), "old_summit", "old_mark", "pale_caldera", 6,
 		[bend(Land.MORAINE, CREST), bend(Land.WAVE, POSTS)])
+	fit_side_bells()
 
 # Each machine reads two earlier outings. Neither is a key to the next room.
 func _summit_relays(ladder: Dictionary, ridge: Dictionary) -> void:

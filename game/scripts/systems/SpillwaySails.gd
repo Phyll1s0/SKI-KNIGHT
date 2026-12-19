@@ -55,8 +55,5 @@ func _physics_process(delta: float) -> void:
 	# immediately gives back the ordinary airborne steering.
 	for flag in vanes:
 		var offset := at - flag.position
-		var caught := offset.x > -405 and offset.x < 116 and offset.y < 64 and rider.velocity.x < -65
+		var caught := preload("res://scripts/patrol/TrailWake.gd").tailwind(rider, offset, -1, delta)
 		flag.guide(1.0 if caught else 0.0,0.4,2.0)
-		if caught and not rider.is_on_floor() and not Input.is_action_pressed("brake") \
-				and Input.get_axis("move_left","move_right") < 0:
-			rider.velocity.x = move_toward(rider.velocity.x, -maxf(460.0,absf(rider.velocity.x)), 610.0*delta)

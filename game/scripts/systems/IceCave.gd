@@ -76,6 +76,11 @@ func _ready() -> void:
 	_relay_cars.assign([$UnderIceWorks/WestCounterweight, $UnderIceWorks/EastSkip,
 		$ChainFoundry/EchoHoist, $ChainFoundry/ChimeSkip])
 	super._ready()
+	const Bell := preload("res://scripts/patrol/ClimbBell.gd")
+	for walk in [$UnderIceWorks/InspectionGallery, $UnderIceWorks/EastGallery]:
+		var span: PackedVector2Array = walk.transform * walk.profile
+		var bell := Bell.hang($UnderIceWorks, _player, span, 1370 if walk == $UnderIceWorks/InspectionGallery else 2570, 4, 750)
+		bell.z_index = 1
 	_setup_cave_rooms()
 	_setup_noncombat_interaction()
 	preload("res://scripts/systems/AlpineExposure.gd").install(self)

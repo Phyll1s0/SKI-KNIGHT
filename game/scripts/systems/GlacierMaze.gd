@@ -79,6 +79,9 @@ func _ready() -> void:
 		migrated_rest = true
 	_add_glacier_archive_geometry()
 	super._ready()
+	$EastCirque.fit_bench(_player)
+	var flume: PackedVector2Array = $Weighhouse/WestFlume.transform * $Weighhouse/WestFlume.profile
+	preload("res://scripts/patrol/ClimbBell.gd").hang($Weighhouse, _player, flume, 541, 2, 640)
 	_setup_glacier_rooms()
 	_setup_noncombat_interaction()
 	GameManager.story_flag_changed.connect(_watch_clasp)

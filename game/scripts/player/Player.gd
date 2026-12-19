@@ -2,6 +2,7 @@ extends CharacterBody2D
 
 signal passage_covered
 signal attack_performed(world_position: Vector2, snowflow_ratio: float)
+signal back_cut(target: Node2D)
 signal landed(descent: float)
 
 # ── Stats ──────────────────────────────────────────────────
@@ -50,6 +51,8 @@ var _edge_planted := false
 var _strike_speed := 0.0
 var _glide_cut := false
 var _brake_held := false
+var wax_remaining := 0.0
+var _glaze_remaining := 0.0
 var _home_braking := 0.0
 var _lab_brake := false
 var _brake_started := false
@@ -312,6 +315,17 @@ func _clear_edge() -> void:
 	edge_speed = 0.0
 	edge_time = 0.0
 
+func trail_speed() -> float:
+	return max_ski_speed + (70.0 if wax_remaining > 0.0 else 0.0)
+
+func warm_runners() -> void:
+	wax_remaining = 2.5
+	if not _brake_held and not _is_dead and _stagger_timer <= 0 and absf(velocity.x) > 95:
+		velocity.x = signf(velocity.x) * minf(trail_speed(), absf(velocity.x) + 70.0)
+
+func skim_ice(delta: float) -> void:
+	_glaze_remaining = 1.5 * delta
+
 func _strike_flow() -> float:
 	return maxf(get_snowflow_ratio(), _strike_speed / maxf(max_ski_speed, 1.0))
 
@@ -356,6 +370,8 @@ func pull_up_at_home() -> void:
 	_carving_dash_timer = 0.0
 
 func _physics_process(delta: float) -> void:
+	wax_remaining = maxf(0.0, wax_remaining - delta)
+	_glaze_remaining = maxf(0.0, _glaze_remaining - delta)
 	if _is_dead or aboard_balloon:
 		return
 	if is_traversing_depth():
@@ -506,6 +522,9 @@ func _handle_movement(delta: float) -> void:
 	# 动态技能加成
 	var friction: float = ski_friction + SkillManager.parallel_friction_bonus()
 	var accel: float = ski_accel + SkillManager.carving_accel_bonus()
+	var speed_limit := trail_speed()
+	if _glaze_remaining > 0.0 and not _brake_held:
+		friction *= 0.26
 	if not is_on_floor() or Input.is_action_pressed("brake") or input_dir*get_floor_normal().x >= -0.08:
 		_climb_time = 0.0
 	var air_ctrl: float = air_friction + SkillManager.carving_air_control_bonus()
@@ -567,7 +586,7 @@ func _handle_movement(delta: float) -> void:
 					* SnowOathManager.get_downhill_accel_multiplier() * delta
 				if input_dir != 0:
 					velocity.x += input_dir * accel * 0.25 * control_assist * delta
-				velocity.x = clamp(velocity.x, -max_ski_speed, max_ski_speed)
+				velocity.x = clampf(velocity.x, -speed_limit, speed_limit)
 		else:
 			# 平地：动量模型
 			if get_snowflow_ratio() >= SnowOathManager.get_snowflow_tier_one_ratio():
@@ -580,19 +599,19 @@ func _handle_movement(delta: float) -> void:
 					steering_accel += oath_turn_assist
 				velocity.x = move_toward(
 					velocity.x,
-					input_dir * max_ski_speed,
+					input_dir * speed_limit,
 					steering_accel * control_assist * delta
 				)
 			else:
 				velocity.x = move_toward(velocity.x, 0.0, friction * delta)
 				if absf(velocity.x) < 6.0:
 					velocity.x = 0.0
-			velocity.x = clamp(velocity.x, -max_ski_speed, max_ski_speed)
+			velocity.x = clampf(velocity.x, -speed_limit, speed_limit)
 	else:
 		if input_dir != 0:
 			# Leaning forward sets a minimum steering speed; it must not
 			# multiply the speed carried off the lip again on every tick.
-			var carried := minf(absf(velocity.x), max_ski_speed)
+			var carried := minf(absf(velocity.x), speed_limit)
 			var air_target_speed := maxf(walk_speed * absf(input_dir), carried)
 			var air_steering := air_ctrl * EquipmentManager.steering_multiplier()
 			if velocity.x * input_dir < -20.0:
@@ -636,6 +655,8 @@ func travel_rescue_passage(at: Vector2) -> void:
 	_place_in_passage(at)
 
 func _place_in_passage(at: Vector2) -> void:
+	wax_remaining = 0.0
+	_glaze_remaining = 0.0
 	_fieldwork_remaining = 0.0
 	_visuals.reset()
 	_home_braking = 0.0
@@ -1101,6 +1122,10 @@ func _try_hit_attack_body(id: int) -> void:
 	var axis := Vector2(_strike_facing, 0).rotated(attack_area.global_rotation)
 	# A lethal cut can change the opponent's form before the sword recovers.
 	var reply: int = body.blade_reply() if body.has_method("blade_reply") else RiderImpact.Reply.NORMAL
+	var behind := false
+	if body.is_in_group("purse_watch"):
+		var looking: float = body.face if "face" in body else body._facing_dir
+		behind = (global_position.x - body.global_position.x) * looking < -12.0
 	if not hit.land(body, global_position, axis, _get_attack_damage_value(), _strike_flow()):
 		return
 	# Holding the brake through a banked cut digs the edges in on contact.
@@ -1112,6 +1137,13 @@ func _try_hit_attack_body(id: int) -> void:
 	if EquipmentManager.has_equipment(EquipmentManager.Slot.HELMET):
 		_collision_hit_set[body] = true
 	hit.heavy = _strike_speed > 0.0 or _strike_flow() >= SnowOathManager.get_snowflow_tier_two_ratio()
+	if hit.damage > 0 and hit.kind != Impact.Kind.ARMOUR and body.is_in_group("trail_patrol"):
+		if behind:
+			back_cut.emit(body)
+		var carry := maxf(_strike_speed, absf(velocity.x))
+		if carry >= max_ski_speed * SnowOathManager.get_snowflow_tier_one_ratio():
+			edge_speed = maxf(edge_speed, minf(carry, max_ski_speed))
+			edge_time = maxf(edge_time, edge_window())
 	if hit.damage > 0 and hit.kind != Impact.Kind.ARMOUR and _ember_cooldown <= 0 \
 			and hp > 0 and hp < max_hp and SnowOathManager.is_equipped("ember_knot"):
 		_ember_cooldown = 2.0
@@ -1671,6 +1703,8 @@ func _drop_equipped_items(fell_into_pit: bool) -> void:
 		pickup.global_position = drop_pos
 
 func respawn() -> void:
+	wax_remaining = 0.0
+	_glaze_remaining = 0.0
 	_clear_edge()
 	print("[Player] respawn() called")
 	GameManager.clear_death_retry_state()

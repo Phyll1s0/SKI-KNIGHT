@@ -3,6 +3,12 @@ extends "res://scripts/patrol/PassBook.gd"
 # An excursion has its own colour, hand-off points, and a way out. Joining
 # them after all the old runs keeps the physical coordinates of older saves.
 const Objects := preload("res://scripts/patrol/SideGoods.gd")
+const Lines := preload("res://scripts/patrol/HighLines.gd")
+const RHYTHMS := {
+	"lantern_room": 3, "skiff_hold": 3, "lamp_well": 3,
+	"blue_transom": 4, "weather_cock": 3,
+	"blue_log": 4, "stop_box": 4, "shadow_box": 4, "return_glow": 4
+}
 enum Passage { CHUTE, MAIL_CAR, SKYLIGHT }
 var _plate: String
 var _archive: int
@@ -28,22 +34,34 @@ func sentinel(room: Dictionary, section: int, along: float, actor: String, flag:
 # and hand-authored encounters. Use room-local marks, never a runtime roll.
 func staff_paths(roster: Array[String]) -> void:
 	for room in routes.values():
-		if room.category != SIDE and not (room.category == HIDDEN and room.width > 7500):
+		if room.category == DESCENT or room.width <= 7500:
 			continue
+		var main: bool = room.category == MAIN
+		if main:
+			Lines.lay(room, chapter, tile)
+		if chapter >= 2 and main:
+			Lines.fit_bells(room)
 		var occupied: Array[float] = []
 		var types: Array[String] = []
+		var guards: Array[float] = []
 		for item in room.stops:
 			if item.kind in ["patrol", "guard", "shelter"]:
 				occupied.append(item.place.x)
 				types.append(item.get("actor", ""))
-		if room.stops.any(func(item): return item.kind == "guard"):
-			continue
+			if item.kind == "guard":
+				guards.append(item.place.x)
 		var count := 1 if room.category == HIDDEN else clampi(roundi(room.width / 7900.0), 1, 3)
-		var sites := _clearings(room)
+		if main:
+			count = 2 if chapter < 3 or not guards.is_empty() else 3
+		elif not guards.is_empty():
+			count = 3
+		var sites := _clearings(room, main)
 		while occupied.size() < count:
 			var best := 0.0
 			var seat := Vector3.ZERO
 			for site: Vector4 in sites:
+				if guards.any(func(x): return absf(x - site.x) < 4000):
+					continue
 				var distance := minf(site.x, room.width - site.x)
 				for prior in occupied:
 					distance = minf(distance, absf(site.x - prior))
@@ -68,11 +86,17 @@ func staff_paths(roster: Array[String]) -> void:
 			stop(room, int(seat.y), "patrol", "trail_%s_%d" % [room.id, slot], "", {"at": seat.z, "actor": actor})
 
 
-func _clearings(room: Dictionary) -> Array[Vector4]:
+func fit_side_bells() -> void:
+	for room in routes.values():
+		if room.category == SIDE:
+			Lines.fit_bells(room)
+
+
+func _clearings(room: Dictionary, main := false) -> Array[Vector4]:
 	var sites: Array[Vector4] = []
 	for i in room.sections.size():
 		var bend_data: Dictionary = room.sections[i]
-		if bend_data.has("signal") or bend_data.has("lower") or bend_data.has("steps") or bend_data.has("bridge") or bend_data.has("rise"):
+		if bend_data.has("signal") or bend_data.has("lower") or bend_data.has("steps") or bend_data.has("bridge"):
 			continue
 		var obstacles: Array = []
 		match bend_data.act:
@@ -83,10 +107,17 @@ func _clearings(room: Dictionary) -> Array[Vector4]:
 			TORCH: obstacles = [0.29, 0.76]
 			SHEPHERD, HANDOFF: obstacles = [0.5]
 			DRUM: obstacles = [0.33, 0.68]
-		for t: float in [0.12, 0.18, 0.32, 0.4, 0.5, 0.6, 0.68, 0.82, 0.88]:
+		var marks := [0.12, 0.18, 0.32, 0.4, 0.5, 0.6, 0.68, 0.82, 0.88]
+		if main:
+			marks.append_array([0.05, 0.10, 0.36, 0.45, 0.55, 0.64, 0.90, 0.95])
+		for t: float in marks:
+			if bend_data.has("rise") and absf(bend_data.rise.x - t * bend_data.length) < 410:
+				continue
 			if obstacles.any(func(u): return absf(u - t) * bend_data.length < 305):
 				continue
 			var foot := base(room, i, t)
+			if main and room.run.banks.any(func(s): return absf(s[0].x - foot.x) < 430 or absf(s[-1].x - foot.x) < 420):
+				continue
 			var space := 3000.0
 			for obj in room.ports + room.stops:
 				space = minf(space, absf(foot.x - obj.place.x))
@@ -102,16 +133,24 @@ func _clearings(room: Dictionary) -> Array[Vector4]:
 func watched_purse(room: Dictionary, section: int, along: float, coins: int,
 		actor: String, offset: float) -> void:
 	var box := strongbox(room, section, along, coins)
+	box.sentry = "sentry_" + room.id
 	var x: float = box.place.x + STOP_SHIFT + offset
-	stop(room, section, "patrol", "sentry_" + room.id, "",
+	stop(room, section, "patrol", box.sentry, "",
 		{"actor": actor, "watching": box.flag, "place": Land.foot(room.ground, x)})
 
 
 func strongbox(room: Dictionary, section: int, along: float, coins: int,
 		tune := "", heading := "", message := "") -> Dictionary:
 	var flag: String = ("twin_" if not tune.is_empty() else "purse_") + room.id
-	return stop(room, section, "cache", flag, heading,
+	var box := stop(room, section, "cache", flag, heading,
 		{"at": along, "gold": coins, "tune": tune, "letter": message})
+	if not tune.is_empty() and RHYTHMS.has(room.id):
+		var notes := PackedFloat32Array()
+		for back in range(RHYTHMS[room.id] - 1, -1, -1):
+			notes.append(box.place.x + STOP_SHIFT - 545.0 - back * 620.0)
+		box.notes = notes
+		room.score = Vector2(notes[0] - 240, box.place.x + STOP_SHIFT + 375)
+	return box
 
 
 func season(plate: String, backdrop: int) -> void:

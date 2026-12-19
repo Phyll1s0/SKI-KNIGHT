@@ -89,7 +89,7 @@ func _side_roads(stage: String) -> void:
 				_expect(gap >= 950 or absf(other.place.y - task.place.y) > 250, room.id + " room to brake before " + other.get("flag", "gate"))
 		_expect(sentries == purses and purses <= 1, room.id + " one sentry per purse")
 		_expect(here - sentries > 0 and here - sentries <= 3, room.id + " independent side patrols")
-	_expect(camps == 1 and guards == 1, stage + " one side fire and one optional sentinel")
+	_expect(camps == (2 if book.chapter == 5 else 1) and guards == 1, stage + " side fires and one optional sentinel")
 	_expect(book.completed == EquipmentManager.CROSSINGS[book.chapter - 1], stage + " first crossing grants iron")
 	_expect(coffers == 8 + mini(book.chapter, 4), stage + " eight purses and hidden lockboxes")
 	print("SIDE_ROSTER ", stage, " rooms=", rooms, " foes=", marks.size(), " fires=", camps)
@@ -104,7 +104,7 @@ func _check_coffer(map, room: Dictionary, task: Dictionary) -> void:
 	var arrival_hp := GameManager.player_hp
 	await _frames(36)
 	var box = map.active.marks[task.flag]
-	_expect(box.can_focus() and not box._opened, task.flag + " reachable on skis")
+	_expect(box.can_focus() == (not task.tune.is_empty()) and not box._opened, task.flag + " initial lock")
 	var gold := GameManager.gold
 	var wax := EquipmentManager.parts_available(EquipmentManager.Slot.SNOWBOARD)
 	var clasps := SnowOathManager.earned_clasps().size()
@@ -113,10 +113,22 @@ func _check_coffer(map, room: Dictionary, task: Dictionary) -> void:
 		var actor = map.active.actors.get(sentry)
 		_expect(is_instance_valid(actor) and room.stops.any(
 			func(stop): return stop.flag == sentry and stop.get("watching") == task.flag),
-			task.flag + " can be opened with a living sentry")
+			task.flag + " under watch")
+		box.use_focused()
+		_expect(not box._opened and not box._unlatched() and GameManager.gold == gold, "a closed purse pays nothing")
 		if is_instance_valid(actor):
 			_expect(actor.is_on_floor() or actor.is_in_group("air_patrol"), sentry + " stable footing")
 			_expect(actor.exp_reward == 0 and actor.gold_max == 0, sentry + " no second payout")
+			if task.gold % 2 == 0:
+				actor.take_damage(999, player.global_position)
+				_expect(GameManager.has_story_flag(sentry) and GameManager.gold - gold in range(2, 6), sentry + " single clear payout")
+				gold = GameManager.gold
+			else:
+				player.back_cut.emit(player)
+				_expect(not box._unlatched(), "another target cannot free " + task.flag)
+				player.back_cut.emit(actor)
+				_expect(not GameManager.has_story_flag(sentry) and gold == GameManager.gold, "a back cut need not kill")
+			_expect(box.can_focus() and box._unlatched(), task.flag + " releases its seal")
 		_expect(GameManager.player_hp == arrival_hp, task.flag + " time to interact before first hit")
 		_expect(task.gold >= 10 and task.gold <= 20, task.flag + " a modest single payout")
 	if not task.tune.is_empty():
@@ -138,7 +150,7 @@ func _check_coffer(map, room: Dictionary, task: Dictionary) -> void:
 	box.use_focused()
 	var archive := SaveSystem.read_slot(SaveSystem.active_slot)
 	if task.tune.is_empty():
-		_expect(not archive.story_flags.has("sentry_" + room.id), task.flag + " claiming is not a kill")
+		_expect(archive.story_flags.has("sentry_" + room.id) == (task.gold % 2 == 0), task.flag + " claiming is not a kill")
 	box = _reload_coffer(map, box, archive)
 	box.use_focused()
 	_expect(box._opened and not box.can_focus() and archive.story_flags.get(task.flag, false),

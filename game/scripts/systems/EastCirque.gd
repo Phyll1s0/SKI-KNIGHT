@@ -18,7 +18,9 @@ func _ready() -> void:
 	_mass("LockSpur",RIDGE_W,54)
 	_mass("BlueArete",RIDGE_M,72)
 	_mass("LaunchSpur",RIDGE_E,55)
-	_mass("LateralMoraine",BENCH,48)
+	_mass("LateralMoraine",BENCH.slice(0, 4),48)
+	preload("res://scripts/systems/BreakableIcePlatform.gd").bridge(self, BENCH[3], BENCH[4])
+	_mass("MoraineLip",BENCH.slice(4),48)
 	_mass("CorePocket",CORE,24)
 	_mass("FallenSerac",SERAC,15)
 	# Match all three hanging faces to the traversable snow underneath.
@@ -72,6 +74,19 @@ func _ready() -> void:
 	rockwork.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_rockwork(rockwork)
 	add_child(rockwork)
+
+func fit_bench(player: CharacterBody2D) -> void:
+	const Patch := preload("res://scripts/patrol/SnowPatch.gd")
+	const Flag := preload("res://scripts/systems/CoursePennant.gd")
+	var shelf := PackedVector2Array(BENCH)
+	Patch.place(self, player, shelf, 4104, 625, true)
+	for x in [3840, 4320, 4780, 5290]:
+		var flag := Flag.new()
+		flag.position = Vector2(x, _height(BENCH, x))
+		flag.z_index = -1
+		flag.trim = Flag.Trim.OPEN
+		add_child(flag)
+
 
 func _build_cloud_station() -> void:
 	var summit := preload("res://scripts/systems/RidgeContour.gd").new()
@@ -204,7 +219,7 @@ func _rockwork(c: MeshInstance2D) -> void:
 	# The old concave polygon joined distant corners with long triangles. Both
 	# tint and projected ice now run in short strips with a feather on all exposed edges.
 	const ROWS := [0.0,0.18,0.40,0.62,0.80,0.92,1.0]
-	for data in [[bowls,[[1180,354],[1650,328],[2110,277],[2650,210]]],[RIDGE_W,[[3980,440],[4680,150]]],[BENCH,[[4505,320]]],
+	for data in [[bowls,[[1180,354],[1650,328],[2110,277],[2650,210]]],[RIDGE_W,[[3980,440],[4680,150]]],[BENCH,[[4805,320]]],
 			[RIDGE_M,[[5630,370],[6260,145]]],[RIDGE_E,[[7240,365]]],[CORE,[]],[SERAC,[]]]:
 		var ridge: Array = data[0]
 		var first: float = ridge[0].x

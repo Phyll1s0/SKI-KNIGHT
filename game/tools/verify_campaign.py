@@ -14,7 +14,8 @@ SUITES = {
     "audio": ("VisualAudio", "KeeperChamber", "TrailRetry", "ScoreExit"),
     "flow": ("CampaignLifecycle", "CampaignRoute", "MapGateFlow", "TrailStation", "FieldFolio", "PackLedger", "RefitJourney", "Achievements", "Homecoming",
              "TrailLab", "BellChronicle", "AtlasCourse", "MailCoach", "Waystone", "BookPin",
-             "GrandTour", "WhiteNight", "RidgeFloor", "RidgeJourney", "PassExtension", "CourseRun", "PostRun", "CompassJourney", "WindPace"),
+             "GrandTour", "WhiteNight", "RidgeFloor", "HighLine", "BellRun", "RidgeJourney", "PassExtension",
+             "CourseRun", "PostRun", "CompassJourney", "WindPace"),
     "animation": ("VisualAudio", "Blade", "EnemyState", "RiderRecovery", "LatePatrol",
                   "RegionalRoster", "BodyContact", "AlpineDuel", "FoundryCombat", "Workshop", "MotionContinuity"),
 }
@@ -94,6 +95,8 @@ def main():
                 if not (game / "tools" / builder).is_file():
                     raise SystemExit(f"Missing project tool: {builder}")
         cases = [(test.stem, ["res://tests/" + test.name]) for test in tests]
+        if any(test.stem == "BellRunAudit" for test in tests):
+            cases.append(("BellRunAudit (reverse)", ["res://tests/BellRunAudit.tscn", "--", "reverse"]))
         if any(test.stem == "HomecomingAudit" for test in tests):
             cases.append(("HomecomingAudit (keyboard)", ["res://tests/HomecomingAudit.tscn", "--", "keyboard"]))
             cases.append(("HomecomingAudit (keyboard, rematches, lifts)",
@@ -122,7 +125,7 @@ def main():
             for fps in rates:
                 title = f"{label} ({fps} fps)" if len(rates) > 1 else label
                 limit = 470000 if "Journey" in label or label.startswith(("Homecoming", "PassExtension")) else 42000
-                if label in ("RidgeFloorAudit", "PostRunAudit"):
+                if label in ("RidgeFloorAudit", "HighLineAudit", "PostRunAudit"):
                     limit = 125000
                 if label.startswith("FirstAscent"):
                     limit = 165000

@@ -95,10 +95,37 @@ func _ready() -> void:
 		_join(defs,"pack_crown","pack_col",Vector2(4650,581),"right",Vector2(5060,709))
 	setup_map_rooms(defs)
 	super._ready()
+	_crosswind()
 	_refresh_room_membership()
 	var cam := _player.get_node("Camera2D") as Camera2D
 	cam.reset_smoothing()
 	cam.force_update_scroll()
+
+
+func _crosswind() -> void:
+	const Depth := preload("res://scripts/patrol/PassDepth.gd")
+	const Bell := preload("res://scripts/patrol/ClimbBell.gd")
+	const Patch := preload("res://scripts/patrol/SnowPatch.gd")
+	# The first three wayposts belong to the southern saddle, the last
+	# two to the northern one. They share the profile of each local ridge.
+	var markers := [[4, 2230], [5, 5420]] if north else [[1, 597], [2, 2510], [3, 3820]]
+	for mark in markers:
+		var x: float = mark[1]
+		var bank := PackedVector2Array(strips[3][2]) if mark[0] == 3 else bed
+		var at := Vector2(x, maxf(Ridge.height_at(bank, x - 20), Ridge.height_at(bank, x + 20)) + 7)
+		var post := Depth.still(self, mark[0] - 1, at, 184, north)
+		post.name = "Mile%d" % mark[0]
+		post.modulate = Color("#a8bbcc")
+		post.z_index = -3
+	Depth.along(self, _player, 2 if north else 1, bed, 0, width, 126 if north else 8)
+	Depth.Cable.span(self, _player, Vector2(width * 0.5, 268), width * 0.55, true, 7 if north else 22)
+	var upper := PackedVector2Array(strips[1 if north else 3][2])
+	var lower_x := 4860.0 if north else 1380.0
+	Patch.place(self, _player, bed, lower_x, 1320.0, true)
+	Patch.place(self, _player, upper, 2680 if north else 3650, 970, true)
+	Bell.hang(self, _player, upper, 2500 if north else 3520, 5 if north else 3)
+	Bell.hang(self, _player, bed, 4865 if north else 1376, 4 if north else 1)
+
 
 func _room(defs: Array[Dictionary], id: String, title: String, mark: String, left: float, right: float, bottom:=1180.0, top:=-150.0) -> void:
 	var box:=Rect2(left,top,right-left,bottom-top)

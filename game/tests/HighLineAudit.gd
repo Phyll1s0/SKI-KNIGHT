@@ -1,0 +1,148 @@
+extends "res://tests/SkiTraversalAudit.gd"
+
+# Isolate the route from combat, but use the real rider, jump, one-way
+# contacts, slope solver and speed changes. Both directions keep the
+# chapter's world offset, including beds more than 100,000 pixels up.
+const Circuit := preload("res://scripts/patrol/RidgeCircuit.gd")
+const Hill := preload("res://scripts/patrol/RidgeSide.gd")
+const Land := preload("res://scripts/patrol/Relief.gd")
+const Deck := preload("res://scripts/systems/SnowCrossing.gd")
+const Player := preload("res://scenes/player/Player.tscn")
+const Books := [
+	preload("res://scripts/patrol/PineBook.gd"),
+	preload("res://scripts/patrol/RimeBook.gd"),
+	preload("res://scripts/patrol/AbbeyBook.gd"),
+	preload("res://scripts/patrol/FaultBook.gd"),
+	preload("res://scripts/patrol/LuneBook.gd")]
+var lines := 0
+var sounded := 0
+var sealed := 0
+var singers := 0
+var bridges := 0
+
+
+func _ready() -> void:
+	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
+		get_tree().quit(2)
+		return
+	_check_lines.call_deferred()
+
+
+func _check_lines() -> void:
+	for source in Books:
+		var book = source.new()
+		for room in book.routes.values():
+			_survey(room)
+			if room.category != book.MAIN:
+				continue
+			_expect(room.has("run"), room.id + " missing upper line")
+			if not room.has("run"):
+				continue
+			_expect(room.run.span >= 1200 and room.run.span <= 2200, room.id + " ice and powder")
+			lines += 1
+			if room.has("practice_phrase"): singers += 1
+			for bank in room.run.banks:
+				for at in bank:
+					_expect(Land.foot(room.ground,at.x).y - at.y >= 40, room.id + " room below the lip")
+			for deck in room.decks:
+				if deck.has("fracture"): bridges += 1
+			for way in [1, -1]:
+				await _ride(room, way)
+				if room.has("practice_phrase"):
+					await _ride(room, way, 32)
+				if book.chapter == 2:
+					await _ride(room, way, 18, true)
+	_expect(lines == 56 and bridges == 11 and singers == 3, "main lines, ice spans and optional songs")
+	_expect(sounded >= 7 and sealed == 40, "rhythm approaches and defended purses")
+	print("HIGH_LINES ", lines, " ICE ", bridges, " MOON ", singers, " SENTRIES ", sealed, " RHYTHM ", sounded)
+	await _frames(120)
+	for message in failures: push_error(message)
+	if failures.is_empty(): print("HIGH_LINE_AUDIT_OK")
+	get_tree().quit(0 if failures.is_empty() else 1)
+
+
+func _survey(room: Dictionary) -> void:
+	var here := 0
+	for item in room.stops:
+		if item.has("notes"):
+			sounded += 1
+			_expect(item.notes.size() in [3,4], room.id + " moving phrase")
+		if item.has("sentry"):
+			sealed += 1
+		if item.kind == "patrol":
+			here += 1
+			for guard in room.stops:
+				if guard.kind == "guard":
+					_expect(absf(guard.place.x-item.place.x) >= 4000, room.id + " breathing space at keeper")
+	if room.category == Hill.Book.MAIN:
+		_expect(here > 0, room.id + " unstaffed")
+
+
+func _ride(room: Dictionary, way: int, hold := 18, glide_ice := false) -> void:
+	var hill := Hill.new()
+	hill.position = room.origin
+	hill.route = room
+	hill.ground = room.ground
+	hill.set_physics_process(false)
+	hill.set_process(false)
+	add_child(hill)
+	hill.add_child(Hill.snowline(Land.bedrock(room.ground)))
+	for bank in room.run.banks:
+		var ledge := StaticBody2D.new()
+		Deck.install_deck(ledge, bank)
+		hill.add_child(ledge)
+	for deck in room.decks:
+		if deck.has("fracture"):
+			hill._patch_ice(deck.surface)
+	var rider := Player.instantiate() as CharacterBody2D
+	Circuit.prepare_runner(rider)
+	var banks: Array = room.run.banks.duplicate()
+	if way < 0: banks.reverse()
+	var left := 0 if way > 0 else -1
+	var right := -1 if way > 0 else 0
+	var launch: float = banks[0][left].x
+	var finish: float = banks[-1][right].x
+	rider.position = Land.foot(room.ground, launch - way * 835.0) + Vector2.UP * 25
+	hill.add_child(rider)
+	hill.rider = rider
+	hill._fast_line(room.run)
+	var pressed := "move_right" if way > 0 else "move_left"
+	await _frames(4)
+	Input.action_press(pressed)
+	var stage := 0
+	var leap := -100
+	var distance := 0.0
+	var before := 0.0
+	var closest := INF
+	var start_hp: int = rider.hp
+	for frame in 1260:
+		var x := rider.position.x
+		if (x - finish) * way > 200:
+			break
+		if stage < banks.size():
+			var bank: PackedVector2Array = banks[stage]
+			var gap := (bank[left].x - x) * way
+			var high := rider.position.y + 24.0 - Land.foot(bank,x).y
+			if gap < 0 and x >= bank[0].x and x <= bank[-1].x:
+				closest = minf(closest, high)
+				if absf(high) < 15 and rider.is_on_floor():
+					stage += 1
+					closest = INF
+			var approach: float = gap if stage == 0 else (banks[stage-1][right].x - x) * way
+			var can_jump := stage < banks.size() and (not glide_ice or stage == 0)
+			if can_jump and approach < 72 and approach > -28 and rider.is_on_floor() and frame - leap > 35:
+				leap = frame
+				Input.action_press("jump")
+				before = absf(rider.velocity.x)
+		if frame - leap == hold: Input.action_release("jump")
+		await get_tree().physics_frame
+	distance = (rider.position.x - finish) * way
+	Input.action_release("jump")
+	Input.action_release(pressed)
+	var report := "%s %d: %d/%d at %.1fpx/s (hold %d, glide %s)" % [
+		room.id, way, stage, banks.size(), before, hold, glide_ice]
+	if stage < banks.size(): report += " clearance %.1f left %.1f" % [-closest, -distance]
+	_expect(stage == banks.size() and distance > 180, report)
+	_expect(rider.hp == start_hp, "unprotected fall on " + report)
+	hill.queue_free()
+	await _frames(2)

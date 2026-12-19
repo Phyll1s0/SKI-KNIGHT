@@ -19,7 +19,7 @@ const BEDS := [
 # Undercut routes share the floor shader, but must never enter the valley
 # union used for seating props beneath the traversable overhangs.
 const CIRQUE_SHELVES := ["SealedIceArchiveShelf", "EastCirque/LockSpur", "EastCirque/BlueArete", "EastCirque/LaunchSpur",
-	"EastCirque/LateralMoraine", "EastCirque/CorePocket", "EastCirque/FallenSerac", "SecretRoom", "BossRoomCeiling"]
+	"EastCirque/LateralMoraine", "EastCirque/MoraineLip", "EastCirque/CorePocket", "EastCirque/FallenSerac", "SecretRoom", "BossRoomCeiling"]
 # x, grove illustration, height in world units. Leave junctions, landmarks and arenas open.
 const GROVES := [
 	[[-211,0,246],[565,0,142],[2935,1,174],[3072,0,237],[3541,0,193],[3916,1,119],[5480,3,132],[7325,0,196]],

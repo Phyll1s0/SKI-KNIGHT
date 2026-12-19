@@ -22,7 +22,7 @@ rope_rail = true
 [node name="InspectionGallery" type="StaticBody2D" parent="."]
 position = Vector2(1100, 1440)
 script = ExtResource("2")
-profile = PackedVector2Array(0,0, 95,0, 320,-78, 500,-96, 760,-96, 994,-87)
+profile = PackedVector2Array(0,0, 95,0, 320,-78, 500,-96, 675,-96, 745,-102, 915,-156, 966,-165, 994,-165)
 rope_rail = true
 
 [node name="EastGallery" type="StaticBody2D" parent="."]

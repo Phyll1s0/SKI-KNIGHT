@@ -65,6 +65,10 @@ func _ready() -> void:
 	# but leave the jump and the decision to catch the draft to the player.
 	var shoe := preload("res://scripts/patrol/PostBuffer.gd").new()
 	var bed: PackedVector2Array = $SurveyLake/FloorLake/Col.polygon.slice(0,-2)
+	const Wake := preload("res://scripts/patrol/TrailWake.gd")
+	preload("res://scripts/patrol/SnowPatch.gd").place($SurveyLake, _player, bed, 5650, 1120, true)
+	Wake.fit($SurveyLake, _player, bed, 5926, Wake.SAIL)
+	Wake.fit($SurveyLake, _player, bed, 6160, Wake.SPRING, 1.0, false)
 	shoe.mount($SurveyLake, _player, bed, $SurveyLake/EastDraft.position.x - 36.0, 1.0, "", true)
 	_setup_highland_rooms()
 	_setup_noncombat_interaction()
