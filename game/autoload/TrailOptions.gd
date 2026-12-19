@@ -34,7 +34,8 @@ func _shape_mix() -> void:
 		var installed = JavaScriptBridge.eval(
 			"typeof GodotAudio !== 'undefined' && window.installTrailMix?.(GodotAudio,%d,%s,%f)" % [
 				AudioServer.get_bus_index("Score"), JSON.stringify(CURVE), CEILING], false)
-		if installed != true:
+		# The Web bridge can return JS booleans as 0/1, or nil without the shell.
+		if not installed:
 			push_warning("Web sample rack unavailable; using source trims.")
 		return
 	var eq := AudioEffectEQ10.new()
