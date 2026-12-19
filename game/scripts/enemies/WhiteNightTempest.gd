@@ -84,7 +84,7 @@ func _ready() -> void:
 	add_child(_sky)
 	_chip.bus = &"Combat"
 	_chip.stream = Change.CHIP
-	_chip.volume_db = -9.5
+	_chip.volume_db = -13.0
 	if OS.has_feature("web"):
 		_chip.playback_type = AudioServer.PLAYBACK_TYPE_SAMPLE
 	add_child(_chip)

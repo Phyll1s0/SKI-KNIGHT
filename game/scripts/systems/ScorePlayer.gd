@@ -103,15 +103,17 @@ func apply_mix(level: float, progress: float) -> void:
 	gain = level
 	phase = progress
 	var weight := smoothstep(0.0, 1.0, phase)
+	# Keep the same transition and downbeat on native and browser playback.
+	var rise_gain := weight * 0.83
 	if _web_rise and _web_rise.stream:
 		volume_linear = level * (1.0 - weight)
-		_web_rise.volume_linear = level * weight
+		_web_rise.volume_linear = level * rise_gain
 	else:
 		volume_linear = level
 		if stream is AudioStreamSynchronized:
 			var duet := stream as AudioStreamSynchronized
 			duet.set_sync_stream_volume(0, linear_to_db(maxf(0.0001, 1.0 - weight)))
-			duet.set_sync_stream_volume(1, linear_to_db(maxf(0.0001, weight)))
+			duet.set_sync_stream_volume(1, linear_to_db(maxf(0.0001, rise_gain)))
 
 
 func advance(raised: bool, delta: float, between := false) -> void:

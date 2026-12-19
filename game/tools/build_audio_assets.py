@@ -26,11 +26,11 @@ def smooth_noise(length: int, radius: int) -> np.ndarray:
     return np.convolve(noise, kernel, mode="valid")[:length]
 
 
-def write_wav(name: str, samples: np.ndarray) -> None:
+def write_wav(name: str, samples: np.ndarray, peak_level: float = 0.86) -> None:
     OUTPUT.mkdir(parents=True, exist_ok=True)
     samples = np.nan_to_num(samples.astype(np.float64))
     peak = max(float(np.max(np.abs(samples))), 1e-6)
-    samples = np.clip(samples / peak * 0.86, -1.0, 1.0)
+    samples = np.clip(samples / peak * peak_level, -1.0, 1.0)
     pcm = (samples * 32767.0).astype("<i2")
     with wave.open(str(OUTPUT / name), "wb") as output:
         output.setnchannels(1)
@@ -43,8 +43,13 @@ def ski_friction() -> np.ndarray:
     duration = 2.0
     length = round(SAMPLE_RATE * duration)
     time = np.arange(length) / SAMPLE_RATE
+    # Circular smoothing keeps the snow continuous at the loop seam and
+    # leaves room for the pitch rise at downhill speed.
     hiss = smooth_noise(length, 4) * 0.58 + smooth_noise(length, 24) * 0.42
-    grooves = 0.12 * np.sin(2.0 * np.pi * 23.0 * time) + 0.07 * np.sin(2.0 * np.pi * 41.0 * time)
+    kernel = np.hanning(37)
+    soft = np.convolve(np.pad(hiss, 18, mode="wrap"), kernel / kernel.sum(), mode="valid")
+    hiss = soft * 0.83 + hiss * 0.17
+    grooves = 0.036 * np.sin(2.0 * np.pi * 71.0 * time) + 0.021 * np.sin(2.0 * np.pi * 96.0 * time)
     pulse = 0.72 + 0.18 * np.sin(2.0 * np.pi * 2.0 * time) ** 2
     return (hiss * pulse + grooves) * 0.72
 
@@ -61,7 +66,11 @@ def brake_snow() -> np.ndarray:
         width = round(0.025 * SAMPLE_RATE)
         end = min(length, index + width)
         crunch[index:end] += RNG.uniform(-1.0, 1.0, end - index) * np.linspace(1.0, 0.0, end - index)
-    return (0.65 * scrape + 0.30 * low + 0.38 * crunch) * envelope(length, 0.008, 0.20)
+    # Catch the edge in several small folds of snow, not raw noise spikes.
+    powder = 0.53 * scrape + 0.51 * low + 0.17 * crunch
+    kernel = np.hanning(43)
+    soft = np.convolve(powder, kernel / kernel.sum(), mode="same")
+    return (soft * 0.92 + powder * 0.08) * envelope(length, 0.022, 0.22)
 
 
 def landing_snow() -> np.ndarray:
@@ -92,10 +101,15 @@ def ice_crack() -> np.ndarray:
         index = round(offset * SAMPLE_RATE)
         width = round((0.018 + offset * 0.02) * SAMPLE_RATE)
         end = min(length, index + width)
-        result[index:end] += smooth_noise(end - index, 1) * np.linspace(strength, 0.0, end - index)
-    for frequency, strength in [(380.0, 0.26), (710.0, 0.19), (1230.0, 0.11)]:
+        # Round each fracture separately; a fade at the start of the file
+        # does not catch the loud second and third cracks.
+        grain = smooth_noise(end - index, 1)
+        kernel = np.hanning(23)
+        grain = np.convolve(grain, kernel / kernel.sum(), mode="same")
+        result[index:end] += strength * grain * envelope(len(grain), 0.003, 0.016)
+    for frequency, strength in [(192.0, 0.16), (380.0, 0.22), (710.0, 0.12), (1230.0, 0.042)]:
         result += np.sin(2.0 * np.pi * frequency * time) * np.exp(-time * (5.8 + frequency / 500.0)) * strength
-    return result * envelope(length, 0.002, 0.22)
+    return result * envelope(length, 0.008, 0.22)
 
 
 def build_combat() -> None:
@@ -139,8 +153,9 @@ def build_combat() -> None:
                 sound += 0.15 * np.sin(2 * np.pi * hz * u) * np.exp(-37 * u)
         if name in ("enemy_swish", "enemy_frost", "enemy_rush", "ice_strike"):
             # Keep the wind-up audible without the bright hiss of repeated casts.
-            kernel = np.hanning(21)
-            sound = np.convolve(sound, kernel / kernel.sum(), mode="same")
+            kernel = np.hanning(21 if name == "ice_strike" else 39)
+            soft = np.convolve(sound, kernel / kernel.sum(), mode="same")
+            sound = soft if name == "ice_strike" else 0.85 * soft + 0.15 * sound
         write_wav(name + ".wav", sound * envelope(n, 0.003, duration * 0.3))
 
 
@@ -162,7 +177,7 @@ def build_blade() -> None:
         write_wav("blade_" + name + ".wav", sound * envelope(len(t), 0.001, 0.066))
 
     air = brush(52) * np.exp(-((t - 0.060) / 0.044)**2)
-    edge = brush(22) * np.exp(-((t - 0.078) / 0.021)**2)
+    edge = brush(32) * np.exp(-((t - 0.078) / 0.021)**2)
     emit("draw", air + 0.42 * edge + 0.19 * brush(115) * np.exp(-10 * t))
     emit("cast", 0.42 * edge + 0.85 * air + 0.18 * ring(655, 24, 0.052) + 0.09 * ring(983, 29, 0.069))
     cut = 0.72 * brush(22) * np.exp(-106 * t) + 0.36 * brush(72) * np.exp(-33 * t)
@@ -214,13 +229,13 @@ def narrative_chime() -> np.ndarray:
     time = np.arange(length) / SAMPLE_RATE
     result = np.zeros(length)
     for frequency, strength, decay in [
-        (523.25, 0.60, 2.2),
-        (783.99, 0.34, 2.8),
-        (1046.5, 0.22, 3.4),
-        (1567.98, 0.10, 4.0),
+        (261.625, 0.37, 2.8),
+        (523.25, 0.52, 2.6),
+        (783.99, 0.21, 3.7),
+        (1046.5, 0.062, 5.0),
     ]:
         result += strength * np.sin(2.0 * np.pi * frequency * time) * np.exp(-time * decay)
-    return result * envelope(length, 0.006, 0.34)
+    return result * envelope(length, 0.028, 0.39)
 
 
 def cave_ambience() -> np.ndarray:
@@ -258,8 +273,8 @@ def foundry_ratchet() -> np.ndarray:
 
 
 def main() -> None:
-    write_wav("ski_friction_loop.wav", ski_friction())
-    write_wav("brake_snow.wav", brake_snow())
+    write_wav("ski_friction_loop.wav", ski_friction(), peak_level=0.68)
+    write_wav("brake_snow.wav", brake_snow(), peak_level=0.28)
     write_wav("landing_snow.wav", landing_snow())
     write_wav("mountain_wind_loop.wav", mountain_wind())
     write_wav("ice_crack.wav", ice_crack())

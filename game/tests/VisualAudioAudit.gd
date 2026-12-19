@@ -377,12 +377,27 @@ func _test_audio_runtime() -> void:
 		_expect(player != null and player.stream != null and player.stream.get_length() > 0.2, "%s has a real imported audio stream" % node_name)
 	SoundManager.update_player_motion(0.8, false, true)
 	SoundManager.play_brake_snow()
-	SoundManager.play_landing_snow(0.8)
+	SoundManager.play_landing_snow(1.0)
+	_expect(SoundManager.get_node("LandingSnow").volume_db <= -10, "hard landings leave headroom for breaking ice")
+	SoundManager.play_ice_strike()
+	_expect(SoundManager._strike_cooldown > 0, "shards share one attack onset")
+	SoundManager._strike_cooldown = 0.04
+	SoundManager.play_ice_strike()
+	_expect(is_equal_approx(SoundManager._strike_cooldown, 0.04), "late shards cannot restart the first hit")
+	SoundManager._narrative_cooldown = 0.0
+	SoundManager.play_pickup()
+	var hold := SoundManager._narrative_cooldown
+	SoundManager.play_narrative_chime()
+	_expect(hold > 0 and is_equal_approx(hold, SoundManager._narrative_cooldown), "one chime for a story pickup")
+	SoundManager._narrative_cooldown = 0.0
 	SoundManager.play_ice_crack()
 	SoundManager.play_boss_telegraph()
 	SoundManager.play_narrative_chime()
 	_expect(SoundManager._brake_cooldown > 0.0, "brake sound dispatches through its cooldown-protected channel")
 	_expect(SoundManager._narrative_cooldown > 0.0, "narrative sound dispatches through its cooldown-protected channel")
+	var narrative_hold := SoundManager._narrative_cooldown
+	SoundManager.play_pickup()
+	_expect(is_equal_approx(SoundManager._narrative_cooldown, narrative_hold), "pickup cannot double a story chime")
 	for key in ["TestMap","GlacierMaze","BlizzardHighlands","IceCave","SnowyPeak"]:
 		_expect(is_zero_approx(SoundManager._step_trail_trim(key,-80,4)),key+" keeps its melody at rest")
 		var moving := SoundManager._step_trail_trim(key,-19,3)
