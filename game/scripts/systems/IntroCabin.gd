@@ -46,6 +46,13 @@ func _ready() -> void:
 	$Player/Camera2D.limit_top = 294
 	$DoorPortal.hide()
 	$SavePointStart/TrailProp.hide()
+	var lamp := Sprite2D.new()
+	lamp.name = "HearthLamp"
+	Lantern.fit(lamp, Lantern.PENDANT, 124, Vector2(158, 0))
+	lamp.position = Vector2($SavePointStart.position.x, 534)
+	lamp.z_index = -2
+	add_child(lamp)
+	Lantern.spill(self, lamp.position + Lantern.glass(lamp)*lamp.scale, Vector2(178,224), Lantern.AMBER, 0.38, -10, -3)
 	$MapLoft.z_index = -2
 	$LoftStep.z_index = -2
 	var scenery := Node2D.new()

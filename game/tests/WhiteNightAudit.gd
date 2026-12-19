@@ -229,6 +229,7 @@ func _rematch() -> void:
 			and absf(guide.position.x-p.position.x) < 82
 			and p._facing == -guide.facing,
 			"the pencil changes hands before the mentor leaves")
+	_expect(p._borrowed_scarf, "accepting the pencil secures the scarf before push-off")
 	_expect(not signpost.visible and chase.is_current() and chase.zoom.x > wide.x,
 			"linger with the mentor without a rematch prompt or camera takeover")
 	_expect(peak.has_node("MentorOnSkis") and not peak.get_node("MentorOnSkis").visible,
@@ -489,7 +490,7 @@ func _parry_volley(boss: Echo) -> bool:
 				"the first tooth stays on the marked track and the second only joins late")
 			if storm._teeth.size() == 2:
 				var offset: float = storm._teeth[1] - storm._teeth[0]
-				_expect(is_equal_approx(absf(offset),274) and offset * (Echo.CENTER - storm._fall_x) >= 0,
+				_expect(is_equal_approx(absf(offset),320) and offset * (Echo.CENTER - storm._fall_x) >= 0,
 					"the inner gap always lies on the open side of the rider")
 			together = together or storm.mode == T.Mode.VOLLEY
 			whiteout = whiteout or storm.mode == T.Mode.AVALANCHE

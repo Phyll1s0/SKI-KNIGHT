@@ -25,7 +25,7 @@ func _crown_verb() -> String:
 		return "再战师父"
 	match Fate.qualified():
 		Fate.Tier.AURORA: return "叩问断冠"
-		Fate.Tier.LAMPS: return "回铃"
+		Fate.Tier.LAMPS: return "再战师父" if GameManager.has_story_flag(Fate.LIGHTS) else "回铃"
 	return "再试一程"
 
 
@@ -58,8 +58,12 @@ func challenge() -> void:
 	king.defeated.connect(after_crown, CONNECT_ONE_SHOT)
 	var line := "她拔出插在雪里的旧剑：「又上来了？好，让我看看这回停得稳不稳。」"
 	var tier := Fate.qualified()
-	if tier == Fate.Tier.AURORA:
+	if GameManager.has_story_flag(Fate.CLEAR):
+		line = "「还记得白夜散开时的风吗？这回，换你先出剑。」"
+	elif tier == Fate.Tier.AURORA:
 		line = "「底片里那道白光，你也看见了？这一回，别只盯着我的剑。」"
+	elif tier == Fate.Tier.LAMPS and GameManager.has_story_flag(Fate.LIGHTS):
+		line = "「山腰的灯还亮着呢。来，咱们再走一趟。」"
 	elif tier == Fate.Tier.LAMPS:
 		line = "「信都拼齐了，五站灯也全亮了？那这回，我用老队长的手试你一程。」"
 	peak.get_node("HUD").show_echo(line, "师父")

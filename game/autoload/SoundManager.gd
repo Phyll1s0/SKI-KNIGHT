@@ -249,6 +249,10 @@ func _get_environment_targets() -> Vector2:
 			return Vector2(lerpf(-27.0, -22.0, motion), -80.0)
 		"GlacierMaze":
 			return Vector2(-31.0, -80.0)
+		"PackTraverse", "NorthTraverse":
+			return Vector2(lerpf(-36.0, -30.0, motion), -80.0)
+		"EndingVillage":
+			return Vector2(-42.0, -80.0)
 		"IceCave":
 			return Vector2(-38.0, lerpf(-27.0, -21.0, motion))
 	return Vector2(-80.0, -80.0)

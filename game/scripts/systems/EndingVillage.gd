@@ -49,6 +49,8 @@ func _ready() -> void:
 		if GameManager.has_story_flag("boss1_defeated") or has_lights:
 			$GuideNpc.dialogue_text = ("山腰亮起灯那会儿，村里人都推开了窗。" if has_lights else "第一道锁松开那会儿，山口的风都轻了。") + "路上风大，歇口气再走。"
 			$SmithNpc.dialogue_text = "带了山上的旧料子？放案上，我替你顺顺刃口。"
+			if not has_lights:
+				$ChildNpc.dialogue_text = "第一道锁松开啦？我守着窗子呢，山腰一亮灯就喊你！"
 		else:
 			$GuideNpc.dialogue_text = "你师父出门那会儿，锅里的汤还没开呢。"
 			$SmithNpc.dialogue_text = "板刃刚磨过。回来时，我听听它过雪的声音。"
@@ -58,8 +60,9 @@ func _ready() -> void:
 	const Fate := preload("res://scripts/systems/SummitFate.gd")
 	if GameManager.has_story_flag(Fate.NIGHT):
 		for npc in [$GuideNpc,$SmithNpc,$ChildNpc]: npc.response_flag = ""
-		$GuideNpc.dialogue_text = "白夜散了。极光底下，连旧路都看得清了。\n" + Fate.missing_leaf()
-		$SmithNpc.dialogue_text = "我熄了炉子，铁砧上还有一条绿光。真舍不得敲下去。"
+		_refresh_guide()
+		StoryLogManager.entry_read.connect(_refresh_guide.unbind(1))
+		$SmithNpc.dialogue_text = "炉火正旺。你瞧，我每敲一下，铁砧上的极光就颤一下。"
 		$ChildNpc.dialogue_text = "极光照到咱家啦！你屋里的相机，能把咱们一起拍进去吗？" if not GameManager.has_story_flag(Fate.PRINT) else "我也在那张相片里吗？我明明踮了脚呀！"
 	else:
 		var word := "\n" + Fate.trail_word()
@@ -69,6 +72,11 @@ func _ready() -> void:
 	var revised := _write_rescue_reply()
 	_refresh_collection_memorials()
 	_remember_homecoming.call_deferred(revised)
+
+func _refresh_guide() -> void:
+	const Fate := preload("res://scripts/systems/SummitFate.gd")
+	$GuideNpc.dialogue_text = "白夜散了。极光底下，连旧路都看得清了。\n" + Fate.missing_leaf()
+
 
 func _try_call(at: Vector2, _flow: float) -> void:
 	if _reply and _reply.is_running(): return

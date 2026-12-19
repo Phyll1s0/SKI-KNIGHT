@@ -25,7 +25,7 @@ signal defeated
 @export var avalanche_range: float = 360.0
 @export var slam_cooldown: float = 2.18
 @export var avalanche_cooldown: float = 2.37
-@export var exp_reward: int = 620
+@export var exp_reward: int = 780
 @export var gold_reward: int = 80
 @export var sweep_damage: int = 33
 @export var sweep_cooldown: float = 4.2
@@ -85,6 +85,10 @@ const _REEL := 0.36
 const _CHAIN_LIFT := 0.49
 const _CHAIN_FLIGHT := 0.41
 const _CHAIN_LAND := 0.57
+const _SNOW_LIFT := 0.49
+const _SNOW_HIT := 0.75
+const _SNOW_END := 0.82
+const _SNOW_SETTLE := 1.05
 const _CAST_TIP := Vector2(-27, -127)
 const _DUST := preload("res://scripts/systems/BossAttackTelegraph.gd")
 const _HOME_TIP := Vector2(38,24)
@@ -179,7 +183,7 @@ func _change_state(new_state: State) -> void:
 		_rake_armed = _phase2 and not _linked and _has_runout()
 	elif new_state != State.RAKE:
 		_rake_armed = false
-	if new_state == State.RUSHING:
+	if new_state in [State.RUSHING, State.AVALANCHE_CAST]:
 		_attack_hit_done = false
 	if new_state == State.RUSH_RECOVER:
 		# A wall may interrupt the drive before the leading foot comes down.
@@ -225,7 +229,7 @@ func _change_state(new_state: State) -> void:
 func _update_visual() -> void:
 	if not _using_generated_sheet or sprite == null:
 		return
-	var casting := state in [State.SLAM_WINDUP,State.SLAM_AIR,State.SLAM_LAND,State.RAKE] and not _narrative_intro_active
+	var casting := state in [State.SLAM_WINDUP,State.SLAM_AIR,State.SLAM_LAND,State.RAKE,State.AVALANCHE_CAST] and not _narrative_intro_active
 	var page := CAST if casting else STANCE
 	if sprite.texture != page:
 		sprite.texture = page
@@ -251,7 +255,12 @@ func _update_visual() -> void:
 		State.REEL:
 			POSES.play(sprite, [5,4,3,0] if _feed_chain else [4,3,0], _state_timer, _reel_time())
 		State.AVALANCHE_CAST:
-			POSES.windup(sprite, [0, 3, 7], _state_timer, 0.75, _step_frame)
+			if _state_timer < _SNOW_LIFT:
+				sprite.frame = roundi(29 * smoothstep(0, _SNOW_LIFT, _state_timer))
+			elif _state_timer < _SNOW_HIT:
+				sprite.frame = 29 + roundi(15 * inverse_lerp(_SNOW_LIFT, _SNOW_HIT, _state_timer))
+			else:
+				sprite.frame = 44 + roundi(15 * smoothstep(_SNOW_END, _SNOW_SETTLE, _state_timer))
 		State.RUSH_WINDUP:
 			POSES.windup(sprite, [0, 3, 7], _state_timer, _RUSH_TELL, _step_frame)
 		State.RUSHING:
@@ -282,10 +291,10 @@ func _update_visual() -> void:
 			var recover_start := 5
 			match _last_attack:
 				"slam": recover_start = 0
-				"avalanche", "rush": recover_start = 7
+				"rush": recover_start = 7
 				"sweep": recover_start = 5
 				"reel": recover_start = 0
-			if _last_attack in ["reel","slam"]:
+			if _last_attack in ["reel","slam","avalanche"]:
 				POSES.play(sprite,[0,1,0],_state_timer,_recovery_duration)
 			else:
 				POSES.play(sprite, [recover_start, 3, 0], _state_timer, _recovery_duration - 0.14)
@@ -400,6 +409,7 @@ func _physics_process(delta: float) -> void:
 				_attack_hit_done = false
 				_last_attack = "punch"
 				_change_state(State.PUNCH)
+				SoundManager.play_enemy_action(self, SoundManager.Action.HEAVY)
 		State.PUNCH:
 			velocity.x = 0.0
 			if _state_timer >= 0.18:
@@ -427,7 +437,7 @@ func _physics_process(delta: float) -> void:
 			var tension := sin(PI * smoothstep(0.18, 0.49, _state_timer))
 			velocity.x = clampf(_slam_mark.x-global_position.x, -290, 290) * tension * 1.4
 			if _rake_armed and _state_timer >= 0.16:
-				if _attack_hit_done:
+				if _attack_hit_done or not _has_runout():
 					_rake_armed = false
 					_telegraph.hide_warning()
 				else:
@@ -447,13 +457,14 @@ func _physics_process(delta: float) -> void:
 				_change_state(State.RECOVERY)
 		State.AVALANCHE_CAST:
 			velocity.x = 0.0
-			if _telegraph != null and _state_timer < 0.75:
-				_telegraph.gather(_RUSH_FOOT, _state_timer / 0.75)
-			elif _telegraph != null and _telegraph.visible:
+			if _state_timer < _SNOW_HIT:
+				_telegraph.gather(_RUSH_FOOT, _state_timer / _SNOW_HIT)
+			elif _state_timer - delta < _SNOW_HIT:
 				_telegraph.hide_warning()
-			avalanche_area.monitoring = _state_timer >= 0.75 and _state_timer < 0.82
+				SoundManager.play_enemy_action(self, SoundManager.Action.HEAVY)
+			avalanche_area.monitoring = _snow_active()
 
-			if _state_timer >= 1.05:
+			if _state_timer >= _SNOW_SETTLE:
 				avalanche_area.monitoring = false
 				_avalanche_timer = avalanche_cooldown
 				_recovery_duration = 0.70
@@ -467,6 +478,7 @@ func _physics_process(delta: float) -> void:
 				_last_attack = "sweep"
 				_sweep_timer = sweep_cooldown
 				_change_state(State.SWEEP)
+				SoundManager.play_enemy_action(self, SoundManager.Action.SWISH)
 		State.SWEEP:
 			velocity.x = _facing * 76.0 * sin(PI*clampf(_state_timer/_SWEEP_TIME,0,1))
 			_sweep_contact(delta)
@@ -508,6 +520,7 @@ func _physics_process(delta: float) -> void:
 				_last_attack = "rush"
 				velocity.x = 0.0
 				_change_state(State.RUSHING)
+				SoundManager.play_enemy_action(self, SoundManager.Action.RUSH)
 		State.RUSHING:
 			var drive := smoothstep(0,0.10,_state_timer)*(1-smoothstep(_RUSH_TIME-0.19,_RUSH_TIME,_state_timer))
 			velocity.x = _facing*rush_speed*drive*1.38
@@ -532,6 +545,7 @@ func _physics_process(delta: float) -> void:
 				_telegraph.gather(_RUSH_FOOT, _state_timer / 1.05)
 			if _state_timer >= 1.05 and not _enrage_quake_done:
 				_enrage_quake_done = true
+				SoundManager.play_enemy_action(self, SoundManager.Action.HEAVY)
 				_telegraph.hide_warning()
 				_hit_player_in_radius(185.0, 80.0, quake_damage, "奥尔玛山崩震击")
 				_flash_body(Color(1.7, 1.95, 2.2, 1.0), 0.08, 0.18)
@@ -661,6 +675,13 @@ func _reel_tip(age: float) -> Vector2:
 
 func _stamp_tip() -> Vector2:
 	match state:
+		State.AVALANCHE_CAST:
+			var impact := Vector2(70, 25)
+			if _state_timer < _SNOW_LIFT:
+				return _HOME_TIP.bezier_interpolate(Vector2(88,-53), Vector2(26,-130), _CAST_TIP, smoothstep(0, _SNOW_LIFT, _state_timer))
+			if _state_timer < _SNOW_HIT:
+				return _CAST_TIP.bezier_interpolate(Vector2(46,-172), Vector2(75,-85), impact, inverse_lerp(_SNOW_LIFT, _SNOW_HIT, _state_timer))
+			return impact.lerp(_HOME_TIP, smoothstep(_SNOW_END, _SNOW_SETTLE, _state_timer))
 		State.SWEEP_WINDUP: return _HOME_TIP.lerp(_DRAWN_TIP,smoothstep(0,0.46,_state_timer))
 		State.SWEEP: return _swing(_state_timer/_SWEEP_TIME)
 		State.TENSION: return _EXTENDED_TIP
@@ -690,6 +711,18 @@ func _stamp_tip() -> Vector2:
 
 func _draw_stamp() -> void:
 	var c := _stamp
+	if state == State.AVALANCHE_CAST and _state_timer >= _SNOW_LIFT:
+		# Loose powder lifts over the same strip that breaks on impact.
+		var rise := smoothstep(_SNOW_LIFT, _SNOW_HIT, _state_timer)
+		var settle := smoothstep(_SNOW_END, _SNOW_SETTLE, _state_timer)
+		var height := (54.0 if _state_timer >= _SNOW_HIT else 15.0 * rise) * (1.0 - settle)
+		var span := ($AvalancheArea/AvalancheCollision.shape as RectangleShape2D).size.x
+		c.draw_set_transform(Vector2(avalanche_area.position.x, _RUSH_FOOT.y), 0, Vector2(_facing, 1))
+		for i in 3:
+			var h := height * (1.0 if i == 1 else 0.83)
+			var x := span * (-0.5 + i * 0.30)
+			c.draw_texture_rect_region(_DUST.POWDER, Rect2(x, -h, span * 0.4, h), _DUST.SPRAY, Color(0.85,0.96,1,rise*(1.0-settle)))
+		c.draw_set_transform(Vector2.ZERO)
 	if state == State.SLAM_LAND and not _narrative_intro_active and _state_timer < 0.31:
 		var foam := 1.0 - smoothstep(0.0,0.31,_state_timer)
 		for dir in [-1,1]:
@@ -867,7 +900,6 @@ func _do_roam(delta: float) -> void:
 				_change_state(State.RUSH_WINDUP)
 			"slam": _change_state(State.SLAM_WINDUP)
 			"avalanche":
-				_attack_hit_done = false
 				_last_attack = "avalanche"
 				_change_state(State.AVALANCHE_CAST)
 		return
@@ -884,7 +916,7 @@ func _reposition_during_recovery(delta: float, duration: float, distance: float,
 		velocity.x = move_toward(velocity.x, 0.0, 700.0 * delta)
 		return
 	var delta_x := _player.global_position.x - global_position.x
-	if _state_timer > duration - 0.14 and absf(delta_x) > 12.0:
+	if state != State.RUSH_RECOVER and _state_timer > duration - 0.14 and absf(delta_x) > 12.0:
 		_set_facing(delta_x)
 	# At the edge, the skiable run-out is behind the giant. Plant the
 	# chain and recoil toward the middle instead of pinning the rider.
@@ -1033,8 +1065,11 @@ func _on_slam_area_body_entered(body: Node) -> void:
 		_attack_hit_done = true
 		body.take_damage(slam_damage, _slam_mark, "铸锁者坠锤", RiderImpact.HEAVY)
 
+func _snow_active() -> bool:
+	return state == State.AVALANCHE_CAST and _state_timer >= _SNOW_HIT and _state_timer < _SNOW_END
+
 func _on_avalanche_area_body_entered(body: Node) -> void:
-	if state == State.AVALANCHE_CAST and _state_timer >= 0.75 and _state_timer < 0.82 \
+	if _snow_active() \
 			and not _attack_hit_done and body.has_method("take_damage"):
 		_attack_hit_done = true
 		body.take_damage(avalanche_damage, global_position, "奥尔玛雪崩冲击", RiderImpact.HEAVY)

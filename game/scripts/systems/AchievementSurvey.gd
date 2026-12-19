@@ -14,7 +14,7 @@ const COMPASSES := ["rescue_flag_run_prize", "rescue_crown_run_prize"]
 const BELLS := ["west_saddle_bell", "north_saddle_bell", "home_bell_answered"]
 const CHECKLIST := {
 	"objects": "物件与机关", "rooms": "房间", "pages": "手记", "oaths": "徽记",
-	"gear": "雪具", "refits": "改良", "skills": "技能", "home": "通关",
+	"gear": "雪具", "refits": "改良", "skills": "招式", "home": "通关",
 }
 # These objects live in scene files or are installed during map assembly.
 # GrandTourAudit checks the exact IDs against all loaded and distant stops.

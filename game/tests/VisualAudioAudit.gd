@@ -411,6 +411,16 @@ func _test_audio_runtime() -> void:
 
 
 func _test_score_transitions() -> void:
+	var original := get_tree().current_scene
+	var stop := Node.new()
+	get_tree().root.add_child(stop)
+	get_tree().current_scene = stop
+	for place in ["PackTraverse","NorthTraverse","EndingVillage"]:
+		stop.name = place
+		var target := SoundManager._get_environment_targets()
+		_expect(target.x >= -42.0 and target.x <= -30.0 and target.y == -80.0, "quiet outdoor wind at " + place)
+	get_tree().current_scene = original
+	stop.free()
 	var previous := SoundManager._score_key
 	var home := GameManager.has_story_flag("descent_homecoming_complete")
 	GameManager.set_story_flag("descent_homecoming_complete", false)

@@ -44,8 +44,13 @@ func _ready() -> void:
 	if tier == Fate.Tier.AURORA:
 		_camera = Plate.mount(self,Plate.CAMERA,Vector2(570,792),115)
 		Relic.place(self,"Shutter",Vector2(570,752),"留影",_take_picture)
-		if not GameManager.has_story_flag(Fate.SCARF):
-			Relic.prop(self,Relic.SCARF,Vector2(1051,684),104)
+		var scarf := Relic.prop(self,Relic.SCARF,Vector2(1051,684),104)
+		scarf.name = "DoorScarf"
+		scarf.visible = not GameManager.has_story_flag(Fate.SCARF)
+		GameManager.story_flag_changed.connect(func(flag: String, worn: bool):
+			if flag == Fate.SCARF: scarf.visible = not worn
+		)
+	StoryLogManager.entry_read.connect(_book.unbind(1))
 	_book()
 	_greet.call_deferred(tier)
 
@@ -75,7 +80,7 @@ func _book() -> void:
 	page.region_enabled = true
 	page.region_rect = Studies.CUTS.highland_survey_fieldbook
 	page.region_filter_clip_enabled = true
-	page.position = Vector2(412,692)
+	page.position = Vector2(398,692)
 	page.scale = Vector2(0.14,0.12)
 	add_child(page)
 	var journal = Relic.place(self,"Colophon",Vector2(410,727),"翻开",func():
@@ -115,7 +120,6 @@ func _take_picture() -> void:
 	else:
 		StoryLogManager.record_entry("home_negatives","第六张底片",EXPOSURE,"山脚小屋","底片",false,false)
 	GameManager.set_story_flag(Fate.PRINT)
-	_book()
 	SaveSystem.save()
 	$"../Player".reach_for_keepsake(_camera.global_position)
 	_hud.show_echo("快门落下的那一瞬，师父早把红围巾挂到了门外。我把亮着灯的窗、热着汤的屋子，和极光下的新雪道一并照了进去。","第六张底片")

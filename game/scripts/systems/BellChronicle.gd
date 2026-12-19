@@ -272,7 +272,12 @@ static func letter_text(entry: Dictionary) -> String:
 	if entry.id == "winter_pattern" and ("工坊压缝" in entry.body or entry.body.begins_with("针样背面，有三道")):
 		return Relics.PATTERN_TEXT
 	if entry.id == "plate_lune" and preload("res://scripts/systems/GlassPlate.gd").can_develop():
-		return entry.body + "\n五道底片槽都齐了。" + ("炉边那架相机，还留着最后一格。" if GameManager.has_story_flag("aurora_homecoming") else "叠起来，露出了峰顶那道断冠的轮廓。")
+		var note := "叠起来，露出了峰顶那道断冠的轮廓。"
+		if GameManager.has_story_flag("ending_aurora"):
+			note = "第六张里，窗子和极光一同亮着。"
+		elif GameManager.has_story_flag("aurora_homecoming"):
+			note = "炉边那架相机，还留着最后一格。"
+		return entry.body + "\n五道底片槽都齐了。" + note
 	if entry.id == "mentor_core_warning" and "若你终究走到尽头——先裂其冠，再问其名。" in entry.body:
 		return entry.body.replace("若你终究走到尽头——先裂其冠，再问其名。", "若等会儿连我也忘了怎么松手，别喊名字——先震裂我额上的霜。")
 	if entry.id == "lockkeeper_second_wind_rule" and "他拿杖柄把铜盾" in entry.body:

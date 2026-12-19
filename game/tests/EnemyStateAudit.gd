@@ -593,6 +593,14 @@ func _test_ice_lynx_boss(player: MockPlayer) -> void:
 		boss._physics_process(0.016)
 		_expect(boss.state==(states.MELEE_WINDUP if side==1 else states.APPROACH),"lynx never flips its follow-up through the rider")
 
+	boss._change_state(states.MELEE)
+	_expect(not boss.take_posture_damage(1) and not boss.take_posture_damage(22), "claws keep swinging below threshold")
+	_expect(boss.take_posture_damage(1) and not boss.counter_open and not boss.take_damage(1), "breaking a claw is not a dodge")
+	boss._change_state(states.MELEE)
+	_expect(not boss.take_posture_damage(24) and boss._posture == 0, "a break cannot bank a second break")
+	boss._break_cooldown = 0.0
+	_expect(boss.take_posture_damage(24), "claw can break again after cooldown")
+
 	# A fresh skier can pin the keeper a few pixels short of a backstep.
 	# Preserve the entire missed-claw opening and test both walls.
 	boss._pounce_timer = 0.0
@@ -981,6 +989,37 @@ func _test_foundry_links(boss, player: MockPlayer) -> void:
 	boss.arena_max_x = center.x + 520
 	boss._set_facing(1)
 	var dt := 1.0 / 60.0
+	boss._last_attack = "avalanche"
+	boss._change_state(s.AVALANCHE_CAST)
+	player.reset_hits()
+	var frames := {}
+	var active_ticks := 0
+	for tick in 64:
+		boss._physics_process(dt)
+		frames[boss.sprite.frame] = true
+		boss._on_avalanche_area_body_entered(player)
+		if boss.avalanche_area.monitoring:
+			active_ticks += 1
+			_expect(boss.sprite.frame == 44 and boss._stamp_tip().y == 25, "avalanche strikes only with grounded weight")
+		elif tick < 44:
+			_expect(player.hit_count == 0, "powder rises before damage")
+	_expect(frames.size() > 36 and active_ticks in [4,5] and player.hit_count == 1 and boss.state == s.RECOVERY,
+		"avalanche has one brief impact and a full follow-through" + str([frames.size(),active_ticks,player.hit_count,boss.state]))
+	boss._change_state(s.ROAM)
+	boss._set_facing(1)
+	player.position = center + Vector2(-125, 18)
+	boss._change_state(s.RUSH_RECOVER)
+	boss._state_timer = 0.54
+	boss._physics_process(dt)
+	_expect(boss.state == s.ROAM and boss._facing == 1, "slipping behind the skid cancels the chain")
+	boss._slam_mark = center + Vector2(160,46)
+	boss._change_state(s.SLAM_LAND)
+	_expect(boss._rake_armed, "open ice allows a rake")
+	player.position.x = center.x + 485
+	for tick in 35: boss._physics_process(dt)
+	_expect(boss.state == s.RECOVERY, "running out of space after impact cancels the rake")
+	boss.position = center
+	boss._change_state(s.ROAM)
 	# A successful previous swing must not silently disable the shoulder.
 	player.position = center + Vector2(100, 20)
 	player.reset_hits()
@@ -1142,6 +1181,7 @@ func _test_snow_king_boss(player: MockPlayer) -> void:
 		boss._physics_process(0.016)
 		if attempt == 0:
 			_expect(boss.state == states.FROST_DRAW and boss._facing < 0, "a clean crossing winds up the backhand")
+			_expect(boss.sprite.frame == 0, "the backhand rises from the planted stop, not a cleave")
 			player.global_position = boss.global_position + Vector2(200,0)
 			boss._physics_process(0.016)
 			_expect(boss._facing < 0, "the backhand cannot track a second crossing")
@@ -1233,7 +1273,7 @@ func _test_keeper_footwork(player: MockPlayer) -> void:
 				king._physics_process(1.0/60)
 				poses[king.sprite.frame] = true
 				if tick == 28:
-					king.take_posture_damage(1)
+					_expect(not king.take_posture_damage(30) and king._posture == 0, "no posture on a vanished crown")
 				clear = clear and (is_equal_approx(king.position.x,king._pass_from.x) or is_equal_approx(king.position.x,target.x))
 				if not king.has_solid_body():
 					var before: int = king.hp
@@ -1250,8 +1290,10 @@ func _test_keeper_footwork(player: MockPlayer) -> void:
 			king._physics_process(1.0/60)
 			king._change_state(king.State.CHARGING)
 			king.charge_area.monitoring = true
-			king.take_posture_damage(1)
+			_expect(not king.take_posture_damage(1) and king.take_posture_damage(29), "a full posture bar stops the charge")
 			await get_tree().physics_frame
+			king._change_state(king.State.CHARGE_WINDUP)
+			_expect(not king.take_posture_damage(30) and king._posture == 0, "crown resists immediate repeat breaks")
 			_expect(not king.charge_area.monitoring and not king._run.visible, "a parried charge ends its mark and active window")
 			king.free()
 	ground.free()

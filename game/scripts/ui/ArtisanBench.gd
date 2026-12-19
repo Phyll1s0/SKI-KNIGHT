@@ -104,6 +104,7 @@ func _list() -> void:
 		var verb := Book.label(button, "改良" if can_work else "查看",
 			Rect2(331, 5, 117, 90), 22, Ink.GOLD if can_work else Book.SOFT, HORIZONTAL_ALIGNMENT_CENTER)
 		button.focus_entered.connect(_select.bind(slot))
+		button.mouse_entered.connect(button.grab_focus)
 		if can_work:
 			Spread.illustrate(Book.image(button, null, Rect2(310, 27, 46, 46)), Pack.PART_ART[slot])
 			verb.position.x += 22

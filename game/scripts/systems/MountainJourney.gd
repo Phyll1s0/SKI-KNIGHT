@@ -286,7 +286,7 @@ static func question(scene: Node) -> String:
 		"GlacierMaze":
 			return "岚爪松开嘴，牵绳上还沾着热气。" if GameManager.has_story_flag("boss1_defeated") else "橇上明明空着，秤盘却还坠着。"
 		"BlizzardHighlands":
-			return "师父的红线挂在铁梯上，往下垂。" if GameManager.has_story_flag("boss2_defeated") else "盾上积的雪，全朝着我来的那一面。"
+			return "师父的红线挂在铁梯上，往下垂。" if GameManager.has_story_flag("boss2_defeated") else "风口横着一根冰杖，积雪全堆在来路那一面。"
 		"IceCave":
 			return "锁链一松，我才听见他喘气。" if GameManager.has_story_flag("boss3_defeated") else "我敲快了半拍。回声也会抢拍子吗？"
 		"SnowyPeak":

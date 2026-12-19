@@ -49,7 +49,7 @@ signal defeated
 @export var charge_cooldown: float = 4.1
 @export var slam_cooldown: float = 3.7
 @export var blizzard_cooldown: float = 5.5
-@export var exp_reward: int = 800
+@export var exp_reward: int = 920
 @export var iceball_scene: PackedScene = preload("res://scenes/enemies/IceBall.tscn")
 @export var cleave_damage: int = 39
 @export var cleave_cooldown: float = 3.7
@@ -72,6 +72,7 @@ var _state_timer: float = 0.0
 var _facing: float = 1.0
 var _cleave_timer: float = 1.8
 var _stagger_lockout_timer: float = 0.0
+var _posture := 0
 var _using_generated_sheet: bool = false
 var _attack_hit_done := false
 var _cast_fired := false
@@ -149,9 +150,12 @@ func _apply_generated_sprite_sheet() -> void:
 var counter_open := false
 var _reaction := _ANIMATION_TIMELINE.Recoil.new()
 var _step_frame := 0
+var _frost_from_stop := false
 
 func _change_state(new_state: State) -> void:
 	_step_frame = sprite.frame if state == State.ROAM and sprite != null else 0
+	if new_state == State.FROST_DRAW:
+		_frost_from_stop = state == State.CHARGE_STOP
 	# A stop leading straight into recovery is one opening, not two.
 	const OPENINGS := [State.RECOVERY, State.CHARGE_STOP]
 	if new_state not in OPENINGS:
@@ -205,7 +209,7 @@ func _update_visual() -> void:
 		State.CLEAVE:
 			POSES.quarter(sprite,"king",[6,7],smoothstep(0.02,0.15,t))
 		State.FROST_DRAW:
-			POSES.quarter(sprite,"king",[7,6,8],smoothstep(0,FROST_TELL,t))
+			POSES.quarter(sprite,"king",[0,3,6,8] if _frost_from_stop else [7,6,8],smoothstep(0,FROST_TELL,t))
 		State.FROST_BREAK:
 			POSES.quarter(sprite,"king",[8,9,8],smoothstep(0,0.56,t))
 		State.BLIZZARD_CAST,State.WIND_BURST:
@@ -873,14 +877,20 @@ func _on_wind_area_body_entered(body: Node) -> void:
 		_attack_hit_done = true
 		body.take_damage(wind_damage, global_position, "雪王风暴冲击", RiderImpact.HEAVY)
 
-func take_posture_damage(_amount: int, hit_pos: Vector2 = Vector2.ZERO) -> bool:
-	if _is_dead or state in [State.SLAM_AIR, State.PHASE2_RAGE, State.RECOVERY, State.CHARGE_STOP]:
+func take_posture_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> bool:
+	if _is_dead or _narrative_intro_active or amount <= 0 or _stagger_lockout_timer > 0.0:
+		return false
+	if state in [State.SLAM_AIR, State.PHASE2_RAGE, State.RECOVERY, State.CHARGE_STOP, State.HURT]:
 		return false
 	# Breaking the cast is possible before departure and after reassembly.
 	if state == State.CROWN_PASS and _pass_progress() > 0.0 and _pass_progress() < 1.0:
 		return false
+	_posture += amount
+	if _posture < 30:
+		return false
+	_posture = 0
 	var dir: float = sign(global_position.x - (hit_pos.x if hit_pos != Vector2.ZERO else global_position.x - 1.0))
 	velocity.x = dir * 64.0
-	_stagger_lockout_timer = stagger_lockout
+	_stagger_lockout_timer = maxf(4.0, stagger_lockout)
 	_change_state(State.HURT)
 	return true

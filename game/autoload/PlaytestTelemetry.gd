@@ -10,10 +10,10 @@ const COURTS := {"star_vault":"boss1", "wind_chapel":"boss2", "chain_crucible":"
 var _retry_room := ""
 var _retry_start := 0.0
 const BOSS_LABELS := {
-	"boss1": "冰川雪豹·岚爪",
+	"boss1": "巡雪者·岚爪",
 	"boss2": "风门巫师·赫尔岑",
-	"boss3": "雪崩巨人·奥尔玛",
-	"final_boss": "雪山之王",
+	"boss3": "搬链者·奥尔玛",
+	"final_boss": "雪王",
 }
 const BOSS_INTRO_FLAGS := {
 	"boss1_intro_seen": "boss1",

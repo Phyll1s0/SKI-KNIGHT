@@ -80,6 +80,8 @@ func _check_stock() -> void:
 		var label := EquipmentManager.gear_name(slot)
 		var notice := NotificationManager.get_equipment_description(slot, EquipmentManager.equipment_level[slot])
 		_expect(label == Shop.OFFERS[slot][0] and notice.name == label, "same name in the shop, pickup and gear: " + label)
+		if slot in [Slot.HELMET, Slot.GOGGLES]:
+			_expect(Shop.OFFERS[slot][1] == notice.desc, "matches the permanent equipment effect: " + label)
 	_expect(Pack.contents().is_empty(), "no finished equipment in inventory")
 	EquipmentManager.unequip(Slot.SUIT)
 	EquipmentManager.unequip(Slot.GOGGLES)
@@ -227,6 +229,10 @@ func _visit(map, shop) -> void:
 	_press_interact()
 	await _frames(2)
 	if shop.is_in_group("shop"):
+		for row in shop.shop_panel.rows:
+			for part in row.line.get_children():
+				if part is Label and part.position.x == 790:
+					_expect(part.get_minimum_size().x <= 224 and part.position.y + part.size.y < 51, "gear copy fits before price: " + part.text)
 		_expect(not shop.shop_panel.rows[3].line.visible and not shop.shop_panel.rows[1].line.visible,
 			"no unreached lens or unstitched upgrade at " + spot)
 		_expect(shop.shop_panel.refit.has_focus(), "workshop route without any purchasable goods")

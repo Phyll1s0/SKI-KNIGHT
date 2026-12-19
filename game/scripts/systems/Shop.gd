@@ -22,11 +22,12 @@ const Bench := preload("res://scripts/ui/ArtisanBench.gd")
 const Leaf := preload("res://scripts/ui/OutfitterLeaf.gd")
 const Slots := preload("res://autoload/EquipmentManager.gd").Slot
 const OATH := -1
+const Notice := preload("res://autoload/NotificationManager.gd")
 const OFFERS := {
-	Slots.HELMET: ["巡山雪盔","碰撞减伤 30% · 击退减半",HELMET_COST],
+	Slots.HELMET: ["巡山雪盔",Notice.HELMET_EFFECT,HELMET_COST],
 	Slots.SUIT: ["星纹雪服","抵御严寒",SUIT_COST],
 	Slots.SNOWBOARD: ["乘风双板","极速 +150",SNOWBOARD_COST],
-	Slots.GOGGLES: ["照夜雪镜","照明 · 范围 +20% · 斜向冰刃",GOGGLES_UPGRADE_COST],
+	Slots.GOGGLES: ["照夜雪镜",Notice.LENS_EFFECT,GOGGLES_UPGRADE_COST],
 	OATH: ["冰脉刃","有雪势时近战 +10%",ICE_PULSE_OATH_COST],
 }
 @onready var shop_panel: Leaf = $ShopCanvas/ShopPanel
@@ -105,7 +106,7 @@ func _owned(id: int) -> bool:
 
 func _available(id: int) -> bool:
 	match id:
-		Slots.SUIT: return Relics.thread_count() == Relics.FABRIC.size()
+		Slots.SUIT: return GameManager.has_suit_fragment and Relics.thread_count() == Relics.FABRIC.size()
 		Slots.GOGGLES: return EquipmentManager.has_equipment(Slots.GOGGLES) and GameManager.has_goggles_part
 		OATH: return GameManager.has_story_flag("boss1_defeated")
 	return true
@@ -136,7 +137,7 @@ func _purchase(id: int, persist := true) -> bool:
 		if is_new:
 			var notice := NotificationManager.get_equipment_description(id,level)
 			NotificationManager.record_entry(notice.name,notice.desc)
-			gain = "照明 · 攻击距离 +10% · 伤害 +20%" if id == Slots.GOGGLES else notice.desc
+			gain = notice.desc
 	# gold_changed redraws the shelf after both the item and its ingredients have changed.
 	GameManager.add_gold(-price)
 	PlaytestTelemetry.record_purchase(OFFERS[id][0],price)

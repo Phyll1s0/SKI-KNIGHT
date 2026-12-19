@@ -36,7 +36,7 @@ signal defeated
 @export var max_hp := 1030
 @export var march_speed := 112.0
 @export var gravity := 980.0
-@export var exp_reward := 380
+@export var exp_reward := 620
 @export var arena_min_x := 0.0
 @export var arena_max_x := 0.0
 @export var frost_damage := 42
