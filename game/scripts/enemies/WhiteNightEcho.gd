@@ -340,6 +340,10 @@ func _physics_process(delta: float) -> void:
 			position.x = clampf(position.x+(pace*side+echo)*delta,LEFT,RIGHT)
 			if t >= 1.0:
 				_coil(move)
+				# The bell lands at centre, possibly on top of the skier.
+				# Contact resumes on the first pass, never in its windup.
+				if phase == 2 and _cursor == 1:
+					_combat_grace_timer = duration
 		State.COIL:
 			if move == Move.REAP:
 				position.y = BED-OVERHEAD*smoothstep(0.0,0.76,t)
@@ -411,7 +415,6 @@ func _physics_process(delta: float) -> void:
 				if t >= 1.0:
 					_finish_change()
 					_track()
-					# Regain the chase camera before a landing can deal contact damage.
 					_combat_grace_timer = duration
 			else:
 				tempest.reveal(time)

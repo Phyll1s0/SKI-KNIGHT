@@ -17,12 +17,22 @@ var gate := Vector2.INF
 var stars := PackedVector2Array()
 var arrived := false
 var fading := false
+const SWEEP := 0.67
+const CLOSE := 1.09
+var _cast_time := 0.0
+var _banks: Array[PackedVector2Array] = []
+
+func _ready() -> void:
+	_cast_time = active
+	super._ready()
 
 func _sound() -> SoundManager.Action:
 	return SoundManager.Action.FROST
 
 func _prepare() -> void:
 	stars.clear()
+	_banks.clear()
+	active = _cast_time
 	arrived = false
 	var d := absf(aim.x-origin.x)
 	var direction := -face if d < 196 else face
@@ -35,7 +45,18 @@ func _prepare() -> void:
 	for side in [-1,1,0]:
 		var hit := _floor_below(center.position+Vector2(side*124,-55),90)
 		if not hit.is_empty(): stars.append(hit.position)
-	if enraged: stars.reverse()
+	if enraged:
+		stars.reverse()
+		# The low return starts at the two outer seals, never beyond a ledge.
+		for side in [-1, 1]:
+			var bank := _snow_line(center.position, side, 14)
+			if bank.size() == 15:
+				_banks.append(bank)
+		if not _banks.is_empty():
+			active = CLOSE + 0.16
+
+func _sweep_distance() -> float:
+	return 126.0 * (1.0 - smoothstep(SWEEP, CLOSE, age))
 
 func _windup() -> void:
 	if not gate.is_finite() or age < SHIFT: return
@@ -49,6 +70,9 @@ func _strike(_dt: float) -> void:
 	if age >= 0.36 and chain == 0:
 		SoundManager.play_enemy_action(self,SoundManager.Action.FROST)
 		chain = 1
+	if age >= SWEEP and age <= CLOSE:
+		for bank in _banks:
+			_crest(bank, _sweep_distance(), 31, "司曜巫女 · 月合")
 	for i in stars.size():
 		var t := age-_release(i)
 		if t >= 0 and t <= 0.18:
@@ -56,7 +80,11 @@ func _strike(_dt: float) -> void:
 
 func _pose(dt: float) -> void:
 	var frame := _swing([12,2,13,14,14,13,12,15,3,3,16],[19,20,5,21,22,23,0])
-	if state == Beat.COMMIT: frame = motion.frame_at([4,4,16,3,16,4,18,17],age,active)
+	if state == Beat.COMMIT:
+		if age < SWEEP or _banks.is_empty():
+			frame = motion.frame_at([4,4,16,3,16,4,18,17],age,_cast_time)
+		else:
+			frame = motion.frame_at([17,13,14,15,16,4,18,19],age-SWEEP,active-SWEEP)
 	_stand(frame,SOLES,0.396,dt)
 	var drift := 13.0 + 4*sin(clock*3.4)
 	if state == Beat.COMMIT:
@@ -73,6 +101,15 @@ func _pose(dt: float) -> void:
 func _draw() -> void:
 	if _is_dead or state not in [Beat.TELL,Beat.COMMIT]: return
 	if state == Beat.TELL: _blink_glint(age/SHIFT,SKY)
+	if state == Beat.COMMIT and age >= 0.37:
+		for bank in _banks:
+			if age < SWEEP:
+				_warning_at(bank[-1], 23, SUN, smoothstep(0.37, SWEEP, age))
+			else:
+				var tint := Color(SUN, 1.0 - smoothstep(CLOSE, active, age))
+				var point := _on_line(bank, _sweep_distance())
+				draw_set_transform(to_local(point) + Vector2.UP * 18, (age - SWEEP) * 9.0)
+				_effect(Tell.SEAL, Rect2(-32,-32,64,64), tint)
 	for i in stars.size():
 		var t := (age-warning if state == Beat.TELL else age)-_release(i)
 		var color := SUN if _release(i)==0 else SKY

@@ -399,7 +399,7 @@ func _woven_shelter() -> void:
 	# The taut cloth catches the updraft. Keep the low exit back to the dyers.
 	channel(camp_cloth, 6, "woven_shelter")
 	relief(camp_cloth, position(camp_cloth, 6), routes.slack_hall,
-		base(routes.slack_hall, 0, 0.74), "woven_shelter", "乘风")
+		base(routes.slack_hall, 0, 0.55), "woven_shelter", "乘风")
 
 func _rescue_kite() -> void:
 	season("rescue_kite", 0)

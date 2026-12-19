@@ -453,6 +453,22 @@ func lune() -> void:
 	if complete:
 		await use("lunar_drive", false)
 	await door("blue_ladder")
+	var upper := complete and not OS.get_cmdline_user_args().has("low-road")
+	if upper:
+		await use("summit_post_wind")
+		if not failed:
+			await _approach(map.active.route.sections[1].landing)
+		if not failed:
+			var bridge: PackedVector2Array = map.active.route.sections[2].bridge
+			await coast(bridge[2].x - 460.0)
+			trip._hold([KEY_D])
+			for i in 100:
+				if p.position.x > bridge[2].x - 72: break
+				await trip._frames(1)
+			await trip._hop(KEY_D, 32)
+			await coast(bridge[4].x)
+			if p.position.y > map.active.route.origin.y + bridge[4].y:
+				_fail("missed the upper post road")
 	await door("meridian")
 	if complete:
 		await use("two_poles")
@@ -469,6 +485,14 @@ func lune() -> void:
 		await door("dawn_scope")
 	await door("shadow_cup")
 	await door("brass_ridge")
+	if upper:
+		await use("summit_ore_clock")
+		await _ride_chain()
+		if not failed:
+			var bridge: PackedVector2Array = map.active.route.sections[3].bridge
+			await coast(bridge[2].x)
+			if p.position.y > map.active.route.origin.y + bridge[2].y:
+				_fail("lost the brass ridge landing")
 	await door("east_eye")
 	if complete: await earthshine()
 	await use("focus_halo")
@@ -780,6 +804,10 @@ func ore_shift() -> void:
 	await door("last_cart")
 	await use("ore_shift")
 	await door("hollow_rail")
+	if OS.get_cmdline_user_args().has("low-road"):
+		await door("tooth_cut")
+		await door("ladle_yard")
+		return
 	await door("ladle_yard")
 	if not failed and (map.active.gates.hollow_rail.locked() or not map.active.gates.hollow_rail.visible):
 		_fail("cage did not unlatch on arrival")

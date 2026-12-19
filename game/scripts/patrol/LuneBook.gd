@@ -342,6 +342,7 @@ func _init() -> void:
 		"桥影接上了村灯",
 		{"prop": Fittings.MOON_PLATE, "needs": "lunar_drive", "hint": "极轴还没转。", "verb": "落桥"}
 	)
+	_summit_relays(blue_ladder, brass_ridge)
 	_waxing_dial()
 
 	_old_summit()
@@ -349,6 +350,50 @@ func _init() -> void:
 	_earthshine()
 	run_home("flag_fall", "旧旗雪脊", Vector2(5.29, 4.84), "old_summit", "old_mark", "pale_caldera", 6,
 		[bend(Land.MORAINE, CREST), bend(Land.WAVE, POSTS)])
+
+# Each machine reads two earlier outings. Neither is a key to the next room.
+func _summit_relays(ladder: Dictionary, ridge: Dictionary) -> void:
+	var sail := "summit_post_wind"
+	var hour := "summit_ore_clock"
+	var rise: Dictionary = ladder.sections[1]
+	var inlet := base(ladder, 1, 0.68)
+	var high := inlet + Vector2.UP * 335
+	var lip := high + Vector2(38, 30)
+	var span: PackedVector2Array = ladder.sections[2].bridge
+	var crest := PackedVector2Array([lip])
+	Land.append_grade(crest, PackedVector2Array([
+		lip, lip + Vector2(266, 12), lip + Vector2(631, 57), span[0]
+	]))
+	_deck(ladder, crest)
+	rise.tailwind = sail
+	rise.lower = inlet
+	rise.upper = high
+	rise.landing = Land.foot(crest, lip.x + 225)
+	ladder.drafts.append([inlet, high, sail])
+	relay(ladder, 1, sail, Objects.SAIL, "合帆",
+		{"at":0.59, "requires":["night_baton", "twin_vanes"]})
+	ladder.answer = {"key":sail, "sills":[inlet.x - 108, inlet.x + 104]}
+	var tin := stop(ladder, 2, "medicine", "summit_post_tin")
+	tin.place = span[4]
+
+	# Keep the old snow below the inclined haul and land above the next saddle.
+	var dock_x: float = ridge.sections[1].mid + 302.0
+	ridge.ground = _station_sill(ridge.ground, dock_x)
+	var dock := Land.foot(ridge.ground, dock_x)
+	var arch: PackedVector2Array = ridge.sections[3].bridge
+	var berth := Vector2(arch[0].x - 654, minf(dock.y, arch[0].y) - 203)
+	ridge.lifts.append([dock, berth, hour])
+	var shoulder := berth + Vector2(90, 0)
+	var ramp := PackedVector2Array([shoulder])
+	Land.append_grade(ramp, PackedVector2Array([
+		shoulder, shoulder + Vector2(178, 4), shoulder + Vector2(408, 85), arch[0]
+	]))
+	_deck(ridge, ramp)
+	relay(ridge, 1, hour, Objects.HOUR, "调钟",
+		{"requires":["tidal_clock", "ore_shift"]})
+	ridge.answer = {"key":hour, "sills":[dock.x - 128, dock.x + 123]}
+	stop(ridge, 3, "medicine", "summit_ore_tin")
+
 
 # The dial and the last flue share a second snow line. Each opening is over
 # a traversable trough rather than a pit; there is no new key or checkpoint.

@@ -1233,6 +1233,7 @@ func _after_crown() -> bool:
 
 
 func _bell_reply() -> bool:
+	var before_descent: int = rider.hp
 	var partner = rider.get_parent().get_node_or_null("MentorOnSkis")
 	await _slide(4056)
 	_expect(is_instance_valid(partner) and partner.visible and partner.position.x < rider.position.x and
@@ -1251,6 +1252,7 @@ func _bell_reply() -> bool:
 	if not get_tree().current_scene.get_node("HUD/VictoryOverlay").visible:
 		_fail("before village")
 		return false
+	_expect(rider.hp >= before_descent, "the fast line catches both skis without fall damage")
 	_expect(GameManager.has_story_flag("summit_high_snow_line_complete"), "second bearing")
 	await _tap(KEY_ENTER)
 	if not await _arrive("EndingVillage"):
@@ -1467,7 +1469,9 @@ func _workshop(stars := false) -> void:
 			)
 		):
 			keys = [toward]
-		if stars and enemy.state in [enemy.Beat.TELL, enemy.Beat.COMMIT]:
+		if stars and enemy.enraged and enemy.state == enemy.Beat.COMMIT and enemy.age >= 0.56:
+			keys = [KEY_S, KEY_SPACE]
+		elif stars and enemy.state in [enemy.Beat.TELL, enemy.Beat.COMMIT]:
 			var fit: float = enemy.aim.x + 61.0 * (1.0 if enemy.global_position.x > enemy.aim.x else -1.0)
 			var diff: float = fit - rider.global_position.x
 			keys = [KEY_S]

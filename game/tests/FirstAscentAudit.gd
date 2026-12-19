@@ -278,7 +278,9 @@ func _skirmish(actor: String) -> bool:
 			clearing_charge = enemy.warning - enemy.age < 0.29
 		# Three columns 124 apart. Slide into the interval, not up into the second fall.
 		if lunar:
-			if enemy.state==enemy.Beat.TELL or enemy.state==enemy.Beat.COMMIT and enemy.age<0.58:
+			if enemy.enraged and enemy.state == enemy.Beat.COMMIT and enemy.age >= 0.56 and enemy.age < 1.1:
+				keys = [KEY_S, KEY_SPACE]
+			elif enemy.state==enemy.Beat.TELL or enemy.state==enemy.Beat.COMMIT and enemy.age<0.58:
 				var lane: float = enemy.aim.x - signf(gap)*62 - rider.position.x
 				var v := rider.velocity.x
 				if (absf(lane)<4 and absf(v)<36) or (lane*v>0 and v*v/1750>absf(lane)-3):

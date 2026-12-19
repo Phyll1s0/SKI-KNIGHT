@@ -2,8 +2,8 @@ extends Sprite2D
 
 # Bearings in painted pixels, independent of scale or the slope of the bench.
 const SHEET := preload("res://assets/generated/foregrounds/alpine_instruments.webp")
-const CLOCKS := ["fast_catch", "slow_catch", "clock_hour", "tidal_clock"]
-const CLASPS := ["twin_vanes", "waxing_dial", "earthshine"]
+const CLOCKS := ["fast_catch", "slow_catch", "clock_hour", "tidal_clock", "summit_ore_clock"]
+const CLASPS := ["twin_vanes", "summit_post_wind", "waxing_dial", "earthshine"]
 const COPPER := Rect2(135, 522, 106, 470)
 const BLUE := Rect2(275, 522, 106, 470)
 const SAIL := Rect2(525, 530, 475, 455)
@@ -59,7 +59,7 @@ func _ready() -> void:
 			bob.visible = hand.visible
 			pieces.append(hand)
 			weights.append(bob)
-	elif key == "twin_vanes":
+	elif key in ["twin_vanes", "summit_post_wind"]:
 		_cut(self, Rect2(517, 53, 501, 424), Vector2(768, 459), 0.439)
 		for side in [-1, 1]:
 			var rotor := _part(SAIL, Vector2(762, 754), Vector2(117 * side, -322), 0.447)
@@ -81,6 +81,7 @@ func refresh(initial := false) -> void:
 	var sources := ["fast_catch", "slow_catch"]
 	match key:
 		"twin_vanes": sources = ["west_wheel", "east_wheel"]
+		"summit_post_wind", "summit_ore_clock": sources = get_parent().data.requires
 		"waxing_dial": sources = ["dawn_light", "dusk_light"]
 		"earthshine": sources = ["sky_east", "sky_west"]
 	for i in 2:
@@ -122,7 +123,7 @@ func _process(delta: float) -> void:
 		optical.set_shader_parameter("lenses", drive)
 		optical.set_shader_parameter("exposure", settle)
 		optical.set_shader_parameter("flash", pulse)
-	elif key == "twin_vanes":
+	elif key in ["twin_vanes", "summit_post_wind"]:
 		for i in 2:
 			phase[i] = fposmod(phase[i] + delta * drive[i] * (0.93 + 1.26 * settle), TAU)
 			pieces[i].rotation = (phase[i] + kick) * (1 - 2 * i) + i * PI / 6
@@ -133,7 +134,7 @@ func _process(delta: float) -> void:
 			var power := smoothstep(0.0, 1.0, drive[i])
 			phase[i] = fposmod(phase[i] + delta * (5.1 if i == 0 else 3.4), TAU)
 			var angle := lerpf(2.19, 0.97, power)
-			if key in ["clock_hour", "tidal_clock"]:
+			if key in ["clock_hour", "tidal_clock", "summit_ore_clock"]:
 				angle = lerpf(angle, 0.11, settle)
 			pieces[i].rotation = side * (angle + kick + 0.023 * sin(phase[i]) * power)
 			weights[i].rotation = side * (0.19 * sin(phase[i]) * power + kick)
