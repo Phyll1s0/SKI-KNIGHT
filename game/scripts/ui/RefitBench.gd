@@ -23,9 +23,9 @@ func _ready() -> void:
 	_label(layout, heading, 80)
 	INK.heading(heading, 51)
 	var strip := _strip(layout)
-	for slot: EquipmentManager.Slot in EquipmentManager.REFITS:
+	for slot: EquipmentManager.Slot in EquipmentManager.KIT_ORDER:
 		var button := Button.new()
-		button.name = EquipmentManager.REFITS[slot].id
+		button.name = EquipmentManager.refit_id(slot)
 		button.custom_minimum_size = Vector2(178, 190)
 		button.flat = true
 		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND

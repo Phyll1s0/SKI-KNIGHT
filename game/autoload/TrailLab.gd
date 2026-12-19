@@ -320,7 +320,7 @@ func tweak(action: String) -> void:
 				maxi(0, GameManager.EXP_TABLE[GameManager._get_level_cap() - 1] - GameManager.player_exp)
 			)
 			SkillManager.unlock(SkillManager.Skill.ICE_BLADE)
-			for slot in EquipmentManager.Slot.values():
+			for slot in EquipmentManager.REFITS:
 				EquipmentManager.equip(slot, 2 if slot == EquipmentManager.Slot.GOGGLES else 1)
 			for oath_id in SnowOathManager.OATH_ORDER:
 				SnowOathManager.unlock_oath(oath_id, false)
