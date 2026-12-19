@@ -80,7 +80,11 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	add_child(floor_body)
 	_lowlands.append(ground)
 	for deck in route.decks:
-		_rail("Sill", Array(deck.surface), deck.tile)
+		var rail := _rail("Sill", Array(deck.surface), deck.tile)
+		if route.id == "fir_line":
+			shelves[-1] = Snow.cornice(rail, 245.0, 72.0)
+	if route.id == "fir_line":
+		Timber.pine_cut(self, route)
 	var bank := Snow.past_frame(_rock, route.width) if book.chapter in [1, 4, 5] else _rock
 	var cutaway := Snow.side_route(book.parent_map, bank, shelves, -3)
 	if book.chapter == 5:
@@ -327,6 +331,13 @@ func _place(item: Dictionary) -> void:
 			tilt = clampf(chord.angle(),-0.14,0.14)
 			foot.y += maxf(0.0,absf(chord.y)*0.5-4.8)
 	match item.kind:
+		"shelter":
+			var camp := preload("res://scenes/systems/SavePoint.tscn").instantiate()
+			camp.name = item.flag
+			camp.position = foot
+			camp.pacing_id = item.flag
+			add_child(camp)
+			thing = camp
 		"relic":
 			thing = Relic.lay(self, item.flag, item.flag, foot)
 			if item.get("camp", false):
@@ -362,13 +373,14 @@ func _place(item: Dictionary) -> void:
 			actor.position = item.place + Vector2.UP * (156 if actor.is_in_group("air_patrol") else 54)
 			if item.kind == "guard":
 				actor.victory_flag = item.flag
+				actor.side_duel = item.get("optional", false)
 			else:
 				actor.defeated.connect(GameManager.set_story_flag.bind(item.flag), CONNECT_ONE_SHOT)
 			# Chapter growth comes from the original encounters, not the number
 			# of crossings. No repeated rewards for re-entering the same ravine.
 			actor.exp_reward = 0
 			actor.gold_min = 0
-			actor.gold_max = 0
+			actor.gold_max = 6 if item.get("optional", false) else 0
 			add_child(actor)
 			actors[item.flag] = actor
 			return
@@ -421,6 +433,14 @@ func _paint_bend(i: int) -> void:
 	var mid := book.base(route, i)
 	var side := -1.0 if seg.west else 1.0
 	var action: int = seg.act
+	if seg.has("high_run"):
+		for x: float in [18070, 18830, 19500]:
+			var foot := _foot(seg.high_run, x)
+			var pennant := Flag.new()
+			pennant.position = foot
+			pennant.z_index = -1
+			add_child(pennant)
+			activities.append({"kind": "flag", "pos": foot, "obj": pennant, "speed": 235.0, "last": INF})
 	if seg.has("rise"):
 		var hook: float = seg.start + seg.rise.x
 		var bell := preload("res://scripts/patrol/ClimbBell.gd").new()

@@ -174,6 +174,7 @@ func _init() -> void:
 	fir_line.sections[0].rise = Vector2(1850, 2820)
 	fir_line.sections[3].rise = Vector2(2100, 3240)
 	fir_line.sections[4].rise = Vector2(2490, 3140)
+	_fir_crossings(fir_line)
 	post_yard.sections[2].rise = Vector2(1970, 2820)
 	post_yard.sections[4].rise = Vector2(2000, 3420)
 	timber_cut.sections[0].rise = Vector2(1060, 2220)
@@ -407,8 +408,47 @@ func _init() -> void:
 	_cedar_wax()
 
 	_night_baton()
+
+	patrol(routes.saw_bridge, 2, 0.5, "ConeRoller")
+	patrol(routes.resin_stacks, 1, 0.6, "SnowmanSoldier")
+	patrol(routes.bore_round, 6, 0.5, "SnowmanSoldier")
+	patrol(routes.stamp_sort, 0, 0.6, "ConeRoller")
+	patrol(routes.spout_run, 3, 0.4, "ConeRoller")
+	patrol(routes.turn_apron, 5, 0.4, "SnowmanSoldier")
+	patrol(routes.lantern_tarn, 6, 0.4, "ConeRoller")
+	shelter(routes.siding, 3, 0.5)
+	sentinel(routes.steam_house, 2, 0.4, "BellCourier", "kiln_bell_quiet")
+	staff_paths(["SnowmanSoldier", "ConeRoller"])
+
 	run_home("lantern_pitch", "灯火滑槽", Vector2(0.54, 1.56), "cedar_wax", "long_wick", "timber_cut", 6,
 		[bend(Land.SLIP, RUSH), bend(Land.MEADOW, DRUM)])
+
+func _fir_crossings(edge: Dictionary) -> void:
+	# A missed jump drops onto the log run. Neither line changes the
+	# position of the old siding mouth or a returning skier's save.
+	var launch := PackedVector2Array([
+		base(edge, 1, 0.08) + Vector2.UP * 54, Vector2(4600, 720),
+		Vector2(5060, 635), Vector2(5510, 608)
+	])
+	var depot := PackedVector2Array([
+		Vector2(5700, 652), Vector2(5980, 640), Vector2(6470, 640),
+		Vector2(6900, 722), base(edge, 2, 0.16) + Vector2.UP * 52
+	])
+	_deck(edge, launch, Spans.TIMBER)
+	_deck(edge, depot, Spans.TIMBER)
+	stop(edge, 1, "medicine", "fir_runner_kit", "", {"place": Land.foot(depot, 6190)})
+	stop(edge, 1, "patrol", "fir_log_watch", "", {"actor": "ConeRoller", "at": 0.81})
+
+	# The last hollow has a fast uninterrupted line over the patrol.
+	var high := PackedVector2Array([
+		base(edge, 5, 0.07) + Vector2.UP * 57, Vector2(17700, 651),
+		Vector2(18180, 574), Vector2(18600, 580), Vector2(19180, 694),
+		Vector2(19660, 827), base(edge, 5, 0.93) + Vector2.UP * 55
+	])
+	_deck(edge, high, Spans.TRESTLE)
+	edge.sections[5].high_run = high
+	stop(edge, 5, "patrol", "fir_basin_watch", "", {"actor": "SnowmanSoldier", "at": 0.64})
+
 
 func _pouch(edge: Dictionary, takeoff: Vector2, x: float) -> void:
 	for rail in edge.decks:

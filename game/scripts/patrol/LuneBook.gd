@@ -348,6 +348,20 @@ func _init() -> void:
 	_old_summit()
 
 	_earthshine()
+
+	patrol(routes.sidereal_stair, 1, 0.4, "MirrorSkater")
+	patrol(routes.two_meridians, 6, 0.4, "GaleFalcon")
+	patrol(routes.tilt_yard, 5, 0.5, "MirrorSkater")
+	patrol(routes.moss_gate, 2, 0.5, "MirrorSkater")
+	patrol(routes.blue_rise, 6, 0.5, "GaleFalcon")
+	patrol(routes.split_bark, 3, 0.6, "MirrorSkater")
+	patrol(routes.copper_arc, 0, 0.5, "GaleFalcon")
+	patrol(routes.white_bow, 5, 0.5, "MirrorSkater")
+	patrol(routes.crossing_ears, 4, 0.5, "GaleFalcon")
+	shelter(routes.old_mark, 2, 0.5)
+	sentinel(routes.evening_glass, 1, 0.5, "AstralPriestess", "dusk_glass_clear")
+	staff_paths(["MirrorSkater", "GaleFalcon"])
+
 	run_home("flag_fall", "旧旗雪脊", Vector2(5.29, 4.84), "old_summit", "old_mark", "pale_caldera", 6,
 		[bend(Land.MORAINE, CREST), bend(Land.WAVE, POSTS)])
 
@@ -450,7 +464,7 @@ func _waxing_dial() -> void:
 	var two_meridians := reach("two_meridians", "子午双道", Vector2(-2,2), 1, [
 		bend(Land.BELL, DRUM),bend(Land.MORAINE, CARVE,true),bend(Land.WEIR, FORK),bend(Land.HEADWALL, GLIDE),bend(Land.TWIN, DIVE),bend(Land.NARROW, HEADWIND),bend(Land.TUNNEL, TORCH)])
 	var evening_glass := reach("evening_glass", "昏星楼", Vector2(-1,2), -1, [
-		bend(Land.BANK, CARVE),bend(Land.FAN, FIR),bend(Land.WEIR, WINCH,true),bend(Land.SLIP, TORCH),bend(Land.MEADOW, POSTS),bend(Land.TUNNEL, TUNING),bend(Land.KNEE, GLIDE)])
+		bend(Land.BANK, CARVE),bend(Land.FAN, GLIDE),bend(Land.WEIR, WINCH,true),bend(Land.SLIP, TORCH),bend(Land.MEADOW, POSTS),bend(Land.TUNNEL, TUNING),bend(Land.KNEE, GLIDE)])
 	var tilt_yard := reach("tilt_yard", "准直庭", Vector2(-1,3), 3, [
 		bend(Land.SHELF, DIVE),bend(Land.WEIR, SHEPHERD),bend(Land.TWIN, RUSH),bend(Land.MORAINE, TRAVERSE),bend(Land.ICEFALL, DRUM,true),bend(Land.FAN, TORCH),bend(Land.MEADOW, BRIDGE)])
 	var pale_scale := reach("pale_scale", "银弧刻度", Vector2(-2,3), -1, [

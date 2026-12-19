@@ -7,6 +7,98 @@ enum Passage { CHUTE, MAIL_CAR, SKYLIGHT }
 var _plate: String
 var _archive: int
 
+# These are fixed encounters, not a roll on every entry. Their flags belong
+# to the room, so changing the species doesn't resurrect a cleared patrol.
+func patrol(room: Dictionary, section: int, along: float, actor: String) -> void:
+	assert(room.category == SIDE)
+	stop(room, section, "patrol", "watch_" + room.id, "", {"actor": actor, "at": along})
+
+
+func shelter(room: Dictionary, section: int, along: float) -> void:
+	assert(room.category == SIDE)
+	stop(room, section, "shelter", "rest_" + room.id, "", {"at": along})
+
+
+func sentinel(room: Dictionary, section: int, along: float, actor: String, flag: String) -> void:
+	assert(room.category == SIDE)
+	stop(room, section, "guard", flag, "", {"actor": actor, "at": along, "optional": true})
+
+
+# Fill the long unstaffed approaches only after fitting the doors, supplies
+# and hand-authored encounters. Use room-local marks, never a runtime roll.
+func staff_paths(roster: Array[String]) -> void:
+	for room in routes.values():
+		if room.category != SIDE and not (room.category == HIDDEN and room.width > 7500):
+			continue
+		var occupied: Array[float] = []
+		var types: Array[String] = []
+		for item in room.stops:
+			if item.kind in ["patrol", "guard", "shelter"]:
+				occupied.append(item.place.x)
+				types.append(item.get("actor", ""))
+		if room.stops.any(func(item): return item.kind == "guard"):
+			continue
+		var count := 1 if room.category == HIDDEN else clampi(roundi(room.width / 7900.0), 1, 3)
+		var sites := _clearings(room)
+		while occupied.size() < count:
+			var best := 0.0
+			var seat := Vector3.ZERO
+			for site: Vector4 in sites:
+				var distance := minf(site.x, room.width - site.x)
+				for prior in occupied:
+					distance = minf(distance, absf(site.x - prior))
+				if distance < 1300 or occupied.any(func(x): return absf(x - site.x) < 3700):
+					continue
+				var score := minf(distance, 7000) + site.w
+				if score > best:
+					best = score
+					seat = Vector3(site.x, site.y, site.z)
+			if best <= 0:
+				break
+			var slot := occupied.size()
+			var first := posmod(String(room.id).hash() + slot, roster.size())
+			var actor := roster[first]
+			for shift in roster.size():
+				var option := roster[(first + shift) % roster.size()]
+				if option not in types:
+					actor = option
+					break
+			occupied.append(seat.x)
+			types.append(actor)
+			stop(room, int(seat.y), "patrol", "trail_%s_%d" % [room.id, slot], "", {"at": seat.z, "actor": actor})
+
+
+func _clearings(room: Dictionary) -> Array[Vector4]:
+	var sites: Array[Vector4] = []
+	for i in room.sections.size():
+		var bend_data: Dictionary = room.sections[i]
+		if bend_data.has("signal") or bend_data.has("lower") or bend_data.has("steps") or bend_data.has("bridge") or bend_data.has("rise"):
+			continue
+		var obstacles: Array = []
+		match bend_data.act:
+			POSTS: obstacles = [0.24, 0.5, 0.76]
+			FIR, CREST: obstacles = [0.46]
+			CARVE, RUSH, GLIDE, HEADWIND: obstacles = [0.24, 0.76]
+			DIVE: obstacles = [0.22, 0.74]
+			TORCH: obstacles = [0.29, 0.76]
+			SHEPHERD, HANDOFF: obstacles = [0.5]
+			DRUM: obstacles = [0.33, 0.68]
+		for t: float in [0.12, 0.18, 0.32, 0.4, 0.5, 0.6, 0.68, 0.82, 0.88]:
+			if obstacles.any(func(u): return absf(u - t) * bend_data.length < 305):
+				continue
+			var foot := base(room, i, t)
+			var space := 3000.0
+			for obj in room.ports + room.stops:
+				space = minf(space, absf(foot.x - obj.place.x))
+			if space < 1200:
+				continue
+			var rise := 0.0
+			for dx in [-170, -85, 85, 170]:
+				rise = maxf(rise, absf(Land.foot(room.ground, foot.x + dx).y - foot.y))
+			if rise < 26:
+				sites.append(Vector4(foot.x, i, t, 0.4 * space - 80 * rise))
+	return sites
+
 func season(plate: String, backdrop: int) -> void:
 	_plate = plate
 	_archive = backdrop

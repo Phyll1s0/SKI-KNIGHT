@@ -290,6 +290,19 @@ func _init() -> void:
 	_rill_race()
 
 	_tidal_clock()
+
+	patrol(routes.boot_point, 1, 0.5, "IceCat")
+	patrol(routes.signal_hill, 4, 0.5, "SkyWatch")
+	patrol(routes.moor_line, 3, 0.5, "SwitchbackScout")
+	patrol(routes.blue_pump, 0, 0.5, "IceCat")
+	patrol(routes.spring_sill, 3, 0.4, "SwitchbackScout")
+	patrol(routes.pendulum, 6, 0.5, "SkyWatch")
+	patrol(routes.clock_cut, 1, 0.4, "IceCat")
+	patrol(routes.colour_pass, 1, 0.12, "SkyWatch")
+	shelter(routes.hour_house, 1, 0.5)
+	sentinel(routes.fog_hat, 1, 0.5, "GlacierGuard", "fog_hat_clear")
+	staff_paths(["IceCat", "SwitchbackScout", "SkyWatch"])
+
 	run_home("red_flume", "赤砂水道", Vector2(1.52, 4.47), "rill_race", "press_gate", "shingle", 4,
 		[bend(Land.WEIR, BRIDGE), bend(Land.BEND, GLIDE)])
 
