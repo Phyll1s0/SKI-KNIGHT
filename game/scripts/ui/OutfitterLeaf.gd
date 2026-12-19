@@ -103,12 +103,13 @@ func offer(item: String, effect: String, texture: Texture2D, cost: int, action: 
 	rows.append({"line":line,"buy":buy,"note":note,"token":token,"price":price,"cost":cost})
 	return buy
 
-func update_offer(index: int, available: bool, owned: bool) -> void:
+func update_offer(index: int, available: bool, owned: bool, limited := false) -> void:
 	var row := rows[index]
+	row.limited = limited
 	# A counter can offer a real purchase, but shouldn't print future tiers.
 	row.line.visible = available or owned
 	var can_buy: bool = available and not owned and GameManager.gold >= row.cost
-	row.note.text = "已持有" if owned else "金币不足"
+	row.note.text = ("售罄" if limited else "已持有") if owned else "金币不足"
 	row.note.visible = not can_buy
 	row.note.modulate = Color.WHITE if owned else Color("#ffbd96")
 	row.price.visible = not owned
@@ -141,11 +142,14 @@ func refresh_focus() -> void:
 	var samples := swatches[-1]
 	for i in stock.size():
 		var row: Dictionary = stock[i]
+		row.line.pivot_offset.x = 940
+		row.line.scale = Vector2.ONE * minf(1.0, step / 102.0)
 		row.line.position.y = 345 + (i - (stock.size()-1) * 0.5) * step
 		var buy: Button = row.buy
 		if buy.disabled:
 			continue
-		if last == null:
+		# Don't put an expensive optional purchase under the default confirm.
+		if last == null and not row.limited:
 			first = buy
 		buy.focus_neighbor_left = buy.get_path_to(samples) if pattern.visible else NodePath()
 		buy.focus_neighbor_top = buy.get_path_to(last) if last else NodePath()

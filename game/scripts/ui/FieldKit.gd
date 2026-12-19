@@ -150,12 +150,19 @@ func _show_page(which: Page) -> void:
 				_move_tile(skill)
 	elif page == Page.GEAR:
 		INK.set_title(heading, "雪具")
-		summary.text = "等级 %d     ·     生命  %d / %d     ·     基础攻击  %d" % [GameManager.player_level, GameManager.player_hp, GameManager.player_max_hp, GameManager.player_attack]
+		summary.text = "等级 %d     ·     生命  %d / %d     ·     静止剑伤  %d" % [GameManager.player_level, GameManager.player_hp, GameManager.player_max_hp, EquipmentManager.standing_cut()]
 		var next := GameManager.exp_needed_for_next_level()
 		if next > 0:
 			summary.text += "     ·     经验  %d / %d" % [GameManager.player_exp,next]
 		for slot: EquipmentManager.Slot in EquipmentManager.worn_slots():
-			_tile(EquipmentManager.gear_icon(slot), EquipmentManager.gear_name(slot), "")
+			var effect := ""
+			if slot == EquipmentManager.Slot.SNOWBOARD:
+				effect = "雪势过金线，刹车可蓄势"
+				if EquipmentManager.refit_rank(slot):
+					effect = "雪势一档 / 二档剑伤  " + EquipmentManager.board_cut_text()
+			elif slot == EquipmentManager.Slot.SWORD and EquipmentManager.refit_rank(slot):
+				effect = "锻造加成  " + EquipmentManager.refit_effect(slot)
+			_tile(EquipmentManager.gear_icon(slot), EquipmentManager.gear_name(slot), effect)
 			var button := strip.get_child(-1) as Button
 			button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 			button.pressed.connect(details.open.bind(slot))
@@ -214,7 +221,7 @@ func _tile(icon: Texture2D, title: String, description: String,
 	tile.focus_entered.connect(func():
 		_selected = tile.get_index()
 		INK.set_title(caption, title)
-		detail.text = "雪势过金线，刹车可蓄势" if page == Page.GEAR else description
+		detail.text = description
 		if points > 0:
 			summary.text = "%s   ·   占 %d 格      誓位   %d / %d   ·   营火旁装配" % [category, points, SnowOathManager.get_used_capacity(), SnowOathManager.get_capacity()]
 	)

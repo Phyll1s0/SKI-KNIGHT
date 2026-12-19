@@ -326,6 +326,7 @@ safe_side = 1
 [node name="WorkshopMerchantBossApproach" parent="." instance=ExtResource("13")]
 position = Vector2(3510, 231)
 shop_name = "风门前庭·避风匠棚"
+steel_stock = "wind_steel_bought"
 shop_role = 1
 has_bench = true
 

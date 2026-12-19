@@ -193,7 +193,10 @@ func _check_cut() -> void:
 	var a = _actor("IceTurret",64)
 	var b = _actor("IceTurret",78)
 	hp = a.hp
+	var plain: int = rider._get_attack_damage_value()
+	GameManager.set_story_flag("refit_sword_1")
 	var damage: int = rider._get_attack_damage_value()
+	_expect(damage == plain + 2 and damage == EquipmentManager.standing_cut(), "tempered cut matches the kit")
 	Input.action_press("attack")
 	await _frames(7)
 	Input.action_release("attack")
@@ -206,6 +209,7 @@ func _check_cut() -> void:
 	await _frames(6)
 	_expect(a.hp == hp - damage and b.hp == hp - damage and not rider.attack_area.monitoring,
 		"strike lag cannot extend damage or tick twice: " + str([a.hp,b.hp,hp,damage,rider.attack_area.monitoring]))
+	GameManager.set_story_flag("refit_sword_1", false)
 	await _frames(24)
 	Input.action_press("attack")
 	await _frames(8)

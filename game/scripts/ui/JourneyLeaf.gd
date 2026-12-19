@@ -138,7 +138,7 @@ func _draw_kit() -> void:
 	for old in loadout.get_children(): old.free()
 	var gear := EquipmentManager.worn_slots()
 	for i in gear.size():
-		var x := 938 + (i - (gear.size() - 1) * 0.5) * 116
+		var x := 938 + (i - (gear.size() - 1) * 0.5) * minf(116, 500.0 / gear.size())
 		Book.image(loadout,EquipmentManager.gear_icon(gear[i]),Rect2(x-41,332,83,76))
 		Book.label(loadout,EquipmentManager.gear_name(gear[i]),Rect2(x-57,406,114,32),18,INK.IVORY,HORIZONTAL_ALIGNMENT_CENTER)
 	var skills := PackedStringArray()

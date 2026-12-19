@@ -2,6 +2,7 @@ extends "res://tests/SkiTraversalAudit.gd"
 
 const Pack := preload("res://scripts/systems/TrailPack.gd")
 const BOARD := EquipmentManager.Slot.SNOWBOARD
+const SWORD := EquipmentManager.Slot.SWORD
 const HELMET := EquipmentManager.Slot.HELMET
 const LENS := EquipmentManager.Slot.GOGGLES
 const SUIT := EquipmentManager.Slot.SUIT
@@ -67,12 +68,12 @@ func _gear_roundtrip() -> void:
 	for i in range(1, SaveSystem.SLOT_COUNT + 1):
 		SaveSystem.select_slot(i)
 		SaveSystem.save()
-		for slot in EquipmentManager.Slot.values():
+		for slot in EquipmentManager.REFITS:
 			EquipmentManager.unequip(slot)
 		var disk := SaveSystem._read_slot()
 		SaveSystem.apply_progress(disk, true)
 		_expect(_bonuses() == effects, "gear bonuses survive disk slot " + str(i))
-		for slot in EquipmentManager.Slot.values():
+		for slot in EquipmentManager.REFITS:
 			var worn: Variant = EquipmentManager.equipment_level[slot]
 			var owned: Variant = EquipmentManager.unlocked_level[slot]
 			_expect(worn is int and worn == equipped[slot], "integer worn level")
@@ -104,7 +105,8 @@ func _check_fitted_pages() -> void:
 	bench.slots[BOARD].pressed.emit()
 	var page := bench.details
 	await _frames(4)
-	_expect(page.rows.get_child_count() == 4 and page.rows.get_rect().end.y + 8 <= page.leave.position.y,
+	_expect(page.rows.get_child_count() == 5 and "+8 / +12" in _effects(page)
+		and page.rows.get_rect().end.y + 8 <= page.leave.position.y,
 		"all fitted effects fit above return")
 	_expect("极速 850" in _effects(page) and "平行式" not in _effects(page) and "→" not in _effects(page),
 		"the board reads the current speed, not a progression chart")
@@ -144,9 +146,101 @@ func _check_fitted_pages() -> void:
 		is_equal_approx(EquipmentManager.knockback_received_multiplier(), 0.24),
 		"reading back a fitted helmet matches actual knockback")
 	shop.use_focused()
+	await _temper(artisan, get_tree().current_scene.get_node("Player"))
 	shop.use_focused()
 	_expect(not get_tree().paused, "leave the workshop")
 	bench.free()
+
+func _cuts(p) -> Array:
+	var cuts := []
+	var old: Vector2 = p.velocity
+	p._strike_speed = 0.0
+	for ratio in [0.0, 0.65, -0.9]:
+		p.velocity.x = ratio * p.max_ski_speed
+		cuts.append(p._get_attack_damage_value())
+	p.velocity.x = 0
+	p._strike_speed = 0.9 * p.max_ski_speed
+	cuts.append(p._get_attack_damage_value())
+	p._strike_speed = 0.0
+	p.velocity = old
+	return cuts
+
+func _temper(artisan, p) -> void:
+	GameManager.gold = 800
+	_expect(not EquipmentManager.refit(SWORD), "gold cannot bypass the first crossing")
+	var ranged: int = p._get_ice_blade_damage_value()
+	for i in range(1, 5):
+		GameManager.set_story_flag("refit_wax_%d" % i, false)
+	var base := _cuts(p)
+	for i in range(1, 5):
+		GameManager.set_story_flag("refit_wax_%d" % i)
+		_expect(_cuts(p) == [base[0], base[1]+2*i, base[2]+3*i, base[3]+3*i],
+			"wax only rewards moving or banked cuts, pass " + str(i))
+	GameManager.set_story_flag("forest_post_passed")
+	GameManager.gold = 59
+	artisan._list()
+	artisan.choices[SWORD].pressed.emit()
+	_expect(artisan.confirm.disabled and not EquipmentManager.refit(SWORD)
+		and GameManager.gold == 59 and Pack.contents().frost_iron.amount == 1, "short a coin, no temper")
+	artisan.back()
+	GameManager.gold = 800
+	artisan.choices[SWORD].pressed.emit()
+	artisan.confirm.pressed.emit()
+	await _frames(4)
+	var clip = get_tree().get_first_node_in_group("gear_reveal")
+	_expect(clip != null and "+2" in clip.gain and GameManager.gold == 740
+		and not Pack.contents().has("frost_iron"), "first temper spends one iron and 60 coins")
+	await _frames(240)
+	var legacy := SaveSystem._read_slot()
+	legacy.story_flags.erase("spent_steel_1")
+	SaveSystem.apply_progress(legacy, true)
+	_expect(EquipmentManager.refit_rank(SWORD) == 1 and Pack.contents().frost_iron.amount == 1,
+		"legacy gold-only temper never bills the old save")
+	SaveSystem.apply_progress(SaveSystem._read_slot(), true)
+	var sources := [["rime_works_passed"], ["wind_abbey_passed", "kiln_bell_quiet"],
+		["chime_fault_passed", "moon_traverse_passed", "bone_scale_still"]]
+	for i in 3:
+		_expect(not EquipmentManager.refit(SWORD), "each lock caps the forge")
+		GameManager.set_story_flag("boss%d_defeated" % (i + 1))
+		var purse := GameManager.gold
+		artisan._list()
+		artisan.choices[SWORD].pressed.emit()
+		_expect(artisan.confirm.disabled and artisan.confirm.text == "霜铁不足"
+			and not EquipmentManager.refit(SWORD) and GameManager.gold == purse, "coins alone cannot buy a rank")
+		artisan.back()
+		for flag in sources[i]:
+			GameManager.set_story_flag(flag)
+			GameManager.set_story_flag(flag)
+		_expect(Pack.contents().frost_iron.amount == i + 2 and EquipmentManager.refit(SWORD)
+			and not Pack.contents().has("frost_iron"), "exact iron cost, no store required")
+		_expect(GameManager.gold == purse - [140, 240, 360][i], "exact fee for pass " + str(i + 2))
+	SaveSystem.apply_progress(SaveSystem._read_slot(), true)
+	_expect(GameManager.gold == 0 and not EquipmentManager.can_refit(SWORD), "four tempers survive reload")
+	_expect(_cuts(p) == [base[0]+8, base[1]+16, base[2]+20, base[3]+20]
+		and p._get_ice_blade_damage_value() == ranged, "flat melee bonus once; projectiles unchanged")
+	artisan.choices[SWORD].pressed.emit()
+	_expect("+8" in _effects(artisan.details) and str(base[0]+8) in _effects(artisan.details), "actual standing cut")
+	artisan.back()
+
+func _stock(shop, price: int) -> void:
+	var flags := GameManager.story_flags.duplicate()
+	var purse := GameManager.gold
+	GameManager.gold = 1000
+	for id in EquipmentManager.CROSSINGS + EquipmentManager.KEEPER_FLAGS:
+		GameManager.set_story_flag(id)
+	if price == 380:
+		GameManager.set_story_flag("glacier_steel_bought")
+	_expect(shop._purchase(shop.IRON) and GameManager.gold == 1000 - price, "one stock unit at " + shop.shop_name)
+	SaveSystem.apply_progress(SaveSystem._read_slot(), true)
+	_expect(not shop._purchase(shop.IRON) and GameManager.gold == 1000 - price
+		and Pack.contents().frost_iron.amount == (10 if price == 380 else 9), "stock does not respawn on load")
+	GameManager.set_story_flag(shop.steel_stock, false)
+	for id in EquipmentManager.SIDE_KEEPERS:
+		GameManager.set_story_flag(id)
+	_expect(not shop._purchase(shop.IRON) and Pack.contents().frost_iron.amount == 10, "no surplus sale")
+	GameManager.story_flags = flags
+	GameManager.gold = purse
+	SaveSystem.save()
 
 func _walk_to_exit(direction := "move_right") -> bool:
 	Input.action_press(direction)
@@ -291,7 +385,7 @@ func _run() -> void:
 	artisan.confirm.pressed.emit()
 	artisan.confirm.pressed.emit()
 	var clip = get_tree().get_first_node_in_group("gear_reveal")
-	_expect(clip != null and "+15%" in clip.gain and "→" not in clip.gain, "show only the gain just applied")
+	_expect(clip != null and "+15%" in clip.gain and "+2 / +3" in clip.gain and "→" not in clip.gain, "show only the gain just applied")
 	_expect(EquipmentManager.refit_bonus(BOARD) == 15 and not EquipmentManager.refit(BOARD)
 		and not EquipmentManager.has_equipment(BOARD), "refitting never unlocks the shop board")
 	await _watch_upgrade("初行双板")
@@ -374,6 +468,10 @@ func _run() -> void:
 	for stage in ["TestMap", "GlacierMaze", "BlizzardHighlands", "IceCave", "SnowyPeak"]:
 		SceneManager.go_to("res://scenes/maps/%s.tscn" % stage)
 		await _frames(65)
+		if stage == "GlacierMaze":
+			_stock(get_tree().current_scene.get_node("ShopMerchant"), 320)
+		elif stage == "BlizzardHighlands":
+			_stock(get_tree().current_scene.get_node("WorkshopMerchantBossApproach"), 380)
 		for cache in get_tree().get_nodes_in_group("hidden_cache"):
 			if EquipmentManager.part_for_cache(cache.cache_id).is_empty():
 				continue

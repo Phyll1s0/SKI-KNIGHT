@@ -575,6 +575,7 @@ position = Vector2(250, 860)
 [node name="ShopMerchant" parent="." instance=ExtResource("12")]
 position = Vector2(466, 860)
 shop_role = 0
+steel_stock = "glacier_steel_bought"
 
 [node name="SavePoint3" parent="." instance=ExtResource("9")]
 position = Vector2(2740, 836)

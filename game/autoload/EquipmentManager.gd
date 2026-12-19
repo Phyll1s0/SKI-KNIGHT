@@ -2,10 +2,22 @@ extends Node
 # EquipmentManager — Autoload
 # 管理所有装备的持有状态和效果加成
 
-const SLOT_NAMES := {Slot.HELMET: "雪盔", Slot.GOGGLES: "雪镜", Slot.SNOWBOARD: "双板", Slot.SUIT: "雪服"}
+const SLOT_NAMES := {Slot.HELMET: "雪盔", Slot.GOGGLES: "雪镜", Slot.SNOWBOARD: "双板", Slot.SUIT: "雪服", Slot.SWORD: "巡山剑"}
 
 # ── 装备槽枚举 ────────────────────────────────────────────
-enum Slot { HELMET, GOGGLES, SNOWBOARD, SUIT }
+enum Slot { HELMET, GOGGLES, SNOWBOARD, SUIT, SWORD }
+const KIT_ORDER: Array[Slot] = [Slot.SNOWBOARD, Slot.HELMET, Slot.GOGGLES, Slot.SUIT, Slot.SWORD]
+
+# The sword is always carried. Only its temper is saved, never a droppable item.
+const TEMPER_FEES := [60, 140, 240, 360]
+const TEMPER_DAMAGE := 2
+const KEEPER_FLAGS := ["boss1_defeated", "boss2_defeated", "boss3_defeated"]
+const STEEL := "霜铁"
+const CROSSINGS := ["forest_post_passed", "rime_works_passed", "wind_abbey_passed",
+	"chime_fault_passed", "moon_traverse_passed"]
+const SIDE_KEEPERS := ["kiln_bell_quiet", "fog_hat_clear", "cloister_sail_furled",
+	"bone_scale_still", "dusk_glass_clear"]
+const STEEL_STOCK := {"glacier_steel_bought": 320, "wind_steel_bought": 380}
 
 # Each opened cache supplies one part. Deriving stock from the existing flags
 # also credits old saves, without giving out the gold or trail reward twice.
@@ -22,10 +34,10 @@ const REFITS := {
 		"sources":{"well_vane_part":"帆轴天窗", "well_lune_part":"月弧天台"}},
 }
 const BOARD_REFITS := [
-	{"wax":1, "fee":0, "bonus":15},
-	{"wax":1, "fee":0, "bonus":30},
-	{"wax":2, "fee":90, "bonus":38},
-	{"wax":3, "fee":150, "bonus":45},
+	{"wax":1, "fee":0, "bonus":15, "cut":2, "rush":3},
+	{"wax":1, "fee":0, "bonus":30, "cut":4, "rush":6},
+	{"wax":2, "fee":90, "bonus":38, "cut":6, "rush":9},
+	{"wax":3, "fee":150, "bonus":45, "cut":8, "rush":12},
 ]
 const BASE_SKI_SPEED := 580
 
@@ -54,6 +66,9 @@ func gear_name(slot: Slot) -> String:
 	return SLOT_NAMES[slot]
 
 func gear_icon(slot: Slot) -> AtlasTexture:
+	if slot == Slot.SWORD:
+		const Folio := preload("res://scripts/ui/FieldFolio.gd")
+		return Folio.icon(Folio.STEEL)
 	var icon := AtlasTexture.new()
 	icon.filter_clip = true
 	if slot == Slot.SNOWBOARD:
@@ -79,10 +94,15 @@ func part_for_cache(cache_id: String) -> String:
 			return recipe.part
 	return ""
 
+func refit_id(slot: Slot) -> String:
+	return "sword" if slot == Slot.SWORD else REFITS[slot].id
+
 func _refit_flag(slot: Slot, rank: int) -> String:
-	return "refit_%s_%d" % [REFITS[slot].id, rank]
+	return "refit_%s_%d" % [refit_id(slot), rank]
 
 func refit_limit(slot: Slot) -> int:
+	if slot == Slot.SWORD:
+		return TEMPER_FEES.size()
 	return BOARD_REFITS.size() if slot == Slot.SNOWBOARD else 2
 
 func refit_rank(slot: Slot, flags: Dictionary = GameManager.story_flags) -> int:
@@ -91,7 +111,37 @@ func refit_rank(slot: Slot, flags: Dictionary = GameManager.story_flags) -> int:
 			return rank
 	return 0
 
+func _ready() -> void:
+	GameManager.story_flag_changed.connect(_on_steel_found)
+
+func _on_steel_found(flag: String, value: bool) -> void:
+	if not value or (flag not in CROSSINGS and flag not in KEEPER_FLAGS and flag not in SIDE_KEEPERS):
+		return
+	if _steel_balance() <= steel_needed():
+		NotificationManager.show_item_acquired(STEEL, "")
+
+# Old gold-only tempers have a rank but no debit. Never charge them retroactively.
+func _steel_balance() -> int:
+	var amount := 0
+	for sources in [CROSSINGS, KEEPER_FLAGS, SIDE_KEEPERS, STEEL_STOCK]:
+		for flag in sources:
+			if GameManager.has_story_flag(flag):
+				amount += 1
+	for rank in range(1, refit_rank(Slot.SWORD) + 1):
+		if GameManager.has_story_flag("spent_steel_%d" % rank):
+			amount -= rank
+	return amount
+
+func steel_needed() -> int:
+	# Cap the stack at the sum of unmade tempers, not just the next pass.
+	var need := 0
+	for rank in range(refit_rank(Slot.SWORD) + 1, refit_limit(Slot.SWORD) + 1):
+		need += rank
+	return need
+
 func parts_available(slot: Slot) -> int:
+	if slot == Slot.SWORD:
+		return clampi(_steel_balance(), 0, steel_needed())
 	var count := 0
 	for source: String in REFITS[slot].sources:
 		if GameManager.has_story_flag(source):
@@ -108,21 +158,33 @@ func parts_required(slot: Slot) -> int:
 	var rank := refit_rank(slot)
 	if rank >= refit_limit(slot):
 		return 0
+	if slot == Slot.SWORD:
+		return rank + 1 if rank < temper_limit() else 0
 	return BOARD_REFITS[rank].wax if slot == Slot.SNOWBOARD else 1
 
+func temper_limit() -> int:
+	for i in range(KEEPER_FLAGS.size() - 1, -1, -1):
+		if GameManager.has_story_flag(KEEPER_FLAGS[i]):
+			return i + 2
+	return int(GameManager.has_story_flag("forest_post_passed") or GameManager.has_story_flag("kiln_bell_quiet"))
+
 func refit_equipped(slot: Slot) -> bool:
+	if slot == Slot.SWORD:
+		return temper_limit() > 0 or refit_rank(slot) > 0
 	return slot == Slot.SNOWBOARD or has_equipment(slot)
 
 # The starter pair is always worn, even before the first purchase.
 func worn_slots() -> Array[Slot]:
 	var worn: Array[Slot] = []
-	for slot: Slot in REFITS:
+	for slot: Slot in KIT_ORDER:
 		if refit_equipped(slot):
 			worn.append(slot)
 	return worn
 
 func refit_effect(slot: Slot) -> String:
 	var value := refit_bonus(slot)
+	if slot == Slot.SWORD:
+		return "+%d" % value if value else ""
 	if slot == Slot.HELMET:
 		value = roundi(100 * (1.0 - knockback_received_multiplier()))
 	elif slot == Slot.GOGGLES:
@@ -136,6 +198,8 @@ func can_refit(slot: Slot) -> bool:
 	return refit_equipped(slot) and need > 0 and parts_available(slot) >= need
 
 func refit_fee(slot: Slot) -> int:
+	if slot == Slot.SWORD:
+		return TEMPER_FEES[refit_rank(slot)] if parts_required(slot) else 0
 	if slot == Slot.SNOWBOARD:
 		var rank := refit_rank(slot)
 		return BOARD_REFITS[rank].fee if rank < BOARD_REFITS.size() else 0
@@ -149,13 +213,29 @@ func refit(slot: Slot) -> bool:
 		return false
 	if fee > 0:
 		GameManager.add_gold(-fee)
-	GameManager.set_story_flag(_refit_flag(slot, refit_rank(slot) + 1))
-	equipment_changed.emit(slot, equipment_level[slot])
+	var rank := refit_rank(slot) + 1
+	if slot == Slot.SWORD:
+		GameManager.set_story_flag("spent_steel_%d" % rank)
+	GameManager.set_story_flag(_refit_flag(slot, rank))
+	equipment_changed.emit(slot, rank if slot == Slot.SWORD else equipment_level[slot])
 	SaveSystem.save()
 	return true
 
+func standing_cut() -> int:
+	return roundi(GameManager.player_attack * (1.0 + attack_damage_bonus())) + refit_bonus(Slot.SWORD)
+
+func board_cut(tier: int, rank := refit_rank(Slot.SNOWBOARD)) -> int:
+	if tier < 1 or rank == 0:
+		return 0
+	return BOARD_REFITS[rank - 1].rush if tier >= 2 else BOARD_REFITS[rank - 1].cut
+
+func board_cut_text(rank := refit_rank(Slot.SNOWBOARD)) -> String:
+	return "+%d / +%d" % [board_cut(1, rank), board_cut(2, rank)]
+
 func refit_bonus(slot: Slot) -> int:
 	var rank := refit_rank(slot)
+	if slot == Slot.SWORD:
+		return rank * TEMPER_DAMAGE
 	if rank == 0 or not refit_equipped(slot):
 		return 0
 	return BOARD_REFITS[rank - 1].bonus if slot == Slot.SNOWBOARD else rank * int(REFITS[slot].step)
@@ -180,23 +260,28 @@ signal equipment_changed(slot: int, level: int)
 
 # ── 获取装备 ───────────────────────────────────────────────
 func equip(slot: Slot, level: int = 1) -> void:
+	if slot == Slot.SWORD: return
 	equipment_level[slot] = level
 	unlocked_level[slot] = max(unlocked_level.get(slot, 0), level)
 	equipment_changed.emit(slot, level)
 
 func unequip(slot: Slot) -> void:
+	if slot == Slot.SWORD: return
 	equipment_level[slot] = 0
 	equipment_changed.emit(slot, 0)
 
 func upgrade(slot: Slot) -> void:
+	if slot == Slot.SWORD: return
 	equipment_level[slot] += 1
 	unlocked_level[slot] = max(unlocked_level.get(slot, 0), equipment_level[slot])
 	equipment_changed.emit(slot, equipment_level[slot])
 
 func has_equipment(slot: Slot, min_level: int = 1) -> bool:
+	if slot == Slot.SWORD: return refit_rank(slot) >= min_level
 	return equipment_level[slot] >= min_level
 
 func has_unlocked(slot: Slot, min_level: int = 1) -> bool:
+	if slot == Slot.SWORD: return has_equipment(slot, min_level)
 	return unlocked_level.get(slot, 0) >= min_level
 
 

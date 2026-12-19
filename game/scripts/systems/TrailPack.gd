@@ -31,12 +31,14 @@ const KEEPSAKES := [
 	"back_mountain_echo", "back_mountain_crown", GameManager.HOME_COMPASS,
 ]
 const PART_ART := {
+	Slot.SWORD: "frost_iron",
 	Slot.SNOWBOARD: "hidden_cache_entry_valley_upper",
 	Slot.HELMET: "hidden_cache_glacier_lock",
 	Slot.GOGGLES: "hidden_cache_glacier_archive",
 	Slot.SUIT: "well_vane_part",
 }
 const PART_TEXT := {
+	Slot.SWORD: "敲去旧齿轮上的冰，断口泛着一层蓝光。\n匠人用它重锻巡山剑。",
 	Slot.SNOWBOARD: "蜡面留着两道弧，跟板刃一样弯。",
 	Slot.HELMET: "帽沿里衬的软绒。按下去，慢慢又鼓了起来。",
 	Slot.GOGGLES: "磨得很薄，隔着它能看清雪花的尖角。",
@@ -53,6 +55,9 @@ static func contents() -> Dictionary:
 		if amount > 0:
 			var recipe: Dictionary = EquipmentManager.REFITS[slot]
 			stacks[recipe.id] = _item(recipe.part, PART_ART[slot], PART_TEXT[slot], amount)
+	var iron := EquipmentManager.parts_available(Slot.SWORD)
+	if iron > 0:
+		stacks.frost_iron = _item(EquipmentManager.STEEL, PART_ART[Slot.SWORD], PART_TEXT[Slot.SWORD], iron)
 	if Reward.has_part(Slot.SUIT):
 		stacks.pattern = _item(NotificationManager.PATTERN, "", "袖口折了两道，里面还留着师父的针脚。", 1)
 	if Reward.has_part(Slot.GOGGLES):

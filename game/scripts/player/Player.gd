@@ -318,23 +318,31 @@ func _strike_flow() -> float:
 func _get_attack_damage_value() -> int:
 	var speed_bonus: int = int(maxf(absf(velocity.x), _strike_speed) / 50.0)
 	var equipment_mult: float = 1.0 + EquipmentManager.attack_damage_bonus()
-	var snowflow_mult := _flow_multiplier(_strike_flow())
+	var tier := _flow_tier(_strike_flow())
+	var snowflow_mult := _flow_multiplier(tier)
 	var oath_mult := SnowOathManager.get_snowflow_melee_multiplier() if snowflow_mult > 1.0 else 1.0
 	if not is_on_floor() and SnowOathManager.is_equipped("sail_edge"):
 		oath_mult *= 1.12
-	return int(round(float(attack_damage + speed_bonus) * equipment_mult * snowflow_mult * oath_mult))
+	# Flat smith bonuses are applied once, before the target's own defenses.
+	var cut := roundi(float(attack_damage + speed_bonus) * equipment_mult * snowflow_mult * oath_mult)
+	return cut + EquipmentManager.refit_bonus(EquipmentManager.Slot.SWORD) + EquipmentManager.board_cut(tier)
 
 func get_snowflow_ratio() -> float:
 	return clampf(absf(velocity.x) / maxf(max_ski_speed, 1.0), 0.0, 1.0)
 
 func get_snowflow_damage_multiplier() -> float:
-	return _flow_multiplier(get_snowflow_ratio())
+	return _flow_multiplier(_flow_tier(get_snowflow_ratio()))
 
-func _flow_multiplier(ratio: float) -> float:
+func _flow_tier(ratio: float) -> int:
 	if ratio >= SnowOathManager.get_snowflow_tier_two_ratio():
-		return _SNOWFLOW_TIER_TWO_DAMAGE_MULT
+		return 2
 	if ratio >= SnowOathManager.get_snowflow_tier_one_ratio():
-		return _SNOWFLOW_TIER_ONE_DAMAGE_MULT
+		return 1
+	return 0
+
+func _flow_multiplier(tier: int) -> float:
+	if tier == 2: return _SNOWFLOW_TIER_TWO_DAMAGE_MULT
+	if tier == 1: return _SNOWFLOW_TIER_ONE_DAMAGE_MULT
 	return 1.0
 
 func _get_ice_blade_damage_value() -> int:

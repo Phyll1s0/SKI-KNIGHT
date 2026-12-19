@@ -11,7 +11,8 @@ const Pack := preload("res://scripts/systems/TrailPack.gd")
 const Reveal := preload("res://scripts/ui/GearReveal.gd")
 const Slot := EquipmentManager.Slot
 const VOICE := {
-	Slot.SNOWBOARD: "「蜡顺着板刃走。\n这样转弯，脚下就听话了。」",
+	Slot.SNOWBOARD: "「板刃咬住雪，\n出剑就能借上这股劲。」",
+	Slot.SWORD: "「旧绞盘的霜铁，正好补剑刃。」",
 	Slot.HELMET: "「多垫一层软绒，\n撞上什么，也能少退两步。」",
 	Slot.GOGGLES: "「我替你把焦点往远处挪一点。\n试试，剑尖还差多远？」",
 	Slot.SUIT: "「银线藏在衣缝里。\n挨一下，力气就散开了。」",
@@ -92,26 +93,29 @@ func _list() -> void:
 	elif selected not in worn:
 		selected = worn[0]
 	var step := minf(141.0, 408.0 / worn.size())
+	var h := minf(100, step - 2)
 	for i in worn.size():
 		var slot := worn[i]
 		var y := 343 + (i - (worn.size() - 1) * 0.5) * step
-		var button := Book.button(shelf, "", Rect2(688, y - 50, 504, 100), _choose.bind(slot))
-		button.name = EquipmentManager.REFITS[slot].id
+		var button := Book.button(shelf, "", Rect2(688, y - h / 2, 504, h), _choose.bind(slot))
+		button.name = EquipmentManager.refit_id(slot)
 		choices[slot] = button
-		Book.image(button, EquipmentManager.gear_icon(slot), Rect2(36, 5, 90, 90))
-		Book.label(button, EquipmentManager.gear_name(slot), Rect2(144, 5, 191, 90), 25, Ink.IVORY)
+		Book.image(button, EquipmentManager.gear_icon(slot), Rect2(86 - h / 2, 5, h - 10, h - 10))
+		Book.label(button, EquipmentManager.gear_name(slot), Rect2(144, 0, 191, h), 25, Ink.IVORY)
 		var can_work := slot in ready
-		var verb := Book.label(button, "改良" if can_work else "查看",
-			Rect2(331, 5, 117, 90), 22, Ink.GOLD if can_work else Book.SOFT, HORIZONTAL_ALIGNMENT_CENTER)
+		var need := EquipmentManager.parts_required(slot)
+		var action := "锻剑" if slot == Slot.SWORD else "改良"
+		var verb := Book.label(button, action if can_work else "查看",
+			Rect2(331, 0, 117, h), 22, Ink.GOLD if can_work else Book.SOFT, HORIZONTAL_ALIGNMENT_CENTER)
 		button.focus_entered.connect(_select.bind(slot))
 		button.mouse_entered.connect(button.grab_focus)
-		if can_work:
-			Spread.illustrate(Book.image(button, null, Rect2(310, 27, 46, 46)), Pack.PART_ART[slot])
+		if can_work and slot != Slot.SWORD:
+			Spread.illustrate(Book.image(button, null, Rect2(310, h / 2 - 23, 46, 46)), Pack.PART_ART[slot])
 			verb.position.x += 22
-		elif EquipmentManager.parts_required(slot) > 1:
-			var stock := "%d / %d" % [EquipmentManager.parts_available(slot), EquipmentManager.parts_required(slot)]
-			Spread.illustrate(Book.image(button, null, Rect2(274, 31, 38, 38)), Pack.PART_ART[slot])
-			Book.label(button, stock, Rect2(317, 5, 62, 90), 18, Book.SOFT)
+		elif need > 1 or (slot == Slot.SWORD and need > 0):
+			var stock := "%d / %d" % [EquipmentManager.parts_available(slot), need]
+			Spread.illustrate(Book.image(button, null, Rect2(274, h / 2 - 19, 38, 38)), Pack.PART_ART[slot])
+			Book.label(button, stock, Rect2(317, 0, 62, h), 18, Book.SOFT)
 			verb.position.x += 34
 	choices[selected].grab_focus()
 	_select(selected)
@@ -128,26 +132,38 @@ func _choose(slot: EquipmentManager.Slot) -> void:
 		return
 	_select(slot)
 	shelf.hide()
-	if not EquipmentManager.can_refit(slot):
+	var need := EquipmentManager.parts_required(slot)
+	if not EquipmentManager.can_refit(slot) and not (slot == Slot.SWORD and need > 0):
 		page.hide()
 		details.open(slot)
 		return
 	Ink.set_title(title, EquipmentManager.gear_name(slot))
 	gear.texture = EquipmentManager.gear_icon(slot)
+	part.show()
+	cost.position.x = 918
+	cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	Spread.illustrate(part, Pack.PART_ART[slot])
-	cost.text = EquipmentManager.REFITS[slot].part
-	var need := EquipmentManager.parts_required(slot)
-	if need > 1:
-		cost.text += " ×%d" % need
-	cost.add_theme_font_size_override("font_size", 22 if need > 1 else 25)
+	if slot == Slot.SWORD:
+		cost.text = "%s  %d / %d" % [EquipmentManager.STEEL, EquipmentManager.parts_available(slot), need]
+	else:
+		cost.text = EquipmentManager.REFITS[slot].part
+		if need > 1:
+			cost.text += " ×%d" % need
+	cost.add_theme_font_size_override("font_size", 22 if need > 1 or slot == Slot.SWORD else 25)
 	var fee := EquipmentManager.refit_fee(slot)
+	voice.text = VOICE[slot]
+	if slot == Slot.SNOWBOARD:
+		voice.text = "「板刃咬住雪，出剑就能借力。」\n改良后 · 雪势剑伤  " + EquipmentManager.board_cut_text(EquipmentManager.refit_rank(slot) + 1)
+	elif slot == Slot.SWORD:
+		voice.text += "\n本次剑伤 +%d" % EquipmentManager.TEMPER_DAMAGE
 	if fee:
 		cost.text += " · %d 金" % fee
-		voice.text = VOICE[slot] + "\n持有  %d 金" % GameManager.gold
-	confirm.disabled = GameManager.gold < fee
-	confirm.text = "金币不足" if confirm.disabled else "改良"
-	if not fee:
-		voice.text = VOICE[slot]
+		voice.text += "\n持有  %d 金" % GameManager.gold
+	var short := EquipmentManager.parts_available(slot) < need
+	confirm.disabled = short or GameManager.gold < fee
+	confirm.text = "锻剑" if slot == Slot.SWORD else "改良"
+	if confirm.disabled:
+		confirm.text = "霜铁不足" if short else "金币不足"
 	fitting.show()
 	(cancel if confirm.disabled else confirm).grab_focus()
 
@@ -161,6 +177,8 @@ func _order() -> void:
 	gear.texture = Book.pin("pathfinding_bell")
 	Ink.set_title(title, order.title)
 	voice.text = "「挂在你家的旧铃旁。\n敲一声，它也跟着唱。」"
+	cost.position.x = 818
+	cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cost.text = "工钱  %d 金" % order.fee
 	voice.text += "\n持有  %d 金" % GameManager.gold
 	confirm.disabled = GameManager.gold < order.fee
@@ -180,7 +198,10 @@ func _fit() -> void:
 	if not EquipmentManager.refit(slot):
 		_list()
 		return
-	var gain := "%s    %s" % [EquipmentManager.REFITS[slot].stat, EquipmentManager.refit_effect(slot)]
+	var stat: String = "近战剑伤" if slot == Slot.SWORD else EquipmentManager.REFITS[slot].stat
+	var gain := "%s    %s" % [stat, EquipmentManager.refit_effect(slot)]
+	if slot == Slot.SNOWBOARD:
+		gain = "雪势一档 / 二档剑伤  %s    ·    %s" % [EquipmentManager.board_cut_text(), gain]
 	_list()
 	Reveal.play(self, slot, EquipmentManager.gear_name(slot), gain)
 

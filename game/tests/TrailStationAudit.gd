@@ -101,7 +101,7 @@ func _run() -> void:
 			_expect(InteractionFocus.focused == target and not target.prompt_label.visible, "rider finds the sled by its cargo")
 			_press_interact()
 			await _frames(3)
-			_expect(target.has_open_panel() and target.shop_panel.rows.size()==2 and get_tree().paused, "trader only lists stock sold here")
+			_expect(target.has_open_panel() and target.shop_panel.rows.size()==3 and get_tree().paused, "helmet, oath and one iron shipment")
 			var buy: Button = target.shop_panel.rows[0].buy
 			_expect(not buy.disabled and buy.has_focus(), "helmet can be bought at the sled")
 			await _test_outfitter(target, workshop)
@@ -113,6 +113,19 @@ func _run() -> void:
 			buy.pressed.emit()
 			_expect(GameManager.gold == 15 and EquipmentManager.has_equipment(EquipmentManager.Slot.HELMET),
 					"helmet sale removes its price and equips the rider")
+			GameManager.add_gold(304)
+			var stock: Dictionary = target.shop_panel.rows[-1]
+			_expect(stock.buy.disabled and not target._purchase(target.IRON) and GameManager.gold == 319,
+				"no partial purchase when short one coin")
+			GameManager.add_gold(1)
+			_expect(target.shop_panel.leave.has_focus() and stock.buy.visible, "no auto-buy on repeated confirm")
+			_pad_button(JOY_BUTTON_DPAD_UP)
+			await _frames(2)
+			_expect(stock.buy.has_focus(), "iron is reachable from the exit")
+			_pad_button(JOY_BUTTON_A)
+			await _frames(3)
+			_expect(GameManager.gold == 0 and stock.note.text == "售罄" and not target._purchase(target.IRON)
+				and SaveSystem._read_slot().story_flags.get("glacier_steel_bought", false), "one shipment, saved immediately")
 			_press_interact()
 			await _frames(3)
 			_expect(not target.has_open_panel() and not get_tree().paused, "rider returns to the track")

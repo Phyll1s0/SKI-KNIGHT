@@ -77,13 +77,17 @@ func _select(slot: EquipmentManager.Slot) -> void:
 	_effects(slot)
 	var effect := EquipmentManager.refit_effect(slot)
 	if not effect.is_empty():
-		_line(EquipmentManager.REFITS[slot].stat, effect)
+		_line("锻造加成" if slot == Slot.SWORD else EquipmentManager.REFITS[slot].stat, effect)
 	leave.grab_focus()
 
 func _effects(slot: EquipmentManager.Slot) -> void:
 	match slot:
+		Slot.SWORD:
+			_line("静止剑伤", str(EquipmentManager.standing_cut()))
 		Slot.SNOWBOARD:
 			_line("滑行极速", str(roundi(EquipmentManager.ski_speed())))
+			if EquipmentManager.refit_rank(slot):
+				_line("雪势一档 / 二档剑伤", EquipmentManager.board_cut_text())
 			if GameManager.has_story_flag("cirque_cloud_spurs"):
 				_line("逆风齿蜡", "上坡 +24%")
 		Slot.GOGGLES:
