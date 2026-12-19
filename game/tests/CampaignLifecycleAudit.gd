@@ -55,10 +55,14 @@ func _run() -> void:
 	GameManager.sighted_places[CABIN] = marks.duplicate()
 	SaveSystem.save_room_progress_only()
 	var pause = cabin._get_pause_menu()
+	NotificationManager.show_item_acquired("霜铁", "", "霜铁 +1")
+	NotificationManager.show_item_acquired("雪镜", "")
 	pause.open_menu()
 	pause._on_menu_pressed()
 	await _frames(90)
 	if not _at(MENU): return
+	_expect(not NotificationManager.is_busy() and NotificationManager._queue.is_empty()
+		and NotificationManager.last_entry.is_empty(), "neither an active nor a pending pickup survives the menu")
 	menu = get_tree().current_scene
 	var saved := FileAccess.get_file_as_bytes(SaveSystem.SAVE_PATH)
 	for slot in range(2,6):

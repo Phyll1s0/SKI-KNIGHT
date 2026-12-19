@@ -1112,7 +1112,8 @@ func _try_hit_attack_body(id: int) -> void:
 	if EquipmentManager.has_equipment(EquipmentManager.Slot.HELMET):
 		_collision_hit_set[body] = true
 	hit.heavy = _strike_speed > 0.0 or _strike_flow() >= SnowOathManager.get_snowflow_tier_two_ratio()
-	if hit.damage > 0 and _ember_cooldown <= 0 and hp > 0 and hp < max_hp and SnowOathManager.is_equipped("ember_knot"):
+	if hit.damage > 0 and hit.kind != Impact.Kind.ARMOUR and _ember_cooldown <= 0 \
+			and hp > 0 and hp < max_hp and SnowOathManager.is_equipped("ember_knot"):
 		_ember_cooldown = 2.0
 		GameManager.heal(3)
 	if hit.damage > 0 and _apply_melee_chain_posture(body, hit.damage):

@@ -499,7 +499,9 @@ func _shield(boss: Echo) -> bool:
 		return false
 	_expect(boss.blade_reply() == RiderImpact.Reply.DRIVE, "melee drives into the exposed core")
 	boss.take_damage(280,rider.position)
-	_expect(boss.hp < hp and not boss.counter_open, "the exposed seam accepts a separate strike")
+	_expect(boss.hp * 2 == hp and not boss.counter_open, "the first crown closes at half health")
+	boss.take_damage(99999,rider.position)
+	_expect(boss.hp * 2 == hp and not storm.exposed(), "no second hit can skip the three-facet crown")
 	_expect(storm._force > 0 and storm._force < 0.62, "a sword cut never replays the full split")
 	await _frames(ceili(storm.duration*60) + 4)
 	var left := boss.hp

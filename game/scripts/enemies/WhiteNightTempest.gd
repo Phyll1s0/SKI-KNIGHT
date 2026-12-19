@@ -59,6 +59,7 @@ var _high := false
 var _breakers: Array[Vector2] = []
 var _crest := Vector2.ZERO # Fixed takeoff X and direction of the next low breaker.
 var _late := false
+var _refreezing := false
 var _wave := false
 var _wind_dir := 1.0
 var _hazard_x := 0.0
@@ -470,6 +471,7 @@ func return_edge(from_left: bool) -> bool:
 		_chip.play()
 	# The full bell is reserved for actual exposure.
 	if shell == 0:
+		_refreezing = false
 		var gap := _rider.global_position.x - anchor.x
 		_to = Vector2(anchor.x+signf(gap)*maxf(0,absf(gap)-176),-66)
 		_enter(Mode.OPEN, 2.10 if not _late else 1.82)
@@ -488,7 +490,12 @@ func deflect() -> void:
 
 
 func exposed() -> bool:
-	return mode == Mode.OPEN and time >= SPLIT_TIME
+	return mode == Mode.OPEN and time >= SPLIT_TIME and not _refreezing
+
+
+func refreeze() -> void:
+	_refreezing = true
+	duration = minf(duration, time + 0.26)
 
 
 func hit() -> void:

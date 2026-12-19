@@ -249,6 +249,13 @@ func _visit(map, shop) -> void:
 		await _press(JOY_BUTTON_B, true)
 	if shop.is_in_group("shop"):
 		_expect(shop.shop_panel.refit.has_focus() and get_tree().paused, "return to shop button")
+		GameManager.add_gold(108)
+		shop._open_bench()
+		GameManager.add_gold(-60)
+		shop.use_focused()
+		await _press(JOY_BUTTON_DPAD_UP, true)
+		_expect(shop.shop_panel.rows[0].buy.has_focus(), "after spending, up skips the unaffordable board")
+		GameManager.add_gold(-48)
 		await _press(JOY_BUTTON_B, true)
 	_expect(not shop.has_open_panel() and not get_tree().paused, "leave " + spot)
 	get_tree().paused = false

@@ -1092,7 +1092,7 @@ func take_posture_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> bool:
 	if amount <= 0 or _stagger_lockout_timer > 0.0 or state in [State.RUSHING, State.SLAM_LAND, State.HURT]:
 		return false
 	_posture += amount
-	if _posture < 30:
+	if _posture < 36:
 		return false
 	_posture = 0
 	var dir: float = sign(global_position.x - (hit_pos.x if hit_pos != Vector2.ZERO else global_position.x - 1.0))

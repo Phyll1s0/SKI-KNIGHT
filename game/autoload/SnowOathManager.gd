@@ -36,7 +36,7 @@ const OATHS := {
 	},
 	"ember_knot": {
 		"name": "赤心结", "category": "近战", "cost": 2,
-		"source": "twin_skiff_hold", "description": "近战造成伤害时恢复 3 点生命，每 2 秒一次",
+		"source": "twin_skiff_hold", "description": "近战命中恢复 3 点生命，格挡无效，每 2 秒一次",
 	},
 	"echo_lens": {
 		"name": "回光镜", "category": "探索", "cost": 1,

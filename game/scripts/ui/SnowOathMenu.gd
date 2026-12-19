@@ -134,7 +134,7 @@ func _draw_rules() -> void:
 	FOLIO.rule(_screen, Vector2(76,108), Vector2(1204,108))
 	FOLIO.rule(_screen, Vector2(76,604), Vector2(1204,604))
 	for y in [275,438]:
-		FOLIO.rule(_screen, Vector2(90,y), Vector2(694,y), Color("#8eb2bc65"))
+		FOLIO.rule(_screen, Vector2(90,y), Vector2(738,y), Color("#8eb2bc65"))
 	FOLIO.rule(_screen, Vector2(748,144), Vector2(748,570), Color("#aebfc467"))
 
 func _detail(text: String, y: float, height: float, pixels: int) -> Label:
