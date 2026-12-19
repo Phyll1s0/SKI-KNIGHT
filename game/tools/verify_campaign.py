@@ -116,7 +116,7 @@ def main():
             # One slow draw can span the skier's entire approach buffer.
             if wind:
                 rates = (60, 30, 120)
-            elif label in ("BellChronicleAudit", "JournalImprintAudit", "AchievementsAudit"):
+            elif label in ("BellChronicleAudit", "JournalImprintAudit", "AchievementsAudit", "NarrativeFlowAudit"):
                 rates = (60, 8, 120)
             elif label.startswith(("CourseRunAudit", "PostRunAudit")):
                 rates = (60, 8)
