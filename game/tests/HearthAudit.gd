@@ -47,6 +47,10 @@ func _run() -> void:
 	var start := SaveSystem.capture_progress().duplicate(true)
 	await _enter()
 	_expect(not cabin.has_node("Supper"),"no endgame props at the start")
+	var breakfast: Node = cabin.get_node("Breakfast")
+	_expect(breakfast.get_child_count() == 2 and breakfast.get_child(0).position.x < cabin.get_node("PaperNote").position.x
+		and breakfast.get_child(1).position.x > cabin.get_node("PaperNote").position.x,
+		"the first letter sits between two steaming bowls without adding a prompt")
 	_expect(cabin.get_node("HearthLamp").position.x == cabin.get_node("SavePointStart").position.x, "a lamp marks the hearth stop")
 	await _leave()
 	for id in ["boss1_defeated","boss2_defeated","boss3_defeated","final_boss_defeated",Fate.HOME]:

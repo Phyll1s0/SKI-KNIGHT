@@ -18,9 +18,12 @@ var _player: CharacterBody2D
 const Voice := preload("res://scripts/ui/TrailVoice.gd")
 var _echo: Voice
 var _echo_time := 0.0
-const ECHO_DURATION := 4.0
+var _echo_duration := 0.0
+var _waiting: Array[Dictionary] = []
+@onready var dialogue := preload("res://scripts/ui/TrailTalk.gd").new()
 
 func _ready() -> void:
+	add_child(dialogue)
 	add_child(preload("res://scripts/ui/FieldKit.gd").new())
 	var pack_layer := CanvasLayer.new()
 	pack_layer.name = "PackLayer"
@@ -64,13 +67,30 @@ func _learn_turn(count: int) -> void:
 
 # The echo belongs to this slope, not the global inventory or the modal dialogue.
 func show_echo(line: String, title := "") -> void:
+	if line.strip_edges().is_empty():
+		return
+	var words := {"title": title, "line": line}
+	if not _waiting.is_empty() and _waiting.back() == words:
+		return
+	if _echo and _waiting.is_empty() and _echo.line.text == line and _echo.speaker.text == title:
+		return
+	_waiting.append(words)
+	if not _echo:
+		_next_echo()
+
+func _next_echo() -> void:
+	if _waiting.is_empty():
+		_finish_echo()
+		return
 	if not _echo:
 		_echo = Voice.new()
 		_echo.name = "Echo"
 		add_child(_echo)
 		move_child(_echo, 0)
 		_echo.add_to_group("story_echo")
-	_echo.write(title, line, true)
+	var words: Dictionary = _waiting.pop_front()
+	_echo.write(words.title, words.line, true)
+	_echo_duration = clampf(2.4 + words.line.length() * 0.11, 3.8, 7.2)
 	_echo_time = 0.0
 	_echo.hide()
 
@@ -79,19 +99,27 @@ func _notification(what: int) -> void:
 		_echo.hide()
 
 func _finish_echo() -> void:
+	_waiting.clear()
 	if _echo:
+		_echo.hide()
+		_echo.remove_from_group("story_echo")
 		_echo.queue_free()
+		remove_child(_echo)
 		_echo = null
 
 func _advance_echo(delta: float) -> void:
-	if GameManager.player_hp <= 0 or SceneManager.is_transitioning() or _echo_time >= ECHO_DURATION:
+	if GameManager.player_hp <= 0 or SceneManager.is_transitioning() or get_tree().has_group("victory_sequence"):
 		_finish_echo()
 		return
-	_echo.visible = not SceneManager.is_world_input_blocked() and not NotificationManager.is_busy()
+	if _echo_time >= _echo_duration:
+		_next_echo()
+		return
+	_echo.visible = not SceneManager.is_world_input_blocked() and not NotificationManager.is_busy() \
+		and not get_tree().has_group("local_dialogue")
 	if _echo.visible:
 		_echo_time += delta
-		var alpha := smoothstep(0, 0.38, _echo_time) * smoothstep(0, 0.72, ECHO_DURATION - _echo_time)
-		_echo.illuminate(alpha, _echo_time / ECHO_DURATION)
+		var alpha := smoothstep(0, 0.38, _echo_time) * smoothstep(0, 0.72, _echo_duration - _echo_time)
+		_echo.illuminate(alpha, _echo_time / _echo_duration)
 
 func _find_player() -> void:
 	_player = get_parent().get_node_or_null("Player") as CharacterBody2D

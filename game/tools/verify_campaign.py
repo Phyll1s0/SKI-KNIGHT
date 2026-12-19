@@ -13,7 +13,7 @@ GAME = Path(__file__).resolve().parents[1]
 SUITES = {
     "audio": ("VisualAudio", "KeeperChamber", "TrailRetry", "ScoreExit"),
     "flow": ("CampaignLifecycle", "CampaignRoute", "MapGateFlow", "TrailStation", "FieldFolio", "PackLedger", "RefitJourney", "Achievements", "Homecoming",
-             "TrailLab", "BellChronicle", "AtlasCourse", "MailCoach", "Waystone", "BookPin",
+             "TrailLab", "BellChronicle", "JournalImprint", "AtlasCourse", "MailCoach", "Waystone", "BookPin",
              "GrandTour", "WhiteNight", "RidgeFloor", "HighLine", "BellRun", "RidgeJourney", "PassExtension",
              "CourseRun", "PostRun", "CompassJourney", "WindPace"),
     "animation": ("VisualAudio", "Blade", "EnemyState", "RiderRecovery", "LatePatrol",

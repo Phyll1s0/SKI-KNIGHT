@@ -23,6 +23,8 @@ var timbered := false
 var barrier: Sprite2D
 var rock: Polygon2D
 var _window: ShaderMaterial
+var _unread_light: PointLight2D
+var _breath := 0.0
 
 func _ready() -> void:
 	var ancestor := get_parent()
@@ -359,6 +361,23 @@ func fit_rock_to_floor() -> void:
 	if rock != null:
 		rock.fit(self)
 		self_modulate.a = 0.0
+
+func warm_corner(rider: Node2D, unread: bool, delta: float) -> void:
+	if not unread:
+		if _unread_light:
+			_unread_light.queue_free()
+			_unread_light = null
+		return
+	var near := rider and absf(rider.global_position.x - global_position.x) < 730
+	if not _unread_light:
+		if not near or not is_visible_in_tree(): return
+		var corner := get_rect().position + get_rect().size * (Vector2(0.63,0.33) if kind == Kind.LETTER else Vector2(0.5,0.46))
+		var span := Vector2(53,41) if kind == Kind.LETTER else Vector2(74,86)
+		_unread_light = Lantern.spill(self, corner, span, Lantern.AMBER, 0, -4, 1)
+	_unread_light.enabled = near
+	if near:
+		_breath = fmod(_breath + delta * 2.35, TAU)
+		_unread_light.energy = 0.37 - 0.26 * cos(_breath)
 
 func _physics_process(_delta: float) -> void:
 	# Anchor the illustration, not the authored interaction area or map marker.

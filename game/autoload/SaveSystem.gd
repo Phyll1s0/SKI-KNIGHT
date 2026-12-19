@@ -187,6 +187,7 @@ func save_bookmark() -> void:
 	journal.bookmark = StoryLogManager.bookmark
 	journal.episode = StoryLogManager.episode
 	journal.leaf = StoryLogManager.leaf
+	journal.unread = StoryLogManager.unread.duplicate()
 	_write_slot(data)
 
 

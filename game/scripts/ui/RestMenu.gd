@@ -252,6 +252,9 @@ func _choice(id: String, title: String, icon: Texture2D, action: Callable) -> Bu
 		button.draw_arc(c,61,0,TAU,64,INK.GOLD if active else Color("#89adc477"),1.6,true)
 		var span := icon.get_size() * (float(d) / maxf(icon.get_width(),icon.get_height()))
 		button.draw_texture_rect(icon,Rect2(c-span/2,span),false)
+		if id == "StoryLog" and not StoryLogManager.unread.is_empty():
+			button.draw_circle(c + Vector2(42,-43), 8, Color("#2a1710"), true, -1, true)
+			button.draw_circle(c + Vector2(42,-43), 5, Color("#ec8868"), true, -1, true)
 	)
 	button.focus_entered.connect(_focus_choice.bind(button))
 	button.mouse_entered.connect(button.grab_focus)

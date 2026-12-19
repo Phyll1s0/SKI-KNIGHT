@@ -6,10 +6,7 @@ extends "res://scripts/systems/InteractionTarget.gd"
 @export_multiline var response_dialogue: String = ""
 @export var prompt_action_text: String = "交谈"
 @export var interaction_radius: float = 145.0
-@export var quote_duration: float = 5.0
 @export_range(0, 2) var portrait := 0
-
-var _showing_quote := false
 
 
 func _ready() -> void:
@@ -19,26 +16,36 @@ func _ready() -> void:
 	prompt_label.text = prompt_action_text
 
 
+func _hud() -> CanvasLayer:
+	var scene := get_tree().current_scene
+	return scene.get_node_or_null("HUD") if scene else null
+
+
+func _talking() -> bool:
+	var hud := _hud()
+	return hud != null and hud.dialogue != null and hud.dialogue.actor == self
+
+
+func offers_action() -> bool:
+	return not _talking()
+
+
 func can_focus() -> bool:
-	if _showing_quote:
-		return false
 	var skier := SceneManager.current_rider()
 	if not is_instance_valid(skier):
 		return false
 	var gap := skier.global_position - global_position
+	if _talking():
+		prompt_label.text = ""
+		return gap.length() <= preload("res://scripts/ui/TrailTalk.gd").RANGE
+	prompt_label.text = prompt_action_text
 	return absf(gap.y + 24.0) < 47 and absf(gap.x) < interaction_radius
 
 
 func use_focused() -> void:
-	_show_dialogue()
-
-
-func _show_dialogue() -> void:
-	if _showing_quote:
-		return
-	_showing_quote = true
-	await SceneManager.show_story_quote(get_resolved_dialogue(), quote_duration, display_name)
-	_showing_quote = false
+	var hud := _hud()
+	if hud and hud.dialogue:
+		hud.dialogue.turn(self, display_name, get_resolved_dialogue())
 
 
 func get_resolved_dialogue() -> String:

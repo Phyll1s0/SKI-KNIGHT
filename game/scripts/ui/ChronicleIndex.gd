@@ -24,6 +24,10 @@ var _prints: Dictionary[String, AtlasTexture] = {}
 var _story: Button
 var _chapter_only: Button
 var _thread: Control
+var _mode: Button
+var _jump: Button
+var _titles := true
+const SEAL := Color("#ec8868")
 
 
 func _ready() -> void:
@@ -39,7 +43,12 @@ func _ready() -> void:
 		tab.focus_mode = FOCUS_NONE
 		_tabs.append(tab)
 		tab.draw.connect(_underline.bind(tab, i))
-	_chapter = Book.label(self, "", Rect2(104, 209, 462, 43), 22, Book.INK.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
+	_mode = Book.button(self, "图录", Rect2(103, 207, 85, 42), toggle_index)
+	_jump = Book.button(self, "最新", Rect2(466, 207, 103, 42), next_page)
+	for action in [_mode, _jump]:
+		action.focus_mode = FOCUS_NONE
+		action.add_theme_font_size_override("font_size", 18)
+	_chapter = Book.label(self, "", Rect2(192, 207, 268, 42), 22, Book.INK.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
 	for i in CAPACITY:
 		var slot := Button.new()
 		slot.focus_mode = FOCUS_NONE
@@ -49,8 +58,6 @@ func _ready() -> void:
 		for state in ["normal", "pressed", "hover", "focus", "disabled"]:
 			slot.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 		add_child(slot)
-		slot.position.y = 266 + 89 * floori(i / 6.0)
-		slot.size = Vector2(72, 80)
 		slot.draw.connect(_stamp.bind(slot, i))
 		slot.pressed.connect(_choose.bind(i))
 		_marks.append(slot)
@@ -68,6 +75,39 @@ func _ready() -> void:
 	_chapter_only.focus_mode = FOCUS_NONE
 
 
+func toggle_index() -> void:
+	_titles = not _titles
+	_mode.text = "图录" if _titles else "目录"
+	_layout_marks()
+
+
+func _layout_marks() -> void:
+	var rows := ceili(_slots.size() * 0.5)
+	for i in _slots.size():
+		var mark := _marks[i]
+		if _titles:
+			var height := minf(39, floorf(279.0 / rows))
+			mark.position = Vector2(100 + 244 * floori(float(i) / rows), 259 + height * (i % rows))
+			mark.size = Vector2(230, height)
+		else:
+			var offset := (6 - _slots.size()) * 39 if _volume == 5 else 0
+			mark.position = Vector2(104 + 78 * (i % 6) + offset, 266 + 89 * floori(i / 6.0))
+			mark.size = Vector2(72, 80)
+		mark.queue_redraw()
+
+
+func next_page() -> void:
+	if StoryLogManager.unread.is_empty():
+		if not StoryLogManager.read_order.is_empty():
+			select_page.emit(StoryLogManager.read_order.back())
+		return
+	var key: String = StoryLogManager.unread.keys().back()
+	if key.begins_with("thread:"):
+		read_volume.emit(key.get_slice(":", 1).to_int())
+	else:
+		select_page.emit(key)
+
+
 func begin_reading() -> void:
 	if _story.visible and not _story.disabled:
 		read_volume.emit(0 if _chapter_only.visible else _volume)
@@ -79,6 +119,8 @@ func _choose(i: int) -> void:
 
 
 func _underline(tab: Button, group: int) -> void:
+	if StoryLogManager.unread_volume(group):
+		Book.lozenge(tab, Vector2(49, 10), 4, SEAL)
 	if group == _volume:
 		Book.rule(tab, Vector2(13, 42), Vector2(50, 42), Gold)
 	elif Story.ready(group):
@@ -105,7 +147,31 @@ func _stamp(button: Button, slot: int) -> void:
 	var focus := _choice == id
 	var available := StoryLogManager.read_entries.has(id)
 	var shade := Gold if focus else Book.TEAL
+	var fresh: String = StoryLogManager.unread.get(id, "")
+	if _titles:
+		var ink := SceneManager.get_ui_font()
+		var y := button.size.y * 0.5
+		var number := "%02d" % (slot + 1 if _volume == PERSONAL else Story.number(id))
+		if focus or (available and button.is_hovered()):
+			Book.rule(button, Vector2(4, button.size.y - 2), Vector2(215, button.size.y - 2), Book.STITCH)
+		button.draw_string(ink, Vector2(6, y + 6), number, HORIZONTAL_ALIGNMENT_LEFT, 24, 15, shade if available else Book.STITCH)
+		if available:
+			var heading := button.tooltip_text
+			var px := 18 if heading.length() <= 9 else 16
+			while ink.get_string_size(heading, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > 172:
+				heading = heading.left(-2) + "…"
+			button.draw_string(ink, Vector2(35, y + 6), heading, HORIZONTAL_ALIGNMENT_LEFT, 175, px,
+				Gold if focus else Book.INK.IVORY)
+		else:
+			Book.rule(button, Vector2(37, y), Vector2(77, y), Color("#886e5566"))
+		if not fresh.is_empty():
+			Book.lozenge(button, Vector2(219, y), 5, Gold if fresh == "print" else SEAL)
+		elif _stitched.has(id):
+			Book.lozenge(button, Vector2(219, y), 3.5, Book.TEAL if Story.stitched(id) else Book.STITCH)
+		return
 	var c := Vector2(36, 30)
+	if not fresh.is_empty():
+		Book.lozenge(button, Vector2(9, 8), 5, Gold if fresh == "print" else SEAL)
 	if focus or (available and button.is_hovered()):
 		button.draw_arc(c, 30.0, -PI * 0.94, PI * 0.94, 52, shade, 1.5, true)
 	if available:
@@ -194,13 +260,15 @@ func bind(volume: int, id: String, loose: Array[String]) -> void:
 		for leaf_id in chapter.slots:
 			if StoryLogManager.read_entries.has(leaf_id): bound += 1
 	_count.text = "收录   %d / %d" % [bound, total]
+	_jump.disabled = StoryLogManager.read_order.is_empty()
+	_jump.text = "最新" if StoryLogManager.unread.is_empty() else "未读 %d" % StoryLogManager.unread.size()
+	_jump.tooltip_text = KeybindManager.get_prompt_text("open_pack")
+	_jump.add_theme_color_override("font_color", Book.TEAL if StoryLogManager.unread.is_empty() else SEAL)
 	for i in CAPACITY:
 		var mark := _marks[i]
 		mark.visible = i < _slots.size()
 		if not mark.visible:
 			continue
-		var offset := (6 - _slots.size()) * 39 if volume == 5 else 0
-		mark.position.x = 104 + 78 * (i % 6) + offset
 		var entry := StoryLogManager.get_entry(_slots[i])
 		mark.disabled = entry.is_empty()
 		if not mark.disabled and Exposure.developed(_slots[i]):
@@ -208,6 +276,7 @@ func bind(volume: int, id: String, loose: Array[String]) -> void:
 		mark.mouse_default_cursor_shape = CURSOR_ARROW if mark.disabled else CURSOR_POINTING_HAND
 		mark.tooltip_text = Story.display_title(entry) if not entry.is_empty() else ""
 		mark.queue_redraw()
+	_layout_marks()
 	_thread.visible = not personal
 	_thread.queue_redraw()
 	_story.visible = not personal and not id.is_empty()
