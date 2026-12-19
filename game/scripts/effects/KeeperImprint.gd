@@ -47,9 +47,11 @@ func _draw() -> void:
 			draw_texture_rect_region(ART,Rect2(-39,-39,78,78),src)
 		Kind.LINKS:
 			src.size.x *= 0.5
+			# Separate at the snapped link and settle on the same snow line.
+			var bounce := sin(PI * press)
 			for side in [-1,1]:
-				var anchor := Vector2(side*(34.0+54.0*press),28*thaw-13*sin(PI*press))
-				draw_set_transform(anchor,side*thaw*0.66)
+				var anchor := Vector2(side * (62.0 + 44.0 * press), -16.0 * bounce)
+				draw_set_transform(anchor, -side * 0.14 * bounce)
 				draw_texture_rect_region(ART,Rect2(-63,-25,126,50),src)
 				src.position.x += src.size.x
 		Kind.CROWN:

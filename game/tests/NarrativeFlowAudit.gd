@@ -119,6 +119,14 @@ func _test_boss_intro_actions() -> void:
 			_expect(is_instance_valid(imprint), "%s creates its unique pre-fight visual" % boss.name)
 			if is_instance_valid(imprint):
 				var anchor := imprint.global_position
+				var body := boss.get_node("CollisionShape2D") as CollisionShape2D
+				var ground := body.to_global(Vector2.DOWN * body.shape.get_rect().end.y)
+				var height := ground.y - anchor.y
+				match definition.marker:
+					"NarrativeCrownRift":
+						_expect(height > 241 and height < 270, "the broken crown clears the visor")
+					"NarrativeChains":
+						_expect(height >= 9 and height <= 16, "the split links land on the ice")
 				boss.position += Vector2(155,-75)
 				await get_tree().process_frame
 				_expect(imprint.global_position.is_equal_approx(anchor),"%s leaves the mark in the arena" % boss.name)

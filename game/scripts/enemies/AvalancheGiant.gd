@@ -361,7 +361,7 @@ func _set_chain_pull(t: float) -> void:
 
 func _spawn_narrative_chains() -> void:
 	const Imprint := preload("res://scripts/effects/KeeperImprint.gd")
-	Imprint.place(self, Imprint.Kind.LINKS, Vector2(0,18))
+	Imprint.place(self, Imprint.Kind.LINKS, _RUSH_FOOT + Vector2.UP * 12.0)
 
 func _set_facing(dir: float) -> void:
 	if is_zero_approx(dir):

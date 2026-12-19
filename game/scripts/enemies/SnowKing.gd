@@ -293,8 +293,9 @@ func _raise_crown(t: float) -> void:
 	POSES.quarter(sprite,"king",[0,3,6,8],t)
 
 func _spawn_narrative_crown_rift() -> void:
-	const Imprint := preload("res://scripts/effects/KeeperImprint.gd")
-	Imprint.place(self, Imprint.Kind.CROWN, Vector2(0,-127))
+	# Keep the lower ice tips just above the raised helm, not across the visor.
+	var crest := _RUN_FOOT + Vector2(13.0 * _facing, -193.0) * _GENERATED_SPRITE_SCALE
+	CROWN_ART.place(self, CROWN_ART.Kind.CROWN, crest)
 
 func _set_facing(dir: float) -> void:
 	if is_zero_approx(dir):
