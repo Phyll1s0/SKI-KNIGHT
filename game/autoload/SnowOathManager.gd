@@ -4,6 +4,9 @@ signal oath_unlocked(oath_id: String)
 signal equipment_changed(equipped: Array[String])
 signal capacity_changed(capacity: int)
 
+const MAX_CAPACITY := 9
+const CHAPTERS := ["GlacierMaze", "BlizzardHighlands", "IceCave", "SnowyPeak"]
+
 const OATH_ORDER: Array[String] = [
 	"return_edge",
 	"light_snow_blade",
@@ -14,9 +17,24 @@ const OATH_ORDER: Array[String] = [
 	"pathfinding_bell",
 	"snow_lamp_wick",
 	"camp_return_rope",
+	"pine_spur",
+	"sail_edge",
+	"dusk_spring",
 ]
 
 const OATHS := {
+	"pine_spur": {
+		"name": "松针扣", "category": "控速", "cost": 1,
+		"source": "kiln_bell_quiet", "description": "上坡加速度 +18%",
+	},
+	"sail_edge": {
+		"name": "风帆刃", "category": "近战", "cost": 2,
+		"source": "cloister_sail_furled", "description": "空中近战伤害 +12%",
+	},
+	"dusk_spring": {
+		"name": "暮星泉", "category": "探索", "cost": 2,
+		"source": "dusk_glass_clear", "description": "生命恢复量 +20%",
+	},
 	"return_edge": {
 		"name": "回锋纹", "category": "控速", "cost": 1,
 		"source": "training_control_gate_complete",
@@ -76,6 +94,7 @@ func _ready() -> void:
 	GameManager.story_flag_changed.connect(_on_story_flag_changed)
 	GameManager.room_discovered.connect(_on_room_discovered)
 	GameManager.evolved.connect(_on_evolved)
+	GameManager.level_up.connect(_on_level)
 	sync_progress_unlocks(false)
 
 func reset() -> void:
@@ -103,7 +122,14 @@ func get_definition(oath_id: String) -> Dictionary:
 	return definition
 
 func get_capacity() -> int:
-	return 3 + clampi(GameManager.evolution_count, 0, 3)
+	# Old slots may predate the room chart. Preserve their earned sockets.
+	var depth := clampi(GameManager.evolution_count, 0, 3)
+	for i in CHAPTERS.size():
+		var rooms: Variant = GameManager.discovered_rooms.get("res://scenes/maps/%s.tscn" % CHAPTERS[i])
+		if rooms is Dictionary and rooms.values().has(true):
+			depth = maxi(depth, i + 1)
+	var levels := clampi(floori(GameManager.player_level / 5.0), 0, 2)
+	return mini(MAX_CAPACITY, 3 + depth + levels)
 
 func get_used_capacity(loadout: Array = equipped_oaths) -> int:
 	var used := 0
@@ -277,8 +303,14 @@ func _on_story_flag_changed(_flag_name: String, value: bool) -> void:
 	if value:
 		sync_progress_unlocks(true)
 
-func _on_room_discovered(_scene_path: String, _room_id: String) -> void:
+func _on_room_discovered(scene_path: String, _room_id: String) -> void:
 	sync_progress_unlocks(true)
+	if scene_path.get_file().get_basename() in CHAPTERS and GameManager.discovered_rooms[scene_path].size() == 1:
+		capacity_changed.emit(get_capacity())
+
+func _on_level(level: int) -> void:
+	if level in [5, 10]:
+		capacity_changed.emit(get_capacity())
 
 func _on_evolved(_evolution_count: int) -> void:
 	capacity_changed.emit(get_capacity())

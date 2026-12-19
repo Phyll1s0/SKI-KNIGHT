@@ -1,5 +1,7 @@
 extends CharacterBody2D
 
+signal defeated
+
 const _STAGE_SCALING := preload("res://scripts/systems/EnemyStageScaling.gd")
 const _ATTACK_TELEGRAPH := preload("res://scripts/systems/BossAttackTelegraph.gd")
 const STEP_SHEET := preload("res://assets/generated/animation/patrol_sentry_march.webp")
@@ -505,6 +507,7 @@ func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> bool
 func _die() -> void:
 	_stance.end_step(sprite,140)
 	_is_dead = true
+	defeated.emit()
 	state = State.DEAD
 	attack_area.set_deferred("monitoring",false)
 	if _telegraph != null:

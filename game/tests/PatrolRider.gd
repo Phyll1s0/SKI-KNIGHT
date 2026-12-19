@@ -34,6 +34,15 @@ func _fail(why: String) -> void:
 
 func _aim(x: float, keys: Array) -> void:
 	var frame := Engine.get_physics_frames()
+	for actor in map.active.actors.values():
+		if not is_instance_valid(actor) or actor._is_dead or actor.is_in_group("pass_elite"):
+			continue
+		var ahead: float = (actor.global_position.x - p.global_position.x) * signf(p.velocity.x)
+		if actor.is_in_group("air_patrol"):
+			if ahead > 0 and ahead < 110 and frame - _strike > 24:
+				_strike = frame
+		elif ahead > 0 and ahead < clampf(absf(p.velocity.x) * 0.30, 85, 195) and p.is_on_floor():
+			_hop = frame
 	for check in map.active.activities:
 		var dx: float = check.pos.x - p.global_position.x
 		var direction := signf(x - p.position.x)
@@ -228,6 +237,17 @@ func door(target: String, expect := true) -> void:
 			"RIDGE ", previous, " > ", target, " hp ", GameManager.player_hp, " ", now - _last, " ", now - start
 		)
 		_last = now
+		if complete and GameManager.player_hp < GameManager.player_max_hp:
+			var fire = map.active.marks.get("rest_" + target)
+			if is_instance_valid(fire):
+				await coast(fire.position.x)
+				if failed: return
+				await trip._tap(KEY_F)
+				await trip._frames(30)
+				if not fire.get_tree().paused or GameManager.player_hp != GameManager.player_max_hp:
+					_fail("missed shelter in " + target)
+					return
+				await trip._tap(KEY_ESCAPE)
 	else:
 		await trip._frames(17)
 
@@ -237,7 +257,7 @@ func guard(flag: String, side := 1) -> void:
 		return
 	var enemy = map.active.actors[flag]
 	# Approach before the first tell so neutral braking is not part of a dodge.
-	var gap := 475.0 if flag in ["orbit_watcher","vane_sentinel","ladle_master"] else 204.0
+	var gap := 475.0 if enemy.reach > 300 else 204.0
 	await coast(enemy.position.x - gap * side)
 	if failed:
 		return
@@ -586,6 +606,7 @@ func rail_letter() -> void:
 	await door("lamp_oil")
 	await use("lamp_fed")
 	await door("steam_house")
+	await guard("kiln_bell_quiet")
 	await use("cancelled_mail")
 	await door("stamp_sort")
 	await door("rope_floor")
@@ -710,6 +731,7 @@ func twin_vanes() -> void:
 	await door("weather_cock")
 	await use("brass_joint")
 	await door("sail_cloister")
+	await guard("cloister_sail_furled")
 	await door("east_cloth")
 	await use("east_wheel")
 	await door("wind_mill")
@@ -846,6 +868,7 @@ func waxing_dial() -> void:
 	await use("dawn_light")
 	await door("two_meridians")
 	await door("evening_glass")
+	await guard("dusk_glass_clear")
 	await use("dusk_light")
 	await door("tilt_yard")
 	await signal_pass("starlight")

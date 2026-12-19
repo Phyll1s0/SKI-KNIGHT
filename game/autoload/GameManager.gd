@@ -92,6 +92,8 @@ func expected_attack_for_level(level: int) -> int:
 
 # ── HP management ──────────────────────────────────────────
 func heal(amount: int) -> void:
+	if amount > 0 and SnowOathManager.is_equipped("dusk_spring"):
+		amount = roundi(amount * 1.2)
 	player_hp = min(player_hp + amount, player_max_hp)
 	hp_changed.emit(player_hp, player_max_hp)
 

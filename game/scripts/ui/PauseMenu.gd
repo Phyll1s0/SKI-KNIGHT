@@ -2,7 +2,10 @@ extends Control
 
 const INK := preload("res://scripts/ui/SummitUI.gd")
 const BENCH := preload("res://scripts/ui/RefitBench.gd")
+const Ledger := preload("res://scripts/ui/RidgeLedger.gd")
+const Art := preload("res://scripts/systems/TrailHardware.gd")
 var kit: BENCH
+var _location: Label
 
 @onready var keybind_settings: Control = $KeybindSettings
 @onready var gamepad_settings: Control = $GamepadSettings
@@ -11,15 +14,57 @@ func _ready() -> void:
 	add_to_group("pause_menu")
 	visible = false
 	process_mode = Node.PROCESS_MODE_WHEN_PAUSED
-	INK.heading($VBox/Title, 48)
+	_build_pause()
 	$Controls.back.connect(_show_controls.bind(false))
-	for button in $VBox.get_children():
-		if button is Button:
-			INK.style_button(button)
 	$VBox/EquipmentBtn.pressed.connect(_show_kit)
 	$VBox/BackpackBtn.pressed.connect(_show_backpack)
 	$VBox/AchievementsBtn.pressed.connect(_show_achievements.bind(true))
 	$AchievementsPage.back.connect(_show_achievements.bind(false))
+
+func _build_pause() -> void:
+	var wash := GradientTexture2D.new()
+	wash.gradient = Gradient.new()
+	wash.gradient.offsets = PackedFloat32Array([0.0, 0.25, 0.52, 1.0])
+	wash.gradient.colors = PackedColorArray([Color("#06131bf9"), Color("#081922ec"), Color("#06111c64"), Color("#040e1836")])
+	wash.fill_to = Vector2.RIGHT
+	var backdrop := Ledger.image($BG, wash, Rect2())
+	backdrop.stretch_mode = TextureRect.STRETCH_SCALE
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	INK.heading($VBox/Title, 46)
+	_location = Ledger.label($VBox, "", Rect2(), 20, Ledger.TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+	_location.custom_minimum_size.y = 34
+	$VBox.move_child(_location, 1)
+	_location.draw.connect(_underline)
+	var pack := AtlasTexture.new()
+	pack.atlas = preload(Art.KEEPSAKES)
+	pack.region = Art.REGIONS[Art.Part.PACK]
+	var icons := {
+		"ContinueBtn": Ledger.emblem(Ledger.VISTA), "EquipmentBtn": Ledger.emblem(Ledger.POLES),
+		"BackpackBtn": pack, "JournalBtn": Ledger.emblem(Ledger.QUILL),
+		"AchievementsBtn": Ledger.emblem(Ledger.STAR), "SettingsBtn": Ledger.emblem(Ledger.PAD),
+		"MenuBtn": Ledger.emblem(Ledger.SHUT),
+	}
+	for key in icons:
+		var button: Button = $VBox.get_node(key)
+		INK.style_button(button)
+		button.add_theme_font_override("font", INK.PRINT_FACE)
+		button.add_theme_font_size_override("font_size", 21)
+		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		button.draw.connect(_draw_choice.bind(button, icons[key]))
+
+func _underline() -> void:
+	var center := Vector2(_location.size.x * 0.5, _location.size.y + 4)
+	for side in [-1, 1]:
+		_location.draw_line(center + Vector2(side * 10, 0), center + Vector2(side * 124, 0), Ledger.STITCH)
+	Ledger.lozenge(_location, center, 4, INK.GOLD)
+
+func _draw_choice(button: Button, icon: Texture2D) -> void:
+	var active := button.has_focus()
+	var tint := Color.WHITE if active else Color("#adc2cb")
+	button.draw_texture_rect(icon, Rect2(47, (button.size.y - 34) * 0.5, 34, 34), false, tint)
+	if active:
+		var edge := Vector2(84, button.size.y - 2)
+		button.draw_line(edge, Vector2(button.size.x - 84, edge.y), Ledger.STITCH)
 
 func _show_achievements(open: bool) -> void:
 	$VBox.visible = not open
@@ -65,6 +110,8 @@ func open_menu() -> void:
 		return
 	INK.set_title($VBox/Title, "暂停")
 	visible = true
+	_location.text = GameManager.current_room_name
+	_location.visible = not _location.text.is_empty()
 	if kit != null:
 		kit.hide()
 	$Controls.hide()

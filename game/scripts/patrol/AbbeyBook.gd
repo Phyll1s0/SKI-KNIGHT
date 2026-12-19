@@ -303,6 +303,19 @@ func _init() -> void:
 	_woven_shelter()
 
 	_rescue_kite()
+
+	patrol(routes.spire_knot, 2, 0.5, "RimeIbex")
+	patrol(routes.cloud_spokes, 3, 0.4, "KiteHerald")
+	patrol(routes.lee_quarry, 3, 0.32, "RimeIbex")
+	patrol(routes.east_cloth, 2, 0.5, "SkyWatch")
+	patrol(routes.red_card, 3, 0.5, "RimeIbex")
+	patrol(routes.spun_walk, 3, 0.5, "KiteHerald")
+	patrol(routes.shuttle_hull, 3, 0.5, "SkyWatch")
+	patrol(routes.fray_cliff, 5, 0.68, "KiteHerald")
+	shelter(routes.camp_cloth, 3, 0.6)
+	sentinel(routes.sail_cloister, 1, 0.5, "RedSailCaptain", "cloister_sail_furled")
+	staff_paths(["RimeIbex", "KiteHerald", "SkyWatch"])
+
 	run_home("kite_run", "红鸢归坡", Vector2(2.65, 0.05), "rescue_kite", "paper_wing", "wake_arch", 6,
 		[bend(Land.WAVE, FLOAT), bend(Land.FAN, TRAVERSE)])
 

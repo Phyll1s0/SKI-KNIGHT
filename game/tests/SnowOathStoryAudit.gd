@@ -80,7 +80,7 @@ func _restore_snapshot() -> void:
 
 func _test_definitions_capacity_and_effects() -> void:
 	var definitions := SnowOathManager.get_definitions()
-	_expect(definitions.size() == 9, "there are exactly nine Snow Oath definitions")
+	_expect(definitions.size() == 12, "three families of four Snow Oaths")
 	var ids: Dictionary = {}
 	var costs := {
 		"return_edge": 1,
@@ -92,6 +92,7 @@ func _test_definitions_capacity_and_effects() -> void:
 		"pathfinding_bell": 1,
 		"snow_lamp_wick": 1,
 		"camp_return_rope": 2,
+		"pine_spur": 1, "sail_edge": 2, "dusk_spring": 2,
 	}
 	for definition in definitions:
 		var oath_id := String(definition.get("id", ""))
@@ -99,12 +100,23 @@ func _test_definitions_capacity_and_effects() -> void:
 		_expect(int(definition.get("cost", -1)) == int(costs.get(oath_id, -2)), "%s has its documented cost" % oath_id)
 		_expect(String(definition.get("source", "")).is_valid_ascii_identifier(), "%s tracks its unlock internally without a walkthrough" % oath_id)
 		_expect(not String(definition.get("description", "")).is_empty(), "%s displays exact effect text" % oath_id)
-	_expect(ids.size() == 9, "Snow Oath ids are unique")
+	_expect(ids.size() == 12, "Snow Oath ids are unique")
 
 	for evolution in range(5):
 		GameManager.evolution_count = evolution
 		_expect(SnowOathManager.get_capacity() == mini(3 + evolution, 6), "capacity is %d after evolution %d" % [mini(3 + evolution, 6), evolution])
 	GameManager.evolution_count = 0
+	var level := GameManager.player_level
+	for i in SnowOathManager.CHAPTERS.size():
+		var path := "res://scenes/maps/%s.tscn" % SnowOathManager.CHAPTERS[i]
+		GameManager.discover_room(path, "one")
+		GameManager.discover_room(path, "two")
+		_expect(SnowOathManager.get_capacity() == 4 + i, "one socket per new act")
+	for rank in [4, 5, 9, 10, 11]:
+		GameManager.player_level = rank
+		_expect(SnowOathManager.get_capacity() == (7 if rank < 5 else (8 if rank < 10 else 9)), "level milestones")
+	GameManager.player_level = level
+	GameManager.discovered_rooms = {}
 	for oath_id in SnowOathManager.OATH_ORDER:
 		_expect(SnowOathManager.unlock_oath(oath_id, false), "%s unlocks once" % oath_id)
 		_expect(not SnowOathManager.unlock_oath(oath_id, false), "%s rejects duplicate unlock" % oath_id)
@@ -119,6 +131,11 @@ func _test_definitions_capacity_and_effects() -> void:
 	_expect_close(SnowOathManager.get_snowflow_tier_two_ratio(), 0.80, "light snow blade tier-two ratio")
 
 	GameManager.evolution_count = 3
+	_expect(SnowOathManager.set_loadout(["pine_spur", "sail_edge", "dusk_spring"]), "side keeper trio")
+	GameManager.player_hp = 40
+	GameManager.heal(25)
+	_expect(GameManager.player_hp == 70, "evening glass boosts healing")
+	GameManager.player_hp = 100
 	_expect(SnowOathManager.set_loadout(["long_slope_heart", "ice_pulse_blade", "frost_break_spike"]), "a six-point combat loadout can be equipped")
 	_expect_close(SnowOathManager.get_downhill_accel_multiplier(), 1.12, "long slope downhill multiplier")
 	_expect_close(SnowOathManager.get_tier_one_friction_multiplier(), 0.80, "long slope friction multiplier")

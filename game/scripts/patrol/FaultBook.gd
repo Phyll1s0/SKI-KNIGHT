@@ -320,6 +320,20 @@ func _init() -> void:
 	_ore_shift()
 
 	_bronze_eclipse()
+
+	patrol(routes.lost_headroom, 0, 0.6, "CinderMole")
+	patrol(routes.bass_court, 1, 0.4, "EchoShell")
+	patrol(routes.prayer_reed, 1, 0.6, "ListeningBell")
+	patrol(routes.high_court, 1, 0.5, "EchoShell")
+	patrol(routes.spare_axle, 3, 0.5, "CinderMole")
+	patrol(routes.heart_rail, 3, 0.6, "EchoShell")
+	patrol(routes.sling_room, 4, 0.4, "CinderMole")
+	patrol(routes.ore_petal, 3, 0.4, "CinderMole")
+	patrol(routes.vesper_dam, 3, 0.6, "ListeningBell")
+	shelter(routes.last_cart, 3, 0.5)
+	sentinel(routes.bone_scale, 0, 0.6, "MillOverseer", "bone_scale_still")
+	staff_paths(["EchoShell", "CinderMole", "ListeningBell"])
+
 	run_home("hollow_rail", "空车回线", Vector2(4.32, 4.42), "ore_shift", "last_cart", "tooth_cut", 6,
 		[bend(Land.TUNNEL, WINCH), bend(Land.SLIP, DRUM)])
 	# The empty cart now balances the cage. The old rail below still runs to the fork.

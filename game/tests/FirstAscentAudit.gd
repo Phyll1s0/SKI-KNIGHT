@@ -283,7 +283,11 @@ func _skirmish(actor: String) -> bool:
 		if charging and enemy.state == enemy.Beat.TELL:
 			clearing_charge = enemy.warning - enemy.age < 0.29
 		# Three columns 124 apart. Slide into the interval, not up into the second fall.
-		if lunar:
+		if echo and enemy.side_duel and enemy.state == enemy.Beat.COMMIT:
+			# The returning crest reaches sword range just before the bell stops.
+			keys = [KEY_S] if enemy.age < 0.075 else [KEY_S, KEY_SPACE]
+			evaded = true
+		elif lunar:
 			if enemy.enraged and enemy.state == enemy.Beat.COMMIT and enemy.age >= 0.56 and enemy.age < 1.1:
 				keys = [KEY_S, KEY_SPACE]
 			elif enemy.state==enemy.Beat.TELL or enemy.state==enemy.Beat.COMMIT and enemy.age<0.58:

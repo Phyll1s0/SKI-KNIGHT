@@ -3,6 +3,8 @@ extends "res://scripts/enemies/AlpinePatrol.gd"
 # The five sentinels share stance and recovery, not their attack patterns.
 enum Beat { PATROL, TELL, COMMIT, RECOVER }
 @export var victory_flag := ""
+var side_duel := false
+var _long_form := false
 @export var recovery_sheet: Texture2D
 @export var reach := 310.0
 @export var warning := 0.73
@@ -46,7 +48,11 @@ func _enter(next: Beat) -> void:
 		velocity.x = 0
 		aim = rider.global_position
 		origin = global_position
-		enraged = hp * 2 <= max_hp
+		# Side keepers alternate the short and returning forms before they
+		# commit to the full pattern below half health.
+		enraged = hp * 2 <= max_hp or (side_duel and _long_form)
+		if side_duel:
+			_long_form = not _long_form
 		struck = false
 		chain = 0
 		var floor_hit := _floor_below(origin, 98)

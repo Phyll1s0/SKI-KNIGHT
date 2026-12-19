@@ -157,8 +157,8 @@ func _build_collection() -> void:
 		columns[kind] += 1
 		var tile := Button.new()
 		tile.name = id
-		tile.position = Vector2(218 + column * 167, 121 + row * 163)
-		tile.size = Vector2(148, 141)
+		tile.position = Vector2(188 + column * 137, 121 + row * 163)
+		tile.size = Vector2(136, 141)
 		tile.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		var blank := StyleBoxEmpty.new()
 		for style in ["normal","hover","focus","pressed"]:
@@ -173,7 +173,7 @@ func _build_collection() -> void:
 			tile.focus_neighbor_bottom = _confirm_button.get_path()
 
 func _draw_pin(tile: Button, def: Dictionary, icon: Texture2D) -> void:
-	var center := Vector2(74,62)
+	var center := Vector2(tile.size.x * 0.5,62)
 	var equipped: bool = def.id in _pending_equipped
 	var unlocked := SnowOathManager.is_unlocked(def.id)
 	var hue: Color = FAMILIES[def.category][1]
@@ -193,8 +193,8 @@ func _draw_pin(tile: Button, def: Dictionary, icon: Texture2D) -> void:
 		FOLIO.lozenge(tile, Vector2(x,129), 5.2, GOLD if equipped else Color(hue, 0.92 if unlocked else 0.35))
 	if chosen:
 		for sign_x in [-1,1]:
-			var p := center + Vector2(59*sign_x,0)
-			tile.draw_colored_polygon(PackedVector2Array([p, p+Vector2(11*sign_x,-6),p+Vector2(11*sign_x,6)]), INK.IVORY)
+			var p := center + Vector2(56*sign_x,0)
+			tile.draw_colored_polygon(PackedVector2Array([p, p+Vector2(9*sign_x,-6),p+Vector2(9*sign_x,6)]), INK.IVORY)
 
 func _pitch() -> float:
 	var count := maxi(get_pending_cost(), SnowOathManager.get_capacity())

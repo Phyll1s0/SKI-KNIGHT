@@ -17,7 +17,7 @@ process_mode = 3
 [node name="BG" type="ColorRect" parent="."]
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0.018, 0.027, 0.032, 0.76)
+color = Color(0.018, 0.027, 0.032, 0.22)
 
 [node name="VBox" type="VBoxContainer" parent="."]
 anchor_left = 0.19
@@ -25,10 +25,11 @@ anchor_top = 0.5
 anchor_right = 0.19
 anchor_bottom = 0.5
 offset_left = -160.0
-offset_top = -231.0
+offset_top = -270.0
 offset_right = 160.0
-offset_bottom = 231.0
-theme_override_constants/separation = 9
+offset_bottom = 270.0
+theme_override_constants/separation = 12
+alignment = 1
 
 [node name="Title" type="Label" parent="VBox"]
 text = "暂停"

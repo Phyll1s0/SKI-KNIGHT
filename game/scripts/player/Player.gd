@@ -319,6 +319,8 @@ func _get_attack_damage_value() -> int:
 	var equipment_mult: float = 1.0 + EquipmentManager.attack_damage_bonus()
 	var snowflow_mult := _flow_multiplier(_strike_flow())
 	var oath_mult := SnowOathManager.get_snowflow_melee_multiplier() if snowflow_mult > 1.0 else 1.0
+	if not is_on_floor() and SnowOathManager.is_equipped("sail_edge"):
+		oath_mult *= 1.12
 	return int(round(float(attack_damage + speed_bonus) * equipment_mult * snowflow_mult * oath_mult))
 
 func get_snowflow_ratio() -> float:
@@ -546,6 +548,8 @@ func _handle_movement(delta: float) -> void:
 				var grip := 1.24 if GameManager.has_story_flag("cirque_cloud_spurs") else 1.0
 				var uphill_max: float = walk_speed * absf(fn.y) * lerpf(0.72,1.08*grip,gain)
 				var uphill_accel := (accel * (0.72+0.32*gain) + oath_turn_assist * 0.45) * control_assist
+				if SnowOathManager.is_equipped("pine_spur"):
+					uphill_accel *= 1.18
 				velocity.x = move_toward(velocity.x, input_dir * uphill_max, uphill_accel * delta)
 			else:
 				# 下坡或松手：g * sin(angle) = g * slope_x，持续加速

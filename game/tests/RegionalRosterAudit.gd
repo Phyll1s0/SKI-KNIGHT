@@ -27,12 +27,57 @@ func _run() -> void:
 	GameManager.story_flags.clear()
 	for stage: String in STAGES:
 		await _inspect(stage)
+	for stage: String in preload("res://scripts/systems/MountainJourney.gd").BOOKS:
+		await _side_roads(stage)
 	for species in chapters:
 		var acts: Array = chapters[species]
 		_expect(acts.size() <= 2 and acts[-1]-acts[0] <= 1,species+" appears outside adjacent acts: "+str(acts))
 	for message in failures: push_error(message)
 	if failures.is_empty(): print("REGIONAL_ROSTER_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _side_roads(stage: String) -> void:
+	var map = load("res://scenes/maps/"+stage+".tscn").instantiate()
+	map.area_title = ""
+	get_tree().root.add_child(map)
+	get_tree().current_scene = map
+	await _frames(6)
+	var book = map.book
+	var camps := 0
+	var guards := 0
+	var rooms := 0
+	var marks := {}
+	for room in book.routes.values():
+		if room.category != book.SIDE and not (room.category == book.HIDDEN and room.width > 7500):
+			continue
+		rooms += 1
+		var here := 0
+		for task in room.stops:
+			if task.kind == "shelter":
+				camps += 1
+				map.get_node("Player").travel_rescue_passage(room.origin + task.place + Vector2(53, -38))
+				await _frames(36)
+				var saved := SaveSystem.read_slot(SaveSystem.active_slot)
+				_expect(map.active.route.id == room.id and map.active.marks.has(task.flag), room.id + " visible fire")
+				_expect(saved.get("respawn_scene", "") == map.scene_file_path and
+					absf(saved.get("respawn_y", 0.0) - room.origin.y - task.place.y) < 80, room.id + " saved at the right elevation")
+			if task.kind not in ["patrol", "guard"]:
+				continue
+			here += 1
+			if task.kind == "guard": guards += 1
+			_expect(not marks.has(task.flag), room.id + " independent patrol clear flag")
+			marks[task.flag] = true
+			_expect(task.actor in STAGES[book.parent_map], room.id + " native species")
+			for other in room.ports + room.stops:
+				if other == task: continue
+				var gap := absf(other.place.x - task.place.x)
+				_expect(gap >= 950 or absf(other.place.y - task.place.y) > 250, room.id + " room to brake before " + other.get("flag", "gate"))
+		_expect(here > 0 and here <= 3, room.id + " side encounter density")
+	_expect(camps == 1 and guards == 1, stage + " one side fire and one optional sentinel")
+	print("SIDE_ROSTER ", stage, " rooms=", rooms, " foes=", marks.size(), " fires=", camps)
+	get_tree().current_scene = self
+	map.free()
+	await _frames(3)
 
 func _damage(actor) -> int:
 	if "slash_damage" in actor: return maxi(actor.slash_damage,actor.pounce_damage)

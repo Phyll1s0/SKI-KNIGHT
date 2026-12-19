@@ -26,6 +26,22 @@ const CUTS := [
 ]
 
 
+static func pine_cut(host: Node2D, route: Dictionary) -> void:
+	# Stagger the logging clearings; keep the face of each takeoff bare.
+	var snow: PackedVector2Array = route.ground
+	for x: int in [1070, 2860, 3670, 4780, 6870, 7920, 9170, 10510, 12920, 14340, 15520, 16740, 18100, 19980]:
+		var trees := plant(host, COPSE, Land.foot(snow, x) + Vector2.DOWN * 58, 315 + x % 157, -9)
+		trees.modulate = Color("#819db6")
+		trees.flip_h = x % 7 < 4
+		var foot := Land.foot(snow, x + 185)
+		var fir := plant(host, PINE, foot + Vector2.DOWN * 40, 181 + x % 109, -8)
+		fir.modulate = Color("#aabfd2")
+	yard(host, snow, 1970, LOGS, 117)
+	yard(host, snow, 9370, BASKET, 163)
+	yard(host, snow, 14830, LOGS, 118)
+	yard(host, snow, 20400, COUNTER, 156)
+
+
 static func yard(host: Node2D, deck: PackedVector2Array, x: float, cut: Rect2, height: float) -> void:
 	var stand := Polygon2D.new()
 	stand.name = "Yard"

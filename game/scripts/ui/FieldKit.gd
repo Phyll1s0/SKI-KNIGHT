@@ -206,6 +206,8 @@ func _tile(icon: Texture2D, title: String, description: String,
 		points := 0, category := "") -> void:
 	var tile := Button.new()
 	tile.custom_minimum_size = Vector2(164,178)
+	if points > 0 and SnowOathManager.equipped_oaths.size() > 6:
+		tile.custom_minimum_size.x = 150
 	tile.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	INK.style_button(tile)
 	tile.mouse_entered.connect(tile.grab_focus)

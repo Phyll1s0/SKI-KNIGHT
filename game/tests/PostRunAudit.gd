@@ -363,7 +363,7 @@ func _run_out(x: float, toward := KEY_D) -> bool:
 	var still := 0
 	for tick in 5900:
 		var keys := [toward]
-		if post.book.chapter == 2:
+		if post.book.chapter == 2 or hill.route.id == "fir_line":
 			trip._aim(x, keys)
 		_hold(keys)
 		await _frames(1)
