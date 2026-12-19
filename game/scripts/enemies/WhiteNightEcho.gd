@@ -50,6 +50,7 @@ var changeover: Change
 var _cursor := 0
 var _relics: Array = []
 var _linked_locks := false
+var _phrase := 0
 var _start := Vector2.ZERO
 var _goal := 0.0
 var _struck := false
@@ -109,6 +110,7 @@ func _track() -> void:
 		# Each relic leads once before the bell closes. Distance changes the order,
 		# never the tell, and no amount of kiting can skip a relic.
 		if _relics.is_empty():
+			_phrase += 1
 			_linked_locks = hp*2 <= LIMIT[1]+LIMIT[2]
 			_relics = LOCKS.duplicate()
 			if _linked_locks:
@@ -150,7 +152,7 @@ func _pass() -> void:
 			speed = 1050.0 if _step == 0 else 1330.0
 		Move.TALONS:
 			extra = 87.0
-			speed = 1210.0
+			speed = 1440.0 if _step == 2 and _linked_locks else 1210.0
 		Move.SHIELD:
 			extra = 210.0
 			speed = 850.0
@@ -190,7 +192,13 @@ func _after_pass() -> void:
 	elif move == Move.TRACE or move == Move.CARVE or (move == Move.TALONS and _step < 2):
 		Tracks.snow_plume(get_parent(),global_position,0.86,false,-side,0,true,true)
 		_face()
-		_change(State.SET,0.40 if move == Move.TRACE else (0.26 if move == Move.CARVE else 0.31))
+		var pause := 0.40 if move == Move.TRACE else 0.26
+		if move == Move.TALONS:
+			# The hammer remembers the first crossing, never the landing after it.
+			if _linked_locks and _step == 0:
+				_weather.suspend_hammer(rider.position.x)
+			pause = 0.31 if _phrase == 1 else (0.24 if _step == 0 else 0.51)
+		_change(State.SET,pause)
 		SoundManager.play_enemy_action(self,SoundManager.Action.SWISH)
 	else:
 		_open()
@@ -236,7 +244,7 @@ func _travel(t: float) -> void:
 		_swing(126,112,66,"掠空折爪" if _step == 0 else "回身扫雪")
 	elif move == Move.TALONS:
 		position.y = BED-23.0*sin(t*PI)
-		_swing(115,82,65,"霜爪")
+		_swing(139 if _linked_locks and _step == 2 else 115,82,65,"霜爪")
 	elif move == Move.SHIELD:
 		_swing(107,193,64,"逆风盾浪")
 	elif move == Move.LAST_EDGE:
@@ -247,6 +255,13 @@ func _travel(t: float) -> void:
 		if move != Move.REAP or _step > 0:
 			position.y = BED
 		_after_pass()
+
+
+func _cast_beat(index: int) -> float:
+	if phase == 1:
+		return 0.09 + index * 0.56
+	# The midpoint is syncopated; never compress the last return into the landing.
+	return [0.09, 0.63, 1.48][index] if _phrase % 2 else [0.09, 0.94, 1.48][index]
 
 
 func _aim() -> void:
@@ -385,8 +400,7 @@ func _physics_process(delta: float) -> void:
 						0.27 if move == Move.HAMMER else (2.12 if phase == 2 else 1.84))
 		State.CAST:
 			position.y = _start.y - 4*sin(TAU*t)
-			var beat := 0.68 if phase == 2 else 0.56
-			if _throws < 3 and time >= 0.09 + _throws*beat:
+			if _throws < 3 and time >= _cast_beat(_throws):
 				_face()
 				_aim()
 				_throws += 1
@@ -587,6 +601,12 @@ func _pose(delta: float) -> void:
 			Move.SHIELD: part = Figure.Part.BUCKLER
 			Move.HAMMER: part = Figure.Part.MALLET
 		var tilt := 0.28 if state == State.BREAK else -0.09*force
+		if move == Move.TALONS and state == State.SET:
+			tilt -= 0.31*sin(PI*t)
+			force -= 0.32*sin(PI*t)
+		if move == Move.BLADES and state == State.CAST and _throws < 3:
+			force = smoothstep(0.0, 0.38, time - _cast_beat(_throws) + 0.38)
+			tilt = -0.21*force
 		if move == Move.REAP and state in [State.COIL,State.SET,State.PASS]:
 			tilt = -0.34*force if _step == 0 else 0.18
 			if state == State.SET:
@@ -640,6 +660,8 @@ func _draw() -> void:
 	var t := time/duration
 	if state in [State.PASS,State.TURN] and move != Move.SHIELD:
 		var span := 196 if move == Move.LAST_EDGE else 158
+		if move == Move.TALONS and _linked_locks and _step == 2:
+			span = 182
 		draw_texture_rect_region(Weather.FORMS,Rect2(-25,-116,span,117),Weather.TALON,
 				Color(Figure.TINTS[phase-1].lightened(0.5),0.8*sin(PI*t)))
 	if move == Move.LAST_EDGE and state == State.COIL:
@@ -647,6 +669,9 @@ func _draw() -> void:
 			draw_texture_rect_region(Weather.FORMS,Rect2(-89+i*12,-142-i*10,99,96),Weather.TALON,
 				Color(1.0,0.6+0.1*i,0.47,0.40+0.59*t))
 	if phase == 2 and move == Move.BLADES and state in [State.CAST,State.DROP]:
+		if state == State.CAST and _throws < 3:
+			var charge := smoothstep(-0.38, 0, time - _cast_beat(_throws))
+			draw_texture_rect_region(Tempest.ICE, Rect2(22,-68,38,18), Tempest.SEED, Color(FROST,charge))
 		for i in range(_cracks,2):
 			var y := -174.0+sin(time*7+i*PI)*4.0
 			draw_texture_rect_region(Tempest.ICE,Rect2(-43+i*53,y,33,51),Tempest.FANG)

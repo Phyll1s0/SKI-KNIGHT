@@ -135,6 +135,11 @@ func _storm(boss: W, close: Array, toward: Key) -> Array:
 		var d := absf(t._surge_x()-p.position.x)
 		if t.time>=T.SHEAR_TIME and d<288 and (p.position.x-t._surge_x())*t._wind_dir > 0:
 			_jump = _frame + 13
+		# Release the first jump and spring over the returning bank.
+		if t._backwash and t.time >= t._backwash_at:
+			var incoming := (p.position.x - t._backwash_x()) * t._backwash_dir
+			if incoming > 0 and incoming < 271:
+				_jump = _frame + 12
 	elif t.mode == T.Mode.CORNICE:
 		if absf(t._fall_x-p.position.x) < 142:
 			keys = [KEY_D if t._fall_x < W.CENTER else KEY_A]

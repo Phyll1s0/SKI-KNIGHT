@@ -870,7 +870,7 @@ func _check_patrol_contacts() -> void:
 		_contacted_patrols[body] = true
 		var speed := smoothstep(walk_speed, max_ski_speed, absf(velocity.x))
 		var damage := PATROL_IMPACT + 2 * GameManager.evolution_count + roundi(FULL_SPEED_IMPACT_BONUS * speed)
-		take_damage(damage, body.global_position, "巡兵碰撞", RiderImpact.GRAZE)
+		take_damage(damage, body.global_position, "巡兵碰撞", RiderImpact.GRAZE, body)
 		return
 
 func _handle_body_collision() -> void:
@@ -1463,12 +1463,13 @@ func _swing_pose_time() -> float:
 signal respawn_countdown(seconds_left: int)
 signal respawned
 # ── Hit / Death ────────────────────────────────────────────
-func take_damage(amount: int, hit_source_position: Vector2 = Vector2.ZERO, source_name: String = "", weight: int = RiderImpact.LIGHT) -> void:
+func take_damage(amount: int, hit_source_position: Vector2 = Vector2.ZERO, source_name: String = "", weight: int = RiderImpact.LIGHT, contact_body: Node = null) -> void:
 	if GameManager.developer_mode_enabled and GameManager.developer_invulnerable: return
 	if _invincible_timer > 0.0 or _is_dead or is_traversing_depth() or aboard_balloon:
 		return
 	var final_damage: int = _get_incoming_damage_value(amount, source_name)
 	_last_damage_source = source_name if not source_name.strip_edges().is_empty() else "未知伤害"
+	var before := GameManager.player_hp
 	GameManager.take_damage(final_damage)
 	hp = GameManager.player_hp
 	_hit_facing = _get_visual_facing()
@@ -1488,8 +1489,8 @@ func take_damage(amount: int, hit_source_position: Vector2 = Vector2.ZERO, sourc
 	_invincible_timer = invincible_duration
 	_flinch_timer = RiderImpact.RECOIL[_hit_weight]
 	_hurt_control_timer = _HURT_CONTROL_ASSIST_TIME + SnowOathManager.get_hit_control_recovery_bonus()
-	_log_damage_source(final_damage, hit_source_position, source_name)
-	PlaytestTelemetry.record_hit(_last_damage_source, final_damage)
+	_log_damage_source(before - hp, hit_source_position, source_name)
+	PlaytestTelemetry.record_hit(_last_damage_source, before - hp, contact_body, amount, final_damage)
 
 	# 空中受击时刷新坠落峰值高度，避免累计从更高处起算的坠落伤害
 	if not is_on_floor():
@@ -1509,10 +1510,11 @@ func lose_warmth(amount: int) -> void:
 	if _is_dead or is_traversing_depth() or aboard_balloon or amount <= 0:
 		return
 	_last_damage_source = "寒冷区域"
+	var before := GameManager.player_hp
 	GameManager.take_damage(amount)
 	hp = GameManager.player_hp
-	_log_damage_source(amount, Vector2.ZERO, _last_damage_source)
-	PlaytestTelemetry.record_hit(_last_damage_source, amount)
+	_log_damage_source(before - hp, Vector2.ZERO, _last_damage_source)
+	PlaytestTelemetry.record_hit(_last_damage_source, before - hp)
 	if hp <= 0: die()
 
 func _get_incoming_damage_value(amount: int, source_name: String) -> int:

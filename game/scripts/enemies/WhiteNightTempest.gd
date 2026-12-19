@@ -18,6 +18,8 @@ const DROP_TIME := 0.33
 const FALL_END := SHEAR_TIME + DROP_TIME + 0.26
 const WAVE_SPEED := 824.0
 const WAVE_HEIGHT := 102.0
+const BACKWASH_SPEED := 910.0
+const BACKWASH_SPAN := 360.0
 const AIM_HEIGHT := 33.0
 const HIGH_EDGE := 164.0
 const BREAKER_HEIGHT := 84.0
@@ -55,10 +57,16 @@ var _round := 0
 var _seal := 0
 var _high := false
 var _breakers: Array[Vector2] = []
+var _crest := Vector2.ZERO # Fixed takeoff X and direction of the next low breaker.
 var _late := false
 var _wave := false
 var _wind_dir := 1.0
 var _hazard_x := 0.0
+var _backwash := false
+var _backwash_origin := 0.0
+var _backwash_dir := 1.0
+var _backwash_at := 0.0
+var _backwash_hit := false
 var _fall_x := 0.0
 var _teeth := PackedFloat32Array()
 var _fall_age := FALL_END
@@ -168,8 +176,35 @@ func _hazard() -> void:
 		_hang_ice()
 	if _wave:
 		_wind_dir = 1.0 if _rider.global_position.x > anchor.x else -1.0
-	_enter(Mode.AVALANCHE if _wave else Mode.CORNICE, SHEAR_TIME + 1.18 if _wave else FALL_END)
+	_backwash = _wave and (_late or _round > 1)
+	_backwash_hit = false
+	if _backwash:
+		# Commit both banks before the player jumps. Leave the wall-side exit free.
+		var x := _rider.global_position.x
+		_backwash_dir = _return_side(x, _wind_dir, BACKWASH_SPAN)
+		_backwash_origin = x - _backwash_dir * BACKWASH_SPAN
+		_backwash_at = SHEAR_TIME + (0.76 if _crossing else 0.94)
+	_enter(Mode.AVALANCHE if _wave else Mode.CORNICE,
+			_backwash_at + 0.95 if _backwash else (SHEAR_TIME + 1.18 if _wave else FALL_END))
 	SoundManager.play_enemy_action(get_parent(),SoundManager.Action.RUSH if _wave else SoundManager.Action.FROST)
+
+
+func _return_side(x: float, incoming: float, span: float) -> float:
+	return -incoming if absf(x + incoming * span - CENTER) <= 760.0 else incoming
+
+
+func _backwash_x() -> float:
+	return _backwash_origin + _backwash_dir * maxf(0.0, time-_backwash_at) * BACKWASH_SPEED
+
+
+func _roll_back() -> void:
+	if not _backwash or time < _backwash_at or _backwash_hit:
+		return
+	var p := to_local(_rider.global_position)
+	var x := _backwash_x()
+	if absf(p.x-x) <= 52 and p.y+24 >= -BREAKER_HEIGHT:
+		_backwash_hit = true
+		_rider.take_damage(65 if _late else 59, to_global(Vector2(x,-34)), "卷雪", RiderImpact.HEAVY)
 
 
 func _surge_x() -> float:
@@ -237,8 +272,22 @@ func _draw_back() -> void:
 
 func _volley() -> void:
 	_thrown = 0
+	_crest = Vector2.ZERO
 	_next = 0.58 if _high or _crossing else 0.42
+	if _late:
+		_next = (0.74 if _crossing else 0.48) if _high else (0.62 if _crossing else 0.39)
 	_enter(Mode.VOLLEY,5.2)
+
+
+func _prime_crest() -> void:
+	var x := _rider.global_position.x
+	var gap := x-anchor.x
+	if absf(gap) < 222:
+		return
+	var incoming := signf(gap)
+	var span := absf(gap)-58
+	var front := _return_side(x, incoming, span) if _late and _crossing else incoming
+	_crest = Vector2(x - front * span, front)
 
 
 func _shoot() -> void:
@@ -250,13 +299,21 @@ func _shoot() -> void:
 		var x := _rider.global_position.x
 		# Even an 850px/s pursuit leaves over 222px after the drift and windup.
 		_to = Vector2(x + (740.0 if x <= CENTER else -740.0), anchor.y)
+		_crest = Vector2.ZERO
 		_enter(Mode.DRIFT,0.25)
 		return
 	var sign_x := signf(gap)
-	var speed := 776.0 if _late else 652.0
+	var speed := 652.0
+	if _late:
+		speed = 836.0 if (_thrown + shell) % 2 == 0 else 752.0
 	var origin := Vector2(anchor.x + sign_x*58,-HIGH_EDGE if _high else -AIM_HEIGHT)
 	if _high:
-		_breakers.append(Vector2(origin.x,speed*sign_x))
+		# In the last crown the low crest can arrive from behind the skier.
+		# It crosses the committed track with the high blade, not the new position.
+		if _crest.y == 0:
+			_prime_crest()
+		_breakers.append(Vector2(_crest.x,speed*_crest.y))
+		_crest = Vector2.ZERO
 	cast.emit(to_global(origin),Vector2(sign_x,0),speed,61 if _late else 55)
 	_thrown += 1
 	if _thrown == 3:
@@ -318,6 +375,7 @@ func advance(delta: float, enraged: bool, blade_in_flight: bool) -> void:
 				if time >= SHEAR_TIME and time-delta < SHEAR_TIME and _fall_age >= FALL_END:
 					SoundManager.play_ice_strike()
 				_strike(delta)
+				_roll_back()
 			if t >= 1.0:
 				_draw_back()
 		Mode.DRIFT:
@@ -328,6 +386,8 @@ func advance(delta: float, enraged: bool, blade_in_flight: bool) -> void:
 				_next = 0.32
 		Mode.VOLLEY:
 			_charge = smoothstep(_next-0.36,_next,time)
+			if _high and _charge > 0 and _crest.y == 0:
+				_prime_crest()
 			if time >= _next:
 				_shoot()
 		Mode.RETURN:
@@ -575,6 +635,13 @@ func _draw() -> void:
 		edge.a = 1.0-smoothstep(duration-0.12,duration,time)
 		_powder(_surge_x()-_wind_dir*42,_wind_dir,h*(0.87+0.11*sin(_age*18)),edge.a*_charge*0.71)
 		_paint(SURGE,Vector2(_surge_x()-_wind_dir*39, -h*0.43), Vector2(233,h*1.1),0,edge,_wind_dir)
+		if _backwash:
+			var gather := smoothstep(_backwash_at-0.74, _backwash_at, time)
+			var lip := Vector2(205, BREAKER_HEIGHT) * lerpf(0.32,1.0,gather)
+			var x := _backwash_x()
+			_powder(x, _backwash_dir, lip.y, gather*edge.a)
+			_paint(SURGE,Vector2(x-_backwash_dir*lip.x*0.18,-lip.y*0.46),lip,0,
+					Color(0.85,0.97,1.0,gather*edge.a),_backwash_dir)
 	var size := 1.0 + 0.024*sin(_age*5.6) + _impact*0.12 + _charge*0.065
 	var spin := 0.05*sin(_age*4) + 0.1*_impact
 	var white := Color.WHITE * (1.04+_impact*0.65+_charge*0.35)
@@ -611,10 +678,10 @@ func _draw() -> void:
 	if mode == Mode.VOLLEY:
 		var sign_x := signf(_rider.global_position.x-anchor.x)
 		var origin := Vector2(anchor.x+sign_x*65,-HIGH_EDGE if _high else -AIM_HEIGHT)
-		if _high and _charge > 0:
+		if _high and _charge > 0 and _crest.y != 0:
 			# Gather a small crest at the foot of the blade, not a second
 			# flattened wave left on the floor after the real one moves off.
 			var crest := Vector2(174,BREAKER_HEIGHT) * lerpf(0.42,1.0,_charge)
-			_paint(SURGE,Vector2(anchor.x+sign_x*27,-crest.y*0.45),crest,0,Color(white,_charge),sign_x)
+			_paint(SURGE,Vector2(_crest.x-_crest.y*31,-crest.y*0.45),crest,0,Color(white,_charge),_crest.y)
 		_paint(SEED,origin,Vector2(15,44)*_charge,PI*0.5,white)
 	draw_set_transform(Vector2.ZERO)

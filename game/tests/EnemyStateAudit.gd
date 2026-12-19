@@ -40,7 +40,8 @@ class MockPlayer:
 		amount: int,
 		_source_position: Vector2 = Vector2.ZERO,
 		_source_name: String = "",
-		_weight: int = RiderImpact.LIGHT
+		_weight: int = RiderImpact.LIGHT,
+		_contact_body: Node = null
 	) -> void:
 		hit_count += 1
 		total_damage += amount
