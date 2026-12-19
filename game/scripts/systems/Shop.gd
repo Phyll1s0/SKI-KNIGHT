@@ -34,11 +34,11 @@ const OFFERS := {
 	OATH: ["冰脉刃","有雪势时近战 +10%",ICE_PULSE_OATH_COST],
 }
 @onready var shop_panel: Leaf = $ShopCanvas/ShopPanel
+@onready var keeper := preload("res://scripts/systems/PassFriends.gd").new()
 var _player_nearby := false
 var _open := false
 var bench: Bench
 var _shelf: Array = []
-var keeper := preload("res://scripts/systems/PassFriends.gd").new()
 
 func _ready() -> void:
 	add_to_group("shop")
