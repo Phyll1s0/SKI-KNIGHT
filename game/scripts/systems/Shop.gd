@@ -82,6 +82,7 @@ func _open_bench() -> void:
 func _leave_bench() -> void:
 	bench.hide()
 	shop_panel.show()
+	_refresh_ui()
 	shop_panel.refit.grab_focus()
 
 func use_focused() -> void:
@@ -115,7 +116,7 @@ func _owned(id: int) -> bool:
 func _available(id: int) -> bool:
 	match id:
 		IRON:
-			return EquipmentManager.parts_available(Slots.SWORD) < EquipmentManager.steel_needed()
+			return EquipmentManager.temper_limit() > 0 and EquipmentManager.parts_available(Slots.SWORD) < EquipmentManager.steel_needed()
 		Slots.SUIT: return GameManager.has_suit_fragment and Relics.thread_count() == Relics.FABRIC.size()
 		Slots.GOGGLES: return EquipmentManager.has_equipment(Slots.GOGGLES) and GameManager.has_goggles_part
 		OATH: return GameManager.has_story_flag("boss1_defeated")
@@ -137,6 +138,8 @@ func _purchase(id: int, persist := true) -> bool:
 	var gain := ""
 	if id == IRON:
 		GameManager.set_story_flag(steel_stock)
+		SoundManager.play_pickup()
+		NotificationManager.show_item_acquired(IRON_NAME, "", "霜铁 +1")
 	elif id == OATH:
 		GameManager.set_story_flag(ICE_PULSE_OATH_FLAG,true)
 		SnowOathManager.sync_progress_unlocks(true)

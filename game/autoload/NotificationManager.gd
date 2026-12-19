@@ -21,6 +21,7 @@ func _clear_menu_entry() -> void:
 	if scene != null and scene.scene_file_path == "res://scenes/ui/MainMenu.tscn":
 		last_entry = ""
 		_queue.clear()
+		_notification_instance.dismiss()
 
 func is_busy() -> bool:
 	return _notification_instance != null and _notification_instance.is_showing()

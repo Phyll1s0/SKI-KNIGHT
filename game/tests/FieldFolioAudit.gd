@@ -34,6 +34,7 @@ func _run() -> void:
 	await _ski(map.get_node("Player"), 400)
 	await _check_camp(map)
 	await _check_field(map)
+	await _check_full_belt(map)
 	await _check_chart(map)
 	await _check_hidden_entrance(map)
 	await _check_objects(map)
@@ -219,6 +220,43 @@ func _check_field(map) -> void:
 	_expect(kit.heading.text == "雪誓徽记", "no placeholder page for unlearned moves")
 	await _pad(JOY_BUTTON_B)
 	_expect(not kit.visible and not get_tree().paused, "close the field strip")
+
+func _check_full_belt(map) -> void:
+	var saved := SaveSystem.capture_progress().duplicate(true)
+	var hints: bool = TrailOptions.values.input_hints
+	TrailOptions.values.input_hints = false
+	GameManager.player_level = 10
+	GameManager.discover_room("res://scenes/maps/SnowyPeak.tscn", "summit_ribbon")
+	for flag in ["twin_blue_transom", "twin_return_glow", "forest_post_passed", "refit_sword_1", "refit_wax_1"]:
+		GameManager.set_story_flag(flag)
+	var pins := ["ember_knot", "sail_edge"]
+	for id in SnowOathManager.OATH_ORDER:
+		SnowOathManager.unlock_oath(id, false)
+		if SnowOathManager.get_definition(id).cost == 1:
+			pins.append(id)
+		var icon := FOLIO.pin(id)
+		_expect(icon.get_width() == icon.get_height(), "square mount without stretching " + id)
+	_expect(pins.size() == 9 and SnowOathManager.set_loadout(pins), "nine pins on eleven sockets")
+	var kit = map.get_node("HUD/FieldKit")
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	for tile in kit.strip.get_children():
+		var rect: Rect2 = tile.get_global_rect()
+		_expect(rect.position.x >= 78 and rect.end.x <= 1202, "strip respects both edges: " + str(rect))
+	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+	_expect(kit.detail.visible and "+2 / +3" in kit.detail.text, "wax stats are not input prompts")
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	_expect(kit.detail.visible and "+2" in kit.detail.text, "tempered damage survives hidden prompts")
+	await _pad(JOY_BUTTON_B)
+	var leaf = map._get_pause_menu().get_node("Journal")
+	leaf._draw_kit()
+	var count := 0
+	for pin in leaf.loadout.get_children():
+		if pin.tooltip_text.is_empty(): continue
+		count += 1
+		_expect(pin.position.x >= 716 and pin.get_rect().end.x <= 1163, "pin stays on the right page")
+	_expect(count == pins.size(), "journal draws every pin")
+	TrailOptions.values.input_hints = hints
+	SaveSystem.apply_progress(saved, true)
 
 func _check_chart(map) -> void:
 	var atlas = map.get_node("HUD/Minimap/FullMap")

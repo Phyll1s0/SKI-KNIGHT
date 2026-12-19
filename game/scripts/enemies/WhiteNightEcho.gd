@@ -562,6 +562,10 @@ func take_damage(amount: int, from: Vector2 = Vector2.ZERO) -> bool:
 			dealt = maxi(1, roundi(amount * (0.68 if recovering else 0.36)))
 	# No single strike (including an arriving ice blade) can erase a phase.
 	hp = maxi(hp-dealt,LIMIT[phase])
+	if phase == 3 and tempest.max_shell == Tempest.FACETS and hp * 2 <= LIMIT[2]:
+		# A fully tempered rush earns the three-facet crown immediately.
+		hp = LIMIT[2] >> 1
+		tempest.refreeze()
 	if hp == 0:
 		_die()
 	elif hp == LIMIT[phase]:

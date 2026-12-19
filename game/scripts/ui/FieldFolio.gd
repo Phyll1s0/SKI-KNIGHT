@@ -28,6 +28,8 @@ static func pin(id: String) -> AtlasTexture:
 		var item: int = CUT[id]
 		region.atlas = Goods.WIND if item >= Goods.FAN else Goods.IMAGE
 		region.region = Goods.DETAIL[item]
+		var padding := Vector2.ONE * region.region.size[region.region.size.max_axis_index()] - region.region.size
+		region.margin = Rect2(padding * 0.5, padding)
 	else:
 		region.atlas = PINS
 		region.region = Rect2(index % 3 * 192, floori(index / 3.0) * 192, 192, 192)

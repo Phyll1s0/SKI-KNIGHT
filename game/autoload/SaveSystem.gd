@@ -299,8 +299,9 @@ func apply_progress(data: Dictionary, from_slot := false) -> void:
 	GameManager.current_room_id = ""
 	GameManager.current_room_name = ""
 	if from_slot:
+		# Migrate like other saved flags, without simulating a fresh keeper defeat.
 		for flag in legacy_keeper_flags(data):
-			GameManager.set_story_flag(flag, true)
+			GameManager.story_flags[flag] = true
 	GameManager.clear_death_retry_state()
 	GameManager.pending_equipment_drops.clear()
 	for entry in data.get("pending_equipment_drops", []):

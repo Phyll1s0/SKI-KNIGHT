@@ -798,6 +798,9 @@ func _test_frozen_guard_boss(player: MockPlayer) -> void:
 			"two staggered spires cannot hit twice")
 	_guard_wind(boss,player)
 	_late_block(boss,player)
+	boss._change_state(states.MARCH)
+	_expect(not boss.take_posture_damage(25) and boss.take_posture_damage(3),
+		"one tempered combo cannot stun the mage on its own")
 
 func _late_block(boss, player: MockPlayer) -> void:
 	boss._set_facing(1)
@@ -1263,14 +1266,14 @@ func _test_keeper_footwork(player: MockPlayer) -> void:
 			"the slide opens a punish window beyond the rider")
 		giant._change_state(giant.State.RUSH_WINDUP)
 		giant._physics_process(1.0/60)
-		_expect(not giant.take_posture_damage(12) and giant.take_posture_damage(18), "posture builds before a break")
+		_expect(not giant.take_posture_damage(31) and giant.take_posture_damage(5), "one tempered combo cannot stop the hammer")
 		_expect(not giant._run.visible, "interrupting the shoulder clears its print")
 		giant._change_state(giant.State.PUNCH)
 		giant.punch_area.monitoring = true
-		_expect(not giant.take_posture_damage(30), "a second break needs a cooldown")
+		_expect(not giant.take_posture_damage(36), "a second break needs a cooldown")
 		giant._physics_process(0.016)
 		giant._stagger_lockout_timer = 0
-		_expect(giant.take_posture_damage(30), "new posture cycle after cooldown")
+		_expect(giant.take_posture_damage(36), "new posture cycle after cooldown")
 		await get_tree().physics_frame
 		_expect(not giant.punch_area.monitoring, "a broken punch leaves no live area")
 		giant.free()

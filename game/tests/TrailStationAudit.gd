@@ -115,6 +115,9 @@ func _run() -> void:
 					"helmet sale removes its price and equips the rider")
 			GameManager.add_gold(304)
 			var stock: Dictionary = target.shop_panel.rows[-1]
+			_expect(not stock.line.visible, "a skipped first crossing does not advertise iron")
+			GameManager.set_story_flag("forest_post_passed")
+			target._refresh_ui()
 			_expect(stock.buy.disabled and not target._purchase(target.IRON) and GameManager.gold == 319,
 				"no partial purchase when short one coin")
 			GameManager.add_gold(1)

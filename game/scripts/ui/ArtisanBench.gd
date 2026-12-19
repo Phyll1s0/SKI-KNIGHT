@@ -105,7 +105,7 @@ func _list() -> void:
 		var can_work := slot in ready
 		var need := EquipmentManager.parts_required(slot)
 		var action := "锻剑" if slot == Slot.SWORD else "改良"
-		var verb := Book.label(button, action if can_work else "查看",
+		var verb := Book.label(button, action if can_work or (slot == Slot.SWORD and need > 0) else "查看",
 			Rect2(331, 0, 117, h), 22, Ink.GOLD if can_work else Book.SOFT, HORIZONTAL_ALIGNMENT_CENTER)
 		button.focus_entered.connect(_select.bind(slot))
 		button.mouse_entered.connect(button.grab_focus)

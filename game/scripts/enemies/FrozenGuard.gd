@@ -550,7 +550,7 @@ func take_posture_damage(amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> bool:
 	if amount <= 0 or _break_lock > 0.0 or state in [State.FROST_BREAK, State.GALE_CAST]:
 		return false
 	_posture += amount
-	if _posture < 24:
+	if _posture < 28:
 		return false
 	_posture = 0
 	_break_lock = 4.0

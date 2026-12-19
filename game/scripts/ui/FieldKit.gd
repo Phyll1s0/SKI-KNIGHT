@@ -138,7 +138,7 @@ func _build() -> void:
 
 func _show_page(which: Page) -> void:
 	page = which
-	detail.visible = page != Page.GEAR or TrailOptions.values.input_hints
+	detail.visible = true
 	summary.visible = page != Page.MOVES
 	for old in strip.get_children():
 		strip.remove_child(old)
@@ -157,7 +157,8 @@ func _show_page(which: Page) -> void:
 		for slot: EquipmentManager.Slot in EquipmentManager.worn_slots():
 			var effect := ""
 			if slot == EquipmentManager.Slot.SNOWBOARD:
-				effect = "雪势过金线，刹车可蓄势"
+				if TrailOptions.values.input_hints:
+					effect = "雪势过金线，刹车可蓄势"
 				if EquipmentManager.refit_rank(slot):
 					effect = "雪势一档 / 二档剑伤  " + EquipmentManager.board_cut_text()
 			elif slot == EquipmentManager.Slot.SWORD and EquipmentManager.refit_rank(slot):
@@ -213,8 +214,10 @@ func _tile(icon: Texture2D, title: String, description: String,
 		points := 0, category := "") -> void:
 	var tile := Button.new()
 	tile.custom_minimum_size = Vector2(164,178)
-	if points > 0 and SnowOathManager.equipped_oaths.size() > 6:
-		tile.custom_minimum_size.x = 150
+	if points > 0:
+		var count := SnowOathManager.equipped_oaths.size()
+		var gaps := strip.get_theme_constant("separation") * (count - 1)
+		tile.custom_minimum_size.x = minf(164, floorf((1120.0 - gaps) / count))
 	tile.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	INK.style_button(tile)
 	tile.mouse_entered.connect(tile.grab_focus)
@@ -228,10 +231,12 @@ func _tile(icon: Texture2D, title: String, description: String,
 	tile.draw.connect(func():
 		var c := tile.size/2
 		if points > 0:
-			tile.draw_texture_rect(FOLIO.icon(FOLIO.MOUNT),Rect2(c-Vector2(74,74),Vector2(148,148)),false)
-			tile.draw_texture_rect(icon,Rect2(c-Vector2(43,43),Vector2(86,86)),false)
+			var mount := Vector2.ONE * minf(148, tile.size.x - 16)
+			var pin := mount * 0.58
+			tile.draw_texture_rect(FOLIO.icon(FOLIO.MOUNT),Rect2(c-mount/2,mount),false)
+			tile.draw_texture_rect(icon,Rect2(c-pin/2,pin),false)
 			for i in points:
-				FOLIO.lozenge(tile, c + Vector2((i - 0.5*(points-1))*16,80), 5.0, INK.GOLD)
+				FOLIO.lozenge(tile, c + Vector2((i - 0.5*(points-1))*16,mount.y/2+6), 5.0, INK.GOLD)
 			return
 		tile.draw_circle(c,65,Color("#101e2e"),true,-1,true)
 		tile.draw_arc(c,66,0,TAU,64,INK.GOLD if tile.has_focus() else Color("#6592a799"),1.6,true)

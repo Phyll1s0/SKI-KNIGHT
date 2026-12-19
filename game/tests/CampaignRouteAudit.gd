@@ -263,6 +263,13 @@ func _check_return_visits() -> void:
 		await get_tree().process_frame
 		_check(not echo.visible, "an open menu covers even the last echo")
 		get_tree().paused = false
+		# The simulated first lock also awarded ore. Its toast owns the lower edge first.
+		for frame in 600:
+			if not NotificationManager.is_busy():
+				break
+			_check(not echo.visible, "a pickup leaves the whole line for later")
+			await get_tree().process_frame
+		_check(not NotificationManager.is_busy(), "the keeper reward drains after unpausing")
 		await get_tree().create_timer(0.55).timeout
 		_check(echo.visible and echo.modulate.a > 0.95, "the line resumes after the menu closes")
 		await get_tree().create_timer(3.7).timeout

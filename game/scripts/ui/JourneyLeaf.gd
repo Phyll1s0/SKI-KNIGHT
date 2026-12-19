@@ -155,8 +155,10 @@ func _draw_kit() -> void:
 	kit.visible = not lines.is_empty()
 	kit.position.y = 486 if not SnowOathManager.equipped_oaths.is_empty() else 450
 	var pins := SnowOathManager.equipped_oaths
+	var step := minf(60.0, 440.0 / maxi(1, pins.size()))
+	var side := step - 2
 	for i in pins.size():
-		var x := 938 - 30*pins.size() + i*60
-		var badge := Book.image(loadout,Book.pin(pins[i]),Rect2(x,439,58,58))
+		var x := 938 + (i - (pins.size() - 1) * 0.5) * step
+		var badge := Book.image(loadout,Book.pin(pins[i]),Rect2(x - side / 2,468 - side / 2,side,side))
 		badge.tooltip_text = SnowOathManager.get_definition(pins[i]).name
 		badge.mouse_filter = MOUSE_FILTER_PASS

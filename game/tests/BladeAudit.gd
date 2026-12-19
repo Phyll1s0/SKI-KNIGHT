@@ -85,6 +85,10 @@ func _check_keepers() -> void:
 
 
 func _check_opening() -> void:
+	SnowOathManager.unlock_oath("ember_knot", false)
+	SnowOathManager.set_loadout(["ember_knot"])
+	GameManager.take_damage(15)
+	var wounded := GameManager.player_hp
 	var guard = _actor("FrozenGuard", 98)
 	guard._set_facing(-1.0)
 	guard._change_state(guard.State.GUARD)
@@ -98,6 +102,7 @@ func _check_opening() -> void:
 	_expect(loss > 0 and rider._impact_lean < 0.0 and not Achievements.earned.has("answer"),
 		"the front plate turns the sword back and is not an opening")
 	_expect(rider._reply == RiderImpact.Reply.REBOUND, "front contact pushes the hand back")
+	_expect(GameManager.player_hp == wounded and rider._ember_cooldown <= 0, "chip damage neither heals nor spends the knot")
 	await _frames(35)
 	guard._facing = 1.0
 	rider.velocity.x = rider.max_ski_speed * 0.9
@@ -111,6 +116,9 @@ func _check_opening() -> void:
 	_expect(guard.hp < start - loss * 2 and rider._impact_lean > 0.0 and guard.state == guard.State.STAGGER,
 		"the reverse angle carries the same sword past the shield")
 	_expect(rider._reply == RiderImpact.Reply.LIFT, "an open flank does not play a shield rebound")
+	_expect(rider._ember_cooldown > 0 and GameManager.player_hp >= wounded + 3, "a clean flank can immediately use the knot")
+	SnowOathManager.set_loadout([])
+	GameManager.heal(15)
 	_expect(Achievements.earned.has("answer") and Achievements.earned.has("edge"),
 		"one opening can carry both a stored edge and a reply")
 	guard.free()

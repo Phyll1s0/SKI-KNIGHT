@@ -226,11 +226,15 @@ func _stock(shop, price: int) -> void:
 	var flags := GameManager.story_flags.duplicate()
 	var purse := GameManager.gold
 	GameManager.gold = 1000
+	GameManager.story_flags = {}
+	_expect(not shop._purchase(shop.IRON) and GameManager.gold == 1000, "no steel before the forge is available")
+	GameManager.story_flags = flags.duplicate()
 	for id in EquipmentManager.CROSSINGS + EquipmentManager.KEEPER_FLAGS:
 		GameManager.set_story_flag(id)
 	if price == 380:
 		GameManager.set_story_flag("glacier_steel_bought")
 	_expect(shop._purchase(shop.IRON) and GameManager.gold == 1000 - price, "one stock unit at " + shop.shop_name)
+	_expect(NotificationManager.last_entry == shop.IRON_NAME, "stock purchase is acknowledged")
 	SaveSystem.apply_progress(SaveSystem._read_slot(), true)
 	_expect(not shop._purchase(shop.IRON) and GameManager.gold == 1000 - price
 		and Pack.contents().frost_iron.amount == (10 if price == 380 else 9), "stock does not respawn on load")
@@ -259,6 +263,11 @@ func _run() -> void:
 		push_error("RefitJourneyAudit needs a disposable profile")
 		get_tree().quit(2)
 		return
+	var clean := SaveSystem.capture_progress().duplicate(true)
+	SaveSystem.apply_progress({"evolution_count": 2}, true)
+	_expect(EquipmentManager.parts_available(SWORD) == 2 and NotificationManager.last_entry.is_empty(),
+		"legacy iron is credited silently")
+	SaveSystem.apply_progress(clean, true)
 	var cabin = load("res://scenes/maps/IntroCabin.tscn").instantiate()
 	get_tree().root.add_child(cabin)
 	get_tree().current_scene = cabin
