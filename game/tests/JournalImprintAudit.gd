@@ -29,6 +29,7 @@ func _run() -> void:
 	await _check_plate(map)
 	await _check_links()
 	await _check_prints()
+	await _check_unread_order()
 	await _check_letters(map)
 	get_tree().current_scene = self
 	map.queue_free()
@@ -147,6 +148,42 @@ func _check_prints() -> void:
 	_add("cirque_pilot_log")
 	GameManager.discover_room("res://scenes/maps/GlacierMaze.tscn", "cirque_cloud")
 	_expect(StoryLogManager.unread.get("cirque_pilot_log") == "print", "the high-air approach also develops the pilot log")
+	StoryLogManager.reset()
+
+
+func _check_unread_order() -> void:
+	StoryLogManager.reset()
+	var collected := ["plate_wind", "plate_post", "plate_ice"]
+	for id in collected:
+		_add(id)
+	SaveSystem.save()
+	var disk: Dictionary = SaveSystem._read_slot().story_log
+	StoryLogManager.deserialize(disk)
+	_expect(StoryLogManager.unread.keys() == collected, "save slots keep the pickup order, not sorted JSON keys")
+	var gold := GameManager.gold
+	GameManager.gold += 11
+	_reader.open_log()
+	await _frames(3)
+	_reader.close_log()
+	_expect(SaveSystem._read_slot().gold == gold, "closing the book does not bank currency")
+	GameManager.gold = gold
+	StoryLogManager.deserialize(SaveSystem._read_slot().story_log)
+	_expect(StoryLogManager.unread.keys() == ["plate_wind", "plate_post"], "bookmark-only save keeps the remaining order")
+	_reader.open_log()
+	_reader._index.next_page()
+	_expect(_reader._choice == "plate_post", "jump to the newest unread find after resuming")
+	_reader.close_log()
+	disk.erase("unread_order")
+	StoryLogManager.deserialize(disk)
+	_expect(StoryLogManager.unread.keys() == collected, "older marks follow the original field notes")
+	var count := _events.size()
+	StoryLogManager.revise_body("plate_wind", "雪停了。")
+	SaveSystem.save()
+	disk = SaveSystem._read_slot().story_log
+	disk.unread_order.append_array([null, "unfound", "thread:88"])
+	StoryLogManager.deserialize(disk)
+	_expect(StoryLogManager.unread.keys() == ["plate_post", "plate_ice", "plate_wind"]
+		and _events.size() == count, "a revised old find comes first without inventing pickups")
 	StoryLogManager.reset()
 
 
