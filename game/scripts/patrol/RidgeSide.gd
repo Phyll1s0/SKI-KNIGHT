@@ -652,6 +652,13 @@ func _course_mark(i: int, along: float) -> Vector2:
 				continue
 			var side := -1.0 if delta.x < 0 else 1.0
 			at = _foot(ground, item.place.x + side * 238.0)
+	# A climb bell has an upright left of the hook. Move the lamp or wind
+	# streamer, never the takeoff or a timed pair of racing gates.
+	var section: Dictionary = route.sections[i]
+	if section.has("rise") and section.act in [Book.TORCH, Book.HEADWIND]:
+		var hook: float = section.start + section.rise.x
+		if absf(at.x - hook) < 218.0:
+			at = _foot(ground, hook + (-290.0 if at.x < hook else 242.0))
 	return at
 
 

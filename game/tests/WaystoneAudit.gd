@@ -5,6 +5,7 @@ extends Node2D
 const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 const Timber := preload("res://scripts/patrol/Timber.gd")
 const Drive := preload("res://scripts/patrol/RidgeDrive.gd")
+const Pennant := preload("res://scripts/systems/CoursePennant.gd")
 const Wayside := preload("res://scripts/patrol/WaysideMouth.gd")
 const Land := preload("res://scripts/patrol/Relief.gd")
 const Prints := preload("res://scripts/patrol/SnowPrints.gd")
@@ -151,8 +152,14 @@ func _foundation(hill, at: Vector2, mesh: PackedVector2Array, label: String) -> 
 
 func _supports(hill) -> void:
 	var id: String = hill.route.id
+	var markers := PackedVector2Array()
+	for item in hill.activities:
+		if item.kind == "light":
+			markers.append(item.pos)
 	for part in hill.get_children():
-		if part is MeshInstance2D and part.texture in Span.SOURCES:
+		if part is Pennant:
+			markers.append(part.position)
+		elif part is MeshInstance2D and part.texture in Span.SOURCES:
 			bays += 1
 			var vertices := part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector2Array
 			for i in range(0, vertices.size(), 4):
@@ -181,6 +188,11 @@ func _supports(hill) -> void:
 			for dx in [-68, 0, 68]:
 				var edge := Land.foot(hill.ground, x + dx * part.scale.x)
 				_check(part.position.y - 16 * part.scale.y >= edge.y and part.z_index < -3, id + " hanging lamp")
+	for item in hill.activities:
+		if item.kind == "rise":
+			for at in markers:
+				var gap: Vector2 = (at - item.pos).abs()
+				_check(gap.x >= 179 or gap.y >= 104, id + " climb bell covered by lamp or pennant")
 
 
 func _relief_valve(map, lane: Dictionary, gate: Dictionary) -> void:
