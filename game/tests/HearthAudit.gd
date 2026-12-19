@@ -95,6 +95,8 @@ func _run() -> void:
 	await _enter()
 	_expect(not cabin.has_node("HUD/Echo") and cabin._player._wrap != null,"save restores the scarf, not the greeting")
 	await _leave()
+	GameManager.set_story_flag(Fate.SCARF, false)
+	GameManager.set_story_flag(Fate.SCARF)
 	SaveSystem.select_slot(2)
 	SaveSystem.apply_progress(start,false)
 	await _enter()

@@ -105,7 +105,7 @@ theme_override_constants/separation = 14
 [node name="ResetBtn" type="Button" parent="Overlay/Panel/VBox/Footer"]
 custom_minimum_size = Vector2(154, 44)
 layout_mode = 2
-text = "恢复默认"
+text = "重置灵敏度"
 
 [node name="CloseBtn" type="Button" parent="Overlay/Panel/VBox/Footer"]
 custom_minimum_size = Vector2(154, 44)

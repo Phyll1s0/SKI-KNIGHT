@@ -78,10 +78,11 @@ func go_to(scene_path: String, spawn_point: String = "DefaultSpawn", chapter_ent
 	_introducing = chapter_entry and act >= 0 and (previous == null or previous.scene_file_path != scene_path)
 	scene_transition_started.emit()
 	await _fade(0.0, 1.0)                         # 淡出 → 黑屏
-	var pause_for_title := _introducing and not get_tree().paused
-	if pause_for_title:
-		get_tree().paused = true
+	# TrailLab owns its pause through arrival; a departing menu does not.
 	var lab_move := not TrailLab.pending.is_empty()
+	var pause_for_title := _introducing and not lab_move
+	if not lab_move:
+		get_tree().paused = pause_for_title
 	if lab_move: TrailLab.prepare()
 	# On single-threaded Web, even a threaded scene request can block rendering.
 	# Paint the chapter first and spend its still interval loading the slope.
@@ -117,14 +118,18 @@ func is_chapter_intro() -> bool:
 	return _introducing
 
 func _input(event: InputEvent) -> void:
+	if not (_is_showing_story_quote or _is_transitioning):
+		return
+	if not KeybindManager.fresh_press(event):
+		get_viewport().set_input_as_handled()
+		return
 	if _is_showing_story_quote:
 		if event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel") \
 				or event.is_action_pressed("interact") or event.is_action_pressed("jump"):
 			_close_quote = true
 			get_viewport().set_input_as_handled()
 		return
-	if not _introducing: return
-	if event.is_action_pressed("ui_accept") or event.is_action_pressed("jump") or event.is_action_pressed("ui_cancel"):
+	if _introducing and (event.is_action_pressed("ui_accept") or event.is_action_pressed("jump") or event.is_action_pressed("ui_cancel")):
 		_chapter.skip()
 	get_viewport().set_input_as_handled()
 

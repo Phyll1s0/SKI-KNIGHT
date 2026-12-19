@@ -179,6 +179,12 @@ func _draw_gauge() -> void:
 			hp_bar.draw_circle(at,14,INK,true,-1,true)
 			hp_bar.draw_arc(at,13,-PI/2,TAU*ready-PI/2,32,BRASS,1.8,true)
 			_pin(0,1,at,23,Color.WHITE if ready>=1 else Color("#677789"))
+			if TrailOptions.values.input_hints:
+				var key := KeybindManager.get_prompt_text("skill")
+				var pos := at + Vector2(21,6)
+				var font := SceneManager.get_ui_font()
+				hp_bar.draw_string_outline(font,pos,key,HORIZONTAL_ALIGNMENT_LEFT,-1,16,4,INK)
+				hp_bar.draw_string(font,pos,key,HORIZONTAL_ALIGNMENT_LEFT,-1,16,BRASS)
 	var heart := Vector2(28,26)
 	hp_bar.draw_circle(heart,26,INK,true,-1,true)
 	hp_bar.draw_arc(heart,25,0,TAU,48,brass,1.6,true)

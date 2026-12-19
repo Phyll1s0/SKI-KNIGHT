@@ -34,10 +34,11 @@ func _ready() -> void:
 func _input(event: InputEvent) -> void:
 	if not KeybindManager.fresh_press(event) or (details and details.visible):
 		return
+	if visible and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT: return
 	var step := KeybindManager.page_step(event)
 	if visible and step != 0:
 		_turn(step)
-	elif event.is_action_pressed("field_kit") and not (visible and event.is_action_pressed("ui_down")):
+	elif event.is_action_pressed("field_kit") and not (visible and KeybindManager.navigates(event)):
 		if visible:
 			_close()
 		else:
@@ -137,7 +138,7 @@ func _build() -> void:
 
 func _show_page(which: Page) -> void:
 	page = which
-	detail.visible = page != Page.GEAR
+	detail.visible = page != Page.GEAR or TrailOptions.values.input_hints
 	summary.visible = page != Page.MOVES
 	for old in strip.get_children():
 		strip.remove_child(old)
@@ -211,7 +212,7 @@ func _tile(icon: Texture2D, title: String, description: String,
 	tile.focus_entered.connect(func():
 		_selected = tile.get_index()
 		INK.set_title(caption, title)
-		detail.text = description
+		detail.text = "雪势过金线，刹车可蓄势" if page == Page.GEAR else description
 		if points > 0:
 			summary.text = "%s   ·   占 %d 格      誓位   %d / %d   ·   营火旁装配" % [category, points, SnowOathManager.get_used_capacity(), SnowOathManager.get_capacity()]
 	)

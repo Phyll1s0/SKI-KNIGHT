@@ -100,6 +100,12 @@ func _mapping(action: String, key: String) -> void:
 	mapping_list.add_child(row)
 
 func _input(event: InputEvent) -> void:
+	if visible and sensitivity_slider.has_focus():
+		var step := int(event.is_action_pressed("ui_right", true)) - int(event.is_action_pressed("ui_left", true))
+		if step:
+			sensitivity_slider.value += 0.05 * step
+			get_viewport().set_input_as_handled()
+			return
 	if visible and KeybindManager.panel_back(event):
 		close_panel()
 		get_viewport().set_input_as_handled()

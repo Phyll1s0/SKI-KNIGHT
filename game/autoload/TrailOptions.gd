@@ -3,7 +3,7 @@ extends Node
 const FILE := "user://trail_settings.cfg"
 const MIX := {"music":"Score", "effects":"Trail", "combat":"Combat"}
 const DEFAULTS := {"snow":true, "titles":true, "fullscreen":false, "music":100.0,
-	"effects":100.0, "combat":50.0, "deadzone":0.15, "steady_brake":false, "long_edge":false}
+	"effects":100.0, "combat":50.0, "deadzone":0.15, "steady_brake":false, "long_edge":false, "input_hints":false}
 var values := DEFAULTS.duplicate()
 var _write_delay := Timer.new()
 
@@ -87,7 +87,7 @@ func _apply(key: String) -> void:
 			AudioServer.set_bus_mute(bus,level==0)
 			AudioServer.set_bus_volume_db(bus,linear_to_db(maxf(0.001,level/100.0)))
 		"deadzone":
-			for action in ["move_left","move_right"]:
+			for action in ["move_left","move_right","ui_left","ui_right","ui_up","ui_down"]:
 				InputMap.action_set_deadzone(action,clampf(values.deadzone,0.05,0.5))
 		"fullscreen":
 			if DisplayServer.get_name() not in ["headless","web"] and not OS.has_feature("web"):

@@ -93,7 +93,14 @@ func _run() -> void:
 	for flag in ["boss1_defeated", "boss2_defeated", "boss3_defeated"]:
 		GameManager.set_story_flag(flag, true)
 	SceneManager.go_to(PEAK)
-	await _frames(120)
+	await _frames(4)
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	get_viewport().push_input(escape)
+	_expect(not get_tree().paused, "pause cannot outlive the departing cabin")
+	await _frames(116)
+	_expect(not get_tree().paused, "arrival without a chapter title resumes skiing")
 	if not _at(PEAK): return
 	var peak = get_tree().current_scene
 	_expect(peak.get_node("PortalExit/TrailProp/TimberBarrier").visible, "the closed summit exit has a timber barricade")

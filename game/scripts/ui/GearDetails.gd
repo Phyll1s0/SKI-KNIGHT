@@ -119,6 +119,7 @@ func _move(step: int) -> void:
 		_select(keys[posmod(keys.find(selected) + step, keys.size())])
 
 func _input(event: InputEvent) -> void:
+	if not KeybindManager.fresh_press(event): return
 	if not is_visible_in_tree():
 		return
 	if KeybindManager.panel_back(event):

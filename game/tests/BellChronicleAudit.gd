@@ -66,7 +66,7 @@ func _window(book) -> void:
 			_check(not mark.get_global_rect().intersects(window.get_global_rect()), "no overlapping stamps")
 	_check(not book._index._thread.get_global_rect().intersects(window.get_global_rect()), "clear of the binding")
 	var pad := InputEventJoypadButton.new()
-	pad.button_index = JOY_BUTTON_Y
+	pad.button_index = JOY_BUTTON_LEFT_STICK
 	pad.pressed = true
 	var first_reed := SoundManager._next_reed
 	book._input(pad)

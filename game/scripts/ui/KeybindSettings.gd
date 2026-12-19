@@ -103,7 +103,8 @@ func _input(event: InputEvent) -> void:
 		return
 	if not _listening_armed:
 		return
-	if event is InputEventKey and event.is_action_pressed("ui_cancel"):
+	if (event is InputEventKey and event.is_action_pressed("ui_cancel") and _listening_action != "ui_cancel") \
+			or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B):
 		get_viewport().set_input_as_handled()
 		_cancel_listening()
 		return
@@ -123,7 +124,7 @@ func _capture_binding_event(event: InputEvent) -> InputEvent:
 		var key_event := event as InputEventKey
 		if not key_event.pressed or key_event.echo:
 			return null
-		if key_event.keycode == KEY_ESCAPE:
+		if key_event.keycode == KEY_ESCAPE and _listening_action != "ui_cancel":
 			_cancel_listening()
 			return null
 		if key_event.keycode == KEY_BACKSPACE:
@@ -132,7 +133,7 @@ func _capture_binding_event(event: InputEvent) -> InputEvent:
 			if not taken.is_empty():
 				hint_label.text = "已用于「%s」" % taken
 				return null
-			KeybindManager.set_primary_key(_listening_action, KEY_NONE)
+			KeybindManager.restore_action(_listening_action)
 			_cancel_listening()
 			return null
 		var rebound_key := InputEventKey.new()
@@ -145,6 +146,10 @@ func _capture_binding_event(event: InputEvent) -> InputEvent:
 				_ignored_mouse_buttons.erase(mouse_event.button_index)
 			return null
 		if not mouse_event.pressed:
+			return null
+		if _listening_action == "ui_cancel" and mouse_event.button_index == MOUSE_BUTTON_LEFT:
+			get_viewport().set_input_as_handled()
+			hint_label.text = "左键保留用于菜单点选"
 			return null
 		var rebound_mouse := InputEventMouseButton.new()
 		rebound_mouse.button_index = mouse_event.button_index

@@ -156,6 +156,10 @@ func _options() -> void:
 	pad.sensitivity_slider.drag_ended.emit(true)
 	_expect(TrailOptions._write_delay.is_stopped(), "drag release flushes without waiting")
 	_expect(pad.sensitivity_slider.has_focus() and is_equal_approx(InputMap.action_get_deadzone("move_left"),0.09),"increasing sensitivity reduces dead zone")
+	_expect(is_equal_approx(InputMap.action_get_deadzone("ui_up"),0.09), "menus share the stick threshold")
+	_pad(JOY_BUTTON_DPAD_LEFT,true)
+	_pad(JOY_BUTTON_DPAD_LEFT,false)
+	_expect(is_equal_approx(pad.sensitivity_slider.value,0.86), "one pad step is five percent")
 	pad.sensitivity_slider.value = initial
 	pad.close_panel()
 	_expect(get_tree().paused and menu.get_node("Controls").is_ancestor_of(get_viewport().gui_get_focus_owner()),"return to options, still paused")
@@ -178,10 +182,18 @@ func _options() -> void:
 func _remap(keys) -> void:
 	var old := FileAccess.open(KeybindManager.SETTINGS_PATH,FileAccess.WRITE)
 	old.store_string(JSON.stringify({"jump":{"kind":"joy_button","button_index":JOY_BUTTON_PADDLE1},
-		"attack":{"kind":"key","keycode":KEY_H}}))
+		"attack":{"kind":"key","keycode":KEY_H}, "skill":{"kind":"key","keycode":0},
+		"ui_cancel":{"kind":"mouse_button","button_index":MOUSE_BUTTON_LEFT}}))
 	old.close()
 	KeybindManager._load_bindings()
 	KeybindManager.apply_bindings()
+	_expect(KeybindManager.get_primary_keycode("ui_cancel") == KEY_ESCAPE and KeybindManager.get_primary_keycode("skill") == KEY_K,
+		"invalid cancel and key zero cannot remove keyboard defaults")
+	keys._buttons.jump.pressed.emit()
+	await _frames(2)
+	_pad(JOY_BUTTON_B,true)
+	_pad(JOY_BUTTON_B,false)
+	_expect(keys._listening_action.is_empty() and keys.visible, "B cancels only capture")
 	var paddle := InputEventJoypadButton.new()
 	paddle.button_index = JOY_BUTTON_PADDLE1
 	_expect(paddle.is_action("jump") and KeybindManager.get_primary_keycode("jump") == KEY_SPACE
@@ -218,6 +230,8 @@ func _remap(keys) -> void:
 		and KeybindManager.get_gamepad_text("open_pack") == "手柄 X", "trigger swaps survive reload")
 	_expect(KeybindManager.get_primary_keycode("jump") == KEY_SPACE and KeybindManager.get_primary_keycode("attack") == KEY_J,
 		"keyboard and controller slots survive together")
+	KeybindManager.restore_action("jump")
+	_expect(KeybindManager.get_gamepad_text("jump") == "手柄 A" and not lt.is_action("jump"), "clear both slots")
 	for motion in [lt,rt]:
 		motion.axis_value = 0.0
 		get_viewport().push_input(motion)

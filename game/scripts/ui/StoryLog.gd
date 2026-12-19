@@ -30,6 +30,7 @@ var _detail_title: Label
 var _detail_meta: Label
 var _detail_body: Print
 var _print: Exposure
+var _keys: Label
 var _number: Label
 var _prev: Button
 var _next: Button
@@ -104,13 +105,13 @@ func _input(event: InputEvent) -> void:
 			_return_to_notes()
 		else:
 			close_log()
-	elif event.is_action_pressed("open_story_log") and not event.is_action_pressed("ui_up"):
+	elif event.is_action_pressed("open_story_log") and not KeybindManager.navigates(event):
 		close_log()
 	elif event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
 		_move(1 if event.is_action_pressed("ui_right") else -1)
 	elif event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down"):
 		_change_volume(1 if event.is_action_pressed("ui_down") else -1)
-	elif event.is_action_pressed("skill") and _chimes.is_visible_in_tree():
+	elif event.is_action_pressed("brake") and _chimes.is_visible_in_tree():
 		_chimes.listen()
 	elif event.is_action_pressed("skill") and _pin.is_visible_in_tree():
 		_pin.toggle()
@@ -129,8 +130,8 @@ func _input(event: InputEvent) -> void:
 			_index.begin_reading()
 		else:
 			_read(_volume)
-	elif event.is_action_pressed("minimap_zoom_in") or event.is_action_pressed("minimap_zoom_out"):
-		_move(-1 if event.is_action_pressed("minimap_zoom_in") else 1)
+	elif KeybindManager.page_step(event) != 0:
+		_move(KeybindManager.page_step(event))
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -191,6 +192,9 @@ func _build_ui() -> void:
 	close.focus_mode = Control.FOCUS_NONE
 	close.add_theme_font_size_override("font_size", 29)
 	close.tooltip_text = "合上"
+	_keys = Book.label(_ledger,"",Rect2(90,646,1100,30),16,Color("#a8bdbc"),HORIZONTAL_ALIGNMENT_CENTER)
+	_keys.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	KeybindManager.prompt_changed.connect(_key_guide)
 
 
 func _source_input(event: InputEvent) -> void:
@@ -400,7 +404,18 @@ func _release_paper() -> void:
 		_paper = null
 
 
+func _key_guide() -> void:
+	_keys.visible = TrailOptions.values.input_hints and not _spread.visible
+	if not _keys.visible: return
+	var hints := ["%s 连读" % KeybindManager.get_prompt_text("attack")]
+	if _pin.visible:
+		hints.append("%s 钉图" % KeybindManager.get_prompt_text("skill"))
+		hints.append("%s 查看来处" % KeybindManager.get_prompt_text("open_map"))
+	if _chimes.visible: hints.append("%s 听铃" % KeybindManager.get_prompt_text("brake"))
+	_keys.text = "      ".join(hints)
+
 func _animate(leaf: Control, step: int) -> void:
+	_key_guide()
 	if _turn:
 		_turn.kill()
 	for node in [_spread, _entry]:

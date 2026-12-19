@@ -165,16 +165,17 @@ func _page(map) -> void:
 	chart.close_map()
 	await _settle()
 	_check(not is_instance_valid(mini._pin), "no marker without consent")
-	get_tree().paused = true
+	var pause = map.get_node("HUD/PauseLayer/PauseOverlay")
+	pause.open_menu()
 	book.open_log()
 	_tap(JOY_BUTTON_BACK)
 	await _settle()
-	_check(chart.visible and get_tree().paused, "peek within an already paused book")
-	_tap(JOY_BUTTON_BACK)
+	_check(chart.visible and get_tree().paused and chart.layer > pause.get_parent().layer, "chart above pause")
+	_tap(JOY_BUTTON_B)
 	await _settle()
 	book.close_log()
-	_check(get_tree().paused, "leave the parent menu paused")
-	get_tree().paused = false
+	_check(get_tree().paused and pause.visible, "leave the parent menu paused")
+	pause.close_menu()
 	for edge in map.book.routes.fir_line.exits:
 		if edge.get("destination_scene", "") == CAMP:
 			_chart(room, edge.position)
