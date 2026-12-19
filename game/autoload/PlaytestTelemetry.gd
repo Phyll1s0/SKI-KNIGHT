@@ -85,8 +85,11 @@ func _process(_delta: float) -> void:
 		finalize_report("automatic_30_minute_snapshot")
 
 
+func _enabled() -> bool:
+	return OS.is_debug_build() or OS.has_feature("playtest")
+
 func _write_contacts() -> void:
-	if contact_totals.is_empty():
+	if not _enabled() or contact_totals.is_empty():
 		return
 	# A continued game doesn't have a new-save trace. Keep only the latest outing.
 	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(REPORT_DIRECTORY)) != OK:
@@ -103,6 +106,7 @@ func _exit_tree() -> void:
 
 
 func start_new_save_session() -> void:
+	if not _enabled(): return
 	_write_contacts()
 	contact_totals.clear()
 	_retry_room = ""
@@ -162,7 +166,7 @@ func record_brake(speed: float) -> void:
 		_record_event("first_brake", {"speed":roundi(speed),"device":KeybindManager.input_device()})
 
 func record_hit(source: String, damage: int, body: Node = null, raw := 0, adjusted := 0) -> void:
-	if damage <= 0 or GameManager.developer_mode_enabled or _lab_pause_msec >= 0:
+	if not _enabled() or damage <= 0 or GameManager.developer_mode_enabled or _lab_pause_msec >= 0:
 		return
 	var detail := {"source":source,"damage":damage,"hp":GameManager.player_hp}
 	if body != null:

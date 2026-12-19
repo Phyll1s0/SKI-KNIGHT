@@ -69,6 +69,11 @@ def main():
     parser.add_argument("--suite", choices=["all", *SUITES], default="all")
     parser.add_argument("--godot", default="godot")
     options = parser.parse_args()
+    for tool in ("build_heading_font.py", "build_text_font.py"):
+        script = str(GAME / "tools" / tool)
+        cmd = ["uv", "run", script] if shutil.which("uv") else [sys.executable, script]
+        if subprocess.run([*cmd, "--check"]).returncode:
+            return 1
     # No untracked source sheets, local .godot cache, or player profile can mask a missing asset.
     files = subprocess.check_output(["git", "ls-files", "-z", "--", "."], cwd=GAME)
     with tempfile.TemporaryDirectory(prefix="skiknight-build-") as build:

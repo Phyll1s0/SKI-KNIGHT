@@ -146,21 +146,11 @@ func _physics_process(_delta: float) -> void:
       await page.waitForFunction(() => window.installTrailMix?.installed?.context.state !== 'closed'
         && !!window.installTrailMix?.installed, null, { timeout: 10000 });
       if (i === 0) {
-        const icons = await page.evaluate(async () => {
-          const manifest = document.querySelector('link[rel="manifest"]');
-          const { icons } = await (await fetch(manifest.href)).json();
-          return Promise.all(icons.map(async icon => {
-            const image = new Image();
-            image.src = icon.src;
-            await image.decode();
-            const size = image.naturalWidth + 'x' + image.naturalHeight;
-            if (size !== icon.sizes) throw new Error('Unexpected icon dimensions: ' + size);
-            return size;
-          }));
+        await page.evaluate(async () => {
+          if (document.querySelector('link[rel="manifest"]') || await navigator.serviceWorker?.getRegistration())
+            throw new Error('The trial must not install an offline cache');
+          if (!window.trailAudioContext) throw new Error('Missing audio clock');
         });
-        for (const size of ['144x144', '180x180', '512x512']) {
-          if (!icons.includes(size)) throw new Error('Missing web icon: ' + size);
-        }
       }
       const file = path.join(output, map + '.png');
       const png = await captureScene(page, issues, map);

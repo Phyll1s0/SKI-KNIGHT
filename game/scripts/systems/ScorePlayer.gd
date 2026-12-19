@@ -10,6 +10,8 @@ var phase := 0.0
 var _web_rise: AudioStreamPlayer
 var _playhead := 0.0
 var _held := false
+var _web_context: JavaScriptObject
+static var _sample_users := {}
 
 
 func begin(key: String, calm: AudioStreamOggVorbis, rise: AudioStreamOggVorbis, raised: bool, looping := true) -> void:
@@ -17,6 +19,11 @@ func begin(key: String, calm: AudioStreamOggVorbis, rise: AudioStreamOggVorbis, 
 	if calm == null:
 		return
 	cue = key
+	if OS.has_feature("web"):
+		_web_context = JavaScriptBridge.get_interface("window").trailAudioContext
+		for part in [calm, rise]:
+			if part:
+				_sample_users[part] = _sample_users.get(part, 0) + 1
 	calm.loop = looping
 	stream = calm
 	if not looping and OS.has_feature("web"):
@@ -55,7 +62,7 @@ func start_together(offset := 0.0) -> void:
 
 
 func _process(delta: float) -> void:
-	if playing:
+	if playing and (not _web_context or _web_context.state == "running"):
 		_playhead += delta
 
 
@@ -127,10 +134,20 @@ func release() -> void:
 	set_process(false)
 	hold(false)
 	stop()
+	if _web_rise: _web_rise.stop()
+	if OS.has_feature("web"):
+		# Crossfades may still have the same stem on the other player.
+		for part in [stream, _web_rise.stream if _web_rise else null]:
+			if not _sample_users.has(part): continue
+			_sample_users[part] -= 1
+			if _sample_users[part] == 0:
+				_sample_users.erase(part)
+				if AudioServer.is_stream_registered_as_sample(part):
+					# 4.6 exposes registration but not its inverse to GDScript.
+					JavaScriptBridge.eval("window.releaseTrailSample?.('%s')" % str(part.get_instance_id()), true)
+		_web_context = null
 	stream = null
-	if _web_rise:
-		_web_rise.stop()
-		_web_rise.stream = null
+	if _web_rise: _web_rise.stream = null
 	playback_type = AudioServer.PLAYBACK_TYPE_DEFAULT
 	cue = ""
 	gain = 0.0
