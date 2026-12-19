@@ -70,6 +70,8 @@ func _check_lines() -> void:
 
 
 func _survey(room: Dictionary) -> void:
+	if not room.decks.is_empty():
+		_check_soffits(room)
 	if Lines.SPURS.has(room.id):
 		var hook: float = Lines.SPURS[room.id]
 		for bend in room.sections:
@@ -96,6 +98,28 @@ func _survey(room: Dictionary) -> void:
 					_expect(absf(guard.place.x-item.place.x) >= 4000, room.id + " breathing space at keeper")
 	if room.category == Hill.Book.MAIN:
 		_expect(here > 0, room.id + " unstaffed")
+
+
+func _check_soffits(room: Dictionary) -> void:
+	var hill := Hill.new()
+	hill.route = room
+	hill.ground = room.ground
+	hill._lowlands.append(room.ground)
+	for deck in room.decks:
+		if deck.has("fracture"):
+			continue
+		hill._build_sill(deck)
+		var shell := hill.shelves[-1]
+		var top: PackedVector2Array = deck.surface
+		_expect(shell.slice(0, top.size()) == top, room.id + " snow must follow the ski line")
+		for i in range(top.size(), shell.size()):
+			var foot := shell[i]
+			var roof := Land.foot(top, foot.x).y
+			var floor_y := Land.foot(room.ground, foot.x).y
+			if foot.y < roof - 0.01 or foot.y > lerpf(roof, floor_y, 0.5) + 0.01:
+				_expect(false, "%s snow hides the low line at x=%.1f" % [room.id, foot.x])
+				break
+	hill.free()
 
 
 func _return_trip(book, room: Dictionary) -> void:

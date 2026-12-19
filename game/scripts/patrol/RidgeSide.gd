@@ -91,10 +91,8 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	for deck in route.decks:
 		if deck.has("fracture"):
 			_patch_ice(deck.surface)
-			continue
-		var rail := _rail("Sill", Array(deck.surface), deck.tile)
-		if route.id == "fir_line" or deck.has("fast"):
-			shelves[-1] = Snow.cornice(rail, 245.0, 72.0)
+		else:
+			_build_sill(deck)
 	if route.id == "fir_line":
 		Timber.pine_cut(self, route)
 	var bank := Snow.past_frame(_rock, route.width) if book.chapter in [1, 4, 5] else _rock
@@ -178,6 +176,13 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 					attach_load(task)
 	Depth.dress(self, rider, route, book.chapter, activities, _under_cover())
 	_process(0.0)
+
+
+func _build_sill(deck: Dictionary) -> void:
+	var rail := _rail("Sill", Array(deck.surface), deck.tile)
+	if route.id == "fir_line" or deck.has("fast"):
+		shelves[-1] = Snow.cornice(rail, 245.0, 72.0)
+	Snow.trim_overhang(shelves[-1], rail, ground)
 
 
 func _patch_ice(surface: PackedVector2Array) -> void:
@@ -647,6 +652,13 @@ func _course_mark(i: int, along: float) -> Vector2:
 				continue
 			var side := -1.0 if delta.x < 0 else 1.0
 			at = _foot(ground, item.place.x + side * 238.0)
+	# A climb bell has an upright left of the hook. Move the lamp or wind
+	# streamer, never the takeoff or a timed pair of racing gates.
+	var section: Dictionary = route.sections[i]
+	if section.has("rise") and section.act in [Book.TORCH, Book.HEADWIND]:
+		var hook: float = section.start + section.rise.x
+		if absf(at.x - hook) < 218.0:
+			at = _foot(ground, hook + (-290.0 if at.x < hook else 242.0))
 	return at
 
 

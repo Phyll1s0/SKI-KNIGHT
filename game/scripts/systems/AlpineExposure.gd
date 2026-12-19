@@ -250,6 +250,19 @@ static func cornice(top: PackedVector2Array, taper := 100.0, depth := 38.0) -> P
 	shell.append(top[0]+Vector2.DOWN*5)
 	return shell
 
+# A low shoulder needs a visible strip of daylight over the lower ski line.
+# Only the return edge of the polygon is paint; keep both collision profiles.
+static func trim_overhang(shell: PackedVector2Array, rail: PackedVector2Array, valley: PackedVector2Array) -> void:
+	for i in range(rail.size(), shell.size()):
+		var x := shell[i].x
+		var top := Ridge.height_at(rail, x)
+		var space := maxf(0.0, Ridge.height_at(valley, x) - top)
+		if space >= 210.0:
+			continue
+		var depth := shell[i].y - top
+		var thickness := lerpf(minf(5.0, depth), depth, smoothstep(0.0, 210.0, space))
+		shell[i].y = top + minf(space * 0.46, thickness)
+
 static func _surface(zone: int, verts: PackedVector2Array, uvs: PackedVector2Array, margins: PackedColorArray, layer: int) -> MeshInstance2D:
 	var rock := MeshInstance2D.new()
 	rock.name = "ExposedMountainside"
