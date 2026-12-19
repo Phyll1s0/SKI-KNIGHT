@@ -8,12 +8,14 @@ const LENS_EFFECT := "攻击距离 +20%　伤害 +30% · 照明与斜向冰刃"
 const _NOTIFICATION_SCENE := preload("res://scenes/ui/ItemNotification.tscn")
 
 var _notification_instance: CanvasLayer = null
+@onready var journal := preload("res://scripts/ui/JournalImprint.gd").new()
 var last_entry := ""
 var _queue: Array[Dictionary] = []
 
 func _ready() -> void:
 	_notification_instance = _NOTIFICATION_SCENE.instantiate()
 	add_child(_notification_instance)
+	add_child(journal)
 	get_tree().scene_changed.connect(_clear_menu_entry)
 
 func _clear_menu_entry() -> void:
@@ -22,6 +24,7 @@ func _clear_menu_entry() -> void:
 		last_entry = ""
 		_queue.clear()
 		_notification_instance.dismiss()
+		journal.clear()
 
 func is_busy() -> bool:
 	return _notification_instance != null and _notification_instance.is_showing()

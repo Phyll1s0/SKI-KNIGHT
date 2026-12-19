@@ -7,7 +7,6 @@ const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHe
 @export var entry_title: String = "无名碑文"
 @export var log_source: String = ""
 @export var prompt_action_text: String = "读碑"
-@export var quote_duration: float = 5.0
 @export var interaction_radius: float = 155.0
 
 
@@ -27,8 +26,9 @@ func _ready() -> void:
 	prompt_label.text = prompt_action_text
 	_refresh_player_presence.call_deferred()
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_refresh_player_presence()
+	$TrailProp.warm_corner(SceneManager.current_rider(), is_unread(), delta)
 
 func can_focus() -> bool:
 	return _player_nearby and not _showing_quote and not message_text.strip_edges().is_empty()
@@ -38,7 +38,7 @@ func use_focused() -> void:
 		return
 	mark_read()
 	_showing_quote = true
-	await SceneManager.show_story_quote(message_text, quote_duration)
+	await SceneManager.show_inscription(message_text, entry_title)
 	_showing_quote = false
 
 func mark_read(persist_progress: bool = true) -> bool:

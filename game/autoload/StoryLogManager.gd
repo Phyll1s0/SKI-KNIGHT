@@ -2,6 +2,11 @@ extends Node
 
 signal entry_read(entry_id: String)
 signal log_changed
+signal imprint(key: String, kind: String)
+signal clear_imprints
+
+const Chronicle := preload("res://scripts/systems/BellChronicle.gd")
+const Exposure := preload("res://scripts/ui/JournalExposure.gd")
 
 const SLED_LETTERS: Array[String] = ["rescue_mail_record","rescue_thaw_record"]
 const LENS_FLAG := "sled_letters_reunited"
@@ -32,9 +37,76 @@ var bookmark := ""
 var episode := -1
 var leaf := 0
 var moon_song := preload("res://scripts/systems/RimSong.gd").new()
+# A found page and a page opened in the book are different things. Neither
+# the red thread nor a developed photograph can satisfy a story condition.
+var unread: Dictionary = {}
+var _revealed: Dictionary = {}
+var _restoring := false
+
+
+func _ready() -> void:
+	GameManager.story_flag_changed.connect(_on_flag)
+	GameManager.room_discovered.connect(_on_room)
+
+
+func _on_room(scene: String, id: String) -> void:
+	if id == "cirque_cloud" and scene == "res://scenes/maps/GlacierMaze.tscn":
+		_discover_links()
+
+
+func _on_flag(flag: String, value: bool) -> void:
+	if not value or _restoring or read_entries.is_empty():
+		return
+	if flag in Chronicle.REPLIES.values():
+		_discover_links()
+		return
+	for pair in Exposure.PAIRS.values():
+		if flag == pair[2]:
+			_discover_links()
+			return
+
+
+func _mark(key: String, kind: String) -> void:
+	unread.erase(key)
+	unread[key] = kind
+	imprint.emit(key, kind)
+
+
+func _discover_links(found := "") -> void:
+	for id in Exposure.PAIRS:
+		if _revealed.has(id) or not read_entries.has(id) or not Exposure.developed(id):
+			continue
+		_revealed[id] = true
+		if not _restoring and id != found:
+			_mark(id, "print")
+	for i in Chronicle.VOLUMES.size():
+		var key := thread_key(i)
+		if _revealed.has(key) or not Chronicle.ready(i):
+			continue
+		_revealed[key] = true
+		if not _restoring:
+			_mark(key, "thread")
+
+
+func thread_key(volume: int) -> String:
+	return "thread:%d" % volume
+
+
+func unread_volume(volume: int) -> bool:
+	for key: String in unread:
+		if key == thread_key(volume) or (read_entries.has(key) and Chronicle.index_of(key) == volume):
+			return true
+	return false
+
+
+func _clear_margins() -> void:
+	unread.clear()
+	_revealed.clear()
+	clear_imprints.emit()
 
 
 func reset() -> void:
+	_clear_margins()
 	moon_song.intervals.clear()
 	bookmark = ""
 	episode = -1
@@ -81,6 +153,9 @@ func record_entry(
 		leaf = 0
 	GameManager.set_story_flag(get_read_flag(clean_id), true)
 	_check_collection_progress()
+	if not was_read:
+		_mark(clean_id, "page")
+		_discover_links(clean_id)
 	entry_read.emit(clean_id)
 	log_changed.emit()
 	if persist_progress and not was_read:
@@ -93,6 +168,7 @@ func revise_body(entry_id: String, body: String) -> bool:
 	if not read_entries.has(entry_id) or body.is_empty() or read_entries[entry_id].body == body:
 		return false
 	read_entries[entry_id].body = body
+	unread[entry_id] = "revised"
 	log_changed.emit()
 	return true
 
@@ -104,6 +180,8 @@ func add_postscript(entry_id: String, note: String) -> void:
 	var entry: Dictionary = read_entries[entry_id]
 	if not String(entry.body).ends_with(note):
 		entry.body += "\n\n" + note
+		if not unread.has(entry_id):
+			unread[entry_id] = "revised"
 		log_changed.emit()
 
 
@@ -155,11 +233,14 @@ func serialize() -> Dictionary:
 		"bookmark": bookmark,
 		"episode": episode,
 		"leaf": leaf,
+		"unread": unread.duplicate(),
 		"moon_song": moon_song.intervals.duplicate(),
 	}
 
 
 func deserialize(data: Variant) -> void:
+	_restoring = true
+	_clear_margins()
 	moon_song.restore(data.get("moon_song", []) if data is Dictionary else [])
 	bookmark = ""
 	episode = -1
@@ -206,6 +287,18 @@ func deserialize(data: Variant) -> void:
 		episode = -1
 		bookmark = "" if read_order.is_empty() else read_order.back()
 	_check_collection_progress()
+	# Derive old stitches from the restored world, never replay them as pickups.
+	_discover_links()
+	if data is Dictionary and data.get("unread") is Dictionary:
+		for key in data.unread:
+			var kind: Variant = data.unread[key]
+			if not key is String or not kind is String:
+				continue
+			if kind == "thread" and key.begins_with("thread:") and _revealed.has(key):
+				unread[key] = kind
+			elif read_entries.has(key) and (kind in ["page", "revised"] or (kind == "print" and _revealed.has(key))):
+				unread[key] = kind
+	_restoring = false
 	log_changed.emit()
 
 

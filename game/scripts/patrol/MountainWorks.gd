@@ -253,7 +253,11 @@ func use_focused() -> void:
 		gesture = "turn"
 	rider.reach_for_keepsake(global_position, gesture)
 	if data.has("story"):
-		StoryLogManager.record_entry(data.flag, data.label, data.story, place, data.get("paper", "遗物"), false)
+		if StoryLogManager.record_entry(data.flag, data.label, data.story, place, data.get("paper", "遗物"), false):
+			var scene := get_tree().current_scene
+			var hud := scene.get_node_or_null("HUD") if scene else null
+			if hud:
+				hud.show_echo(data.story.get_slice("\n", 0), data.label)
 		if data.flag == "undelivered_mail":
 			preload("res://scripts/patrol/MailRelay.gd").add_receipt()
 	if data.kind == "sled":
@@ -280,7 +284,9 @@ func use_focused() -> void:
 			rise.tween_property(main,"rotation",0.0,0.21)
 	if data.get("camp", false):
 		get_parent().world.make_camp(global_position + Vector2.UP * 30)
-	if not data.label.is_empty() and (data.has("story") or data.kind in ["relic", "cache"]):
+	if data.has("story"):
+		NotificationManager.record_entry(data.label, data.story)
+	elif not data.label.is_empty() and data.kind in ["relic", "cache"]:
 		NotificationManager.show_item_acquired(data.label, "")
 	if main is Drive:
 		main.touch()

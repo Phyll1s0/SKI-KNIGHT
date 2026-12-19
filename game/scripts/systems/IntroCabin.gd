@@ -13,8 +13,7 @@ var _chimes: Array[Sprite2D] = []
 func _ready() -> void:
 	super._ready()
 	var homecoming := GameManager.has_story_flag("descent_homecoming_complete")
-	if homecoming:
-		add_child(preload("res://scripts/systems/HomeTable.gd").new())
+	add_child(preload("res://scripts/systems/HomeTable.gd").new())
 	if homecoming or GameManager.has_story_flag("village_departure") or SceneManager.get_spawn_point_name() == "FromVillage":
 		$CabinControls.queue_free()
 		$SavePointStart.quiet_arrival = false

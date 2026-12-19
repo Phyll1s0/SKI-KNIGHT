@@ -195,7 +195,6 @@ prompt_action_text = "改良"
 dialogue_text = "北风停了，炉子总算不往我脸上扑烟了。\n你那副旧板，舍得给我挂在檐下吗？"
 response_flag = "three_lockkeeper_records_complete"
 response_dialogue = "岚爪、赫尔岑、奥尔玛。三块铜牌都照你带回的旧册子打好了。\n有个小家伙天天来，非要自己描最后一笔。"
-quote_duration = 5.8
 portrait = 1
 
 [node name="ChildNpc" parent="." instance=ExtResource("6")]

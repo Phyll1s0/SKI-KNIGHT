@@ -5,6 +5,7 @@ const CAMERA := Rect2(88, 10, 479, 590)
 const BELL := Rect2(670, 4, 546, 595)
 const SLIDE := Rect2(65, 678, 524, 526)
 const SIGNAL := Rect2(741, 629, 431, 598)
+const TRAIL := ["plate_post", "plate_ice", "plate_wind", "plate_forge", "plate_lune"]
 
 # Old journals store IDs, never texture paths or image bytes.
 const VIEWS := {
@@ -26,7 +27,7 @@ var camera: Sprite2D
 var slide: Sprite2D
 
 static func can_develop() -> bool:
-	for plate in ["plate_post", "plate_ice", "plate_wind", "plate_forge", "plate_lune"]:
+	for plate in TRAIL:
 		if not StoryLogManager.is_read(plate):
 			return false
 	return true

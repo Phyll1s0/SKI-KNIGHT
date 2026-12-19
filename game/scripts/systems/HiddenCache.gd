@@ -123,6 +123,11 @@ func _open_cache() -> void:
 	var reward := cache_title if part.is_empty() else part
 	var effect := ""
 	if contributes_to_trail and _resolved_cache_id in _TRAIL_CACHE_IDS:
+		var scene := get_tree().current_scene
+		var hud := scene.get_node_or_null("HUD") if scene else null
+		if hud:
+			var page: String = Finds.ITEMS[_resolved_cache_id][2]
+			hud.show_echo(page.get_slice("\n\n", 1).replace("\n", ""), "师父")
 		var count := trail_count()
 		reward = trail_label(count) if part.is_empty() else "%s  ·  %s" % [part, trail_label(count)]
 		if count == EDGE_AT:

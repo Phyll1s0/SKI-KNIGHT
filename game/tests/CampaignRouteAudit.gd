@@ -237,23 +237,39 @@ func _check_return_visits() -> void:
 	_check(lamps.size() == 5 and lamps[1].lit and lamps[2].lit and not lamps[0].lit and lamps[3].lit and not lamps[4].lit, "partial run lights exactly its own stations")
 	_check(village.get_node("ChildNpc").get_resolved_dialogue().contains("营地、风门、矿井"), "village remembers specific repairs")
 	var child = village.get_node("ChildNpc")
-	child.use_focused()
-	await get_tree().create_timer(0.5).timeout
-	_check(SceneManager.is_world_input_blocked() and SceneManager._conversation.visible
-		and SceneManager._conversation.speaker.text == child.display_name and SceneManager._conversation.line.text == child.get_resolved_dialogue()
-		and is_zero_approx(SceneManager._overlay.color.a), "conversation keeps the village visible with a separate speaker")
+	var skier = village.get_node("Player")
+	var talk = village.get_node("HUD").dialogue
+	skier.travel_rescue_passage(child.global_position + Vector2(-40, -47))
+	await get_tree().create_timer(0.38).timeout
 	_tap_interact()
-	for i in 2:
-		await get_tree().process_frame
-	_check(not child._showing_quote and not SceneManager._conversation.visible and not get_tree().paused,
+	await get_tree().create_timer(0.5).timeout
+	_check(not SceneManager.is_world_input_blocked() and not get_tree().paused and talk.visible
+		and talk.speaker.text == child.display_name and talk.line.text == child.get_resolved_dialogue().get_slice("\n",0)
+		and is_zero_approx(SceneManager._overlay.color.a), "the village stays playable under a named, local reply")
+	_check(talk.get_global_rect().encloses(talk.line.get_global_rect())
+		and talk.line.get_line_count() == talk.line.get_visible_line_count()
+		and talk.size.y < 210, "the first reply fits inside its painted frame")
+	for i in child.get_resolved_dialogue().count("\n"):
+		_tap_interact()
+		await get_tree().create_timer(0.22).timeout
+		_check(talk.line.text == child.get_resolved_dialogue().get_slice("\n",i+1), "one reply at a time")
+		_check(talk.get_global_rect().encloses(talk.line.get_global_rect())
+			and talk.line.get_line_count() == talk.line.get_visible_line_count(), "the same frame fits the next reply")
+	_tap_interact()
+	await get_tree().create_timer(0.24).timeout
+	_check(not talk.visible and not SceneManager._conversation.visible and not get_tree().paused,
 		"interact dismisses the conversation without pausing the route")
-	SceneManager.show_story_quote("白夜", 0.6)
+	SceneManager.show_inscription("白夜")
 	_check(not SceneManager._conversation.speaker.visible, "a stone does not inherit the last speaker")
+	_tap_interact()
+	await get_tree().create_timer(5.3).timeout
+	_check(SceneManager.is_world_input_blocked() and get_tree().paused and SceneManager._conversation.visible,
+		"a stone ignores the opening press and stays beyond the old timeout")
 	_tap_interact()
 	for i in 2:
 		await get_tree().process_frame
 	_check(not SceneManager.is_world_input_blocked() and not get_tree().paused,
-		"closing an inscription during its fade leaves no input lock")
+		"closing an inscription leaves no input lock")
 	var first := StoryLogManager.get_entry("firelight_home")
 	_check(not first.is_empty() and first.body.count("\n") == 0, "first homecoming before the collections")
 	var echo := village.get_node_or_null("HUD/Echo") as Voice
@@ -272,8 +288,18 @@ func _check_return_visits() -> void:
 		_check(not NotificationManager.is_busy(), "the keeper reward drains after unpausing")
 		await get_tree().create_timer(0.55).timeout
 		_check(echo.visible and echo.modulate.a > 0.95, "the line resumes after the menu closes")
-		await get_tree().create_timer(3.7).timeout
-		_check(not village.has_node("HUD/Echo"), "the echo clears in four seconds")
+		var hud = village.get_node("HUD")
+		var original: String = echo.line.text
+		hud.show_echo("铃声。", "村口")
+		hud.show_echo("铃声。", "村口")
+		hud.show_echo("白夜".repeat(27), "山顶")
+		_check(echo.line.text == original and hud._waiting.size() == 2, "new lines wait and identical adjacent calls merge")
+		await get_tree().create_timer(hud._echo_duration - hud._echo_time + 0.15).timeout
+		_check(echo.line.text == "铃声。" and is_equal_approx(hud._echo_duration, 3.8), "short echo has a reading floor")
+		await get_tree().create_timer(3.9).timeout
+		_check(echo.speaker.text == "山顶" and is_equal_approx(hud._echo_duration, 7.2), "last line stays longer")
+		await get_tree().create_timer(7.25).timeout
+		_check(not village.has_node("HUD/Echo"), "the final echo clears without another action")
 	_leave(village)
 
 	# Arrive in a different order from the paragraphs, once more with nothing new.

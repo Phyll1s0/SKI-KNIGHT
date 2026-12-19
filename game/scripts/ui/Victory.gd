@@ -5,6 +5,10 @@ const PASS := preload("res://assets/generated/cg/five_station_dawn.webp")
 const REUNION := preload("res://assets/generated/backgrounds/foothill_reunion.webp")
 const Fate := preload("res://scripts/systems/SummitFate.gd")
 const Ink := preload("res://scripts/ui/SummitUI.gd")
+const Folio := preload("res://scripts/ui/FieldFolio.gd")
+const Art := preload("res://scripts/ui/ChronicleArt.gd")
+const Lantern := preload("res://scripts/systems/PassLantern.gd")
+var _seals: Control
 
 
 func _ready() -> void:
@@ -37,6 +41,40 @@ func _compose(tier: Fate.Tier) -> void:
 			Ink.set_title($VBox/Title, "第一束晨光")
 			$VBox/Sub.text = "霜冠落进了深雪。天刚亮，\n第一辆药橇已经过了山口。"
 			$VBox/EndingText.text = "我把岚爪交还的牵绳系上第二辆药橇。\n炉边摆着两只碗。\n这回，师父不用再一个人去顶风口了。"
+	_stamp(tier)
+
+
+func _stamp(tier: Fate.Tier) -> void:
+	if _seals:
+		_seals.free()
+	_seals = Control.new()
+	_seals.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_seals)
+	_seals.set_anchors_preset(PRESET_BOTTOM_RIGHT)
+	_seals.size = Vector2(365, 78)
+	_seals.position = size - _seals.size - Vector2(24, 23)
+	var lamp := AtlasTexture.new()
+	lamp.atlas = Lantern.PLATE
+	lamp.region = Lantern.BRASS
+	var images := [lamp, Art.piece(Art.THREAD), Fate.Plates.icon()]
+	var totals := [Fate.Stations.FLAGS.size(), Fate.Book.VOLUMES.size(), Fate.Plates.TRAIL.size()]
+	var counts := [Fate.Stations.FLAGS.filter(GameManager.has_story_flag).size(),
+		range(totals[1]).filter(Fate.Book.ready).size(), Fate.Plates.TRAIL.filter(StoryLogManager.is_read).size()]
+	var wash := GradientTexture2D.new()
+	wash.gradient = Gradient.new()
+	wash.gradient.offsets = PackedFloat32Array([0, 0.12, 0.88, 1])
+	wash.gradient.colors = PackedColorArray([Color("#06151a00"), Color("#06151aaa"), Color("#06151aaa"), Color("#06151a00")])
+	Folio.image(_seals, wash, Rect2(Vector2.ZERO, _seals.size)).stretch_mode = TextureRect.STRETCH_SCALE
+	for i in images.size():
+		var x := 18 + 112 * i
+		Folio.image(_seals, images[i], Rect2(x, 16, 43, 44))
+		var count := Folio.label(_seals, "%d / %d" % [counts[i], totals[i]], Rect2(x + 50, 15, 60, 45), 18, Ink.IVORY)
+		count.add_theme_constant_override("outline_size", 4)
+		count.add_theme_color_override("font_outline_color", Color("#06151a"))
+	if tier != Fate.Tier.AURORA:
+		Folio.image(_seals, Fate.Plates.icon(), Rect2(333, 16, 22, 24)).modulate = Color("#8798a58f")
+	_seals.modulate.a = 0
+	create_tween().tween_property(_seals, "modulate:a", 0.9, 1.1).set_delay(1.2)
 
 
 func _on_game_completed() -> void:

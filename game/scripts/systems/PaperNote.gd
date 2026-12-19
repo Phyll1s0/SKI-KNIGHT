@@ -2,6 +2,9 @@ extends "res://scripts/systems/InteractionTarget.gd"
 
 const Ink := preload("res://scripts/ui/SummitUI.gd")
 const Print := preload("res://scripts/ui/Letterpress.gd")
+const STOCK := preload("res://assets/generated/foregrounds/station_letters.webp")
+enum { LEDGER, SCHOOL, ORDER, POST, HOME }
+const SEALS := [Color("#864329"), Color("#29565e"), Color("#2b4975"), Color("#983523"), Color("#634435")]
 const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHelper.gd")
 
 @export_multiline var note_text: String = ""
@@ -42,6 +45,7 @@ func _ready() -> void:
 	note_panel.visible = false
 	_INTERACTION_VISUALS.expand_collision_shape(self, interaction_radius, Vector2(200.0, 130.0))
 	_apply_note_font_overrides()
+	_lay_paper()
 	fold.pressed.connect(_toggle_note)
 	body_label.resized.connect(_set_lines)
 	_set_lines()
@@ -51,19 +55,57 @@ func _ready() -> void:
 	fold.text = "收起"
 	_refresh_player_presence.call_deferred()
 
+static func stock_for(id: String) -> int:
+	match id:
+		"glacier_sled_tare", "first_lock_patrol_record", "rescue_thaw_record", "rescue_echo_record":
+			return LEDGER
+		"rescue_knot_sketch", "rescue_village_reply":
+			return SCHOOL
+		"rescue_mail_record", "rescue_sail_record", "mentor_glacier_beacon_action":
+			return POST
+	if id.begins_with("lockkeeper_") or id == "rescue_crown_record":
+		return ORDER
+	return HOME
+
+func _lay_paper() -> void:
+	var stock := stock_for(_resolved_entry_id)
+	signature_label.add_theme_color_override("font_color", SEALS[stock])
+	signature_label.add_theme_font_size_override("font_size", 20)
+	$NoteCanvas/NotePanel/Margin/VBox/Divider.color = Color(SEALS[stock], 0.42)
+	if stock == HOME:
+		return
+	var panel := StyleBoxTexture.new()
+	panel.texture = STOCK
+	panel.region_rect = Rect2(768 * (stock % 2), 512 * (stock >> 1), 768, 512)
+	note_panel.add_theme_stylebox_override("panel", panel)
+	var margin := $NoteCanvas/NotePanel/Margin
+	margin.add_theme_constant_override("margin_left", 123 if stock == LEDGER else 81)
+	margin.add_theme_constant_override("margin_right", 224 if stock == POST else 119)
+	margin.add_theme_constant_override("margin_top", 62)
+	margin.add_theme_constant_override("margin_bottom", 175 if stock == POST else 198)
+
 func _set_lines() -> void:
 	if body_label.size.x <= 0.0:
 		body_label.text = note_text
 		return
-	var paragraphs := note_text.split("\n")
 	var font := body_label.get_theme_font("font")
-	var pixels := body_label.get_theme_font_size("font_size")
-	for i in paragraphs.size():
-		paragraphs[i] = Print.compose(paragraphs[i], font, pixels, body_label.size.x)
-	body_label.text = "\n".join(paragraphs)
+	# Late replies grow in place. Fit the text to the unpainted part of the page.
+	for pixels in [22, 21, 20, 19, 18]:
+		var paragraphs := note_text.split("\n")
+		for i in paragraphs.size():
+			paragraphs[i] = Print.compose(paragraphs[i], font, pixels, body_label.size.x)
+		var lines := "\n".join(paragraphs)
+		var leading := 6 if pixels == 22 else 3
+		if pixels > 18 and (lines.count("\n") + 1) * (ceilf(font.get_height(pixels)) + leading) > 216:
+			continue
+		body_label.add_theme_font_size_override("font_size", pixels)
+		body_label.add_theme_constant_override("line_spacing", leading)
+		body_label.text = lines
+		break
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_refresh_player_presence()
+	$TrailProp.warm_corner(SceneManager.current_rider(), is_unread(), delta)
 
 func approach_radius() -> float:
 	return 0.0 if _open else interaction_radius

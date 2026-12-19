@@ -190,6 +190,7 @@ func _check_loose_pages() -> void:
 		if parts.size() < 2:
 			continue
 		var note := preload("res://scenes/systems/PaperNote.tscn").instantiate() as LETTER
+		note.entry_id = entry.id
 		note.entry_title = entry.title
 		note.note_text = parts[0]
 		note.signature_text = parts[1]
@@ -1461,6 +1462,7 @@ func _use(x: int, expect: String = "", k: Key = KEY_F) -> void:
 		await _watch_upgrade()
 	if SceneManager.is_world_input_blocked():
 		if SceneManager._is_showing_story_quote:
+			await _frames(27)
 			await _tap(KEY_F)
 		for i in 580:
 			if not SceneManager.is_world_input_blocked():

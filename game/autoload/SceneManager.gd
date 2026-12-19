@@ -8,7 +8,7 @@ signal scene_transition_finished
 const FADE_DURATION := 0.35   # 每段淡化时长（秒）
 const SAVE_RESPAWN_POINT := "__SAVE_RESPAWN__"
 const COURT_RETRY := "__COURT_RETRY__"
-const STORY_QUOTE_DURATION := 5.0
+const INSCRIPTION_GUARD := 0.4
 const STORY_QUOTE_FADE_DURATION := 0.45
 const UI_FONT_PATH := "res://assets/fonts/NotoSansSC-Trail.otf"
 const UI_DEFAULT_FONT_SIZE := 16
@@ -19,6 +19,7 @@ var _spawn_point_name: String = "DefaultSpawn"
 var _is_transitioning: bool = false
 var _is_showing_story_quote: bool = false
 var _close_quote := false
+var _inscription_time := 0.0
 var _ui_font: Font = null
 var _ui_theme: Theme = null
 
@@ -124,10 +125,11 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if _is_showing_story_quote:
-		if event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel") \
-				or event.is_action_pressed("interact") or event.is_action_pressed("jump"):
+		if _inscription_time >= INSCRIPTION_GUARD and (event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel") \
+				or event.is_action_pressed("interact") or event.is_action_pressed("jump") \
+				or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed)):
 			_close_quote = true
-			get_viewport().set_input_as_handled()
+		get_viewport().set_input_as_handled()
 		return
 	if _introducing and (event.is_action_pressed("ui_accept") or event.is_action_pressed("jump") or event.is_action_pressed("ui_cancel")):
 		_chapter.skip()
@@ -144,7 +146,7 @@ func get_ui_font() -> Font:
 		_ui_font = load(UI_FONT_PATH) as Font
 	return _ui_font
 
-func show_story_quote(text: String, total_duration: float = STORY_QUOTE_DURATION, speaker := "") -> void:
+func show_inscription(text: String, title := "") -> void:
 	if _is_transitioning or _is_showing_story_quote:
 		return
 	var quote_text: String = text.strip_edges()
@@ -155,19 +157,16 @@ func show_story_quote(text: String, total_duration: float = STORY_QUOTE_DURATION
 	var did_pause_tree: bool = not get_tree().paused
 	if did_pause_tree:
 		get_tree().paused = true
-	_conversation.write(speaker, quote_text)
+	_conversation.write(title, quote_text)
 	_conversation.illuminate(0.0, 0.0)
 	_conversation.show()
-	# Only a conversation or a tablet the player opened uses this overlay.
-	# Keep a single playback clock so even a skip during fade-in leaves no tween behind.
 	_close_quote = false
-	var elapsed := 0.0
-	while elapsed < total_duration and not _close_quote and not _is_transitioning:
-		var envelope := minf(elapsed, total_duration-elapsed)
-		var ink := smoothstep(0.0, STORY_QUOTE_FADE_DURATION, envelope)
-		_conversation.illuminate(ink, elapsed / total_duration)
+	_inscription_time = 0.0
+	while not _close_quote and not _is_transitioning:
+		var ink := smoothstep(0.0, STORY_QUOTE_FADE_DURATION, _inscription_time)
+		_conversation.illuminate(ink, ink)
 		await get_tree().process_frame
-		elapsed += get_process_delta_time()
+		_inscription_time += get_process_delta_time()
 	_conversation.hide()
 	if did_pause_tree:
 		get_tree().paused = false

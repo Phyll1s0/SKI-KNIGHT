@@ -22,15 +22,20 @@ var _scarf: Sprite2D
 @onready var _hud = $"../HUD"
 
 func _ready() -> void:
-	name = "Supper"
+	var homecoming := GameManager.has_story_flag(Fate.HOME)
+	name = "Supper" if homecoming else "Breakfast"
 	z_index = -3
 	texture_filter = TEXTURE_FILTER_LINEAR
 	for x in PLACES:
 		var bowl := Sprite2D.new()
+		bowl.name = "Bowl%d" % x
 		bowl.texture = BOWL
 		bowl.scale = Vector2.ONE * 0.18
 		bowl.position = Vector2(x, 702)
+		bowl.flip_h = x > 318
 		add_child(bowl)
+	if not homecoming:
+		return
 	var soup = Relic.place(self,"TwoBowls",Vector2(252,729),"察看",
 		_echo.bind("两只粗陶碗并排摆在桌心，碗沿都烫手。勺柄一左一右，刚好够着两把椅子。"))
 	soup.countertop = $"../Table"
@@ -174,6 +179,6 @@ func _draw() -> void:
 			for i in range(1, 13):
 				var t := i / 12.0
 				var curl := sin(t * 7 - _steam * 1.6 + x + offset)
-				var point := Vector2(x + offset + curl * (1 + 4 * t), 695 - t * 41)
+				var point := Vector2(x + offset + curl * (1 + 4 * t), 695 - t * (39 + 5 * sin(_steam + x)))
 				draw_line(prev, point, Color(1.0, 0.96, 0.83, 0.22 * (1 - t)), 1.6 + t, true)
 				prev = point

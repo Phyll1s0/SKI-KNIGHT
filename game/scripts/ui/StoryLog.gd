@@ -52,7 +52,7 @@ func open_colophon() -> void:
 		_read(Spread.COLOPHON, true)
 
 
-func open_log() -> bool:
+func open_log(target := "") -> bool:
 	if visible:
 		return true
 	_did_pause_tree = not get_tree().paused
@@ -61,12 +61,18 @@ func open_log() -> bool:
 		_build_ui()
 	show()
 	_opened_at = _bookmark()
+	if target.begins_with("thread:"):
+		StoryLogManager.episode = target.get_slice(":", 1).to_int()
+	elif StoryLogManager.read_entries.has(target):
+		StoryLogManager.bookmark = target
+		StoryLogManager.leaf = 0
+		StoryLogManager.episode = -1
 	_refresh_entries()
 	return true
 
 
 func _bookmark() -> Array:
-	return [StoryLogManager.bookmark, StoryLogManager.leaf, StoryLogManager.episode]
+	return [StoryLogManager.bookmark, StoryLogManager.leaf, StoryLogManager.episode, StoryLogManager.unread.duplicate()]
 
 
 func close_log() -> void:
@@ -117,6 +123,8 @@ func _input(event: InputEvent) -> void:
 		_pin.toggle()
 	elif event.is_action_pressed("open_map") and _pin.is_visible_in_tree():
 		_show_origin()
+	elif event.is_action_pressed("open_pack") and not _spread.visible:
+		_index.next_page()
 	elif event.is_action_pressed("attack") and not _spread.visible:
 		# The pad's interact button is also Back while a book is open.
 		_read(_volume)
@@ -139,7 +147,7 @@ func _input(event: InputEvent) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible and event.is_action_pressed("open_story_log") and not InteractionFocus._blocked():
-		open_log()
+		open_log(NotificationManager.journal.target())
 		get_viewport().set_input_as_handled()
 
 
@@ -253,7 +261,7 @@ func _refresh_entries() -> void:
 	var episode := StoryLogManager.episode
 	var leaf := StoryLogManager.leaf
 	var pick := get_visible_entry_ids().find(StoryLogManager.bookmark)
-	_select(pick if pick >= 0 else _entries.size() - 1)
+	_select(pick if pick >= 0 else _entries.size() - 1, false, not _spread.available(episode))
 	if leaf > 0:
 		_show_sheet(mini(leaf, _detail_body.pages.size() - 1))
 	if episode >= 0:
@@ -295,7 +303,7 @@ func _choose_volume(volume: int) -> void:
 			return
 
 
-func _select(i: int, from_end := false) -> void:
+func _select(i: int, from_end := false, viewing := true) -> void:
 	if i < 0 or i >= _entries.size():
 		return
 	var step := signi(i - _position)
@@ -305,6 +313,8 @@ func _select(i: int, from_end := false) -> void:
 	StoryLogManager.bookmark = _choice
 	StoryLogManager.episode = -1
 	_volume = Story.index_of(_choice)
+	if viewing:
+		StoryLogManager.unread.erase(_choice)
 	_index.bind(_volume, _choice, _loose)
 	var heading := Story.display_title(entry)
 	Book.INK.set_title(_detail_title, heading)
@@ -370,6 +380,8 @@ func _return_to_notes() -> void:
 	if current != _volume and current < Story.VOLUMES.size():
 		_choose_volume(current)
 	else:
+		StoryLogManager.unread.erase(_choice)
+		_index.bind(_volume, _choice, _loose)
 		_animate(_entry, -1)
 
 
@@ -382,6 +394,7 @@ func _read(volume: int, restoring := false) -> void:
 	_index.hide()
 	_entry.hide()
 	_spread.present(volume)
+	StoryLogManager.unread.erase(StoryLogManager.thread_key(volume))
 	StoryLogManager.episode = volume
 	if previous < 0 or restoring:
 		_animate(_spread, 1)

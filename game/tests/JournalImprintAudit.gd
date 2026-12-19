@@ -1,0 +1,169 @@
+extends "res://tests/SkiTraversalAudit.gd"
+
+const Story := preload("res://scripts/systems/BellChronicle.gd")
+const Glass := preload("res://scripts/systems/GlassPlate.gd")
+const Sheet := preload("res://scripts/systems/PaperNote.gd")
+const Ink := preload("res://scripts/ui/JournalImprint.gd")
+var _ink: Ink
+var _reader: StoryLog
+var _events: Array[String] = []
+
+
+func _ready() -> void:
+	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-") or SaveSystem.has_save():
+		get_tree().quit(2)
+		return
+	process_mode = PROCESS_MODE_ALWAYS
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var map := preload("res://scenes/maps/IntroCabin.tscn").instantiate()
+	map.area_title = ""
+	get_tree().root.add_child(map)
+	get_tree().current_scene = map
+	_reader = map.get_node("HUD/StoryLog")
+	_ink = NotificationManager.journal
+	StoryLogManager.imprint.connect(func(id, reason): _events.append(reason + "/" + id))
+	await _frames(20)
+	await _check_plate(map)
+	await _check_links()
+	await _check_prints()
+	await _check_letters(map)
+	get_tree().current_scene = self
+	map.queue_free()
+	await _frames(3)
+	if failures.is_empty():
+		print("JOURNAL_IMPRINT_AUDIT_OK")
+	else:
+		for issue in failures:
+			push_error(issue)
+	get_tree().quit(int(not failures.is_empty()))
+
+
+func _press(action: String) -> void:
+	var event := InputEventAction.new()
+	event.action = action
+	event.pressed = true
+	get_viewport().push_input(event)
+	event = event.duplicate()
+	event.pressed = false
+	get_viewport().push_input(event)
+
+
+func _check_plate(map: Node) -> void:
+	var plate := Glass.new()
+	plate.entry = "plate_lune"
+	plate.title = "月背"
+	plate.caption = "右下角露出一双扶着相机的手。\n这回雪地够亮，连师父被风吹歪的影子都照进来了。"
+	plate.place = "月台"
+	plate.rider = map.get_node("Player")
+	plate.position = plate.rider.position
+	map.add_child(plate)
+	plate.use_focused()
+	await _frames(53)
+	_expect(not get_tree().paused and _ink.target() == plate.entry and _ink._photo.visible
+		and _ink._photo.texture == Glass.view_for(plate.entry), "the real plate develops while the rider still moves")
+	_expect(_ink._caption.text == plate.caption.get_slice("\n", 0) and "64" in _ink._credit.text, "first image and fixed page")
+	_press("open_story_log")
+	await _frames(5)
+	_expect(_reader.visible and _reader._choice == plate.entry and not _ink.visible, "read the current preview without a second copy")
+	_reader.close_log()
+	await _frames(4)
+	_expect(not _ink.visible and not SaveSystem._read_slot().story_log.unread.has(plate.entry),
+		"opening the bookmarked page persists even if its number did not change")
+	GameManager.set_story_flag(StoryLogManager.get_read_flag(plate.entry), false)
+	StoryLogManager.reset()
+	for id in Glass.TRAIL:
+		StoryLogManager.record_entry(id, "底片", "炉火边的一角。", "山路", "底片", false)
+		await _frames(90)
+		_expect(_ink.target() == id and _ink._photo.texture == Glass.view_for(id), "distinct exposure " + id)
+		await _frames(66)
+		_expect(not _ink.visible, "plate fades after two and a half seconds")
+	StoryLogManager.reset()
+
+
+func _add(id: String) -> void:
+	StoryLogManager.record_entry(id, "旧信", "天晴了。", "邮站", "纸条", false)
+
+
+func _check_links() -> void:
+	for id in Story.VOLUMES[0].stitch:
+		_add(id)
+	var key := StoryLogManager.thread_key(0)
+	_expect(Story.ready(0) and StoryLogManager.unread.has(key), "the first stitch leaves a mark")
+	await _frames(335)
+	_expect(_ink.target() == key and "半颗星" == _ink._heading.text, "one stitched volume after three brief receipts")
+	_press("open_story_log")
+	await _frames(3)
+	_expect(_reader._spread.visible and _reader._spread._episode == 0 and not StoryLogManager.unread.has(key),
+		"the field binding opens the just-completed chapter")
+	_reader._return_to_notes()
+	_expect(StoryLogManager.unread.size() == 2, "opening a chapter does not mark the rest of its letters read")
+	var index = _reader._index
+	for i in index._slots.size():
+		var mark = index._marks[i]
+		_expect(index.get_global_rect().encloses(mark.get_global_rect()), "title stays on the left")
+		_expect(not mark.disabled or mark.tooltip_text == "", "missing leaves give nothing away")
+		for j in i:
+			_expect(not index._marks[j].get_global_rect().intersects(mark.get_global_rect()), "separate selectable headings")
+	_press("open_pack")
+	_expect(StoryLogManager.unread.size() == 1, "quick jump to next unseen page")
+	index._jump.pressed.emit()
+	_expect(StoryLogManager.unread.is_empty(), "the pointer can clear the last red seal")
+	index._jump.pressed.emit()
+	_expect(_reader._choice == StoryLogManager.read_order.back(), "latest when there are no new pages")
+	index.toggle_index()
+	_expect(index._marks[1].size == Vector2(72, 80), "the illustrations remain available")
+	_reader.close_log()
+	_add(Story.VOLUMES[0].stitch[0])
+	_expect(_events.count("thread/" + key) == 1 and StoryLogManager.unread.is_empty(), "no repeated stitch")
+	var old := StoryLogManager.serialize()
+	old.erase("unread")
+	StoryLogManager.deserialize(old)
+	_expect(StoryLogManager.unread.is_empty() and _ink._queue.is_empty(), "legacy books never replay all their receipts")
+
+
+func _check_prints() -> void:
+	var source := "mentor_route_annotation"
+	var before := StoryLogManager.bookmark
+	GameManager.set_story_flag("viaduct_mail_delivered")
+	await _frames(24)
+	_expect(_ink.target() == source and StoryLogManager.unread.get(source) == "print"
+		and StoryLogManager.bookmark == before, "a newly developed old page leaves the bookmark alone")
+	var disk: Dictionary = JSON.parse_string(JSON.stringify(StoryLogManager.serialize()))
+	disk.unread["thread:88"] = "thread"
+	disk.unread["unfound"] = "page"
+	StoryLogManager.deserialize(disk)
+	_expect(StoryLogManager.unread == {source: "print"} and _ink._queue.is_empty() and not _ink.visible,
+		"only valid marks survive a profile restore, with no stale toast")
+	GameManager.set_story_flag("viaduct_mail_delivered", false)
+	GameManager.set_story_flag("viaduct_mail_delivered")
+	_expect(_events.count("print/" + source) == 1, "a repeated action never fakes a second exposure")
+	StoryLogManager.reset()
+	_add(source)
+	_expect(StoryLogManager.unread.get(source) == "page" and _events.count("print/" + source) == 1,
+		"a repair before its letter produces one new page, not a second announcement")
+	_add("cirque_pilot_log")
+	GameManager.discover_room("res://scenes/maps/GlacierMaze.tscn", "cirque_cloud")
+	_expect(StoryLogManager.unread.get("cirque_pilot_log") == "print", "the high-air approach also develops the pilot log")
+	StoryLogManager.reset()
+
+
+func _check_letters(map: Node) -> void:
+	var stocks := {}
+	for id in ["mentor_route_annotation","glacier_sled_tare","rescue_village_reply","lockkeeper_first_archive","rescue_mail_record"]:
+		var paper := preload("res://scenes/systems/PaperNote.tscn").instantiate() as Sheet
+		paper.entry_id = id
+		paper.note_text = "大雪封山，末班的邮袋还压在窗前。".repeat(8)
+		paper.position = Vector2(333,696)
+		map.add_child(paper)
+		paper.dim.show()
+		paper.note_panel.show()
+		await _frames(7)
+		var panel := paper.note_panel.get_theme_stylebox("panel") as StyleBoxTexture
+		stocks[panel.region_rect] = true
+		_expect(paper.body_label.get_line_count() == paper.body_label.get_visible_line_count()
+			and paper.note_panel.get_global_rect().end.y < paper.fold.get_global_rect().position.y, "full letter " + id)
+		paper.free()
+	_expect(stocks.size() == 5, "five distinct papers including the original folded letter")
