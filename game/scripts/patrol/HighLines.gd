@@ -27,6 +27,14 @@ const VAULTS := {
 	"dawn_scope": 225, "wane_dock": 268
 }
 const SCORES := {"eastern_halo": 170.0, "shadow_cup": 195.0, "axle_ledge": 215.0}
+# Lower snow line approaches. Do not put another rung of the puzzle in
+# front of a coffer, or pull a skier through a landing or a pickup.
+const SPURS := {
+	"lantern_crane": 4450, "rope_floor": 5750, "blue_pith": 1850, "bell_cap": 7350,
+	"red_pool": 12000, "amber_watch": 14100,
+	"fold_closet": 3000, "folded_wing": 9850, "iris_slit": 10650,
+	"long_gaze": 19000, "lens_cell": 15650,
+}
 
 
 static func lay(room: Dictionary, chapter: int, tile: int) -> void:
@@ -95,6 +103,13 @@ static func _crest(bed: PackedVector2Array, left: float, length: float, shape: i
 # Ring on the approach, not at the summit. Avoid timed signals, landing
 # sockets and banks that already offer another way up.
 static func fit_bells(room: Dictionary) -> void:
+	if SPURS.has(room.id):
+		var x: float = SPURS[room.id]
+		for seg in room.sections:
+			var offset: float = x - seg.start
+			if offset >= 0 and offset < seg.length:
+				seg.rise = Vector2(offset, offset + 1160)
+				return
 	var bells := 0
 	var last := -INF
 	for seg in room.sections:

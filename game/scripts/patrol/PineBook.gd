@@ -429,6 +429,7 @@ func _init() -> void:
 	watched_purse(routes.long_wick, 0, 0.5, 12, "ConeRoller", 340)
 	strongbox(routes.lantern_room, 0, 0.6, 0, "大小大", "守灯人的信",
 		"大钟送我出门，小钟喊我回头。大钟又响，我才走。")
+	fit_side_bells()
 
 	run_home("lantern_pitch", "灯火滑槽", Vector2(0.54, 1.56), "cedar_wax", "long_wick", "timber_cut", 6,
 		[bend(Land.SLIP, RUSH), bend(Land.MEADOW, DRUM)])

@@ -89,7 +89,7 @@ func staff_paths(roster: Array[String]) -> void:
 
 func fit_side_bells() -> void:
 	for room in routes.values():
-		if room.category == SIDE:
+		if Lines.SPURS.has(room.id) or (chapter > 1 and room.category == SIDE):
 			Lines.fit_bells(room)
 
 
