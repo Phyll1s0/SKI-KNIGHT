@@ -47,8 +47,9 @@ func dispatch(r: Dictionary, i: int, flag: String, goal: String, cargo: int, ver
 
 # A failed fitting can reveal a two-way service passage. The far sill is
 # below the workbench, so the original climb and the part are still required.
-func relief(here: Dictionary, lip: Vector2, there: Dictionary, foot: Vector2, latch: String, verb: String) -> void:
-	connect_landings(here, lip, there, foot, latch, latch)
+func relief(here: Dictionary, lip: Vector2, there: Dictionary, foot: Vector2, latch: String,
+		verb: String, return_latch := "") -> void:
+	connect_landings(here, lip, there, foot, latch, latch if return_latch.is_empty() else return_latch)
 	for room in [here, there]:
 		room.ports[-1].vent = verb
 		room.ports[-1].return_line = here.get("assignment", "")
@@ -60,7 +61,8 @@ func recall(here: Dictionary, bench: Dictionary, there: Dictionary, part: Dictio
 	assert(here.stops.has(bench) and there.stops.has(part))
 	assert(here.get("assignment", "") == there.get("assignment", ""))
 	# Tuck the return into the previous step, in view of the hands at the bench.
-	var lip: Vector2 = here.sections[bench.section].steps[-2]
+	# Land.span crowns a deck above its centre anchor, like the top step.
+	var lip: Vector2 = here.sections[bench.section].steps[-2] + Vector2.UP * 6.0
 	bench.opens = part.flag + "_relief"
 	bench.recall = {"room": there.id, "missing": part.flag}
 	relief(here, lip, there, base(there, part.section, 0.108), bench.opens, verb)

@@ -152,11 +152,13 @@ func _route(map) -> void:
 			_expect(before-GameManager.player_hp==b.attack_damage,prefix+" one hit per cast")
 		else:
 			_expect(b.aim==aim and GameManager.player_hp==before,prefix+" locked aim can be evaded")
+	if wing.style < 2:
+		await _second_beat(wing, b, p)
 	Input.action_release("brake")
 	# Use the actual sword hitbox for the finishing blow.
 	var purse := GameManager.gold
 	var reward: int = b.gold_max*2
-	b.take_damage(b.max_hp-1,p.position)
+	b.take_damage(b.hp-1,p.position)
 	p.travel_rescue_passage(wing.position+Vector2(b.position.x-50,553))
 	Input.action_press("move_right")
 	await _frames(2)
@@ -176,3 +178,47 @@ func _route(map) -> void:
 	await _cross(wing.get_node("Gate1"),prefix+"0")
 	await _cross(exit,prefix+"works")
 	GameManager.player_hp = GameManager.player_max_hp
+
+
+# Isolate the half-health patterns after checking both ordinary casts.
+func _second_beat(wing, b, p) -> void:
+	var side := -1 if b.position.x > 2500 else 1
+	b.take_damage(ceili(b.hp * 0.5), p.global_position)
+	p.travel_rescue_passage(wing.position + Vector2(b.position.x + side * 182, 552))
+	for tick in 180:
+		await _frames(1)
+		if b.state == b.Beat.TELL: break
+	_expect(b.enraged and b.state == b.Beat.TELL, "second pattern armed")
+	var start: float = b.position.x
+	var before := GameManager.player_hp
+	# Step off the wind line or beyond the outgoing crest.
+	var setback := 126 if wing.style == 0 else 414
+	p.travel_rescue_passage(wing.position + Vector2(start - side * setback, 552))
+	for tick in 110:
+		await _frames(1)
+		if b.chain == 1: break
+	_expect(b.chain == 1, "second beat released")
+	if wing.style == 0:
+		_expect(b.state == b.Beat.TELL and b.face == -side, "captain shows a second windup")
+		p.travel_rescue_passage(wing.position + Vector2(b.position.x + side * 141, 552))
+	else:
+		_expect(b._echo(b.trail) > 260 and b._echo(b.back) > 260, "both rims turn outside")
+		_expect(b._echo(b.trail.slice(0, 8)) < 0, "no rebound across a missing ledge")
+		p.travel_rescue_passage(wing.position + Vector2(start + side * 84, 552))
+	for tick in 90:
+		await _frames(1)
+		if b.state == b.Beat.RECOVER: break
+	_expect(GameManager.player_hp == before and b.state == b.Beat.RECOVER, "safe counter window")
+	if wing.style == 0:
+		_expect(absf(b.position.x - start) < 8, "tack ends on the old track despite changing sides")
+	else:
+		_expect(absf(p.global_position.x - b.global_position.x) < b.HUB, "within the hub")
+		Input.action_press("move_right" if side < 0 else "move_left")
+		await _frames(1)
+		Input.action_release("move_right" if side < 0 else "move_left")
+		var hp: int = b.hp
+		Input.action_press("attack")
+		await _frames(3)
+		Input.action_release("attack")
+		await _frames(31)
+		_expect(b.hp < hp and GameManager.player_hp == before, "counter from inside the wheel")

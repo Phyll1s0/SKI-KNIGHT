@@ -13,7 +13,7 @@ func _ready() -> void:
 	missing_part = connection.get("hint", "另一端还拴着。")
 	passage_verb = "滑降" if connection.has("downhill") else "穿过"
 	if connection.has("vent"):
-		passage_verb = "折返"
+		passage_verb = "折返" if connection.returning else connection.vent
 	elif connection.has("skylight"):
 		passage_verb = "登阶" if circuit.encounter_chapter == 3 else "滑降"
 	into_wall = true

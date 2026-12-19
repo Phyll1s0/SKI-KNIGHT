@@ -122,10 +122,32 @@ func _on_snow(lane: Dictionary, where: Vector2) -> bool:
 	return false
 
 
+func _relay_edge(scene: String, book, lane: Dictionary, edge: Dictionary) -> void:
+	var other: Dictionary = book.routes[edge.target_room]
+	var pair: Array[Dictionary] = [lane, other]
+	_check(_on_snow(book.routes[lane.id], edge.position), "supported gate in " + lane.id)
+	_check(Chart.unseen_secret(scene, edge), "unpowered passage hidden in " + lane.id)
+	_check(Chart.route(pair, lane.id, other.id).is_empty(), "no unpowered crossing")
+	GameManager.set_story_flag(edge.unlock_flag)
+	_check(not Chart.unseen_secret(scene, edge), "unlatched door in " + lane.id)
+	_check(Chart.route(pair, lane.id, other.id).size() == 2, "relay opens to " + other.id)
+	if lane.hidden:
+		_check(Chart.route(pair, other.id, lane.id).is_empty(), "concealed cage must be ridden first")
+		var port: Dictionary = lane.ports.filter(func(g): return g.target == other.id).front()
+		GameManager.set_story_flag(port.unlatch)
+		_check(Chart.route(pair, other.id, lane.id).size() == 2, "cage opens the return")
+		GameManager.set_story_flag(port.unlatch, false)
+	else:
+		_check(Chart.route(pair, other.id, lane.id).size() == 2, "same mechanism powers the return")
+	GameManager.set_story_flag(edge.unlock_flag, false)
+
+
 func _forks(scene: String, book, rooms: Array[Dictionary]) -> void:
 	var count := 0
 	for lane in rooms:
 		for edge in lane.exits:
+			if edge.get("concealed_valve", false) and edge.unlock_flag in ["woven_shelter", "ore_shift"]:
+				_relay_edge(scene, book, book.routes[lane.id], edge)
 			if not edge.get("earned_descent", false):
 				continue
 			count += 1
@@ -301,10 +323,16 @@ func _run() -> void:
 				if lane.category != book.DESCENT:
 					continue
 				found += 1
-				_check(lane.hidden and lane.ports.size() == 2, "concealed downhill")
+				var cage: bool = lane.id == "hollow_rail"
+				_check(lane.hidden and lane.ports.size() == (3 if cage else 2), "concealed downhill")
+				if cage:
+					var lift: Dictionary = lane.ports[2]
+					_check(lift.target == "ladle_yard" and lift.lock == lane.assignment
+						and lift.unlatch == "ore_cage_ridden", "earned ore cage")
+					_check(lane.lifts[0][2] == lift.lock, "cage and door share the counterweight")
 				_check(lane.ground[-1].y - lane.ground[0].y > 500, "drop across " + zone)
 				var high: Dictionary = book.routes[lane.ports[0].target]
-				var low: Dictionary = book.routes[lane.ports[-1].target]
+				var low: Dictionary = book.routes[lane.ports[1].target]
 				_check(
 					(
 						high.ports.any(func(port): return port.target == lane.id and port.lock == lane.assignment)
@@ -314,7 +342,7 @@ func _run() -> void:
 				)
 				_check(
 					low.ports.any(
-						func(port): return port.target == lane.id and port.lock == lane.ports[-1].unlatch
+						func(port): return port.target == lane.id and port.lock == lane.ports[1].unlatch
 					),
 					"no early entry from below: " + zone
 				)

@@ -19,6 +19,7 @@ const SOLES := [Vector2(232,462),Vector2(207,452),Vector2(232,446),
 	Vector2(224,400),Vector2(224,399),Vector2(210,404)]
 const SAIL := Color("#ff8660")
 var distance := 0.0
+var _turning := false
 
 func _ready() -> void:
 	super._ready()
@@ -35,6 +36,13 @@ func _sound() -> SoundManager.Action:
 	return SoundManager.Action.RUSH
 
 func _prepare() -> void:
+	if _turning:
+		# Tack along the old ski track, never retarget a rider mid-jump.
+		chain = 1
+		distance = minf(distance, (trail.size() - 1) * 9.0 - 36.0)
+		if distance < 84.0:
+			_enter(Beat.RECOVER)
+		return
 	var home: Vector2 = get_meta("combat_spawn_position")
 	var runout := minf(448-(origin.x-home.x)*face,(trail.size()-1)*9-36)
 	distance = minf(runout,absf(aim.x-origin.x)+(118 if enraged else 62))
@@ -48,10 +56,25 @@ func _strike(dt: float) -> void:
 		_enter(Beat.RECOVER)
 		return
 	if t < 0.89:
-		_danger(global_position+Vector2(face*23,8),Vector2(43,35),"红帆长 · 逐风")
+		var cut := "红帆长 · 回帆" if chain == 1 else "红帆长 · 逐风"
+		_danger(global_position + Vector2(face * 23, 8), Vector2(43, 35), cut)
+	if t >= 1.0 and enraged and chain == 0 and is_on_floor():
+		distance = (global_position.x - origin.x) * face
+		if distance >= 84.0:
+			_turning = true
+			_enter(Beat.TELL)
+			_turning = false
+
+func _face_rider() -> void:
+	if _turning:
+		face = -face
+	else:
+		super._face_rider()
 
 func _pose(dt: float) -> void:
 	var frame := _swing([24,24,25,26,27,28,29,2,2],[19,17,20,20,21,22,23,0])
+	if state == Beat.TELL and chain == 1:
+		frame = motion.frame_at([19,17,20,21,25,26,27,28,29,2], age, warning)
 	if state == Beat.COMMIT: frame = motion.frame_at([36,37,38,39,40,41,16,18,18],age,active)
 	_stand(frame,SOLES,0.394,dt,0.08)
 	if state == Beat.PATROL and absf(velocity.x) >= gait * 0.78:
@@ -62,6 +85,8 @@ func _draw() -> void:
 	if _is_dead: return
 	if state == Beat.TELL:
 		var t := smoothstep(0,warning,age)
+		if chain == 1:
+			_spray(trail, (1.0 - t) * minf(distance, 112.0), 47, Color(SAIL, 0.82))
 		draw_set_transform(to_local(foot),0,Vector2(-face,1))
 		_effect(Tell.SPRAY,Rect2(-7,-18,47,21),Color(SAIL,t*0.74))
 	elif state == Beat.COMMIT:

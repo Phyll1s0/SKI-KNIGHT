@@ -321,7 +321,11 @@ func _init() -> void:
 
 	_bronze_eclipse()
 	run_home("hollow_rail", "空车回线", Vector2(4.32, 4.42), "ore_shift", "last_cart", "tooth_cut", 6,
-		[bend(Land.TUNNEL, TORCH), bend(Land.SLIP, DRUM)])
+		[bend(Land.TUNNEL, WINCH), bend(Land.SLIP, DRUM)])
+	# The empty cart now balances the cage. The old rail below still runs to the fork.
+	var rail: Dictionary = routes.hollow_rail
+	power(rail, 0, "ore_shift")
+	relief(rail, position(rail, 0), ladle_yard, base(ladle_yard, 2), "ore_shift", "乘梯", "ore_cage_ridden")
 
 # The return chain rises gently from the bell and feeds the existing bridge.
 # A missed boarding leaves the original two flag gates below unobstructed.
