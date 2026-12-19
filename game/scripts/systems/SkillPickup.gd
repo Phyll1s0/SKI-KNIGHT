@@ -20,7 +20,9 @@ func _on_body_entered(body: Node) -> void:
 	SaveSystem.save()
 	# 显示技能获得通知
 	var notif: Dictionary = NotificationManager.get_skill_description(skill)
-	NotificationManager.show_item_acquired(notif["name"], notif["desc"])
+	const Folio := preload("res://scripts/ui/FieldFolio.gd")
+	var art := Folio.icon(Folio.STEEL) if skill == SkillManager.Skill.ICE_BLADE else EquipmentManager.gear_icon(EquipmentManager.Slot.SNOWBOARD)
+	NotificationManager.show_item_acquired(notif["name"], notif["desc"], "", art)
 	set_deferred("monitoring", false)
 	# 显示提示后淡出消失
 	var tween := create_tween()

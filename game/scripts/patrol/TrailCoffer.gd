@@ -187,7 +187,7 @@ func _open() -> void:
 	_refresh()
 	var part := EquipmentManager.part_for_cache(data.flag)
 	if not part.is_empty():
-		NotificationManager.show_item_acquired(part, "")
+		NotificationManager.show_cache_acquired(data.flag, part)
 	elif data.flag in SnowOathManager.SOCKETS:
 		NotificationManager.show_item_acquired(SnowOathManager.SOCKETS[data.flag].name, "", "誓位 +1")
 	if data.gold > 0:
