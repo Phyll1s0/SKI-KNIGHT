@@ -289,6 +289,13 @@ func _tower() -> void:
 		_pad(JOY_BUTTON_LEFT_SHOULDER,true)
 		_pad(JOY_BUTTON_LEFT_SHOULDER,false)
 	_expect(mini.full_map.is_open() and mini.full_map._zoom>1.79,"shoulder zoom enters survey")
+	var direction := InputEventJoypadButton.new()
+	direction.button_index = JOY_BUTTON_DPAD_RIGHT
+	KeybindManager.set_primary_event("open_map", direction)
+	_pad(JOY_BUTTON_DPAD_RIGHT,true)
+	_pad(JOY_BUTTON_DPAD_RIGHT,false)
+	_expect(mini.full_map.is_open() and get_tree().paused, "a rebound direction navigates instead of closing the chart")
+	KeybindManager.reset_to_default()
 	_pad(JOY_BUTTON_B,true)
 	_pad(JOY_BUTTON_B,false)
 	_expect(not get_tree().paused and not mini.full_map.is_open(),"B returns to play")
