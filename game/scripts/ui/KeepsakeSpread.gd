@@ -167,8 +167,19 @@ func _illustrate(image: TextureRect, id: String) -> void:
 	illustrate(image, id)
 
 
+static func iron_icon() -> AtlasTexture:
+	const Goods := preload("res://scripts/patrol/SideGoods.gd")
+	var iron := AtlasTexture.new()
+	iron.atlas = Goods.WIND
+	iron.region = Goods.DETAIL[Goods.GEAR]
+	iron.filter_clip = true
+	return iron
+
 static func illustrate(image: TextureRect, id: String) -> void:
 	image.material = null
+	if id == "frost_iron":
+		image.texture = iron_icon()
+		return
 	if CUTS.has(id):
 		var study := AtlasTexture.new()
 		study.atlas = STUDIES

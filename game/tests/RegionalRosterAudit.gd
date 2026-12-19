@@ -72,7 +72,9 @@ func _side_roads(stage: String) -> void:
 				continue
 			here += 1
 			if task.has("watching"): sentries += 1
-			if task.kind == "guard": guards += 1
+			if task.kind == "guard":
+				guards += 1
+				_expect(task.flag == EquipmentManager.SIDE_KEEPERS[book.chapter - 1], "optional keeper grants iron: " + stage)
 			_expect(not marks.has(task.flag), room.id + " independent patrol clear flag")
 			marks[task.flag] = true
 			_expect(task.actor in STAGES[book.parent_map], room.id + " native species")
@@ -88,6 +90,7 @@ func _side_roads(stage: String) -> void:
 		_expect(sentries == purses and purses <= 1, room.id + " one sentry per purse")
 		_expect(here - sentries > 0 and here - sentries <= 3, room.id + " independent side patrols")
 	_expect(camps == 1 and guards == 1, stage + " one side fire and one optional sentinel")
+	_expect(book.completed == EquipmentManager.CROSSINGS[book.chapter - 1], stage + " first crossing grants iron")
 	_expect(coffers == 8 + mini(book.chapter, 4), stage + " eight purses and hidden lockboxes")
 	print("SIDE_ROSTER ", stage, " rooms=", rooms, " foes=", marks.size(), " fires=", camps)
 	get_tree().current_scene = self

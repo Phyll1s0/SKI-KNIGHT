@@ -5,6 +5,7 @@ const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHe
 @export var shop_name: String = "冰川营地·驮橇行商"
 @export_enum("MERCHANT:0", "WORKSHOP:1") var shop_role: int = 0
 @export var has_bench := false
+@export var steel_stock := ""
 @export var interaction_radius: float = 150.0
 
 const ROLE_MERCHANT := 0
@@ -22,6 +23,8 @@ const Bench := preload("res://scripts/ui/ArtisanBench.gd")
 const Leaf := preload("res://scripts/ui/OutfitterLeaf.gd")
 const Slots := preload("res://autoload/EquipmentManager.gd").Slot
 const OATH := -1
+const IRON := -2
+const IRON_NAME := "精炼霜铁"
 const Notice := preload("res://autoload/NotificationManager.gd")
 const OFFERS := {
 	Slots.HELMET: ["巡山雪盔",Notice.HELMET_EFFECT,HELMET_COST],
@@ -47,6 +50,10 @@ func _ready() -> void:
 		var stock: Array = OFFERS[id]
 		var icon := Leaf.Book.pin("ice_pulse_blade") if id == OATH else EquipmentManager.gear_icon(id)
 		shop_panel.offer(stock[0],stock[1],icon,stock[2],_purchase.bind(id))
+	if steel_stock in EquipmentManager.STEEL_STOCK:
+		_shelf.append(IRON)
+		shop_panel.offer(IRON_NAME, "锻剑用霜铁 ×1", Bench.Spread.iron_icon(),
+			EquipmentManager.STEEL_STOCK[steel_stock], _purchase.bind(IRON))
 	GameManager.gold_changed.connect(_refresh_ui)
 	_INTERACTION_VISUALS.expand_collision_shape(self, interaction_radius)
 	prompt_label.text = ["交易","整备"][shop_role]
@@ -100,12 +107,15 @@ func _toggle_shop() -> void:
 		get_viewport().gui_release_focus()
 
 func _owned(id: int) -> bool:
+	if id == IRON: return GameManager.has_story_flag(steel_stock)
 	if id == OATH: return GameManager.has_story_flag(ICE_PULSE_OATH_FLAG)
 	var level := 2 if id == Slots.GOGGLES else 1
 	return int(EquipmentManager.equipment_level[id]) >= level
 
 func _available(id: int) -> bool:
 	match id:
+		IRON:
+			return EquipmentManager.parts_available(Slots.SWORD) < EquipmentManager.steel_needed()
 		Slots.SUIT: return GameManager.has_suit_fragment and Relics.thread_count() == Relics.FABRIC.size()
 		Slots.GOGGLES: return EquipmentManager.has_equipment(Slots.GOGGLES) and GameManager.has_goggles_part
 		OATH: return GameManager.has_story_flag("boss1_defeated")
@@ -115,17 +125,19 @@ func _refresh_ui(_amount: int = 0) -> void:
 	if not _open: return
 	for i in _shelf.size():
 		var id: int = _shelf[i]
-		shop_panel.update_offer(i,_available(id),_owned(id))
+		shop_panel.update_offer(i,_available(id),_owned(id),id == IRON)
 	shop_panel.update_pattern()
 	shop_panel.refresh_focus()
 
 func _purchase(id: int, persist := true) -> bool:
 	if is_inside_tree() and Reveal.active(get_tree()): return false
 	if id not in _shelf or _owned(id) or not _available(id): return false
-	var price: int = OFFERS[id][2]
+	var price: int = EquipmentManager.STEEL_STOCK[steel_stock] if id == IRON else OFFERS[id][2]
 	if GameManager.gold < price: return false
 	var gain := ""
-	if id == OATH:
+	if id == IRON:
+		GameManager.set_story_flag(steel_stock)
+	elif id == OATH:
 		GameManager.set_story_flag(ICE_PULSE_OATH_FLAG,true)
 		SnowOathManager.sync_progress_unlocks(true)
 	else:
@@ -140,7 +152,7 @@ func _purchase(id: int, persist := true) -> bool:
 			gain = notice.desc
 	# gold_changed redraws the shelf after both the item and its ingredients have changed.
 	GameManager.add_gold(-price)
-	PlaytestTelemetry.record_purchase(OFFERS[id][0],price)
+	PlaytestTelemetry.record_purchase(IRON_NAME if id == IRON else OFFERS[id][0],price)
 	if persist: SaveSystem.save()
 	if _open and not gain.is_empty():
 		Reveal.play(self, id, OFFERS[id][0], gain)
