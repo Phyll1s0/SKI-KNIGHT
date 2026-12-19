@@ -16,6 +16,7 @@ func _run() -> void:
 	get_tree().current_scene = map
 	var p: CharacterBody2D = map.get_node("Player")
 	await _frames(20)
+	_check_ice_banks(map.get_node("EastCirque"))
 	p.travel_rescue_passage(Vector2(3010,824))
 	await _ski(p,3510)
 	var hp := GameManager.player_hp
@@ -244,6 +245,27 @@ func _run() -> void:
 	if failures.is_empty():
 		print("EAST_CIRQUE_ROUTE_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _check_ice_banks(cirque: Node) -> void:
+	const Terrain := preload("res://scripts/systems/EastCirque.gd")
+	const Contour := preload("res://scripts/systems/RidgeContour.gd")
+	var shelves := [Terrain.BENCH.slice(0, 4), Terrain.BENCH.slice(4), Terrain.SERAC]
+	var supported := {}
+	for arch in cirque.get_children():
+		if not (arch is MeshInstance2D and arch.mesh is ArrayMesh):
+			continue
+		var points: PackedVector2Array = arch.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for shelf in shelves:
+			if not is_equal_approx(points[0].x, shelf[0].x) or not is_equal_approx(points[-1].x, shelf[-1].x):
+				continue
+			var bed := PackedVector2Array(Terrain.BENCH if shelf == Terrain.SERAC else Terrain.VALLEY)
+			for foot: Vector2 in [points[3], points[-1]]:
+				var depth := foot.y - Contour.height_at(bed, foot.x)
+				_expect(depth >= 0 and depth < 16, "ice arch reaches the lower snow at " + str(foot))
+			_expect(arch.z_index < -3, "ice pillars sit behind both ski lines")
+			supported[shelf[0].x] = true
+	_expect(supported.size() == shelves.size(), "independent supports either side of the ice break and under the serac")
+
 
 func _check_tailor(workshop: Node) -> void:
 	const Cloth := preload("res://scripts/systems/TrailRelics.gd")
