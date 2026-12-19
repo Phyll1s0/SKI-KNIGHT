@@ -217,8 +217,17 @@ func _check_ride() -> void:
 	await _frames(240)
 	_expect(not map.get_node("HUD").has_node("Echo") and not notice.visible, "leave a beat for an immediate departure")
 	await _frames(17)
+	await _redraw()
 	_expect(events == ["moon_song_returned", "return_ice"] and notice.visible, "single queued toast per achievement")
 	_expect(not get_tree().paused and not SaveSystem.has_save(), "cosmetic rewards neither pause nor create a journey")
+	var chart := map.get_node("HUD/Minimap/Panel") as Control
+	chart.show()
+	var age: float = notice._elapsed
+	await _frames(15)
+	_expect(not notice.visible and notice._elapsed == age, "a medal pauses behind the pocket map")
+	chart.hide()
+	await _redraw()
+	_expect(notice.visible, "the medal resumes when the chart folds")
 	await _key(KEY_ESCAPE)
 	var pause = get_tree().get_first_node_in_group("pause_menu")
 	var button := pause.get_node("VBox/AchievementsBtn") as Button
@@ -238,13 +247,19 @@ func _check_ride() -> void:
 	_expect(not notice.visible and not notice.is_processing(), "notices clear and become idle")
 
 
+# At low frame rates several physics ticks can finish before UI input is dispatched.
+func _redraw() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
 func _pad(index: JoyButton) -> void:
 	for pressed in [true, false]:
 		var button := InputEventJoypadButton.new()
 		button.button_index = index
 		button.pressed = pressed
 		Input.parse_input_event(button)
-		await _frames(3)
+		await _redraw()
 
 
 func _key(code: Key) -> void:
@@ -254,4 +269,4 @@ func _key(code: Key) -> void:
 		key.physical_keycode = code
 		key.pressed = pressed
 		Input.parse_input_event(key)
-		await _frames(3)
+		await _redraw()

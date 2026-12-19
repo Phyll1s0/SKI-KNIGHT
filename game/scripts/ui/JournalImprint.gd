@@ -89,14 +89,15 @@ func _process(delta: float) -> void:
 	var scene := get_tree().current_scene
 	if not scene or not scene.has_node("HUD") or SceneManager.is_world_input_blocked() \
 			or NotificationManager.is_busy() or GameManager.player_hp <= 0 \
-			or get_tree().has_group("local_dialogue") or get_tree().has_group("victory_sequence"):
+			or get_tree().has_group("local_dialogue") or get_tree().has_group("victory_sequence") \
+			or get_tree().has_group("pocket_chart"):
 		hide()
 		return
 	var rider := SceneManager.current_rider()
 	if (rider and rider.is_traversing_depth()) or get_tree().get_node_count_in_group("story_echo") > int(scene.has_node("HUD/Echo")):
 		hide()
 		return
-	if _key != "" and (_age >= _duration or not StoryLogManager.unread.has(_key)):
+	if _key != "" and not StoryLogManager.unread.has(_key):
 		_finish()
 	while _key == "" and not _queue.is_empty():
 		var next: String = _queue.pop_front()
@@ -105,8 +106,12 @@ func _process(delta: float) -> void:
 	if _key.is_empty():
 		set_process(false)
 		return
-	show()
 	_age += delta
+	if _age >= _duration:
+		_finish()
+		set_process(not _queue.is_empty())
+		return
+	show()
 	var reveal := smoothstep(0, 0.23, _age)
 	_panel.modulate.a = reveal * smoothstep(0, 0.36, _duration - _age)
 	var screen := get_viewport().get_visible_rect().size

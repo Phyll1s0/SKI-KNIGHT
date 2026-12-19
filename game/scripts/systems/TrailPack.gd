@@ -83,7 +83,7 @@ static func contents() -> Dictionary:
 		if GameManager.has_story_flag(id):
 			stacks[id] = _find(id)
 	if GameManager.has_story_flag(preload("res://scripts/systems/SummitFate.gd").PRINT):
-		stacks.north_scarf = _item("北岭红围巾","","师父挂在门外的旧红围巾，\n角上还留着当年裹回执的折痕。\n系上它滑进风里，\n就像有人一直走在前面探路。")
+		stacks.north_scarf = _item("北岭红围巾", "", "师父挂在门外的旧红围巾，\n角上还留着当年裹回执的折痕。\n在营火旁系上它，滑进风里，\n就像有人一直走在前面探路。")
 	return stacks
 
 static func _find(id: String, amount := 0) -> Dictionary:

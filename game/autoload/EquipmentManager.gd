@@ -118,7 +118,7 @@ func _on_steel_found(flag: String, value: bool) -> void:
 	if not value or (flag not in CROSSINGS and flag not in KEEPER_FLAGS and flag not in SIDE_KEEPERS):
 		return
 	if _steel_balance() <= steel_needed():
-		NotificationManager.show_item_acquired(STEEL, "")
+		NotificationManager.show_cache_acquired("frost_iron", STEEL)
 
 # Old gold-only tempers have a rank but no debit. Never charge them retroactively.
 func _steel_balance() -> int:

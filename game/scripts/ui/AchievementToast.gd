@@ -63,7 +63,7 @@ func _process(delta: float) -> void:
 		_settle = 0.5
 		hide()
 		return
-	if not path.begins_with("res://scenes/maps/") or get_tree().paused \
+	if not path.begins_with("res://scenes/maps/") or get_tree().paused or get_tree().has_group("pocket_chart") \
 			or SceneManager.is_world_input_blocked() or NotificationManager.is_busy() \
 			or GameManager.player_hp <= 0 or GameManager.developer_mode_enabled:
 		hide()

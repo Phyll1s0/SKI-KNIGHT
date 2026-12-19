@@ -187,7 +187,7 @@ func unlock_oath(oath_id: String, show_notification: bool = true) -> bool:
 		var first := not GameManager.has_story_flag("oath_fire_seen")
 		if first:
 			GameManager.set_story_flag("oath_fire_seen")
-		NotificationManager.show_item_acquired(definition.name, definition.description, "营火旁装配" if first else "")
+		NotificationManager.show_oath(oath_id, definition.description, "营火旁装配" if first else "")
 	return true
 
 func set_loadout(requested: Array) -> bool:

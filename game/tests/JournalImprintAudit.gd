@@ -26,6 +26,7 @@ func _run() -> void:
 	_ink = NotificationManager.journal
 	StoryLogManager.imprint.connect(func(id, reason): _events.append(reason + "/" + id))
 	await _frames(20)
+	await _check_margin(map)
 	await _check_plate(map)
 	await _check_links()
 	await _check_prints()
@@ -42,14 +43,46 @@ func _run() -> void:
 	get_tree().quit(int(not failures.is_empty()))
 
 
-func _press(action: String) -> void:
+func _action(action: String, held: bool) -> void:
 	var event := InputEventAction.new()
 	event.action = action
-	event.pressed = true
+	event.pressed = held
 	get_viewport().push_input(event)
-	event = event.duplicate()
-	event.pressed = false
-	get_viewport().push_input(event)
+
+
+func _press(action: String) -> void:
+	_action(action, true)
+	_action(action, false)
+
+
+func _check_margin(map: Node) -> void:
+	var toast = NotificationManager._notification_instance
+	var chart := map.get_node("HUD/Minimap/Panel") as Control
+	const Wrap := preload("res://scripts/player/NorthScarf.gd")
+	const Spread := preload("res://scripts/ui/KeepsakeSpread.gd")
+	NotificationManager.show_cache_acquired("hidden_cache_training_peak", "松脂蜡  ·  路标 3/5", "", "刹车蓄势 +0.15 秒")
+	NotificationManager.show_item_acquired("北岭红围巾", "", "", Wrap.icon())
+	await _frames(25)
+	var box: Rect2 = toast.panel.get_global_rect()
+	var screen := get_viewport().get_visible_rect()
+	_expect(toast.icon.texture is AtlasTexture and toast.icon.texture.region == Spread.CUTS.hidden_cache_entry_valley_upper,
+		"the training cache uses the pack's wax, not the box")
+	_expect(screen.encloses(box) and box.position.x > screen.size.x * 0.64
+		and box.end.y < screen.size.y * 0.25, "pickups leave both skis and the shutter clear")
+	_expect(box.encloses(toast.item_name_label.get_global_rect()) and box.encloses(toast.effect_label.get_global_rect()),
+		"the longest trail receipt and its effect stay within the margin")
+	_action("toggle_minimap", true)
+	await _frames(190)
+	_expect(chart.visible and not toast.panel.is_visible_in_tree(), "the held map has the corner to itself")
+	_action("toggle_minimap", false)
+	await _frames(11)
+	_expect(toast.panel.is_visible_in_tree() and toast.effect_label.visible, "folding the map resumes the same pickup")
+	await _frames(147)
+	_expect(toast.visible and toast.item_name_label.text == "北岭红围巾" and not toast.effect_label.visible
+		and toast.icon.texture is AtlasTexture and toast.icon.texture.region == Wrap.icon().region,
+		"a queued keepsake does not inherit the previous bonus or illustration")
+	await _frames(133)
+	_expect(not NotificationManager.is_busy(), "both pickups finish")
 
 
 func _check_plate(map: Node) -> void:
@@ -66,6 +99,12 @@ func _check_plate(map: Node) -> void:
 	_expect(not get_tree().paused and _ink.target() == plate.entry and _ink._photo.visible
 		and _ink._photo.texture == Glass.view_for(plate.entry), "the real plate develops while the rider still moves")
 	_expect(_ink._caption.text == plate.caption.get_slice("\n", 0) and "64" in _ink._credit.text, "first image and fixed page")
+	_action("toggle_minimap", true)
+	await _frames(177)
+	_expect(not _ink.visible and _ink.target().is_empty(), "no exposure over an open trail chart")
+	_action("toggle_minimap", false)
+	await _frames(11)
+	_expect(_ink.target() == plate.entry, "the negative waits behind the chart")
 	_press("open_story_log")
 	await _frames(5)
 	_expect(_reader.visible and _reader._choice == plate.entry and not _ink.visible, "read the current preview without a second copy")

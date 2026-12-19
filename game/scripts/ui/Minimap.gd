@@ -42,6 +42,7 @@ var _ink_room := ""
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	panel.hide()
+	panel.visibility_changed.connect(_reserve_corner)
 	full_map.map_opened.connect(_stow)
 	GameManager.game_completed.connect(_stow_for_victory)
 	draw_area.draw.connect(_on_draw)
@@ -52,6 +53,12 @@ func _ready() -> void:
 	GameManager.story_flag_changed.connect(_invalidate)
 	SkillManager.skill_unlocked.connect(_invalidate)
 	call_deferred("_find_nodes")
+
+func _reserve_corner() -> void:
+	if panel.is_visible_in_tree():
+		panel.add_to_group("pocket_chart")
+	elif panel.is_in_group("pocket_chart"):
+		panel.remove_from_group("pocket_chart")
 
 func _stow_for_victory() -> void:
 	_stow()

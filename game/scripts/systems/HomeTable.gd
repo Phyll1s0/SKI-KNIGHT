@@ -149,7 +149,8 @@ func _take_picture() -> void:
 		# The reward waits for the print, not the other way around.
 		var notice := create_tween()
 		notice.tween_interval(4.02)
-		notice.tween_callback(NotificationManager.show_item_acquired.bind("北岭红围巾","","可在营火穿戴"))
+		const Wrap := preload("res://scripts/player/NorthScarf.gd")
+		notice.tween_callback(NotificationManager.show_item_acquired.bind("北岭红围巾", "", "", Wrap.icon()))
 
 func _expose(retake: bool) -> void:
 	remove_from_group("story_echo")

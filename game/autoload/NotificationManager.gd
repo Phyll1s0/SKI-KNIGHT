@@ -32,24 +32,38 @@ func is_busy() -> bool:
 func record_entry(item_name: String, description: String) -> void:
 	last_entry = item_name if description.is_empty() else "%s：%s" % [item_name, description.strip_edges()]
 
-func show_item_acquired(item_name: String, description: String, effect := "") -> void:
+func show_oath(id: String, description: String, effect := "") -> void:
+	const Folio := preload("res://scripts/ui/FieldFolio.gd")
+	show_item_acquired(SnowOathManager.OATHS[id].name, description, effect, Folio.pin(id))
+
+func show_cache_acquired(id: String, reward: String, description := "", effect := "") -> void:
+	const Pack := preload("res://scripts/systems/TrailPack.gd")
+	const Spread := preload("res://scripts/ui/KeepsakeSpread.gd")
+	# A refit part has the same sketch in the pack, regardless of its source.
+	for slot: EquipmentManager.Slot in EquipmentManager.REFITS:
+		if id in EquipmentManager.REFITS[slot].sources:
+			id = Pack.PART_ART[slot]
+			break
+	show_item_acquired(reward, description, effect, Spread.study_icon(id))
+
+func show_item_acquired(item_name: String, description: String, effect := "", illustration: Texture2D = null) -> void:
 	record_entry(item_name, description)
 	if _notification_instance == null:
 		return
 	if is_busy():
-		_queue.append({"name": item_name, "effect": effect})
+		_queue.append({"name": item_name, "effect": effect, "icon": illustration})
 		return
-	_show_now(item_name, effect)
+	_show_now(item_name, effect, illustration)
 
-func _show_now(item_name: String, effect: String) -> void:
+func _show_now(item_name: String, effect: String, illustration: Texture2D) -> void:
 	if _notification_instance != null and _notification_instance.has_method("show_notification"):
-		_notification_instance.show_notification(item_name, effect, _on_notification_done)
+		_notification_instance.show_notification(item_name, effect, _on_notification_done, illustration)
 
 func _on_notification_done() -> void:
 	if _queue.is_empty():
 		return
 	var next: Dictionary = _queue.pop_front()
-	_show_now(next.name, next.effect)
+	_show_now(next.name, next.effect, next.icon)
 
 const PATTERN := "旧雪服纸样"
 const LENS := "明光镜片"
