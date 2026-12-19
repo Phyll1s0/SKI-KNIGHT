@@ -5,7 +5,7 @@ const IVORY := Color("#fff4dd")
 const GOLD := Color("#ffda94")
 
 const BRUSH_FACE := preload(BRUSH)
-const PRINT_FACE := preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
+const PRINT_FACE := preload("res://assets/fonts/NotoSansSC-Trail.otf")
 
 # A system fallback may answer has_char() even if this brush has no ink
 # for that glyph. Check the embedded face before shaping the whole line.

@@ -25,16 +25,24 @@ func _ready() -> void:
 	for key in values: _apply(key)
 
 func _shape_mix() -> void:
-	# Web samples bypass the effect rack. Source and player trims still apply.
-	if OS.has_feature("web"): return
-	var eq := AudioEffectEQ10.new()
+	const CEILING := -2.0
 	# Round off cymbals and sustained upper strings, leave bass and melody intact.
 	const CURVE := [0.0, 0.0, 0.0, 0.0, 0.0, -0.5, -1.8, -3.5, -3.0, -2.0]
+	if OS.has_feature("web"):
+		# Web samples bypass Godot's rack. Only the engine's local JS scope
+		# exposes its sample buses; pass numeric mix settings, never player input.
+		var installed = JavaScriptBridge.eval(
+			"typeof GodotAudio !== 'undefined' && window.installTrailMix?.(GodotAudio,%d,%s,%f)" % [
+				AudioServer.get_bus_index("Score"), JSON.stringify(CURVE), CEILING], false)
+		if installed != true:
+			push_warning("Web sample rack unavailable; using source trims.")
+		return
+	var eq := AudioEffectEQ10.new()
 	for band in CURVE.size():
 		eq.set_band_gain_db(band, CURVE[band])
 	AudioServer.add_bus_effect(AudioServer.get_bus_index("Score"), eq)
 	var peak := AudioEffectHardLimiter.new()
-	peak.ceiling_db = -2.0
+	peak.ceiling_db = CEILING
 	AudioServer.add_bus_effect(0, peak)
 
 func _preferences(settings: ConfigFile) -> Dictionary:

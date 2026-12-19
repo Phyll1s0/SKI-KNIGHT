@@ -63,7 +63,7 @@ async function preview(output, ...maps) {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'ski-web-'));
   const build = path.join(scratch, 'web');
   const project = path.join(scratch, 'game');
-  const types = { '.js': 'application/javascript', '.html': 'text/html', '.wasm': 'application/wasm', '.png': 'image/png' };
+  const types = { '.js': 'application/javascript', '.html': 'text/html', '.wasm': 'application/wasm', '.png': 'image/png', '.json': 'application/manifest+json' };
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
     const name = path.basename(url.pathname);
@@ -83,7 +83,7 @@ async function preview(output, ...maps) {
     fs.mkdirSync(build);
     fs.mkdirSync(project);
     const config = fs.readFileSync(path.join(game, 'project.godot'), 'utf8');
-    for (const entry of ['assets','scenes','autoload','scripts','tests','export_presets.cfg','image.png','image.png.import']) {
+    for (const entry of ['assets','scenes','autoload','scripts','tests','tools/export','export_presets.cfg','image.png','image.png.import']) {
       fs.cpSync(path.join(game, entry), path.join(project, entry), { recursive: true, mode: fs.constants.COPYFILE_FICLONE });
     }
     if (maps.some(m => sections.has(m))) {
@@ -137,12 +137,31 @@ func _physics_process(_delta: float) -> void:
         if (m.text().startsWith('PREVIEW_ROOM:')) reached = m.text().slice('PREVIEW_ROOM:'.length);
         if (room && m.text().startsWith('[PlayerDamage]')) issues.push(m.text());
         if (process.env.SKI_WEB_DEBUG) console.log(m.text().slice(0, 320));
-        if (/SCRIPT ERROR|^ERROR:/.test(m.text())) issues.push(m.text());
+        if (/SCRIPT ERROR|^ERROR:|Web sample rack unavailable/.test(m.text())) issues.push(m.text());
       });
       await page.goto('http://127.0.0.1:' + server.address().port + '/index.html?map=' + map);
       await page.waitForFunction(() => !document.querySelector('#status') || document.querySelector('#status-notice')?.textContent, null, { timeout: 120000 });
       const error = await page.evaluate(() => document.querySelector('#status-notice')?.textContent);
       if (error) throw new Error(error);
+      await page.waitForFunction(() => window.installTrailMix?.installed?.context.state !== 'closed'
+        && !!window.installTrailMix?.installed, null, { timeout: 10000 });
+      if (i === 0) {
+        const icons = await page.evaluate(async () => {
+          const manifest = document.querySelector('link[rel="manifest"]');
+          const { icons } = await (await fetch(manifest.href)).json();
+          return Promise.all(icons.map(async icon => {
+            const image = new Image();
+            image.src = icon.src;
+            await image.decode();
+            const size = image.naturalWidth + 'x' + image.naturalHeight;
+            if (size !== icon.sizes) throw new Error('Unexpected icon dimensions: ' + size);
+            return size;
+          }));
+        });
+        for (const size of ['144x144', '180x180', '512x512']) {
+          if (!icons.includes(size)) throw new Error('Missing web icon: ' + size);
+        }
+      }
       const file = path.join(output, map + '.png');
       const png = await captureScene(page, issues, map);
       await page.close();

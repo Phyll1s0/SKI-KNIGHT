@@ -320,6 +320,10 @@ func restore_chart(saved: Variant, stamps: Variant = null, goal: Variant = "", r
 		for name in stamps:
 			if name is String and stamps[name] is Dictionary:
 				sighted_places[name] = stamps[name].duplicate()
+		# The sail loft entrance moved to the meeting of the lake bed and the crest.
+		var lake: Dictionary = sighted_places.get("res://scenes/maps/BlizzardHighlands.tscn", {})
+		if lake.erase("cave:4380:806"):
+			lake["cave:4720:857"] = true
 	# Legacy saves knew whole rooms. Preserve them, never their neighbours.
 	for scene in discovered_rooms:
 		if not discovered_rooms[scene] is Dictionary: continue

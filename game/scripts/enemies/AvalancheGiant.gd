@@ -89,6 +89,9 @@ const _SNOW_LIFT := 0.49
 const _SNOW_HIT := 0.75
 const _SNOW_END := 0.82
 const _SNOW_SETTLE := 1.05
+const _SNOW_IMPACT := Vector2(70, 25)
+const _STAMP_RADIUS := 32.0
+const _STAMP_BONUS := 6
 const _CAST_TIP := Vector2(-27, -127)
 const _DUST := preload("res://scripts/systems/BossAttackTelegraph.gd")
 const _HOME_TIP := Vector2(38,24)
@@ -676,7 +679,7 @@ func _reel_tip(age: float) -> Vector2:
 func _stamp_tip() -> Vector2:
 	match state:
 		State.AVALANCHE_CAST:
-			var impact := Vector2(70, 25)
+			var impact := _SNOW_IMPACT
 			if _state_timer < _SNOW_LIFT:
 				return _HOME_TIP.bezier_interpolate(Vector2(88,-53), Vector2(26,-130), _CAST_TIP, smoothstep(0, _SNOW_LIFT, _state_timer))
 			if _state_timer < _SNOW_HIT:
@@ -722,6 +725,10 @@ func _draw_stamp() -> void:
 			var h := height * (1.0 if i == 1 else 0.83)
 			var x := span * (-0.5 + i * 0.30)
 			c.draw_texture_rect_region(_DUST.POWDER, Rect2(x, -h, span * 0.4, h), _DUST.SPRAY, Color(0.85,0.96,1,rise*(1.0-settle)))
+		# A denser plume marks the hammer itself before the snow breaks.
+		var head := _SNOW_IMPACT.x - absf(avalanche_area.position.x)
+		var plume := Rect2(head - _STAMP_RADIUS, -height * 1.4, _STAMP_RADIUS * 2, height * 1.4)
+		c.draw_texture_rect_region(_DUST.POWDER, plume, _DUST.SPRAY, Color(1, 1, 1, rise * (1.0 - settle)))
 		c.draw_set_transform(Vector2.ZERO)
 	if state == State.SLAM_LAND and not _narrative_intro_active and _state_timer < 0.31:
 		var foam := 1.0 - smoothstep(0.0,0.31,_state_timer)
@@ -1072,7 +1079,9 @@ func _on_avalanche_area_body_entered(body: Node) -> void:
 	if _snow_active() \
 			and not _attack_hit_done and body.has_method("take_damage"):
 		_attack_hit_done = true
-		body.take_damage(avalanche_damage, global_position, "奥尔玛雪崩冲击", RiderImpact.HEAVY)
+		var gap := absf(to_local(body.global_position).x * _facing - _SNOW_IMPACT.x)
+		var damage := avalanche_damage + (_STAMP_BONUS if gap <= _STAMP_RADIUS else 0)
+		body.take_damage(damage, global_position, "奥尔玛雪崩冲击", RiderImpact.HEAVY)
 
 var _posture := 0
 

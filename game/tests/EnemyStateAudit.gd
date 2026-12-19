@@ -1005,6 +1005,17 @@ func _test_foundry_links(boss, player: MockPlayer) -> void:
 			_expect(player.hit_count == 0, "powder rises before damage")
 	_expect(frames.size() > 36 and active_ticks in [4,5] and player.hit_count == 1 and boss.state == s.RECOVERY,
 		"avalanche has one brief impact and a full follow-through" + str([frames.size(),active_ticks,player.hit_count,boss.state]))
+	for side in [-1, 1]:
+		boss._set_facing(side)
+		for distance in [60, 165]:
+			player.position = boss.position + Vector2(side * distance, 18)
+			player.reset_hits()
+			boss._change_state(s.AVALANCHE_CAST)
+			boss._state_timer = 0.77
+			boss._on_avalanche_area_body_entered(player)
+			boss._on_avalanche_area_body_entered(player)
+			var expected: int = boss.avalanche_damage + (6 if distance == 60 else 0)
+			_expect(player.hit_count == 1 and player.total_damage == expected, "one hit, heavier only under the hammer")
 	boss._change_state(s.ROAM)
 	boss._set_facing(1)
 	player.position = center + Vector2(-125, 18)

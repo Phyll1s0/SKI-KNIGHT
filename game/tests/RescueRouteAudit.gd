@@ -96,7 +96,14 @@ func _traverse(chapter: String) -> void:
 	await _frames(4)
 	GameManager.set_story_flag(exit.unlock_flag,false)
 	_expect(east.locked(),chapter + ": surface latch cannot be used before opening inside")
-	player.travel_rescue_passage(west.global_position + Vector2.UP*31)
+	if id == "sail":
+		_expect(path.position.x == 4100, "the relocated sail entrance keeps existing interior chart cells")
+		# Approach on the lake bed; GrandTour returns from the upper survey bridge.
+		player.travel_rescue_passage(Vector2(4300, 780))
+		await _frames(8)
+		await _ski(player, west.global_position.x)
+	else:
+		player.travel_rescue_passage(west.global_position + Vector2.UP*31)
 	Input.action_press("brake")
 	await _frames(30)
 	Input.action_release("brake")

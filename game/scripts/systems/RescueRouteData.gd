@@ -19,8 +19,8 @@ const ROUTES := {
 		"object":"铜管样本签", "mark":"炉后铜铃"},
 	"BlizzardHighlands": {
 		"id":"sail", "hall":"旧风帆绳场", "loft":"缝帆夹楼", "plate":"depot",
-		"west":Vector2(4380,808), "east":Vector2(6490,940), "rooms":["lake_inlet","gauge_basin"],
-		"width":2680, "floor":[610,545,572,699,748,627,589], "access":"return_ramp", "upper":400,
+		"west":Vector2(4720,857), "east":Vector2(6490,940), "rooms":["lake_inlet","gauge_basin"],
+		"interior_x":4100, "width":2680, "floor":[610,545,572,699,748,627,589], "access":"return_ramp", "upper":400,
 		"landmark":"有缺口的风帆架、向西折回的搭板", "title":"反缝的一针",
 		"letter":"风门巫师那双旧手套缝反了拇指。师父把自己的名字也反着绣在另一只袖口里——只有对着杖首的冰镜才读得正。\n她留了张字条：「等风停了，你们就知道该把这双手套还给谁。」",
 		"object":"风帆裁片", "mark":"湖堤风铃"},

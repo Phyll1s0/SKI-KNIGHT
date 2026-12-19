@@ -18,7 +18,9 @@ var floor_line := PackedVector2Array()
 func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	design = DATA[map.scene_file_path.get_file().get_basename()]
 	var width := float(design.width)
-	position = Vector2(clampf(design.west.x-280.0,0,maxf(0,map.camera_limit_right-width)),TOP)
+	# An exterior door can move without shifting the interior's explored cells.
+	var interior_x := float(design.get("interior_x", design.west.x - 280.0))
+	position = Vector2(clampf(interior_x, 0, maxf(0, map.camera_limit_right - width)), TOP)
 	var west: Vector2 = design.west
 	var east: Vector2 = design.east
 	var survey := SURVEY.new()
