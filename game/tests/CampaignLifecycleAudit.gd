@@ -25,6 +25,17 @@ func _run() -> void:
 	_expect(menu.get_node("Slots").visible and menu.get_node("Slots").get_child_count()==6,"five save slots and a back command")
 	menu.get_node("Slots").get_child(4).pressed.emit()
 	_expect(SaveSystem.active_slot==5 and not menu.continue_btn.visible,"selecting an empty slot leaves Continue unavailable")
+	GameManager.gold = 23
+	for bad in [{}, {"gold": 78}, {"current_scene": CABIN, "equipment": []}, {"current_scene": "res://scenes/maps/Removed.tscn"}]:
+		var bytes := JSON.stringify(bad).to_utf8_buffer()
+		_expect(SaveSystem._replace_slot(bytes) == OK, "write malformed fixture")
+		_expect(SaveSystem.slot_label(5) == "无法读取", "invalid slot is not a journey")
+		menu._refresh_save_ui()
+		menu.continue_btn.pressed.emit()
+		_expect(GameManager.gold == 23 and not SceneManager.is_transitioning(), "reject a bad journey before changing live state")
+		_expect(FileAccess.get_file_as_bytes(SaveSystem.SAVE_PATH) == bytes, "failed continue preserves the file")
+		if SceneManager.is_transitioning(): break
+	SaveSystem.delete_save()
 	menu._open_slots()
 	menu.get_node("Slots").get_child(0).pressed.emit()
 	var controls = menu.get_node("GamepadSettings")
@@ -55,7 +66,17 @@ func _run() -> void:
 	GameManager.sighted_places[CABIN] = marks.duplicate()
 	SaveSystem.save_room_progress_only()
 	var pause = cabin._get_pause_menu()
+	var original := FileAccess.get_file_as_bytes(SaveSystem.SAVE_PATH)
+	var pending := SaveSystem.SAVE_PATH + ".pending"
+	_expect(DirAccess.make_dir_absolute(pending) == OK, "block rest and exit writes")
+	var fire = cabin.get_node("SavePointStart")
+	fire.rest_and_save()
+	_expect(fire._saved_feedback == 0.0, "a failed rest must not claim a save")
 	pause.open_menu()
+	pause._on_menu_pressed()
+	_expect(pause.visible and get_tree().paused and not SceneManager.is_transitioning(), "blocked save keeps the journey paused")
+	_expect(original == FileAccess.get_file_as_bytes(SaveSystem.SAVE_PATH), "blocked exit keeps last good save")
+	_expect(DirAccess.remove_absolute(pending) == OK, "allow retry")
 	pause._on_menu_pressed()
 	await _frames(90)
 	if not _at(MENU): return
@@ -171,12 +192,34 @@ func _run() -> void:
 	_expect(GameManager.gold == 0 and not GameManager.has_story_flag("final_boss_defeated"), "confirmed fresh game resets progress")
 	_expect(GameManager.player_max_hp==100 and not GameManager.has_story_flag(GameManager.HOME_COMPASS),"fresh rider does not inherit either compass")
 	_check_pickup_saves(get_tree().current_scene.get_node("Player"))
+	await _check_return_locks()
 	SoundManager._release_all_audio_for_shutdown()
 	await _frames(180)
 	for issue in failures:
 		push_error(issue)
 	if failures.is_empty(): print("CAMPAIGN_LIFECYCLE_AUDIT_OK")
 	get_tree().quit(int(not failures.is_empty()))
+
+func _check_return_locks() -> void:
+	const NORTH := "res://scenes/maps/NorthTraverse.tscn"
+	SaveSystem.select_slot(5)
+	var data := {"current_scene": PEAK, "respawn_scene": NORTH, "respawn_x": 410, "respawn_y": 115}
+	_expect(SaveSystem._resume_route(data).scene == SaveSystem.GLACIER_MAZE_SCENE, "resolve successive missing locks")
+	data.evolution_count = 2
+	_expect(SaveSystem._resume_route(data).scene == NORTH, "legacy second keeper opens the north saddle")
+	data.evolution_count = 1
+	SaveSystem._write_slot(data)
+	_expect(SaveSystem.slot_label(5).begins_with("折风高脊"), "slot previews the accessible camp")
+	if not SaveSystem.load_save():
+		_expect(false, "recover a checkpoint behind a closed saddle")
+		return
+	await SceneManager.scene_transition_finished
+	if not _at(SaveSystem.BLIZZARD_HIGHLANDS_SCENE): return
+	_expect(GameManager.respawn_scene == SaveSystem.BLIZZARD_HIGHLANDS_SCENE and GameManager.respawn_position != Vector2(410,115),
+			"do not retain the inaccessible north checkpoint")
+	get_tree().current_scene.get_node("Player").respawn()
+	await SceneManager.scene_transition_finished
+	_expect(get_tree().current_scene.scene_file_path == SaveSystem.BLIZZARD_HIGHLANDS_SCENE, "respawn still respects the saddle lock")
 
 func _check_pickup_saves(player: Node) -> void:
 	var skill := preload("res://scenes/systems/SkillPickup.tscn").instantiate()
