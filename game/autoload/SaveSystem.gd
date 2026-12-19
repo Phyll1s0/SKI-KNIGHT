@@ -28,9 +28,61 @@ func slot_label(slot: int) -> String:
 	var path := slot_path(slot)
 	if not FileAccess.file_exists(path): return "空白"
 	var data := read_slot(slot)
-	if data.is_empty(): return "无法读取"
-	var area := String(data.get("current_scene","")).get_file().get_basename()
+	if not _can_resume(data): return "无法读取"
+	var area := String(_resume_route(data).scene).get_file().get_basename()
 	return "%s · 等级 %d"%[GameManager.AREA_NAMES.get(area,"山中"),_saved_level(data)]
+
+
+func _resume_scene(data: Dictionary) -> String:
+	var camp: String = data.get("respawn_scene", "")
+	return camp if not camp.is_empty() else data.get("current_scene", "")
+
+
+# Slot previews must resolve locks from that file, not the active rider.
+func _resume_route(data: Dictionary) -> Dictionary:
+	var scene := _resume_scene(data)
+	var entrance := ""
+	var flags: Dictionary = data.get("story_flags", {}) if data.get("story_flags") is Dictionary else {}
+	var legacy := legacy_keeper_flags(data)
+	if scene in [SNOWY_PEAK_SCENE, "res://scenes/maps/MoonTraverse.tscn"] \
+			and not flags.get(BOSS3_DEFEATED_FLAG, false) and BOSS3_DEFEATED_FLAG not in legacy:
+		scene = ICE_CAVE_SCENE
+		entrance = "FromPeak"
+	if scene in [ICE_CAVE_SCENE, "res://scenes/maps/ChimeFault.tscn", "res://scenes/maps/NorthTraverse.tscn"] \
+			and not flags.get(BOSS2_DEFEATED_FLAG, false) and BOSS2_DEFEATED_FLAG not in legacy:
+		scene = BLIZZARD_HIGHLANDS_SCENE
+		entrance = "FromIceCave"
+	if scene in [BLIZZARD_HIGHLANDS_SCENE, "res://scenes/maps/WindAbbey.tscn"] \
+			and not flags.get(BOSS1_DEFEATED_FLAG, false) and BOSS1_DEFEATED_FLAG not in legacy:
+		scene = GLACIER_MAZE_SCENE
+		entrance = "FromBlizzard"
+	return {"scene": scene, "entrance": entrance}
+
+
+# Validate before any autoload is changed. Older saves can omit fields entirely.
+func _can_resume(data: Dictionary) -> bool:
+	for key in ["current_scene", "respawn_scene"]:
+		if not data.get(key, "") is String:
+			return false
+	var scene := _resume_scene(data)
+	if scene.get_base_dir() != "res://scenes/maps" or not scene.ends_with(".tscn") \
+			or not GameManager.AREA_NAMES.has(scene.get_file().get_basename()) \
+			or not ResourceLoader.exists(scene, "PackedScene"):
+		return false
+	for key in ["growth_version", "player_level", "player_exp", "evolution_count", "player_hp", "gold", "respawn_x", "respawn_y"]:
+		if typeof(data.get(key, 0)) not in [TYPE_FLOAT, TYPE_INT]:
+			return false
+	for key in ["has_double_jump", "has_suit_fragment", "has_goggles_part"]:
+		if not data.get(key, false) is bool:
+			return false
+	for key in ["equipment", "equipment_progress"]:
+		var ranks: Variant = data.get(key, {})
+		if not ranks is Dictionary:
+			return false
+		for gear in GEAR_KEYS.values():
+			if typeof(ranks.get(gear, 0)) not in [TYPE_FLOAT, TYPE_INT]:
+				return false
+	return data.get("skills", {}) is Dictionary and data.get("pending_equipment_drops", []) is Array
 
 const GLACIER_MAZE_SCENE := "res://scenes/maps/GlacierMaze.tscn"
 const BLIZZARD_HIGHLANDS_SCENE := "res://scenes/maps/BlizzardHighlands.tscn"
@@ -60,12 +112,16 @@ func read_slot(slot: int) -> Dictionary:
 
 
 # Leave the last complete journey in place if a write stops partway through.
-func _write_slot(data: Dictionary) -> void:
+func _write_slot(data: Dictionary) -> bool:
 	if GameManager.developer_mode_enabled:
-		return
+		return false
 	var result := _replace_slot(JSON.stringify(data, "\t").to_utf8_buffer())
 	if result != OK:
-		push_error("Could not update " + SAVE_PATH + ": " + error_string(result))
+		print("[SaveSystem] Could not update " + SAVE_PATH + ": " + error_string(result))
+		if not get_tree().paused and not NotificationManager.is_busy():
+			NotificationManager.show_item_acquired("未能存档", "")
+		return false
+	return true
 
 
 func _replace_slot(bytes: PackedByteArray) -> Error:
@@ -101,26 +157,14 @@ func save_equipment_drops_only() -> void:
 # 从存档加载装备掉落列表（不影响其他数据）
 func load_equipment_drops_only() -> void:
 	if GameManager.developer_mode_enabled: return
-	print("[SaveSystem] load_equipment_drops_only: memory before clear has %d drops" % GameManager.pending_equipment_drops.size())
-	if not FileAccess.file_exists(SAVE_PATH):
-		print("[SaveSystem] No save file exists")
+	var data := _read_slot()
+	if data.is_empty() or not data.get("pending_equipment_drops", []) is Array:
 		return
-	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	var text := file.get_as_text()
-	file.close()
-	var parsed: Variant = JSON.parse_string(text)
-	if not parsed is Dictionary:
-		print("[SaveSystem] Failed to parse save file")
-		return
-	var data: Dictionary = parsed
 	var drops_in_file: Array = data.get("pending_equipment_drops", [])
-	print("[SaveSystem] File has %d drops" % drops_in_file.size())
 	GameManager.pending_equipment_drops.clear()
 	for entry in drops_in_file:
 		if entry is Dictionary:
 			GameManager.pending_equipment_drops.append(entry)
-			print("[SaveSystem] Loaded drop: id=%s slot=%d level=%d" % [entry.get("id", "?"), entry.get("slot", -1), entry.get("level", -1)])
-	print("[SaveSystem] Loaded %d drops into memory" % GameManager.pending_equipment_drops.size())
 
 const GEAR_KEYS := {
 	EquipmentManager.Slot.HELMET: "helmet",
@@ -168,10 +212,10 @@ func capture_progress() -> Dictionary:
 		"respawn_scene": GameManager.respawn_scene,
 	}
 
-func save() -> void:
+func save() -> bool:
 	if GameManager.developer_mode_enabled or get_tree().current_scene == null:
-		return
-	_write_slot(capture_progress())
+		return false
+	return _write_slot(capture_progress())
 
 
 # Closing a book must not bank health, purchases or a new spawn point.
@@ -293,16 +337,11 @@ func apply_progress(data: Dictionary, from_slot := false) -> void:
 		GameManager.player_attack = data.player_attack
 
 func load_save(show_chapter := false) -> bool:
-	if GameManager.developer_mode_enabled: return false
-	if not FileAccess.file_exists(SAVE_PATH):
+	if GameManager.developer_mode_enabled or SceneManager.is_transitioning():
 		return false
-	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	var text := file.get_as_text()
-	file.close()
-	var parsed: Variant = JSON.parse_string(text)
-	if not parsed is Dictionary:
+	var data := _read_slot()
+	if not _can_resume(data):
 		return false
-	var data: Dictionary = parsed
 
 	apply_progress(data, true)
 	if _is_illegal_peak_post_boss_spawn(GameManager.respawn_scene, GameManager.respawn_position):
@@ -315,23 +354,17 @@ func load_save(show_chapter := false) -> bool:
 	# 跳到存档点所在场景；无存档点时回退到当前场景的 DefaultSpawn
 	var have_save_point: bool = not GameManager.respawn_scene.is_empty() and GameManager.respawn_position != Vector2.ZERO
 	var spawn_target: String = SceneManager.SAVE_RESPAWN_POINT if have_save_point else "DefaultSpawn"
-	var go_scene: String = GameManager.respawn_scene
-	if go_scene.is_empty():
-		go_scene = data.get("current_scene", "")
-	if _is_illegal_peak_scene(go_scene):
-		go_scene = ICE_CAVE_SCENE
-		spawn_target = "FromPeak"
-	if _is_illegal_ice_cave_scene(go_scene):
-		go_scene = BLIZZARD_HIGHLANDS_SCENE
-		spawn_target = "FromIceCave"
-	if _is_illegal_blizzard_scene(go_scene):
-		go_scene = GLACIER_MAZE_SCENE
-		spawn_target = "FromBlizzard"
+	var route := _resume_route(data)
+	var go_scene: String = route.scene
+	if not route.entrance.is_empty():
+		# Death must not take the skier back behind the lock we just respected.
+		GameManager.respawn_scene = go_scene
+		GameManager.respawn_position = Vector2.ZERO
+		spawn_target = route.entrance
 	elif go_scene == BLIZZARD_HIGHLANDS_SCENE and data.get("current_scene") == go_scene \
 			and _resume_wind_trial():
 		spawn_target = SceneManager.COURT_RETRY
-	if not go_scene.is_empty():
-		SceneManager.go_to(go_scene, spawn_target, show_chapter)
+	SceneManager.go_to(go_scene, spawn_target, show_chapter)
 	return true
 
 
@@ -346,15 +379,6 @@ func _resume_wind_trial() -> bool:
 	return GameManager.respawn_scene == BLIZZARD_HIGHLANDS_SCENE \
 			and GameManager.respawn_position.is_equal_approx(patrol.return_position("BlizzardHighlands"))
 
-
-func _is_illegal_blizzard_scene(scene_path: String) -> bool:
-	return scene_path in [BLIZZARD_HIGHLANDS_SCENE, "res://scenes/maps/WindAbbey.tscn"] and not GameManager.has_story_flag(BOSS1_DEFEATED_FLAG)
-
-func _is_illegal_ice_cave_scene(scene_path: String) -> bool:
-	return scene_path in [ICE_CAVE_SCENE, "res://scenes/maps/ChimeFault.tscn"] and not GameManager.has_story_flag(BOSS2_DEFEATED_FLAG)
-
-func _is_illegal_peak_scene(scene_path: String) -> bool:
-	return scene_path in [SNOWY_PEAK_SCENE, "res://scenes/maps/MoonTraverse.tscn"] and not GameManager.has_story_flag(BOSS3_DEFEATED_FLAG)
 
 func _is_illegal_peak_post_boss_spawn(scene_path: String, spawn_position: Vector2) -> bool:
 	return scene_path == SNOWY_PEAK_SCENE \

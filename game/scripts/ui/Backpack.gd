@@ -98,6 +98,8 @@ func _illustrate(image: TextureRect, id: String) -> void:
 func _input(event: InputEvent) -> void:
 	if not KeybindManager.fresh_press(event):
 		return
+	if visible and KeybindManager.navigates(event):
+		return # Leave the D-pad to the focused item, even if it opened the pack.
 	if visible and KeybindManager.page_step(event) != 0:
 		super._input(event)
 	elif event.is_action_pressed("open_pack") and not (visible and event is InputEventMouseButton):

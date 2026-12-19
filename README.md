@@ -11,7 +11,7 @@ A 2D skiing action-exploration adventure built in Godot 4.
   <img src="https://img.shields.io/badge/Language-GDScript-5B9B56" alt="Written in GDScript">
   <img src="https://img.shields.io/badge/World-19%20Maps%20%C2%B7%20368%20Rooms-3A7CA5" alt="19 maps and 368 rooms across five acts, five circuits, and village">
   <img src="https://img.shields.io/badge/Chronicle-72%20Pages%20%C2%B7%2023%20Medals-8C6D46" alt="72 bound chronicle pages and 23 achievements across two pages">
-  <img src="https://img.shields.io/badge/QA-72%20Headless%20Runs-D7A23B" alt="72 automated headless Godot audit runs">
+  <img src="https://img.shields.io/badge/QA-73%20Headless%20Runs-D7A23B" alt="73 automated headless Godot audit runs">
 </p>
 
 <p>
@@ -35,7 +35,7 @@ At dawn, the soup is still warm on the stove, and a note waits beside a brass be
 
 **SKI KNIGHT** (`滑雪骑士`) blends momentum-driven 2D skiing with quiet, HUD-free boss duels, progressive hand-inked cartography, **three progressive endings**, and a **72-page stitched chronicle** told through letters, glass camera plates, and passing voices on the ridge.
 
-> **Quick start:** Open [`game/project.godot`](game/project.godot) in **Godot 4.6+** and press **F5**. The playable build uses a Simplified Chinese interface with custom brush typography (`MaShanZheng-Chapters.ttf`), supports keyboard, mouse, and Xbox-style controllers, and saves across **five slots**. [Full setup instructions below.](#run)
+> **Quick start:** Open [`game/project.godot`](game/project.godot) in **Godot 4.6+** and press **F5**. The playable build uses a Simplified Chinese interface with brush headings and a bundled Simplified Chinese text face, supports keyboard, mouse, and Xbox-style controllers, and saves across **five slots**. [Full setup instructions below.](#run)
 
 ![The knight carving across the sunlit Northridge Pass ridge on twin skis with the brass-and-ink trail gauge](docs/blog/images/snow-entrance.webp)
 
@@ -49,7 +49,7 @@ At dawn, the soup is still warm on the stove, and a note waits beside a brass be
 
 ### HUD-Free Lockkeepers, Secret Climax & Regional Patrols
 - **Four multi-phase lockkeepers, zero boss HUD.** Fight **Lan Zhao** (`星霜冰窟`), **Wind Sorcerer Herzen** (`风眼礼堂`, frost-stepping staff caster conjuring ice spires and gale blades), **Orma** (`铸锁炉心`), and the **Snow King** (`无冠圣堂`) in painted chambers with no boss health bar and no floating arrow hints. Read planted turns, frost gathers, staff stances, and steel-clash timing directly off the floor. A defeat sets you back outside the chamber door without moving camp; victory unveils new techniques and passes a brief, non-blocking village-lettering echo (`TrailVoice`) across the snow.
-- **Broken-crown rematches & a three-form hidden climax.** After clearing the summit, the broken crown in **Crownless Sanctum** (`无冠圣堂`) stays open for optional rematches (`再试一程`) so one save can pursue every ending. Bringing the mountain's deeper threads together opens the rift behind the final duel into **White Night Echo** (`白夜回响`)—a three-form, score-synced storm encounter that shifts from mirrored skis to an amalgamated belltower and finally an awakened mountain core whose ice shell must be shattered by deflecting its own frost blades.
+- **Broken-crown rematches & a three-form hidden climax.** After clearing the summit, the broken crown in **Crownless Sanctum** (`无冠圣堂`) stays open for optional rematches (`再试一程`) so one save can pursue every ending. Bringing the mountain's deeper threads together opens the rift behind the final duel into **White Night Echo** (`白夜回响`)—a three-form, score-synced storm encounter that shifts from mirrored skis to an amalgamated belltower and finally an awakened mountain core whose ice shell must be shattered by deflecting its own frost blades. You can leave the rift open, go home, and return later. After a defeat, the broken crown takes you straight back to the storm.
 - **19 regular patrols, 5 regional elites, and an optional forge duel.** The five acts field **3 / 4 / 5 / 5 / 4** regular enemy species (only two cross into a neighboring act), five persistent elites (including three Summit Workshop guardians), and an optional duel against the **Bronze Cantor** in the Ice Cave's Bronze Choir (with a chamber retry point and nearby artisan bench).
 
 ### Village, Workshops, Kit & Backpack
@@ -113,7 +113,7 @@ Across **368 rooms**, the mountain spans **19 map scenes**. Fourteen are indepen
 <a id="soundtrack"></a>
 ## Soundtrack & Audio
 
-The score features **22 original Vorbis (`.ogg`) tracks and transition cues** alongside **23 procedural WAV foley and combat-impact assets**, mixed across three independent volume buses (**Music**, **Environment**, and **Combat**, `音乐 / 环境 / 招式` with live preview in Options). Trail scores dynamically pull back as skis carve snow or bells ring, and every boss duel crossfades mid-phrase into its rising arrangement:
+The score features **22 original Vorbis (`.ogg`) tracks and transition cues** alongside **25 WAV foley and combat-impact assets**, mixed across three independent volume buses (**Music**, **Environment**, and **Combat**, `音乐 / 环境 / 招式` with live preview in Options). Trail scores dynamically pull back as skis carve snow or bells ring, and every boss duel crossfades mid-phrase into its rising arrangement:
 
 | Location / Scene | Exploration & Atmosphere |
 | --- | --- |
@@ -206,23 +206,25 @@ Map ink is earned only by physically skiing the terrain (`96×72` world cells pe
 <a id="controls"></a>
 ## Controls
 
-Prompts switch automatically between keyboard and gamepad input. Primary bindings can be remapped in **Settings → Keybind Settings**, analog deadzone is configurable in **Gamepad Settings**, and comfort options (`steady_brake`, `long_edge`, independent **Music / Environment / Combat** audio sliders with live preview, plus snow and room-title toggles) live in **Options**.
+Prompts switch automatically between keyboard and gamepad input. Primary bindings can be remapped in **Settings → Keybind Settings**, analog deadzone is configurable in **Gamepad Settings**, and comfort options (`steady_brake`, `long_edge`, independent **Music / Environment / Combat** audio sliders with live preview, plus snow, room-title and optional button hints) live in **Options**.
 
 | Action | Keyboard Default | Gamepad Default |
 | --- | --- | --- |
 | Move | `A` / `D` *(or `←` / `→`)* | Left Stick / D-Pad |
 | Jump / Double Jump | `Space` *(or `W` / `↑`)* | `A` |
-| Brake / Carving Dash (hold direction) | `S` *(or `↓`)* | `L3` *(Left Stick Press)* |
-| Edge Spring | Hold `S` to a stop at speed, then `A` or `D` + `Space` | Hold `L3` to a stop, then direction + `A` |
+| Brake / Carving Dash (hold direction) | `S` *(or `↓`)* | `RT` or `L3` |
+| Edge Spring | Hold `S` to a stop at speed, then `A` or `D` + `Space` | Hold `RT` or `L3` to a stop, then direction + `A` |
 | Melee Attack (ground or aerial) | `J` | `X` |
 | Technique (`招式`, Ice Blade) | `K` | `Y` |
 | Interact / Enter Arch / Board Balloon / Home Door | `F` | `B` |
 | Glance at Pocket Map | Hold `Tab` | Hold `R3` *(Right Stick Press)* |
 | Regional Elevation Atlas | `M` | `Back` / `View` |
-| Pan / Inspect Atlas / Follow Cave Mouth | Drag / Click / Arrow keys | D-Pad / Left Stick |
+| Pan a zoomed map | Drag or `Shift` + arrows | Right Stick |
+| Inspect rooms / follow a paired cave | Arrows / `F` or click the entrance | D-Pad / `X` |
 | Cycle Atlas Filters | `Enter` | `A` |
 | Zoom Map | `=` / `-` *(or scroll)* | `LB` / `RB` |
-| Bell Chronicle (`回铃手记`) / Turn Pages | `N`, then `←` / `→` | D-Pad Up, then Left / Right / `LB` / `RB` |
+| Bell Chronicle (`回铃手记`) / Turn Pages | `N`, then `←` / `→` or `PgUp` / `PgDn` | D-Pad Up, then Left / Right or `LB` / `RB` |
+| Chronicle: read / pin / show origin / play chimes | `J` / `K` / `M` / `S` | `X` / `Y` / `Back` / `L3` or `RT` |
 | Field Kit (`徽记 · 雪具 · 招式`) | `I`, then `A` / `D` or `←` / `→` | D-Pad Down, then Left / Right |
 | Backpack (`背包`) | `B` *(or Pause → 背包)* | `LT` *(or Pause → 背包, first rest tile)* |
 | Pause / Travel Folio / Achievements / Cancel | `Esc` | `Start` / `Menu` |
@@ -231,7 +233,7 @@ Prompts switch automatically between keyboard and gamepad input. Primary binding
 ## Architecture & Verification
 
 <details>
-<summary><strong>Project Layout, Automated Audits (72 Headless Runs), WebGL Previews, and Asset Pipeline</strong></summary>
+<summary><strong>Project Layout, Automated Audits (73 Headless Runs), WebGL Previews, and Asset Pipeline</strong></summary>
 
 ```text
 game/
@@ -242,8 +244,8 @@ game/
 │                     # TrailOptions (Music/Environment/Combat mix), PlaytestTelemetry,
 │                     # TrailLab, Achievements
 ├── assets/
-│   ├── audio/        # 23 procedural WAV combat, snow, wind, bell, and ambience assets
-│   ├── fonts/        # Subset custom brush heading font (MaShanZheng-Chapters.ttf)
+│   ├── audio/        # 25 WAV combat, snow, wind, bell, and ambience assets
+│   ├── fonts/        # MaShanZheng-Chapters.ttf and NotoSansSC-Trail.otf
 │   ├── generated/    # Packed optical-flow motion atlases, vistas, terrain, and UI sheets
 │   └── sounds/music/ # 22 original Vorbis (.ogg) tracks and White Night synced stingers
 ├── scenes/
@@ -270,18 +272,19 @@ game/
 │   └── ui/           # FieldFolio, RidgeLedger, JourneyLeaf, OutfitterLeaf, ArtisanBench,
 │                     # Backpack, GearDetails, GearReveal, TrailVoice, AchievementBook, MedalInk,
 │                     # ChronicleIndex, BoundStory, ChartPlaces, MountainChart, ...
-├── tests/            # 59 *Audit.tscn headless scenes (72 runs via verify_campaign.py)
-└── tools/            # 14 scripts: verify_campaign.py, verify_release.gd, preview_web.cjs,
+├── tests/            # 60 *Audit.tscn headless scenes (73 runs via verify_campaign.py)
+└── tools/            # 15 scripts: verify_campaign.py, verify_release.gd, preview_web.cjs,
                       # render_score.py, render_feature_music.py, trail_atmospheres.py,
-                      # build_audio_assets.py, build_generated_atlases.py, build_heading_font.py, pack_* scripts
+                      # build_audio_assets.py, build_generated_atlases.py, both font builders,
+                      # set_lab_pin.py and four pack_* scripts. Web shell: export/mountain.html
 ```
 
 ### Automated Campaign Verification & WebGL Previews
 
-From the repository root, run the clean-room QA runner (copies only Git-tracked files into a temporary directory, runs a fresh Godot asset import, and executes every audit against a disposable save profile):
+Run from the repository root with Godot on `PATH` and Python 3. Install `uv` or provide `fonttools==4.63.0` in the Python environment for the two font checks. The runner imports a clean copy of Git-tracked files and gives each case its own temporary save profile.
 
 ```bash
-python3 game/tools/verify_campaign.py                   # All 72 runs across 59 *Audit.tscn scenes
+python3 game/tools/verify_campaign.py                   # All 73 runs across 60 *Audit.tscn scenes
 python3 game/tools/verify_campaign.py --suite flow      # Saves, gates, folio, pack, refits, circuits, journeys
 python3 game/tools/verify_campaign.py --suite animation # Movement, sword impacts, patrols, workshops, audio
 python3 game/tools/verify_campaign.py --suite audio     # Audio cues, keeper chambers, retries, score exit
@@ -290,6 +293,7 @@ python3 game/tools/verify_campaign.py --suite audio     # Audio cues, keeper cha
 - **Full-campaign & endgame journeys:** `HomecomingAudit` (gamepad, keyboard, and chamber rematches), `GrandTourAudit`, `WhiteNightAudit`, and `HearthAudit` drive a fresh slot from the cabin through all 368 rooms, 72 chronicle pages, 23 achievements, both flag runs, the Bronze Cantor, all five glass plates, all three ending tiers, the three-form White Night climax, and the aurora cabin shutter.
 - **Edition, post-road & frame-rate checks:** `BellChronicleAudit` checks legacy save display compatibility, stitched spreads, and dual village-bell replies across 8, 60, and 120 FPS; `PostRunAudit` checks continuous and resumed runs across the opening post road and glacier locks at 8 and 60 FPS; `PackLedgerAudit` and `RefitJourneyAudit` verify backpack accounting, two-way home visits, and artisan refits; `WindPaceAudit` verifies identical ski trajectories across 30, 60, and 120 FPS; `CourseRunAudit` validates takeoff momentum and edge springs across keyboard, D-pad, and partial analog stick at 8 and 60 FPS.
 - **Combat & roster animation checks:** The animation suite samples all 19 patrol species, five regional elites, four lockkeepers, and the White Night tempest in their native terrain—verifying sword impacts, follow-through replies, reflected ice balls, posture breaks, recovery frames, and three-bus audio cues.
+- **Contact and save checks:** `BodyContactAudit` checks 30 encounter types and verifies helmet absorption, lost health and overkill on a lethal impact. `CampaignLifecycleAudit` covers corrupt slots, interrupted saves and checkpoint recovery across locked regions.
 
 Stage newly added runtime assets before running `verify_campaign.py`, since the runner intentionally excludes untracked files so missing assets cannot be masked by local caches.
 
@@ -301,10 +305,11 @@ node game/tools/preview_web.cjs /tmp/ski-preview TestMap GlacierMaze
 
 ### Asset, Font & Telemetry Pipeline
 
-- **Music & audio (`render_score.py`, `render_feature_music.py`, `trail_atmospheres.py`, `build_audio_assets.py`):** Build all 22 `.ogg` tracks/stingers and 23 deterministic `.wav` foley/combat assets.
-- **Heading typography (`build_heading_font.py`):** Subsets Ma Shan Zheng 2.003 (SIL OFL) with custom synthesized glyphs (`瞭`, `·`) into `MaShanZheng-Chapters.ttf`, verifying zero missing heading characters across all scenes and scripts.
+- **Music & audio (`render_score.py`, `render_feature_music.py`, `trail_atmospheres.py`, `build_audio_assets.py`):** Build all 22 `.ogg` tracks/stingers and 25 `.wav` foley/combat assets.
+- **Typography:** `build_heading_font.py` builds `MaShanZheng-Chapters.ttf` with custom `瞭`, `·` and `→` glyphs. `build_text_font.py` builds `NotoSansSC-Trail.otf`. The campaign runner checks both subsets before importing the game.
+- **Web:** [`mountain.html`](game/tools/export/mountain.html) handles the loading screen and Web Audio sample cleanup. The trial export does not install an offline service worker.
 - **Atlases (`pack_rider_motion.py`, `pack_vault_lynx.py`, `pack_patrol_sentry.py`, `pack_alpine_cast.py`, `build_generated_atlases.py`):** Build OpenCV DIS optical-flow motion atlases, boot-pivot registrations, terrain strata, and foreground sheets.
-- **Local playtest telemetry (`PlaytestTelemetry`):** Exports 30-minute run reports (deaths, room stalls, purchases, levels, and boss splits) as JSON/CSV under `user://playtests`.
+- **Local playtest telemetry (`PlaytestTelemetry`):** Debug and `playtest` builds write session reports and contact totals under `user://playtests`. Standard release builds skip these reports.
 
 </details>
 

@@ -68,8 +68,7 @@ func _activate_for_body(body: CharacterBody2D) -> void:
 	if already_active:
 		return
 	_update_respawn_for_body(body)
-	SaveSystem.save()
-	_show_saved_feedback()
+	_save_checkpoint()
 
 func has_nearby_player() -> bool:
 	return is_instance_valid(_player_nearby) and _player_nearby.is_on_floor()
@@ -85,8 +84,10 @@ func rest_and_save(persist_progress: bool = true) -> bool:
 	_player_nearby.velocity = Vector2.ZERO
 	rested.emit()
 	if persist_progress:
-		SaveSystem.save()
-	_show_saved_feedback()
+		_save_checkpoint()
+	else:
+		_saved_feedback = 0.0
+		_refresh_prompt()
 	return true
 
 func _get_pacing_id() -> String:
@@ -97,10 +98,8 @@ func _update_respawn_for_body(body: CharacterBody2D) -> void:
 	if get_tree().current_scene != null and not get_tree().current_scene.scene_file_path.is_empty():
 		GameManager.respawn_scene = String(get_tree().current_scene.scene_file_path)
 
-func _show_saved_feedback() -> void:
-	if quiet_arrival:
-		return
-	_saved_feedback = 0.75
+func _save_checkpoint() -> void:
+	_saved_feedback = 0.75 if SaveSystem.save() and not quiet_arrival else 0.0
 	_refresh_prompt()
 
 func _refresh_prompt() -> void:

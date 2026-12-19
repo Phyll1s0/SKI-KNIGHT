@@ -300,6 +300,15 @@ func navigate_rooms(direction: Vector2) -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
+	# On either sheet a direction belongs to the chart, not a rebound field shortcut.
+	for key in EXIT_DIRECTION:
+		if event.is_action_pressed("ui_" + key):
+			if _atlas.visible:
+				_atlas.navigate(EXIT_DIRECTION[key])
+			elif not (_zoom > 1.001 and event is InputEventKey and event.shift_pressed):
+				navigate_rooms(EXIT_DIRECTION[key])
+			get_viewport().set_input_as_handled()
+			return
 	if _atlas.visible:
 		_atlas_input(event)
 		return
@@ -333,17 +342,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		_cycle_filter()
 		get_viewport().set_input_as_handled()
 		return
-	for action_data in [
-		["ui_left", Vector2.LEFT],
-		["ui_right", Vector2.RIGHT],
-		["ui_up", Vector2.UP],
-		["ui_down", Vector2.DOWN],
-	]:
-		if event.is_action_pressed(String(action_data[0])):
-			if not (_zoom > 1.001 and event is InputEventKey and event.shift_pressed):
-				navigate_rooms(action_data[1])
-			get_viewport().set_input_as_handled()
-			return
 
 func _build_ui() -> void:
 	_screen = Control.new()
@@ -982,11 +980,6 @@ func _atlas_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
 		_focus_pass(_atlas.selected)
 	else:
-		for key in EXIT_DIRECTION:
-			if event.is_action_pressed("ui_" + key):
-				_atlas.navigate(EXIT_DIRECTION[key])
-				get_viewport().set_input_as_handled()
-				return
 		return
 	get_viewport().set_input_as_handled()
 
