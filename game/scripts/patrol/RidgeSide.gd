@@ -91,10 +91,8 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	for deck in route.decks:
 		if deck.has("fracture"):
 			_patch_ice(deck.surface)
-			continue
-		var rail := _rail("Sill", Array(deck.surface), deck.tile)
-		if route.id == "fir_line" or deck.has("fast"):
-			shelves[-1] = Snow.cornice(rail, 245.0, 72.0)
+		else:
+			_build_sill(deck)
 	if route.id == "fir_line":
 		Timber.pine_cut(self, route)
 	var bank := Snow.past_frame(_rock, route.width) if book.chapter in [1, 4, 5] else _rock
@@ -178,6 +176,13 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 					attach_load(task)
 	Depth.dress(self, rider, route, book.chapter, activities, _under_cover())
 	_process(0.0)
+
+
+func _build_sill(deck: Dictionary) -> void:
+	var rail := _rail("Sill", Array(deck.surface), deck.tile)
+	if route.id == "fir_line" or deck.has("fast"):
+		shelves[-1] = Snow.cornice(rail, 245.0, 72.0)
+	Snow.trim_overhang(shelves[-1], rail, ground)
 
 
 func _patch_ice(surface: PackedVector2Array) -> void:
