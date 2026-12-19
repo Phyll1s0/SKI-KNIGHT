@@ -65,6 +65,8 @@ var _action_levels: Array[float] = []
 var _action_cooldown := 0.0
 var _boss_telegraph_cooldown := 0.0
 var _narrative_cooldown := 0.0
+var _pickup_cooldown := 0.0
+var _paper_cooldown := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -110,6 +112,8 @@ func _process(delta: float) -> void:
 	_strike_cooldown = maxf(0.0, _strike_cooldown - delta)
 	_boss_telegraph_cooldown = maxf(_boss_telegraph_cooldown - delta, 0.0)
 	_narrative_cooldown = maxf(_narrative_cooldown - delta, 0.0)
+	_pickup_cooldown = maxf(_pickup_cooldown - delta, 0.0)
+	_paper_cooldown = maxf(_paper_cooldown - delta, 0.0)
 	if _ski_motion_age > 0.22:
 		_ski_target_db = -80.0
 	_ski_loop.volume_db = move_toward(_ski_loop.volume_db, maxf(-80.0, _ski_target_db+_turn_trim_db), 52.0 * delta)
@@ -204,6 +208,7 @@ func play_narrative_chime() -> void:
 	if _narrative_cooldown > 0.0:
 		return
 	_narrative_cooldown = 0.52
+	if _pickup.playing: _pickup.stop()
 	_play_with_pitch(_narrative_chime, 1.0)
 
 func _play_with_pitch(player: AudioStreamPlayer, pitch: float) -> void:
@@ -338,14 +343,25 @@ func preview_level(key: String) -> void:
 
 func play_player_attack()  -> void: _play(_player_attack)
 func play_player_hurt()    -> void: _play_with_pitch(_player_hurt, randf_range(0.97, 1.03))
-func play_player_jump()    -> void: _play(_player_jump)
+func play_player_jump() -> void:
+	_player_jump.volume_db = -19.0 + _turn_trim_db
+	_play(_player_jump)
+
+func play_page() -> void:
+	if _paper_cooldown > 0: return
+	_paper_cooldown = 0.14
+	_play($Page)
+
+func play_clasp() -> void:
+	_play($Clasp)
+
 func play_skill_iceblade() -> void: _play(_skill_iceblade)
 func play_portal()         -> void: _play(_portal)
 
 func play_pickup() -> void:
-	# These two players use the same recording. One find should ring once.
-	if _narrative_cooldown > 0.0: return
-	_narrative_cooldown = 0.24
+	# Story bells take priority over coins, never the other way around.
+	if _pickup_cooldown > 0.0 or _narrative_cooldown > 0.0: return
+	_pickup_cooldown = 0.24
 	_play(_pickup)
 
 # One chord per swing, even when a cut or split ice blade catches a group.

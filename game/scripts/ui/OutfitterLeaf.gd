@@ -12,6 +12,7 @@ var workshop := false
 const Relics := preload("res://scripts/systems/TrailRelics.gd")
 var portrait: TextureRect
 var pattern: Control
+var pattern_note: Label
 var swatches: Array[Button] = []
 var reply: Label
 var _asked := -1
@@ -54,6 +55,8 @@ func prepare(location: String, craft: bool, close: Callable, at_bench: Callable)
 	reply = Book.paragraph(pattern,Rect2(96,480,488,72),21,INK.IVORY,2)
 	reply.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	reply.hide()
+	pattern_note = Book.label(pattern,"还差旧雪服纸样",Rect2(96,488,488,48),20,Book.SOFT,HORIZONTAL_ALIGNMENT_CENTER)
+	pattern_note.hide()
 	Book.image(page,Book.emblem(Book.COIN),Rect2(279,567,39,39))
 	gold = Book.label(page,"",Rect2(332,562,199,47),28,INK.GOLD)
 	Book.title(page,"整备" if craft else "货单",Rect2(695,55,492,68),42)
@@ -71,6 +74,7 @@ func _ask(index: int) -> void:
 		fold_pattern()
 		return
 	_asked = index
+	pattern_note.hide()
 	reply.text = Relics.STITCH_TALES[index] if workshop else Relics.FABRIC_TALES[index]
 	reply.show()
 	SoundManager.play_narrative_chime()
@@ -80,6 +84,7 @@ func fold_pattern() -> bool:
 		return false
 	_asked = -1
 	reply.hide()
+	_update_note()
 	return true
 
 func offer(item: String, effect: String, texture: Texture2D, cost: int, action: Callable) -> Button:
@@ -112,7 +117,12 @@ func update_offer(index: int, available: bool, owned: bool) -> void:
 	row.buy.disabled = not can_buy
 	row.buy.visible = can_buy
 
+func _update_note() -> void:
+	pattern_note.visible = workshop and _asked < 0 and not GameManager.has_suit_fragment \
+			and Relics.thread_count() == Relics.FABRIC.size()
+
 func update_pattern() -> void:
+	_update_note()
 	pattern.visible = not EquipmentManager.has_unlocked(EquipmentManager.Slot.SUIT)
 	portrait.size.y = 201.0 if pattern.visible else 390.0
 	if not pattern.visible: fold_pattern()

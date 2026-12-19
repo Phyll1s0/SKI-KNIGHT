@@ -90,6 +90,7 @@ func _toggle_note() -> void:
 	dim.visible = _open
 	note_panel.visible = _open
 	if _open:
+		fold.grab_focus()
 		_set_lines()
 		note_panel.pivot_offset = note_panel.size * 0.5
 		_unfold = create_tween().set_parallel(true).set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)

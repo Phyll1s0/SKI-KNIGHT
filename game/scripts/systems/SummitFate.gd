@@ -15,6 +15,7 @@ const PRINT := "ending_aurora"
 const SCARF := "north_scarf_worn"
 const LAMP_DUEL := "crown_lamps_proven"
 const RIFT := "crown_rift_open"
+const ENTERED := "white_night_rift_entered"
 const RECORDS := [StoryLogManager.MENTOR_ACTION_COMPLETE_FLAG,
 	StoryLogManager.LOCKKEEPER_COMPLETE_FLAG, "hidden_cache_trail_complete"]
 
@@ -95,7 +96,7 @@ static func arrive() -> void:
 	if not GameManager.has_story_flag("final_boss_defeated"):
 		return
 	GameManager.set_story_flag(HOME)
-	if GameManager.has_story_flag(LAMP_DUEL) or GameManager.has_story_flag(CLEAR):
+	if GameManager.has_story_flag(LAMP_DUEL) or GameManager.has_story_flag(RIFT) or GameManager.has_story_flag(CLEAR):
 		GameManager.set_story_flag(LIGHTS)
 	if GameManager.has_story_flag(CLEAR):
 		GameManager.set_story_flag(NIGHT)

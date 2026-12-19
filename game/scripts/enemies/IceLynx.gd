@@ -139,6 +139,9 @@ func _apply_generated_sprite_sheet() -> void:
 	_using_generated_sheet = true
 
 func _change_state(new_state: State) -> void:
+	match new_state:
+		State.POUNCE_AIR: SoundManager.play_enemy_action(self, SoundManager.Action.RUSH if _rush else SoundManager.Action.HEAVY)
+		State.MELEE, State.BOUND: SoundManager.play_enemy_action(self, SoundManager.Action.SWISH)
 	_plant_frame = sprite.frame if state == State.APPROACH and sprite != null else 0
 	if new_state == State.APPROACH and state != new_state:
 		_stride_distance = 0.0

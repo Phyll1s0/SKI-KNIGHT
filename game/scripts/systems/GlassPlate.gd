@@ -92,7 +92,7 @@ func use_focused() -> void:
 	SoundManager.play_narrative_chime()
 	if can_develop() and not GameManager.has_story_flag("aurora_homecoming"):
 		var hud := get_tree().current_scene.get_node_or_null("HUD")
-		if hud: hud.show_echo("五张底片叠在一起，雪峰上露出一道断冠。", "月背")
+		if hud: hud.show_echo("五张底片叠在一起，雪峰上露出一道断冠。", place)
 	var draw_out := create_tween().set_trans(Tween.TRANS_SINE)
 	draw_out.tween_property(slide,"position:y",-148.0,0.31).set_ease(Tween.EASE_OUT)
 	draw_out.parallel().tween_property(slide,"scale",slide.scale*1.75,0.31)
