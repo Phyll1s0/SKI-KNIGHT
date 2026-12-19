@@ -300,6 +300,17 @@ func _check_return_visits() -> void:
 		_check(echo.speaker.text == "山顶" and is_equal_approx(hud._echo_duration, 7.2), "last line stays longer")
 		await get_tree().create_timer(7.25).timeout
 		_check(not village.has_node("HUD/Echo"), "the final echo clears without another action")
+		hud.show_echo("铃声。", "村口")
+		hud.show_echo("起手", "岚爪")
+		hud.show_echo("回声", "井底")
+		hud.show_echo("旧识", "岚爪")
+		hud.keeper_farewell("霜落", "岚爪")
+		_check(hud._echo.speaker.text == "村口" and hud._waiting.size() == 2
+			and hud._waiting[0].line == "霜落", "replace only queued keeper lines, in place")
+		hud._next_echo()
+		hud.keeper_farewell("松开牵绳", "岚爪")
+		_check(hud._echo.line.text == "松开牵绳" and hud._waiting.size() == 1
+			and hud._waiting[0].title == "井底", "a quick victory never discards an unrelated echo")
 	_leave(village)
 
 	# Arrive in a different order from the paragraphs, once more with nothing new.

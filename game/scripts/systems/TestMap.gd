@@ -46,6 +46,8 @@ func _ready() -> void:
 	_build_entry_valley_extension()
 	super._ready()
 	_setup_map_rooms()
+	const Traces := preload("res://scripts/systems/EarlyTracks.gd")
+	Traces.install(self, Traces.Pass.POST)
 	# Settle on the actual entrance before the chapter fades in.
 	_refresh_room_membership()
 	$Player/Camera2D.reset_smoothing()

@@ -10,11 +10,13 @@ const Prints := preload("res://scripts/patrol/SnowPrints.gd")
 const _RETURN_LAMP := preload("res://scripts/systems/ReturnLamp.gd")
 const Lantern := preload("res://scripts/systems/PassLantern.gd")
 const Foothills := preload("res://scripts/systems/FoothillVista.gd")
+const Friends := preload("res://scripts/systems/PassFriends.gd")
 const _HOME_LIGHT := "门虚掩着。炉火的光落在我的两块雪板之间。"
 const POSTS := Vector2(48, 436)
 
 var _reply: Tween
 var _lamps: Array[_RETURN_LAMP] = []
+var _crew: Array[Friends] = []
 
 func _ready() -> void:
 	get_tree().paused = false
@@ -67,6 +69,7 @@ func _ready() -> void:
 		if GameManager.has_story_flag("first_village_chime") and not has_lights:
 			$ChildNpc.dialogue_text = "刚刚那两声，我听见啦！"
 		return
+	_welcome_crew(vista.reunion)
 	const Fate := preload("res://scripts/systems/SummitFate.gd")
 	if GameManager.has_story_flag(Fate.NIGHT):
 		for npc in [$GuideNpc,$SmithNpc,$ChildNpc]: npc.response_flag = ""
@@ -82,6 +85,34 @@ func _ready() -> void:
 	var revised := _write_rescue_reply()
 	_refresh_collection_memorials()
 	_remember_homecoming.call_deferred(revised)
+
+func _welcome_crew(aurora: bool) -> void:
+	for craft in [true, false]:
+		var friend := preload("res://scenes/systems/EndingNpc.tscn").instantiate()
+		friend.name = "ForgeFriend" if craft else "PostFriend"
+		friend.position = $ReplyBalcony.position + Vector2(61 if craft else 425, 0)
+		friend.interaction_radius = 66
+		friend.display_name = Friends.NAMES[int(craft)]
+		if craft:
+			friend.dialogue_text = "瞧，这钩子一个人就能挂。\n小时候，咱仨叠起来也够不着。"
+			friend.response_dialogue = "铃一响，小禾差点把我拽下去。\n明儿换你站中间，我拉绳。"
+		else:
+			friend.dialogue_text = "药橇上你坐中间，我和阿砚靠两边。\n今晚也这么站，好不好？"
+			friend.response_dialogue = "刚才那一声，我想装进信里。\n寄给那年挤在一起的咱们仨。"
+		friend.response_flag = "gallery_friends_rang"
+		add_child(friend)
+		friend.get_node("Portrait").hide()
+		var figure := Friends.new()
+		figure.stand(craft, false)
+		if aurora: figure.self_modulate = Color("#d8e0ff")
+		friend.add_child(figure)
+		_crew.append(figure)
+
+func _answer_together() -> void:
+	if not GameManager.has_story_flag("gallery_friends_rang"):
+		GameManager.set_story_flag("gallery_friends_rang")
+		SaveSystem.save()
+	for figure in _crew: figure.pull($AnswerBell)
 
 func _refresh_guide() -> void:
 	const Fate := preload("res://scripts/systems/SummitFate.gd")
@@ -106,7 +137,10 @@ func _try_call(at: Vector2, _flow: float) -> void:
 			_reply.tween_interval(0.13)
 		_reply.tween_callback(SoundManager.play_home_bell.bind(true))
 		return
-	_reply.tween_interval(1.04)
+	_reply.tween_callback(_answer_together)
+	_reply.tween_interval(0.35)
+	_reply.tween_callback($AnswerBell.strike.bind(-0.42 * _player._facing))
+	_reply.tween_interval(0.69)
 	var signal_known := StoryLogManager.is_read("under_lake_signal")
 	if signal_known:
 		for i in [2, 3]:

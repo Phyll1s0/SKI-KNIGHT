@@ -182,8 +182,11 @@ func _rematch() -> void:
 		await _frames(113)
 		var actor = peak.get_node_or_null("HomewardMentor")
 		_expect(actor != null and actor.position.y == Hall.THRESHOLD.y and actor.pose == Mentor.Pose.GOGGLES, "the mentor stands or braces on the actual floor")
-		_expect(not peak.has_node("MentorOnSkis"),"no companion before the echo falls")
+		_expect(peak.has_node("MentorOnSkis") and not peak.get_node("MentorOnSkis").visible
+				and GameManager.has_story_flag("mentor_unmasked"), "the companion waits outside, even on a plain descent")
 		await _frames(77)
+		_expect(is_instance_valid(actor) and actor.pose == Mentor.Pose.SMILE and actor.modulate.a > 0.99,
+				"the mentor stays until the rider chooses the rift or the pass")
 		_expect(GameManager.gold == purse and experience == GameManager.player_exp, "no repeated loot or experience")
 		_expect(StoryLogManager.get_entry(PORTRAIT) == leaf,"the first encounter is not rewritten")
 		if not high:

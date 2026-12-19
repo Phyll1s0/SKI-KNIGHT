@@ -71,6 +71,8 @@ func _ready() -> void:
 	Wake.fit($SurveyLake, _player, bed, 6160, Wake.SPRING, 1.0, false)
 	shoe.mount($SurveyLake, _player, bed, $SurveyLake/EastDraft.position.x - 36.0, 1.0, "", true)
 	_setup_highland_rooms()
+	const Traces := preload("res://scripts/systems/EarlyTracks.gd")
+	Traces.install(self, Traces.Pass.SADDLE)
 	_setup_noncombat_interaction()
 	GameManager.story_flag_changed.connect(_lake_drive_changed)
 	_sync_lake_draft()
@@ -364,7 +366,7 @@ func _on_boss2_defeated() -> void:
 		echo = "他用冰杖挑开门帘，露出铁梯，捻起我袖上的红线：「门帘添了绒？这下能摘手套了。」"
 	var ending := echo + "\n「你师父？往下走了。她嫌这儿漏风。」"
 	StoryLogManager.add_postscript(_BOSS2_IDENTITY_ENTRY_ID, ending)
-	$HUD.show_echo(echo, "赫尔岑")
+	$HUD.keeper_farewell(echo, "赫尔岑")
 	SaveSystem.save()
 
 func _set_ice_cave_portal_unlocked(is_unlocked: bool) -> void:

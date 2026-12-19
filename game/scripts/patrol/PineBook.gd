@@ -362,10 +362,10 @@ func _init() -> void:
 		"record",
 		"undelivered_mail",
 		"被退回的药签",
-		{"prop": Fittings.PACK, "story": "药签上「送达山顶」那一行被人用炭笔轻轻划去。\n纸角改写着两个字：风下。只要还有人在风下喘气，药就先往低处送。"}
+		{"prop": Fittings.PACK, "story": Letters.TEXT.undelivered_mail}
 	)
 	stop(post_incline, 3, "medicine", "post_incline_remedy")
-	stop(pine_cellar, 0, "record", "ash_sleeping", "炭纸上的星号", {"story": "木炭堆后的灰里留着两排很小的脚印：一排朝向门外，一排又折回暖炉边。\n炉门缝里压着半张炭纸，画着歪歪扭扭的星号——那是当年等师父归橇的孩子留下的暗记。"})
+	stop(pine_cellar, 0, "record", "ash_sleeping", "炭纸上的星号", {"story": Letters.TEXT.ash_sleeping})
 
 	connect_route(turn_basin, 3, saw_cradle, LEFT)
 	connect_route(saw_cradle, RIGHT, lantern_crane, LEFT)
@@ -393,7 +393,7 @@ func _init() -> void:
 			"verb": "合齿"
 		}
 	)
-	stop(saw_cradle, 2, "record", "wood_index", "瀑布后的空筐", {"story": "收工时，空筐还在原地打转。\n锯坊早熄了灯，瀑布后头却咔嗒、咔嗒，响了一夜。"})
+	stop(saw_cradle, 2, "record", "wood_index", "瀑布后的空筐", {"story": Letters.TEXT.wood_index})
 	stop(saw_bridge, 4, "relic", "post_winch_gear")
 	stop(
 		lantern_room,
@@ -401,7 +401,7 @@ func _init() -> void:
 		"record",
 		"coal_names",
 		"灯下的旧名册",
-		{"story": "名册上，师父替同裹一条红围巾的三个孩子占了三行。\n两行后来添了小字：一个跟着村口铁匠，一个在邮站学盖戳。\n最短的那行，只有半颗绿星。", "prop": Fittings.PENDANT}
+		{"story": Letters.TEXT.coal_names, "prop": Fittings.PENDANT}
 	)
 	_rail_letter()
 

@@ -26,6 +26,7 @@ func _run() -> void:
 		print("VISUAL_CLUTTER_MAP %s" % scene_path.get_file())
 		_check_surface_crossings(map)
 		_check_survey_pennants(map)
+		_check_sight(map, MAPS.find(scene_path))
 		for candidate in map.find_children("*", "Line2D", true, false):
 			var line := candidate as Line2D
 			if line == null or not line.visible or line.default_color.a < 0.06:
@@ -54,6 +55,48 @@ func _run() -> void:
 	for failure in _failures:
 		push_error("MAP_VISUAL_CLUTTER_AUDIT: %s" % failure)
 	get_tree().quit(1)
+
+
+func _check_sight(map: Node2D, pass_id: int) -> void:
+	const Traces := preload("res://scripts/systems/EarlyTracks.gd")
+	const APPROACHES := [
+		[Vector2(5840, 790), Vector2(5840, 336)], [Vector2(780, 760)],
+		[Vector2(1180, 760), Vector2(1180, 310)], [Vector2(3344, 780)],
+	]
+	if pass_id >= APPROACHES.size():
+		return
+	var rider := map.get_node("Player")
+	var start: Vector2 = rider.position
+	var key: String = Traces.MEMORY[pass_id]
+	for approach: Vector2 in APPROACHES[pass_id]:
+		var trace := map.get_node_or_null("EarlyTracks") as Traces
+		if not trace or trace._pass != pass_id:
+			_failures.append("Missing trace on " + map.name)
+			return
+		rider.position = approach
+		rider._depth_elapsed = 0.1
+		trace._physics_process(0.1)
+		rider._depth_elapsed = -1.0
+		if GameManager.has_story_flag(key):
+			_failures.append("Spent " + key + " inside a depth transition")
+		trace._physics_process(0.3)
+		if not GameManager.has_story_flag(key) or not trace.visible or trace.modulate.a < 0.9:
+			_failures.append("Invisible trace on approach %s to %s" % [approach, map.name])
+		if trace._skier:
+			var boot := trace._skier.position
+			if absf(boot.y - trace._height(boot.x)) > 1.0:
+				_failures.append("Distant skis detached at %s on %s" % [boot, map.name])
+		trace.free()
+		Traces.install(map, pass_id)
+		GameManager.set_story_flag(key, false)
+		GameManager.set_story_flag("mentor_unmasked")
+		Traces.install(map, pass_id)
+		if map.has_node("EarlyTracks"):
+			_failures.append("Trace repeated on " + map.name)
+		GameManager.set_story_flag("mentor_unmasked", false)
+		if approach != APPROACHES[pass_id].back():
+			Traces.install(map, pass_id)
+	rider.position = start
 
 
 func _check_survey_pennants(map: Node) -> void:

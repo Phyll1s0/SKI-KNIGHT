@@ -1,4 +1,6 @@
 extends CharacterBody2D
+
+const Thaw := preload("res://scripts/effects/KeeperThaw.gd")
 # The old wind gate captain still owns the bronze shield. The staff, not the
 # shield, sets the rhythm now. Keep the scene ID for maps, retries and saves.
 const Reward := preload("res://scenes/systems/BossRewardPickup.tscn")
@@ -184,6 +186,7 @@ func _stagger(seconds: float) -> void:
 
 
 func _enter_phase2() -> void:
+	Thaw.recognition(self, Thaw.Keeper.HERZEN)
 	_phase2 = true
 	add_to_group(SoundManager.SECOND_PHASE_GROUP)
 	SoundManager.play_ice_strike()
@@ -561,6 +564,7 @@ func take_posture_damage(amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> bool:
 func _die() -> void:
 	if _is_dead: return
 	_is_dead = true
+	Thaw.release(self, Thaw.Keeper.HERZEN)
 	_clear_shards()
 	_gale.cancel()
 	_change_state(State.DEAD)
@@ -573,9 +577,6 @@ func _die() -> void:
 	_spawn_boss_reward()
 	GameManager.on_enemy_killed()
 	defeated.emit()
-	var tween := create_tween()
-	tween.tween_property(self, "modulate:a", 0.0, 0.8)
-	tween.tween_callback(queue_free)
 
 func _spawn_boss_reward() -> void:
 	var parent_node: Node = get_parent()
@@ -591,5 +592,6 @@ func _on_detect_area_body_entered(body: Node) -> void:
 		_player = body
 
 func _on_detect_area_body_exited(body: Node) -> void:
+	if _is_dead: return
 	if body == _player and not Rules.in_live_court(self, body):
 		_player = null

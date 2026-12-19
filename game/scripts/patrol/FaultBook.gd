@@ -288,7 +288,7 @@ func _init() -> void:
 		"record",
 		"handed_notes",
 		"凹进铜里的印子",
-		{"story": "铜模上留着一排从小到大的手印，唯独第二枚还隔着毛线手套的纹路。\n炉底冷透的煤渣里，埋着一截烧剩的红线头。", "prop": Fittings.GAUGE}
+		{"story": Letters.TEXT.handed_notes, "prop": Fittings.GAUGE}
 	)
 	stop(ladle_yard, 4, "guard", "ladle_master", "", {"actor": "MillOverseer", "at": 0.325})
 	stop(ladle_yard, 4, "relic", "chime_tongue")
@@ -313,7 +313,7 @@ func _init() -> void:
 		"record",
 		"forge_witness",
 		"末班钟",
-		{"story": "反绞铁链从来不是为了把矿石拉出井口。\n只要末班钟声一落，整座暗井的每一只吊篮，都会朝着山脚的方向转起来。", "prop": Fittings.CRYSTAL}
+		{"story": Letters.TEXT.forge_witness, "prop": Fittings.CRYSTAL}
 	)
 	_organ_stop()
 

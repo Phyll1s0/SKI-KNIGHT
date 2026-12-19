@@ -113,11 +113,6 @@ func _physics_process(delta: float) -> void:
 	elif px >= DESCENT_START_X and not _victory_cg_triggered:
 		# Zone4: 微风向右，助力下山（不对抗）
 		_player.velocity.x += descent_wind_force * delta
-		if GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG) and not GameManager.has_story_flag("mentor_unmasked") \
-				and not GameManager.has_story_flag("descent_homecoming_complete") and _active_map_room_id == "new_snow_descent":
-			GameManager.set_story_flag("mentor_unmasked")
-			if not GameManager.has_story_flag(Fate.CLEAR):
-				$HUD.show_echo("霜壳落尽，额上那圈白印露了出来。师父笑着推了推雪镜：「走吧，回去喝汤。」", GameManager.AREA_NAMES.SnowyPeak)
 	_update_descent_trial(delta)
 	_update_descent_status_ui()
 
@@ -193,6 +188,7 @@ func _configure_final_boss_flow() -> void:
 	_duel.name = "SummitDuel"
 	add_child(_duel)
 	if GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG):
+		GameManager.set_story_flag("mentor_unmasked")
 		_final_boss_fight_active = false
 		_ending_sequence_started = true
 		if is_instance_valid(_snow_king):
@@ -454,7 +450,15 @@ func refresh_home_pass() -> void:
 	_set_post_boss_savepoints_enabled(open)
 	_set_exit_portal_unlocked(open)
 	_set_final_ending_visuals_visible(open)
-	if open and GameManager.has_story_flag(Fate.CLEAR):
+	if not open or not GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG):
+		return
+	if not has_node("MentorOnSkis"):
+		var partner := preload("res://scripts/systems/MentorTracks.gd").new()
+		partner.name = "MentorOnSkis"
+		partner.red_scarf = not GameManager.has_story_flag(Fate.CLEAR) and not GameManager.has_story_flag(Fate.PRINT)
+		add_child(partner)
+	if GameManager.has_story_flag(Fate.CLEAR):
+		$MentorOnSkis.red_scarf = false
 		_light_homeward_run()
 
 func _light_homeward_run() -> void:
@@ -473,9 +477,6 @@ func _light_homeward_run() -> void:
 	var streaks := $GeneratedPeakWorld.get_node_or_null("PeakJetstream") as CanvasItem
 	if streaks:
 		streaks.hide()
-	var partner := preload("res://scripts/systems/MentorTracks.gd").new()
-	partner.name = "MentorOnSkis"
-	add_child(partner)
 	$FlagRun.light_pass(sky,aurora)
 	$CourtReturn.mouth.glimpse(sky,Vector2(0.62,0.24),Vector2(0.39,0.47))
 	$CourtMouth.mouth.glimpse(sky,Vector2(0.38,0.14),Vector2(0.31,0.24))
@@ -488,7 +489,6 @@ func _on_final_boss_defeated() -> void:
 	_final_boss_fight_active = false
 	_set_final_boss_gate_locked(_FINAL_ENTRY_GATE_NAME, false)
 	StoryLogManager.add_postscript(_FINAL_BOSS_IDENTITY_ENTRY_ID,"\n".join(_ENDING_QUOTES))
-	$HUD.show_echo(Book.LAST_GATE, "雪王")
 	_duel.after_crown()
 	SoundManager.play_home_bell(false)
 	create_tween().tween_callback(SoundManager.play_home_bell.bind(true)).set_delay(0.48)

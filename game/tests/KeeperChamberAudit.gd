@@ -66,12 +66,25 @@ func _run() -> void:
 		var purse := GameManager.gold
 		var reward: int = {"BlizzardHighlands":56, "IceCave":80, "SnowyPeak":110}[chapter]
 		boss._die()
+		boss._die()
+		_expect(boss.has_node("KeeperThaw") and not boss.is_in_group("enemy"),
+			chapter + " uses the struck pose, not a second living hitbox")
 		if chapter == "SnowyPeak":
 			_expect(map.get_node("StorySteleNoCrown").is_visible_in_tree(), "the crown becomes a waymark")
+			_expect(map.get_node("HUD/Echo").speaker.text == "雪王", "the last gate speaks before the goggles lift")
 		var disk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
 		_expect(disk.gold == purse + reward, chapter + " saves the full reward before any coin can touch the rider")
 		_expect(disk.story_flags.get(info[4],false),chapter+" saves before the victory sequence")
-		await _frames(950 if chapter == "SnowyPeak" else 450)
+		await _frames(150)
+		if chapter == "SnowyPeak":
+			_expect(map.get_node("HUD/Echo").speaker.text == "师父" and map.has_node("HomewardMentor"),
+					"unmask on the same line without asking the rider to descend")
+		else:
+			_expect(is_instance_valid(boss) and boss.get_node("KeeperThaw").is_visible_in_tree()
+					and boss.collision_layer == 0 and not boss.is_physics_processing(), chapter + " leaves a peaceful keeper")
+			for area: Area2D in boss.find_children("*","Area2D",true,false):
+				_expect(not area.monitoring and not area.monitorable, "no contact after the thaw: " + str(area.name))
+		await _frames(800 if chapter == "SnowyPeak" else 300)
 		_expect(GameManager.has_story_flag(info[4]) and back.can_focus() and SoundManager._score_key==chapter,chapter+" restores the exit and chapter score")
 		_expect(not back.locked() and not back.mouth.barrier.visible, chapter + " clears the seal with the collision")
 		if window != null:

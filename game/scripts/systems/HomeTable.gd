@@ -7,18 +7,20 @@ const PLACES := [256.0, 380.0]
 const Fate := preload("res://scripts/systems/SummitFate.gd")
 const Relic := preload("res://scripts/systems/Heirloom.gd")
 const Plate := preload("res://scripts/systems/GlassPlate.gd")
+const Reunion := preload("res://scripts/systems/HearthReunion.gd")
 const WELCOME := [
 	"",
 	"炉上的汤还冒着热气。这回，两只碗都是满的。",
 	"窗框那根红绳绷得直直的，一路连向山腰五盏亮着的灯。",
 	"白夜散尽了。极光正落在窗格上，五张旧底片晾在炉边，木架相机已经对准了门外。"
 ]
-const EXPOSURE := "五张旧底片并排晾在炉火边。第六张，轮到我按快门了。\n\n师父照旧不肯坐进镜头。等我支好木架，她早把红围巾挂到了门外。\n这回，我把她亮着灯的窗子、屋里冒着热气的两只碗，和极光下再无白夜的新雪道一起照了进去。"
+const EXPOSURE := "镜头里没见师父。门边的红围巾还在晃。\n第六张，轮到我按快门了。\n极光照着新雪，窗上蒙着一层薄雾。\n底片晾干，我才看清，那两只热气腾腾的碗，\n一只也没搁在桌上。"
 var _steam := 0.0
 var _bells: Array[Sprite2D] = []
 var _shutter: Tween
 var _camera: Sprite2D
 var _scarf: Sprite2D
+var _mentor: Reunion
 @onready var _hud = $"../HUD"
 
 func _ready() -> void:
@@ -42,6 +44,9 @@ func _ready() -> void:
 	# The letter between the bowls must win focus from either direction.
 	soup.reach = 62.0
 	var tier := Fate.ending()
+	_mentor = Reunion.new()
+	_mentor.name = "HearthReunion"
+	add_child(_mentor)
 	if tier == Fate.Tier.DAWN:
 		_hang_bell(264,512,Color("#603828"))
 		_hang_bell(483,482,Color("#b32b1d"))
@@ -50,9 +55,10 @@ func _ready() -> void:
 	if tier == Fate.Tier.AURORA:
 		_camera = Plate.mount(self,Plate.CAMERA,Vector2(570,792),115)
 		Relic.place(self,"Shutter",Vector2(570,752),"留影",_take_picture)
-		_scarf = Relic.prop(self,Relic.SCARF,Vector2(1051,684),104)
+		_scarf = Relic.prop(self,Relic.SCARF,Reunion.HOOK,84)
+		_scarf.offset.y = _scarf.region_rect.size.y * 0.5
 		_scarf.name = "DoorScarf"
-		_scarf.visible = not GameManager.has_story_flag(Fate.SCARF)
+		_scarf.visible = GameManager.has_story_flag(Fate.PRINT) and not GameManager.has_story_flag(Fate.SCARF)
 		GameManager.story_flag_changed.connect(_on_flag_changed)
 	StoryLogManager.entry_read.connect(_book.unbind(1))
 	_book()
@@ -60,7 +66,7 @@ func _ready() -> void:
 
 func _on_flag_changed(flag: String, worn: bool) -> void:
 	if flag == Fate.SCARF:
-		_scarf.visible = not worn
+		_scarf.visible = GameManager.has_story_flag(Fate.PRINT) and not worn
 
 
 func _echo(line: String) -> void:
@@ -120,25 +126,38 @@ func _duty_board(developed: bool) -> void:
 
 
 func _take_picture() -> void:
-	if _shutter and _shutter.is_running():
+	if _mentor.busy() or (_shutter and _shutter.is_running()):
 		return
 	var first := not GameManager.has_story_flag(Fate.PRINT)
-	if StoryLogManager.is_read("home_negatives"):
+	# Let the real shutter, not the earlier autosave, expose the plate.
+	add_to_group("story_echo")
+	var retake := StoryLogManager.is_read("home_negatives")
+	if retake:
 		StoryLogManager.revise_body("home_negatives",EXPOSURE)
 	else:
 		StoryLogManager.record_entry("home_negatives","第六张底片",EXPOSURE,"山脚小屋","底片",false,false)
 	GameManager.set_story_flag(Fate.PRINT)
 	SaveSystem.save()
 	$"../Player".reach_for_keepsake(_camera.global_position)
-	_hud.show_echo("快门落下的那一瞬，师父早把红围巾挂到了门外。我把亮着灯的窗、热着汤的屋子，和极光下的新雪道一并照了进去。","第六张底片")
-	SoundManager.play_narrative_chime()
 	_shutter = create_tween()
+	_mentor.step_out(_shutter, _scarf)
+	_shutter.tween_callback(_expose.bind(retake))
 	_shutter.tween_property(_camera,"modulate",Color(2.2,2.0,1.6),0.065)
 	_shutter.tween_property(_camera,"modulate",Color.WHITE,0.25)
 	StoryLogManager.moon_song.reply(_shutter,_chime)
-	_shutter.tween_interval(0.82)
 	if first:
-		_shutter.tween_callback(NotificationManager.show_item_acquired.bind("北岭红围巾","","可在营火穿戴"))
+		# The reward waits for the print, not the other way around.
+		var notice := create_tween()
+		notice.tween_interval(4.02)
+		notice.tween_callback(NotificationManager.show_item_acquired.bind("北岭红围巾","","可在营火穿戴"))
+
+func _expose(retake: bool) -> void:
+	remove_from_group("story_echo")
+	SoundManager.play_narrative_chime()
+	# The first exposure already shows the image and its caption in the margin.
+	if retake:
+		_hud.show_echo(EXPOSURE.get_slice("\n", 0)
+				if _scarf.visible else "门外那行新脚印，倒是拍得很清楚。","第六张底片")
 
 
 func _chime(index: int) -> void:

@@ -2,7 +2,7 @@ extends Control
 
 const Book := preload("res://scripts/ui/RidgeLedger.gd")
 const INK := preload("res://scripts/ui/SummitUI.gd")
-const PEOPLE := preload("res://assets/generated/foregrounds/ledger_traders.webp")
+const Friends := preload("res://scripts/systems/PassFriends.gd")
 var page: Control
 var gold: Label
 var leave: Button
@@ -15,15 +15,11 @@ var pattern: Control
 var pattern_note: Label
 var swatches: Array[Button] = []
 var reply: Label
+var greeting: Label
 var _asked := -1
 
 static func portrait_for(craft: bool) -> AtlasTexture:
-	var merchant := AtlasTexture.new()
-	merchant.atlas = PEOPLE
-	var half := PEOPLE.get_size()*Vector2(0.5,1)
-	merchant.region = Rect2(Vector2.ZERO if craft else Vector2.RIGHT*half.x,half)
-	merchant.filter_clip = true
-	return merchant
+	return Friends.portrait_for(craft)
 
 func prepare(location: String, craft: bool, close: Callable, at_bench: Callable) -> void:
 	workshop = craft
@@ -31,8 +27,10 @@ func prepare(location: String, craft: bool, close: Callable, at_bench: Callable)
 	add_child(page)
 	Book.bind(self,page)
 	var merchant := portrait_for(craft)
-	Book.title(page,location.split("·")[-1],Rect2(94,55,492,68),42)
-	portrait = Book.image(page,merchant,Rect2(136,121,412,390))
+	Book.title(page,Friends.NAMES[int(craft)] + " · " + location.split("·")[-1],Rect2(94,55,492,68),42)
+	portrait = Book.image(page,merchant,Rect2(136,121,412,338))
+	greeting = Book.paragraph(page,Rect2(96,480,488,72),21,INK.IVORY,2)
+	greeting.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pattern = Control.new()
 	pattern.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	page.add_child(pattern)
@@ -74,6 +72,7 @@ func _ask(index: int) -> void:
 		fold_pattern()
 		return
 	_asked = index
+	greeting.hide()
 	pattern_note.hide()
 	reply.text = Relics.STITCH_TALES[index] if workshop else Relics.FABRIC_TALES[index]
 	reply.show()
@@ -119,14 +118,16 @@ func update_offer(index: int, available: bool, owned: bool, limited := false) ->
 	row.buy.visible = can_buy
 
 func _update_note() -> void:
-	pattern_note.visible = workshop and _asked < 0 and not GameManager.has_suit_fragment \
+	pattern_note.visible = pattern.visible and workshop and _asked < 0 and not GameManager.has_suit_fragment \
 			and Relics.thread_count() == Relics.FABRIC.size()
+	greeting.text = Friends.greeting(workshop)
+	greeting.visible = _asked < 0 and not pattern_note.visible
 
 func update_pattern() -> void:
-	_update_note()
 	pattern.visible = not EquipmentManager.has_unlocked(EquipmentManager.Slot.SUIT)
-	portrait.size.y = 201.0 if pattern.visible else 390.0
+	portrait.size.y = 201.0 if pattern.visible else 338.0
 	if not pattern.visible: fold_pattern()
+	_update_note()
 	for i in swatches.size():
 		var found := Relics.owns(Relics.FABRIC[i])
 		swatches[i].add_theme_color_override("icon_normal_color",Color.WHITE if found else Color("#96a6b4b3"))

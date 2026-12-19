@@ -81,6 +81,10 @@ func _run() -> void:
 			"only physical mementos of completed journeys appear")
 		_expect(cabin.has_node("Background/Aurora") == (tier == 3),"the northern night waits for the ride home")
 		_expect(not Bag.contents().has("north_scarf"),"no scarf before exposure")
+		await _visit(832,"Mentor",true)
+		var talk = cabin.get_node("HUD").dialogue
+		_expect(talk.actor == table._mentor.host and talk.speaker.text == "师父"
+				and talk.line.text == table.Reunion.SUPPER[tier].get_slice("\n",0), "one conversation per homecoming")
 		await _visit(250,"TwoBowls",true)
 		await _visit(318,"PaperNote")
 		if tier >= 2:
@@ -93,6 +97,14 @@ func _run() -> void:
 					if not StoryLogManager.is_read(id):
 						StoryLogManager.record_entry(id,id,"灯火","山脚小屋","记录",false,false)
 			_expect(table.has_node("Colophon"), "the last page binds at the table without a reload")
+			var book := get_tree().get_first_node_in_group("story_log_ui") as StoryLog
+			book.open_log("home_negatives")
+			var letter := book._detail_body
+			_expect(book._print.visible and letter.pages.size() == 1
+					and letter.get_content_height() <= letter.size.y
+					and book._print.position.y + book._print.size.y * book._print.scale.y < letter.position.y,
+					"the sixth print and its caption share the final leaf")
+			book.close_log()
 		await _leave()
 	var slot := SaveSystem.read_slot(SaveSystem.active_slot)
 	SaveSystem.apply_progress(slot,true)
@@ -118,7 +130,15 @@ func _test_camera() -> void:
 	var bookmark := StoryLogManager.bookmark
 	_expect(not Achievements.earned.has(Fate.PRINT), "an older negative is not a new medal")
 	await _visit(570,"Shutter",true)
-	await _frames(200)
+	var reunion = cabin.get_node("Supper/HearthReunion")
+	var scarf = cabin.get_node("Supper/DoorScarf")
+	_expect(reunion.busy() and not scarf.visible and GameManager.has_story_flag(Fate.PRINT),
+			"the sixth plate is saved before she leaves the hearth")
+	await _frames(74)
+	_expect(scarf.visible and reunion.position.x > 1000 and not reunion.red_scarf, "the hand reaches the hook once")
+	await _frames(140)
+	_expect(not reunion.busy() and rider.get_node("Camera2D").position == Vector2.ZERO,
+			"return control of the frame and conversation to the rider")
 	var page := StoryLogManager.get_entry("home_negatives")
 	_expect(page.body == Table.EXPOSURE and not page.has("origin") and StoryLogManager.bookmark == bookmark
 		and StoryLogManager.read_order == order, "revise a legacy plate without moving the bookmark or page")
@@ -127,7 +147,10 @@ func _test_camera() -> void:
 	StoryLogManager.read_entries.home_negatives.origin = ["EndingVillage","lamplight"]
 	StoryLogManager.revise_body("home_negatives","门前的新雪道")
 	_press_interact()
-	await _frames(200)
+	await _frames(66)
+	_expect(scarf.position == Table.Reunion.HOOK and is_zero_approx(scarf.rotation),
+		"another exposure leaves the scarf where it was")
+	await _frames(134)
 	_expect(StoryLogManager.get_entry("home_negatives").origin == ["EndingVillage","lamplight"]
 		and StoryLogManager.get_entry("home_negatives").body == Table.EXPOSURE,"keep the old location when adding the last line")
 	_expect(order == StoryLogManager.read_order and not GameManager.has_story_flag(Fate.SCARF),"repeat photos never auto-equip or duplicate")

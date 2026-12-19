@@ -3,6 +3,7 @@ extends "res://scripts/patrol/PassBook.gd"
 # An excursion has its own colour, hand-off points, and a way out. Joining
 # them after all the old runs keeps the physical coordinates of older saves.
 const Objects := preload("res://scripts/patrol/SideGoods.gd")
+const Letters := preload("res://scripts/patrol/PatrolLetters.gd")
 const Lines := preload("res://scripts/patrol/HighLines.gd")
 const RHYTHMS := {
 	"lantern_room": 3, "skiff_hold": 3, "lamp_well": 3,

@@ -353,6 +353,10 @@ func _court(x: int, room: String, actor: String, flag: String) -> bool:
 		_fail("unsaved victory: " + room)
 		return false
 	_check_keeper_memory(room, saved)
+	var released = rider.get_parent().get_node_or_null(actor)
+	if room != "crown_sanctum":
+		_expect(released != null and released.has_node("KeeperThaw") and not released.is_in_group("enemy")
+				and not released.is_physics_processing(), "a living keeper, out of combat: " + room)
 	var entries: Dictionary = saved.story_log.entries
 	var line: String = {"star_vault":"整星" if saved.story_flags.get(StoryLogManager.LENS_FLAG, false) else "松了口",
 		"wind_chapel":"门帘添了绒" if entries.has("woven_shelter") else "铁梯",
@@ -684,6 +688,8 @@ func _descend() -> void:
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
 	for flag in ["descent_homecoming_complete", "ending_village_intro_seen"]:
 		_expect(saved.story_flags.get(flag, false), "missing village flag: " + flag)
+	for clue in preload("res://scripts/systems/EarlyTracks.gd").MEMORY:
+		_expect(saved.story_flags.get(clue, false), "unseen mountain trace: " + clue)
 	_expect(saved.respawn_scene.ends_with("EndingVillage.tscn"), "resume in the village")
 	var echo := rider.get_parent().get_node_or_null("HUD/Echo") as Voice
 	_expect(echo != null and echo.is_visible_in_tree() and echo.line.text in saved.story_log.entries.firelight_home.body,

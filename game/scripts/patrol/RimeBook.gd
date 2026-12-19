@@ -256,7 +256,7 @@ func _init() -> void:
 		"record",
 		"level_nick",
 		"矮了一指的水尺",
-		{"story": "上游水尺的刻痕又矮了一指。\n巡雪的岚爪绕到立管背后，安静舔干了渗出来的最后一滴融水，没惊动任何人。", "prop": Fittings.GAUGE}
+		{"story": Letters.TEXT.level_nick, "prop": Fittings.GAUGE}
 	)
 	stop(
 		lamp_well,
@@ -264,7 +264,7 @@ func _init() -> void:
 		"record",
 		"lamp_glove",
 		"半只绒手套",
-		{"story": "冻硬的半只绒手套里别着一根磨光的鱼骨针。\n刚住进山脚木屋那阵，我还天真地以为，那是师父用来给雪服绣星星的银针。", "prop": Fittings.PACK}
+		{"story": Letters.TEXT.lamp_glove, "prop": Fittings.PACK}
 	)
 	stop(standpipe, 4, "guard", "rime_pipe_watch", "", {"actor": "GlacierGuard", "at": 0.325})
 	stop(standpipe, 4, "relic", "rime_gauge", "", {"camp": true})

@@ -74,6 +74,8 @@ func challenge() -> void:
 func _seal() -> void:
 	peak._player.return_scarf()
 	if is_instance_valid(guide):
+		guide.hide()
+		guide.name = "RetiringMentor"
 		guide.queue_free()
 	active = true
 	peak.refresh_home_pass()
@@ -126,9 +128,12 @@ func after_crown() -> void:
 	guide = _mentor()
 	var x: float = peak._snow_king.position.x
 	var player_x: float = peak._player.position.x
+	x = clampf(x, player_x - 280, player_x + 280)
 	if absf(x - player_x) < 78:
 		x = player_x + (88 if player_x < Hall.BOUNDS.get_center().x else -88)
+	GameManager.set_story_flag("mentor_unmasked")
 	guide.unmask(Vector2(x,FLOOR_Y),player_x < x)
+	peak._player.passage_covered.connect(guide.queue_free, CONNECT_ONE_SHOT)
 	_release()
 	if _returning:
 		var answer := "她收剑归鞘，掸了掸袖上的雪：「比上回稳多了。快下山吧，别让汤凉了。」"
@@ -136,7 +141,9 @@ func after_crown() -> void:
 			answer = "「裂口我守着。想先下山，就趁灯还亮着。」"
 		elif tier == Fate.Tier.LAMPS and not GameManager.has_story_flag(Fate.LIGHTS):
 			answer = "「沿着灯火滑出山口吧。最后一声铃，得在村口才听得见。」"
-		peak.get_node("HUD").show_echo(answer, "师父")
+		peak.get_node("HUD").keeper_farewell(answer, "师父")
+	else:
+		peak.get_node("HUD").keeper_farewell(Fate.Book.LAST_GATE, "雪王", "师父")
 	peak.refresh_home_pass()
 	SaveSystem.save()
 
