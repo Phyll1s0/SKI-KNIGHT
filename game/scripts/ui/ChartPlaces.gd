@@ -7,20 +7,20 @@ const PRIORITY := {"boss": 89, "savepoint": 84, "shop": 82, "cave": 76}
 
 static func collect(map: Node, survey) -> Array[Dictionary]:
 	var sites: Array[Dictionary] = []
-	for group: String in ["shop", "savepoint", "room_shortcut", "portal"]:
+	for group: String in ["shop", "savepoint", "room_shortcut", "chart_gate", "portal"]:
 		for node: Node2D in map.get_tree().get_nodes_in_group(group):
 			if not map.is_ancestor_of(node):
 				continue
 			# A valve or chute can open without rebuilding its hillside. Keep
 			# it in the contact list, but never stamp it while behind the wall.
-			if not node.is_visible_in_tree() and group != "room_shortcut":
+			if not node.is_visible_in_tree() and group not in ["room_shortcut","chart_gate"]:
 				continue
 			var kind := group
-			if group == "room_shortcut":
-				if not "into_wall" in node or not node.into_wall:
+			if group == "room_shortcut" and "into_wall" in node:
+				if not node.into_wall:
 					continue
 				kind = "boss" if node.keeper_index >= 0 else "cave"
-			elif group == "portal":
+			elif group in ["room_shortcut", "chart_gate", "portal"]:
 				kind = "cave"
 			var foot := node.global_position
 			foot.y = survey.nearest_floor(foot + Vector2.DOWN * 12, 87.0)

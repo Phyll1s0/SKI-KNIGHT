@@ -72,6 +72,7 @@ func _ready() -> void:
 	if _font == null:
 		_font = ThemeDB.fallback_font
 	_build_ui()
+	KeybindManager.prompt_changed.connect(_map_canvas.queue_redraw)
 	visible = false
 	add_to_group("full_map_ui")
 
@@ -298,6 +299,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _atlas.visible:
 		_atlas_input(event)
+		return
+	# In the chart B always goes back, even though it is also Interact on skis.
+	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_X \
+			and _follow_mouth(_near_gate):
+		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("open_map") or KeybindManager.panel_back(event):
 		close_map()
@@ -648,6 +654,11 @@ func _draw_pair(blocked: Array[Rect2]) -> void:
 	if entry.is_empty(): return
 	_near_gate = entry
 	var c := _map_canvas
+	var key := "X" if KeybindManager.input_device() == "gamepad" else KeybindManager.get_display_text("interact")
+	var hint := "%s  另一端" % key
+	var foot := Vector2(48, size.y-26)
+	c.draw_string_outline(_font,foot,hint,HORIZONTAL_ALIGNMENT_LEFT,-1,18,6,Color("#101820"))
+	c.draw_string(_font,foot,hint,HORIZONTAL_ALIGNMENT_LEFT,-1,18,CHART.GOLD)
 	c.draw_circle(entry.at,22,CHART.GOLD,false,1.65,true)
 	var caption := Vector2(43,78)
 	var inset := Rect2(47,92,296,102)

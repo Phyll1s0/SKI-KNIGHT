@@ -105,11 +105,20 @@ func _check_pack(map) -> void:
 	_expect(bag.visible and get_tree().paused, "one squeeze opens once despite continuous pressure")
 	await _squeeze([0.22, 0.74, 0.99, 0.0])
 	_expect(not bag.visible and not get_tree().paused, "releasing and pressing LT again closes the pack")
+	var trigger := InputEventJoypadMotion.new()
+	trigger.axis = JOY_AXIS_TRIGGER_RIGHT
+	trigger.axis_value = 1.0
+	KeybindManager.set_primary_event("field_kit", trigger)
+	await _squeeze([0.70, 0.83, 1.0, 0.56, 0.71], JOY_AXIS_TRIGGER_RIGHT)
+	_expect(map.get_node("HUD/FieldKit").visible, "RT opens the kit just once")
+	await _squeeze([0.12, 0.84, 0.98, 0.0], JOY_AXIS_TRIGGER_RIGHT)
+	_expect(not get_tree().paused, "a second squeeze closes the kit")
 	var paddle := InputEventJoypadButton.new()
 	paddle.button_index = JOY_BUTTON_PADDLE1
 	KeybindManager.set_primary_event("open_pack", paddle)
 	await _squeeze([1.0, 0.0])
-	_expect(not bag.visible and KeybindManager.get_gamepad_text("open_pack") == KeybindManager.get_display_text("open_pack"),
+	_expect(not bag.visible and KeybindManager.get_gamepad_text("open_pack") == KeybindManager._binding_to_text(KeybindManager._serialize_event(paddle))
+		and KeybindManager.get_primary_event("open_pack") == null,
 		"a custom gamepad button replaces the trigger and updates the settings label")
 	await _press(JOY_BUTTON_PADDLE1, true)
 	_expect(bag.visible, "open with the rebound controller button")
@@ -161,6 +170,14 @@ func _check_pack(map) -> void:
 		"only undelivered mail travels in one stack")
 	_expect("highland_wind_trace" in bag.entries and "foundry_return_chime" in bag.entries
 		and "hidden_cache_chain_memory" in bag.entries, "both signal clues and the survey box travel with the rider")
+	var next_page := InputEventJoypadButton.new()
+	next_page.button_index = JOY_BUTTON_RIGHT_SHOULDER
+	KeybindManager.set_primary_event("open_pack", next_page)
+	await _press(JOY_BUTTON_RIGHT_SHOULDER, true)
+	KeybindManager.reset_to_default()
+	_expect(bag.visible and bag.selected == bag.COUNT, "RB opens the next spread")
+	await _press(JOY_BUTTON_LEFT_SHOULDER, true)
+	_expect(bag.selected == 0, "LB returns to the first spread")
 	var visited := {}
 	while true:
 		for i in bag.marks.size():

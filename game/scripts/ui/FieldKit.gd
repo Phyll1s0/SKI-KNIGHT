@@ -18,6 +18,8 @@ var pages: Array[Page] = []
 var arrows: Array[Button] = []
 var heading: Label
 var strip: HBoxContainer
+var leave: Button
+var _selected := 0
 var caption: Label
 var detail: Label
 var summary: Label
@@ -30,9 +32,12 @@ func _ready() -> void:
 	hide()
 
 func _input(event: InputEvent) -> void:
-	if details and details.visible:
+	if not KeybindManager.fresh_press(event) or (details and details.visible):
 		return
-	if event.is_action_pressed("field_kit") and not (visible and event.is_action_pressed("ui_down")):
+	var step := KeybindManager.page_step(event)
+	if visible and step != 0:
+		_turn(step)
+	elif event.is_action_pressed("field_kit") and not (visible and event.is_action_pressed("ui_down")):
 		if visible:
 			_close()
 		else:
@@ -55,15 +60,14 @@ func _input(event: InputEvent) -> void:
 		return
 	elif KeybindManager.panel_back(event):
 		_close()
+	elif event.is_action_pressed("ui_down"):
+		leave.grab_focus()
+	elif event.is_action_pressed("ui_up"):
+		strip.get_child(_selected).grab_focus()
 	elif event.is_action_pressed("ui_left") or event.is_action_pressed("move_left"):
-		_turn(-1)
+		strip.get_child(posmod(_selected-1,strip.get_child_count())).grab_focus()
 	elif event.is_action_pressed("ui_right") or event.is_action_pressed("move_right"):
-		_turn(1)
-	elif event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down"):
-		var current := get_viewport().gui_get_focus_owner()
-		var idx := current.get_index() if current and current.get_parent() == strip else 0
-		var step := 1 if event.is_action_pressed("ui_down") else -1
-		strip.get_child(posmod(idx+step,strip.get_child_count())).grab_focus()
+		strip.get_child(posmod(_selected+1,strip.get_child_count())).grab_focus()
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -120,7 +124,7 @@ func _build() -> void:
 		body.add_child(label)
 	INK.heading(caption,36)
 	summary.add_theme_color_override("font_color",INK.GOLD)
-	var leave := Button.new()
+	leave = Button.new()
 	leave.custom_minimum_size = Vector2(150,55)
 	leave.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	leave.text = "返回"
@@ -203,7 +207,9 @@ func _tile(icon: Texture2D, title: String, description: String,
 	tile.custom_minimum_size = Vector2(164,178)
 	tile.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	INK.style_button(tile)
+	tile.mouse_entered.connect(tile.grab_focus)
 	tile.focus_entered.connect(func():
+		_selected = tile.get_index()
 		INK.set_title(caption, title)
 		detail.text = description
 		if points > 0:

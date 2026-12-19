@@ -71,7 +71,7 @@ func _begin_listening(action_name: String) -> void:
 		if Input.is_mouse_button_pressed(button_index):
 			_ignored_mouse_buttons[button_index] = true
 	_refresh_button_texts()
-	hint_label.text = "等待输入    Esc 取消    Backspace 恢复"
+	hint_label.text = "手柄按键互换    Esc 取消    Backspace 恢复键鼠"
 	call_deferred("_arm_listening")
 
 func _arm_listening() -> void:
@@ -90,7 +90,8 @@ func _refresh_button_texts() -> void:
 		var button: Button = _buttons[action_name]
 		if button == null:
 			continue
-		button.text = "按下任意键..." if action_name == _listening_action else KeybindManager.get_display_text(String(action_name))
+		button.text = "按下任意键..." if action_name == _listening_action else "%s    ·    %s" % [
+			KeybindManager.get_display_text(action_name), KeybindManager.get_gamepad_text(action_name)]
 
 func _input(event: InputEvent) -> void:
 	if not visible:
@@ -102,7 +103,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if not _listening_armed:
 		return
-	if event.is_action_pressed("ui_cancel"):
+	if event is InputEventKey and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		_cancel_listening()
 		return
@@ -149,6 +150,8 @@ func _capture_binding_event(event: InputEvent) -> InputEvent:
 		rebound_mouse.button_index = mouse_event.button_index
 		rebound_mouse.pressed = true
 		return rebound_mouse
+	if event is InputEventJoypadMotion and event.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+		return event if KeybindManager.fresh_press(event) else null
 	if event is InputEventJoypadButton:
 		var joypad_event := event as InputEventJoypadButton
 		if not joypad_event.pressed:
@@ -173,7 +176,7 @@ func _center_panel() -> void:
 	var viewport_size := get_viewport_rect().size
 	var available_width: float = maxf(viewport_size.x - 48.0, 280.0)
 	var available_height: float = maxf(viewport_size.y - 48.0, 320.0)
-	var panel_size := Vector2(minf(560.0, available_width), minf(560.0, available_height))
+	var panel_size := Vector2(minf(680.0, available_width), minf(560.0, available_height))
 	panel.anchor_left = 0.5
 	panel.anchor_top = 0.5
 	panel.anchor_right = 0.5

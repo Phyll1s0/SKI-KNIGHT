@@ -110,6 +110,7 @@ func _process(dt: float) -> void:
 func _enter_pass() -> void:
 	_returning = null
 	set_process(false)
+	SoundManager.play_portal()
 	if not preload("res://scripts/patrol/PatrolLinks.gd").enter(self):
 		SceneManager.go_to(target_scene, spawn_point_name, chapter_entry)
 

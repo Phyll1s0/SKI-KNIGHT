@@ -52,7 +52,7 @@ const AUDIO_NODES: Array[String] = [
 	"EnemySwish", "EnemyRush", "EnemyHeavy", "EnemyFrost", "ListeningBell", "PlayerHurt",
 	"HomeBell", "ReplyBell", "OrganPipe",
 	"SkiLoop", "WindLoop", "CaveLoop", "BrakeSnow", "LandingSnow",
-	"IceCrack", "BossTelegraph", "NarrativeChime",
+	"IceCrack", "BossTelegraph", "NarrativeChime", "PlayerJump", "Portal", "Pickup",
 ]
 const VFX_ASSETS: Array[String] = [
 	"res://assets/generated/effects/ski_spray_effect.png",
@@ -366,8 +366,10 @@ func _test_audio_runtime() -> void:
 			"CounterCut","PostureBreak","BossTelegraph"]:
 		var voice := SoundManager.get_node(channel) as AudioStreamPlayer
 		_expect(voice.bus == &"Combat" and voice.stream != null, channel + " follows the combat fader")
-	for channel in ["HomeBell","ReplyBell","OrganPipe","SkiLoop","WindLoop","IceCrack","BrakeSnow"]:
+	for channel in ["HomeBell","ReplyBell","OrganPipe","SkiLoop","WindLoop","IceCrack","BrakeSnow","PlayerJump","Portal","Pickup"]:
 		_expect(SoundManager.get_node(channel).bus == &"Trail", channel + " survives combat mute")
+	for channel in ["PlayerJump","Portal","Pickup"]:
+		_expect(SoundManager.get_node(channel).volume_db <= -15.0, channel + " stays under the foreground cues")
 	var strike := SoundManager.get_node("IceStrike") as AudioStreamPlayer
 	_expect(strike.stream != null and strike.stream != SoundManager.get_node("IceCrack").stream
 			and strike.stream.get_length() < 0.55,

@@ -2,6 +2,7 @@ extends RefCounted
 
 const STATION := preload("res://scenes/systems/TraverseStation.tscn")
 const SPAWN := preload("res://scripts/systems/SpawnPoint.gd")
+const SnowCrossing := preload("res://scripts/systems/SnowCrossing.gd")
 const WEST := "PackTraverse"
 const EAST := "NorthTraverse"
 const SADDLE_LOCK := "boss2_defeated"
@@ -29,7 +30,7 @@ static func install(map: Node2D) -> void:
 		var s: Array = STOPS[home]
 		if here!=home and here!=s[3]: continue
 		var outward := here==home
-		var stop = _station(map,home,s[2] if outward else s[5],s[3] if outward else home,route_name(s[3]) if outward else s[0],s[6])
+		var stop = _station(map,home,_home_stop(map,s[2]) if outward else s[5],s[3] if outward else home,route_name(s[3]) if outward else s[0],s[6])
 		stop.from_home=outward
 		stop.latch="traverse_open_"+home.to_snake_case()
 		map.add_child(stop)
@@ -48,6 +49,14 @@ static func install(map: Node2D) -> void:
 static func _high_stop(map: Node2D, here: String, offset := 0.0) -> Vector2:
 	var x: float = HIGH[here][1] + offset
 	return Vector2(x, map.high_surface(x))
+
+static func _home_stop(map: Node2D, at: Vector2) -> Vector2:
+	if map.name == &"BlizzardHighlands":
+		var bridge := map.get_node("SurveyLake/SurveyTrestle") as SnowCrossing
+		var foot := bridge.to_local(map.to_global(at))
+		foot.y = bridge.surface_y(foot.x)
+		return map.to_local(bridge.to_global(foot))
+	return at
 
 static func _station(map: Node2D, key: String, at: Vector2, target: String, title: String, boss: String) -> Area2D:
 	var marker := SPAWN.new()
@@ -72,7 +81,7 @@ static func append_exits(map: Node2D, rooms: Array[Dictionary]) -> void:
 		if here!=home and here!=s[3]: continue
 		var outward := here==home
 		var flag := String(s[6]) if outward else "traverse_open_"+home.to_snake_case()
-		_edge(map,rooms,s[1] if outward else s[4],s[2] if outward else s[5],s[3] if outward else home,s[4] if outward else s[1],route_name(s[3]) if outward else s[0],flag)
+		_edge(map,rooms,s[1] if outward else s[4],_home_stop(map,s[2]) if outward else s[5],s[3] if outward else home,s[4] if outward else s[1],route_name(s[3]) if outward else s[0],flag)
 	if SADDLES.has(here):
 		var next := EAST if here==WEST else WEST
 		_edge(map,rooms,SADDLES[here][0],SADDLES[here][1],next,SADDLES[next][0],route_name(next),SADDLE_LOCK,"right" if here==WEST else "left")

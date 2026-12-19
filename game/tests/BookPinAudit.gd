@@ -187,6 +187,62 @@ func _page(map) -> void:
 	chart.close_map()
 
 
+func _check_gate(mini, door: Node2D, here: String, zone: String, there: String, at: Vector2) -> void:
+	GameManager.clear_room_progress()
+	var scene: String = mini._scene_path
+	_chart(here, door.global_position, scene)
+	_chart(there, at, Passes.Saddles.scene_file(zone))
+	GameManager.enter_room(scene, here, "")
+	var label := "%s %s -> %s" % [scene.get_file(), door.name, there]
+	_check(GameManager.mark_destination(zone, there), "pin " + label)
+	mini._hang_clasp()
+	_check(not is_instance_valid(mini._pin), "unvisited landmark " + label)
+	var stop := door.global_position + Vector2.UP*24
+	Places.encounter(scene, stop, mini._points)
+	mini._hang_clasp()
+	_check(is_instance_valid(mini._pin) and mini._pin.get_parent() == door, "route clasp " + label)
+
+
+func _landmarks() -> void:
+	const Net := Passes.Saddles
+	GameManager.set_story_flag("boss2_defeated")
+	GameManager.set_story_flag("watchtower_frontcourt_shortcut")
+	for flag in Net.DIAL.FLAGS:
+		GameManager.set_story_flag(flag)
+	for zone in ["TestMap","BlizzardHighlands","IceCave","SnowyPeak",Net.WEST]:
+		GameManager.clear_room_progress()
+		var map = load(Net.scene_file(zone)).instantiate()
+		map.area_title = ""
+		get_tree().root.add_child(map)
+		get_tree().current_scene = map
+		await _settle()
+		get_tree().paused = true
+		var mini = map.get_node("HUD/Minimap")
+		if zone == "TestMap":
+			_check_gate(mini,map.get_node("PatrolPost"),"east_post","ForestPost","fir_line",Vector2.ZERO)
+		elif zone == Net.WEST:
+			_check_gate(mini,map.get_node("TraverseCol"),"pack_col",Net.EAST,"north_col",Net.SADDLES[Net.EAST][1])
+			var dial = map.get_node("TraverseDial")
+			_check(dial.prompt_label.text == "穿过", "a short action at the unlocked dial")
+			_check_gate(mini,dial,"pack_crown",Net.EAST,"north_rail",Vector2.ZERO)
+		else:
+			var well = map.get_node("MountainWell")
+			for port in well.route.ports:
+				var level := str(port[0])
+				var outer := well.get_node("Trail"+level) as Node2D
+				var inner := well.get_node("Well"+level) as Node2D
+				var gallery := "rescue_"+String(well.route.key)+"_"+level
+				_check_gate(mini,outer,port[1],zone,gallery,inner.global_position)
+				_check_gate(mini,inner,gallery,zone,port[1],outer.global_position)
+			if zone == "BlizzardHighlands":
+				_check_gate(mini,map.get_node("WatchtowerShortcutReturn"),"buried_watchtower",zone,
+					"guard_antechamber", map.get_node("FrontcourtShortcutSeal").global_position)
+		get_tree().current_scene = self
+		map.free()
+		get_tree().paused = false
+		await _settle()
+
+
 func _run() -> void:
 	TrailOptions.values.titles = false
 	_slots()
@@ -196,6 +252,10 @@ func _run() -> void:
 	get_tree().current_scene = map
 	await _settle()
 	await _page(map)
+	get_tree().current_scene = self
+	map.free()
+	GameManager.set_story_flag("forest_post_passed")
+	await _landmarks()
 	if failures == 0:
 		print("BOOK_PIN_AUDIT_OK")
 	get_tree().quit(int(failures > 0))

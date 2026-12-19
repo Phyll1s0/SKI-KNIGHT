@@ -389,7 +389,7 @@ func _setup_highland_rooms() -> void:
 			"exits": [
 				make_room_exit("watchtower_to_glacier", Vector2(40, 840), "left", "glacier_maze", "portal"),
 				make_room_exit("watchtower_to_crosswind", Vector2(1000, 840), "right", "crosswind_corridor", "main"),
-				make_room_exit("watchtower_to_frontcourt", $WatchtowerShortcutReturn.position, "right", "guard_antechamber", "shortcut", "", "watchtower_frontcourt_shortcut"),
+				make_room_exit("watchtower_to_frontcourt", $WatchtowerShortcutReturn.position, "right", "guard_antechamber", "shortcut", "", "watchtower_frontcourt_shortcut").merged({"passage_peer": $FrontcourtShortcutSeal.position}),
 			],
 		},
 		{
@@ -427,7 +427,7 @@ func _setup_highland_rooms() -> void:
 				make_room_exit("antechamber_to_rift", Vector2(2900, 840), "left", "wind_column_rift", "main"),
 				make_room_exit("antechamber_to_gate", Vector2(3040, 360), "up", "second_lock_wind_gate", "branch"),
 				make_room_exit("antechamber_to_lake", Vector2(3800, 732), "right", "lake_inlet", "main"),
-				make_room_exit("antechamber_shortcut", $FrontcourtShortcutSeal.position, "left", "buried_watchtower", "shortcut", "冰刃", "watchtower_frontcourt_shortcut"),
+				make_room_exit("antechamber_shortcut", $FrontcourtShortcutSeal.position, "left", "buried_watchtower", "shortcut", "冰刃", "watchtower_frontcourt_shortcut").merged({"passage_peer": $WatchtowerShortcutReturn.position}),
 			],
 		},
 		{
