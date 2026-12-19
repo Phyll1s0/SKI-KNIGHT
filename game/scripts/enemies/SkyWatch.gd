@@ -20,11 +20,14 @@ var start: Vector2
 var target: Vector2
 var banking := false
 
+func _init() -> void:
+	# Side trails set their own payout after instantiation.
+	gold_min = 2
+	gold_max = 4
+
 func _ready() -> void:
 	home = global_position
 	pose_pages.append(BANK)
-	gold_min = 2
-	gold_max = 4
 	super._ready()
 
 func _enter(next: Beat) -> void:

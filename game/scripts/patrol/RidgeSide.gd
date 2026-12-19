@@ -335,7 +335,7 @@ func _place(item: Dictionary) -> void:
 		# Put the piece next to the natural braking point. The prop and its
 		# trigger share a foot even on one-way shelves with no solid ray hit.
 		var contour := _support(foot)
-		var seat_x := clampf(foot.x + 53, contour[0].x + 36, contour[-1].x - 36)
+		var seat_x := clampf(foot.x + Book.STOP_SHIFT, contour[0].x + 36, contour[-1].x - 36)
 		foot = _foot(contour, seat_x)
 		if item.kind in ["relay", "sled"]:
 			var chord := _foot(contour, seat_x + 34) - _foot(contour, seat_x - 34)
