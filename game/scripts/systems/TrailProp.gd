@@ -100,7 +100,7 @@ func _ready() -> void:
 		texture = OUTFITTERS
 		hframes = 2
 		frame = 0 if get_parent().shop_role == 1 else 1
-		factor = 0.37
+		factor = 0.204 if frame == 0 else 0.184
 		self_modulate = Color("#cad2d8") if highlands else Color("#dae4ed")
 	elif kind == Kind.SIGN and sign_kind == 1 and (region == Region.GLACIER or highlands):
 		texture = preload("res://assets/generated/foregrounds/pass_fixtures.webp")
@@ -156,7 +156,7 @@ func _ready() -> void:
 	elif natural:
 		offset.y += 10.0
 	elif kind == Kind.OUTFITTER:
-		offset.y += 7.0
+		offset.y = -677
 	scale = Vector2.ONE * factor
 	if natural:
 		if texture == ROCK_MOUTHS: scale.y *= 1.12
@@ -166,8 +166,10 @@ func _ready() -> void:
 		rock.name = "BankedRock"
 		rock.self_modulate = self_modulate
 		add_child(rock)
-	elif kind == Kind.OUTFITTER and frame == 1:
-		scale.x *= -1.0
+	elif kind == Kind.OUTFITTER:
+		if frame == 1: scale.x *= -1.0
+		var glass := Vector2(427,270) if frame == 0 else Vector2(248,340)
+		Lantern.spill(self, offset + glass, Vector2(113, 92), Lantern.AMBER, 0.42, -5, -1)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if texture == PIT_MOUTHS else CanvasItem.TEXTURE_FILTER_LINEAR
 	if kind == Kind.ENTRANCE:
 		if not natural:

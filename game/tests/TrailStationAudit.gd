@@ -289,13 +289,25 @@ func _test_outfitter(shop, workshop) -> void:
 		_expect(Book.letter_text(legacy) == expected and pair[0] in legacy.body, "keep the margins in old editions: " + id)
 	var voices: Array[String] = []
 	for seller in [leaf, workshop.shop_panel]:
+		seller.update_pattern()
+		var words_before: String = seller.greeting.text
+		_expect(seller.greeting.visible and seller.greeting.get_line_count() <= 2, "a brief personal greeting")
+		for flag in ["boss1_defeated", "glacier_melt_beacon_lit"]:
+			var old := GameManager.has_story_flag(flag)
+			GameManager.set_story_flag(flag, not old)
+			seller.update_pattern()
+			_expect(seller.greeting.text != words_before, "each counter knows about " + flag)
+			GameManager.set_story_flag(flag, old)
+		seller.update_pattern()
 		for i in Relics.FABRIC.size():
 			seller.swatches[i].pressed.emit()
+			_expect(not seller.greeting.visible, "a cloth reply replaces the greeting")
 			var words: String = seller.reply.text
 			_expect(words not in voices and seller.reply.get_line_count() <= 2, "distinct and brief answers at both counters")
 			_expect("炭窑烘袋廊" not in words and "融水量台" not in words and "云上测风所" not in words, "no itinerary")
 			voices.append(words)
 			seller.fold_pattern()
+			_expect(seller.greeting.visible and seller.greeting.text == words_before, "fold the cloth to return to conversation")
 		var titles := 0
 		for label in seller.page.find_children("*", "Label", true, false):
 			if seller.pattern.is_ancestor_of(label):

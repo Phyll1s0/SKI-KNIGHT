@@ -99,6 +99,13 @@ func _check_collection() -> void:
 			if origin.size() == 2 and GameManager.can_mark(origin[0], origin[1]):
 				placed += 1
 	_expect(placed >= 67, "preserve the places of all on-mountain notes: " + str(placed))
+	for clue in preload("res://scripts/systems/EarlyTracks.gd").MEMORY:
+		_expect(data.story_flags.get(clue, false), "see a glimpse on the collecting route: " + clue)
+	for id in ["undelivered_mail","ash_sleeping","wood_index","coal_names","level_nick","lamp_glove",
+			"tattered_sleeve","inverted_sails","spare_lining","handed_notes","forge_witness","two_poles","star_station","petal"]:
+		var content := String(data.story_log.entries.get(id, {}).get("body", ""))
+		_expect(content.length() >= 90 and content.get_slice("\n",0).length() <= 24,
+				"a short audible image and a complete letter: " + id)
 	for id in _targets:
 		_expect(
 			GameManager.has_story_flag(id) and data.story_flags.get(id, false),

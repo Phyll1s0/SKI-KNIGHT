@@ -1,5 +1,7 @@
 extends CharacterBody2D
 
+const Thaw := preload("res://scripts/effects/KeeperThaw.gd")
+
 const _PLACEHOLDER_VISUALS := preload("res://scripts/systems/BossPlaceholderVisuals.gd")
 const _BOSS_ATTACK_TELEGRAPH := preload("res://scripts/systems/BossAttackTelegraph.gd")
 const _COMBAT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
@@ -940,6 +942,7 @@ func _reposition_during_recovery(delta: float, duration: float, distance: float,
 	)
 
 func _enter_phase2() -> void:
+	Thaw.recognition(self, Thaw.Keeper.ORMA)
 	_phase2 = true
 	add_to_group(SoundManager.SECOND_PHASE_GROUP)
 	slam_cooldown = 2.25
@@ -1038,7 +1041,9 @@ func _flash_body(color: Color, in_time: float, out_time: float) -> void:
 	tween.tween_property(sprite, "modulate", target, out_time)
 
 func _die() -> void:
+	if _is_dead: return
 	_is_dead = true
+	Thaw.release(self, Thaw.Keeper.ORMA)
 	_change_state(State.DEAD)
 	_stamp.hide()
 	GameManager.set_story_flag("boss3_defeated", true)
@@ -1047,9 +1052,6 @@ func _die() -> void:
 	GameManager.evolve()
 	defeated.emit()
 	GameManager.on_enemy_killed()
-	var tween: Tween = create_tween()
-	tween.tween_property(self, "modulate:a", 0.0, 1.0)
-	tween.tween_callback(queue_free)
 
 func _on_detect_area_body_entered(body: Node) -> void:
 	if body.is_in_group("player"):
@@ -1058,6 +1060,7 @@ func _on_detect_area_body_entered(body: Node) -> void:
 			_change_state(State.ROAM)
 
 func _on_detect_area_body_exited(body: Node) -> void:
+	if _is_dead: return
 	if body == _player and not _COMBAT_RULES.in_live_court(self, body):
 		_player = null
 		_change_state(State.IDLE)

@@ -1151,6 +1151,8 @@ func _try_hit_attack_body(id: int) -> void:
 	if hit.damage > 0 and _apply_melee_chain_posture(body, hit.damage):
 		hit.kind = Impact.Kind.BREAK
 	_meet_blade(hit, reply)
+	if body.has_node("KeeperThaw"):
+		_impact_pause = preload("res://scripts/effects/KeeperThaw.gd").HOLD
 	Sparks.new().play(get_parent(), hit)
 	Achievements.on_cut(hit, _strike_speed > 0.0, _attack_hit_bodies.size())
 

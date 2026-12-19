@@ -83,6 +83,8 @@ func _ready() -> void:
 	var flume: PackedVector2Array = $Weighhouse/WestFlume.transform * $Weighhouse/WestFlume.profile
 	preload("res://scripts/patrol/ClimbBell.gd").hang($Weighhouse, _player, flume, 541, 2, 640)
 	_setup_glacier_rooms()
+	const Traces := preload("res://scripts/systems/EarlyTracks.gd")
+	Traces.install(self, Traces.Pass.CAMP)
 	_setup_noncombat_interaction()
 	GameManager.story_flag_changed.connect(_watch_clasp)
 	_upgrade_map_readability()
@@ -274,7 +276,7 @@ func _on_boss1_defeated() -> void:
 		echo = "白霜簌簌落下。岚爪低头嗅了嗅拼成整星的旧回执，松开了药橇牵绳。"
 		ending = echo + "\n绳结里缠着一缕师父的银线。冰窟尽头，两道熟悉的雪痕正稳稳滑进风里。"
 	StoryLogManager.add_postscript(_BOSS1_IDENTITY_ENTRY_ID, ending)
-	$HUD.show_echo(echo, "岚爪")
+	$HUD.keeper_farewell(echo, "岚爪")
 	SaveSystem.save()
 
 func _show_boss1_intro_once() -> void:

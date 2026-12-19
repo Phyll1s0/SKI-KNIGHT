@@ -305,7 +305,7 @@ func _init() -> void:
 		"record",
 		"two_poles",
 		"刻错的星图",
-		{"story": "这座石壁上刻的北极，从来不指天顶。\n它稳稳朝向山脚，朝向那扇亮着灯的小窗。\n踩过失准月台那几步时，风把鞋底的拍子一路往山下送了。", "prop": Fittings.HOME_DIAL}
+		{"story": Letters.TEXT.two_poles, "prop": Fittings.HOME_DIAL}
 	)
 	stop(last_orbit, 4, "guard", "orbit_watcher", "", {"actor": "AstralPriestess", "at": 0.325})
 	stop(last_orbit, 4, "relic", "moon_vernier")
@@ -332,7 +332,7 @@ func _init() -> void:
 		"record",
 		"star_station",
 		"一封没寄的请假条",
-		{"story": "今夜换班，想早些回家一趟。\n当年抱下山的那个最小的孩子，今天学会用双板刹车了。", "prop": Fittings.MAIL}
+		{"story": Letters.TEXT.star_station, "prop": Fittings.MAIL}
 	)
 	stop(
 		wane_dock,
@@ -555,7 +555,7 @@ func _old_summit() -> void:
 	channel(red_angle,3,"rise_one")
 	signal_run(fire_slope,2,"cross_slope",338)
 	power(fire_slope,6,"cross_slope")
-	relay(long_gaze,4,"petal",Objects.LETTERS,"取拓片",{"take":true,"story":"冰冷的石缝里压着半朵干透的雪绒花。\n大封雪过后，师父替我缝在袖口遮补丁的那朵花，和它一模一样。"})
+	relay(long_gaze,4,"petal",Objects.LETTERS,"取拓片",{"take":true,"story":Letters.TEXT.petal})
 	long_gaze.stops.back().label = "石缝里的花"
 	leap(blue_rise,3,"rise_two")
 	channel(split_bark,6,"rise_two")

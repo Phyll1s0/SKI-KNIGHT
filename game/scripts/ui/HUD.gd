@@ -65,11 +65,27 @@ func _learn_turn(count: int) -> void:
 	var move := NotificationManager.get_skill_description(skill)
 	preload("res://scripts/ui/GearReveal.gd").on_departure(_player, EquipmentManager.Slot.SNOWBOARD, move.name, move.desc)
 
+# Finish the current encounter instead of playing its wind-up over the thaw.
+func keeper_farewell(line: String, title: String, true_name := "") -> void:
+	var farewell := {"title": title, "line": line, "true_name": true_name}
+	var turn := _waiting.size()
+	for i in range(_waiting.size() - 1, -1, -1):
+		if _waiting[i].title == title:
+			turn = i
+			_waiting.remove_at(i)
+	if _echo and _echo.speaker.text == title:
+		_waiting.push_front(farewell)
+		_next_echo()
+	else:
+		_waiting.insert(turn, farewell)
+		if not _echo:
+			_next_echo()
+
 # The echo belongs to this slope, not the global inventory or the modal dialogue.
-func show_echo(line: String, title := "") -> void:
+func show_echo(line: String, title := "", true_name := "") -> void:
 	if line.strip_edges().is_empty():
 		return
-	var words := {"title": title, "line": line}
+	var words := {"title": title, "line": line, "true_name": true_name}
 	if not _waiting.is_empty() and _waiting.back() == words:
 		return
 	if _echo and _waiting.is_empty() and _echo.line.text == line and _echo.speaker.text == title:
@@ -89,7 +105,7 @@ func _next_echo() -> void:
 		move_child(_echo, 0)
 		_echo.add_to_group("story_echo")
 	var words: Dictionary = _waiting.pop_front()
-	_echo.write(words.title, words.line, true)
+	_echo.write(words.title, words.line, true, words.true_name)
 	_echo_duration = clampf(2.4 + words.line.length() * 0.11, 3.8, 7.2)
 	_echo_time = 0.0
 	_echo.hide()

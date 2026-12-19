@@ -38,12 +38,16 @@ var _player_nearby := false
 var _open := false
 var bench: Bench
 var _shelf: Array = []
+var keeper := preload("res://scripts/systems/PassFriends.gd").new()
 
 func _ready() -> void:
 	add_to_group("shop")
 	set_collision_mask_value(1, false)
 	set_collision_mask_value(2, true)
 	var craft := shop_role == ROLE_WORKSHOP
+	keeper.stand(craft, true)
+	keeper.position.x = -12 if craft else 35
+	add_child(keeper)
 	_shelf = [Slots.HELMET,Slots.SUIT,Slots.SNOWBOARD,Slots.GOGGLES] if craft else [Slots.HELMET,OATH]
 	shop_panel.prepare(shop_name,craft,_toggle_shop,_open_bench if has_bench else Callable())
 	for id: int in _shelf:
@@ -186,5 +190,6 @@ func _set_player_nearby(is_nearby: bool) -> void:
 		return
 	_player_nearby = is_nearby
 	if _player_nearby:
+		keeper.acknowledge()
 		return
 	if _open: _toggle_shop()

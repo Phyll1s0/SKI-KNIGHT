@@ -1,4 +1,6 @@
 extends CharacterBody2D
+
+const Thaw := preload("res://scripts/effects/KeeperThaw.gd")
 # 最终 Boss — 雪山之王
 # Phase one commits to two falls of ice. In the whiteout the king can dissolve and change sides.
 
@@ -852,7 +854,9 @@ func _should_stagger_from_hit() -> bool:
 	return true
 
 func _die() -> void:
+	if _is_dead: return
 	_is_dead = true
+	Thaw.release(self, Thaw.Keeper.CROWN)
 	_change_state(State.DEAD)
 	queue_redraw()
 	if not GameManager.has_story_flag("final_boss_defeated"):
@@ -861,9 +865,7 @@ func _die() -> void:
 		GameManager.award_keeper_gold(110, get_parent(), global_position)
 		GameManager.on_enemy_killed()
 	defeated.emit()
-	var tween := create_tween()
-	tween.tween_property(self, "modulate:a", 0.0, 1.2)
-	tween.tween_callback(queue_free)
+	create_tween().tween_callback(queue_free).set_delay(1.2)
 
 # ── Area 回调 ───────────────────────────────────────────────
 func _on_detect_area_body_entered(body: Node) -> void:
@@ -873,6 +875,7 @@ func _on_detect_area_body_entered(body: Node) -> void:
 			_change_state(State.ROAM)
 
 func _on_detect_area_body_exited(body: Node) -> void:
+	if _is_dead: return
 	if body == _player and not _COMBAT_RULES.in_live_court(self, body):
 		_player = null
 		_change_state(State.IDLE)

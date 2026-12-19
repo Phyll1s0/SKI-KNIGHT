@@ -265,7 +265,7 @@ func _init() -> void:
 		"record",
 		"tattered_sleeve",
 		"旗手的袖记",
-		{"prop": Fittings.POSTMARK, "story": "塔里漏下来的穿堂风里，混着松脂味和撕碎的红帆布线头。\n西窗拆下的叶柄沾满松脂。旗手捧了一路，袖口全粘在了一起。"}
+		{"prop": Fittings.POSTMARK, "story": Letters.TEXT.tattered_sleeve}
 	)
 	stop(
 		fold_closet,
@@ -273,7 +273,7 @@ func _init() -> void:
 		"record",
 		"inverted_sails",
 		"反向的帆",
-		{"story": "「师父，地下冰井里哪来的风？」\n「没有风，但能把上面的光折下去。」\n帆布里衬的折角上，还留着折光棱镜透出的三道细长彩边。", "prop": Fittings.SHUTTLE}
+		{"story": Letters.TEXT.inverted_sails, "prop": Fittings.SHUTTLE}
 	)
 	stop(blue_transom, 4, "relic", "abbey_prism")
 	run_to_fork(blue_transom, "abbey_prism", slack_hall, base(slack_hall, 1, 0.63), Passage.SKYLIGHT)
@@ -418,7 +418,7 @@ func _woven_shelter() -> void:
 	power(dyer_hall,4,"red_bobbin")
 	link(dyer_hall,bright_loom,4,2,"ready_loom","梭子没落在织机上。","leaving_loom")
 	relay(shuttle_hull,4,"ash_shuttle",Objects.SHUTTLE,"取梭",{"take":true})
-	relay(spare_bed,4,"spare_lining",Objects.QUILT,"收毡",{"take":true,"story":"掀开这层厚毡衬里，底下整整齐齐压着一双给小孩子织的毛线手套。\n五只指尖各绣着一颗小小的星，针脚虽歪，却密得透不进一丝风。"})
+	relay(spare_bed,4,"spare_lining",Objects.QUILT,"收毡",{"take":true,"story":Letters.TEXT.spare_lining})
 	spare_bed.stops.back().label = "小号的衬里"
 	relay(bright_loom,5,"ready_loom",Objects.LOOM,"穿梭",{"requires":["ash_shuttle","red_bobbin"],"hint":"梭眼空着。"})
 	signal_run(fray_cliff,3,"braid_weft",0)

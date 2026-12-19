@@ -22,6 +22,7 @@ var facing := 1.0
 var _tick := 0.0
 var _tilt := 0.0
 var _wear_skis := false
+var red_scarf := false
 var _guest: CharacterBody2D
 var _stop_x := 0.0
 var _glide := 0.0
@@ -87,7 +88,7 @@ func _draw() -> void:
 			draw_set_transform(mount,0.0,mirror*0.42)
 			Skis.paint_ski(self, Vector2.ZERO, near, -0.11 if pose == Pose.LEAP and not near else 0.0)
 	var lean := _tilt + breath
-	if pose == Pose.BRACE or (is_instance_valid(_guest) and not _passed and not GameManager.has_story_flag(Scarf.Fate.PRINT)):
+	if red_scarf or pose == Pose.BRACE or (is_instance_valid(_guest) and not _passed and not GameManager.has_story_flag(Scarf.Fate.PRINT)):
 		var rush := 0.82 if pose in [Pose.BRACE,Pose.PUSH,Pose.GLIDE,Pose.CARVE] else 0.21
 		draw_set_transform(_collar(),-0.02,Vector2.ONE*0.37)
 		Scarf.paint_hem(self,Vector2.ZERO,_tick*10,-facing*(0.72+0.25*rush),rush)
@@ -159,15 +160,14 @@ func _pass_pencil(cut: Rect2) -> void:
 func unmask(point: Vector2, to_left: bool) -> void:
 	position = point
 	facing = -1.0 if to_left else 1.0
+	red_scarf = not GameManager.has_story_flag(Scarf.Fate.PRINT)
 	pose = Pose.PUSH
-	modulate.a = 0.0
+	modulate = Color(0.73,0.9,1.0,0.0)
 	var rise := create_tween().set_trans(Tween.TRANS_SINE)
-	rise.tween_property(self,"modulate:a",1.0,0.68).set_delay(0.56)
+	rise.tween_property(self,"modulate",Color.WHITE,0.78).set_delay(0.18)
 	rise.tween_property(self,"pose",Pose.STILL,0)
 	rise.tween_property(self,"pose",Pose.GOGGLES,0).set_delay(0.38)
-	rise.tween_property(self,"pose",Pose.SMILE,0).set_delay(0.69)
-	rise.tween_property(self,"modulate:a",0.0,0.53).set_delay(0.24)
-	rise.tween_callback(queue_free)
+	rise.tween_property(self,"pose",Pose.SMILE,0).set_delay(0.94)
 
 
 func brace(post: Vector2, again: bool) -> void:

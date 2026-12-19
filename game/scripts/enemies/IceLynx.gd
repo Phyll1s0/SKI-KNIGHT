@@ -1,4 +1,6 @@
 extends CharacterBody2D
+
+const Thaw := preload("res://scripts/effects/KeeperThaw.gd")
 # Boss 1 — 冰川雪豹
 # 高机动性：扑跳冲击 + 近战抓击，死亡掉落「平行式滑雪」技能
 
@@ -325,6 +327,7 @@ func _phase2_threshold_hp() -> int:
 	return int(round(float(max_hp) * 0.55))
 
 func _enter_phase2() -> void:
+	Thaw.recognition(self, Thaw.Keeper.LYNX)
 	_braking_frame = 0
 	_phase2 = true
 	add_to_group(SoundManager.SECOND_PHASE_GROUP)
@@ -620,7 +623,9 @@ func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> bool:
 	return answered
 
 func _die() -> void:
+	if _is_dead: return
 	_is_dead = true
+	Thaw.release(self, Thaw.Keeper.LYNX)
 	_change_state(State.DEAD)
 	attack_area.set_deferred("monitoring", false)
 	pounce_area.set_deferred("monitoring", false)
@@ -635,9 +640,6 @@ func _die() -> void:
 	_spawn_boss_rewards()
 	GameManager.on_enemy_killed()
 	defeated.emit()
-	var tween := create_tween()
-	tween.tween_property(self, "modulate:a", 0.0, 0.6)
-	tween.tween_callback(queue_free)
 
 func _spawn_boss_rewards() -> void:
 	var parent_node: Node = get_parent()
@@ -658,6 +660,7 @@ func _on_detect_area_body_entered(body: Node) -> void:
 			_change_state(State.APPROACH)
 
 func _on_detect_area_body_exited(body: Node) -> void:
+	if _is_dead: return
 	if body == _player and not _COMBAT_RULES.in_live_court(self, body):
 		_player = null
 		attack_area.set_deferred("monitoring",false)

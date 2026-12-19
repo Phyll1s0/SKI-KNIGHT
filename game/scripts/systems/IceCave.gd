@@ -82,6 +82,8 @@ func _ready() -> void:
 		var bell := Bell.hang($UnderIceWorks, _player, span, 1370 if walk == $UnderIceWorks/InspectionGallery else 2570, 4, 750)
 		bell.z_index = 1
 	_setup_cave_rooms()
+	const Traces := preload("res://scripts/systems/EarlyTracks.gd")
+	Traces.install(self, Traces.Pass.WELL)
 	_setup_noncombat_interaction()
 	preload("res://scripts/systems/AlpineExposure.gd").install(self)
 	_ensure_dark_ambush_layout()
@@ -720,5 +722,5 @@ func _on_boss3_defeated() -> void:
 		echo = "铁链落进石槽，横梁一动没动。我抢了半拍，井底那把锤也跟着抢了半拍。"
 		ending = echo + "\n槽边一深一浅，是师父的板痕。"
 	StoryLogManager.add_postscript(_BOSS3_IDENTITY_ENTRY_ID, ending)
-	$HUD.show_echo(echo, "奥尔玛")
+	$HUD.keeper_farewell(echo, "奥尔玛")
 	SaveSystem.save()

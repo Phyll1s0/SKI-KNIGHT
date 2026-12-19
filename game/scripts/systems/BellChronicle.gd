@@ -243,6 +243,7 @@ const EARLY_TITLES := {
 }
 
 const EARLY_LINES := {
+	"glacier_sled_tare": ["去程：药箱三只。回程：孩子三名。\n两行秤码一两不差——不是孩子太轻，是有人卸下自己的银护腕，悄悄压在了回程的秤底。", "秤房存根　冬字第十七号\n去程　药箱三只，净重一百二十斤。\n回程　货名处有刮痕，净重一百二十斤。\n交班附记：秤底卡着一截银边，卸不下来，暂记在我账上。"],
 	"mentor_route_annotation": ["今早去翻袋口，霜里多了一枚小小的掌印——和我多年前抱下山的那双一样。", "今早霜一化，旧回执上露出一枚铜绿的小手印。\n小指还是弯的，和十年前我抱她下山时一样。"],
 	"mentor_broken_wind_direction": ["沿着风折断的方向往上。", "风从断口往山里吹。"],
 	"mentor_training_rule": ["\n别急着冲顶——先学会停住，再谈上山。", ""],
@@ -256,11 +257,23 @@ const EARLY_LINES := {
 }
 
 
+const EARLY_SLIPS := {
+	"rescue_mail_record": ["TestMap", "药橇的签收栏一直空着。"],
+	"rescue_thaw_record": ["GlacierMaze", "冻在铜管上的旧围巾里，"],
+	"rescue_sail_record": ["BlizzardHighlands", "风门巫师那双旧手套"],
+	"rescue_echo_record": ["IceCave", "试铃簿的墨点每两拍"],
+	"rescue_crown_record": ["SnowyPeak", "值班簿前几十页，"],
+}
+
 static func display_title(entry: Dictionary) -> String:
 	var title: String = entry.get("title", "")
 	var id: String = entry.get("id", "")
 	if id == "lockkeeper_second_wind_rule" and title == "盾后的灯":
 		return "杖边的灯"
+	if id == "rescue_echo_record" and title == "第二声并不是回声":
+		return "试铃簿上的小圆点"
+	if id == "rescue_sail_record" and title == "反缝的一针":
+		return "借针条"
 	if EARLY_TITLES.has(id) and title == EARLY_TITLES[id][0]:
 		return EARLY_TITLES[id][1]
 	return title
@@ -269,6 +282,16 @@ static func display_title(entry: Dictionary) -> String:
 static func letter_text(entry: Dictionary) -> String:
 	# Read early editions without the old route lists; leave saved letters intact.
 	const Relics := preload("res://scripts/systems/TrailRelics.gd")
+	const Letters := preload("res://scripts/patrol/PatrolLetters.gd")
+	if Letters.TEXT.has(entry.id):
+		return Letters.read(entry.id, entry.body)
+	if EARLY_SLIPS.has(entry.id):
+		var original: Array = EARLY_SLIPS[entry.id]
+		if entry.body.begins_with(original[1]):
+			const Routes := preload("res://scripts/systems/RescueRouteData.gd")
+			var signature := String(entry.body).find("\n\n")
+			var slip: String = Routes.ROUTES[original[0]].letter
+			return slip + (String(entry.body).substr(signature) if signature >= 0 else "")
 	if entry.id == "winter_pattern" and ("工坊压缝" in entry.body or entry.body.begins_with("针样背面，有三道")):
 		return Relics.PATTERN_TEXT
 	if entry.id == "plate_lune" and preload("res://scripts/systems/GlassPlate.gd").can_develop():

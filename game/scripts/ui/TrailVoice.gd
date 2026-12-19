@@ -9,6 +9,7 @@ var motes := Sprite2D.new()
 var _lines := VBoxContainer.new()
 var _stone := TextureRect.new()
 var _passing := false
+var _true_name := ""
 
 func _ready() -> void:
 	var shade := GradientTexture2D.new()
@@ -57,8 +58,10 @@ func _ready() -> void:
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	line.add_theme_constant_override("line_spacing", 4)
 
-func write(title: String, words: String, passing := false) -> void:
+func write(title: String, words: String, passing := false, true_name := "") -> void:
 	_passing = passing
+	_true_name = true_name
+	speaker.modulate.a = 1.0
 	_stone.visible = not passing
 	if not passing:
 		_stone.texture = Art.piece(Art.STONE)
@@ -81,6 +84,10 @@ func write(title: String, words: String, passing := false) -> void:
 
 func illuminate(alpha: float, phase: float) -> void:
 	modulate.a = alpha
+	if not _true_name.is_empty():
+		speaker.modulate.a = smoothstep(0.0, 0.055, absf(phase - 0.29))
+		if phase >= 0.29 and speaker.text != _true_name:
+			Ink.set_title(speaker, _true_name)
 	motes.position = size * Vector2(0.5, 0.745 if _passing else 0.347)
 	motes.scale = Vector2.ONE * lerpf(0.45, 0.61, phase)
 	motes.rotation = lerpf(-0.04, 0.04, phase)

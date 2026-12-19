@@ -54,6 +54,9 @@ func run() -> void:
 	GameManager.set_story_flag("descent_homecoming_complete",true)
 	GameManager.set_story_flag("ending_village_intro_seen",true)
 	add_child(village)
+	var friends := [village.get_node("ForgeFriend"), village.get_node("PostFriend")]
+	var voices := friends.map(func(npc): return npc.get_resolved_dialogue())
+	_expect(voices[0] != voices[1] and village._crew.size() == 2, "two riders get back to the bell gallery")
 	for route: Dictionary in ROUTES.values():
 		_expect(village.get_node("ReplyLedger").note_text.contains(route.object), "village remembers " + route.id)
 	var returnee: CharacterBody2D = village.get_node("Player")
@@ -71,7 +74,17 @@ func run() -> void:
 	Input.action_release("move_left")
 	await _frames(9)
 	_expect(absf(village.get_node("AnswerBell").swing) > 0.1, "the home bell can ring without both keepsakes")
-	await _frames(142)
+	for npc in friends:
+		_expect(npc.get_resolved_dialogue() not in voices, "a local answer without a distant reply")
+	var together := 0
+	for tick in 44:
+		await _frames(1)
+		if village._crew.all(func(friend): return friend._pose % 4 == 2 and friend._rope.visible and friend._rope.modulate.a > 0.5):
+			together += 1
+	_expect(together >= 4, "both friends take up the line before it goes slack")
+	await _frames(98)
+	for friend in village._crew:
+		_expect(not friend._rope.visible and friend._pose % 4 == 0, "the rope goes slack")
 	_expect(not GameManager.has_story_flag("home_bell_answered"), "no distant answer until both keepsakes have been found")
 	village.free()
 	for issue in failures:

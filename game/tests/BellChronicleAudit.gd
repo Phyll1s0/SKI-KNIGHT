@@ -352,6 +352,26 @@ func _return_letter() -> void:
 
 
 func _run() -> void:
+	const Letters := preload("res://scripts/patrol/PatrolLetters.gd")
+	for id in Letters.FIRST_PRINT:
+		var first: String = Letters.FIRST_PRINT[id]
+		var signed := {"id": id, "body": first + "\n\n旧签"}
+		_check(Story.number(id) > 0 and Story.letter_text(signed) == Letters.TEXT[id] + "\n\n旧签"
+			and signed.body == first + "\n\n旧签", "preserve the signed original: " + id)
+		signed.body = first + "改"
+		_check(Story.letter_text(signed) == signed.body, "do not replace a different draft: " + id)
+	const Routes := preload("res://scripts/systems/RescueRouteData.gd")
+	var reveals := ["半颗星", "三个孩子", "拇指全缝反了", "一直记着我的拍子", "两个人，守得住吗"]
+	var index := 0
+	for id in Story.EARLY_SLIPS:
+		var old: Array = Story.EARLY_SLIPS[id]
+		var original := {"id":id, "body":old[1] + "旧本\n\n旧签"}
+		var slip: String = Routes.ROUTES[old[0]].letter
+		_check(Story.letter_text(original) == slip + "\n\n旧签" and original.body.begins_with(old[1]),
+			"refresh the evidence, not its old signature or the save: " + id)
+		_check(reveals[index] not in slip and reveals[index] in "".join(Story.VOLUMES[index].letters),
+				"the insight waits for the stitched account: " + id)
+		index += 1
 	var wind := {"id": "boss_identity_second_lock",
 			"body": "她背向王座，面朝来路，把盾钉进了风口。\n她放平铜盾露出一架铁梯，「西窗补上了？」\n署名"}
 	var letter := Story.letter_text(wind)
