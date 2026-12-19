@@ -503,7 +503,7 @@ func _paint_bend(i: int) -> void:
 			activities.append({"kind": "chock", "pos": mid, "obj": lever, "down": false})
 		Book.TORCH:
 			for u: float in [0.29, 0.76]:
-				var at := book.base(route, i, u)
+				var at := _course_mark(i, u)
 				var lantern := _lantern(at.x, 141)
 				lamps.append(lantern)
 				activities.append({"kind": "light", "pos": at, "obj": lantern, "down": false})
