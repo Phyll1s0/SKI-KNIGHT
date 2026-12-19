@@ -648,6 +648,31 @@ func _reservoir() -> bool:
 	return true
 
 
+func _reach_course() -> bool:
+	if not await super._reach_course():
+		return false
+	# The pad line vaults the fan instead of reflecting it. If the abbey
+	# left us hurt, take the west way down and ride the gauge back up.
+	if not pad or rider.get_parent().name != &"BlizzardHighlands" or GameManager.player_hp * 2 >= GameManager.player_max_hp:
+		return true
+	var lake := rider.get_parent().get_node("SurveyLake")
+	await _stop_at(8745)
+	await _hop(KEY_A, 32)
+	await _stop_at(8370)
+	await _clear(lake.get_node("DriftCaliper"), KEY_A)
+	await _rest(7715)
+	await _use(7520, "RaiseLakeGauge")
+	await _stop_at(7880)
+	_expect(lake.has_node("GaugeDraft"), "the watchtower and water gauge open the return draft")
+	await _tap(KEY_SPACE)
+	await _frames(108)
+	_expect(GameManager.current_room_id == "wind_spur", "gauge draft lands on the western lip")
+	await _stop_at(8520)
+	await _hop(KEY_D, 31)
+	await _stop_at(9484)
+	return true
+
+
 func _return_with_double_jump() -> bool:
 	await _use(7423, "CourtMouth")
 	await _use(4350, "ChapelSpillway")

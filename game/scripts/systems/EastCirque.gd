@@ -18,17 +18,24 @@ func _ready() -> void:
 	_mass("LockSpur",RIDGE_W,54)
 	_mass("BlueArete",RIDGE_M,72)
 	_mass("LaunchSpur",RIDGE_E,55)
-	_mass("LateralMoraine",BENCH.slice(0, 4),48)
+	var west_bench := BENCH.slice(0, 4)
+	var east_bench := BENCH.slice(4)
+	_mass("LateralMoraine",west_bench,48)
 	preload("res://scripts/systems/BreakableIcePlatform.gd").bridge(self, BENCH[3], BENCH[4])
-	_mass("MoraineLip",BENCH.slice(4),48)
+	_mass("MoraineLip",east_bench,48)
 	_mass("CorePocket",CORE,24)
 	_mass("FallenSerac",SERAC,15)
-	# Match all three hanging faces to the traversable snow underneath.
-	# Keep the wind shaft and the channel at the broken ice step open.
+	# The sample shelf sits between the inner legs of the two arches.
+	# Leave the breakable ice and the wind shaft open.
 	const Span := preload("res://scripts/systems/TrailUnderpass.gd")
-	Span.span(self,Span.PRISM,PackedVector2Array(RIDGE_W),PackedVector2Array(BENCH),-7)
-	Span.span(self,Span.ICE,PackedVector2Array(RIDGE_M),PackedVector2Array(VALLEY),-7)
-	Span.span(self,Span.PRISM,PackedVector2Array(RIDGE_E),PackedVector2Array(VALLEY),-7,true)
+	var floor_line := PackedVector2Array(VALLEY)
+	var bench := PackedVector2Array(BENCH)
+	Span.span(self, Span.PRISM, PackedVector2Array(RIDGE_W), bench, -7)
+	Span.span(self, Span.ICE, PackedVector2Array(RIDGE_M), floor_line, -7)
+	Span.span(self, Span.PRISM, PackedVector2Array(RIDGE_E), floor_line, -7, true)
+	Span.span(self, Span.ICE, PackedVector2Array(west_bench), floor_line, -7)
+	Span.span(self, Span.ICE, PackedVector2Array(east_bench), floor_line, -7, true)
+	Span.span(self, Span.ICE, PackedVector2Array(SERAC), bench, -7, true)
 	var west := _door("WestSnowDoor",Vector2(3456,710),false)
 	var case := preload("res://scripts/systems/PatrolChest.gd").new()
 	case.name = "PatrolChest"
