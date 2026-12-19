@@ -327,7 +327,7 @@ signature_text = "—— 第一锁封存档案"
 position = Vector2(2476, 296)
 z_index = -1
 script = ExtResource("ridge")
-profile = PackedVector2Array(0,0, 32,-2, 68,1, 114,-2, 164,-6, 214,-15)
+profile = PackedVector2Array(0,0, 32,-2, 68,1, 114,-2, 164,-6, 199,-14, 223,-25, 254,-47, 278,-60)
 stone = 2
 thickness = 36.0
 
