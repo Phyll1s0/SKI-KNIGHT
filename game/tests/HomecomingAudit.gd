@@ -564,6 +564,11 @@ func _fight(boss, actor: String) -> void:
 				keys.append(KEY_SPACE)
 		if move in ["SWEEP_WINDUP", "SWEEP", "TENSION", "REEL"]:
 			keys = [toward] if move == "REEL" else ([away] if dx < 231 else [KEY_S])
+		# Wait for the light on the stationary weight, not the spray by the boots.
+		if move == "TENSION" and boss._telegraph.visible and boss._telegraph.position.y < 0 and boss._state_timer >= 0.24:
+			keys = [KEY_S, KEY_SPACE]
+		if move == "PAYOUT" or (move == "RAKE" and boss._state_timer >= 0.29):
+			keys = [KEY_S, KEY_SPACE]
 		if move in ["CHARGE_WINDUP","CHARGING"]:
 			var age:=frame-charge
 			keys=[KEY_S] if age<23 or age>=59 else [forward]
@@ -584,6 +589,7 @@ func _fight(boss, actor: String) -> void:
 	if actor == "AvalancheGiantBoss":
 		_expect(counts.has("REEL") and counts.get("RUSH_RECOVER", 0) >= 2,
 			"the giant can shoulder through pressure instead of repeating the chain forever")
+		_expect(counts.has("RAKE"), "the keeper drags a missed cast across the ice")
 	if king:
 		_expect(counts.get("CROWN_PASS", 0) >= 1, "a cornered crown can take the other side")
 		_expect(counts.get("CHARGE_STOP", 0) >= 2 and counts.get("IDLE", 0) <= 2,
