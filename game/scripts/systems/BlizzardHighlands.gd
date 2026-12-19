@@ -11,6 +11,7 @@ const _BOSS2_INTRO_QUOTE := "冰杖上刻着：风门巫师，赫尔岑。\n「�
 const _BOSS2_IDENTITY_ENTRY_ID := "boss_identity_second_lock"
 const _WIND_CYCLE_DURATION := 6.0
 const _TAILWIND_WINDOW_DURATION := 2.0
+const _LAKE_DRIVE := ["highland_wind_vane_calibrated", "highland_lake_gauge_raised"]
 const _TAILWIND_TRIAL_FLAG := "blizzard_tailwind_trial_complete"
 const _TAILWIND_TRIAL_START_X := 1180.0
 const _TAILWIND_TRIAL_FINISH_X := 1880.0
@@ -24,6 +25,7 @@ const _SHELTER_ZONES: Array[Dictionary] = [
 	{"name": "湖畔救生棚", "rect": Rect2(5250, 740, 420, 300)},
 	{"name": "雪尺水房", "rect": Rect2(6860, 260, 1190, 800)},
 	{"name": "背风湖岸", "rect": Rect2(8050, 565, 1950, 635)},
+	{"name": "断尺岩檐", "rect": Rect2(8220, 295, 224, 192)},
 	{"name": "折风岬", "rect": Rect2(9060, 308, 302, 166)},
 ]
 
@@ -65,6 +67,8 @@ func _ready() -> void:
 	shoe.mount($SurveyLake, _player, bed, $SurveyLake/EastDraft.position.x - 36.0, 1.0, "", true)
 	_setup_highland_rooms()
 	_setup_noncombat_interaction()
+	GameManager.story_flag_changed.connect(_lake_drive_changed)
+	_sync_lake_draft()
 	_ensure_wind_status_ui()
 	preload("res://scripts/systems/AlpineExposure.gd").install(self)
 	_configure_boss2_flow()
@@ -72,6 +76,33 @@ func _ready() -> void:
 	_update_wind_status_ui()
 	if migrated_rest:
 		SaveSystem.save()
+
+func _lake_drive_changed(key: String, _on: bool) -> void:
+	if key in _LAKE_DRIVE:
+		_sync_lake_draft.call_deferred()
+
+func _sync_lake_draft() -> void:
+	var existing := $SurveyLake.get_node_or_null("GaugeDraft")
+	if not _LAKE_DRIVE.all(GameManager.has_story_flag):
+		if existing:
+			$SurveyLake.remove_child(existing)
+			existing.queue_free()
+			$HUD/Minimap.refresh()
+		return
+	if existing:
+		return
+	# The pennant sits on the lip, east of the rest stop. The air only
+	# catches a jump: skiers passing beneath the arch stay on the lake.
+	var jet := preload("res://scenes/systems/WindColumn.tscn").instantiate()
+	jet.name = "GaugeDraft"
+	jet.position = Vector2(7900, 637)
+	jet.column_size = Vector2(198, 318)
+	jet.lift_speed = -440.0
+	jet.jump_entry = true
+	jet.landing_drift = 146.0
+	$SurveyLake.add_child(jet)
+	jet.mark_launch(Vector2(7825, 811))
+	$HUD/Minimap.refresh()
 
 func _setup_noncombat_interaction() -> void:
 	ensure_world_interaction({
@@ -329,6 +360,9 @@ func _set_ice_cave_portal_unlocked(is_unlocked: bool) -> void:
 		_portal_to_ice_cave.call_deferred("refresh_requirement_display")
 
 func _setup_highland_rooms() -> void:
+	var draft := make_room_exit("station_to_spur", Vector2(7900, 796), "up", "wind_spur", "shortcut")
+	draft.required_flags = _LAKE_DRIVE
+	draft.concealed_valve = true
 	var definitions: Array[Dictionary] = [
 		{
 			"id": "buried_watchtower",
@@ -414,6 +448,7 @@ func _setup_highland_rooms() -> void:
 		 "rect":Rect2(7040,-180,1060,1380), "camera":Rect2(6630,-160,3370,1360),
 		 "exits":[make_room_exit("station_to_basin",Vector2(7040,881),"left","gauge_basin","main"),
 			make_room_exit("station_to_gallery",Vector2(7430,790),"up","gauge_traverse","shortcut","","highland_lake_gauge_raised"),
+			draft,
 			make_room_exit("station_to_lee",Vector2(8100,758),"right","east_lee","main")]},
 		{"id":"east_lee", "name":"背风湖岸", "landmark":"岩拱下的水尺和倒卷的风旗",
 		 "rect":Rect2(8100,565,1900,635), "camera":Rect2(6630,-160,3370,1360),
@@ -519,6 +554,7 @@ func _add_wind_shelter_visuals() -> void:
 	shelters.z_index = -1
 	add_child(shelters)
 	for shelter in [
+		["GaugeShelterArch", Vector2(8330, 458), 270.0, 194.0],
 		["RidgeShelterArch", Vector2(1760, 880), 238.0, 132.0],
 		["AntechamberShelterArch", Vector2(2990, 293), 184.0, 136.0],
 	]:

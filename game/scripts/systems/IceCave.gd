@@ -31,6 +31,8 @@ const _DARK_AMBUSH_TRIGGER := "DarkAmbushTrigger"
 var _darkness_layer: Veil
 var _darkness_material: ShaderMaterial = null
 var _lamp_focus := 0.0
+var _lamp_memory := 0.0
+var _relay_cars: Array[Node2D] = []
 var _sluices: Array[Sluice] = []
 var _dark_ambush_active := false
 var _dark_ambush_remaining := 0
@@ -71,6 +73,8 @@ func _ready() -> void:
 	preload("res://scripts/systems/IceworksSection.gd").install_backdrop(self)
 	add_child(preload("res://scenes/maps/UnderIceWorks.tscn").instantiate())
 	add_child(preload("res://scenes/maps/ChainFoundry.tscn").instantiate())
+	_relay_cars.assign([$UnderIceWorks/WestCounterweight, $UnderIceWorks/EastSkip,
+		$ChainFoundry/EchoHoist, $ChainFoundry/ChimeSkip])
 	super._ready()
 	_setup_cave_rooms()
 	_setup_noncombat_interaction()
@@ -131,11 +135,20 @@ func _setup_noncombat_interaction() -> void:
 	# The one-way lip overlaps the lamp's approach, not a wall between the two.
 	lantern.countertop = $SlopeDeepEntry
 
-func _process(delta: float) -> void:
-	super._process(delta)
+func _physics_process(delta: float) -> void:
+	super._physics_process(delta)
 	var surveying := is_instance_valid(_player) and _player.is_on_floor() and absf(_player.velocity.x) < 65.0 and Input.is_action_pressed("brake")
 	var lit := GameManager.has_story_flag("ice_cave_blue_lantern_relit")
 	_lamp_focus = move_toward(_lamp_focus, 1.0 if surveying and lit else 0.0, delta * 2.5)
+	# The broken lake gauge holds a bearing long enough to board the car.
+	# Only the light persists; leaving the brake always restores enemy tracking.
+	if not lit or not GameManager.has_story_flag("highland_wind_trace"):
+		_lamp_memory = 0.0
+	else:
+		_lamp_memory = maxf(_lamp_focus, _lamp_memory - delta * 0.65)
+
+func _process(delta: float) -> void:
+	super._process(delta)
 	_update_cave_darkness_overlay(delta)
 
 func blocks_turret_sight(_at: Vector2) -> bool:
@@ -313,12 +326,35 @@ func _active_resonance() -> Vector4:
 		best = score
 	return light
 
+func _relay_light() -> Vector4:
+	var focus := maxf(_lamp_focus, _lamp_memory)
+	if focus <= 0.0 or _dark_ambush_active:
+		return Vector4.ZERO
+	var eye := _player.global_position
+	for car in _relay_cars:
+		if not car.is_active():
+			continue
+		# Follow the moving glass, but only from a bank of this shaft.
+		var rail: PackedVector2Array = car.survey_track()
+		var near := Geometry2D.get_closest_point_to_segment(eye, rail[0], rail[1])
+		var bank := 1.0 - smoothstep(105.0, 240.0, eye.distance_to(near))
+		if bank <= 0.0:
+			continue
+		var glass := car.get_node("Hanger/BoardingLamp/ReflectedLight") as PointLight2D
+		var view := get_canvas_transform()
+		var center := view * glass.global_position
+		return Vector4(center.x, center.y, 95.0 * view.x.length(), bank * focus * 0.86)
+	return Vector4.ZERO
+
 func _update_cave_darkness_overlay(delta := 0.0) -> void:
 	if _darkness_material == null or not is_instance_valid(_player):
 		return
 	# The duel takes the full court. The old waiting hall only needs a lamp.
 	var in_court := GameManager.current_room_id in ["chain_crucible","rescue_prism_works","rescue_cast_choir"]
-	_darkness_material.set_shader_parameter("chime", _active_resonance())
+	var strike := _active_resonance()
+	if not in_court and strike.w <= 0.0:
+		strike = _relay_light()
+	_darkness_material.set_shader_parameter("chime", strike)
 	var light := 0.0 if _sluices.is_empty() else smoothstep(0.43, 0.94, _sluices[0].lowered)
 	if light > 0.0:
 		var west := _sluices[0].light()
