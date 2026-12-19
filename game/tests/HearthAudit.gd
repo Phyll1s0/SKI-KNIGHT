@@ -97,6 +97,14 @@ func _run() -> void:
 					if not StoryLogManager.is_read(id):
 						StoryLogManager.record_entry(id,id,"灯火","山脚小屋","记录",false,false)
 			_expect(table.has_node("Colophon"), "the last page binds at the table without a reload")
+			var book := get_tree().get_first_node_in_group("story_log_ui") as StoryLog
+			book.open_log("home_negatives")
+			var letter := book._detail_body
+			_expect(book._print.visible and letter.pages.size() == 1
+					and letter.get_content_height() <= letter.size.y
+					and book._print.position.y + book._print.size.y * book._print.scale.y < letter.position.y,
+					"the sixth print and its caption share the final leaf")
+			book.close_log()
 		await _leave()
 	var slot := SaveSystem.read_slot(SaveSystem.active_slot)
 	SaveSystem.apply_progress(slot,true)
