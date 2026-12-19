@@ -13,6 +13,7 @@ const DUSK := Color("#b7c3e5")
 const NIGHTFALL := Color("#849bd4")
 var reunion := false
 var homeward := false
+var surface: PackedVector2Array
 
 func snow_color() -> Color:
 	return NIGHTFALL if reunion else (DUSK if homeward else DAY)
@@ -34,23 +35,34 @@ func _ready() -> void:
 
 func _draw() -> void:
 	var twilight := Color("#cbd3fa") if homeward and not reunion else Color.WHITE
-	draw_texture_rect(NIGHT if reunion else HOMES, Rect2(-350, -22, 1980, 828), false, twilight)
+	draw_texture_rect(NIGHT if reunion else HOMES, Rect2(-1448, -125, 2896, 987), false, twilight)
 
 func _draw_street(street: Node2D) -> void:
 	# Let the swept road cover the bottoms of the drifts. Leave the door,
 	# the two sets of steps and the bell wire clear.
 	var snow := snow_color()
-	street.draw_texture_rect_region(DRIFTS, Rect2(-271, STREET - 47, 386, 53), BANK, snow)
+	street.draw_texture_rect_region(DRIFTS, Rect2(-1360, surface[0].y - 47, 420, 53), BANK, snow)
+	for i in range(2, surface.size() - 2):
+		var edge := surface[i + 1] - surface[i]
+		street.draw_set_transform(surface[i], edge.angle())
+		if i in [3, 5, 7]:
+			street.draw_texture_rect_region(DRIFTS, Rect2(0, -20, edge.length(), 24), GRASS, snow)
+		street.draw_texture_rect_region(DRIFTS, Rect2(0, -2, edge.length(), 14), TRACKS, Color(snow, 0.6))
+	street.draw_set_transform(Vector2.ZERO)
 	street.draw_texture_rect_region(DRIFTS, Rect2(140, STREET - 24, 345, 30), GRASS, snow)
 	street.draw_texture_rect_region(DRIFTS, Rect2(481, STREET - 16, 315, 22), GRASS, snow)
 	street.draw_texture_rect_region(DRIFTS, Rect2(785, STREET - 38, 312, 43), BANK, snow)
 	street.draw_texture_rect_region(DRIFTS, Rect2(1070, STREET - 20, 298, 25), GRASS, snow)
-	var top := PackedVector2Array([Vector2(-350,STREET),Vector2(1340,STREET)])
-	var rock := PackedVector2Array([top[0],top[1],Vector2(1340,928),Vector2(-350,928)])
 	var face := Color("#64789f") if reunion else (Color("#8394b7") if homeward else Color("#aebdce"))
-	street.draw_colored_polygon(rock, face,
-		PackedVector2Array([Vector2(0,0.18),Vector2(1,0.18),Vector2(1,1),Vector2(0,1)]), FIRN.SECTION)
-	FIRN.crest(street, top, 68, snow)
+	# The same edge drives the powder, the ice underneath and the skis.
+	var rock := surface.duplicate()
+	rock.append(Vector2(surface[-1].x, 930))
+	rock.append(Vector2(surface[0].x, 930))
+	var uv := PackedVector2Array()
+	for point in rock:
+		uv.append(Vector2(inverse_lerp(surface[0].x, surface[-1].x, point.x), inverse_lerp(433, 930, point.y)))
+	street.draw_colored_polygon(rock, face, uv, FIRN.SECTION)
+	FIRN.crest(street, surface, 68, snow)
 	var print_tint := Color(snow, 0.64)
 	street.draw_texture_rect_region(DRIFTS, Rect2(36, STREET - 2, 435, 16), TRACKS, print_tint)
 	if homeward:

@@ -1,10 +1,38 @@
 extends "res://tests/FirstAscentAudit.gd"
 
-# Keep the same hands-off line from the front door to the bottom of the pass.
+# Take the optional bell route, then coast to the bottom of the pass.
 # The trap must be visible before the lip, and still bite if we never jump.
 func _run() -> void:
 	if not await _start_journey(): return
 	_expect(not rider.snow_underfoot, "no spray on the cabin floor")
+	await _frames(110)
+	_expect(InteractionFocus.idle_caption == "移动", "wait for the skier before offering movement")
+	if not await _cross_pass("EndingVillage"): return
+	_expect(rider.position.x < -900, "the cabin opens onto the west shelf")
+	_hold([KEY_D])
+	await _frames(54)
+	_expect(InteractionFocus.idle_caption == "刹车", "brake on the descent")
+	await _stop_at(0)
+	_expect(InteractionFocus.idle_caption == "跳跃", "jump at the woodpile")
+	for x in [212, 552]:
+		_hold([KEY_D, KEY_SPACE])
+		await _frames(25)
+		await _stop_at(x)
+		print("VILLAGE_STEP ", rider.position)
+		_expect(rider.position.y < 585, "land above street level")
+	await _stop_at(685)
+	_expect(InteractionFocus.idle_caption == "挥剑", "blade near the bell")
+	_hold([KEY_D, KEY_J])
+	await _frames(4)
+	_hold([KEY_S])
+	await _frames(12)
+	var village := rider.get_parent()
+	_expect(absf(village.get_node("AnswerBell").swing) > 0.1, "the blade sets the bell swinging")
+	await _frames(68)
+	for lamp in village.get_node("VillageSignalWire").get_children():
+		_expect(not lamp.lit and lamp.modulate == Color.WHITE, "practice leaves no station lit")
+	_expect(GameManager.has_story_flag("first_village_chime"), "answer the practice bell")
+	_expect(not GameManager.has_story_flag("home_bell_answered") and not StoryLogManager.is_read("rescue_village_reply"), "leave the homecoming intact")
 	if not await _cross_pass("TestMap"): return
 	var map := rider.get_parent()
 	var cam := rider.get_node("Camera2D") as Camera2D

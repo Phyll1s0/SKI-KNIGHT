@@ -11,6 +11,7 @@ const _RETURN_LAMP := preload("res://scripts/systems/ReturnLamp.gd")
 const Lantern := preload("res://scripts/systems/PassLantern.gd")
 const Foothills := preload("res://scripts/systems/FoothillVista.gd")
 const _HOME_LIGHT := "门虚掩着。炉火的光落在我的两块雪板之间。"
+const POSTS := Vector2(48, 436)
 
 var _reply: Tween
 var _lamps: Array[_RETURN_LAMP] = []
@@ -25,11 +26,13 @@ func _ready() -> void:
 		GameManager.set_story_flag("village_departure")
 	$ReturnToPass.chapter_entry = not GameManager.is_room_discovered($ReturnToPass.target_scene, "training_yard")
 	super._ready()
-	$Player/Camera2D.limit_left = -322
+	$Player/Camera2D.limit_left = -1420
+	$Player/Camera2D.reset_smoothing()
 	preload("res://scripts/systems/SignalArch.gd").village_gate($ReturnToPass)
 	GameManager.enter_room(scene_file_path, "ending_village", "山脚村庄")
 	var vista := Foothills.new()
 	vista.name = "Foothills"
+	vista.surface = $Ground/Col.polygon.slice(0, -2)
 	vista.homeward = GameManager.has_story_flag("descent_homecoming_complete")
 	vista.reunion = Foothills.aurora_visible()
 	if vista.reunion:
@@ -44,7 +47,12 @@ func _ready() -> void:
 	_hang_station_lamps()
 	if not GameManager.has_story_flag("descent_homecoming_complete"):
 		$ReplyLedger.queue_free()
-		$AnswerBell.queue_free()
+		$AnswerBell.position.x = 741
+		_player.attack_performed.connect(_try_call)
+		if SceneManager.get_spawn_point_name() == "FromHome" and not GameManager.is_room_discovered($ReturnToPass.target_scene, "training_yard"):
+			var practice := preload("res://scripts/ui/IntroCabinTutorial.gd").new()
+			practice.outdoors = true
+			add_child(practice)
 		var has_lights := _RETURN_LAMP.FLAGS.any(GameManager.has_story_flag)
 		if GameManager.has_story_flag("boss1_defeated") or has_lights:
 			$GuideNpc.dialogue_text = ("山腰亮起灯那会儿，村里人都推开了窗。" if has_lights else "第一道锁松开那会儿，山口的风都轻了。") + "路上风大，歇口气再走。"
@@ -56,6 +64,8 @@ func _ready() -> void:
 			$SmithNpc.dialogue_text = "板刃刚磨过。回来时，我听听它过雪的声音。"
 			$ChildNpc.dialogue_text = "山上要是有人回铃，在这里也听得见吗？"
 		for npc in [$GuideNpc,$SmithNpc,$ChildNpc]: npc.response_flag = ""
+		if GameManager.has_story_flag("first_village_chime") and not has_lights:
+			$ChildNpc.dialogue_text = "刚刚那两声，我听见啦！"
 		return
 	const Fate := preload("res://scripts/systems/SummitFate.gd")
 	if GameManager.has_story_flag(Fate.NIGHT):
@@ -88,6 +98,14 @@ func _try_call(at: Vector2, _flow: float) -> void:
 	_reply.tween_interval(0.07)
 	_reply.tween_callback($AnswerBell.strike.bind(0.56 * _player._facing))
 	_reply.tween_callback(SoundManager.play_home_bell.bind(false))
+	if not GameManager.has_story_flag("descent_homecoming_complete"):
+		GameManager.set_story_flag("first_village_chime")
+		$ChildNpc.dialogue_text = "刚刚那两声，我听见啦！"
+		for i in _lamps.size():
+			_reply.tween_callback(_flash.bind(i))
+			_reply.tween_interval(0.13)
+		_reply.tween_callback(SoundManager.play_home_bell.bind(true))
+		return
 	_reply.tween_interval(1.04)
 	var signal_known := StoryLogManager.is_read("under_lake_signal")
 	if signal_known:
@@ -184,17 +202,20 @@ func _build_intro_quote() -> String:
 
 func _seat_village(vista: Foothills) -> void:
 	const Contact := preload("res://scripts/systems/SnowContact.gd")
+	$LogBench.add_child($EavesStep/WoodStore.duplicate())
 	# Offsets from each sprite's centre to its load-bearing feet. Keeping
 	# drifts and light under the memorials respects their discovery state.
 	for base in [
-		[$HomeDoor, -126, 430], [$EavesStep, 60, 124],
-		[$ReplyBalcony, 34, 62], [$ReplyBalcony, 308, 62],
+		[$HomeDoor, -126, 430], [$EavesStep, 60, 124], [$LogBench, 60, 124],
+		[$ReplyBalcony, POSTS.x, 76], [$ReplyBalcony, POSTS.y, 76],
 		[$ReturnToPass, -73, 46], [$ReturnToPass, 73, 46],
 		[$TrailblazerBanner, -14, 32], [$MentorLantern, -13, 36], [$LockkeeperMemorial, 0, 87],
 		[$GuideNpc, 3, 37], [$SmithNpc, 3, 43], [$ChildNpc, -3, 27],
 	]:
 		var owner_node: Node2D = base[0]
 		var foot := Vector2(owner_node.position.x + base[1], Foothills.STREET)
+		if owner_node == $HomeDoor:
+			foot.y = vista.surface[0].y
 		var bank := Contact.drift(owner_node, Transform2D(0, to_global(foot)), base[2])
 		bank.z_as_relative = false
 		bank.z_index = 0
@@ -217,8 +238,8 @@ func _hang_station_lamps() -> void:
 	wire.default_color = Color("#8d7252")
 	wire.z_index = -4
 	add_child(wire)
-	var start: Vector2 = $ReplyBalcony.position + Vector2(35, 36)
-	var end: Vector2 = $ReplyBalcony.position + Vector2(310, 36)
+	var start: Vector2 = $ReplyBalcony.position + Vector2(POSTS.x, 36)
+	var end: Vector2 = $ReplyBalcony.position + Vector2(POSTS.y, 36)
 	wire.add_point(start)
 	var replies := PackedStringArray()
 	for i in range(_RETURN_LAMP.FLAGS.size()):
