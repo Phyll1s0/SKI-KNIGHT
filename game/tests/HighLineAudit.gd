@@ -6,6 +6,8 @@ extends "res://tests/SkiTraversalAudit.gd"
 const Circuit := preload("res://scripts/patrol/RidgeCircuit.gd")
 const Hill := preload("res://scripts/patrol/RidgeSide.gd")
 const Land := preload("res://scripts/patrol/Relief.gd")
+const Lantern := preload("res://scripts/patrol/ReturnLantern.gd")
+const Lines := preload("res://scripts/patrol/HighLines.gd")
 const Deck := preload("res://scripts/systems/SnowCrossing.gd")
 const Player := preload("res://scenes/player/Player.tscn")
 const Books := [
@@ -19,6 +21,8 @@ var sounded := 0
 var sealed := 0
 var singers := 0
 var bridges := 0
+var replies := 0
+var spurs := 0
 
 
 func _ready() -> void:
@@ -33,6 +37,8 @@ func _check_lines() -> void:
 		var book = source.new()
 		for room in book.routes.values():
 			_survey(room)
+			if room.category == book.HIDDEN and room.ports.size() == 1:
+				await _return_trip(book, room)
 			if room.category != book.MAIN:
 				continue
 			_expect(room.has("run"), room.id + " missing upper line")
@@ -53,6 +59,8 @@ func _check_lines() -> void:
 				if book.chapter == 2:
 					await _ride(room, way, 18, true)
 	_expect(lines == 56 and bridges == 11 and singers == 3, "main lines, ice spans and optional songs")
+	_expect(replies == 12, "missing return lamps: %s" % replies)
+	_expect(spurs == Lines.SPURS.size(), "not all side rises have a hook")
 	_expect(sounded >= 7 and sealed == 40, "rhythm approaches and defended purses")
 	print("HIGH_LINES ", lines, " ICE ", bridges, " MOON ", singers, " SENTRIES ", sealed, " RHYTHM ", sounded)
 	await _frames(120)
@@ -62,6 +70,18 @@ func _check_lines() -> void:
 
 
 func _survey(room: Dictionary) -> void:
+	if Lines.SPURS.has(room.id):
+		var hook: float = Lines.SPURS[room.id]
+		for bend in room.sections:
+			if bend.has("rise") and is_equal_approx(bend.start + bend.rise.x, hook):
+				spurs += 1
+		var rise := 0.0
+		for step in range(400, 1201, 100):
+			rise = maxf(rise, Land.foot(room.ground, hook).y - Land.foot(room.ground, hook + step).y)
+		_expect(rise > 100 and not (room.stops + room.ports).any(func(s): return absf(s.place.x - hook) < 760),
+				"clear approach to a real climb: " + room.id)
+		if room.has("score"):
+			_expect(hook < room.score.x - 300 or hook > room.score.y + 300, "bell in a puzzle: " + room.id)
 	var here := 0
 	for item in room.stops:
 		if item.has("notes"):
@@ -76,6 +96,69 @@ func _survey(room: Dictionary) -> void:
 					_expect(absf(guard.place.x-item.place.x) >= 4000, room.id + " breathing space at keeper")
 	if room.category == Hill.Book.MAIN:
 		_expect(here > 0, room.id + " unstaffed")
+
+
+func _return_trip(book, room: Dictionary) -> void:
+	_expect(Lantern.POSTS.has(room.id), "blind branch without a way back: " + room.id)
+	if not Lantern.POSTS.has(room.id):
+		return
+	var key: String = Lantern.POSTS[room.id][0]
+	_expect(room.stops.any(func(stop): return stop.flag == key), "missing local cargo: " + key)
+	var hill := Hill.new()
+	hill.world = Circuit.new()
+	hill.position = room.origin
+	hill.route = room
+	hill.book = book
+	hill.ground = room.ground
+	hill.set_process(false)
+	add_child(hill)
+	hill.add_child(Hill.snowline(Land.bedrock(room.ground)))
+	var rider := Player.instantiate() as CharacterBody2D
+	Circuit.prepare_runner(rider)
+	hill.add_child(rider)
+	hill.rider = rider
+	Lantern.mount(hill)
+	for post in hill.activities:
+		var lamp := post.obj as Lantern
+		if room.has("score"):
+			_expect(post.pos.x < room.score.x - 300 or post.pos.x > room.score.y + 300,
+					"lantern in a bell phrase: " + key)
+		_expect(not lamp.lit and is_zero_approx(lamp._reflection.energy), "too early: " + key)
+		_expect(absf(lamp.position.y + 73 - Land.foot(room.ground, post.pos.x - 54).y) < 1,
+				"detached lantern: " + key)
+	GameManager.set_story_flag(key)
+	for post in hill.activities:
+		var lamp := post.obj as Lantern
+		var x: float = post.pos.x
+		var label := "%s at %d" % [room.id, x]
+		_expect(lamp.lit and not lamp.passed, "unlit on return: " + label)
+		rider.travel_rescue_passage(hill.to_global(Land.foot(room.ground, x + 362)) + Vector2.UP * 26)
+		var hp: int = rider.hp
+		await _frames(6)
+		Input.action_press("move_left")
+		rider.velocity.x = 200
+		_expect(not lamp.pass_under(Vector2.DOWN * 24), "not on the way in: " + label)
+		rider.velocity.x = -200
+		rider._brake_held = true
+		_expect(not lamp.pass_under(Vector2.DOWN * 24), "respect brakes: " + label)
+		rider._brake_held = false
+		rider._hurt_control_timer = 0.05
+		_expect(not lamp.pass_under(Vector2.DOWN * 24), "respect recoil: " + label)
+		rider.velocity = Vector2.ZERO
+		for frame in 127:
+			if rider.position.x < x - 70: break
+			await get_tree().physics_frame
+		_expect(lamp.passed and rider.wax_remaining > 1.8 and rider.velocity.x < -155 and rider.hp == hp,
+				"clean inbound pass: " + label)
+		_expect(not lamp.pass_under(Vector2.DOWN * 24), "no repeat: " + label)
+		Input.action_release("move_left")
+		if book.chapter == 4:
+			_expect(hill.world.heat > 0, "lost the light: " + label)
+		replies += 1
+	GameManager.set_story_flag(key, false)
+	hill.world.free()
+	hill.queue_free()
+	await _frames(2)
 
 
 func _ride(room: Dictionary, way: int, hold := 18, glide_ice := false) -> void:

@@ -149,6 +149,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 			loading_bay = book.right(route) - 239.0
 			if GameManager.has_story_flag(feature.flag):
 				_park_sled()
+	preload("res://scripts/patrol/ReturnLantern.gd").mount(self)
 	for index in route.sections.size():
 		_paint_bend(index)
 	if route.has("run"):
@@ -693,7 +694,8 @@ func _decorate(index: int) -> void:
 			Timber.yard(self, ground, x, Timber.LOGS, 96 if section.west else 78)
 		return
 	if book.chapter == 1 and route.id in ["post_incline", "lantern_crane"] and index in [1, 4]:
-		Timber.yard(self, ground, x, Timber.BASKET, 198)
+		var berth := x - 225 if section.has("rise") and section.rise.x < 360 else x
+		Timber.yard(self, ground, berth, Timber.BASKET, 198)
 	elif book.chapter == 1 and route.id in ["timber_cut", "saw_bridge", "sled_shop"] and index % 3 == 0:
 		Timber.yard(self, ground, x, Timber.LOGS, 114)
 	elif book.chapter == 1:
@@ -732,8 +734,10 @@ func _decorate(index: int) -> void:
 			-6
 		)
 		crag.flip_h = shape % 2 == 0
-	if shape % 4 == 0:
-		_lantern(x + 185, 124)
+	var shelf := x + 185
+	if shape % 4 == 0 and not activities.any(func(a): return absf(a.pos.x - shelf) < 260) \
+			and not (route.ports + route.stops).any(func(s): return absf(s.place.x - shelf) < 230):
+		_lantern(shelf, 124)
 	if section.has("steps") or section.has("bridge") or section.has("lower"):
 		return
 	for u: float in [0.19, 0.68] if shape % 2 == 0 else [0.34, 0.81]:
@@ -807,6 +811,10 @@ func _physics_process(dt: float) -> void:
 		if check.kind in ["rise", "spring", "vent", "sail", "hammer"] or absf(delta.x) > 410:
 			continue
 		var speed := absf(rider.velocity.x)
+		if check.kind == "return":
+			if check.obj.pass_under(delta) and book.chapter == 4:
+				world.heat = 7.0
+			continue
 		if check.kind == "flag":
 			if check.get("down",false): continue
 			if absf(delta.x) > 67:

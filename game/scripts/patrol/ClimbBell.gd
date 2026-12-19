@@ -14,18 +14,25 @@ var _speed := 0.0
 var _heading := 1
 var _gold: CPUParticles2D
 var _reflection: PointLight2D
+var _steady := 0.39
+var _afterglow: Tween
 
 
 static func hang(host: Node2D, player: CharacterBody2D, bed: PackedVector2Array, x: float,
 		chapter: int, span := 1050.0) -> Node2D:
 	var bell := new()
-	bell.rider = player
-	bell.region = chapter
-	bell.reach = span
-	bell.position = Vector2(x, Contour.height_at(bed, x - 54.0) - 73.0)
-	bell.z_index = -1
-	host.add_child(bell)
+	bell._place(host, player, bed, x, chapter, span)
 	return bell
+
+
+func _place(host: Node2D, player: CharacterBody2D, bed: PackedVector2Array, x: float,
+		chapter: int, span: float) -> void:
+	rider = player
+	region = chapter
+	reach = span
+	position = Vector2(x, Contour.height_at(bed, x - 54.0) - 73.0)
+	z_index = -1
+	host.add_child(self)
 
 
 func _draw_bronze() -> void:
@@ -45,7 +52,7 @@ func _ready() -> void:
 		if region == 4:
 			const Light := preload("res://scripts/systems/PassLantern.gd")
 			bronze.modulate = Color("#8de4ff")
-			_reflection = Light.spill(self, Vector2(0, 32), Vector2(194, 186), Light.BLUE, 0.39, -9, -1)
+			_reflection = Light.spill(self, Vector2(0, 32), Vector2(194, 186), Light.BLUE, _steady, -9, -1)
 	set_physics_process(false)
 
 
@@ -60,12 +67,19 @@ func _contact(area: Area2D) -> void:
 		return
 	strike(0.68 * facing)
 	if _reflection:
-		_reflection.energy = 1.24
-		create_tween().tween_property(_reflection, "energy", 0.39, 0.86)
+		_flash()
 	if region == 1:
 		SoundManager.play_home_bell(false)
 	else:
 		SoundManager.play_pipe([0, 2, 1, 4][region - 2])
+
+
+func _flash() -> void:
+	if _afterglow:
+		_afterglow.kill()
+	_reflection.energy = 1.24
+	_afterglow = create_tween()
+	_afterglow.tween_property(_reflection, "energy", _steady, 0.86)
 
 
 # The yard scores a lesson separately, but the skis feel the same impulse.
