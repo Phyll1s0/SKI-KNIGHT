@@ -206,6 +206,8 @@ func _draw_loadout() -> void:
 	var step := _pitch()
 	var start := Vector2(step*0.5, _belt.size.y*0.5)
 	var radius := minf(29.0,step*0.38)
+	var clasps := SnowOathManager.earned_clasps()
+	var first_clasp := capacity - clasps.size()
 	for i in maxi(capacity,used):
 		var p := start + Vector2.RIGHT*i*step
 		var hue := WARNING if i >= capacity else (GOLD if i < used else Color("#718791"))
@@ -214,6 +216,11 @@ func _draw_loadout() -> void:
 		_belt.draw_circle(p,radius,Color("#0a1822"),true,-1,true)
 		_belt.draw_arc(p,radius,0,TAU,56,hue,1.4,true)
 		FOLIO.lozenge(_belt,p,4.0,hue)
+		if i >= first_clasp and i < capacity:
+			var rim: Color = clasps[i - first_clasp].rim
+			for angle in [-PI / 2, PI / 2]:
+				_belt.draw_arc(p,radius+3,angle-0.93,angle+0.93,24,rim,2.0,true)
+				FOLIO.lozenge(_belt,p+Vector2.from_angle(angle)*(radius+3),3.5,rim)
 	var slot := 0
 	for id in _pending_equipped:
 		var cost: int = SnowOathManager.get_definition(id).cost

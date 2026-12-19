@@ -363,6 +363,7 @@ func rime() -> void:
 	await door("flood_lamp")
 	if complete:
 		await door("lamp_well")
+		await _chime("lamp_well", "小大大")
 		await use("lamp_glove")
 		await door("flood_lamp")
 	await door("standpipe")
@@ -411,8 +412,10 @@ func abbey(miss_vane := false) -> void:
 		await door("slack_hall")
 	if complete:
 		await door("fold_closet")
+		await _chime("fold_closet", "大大小小")
 		await use("inverted_sails")
 		await door("blue_transom")
+		await _chime("blue_transom", "小大小大")
 		await use("abbey_prism")
 		await door("slack_hall")
 	await door("wind_vane_room")
@@ -478,6 +481,7 @@ func fault() -> void:
 	await door("drawbar")
 	if complete:
 		await door("hammer_crypt")
+		await _chime("hammer_crypt", "大大小大")
 		await use("forge_witness")
 		await door("drawbar")
 	await coast(map.active.route.width - 265)
@@ -516,7 +520,9 @@ func lune() -> void:
 	await door("dawn_scope")
 	if complete:
 		await door("shadow_box")
+		await _chime("shadow_box", "小大小小大")
 		await door("moon_eye")
+		await _chime("moon_eye", "大大小小大大")
 		await use("plate_lune")
 		await door("dawn_scope")
 	await door("shadow_cup")
@@ -833,6 +839,7 @@ func organ_stop() -> void:
 	await door("stop_box")
 	await use("purse_stop_box")
 	await use("reed_stopper")
+	await _chime("stop_box", "小小大大小")
 	await door("bass_court")
 	await signal_pass("bronze_two")
 	await door("prayer_reed")
@@ -888,6 +895,7 @@ func bronze_eclipse() -> void:
 	await door("ore_petal")
 	await use("sun_brace")
 	await door("iris_slit")
+	await _chime("iris_slit", "大小小大小")
 	await use("sun_seed")
 	await use("purse_iris_slit")
 	await door("vesper_dam")
@@ -971,6 +979,7 @@ func vault(key: String) -> void:
 
 func earthshine() -> void:
 	await door("return_glow")
+	await _chime("return_glow", "小大大小大小")
 	await use("moon_dust")
 	await door("copper_arc")
 	await door("silver_claw")

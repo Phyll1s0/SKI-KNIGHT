@@ -31,6 +31,31 @@ func _bonuses() -> Array:
 	]
 
 
+func _deep_wax() -> void:
+	# Start from the original two free passes, with both early wax cakes spent.
+	GameManager.gold = 240
+	GameManager.set_story_flag("twin_lamp_well_tuned")
+	_expect(EquipmentManager.parts_available(BOARD) == 0, "a solved lock is not a claimed part")
+	GameManager.set_story_flag("twin_lamp_well")
+	_expect(not EquipmentManager.refit(BOARD) and GameManager.gold == 240 and
+		Pack.contents().wax.amount == 1, "keep the first cake until a second is ready")
+	GameManager.set_story_flag("twin_fold_closet")
+	_expect(EquipmentManager.refit(BOARD) and EquipmentManager.refit_bonus(BOARD) == 38 and
+		GameManager.gold == 150 and not Pack.contents().has("wax"), "two cakes and 90 gold")
+	for flag in ["twin_stop_box", "twin_hammer_crypt"]:
+		GameManager.set_story_flag(flag)
+	_expect(not EquipmentManager.refit(BOARD) and Pack.contents().wax.amount == 2, "last pass needs three")
+	GameManager.set_story_flag("twin_shadow_box")
+	GameManager.gold = 149
+	_expect(not EquipmentManager.refit(BOARD) and GameManager.gold == 149 and
+		Pack.contents().wax.amount == 3, "do not spend wax when one coin short")
+	GameManager.add_gold(1)
+	_expect(EquipmentManager.refit(BOARD) and GameManager.gold == 0, "pay exactly 150 for the final pass")
+	SaveSystem.apply_progress(SaveSystem._read_slot(), true)
+	_expect(not EquipmentManager.refit(BOARD) and EquipmentManager.refit_bonus(BOARD) == 45 and
+		not Pack.contents().has("wax"), "no stock or extra rank after reload")
+
+
 func _gear_roundtrip() -> void:
 	# The starter board has wax but no shop speed bonus.
 	EquipmentManager.equip(BOARD)
@@ -363,7 +388,7 @@ func _run() -> void:
 			else:
 				GameManager.set_story_flag(cache.cache_id)
 			_expect(GameManager.has_story_flag(cache.cache_id), "collected " + cache.cache_id)
-	_expect(sources.size() == 8, "all eight parts are in the campaign")
+	_expect(sources.size() == 8, "eight parts outside the bell rooms")
 	for slot: EquipmentManager.Slot in EquipmentManager.REFITS:
 		if slot != BOARD:
 			EquipmentManager.unequip(slot)
@@ -376,7 +401,7 @@ func _run() -> void:
 			_expect(fee > 0 and not EquipmentManager.refit(slot) and EquipmentManager.parts_available(slot) == 1, "keep the part without the fee")
 			GameManager.add_gold(1)
 		var before := GameManager.gold
-		_expect(EquipmentManager.refit(slot) and not EquipmentManager.refit(slot), "two ranks maximum")
+		_expect(EquipmentManager.refit(slot) and not EquipmentManager.refit(slot), "no third pass with only two parts")
 		_expect(GameManager.gold == before - fee, "charge once on success")
 	_expect(EquipmentManager.refit_bonus(BOARD) == 30 and is_equal_approx(EquipmentManager.knockback_received_multiplier(), 0.3), "control and knockback")
 	_expect(is_equal_approx(EquipmentManager.attack_range_bonus(), 0.2) and not EquipmentManager.has_lighting(), "reach does not grant lighting")
@@ -390,6 +415,7 @@ func _run() -> void:
 	_expect(p._get_incoming_damage_value(8, "冰球炮弹") == 8, "drop suspends lining")
 	EquipmentManager.equip(SUIT)
 	_expect(EquipmentManager.refit_bonus(SUIT) == 2, "recovery restores lining")
+	_deep_wax()
 	_gear_roundtrip()
 	await _check_fitted_pages()
 	SceneManager.go_to(target, "FromCabin", true)

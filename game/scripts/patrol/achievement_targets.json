@@ -15,7 +15,10 @@
 			"purse_spare_axle",
 			"purse_stop_box",
 			"purse_west_heat",
-			"twin_blue_log"
+			"twin_blue_log",
+			"twin_hammer_crypt",
+			"twin_iris_slit",
+			"twin_stop_box"
 		],
 		"rooms": [
 			"air_strut",
@@ -148,6 +151,9 @@
 			"purse_white_bow",
 			"star_station",
 			"twin_broken_eye",
+			"twin_moon_eye",
+			"twin_return_glow",
+			"twin_shadow_box",
 			"two_poles",
 			"waxing_dial"
 		],
@@ -214,6 +220,7 @@
 			"rill_race",
 			"rime_gauge",
 			"tidal_clock",
+			"twin_lamp_well",
 			"twin_skiff_hold"
 		],
 		"rooms": [
@@ -276,6 +283,8 @@
 			"rescue_kite",
 			"spare_lining",
 			"tattered_sleeve",
+			"twin_blue_transom",
+			"twin_fold_closet",
 			"twin_vanes",
 			"twin_weather_cock",
 			"woven_shelter"

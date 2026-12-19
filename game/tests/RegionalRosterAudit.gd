@@ -88,7 +88,7 @@ func _side_roads(stage: String) -> void:
 		_expect(sentries == purses and purses <= 1, room.id + " one sentry per purse")
 		_expect(here - sentries > 0 and here - sentries <= 3, room.id + " independent side patrols")
 	_expect(camps == 1 and guards == 1, stage + " one side fire and one optional sentinel")
-	_expect(coffers == 9, stage + " eight wayside purses and a hidden lockbox")
+	_expect(coffers == 8 + mini(book.chapter, 4), stage + " eight purses and hidden lockboxes")
 	print("SIDE_ROSTER ", stage, " rooms=", rooms, " foes=", marks.size(), " fires=", camps)
 	get_tree().current_scene = self
 	map.free()
@@ -103,6 +103,8 @@ func _check_coffer(map, room: Dictionary, task: Dictionary) -> void:
 	var box = map.active.marks[task.flag]
 	_expect(box.can_focus() and not box._opened, task.flag + " reachable on skis")
 	var gold := GameManager.gold
+	var wax := EquipmentManager.parts_available(EquipmentManager.Slot.SNOWBOARD)
+	var clasps := SnowOathManager.earned_clasps().size()
 	if task.tune.is_empty():
 		var sentry := "sentry_" + str(room.id)
 		var actor = map.active.actors.get(sentry)
@@ -127,6 +129,8 @@ func _check_coffer(map, room: Dictionary, task: Dictionary) -> void:
 		box = _reload_coffer(map, box, saved)
 		_expect(box._unlatched() and not box._opened and box.can_focus(),
 			task.flag + " return to a solved but unclaimed box")
+		_expect(wax == EquipmentManager.parts_available(EquipmentManager.Slot.SNOWBOARD) and
+			clasps == SnowOathManager.earned_clasps().size(), task.flag + " nothing paid before opening")
 	box.use_focused()
 	box.use_focused()
 	var archive := SaveSystem.read_slot(SaveSystem.active_slot)
@@ -137,6 +141,11 @@ func _check_coffer(map, room: Dictionary, task: Dictionary) -> void:
 	_expect(box._opened and not box.can_focus() and archive.story_flags.get(task.flag, false),
 		task.flag + " stays open")
 	_expect(GameManager.gold == gold + task.gold and archive.gold == GameManager.gold, task.flag + " paid once and saved")
+	var has_wax := not EquipmentManager.part_for_cache(task.flag).is_empty()
+	_expect(EquipmentManager.parts_available(EquipmentManager.Slot.SNOWBOARD) == wax + int(has_wax),
+		task.flag + " wax paid once")
+	_expect(SnowOathManager.earned_clasps().size() == clasps + int(task.flag in SnowOathManager.SOCKETS),
+		task.flag + " clasp paid once")
 
 func _reload_coffer(map, box, archive: Dictionary):
 	var task: Dictionary = box.data

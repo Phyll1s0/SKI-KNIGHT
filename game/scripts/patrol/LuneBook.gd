@@ -371,6 +371,12 @@ func _init() -> void:
 	watched_purse(routes.white_bow, 6, 0.4, 19, "GaleFalcon", -380)
 	strongbox(routes.broken_eye, 5, 0.4, 24, "大小大小大", "最后的值夜信",
 		"大钟先响，小钟接上。这样两遍，末了再一声大钟。")
+	strongbox(routes.shadow_box, 1, 0.72, 45, "小大小小大", "背月的脚印",
+		"小钟领路，大钟跟上。再走两声小钟，一声大钟。")
+	strongbox(routes.moon_eye, 0, 0.8, 90, "大大小小大大", "镜背的夹信",
+		"来去都是两声大钟。站在镜子跟前，我听见两声小钟。")
+	strongbox(routes.return_glow, 1, 0.24, 52, "小大大小大小", "寄往山下",
+		"小钟起头，大钟两声。余下三声，小、大、小，是家里的回信。")
 
 	run_home("flag_fall", "旧旗雪脊", Vector2(5.29, 4.84), "old_summit", "old_mark", "pale_caldera", 6,
 		[bend(Land.MORAINE, CREST), bend(Land.WAVE, POSTS)])

@@ -103,6 +103,11 @@ func use_focused() -> void:
 	_opened = true
 	GameManager.set_story_flag(data.flag)
 	_refresh()
+	var part := EquipmentManager.part_for_cache(data.flag)
+	if not part.is_empty():
+		NotificationManager.show_item_acquired(part, "")
+	elif data.flag in SnowOathManager.SOCKETS:
+		NotificationManager.show_item_acquired(SnowOathManager.SOCKETS[data.flag].name, "", "誓位 +1")
 	if data.gold > 0:
 		GameManager.award_keeper_gold(data.gold, get_parent(), global_position + Vector2.UP * 46)
 	SoundManager.play_pickup()

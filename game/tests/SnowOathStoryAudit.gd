@@ -116,6 +116,28 @@ func _test_definitions_capacity_and_effects() -> void:
 	for rank in [4, 5, 9, 10, 11]:
 		GameManager.player_level = rank
 		_expect(SnowOathManager.get_capacity() == (7 if rank < 5 else (8 if rank < 10 else 9)), "level milestones")
+	GameManager.player_level = 10
+	GameManager.evolution_count = 3
+	GameManager.set_story_flag("twin_blue_transom_tuned")
+	_expect(SnowOathManager.get_capacity() == 9, "solving alone does not add a socket")
+	GameManager.set_story_flag("twin_blue_transom")
+	GameManager.set_story_flag("twin_blue_transom")
+	_expect(SnowOathManager.get_capacity() == 10, "first clasp only counts once")
+	GameManager.set_story_flag("twin_return_glow")
+	_expect(SnowOathManager.get_capacity() == 11, "both clasps above the old cap")
+	var full := ["ice_pulse_blade", "long_slope_heart", "frost_break_spike", "ember_knot", "camp_return_rope", "return_edge"]
+	SnowOathManager.deserialize({"equipped": full, "unlocked": full + ["pathfinding_bell"]})
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(SaveSystem.capture_progress()))
+	GameManager.story_flags.clear()
+	SnowOathManager.reset()
+	SaveSystem.apply_progress(saved, true)
+	_expect(SnowOathManager.get_used_capacity() == 11 and not SnowOathManager.set_loadout(full + ["pathfinding_bell"]),
+		"eleven slots survive reload and never accept a twelfth")
+	saved.story_flags = {}
+	saved.snow_oaths = {}
+	SaveSystem.apply_progress(saved, true)
+	_expect(SnowOathManager.get_capacity() == 9 and SnowOathManager.get_used_capacity() == 0, "no clasps leak across slots")
+	GameManager.evolution_count = 0
 	GameManager.player_level = level
 	GameManager.discovered_rooms = {}
 	for oath_id in SnowOathManager.OATH_ORDER:

@@ -312,6 +312,8 @@ func _init() -> void:
 	watched_purse(routes.clock_cut, 6, 0.4, 13, "IceCat", 480)
 	strongbox(routes.skiff_hold, 3, 0.4, 0, "小小大", "船工的家书",
 		"你的小钟响了两声，雾里才传来一声大钟。")
+	strongbox(routes.lamp_well, 1, 0.12, 26, "小大大", "灯芯井的借条",
+		"小钟叫我添油。等大钟响过两遍，就该你值夜了。")
 
 	run_home("red_flume", "赤砂水道", Vector2(1.52, 4.47), "rill_race", "press_gate", "shingle", 4,
 		[bend(Land.WEIR, BRIDGE), bend(Land.BEND, GLIDE)])

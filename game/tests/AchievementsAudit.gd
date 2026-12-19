@@ -136,7 +136,7 @@ func _complete() -> Dictionary:
 	for id in Achievements.survey.targets + Survey.KEEPERS:
 		flags[id] = true
 	for slot in EquipmentManager.REFITS:
-		for rank in range(1, EquipmentManager.MAX_REFIT + 1):
+		for rank in range(1, EquipmentManager.refit_limit(slot) + 1):
 			flags[EquipmentManager._refit_flag(slot, rank)] = true
 	var entries := {}
 	for id in Achievements.survey.pages:
@@ -172,7 +172,7 @@ func _check_slots() -> void:
 	var original := FileAccess.get_sha256(SaveSystem.slot_path(1))
 	Achievements._backfill()
 	_expect(events.is_empty() and Achievements.earned.get("home") == 1, "silent backfill")
-	_expect(Achievements.progress(false).objects == Vector2i(128, 129), "unrelated flags are not spare objects")
+	_expect(Achievements.progress(false).objects == Vector2i(137, 138), "unrelated flags are not spare objects")
 	_expect(not Achievements.earned.has("summit"), "no completion by mixing two saves")
 	_expect(FileAccess.get_sha256(SaveSystem.slot_path(1)) == original, "backfill is read only")
 	SaveSystem.select_slot(5)
