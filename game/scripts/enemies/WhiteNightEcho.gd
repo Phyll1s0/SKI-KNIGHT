@@ -266,10 +266,8 @@ func _shoot(origin: Vector2, aim: Vector2, speed: float, damage: int) -> void:
 	shot.position = origin
 	get_parent().add_child(shot)
 	shot.init(aim)
-	shot.as_frost_edge(FROST if phase == 3 else Figure.TINTS[phase-1].lightened(0.48))
+	shot.as_frost_edge(FROST if phase == 3 else Figure.TINTS[phase-1].lightened(0.48), phase == 3)
 	shot.reply = RiderImpact.Reply.RETURN if phase == 3 else RiderImpact.Reply.LIFT
-	if phase == 3:
-		shot.sprite.scale *= 1.55
 	_echoes = _echoes.filter(is_instance_valid)
 	_echoes.append(shot)
 	SoundManager.play_skill_iceblade()
@@ -482,8 +480,14 @@ func register_player_melee_hit(flow: float) -> bool:
 	return _shatter() if _cracks >= 3 else false
 
 
+func blocks_blade() -> bool:
+	return state == State.TEMPEST and tempest.shell > 0
+
+
 func blade_reply() -> int:
-	return [RiderImpact.Reply.LOW_CUT, RiderImpact.Reply.LIFT, RiderImpact.Reply.RETURN][phase - 1]
+	if phase == 3:
+		return RiderImpact.Reply.REBOUND if blocks_blade() else RiderImpact.Reply.DRIVE
+	return RiderImpact.Reply.LOW_CUT if phase == 1 else RiderImpact.Reply.LIFT
 
 
 func take_posture_damage(amount: int, _point: Vector2) -> bool:
@@ -512,6 +516,8 @@ func _shatter() -> bool:
 	_goal = position.x + signf(gap)*maxf(0,absf(gap)-176)
 	var window := 1.10 if phase == 2 else 1.76
 	_change(State.BREAK,2.10 if move == Move.LAST_EDGE else window)
+	if phase == 2:
+		_weather.calm()
 	_clear_blades()
 	return true
 
@@ -520,7 +526,7 @@ func take_damage(amount: int, from: Vector2 = Vector2.ZERO) -> bool:
 	if not has_solid_body() or amount <= 0:
 		return false
 	if phase == 3 and not tempest.exposed():
-		if tempest.shell > 0:
+		if blocks_blade():
 			tempest.deflect()
 		return false
 	var answer := counter_open

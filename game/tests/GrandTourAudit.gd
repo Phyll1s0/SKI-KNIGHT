@@ -1198,6 +1198,8 @@ func _after_crown() -> bool:
 	const Fate := preload("res://scripts/systems/SummitFate.gd")
 	_expect(GameManager.has_story_flag(Fate.RIFT), "the complete ascent tears the crown open")
 	var court := rider.get_parent()
+	await _frames(180)
+	await _use(3460, "BrokenCrown")
 	for tick in 800:
 		if court.has_node("WhiteNightEcho"):
 			break

@@ -24,7 +24,7 @@ const BREAKER_HEIGHT := 84.0
 const FACETS := 2
 const SPLIT_TIME := 0.23
 const THAW_TIME := 2.40
-enum Mode { FORM, RISE, CORNICE, AVALANCHE, DRAW, VOLLEY, RETURN, OPEN, REVERSE, THAW }
+enum Mode { FORM, RISE, CORNICE, AVALANCHE, DRAW, DRIFT, VOLLEY, RETURN, OPEN, REVERSE, THAW }
 
 var mode := Mode.FORM
 var time := 0.0
@@ -245,7 +245,12 @@ func _shoot() -> void:
 	var gap := _rider.global_position.x-anchor.x
 	# No point-blank spawn. Cutting under the shell baits a relocation instead.
 	if absf(gap) < 222:
-		_enter(Mode.RETURN,1.14 if _thrown>0 else 0.24)
+		# Keep the same stroke, height and remaining shots. Drift towards the
+		# open side, then let the blade visibly form before releasing it.
+		var x := _rider.global_position.x
+		# Even an 850px/s pursuit leaves over 222px after the drift and windup.
+		_to = Vector2(x + (740.0 if x <= CENTER else -740.0), anchor.y)
+		_enter(Mode.DRIFT,0.25)
 		return
 	var sign_x := signf(gap)
 	var speed := 776.0 if _late else 652.0
@@ -315,6 +320,12 @@ func advance(delta: float, enraged: bool, blade_in_flight: bool) -> void:
 				_strike(delta)
 			if t >= 1.0:
 				_draw_back()
+		Mode.DRIFT:
+			anchor = _from.lerp(_to,smoothstep(0,1,t))
+			anchor.y -= sin(t*PI)*72.0
+			if t >= 1.0:
+				_enter(Mode.VOLLEY,5.2)
+				_next = 0.32
 		Mode.VOLLEY:
 			_charge = smoothstep(_next-0.36,_next,time)
 			if time >= _next:
@@ -379,7 +390,7 @@ func _rebound(point: Vector2, strength: float) -> void:
 
 
 func return_edge(from_left: bool) -> bool:
-	if mode not in [Mode.VOLLEY,Mode.RETURN] or shell <= 0:
+	if mode not in [Mode.DRIFT,Mode.VOLLEY,Mode.RETURN] or shell <= 0:
 		return false
 	_crack = _shard(0 if from_left else shell-1)
 	_side = -1.0 if from_left else 1.0

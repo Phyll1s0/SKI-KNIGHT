@@ -42,7 +42,7 @@ func as_wind_seal() -> void:
 
 # A crescent has the same parry and contact rules as a shard. Put the
 # leading rim over the hit circle and let the painted tail trail behind.
-func as_frost_edge(tint: Color) -> void:
+func as_frost_edge(tint: Color, large := false) -> void:
 	_source = "霜刃"
 	sprite.frame = 0
 	sprite.hframes = 1
@@ -53,6 +53,12 @@ func as_frost_edge(tint: Color) -> void:
 	sprite.position = Vector2(-8,0)
 	sprite.scale = Vector2(37,30)/sprite.texture.get_size()
 	sprite.self_modulate = tint
+	if large:
+		sprite.scale *= 1.55
+		# The scene's 6px circle is shared with every ordinary snowball.
+		var circle := CircleShape2D.new()
+		circle.radius = 15.0
+		$Area2D/CollisionShape2D.shape = circle
 
 
 func _physics_process(delta: float) -> void:
@@ -106,8 +112,9 @@ func _strike(id: int) -> void:
 		queue_free()
 		return
 	if hit.land(body, global_position, direction, damage):
-		if body.has_method("returned_frost"):
-			body.returned_frost()
+		if hit.damage > 0:
+			if body.has_method("returned_frost"):
+				body.returned_frost()
+			Achievements.on_return_hit()
 		Sparks.new().play(get_parent(), hit)
-		Achievements.on_return_hit()
 		queue_free()

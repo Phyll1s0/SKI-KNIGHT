@@ -44,7 +44,7 @@ func _land(id: int) -> void:
 			return
 		Sparks.new().play(get_parent(), hit)
 		_hit_count += 1
-		if _hit_count <= pierce:
+		if hit.damage > 0 and _hit_count <= pierce:
 			return
 	else:
 		var frost := Frost.instantiate()

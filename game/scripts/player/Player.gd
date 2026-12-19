@@ -1083,6 +1083,8 @@ func _try_hit_attack_body(id: int) -> void:
 		return
 	var hit := Impact.new()
 	var axis := Vector2(_strike_facing, 0).rotated(attack_area.global_rotation)
+	# A lethal cut can change the opponent's form before the sword recovers.
+	var reply: int = body.blade_reply() if body.has_method("blade_reply") else RiderImpact.Reply.NORMAL
 	if not hit.land(body, global_position, axis, _get_attack_damage_value(), _strike_flow()):
 		return
 	# Holding the brake through a banked cut digs the edges in on contact.
@@ -1094,9 +1096,8 @@ func _try_hit_attack_body(id: int) -> void:
 	if EquipmentManager.has_equipment(EquipmentManager.Slot.HELMET):
 		_collision_hit_set[body] = true
 	hit.heavy = _strike_speed > 0.0 or _strike_flow() >= SnowOathManager.get_snowflow_tier_two_ratio()
-	if _apply_melee_chain_posture(body, hit.damage):
+	if hit.damage > 0 and _apply_melee_chain_posture(body, hit.damage):
 		hit.kind = Impact.Kind.BREAK
-	var reply: int = body.blade_reply() if body.has_method("blade_reply") else RiderImpact.Reply.NORMAL
 	_meet_blade(hit, reply)
 	Sparks.new().play(get_parent(), hit)
 	Achievements.on_cut(hit, _strike_speed > 0.0, _attack_hit_bodies.size())

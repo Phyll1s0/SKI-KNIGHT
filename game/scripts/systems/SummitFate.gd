@@ -78,7 +78,7 @@ static func crown_broken() -> Tier:
 	var tier := qualified()
 	if tier == Tier.AURORA:
 		GameManager.set_story_flag(RIFT)
-	elif tier == Tier.LAMPS:
+	if tier >= Tier.LAMPS:
 		GameManager.set_story_flag(LAMP_DUEL)
 	return tier
 
@@ -90,13 +90,9 @@ static func echo_broken() -> void:
 	GameManager.set_story_flag(RIFT, false)
 
 
-static func needs_duel() -> bool:
-	# A returning skier keeps every previously opened shortcut even on a loss.
-	return GameManager.has_story_flag(RIFT) and not GameManager.has_story_flag(HOME)
-
-
 static func arrive() -> void:
-	if not GameManager.has_story_flag("final_boss_defeated") or needs_duel():
+	# An open rift is an invitation, not a second lock on the descent.
+	if not GameManager.has_story_flag("final_boss_defeated"):
 		return
 	GameManager.set_story_flag(HOME)
 	if GameManager.has_story_flag(LAMP_DUEL) or GameManager.has_story_flag(CLEAR):
