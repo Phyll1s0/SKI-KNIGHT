@@ -312,6 +312,10 @@ func _bait_wing() -> void:
 func _court(x: int, room: String, actor: String, flag: String) -> bool:
 	if room == "chain_crucible" and not GameManager.has_story_flag("chime_fault_passed"):
 		if not await _ride_patrol("ChimeFault",x): return false
+		# The bell route loops back uphill of the last fire. Return to it
+		# before facing the hammer if the long detour depleted the rider.
+		if GameManager.player_hp * 4 < GameManager.player_max_hp * 3:
+			await _rest(3528)
 	await _stop_at(x)
 	await _tap(KEY_F)
 	if room == "star_vault":

@@ -3,7 +3,42 @@ extends Node2D
 const Land := preload("res://scripts/patrol/Relief.gd")
 const HALF := 285.0
 var ice := false
+var runout := false
 var bed: PackedVector2Array
+var half_width := HALF
+var skier: CharacterBody2D
+
+
+static func place(parent: Node2D, rider: CharacterBody2D, path: PackedVector2Array,
+		x: float, width: float, frozen: bool, carry := false) -> Node2D:
+	var strip := new()
+	strip.bed = path
+	strip.skier = rider
+	strip.position = Land.foot(path, x)
+	strip.half_width = width * 0.5
+	strip.ice = frozen
+	strip.runout = carry
+	strip.z_index = -2
+	parent.add_child(strip)
+	return strip
+
+
+func _physics_process(delta: float) -> void:
+	if not is_instance_valid(skier) or not skier.is_on_floor() or skier.is_traversing_depth() \
+			or skier._is_dead or skier._hurt_control_timer > 0 or Input.is_action_pressed("brake"):
+		return
+	var point := to_local(skier.global_position)
+	if absf(point.x) >= half_width or absf(point.y + 24 + position.y - Land.foot(bed, position.x + point.x).y) > 16:
+		return
+	if ice:
+		skier.skim_ice(delta)
+	var along := Input.get_axis("move_left", "move_right") * skier.velocity.x
+	if runout and along > 140 and skier.get_floor_normal().x * signf(skier.velocity.x) < -0.08:
+		# Preserve a committed uphill approach until the takeoff. Braking or
+		# turning still ends the effect immediately.
+		skier.velocity.x = move_toward(skier.velocity.x, signf(skier.velocity.x) * skier.trail_speed(), 1590 * delta)
+	elif along >= 0:
+		skier.velocity.x = glide(skier.velocity.x, skier.trail_speed(), delta)
 
 
 # Fit a patch between landmarks. A speed change must never be necessary
@@ -45,7 +80,7 @@ func _draw() -> void:
 		var colors := PackedColorArray()
 		for i in 73:
 			var t := i / 72.0
-			var x := lerpf(-HALF, HALF, t)
+			var x := lerpf(-half_width, half_width, t)
 			var at := Land.foot(bed, position.x + x) - position
 			var fade := sin(PI * t)
 			var tint := Color("#8de9fc") if ice else Color("#ecf6fa")

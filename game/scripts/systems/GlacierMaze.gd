@@ -79,6 +79,9 @@ func _ready() -> void:
 		migrated_rest = true
 	_add_glacier_archive_geometry()
 	super._ready()
+	$EastCirque.fit_bench(_player)
+	var flume: PackedVector2Array = $Weighhouse/WestFlume.transform * $Weighhouse/WestFlume.profile
+	preload("res://scripts/patrol/ClimbBell.gd").hang($Weighhouse, _player, flume, 541, 2, 640)
 	_setup_glacier_rooms()
 	_setup_noncombat_interaction()
 	GameManager.story_flag_changed.connect(_watch_clasp)
@@ -116,11 +119,10 @@ func _dress_first_lock() -> void:
 	Span.span(self, Span.TIMBER, walk, foot, -9)
 	var flume := $Weighhouse/EastFlume
 	var bed: PackedVector2Array = Transform2D(0, flume.position) * flume.profile
-	# The two landings share a recessed rock arch. The break in the snow
-	# remains open: the stone between them is not a third landing.
+	# Follow the same arch as the skiable bank under the archive gun.
 	var west: PackedVector2Array = $HighExitStepA.transform * $HighExitStepA.profile
 	var east: PackedVector2Array = $HighExitStepB.transform * $HighExitStepB.profile
-	var roof := PackedVector2Array([west[0], west[-2], east[1], east[-1]])
+	var roof := PackedVector2Array([west[0], west[4], west[-2], east[1], east[-1]])
 	Span.span(self, Span.GRANITE, roof, bed, -8)
 	Span.span(hall, Span.MASONRY, PackedVector2Array([Vector2(-245,44),Vector2(245,44)]),
 		PackedVector2Array([Vector2(-245,322),Vector2(245,322)]), -2)

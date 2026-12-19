@@ -237,6 +237,33 @@ func _test_ice_landing(map: Node2D, p: CharacterBody2D) -> void:
 	_expect(mount != null and mount.global_position.is_equal_approx(axle)
 		and not lift.global_position.is_equal_approx(start),
 		"the bracket stays on the cliff as the lift moves")
+	var before := GameManager.player_hp
+	var boarded := false
+	var descended := false
+	var returned := false
+	Input.action_press("brake")
+	for tick in 1120:
+		if not boarded and lift.position.y < 1050 and lift._wait > 0.5:
+			p.travel_rescue_passage(lift.global_position + Vector2.UP * 38)
+			boarded = true
+		elif boarded and p.is_on_floor():
+			if p.position.y > 1540:
+				descended = true
+			if descended and p.position.y < 1020:
+				returned = true
+				break
+		await _frames(1)
+	_expect(returned, "west cage passes through the hinged leaf in both directions")
+	for delay in [35, 107, 73, 99, 137, 51, 88, 62]:
+		await _frames(delay)
+		p.travel_rescue_passage(Vector2(2136,1005))
+		await _frames(2)
+		for tick in 90:
+			if p.is_on_floor(): break
+			await _frames(1)
+		_expect(p.is_on_floor() and p.position.y < 1310, "missed lift caught at the inspection deck")
+	Input.action_release("brake")
+	_expect(GameManager.player_hp == before, "safe even when the west cage has just left")
 
 func _test_outfitter(shop, workshop) -> void:
 	const Book := preload("res://scripts/systems/BellChronicle.gd")

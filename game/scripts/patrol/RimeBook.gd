@@ -317,6 +317,7 @@ func _init() -> void:
 
 	run_home("red_flume", "赤砂水道", Vector2(1.52, 4.47), "rill_race", "press_gate", "shingle", 4,
 		[bend(Land.WEIR, BRIDGE), bend(Land.BEND, GLIDE)])
+	fit_side_bells()
 
 func _shape(edge: Dictionary, i: int) -> void:
 	super._shape(edge, i)

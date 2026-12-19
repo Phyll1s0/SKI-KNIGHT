@@ -21,7 +21,7 @@ func _ready() -> void:
 	_hammer = Brass.piece(_arm,Brass.STRIKER,Vector2.DOWN*175,93,Vector2(0.5,0.08))
 	_arm.draw.connect(_rope)
 	_gear.z_index = 1
-	if GameManager.has_story_flag(latch):
+	if not latch.is_empty() and GameManager.has_story_flag(latch):
 		_hoisted = 1.0
 		_settle(1.0)
 		set_physics_process(false)
@@ -74,10 +74,14 @@ func _physics_process(dt: float) -> void:
 		_lift_angle = angle
 		_hoisted = 0.001
 		rider.meet_steel(point)
-		GameManager.set_story_flag(latch)
 		SoundManager.play_home_bell(true)
-		SaveSystem.save()
+		if not latch.is_empty():
+			GameManager.set_story_flag(latch)
+			SaveSystem.save()
 		return
 	var offset := _arm.to_local(rider.global_position)-_arm.to_local(point)
 	if absf(offset.x)<32 and absf(offset.y)<55:
-		rider.take_damage(32,point,"铸钟摆锤",RiderImpact.HEAVY)
+		if latch.is_empty():
+			rider.take_damage(12,point,"铸钟摆锤")
+		else:
+			rider.take_damage(32,point,"铸钟摆锤",RiderImpact.HEAVY)

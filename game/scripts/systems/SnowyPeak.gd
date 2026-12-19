@@ -333,6 +333,22 @@ func _ensure_descent_route_options() -> void:
 		const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 		var bed: PackedVector2Array = $ShelfA.transform * $ShelfA.profile if rail.position.x < 5800 else $HomewardRun/Profile.polygon.slice(0, -2)
 		Span.span(routes, Span.TIMBER, rail.transform * rail.profile, bed, -5, rail.position.x > 5800)
+	_dress_homeward(routes)
+
+
+func _dress_homeward(routes: Node2D) -> void:
+	const Depth := preload("res://scripts/patrol/PassDepth.gd")
+	const Bell := preload("res://scripts/patrol/ClimbBell.gd")
+	const Wake := preload("res://scripts/patrol/TrailWake.gd")
+	var home: PackedVector2Array = $HomewardRun/Profile.polygon.slice(0, -2)
+	var ribbon := PackedVector2Array(FLAG_WALK[0])
+	Bell.hang(routes, _player, ribbon, 5380, 1)
+	Bell.hang(routes, _player, home, 6065, 1)
+	Bell.hang(routes, _player, home, 6760, 1)
+	Depth.Cable.span(routes, _player, Vector2(6010,197), 880, false, 2)
+	Depth.Cable.span(routes, _player, Vector2(7030,696), 1070, false, 3)
+	Depth.along(routes, _player, 1, home, 5430, 8160, 86)
+	Wake.fit(routes, _player, home, 7160, Wake.SPRING)
 
 func _ensure_descent_status_ui() -> void:
 	if _descent_status_label != null:

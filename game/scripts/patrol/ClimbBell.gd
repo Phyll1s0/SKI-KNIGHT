@@ -5,16 +5,47 @@ extends "res://scripts/systems/CourseBell.gd"
 var rider: CharacterBody2D
 var reach: float
 var practice := false
+var region := 1
+const CHIMES := preload("res://assets/generated/foregrounds/high_pass_chimes.webp")
+const Contour := preload("res://scripts/systems/RidgeContour.gd")
+const PIVOTS := [Vector2(205, 42), Vector2(578, 39), Vector2(958, 45), Vector2(1330, 41)]
 var _run := 0.0
 var _speed := 0.0
 var _heading := 1
 var _gold: CPUParticles2D
+var _reflection: PointLight2D
+
+
+static func hang(host: Node2D, player: CharacterBody2D, bed: PackedVector2Array, x: float,
+		chapter: int, span := 1050.0) -> Node2D:
+	var bell := new()
+	bell.rider = player
+	bell.region = chapter
+	bell.reach = span
+	bell.position = Vector2(x, Contour.height_at(bed, x - 54.0) - 73.0)
+	bell.z_index = -1
+	host.add_child(bell)
+	return bell
+
+
+func _draw_bronze() -> void:
+	if region == 1:
+		super._draw_bronze()
+		return
+	var index := region - 2
+	var cut := Rect2(index * 384, 12, 384, 589)
+	var factor := 0.118
+	bronze.draw_texture_rect_region(CHIMES, Rect2((cut.position - PIVOTS[index]) * factor, cut.size * factor), cut)
 
 
 func _ready() -> void:
 	super._ready()
 	if not practice:
 		rider.attack_area.area_entered.connect(_contact)
+		if region == 4:
+			const Light := preload("res://scripts/systems/PassLantern.gd")
+			bronze.modulate = Color("#8de4ff")
+			_reflection = Light.spill(self, Vector2(0, 32), Vector2(194, 186), Light.BLUE, 0.39, -9, -1)
 	set_physics_process(false)
 
 
@@ -24,11 +55,17 @@ func _contact(area: Area2D) -> void:
 	var facing: int = rider._strike_facing
 	if (global_position.x - rider.global_position.x) * facing < 0:
 		return
-	if not carry():
+	if not carry() and not _reflection:
 		strike(0.18 * facing)
 		return
 	strike(0.68 * facing)
-	SoundManager.play_home_bell(false)
+	if _reflection:
+		_reflection.energy = 1.24
+		create_tween().tween_property(_reflection, "energy", 0.39, 0.86)
+	if region == 1:
+		SoundManager.play_home_bell(false)
+	else:
+		SoundManager.play_pipe([0, 2, 1, 4][region - 2])
 
 
 # The yard scores a lesson separately, but the skis feel the same impulse.
@@ -37,7 +74,7 @@ func carry() -> bool:
 	if pace < 160.0 or rider._brake_held:
 		return false
 	_heading = rider._strike_facing
-	_speed = minf(rider.max_ski_speed, pace + 122.0)
+	_speed = minf(rider.trail_speed(), pace + 122.0)
 	_run = 3.6
 	if not _gold:
 		_gold = _powder()

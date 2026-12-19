@@ -11,6 +11,10 @@ const Lantern := preload("res://scripts/systems/PassLantern.gd")
 const Slate := preload("res://scripts/systems/WindwardSlate.gd")
 const Prints := preload("res://scripts/patrol/SnowPrints.gd")
 const Patch := preload("res://scripts/patrol/SnowPatch.gd")
+const Wake := preload("res://scripts/patrol/TrailWake.gd")
+const Depth := preload("res://scripts/patrol/PassDepth.gd")
+const Brass := preload("res://scripts/systems/ChoirBrass.gd")
+const Goods := preload("res://scripts/patrol/SideGoods.gd")
 
 var route: Dictionary
 var book: Book
@@ -22,7 +26,6 @@ var lamps: Array[Sprite2D] = []
 var dispatch: Sprite2D
 var freight_velocity := 0.0
 var loading_bay := 0.0
-var patch: Patch
 
 
 static func snowline(outline: PackedVector2Array) -> StaticBody2D:
@@ -61,6 +64,10 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		# A close interior needs less overscan than a distant skyline.
 		sky_margin = Vector2(250, 110)
 		sky.modulate = Color("#abbccf")
+	elif book.chapter == 4:
+		# Keep the vault of the cavern in view even on the valley floor.
+		sky_margin = Vector2(395, 55)
+		sky.modulate = Color("#94c0da")
 	if book.chapter == 1 and route.id in ["sled_shop", "post_incline"]:
 		sky.modulate = Color("#94acc4")
 	add_child(sky)
@@ -82,8 +89,11 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	add_child(floor_body)
 	_lowlands.append(ground)
 	for deck in route.decks:
+		if deck.has("fracture"):
+			_patch_ice(deck.surface)
+			continue
 		var rail := _rail("Sill", Array(deck.surface), deck.tile)
-		if route.id == "fir_line":
+		if route.id == "fir_line" or deck.has("fast"):
 			shelves[-1] = Snow.cornice(rail, 245.0, 72.0)
 	if route.id == "fir_line":
 		Timber.pine_cut(self, route)
@@ -141,15 +151,12 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 				_park_sled()
 	for index in route.sections.size():
 		_paint_bend(index)
-	if route.category in [Book.SIDE, Book.HIDDEN] and route.width > 7500:
+	if route.has("run"):
+		_fast_line(route.run)
+	elif route.category in [Book.SIDE, Book.HIDDEN] and route.width > 7500:
 		var x := Patch.fit(route, activities)
 		if x > 0:
-			patch = Patch.new()
-			patch.bed = ground
-			patch.position = _foot(ground, x)
-			patch.ice = String(route.id).hash() % 2 == 0
-			patch.z_index = -2
-			add_child(patch)
+			Patch.place(self, rider, ground, x, Patch.HALF * 2, String(route.id).hash() % 2 == 0)
 	if route.has("pouch") or route.has("outgoing"):
 		var relay := preload("res://scripts/patrol/MailRelay.gd").new()
 		relay.name = "MailRelay"
@@ -168,7 +175,38 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 			for task in line.stops:
 				if task.has("dispatch") and GameManager.has_story_flag(task.flag) and not GameManager.has_story_flag(task.dispatch):
 					attach_load(task)
+	Depth.dress(self, rider, route, book.chapter, activities, _under_cover())
 	_process(0.0)
+
+
+func _patch_ice(surface: PackedVector2Array) -> void:
+	var bank := preload("res://scripts/systems/BreakableIcePlatform.gd")
+	bank.bridge(self, surface[0], surface[-1])
+
+
+func _fast_line(run: Dictionary) -> void:
+	var first: PackedVector2Array = run.banks.front()
+	var launch := first[0].x
+	var span: float = run.span
+	# The glaze starts below the lip. A missed hop slides into soft snow,
+	# while the high road carries its speed over the same hollow.
+	Patch.place(self, rider, ground, launch - span * 0.22, span * 0.48, true)
+	Wake.fit(self, rider, ground, launch - 40, Wake.SPRING, 1.0, false)
+	Patch.place(self, rider, ground, launch + span * 0.38, span * 0.32, false)
+	for bank: PackedVector2Array in run.banks:
+		var length := bank[-1].x - bank[0].x
+		Patch.place(self, rider, bank, bank[0].x + length * 0.5, length - 30.0, true, true)
+	if route.id == "fir_line" or route.has("practice_phrase"):
+		return
+	for path: PackedVector2Array in run.banks:
+		var width := path[-1].x - path[0].x
+		var at := _foot(path, path[-1].x - minf(215.0, width * 0.21))
+		var pennant := Flag.new()
+		pennant.position = at
+		pennant.z_index = -1
+		add_child(pennant)
+		activities.append({"kind": "flag", "pos": at, "obj": pennant, "speed": 230.0, "last": INF})
+
 
 # The shaft sits left of the centre of the painted lamp. Sink both edges
 # of the foot under the snow, keeping the post upright even on steep grades.
@@ -394,7 +432,10 @@ func _place(item: Dictionary) -> void:
 				actor.victory_flag = item.flag
 				actor.side_duel = item.get("optional", false)
 			else:
-				actor.defeated.connect(GameManager.set_story_flag.bind(item.flag), CONNECT_ONE_SHOT)
+				actor.add_to_group("trail_patrol")
+				if item.has("watching"):
+					actor.add_to_group("purse_watch")
+				actor.defeated.connect(_patrol_cleared.bind(item, actor), CONNECT_ONE_SHOT)
 			# Chapter growth comes from the original encounters, not the number
 			# of crossings. No repeated rewards for re-entering the same ravine.
 			actor.exp_reward = 0
@@ -414,6 +455,15 @@ func _place(item: Dictionary) -> void:
 			add_child(bench)
 			thing = bench
 	marks[item.flag] = thing
+
+func _patrol_cleared(item: Dictionary, actor: Node2D) -> void:
+	if GameManager.has_story_flag(item.flag):
+		return
+	GameManager.set_story_flag(item.flag)
+	# Prepay once so a skier leaving the room can't outrun the coins.
+	GameManager.award_keeper_gold(randi_range(2, 5), self, actor.global_position)
+	if item.has("watching") and marks.has(item.watching):
+		marks[item.watching].release_lock()
 
 
 func release_sled(at: Vector2) -> void:
@@ -452,6 +502,10 @@ func _paint_bend(i: int) -> void:
 	var mid := book.base(route, i)
 	var side := -1.0 if seg.west else 1.0
 	var action: int = seg.act
+	if route.has("score") and not seg.has("signal") and seg.start <= route.score.y \
+			and seg.start + seg.length >= route.score.x:
+		_decorate(i)
+		return
 	if seg.has("high_run"):
 		for x: float in [18070, 18830, 19500]:
 			var foot := _foot(seg.high_run, x)
@@ -462,12 +516,8 @@ func _paint_bend(i: int) -> void:
 			activities.append({"kind": "flag", "pos": foot, "obj": pennant, "speed": 235.0, "last": INF})
 	if seg.has("rise"):
 		var hook: float = seg.start + seg.rise.x
-		var bell := preload("res://scripts/patrol/ClimbBell.gd").new()
-		bell.rider = rider
-		bell.reach = seg.rise.y - seg.rise.x
-		bell.position = Vector2(hook, _foot(ground, hook - 54).y - 73)
-		bell.z_index = -1
-		add_child(bell)
+		var bell := preload("res://scripts/patrol/ClimbBell.gd").hang(
+				self, rider, ground, hook, book.chapter, seg.rise.y - seg.rise.x)
 		activities.append({"kind": "rise", "pos": _foot(ground, hook), "obj": bell})
 	match action:
 		Book.CARVE, Book.POSTS, Book.RUSH, Book.GLIDE:
@@ -492,10 +542,17 @@ func _paint_bend(i: int) -> void:
 				var at := _timber_foot(i, u)
 				if not at.is_finite():
 					continue
+				if book.chapter > 1:
+					_region_feature(at, action == Book.DIVE and u > 0.5, side)
+					continue
 				var obstacle := Timber.plant(self, Timber.LOG, at + Vector2.DOWN * 7, 56, -4)
 				obstacle.rotation = _pitch(at.x, 28)
 				activities.append({"kind": "log", "pos": at, "obj": obstacle, "down": false})
 		Book.SHEPHERD, Book.HANDOFF:
+			if book.chapter > 1:
+				_region_feature(_course_mark(i, 0.5), true, side)
+				_decorate(i)
+				return
 			if (route.ports + route.stops).any(func(item): return absf(item.place.x - mid.x) < 200):
 				mid = book.base(route, i, 0.26)
 			var lever := Timber.plant(self, Timber.BRAKE, mid + Vector2.DOWN * 5, 88, -4)
@@ -545,6 +602,37 @@ func _paint_bend(i: int) -> void:
 		pair.key=seg.leap
 		add_child(pair)
 	_decorate(i)
+
+
+func _region_feature(at: Vector2, second: bool, side: float) -> void:
+	match book.chapter:
+		2:
+			var type := Wake.VENT if second else Wake.SPRING
+			var jet := Wake.fit(self, rider, ground, at.x, type, side)
+			activities.append({"kind": "vent" if second else "spring", "pos": at, "obj": jet})
+		3:
+			var sail := Wake.fit(self, rider, ground, at.x, Wake.SAIL, side)
+			activities.append({"kind": "sail", "pos": at, "obj": sail})
+		4:
+			if second and not (route.stops + route.ports).any(func(s): return absf(s.place.x - at.x) < 1060):
+				var beam := preload("res://scripts/systems/ClapperRig.gd").new()
+				beam.rider = rider
+				beam.arc = 0.89
+				beam.position = at + Vector2.UP * 258
+				var rack := Slate.bed(self, ground, at.x, Slate.COLUMN, 536.0)
+				rack.modulate = Color("#7598bc")
+				beam.z_index = -2
+				add_child(beam)
+				activities.append({"kind": "hammer", "pos": at, "obj": beam})
+			else:
+				var crystal := Slate.bed(self, ground, at.x, Slate.CRYSTALS, 129)
+				crystal.self_modulate = Color(1.18, 1.68, 1.92)
+				crystal.z_index = -2
+				Lantern.spill(crystal, Vector2.UP * 180, Vector2(172, 133), Lantern.BLUE, 0.46)
+				activities.append({"kind": "crystal", "pos": at, "obj": crystal, "down": false})
+		5:
+			var fork := Goods.at(self, Goods.PENNANT, at + Vector2.DOWN * 5, 98, -1)
+			activities.append({"kind": "star", "pos": at, "obj": fork, "down": false})
 
 
 # Flags and their timing checks share a real foot. Keep a racing gate out
@@ -608,7 +696,7 @@ func _decorate(index: int) -> void:
 		Timber.yard(self, ground, x, Timber.BASKET, 198)
 	elif book.chapter == 1 and route.id in ["timber_cut", "saw_bridge", "sled_shop"] and index % 3 == 0:
 		Timber.yard(self, ground, x, Timber.LOGS, 114)
-	elif book.chapter <= 2 or (book.chapter == 3 and shape % 3 == 1):
+	elif book.chapter == 1:
 		var pines := Timber.plant(
 			self, Timber.COPSE if shape % 2 else Timber.PINE, location + Vector2.DOWN * 40, height, -7
 		)
@@ -710,16 +798,13 @@ func _physics_process(dt: float) -> void:
 	if freight_velocity > 0.0 and is_instance_valid(dispatch):
 		_roll_sled(dt)
 	var here := to_local(rider.global_position)
-	if patch and absf(here.x - patch.position.x) < Patch.HALF and rider.is_on_floor() \
-			and not Input.is_action_pressed("brake") and absf(here.y - _foot(ground, here.x).y + 24) < 16:
-		rider.velocity.x = patch.glide(rider.velocity.x, rider.max_ski_speed, dt)
 	for check in activities:
 		var delta: Vector2 = check.pos - here
 		if check.kind == "gust":
 			if absf(delta.x) < check.width and not rider.is_on_floor():
 				rider.velocity.x += check.heading * 156.0 * dt
 			continue
-		if check.kind == "rise" or absf(delta.x) > 410:
+		if check.kind in ["rise", "spring", "vent", "sail", "hammer"] or absf(delta.x) > 410:
 			continue
 		var speed := absf(rider.velocity.x)
 		if check.kind == "flag":
@@ -734,12 +819,27 @@ func _physics_process(dt: float) -> void:
 					_push(66)
 			check.last = delta.x
 			continue
-		if check.down or absf(delta.y - 25.0) > 56.0:
+		if check.down:
+			continue
+		if check.kind == "star":
+			if absf(delta.x) < 92 and delta.y > 82 and delta.y < 252 and speed > 165:
+				check.down = true
+				check.obj.modulate = Color(1.45, 1.32, 1.16)
+				SoundManager.play_pipe(3)
+				_push(95)
+			continue
+		if absf(delta.y - 25.0) > 56.0:
 			continue
 		var swings: bool = (
 			rider.attack_area.monitoring and rider._strike_facing * delta.x >= -4.0 and absf(delta.x) < 111
 		)
 		match check.kind:
+			"crystal":
+				if Brass.cut_reaches(rider, to_global(check.pos + Vector2.UP * 30), Vector2(32, 21)):
+					check.down = true
+					world.heat = 7.0
+					SoundManager.play_pipe(1)
+					_shatter(check.obj)
 			"log":
 				if swings:
 					check.down = true
@@ -754,13 +854,14 @@ func _physics_process(dt: float) -> void:
 					check.down = true
 					check.obj.modulate = Color("#8fa3b9")
 					rider.velocity.x *= 0.48
-					if book.chapter > 1:
-						rider.take_damage(5 + book.chapter, check.obj.global_position, "冻木")
 			"light":
 				if absf(delta.x) < 85:
 					check.down = true
 					check.obj.modulate = Color(1.42, 1.34, 1.22)
-					world.heat = 7.0
+					if book.chapter == 4:
+						world.heat = 7.0
+					else:
+						rider.warm_runners()
 			"chock":
 				if absf(delta.x) < 90 and speed < 117:
 					check.down = true
@@ -781,4 +882,20 @@ func _physics_process(dt: float) -> void:
 
 func _push(extra: float) -> void:
 	var speed := absf(rider.velocity.x)
-	rider.velocity.x = minf(rider.max_ski_speed, speed + extra) * signf(rider.velocity.x)
+	rider.velocity.x = minf(rider.trail_speed(), speed + extra) * signf(rider.velocity.x)
+
+
+func _shatter(cluster: Sprite2D) -> void:
+	var fade := cluster.create_tween()
+	fade.tween_property(cluster, "modulate", Color(1.5, 1.7, 1.9), 0.07)
+	fade.tween_property(cluster, "modulate:a", 0.0, 0.26)
+	fade.parallel().tween_property(cluster, "scale:y", cluster.scale.y * 0.22, 0.29)
+	fade.tween_callback(cluster.hide)
+	for i in 5:
+		var chip := Goods.at(self, Goods.PRISM, cluster.position - Vector2(0, 24), 9 + i % 3 * 4, 1)
+		var flight := chip.create_tween()
+		flight.tween_property(chip, "position", chip.position + Vector2(i - 2, -1) * 24, 0.18)
+		flight.parallel().tween_property(chip, "rotation", i * 0.73, 0.18)
+		flight.tween_property(chip, "position:y", cluster.position.y, 0.22)
+		flight.parallel().tween_property(chip, "modulate:a", 0.0, 0.22)
+		flight.tween_callback(chip.queue_free)

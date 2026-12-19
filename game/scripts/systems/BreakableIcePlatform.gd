@@ -16,6 +16,19 @@ const _ICE_CRACK_BURST_TEXTURE := preload("res://assets/generated/effects/ice_cr
 var _breaking: bool = false
 var _broken: bool = false
 
+static func bridge(parent: Node2D, start: Vector2, finish: Vector2) -> void:
+	var scene := load("res://scenes/systems/BreakableIcePlatform.tscn") as PackedScene
+	var length := start.distance_to(finish)
+	var count := ceili(length / 160.0)
+	var angle := (finish - start).angle()
+	for i in count:
+		var block := scene.instantiate()
+		block.span = length / count
+		block.position = start.lerp(finish, (i + 0.5) / count) + Vector2.DOWN.rotated(angle) * 11.0
+		block.rotation = angle
+		block.z_index = -1
+		parent.add_child(block)
+
 func _ready() -> void:
 	var full_width: float = collision.shape.get_rect().size.x
 	if not is_equal_approx(span, full_width):
@@ -82,8 +95,8 @@ func _break_platform() -> void:
 	trigger.set_deferred("monitoring", false)
 	visual.visible = false
 	_set_cracks_visible(false)
-	await get_tree().create_timer(respawn_delay).timeout
-	_restore_platform()
+	# Leaving a patrol discards its bridges, including their recovery clocks.
+	create_tween().tween_callback(_restore_platform).set_delay(respawn_delay)
 
 func _restore_platform() -> void:
 	_broken = false

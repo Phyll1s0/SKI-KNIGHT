@@ -1,0 +1,99 @@
+extends Node2D
+
+# The wake marks the jump, not a trampoline: a rider can brake, cross below
+# or turn around without being ejected into the next room.
+const Patch := preload("res://scripts/patrol/SnowPatch.gd")
+const Land := preload("res://scripts/patrol/Relief.gd")
+const Silk := preload("res://scripts/systems/CoursePennant.gd")
+const Goods := preload("res://scripts/patrol/SideGoods.gd")
+enum { SPRING, VENT, SAIL }
+var rider: CharacterBody2D
+var way := 1.0
+var kind: int
+var _clock := 0.0
+var _spray: CPUParticles2D
+var _flag: Silk
+var _caught := false
+
+
+static func fit(parent: Node2D, player: CharacterBody2D, bed: PackedVector2Array, x: float,
+		event: int, direction := 1.0, lay_ice := true) -> Node2D:
+	var wake := new()
+	wake.rider = player
+	wake.position = Land.foot(bed, x)
+	wake.kind = event
+	wake.way = direction
+	wake.z_index = -1
+	parent.add_child(wake)
+	if event == SPRING and lay_ice:
+		Patch.place(parent, player, bed, x - 198.0 * direction, 630.0, true)
+	return wake
+
+
+func _ready() -> void:
+	_clock = fposmod(position.x / 315.0, 3.2)
+	_spray = CPUParticles2D.new()
+	_spray.emitting = false
+	_spray.amount = 24 if kind != SAIL else 36
+	_spray.lifetime = 0.64 if kind != VENT else 0.82
+	_spray.direction = Vector2(way, -0.22) if kind == SAIL else Vector2(0, -1)
+	_spray.spread = 7.0 if kind == SAIL else 15.0
+	_spray.gravity = Vector2(0, 72)
+	_spray.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	_spray.emission_rect_extents = Vector2(65, 55) if kind == SAIL else Vector2(42, 4)
+	_spray.position.y = -78 if kind == SAIL else -9
+	_spray.initial_velocity_min = 245.0 if kind != SPRING else 48.0
+	_spray.initial_velocity_max = 390.0 if kind != SPRING else 115.0
+	_spray.scale_amount_min = 1.5
+	_spray.scale_amount_max = 3.8 if kind != VENT else 6.0
+	_spray.color_ramp = Gradient.new()
+	_spray.color_ramp.colors = PackedColorArray([Color("#cff9ffee"), Color("#eefaff99"), Color("#91deff00")])
+	add_child(_spray)
+	if kind == SAIL:
+		_flag = Silk.new()
+		_flag.scale = Vector2(way * 2.3, 1.7)
+		add_child(_flag)
+	elif kind == VENT:
+		var lip := Goods.at(self, Goods.SLUICE, Vector2(0, 12), 54)
+		lip.modulate = Color("#9bdbe1")
+
+
+func _physics_process(delta: float) -> void:
+	if not is_instance_valid(rider):
+		return
+	var gap := rider.global_position - global_position
+	if absf(gap.x) > 950 or absf(gap.y) > 680:
+		_spray.emitting = false
+		_caught = false
+		return
+	_clock = fposmod(_clock + delta, 3.2)
+	var active := kind != VENT or _clock < 1.72
+	_spray.emitting = active
+	if rider._is_dead or rider.is_traversing_depth() or rider._hurt_control_timer > 0:
+		return
+	if kind == SAIL:
+		var billow := tailwind(rider, gap, way, delta, true)
+		_flag.guide(1.0 if billow else 0.0, 0.4, 2.0)
+		return
+	if absf(gap.x) > 155 or rider.is_on_floor():
+		_caught = false
+	if _caught or not active or rider.is_on_floor() or Input.is_action_pressed("brake"):
+		return
+	if absf(gap.x) > 116 or gap.y < -152 or gap.y > 28 or not Input.is_action_pressed("jump"):
+		return
+	if kind == SPRING and (rider.velocity.x * way < 155 or rider.velocity.y > -105):
+		return
+	_caught = true
+	rider.velocity.y = minf(rider.velocity.y, rider.jump_force * (1.09 if kind == SPRING else 1.14))
+	if kind == SPRING:
+		rider.velocity.x = way * minf(rider.trail_speed(), absf(rider.velocity.x) + 65)
+
+
+static func tailwind(player: CharacterBody2D, gap: Vector2, direction: float, delta: float, on_snow := false) -> bool:
+	var along := gap.x * direction
+	var caught := along < 405 and along > -116 and gap.y < 64 and player.velocity.x * direction > 65
+	if caught and (on_snow or not player.is_on_floor()) and not Input.is_action_pressed("brake") \
+			and Input.get_axis("move_left", "move_right") * direction > 0:
+		var speed := minf(player.trail_speed(), 540.0) if on_snow else 460.0
+		player.velocity.x = move_toward(player.velocity.x, direction * maxf(speed, absf(player.velocity.x)), 610.0 * delta)
+	return caught

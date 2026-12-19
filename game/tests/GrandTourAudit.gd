@@ -668,6 +668,8 @@ func _return_with_double_jump() -> bool:
 		return false
 	await _stop_at(2375)
 	await _stop_at(3182)
+	if GameManager.player_hp < GameManager.player_max_hp:
+		await _rest(3420)
 	await _stop_at(2800)
 	if not await _leave("TraverseGlacierMaze", "GlacierMaze"):
 		return false
@@ -682,7 +684,16 @@ func _return_with_double_jump() -> bool:
 	await _use(8140)
 	await _stop_at(3010)
 	await _ride_glacier_lift()
-	await _stop_at(2700)
+	# Stop outside the archive turret's contact box, cut, then move in.
+	await _stop_at(2728)
+	for strike in 6:
+		var sentry = rider.get_parent().get_node_or_null("Turret4")
+		if not is_instance_valid(sentry) or sentry._is_dead:
+			break
+		_hold([KEY_A, KEY_J])
+		await _frames(2)
+		_hold([KEY_S])
+		await _frames(32)
 	await _stop_at(2480)
 	_hold([KEY_SPACE])
 	await _frames(28)

@@ -14,6 +14,9 @@ const Lantern := preload("res://scripts/systems/PassLantern.gd")
 const Hardware := preload("res://scripts/systems/TrailHardware.gd")
 var _signals: Array[Sprite2D] = []
 var _hatch: StaticBody2D
+var _catch: CollisionPolygon2D
+var _boards: Sprite2D
+@onready var _west: Cable = $WestCounterweight
 @onready var _skip: Cable = $EastSkip
 
 func _ready() -> void:
@@ -34,6 +37,16 @@ func _ready() -> void:
 	var floor_face := PackedVector2Array(BED)
 	floor_face.append_array(PackedVector2Array([Vector2(3520,1930), Vector2(365,1930)]))
 	_solid("Riverbed", floor_face)
+	# At the west shaft the two galleries are a deck width apart. A hinged
+	# landing catches a missed descent without blocking a rider on the cage.
+	var tip: Vector2 = $InspectionGallery.position + $InspectionGallery.profile[-1]
+	var width: float = $EastGallery.position.x - tip.x
+	var shelf := _solid("InspectionLeaf", PackedVector2Array([tip, tip + Vector2(width, 0),
+		tip + Vector2(width, 12), tip + Vector2(0, 12)]))
+	_catch = shelf.get_child(0)
+	_catch.one_way_collision = true
+	_boards = Art.place(shelf, "Boards", Art.PLANK, tip, Vector2(width, 16), Color("#a3c2cf"), 1)
+	_boards.offset = Art.PLANK.size * 0.5
 	_solid("WestAbutment", PackedVector2Array([Vector2(354,1090),Vector2(380,1105),Vector2(380,1290),Vector2(354,1290)]))
 	_solid("EastAbutment", PackedVector2Array([Vector2(3494,1090),Vector2(3520,1080),Vector2(3520,1360),Vector2(3494,1360)]))
 	# The cover belongs at the lip, not 300 px down an inescapable shaft.
@@ -75,7 +88,6 @@ func _clutch_changed(id: String, active: bool) -> void:
 		for lamp in _signals:
 			lamp.set_lit(active)
 			lamp.get_node("ReflectedLight").enabled = active
-		set_physics_process(active)
 		_set_cover(true)
 		if is_inside_tree() and active:
 			var mini := get_parent().get_node_or_null("HUD/Minimap")
@@ -83,6 +95,13 @@ func _clutch_changed(id: String, active: bool) -> void:
 				mini.refresh()
 
 func _physics_process(_delta: float) -> void:
+	var gap := _west.position.y - 10.0 - _boards.position.y
+	_boards.rotation = PI * 0.5 * (1.0 - smoothstep(7.0, 68.0, absf(gap + 9.0)))
+	var open := gap > -42.0 and gap < 24.0
+	if _catch.disabled != open:
+		_catch.set_deferred("disabled", open)
+	if not _skip.is_active():
+		return
 	# Open only when the car is flush, then allow headroom for a descending rider.
 	var clearance := _skip.position.y - 790.0
 	if clearance < 0.5:

@@ -356,6 +356,7 @@ func _init() -> void:
 	var rail: Dictionary = routes.hollow_rail
 	power(rail, 0, "ore_shift")
 	relief(rail, position(rail, 0), ladle_yard, base(ladle_yard, 2), "ore_shift", "乘梯", "ore_cage_ridden")
+	fit_side_bells()
 
 # The return chain rises gently from the bell and feeds the existing bridge.
 # A missed boarding leaves the original two flag gates below unobstructed.

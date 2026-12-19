@@ -323,6 +323,7 @@ func _init() -> void:
 	watched_purse(routes.lee_quarry, 6, 0.4, 12, "KiteHerald", -380)
 	watched_purse(routes.spare_bed, 1, 0.32, 13, "RimeIbex", 320)
 	watched_purse(routes.knot_row, 0, 0.6, 14, "SkyWatch", -380)
+	stop(routes.bright_loom, 6, "medicine", "weaver_tin", "", {"at": 0.36})
 	strongbox(routes.weather_cock, 5, 0.5, 18, "大小小大", "缝帆人的信",
 		"两声大钟之间，夹着两声小钟。那是你缝的暗号。")
 	strongbox(routes.fold_closet, 3, 0.88, 30, "大大小小", "帆角的针脚",
@@ -332,6 +333,7 @@ func _init() -> void:
 
 	run_home("kite_run", "红鸢归坡", Vector2(2.65, 0.05), "rescue_kite", "paper_wing", "wake_arch", 6,
 		[bend(Land.WAVE, FLOAT), bend(Land.FAN, TRAVERSE)])
+	fit_side_bells()
 
 func _twin_vanes() -> void:
 	season("twin_vanes", 1)

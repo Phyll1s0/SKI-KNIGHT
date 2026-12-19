@@ -15,20 +15,23 @@ var takeoff := -1
 var phrase := 0
 var _between := 0.0
 var _beats: Array[int] = []
+var _practice := false
 
 
 func _ready() -> void:
 	var hill = get_parent()
 	skier = hill.rider
 	snow = hill.route.rim
+	_practice = hill.route.has("practice_phrase")
 	for i in snow.size() - 1:
 		var bank := snow[i]
 		var base := Land.foot(bank, bank[-1].x - LIP)
 		var flag := Goods.at(self, Goods.PENNANT, base + Vector2.DOWN * 6, 85, -1)
 		flags.append(flag)
-	_power(DRIVE, GameManager.has_story_flag(DRIVE))
+	_power(DRIVE, _practice or GameManager.has_story_flag(DRIVE))
 	skier.landed.connect(_landing)
-	GameManager.story_flag_changed.connect(_power)
+	if not _practice:
+		GameManager.story_flag_changed.connect(_power)
 
 
 func _power(key: String, live: bool) -> void:
@@ -76,6 +79,10 @@ func _landing(_height: float) -> void:
 		_beats.append(roundi(_between * 1000))
 	_between = 0.0
 	if phrase == flags.size():
+		if _practice:
+			# A two-jump response cannot replace the recorded four intervals.
+			skier.warm_runners()
+			return
 		StoryLogManager.moon_song.restore(_beats)
 		SaveSystem.save()
 		var echo := create_tween()

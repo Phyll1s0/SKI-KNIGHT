@@ -4,6 +4,8 @@ const Art := preload("res://scripts/systems/TrailHardware.gd")
 const Bell := preload("res://scenes/systems/RescueBell.tscn")
 const Land := preload("res://scripts/patrol/Relief.gd")
 const SPAN := 182.0
+const Chime := preload("res://scripts/patrol/ClimbBell.gd")
+const Brass := preload("res://scripts/systems/ChoirBrass.gd")
 
 var rider: CharacterBody2D
 var data: Dictionary
@@ -14,6 +16,11 @@ var _box: Art
 var _letter: Art
 var _bells := {}
 var _studs: Array[Sprite2D] = []
+var _seal: Sprite2D
+var chorus: Array[Chime] = []
+var _next := 0
+var _direction := 0
+var _window := 0.0
 
 
 func _init() -> void:
@@ -30,6 +37,20 @@ func _ready() -> void:
 	_opened = GameManager.has_story_flag(data.flag)
 	_phrase = data.get("tune", "")
 	_box = _piece(Art.Part.CACHE, Vector2.DOWN * 4)
+	set_physics_process(false)
+	if data.has("notes") and not _opened and not _unlatched():
+		for x: float in data.notes:
+			var note := Chime.new()
+			note.practice = true
+			note.region = get_parent().book.chapter
+			note.position = Vector2(x, Land.foot(get_parent().ground, x - 54).y - 73) - position
+			add_child(note)
+			chorus.append(note)
+		set_physics_process(true)
+	if data.has("sentry") and not _opened and not _unlatched():
+		_seal = _piece(Art.Part.POSTMARK, Vector2(0, -8), 0.55)
+		_seal.self_modulate = Color("#ffc17c")
+		rider.back_cut.connect(_prise)
 	if not _phrase.is_empty():
 		for side: int in [-1, 1]:
 			var bell := Bell.instantiate()
@@ -56,7 +77,28 @@ func _piece(kind: Art.Part, at: Vector2, factor := 1.0) -> Art:
 
 
 func _unlatched() -> bool:
+	if data.has("sentry"):
+		return GameManager.has_story_flag(data.sentry) or GameManager.has_story_flag(data.flag + "_freed")
 	return _phrase.is_empty() or GameManager.has_story_flag(data.flag + "_tuned")
+
+func _prise(actor: Node2D) -> void:
+	if _opened or _unlatched() or get_parent().actors.get(data.sentry) != actor:
+		return
+	GameManager.set_story_flag(data.flag + "_freed")
+	release_lock()
+
+
+func release_lock() -> void:
+	if not _seal or not _seal.visible:
+		return
+	var motion := create_tween()
+	motion.tween_property(_seal, "position:y", -42, 0.15).set_trans(Tween.TRANS_QUAD)
+	motion.parallel().tween_property(_seal, "rotation", 0.56, 0.24)
+	motion.tween_property(_seal, "modulate:a", 0.0, 0.28)
+	motion.tween_callback(_seal.hide)
+	if rider.global_position.distance_to(global_position) < 850:
+		SoundManager.play_home_bell(false)
+	_refresh()
 
 
 func _refresh() -> void:
@@ -68,6 +110,38 @@ func _refresh() -> void:
 		_studs[i].modulate = Color.WHITE if _unlatched() or i < _heard.length() else Color("#435363")
 	for bell in _bells.values():
 		bell.latched = _opened or _unlatched()
+	if _unlatched():
+		set_physics_process(false)
+		for bell in chorus:
+			bell.latched = true
+			bell.modulate = Color("#e0c795")
+
+
+func _physics_process(delta: float) -> void:
+	if _window > 0:
+		_window = maxf(0, _window - delta)
+		if _window == 0:
+			_next = 0
+			for bell in chorus:
+				bell.modulate = Color.WHITE
+	if not is_instance_valid(rider) or rider._is_dead or rider.is_traversing_depth():
+		return
+	var way: int = rider._strike_facing
+	if rider.velocity.x * way < 145 or (_next and way != _direction):
+		return
+	var bell := chorus[_next if way > 0 else -1 - _next]
+	var center := bell.bronze.to_global(bell.bronze.get_child(0).position)
+	if not Brass.cut_reaches(rider, center):
+		return
+	_direction = way
+	bell.strike(0.68 * way)
+	bell.modulate = Color(1.36, 1.19, 0.76)
+	SoundManager.play_pipe(_next + 1)
+	_next += 1
+	_window = 3.25
+	if _next == chorus.size():
+		GameManager.set_story_flag(data.flag + "_tuned")
+		_open()
 
 
 func _side() -> int:
@@ -76,6 +150,8 @@ func _side() -> int:
 
 func can_focus() -> bool:
 	if _opened or not is_instance_valid(rider) or not rider.is_on_floor() or rider.is_traversing_depth():
+		return false
+	if data.has("sentry") and not _unlatched():
 		return false
 	var side := _side()
 	if side != 0 and (_unlatched() or not _bells.has(side)):
@@ -99,6 +175,12 @@ func use_focused() -> void:
 	rider.reach_for_keepsake(global_position)
 	if not _unlatched():
 		get_parent().world.get_node("HUD").show_echo(data.letter, data.label)
+		return
+	_open()
+
+
+func _open() -> void:
+	if _opened or not _unlatched():
 		return
 	_opened = true
 	GameManager.set_story_flag(data.flag)
