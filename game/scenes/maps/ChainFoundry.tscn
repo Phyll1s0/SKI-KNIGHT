@@ -15,6 +15,12 @@ position = Vector2(4690,1560)
 script = ExtResource("rail")
 profile = PackedVector2Array(0,0,155,0,232,-15,343,-67,455,-114,620,-144,705,-144)
 rope_rail = true
+[node name="ServiceWalk" type="StaticBody2D" parent="."]
+position = Vector2(5250, 1570)
+script = ExtResource("rail")
+profile = PackedVector2Array(0, 0, 140, 15, 265, 19, 392, 9, 530, -26)
+rope_rail = true
+
 [node name="Bucket" parent="." instance=ExtResource("car")]
 position = Vector2(5370,1434)
 scale = Vector2(0.64,1)
@@ -60,6 +66,20 @@ pass_from_below = true
 await_rider = true
 two_way_call = true
 upper_station_offset = -96.0
+relay_lamp = true
+
+[node name="ChimeSkip" parent="." instance=ExtResource("car")]
+position = Vector2(6540, 1356)
+scale = Vector2(0.82, 1)
+travel_offset = Vector2(240, 290)
+speed = 168.0
+wait_time = 1.2
+pass_from_below = true
+await_rider = true
+two_way_call = true
+upper_station_offset = 118.0
+relay_lamp = true
+activation_flag = "foundry_return_chime"
 
 [node name="ReturnChime" parent="." instance=ExtResource("cache")]
 position = Vector2(6880, 1275)

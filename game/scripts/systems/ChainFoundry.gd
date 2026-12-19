@@ -48,4 +48,3 @@ func _bed_y(x: float, _top: float) -> float:
 
 func _paint(c: Node2D) -> void:
 	Art.stamp(c,Art.PRESS,Vector2(6060,1370),Vector2(154,151),Color("#b7cfdb"))
-	Art.stamp(c,Art.WINCH,Vector2(6649,1618),Vector2(104,96),Color("#a0b7c2"))

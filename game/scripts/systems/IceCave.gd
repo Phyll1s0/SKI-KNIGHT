@@ -497,11 +497,13 @@ func _setup_cave_rooms() -> void:
 		{"id":"bell_hollow","name":"听冰槽","landmark":"悬铃和垂到槽底的旧矿斗",
 			"rect":Rect2(6650,1408,1840,502),"camera":rail_camera,"exits":[
 			make_room_exit("hollow_bed",Vector2(6650,1619),"left","die_bed","branch"),
-			make_room_exit("hollow_vault",Vector2(8276,1684),"up","echo_vault","branch")]},
+			make_room_exit("hollow_vault",Vector2(8276,1684),"up","echo_vault","branch"),
+			make_room_exit("chime_ascent",Vector2(6780,1636),"up","echo_vault","shortcut","","foundry_return_chime")]},
 		{"id":"echo_vault","name":"回声穹桥","landmark":"冰晶拱顶与铸锤",
 			"challenge_flag":"foundry_return_chime","rect":Rect2(6650,700,1840,708),"camera":rail_camera,"exits":[
 			make_room_exit("vault_hollow",Vector2(8060,1250),"down","bell_hollow","branch"),
-			make_room_exit("vault_bed",Vector2(6650,1330),"left","die_bed","branch")]},
+			make_room_exit("vault_bed",Vector2(6650,1330),"left","die_bed","branch"),
+			make_room_exit("chime_descent",Vector2(6660,1328),"down","bell_hollow","shortcut","","foundry_return_chime")]},
 	])
 	preload("res://scripts/systems/KeeperChamber.gd").install(self,definitions,"IceCave")
 	preload("res://scripts/systems/CastingCanal.gd").new().build(self,definitions)

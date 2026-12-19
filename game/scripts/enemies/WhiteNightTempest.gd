@@ -15,6 +15,7 @@ const CENTER := Hall.BOUNDS.position.x + Hall.BOUNDS.size.x*0.5
 const BED := Hall.THRESHOLD.y
 const SHEAR_TIME := 0.82
 const DROP_TIME := 0.33
+const FALL_END := SHEAR_TIME + DROP_TIME + 0.26
 const WAVE_SPEED := 824.0
 const WAVE_HEIGHT := 102.0
 const AIM_HEIGHT := 33.0
@@ -58,6 +59,9 @@ var _late := false
 var _wave := false
 var _wind_dir := 1.0
 var _hazard_x := 0.0
+var _fall_x := 0.0
+var _fall_age := FALL_END
+var _fall_hit := false
 var _hit := false
 var _crossing := false
 var _thrown := 0
@@ -125,12 +129,15 @@ func _enter(next: Mode, seconds: float) -> void:
 	_hit = false
 
 
-func _lane() -> float:
+func _lane(crossfire := false) -> float:
 	var x := _rider.global_position.x
 	var span := 435.0 if _wave else 390.0
+	# Allow one carve off the old track without cancelling the incoming edge.
+	if crossfire:
+		span = 494.0
 	# Never pick the outside shoulder if that would pin the rider to a wall.
 	if _crossing:
-		var reverse := x + _wind_dir*362
+		var reverse := x + _wind_dir*(span if crossfire else 362.0)
 		if absf(reverse-CENTER)<720:
 			return reverse
 	return x + (span if x <= CENTER else -span)
@@ -155,10 +162,12 @@ func _reverse() -> void:
 
 
 func _hazard() -> void:
-	_hazard_x = anchor.x if _wave else _rider.global_position.x
+	_hazard_x = anchor.x
+	if not _wave or _late or _round > 1:
+		_hang_ice()
 	if _wave:
 		_wind_dir = 1.0 if _rider.global_position.x > anchor.x else -1.0
-	_enter(Mode.AVALANCHE if _wave else Mode.CORNICE, SHEAR_TIME + (1.18 if _wave else DROP_TIME+0.26))
+	_enter(Mode.AVALANCHE if _wave else Mode.CORNICE, SHEAR_TIME + 1.18 if _wave else FALL_END)
 	SoundManager.play_enemy_action(get_parent(),SoundManager.Action.RUSH if _wave else SoundManager.Action.FROST)
 
 
@@ -166,34 +175,53 @@ func _surge_x() -> float:
 	return _hazard_x + _wind_dir * maxf(0.0,time-SHEAR_TIME)*WAVE_SPEED
 
 
+# A cornice keeps its own clock across draw and release. It never follows
+# a dodge, nor does contact with the crest consume the falling tooth.
+func _hang_ice() -> void:
+	_fall_x = _rider.global_position.x
+	_fall_age = 0.0
+	_fall_hit = false
+
+
 func _tip_y() -> float:
-	var fall := clampf((time-SHEAR_TIME)/DROP_TIME,0.0,1.0)
+	var fall := clampf((_fall_age-SHEAR_TIME)/DROP_TIME,0.0,1.0)
 	return lerpf(-262.0,8.0,fall*fall)
 
 
-func _strike(delta: float) -> void:
+func _drop_ice(delta: float) -> void:
+	var before := _fall_age
+	_fall_age += delta
+	if _fall_age < SHEAR_TIME or _fall_hit or _fall_age > SHEAR_TIME + DROP_TIME:
+		return
+	if before < SHEAR_TIME:
+		SoundManager.play_ice_strike()
+	var source := Vector2(_fall_x,_tip_y())
 	var p := to_local(_rider.global_position)
-	if _wave and not Input.is_action_pressed("brake"):
+	if absf(p.x-source.x) <= 67 and p.y-21 <= source.y and p.y+24 >= source.y-183:
+		_fall_hit = true
+		_rider.take_damage(68 if _late else 62, to_global(source), "悬冰", RiderImpact.HEAVY)
+
+
+func _strike(delta: float) -> void:
+	if not Input.is_action_pressed("brake"):
 		_rider.velocity.x += _wind_dir * (384.0 if _late else 288.0) * delta
 	if time < SHEAR_TIME or _hit:
 		return
-	var source := Vector2(_hazard_x,_tip_y())
-	if _wave:
-		source = Vector2(_surge_x(),-45)
-		# The spray above and behind the rolling lip has no contact damage.
-		if absf(p.x-source.x)>54 or p.y+24 < -(WAVE_HEIGHT-10):
-			return
-	elif absf(p.x-source.x) > 67 or p.y-21 > source.y or p.y+24 < source.y-183:
+	var p := to_local(_rider.global_position)
+	var source := Vector2(_surge_x(),-45)
+	if absf(p.x-source.x)>54 or p.y+24 < -(WAVE_HEIGHT-10):
 		return
 	_hit = true
-	_rider.take_damage(68 if _late else 62, to_global(source), "逆雪" if _wave else "悬冰", RiderImpact.HEAVY)
+	_rider.take_damage(68 if _late else 62, to_global(source), "逆雪", RiderImpact.HEAVY)
 
 
 func _draw_back() -> void:
 	# The body and the forming blade announce the next height. A miss never
 	# changes it; breaking a facet always does, even across a reversal.
 	_high = (_seal+max_shell-shell)%2 == 1
-	_to = Vector2(_lane(), -HIGH_EDGE-19.0 if _high else -69.0)
+	if _high or _late:
+		_hang_ice()
+	_to = Vector2(_lane(_high or _late), -HIGH_EDGE-19.0 if _high else -69.0)
 	_enter(Mode.DRAW, 0.52 if _late else 0.64)
 	SoundManager.play_combat_bell(false)
 
@@ -248,6 +276,8 @@ func _roll(delta: float) -> void:
 
 func advance(delta: float, enraged: bool, blade_in_flight: bool) -> void:
 	_late = enraged
+	if _fall_age < FALL_END:
+		_drop_ice(delta)
 	if not _breakers.is_empty():
 		_roll(delta)
 	_age += delta
@@ -270,15 +300,12 @@ func advance(delta: float, enraged: bool, blade_in_flight: bool) -> void:
 					_volley()
 		Mode.CORNICE,Mode.AVALANCHE:
 			_charge = smoothstep(0.0,SHEAR_TIME,time)
-			if time >= SHEAR_TIME and time-delta < SHEAR_TIME:
-				SoundManager.play_ice_strike()
-			_strike(delta)
+			if mode == Mode.AVALANCHE:
+				if time >= SHEAR_TIME and time-delta < SHEAR_TIME and _fall_age >= FALL_END:
+					SoundManager.play_ice_strike()
+				_strike(delta)
 			if t >= 1.0:
-				if _wave and _late and not _crossing:
-					_wave = false
-					_hazard()
-				else:
-					_draw_back()
+				_draw_back()
 		Mode.VOLLEY:
 			_charge = smoothstep(_next-0.36,_next,time)
 			if time >= _next:
@@ -354,6 +381,7 @@ func return_edge(from_left: bool) -> bool:
 	shell -= 1
 	_impact = 1.0
 	_breakers.clear()
+	_fall_age = FALL_END
 	_rebound(anchor,1.0 if shell == 0 else 0.62)
 	_chip.pitch_scale = 0.87 + (max_shell-shell)*0.09
 	if DisplayServer.get_name() != "headless":
@@ -390,6 +418,7 @@ func thaw() -> void:
 	_enter(Mode.THAW,THAW_TIME)
 	add_to_group("story_echo")
 	_breakers.clear()
+	_fall_age = FALL_END
 	_rebound(anchor,1.0)
 	_draw_wind()
 
@@ -493,6 +522,23 @@ func _dissolve() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
+func _draw_cornice() -> void:
+	var shake := sin(_fall_age*47.0) * smoothstep(0.0,SHEAR_TIME,_fall_age) * 2.5
+	var point := Vector2(_fall_x+shake,_tip_y()-94)
+	var tint := Color.WHITE
+	tint.a = smoothstep(0.0,0.23,_fall_age) * (1.0-smoothstep(SHEAR_TIME+DROP_TIME,FALL_END,_fall_age))
+	_paint(FANG,point,Vector2(152,191),0,tint)
+	var hit := clampf((_fall_age-SHEAR_TIME-DROP_TIME)/0.26,0.0,1.0)
+	if hit > 0.0:
+		for side: float in [-1,1]:
+			_powder(_fall_x+side*hit*154,side,76.0-38*hit,sin(hit*PI)*0.79)
+	if _fall_age < SHEAR_TIME:
+		# Snow shaken loose from the cornice is the only warning on the snow.
+		for i in 9:
+			var flake := Vector2(_fall_x+sin(i*16.0)*54, -264+fposmod(_fall_age*480+i*35,263))
+			_paint(FANG,flake,Vector2(7,11),i*4+_fall_age*7,Color(1.0,1.0,1.0,0.75))
+
+
 func _draw() -> void:
 	if mode == Mode.FORM:
 		_open_eye()
@@ -500,21 +546,8 @@ func _draw() -> void:
 	if mode == Mode.THAW:
 		_dissolve()
 		return
-	if mode == Mode.CORNICE:
-		var shake := sin(time*47.0) * _charge * 2.5
-		var point := Vector2(_hazard_x+shake,_tip_y()-94)
-		var tint := Color.WHITE
-		tint.a = smoothstep(0.0,0.23,time) * (1.0-smoothstep(SHEAR_TIME+DROP_TIME,duration,time))
-		_paint(FANG,point,Vector2(152,191),0,tint)
-		var hit := clampf((time-SHEAR_TIME-DROP_TIME)/0.26,0.0,1.0)
-		if hit > 0.0:
-			for side: float in [-1,1]:
-				_powder(_hazard_x+side*hit*154,side,76.0-38*hit,sin(hit*PI)*0.79)
-		if time < SHEAR_TIME:
-			# Snow shaken loose from the cornice is the only warning on the snow.
-			for i in 9:
-				var flake := Vector2(_hazard_x+sin(i*16.0)*54, -264+fposmod(time*480+i*35,263))
-				_paint(FANG,flake,Vector2(7,11),i*4+time*7,Color(1.0,1.0,1.0,0.75))
+	if _fall_age < FALL_END:
+		_draw_cornice()
 	if mode == Mode.AVALANCHE:
 		var h := WAVE_HEIGHT * (0.22+0.78*smoothstep(0.0,SHEAR_TIME,time))
 		var edge := Color.WHITE

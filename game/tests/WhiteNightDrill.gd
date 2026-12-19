@@ -100,6 +100,15 @@ func keys_for(boss: W) -> Array:
 			_jump = -1
 		if move == W.Move.LAST_EDGE and dx < 148:
 			keys = [toward,KEY_S]
+		if move == W.Move.BLADES and boss.phase == 2:
+			for wave in boss._weather._waves:
+				var x: float = wave.x + boss._weather.position.x
+				if wave.age < -0.42 and absf(x-rider.position.x) < 125:
+					keys = [KEY_D if x < W.CENTER else KEY_A]
+				elif wave.age < -0.15 and absf(rider.velocity.x) > 45:
+					keys = [KEY_S]
+				if wave.age > -0.14 and wave.age < 0.0:
+					_jump = _frame + 16
 		_parry(keys,boss)
 		if move == W.Move.LAST_EDGE and state == W.State.COIL and age>=16 and dx<112:
 			_cut(keys)
@@ -121,8 +130,8 @@ func _storm(boss: W, close: Array, toward: Key) -> Array:
 		if t.time>=T.SHEAR_TIME and d<288 and (p.position.x-t._surge_x())*t._wind_dir > 0:
 			_jump = _frame + 13
 	elif t.mode == T.Mode.CORNICE:
-		if absf(t._hazard_x-p.position.x) < 142:
-			keys = [KEY_D if t._hazard_x < W.CENTER else KEY_A]
+		if absf(t._fall_x-p.position.x) < 142:
+			keys = [KEY_D if t._fall_x < W.CENTER else KEY_A]
 	elif t.mode == T.Mode.OPEN:
 		keys = close
 		if absf(p.position.x-boss.position.x) < 133:
@@ -132,6 +141,12 @@ func _storm(boss: W, close: Array, toward: Key) -> Array:
 		if t.mode == T.Mode.VOLLEY and t._high and t._next-t.time < 0.14 and p.is_on_floor():
 			_jump = _frame + 34
 		_parry(keys,boss)
+	if t._fall_age < T.SHEAR_TIME:
+		if absf(t._fall_x-p.position.x) < 90:
+			keys = [KEY_D if t._fall_x < W.CENTER else KEY_A]
+		elif absf(p.velocity.x) > 45:
+			# Brake before turning: a simultaneous input carves back under the ice.
+			keys = [KEY_S]
 	if _frame <= _jump:
 		keys.append(KEY_SPACE)
 	return keys

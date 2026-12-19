@@ -155,6 +155,7 @@ func _rematch() -> void:
 		await _frames(3)
 		return
 	var sky: T = boss.tempest
+	var mentor_start: float = guide.position.x
 	var chase: Camera2D = p.get_node("Camera2D")
 	var wide := chase.zoom
 	var bookmark := StoryLogManager.bookmark
@@ -187,7 +188,9 @@ func _rematch() -> void:
 	await _frames(33)
 	_expect(not is_instance_valid(sky) and SoundManager._score_key == SoundManager.CODA,
 			"the score outlives the thaw through the pencil handover")
-	_expect(is_instance_valid(guide) and guide.pose == Mentor.Pose.PENCIL and guide._wear_skis and absf(guide.position.x-p.position.x) < 82
+	_expect(is_instance_valid(guide) and guide.pose == Mentor.Pose.PENCIL
+			and guide._wear_skis == (absf(guide.position.x-mentor_start) > 72.0)
+			and absf(guide.position.x-p.position.x) < 82
 			and p._facing == -guide.facing,
 			"the pencil changes hands before the mentor leaves")
 	_expect(not signpost.visible and chase.is_current() and chase.zoom.x > wide.x,
@@ -350,6 +353,13 @@ func _locks(boss: Echo) -> void:
 	var follow := before - boss.hp
 	_expect(guarded < follow and follow < 30 and answer > 30, "recovery and guard soften repeated cuts")
 	boss._coil(Echo.Move.BLADES)
+	boss._release()
+	var cast_x: float = boss.rider.position.x
+	boss._weather.advance(0.71,boss.rider)
+	var hammer = boss._weather._waves.back()
+	_expect(hammer.age < 0.0 and is_equal_approx(hammer.x+boss._weather.position.x,cast_x),
+		"the suspended mallet is still committed when the first blade leaves")
+	boss._weather.calm()
 	boss._change(Echo.State.CAST,2.12)
 	_expect(not boss.take_posture_damage(10,boss.rider.position), "a nail cannot skip the two returns")
 	boss.returned_frost()
@@ -403,6 +413,8 @@ func _parry_volley(boss: Echo) -> bool:
 	var plates := {}
 	var heights := {}
 	var lifted := false
+	var together := false
+	var whiteout := false
 	var held := []
 	var checked_foreign := false
 	var late_edge := false
@@ -413,6 +425,9 @@ func _parry_volley(boss: Echo) -> bool:
 			_expect(false, "the core left before the last reflected blade could reach it")
 			break
 		plates[storm.shell] = true
+		if storm._fall_age >= T.SHEAR_TIME and storm._fall_age < T.SHEAR_TIME+T.DROP_TIME:
+			together = together or storm.mode == T.Mode.VOLLEY
+			whiteout = whiteout or storm.mode == T.Mode.AVALANCHE
 		if storm.mode == T.Mode.VOLLEY:
 			heights[storm.shell] = storm._high
 			if not storm._breakers.is_empty() and boss.rider.position.y < Echo.BED-110:
@@ -450,6 +465,9 @@ func _parry_volley(boss: Echo) -> bool:
 	_expect(boss._echoes.is_empty(),"a volley cannot follow the rider into an opening")
 	_expect(storm._splinter > 0 and is_equal_approx(storm._force,1.0),
 			"the returned edge fractures the crown before any core damage")
+	_expect(together and storm._fall_age >= T.FALL_END, "cornice overlaps the draw but never the exposed core")
+	if storm._late:
+		_expect(whiteout, "late avalanche shares the lane with falling ice")
 	_expect(lifted and storm._breakers.is_empty(), "jump the low breaker before reflecting the high edge")
 	for i in range(1,storm.max_shell):
 		_expect(heights.has(i) and heights.has(i+1) and heights[i] != heights[i+1],

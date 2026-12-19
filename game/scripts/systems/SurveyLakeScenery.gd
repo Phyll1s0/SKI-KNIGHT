@@ -2,12 +2,16 @@ extends Node2D
 
 const Art := preload("res://scripts/systems/AlpineStructures.gd")
 
-const INK := Color("#344952")
 const SNOW := Color("#dcebe7")
 
 func _ready() -> void:
 	const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 	var bed: PackedVector2Array = $"../FloorLake/Col".polygon.slice(0,-2)
+	var trestle := $"../SurveyTrestle"
+	Span.span(self, Span.TRESTLE, trestle.transform * trestle.profile, bed, -2)
+	for bank in [$"../ShelfWest", $"../ShelfEast"]:
+		var rim: PackedVector2Array = bank.get_node("Col").polygon.slice(0,5)
+		Span.span(self, Span.GRANITE, rim, bed, -2, bank == $"../ShelfEast")
 	for lip in [$"../WindLip", $"../KiteRock"]:
 		Span.span(self, Span.GRANITE, lip.transform * lip.profile, bed, -2, lip == $"../KiteRock")
 	$"../EastDraft".mark_launch(Vector2(9668,927))
@@ -24,13 +28,7 @@ func _draw() -> void:
 	# The same survey scale recurs on the shore, on the trestle and at the hoist.
 	for rod in [[5060,948,84],[5630,985,134],[6460,935,95],[7120,879,78],[4890,559,72],[8260,745,70],[8660,806,94]]:
 		_gauge(Vector2(rod[0],rod[1]), rod[2])
-	for i in 4:
-		var x := 5775.0 + i * 144
-		var top := lerpf(452,426,(x-5750)/490)
-		var foot := lerpf(981,936,(x-5775)/490)
-		draw_texture_rect_region(Art.SHEET,Rect2(x-69,top+4,138,foot-top+4),Art.TRESTLE,Color("#94a8bf"))
-		draw_line(Vector2(x,top), Vector2(x,top-38), INK, 5)
-	draw_line(Vector2(5750,414), Vector2(6240,388), INK, 4, true)
+
 	# Low rescue shelter and high cable station have deliberately different silhouettes.
 	Art.stamp(self,Art.WEIGH,Vector2(5440,992),Vector2(157,126),Color("#abbcd1"))
 	Art.stamp(self,Art.HUT,Vector2(7690,826),Vector2(171,199),Color("#bbc8da"))

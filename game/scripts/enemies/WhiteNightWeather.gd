@@ -32,9 +32,13 @@ func _ready() -> void:
 	texture_filter = TEXTURE_FILTER_LINEAR
 
 
+func suspend_hammer(target: float) -> void:
+	_waves.append(Fracture.new(target-position.x,SECOND_FALL))
+
+
 func fracture(x: float, target: float) -> void:
 	_waves.append(Fracture.new(x-position.x,0))
-	_waves.append(Fracture.new(target-position.x,SECOND_FALL))
+	suspend_hammer(target)
 	SoundManager.play_ice_strike()
 
 
