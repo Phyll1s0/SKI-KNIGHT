@@ -43,7 +43,7 @@ func _check_catalogue() -> void:
 		_expect(Rect2(Vector2.ZERO, art.atlas.get_size()).encloses(art.region), "unclipped enamel")
 	var tally: Dictionary = catalogue.measure({"story_flags": [], "skills": "old",
 		"snow_oaths": {"unlocked": [SnowOathManager.OATH_ORDER[1], SnowOathManager.OATH_ORDER[1], "fake"]}})
-	_expect(tally.oaths == Vector2i(1, 12) and tally.summit == Vector2i(0, 8), "count unique valid entries only")
+	_expect(tally.oaths == Vector2i(1, 15) and tally.summit == Vector2i(0, 8), "count unique valid entries only")
 	var old: Dictionary = catalogue.measure({"evolution_count": 3, "story_flags": {}})
 	var legacy := catalogue.measure({"story_flags":{"descent_homecoming_complete": true},
 		"story_log":{"entries":{"home_negatives":{"body":"旧底片"}}}})
@@ -172,7 +172,7 @@ func _check_slots() -> void:
 	var original := FileAccess.get_sha256(SaveSystem.slot_path(1))
 	Achievements._backfill()
 	_expect(events.is_empty() and Achievements.earned.get("home") == 1, "silent backfill")
-	_expect(Achievements.progress(false).objects == Vector2i(83, 84), "unrelated flags are not spare objects")
+	_expect(Achievements.progress(false).objects == Vector2i(113, 114), "unrelated flags are not spare objects")
 	_expect(not Achievements.earned.has("summit"), "no completion by mixing two saves")
 	_expect(FileAccess.get_sha256(SaveSystem.slot_path(1)) == original, "backfill is read only")
 	SaveSystem.select_slot(5)

@@ -302,6 +302,13 @@ func _init() -> void:
 	shelter(routes.hour_house, 1, 0.5)
 	sentinel(routes.fog_hat, 1, 0.5, "GlacierGuard", "fog_hat_clear")
 	staff_paths(["IceCat", "SwitchbackScout", "SkyWatch"])
+	strongbox(routes.head_pool, 7, 0.5, 12)
+	strongbox(routes.moor_line, 0, 0.88, 12)
+	strongbox(routes.red_pool, 1, 0.5, 15)
+	strongbox(routes.amber_watch, 4, 0.4, 14)
+	strongbox(routes.high_tide, 6, 0.12, 13)
+	strongbox(routes.skiff_hold, 3, 0.4, 0, "小小大", "船工的家书",
+		"你的小钟响了两声，雾里才传来一声大钟。")
 
 	run_home("red_flume", "赤砂水道", Vector2(1.52, 4.47), "rill_race", "press_gate", "shingle", 4,
 		[bend(Land.WEIR, BRIDGE), bend(Land.BEND, GLIDE)])

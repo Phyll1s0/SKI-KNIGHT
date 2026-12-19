@@ -6,7 +6,13 @@
 			"forge_witness",
 			"handed_notes",
 			"ore_shift",
-			"organ_stop"
+			"organ_stop",
+			"purse_heart_rail",
+			"purse_iris_slit",
+			"purse_market_echo",
+			"purse_sling_room",
+			"purse_stop_box",
+			"twin_blue_log"
 		],
 		"rooms": [
 			"air_strut",
@@ -62,7 +68,13 @@
 			"night_baton",
 			"post_sled_runner",
 			"post_winch_gear",
+			"purse_bell_cap",
+			"purse_blue_pith",
+			"purse_lantern_crane",
+			"purse_mail_pit",
+			"purse_sun_tree",
 			"rail_letter",
+			"twin_lantern_room",
 			"undelivered_mail",
 			"wood_index"
 		],
@@ -120,7 +132,13 @@
 			"moon_vernier",
 			"old_summit",
 			"petal",
+			"purse_crossing_ears",
+			"purse_lens_cell",
+			"purse_long_gaze",
+			"purse_mercury_bowl",
+			"purse_split_bark",
 			"star_station",
+			"twin_broken_eye",
 			"two_poles",
 			"waxing_dial"
 		],
@@ -176,9 +194,15 @@
 			"blue_harbour",
 			"lamp_glove",
 			"level_nick",
+			"purse_amber_watch",
+			"purse_head_pool",
+			"purse_high_tide",
+			"purse_moor_line",
+			"purse_red_pool",
 			"rill_race",
 			"rime_gauge",
-			"tidal_clock"
+			"tidal_clock",
+			"twin_skiff_hold"
 		],
 		"rooms": [
 			"amber_watch",
@@ -229,10 +253,16 @@
 			"abbey_prism",
 			"abbey_vane",
 			"inverted_sails",
+			"purse_folded_wing",
+			"purse_lost_train",
+			"purse_search_party",
+			"purse_spire_knot",
+			"purse_spun_walk",
 			"rescue_kite",
 			"spare_lining",
 			"tattered_sleeve",
 			"twin_vanes",
+			"twin_weather_cock",
 			"woven_shelter"
 		],
 		"rooms": [

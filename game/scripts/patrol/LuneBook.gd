@@ -361,6 +361,13 @@ func _init() -> void:
 	shelter(routes.old_mark, 2, 0.5)
 	sentinel(routes.evening_glass, 1, 0.5, "AstralPriestess", "dusk_glass_clear")
 	staff_paths(["MirrorSkater", "GaleFalcon"])
+	strongbox(routes.split_bark, 0, 0.5, 18)
+	strongbox(routes.mercury_bowl, 6, 0.4, 18)
+	strongbox(routes.long_gaze, 3, 0.5, 20)
+	strongbox(routes.lens_cell, 4, 0.5, 20)
+	strongbox(routes.crossing_ears, 0, 0.6, 19)
+	strongbox(routes.broken_eye, 5, 0.4, 24, "大小大小大", "最后的值夜信",
+		"大钟先响，小钟接上。这样两遍，末了再一声大钟。")
 
 	run_home("flag_fall", "旧旗雪脊", Vector2(5.29, 4.84), "old_summit", "old_mark", "pale_caldera", 6,
 		[bend(Land.MORAINE, CREST), bend(Land.WAVE, POSTS)])

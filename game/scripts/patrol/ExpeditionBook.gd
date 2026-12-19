@@ -99,6 +99,13 @@ func _clearings(room: Dictionary) -> Array[Vector4]:
 				sites.append(Vector4(foot.x, i, t, 0.4 * space - 80 * rise))
 	return sites
 
+func strongbox(room: Dictionary, section: int, along: float, coins: int,
+		tune := "", heading := "", message := "") -> void:
+	var flag: String = ("twin_" if not tune.is_empty() else "purse_") + room.id
+	stop(room, section, "cache", flag, heading,
+		{"at": along, "gold": coins, "tune": tune, "letter": message})
+
+
 func season(plate: String, backdrop: int) -> void:
 	_plate = plate
 	_archive = backdrop

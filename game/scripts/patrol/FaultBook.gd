@@ -333,6 +333,13 @@ func _init() -> void:
 	shelter(routes.last_cart, 3, 0.5)
 	sentinel(routes.bone_scale, 0, 0.6, "MillOverseer", "bone_scale_still")
 	staff_paths(["EchoShell", "CinderMole", "ListeningBell"])
+	strongbox(routes.heart_rail, 6, 0.4, 16)
+	strongbox(routes.market_echo, 6, 0.5, 16)
+	strongbox(routes.stop_box, 0, 0.5, 19)
+	strongbox(routes.sling_room, 1, 0.12, 16)
+	strongbox(routes.iris_slit, 4, 0.5, 19)
+	strongbox(routes.blue_log, 5, 0.5, 0, "小大大小", "炉边的便条",
+		"小钟开工，小钟收工。中间，大钟只敲两下。")
 
 	run_home("hollow_rail", "空车回线", Vector2(4.32, 4.42), "ore_shift", "last_cart", "tooth_cut", 6,
 		[bend(Land.TUNNEL, WINCH), bend(Land.SLIP, DRUM)])

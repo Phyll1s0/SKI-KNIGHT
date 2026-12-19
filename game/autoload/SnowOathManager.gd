@@ -20,9 +20,24 @@ const OATH_ORDER: Array[String] = [
 	"pine_spur",
 	"sail_edge",
 	"dusk_spring",
+	"swallow_tail",
+	"ember_knot",
+	"echo_lens",
 ]
 
 const OATHS := {
+	"swallow_tail": {
+		"name": "飞羽扣", "category": "控速", "cost": 1,
+		"source": "twin_lantern_room", "description": "滑出崖边后，可起跳的时间延长 0.08 秒",
+	},
+	"ember_knot": {
+		"name": "赤心结", "category": "近战", "cost": 2,
+		"source": "twin_skiff_hold", "description": "近战造成伤害时恢复 3 点生命，每 2 秒一次",
+	},
+	"echo_lens": {
+		"name": "回光镜", "category": "探索", "cost": 1,
+		"source": "twin_blue_log", "description": "冰窟可见范围 +20%；远处有宝箱或信件时发光",
+	},
 	"pine_spur": {
 		"name": "松针扣", "category": "控速", "cost": 1,
 		"source": "kiln_bell_quiet", "description": "上坡加速度 +18%",
@@ -264,6 +279,8 @@ func reveals_unknown_requirements() -> bool:
 	return is_equipped("pathfinding_bell")
 
 func get_hidden_pulse_radius() -> float:
+	if is_equipped("echo_lens"):
+		return 660.0 if is_equipped("snow_lamp_wick") else 480.0
 	return 260.0 if is_equipped("snow_lamp_wick") else 0.0
 
 func has_fall_rescue() -> bool:

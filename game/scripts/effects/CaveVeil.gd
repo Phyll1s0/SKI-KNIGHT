@@ -33,6 +33,8 @@ func follow(rider: Node2D, delta: float, half_size: Vector2, feather: float, are
 	if view.x <= 0.0 or view.y <= 0.0:
 		return
 	var pin := rider.get_global_transform_with_canvas().origin / view
+	if not arena and SnowOathManager.is_equipped("echo_lens"):
+		half_size *= 1.2
 	var target := Vector3(half_size.x, half_size.y, feather)
 	# Ease the aperture across a continuous slope. Snap at tunnel transfers
 	# and at either side of an arena boundary; never lag behind the rider.

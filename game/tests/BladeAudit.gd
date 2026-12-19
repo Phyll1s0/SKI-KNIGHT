@@ -173,7 +173,11 @@ func _check_plant() -> void:
 
 func _check_cut() -> void:
 	SnowOathManager.unlock_oath("frost_break_spike",false)
-	SnowOathManager.set_loadout(["frost_break_spike"])
+	SnowOathManager.unlock_oath("ember_knot", false)
+	GameManager.player_level = 5
+	_expect(SnowOathManager.set_loadout(["frost_break_spike", "ember_knot"]), "combine posture and recovery")
+	GameManager.take_damage(20)
+	var wounded := GameManager.player_hp
 	var mole = _actor("CinderMole",58)
 	mole.state = mole.Beat.TUNNEL
 	var hp: int = mole.hp
@@ -184,6 +188,7 @@ func _check_cut() -> void:
 	_expect(mole.hp == hp and rider._attack_hit_bodies.is_empty() and rider._impact_at < 0.0
 		and rider._melee_chain_count == 0 and _sparks() == 0, "a buried target grants no chain, sound, hold or spark")
 	mole.free()
+	_expect(GameManager.player_hp == wounded, "no healing from an unconfirmed swing")
 	await _frames(35)
 	var a = _actor("IceTurret",64)
 	var b = _actor("IceTurret",78)
@@ -193,6 +198,7 @@ func _check_cut() -> void:
 	await _frames(7)
 	Input.action_release("attack")
 	_expect(rider._attack_hit_bodies.size() == 2 and _sparks() == 2, "one near-face contact per body in a shared swing")
+	_expect(GameManager.player_hp == wounded + 3, "one heal even when two cuts land on the same tick")
 	_expect(Achievements.earned.has("double_cut"), "one cut through two sentries earns a secret")
 	_expect(rider.sprite.frame in [13, 59] and rider._blade_draw == rider.BladeDraw.CLOSE, "first spark must land with an extended blade")
 	await _frames(1)
@@ -207,8 +213,17 @@ func _check_cut() -> void:
 	_expect(a.state == a.State.RECOVERY or b.state == b.State.RECOVERY,
 		"the third confirmed contact interrupts a live turret")
 	_expect(Achievements.earned.has("break"), "a successful interruption earns its seal")
+	_expect(GameManager.player_hp == wounded + 3, "a follow-up during the cooldown cannot siphon again")
 	a.free()
 	b.free()
+	await _frames(120)
+	var target = _actor("IceTurret", 65)
+	Input.action_press("attack")
+	await _frames(8)
+	Input.action_release("attack")
+	_expect(GameManager.player_hp == wounded + 6, "the next clean cut after two seconds restores health")
+	target.free()
+	SnowOathManager.set_loadout([])
 	await _frames(35)
 
 

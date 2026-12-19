@@ -80,7 +80,7 @@ func _restore_snapshot() -> void:
 
 func _test_definitions_capacity_and_effects() -> void:
 	var definitions := SnowOathManager.get_definitions()
-	_expect(definitions.size() == 12, "three families of four Snow Oaths")
+	_expect(definitions.size() == 15, "three families of five Snow Oaths")
 	var ids: Dictionary = {}
 	var costs := {
 		"return_edge": 1,
@@ -93,6 +93,7 @@ func _test_definitions_capacity_and_effects() -> void:
 		"snow_lamp_wick": 1,
 		"camp_return_rope": 2,
 		"pine_spur": 1, "sail_edge": 2, "dusk_spring": 2,
+		"swallow_tail": 1, "ember_knot": 2, "echo_lens": 1,
 	}
 	for definition in definitions:
 		var oath_id := String(definition.get("id", ""))
@@ -100,7 +101,7 @@ func _test_definitions_capacity_and_effects() -> void:
 		_expect(int(definition.get("cost", -1)) == int(costs.get(oath_id, -2)), "%s has its documented cost" % oath_id)
 		_expect(String(definition.get("source", "")).is_valid_ascii_identifier(), "%s tracks its unlock internally without a walkthrough" % oath_id)
 		_expect(not String(definition.get("description", "")).is_empty(), "%s displays exact effect text" % oath_id)
-	_expect(ids.size() == 12, "Snow Oath ids are unique")
+	_expect(ids.size() == 15, "Snow Oath ids are unique")
 
 	for evolution in range(5):
 		GameManager.evolution_count = evolution
@@ -147,6 +148,10 @@ func _test_definitions_capacity_and_effects() -> void:
 	_expect(SnowOathManager.reveals_unknown_requirements(), "pathfinding bell reveals unknown requirements")
 	_expect_close(SnowOathManager.get_hidden_pulse_radius(), 260.0, "snow lamp pulse radius")
 	_expect(SnowOathManager.has_fall_rescue(), "camp rope enables fall rescue")
+	_expect(SnowOathManager.set_loadout(["echo_lens"]), "fit a lens without a wick")
+	_expect_close(SnowOathManager.get_hidden_pulse_radius(), 480.0, "lens works alone")
+	_expect(SnowOathManager.set_loadout(["echo_lens", "snow_lamp_wick"]), "combine the lamp and lens")
+	_expect_close(SnowOathManager.get_hidden_pulse_radius(), 660.0, "lens and wick work together")
 
 	_expect(SnowOathManager.set_loadout([]), "all oaths can be unequipped")
 	_expect_close(SnowOathManager.get_turn_assist_multiplier(), 1.0, "unequip restores turn assist")

@@ -315,6 +315,13 @@ func _init() -> void:
 	shelter(routes.camp_cloth, 3, 0.6)
 	sentinel(routes.sail_cloister, 1, 0.5, "RedSailCaptain", "cloister_sail_furled")
 	staff_paths(["RimeIbex", "KiteHerald", "SkyWatch"])
+	strongbox(routes.lost_train, 0, 0.5, 14)
+	strongbox(routes.spire_knot, 3, 0.5, 14)
+	strongbox(routes.spun_walk, 6, 0.6, 15)
+	strongbox(routes.folded_wing, 5, 0.12, 16)
+	strongbox(routes.search_party, 1, 0.12, 15)
+	strongbox(routes.weather_cock, 5, 0.5, 18, "大小小大", "缝帆人的信",
+		"两声大钟之间，夹着两声小钟。那是你缝的暗号。")
 
 	run_home("kite_run", "红鸢归坡", Vector2(2.65, 0.05), "rescue_kite", "paper_wing", "wake_arch", 6,
 		[bend(Land.WAVE, FLOAT), bend(Land.FAN, TRAVERSE)])
