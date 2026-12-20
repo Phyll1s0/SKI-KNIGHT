@@ -71,6 +71,13 @@ func _check_margin(map: Node) -> void:
 		and box.end.y < screen.size.y * 0.25, "pickups leave both skis and the shutter clear")
 	_expect(box.encloses(toast.item_name_label.get_global_rect()) and box.encloses(toast.effect_label.get_global_rect()),
 		"the longest trail receipt and its effect stay within the margin")
+	var rider = map.get_node("Player")
+	var elapsed: float = toast._elapsed
+	_expect(rider.enter_depth_passage(rider.global_position, rider.global_position), "start a covered passage")
+	await _frames(15)
+	_expect(rider.is_traversing_depth() and not toast.panel.is_visible_in_tree()
+		and is_equal_approx(elapsed, toast._elapsed), "a pickup must not run through the dark crossing")
+	await _frames(17)
 	_action("toggle_minimap", true)
 	await _frames(190)
 	_expect(chart.visible and not toast.panel.is_visible_in_tree(), "the held map has the corner to itself")

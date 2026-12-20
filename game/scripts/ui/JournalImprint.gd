@@ -93,8 +93,7 @@ func _process(delta: float) -> void:
 			or get_tree().has_group("pocket_chart"):
 		hide()
 		return
-	var rider := SceneManager.current_rider()
-	if (rider and rider.is_traversing_depth()) or get_tree().get_node_count_in_group("story_echo") > int(scene.has_node("HUD/Echo")):
+	if NotificationManager.trail_covered() or get_tree().get_node_count_in_group("story_echo") > int(scene.has_node("HUD/Echo")):
 		hide()
 		return
 	if _key != "" and not StoryLogManager.unread.has(_key):
