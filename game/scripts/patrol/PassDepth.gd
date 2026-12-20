@@ -39,24 +39,15 @@ static func along(host: Node2D, player: CharacterBody2D, region: int,
 
 static func dress(host: Node2D, player: CharacterBody2D, room: Dictionary, region: int,
 		actions: Array, indoors: bool) -> void:
-	var width: float = room.width
-	var salt := String(room.id).hash()
-	var bed: PackedVector2Array = room.ground
-	if indoors:
+	if indoors or region == 4 or room.width < 7500:
 		return
-	# Leave cargo lines on the high spans. A repeating foreground post
-	# under every arch looks like another takeoff or interactable flag.
-	if room.has("assignment"):
-		if not room.has("high_span"):
-			return
-	elif width > 3300:
-		along(host, player, region, bed, 0.0, width, salt)
-	# Keep moving cable flights at open crossings. Loose winches, sails,
-	# carts and telescopes belong to the actual relays, not random scenery.
-	if width < 7500 or region == 4:
+	# A carrier belongs over a high crossing or a mail stop, not every
+	# stretch of empty snow. Keep foreground posts off the surveyed paths.
+	if not room.has("high_span") and room.id not in [host.book.first, host.book.interchange, host.book.last]:
 		return
 	var perch := _clearing(room, actions)
 	if perch.is_finite():
+		var salt := String(room.id).hash()
 		Cable.span(host, player, perch + Vector2.UP * 195, 1240.0, salt % 3 == 0, salt)
 
 

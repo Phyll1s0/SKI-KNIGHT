@@ -30,7 +30,7 @@ func _init() -> void:
 		"rime_tail",
 		"融雪尾渠",
 		Vector2(0, 3),
-		1,
+		4,
 		[
 			bend(Land.RUNOUT, POSTS, true),
 			bend(Land.SHELF, GLIDE),
@@ -46,7 +46,7 @@ func _init() -> void:
 		"horsehead",
 		"水马分流塔",
 		Vector2(1, 3),
-		0,
+		5,
 		[
 			bend(Land.WEIR, WINCH),
 			bend(Land.NARROW, DRUM),
@@ -206,7 +206,7 @@ func _init() -> void:
 		"lamp_well",
 		"灯芯井",
 		Vector2(3, 4),
-		2,
+		9,
 		[
 			bend(Land.BEND, POSTS, true),
 			bend(Land.WEIR, FIR),

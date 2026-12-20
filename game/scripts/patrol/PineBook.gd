@@ -284,7 +284,7 @@ func _init() -> void:
 		"resin_stacks",
 		"冻木堆场",
 		Vector2(4, 1),
-		4,
+		5,
 		[
 			bend(Land.WEIR, GLIDE, true),
 			bend(Land.TUNNEL, FIR),

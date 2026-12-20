@@ -48,7 +48,7 @@ func _init() -> void:
 		"ring_seat",
 		"失准的月台",
 		Vector2(1, 4),
-		0,
+		8,
 		[
 			bend(Land.SLIP, CREST, true),
 			bend(Land.DELTA, WINCH),
@@ -190,7 +190,7 @@ func _init() -> void:
 		"axle_ledge",
 		"极轴脊",
 		Vector2(1, 3),
-		1,
+		5,
 		[
 			bend(Land.FAN, TORCH, true),
 			bend(Land.SWITCH, CARVE),
@@ -488,7 +488,7 @@ func _waxing_dial() -> void:
 	})
 	var star_lobby := reach("star_lobby", "恒星台", Vector2(-1,4), -1, [
 		bend(Land.HEADWALL, POSTS), bend(Land.FAN, BRIDGE), bend(Land.TWIN, DRUM), bend(Land.WEIR, WINCH)])
-	var mercury_bowl := reach("mercury_bowl", "水星盏", Vector2(-2,4), 1, [
+	var mercury_bowl := reach("mercury_bowl", "水星盏", Vector2(-2,4), 7, [
 		bend(Land.TROUGH, HEADWIND), bend(Land.BELL, CREST), bend(Land.SPRING, BLUE_ICE), bend(Land.NEEDLE, TRAVERSE, true),
 		bend(Land.SHELF, SWITCHBACK), bend(Land.FAN, POSTS)])
 	var broken_eye := reach("broken_eye", "裂镜穴", Vector2(-3,4), 6, [
@@ -602,7 +602,7 @@ func _earthshine() -> void:
 	})
 	var return_glow := reach("return_glow", "地照夹室", Vector2(1,1), 8, [
 		bend(Land.SWITCH, GLIDE, true), bend(Land.SHELF, SHEPHERD), bend(Land.FAN, OVERLOOK), bend(Land.WEIR, FLUE), bend(Land.DRUMLIN, RUSH)],true)
-	var copper_arc := reach("copper_arc", "黄道弧", Vector2(1,0), 0, [
+	var copper_arc := reach("copper_arc", "黄道弧", Vector2(1,0), 10, [
 		bend(Land.WEIR, TORCH), bend(Land.SLIP, CARVE, true), bend(Land.DELTA, SWITCHBACK)])
 	var silver_claw := reach("silver_claw", "银爪岬", Vector2(1,-1), 1, [
 		bend(Land.SHELF, TORCH), bend(Land.HEADWALL, GLIDE), bend(Land.TWIN, CARVE, true)])

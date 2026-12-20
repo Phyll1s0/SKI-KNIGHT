@@ -261,9 +261,19 @@ func _return_trip(book, room: Dictionary) -> void:
 
 func _check_crossing(hill: Hill, room: Dictionary, rider: CharacterBody2D) -> void:
 	var patches: Array = rider.snow_patches
-	_expect(patches.any(func(p): return p.kind == Patch.POWDER), room.id + " missing soft landing")
+	var drifts := patches.filter(func(p): return p.kind == Patch.POWDER)
+	_expect(drifts.size() == 1, room.id + " needs one soft landing")
+	for drift in drifts:
+		var launch: Vector2 = Land.foot(hill.ground, room.run.banks[0][0].x)
+		var drop: float = drift.position.y - launch.y
+		var fraction: float = drift.half_width * 2.0 / room.run.span
+		_expect(fraction > 0.07 and fraction < 0.33, room.id + " drift within landing")
+		if drop < 0.0:
+			_expect(fraction < 0.14, room.id + " deep snow on the uphill lip")
+		elif drop >= 95.0:
+			_expect(fraction > 0.24, room.id + " not enough snow to catch a descent")
 	_expect(not hill.activities.any(func(a): return a.kind == "flag"), room.id + " stray race gate")
-	if room.chapter == 1 and room.id != "fir_line" or room.id == "upstroke":
+	if room.chapter == 1 and room.id != "fir_line" or room.id in ["empty_cage", "clockwell", "tooth_cut", "upstroke"]:
 		_expect(patches.any(func(p): return p.runout and p.kind == Patch.TRACK), room.id + " rail")
 	if room.chapter == 2:
 		_expect(patches.any(func(p): return p.runout and p.kind == Patch.ICE), room.id + " glide")

@@ -142,7 +142,7 @@ func _init() -> void:
 		"clockwell",
 		"井底校音台",
 		Vector2(2, 2),
-		1,
+		7,
 		[
 			bend(Land.FAN, SPUR),
 			bend(Land.SPRING, RUSH, true),
@@ -540,7 +540,7 @@ func _bronze_eclipse() -> void:
 		bend(Land.DELTA, DRUM), bend(Land.SPRING, HEADWIND), bend(Land.ICEFALL, GLIDE, true), bend(Land.TUNNEL, TUNING), bend(Land.TWIN, SLED_TRACK)])
 	var eclipse_room := reach("eclipse_room", "黑日工坊", Vector2(3,-1), 8, [
 		bend(Land.HEADWALL, DIVE, true), bend(Land.BANK, TORCH), bend(Land.WEIR, WINCH), bend(Land.SHELF, DRUM), bend(Land.SLIP, GLIDE)])
-	var melt_nave := reach("melt_nave", "火轮中轴", Vector2(2,-1), 1, [
+	var melt_nave := reach("melt_nave", "火轮中轴", Vector2(2,-1), 6, [
 		bend(Land.FAN, TORCH), bend(Land.DRUMLIN, POSTS), bend(Land.TROUGH, TRAVERSE), bend(Land.DELTA, BLUE_ICE),
 		bend(Land.SHELF, SLED_TRACK), bend(Land.TUNNEL, STAMP), bend(Land.WEIR, GUST)])
 	link(routes.upstroke, casting_sun, 2, LEFT)

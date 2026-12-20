@@ -433,7 +433,34 @@ func _check_bridges(book, lane: Dictionary) -> void:
 		_check(gap >= 48.0, lane.id + " pinched bridge shoulder: " + str(gap))
 
 
-func _check_assignment(book, hill) -> void:
+func _skyline(sky: Texture2D) -> String:
+	if sky is AtlasTexture:
+		return sky.atlas.resource_path + str(sky.region)
+	return sky.resource_path
+
+
+# The way back to the main road should not resemble the next side chamber.
+# Compare the actual texture cuts, including separate bands of one atlas.
+func _check_forks(book, skies: Dictionary) -> void:
+	for lane in book.routes.values():
+		var exits := {}
+		for port in lane.ports:
+			if not skies.has(port.target):
+				continue
+			var view: String = skies[port.target]
+			_check(skies[lane.id] != view, lane.id + " repeats " + port.target)
+			if port.deep or book.routes[port.target].hidden:
+				continue
+			# The two sides of the dawn telescope deliberately look in
+			# opposite directions across one valley (checked below).
+			if lane.id == "dawn_scope" and book.routes[port.target].get("look_back", false):
+				view += ":reverse"
+			_check(exits.get(view, port.target) == port.target, lane.id + " twin exits to "
+					+ port.target + " and " + str(exits.get(view)))
+			exits[view] = port.target
+
+
+func _check_assignment(book, hill, source: String) -> void:
 	var lane: Dictionary = hill.route
 	var camera := hill.rider.get_node("Camera2D") as Camera2D
 	var half := camera.get_viewport_rect().size.y / (2.0 * camera.zoom.y)
@@ -461,10 +488,6 @@ func _check_assignment(book, hill) -> void:
 					lane.id + " cannot see crossing and skis from " + str(dx))
 			var screen := camera.get_viewport_rect().size * 0.5 + (lip - at - camera.offset - bias) * camera.zoom
 			_check(screen.x > 320 or screen.y > 120, lane.id + " crossing behind the health bar")
-	var sky: Texture2D = hill.sky.texture
-	var source := sky.resource_path
-	if sky is AtlasTexture:
-		source = sky.atlas.resource_path + str(sky.region)
 	if not side_views.has(lane.assignment):
 		side_views[lane.assignment] = {}
 	var views: Dictionary = side_views[lane.assignment]
@@ -472,9 +495,6 @@ func _check_assignment(book, hill) -> void:
 	views[source] = lane.id
 	if lane.assignment == "rail_letter":
 		_check(lane.sections.size() <= 3 and lane.width <= 13000, lane.id + " long empty approach")
-	_check(not hill.has_node("NearPass"), lane.id + " foreground blocks the upper path")
-	if hill._under_cover() or not lane.has("high_span"):
-		_check(not hill.has_node("SnowLineCable"), lane.id + " stray cargo wire")
 	for bend in lane.sections:
 		if not bend.has("strip"):
 			continue
@@ -521,6 +541,8 @@ func _check_flights(hill) -> void:
 
 func _run() -> void:
 	var post_rooms := {}
+	var paired_views := 0
+	var cables := 0
 	TrailOptions.values.titles = false
 	for chapter in ["ForestPost", "RimeWorks", "WindAbbey", "ChimeFault", "MoonTraverse"]:
 		var map = load("res://scenes/maps/" + chapter + ".tscn").instantiate()
@@ -529,6 +551,7 @@ func _run() -> void:
 		var player := map.get_node("Player") as CharacterBody2D
 		player.set_physics_process(false)
 		await get_tree().physics_frame
+		var skies := {}
 		for lane in map.book.routes.values():
 			player.global_position = lane.origin + Land.foot(lane.ground, 429) + Vector2.UP * 24
 			map._refresh_room_membership()
@@ -536,8 +559,22 @@ func _run() -> void:
 			_check(map.active.route.id == lane.id, lane.id)
 			_check_flights(map.active)
 			_check_bridges(map.book, lane)
+			skies[lane.id] = _skyline(map.active.sky.texture)
+			_check(not map.active.has_node("NearPass"), lane.id + " foreground blocks the upper path")
+			if map.active.has_node("SnowLineCable"):
+				var stop: bool = lane.id in [map.book.first, map.book.interchange, map.book.last]
+				_check(not map.active._under_cover() and (lane.has("high_span") or stop), lane.id + " stray cargo wire")
+				cables += 1
+			if (lane.sky in ["outbound_pairs.webp", "homeward_pairs.webp"]
+					and not lane.has("print") and lane.category != map.book.DESCENT):
+				var photo := map.active.sky.texture as AtlasTexture
+				_check(photo != null and photo.filter_clip, lane.id + " paired view")
+				if photo:
+					var centre := photo.atlas.get_width() * 0.5
+					_check(photo.region.end.x < centre or photo.region.position.x > centre, lane.id + " split sky")
+					paired_views += 1
 			if lane.has("assignment"):
-				_check_assignment(map.book, map.active)
+				_check_assignment(map.book, map.active, skies[lane.id])
 			if lane.id in ["pine_cellar", "kerf", "lantern_room", "mail_pit", "sap_kiln"]:
 				_check(map.active._under_cover(), lane.id + " cover")
 				_check_post_room(map.active, post_rooms)
@@ -573,11 +610,14 @@ func _run() -> void:
 			for key in map.active.marks:
 				_outside(map.active, map.active.marks[key].position, Vector2(130, 103), key)
 				_instrument(key, map.active.marks[key])
+		_check_forks(map.book, skies)
 		get_tree().current_scene = null
 		map.queue_free()
 		for i in 3:
 			await get_tree().physics_frame
 	_check(post_rooms.size() == 5, "five distinct interiors on the cedar route")
+	_check(paired_views > 0 and cables > 0, "survey paired views and high cables")
+	print("PAIRED_VIEWS ", paired_views, " CABLES ", cables)
 	_check(sheltered_flights > 0, "no guarded crossings")
 	print("SHELTERED_FLIGHTS ", sheltered_flights)
 	_check(side_views.size() == Prints.PLATES.size() and side_views.rail_letter.size() == 9, "distinct expeditions")

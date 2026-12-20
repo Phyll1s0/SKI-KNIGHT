@@ -51,11 +51,11 @@ static func panorama(route: Dictionary) -> Texture2D:
 		"summit_workshops.png":
 			return _band(sheet, route.chapter - 3, 3)
 		"outbound_pairs.webp":
-			return _band(sheet, 2, 3)
+			return _print(sheet, 2, route.id in ["boreal_porch", "red_card"])
 		"traverse_faces.webp":
 			return _band(sheet, 0, 2)
 		"homeward_pairs.webp":
-			return _band(sheet, 0, 3)
+			return _print(sheet, 0, route.id != "last_cart")
 	if route.sky == "charcoal_hearths.webp":
 		return _band(sheet, int(route.id == "sap_kiln"), 2)
 	if route.sky == "timber_lampworks.webp":
@@ -81,6 +81,18 @@ static func return_view(chapter: int) -> Texture2D:
 	if chapter <= 3:
 		return _band(load("res://assets/generated/backgrounds/return_highlands.webp"), chapter - 1, 3)
 	return _band(load("res://assets/generated/backgrounds/return_summit.webp"), chapter - 4, 2)
+
+
+# The journal dissolves between two adjacent photographs. A room and
+# the glimpse in its doorway must stay inside a single photograph.
+static func _print(sheet: Texture2D, row: int, right: bool) -> AtlasTexture:
+	var photo := _band(sheet, row, 3)
+	var half := floorf(sheet.get_width() * 0.5)
+	var crop := photo.region
+	crop.position.x = (half if right else 0.0) + 4
+	crop.size.x = half - 8
+	photo.region = crop
+	return photo
 
 
 static func _band(sheet: Texture2D, row: int, rows: int) -> AtlasTexture:

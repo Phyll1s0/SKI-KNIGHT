@@ -47,7 +47,7 @@ func _init() -> void:
 		"weather_tower",
 		"双向风塔",
 		Vector2(1, 3),
-		0,
+		8,
 		[
 			bend(Land.BOWL, SPUR),
 			bend(Land.DRUMLIN, TORCH, true),
@@ -66,7 +66,7 @@ func _init() -> void:
 		"lee_breach",
 		"缺角风墙",
 		Vector2(2, 3),
-		1,
+		5,
 		[
 			bend(Land.DELTA, HEADWIND),
 			bend(Land.NEEDLE, RUSH),
@@ -98,7 +98,7 @@ func _init() -> void:
 		"wind_vane_room",
 		"换叶台",
 		Vector2(4, 3),
-		0,
+		7,
 		[
 			bend(Land.MEADOW, SHEPHERD),
 			bend(Land.SWITCH, CREST, true),
@@ -113,7 +113,7 @@ func _init() -> void:
 		"canvas_gully",
 		"拢帆涧",
 		Vector2(4, 2),
-		2,
+		0,
 		[
 			bend(Land.SLIP, WINCH),
 			bend(Land.HUMP, CARVE, true),
@@ -128,7 +128,7 @@ func _init() -> void:
 		"window_return",
 		"西侧百叶窗",
 		Vector2(3, 2),
-		0,
+		2,
 		[
 			bend(Land.BELL, HEADWIND),
 			bend(Land.ICEFALL, CARVE, true),
@@ -159,7 +159,7 @@ func _init() -> void:
 		"storm_walk",
 		"风轮外环",
 		Vector2(1, 2),
-		1,
+		4,
 		[
 			bend(Land.NARROW, CARVE),
 			bend(Land.DELTA, TRAVERSE),
@@ -221,7 +221,7 @@ func _init() -> void:
 		"blue_transom",
 		"青玻璃气窗",
 		Vector2(4, 4),
-		2,
+		5,
 		[
 			bend(Land.BANK, POSTS),
 			bend(Land.WEIR, DIVE, true),
@@ -366,7 +366,7 @@ func _twin_vanes() -> void:
 	var lee_quarry := reach("lee_quarry", "旧压石场", Vector2(-1,1), 3, [
 		bend(Land.SPRING, HEADWIND), bend(Land.SWITCH, CREST),
 		bend(Land.KNEE, BRIDGE), bend(Land.DELTA, FIR), bend(Land.ICEFALL, RUSH)])
-	var boreal_porch := reach("boreal_porch", "北檐", Vector2(0,1), 1, [
+	var boreal_porch := reach("boreal_porch", "北檐", Vector2(0,1), 8, [
 		bend(Land.WEIR, TORCH), bend(Land.BELL, WINCH), bend(Land.SPRING, SHEPHERD), bend(Land.HUMP, TRAVERSE)])
 	var weather_cock := reach("weather_cock", "黄铜轴室", Vector2(0,0), 2, [
 		bend(Land.HEADWALL, GLIDE), bend(Land.MEADOW, STAMP), bend(Land.SERRATE, TORCH), bend(Land.FAN, RUSH, true)],true)

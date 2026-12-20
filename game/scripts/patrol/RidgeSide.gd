@@ -65,6 +65,8 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		# A close interior needs less overscan than a distant skyline.
 		sky_margin = Vector2(250, 110)
 		sky.modulate = Color("#abbccf")
+	elif route.sky == "outbound_pairs.webp":
+		sky_margin = Vector2(305, 105)
 	elif book.chapter == 4:
 		# Keep the vault of the cavern in view even on the valley floor.
 		sky_margin = Vector2(395, 55)
@@ -246,7 +248,8 @@ func _fast_line(run: Dictionary) -> void:
 	# arches take their lift from the wind, not another copy of the ice sheet.
 	var rail: bool = route.chapter == 1 and route.id != "fir_line"
 	if route.chapter == 4:
-		rail = route.sky == "blue_bell_foundry.webp" or route.id == "upstroke"
+		# The haulage loop keeps its powered rails even under a different roof.
+		rail = route.id in ["empty_cage", "tooth_cut", "clockwell", "upstroke"]
 	var surface := Patch.TRACK if rail else Patch.ICE
 	if route.chapter == 3:
 		_takeoff(ground, launch - 40, 1.0)
@@ -260,7 +263,12 @@ func _fast_line(run: Dictionary) -> void:
 		Wake.fit(self, rider, ground, launch - 40, Wake.SPRING, 1.0, false)
 	# Leave the last stretch before the hammer free for a counterstroke.
 	var drift := Vector2(0.34, 0.26) if route.id == "upstroke" else Vector2(0.38, 0.32)
-	Patch.place(self, rider, ground, launch + span * drift.x, span * drift.y, Patch.POWDER)
+	# Deep drifts catch a descent. The wind scours the uphill lip, where
+	# the rider already loses speed to gravity.
+	var heel := launch + span * drift.x
+	var drop := Land.foot(ground, heel).y - Land.foot(ground, launch).y
+	var width := span * drift.y * lerpf(0.30, 1.0, smoothstep(-35.0, 115.0, drop))
+	Patch.place(self, rider, ground, heel, width, Patch.POWDER)
 	if route.chapter == 3:
 		return
 	for bank: PackedVector2Array in run.banks:
@@ -361,6 +369,9 @@ func _steer_air(key: String, opened: bool, flow: Area2D, required: String) -> vo
 func _under_cover() -> bool:
 	if route.has("print"):
 		return false
+	if route.id in ["lamp_well", "blue_transom", "horsehead", "lee_breach", "window_return",
+			"wind_vane_room", "clockwell", "ring_seat"]:
+		return true
 	if book.chapter == 1:
 		return route.id in ["pine_cellar", "kerf", "lantern_room", "mail_pit", "sap_kiln",
 			"red_intake", "bore_round", "steam_house", "red_platform", "turn_apron", "bell_cap", "racer_gate"]
@@ -857,7 +868,7 @@ func _decorate(index: int) -> void:
 		var cell := Slate.CASCADE
 		if index % 3 != 1:
 			match route.sky:
-				"blue_bell_foundry.webp":
+				"blue_bell_foundry.webp", "return_summit.webp":
 					cell = Slate.FLYWHEEL if index % 3 == 0 else Slate.SIPHON
 				"hollow_belfry.webp":
 					cell = Slate.COLUMN
