@@ -429,6 +429,20 @@ func seat_arch(arch: Sprite2D, sill: Vector2) -> void:
 		lamps.append(arch)
 
 
+# A low cornice would hide a flying sentry's wind-up. Perch it over the
+# bridge instead; the same physical deck then shelters the lower route.
+func _flight_perch(at: Vector2) -> Vector2:
+	var perch := at
+	for deck in route.decks:
+		var rim: PackedVector2Array = deck.surface
+		if deck.has("fracture") or at.x < rim[0].x or at.x > rim[-1].x:
+			continue
+		var top := Land.foot(rim, at.x)
+		if top.y < perch.y and at.y - top.y < 240.0:
+			perch = top
+	return perch + Vector2.UP * 156
+
+
 func _place(item: Dictionary) -> void:
 	var thing: Node2D
 	var foot: Vector2 = item.place
@@ -491,7 +505,7 @@ func _place(item: Dictionary) -> void:
 				return
 			var actor = load("res://scenes/enemies/%s.tscn" % item.actor).instantiate()
 			actor.name = item.flag
-			actor.position = item.place + Vector2.UP * (156 if actor.is_in_group("air_patrol") else 54)
+			actor.position = _flight_perch(foot) if actor.is_in_group("air_patrol") else foot + Vector2.UP * 54
 			if item.kind == "guard":
 				actor.victory_flag = item.flag
 				actor.side_duel = item.get("optional", false)

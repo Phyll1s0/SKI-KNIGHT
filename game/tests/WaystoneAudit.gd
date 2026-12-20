@@ -11,6 +11,8 @@ const Land := preload("res://scripts/patrol/Relief.gd")
 const Prints := preload("res://scripts/patrol/SnowPrints.gd")
 const Slate := preload("res://scripts/systems/WindwardSlate.gd")
 const Chart := preload("res://scripts/ui/MountainChart.gd")
+const Combat := preload("res://scripts/systems/EnemyCombatRules.gd")
+var sheltered_flights := 0
 var errors := 0
 var ports := 0
 var plates := {}
@@ -484,6 +486,26 @@ func _check_assignment(book, hill) -> void:
 		_check(foot.is_equal_approx(book.settle_position(foot)), lane.id + " moved the new landing")
 
 
+func _check_flights(hill) -> void:
+	for actor in hill.actors.values():
+		if not actor.is_in_group("air_patrol"):
+			continue
+		var x: float = actor.position.x
+		var base := Land.foot(hill.ground, x)
+		for deck in hill.route.decks:
+			var rim: PackedVector2Array = deck.surface
+			if deck.has("fracture") or x < rim[0].x or x > rim[-1].x:
+				continue
+			var top := Land.foot(rim, x)
+			if base.y - top.y > 235:
+				continue
+			var to_ski: Vector2 = hill.global_position + Vector2.UP * 24 - hill.rider.global_position
+			_check(top.y - actor.position.y > 130, actor.name + " wind-up hidden in bridge")
+			_check(Combat.share_lane(actor, hill.rider, top + to_ski), actor.name + " cannot see top")
+			_check(not Combat.share_lane(actor, hill.rider, base + to_ski), actor.name + " sees through snow")
+			sheltered_flights += 1
+
+
 func _run() -> void:
 	var post_rooms := {}
 	TrailOptions.values.titles = false
@@ -499,6 +521,7 @@ func _run() -> void:
 			map._refresh_room_membership()
 			await get_tree().physics_frame
 			_check(map.active.route.id == lane.id, lane.id)
+			_check_flights(map.active)
 			_check_bridges(map.book, lane)
 			if lane.has("assignment"):
 				_check_assignment(map.book, map.active)
@@ -542,6 +565,8 @@ func _run() -> void:
 		for i in 3:
 			await get_tree().physics_frame
 	_check(post_rooms.size() == 5, "five distinct interiors on the cedar route")
+	_check(sheltered_flights > 0, "no guarded crossings")
+	print("SHELTERED_FLIGHTS ", sheltered_flights)
 	_check(side_views.size() == Prints.PLATES.size() and side_views.rail_letter.size() == 9, "distinct expeditions")
 	_check(high_turns > 0 and lift_towers > 0, "valley sightlines and lift towers")
 	print("OVERLOOKS ", high_turns, " TOWERS ", lift_towers)
