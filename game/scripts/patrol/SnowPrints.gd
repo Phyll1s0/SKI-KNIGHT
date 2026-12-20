@@ -40,16 +40,34 @@ static func wheel_house(id: String) -> bool:
 
 static func panorama(route: Dictionary) -> Texture2D:
 	var sheet := load("res://assets/generated/backgrounds/%s" % route.sky) as Texture2D
+	# Each atlas has one view per district, not one continuous skyline.
+	match route.sky:
+		"back_mountain_galleries.webp":
+			return _band(sheet, route.chapter - 1, 5)
+		"return_highlands.webp":
+			return _band(sheet, route.chapter - 1, 3)
+		"return_summit.webp":
+			return _band(sheet, route.chapter - 4, 2)
+		"summit_workshops.png":
+			return _band(sheet, route.chapter - 3, 3)
+		"outbound_pairs.webp":
+			return _band(sheet, 2, 3)
+		"traverse_faces.webp":
+			return _band(sheet, 0, 2)
+		"homeward_pairs.webp":
+			return _band(sheet, 0, 3)
 	if route.sky == "charcoal_hearths.webp":
 		return _band(sheet, int(route.id == "sap_kiln"), 2)
 	if route.sky == "timber_lampworks.webp":
 		return _band(sheet, int(route.id == "lantern_room"), 2)
 	if route.sky == "postal_vaults.webp":
-		return _band(sheet, 0, 2)
+		return _band(sheet, int(route.id == "red_platform"), 2)
+	if route.sky == "mountain_wells.webp":
+		return _band(sheet, 2 if route.chapter == 5 else int(route.chapter != 1), 3)
 	if route.sky == "cedar_mill.webp":
 		return _band(sheet, int(route.id == "turn_basin"), 2)
 	if route.sky == "sled_district.webp":
-		return _band(sheet, int(route.id == "post_incline"), 2)
+		return _band(sheet, int(route.id in ["post_incline", "rope_floor"]), 2)
 	if route.sky == "pump_hall.webp":
 		# The shaft stitches the two banks horizontally. Here a room sees
 		# only one bank, or the upper lake would hang over the player's head.

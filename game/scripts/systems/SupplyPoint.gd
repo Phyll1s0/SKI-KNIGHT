@@ -32,6 +32,16 @@ func _process(delta: float) -> void:
 			prop.set_depleted(false)
 	_refresh_player_presence()
 	_refresh_prompt()
+	# A spent kit never signals an action. Dim the lamp behind the rider
+	# so it cannot read as an object held in the sword hand.
+	var rider := SceneManager.current_rider()
+	if rider and absf(rider.global_position.y - prop.global_position.y) < 112:
+		var gap := absf(rider.global_position.x - prop.global_position.x)
+		prop.modulate = Color("#8b9fb4").lerp(Color.WHITE, smoothstep(14, 62, gap))
+		prop.warm_corner(rider, gap < 385 and approach_radius() > 0.0, delta)
+	else:
+		prop.modulate = Color.WHITE
+		prop.warm_corner(null, false, delta)
 
 func approach_radius() -> float:
 	return 0.0 if _cooldown_timer > 0.0 or GameManager.player_hp >= GameManager.player_max_hp else interaction_radius

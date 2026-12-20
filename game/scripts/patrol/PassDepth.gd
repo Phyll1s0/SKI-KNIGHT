@@ -2,8 +2,6 @@ extends Node2D
 
 const SHEET := preload("res://assets/generated/foregrounds/pass_depth.webp")
 const Land := preload("res://scripts/patrol/Relief.gd")
-const Timber := preload("res://scripts/patrol/Timber.gd")
-const Goods := preload("res://scripts/patrol/SideGoods.gd")
 const Cable := preload("res://scripts/patrol/PostCable.gd")
 # The pine canopy overhangs the next column of the atlas.
 const EDGES := [
@@ -44,21 +42,22 @@ static func dress(host: Node2D, player: CharacterBody2D, room: Dictionary, regio
 	var width: float = room.width
 	var salt := String(room.id).hash()
 	var bed: PackedVector2Array = room.ground
-	if width > 3300:
-		along(host, player, 4 if indoors else region, bed, 0.0, width, salt)
-	if width < 7500:
+	if indoors:
 		return
-	# Rank open snow, including the dynamically placed encounters. Stay out
-	# of portals and keep the crest of each playable crossing clean.
-	var at := _clearing(room, actions)
-	if width >= 20000:
-		_tableau(host, region, at, bed, salt)
-	if region != 4 and not indoors:
-		var perch := at if width < 20000 else _clearing(room, actions, at.x)
+	if width > 3300:
+		along(host, player, region, bed, 0.0, width, salt)
+	# Keep moving cable flights at open crossings. Loose winches, sails,
+	# carts and telescopes belong to the actual relays, not random scenery.
+	if width < 7500 or region == 4:
+		return
+	if room.has("assignment") and not room.sections.any(func(s): return s.has("bridge")):
+		return
+	var perch := _clearing(room, actions)
+	if perch.is_finite():
 		Cable.span(host, player, perch + Vector2.UP * 195, 1240.0, salt % 3 == 0, salt)
 
 
-static func _clearing(room: Dictionary, actions: Array, occupied := -INF) -> Vector2:
+static func _clearing(room: Dictionary, actions: Array) -> Vector2:
 	var best := -INF
 	var where := Vector2.ZERO
 	var locations := PackedFloat32Array()
@@ -69,8 +68,6 @@ static func _clearing(room: Dictionary, actions: Array, occupied := -INF) -> Vec
 	for section in room.sections:
 		locations.append(section.start)
 	for i in range(740, int(room.width) - 740, 297):
-		if absf(i - occupied) < 2500:
-			continue
 		var free := 1850.0
 		for x in locations:
 			free = minf(free, absf(x - i))
@@ -85,24 +82,7 @@ static func _clearing(room: Dictionary, actions: Array, occupied := -INF) -> Vec
 		if free > best:
 			best = free
 			where = Land.foot(room.ground, i)
-	return where
-
-
-static func _tableau(host: Node2D, region: int, at: Vector2, bed: PackedVector2Array, salt: int) -> void:
-	var prop: Sprite2D
-	at.y = maxf(at.y, maxf(Land.foot(bed, at.x - 79).y, Land.foot(bed, at.x + 79).y))
-	if region == 1:
-		prop = Timber.mail_sled(host, at + Vector2.DOWN * 26, true)
-		prop.z_index = -6
-	else:
-		var kind: int = [0, 0, Goods.SLUICE, Goods.SAIL, Goods.CART, Goods.SCOPE][region]
-		var tall: float = [0, 0, 149, 180, 103, 137][region]
-		prop = Goods.at(host, kind, at + Vector2.DOWN * (Goods.bury(kind) + 7), tall, -6)
-		if region == 3:
-			Goods.turn(prop, salt % 2 == 0)
-	prop.name = "RoadsideLife"
-	prop.modulate = Color("#8da3bc")
-	prop.flip_h = region != 3 and salt % 2 == 0
+	return where if best >= 150 else Vector2.INF
 
 
 static func still(host: Node2D, kind: int, foot: Vector2, size: float, reverse := false) -> Polygon2D:

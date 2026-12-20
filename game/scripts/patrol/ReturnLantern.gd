@@ -4,7 +4,7 @@ extends "res://scripts/patrol/ClimbBell.gd"
 # just to the right of each rise, away from pickup ranges and bell puzzles.
 const POSTS := {
 	"lantern_room": ["coal_names", [13300, 6200]],
-	"mail_pit": ["take_canvas", [16100, 9420, 6500]],
+	"mail_pit": ["take_canvas", [7690, 5060, 3070]],
 	"lamp_well": ["lamp_glove", [11450, 5350]],
 	"skiff_hold": ["lost_buoy", [13800, 3600]],
 	"hammer_crypt": ["forge_witness", [11450, 5800, 1800]],

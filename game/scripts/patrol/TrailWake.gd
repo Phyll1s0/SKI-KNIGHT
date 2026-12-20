@@ -28,7 +28,7 @@ static func fit(parent: Node2D, player: CharacterBody2D, bed: PackedVector2Array
 	wake.z_index = -1
 	parent.add_child(wake)
 	if event == SPRING and lay_ice:
-		Patch.place(parent, player, bed, x - 198.0 * direction, 630.0, true)
+		Patch.place(parent, player, bed, x - 198.0 * direction, 630.0, Patch.ICE)
 	return wake
 
 
@@ -66,6 +66,18 @@ func _ready() -> void:
 		_plume.offset = Vector2(-99 * way, -78)
 		_plume.visible = false
 		add_child(_plume)
+
+
+func mark_takeoff() -> void:
+	lip_only = true
+	# Blown snow follows the lift, never the rider's predicted arc.
+	_spray.direction = Vector2(way * 0.68, -1)
+	_spray.spread = 19
+	_spray.initial_velocity_min = 94.0
+	_spray.initial_velocity_max = 189.0
+	_spray.amount = 42
+	_spray.position = Vector2(-24 * way, -4)
+	_spray.emission_rect_extents = Vector2(49, 4)
 
 
 func _physics_process(delta: float) -> void:

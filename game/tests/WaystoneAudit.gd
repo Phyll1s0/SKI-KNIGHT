@@ -28,6 +28,11 @@ var banks := [0, 0]
 var works := {}
 var hollows := {}
 var dawns := {}
+var side_views := {}
+var facades := 0
+var strip_count := 0
+var lift_towers := 0
+var high_turns := 0
 
 
 func _ready() -> void:
@@ -57,6 +62,16 @@ func _threshold(map, lane: Dictionary, gate: Dictionary) -> void:
 	var label: String = lane.id + " to " + gate.target
 	ports += 1
 	_outside(hill, gate.place, Vector2(178, 134), label)
+	if gate.has("facade"):
+		facades += 1
+		var far: Dictionary = map.book.routes[gate.target]
+		_check(not lane.hidden and not far.hidden, label + " secret threshold marked")
+		_check(far.ports.any(func(p): return p.target == lane.id and p.get("facade") == gate.facade),
+				label + " mismatched door frames")
+		_check(lane.ports.filter(func(p): return p.get("facade") == gate.facade).size() == 1,
+				label + " twin doors at a fork")
+		_check(door.mouth is Wayside and door.mouth.light.get_shader_parameter("destination") != null,
+				label + " no glimpse of the far side")
 	if gate.has("trailhead"):
 		plates[gate.trailhead] = 1 + plates.get(gate.trailhead, 0)
 		if gate.deep and not GameManager.chart_has_room(map.scene_file_path, gate.target):
@@ -187,14 +202,20 @@ func _supports(hill) -> void:
 		if item.kind in ["light", "star", "log"]:
 			_check_headroom(hill, item.obj, -item.obj.get_rect().position.y)
 	for part in hill.get_children():
-		if part is Pennant:
+		if part.has_node("LiftTrack") and part.travel_offset.x == 0 and not part.shore_winch:
+			var upper: Node = part.get_node("LiftTrack").get_child(1)
+			var frame := upper.get_node_or_null("Headframe") as Sprite2D
+			_check(frame != null, id + " missing upper tower")
+			if frame:
+				lift_towers += 1
+				for foot in [-0.4, 0.4]:
+					var at: Vector2 = hill.to_local(frame.to_global(Vector2(frame.region_rect.size.x * foot, 0)))
+					_check(hill._support(at) != hill.ground, id + " upper winch overhang")
+		elif part is Pennant:
 			markers.append(part.position)
 			_check_headroom(hill, part, 81.0)
 		elif part.name == "RoadsideLife":
-			for deck in hill.route.decks:
-				var surface: PackedVector2Array = deck.surface
-				_check(part.position.x + 185 <= surface[0].x or part.position.x - 185 >= surface[-1].x,
-						id + " moving scenery beneath the bridge")
+			_check(false, id + " idle props look like interactable relays")
 		elif part is MeshInstance2D and part.texture in Span.SOURCES:
 			bays += 1
 			var vertices := part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector2Array
@@ -392,6 +413,77 @@ func _check_post_room(hill, seen: Dictionary) -> void:
 	_check(margin.x >= 1.0 and margin.y >= 1.0, id + " fills the viewport at the entrance")
 
 
+func _check_bridges(book, lane: Dictionary) -> void:
+	# The profiles are piecewise linear: minimum clearance is at a vertex
+	# of either surface. Don't count the hole between two jump lips.
+	for bend in lane.sections:
+		if not bend.has("bridge"):
+			continue
+		var rail: PackedVector2Array = bend.bridge
+		var gap := INF
+		for point in rail + lane.ground:
+			if point.x < rail[0].x or point.x > rail[-1].x:
+				continue
+			if bend.act == book.TRAVERSE and point.x > rail[2].x and point.x < rail[3].x:
+				continue
+			gap = minf(gap, Land.foot(lane.ground, point.x).y - Land.foot(rail, point.x).y)
+		_check(gap >= 48.0, lane.id + " pinched bridge shoulder: " + str(gap))
+
+
+func _check_assignment(book, hill) -> void:
+	var lane: Dictionary = hill.route
+	var camera := hill.rider.get_node("Camera2D") as Camera2D
+	var half := camera.get_viewport_rect().size.y / (2.0 * camera.zoom.y)
+	var overlooks: PackedVector2Array = lane.get("overlooks", PackedVector2Array())
+	for port in lane.ports:
+		if port.deep or port.has("return_line") or port.has("chute") or port.has("skylight"):
+			_check(not overlooks.has(port.place), lane.id + " camera points out a hidden turn")
+			continue
+		var floor_y := Land.foot(lane.ground, port.place.x).y
+		if floor_y - port.place.y < 210.0:
+			continue
+		high_turns += 1
+		var at := Vector2(port.place.x, floor_y - 24)
+		var centre: float = at.y + camera.offset.y + hill.world._look_uphill(at, overlooks, half)
+		_check(centre - half <= port.place.y - 72 and centre + half >= floor_y + 84,
+				lane.id + " cannot see the upper door and skis together")
+	var sky: Texture2D = hill.sky.texture
+	var source := sky.resource_path
+	if sky is AtlasTexture:
+		source = sky.atlas.resource_path + str(sky.region)
+	if not side_views.has(lane.assignment):
+		side_views[lane.assignment] = {}
+	var views: Dictionary = side_views[lane.assignment]
+	_check(not views.has(source), lane.id + " repeats " + str(views.get(source)))
+	views[source] = lane.id
+	if lane.assignment == "rail_letter":
+		_check(lane.sections.size() <= 3 and lane.width <= 13000, lane.id + " long empty approach")
+	if hill._under_cover():
+		_check(not hill.has_node("NearPass") and not hill.has_node("SnowLineCable"), lane.id + " outdoor traffic")
+	for bend in lane.sections:
+		if not bend.has("strip"):
+			continue
+		strip_count += 1
+		var at := Land.foot(lane.ground, bend.strip)
+		for site in lane.ports + lane.stops:
+			var delta: Vector2 = (at - site.place).abs()
+			_check(delta.x > 610 or delta.y > 136, lane.id + " snow change at " + str(site.get("kind", "door")))
+		_check(hill.rider.snow_patches.any(func(p): return p.position.is_equal_approx(at))
+			or hill.activities.any(func(p): return p.kind == "spring" and p.pos.is_equal_approx(at)),
+			lane.id + " surface missing at " + str(at))
+	if not book.former_widths.has(lane.id):
+		return
+	var old_x: float = book.former_widths[lane.id] - 265
+	var back: Vector2 = book.settle_position(lane.origin + Vector2(old_x, Land.LINE - 25))
+	var point: Vector2 = back - lane.origin
+	_check(lane.rect.has_point(back) and absf(point.y + 30 - Land.foot(lane.ground, point.x).y) < 1,
+			lane.id + " former far berth is no longer supported")
+	_check(back == book.settle_position(back), lane.id + " migrating the same drop twice")
+	for gate in lane.ports:
+		var foot: Vector2 = lane.origin + gate.place + Vector2.UP * 26
+		_check(foot.is_equal_approx(book.settle_position(foot)), lane.id + " moved the new landing")
+
+
 func _run() -> void:
 	var post_rooms := {}
 	TrailOptions.values.titles = false
@@ -407,7 +499,11 @@ func _run() -> void:
 			map._refresh_room_membership()
 			await get_tree().physics_frame
 			_check(map.active.route.id == lane.id, lane.id)
-			if map.active._under_cover():
+			_check_bridges(map.book, lane)
+			if lane.has("assignment"):
+				_check_assignment(map.book, map.active)
+			if lane.id in ["pine_cellar", "kerf", "lantern_room", "mail_pit", "sap_kiln"]:
+				_check(map.active._under_cover(), lane.id + " cover")
 				_check_post_room(map.active, post_rooms)
 			if lane.sky == "pump_hall.webp" and not lane.has("print") and lane.category != map.book.DESCENT:
 				var strip := map.active.sky.texture as AtlasTexture
@@ -446,6 +542,11 @@ func _run() -> void:
 		for i in 3:
 			await get_tree().physics_frame
 	_check(post_rooms.size() == 5, "five distinct interiors on the cedar route")
+	_check(side_views.size() == Prints.PLATES.size() and side_views.rail_letter.size() == 9, "distinct expeditions")
+	_check(high_turns > 0 and lift_towers > 0, "valley sightlines and lift towers")
+	print("OVERLOOKS ", high_turns, " TOWERS ", lift_towers)
+	_check(facades > 150 and strip_count >= 50, "side entrances and specialised surfaces")
+	print("FACADES ", facades, " SPECIAL_SECTIONS ", strip_count)
 	_check(hammers == 8, "missing foundry hammers")
 	_check(drives.size() == Drive.STATIONS.size() and parked, "all four drives and the delivery")
 	_check(recoveries == 5 and instruments == 6, "all relief passages and instruments")

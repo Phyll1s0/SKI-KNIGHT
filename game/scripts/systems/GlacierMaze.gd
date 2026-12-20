@@ -6,13 +6,8 @@ const _RETURN_LAMP := preload("res://scripts/systems/ReturnLamp.gd")
 const _GLACIER_SURFACE_TEXTURE := "res://assets/generated/terrain/glacier_cracked_surface.png"
 const _GLACIER_FOREGROUND_TEXTURE := "res://assets/generated/foregrounds/glacier_crystal_foreground.png"
 
-# 冰区定义：[x_min, x_max, friction]
-const ICE_ZONES: Array = [
-	[800.0,  1350.0, 124.0],  # 冰区A：入门级滑冰地板
-	[1700.0, 2300.0, 104.0],  # 冰区B：更滑，但不再强行失控
-	[2700.0, 3200.0, 84.0],   # 冰区C：保留深冰挑战，给玩家更多修正空间
-]
-const DEFAULT_FRICTION: float = 190.0
+# Leave snow for the two spikes, the weighhouse and the eastern camp.
+const ICE_ZONES := [Vector2(735, 990), Vector2(1660, 1850), Vector2(2860, 3070)]
 const _BOSS1_INTRO_QUOTE := "旧颈环内侧刻着它的职衔：岚爪，第一锁巡雪者。\n我伸出从前被它叼破的袖口。颈环上的白霜又厚了一层。"
 const _BOSS1_DEFEAT_QUOTE := "颈环上的霜壳落了一地。岚爪闻了闻我的袖口，松开了药橇的牵绳。\n它把绳结推到我板刃前，朝风里刨了两下。"
 const _BOSS1_DEFEATED_FLAG := "boss1_defeated"
@@ -79,6 +74,12 @@ func _ready() -> void:
 		migrated_rest = true
 	_add_glacier_archive_geometry()
 	super._ready()
+	const Patch := preload("res://scripts/patrol/SnowPatch.gd")
+	var bed: PackedVector2Array = $GlacierMoraine/Col.polygon.slice(0, -2)
+	_player.ski_friction = 190.0
+	for zone in ICE_ZONES:
+		var ice := Patch.place($GlacierMoraine, _player, bed, (zone.x + zone.y) * 0.5, zone.y - zone.x, Patch.ICE)
+		ice.z_index = 0
 	$EastCirque.fit_bench(_player)
 	var flume: PackedVector2Array = $Weighhouse/WestFlume.transform * $Weighhouse/WestFlume.profile
 	preload("res://scripts/patrol/ClimbBell.gd").hang($Weighhouse, _player, flume, 541, 2, 640)
@@ -148,10 +149,6 @@ func _dress_first_lock() -> void:
 func _process(delta: float) -> void:
 	super._process(delta)
 	_update_speed_route(delta)
-
-func _physics_process(delta: float) -> void:
-	super._physics_process(delta)
-	_apply_ice_effect()
 
 func get_rest_pacing_plan() -> Array[Dictionary]:
 	return [
@@ -296,24 +293,6 @@ func _record_boss1_identity() -> void:
 		"星霜冰窟",
 		"守锁者身份"
 	)
-
-func _apply_ice_effect() -> void:
-	if not is_instance_valid(_player):
-		return
-	var px: float = _player.global_position.x
-	var friction: float = DEFAULT_FRICTION
-	var icy := false
-	for index in range(_player.get_slide_collision_count()):
-		var hit := _player.get_slide_collision(index)
-		if hit.get_collider() == $GlacierMoraine and hit.get_normal().y < -0.6:
-			for zone: Array in ICE_ZONES:
-				if px >= zone[0] and px <= zone[1]:
-					icy = true
-					friction = zone[2]
-					break
-			break
-	_player.call("set_on_ice_surface", icy)
-	_player.set("ski_friction", friction)
 
 func _simplify_glacier_play_space() -> void:
 	camera_limit_bottom = _READABLE_CAMERA_BOTTOM

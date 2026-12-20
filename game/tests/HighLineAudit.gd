@@ -8,6 +8,7 @@ const Hill := preload("res://scripts/patrol/RidgeSide.gd")
 const Land := preload("res://scripts/patrol/Relief.gd")
 const Lantern := preload("res://scripts/patrol/ReturnLantern.gd")
 const Lines := preload("res://scripts/patrol/HighLines.gd")
+const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 const Deck := preload("res://scripts/systems/SnowCrossing.gd")
 const Player := preload("res://scenes/player/Player.tscn")
 const Books := [
@@ -34,6 +35,7 @@ func _ready() -> void:
 
 func _check_lines() -> void:
 	TrailOptions.values.titles = false
+	await _missed_mail_hatch()
 	for direction in [1, -1]:
 		for approach in ["slide", "wait", "cut", "jump"]:
 			await _swing_bridge(direction, approach)
@@ -326,13 +328,38 @@ func _ride(room: Dictionary, way: int, hold := 18, glide_ice := false) -> void:
 	await _frames(2)
 
 
+func _missed_mail_hatch() -> void:
+	var map = preload("res://scenes/maps/ForestPost.tscn").instantiate()
+	map.area_title = ""
+	get_tree().root.add_child(map)
+	get_tree().current_scene = map
+	await _frames(6)
+	var rider := map.get_node("Player") as CharacterBody2D
+	var room: Dictionary = map.book.routes.red_intake
+	rider.travel_rescue_passage(room.origin + Land.foot(room.ground, 4450) + Vector2.UP * 25)
+	await _frames(6)
+	var exit = map.active.gates.bore_round
+	var hatch = map.active.gates.mail_pit
+	await _ski(rider, exit.global_position.x)
+	_expect(exit.locked() and exit.can_focus(), "lower approach reaches the empty rack")
+	await _ski(rider, hatch.global_position.x)
+	_expect(hatch.can_focus() and not GameManager.has_story_flag("take_canvas"),
+			"turning back should reach the mail hatch without jumping")
+	get_tree().current_scene = self
+	map.queue_free()
+	await _frames(4)
+
+
 # Start on the approach, not on the deck. The valley must still work with
 # no jump at all, including when a sword passes directly below the bells.
 func _side_spans() -> void:
 	for pair in [["ForestPost", "thin_span", 1], ["RimeWorks", "boot_point", 3],
-			["RimeWorks", "hollow_aqueduct", 4], ["MoonTraverse", "long_gaze", 1]]:
+			["RimeWorks", "hollow_aqueduct", 4], ["MoonTraverse", "long_gaze", 1],
+			["ForestPost", "bore_round", 1], ["WindAbbey", "lee_quarry", 2], ["MoonTraverse", "blue_rise", 1]]:
 		for way in [1, -1]:
 			for high in [false, true]:
+				if pair[1] == "blue_rise":
+					GameManager.set_story_flag("rise_two", false)
 				var map = load("res://scenes/maps/" + pair[0] + ".tscn").instantiate()
 				map.area_title = ""
 				get_tree().root.add_child(map)
@@ -361,15 +388,24 @@ func _cross_span(map, room: Dictionary, section: int, way: int, high: bool) -> v
 	var cut := -100
 	var touched := false
 	var response := false
+	var assisted := false
+	var slope_jump: bool = room.id in ["bore_round", "lee_quarry"]
+	var aim := 119 if (slope_jump and way > 0) else 64
 	Input.action_press(action)
 	for tick in 800:
+		if not is_instance_valid(player) or player._is_dead:
+			Input.action_release(action)
+			Input.action_release("jump")
+			Input.action_release("attack")
+			_expect(false, "death on " + room.id + " approach")
+			return
 		var point: Vector2 = player.global_position - room.origin
 		var offset := (point.x - center) * way
 		if (point.x - finish) * way > 230:
 			break
 		if high and player.is_on_floor() and tick - jump > 30:
 			var takeoff := (start - point.x) * way
-			if (takeoff < 64 and takeoff > 0) or (room.id != "boot_point" and absf(offset + 249) < 7):
+			if (takeoff < aim and takeoff > 0) or (not slope_jump and room.id != "boot_point" and absf(offset + 249) < 7):
 				jump = tick
 				Input.action_press("jump")
 		elif not high and room.id == "hollow_aqueduct" and jump < 0 and absf(offset + 365) < 10:
@@ -383,13 +419,19 @@ func _cross_span(map, room: Dictionary, section: int, way: int, high: bool) -> v
 			Input.action_press("attack")
 		if tick - cut == 3:
 			Input.action_release("attack")
+		if slope_jump or room.id == "blue_rise":
+			assisted = assisted or map.active.activities.any(func(a): return a.kind == "spring" and a.obj._caught)
 		if absf(offset) < 810:
 			if offset > 210 and player.is_on_floor() and absf(point.y + 24 - Land.foot(bank, point.x).y) < 16:
 				touched = true
 			match room.id:
 				"thin_span": response = response or player.wax_remaining > 0
-				"boot_point": response = response or player._glaze_remaining > 0
+				"boot_point": response = response or player._is_on_ice_surface()
 				"hollow_aqueduct": response = response or player.velocity.y < player.jump_force - 20
+				"bore_round":
+					var patch = player._underfoot()
+					response = response or (patch != null and patch.kind == Patch.TRACK)
+				"lee_quarry": response = response or map.active.gates.boreal_porch.can_focus()
 		await get_tree().physics_frame
 	if room.id == "long_gaze":
 		var notes: Array = map.active.activities.filter(func(a): return a.kind == "star" and a.has("tone") and a.down)
@@ -398,6 +440,10 @@ func _cross_span(map, room: Dictionary, section: int, way: int, high: bool) -> v
 	Input.action_release("jump")
 	Input.action_release("attack")
 	var label := "%s direction %d high %s" % [room.id, way, high]
+	if slope_jump or room.id == "blue_rise":
+		_expect(assisted == (high and (way == 1 or not slope_jump)), "wind catch " + label)
+	if room.id == "blue_rise":
+		response = GameManager.has_story_flag("rise_two")
 	_expect((player.global_position.x - room.origin.x - finish) * way > 218 and player.hp == hp,
 			"unsafe crossing " + label)
 	_expect(touched == high and response == high, "wrong lane or missing response " + label)

@@ -4,12 +4,14 @@ extends "res://scripts/systems/BaseMap.gd"
 # bodies. A depth passage swaps them while the view is fully covered.
 const Book := preload("res://scripts/patrol/PassBook.gd")
 const Hill := preload("res://scripts/patrol/RidgeSide.gd")
+const Land := preload("res://scripts/patrol/Relief.gd")
 const Spawn := preload("res://scripts/systems/SpawnPoint.gd")
 const Door := preload("res://scripts/systems/RescueDoor.gd")
 
 @export var itinerary: Script
 var book: Book
 var active: Hill
+var arrived_from := ""
 var heat := 0.0
 var _pending_berth := false
 
@@ -73,6 +75,8 @@ func _ready() -> void:
 				"returning":true, "deep":false, "coach":true
 			})
 	for path in book.routes.values():
+		if path.has("assignment"):
+			_frame_crossings(path)
 		sheets.append(path)
 		for connection in path.ports:
 			if book.routes.has(connection.target):
@@ -93,6 +97,8 @@ func _ready() -> void:
 				back.destination_name = GameManager.AREA_NAMES[back.destination_scene.get_file().get_basename()]
 				path.exits.append(back)
 	setup_map_rooms(sheets)
+	if GameManager.respawn_scene == scene_file_path:
+		GameManager.respawn_position = book.settle_position(GameManager.respawn_position)
 	super._ready()
 	_refresh_room_membership()
 	if not is_instance_valid(active):
@@ -104,10 +110,49 @@ func _ready() -> void:
 	_pending_berth = true
 
 
+func _spawn_pending_equipment_drops() -> void:
+	# BaseMap has just read the drop ledger from the slot.
+	for drop in GameManager.get_pending_equipment_drops(scene_file_path):
+		var safe := book.settle_position(Vector2(drop.get("x", 0), drop.get("y", 0)))
+		drop.x = safe.x
+		drop.y = safe.y
+	super._spawn_pending_equipment_drops()
+
+
 func _adjust_view() -> void:
 	var camera := _player.get_node("Camera2D") as Camera2D
 	camera.reset_smoothing()
 	camera.force_update_scroll()
+
+
+# Set the lens once, under the doorway fade. A pump, winch or open pass
+# above the valley should be readable before the skier goes underneath it.
+func _frame_crossings(path: Dictionary) -> void:
+	var overlooks := PackedVector2Array()
+	var highest := 0.0
+	for site in path.ports + path.stops:
+		if site.has("target"):
+			if site.deep or site.has("return_line") or site.has("chute") or site.has("skylight"):
+				continue
+		elif site.kind != "relay":
+			continue
+		var foot: Vector2 = site.place
+		var rise := Land.foot(path.ground, foot.x).y - foot.y
+		if rise > 145.0:
+			overlooks.append(foot)
+			highest = maxf(highest, rise)
+	if not overlooks.is_empty():
+		path.overlooks = overlooks
+		path.zoom = clampf(720.0 / (highest + 232.0), 1.0, 1.5)
+
+
+func _look_uphill(at: Vector2, overlooks: PackedVector2Array, half: float) -> float:
+	var lift := 0.0
+	for foot in overlooks:
+		var approach := 1.0 - smoothstep(510, 1390, absf(foot.x - at.x))
+		var rise := clampf((at.y - foot.y - 78.0) * 0.66, 0.0, half - 135.0)
+		lift = maxf(lift, rise * approach)
+	return -lift
 
 
 func _physics_process(delta: float) -> void:
@@ -123,6 +168,10 @@ func _physics_process(delta: float) -> void:
 			focus.x = clampf(dx * 0.3, -124, 124)
 			focus.y = -clampf(offset.y * 0.68, 0, 152)
 		$Player/Camera2D.position = approach * focus
+	elif is_instance_valid(active) and active.route.has("overlooks"):
+		var camera := $Player/Camera2D as Camera2D
+		camera.position.y = _look_uphill(active.to_local(_player.global_position),
+				active.route.overlooks, camera.get_viewport_rect().size.y / (2.0 * camera.zoom.y))
 	if (
 		_pending_berth
 		and not SceneManager.is_world_input_blocked()
@@ -143,7 +192,7 @@ func _refresh_room_membership() -> void:
 	if not book.routes.has(_active_map_room_id):
 		return
 	if is_instance_valid(active):
-		if active.route.has("loft"):
+		if active.route.has("loft") or active.route.has("overlooks"):
 			$Player/Camera2D.position = Vector2.ZERO
 		remove_child(active)
 		active.queue_free()
@@ -182,6 +231,7 @@ func depart(gate: Door) -> void:
 		return
 	if not _player.enter_depth_passage(gate.global_position, step.peer + Vector2.UP * 26.5, gate.carriage):
 		return
+	arrived_from = active.route.id
 	if step.has("unlatch"):
 		GameManager.set_story_flag(step.unlatch)
 	if gate.carriage == null:

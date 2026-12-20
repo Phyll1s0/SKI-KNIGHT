@@ -120,6 +120,13 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		if crossing:
 			car.speed = 626.0
 			car.upper_station_offset = 112.0
+		elif not shore:
+			# Both legs need snow. The first ray hit at 132 px can leave
+			# the near foot hanging over the 98 px shaft.
+			for dx in [168.0, -168.0]:
+				if _support(pair[1] + Vector2.RIGHT * dx) != ground:
+					car.upper_station_offset = dx
+					break
 	for pair in route.drafts:
 		var rise: float = pair[0].y - pair[1].y
 		var draft := _draft("Thermal", pair[0], rise, 525 if rise < 410 else 582)
@@ -156,9 +163,6 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	if route.has("run"):
 		_fast_line(route.run)
 	elif route.category in [Book.SIDE, Book.HIDDEN] and route.width > 7500:
-		var x := Patch.fit(route, activities)
-		if x > 0:
-			Patch.place(self, rider, ground, x, Patch.HALF * 2, String(route.id).hash() % 2 == 0)
 		_dress_upper_span()
 	if route.has("pouch") or route.has("outgoing"):
 		var relay := preload("res://scripts/patrol/MailRelay.gd").new()
@@ -185,29 +189,33 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 # The lower drift is already fitted. Give the existing high spans a payoff
 # without adding a stop, changing the race timing or recording a moon song.
 func _dress_upper_span() -> void:
+	if not route.has("high_span"):
+		return
+	var span: PackedVector2Array = route.high_span
 	match route.id:
+		"bore_round", "lee_quarry":
+			_takeoff(ground, span[0].x - 116, 1.0)
+			if route.id == "bore_round":
+				var length := span[-1].x - span[0].x
+				Patch.place(self, rider, span, span[0].x + length * 0.5, length - 95, Patch.TRACK, true)
 		"thin_span":
-			var span: PackedVector2Array = route.sections[1].bridge
 			for side in [-1, 1]:
 				var lip := span[2 if side < 0 else 3]
 				var bell := _trail_bell(_foot(span, lip.x + side * 255.0))
 				bell.carry = -side
 				bell.obj.scale.x = -side
 		"boot_point":
-			var span: PackedVector2Array = route.sections[3].bridge
 			var width := span[-1].x - span[0].x
-			Patch.place(self, rider, span, span[0].x + width * 0.5, width - 40.0, true, true)
+			Patch.place(self, rider, span, span[0].x + width * 0.5, width - 40.0, Patch.ICE, true)
 		"hollow_aqueduct":
-			var span: PackedVector2Array = route.sections[4].bridge
 			for side in [-1, 1]:
 				var lip := span[2 if side < 0 else 3]
 				var edge := span[0 if side < 0 else -1]
-				Patch.place(self, rider, span, (lip.x + edge.x) * 0.5, absf(lip.x - edge.x) - 28.0, true, true)
+				Patch.place(self, rider, span, (lip.x + edge.x) * 0.5, absf(lip.x - edge.x) - 28.0, Patch.ICE, true)
 				var jet := Wake.fit(self, rider, span, lip.x + side * 58.0, Wake.VENT, -side)
 				jet.lip_only = true
 				activities.append({"kind": "vent", "pos": jet.position, "obj": jet})
 		"long_gaze":
-			var span: PackedVector2Array = route.sections[1].bridge
 			var center := (span[0].x + span[-1].x) * 0.5
 			for side in [-1, 1]:
 				# Both notes fit in one flight, with level snow left for landing.
@@ -236,12 +244,14 @@ func _fast_line(run: Dictionary) -> void:
 	var span: float = run.span
 	# The glaze starts below the lip. A missed hop slides into soft snow,
 	# while the high road carries its speed over the same hollow.
-	Patch.place(self, rider, ground, launch - span * 0.22, span * 0.48, true)
+	Patch.place(self, rider, ground, launch - span * 0.22, span * 0.48, Patch.ICE)
 	Wake.fit(self, rider, ground, launch - 40, Wake.SPRING, 1.0, false)
-	Patch.place(self, rider, ground, launch + span * 0.38, span * 0.32, false)
+	# Leave the last stretch before the hammer free for a counterstroke.
+	var drift := Vector2(0.34, 0.26) if route.id == "upstroke" else Vector2(0.38, 0.32)
+	Patch.place(self, rider, ground, launch + span * drift.x, span * drift.y, Patch.POWDER)
 	for bank: PackedVector2Array in run.banks:
 		var length := bank[-1].x - bank[0].x
-		Patch.place(self, rider, bank, bank[0].x + length * 0.5, length - 30.0, true, true)
+		Patch.place(self, rider, bank, bank[0].x + length * 0.5, length - 30.0, Patch.ICE, true)
 	if route.id == "fir_line" or route.has("practice_phrase"):
 		return
 	for path: PackedVector2Array in run.banks:
@@ -345,7 +355,13 @@ func _steer_air(key: String, opened: bool, flow: Area2D, required: String) -> vo
 
 
 func _under_cover() -> bool:
-	return book.chapter == 1 and route.id in ["pine_cellar", "kerf", "lantern_room", "mail_pit", "sap_kiln"]
+	if route.has("print"):
+		return false
+	if book.chapter == 1:
+		return route.id in ["pine_cellar", "kerf", "lantern_room", "mail_pit", "sap_kiln",
+			"red_intake", "bore_round", "steam_house", "red_platform", "turn_apron", "bell_cap", "racer_gate"]
+	return route.has("assignment") and route.sky in ["back_mountain_galleries.webp", "summit_workshops.png",
+			"spillway_sails.webp", "mountain_wells.webp", "first_vault.webp", "homeward_pairs.webp"]
 
 
 func _buttress(port: Dictionary) -> void:
@@ -578,6 +594,10 @@ func _paint_bend(i: int) -> void:
 				self, rider, ground, hook, book.chapter, seg.rise.y - seg.rise.x)
 		activities.append({"kind": "rise", "pos": _foot(ground, hook), "obj": bell})
 	match action:
+		Book.SLED_TRACK, Book.BLUE_ICE, Book.POWDER_BANK:
+			var kind := Patch.TRACK if action == Book.SLED_TRACK else (Patch.ICE if action == Book.BLUE_ICE else Patch.POWDER)
+			var width := 860.0 if kind == Patch.TRACK else (630.0 if kind == Patch.ICE else 460.0)
+			Patch.place(self, rider, ground, seg.strip, width, kind)
 		Book.CARVE, Book.POSTS, Book.RUSH, Book.GLIDE:
 			var count := 3 if action == Book.POSTS else 2
 			for j in count:
@@ -609,19 +629,19 @@ func _paint_bend(i: int) -> void:
 					_region_feature(at, second, side)
 					continue
 				var height := minf(56.0, _headroom(at))
-				var obstacle := Timber.plant(self, Timber.LOG, at + Vector2.DOWN * 7, height, -4)
-				obstacle.rotation = _pitch(at.x, 28)
+				var obstacle := Timber.plant(self, Timber.LOG, at + Vector2.DOWN * (height * 0.31), height, -4)
+				obstacle.rotation = _pitch(at.x, 46)
 				activities.append({"kind": "log", "pos": at, "obj": obstacle, "down": false})
 		Book.SHEPHERD, Book.HANDOFF:
 			if book.chapter > 1:
 				_region_feature(_course_mark(i, 0.5), true, side)
 				_decorate(i)
 				return
-			if (route.ports + route.stops).any(func(item): return absf(item.place.x - mid.x) < 200):
-				mid = book.base(route, i, 0.26)
-			var lever := Timber.plant(self, Timber.BRAKE, mid + Vector2.DOWN * 5, 88, -4)
-			lever.rotation = _pitch(mid.x, 32)
-			activities.append({"kind": "chock", "pos": mid, "obj": lever, "down": false})
+			var lever := preload("res://scripts/patrol/TowRelease.gd").new()
+			lever.position = mid
+			lever.rider = rider
+			add_child(lever)
+			activities.append({"kind": "chock", "pos": mid, "obj": lever})
 		Book.TORCH:
 			for u: float in [0.29, 0.76]:
 				var at := _course_mark(i, u)
@@ -656,12 +676,22 @@ func _paint_bend(i: int) -> void:
 			var at := book.base(route, i, 0.28 if side > 0 else 0.72)
 			_draft("SlopeWind", at, 180, 365)
 	if seg.has("leap"):
+		if route.id == "blue_rise":
+			# Launch from either half of the split bridge, never the valley underneath.
+			_takeoff(seg.bridge, seg.bridge[2].x - 69, 1.0)
+			_takeoff(seg.bridge, seg.bridge[3].x + 69, -1.0)
 		var pair := preload("res://scripts/patrol/CornicePair.gd").new()
 		pair.path=seg.bridge
 		pair.rider=rider
 		pair.key=seg.leap
 		add_child(pair)
 	_decorate(i)
+
+
+func _takeoff(profile: PackedVector2Array, x: float, direction: float) -> void:
+	var lip := Wake.fit(self, rider, profile, x, Wake.SPRING, direction, false)
+	lip.mark_takeoff()
+	activities.append({"kind": "spring", "pos": lip.position, "obj": lip})
 
 
 func _region_feature(at: Vector2, second: bool, side: float) -> void:
@@ -780,9 +810,8 @@ func _decorate(index: int) -> void:
 	var shape: int = section.shape
 	var location := _foot(ground, x)
 	var height := 164 + shape % 6 * 41
-	if _under_cover():
-		# Keep working lamps and obstacles, but no firs on the warehouse floor.
-		if index in [0, 3]:
+	if _under_cover() and book.chapter != 4:
+		if book.chapter == 1 and route.id in ["pine_cellar", "kerf", "sap_kiln"] and index == 0:
 			Timber.yard(self, ground, x, Timber.LOGS, 96 if section.west else 78)
 		return
 	if book.chapter == 1 and route.id in ["post_incline", "lantern_crane"] and index in [1, 4]:
@@ -904,7 +933,7 @@ func _physics_process(dt: float) -> void:
 			if absf(delta.x) < check.width and not rider.is_on_floor():
 				rider.velocity.x += check.heading * 156.0 * dt
 			continue
-		if check.kind in ["rise", "spring", "vent", "sail", "hammer"] or absf(delta.x) > 410:
+		if check.kind in ["rise", "spring", "vent", "sail", "hammer", "chock"] or absf(delta.x) > 410:
 			continue
 		var speed := absf(rider.velocity.x)
 		if check.kind == "return":
@@ -945,19 +974,13 @@ func _physics_process(dt: float) -> void:
 					SoundManager.play_pipe(1)
 					_shatter(check.obj)
 			"log":
-				if swings:
-					check.down = true
-					var scatter := create_tween().set_parallel()
-					scatter.tween_property(check.obj, "rotation", rider._strike_facing * 0.55, 0.27)
-					scatter.tween_property(
-						check.obj, "position", check.pos + Vector2(rider._strike_facing * 70, -46), 0.23
-					)
-					scatter.tween_property(check.obj, "modulate:a", 0.0, 0.29)
-					SoundManager.play_ice_crack()
-				elif absf(delta.x) < 29 and delta.y < 66.0:
-					check.down = true
-					check.obj.modulate = Color("#8fa3b9")
+				var cut: bool = swings and rider._hurt_control_timer <= 0.0
+				if not cut and (absf(delta.x) > 42 or delta.y >= 55.0):
+					continue
+				check.down = true
+				if not cut:
 					rider.velocity.x *= 0.48
+				Timber.split(check.obj, rider._strike_facing if cut else signf(rider.velocity.x), cut)
 			"light":
 				if absf(delta.x) < 85:
 					check.down = true
@@ -966,12 +989,6 @@ func _physics_process(dt: float) -> void:
 						world.heat = 7.0
 					else:
 						rider.warm_runners()
-			"chock":
-				if absf(delta.x) < 90 and speed < 117:
-					check.down = true
-					check.obj.flip_h = true
-					rider.velocity.x = 355.0 * rider._facing
-					SoundManager.play_pickup()
 			"bell":
 				if swings:
 					if check.has("carry"):

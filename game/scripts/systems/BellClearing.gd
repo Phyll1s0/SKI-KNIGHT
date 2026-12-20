@@ -3,7 +3,7 @@ extends RefCounted
 const SHEET := preload("res://assets/generated/foregrounds/bell_clearing.webp")
 const POST := Rect2(123, 36, 382, 581)
 const SHELTER := Rect2(560, 32, 670, 590)
-const PINE := Rect2(14, 643, 540, 540)
+const PINE := Rect2(14, 643, 610, 540)
 const LEDGE := Rect2(560, 860, 680, 246)
 const Lantern := preload("res://scripts/systems/PassLantern.gd")
 const HUTS := preload("res://assets/generated/foregrounds/first_valley_huts.webp")
@@ -51,17 +51,29 @@ static func install(map: Node2D, floor_at: Callable) -> void:
 # The post is planted by its stone foot, not the center of its flying scarf.
 # The two legs of the shelter and the wider drifts need support on both sides.
 static func plant(parent: Node2D, floor_at: Callable, x: float, crop: Rect2,
-		width: float, flip := false) -> Sprite2D:
-	var art := Sprite2D.new()
+		width: float, flip := false) -> void:
+	var art := Polygon2D.new()
 	art.name = "PracticePost" if crop == POST else ("BellHut" if crop == SHELTER else "SnowBank")
 	art.texture = SHEET
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	art.region_enabled = true
-	art.region_filter_clip_enabled = true
-	art.region_rect = crop
+	# The pine and the bank interlock on the source sheet. Keep the
+	# overhanging branch on the pine, never as an island above the snow.
+	var left := crop.position
+	var right := crop.end
+	var uv := PackedVector2Array([left, Vector2(right.x, left.y), right, Vector2(left.x, right.y)])
+	if crop == LEDGE:
+		uv[0] = Vector2(662, left.y)
+		uv.append(Vector2(left.x, 992))
+	elif crop == PINE:
+		uv[2].x = 550
+		uv.insert(2, Vector2(550, 995))
+		uv.insert(2, Vector2(right.x, 922))
+	art.polygon = uv
+	art.uv = uv
 	art.scale = Vector2.ONE * width / crop.size.x
-	art.flip_h = flip
-	art.offset = Vector2(16 if crop == POST else 0, -crop.size.y * 0.48)
+	if flip:
+		art.scale.x *= -1
+	art.offset = Vector2(16 if crop == POST else 0, -crop.size.y * 0.48) - crop.get_center()
 	var span := width * (0.16 if crop == POST else 0.41)
 	var y: float = floor_at.call(x)
 	for fraction in [-1.0, -0.5, 0.5, 1.0]:
@@ -72,4 +84,3 @@ static func plant(parent: Node2D, floor_at: Callable, x: float, crop: Rect2,
 	parent.add_child(art)
 	if crop == SHELTER:
 		Lantern.spill(art, Vector2(220, -208), Vector2(158, 170), Lantern.AMBER, 0.32)
-	return art
