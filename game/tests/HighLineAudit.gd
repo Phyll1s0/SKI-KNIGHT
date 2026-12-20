@@ -33,6 +33,10 @@ func _ready() -> void:
 
 
 func _check_lines() -> void:
+	TrailOptions.values.titles = false
+	for direction in [1, -1]:
+		for approach in ["slide", "wait", "cut", "jump"]:
+			await _swing_bridge(direction, approach)
 	for source in Books:
 		var book = source.new()
 		for room in book.routes.values():
@@ -67,6 +71,67 @@ func _check_lines() -> void:
 	for message in failures: push_error(message)
 	if failures.is_empty(): print("HIGH_LINE_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+
+# The low line can time the swing or catch it on the blade. The high
+# crossing must remain usable regardless of the pendulum's phase.
+func _swing_bridge(way: int, approach: String) -> void:
+	var map = preload("res://scenes/maps/ChimeFault.tscn").instantiate()
+	map.area_title = ""
+	get_tree().root.add_child(map)
+	get_tree().current_scene = map
+	await _frames(6)
+	var player := map.get_node("Player") as CharacterBody2D
+	var room: Dictionary = map.book.routes.upstroke
+	var banks: Array = room.run.banks.duplicate()
+	if way < 0:
+		banks.reverse()
+	var start: float = room.run.center - way * 590.0
+	var deck: PackedVector2Array = banks[0] if approach == "jump" else room.ground
+	player.travel_rescue_passage(room.origin + Land.foot(deck, start) + Vector2.UP * 29)
+	await _frames(29 if approach == "wait" else 12)
+	var rigs: Array = map.active.activities.filter(func(item): return item.kind == "hammer")
+	var label := "upstroke %d %s" % [way, approach]
+	_expect(rigs.size() == 1, label + " missing pendulum")
+	if rigs.size() == 1:
+		var rig = rigs[0].obj
+		var axis: float = (room.run.banks[0][-1].x + room.run.banks[1][0].x) * 0.5
+		_expect(absf(rig.position.x - axis) < 1, label + " wheel not over the gap")
+		var action := "move_right" if way > 0 else "move_left"
+		var hp: int = player.hp
+		var press := -1
+		var landed := false
+		var distance := 0.0
+		Input.action_press(action)
+		for tick in 420:
+			var foot: Vector2 = map.active.to_local(player.global_position)
+			distance = (foot.x - axis) * way
+			if distance > 440:
+				break
+			if press == -1:
+				var reach: float = (rig.head().x - player.global_position.x) * way
+				if approach == "cut" and reach < (148 if way > 0 else 116):
+					Input.action_press("attack")
+					press = tick
+				elif approach == "jump" and distance > -190:
+					Input.action_press("jump")
+					press = tick
+			elif tick == press + 20:
+				Input.action_release("attack")
+				Input.action_release("jump")
+			if distance > 140 and player.is_on_floor() and absf(foot.y + 24 - Land.foot(banks[1], foot.x).y) < 15:
+				landed = true
+			await get_tree().physics_frame
+		Input.action_release(action)
+		Input.action_release("jump")
+		Input.action_release("attack")
+		_expect(distance > 420, label + " trapped")
+		_expect(player.hp < hp if approach == "slide" else player.hp == hp, label + " unexpected contact")
+		_expect(approach != "jump" or landed, label + " missed far lip")
+		_expect(approach != "cut" or rig._hoisted > 0, label + " missed returning hammer")
+	get_tree().current_scene = self
+	map.queue_free()
+	await _frames(4)
 
 
 func _survey(room: Dictionary) -> void:
@@ -116,6 +181,11 @@ func _check_soffits(room: Dictionary) -> void:
 			var foot := shell[i]
 			var roof := Land.foot(top, foot.x).y
 			var floor_y := Land.foot(room.ground, foot.x).y
+			var gap := floor_y - roof
+			var inset := minf(foot.x - top[0].x, top[-1].x - foot.x)
+			if gap >= 44.0 and gap <= 104.0 and inset >= 60.0 and foot.y - roof < 16.0:
+				_expect(false, "%s unsupported snow tip at x=%.1f" % [room.id, foot.x])
+				break
 			if foot.y < roof - 0.01 or foot.y > lerpf(roof, floor_y, 0.5) + 0.01:
 				_expect(false, "%s snow hides the low line at x=%.1f" % [room.id, foot.x])
 				break

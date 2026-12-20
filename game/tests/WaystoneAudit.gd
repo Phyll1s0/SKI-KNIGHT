@@ -23,6 +23,7 @@ var parked := false
 var piers := 0
 var bays := 0
 var lamps := 0
+var hammers := 0
 var banks := [0, 0]
 var works := {}
 var hollows := {}
@@ -150,15 +151,50 @@ func _foundation(hill, at: Vector2, mesh: PackedVector2Array, label: String) -> 
 		_check(mesh[j].y - mesh[j-1].y > 12, label + " folded masonry")
 
 
+func _check_headroom(hill, marker: Node2D, height: float) -> void:
+	var foot: Vector2 = hill.to_local(marker.global_position)
+	for shelf: PackedVector2Array in hill.shelves:
+		# The return edge runs right to left, below the one-way contact.
+		for i in range(1, shelf.size()):
+			var a := shelf[i - 1]
+			var b := shelf[i]
+			if a.x <= b.x or foot.x < b.x or foot.x > a.x:
+				continue
+			var gap := foot.y - remap(foot.x, a.x, b.x, a.y, b.y)
+			var top := height * marker.global_transform.y.length()
+			_check(gap <= 0 or gap >= top + 4.0, "%s at %.0f: %.1f px marker in %.1f px gap" % [
+					hill.route.id, foot.x, top, gap])
+
+
 func _supports(hill) -> void:
 	var id: String = hill.route.id
 	var markers := PackedVector2Array()
 	for item in hill.activities:
+		if item.kind == "hammer":
+			hammers += 1
+			var rack := item.get("rack") as Polygon2D
+			_check(rack != null and rack.texture == hill.PARTS, id + " hammer without a frame")
+			if rack:
+				_foundation(hill, rack.position, rack.polygon, id + " hammer frame")
+				var pin: Vector2 = rack.to_local(item.obj.global_position)
+				var middle := rack.polygon.size() / 2 - 1
+				_check(absf(pin.x) < 1 and absf(pin.y - rack.polygon[middle].y - 67.0) < 3.0,
+						id + " free-floating axle")
 		if item.kind == "light":
 			markers.append(item.pos)
+		if item.kind == "sail":
+			_check_headroom(hill, item.obj._flag, 81.0)
+		if item.kind in ["light", "star", "log"]:
+			_check_headroom(hill, item.obj, -item.obj.get_rect().position.y)
 	for part in hill.get_children():
 		if part is Pennant:
 			markers.append(part.position)
+			_check_headroom(hill, part, 81.0)
+		elif part.name == "RoadsideLife":
+			for deck in hill.route.decks:
+				var surface: PackedVector2Array = deck.surface
+				_check(part.position.x + 185 <= surface[0].x or part.position.x - 185 >= surface[-1].x,
+						id + " moving scenery beneath the bridge")
 		elif part is MeshInstance2D and part.texture in Span.SOURCES:
 			bays += 1
 			var vertices := part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector2Array
@@ -410,6 +446,7 @@ func _run() -> void:
 		for i in 3:
 			await get_tree().physics_frame
 	_check(post_rooms.size() == 5, "five distinct interiors on the cedar route")
+	_check(hammers == 8, "missing foundry hammers")
 	_check(drives.size() == Drive.STATIONS.size() and parked, "all four drives and the delivery")
 	_check(recoveries == 5 and instruments == 6, "all relief passages and instruments")
 	_check(plates.size() == Prints.PLATES.size(), "all assignments")
