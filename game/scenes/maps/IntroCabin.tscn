@@ -107,7 +107,7 @@ interaction_radius = 104.0
 entry_id = "mentor_departure_warning"
 entry_title = "逆风留言"
 log_source = "山脚小屋"
-note_text = "药橇又停在第一锁了。岚爪从没让那串铃在雪里空响一整夜。\n我先上去看看。炉上有汤，听见两声铃，就回来吃饭。"
+note_text = "药橇又停在第一锁了。岚爪从没让那串铃在雪里空响一整夜。\n我先上去看看。旧雪镜留给你。\n炉上有汤，听见两声铃，就回来吃饭。"
 signature_text = "—— 师父"
 
 [node name="LoftStep" type="StaticBody2D" parent="."]

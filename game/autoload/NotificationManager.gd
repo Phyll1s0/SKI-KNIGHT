@@ -81,7 +81,7 @@ func get_equipment_description(slot: int, level: int) -> Dictionary:
 		EquipmentManager.Slot.GOGGLES:
 			if level >= 2:
 				return {"name": "照夜雪镜", "desc": LENS_EFFECT}
-			return {"name": "雪镜", "desc": "攻击距离与伤害 +10%"}
+			return {"name": EquipmentManager.FIRST_GOGGLES, "desc": "攻击距离与伤害 +10%"}
 		EquipmentManager.Slot.SNOWBOARD:
 			return {"name": "乘风双板", "desc": "极速 +150"}
 		EquipmentManager.Slot.SUIT:

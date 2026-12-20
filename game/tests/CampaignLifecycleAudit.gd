@@ -51,6 +51,7 @@ func _run() -> void:
 	await _frames(290)
 	if not _at(CABIN): return
 	_expect(SoundManager._music == prelude and SoundManager._score_key == "MainMenu", "carry the prelude into the cabin")
+	_check_departure_kit()
 	for file in ["summit_workshops.png", "bell_chronicle.webp", "return_summit.webp"]:
 		_expect(not ResourceLoader.has_cached("res://assets/generated/backgrounds/" + file), "defer " + file)
 	var cabin = get_tree().current_scene
@@ -195,6 +196,7 @@ func _run() -> void:
 	_expect(GameManager.sighted_places.is_empty(),"overwriting a game starts without stamps")
 	_expect(GameManager.gold == 0 and not GameManager.has_story_flag("final_boss_defeated"), "confirmed fresh game resets progress")
 	_expect(GameManager.player_max_hp==100 and not GameManager.has_story_flag(GameManager.HOME_COMPASS),"fresh rider does not inherit either compass")
+	_check_departure_kit()
 	_check_pickup_saves(get_tree().current_scene.get_node("Player"))
 	await _check_return_locks()
 	SoundManager._release_all_audio_for_shutdown()
@@ -225,17 +227,30 @@ func _check_return_locks() -> void:
 	await SceneManager.scene_transition_finished
 	_expect(get_tree().current_scene.scene_file_path == SaveSystem.BLIZZARD_HIGHLANDS_SCENE, "respawn still respects the saddle lock")
 
+func _check_departure_kit() -> void:
+	const Lens := EquipmentManager.Slot.GOGGLES
+	_expect(EquipmentManager.worn_slots() == [EquipmentManager.Slot.SNOWBOARD, Lens] and
+		EquipmentManager.equipment_level[Lens] == 1 and EquipmentManager.unlocked_level[Lens] == 1,
+		"start in the cabin wearing the mentor's goggles and the starter skis")
+	_expect(is_equal_approx(EquipmentManager.attack_range_bonus(), 0.10) and
+		is_equal_approx(EquipmentManager.attack_damage_bonus(), 0.10) and not EquipmentManager.has_lighting(),
+		"only the base lens takes effect before the first letter")
+	_expect(not StoryLogManager.is_read("mentor_departure_warning") and NotificationManager.last_entry.is_empty()
+		and not NotificationManager.is_busy(), "departure needs neither a letter nor a pickup toast")
+
+
 func _check_pickup_saves(player: Node) -> void:
 	var skill := preload("res://scenes/systems/SkillPickup.tscn").instantiate()
 	add_child(skill)
 	skill._on_body_entered(player)
 	_expect(SaveSystem._read_slot().skills.ice_blade, "ice blade saved before the pickup fades")
-	var lens := preload("res://scenes/systems/EquipmentPickup.tscn").instantiate()
-	lens.slot = EquipmentManager.Slot.GOGGLES
-	add_child(lens)
-	lens._try_collect(player)
+	var helmet := preload("res://scenes/systems/EquipmentPickup.tscn").instantiate()
+	helmet.slot = EquipmentManager.Slot.HELMET
+	add_child(helmet)
+	helmet._try_collect(player)
 	var slot := SaveSystem._read_slot()
-	_expect(slot.equipment.goggles == 1 and slot.equipment_progress.goggles == 1, "first goggles banked before leaving")
+	_expect(slot.equipment.helmet == 1 and slot.equipment_progress.helmet == 1, "a new pickup is banked before leaving")
+	_expect(slot.equipment.goggles == 1 and slot.equipment_progress.goggles == 1, "the first save retains the gift")
 
 
 func _check_interruption() -> void:

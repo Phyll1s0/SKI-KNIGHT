@@ -321,6 +321,8 @@ func apply_progress(data: Dictionary, from_slot := false) -> void:
 		var rank := int(eq.get(key, 0))
 		EquipmentManager.equipment_level[slot] = rank
 		EquipmentManager.unlocked_level[slot] = int(progress.get(key, rank))
+	if from_slot:
+		EquipmentManager.ensure_departure_goggles()
 
 	GameManager.respawn_position = Vector2.ZERO
 	if data.has("respawn_x") and data.has("respawn_y"):

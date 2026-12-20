@@ -258,12 +258,36 @@ func _walk_to_exit(direction := "move_right") -> bool:
 	return false
 
 
+func _check_legacy_lenses(clean: Dictionary) -> void:
+	var old := clean.duplicate(true)
+	SaveSystem.apply_progress(old)
+	_expect(not EquipmentManager.has_equipment(LENS), "a temporary snapshot is restored exactly")
+	SaveSystem.apply_progress(old, true)
+	_expect(EquipmentManager.has_equipment(LENS) and EquipmentManager.has_unlocked(LENS)
+		and NotificationManager.last_entry.is_empty(), "a slot that missed the old pickup receives it silently")
+	old.equipment_progress.goggles = 2
+	SaveSystem.apply_progress(old, true)
+	_expect(not EquipmentManager.has_equipment(LENS) and EquipmentManager.has_unlocked(LENS, 2),
+		"no free replacement for a previously owned lens")
+	old.erase("equipment_progress")
+	old.pending_equipment_drops = [{"slot": float(LENS), "level": 1, "id": "on_the_slope"}]
+	SaveSystem.apply_progress(old, true)
+	_expect(not EquipmentManager.has_equipment(LENS) and GameManager.pending_equipment_drops.size() == 1,
+		"even pre-unlock-ledger saves keep their dropped goggles on the slope")
+	old.pending_equipment_drops = []
+	old.equipment.goggles = 2.0
+	SaveSystem.apply_progress(old, true)
+	_expect(EquipmentManager.has_lighting() and EquipmentManager.has_unlocked(LENS, 2),
+		"never downgrade an existing pair of night goggles")
+
+
 func _run() -> void:
 	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
 		push_error("RefitJourneyAudit needs a disposable profile")
 		get_tree().quit(2)
 		return
 	var clean := SaveSystem.capture_progress().duplicate(true)
+	_check_legacy_lenses(clean)
 	SaveSystem.apply_progress({"evolution_count": 2}, true)
 	_expect(EquipmentManager.parts_available(SWORD) == 2 and NotificationManager.last_entry.is_empty(),
 		"legacy iron is credited silently")
@@ -341,8 +365,10 @@ func _run() -> void:
 	await _frames(70)
 	map = get_tree().current_scene
 	var p = map.get_node("Player")
+	var before_pass := NotificationManager.last_entry
 	await _ski(p, 1195)
-	_expect(EquipmentManager.has_equipment(LENS) and p.position.x > 1150, "first hollow gives the goggles without a jump")
+	_expect(p.position.x > 1150 and not map.has_node("GogglesPickup") and EquipmentManager.has_equipment(LENS)
+		and before_pass == NotificationManager.last_entry, "the old hollow has no second reward")
 	var chest = map.get_node("HiddenCacheTrainingPeak")
 	_expect(not EquipmentManager.refit(BOARD), "cannot refit without wax")
 	p.travel_rescue_passage(chest.global_position + Vector2.UP * 12)
@@ -430,7 +456,7 @@ func _run() -> void:
 	var page = pause.kit.details
 	_expect("初行双板" in page.item.text and "15%" in _effects(page), "the first pair remembers its real upgrade")
 	page._move(1)
-	_expect(page.item.text == "雪镜" and not pause.kit.slots[HELMET].visible and not pause.kit.slots[SUIT].visible, "skip the unowned helmet and suit")
+	_expect(page.item.text == "旧雪镜" and not pause.kit.slots[HELMET].visible and not pause.kit.slots[SUIT].visible, "skip the unowned helmet and suit")
 	_expect(NotificationManager.LENS not in _effects(page), "no future part in the gear book")
 	GameManager.has_goggles_part = true
 	GameManager.has_suit_fragment = true

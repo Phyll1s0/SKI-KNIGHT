@@ -249,12 +249,19 @@ func _visit(map, shop) -> void:
 	var artisan = shop.bench
 	if shop.name == &"SmithNpc":
 		_expect(artisan.voice.text == shop.get_resolved_dialogue() and not StoryLogManager.is_read("winter_pattern"), "the smith speaks without opening the trader journal")
-	_expect(artisan and artisan.visible and artisan.choices.keys() == [Slot.SNOWBOARD], "only the starter pair at " + spot)
+	_expect(artisan and artisan.visible and artisan.choices.keys() == [Slot.SNOWBOARD, Slot.GOGGLES],
+			"only the skis and the mentor's goggles at " + spot)
 	if artisan and artisan.visible:
 		await _press(JOY_BUTTON_A, true)
 		_expect(artisan.details.visible and not artisan.fitting.visible, "no free refit without parts")
 		await _press(JOY_BUTTON_B, true)
 		_expect(artisan.shelf.visible and get_tree().paused, "controller returns to artisan")
+		await _press(JOY_BUTTON_DPAD_DOWN, true)
+		await _press(JOY_BUTTON_A, true)
+		_expect(artisan.details.visible and not artisan.fitting.visible
+				and artisan.details.item.text == EquipmentManager.FIRST_GOGGLES and not EquipmentManager.has_lighting(),
+				"the gift can be inspected, not refitted for free or upgraded at " + spot)
+		await _press(JOY_BUTTON_B, true)
 		await _press(JOY_BUTTON_B, true)
 	if shop.is_in_group("shop"):
 		_expect(shop.shop_panel.refit.has_focus() and get_tree().paused, "return to shop button")
