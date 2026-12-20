@@ -275,7 +275,7 @@ func _finish_intro() -> void:
 
 func _crown_entry() -> void:
 	var rest_modulate := sprite.modulate
-	var reveal := create_tween().set_parallel(true)
+	var reveal := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_parallel(true)
 	reveal.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	reveal.tween_method(_raise_crown, 0.0, 1.0, 0.48)
 	reveal.tween_property(sprite, "modulate", Color(1.20, 1.30, 1.48, 1.0), 0.48)
@@ -283,7 +283,7 @@ func _crown_entry() -> void:
 
 func _settle_intro(rest_modulate: Color) -> void:
 	_spawn_narrative_crown_rift()
-	var settle := create_tween().set_parallel(true)
+	var settle := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_parallel(true)
 	settle.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	settle.tween_method(_raise_crown, 1.0, 0.0, 0.42)
 	settle.tween_property(sprite, "modulate", rest_modulate, 0.42)
@@ -293,8 +293,9 @@ func _raise_crown(t: float) -> void:
 	POSES.quarter(sprite,"king",[0,3,6,8],t)
 
 func _spawn_narrative_crown_rift() -> void:
-	const Imprint := preload("res://scripts/effects/KeeperImprint.gd")
-	Imprint.place(self, Imprint.Kind.CROWN, Vector2(0,-127))
+	# Keep the lower ice tips just above the raised helm, not across the visor.
+	var crest := _RUN_FOOT + Vector2(13.0 * _facing, -193.0) * _GENERATED_SPRITE_SCALE
+	CROWN_ART.place(self, CROWN_ART.Kind.CROWN, crest)
 
 func _set_facing(dir: float) -> void:
 	if is_zero_approx(dir):
