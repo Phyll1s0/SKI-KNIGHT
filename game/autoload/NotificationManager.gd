@@ -29,6 +29,12 @@ func _clear_menu_entry() -> void:
 func is_busy() -> bool:
 	return _notification_instance != null and _notification_instance.is_showing()
 
+# In-map crossings and the fall animation start before a scene transition.
+# Keep the margin's reading time until the rider is back on the trail.
+func trail_covered() -> bool:
+	var rider := SceneManager.current_rider()
+	return GameManager.death_retry_pending or (rider != null and rider.has_method("is_traversing_depth") and rider.is_traversing_depth())
+
 func record_entry(item_name: String, description: String) -> void:
 	last_entry = item_name if description.is_empty() else "%s：%s" % [item_name, description.strip_edges()]
 

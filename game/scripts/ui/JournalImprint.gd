@@ -45,7 +45,7 @@ func _build() -> void:
 	_credit = Book.label(_panel, "", Rect2(), 16, Book.TEAL, HORIZONTAL_ALIGNMENT_RIGHT)
 	_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_caption.max_lines_visible = 2
-	for label in [_heading, _caption, _credit]:
+	for label in [_heading, _caption]:
 		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 
 
@@ -93,8 +93,7 @@ func _process(delta: float) -> void:
 			or get_tree().has_group("pocket_chart"):
 		hide()
 		return
-	var rider := SceneManager.current_rider()
-	if (rider and rider.is_traversing_depth()) or get_tree().get_node_count_in_group("story_echo") > int(scene.has_node("HUD/Echo")):
+	if NotificationManager.trail_covered() or get_tree().get_node_count_in_group("story_echo") > int(scene.has_node("HUD/Echo")):
 		hide()
 		return
 	if _key != "" and not StoryLogManager.unread.has(_key):
@@ -135,12 +134,17 @@ func _begin(key: String, kind: String) -> void:
 	_heading.visible = not _corner
 	_caption.visible = not _corner
 	_badge.visible = not plate
-	var prompt := "    " + KeybindManager.get_prompt_text("open_story_log") if TrailOptions.values.input_hints else ""
-	var credit := "回铃手记"
 	var page := Story.number(key)
-	if page > 0:
-		credit += "   ·   第 %d 页" % page
-	_credit.text = credit + prompt
+	var number := "第%d页" % page if page > 0 else ""
+	_credit.text = "回铃手记"
+	if TrailOptions.values.input_hints:
+		# Keep the whole binding, especially the direction at the end of a pad name.
+		if page > 0:
+			_credit.text = number
+		_credit.text += "   " + KeybindManager.get_prompt_text("open_story_log")
+	elif page > 0:
+		_credit.text += "  ·  " + number
+	var credit_width := _credit.get_minimum_size().x
 	if plate:
 		_panel.size = Vector2(442, 273)
 		_photo.bind(key)
@@ -148,18 +152,23 @@ func _begin(key: String, kind: String) -> void:
 		_photo.position = Vector2(83, 12)
 		_heading.text = Story.display_title(entry)
 		_heading.position = Vector2(96, 162)
-		_heading.size = Vector2(140, 36)
-		_caption.text = entry.body.get_slice("\n", 0)
+		_heading.size = Vector2(154, 36)
+		# An authored line can contain a whole quotation. Older single-paragraph
+		# plates have no line break, so show just their opening sentence.
+		var body: String = entry.body
+		_caption.text = body.get_slice("\n", 0)
+		if not body.contains("\n") and body.contains("。"):
+			_caption.text = body.left(body.find("。") + 1)
 		_caption.position = Vector2(96, 203)
 		_caption.size = Vector2(321, 53)
 	elif _corner:
-		_panel.size = Vector2(286, 43)
+		_panel.size = Vector2(maxf(286, 89 + credit_width + 26), 43)
 		_badge.texture = Art.piece(Art.BOOK)
 		_badge.position = Vector2(50, 5)
 		_badge.size = Vector2(31, 32)
 	else:
 		var bound := kind == "thread"
-		_panel.size = Vector2(395, 115)
+		_panel.size = Vector2(maxf(395, 142 + credit_width + 26), 115)
 		_badge.texture = Art.piece(Art.THREAD if bound else Art.LETTER)
 		_badge.position = Vector2(45, 15)
 		_badge.size = Vector2(88, 83)
@@ -175,5 +184,11 @@ func _begin(key: String, kind: String) -> void:
 		_caption.position = Vector2(143, 47)
 		_caption.size = Vector2(221, 28)
 		SoundManager.play_page()
-	_credit.position = Vector2(_panel.size.x - 216, 167 if plate else _panel.size.y - 36)
-	_credit.size = Vector2(190, 29)
+	var left := _panel.size.x - 26 - credit_width
+	var row := 167.0 if plate else _panel.size.y - 36
+	if plate and left < _heading.get_rect().end.x + 8:
+		# Long system key names get a separate baseline below the caption.
+		_panel.size.y += 26
+		row = _panel.size.y - 36
+	_credit.position = Vector2(left, row)
+	_credit.size = Vector2(credit_width, 29)
