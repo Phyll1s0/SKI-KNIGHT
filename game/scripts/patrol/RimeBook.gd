@@ -321,6 +321,16 @@ func _init() -> void:
 
 func _shape(edge: Dictionary, i: int) -> void:
 	super._shape(edge, i)
+	if edge.id == "hollow_aqueduct" and edge.sections[i].act == TRAVERSE:
+		# Ease both approaches onto the ice. Keep the same toes and the
+		# open centre; no invisible catch plane across the water.
+		var span: PackedVector2Array = edge.sections[i].bridge
+		for j in range(1, span.size() - 1):
+			span[j].y += 90.0
+		edge.sections[i].bridge = span
+		edge.decks[-2].surface = span.slice(0, 3)
+		edge.decks[-1].surface = span.slice(3)
+		return
 	if edge.id != "head_gate" or edge.sections[i].act != BRIDGE:
 		return
 	# Preserve both take-offs. Lower the spillway crown so the empty
