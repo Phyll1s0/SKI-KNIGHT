@@ -11,7 +11,7 @@ A 2D skiing action-exploration adventure built in Godot 4.
   <img src="https://img.shields.io/badge/Language-GDScript-5B9B56" alt="Written in GDScript">
   <img src="https://img.shields.io/badge/World-19%20Maps%20%C2%B7%20368%20Rooms-3A7CA5" alt="19 maps and 368 rooms across five acts, five circuits, and village">
   <img src="https://img.shields.io/badge/Chronicle-72%20Pages%20%C2%B7%2023%20Medals-8C6D46" alt="72 bound chronicle pages and 23 achievements across two pages">
-  <img src="https://img.shields.io/badge/QA-73%20Headless%20Runs-D7A23B" alt="73 automated headless Godot audit runs">
+  <img src="https://img.shields.io/badge/QA-63%20Test%20Scenes-D7A23B" alt="63 automated Godot test scenes">
 </p>
 
 <p>
@@ -57,7 +57,7 @@ At dawn, the soup is still warm on the stove, and a note waits beside a brass be
 - **Workshops & tailored gear.** Visit the **Pack-Sled Merchant** (`驮橇行商`) and **Wind-Snow Shed** (`风雪工棚`) in Starfrost Glacier, the **Leeward Artisan Shed** (`避风匠棚`) in Windbreak Ridge, late-act trail benches, and the village **Smith** (`铁匠`). Equip the **Alpine Patrol Helmet** (`巡山雪盔`), stitch three mountain fabrics (`烘袋绒`, `暖铜线`, `星纹风布`) into the **Starweave Suit** (`星纹雪服`), fit the **Brightglass Lens** (`明光镜片`) to craft **Nightglow Goggles** (`照夜雪镜`), upgrade from **First-Track Skis** (`初行双板`) to **Windrider Skis** (`乘风双板`), and collect thirteen parts (`松脂蜡`, `暖帽绒`, `透晶片`, `织银衬`) for four ski refits and two each for helmet, goggles and suit. The last two ski refits cost two wax cakes and 90 gold, then three cakes and 150 gold. There are also three permanent Summit Workshop fittings (`帆骨尾翼`, `水轮悬衬`, `校星镜片`).
 - **Focused field tools.**
   - **`I` — Field Kit (`徽记 · 雪具 · 招式`):** Inspect equipped **Snow Oaths**, worn gear stats, and live technique previews. Choose from fifteen brooches across three disciplines. The clasp starts with three sockets and gains one per new act and at levels 5 and 10. Two hidden clasps raise the maximum from nine to eleven.
-  - **Side trails:** Ride the blue ice for speed or hop over soft drifts. Look for 40 guarded purses and 14 hidden twin-bell lockboxes. Read the letters beside them for clues to the rhythm. Bell sizes and brass studs make the puzzle playable without sound.
+  - **Side trails:** Unlock each of the 40 guarded purses by defeating its sentry or landing a sword hit from behind. All 14 hidden lockboxes have a twin-bell puzzle you can read by bell size and brass studs, even with the sound off. At nine of them you can also stay on your skis and strike a row of hanging bells in either direction.
   - **`B` — Backpack (`背包`):** Only what you are currently carrying—gold, counted refit materials, unsewn fabrics, trail fragments, undelivered mailbags, and keepsakes. Delivering an item or fitting a part removes it from the pack while preserving its entry in your permanent **43-item Keepsakes** ledger (`山路拾遗`, inside the pause folio).
   - **Camps & 5 Save Slots:** Resting at a camp heals, refreshes Oaths, swaps unlockable cosmetic appearances (`晨曦` / `霜白` hair from five trail fragments, plus the permanent commemorative **`北岭红围巾`** scarf earned on the deepest ending), and writes to the active slot; lockkeeper victories save automatically and raise the level cap from 3 → 5 → 7 → 10 with excess XP carried over.
 
@@ -67,6 +67,7 @@ At dawn, the soup is still warm on the stove, and a note waits beside a brass be
 | Step straight out of the cabin onto the village street and smith's yard before heading up the pass. | Bring alpine parts to the village smith or alpine workshops to refit skis, helmet, goggles, and suit. |
 
 ### Three Endings, Stitched Chronicle & 23 Mountain Achievements
+- **Read at your own pace.** A glass plate develops in the corner while you ski. Open the journal during the preview to turn straight to that page, or leave it marked for later. A stitched volume can tell a different story from the receipt or ledger that helped you piece it together.
 - **Three progressive endings (`SummitFate`).** Finishing the main climb brings **First Dawn** (`第一束晨光`). Returning to stitch the chronicle volumes, light all five station return lamps, and ring both saddle bells unlocks a deeper **Lamps Across the Ridge** (`灯火连山`) homecoming; uniting all five photographic glass plates and the mountain's memorial records opens the hidden **White Night Echo** climax, an aurora descent, and **The Sixth Negative** (`第六张底片`)—with subtle in-world clues from villagers, the broken crown, and the achievement ledger pointing toward unfinished threads without spoiling the story.
 - **Bell Chronicle (`回铃手记`, `N`).** Binds **72 numbered pages** into six fixed-order volumes (*半颗星*, *比药箱重一点*, *反针*, *空的半拍*, *换班的人*, *两碗汤*) regardless of discovery order. Connecting key threads stitches each volume into an illustrated two-page spread; binding all 72 pages unlocks a seventh colophon spread (*折角里的回执*, also inspectable directly on the cabin table). Ringing the twin saddle bells—or composing your own melody along Moon Traverse (`RimSong`)—sends live light-and-chime replies down the village signal wire and updates your village letter in place.
 - **23 Mountain Achievements (`雪山成就`).** Tracked across all five save slots in a **two-page** enamel-badge folio accessible from both the Main Menu and Pause Menu: Page 1 covers *Lockkeepers & Homecoming*, *Mountain Collection*, *Technique & Circuits*, and five *Hidden Echoes*; Page 2 (*归途余韵*) adds three secret endgame medals (*灯火连山*, *白夜尽头*, *第六张底片*) alongside a live 100% completion checklist across rooms, pages, oaths, refits, techniques, and world objects.
@@ -91,6 +92,7 @@ Across **368 rooms**, the mountain spans **19 map scenes**. Fourteen are indepen
 | **Epilogue · Foothill Village** (`山脚村庄`) | Signal wire holding five station return lamps, collection memorials, responsive villagers, warm supper inside the cabin, and the road back up to Northridge Pass. Unlock the deepest ending to awaken the **aurora** over the village and cabin windows and take the sixth glass photograph. | — |
 
 ### Connected Circuits & Hidden Layers
+- **Two lines down the same slope.** All 56 main rooms across the five circuits have an upper line and a lower run. Take the high bridge over fractured ice, catch the wind in an abbey sail, or cut a crystal to light the way beneath the foundry hammers. Miss a jump and you can keep skiing below.
 - **Five Outlying Circuits (`ForestPost`, `RimeWorks`, `WindAbbey`, `ChimeFault`, `MoonTraverse`):** Each act loops into a full mountain circuit—the Cedar Post Road (with timber runout buffers, uphill climb-carry bells, and optional `MailRelay` pouches), Glacier Aqueduct (with glass gauge columns and sluice valves), Windwheel Abbey (with paired landmarks and spindle vane recovery), Under-Shaft Chime Fault, and Crescent Moon Traverse—with its own architecture, regional patrols, 15 excursion trials, and photographic glass plates.
 - **Behind the Trail (`RescuePassage` & `BackMountain`):** Beside each act's rescue bell sits a recessed mountain arch (`F` on the ground) hiding an interior mechanism (sorting racks, thawing pipes, storm sails, acoustic shaft, watchtower telescope), a one-way shortcut latch, a witness letter, and a back-mountain keepsake.
 - **Mountain Wells & Summit Workshops (`MountainWell` & `SummitWorkshop`):** Ride an updraft through windmill beams, a hoist behind frozen falls, or a moonlit arcade to reach three elite-guarded workshops awarding refit materials and permanent fittings.
@@ -234,7 +236,7 @@ Prompts switch automatically between keyboard and gamepad input. Primary binding
 ## Architecture & Verification
 
 <details>
-<summary><strong>Project Layout, Automated Audits (73 Headless Runs), WebGL Previews, and Asset Pipeline</strong></summary>
+<summary><strong>Project Layout, Automated Audits, WebGL Previews, and Asset Pipeline</strong></summary>
 
 ```text
 game/
@@ -273,7 +275,7 @@ game/
 │   └── ui/           # FieldFolio, RidgeLedger, JourneyLeaf, OutfitterLeaf, ArtisanBench,
 │                     # Backpack, GearDetails, GearReveal, TrailVoice, AchievementBook, MedalInk,
 │                     # ChronicleIndex, BoundStory, ChartPlaces, MountainChart, ...
-├── tests/            # 60 *Audit.tscn headless scenes (73 runs via verify_campaign.py)
+├── tests/            # 63 *Audit.tscn headless scenes
 └── tools/            # 15 scripts: verify_campaign.py, verify_release.gd, preview_web.cjs,
                       # render_score.py, render_feature_music.py, trail_atmospheres.py,
                       # build_audio_assets.py, build_generated_atlases.py, both font builders,
@@ -285,12 +287,13 @@ game/
 Run from the repository root with Godot on `PATH` and Python 3. Install `uv` or provide `fonttools==4.63.0` in the Python environment for the two font checks. The runner imports a clean copy of Git-tracked files and gives each case its own temporary save profile.
 
 ```bash
-python3 game/tools/verify_campaign.py                   # All 73 runs across 60 *Audit.tscn scenes
+python3 game/tools/verify_campaign.py                   # All scenes and input, route and frame-rate variants
 python3 game/tools/verify_campaign.py --suite flow      # Saves, gates, folio, pack, refits, circuits, journeys
 python3 game/tools/verify_campaign.py --suite animation # Movement, sword impacts, patrols, workshops, audio
 python3 game/tools/verify_campaign.py --suite audio     # Audio cues, keeper chambers, retries, score exit
 ```
 
+- **Routes and reading:** `HighLineAudit` checks the high and low approaches across all five circuits. `BellRunAudit` plays each moving bell puzzle in both directions. `JournalImprintAudit` checks plate previews, unread order, and opening the right page at 8, 60, and 120 FPS. Each input or frame-rate variant counts as a separate run in the final tally.
 - **Full-campaign & endgame journeys:** `HomecomingAudit` (gamepad, keyboard, and chamber rematches), `GrandTourAudit`, `WhiteNightAudit`, and `HearthAudit` drive a fresh slot from the cabin through all 368 rooms, 72 chronicle pages, 23 achievements, both flag runs, the Bronze Cantor, all five glass plates, all three ending tiers, the three-form White Night climax, and the aurora cabin shutter.
 - **Edition, post-road & frame-rate checks:** `BellChronicleAudit` checks legacy save display compatibility, stitched spreads, and dual village-bell replies across 8, 60, and 120 FPS; `PostRunAudit` checks continuous and resumed runs across the opening post road and glacier locks at 8 and 60 FPS; `PackLedgerAudit` and `RefitJourneyAudit` verify backpack accounting, two-way home visits, and artisan refits; `WindPaceAudit` verifies identical ski trajectories across 30, 60, and 120 FPS; `CourseRunAudit` validates takeoff momentum and edge springs across keyboard, D-pad, and partial analog stick at 8 and 60 FPS.
 - **Combat & roster animation checks:** The animation suite samples all 19 patrol species, five regional elites, four lockkeepers, and the White Night tempest in their native terrain—verifying sword impacts, follow-through replies, reflected ice balls, posture breaks, recovery frames, and three-bus audio cues.

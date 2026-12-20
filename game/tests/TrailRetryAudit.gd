@@ -337,9 +337,16 @@ func _choir() -> void:
 	await _frames(70)
 	_expect(map.can_retry_court() and map.has_node("Choir/BronzeCantor"), "optional choir is a live court")
 	if map.can_retry_court():
+		var toast = NotificationManager._notification_instance
+		NotificationManager.show_item_acquired("精炼霜铁", "", "霜铁 +1")
 		rider.die()
-		await _frames(165)
+		await _frames(30)
+		_expect(not toast.panel.is_visible_in_tree() and is_zero_approx(toast._elapsed),
+			"the receipt waits during the death animation")
+		await _frames(135)
 		map = get_tree().current_scene
+		_expect(toast.panel.is_visible_in_tree() and toast.effect_label.text == "霜铁 +1",
+			"the same receipt resumes at the choir entrance")
 		_expect(InteractionFocus.focused == map.get_node(arch) and not map.can_retry_court(), "retry at choir, not primary court")
 		_expect(saved == GameManager.respawn_position, "choir keeps previous camp")
 		_press_interact()

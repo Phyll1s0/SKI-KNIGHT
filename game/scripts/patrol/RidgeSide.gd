@@ -26,6 +26,7 @@ var lamps: Array[Sprite2D] = []
 var dispatch: Sprite2D
 var freight_velocity := 0.0
 var loading_bay := 0.0
+var _shelf_snow: ShaderMaterial
 
 
 static func snowline(outline: PackedVector2Array) -> StaticBody2D:
@@ -97,6 +98,8 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		Timber.pine_cut(self, route)
 	var bank := Snow.past_frame(_rock, route.width) if book.chapter in [1, 4, 5] else _rock
 	var cutaway := Snow.side_route(book.parent_map, bank, shelves, -3)
+	if not shelves.is_empty():
+		_shelf_snow = cutaway.material
 	if book.chapter == 5:
 		var tint := Color("#c1c8ed")
 		if route.sky == "crown_daybreak.webp":
@@ -156,6 +159,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		var x := Patch.fit(route, activities)
 		if x > 0:
 			Patch.place(self, rider, ground, x, Patch.HALF * 2, String(route.id).hash() % 2 == 0)
+		_dress_upper_span()
 	if route.has("pouch") or route.has("outgoing"):
 		var relay := preload("res://scripts/patrol/MailRelay.gd").new()
 		relay.name = "MailRelay"
@@ -176,6 +180,42 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 					attach_load(task)
 	Depth.dress(self, rider, route, book.chapter, activities, _under_cover())
 	_process(0.0)
+
+
+# The lower drift is already fitted. Give the existing high spans a payoff
+# without adding a stop, changing the race timing or recording a moon song.
+func _dress_upper_span() -> void:
+	match route.id:
+		"thin_span":
+			var span: PackedVector2Array = route.sections[1].bridge
+			for side in [-1, 1]:
+				var lip := span[2 if side < 0 else 3]
+				var bell := _trail_bell(_foot(span, lip.x + side * 255.0))
+				bell.carry = -side
+				bell.obj.scale.x = -side
+		"boot_point":
+			var span: PackedVector2Array = route.sections[3].bridge
+			var width := span[-1].x - span[0].x
+			Patch.place(self, rider, span, span[0].x + width * 0.5, width - 40.0, true, true)
+		"hollow_aqueduct":
+			var span: PackedVector2Array = route.sections[4].bridge
+			for side in [-1, 1]:
+				var lip := span[2 if side < 0 else 3]
+				var edge := span[0 if side < 0 else -1]
+				Patch.place(self, rider, span, (lip.x + edge.x) * 0.5, absf(lip.x - edge.x) - 28.0, true, true)
+				var jet := Wake.fit(self, rider, span, lip.x + side * 58.0, Wake.VENT, -side)
+				jet.lip_only = true
+				activities.append({"kind": "vent", "pos": jet.position, "obj": jet})
+		"long_gaze":
+			var span: PackedVector2Array = route.sections[1].bridge
+			var center := (span[0].x + span[-1].x) * 0.5
+			for side in [-1, 1]:
+				# Both notes fit in one flight, with level snow left for landing.
+				var at := _foot(span, center + side * 120.0)
+				var star := Goods.at(self, Goods.PENNANT, at + Vector2.DOWN * 5, 90, -1)
+				star.flip_h = side > 0
+				activities.append({"kind": "star", "pos": at, "obj": star, "down": false,
+						"tone": 3 if side < 0 else 4})
 
 
 func _build_sill(deck: Dictionary) -> void:
@@ -217,6 +257,7 @@ func _fast_line(run: Dictionary) -> void:
 # The shaft sits left of the centre of the painted lamp. Sink both edges
 # of the foot under the snow, keeping the post upright even on steep grades.
 func _lantern(x: float, height: float, reverse := false) -> Sprite2D:
+	height = minf(height, _headroom(_foot(ground, x), 30.0))
 	if book.chapter in [4, 5]:
 		var mine := book.chapter == 4
 		var cut := Lantern.PIT if mine else Lantern.BRASS
@@ -289,7 +330,8 @@ func _turn_stream(key: String, powered: bool, circuit: String, side: float,
 		return
 	stream.heading = side if powered else -side
 	for pennant in pennants:
-		pennant.scale.x = stream.heading
+		if signf(pennant.transform.x.x) != stream.heading:
+			pennant.scale.x *= -1.0
 
 
 func _steer_air(key: String, opened: bool, flow: Area2D, required: String) -> void:
@@ -503,6 +545,16 @@ func _roll_sled(dt: float) -> void:
 	dispatch.rotation = _pitch(x, 52)
 
 
+func _trail_bell(at: Vector2) -> Dictionary:
+	var post := preload("res://scenes/systems/RescueBell.tscn").instantiate()
+	post.position = at
+	post.z_index = -1
+	add_child(post)
+	var bell := {"kind": "bell", "pos": at, "obj": post, "down": false}
+	activities.append(bell)
+	return bell
+
+
 func _paint_bend(i: int) -> void:
 	var seg: Dictionary = route.sections[i]
 	var mid := book.base(route, i)
@@ -536,6 +588,7 @@ func _paint_bend(i: int) -> void:
 				var post := Flag.new()
 				post.position = at
 				post.scale.x = side
+				_fit_pennant(post, at)
 				post.z_index = -1
 				add_child(post)
 				var limit := 275.0 if action == Book.CARVE else (370.0 if action == Book.RUSH else 195.0)
@@ -549,9 +602,14 @@ func _paint_bend(i: int) -> void:
 				if not at.is_finite():
 					continue
 				if book.chapter > 1:
-					_region_feature(at, action == Book.DIVE and u > 0.5, side)
+					var second := action == Book.DIVE and u > 0.5
+					if route.id == "upstroke" and second:
+						# Swing through the opening between the two ice banks.
+						at = _foot(ground, route.run.center)
+					_region_feature(at, second, side)
 					continue
-				var obstacle := Timber.plant(self, Timber.LOG, at + Vector2.DOWN * 7, 56, -4)
+				var height := minf(56.0, _headroom(at))
+				var obstacle := Timber.plant(self, Timber.LOG, at + Vector2.DOWN * 7, height, -4)
 				obstacle.rotation = _pitch(at.x, 28)
 				activities.append({"kind": "log", "pos": at, "obj": obstacle, "down": false})
 		Book.SHEPHERD, Book.HANDOFF:
@@ -580,6 +638,7 @@ func _paint_bend(i: int) -> void:
 				var silk := Flag.new()
 				silk.position = at
 				silk.scale.x = -side
+				_fit_pennant(silk, at)
 				add_child(silk)
 				pennants.append(silk)
 			if seg.has("tailwind"):
@@ -588,16 +647,11 @@ func _paint_bend(i: int) -> void:
 				align.call(seg.tailwind, GameManager.has_story_flag(seg.tailwind))
 		Book.DRUM when not seg.has("rise"):
 			for u: float in seg.get("bell_stops", [0.33, 0.68]):
-				var at := book.base(route, i, u)
-				var post := preload("res://scenes/systems/RescueBell.tscn").instantiate()
-				post.position = at
-				post.z_index = -1
-				add_child(post)
-				activities.append({"kind": "bell", "pos": at, "obj": post, "down": false})
+				var bell := _trail_bell(book.base(route, i, u))
 				if seg.has("signal"):
-					_hook_signal(activities[-1],seg.signal,0 if u<0.5 else 1,2)
+					_hook_signal(bell, seg.signal, 0 if u < 0.5 else 1, 2)
 				if seg.has("tone"):
-					activities[-1].tone = seg.tone + (0 if u<0.5 else 1)
+					bell.tone = seg.tone + (0 if u < 0.5 else 1)
 		Book.FLOAT:
 			var at := book.base(route, i, 0.28 if side > 0 else 0.72)
 			_draft("SlopeWind", at, 180, 365)
@@ -618,6 +672,7 @@ func _region_feature(at: Vector2, second: bool, side: float) -> void:
 			activities.append({"kind": "vent" if second else "spring", "pos": at, "obj": jet})
 		3:
 			var sail := Wake.fit(self, rider, ground, at.x, Wake.SAIL, side)
+			_fit_pennant(sail, at, 1.7)
 			activities.append({"kind": "sail", "pos": at, "obj": sail})
 		4:
 			if second and not (route.stops + route.ports).any(func(s): return absf(s.place.x - at.x) < 1060):
@@ -625,11 +680,19 @@ func _region_feature(at: Vector2, second: bool, side: float) -> void:
 				beam.rider = rider
 				beam.arc = 0.89
 				beam.position = at + Vector2.UP * 258
-				var rack := Slate.bed(self, ground, at.x, Slate.COLUMN, 536.0)
-				rack.modulate = Color("#7598bc")
+				var rack := Polygon2D.new()
+				rack.texture = PARTS
+				rack.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+				rack.modulate = Color("#87a4c7")
+				rack.z_index = -6
+				rack.position = at
+				# The axle is a fifth of the way down the lintel. Bend only
+				# the footings to the slope, never the wheel or its stroke.
+				Land.fit_stonework(rack, at, ground, PIECES[FRAME], 332.0)
+				add_child(rack)
 				beam.z_index = -2
 				add_child(beam)
-				activities.append({"kind": "hammer", "pos": at, "obj": beam})
+				activities.append({"kind": "hammer", "pos": at, "obj": beam, "rack": rack})
 			else:
 				var crystal := Slate.bed(self, ground, at.x, Slate.CRYSTALS, 129)
 				crystal.self_modulate = Color(1.18, 1.68, 1.92)
@@ -637,8 +700,25 @@ func _region_feature(at: Vector2, second: bool, side: float) -> void:
 				Lantern.spill(crystal, Vector2.UP * 180, Vector2(172, 133), Lantern.BLUE, 0.46)
 				activities.append({"kind": "crystal", "pos": at, "obj": crystal, "down": false})
 		5:
-			var fork := Goods.at(self, Goods.PENNANT, at + Vector2.DOWN * 5, 98, -1)
+			var fork := Goods.at(self, Goods.PENNANT, at + Vector2.DOWN * 5, minf(98.0, _headroom(at)), -1)
 			activities.append({"kind": "star", "pos": at, "obj": fork, "down": false})
+
+
+# Sample the painted underside once, while building the room. The collision
+# line is higher, and raising it would put the upper route out of jump range.
+func _headroom(at: Vector2, radius := 48.0) -> float:
+	var clearance := INF
+	for shelf in shelves:
+		for point in shelf:
+			if absf(point.x - at.x) <= radius and point.y < at.y:
+				clearance = minf(clearance, at.y - point.y)
+	return maxf(28.0, clearance - 10.0)
+
+
+func _fit_pennant(marker: Node2D, at: Vector2, mast_scale := 1.0) -> void:
+	var ratio := minf(1.0, _headroom(at) / (81.0 * mast_scale))
+	# Keep a readable strip of cloth even on the shortest post.
+	marker.scale *= Vector2(maxf(0.70 / mast_scale, ratio), ratio)
 
 
 # Flags and their timing checks share a real foot. Keep a racing gate out
@@ -754,6 +834,8 @@ func _decorate(index: int) -> void:
 		return
 	for u: float in [0.19, 0.68] if shape % 2 == 0 else [0.34, 0.81]:
 		var at := book.base(route, index, u)
+		if _headroom(at, 84.0) < 160.0:
+			continue
 		if activities.any(func(item): return absf(item.pos.x - at.x) < 196):
 			continue
 		if route.ports.any(func(item): return absf(item.place.x - at.x) < 205):
@@ -814,6 +896,8 @@ func _physics_process(dt: float) -> void:
 	if freight_velocity > 0.0 and is_instance_valid(dispatch):
 		_roll_sled(dt)
 	var here := to_local(rider.global_position)
+	if _shelf_snow:
+		_shelf_snow.set_shader_parameter("underpass", here)
 	for check in activities:
 		var delta: Vector2 = check.pos - here
 		if check.kind == "gust":
@@ -845,7 +929,7 @@ func _physics_process(dt: float) -> void:
 			if absf(delta.x) < 92 and delta.y > 82 and delta.y < 252 and speed > 165:
 				check.down = true
 				check.obj.modulate = Color(1.45, 1.32, 1.16)
-				SoundManager.play_pipe(3)
+				SoundManager.play_pipe(check.get("tone", 3))
 				_push(95)
 			continue
 		if absf(delta.y - 25.0) > 56.0:
@@ -890,6 +974,10 @@ func _physics_process(dt: float) -> void:
 					SoundManager.play_pickup()
 			"bell":
 				if swings:
+					if check.has("carry"):
+						if rider.velocity.x * check.carry < 145 or rider._brake_held or rider._hurt_control_timer > 0:
+							continue
+						rider.warm_runners()
 					check.down = true
 					check.obj.strike(0.6 * rider._strike_facing)
 					_stamp(check)

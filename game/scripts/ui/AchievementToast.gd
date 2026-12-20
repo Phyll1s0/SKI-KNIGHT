@@ -57,9 +57,8 @@ func _process(delta: float) -> void:
 		set_process(false)
 		return
 	# Don't start a banner in the gap between a keeper's last line and the door fade.
-	var rider := get_tree().get_first_node_in_group("player")
 	if get_tree().has_group("story_echo") or get_tree().has_group("local_dialogue") \
-			or get_tree().has_group("journal_imprint") or (rider and rider.has_method("is_traversing_depth") and rider.is_traversing_depth()):
+			or get_tree().has_group("journal_imprint") or NotificationManager.trail_covered():
 		_settle = 0.5
 		hide()
 		return

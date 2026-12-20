@@ -261,6 +261,11 @@ static func trim_overhang(shell: PackedVector2Array, rail: PackedVector2Array, v
 			continue
 		var depth := shell[i].y - top
 		var thickness := lerpf(minf(5.0, depth), depth, smoothstep(0.0, 210.0, space))
+		# Keep packed snow over the transparent ends of low arches. Taper
+		# out before the lip so a real gap still reads as a jump.
+		var inset := minf(x - rail[0].x, rail[-1].x - x)
+		var toe := 5.0 + 13.0 * smoothstep(0.0, 58.0, inset)
+		thickness = maxf(thickness, toe * (1.0 - smoothstep(104.0, 210.0, space)))
 		shell[i].y = top + minf(space * 0.46, thickness)
 
 static func _surface(zone: int, verts: PackedVector2Array, uvs: PackedVector2Array, margins: PackedColorArray, layer: int) -> MeshInstance2D:
@@ -372,7 +377,9 @@ static func _cut_section(poly: PackedVector2Array, zone: int, verts: PackedVecto
 							depth = minf(1.0, (bed - d) / 1.5)
 						elif gallery:
 							depth -= smoothstep(minf(38,bed*0.3), minf(265,bed), d)
-						sides.append(Color(margin,depth,light,1))
+						# SnowLip uses vertex alpha to distinguish an upper shelf
+						# from the valley in the same mesh, not for opacity.
+						sides.append(Color(margin, depth, light, 0.5 if shelf else 1.0))
 						column.append(Vector2(x,y+d))
 						var v := snow_line * minf(1.0,d/powder) + bed_depth*(1.0-exp(-maxf(0.0,d-powder)/245.0))
 						tex.append(Vector2(x/895.0+0.19,0.008+v))

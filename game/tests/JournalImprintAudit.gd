@@ -71,6 +71,13 @@ func _check_margin(map: Node) -> void:
 		and box.end.y < screen.size.y * 0.25, "pickups leave both skis and the shutter clear")
 	_expect(box.encloses(toast.item_name_label.get_global_rect()) and box.encloses(toast.effect_label.get_global_rect()),
 		"the longest trail receipt and its effect stay within the margin")
+	var rider = map.get_node("Player")
+	var elapsed: float = toast._elapsed
+	_expect(rider.enter_depth_passage(rider.global_position, rider.global_position), "start a covered passage")
+	await _frames(15)
+	_expect(rider.is_traversing_depth() and not toast.panel.is_visible_in_tree()
+		and is_equal_approx(elapsed, toast._elapsed), "a pickup must not run through the dark crossing")
+	await _frames(17)
 	_action("toggle_minimap", true)
 	await _frames(190)
 	_expect(chart.visible and not toast.panel.is_visible_in_tree(), "the held map has the corner to itself")
@@ -114,12 +121,37 @@ func _check_plate(map: Node) -> void:
 		"opening the bookmarked page persists even if its number did not change")
 	GameManager.set_story_flag(StoryLogManager.get_read_flag(plate.entry), false)
 	StoryLogManager.reset()
+	var hints: bool = TrailOptions.values.input_hints
+	var pad: bool = KeybindManager._pad_prompts
+	var bindings := KeybindManager.custom_bindings.duplicate(true)
 	for id in Glass.TRAIL:
-		StoryLogManager.record_entry(id, "底片", "炉火边的一角。", "山路", "底片", false)
+		TrailOptions.values.input_hints = id != "plate_wind"
+		KeybindManager._pad_prompts = id == "plate_post"
+		KeybindManager.custom_bindings.open_story_log = KEY_MEDIAPREVIOUS if id == "plate_ice" else KEY_KP_SUBTRACT
+		var title := "倒着盖的邮戳" if id == "plate_post" else "底片"
+		var first := "往山下放的空吊篮结满了霜。" if id == "plate_ice" else "炉边的钟模里刻着：「不报时。只给山脚报平安。」"
+		var body := first + ("凑近底片细看，篮底还扒着一只戴破手套的小手。" if id == "plate_ice" else "\n一排粗陶杯。")
+		StoryLogManager.record_entry(id, title, body, "山路", "底片", false)
 		await _frames(90)
 		_expect(_ink.target() == id and _ink._photo.texture == Glass.view_for(id), "distinct exposure " + id)
+		_expect(_ink._caption.text == first and StoryLogManager.get_entry(id).body == body,
+			"preview one line without clipping the quotation or rewriting the journal")
+		var prompt := KeybindManager.get_prompt_text("open_story_log")
+		_expect((prompt in _ink._credit.text) == TrailOptions.values.input_hints
+			and str(Story.number(id)) in _ink._credit.text, "show the page and respect the input setting")
+		var credit := _ink._credit.get_rect()
+		_expect(_ink._heading.text == title and Rect2(Vector2.ZERO, _ink._panel.size).encloses(credit)
+			and not _ink._heading.get_rect().intersects(credit) and not _ink._caption.get_rect().intersects(credit),
+			"leave room between the plate title and the binding")
+		for label: Label in [_ink._heading, _ink._credit]:
+			var width := label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT,
+				-1, label.get_theme_font_size("font_size")).x
+			_expect(width <= label.size.x, "uncut plate text: " + label.text)
 		await _frames(66)
 		_expect(not _ink.visible, "plate fades after two and a half seconds")
+	KeybindManager.custom_bindings = bindings
+	KeybindManager._pad_prompts = pad
+	TrailOptions.values.input_hints = hints
 	StoryLogManager.reset()
 
 

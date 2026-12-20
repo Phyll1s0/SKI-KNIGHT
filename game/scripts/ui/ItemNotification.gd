@@ -51,7 +51,8 @@ func show_notification(item_name: String, effect: String, done_callback := Calla
 func _process(delta: float) -> void:
 	# A pocket chart occupies the same margin but doesn't pause the game.
 	if get_tree().has_group("pocket_chart") or get_tree().has_group("local_dialogue") \
-			or get_tree().has_group("victory_sequence") or SceneManager.is_world_input_blocked():
+			or get_tree().has_group("victory_sequence") or SceneManager.is_world_input_blocked() \
+			or NotificationManager.trail_covered():
 		panel.hide()
 		return
 	_elapsed += delta
