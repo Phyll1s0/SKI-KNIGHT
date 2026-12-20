@@ -23,6 +23,7 @@ var parked := false
 var piers := 0
 var bays := 0
 var lamps := 0
+var hammers := 0
 var banks := [0, 0]
 var works := {}
 var hollows := {}
@@ -169,6 +170,16 @@ func _supports(hill) -> void:
 	var id: String = hill.route.id
 	var markers := PackedVector2Array()
 	for item in hill.activities:
+		if item.kind == "hammer":
+			hammers += 1
+			var rack := item.get("rack") as Polygon2D
+			_check(rack != null and rack.texture == hill.PARTS, id + " hammer without a frame")
+			if rack:
+				_foundation(hill, rack.position, rack.polygon, id + " hammer frame")
+				var pin: Vector2 = rack.to_local(item.obj.global_position)
+				var middle := rack.polygon.size() / 2 - 1
+				_check(absf(pin.x) < 1 and absf(pin.y - rack.polygon[middle].y - 67.0) < 3.0,
+						id + " free-floating axle")
 		if item.kind == "light":
 			markers.append(item.pos)
 		if item.kind == "sail":
@@ -435,6 +446,7 @@ func _run() -> void:
 		for i in 3:
 			await get_tree().physics_frame
 	_check(post_rooms.size() == 5, "five distinct interiors on the cedar route")
+	_check(hammers == 8, "missing foundry hammers")
 	_check(drives.size() == Drive.STATIONS.size() and parked, "all four drives and the delivery")
 	_check(recoveries == 5 and instruments == 6, "all relief passages and instruments")
 	_check(plates.size() == Prints.PLATES.size(), "all assignments")

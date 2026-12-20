@@ -635,11 +635,19 @@ func _region_feature(at: Vector2, second: bool, side: float) -> void:
 				beam.rider = rider
 				beam.arc = 0.89
 				beam.position = at + Vector2.UP * 258
-				var rack := Slate.bed(self, ground, at.x, Slate.COLUMN, 536.0)
-				rack.modulate = Color("#7598bc")
+				var rack := Polygon2D.new()
+				rack.texture = PARTS
+				rack.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+				rack.modulate = Color("#87a4c7")
+				rack.z_index = -6
+				rack.position = at
+				# The axle is a fifth of the way down the lintel. Bend only
+				# the footings to the slope, never the wheel or its stroke.
+				Land.fit_stonework(rack, at, ground, PIECES[FRAME], 332.0)
+				add_child(rack)
 				beam.z_index = -2
 				add_child(beam)
-				activities.append({"kind": "hammer", "pos": at, "obj": beam})
+				activities.append({"kind": "hammer", "pos": at, "obj": beam, "rack": rack})
 			else:
 				var crystal := Slate.bed(self, ground, at.x, Slate.CRYSTALS, 129)
 				crystal.self_modulate = Color(1.18, 1.68, 1.92)
