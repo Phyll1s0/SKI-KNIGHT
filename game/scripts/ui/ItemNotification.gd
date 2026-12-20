@@ -2,59 +2,64 @@ extends CanvasLayer
 # Only an earned effect can accompany a pickup. The prose stays in the book.
 const Ink := preload("res://scripts/ui/SummitUI.gd")
 
-@onready var panel: CenterContainer = $Panel
+@onready var panel: TextureRect = $Panel
+@onready var icon: TextureRect = $Panel/Icon
 @onready var item_name_label: Label = $Panel/VBox/ItemName
 @onready var effect_label: Label = $Panel/VBox/Effect
 
-var _is_showing: bool = false
-var _tween: Tween
+var _elapsed := 0.0
+var _duration := 0.0
+var _done := Callable()
 
 func _ready() -> void:
 	layer = 99
-	Ink.heading(item_name_label, 27)
+	Ink.heading(item_name_label, 26)
 	effect_label.add_theme_font_override("font", Ink.PRINT_FACE)
 	effect_label.add_theme_color_override("font_color", Ink.GOLD)
-	panel.modulate.a = 0.0
-	hide()
+	dismiss()
 
 func _notification(what: int) -> void:
-	# A paused scene stops the tween. Keep it off the pages of an open book.
 	if what == NOTIFICATION_PAUSED and is_node_ready():
 		panel.hide()
-	elif what == NOTIFICATION_UNPAUSED and is_node_ready():
-		panel.show()
 
 
 func is_showing() -> bool:
-	return _is_showing
+	return is_processing()
 
 func dismiss() -> void:
-	if _tween and _tween.is_valid():
-		_tween.kill()
-	_tween = null
-	_is_showing = false
-	panel.modulate.a = 0.0
+	set_process(false)
+	_done = Callable()
+	icon.texture = null
+	panel.hide()
 	hide()
 
-func show_notification(item_name: String, effect: String, done_callback: Callable = Callable()) -> void:
-	if _is_showing:
+func show_notification(item_name: String, effect: String, done_callback := Callable(), illustration: Texture2D = null) -> void:
+	if is_showing():
 		return
-	_is_showing = true
+	const Book := preload("res://scripts/ui/FieldFolio.gd")
+	icon.texture = illustration if illustration else Book.icon(Book.MOUNT)
 	Ink.set_title(item_name_label, item_name)
 	effect_label.text = effect
 	effect_label.visible = not effect.is_empty()
-	panel.offset_bottom = -63
-	panel.offset_top = -137 if effect_label.visible else -103
+	_elapsed = 0.0
+	_duration = 2.7 if effect_label.visible else 1.9
+	_done = done_callback
+	set_process(true)
 	show()
 
-	_tween = create_tween()
-	_tween.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	_tween.tween_property(panel, "modulate:a", 1.0, 0.18)
-	_tween.tween_interval(2.2 if effect_label.visible else 1.4)
-	_tween.tween_property(panel, "modulate:a", 0.0, 0.32)
-	_tween.tween_callback(func():
-		hide()
-		_is_showing = false
-		if done_callback.is_valid():
-			done_callback.call()
-	)
+
+func _process(delta: float) -> void:
+	# A pocket chart occupies the same margin but doesn't pause the game.
+	if get_tree().has_group("pocket_chart") or get_tree().has_group("local_dialogue") \
+			or get_tree().has_group("victory_sequence") or SceneManager.is_world_input_blocked():
+		panel.hide()
+		return
+	_elapsed += delta
+	if _elapsed >= _duration:
+		var complete := _done
+		dismiss()
+		if complete.is_valid():
+			complete.call()
+		return
+	panel.show()
+	panel.modulate.a = smoothstep(0, 0.18, _elapsed) * smoothstep(0, 0.32, _duration - _elapsed)

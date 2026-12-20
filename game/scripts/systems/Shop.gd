@@ -143,7 +143,7 @@ func _purchase(id: int, persist := true) -> bool:
 	if id == IRON:
 		GameManager.set_story_flag(steel_stock)
 		SoundManager.play_pickup()
-		NotificationManager.show_item_acquired(IRON_NAME, "", "霜铁 +1")
+		NotificationManager.show_item_acquired(IRON_NAME, "", "霜铁 +1", Bench.Spread.iron_icon())
 	elif id == OATH:
 		GameManager.set_story_flag(ICE_PULSE_OATH_FLAG,true)
 		SnowOathManager.sync_progress_unlocks(true)

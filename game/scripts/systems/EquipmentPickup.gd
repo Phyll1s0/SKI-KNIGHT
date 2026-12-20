@@ -101,7 +101,7 @@ func _try_collect(body: Node) -> void:
 		# 只有首次获得（等级高于曾经解锁的等级）时才显示通知
 		if level > unlocked_level:
 			var notif: Dictionary = NotificationManager.get_equipment_description(eq_slot, level)
-			NotificationManager.show_item_acquired(notif["name"], notif["desc"])
+			NotificationManager.show_item_acquired(notif["name"], notif["desc"], "", EquipmentManager.gear_icon(eq_slot))
 
 	if runtime_drop and not drop_id.is_empty():
 		GameManager.remove_pending_equipment_drop(drop_id)

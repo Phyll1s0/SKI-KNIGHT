@@ -143,7 +143,7 @@ func _open_cache() -> void:
 		NotificationManager.record_entry(reward, cache_description)
 		preload("res://scripts/ui/GearReveal.gd").play(self, EquipmentManager.Slot.SNOWBOARD, reward, "上坡 +24%")
 	else:
-		NotificationManager.show_item_acquired(reward, cache_description, effect)
+		NotificationManager.show_cache_acquired(_resolved_cache_id, reward, cache_description, effect)
 
 func _keepsake() -> Hardware.Part:
 	if _resolved_cache_id == "cirque_pilot_log":

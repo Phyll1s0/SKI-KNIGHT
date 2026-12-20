@@ -175,23 +175,28 @@ static func iron_icon() -> AtlasTexture:
 	iron.filter_clip = true
 	return iron
 
+
+static func study_icon(id: String) -> AtlasTexture:
+	if id == "frost_iron":
+		return iron_icon()
+	if Finds.Relics.GOODS.has(id):
+		return Finds.Relics.icon(Finds.Relics.GOODS[id][0])
+	if not CUTS.has(id):
+		return null
+	var study := AtlasTexture.new()
+	study.atlas = STUDIES
+	study.region = CUTS[id]
+	study.filter_clip = true
+	return study
+
+
 static func illustrate(image: TextureRect, id: String) -> void:
 	image.material = null
-	if id == "frost_iron":
-		image.texture = iron_icon()
-		return
-	if CUTS.has(id):
-		var study := AtlasTexture.new()
-		study.atlas = STUDIES
-		study.region = CUTS[id]
-		study.filter_clip = true
-		image.texture = study
-		return
-	var art: int = Finds.ITEMS[id][0]
-	if Finds.Relics.GOODS.has(id):
-		image.texture = Finds.Relics.icon(art)
+	image.texture = study_icon(id)
+	if image.texture:
 		return
 	# Use the exact region and cutout of the world prop, including the two compasses.
+	var art: int = Finds.ITEMS[id][0]
 	var prop := Finds.Hardware.new()
 	prop.display(art)
 	var region := AtlasTexture.new()

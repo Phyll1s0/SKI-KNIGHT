@@ -1666,7 +1666,7 @@ func _try_oath_fall_rescue() -> bool:
 	_respawn_grace = true
 	_airborne_peak_y = global_position.y
 	_last_grounded_y = global_position.y
-	NotificationManager.show_item_acquired("回营绳", "绳结在崖边兜住了我。")
+	NotificationManager.show_oath("camp_return_rope", "绳结在崖边兜住了我。")
 	return true
 
 func _should_drop_equipment_on_death() -> bool:

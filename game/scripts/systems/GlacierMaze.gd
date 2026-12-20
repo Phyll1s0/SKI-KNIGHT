@@ -163,7 +163,7 @@ func _watch_clasp(flag: String, active: bool) -> void:
 	const Relics := preload("res://scripts/systems/TrailRelics.gd")
 	if active and flag == Relics.CLASP_FLAG and not GameManager.has_story_flag(Relics.MATCH_FLAG):
 		var goods: Array = Relics.GOODS[flag]
-		NotificationManager.show_item_acquired(goods[1],goods[2])
+		NotificationManager.show_item_acquired(goods[1], goods[2], "", Relics.icon(goods[0]))
 
 func _setup_noncombat_interaction() -> void:
 	ensure_world_interaction({
