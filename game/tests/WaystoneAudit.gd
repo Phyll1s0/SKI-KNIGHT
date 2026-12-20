@@ -8,6 +8,7 @@ const Drive := preload("res://scripts/patrol/RidgeDrive.gd")
 const Pennant := preload("res://scripts/systems/CoursePennant.gd")
 const Wayside := preload("res://scripts/patrol/WaysideMouth.gd")
 const Land := preload("res://scripts/patrol/Relief.gd")
+const Goods := preload("res://scripts/patrol/SideGoods.gd")
 const Prints := preload("res://scripts/patrol/SnowPrints.gd")
 const Slate := preload("res://scripts/systems/WindwardSlate.gd")
 const Chart := preload("res://scripts/ui/MountainChart.gd")
@@ -445,10 +446,21 @@ func _check_assignment(book, hill) -> void:
 		if floor_y - port.place.y < 210.0:
 			continue
 		high_turns += 1
-		var at := Vector2(port.place.x, floor_y - 24)
-		var centre: float = at.y + camera.offset.y + hill.world._look_uphill(at, overlooks, half)
-		_check(centre - half <= port.place.y - 72 and centre + half >= floor_y + 84,
-				lane.id + " cannot see the upper door and skis together")
+		_check(overlooks.has(port.place), lane.id + " unframed crossing")
+	# Check both approaches, not just the snow directly below each door or relay.
+	# 0.3 s of travel at 850 px/s plus one smoothing interval.
+	for lip in overlooks:
+		var windmill: bool = lane.stops.any(func(item): return item.place == lip and item.get("object", -1) == Goods.SAIL)
+		var headroom := 180.0 if windmill else 72.0
+		for dx: float in [-385.0, 0.0, 385.0]:
+			var bank := Land.foot(lane.ground, lip.x + dx)
+			var at := bank + Vector2.UP * 24
+			var bias: Vector2 = hill.world._look_uphill(at, overlooks, half)
+			var centre := at.y + camera.offset.y + bias.y
+			_check(centre - half <= lip.y - headroom and centre + half >= bank.y + 84,
+					lane.id + " cannot see crossing and skis from " + str(dx))
+			var screen := camera.get_viewport_rect().size * 0.5 + (lip - at - camera.offset - bias) * camera.zoom
+			_check(screen.x > 320 or screen.y > 120, lane.id + " crossing behind the health bar")
 	var sky: Texture2D = hill.sky.texture
 	var source := sky.resource_path
 	if sky is AtlasTexture:
@@ -460,8 +472,9 @@ func _check_assignment(book, hill) -> void:
 	views[source] = lane.id
 	if lane.assignment == "rail_letter":
 		_check(lane.sections.size() <= 3 and lane.width <= 13000, lane.id + " long empty approach")
-	if hill._under_cover():
-		_check(not hill.has_node("NearPass") and not hill.has_node("SnowLineCable"), lane.id + " outdoor traffic")
+	_check(not hill.has_node("NearPass"), lane.id + " foreground blocks the upper path")
+	if hill._under_cover() or not lane.has("high_span"):
+		_check(not hill.has_node("SnowLineCable"), lane.id + " stray cargo wire")
 	for bend in lane.sections:
 		if not bend.has("strip"):
 			continue

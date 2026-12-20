@@ -5,6 +5,7 @@ extends "res://scripts/systems/BaseMap.gd"
 const Book := preload("res://scripts/patrol/PassBook.gd")
 const Hill := preload("res://scripts/patrol/RidgeSide.gd")
 const Land := preload("res://scripts/patrol/Relief.gd")
+const Goods := preload("res://scripts/patrol/SideGoods.gd")
 const Spawn := preload("res://scripts/systems/SpawnPoint.gd")
 const Door := preload("res://scripts/systems/RescueDoor.gd")
 
@@ -129,7 +130,7 @@ func _adjust_view() -> void:
 # above the valley should be readable before the skier goes underneath it.
 func _frame_crossings(path: Dictionary) -> void:
 	var overlooks := PackedVector2Array()
-	var highest := 0.0
+	var span := 0.0
 	for site in path.ports + path.stops:
 		if site.has("target"):
 			if site.deep or site.has("return_line") or site.has("chute") or site.has("skylight"):
@@ -140,19 +141,32 @@ func _frame_crossings(path: Dictionary) -> void:
 		var rise := Land.foot(path.ground, foot.x).y - foot.y
 		if rise > 145.0:
 			overlooks.append(foot)
-			highest = maxf(highest, rise)
+			span = maxf(span, rise + 232.0)
+			# At full speed the camera trails the skis by about 130 px.
+			# Frame both banks a further third of a second before the turn.
+			var margin := 214.0 if site.has("target") else 188.0
+			if site.get("object", -1) == Goods.SAIL:
+				margin = 324.0 # The rotor turns above the mast.
+			for offset: float in [-410.0, 410.0]:
+				var bank := Land.foot(path.ground, foot.x + offset)
+				span = maxf(span, bank.y - foot.y + margin)
 	if not overlooks.is_empty():
 		path.overlooks = overlooks
-		path.zoom = clampf(720.0 / (highest + 232.0), 1.0, 1.5)
+		path.zoom = clampf(720.0 / span, 0.87, 1.5)
 
 
-func _look_uphill(at: Vector2, overlooks: PackedVector2Array, half: float) -> float:
-	var lift := 0.0
+func _look_uphill(at: Vector2, overlooks: PackedVector2Array, half: float) -> Vector2:
+	var focus := Vector2.ZERO
 	for foot in overlooks:
-		var approach := 1.0 - smoothstep(510, 1390, absf(foot.x - at.x))
+		var dx := foot.x - at.x
+		var approach := 1.0 - smoothstep(510, 1390, absf(dx))
 		var rise := clampf((at.y - foot.y - 78.0) * 0.66, 0.0, half - 135.0)
-		lift = maxf(lift, rise * approach)
-	return -lift
+		focus.y = minf(focus.y, -rise * approach)
+		# Bring the high crossing clear of the corner HUD, fading to zero
+		# as the skis reach the upper path.
+		focus.x += clampf(dx / 3.0, -132, 132) * smoothstep(62, 150, rise) * approach
+	focus.x = clampf(focus.x, -132, 132)
+	return focus
 
 
 func _physics_process(delta: float) -> void:
@@ -170,7 +184,7 @@ func _physics_process(delta: float) -> void:
 		$Player/Camera2D.position = approach * focus
 	elif is_instance_valid(active) and active.route.has("overlooks"):
 		var camera := $Player/Camera2D as Camera2D
-		camera.position.y = _look_uphill(active.to_local(_player.global_position),
+		camera.position = _look_uphill(active.to_local(_player.global_position),
 				active.route.overlooks, camera.get_viewport_rect().size.y / (2.0 * camera.zoom.y))
 	if (
 		_pending_berth

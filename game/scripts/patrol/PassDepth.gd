@@ -44,13 +44,16 @@ static func dress(host: Node2D, player: CharacterBody2D, room: Dictionary, regio
 	var bed: PackedVector2Array = room.ground
 	if indoors:
 		return
-	if width > 3300:
+	# Leave cargo lines on the high spans. A repeating foreground post
+	# under every arch looks like another takeoff or interactable flag.
+	if room.has("assignment"):
+		if not room.has("high_span"):
+			return
+	elif width > 3300:
 		along(host, player, region, bed, 0.0, width, salt)
 	# Keep moving cable flights at open crossings. Loose winches, sails,
 	# carts and telescopes belong to the actual relays, not random scenery.
 	if width < 7500 or region == 4:
-		return
-	if room.has("assignment") and not room.sections.any(func(s): return s.has("bridge")):
 		return
 	var perch := _clearing(room, actions)
 	if perch.is_finite():
