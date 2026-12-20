@@ -108,6 +108,7 @@ func _hide_kit() -> void:
 func open_menu() -> void:
 	if visible or SceneManager.is_world_input_blocked():
 		return
+	INK.set_title($VBox/Title, "暂停")
 	visible = true
 	_location.text = GameManager.current_room_name
 	_location.visible = not _location.text.is_empty()
@@ -149,7 +150,10 @@ func _on_continue_pressed() -> void:
 	close_menu()
 
 func _on_menu_pressed() -> void:
-	SaveSystem.save()
+	if not GameManager.developer_mode_enabled and not SaveSystem.save():
+		INK.set_title($VBox/Title, "未能存档")
+		$VBox/MenuBtn.grab_focus()
+		return
 	close_menu()
 	SceneManager.go_to("res://scenes/ui/MainMenu.tscn")
 

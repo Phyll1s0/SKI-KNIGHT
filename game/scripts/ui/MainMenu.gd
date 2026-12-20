@@ -44,6 +44,7 @@ func _ready() -> void:
 	_release_input_guard.call_deferred()
 
 func _refresh_save_ui() -> void:
+	subtitle.text = get_window().title
 	continue_btn.visible = SaveSystem.has_save()
 	$MainButtons/SlotBtn.text = "存档 %02d" % SaveSystem.active_slot
 
@@ -135,8 +136,9 @@ func _on_continue_pressed() -> void:
 		return
 	if SceneManager.is_transitioning() or not main_buttons.visible:
 		return
-	PlaytestTelemetry.discard_session()
-	if not SaveSystem.load_save(true):
+	if SaveSystem.load_save(true):
+		PlaytestTelemetry.discard_session()
+	else:
 		subtitle.text = "存档未能读取，原文件已保留。"
 
 func _on_start_pressed() -> void:

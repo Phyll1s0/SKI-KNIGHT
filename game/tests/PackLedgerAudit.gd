@@ -172,6 +172,15 @@ func _check_pack(map) -> void:
 		"only undelivered mail travels in one stack")
 	_expect("highland_wind_trace" in bag.entries and "foundry_return_chime" in bag.entries
 		and "hidden_cache_chain_memory" in bag.entries, "both signal clues and the survey box travel with the rider")
+	var direction := InputEventJoypadButton.new()
+	direction.button_index = JOY_BUTTON_DPAD_RIGHT
+	KeybindManager.set_primary_event("open_pack", direction)
+	bag.marks[0].grab_focus()
+	await _press(JOY_BUTTON_DPAD_RIGHT, true)
+	_expect(bag.visible and bag.selected != 0 and get_tree().paused, "a rebound direction navigates instead of closing the pack")
+	KeybindManager.reset_to_default()
+	if not bag.visible: bag.open_pack()
+	bag.marks[0].grab_focus()
 	var next_page := InputEventJoypadButton.new()
 	next_page.button_index = JOY_BUTTON_RIGHT_SHOULDER
 	KeybindManager.set_primary_event("open_pack", next_page)

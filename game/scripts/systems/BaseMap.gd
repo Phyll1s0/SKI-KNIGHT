@@ -248,8 +248,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if get_tree().paused:
 		return
-	SaveSystem.save()
 	get_viewport().set_input_as_handled()
+	if not GameManager.developer_mode_enabled and not SaveSystem.save():
+		return
 	get_tree().change_scene_to_file("res://scenes/ui/MainMenu.tscn")
 
 func _has_modal_ui_open() -> bool:
