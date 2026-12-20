@@ -7,6 +7,7 @@ const SLOT_NAMES := {Slot.HELMET: "雪盔", Slot.GOGGLES: "雪镜", Slot.SNOWBOA
 # ── 装备槽枚举 ────────────────────────────────────────────
 enum Slot { HELMET, GOGGLES, SNOWBOARD, SUIT, SWORD }
 const KIT_ORDER: Array[Slot] = [Slot.SNOWBOARD, Slot.HELMET, Slot.GOGGLES, Slot.SUIT, Slot.SWORD]
+const FIRST_GOGGLES := "旧雪镜"
 
 # The sword is always carried. Only its temper is saved, never a droppable item.
 const TEMPER_FEES := [60, 140, 240, 360]
@@ -59,8 +60,8 @@ func gear_name(slot: Slot) -> String:
 		return "巡山雪盔"
 	if slot == Slot.SNOWBOARD:
 		return "乘风双板" if has_equipment(slot) else "初行双板"
-	if slot == Slot.GOGGLES and has_lighting():
-		return "照夜雪镜"
+	if slot == Slot.GOGGLES:
+		return "照夜雪镜" if has_lighting() else FIRST_GOGGLES
 	if slot == Slot.SUIT and is_cold_proof():
 		return "星纹雪服"
 	return SLOT_NAMES[slot]
@@ -257,6 +258,17 @@ var unlocked_level: Dictionary = {
 
 # ── 信号 ──────────────────────────────────────────────────
 signal equipment_changed(slot: int, level: int)
+
+# A starting item, not a pickup. Some older saves only record a lost pair
+# in the drop list, before the separate unlock ledger existed.
+func ensure_departure_goggles() -> void:
+	if has_equipment(Slot.GOGGLES) or has_unlocked(Slot.GOGGLES):
+		return
+	for drop in GameManager.pending_equipment_drops:
+		if drop.get("slot") == Slot.GOGGLES:
+			return
+	equipment_level[Slot.GOGGLES] = 1
+	unlocked_level[Slot.GOGGLES] = 1
 
 # ── 获取装备 ───────────────────────────────────────────────
 func equip(slot: Slot, level: int = 1) -> void:

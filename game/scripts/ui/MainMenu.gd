@@ -201,6 +201,7 @@ func _start_fresh() -> void:
 	EquipmentManager.unlocked_level[EquipmentManager.Slot.SNOWBOARD] = 0
 	EquipmentManager.unlocked_level[EquipmentManager.Slot.SUIT]      = 0
 	GameManager.pending_equipment_drops.clear()
+	EquipmentManager.ensure_departure_goggles()
 	GameManager.rest_pacing_samples.clear()
 	GameManager.clear_death_retry_state()
 	SkillManager.unlocked_skills[SkillManager.Skill.ICE_BLADE]       = false

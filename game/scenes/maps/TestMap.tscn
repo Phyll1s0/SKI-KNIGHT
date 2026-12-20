@@ -7,7 +7,6 @@
 [ext_resource type="PackedScene" path="res://scenes/enemies/ConeRoller.tscn" id="roller"]
 [ext_resource type="PackedScene" path="res://scenes/ui/HUD.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/IceTurret.tscn" id="5"]
-[ext_resource type="PackedScene" path="res://scenes/systems/EquipmentPickup.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://scenes/systems/Portal.tscn" id="7"]
 [ext_resource type="Script" path="res://scripts/systems/SpawnPoint.gd" id="8"]
 [ext_resource type="PackedScene" path="res://scenes/systems/SavePoint.tscn" id="9"]
@@ -121,12 +120,6 @@ position = Vector2(-568, 460)
 [node name="Shape" type="CollisionShape2D" parent="WallLeft"]
 shape = SubResource("Shape_wall_left")
 
-; The first goggles sit on the main track before the snow shed.
-[node name="GogglesPickup" parent="." instance=ExtResource("6")]
-position = Vector2(1180, 651)
-slot = 1
-level = 1
-
 ; SavePoint 1 — tutorial
 [node name="SavePoint1" parent="." instance=ExtResource("9")]
 position = Vector2(400, 660)
@@ -148,7 +141,7 @@ position = Vector2(1050, 675)
 entry_id = "mentor_training_rule"
 entry_title = "镜框上的铜星"
 log_source = "旧试板坪"
-note_text = "小骑士，旧雪镜留给你。镜框上那颗铜星，原是岚爪的颈牌。\n你小时候总躲着它走。可你一头栽进雪窝，头一个跑来咬我衣角的，总是它。"
+note_text = "小骑士，镜框上那颗铜星，原是岚爪的颈牌。\n你小时候总躲着它走。可你一头栽进雪窝，头一个跑来咬我衣角的，总是它。"
 signature_text = "—— 师父"
 
 ; ──────────────────────────────────────────────────────────────────────
