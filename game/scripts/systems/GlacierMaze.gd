@@ -6,8 +6,9 @@ const _RETURN_LAMP := preload("res://scripts/systems/ReturnLamp.gd")
 const _GLACIER_SURFACE_TEXTURE := "res://assets/generated/terrain/glacier_cracked_surface.png"
 const _GLACIER_FOREGROUND_TEXTURE := "res://assets/generated/foregrounds/glacier_crystal_foreground.png"
 
-# Leave a full beginner stop on snow on either side of the beacon and traps.
-const ICE_ZONES := [Vector2(952, 1056), Vector2(1660, 1850), Vector2(2880, 3050)]
+# Keep the beacon and the sheltered stop under the weighhouse on snow.
+# A beginner can't hold the lip on ice and will slide into the cat's lane.
+const ICE_ZONES := [Vector2(952, 1056), Vector2(2880, 3050)]
 const _BOSS1_INTRO_QUOTE := "旧颈环内侧刻着它的职衔：岚爪，第一锁巡雪者。\n我伸出从前被它叼破的袖口。颈环上的白霜又厚了一层。"
 const _BOSS1_DEFEAT_QUOTE := "颈环上的霜壳落了一地。岚爪闻了闻我的袖口，松开了药橇的牵绳。\n它把绳结推到我板刃前，朝风里刨了两下。"
 const _BOSS1_DEFEATED_FLAG := "boss1_defeated"

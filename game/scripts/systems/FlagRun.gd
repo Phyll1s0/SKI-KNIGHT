@@ -87,6 +87,14 @@ static func install(map: Node2D, rooms: Array[Dictionary], hard: bool) -> void:
 		bypass.mouth.glimpse(run.backdrop.texture, Vector2(0.80,0.38), Vector2(0.28,0.55))
 		for door in [back,exit]:
 			door.mouth.glimpse(North, Vector2(0.62,0.26), Vector2(0.39,0.47))
+	else:
+		# The timber exit leads back to the shelter, not into the keeper's hall.
+		const Hearth := preload("res://assets/generated/backgrounds/dawn_refuge.png")
+		const Ridge := preload("res://assets/generated/backgrounds/blizzard_highlands_painterly_backdrop.png")
+		entry.mouth.glimpse(run.backdrop.texture, Vector2(0.32,0.42), Vector2(0.28,0.56))
+		back.mouth.glimpse(Ridge, Vector2(0.26,0.38), Vector2(0.27,0.48))
+		exit.mouth.glimpse(Hearth, Vector2(0.11,0.36), Vector2(0.18,0.55))
+		bypass.mouth.glimpse(run.backdrop.texture, Vector2(0.82,0.27), Vector2(0.19,0.54))
 	run._marker = Flag.new()
 	run._marker.name = "TrialPennant"
 	run._marker.position = Vector2(71, -86)

@@ -184,7 +184,23 @@ func _ride_bypass() -> void:
 			"arrive at the shortcut on the surface")
 
 func _run_to_keeper() -> bool:
-	return await _flag_course()
+	if not await _flag_course():
+		return false
+	var map := rider.get_parent()
+	if map.name == &"BlizzardHighlands" and GameManager.player_hp * 4 < GameManager.player_max_hp * 3:
+		# The completed run unlocks a round trip to the old fire, even
+		# without picking up the compass. No rest during the jumps.
+		await _ride_bypass()
+		await _rest(3000)
+		var hatch := map.get_node("RunBypass")
+		await _stop_at(roundi(hatch.position.x))
+		if InteractionFocus.focused != hatch:
+			_fail("return to the open timber hatch from the wind camp")
+			return false
+		await _tap(KEY_F)
+		await _frames(72)
+		_expect(InteractionFocus.focused == map.get_node("RunFinish"), "wind camp leads back to the court landing")
+	return true
 
 func _reach_course() -> bool:
 	var late := rider.get_parent().name == &"SnowyPeak"

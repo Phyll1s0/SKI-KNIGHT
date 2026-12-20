@@ -116,13 +116,17 @@ func _trial(m) -> void:
 	if m._active_map_room_id != run.room_id: return
 	if run.advanced: _crown_art(run)
 	var bypass = m.get_node("RunBypass")
-	if run.advanced:
-		var start: ShaderMaterial = mouth.mouth._window
-		var finish: ShaderMaterial = bypass.mouth._window
-		_expect(start != null and finish != null and start.get_shader_parameter("destination") == run.backdrop.texture
-				and finish.get_shader_parameter("destination") == run.backdrop.texture
-				and start.get_shader_parameter("sight") != finish.get_shader_parameter("sight"),
-				"adjacent gates overlook different landmarks on the same ridge")
+	var start: ShaderMaterial = mouth.mouth._window
+	var finish: ShaderMaterial = bypass.mouth._window
+	_expect(start != null and finish != null and start.get_shader_parameter("destination") == run.backdrop.texture
+			and finish.get_shader_parameter("destination") == run.backdrop.texture
+			and start.get_shader_parameter("sight") != finish.get_shader_parameter("sight"),
+			"gates overlook different landmarks on the same ridge")
+	if not run.advanced:
+		var camp: ShaderMaterial = m.get_node("RunFinish").mouth._window
+		var court: ShaderMaterial = m.get_node("CourtMouth").mouth._window
+		_expect(camp != null and court != null and camp.get_shader_parameter("destination") != court.get_shader_parameter("destination"),
+				"the wind landing distinguishes the shelter from the hall")
 	_expect(not bypass.visible and not bypass.can_focus() and m.get_node("CourtMouth").locked(),
 		"no shortcuts lead straight to an unearned keeper")
 	var missed := false

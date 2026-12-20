@@ -38,10 +38,9 @@ func _run() -> void:
 		_expect(back.locked() and back.rider == null and back.mouth.barrier.visible,
 			chapter + " keeps the painted threshold shut when prompts refresh")
 		var window: ShaderMaterial = back.mouth._window
-		if chapter in ["IceCave", "SnowyPeak"]:
-			var surface = back.mouth.rock if back.mouth.rock != null else back.mouth
-			_expect(window != null and window == surface.material and window.get_shader_parameter("boarded"),
-				chapter + " sealed door hides the other side")
+		var surface = back.mouth.rock if back.mouth.rock != null else back.mouth
+		_expect(window != null and window == surface.material and window.get_shader_parameter("boarded"),
+			chapter + " sealed door hides the other side")
 		_expect(not back.can_focus() and SoundManager._score_key==cue,chapter+" seals and scores the duel")
 		var boss = map.get_node({"BlizzardHighlands":"FrozenGuardBoss","IceCave":"AvalancheGiantBoss","SnowyPeak":"SnowKingBoss"}[chapter])
 		_expect(not map.get_node("HUD").has_method("_draw_keeper") and boss.hp > 0, chapter+" does not expose the active keeper gauge")

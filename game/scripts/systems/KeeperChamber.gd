@@ -63,6 +63,9 @@ static func install(map: Node2D, definitions: Array[Dictionary], key: String) ->
 	if key == "SnowyPeak":
 		outside.mouth.glimpse(Sanctuary, Vector2(0.397,0.49), Vector2(0.185,0.51))
 		inside.mouth.glimpse(map.get_node("FlagRun").backdrop.texture, Vector2(0.80,0.38), Vector2(0.29,0.55))
+	elif key == "BlizzardHighlands":
+		outside.mouth.glimpse(Court, Vector2(0.50,0.21), Vector2(0.33,0.37))
+		inside.mouth.glimpse(map.get_node("FlagRun").backdrop.texture, Vector2(0.82,0.27), Vector2(0.19,0.54))
 	elif key == "IceCave":
 		outside.mouth.glimpse(Court, Vector2(0.62,0.76), Vector2(0.29,0.35))
 		const Ice := preload("res://assets/generated/backgrounds/ice_cave_painterly_backdrop.png")
