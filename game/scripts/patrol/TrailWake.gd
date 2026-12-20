@@ -10,8 +10,10 @@ enum { SPRING, VENT, SAIL }
 var rider: CharacterBody2D
 var way := 1.0
 var kind: int
+var lip_only := false
 var _clock := 0.0
 var _spray: CPUParticles2D
+var _plume: Sprite2D
 var _flag: Silk
 var _caught := false
 
@@ -55,7 +57,15 @@ func _ready() -> void:
 		add_child(_flag)
 	elif kind == VENT:
 		var lip := Goods.at(self, Goods.SLUICE, Vector2(0, 12), 54)
+		lip.flip_h = way > 0
 		lip.modulate = Color("#9bdbe1")
+		_plume = Sprite2D.new()
+		_plume.texture = preload("res://assets/generated/effects/brake_spray_effect.png")
+		_plume.flip_h = way < 0
+		_plume.position = Vector2(18 * way, -8)
+		_plume.offset = Vector2(-99 * way, -78)
+		_plume.visible = false
+		add_child(_plume)
 
 
 func _physics_process(delta: float) -> void:
@@ -64,11 +74,22 @@ func _physics_process(delta: float) -> void:
 	var gap := rider.global_position - global_position
 	if absf(gap.x) > 950 or absf(gap.y) > 680:
 		_spray.emitting = false
+		if _plume:
+			_plume.hide()
 		_caught = false
 		return
 	_clock = fposmod(_clock + delta, 3.2)
-	var active := kind != VENT or _clock < 1.72
+	const FLOW := 1.72
+	var active := kind != VENT or _clock < FLOW
 	_spray.emitting = active
+	if _plume:
+		# Residual snow can drift on after the lift stops. Fade the water
+		# itself on the same clock that gives the skier an impulse.
+		var head := smoothstep(0.0, 0.18, _clock) * smoothstep(0.0, 0.33, FLOW - _clock)
+		_plume.visible = active
+		_plume.rotation = (1.12 + sin(_clock * 18.0) * 0.06) * way
+		_plume.scale = Vector2.ONE * (0.13 + head * (0.31 + 0.035 * sin(_clock * 25.0)))
+		_plume.modulate = Color(0.59, 0.92, 1.0, 0.86 * head)
 	if rider._is_dead or rider.is_traversing_depth() or rider._hurt_control_timer > 0:
 		return
 	if kind == SAIL:
@@ -81,7 +102,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if absf(gap.x) > 116 or gap.y < -152 or gap.y > 28 or not Input.is_action_pressed("jump"):
 		return
-	if kind == SPRING and (rider.velocity.x * way < 155 or rider.velocity.y > -105):
+	if lip_only and rider._last_grounded_y > global_position.y + 22.0:
+		return
+	if (kind == SPRING or lip_only) and (rider.velocity.x * way < 155 or rider.velocity.y > -105):
 		return
 	_caught = true
 	rider.velocity.y = minf(rider.velocity.y, rider.jump_force * (1.09 if kind == SPRING else 1.14))

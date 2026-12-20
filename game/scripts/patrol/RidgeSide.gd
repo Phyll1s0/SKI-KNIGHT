@@ -156,6 +156,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		var x := Patch.fit(route, activities)
 		if x > 0:
 			Patch.place(self, rider, ground, x, Patch.HALF * 2, String(route.id).hash() % 2 == 0)
+		_dress_upper_span()
 	if route.has("pouch") or route.has("outgoing"):
 		var relay := preload("res://scripts/patrol/MailRelay.gd").new()
 		relay.name = "MailRelay"
@@ -176,6 +177,42 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 					attach_load(task)
 	Depth.dress(self, rider, route, book.chapter, activities, _under_cover())
 	_process(0.0)
+
+
+# The lower drift is already fitted. Give the existing high spans a payoff
+# without adding a stop, changing the race timing or recording a moon song.
+func _dress_upper_span() -> void:
+	match route.id:
+		"thin_span":
+			var span: PackedVector2Array = route.sections[1].bridge
+			for side in [-1, 1]:
+				var lip := span[2 if side < 0 else 3]
+				var bell := _trail_bell(_foot(span, lip.x + side * 255.0))
+				bell.carry = -side
+				bell.obj.scale.x = -side
+		"boot_point":
+			var span: PackedVector2Array = route.sections[3].bridge
+			var width := span[-1].x - span[0].x
+			Patch.place(self, rider, span, span[0].x + width * 0.5, width - 40.0, true, true)
+		"hollow_aqueduct":
+			var span: PackedVector2Array = route.sections[4].bridge
+			for side in [-1, 1]:
+				var lip := span[2 if side < 0 else 3]
+				var edge := span[0 if side < 0 else -1]
+				Patch.place(self, rider, span, (lip.x + edge.x) * 0.5, absf(lip.x - edge.x) - 28.0, true, true)
+				var jet := Wake.fit(self, rider, span, lip.x + side * 58.0, Wake.VENT, -side)
+				jet.lip_only = true
+				activities.append({"kind": "vent", "pos": jet.position, "obj": jet})
+		"long_gaze":
+			var span: PackedVector2Array = route.sections[1].bridge
+			var center := (span[0].x + span[-1].x) * 0.5
+			for side in [-1, 1]:
+				# Both notes fit in one flight, with level snow left for landing.
+				var at := _foot(span, center + side * 120.0)
+				var star := Goods.at(self, Goods.PENNANT, at + Vector2.DOWN * 5, 90, -1)
+				star.flip_h = side > 0
+				activities.append({"kind": "star", "pos": at, "obj": star, "down": false,
+						"tone": 3 if side < 0 else 4})
 
 
 func _build_sill(deck: Dictionary) -> void:
@@ -503,6 +540,16 @@ func _roll_sled(dt: float) -> void:
 	dispatch.rotation = _pitch(x, 52)
 
 
+func _trail_bell(at: Vector2) -> Dictionary:
+	var post := preload("res://scenes/systems/RescueBell.tscn").instantiate()
+	post.position = at
+	post.z_index = -1
+	add_child(post)
+	var bell := {"kind": "bell", "pos": at, "obj": post, "down": false}
+	activities.append(bell)
+	return bell
+
+
 func _paint_bend(i: int) -> void:
 	var seg: Dictionary = route.sections[i]
 	var mid := book.base(route, i)
@@ -588,16 +635,11 @@ func _paint_bend(i: int) -> void:
 				align.call(seg.tailwind, GameManager.has_story_flag(seg.tailwind))
 		Book.DRUM when not seg.has("rise"):
 			for u: float in seg.get("bell_stops", [0.33, 0.68]):
-				var at := book.base(route, i, u)
-				var post := preload("res://scenes/systems/RescueBell.tscn").instantiate()
-				post.position = at
-				post.z_index = -1
-				add_child(post)
-				activities.append({"kind": "bell", "pos": at, "obj": post, "down": false})
+				var bell := _trail_bell(book.base(route, i, u))
 				if seg.has("signal"):
-					_hook_signal(activities[-1],seg.signal,0 if u<0.5 else 1,2)
+					_hook_signal(bell, seg.signal, 0 if u < 0.5 else 1, 2)
 				if seg.has("tone"):
-					activities[-1].tone = seg.tone + (0 if u<0.5 else 1)
+					bell.tone = seg.tone + (0 if u < 0.5 else 1)
 		Book.FLOAT:
 			var at := book.base(route, i, 0.28 if side > 0 else 0.72)
 			_draft("SlopeWind", at, 180, 365)
@@ -845,7 +887,7 @@ func _physics_process(dt: float) -> void:
 			if absf(delta.x) < 92 and delta.y > 82 and delta.y < 252 and speed > 165:
 				check.down = true
 				check.obj.modulate = Color(1.45, 1.32, 1.16)
-				SoundManager.play_pipe(3)
+				SoundManager.play_pipe(check.get("tone", 3))
 				_push(95)
 			continue
 		if absf(delta.y - 25.0) > 56.0:
@@ -890,6 +932,10 @@ func _physics_process(dt: float) -> void:
 					SoundManager.play_pickup()
 			"bell":
 				if swings:
+					if check.has("carry"):
+						if rider.velocity.x * check.carry < 145 or rider._brake_held or rider._hurt_control_timer > 0:
+							continue
+						rider.warm_runners()
 					check.down = true
 					check.obj.strike(0.6 * rider._strike_facing)
 					_stamp(check)
