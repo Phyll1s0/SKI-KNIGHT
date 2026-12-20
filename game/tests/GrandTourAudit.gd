@@ -139,7 +139,9 @@ func _check_collection() -> void:
 		Kit.SUN_BEARING
 	]:
 		_expect(GameManager.has_story_flag(id) and data.story_flags.get(id, false), "complete and save " + id)
-	for slot in 4:
+	for flag in EquipmentManager.SIDE_KEEPERS:
+		_expect(data.story_flags.get(flag, false), "defeat and save the side keeper: " + flag)
+	for slot: EquipmentManager.Slot in EquipmentManager.KIT_ORDER:
 		_expect(EquipmentManager.refit_rank(slot) == EquipmentManager.refit_limit(slot), "all refits " + str(slot))
 		_expect(EquipmentManager.parts_available(slot) == 0, "all materials used " + str(slot))
 	for id in SnowOathManager.OATH_ORDER:
@@ -1333,6 +1335,18 @@ func _bell_reply() -> bool:
 	await _tap(KEY_ENTER)
 	await _tap(KEY_ENTER)
 	_expect(EquipmentManager.refit_bonus(EquipmentManager.Slot.SNOWBOARD) == 45, "seal the skis with the last cake")
+	const BLADE := EquipmentManager.Slot.SWORD
+	for rank in range(1, EquipmentManager.refit_limit(BLADE) + 1):
+		var purse := GameManager.gold
+		var iron := EquipmentManager.parts_available(BLADE)
+		var cost := EquipmentManager.refit_fee(BLADE)
+		await _tap(KEY_ENTER)
+		await _tap(KEY_ENTER)
+		_expect(
+			EquipmentManager.refit_rank(BLADE) == rank and GameManager.gold == purse - cost
+			and EquipmentManager.parts_available(BLADE) == iron - rank,
+			"temper the patrol sword at the village smith: %d" % rank
+		)
 	await _tap(KEY_ESCAPE)
 	await _use(370, "GuideNpc")
 	_expect(not StoryLogManager.is_read("home_negatives"), "wait for the shutter")

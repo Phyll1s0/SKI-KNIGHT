@@ -277,6 +277,14 @@ func door(target: String, expect := true) -> void:
 		_fail("cannot travel to " + target)
 		return
 	if expect:
+		const PAD := preload("res://scripts/patrol/Relief.gd").PAD
+		var bounds: Rect2 = map.active.view
+		var x := p.global_position.x
+		if x - bounds.position.x < PAD or bounds.end.x - x < PAD:
+			var left := x > bounds.get_center().x
+			if p.sprite.flip_h != left or (p._facing < 0) != left:
+				_fail("skis or sword face the wall on arrival at " + target)
+				return
 		var now := Engine.get_physics_frames()
 		print(
 			"RIDGE ", previous, " > ", target, " hp ", GameManager.player_hp, " ", now - _last, " ", now - start
@@ -750,6 +758,7 @@ func blue_harbour() -> void:
 	await signal_pass("pilot_bells")
 	await use("pilot_signal")
 	await door("fog_hat")
+	await guard("fog_hat_clear")
 	await use("cove_warm")
 	await door("life_station")
 	await use("blue_harbour")
@@ -924,6 +933,7 @@ func ore_shift() -> void:
 	await door("sling_room")
 	await use("purse_sling_room")
 	await door("bone_scale")
+	await guard("bone_scale_still")
 	await check_tow("cart_chain")
 	await use("weight_out")
 	await door("last_cart")

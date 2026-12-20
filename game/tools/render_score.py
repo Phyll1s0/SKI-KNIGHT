@@ -115,15 +115,36 @@ def title(bank):
 # Length of breath, sympathetic bass, then seconds from the start of the phrase.
 # Only one foreground voice; at the summit the harp and piano take turns.
 # fmt: off
+# The mail runner. Eight bars in 6/8 per line. The four left-hand notes
+# each carry two bars. The upper voice plays in eighths, not seconds.
 PINE = [
-    (12.9,50, [(2.2,57,2.4),(4.02,66,1.61),(5.68,64,1.1),(6.76,62,2.96)]),
-    (14.6,43, [(1.4,59,1.53),(3.34,62,2.45),(6.15,69,1.39),(7.86,67,2.56)]),
-    (13.1,47, [(2.1,66,1.76),(3.77,69,.78),(4.63,71,2.50),(7.60,62,1.99)]),
-    (13.8,45, [(2.6,64,2.54),(5.25,61,2.21),(7.68,57,1.86)]),
-    (12.6,43, [(1.8,55,1.79),(3.40,62,2.17),(5.72,59,2.9)]),
-    (15.1,42, [(2.3,57,1.75),(4.04,62,1.72),(5.56,66,1.43),(7.11,64,1.92),(9.42,62,2.63)]),
-    (14.5,40, [(1.5,55,1.86),(3.52,59,1.54),(5.71,62,2.53),(8.70,64,1.58)]),
-    (13.9,50, [(2.5,66,1.77),(4.35,64,.85),(5.42,62,2.45),(8.95,57,2.68)]),
+    (11.24, [50,43,47,45], [
+        (0,57,1.5),(2,62,2.8),(6,66,4),(12,67,2),(15,66,1.2),(17,64,.8),(18,62,4),
+        (24,59,4),(30,62,1.6),(32,64,1.3),(36,61,4.6),(42,57,2.5)]),
+    (11.38, [50,43,45,50], [
+        (0,57,1.6),(2,62,2.6),(6,66,3.5),(11,69,1),(12,71,4),(18,67,3.2),
+        (24,64,2.1),(27,66,1.4),(29,64,1),(30,61,3.1),(36,62,6.2)]),
+    (12.08, [43,42,40,45], [
+        (3,59,3.6),(9,62,2),(12,57,4.2),(21,54,2.3),(24,55,5.3),(30,59,2.6),
+        (36,57,5),(44,61,1.7),(46,62,1.3)]),
+    (11.03, [47,43,50,45], [
+        (0,66,4),(6,69,1.8),(8,66,1.3),(12,67,2.7),(15,62,5.6),
+        (24,57,1.5),(26,62,1.5),(30,66,3),(36,64,6.8)]),
+    (10.86, [47,43,40,45], [
+        (0,66,3),(5,69,.8),(6,71,3),(12,67,4),(18,66,1.8),(20,62,2),
+        (24,64,4),(30,59,2.2),(33,64,2.4),(36,61,4.8),(42,57,3)]),
+    (11.74, [50,47,43,45], [
+        (0,62,5.2),(9,57,2.2),(12,59,4.2),(18,54,2),(24,55,4),
+        (27,59,2.3),(30,62,4.9),(38,64,3.8)]),
+    (11.24, [42,43,47,45], [
+        (0,57,1.8),(2,62,2.9),(6,66,4.1),(12,67,2.1),(15,66,1.2),(17,64,.8),
+        (18,62,4.2),(24,71,4.5),(30,69,3.4),(36,64,3.1),(42,61,2)]),
+    (11.19, [50,43,45,50], [
+        (0,62,2.8),(3,66,1.4),(6,69,3.8),(12,71,4.4),(18,67,3.6),
+        (24,64,2.6),(27,66,1.1),(29,64,1),(30,61,3.3),(36,62,7)]),
+    (12.30, [43,50,40,45], [
+        (4,59,2.4),(6,62,3.2),(12,57,4.8),(21,54,2.5),(24,55,5),
+        (30,59,3.2),(36,57,6)]),
 ]
 ICE = [
     (12.6,50, [(2.10,62,2.8),(3.46,65,1.47),(4.33,64,2.15),(6.93,57,2.78)]),
@@ -181,7 +202,7 @@ HOME = [
 
 # Phrasing, instrument(s), reverb send, decay in seconds, measured loudness.
 TRAILS = {
-    "snow_entrance": (PINE, (PIANO,), 0.33, 2.89, -26.5),
+    "snow_entrance": (PINE, (PIANO, HARP), 0.24, 2.13, -26.5),
     "glacier_maze": (ICE, (HARP,), 0.39, 3.65, -27.4),
     "blizzard": (SAILS, (WIND,), 0.36, 3.31, -27.5),
     "ice_cave": (FAULT, (WOOD,), 0.48, 4.75, -27.6),
@@ -190,9 +211,35 @@ TRAILS = {
 }
 
 
+def post_run(take, phrases):
+    # Only the rising answer trades instruments. Let the ski and bell
+    # transients through between phrases instead of adding percussion.
+    start = 0
+    for phrase, (duration, bass, line) in enumerate(phrases):
+        beat = duration / 48
+        voice = HARP if phrase in (2, 5, 8) else PIANO
+        answer = PIANO if voice == HARP else HARP
+        for i, root in enumerate(bass):
+            at = start + i * 12 * beat
+            take.resonance(at - 0.35, root, 13 * beat + 0.66, 0.085)
+            take.play(at + 0.018, root, 5.4 * beat, 0.197, PIANO)
+            if i != 3 or voice == PIANO:
+                fifth = 57 if root == 42 else root + 7
+                take.play(at + 3 * beat, fifth, 1.8 * beat, 0.137, answer)
+        for tick, pitch, hold in line:
+            stress = (0.54, 0.32, 0.36, 0.425, 0.31, 0.30)[tick % 6]
+            if pitch >= 67 or voice == HARP:
+                stress *= 0.84
+            take.play(start + tick * beat, pitch, hold * beat, stress, voice)
+        start += duration
+
+
 def trail(bank, name):
     phrases, voices, send, length, target = TRAILS[name]
     take = Take(bank, sum(row[0] for row in phrases), soft=True)
+    if name == "snow_entrance":
+        post_run(take, phrases)
+        return room(take.audio, send, length), target
     start = 0
     for i, (duration, root, line) in enumerate(phrases):
         voice = voices[i % len(voices)]

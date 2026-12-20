@@ -60,6 +60,15 @@ func _run() -> void:
 	GameManager.gain_exp(1550)
 	_expect(GameManager.player_level==3 and GameManager.player_exp==1849,"retain surplus until the first lock opens")
 	GameManager.heal(200)
+	# A beginner must stop at the beacon, not skid past it into the thaw tunnel.
+	var beacon := m.get_node("LightMeltCampBeacon") as Node2D
+	for approach in [570, 1090]:
+		p.travel_rescue_passage(Vector2(approach, 820))
+		await _frames(20)
+		await _ski(p, beacon.position.x)
+		_expect(p.is_on_floor() and absf(p.position.x - beacon.position.x) < 25
+				and absf(p.velocity.x) < 1 and InteractionFocus.focused == beacon,
+				"stop on snow at the beacon from %d: %s" % [approach, p.position])
 	p.travel_rescue_passage(Vector2(570,820))
 	await _frames(38)
 	_expect(not m.get_node("CampRelayLift").is_active(),"cold west lift")

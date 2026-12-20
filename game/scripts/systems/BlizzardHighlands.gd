@@ -66,7 +66,11 @@ func _ready() -> void:
 	var shoe := preload("res://scripts/patrol/PostBuffer.gd").new()
 	var bed: PackedVector2Array = $SurveyLake/FloorLake/Col.polygon.slice(0,-2)
 	const Wake := preload("res://scripts/patrol/TrailWake.gd")
-	preload("res://scripts/patrol/SnowPatch.gd").place($SurveyLake, _player, bed, 5650, 1120, true)
+	const Patch := preload("res://scripts/patrol/SnowPatch.gd")
+	# The shaded descent freezes, not the shore where the supply and
+	# well stand. A basic skier gets 380 px to brake before the medicine.
+	var ice := Patch.place($SurveyLake, _player, bed, 4850, 460, Patch.ICE)
+	ice.z_index = 0
 	Wake.fit($SurveyLake, _player, bed, 5926, Wake.SAIL)
 	Wake.fit($SurveyLake, _player, bed, 6160, Wake.SPRING, 1.0, false)
 	shoe.mount($SurveyLake, _player, bed, $SurveyLake/EastDraft.position.x - 36.0, 1.0, "", true)

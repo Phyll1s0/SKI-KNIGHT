@@ -17,6 +17,17 @@ func _enter():
 	get_tree().current_scene = map
 	return map
 
+func _check_footings(map: Node2D) -> void:
+	const Contour := preload("res://scripts/systems/RidgeContour.gd")
+	var bed: PackedVector2Array = map.get_node("GlacierMoraine/Col").polygon.slice(0, -2)
+	var hall := map.get_node("FirstLockGateVisual")
+	var piers := hall.find_children("Footing*", "Sprite2D", false, false)
+	_expect(piers.size() == 2, "the gate stands on both piers")
+	for pier: Sprite2D in piers:
+		var base := pier.global_transform * pier.get_rect()
+		for x in [base.position.x, base.get_center().x, base.end.x]:
+			_expect(base.end.y >= Contour.height_at(bed, x), "plinth meets moraine at x=%d" % x)
+
 func _run() -> void:
 	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
 		push_error("WeighhouseRouteAudit needs a disposable QA profile")
@@ -25,6 +36,7 @@ func _run() -> void:
 	GameManager.set_story_flag(FLAG,false)
 	GameManager.set_story_flag("glacier_speed_route_complete",false)
 	var map = _enter()
+	_check_footings(map)
 	var p: CharacterBody2D = map._player
 	var mini = map.get_node("HUD/Minimap")
 	await _frames(15)

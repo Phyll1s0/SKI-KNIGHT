@@ -6,13 +6,9 @@ const _RETURN_LAMP := preload("res://scripts/systems/ReturnLamp.gd")
 const _GLACIER_SURFACE_TEXTURE := "res://assets/generated/terrain/glacier_cracked_surface.png"
 const _GLACIER_FOREGROUND_TEXTURE := "res://assets/generated/foregrounds/glacier_crystal_foreground.png"
 
-# 冰区定义：[x_min, x_max, friction]
-const ICE_ZONES: Array = [
-	[800.0,  1350.0, 124.0],  # 冰区A：入门级滑冰地板
-	[1700.0, 2300.0, 104.0],  # 冰区B：更滑，但不再强行失控
-	[2700.0, 3200.0, 84.0],   # 冰区C：保留深冰挑战，给玩家更多修正空间
-]
-const DEFAULT_FRICTION: float = 190.0
+# Keep the beacon and the sheltered stop under the weighhouse on snow.
+# A beginner can't hold the lip on ice and will slide into the cat's lane.
+const ICE_ZONES := [Vector2(952, 1056), Vector2(2880, 3050)]
 const _BOSS1_INTRO_QUOTE := "旧颈环内侧刻着它的职衔：岚爪，第一锁巡雪者。\n我伸出从前被它叼破的袖口。颈环上的白霜又厚了一层。"
 const _BOSS1_DEFEAT_QUOTE := "颈环上的霜壳落了一地。岚爪闻了闻我的袖口，松开了药橇的牵绳。\n它把绳结推到我板刃前，朝风里刨了两下。"
 const _BOSS1_DEFEATED_FLAG := "boss1_defeated"
@@ -79,6 +75,12 @@ func _ready() -> void:
 		migrated_rest = true
 	_add_glacier_archive_geometry()
 	super._ready()
+	const Patch := preload("res://scripts/patrol/SnowPatch.gd")
+	var bed: PackedVector2Array = $GlacierMoraine/Col.polygon.slice(0, -2)
+	_player.ski_friction = 190.0
+	for zone in ICE_ZONES:
+		var ice := Patch.place($GlacierMoraine, _player, bed, (zone.x + zone.y) * 0.5, zone.y - zone.x, Patch.ICE)
+		ice.z_index = 0
 	$EastCirque.fit_bench(_player)
 	var flume: PackedVector2Array = $Weighhouse/WestFlume.transform * $Weighhouse/WestFlume.profile
 	preload("res://scripts/patrol/ClimbBell.gd").hang($Weighhouse, _player, flume, 541, 2, 640)
@@ -89,14 +91,14 @@ func _ready() -> void:
 	GameManager.story_flag_changed.connect(_watch_clasp)
 	_upgrade_map_readability()
 	preload("res://scripts/systems/AlpineExposure.gd").install(self)
-	_dress_first_lock()
+	_dress_first_lock(bed)
 	_setup_route_choices()
 	_build_lock_vault()
 	_configure_boss1_flow()
 	if migrated_rest:
 		SaveSystem.save()
 
-func _dress_first_lock() -> void:
+func _dress_first_lock(moraine: PackedVector2Array) -> void:
 	const Art := preload("res://scripts/systems/AlpineStructures.gd")
 	const Patrol := preload("res://scripts/systems/PatrolChest.gd")
 	Patrol.standard(self, Vector2(2117, 274), 132.0)
@@ -132,8 +134,19 @@ func _dress_first_lock() -> void:
 	for x in [-163,0,163]:
 		Art.place(hall,"Vault%d"%x,Art.LOCK_ARCH,Vector2(x,50),Vector2(188,221),
 			Color("#9eb8d5") if x==0 else Color("#819cbd"))
-	for x in [-187,184]:
-		Art.place(hall,"Footing%d"%x,Art.STONE_PIER,Vector2(x,668),Vector2(246,634),Color("#8ba1ba"),-1)
+	# Keep both capitals at the vault; bury the full width of each plinth
+	# below the snow. The west pier stands above a dip in the lower piste.
+	const Contour := preload("res://scripts/systems/RidgeContour.gd")
+	const WIDTH := 246.0
+	for x in [-187, 184]:
+		var left: float = hall.position.x + x - WIDTH * 0.5
+		var floor_y := maxf(Contour.height_at(moraine, left), Contour.height_at(moraine, left + WIDTH))
+		for point in moraine:
+			if point.x > left and point.x < left + WIDTH:
+				floor_y = maxf(floor_y, point.y)
+		var foot_y: float = floor_y + 16.0 - hall.position.y
+		Art.place(hall, "Footing%d" % x, Art.STONE_PIER, Vector2(x, foot_y),
+				Vector2(WIDTH, foot_y - 34.0), Color("#8ba1ba"), -1)
 	var gate := $LockShutter
 	Art.place(self,"FirstPassArch",Art.LOCK_ARCH,Vector2(gate.position.x,652),Vector2(204,244),Color("#acbdd2"),-5)
 	var visual: Polygon2D = gate.get_node("Visual")
@@ -148,10 +161,6 @@ func _dress_first_lock() -> void:
 func _process(delta: float) -> void:
 	super._process(delta)
 	_update_speed_route(delta)
-
-func _physics_process(delta: float) -> void:
-	super._physics_process(delta)
-	_apply_ice_effect()
 
 func get_rest_pacing_plan() -> Array[Dictionary]:
 	return [
@@ -296,24 +305,6 @@ func _record_boss1_identity() -> void:
 		"星霜冰窟",
 		"守锁者身份"
 	)
-
-func _apply_ice_effect() -> void:
-	if not is_instance_valid(_player):
-		return
-	var px: float = _player.global_position.x
-	var friction: float = DEFAULT_FRICTION
-	var icy := false
-	for index in range(_player.get_slide_collision_count()):
-		var hit := _player.get_slide_collision(index)
-		if hit.get_collider() == $GlacierMoraine and hit.get_normal().y < -0.6:
-			for zone: Array in ICE_ZONES:
-				if px >= zone[0] and px <= zone[1]:
-					icy = true
-					friction = zone[2]
-					break
-			break
-	_player.call("set_on_ice_surface", icy)
-	_player.set("ski_friction", friction)
 
 func _simplify_glacier_play_space() -> void:
 	camera_limit_bottom = _READABLE_CAMERA_BOTTOM

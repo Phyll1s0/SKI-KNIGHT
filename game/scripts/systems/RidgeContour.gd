@@ -26,13 +26,6 @@ static func draw_wall(canvas: Node2D, roof: PackedVector2Array, bed: PackedVecto
 	var deep := bed[0].y
 	for p in roof: top = minf(top, p.y)
 	for p in bed: deep = maxf(deep, p.y)
-	var shape := roof.duplicate()
-	for i in range(49, -1, -1):
-		var t := i / 49.0
-		var x := lip + span*t
-		var y := height_at(roof, x)
-		var blend := smoothstep(0, 0.19, minf(t, 1-t))
-		shape.append(Vector2(x, lerpf(y + 3, maxf(y + 4, height_at(bed, x) + 6), blend)))
 	var uv := PackedVector2Array()
 	var inset := Vector2(2, 2) / PLATES.get_size()
 	var origin := Vector2(tile % 2, floori(tile / 2.0)) * 0.5 + inset
@@ -40,18 +33,35 @@ static func draw_wall(canvas: Node2D, roof: PackedVector2Array, bed: PackedVecto
 	var local_frame := Rect2(lip,top,span,maxf(1,deep-top))
 	if frame.has_area():
 		local_frame = Rect2(frame.position-canvas.global_position, frame.size)
-	for p in shape:
-		var xy := ((p-local_frame.position)/local_frame.size).clamp(Vector2.ZERO,Vector2.ONE)
-		uv.append(origin+xy*extent)
+	# Keep the gradient local to each piece of slope. Triangulating the
+	# silhouette alone stretched one dark diagonal across long underpasses.
+	const ROWS := 6
+	var points := PackedVector2Array()
 	var light := PackedColorArray()
-	for p in shape:
-		var below := p.y - height_at(roof, p.x)
-		var alpha := 1.0 - smoothstep(45.0, 230.0, below)
-		if tile == Stone.TIMBER:
-			var side := minf(p.x-lip,lip+span-p.x)
-			alpha *= smoothstep(0,190,side) * (1.0-smoothstep(3,74,below)*(1.0-smoothstep(144,272,side)))
-		light.append(Color(tint, alpha))
-	canvas.draw_polygon(shape, light, uv, PLATES)
+	var indices := PackedInt32Array()
+	var steps := ceili(span / 16.0)
+	for i in range(steps + 1):
+		var x := lip + span * i / steps
+		var y := height_at(roof, x)
+		var side := minf(x - lip, lip + span - x)
+		var taper := smoothstep(0.0, span * 0.19, side)
+		var depth := clampf(height_at(bed, x) + 6.0 - y, 4.0, 230.0)
+		for j in ROWS:
+			var t := float(j) / (ROWS - 1)
+			var below := depth * t
+			var point := Vector2(x, y + lerpf(3.0, depth, taper) * t)
+			var alpha := 1.0 - smoothstep(45.0, 230.0, below)
+			if tile == Stone.TIMBER:
+				alpha *= smoothstep(0.0, 190.0, side)
+			var xy := ((point - local_frame.position) / local_frame.size).clamp(Vector2.ZERO, Vector2.ONE)
+			points.append(point)
+			uv.append(origin + xy * extent)
+			light.append(Color(tint, alpha))
+			if i > 0 and j > 0:
+				var k := i * ROWS + j
+				indices.append_array([k - ROWS - 1, k - 1, k, k - ROWS - 1, k, k - ROWS])
+	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), indices, points, light,
+			uv, PackedInt32Array(), PackedFloat32Array(), PLATES.get_rid())
 
 # Recessed rock has no white lip: it connects the spurs without promising a landing.
 static func draw_scree(canvas: Node2D, skyline: PackedVector2Array, floor_y: float, tint: Color) -> void:

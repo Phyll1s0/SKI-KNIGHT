@@ -32,7 +32,11 @@ enum {
 	COVE,
 	FORK,
 	DROP,
-	TUNING
+	TUNING,
+	POWDER_BANK,
+	SLED_TRACK,
+	BLUE_ICE,
+	COAST
 }
 
 const STOP_SHIFT := 53.0
@@ -57,6 +61,31 @@ var artwork: Array[String] = []
 var tile := 0
 var collectables := {}
 var crossings: Array[Dictionary] = []
+var former_widths := {}
+
+
+# The vertical strata are save-stable. Only move an old berth if the snow
+# or shelf that supported it is gone; a valid return ledge must stay high.
+func settle_position(at: Vector2) -> Vector2:
+	for key in former_widths:
+		var room: Dictionary = routes[key]
+		var local: Vector2 = at - room.origin
+		if local.y < 0 or local.y > Land.HEIGHT:
+			continue
+		if local.x >= 40 and local.x < room.width - 40:
+			var gap := Land.foot(room.ground, local.x).y - local.y
+			if gap >= 20 and gap < 80:
+				return at
+			for deck in room.decks:
+				var edge: PackedVector2Array = deck.surface
+				if local.x < edge[0].x or local.x > edge[-1].x:
+					continue
+				gap = Land.foot(edge, local.x).y - local.y
+				if gap >= 20 and gap < 80:
+					return at
+		var x := clampf(local.x * room.width / float(former_widths[key]), 265.0, right(room))
+		return room.origin + Land.foot(room.ground, x) + Vector2.UP * 30
+	return at
 
 
 # The coach only stops on surveyed stretches of the main road. A completed
@@ -127,6 +156,7 @@ func trail(id: String, label: String, station: Vector2, paint: int, bends: Array
 		"camera": rect,
 		"hidden": category in [HIDDEN, DESCENT],
 		"category": category,
+		"chapter": chapter,
 		"show_title": true,
 		"origin": origin,
 		"ground": path,
@@ -143,7 +173,34 @@ func trail(id: String, label: String, station: Vector2, paint: int, bends: Array
 	routes[id] = route
 	for i in sections.size():
 		_shape(route, i)
+		var section := sections[i]
+		if section.act in [SLED_TRACK, BLUE_ICE, POWDER_BANK]:
+			section.strip = _surface_center(path, section)
 	return route
+
+
+# Match tracks to the climb, powder to the trough and ice to the flat.
+func _surface_center(path: PackedVector2Array, segment: Dictionary) -> float:
+	var best := -INF
+	var center: float = segment.mid
+	for step in range(-6, 7):
+		var x: float = segment.mid + step * segment.length * 0.05
+		var west := Land.foot(path, x - 230).y
+		var east := Land.foot(path, x + 230).y
+		var height := Land.foot(path, x).y
+		var merit := 0.0
+		match segment.act:
+			SLED_TRACK:
+				merit = (east - west) * (1 if segment.west else -1)
+			POWDER_BANK:
+				merit = height - absf(east - west) * 0.3
+			BLUE_ICE:
+				merit = -absf(east - west)
+		merit -= absf(step) * 1.5
+		if merit > best:
+			best = merit
+			center = x
+	return center
 
 
 # Give a waiting carriage its own flat sill. On an incline a rider can be
@@ -299,6 +356,10 @@ func _shape(edge: Dictionary, i: int) -> void:
 				var lip := Vector2.ZERO
 				if chapter in [3, 4] and j > 0 and sec.act in [SPUR, TUNING, DROP]:
 					lip.x = 26.0 * dir
+				elif j == 1 and sec.act in [STAMP, SWITCHBACK]:
+					# The middle tread is shorter than the summit. Catch a
+					# skier launching one boot length before the lip as well.
+					lip.x = 26.0 * dir
 				_deck(edge, Land.span(center - half - lip, center + half))
 			sec.steps = flats
 			sec.landing = flats[-1] + Vector2.UP * 6
@@ -327,6 +388,16 @@ func _shape(edge: Dictionary, i: int) -> void:
 					finish + Vector2.UP * 52
 				]
 			)
+			# On a sharp switch the far shoulder rises back into the rail.
+			# Lift that bank alone, keeping the doorway and gap in place.
+			if sec.shape in [Land.SWITCH, Land.KNEE]:
+				var outer := 0 if sec.west else 5
+				var inner := 1 if sec.west else 4
+				long_bridge[outer].y -= 35
+				long_bridge[inner].y -= 57
+			elif sec.shape == Land.TWIN:
+				long_bridge[1].y -= 16
+				long_bridge[4].y -= 16
 			if sec.act == TRAVERSE:
 				_deck(edge, long_bridge.slice(0, 3))
 				_deck(edge, long_bridge.slice(3))

@@ -10,6 +10,8 @@ uniform bool back;
 uniform float opening = -1.0;
 uniform sampler2D destination : source_color, filter_linear, repeat_disable;
 uniform vec2 sight = vec2(0.0);
+uniform vec2 view_span = vec2(1.0);
+uniform bool returning = false;
 
 void fragment() {
 	vec2 p = (UV - base_uv) / span_uv;
@@ -29,8 +31,8 @@ void fragment() {
 	if (lit && sight.y > 0.0) {
 		vec2 pane = (p - vec2(0.5, 0.805)) / vec2(0.165, 0.225);
 		float aperture = (1.0 - smoothstep(0.68, 1.09, length(pane))) * shade;
-		vec3 glimpse = texture(destination, sight + pane * vec2(0.095, 0.091)).rgb;
-		COLOR.rgb = mix(COLOR.rgb, glimpse, aperture * 0.88);
+		vec3 glimpse = texture(destination, sight + pane * view_span * vec2(0.145, 0.29)).rgb;
+		COLOR.rgb = mix(COLOR.rgb, glimpse, aperture * (returning ? 0.42 : 0.93));
 	}
 	if (opening >= 0.0) {
 		float crown = 1.0 - smoothstep(0.34, 0.55, p.y);

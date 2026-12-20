@@ -47,9 +47,9 @@ func parallel_speed_bonus() -> float:
 func parallel_friction_bonus() -> float:
 	return 80.0 if has_skill(Skill.PARALLEL_SKIING) else 0.0
 
-# 平行式滑雪：仅允许在雪地使用刹车
-func parallel_brake_on_snow_only() -> bool:
-	return has_skill(Skill.PARALLEL_SKIING)
+# 平行式能在蓝冰上渐停，卡宾可以直接咬住冰面。
+func can_brake_on_ice() -> bool:
+	return has_skill(Skill.PARALLEL_SKIING) or has_skill(Skill.CARVING)
 
 # 可通行的最大坡度（法线 Y 分量阈值，越小越陡）
 # 默认 0.2；平行式滑雪后 0.1

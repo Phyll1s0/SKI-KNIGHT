@@ -83,3 +83,29 @@ static func plant(host: Node2D, part: int, foot: Vector2, height: float, layer :
 	prop.z_index = layer
 	host.add_child(prop)
 	return prop
+
+
+static func split(log_piece: Sprite2D, facing: float, cut: bool) -> void:
+	var trunk := log_piece.region_rect
+	var seam := 183.0 # Red binding on the atlas.
+	log_piece.hide()
+	for side: int in [-1, 1]:
+		var from := 0.0 if side < 0 else seam
+		var width := seam if side < 0 else trunk.size.x - seam
+		var half := log_piece.duplicate() as Sprite2D
+		half.region_rect = Rect2(trunk.position + Vector2.RIGHT * from, Vector2(width, trunk.size.y))
+		half.offset = Vector2.ZERO
+		half.position = log_piece.transform * Vector2(from + (width - trunk.size.x) / 2, -trunk.size.y * 0.5)
+		half.z_index = -1
+		log_piece.get_parent().add_child(half)
+		half.show()
+		var arc := half.create_tween().set_parallel()
+		var dx := (side * 58.0 + facing * 41.0) if cut else side * 28.0
+		var height := (51.0 if facing == side else 35.0) if cut else 11.0
+		arc.tween_property(half, "position:x", half.position.x + dx, 0.36)
+		arc.tween_property(half, "rotation", half.rotation + side * 1.32, 0.38)
+		arc.tween_property(half, "position:y", half.position.y - height, 0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		arc.tween_property(half, "position:y", half.position.y + 9, 0.23).set_delay(0.15).set_trans(Tween.TRANS_QUAD)
+		arc.tween_property(half, "modulate:a", 0.0, 0.22).set_delay(0.16)
+		arc.chain().tween_callback(half.queue_free)
+	SoundManager.play_landing_snow(0.65 if cut else 0.36)

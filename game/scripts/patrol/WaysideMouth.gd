@@ -70,8 +70,23 @@ func _ready() -> void:
 		section = _post_arch(Arch.POST if door.connection.target == "west" else Arch.FROST)
 	elif door.connection.has("landmark"):
 		section = _landmark(chapter, door.connection.landmark)
-	_fit(chapter, side._support(door.position), section, 219.0 if plate.is_empty() else 202.0, door.connection.returning)
-	if (chapter == 0 and door.connection.get("spine", false)) or arch.texture == ABBEY:
+	elif door.connection.has("facade"):
+		section = _landmark(chapter, door.connection.facade)
+	var height := 219.0 if plate.is_empty() else 202.0
+	var back: bool = door.connection.returning
+	if door.connection.has("facade"):
+		height = 174.0
+		var from: String = door.circuit.arrived_from
+		back = door.connection.target == from if not from.is_empty() else back
+	_fit(chapter, side._support(door.position), section, height, back)
+	if door.connection.has("facade"):
+		_post_view(side.book.routes, door.connection.target)
+		light.set_shader_parameter("returning", back)
+		if back:
+			arch.self_modulate *= Color(0.72, 0.82, 0.94)
+		if chapter == 3:
+			side.lamps.append(self)
+	elif (chapter == 0 and door.connection.get("spine", false)) or arch.texture == ABBEY:
 		_post_view(side.book.routes, door.connection.target)
 	elif chapter == 3:
 		side.lamps.append(self)
@@ -112,10 +127,12 @@ func _post_view(routes: Dictionary, target: String) -> void:
 		view = load("res://assets/generated/backgrounds/glacier_gorge.webp")
 		horizon = Vector2(0.62, 0.28)
 	else:
-		view = Prints.panorama(routes[target])
+		var far: Dictionary = routes[target]
+		view = Prints.develop(far.print) if far.has("print") else Prints.panorama(far)
 		# Shader samplers see the whole sheet, not AtlasTexture.region.
 		if view is AtlasTexture:
 			horizon = view.region.get_center() / view.atlas.get_size()
+			light.set_shader_parameter("view_span", view.region.size / view.atlas.get_size())
 			view = view.atlas
 	light.set_shader_parameter("destination", view)
 	light.set_shader_parameter("sight", horizon)
@@ -124,6 +141,12 @@ func _post_view(routes: Dictionary, target: String) -> void:
 func _landmark(chapter: int, index: int) -> Rect2:
 	if chapter == 0:
 		return _post_arch(index)
+	if chapter == 1:
+		if index < 3:
+			arch.texture = VALLEYS
+			return Rect2(index * 512, ROW[1].x, 512, ROW[1].y)
+		arch.texture = WORKS
+		return PASS[1]
 	if chapter == 2:
 		arch.texture = ABBEY
 		return ABBEY_MOUTHS[index]

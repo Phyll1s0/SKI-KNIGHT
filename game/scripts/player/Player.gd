@@ -24,7 +24,7 @@ var hp: int = max_hp
 @export var fall_damage_divisor: float = 10.0
 @export var fall_damage_base: int = 10
 const _FALL_DAMAGE_MULTIPLIER: float = 0.5
-const _ICE_SURFACE_FRICTION_THRESHOLD: float = 60.0
+const SnowPatch := preload("res://scripts/patrol/SnowPatch.gd")
 const RiderVisuals := preload("res://scripts/player/RiderVisuals.gd")
 const Wrap := preload("res://scripts/player/NorthScarf.gd")
 var _wrap: Wrap
@@ -52,7 +52,7 @@ var _strike_speed := 0.0
 var _glide_cut := false
 var _brake_held := false
 var wax_remaining := 0.0
-var _glaze_remaining := 0.0
+var snow_patches: Array[SnowPatch] = []
 var _home_braking := 0.0
 var _lab_brake := false
 var _brake_started := false
@@ -141,7 +141,7 @@ var _carving_dash_cooldown_timer: float = 0.0
 var _carving_dash_dir: float = 1.0
 var _airborne_peak_y: float = 0.0
 var _last_grounded_y: float = 0.0
-var _on_ice_surface: bool = false  # GlacierMaze updates this at the edges of each ice run.
+var _on_ice_surface := false
 var _landing_squash_timer: float = 0.0
 var _jump_stretch_timer: float = 0.0
 var _attack_visual_timer: float = 0.0
@@ -323,8 +323,13 @@ func warm_runners() -> void:
 	if not _brake_held and not _is_dead and _stagger_timer <= 0 and absf(velocity.x) > 95:
 		velocity.x = signf(velocity.x) * minf(trail_speed(), absf(velocity.x) + 70.0)
 
-func skim_ice(delta: float) -> void:
-	_glaze_remaining = 1.5 * delta
+func _underfoot() -> SnowPatch:
+	if is_on_floor():
+		var foot := global_position + Vector2.DOWN * 24
+		for patch in snow_patches:
+			if patch.touches(foot):
+				return patch
+	return null
 
 func _strike_flow() -> float:
 	return maxf(get_snowflow_ratio(), _strike_speed / maxf(max_ski_speed, 1.0))
@@ -371,7 +376,6 @@ func pull_up_at_home() -> void:
 
 func _physics_process(delta: float) -> void:
 	wax_remaining = maxf(0.0, wax_remaining - delta)
-	_glaze_remaining = maxf(0.0, _glaze_remaining - delta)
 	if _is_dead or aboard_balloon:
 		return
 	if is_traversing_depth():
@@ -381,8 +385,10 @@ func _physics_process(delta: float) -> void:
 	var home := _home_braking > 0.0
 	if not home:
 		_update_action_buffers(delta, was_on_floor)
-	# A strong brake zeroes velocity on the first held tick, before any delayed input edge.
-	var braking := home or Input.is_action_pressed("brake")
+	var patch := _underfoot()
+	_on_ice_surface = patch != null and patch.kind == SnowPatch.ICE
+	var grip := not _on_ice_surface or SkillManager.can_brake_on_ice()
+	var braking := home or (grip and Input.is_action_pressed("brake"))
 	_brake_started = braking and not _brake_held
 	_brake_held = braking
 	_settle_time = maxf(0.0, _settle_time - delta)
@@ -435,7 +441,11 @@ func _physics_process(delta: float) -> void:
 	if home:
 		velocity.x = move_toward(velocity.x, 0.0, _home_braking * delta)
 	else:
+		var incoming := velocity.x
 		_handle_movement(delta)
+		if patch and not _brake_held and _hurt_control_timer <= 0 and _stagger_timer <= 0 \
+				and _carving_dash_timer <= 0:
+			patch.carry_speed(delta, Input.get_axis("move_left", "move_right"), incoming)
 		if _stagger_timer <= 0.0:
 			_handle_jump()
 			_handle_attack()
@@ -501,8 +511,7 @@ func _handle_movement(delta: float) -> void:
 			return
 
 	if _stagger_timer > 0.0:
-		# Keep the impulse readable, but never take away the brake near an edge.
-		if Input.is_action_pressed("brake"):
+		if _brake_held:
 			velocity.x = move_toward(velocity.x, 0.0, basic_brake_friction * delta)
 		return
 	if input_dir != 0:
@@ -523,9 +532,7 @@ func _handle_movement(delta: float) -> void:
 	var friction: float = ski_friction + SkillManager.parallel_friction_bonus()
 	var accel: float = ski_accel + SkillManager.carving_accel_bonus()
 	var speed_limit := trail_speed()
-	if _glaze_remaining > 0.0 and not _brake_held:
-		friction *= 0.26
-	if not is_on_floor() or Input.is_action_pressed("brake") or input_dir*get_floor_normal().x >= -0.08:
+	if not is_on_floor() or _brake_held or input_dir*get_floor_normal().x >= -0.08:
 		_climb_time = 0.0
 	var air_ctrl: float = air_friction + SkillManager.carving_air_control_bonus()
 	var control_assist: float = _HURT_CONTROL_ASSIST_MULTIPLIER if _hurt_control_timer > 0.0 else 1.0
@@ -538,21 +545,22 @@ func _handle_movement(delta: float) -> void:
 		var fn := get_floor_normal()   # 地面法线，ny < 0（指向玩家）
 		var slope_x := absf(fn.x)      # 0 = 平地，越大坡越陡
 		
-		# 优先检查刹车：未解锁技能时提供温和基础刹车，解锁后变成强刹车。
-		var can_carving_brake: bool = SkillManager.carving_all_surface_brake() \
-			and Input.is_action_pressed("brake") and _is_on_snow_or_ice_surface()
-		var can_parallel_brake: bool = SkillManager.parallel_brake_on_snow_only() \
-			and Input.is_action_pressed("brake") and _is_on_snow_surface()
-		var is_basic_braking: bool = Input.is_action_pressed("brake") \
-			and not can_carving_brake and not can_parallel_brake
-		
-		if can_carving_brake or can_parallel_brake:
-			# 强制刹车：瞬间停止并持续保持0速度
-			velocity.x = 0.0
+		if _brake_held and SkillManager.can_brake_on_ice():
+			if _on_ice_surface and not SkillManager.carving_all_surface_brake():
+				velocity.x = move_toward(velocity.x, 0.0, 690.0 * delta)
+			else:
+				velocity.x = 0.0
 			return
+		if _on_ice_surface:
+			friction = 17.0
+			# Reversing the stick cannot substitute for digging in an edge.
+			# Near rest, leave enough purchase to stride back up a bank.
+			if velocity.x * input_dir < 0 and absf(velocity.x) > 72.0:
+				velocity.x = move_toward(velocity.x, 0.0, 138.0 * delta)
+				return
 
 		if slope_x > 0.08:   # 在斜坡上
-			if is_basic_braking:
+			if _brake_held:
 				velocity.x = move_toward(
 					velocity.x,
 					0.0,
@@ -591,7 +599,7 @@ func _handle_movement(delta: float) -> void:
 			# 平地：动量模型
 			if get_snowflow_ratio() >= SnowOathManager.get_snowflow_tier_one_ratio():
 				friction *= SnowOathManager.get_tier_one_friction_multiplier()
-			if is_basic_braking:
+			if _brake_held:
 				velocity.x = move_toward(velocity.x, 0.0, (friction + basic_brake_friction) * control_assist * delta)
 			elif input_dir != 0:
 				var steering_accel := accel
@@ -654,9 +662,13 @@ func travel_rescue_passage(at: Vector2) -> void:
 		_finish_depth_passage()
 	_place_in_passage(at)
 
+func face_passage_exit(left: bool) -> void:
+	_facing = -1 if left else 1
+	_visuals.face(left)
+
 func _place_in_passage(at: Vector2) -> void:
 	wax_remaining = 0.0
-	_glaze_remaining = 0.0
+	_on_ice_surface = false
 	_fieldwork_remaining = 0.0
 	_visuals.reset()
 	_home_braking = 0.0
@@ -865,15 +877,6 @@ func _try_start_carving_dash(input_dir: float) -> bool:
 
 func _is_on_ice_surface() -> bool:
 	return is_on_floor() and _on_ice_surface
-
-func _is_on_snow_surface() -> bool:
-	return is_on_floor() and not _on_ice_surface
-
-func _is_on_snow_or_ice_surface() -> bool:
-	return is_on_floor()
-
-func set_on_ice_surface(on_ice: bool) -> void:
-	_on_ice_surface = on_ice
 
 # ── Helmet collision damage (头盔撞击) ─────────────────────
 # 玩家不与敌人体发生物理碰撞，因此这里用前向近距离检测来结算冲撞伤害
@@ -1706,7 +1709,7 @@ func _drop_equipped_items(fell_into_pit: bool) -> void:
 
 func respawn() -> void:
 	wax_remaining = 0.0
-	_glaze_remaining = 0.0
+	_on_ice_surface = false
 	_clear_edge()
 	print("[Player] respawn() called")
 	GameManager.clear_death_retry_state()

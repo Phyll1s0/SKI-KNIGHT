@@ -95,7 +95,10 @@ func _ready() -> void:
 		texture = preload("res://assets/generated/foregrounds/trail_stations.png")
 		vframes = 2
 		frame = int(kind) * hframes + int(region)
-		factor = 0.37 if kind == Kind.SUPPLIES else 0.29
+		factor = 0.325 if kind == Kind.SUPPLIES else 0.29
+		if kind == Kind.SUPPLIES and _bank_props and region == Region.TIMBER:
+			# Keep the interaction point on the piste; the kit sits beside it.
+			position.x += 38.0 if get_parent().name == &"SupplyPointBellShelter" else -42.0
 	elif kind == Kind.OUTFITTER:
 		texture = OUTFITTERS
 		hframes = 2
@@ -375,6 +378,9 @@ func warm_corner(rider: Node2D, unread: bool, delta: float) -> void:
 		if not near or not is_visible_in_tree(): return
 		var corner := get_rect().position + get_rect().size * (Vector2(0.63,0.33) if kind == Kind.LETTER else Vector2(0.5,0.46))
 		var span := Vector2(53,41) if kind == Kind.LETTER else Vector2(74,86)
+		if kind == Kind.SUPPLIES:
+			corner = get_rect().position + get_rect().size * Vector2(0.87, 0.43)
+			span = Vector2(54, 48)
 		_unread_light = Lantern.spill(self, corner, span, Lantern.AMBER, 0, -4, 1)
 	_unread_light.enabled = near
 	if near:
@@ -383,7 +389,7 @@ func warm_corner(rider: Node2D, unread: bool, delta: float) -> void:
 
 func _physics_process(_delta: float) -> void:
 	# Anchor the illustration, not the authored interaction area or map marker.
-	var width := [40, 66, 68, 62, 112, 32, 114][kind] as int
+	var width := [40, 58, 68, 62, 112, 32, 114][kind] as int
 	var high := region == Region.SUMMIT and _bank_props
 	if high: width = roundi(region_rect.size.x * scale.x * 0.88)
 	var follow_slope := kind in [Kind.SUPPLIES, Kind.LETTER] or (high and kind == Kind.REST)

@@ -94,9 +94,9 @@ func get_skill_description(skill_id: int) -> Dictionary:
 		SkillManager.Skill.ICE_BLADE:
 			return {"name": "冰刃", "desc": "远程投掷"}
 		SkillManager.Skill.PARALLEL_SKIING:
-			return {"name": "平行式", "desc": "极速 +120"}
+			return {"name": "平行式", "desc": "极速 +120 · 冰面缓刹"}
 		SkillManager.Skill.BACK_FLIP:
 			return {"name": "后空翻", "desc": "二段跳"}
 		SkillManager.Skill.CARVING:
-			return {"name": "卡宾", "desc": "全地形刹车"}
+			return {"name": "卡宾", "desc": "冰雪急停"}
 	return {"name": "招式", "desc": ""}

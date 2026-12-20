@@ -120,10 +120,13 @@ func _crosswind() -> void:
 	Depth.along(self, _player, 2 if north else 1, bed, 0, width, 126 if north else 8)
 	Depth.Cable.span(self, _player, Vector2(width * 0.5, 268), width * 0.55, true, 7 if north else 22)
 	var upper := PackedVector2Array(strips[1 if north else 3][2])
-	var lower_x := 4860.0 if north else 1380.0
-	Patch.place(self, _player, bed, lower_x, 1320.0, true)
-	Patch.place(self, _player, upper, 2680 if north else 3650, 970, true)
-	Bell.hang(self, _player, upper, 2500 if north else 3520, 5 if north else 3)
+	# Leave snow on the west takeoff, before the first skill is earned.
+	var lower_x := 4860.0 if north else 1510.0
+	Patch.place(self, _player, bed, lower_x, 1320.0 if north else 820.0, Patch.ICE)
+	# Slide under the bell, then regain an edge before either station.
+	var bell_x := 2500.0 if north else 3520.0
+	Patch.place(self, _player, upper, bell_x, 460.0 if north else 600.0, Patch.ICE)
+	Bell.hang(self, _player, upper, bell_x, 5 if north else 3)
 	Bell.hang(self, _player, bed, 4865 if north else 1376, 4 if north else 1)
 
 

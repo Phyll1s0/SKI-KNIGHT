@@ -55,7 +55,7 @@ func _ready() -> void:
 
 
 func _make_mouth() -> TrailProp:
-	if connection.has("skylight"):
+	if connection.has("skylight") or connection.has("facade"):
 		return Wayside.new()
 	if connection.has("coach") or connection.has("chute"):
 		return super._make_mouth()

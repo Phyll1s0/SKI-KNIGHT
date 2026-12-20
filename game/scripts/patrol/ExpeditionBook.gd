@@ -5,6 +5,10 @@ extends "res://scripts/patrol/PassBook.gd"
 const Objects := preload("res://scripts/patrol/SideGoods.gd")
 const Letters := preload("res://scripts/patrol/PatrolLetters.gd")
 const Lines := preload("res://scripts/patrol/HighLines.gd")
+# Both shoulders belong to the jump: the approach becomes the runout
+# when the rider returns from the far end of the loop.
+const HIGH_SPANS := {"thin_span": 1, "boot_point": 3, "hollow_aqueduct": 4, "long_gaze": 1,
+	"bore_round": 1, "lee_quarry": 2, "blue_rise": 1}
 const RHYTHMS := {
 	"lantern_room": 3, "skiff_hold": 3, "lamp_well": 3,
 	"blue_transom": 4, "weather_cock": 3,
@@ -45,7 +49,13 @@ func staff_paths(roster: Array[String]) -> void:
 		var occupied: Array[float] = []
 		var types: Array[String] = []
 		var guards: Array[float] = []
+		var sentries: Array[float] = []
 		for item in room.stops:
+			# Count the coffer duel, but keep it out of the saved patrol slot numbers.
+			if item.has("watching"):
+				sentries.append(item.place.x)
+				types.append(item.actor)
+				continue
 			if item.kind in ["patrol", "guard", "shelter"]:
 				occupied.append(item.place.x)
 				types.append(item.get("actor", ""))
@@ -56,6 +66,10 @@ func staff_paths(roster: Array[String]) -> void:
 			count = 2 if chapter < 3 or not guards.is_empty() else 3
 		elif not guards.is_empty():
 			count = 3
+		else:
+			# Keep one independent encounter. Do not pad a detour with a
+			# second copy of an enemy that already guards it.
+			count = maxi(1, mini(count, roster.size()) - sentries.size())
 		var sites := _clearings(room, main)
 		while occupied.size() < count:
 			var best := 0.0
@@ -63,7 +77,11 @@ func staff_paths(roster: Array[String]) -> void:
 			for site: Vector4 in sites:
 				if guards.any(func(x): return absf(x - site.x) < 4000):
 					continue
+				if not occupied.is_empty() and sentries.any(func(x): return absf(x - site.x) < 3000):
+					continue
 				var distance := minf(site.x, room.width - site.x)
+				for watch in sentries:
+					distance = minf(distance, absf(watch - site.x))
 				for prior in occupied:
 					distance = minf(distance, absf(site.x - prior))
 				if distance < 1300 or occupied.any(func(x): return absf(x - site.x) < 3700):
@@ -99,6 +117,9 @@ func _clearings(room: Dictionary, main := false) -> Array[Vector4]:
 		var bend_data: Dictionary = room.sections[i]
 		if bend_data.has("signal") or bend_data.has("lower") or bend_data.has("steps") or bend_data.has("bridge"):
 			continue
+		# Keep the hammer's swing and its approach clear of automatic patrols.
+		if not main and chapter == 4 and bend_data.act in [DIVE, SHEPHERD, HANDOFF]:
+			continue
 		var obstacles: Array = []
 		match bend_data.act:
 			POSTS: obstacles = [0.24, 0.5, 0.76]
@@ -109,7 +130,7 @@ func _clearings(room: Dictionary, main := false) -> Array[Vector4]:
 			SHEPHERD, HANDOFF: obstacles = [0.5]
 			DRUM: obstacles = [0.33, 0.68]
 		var marks := [0.12, 0.18, 0.32, 0.4, 0.5, 0.6, 0.68, 0.82, 0.88]
-		if main:
+		if main or room.has("assignment"):
 			marks.append_array([0.05, 0.10, 0.36, 0.45, 0.55, 0.64, 0.90, 0.95])
 		for t: float in marks:
 			if bend_data.has("rise") and absf(bend_data.rise.x - t * bend_data.length) < 410:
@@ -117,6 +138,14 @@ func _clearings(room: Dictionary, main := false) -> Array[Vector4]:
 			if obstacles.any(func(u): return absf(u - t) * bend_data.length < 305):
 				continue
 			var foot := base(room, i, t)
+			if bend_data.has("strip") and absf(bend_data.strip - foot.x) < 640:
+				continue
+			if Lines.SPURS.has(room.id) and absf(foot.x - Lines.SPURS[room.id]) < 950:
+				continue
+			if room.has("high_span"):
+				var crossing: PackedVector2Array = room.high_span
+				if foot.x > crossing[0].x - 1650 and foot.x < crossing[-1].x + 1650:
+					continue
 			if main and room.run.banks.any(func(s): return absf(s[0].x - foot.x) < 430 or absf(s[-1].x - foot.x) < 420):
 				continue
 			var space := 3000.0
@@ -160,6 +189,8 @@ func season(plate: String, backdrop: int) -> void:
 
 func reach(id: String, label: String, station: Vector2, sky: int, bends: Array, secret := false) -> Dictionary:
 	var route := trail(id, label, station, _archive if sky < 0 else sky, bends, HIDDEN if secret else SIDE)
+	if HIGH_SPANS.has(id):
+		route.high_span = route.sections[HIGH_SPANS[id]].bridge
 	if sky < 0:
 		route["print"] = _plate
 	route.assignment = _plate
@@ -175,6 +206,18 @@ func link(a: Dictionary, b: Dictionary, from := RIGHT, to := LEFT, flag := "", h
 	elif a.has("assignment") and not b.has("assignment"):
 		a.ports[-1].return_line = a.assignment
 		b.ports[-1].return_line = a.assignment
+	elif a.has("assignment") and b.has("assignment") and not (a.hidden or b.hidden):
+		# One facade for both mouths. Two ways out of the same room must
+		# never look identical. Unmarked rock still hides the secret passages.
+		var designs := 10 if chapter == 1 else 4
+		var first_design := artwork.find(b.sky)
+		for offset in designs:
+			var slot := (first_design + offset) % designs
+			if (a.ports + b.ports).any(func(p): return p.get("facade", -1) == slot):
+				continue
+			a.ports[-1].facade = slot
+			b.ports[-1].facade = slot
+			break
 
 func relay(r: Dictionary, i: int, key: String, art: int, verb: String, options := {}) -> Dictionary:
 	var detail := {"object":art,"verb":verb}

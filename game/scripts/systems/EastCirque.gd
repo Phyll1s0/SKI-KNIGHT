@@ -86,7 +86,7 @@ func fit_bench(player: CharacterBody2D) -> void:
 	const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 	const Flag := preload("res://scripts/systems/CoursePennant.gd")
 	var shelf := PackedVector2Array(BENCH)
-	Patch.place(self, player, shelf, 4104, 625, true)
+	Patch.place(self, player, shelf, 4104, 625, Patch.ICE)
 	for x in [3840, 4320, 4780, 5290]:
 		var flag := Flag.new()
 		flag.position = Vector2(x, _height(BENCH, x))
