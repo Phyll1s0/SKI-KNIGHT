@@ -242,26 +242,30 @@ func _fast_line(run: Dictionary) -> void:
 	var first: PackedVector2Array = run.banks.front()
 	var launch := first[0].x
 	var span: float = run.span
-	# The glaze starts below the lip. A missed hop slides into soft snow,
-	# while the high road carries its speed over the same hollow.
-	Patch.place(self, rider, ground, launch - span * 0.22, span * 0.48, Patch.ICE)
-	Wake.fit(self, rider, ground, launch - 40, Wake.SPRING, 1.0, false)
+	# Rails hold a line under power, ice carries a coast. The abbey's broken
+	# arches take their lift from the wind, not another copy of the ice sheet.
+	var rail: bool = route.chapter == 1 and route.id != "fir_line"
+	if route.chapter == 4:
+		rail = route.sky == "blue_bell_foundry.webp" or route.id == "upstroke"
+	var surface := Patch.TRACK if rail else Patch.ICE
+	if route.chapter == 3:
+		_takeoff(ground, launch - 40, 1.0)
+		if run.banks.size() > 1:
+			# Feed both lips of the arch, never a skier in the shelter below.
+			Wake.fit(self, rider, first, first[-1].x - 325.0, Wake.MILL, 1.0)
+			var last: PackedVector2Array = run.banks.back()
+			Wake.fit(self, rider, last, last[0].x + 325.0, Wake.MILL, -1.0)
+	else:
+		Patch.place(self, rider, ground, launch - span * 0.22, span * 0.48, surface)
+		Wake.fit(self, rider, ground, launch - 40, Wake.SPRING, 1.0, false)
 	# Leave the last stretch before the hammer free for a counterstroke.
 	var drift := Vector2(0.34, 0.26) if route.id == "upstroke" else Vector2(0.38, 0.32)
 	Patch.place(self, rider, ground, launch + span * drift.x, span * drift.y, Patch.POWDER)
+	if route.chapter == 3:
+		return
 	for bank: PackedVector2Array in run.banks:
 		var length := bank[-1].x - bank[0].x
-		Patch.place(self, rider, bank, bank[0].x + length * 0.5, length - 30.0, Patch.ICE, true)
-	if route.id == "fir_line" or route.has("practice_phrase"):
-		return
-	for path: PackedVector2Array in run.banks:
-		var width := path[-1].x - path[0].x
-		var at := _foot(path, path[-1].x - minf(215.0, width * 0.21))
-		var pennant := Flag.new()
-		pennant.position = at
-		pennant.z_index = -1
-		add_child(pennant)
-		activities.append({"kind": "flag", "pos": at, "obj": pennant, "speed": 230.0, "last": INF})
+		Patch.place(self, rider, bank, bank[0].x + length * 0.5, length - 30.0, surface, true)
 
 
 # The shaft sits left of the centre of the painted lamp. Sink both edges
@@ -839,6 +843,11 @@ func _decorate(index: int) -> void:
 		)
 		pines.flip_h = section.west
 		pines.modulate = Color("#a0b6cb")
+	elif book.chapter == 3:
+		# Leave sight lines to the sails. Only a stone shoulder marks a
+		# change of height; the glacier's blue spires belong across the pass.
+		if section.has("bridge") or section.has("rise") or section.has("steps"):
+			Slate.bed(self, ground, x, Slate.RUIN, 238, section.west)
 	elif book.chapter == 5:
 		var cell: Rect2 = [Slate.NEEDLE, Slate.STRATA, Slate.RUIN, Slate.STRATA][(index + shape) % 4]
 		Slate.bed(self, ground, x, cell, 148 + shape % 5 * 27, section.west)
@@ -858,7 +867,7 @@ func _decorate(index: int) -> void:
 					cell = Slate.COLUMN if section.west else Slate.ICE
 		var breadth := 160 + shape % 5 * 21 if cell == Slate.ICE else 222 + shape % 5 * 24
 		Slate.bed(self, ground, x, cell, breadth, section.west)
-	else:
+	elif section.has("rise") or section.has("bridge") or index == 0:
 		var crag := Art.place(
 			self,
 			"Rime",
@@ -870,10 +879,10 @@ func _decorate(index: int) -> void:
 		)
 		crag.flip_h = shape % 2 == 0
 	var shelf := x + 185
-	if shape % 4 == 0 and not activities.any(func(a): return absf(a.pos.x - shelf) < 260) \
+	if book.chapter not in [2, 3] and shape % 4 == 0 and not activities.any(func(a): return absf(a.pos.x - shelf) < 260) \
 			and not (route.ports + route.stops).any(func(s): return absf(s.place.x - shelf) < 230):
 		_lantern(shelf, 124)
-	if section.has("steps") or section.has("bridge") or section.has("lower"):
+	if book.chapter in [2, 3] or section.has("steps") or section.has("bridge") or section.has("lower"):
 		return
 	for u: float in [0.19, 0.68] if shape % 2 == 0 else [0.34, 0.81]:
 		var at := book.base(route, index, u)

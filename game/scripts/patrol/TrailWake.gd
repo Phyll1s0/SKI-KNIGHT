@@ -6,7 +6,7 @@ const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 const Land := preload("res://scripts/patrol/Relief.gd")
 const Silk := preload("res://scripts/systems/CoursePennant.gd")
 const Goods := preload("res://scripts/patrol/SideGoods.gd")
-enum { SPRING, VENT, SAIL }
+enum { SPRING, VENT, SAIL, MILL }
 var rider: CharacterBody2D
 var way := 1.0
 var kind: int
@@ -15,6 +15,7 @@ var _clock := 0.0
 var _spray: CPUParticles2D
 var _plume: Sprite2D
 var _flag: Silk
+var _wheel: Sprite2D
 var _caught := false
 
 
@@ -23,6 +24,8 @@ static func fit(parent: Node2D, player: CharacterBody2D, bed: PackedVector2Array
 	var wake := new()
 	wake.rider = player
 	wake.position = Land.foot(bed, x)
+	if event == MILL:
+		wake.position.y = maxf(Land.foot(bed, x - 29.0).y, Land.foot(bed, x + 29.0).y)
 	wake.kind = event
 	wake.way = direction
 	wake.z_index = -1
@@ -51,7 +54,15 @@ func _ready() -> void:
 	_spray.color_ramp = Gradient.new()
 	_spray.color_ramp.colors = PackedColorArray([Color("#cff9ffee"), Color("#eefaff99"), Color("#91deff00")])
 	add_child(_spray)
-	if kind == SAIL:
+	if kind == MILL:
+		var tower := Goods.at(self, Goods.SAIL, Vector2(0, 5), 86)
+		tower.modulate = Color("#b1c6dc")
+		_wheel = tower.get_node("Rotor")
+		_spray.direction = Vector2(way, -0.15)
+		_spray.spread = 9
+		_spray.position = Vector2(way * 26, -72)
+		_spray.emission_rect_extents = Vector2(6, 26)
+	elif kind == SAIL:
 		_flag = Silk.new()
 		_flag.scale = Vector2(way * 2.3, 1.7)
 		add_child(_flag)
@@ -102,7 +113,12 @@ func _physics_process(delta: float) -> void:
 		_plume.rotation = (1.12 + sin(_clock * 18.0) * 0.06) * way
 		_plume.scale = Vector2.ONE * (0.13 + head * (0.31 + 0.035 * sin(_clock * 25.0)))
 		_plume.modulate = Color(0.59, 0.92, 1.0, 0.86 * head)
-	if rider._is_dead or rider.is_traversing_depth() or rider._hurt_control_timer > 0:
+	var disabled: bool = rider._is_dead or rider.is_traversing_depth() or rider._hurt_control_timer > 0
+	if kind == MILL:
+		var turning := not disabled and gap.y > -190 and gap.y < 36 and tailwind(rider, gap, way, delta, true)
+		_wheel.rotation += way * (3.1 if turning else 0.95) * delta
+		return
+	if disabled:
 		return
 	if kind == SAIL:
 		var billow := tailwind(rider, gap, way, delta, true)
@@ -131,4 +147,5 @@ static func tailwind(player: CharacterBody2D, gap: Vector2, direction: float, de
 			and Input.get_axis("move_left", "move_right") * direction > 0:
 		var speed := minf(player.trail_speed(), 540.0) if on_snow else 460.0
 		player.velocity.x = move_toward(player.velocity.x, direction * maxf(speed, absf(player.velocity.x)), 610.0 * delta)
-	return caught
+		return true
+	return false

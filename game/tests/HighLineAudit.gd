@@ -9,6 +9,7 @@ const Land := preload("res://scripts/patrol/Relief.gd")
 const Lantern := preload("res://scripts/patrol/ReturnLantern.gd")
 const Lines := preload("res://scripts/patrol/HighLines.gd")
 const Patch := preload("res://scripts/patrol/SnowPatch.gd")
+const Wake := preload("res://scripts/patrol/TrailWake.gd")
 const Deck := preload("res://scripts/systems/SnowCrossing.gd")
 const Player := preload("res://scenes/player/Player.tscn")
 const Books := [
@@ -50,7 +51,7 @@ func _check_lines() -> void:
 			_expect(room.has("run"), room.id + " missing upper line")
 			if not room.has("run"):
 				continue
-			_expect(room.run.span >= 1200 and room.run.span <= 2200, room.id + " ice and powder")
+			_expect(room.run.span >= 1200 and room.run.span <= 2200, room.id + " upper and lower crossover")
 			lines += 1
 			if room.has("practice_phrase"): singers += 1
 			for bank in room.run.banks:
@@ -258,6 +259,43 @@ func _return_trip(book, room: Dictionary) -> void:
 	await _frames(2)
 
 
+func _check_crossing(hill: Hill, room: Dictionary, rider: CharacterBody2D) -> void:
+	var patches: Array = rider.snow_patches
+	_expect(patches.any(func(p): return p.kind == Patch.POWDER), room.id + " missing soft landing")
+	_expect(not hill.activities.any(func(a): return a.kind == "flag"), room.id + " stray race gate")
+	if room.chapter == 1 and room.id != "fir_line" or room.id == "upstroke":
+		_expect(patches.any(func(p): return p.runout and p.kind == Patch.TRACK), room.id + " rail")
+	if room.chapter == 2:
+		_expect(patches.any(func(p): return p.runout and p.kind == Patch.ICE), room.id + " glide")
+	if room.chapter != 3:
+		return
+	_expect(not patches.any(func(p): return p.kind == Patch.ICE), room.id + " ice on the windward arch")
+	var start := rider.position
+	var wheels := 0
+	for fan in hill.get_children():
+		if not fan is Wake or fan.kind != Wake.MILL:
+			continue
+		wheels += 1
+		var key := "move_right" if fan.way > 0 else "move_left"
+		var speed: float = 160.0 * fan.way
+		rider.velocity.x = speed
+		Input.action_press(key)
+		rider.position = Land.foot(hill.ground, fan.position.x) + Vector2.UP * 24
+		fan._physics_process(1.0 / 60)
+		_expect(rider.velocity.x == speed, room.id + " wind through masonry")
+		rider.position = fan.position + Vector2.UP * 24
+		Input.action_press("brake")
+		fan._physics_process(1.0 / 60)
+		_expect(rider.velocity.x == speed, room.id + " wind while braking")
+		Input.action_release("brake")
+		fan._physics_process(1.0 / 60)
+		_expect(absf(rider.velocity.x) > absf(speed), room.id + " no lift at lip")
+		Input.action_release(key)
+	rider.velocity = Vector2.ZERO
+	rider.position = start
+	_expect(wheels == (2 if room.run.banks.size() > 1 else 0), room.id + " wind without a gap")
+
+
 func _ride(room: Dictionary, way: int, hold := 18, glide_ice := false) -> void:
 	var hill := Hill.new()
 	hill.position = room.origin
@@ -286,6 +324,8 @@ func _ride(room: Dictionary, way: int, hold := 18, glide_ice := false) -> void:
 	hill.add_child(rider)
 	hill.rider = rider
 	hill._fast_line(room.run)
+	if way > 0 and hold == 18 and not glide_ice:
+		_check_crossing(hill, room, rider)
 	var pressed := "move_right" if way > 0 else "move_left"
 	await _frames(4)
 	Input.action_press(pressed)
