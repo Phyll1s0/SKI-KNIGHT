@@ -91,14 +91,14 @@ func _ready() -> void:
 	GameManager.story_flag_changed.connect(_watch_clasp)
 	_upgrade_map_readability()
 	preload("res://scripts/systems/AlpineExposure.gd").install(self)
-	_dress_first_lock()
+	_dress_first_lock(bed)
 	_setup_route_choices()
 	_build_lock_vault()
 	_configure_boss1_flow()
 	if migrated_rest:
 		SaveSystem.save()
 
-func _dress_first_lock() -> void:
+func _dress_first_lock(moraine: PackedVector2Array) -> void:
 	const Art := preload("res://scripts/systems/AlpineStructures.gd")
 	const Patrol := preload("res://scripts/systems/PatrolChest.gd")
 	Patrol.standard(self, Vector2(2117, 274), 132.0)
@@ -134,8 +134,19 @@ func _dress_first_lock() -> void:
 	for x in [-163,0,163]:
 		Art.place(hall,"Vault%d"%x,Art.LOCK_ARCH,Vector2(x,50),Vector2(188,221),
 			Color("#9eb8d5") if x==0 else Color("#819cbd"))
-	for x in [-187,184]:
-		Art.place(hall,"Footing%d"%x,Art.STONE_PIER,Vector2(x,668),Vector2(246,634),Color("#8ba1ba"),-1)
+	# Keep both capitals at the vault; bury the full width of each plinth
+	# below the snow. The west pier stands above a dip in the lower piste.
+	const Contour := preload("res://scripts/systems/RidgeContour.gd")
+	const WIDTH := 246.0
+	for x in [-187, 184]:
+		var left: float = hall.position.x + x - WIDTH * 0.5
+		var floor_y := maxf(Contour.height_at(moraine, left), Contour.height_at(moraine, left + WIDTH))
+		for point in moraine:
+			if point.x > left and point.x < left + WIDTH:
+				floor_y = maxf(floor_y, point.y)
+		var foot_y: float = floor_y + 16.0 - hall.position.y
+		Art.place(hall, "Footing%d" % x, Art.STONE_PIER, Vector2(x, foot_y),
+				Vector2(WIDTH, foot_y - 34.0), Color("#8ba1ba"), -1)
 	var gate := $LockShutter
 	Art.place(self,"FirstPassArch",Art.LOCK_ARCH,Vector2(gate.position.x,652),Vector2(204,244),Color("#acbdd2"),-5)
 	var visual: Polygon2D = gate.get_node("Visual")
