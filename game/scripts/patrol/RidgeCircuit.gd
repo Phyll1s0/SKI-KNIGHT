@@ -198,6 +198,12 @@ func _refresh_room_membership() -> void:
 		active.queue_free()
 	active = Hill.new()
 	active.build(self, book, book.routes[_active_map_room_id])
+	# A folded passage can join two left ends. Face into the slope while
+	# still under cover; at a mid-slope fork preserve the rider's choice.
+	var x := active.to_local(_player.global_position).x
+	var from_right := x > active.view.size.x - Land.PAD
+	if from_right or x < Land.PAD:
+		_player.face_passage_exit(from_right)
 	get_node("HUD/Minimap").refresh()
 	_pending_berth = true
 

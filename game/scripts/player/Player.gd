@@ -662,6 +662,10 @@ func travel_rescue_passage(at: Vector2) -> void:
 		_finish_depth_passage()
 	_place_in_passage(at)
 
+func face_passage_exit(left: bool) -> void:
+	_facing = -1 if left else 1
+	_visuals.face(left)
+
 func _place_in_passage(at: Vector2) -> void:
 	wax_remaining = 0.0
 	_on_ice_surface = false

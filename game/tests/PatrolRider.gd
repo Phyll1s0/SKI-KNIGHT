@@ -277,6 +277,14 @@ func door(target: String, expect := true) -> void:
 		_fail("cannot travel to " + target)
 		return
 	if expect:
+		const PAD := preload("res://scripts/patrol/Relief.gd").PAD
+		var bounds: Rect2 = map.active.view
+		var x := p.global_position.x
+		if x - bounds.position.x < PAD or bounds.end.x - x < PAD:
+			var left := x > bounds.get_center().x
+			if p.sprite.flip_h != left or (p._facing < 0) != left:
+				_fail("skis or sword face the wall on arrival at " + target)
+				return
 		var now := Engine.get_physics_frames()
 		print(
 			"RIDGE ", previous, " > ", target, " hp ", GameManager.player_hp, " ", now - _last, " ", now - start

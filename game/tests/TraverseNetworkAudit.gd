@@ -18,7 +18,11 @@ func _remove_map(map: Node) -> void:
 
 func _cross(stop: Area2D) -> Node:
 	var target: String=stop.destination
+	var rider = get_tree().current_scene.get_node("Player")
+	var arrival := "%s at %s, skied to %s, ice=%s" % [stop.name, stop.global_position,
+			rider.global_position, rider._on_ice_surface]
 	_expect(InteractionFocus.focused==stop,"focus belongs to station "+stop.name)
+	_expect(not rider._on_ice_surface, "station is on bare ice: " + arrival)
 	_press_interact()
 	for i in 250:
 		await get_tree().physics_frame
@@ -26,7 +30,10 @@ func _cross(stop: Area2D) -> Node:
 		if is_instance_valid(scene) and scene.scene_file_path==target and not SceneManager.is_transitioning():
 			await _frames(5)
 			return scene
-	_expect(false,"interaction did not arrive at "+target)
+	# The caller can quit early when a transfer fails.
+	var problem := "missed " + target + ": " + arrival
+	push_error(problem)
+	_expect(false, problem)
 	return null
 
 func _check_spans(map: Node) -> void:

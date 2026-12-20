@@ -123,8 +123,10 @@ func _crosswind() -> void:
 	# Leave snow on the west takeoff, before the first skill is earned.
 	var lower_x := 4860.0 if north else 1510.0
 	Patch.place(self, _player, bed, lower_x, 1320.0 if north else 820.0, Patch.ICE)
-	Patch.place(self, _player, upper, 2680 if north else 3650, 970, Patch.ICE)
-	Bell.hang(self, _player, upper, 2500 if north else 3520, 5 if north else 3)
+	# Slide under the bell, then regain an edge before either station.
+	var bell_x := 2500.0 if north else 3520.0
+	Patch.place(self, _player, upper, bell_x, 460.0 if north else 600.0, Patch.ICE)
+	Bell.hang(self, _player, upper, bell_x, 5 if north else 3)
 	Bell.hang(self, _player, bed, 4865 if north else 1376, 4 if north else 1)
 
 
