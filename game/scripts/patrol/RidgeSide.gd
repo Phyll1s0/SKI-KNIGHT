@@ -26,6 +26,7 @@ var lamps: Array[Sprite2D] = []
 var dispatch: Sprite2D
 var freight_velocity := 0.0
 var loading_bay := 0.0
+var _shelf_snow: ShaderMaterial
 
 
 static func snowline(outline: PackedVector2Array) -> StaticBody2D:
@@ -97,6 +98,8 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		Timber.pine_cut(self, route)
 	var bank := Snow.past_frame(_rock, route.width) if book.chapter in [1, 4, 5] else _rock
 	var cutaway := Snow.side_route(book.parent_map, bank, shelves, -3)
+	if not shelves.is_empty():
+		_shelf_snow = cutaway.material
 	if book.chapter == 5:
 		var tint := Color("#c1c8ed")
 		if route.sky == "crown_daybreak.webp":
@@ -851,6 +854,8 @@ func _physics_process(dt: float) -> void:
 	if freight_velocity > 0.0 and is_instance_valid(dispatch):
 		_roll_sled(dt)
 	var here := to_local(rider.global_position)
+	if _shelf_snow:
+		_shelf_snow.set_shader_parameter("underpass", here)
 	for check in activities:
 		var delta: Vector2 = check.pos - here
 		if check.kind == "gust":

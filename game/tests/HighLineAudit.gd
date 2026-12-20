@@ -181,6 +181,11 @@ func _check_soffits(room: Dictionary) -> void:
 			var foot := shell[i]
 			var roof := Land.foot(top, foot.x).y
 			var floor_y := Land.foot(room.ground, foot.x).y
+			var gap := floor_y - roof
+			var inset := minf(foot.x - top[0].x, top[-1].x - foot.x)
+			if gap >= 44.0 and gap <= 104.0 and inset >= 60.0 and foot.y - roof < 16.0:
+				_expect(false, "%s unsupported snow tip at x=%.1f" % [room.id, foot.x])
+				break
 			if foot.y < roof - 0.01 or foot.y > lerpf(roof, floor_y, 0.5) + 0.01:
 				_expect(false, "%s snow hides the low line at x=%.1f" % [room.id, foot.x])
 				break
