@@ -53,6 +53,7 @@ func _side_roads(stage: String) -> void:
 			continue
 		rooms += 1
 		var here := 0
+		var faces := []
 		var purses := 0
 		var sentries := 0
 		for task in room.stops:
@@ -78,6 +79,8 @@ func _side_roads(stage: String) -> void:
 			_expect(not marks.has(task.flag), room.id + " independent patrol clear flag")
 			marks[task.flag] = true
 			_expect(task.actor in STAGES[book.parent_map], room.id + " native species")
+			_expect(task.actor not in faces, room.id + " repeats " + task.actor)
+			faces.append(task.actor)
 			for other in room.ports + room.stops:
 				if other == task: continue
 				if task.has("watching") and other.get("flag") == task.watching:

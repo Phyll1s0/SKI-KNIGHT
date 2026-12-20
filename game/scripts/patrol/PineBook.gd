@@ -412,11 +412,11 @@ func _init() -> void:
 
 	_night_baton()
 
-	patrol(routes.saw_bridge, 2, 0.5, "ConeRoller")
+	patrol(routes.saw_bridge, 2, 0.5, "SnowmanSoldier")
 	patrol(routes.resin_stacks, 1, 0.6, "SnowmanSoldier")
 	patrol(routes.siding, 0, 0.5, "SnowmanSoldier")
 	patrol(routes.lamp_oil, 2, 0.5, "ConeRoller")
-	patrol(routes.bore_round, 2, 0.77, "SnowmanSoldier")
+	patrol(routes.bore_round, 2, 0.77, "ConeRoller")
 	patrol(routes.stamp_sort, 0, 0.6, "ConeRoller")
 	patrol(routes.spout_run, 2, 0.4, "ConeRoller")
 	patrol(routes.turn_apron, 2, 0.4, "SnowmanSoldier")

@@ -302,13 +302,13 @@ func _init() -> void:
 
 	_tidal_clock()
 
-	patrol(routes.boot_point, 1, 0.5, "IceCat")
+	patrol(routes.boot_point, 1, 0.5, "SwitchbackScout")
 	patrol(routes.signal_hill, 4, 0.5, "SkyWatch")
-	patrol(routes.moor_line, 3, 0.5, "SwitchbackScout")
+	patrol(routes.moor_line, 3, 0.5, "SkyWatch")
 	patrol(routes.blue_pump, 0, 0.5, "IceCat")
 	patrol(routes.spring_sill, 3, 0.4, "SwitchbackScout")
 	patrol(routes.pendulum, 6, 0.5, "SkyWatch")
-	patrol(routes.clock_cut, 1, 0.4, "IceCat")
+	patrol(routes.clock_cut, 1, 0.4, "SwitchbackScout")
 	patrol(routes.colour_pass, 1, 0.12, "SkyWatch")
 	shelter(routes.hour_house, 1, 0.5)
 	sentinel(routes.fog_hat, 0, 0.5, "GlacierGuard", "fog_hat_clear")

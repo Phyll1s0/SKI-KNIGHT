@@ -320,7 +320,7 @@ func _init() -> void:
 	patrol(routes.lee_quarry, 1, 0.32, "RimeIbex")
 	patrol(routes.east_cloth, 2, 0.5, "SkyWatch")
 	patrol(routes.red_card, 1, 0.5, "RimeIbex")
-	patrol(routes.spun_walk, 3, 0.5, "KiteHerald")
+	patrol(routes.spun_walk, 3, 0.5, "RimeIbex")
 	patrol(routes.shuttle_hull, 1, 0.5, "SkyWatch")
 	patrol(routes.fray_cliff, 5, 0.68, "KiteHerald")
 	shelter(routes.camp_cloth, 2, 0.6)

@@ -49,10 +49,12 @@ func staff_paths(roster: Array[String]) -> void:
 		var occupied: Array[float] = []
 		var types: Array[String] = []
 		var guards: Array[float] = []
+		var sentries: Array[float] = []
 		for item in room.stops:
-			# Sentries already have a coffer to watch. Reserve both footprints
-			# in _clearings without replacing the independent encounter.
+			# Count the coffer duel, but keep it out of the saved patrol slot numbers.
 			if item.has("watching"):
+				sentries.append(item.place.x)
+				types.append(item.actor)
 				continue
 			if item.kind in ["patrol", "guard", "shelter"]:
 				occupied.append(item.place.x)
@@ -64,6 +66,10 @@ func staff_paths(roster: Array[String]) -> void:
 			count = 2 if chapter < 3 or not guards.is_empty() else 3
 		elif not guards.is_empty():
 			count = 3
+		else:
+			# Keep one independent encounter. Do not pad a detour with a
+			# second copy of an enemy that already guards it.
+			count = maxi(1, mini(count, roster.size()) - sentries.size())
 		var sites := _clearings(room, main)
 		while occupied.size() < count:
 			var best := 0.0
@@ -71,7 +77,11 @@ func staff_paths(roster: Array[String]) -> void:
 			for site: Vector4 in sites:
 				if guards.any(func(x): return absf(x - site.x) < 4000):
 					continue
+				if not occupied.is_empty() and sentries.any(func(x): return absf(x - site.x) < 3000):
+					continue
 				var distance := minf(site.x, room.width - site.x)
+				for watch in sentries:
+					distance = minf(distance, absf(watch - site.x))
 				for prior in occupied:
 					distance = minf(distance, absf(site.x - prior))
 				if distance < 1300 or occupied.any(func(x): return absf(x - site.x) < 3700):
