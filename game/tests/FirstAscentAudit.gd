@@ -259,6 +259,7 @@ func _skirmish(actor: String) -> bool:
 	var charging: bool = enemy.scene_file_path.ends_with("/RedSailCaptain.tscn")
 	var lunar: bool = enemy.scene_file_path.ends_with("/AstralPriestess.tscn")
 	var wheel: bool = enemy.scene_file_path.ends_with("/MillOverseer.tscn")
+	var guard: bool = enemy.scene_file_path.ends_with("/GlacierGuard.tscn") and enemy.side_duel
 	var clearing_charge := false
 	for i in (3200 if lunar else (1350 if charging else 950)):
 		low = mini(low, GameManager.player_hp)
@@ -298,7 +299,9 @@ func _skirmish(actor: String) -> bool:
 				else:
 					keys = [KEY_D if lane>0 else KEY_A]
 				evaded = true
-		elif wheel and enemy.state == enemy.Beat.TELL and enemy.warning - enemy.age > 0.17 and dx < 235:
+		# Bleed speed before jumping the first tooth. Braking in midair
+		# would carry the skis into the raised shoulder on the way down.
+		elif (wheel or guard) and enemy.state == enemy.Beat.TELL and enemy.warning - enemy.age > 0.17 and dx < 235:
 			keys = [KEY_S]
 		elif wheel and enemy.state == enemy.Beat.COMMIT and enemy.chain == 1:
 			# Land after the outgoing wave before jumping the returning rim.
