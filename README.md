@@ -121,10 +121,10 @@ The score features **22 original Vorbis (`.ogg`) tracks and transition cues** al
 
 | Location / Scene | Exploration & Atmosphere |
 | --- | --- |
-| Main Menu & Cabin | [Before the First Run](game/assets/sounds/music/main_menu.ogg) — fingerpicked nylon strings and piano opening the climb |
+| Main Menu & Cabin | [Before the First Run](game/assets/sounds/music/main_menu.ogg) — a three-note piano call that follows you up the mountain |
 | Homecoming Village, Victory & Hearth | [Hearth](game/assets/sounds/music/hearth.ogg) — solo piano in the warm lower register once you bring the mountain home |
 | Northridge Pass | [First Tracks](game/assets/sounds/music/snow_entrance.ogg) · piano and harp trade a lilting 6/8 melody, leaving space for ski edges and the post bell |
-| Starfrost Glacier | [Sounding Ice](game/assets/sounds/music/glacier_maze.ogg) — low vibraphone over sparse harp and soft flute, receding beneath sustained glides |
+| Starfrost Glacier | [Sounding Ice](game/assets/sounds/music/glacier_maze.ogg) — the opening call returns a whole step lower, stretched out on harp over a single resonating string |
 | Windbreak Ridge | [Lee of the Ridge](game/assets/sounds/music/blizzard.ogg) — a long ridge call answered by two shorter notes as sustained glides bring the wind forward |
 | Deepwell Ice Cave | [Under the Lamp](game/assets/sounds/music/ice_cave.ogg) — low semitone question dropping into cavern echoes, free of percussion so the machinery speaks |
 | Crown Summit | [Last Ascent](game/assets/sounds/music/snowy_peak.ogg) — distant horn phrases leaving room for high wind, with cello recalling the title theme at the midpoint |
@@ -137,7 +137,7 @@ The score features **22 original Vorbis (`.ogg`) tracks and transition cues** al
 | Snow King | [The Weight of the Crown](game/assets/sounds/music/crownless.ogg) — low D beneath organ, cello, and timpani | [White Reign](game/assets/sounds/music/crownless_rise.ogg) — the same slow tread under distorted guitars, choir, and running strings |
 | White Night Echo *(Secret)* | [White Night](game/assets/sounds/music/white_night.ogg) — mirrored storm theme locked to phase transitions | [White Night Rise](game/assets/sounds/music/white_night_rise.ogg) — tempest climax paired with 5 synced cues ([peal](game/assets/sounds/music/white_night_peal.ogg), [inhale](game/assets/sounds/music/white_night_inhale.ogg), [fault](game/assets/sounds/music/white_night_fault.ogg), [facet](game/assets/sounds/music/white_night_facet.ogg), [daybreak coda](game/assets/sounds/music/white_night_daybreak.ogg)) |
 
-Unmetered trail beds use additive synthesis (`trail_atmospheres.py`); instrumental tracks are rendered with S. Christian Collins' [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) via FluidSynth (`render_score.py`, `render_feature_music.py`); and all 23 WAV effects—including seven distinct sword-contact layers (`blade_draw`, `blade_bite`, `blade_bind`, `blade_answer`, `blade_split`, `blade_fall`, `blade_cast`) and `ice_strike`—are generated deterministically via `build_audio_assets.py`.
+The menu and exploration cues combine [VCSL](https://github.com/sgossner/VCSL) instruments with synthesized resonance (`render_score.py`, `trail_atmospheres.py`). Guardian cues use S. Christian Collins' [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) via FluidSynth (`render_feature_music.py`). The WAV effects, from ski edges to the seven sword-contact layers, are generated deterministically by `build_audio_assets.py`.
 
 <a id="maps"></a>
 ## Progressive Survey Maps & Elevation Atlas

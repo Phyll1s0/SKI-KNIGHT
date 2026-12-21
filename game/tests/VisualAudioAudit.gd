@@ -378,7 +378,22 @@ func _test_audio_runtime() -> void:
 		var player := SoundManager.get_node_or_null(node_name) as AudioStreamPlayer
 		_expect(player != null and player.stream != null and player.stream.get_length() > 0.2, "%s has a real imported audio stream" % node_name)
 	SoundManager.update_player_motion(0.8, false, true)
-	SoundManager.play_brake_snow()
+	var edge := SoundManager.get_node("BrakeSnow") as AudioStreamPlayer
+	var pitch := SoundManager._ski_target_pitch
+	SoundManager.update_player_motion(0.23, true, true)
+	SoundManager.update_player_motion(0, false, true)
+	_expect(is_equal_approx(SoundManager._ski_target_pitch, pitch), "stopping fades the glide without bending its pitch")
+	SoundManager._brake_cooldown = 0.0
+	SoundManager.play_brake_snow(0.15)
+	var feather_db := edge.volume_db
+	_expect(edge.stream.get_length() < 0.36 and SoundManager._brake_cooldown >= edge.stream.get_length() / edge.pitch_scale,
+			"the edge releases before it can retrigger")
+	SoundManager.play_brake_snow(1.0)
+	_expect(is_equal_approx(edge.volume_db, feather_db), "another tap cannot swell a playing brush")
+	edge.stop()
+	SoundManager._brake_cooldown = 0.0
+	SoundManager.play_brake_snow(1.0)
+	_expect(edge.volume_db >= feather_db + 10.0 and edge.volume_db <= -10.0, "brakes follow approach speed with headroom")
 	SoundManager.play_landing_snow(1.0)
 	_expect(SoundManager.get_node("LandingSnow").volume_db <= -10, "hard landings leave headroom for breaking ice")
 	SoundManager.play_ice_strike()

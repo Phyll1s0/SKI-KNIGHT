@@ -42,35 +42,34 @@ def write_wav(name: str, samples: np.ndarray, peak_level: float = 0.86) -> None:
 def ski_friction() -> np.ndarray:
     duration = 2.0
     length = round(SAMPLE_RATE * duration)
-    time = np.arange(length) / SAMPLE_RATE
     # Circular smoothing keeps the snow continuous at the loop seam and
     # leaves room for the pitch rise at downhill speed.
     hiss = smooth_noise(length, 4) * 0.58 + smooth_noise(length, 24) * 0.42
     kernel = np.hanning(37)
     soft = np.convolve(np.pad(hiss, 18, mode="wrap"), kernel / kernel.sum(), mode="valid")
-    hiss = soft * 0.83 + hiss * 0.17
-    grooves = 0.036 * np.sin(2.0 * np.pi * 71.0 * time) + 0.021 * np.sin(2.0 * np.pi * 96.0 * time)
-    pulse = 0.72 + 0.18 * np.sin(2.0 * np.pi * 2.0 * time) ** 2
-    return (hiss * pulse + grooves) * 0.72
+    hiss = soft * 0.92 + hiss * 0.08
+    # Vary the snow pressure without a pitched drone that bends on braking.
+    pressure = np.random.default_rng(312).uniform(0.79, 1.0, 16)
+    return hiss * np.interp(np.arange(length), np.arange(16) * length / 16, pressure, period=length)
 
 
 def brake_snow() -> np.ndarray:
-    duration = 0.62
-    length = round(SAMPLE_RATE * duration)
+    length = round(SAMPLE_RATE * 0.32)
     time = np.arange(length) / SAMPLE_RATE
-    scrape = smooth_noise(length, 3) * np.exp(-time * 3.2)
-    low = smooth_noise(length, 35) * np.exp(-time * 4.0)
-    crunch = np.zeros(length)
-    for offset in [0.06, 0.12, 0.19, 0.28, 0.36]:
-        index = round(offset * SAMPLE_RATE)
-        width = round(0.025 * SAMPLE_RATE)
-        end = min(length, index + width)
-        crunch[index:end] += RNG.uniform(-1.0, 1.0, end - index) * np.linspace(1.0, 0.0, end - index)
-    # Catch the edge in several small folds of snow, not raw noise spikes.
-    powder = 0.53 * scrape + 0.51 * low + 0.17 * crunch
-    kernel = np.hanning(43)
-    soft = np.convolve(powder, kernel / kernel.sum(), mode="same")
-    return (soft * 0.92 + powder * 0.08) * envelope(length, 0.022, 0.22)
+    rng = np.random.default_rng(0xED63)
+    snow = rng.standard_normal(length)
+
+    def smooth(width):
+        window = np.hanning(width)
+        return np.convolve(snow, window / window.sum(), mode="same")
+
+    # The edge brushes loose snow first. Only the muffled compression remains
+    # as the skis settle, with no separate impact or periodic crunches.
+    body = smooth(91)
+    powder = body - smooth(321)
+    grain = (smooth(33) - body) * np.exp(-time * 12.0)
+    rise = np.sin(np.minimum(time / 0.041, 1.0) * np.pi / 2) ** 2
+    return (powder + 0.76 * grain) * rise * np.exp(-time * 8.0) * envelope(length, 0.01, 0.12)
 
 
 def landing_snow() -> np.ndarray:
@@ -273,8 +272,11 @@ def foundry_ratchet() -> np.ndarray:
 
 
 def main() -> None:
-    write_wav("ski_friction_loop.wav", ski_friction(), peak_level=0.68)
-    write_wav("brake_snow.wav", brake_snow(), peak_level=0.28)
+    write_wav("ski_friction_loop.wav", ski_friction(), peak_level=0.58)
+    write_wav("brake_snow.wav", brake_snow(), peak_level=0.26)
+    # Reserve the old scrape, low layer and five bursts so the landing,
+    # wind and crack still start at their original offsets in the noise bank.
+    RNG.bit_generator.advance(27348 + 27412 + 5 * 1102)
     write_wav("landing_snow.wav", landing_snow())
     write_wav("mountain_wind_loop.wav", mountain_wind())
     write_wav("ice_crack.wav", ice_crack())
