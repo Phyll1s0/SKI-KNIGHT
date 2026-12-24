@@ -400,7 +400,7 @@ func _physics_process(delta: float) -> void:
 	if _brake_started and was_on_floor and absf(velocity.x) > 40.0:
 		PlaytestTelemetry.record_brake(absf(velocity.x))
 		if snow_underfoot:
-			SoundManager.play_brake_snow()
+			SoundManager.play_brake_snow(get_snowflow_ratio())
 	# 掉坑死亡线由地图控制；有深层路线的地图会把它放到更低处。
 	var pit_death_y := _get_current_pit_death_y()
 	if pit_death_y > 0.0 and global_position.y > pit_death_y:

@@ -54,6 +54,7 @@ var _bell_trim_db := 0.0
 var _score_shutdown := false
 var _quitting := false
 var _ski_target_db := -80.0
+var _ski_target_pitch := 1.0
 var _ski_motion_age := 1.0
 var _brake_cooldown := 0.0
 var _landing_cooldown := 0.0
@@ -116,7 +117,9 @@ func _process(delta: float) -> void:
 	_paper_cooldown = maxf(_paper_cooldown - delta, 0.0)
 	if _ski_motion_age > 0.22:
 		_ski_target_db = -80.0
-	_ski_loop.volume_db = move_toward(_ski_loop.volume_db, maxf(-80.0, _ski_target_db+_turn_trim_db), 52.0 * delta)
+	var release := 140.0 if _brake_cooldown > 0.0 and _ski_target_db < _ski_loop.volume_db else 52.0
+	_ski_loop.volume_db = move_toward(_ski_loop.volume_db, maxf(-80.0, _ski_target_db+_turn_trim_db), release * delta)
+	_ski_loop.pitch_scale = move_toward(_ski_loop.pitch_scale, _ski_target_pitch, 0.65 * delta)
 	var environment := _get_environment_targets()
 	environment.x = maxf(-80.0, environment.x + _turn_trim_db)
 	_wind_loop.volume_db = move_toward(_wind_loop.volume_db, float(environment[0]), 30.0 * delta)
@@ -129,16 +132,20 @@ func update_player_motion(speed_ratio: float, is_braking: bool, is_grounded: boo
 	_ski_motion_age = 0.0
 	var ratio := clampf(speed_ratio, 0.0, 1.0)
 	_ski_target_db = lerpf(-40.0, -13.0, pow(ratio, 0.72)) if is_grounded and ratio > 0.04 else -80.0
-	if is_braking and is_grounded and ratio > 0.04:
-		_ski_target_db -= 2.0
-	_ski_loop.pitch_scale = lerpf(0.78, 0.99 if is_braking else 1.19, ratio)
+	if _ski_target_db > -80.0:
+		if is_braking:
+			_ski_target_db -= 5.0
+		else:
+			_ski_target_pitch = lerpf(0.88, 1.10, ratio)
 
-func play_brake_snow() -> void:
-	if _brake_cooldown > 0.0:
+func play_brake_snow(speed_ratio: float) -> void:
+	if _brake_cooldown > 0.0 or _brake_snow.playing or _brake_snow.stream == null:
 		return
-	_brake_cooldown = 0.33
-	_brake_snow.volume_db = _brake_level + _turn_trim_db
-	_play_with_pitch(_brake_snow, randf_range(0.84, 0.93))
+	var load_ratio := smoothstep(0.06, 0.90, speed_ratio)
+	var pitch := lerpf(0.93, 1.04, load_ratio)
+	_brake_cooldown = _brake_snow.stream.get_length() / pitch + 0.025
+	_brake_snow.volume_db = _brake_level + _turn_trim_db + lerpf(-17.0, -2.0, load_ratio)
+	_play_with_pitch(_brake_snow, pitch)
 
 func play_landing_snow(intensity: float = 0.5) -> void:
 	if _landing_cooldown > 0.0:
