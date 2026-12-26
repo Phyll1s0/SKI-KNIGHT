@@ -7,7 +7,7 @@ const Quarry := preload("res://scripts/patrol/QuarryRig.gd")
 const WIND := 5
 const LENGTH := {
 	Patch.POWDER: 690.0, Patch.ICE: 820.0, Patch.TRACK: 1010.0,
-	Patch.SCREE: 255.0, Patch.SLUSH: 520.0,
+	Patch.SCREE: 398.0, Patch.SLUSH: 520.0,
 }
 # Thickness and irregularity of the firm snow above the regional bedrock.
 # A white edge still means it is safe to stop, even over frozen ground.
@@ -282,7 +282,9 @@ static func _shape(fields: Array[Vector3], room: Dictionary, kind: int, gap: Vec
 		return
 	# Place drifts in troughs and wind lips on crests. Read the finished
 	# collision profile, not the template which preceded lifts and detours.
-	if width < 560:
+	# The shallow clefts between two foundry bells can hold a small pool,
+	# without taking away the dry approach to either bell.
+	if width < (360.0 if kind == Patch.SLUSH else 560.0):
 		return
 	var count := maxi(1, roundi(width / 2770.0))
 	for i in count:
@@ -290,7 +292,8 @@ static func _shape(fields: Array[Vector3], room: Dictionary, kind: int, gap: Vec
 		var b := gap.x + width * (i + 1) / count
 		var length := minf(b - a - 130, 520.0)
 		if kind == Patch.SCREE:
-			length = clampf(0.14 * (b - a), 172, 398)
+			# One connected fan, one impact. Keep a short-hop line over it.
+			length = clampf(0.26 * (b - a), 262.0, 472.0)
 		var best := -INF
 		var chosen := Vector3.ZERO
 		for step in 15:
@@ -319,7 +322,7 @@ static func _shape(fields: Array[Vector3], room: Dictionary, kind: int, gap: Vec
 			# drifts have softer and wider shoulders than meltwater.
 			var floor_y := Land.foot(bed, chosen.x).y
 			var water := kind == Patch.SLUSH
-			var reach := 465.0 if water else 312.0
+			var reach := 465.0 if water else 390.0
 			var edge := Vector2(chosen.x, chosen.x)
 			for side in [-1, 1]:
 				var lip := chosen.x
@@ -327,7 +330,7 @@ static func _shape(fields: Array[Vector3], room: Dictionary, kind: int, gap: Vec
 					var step: float = lip + side * 39.0
 					if step < a or step > b or absf(step - chosen.x) > reach:
 						break
-					if absf(floor_y - Land.foot(bed, step).y) > (36.0 if water else 55.0):
+					if absf(floor_y - Land.foot(bed, step).y) > (36.0 if water else 65.0):
 						break
 					lip = step
 				if side < 0:
