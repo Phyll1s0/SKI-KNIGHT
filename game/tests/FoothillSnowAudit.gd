@@ -72,9 +72,15 @@ func _snow(at: Vector2) -> void:
 	_expect(not patches.any(func(p): return p.touches(at)), "plain snow or open gap at " + str(at))
 
 
+func _approach(parent: Node2D, bed: PackedVector2Array, station: float) -> void:
+	for dx in range(-350, 351, 25):
+		var x := station + dx
+		_snow(parent.to_global(Vector2(x, Contour.height_at(bed, x))))
+
+
 func _post(map: Node2D) -> void:
 	_field(Vector2(1940, 717), Patch.POWDER, 350)
-	_field(Vector2(7360, 484), Patch.TRACK, 350, true)
+	_field(Vector2(7370, 474), Patch.TRACK, 350, true)
 	for rule in map._CONTROL_GATE_RULES:
 		_snow(rule.base)
 	var edge: PackedVector2Array = map.get_node("PassRunout/Shape").polygon.slice(0, -2)
@@ -110,15 +116,17 @@ func _cirque(map: Node2D) -> void:
 	_field(Vector2(4920, 591), Patch.POWDER, 700, true)
 	_field(Vector2(4340, 882), Patch.POWDER, 650)
 	_field(Vector2(7000, 951), Patch.ICE, 450)
-	_snow(Vector2(6440, 968))
-	_snow(Vector2(7618, 754))
+	var cirque := map.get_node("EastCirque")
+	var valley := PackedVector2Array(cirque.VALLEY)
+	_approach(cirque, valley, cirque.get_node("Chimney").position.x)
+	_approach(cirque, valley, 7618)
 	for post in map.get_node("Weighhouse").return_route():
 		_snow(post)
 	var haul := map.get_node("HaulGallery") as Node2D
 	_field(haul.to_global(Vector2(2040, 1315)), Patch.ICE, 2000)
 	_field(haul.to_global(Vector2(3100, 1158)), Patch.POWDER, 400)
 	_field(haul.to_global(Vector2(2110, 572)), Patch.ICE, 450, true)
-	_snow(haul.to_global(Vector2(3380, 1139)))
+	_approach(haul, haul.ground, haul.to_local(map.get_node("LiftBrake").global_position).x)
 	_snow(map.OUTER_DOOR)
 	# Approach from the real camp. Check both jumps from the drift and
 	# the snow landing before taking the ice across the breaking span.
@@ -142,21 +150,29 @@ func _cirque(map: Node2D) -> void:
 	_expect(GameManager.current_room_id == "cirque_arete" and rider.position.y < 500, "the serac still links both decks")
 
 
+func _lip(parent: Node2D, bed: PackedVector2Array, x: float, way: float) -> void:
+	var at := Vector2(x, Contour.height_at(bed, x))
+	var found := parent.get_children().filter(func(c): return c is Wake and c.position.is_equal_approx(at))
+	_expect(found.size() == 1 and found[0].kind == Wake.SPRING and found[0].way == way and found[0].lip_only,
+			"directional jump-only lip at " + str(parent.to_global(at)))
+	_snow(parent.to_global(at))
+
+
 func _highlands(map: Node2D) -> void:
 	_field(Vector2(6985, 913), Patch.SCREE, 250)
-	_snow(Vector2(6480, 938))
-	_snow(Vector2(7480, 816))
+	var lake := map.get_node("SurveyLake")
+	var bank: PackedVector2Array = lake.get_node("FloorLake/Col").polygon.slice(0, -2)
+	_approach(lake, bank, 6490)
+	_approach(lake, bank, lake.get_node("ReturnLift").position.x)
+	var rock := lake.get_node("KiteRock")
+	_lip(lake, rock.transform * rock.profile, 8750, -1)
+	_snow(Vector2(8750, Contour.height_at(bank, 8750)))
 	var pass_way := map.get_node("SpillwaySails") as Node2D
 	_field(pass_way.to_global(Vector2(1070, 987)), Patch.SCREE, 450)
 	_snow(pass_way.to_global(Vector2(1510, 1088)))
 	_field(pass_way.to_global(Vector2(1890, 1040)), Patch.SCREE, 450)
-	var lips := 0
-	for child in pass_way.get_children():
-		if child is Wake and child.kind == Wake.SPRING:
-			lips += 1
-			_expect(child.lip_only and (1510 - child.position.x) * child.way > 0, "inward jump-only lip")
-			_snow(child.global_position)
-	_expect(lips == 2, "a wind lip on each approach")
+	_lip(pass_way, pass_way.ground, 780, 1)
+	_lip(pass_way, pass_way.ground, 2260, -1)
 
 
 func _pack(map: Node2D) -> void:
