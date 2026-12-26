@@ -65,8 +65,20 @@ func _check_foundry(map: Node2D) -> void:
 	_expect(survey.room_at(stamp.global_position) == "stamp_walk"
 		and is_equal_approx(survey.nearest_floor(stamp.global_position), 1370.0), "stamp charted on the wrong deck")
 	_check_footing(6020, 6095, 1370)
-	_line(Patch.TRACK, [Vector2(5410, 1586), Vector2(5515, 1589), Vector2(5642, 1579), Vector2(5750, 1552)])
-	_clear([Vector2(5260, 1571), Vector2(5390, 1585)])
+	_line(Patch.TRACK, [Vector2(5410, 1516), Vector2(5515, 1485), Vector2(5642, 1491), Vector2(5750, 1517)])
+	_clear([Vector2(5260, 1533), Vector2(5390, 1523)])
+	# A jump west over the bell must be safe even when the bucket has
+	# left the gap. Check the static catch, not the moving car.
+	var service = map.get_node("ChainFoundry/ServiceWalk")
+	var press = map.get_node("ChainFoundry/PressWalk")
+	var crown: float = press.position.y + press.surface_y(225)
+	var apex: float = crown - rider.jump_force * rider.jump_force / (2.0 * rider.gravity)
+	for x in range(5480, 5651, 10):
+		var y: float = service.position.y + service.surface_y(x - service.position.x)
+		var at := Vector2(x, y - 24)
+		_expect(y - apex <= rider.fall_damage_height_threshold, "unprotected drop at " + str(at))
+		_expect(survey.room_at(at) == "die_bed" and absf(survey.nearest_floor(at) - y) < 1,
+				"return shelf marked on wrong floor " + str(at))
 	_clear([Vector2(5440, 1737), Vector2(5580, 1732), Vector2(5800, 1703)])
 	var well := map.get_node("MountainWell") as Node2D
 	_line(Patch.POWDER, [Vector2(2030, 346), Vector2(2070, 356), Vector2(2140, 406)])

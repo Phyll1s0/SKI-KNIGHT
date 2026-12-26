@@ -622,7 +622,8 @@ func _setup_cave_rooms() -> void:
 		{"id":"stamp_walk","name":"冲印长栈","landmark":"渡过冷模沟的吊斗与掌印模",
 			"challenge_flag":"foundry_third_impression","rect":Rect2(4690,1020,1635,553),"camera":rail_camera,
 			"outline":PackedVector2Array([Vector2(4690,1020),Vector2(6325,1020),Vector2(6325,1530),
-				Vector2(6080,1440),Vector2(5130,1475),Vector2(4920,1560),Vector2(4690,1573)]),"exits":[
+				Vector2(6080,1440),Vector2(5710,1420),Vector2(5490,1443),
+				Vector2(5130,1475),Vector2(4920,1560),Vector2(4690,1573)]),"exits":[
 			make_room_exit("walk_bed",Vector2(6325,1518),"down","die_bed","branch")]},
 		{"id":"bell_hollow","name":"听冰槽","landmark":"悬铃和垂到槽底的旧矿斗",
 			"rect":Rect2(6650,1408,1840,502),"camera":rail_camera,"exits":[

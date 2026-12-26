@@ -16,9 +16,9 @@ script = ExtResource("rail")
 profile = PackedVector2Array(0,0,155,0,232,-15,343,-67,455,-114,620,-144,705,-144)
 rope_rail = true
 [node name="ServiceWalk" type="StaticBody2D" parent="."]
-position = Vector2(5250, 1570)
+position = Vector2(5250, 1534)
 script = ExtResource("rail")
-profile = PackedVector2Array(0, 0, 140, 15, 265, 19, 392, 9, 530, -26)
+profile = PackedVector2Array(0, 0, 140, -11, 226, -43, 274, -50, 371, -50, 445, -26, 530, -12)
 rope_rail = true
 
 [node name="Bucket" parent="." instance=ExtResource("car")]
