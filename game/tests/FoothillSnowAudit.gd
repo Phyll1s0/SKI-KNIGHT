@@ -119,7 +119,48 @@ func _post(map: Node2D) -> void:
 	_expect(rider.velocity.x < 0 and rider.position.x < 3040, "reverse before the cedars without braking")
 
 
+func _west_flume(map: Node2D) -> void:
+	_field(Vector2(840, 645), Patch.ICE, 350, true)
+	_snow(Vector2(620, 700))
+	_snow(Vector2(1070, 625))
+	var road := map.get_node("GlacierMoraine") as Node2D
+	var beacon := map.get_node("LightMeltCampBeacon") as Node2D
+	_approach(road, road.get_node("Col").polygon.slice(0, -2), road.to_local(beacon.global_position).x)
+	var rider := map.get_node("Player") as CharacterBody2D
+	var camp: float = map.get_node("SavePoint1").position.x
+	var hp := GameManager.player_hp
+	await _ski(rider, 320)
+	await _hop_toward("move_right", 24)
+	await _ski(rider, 620)
+	_expect(rider.is_on_floor() and rider.position.y < 710 and rider._underfoot() == null,
+			"jump from camp lands on snow before the ice")
+	# Hold through the ice, then leave a reaction gap before braking.
+	Input.action_press("move_right")
+	var ice_ticks := 0
+	var longest := 0
+	for tick in 180:
+		await get_tree().physics_frame
+		if rider.snow_contact.surface == Patch.ICE and rider.is_on_floor():
+			ice_ticks += 1
+			longest = maxi(longest, ice_ticks)
+		else:
+			ice_ticks = 0
+		if rider.position.x >= 1070: break
+	Input.action_release("move_right")
+	Input.action_press("brake")
+	await _frames(45)
+	Input.action_release("brake")
+	_expect(longest >= 35, "continuous west flume ice contact: %d ticks" % longest)
+	_expect(rider.is_on_floor() and is_zero_approx(rider.velocity.x) and rider.position.x >= 1070
+			and rider.position.x < 1230 and rider.position.y < 600, "stop before the open bridge: " + str(rider.position))
+	await _ski(rider, camp)
+	_expect(absf(rider.position.x - camp) < 25 and rider.is_on_floor() and rider.position.y > 830
+			and is_zero_approx(rider.velocity.x) and GameManager.player_hp == hp,
+			"return down the flume to camp: " + str(rider.position))
+
+
 func _cirque(map: Node2D) -> void:
+	await _west_flume(map)
 	_snow(Vector2(4090, 587))
 	_field(Vector2(4180, 572), Patch.ICE, 300, true)
 	_snow(Vector2(4540, 549)) # breakable span
