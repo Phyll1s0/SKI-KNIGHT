@@ -40,6 +40,9 @@ func _run() -> void:
 		await _frames(38)
 		_expect(rig.knot.remaining == left and rig.lowered == (left == 0), "basic cuts " + str(left))
 	_expect(StoryLogManager.snow_notes.pages.scree.events.is_empty(), "three cuts are not one")
+	_expect(SaveSystem.save(), "save the cut in this slot")
+	var saved = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
+	_expect(saved.story_flags.get(Rig.BRIDGE_FLAG, false), "bridge survives a save without a one-cut note")
 	for way in [1, -1]:
 		await _cross(way, "board")
 	await _start(2780)
@@ -51,6 +54,15 @@ func _run() -> void:
 	var other: Dictionary = map.book.routes.cloud_spokes
 	rider.travel_rescue_passage(other.origin + Land.foot(other.ground, 250) + Vector2.UP * 26)
 	await _frames(8)
+	await _start(4035)
+	rig = map.active.get_node("QuarryRig")
+	_expect(rig.lowered and rig.knot == null and rig.has_node("QuarryDeck"), "return from the far side")
+	await _cross(-1, "board")
+	_expect(StoryLogManager.snow_notes.pages.scree.events.is_empty(), "a revisit cannot invent a clean cut")
+	# A different slot or older save can still make a fresh, single cut.
+	rider.travel_rescue_passage(other.origin + Land.foot(other.ground, 250) + Vector2.UP * 26)
+	await _frames(8)
+	GameManager.story_flags.erase(Rig.BRIDGE_FLAG)
 	for i in range(1, 4):
 		GameManager.set_story_flag("refit_sword_%d" % i)
 	await _start(960)

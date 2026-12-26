@@ -6,6 +6,7 @@ const WINCH := Rect2(1, 418, 456, 499)
 const ROCK := Rect2(459, 580, 500, 330)
 const PRINTS := Rect2(968, 770, 566, 133)
 const FANS := [Vector2(2450, 188), Vector2(3060, 180)]
+const BRIDGE_FLAG := "lee_quarry_jetty_lowered"
 const Land := preload("res://scripts/patrol/Relief.gd")
 const Knot := preload("res://scripts/patrol/FrozenFerryKnot.gd")
 const Crossing := preload("res://scripts/systems/SnowCrossing.gd")
@@ -54,6 +55,7 @@ static func _piece(parent: Node2D, crop: Rect2, at: Vector2, height: float) -> S
 func _hang(bed: PackedVector2Array, skier: CharacterBody2D) -> void:
 	_edge = PackedVector2Array([Land.foot(bed, 1960), Land.foot(bed, 3760)])
 	var beam := _edge[1] - _edge[0]
+	var open := GameManager.has_story_flag(BRIDGE_FLAG)
 	for index in 2:
 		var way := 1 if index == 0 else -1
 		var foot := Land.foot(bed, _edge[index].x - way * 116)
@@ -63,13 +65,15 @@ func _hang(bed: PackedVector2Array, skier: CharacterBody2D) -> void:
 		var eye := foot + Vector2(way * 3, -158)
 		var arm := Node2D.new()
 		arm.position = _edge[index]
-		arm.rotation = beam.angle() - way * 0.41
+		arm.rotation = beam.angle() if open else beam.angle() - way * 0.41
 		arm.scale.x = way
 		add_child(arm)
 		var board := _piece(arm, TIMBER, Vector2.ZERO, 54)
 		board.scale.x = (beam.length() * 0.5 + 2) / (TIMBER.size.x - 66)
 		board.offset = Vector2(TIMBER.size.x * 0.5 - 58, TIMBER.size.y * 0.5 - 21)
 		_arms.append(arm)
+		if open:
+			continue
 		var end := arm.transform * Vector2(beam.length() * 0.42, 18)
 		_ropes.append(PackedVector2Array([end, eye]))
 		if index == 0:
@@ -81,6 +85,8 @@ func _hang(bed: PackedVector2Array, skier: CharacterBody2D) -> void:
 		var stone := _piece(self, ROCK, Land.foot(bed, fan.x) + Vector2.DOWN * 14, 63)
 		stone.flip_h = fan.x > 2800
 		stone.modulate = Color("#c4cddc")
+	if open:
+		_seat()
 
 
 func _strike(_force: int) -> void:
@@ -88,6 +94,11 @@ func _strike(_force: int) -> void:
 
 
 func _release() -> void:
+	# Persist the cut even if the skier leaves during the fall. A multi-hit
+	# opening is just as permanent, but earns no single-stroke annotation.
+	GameManager.set_story_flag(BRIDGE_FLAG)
+	if _cuts == 1:
+		StoryLogManager.record_terrain("scree", _title, "single_cut")
 	_ropes.clear()
 	queue_redraw()
 	var drop := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
@@ -105,8 +116,6 @@ func _seat() -> void:
 	add_child(deck)
 	Crossing.install_deck(deck, _edge)
 	lowered = true
-	if _cuts == 1:
-		StoryLogManager.record_terrain("scree", _title, "single_cut")
 
 
 func _draw() -> void:
