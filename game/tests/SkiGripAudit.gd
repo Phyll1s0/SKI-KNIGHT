@@ -5,6 +5,7 @@ const Hill := preload("res://scripts/patrol/RidgeSide.gd")
 const Release := preload("res://scripts/patrol/TowRelease.gd")
 const Timber := preload("res://scripts/patrol/Timber.gd")
 const Wake := preload("res://scripts/patrol/TrailWake.gd")
+const Crossing := preload("res://scripts/systems/SnowCrossing.gd")
 const Player := preload("res://scenes/player/Player.tscn")
 const SPEED := 420.0
 const ORIGIN := Vector2(-16000, -32000)
@@ -33,6 +34,8 @@ func _run() -> void:
 	await _compare_snow()
 	await _uphill()
 	await _wind_lip()
+	await _wind_layers()
+	await _buffered_jump()
 	await _throw_lever()
 	await _cross_log()
 	var bridge := PackedVector2Array([Vector2(0, 265), Vector2(3400, 265)])
@@ -70,6 +73,7 @@ func _run() -> void:
 		print("ICE_STOP ", step, " ", runout)
 		Input.action_release("brake")
 	ice.free()
+	await _second_jump()
 	await _frames(4)
 	for message in failures:
 		push_error(message)
@@ -129,6 +133,75 @@ func _wind_lip() -> void:
 		_expect(lip._caught == jump and ski.is_on_floor() != jump, "takeoff requires a deliberate jump")
 		Input.action_release("jump")
 		await _frames(56)
+	lip.free()
+
+
+func _wind_layers() -> void:
+	# The blue flag shoulder comes within one body height of the low lane.
+	var bridge := PackedVector2Array([Vector2(1380, 362), Vector2(2040, 362)])
+	var deck := StaticBody2D.new()
+	hill.add_child(deck)
+	Crossing.install_deck(deck, bridge)
+	for edge in [bridge, bed]:
+		var lip := Wake.fit(hill, ski, edge, 1700, Wake.SPRING, 1.0, false)
+		lip.mark_takeoff()
+		for height: float in [400, 362]:
+			var start := Vector2(1200, 375) if height == 400 else Vector2(1400, 337)
+			ski.travel_rescue_passage(ORIGIN + start)
+			await _frames(6)
+			Input.action_press("move_right")
+			for frame in 120:
+				if ski.position.x >= 1650: break
+				await get_tree().physics_frame
+			_expect(ski.is_on_floor() and absf(ski.position.y + 24 - height) < 1, "wrong wind approach")
+			Input.action_press("jump")
+			await _frames(3)
+			var upper: bool = edge == bridge and height == 362
+			_expect(lip._caught == upper and (ski.velocity.y < ski.jump_force) == upper,
+					"wrong wind layer: skis=%s bank=%s" % [height, edge[0].y])
+			Input.action_release("jump")
+			Input.action_release("move_right")
+		lip.free()
+	deck.free()
+
+
+func _buffered_jump() -> void:
+	var lip := Wake.fit(hill, ski, bed, 1700, Wake.SPRING, 1.0, false)
+	ski.travel_rescue_passage(ORIGIN + Vector2(1590, 190))
+	Input.action_press("move_right")
+	for frame in 80:
+		if ski.position.y > 335: break
+		await get_tree().physics_frame
+	_expect(not ski.is_on_floor() and absf(ski.position.x - lip.position.x) < 100, "tap above the lip")
+	Input.action_press("jump")
+	await _frames(1)
+	Input.action_release("jump")
+	await _frames(7)
+	_expect(lip._caught and ski.velocity.y < -140 and ski.velocity.y > -340,
+			"short buffered wind jump at %s: %s" % [ski.position, ski.velocity])
+	Input.action_release("move_right")
+	lip.free()
+
+
+func _second_jump() -> void:
+	SkillManager.unlock(SkillManager.Skill.BACK_FLIP)
+	var lip := Wake.fit(hill, ski, bed, 1700, Wake.SPRING, 1.0, false)
+	ski.travel_rescue_passage(ORIGIN + Vector2(960, 375))
+	await _frames(5)
+	Input.action_press("move_right")
+	for frame in 120:
+		if ski.position.x > 1390: break
+		await get_tree().physics_frame
+	Input.action_press("jump")
+	await _frames(2)
+	Input.action_release("jump")
+	await _frames(24)
+	_expect(not ski.is_on_floor() and absf(ski.position.x - 1700) < 110, "reached wind in the air")
+	Input.action_press("jump")
+	await _frames(3)
+	_expect(ski._double_jump_used and not lip._caught and ski.velocity.y > ski.jump_force, "double jump caught wind")
+	Input.action_release("jump")
+	Input.action_release("move_right")
 	lip.free()
 
 

@@ -1006,6 +1006,18 @@ func _handle_body_collision() -> void:
 # ── Jump ───────────────────────────────────────────────────
 
 var _double_jump_used: bool = false
+# One grounded launch can meet a wind lip a few steps later. Keep its
+# support and impulse even when both edges of a short tap arrived together.
+var _wind_foot := Vector2.INF
+var _wind_launch := Vector2.ZERO
+
+func _jump_contact() -> Vector2:
+	var normal := get_floor_normal()
+	var shape: Shape2D = $CollisionShape2D.shape
+	var half := shape.get_rect().end
+	if shape is CapsuleShape2D:
+		return global_position + Vector2.DOWN * (half.y - shape.radius) - normal * shape.radius
+	return global_position + Vector2(-signf(normal.x) * half.x, half.y)
 
 func _can_spring() -> bool:
 	# The first brake press still belongs to Carving; let the edge bite first.
@@ -1025,17 +1037,23 @@ func _spring_from_edge() -> bool:
 
 func _handle_jump() -> void:
 	var cut := Input.is_action_just_released("jump")
+	if is_on_floor() or velocity.y >= 0.0 or Input.is_action_pressed("brake"):
+		_wind_foot = Vector2.INF
 	if is_on_floor():
 		_double_jump_used = false
 	if _jump_buffer_timer > 0.0:
 		if is_on_floor() or _coyote_timer > 0.0:
 			_spring_jump = _spring_from_edge()
 			velocity.y = jump_force
+			if is_on_floor() and not Input.is_action_pressed("brake"):
+				_wind_foot = _jump_contact()
+				_wind_launch = velocity
 			_jump_buffer_timer = 0.0
 			_coyote_timer = 0.0
 			_double_jump_used = false
 			_jump_stretch_timer = _JUMP_STRETCH_DURATION
 		elif SkillManager.can_double_jump() and not _double_jump_used:
+			_wind_foot = Vector2.INF
 			_spring_jump = false
 			velocity.y = jump_force * 0.85   # 二段跳略低于第一跳
 			_jump_buffer_timer = 0.0
@@ -1050,6 +1068,7 @@ func _handle_jump() -> void:
 			cut = cut or _tap_in_buffer
 	if cut and velocity.y < -140.0:
 		velocity.y *= _JUMP_RELEASE_MULTIPLIER
+		_wind_launch.y *= _JUMP_RELEASE_MULTIPLIER
 
 # ── Attack ─────────────────────────────────────────────────
 func _handle_attack() -> void:

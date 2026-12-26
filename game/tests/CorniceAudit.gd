@@ -5,9 +5,10 @@ const Land := preload("res://scripts/patrol/Relief.gd")
 const Hill := preload("res://scripts/patrol/RidgeSide.gd")
 const Circuit := preload("res://scripts/patrol/RidgeCircuit.gd")
 const Lip := preload("res://scripts/patrol/Cornice.gd")
+const Landing := preload("res://scripts/patrol/WindLanding.gd")
 const Player := preload("res://scenes/player/Player.tscn")
 const BENDS := {"long_gaze": 3, "blue_rise": 3, "split_bark": 4}
-const TAKEOFFS := {"early": -64, "tap": -64, "wind": -380, "late": 306, "backjump": 560}
+const TAKEOFFS := {"early": -64, "tap": -64, "flick": -64, "wind": -380, "late": 306, "backjump": 560}
 
 var book := Book.new()
 var hill: Hill
@@ -32,9 +33,10 @@ func _run() -> void:
 		await _descend(id)
 		await _cross(id, "low")
 		await _cross(id, "early")
-	for move in ["coast", "late", "return", "backjump", "tap", "wind"]:
+	for move in ["coast", "late", "return", "backjump", "tap", "flick", "wind"]:
 		await _cross("blue_rise", move)
 	await _turn_over_gap()
+	await _lens()
 	for message in failures: push_error(message)
 	if failures.is_empty(): print("CORNICE_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
@@ -147,6 +149,7 @@ func _cross(id: String, move: String) -> void:
 	await _start(id, start)
 	var label := id + " " + move
 	var jump := -1
+	var hold := 3 if move == "tap" else 36
 	var sprung := false
 	var bent := false
 	var high := false
@@ -159,18 +162,30 @@ func _cross(id: String, move: String) -> void:
 		if jump < 0 and TAKEOFFS.has(move):
 			var target: float = TAKEOFFS[move]
 			if (returning and along < target) or (not returning and along > target):
-				Input.action_press("jump")
+				if move == "flick":
+					# A gamepad tap can fit between two physics steps on a slow display.
+					for down in [true, false]:
+						var button := InputEventJoypadButton.new()
+						button.button_index = JOY_BUTTON_A
+						button.pressed = down
+						Input.parse_input_event(button)
+					Input.flush_buffered_events()
+				else:
+					Input.action_press("jump")
 				jump = tick
-		if jump >= 0 and tick == jump + (3 if move == "tap" else 36):
+		if jump >= 0 and tick == jump + hold:
 			Input.action_release("jump")
+		if move == "flick" and jump >= 0 and tick == jump + 2:
+			_expect(not rider.is_on_floor() and rider.velocity.y < -140 and rider.velocity.y > -340,
+					"gamepad flick must remain a short jump")
 		if rider.is_on_floor() and along > 500 and along < 730:
 			high = high or Land.foot(hill.ground, rider.position.x).y - (rider.position.y + 24) > 42
 		bent = bent or lip.phase != Lip.Phase.REST
 		sprung = sprung or hill.activities.any(func(a): return a.kind == "spring" and a.obj._caught)
 		await get_tree().physics_frame
 	_expect(finished and not lip._sheltered, label + " blocked or false shelter")
-	_expect(bent == (move in ["late", "coast", "return"]), label + " false or missed pressure")
-	_expect(sprung == (id == "blue_rise" and move in ["early", "tap", "wind"]), label + " wrong wind")
+	_expect(bent == (move in ["late", "coast", "return", "flick"]), label + " false or missed pressure")
+	_expect(sprung == (id == "blue_rise" and move in ["early", "tap", "flick", "wind"]), label + " wrong wind")
 	if id == "blue_rise" and not returning:
 		_expect(high == (move in ["early", "wind"]), label + " wrong landing")
 	await _finish(label)
@@ -197,3 +212,64 @@ func _turn_over_gap() -> void:
 	_expect(rider.is_on_floor() and rider.position.y + 24 < lip.position.y,
 			"the returning jump missed the upper snow")
 	await _finish("return correction")
+
+
+func _lens() -> void:
+	var goggles := EquipmentManager.Slot.GOGGLES
+	for view: String in ["bare", "old", "dark", "lit"]:
+		var veil: Landing.Veil
+		if view == "bare":
+			EquipmentManager.unequip(goggles)
+		elif view == "old":
+			EquipmentManager.equip(goggles)
+		else:
+			EquipmentManager.equip(goggles, 2)
+			veil = Landing.Veil.new()
+			add_child(veil)
+		await _start("blue_rise", -925)
+		var camera: Camera2D = rider.get_node("Camera2D")
+		camera.limit_left = int(hill.position.x)
+		camera.limit_right = int(hill.position.x + hill.route.width)
+		camera.limit_top = int(hill.position.y)
+		camera.limit_bottom = int(hill.position.y + Land.HEIGHT)
+		camera.reset_smoothing()
+		camera.force_update_scroll()
+		var spring: Node2D = hill.activities.filter(func(a): return a.kind == "spring")[0].obj
+		var crest: PackedVector2Array = hill.route.decks[-1].surface
+		for frame in 180:
+			if _along() > -64: break
+			await get_tree().physics_frame
+		# Several physics ticks can elapse without a single presentation.
+		var frames: Array[int] = []
+		var watch := func():
+			if spring.get_children().any(func(n): return n is Landing and n.visible):
+				frames.append(Engine.get_process_frames())
+		get_tree().process_frame.connect(watch)
+		Input.action_press("jump")
+		var first := Vector2.INF
+		for frame in 120:
+			if veil:
+				veil.follow(rider, 0.0, Vector2(265, 210) if view == "lit" else Vector2(42, 32), 12.0)
+			await get_tree().physics_frame
+			if frame == 35: Input.action_release("jump")
+			if rider.is_on_floor() and frame > 1: break
+			for child in spring.get_children():
+				if not child is Landing or not child.visible: continue
+				var at := hill.to_local(child.global_position)
+				if not first.is_finite():
+					first = at
+					_expect(not child._in_sight(child.global_position + Vector2.DOWN * 11), "saw through the deck")
+					_expect(not child._in_sight(child.global_position + Vector2.UP * 1800), "saw offscreen snow")
+				_expect(at.x >= crest[0].x and at.x <= crest[-1].x and absf(at.y - Land.foot(crest, at.x).y) < 1,
+						"glint must follow the high landing, not the powder or empty air")
+				_expect(at.distance_to(rider.position) < EquipmentManager.reading_range(), "outside the lens")
+		get_tree().process_frame.disconnect(watch)
+		_expect(rider.is_on_floor() and rider.position.x > crest[0].x, "ski onto the far bank")
+		var expected: bool = view in ["old", "lit"]
+		_expect(first.is_finite() == expected and (frames.size() > 0) == expected, "landing glint: " + view)
+		if first.is_finite():
+			print("WIND_LANDING ", view, " ", first, " -> ", rider.position, " frames=", frames.size())
+			_expect(absf(first.x - rider.position.x) < 20, "reflection missed touchdown: %s -> %s" % [first, rider.position])
+		_expect(not spring.get_children().any(func(n): return n is Landing and n.visible), "glint past touchdown")
+		if veil: veil.free()
+		await _finish("wind lens")
