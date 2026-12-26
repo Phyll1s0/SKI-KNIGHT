@@ -17,6 +17,7 @@ var _plume: Sprite2D
 var _flag: Silk
 var _wheel: Sprite2D
 var _caught := false
+var _bank: PackedVector2Array
 
 
 static func fit(parent: Node2D, player: CharacterBody2D, bed: PackedVector2Array, x: float,
@@ -28,11 +29,20 @@ static func fit(parent: Node2D, player: CharacterBody2D, bed: PackedVector2Array
 		wake.position.y = maxf(Land.foot(bed, x - 29.0).y, Land.foot(bed, x + 29.0).y)
 	wake.kind = event
 	wake.way = direction
+	wake._bank = bed
 	wake.z_index = -1
 	parent.add_child(wake)
 	if event == SPRING and lay_ice:
 		Patch.place(parent, player, bed, x - 198.0 * direction, 630.0, Patch.ICE)
 	return wake
+
+
+func _draw() -> void:
+	if kind != SPRING:
+		return
+	var cut := preload("res://scripts/patrol/SnowCut.gd")
+	cut.crest(self, _bank, -93.0 * way, 5, 166.0, way)
+	cut.crest(self, _bank, -17.0 * way, 4, 133.0, way)
 
 
 func _ready() -> void:
