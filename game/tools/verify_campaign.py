@@ -120,7 +120,7 @@ def main():
                 rates = (60, 30, 120)
             elif label in ("BellChronicleAudit", "JournalImprintAudit", "AchievementsAudit", "NarrativeFlowAudit",
                            "SkiTurnAudit", "SnowLoadAudit", "SnowNotesAudit", "SnowImprintAudit",
-                           "FrozenFerryAudit", "QuarryRigAudit", "CorniceAudit"):
+                           "FrozenFerryAudit", "QuarryRigAudit", "CorniceAudit", "TraverseNetworkAudit"):
                 rates = (60, 8, 120)
             elif label.startswith(("CourseRunAudit", "PostRunAudit", "FoothillSnowAudit", "UpperSnowfieldsAudit")):
                 rates = (60, 8)

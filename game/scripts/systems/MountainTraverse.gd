@@ -7,7 +7,11 @@ const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 const Ridge := preload("res://scripts/systems/RidgeContour.gd")
 const BRIDGE := preload("res://scripts/systems/SnowCrossing.gd")
 const WEST_BED := [Vector2(0,738),Vector2(420,738),Vector2(920,750),Vector2(1360,812),Vector2(1730,869),Vector2(2140,923),Vector2(2420,956),Vector2(2800,934),Vector2(3130,924),Vector2(3510,881),Vector2(3880,849),Vector2(4350,795),Vector2(4790,751),Vector2(5240,718),Vector2(5660,699),Vector2(5880,699)]
-const EAST_BED := [Vector2(0,700),Vector2(190,700),Vector2(565,733),Vector2(1000,795),Vector2(1250,834),Vector2(1620,871),Vector2(2050,943),Vector2(2310,957),Vector2(2580,930),Vector2(2940,905),Vector2(3360,858),Vector2(3780,821),Vector2(4190,834),Vector2(4650,796),Vector2(5090,771),Vector2(5420,741),Vector2(5870,674),Vector2(6240,663)]
+const EAST_BED := [Vector2(0,700),Vector2(190,700),Vector2(565,733),
+	# The lower cradle is a level stopping place, not part of the descent.
+	Vector2(996,807),Vector2(1048,817),Vector2(1080,820),Vector2(1280,820),
+	Vector2(1320,823),Vector2(1420,838),Vector2(1620,871),Vector2(2050,943),Vector2(2310,957),Vector2(2580,930),Vector2(2940,905),Vector2(3360,858),Vector2(3780,821),Vector2(4080,828),
+	Vector2(4210,820),Vector2(4260,813),Vector2(4500,813),Vector2(4550,808),Vector2(4650,796),Vector2(5090,771),Vector2(5420,741),Vector2(5870,674),Vector2(6240,663)]
 # Each strip can be passed underneath. Stone balconies end in a thin lip; timber spans bridge them.
 const WEST_STRIPS := [
 	["SnowCorbel",false,[Vector2(905,677),Vector2(1260,608),Vector2(1630,538),Vector2(1875,471)]],
@@ -59,12 +63,14 @@ func _ready() -> void:
 	if north:
 		var hoist = preload("res://scenes/systems/CableCar.tscn").instantiate()
 		hoist.name="Incline"
-		hoist.position=Vector2(1180,surface_at(1180)+16)
+		hoist.position=Vector2(1180,surface_at(1180)+10)
 		hoist.travel_offset=Vector2(1555,517)-hoist.position
 		hoist.speed=154
 		hoist.wait_time=2.2
 		hoist.first_boarding_time=1.5
 		hoist.pass_from_below=true
+		hoist.await_rider=true
+		hoist.wait_for_release=true
 		add_child(hoist)
 	_place_rest(4380 if north else 3420)
 	_place_record()
@@ -122,7 +128,9 @@ func _crosswind() -> void:
 	var upper := PackedVector2Array(strips[1 if north else 3][2])
 	# Leave snow on the west takeoff, before the first skill is earned.
 	if north:
-		Patch.place(self, _player, bed, 4860, 1320, Patch.ICE)
+		# The bell hangs over the blue band; the returning skis run out on
+		# ordinary snow before the north fire, even without parallel turns.
+		Patch.place(self, _player, bed, 5120, 760, Patch.ICE)
 	else:
 		# The mail runners climb above the ice, then pick up again past
 		# the inn. A missed jump drops onto the whole lee side of the bench.
