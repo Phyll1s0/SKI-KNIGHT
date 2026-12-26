@@ -2,6 +2,8 @@ extends Node2D
 
 const Art := preload("res://scripts/patrol/FrozenFerryArt.gd")
 const GLASS := preload("res://assets/generated/terrain/glacier_cracked_surface.png")
+const SURFACE := Color("#a1dbce")
+const DEPTH := Color("#527974cc")
 
 var span: float
 var origin := 0.0
@@ -10,6 +12,7 @@ var _frost := 0.0
 var _rift := 0.0
 var _freeze := -1.0
 var _eye := Vector2.INF
+@onready var _pockets := pockets(global_position, span)
 
 
 func stress(white: float, split: float) -> void:
@@ -73,12 +76,11 @@ func _draw() -> void:
 		tint.append(_tone(t, 0.0))
 	for i in range(24, -1, -1):
 		var t := i / 24.0
-		var depth := 22 + 9 * sin(t * PI) + 3 * sin(i * 2.8) + 4 * cos(i * 0.93)
-		edge.append(Vector2(t * span, depth))
+		edge.append(Vector2(t * span, underside(t, span)))
 		uv.append(Vector2(t, 0.53))
 		tint.append(_tone(t, 1.0))
 	draw_polygon(edge, tint, uv, GLASS)
-	_air_pockets()
+	draw_pockets(self, Vector2.ZERO, _pockets)
 	_ruts()
 	if _frost > 0.0:
 		_cracks()
@@ -87,21 +89,49 @@ func _draw() -> void:
 func _tone(t: float, depth: float) -> Color:
 	var d := absf(t * span - origin) / span
 	var strength := _frost * (1.0 - smoothstep(0.02, 0.14 + 0.76 * _frost, d))
-	var clear := Color("#a1dbce") if depth == 0.0 else Color("#527974cc")
+	var clear := SURFACE if depth == 0.0 else DEPTH
 	return clear.lerp(Color(1.72, 1.87, 1.68, 1.0), strength * (1.0 - depth * 0.55))
 
 
-func _air_pockets() -> void:
-	for t: float in [0.16, 0.52, 0.81]:
-		var at := Vector2(t * span, 14 + sin(t * span) * 3)
-		draw_set_transform(at, 0.04, Vector2(1.7, 0.46))
-		draw_circle(Vector2.ZERO, 10, Color("#173a426d"), true, -1, true)
-		draw_arc(Vector2.ZERO, 10, 0.2, 2.9, 14, Color("#b0e7dbcc"), 1.7, true)
-		draw_set_transform(at)
-		for i in 4:
-			var p := Vector2(11 - 6 * i, 4 * sin(t + i * 4.6))
-			draw_arc(p, 1 + i * 0.56, -3.0, 1.4, 11, Color("#e2ffefc8"), 1, true)
-		draw_set_transform(Vector2.ZERO)
+static func underside(t: float, width: float) -> float:
+	# Vary the scallops with the whole span, never the individual joints.
+	var i := t * 24.0 + width * 0.08
+	return maxf(22, 22 + 9 * sin(t * PI) + 3 * sin(i * 2.8) + 4 * cos(i * 0.93))
+
+
+static func pockets(anchor: Vector2, width: float) -> Array[Dictionary]:
+	# Anchor each cluster to the pane, so a crack redraw never scatters it.
+	var result: Array[Dictionary] = []
+	var seed := posmod(roundi(anchor.x + anchor.y * 0.47), 83)
+	var count := maxi(1, roundi(width / 68.0))
+	var slot := width / count
+	for group in count:
+		var phase := seed * 0.1 + group * 2.32
+		var x := slot * (group + 0.5 + 0.15 * sin(phase))
+		var center := Vector2(x, 13.0 + 2.4 * cos(phase * 1.61))
+		var rx := minf(slot * 0.31, 14.0 + 5.4 * cos(phase))
+		var ry := 3.6 + 1.15 * sin(phase * 1.24)
+		var bubbles := PackedVector3Array()
+		var beads := 1 + (seed + group * 3) % 4
+		for i in beads:
+			var angle := phase + i * 3.87
+			var u := (i + 0.5 + 0.16 * sin(angle)) / beads
+			bubbles.append(Vector3((u - 0.5) * rx * 1.82, ry * sin(angle) * 0.83, 1.6 + 0.82 * cos(angle)))
+		result.append({"center": center, "radii": Vector2(rx, ry), "tilt": 0.09 * sin(phase),
+			"arc": 2.6 + 0.45 * cos(phase), "bubbles": bubbles})
+	return result
+
+
+static func draw_pockets(canvas: Node2D, start: Vector2, layout: Array[Dictionary]) -> void:
+	for pocket in layout:
+		var at: Vector2 = start + pocket.center
+		canvas.draw_set_transform(at, pocket.tilt, pocket.radii * 0.1)
+		canvas.draw_circle(Vector2.ZERO, 10, Color("#173a4278"), true, -1, true)
+		canvas.draw_arc(Vector2.ZERO, 10, 0.3, pocket.arc, 14, Color("#b0e7dbbd"), 1.7, true)
+		canvas.draw_set_transform(at)
+		for p: Vector3 in pocket.bubbles:
+			canvas.draw_arc(Vector2(p.x, p.y), p.z, -2.9, 1.7, 11, Color("#e2ffefbd"), 1, true)
+	canvas.draw_set_transform(Vector2.ZERO)
 
 
 func _ruts() -> void:
@@ -126,18 +156,23 @@ func _ruts() -> void:
 # free edges. Keeping them in the skin means they work without particles.
 func _cracks() -> void:
 	for branch in 8:
-		var sign_x := 1.0 if branch % 2 else -1.0
-		var distance := span - origin if sign_x > 0 else origin
-		var radius := minf(distance, span * (0.06 + 0.3 * _frost + 0.64 * _rift))
-		var end := Vector2(radius * sign_x * (1.0 - 0.27 * floorf(branch * 0.5)), 3 + branch * 2.3)
-		var crack := PackedVector2Array()
-		for j in 8:
-			var t := j / 7.0
-			var stray := sin(t * PI) * sin(36.0 * j + branch * 27.2)
-			var p := Vector2(origin, 2) + end * t + Vector2(4.0, 3.6) * stray
-			p.x = clampf(p.x, 0, span)
-			crack.append(p)
+		var crack := fracture(span, origin, branch, 0.06 + 0.3 * _frost + 0.64 * _rift)
 		if _rift > 0:
 			draw_polyline(crack, Color("#123337", 0.92 * _rift), 1.2 + _rift * 2.3, true)
 		var seam := Transform2D(0, Vector2.UP * _rift * 1.7) * crack
 		draw_polyline(seam, Color("#f0fff7", _frost), 1.5, true)
+
+
+static func fracture(width: float, x: float, branch: int, spread: float) -> PackedVector2Array:
+	var sign_x := 1.0 if branch % 2 else -1.0
+	var distance := width - x if sign_x > 0 else x
+	var radius := minf(distance, width * spread)
+	var end := Vector2(radius * sign_x * (1.0 - 0.27 * floorf(branch * 0.5)), 3 + branch * 2.3)
+	var crack := PackedVector2Array()
+	for j in 8:
+		var t := j / 7.0
+		var stray := sin(t * PI) * sin(36.0 * j + branch * 27.2)
+		var p := Vector2(x, 2) + end * t + Vector2(4.0, 3.6) * stray
+		p.x = clampf(p.x, 0, width)
+		crack.append(p)
+	return crack

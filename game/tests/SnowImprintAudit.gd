@@ -1,5 +1,8 @@
 extends "res://tests/SkiGripAudit.gd"
 
+const Bridge := preload("res://scripts/systems/BreakableIcePlatform.gd")
+const IceSkin := preload("res://scripts/patrol/ThinIceSkin.gd")
+
 # Reuse the real ski contact fixture, but here the page must come from
 # riding the patch. No direct calls to record_terrain in this journey.
 func _run() -> void:
@@ -220,9 +223,10 @@ func _wind_order() -> void:
 
 
 func _ice_bridge() -> void:
+	_survey_ice()
 	var bridge := Node2D.new()
 	hill.add_child(bridge)
-	preload("res://scripts/systems/BreakableIcePlatform.gd").bridge(bridge, Vector2(1440, 245), Vector2(1960, 245))
+	Bridge.bridge(bridge, Vector2(1440, 245), Vector2(1960, 245))
 	GameManager.current_room_name = "侧碛长台"
 	var book = StoryLogManager.snow_notes
 	await _approach(1)
@@ -232,4 +236,90 @@ func _ice_bridge() -> void:
 	await _frames(30)
 	_expect(book.pages.has("thin_ice") and book.pages.thin_ice.first == "bridge",
 		"pressure on the old bridge records a crack, not underwater bubbles")
+	var pane: Bridge = bridge.get_child(2)
+	var neighbor: Bridge = bridge.get_child(3)
+	ski.travel_rescue_passage(ORIGIN + Vector2(1732, 170))
+	for i in 35:
+		await _frames(1)
+		if pane._breaking:
+			break
+	var crack := pane.crack_b
+	var x := crack.points[0].x
+	var first := crack.points[-1].x - x
+	_expect(crack.visible and absf(x - 32) < 16, "cracks start under the ski, not at midspan")
+	await _frames(14)
+	var next := crack.points[-1].x - x
+	_expect(crack.visible and is_equal_approx(crack.points[0].x, x) and next > first,
+		"pressure opens the crack from a fixed origin")
+	await _frames(50)
+	_expect(pane.collision.disabled and not pane.visual.visible and not crack.visible
+		and not neighbor.collision.disabled and neighbor.visual.visible and not neighbor.crack_a.visible,
+		"the break leaves the adjoining ice intact")
+	await _frames(170)
+	_expect(not pane.collision.disabled and pane.trigger.monitoring and pane.visual.visible
+		and not crack.visible and not pane.crack_a.visible, "ice returns without old cracks")
+	print("PANE_PRESS contact=", x, " reach=", first, " -> ", next)
 	bridge.free()
+
+
+func _survey_ice() -> void:
+	const Bench := preload("res://scripts/systems/EastCirque.gd").BENCH
+	_check_join(Bench[3], Bench[4], "cirque_moraine")
+	var rime := preload("res://scripts/patrol/RimeBook.gd").new()
+	var bridges := 0
+	for room in rime.routes.values():
+		for deck in room.decks:
+			if room.id == "narrows" and deck.has("ferry"):
+				var start: Vector2 = deck.ferry.west[-1]
+				_check_pockets(room.origin + start, deck.ferry.island[0].x - start.x)
+			if not deck.has("fracture"):
+				continue
+			var edge: PackedVector2Array = deck.surface
+			_check_join(edge[0], edge[-1], room.id)
+			if room.id == "rime_tail":
+				print("PANE_HIGH ", room.id, " origin=", room.origin, " deck=", edge)
+			bridges += 1
+	_expect(bridges == 11, "all upper ice crossings surveyed")
+
+
+func _check_pockets(anchor: Vector2, width: float) -> void:
+	var layout := IceSkin.pockets(anchor, width)
+	var counts := PackedInt32Array()
+	var sizes := PackedVector2Array()
+	var centers := PackedFloat32Array()
+	for pocket in layout:
+		counts.append(pocket.bubbles.size())
+		sizes.append(pocket.radii)
+		centers.append(pocket.center.x)
+	_expect(layout == IceSkin.pockets(anchor, width), "the same ice keeps its bubbles on return")
+	_expect(counts.size() == 3 and counts[0] != counts[1] and counts[1] != counts[2]
+		and counts[0] != counts[2] and sizes[0] != sizes[1] and sizes[1] != sizes[2]
+		and not is_equal_approx(centers[1] - centers[0], centers[2] - centers[1]),
+		"trapped air varies in count, shape and spacing")
+	print("PANE_AIR width=", width, " centers=", centers, " radii=", sizes, " beads=", counts)
+
+
+func _check_join(start: Vector2, finish: Vector2, site: String) -> void:
+	var deck := Node2D.new()
+	add_child(deck)
+	Bridge.bridge(deck, start, finish)
+	var a: Bridge = deck.get_child(0)
+	var b: Bridge = deck.get_child(1)
+	for pane: Bridge in deck.get_children():
+		var face := pane.visual
+		var box := pane.collision.shape.get_rect()
+		var sensor := pane.trigger.get_child(0) as CollisionShape2D
+		for pocket in pane._pockets:
+			_expect(pocket.center.x > pocket.radii.x and pocket.center.x + pocket.radii.x < pane.span,
+				site + " bubbles cannot hang over a broken joint")
+		_expect(face.texture == IceSkin.GLASS and face.vertex_colors[0] == IceSkin.SURFACE
+			and face.vertex_colors[-1] == IceSkin.DEPTH, site + " shares the thin ice palette")
+		_expect(pane.collision.one_way_collision and face.polygon[0].is_equal_approx(box.position)
+			and face.polygon[1].is_equal_approx(box.position + Vector2.RIGHT * box.size.x)
+			and is_equal_approx(sensor.shape.get_rect().size.x, box.size.x + 4),
+			site + " ice fits its one-way surface and sensor")
+	_expect(a.visual.to_global(a.visual.polygon[0]).distance_to(start) < 0.01
+		and b.visual.to_global(b.visual.polygon[1]).distance_to(finish) < 0.01
+		and a.visual.to_global(a.visual.polygon[2]).distance_to(b.visual.to_global(b.visual.polygon[-1])) < 0.01
+		and a.visual.uv[2].is_equal_approx(b.visual.uv[-1]), site + " continuous slope, belly and grain")
+	deck.free()
