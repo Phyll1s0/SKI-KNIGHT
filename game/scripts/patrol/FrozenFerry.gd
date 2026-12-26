@@ -117,6 +117,17 @@ func _sheet(rider: CharacterBody2D, a: Vector2, b: Vector2, room_title: String) 
 	pane._skin.draw.connect(func() -> void:
 		glass.self_modulate.a = 0.59 * (1.0 - smoothstep(0.0, Ice.SPLIT, pane.pressure))
 	)
+	if not _island.is_empty():
+		# Repeat the ground sample on the high shoulder before it scrolls
+		# away. The west shard leaves with its pane when the plank lands.
+		var west := a == _west_bank[-1]
+		var bank := _west_bank if west else _east_bank
+		var x := bank[0].x + 223 if west else bank[-1].x - 208
+		var foot := Land.foot(bank, x)
+		var shard := Art.piece(pane, Art.FLOE, foot - a + Vector2.DOWN * 7, 39 if west else 42, -3)
+		shard.name = "BankShard"
+		shard.rotation = (Land.foot(bank, x + 46) - Land.foot(bank, x - 46)).angle()
+		shard.flip_h = west
 	return pane
 
 
