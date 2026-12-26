@@ -84,7 +84,7 @@ func _physics_process(dt: float) -> void:
 		if _loaded and continuous and _direction * _rider.velocity.x > 0.0 and (
 				(_direction == 1 and foot.x >= span) or (_direction == -1 and foot.x <= 0)):
 			crossed.emit(_direction)
-			_note("cross")
+			_note("crossed")
 		if pressure > 0.0:
 			pressure = move_toward(pressure, 0.0, dt * 1.45)
 			_update_phase()
@@ -96,8 +96,7 @@ func _physics_process(dt: float) -> void:
 
 
 func _note(event: String) -> void:
-	if StoryLogManager.has_method("record_terrain"):
-		StoryLogManager.call("record_terrain", "thin_ice", _place, event)
+	StoryLogManager.record_terrain("thin_ice", _place, event)
 
 
 func _bearing(x: float) -> bool:
@@ -116,8 +115,7 @@ func _cross_seam() -> void:
 		return
 	var speed := absf(_rider.velocity.x)
 	if speed > 145:
-		var wax := EquipmentManager.refit_rank(EquipmentManager.Slot.SNOWBOARD)
-		var loss := SEAM * (1.0 - wax * 0.15)
+		var loss := SEAM * EquipmentManager.runner_drag()
 		_rider.velocity.x = signf(_rider.velocity.x) * maxf(145, speed - loss)
 
 

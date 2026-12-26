@@ -37,8 +37,12 @@ func _run() -> void:
 	_expect(panes.size() == 2 and panes[0].span == 200 and panes[1].span == 240 and (
 		panes[1].position.x - panes[0].position.x == 580), "two panes with a 380 px stop")
 	for way in [1, -1]:
+		StoryLogManager.snow_notes.pages.clear()
 		var low := await _run_line(way, false)
+		_expect(not StoryLogManager.snow_notes.pages.has("thin_ice"), "no discovery from below")
 		var high := await _run_line(way, true)
+		var page: Dictionary = StoryLogManager.snow_notes.pages.get("thin_ice", {})
+		_expect(page.get("events", []) == ["crossed"] and page.get("site") == room.name, "ferry postscript")
 		print("FERRY SAVED dir=", way, " seconds=", (low - high) / 60.0)
 		_expect(high < low, "clean line saves the climb in either direction")
 		await _fall(way)

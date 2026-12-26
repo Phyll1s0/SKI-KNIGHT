@@ -188,6 +188,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 					attach_load(task)
 	Depth.dress(self, rider, route, book.chapter, activities, _under_cover())
 	preload("res://scripts/patrol/SnowDistricts.gd").dress(self, cutaway.material)
+	preload("res://scripts/patrol/Cornice.gd").build(self)
 	_process(0.0)
 
 

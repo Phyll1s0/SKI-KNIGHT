@@ -113,11 +113,8 @@ func _paint() -> void:
 func _seam_contrast(gap: Vector2) -> float:
 	if gap.y > 0 or gap.length_squared() > 360.0 * 360.0:
 		return 0.0
-	var slot := EquipmentManager.Slot.GOGGLES
-	if not EquipmentManager.has_equipment(slot):
-		return 0.0
-	var radius := 160.0 + 100.0 * EquipmentManager.refit_rank(slot)
-	if gap.length() > radius or not get_viewport_rect().has_point(get_global_transform_with_canvas().origin):
+	var radius := EquipmentManager.reading_range()
+	if radius <= 0 or gap.length() > radius or not get_viewport_rect().has_point(get_global_transform_with_canvas().origin):
 		return 0.0
 	var ray := PhysicsRayQueryParameters2D.create(_rider.global_position, global_position + Vector2.UP * 3,
 			1, [_rider.get_rid()])
@@ -191,5 +188,4 @@ func _landed(_descent: float) -> void:
 
 
 func _record(event: String) -> void:
-	if StoryLogManager.has_method("record_terrain"):
-		StoryLogManager.call("record_terrain", "cornice", _wing.route.name, event)
+	StoryLogManager.record_terrain("cornice", _wing.route.name, event)

@@ -2,7 +2,6 @@ extends Node2D
 
 const Art := preload("res://scripts/patrol/FrozenFerryArt.gd")
 const GLASS := preload("res://assets/generated/terrain/glacier_cracked_surface.png")
-const GOGGLES := EquipmentManager.Slot.GOGGLES
 
 var span: float
 var origin := 0.0
@@ -39,15 +38,13 @@ func read_tracks(rider: CharacterBody2D, foot: Vector2) -> void:
 	var range_px := 0.0
 	var aim := Vector2(clampf(foot.x, 0, span), -6)
 	var distance := aim.distance_to(foot)
-	if foot.y < 12 and distance <= 360 and not rider.is_traversing_depth() and (
-			EquipmentManager.has_equipment(GOGGLES) and
+	var reach := EquipmentManager.reading_range()
+	if foot.y < 12 and distance < reach and not rider.is_traversing_depth() and (
 			get_viewport_rect().has_point(get_global_transform_with_canvas() * aim)):
-		var reach := 160.0 + 100.0 * EquipmentManager.refit_rank(GOGGLES)
-		if distance < reach:
-			var view := PhysicsRayQueryParameters2D.create(rider.global_position, to_global(aim), 1,
-					[rider.get_rid()])
-			if get_world_2d().direct_space_state.intersect_ray(view).is_empty():
-				range_px = reach
+		var view := PhysicsRayQueryParameters2D.create(rider.global_position, to_global(aim), 1,
+				[rider.get_rid()])
+		if get_world_2d().direct_space_state.intersect_ray(view).is_empty():
+			range_px = reach
 	if glint != range_px or (glint > 0 and foot.distance_squared_to(_eye) > 36):
 		glint = range_px
 		_eye = foot

@@ -95,6 +95,7 @@ func _finish(label: String) -> void:
 
 
 func _descend(id: String) -> void:
+	StoryLogManager.snow_notes.pages.clear()
 	await _start(id, -925)
 	for tick in 240:
 		if _along() >= -26: break
@@ -118,10 +119,13 @@ func _descend(id: String) -> void:
 		await get_tree().physics_frame
 	_expect(loaded >= 0 and abs(released - loaded - 36) <= 1, id + " release timing")
 	_expect(bent > 9 and not lip._sheltered, id + " follow the bend before the note")
+	var page: Dictionary = StoryLogManager.snow_notes.pages.get("cornice", {})
+	_expect(page.get("site") == hill.route.name and page.get("events", []) == [], id + " at the lip")
 	await _frames(42)
 	var foot := Land.foot(hill.ground, rider.position.x)
 	_expect(lip._sheltered and rider.is_on_floor() and absf(rider.position.y + 24 - foot.y) < 3,
 			id + " missed lee landing")
+	_expect(page.get("events", []) == ["shelter"], id + " shelter postscript")
 	# Pass up through the missing shelf on the very tick it wants to reform.
 	await _frames(43)
 	Input.action_press("jump")
