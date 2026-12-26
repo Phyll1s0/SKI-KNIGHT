@@ -6,14 +6,22 @@ uniform sampler2D firn : source_color, filter_linear;
 uniform float blend;
 uniform bool anchored_strata = false;
 uniform sampler2D district_strata : source_color, filter_linear;
-uniform vec2 district = vec2(-1.0);
-uniform vec2 crust = vec2(0.064, 0.008);
+// Atlas cell and snow profile. Interpolate the two samples, not the cell IDs.
+uniform vec4 district = vec4(-1.0, -1.0, 0.064, 0.008);
+uniform vec4 next_district = vec4(0.0);
+uniform vec2 divide = vec2(0.0);
+uniform float strength = 0.87;
 uniform vec2 underpass = vec2(-512.0);
+varying float east;
 varying float behind;
 varying vec2 rock_edge;
 varying vec2 gallery; // underside opacity and ambient light
 void vertex() {
 	rock_edge = vec2(COLOR.r, VERTEX.y);
+	east = 0.0;
+	if (divide.y > divide.x) {
+		east = smoothstep(divide.x, divide.y, VERTEX.x);
+	}
 	gallery = COLOR.gb;
 	// Recede only where a raised lip would cross the rider's silhouette.
 	// When riding on the lip, both skis stay on unshaded snow.
@@ -28,12 +36,21 @@ void vertex() {
 
 // Each atlas cell has a painted overlap. Blend it on both axes so ridges
 // and mineral seams can continue through valleys of any depth.
-vec3 strata_row(vec2 p) {
-	vec2 uv = (district + 0.016 + 0.8 * p) * vec2(0.5, 1.0 / 3.0);
+vec3 strata_row(vec2 p, vec2 tile) {
+	vec2 uv = (tile + 0.016 + 0.8 * p) * vec2(0.5, 1.0 / 3.0);
 	vec3 face = texture(district_strata, uv).rgb;
 	if (p.x < 0.2) {
 		vec3 west = texture(district_strata, uv + vec2(0.4, 0.0)).rgb;
 		face = mix(west, face, smoothstep(0.0, 0.2, p.x));
+	}
+	return face;
+}
+
+vec3 strata(vec2 cell, vec2 tile) {
+	vec3 face = strata_row(cell, tile);
+	if (cell.y < 0.2) {
+		vec3 above = strata_row(cell + vec2(0.0, 1.0), tile);
+		face = mix(above, face, smoothstep(0.0, 0.2, cell.y));
 	}
 	return face;
 }
@@ -66,6 +83,7 @@ void fragment() {
 	if (anchored_strata) { layer *= 1.0 - 0.82 * smoothstep(0.13, 0.54, d); }
 	stone = mix(stone, section * rock_tint, layer);
 	float x = UV.x * 895.0;
+	vec2 crust = mix(district.zw, next_district.zw, east);
 	float melt = crust.x + crust.y * (sin(x * 0.053) + 0.5 * cos(x * 0.13));
 	if (district.x >= 0.0) {
 		// Keep the safety shoulders snowy. Below that edge the same rock
@@ -75,16 +93,15 @@ void fragment() {
 		// d is a compressed depth for the snowcap, not a distance below it.
 		float vertical = rock_edge.y / 385.0 + 0.09 * sin(UV.x * 4.9) + 0.037 * UV.x;
 		vec2 cell = fract(vec2(along, vertical));
-		vec3 face = strata_row(cell);
-		if (cell.y < 0.2) {
-			vec3 above = strata_row(cell + vec2(0.0, 1.0));
-			face = mix(above, face, smoothstep(0.0, 0.2, cell.y));
+		vec3 face = strata(cell, east >= 1.0 ? next_district.xy : district.xy);
+		if (east > 0.0 && east < 1.0) {
+			face = mix(face, strata(cell, next_district.xy), east);
 		}
 		// Break up the snowpack on the exposed side of the pass. The first
 		// centimetres always stay white until a real riding surface takes over.
 		melt = max(0.031, melt + 0.44 * crust.y * sin(along * 36.0));
 		float buried = smoothstep(melt + 0.012, melt + 0.13, cut);
-		stone.rgb = mix(stone.rgb, face * rock_tint.rgb, 0.87 * buried);
+		stone.rgb = mix(stone.rgb, face * rock_tint.rgb, strength * buried);
 	}
 	float shade = smoothstep(0.002, 0.009, d) * (1.0 - smoothstep(0.009, 0.024, d));
 	// A wind-cut snowpack over the rock, not a second ledge.
@@ -93,8 +110,8 @@ void fragment() {
 	vec3 packed = mix(powder, vec3(0.30, 0.49, 0.65), 0.46 * shade);
 	vec3 crest = mix(packed, vec3(0.96, 0.99, 1.0), 1.0 - smoothstep(0.003, 0.009, d));
 	float y = rock_edge.y;
-	float strata = 0.42 + 0.15*sin(y*0.035) + 0.095*sin(y*0.097) + 0.04*cos(y*0.43);
-	float edge = smoothstep(0.0,0.28,d)*strata;
+	float seam = 0.42 + 0.15*sin(y*0.035) + 0.095*sin(y*0.097) + 0.04*cos(y*0.43);
+	float edge = smoothstep(0.0,0.28,d)*seam;
 	float coverage = smoothstep(edge-0.06,edge+0.03,rock_edge.x+0.04);
 	float bevel = smoothstep(edge,edge+0.18,rock_edge.x);
 	crest = mix(crest, vec3(0.14,0.32,0.48), behind * 0.71);

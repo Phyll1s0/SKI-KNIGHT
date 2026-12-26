@@ -4,17 +4,11 @@ const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 const Wake := preload("res://scripts/patrol/TrailWake.gd")
 const Land := preload("res://scripts/patrol/Relief.gd")
 const Quarry := preload("res://scripts/patrol/QuarryRig.gd")
-const WIND := 5
+const Strata := preload("res://scripts/systems/SnowStrata.gd")
+const WIND := Strata.WIND
 const LENGTH := {
 	Patch.POWDER: 690.0, Patch.ICE: 820.0, Patch.TRACK: 1010.0,
 	Patch.SCREE: 398.0, Patch.SLUSH: 520.0,
-}
-# Thickness and irregularity of the firm snow above the regional bedrock.
-# A white edge still means it is safe to stop, even over frozen ground.
-const CRUST := {
-	Patch.POWDER: Vector2(0.106, 0.038), Patch.ICE: Vector2(0.064, 0.004),
-	Patch.TRACK: Vector2(0.061, 0.009), Patch.SCREE: Vector2(0.041, 0.021),
-	Patch.SLUSH: Vector2(0.054, 0.016), WIND: Vector2(0.078, 0.018),
 }
 
 # One geology per catchment, not one random strip per bend. The same spine
@@ -149,12 +143,7 @@ static func dress(wing: Node2D, material: ShaderMaterial) -> void:
 	var kind := terrain(room.id)
 	if kind < 0:
 		return
-	var rock := kind
-	if kind == Patch.TRACK and room.chapter != 1:
-		rock = Patch.ICE if room.chapter == 2 else Patch.SCREE
-	material.set_shader_parameter("district", Vector2(rock % 2, floori(rock / 2.0)))
-	material.set_shader_parameter("crust", CRUST[kind])
-	material.set_shader_parameter("district_strata", preload("res://assets/generated/terrain/district_strata.webp"))
+	Strata.district(material, kind, room.chapter)
 	var strips: Array[Vector2] = []
 	for patch in wing.rider.snow_patches:
 		if patch.get_parent() == wing and patch.bed == room.ground:
