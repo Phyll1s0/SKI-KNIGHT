@@ -208,7 +208,8 @@ gold_reward = 8
 [node name="PassRunout" type="StaticBody2D" parent="."]
 
 [node name="Shape" type="CollisionPolygon2D" parent="PassRunout"]
-polygon = PackedVector2Array(2200,680, 2270,680, 2310,677, 2350,680, 2400,699, 2470,729, 2522,741, 2560,742, 2620,725, 2690,697, 2740,686, 2815,681, 2910,690, 2970,681, 3040,680, 3040,1160, 2200,1160)
+; The entire shoulder from the medicine box to the cedar trail is turnable snow.
+polygon = PackedVector2Array(2200,680, 2270,680, 2310,677, 2350,680, 2400,699, 2470,729, 2522,741, 2560,742, 2620,725, 2690,689, 2740,686, 2815,681, 2910,684, 2970,681, 3040,680, 3040,1160, 2200,1160)
 
 [node name="Visual" type="Polygon2D" parent="PassRunout"]
 z_index = -2

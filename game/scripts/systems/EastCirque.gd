@@ -85,8 +85,17 @@ func _ready() -> void:
 func fit_bench(player: CharacterBody2D) -> void:
 	const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 	const Flag := preload("res://scripts/systems/CoursePennant.gd")
-	var shelf := PackedVector2Array(BENCH)
-	Patch.place(self, player, shelf, 4104, 625, Patch.ICE)
+	# Follow the same split as the collision: the breakable middle never
+	# inherits the western ice. Missing the high jump lands in the drift.
+	var west := PackedVector2Array(BENCH.slice(0, 4))
+	var east := PackedVector2Array(BENCH.slice(4))
+	Patch.place(self, player, west, 4080, 670, Patch.ICE, true).z_index = -1
+	Patch.place(self, player, PackedVector2Array(RIDGE_W), 4705, 390, Patch.ICE, true).z_index = -1
+	Patch.place(self, player, east, 5060, 740, Patch.POWDER, true).z_index = -1
+	var basin := PackedVector2Array(VALLEY)
+	Patch.place(self, player, basin, 4340, 680, Patch.POWDER).z_index = -1
+	# The chimney and the return post both have a full snow approach.
+	Patch.place(self, player, basin, 7025, 470, Patch.ICE).z_index = -1
 	for x in [3840, 4320, 4780, 5290]:
 		var flag := Flag.new()
 		flag.position = Vector2(x, _height(BENCH, x))
