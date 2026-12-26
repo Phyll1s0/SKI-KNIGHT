@@ -7,7 +7,7 @@ const Circuit := preload("res://scripts/patrol/RidgeCircuit.gd")
 const Lip := preload("res://scripts/patrol/Cornice.gd")
 const Player := preload("res://scenes/player/Player.tscn")
 const BENDS := {"long_gaze": 3, "blue_rise": 3, "split_bark": 4}
-const TAKEOFFS := {"early": -64, "tap": -64, "wind": -380, "late": 306, "backjump": 560}
+const TAKEOFFS := {"early": -64, "tap": -64, "flick": -64, "wind": -380, "late": 306, "backjump": 560}
 
 var book := Book.new()
 var hill: Hill
@@ -32,7 +32,7 @@ func _run() -> void:
 		await _descend(id)
 		await _cross(id, "low")
 		await _cross(id, "early")
-	for move in ["coast", "late", "return", "backjump", "tap", "wind"]:
+	for move in ["coast", "late", "return", "backjump", "tap", "flick", "wind"]:
 		await _cross("blue_rise", move)
 	await _turn_over_gap()
 	for message in failures: push_error(message)
@@ -147,6 +147,7 @@ func _cross(id: String, move: String) -> void:
 	await _start(id, start)
 	var label := id + " " + move
 	var jump := -1
+	var hold := 3 if move == "tap" else 36
 	var sprung := false
 	var bent := false
 	var high := false
@@ -159,18 +160,30 @@ func _cross(id: String, move: String) -> void:
 		if jump < 0 and TAKEOFFS.has(move):
 			var target: float = TAKEOFFS[move]
 			if (returning and along < target) or (not returning and along > target):
-				Input.action_press("jump")
+				if move == "flick":
+					# A gamepad tap can fit between two physics steps on a slow display.
+					for down in [true, false]:
+						var button := InputEventJoypadButton.new()
+						button.button_index = JOY_BUTTON_A
+						button.pressed = down
+						Input.parse_input_event(button)
+					Input.flush_buffered_events()
+				else:
+					Input.action_press("jump")
 				jump = tick
-		if jump >= 0 and tick == jump + (3 if move == "tap" else 36):
+		if jump >= 0 and tick == jump + hold:
 			Input.action_release("jump")
+		if move == "flick" and jump >= 0 and tick == jump + 2:
+			_expect(not rider.is_on_floor() and rider.velocity.y < -140 and rider.velocity.y > -340,
+					"gamepad flick must remain a short jump")
 		if rider.is_on_floor() and along > 500 and along < 730:
 			high = high or Land.foot(hill.ground, rider.position.x).y - (rider.position.y + 24) > 42
 		bent = bent or lip.phase != Lip.Phase.REST
 		sprung = sprung or hill.activities.any(func(a): return a.kind == "spring" and a.obj._caught)
 		await get_tree().physics_frame
 	_expect(finished and not lip._sheltered, label + " blocked or false shelter")
-	_expect(bent == (move in ["late", "coast", "return"]), label + " false or missed pressure")
-	_expect(sprung == (id == "blue_rise" and move in ["early", "tap", "wind"]), label + " wrong wind")
+	_expect(bent == (move in ["late", "coast", "return", "flick"]), label + " false or missed pressure")
+	_expect(sprung == (id == "blue_rise" and move in ["early", "tap", "flick", "wind"]), label + " wrong wind")
 	if id == "blue_rise" and not returning:
 		_expect(high == (move in ["early", "wind"]), label + " wrong landing")
 	await _finish(label)
