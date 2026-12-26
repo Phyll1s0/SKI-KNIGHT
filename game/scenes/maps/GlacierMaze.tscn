@@ -323,11 +323,13 @@ log_source = "封冰档案室"
 note_text = "第一道锁从来不是为了阻拦回家的人。\n它细听每一道切过雪面的板痕，确认山腹里的白夜没有学会模仿骑士的脚步。"
 signature_text = "—— 第一锁封存档案"
 
+; The patrol gallery ends at 2414. Leave a real drop to the flume
+; before the level takeoff to the archive, not a four-pixel opening.
 [node name="HighExitStepA" type="StaticBody2D" parent="."]
-position = Vector2(2446, 291)
+position = Vector2(2480, 266)
 z_index = -1
 script = ExtResource("ridge")
-profile = PackedVector2Array(0,0, 60,0, 106,-5, 150,-14, 176,-21, 242,-21, 263,-26, 287,-44, 308,-55)
+profile = PackedVector2Array(0,0, 40,0, 72,2, 116,4, 142,4, 208,4, 229,-1, 253,-19, 274,-30)
 stone = 2
 thickness = 36.0
 
@@ -541,7 +543,8 @@ detect_range = 168.0
 pounce_windup = 0.46
 
 [node name="FlumeScout" parent="." instance=ExtResource("scout")]
-position = Vector2(2320, 553)
+position = Vector2(2218, 556)
+detect_range = 144.0
 
 [node name="PassScout" parent="." instance=ExtResource("scout")]
 position = Vector2(7580, 508)

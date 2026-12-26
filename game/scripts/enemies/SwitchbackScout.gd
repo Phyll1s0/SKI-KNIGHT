@@ -10,6 +10,7 @@ const SOLES := [Vector2(228,447),Vector2(242,446),Vector2(260,446),
 const BRACE_TIME := 0.50
 const BRAKE_TIME := 0.47
 const LEASH := 262.0
+@export var detect_range := 229.0
 var state := Beat.GLIDE
 var second := false
 var runout := 0.0
@@ -45,7 +46,7 @@ func _act(dt: float) -> void:
 		Beat.GLIDE:
 			face = RULES.patrol_direction(self, face, 66.0)
 			speed = face * 45.0
-			if age >= 0.44 and is_on_floor() and absf(rider.global_position.y-global_position.y) < 78 and _has_target(229):
+			if age >= 0.44 and is_on_floor() and absf(rider.global_position.y-global_position.y) < 78 and _has_target(detect_range):
 				_enter(Beat.BRACE)
 				speed = 0.0
 		Beat.BRACE:

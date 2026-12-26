@@ -124,6 +124,11 @@ func _run() -> void:
 	Input.action_press("move_left")
 	for i in 1100:
 		await get_tree().physics_frame
+		if not is_instance_valid(p) or p._is_dead:
+			Input.action_release("move_left")
+			push_error("The reverse delivery killed the rider before the finish")
+			get_tree().quit(1)
+			return
 		if p.position.x<393 or GameManager.has_story_flag("glacier_speed_route_complete"):
 			break
 	Input.action_release("move_left")

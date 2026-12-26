@@ -235,6 +235,16 @@ func _cirque(map: Node2D) -> void:
 	_expect(absf(rider.position.x - dock.x) < 18 and rider.is_on_floor()
 			and is_zero_approx(rider.velocity.x) and InteractionFocus.focused == basket,
 			"turn on snow at the basket without a skill: " + str(rider.position))
+	# The drop beside the archive is a route, not a pixel-perfect trick.
+	# Straddle the centreline and test both edges with real ski collisions.
+	for x in [2434, 2448, 2460]:
+		rider.travel_rescue_passage(Vector2(x, 245))
+		var before_drop := GameManager.player_hp
+		Input.action_press("brake")
+		await _frames(62)
+		Input.action_release("brake")
+		_expect(rider.is_on_floor() and GameManager.current_room_id == "weigh_east_flume"
+				and GameManager.player_hp == before_drop, "no fall, ambush or snag at %d: %s" % [x, rider.position])
 
 
 func _lip(parent: Node2D, bed: PackedVector2Array, x: float, way: float) -> void:

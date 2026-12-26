@@ -6,7 +6,7 @@ const RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const PLACES := {
 	"CrestFalcon": ["SnowyPeak", Vector2(1940,326)],
 	"StairFalcon": ["SnowyPeak", Vector2(1555,724)],
-	"FlumeScout": ["GlacierMaze", Vector2(2170,535)],
+	"FlumeScout": ["GlacierMaze", Vector2(2080,531)],
 	"PassScout": ["GlacierMaze", Vector2(7420,513)],
 	"CrystalShell": ["IceCave", Vector2(1785,973)],
 	"RiverShell": ["IceCave", Vector2(2660,1567)],

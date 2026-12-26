@@ -13,7 +13,7 @@ const TRAILS := {
 	"GlacierMaze": [
 		["WeighhouseCat",Vector2(1812,764),284],
 		["GalleryMoth",Vector2(1735,238),164],
-		["FlumeScout",Vector2(2170,535),162],
+		["FlumeScout",Vector2(2080,531),162],
 		["GlacierGuard",Vector2(2075,234),185],
 	],
 	"BlizzardHighlands": [
