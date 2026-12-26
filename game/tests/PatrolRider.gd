@@ -266,6 +266,18 @@ func ride_winch(trace: Dictionary) -> void:
 	_fail("missed return lift in " + map.active.route.id)
 
 
+func mail_hoist(trace: Dictionary) -> void:
+	const Terrain := preload("res://scripts/patrol/Relief.gd")
+	var dock := Terrain.foot(trace.near, trace.heel.x)
+	trip._hold([])
+	for tick in 230:
+		await trip._frames(1)
+		var here: Vector2 = p.position - map.active.route.origin + Vector2.DOWN * 24
+		if p.is_on_floor() and absf(here.y - dock.y) < 7 and absf(here.x - dock.x) < 74:
+			return
+	_fail("missed the postal hoist at " + str(p.position))
+
+
 func climb_turn(trace: Dictionary) -> void:
 	if failed: return
 	var hill: Node2D = map.active
@@ -276,6 +288,9 @@ func climb_turn(trace: Dictionary) -> void:
 		return
 	await coast(trace.heel.x)
 	if failed: return
+	if trace.mail:
+		await mail_hoist(trace)
+		return
 	trip._hold([KEY_SPACE])
 	for tick in 115:
 		await trip._frames(1)
@@ -423,7 +438,7 @@ func pine() -> void:
 	if complete:
 		await sawmill()
 	await door("sled_shop")
-	await guard("post_courier_relief")
+	await guard("post_courier_relief", -1)
 	await use("post_sled_runner")
 	await door("post_yard")
 	await use("post_sled_away")
@@ -496,12 +511,15 @@ func rime() -> void:
 		await use("lamp_glove")
 		await door("flood_lamp")
 	await door("standpipe")
-	await guard("rime_pipe_watch")
+	await guard("rime_pipe_watch", -1)
 	await use("rime_gauge")
 	await door("head_gate")
 	await use("rime_inlet")
-	await door("horsehead")
+	await door("wheel_loft")
 	await use("rime_raised")
+	if complete:
+		await door("horsehead")
+		await door("wheel_loft")
 	await door("spill_ice")
 	await door("rime_flume")
 	await door("vent_gorge")

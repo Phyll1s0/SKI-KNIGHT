@@ -30,6 +30,7 @@ static func bend(book, room: Dictionary, next: Dictionary, side: int, art: int,
 	room.ground = book._station_sill(room.ground, edge - side * WINCH)
 	var low := Land.foot(room.ground, edge - side * WINCH)
 	var key: String = "turn_" + room.id
+	var mail: bool = book.chapter == 1
 	var near: PackedVector2Array
 	var far: PackedVector2Array
 	if down:
@@ -39,6 +40,15 @@ static func bend(book, room: Dictionary, next: Dictionary, side: int, art: int,
 		far = _rail(room, book.tile, side, [
 			Vector2(1200, 444), Vector2(1350, 443), Vector2(1520, 419),
 			Vector2(1870, 419), Vector2(1970, 409), Vector2(2490, 409)])
+	elif mail:
+		# The first fold teaches the reversal without a jump. Stay on
+		# the hoist to the top, then ski west over a single shoulder.
+		near = _rail(room, book.tile, side, [
+			Vector2(27, 594), Vector2(468, 594), Vector2(652, 579), Vector2(968, 526),
+			Vector2(1110, 514), Vector2(1490, 530), Vector2(1850, 530),
+			Vector2(1990, 514), Vector2(2400, 514)])
+		far = near
+		room.lifts.append([heel, Land.foot(near, heel.x)])
 	else:
 		# Let a missed leap land on the bank below the split, not at the
 		# bottom of the shaft. It never reaches the gate in one jump.
@@ -53,10 +63,16 @@ static func bend(book, room: Dictionary, next: Dictionary, side: int, art: int,
 		# Carry even a released jump to the lip. Leaving the wind short
 		# made a two-tick difference decide between the deck and a long fall.
 		room.drafts.append([heel, Land.foot(near, heel.x) + Vector2.DOWN * 11])
+	# A fast line can coast over the first glacial notch. Stopping
+	# cracks the thin middle, with the sheltered bank still below it.
+	var glaze: bool = room.id == "flood_lamp"
+	if glaze:
+		var crossing := PackedVector2Array([far[-1], near[0]])
+		room.decks.append({"surface":crossing, "tile":book.tile, "fracture":true})
 	var door := Land.foot(far, edge - side * PORT)
 	var top := Land.foot(far, low.x)
 	room.lifts.append([low, top, key])
-	room.switchback = {"side":side, "down":down, "flag":key, "door":door,
+	room.switchback = {"side":side, "down":down, "mail":mail, "glaze":glaze, "flag":key, "door":door,
 			"heel":heel, "low":low, "high":top, "near":near, "far":far}
 	var peer: Vector2 = book.base(next, book.RIGHT if side > 0 else book.LEFT)
 	var options := {"landmark":art} if art >= 0 else {}
@@ -78,7 +94,7 @@ static func fit(hill) -> void:
 		# moving mine veil, before committing to either drop.
 		_wick(hill, trace.near, trace.near[0 if trace.side > 0 else -1].x + trace.side * 401)
 		_wick(hill, hill.ground, trace.heel.x - trace.side * 116)
-	else:
+	elif not trace.mail:
 		var rim: Vector2 = trace.near[0 if trace.side > 0 else -1]
 		_wick(hill, trace.near, rim.x + trace.side * 83)
 

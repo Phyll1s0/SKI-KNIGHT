@@ -322,10 +322,10 @@ func _init() -> void:
 	connect_route(post_yard, 3, timber_cut, LEFT, "", "",
 			{"landmark": Arch.MILL, "buffer_until": "post_sled_away"})
 	marked_pass(timber_cut, turn_basin, Arch.LARCH)
-	marked_pass(turn_basin, sled_shop, Arch.SHOP)
+	preload("res://scripts/patrol/FoldedPass.gd").bend(self, turn_basin, sled_shop, 1, Arch.SHOP)
 	connect_route(
 		sled_shop,
-		RIGHT,
+		LEFT,
 		post_yard,
 		1,
 		"post_sled_runner",
@@ -357,7 +357,7 @@ func _init() -> void:
 			"height": 125
 		}
 	)
-	stop(sled_shop, 4, "guard", "post_courier_relief", "", {"actor": "BellCourier", "at": 0.325})
+	stop(sled_shop, 4, "guard", "post_courier_relief", "", {"actor": "BellCourier", "at": 0.675})
 	stop(sled_shop, 4, "relic", "post_sled_runner", "", {"camp": true})
 	stop(
 		forage,

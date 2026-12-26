@@ -4,6 +4,7 @@ extends "res://tests/SpineWeaveAudit.gd"
 # Only the upstream part is provided by the fixture: the skier must operate
 # the control, take the original wind / lift, and open both ends on skis.
 const DRIVES := [
+	["RimeWorks", "horsehead", "wheel_loft", "head_gate", "spill_ice"],
 	["WindAbbey", "weather_tower", "wind_clutch", "sail_spindle", "storm_walk"],
 	["ChimeFault", "empty_cage", "chain_drum", "clockwell", "undertone"],
 ]

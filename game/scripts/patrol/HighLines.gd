@@ -9,7 +9,7 @@ const BENDS := {
 	"post_yard": 5, "timber_cut": 3, "turn_basin": 2, "sled_shop": 1,
 	"post_incline": 0, "forage": 4, "wind_fir": 6, "white_mail": 5,
 	"rime_tail": 4, "horsehead": 2, "shingle": 3, "flood_lamp": 3, "standpipe": 1,
-	"head_gate": 1, "spill_ice": 4, "rime_flume": 5, "vent_gorge": 3, "loop_pool": 5, "silt_mouth": 2,
+	"head_gate": 1, "wheel_loft": 3, "spill_ice": 4, "rime_flume": 5, "vent_gorge": 3, "loop_pool": 5, "silt_mouth": 2,
 	"nunatak": 3, "weather_tower": 4, "lee_breach": 3, "slack_hall": 3, "wind_vane_room": 1,
 	"canvas_gully": 4, "window_return": 1, "sail_spindle": 3, "wind_clutch": 3, "storm_walk": 6,
 	"singing_roof": 2, "wake_arch": 1,

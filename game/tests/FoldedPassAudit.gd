@@ -17,12 +17,27 @@ func _run() -> void:
 				if gate.has("turn"):
 					await _turn(area, book, room, gate)
 	_hold([])
-	_expect(trips == 4, "missing hairpin tests: %d" % trips)
+	_expect(trips == 7, "missing hairpin tests: %d" % trips)
 	for problem in failures:
 		push_error(problem)
 	if failures.is_empty():
 		print("FOLDED_PASS_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+
+# A rider who stepped off the ascending car can still summon it from
+# below. No new respawn, travel flag or brake tap is needed.
+func _recall_post(guide, room: Dictionary) -> bool:
+	var trace: Dictionary = room.switchback
+	var dock := Book.Land.foot(trace.near, trace.heel.x)
+	_hold([])
+	await _frames(104)
+	if not rider.is_on_floor() or (rider.position - room.origin + BOOTS).distance_to(dock) > 80:
+		return _miss("the hoist carried a waiting skier back down")
+	rider.travel_rescue_passage(room.origin + trace.heel + Vector2.UP * 28)
+	await _frames(8)
+	await guide.mail_hoist(trace)
+	return not guide.failed
 
 
 func _missed_lip(guide, room: Dictionary) -> bool:
@@ -38,7 +53,12 @@ func _missed_lip(guide, room: Dictionary) -> bool:
 	var rim: Vector2 = trace.near[0 if trace.side > 0 else -1]
 	await guide.coast(rim.x + trace.side * 56)
 	if guide.failed: return false
-	_hold([KEY_A if trace.side > 0 else KEY_D])
+	if trace.glaze:
+		await guide.coast(rim.x - trace.side * 82)
+		if guide.failed: return false
+		_hold([KEY_S])
+	else:
+		_hold([KEY_A if trace.side > 0 else KEY_D])
 	var air := false
 	for tick in 120:
 		await _frames(1)
@@ -78,9 +98,10 @@ func _turn(area: String, book: Book, room: Dictionary, gate: Dictionary) -> void
 			_miss("early lift bypass")
 			return
 		guide.attach(self, false)
-		if not await _missed_lip(guide, room): return
+		if not trace.mail and not await _missed_lip(guide, room): return
 		await guide.climb_turn(trace)
 		if guide.failed: return
+		if trace.mail and not await _recall_post(guide, room): return
 		await guide.coast(trace.door.x)
 		if guide.failed or not await _cross(other.id) or not await _cross(room.id): return
 	if guide.failed: return

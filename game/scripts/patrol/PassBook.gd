@@ -431,6 +431,9 @@ func _shape(edge: Dictionary, i: int) -> void:
 			# ~73 px sideways before they descend. Let the cornice catch that turn.
 			var tip := high + Vector2.RIGHT * dir * (98 if sec.act == WINCH else 52)
 			var low := end + Vector2.DOWN * 56
+			# A one-way lip just above a switchback catches the capsule
+			# from below. Keep a full rider clear in either direction.
+			low.y = minf(low.y, Land.foot(bed, low.x).y - 64.0)
 			var shelf := Land.span(tip, low) if dir > 0 else Land.span(low, tip)
 			_deck(edge, shelf)
 			sec.landing = Land.foot(shelf, mid.x)
@@ -446,7 +449,7 @@ func _shape(edge: Dictionary, i: int) -> void:
 				var lip := high - Vector2.RIGHT * dir * 263 + Vector2.DOWN * rise * 0.5
 				if Land.foot(bed, lip.x).y > lip.y + 70.0:
 					_deck(edge, Land.span(lip - Vector2.RIGHT * 147, lip + Vector2.RIGHT * 147))
-			_runout(edge, end + Vector2.DOWN * 56, dir)
+			_runout(edge, low, dir)
 
 
 func _runout(edge: Dictionary, lip: Vector2, dir: int) -> void:

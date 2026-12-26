@@ -142,13 +142,13 @@ func _ride_patrol(scene: String, entry_x := 0) -> bool:
 	if not await _glide("timber_cut", KEY_A): return false
 	if not await _glide("turn_basin"): return false
 	if not await _glide("sled_shop"): return false
-	await trip.guard("post_courier_relief")
+	await trip.guard("post_courier_relief", -1)
 	await trip.use("post_sled_runner")
 	if trip.failed: return false
 	if not await _resume_post("sled_shop", "post_sled_runner"): return false
 	_expect(GameManager.has_story_flag("post_sled_runner") and not GameManager.has_story_flag("post_sled_away"),
 		"keep the runner without mending the sled")
-	if not await _glide("post_yard"): return false
+	if not await _glide("post_yard", KEY_A): return false
 	if resume:
 		var sill := rider.position
 		await _frames(180)
@@ -253,24 +253,29 @@ func _watercourse() -> bool:
 	await trip.use("rime_raised", false)
 	for target in ["shingle", "flood_lamp", "standpipe"]:
 		if not await _glide(target): return false
-	await trip.guard("rime_pipe_watch")
+	await trip.guard("rime_pipe_watch", -1)
 	await trip.use("rime_gauge")
 	if trip.failed or not await _resume_post("standpipe", "rime_gauge"): return false
-	if not await _glide("head_gate"): return false
+	if not await _glide("head_gate", KEY_A): return false
 	if not await _weir(true): return false
 	if not await _resume_post("head_gate", "rime_inlet"): return false
 	_expect(post.active.marks.rime_inlet.main.dial.visible, "barometer remains seated")
-	await trip.door("horsehead")
+	await trip.door("wheel_loft")
 	if trip.failed: return false
 	var wheel = post.active.marks.rime_raised.main
 	_expect(wheel.flow.get_shader_parameter("primed") and not wheel.running, "inlet primes the wheel")
 	await trip.use("rime_raised")
 	_expect(wheel.running, "wheel turns when engaged")
-	if not await _resume_post("horsehead", "rime_raised"): return false
+	if not await _resume_post("wheel_loft", "rime_raised"): return false
 	_expect(post.active.marks.rime_raised.main.running, "the wheel still turns after continuing")
+	await trip.door("horsehead")
+	if trip.failed: return false
+	_expect(post.active.marks.rime_raised.main.running, "the valley receives the same flow")
+	await trip.door("wheel_loft")
 	await trip.door("spill_ice")
 	if trip.failed: return false
-	for target in ["rime_flume", "vent_gorge", "loop_pool"]:
+	if not await _glide("rime_flume", KEY_A): return false
+	for target in ["vent_gorge", "loop_pool"]:
 		if not await _glide(target): return false
 	if not await _weir(false): return false
 	if not await _resume_post("loop_pool", "rime_balanced"): return false
@@ -286,9 +291,10 @@ func _weir(jump: bool) -> bool:
 	var flag: String = route.weir.flag
 	var top: Vector2 = route.loft
 	var bottom: Vector2 = route.weir.seat
-	if not await _run_out(bottom.x): return false
+	var steer := KEY_A if jump else KEY_D
+	if not await _run_out(bottom.x, steer): return false
 	var parked := rider.position
-	_hold([KEY_D])
+	_hold([steer])
 	await _frames(144)
 	if absf(parked.x - bottom.x) > 72 or rider.position.distance_to(parked) > 3.0:
 		_fail("lost the waiting berth: " + flag + " at " + str(rider.position))
@@ -380,6 +386,19 @@ func _run_out(x: float, toward := KEY_D) -> bool:
 
 func _glide(target: String, toward := KEY_D, enter := true) -> bool:
 	var gate = post.active.gates[target]
+	if gate.connection.has("turn"):
+		var trace: Dictionary = post.active.route.switchback
+		if not await _run_out(trace.heel.x, toward): return false
+		var feet: Vector2 = rider.position - post.active.route.origin + Vector2.DOWN * 24
+		if feet.distance_to(trace.heel) > 70:
+			_fail("wrong lower berth in " + post.active.route.id)
+			return false
+		if trace.mail:
+			await trip.mail_hoist(trace)
+		else:
+			await trip.climb_turn(trace)
+		if trip.failed: return false
+		toward = KEY_A if trace.side > 0 else KEY_D
 	if not await _run_out(gate.position.x, toward): return false
 	_hold([])
 	if InteractionFocus.focused != gate or not InteractionFocus.caption.visible:

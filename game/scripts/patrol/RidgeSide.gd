@@ -123,9 +123,11 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	for pair in route.lifts:
 		var crossing := not is_equal_approx(pair[0].x, pair[1].x)
 		var shore := not crossing and book.chapter == 2 and route.has("loft")
+		var fold: Dictionary = route.get("switchback", {})
+		var post: bool = fold.get("mail", false) and pair[0] == fold.heel
 		var car := _lift("Counterweight" if crossing else "Funicular", pair[0], pair[1],
-				pair[2] if pair.size() > 2 else "", false, shore)
-		if route.has("switchback") and pair.size() > 2 and pair[2] == route.switchback.flag:
+				pair[2] if pair.size() > 2 else "", post, shore)
+		if post or (not fold.is_empty() and pair.size() > 2 and pair[2] == fold.flag):
 			car.wait_for_release = true
 			car.wait_for_exit = true
 			car.speed = 315.0
@@ -191,7 +193,8 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		relay.name = "MailRelay"
 		add_child(relay)
 	if route.has("weir") and not GameManager.has_story_flag(route.weir.flag):
-		preload("res://scripts/patrol/PostBuffer.gd").new().fit(self, route.weir.seat, 1.0, route.weir.flag)
+		preload("res://scripts/patrol/PostBuffer.gd").new().fit(
+				self, route.weir.seat, route.weir.get("side", 1.0), route.weir.flag)
 	if route.has("answer"):
 		_wire_answer(route.answer)
 	if route.has("rim"):

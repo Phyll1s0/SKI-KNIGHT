@@ -27,7 +27,7 @@ static func terrain(id: String) -> int:
 		"frost_hand", "bell_cap", "lantern_tarn", "short_rise", "racer_gate":
 			return Patch.POWDER
 		# Frozen spillway and the sheltered shipping harbour
-		"rime_tail", "horsehead", "shingle", "flood_lamp", "standpipe", "head_gate", \
+		"rime_tail", "horsehead", "shingle", "flood_lamp", "standpipe", "head_gate", "wheel_loft", \
 		"spill_ice", "rime_flume", "vent_gorge", "loop_pool", "silt_mouth", "lamp_well", \
 		"narrows", "watch_jetty", "skiff_hold", "boot_point", "moor_line", "signal_hill", \
 		"ice_pilot", "fog_hat", "life_station", "red_flume":
