@@ -54,14 +54,14 @@ static func terrain(id: String) -> int:
 		# Ore tram, foundry tailwater and the cold organ loft
 		"chime_shore", "empty_cage", "east_bearings", "sorting_gate", "spare_axle", \
 		"heel_brake", "cup_ring", "heart_rail", "blue_log", "sling_room", "bone_scale", \
-		"last_cart", "hollow_rail":
+		"last_cart", "hollow_rail", "lost_headroom":
 			return Patch.TRACK
 		"hearth_bend", "tooth_cut", "ladle_yard", "gear_fall", "clockwell", "undertone", \
 		"strike_walk", "upstroke", "drawbar", "casting_sun", "west_heat", "ore_petal", \
 		"iris_slit", "vesper_dam", "bell_water", "flame_basin", "sun_tapper", \
-		"eclipse_room", "melt_nave":
+		"eclipse_room", "melt_nave", "hammer_crypt":
 			return Patch.SLUSH
-		"lost_headroom", "hammer_crypt", "organ_loft", "market_echo", "bass_court", \
+		"organ_loft", "market_echo", "bass_court", \
 		"stop_box", "prayer_reed", "bent_pipe", "air_strut", "high_court", "diapason":
 			return Patch.ICE
 		# Polished observatory, outer flag wall and the lee of the crown
@@ -72,9 +72,9 @@ static func terrain(id: String) -> int:
 		"two_meridians", "evening_glass", "tilt_yard", "pale_scale":
 			return Patch.ICE
 		"moss_gate", "flag_base", "red_angle", "fire_slope", "long_gaze", "blue_rise", \
-		"split_bark", "last_banner", "old_mark", "return_glow", "flag_fall":
+		"split_bark", "last_banner", "old_mark", "flag_fall":
 			return WIND
-		"copper_arc", "silver_claw", "rim_light", "lens_cell", "white_bow", \
+		"return_glow", "copper_arc", "silver_claw", "rim_light", "lens_cell", "white_bow", \
 		"snow_glass", "crossing_ears", "earthrise", "drift_quiet":
 			return Patch.POWDER
 	return -1

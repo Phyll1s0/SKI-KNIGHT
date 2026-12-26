@@ -28,12 +28,24 @@ func _survey() -> void:
 		get_tree().current_scene = world
 		var rider: CharacterBody2D = world.get_node("Player")
 		var start := surfaces
+		var catchments := {}
 		for room: Dictionary in world.book.routes.values():
+			var kind := District.terrain(room.id)
+			catchments[kind] = true
+			# Neighbours are connected by a usable mouth, not just two
+			# nearby room coordinates on the atlas.
+			var continues := false
+			for gate in room.ports:
+				if world.book.routes.has(gate.target) and District.terrain(gate.target) == kind:
+					continues = true
+					break
+			_expect(continues, "isolated terrain at " + room.id)
 			rider.travel_rescue_passage(room.origin + Vector2(265, Land.LINE - 24))
 			world._refresh_room_membership()
 			_expect(world.active.route.id == room.id, "wrong hillside " + room.id)
 			_check(world.active, rider)
 			await get_tree().process_frame
+		_expect(catchments.size() >= (2 if map == "ForestPost" else 3), "indistinct districts in " + map)
 		print("DISTRICT ", map, " rooms=", world.book.routes.size(), " fields=", surfaces - start)
 		get_tree().current_scene = self
 		world.free()
@@ -54,6 +66,8 @@ func _check(wing: Node2D, rider: CharacterBody2D) -> void:
 	_expect(type >= 0, "no geology for " + room.id)
 	total += 1
 	var found := 0
+	var primary := 0.0
+	var secondary := 0.0
 	var locations := []
 	var ground_bands: Array[Patch] = []
 	var crests: Array[Wake] = []
@@ -67,7 +81,10 @@ func _check(wing: Node2D, rider: CharacterBody2D) -> void:
 		ground_bands.append(patch)
 		if patch.kind == type:
 			found += 1
+			primary += patch.half_width * 2
 			locations.append([roundi(patch.position.x), roundi(patch.half_width * 2)])
+		else:
+			secondary += patch.half_width * 2
 		if patch.joint:
 			joints += 1
 		var x := patch.position.x
@@ -91,6 +108,12 @@ func _check(wing: Node2D, rider: CharacterBody2D) -> void:
 		if type == District.WIND:
 			found += 1
 			locations.append([roundi(x), int(node.way)])
+	# Compare the length of actual contacts along the valley floor. A dry
+	# high route is an alternative and a wind lip is a takeoff, not a floor.
+	if type == District.WIND:
+		_expect(not crests.is_empty(), "no open takeoff in " + room.id)
+	else:
+		_expect(primary > secondary, "other special surfaces outweigh the district in " + room.id)
 	_check_bends(room, type, ground_bands, crests)
 	if OS.has_environment("SKI_SURVEY"):
 		print("EDGE ", room.id, " ", type, " ", JSON.stringify(locations))
