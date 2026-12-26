@@ -37,7 +37,7 @@ func _run() -> void:
 		else:
 			_check_footing(5030, 5090, 400)
 			_check_footing(5610, 5720, 326)
-			_line(Patch.ICE, [Vector2(1576, 768), Vector2(1640, 746), Vector2(1780, 748), Vector2(1830, 742)])
+			_line(Patch.ICE, [Vector2(1600, 759), Vector2(1640, 746), Vector2(1780, 748), Vector2(1830, 742)])
 			_clear([Vector2(1910, 717), Vector2(2030, 663), Vector2(2180, 607)])
 			_line(Patch.ICE, [Vector2(4800, 809), Vector2(5120, 866), Vector2(5540, 791)])
 			_line(Patch.ICE, [Vector2(6380, 814), Vector2(6775, 851), Vector2(7250, 939)])

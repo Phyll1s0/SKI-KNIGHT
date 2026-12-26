@@ -352,11 +352,11 @@ func _lay_peak_snow() -> void:
 	var snow := Fields.new(_player)
 	# The frozen basin ends at the foot of the oracle's rise. Leave the
 	# duelling slope dry so a skier can hold an edge through both casts.
-	snow.cover(self, $SummitSpine/Profile.polygon.slice(0, -2), 1550, 1840, Patch.ICE)
+	snow.cover(self, $SummitSpine/Profile.polygon.slice(0, -2), 1580, 1840, Patch.ICE)
 	snow.ridge(self, PackedVector2Array($MountainWell.route.runout), 2020)
 
 	var passage := $RescuePassage
-	snow.cover(passage, passage.floor_line, 810, 1960, Patch.ICE, false, 0)
+	snow.cover(passage, passage.floor_line, 810, 1160, Patch.ICE, false, 0)
 	snow.ridge(passage, Fields.profile($RescuePassage/Foldback), 1940, -1)
 	var rear := $RescuePassage/BackMountain
 	snow.cover(rear, rear.bed, 420, 1480, Patch.ICE)
