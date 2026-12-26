@@ -1,0 +1,124 @@
+extends "res://tests/SkiTraversalAudit.gd"
+
+const MAP := preload("res://scenes/maps/IceCave.tscn")
+const Chart := preload("res://scripts/ui/MountainChart.gd")
+const STOPS := {
+	"die_bed": "black_square_maze",
+	"rescue_cast_tongue": "blue_lantern_entrance",
+	"rescue_cast_pit": "black_square_maze",
+	"rescue_cast_etch": "broken_bridge_well",
+}
+var cave: Node2D
+var rider: CharacterBody2D
+
+
+func _ready() -> void:
+	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
+		get_tree().quit(2)
+		return
+	_run.call_deferred()
+
+
+func _load_cave() -> void:
+	cave = MAP.instantiate()
+	cave.area_title = ""
+	get_tree().root.add_child(cave)
+	get_tree().current_scene = cave
+	rider = cave.get_node("Player")
+	await _frames(16)
+
+
+func _dock(room: String, lift: Node2D) -> void:
+	_expect(GameManager.current_room_id == room, "%s belongs to %s, got %s" % [lift.name, room, GameManager.current_room_id])
+	var boots := rider.global_position + Vector2.DOWN * 24.5
+	_expect(rider.is_on_floor() and boots.distance_to(lift.global_position) < 9.0,
+		"%s foot: %s platform: %s" % [lift.name, boots, lift.global_position])
+	if lift.visible:
+		_expect(InteractionFocus.focused == lift, "focus " + lift.name + " not " + str(InteractionFocus.focused))
+	else:
+		_expect(not lift.can_focus() and InteractionFocus.focused != lift, "concealed " + lift.name)
+
+
+func _approach(lift: Node2D, room: String) -> void:
+	# Isolate each station in turn. Both legs from here use the real input and physics.
+	rider.travel_rescue_passage(lift.global_position + Vector2.UP * 32)
+	await _frames(14)
+	_dock(room, lift)
+
+
+func _ride(lift: Node2D, room: String) -> void:
+	_press_interact()
+	await _frames(6)
+	_expect(rider.is_traversing_depth(), "board " + lift.name)
+	var peak := 0.0
+	for tick in 130:
+		if not rider.is_traversing_depth():
+			break
+		peak = maxf(peak, absf(lift.cabin.position.y))
+		await _frames(1)
+	_expect(peak > 94 and not rider.is_traversing_depth(), "travel and release " + lift.name)
+	_expect(lift.cabin.position.is_zero_approx() and lift.other.cabin.position.is_zero_approx(), "park " + lift.name)
+	await _frames(10)
+	_dock(room, lift.other)
+
+
+func _run() -> void:
+	await _load_cave()
+	var before := GameManager.player_hp
+	for id: String in STOPS:
+		var name_key := "cage_" + id
+		var up := cave.get_node(name_key + "_up")
+		var down := cave.get_node(name_key + "_down")
+		var top: String = STOPS[id]
+		var upper: MapRoom = cave.get_node("MapRooms/Room_" + top)
+		var entries := upper.exits.filter(func(door): return door.id == down.name)
+		_expect(entries.size() == 1, "one upper landing " + id)
+		if entries.size() != 1:
+			continue
+		var entry: Dictionary = entries[0]
+		_expect(entry.position == down.global_position and entry.passage_peer == up.global_position, "two charted feet " + id)
+		_expect(Chart.unseen_secret(cave.scene_file_path, entry), "no chart preview " + id)
+		_expect(not down.visible and up.visible, "no descent before discovery " + id)
+		await _approach(down, top)
+		down.use_focused()
+		_expect(not rider.is_traversing_depth(), "no early use " + id)
+		var lower: MapRoom = cave.get_node("MapRooms/Room_" + id)
+		var pair: Array[Dictionary] = [lower.get_room_data(), upper.get_room_data()]
+		var file := cave.scene_file_path
+		GameManager.discover_room(file, id)
+		GameManager.chart_ground(file, id, up.global_position + Vector2.RIGHT * 500)
+		GameManager.chart_ground(file, top, down.global_position)
+		_expect(Chart.paths(Chart.surveyed(file, pair)).is_empty(), "other end is not discovery " + id)
+		await _approach(up, id)
+		GameManager.chart_ground(file, id, up.global_position)
+		_expect(Chart.route(Chart.surveyed(file, pair), id, top) == [id, top], "discovered return " + id)
+		_expect(Chart.route(Chart.surveyed(file, pair), top, id).is_empty(), "closed shaft " + id)
+		_press_interact()
+		await _frames(22)
+		rider.travel_rescue_passage(up.global_position + Vector2.UP * 29)
+		await _frames(10)
+		_expect(not down.visible and not GameManager.has_story_flag(name_key), "aborted " + id)
+		_expect(up.cabin.position.is_zero_approx() and rider.get_node("Sprite2D/TwinSkis").visible, "reset " + id)
+		await _ride(up, top)
+		_expect(GameManager.has_story_flag(name_key) and down.visible and not Chart.locked(entry), "open " + id)
+		_expect(SaveSystem._read_slot().get("story_flags", {}).get(name_key, false), "persist " + id)
+		await _ride(down, id)
+		_expect(not cave.get_node("PortalToPeak")._is_unlocked(), "keeper seal " + id)
+	_expect(GameManager.player_hp == before, "safe landings")
+	for key in ["cast_west_weight", "cast_east_weight", "cast_hammers_caught", "casting_choir_open", "foundry_return_chime"]:
+		_expect(not GameManager.has_story_flag(key), "no puzzle reward " + key)
+	cave.free()
+	GameManager.story_flags.clear()
+	SaveSystem.apply_progress(SaveSystem._read_slot(), true)
+	await _load_cave()
+	for id: String in STOPS:
+		var down := cave.get_node("cage_" + id + "_down")
+		_expect(down.visible, "revisit " + id)
+		await _approach(down, STOPS[id])
+		await _ride(down, id)
+	cave.free()
+	for fault in failures:
+		push_error(fault)
+	if failures.is_empty():
+		print("SHIFT_CAGE_AUDIT_OK")
+	get_tree().quit(0 if failures.is_empty() else 1)

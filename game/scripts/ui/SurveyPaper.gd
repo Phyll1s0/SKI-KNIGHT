@@ -160,7 +160,7 @@ func _draw() -> void:
 
 
 func _fit(rooms: Array[Dictionary], box: Rect2) -> Transform2D:
-	var view := Chart.frame(rooms, box.size + Vector2(150, 114), 1, "", false)
+	var view := Chart.frame(rooms, box.size + Vector2(150, 114), 1, "", false, Chart.paths(rooms))
 	view.origin += box.position - Vector2(75, 57)
 	return view
 

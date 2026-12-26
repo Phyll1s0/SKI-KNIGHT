@@ -169,6 +169,13 @@ func _geometry(rooms: Array[Dictionary]) -> void:
 	var unique := {}
 	for link in links:
 		var stroke: PackedVector2Array = link.line
+		# Even the first two surveyed stations may be joined by a wide detour.
+		var ends: Array[Dictionary] = rooms.filter(func(r): return r.id in [link.a, link.b])
+		var single: Array[Dictionary] = [link]
+		for size: Vector2 in [Vector2(228, 122), Vector2(1032, 514)]:
+			var view := Chart.frame(ends, size, 1, "", size.x < 300, single)
+			for corner in stroke:
+				_check(Rect2(Vector2.ZERO, size).has_point(view * corner), "detour clipped " + link.a + " / " + link.b)
 		var key := str(stroke)
 		_check(not unique.has(key), "duplicate ink " + link.a + " / " + link.b)
 		unique[key] = true

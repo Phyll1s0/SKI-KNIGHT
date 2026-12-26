@@ -90,6 +90,8 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	_link("cast_flue",to_global(_foot(ground,5325)),to_global(_foot(crown,5325)),BELT,REED,"up")
 	_link("cast_loft",to_global(loft.position),to_global(loft.position+loft.travel_offset),WEST,HEAD,"up",TONGUE)
 	_join("cast_pour",HEAD,END,Vector2(4950,442),"right")
+	const Cage := preload("res://scripts/systems/ShiftCage.gd")
+	Cage.install(map, definitions, REED, to_global(_foot(crown, 4590)), "blue_lantern_entrance", Vector2(700, 600))
 	balcony = _foot(pour,7010)
 	preload("res://scripts/systems/Counterpoise.gd").new().build(map,definitions,self)
 

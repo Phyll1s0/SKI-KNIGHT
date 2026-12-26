@@ -633,6 +633,11 @@ func _setup_cave_rooms() -> void:
 	])
 	preload("res://scripts/systems/KeeperChamber.gd").install(self,definitions,"IceCave")
 	preload("res://scripts/systems/CastingCanal.gd").new().build(self,definitions)
+	const Cage := preload("res://scripts/systems/ShiftCage.gd")
+	const Profile := preload("res://scripts/systems/RidgeContour.gd")
+	var bed := PackedVector2Array($ChainFoundry.BED)
+	Cage.install(self, definitions, "die_bed", Vector2(5580, Profile.height_at(bed, 5580)),
+		"black_square_maze", Vector2(1200, Profile.height_at(Fields.profile($FloorUpper), 1200)))
 	setup_map_rooms(definitions)
 
 func _ensure_dark_ambush_layout() -> void:

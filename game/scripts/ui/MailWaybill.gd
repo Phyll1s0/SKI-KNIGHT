@@ -98,10 +98,11 @@ func _step(delta: int) -> void:
 func _chart() -> void:
 	if _roads.is_empty():
 		return
-	var view := Chart.frame(_roads, _map.size - Vector2(56, 56), 1.0, "", true)
+	var roads := Chart.paths(_roads)
+	var view := Chart.frame(_roads, _map.size - Vector2(56, 56), 1.0, "", true, roads)
 	view.origin += Vector2(28, 28)
 	var path: Array[String] = []
-	Chart.stroke(_map, Chart.paths(_roads), view, path, true)
+	Chart.stroke(_map, roads, view, path, true)
 	_pins.clear()
 	for lane in _roads:
 		var point := view * Chart.station(lane)
