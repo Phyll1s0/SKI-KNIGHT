@@ -5,6 +5,8 @@ uniform vec4 rock_tint : source_color = vec4(1.0);
 uniform sampler2D firn : source_color, filter_linear;
 uniform float blend;
 uniform bool anchored_strata = false;
+uniform sampler2D district_strata : source_color, filter_linear;
+uniform vec2 district = vec2(-1.0);
 uniform vec2 underpass = vec2(-512.0);
 varying float behind;
 varying vec2 rock_edge;
@@ -49,6 +51,21 @@ void fragment() {
 	float layer = mix(blend, min(blend, 0.44), smoothstep(0.38, 0.95, d));
 	if (anchored_strata) { layer *= 1.0 - 0.82 * smoothstep(0.13, 0.54, d); }
 	stone = mix(stone, section * rock_tint, layer);
+	if (district.x >= 0.0) {
+		// Keep the safety shoulders snowy. Below that edge the same rock
+		// traverses the entire district, including the ground below a bridge.
+		float along = UV.x * 1.03 - 0.035 * sin(rock_edge.y * 0.018);
+		float cut = d + 0.022 * sin(along * 8.1) + 0.013 * sin(along * 22.4);
+		float v = clamp(0.955 - 1.19 * exp(-cut * 2.75), 0.02, 0.98);
+		vec2 size = vec2(0.5, 1.0/3.0);
+		vec2 sample_uv = size * (district + vec2(0.016 + 0.8 * fract(along), v));
+		vec3 face = texture(district_strata, sample_uv).rgb;
+		if (fract(along) < 0.2) {
+			vec3 west = texture(district_strata, sample_uv + vec2(0.4, 0.0)).rgb;
+			face = mix(west, face, smoothstep(0.0, 0.2, fract(along)));
+		}
+		stone.rgb = mix(stone.rgb, face * rock_tint.rgb, 0.83 * smoothstep(0.105, 0.265, cut));
+	}
 	float shade = smoothstep(0.002, 0.009, d) * (1.0 - smoothstep(0.009, 0.024, d));
 	// A wind-cut snowpack over the rock, not a second ledge.
 	float x = UV.x * 895.0;

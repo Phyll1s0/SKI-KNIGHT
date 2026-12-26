@@ -185,6 +185,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 				if task.has("dispatch") and GameManager.has_story_flag(task.flag) and not GameManager.has_story_flag(task.dispatch):
 					attach_load(task)
 	Depth.dress(self, rider, route, book.chapter, activities, _under_cover())
+	preload("res://scripts/patrol/SnowDistricts.gd").dress(self, cutaway.material)
 	_process(0.0)
 
 
