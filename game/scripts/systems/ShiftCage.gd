@@ -69,6 +69,19 @@ func _ready() -> void:
 	Light.spill(cabin, Vector2(-43, -72) / cabin.scale, Vector2(112, 108), Light.AMBER, 0.55)
 
 
+func _draw() -> void:
+	# Anchor the moving eye to the shaft. The cable recedes into the dark
+	# rather than ending in mid-air when a wider lantern is equipped.
+	var eye := cabin.position + Vector2(0.0, -148.0)
+	var wire := PackedVector2Array([eye, eye + Vector2.UP * 124, eye + Vector2.UP * 338])
+	var steel := Color("#202739")
+	var brass := Color("#a69176")
+	draw_polyline_colors(wire, PackedColorArray([steel, steel, Color(steel, 0.0)]), 4.5, true)
+	for i in wire.size():
+		wire[i].x += 1.0
+	draw_polyline_colors(wire, PackedColorArray([brass, brass, Color(brass, 0.0)]), 1.1, true)
+
+
 func can_focus() -> bool:
 	return visible and is_instance_valid(rider) and rider.is_on_floor() and not rider.is_traversing_depth() \
 		and not rider._is_dead and not rider.aboard_balloon and within_reach(rider, 76)
@@ -76,11 +89,13 @@ func can_focus() -> bool:
 
 func use_focused() -> void:
 	if can_focus() and not get_tree().paused and not SceneManager.is_world_input_blocked():
-		rider.enter_depth_passage(global_position, other.global_position + Vector2.UP * 24.5, self)
+		rider.enter_depth_passage(global_position, other.global_position + Vector2.UP * 24.5, self, true)
 
 
 func board(_skier: CharacterBody2D, _start: Vector2, _destination: Vector2) -> void:
 	SoundManager.play_pipe(0 if rising else 3)
+	cabin.z_index = 2
+	other.cabin.z_index = 2
 
 
 func advance(entering: bool, depth: float, sprite: Sprite2D) -> void:
@@ -89,6 +104,7 @@ func advance(entering: bool, depth: float, sprite: Sprite2D) -> void:
 	var sign_y := -1.0 if entering == rising else 1.0
 	var step := smoothstep(0.0, 0.25, depth)
 	dock.cabin.position.y = sign_y * smoothstep(0.25, 1.0, depth) * 106.0
+	dock.queue_redraw()
 	var sole: float = rider.get_node("CollisionShape2D").shape.get_rect().end.y
 	var foot := Vector2.DOWN * sole
 	var deck: Vector2 = dock.cabin.global_position + Vector2.UP * 19
@@ -103,8 +119,12 @@ func advance(entering: bool, depth: float, sprite: Sprite2D) -> void:
 
 
 func release(arrived: bool) -> void:
+	cabin.z_index = 0
+	other.cabin.z_index = 0
 	cabin.position = Vector2.ZERO
 	other.cabin.position = Vector2.ZERO
+	queue_redraw()
+	other.queue_redraw()
 	rider.get_node("Sprite2D/TwinSkis").show()
 	if arrived:
 		SoundManager.play_pipe(3 if rising else 0)

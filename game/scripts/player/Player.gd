@@ -89,6 +89,8 @@ const _DEPTH_IN := 0.26
 const _DEPTH_OUT := 0.23
 var _depth_elapsed := -1.0
 var _depth_carriage: Node2D
+var _park_on_arrival := false
+var _station_brake := false
 var _flag_recovery := false
 var _depth_target := Vector2.ZERO
 var _depth_foot := Vector2.ZERO
@@ -560,6 +562,15 @@ func _get_current_pit_death_y() -> float:
 func _handle_movement(delta: float) -> void:
 	var input_dir: float = Input.get_axis("move_left", "move_right")
 	_on_uphill = false
+	# On a sloped doorstep, wait for an intentional push. A held steering
+	# direction still carries straight through the first frame out of a lift.
+	if _station_brake:
+		if input_dir or _stagger_timer > 0.0 or Input.is_action_pressed("jump") \
+				or Input.is_action_pressed("attack") or Input.is_action_pressed("skill"):
+			_station_brake = false
+		else:
+			velocity.x = 0.0
+			return
 	if _lab_brake:
 		if input_dir or _stagger_timer > 0 or Input.is_action_pressed("jump") or Input.is_action_pressed("attack") \
 				or Input.is_action_pressed("skill") or Input.is_action_pressed("brake") or Input.is_action_pressed("interact"):
@@ -738,6 +749,7 @@ func _sync_held_brake() -> void:
 	_brake_started = false
 
 func _reset_ski_motion() -> void:
+	_station_brake = false
 	_clear_draw_step()
 	trail_imprint.reset()
 	snow_contact.reset()
@@ -799,10 +811,12 @@ func ride_basket(at: Vector2, returning: bool, seated: float, sway: float) -> vo
 func is_traversing_depth() -> bool:
 	return _depth_elapsed >= 0.0
 
-func enter_depth_passage(mouth: Vector2, destination: Vector2, carriage: Node2D = null) -> bool:
+func enter_depth_passage(mouth: Vector2, destination: Vector2, carriage: Node2D = null,
+		park_on_arrival := false) -> bool:
 	if is_traversing_depth() or _is_dead or not is_on_floor():
 		return false
 	_begin_passage(mouth, destination, false)
+	_park_on_arrival = park_on_arrival
 	if carriage:
 		_depth_carriage = carriage
 		carriage.board(self, mouth, destination)
@@ -892,8 +906,11 @@ func _step_depth_passage(dt: float) -> void:
 
 func _finish_depth_passage() -> void:
 	_sync_held_brake()
+	var arrived := _depth_elapsed >= _DEPTH_IN + _DEPTH_OUT
+	_station_brake = arrived and _park_on_arrival
+	_park_on_arrival = false
 	if is_instance_valid(_depth_carriage):
-		_depth_carriage.release(_depth_elapsed >= _DEPTH_IN + _DEPTH_OUT)
+		_depth_carriage.release(arrived)
 		_depth_carriage = null
 	if is_instance_valid(_passage_shade): _passage_shade.hide()
 	_depth_elapsed = -1.0
@@ -1646,6 +1663,7 @@ func take_damage(amount: int, hit_source_position: Vector2 = Vector2.ZERO, sourc
 	if GameManager.developer_mode_enabled and GameManager.developer_invulnerable: return
 	if _invincible_timer > 0.0 or _is_dead or is_traversing_depth() or aboard_balloon:
 		return
+	_station_brake = false
 	var final_damage: int = _get_incoming_damage_value(amount, source_name)
 	_last_damage_source = source_name if not source_name.strip_edges().is_empty() else "未知伤害"
 	var before := GameManager.player_hp

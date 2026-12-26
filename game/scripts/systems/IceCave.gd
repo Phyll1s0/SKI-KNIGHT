@@ -459,7 +459,9 @@ func _update_cave_darkness_overlay(delta := 0.0) -> void:
 		half_size += Vector2(86, 48) * _lamp_focus
 		if EquipmentManager.has_equipment(EquipmentManager.Slot.GOGGLES, 2):
 			half_size += Vector2(38, 20)
-	_darkness_layer.follow(_player, delta, half_size, profile.z, in_court)
+	# A lift moves the visible passenger, not the collider, until the shaft is dark.
+	var light_anchor: Node2D = _player.sprite if _player.is_traversing_depth() else _player
+	_darkness_layer.follow(light_anchor, delta, half_size, profile.z, in_court)
 
 # Half width, half height and falloff, all in canvas pixels.
 func _get_darkness_profile() -> Vector3:
@@ -637,7 +639,7 @@ func _setup_cave_rooms() -> void:
 	const Profile := preload("res://scripts/systems/RidgeContour.gd")
 	var bed := PackedVector2Array($ChainFoundry.BED)
 	Cage.install(self, definitions, "die_bed", Vector2(5580, Profile.height_at(bed, 5580)),
-		"black_square_maze", Vector2(1200, Profile.height_at(Fields.profile($FloorUpper), 1200)))
+		"black_square_maze", Vector2(1320, Profile.height_at(Fields.profile($FloorUpper), 1320)))
 	setup_map_rooms(definitions)
 
 func _ensure_dark_ambush_layout() -> void:

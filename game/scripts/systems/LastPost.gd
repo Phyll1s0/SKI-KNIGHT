@@ -111,6 +111,9 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	_link("post_express",to_global(express.position),to_global(express.position+express.travel_offset),CAMERA,EAST,"down",RECALL)
 	_passage("RoofDispatch",Vector2(6410,336),_foot(terrace,6930),"mail_viaduct",CAMERA,
 		"up",StoryLogManager.get_read_flag(PRINT))
+	const Descent := preload("res://scripts/systems/RidgeReturn.gd")
+	Descent.install(self, rooms, EAST, ground, 6560, Descent.MAIL, "post_cutting", Vector2(5500, 717))
+	Descent.install(self, rooms, BELFRY, clock, 810, Descent.CLOCK, "bell_hill", Vector2(4056, 715.8))
 
 func _imprint(edge: PackedVector2Array, x: float, reverse := false) -> void:
 	var at := _foot(edge,x)

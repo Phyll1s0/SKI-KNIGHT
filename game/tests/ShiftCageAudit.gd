@@ -58,8 +58,60 @@ func _ride(lift: Node2D, room: String) -> void:
 		await _frames(1)
 	_expect(peak > 94 and not rider.is_traversing_depth(), "travel and release " + lift.name)
 	_expect(lift.cabin.position.is_zero_approx() and lift.other.cabin.position.is_zero_approx(), "park " + lift.name)
-	await _frames(10)
+	_expect(lift.cabin.z_index == 0 and lift.other.cabin.z_index == 0, "reset depth " + lift.name)
+	await _frames(72)
 	_dock(room, lift.other)
+
+
+func _check_runoff() -> void:
+	# Start on the pouring lip. From here only steering, momentum and
+	# the real decks may keep us out of the kiln.
+	SkillManager.unlock(SkillManager.Skill.PARALLEL_SKIING)
+	SkillManager.unlock(SkillManager.Skill.BACK_FLIP)
+	var wing := cave.get_node("CastingCanal") as Node2D
+	for launch in [5190, 5570]:
+		for release in [false, true]:
+			var hp := GameManager.player_hp
+			Input.action_press("brake")
+			rider.travel_rescue_passage(wing.to_global(Vector2(launch, 434 if launch == 5190 else 498)))
+			await _frames(22)
+			Input.action_release("brake")
+			_expect(rider.is_on_floor() and GameManager.current_room_id == wing.END, "start on mould")
+			if launch == 5570:
+				rider.wax_remaining = 12.0
+			Input.action_press("move_left")
+			var landed := []
+			var grounded := true
+			for tick in 350:
+				await _frames(1)
+				if GameManager.current_room_id not in [wing.END, wing.REED]:
+					failures.append("strayed into " + GameManager.current_room_id)
+					break
+				if grounded != rider.is_on_floor():
+					grounded = not grounded
+					if grounded:
+						landed.append(wing.to_local(rider.global_position))
+						if landed[-1].y > 1100:
+							break
+						Input.action_press("move_left")
+					elif release:
+						Input.action_release("move_left")
+			Input.action_release("move_left")
+			_expect(GameManager.player_hp == hp and landed.size() == 2 and landed[-1].y > 1100
+					and GameManager.current_room_id == wing.REED, "missed the spillway: " + str(landed))
+	# The second jump can recover a fall, but it cannot skip the bell.
+	for x in [4750, 5160, 5240]:
+		rider.travel_rescue_passage(wing.to_global(Vector2(x, 721)))
+		await _frames(22)
+		_expect(rider.is_on_floor(), "return shelf " + str(x))
+		Input.action_press("jump")
+		await _frames(33)
+		Input.action_release("jump")
+		await _frames(1)
+		Input.action_press("jump")
+		await _frames(88)
+		Input.action_release("jump")
+		_expect(rider.is_on_floor() and GameManager.current_room_id == wing.REED, "climbed from chute " + str(x))
 
 
 func _run() -> void:
@@ -116,6 +168,7 @@ func _run() -> void:
 		_expect(down.visible, "revisit " + id)
 		await _approach(down, STOPS[id])
 		await _ride(down, id)
+	await _check_runoff()
 	cave.free()
 	for fault in failures:
 		push_error(fault)
