@@ -149,6 +149,7 @@ func _physics_process(delta: float) -> void:
 	_caught = true
 	rider.velocity.y = minf(rider.velocity.y, rider.jump_force * (1.09 if kind == SPRING else 1.14))
 	if kind == SPRING:
+		rider.trail_imprint.take_wind(rider)
 		rider.velocity.x = way * minf(rider.trail_speed(), absf(rider.velocity.x) + 65)
 
 

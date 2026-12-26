@@ -72,6 +72,7 @@ func _physics_process(_delta: float) -> void:
 		if rider.is_on_floor():
 			for i in rider.get_slide_collision_count():
 				if rider.get_slide_collision(i).get_collider() == self:
+					StoryLogManager.record_terrain("thin_ice", GameManager.current_room_name)
 					_crack()
 					set_physics_process(false)
 					return

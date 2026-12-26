@@ -58,6 +58,7 @@ var _brake_held := false
 var wax_remaining := 0.0
 var snow_patches: Array[SnowPatch] = []
 var snow_contact := preload("res://scripts/player/SnowContact.gd").new()
+var trail_imprint := preload("res://scripts/player/TrailImprint.gd").new()
 var _home_braking := 0.0
 var _lab_brake := false
 var _brake_started := false
@@ -185,6 +186,8 @@ var _helmet_query_shape: RectangleShape2D = RectangleShape2D.new()
 
 func _ready() -> void:
 	add_to_group("player")
+	landed.connect(trail_imprint.landing)
+	slope_turned.connect(trail_imprint.turn)
 	refresh_cosmetic_skin()
 	sprite.frame_changed.connect(_register_board_contact)
 	_fx = RiderVfx.new(self, sprite)
@@ -450,6 +453,7 @@ func _physics_process(delta: float) -> void:
 		var incoming := velocity.x
 		_handle_movement(delta)
 		snow_contact.ride(self, patch, delta, Input.get_axis("move_left", "move_right"), incoming)
+		trail_imprint.sample(self, patch, delta, incoming)
 		if _stagger_timer <= 0.0:
 			_handle_jump()
 			_handle_attack()
@@ -691,6 +695,7 @@ func face_passage_exit(left: bool) -> void:
 	_skis.steer(_facing)
 
 func _place_in_passage(at: Vector2) -> void:
+	trail_imprint.reset()
 	snow_contact.reset()
 	wax_remaining = 0.0
 	_turn.clear()
@@ -1656,6 +1661,7 @@ func _log_damage_source(amount: int, hit_source_position: Vector2, source_name: 
 		" source_pos=", source_pos_text)
 
 func die(fell_into_pit: bool = false) -> void:
+	trail_imprint.reset()
 	snow_contact.reset()
 	if _is_dead:
 		return
