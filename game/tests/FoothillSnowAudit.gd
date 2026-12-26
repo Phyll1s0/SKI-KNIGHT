@@ -92,7 +92,18 @@ func _post(map: Node2D) -> void:
 	_field(post.to_global(Vector2(3700, 2120)), Patch.POWDER, 1000)
 	_field(post.to_global(Vector2(4200, 1128)), Patch.TRACK, 1200, true)
 	_snow(Vector2(7705, 686))
+	# The upper bank starts at the fork. A skier in sword reach must already
+	# share the courier's room, without exposing the gorge below to its wave.
+	var guard := map.get_node("BellCourier") as CharacterBody2D
+	var rooms := get_tree().get_nodes_in_group("map_room")
+	var ledge := Vector2(4320, 525)
+	var approach := MapRoom.at_point(rooms, ledge)
+	_expect(approach != null and approach.room_id == guard.RULES.get_spawn_room_id(guard),
+			"the mouth of the inspection ridge belongs to the duel")
 	var rider := map.get_node("Player") as CharacterBody2D
+	_expect(guard.RULES.share_lane(guard, rider, ledge - rider.global_position), "clear upper lane")
+	_expect(not guard.RULES.share_lane(guard, rider, Vector2(4360, 680) - rider.global_position),
+			"the low road stays below the courier's reach")
 	await _ski(rider, 2730)
 	Input.action_press("move_right")
 	for tick in 90:
@@ -147,6 +158,8 @@ func _cirque(map: Node2D) -> void:
 	await _hop_toward("move_right", 30)
 	await _ski(rider, 4575)
 	_expect(GameManager.current_room_id == "cirque_core", "a jump from the drift reaches the blue core")
+	_expect(not GameManager.is_room_discovered(map.scene_file_path, "cirque_moraine"),
+			"a jump inside the pocket does not reveal the shelf overhead")
 	await _ski(rider, 3560)
 	await _ski(rider, 3672)
 	await _hop_toward("move_right", 32)

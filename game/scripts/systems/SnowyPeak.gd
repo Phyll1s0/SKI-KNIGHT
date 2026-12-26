@@ -350,9 +350,9 @@ func _dress_homeward(routes: Node2D) -> void:
 
 func _lay_peak_snow() -> void:
 	var snow := Fields.new(_player)
-	# Only the lower stair is glazed. The moon arch above it has its own
-	# wind lip, with a plain landing on either side of the doorway.
-	snow.cover(self, $SummitSpine/Profile.polygon.slice(0, -2), 1580, 2100, Patch.ICE)
+	# The frozen basin ends at the foot of the oracle's rise. Leave the
+	# duelling slope dry so a skier can hold an edge through both casts.
+	snow.cover(self, $SummitSpine/Profile.polygon.slice(0, -2), 1550, 1840, Patch.ICE)
 	snow.ridge(self, PackedVector2Array($MountainWell.route.runout), 2020)
 
 	var passage := $RescuePassage

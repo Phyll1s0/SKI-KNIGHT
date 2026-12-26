@@ -174,7 +174,7 @@ func append_rooms(map: Node, rooms: Array[Dictionary]) -> void:
 			map.make_room_exit("mouth_pass",Vector2(3456,710),"right",pass_id,"shortcut","",RETURN_FLAG)]],
 		[core,"蓝冰取样龛","侧碛背阴处的蓝冰透镜",Rect2(4340,739,439,100),[
 			map.make_room_exit("core_mouth",Vector2(4350,790),"left",mouth,"branch")]],
-		[bench,"侧碛长台","蓝冰龛顶上的灰色窄脊",Rect2(3700,500,1760,205),[
+		[bench,"侧碛长台","蓝冰龛顶上的灰色窄脊",Rect2(3700,500,1760,235),[
 			map.make_room_exit("bench_mouth",Vector2(3710,638),"left",mouth,"main"),map.make_room_exit("bench_crest",Vector2(5100,488),"up",crest,"branch"),
 			map.make_room_exit("bench_camp",Vector2(5460,724),"down",shelter,"main")]],
 		[spur,"换索长坡","门廊下的长下坡",Rect2(3400,-180,1630,675),[
@@ -206,6 +206,13 @@ func append_rooms(map: Node, rooms: Array[Dictionary]) -> void:
 		var right := minf(8700,r.end.x+560)
 		rooms.append({"id":row[0],"name":row[1],"landmark":row[2],"rect":r,
 			"camera":Rect2(left,-180,right-left,1340),"exits":row[4]})
+		if row[0] == bench:
+			# A jump to the sample pocket passes under the middle shelf.
+			# Follow the broken bridge and the sloping east lip, not their bounding box.
+			var outline := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y)])
+			for i in range(BENCH.size() - 1, -1, -1):
+				outline.append(BENCH[i] + Vector2.DOWN * 6)
+			rooms[-1].outline = outline
 
 func _landmarks(c: Node2D) -> void:
 	Art.stamp(c,Art.HUT,Vector2(11152,-607),Vector2(188,246))
