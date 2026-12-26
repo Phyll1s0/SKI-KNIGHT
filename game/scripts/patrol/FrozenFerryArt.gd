@@ -1,10 +1,14 @@
 extends RefCounted
 
 const SHEET := preload("res://assets/generated/foregrounds/frozen_ferry.webp")
+const RIG := preload("res://assets/generated/foregrounds/quarry_rig.webp")
+const Land := preload("res://scripts/patrol/Relief.gd")
 const HULL := Rect2(11, 96, 1516, 326)
 const POST := Rect2(13, 517, 336, 471)
 const KNOT := Rect2(352, 583, 580, 395)
 const FLOE := Rect2(930, 632, 598, 250)
+const PLANK := Rect2(8, 147, 912, 121)
+const UNDERSIDE := Rect2(8, 195, 912, 73)
 
 
 static func piece(parent: Node2D, cut: Rect2, at: Vector2, height: float, layer := -4,
@@ -21,6 +25,37 @@ static func piece(parent: Node2D, cut: Rect2, at: Vector2, height: float, layer 
 	ink.z_index = layer
 	parent.add_child(ink)
 	return ink
+
+
+static func timber(board: Sprite2D, span: float, landed: bool) -> void:
+	# The hinge and braces stay put. Only a collision-bearing deck has a snow lip.
+	board.texture = RIG
+	board.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	board.region_enabled = true
+	board.region_filter_clip_enabled = true
+	board.region_rect = PLANK if landed else UNDERSIDE
+	var hinge := Vector2(66, 167)
+	board.offset = board.region_rect.get_center() - hinge
+	board.scale = Vector2.ONE * (span + 1) / (PLANK.end.x - hinge.x)
+
+
+static func tracks(canvas: Node2D, bed: PackedVector2Array, start: float, length: float,
+		braking := false) -> void:
+	for runner in 2:
+		var cut := PackedVector2Array()
+		var shadow := PackedColorArray()
+		var frost := PackedColorArray()
+		for i in 35:
+			var t := i / 34.0
+			var at := Land.foot(bed, start + length * t)
+			var skid := t * t * 9 if braking else sin(t * 6.5) * 1.7
+			cut.append(at + Vector2.DOWN * (3 + runner * 5 + skid))
+			var wear := 0.55 + 0.4 * sin(27 * t + runner + start)
+			var alpha := smoothstep(0, 0.16, t) * (1.0 - smoothstep(0.83, 1.0, t)) * wear
+			shadow.append(Color("#294c70", alpha * 0.75))
+			frost.append(Color("#edffff", alpha))
+		canvas.draw_polyline_colors(cut, shadow, 1.8, true)
+		canvas.draw_polyline_colors(Transform2D(0, Vector2.DOWN * 1.4) * cut, frost, 1.4, true)
 
 
 static func splinters(parent: Node2D, at: Vector2, spread: float) -> void:
