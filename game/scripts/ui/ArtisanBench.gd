@@ -152,8 +152,16 @@ func _choose(slot: EquipmentManager.Slot) -> void:
 	cost.add_theme_font_size_override("font_size", 22 if need > 1 or slot == Slot.SWORD else 25)
 	var fee := EquipmentManager.refit_fee(slot)
 	voice.text = VOICE[slot]
+	var next := EquipmentManager.refit_rank(slot) + 1
 	if slot == Slot.SNOWBOARD:
-		voice.text = "「板刃咬住雪，出剑就能借力。」\n改良后 · 雪势剑伤  " + EquipmentManager.board_cut_text(EquipmentManager.refit_rank(slot) + 1)
+		voice.text = "「这层蜡，过水也能多滑几步。」\n雪势剑伤  " + EquipmentManager.board_cut_text(next)
+		voice.text += "\n湿雪与硬辙失速 −%d%%" % roundi(100 * (1.0 - EquipmentManager.runner_drag(next)))
+	elif slot == Slot.SUIT:
+		voice.text += "\n出水迟滞  %.2f 秒" % EquipmentManager.thaw_seconds(next)
+	elif slot == Slot.HELMET:
+		voice.text += "\n碎岩与击退减免  +%d%%" % (8 if EquipmentManager.fitted(slot) else 10)
+	elif slot == Slot.GOGGLES:
+		voice.text += "\n雪痕看得更远"
 	elif slot == Slot.SWORD:
 		voice.text += "\n本次剑伤 +%d" % EquipmentManager.TEMPER_DAMAGE
 	if fee:

@@ -75,9 +75,19 @@ func spray(strength: float, burst: bool, grade: float, facing: int, braking: boo
 	if is_zero_approx(travel_dir):
 		travel_dir = float(facing)
 	var spray_dir := -travel_dir
-	snow_plume(parent, rider.global_position + Vector2(0,21), strength, burst, spray_dir, grade, braking and speed > 16.0, icy)
+	const Patch := preload("res://scripts/patrol/SnowPatch.gd")
+	var surface: int = rider.snow_contact.surface
+	var wet := surface == Patch.SLUSH
+	var grit := surface == Patch.SCREE
+	if not wet and not grit:
+		snow_plume(parent, rider.global_position + Vector2(0,21), strength, burst, spray_dir, grade, braking and speed > 16.0, icy)
 	var count := roundi(lerpf(1.0, 9.0 if burst else 5.0, clampf(strength, 0.0, 1.0)))
 	var base_color := Color(0.78, 0.95, 1.0, 0.76) if icy else Color(0.92, 0.98, 1.0, 0.82)
+	if wet:
+		base_color = Color("#b4f1f5c8")
+	elif grit:
+		base_color = Color("#ecbb8ac4")
+		count = 5 if rider.snow_contact.shoulder > 0.25 else 1
 	for _index in range(count):
 		var fleck := Line2D.new()
 		fleck.name = "PlayerSnowFleck"
@@ -89,7 +99,15 @@ func spray(strength: float, burst: bool, grade: float, facing: int, braking: boo
 			spray_dir * randf_range(10.0, 34.0 + speed * 0.025),
 			randf_range(-18.0, 7.0)
 		)
-		fleck.points = PackedVector2Array([Vector2.ZERO, local_end])
+		if wet:
+			local_end.x *= lerpf(1.2, 1.9, strength)
+			local_end.y = minf(-3, local_end.y)
+			fleck.points = PackedVector2Array([Vector2.ZERO, local_end * 0.4 + Vector2.UP * 5, local_end])
+		elif grit:
+			fleck.width = randf_range(1.7, 3.4)
+			fleck.points = PackedVector2Array([Vector2.ZERO, local_end * 0.11])
+		else:
+			fleck.points = PackedVector2Array([Vector2.ZERO, local_end])
 		parent.add_child(fleck)
 		fleck.global_position = rider.global_position + Vector2(0, 21) + Vector2(
 			spray_dir * randf_range(14.0, 26.0), randf_range(-2.0, 2.0)).rotated(grade)
@@ -97,6 +115,28 @@ func spray(strength: float, burst: bool, grade: float, facing: int, braking: boo
 		tween.tween_property(fleck, "position", fleck.position + Vector2(spray_dir * randf_range(10.0, 28.0), randf_range(-10.0, 5.0)), 0.22)
 		tween.parallel().tween_property(fleck, "modulate:a", 0.0, 0.22)
 		tween.tween_callback(fleck.queue_free)
+
+# Unlike the loose spray, the two cuts stay on the bank as the tails sweep past.
+func edge_marks(sole: float, grade: float, icy: bool, carving: bool) -> void:
+	var span := clampf(absf(rider.velocity.x) * 0.11, 15.0, 56.0)
+	if carving:
+		span *= 0.58
+	var tail := -signf(rider.velocity.x)
+	for rail in 2:
+		var mark := Line2D.new()
+		mark.name = "EdgeMark"
+		mark.width = 2.0 if carving else 1.25
+		mark.default_color = Color("#f1ffff") if icy else Color("#78acbeae")
+		mark.antialiased = true
+		for i in 9:
+			var t := i / 8.0
+			mark.add_point(Vector2(tail * (8.0 + t * span), 1.0 + rail * 3.0 - t * t * 4.0))
+		rider.get_parent().add_child(mark)
+		mark.global_position = rider.global_position + Vector2.DOWN * sole
+		mark.rotation = grade
+		var fade := mark.create_tween()
+		fade.tween_property(mark, "modulate:a", 0.0, 0.48)
+		fade.tween_callback(mark.queue_free)
 
 static func snow_plume(parent: Node, at: Vector2, strength: float, burst: bool, spray_dir: float, grade: float,
 		is_braking: bool, icy: bool) -> void:
