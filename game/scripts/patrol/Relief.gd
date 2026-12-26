@@ -31,7 +31,8 @@ enum {
 	DELTA,
 	DRUMLIN,
 	WAVE,
-	QUARRY
+	QUARRY,
+	LEE_BANK
 }
 
 # Coordinates are metres on the survey sheet (1 unit = 100 world pixels).
@@ -67,6 +68,9 @@ const RELIEF := [
 	# Below the rig the shallow cut between the two scree fans is a
 	# level jump shelf. Both ends meet the original 34 metre approach.
 	[0, 0, 4, 0, 9, -0.9, 12, -0.94, 15, -0.6, 19, 0.7, 22.5, 0.7, 25, 1.2, 27, 1.2, 31, 0, 34, 0],
+	# A shallow, sheltered continuation below the two halves of the wind
+	# bridge. A normal jump from the west apron can clear the hollow.
+	[0, 0, 4, 0, 9, -0.78, 13, -0.78, 18, 0.17, 21, 0.28, 22, 0.28, 25, 0, 27, 0],
 ]
 
 const Contour := preload("res://scripts/systems/RidgeContour.gd")

@@ -559,7 +559,7 @@ func _old_summit() -> void:
 		bend(Land.BEND, CREST), bend(Land.BOWL, TRAVERSE, true),
 		bend(Land.BANK, HEADWIND), bend(Land.NEEDLE, CORNICE_DRIFT), bend(Land.FAN, RUSH)])
 	var split_bark := reach("split_bark", "风倒栈", Vector2(5,2), 2, [
-		bend(Land.HEADWALL, RUSH), bend(Land.NARROW, SHEPHERD), bend(Land.BANK, TRAVERSE),
+		bend(Land.HEADWALL, RUSH), bend(Land.NARROW, SHEPHERD), bend(Land.LEE_BANK, TRAVERSE),
 		bend(Land.SLIP, DIVE), bend(Land.MEADOW, FIELD_CLIMB), bend(Land.WEIR, FLUE)])
 	var last_banner := reach("last_banner", "上弦旗", Vector2(5,3), 1, [
 		bend(Land.BANK, FIR, true), bend(Land.ICEFALL, FIELD_CLIMB), bend(Land.WAVE, HEADWIND),

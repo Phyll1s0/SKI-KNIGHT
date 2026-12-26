@@ -723,11 +723,18 @@ func _paint_bend(i: int) -> void:
 		Book.FLOAT:
 			var at := book.base(route, i, 0.28 if side > 0 else 0.72)
 			_draft("SlopeWind", at, 180, 365)
+	if seg.has("bridge") and District.terrain(route.id) == District.WIND:
+		var bridge: PackedVector2Array = seg.bridge
+		if action == Book.TRAVERSE:
+			# The arch is broken. Both lips face the gap, not the valley below.
+			_takeoff(bridge.slice(0, 3), bridge[2].x - 69, 1.0)
+			_takeoff(bridge.slice(3), bridge[3].x + 69, -1.0)
+		elif seg.shape == Land.TROUGH and action in [Book.BRIDGE, Book.OVERLOOK]:
+			# At a broad hollow the choice is on the approach instead. Jump
+			# to ride the exposed arch or stay grounded in its wind shadow.
+			_takeoff(ground, bridge[0].x - 148, 1.0)
+			_takeoff(ground, bridge[-1].x + 148, -1.0)
 	if seg.has("leap"):
-		if route.id == "blue_rise":
-			# Launch from either half of the split bridge, never the valley underneath.
-			_takeoff(seg.bridge, seg.bridge[2].x - 69, 1.0)
-			_takeoff(seg.bridge, seg.bridge[3].x + 69, -1.0)
 		var pair := preload("res://scripts/patrol/CornicePair.gd").new()
 		pair.path=seg.bridge
 		pair.rider=rider

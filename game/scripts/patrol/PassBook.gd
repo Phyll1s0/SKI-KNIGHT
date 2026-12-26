@@ -382,12 +382,19 @@ func _shape(edge: Dictionary, i: int) -> void:
 			var top := minf(start.y, finish.y) - 78.0
 			var arc := minf(top - 72.0, mid.y - 210.0)
 			var shoulder := minf(485.0, width * 0.18)
+			# Keep a full approach below the uphill stride threshold on
+			# short wind arches. A shorter gap alone cannot build speed.
+			var gap := 192.0
+			var short_arch: bool = sec.act == TRAVERSE and width < 3100 and District.terrain(edge.id) == District.WIND
+			if short_arch:
+				gap = 156.0
+				shoulder = minf(shoulder, mid.x - start.x - gap - 344)
 			var long_bridge := PackedVector2Array(
 				[
 					start + Vector2.UP * 52,
 					Vector2(start.x + shoulder, arc + 30),
-					Vector2(mid.x - 192, arc),
-					Vector2(mid.x + 192, arc),
+					Vector2(mid.x - gap, arc),
+					Vector2(mid.x + gap, arc),
 					Vector2(finish.x - shoulder, arc + 30),
 					finish + Vector2.UP * 52
 				]
@@ -402,6 +409,9 @@ func _shape(edge: Dictionary, i: int) -> void:
 			elif sec.shape == Land.TWIN:
 				long_bridge[1].y -= 16
 				long_bridge[4].y -= 16
+			if short_arch:
+				long_bridge[1].y = arc + 16.0
+				long_bridge[4].y = arc + 16.0
 			if sec.act == TRAVERSE:
 				_deck(edge, long_bridge.slice(0, 3))
 				_deck(edge, long_bridge.slice(3))
