@@ -84,6 +84,7 @@ const STATIONS := {
 
 # Bends keep longer bypasses clear of intermediate rooms. Ordered west to east.
 const BENDS := {
+	"night_green:short_rise":[Vector2(838,407),Vector2(821,352),Vector2(837,297)],
 	"blue_pump:reflected_dam":[Vector2(-62,646),Vector2(-76,584),Vector2(-62,525)],
 	"east_cloth:weather_cock":[Vector2(-290,-53),Vector2(-187,-68),Vector2(-76,-52)],
 	"broken_eye:evening_glass":[Vector2(-603,423),Vector2(-608,244),Vector2(-548,171),Vector2(-362,156),Vector2(-239,174)],
