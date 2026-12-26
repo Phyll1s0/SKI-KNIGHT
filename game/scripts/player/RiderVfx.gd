@@ -116,6 +116,28 @@ func spray(strength: float, burst: bool, grade: float, facing: int, braking: boo
 		tween.parallel().tween_property(fleck, "modulate:a", 0.0, 0.22)
 		tween.tween_callback(fleck.queue_free)
 
+# Unlike the loose spray, the two cuts stay on the bank as the tails sweep past.
+func edge_marks(sole: float, grade: float, icy: bool, carving: bool) -> void:
+	var span := clampf(absf(rider.velocity.x) * 0.11, 15.0, 56.0)
+	if carving:
+		span *= 0.58
+	var tail := -signf(rider.velocity.x)
+	for rail in 2:
+		var mark := Line2D.new()
+		mark.name = "EdgeMark"
+		mark.width = 2.0 if carving else 1.25
+		mark.default_color = Color("#f1ffff") if icy else Color("#78acbeae")
+		mark.antialiased = true
+		for i in 9:
+			var t := i / 8.0
+			mark.add_point(Vector2(tail * (8.0 + t * span), 1.0 + rail * 3.0 - t * t * 4.0))
+		rider.get_parent().add_child(mark)
+		mark.global_position = rider.global_position + Vector2.DOWN * sole
+		mark.rotation = grade
+		var fade := mark.create_tween()
+		fade.tween_property(mark, "modulate:a", 0.0, 0.48)
+		fade.tween_callback(mark.queue_free)
+
 static func snow_plume(parent: Node, at: Vector2, strength: float, burst: bool, spray_dir: float, grade: float,
 		is_braking: bool, icy: bool) -> void:
 	var visual := Sprite2D.new()
