@@ -32,19 +32,23 @@ func fit(side: Node2D, sill: Vector2, direction: float, latch: String) -> void:
 
 
 func mount(host: Node2D, rider: CharacterBody2D, ground: PackedVector2Array, door_x: float,
-		direction: float, latch: String, frosted: bool) -> void:
+		direction: float, latch: String, frosted: bool, car: AnimatableBody2D = null) -> void:
 	_rider = rider
 	_direction = direction
 	position = Land.foot(ground, door_x + direction * (FRONT + HALF))
+	# The hoist carries its own timber backstop. Keep braking on the
+	# approach, but never leave a collision behind on the empty dock.
+	var support: PhysicsBody2D = car if car else self
+	var foot := position - car.position if car else Vector2.ZERO
 	var face := CollisionShape2D.new()
 	var timber := RectangleShape2D.new()
 	timber.size = Vector2(72.0, HALF * 2)
 	face.shape = timber
-	face.position.y = -32
+	face.position = foot + Vector2.UP * 32
 	face.rotation = -direction * PI * 0.5
 	face.one_way_collision = true
-	add_child(face)
-	_shoe = Timber.plant(self, Timber.BUFFER, Vector2.DOWN * 5, 73, -2)
+	support.add_child(face)
+	_shoe = Timber.plant(support, Timber.BUFFER, foot + Vector2.DOWN * 5, 73, -2)
 	if frosted:
 		_shoe.self_modulate = Color("#bddeef")
 	_shoe.rotation = (Land.foot(ground, position.x + HALF) - Land.foot(ground, position.x - HALF)).angle()

@@ -62,6 +62,13 @@ func _process(delta: float) -> void:
 			and p.global_position.distance_to(foe.global_position) < 630
 		):
 			span = span.max(Vector2(516, 272))
-	follow(p, delta, span, 176.0)
+	# Dip the lamp with the camera at a drop, without opening up the
+	# darkness. Keep the skier's head within the original lit window.
+	var look := Vector2.ZERO
+	if bank.route.has("switchback"):
+		var aim := preload("res://scripts/patrol/FoldedPass.gd").overlook(
+				bank.route.switchback, bank.to_local(p.global_position))
+		look = aim * 0.72
+	follow(p, delta, span, 176.0, false, look)
 	shade.set_shader_parameter("gates", lamps)
 	shade.set_shader_parameter("lamplight", 0.97)

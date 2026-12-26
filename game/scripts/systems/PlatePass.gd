@@ -134,10 +134,10 @@ func _negative(id: String, at: Vector2, title: String, caption: String, place: S
 	add_child(negative)
 	return negative
 
-func _draft(id: String, foot: Vector2, rise: float, speed: float) -> Area2D:
+func _draft(id: String, foot: Vector2, rise: float, speed: float, width := 156.0) -> Area2D:
 	var gust := Draft.instantiate()
 	gust.name = id
-	gust.column_size = Vector2(156,rise)
+	gust.column_size = Vector2(width, rise)
 	gust.position = foot + Vector2.UP * rise * 0.5
 	gust.lift_speed = -speed
 	gust.jump_entry = true
