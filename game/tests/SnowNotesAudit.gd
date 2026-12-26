@@ -38,6 +38,7 @@ func _run() -> void:
 	await _check_empty_book()
 	await _check_spreads()
 	await _check_bookmark()
+	_check_directory()
 	_reader.free()
 	if _failures.is_empty():
 		print("SNOW_NOTES_AUDIT_OK")
@@ -91,6 +92,12 @@ func _check_encounters() -> void:
 	StoryLogManager.deserialize(snapshot)
 	_check("膝盖" in _notes.opening("powder") and "早停了腿" in _notes.opening("ice")
 		and _notes.postscripts("ice").is_empty(), "the first landing and skid survive an isolated snapshot")
+	StoryLogManager.record_terrain("thin_ice", "侧碛长台", "bridge")
+	StoryLogManager.record_terrain("thin_ice", "冻浦码头", "crossed")
+	StoryLogManager.deserialize(JSON.parse_string(JSON.stringify(StoryLogManager.serialize())))
+	_check(_notes.pages.thin_ice.site == "侧碛长台" and _notes.pages.thin_ice.first == "bridge"
+		and "气泡" not in _notes.opening("thin_ice") and "气泡" not in _notes.postscripts("thin_ice")[0],
+		"an ice bridge over a ravine has no underwater bubbles, even after a lake crossing")
 	StoryLogManager.deserialize({"snow_notes": {"bookmark": "wind", "pages": [
 		null, 42, {}, {"kind": "unknown", "site": "空"}, {"kind": "scree", "site": false},
 		{"kind": "wind", "site": "   "}, {"kind": "thin_ice", "site": "旧渡口", "first": 12,
@@ -201,6 +208,26 @@ func _check_empty_book() -> void:
 	_reader.close_log()
 	_check(not get_tree().paused and StoryLogManager.bookmark == "" and not SaveSystem.has_save(),
 		"close an empty book without creating a journey")
+	StoryLogManager.record_terrain("track", SITES.track)
+	_check(SaveSystem.save(), "bank two discoveries without a letter")
+	var safe := SaveSystem._read_slot()
+	_reader.open_log()
+	_pad(JOY_BUTTON_DPAD_RIGHT)
+	GameManager.gold += 10
+	StoryLogManager.record_terrain("track", SITES.track, "wax_climb")
+	_reader.close_log()
+	safe.story_log.snow_notes.bookmark = "track"
+	_check(SaveSystem._read_slot() == safe, "a letterless ribbon moves without banking progress")
+	SaveSystem.apply_progress(SaveSystem._read_slot(), true)
+	_reader.open_log()
+	_check(snow._kind == "track" and not snow._notes[0].visible, "reopen the saved letterless leaf")
+	_reader.close_log()
+	StoryLogManager.record_entry("unbanked", "新信", "雪停了。", "雪棚", "纸条", false)
+	_notes.bookmark = "thin_ice"
+	SaveSystem.save_bookmark()
+	safe.story_log.snow_notes.bookmark = "thin_ice"
+	_check(SaveSystem._read_slot() == safe, "a snow ribbon never banks an unsaved letter or its unread seal")
+	StoryLogManager.reset()
 
 
 func _check_spreads() -> void:
@@ -368,3 +395,34 @@ func _check_bookmark() -> void:
 		and _reader._detail_title.text == "空白页", "an empty profile never shows the previous rider's insert")
 	_reader.close_log()
 	TrailOptions.values.input_hints = hints
+
+
+func _check_directory() -> void:
+	StoryLogManager.record_terrain("powder", SITES.powder)
+	var original := "mentor_departure_warning"
+	StoryLogManager.record_entry(original, "旧信", "过了桥，我又听见了铃。\n".repeat(25), "雪棚", "纸条", false)
+	for volume in [1, 3]:
+		StoryLogManager.record_entry(Story.VOLUMES[volume].slots[0], "新信", "灯亮了。", "山脚", "纸条", false, false)
+	_reader.open_log()
+	_reader._move(1)
+	var sealed := StoryLogManager.unread.duplicate()
+	_check(sealed.size() >= 2 and _reader._detail_body.sheet == 1, "start on a continuation with sealed volumes")
+	for tab in [1, 3, Index.PERSONAL]:
+		_pad(JOY_BUTTON_DPAD_DOWN)
+		_check(_reader._index._volume == tab and StoryLogManager.unread == sealed
+			and StoryLogManager.bookmark == original, "browse without opening volume " + str(tab))
+	_pad(JOY_BUTTON_A)
+	_check(_reader._snow.visible, "read terrain past multiple bound volumes")
+	_pad(JOY_BUTTON_B)
+	_check(_reader._index._volume == 0 and _reader._detail_body.sheet == 1
+		and StoryLogManager.unread == sealed, "return to both original leaves and preserve every seal")
+	_key(KEY_DOWN)
+	_key(KEY_ESCAPE)
+	_check(_reader.visible and _reader._index._volume == 0 and StoryLogManager.unread == sealed,
+		"cancel directory browsing without changing the letter")
+	_key(KEY_DOWN)
+	_key(KEY_ENTER)
+	var selected: String = Story.VOLUMES[1].slots[0]
+	_check(StoryLogManager.bookmark == selected and not StoryLogManager.unread.has(selected)
+		and StoryLogManager.unread.has(Story.VOLUMES[3].slots[0]), "confirm opens just the selected volume")
+	_reader.close_log()

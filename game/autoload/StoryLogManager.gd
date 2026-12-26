@@ -129,6 +129,13 @@ func record_terrain(kind: String, site: String, event: String = "") -> bool:
 	return true
 
 
+func record_initial_skid(opening: Dictionary) -> void:
+	# A loaded copy of the same page is not the rider's first contact.
+	if is_same(snow_notes.pages.get("ice"), opening) and opening.first.is_empty():
+		opening.first = "missed_stop"
+		terrain_changed.emit()
+
+
 func record_entry(
 	entry_id: String,
 	title: String,
@@ -239,14 +246,18 @@ func get_read_flag(entry_id: String) -> String:
 	return "story_entry_%s" % entry_id.strip_edges()
 
 
-func write_bookmark(journal: Dictionary) -> void:
-	snow_notes.write_bookmark(journal.get("snow_notes"))
+func write_bookmark(journal: Dictionary, partial := false) -> bool:
+	# A saved snow leaf can take a ribbon even before the first letter.
+	var moved := snow_notes.write_bookmark(journal.get("snow_notes"))
+	if partial and (not journal.get("entries") is Dictionary or not journal.entries.has(bookmark)):
+		return moved
 	journal.bookmark = bookmark
 	journal.episode = episode
 	journal.leaf = leaf
 	journal.unread = unread.duplicate()
 	# JSON sorts object keys. A newly developed photo may be an old find.
 	journal.unread_order = unread.keys()
+	return true
 
 
 func serialize() -> Dictionary:
