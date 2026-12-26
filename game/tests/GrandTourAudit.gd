@@ -413,7 +413,18 @@ func _cirque() -> bool:
 	await _stop_at(2670)
 	await _stop_at(1550)
 	await _stop_at(1380)
-	await _stop_at(980)
+	# Before the first lock there is no edge hold on blue ice. Brake
+	# through the glaze, then turn on the snow below the west flume.
+	await _slide(980, KEY_A)
+	_expect(rider._on_ice_surface and rider.velocity.x < 0, "cross the west blue ice")
+	_hold([KEY_S])
+	for tick in 180:
+		await _frames(1)
+		if rider.is_on_floor() and is_zero_approx(rider.velocity.x):
+			break
+	_expect(rider.is_on_floor() and is_zero_approx(rider.velocity.x) and not rider._on_ice_surface
+			and rider.position.x > 325 and rider.position.x < 660 and rider.position.y < 780,
+			"regain the edge below the ice before leaving the flume: " + str(rider.position))
 	await _stop_at(3300)
 	await _stop_at(2910)
 	await _slide(391, KEY_A, 800)
