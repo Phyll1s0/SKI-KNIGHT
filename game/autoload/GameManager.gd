@@ -320,8 +320,15 @@ func restore_chart(saved: Variant, stamps: Variant = null, goal: Variant = "", r
 	sighted_places.clear()
 	if stamps is Dictionary:
 		for name in stamps:
-			if name is String and stamps[name] is Dictionary:
-				sighted_places[name] = stamps[name].duplicate()
+			if not name is String or not stamps[name] is Dictionary:
+				continue
+			# A stamp is a set member: even a false entry would count as visited.
+			var seen := {}
+			for key in stamps[name]:
+				var mark: Variant = stamps[name][key]
+				if key is String and ((mark is bool and mark) or (typeof(mark) in [TYPE_INT, TYPE_FLOAT] and mark == 1)):
+					seen[key] = true
+			sighted_places[name] = seen
 		# The sail loft entrance moved to the meeting of the lake bed and the crest.
 		var lake: Dictionary = sighted_places.get("res://scenes/maps/BlizzardHighlands.tscn", {})
 		if lake.erase("cave:4380:806"):
