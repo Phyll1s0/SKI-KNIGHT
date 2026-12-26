@@ -44,7 +44,9 @@ func _check_lines() -> void:
 		var book = source.new()
 		for room in book.routes.values():
 			_survey(room)
-			if room.category == book.HIDDEN and room.ports.size() == 1:
+			# The mail hoist adds a second way out, not a replacement
+			# for the three lamps on the original return climb.
+			if room.category == book.HIDDEN and (room.ports.size() == 1 or Lantern.POSTS.has(room.id)):
 				await _return_trip(book, room)
 			if room.category != book.MAIN:
 				continue
@@ -174,8 +176,20 @@ func _check_soffits(room: Dictionary) -> void:
 	hill.route = room
 	hill.ground = room.ground
 	hill._lowlands.append(room.ground)
+	var trays := 0
 	for deck in room.decks:
 		if deck.has("fracture"):
+			continue
+		if deck.has("balance"):
+			# OreStair installs one-way contacts only after the chain settles.
+			# They have no stone soffit. Match the chart to the actual trays.
+			const Stair := preload("res://scripts/patrol/OreStair.gd")
+			var edge: PackedVector2Array = deck.surface
+			var half := Vector2.RIGHT * Stair.HALF
+			_expect(room.id == "blue_log" and trays < Stair.STEPS.size() and edge.size() == 2
+					and edge[0] == Stair.STEPS[trays] - half and edge[1] == Stair.STEPS[trays] + half,
+					room.id + " suspended step does not match the settled platform")
+			trays += 1
 			continue
 		hill._build_sill(deck)
 		var shell := hill.shelves[-1]
@@ -193,6 +207,8 @@ func _check_soffits(room: Dictionary) -> void:
 			if foot.y < roof - 0.01 or foot.y > lerpf(roof, floor_y, 0.5) + 0.01:
 				_expect(false, "%s snow hides the low line at x=%.1f" % [room.id, foot.x])
 				break
+	if room.id == "blue_log":
+		_expect(trays == 3, "all three suspended steps")
 	hill.free()
 
 
