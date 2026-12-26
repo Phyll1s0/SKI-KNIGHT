@@ -25,6 +25,8 @@ var loaded := false:
 			queue_redraw()
 var rider: Sprite2D
 var fittings: Node2D
+var heading := 1
+var roll := 0.0
 var bank := 0.0:
 	set(value):
 		if absf(bank-value)>0.0005:
@@ -50,6 +52,13 @@ func _ready() -> void:
 func refresh() -> void:
 	queue_redraw()
 	fittings.queue_redraw()
+
+func steer(direction: int, pressure := 0.0, delta := 0.0) -> void:
+	var next := move_toward(roll, pressure, 9.0 * delta) if delta > 0 else pressure
+	if direction != heading or next != roll:
+		heading = direction
+		roll = next
+		queue_redraw()
 
 func _mount(index: int, near: bool) -> Vector2:
 	if index >= LINK_FIRST:
@@ -124,10 +133,15 @@ func _tail_lift(index: int) -> float:
 func _draw() -> void:
 	if not rider: return
 	var f := rider.frame
-	draw_set_transform(Vector2.ZERO,0,Vector2(-1 if rider.flip_h else 1,1))
+	# Keep the bindings registered to the painted boots. Reflect just the
+	# runners around each binding, in the local tangent of the snow.
+	var shoulder := -1 if rider.flip_h else 1
+	draw_set_transform(Vector2.ZERO,0,Vector2(shoulder,1))
 	var span: float = [1.0,0.94,0.84,0.68,0.58,0.79][f-60] if f >= 60 and f < 66 else 1.0
-	paint_ski(self,_mount(f,false),false,pitch + bank + _tail_lift(f),loaded,span)
-	paint_ski(self,_mount(f,true),true,pitch-bank*0.4,loaded,span)
+	var lead := heading * shoulder
+	span = minf(span, lerpf(1.0, 0.57, roll)) * lead
+	paint_ski(self,_mount(f,false),false,pitch + lead * (bank + _tail_lift(f)),loaded,span)
+	paint_ski(self,_mount(f,true),true,pitch - lead * bank * 0.4,loaded,span)
 
 static func paint_ski(canvas: Node2D, boot: Vector2, near: bool, angle: float, braced := false, span := 1.0) -> void:
 	var points := PackedVector2Array([Vector2(-77,-4),Vector2(-67,0),Vector2(62,0),
