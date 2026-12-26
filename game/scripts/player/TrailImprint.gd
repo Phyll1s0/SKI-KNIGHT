@@ -3,7 +3,7 @@ extends RefCounted
 # Kept per rider rather than per room. Only completed impressions reach
 # StoryLogManager: loading a slot never restores half a takeoff or a brake.
 const Patch := preload("res://scripts/patrol/SnowPatch.gd")
-const Turn := preload("res://scripts/player/SkiTurn.gd")
+const VISIBLE_SKID := 16.0
 const NAMES := ["powder", "ice", "track", "scree", "slush"]
 var _id := 0
 var _kind := -1
@@ -123,7 +123,7 @@ func _ice_brake(body: CharacterBody2D, incoming: float) -> void:
 		if incoming != 0.0 and body.velocity.x == 0.0:
 			var stop := "carve_stop" if SkillManager.carving_all_surface_brake() else "parallel_stop"
 			StoryLogManager.record_terrain("ice", _site, stop)
-	elif not _skidded and absf(incoming) >= Turn.ICE_STRIDE and body.velocity.x != 0.0:
+	elif not _skidded and absf(incoming) >= VISIBLE_SKID and body.velocity.x != 0.0:
 		# A tap can precede discovery or follow it on this same piece of ice.
 		_skidded = true
 		if not _first_ice.is_empty():

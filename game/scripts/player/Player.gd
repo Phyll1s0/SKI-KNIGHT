@@ -701,6 +701,8 @@ func _reset_ski_motion() -> void:
 	trail_imprint.reset()
 	snow_contact.reset()
 	_turn.clear()
+	_wind_foot = Vector2.INF
+	_wind_launch = Vector2.ZERO
 	_sync_held_brake()
 	_on_ice_surface = false
 	_climb_time = 0.0

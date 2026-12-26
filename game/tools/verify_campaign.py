@@ -17,7 +17,7 @@ SUITES = {
              "GrandTour", "WhiteNight", "RidgeFloor", "HighLine", "BellRun", "RidgeJourney", "PassExtension",
              "CourseRun", "PostRun", "CompassJourney", "SkiGrip", "WindPace",
              "SkiTurn", "SnowLoad", "SnowNotes", "SnowImprint", "FrozenFerry", "QuarryRig",
-             "Cornice", "SnowDistrict", "FoothillSnow", "UpperSnowfields"),
+             "Cornice", "SnowDistrict", "FoothillSnow", "GallerySnow", "UpperSnowfields", "TraverseNetwork"),
     "animation": ("VisualAudio", "Blade", "EnemyState", "RiderRecovery", "LatePatrol",
                   "RegionalRoster", "BodyContact", "AlpineDuel", "FoundryCombat", "Workshop", "MotionContinuity"),
 }
@@ -122,7 +122,8 @@ def main():
                            "SkiTurnAudit", "SnowLoadAudit", "SnowNotesAudit", "SnowImprintAudit",
                            "FrozenFerryAudit", "QuarryRigAudit", "CorniceAudit", "TraverseNetworkAudit"):
                 rates = (60, 8, 120)
-            elif label.startswith(("CourseRunAudit", "PostRunAudit", "FoothillSnowAudit", "UpperSnowfieldsAudit")):
+            elif label.startswith(("CourseRunAudit", "PostRunAudit", "FoothillSnowAudit", "UpperSnowfieldsAudit",
+                                   "GallerySnowAudit")):
                 rates = (60, 8)
             else:
                 rates = (60,)

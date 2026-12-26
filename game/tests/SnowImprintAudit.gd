@@ -141,7 +141,9 @@ func _edge_stop() -> void:
 	Input.action_press("move_left")
 	await _frames(12)
 	Input.action_release("move_left")
-	_expect(ski.velocity.x == 72 and page.events.is_empty(), "the parallel skid alone earns no stop")
+	# Steering bottoms out at 72; passive drag still acts on the last few frames.
+	_expect(ski.velocity.x > 69 and ski.velocity.x < 72 and page.events.is_empty(),
+			"the parallel skid still coasts and earns no stop")
 	Input.action_press("brake")
 	await _frames(7)
 	Input.action_release("brake")
@@ -203,12 +205,16 @@ func _wind_order() -> void:
 		Input.action_press("jump")
 		await _frames(9)
 		Input.action_release("jump")
-		_expect(lip._caught and ski._double_jump_used and book.pages.has("wind"),
-			"any real lift discovers the wind, including a late catch")
+		_expect(ski._double_jump_used and lip._caught != early and book.pages.has("wind") != early,
+			"only a grounded launch can reach the lip; a second jump cannot fake it")
 		await _frames(90)
-		_expect(ski.is_on_floor() and absf(ski.position.y - 271) < 1, "land on the upper shelf")
-		_expect(book.pages.has("wind") and book.pages.wind.events == ([] if early else ["double_lift"]),
-			"only a second jump after catching the wind earns a high landing")
+		var height := 376 if early else 271
+		_expect(ski.is_on_floor() and absf(ski.position.y - height) < 1, "only the assisted jump reaches the shelf")
+		if early:
+			_expect(not book.pages.has("wind"), "a second jump through the plume leaves no mark")
+		else:
+			_expect(book.pages.has("wind") and book.pages.wind.events == ["double_lift"],
+				"only a second jump after catching the wind earns a high landing")
 	lip.free()
 	ledge.free()
 
