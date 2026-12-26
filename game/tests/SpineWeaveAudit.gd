@@ -12,6 +12,7 @@ var label := ""
 var trips := 0
 var denied := 0
 var free_returns := 0
+var glides := 0
 
 
 func _run() -> void:
@@ -29,9 +30,9 @@ func _run() -> void:
 			var pair: Array = RAISED[book.chapter]
 			await _pair(area, book, pair[0], pair[1], "")
 		print("SPINE_WEAVE ", area, " round_trips=", trips, " denied=", denied,
-				" free_returns=", free_returns, " ticks=", Engine.get_physics_frames())
+				" free_returns=", free_returns, " through=", glides, " ticks=", Engine.get_physics_frames())
 	_hold([])
-	_expect(trips == (32 + 2) * 2 and denied == 11 and free_returns == 11, "incomplete crossing coverage")
+	_expect(trips == (32 + 2) * 2 and glides == trips and denied == 11 and free_returns == 11, "incomplete crossing coverage")
 	for problem in failures:
 		push_error(problem)
 	if failures.is_empty():
@@ -71,6 +72,8 @@ func _pair(area: String, book: Book, source: String, target: String, lock: Strin
 	for way in [1, -1]:
 		var lip := rail[0 if way > 0 else -1]
 		label = "%s -> %s %s lip %s" % [source, target, "left" if way > 0 else "right", lip]
+		if await _pass_below(area, room, rail, way, target):
+			glides += 1
 		if not await _camp(area, room, lip.x - way * BEFORE_LIP):
 			continue
 		if not await _jump_onto(rail, way) or not await _ski_to(target):
@@ -88,6 +91,26 @@ func _pair(area: String, book: Book, source: String, target: String, lock: Strin
 			trips += 1
 	if not lock.is_empty():
 		GameManager.set_story_flag(lock, false)
+
+
+# A skier following the lower trail must not accidentally select the
+# turnout, even on a rise or while an enemy is guarding the snow below.
+func _pass_below(area: String, room: Dictionary, rail: PackedVector2Array, way: int, target: String) -> bool:
+	var before := rail[0 if way > 0 else -1].x - way * 312.0
+	var beyond := rail[-1 if way > 0 else 0].x + way * 42.0
+	if not await _camp(area, room, clampf(before, 105.0, room.width - 105.0)):
+		return false
+	var gate = rider.get_parent().active.gates.get(target)
+	_hold([KEY_D if way > 0 else KEY_A])
+	for tick in 900:
+		await _frames(1)
+		if GameManager.current_room_id != room.id or not is_instance_valid(gate):
+			return _miss("left the main trail without using the door")
+		if gate.can_focus() or InteractionFocus.focused == gate or rider.is_on_ceiling():
+			return _miss("overhead turnout interfered with the lower trail")
+		if (rider.global_position.x - room.origin.x - beyond) * way > 0:
+			return true
+	return _miss("could not pass below the turnout")
 
 
 func _camp(area: String, room: Dictionary, x: float) -> bool:
