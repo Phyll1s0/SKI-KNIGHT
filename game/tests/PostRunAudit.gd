@@ -390,12 +390,18 @@ func _glide(target: String, toward := KEY_D, enter := true) -> bool:
 		var trace: Dictionary = post.active.route.switchback
 		if not await _run_out(trace.heel.x, toward): return false
 		var feet: Vector2 = rider.position - post.active.route.origin + Vector2.DOWN * 24
-		if feet.distance_to(trace.heel) > 70:
-			_fail("wrong lower berth in " + post.active.route.id)
-			return false
 		if trace.mail:
+			# Forward can now board the hoist before the 25 still-X ticks
+			# expire. Check the live plank, not the snow it just left.
+			var car = post.active.get_node("Funicular")
+			if not car.postal_hoist or not car._on_deck(rider) or absf(feet.x - trace.heel.x) > 70:
+				_fail("missed the postal hoist at " + str(feet))
+				return false
 			await trip.mail_hoist(trace)
 		else:
+			if feet.distance_to(trace.heel) > 70:
+				_fail("wrong lower berth in " + post.active.route.id)
+				return false
 			await trip.climb_turn(trace)
 		if trip.failed: return false
 		toward = KEY_A if trace.side > 0 else KEY_D

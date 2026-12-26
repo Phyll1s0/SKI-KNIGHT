@@ -28,11 +28,12 @@ func _ready() -> void:
 	veil.material = shade
 	add_child(veil)
 
-func follow(rider: Node2D, delta: float, half_size: Vector2, feather: float, arena := false) -> void:
+func follow(rider: Node2D, delta: float, half_size: Vector2, feather: float, arena := false,
+		look := Vector2.ZERO) -> void:
 	var view := get_viewport().get_visible_rect().size
 	if view.x <= 0.0 or view.y <= 0.0:
 		return
-	var pin := rider.get_global_transform_with_canvas().origin / view
+	var pin := (rider.get_global_transform_with_canvas().origin + look) / view
 	if not arena and SnowOathManager.is_equipped("echo_lens"):
 		half_size *= 1.2
 	var target := Vector3(half_size.x, half_size.y, feather)

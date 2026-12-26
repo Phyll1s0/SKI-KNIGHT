@@ -35,11 +35,13 @@ static func bend(book, room: Dictionary, next: Dictionary, side: int, art: int,
 	var far: PackedVector2Array
 	var middle := PackedVector2Array()
 	if down:
+		# Leave room to touch down before the timber shoe even at
+		# parallel speed, with a full intermediate bank for a slow drop.
 		near = _rail(room, book.tile, side, [
-			Vector2(525, 681), Vector2(687, 677), Vector2(1016, 643),
-			Vector2(1235, 636), Vector2(1470, 650)])
+			Vector2(799, 681), Vector2(923, 677), Vector2(1252, 643),
+			Vector2(1471, 636), Vector2(1706, 650)])
 		far = _rail(room, book.tile, side, [
-			Vector2(1200, 444), Vector2(1350, 443), Vector2(1520, 419),
+			Vector2(1436, 444), Vector2(1512, 439), Vector2(1528, 431), Vector2(1560, 419),
 			Vector2(1870, 419), Vector2(1970, 409), Vector2(2490, 409)])
 	elif mail:
 		# The first fold teaches the reversal without a jump. Stay on
@@ -58,7 +60,7 @@ static func bend(book, room: Dictionary, next: Dictionary, side: int, art: int,
 			Vector2(456, 764), Vector2(699, 734), Vector2(923, 708),
 			Vector2(1080, 686), Vector2(1315, 651), Vector2(1520, 634)])
 		near = _rail(room, book.tile, side, [
-			Vector2(49, 581), Vector2(403, 581), Vector2(567, 565), Vector2(697, 565)])
+			Vector2(0, 581), Vector2(403, 581), Vector2(567, 565), Vector2(697, 565)])
 		middle = _rail(room, book.tile, side, [
 			Vector2(865, 513 - rise), Vector2(981, 513 - rise),
 			Vector2(1172, 487 - rise), Vector2(1342, 487 - rise)])
@@ -73,7 +75,7 @@ static func bend(book, room: Dictionary, next: Dictionary, side: int, art: int,
 			Vector2(693, 764), Vector2(875, 734), Vector2(1090, 716),
 			Vector2(1240, 721), Vector2(1360, 741)])
 		near = _rail(room, book.tile, side, [
-			Vector2(49, 581), Vector2(410, 581), Vector2(725, 549), Vector2(954, 551)])
+			Vector2(0, 581), Vector2(410, 581), Vector2(725, 549), Vector2(954, 551)])
 		far = _rail(room, book.tile, side, [
 			Vector2(1145, 518), Vector2(1303, 508), Vector2(1500, 463),
 			Vector2(1860, 463), Vector2(1978, 436), Vector2(2490, 436)])
@@ -105,13 +107,15 @@ static func fit(hill) -> void:
 	var trace: Dictionary = hill.route.switchback
 	# A timber shoe catches a skier who holds forward at the end of each
 	# landing. Its face is on the appropriate deck, not on the snow below.
-	Buffer.new().mount(hill, hill.rider, hill.ground, trace.heel.x, trace.side, "", false)
+	if not trace.mail:
+		Buffer.new().mount(hill, hill.rider, hill.ground, trace.heel.x, trace.side, "", false)
 	Buffer.new().mount(hill, hill.rider, trace.far, trace.door.x, -trace.side, "", false)
 	if trace.down:
 		# The second lamp must be visible from the upper lip through the
 		# moving mine veil, before committing to either drop.
 		_wick(hill, trace.near, trace.near[0 if trace.side > 0 else -1].x + trace.side * 401)
-		_wick(hill, hill.ground, trace.heel.x - trace.side * 116)
+		var drop: Vector2 = trace.near[-1 if trace.side > 0 else 0]
+		_wick(hill, hill.ground, drop.x + trace.side * 132)
 	elif not trace.mail:
 		var rim: Vector2 = trace.near[0 if trace.side > 0 else -1]
 		_wick(hill, trace.near, rim.x + trace.side * 83)

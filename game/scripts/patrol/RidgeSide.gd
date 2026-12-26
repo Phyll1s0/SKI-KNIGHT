@@ -82,13 +82,21 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	add_child(sky)
 	_rock = Land.bedrock(ground)
 	var floor_body := snowline(_rock)
+	var fold: Dictionary = route.get("switchback", {})
 	for x: float in [0.0, route.width]:
 		var face := CollisionShape2D.new()
 		var wall := RectangleShape2D.new()
-		wall.size = Vector2(42, Land.HEIGHT * 2)
+		# Keep both ski tips inside the view even with a held jump. The
+		# rock face borders this shaft only, not the open end of the pass.
+		var shadow: bool = not fold.is_empty() and not fold.down and not fold.mail \
+				and (x > 0) == (fold.side > 0)
+		wall.size = Vector2(214 if shadow else 42, Land.HEIGHT * 2)
 		face.position = Vector2(x, Land.HEIGHT * 0.5)
 		face.shape = wall
 		floor_body.add_child(face)
+		if shadow:
+			var crop := Slate.NEEDLE if book.chapter == 5 else Slate.ICE
+			Slate.bed(self, fold.near, x, crop, 302, x == 0)
 		if book.chapter == 5:
 			Slate.bed(self, ground, x, Slate.NEEDLE, 241, x == 0)
 		elif book.chapter == 4:
@@ -123,13 +131,15 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	for pair in route.lifts:
 		var crossing := not is_equal_approx(pair[0].x, pair[1].x)
 		var shore := not crossing and book.chapter == 2 and route.has("loft")
-		var fold: Dictionary = route.get("switchback", {})
 		var post: bool = fold.get("mail", false) and pair[0] == fold.heel
 		var car := _lift("Counterweight" if crossing else "Funicular", pair[0], pair[1],
 				pair[2] if pair.size() > 2 else "", post, shore)
 		if post or (not fold.is_empty() and pair.size() > 2 and pair[2] == fold.flag):
-			car.wait_for_release = true
+			car.wait_for_release = not post
 			car.wait_for_exit = true
+			if post:
+				preload("res://scripts/patrol/PostBuffer.gd").new().mount(
+						self, rider, ground, fold.heel.x, fold.side, "", false, car)
 			car.speed = 315.0
 		if shore and route.has("weir"):
 			car.wait_for_release = true
@@ -146,8 +156,10 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 					break
 	for pair in route.drafts:
 		var rise: float = pair[0].y - pair[1].y
-		var draft := _draft("Thermal", pair[0], rise, 525 if rise < 410 else 582)
-		if route.has("switchback") and pair[0] == route.switchback.heel:
+		# Allow the skier to keep leaning into the wall until the turn.
+		var bend: bool = not fold.is_empty() and pair[0] == fold.heel
+		var draft := _draft("Thermal", pair[0], rise, 525 if rise < 410 else 582, 350.0 if bend else 156.0)
+		if bend:
 			var snow := draft.get_node("ColumnVisual") as ColorRect
 			snow.material = snow.material.duplicate()
 			snow.material.set_shader_parameter("strength", 1.86)

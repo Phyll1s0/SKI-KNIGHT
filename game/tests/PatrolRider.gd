@@ -337,7 +337,11 @@ func descend_turn(trace: Dictionary) -> void:
 		if not p.is_on_floor(): continue
 		var feet := hill.to_local(p.global_position + Vector2.DOWN * 24)
 		if feet.y < trace.door.y + 120: continue
-		if feet.y > trace.heel.y - 94: break
+		if feet.y > trace.heel.y - 94:
+			if (feet.x - trace.heel.x) * trace.side > 50:
+				_fail("overshot the foot of the shaft in " + hill.route.id)
+				return
+			break
 		shelf = true
 	await coast(trace.heel.x, 64.0)
 	if not shelf or not GameManager.has_story_flag(trace.flag):

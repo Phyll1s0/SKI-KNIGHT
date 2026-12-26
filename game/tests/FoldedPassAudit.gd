@@ -75,6 +75,43 @@ func _missed_lip(guide, room: Dictionary) -> bool:
 	return not guide.failed
 
 
+# Keep one continuous direction from the lower slope through take-off.
+# A centred jump after braking does not test the edge of the wind column.
+func _lean_into_wall(area: String, room: Dictionary) -> bool:
+	var trace: Dictionary = room.switchback
+	var forward := KEY_D if trace.side > 0 else KEY_A
+	if not await _camp(area, room, trace.low.x - trace.side * 970.0):
+		return false
+	_hold([forward])
+	var approach := 0
+	for tick in 460:
+		await _frames(1)
+		var gap: float = (trace.heel.x - (rider.position.x - room.origin.x)) * trace.side
+		if gap < 120 and rider.is_on_floor():
+			approach += 1
+			if approach == 20: break
+	if approach != 20: return _miss("failed to reach the end stop")
+	if not trace.mail:
+		_hold([forward, KEY_SPACE])
+	for tick in 155:
+		if tick == 34: _hold([forward])
+		await _frames(1)
+	_hold([])
+	var boots: Vector2 = rider.position + BOOTS - room.origin
+	var upper := Book.Land.foot(trace.near, boots.x)
+	if minf(boots.x, room.width - boots.x) < 113:
+		return _miss("ski tip outside the windward wall: %s" % boots)
+	if not rider.is_on_floor() or absf(boots.y - upper.y) > 8 or GameManager.has_story_flag(trace.flag):
+		return _miss("lost the first bank with forward held: %s" % boots)
+	# Turn away from the wall on the first ledge without touching the
+	# return lift. A bumper that catches both ways would strand the rider.
+	var target: float = trace.heel.x - trace.side * 206
+	var guide := Guide.new()
+	guide.attach(self, false)
+	await guide.coast(target)
+	return not guide.failed and rider.position.y - room.origin.y < trace.heel.y - 220.0
+
+
 func _turn(area: String, book: Book, room: Dictionary, gate: Dictionary) -> void:
 	var trace: Dictionary = room.switchback
 	var other: Dictionary = book.routes[gate.target]
@@ -91,6 +128,7 @@ func _turn(area: String, book: Book, room: Dictionary, gate: Dictionary) -> void
 		guide.attach(self, false)
 		await guide.descend_turn(trace)
 	else:
+		if not await _lean_into_wall(area, room): return
 		if not await _camp(area, room, trace.low.x): return
 		_hold([KEY_S])
 		await _frames(90)
