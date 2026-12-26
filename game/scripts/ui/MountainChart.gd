@@ -137,7 +137,7 @@ const BENDS := {
 	"rescue_post_balcony:mail_viaduct":[Vector2(713,-34),Vector2(713,128)],
 	"rescue_cast_choir:stamp_walk":[Vector2(831,-253),Vector2(814,-87),Vector2(1067,16),Vector2(1124,163)],
 	"rescue_prism_pass:rescue_prism_works":[Vector2(5,111),Vector2(5,240)],
-	"buried_watchtower:guard_antechamber":[Vector2(164,409),Vector2(327,409)],
+	"buried_watchtower:wind_column_rift":[Vector2(149,405),Vector2(254,402)],
 	"lake_inlet:gauge_traverse":[Vector2(667,437),Vector2(759,423),Vector2(841,290),Vector2(843,175),Vector2(874,102)],
 	"lake_inlet:rescue_sails_vale":[Vector2(537,231),Vector2(514,143),Vector2(551,90)],
 	"cirque_mouth:cirque_pass":[Vector2(610,452),Vector2(928,452),Vector2(1098,404)],

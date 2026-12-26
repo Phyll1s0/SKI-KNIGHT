@@ -605,6 +605,7 @@ func _setup_cave_rooms() -> void:
 			make_room_exit("skip_to_core",Vector2(3344,1090),"up","white_night_core_antechamber","shortcut","","ice_cave_drum_coupled")]},
 	])
 	var rail_camera := Rect2(4100,900,4390,1010)
+	var chime: PackedVector2Array = $ChainFoundry/ChimeSkip.survey_track()
 	definitions.append_array([
 		{"id":"chain_intake","name":"卸链巷","landmark":"开在卷扬房下方的半扇拱门",
 			"rect":Rect2(3525,1370,1135,540),"camera":Rect2(3100,1010,2090,900),"exits":[
@@ -612,7 +613,9 @@ func _setup_cave_rooms() -> void:
 		{"id":"die_bed","name":"冷模沟","landmark":"下沟的鸣晶甲与上方的吊斗",
 			"rect":Rect2(4660,1120,1990,790),"camera":rail_camera,"exits":[make_room_exit("bed_intake",Vector2(4660,1650),"left","chain_intake","main"),
 			make_room_exit("bed_rail",Vector2(4760,1549),"up","stamp_walk","branch"),
-			make_room_exit("bed_hollow",Vector2(6650,1619),"right","bell_hollow","branch")]},
+			make_room_exit("bed_hollow",Vector2(6650,1619),"right","bell_hollow","branch"),
+			make_room_exit("chime_descent",chime[0],
+				"down","bell_hollow","shortcut","","foundry_return_chime")]},
 		{"id":"stamp_walk","name":"冲印长栈","landmark":"渡过冷模沟的吊斗与掌印模",
 			"challenge_flag":"foundry_third_impression","rect":Rect2(4690,1020,1635,553),"camera":rail_camera,
 			"outline":PackedVector2Array([Vector2(4690,1020),Vector2(6325,1020),Vector2(6325,1530),
@@ -622,12 +625,11 @@ func _setup_cave_rooms() -> void:
 			"rect":Rect2(6650,1408,1840,502),"camera":rail_camera,"exits":[
 			make_room_exit("hollow_bed",Vector2(6650,1619),"left","die_bed","branch"),
 			make_room_exit("hollow_vault",Vector2(8276,1684),"up","echo_vault","branch"),
-			make_room_exit("chime_ascent",Vector2(6780,1636),"up","echo_vault","shortcut","","foundry_return_chime")]},
+			make_room_exit("chime_ascent",chime[1],"up","die_bed","shortcut","","foundry_return_chime")]},
 		{"id":"echo_vault","name":"回声穹桥","landmark":"冰晶拱顶与铸锤",
 			"challenge_flag":"foundry_return_chime","rect":Rect2(6650,700,1840,708),"camera":rail_camera,"exits":[
 			make_room_exit("vault_hollow",Vector2(8060,1250),"down","bell_hollow","branch"),
-			make_room_exit("vault_bed",Vector2(6650,1330),"left","die_bed","branch"),
-			make_room_exit("chime_descent",Vector2(6660,1328),"down","bell_hollow","shortcut","","foundry_return_chime")]},
+			make_room_exit("vault_bed",Vector2(6650,1330),"left","die_bed","branch")]},
 	])
 	preload("res://scripts/systems/KeeperChamber.gd").install(self,definitions,"IceCave")
 	preload("res://scripts/systems/CastingCanal.gd").new().build(self,definitions)

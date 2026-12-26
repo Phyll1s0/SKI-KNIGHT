@@ -140,7 +140,7 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	var camera := Rect2(position+Vector2(0,-70),Vector2(width,1020))
 	var loft_rect := Rect2(position+Vector2(ledge_a-22,-60),Vector2(ledge_b-ledge_a+44,upper+72))
 	var hall_exits := [_paired(map.make_room_exit(hall+"_west",position+inner_w,"left",design.rooms[0],"branch"),west),
-		_paired(map.make_room_exit(hall+"_east",position+inner_e,"right",design.rooms[1],"shortcut","",latch),east),
+		_paired(map.make_room_exit(hall+"_east",position+inner_e,"right",design.rooms[1],"shortcut"),east),
 		map.make_room_exit(hall+"_up",position+access_pos,"up",loft,"branch")]
 	definitions.append({"id":hall,"name":design.hall,"landmark":design.landmark,"rect":Rect2(position+Vector2(0,-100),Vector2(width,1120)),"camera":camera,
 		"challenge_flag":latch,"exits":hall_exits})
