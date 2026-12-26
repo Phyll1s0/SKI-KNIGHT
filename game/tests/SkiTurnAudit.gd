@@ -38,7 +38,9 @@ func _run() -> void:
 		_face(direction)
 		await _ordinary()
 		await _novice()
+		await _ice_coast()
 		await _change_surface()
+		await _continuous_bank()
 		await _back_cut()
 		await _hop()
 
@@ -59,6 +61,7 @@ func _run() -> void:
 		_face(direction)
 		var long_arc := await _arc(BANK, false)
 		_expect(long_arc > 80.0 and long_arc < 145.0, "long parallel arc")
+		await _ice_coast()
 		await _parallel_stop()
 	SkillManager.unlock(SkillManager.Skill.BACK_FLIP)
 	await _parallel_stop()
@@ -182,6 +185,52 @@ func _novice() -> void:
 	_expect(skier.velocity.x * side < 0, "ice permits a fresh start")
 
 
+func _ice_coast() -> void:
+	await _start(FLAT, true)
+	await _frames(35)
+	var coast := skier.velocity.x * side
+	await _start(FLAT, true)
+	_stick(side * 0.155)
+	var axis := Input.get_axis("move_left", "move_right") * side
+	_expect(axis > 0 and axis < 0.01, "forward tilt just outside the dead zone")
+	await _frames(35)
+	_stick(0)
+	_expect(skier.velocity.x * side >= coast - 0.1, "a light forward tilt cannot brake on ice")
+	await _start(BANK, true, -SPEED)
+	_stick(-side * 0.155)
+	var expected := SPEED
+	for tick in 35:
+		expected -= skier.gravity * absf(skier.get_floor_normal().x) / Engine.physics_ticks_per_second
+		await _frames(1)
+	_stick(0)
+	_expect(-skier.velocity.x * side >= expected - 0.1, "an uphill tilt cannot add braking to gravity")
+	for speed: float in [0.5, 12, 16, 25]:
+		await _start(FLAT, true, speed)
+		Input.action_press(back)
+		await _frames(100)
+		_expect(skier.velocity.x == 0.0, "coast to rest without linking a turn from " + str(speed))
+	Input.action_release(back)
+	await _frames(1)
+	_stick(-side * 0.155)
+	await _frames(3)
+	_expect(skier.velocity.x * side < 0 and absf(skier.velocity.x) < 6, "a small fresh step after coasting")
+	_stick(0)
+	await _start(BANK, true, 12)
+	Input.action_press(back)
+	await _frames(6)
+	_expect(skier.velocity.x * side > 12, "downhill pull remains below skid speed")
+	await _start(BANK, true, 0)
+	Input.action_press(back)
+	await _frames(3)
+	_expect(skier.velocity.x * side < 0, "push off uphill from rest")
+	await _start(BANK, true, -45)
+	Input.action_press(forward)
+	await _frames(6)
+	_expect(skier.velocity.x * side > -45 and skier.velocity.x * side < 0, "gravity slows uphill ice travel")
+	await _frames(18)
+	_expect(skier.velocity.x * side > 0 and turns.is_empty(), "roll back downhill without a turn")
+
+
 func _change_surface() -> void:
 	await _start(FLAT, false, 580)
 	var strip := Patch.place(hill, skier, bed, side * (FLAT + 110), 150, Patch.ICE)
@@ -200,6 +249,42 @@ func _change_surface() -> void:
 	await _frames(25)
 	_expect(entered and skier.velocity.x * side < 0 and turns.is_empty(), "cross both borders without re-keying")
 	strip.free()
+
+
+func _continuous_bank() -> void:
+	await _start(BANK)
+	var strip := Patch.place(hill, skier, bed, side * (BANK + 205), 100, Patch.ICE)
+	Input.action_press(back)
+	var entered := false
+	for tick in 180:
+		await _frames(1)
+		if skier._on_ice_surface:
+			entered = true
+		elif entered:
+			break
+	_expect(entered and not skier._on_ice_surface and skier.velocity.x * side < 140, "cross the ice mid-skid")
+	await _frames(10)
+	_expect(skier.velocity.x * side > 0 and turns.is_empty(), "same downhill run after the ice")
+	strip.free()
+	await _start(BANK, true, 65)
+	Input.action_press(back)
+	await _frames(2)
+	ice.engaged = false
+	await _frames(8)
+	_expect(skier.velocity.x * side < 0, "slow ice entry cannot lock a fresh snow stride")
+	await _start(BANK)
+	var pool := Patch.place(hill, skier, bed, side * BANK, 620, Patch.SLUSH)
+	Input.action_press(back, 0.005)
+	await _frames(1)
+	_expect(skier.velocity.x * side < SPEED - 1.0, "a tiny counterpress cannot skim the whole trough")
+	pool.free()
+	await _start(BANK)
+	Input.action_press(back)
+	await _frames(40)
+	skier.take_damage(1, skier.global_position + Vector2(80 * side, 0), "skid", RiderImpact.GRAZE)
+	_expect(skier._hurt_control_timer > 0 and skier.velocity.x * side > 0, "graze without reversing momentum")
+	await _frames(12)
+	_expect(skier.velocity.x * side > 0 and turns.is_empty(), "a graze cannot unlock a downhill turn")
 
 
 func _back_cut() -> void:
@@ -250,6 +335,15 @@ func _tap_jump() -> void:
 
 
 func _parallel_stop() -> void:
+	for residual: float in [0.1, 0.5]:
+		await _start(FLAT, true, 414.0 + residual)
+		Input.action_press(back)
+		Input.action_press("brake")
+		await _frames(36)
+		_expect(absf(skier.velocity.x * side - residual) < 0.01, "release just short of a full stop")
+		Input.action_release("brake")
+		await _frames(4)
+		_expect(skier.velocity.x == 0.0, "subpixel glide settles without sliding through zero")
 	for x: float in [BANK, FLAT]:
 		await _start(x, true)
 		Input.action_press(back)
@@ -332,6 +426,25 @@ func _dash() -> void:
 		_expect(skier.velocity.x == 0 and skier._carving_dash_timer == 0, "opposite edge or fresh neutral brake interrupts a dash")
 		_release()
 		await _frames(34)
+	await _start(FLAT, true, 0.5)
+	Input.action_press(back, 0.005)
+	Input.action_press("brake")
+	await _frames(1)
+	_expect(skier.velocity.x == 0 and skier._carving_dash_timer == 0, "a tiny opposing tilt still spends the brake")
+	await _start(FLAT, true)
+	Input.action_press(back)
+	Input.action_press("brake")
+	skier.travel_rescue_passage(skier.global_position + Vector2.RIGHT * 100)
+	await _frames(2)
+	_expect(skier.velocity.x == 0 and skier._carving_dash_timer == 0, "no new dash from a brake held through a passage")
+	Input.action_release("brake")
+	await _frames(2)
+	_expect(skier.velocity.x * side < 0 and absf(skier.velocity.x) < 60, "restart normally after the passage")
+	Input.action_press("brake")
+	await _frames(1)
+	_expect(skier._carving_dash_timer > 0 and skier.velocity.x * side < -350, "a fresh press can dash after the passage")
+	_release()
+	await _frames(34)
 	TrailOptions.values.steady_brake = true
 	await _start(BANK, true)
 	Input.action_press(forward)

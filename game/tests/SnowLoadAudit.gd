@@ -86,6 +86,12 @@ func _water(way: int) -> void:
 	_expect((runner.position.x - 2100) * way > 310, "start from rest, no equipment")
 	runner.travel_rescue_passage(lane.to_global(Vector2(560, 536)))
 	_expect(runner.snow_contact.wet == 0.0, "a passage does not carry the wet timer")
+	runner.take_damage(1, runner.global_position + Vector2(60, 0), "passage", RiderImpact.LIGHT)
+	_expect(runner._hurt_control_timer > 0, "enter the passage while recovering")
+	runner.travel_rescue_passage(lane.to_global(Vector2(2100, 536)))
+	_expect(runner._hurt_control_timer == 0 and runner._invincible_timer > 0, "leave hurt assist, keep immunity")
+	await _frames(2)
+	_expect(runner.snow_contact.wet > 0, "read water immediately on the other side")
 	pool.free()
 
 
@@ -108,14 +114,24 @@ func _stones(way: int) -> void:
 		await _frames(7)
 		_expect(runner.velocity.x * way > after and runner._stagger_timer <= 0, "no stun or repeated impacts")
 	print("SCREE ", way, " ", results)
+	EquipmentManager.unequip(Slot.HELMET)
+	GameManager.set_story_flag("workshop_prism", false)
+	await _begin(165, way)
+	Input.action_release("move_right" if way > 0 else "move_left")
+	Input.action_press("move_left" if way > 0 else "move_right", 0.005)
+	await _frames(1)
+	_expect(runner.velocity.x * way <= 296.1 and runner.snow_contact.shoulder > 0, "a small counterpress still hits rock")
 	bank.free()
 
 
 func _joint(way: int) -> void:
-	var track := Patch.place(lane, runner, bed, 2100, 590, Patch.TRACK)
+	var track := Patch.place(lane, runner, bed, 2100, 1560, Patch.TRACK)
 	track.joint = true
-	for n in [0, 4]:
+	var forward := "move_right" if way > 0 else "move_left"
+	var back := "move_left" if way > 0 else "move_right"
+	for n: int in [0, 4]:
 		_rank(Slot.SNOWBOARD, n)
+		var expected := 116.0 * (1.0 - n * 0.15)
 		await _begin(180, way)
 		var loss := 0.0
 		var drops := 0
@@ -126,5 +142,36 @@ func _joint(way: int) -> void:
 			if change > 1.0:
 				loss += change
 				drops += 1
-		_expect(drops == 1 and absf(loss - 116.0 * (1.0 - n * 0.15)) < 1, "one hard joint: %d, %f" % [drops, loss])
+		_expect(drops == 1 and absf(loss - expected) < 1, "one hard joint: %d, %f" % [drops, loss])
+		Input.action_release(forward)
+		Input.action_press(back)
+		drops = 0
+		for i in 115:
+			var old := -runner.velocity.x * way
+			await _frames(1)
+			var change := old + runner.velocity.x * way
+			if old > 0 and change > 1:
+				drops += 1
+				_expect(absf(change - expected) < 1, "same wax on the return crossing")
+			if (runner.position.x - 2100) * way < -40: break
+		_expect(drops == 1, "turn inside the track and cross its joint again")
+		for action in [back, "brake"]:
+			await _begin(4, way, runner.trail_speed())
+			await _frames(1)
+			var approach := runner.velocity.x * way
+			Input.action_release(forward)
+			Input.action_press(action)
+			await _frames(1)
+			_expect(approach - runner.velocity.x * way >= expected - 0.1, "joint under " + action)
+			Input.action_release(action)
+	# A second contact inside the width of the boot is still the same seam.
+	await _begin(4, way)
+	await _frames(2)
+	Input.action_release(forward)
+	runner.velocity.x = -480.0 * way
+	await _frames(4)
+	_expect(-runner.velocity.x * way > 450, "no duplicate impact while the boot straddles the joint")
+	await _begin(0, way)
+	await _frames(2)
+	_expect(runner.velocity.x * way > 510, "setting off from the joint is not a crossing")
 	track.free()

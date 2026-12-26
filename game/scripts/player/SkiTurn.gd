@@ -4,21 +4,19 @@ extends RefCounted
 # light taps and partial braking; only the edge pressure needs rebuilding.
 const SLOPE := 0.08
 const RUN_IN := 140.0
-# Allow an initial step below glide speed. Once sliding, keep the edge
-# through this band until a real stop, including during a partial brake.
-const ICE_STRIDE := 16.0
 const SKID := 72.0
 
 var incoming := 0.0
 var icy := false
 var pressure := 0.0
-var _on_run := false
+var _downhill := false
+var _recordable := false
 var _at_zero := false
 
 
 func unload() -> void:
 	pressure = 0.0
-	_on_run = false
+	_recordable = false
 	_at_zero = false
 
 
@@ -26,29 +24,40 @@ func clear() -> void:
 	unload()
 	incoming = 0.0
 	icy = false
+	_downhill = false
 
 
 func read(speed: float, normal_x: float, ice: bool) -> void:
-	if incoming != 0.0 and (ice != icy or (not ice and normal_x * incoming <= SLOPE) \
-			or (speed * incoming <= 0.0 and not _at_zero)):
+	# A change of grip unloads the edge, but the same bank can continue
+	# under it. A slow stride on level ice is not a downhill run-in.
+	if ice != icy:
+		unload()
+	if normal_x * incoming <= SLOPE:
+		_downhill = false
+		_recordable = false
+	if incoming != 0.0 and ((not ice and not _downhill) or (speed * incoming <= 0.0 and not _at_zero)):
 		clear()
 	icy = ice
-	var running := absf(speed) >= RUN_IN and normal_x * signf(speed) > SLOPE
-	if incoming == 0.0 and (running or (ice and absf(speed) >= ICE_STRIDE)):
+	if absf(speed) >= RUN_IN and normal_x * signf(speed) > SLOPE:
+		_downhill = true
+	if incoming == 0.0 and (_downhill or ice):
 		incoming = signf(speed)
-	if normal_x * incoming <= SLOPE:
-		_on_run = false
 
 
-func steer(speed: float, stick: float, accel: float, assist: float, delta: float, on_run: bool) -> float:
+func steer(speed: float, coast: float, stick: float, accel: float, assist: float,
+		delta: float, on_run: bool) -> float:
 	var carving := SkillManager.has_skill(SkillManager.Skill.CARVING)
 	if not carving and (icy or not SkillManager.has_skill(SkillManager.Skill.PARALLEL_SKIING)):
 		unload()
 		var scrub := 138.0 if icy else accel
-		return move_toward(speed, incoming * minf(SKID, absf(speed)), scrub * absf(stick) * delta)
+		# Only active steering bottoms out at SKID. Drag can finish a coast
+		# and gravity can pull us back down. A held stick isn't a fresh step.
+		var cap := maxf(SKID, absf(speed) - scrub * absf(stick) * delta)
+		_at_zero = coast == 0.0
+		return incoming * clampf(coast * incoming, 0.0, cap)
 
 	if pressure == 0.0:
-		_on_run = on_run and absf(speed) >= RUN_IN
+		_recordable = on_run and absf(speed) >= RUN_IN
 	# Roll onto the new edge while still travelling. A small stick movement
 	# loads it more gradually, without a second dead zone or a stopped timer.
 	var load_time := (0.12 if icy else 0.08) / lerpf(0.4, 1.0, absf(stick))
@@ -69,7 +78,7 @@ func steer(speed: float, stick: float, accel: float, assist: float, delta: float
 # Check the displacement after move_and_slide: walls, takeoffs and knockback
 # are not a completed uphill turn, even if a velocity changed sign.
 func confirm_turn(rider: CharacterBody2D) -> bool:
-	if not _on_run or rider.velocity.x * incoming >= 0.0 or rider.get_floor_normal().x * incoming <= SLOPE:
+	if not _recordable or rider.velocity.x * incoming >= 0.0 or rider.get_floor_normal().x * incoming <= SLOPE:
 		return false
 	# Floor recovery can outweigh the first subpixel step uphill. Keep the
 	# edge inside the collision margin, but wait for actual uphill travel.
