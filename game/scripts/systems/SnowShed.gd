@@ -74,17 +74,32 @@ func _draw() -> void:
 	# Clip one continuous painting to the rafters. Recess the wall across
 	# the shaft so the gap stays open even when seen from the lookout.
 	var face := PackedVector2Array([Vector2(1218, 590)]) + west.slice(3)
-	face.append_array(PackedVector2Array([west[-1] + Vector2(0, 25), east[0] + Vector2(0, 11)]))
+	# No horizontal wall edge across the vent: only the two snowy lips are rideable.
+	var left := west[-1]
+	var right := east[0]
+	var shaft := PackedVector2Array([left + Vector2(0, 8), left + Vector2(3, 44),
+			left.lerp(right, 0.58) + Vector2.DOWN * 70, right + Vector2(-3, 38), right + Vector2(0, 8)])
+	face.append_array(shaft)
 	face.append_array(east.slice(0, EAST.size() + 1))
 	face.append_array(PackedVector2Array([Vector2(2160, 727), Vector2(1218, 727)]))
 	var uv := PackedVector2Array()
 	for p in face:
 		uv.append((p - PRINT.position) / PRINT.size)
-	draw_colored_polygon(face, Color("#dadfeb"), uv, WALL)
-	for edge in [west, east]:
-		_draw_eave(edge)
+	var wall := Color("#dadfeb")
+	draw_colored_polygon(face, wall, uv, WALL)
+	# Let the sky taper into the same painted wall without a sharp cutout.
+	var sky := left.lerp(right, 0.5) + Vector2.DOWN * 7
+	var light := PackedColorArray([Color(wall, 0), wall, wall])
+	for i in range(1, shaft.size()):
+		var ray := PackedVector2Array([sky, shaft[i-1], shaft[i]])
+		var tex := PackedVector2Array()
+		for p in ray:
+			tex.append((p - PRINT.position) / PRINT.size)
+		draw_polygon(ray, light, tex, WALL)
+	_draw_eave(west, west[-1].x)
+	_draw_eave(east, east[0].x)
 
-func _draw_eave(edge: PackedVector2Array) -> void:
+func _draw_eave(edge: PackedVector2Array, mouth: float) -> void:
 	# Bend the painted rafters along the same profile as the ski surface.
 	var underside := PackedVector2Array()
 	for i in range(1, edge.size()):
@@ -96,7 +111,9 @@ func _draw_eave(edge: PackedVector2Array) -> void:
 		var uv := PackedVector2Array([Vector2(x,757),Vector2(right,757),
 			Vector2(right,808),Vector2(x,808)])
 		for j in uv.size(): uv[j] /= Art.SHEET.get_size()
-		draw_colored_polygon(PackedVector2Array([a,b,b+Vector2(0,28),a+Vector2(0,28)]),
+		var heel_a := a + Vector2.DOWN * lerpf(11.0, 28.0, smoothstep(0, 36, absf(a.x - mouth)))
+		var heel_b := b + Vector2.DOWN * lerpf(11.0, 28.0, smoothstep(0, 36, absf(b.x - mouth)))
+		draw_colored_polygon(PackedVector2Array([a,b,heel_b,heel_a]),
 			Color("#98a1ab"),uv,Art.SHEET)
 		var steps := ceili((b.x-a.x)/9.0)
 		for k in steps:
