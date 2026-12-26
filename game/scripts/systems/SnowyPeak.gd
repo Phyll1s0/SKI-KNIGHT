@@ -349,8 +349,7 @@ func _draw_wind_scour(face: Node2D, bed: PackedVector2Array, launch: float) -> v
 		if p.x >= 5190 and p.x <= 5710:
 			slope.append(p)
 	preload("res://scripts/systems/Firn.gd").crest(face, slope, 38, Color("#dce8fa"), true)
-	Patch.Cut.bank(face, slope, launch - 92, 1, 250, 1.0)
-	Patch.Cut.crest(face, slope, launch - 212, 5, 168, 1.0)
+	Patch.Cut.bank(face, slope, launch - 92, Patch.Cut.WIND[1], 250, 1.0, Patch.Cut.MARGINS)
 
 
 func _dress_homeward(routes: Node2D) -> void:
