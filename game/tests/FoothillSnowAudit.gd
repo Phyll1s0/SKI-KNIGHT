@@ -114,7 +114,7 @@ func _cirque(map: Node2D) -> void:
 	_snow(Vector2(4540, 549)) # breakable span
 	_field(Vector2(4705, 410), Patch.ICE, 350, true)
 	_field(Vector2(4920, 591), Patch.POWDER, 700, true)
-	_field(Vector2(4340, 882), Patch.POWDER, 650)
+	_field(Vector2(4340, 892), Patch.POWDER, 650)
 	_field(Vector2(7000, 951), Patch.ICE, 450)
 	var cirque := map.get_node("EastCirque")
 	var valley := PackedVector2Array(cirque.VALLEY)
@@ -132,6 +132,18 @@ func _cirque(map: Node2D) -> void:
 	# the snow landing before taking the ice across the breaking span.
 	var rider := map.get_node("Player") as CharacterBody2D
 	await _ski(rider, 4320)
+	_expect(absf(rider.position.x - 4320) < 25 and rider.is_on_floor() and is_zero_approx(rider.velocity.x),
+			"stop at the sample lip from camp: " + str(rider.position))
+	# A jump reaches the pocket without ever testing the low ceiling below.
+	# First ski through it both ways, then turn back into the same jump.
+	var hp := GameManager.player_hp
+	await _ski(rider, 5200)
+	_expect(InteractionFocus.focused == cirque.get_node("Matches"), "pass under the pocket to the red tent")
+	await _ski(rider, 4320)
+	_expect(absf(rider.position.x - 4320) < 25 and rider.is_on_floor()
+			and is_zero_approx(rider.velocity.x) and GameManager.player_hp == hp,
+			"return under the pocket without damage: " + str(rider.position))
+	_expect(not GameManager.is_room_discovered(map.scene_file_path, "cirque_core"), "the low run stays below the sample")
 	await _hop_toward("move_right", 30)
 	await _ski(rider, 4575)
 	_expect(GameManager.current_room_id == "cirque_core", "a jump from the drift reaches the blue core")
