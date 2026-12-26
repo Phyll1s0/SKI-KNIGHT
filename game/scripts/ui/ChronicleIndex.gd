@@ -3,6 +3,7 @@ extends Control
 signal select_page(id: String)
 signal select_volume(volume: int)
 signal read_volume(volume: int)
+signal read_terrain
 
 const Story := preload("res://scripts/systems/BellChronicle.gd")
 const Book := preload("res://scripts/ui/RidgeLedger.gd")
@@ -23,6 +24,7 @@ var _stitched := {}
 var _prints: Dictionary[String, AtlasTexture] = {}
 var _story: Button
 var _chapter_only: Button
+var _snow: Button
 var _thread: Control
 var _mode: Button
 var _jump: Button
@@ -73,6 +75,18 @@ func _ready() -> void:
 	_story.add_theme_color_override("font_disabled_color", Book.TEAL)
 	_chapter_only = Book.button(self, "", Rect2(300, 583, 273, 55), func(): read_volume.emit(_volume))
 	_chapter_only.focus_mode = FOCUS_NONE
+	_snow = Book.button(self, "雪路", Rect2(235, 542, 200, 96), read_terrain.emit)
+	_snow.focus_mode = FOCUS_NONE
+	_snow.icon = Book.emblem(Book.VISTA)
+	_snow.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_snow.expand_icon = true
+	_snow.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	_snow.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_snow.add_theme_constant_override("icon_max_width", 54)
+	_snow.add_theme_color_override("font_color", Book.INK.IVORY)
+	Book.band(_snow, 28, 4, 54)
+	Book.band(_snow, 28, 146, 196)
+	_snow.hide()
 
 
 func toggle_index() -> void:
@@ -109,7 +123,9 @@ func next_page() -> void:
 
 
 func begin_reading() -> void:
-	if _story.visible and not _story.disabled:
+	if _snow.visible:
+		read_terrain.emit()
+	elif _story.visible and not _story.disabled:
 		read_volume.emit(0 if _chapter_only.visible else _volume)
 
 
@@ -229,12 +245,18 @@ func bind(volume: int, id: String, loose: Array[String]) -> void:
 	# Drawing retains a texture RID, not its atlas. Keep this volume's prints
 	# alive even when the facing page changes to an unrelated illustration.
 	_prints.clear()
-	_tabs[PERSONAL].visible = not loose.is_empty()
+	var has_snow := not StoryLogManager.snow_notes.pages.is_empty()
+	_tabs[PERSONAL].visible = not loose.is_empty() or has_snow
+	_snow.visible = personal and has_snow
+	_snow.position.y = 318 if loose.is_empty() else 542
+	_count.visible = not _snow.visible
+	_mode.visible = not _snow.visible or not loose.is_empty()
+	_jump.visible = not _snow.visible or not StoryLogManager.read_order.is_empty()
 	for i in _tabs.size():
 		var tab := _tabs[i]
 		var available: bool
 		if i == PERSONAL:
-			available = not loose.is_empty()
+			available = _tabs[PERSONAL].visible
 		else:
 			available = Story.VOLUMES[i].slots.any(func(mark): return StoryLogManager.read_entries.has(mark))
 		tab.disabled = not available
