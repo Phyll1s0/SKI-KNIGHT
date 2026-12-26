@@ -29,6 +29,8 @@ var acts: Array[int] = []
 var act := 0
 var _zone := ""
 var _home := ""
+var _spur: Array[Dictionary] = []
+var _facing := 1.0
 var _spread: Array[Dictionary] = []
 var _tabs: Array[Rect2] = []
 
@@ -93,12 +95,41 @@ func _ready() -> void:
 	hide()
 
 
-func open(zone: String, home: String) -> void:
+# A purchased sheet is not survey data. Trace one way back only through
+# inked rooms and actual unlocked exits. Never reverse a one-way drop.
+static func rejoin(rooms: Array[Dictionary], home: String, ridge: Array[Dictionary]) -> Array[Dictionary]:
+	if home.is_empty() or ridge.is_empty() or ridge.any(func(r): return r.id == home):
+		return []
+	var known := {}
+	for room in rooms:
+		known[room.id] = room
+	if not known.has(home):
+		return []
+	var best: Array[String] = []
+	for joint in ridge:
+		if not known.has(joint.id): continue
+		var way := Chart.route(rooms, home, joint.id)
+		if not way.is_empty() and (best.is_empty() or way.size() < best.size()):
+			best = way
+	# Even an isolated landing deserves a true position, not a guessed link.
+	var trail: Array[Dictionary] = [_point(home, Chart.station(known[home]))]
+	for i in range(1, best.size()):
+		for edge in known[best[i-1]].exits:
+			if edge.target_room == best[i] and not edge.has("destination_scene") and not Chart.locked(edge):
+				trail[-1].exits.append(edge)
+				break
+		trail.append(_point(best[i], Chart.station(known[best[i]])))
+	return trail
+
+
+func open(zone: String, home: String, spur: Array[Dictionary] = [], facing := 1.0) -> void:
 	acts = Rolls.library()
 	if acts.is_empty():
 		return
 	_zone = zone
 	_home = home
+	_spur = spur
+	_facing = facing
 	var chapter := Rolls.chapter(zone)
 	_turn(chapter if acts.has(chapter) else acts[-1])
 	show()
@@ -132,8 +163,8 @@ func _draw() -> void:
 	var down := act == 4
 	var lower := Rect2(64, 73 if down else 228, 556, 260)
 	var upper := Rect2(660, 200 if down else 55, 498, 299)
-	var a := _fit(_spread[0].ridge, lower)
-	var b := _fit(_spread[1].ridge, upper)
+	var a := _fit(_spread[0], lower)
+	var b := _fit(_spread[1], upper)
 	var base: Vector2 = a * Chart.station(_spread[0].ridge[-1])
 	var crest: Vector2 = b * Chart.station(_spread[1].ridge[0])
 	var neck := (lower.end.x + upper.position.x) * 0.5
@@ -160,8 +191,14 @@ func _draw() -> void:
 		x += step
 
 
-func _fit(rooms: Array[Dictionary], box: Rect2) -> Transform2D:
-	var view := Chart.frame(rooms, box.size + Vector2(150, 114), 1, "", false, Chart.paths(rooms))
+func _fit(plate: Dictionary, box: Rect2) -> Transform2D:
+	var rooms: Array[Dictionary] = plate.ridge
+	var lines := Chart.paths(rooms)
+	if plate.zone == _zone and not _spur.is_empty():
+		rooms = rooms + _spur
+		lines.append_array(Chart.paths(_spur))
+		box = box.grow(-12)
+	var view := Chart.frame(rooms, box.size + Vector2(150, 114), 1, "", false, lines)
 	view.origin += box.position - Vector2(75, 57)
 	return view
 
@@ -172,6 +209,9 @@ func _impression(plate: Dictionary, view: Transform2D, title: Vector2) -> void:
 	var cut := Rect2(Vector2(cell % 4, floori(cell / 4.0)) * 362 + Vector2(2, 3), Vector2(356, 355))
 	draw_texture_rect_region(Atlas.BLOCKS, Rect2(title - Vector2(131, 73), Vector2(146, 146)), cut)
 	_caption(zone, title + Vector2(101, 0), 28, zone == _zone)
+	var off_ridge := zone == _zone and not _spur.is_empty()
+	if off_ridge:
+		trace(self, _spur, view, true)
 	trace(self, plate.ridge, view, false)
 	for point in plate.ridge:
 		var scene := "res://scenes/maps/%s.tscn" % zone
@@ -179,9 +219,11 @@ func _impression(plate: Dictionary, view: Transform2D, title: Vector2) -> void:
 		if not GameManager.chart_has_room(scene, point.id):
 			continue
 		if _zone == zone and point.id == _home:
-			Ink.rider(self, at, 1.0, 1.3)
+			Ink.rider(self, at, _facing, 1.3)
 		else:
 			draw_circle(at, 6, Chart.GOLD, true, -1, true)
+	if off_ridge:
+		Ink.rider(self, view * _spur[0].station, _facing, 1.3)
 
 
 func _caption(zone: String, at: Vector2, px: int, lit: bool) -> void:

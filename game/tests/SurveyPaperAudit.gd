@@ -8,6 +8,7 @@ func _run() -> void:
 	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
 		get_tree().quit(2)
 		return
+	_one_way()
 	TrailOptions.values.titles = false
 	var state := {"current_scene": VILLAGE, "gold": 105, "story_flags": {"village_departure": true}}
 	SaveSystem.apply_progress(state, true)
@@ -64,8 +65,11 @@ func _run() -> void:
 		atlas.close_map()
 		_depart(world)
 
+	# Only visit upper side roads after the paper-only journey: their
+	# surveyed rooms must (correctly) register another region on the atlas.
+	for zone in Rolls.Journey.SPINE:
 		var post: String = Paper.Patrol.STOPS[zone].scene
-		world = await _arrive_at("res://scenes/maps/%s.tscn" % post)
+		var world := await _arrive_at("res://scenes/maps/%s.tscn" % post)
 		atlas = world.get_node("HUD/Minimap/FullMap")
 		atlas.open_map()
 		var height: Array[Dictionary] = atlas._underlay
@@ -73,6 +77,8 @@ func _run() -> void:
 		for lane in world.book.routes.values():
 			var included := height.any(func(item): return item.id == lane.id)
 			_expect(included == (lane.category == world.book.MAIN), "revealed a valley or missed public snow " + lane.id)
+		_check_folds(atlas._rooms, height)
+		_side_sheet(atlas, height, post)
 		atlas.close_map()
 		_depart(world)
 
@@ -89,6 +95,90 @@ func _run() -> void:
 	if failures.is_empty():
 		print("SURVEY_PAPER_AUDIT_OK")
 	get_tree().quit(int(not failures.is_empty()))
+
+
+# Exercise a real surveyed side mouth in every act, with a different
+# station selected. The portrait belongs to the skier, not the cursor.
+func _side_sheet(atlas: FullMap, ridge: Array[Dictionary], zone: String) -> void:
+	var scene := "res://scenes/maps/%s.tscn" % zone
+	var ids := ridge.map(func(r): return r.id)
+	for room in atlas._rooms:
+		if room.id in ids or room.get("hidden", false): continue
+		for edge in room.exits:
+			if edge.target_room not in ids or edge.has("destination_scene") or MapInk.locked(edge): continue
+			GameManager.discover_room(scene, room.id)
+			GameManager.chart_ground(scene, room.id, edge.position)
+			GameManager.discover_room(scene, edge.target_room)
+			GameManager.chart_ground(scene, edge.target_room, edge.passage_peer)
+			GameManager.enter_room(scene, room.id, room.name)
+			_expect(atlas.select_room(edge.target_room), "select the trunk from " + room.id)
+			var ink := GameManager.charted_tracks.duplicate(true)
+			atlas._toggle_paper()
+			var spur := atlas._paper._spur
+			_expect(spur.size() == 2 and spur[0].id == room.id and spur[1].id in ids,
+					"trace the known exit from " + room.id + " on " + zone)
+			_expect(spur.size() == 2 and MapInk.paths(spur).size() == 1 and
+					spur[0].station == MapInk.station(room), "station follows ink on " + zone)
+			var page: int = atlas._paper.act
+			atlas._paper.flip(1)
+			_expect(atlas._paper.act != page and not atlas._paper._spread.any(func(plate): return plate.zone == zone),
+					"no borrowed rider on another page " + room.id)
+			atlas._paper.flip(-1)
+			_expect(atlas._paper.act == page and atlas._paper._spur == spur and atlas._paper._home == room.id,
+					"keep the real fork on return " + room.id)
+			_expect(GameManager.charted_tracks == ink and GameManager.atlas_goal.is_empty(), "no new survey or goal")
+			atlas._toggle_paper()
+			return
+	_expect(false, "missing open side fork on " + zone)
+
+
+# A return line should never manufacture a junction on a bought sheet.
+func _check_folds(rooms: Array[Dictionary], ridge: Array[Dictionary]) -> void:
+	var spine := MapInk.paths(ridge)
+	for room in rooms:
+		var chain := Paper.rejoin(rooms, room.id, ridge)
+		if chain.is_empty(): continue
+		var drawn := spine.duplicate()
+		for branch in MapInk.paths(chain):
+			for link in drawn:
+				if link.a in [branch.a, branch.b] or link.b in [branch.a, branch.b]:
+					continue
+				_expect(not _crosses(branch.line, link.line),
+						"false branch at " + room.id + " between " + link.a + " and " + link.b)
+			drawn.append(branch)
+
+
+func _crosses(a: PackedVector2Array, b: PackedVector2Array) -> bool:
+	for i in range(1, a.size()):
+		for j in range(1, b.size()):
+			if Geometry2D.segment_intersects_segment(a[i - 1], a[i], b[j - 1], b[j]) != null:
+				return true
+	return false
+
+
+func _one_way() -> void:
+	var root := Paper._point("root", Vector2(100, 45))
+	var side := Paper._point("landing", Vector2(30, 200))
+	var bridge := Paper._point("shaft", Vector2(42, 65))
+	var ridge: Array[Dictionary] = [root]
+	var ink: Array[Dictionary] = [root, side]
+	root.exits.append({"target_room": "landing"})
+	side.exits.append({"target_room": "root", "unlock_flag": "audit_closed_shaft"})
+	side.exits.append({"target_room": "shaft"})
+	bridge.exits.append({"target_room": "root"})
+	_expect(Paper.rejoin(ink, "root", ridge).is_empty(), "no spur on a ridge")
+	_expect(Paper.rejoin(ink, "shaft", ridge).is_empty(), "no unknown skier")
+	_expect(Paper.rejoin(ink, "landing", []).is_empty(), "no free survey")
+	var stranded := Paper.rejoin(ink, "landing", ridge)
+	_expect(stranded.size() == 1 and MapInk.paths(stranded).is_empty(),
+			"show position but never connect through a one-way drop, closed door or missing survey")
+	side.exits.append({"target_room": "root", "destination_scene": VILLAGE})
+	_expect(Paper.rejoin(ink, "landing", ridge).size() == 1, "ignore a destination with the same id abroad")
+	ink.append(bridge)
+	var linked := Paper.rejoin(ink, "landing", ridge)
+	_expect(linked.size() == 3 and MapInk.paths(linked).size() == 2 and linked[1].id == "shaft",
+			"draw only the actual, usable connection")
+	_expect(side.exits.size() == 3 and root.exits.size() == 1, "never rewrite ink to make an exit")
 
 
 func _check_span(all: Array[Dictionary], ridge: Array[Dictionary], zone: String) -> void:
