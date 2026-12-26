@@ -24,6 +24,19 @@ void vertex() {
 			* (1.0 - smoothstep(78.0, 142.0, delta.y));
 	}
 }
+
+// Each atlas cell has a painted overlap. Blend it on both axes so ridges
+// and mineral seams can continue through valleys of any depth.
+vec3 strata_row(vec2 p) {
+	vec2 uv = (district + 0.016 + 0.8 * p) * vec2(0.5, 1.0 / 3.0);
+	vec3 face = texture(district_strata, uv).rgb;
+	if (p.x < 0.2) {
+		vec3 west = texture(district_strata, uv + vec2(0.4, 0.0)).rgb;
+		face = mix(west, face, smoothstep(0.0, 0.2, p.x));
+	}
+	return face;
+}
+
 void fragment() {
 	// Stagger the mirrored faces so the strata don't form a chevron at tile edges.
 	float join = abs(fract(UV.x + 0.5) - 0.5);
@@ -54,17 +67,17 @@ void fragment() {
 	if (district.x >= 0.0) {
 		// Keep the safety shoulders snowy. Below that edge the same rock
 		// traverses the entire district, including the ground below a bridge.
-		float along = UV.x * 1.03 - 0.035 * sin(rock_edge.y * 0.018);
+		float along = UV.x * 1.03 - 0.012 * sin(rock_edge.y * 0.009);
 		float cut = d + 0.022 * sin(along * 8.1) + 0.013 * sin(along * 22.4);
-		float v = clamp(0.955 - 1.19 * exp(-cut * 2.75), 0.02, 0.98);
-		vec2 size = vec2(0.5, 1.0/3.0);
-		vec2 sample_uv = size * (district + vec2(0.016 + 0.8 * fract(along), v));
-		vec3 face = texture(district_strata, sample_uv).rgb;
-		if (fract(along) < 0.2) {
-			vec3 west = texture(district_strata, sample_uv + vec2(0.4, 0.0)).rgb;
-			face = mix(west, face, smoothstep(0.0, 0.2, fract(along)));
+		// d is a compressed depth for the snowcap, not a distance below it.
+		float vertical = rock_edge.y / 385.0 + 0.09 * sin(UV.x * 4.9) + 0.037 * UV.x;
+		vec2 cell = fract(vec2(along, vertical));
+		vec3 face = strata_row(cell);
+		if (cell.y < 0.2) {
+			vec3 above = strata_row(cell + vec2(0.0, 1.0));
+			face = mix(above, face, smoothstep(0.0, 0.2, cell.y));
 		}
-		stone.rgb = mix(stone.rgb, face * rock_tint.rgb, 0.83 * smoothstep(0.105, 0.265, cut));
+		stone.rgb = mix(stone.rgb, face * rock_tint.rgb, 0.87 * smoothstep(0.095, 0.24, cut));
 	}
 	float shade = smoothstep(0.002, 0.009, d) * (1.0 - smoothstep(0.009, 0.024, d));
 	// A wind-cut snowpack over the rock, not a second ledge.

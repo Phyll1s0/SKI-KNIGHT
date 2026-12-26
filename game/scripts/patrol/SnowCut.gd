@@ -19,7 +19,7 @@ const EDGES := [
 	Rect2(24,567,676,158), Rect2(795,578,717,146),
 ]
 const DEPTH := [110.0, 141.0, 58.0, 119.0, 107.0]
-const TINT := [Color("#f5faff"), Color("#c4edff"), Color("#fff1dc"), Color("#deddee"), Color("#c7e5ed")]
+const TINT := [Color("#f5faff"), Color("#c4edff"), Color("#f9faff"), Color("#deddee"), Color("#c7e5ed")]
 const EDGE := [Color("#fcfcffff"), Color("#deffffed"), Color("#fff9ecce"),
 		Color("#f4f4fa8c"), Color("#cbf7f5c4")]
 static var _glaze: ShaderMaterial
@@ -57,6 +57,8 @@ static func paint(patch: Node2D) -> void:
 		match kind:
 			patch.POWDER:
 				top = 11.5 + wave * 3.9
+			patch.TRACK:
+				top = 3.7 + wave * 1.6
 			patch.SCREE:
 				top = 3.6 + wave * 1.9
 			patch.SLUSH:
