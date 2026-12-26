@@ -6,9 +6,6 @@ const _RETURN_LAMP := preload("res://scripts/systems/ReturnLamp.gd")
 const _GLACIER_SURFACE_TEXTURE := "res://assets/generated/terrain/glacier_cracked_surface.png"
 const _GLACIER_FOREGROUND_TEXTURE := "res://assets/generated/foregrounds/glacier_crystal_foreground.png"
 
-# Keep the beacon and the sheltered stop under the weighhouse on snow.
-# A beginner can't hold the lip on ice and will slide into the cat's lane.
-const ICE_ZONES := [Vector2(952, 1056), Vector2(2880, 3050)]
 const _BOSS1_INTRO_QUOTE := "旧颈环内侧刻着它的职衔：岚爪，第一锁巡雪者。\n我伸出从前被它叼破的袖口。颈环上的白霜又厚了一层。"
 const _BOSS1_DEFEAT_QUOTE := "颈环上的霜壳落了一地。岚爪闻了闻我的袖口，松开了药橇的牵绳。\n它把绳结推到我板刃前，朝风里刨了两下。"
 const _BOSS1_DEFEATED_FLAG := "boss1_defeated"
@@ -78,11 +75,12 @@ func _ready() -> void:
 	const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 	var bed: PackedVector2Array = $GlacierMoraine/Col.polygon.slice(0, -2)
 	_player.ski_friction = 190.0
-	for zone in ICE_ZONES:
-		var ice := Patch.place($GlacierMoraine, _player, bed, (zone.x + zone.y) * 0.5, zone.y - zone.x, Patch.ICE)
-		ice.z_index = -1
+	Patch.place($GlacierMoraine, _player, bed, 2965, 170, Patch.ICE).z_index = -1
 	$EastCirque.fit_bench(_player)
 	var flume: PackedVector2Array = $Weighhouse/WestFlume.transform * $Weighhouse/WestFlume.profile
+	# Ice the raised chute between the landing and the brake, not the
+	# beacon road directly below it where beginners need to dodge spikes.
+	Patch.place(self, _player, $Weighhouse.transform * flume, 840, 360, Patch.ICE, true).z_index = -1
 	preload("res://scripts/patrol/ClimbBell.gd").hang($Weighhouse, _player, flume, 541, 2, 640)
 	_setup_glacier_rooms()
 	const Traces := preload("res://scripts/systems/EarlyTracks.gd")
