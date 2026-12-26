@@ -364,7 +364,7 @@ func _twin_vanes() -> void:
 		bend(Land.NEEDLE, SLED_TRACK, true), bend(Land.NARROW, DIVE), bend(Land.FAN, TRESTLE), bend(Land.TROUGH, TORCH),
 		bend(Land.SHELF, STAMP), bend(Land.ICEFALL, DRUM), bend(Land.WEIR, GUST)])
 	var lee_quarry := reach("lee_quarry", "旧压石场", Vector2(-1,1), 3, [
-		bend(Land.SPRING, HEADWIND), bend(Land.SWITCH, CREST),
+		bend(Land.QUARRY, HEADWIND), bend(Land.SWITCH, CREST),
 		bend(Land.KNEE, BRIDGE), bend(Land.DELTA, FIR), bend(Land.ICEFALL, RUSH)])
 	var boreal_porch := reach("boreal_porch", "北檐", Vector2(0,1), 8, [
 		bend(Land.WEIR, TORCH), bend(Land.BELL, WINCH), bend(Land.SPRING, SHEPHERD), bend(Land.HUMP, TRAVERSE)])

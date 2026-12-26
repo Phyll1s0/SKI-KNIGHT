@@ -30,7 +30,8 @@ enum {
 	CREVASSE,
 	DELTA,
 	DRUMLIN,
-	WAVE
+	WAVE,
+	QUARRY
 }
 
 # Coordinates are metres on the survey sheet (1 unit = 100 world pixels).
@@ -63,6 +64,9 @@ const RELIEF := [
 	[0, 0, 3, 0, 8, 1.09, 14, 1.23, 18, 0.23, 23, 0.23, 28, 1.55, 32, 1.55, 38, 0, 41, 0],
 	[0, 0, 4, 0, 12, -1.64, 16, -1.64, 23, -1.22, 27, -0.59, 32, 0, 36, 0],
 	[0, 0, 4, 0, 10, -1.24, 14, -1.24, 22, 1.55, 27, 1.55, 31, 0, 34, 0],
+	# Below the rig the shallow cut between the two scree fans is a
+	# level jump shelf. Both ends meet the original 34 metre approach.
+	[0, 0, 4, 0, 9, -0.9, 12, -0.94, 15, -0.6, 19, 0.7, 22.5, 0.7, 25, 1.2, 27, 1.2, 31, 0, 34, 0],
 ]
 
 const Contour := preload("res://scripts/systems/RidgeContour.gd")

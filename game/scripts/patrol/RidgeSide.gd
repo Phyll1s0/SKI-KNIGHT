@@ -686,7 +686,8 @@ func _paint_bend(i: int) -> void:
 			var stream := {"kind": "gust", "pos": mid, "heading": -side, "width": seg.length * 0.35}
 			activities.append(stream)
 			var pennants: Array[Node2D] = []
-			for u: float in [0.24, 0.52, 0.8]:
+			var stations := [0.21, 0.61, 0.98] if seg.shape == Land.QUARRY else [0.24, 0.52, 0.8]
+			for u: float in stations:
 				var at := _course_mark(i, u)
 				var silk := Flag.new()
 				silk.position = at

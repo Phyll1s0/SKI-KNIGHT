@@ -3,6 +3,7 @@ extends RefCounted
 const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 const Wake := preload("res://scripts/patrol/TrailWake.gd")
 const Land := preload("res://scripts/patrol/Relief.gd")
+const Quarry := preload("res://scripts/patrol/QuarryRig.gd")
 const WIND := 5
 
 # One geology per catchment, not one random strip per bend. The same spine
@@ -103,6 +104,10 @@ static func dress(wing: Node2D, material: ShaderMaterial) -> void:
 	elif room.id == "boot_point":
 		var shore: float = room.high_span[-1].x + 264
 		Patch.place(wing, wing.rider, room.ground, shore, 470, Patch.POWDER)
+		Quarry.trail(wing, room.ground, shore + 68)
+	elif room.id == "lee_quarry":
+		Quarry.place(wing)
+		wing._takeoff(room.ground, 2145, 1.0)
 
 
 # x is the contact centre, y is the playable length; z is the takeoff
@@ -152,6 +157,8 @@ static func survey(room: Dictionary, actions: Array, strips: Array[Vector2]) -> 
 	# Keep the ferry, quarry switch and return-water trench in their own clearings.
 	if room.id == "lee_quarry":
 		_protect(gaps, 2630, 1550)
+		for fan in Quarry.FANS:
+			fields.append(Vector3(fan.x, fan.y, 0))
 	if room.id == "flame_basin":
 		_protect(gaps, 5300, 1340)
 		fields.append(Vector3(5200, 660, 0))
