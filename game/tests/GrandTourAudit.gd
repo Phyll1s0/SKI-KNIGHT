@@ -444,6 +444,15 @@ func _cirque() -> bool:
 	await _stop_at(4320)
 	await _hop(KEY_D, 32)
 	await _use(4585)
+	# Return to the west shoulder and ski the middle shelf in its own right.
+	await _stop_at(3560)
+	await _stop_at(3672)
+	await _hop(KEY_D, 32)
+	await _stop_at(4090)
+	_expect(GameManager.current_room_id == "cirque_moraine", "land on the moraine above the sample")
+	await _stop_at(4948)
+	_expect(GameManager.current_room_id == "cirque_moraine", "cross to the far side of the ice bridge")
+	await _stop_at(5580)
 	await _use(5195)
 	await _rest(5390)
 	await _stop_at(5705)
@@ -1024,16 +1033,7 @@ func _both_hammers() -> bool:
 	await _stop_at(7248)
 	await _tap(KEY_SPACE)
 	await _frames(132)
-	await _stop_at(6698)
-	var water := vault.get_node("CoolWater") as Node2D
-	_expect(water.global_position.distance_to(rider.global_position) < 100.0, "reach the cooling flue")
-	if GameManager.player_hp < GameManager.player_max_hp:
-		_expect(InteractionFocus.focused == water, "use cooling water when injured")
-		await _tap(KEY_F)
-		await _frames(9)
-		_expect(GameManager.player_hp == GameManager.player_max_hp, "cooling water restores health")
-	else:
-		_expect(InteractionFocus.focused != water, "no supply prompt when healthy")
+	await _visit_supply(6698, vault.get_node("CoolWater"))
 	await _stop_at(6260)
 	await _stop_at(5945)
 	await _ferry(-20070)
@@ -1112,7 +1112,7 @@ func _crown_workshop() -> bool:
 	await _hop(KEY_D, 27)
 	await _stop_at(5130)
 	await _hop(KEY_A, 26)
-	await _use(4710, "GallerySupply")
+	await _visit_supply(4710, rider.get_parent().get_node("MountainWell/GallerySupply"))
 	await _stop_at(4078)
 	await _hop(KEY_D, 28)
 	await _stop_at(4580)
@@ -1495,6 +1495,18 @@ func _roof_run() -> void:
 		GameManager.player_hp == hp and not GameManager.developer_mode_enabled,
 		"the exercise is clean on a new save"
 	)
+
+
+func _visit_supply(x: int, kit: Node2D) -> void:
+	await _stop_at(x)
+	_expect(kit.global_position.distance_to(rider.global_position) < 100.0, "reach " + kit.name)
+	if GameManager.player_hp < GameManager.player_max_hp:
+		_expect(InteractionFocus.focused == kit, "focus when injured: " + kit.name)
+		await _tap(KEY_F)
+		await _frames(9)
+		_expect(GameManager.player_hp == GameManager.player_max_hp, "restored by " + kit.name)
+	else:
+		_expect(InteractionFocus.focused != kit and not kit.can_focus(), "silent at full health: " + kit.name)
 
 
 func _use(x: int, expect: String = "", k: Key = KEY_F) -> void:

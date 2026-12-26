@@ -5,7 +5,7 @@ const Art := preload("res://scripts/systems/AlpineStructures.gd")
 const DOOR := preload("res://scenes/systems/RescueDoor.tscn")
 const ROCK := preload("res://assets/generated/terrain/firn_section.webp")
 const RETURN_FLAG := "cirque_passage_open"
-const SERAC := [Vector2(4970,535),Vector2(5026,527),Vector2(5074,504),Vector2(5100,488)]
+const SERAC := [Vector2(4996,535),Vector2(5038,527),Vector2(5074,504),Vector2(5100,488)]
 const VALLEY := [Vector2(3400,710),Vector2(3508,710),Vector2(3530,715),Vector2(3568,731),Vector2(3590,735),Vector2(3680,735),Vector2(3940,789),
 	# Keep the level turn below the sample lip. At x=4476 the rider's
 	# right edge reaches the rock at (4490,824); 48 px alone is a tight fit.
@@ -14,7 +14,11 @@ const VALLEY := [Vector2(3400,710),Vector2(3508,710),Vector2(3530,715),Vector2(3
 const RIDGE_W := [Vector2(3350,170),Vector2(3540,170),Vector2(3780,202),Vector2(4020,259),Vector2(4300,302),Vector2(4620,383),Vector2(4780,434),Vector2(4920,465)]
 const RIDGE_M := [Vector2(5100,488),Vector2(5270,493),Vector2(5550,463),Vector2(5880,398),Vector2(6140,375),Vector2(6365,375)]
 const RIDGE_E := [Vector2(6520,381),Vector2(6790,360),Vector2(7010,373),Vector2(7060,384),Vector2(7110,411),Vector2(7260,505),Vector2(7310,532),Vector2(7360,545),Vector2(7430,548),Vector2(7490,544),Vector2(7650,541),Vector2(7780,542)]
-const BENCH := [Vector2(3710,638),Vector2(3890,620),Vector2(4180,572),Vector2(4430,547),Vector2(4660,550),Vector2(4880,584),Vector2(5090,619),Vector2(5270,667),Vector2(5460,724)]
+const BENCH := [Vector2(3710,638),Vector2(3890,620),Vector2(4180,572),Vector2(4430,547),Vector2(4660,550),
+	# Keep a full skier and a little headroom beneath the upturned nose of the serac.
+	Vector2(4770,565),Vector2(4840,581),Vector2(4908,604),Vector2(4930,611),Vector2(4984,612),
+	Vector2(5030,620),Vector2(5110,644),Vector2(5212,676),Vector2(5260,685),Vector2(5350,687),
+	Vector2(5390,695),Vector2(5460,724)]
 const CORE := [Vector2(4350,790),Vector2(4490,800),Vector2(4650,802),Vector2(4760,800)]
 
 func _ready() -> void:
@@ -174,7 +178,7 @@ func append_rooms(map: Node, rooms: Array[Dictionary]) -> void:
 			map.make_room_exit("mouth_pass",Vector2(3456,710),"right",pass_id,"shortcut","",RETURN_FLAG)]],
 		[core,"蓝冰取样龛","侧碛背阴处的蓝冰透镜",Rect2(4340,739,439,100),[
 			map.make_room_exit("core_mouth",Vector2(4350,790),"left",mouth,"branch")]],
-		[bench,"侧碛长台","蓝冰龛顶上的灰色窄脊",Rect2(3700,500,1760,235),[
+		[bench,"侧碛长台","蓝冰龛顶上的灰色窄脊",Rect2(3700,190,1760,545),[
 			map.make_room_exit("bench_mouth",Vector2(3710,638),"left",mouth,"main"),map.make_room_exit("bench_crest",Vector2(5100,488),"up",crest,"branch"),
 			map.make_room_exit("bench_camp",Vector2(5460,724),"down",shelter,"main")]],
 		[spur,"换索长坡","门廊下的长下坡",Rect2(3400,-180,1630,675),[
@@ -209,7 +213,14 @@ func append_rooms(map: Node, rooms: Array[Dictionary]) -> void:
 		if row[0] == bench:
 			# A jump to the sample pocket passes under the middle shelf.
 			# Follow the broken bridge and the sloping east lip, not their bounding box.
-			var outline := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y)])
+			var outline := PackedVector2Array([Vector2(r.position.x, _height(RIDGE_W, r.position.x) + 6)])
+			for p: Vector2 in RIDGE_W:
+				if p.x > r.position.x:
+					outline.append(p + Vector2.DOWN * 6)
+			# Between the two upper banks a low hop onto the serac still
+			# belongs to the moraine; a jump across the high gap clears it.
+			outline.append_array(PackedVector2Array([Vector2(4940,390), Vector2(5028,390),
+					Vector2(5030,500), Vector2(r.end.x,500)]))
 			for i in range(BENCH.size() - 1, -1, -1):
 				outline.append(BENCH[i] + Vector2.DOWN * 6)
 			rooms[-1].outline = outline

@@ -124,7 +124,7 @@ func _cirque(map: Node2D) -> void:
 	_field(Vector2(4180, 572), Patch.ICE, 300, true)
 	_snow(Vector2(4540, 549)) # breakable span
 	_field(Vector2(4705, 410), Patch.ICE, 350, true)
-	_field(Vector2(4920, 591), Patch.POWDER, 700, true)
+	_field(Vector2(4920, 608), Patch.POWDER, 700, true)
 	_field(Vector2(4340, 892), Patch.POWDER, 650)
 	_field(Vector2(7000, 951), Patch.ICE, 450)
 	var cirque := map.get_node("EastCirque")
@@ -168,7 +168,13 @@ func _cirque(map: Node2D) -> void:
 			and is_zero_approx(rider.velocity.x), "brake on the western bench: " + str(rider.position))
 	await _ski(rider, 4948)
 	_expect(rider.is_on_floor() and rider.position.y < 600, "cross the break and regain grip on the eastern bench")
+	await _ski(rider, 5330)
+	_expect(absf(rider.position.x - 5330) < 24 and GameManager.current_room_id == "cirque_moraine",
+			"pass under the serac without jumping: " + str(rider.position))
+	await _ski(rider, 4948)
+	_expect(absf(rider.position.x - 4948) < 24 and rider.position.y < 600, "return to the serac takeoff")
 	await _hop_toward("move_right", 28)
+	_expect(GameManager.current_room_id == "cirque_moraine", "a low hop stays below the lock spur")
 	await _ski(rider, 5022)
 	await _hop_toward("move_right", 32)
 	await _ski(rider, 5200)
