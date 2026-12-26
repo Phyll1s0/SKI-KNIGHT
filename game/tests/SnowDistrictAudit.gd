@@ -4,9 +4,11 @@ const District := preload("res://scripts/patrol/SnowDistricts.gd")
 const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 const Wake := preload("res://scripts/patrol/TrailWake.gd")
 const Land := preload("res://scripts/patrol/Relief.gd")
+const Book := preload("res://scripts/patrol/PassBook.gd")
 var total := 0
 var surfaces := 0
 var joints := 0
+var bends := 0
 var untouched: Array[String] = []
 
 
@@ -36,8 +38,8 @@ func _survey() -> void:
 		get_tree().current_scene = self
 		world.free()
 		await get_tree().process_frame
-	print("DISTRICTS ", total, " fields=", surfaces, " joints=", joints, " bare=", untouched)
-	_expect(total >= 215 and surfaces >= 680 and joints > 20, "five broad and distinct sets of riding conditions")
+	print("DISTRICTS ", total, " fields=", surfaces, " bends=", bends, " joints=", joints, " bare=", untouched)
+	_expect(total >= 215 and surfaces >= 900 and bends >= 50 and joints > 20, "five broad and distinct sets of riding conditions")
 	_expect(untouched.is_empty(), "each district leaves a sign underfoot")
 	for failure in failures:
 		push_error(failure)
@@ -53,10 +55,16 @@ func _check(wing: Node2D, rider: CharacterBody2D) -> void:
 	total += 1
 	var found := 0
 	var locations := []
+	var ground_bands: Array[Patch] = []
+	var crests: Array[Wake] = []
 	for patch: Patch in rider.snow_patches:
 		_expect(wing.is_ancestor_of(patch), "previous handoff leaked into " + room.id)
 		if patch.get_parent() != wing or patch.bed != room.ground:
 			continue
+		for other in ground_bands:
+			_expect(absf(other.position.x - patch.position.x) >= other.half_width + patch.half_width - 0.1,
+					"two materials on one contact in " + room.id + " " + str(patch.position))
+		ground_bands.append(patch)
 		if patch.kind == type:
 			found += 1
 			locations.append([roundi(patch.position.x), roundi(patch.half_width * 2)])
@@ -68,18 +76,63 @@ func _check(wing: Node2D, rider: CharacterBody2D) -> void:
 			if patch.engaged:
 				_expect(patch.touches(wing.to_global(foot)), "wrong collision " + room.id)
 			_expect(not patch.touches(wing.to_global(foot + Vector2.UP * 42)), "false upper lane " + room.id)
-		if patch.kind in [Patch.SLUSH, Patch.SCREE] or patch.joint:
-			for entry in room.stops + room.ports:
-				if absf(entry.place.y - Land.foot(room.ground, entry.place.x).y) < 100:
-					_expect(absf(entry.place.x - x) > patch.half_width + 300.0,
-							"crowded stop " + room.id + " " + str(x))
-	if type == District.WIND:
-		for node in wing.get_children():
-			if node is Wake and node.kind == Wake.SPRING:
-				found += 1
-				locations.append([roundi(node.position.x), int(node.way)])
+		_check_runout(room, x, patch.half_width, patch.kind in [Patch.SLUSH, Patch.SCREE] or patch.joint)
+	for node in wing.get_children():
+		if not node is Wake or node.kind != Wake.SPRING:
+			continue
+		var x: float = node.position.x
+		if absf(node.position.y - Land.foot(room.ground, x).y) > 1.0:
+			continue
+		crests.append(node)
+		_check_runout(room, x, 115.0, false)
+		for deck in room.decks:
+			var edge: PackedVector2Array = deck.surface
+			_expect(x < edge[0].x or x > edge[-1].x, "wind under a roof in " + room.id)
+		if type == District.WIND:
+			found += 1
+			locations.append([roundi(x), int(node.way)])
+	_check_bends(room, type, ground_bands, crests)
 	if OS.has_environment("SKI_SURVEY"):
 		print("EDGE ", room.id, " ", type, " ", JSON.stringify(locations))
 	if not found:
 		untouched.append(room.id)
 	surfaces += found
+
+
+func _check_runout(room: Dictionary, x: float, half: float, keep_clear: bool) -> void:
+	var stops: Array[Vector2] = []
+	for marker in room.stops + room.ports:
+		if keep_clear or marker.get("kind", "") != "patrol":
+			stops.append(marker.place)
+	for pair in room.lifts + room.drafts:
+		stops.append(pair[0])
+		stops.append(pair[1])
+	for at in stops:
+		if absf(at.y - Land.foot(room.ground, at.x).y) < 105:
+			_expect(absf(x - at.x) > half + 300.0, "crowded stop in %s at %s" % [room.id, at])
+
+
+func _check_bends(room: Dictionary, type: int, bands: Array[Patch], crests: Array[Wake]) -> void:
+	var path: PackedVector2Array = room.ground
+	for i in range(1, path.size()):
+		_expect(path[i].x > path[i-1].x, "folded profile in " + room.id)
+	for bend in room.sections:
+		if not bend.has("strip"):
+			continue
+		bends += 1
+		var x: float = bend.strip
+		var expected := Patch.POWDER if bend.act == Book.CORNICE_DRIFT else type
+		var reason := "incorrect footing on the surveyed bend in %s" % room.id
+		if expected == District.WIND:
+			var direction := -1 if bend.west else 1
+			_expect(crests.any(func(w): return is_equal_approx(w.position.x, x) and w.way == direction), reason)
+		else:
+			_expect(bands.any(func(s): return is_equal_approx(s.position.x, x) and s.kind == expected), reason)
+		for i in range(1, path.size()):
+			if absf(path[i].x - x) <= 510:
+				var delta := path[i] - path[i-1]
+				_expect(absf(delta.y) <= delta.x * 0.54, "steep lip in %s at %s" % [room.id, path[i]])
+	if room.id == "boot_point":
+		for end in [room.high_span[0], room.high_span[-1]]:
+			var catch := bands.any(func(s): return s.kind == Patch.POWDER and absf(s.position.x - end.x) < 350)
+			_expect(catch, "a soft return ashore on both ends of the ice")

@@ -5,6 +5,10 @@ const Wake := preload("res://scripts/patrol/TrailWake.gd")
 const Land := preload("res://scripts/patrol/Relief.gd")
 const Quarry := preload("res://scripts/patrol/QuarryRig.gd")
 const WIND := 5
+const LENGTH := {
+	Patch.POWDER: 690.0, Patch.ICE: 820.0, Patch.TRACK: 1010.0,
+	Patch.SCREE: 255.0, Patch.SLUSH: 520.0,
+}
 
 # One geology per catchment, not one random strip per bend. The same spine
 # can be read backwards, including during the final descent.
@@ -75,6 +79,64 @@ static func terrain(id: String) -> int:
 	return -1
 
 
+# Reshape only the middle of a surveyed bend. Both shoulders join the
+# original grade before lifts, landings and entrances are seated on it.
+static func sculpt(path: PackedVector2Array, bend: Dictionary, kind: int) -> PackedVector2Array:
+	var x: float = bend.strip
+	var radius := minf(1050.0, minf(x - bend.start, bend.start + bend.length - x) - 40.0)
+	var west := Land.foot(path, x - radius)
+	var east := Land.foot(path, x + radius)
+	var middle := (west + east) * 0.5
+	var dy := (east.y - west.y) * 0.5
+	var controls := PackedVector2Array([west])
+	# The run-in is broad in the lee. Wind breaks over a much tighter
+	# crest, whereas a melt channel cuts two shallow banks into the snow.
+	match kind:
+		Patch.POWDER, Patch.SLUSH:
+			var wet := kind == Patch.SLUSH
+			var span := 235.0 if wet else 302.0
+			var sink := minf(44.0 if wet else 75.0, (radius - span) * 0.41 - absf(dy))
+			var lip := middle + Vector2.DOWN * sink
+			controls.append(lip + Vector2.LEFT * span)
+			controls.append(lip + Vector2.DOWN * (6.0 if wet else 29.0))
+			controls.append(lip + Vector2.RIGHT * span)
+		Patch.ICE:
+			var half := minf(405, radius * 0.56)
+			var rise := signf(dy) * maxf(absf(dy) * 0.10, absf(dy) - (radius - half) * 0.46)
+			controls.append(middle - Vector2(half, rise))
+			controls.append(middle + Vector2(half, rise))
+		Patch.TRACK:
+			var way := -1.0 if bend.west else 1.0
+			var push := minf(radius * 0.093, 84.0) * way
+			controls.append(middle - Vector2(radius * 0.46, 0.46 * dy - push))
+			controls.append(middle + Vector2(radius * 0.46, 0.46 * dy - push))
+		Patch.SCREE, WIND:
+			var shoulder := middle - Vector2.DOWN * minf(radius * 0.145, 116.0)
+			if kind == WIND:
+				var side := -1.0 if bend.west else 1.0
+				controls.append(shoulder + Vector2(-132, 36 - side * 17))
+				controls.append(shoulder)
+				controls.append(shoulder + Vector2(132, 36 + side * 17))
+			else:
+				controls.append(shoulder + Vector2(-195, 8))
+				controls.append(shoulder + Vector2(0, 29))
+				controls.append(shoulder + Vector2(164, 0))
+	controls.append(east)
+	var result := PackedVector2Array()
+	for p in path:
+		if p.x < west.x - 1.0:
+			result.append(p)
+	# Smooth the two outer joins using the same curvature as the rest of the mountain.
+	controls.insert(0, result[-1])
+	var resume := result.size()
+	while path[resume].x <= east.x + 1.0:
+		resume += 1
+	controls.append(path[resume])
+	Land.append_grade(result, controls)
+	result.append_array(path.slice(resume + 1))
+	return result
+
+
 static func dress(wing: Node2D, material: ShaderMaterial) -> void:
 	var room: Dictionary = wing.route
 	var kind := terrain(room.id)
@@ -102,9 +164,11 @@ static func dress(wing: Node2D, material: ShaderMaterial) -> void:
 		var span: PackedVector2Array = room.high_span
 		Patch.place(wing, wing.rider, room.ground, lerpf(span[0].x, span[-1].x, 0.56), 525, Patch.POWDER)
 	elif room.id == "boot_point":
-		var shore: float = room.high_span[-1].x + 264
-		Patch.place(wing, wing.rider, room.ground, shore, 470, Patch.POWDER)
-		Quarry.trail(wing, room.ground, shore + 68)
+		# A soft catch in either direction, with a firm lip for the return jump.
+		for side in [-1, 1]:
+			var shore: float = room.high_span[0 if side < 0 else -1].x + side * 264
+			Patch.place(wing, wing.rider, room.ground, shore, 370 if side < 0 else 470, Patch.POWDER)
+			Quarry.trail(wing, room.ground, shore + side * 68, side < 0)
 	elif room.id == "lee_quarry":
 		Quarry.place(wing)
 		wing._takeoff(room.ground, 2145, 1.0)
@@ -136,7 +200,9 @@ static func survey(room: Dictionary, actions: Array, strips: Array[Vector2]) -> 
 		_protect(gaps, (room.score.x + room.score.y) * 0.5, (room.score.y - room.score.x) * 0.5 + clear)
 	for deck in room.decks:
 		var edge: PackedVector2Array = deck.surface
-		if deck.has("ferry") or deck.has("fracture"):
+		# High-line takeoffs are hand placed. Scatter natural lips only on
+		# open ground; never promise a boost into the underside of a deck.
+		if kind == WIND or deck.has("ferry") or deck.has("fracture"):
 			_protect(gaps, (edge[0].x + edge[-1].x) * 0.5, (edge[-1].x - edge[0].x) * 0.5 + clear)
 	if room.has("cornice"):
 		var shelf: PackedVector2Array = room.cornice.shoulder

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Land := preload("res://scripts/patrol/Relief.gd")
+const District := preload("res://scripts/patrol/SnowDistricts.gd")
 const Spans := preload("res://scripts/systems/TrailUnderpass.gd")
 const Parts := preload("res://scripts/systems/TrailRelics.gd")
 
@@ -33,10 +34,11 @@ enum {
 	FORK,
 	DROP,
 	TUNING,
-	POWDER_BANK,
-	SLED_TRACK,
-	BLUE_ICE,
-	COAST
+	FIELD_HOLLOW,
+	FIELD_CLIMB,
+	FIELD_BENCH,
+	COAST,
+	CORNICE_DRIFT
 }
 
 const STOP_SHIFT := 53.0
@@ -146,6 +148,11 @@ func trail(id: String, label: String, station: Vector2, paint: int, bends: Array
 	for segment in sections:
 		if segment.act == WINCH:
 			path = _station_sill(path, segment.start + segment.length*(0.63 if segment.west else 0.37))
+		elif segment.act in [FIELD_CLIMB, FIELD_BENCH, FIELD_HOLLOW, CORNICE_DRIFT]:
+			segment.strip = _surface_center(path, segment)
+			# The catch below a breakable shelf must stay below both lips.
+			if segment.act != CORNICE_DRIFT:
+				path = District.sculpt(path, segment, District.terrain(id))
 	var origin := Vector2(0, -routes.size() * Land.STRATA)
 	var rect := Rect2(origin, Vector2(path[-1].x, Land.HEIGHT))
 	var route := {
@@ -173,13 +180,10 @@ func trail(id: String, label: String, station: Vector2, paint: int, bends: Array
 	routes[id] = route
 	for i in sections.size():
 		_shape(route, i)
-		var section := sections[i]
-		if section.act in [SLED_TRACK, BLUE_ICE, POWDER_BANK]:
-			section.strip = _surface_center(path, section)
 	return route
 
 
-# Match tracks to the climb, powder to the trough and ice to the flat.
+# Pick the part of this bend to sculpt. Its footing comes from the district.
 func _surface_center(path: PackedVector2Array, segment: Dictionary) -> float:
 	var best := -INF
 	var center: float = segment.mid
@@ -190,11 +194,11 @@ func _surface_center(path: PackedVector2Array, segment: Dictionary) -> float:
 		var height := Land.foot(path, x).y
 		var merit := 0.0
 		match segment.act:
-			SLED_TRACK:
+			FIELD_CLIMB:
 				merit = (east - west) * (1 if segment.west else -1)
-			POWDER_BANK:
+			FIELD_HOLLOW, CORNICE_DRIFT:
 				merit = height - absf(east - west) * 0.3
-			BLUE_ICE:
+			FIELD_BENCH:
 				merit = -absf(east - west)
 		merit -= absf(step) * 1.5
 		if merit > best:

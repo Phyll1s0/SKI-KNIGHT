@@ -30,8 +30,9 @@ static func place(wing: Node2D) -> Node2D:
 	return rig
 
 
-static func trail(parent: Node2D, bed: PackedVector2Array, x: float) -> void:
+static func trail(parent: Node2D, bed: PackedVector2Array, x: float, face_left := false) -> void:
 	var press := _piece(parent, PRINTS, Land.foot(bed, x), 26)
+	press.flip_h = face_left
 	press.position.y += 16
 	press.rotation = (Land.foot(bed, x + 40) - Land.foot(bed, x - 40)).angle()
 	press.z_index = -1
