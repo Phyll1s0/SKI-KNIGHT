@@ -246,7 +246,7 @@ static func cornice(top: PackedVector2Array, taper := 100.0, depth := 38.0) -> P
 		for k in steps:
 			var p := top[i].lerp(top[i-1],float(k)/steps)
 			var width := smoothstep(0,taper,minf(p.x-top[0].x,top[-1].x-p.x))
-			shell.append(p+Vector2.DOWN*(5+width*(depth+10*sin(p.x*0.025)+5*sin(p.x*0.12))))
+			shell.append(p+Vector2.DOWN*(5+width*(depth+8*sin(p.x*0.025)+2.5*sin(p.x*0.068))))
 	shell.append(top[0]+Vector2.DOWN*5)
 	return shell
 
@@ -378,9 +378,10 @@ static func _cut_section(poly: PackedVector2Array, zone: int, verts: PackedVecto
 							depth = minf(1.0, (bed - d) / 1.5)
 						elif gallery:
 							depth -= smoothstep(minf(38,bed*0.3), minf(265,bed), d)
-						# SnowLip uses vertex alpha to distinguish an upper shelf
-						# from the valley in the same mesh, not for opacity.
-						sides.append(Color(margin, depth, light, 0.5 if shelf else 1.0))
+						elif shelf and bed > 8.0:
+							# The recess belongs to the rock, not to the moving skier.
+							light -= 0.18 * smoothstep(powder * 0.6, bed, d)
+						sides.append(Color(margin, depth, light))
 						column.append(Vector2(x,y+d))
 						var v := snow_line * minf(1.0,d/powder) + bed_depth*(1.0-exp(-maxf(0.0,d-powder)/245.0))
 						tex.append(Vector2(x/895.0+0.19,0.008+v))

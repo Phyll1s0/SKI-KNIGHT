@@ -14,6 +14,7 @@ const SAMPLE := 16.0
 const COLUMNS := {
 	ICE: Rect2(4, 44, 360, 950),
 	MASONRY: Rect2(373, 31, 379, 963),
+	POST: Rect2(373, 31, 379, 963),
 	FOUNDRY: Rect2(765, 31, 379, 963),
 	MOON: Rect2(1154, 31, 375, 963),
 }
@@ -112,10 +113,16 @@ static func pier(parent: Node2D, tile: int, ridge: PackedVector2Array, x: float,
 	var top := Vector2(x, Section.height_at(ridge, x))
 	var low: Vector2 = foot_at.call(top)
 	var height := low.y - top.y
-	if height < 124.0:
+	if height < (76.0 if tile == POST else 124.0):
 		return
 	var half := minf(pitch * 0.143, clampf(height * 0.205, 51.0, 108.0))
 	var area: Rect2 = COLUMNS[tile]
+	if tile == POST:
+		# The low postal arches only expose the plinth. Crop from the foot
+		# so a whole tower is never squeezed between two close ski lines.
+		var visible := minf(area.size.y, area.size.x * height / (half * 2.0))
+		area.position.y = area.end.y - visible
+		area.size.y = visible
 	var post := Polygon2D.new()
 	post.name = "ValleyPier"
 	post.texture = PIERS

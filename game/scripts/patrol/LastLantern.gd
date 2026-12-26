@@ -39,8 +39,8 @@ static func lay(room: Dictionary) -> void:
 			# stays in the open, well before the new roof.
 			_station(room, MILE, 19960, 21790, [
 				[19730,713, 20020,659, 20400,665, 20780,726],
-				[21040,651, 21430,606, 21820,653, 22270,771, 22660,946],
-				[20630,840, 20920,824, 21160,834, 21580,929]])
+				[21040,651, 21430,606, 21820,653, 22270,771, 22660,946]],
+				[20630,840, 20920,824, 21160,834, 21580,929])
 		"lantern_tarn":
 			# Take the low shelf west and fold back east over your own wake.
 			_station(room, LAKE, 11630, 12850, [
@@ -50,8 +50,8 @@ static func lay(room: Dictionary) -> void:
 		"short_rise":
 			_station(room, HOME, 19680, 21170, [
 				[19350,943, 19620,916, 19880,904, 20210,935],
-				[20400,858, 20770,824, 21210,785, 21580,799, 22000,829, 22450,865],
-				[19940,1035, 20280,1043, 20560,1020, 21010,976, 21580,981, 21900,997]])
+				[20400,858, 20770,824, 21210,785, 21580,799, 22000,829, 22450,865]],
+				[19940,1035, 20280,1043, 20560,1020, 21010,976, 21580,981, 21900,997])
 		_:
 			return
 	for bed: PackedVector2Array in room.lantern_run.beds:
@@ -59,15 +59,23 @@ static func lay(room: Dictionary) -> void:
 		room.vistas.append(bed[-2])
 
 
-static func _station(room: Dictionary, stamp: String, start: int, finish: int, shelves: Array) -> void:
+static func _station(room: Dictionary, stamp: String, start: int, finish: int,
+		shelves: Array, recovery: Array = []) -> void:
 	var beds: Array[PackedVector2Array] = []
 	var material := Span.POST
 	if stamp == LAKE:
 		material = Span.ICEBOW
 	elif stamp == HOME:
 		material = Span.LATTICE
+	# The catch bank bears the arches above it, but is not a racing leg.
+	# Build it first and keep it last in the signal's route.
+	var lower := PackedVector2Array()
+	if not recovery.is_empty():
+		lower = Land.shelf_at(room, material, recovery)
 	for points in shelves:
 		beds.append(Land.shelf_at(room, material, points))
+	if not lower.is_empty():
+		beds.append(lower)
 	room.lantern_run = {"beds": beds, "stamp": stamp, "start": start, "finish": finish}
 	room.vistas = room.get("vistas", PackedVector2Array())
 
