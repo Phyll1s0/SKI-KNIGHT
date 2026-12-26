@@ -53,6 +53,14 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	var terrace := _rail("CameraBalcony",[Vector2(5660,452),Vector2(6160,435),
 		Vector2(6345,412),Vector2(6900,412),Vector2(7078,427)],Span.TIMBER)
 	_paint()
+	# The sorting hollow catches a fall from the winch; the long mail
+	# runners above it keep their ruts right through the fly-by seals.
+	const Patch := preload("res://scripts/patrol/SnowPatch.gd")
+	Patch.place(self, rider, ground, 3720, 1220, Patch.POWDER)
+	Patch.place(self, rider, chute, 1540, 1020, Patch.TRACK, true)
+	Patch.place(self, rider, turn, 5900, 1260, Patch.TRACK, true)
+	Patch.place(self, rider, rail, 4210, 1390, Patch.TRACK, true)
+	Patch.place(self, rider, wing, 2610, 990, Patch.TRACK, true)
 	_ridge_end(ground[0],false)
 	_ridge_end(ground[-1],true,2)
 	_ridge_end(clock[0]-Vector2(178,0),false)

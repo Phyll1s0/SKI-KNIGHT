@@ -54,6 +54,7 @@ func _ready() -> void:
 	$Player/Camera2D.force_update_scroll()
 	_setup_noncombat_interaction()
 	_upgrade_training_snow_texture()
+	_lay_post_snow()
 	_add_entry_valley_landmarks()
 	_setup_training_challenges()
 	$PostHouseRest.rested.connect(_deliver_last_post)
@@ -110,6 +111,16 @@ func _upgrade_training_snow_texture() -> void:
 	_MAP_VISUAL_HELPER.add_snow_texture_to_collision_terrain(self, _TRAINING_SURFACE_TEXTURE, Vector2(0.90, 0.90), 0.075)
 	_MAP_VISUAL_HELPER.apply_terrain_snow_profiles(self, Color("#d9f2ff"), 0.32)
 	preload("res://scripts/systems/AlpineExposure.gd").install(self)
+
+func _lay_post_snow() -> void:
+	const Patch := preload("res://scripts/patrol/SnowPatch.gd")
+	# The low trough catches a missed roof jump. Neither the gate course
+	# directly above it nor the wide turn at the pass picks up the drift.
+	var trough := PackedVector2Array($Mountain.LOW)
+	Patch.place(self, _player, trough, 1980, 360, Patch.POWDER).z_index = -1
+	var bridge := $PostViaduct/EastApproach
+	var ramp: PackedVector2Array = $PostViaduct.transform * bridge.transform * bridge.profile
+	Patch.place(self, _player, ramp, 7370, 370, Patch.TRACK, true).z_index = -1
 
 func _build_entry_valley_extension() -> void:
 	if has_node("EntryValleyTerrain"):

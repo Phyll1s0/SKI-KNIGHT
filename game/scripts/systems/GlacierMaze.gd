@@ -80,7 +80,7 @@ func _ready() -> void:
 	_player.ski_friction = 190.0
 	for zone in ICE_ZONES:
 		var ice := Patch.place($GlacierMoraine, _player, bed, (zone.x + zone.y) * 0.5, zone.y - zone.x, Patch.ICE)
-		ice.z_index = 0
+		ice.z_index = -1
 	$EastCirque.fit_bench(_player)
 	var flume: PackedVector2Array = $Weighhouse/WestFlume.transform * $Weighhouse/WestFlume.profile
 	preload("res://scripts/patrol/ClimbBell.gd").hang($Weighhouse, _player, flume, 541, 2, 640)
