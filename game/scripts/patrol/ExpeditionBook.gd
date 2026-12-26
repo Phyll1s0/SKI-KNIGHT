@@ -105,6 +105,33 @@ func staff_paths(roster: Array[String]) -> void:
 			stop(room, int(seat.y), "patrol", "trail_%s_%d" % [room.id, slot], "", {"at": seat.z, "actor": actor})
 
 
+# The upper handle and the old yard operate the very same drive. Keep the
+# original handle for a save made above the shaft before the new cut existed.
+func twin_drive(lane: Dictionary, section: int, old: Dictionary,
+		hub: Dictionary, dock: int, verb: String) -> void:
+	var copy := old.duplicate(true)
+	copy.place = position(lane, section)
+	copy.section = section
+	lane.stops.append(copy)
+	lane.drive_bay = copy.place.x
+	var landing := section - 1
+	var base_x: float = lane.sections[landing].lower.x
+	# Follow the power west from the handle to the optional return.
+	lane.answer = {"key": old.flag, "sills": [
+		copy.place.x - (145 if chapter == 4 else 216), lerpf(copy.place.x, base_x, 0.47), base_x + 184]}
+	if lane.sections[landing].act == WINCH:
+		power(lane, landing, old.flag)
+	else:
+		channel(lane, landing, old.flag)
+	relief(lane, position(lane, landing), hub, position(hub, dock), old.flag, verb)
+	# A lower-station save may never have crossed the new inbound door.
+	# Unbar it from inside only after the skier actually takes the lift.
+	for gate in lane.ports:
+		if gate.returning and not gate.lock.is_empty() and not gate.has("vent"):
+			hub.ports[-1].unlatch = gate.lock
+			break
+
+
 func fit_side_bells() -> void:
 	const Prints := preload("res://scripts/patrol/SnowPrints.gd")
 	for room in routes.values():
@@ -169,6 +196,9 @@ func _clearings(room: Dictionary, main := false) -> Array[Vector4]:
 			var space := 3000.0
 			for obj in room.ports + room.stops:
 				space = minf(space, absf(foot.x - obj.place.x))
+			# Leave a braking runout and a clear radius for the operating handle.
+			if room.has("drive_bay") and absf(foot.x - room.drive_bay) < 2390:
+				continue
 			if space < 1200:
 				continue
 			var rise := 0.0

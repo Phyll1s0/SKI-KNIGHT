@@ -158,7 +158,9 @@ func trail(id: String, label: String, station: Vector2, paint: int, bends: Array
 	var route := {
 		"id": id,
 		"name": label,
-		"station": station * Vector2(178, 117),
+		# Shaft stations count down from the mine entrance. Do not
+		# invert the physical strata: they are persisted in older saves.
+		"station": Vector2(station.x, 4.0 - station.y if chapter == 4 else station.y) * Vector2(178, 117),
 		"rect": rect,
 		"camera": rect,
 		"hidden": category in [HIDDEN, DESCENT],

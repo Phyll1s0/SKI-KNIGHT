@@ -132,6 +132,9 @@ func _approach(place: Vector2) -> void:
 	if failed:
 		return
 	var field: Dictionary = map.active.route
+	if p.is_on_floor() and (p.position - field.origin + Vector2.DOWN * 24).distance_to(place) < 16:
+		await coast(place.x)
+		return
 	for section in field.sections:
 		if not section.has("landing") or section.landing.distance_to(place) > 46:
 			continue
@@ -548,6 +551,8 @@ func abbey(miss_vane := false) -> void:
 	await guard("vane_sentinel")
 	if not miss_vane: await use("abbey_vane")
 	await door("canvas_gully")
+	if not failed and OS.get_cmdline_user_args().has("retry") and GameManager.player_hp * 4 < GameManager.player_max_hp * 3:
+		await use("sail_tin")
 	await door("window_return")
 	await door("sail_spindle")
 	if miss_vane:
@@ -556,8 +561,11 @@ func abbey(miss_vane := false) -> void:
 		await use("abbey_vane")
 		await door("sail_spindle")
 	await use("wind_pivot_free")
-	await door("weather_tower")
+	await door("wind_clutch")
 	await use("abbey_veered")
+	if complete:
+		await door("weather_tower")
+		await door("wind_clutch")
 	await door("storm_walk")
 	await door("singing_roof")
 	await use("wake_bell_moving")
@@ -592,15 +600,18 @@ func fault() -> void:
 		await ore_shift()
 	else:
 		await door("ladle_yard")
-	if not failed:
+	if not failed and not GameManager.has_story_flag("ladle_master"):
 		await guard("ladle_master", -1 if p.position.x > map.active.actors.ladle_master.position.x else 1)
 	await use("chime_tongue")
 	await door("gear_fall")
 	await door("clockwell")
 	await use("foundry_test_note")
-	await door("empty_cage")
+	await door("chain_drum")
 	await use("fault_reversed")
-	if complete: await _ride_chain()
+	if complete:
+		await door("empty_cage")
+		await _ride_chain()
+		await door("chain_drum")
 	await door("undertone")
 	await door("strike_walk")
 	await door("upstroke")

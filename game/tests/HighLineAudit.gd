@@ -67,7 +67,7 @@ func _check_lines() -> void:
 					await _ride(room, way, 32)
 				if book.chapter == 2:
 					await _ride(room, way, 18, true)
-	_expect(lines == 56 and bridges == 11 and singers == 3, "main lines, ice spans and optional songs")
+	_expect(lines == 58 and bridges == 11 and singers == 3, "main lines, ice spans and optional songs")
 	_expect(replies == 12, "missing return lamps: %s" % replies)
 	_expect(spurs == Lines.SPURS.size(), "not all side rises have a hook")
 	_expect(sounded >= 7 and sealed == 40, "rhythm approaches and defended purses")

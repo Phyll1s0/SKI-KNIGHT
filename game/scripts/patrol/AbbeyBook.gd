@@ -24,7 +24,8 @@ func _init() -> void:
 		"return_highlands.webp",
 		"summit_workshops.png",
 		"outbound_pairs.webp",
-		"traverse_faces.webp"
+		"traverse_faces.webp",
+		"tower_drives.webp"
 	])
 	tile = Spans.MASONRY
 	var nunatak := trail(
@@ -242,22 +243,11 @@ func _init() -> void:
 	Turns.bend(self, wind_vane_room, canvas_gully, 1, Threshold.SAIL)
 	connect_route(canvas_gully, LEFT, window_return, RIGHT, "", "", {"landmark": Threshold.ROTOR})
 	connect_route(window_return, LEFT, sail_spindle, RIGHT, "", "", {"landmark": Threshold.SAIL})
-	connect_route(
-		sail_spindle,
-		LEFT,
-		weather_tower,
-		5,
-		"wind_pivot_free",
-		"wind_hatch_reached",
-		{"part": Parts.VANE, "hint": "帆轴没归位。", "landmark": Threshold.DRUM}
-	)
-	connect_route(weather_tower, 2, storm_walk, RIGHT, "abbey_veered", "",
-		{"part": Parts.VANE, "hint": "风还在往下灌。", "landmark": Threshold.BELL})
 	Turns.bend(self, storm_walk, singing_roof, -1, Threshold.ROTOR)
 	connect_route(singing_roof, RIGHT, wake_arch, LEFT, "wake_bell_moving", "",
 		{"hint": "旗手还在听钟。", "landmark": Threshold.SAIL})
 	channel(weather_tower, 2, "abbey_veered")
-	stop(
+	var tower := stop(
 		weather_tower,
 		3,
 		"fan",
@@ -344,6 +334,15 @@ func _init() -> void:
 
 	run_home("kite_run", "红鸢归坡", Vector2(2.65, 0.05), "rescue_kite", "paper_wing", "wake_arch", 6,
 		[bend(Land.WAVE, FLOAT), bend(Land.FAN, TRAVERSE)])
+	# A westbound upper wind room, not a mandatory descent to the old tower.
+	var clutch := trail("wind_clutch", "回风梁", Vector2(1.5, 2), 10,
+		[bend(Land.RUNOUT, HEADWIND, true), bend(Land.FAN, FLUE, true),
+		bend(Land.MEADOW, GLIDE), bend(Land.SPRING, POSTS, true)])
+	connect_route(sail_spindle, LEFT, clutch, RIGHT, "wind_pivot_free", "wind_hatch_reached",
+		{"part": Parts.VANE, "hint": "帆轴没归位。", "landmark": Threshold.DRUM})
+	connect_route(clutch, LEFT, storm_walk, RIGHT, "abbey_veered", "",
+		{"part": Parts.VANE, "hint": "风还在往下灌。", "landmark": Threshold.BELL})
+	twin_drive(clutch, 2, tower, weather_tower, 2, "折返")
 	staff_paths(["RimeIbex", "KiteHerald", "SkyWatch"])
 	fit_side_bells()
 

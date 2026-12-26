@@ -40,7 +40,7 @@ static func terrain(id: String) -> int:
 			return Patch.SLUSH
 		# Exposed windward nave, stonecutters in the lee, wool on the eastern path
 		"nunatak", "weather_tower", "lee_breach", "slack_hall", "wind_vane_room", \
-		"canvas_gully", "window_return", "sail_spindle", "storm_walk", "singing_roof", \
+		"canvas_gully", "window_return", "sail_spindle", "wind_clutch", "storm_walk", "singing_roof", \
 		"wake_arch", "fold_closet", "blue_transom", "kite_yard", "lost_train", \
 		"folded_wing", "reel_cave", "feather_gap", "shrine_drum", "sky_stair", \
 		"tie_light", "search_party", "paper_wing", "kite_run":
@@ -56,7 +56,7 @@ static func terrain(id: String) -> int:
 		"heel_brake", "cup_ring", "heart_rail", "blue_log", "sling_room", "bone_scale", \
 		"last_cart", "hollow_rail", "lost_headroom":
 			return Patch.TRACK
-		"hearth_bend", "tooth_cut", "ladle_yard", "gear_fall", "clockwell", "undertone", \
+		"hearth_bend", "tooth_cut", "ladle_yard", "gear_fall", "clockwell", "chain_drum", "undertone", \
 		"strike_walk", "upstroke", "drawbar", "casting_sun", "west_heat", "ore_petal", \
 		"iris_slit", "vesper_dam", "bell_water", "flame_basin", "sun_tapper", \
 		"eclipse_room", "melt_nave", "hammer_crypt":

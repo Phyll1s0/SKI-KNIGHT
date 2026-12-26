@@ -342,8 +342,8 @@ func _lantern(x: float, height: float, reverse := false) -> Sprite2D:
 	return post
 
 
-# Two switches send the rider back downhill. The first answer stays in
-# the camera; the last is at the foot of the hoist, not on the upper road.
+# The first lamp answers in view of the switch. The final one marks the
+# foot of the lift or current, not the upper road.
 func _wire_answer(line: Dictionary) -> void:
 	var signal_lights: Array[Sprite2D] = []
 	for x in line.sills:
