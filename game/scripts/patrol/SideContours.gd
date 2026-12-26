@@ -5,6 +5,13 @@ const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 const Art := preload("res://scripts/patrol/SpurLandmark.gd")
 const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 const Wake := preload("res://scripts/patrol/TrailWake.gd")
+const CRAFTS := {
+	1: preload("res://scripts/patrol/OrchardDraft.gd"),
+	2: preload("res://scripts/patrol/TideBalance.gd"),
+	3: preload("res://scripts/patrol/ThreadShuttle.gd"),
+	4: preload("res://scripts/patrol/ReedBreath.gd"),
+	5: preload("res://scripts/patrol/WindWall.gd"),
+}
 const SYSTEMS := {
 	2: preload("res://scripts/patrol/WaterSteps.gd"),
 	3: preload("res://scripts/patrol/KiteLofts.gd"),
@@ -77,36 +84,32 @@ const LINES := {
 }
 
 
-static func shelf(room: Dictionary, tile: int, knots: PackedVector2Array) -> PackedVector2Array:
-	var rail := PackedVector2Array([knots[0]])
-	Land.append_grade(rail, knots)
-	room.decks.append({"surface": rail, "tile": tile, "fold": true})
-	return rail
-
-
 static func lay(room: Dictionary) -> void:
 	if SYSTEMS.has(room.chapter):
 		SYSTEMS[room.chapter].lay(room)
+	if CRAFTS.has(room.chapter):
+		CRAFTS[room.chapter].lay(room)
 	if not LINES.has(room.id):
 		return
 	var plan: Array = LINES[room.id]
 	var runs: Array[PackedVector2Array] = []
 	for points in plan[3]:
-		var knots := PackedVector2Array()
-		for i in range(0, points.size(), 2):
-			knots.append(Vector2(points[i], points[i + 1]))
-		runs.append(shelf(room, plan[2], knots))
+		runs.append(Land.shelf_at(room, plan[2], points))
 	room.fold = {"runs": runs, "tile": plan[0], "bearing": plan[1]}
 
 
 static func weave(book) -> void:
 	if SYSTEMS.has(book.chapter):
 		SYSTEMS[book.chapter].weave(book)
+	if book.chapter == 5:
+		CRAFTS[5].weave(book)
 
 
 static func dress(wing) -> void:
 	if SYSTEMS.has(wing.route.chapter):
 		SYSTEMS[wing.route.chapter].dress(wing)
+	if CRAFTS.has(wing.route.chapter):
+		CRAFTS[wing.route.chapter].dress(wing)
 	if wing.route.id == "lantern_crane":
 		Art.plant(wing, wing.route.crane_run, 15190, Art.CAR)
 	elif wing.route.id == "mail_pit":

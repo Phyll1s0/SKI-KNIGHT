@@ -103,6 +103,7 @@ func _physics_process(dt: float) -> void:
 		var bank := signf(foot.x - _rest.x) if _flying else 0.0
 		if _lofts.size() == 2 and _takeoff_side * bank < 0 and not GameManager.has_story_flag("kite_span"):
 			GameManager.set_story_flag("kite_span")
+			SaveSystem.save()
 			SoundManager.play_pipe(2)
 		_takeoff_side = bank
 	elif _flying:

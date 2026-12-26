@@ -23,7 +23,7 @@ var marks := {}
 var gates := {}
 var actors := {}
 var activities: Array[Dictionary] = []
-var lamps: Array[Sprite2D] = []
+var lamps: Array[Node2D] = []
 var dispatch: Sprite2D
 var freight_velocity := 0.0
 var loading_bay := 0.0
@@ -75,7 +75,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	if Prints.VISTAS.has(route.id):
 		# Leave the crowns of the pendulum, kites and sighting rings visible.
 		sky_margin = Vector2(300, 34)
-		if route.id in ["two_meridians", "sky_stair"]:
+		if route.id in ["two_meridians", "sky_stair", "ebb_chime", "spout_run"]:
 			# Push the distant rings and sails behind their working counterparts.
 			sky.modulate = Color("#91a6c9")
 	if book.chapter == 1 and route.id in ["sled_shop", "post_incline"]:
@@ -677,7 +677,7 @@ func _paint_bend(i: int) -> void:
 					_hook_signal(activities[-1],seg.signal,j,count)
 		Book.FIR, Book.DIVE, Book.CREST:
 			for u: float in [0.22, 0.74] if action == Book.DIVE else [0.46]:
-				var at := _timber_foot(i, u)
+				var at := _foot(ground, seg.jump_mark) if seg.has("jump_mark") else _timber_foot(i, u)
 				if not at.is_finite():
 					continue
 				if book.chapter > 1:

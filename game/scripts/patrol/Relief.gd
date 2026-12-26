@@ -96,6 +96,19 @@ static func append_grade(out: PackedVector2Array, points: PackedVector2Array) ->
 	out.append(points[-1])
 
 
+static func shelf(room: Dictionary, tile: int, knots: PackedVector2Array) -> PackedVector2Array:
+	var rail := PackedVector2Array([knots[0]])
+	append_grade(rail, knots)
+	room.decks.append({"surface": rail, "tile": tile, "fold": true})
+	return rail
+
+static func shelf_at(room: Dictionary, tile: int, coords: Array) -> PackedVector2Array:
+	var knots := PackedVector2Array()
+	for i in range(0, coords.size(), 2):
+		knots.append(Vector2(coords[i], coords[i + 1]))
+	return shelf(room, tile, knots)
+
+
 static func grade(out: PackedVector2Array, kind: int, mirror: bool) -> float:
 	var shape: Array = RELIEF[kind]
 	var width: float = shape[-2] * 100

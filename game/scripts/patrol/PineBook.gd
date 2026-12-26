@@ -442,11 +442,10 @@ func _init() -> void:
 
 
 func _branches_above_the_post() -> void:
-	const Cuts := preload("res://scripts/patrol/SideContours.gd")
 	# The bag is the ticket. The empty platform in the culvert cannot send
 	# a player upstream, and the unmarked hatch still works in either direction.
 	var pit: Dictionary = routes.mail_pit
-	pit.siding = Cuts.shelf(pit, Spans.POST, PackedVector2Array([
+	pit.siding = Land.shelf(pit, Spans.POST, PackedVector2Array([
 		Vector2(9465, 703), Vector2(9710, 684), Vector2(10350, 684),
 		Vector2(10710, 753), Vector2(11180, 860)]))
 	var platform := Land.foot(pit.siding, 9730)
@@ -464,7 +463,7 @@ func _branches_above_the_post() -> void:
 	var yard: Dictionary = routes.resin_stacks
 	var top := Vector2(14880, 554)
 	pine.lifts.append([Land.foot(pine.ground, 14020), top])
-	pine.crane_run = Cuts.shelf(pine, Spans.TIMBER, PackedVector2Array([
+	pine.crane_run = Land.shelf(pine, Spans.TIMBER, PackedVector2Array([
 		top + Vector2.RIGHT * 99, Vector2(15570, 549), Vector2(15950, 624),
 		Vector2(16650, 893), Vector2(17010, 858)]))
 	var landing := Land.foot(pine.crane_run, 15570)

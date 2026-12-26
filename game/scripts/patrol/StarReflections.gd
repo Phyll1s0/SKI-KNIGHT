@@ -35,12 +35,7 @@ static func lay(room: Dictionary) -> void:
 
 
 static func _shelf(room: Dictionary, tile: int, coords: Array) -> void:
-	var knots := PackedVector2Array()
-	for i in range(0, coords.size(), 2):
-		knots.append(Vector2(coords[i], coords[i + 1]))
-	var rail := PackedVector2Array([knots[0]])
-	Land.append_grade(rail, knots)
-	room.decks.append({"surface": rail, "tile": tile, "fold": true})
+	var rail := Land.shelf_at(room, tile, coords)
 	if not room.has("stars"):
 		room.stars = []
 	room.stars.append(rail)
@@ -145,8 +140,10 @@ func _reflect(side: int, face: Dictionary) -> void:
 		ice.engaged = true
 		ice.show()
 		shining = true
-		if partner and partner.shining and GameManager.has_story_flag("night_lens"):
+		if partner and partner.shining and GameManager.has_story_flag("night_lens") \
+				and not GameManager.has_story_flag("reflected_starlight"):
 			GameManager.set_story_flag("reflected_starlight")
+			SaveSystem.save()
 		SoundManager.play_pipe(3 if side < 0 else 4))
 	beam.tween_method(func(x: float): star.position = Land.foot(ice.bed, x) + Vector2.UP * 10,
 			prism.position.x, ice.position.x + side * ice.half_width, 0.58)

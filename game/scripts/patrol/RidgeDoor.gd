@@ -25,7 +25,7 @@ func _ready() -> void:
 	return_mark = connection.returning or connection.has("downhill")
 	depth_marks = 0 if connection.deep else (2 if connection.get("spine", false) else 1)
 	if connection.has("instrument"):
-		passage_verb = {Art.SPRING: "穿过", Art.KITE: "乘风", Art.VOTIVE: "穿过"}[connection.instrument]
+		passage_verb = "乘风" if connection.instrument in [Art.MAST, Art.KITE] else "穿过"
 		var wing := get_parent()
 		fixture = Art.plant(wing, wing._support(position), position.x, connection.instrument)
 		var tint := Lamp.BLUE if connection.instrument == Art.SPRING else Lamp.AMBER
