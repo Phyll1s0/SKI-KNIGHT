@@ -141,7 +141,7 @@ def main():
             for fps in rates:
                 title = f"{label} ({fps} fps)" if len(rates) > 1 else label
                 limit = 470000 if "Journey" in label or label.startswith(("Homecoming", "PassExtension")) else 42000
-                if label in ("RidgeFloorAudit", "HighLineAudit", "PostRunAudit"):
+                if label in ("RidgeFloorAudit", "HighLineAudit", "PostRunAudit", "SpineWeaveAudit", "FoldedPassAudit"):
                     limit = 125000
                 if label.startswith("FirstAscent") or label == "CanopyAudit":
                     limit = 165000

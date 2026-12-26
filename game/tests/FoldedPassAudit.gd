@@ -112,7 +112,38 @@ func _lean_into_wall(area: String, room: Dictionary) -> bool:
 	return not guide.failed and rider.position.y - room.origin.y < trace.heel.y - 220.0
 
 
+# Resume the switch save itself, before a doorway overwrites the
+# checkpoint. An ascending skier may already be riding the loaded lift.
+func _resume_switch(guide, room: Dictionary, hp: int) -> bool:
+	var trace: Dictionary = room.switchback
+	if GameManager.player_hp != hp or not SaveSystem._read_slot().get("story_flags", {}).get(trace.flag, false):
+		return _miss("unsafe or unsaved first crossing")
+	_hold([KEY_S])
+	GameManager.set_story_flag(trace.flag, false)
+	if not SaveSystem.load_save():
+		return _miss("could not reload switch")
+	await SceneManager.scene_transition_finished
+	await _frames(24)
+	rider = get_tree().current_scene.get_node("Player")
+	if GameManager.current_room_id != room.id or not GameManager.has_story_flag(trace.flag):
+		failures.append(label + " lost the room or the shortcut on reload")
+		return false
+	var landing: Vector2 = trace.door if trace.down else trace.low
+	if absf(rider.global_position.x - room.origin.x - landing.x) > 8 or not rider.is_on_floor():
+		return _miss("lost the save berth")
+	guide.attach(self, false)
+	if trace.down:
+		await guide.descend_turn(trace)
+	else:
+		await guide.ride_winch(trace)
+		await guide.coast(trace.door.x)
+	return not guide.failed
+
+
 func _turn(area: String, book: Book, room: Dictionary, gate: Dictionary) -> void:
+	# Load through the normal chapter gates, not a debug warp.
+	for i in range(1, book.chapter - 1):
+		GameManager.set_story_flag("boss%d_defeated" % i)
 	var trace: Dictionary = room.switchback
 	var other: Dictionary = book.routes[gate.target]
 	var mate: Vector2 = gate.peer - other.origin
@@ -127,6 +158,7 @@ func _turn(area: String, book: Book, room: Dictionary, gate: Dictionary) -> void
 			return
 		guide.attach(self, false)
 		await guide.descend_turn(trace)
+		if guide.failed or not await _resume_switch(guide, room, hp): return
 	else:
 		if not await _lean_into_wall(area, room): return
 		if not await _camp(area, room, trace.low.x): return
@@ -141,6 +173,7 @@ func _turn(area: String, book: Book, room: Dictionary, gate: Dictionary) -> void
 		if guide.failed: return
 		if trace.mail and not await _recall_post(guide, room): return
 		await guide.coast(trace.door.x)
+		if guide.failed or not await _resume_switch(guide, room, hp): return
 		if not gate.lock.is_empty():
 			if guide.failed or not await _try_latch(gate.lock, other.id): return
 			GameManager.set_story_flag(gate.lock)
