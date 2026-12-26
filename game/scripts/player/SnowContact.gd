@@ -4,6 +4,7 @@ extends RefCounted
 # share a timer, and unloading a hillside must not leave a reference to it.
 const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 const STRIDE := 182.0
+const JOINT_CLEARANCE := 24.0
 var surface := -1
 var wet := 0.0
 var shoulder := 0.0
@@ -40,7 +41,11 @@ func ride(body: CharacterBody2D, patch: Patch, dt: float, direction: float, inco
 	if patch and id != _last:
 		var reach := patch.half_width + 24.0
 		_span = Vector2(patch.global_position.x - reach, patch.global_position.x + reach)
-	var crossed := id == _last and _side * x <= 0 and _side != x and gap < 72.0
+	# Clear the seam, not the whole strip, before a return crossing counts.
+	# Landing or spawning at its centre isn't a crossing.
+	if _joint == id and absf(x) > JOINT_CLEARANCE:
+		_joint = 0
+	var crossed := id == _last and _side != 0.0 and _side * x <= 0 and gap < 72.0
 	_last = id
 	_last_foot = body.global_position
 	_side = x
@@ -49,15 +54,13 @@ func ride(body: CharacterBody2D, patch: Patch, dt: float, direction: float, inco
 		return
 	if surface == Patch.SLUSH:
 		wet = EquipmentManager.thaw_seconds()
-	if body._brake_held:
-		return
-	if patch:
+	if patch and not body._brake_held:
 		patch.carry_speed(dt, direction, incoming)
 	var speed := absf(body.velocity.x)
 	var before := absf(incoming)
-	# Slow only forward drive. Never pull a boot through zero or weaken an
-	# opposing input, even immediately after switching surfaces.
-	if incoming * body.velocity.x <= 0 or direction * incoming < 0:
+	# A counterpress can cancel the tow, not the ground already crossed.
+	# Never carry a loss through a stop or into a fresh step.
+	if incoming * body.velocity.x <= 0:
 		return
 	if surface == Patch.SLUSH:
 		# On a flat trough a full crossing at 480 sheds 180 before waxing.
@@ -76,5 +79,5 @@ func ride(body: CharacterBody2D, patch: Patch, dt: float, direction: float, inco
 		_joint = id
 		var loss := 116.0 * EquipmentManager.runner_drag()
 		body.velocity.x = signf(incoming) * minf(speed, maxf(STRIDE, speed - loss))
-	elif wet > 0 and surface < 0 and body.is_on_floor() and speed > before and direction != 0:
+	elif wet > 0 and surface < 0 and body.is_on_floor() and speed > before and direction * incoming > 0:
 		body.velocity.x = signf(incoming) * lerpf(before, speed, 0.52)
