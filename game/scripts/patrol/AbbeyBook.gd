@@ -361,10 +361,10 @@ func _twin_vanes() -> void:
 	var spire_knot := reach("spire_knot", "绕索塔", Vector2(-2,2), 5, [
 		bend(Land.DELTA, WINCH), bend(Land.BOWL, RUSH), bend(Land.MEADOW, GLIDE), bend(Land.BANK, SWITCHBACK)])
 	var cloud_spokes := reach("cloud_spokes", "拨云西翼", Vector2(-2,1), 4, [
-		bend(Land.NEEDLE, SLED_TRACK, true), bend(Land.NARROW, DIVE), bend(Land.FAN, TRESTLE), bend(Land.TROUGH, TORCH),
+		bend(Land.NEEDLE, FIELD_CLIMB, true), bend(Land.NARROW, DIVE), bend(Land.FAN, TRESTLE), bend(Land.TROUGH, TORCH),
 		bend(Land.SHELF, STAMP), bend(Land.ICEFALL, DRUM), bend(Land.WEIR, GUST)])
 	var lee_quarry := reach("lee_quarry", "旧压石场", Vector2(-1,1), 3, [
-		bend(Land.SPRING, HEADWIND), bend(Land.SWITCH, CREST),
+		bend(Land.QUARRY, HEADWIND), bend(Land.SWITCH, CREST),
 		bend(Land.KNEE, BRIDGE), bend(Land.DELTA, FIR), bend(Land.ICEFALL, RUSH)])
 	var boreal_porch := reach("boreal_porch", "北檐", Vector2(0,1), 8, [
 		bend(Land.WEIR, TORCH), bend(Land.BELL, WINCH), bend(Land.SPRING, SHEPHERD), bend(Land.HUMP, TRAVERSE)])
@@ -374,7 +374,7 @@ func _twin_vanes() -> void:
 		bend(Land.FAN, HEADWIND), bend(Land.WEIR, OVERLOOK), bend(Land.BANK, CARVE)])
 	var east_cloth := reach("east_cloth", "日出东翼", Vector2(-2,0), 6, [
 		bend(Land.MORAINE, OVERLOOK, true), bend(Land.BOWL, CREST), bend(Land.FAN, HEADWIND),
-		bend(Land.RUNOUT, TUNING), bend(Land.SHELF, GLIDE), bend(Land.DRUMLIN, POWDER_BANK)])
+		bend(Land.RUNOUT, TUNING), bend(Land.SHELF, GLIDE), bend(Land.DRUMLIN, FIELD_HOLLOW)])
 	link(routes.nunatak, wind_mill, 2, LEFT)
 	link(wind_mill, west_tooth, RIGHT, LEFT)
 	link(west_tooth, spire_knot, RIGHT, LEFT)
@@ -421,7 +421,7 @@ func _woven_shelter() -> void:
 	var spare_bed := reach("spare_bed", "旧毡窖", Vector2(0,6), 3, [
 		bend(Land.HUMP, TRESTLE), bend(Land.RUNOUT, SHEPHERD), bend(Land.FAN, SWITCHBACK)],true)
 	var fray_cliff := reach("fray_cliff", "流苏岩", Vector2(1,6), 4, [
-		bend(Land.HEADWALL, DIVE), bend(Land.BANK, SLED_TRACK), bend(Land.TWIN, HEADWIND), bend(Land.MORAINE, DRUM),
+		bend(Land.HEADWALL, DIVE), bend(Land.BANK, FIELD_CLIMB), bend(Land.TWIN, HEADWIND), bend(Land.MORAINE, DRUM),
 		bend(Land.WEIR, TRESTLE), bend(Land.KNEE, FIR), bend(Land.SPRING, RUSH)])
 	var knot_row := reach("knot_row", "百结廊", Vector2(2,6), 5, [
 		bend(Land.SERRATE, HEADWIND), bend(Land.SHELF, CREST), bend(Land.WAVE, TORCH),
@@ -468,11 +468,11 @@ func _rescue_kite() -> void:
 		"lost_train": 25050, "paper_wing": 25050
 	})
 	var kite_yard := reach("kite_yard", "放缆坪", Vector2(3,1), -1, [
-		bend(Land.TWIN, GLIDE), bend(Land.CREVASSE, SLED_TRACK), bend(Land.HUMP, BRIDGE, true),
+		bend(Land.TWIN, GLIDE), bend(Land.CREVASSE, FIELD_CLIMB), bend(Land.HUMP, BRIDGE, true),
 		bend(Land.SHELF, DRUM), bend(Land.HEADWALL, FIR), bend(Land.WEIR, GUST)])
 	var lost_train := reach("lost_train", "旧担架道", Vector2(4,1), 1, [
 		bend(Land.WEIR, CARVE), bend(Land.SWITCH, FORK, true),
-		bend(Land.BANK, DIVE), bend(Land.TWIN, POWDER_BANK), bend(Land.FAN, FLUE)])
+		bend(Land.BANK, DIVE), bend(Land.TWIN, FIELD_HOLLOW), bend(Land.FAN, FLUE)])
 	var folded_wing := reach("folded_wing", "红翅暗仓", Vector2(5,1), 7, [
 		bend(Land.NARROW, TORCH), bend(Land.DELTA, SWITCHBACK), bend(Land.TROUGH, HEADWIND), bend(Land.SLIP, CREST, true), bend(Land.BANK, RUSH)],true)
 	var reel_cave := reach("reel_cave", "卷线穴", Vector2(6,1), 5, [
@@ -482,7 +482,7 @@ func _rescue_kite() -> void:
 		bend(Land.WEIR, GLIDE), bend(Land.RUNOUT, CREST), bend(Land.SPRING, FLUE)])
 	var shrine_drum := reach("shrine_drum", "报风鼓", Vector2(6,-1), 2, [
 		bend(Land.BELL, CARVE, true), bend(Land.RUNOUT, FIR), bend(Land.TWIN, POSTS),
-		bend(Land.TROUGH, DRUM), bend(Land.NARROW, SLED_TRACK), bend(Land.WEIR, GUST)])
+		bend(Land.TROUGH, DRUM), bend(Land.NARROW, FIELD_CLIMB), bend(Land.WEIR, GUST)])
 	var sky_stair := reach("sky_stair", "寄风石阶", Vector2(5,-1), 4, [
 		bend(Land.WEIR, DIVE), bend(Land.MORAINE, TRAVERSE), bend(Land.KNEE, CARVE), bend(Land.TUNNEL, TUNING), bend(Land.SWITCH, HEADWIND)])
 	var tie_light := reach("tie_light", "寻人火", Vector2(4,-1), 9, [
@@ -491,7 +491,7 @@ func _rescue_kite() -> void:
 		bend(Land.NARROW, CARVE), bend(Land.BANK, TORCH), bend(Land.TROUGH, OVERLOOK, true)])
 	var paper_wing := reach("paper_wing", "天灯垭口", Vector2(5,0), 0, [
 		bend(Land.SWITCH, CREST, true), bend(Land.DELTA, TRAVERSE), bend(Land.FAN, DRUM),
-		bend(Land.HUMP, RUSH), bend(Land.SHELF, FLUE), bend(Land.BANK, POWDER_BANK)])
+		bend(Land.HUMP, RUSH), bend(Land.SHELF, FLUE), bend(Land.BANK, FIELD_HOLLOW)])
 	link(routes.wake_arch, kite_yard, 4, LEFT)
 	link(kite_yard, lost_train, RIGHT, LEFT)
 	link(lost_train, folded_wing, RIGHT, LEFT)

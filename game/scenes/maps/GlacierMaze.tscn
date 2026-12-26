@@ -176,10 +176,10 @@ color = Color(0.48,0.72,0.79,1)
 [node name="GlacierMoraine" type="StaticBody2D" parent="."]
 
 [node name="Col" type="CollisionPolygon2D" parent="GlacierMoraine"]
-polygon = PackedVector2Array(0, 880, 650, 880, 720, 854, 800, 837, 840, 834, 940, 839, 1150, 880, 1330, 880, 1430, 838, 1580, 800, 1660, 794, 1820, 812, 2020, 880, 2180, 880, 2290, 825, 2425, 785, 2510, 776, 2690, 798, 2900, 860, 3030, 860, 3070, 848, 3150, 799, 3192, 778, 3288, 778, 3320, 755, 3380, 710, 3400, 710, 3400, 1460, 0, 1460)
+polygon = PackedVector2Array(0, 880, 650, 880, 720, 854, 800, 837, 840, 834, 940, 839, 1150, 880, 1330, 880, 1430, 838, 1580, 800, 1660, 794, 1820, 812, 2020, 880, 2180, 880, 2290, 825, 2425, 785, 2510, 776, 2690, 798, 2772, 833, 2868, 833, 2934, 860, 3030, 860, 3070, 848, 3150, 799, 3192, 778, 3288, 778, 3320, 755, 3380, 710, 3400, 710, 3400, 1460, 0, 1460)
 
 [node name="Visual" type="Polygon2D" parent="GlacierMoraine"]
-polygon = PackedVector2Array(0, 880, 650, 880, 720, 854, 800, 837, 840, 834, 940, 839, 1150, 880, 1330, 880, 1430, 838, 1580, 800, 1660, 794, 1820, 812, 2020, 880, 2180, 880, 2290, 825, 2425, 785, 2510, 776, 2690, 798, 2900, 860, 3030, 860, 3070, 848, 3150, 799, 3192, 778, 3288, 778, 3320, 755, 3380, 710, 3400, 710, 3400, 1460, 0, 1460)
+polygon = PackedVector2Array(0, 880, 650, 880, 720, 854, 800, 837, 840, 834, 940, 839, 1150, 880, 1330, 880, 1430, 838, 1580, 800, 1660, 794, 1820, 812, 2020, 880, 2180, 880, 2290, 825, 2425, 785, 2510, 776, 2690, 798, 2772, 833, 2868, 833, 2934, 860, 3030, 860, 3070, 848, 3150, 799, 3192, 778, 3288, 778, 3320, 755, 3380, 710, 3400, 710, 3400, 1460, 0, 1460)
 color = Color(0.39, 0.60, 0.73, 1.0)
 
 ; ─ 冰刺陷阱：低路可点火融冰，高路需要跳过 ────────────────
@@ -323,11 +323,13 @@ log_source = "封冰档案室"
 note_text = "第一道锁从来不是为了阻拦回家的人。\n它细听每一道切过雪面的板痕，确认山腹里的白夜没有学会模仿骑士的脚步。"
 signature_text = "—— 第一锁封存档案"
 
+; The patrol gallery ends at 2414. Leave a real drop to the flume
+; before the level takeoff to the archive, not a four-pixel opening.
 [node name="HighExitStepA" type="StaticBody2D" parent="."]
-position = Vector2(2476, 296)
+position = Vector2(2480, 266)
 z_index = -1
 script = ExtResource("ridge")
-profile = PackedVector2Array(0,0, 32,-2, 68,1, 114,-2, 164,-6, 199,-14, 223,-25, 254,-47, 278,-60)
+profile = PackedVector2Array(0,0, 40,0, 72,2, 116,4, 142,4, 208,4, 229,-1, 253,-19, 274,-30)
 stone = 2
 thickness = 36.0
 
@@ -541,7 +543,8 @@ detect_range = 168.0
 pounce_windup = 0.46
 
 [node name="FlumeScout" parent="." instance=ExtResource("scout")]
-position = Vector2(2320, 553)
+position = Vector2(2218, 556)
+detect_range = 144.0
 
 [node name="PassScout" parent="." instance=ExtResource("scout")]
 position = Vector2(7580, 508)
@@ -560,7 +563,7 @@ position = Vector2(1630, 112)
 position = Vector2(2240, 194)
 
 [node name="Turret4" parent="." instance=ExtResource("5")]
-position = Vector2(2640, 264)
+position = Vector2(2655, 246)
 max_hp = 65
 attack_damage = 18
 detect_range = 165.0

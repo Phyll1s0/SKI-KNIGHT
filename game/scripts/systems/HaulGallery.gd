@@ -37,6 +37,17 @@ func build(map: Node2D, definitions: Array[Dictionary], inner_door: Vector2) -> 
 	var step := _shelf("Counterweight",[Vector2(4040,566),Vector2(4190,566)])
 	var loft := _shelf("CameraLoft",[Vector2(4302,467),Vector2(4550,467)])
 	_paint()
+	# A single frozen basin below the trestle. The powder ends 380 px
+	# before the brake; the return shelves regain snow before each leap.
+	const Patch := preload("res://scripts/patrol/SnowPatch.gd")
+	Patch.place(self, rider, ground, 1860, 2160, Patch.ICE)
+	Patch.place(self, rider, ground, 3145, 410, Patch.POWDER)
+	# The timber road carries sled runners above the ice. Leave 350 px
+	# of snow for the takeoff over the break to the inscription.
+	Patch.place(self, rider, bridge, 1095, 630, Patch.TRACK, true)
+	Patch.place(self, rider, roof, 2890, 620, Patch.ICE, true)
+	Patch.place(self, rider, head, 3230, 580, Patch.ICE, true)
+	Patch.place(self, rider, run, 2090, 480, Patch.ICE, true)
 	for segment in [[bridge,Span.TIMBER],[roof,Span.PRISM],[head,Span.GRANITE],
 			[run,Span.ICE],[lip,Span.MOON],[apron,Span.ICE],[step,Span.TRESTLE],[loft,Span.PRISM]]:
 		Span.span(self,segment[1],segment[0],ground,-5)

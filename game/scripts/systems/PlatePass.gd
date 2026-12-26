@@ -65,9 +65,12 @@ func _shelf(id: String, points: Array) -> PackedVector2Array:
 	shelves.append(Snow.cornice(profile))
 	return profile
 
-func _paint() -> void:
+func _paint(kind := -1) -> void:
 	var region := world.scene_file_path.get_file().get_basename()
-	add_child(Snow.side_route(region,_rock,shelves,-3))
+	var face := Snow.side_route(region, _rock, shelves, -3)
+	if kind >= 0:
+		preload("res://scripts/systems/SnowStrata.gd").district(face.material, kind)
+	add_child(face)
 
 func _foot(edge: PackedVector2Array, x: float) -> Vector2:
 	return Vector2(x,Contour.height_at(edge,x))

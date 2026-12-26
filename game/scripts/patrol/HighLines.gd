@@ -47,6 +47,11 @@ static func lay(room: Dictionary, chapter: int, tile: int) -> void:
 		# Touch the level shoulders outside the twin ridges on this bend.
 		length = seg.length - 320.0
 	var left: float = seg.mid - length * 0.5
+	if room.id == "ring_seat":
+		# Leave the descending flue steps intact. The last one reaches
+		# beyond this bend: put the wind lip in the open snow past it.
+		left += 210
+		length -= 210
 	var banks: Array[PackedVector2Array] = []
 	var laps := 3 if SCORES.has(room.id) else (2 if chapter == 2 or VAULTS.has(room.id) else 1)
 	var gap: float = SCORES.get(room.id, VAULTS.get(room.id, 304.0))
@@ -63,7 +68,7 @@ static func lay(room: Dictionary, chapter: int, tile: int) -> void:
 		banks.append(piece)
 		room.decks.append({"surface": piece, "tile": tile, "fast": true})
 	var span := clampf(length * 0.76, 1400.0, 2180.0)
-	room.run = {"span": span, "center": seg.mid, "banks": banks}
+	room.run = {"span": span, "center": left + length * 0.5, "banks": banks}
 	if chapter == 2:
 		var crack := PackedVector2Array([banks[0][-1], banks[1][0]])
 		room.decks.append({"surface": crack, "tile": tile, "fracture": true})

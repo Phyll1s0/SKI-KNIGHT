@@ -15,7 +15,10 @@ SUITES = {
     "flow": ("CampaignLifecycle", "CampaignRoute", "MapGateFlow", "TrailStation", "FieldFolio", "PackLedger", "RefitJourney", "Achievements", "Homecoming",
              "TrailLab", "BellChronicle", "JournalImprint", "AtlasCourse", "MailCoach", "Waystone", "BookPin",
              "GrandTour", "WhiteNight", "RidgeFloor", "HighLine", "BellRun", "RidgeJourney", "PassExtension",
-             "CourseRun", "PostRun", "CompassJourney", "SkiGrip", "WindPace"),
+             "CourseRun", "PostRun", "CompassJourney", "SkiGrip", "WindPace",
+             "SkiTurn", "SnowLoad", "SnowGearRecovery", "SnowNotes", "SnowImprint", "FrozenFerry", "QuarryRig",
+             "FrozenFerrySight", "FlameBasin", "Cornice", "WindBridge", "SnowDistrict", "FoothillSnow", "GallerySnow", "UpperSnowfields",
+             "TraverseNetwork"),
     "animation": ("VisualAudio", "Blade", "EnemyState", "RiderRecovery", "LatePatrol",
                   "RegionalRoster", "BodyContact", "AlpineDuel", "FoundryCombat", "Workshop", "MotionContinuity"),
 }
@@ -116,9 +119,13 @@ def main():
             # One slow draw can span the skier's entire approach buffer.
             if wind:
                 rates = (60, 30, 120)
-            elif label in ("BellChronicleAudit", "JournalImprintAudit", "AchievementsAudit", "NarrativeFlowAudit"):
+            elif label in ("BellChronicleAudit", "JournalImprintAudit", "AchievementsAudit", "NarrativeFlowAudit",
+                           "SkiTurnAudit", "SnowLoadAudit", "SnowGearRecoveryAudit", "SnowNotesAudit", "SnowImprintAudit",
+                           "FrozenFerryAudit", "FrozenFerrySightAudit", "QuarryRigAudit", "FlameBasinAudit", "CorniceAudit", "WindBridgeAudit",
+                           "TraverseNetworkAudit"):
                 rates = (60, 8, 120)
-            elif label.startswith(("CourseRunAudit", "PostRunAudit")):
+            elif label.startswith(("CourseRunAudit", "PostRunAudit", "FoothillSnowAudit", "UpperSnowfieldsAudit",
+                                   "GallerySnowAudit")):
                 rates = (60, 8)
             else:
                 rates = (60,)

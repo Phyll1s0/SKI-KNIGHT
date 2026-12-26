@@ -3,11 +3,16 @@ extends "res://scripts/systems/BaseMap.gd"
 const Art := preload("res://scripts/systems/AlpineStructures.gd")
 const VIEWS := preload("res://assets/generated/backgrounds/traverse_faces.webp")
 const Exposure := preload("res://scripts/systems/AlpineExposure.gd")
+const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 const Ridge := preload("res://scripts/systems/RidgeContour.gd")
 const BRIDGE := preload("res://scripts/systems/SnowCrossing.gd")
-const WEST_BED := [Vector2(0,738),Vector2(420,738),Vector2(920,750),Vector2(1360,812),Vector2(1730,869),Vector2(2140,923),Vector2(2420,956),Vector2(2800,934),Vector2(3130,924),Vector2(3510,881),Vector2(3880,849),Vector2(4350,795),Vector2(4790,751),Vector2(5240,718),Vector2(5660,699),Vector2(5880,699)]
-const EAST_BED := [Vector2(0,700),Vector2(190,700),Vector2(565,733),Vector2(1000,795),Vector2(1250,834),Vector2(1620,871),Vector2(2050,943),Vector2(2310,957),Vector2(2580,930),Vector2(2940,905),Vector2(3360,858),Vector2(3780,821),Vector2(4190,834),Vector2(4650,796),Vector2(5090,771),Vector2(5420,741),Vector2(5870,674),Vector2(6240,663)]
+const WEST_BED := [Vector2(0,738),Vector2(420,738),Vector2(920,750),Vector2(1360,812),Vector2(1730,869),Vector2(2140,923),Vector2(2420,956),Vector2(2800,934),Vector2(3130,924),Vector2(3330,891),Vector2(3510,891),Vector2(3880,849),Vector2(4350,795),Vector2(4790,751),Vector2(5240,718),Vector2(5660,699),Vector2(5880,699)]
+const EAST_BED := [Vector2(0,700),Vector2(190,700),Vector2(565,733),
+	# The lower cradle is a level stopping place, not part of the descent.
+	Vector2(996,807),Vector2(1048,817),Vector2(1080,820),Vector2(1280,820),
+	Vector2(1320,823),Vector2(1420,838),Vector2(1620,871),Vector2(2050,943),Vector2(2310,957),Vector2(2580,930),Vector2(2940,905),Vector2(3360,858),Vector2(3780,821),Vector2(4080,828),
+	Vector2(4210,820),Vector2(4260,813),Vector2(4500,813),Vector2(4550,808),Vector2(4650,796),Vector2(5090,771),Vector2(5420,741),Vector2(5870,674),Vector2(6240,663)]
 # Each strip can be passed underneath. Stone balconies end in a thin lip; timber spans bridge them.
 const WEST_STRIPS := [
 	["SnowCorbel",false,[Vector2(905,677),Vector2(1260,608),Vector2(1630,538),Vector2(1875,471)]],
@@ -47,7 +52,12 @@ func _ready() -> void:
 		_add_strip(spec)
 		if not spec[1]: shelves.append(Exposure.cornice(PackedVector2Array(spec[2])))
 	var bank := floor_shape if north else Exposure.past_frame(floor_shape, width)
-	add_child(Exposure.side_route("GlacierMaze" if north else "TestMap",bank,shelves))
+	var ridge := Exposure.side_route("GlacierMaze" if north else "TestMap", bank, shelves)
+	if not north:
+		# The sheltered inn is the watershed between the frozen hollow and the timber col.
+		preload("res://scripts/systems/SnowStrata.gd").divide_at(
+				ridge.material, Patch.ICE, Patch.TRACK, Vector2(2820, 3820))
+	add_child(ridge)
 	_support_strips()
 	_mark_catch()
 	_place_bell()
@@ -59,12 +69,14 @@ func _ready() -> void:
 	if north:
 		var hoist = preload("res://scenes/systems/CableCar.tscn").instantiate()
 		hoist.name="Incline"
-		hoist.position=Vector2(1180,surface_at(1180)+16)
+		hoist.position=Vector2(1180,surface_at(1180)+10)
 		hoist.travel_offset=Vector2(1555,517)-hoist.position
 		hoist.speed=154
 		hoist.wait_time=2.2
 		hoist.first_boarding_time=1.5
 		hoist.pass_from_below=true
+		hoist.await_rider=true
+		hoist.wait_for_release=true
 		add_child(hoist)
 	_place_rest(4380 if north else 3420)
 	_place_record()
@@ -105,7 +117,6 @@ func _ready() -> void:
 func _crosswind() -> void:
 	const Depth := preload("res://scripts/patrol/PassDepth.gd")
 	const Bell := preload("res://scripts/patrol/ClimbBell.gd")
-	const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 	# The first three wayposts belong to the southern saddle, the last
 	# two to the northern one. They share the profile of each local ridge.
 	var markers := [[4, 2230], [5, 5420]] if north else [[1, 597], [2, 2510], [3, 3820]]
@@ -121,11 +132,22 @@ func _crosswind() -> void:
 	Depth.Cable.span(self, _player, Vector2(width * 0.5, 268), width * 0.55, true, 7 if north else 22)
 	var upper := PackedVector2Array(strips[1 if north else 3][2])
 	# Leave snow on the west takeoff, before the first skill is earned.
-	var lower_x := 4860.0 if north else 1510.0
-	Patch.place(self, _player, bed, lower_x, 1320.0 if north else 820.0, Patch.ICE)
+	if north:
+		# The bell hangs over the blue band; the returning skis run out on
+		# ordinary snow before the north fire, even without parallel turns.
+		Patch.place(self, _player, bed, 5120, 760, Patch.ICE)
+	else:
+		# The mail runners climb above the ice, then pick up again past
+		# the inn. A missed jump drops onto the whole lee side of the bench.
+		var climb := PackedVector2Array(WEST_STRIPS[0][2])
+		var landing := PackedVector2Array(WEST_STRIPS[-1][2])
+		Patch.place(self, _player, climb, 1290, 640, Patch.TRACK, true)
+		Patch.place(self, _player, bed, 1620, 1040, Patch.ICE)
+		Patch.place(self, _player, landing, 2575, 720, Patch.POWDER, true)
+		Patch.place(self, _player, bed, 4370, 1040, Patch.TRACK)
 	# Slide under the bell, then regain an edge before either station.
 	var bell_x := 2500.0 if north else 3520.0
-	Patch.place(self, _player, upper, bell_x, 460.0 if north else 600.0, Patch.ICE)
+	Patch.place(self, _player, upper, bell_x, 460.0 if north else 600.0, Patch.ICE, not north)
 	Bell.hang(self, _player, upper, bell_x, 5 if north else 3)
 	Bell.hang(self, _player, bed, 4865 if north else 1376, 4 if north else 1)
 

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Land := preload("res://scripts/patrol/Relief.gd")
+const District := preload("res://scripts/patrol/SnowDistricts.gd")
 const Spans := preload("res://scripts/systems/TrailUnderpass.gd")
 const Parts := preload("res://scripts/systems/TrailRelics.gd")
 
@@ -33,10 +34,11 @@ enum {
 	FORK,
 	DROP,
 	TUNING,
-	POWDER_BANK,
-	SLED_TRACK,
-	BLUE_ICE,
-	COAST
+	FIELD_HOLLOW,
+	FIELD_CLIMB,
+	FIELD_BENCH,
+	COAST,
+	CORNICE_DRIFT
 }
 
 const STOP_SHIFT := 53.0
@@ -146,6 +148,11 @@ func trail(id: String, label: String, station: Vector2, paint: int, bends: Array
 	for segment in sections:
 		if segment.act == WINCH:
 			path = _station_sill(path, segment.start + segment.length*(0.63 if segment.west else 0.37))
+		elif segment.act in [FIELD_CLIMB, FIELD_BENCH, FIELD_HOLLOW, CORNICE_DRIFT]:
+			segment.strip = _surface_center(path, segment)
+			# The catch below a breakable shelf must stay below both lips.
+			if segment.act != CORNICE_DRIFT:
+				path = District.sculpt(path, segment, District.terrain(id))
 	var origin := Vector2(0, -routes.size() * Land.STRATA)
 	var rect := Rect2(origin, Vector2(path[-1].x, Land.HEIGHT))
 	var route := {
@@ -173,13 +180,10 @@ func trail(id: String, label: String, station: Vector2, paint: int, bends: Array
 	routes[id] = route
 	for i in sections.size():
 		_shape(route, i)
-		var section := sections[i]
-		if section.act in [SLED_TRACK, BLUE_ICE, POWDER_BANK]:
-			section.strip = _surface_center(path, section)
 	return route
 
 
-# Match tracks to the climb, powder to the trough and ice to the flat.
+# Pick the part of this bend to sculpt. Its footing comes from the district.
 func _surface_center(path: PackedVector2Array, segment: Dictionary) -> float:
 	var best := -INF
 	var center: float = segment.mid
@@ -190,11 +194,11 @@ func _surface_center(path: PackedVector2Array, segment: Dictionary) -> float:
 		var height := Land.foot(path, x).y
 		var merit := 0.0
 		match segment.act:
-			SLED_TRACK:
+			FIELD_CLIMB:
 				merit = (east - west) * (1 if segment.west else -1)
-			POWDER_BANK:
+			FIELD_HOLLOW, CORNICE_DRIFT:
 				merit = height - absf(east - west) * 0.3
-			BLUE_ICE:
+			FIELD_BENCH:
 				merit = -absf(east - west)
 		merit -= absf(step) * 1.5
 		if merit > best:
@@ -378,12 +382,19 @@ func _shape(edge: Dictionary, i: int) -> void:
 			var top := minf(start.y, finish.y) - 78.0
 			var arc := minf(top - 72.0, mid.y - 210.0)
 			var shoulder := minf(485.0, width * 0.18)
+			# Keep a full approach below the uphill stride threshold on
+			# short wind arches. A shorter gap alone cannot build speed.
+			var gap := 192.0
+			var short_arch: bool = sec.act == TRAVERSE and width < 3100 and District.terrain(edge.id) == District.WIND
+			if short_arch:
+				gap = 156.0
+				shoulder = minf(shoulder, mid.x - start.x - gap - 344)
 			var long_bridge := PackedVector2Array(
 				[
 					start + Vector2.UP * 52,
 					Vector2(start.x + shoulder, arc + 30),
-					Vector2(mid.x - 192, arc),
-					Vector2(mid.x + 192, arc),
+					Vector2(mid.x - gap, arc),
+					Vector2(mid.x + gap, arc),
 					Vector2(finish.x - shoulder, arc + 30),
 					finish + Vector2.UP * 52
 				]
@@ -398,6 +409,9 @@ func _shape(edge: Dictionary, i: int) -> void:
 			elif sec.shape == Land.TWIN:
 				long_bridge[1].y -= 16
 				long_bridge[4].y -= 16
+			if short_arch:
+				long_bridge[1].y = arc + 16.0
+				long_bridge[4].y = arc + 16.0
 			if sec.act == TRAVERSE:
 				_deck(edge, long_bridge.slice(0, 3))
 				_deck(edge, long_bridge.slice(3))

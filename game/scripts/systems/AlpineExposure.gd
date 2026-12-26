@@ -155,7 +155,7 @@ static func install(map: Node2D) -> void:
 			_cut_section(local * section, zone, verts, uvs, margins, false, true)
 			ledge.externally_skinned = true
 			ledge.queue_redraw()
-	var rock := _surface(zone, verts, uvs, margins, -2)
+	var rock := _surface(zone, verts, uvs, margins, -2, true)
 	map.add_child(rock)
 	var floor_at := _bed_below.bind(shells)
 	if zone == 0:
@@ -268,7 +268,7 @@ static func trim_overhang(shell: PackedVector2Array, rail: PackedVector2Array, v
 		thickness = maxf(thickness, toe * (1.0 - smoothstep(104.0, 210.0, space)))
 		shell[i].y = top + minf(space * 0.46, thickness)
 
-static func _surface(zone: int, verts: PackedVector2Array, uvs: PackedVector2Array, margins: PackedColorArray, layer: int) -> MeshInstance2D:
+static func _surface(zone: int, verts: PackedVector2Array, uvs: PackedVector2Array, margins: PackedColorArray, layer: int, spine := false) -> MeshInstance2D:
 	var rock := MeshInstance2D.new()
 	rock.name = "ExposedMountainside"
 	rock.z_index = layer
@@ -280,6 +280,7 @@ static func _surface(zone: int, verts: PackedVector2Array, uvs: PackedVector2Arr
 	snow.set_shader_parameter("firn",preload("res://assets/generated/terrain/firn_section.webp"))
 	snow.set_shader_parameter("blend", [0.24,0.93,0.76,0.48,0.89][zone])
 	snow.set_shader_parameter("anchored_strata", true)
+	preload("res://scripts/systems/SnowStrata.gd").hillside(snow, REGIONS[zone], spine)
 	snow.set_shader_parameter("rock_tint",[Color.WHITE,Color("#d7f5ff"),Color("#d3dbea"),Color("#ffe2d1"),Color("#8bc2db")][zone])
 	rock.material = snow
 	if not verts.is_empty():

@@ -69,10 +69,15 @@ func _ready() -> void:
 	const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 	# The shaded descent freezes, not the shore where the supply and
 	# well stand. A basic skier gets 380 px to brake before the medicine.
-	var ice := Patch.place($SurveyLake, _player, bed, 4850, 460, Patch.ICE)
-	ice.z_index = 0
+	Patch.place($SurveyLake, _player, bed, 4850, 460, Patch.ICE).z_index = -1
+	# The exposed bank starts past the sail passage and ends before the
+	# lift. A first short crossing precedes the longer faces in the spillway.
+	Patch.place($SurveyLake, _player, bed, 6985, 270, Patch.SCREE).z_index = -1
 	Wake.fit($SurveyLake, _player, bed, 5926, Wake.SAIL)
 	Wake.fit($SurveyLake, _player, bed, 6160, Wake.SPRING, 1.0, false)
+	var ledge := $SurveyLake/KiteRock
+	var crest: PackedVector2Array = ledge.transform * ledge.profile
+	Wake.fit($SurveyLake, _player, crest, 8750, Wake.SPRING, -1.0, false).mark_takeoff()
 	shoe.mount($SurveyLake, _player, bed, $SurveyLake/EastDraft.position.x - 36.0, 1.0, "", true)
 	_setup_highland_rooms()
 	const Traces := preload("res://scripts/systems/EarlyTracks.gd")

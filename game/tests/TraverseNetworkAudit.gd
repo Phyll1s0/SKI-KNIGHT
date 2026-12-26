@@ -28,6 +28,9 @@ func _cross(stop: Area2D) -> Node:
 		await get_tree().physics_frame
 		var scene:=get_tree().current_scene
 		if is_instance_valid(scene) and scene.scene_file_path==target and not SceneManager.is_transitioning():
+			# InteractionFocus picks a prompt on the first unblocked draw.
+			# At 8 fps five physics steps can all precede that draw.
+			await get_tree().process_frame
 			await _frames(5)
 			return scene
 	# The caller can quit early when a transfer fails.
@@ -195,12 +198,18 @@ func _run() -> void:
 	if east!=null:
 		p=east._player
 		_expect(GameManager.current_room_id=="north_col" and p.position.distance_to(Vector2(190,700))<50,"the saddle joins the two maps west to east")
+		var incline = east.get_node("Incline")
+		var landing := Vector2(1180, east.surface_at(1180))
+		await _frames(103)
+		_expect(incline.position.distance_to(landing + Vector2.DOWN * 10) < 1.0, "north lift waits for a rider")
 		await _ski(p,1180)
+		_expect(absf(p.position.x - landing.x) < 30 and p.is_on_floor(), "stop on the level cradle")
 		Input.action_press("brake")
 		for i in 760:
 			await get_tree().physics_frame
-			if p.position.y<489 and east.get_node("Incline").position.x>1540: break
+			if p.position.y<489 and incline.position.x>1540: break
 		Input.action_release("brake")
+		_expect(p.position.y < 489 and p.is_on_floor(), "incline carries the skis, not just the rig")
 		await _ski(p,3200)
 		_expect(InteractionFocus.focused==east.get_node("SurveyRecord") and GameManager.current_room_id=="north_rail","ride the north incline onto the cornice: "+str(p.position))
 		_check_spans(east)
@@ -235,6 +244,9 @@ func _run() -> void:
 		await _hop_toward("move_right",38)
 		await _ski(p,5870)
 		_expect(InteractionFocus.focused==east.get_node("TraverseSnowyPeak"),"upper traverse reconnects at the summit road")
+		await _ski(p,4380)
+		_expect(east.get_node("TraverseRest").has_nearby_player() and not p._is_on_ice_surface()
+				and p.is_on_floor() and absf(p.velocity.x) < 5, "stop on snow at the northern fire after the ice")
 		await _ski(p,2580)
 		_expect(InteractionFocus.focused==east.get_node("TraverseIceCave"),"return via the continuous lower fan")
 		await _ski(p,2718)

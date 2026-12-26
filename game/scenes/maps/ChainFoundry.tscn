@@ -32,7 +32,7 @@ pass_from_below = true
 position = Vector2(5705,1351)
 z_index = -2
 script = ExtResource("rail")
-profile = PackedVector2Array(0,0,225,-4,395,22,500,84,620,167,720,236,775,259)
+profile = PackedVector2Array(0,0,225,-4,310,19,395,19,500,84,620,167,720,236,775,259)
 [node name="IntakeBell" parent="." instance=ExtResource("bell")]
 position = Vector2(4095,1554)
 [node name="DieShell" parent="." instance=ExtResource("resonator")]

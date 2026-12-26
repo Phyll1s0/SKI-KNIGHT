@@ -11,6 +11,7 @@ const Lantern := preload("res://scripts/systems/PassLantern.gd")
 const Slate := preload("res://scripts/systems/WindwardSlate.gd")
 const Prints := preload("res://scripts/patrol/SnowPrints.gd")
 const Patch := preload("res://scripts/patrol/SnowPatch.gd")
+const District := preload("res://scripts/patrol/SnowDistricts.gd")
 const Wake := preload("res://scripts/patrol/TrailWake.gd")
 const Depth := preload("res://scripts/patrol/PassDepth.gd")
 const Brass := preload("res://scripts/systems/ChoirBrass.gd")
@@ -92,7 +93,9 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	add_child(floor_body)
 	_lowlands.append(ground)
 	for deck in route.decks:
-		if deck.has("fracture"):
+		if deck.has("ferry"):
+			preload("res://scripts/patrol/FrozenFerry.gd").install(self, rider, deck, route.name)
+		elif deck.has("fracture"):
 			_patch_ice(deck.surface)
 		else:
 			_build_sill(deck)
@@ -185,6 +188,8 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 				if task.has("dispatch") and GameManager.has_story_flag(task.flag) and not GameManager.has_story_flag(task.dispatch):
 					attach_load(task)
 	Depth.dress(self, rider, route, book.chapter, activities, _under_cover())
+	District.dress(self, cutaway.material)
+	preload("res://scripts/patrol/Cornice.gd").build(self)
 	_process(0.0)
 
 
@@ -259,7 +264,16 @@ func _fast_line(run: Dictionary) -> void:
 			var last: PackedVector2Array = run.banks.back()
 			Wake.fit(self, rider, last, last[0].x + 325.0, Wake.MILL, -1.0)
 	else:
-		Patch.place(self, rider, ground, launch - span * 0.22, span * 0.48, surface)
+		# The high road can start in the very first bend. Keep a snow
+		# apron at its entrance, including the downhill return to the door.
+		var start := launch - span * 0.46
+		var finish := launch + span * 0.02
+		for gate in route.ports:
+			var at: Vector2 = gate.place
+			if at.x < finish and absf(_foot(ground, at.x).y - at.y) < 105:
+				start = maxf(start, at.x + 385.0)
+		if finish - start > 100:
+			Patch.place(self, rider, ground, (start + finish) * 0.5, finish - start, surface)
 		Wake.fit(self, rider, ground, launch - 40, Wake.SPRING, 1.0, false)
 	# Leave the last stretch before the hammer free for a counterstroke.
 	var drift := Vector2(0.34, 0.26) if route.id == "upstroke" else Vector2(0.38, 0.32)
@@ -623,10 +637,14 @@ func _paint_bend(i: int) -> void:
 				self, rider, ground, hook, book.chapter, seg.rise.y - seg.rise.x)
 		activities.append({"kind": "rise", "pos": _foot(ground, hook), "obj": bell})
 	match action:
-		Book.SLED_TRACK, Book.BLUE_ICE, Book.POWDER_BANK:
-			var kind := Patch.TRACK if action == Book.SLED_TRACK else (Patch.ICE if action == Book.BLUE_ICE else Patch.POWDER)
-			var width := 860.0 if kind == Patch.TRACK else (630.0 if kind == Patch.ICE else 460.0)
-			Patch.place(self, rider, ground, seg.strip, width, kind)
+		Book.CORNICE_DRIFT:
+			Patch.place(self, rider, ground, seg.strip, District.LENGTH[Patch.POWDER], Patch.POWDER)
+		Book.FIELD_CLIMB, Book.FIELD_BENCH, Book.FIELD_HOLLOW:
+			var kind := District.terrain(route.id)
+			if kind == District.WIND:
+				_takeoff(ground, seg.strip, side)
+			else:
+				Patch.place(self, rider, ground, seg.strip, District.LENGTH[kind], kind)
 		Book.CARVE, Book.POSTS, Book.RUSH, Book.GLIDE:
 			var count := 3 if action == Book.POSTS else 2
 			for j in count:
@@ -682,7 +700,8 @@ func _paint_bend(i: int) -> void:
 			var stream := {"kind": "gust", "pos": mid, "heading": -side, "width": seg.length * 0.35}
 			activities.append(stream)
 			var pennants: Array[Node2D] = []
-			for u: float in [0.24, 0.52, 0.8]:
+			var stations := [0.21, 0.61, 0.98] if seg.shape == Land.QUARRY else [0.24, 0.52, 0.8]
+			for u: float in stations:
 				var at := _course_mark(i, u)
 				var silk := Flag.new()
 				silk.position = at
@@ -704,11 +723,18 @@ func _paint_bend(i: int) -> void:
 		Book.FLOAT:
 			var at := book.base(route, i, 0.28 if side > 0 else 0.72)
 			_draft("SlopeWind", at, 180, 365)
+	if seg.has("bridge") and District.terrain(route.id) == District.WIND:
+		var bridge: PackedVector2Array = seg.bridge
+		if action == Book.TRAVERSE:
+			# The arch is broken. Both lips face the gap, not the valley below.
+			_takeoff(bridge.slice(0, 3), bridge[2].x - 69, 1.0)
+			_takeoff(bridge.slice(3), bridge[3].x + 69, -1.0)
+		elif seg.shape == Land.TROUGH and action in [Book.BRIDGE, Book.OVERLOOK]:
+			# At a broad hollow the choice is on the approach instead. Jump
+			# to ride the exposed arch or stay grounded in its wind shadow.
+			_takeoff(ground, bridge[0].x - 148, 1.0)
+			_takeoff(ground, bridge[-1].x + 148, -1.0)
 	if seg.has("leap"):
-		if route.id == "blue_rise":
-			# Launch from either half of the split bridge, never the valley underneath.
-			_takeoff(seg.bridge, seg.bridge[2].x - 69, 1.0)
-			_takeoff(seg.bridge, seg.bridge[3].x + 69, -1.0)
 		var pair := preload("res://scripts/patrol/CornicePair.gd").new()
 		pair.path=seg.bridge
 		pair.rider=rider
@@ -726,6 +752,10 @@ func _takeoff(profile: PackedVector2Array, x: float, direction: float) -> void:
 func _region_feature(at: Vector2, second: bool, side: float) -> void:
 	match book.chapter:
 		2:
+			# Don't glaze the powder catch under a fast bridge with a
+			# second run-up from the older regional course.
+			if not second and route.has("run") and absf(at.x - route.run.center) < route.run.span * 0.62:
+				return
 			var type := Wake.VENT if second else Wake.SPRING
 			var jet := Wake.fit(self, rider, ground, at.x, type, side)
 			activities.append({"kind": "vent" if second else "spring", "pos": at, "obj": jet})

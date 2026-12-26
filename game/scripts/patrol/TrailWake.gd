@@ -6,6 +6,7 @@ const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 const Land := preload("res://scripts/patrol/Relief.gd")
 const Silk := preload("res://scripts/systems/CoursePennant.gd")
 const Goods := preload("res://scripts/patrol/SideGoods.gd")
+const Landing := preload("res://scripts/patrol/WindLanding.gd")
 enum { SPRING, VENT, SAIL, MILL }
 var rider: CharacterBody2D
 var way := 1.0
@@ -17,6 +18,7 @@ var _plume: Sprite2D
 var _flag: Silk
 var _wheel: Sprite2D
 var _caught := false
+var _bank: PackedVector2Array
 
 
 static func fit(parent: Node2D, player: CharacterBody2D, bed: PackedVector2Array, x: float,
@@ -28,6 +30,7 @@ static func fit(parent: Node2D, player: CharacterBody2D, bed: PackedVector2Array
 		wake.position.y = maxf(Land.foot(bed, x - 29.0).y, Land.foot(bed, x + 29.0).y)
 	wake.kind = event
 	wake.way = direction
+	wake._bank = bed
 	wake.z_index = -1
 	parent.add_child(wake)
 	if event == SPRING and lay_ice:
@@ -35,7 +38,26 @@ static func fit(parent: Node2D, player: CharacterBody2D, bed: PackedVector2Array
 	return wake
 
 
+func _draw() -> void:
+	if kind != SPRING or _bank.is_empty():
+		return
+	var cut := preload("res://scripts/patrol/SnowCut.gd")
+	# The curl is downwind and the grass lies against its long back. Anchor
+	# both ends to the actual shelf so a short step never grows a false ramp.
+	var span := minf(264.0 if lip_only else 234.0, _bank[-1].x - _bank[0].x)
+	var center := clampf(position.x - way * span * 0.34,
+			_bank[0].x + span * 0.5, _bank[-1].x - span * 0.5) - position.x
+	var variant := int(position.x / 67.0) & 1
+	if lip_only:
+		cut.bank(self, _bank, center, cut.WIND[variant], span, way, cut.MARGINS)
+	else:
+		cut.bank(self, _bank, center, cut.BACKS[variant], span, way)
+		cut.crest(self, _bank, center - span * 0.21 * way, 4 + variant, span * 0.54, way)
+
+
 func _ready() -> void:
+	if kind == SPRING:
+		process_physics_priority = rider.process_physics_priority + 1
 	_clock = fposmod(position.x / 315.0, 3.2)
 	_spray = CPUParticles2D.new()
 	_spray.emitting = false
@@ -104,7 +126,7 @@ func _physics_process(delta: float) -> void:
 	_clock = fposmod(_clock + delta, 3.2)
 	const FLOW := 1.72
 	var active := kind != VENT or _clock < FLOW
-	_spray.emitting = active
+	_spray.emitting = active and (kind != SPRING or TrailOptions.values.snow)
 	if _plume:
 		# Residual snow can drift on after the lift stops. Fade the water
 		# itself on the same clock that gives the skier an impulse.
@@ -128,16 +150,41 @@ func _physics_process(delta: float) -> void:
 		_caught = false
 	if _caught or not active or rider.is_on_floor() or Input.is_action_pressed("brake"):
 		return
-	if absf(gap.x) > 116 or gap.y < -152 or gap.y > 28 or not Input.is_action_pressed("jump"):
+	if absf(gap.x) > 116 or gap.y < -152 or gap.y > 28:
 		return
-	if lip_only and rider._last_grounded_y > global_position.y + 22.0:
-		return
-	if (kind == SPRING or lip_only) and (rider.velocity.x * way < 155 or rider.velocity.y > -105):
+	if kind == SPRING:
+		if not _launched_here():
+			return
+		rider._wind_foot = Vector2.INF
+		rider.velocity.y = minf(rider.velocity.y, rider._wind_launch.y * 1.09)
+		rider.trail_imprint.take_wind(rider)
+		rider.velocity.x = way * minf(rider.trail_speed(), absf(rider.velocity.x) + 65)
+		if EquipmentManager.reading_range() > 0:
+			var gleam := Landing.new()
+			gleam.rider = rider
+			add_child(gleam)
+	elif Input.is_action_pressed("jump"):
+		rider.velocity.y = minf(rider.velocity.y, rider.jump_force * 1.14)
+	else:
 		return
 	_caught = true
-	rider.velocity.y = minf(rider.velocity.y, rider.jump_force * (1.09 if kind == SPRING else 1.14))
-	if kind == SPRING:
-		rider.velocity.x = way * minf(rider.trail_speed(), absf(rider.velocity.x) + 65)
+
+
+func _launched_here() -> bool:
+	var foot: Vector2 = rider._wind_foot
+	if not foot.is_finite() or rider._double_jump_used or rider._stagger_timer > 0:
+		return false
+	if rider._wind_launch.x * way < 155 or rider.velocity.x * way < 155 or rider.velocity.y > -105:
+		return false
+	# Test the bearing surface at takeoff, not the skier's height in flight.
+	var at := to_local(foot) + position
+	if at.x < _bank[0].x or at.x > _bank[-1].x or absf(at.y - Land.foot(_bank, at.x).y) > 2.0:
+		return false
+	# A low road may gain a one-way roof after a bridge is lowered.
+	var roof := PhysicsRayQueryParameters2D.create(foot + Vector2.UP * 3, foot + Vector2.UP * 320,
+			1, [rider.get_rid()])
+	roof.hit_from_inside = true
+	return get_world_2d().direct_space_state.intersect_ray(roof).is_empty()
 
 
 static func tailwind(player: CharacterBody2D, gap: Vector2, direction: float, delta: float, on_snow := false) -> bool:

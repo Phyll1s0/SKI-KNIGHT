@@ -23,7 +23,7 @@ func build(map: Node2D, definitions: Array[Dictionary], canal: Node2D) -> void:
 	_open_survey(map, definitions, "furnace", [
 		Vector2(0,1856),Vector2(1340,1856),Vector2(1880,1978),Vector2(2190,2023),
 		Vector2(2480,2040),Vector2(2940,2040),Vector2(3200,1996),Vector2(3470,1924),
-		Vector2(3870,1889),Vector2(4400,1911),Vector2(4680,1934),Vector2(5310,1934),
+		Vector2(3870,1889),Vector2(4400,1911),Vector2(4580,1934),Vector2(5310,1934),
 		Vector2(5710,1882),Vector2(5980,1850),Vector2(6330,1844),Vector2(6570,1878),
 		Vector2(7290,2077),Vector2(7630,2131),Vector2(8120,2131),Vector2(8450,2096),
 		Vector2(8860,1980),Vector2(9210,1934),Vector2(10250,1934)

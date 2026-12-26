@@ -54,6 +54,7 @@ func _ready() -> void:
 	$Player/Camera2D.force_update_scroll()
 	_setup_noncombat_interaction()
 	_upgrade_training_snow_texture()
+	_lay_post_snow()
 	_add_entry_valley_landmarks()
 	_setup_training_challenges()
 	$PostHouseRest.rested.connect(_deliver_last_post)
@@ -111,6 +112,16 @@ func _upgrade_training_snow_texture() -> void:
 	_MAP_VISUAL_HELPER.apply_terrain_snow_profiles(self, Color("#d9f2ff"), 0.32)
 	preload("res://scripts/systems/AlpineExposure.gd").install(self)
 
+func _lay_post_snow() -> void:
+	const Patch := preload("res://scripts/patrol/SnowPatch.gd")
+	# The low trough catches a missed roof jump. Neither the gate course
+	# directly above it nor the wide turn at the pass picks up the drift.
+	var trough := PackedVector2Array($Mountain.LOW)
+	Patch.place(self, _player, trough, 1980, 360, Patch.POWDER).z_index = -1
+	var bridge := $PostViaduct/EastApproach
+	var ramp: PackedVector2Array = $PostViaduct.transform * bridge.transform * bridge.profile
+	Patch.place(self, _player, ramp, 7370, 370, Patch.TRACK, true).z_index = -1
+
 func _build_entry_valley_extension() -> void:
 	if has_node("EntryValleyTerrain"):
 		return
@@ -135,7 +146,7 @@ func _build_entry_valley_extension() -> void:
 		"BellShelterMass",
 		PackedVector2Array([
 			Vector2(3620, 730),
-			Vector2(3740, 720),
+			Vector2(3670, 720),
 			Vector2(3880, 720),
 			Vector2(4000, 735),
 		]),
@@ -376,11 +387,11 @@ func _setup_map_rooms() -> void:
 			"id": "bell_hill",
 			"name": "钟坡",
 			"landmark": "倾斜钟脊与上下路线分岔",
-			"rect": Rect2(4000, -180, 350, 1340),
+			"rect": Rect2(4000, -180, 230, 1340),
 			"camera": Rect2(3480, -180, 1510, 1180),
 			"exits": [
 				_make_room_exit("hill_to_shelter", Vector2(4000, 720), "left", "bell_shelter", "main"),
-				_make_room_exit("hill_to_gorge", Vector2(4350, 650), "right", "lift_gorge", "branch"),
+				_make_room_exit("hill_to_gorge", Vector2(4230, 605), "right", "lift_gorge", "branch"),
 			],
 		},
 		{
@@ -388,10 +399,10 @@ func _setup_map_rooms() -> void:
 			"name": "旧索沟",
 			"landmark": "测风台下的雪脊与两脊之间的风口",
 			"challenge_flag": "hidden_cache_entry_valley_upper",
-			"rect": Rect2(4350, 360, 550, 800),
+			"rect": Rect2(4230, 360, 670, 800),
 			"camera": Rect2(3810, -60, 1590, 1210),
 			"exits": [
-				_make_room_exit("gorge_to_hill", Vector2(4350, 650), "left", "bell_hill", "branch"),
+				_make_room_exit("gorge_to_hill", Vector2(4230, 605), "left", "bell_hill", "branch"),
 				_make_room_exit("gorge_to_pass", Vector2(4900, 820), "right", "glacier_pass", "shortcut"),
 				_make_room_exit("gorge_to_observatory", Vector2(4600, 551), "up", "mentor_observatory", "ability", "后空翻"),
 			],

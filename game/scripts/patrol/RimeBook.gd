@@ -332,6 +332,9 @@ func _init() -> void:
 
 func _shape(edge: Dictionary, i: int) -> void:
 	super._shape(edge, i)
+	if (edge.id == "narrows" and i == 0) or (edge.id == "moor_line" and i == 2):
+		preload("res://scripts/patrol/FrozenFerry.gd").survey(edge, i, edge.id == "narrows")
+		return
 	if edge.id == "hollow_aqueduct" and edge.sections[i].act == TRAVERSE:
 		# Ease both approaches onto the ice. Keep the same toes and the
 		# open centre; no invisible catch plane across the water.
@@ -365,8 +368,8 @@ func _blue_harbour() -> void:
 	var narrows := reach("narrows", "冻浦码头", Vector2(-1,3), -1, [
 		bend(Land.MEADOW, BRIDGE), bend(Land.SLIP, TORCH, true), bend(Land.TWIN, RUSH), bend(Land.DELTA, FORK)])
 	var watch_jetty := reach("watch_jetty", "夜航栈道", Vector2(-2,3), 3, [
-		bend(Land.BELL, CARVE), bend(Land.DELTA, TRAVERSE, true), bend(Land.SHELF, BLUE_ICE),
-		bend(Land.FAN, WINCH), bend(Land.SPRING, SLED_TRACK), bend(Land.NARROW, TRESTLE)])
+		bend(Land.BELL, CARVE), bend(Land.DELTA, TRAVERSE, true), bend(Land.SHELF, FIELD_BENCH),
+		bend(Land.FAN, WINCH), bend(Land.SPRING, FIELD_CLIMB), bend(Land.NARROW, TRESTLE)])
 	var skiff_hold := reach("skiff_hold", "风帆库", Vector2(-2,4), 2, [
 		bend(Land.KNEE, CARVE), bend(Land.BEND, DIVE, true), bend(Land.TROUGH, TORCH, true), bend(Land.ICEFALL, GLIDE), bend(Land.DELTA, SPUR)],true)
 	var boot_point := reach("boot_point", "靴印岬", Vector2(-3,3), 4, [
@@ -375,7 +378,7 @@ func _blue_harbour() -> void:
 		bend(Land.RUNOUT, CARVE), bend(Land.SPRING, WINCH, true), bend(Land.WEIR, BRIDGE), bend(Land.BELL, RUSH),
 		bend(Land.DRUMLIN, FIR), bend(Land.WAVE, TRAVERSE, true), bend(Land.SHELF, FORK)])
 	var signal_hill := reach("signal_hill", "烟柱坡", Vector2(-3,1), 5, [
-		bend(Land.DRUMLIN, SLED_TRACK, true), bend(Land.FAN, SPUR), bend(Land.SHELF, BRIDGE),
+		bend(Land.DRUMLIN, FIELD_CLIMB, true), bend(Land.FAN, SPUR), bend(Land.SHELF, BRIDGE),
 		bend(Land.CREVASSE, CREST), bend(Land.WEIR, DRUM), bend(Land.TROUGH, WINCH)])
 	var ice_pilot := reach("ice_pilot", "领航台", Vector2(-2,1), 8, [
 		bend(Land.HEADWALL, HEADWIND), bend(Land.SERRATE, GLIDE), bend(Land.ICEFALL, CREST), bend(Land.BANK, FORK),
@@ -422,7 +425,7 @@ func _rill_race() -> void:
 		bend(Land.SHELF, FORK), bend(Land.NARROW, HEADWIND), bend(Land.BELL, RUSH)])
 	var reflected_dam := reach("reflected_dam", "倒悬堰", Vector2(0,4), -1, [
 		bend(Land.WEIR, FIR), bend(Land.DRUMLIN, RUSH), bend(Land.DELTA, SPUR),
-		bend(Land.MEADOW, CARVE), bend(Land.HUMP, HEADWIND, true), bend(Land.TWIN, BLUE_ICE)])
+		bend(Land.MEADOW, CARVE), bend(Land.HUMP, HEADWIND, true), bend(Land.TWIN, FIELD_BENCH)])
 	var tube_neck := reach("tube_neck", "蛇颈管", Vector2(0,5), 2, [
 		bend(Land.KNEE, SHEPHERD), bend(Land.SPRING, TRESTLE), bend(Land.TROUGH, WINCH), bend(Land.BANK, CARVE)])
 	var blue_pump := reach("blue_pump", "底井泵房", Vector2(0,6), 5, [
@@ -473,11 +476,11 @@ func _tidal_clock() -> void:
 		bend(Land.MORAINE, COVE), bend(Land.CREVASSE, HEADWIND), bend(Land.SHELF, CARVE)])
 	var pendulum := reach("pendulum", "摆针堤", Vector2(5,-1), 5, [
 		bend(Land.TUNNEL, SHEPHERD), bend(Land.SERRATE, DIVE), bend(Land.TROUGH, TRESTLE), bend(Land.HUMP, GLIDE),
-		bend(Land.SLIP, RUSH, true), bend(Land.BELL, BLUE_ICE), bend(Land.WEIR, DRUM)])
+		bend(Land.SLIP, RUSH, true), bend(Land.BELL, FIELD_BENCH), bend(Land.WEIR, DRUM)])
 	var amber_watch := reach("amber_watch", "冰封的摆锤", Vector2(6,-1), 8, [
 		bend(Land.WAVE, CREST), bend(Land.WEIR, POSTS), bend(Land.MORAINE, OVERLOOK, true), bend(Land.MEADOW, STAMP), bend(Land.DRUMLIN, TORCH)],true)
 	var clock_cut := reach("clock_cut", "偏心桥", Vector2(6,0), 3, [
-		bend(Land.SHELF, POWDER_BANK), bend(Land.TROUGH, DRUM, true), bend(Land.WEIR, GUST), bend(Land.HEADWALL, SHEPHERD),
+		bend(Land.SHELF, FIELD_HOLLOW), bend(Land.TROUGH, DRUM, true), bend(Land.WEIR, GUST), bend(Land.HEADWALL, SHEPHERD),
 		bend(Land.TWIN, TRAVERSE), bend(Land.SLIP, HEADWIND), bend(Land.FAN, POSTS)])
 	var colour_pass := reach("colour_pass", "橘光脊", Vector2(7,0), 4, [
 		bend(Land.SPRING, RUSH, true), bend(Land.KNEE, GLIDE), bend(Land.DRUMLIN, FIR),
@@ -488,7 +491,7 @@ func _tidal_clock() -> void:
 	var slack_tide := reach("slack_tide", "过水台", Vector2(7,2), 2, [
 		bend(Land.HUMP, BRIDGE, true), bend(Land.WEIR, HEADWIND), bend(Land.KNEE, DRUM), bend(Land.DELTA, SWITCHBACK)])
 	var high_tide := reach("high_tide", "满潮口", Vector2(6,2), 0, [
-		bend(Land.ICEFALL, BLUE_ICE), bend(Land.MEADOW, TRAVERSE), bend(Land.TROUGH, CREST),
+		bend(Land.ICEFALL, FIELD_BENCH), bend(Land.MEADOW, TRAVERSE), bend(Land.TROUGH, CREST),
 		bend(Land.WEIR, TORCH), bend(Land.SPRING, TRESTLE), bend(Land.BANK, POSTS)])
 	var tide_face := reach("tide_face", "半潮钟盘", Vector2(6,1), 7, [
 		bend(Land.MORAINE, GLIDE), bend(Land.TUNNEL, OVERLOOK), bend(Land.DELTA, STAMP)])

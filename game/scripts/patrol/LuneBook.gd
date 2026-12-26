@@ -489,7 +489,7 @@ func _waxing_dial() -> void:
 	var star_lobby := reach("star_lobby", "恒星台", Vector2(-1,4), -1, [
 		bend(Land.HEADWALL, POSTS), bend(Land.FAN, BRIDGE), bend(Land.TWIN, DRUM), bend(Land.WEIR, WINCH)])
 	var mercury_bowl := reach("mercury_bowl", "水星盏", Vector2(-2,4), 7, [
-		bend(Land.TROUGH, HEADWIND), bend(Land.BELL, CREST), bend(Land.SPRING, BLUE_ICE), bend(Land.NEEDLE, TRAVERSE, true),
+		bend(Land.TROUGH, HEADWIND), bend(Land.BELL, CREST), bend(Land.SPRING, FIELD_BENCH), bend(Land.NEEDLE, TRAVERSE, true),
 		bend(Land.SHELF, SWITCHBACK), bend(Land.FAN, POSTS)])
 	var broken_eye := reach("broken_eye", "裂镜穴", Vector2(-3,4), 6, [
 		bend(Land.FAN, DIVE), bend(Land.SWITCH, TRAVERSE), bend(Land.BANK, TUNING), bend(Land.SLIP, GLIDE, true)],true)
@@ -498,7 +498,7 @@ func _waxing_dial() -> void:
 	var morning_glass := reach("morning_glass", "早星楼", Vector2(-3,2), 2, [
 		bend(Land.WAVE, GLIDE), bend(Land.RUNOUT, TRAVERSE), bend(Land.SPRING, CREST), bend(Land.DELTA, DROP), bend(Land.WEIR, GUST)])
 	var two_meridians := reach("two_meridians", "子午双道", Vector2(-2,2), 10, [
-		bend(Land.BELL, DRUM), bend(Land.MORAINE, SLED_TRACK, true), bend(Land.WEIR, FORK), bend(Land.HEADWALL, GLIDE),
+		bend(Land.BELL, DRUM), bend(Land.MORAINE, FIELD_CLIMB, true), bend(Land.WEIR, FORK), bend(Land.HEADWALL, GLIDE),
 		bend(Land.TWIN, DIVE), bend(Land.NARROW, HEADWIND), bend(Land.TUNNEL, TORCH)])
 	var evening_glass := reach("evening_glass", "昏星楼", Vector2(-1,2), 0, [
 		bend(Land.FAN, GLIDE), bend(Land.WEIR, WINCH, true), bend(Land.TUNNEL, TUNING)])
@@ -544,25 +544,25 @@ func _old_summit() -> void:
 	var moss_gate := reach("moss_gate", "旧界栅", Vector2(5,4), -1, [
 		bend(Land.BELL, CREST, true), bend(Land.WEIR, HEADWIND), bend(Land.DELTA, FORK)])
 	var flag_base := reach("flag_base", "低旗阵", Vector2(6,4), 0, [
-		bend(Land.TWIN, SLED_TRACK), bend(Land.HUMP, CREST), bend(Land.SHELF, CARVE), bend(Land.FAN, TRAVERSE),
-		bend(Land.WAVE, POWDER_BANK), bend(Land.SPRING, GLIDE, true), bend(Land.RUNOUT, DRUM)])
+		bend(Land.TWIN, FIELD_CLIMB), bend(Land.HUMP, CREST), bend(Land.SHELF, CARVE), bend(Land.FAN, TRAVERSE),
+		bend(Land.WAVE, FIELD_HOLLOW), bend(Land.SPRING, GLIDE, true), bend(Land.RUNOUT, DRUM)])
 	var red_angle := reach("red_angle", "折旗陉", Vector2(7,4), TWILIGHT, [
 		bend(Land.KNEE, FIR), bend(Land.BANK, OVERLOOK), bend(Land.WEIR, FLUE),
-		bend(Land.SHELF, DIVE), bend(Land.NEEDLE, RUSH), bend(Land.TWIN, BLUE_ICE)])
+		bend(Land.SHELF, DIVE), bend(Land.NEEDLE, RUSH), bend(Land.TWIN, FIELD_BENCH)])
 	var fire_slope := reach("fire_slope", "折返火线", Vector2(7,3), 6, [
 		bend(Land.MORAINE, CREST), bend(Land.DRUMLIN, HEADWIND), bend(Land.SWITCH, POSTS, true),
-		bend(Land.FAN, STAMP), bend(Land.BELL, SLED_TRACK), bend(Land.WEIR, WINCH)])
+		bend(Land.FAN, STAMP), bend(Land.BELL, FIELD_CLIMB), bend(Land.WEIR, WINCH)])
 	var long_gaze := reach("long_gaze", "干花台", Vector2(7,2), TWILIGHT, [
 		bend(Land.SLIP, HEADWIND, true), bend(Land.BELL, OVERLOOK), bend(Land.TUNNEL, DRUM),
 		bend(Land.WEIR, TORCH), bend(Land.SHELF, TUNING), bend(Land.CREVASSE, GLIDE, true)],true)
 	var blue_rise := reach("blue_rise", "蓝旗阵", Vector2(6,2), 3, [
 		bend(Land.BEND, CREST), bend(Land.BOWL, TRAVERSE, true),
-		bend(Land.BANK, HEADWIND), bend(Land.NEEDLE, POWDER_BANK), bend(Land.FAN, RUSH)])
+		bend(Land.BANK, HEADWIND), bend(Land.NEEDLE, CORNICE_DRIFT), bend(Land.FAN, RUSH)])
 	var split_bark := reach("split_bark", "风倒栈", Vector2(5,2), 2, [
-		bend(Land.HEADWALL, RUSH), bend(Land.NARROW, SHEPHERD), bend(Land.BANK, TRAVERSE),
-		bend(Land.SLIP, DIVE), bend(Land.MEADOW, SLED_TRACK), bend(Land.WEIR, FLUE)])
+		bend(Land.HEADWALL, RUSH), bend(Land.NARROW, SHEPHERD), bend(Land.LEE_BANK, TRAVERSE),
+		bend(Land.SLIP, DIVE), bend(Land.MEADOW, FIELD_CLIMB), bend(Land.WEIR, FLUE)])
 	var last_banner := reach("last_banner", "上弦旗", Vector2(5,3), 1, [
-		bend(Land.BANK, FIR, true), bend(Land.ICEFALL, SLED_TRACK), bend(Land.WAVE, HEADWIND),
+		bend(Land.BANK, FIR, true), bend(Land.ICEFALL, FIELD_CLIMB), bend(Land.WAVE, HEADWIND),
 		bend(Land.FAN, TRAVERSE), bend(Land.NARROW, TORCH), bend(Land.TWIN, DRUM)])
 	var old_mark := reach("old_mark", "无名峰", Vector2(6,3), 5, [
 		bend(Land.SPRING, OVERLOOK), bend(Land.FAN, RUSH), bend(Land.WEIR, TORCH), bend(Land.DELTA, DROP), bend(Land.BELL, GLIDE)])
@@ -591,7 +591,25 @@ func _old_summit() -> void:
 	leap(blue_rise,1,"rise_two")
 	channel(split_bark,5,"rise_two")
 	leap(last_banner,3,"rise_three")
+	# The three outer peaks share a breakable lip. Only the fixed snow goes
+	# into the survey: the hollow underneath stays part of the original run.
+	_overhang(long_gaze, [Vector2(14540, 815), Vector2(14750, 815), Vector2(14990, 846)], -282)
+	_overhang(blue_rise, [Vector2(9960, 920), Vector2(10010, 920), Vector2(10250, 935),
+			Vector2(10440, 935)], 344)
+	var crest := Land.foot(blue_rise.ground, 11475)
+	# Overlap in x only: a skier turning back above the opening catches
+	# either shoulder. The bent tip and the powder still pass underneath.
+	_deck(blue_rise, PackedVector2Array([Vector2(10738, 877), Vector2(10890, 810), Vector2(11175, 800),
+			Vector2(11375, 790), crest]), Spans.GRANITE)
+	_overhang(split_bark, [Land.foot(split_bark.ground, 12475), Vector2(12880, 966),
+			Vector2(13190, 966)], 296)
 	reward(old_mark,3,Objects.PENNANT,"举旗","没有名字的峰","师父留在雪脊上的旧旗，密密麻麻排着一串我不认得的名字。\n顺着山势回头一望才明白——那全是山脚村里挨家挨户的门牌。",["rise_one","rise_two","rise_three"],"两面旗错开了。")
+
+
+func _overhang(room: Dictionary, shoulder: PackedVector2Array, reach_px: float) -> void:
+	_deck(room, shoulder, Spans.GRANITE)
+	room.cornice = {"shoulder": shoulder, "reach": reach_px}
+
 
 func _earthshine() -> void:
 	season("earthshine", 3)
