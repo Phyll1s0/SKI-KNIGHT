@@ -6,6 +6,7 @@ const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 const Land := preload("res://scripts/patrol/Relief.gd")
 const Silk := preload("res://scripts/systems/CoursePennant.gd")
 const Goods := preload("res://scripts/patrol/SideGoods.gd")
+const Landing := preload("res://scripts/patrol/WindLanding.gd")
 enum { SPRING, VENT, SAIL, MILL }
 var rider: CharacterBody2D
 var way := 1.0
@@ -151,6 +152,10 @@ func _physics_process(delta: float) -> void:
 		rider.velocity.y = minf(rider.velocity.y, rider._wind_launch.y * 1.09)
 		rider.trail_imprint.take_wind(rider)
 		rider.velocity.x = way * minf(rider.trail_speed(), absf(rider.velocity.x) + 65)
+		if EquipmentManager.reading_range() > 0:
+			var gleam := Landing.new()
+			gleam.rider = rider
+			add_child(gleam)
 	elif Input.is_action_pressed("jump"):
 		rider.velocity.y = minf(rider.velocity.y, rider.jump_force * 1.14)
 	else:
