@@ -20,7 +20,7 @@ static func lay(room: Dictionary) -> void:
 		"reflected_dam":
 			# The open wheel well separates the old lever steps from the spillway.
 			_bank(room, [Vector2(10730, 811), Vector2(11140, 809), Vector2(11430, 791),
-					Vector2(11750, 738), Vector2(11930, 756), Vector2(12220, 842)], 11140)
+					Vector2(11660, 749), Vector2(11855, 749), Vector2(11980, 769), Vector2(12220, 842)], 11140)
 		"press_gate":
 			# Put the notch over the shallow shoulder, not the deep pool.
 			# A slow missed hop can rejoin below without a full-height fall.
@@ -56,7 +56,10 @@ static func dress(wing) -> void:
 	match wing.route.id:
 		"reflected_dam":
 			_mount(wing, wing.ground, 10560, 0)
-			Patch.place(wing, wing.rider, banks[0], 11540, 920, Patch.ICE, true)
+			# The skier may not yet know how to edge on ice. Keep a braking
+			# pocket in front of the spring, without changing the lower run.
+			Patch.place(wing, wing.rider, banks[0], 11180, 500, Patch.ICE, true)
+			Patch.place(wing, wing.rider, banks[0], 11710, 466, Patch.POWDER, true)
 		"press_gate":
 			_mount(wing, banks[0], 6360, 1)
 			_mount(wing, banks[1], 8010, -1)

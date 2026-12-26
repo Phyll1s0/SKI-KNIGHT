@@ -33,6 +33,19 @@ func _pair(area: String, a: String, b: String, errand: String) -> void:
 		_expect(not gate.reflected.enabled, id + " premature light")
 	var outbound = world.active.gates[b]
 	GameManager.set_story_flag(outbound.unlock_flag)
+	if a == "reflected_dam":
+		# Only the approach is staged. The untrained rider still needs
+		# enough snow to brake after the raceway, before the far lip.
+		var race := preload("res://tests/PatrolRider.gd").new()
+		race.attach(self, false)
+		var dam: Dictionary = world.active.route
+		var wheel := preload("res://scripts/patrol/Relief.gd").foot(dam.ground, 10546)
+		rider.travel_rescue_passage(dam.origin + wheel + Vector2.UP * 25)
+		_hold([KEY_S])
+		await _frames(15)
+		await _hop(KEY_D, 49)
+		await race.coast(outbound.position.x)
+		_expect(not race.failed and outbound.can_focus() and not rider._on_ice_surface, "overshot spring")
 	_hold([KEY_S])
 	await _frames(12)
 	for dest in [b, a]:

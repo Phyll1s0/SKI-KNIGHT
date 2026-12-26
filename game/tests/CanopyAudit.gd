@@ -65,6 +65,8 @@ func _ride_patrol(scene: String, _entry_x := 0) -> bool:
 			break
 		await _frames(1)
 	_expect(rider.global_position.y - lane.origin.y < 540, "empty basket rises to the trees")
+	await _frames(205)
+	_expect(rider.global_position.y - lane.origin.y < 540, "a passenger can stop and look at the canopy")
 	await tour.door("resin_stacks")
 	if tour.failed:
 		return _stop_trip()

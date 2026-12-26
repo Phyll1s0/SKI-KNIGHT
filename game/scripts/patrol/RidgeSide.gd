@@ -127,6 +127,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		if crossing:
 			car.speed = 626.0
 			car.upper_station_offset = 112.0
+			car.wait_for_exit = route.id == "lantern_crane"
 		elif not shore:
 			# Both legs need snow. The first ray hit at 132 px can leave
 			# the near foot hanging over the 98 px shaft.
