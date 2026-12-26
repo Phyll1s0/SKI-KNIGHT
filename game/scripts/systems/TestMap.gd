@@ -146,7 +146,7 @@ func _build_entry_valley_extension() -> void:
 		"BellShelterMass",
 		PackedVector2Array([
 			Vector2(3620, 730),
-			Vector2(3740, 720),
+			Vector2(3670, 720),
 			Vector2(3880, 720),
 			Vector2(4000, 735),
 		]),

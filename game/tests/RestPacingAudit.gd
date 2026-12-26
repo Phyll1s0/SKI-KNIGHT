@@ -19,12 +19,17 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-") or GameManager.developer_mode_enabled:
+		push_error("RestPacingAudit needs a disposable profile and normal controls")
+		get_tree().quit(2)
+		return
 	_old_respawn_position = GameManager.respawn_position
 	_old_respawn_scene = GameManager.respawn_scene
 	_old_samples = GameManager.rest_pacing_samples.duplicate(true)
 	_test_counts_and_plans()
 	_test_runtime_sample()
 	_test_removed_save_migration()
+	await _test_rest_footing()
 	GameManager.respawn_position = _old_respawn_position
 	GameManager.respawn_scene = _old_respawn_scene
 	GameManager.rest_pacing_samples = _old_samples.duplicate(true)
@@ -115,6 +120,39 @@ func _test_removed_save_migration() -> void:
 		_expect(GameManager.respawn_position == cave.get_node(stops[i]).position, "migration does not skip an ice junction")
 		_expect(not cave.migrate_removed_rest_respawn(old_lips, stops, 82.0), "a repaired save stays put")
 	cave.free()
+
+
+func _test_rest_footing() -> void:
+	var paths: Array[String] = []
+	for expected in MAP_EXPECTATIONS:
+		paths.append(expected.scene)
+	paths.append_array(["res://scenes/maps/PackTraverse.tscn", "res://scenes/maps/NorthTraverse.tscn"])
+	for path in paths:
+		var map = load(path).instantiate()
+		map.area_title = ""
+		get_tree().root.add_child(map)
+		get_tree().current_scene = map
+		for i in 6:
+			await get_tree().physics_frame
+		var player := map.get_node("Player") as CharacterBody2D
+		var stops := get_tree().get_nodes_in_group("savepoint")
+		_expect(not stops.is_empty(), path + " has a live camp")
+		for stop in stops:
+			var site: Vector2 = stop.global_position
+			var hp := GameManager.player_hp
+			player.travel_rescue_passage(site)
+			# A station can overlap the slope even when its marker sits on snow.
+			# Keep the skis unbraked long enough to roll all the way to a patrol.
+			for tick in 360:
+				await get_tree().physics_frame
+				if absf(player.global_position.x - site.x) > 4.0:
+					break
+			_expect(stop.has_nearby_player() and GameManager.player_hp == hp
+					and absf(player.global_position.x - site.x) <= 4.0 and absf(player.velocity.x) < 1.0,
+					"%s/%s should stand on its own: %s -> %s" % [map.name, stop.name, site, player.global_position])
+		get_tree().current_scene = self
+		map.free()
+		await get_tree().physics_frame
 
 
 func _expect(condition: bool, label: String) -> void:

@@ -75,7 +75,7 @@ size = Vector2(110, 20)
 size = Vector2(780, 36)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_gr"]
-points = PackedVector2Array(0, 0, 420, 0, 420, -118, 380, -118, 319, -110)
+points = PackedVector2Array(44, 0, 420, 0, 420, -118, 380, -118, 319, -110)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_gl"]
 points = PackedVector2Array(0, 0, 440, 0, 142, -96, 82, -106, 0, -106)

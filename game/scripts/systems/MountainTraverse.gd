@@ -7,7 +7,7 @@ const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 const Ridge := preload("res://scripts/systems/RidgeContour.gd")
 const BRIDGE := preload("res://scripts/systems/SnowCrossing.gd")
-const WEST_BED := [Vector2(0,738),Vector2(420,738),Vector2(920,750),Vector2(1360,812),Vector2(1730,869),Vector2(2140,923),Vector2(2420,956),Vector2(2800,934),Vector2(3130,924),Vector2(3510,881),Vector2(3880,849),Vector2(4350,795),Vector2(4790,751),Vector2(5240,718),Vector2(5660,699),Vector2(5880,699)]
+const WEST_BED := [Vector2(0,738),Vector2(420,738),Vector2(920,750),Vector2(1360,812),Vector2(1730,869),Vector2(2140,923),Vector2(2420,956),Vector2(2800,934),Vector2(3130,924),Vector2(3330,891),Vector2(3510,891),Vector2(3880,849),Vector2(4350,795),Vector2(4790,751),Vector2(5240,718),Vector2(5660,699),Vector2(5880,699)]
 const EAST_BED := [Vector2(0,700),Vector2(190,700),Vector2(565,733),
 	# The lower cradle is a level stopping place, not part of the descent.
 	Vector2(996,807),Vector2(1048,817),Vector2(1080,820),Vector2(1280,820),
