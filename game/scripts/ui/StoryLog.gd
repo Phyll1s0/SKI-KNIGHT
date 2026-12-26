@@ -7,6 +7,7 @@ const Book := preload("res://scripts/ui/RidgeLedger.gd")
 const Story := preload("res://scripts/systems/BellChronicle.gd")
 const Index := preload("res://scripts/ui/ChronicleIndex.gd")
 const Spread := preload("res://scripts/ui/BoundStory.gd")
+const Snow := preload("res://scripts/ui/SnowSpread.gd")
 const Print := preload("res://scripts/ui/Letterpress.gd")
 const Paper := preload("res://scripts/ui/TurningLeaf.gd")
 const Exposure := preload("res://scripts/ui/JournalExposure.gd")
@@ -21,10 +22,12 @@ var _entries: Array[Dictionary] = []
 var _loose: Array[String] = []
 var _choice := ""
 var _position := -1
+# The facing letter stays put while the index alone browses the loose leaves.
 var _volume := 0
 var _ledger: Control
 var _index: Index
 var _spread: Spread
+var _snow: Snow
 var _entry: Control
 var _detail_title: Label
 var _detail_meta: Label
@@ -45,6 +48,7 @@ func _ready() -> void:
 	hide()
 	add_to_group("story_log_ui")
 	StoryLogManager.log_changed.connect(_on_log_changed)
+	StoryLogManager.terrain_changed.connect(_on_terrain_changed)
 
 
 func open_colophon() -> void:
@@ -72,7 +76,8 @@ func open_log(target := "") -> bool:
 
 
 func _bookmark() -> Array:
-	return [StoryLogManager.bookmark, StoryLogManager.leaf, StoryLogManager.episode, StoryLogManager.unread.duplicate()]
+	return [StoryLogManager.bookmark, StoryLogManager.leaf, StoryLogManager.episode,
+		StoryLogManager.unread.duplicate(), StoryLogManager.snow_notes.bookmark]
 
 
 func close_log() -> void:
@@ -107,8 +112,10 @@ func _input(event: InputEvent) -> void:
 		return
 	# Up is also the field shortcut. In the book it moves the bookmark.
 	if KeybindManager.panel_back(event):
-		if _spread.visible:
+		if _spread.visible or _snow.visible:
 			_return_to_notes()
+		elif _index._volume != _volume:
+			_browse(_volume)
 		else:
 			close_log()
 	elif event.is_action_pressed("open_story_log") and not KeybindManager.navigates(event):
@@ -123,18 +130,17 @@ func _input(event: InputEvent) -> void:
 		_pin.toggle()
 	elif event.is_action_pressed("open_map") and _pin.is_visible_in_tree():
 		_show_origin()
-	elif event.is_action_pressed("open_pack") and not _spread.visible:
+	elif event.is_action_pressed("open_pack") and not _spread.visible and not _snow.visible:
 		_index.next_page()
-	elif event.is_action_pressed("attack") and not _spread.visible:
-		# The pad's interact button is also Back while a book is open.
-		_read(_volume)
-	elif event.is_action_pressed("ui_accept") or event.is_action_pressed("interact"):
-		if _spread.visible:
-			if _spread.available(_spread._episode + 1):
+	elif event.is_action_pressed("ui_accept") or event.is_action_pressed("interact") \
+			or (event.is_action_pressed("attack") and not _spread.visible):
+		if _snow.visible or _spread.visible:
+			var more := _snow._next.visible if _snow.visible else _spread.available(_spread._episode + 1)
+			if more:
 				_move(1)
 			else:
 				_return_to_notes()
-		elif event.is_action_pressed("ui_accept"):
+		elif event.is_action_pressed("ui_accept") or _index._snow.visible:
 			_index.begin_reading()
 		else:
 			_read(_volume)
@@ -165,6 +171,7 @@ func _build_ui() -> void:
 	_index.select_page.connect(_by_id)
 	_index.select_volume.connect(_choose_volume)
 	_index.read_volume.connect(_read)
+	_index.read_terrain.connect(_open_snow)
 	_entry = Control.new()
 	_ledger.add_child(_entry)
 	_entry.position = Vector2(640, 0)
@@ -196,6 +203,10 @@ func _build_ui() -> void:
 	_spread.return_to_notes.connect(_return_to_notes)
 	_spread.turn.connect(_move)
 	_spread.hide()
+	_snow = Snow.new()
+	_ledger.add_child(_snow)
+	_snow.return_to_notes.connect(_return_to_notes)
+	_snow.turn.connect(_move)
 	var close := Book.button(_ledger, "×", Rect2(1148, 45, 56, 53), close_log)
 	close.focus_mode = Control.FOCUS_NONE
 	close.add_theme_font_size_override("font_size", 29)
@@ -231,6 +242,18 @@ func _on_log_changed() -> void:
 		_refresh_entries()
 
 
+func _on_terrain_changed() -> void:
+	if not visible:
+		return
+	if _snow.visible:
+		_snow.present()
+	elif _entries.is_empty():
+		_refresh_entries()
+	else:
+		_index.bind(_index._volume, _choice, _loose)
+		_key_guide()
+
+
 func _refresh_entries() -> void:
 	_release_paper()
 	_entries = Story.sorted_entries()
@@ -242,10 +265,12 @@ func _refresh_entries() -> void:
 	_position = -1
 	_volume = 0
 	_spread.hide()
+	_snow.hide()
 	_entry.show()
 	_index.show()
 	if _entries.is_empty():
-		_index.bind(0, "", _loose)
+		_volume = 0 if StoryLogManager.snow_notes.pages.is_empty() else Index.PERSONAL
+		_index.bind(_volume, "", _loose)
 		_chimes.hide()
 		Book.INK.set_title(_detail_title, "空白页")
 		_detail_meta.text = ""
@@ -257,6 +282,9 @@ func _refresh_entries() -> void:
 		_number.text = ""
 		_prev.hide()
 		_next.hide()
+		_keys.hide()
+		if _volume == Index.PERSONAL:
+			_open_snow()
 		return
 	var episode := StoryLogManager.episode
 	var leaf := StoryLogManager.leaf
@@ -273,7 +301,10 @@ func _by_id(key: String) -> void:
 
 
 func _move(step: int) -> void:
-	if _spread.visible:
+	if _snow.visible:
+		if _snow.present(step):
+			_animate(_snow, step)
+	elif _spread.visible:
 		_read(_spread._episode + step)
 	elif not _entries.is_empty():
 		var next := _detail_body.sheet + step
@@ -285,18 +316,46 @@ func _move(step: int) -> void:
 
 
 func _change_volume(step: int) -> void:
-	if _spread.visible or _volume == Index.PERSONAL:
+	if _spread.visible or _snow.visible or _volume == Index.PERSONAL:
 		_move(step)
 		return
+	if _index._volume != _volume:
+		if step < 0:
+			_browse(_volume)
+		elif not _loose.is_empty():
+			_by_id(_loose[0])
+		else:
+			_open_snow()
+		return
+	var has_snow := not StoryLogManager.snow_notes.pages.is_empty()
 	var candidate := _position + step
 	while candidate >= 0 and candidate < _entries.size():
-		if Story.index_of(_entries[candidate].id) != _volume:
+		var group := Story.index_of(_entries[candidate].id)
+		if group == Index.PERSONAL and has_snow:
+			break
+		if group != _volume:
 			_select(candidate)
 			return
 		candidate += step
+	if step > 0 and has_snow:
+		_browse(Index.PERSONAL)
+
+
+# Browsing the insert must not open an unrelated loose letter, clear its
+# unread seal, or lose the continuation sheet on the facing page.
+func _browse(volume: int) -> void:
+	_index.bind(volume, _choice, _loose)
+	_chimes.offer(volume)
+	_key_guide()
 
 
 func _choose_volume(volume: int) -> void:
+	if volume == Index.PERSONAL and not StoryLogManager.snow_notes.pages.is_empty():
+		_browse(volume)
+		return
+	if _index._volume != _volume and volume == _volume:
+		_browse(_volume)
+		return
 	for i in _entries.size():
 		if Story.index_of(_entries[i].id) == volume:
 			_select(i)
@@ -370,8 +429,23 @@ func _show_sheet(index: int) -> void:
 		_number.text += "    ·    %d / %d" % [index + 1, sheets]
 
 
+func _open_snow() -> void:
+	if _spread.visible or not _snow.present():
+		return
+	_index.hide()
+	_entry.hide()
+	_animate(_snow, 1)
+
+
 func _return_to_notes() -> void:
 	_release_paper()
+	if _snow.visible:
+		_snow.hide()
+		_index.show()
+		_entry.show()
+		_browse(_volume)
+		_animate(_entry, -1)
+		return
 	var current := _spread._episode
 	_spread.hide()
 	_index.show()
@@ -391,6 +465,7 @@ func _read(volume: int, restoring := false) -> void:
 	if volume == Spread.COLOPHON and not restoring and not _spread.visible:
 		return
 	var previous := _spread._episode if _spread.visible else -1
+	_snow.hide()
 	_index.hide()
 	_entry.hide()
 	_spread.present(volume)
@@ -418,9 +493,11 @@ func _release_paper() -> void:
 
 
 func _key_guide() -> void:
-	_keys.visible = TrailOptions.values.input_hints and not _spread.visible
+	_keys.visible = TrailOptions.values.input_hints and not _spread.visible and not _snow.visible \
+		and (_index._snow.visible or not _entries.is_empty())
 	if not _keys.visible: return
-	var hints := ["%s 连读" % KeybindManager.get_prompt_text("attack")]
+	var action := tr("雪路") if _index._snow.visible else tr("连读")
+	var hints := ["%s %s" % [KeybindManager.get_prompt_text("attack"), action]]
 	if _pin.visible:
 		hints.append("%s 钉图" % KeybindManager.get_prompt_text("skill"))
 		hints.append("%s 查看来处" % KeybindManager.get_prompt_text("open_map"))
@@ -432,7 +509,7 @@ func _animate(leaf: Control, step: int) -> void:
 	if step != 0: SoundManager.play_page()
 	if _turn:
 		_turn.kill()
-	for node in [_spread, _entry]:
+	for node in [_spread, _entry, _snow]:
 		node.modulate = Color.WHITE
 		node.scale = Vector2.ONE
 	leaf.pivot_offset = Vector2(0, 340) if step >= 0 else Vector2(leaf.size.x, 340)

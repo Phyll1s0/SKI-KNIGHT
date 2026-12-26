@@ -2,6 +2,7 @@ extends Node
 
 signal entry_read(entry_id: String)
 signal log_changed
+signal terrain_changed
 signal imprint(key: String, kind: String)
 signal clear_imprints
 
@@ -37,6 +38,7 @@ var bookmark := ""
 var episode := -1
 var leaf := 0
 var moon_song := preload("res://scripts/systems/RimSong.gd").new()
+var snow_notes := preload("res://scripts/systems/SnowNotes.gd").new()
 # A found page and a page opened in the book are different things. Neither
 # the red thread nor a developed photograph can satisfy a story condition.
 var unread: Dictionary = {}
@@ -109,12 +111,22 @@ func _clear_margins() -> void:
 func reset() -> void:
 	_clear_margins()
 	moon_song.intervals.clear()
+	snow_notes.restore(null)
 	bookmark = ""
 	episode = -1
 	leaf = 0
 	read_entries.clear()
 	read_order.clear()
 	log_changed.emit()
+
+
+# Terrain travels with the next safe save. It never issues a story receipt,
+# moves the letter bookmark, or banks the rider's unsaved field progress.
+func record_terrain(kind: String, site: String, event: String = "") -> bool:
+	if not snow_notes.record(kind, site, event):
+		return false
+	terrain_changed.emit()
+	return true
 
 
 func record_entry(
@@ -228,6 +240,7 @@ func get_read_flag(entry_id: String) -> String:
 
 
 func write_bookmark(journal: Dictionary) -> void:
+	snow_notes.write_bookmark(journal.get("snow_notes"))
 	journal.bookmark = bookmark
 	journal.episode = episode
 	journal.leaf = leaf
@@ -241,6 +254,7 @@ func serialize() -> Dictionary:
 		"entries": read_entries.duplicate(true),
 		"order": read_order.duplicate(),
 		"moon_song": moon_song.intervals.duplicate(),
+		"snow_notes": snow_notes.serialize(),
 	}
 	write_bookmark(journal)
 	return journal
@@ -250,6 +264,7 @@ func deserialize(data: Variant) -> void:
 	_restoring = true
 	_clear_margins()
 	moon_song.restore(data.get("moon_song", []) if data is Dictionary else [])
+	snow_notes.restore(data.get("snow_notes") if data is Dictionary else null)
 	bookmark = ""
 	episode = -1
 	leaf = 0
