@@ -106,11 +106,18 @@ func staff_paths(roster: Array[String]) -> void:
 
 
 func fit_side_bells() -> void:
+	const Prints := preload("res://scripts/patrol/SnowPrints.gd")
 	for room in routes.values():
+		# Keep the district's facade choices, but record the actual panorama
+		# once all the arches have been paired.
+		if Prints.VISTAS.has(room.id):
+			room.sky = "%s_hollows.webp" % Prints.VISTAS[room.id][0]
 		if Lines.SPURS.has(room.id) or (chapter > 1 and room.category == SIDE):
 			Lines.fit_bells(room)
 		preload("res://scripts/patrol/SideContours.gd").lay(room)
 	preload("res://scripts/patrol/SideContours.gd").weave(self)
+	preload("res://scripts/patrol/SpineWeave.gd").weave(self)
+	preload("res://scripts/patrol/ReturnTrain.gd").plan(self)
 
 
 # A visitor on the far side cannot release the return catch.
@@ -208,6 +215,8 @@ func reach(id: String, label: String, station: Vector2, sky: int, bends: Array, 
 	return route
 
 func link(a: Dictionary, b: Dictionary, from := RIGHT, to := LEFT, flag := "", hint := "", back := "") -> void:
+	if a.category == MAIN and not b.hidden and from >= 0 and not a.sections[from].has("landing"):
+		preload("res://scripts/patrol/SpineWeave.gd").raise_mouth(a, from, tile)
 	var detail := {} if hint.is_empty() else {"hint":hint}
 	connect_route(a,from,b,to,flag,back,detail)
 	# Mark both ends of the first crossing, never an exit unlocked from inside.

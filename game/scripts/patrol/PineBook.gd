@@ -434,11 +434,11 @@ func _init() -> void:
 	strongbox(routes.lantern_room, 0, 0.6, 0, "大小大", "守灯人的信",
 		"大钟送我出门，小钟喊我回头。大钟又响，我才走。")
 	staff_paths(["SnowmanSoldier", "ConeRoller"])
-	fit_side_bells()
 	_branches_above_the_post()
 
 	run_home("lantern_pitch", "灯火滑槽", Vector2(0.54, 1.56), "cedar_wax", "long_wick", "timber_cut", 6,
 		[bend(Land.SLIP, RUSH), bend(Land.MEADOW, DRUM)])
+	fit_side_bells()
 
 
 func _branches_above_the_post() -> void:

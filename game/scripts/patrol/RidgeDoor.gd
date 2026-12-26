@@ -23,6 +23,8 @@ func _ready() -> void:
 	into_wall = true
 	timber_hatch = circuit.encounter_chapter in [1, 3, 4]
 	return_mark = connection.returning or connection.has("downhill")
+	if connection.get("homeward", false):
+		passage_verb = "返回"
 	depth_marks = 0 if connection.deep else (2 if connection.get("spine", false) else 1)
 	if connection.has("instrument"):
 		passage_verb = "乘风" if connection.instrument in [Art.MAST, Art.KITE] else "穿过"
@@ -68,7 +70,7 @@ func _ready() -> void:
 
 
 func _make_mouth() -> TrailProp:
-	if connection.has("skylight") or connection.has("facade"):
+	if connection.has("skylight") or connection.has("facade") or connection.has("spur"):
 		return Wayside.new()
 	if connection.has("coach") or connection.has("chute"):
 		return super._make_mouth()

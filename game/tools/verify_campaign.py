@@ -20,9 +20,10 @@ SUITES = {
              "FrozenFerrySight", "FlameBasin", "Cornice", "WindBridge", "SnowDistrict", "FoothillSnow", "GallerySnow", "UpperSnowfields",
              "TraverseNetwork", "SideContour", "Canopy", "WaterSteps", "KiteLofts", "OreStair", "StarReflections",
              "InstrumentPass", "OrchardDraft", "TideBalance", "ThreadShuttle", "ReedBreath", "WindWall",
-             "LastLantern", "GlassRun", "CrosswindMill", "AfterimagePool"),
+             "LastLantern", "GlassRun", "CrosswindMill", "AfterimagePool",
+             "SurveyRolls", "SurveyPaper", "SpineWeave", "SpineAccess", "ReturnTrain", "FastView"),
     "animation": ("VisualAudio", "Blade", "EnemyState", "RiderRecovery", "LatePatrol",
-                  "RegionalRoster", "BodyContact", "AlpineDuel", "FoundryCombat", "Workshop", "MotionContinuity"),
+                  "RegionalRoster", "BodyContact", "AlpineDuel", "FoundryCombat", "Workshop", "MotionContinuity", "FastView"),
 }
 
 
@@ -121,6 +122,8 @@ def main():
             # One slow draw can span the skier's entire approach buffer.
             if wind:
                 rates = (60, 30, 120)
+            elif label == "FastViewAudit":
+                rates = (60, 30, 120, 8)
             elif label in ("BellChronicleAudit", "JournalImprintAudit", "AchievementsAudit", "NarrativeFlowAudit",
                            "SkiTurnAudit", "SnowLoadAudit", "SnowGearRecoveryAudit", "SnowNotesAudit", "SnowImprintAudit",
                            "FrozenFerryAudit", "FrozenFerrySightAudit", "QuarryRigAudit", "FlameBasinAudit", "CorniceAudit", "WindBridgeAudit",

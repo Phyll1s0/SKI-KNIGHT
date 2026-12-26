@@ -20,6 +20,7 @@ const ICE_PULSE_OATH_FLAG := "oath_ice_pulse_purchased"
 const Relics := preload("res://scripts/systems/TrailRelics.gd")
 const Reveal := preload("res://scripts/ui/GearReveal.gd")
 const Bench := preload("res://scripts/ui/ArtisanBench.gd")
+const Counter := preload("res://scripts/ui/SurveyCounter.gd")
 const Leaf := preload("res://scripts/ui/OutfitterLeaf.gd")
 const Slots := preload("res://autoload/EquipmentManager.gd").Slot
 const OATH := -1
@@ -38,6 +39,7 @@ const OFFERS := {
 var _player_nearby := false
 var _open := false
 var bench: Bench
+var counter: Counter
 var _shelf: Array = []
 
 func _ready() -> void:
@@ -49,7 +51,7 @@ func _ready() -> void:
 	keeper.position.x = -12 if craft else 35
 	add_child(keeper)
 	_shelf = [Slots.HELMET,Slots.SUIT,Slots.SNOWBOARD,Slots.GOGGLES] if craft else [Slots.HELMET,OATH]
-	shop_panel.prepare(shop_name,craft,_toggle_shop,_open_bench if has_bench else Callable())
+	shop_panel.prepare(shop_name,craft,_toggle_shop,_open_bench if has_bench else Callable(),_open_rolls)
 	for id: int in _shelf:
 		var stock: Array = OFFERS[id]
 		var icon := Leaf.Book.pin("ice_pulse_blade") if id == OATH else EquipmentManager.gear_icon(id)
@@ -72,6 +74,23 @@ func can_focus() -> bool:
 func has_open_panel() -> bool:
 	return _open
 
+func _open_rolls() -> void:
+	if not shop_panel.visible or Reveal.active(get_tree()):
+		return
+	shop_panel.fold_pattern()
+	shop_panel.hide()
+	if not counter:
+		counter = Counter.new()
+		$ShopCanvas.add_child(counter)
+		counter.prepare(_leave_rolls, shop_name, shop_role == ROLE_WORKSHOP)
+	counter.open()
+
+func _leave_rolls() -> void:
+	counter.hide()
+	shop_panel.show()
+	_refresh_ui()
+	shop_panel.rolls.grab_focus()
+
 func _open_bench() -> void:
 	if not _open or not has_bench or Reveal.active(get_tree()):
 		return
@@ -90,6 +109,9 @@ func _leave_bench() -> void:
 	shop_panel.refit.grab_focus()
 
 func use_focused() -> void:
+	if _open and counter and counter.visible:
+		_leave_rolls()
+		return
 	if _open and bench and bench.visible:
 		bench.back()
 		return
@@ -109,6 +131,7 @@ func _toggle_shop() -> void:
 		_refresh_ui()
 	else:
 		if bench: bench.hide()
+		if counter: counter.hide()
 		get_viewport().gui_release_focus()
 
 func _owned(id: int) -> bool:

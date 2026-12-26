@@ -76,7 +76,7 @@ func _ready() -> void:
 				"returning":true, "deep":false, "coach":true
 			})
 	for path in book.routes.values():
-		if path.has("assignment") or path.has("fold") or path.has("vistas"):
+		if path.has("assignment") or path.has("fold") or path.has("vistas") or path.has("has_turnout"):
 			_frame_crossings(path)
 		sheets.append(path)
 		for connection in path.ports:
