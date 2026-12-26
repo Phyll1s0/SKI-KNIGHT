@@ -224,6 +224,12 @@ func _test_sighted_places() -> void:
 	_expect(GameManager.sighted_places[LAKE] == {"cave:4720:857": true}
 		and GameManager.sighted_places[SITE] == legacy[SITE] and legacy[LAKE].has("cave:4380:806"),
 		"only the visited sail entrance follows the new saddle, without editing the source slot")
+	GameManager.restore_chart({}, {
+		LAKE: {"cave:4380:806": false},
+		SITE: {merchant.key: "false", fire.key: 1, "boss:500:360": [], "cave:380:360": 0}
+	})
+	_expect(GameManager.sighted_places[LAKE].is_empty()
+		and GameManager.sighted_places[SITE] == {fire.key: true}, "a false or damaged stamp is not a visit")
 	GameManager.restore_chart({}, {LAKE: {}})
 	_expect(GameManager.sighted_places[LAKE].is_empty(), "the moved entrance remains unknown in other slots")
 	GameManager.clear_room_progress()

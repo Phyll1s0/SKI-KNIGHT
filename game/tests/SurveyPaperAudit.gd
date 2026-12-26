@@ -78,6 +78,7 @@ func _run() -> void:
 			var included := height.any(func(item): return item.id == lane.id)
 			_expect(included == (lane.category == world.book.MAIN), "revealed a valley or missed public snow " + lane.id)
 		_check_folds(atlas._rooms, height)
+		_check_retired_mouths(world, atlas)
 		_side_sheet(atlas, height, post)
 		atlas.close_map()
 		_depart(world)
@@ -96,6 +97,31 @@ func _run() -> void:
 	if failures.is_empty():
 		print("SURVEY_PAPER_AUDIT_OK")
 	get_tree().quit(int(not failures.is_empty()))
+
+
+# Recall a visited, now inactive slope. The old foot of the bend no
+# longer goes anywhere; visiting it isn't a visit to the new high sill.
+func _check_retired_mouths(world, atlas: FullMap) -> void:
+	const LEGACY := {
+		"ForestPost": ["cave:23485:-8380", "cave:10975:-8473"],
+		"RimeWorks": ["cave:24785:-8380", "cave:15825:-8567"],
+		"WindAbbey": ["cave:20685:-11480", "cave:14221:-11479"],
+		"ChimeFault": ["cave:21085:-14580", "cave:9825:-14691"],
+		"MoonTraverse": ["cave:265:-26980", "cave:16475:-26825"],
+	}
+	var path: String = world.scene_file_path
+	var seen: Array = LEGACY[path.get_file().get_basename()]
+	var original = GameManager.sighted_places.get(path)
+	GameManager.sighted_places[path] = {seen[0]: true, seen[1]: true}
+	var retained := []
+	for place in atlas.PLACES.collect(world, atlas._survey):
+		if place.node == null:
+			retained.append(place.key)
+	_expect(retained == [seen[1]], "only the surviving entrance in " + path + ": " + str(retained))
+	if original == null:
+		GameManager.sighted_places.erase(path)
+	else:
+		GameManager.sighted_places[path] = original
 
 
 # Exercise both saddles without gifting their other mouths or a chapter.

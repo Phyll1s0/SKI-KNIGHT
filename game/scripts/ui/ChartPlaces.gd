@@ -49,10 +49,14 @@ static func collect(map: Node, survey) -> Array[Dictionary]:
 			var parts := key.split(":")
 			if live.has(key) or parts.size() != 3 or not PRIORITY.has(parts[0]):
 				continue
-			var pos := Vector2(parts[1].to_float(), parts[2].to_float())
+			if not parts[1].is_valid_int() or not parts[2].is_valid_int():
+				continue
+			var pos := Vector2(parts[1].to_int(), parts[2].to_int())
 			if is_instance_valid(map.active) and map.active.view.has_point(pos):
 				continue
 			var id: String = survey.room_at(pos)
+			if parts[0] == "cave" and not _has_mouth(map.book.routes.get(id, {}), pos):
+				continue
 			if not id.is_empty():
 				sites.append(
 					{
@@ -65,6 +69,16 @@ static func collect(map: Node, survey) -> Array[Dictionary]:
 					}
 				)
 	return sites
+
+
+# An old slot remembers the ground under a visit. Don't stamp the new
+# switchback above it, or keep a phantom door when the old one is gone.
+static func _has_mouth(room: Dictionary, pos: Vector2) -> bool:
+	for port in room.get("ports", []):
+		var mouth: Vector2 = room.origin + port.place
+		if mouth.round() == pos:
+			return true
+	return false
 
 
 static func encounter(scene: String, here: Vector2, points: Array[Dictionary]) -> bool:
