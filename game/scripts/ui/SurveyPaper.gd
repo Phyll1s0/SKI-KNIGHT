@@ -7,6 +7,7 @@ const Chart := preload("res://scripts/ui/MountainChart.gd")
 const Atlas := preload("res://scripts/ui/MountainAtlas.gd")
 const Ink := preload("res://scripts/ui/TrailChartInk.gd")
 const Folio := preload("res://scripts/ui/FieldFolio.gd")
+const Saddles := Atlas.Passes.Saddles
 const Patrol := preload("res://scripts/patrol/PatrolLinks.gd")
 
 # Surveyors follow the public approach to the first patrol gate in each
@@ -29,6 +30,10 @@ var acts: Array[int] = []
 var act := 0
 var _zone := ""
 var _home := ""
+var _spur: Array[Dictionary] = []
+var _facing := 1.0
+var _col: Array[Dictionary] = []
+var _ports := {}
 var _spread: Array[Dictionary] = []
 var _tabs: Array[Rect2] = []
 
@@ -93,15 +98,70 @@ func _ready() -> void:
 	hide()
 
 
-func open(zone: String, home: String) -> void:
+# A purchased sheet is not survey data. Trace one way back only through
+# inked rooms and actual unlocked exits. Never reverse a one-way drop.
+static func rejoin(rooms: Array[Dictionary], home: String, ridge: Array[Dictionary]) -> Array[Dictionary]:
+	if home.is_empty() or ridge.is_empty() or ridge.any(func(r): return r.id == home):
+		return []
+	var known := {}
+	for room in rooms:
+		known[room.id] = room
+	if not known.has(home):
+		return []
+	var best: Array[String] = []
+	for joint in ridge:
+		if not known.has(joint.id): continue
+		var way := Chart.route(rooms, home, joint.id)
+		if not way.is_empty() and (best.is_empty() or way.size() < best.size()):
+			best = way
+	# Even an isolated landing deserves a true position, not a guessed link.
+	var trail: Array[Dictionary] = [_point(home, Chart.station(known[home]))]
+	for i in range(1, best.size()):
+		for edge in known[best[i-1]].exits:
+			if edge.target_room == best[i] and not edge.has("destination_scene") and not Chart.locked(edge):
+				trail[-1].exits.append(edge)
+				break
+		trail.append(_point(best[i], Chart.station(known[best[i]])))
+	return trail
+
+
+func open(chart: Atlas.Passes, home: String, ink: Array[Dictionary], ridge: Array[Dictionary], facing: float) -> void:
 	acts = Rolls.library()
 	if acts.is_empty():
 		return
-	_zone = zone
+	_zone = chart.here
 	_home = home
-	var chapter := Rolls.chapter(zone)
+	_spur = rejoin(ink, home, ridge)
+	_facing = facing
+	_col = []
+	_ports.clear()
+	var chapter := Rolls.chapter(_zone)
+	if Saddles.SADDLES.has(_zone) and ink.any(func(room): return room.id == home):
+		_col = ink
+		chapter = _col_sheet(chart, chapter)
 	_turn(chapter if acts.has(chapter) else acts[-1])
 	show()
+
+
+# Both saddles serve more than one act. Use only direct, surveyed
+# departures; a trip via the other saddle is not a doorway on this one.
+func _col_sheet(chart: Atlas.Passes, page: int) -> int:
+	var best := INF
+	for chapter in acts:
+		var foot: String = Rolls.Journey.SPINE[chapter - 1]
+		var stop: Array = Saddles.STOPS[foot]
+		var exit: Dictionary = chart.exits.get(foot, {})
+		if stop[3] != _zone or exit.get("zone", "") != foot or exit.room != stop[4]:
+			continue
+		if not GameManager.chart_has_room(Saddles.scene_file(foot), stop[1]):
+			continue
+		_ports[chapter] = exit.room
+		if exit.cost < best:
+			page = chapter
+			best = exit.cost
+	if _ports.is_empty() and page in acts:
+		_ports[page] = ""
+	return page
 
 
 func _turn(next: int) -> void:
@@ -132,8 +192,8 @@ func _draw() -> void:
 	var down := act == 4
 	var lower := Rect2(64, 73 if down else 228, 556, 260)
 	var upper := Rect2(660, 200 if down else 55, 498, 299)
-	var a := _fit(_spread[0].ridge, lower)
-	var b := _fit(_spread[1].ridge, upper)
+	var a := _fit(_spread[0], lower)
+	var b := _fit(_spread[1], upper)
 	var base: Vector2 = a * Chart.station(_spread[0].ridge[-1])
 	var crest: Vector2 = b * Chart.station(_spread[1].ridge[0])
 	var neck := (lower.end.x + upper.position.x) * 0.5
@@ -143,6 +203,8 @@ func _draw() -> void:
 	Ink.PROFILE.stroke(self, line, Chart.GOLD, 2.6)
 	_impression(_spread[0], a, Vector2(213, 438 if down else 104))
 	_impression(_spread[1], b, Vector2(927, 104 if down else 438))
+	if _ports.has(act):
+		_draw_col(down)
 	_tabs.clear()
 	if acts.size() < 2:
 		return
@@ -160,8 +222,38 @@ func _draw() -> void:
 		x += step
 
 
-func _fit(rooms: Array[Dictionary], box: Rect2) -> Transform2D:
-	var view := Chart.frame(rooms, box.size + Vector2(150, 114), 1, "", false, Chart.paths(rooms))
+# A short fold of the player's own ink beside the chapter emblem.
+# The gold thread ends at the caption, never at an invented track.
+func _draw_col(down: bool) -> void:
+	var box := Rect2(427, 409 if down else 66, 194, 104)
+	var view := _fit({"zone":_zone, "ridge":_col}, box)
+	var toe := Vector2.INF
+	var mouth := Vector2.INF
+	for room in _col:
+		if room.id == _home: toe = view * Chart.station(room)
+		if room.id == _ports[act]: mouth = view * Chart.station(room)
+	if mouth.is_finite():
+		var above := mouth.y < box.get_center().y
+		var y := box.position.y - 20 if above else box.end.y + 20
+		var point := Vector2(315, (438 if down else 104) + (-32 if above else 32))
+		var bend := PackedVector2Array([point, Vector2(point.x, y), Vector2(mouth.x, y), mouth])
+		var stroke := Ink.PROFILE.curved(bend, 18)
+		Ink.PROFILE.stroke(self, stroke, Ink.PROFILE.SHADE, 6.5)
+		Ink.PROFILE.stroke(self, stroke, Chart.GOLD, 2.25)
+		Folio.lozenge(self, point, 4, Chart.GOLD)
+	trace(self, _col, view, true)
+	if mouth.is_finite(): draw_circle(mouth, 6.0, Chart.GOLD, true, -1, true)
+	if toe.is_finite(): Ink.rider(self, toe, _facing, 1.22)
+
+
+func _fit(plate: Dictionary, box: Rect2) -> Transform2D:
+	var rooms: Array[Dictionary] = plate.ridge
+	var lines := Chart.paths(rooms)
+	if plate.zone == _zone and not _spur.is_empty():
+		rooms = rooms + _spur
+		lines.append_array(Chart.paths(_spur))
+		box = box.grow(-12)
+	var view := Chart.frame(rooms, box.size + Vector2(150, 114), 1, "", false, lines)
 	view.origin += box.position - Vector2(75, 57)
 	return view
 
@@ -171,7 +263,11 @@ func _impression(plate: Dictionary, view: Transform2D, title: Vector2) -> void:
 	var cell: int = Atlas.PLATES[zone][0]
 	var cut := Rect2(Vector2(cell % 4, floori(cell / 4.0)) * 362 + Vector2(2, 3), Vector2(356, 355))
 	draw_texture_rect_region(Atlas.BLOCKS, Rect2(title - Vector2(131, 73), Vector2(146, 146)), cut)
-	_caption(zone, title + Vector2(101, 0), 28, zone == _zone)
+	_caption(zone, title + Vector2(101, 0), 28, zone == _zone or
+			(_ports.has(act) and _ports[act] != "" and zone == _spread[0].zone))
+	var off_ridge := zone == _zone and not _spur.is_empty()
+	if off_ridge:
+		trace(self, _spur, view, true)
 	trace(self, plate.ridge, view, false)
 	for point in plate.ridge:
 		var scene := "res://scenes/maps/%s.tscn" % zone
@@ -179,9 +275,11 @@ func _impression(plate: Dictionary, view: Transform2D, title: Vector2) -> void:
 		if not GameManager.chart_has_room(scene, point.id):
 			continue
 		if _zone == zone and point.id == _home:
-			Ink.rider(self, at, 1.0, 1.3)
+			Ink.rider(self, at, _facing, 1.3)
 		else:
 			draw_circle(at, 6, Chart.GOLD, true, -1, true)
+	if off_ridge:
+		Ink.rider(self, view * _spur[0].station, _facing, 1.3)
 
 
 func _caption(zone: String, at: Vector2, px: int, lit: bool) -> void:
