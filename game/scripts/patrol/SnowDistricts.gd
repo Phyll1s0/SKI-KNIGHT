@@ -130,13 +130,19 @@ static func survey(room: Dictionary, actions: Array, strips: Array[Vector2]) -> 
 	if room.has("score"):
 		_protect(gaps, (room.score.x + room.score.y) * 0.5, (room.score.y - room.score.x) * 0.5 + clear)
 	for deck in room.decks:
+		var edge: PackedVector2Array = deck.surface
 		if deck.has("ferry") or deck.has("fracture"):
-			var edge: PackedVector2Array = deck.surface
 			_protect(gaps, (edge[0].x + edge[-1].x) * 0.5, (edge[-1].x - edge[0].x) * 0.5 + clear)
 	if room.has("cornice"):
 		var shelf: PackedVector2Array = room.cornice.shoulder
-		_protect(gaps, shelf[-1].x, 1160)
+		var lip := shelf[-1 if room.cornice.reach > 0 else 0]
+		_protect(gaps, lip.x, 1160)
 	for seg in room.sections:
+		if kind == Patch.ICE and seg.has("bridge"):
+			# A skier approaches a high gate from below either end of its
+			# bridge. The gate's own clearance only protects the upper storey.
+			for end: Vector2 in [seg.bridge[0], seg.bridge[-1]]:
+				_protect(gaps, end.x, clear)
 		if seg.has("signal") or seg.has("high_run") or seg.has("leap"):
 			_protect(gaps, seg.mid, seg.length * 0.5 + 180)
 		if seg.has("rise"):
@@ -149,12 +155,11 @@ static func survey(room: Dictionary, actions: Array, strips: Array[Vector2]) -> 
 	if room.id == "flame_basin":
 		_protect(gaps, 5300, 1340)
 		fields.append(Vector3(5200, 660, 0))
-	if room.id in ["bore_round", "boot_point"]:
+	if room.has("high_span"):
+		# These two-storey crossings already have a designed low line
+		# and takeoffs. Never repeat the deck's speed surface underneath.
 		var span: PackedVector2Array = room.high_span
-		if room.id == "boot_point":
-			_protect(gaps, span[-1].x, 640)
-		else:
-			_protect(gaps, (span[0].x + span[-1].x) * 0.5, 705)
+		_protect(gaps, (span[0].x + span[-1].x) * 0.5, (span[-1].x - span[0].x) * 0.5 + clear)
 	for gap in gaps:
 		_shape(fields, room, kind, gap)
 	return fields
