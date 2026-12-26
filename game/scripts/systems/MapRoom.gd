@@ -13,6 +13,7 @@ var outline := PackedVector2Array()
 var camera_zoom := 0.0
 @export var exits: Array[Dictionary] = []
 @export var show_title_on_discovery: bool = true
+var side_trail := false
 
 var map_path: String = ""
 

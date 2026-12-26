@@ -163,6 +163,7 @@ func trail(id: String, label: String, station: Vector2, paint: int, bends: Array
 		"camera": rect,
 		"hidden": category in [HIDDEN, DESCENT],
 		"category": category,
+		"side_trail": category in [SIDE, HIDDEN],
 		"chapter": chapter,
 		"show_title": true,
 		"origin": origin,

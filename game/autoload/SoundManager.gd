@@ -401,7 +401,13 @@ const NEIGHBOURS := {"IntroCabin":"MainMenu","Victory":"Hearth",
 	"ForestPost":"TestMap","RimeWorks":"GlacierMaze","WindAbbey":"BlizzardHighlands",
 	"ChimeFault":"IceCave","MoonTraverse":"SnowyPeak",
 	"NewGameIntro":"MainMenu","PackTraverse":"TestMap","NorthTraverse":"BlizzardHighlands"}
-const TRAIL_SCORES := ["TestMap","GlacierMaze","BlizzardHighlands","IceCave","SnowyPeak"]
+const TRAIL_SCORES := {
+	"TestMap": "res://assets/sounds/music/snow_entrance_side.ogg",
+	"GlacierMaze": "res://assets/sounds/music/glacier_maze_side.ogg",
+	"BlizzardHighlands": "res://assets/sounds/music/blizzard_side.ogg",
+	"IceCave": "res://assets/sounds/music/ice_cave_side.ogg",
+	"SnowyPeak": "res://assets/sounds/music/snowy_peak_side.ogg",
+}
 const SLIDE_TRIM_DB := 4.5
 const ENTRY_OPEN_AIR := ["training_yard","training_ridge","mountain_pass","cedar_valley","bell_hill",
 	"lift_gorge","mentor_observatory","glacier_pass","post_cutting","mail_viaduct","east_post"]
@@ -451,6 +457,9 @@ func _update_score(delta: float) -> void:
 			return
 	if _turn and _turn.take_downbeat():
 		_music.first_bar(ScorePlayer.BETWEEN if between else 1.0)
+	elif _score_key in TRAIL_SCORES:
+		if scene and not get_tree().paused:
+			_music.follow_trail(scene.has_method("on_side_trail") and scene.on_side_trail(), delta)
 	else:
 		_music.advance(_score_key.ends_with("Rise"), delta, between)
 	var trim := _step_trail_trim(_score_key,_ski_loop.volume_db,delta)
@@ -519,8 +528,11 @@ func play_music_for_scene(key: String) -> void:
 		_music.begin(CODA, DAYBREAK, null, false, false)
 	elif not returning:
 		var calm := load(MUSIC_MAP[base]) as AudioStreamOggVorbis if MUSIC_MAP.has(base) else null
-		var rise := load(MUSIC_MAP[base + "Rise"]) as AudioStreamOggVorbis if duet else null
-		_music.begin(base, calm, rise, key.ends_with("Rise"))
+		if base in TRAIL_SCORES:
+			_music.begin_trail(base, calm, load(TRAIL_SCORES[base]))
+		else:
+			var rise := load(MUSIC_MAP[base + "Rise"]) as AudioStreamOggVorbis if duet else null
+			_music.begin(base, calm, rise, key.ends_with("Rise"))
 	_mix_duration = 1.25
 	if key == CODA:
 		_mix_duration = 0.18

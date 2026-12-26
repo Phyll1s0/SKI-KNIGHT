@@ -1,9 +1,9 @@
 # /// script
 # dependencies = ["numpy>=2", "scipy>=1.14", "soundfile>=0.13", "pyloudnorm==0.1.1"]
 # ///
-"""Render the seven noncombat cues: uv run game/tools/render_score.py /path/to/VCSL
+"""Render the trail score and side variations: uv run game/tools/render_score.py /path/to/VCSL
 
-Piano (Steinway B), concert harp, bass recorder and marimba: VCSL, CC0.
+Steinway B, concert and folk harps, bass recorder, marimba and vibes: VCSL, CC0.
 https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e
 Pass the checkout root or a flat folder of the named keys. --sources prints
 their repository paths. No samples are downloaded by the game.
@@ -13,17 +13,17 @@ import argparse
 from pathlib import Path
 
 from trail_atmospheres import (
+    FOLK,
     HARP,
     PIANO,
     RATE,
     SOURCES,
-    WIND,
-    WOOD,
     Take,
     master,
     room,
     source_file,
 )
+from trail_variations import LETTER, PASSES, crossing
 
 # Two bells at the door. Each line is one four-beat bar: its real duration
 # in seconds, the left hand, then the melody. Notes are (beat, MIDI pitch,
@@ -114,8 +114,6 @@ def title(bank):
     return room(piano.audio, 0.24, 2.65)
 
 
-# Length of breath, sympathetic bass, then seconds from the start of the phrase.
-# Only one foreground voice; at the summit the harp and piano take turns.
 # fmt: off
 # The mail runner. Eight bars in 6/8 per line. The four left-hand notes
 # each carry two bars. The upper voice plays in eighths, not seconds.
@@ -148,47 +146,6 @@ PINE = [
         (3,59,2.1),(6,62,3.2),(12,57,4.8),(21,54,2.5),(24,55,5),
         (30,59,3.2),(36,57,6)]),
 ]
-# Across the ice, a whole step lower. Two calls and a long open answer.
-ICE = [
-    (12.6,48, [(1.26,60,.96),(2.49,64,.77),(3.73,67,1.97),(6.22,64,1.15),(7.46,62,2.12)]),
-    (14.3,43, [(1.28,59,1.19),(2.55,62,.83),(3.82,67,2.24),(7.64,55,2.63)]),
-    (11.4,45, [(1.21,57,1.83),(3.65,60,.95),(4.89,64,1.65),(7.31,62,1.95)]),
-    (14.2,41, [(1.38,60,1.74),(3.95,57,1.04),(5.24,55,1.23),(7.82,53,2.32)]),
-    (12.6,48, [(1.26,60,.96),(2.49,64,.77),(3.73,67,1.97),(6.22,62,1.15),(7.46,60,2.12)]),
-    (14.1,50, [(1.29,57,1.51),(3.88,62,1.55),(6.48,65,2.09)]),
-    (12.9,43, [(1.22,59,.96),(2.45,62,.77),(3.68,67,1.97),(6.14,55,2.58)]),
-    (14.8,48, [(1.36,64,1.31),(2.71,62,.88),(4.03,60,2.52),(8.07,55,2.72)]),
-]
-SAILS = [
-    (14.6,45, [(2.43,64,2.12),(5.13,60,1.04),(6.34,62,2.22)]),
-    (12.6,43, [(1.66,59,1.38),(3.11,62,2.45),(6.18,67,1.96)]),
-    (15.4,48, [(1.53,67,2.34),(4.18,64,1.32),(5.69,62,2.28),(8.75,60,2.08)]),
-    (13.5,40, [(2.85,59,2.50),(5.79,64,1.7)]),
-    (14.5,45, [(2.77,60,1.50),(4.65,64,1.12),(6.14,69,2.64)]),
-    (13.5,43, [(1.98,67,1.39),(3.63,62,2.30),(6.93,59,2.32)]),
-    (12.9,50, [(1.79,62,1.42),(3.38,65,2.77),(6.57,64,1.95)]),
-    (17.2,45, [(2.15,64,2.19),(5.10,60,1.51),(7.01,59,1.34),(8.75,57,2.91)]),
-]
-FAULT = [
-    (13.6,41, [(2.82,53,1.9),(4.39,60,1.62),(6.71,55,1.88)]),
-    (15.2,48, [(1.97,48,2.2),(4.63,55,1.57),(6.38,56,1.77),(9.32,55,1.61)]),
-    (13.1,44, [(1.63,51,1.68),(3.32,60,1.27),(5.27,56,2.61)]),
-    (15.6,39, [(2.98,51,2.25),(5.65,58,1.62),(9.84,55,2.04)]),
-    (14.9,41, [(2.52,48,1.96),(4.62,53,1.46),(6.42,60,1.73),(8.18,63,1.55)]),
-    (14.2,46, [(2.48,62,2.06),(5.62,58,1.64),(7.49,53,2.6)]),
-    (12.7,48, [(1.83,55,1.44),(3.6,56,1.67),(5.41,51,1.53),(7.29,48,1.94)]),
-    (16.5,41, [(2.82,53,1.64),(5.97,60,1.89),(8.52,53,2.32)]),
-]
-CROWN = [
-    (13.6,47, [(2.39,59,2.64),(4.06,66,1.52),(5.42,64,1.74),(7.66,62,2.31)]),
-    (14.5,43, [(2.1,55,2.39),(3.79,62,1.81),(6.28,71,1.95),(8.83,69,1.86)]),
-    (13.2,50, [(1.47,66,1.84),(3.11,69,.94),(4.08,71,1.73),(6.73,69,2.17)]),
-    (11.9,45, [(2.84,64,2.1),(5.01,61,1.47),(7.21,57,2.45)]),
-    (14.7,47, [(2.16,62,1.37),(3.67,66,2.58),(6.18,71,1.78),(8.03,74,2.54)]),
-    (14.1,43, [(1.77,71,1.85),(3.97,69,1.45),(5.53,67,1.78),(8.07,62,2.29)]),
-    (13.6,45, [(1.68,69,1.91),(4.37,67,1.26),(5.79,66,1.58),(7.62,64,2.68)]),
-    (15.4,50, [(2.73,62,2.87),(5.88,57,1.88),(8.14,50,2.78)]),
-]
 
 # The two bowls: a familiar contour, now settling down instead of climbing.
 HOME = [
@@ -203,18 +160,14 @@ HOME = [
 ]
 # fmt: on
 
-# Phrasing, instrument(s), reverb send, decay in seconds, measured loudness.
 TRAILS = {
-    "snow_entrance": (PINE, (PIANO, HARP), 0.24, 2.13, -26.5),
-    "glacier_maze": (ICE, (HARP,), 0.39, 3.65, -27.4),
-    "blizzard": (SAILS, (WIND,), 0.36, 3.31, -27.5),
-    "ice_cave": (FAULT, (WOOD,), 0.48, 4.75, -27.6),
-    "snowy_peak": (CROWN, (PIANO, HARP), 0.39, 3.57, -26.4),
-    "hearth": (HOME, (PIANO,), 0.22, 2.30, -24.1),
+    "snow_entrance": (PINE, 12, (PIANO, HARP, FOLK), 0.24, 2.13, -26.5),
+    **PASSES,
+    "hearth": (HOME, 0, (PIANO,), 0.22, 2.30, -24.1),
 }
 
 
-def post_run(take, phrases):
+def post_run(take, phrases, side):
     # Only the rising answer trades instruments. Let the ski and bell
     # transients through between phrases instead of adding percussion.
     start = 0
@@ -230,6 +183,15 @@ def post_run(take, phrases):
             if all(tick != 12 * i + 9 for tick, _, _ in line) and (i != 3 or voice == PIANO):
                 fifth = 57 if root == 42 else root + 7
                 take.play(at + 9 * beat, fifth, 1.55 * beat, 0.143, answer)
+        if side:
+            voice = PIANO if phrase in (2, 5, 8) else FOLK
+            line = LETTER[phrase]
+            # A plucked, open-string skip under the answer, not a snare.
+            if voice == FOLK:
+                for bar in (0, 2):
+                    root = bass[bar]
+                    for pulse, pitch in [(3, root + 7), (9, root + 12)]:
+                        take.play(start + (bar * 12 + pulse) * beat, pitch, beat * 1.3, 0.15, FOLK)
         for tick, pitch, hold in line:
             stress = (0.54, 0.32, 0.36, 0.425, 0.31, 0.30)[tick % 6]
             if pitch >= 67 or voice == HARP:
@@ -239,35 +201,39 @@ def post_run(take, phrases):
 
 
 def trail(bank, name):
-    phrases, voices, send, length, target = TRAILS[name]
+    side = name.endswith("_side")
+    region = name.removesuffix("_side")
+    phrases, meter, voices, send, length, target = TRAILS[region]
     take = Take(bank, sum(row[0] for row in phrases), soft=True)
-    if name == "snow_entrance":
-        post_run(take, phrases)
-        return room(take.audio, send, length), target
-    start = 0
-    for i, (duration, root, line) in enumerate(phrases):
-        voice = voices[i % len(voices)]
-        level = {PIANO: 0.61, HARP: 0.55, WIND: 0.38, WOOD: 0.56}[voice]
-        take.resonance(start - 1.6, root, duration + 3.3, 0.14 if voice != WIND else 0.19)
-        for j, (when, pitch, hold) in enumerate(line):
-            touch = (1, 0.78, 0.90, 0.72, 0.64)[j]
-            take.play(start + when, pitch, hold, touch * level, voice)
-        start += duration
+    if region == "snow_entrance":
+        post_run(take, phrases, side)
+    elif region == "hearth":
+        start = 0
+        for duration, root, line in phrases:
+            take.resonance(start - 1.6, root, duration + 3.3, 0.14)
+            for j, (when, pitch, hold) in enumerate(line):
+                touch = (1, 0.78, 0.90, 0.72, 0.64)[j]
+                take.play(start + when, pitch, hold, touch * 0.61, PIANO)
+            start += duration
+    else:
+        crossing(take, phrases, meter, voices, side)
     return room(take.audio, send, length), target
 
 
 if __name__ == "__main__":
+    cues = ["main_menu", *TRAILS, *(name + "_side" for name in TRAILS if name != "hearth")]
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument("library", type=Path, nargs="?")
     args.add_argument("--sources", action="store_true")
-    args.add_argument("--only", nargs="+", choices=["main_menu", *TRAILS])
+    args.add_argument("--only", nargs="+", choices=cues)
     args.add_argument("--out", type=Path, default=Path(__file__).resolve().parents[1] / "assets/sounds/music")
     options = args.parse_args()
-    songs = options.only or ["main_menu", *TRAILS]
+    songs = options.only or cues
     if options.sources:
-        need = set()
+        need = {PIANO}
         for name in songs:
-            need.update(TRAILS[name][1] if name in TRAILS else [PIANO])
+            if name != "main_menu":
+                need.update(TRAILS[name.removesuffix("_side")][2])
         for instrument in sorted(need):
             for root in SOURCES[instrument][1]:
                 print(source_file(instrument, root))

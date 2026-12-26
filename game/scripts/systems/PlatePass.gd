@@ -77,6 +77,7 @@ func _foot(edge: PackedVector2Array, x: float) -> Vector2:
 
 func _register(id: String, title: String, local: Rect2, landmark: String, goal: String) -> void:
 	rooms.append({"id":id,"name":title,"rect":Rect2(position+local.position,local.size),
+		"side_trail":true,
 		"camera":view,"zoom":camera_zoom,"show_title":false,"landmark":landmark,"challenge_flag":goal,"exits":[]})
 
 func _link(id: String, here: Vector2, there: Vector2, a: String, b: String, direction: String,

@@ -26,14 +26,21 @@ func _run() -> void:
 	var music := SoundManager._music
 	music.play()
 	await tree.create_timer(0.45).timeout
+	# The second player still has a trail duet when the title fades back in.
+	# Starting it explicitly exercises the real mixer even without a display.
+	var trail := SoundManager._other_music
+	trail.begin_trail("TestMap", load(SoundManager.MUSIC_MAP.TestMap), load(SoundManager.TRAIL_SCORES.TestMap))
+	trail.follow_trail(true, trail.FORK_SECONDS * 0.5)
+	trail.apply_mix(0.2, trail.phase)
+	trail.play()
 	# Exercise the tails of two simultaneous bells on the real audio clock.
 	var home: AudioStreamPlayer = SoundManager.get_node("HomeBell")
 	var reply: AudioStreamPlayer = SoundManager.get_node("ReplyBell")
 	home.play()
 	reply.play()
 	await tree.create_timer(0.11).timeout
-	if not home.playing or not reply.playing:
-		push_error("The bell tails must overlap at exit")
+	if not home.playing or not reply.playing or not trail.playing or trail.get_playback_position() <= 0:
+		push_error("The bell tails and the trail variations must overlap at exit")
 		tree.quit(1)
 		return
 	if not music.playing or music.get_playback_position() <= 0.0 or tree.auto_accept_quit:

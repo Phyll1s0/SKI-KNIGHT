@@ -10,6 +10,7 @@ func _run() -> void:
 		get_tree().quit(2)
 		return
 	_test_arrangements()
+	_check_trail_duets()
 	for chapter: String in Hall.HALLS:
 		var info: Array = Hall.HALLS[chapter]
 		GameManager.set_story_flag(info[4],false)
@@ -137,4 +138,33 @@ func _test_arrangements() -> void:
 		voice.advance(true, voice.PHASE_SECONDS)
 		_expect(duet.get_sync_stream_volume(0) <= -79.9 and duet.get_sync_stream_volume(1) < -1.0
 			and duet.get_sync_stream_volume(1) > -3.0, key + " keeps its second arrangement audible below unity")
+	SoundManager.stop_music()
+
+
+func _check_trail_duets() -> void:
+	for key in SoundManager.TRAIL_SCORES:
+		SoundManager.play_music_for_scene(key)
+		var voice := SoundManager._music
+		var pair := voice.stream as AudioStreamSynchronized
+		_expect(pair != null and pair.stream_count == 2, key + " loads the fork on one clock")
+		if pair == null:
+			continue
+		var road := pair.get_sync_stream(0) as AudioStreamOggVorbis
+		var side := pair.get_sync_stream(1) as AudioStreamOggVorbis
+		_expect(road.resource_path == SoundManager.MUSIC_MAP[key]
+			and side.resource_path == SoundManager.TRAIL_SCORES[key], key + " has a distinct reply")
+		_expect(road.loop and side.loop and road.get_length() == side.get_length(),
+			key + " returns to the same downbeat")
+		voice.follow_trail(true, voice.FORK_SECONDS * 0.5)
+		voice.apply_mix(1.0, voice.phase)
+		_expect(pair.get_sync_stream_volume(0) > -4.0 and pair.get_sync_stream_volume(0) < -3.5
+			and is_equal_approx(pair.get_sync_stream_volume(0), pair.get_sync_stream_volume(1)),
+			key + " keeps both leads below unity at the fork")
+		voice.follow_trail(false, voice.FORK_SECONDS * 0.25)
+		_expect(is_equal_approx(voice.phase, 0.25), key + " can turn around during a blend")
+		SoundManager.play_music_for_scene(key)
+		voice.follow_trail(true, voice.FORK_SECONDS)
+		voice.apply_mix(0.64, voice.phase)
+		_expect(SoundManager._music == voice and voice.stream == pair and is_zero_approx(pair.get_sync_stream_volume(1))
+			and pair.get_sync_stream_volume(0) <= -79.9, key + " can stay off the main road without restarting")
 	SoundManager.stop_music()

@@ -1,7 +1,7 @@
 """Recordings and acoustic space shared by the title and the trails.
 
 Unmodified source keys: Versilian Community Sample Library (CC0), not
-shipped with the game. The reed and bar labels run one octave low in
+shipped with the game. The folk harp, reed and bar labels run one octave low in
 this set; the keys here are sounding pitches, not filename pitches.
 """
 
@@ -17,11 +17,15 @@ from scipy import signal
 RATE = 44100
 PIANO = "Chordophones/Zithers/Grand Piano, Steinway B/NoSus"
 HARP = "Chordophones/Composite Chordophones/Concert Harp"
+FOLK = "Chordophones/Composite Chordophones/Folk Harp"
+VIBES = "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets"
 WIND = "Aerophones/Edge-blown Aerophones/Baroque Bass Recorder/Sustain"
 WOOD = "Idiophones/Struck Idiophones/Marimba"
 SOURCES = {
     PIANO: ("JHPiano_NoSus_Close_{}_vl2_rr1.wav", range(36, 77, 2)),
     HARP: ("KSHarp_{}_mf1.wav", (45, 52, 55, 59, 62, 65, 69)),
+    FOLK: ("EWHarp_Normal_{}_v2_RR1.wav", range(48, 73, 2)),
+    VIBES: ("Vibes_soft_{}_v1_rr1_Main.wav", (53, 57, 67, 71)),
     WIND: ("BassRecorder_Sus_{}_rr1_Main.wav", (60, 62, 64, 66, 68, 70)),
     WOOD: ("Marimba_hit_Outrigger_{}_soft_01.wav", (41, 48, 55, 59, 65)),
 }
@@ -29,7 +33,7 @@ NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 
 
 def source_file(instrument, root):
-    octave = root // 12 - (2 if instrument in (WIND, WOOD) else 1)
+    octave = root // 12 - (2 if instrument in (FOLK, WIND, WOOD, VIBES) else 1)
     key = NAMES[root % 12] + str(octave)
     return Path(instrument) / SOURCES[instrument][0].format(key)
 
@@ -72,6 +76,8 @@ def recorded(bank, instrument, midi, soft):
         PIANO: (1480 if soft else 2850, 0.031 if soft else 0.012),
         WIND: (1120, 0.245),
         HARP: (1540, 0.038),
+        FOLK: (2370, 0.022),
+        VIBES: (1370, 0.040),
         WOOD: (1050, 0.018),
     }
     tone, rise = voice[instrument]
@@ -85,7 +91,7 @@ def recorded(bank, instrument, midi, soft):
     x[:attack] *= np.sin(np.linspace(0, np.pi / 2, attack)[:, None]) ** 2
     x[-2048:] *= np.linspace(1, 0, 2048)[:, None]
     depth = 0.7 * x[: RATE // 3].std() + 0.3 * x[:RATE].std()
-    if soft and instrument in (PIANO, HARP):
+    if soft and instrument in (PIANO, HARP, FOLK):
         # Attenuate only the hammer/pluck, not the resonant part of the note.
         end = round(0.31 * RATE)
         peak = np.max(np.abs(x[:end]))

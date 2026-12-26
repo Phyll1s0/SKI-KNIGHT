@@ -117,17 +117,17 @@ Across **368 rooms**, the mountain spans **19 map scenes**. Fourteen are indepen
 <a id="soundtrack"></a>
 ## Soundtrack & Audio
 
-The score features **22 original Vorbis (`.ogg`) tracks and transition cues** alongside **25 WAV foley and combat-impact assets**, mixed across three independent volume buses (**Music**, **Environment**, and **Combat**, `音乐 / 环境 / 招式` with live preview in Options). Trail scores dynamically pull back as skis carve snow or bells ring, and every boss duel crossfades mid-phrase into its rising arrangement:
+The score features **27 original Vorbis (`.ogg`) tracks and transition cues** alongside **25 WAV foley and combat-impact assets**, mixed across three independent volume buses (**Music**, **Environment**, and **Combat**, `音乐 / 环境 / 招式` with live preview in Options). Trail scores dynamically pull back as skis carve snow or bells ring, each act has a second arrangement sharing the same downbeat on side trails, and every boss duel crossfades mid-phrase into its rising arrangement:
 
 | Location / Scene | Exploration & Atmosphere |
 | --- | --- |
 | Main Menu & Cabin | [Before the First Run](game/assets/sounds/music/main_menu.ogg) — a three-note piano call that follows you up the mountain |
 | Homecoming Village, Victory & Hearth | [Hearth](game/assets/sounds/music/hearth.ogg) — solo piano in the warm lower register once you bring the mountain home |
-| Northridge Pass | [First Tracks](game/assets/sounds/music/snow_entrance.ogg) · piano and harp trade a lilting 6/8 melody, leaving space for ski edges and the post bell |
-| Starfrost Glacier | [Sounding Ice](game/assets/sounds/music/glacier_maze.ogg) — the opening call returns a whole step lower, stretched out on harp over a single resonating string |
-| Windbreak Ridge | [Lee of the Ridge](game/assets/sounds/music/blizzard.ogg) — a long ridge call answered by two shorter notes as sustained glides bring the wind forward |
-| Deepwell Ice Cave | [Under the Lamp](game/assets/sounds/music/ice_cave.ogg) — low semitone question dropping into cavern echoes, free of percussion so the machinery speaks |
-| Crown Summit | [Last Ascent](game/assets/sounds/music/snowy_peak.ogg) — distant horn phrases leaving room for high wind, with cello recalling the title theme at the midpoint |
+| Northridge Pass | [First Tracks](game/assets/sounds/music/snow_entrance.ogg) · piano and harp in 6/8. On [A Folded Letter](game/assets/sounds/music/snow_entrance_side.ogg), a folk harp answers the rising figure on the way down. |
+| Starfrost Glacier | [Sounding Ice](game/assets/sounds/music/glacier_maze.ogg) · a harp call with soft mallets below it. [Under Glass](game/assets/sounds/music/glacier_maze_side.ogg) turns the same crossing into a piano syncopation. |
+| Windbreak Ridge | [Lee of the Ridge](game/assets/sounds/music/blizzard.ogg) · a bass recorder takes a breath between phrases. [Loose Sails](game/assets/sounds/music/blizzard_side.ogg) catches the other two beats on plucked strings. |
+| Deepwell Ice Cave | [Under the Lamp](game/assets/sounds/music/ice_cave.ogg) · marimba in groups of three and two. A low piano trades places with the wooden bars on [The Counterweight](game/assets/sounds/music/ice_cave_side.ogg). |
+| Crown Summit | [Last Ascent](game/assets/sounds/music/snowy_peak.ogg) · the piano climbs in minor. On [The Other Horizon](game/assets/sounds/music/snowy_peak_side.ogg) the harp recalls the cabin theme over the same bass. |
 
 | Encounter | Phase I | Phase II / Rising |
 | --- | --- | --- |
@@ -137,7 +137,7 @@ The score features **22 original Vorbis (`.ogg`) tracks and transition cues** al
 | Snow King | [The Weight of the Crown](game/assets/sounds/music/crownless.ogg) — low D beneath organ, cello, and timpani | [White Reign](game/assets/sounds/music/crownless_rise.ogg) — the same slow tread under distorted guitars, choir, and running strings |
 | White Night Echo *(Secret)* | [White Night](game/assets/sounds/music/white_night.ogg) — mirrored storm theme locked to phase transitions | [White Night Rise](game/assets/sounds/music/white_night_rise.ogg) — tempest climax paired with 5 synced cues ([peal](game/assets/sounds/music/white_night_peal.ogg), [inhale](game/assets/sounds/music/white_night_inhale.ogg), [fault](game/assets/sounds/music/white_night_fault.ogg), [facet](game/assets/sounds/music/white_night_facet.ogg), [daybreak coda](game/assets/sounds/music/white_night_daybreak.ogg)) |
 
-The menu and exploration cues combine [VCSL](https://github.com/sgossner/VCSL) instruments with synthesized resonance (`render_score.py`, `trail_atmospheres.py`). Guardian cues use S. Christian Collins' [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) via FluidSynth (`render_feature_music.py`). The WAV effects, from ski edges to the seven sword-contact layers, are generated deterministically by `build_audio_assets.py`.
+The menu and exploration cues combine [VCSL](https://github.com/sgossner/VCSL) instruments with synthesized resonance (`render_score.py`, `trail_variations.py`, `trail_atmospheres.py`). Guardian cues use S. Christian Collins' [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) via FluidSynth (`render_feature_music.py`). The WAV effects, from ski edges to the seven sword-contact layers, are generated deterministically by `build_audio_assets.py`.
 
 <a id="maps"></a>
 ## Progressive Survey Maps & Elevation Atlas
@@ -251,7 +251,7 @@ game/
 │   ├── audio/        # 25 WAV combat, snow, wind, bell, and ambience assets
 │   ├── fonts/        # MaShanZheng-Chapters.ttf and NotoSansSC-Trail.otf
 │   ├── generated/    # Packed optical-flow motion atlases, vistas, terrain, and UI sheets
-│   └── sounds/music/ # 22 original Vorbis (.ogg) tracks and White Night synced stingers
+│   └── sounds/music/ # 27 original Vorbis (.ogg) tracks and White Night synced stingers
 ├── scenes/
 │   ├── maps/         # 19 map scenes: cabin, village, 5 acts, 5 embedded sub-regions,
 │   │                 # 2 cross-divide corridors, and 5 outlying mountain circuits (368 rooms)
@@ -310,7 +310,7 @@ node game/tools/preview_web.cjs /tmp/ski-preview TestMap GlacierMaze
 
 ### Asset, Font & Telemetry Pipeline
 
-- **Music & audio (`render_score.py`, `render_feature_music.py`, `trail_atmospheres.py`, `build_audio_assets.py`):** Build all 22 `.ogg` tracks/stingers and 25 `.wav` foley/combat assets.
+- **Music & audio (`render_score.py`, `render_feature_music.py`, `trail_variations.py`, `trail_atmospheres.py`, `build_audio_assets.py`):** Build all 27 `.ogg` tracks/stingers and 25 `.wav` foley/combat assets.
 - **Typography:** `build_heading_font.py` builds `MaShanZheng-Chapters.ttf` with custom `瞭`, `·` and `→` glyphs. `build_text_font.py` builds `NotoSansSC-Trail.otf`. The campaign runner checks both subsets before importing the game.
 - **Web:** [`mountain.html`](game/tools/export/mountain.html) handles the loading screen and Web Audio sample cleanup. The trial export does not install an offline service worker.
 - **Atlases (`pack_rider_motion.py`, `pack_vault_lynx.py`, `pack_patrol_sentry.py`, `pack_alpine_cast.py`, `build_generated_atlases.py`):** Build OpenCV DIS optical-flow motion atlases, boot-pivot registrations, terrain strata, and foreground sheets.

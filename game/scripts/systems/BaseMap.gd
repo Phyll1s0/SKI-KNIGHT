@@ -100,6 +100,9 @@ func _refresh_room_membership() -> void:
 		_road_zoom = camera.zoom
 		camera.zoom = Vector2.ONE * framing
 
+func on_side_trail() -> bool:
+	return _active_room != null and _active_room.side_trail
+
 func _update_room_clear_oath(delta: float) -> void:
 	_room_clear_check_timer = maxf(_room_clear_check_timer - delta, 0.0)
 	if _room_clear_check_timer > 0.0 or _active_map_room_id.is_empty():
@@ -164,7 +167,10 @@ func setup_map_rooms(definitions: Array[Dictionary], root_name: String = "MapRoo
 	if root_name == "MapRooms":
 		var chapter := scene_file_path.get_file().get_basename()
 		if preload("res://scripts/systems/RescueRouteData.gd").ROUTES.has(chapter):
+			var fork := definitions.size()
 			_add_galleries(definitions, chapter)
+			for i in range(fork, definitions.size()):
+				definitions[i].side_trail = true
 		preload("res://scripts/systems/TraverseLinks.gd").append_exits(self,definitions)
 		preload("res://scripts/patrol/PatrolLinks.gd").append_exits(self,definitions)
 	var unmarked := {}
@@ -180,6 +186,7 @@ func setup_map_rooms(definitions: Array[Dictionary], root_name: String = "MapRoo
 		var room := MapRoom.new()
 		room.name = "Room_%s" % String(definition["id"])
 		room.room_id = String(definition["id"])
+		room.side_trail = definition.get("side_trail", false)
 		room.display_name = String(definition["name"])
 		room.landmark_name = String(definition.get("landmark", ""))
 		room.challenge_name = String(definition.get("challenge", ""))
