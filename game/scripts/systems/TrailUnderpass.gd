@@ -7,7 +7,9 @@ const CROSSINGS := preload("res://assets/generated/foregrounds/alpine_crossings.
 const WORKS := preload("res://assets/generated/foregrounds/compass_works.webp")
 const RIME := preload("res://assets/generated/foregrounds/glacier_fringe.webp")
 const PIERS := preload("res://assets/generated/foregrounds/valley_piers.webp")
-enum { GRANITE, TIMBER, ICE, MASONRY, MOON, PRISM, POST, TRESTLE, COMPASS, FOUNDRY, FRINGE }
+const WORKSHOP := preload("res://assets/generated/foregrounds/wayworks.webp")
+enum { GRANITE, TIMBER, ICE, MASONRY, MOON, PRISM, POST, TRESTLE, COMPASS, FOUNDRY, FRINGE,
+	LATTICE, ICEBOW }
 const SAMPLE := 16.0
 const COLUMNS := {
 	ICE: Rect2(4, 44, 360, 950),
@@ -15,18 +17,20 @@ const COLUMNS := {
 	FOUNDRY: Rect2(765, 31, 379, 963),
 	MOON: Rect2(1154, 31, 375, 963),
 }
-const SOURCES := [PLATE, PLATE, PLATE, PLATE, VAULTS, VAULTS, CROSSINGS, CROSSINGS, WORKS, WORKS, RIME]
+const SOURCES := [PLATE, PLATE, PLATE, PLATE, VAULTS, VAULTS, CROSSINGS, CROSSINGS, WORKS, WORKS, RIME,
+	WORKSHOP, WORKSHOP]
 const TILES := [Rect2(7, 65, 752, 399), Rect2(781, 73, 751, 390),
 	Rect2(7, 573, 750, 401), Rect2(777, 568, 753, 407),
 	Rect2(8, 67, 1516, 394), Rect2(3, 559, 1529, 410),
 	Rect2(3, 96, 881, 686), Rect2(893, 108, 874, 674),
-	Rect2(7, 98, 876, 673), Rect2(894, 112, 878, 659), Rect2(0, 295, 2172, 176)]
+	Rect2(7, 98, 876, 673), Rect2(894, 112, 878, 659), Rect2(0, 295, 2172, 176),
+	Rect2(21, 438, 730, 193), Rect2(11, 785, 735, 156)]
 # Insets to the opaque masonry; keep the painted outside edge only on
 # a free end. Adjacent arches share one continuous pier under the snow.
-const MORTAR := [0.082,0.087,0.093,0.038,0.048,0.046,0.066,0.069,0.065,0.052,0.0]
+const MORTAR := [0.082,0.087,0.093,0.038,0.048,0.046,0.066,0.069,0.065,0.052,0.0,0.089,0.083]
 const SHADE := [Color("#849ab3"), Color("#91a3bd"), Color("#4b8dbb"), Color("#8399bb"),
 	Color("#b8c0df"), Color("#5eaad4"), Color("#97abc6"), Color("#a6b8c8"),
-	Color("#b0c6e8"), Color("#96b9cb"), Color("#a4ddf2")]
+	Color("#b0c6e8"), Color("#96b9cb"), Color("#a4ddf2"), Color("#c0b5c9"), Color("#adbde7")]
 
 # A bay can start above the valley and finish over a shorter intermediate
 # shelf. Keep each foot on its own bank and blend only inside the opening.

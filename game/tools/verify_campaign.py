@@ -19,7 +19,8 @@ SUITES = {
              "SkiTurn", "SnowLoad", "SnowGearRecovery", "SnowNotes", "SnowImprint", "FrozenFerry", "QuarryRig",
              "FrozenFerrySight", "FlameBasin", "Cornice", "WindBridge", "SnowDistrict", "FoothillSnow", "GallerySnow", "UpperSnowfields",
              "TraverseNetwork", "SideContour", "Canopy", "WaterSteps", "KiteLofts", "OreStair", "StarReflections",
-             "InstrumentPass", "OrchardDraft", "TideBalance", "ThreadShuttle", "ReedBreath", "WindWall"),
+             "InstrumentPass", "OrchardDraft", "TideBalance", "ThreadShuttle", "ReedBreath", "WindWall",
+             "LastLantern", "GlassRun", "CrosswindMill", "AfterimagePool"),
     "animation": ("VisualAudio", "Blade", "EnemyState", "RiderRecovery", "LatePatrol",
                   "RegionalRoster", "BodyContact", "AlpineDuel", "FoundryCombat", "Workshop", "MotionContinuity"),
 }
@@ -125,7 +126,8 @@ def main():
                            "FrozenFerryAudit", "FrozenFerrySightAudit", "QuarryRigAudit", "FlameBasinAudit", "CorniceAudit", "WindBridgeAudit",
                            "TraverseNetworkAudit", "WaterStepsAudit", "KiteLoftsAudit", "OreStairAudit",
                            "StarReflectionsAudit", "InstrumentPassAudit", "OrchardDraftAudit", "TideBalanceAudit",
-                           "ThreadShuttleAudit", "ReedBreathAudit", "WindWallAudit"):
+                           "ThreadShuttleAudit", "ReedBreathAudit", "WindWallAudit",
+                           "LastLanternAudit", "GlassRunAudit", "CrosswindMillAudit", "AfterimagePoolAudit"):
                 rates = (60, 8, 120)
             elif label.startswith(("CourseRunAudit", "PostRunAudit", "FoothillSnowAudit", "UpperSnowfieldsAudit",
                                    "GallerySnowAudit", "CanopyAudit")):

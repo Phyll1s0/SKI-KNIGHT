@@ -5,17 +5,21 @@ const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 const Art := preload("res://scripts/patrol/SpurLandmark.gd")
 const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 const Wake := preload("res://scripts/patrol/TrailWake.gd")
-const CRAFTS := {
-	1: preload("res://scripts/patrol/OrchardDraft.gd"),
-	2: preload("res://scripts/patrol/TideBalance.gd"),
-	3: preload("res://scripts/patrol/ThreadShuttle.gd"),
-	4: preload("res://scripts/patrol/ReedBreath.gd"),
-	5: preload("res://scripts/patrol/WindWall.gd"),
+const PASSES := {
+	1: [preload("res://scripts/patrol/LastLantern.gd")],
+	2: [preload("res://scripts/patrol/WaterSteps.gd")],
+	3: [preload("res://scripts/patrol/KiteLofts.gd")],
+	5: [preload("res://scripts/patrol/StarReflections.gd"),
+			preload("res://scripts/patrol/WindWall.gd")],
 }
-const SYSTEMS := {
-	2: preload("res://scripts/patrol/WaterSteps.gd"),
-	3: preload("res://scripts/patrol/KiteLofts.gd"),
-	5: preload("res://scripts/patrol/StarReflections.gd"),
+const CROSSINGS := {
+	1: [preload("res://scripts/patrol/OrchardDraft.gd")],
+	2: [preload("res://scripts/patrol/TideBalance.gd"),
+			preload("res://scripts/patrol/GlassRun.gd")],
+	3: [preload("res://scripts/patrol/ThreadShuttle.gd"),
+			preload("res://scripts/patrol/CrosswindMill.gd")],
+	4: [preload("res://scripts/patrol/ReedBreath.gd"),
+			preload("res://scripts/patrol/AfterimagePool.gd")],
 }
 
 # These are shelves in the room's existing survey, not an extension at its
@@ -85,10 +89,8 @@ const LINES := {
 
 
 static func lay(room: Dictionary) -> void:
-	if SYSTEMS.has(room.chapter):
-		SYSTEMS[room.chapter].lay(room)
-	if CRAFTS.has(room.chapter):
-		CRAFTS[room.chapter].lay(room)
+	for craft in PASSES.get(room.chapter, []) + CROSSINGS.get(room.chapter, []):
+		craft.lay(room)
 	if not LINES.has(room.id):
 		return
 	var plan: Array = LINES[room.id]
@@ -99,17 +101,14 @@ static func lay(room: Dictionary) -> void:
 
 
 static func weave(book) -> void:
-	if SYSTEMS.has(book.chapter):
-		SYSTEMS[book.chapter].weave(book)
-	if book.chapter == 5:
-		CRAFTS[5].weave(book)
+	for craft in PASSES.get(book.chapter, []):
+		craft.weave(book)
 
 
 static func dress(wing) -> void:
-	if SYSTEMS.has(wing.route.chapter):
-		SYSTEMS[wing.route.chapter].dress(wing)
-	if CRAFTS.has(wing.route.chapter):
-		CRAFTS[wing.route.chapter].dress(wing)
+	var chapter: int = wing.route.chapter
+	for craft in PASSES.get(chapter, []) + CROSSINGS.get(chapter, []):
+		craft.dress(wing)
 	if wing.route.id == "lantern_crane":
 		Art.plant(wing, wing.route.crane_run, 15190, Art.CAR)
 	elif wing.route.id == "mail_pit":
