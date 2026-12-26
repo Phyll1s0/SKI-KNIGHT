@@ -19,7 +19,9 @@ func _ready() -> void:
 	_section(LEFT,88,Book.VISTA,"显示")
 	var y := 172.0 if not OS.has_feature("web") else 190.0
 	if not OS.has_feature("web"):
+		TrailOptions.refresh_window()
 		_toggle(LEFT,y,"全屏","fullscreen")
+		visibility_changed.connect(TrailOptions.refresh_window)
 		y += 49
 	_toggle(LEFT,y,"飘雪","snow")
 	_toggle(LEFT,y+49,"房间名","titles")
@@ -77,6 +79,8 @@ func _toggle(x: float, y: float, title: String, key: String) -> void:
 	check.name = key
 	check.toggle_mode = true
 	check.button_pressed = TrailOptions.values[key]
+	if key == "fullscreen":
+		TrailOptions.fullscreen_changed.connect(check.set_pressed_no_signal)
 	check.toggled.connect(func(on): TrailOptions.change(key,on))
 	var gem := Book.emblem(Book.GEM)
 	check.draw.connect(func():
@@ -86,8 +90,11 @@ func _toggle(x: float, y: float, title: String, key: String) -> void:
 		check.draw_line(a,b,Book.STITCH,6,true)
 		check.draw_line(a,b,INK.GOLD if on else Book.SOFT,2,true)
 		Book.lozenge(check,a if on else b,4,Book.SOFT)
-		var tint := Color.WHITE if on else Color("#939b9d")
+		var tint := Color.WHITE if on else Color("#747d83")
 		check.draw_texture_rect(gem,Rect2((b if on else a)-Vector2(14,14),Vector2(28,28)),false,tint)
+		if on:
+			var tick := PackedVector2Array([a + Vector2(-30, 0), a + Vector2(-25, 5), a + Vector2(-16, -6)])
+			check.draw_polyline(tick, INK.GOLD, 2.5, true)
 	)
 	if not first: first = check
 
