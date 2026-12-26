@@ -72,10 +72,10 @@ func _check_collection() -> void:
 	var rooms := 0
 	for zone in data.discovered_rooms.values():
 		rooms += zone.size()
-	_expect(rooms >= 368, "visit all the roads, including both saddle levels: " + str(rooms))
+	_expect(rooms >= 371, "visit both saddle levels and the three upper drives: " + str(rooms))
 	var survey := Achievements.survey
 	_expect(survey.room_count == rooms and survey.targets.size() == _targets.size(),
-		"the medal book counts exactly the roads and objects seen by a complete skier")
+		"archive mismatch: rooms %d/%d, objects %d/%d" % [rooms, survey.room_count, _targets.size(), survey.targets.size()])
 	for key in survey.targets:
 		_expect(_targets.has(key) and survey.targets.count(key) == 1, "one placed target: " + key)
 	for key in _reading:

@@ -123,8 +123,14 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	for pair in route.lifts:
 		var crossing := not is_equal_approx(pair[0].x, pair[1].x)
 		var shore := not crossing and book.chapter == 2 and route.has("loft")
+		var fold: Dictionary = route.get("switchback", {})
+		var post: bool = fold.get("mail", false) and pair[0] == fold.heel
 		var car := _lift("Counterweight" if crossing else "Funicular", pair[0], pair[1],
-				pair[2] if pair.size() > 2 else "", false, shore)
+				pair[2] if pair.size() > 2 else "", post, shore)
+		if post or (not fold.is_empty() and pair.size() > 2 and pair[2] == fold.flag):
+			car.wait_for_release = true
+			car.wait_for_exit = true
+			car.speed = 315.0
 		if shore and route.has("weir"):
 			car.wait_for_release = true
 		if crossing:
@@ -141,6 +147,10 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	for pair in route.drafts:
 		var rise: float = pair[0].y - pair[1].y
 		var draft := _draft("Thermal", pair[0], rise, 525 if rise < 410 else 582)
+		if route.has("switchback") and pair[0] == route.switchback.heel:
+			var snow := draft.get_node("ColumnVisual") as ColorRect
+			snow.material = snow.material.duplicate()
+			snow.material.set_shader_parameter("strength", 1.86)
 		if pair.size() > 2:
 			var sync := _steer_air.bind(draft, pair[2])
 			GameManager.story_flag_changed.connect(sync)
@@ -160,6 +170,8 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		preload("res://scripts/patrol/SpineWeave.gd").standard(self, gate)
 		if (book.chapter in [1, 2] and route.category == Book.MAIN) or (book.chapter == 3 and not port.has("instrument")):
 			preload("res://scripts/patrol/PostBuffer.gd").at_door(self, gate)
+	if route.has("switchback"):
+		preload("res://scripts/patrol/FoldedPass.gd").fit(self)
 	for feature in route.stops:
 		_place(feature)
 		if feature.flag == "post_sled_runner":
@@ -181,7 +193,8 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		relay.name = "MailRelay"
 		add_child(relay)
 	if route.has("weir") and not GameManager.has_story_flag(route.weir.flag):
-		preload("res://scripts/patrol/PostBuffer.gd").new().fit(self, route.weir.seat, 1.0, route.weir.flag)
+		preload("res://scripts/patrol/PostBuffer.gd").new().fit(
+				self, route.weir.seat, route.weir.get("side", 1.0), route.weir.flag)
 	if route.has("answer"):
 		_wire_answer(route.answer)
 	if route.has("rim"):
@@ -332,8 +345,8 @@ func _lantern(x: float, height: float, reverse := false) -> Sprite2D:
 	return post
 
 
-# Two switches send the rider back downhill. The first answer stays in
-# the camera; the last is at the foot of the hoist, not on the upper road.
+# The first lamp answers in view of the switch. The final one marks the
+# foot of the lift or current, not the upper road.
 func _wire_answer(line: Dictionary) -> void:
 	var signal_lights: Array[Sprite2D] = []
 	for x in line.sills:
@@ -1008,6 +1021,8 @@ func _physics_process(dt: float) -> void:
 	if freight_velocity > 0.0 and is_instance_valid(dispatch):
 		_roll_sled(dt)
 	var here := to_local(rider.global_position)
+	if route.has("switchback"):
+		preload("res://scripts/patrol/FoldedPass.gd").trip(self, here)
 	for check in activities:
 		var delta: Vector2 = check.pos - here
 		if check.kind == "gust":

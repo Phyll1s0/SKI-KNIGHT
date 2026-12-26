@@ -25,7 +25,8 @@ func _init() -> void:
 		"summit_workshops.png",
 		"first_vault.webp",
 		"homeward_pairs.webp",
-		"mountain_wells.webp"
+		"mountain_wells.webp",
+		"tower_drives.webp"
 	])
 	tile = Spans.FOUNDRY
 	var chime_shore := trail(
@@ -245,28 +246,16 @@ func _init() -> void:
 		east_bearings, 2, lost_headroom, LEFT, "prism_throws", "", {"part": Parts.PRISM, "hint": "矿灯的光没落到井里。"}
 	)
 	connect_route(lost_headroom, RIGHT, tooth_cut, 4, "", "prism_from_below")
-	marked_pass(tooth_cut, ladle_yard, Arch.PIPES)
-	marked_pass(ladle_yard, gear_fall, Arch.GEAR)
-	marked_pass(gear_fall, clockwell, Arch.ICE)
-	connect_route(
-		clockwell,
-		RIGHT,
-		empty_cage,
-		3,
-		"foundry_test_note",
-		"shaft_cleared",
-		{"part": Parts.TONGUE, "hint": "校音台还没有回声。", "landmark": Arch.BELL}
-	)
-	connect_route(
-		empty_cage, 4, undertone, LEFT, "fault_reversed", "",
-		{"part": Parts.TONGUE, "hint": "吊钟不响，回链不转。", "landmark": Arch.PIPES}
-	)
-	marked_pass(undertone, strike_walk, Arch.BELL)
+	const Turns := preload("res://scripts/patrol/FoldedPass.gd")
+	Turns.bend(self, ladle_yard, tooth_cut, 1, Arch.PIPES, true)
+	connect_route(ladle_yard, LEFT, gear_fall, RIGHT, "", "", {"landmark": Arch.GEAR})
+	connect_route(gear_fall, LEFT, clockwell, RIGHT, "", "", {"landmark": Arch.ICE})
+	Turns.bend(self, strike_walk, undertone, -1, Arch.BELL, true)
 	marked_pass(strike_walk, upstroke, Arch.GEAR)
 	marked_pass(upstroke, drawbar, Arch.ICE)
 	connect_route(drawbar, 2, hammer_crypt, LEFT)
 	power(empty_cage, 4, "fault_reversed")
-	stop(
+	var bell := stop(
 		empty_cage,
 		1,
 		"chime",
@@ -367,6 +356,16 @@ func _init() -> void:
 	var rail: Dictionary = routes.hollow_rail
 	power(rail, 0, "ore_shift")
 	relief(rail, position(rail, 0), ladle_yard, base(ladle_yard, 2), "ore_shift", "乘梯", "ore_cage_ridden")
+	# Stay below the casing after tuning the bell. The old counterweight
+	# becomes a two-way ride home, not a loop every skier must climb.
+	var drum := trail("chain_drum", "井腰卷筒", Vector2(1.5, 2), 11,
+		[bend(Land.MORAINE, TORCH), bend(Land.TROUGH, WINCH, true),
+		bend(Land.TUNNEL, TORCH), bend(Land.BEND, DRUM, true)])
+	connect_route(clockwell, LEFT, drum, RIGHT, "foundry_test_note", "shaft_cleared",
+		{"part": Parts.TONGUE, "hint": "校音台还没有回声。", "landmark": Arch.BELL})
+	connect_route(drum, LEFT, undertone, RIGHT, "fault_reversed", "",
+		{"part": Parts.TONGUE, "hint": "吊钟不响，回链不转。", "landmark": Arch.PIPES})
+	twin_drive(drum, 2, bell, empty_cage, 4, "乘梯")
 	staff_paths(["EchoShell", "CinderMole", "ListeningBell"])
 	fit_side_bells()
 	preload("res://scripts/patrol/OreStair.gd").survey(self)

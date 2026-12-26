@@ -44,6 +44,7 @@ func _check_lines() -> void:
 		var book = source.new()
 		for room in book.routes.values():
 			_survey(room)
+			await _low_joints(room)
 			# The mail hoist adds a second way out, not a replacement
 			# for the three lamps on the original return climb.
 			if room.category == book.HIDDEN and (room.ports.size() == 1 or Lantern.POSTS.has(room.id)):
@@ -67,7 +68,7 @@ func _check_lines() -> void:
 					await _ride(room, way, 32)
 				if book.chapter == 2:
 					await _ride(room, way, 18, true)
-	_expect(lines == 56 and bridges == 11 and singers == 3, "main lines, ice spans and optional songs")
+	_expect(lines == 59 and bridges == 13 and singers == 3, "main lines, ice spans and optional songs")
 	_expect(replies == 12, "missing return lamps: %s" % replies)
 	_expect(spurs == Lines.SPURS.size(), "not all side rises have a hook")
 	_expect(sounded >= 7 and sealed == 40, "rhythm approaches and defended purses")
@@ -169,6 +170,61 @@ func _survey(room: Dictionary) -> void:
 					_expect(absf(guard.place.x-item.place.x) >= 4000, room.id + " breathing space at keeper")
 	if room.category == Hill.Book.MAIN:
 		_expect(here > 0, room.id + " unstaffed")
+
+
+# A capsule climbing into a thin one-way platform can bounce in place
+# indefinitely. Include flush joints and both sides of the glacial winch.
+func _low_joints(room: Dictionary) -> void:
+	for deck in room.decks:
+		if deck.has("balance") or deck.has("fracture"): continue
+		for end: Vector2 in [deck.surface[0], deck.surface[-1]]:
+			var gap := Land.foot(room.ground, end.x).y - end.y
+			var winch := false
+			for lift in room.lifts:
+				if absf(lift[1].x - end.x) < 970:
+					winch = true
+					break
+			if gap > (66.0 if winch else 42.0) or end.x < 500 or end.x > room.width - 500:
+				continue
+			for way in [1, -1]:
+				for run in [110, 440]:
+					await _lip(room, end.x, way, run)
+
+
+func _lip(room: Dictionary, x: float, way: int, run: float) -> void:
+	var hill := Hill.new()
+	hill.position = room.origin
+	hill.route = room
+	hill.ground = room.ground
+	hill.set_physics_process(false)
+	hill.set_process(false)
+	add_child(hill)
+	hill.add_child(Hill.snowline(Land.bedrock(room.ground)))
+	for deck in room.decks:
+		if deck.has("balance") or deck.has("fracture"): continue
+		var ledge := StaticBody2D.new()
+		Deck.install_deck(ledge, deck.surface)
+		hill.add_child(ledge)
+	var rider := Player.instantiate() as CharacterBody2D
+	Circuit.prepare_runner(rider)
+	rider.position = Land.foot(room.ground, x - way * run) + Vector2.UP * 25
+	hill.add_child(rider)
+	hill.rider = rider
+	await _frames(4)
+	var action := "move_right" if way > 0 else "move_left"
+	Input.action_press(action)
+	var bounces := 0
+	var grounded := true
+	for tick in 340:
+		if (rider.position.x - x) * way > 212: break
+		if grounded and not rider.is_on_floor(): bounces += 1
+		grounded = rider.is_on_floor()
+		await get_tree().physics_frame
+	Input.action_release(action)
+	_expect((rider.position.x - x) * way > 200 and bounces < 6,
+			"%s:%d trapped from %d px (dir=%d): at %s, bounced %d times" % [room.id, x, run, way, rider.position, bounces])
+	hill.queue_free()
+	await _frames(3)
 
 
 func _check_soffits(room: Dictionary) -> void:

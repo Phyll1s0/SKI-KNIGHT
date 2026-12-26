@@ -266,7 +266,11 @@ func _survey_ice() -> void:
 	const Bench := preload("res://scripts/systems/EastCirque.gd").BENCH
 	_check_join(Bench[3], Bench[4], "cirque_moraine")
 	var rime := preload("res://scripts/patrol/RimeBook.gd").new()
-	var bridges := 0
+	# Match each ice sheet to both snow banks. Flood Lamp has two
+	# distinct spans: the high line and a shorter switchback crossing.
+	var ridges := ["rime_tail", "horsehead", "shingle", "flood_lamp", "standpipe", "head_gate",
+			"wheel_loft", "spill_ice", "rime_flume", "vent_gorge", "loop_pool", "silt_mouth"]
+	var folds := ["flood_lamp"]
 	for room in rime.routes.values():
 		for deck in room.decks:
 			if room.id == "narrows" and deck.has("ferry"):
@@ -278,8 +282,16 @@ func _survey_ice() -> void:
 			_check_join(edge[0], edge[-1], room.id)
 			if room.id == "rime_tail":
 				print("PANE_HIGH ", room.id, " origin=", room.origin, " deck=", edge)
-			bridges += 1
-	_expect(bridges == 11, "all upper ice crossings surveyed")
+			var banks: Array = room.get("run", {}).get("banks", [])
+			if banks.size() == 2 and edge[0] == banks[0][-1] and edge[-1] == banks[1][0]:
+				_expect(room.id in ridges, "unexpected high crossing " + room.id)
+				ridges.erase(room.id)
+			else:
+				var turn: Dictionary = room.get("switchback", {})
+				_expect(room.id in folds and turn.get("glaze", false)
+					and edge[0] == turn.far[-1] and edge[-1] == turn.near[0], "unseated ice " + room.id)
+				folds.erase(room.id)
+	_expect(ridges.is_empty() and folds.is_empty(), "missing ice spans: " + str(ridges + folds))
 
 
 func _check_pockets(anchor: Vector2, width: float) -> void:

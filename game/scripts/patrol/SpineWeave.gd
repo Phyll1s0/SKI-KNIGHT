@@ -141,7 +141,7 @@ static func standard(wing, gate) -> void:
 	if not (continuing or port.get("homeward", false)) or port.deep:
 		return
 	var rail: PackedVector2Array = wing._support(port.place)
-	var way := -1.0 if port.place.x < 560.0 else 1.0
+	var way: float = port.get("turn", -1.0 if port.place.x < 560.0 else 1.0)
 	var foot := Land.foot(rail, clampf(port.place.x - way * 150, rail[0].x, rail[-1].x))
 	var height := 157.0 if continuing else 125.0
 	var flag := Sprite2D.new()

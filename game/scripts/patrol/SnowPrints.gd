@@ -85,6 +85,10 @@ static func panorama(route: Dictionary) -> Texture2D:
 		return _band(sheet, VISTAS[route.id][1], 2)
 	# Each atlas has one view per district, not one continuous skyline.
 	match route.sky:
+		"upper_stations.webp":
+			return _band(sheet, int(route.chapter == 5), 2)
+		"tower_drives.webp":
+			return _band(sheet, int(route.chapter == 4), 2)
 		"back_mountain_galleries.webp":
 			return _band(sheet, route.chapter - 1, 5)
 		"return_highlands.webp":

@@ -76,7 +76,7 @@ func _ready() -> void:
 				"returning":true, "deep":false, "coach":true
 			})
 	for path in book.routes.values():
-		if path.has("assignment") or path.has("fold") or path.has("vistas") or path.has("has_turnout"):
+		if path.has("assignment") or path.has("fold") or path.has("vistas") or path.has("has_turnout") or path.has("switchback"):
 			_frame_crossings(path)
 		sheets.append(path)
 		for connection in path.ports:
@@ -146,7 +146,7 @@ func _frame_crossings(path: Dictionary) -> void:
 					span = maxf(span, above + 305.0)
 	for site in path.ports + path.stops:
 		if site.has("target"):
-			if site.deep or site.has("return_line") or site.has("chute") or site.has("skylight"):
+			if site.deep or site.has("turn") or site.has("return_line") or site.has("chute") or site.has("skylight"):
 				continue
 		elif site.kind != "relay":
 			continue
@@ -163,6 +163,10 @@ func _frame_crossings(path: Dictionary) -> void:
 			for offset: float in [-410.0, 410.0]:
 				var bank := Land.foot(path.ground, foot.x + offset)
 				span = maxf(span, bank.y - foot.y + margin)
+	if path.has("switchback"):
+		var trace: Dictionary = path.switchback
+		overlooks.append(Land.foot(trace.near, trace.heel.x))
+		span = maxf(span, 576)
 	if not overlooks.is_empty():
 		path.overlooks = overlooks
 		path.zoom = clampf(720.0 / span, 0.87, 1.5)
@@ -197,8 +201,11 @@ func _physics_process(delta: float) -> void:
 		$Player/Camera2D.position = approach * focus
 	elif is_instance_valid(active) and active.route.has("overlooks"):
 		var camera := $Player/Camera2D as Camera2D
-		camera.position = _look_uphill(active.to_local(_player.global_position),
-				active.route.overlooks, camera.get_viewport_rect().size.y / (2.0 * camera.zoom.y))
+		var at := active.to_local(_player.global_position)
+		camera.position = _look_uphill(at, active.route.overlooks,
+				camera.get_viewport_rect().size.y / (2.0 * camera.zoom.y))
+		if active.route.has("switchback"):
+			camera.position += preload("res://scripts/patrol/FoldedPass.gd").overlook(active.route.switchback, at)
 	if (
 		_pending_berth
 		and not SceneManager.is_world_input_blocked()
@@ -231,6 +238,10 @@ func _refresh_room_membership() -> void:
 	var from_right := x > active.view.size.x - Land.PAD
 	if from_right or x < Land.PAD:
 		_player.face_passage_exit(from_right)
+	elif active.route.has("switchback"):
+		var trace: Dictionary = active.route.switchback
+		if absf(x - trace.door.x) < 180:
+			_player.face_passage_exit(trace.side < 0)
 	get_node("HUD/Minimap").refresh()
 	_pending_berth = true
 

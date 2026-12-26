@@ -129,8 +129,9 @@ func _draw() -> void:
 		return
 	# A single contour from the valley to the patrol gate and up onto
 	# the high loop. Each half keeps the orientation of its local chart.
-	var lower := Rect2(64, 228, 556, 260)
-	var upper := Rect2(660, 55, 498, 299)
+	var down := act == 4
+	var lower := Rect2(64, 73 if down else 228, 556, 260)
+	var upper := Rect2(660, 200 if down else 55, 498, 299)
 	var a := _fit(_spread[0].ridge, lower)
 	var b := _fit(_spread[1].ridge, upper)
 	var base: Vector2 = a * Chart.station(_spread[0].ridge[-1])
@@ -140,8 +141,8 @@ func _draw() -> void:
 			Vector2(neck, crest.y), crest]), 28.0)
 	Ink.PROFILE.stroke(self, line, Ink.PROFILE.SHADE, 7.5)
 	Ink.PROFILE.stroke(self, line, Chart.GOLD, 2.6)
-	_impression(_spread[0], a, Vector2(213, 104))
-	_impression(_spread[1], b, Vector2(927, 438))
+	_impression(_spread[0], a, Vector2(213, 438 if down else 104))
+	_impression(_spread[1], b, Vector2(927, 104 if down else 438))
 	_tabs.clear()
 	if acts.size() < 2:
 		return

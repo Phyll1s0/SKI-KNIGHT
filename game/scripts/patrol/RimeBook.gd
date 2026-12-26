@@ -23,7 +23,8 @@ func _init() -> void:
 		"return_highlands.webp",
 		"first_vault.webp",
 		"ice_cave_painterly_backdrop.png",
-		"mountain_wells.webp"
+		"mountain_wells.webp",
+		"upper_stations.webp"
 	])
 	tile = Spans.ICE
 	var rime_tail := trail(
@@ -102,7 +103,7 @@ func _init() -> void:
 			bend(Land.FAN, SHEPHERD),
 			bend(Land.BOWL, TRAVERSE),
 			bend(Land.TWIN, HEADWIND, true),
-			bend(Land.TUNNEL, SPUR),
+			bend(Land.TUNNEL, SPUR, true),
 			bend(Land.SPRING, DRUM)
 		],
 		MAIN
@@ -130,7 +131,9 @@ func _init() -> void:
 		0,
 		[
 			bend(Land.MORAINE, SHEPHERD, true),
-			bend(Land.SWITCH, WINCH),
+			# Board on the high eastern shoulder. Facing the winch into
+			# that slope left an 8 px lip that caught westbound skis.
+			bend(Land.SWITCH, WINCH, true),
 			bend(Land.CREVASSE, RUSH),
 			bend(Land.WEIR, GUST),
 			bend(Land.MEADOW, FIR),
@@ -220,21 +223,10 @@ func _init() -> void:
 	connect_route(horsehead, RIGHT, shingle, LEFT)
 	connect_route(shingle, RIGHT, flood_lamp, LEFT)
 	connect_route(flood_lamp, 4, lamp_well, LEFT)
-	connect_route(flood_lamp, RIGHT, standpipe, LEFT)
-	connect_route(standpipe, RIGHT, head_gate, LEFT)
-	# The dry wheel and the return port share a sightline. After the
-	# upper gate opens, the skier can see the hub turn from the sill.
-	connect_landings(
-		head_gate,
-		position(head_gate, RIGHT),
-		horsehead,
-		base(horsehead, 1, 0.655),
-		"rime_inlet",
-		"rime_valley_return",
-		{"hint": "入水的闸叶没动。"}
-	)
-	connect_route(horsehead, 0, spill_ice, LEFT, "rime_raised", "", {"hint": "水痕已经干了。"})
-	connect_route(spill_ice, RIGHT, rime_flume, LEFT)
+	const Turns := preload("res://scripts/patrol/FoldedPass.gd")
+	Turns.bend(self, flood_lamp, standpipe, 1, -1)
+	connect_route(standpipe, LEFT, head_gate, RIGHT)
+	Turns.bend(self, spill_ice, rime_flume, -1, -1)
 	connect_route(rime_flume, RIGHT, vent_gorge, LEFT)
 	connect_route(vent_gorge, RIGHT, loop_pool, LEFT)
 	connect_route(
@@ -248,12 +240,12 @@ func _init() -> void:
 	loop_pool.loft = position(loop_pool, 2)
 	# Missing the bridge is recoverable from below. The eddy only
 	# catches a jump; it never fires a passing skier into the air.
-	var eddy := Land.foot(head_gate.ground, head_gate.loft.x - 186)
+	var eddy := Land.foot(head_gate.ground, head_gate.loft.x + 186)
 	head_gate.drafts.append([eddy, Vector2(eddy.x, head_gate.loft.y + 31)])
-	head_gate.weir = {"seat": eddy, "flag": "rime_inlet"}
+	head_gate.weir = {"seat": eddy, "flag": "rime_inlet", "side": -1.0}
 	loop_pool.weir = {"seat": loop_pool.sections[2].lower, "flag": "rime_balanced"}
 	stop(rime_tail, 2, "medicine", "flume_spare")
-	stop(
+	var lever := stop(
 		horsehead,
 		1,
 		"valve",
@@ -277,7 +269,7 @@ func _init() -> void:
 		"半只绒手套",
 		{"story": Letters.TEXT.lamp_glove, "prop": Fittings.PACK}
 	)
-	stop(standpipe, 4, "guard", "rime_pipe_watch", "", {"actor": "GlacierGuard", "at": 0.325})
+	stop(standpipe, 4, "guard", "rime_pipe_watch", "", {"actor": "GlacierGuard", "at": 0.675})
 	stop(standpipe, 4, "relic", "rime_gauge", "", {"camp": true})
 	stop(
 		head_gate,
@@ -327,6 +319,13 @@ func _init() -> void:
 
 	run_home("red_flume", "赤砂水道", Vector2(1.52, 4.47), "rill_race", "press_gate", "shingle", 4,
 		[bend(Land.WEIR, BRIDGE), bend(Land.BEND, GLIDE)])
+	var wheel := trail("wheel_loft", "上槽水轮", Vector2(1.5, 2), 10,
+		[bend(Land.KNEE, POSTS, true), bend(Land.TROUGH, WINCH, true),
+		bend(Land.TUNNEL, TORCH), bend(Land.MEADOW, GLIDE, true)])
+	connect_route(head_gate, LEFT, wheel, RIGHT, "rime_inlet", "rime_valley_return",
+		{"hint": "入水的闸叶没动。"})
+	connect_route(wheel, LEFT, spill_ice, RIGHT, "rime_raised", "", {"hint": "水痕已经干了。"})
+	twin_drive(wheel, 2, lever, horsehead, 0, "乘梯")
 	staff_paths(["IceCat", "SwitchbackScout", "SkyWatch"])
 	fit_side_bells()
 
