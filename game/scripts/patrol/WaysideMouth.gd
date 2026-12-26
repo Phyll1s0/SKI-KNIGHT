@@ -84,11 +84,10 @@ func _ready() -> void:
 		light.set_shader_parameter("returning", back)
 		if back:
 			arch.self_modulate *= Color(0.72, 0.82, 0.94)
-		if chapter == 3:
-			side.lamps.append(self)
-	elif (chapter == 0 and door.connection.get("spine", false)) or arch.texture == ABBEY:
+	elif (chapter == 0 and door.connection.get("spine", false)) or arch.texture == ABBEY \
+			or (Prints.VISTAS.has(door.connection.target) and not door.connection.deep):
 		_post_view(side.book.routes, door.connection.target)
-	elif chapter == 3:
+	if chapter == 3:
 		side.lamps.append(self)
 
 
@@ -132,6 +131,8 @@ func _post_view(routes: Dictionary, target: String) -> void:
 		# Shader samplers see the whole sheet, not AtlasTexture.region.
 		if view is AtlasTexture:
 			horizon = view.region.get_center() / view.atlas.get_size()
+			if Prints.VISTAS.has(target):
+				horizon.x = Prints.VISTAS[target][2]
 			light.set_shader_parameter("view_span", view.region.size / view.atlas.get_size())
 			view = view.atlas
 	light.set_shader_parameter("destination", view)

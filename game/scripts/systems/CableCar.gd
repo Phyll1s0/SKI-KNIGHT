@@ -24,6 +24,8 @@ const WHEEL_RADIUS := 23.0
 @export var postal_hoist := false
 @export var shore_winch := false
 var wait_for_release := false
+var wait_for_exit := false
+var _arrived := false
 var _boarded := 0.0
 var _elapsed := 0.0
 var _recalled := false
@@ -59,8 +61,16 @@ func _physics_process(delta: float) -> void:
 		_stations_seated = true
 	if not _active:
 		return
+	if _arrived:
+		# An arriving passenger is not another call. Leave the car, jump,
+		# or make a fresh brake press to ask for the return journey.
+		var passenger := get_tree().get_first_node_in_group("player") as CharacterBody2D
+		if not is_instance_valid(passenger) or not _on_deck(passenger) or Input.is_action_just_pressed("brake"):
+			_arrived = false
 	if _wait > 0.0:
 		_wait -= delta
+		return
+	if _arrived:
 		return
 
 	if await_rider and (_dir > 0 or two_way_call) and _elapsed == 0.0:
@@ -98,6 +108,7 @@ func _physics_process(delta: float) -> void:
 	if _shaft:
 		_shaft.queue_redraw()
 	if _elapsed >= duration:
+		_arrived = wait_for_exit and not _recalled
 		_wait = minf(wait_time,0.18) if _recalled else wait_time
 		_recalled = false
 		_dir *= -1.0
@@ -106,11 +117,14 @@ func _physics_process(delta: float) -> void:
 		if _lantern:
 			_lantern.self_modulate = Color("#acbdca")
 
-func _ready_to_depart(rider: CharacterBody2D, delta: float) -> bool:
+func _on_deck(rider: CharacterBody2D) -> bool:
 	var offset := rider.global_position - global_position
 	var half_deck: Vector2 = $Col.shape.size * $Col.global_scale.abs() * 0.5
-	var aboard := rider.is_on_floor() and absf(offset.x) < half_deck.x - 4.0 \
-		and absf(offset.y + half_deck.y + 24.0) < 7.0 and absf(rider.velocity.x) < 85.0
+	return rider.is_on_floor() and absf(offset.x) < half_deck.x - 4.0 \
+		and absf(offset.y + half_deck.y + 24.0) < 7.0
+
+func _ready_to_depart(rider: CharacterBody2D, delta: float) -> bool:
+	var aboard := _on_deck(rider) and absf(rider.velocity.x) < 85.0
 	# The spillway buffer can stop the skis while the rider still holds
 	# forward. Don't carry that input over the low rail as the deck rises.
 	if wait_for_release and not Input.is_action_pressed("brake"):

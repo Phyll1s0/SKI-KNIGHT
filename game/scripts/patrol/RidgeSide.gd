@@ -72,6 +72,12 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		# Keep the vault of the cavern in view even on the valley floor.
 		sky_margin = Vector2(395, 55)
 		sky.modulate = Color("#94c0da")
+	if Prints.VISTAS.has(route.id):
+		# Leave the crowns of the pendulum, kites and sighting rings visible.
+		sky_margin = Vector2(300, 34)
+		if route.id in ["two_meridians", "sky_stair"]:
+			# Push the distant rings and sails behind their working counterparts.
+			sky.modulate = Color("#91a6c9")
 	if book.chapter == 1 and route.id in ["sled_shop", "post_incline"]:
 		sky.modulate = Color("#94acc4")
 	add_child(sky)
@@ -93,6 +99,8 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	add_child(floor_body)
 	_lowlands.append(ground)
 	for deck in route.decks:
+		if deck.has("balance"):
+			continue # The hanging step gains a collider when its chain settles.
 		if deck.has("ferry"):
 			preload("res://scripts/patrol/FrozenFerry.gd").install(self, rider, deck, route.name)
 		elif deck.has("fracture"):
@@ -125,6 +133,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		if crossing:
 			car.speed = 626.0
 			car.upper_station_offset = 112.0
+			car.wait_for_exit = route.id == "lantern_crane"
 		elif not shore:
 			# Both legs need snow. The first ray hit at 132 px can leave
 			# the near foot hanging over the 98 px shaft.
@@ -140,7 +149,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 			GameManager.story_flag_changed.connect(sync)
 			_steer_air(pair[2], GameManager.has_story_flag(pair[2]), draft, pair[2])
 	for port in route.ports:
-		if not port.has("coach") and not port.has("tram") and not port.has("vent"):
+		if not port.has("coach") and not port.has("tram") and not port.has("vent") and not port.has("instrument"):
 			_buttress(port)
 		var gate := Door.instantiate()
 		gate.set_script(Gate)
@@ -151,7 +160,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		gate.circuit = world
 		add_child(gate)
 		gates[port.target] = gate
-		if (book.chapter in [1, 2] and route.category == Book.MAIN) or book.chapter == 3:
+		if (book.chapter in [1, 2] and route.category == Book.MAIN) or (book.chapter == 3 and not port.has("instrument")):
 			preload("res://scripts/patrol/PostBuffer.gd").at_door(self, gate)
 	for feature in route.stops:
 		_place(feature)
@@ -189,6 +198,9 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 					attach_load(task)
 	Depth.dress(self, rider, route, book.chapter, activities, _under_cover())
 	District.dress(self, cutaway.material)
+	preload("res://scripts/patrol/SideContours.gd").dress(self)
+	if route.id == "blue_log":
+		preload("res://scripts/patrol/OreStair.gd").mount(self)
 	preload("res://scripts/patrol/Cornice.gd").build(self)
 	_process(0.0)
 
@@ -235,7 +247,7 @@ func _dress_upper_span() -> void:
 
 func _build_sill(deck: Dictionary) -> void:
 	var rail := _rail("Sill", Array(deck.surface), deck.tile)
-	if route.id == "fir_line" or deck.has("fast"):
+	if route.id == "fir_line" or deck.has("fast") or deck.has("fold"):
 		shelves[-1] = Snow.cornice(rail, 245.0, 72.0)
 	Snow.trim_overhang(shelves[-1], rail, ground)
 
@@ -381,7 +393,7 @@ func _steer_air(key: String, opened: bool, flow: Area2D, required: String) -> vo
 
 
 func _under_cover() -> bool:
-	if route.has("print"):
+	if route.has("print") or route.id == "two_meridians":
 		return false
 	if route.id in ["lamp_well", "blue_transom", "horsehead", "lee_breach", "window_return",
 			"wind_vane_room", "clockwell", "ring_seat"]:

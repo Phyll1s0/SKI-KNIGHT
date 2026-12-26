@@ -353,6 +353,10 @@ func _court(x: int, room: String, actor: String, flag: String) -> bool:
 		return false
 	var purse := GameManager.gold
 	var reward: int = {"star_vault":33, "wind_chapel":56, "chain_crucible":80, "crown_sanctum":110}[room]
+	# Only the first three keepers teach a technique. Resolve the reward
+	# before the optional second duel and the asynchronous room change.
+	var lesson: String = {"star_vault":"平行式", "wind_chapel":"后空翻",
+		"chain_crucible":"卡宾", "crown_sanctum":""}[room]
 	if room == "star_vault":
 		await _duel()
 	else:
@@ -396,8 +400,8 @@ func _court(x: int, room: String, actor: String, flag: String) -> bool:
 	await _stop_at(2580 if room == "star_vault" else 2950)
 	await _tap(KEY_F)
 	await _frames(20)
-	if room != "crown_sanctum":
-		await _watch_upgrade({"star_vault":"平行式", "wind_chapel":"后空翻", "chain_crucible":"卡宾"}[room])
+	if not lesson.is_empty():
+		await _watch_upgrade(lesson)
 	await _frames(50 if room == "wind_chapel" else 55)
 	_expect(GameManager.current_room_id != room, "the defeated keeper releases " + room)
 	_expect(not get_tree().has_group("story_echo"), "the keeper's voice does not follow through the door")

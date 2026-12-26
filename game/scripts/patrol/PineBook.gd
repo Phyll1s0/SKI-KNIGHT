@@ -435,9 +435,45 @@ func _init() -> void:
 		"大钟送我出门，小钟喊我回头。大钟又响，我才走。")
 	staff_paths(["SnowmanSoldier", "ConeRoller"])
 	fit_side_bells()
+	_branches_above_the_post()
 
 	run_home("lantern_pitch", "灯火滑槽", Vector2(0.54, 1.56), "cedar_wax", "long_wick", "timber_cut", 6,
 		[bend(Land.SLIP, RUSH), bend(Land.MEADOW, DRUM)])
+
+
+func _branches_above_the_post() -> void:
+	const Cuts := preload("res://scripts/patrol/SideContours.gd")
+	# The bag is the ticket. The empty platform in the culvert cannot send
+	# a player upstream, and the unmarked hatch still works in either direction.
+	var pit: Dictionary = routes.mail_pit
+	pit.siding = Cuts.shelf(pit, Spans.POST, PackedVector2Array([
+		Vector2(9465, 703), Vector2(9710, 684), Vector2(10350, 684),
+		Vector2(10710, 753), Vector2(11180, 860)]))
+	var platform := Land.foot(pit.siding, 9730)
+	var culvert: Dictionary = routes.bore_round
+	var car := _connection(pit, platform, culvert, Land.foot(culvert.ground, 1335), "take_canvas")
+	car.tram = true
+	car.hint = "邮袋还没上车。"
+	pit.exits[-1].kind = "shortcut"
+	pit.exits[-1].concealed_valve = true
+	pit.vistas = PackedVector2Array([platform])
+
+	# Take the empty basket uphill, then choose the timber yard or the
+	# descending rail back into the original saw run. No automatic pickup.
+	var pine: Dictionary = routes.lantern_crane
+	var yard: Dictionary = routes.resin_stacks
+	var top := Vector2(14880, 554)
+	pine.lifts.append([Land.foot(pine.ground, 14020), top])
+	pine.crane_run = Cuts.shelf(pine, Spans.TIMBER, PackedVector2Array([
+		top + Vector2.RIGHT * 99, Vector2(15570, 549), Vector2(15950, 624),
+		Vector2(16650, 893), Vector2(17010, 858)]))
+	var landing := Land.foot(pine.crane_run, 15570)
+	pine.vistas = PackedVector2Array([top, landing, Land.foot(pine.crane_run, 15950)])
+	connect_landings(pine, landing, yard, Land.foot(yard.ground, 11125), "", "pine_cable_back")
+	for room in [pine, yard]:
+		room.ports[-1].facade = Arch.POST
+		room.exits[-1].kind = "shortcut"
+
 
 func _fir_crossings(edge: Dictionary) -> void:
 	# A missed jump drops onto the log run. Neither line changes the

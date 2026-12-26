@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/OreStairAudit.gd" id="script"]
+
+[node name="OreStairAudit" type="Node2D"]
+script = ExtResource("script")

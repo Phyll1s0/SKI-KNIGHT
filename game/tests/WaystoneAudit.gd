@@ -65,6 +65,15 @@ func _threshold(map, lane: Dictionary, gate: Dictionary) -> void:
 	var label: String = lane.id + " to " + gate.target
 	ports += 1
 	_outside(hill, gate.place, Vector2(178, 134), label)
+	if Prints.VISTAS.has(gate.target) and gate.has("facade"):
+		var view := Prints.panorama(map.book.routes[gate.target]) as AtlasTexture
+		var light: ShaderMaterial = door.mouth.light
+		var focus: Vector2 = light.get_shader_parameter("sight")
+		var span: Vector2 = light.get_shader_parameter("view_span")
+		var pane := Rect2(focus - span * Vector2(0.16, 0.32), span * Vector2(0.32, 0.64))
+		var band := Rect2(view.region.position / view.atlas.get_size(), view.region.size / view.atlas.get_size())
+		_check(view.atlas == light.get_shader_parameter("destination") and band.encloses(pane),
+				label + " keeps its glimpse inside the far valley")
 	if gate.has("facade"):
 		facades += 1
 		var far: Dictionary = map.book.routes[gate.target]
@@ -395,7 +404,7 @@ func _instrument(id: String, bench) -> void:
 	_check(meter.drive == Vector2.ZERO and meter.focus == 0.0, id + " cleared")
 
 
-func _check_post_room(hill, seen: Dictionary) -> void:
+func _check_panorama(hill, seen: Dictionary) -> void:
 	var sky := hill.sky as Sprite2D
 	var scene := sky.texture as AtlasTexture
 	var id: String = hill.route.id
@@ -541,6 +550,7 @@ func _check_flights(hill) -> void:
 
 func _run() -> void:
 	var post_rooms := {}
+	var vistas := {}
 	var paired_views := 0
 	var cables := 0
 	TrailOptions.values.titles = false
@@ -577,7 +587,9 @@ func _run() -> void:
 				_check_assignment(map.book, map.active, skies[lane.id])
 			if lane.id in ["pine_cellar", "kerf", "lantern_room", "mail_pit", "sap_kiln"]:
 				_check(map.active._under_cover(), lane.id + " cover")
-				_check_post_room(map.active, post_rooms)
+				_check_panorama(map.active, post_rooms)
+			if Prints.VISTAS.has(lane.id):
+				_check_panorama(map.active, vistas)
 			if lane.sky == "pump_hall.webp" and not lane.has("print") and lane.category != map.book.DESCENT:
 				var strip := map.active.sky.texture as AtlasTexture
 				_check(strip != null and strip.filter_clip, lane.id + " crops the lake panorama")
@@ -616,6 +628,7 @@ func _run() -> void:
 		for i in 3:
 			await get_tree().physics_frame
 	_check(post_rooms.size() == 5, "five distinct interiors on the cedar route")
+	_check(vistas.size() == Prints.VISTAS.size() and vistas.size() >= 10, "distinct branch panoramas")
 	_check(paired_views > 0 and cables > 0, "survey paired views and high cables")
 	print("PAIRED_VIEWS ", paired_views, " CABLES ", cables)
 	_check(sheltered_flights > 0, "no guarded crossings")

@@ -369,6 +369,7 @@ func _init() -> void:
 	relief(rail, position(rail, 0), ladle_yard, base(ladle_yard, 2), "ore_shift", "乘梯", "ore_cage_ridden")
 	staff_paths(["EchoShell", "CinderMole", "ListeningBell"])
 	fit_side_bells()
+	preload("res://scripts/patrol/OreStair.gd").survey(self)
 
 # The return chain rises gently from the bell and feeds the existing bridge.
 # A missed boarding leaves the original two flag gates below unobstructed.

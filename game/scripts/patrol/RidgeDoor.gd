@@ -2,7 +2,11 @@ extends "res://scripts/systems/RescueDoor.gd"
 
 const Wayside := preload("res://scripts/patrol/WaysideMouth.gd")
 const Prints := preload("res://scripts/systems/SignalArch.gd")
+const Art := preload("res://scripts/patrol/SpurLandmark.gd")
+const Lamp := preload("res://scripts/systems/PassLantern.gd")
 var arch: Sprite2D
+var fixture: Polygon2D
+var reflected: PointLight2D
 var carriage: Node2D
 var connection: Dictionary
 var circuit: Node2D
@@ -20,8 +24,17 @@ func _ready() -> void:
 	timber_hatch = circuit.encounter_chapter in [1, 3, 4]
 	return_mark = connection.returning or connection.has("downhill")
 	depth_marks = 0 if connection.deep else (2 if connection.get("spine", false) else 1)
+	if connection.has("instrument"):
+		passage_verb = {Art.SPRING: "穿过", Art.KITE: "乘风", Art.VOTIVE: "穿过"}[connection.instrument]
+		var wing := get_parent()
+		fixture = Art.plant(wing, wing._support(position), position.x, connection.instrument)
+		var tint := Lamp.BLUE if connection.instrument == Art.SPRING else Lamp.AMBER
+		reflected = Lamp.spill(fixture, Vector2(0, -70), Vector2(237, 232), tint, 0.78)
 	super._ready()
-	if connection.has("tram"):
+	if fixture:
+		mouth.hide()
+		$Bell.hide()
+	elif connection.has("tram"):
 		mouth.hide()
 		$Bell.hide()
 		passage_verb = "乘邮车"
@@ -80,6 +93,9 @@ func _unmarked() -> TrailProp:
 
 func _refresh() -> void:
 	super._refresh()
+	if fixture:
+		fixture.modulate = Color("#8297ac") if locked() else Color.WHITE
+		reflected.enabled = not locked()
 	if is_instance_valid(carriage):
 		carriage.power(not locked())
 	if connection.has("vent"):
@@ -99,7 +115,7 @@ func _refresh() -> void:
 
 
 func can_focus() -> bool:
-	return visible and not (connection.has("skylight") and locked()) and super.can_focus()
+	return visible and not ((fixture or connection.has("skylight")) and locked()) and super.can_focus()
 
 
 func use_focused() -> void:
