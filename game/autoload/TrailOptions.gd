@@ -1,11 +1,19 @@
 extends Node
 
+# macOS can still report the old mode for several draws after set_mode.
+# Serialize requests; a second click changes the desired state, not the
+# transition already in flight. A green-button change needs no new request.
+const WINDOW_GRACE_MS := 3500
+signal fullscreen_changed(active: bool)
+
 const FILE := "user://trail_settings.cfg"
 const MIX := {"music":"Score", "effects":"Trail", "combat":"Combat"}
 const DEFAULTS := {"snow":true, "titles":true, "fullscreen":false, "music":100.0,
 	"effects":100.0, "combat":50.0, "deadzone":0.15, "steady_brake":false, "long_edge":false, "input_hints":false}
 var values := DEFAULTS.duplicate()
 var _write_delay := Timer.new()
+var _requested_mode := -1
+var _wait_until := 0
 
 func _ready() -> void:
 	_write_delay.one_shot = true
@@ -23,6 +31,7 @@ func _ready() -> void:
 	if settings.load(FILE) == OK:
 		values = _preferences(settings)
 	for key in values: _apply(key)
+	_track_window()
 
 func _shape_mix() -> void:
 	const CEILING := -2.0
@@ -91,6 +100,63 @@ func _apply(key: String) -> void:
 			for action in ["move_left","move_right","ui_left","ui_right","ui_up","ui_down"]:
 				InputMap.action_set_deadzone(action,clampf(values.deadzone,0.05,0.5))
 		"fullscreen":
-			if DisplayServer.get_name() not in ["headless","web"] and not OS.has_feature("web"):
-				var mode := DisplayServer.WINDOW_MODE_FULLSCREEN if values.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
-				if DisplayServer.window_get_mode()!=mode: DisplayServer.window_set_mode(mode)
+			fullscreen_changed.emit(values.fullscreen)
+			_apply_window()
+
+
+func _track_window() -> void:
+	if not _has_window():
+		return
+	var watch := Timer.new()
+	watch.process_mode = Node.PROCESS_MODE_ALWAYS
+	watch.ignore_time_scale = true
+	watch.wait_time = 0.25
+	watch.timeout.connect(refresh_window)
+	add_child(watch)
+	watch.start()
+
+
+func _has_window() -> bool:
+	return not OS.has_feature("web") and DisplayServer.get_name() not in ["headless", "web"]
+
+
+func _window_mode() -> int:
+	return DisplayServer.window_get_mode()
+
+
+func _send_window_mode(active: bool) -> void:
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if active else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+func _fullscreen(mode: int) -> bool:
+	return mode in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+
+
+func _apply_window() -> void:
+	if not _has_window() or _requested_mode != -1 or _fullscreen(_window_mode()) == values.fullscreen:
+		return
+	_requested_mode = int(values.fullscreen)
+	_wait_until = Time.get_ticks_msec() + WINDOW_GRACE_MS
+	_send_window_mode(values.fullscreen)
+
+
+func refresh_window() -> void:
+	if not _has_window():
+		return
+	var mode := _window_mode()
+	if mode == DisplayServer.WINDOW_MODE_MINIMIZED:
+		return
+	var actual := _fullscreen(mode)
+	if _requested_mode != -1:
+		if int(actual) == _requested_mode:
+			_requested_mode = -1
+			if actual != values.fullscreen:
+				_apply_window()
+			return
+		if Time.get_ticks_msec() < _wait_until:
+			return
+		_requested_mode = -1
+	if values.fullscreen != actual:
+		values.fullscreen = actual
+		fullscreen_changed.emit(actual)
+		_write()
