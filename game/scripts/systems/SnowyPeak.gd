@@ -7,6 +7,8 @@ const _MAP_VISUAL_HELPER := preload("res://scripts/systems/MapVisualHelper.gd")
 const _WIND_COLUMN_SCENE := preload("res://scenes/systems/WindColumn.tscn")
 const _SUMMIT_SURFACE_TEXTURE := "res://assets/generated/terrain/summit_dawn_surface.png"
 const Slate := preload("res://scripts/systems/WindwardSlate.gd")
+const Fields := preload("res://scripts/systems/UpperSnowfields.gd")
+const Patch := Fields.Patch
 const _MAP_WIDTH := 8000.0
 
 @export var peak_wind_force: float = 160.0    # Zone1-3 极风
@@ -68,6 +70,7 @@ func _ready() -> void:
 	_ensure_final_boss_arena_layout()
 	_ensure_descent_route_options()
 	preload("res://scripts/systems/AlpineExposure.gd").install(self)
+	_lay_peak_snow()
 	_ensure_descent_status_ui()
 	_ensure_final_ending_visuals()
 	_configure_final_boss_flow()
@@ -335,7 +338,6 @@ func _ensure_descent_route_options() -> void:
 func _dress_homeward(routes: Node2D) -> void:
 	const Depth := preload("res://scripts/patrol/PassDepth.gd")
 	const Bell := preload("res://scripts/patrol/ClimbBell.gd")
-	const Wake := preload("res://scripts/patrol/TrailWake.gd")
 	var home: PackedVector2Array = $HomewardRun/Profile.polygon.slice(0, -2)
 	var ribbon := PackedVector2Array(FLAG_WALK[0])
 	Bell.hang(routes, _player, ribbon, 5380, 1)
@@ -344,7 +346,34 @@ func _dress_homeward(routes: Node2D) -> void:
 	Depth.Cable.span(routes, _player, Vector2(6010,197), 880, false, 2)
 	Depth.Cable.span(routes, _player, Vector2(7030,696), 1070, false, 3)
 	Depth.along(routes, _player, 1, home, 5430, 8160, 86)
-	Wake.fit(routes, _player, home, 7160, Wake.SPRING)
+
+func _lay_peak_snow() -> void:
+	var snow := Fields.new(_player)
+	# Only the lower stair is glazed. The moon arch above it has its own
+	# wind lip, with a plain landing on either side of the doorway.
+	snow.cover(self, $SummitSpine/Profile.polygon.slice(0, -2), 1580, 2100, Patch.ICE)
+	snow.ridge(self, PackedVector2Array($MountainWell.route.runout), 2020)
+
+	var passage := $RescuePassage
+	snow.cover(passage, passage.floor_line, 810, 1960, Patch.ICE, false, 0)
+	snow.ridge(passage, Fields.profile($RescuePassage/Foldback), 1940, -1)
+	var rear := $RescuePassage/BackMountain
+	snow.cover(rear, rear.bed, 420, 1480, Patch.ICE)
+	snow.ridge(rear, PackedVector2Array(rear.route.decks[0]), 794)
+	var well := $MountainWell
+	snow.cover(well, PackedVector2Array(well.route.bed), 1080, 1680, Patch.ICE)
+	snow.ridge(well, PackedVector2Array(well.route.ledges[0]), 1480, -1)
+	snow.cover($SummitWorkshop, $SummitWorkshop.snow, 440, 1540, Patch.ICE)
+
+	# The lift landings separate the two glacial basins. The high route
+	# follows the actual ledges, not the valley beneath the flag walk.
+	var home: PackedVector2Array = $HomewardRun/Profile.polygon.slice(0, -2)
+	snow.cover(self, home, 4720, 5650, Patch.ICE)
+	snow.cover(self, home, 6200, 7300, Patch.ICE)
+	snow.ridge(self, home, 7160)
+	snow.ridge(self, Fields.profile($ShelfA), 5030)
+	snow.ridge($GeneratedDescentRoutes, PackedVector2Array(FLAG_WALK[0]), 5650)
+	snow.cover(self, Fields.profile($ShelfB), 6440, 7310, Patch.ICE, true)
 
 func _ensure_descent_status_ui() -> void:
 	if _descent_status_label != null:

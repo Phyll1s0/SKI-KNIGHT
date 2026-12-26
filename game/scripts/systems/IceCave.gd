@@ -4,6 +4,8 @@ extends "res://scripts/systems/BaseMap.gd"
 
 const _MAP_VISUAL_HELPER := preload("res://scripts/systems/MapVisualHelper.gd")
 const Span := preload("res://scripts/systems/TrailUnderpass.gd")
+const Fields := preload("res://scripts/systems/UpperSnowfields.gd")
+const Patch := Fields.Patch
 const _MINER := preload("res://scenes/enemies/CinderMole.tscn")
 const _CAVE_DARK_SURFACE := "res://assets/generated/terrain/cave_dark_labyrinth_surface.png"
 const _CAVE_FOREGROUND_TEXTURE := "res://assets/generated/foregrounds/ice_cave_lantern_foreground.png"
@@ -86,12 +88,84 @@ func _ready() -> void:
 	Traces.install(self, Traces.Pass.WELL)
 	_setup_noncombat_interaction()
 	preload("res://scripts/systems/AlpineExposure.gd").install(self)
+	_lay_cave_snow()
 	_ensure_dark_ambush_layout()
 	_configure_dark_ambush()
 	_configure_boss3_flow()
 	_ensure_cave_darkness_overlay()
 	if migrated_rest:
 		SaveSystem.save()
+
+func _lay_cave_snow() -> void:
+	var snow := Fields.new(_player)
+	# Leave a braking shoulder before the open melt shaft, and keep the
+	# ambush floor underneath and the letter on the far bank dry.
+	var seam := Fields.profile($SlopeDeepEntry)
+	seam.append_array(Fields.profile($FloorUpper).slice(1))
+	snow.cover(self, seam, 900, 1240, Patch.ICE)
+	var shelf := Span.slab_edge(self, "FloorMidC")
+	shelf.append_array(Fields.profile($CoreBridge).slice(1))
+	snow.cover(self, shelf, 2220, 3010, Patch.TRACK, true)
+	# The convex banks meet FloorDeepB at the two ends of its exposed flat.
+	var trough := _bank_edge($SlopeDeep2L/Col)
+	trough.append_array(_bank_edge($SlopeDeepSteepR/Col))
+	snow.cover(self, trough, 2490, 3050, Patch.ICE)
+
+	# Two wet hollows, separated by the prism door, the spring and the
+	# counterweight landing. The upper inspection walk stays out of the water.
+	var river := PackedVector2Array($UnderIceWorks.BED)
+	snow.cover($UnderIceWorks, river, 490, 1190, Patch.SLUSH, false, 0)
+	snow.cover($UnderIceWorks, river, 2360, 2820, Patch.SLUSH, false, 0)
+	snow.cover($UnderIceWorks, Fields.profile($UnderIceWorks/InspectionGallery),
+		1120, 1880, Patch.TRACK, true, 0)
+	var cast := PackedVector2Array($ChainFoundry.BED)
+	snow.cover($ChainFoundry, cast, 3650, 6000, Patch.TRACK)
+	snow.haul($ChainFoundry/ServiceWalk)
+	snow.cover($ChainFoundry, cast, 7030, 7660, Patch.ICE)
+
+	# The eastern drain lies beyond the basket. Its floor draws its own
+	# snow at z=0, unlike the suspended listening platforms above it.
+	var passage := $RescuePassage
+	snow.cover(passage, passage.floor_line, 1330, 2450, Patch.SLUSH, false, 0)
+	var rear := $RescuePassage/BackMountain
+	snow.cover(rear, rear.bed, 370, 1670, Patch.ICE)
+	var well := $MountainWell
+	snow.cover(well, PackedVector2Array(well.route.ledges[0]), 1160, 1650, Patch.SLUSH, true)
+	snow.cover($SummitWorkshop, $SummitWorkshop.snow, 645, 1510, Patch.SLUSH)
+	_lay_furnace_snow(snow)
+
+func _bank_edge(col: CollisionShape2D) -> PackedVector2Array:
+	var hull := Geometry2D.convex_hull((col.shape as ConvexPolygonShape2D).points)
+	var top := PackedVector2Array()
+	for i in range(1, hull.size()):
+		if hull[i].x > hull[i - 1].x:
+			if top.is_empty():
+				top.append(to_local(col.to_global(hull[i - 1])))
+			top.append(to_local(col.to_global(hull[i])))
+	return top
+
+func _lay_furnace_snow(snow: Fields) -> void:
+	# The sand tram and flue are dry alternatives to the two furnace sumps.
+	var canal := $CastingCanal
+	snow.cover(canal, canal.ground, 1780, 3410, Patch.SLUSH)
+	snow.cover(canal, canal.ground, 4510, 6280, Patch.SLUSH)
+	snow.haul($CastingCanal/Flue)
+	snow.haul($CastingCanal/Tram)
+	# The bell platform is a stopping place between two runs of tramway.
+	snow.haul($CastingCanal/ColdFlue, 6010, 6840)
+	snow.haul($CastingCanal/Flow)
+	snow.haul($CastingCanal/Drum, 1220)
+	for rail in [$CastingCanal/Cinders, $CastingCanal/Grate, $CastingCanal/Mould]:
+		snow.haul(rail)
+	var furnace := $Counterpoise
+	snow.cover(furnace, furnace.ground, 1700, 3540, Patch.SLUSH)
+	snow.cover(furnace, furnace.ground, 5550, 8660, Patch.TRACK)
+	# Follow both metal return lines, stopping short of the lift berths.
+	snow.haul($Counterpoise/Pewter, 620)
+	snow.haul($Counterpoise/Silver)
+	snow.haul($Counterpoise/Black, 2800, 3850)
+	snow.haul($Counterpoise/Copper, 8610, 9600)
+	snow.haul($Counterpoise/Tongs)
 
 func _connect_mine_shelter() -> void:
 	const Deck := preload("res://scripts/systems/SnowCrossing.gd")
