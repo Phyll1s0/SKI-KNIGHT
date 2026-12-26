@@ -92,7 +92,9 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	add_child(floor_body)
 	_lowlands.append(ground)
 	for deck in route.decks:
-		if deck.has("fracture"):
+		if deck.has("ferry"):
+			preload("res://scripts/patrol/FrozenFerry.gd").install(self, rider, deck, route.name)
+		elif deck.has("fracture"):
 			_patch_ice(deck.surface)
 		else:
 			_build_sill(deck)
