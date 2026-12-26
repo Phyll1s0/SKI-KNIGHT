@@ -28,10 +28,8 @@ func _run() -> void:
 			_line(Patch.SLUSH, [Vector2(580, 1310), Vector2(765, 1395), Vector2(1010, 1480)])
 			_line(Patch.TRACK, [Vector2(3750, 1520), Vector2(4770, 1680), Vector2(5800, 1703)])
 			_line(Patch.ICE, [Vector2(2640, 1080), Vector2(2800, 1080), Vector2(3000, 888)])
-			var canal := map.get_node("CastingCanal") as Node2D
-			_line(Patch.SLUSH, [canal.to_global(Vector2(4930, 2157)), canal.to_global(Vector2(5600, 2179))])
-			_line(Patch.TRACK, [canal.to_global(Vector2(4960, 1848)), canal.to_global(Vector2(5570, 1826))])
 			_clear([Vector2(1380, 490), Vector2(1450, 780), Vector2(2150, 1040), Vector2(3860, 780)])
+			_check_foundry(map)
 		else:
 			_line(Patch.ICE, [Vector2(1640, 746), Vector2(1840, 741), Vector2(2030, 663)])
 			_line(Patch.ICE, [Vector2(4800, 809), Vector2(5120, 866), Vector2(5540, 791)])
@@ -46,6 +44,21 @@ func _run() -> void:
 	if failures.is_empty():
 		print("UPPER_SNOWFIELDS_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+
+func _check_foundry(map: Node2D) -> void:
+	var well := map.get_node("MountainWell") as Node2D
+	_line(Patch.SLUSH, [well.to_global(Vector2(1200, 649)), well.to_global(Vector2(1600, 624))])
+	var canal := map.get_node("CastingCanal") as Node2D
+	_line(Patch.SLUSH, [canal.to_global(Vector2(4930, 2157)), canal.to_global(Vector2(5600, 2179))])
+	_line(Patch.TRACK, [canal.to_global(Vector2(4960, 1848)), canal.to_global(Vector2(5570, 1826))])
+	_clear([canal.to_global(Vector2(1100, 1752)), canal.to_global(Vector2(5100, 1180))])
+	# The alloy train crosses three separate spans, with an open gap at each joint.
+	var foundry := map.get_node("Counterpoise") as Node2D
+	_line(Patch.TRACK, [foundry.to_global(Vector2(860, 1222)), foundry.to_global(Vector2(1220, 1160))])
+	_line(Patch.TRACK, [foundry.to_global(Vector2(2070, 1166)), foundry.to_global(Vector2(2240, 1190))])
+	_line(Patch.TRACK, [foundry.to_global(Vector2(3170, 1261)), foundry.to_global(Vector2(3630, 1142))])
+	_clear([foundry.to_global(Vector2(1645, 1147)), foundry.to_global(Vector2(2640, 1230))])
 
 
 func _line(kind: int, feet: Array) -> void:
@@ -82,6 +95,9 @@ func _check_survey(map: Node2D) -> void:
 			"missing snow face at " + str(field.global_position))
 		if host.name in [&"RescuePassage", &"UnderIceWorks", &"ServiceWalk"]:
 			_expect(_layer(field) >= _layer(host), "snow behind the floor of " + str(host.name))
+		if host.has_node("ExposedMountainside"):
+			_expect(_layer(field) > _layer(host.get_node("ExposedMountainside")),
+				"buried under the mountainside at " + str(field.global_position))
 		# Reject a face which crosses a physical gap or registers on another floor.
 		for x in range(ceili(west) + 4, floori(east), 37):
 			var p := host.to_global(Patch.Land.foot(field.bed, x))

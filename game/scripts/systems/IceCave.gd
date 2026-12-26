@@ -129,6 +129,8 @@ func _lay_cave_snow() -> void:
 	snow.cover(passage, passage.floor_line, 1330, 2450, Patch.SLUSH, false, 0)
 	var rear := $RescuePassage/BackMountain
 	snow.cover(rear, rear.bed, 370, 1670, Patch.ICE)
+	var well := $MountainWell
+	snow.cover(well, PackedVector2Array(well.route.ledges[0]), 1160, 1650, Patch.SLUSH, true)
 	snow.cover($SummitWorkshop, $SummitWorkshop.snow, 645, 1510, Patch.SLUSH)
 	_lay_furnace_snow(snow)
 
@@ -147,14 +149,23 @@ func _lay_furnace_snow(snow: Fields) -> void:
 	var canal := $CastingCanal
 	snow.cover(canal, canal.ground, 1780, 3410, Patch.SLUSH)
 	snow.cover(canal, canal.ground, 4510, 6280, Patch.SLUSH)
-	for rail in [$CastingCanal/Flue, $CastingCanal/Tram]:
-		snow.haul(rail)
-	# Carry ore across the roof, never across the three open jumps.
+	snow.haul($CastingCanal/Flue)
+	snow.haul($CastingCanal/Tram)
+	# The bell platform is a stopping place between two runs of tramway.
+	snow.haul($CastingCanal/ColdFlue, 6010, 6840)
+	snow.haul($CastingCanal/Flow)
+	snow.haul($CastingCanal/Drum, 1220)
 	for rail in [$CastingCanal/Cinders, $CastingCanal/Grate, $CastingCanal/Mould]:
 		snow.haul(rail)
 	var furnace := $Counterpoise
 	snow.cover(furnace, furnace.ground, 1700, 3540, Patch.SLUSH)
 	snow.cover(furnace, furnace.ground, 5550, 8660, Patch.TRACK)
+	# Follow both metal return lines, stopping short of the lift berths.
+	snow.haul($Counterpoise/Pewter, 620)
+	snow.haul($Counterpoise/Silver)
+	snow.haul($Counterpoise/Black, 2800, 3850)
+	snow.haul($Counterpoise/Copper, 8610, 9600)
+	snow.haul($Counterpoise/Tongs)
 
 func _connect_mine_shelter() -> void:
 	const Deck := preload("res://scripts/systems/SnowCrossing.gd")

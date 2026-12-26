@@ -14,9 +14,9 @@ func _init(skier: CharacterBody2D) -> void:
 # Both banks are measured in the host's survey, including the detached galleries.
 # Keep the whole grade in one contact, even across a change of pitch.
 func cover(host: Node2D, edge: PackedVector2Array, west: float, east: float, kind: int,
-		shallow := false, layer := -1) -> void:
+		runout := false, layer := -1) -> void:
 	assert(edge[0].x <= west and west < east and east <= edge[-1].x)
-	var field := Patch.place(host, rider, edge, (west + east) * 0.5, east - west, kind, shallow)
+	var field := Patch.place(host, rider, edge, (west + east) * 0.5, east - west, kind, runout)
 	field.z_index = layer
 
 
@@ -32,7 +32,7 @@ static func profile(deck: Deck) -> PackedVector2Array:
 
 # The furnace rails and timber bridges both use SnowCrossing.install_deck.
 # Each one-way face starts with the two ends of its skiable edge.
-func haul(rail: StaticBody2D) -> void:
+func haul(rail: StaticBody2D, west := -INF, east := INF) -> void:
 	var top := PackedVector2Array()
 	for face in rail.get_children():
 		if face is CollisionPolygon2D and face.one_way_collision:
@@ -41,4 +41,4 @@ func haul(rail: StaticBody2D) -> void:
 				top.append(line[0])
 			assert(top[-1].is_equal_approx(line[0]))
 			top.append(line[1])
-	cover(rail, top, top[0].x, top[-1].x, Patch.TRACK, true, 0)
+	cover(rail, top, maxf(west, top[0].x), minf(east, top[-1].x), Patch.TRACK, true, 0)
