@@ -197,7 +197,7 @@ script = ExtResource("ridge")
 stone = 2
 physics_material_override = SubResource("PM_upper_ice")
 rock_frame = Rect2(796,467,1304,620)
-profile = PackedVector2Array(0,0, 66,2, 143,14, 213,15, 288,-1, 330,-5)
+profile = PackedVector2Array(0,0, 66,2, 108,5, 253,5, 301,-3, 330,-5)
 valley_floor = PackedVector2Array(0,420, 91,283, 250,285, 330,290)
 
 [node name="MeltGalleryEast" type="StaticBody2D" parent="."]

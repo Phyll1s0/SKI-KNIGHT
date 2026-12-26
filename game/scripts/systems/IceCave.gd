@@ -102,10 +102,11 @@ func _lay_cave_snow() -> void:
 	# ambush floor underneath and the letter on the far bank dry.
 	var seam := Fields.profile($SlopeDeepEntry)
 	seam.append_array(Fields.profile($FloorUpper).slice(1))
-	snow.cover(self, seam, 900, 1240, Patch.ICE)
+	snow.cover(self, seam, 900, 1120, Patch.ICE)
 	var shelf := Span.slab_edge(self, "FloorMidC")
 	shelf.append_array(Fields.profile($CoreBridge).slice(1))
-	snow.cover(self, shelf, 2220, 3010, Patch.TRACK, true)
+	# The cage lands on the shelf. The rail begins after its apron.
+	snow.cover(self, shelf, 2610, 3010, Patch.TRACK, true)
 	# The convex banks meet FloorDeepB at the two ends of its exposed flat.
 	var trough := _bank_edge($SlopeDeep2L/Col)
 	trough.append_array(_bank_edge($SlopeDeepSteepR/Col))
@@ -120,7 +121,7 @@ func _lay_cave_snow() -> void:
 	snow.cover($UnderIceWorks, Fields.profile($UnderIceWorks/InspectionGallery),
 		1120, 1880, Patch.TRACK, true, 0)
 	var cast := PackedVector2Array($ChainFoundry.BED)
-	snow.cover($ChainFoundry, cast, 3650, 6000, Patch.TRACK)
+	snow.cover($ChainFoundry, cast, 3650, 5270, Patch.TRACK)
 	# Let the return rail release before the drop to the die bed.
 	snow.haul($ChainFoundry/ServiceWalk, 150)
 	snow.cover($ChainFoundry, cast, 7030, 7660, Patch.ICE)
@@ -170,7 +171,7 @@ func _lay_furnace_snow(snow: Fields) -> void:
 	# Follow both metal return lines, stopping short of the lift berths.
 	snow.haul($Counterpoise/Pewter, 620)
 	snow.haul($Counterpoise/Silver)
-	snow.haul($Counterpoise/Black, 2800, 3850)
+	snow.haul($Counterpoise/Black, 3140, 3850)
 	snow.haul($Counterpoise/Copper, 8610, 9600)
 	snow.haul($Counterpoise/Tongs)
 
@@ -638,8 +639,8 @@ func _setup_cave_rooms() -> void:
 	const Cage := preload("res://scripts/systems/ShiftCage.gd")
 	const Profile := preload("res://scripts/systems/RidgeContour.gd")
 	var bed := PackedVector2Array($ChainFoundry.BED)
-	Cage.install(self, definitions, "die_bed", Vector2(5580, Profile.height_at(bed, 5580)),
-		"black_square_maze", Vector2(1320, Profile.height_at(Fields.profile($FloorUpper), 1320)))
+	Cage.install(self, definitions, "die_bed", Vector2(5440, Profile.height_at(bed, 5440)),
+		"black_square_maze", Vector2(1290, Profile.height_at(Fields.profile($FloorUpper), 1290)))
 	setup_map_rooms(definitions)
 
 func _ensure_dark_ambush_layout() -> void:

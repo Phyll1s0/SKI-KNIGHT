@@ -114,6 +114,36 @@ func _check_runoff() -> void:
 		_expect(rider.is_on_floor() and GameManager.current_room_id == wing.REED, "climbed from chute " + str(x))
 
 
+# Test the run-in as well as the arrival pose. Start on the actual
+# bearing face, then use the normal brake and release it over the berth.
+func _brake_approaches() -> void:
+	var directions := {
+		"cage_die_bed_down": 1, "cage_die_bed_up": 1,
+		"cage_rescue_cast_etch_down": -1, "cage_rescue_cast_etch_up": -1,
+		"cage_rescue_cast_pit_up": -1
+	}
+	for key: String in directions:
+		var station := cave.get_node(key) as Area2D
+		var dir: float = directions[key]
+		var start := station.global_position - Vector2.RIGHT * 150 * dir
+		var ray := PhysicsRayQueryParameters2D.create(start + Vector2.UP * 74, start + Vector2.DOWN * 78, 1)
+		var footing := rider.get_world_2d().direct_space_state.intersect_ray(ray)
+		_expect(not footing.is_empty(), "missing braking shoulder " + key)
+		if footing.is_empty(): continue
+		for speed in [480, 580]:
+			Input.action_press("brake")
+			rider.travel_rescue_passage(footing.position + Vector2.UP * 29)
+			await _frames(8)
+			rider.velocity.x = dir * speed
+			await _frames(47)
+			var rest := rider.global_position
+			Input.action_release("brake")
+			await _frames(30)
+			_expect(rider.is_on_floor() and InteractionFocus.focused == station
+					and rest.distance_to(rider.global_position) < 2.0,
+					"drifting away from %s at %d: %s to %s" % [key, speed, rest, rider.global_position])
+
+
 func _run() -> void:
 	await _load_cave()
 	var before := GameManager.player_hp
@@ -168,6 +198,7 @@ func _run() -> void:
 		_expect(down.visible, "revisit " + id)
 		await _approach(down, STOPS[id])
 		await _ride(down, id)
+	await _brake_approaches()
 	await _check_runoff()
 	cave.free()
 	for fault in failures:

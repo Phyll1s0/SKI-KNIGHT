@@ -103,9 +103,9 @@ func build(map: Node2D, definitions: Array[Dictionary], canal: Node2D) -> void:
 	add_child(camp)
 	const Cage := preload("res://scripts/systems/ShiftCage.gd")
 	var ridge := preload("res://scripts/systems/UpperSnowfields.gd").profile(map.get_node("MeltGalleryEast"))
-	Cage.install(map, definitions, HUB, to_global(_foot(ground, 5530)),
+	Cage.install(map, definitions, HUB, to_global(_foot(ground, 5220)),
 		"black_square_maze", _foot(ridge, 1570))
-	Cage.install(map, definitions, ETCH, to_global(_foot(black, 3030)), "broken_bridge_well", Vector2(2440, 780))
+	Cage.install(map, definitions, ETCH, to_global(_foot(black, 2970)), "broken_bridge_well", Vector2(2440, 780))
 	citadel = _foot(dais,5000)
 	preload("res://scripts/systems/BellCourt.gd").new().build(map,definitions,self)
 

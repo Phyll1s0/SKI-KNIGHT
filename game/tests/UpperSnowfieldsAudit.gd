@@ -28,11 +28,13 @@ func _run() -> void:
 		_check_survey(map)
 		if id == "IceCave":
 			_check_footing(750, 855, 764)
+			_check_footing(1220, 1340, 495)
 			_check_footing(435, 485, 1257)
-			_line(Patch.ICE, [Vector2(935, 617), Vector2(1100, 490), Vector2(1220, 500)])
+			_line(Patch.ICE, [Vector2(935, 617), Vector2(1100, 490), Vector2(1110, 490)])
 			_line(Patch.SLUSH, [Vector2(580, 1310), Vector2(765, 1395), Vector2(1010, 1480)])
-			_line(Patch.TRACK, [Vector2(3750, 1520), Vector2(4770, 1680), Vector2(5800, 1703)])
+			_line(Patch.TRACK, [Vector2(3750, 1520), Vector2(4770, 1680), Vector2(5250, 1728)])
 			_line(Patch.ICE, [Vector2(2640, 1080), Vector2(2800, 1080), Vector2(3000, 888)])
+			_clear([Vector2(1220, 495), Vector2(1290, 495), Vector2(2440, 780)])
 			_clear([Vector2(1380, 490), Vector2(1450, 780), Vector2(2150, 1040), Vector2(3860, 780)])
 			_check_foundry(map)
 			await _climb_falls(map.get_node("MountainWell"))
@@ -65,6 +67,7 @@ func _check_foundry(map: Node2D) -> void:
 	_check_footing(6020, 6095, 1370)
 	_line(Patch.TRACK, [Vector2(5410, 1586), Vector2(5515, 1589), Vector2(5642, 1579), Vector2(5750, 1552)])
 	_clear([Vector2(5260, 1571), Vector2(5390, 1585)])
+	_clear([Vector2(5440, 1737), Vector2(5580, 1732), Vector2(5800, 1703)])
 	var well := map.get_node("MountainWell") as Node2D
 	_line(Patch.POWDER, [Vector2(2030, 346), Vector2(2070, 356), Vector2(2140, 406)])
 	_clear([Vector2(1870, 322), Vector2(2070, 490), Vector2(2150, 494)])
@@ -89,6 +92,7 @@ func _check_foundry(map: Node2D) -> void:
 	_line(Patch.TRACK, [foundry.to_global(Vector2(860, 1222)), foundry.to_global(Vector2(1220, 1160))])
 	_line(Patch.TRACK, [foundry.to_global(Vector2(2070, 1166)), foundry.to_global(Vector2(2240, 1190))])
 	_line(Patch.TRACK, [foundry.to_global(Vector2(3170, 1261)), foundry.to_global(Vector2(3630, 1142))])
+	_clear([foundry.to_global(Vector2(2970, 1266)), foundry.to_global(Vector2(5220, 1934))])
 	_clear([foundry.to_global(Vector2(1645, 1147)), foundry.to_global(Vector2(2640, 1230))])
 
 
