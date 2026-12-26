@@ -405,11 +405,45 @@ func _instrument(id: String, bench) -> void:
 	_check(meter.focus > 0 and meter.focus < 1, id + " eased fitting")
 	meter.refresh(true)
 	_check(meter.focus == 1 and meter.drive == Vector2.ONE, id + " re-entry")
+	if id == "earthshine":
+		_check(meter.optical.get_shader_parameter("lamplight") == Vector3.ZERO, "plain village")
+		_check_valley(meter)
 	GameManager.set_story_flag(id, false)
 	for flag in bench.data.requires:
 		GameManager.set_story_flag(flag, false)
 	meter.refresh(true)
 	_check(meter.drive == Vector2.ZERO and meter.focus == 0.0, id + " cleared")
+
+
+func _check_valley(meter) -> void:
+	var glass: ShaderMaterial = meter.optical
+	const Relay := preload("res://scripts/patrol/LastLantern.gd")
+	var stations := [Relay.MILE, Relay.LAKE, Relay.HOME]
+	for mask in 8:
+		GameManager.set_story_flag("earthshine", false)
+		var received := Vector3.ZERO
+		for i in stations.size():
+			received[i] = float((mask & (1 << i)) != 0)
+			GameManager.set_story_flag(stations[i], received[i] > 0)
+		meter.refresh(true)
+		_check(glass.get_shader_parameter("lamplight") == Vector3.ZERO, "no lanterns on an unfocused lens")
+		GameManager.set_story_flag("earthshine")
+		meter._process(0.8)
+		_check(glass.get_shader_parameter("lamplight") == Vector3.ZERO, "village before the relay")
+		meter._process(0.3)
+		_check(glass.get_shader_parameter("lamplight").y == 0.0, "second window waits")
+		meter._process(0.25)
+		var halfway: Vector3 = glass.get_shader_parameter("lamplight")
+		_check(halfway.x == received.x and halfway.z == 0.0, "left house answers before the right")
+		_check(mask == 0 or meter.is_processing(), "the last window must outlast focusing")
+		meter._process(0.65)
+		_check(glass.get_shader_parameter("lamplight") == received and not meter.is_processing(),
+				"only delivered lights remain on: %d" % mask)
+		meter.refresh(true)
+		_check(glass.get_shader_parameter("lamplight") == received and not meter.is_processing(),
+				"on return the lights are already on: %d" % mask)
+	for flag in stations:
+		GameManager.set_story_flag(flag, false)
 
 
 func _check_panorama(hill, seen: Dictionary) -> void:

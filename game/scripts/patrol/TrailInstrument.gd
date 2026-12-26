@@ -2,6 +2,12 @@ extends Sprite2D
 
 # Bearings in painted pixels, independent of scale or the slope of the bench.
 const SHEET := preload("res://assets/generated/foregrounds/alpine_instruments.webp")
+const Lantern := preload("res://scripts/patrol/LastLantern.gd")
+const WINDOWS := [Lantern.MILE, Lantern.LAKE, Lantern.HOME]
+const FIRST_LIGHT := 0.84
+const LIGHT_STEP := 0.32
+const LIGHT_FADE := 0.36
+const REPLY_END := FIRST_LIGHT + LIGHT_STEP * 2.0 + LIGHT_FADE
 const CLOCKS := ["fast_catch", "slow_catch", "clock_hour", "tidal_clock", "summit_ore_clock"]
 const CLASPS := ["twin_vanes", "summit_post_wind", "waxing_dial", "earthshine"]
 const COPPER := Rect2(135, 522, 106, 470)
@@ -21,6 +27,8 @@ var focus := 0.0
 var pulse := 0.0
 var finished := false
 var optical: ShaderMaterial
+var _lamps := Vector3.ZERO
+var _reply := 0.0
 
 
 static func accepts(flag: String) -> bool:
@@ -86,6 +94,12 @@ func refresh(initial := false) -> void:
 		"earthshine": sources = ["sky_east", "sky_west"]
 	for i in 2:
 		engaged[i] = 1.0 if GameManager.has_story_flag(sources[i]) else 0.0
+	if key == "earthshine":
+		# The post lamps are memories, never additional lens requirements.
+		for i in WINDOWS.size():
+			_lamps[i] = float(GameManager.has_story_flag(WINDOWS[i]))
+		if initial or not finished:
+			_reply = REPLY_END if finished else 0.0
 	if initial:
 		drive = engaged
 		focus = 1.0 if finished else 0.0
@@ -123,6 +137,17 @@ func _process(delta: float) -> void:
 		optical.set_shader_parameter("lenses", drive)
 		optical.set_shader_parameter("exposure", settle)
 		optical.set_shader_parameter("flash", pulse)
+		if key == "earthshine":
+			# The village comes into focus before the three houses answer.
+			if finished:
+				_reply = minf(_reply + delta, REPLY_END)
+			var windows := _lamps
+			for i in WINDOWS.size():
+				var start := FIRST_LIGHT + LIGHT_STEP * i
+				windows[i] *= smoothstep(start, start + LIGHT_FADE, _reply)
+			optical.set_shader_parameter("lamplight", windows)
+			if finished and _lamps != Vector3.ZERO and _reply < REPLY_END:
+				return
 	elif key in ["twin_vanes", "summit_post_wind"]:
 		for i in 2:
 			phase[i] = fposmod(phase[i] + delta * drive[i] * (0.93 + 1.26 * settle), TAU)
