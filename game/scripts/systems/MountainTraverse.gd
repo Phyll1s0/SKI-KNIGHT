@@ -3,6 +3,7 @@ extends "res://scripts/systems/BaseMap.gd"
 const Art := preload("res://scripts/systems/AlpineStructures.gd")
 const VIEWS := preload("res://assets/generated/backgrounds/traverse_faces.webp")
 const Exposure := preload("res://scripts/systems/AlpineExposure.gd")
+const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 const Ridge := preload("res://scripts/systems/RidgeContour.gd")
 const BRIDGE := preload("res://scripts/systems/SnowCrossing.gd")
@@ -51,7 +52,12 @@ func _ready() -> void:
 		_add_strip(spec)
 		if not spec[1]: shelves.append(Exposure.cornice(PackedVector2Array(spec[2])))
 	var bank := floor_shape if north else Exposure.past_frame(floor_shape, width)
-	add_child(Exposure.side_route("GlacierMaze" if north else "TestMap",bank,shelves))
+	var ridge := Exposure.side_route("GlacierMaze" if north else "TestMap", bank, shelves)
+	if not north:
+		# The sheltered inn is the watershed between the frozen hollow and the timber col.
+		preload("res://scripts/systems/SnowStrata.gd").divide_at(
+				ridge.material, Patch.ICE, Patch.TRACK, Vector2(2820, 3820))
+	add_child(ridge)
 	_support_strips()
 	_mark_catch()
 	_place_bell()
@@ -111,7 +117,6 @@ func _ready() -> void:
 func _crosswind() -> void:
 	const Depth := preload("res://scripts/patrol/PassDepth.gd")
 	const Bell := preload("res://scripts/patrol/ClimbBell.gd")
-	const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 	# The first three wayposts belong to the southern saddle, the last
 	# two to the northern one. They share the profile of each local ridge.
 	var markers := [[4, 2230], [5, 5420]] if north else [[1, 597], [2, 2510], [3, 3820]]

@@ -20,7 +20,7 @@ static func _layer(kind: int, rock: int = -1) -> Vector4:
 	return Vector4(rock % 2, floori(rock / 2.0), crust.x, crust.y)
 
 
-static func district(material: ShaderMaterial, kind: int, chapter: int) -> void:
+static func district(material: ShaderMaterial, kind: int, chapter := 0) -> void:
 	# Timber roots only belong to the forest, even if the foundry has sled tracks.
 	var rock := kind
 	if kind == Patch.TRACK and chapter in [2, 4]:
@@ -30,6 +30,12 @@ static func district(material: ShaderMaterial, kind: int, chapter: int) -> void:
 		material.set_shader_parameter("footing", Vector2.ONE if chapter == 2 else Vector2(1.7, 1.525))
 	material.set_shader_parameter("district", _layer(kind, rock))
 	material.set_shader_parameter("strength", 0.87)
+
+
+static func divide_at(material: ShaderMaterial, west: int, east: int, span: Vector2) -> void:
+	material.set_shader_parameter("district", _layer(west))
+	material.set_shader_parameter("next_district", _layer(east))
+	material.set_shader_parameter("divide", span)
 
 
 static func hillside(material: ShaderMaterial, region: String, spine: bool) -> void:
@@ -55,8 +61,8 @@ static func hillside(material: ShaderMaterial, region: String, spine: bool) -> v
 				west = WIND
 				east = Patch.ICE
 				divide = Vector2(3590, 4650)
-	material.set_shader_parameter("district", _layer(west))
 	material.set_shader_parameter("strength", 0.62)
 	if spine and east >= 0:
-		material.set_shader_parameter("next_district", _layer(east))
-		material.set_shader_parameter("divide", divide)
+		divide_at(material, west, east, divide)
+	else:
+		material.set_shader_parameter("district", _layer(west))

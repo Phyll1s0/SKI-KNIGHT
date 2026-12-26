@@ -28,10 +28,13 @@ const ROUTES := {
 		"decks":[[Vector2(596,414),Vector2(840,413),Vector2(1030,436),Vector2(1320,478),Vector2(1580,535),Vector2(1830,550)]],
 		"prize":Vector2(830,413)},
 	"echo":{"names":["层岩鸣井","第二听音台"],"mark":"上下错开的双层听音架","tint":Color("#778cac"),
+		# The blue floor ends before the listening bell, leaving snow to stop on.
+		"field":{"kind":Patch.ICE,"x":652.5,"width":565},
 		"bed":[Vector2(0,592),Vector2(395,627),Vector2(750,670),Vector2(1130,702),Vector2(1430,686),Vector2(1820,598),Vector2(2040,603)],
 		"decks":[[Vector2(290,523),Vector2(520,511),Vector2(760,515)],[Vector2(635,420),Vector2(900,405),Vector2(1250,392)]],
 		"prize":Vector2(1130,396)},
 	"crown":{"names":["山背观星隙","缺月栈"],"mark":"断栈上仍朝村庄开的窄窗","tint":Color("#a19b96"),
+		"field":{"kind":Patch.ICE,"x":950,"width":1060},
 		"bed":[Vector2(0,564),Vector2(400,587),Vector2(782,640),Vector2(1090,673),Vector2(1470,604),Vector2(1850,543)],
 		"decks":[[Vector2(345,515),Vector2(600,488),Vector2(865,450)],[Vector2(966,448),Vector2(1200,438),Vector2(1370,456)]],
 		"prize":Vector2(1200,438)}
@@ -84,10 +87,10 @@ func build(path: Node2D, map: Node2D, rooms: Array[Dictionary], hall: String, lo
 	add_child(face)
 	# Only the basin changes underfoot. The two doorways, the basket and
 	# the collectible walk above it all keep their ordinary snow.
-	if route.has("field"):
-		var basin: Dictionary = route.field
-		var snow := Patch.place(self, map.get_node("Player"), bed, basin.x, basin.width, basin.kind)
-		snow.z_index = face.z_index + 1
+	var basin: Dictionary = route.field
+	preload("res://scripts/systems/SnowStrata.gd").district(face.material, basin.kind)
+	var snow := Patch.place(self, map.get_node("Player"), bed, basin.x, basin.width, basin.kind)
+	snow.z_index = face.z_index + 1
 	cuts.draw.connect(_paint_roof.bind(cuts,face.texture))
 	add_child(cuts)
 	for segment: Array in route.decks:

@@ -375,7 +375,6 @@ func _lay_peak_snow() -> void:
 	snow.cover(passage, passage.floor_line, 810, 1160, Patch.ICE, false, 0)
 	snow.ridge(passage, Fields.profile($RescuePassage/Foldback), 1940, -1)
 	var rear := $RescuePassage/BackMountain
-	snow.cover(rear, rear.bed, 420, 1480, Patch.ICE)
 	snow.ridge(rear, PackedVector2Array(rear.route.decks[0]), 794)
 	var well := $MountainWell
 	snow.cover(well, PackedVector2Array(well.route.bed), 1080, 1680, Patch.ICE)

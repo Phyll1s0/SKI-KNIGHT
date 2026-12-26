@@ -21,10 +21,10 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 		Vector2(1660,552),Vector2(1850,541),Vector2(2010,497),Vector2(2120,485)])
 	var loft := _shelf("WheelHouse",[Vector2(340,401),Vector2(580,401),Vector2(730,409),
 		Vector2(900,429),Vector2(1010,430)])
-	_paint()
+	const Patch := preload("res://scripts/patrol/SnowPatch.gd")
+	_paint(Patch.SCREE)
 	# The two scoured faces share a soft saddle. Jump with the wind from
 	# either bank, or ski through and take the sheltered trestle back.
-	const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 	const Wake := preload("res://scripts/patrol/TrailWake.gd")
 	Patch.place(self, rider, ground, 1070, 460, Patch.SCREE)
 	Patch.place(self, rider, ground, 1970, 460, Patch.SCREE)

@@ -129,10 +129,6 @@ func _lay_cave_snow() -> void:
 	# snow at z=0, unlike the suspended listening platforms above it.
 	var passage := $RescuePassage
 	snow.cover(passage, passage.floor_line, 1330, 2450, Patch.SLUSH, false, 0)
-	var rear := $RescuePassage/BackMountain
-	# Bleed speed on snow before the listening bell. A quiet approach
-	# needs short alternating pushes and stops under its perch.
-	snow.cover(rear, rear.bed, 370, 935, Patch.ICE)
 	var well := $MountainWell
 	# Let the skis dry on the level shoulder before turning back up the falls.
 	snow.cover(well, PackedVector2Array(well.route.ledges[0]), 1120, 1330, Patch.SLUSH, true)

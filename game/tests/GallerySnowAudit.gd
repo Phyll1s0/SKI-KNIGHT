@@ -7,7 +7,7 @@ func _run() -> void:
 	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-") or SaveSystem.has_save():
 		_fail("GallerySnowAudit requires a fresh disposable profile")
 		return
-	for chapter in ["TestMap", "GlacierMaze", "BlizzardHighlands"]:
+	for chapter in ["TestMap", "GlacierMaze", "BlizzardHighlands", "IceCave", "SnowyPeak"]:
 		var map: Node2D = load("res://scenes/maps/%s.tscn" % chapter).instantiate()
 		map.area_title = ""
 		get_tree().root.add_child(map)
@@ -23,6 +23,10 @@ func _run() -> void:
 				await _sled(map)
 			"BlizzardHighlands":
 				await _basin(map, Patch.SCREE, 700, 1360)
+			"IceCave":
+				await _basin(map, Patch.ICE, 370, 935)
+			"SnowyPeak":
+				await _basin(map, Patch.ICE, 420, 1480)
 		_hold([])
 		get_tree().current_scene = self
 		map.free()
@@ -49,6 +53,9 @@ func _field(host: Node2D, kind: int, west: int, east: int, deck := false) -> voi
 func _basin(map: Node2D, kind: int, west: int, east: int) -> void:
 	var hall := map.get_node("RescuePassage")
 	var rear := hall.get_node("BackMountain") as Node2D
+	var rock: ShaderMaterial = rear.get_node("ExposedMountainside").material
+	var layer: Vector4 = rock.get_shader_parameter("district")
+	_expect(roundi(layer.x + layer.y * 2.0) == kind, "gallery bed differs from the contact in " + str(map.name))
 	var mouth := hall.get_node("DeepMouth") as Area2D
 	rider.travel_rescue_passage(mouth.global_position + Vector2.UP * 25)
 	_hold([KEY_S])
@@ -59,8 +66,14 @@ func _basin(map: Node2D, kind: int, west: int, east: int) -> void:
 	var hp := GameManager.player_hp
 	var middle := roundi(rear.global_position.x + (west + east) * 0.5)
 	for door: Area2D in [hall.get_node("RearExit"), hall.get_node("RearEntry")]:
-		await _carry(KEY_D if door.global_position.x > middle else KEY_A, middle)
+		var way := KEY_D if door.global_position.x > middle else KEY_A
+		var approach := middle
+		if rear.station == "crown":
+			approach += -365 if way == KEY_D else 365
+		await _carry(way, approach)
 		_field(rear, kind, west, east)
+		if rear.station == "crown":
+			await _pass_skater(map.get_node("HighDancer"), way, middle)
 		await _stop_at(roundi(door.global_position.x))
 		_expect(InteractionFocus.focused == door and rider.is_on_floor() and rider._underfoot() == null
 				and GameManager.player_hp == hp, "brake on snow at " + str(map.name, "/", door.name, ": ", rider.position))
@@ -69,6 +82,26 @@ func _basin(map: Node2D, kind: int, west: int, east: int) -> void:
 	await _tap(KEY_F)
 	await _frames(42)
 	_expect(GameManager.current_room_id == "rescue_%s_hall" % rear.station, "return through the gallery mouth")
+
+
+# Cut across the leading edge on the way out; clear the patrol unarmed on the
+# way back. A full jump would ride up onto the other floor and reveal the cache.
+func _pass_skater(skater: Node2D, way: Key, middle: int) -> void:
+	var strike := way == KEY_D
+	var dir := 1 if strike else -1
+	var before: int = skater.hp
+	for frame in 120:
+		var distance := (skater.global_position.x - rider.global_position.x) * dir
+		if distance <= 125:
+			_hold([way, KEY_SPACE])
+			await _frames(7)
+			_hold([way])
+			break
+		if strike and distance < 185:
+			_hold([way, KEY_J])
+		await _frames(1)
+	await _carry(way, middle + dir * 375)
+	_expect(skater.hp < before if strike else skater.hp == before, "slash out, hop back across the blue basin")
 
 
 func _clock(post: Node2D) -> void:
