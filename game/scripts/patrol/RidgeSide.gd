@@ -768,6 +768,13 @@ func _region_feature(at: Vector2, second: bool, side: float) -> void:
 			# second run-up from the older regional course.
 			if not second and route.has("run") and absf(at.x - route.run.center) < route.run.span * 0.62:
 				return
+			# A new upper run can cover an old fir jump. Leave its low
+			# alternative dry rather than promising a takeoff under ice.
+			if not second:
+				for deck in route.decks:
+					var roof: PackedVector2Array = deck.surface
+					if at.x >= roof[0].x - 115 and at.x <= roof[-1].x + 115:
+						return
 			var type := Wake.VENT if second else Wake.SPRING
 			var jet := Wake.fit(self, rider, ground, at.x, type, side)
 			activities.append({"kind": "vent" if second else "spring", "pos": at, "obj": jet})
