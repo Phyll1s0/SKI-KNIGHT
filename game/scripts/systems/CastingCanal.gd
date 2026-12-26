@@ -40,17 +40,34 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 		Vector2(6780,1265),Vector2(7046,1265)],Span.PRISM)
 	var crown := _rail("SwingArc",[Vector2(4160,1260),Vector2(4490,1208),
 		Vector2(4900,1180),Vector2(5340,1180),Vector2(5760,1236)],Span.FOUNDRY)
-	_rail("Flow",[Vector2(2360,1198),Vector2(2580,1198),Vector2(2780,1260),Vector2(2990,1303),
+	var flow := _rail("Flow",[Vector2(2360,1198),Vector2(2580,1198),Vector2(2780,1260),Vector2(2990,1303),
 		Vector2(3420,1260),Vector2(3880,1222)],Span.PRISM)
 	var drum := _rail("Drum",[Vector2(500,1072),Vector2(827,1074),Vector2(1220,1124),
 		Vector2(1620,1166),Vector2(2110,1152)],Span.FOUNDRY)
+	# A missed crossing above the high bell feeds onto the flue, not back
+	# to the kiln. The ridge above stays just beyond a double jump.
+	var runoff := _shelf("ReturnChute", [
+		Vector2(3630, 1020), Vector2(3750, 1006), Vector2(3950, 924),
+		Vector2(4190, 805), Vector2(4320, 768), Vector2(4450, 757),
+		Vector2(4860, 755), Vector2(5160, 754), Vector2(5310, 779)
+	])
+	# Carry the two arches on the banks, not on the kiln floor visible
+	# through the gap. A support under every sample would stretch the span.
+	var seat := PackedVector2Array([_foot(flow, runoff[0].x), flow[-1], crown[0], _foot(crown, runoff[4].x)])
+	Span.span(self, Span.COMPASS, runoff.slice(0, 5), seat, -5, false, false, true)
+	Span.span(self, Span.FOUNDRY, runoff.slice(4), crown, -5, false, true)
+	Span.pier(self, Span.FOUNDRY, runoff, runoff[4].x, 670.0, _strut)
+	_lowlands.append(runoff)
 	var upper := _rail("Refinery",[Vector2(246,444),Vector2(948,444),Vector2(1290,471),
 		Vector2(1830,563),Vector2(2100,560)],Span.FOUNDRY)
-	_rail("Cinders",[Vector2(2400,503),Vector2(2980,438),Vector2(3280,464)],Span.GRANITE)
+	_rail("Cinders",[Vector2(2400,503),Vector2(2980,438),Vector2(3280,464)],Span.COMPASS, 910)
 	_rail("Grate",[Vector2(3600,444),Vector2(3940,403),Vector2(4260,397),
-		Vector2(4670,415),Vector2(4780,415)],Span.TRESTLE)
-	_rail("Mould",[Vector2(5160,469),Vector2(5430,528),Vector2(5695,537),
-		Vector2(5970,522)],Span.TRESTLE)
+		Vector2(4520,432),Vector2(4680,455),Vector2(4780,466)],Span.TRESTLE)
+	var mould := _shelf("Mould",[Vector2(5160,469),Vector2(5430,528),Vector2(5695,537),
+		Vector2(5970,522)])
+	var feet := PackedVector2Array([_foot(runoff, mould[0].x), runoff[-1], _foot(crown, 5510), crown[-1]])
+	Span.span(self, Span.TRESTLE, mould, feet)
+	_lowlands.append(mould)
 	var pour := _rail("Pour",[Vector2(6176,466),Vector2(6600,396),
 		Vector2(7170,396),Vector2(7360,396)],Span.FOUNDRY)
 	_paint()
@@ -74,11 +91,11 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 
 	_register(MOUTH,"矿钟试音场",Rect2(0,1480,3250,990),"最低的铜钟",CLAPPER)
 	_register(BELT,"听风炉沟",Rect2(3250,1480,4260,990),"托砂的吊斗",CLAPPER)
-	_register(FOOT,"炉腰",Rect2(5790,740,1720,740),"上行的铜绳",TONGUE)
-	_register(REED,"舌簧桥",Rect2(2230,740,3560,740),"高悬的钟舌",TONGUE)
-	_register(WEST,"回声鼓楼",Rect2(0,740,2230,740),"钟下的第二盏灯",TONGUE)
-	_register(HEAD,"烟道屋脊",Rect2(0,0,4950,740),"高炉上的落灰口",MARK)
-	_register(END,"浇口",Rect2(4950,0,2560,740),"向上倾斜的铜槽",MARK)
+	_register(FOOT,"炉腰",Rect2(5790,710,1720,770),"上行的铜绳",TONGUE)
+	_register(REED,"舌簧桥",Rect2(2230,710,3560,770),"高悬的钟舌",TONGUE)
+	_register(WEST,"回声鼓楼",Rect2(0,710,2230,770),"钟下的第二盏灯",TONGUE)
+	_register(HEAD,"烟道屋脊",Rect2(0,0,4290,710),"高炉上的落灰口",MARK)
+	_register(END,"浇口",Rect2(4290,0,3220,710),"向上倾斜的铜槽",MARK)
 	_passage("ToneArch",Vector2(7225,1234),_foot(ground,310),"echo_vault",MOUTH,"up",NOTE)
 	var lintel := map.get_node("ToneArch")
 	var fork := Brass.piece(lintel,Brass.CHIME,Vector2(0,-124),43)
@@ -89,7 +106,15 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	_join("cast_drum",REED,WEST,Vector2(2230,1170),"left")
 	_link("cast_flue",to_global(_foot(ground,5325)),to_global(_foot(crown,5325)),BELT,REED,"up")
 	_link("cast_loft",to_global(loft.position),to_global(loft.position+loft.travel_offset),WEST,HEAD,"up",TONGUE)
-	_join("cast_pour",HEAD,END,Vector2(4950,442),"right")
+	_join("cast_pour",HEAD,END,Vector2(4290,401),"right")
+	var chute: Dictionary = map.make_room_exit("cast_runoff", to_global(mould[0]), "down", REED, "shortcut")
+	chute.survey_at_mouth = true
+	for room in definitions:
+		if room.id == END:
+			room.exits.append(chute)
+			break
+	const Cage := preload("res://scripts/systems/ShiftCage.gd")
+	Cage.install(map, definitions, REED, to_global(_foot(crown, 4590)), "blue_lantern_entrance", Vector2(700, 600))
 	balcony = _foot(pour,7010)
 	preload("res://scripts/systems/Counterpoise.gd").new().build(map,definitions,self)
 

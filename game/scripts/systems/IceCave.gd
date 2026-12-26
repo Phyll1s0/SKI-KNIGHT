@@ -102,10 +102,11 @@ func _lay_cave_snow() -> void:
 	# ambush floor underneath and the letter on the far bank dry.
 	var seam := Fields.profile($SlopeDeepEntry)
 	seam.append_array(Fields.profile($FloorUpper).slice(1))
-	snow.cover(self, seam, 900, 1240, Patch.ICE)
+	snow.cover(self, seam, 900, 1120, Patch.ICE)
 	var shelf := Span.slab_edge(self, "FloorMidC")
 	shelf.append_array(Fields.profile($CoreBridge).slice(1))
-	snow.cover(self, shelf, 2220, 3010, Patch.TRACK, true)
+	# The cage lands on the shelf. The rail begins after its apron.
+	snow.cover(self, shelf, 2610, 3010, Patch.TRACK, true)
 	# The convex banks meet FloorDeepB at the two ends of its exposed flat.
 	var trough := _bank_edge($SlopeDeep2L/Col)
 	trough.append_array(_bank_edge($SlopeDeepSteepR/Col))
@@ -120,7 +121,7 @@ func _lay_cave_snow() -> void:
 	snow.cover($UnderIceWorks, Fields.profile($UnderIceWorks/InspectionGallery),
 		1120, 1880, Patch.TRACK, true, 0)
 	var cast := PackedVector2Array($ChainFoundry.BED)
-	snow.cover($ChainFoundry, cast, 3650, 6000, Patch.TRACK)
+	snow.cover($ChainFoundry, cast, 3650, 5270, Patch.TRACK)
 	# Let the return rail release before the drop to the die bed.
 	snow.haul($ChainFoundry/ServiceWalk, 150)
 	snow.cover($ChainFoundry, cast, 7030, 7660, Patch.ICE)
@@ -170,7 +171,7 @@ func _lay_furnace_snow(snow: Fields) -> void:
 	# Follow both metal return lines, stopping short of the lift berths.
 	snow.haul($Counterpoise/Pewter, 620)
 	snow.haul($Counterpoise/Silver)
-	snow.haul($Counterpoise/Black, 2800, 3850)
+	snow.haul($Counterpoise/Black, 3140, 3850)
 	snow.haul($Counterpoise/Copper, 8610, 9600)
 	snow.haul($Counterpoise/Tongs)
 
@@ -459,7 +460,9 @@ func _update_cave_darkness_overlay(delta := 0.0) -> void:
 		half_size += Vector2(86, 48) * _lamp_focus
 		if EquipmentManager.has_equipment(EquipmentManager.Slot.GOGGLES, 2):
 			half_size += Vector2(38, 20)
-	_darkness_layer.follow(_player, delta, half_size, profile.z, in_court)
+	# A lift moves the visible passenger, not the collider, until the shaft is dark.
+	var light_anchor: Node2D = _player.sprite if _player.is_traversing_depth() else _player
+	_darkness_layer.follow(light_anchor, delta, half_size, profile.z, in_court)
 
 # Half width, half height and falloff, all in canvas pixels.
 func _get_darkness_profile() -> Vector3:
@@ -605,6 +608,7 @@ func _setup_cave_rooms() -> void:
 			make_room_exit("skip_to_core",Vector2(3344,1090),"up","white_night_core_antechamber","shortcut","","ice_cave_drum_coupled")]},
 	])
 	var rail_camera := Rect2(4100,900,4390,1010)
+	var chime: PackedVector2Array = $ChainFoundry/ChimeSkip.survey_track()
 	definitions.append_array([
 		{"id":"chain_intake","name":"卸链巷","landmark":"开在卷扬房下方的半扇拱门",
 			"rect":Rect2(3525,1370,1135,540),"camera":Rect2(3100,1010,2090,900),"exits":[
@@ -612,25 +616,32 @@ func _setup_cave_rooms() -> void:
 		{"id":"die_bed","name":"冷模沟","landmark":"下沟的鸣晶甲与上方的吊斗",
 			"rect":Rect2(4660,1120,1990,790),"camera":rail_camera,"exits":[make_room_exit("bed_intake",Vector2(4660,1650),"left","chain_intake","main"),
 			make_room_exit("bed_rail",Vector2(4760,1549),"up","stamp_walk","branch"),
-			make_room_exit("bed_hollow",Vector2(6650,1619),"right","bell_hollow","branch")]},
+			make_room_exit("bed_hollow",Vector2(6650,1619),"right","bell_hollow","branch"),
+			make_room_exit("chime_descent",chime[0],
+				"down","bell_hollow","shortcut","","foundry_return_chime")]},
 		{"id":"stamp_walk","name":"冲印长栈","landmark":"渡过冷模沟的吊斗与掌印模",
 			"challenge_flag":"foundry_third_impression","rect":Rect2(4690,1020,1635,553),"camera":rail_camera,
 			"outline":PackedVector2Array([Vector2(4690,1020),Vector2(6325,1020),Vector2(6325,1530),
-				Vector2(6080,1440),Vector2(5130,1475),Vector2(4920,1560),Vector2(4690,1573)]),"exits":[
+				Vector2(6080,1440),Vector2(5710,1420),Vector2(5490,1443),
+				Vector2(5130,1475),Vector2(4920,1560),Vector2(4690,1573)]),"exits":[
 			make_room_exit("walk_bed",Vector2(6325,1518),"down","die_bed","branch")]},
 		{"id":"bell_hollow","name":"听冰槽","landmark":"悬铃和垂到槽底的旧矿斗",
 			"rect":Rect2(6650,1408,1840,502),"camera":rail_camera,"exits":[
 			make_room_exit("hollow_bed",Vector2(6650,1619),"left","die_bed","branch"),
 			make_room_exit("hollow_vault",Vector2(8276,1684),"up","echo_vault","branch"),
-			make_room_exit("chime_ascent",Vector2(6780,1636),"up","echo_vault","shortcut","","foundry_return_chime")]},
+			make_room_exit("chime_ascent",chime[1],"up","die_bed","shortcut","","foundry_return_chime")]},
 		{"id":"echo_vault","name":"回声穹桥","landmark":"冰晶拱顶与铸锤",
 			"challenge_flag":"foundry_return_chime","rect":Rect2(6650,700,1840,708),"camera":rail_camera,"exits":[
 			make_room_exit("vault_hollow",Vector2(8060,1250),"down","bell_hollow","branch"),
-			make_room_exit("vault_bed",Vector2(6650,1330),"left","die_bed","branch"),
-			make_room_exit("chime_descent",Vector2(6660,1328),"down","bell_hollow","shortcut","","foundry_return_chime")]},
+			make_room_exit("vault_bed",Vector2(6650,1330),"left","die_bed","branch")]},
 	])
 	preload("res://scripts/systems/KeeperChamber.gd").install(self,definitions,"IceCave")
 	preload("res://scripts/systems/CastingCanal.gd").new().build(self,definitions)
+	const Cage := preload("res://scripts/systems/ShiftCage.gd")
+	const Profile := preload("res://scripts/systems/RidgeContour.gd")
+	var bed := PackedVector2Array($ChainFoundry.BED)
+	Cage.install(self, definitions, "die_bed", Vector2(5440, Profile.height_at(bed, 5440)),
+		"black_square_maze", Vector2(1290, Profile.height_at(Fields.profile($FloorUpper), 1290)))
 	setup_map_rooms(definitions)
 
 func _ensure_dark_ambush_layout() -> void:

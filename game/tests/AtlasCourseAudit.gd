@@ -169,6 +169,13 @@ func _geometry(rooms: Array[Dictionary]) -> void:
 	var unique := {}
 	for link in links:
 		var stroke: PackedVector2Array = link.line
+		# Even the first two surveyed stations may be joined by a wide detour.
+		var ends: Array[Dictionary] = rooms.filter(func(r): return r.id in [link.a, link.b])
+		var single: Array[Dictionary] = [link]
+		for size: Vector2 in [Vector2(228, 122), Vector2(1032, 514)]:
+			var view := Chart.frame(ends, size, 1, "", size.x < 300, single)
+			for corner in stroke:
+				_check(Rect2(Vector2.ZERO, size).has_point(view * corner), "detour clipped " + link.a + " / " + link.b)
 		var key := str(stroke)
 		_check(not unique.has(key), "duplicate ink " + link.a + " / " + link.b)
 		unique[key] = true
@@ -212,6 +219,16 @@ func _cursor_rooms(m: FullMap, zone: String) -> void:
 			m.navigate_rooms(direction)
 			steps[room.id].append(m.get_selected_room_id())
 	_check_cursor(steps, zone)
+	if zone == "IceCave":
+		# The short return cage and the old bucket both rise. The
+		# upward key must still reach the vault, even with both inked.
+		for leg in [["die_bed", Vector2.RIGHT, "bell_hollow"],
+				["bell_hollow", Vector2.UP, "echo_vault"],
+				["echo_vault", Vector2.LEFT, "die_bed"],
+				["die_bed", Vector2.UP, "stamp_walk"],
+				["stamp_walk", Vector2.DOWN, "die_bed"]]:
+			_check(m.select_room(leg[0]) and m.navigate_rooms(leg[1]) and m.get_selected_room_id() == leg[2],
+					"fork from " + leg[0] + " to " + leg[2] + " selected " + m.get_selected_room_id())
 
 
 func _crowded_junction(m: FullMap) -> void:

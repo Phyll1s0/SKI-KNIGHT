@@ -248,13 +248,12 @@ func _draw_radar_map() -> void:
 	_draw_survey(PLOT.get_center()-_player.global_position*_minimap_scale,_minimap_scale)
 
 func _overview() -> bool:
-	var known: Array[Dictionary] = []
-	for room in _rooms:
-		if GameManager.chart_has_room(_scene_path,room.id): known.append(room)
+	var known := CHART.surveyed(_scene_path, _rooms)
 	if known.size()<2: return false
-	var view := CHART.frame(known,PLOT.size,1,"",true)
+	var links := CHART.paths(known)
+	var view := CHART.frame(known, PLOT.size, 1, "", true, links)
 	view.origin += PLOT.position
-	CHART.stroke(draw_area,CHART.paths(known),view,[],true)
+	CHART.stroke(draw_area, links, view, [], true)
 	var rider_at := Vector2.INF
 	for room in known:
 		var at := view*CHART.station(room)

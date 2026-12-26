@@ -787,7 +787,7 @@ func _draw_full_map() -> void:
 		# First landing: the field chart waits for 60 px of skiing before
 		# recording ink. A purchased ridge is already legible at rest.
 		if not _underlay.is_empty():
-			_view = CHART.frame(_underlay, _map_canvas.size, 1.0, "", false)
+			_view = CHART.frame(_underlay, _map_canvas.size, 1.0, "", false, CHART.paths(_underlay))
 			Paper.trace(_map_canvas, _underlay, _view, true)
 			for point in _underlay:
 				if point.id == GameManager.current_room_id and _scene_path == GameManager.current_room_scene:
@@ -808,10 +808,11 @@ func _draw_full_map() -> void:
 	extent.append_array(previews)
 	if paper:
 		extent.append_array(_underlay)
-	_view = CHART.frame(extent,_map_canvas.size,_zoom,_selected_room_id,false)
+	var links := CHART.paths(rooms)
+	var visible_ink := links + CHART.paths(_underlay) if paper else links
+	_view = CHART.frame(extent, _map_canvas.size, _zoom, _selected_room_id, false, visible_ink)
 	_view.origin += _pan
 	var route := CHART.route(rooms,_home,_selected_room_id)
-	var links := CHART.paths(rooms)
 	if paper:
 		Paper.trace(_map_canvas, _underlay, _view, true)
 		Paper.emphasize(links, _underlay)

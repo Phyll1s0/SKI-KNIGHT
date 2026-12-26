@@ -50,26 +50,31 @@ const STATIONS := {
 	"rescue_vane_pass":Vector2(1101,95), "rescue_vane_works":Vector2(1117,198),
 	"rescue_vane_0":Vector2(954,325), "rescue_vane_1":Vector2(911,232), "rescue_vane_2":Vector2(983,158),
 
-	"blue_lantern_entrance":Vector2(63,182), "black_square_maze":Vector2(337,144),
-	"rescue_prism_pass":Vector2(49,56), "rescue_prism_works":Vector2(60,289),
-	"rescue_prism_2":Vector2(186,69), "rescue_prism_1":Vector2(180,250), "rescue_prism_0":Vector2(237,350),
-	"spillway_turn":Vector2(87,401), "inspection_walk":Vector2(362,282), "buried_river":Vector2(381,425),
-	"broken_bridge_well":Vector2(520,216), "chain_memory_room":Vector2(452,72),
-	"rescue_echo_hall":Vector2(656,151), "rescue_echo_loft":Vector2(808,113),
-	"rescue_echo_back":Vector2(678,50), "rescue_echo_back_ledge":Vector2(551,22),
-	"white_night_core_antechamber":Vector2(722,250), "chain_crucible":Vector2(1010,125), "giant_lock_room":Vector2(906,201),
-	"drumhouse":Vector2(564,352), "chain_intake":Vector2(742,399),
-	"die_bed":Vector2(951,388), "stamp_walk":Vector2(1082,282),
-	"bell_hollow":Vector2(1230,445), "echo_vault":Vector2(1255,337),
-	"rescue_cast_stove":Vector2(1345,248), "rescue_cast_canal":Vector2(1508,280),
-	"rescue_cast_heel":Vector2(1581,157), "rescue_cast_tongue":Vector2(1416,132),
-	"rescue_cast_drum":Vector2(1237,155), "rescue_cast_gallery":Vector2(1208,44),
-	"rescue_cast_pour":Vector2(1397,22), "rescue_cast_pit":Vector2(1340,-90),
-	"rescue_cast_glass":Vector2(1170,-122), "rescue_cast_copper":Vector2(1007,-90),
-	"rescue_cast_cauldron":Vector2(948,-205), "rescue_cast_etch":Vector2(1105,-241),
-	"rescue_cast_dome":Vector2(1260,-212), "rescue_cast_scrap":Vector2(1488,-74),
-	"rescue_cast_wall":Vector2(1649,-129), "rescue_cast_bath":Vector2(1538,-246),
-	"rescue_cast_choir":Vector2(1010,-345),
+	# Place each gallery under its access shaft. Inside the foundry the
+	# lifts still rise, and the return decks still run back to the west.
+	"blue_lantern_entrance":Vector2(19,56), "black_square_maze":Vector2(508,110),
+	"broken_bridge_well":Vector2(925,178), "white_night_core_antechamber":Vector2(1199,262),
+	"giant_lock_room":Vector2(1499,319), "chain_crucible":Vector2(1670,184),
+	"rescue_prism_pass":Vector2(146,171), "rescue_prism_works":Vector2(113,298),
+	"rescue_prism_2":Vector2(363,198), "rescue_prism_1":Vector2(381,315),
+	"rescue_prism_0":Vector2(247,381), "spillway_turn":Vector2(25,439),
+	"inspection_walk":Vector2(473,331), "buried_river":Vector2(452,581),
+	"chain_memory_room":Vector2(729,15), "rescue_echo_hall":Vector2(1092,60),
+	"rescue_echo_loft":Vector2(1283,2), "rescue_echo_back":Vector2(1060,-85),
+	"rescue_echo_back_ledge":Vector2(847,-146), "drumhouse":Vector2(960,485),
+	"chain_intake":Vector2(1138,498), "die_bed":Vector2(1350,679),
+	# The casting rack is above the trough. Keep the cross-gallery
+	# return west of the mine bucket, not on its upward bearing.
+	"stamp_walk":Vector2(1413,464), "bell_hollow":Vector2(1579,720),
+	"echo_vault":Vector2(1633,494), "rescue_cast_stove":Vector2(33,1045),
+	"rescue_cast_canal":Vector2(319,1092), "rescue_cast_heel":Vector2(386,961),
+	"rescue_cast_tongue":Vector2(249,878), "rescue_cast_drum":Vector2(56,827),
+	"rescue_cast_gallery":Vector2(109,607), "rescue_cast_pour":Vector2(392,690),
+	"rescue_cast_pit":Vector2(874,1079), "rescue_cast_glass":Vector2(711,1101),
+	"rescue_cast_copper":Vector2(578,1020), "rescue_cast_cauldron":Vector2(608,871),
+	"rescue_cast_etch":Vector2(810,873), "rescue_cast_dome":Vector2(1005,850),
+	"rescue_cast_choir":Vector2(1012,679), "rescue_cast_scrap":Vector2(1143,1113),
+	"rescue_cast_wall":Vector2(1429,1057), "rescue_cast_bath":Vector2(1343,898),
 
 	"rescue_crown_run":Vector2(696,-39), "rescue_crown_roost":Vector2(840,-68),
 	"pilgrimage_ridge":Vector2(55,418), "rescue_lune_0":Vector2(91,291),
@@ -135,9 +140,10 @@ const BENDS := {
 	"post_yard:sled_shop":[Vector2(263,300),Vector2(427,279),Vector2(428,185)],
 	"lantern_pitch:long_wick":[Vector2(110,163),Vector2(131,124)],
 	"rescue_post_balcony:mail_viaduct":[Vector2(713,-34),Vector2(713,128)],
-	"rescue_cast_choir:stamp_walk":[Vector2(831,-253),Vector2(814,-87),Vector2(1067,16),Vector2(1124,163)],
-	"rescue_prism_pass:rescue_prism_works":[Vector2(5,111),Vector2(5,240)],
-	"buried_watchtower:guard_antechamber":[Vector2(164,409),Vector2(327,409)],
+	"rescue_post_clock:bell_hill":[Vector2(252,105),Vector2(315,174),Vector2(394,240),Vector2(465,244)],
+	"rescue_post_basin:post_cutting":[Vector2(681,161),Vector2(717,250),Vector2(829,294)],
+	"gauge_basin:rescue_vane_pass":[Vector2(910,401),Vector2(972,382),Vector2(1031,320),Vector2(1043,235),Vector2(1047,135)],
+	"buried_watchtower:wind_column_rift":[Vector2(149,405),Vector2(254,402)],
 	"lake_inlet:gauge_traverse":[Vector2(667,437),Vector2(759,423),Vector2(841,290),Vector2(843,175),Vector2(874,102)],
 	"lake_inlet:rescue_sails_vale":[Vector2(537,231),Vector2(514,143),Vector2(551,90)],
 	"cirque_mouth:cirque_pass":[Vector2(610,452),Vector2(928,452),Vector2(1098,404)],
@@ -146,8 +152,6 @@ const BENDS := {
 	"melt_camp:rescue_thaw_hall":[Vector2(49,250)],
 	"rescue_thaw_hall:nightwatch_gallery":[Vector2(183,169),Vector2(230,146),Vector2(271,124)],
 	"lake_inlet:gauge_basin":[Vector2(664,426)],
-	"blue_lantern_entrance:black_square_maze":[Vector2(261,161)],
-	"spillway_turn:inspection_walk":[Vector2(133,305),Vector2(239,300),Vector2(312,322)],
 	"pilgrimage_ridge:crown_steps":[Vector2(199,401)],
 	"crown_steps:throne_antechamber":[Vector2(518,339)],
 	"snow_king_arena:new_snow_descent":[Vector2(931,289)],
@@ -157,8 +161,16 @@ const BENDS := {
 	"second_lock_wind_gate:rescue_flag_roost":[Vector2(450,18),Vector2(474,-48)],
 	"gauge_traverse:gauge_station":[Vector2(1094,28),Vector2(1192,71),Vector2(1199,223)],
 	"gauge_basin:gauge_station":[Vector2(957,406),Vector2(1049,370)],
-	"rescue_cast_choir:rescue_cast_dome":[Vector2(1132,-333),Vector2(1207,-295)],
-	"blue_lantern_entrance:spillway_turn":[Vector2(-21,239),Vector2(-14,342)]
+	# The four cage shafts cross trails behind the rock, away from junctions.
+	"blue_lantern_entrance:rescue_cast_tongue":[Vector2(-76,283),Vector2(-85,716),Vector2(-19,902),Vector2(109,953)],
+	"black_square_maze:rescue_cast_pit":[Vector2(571,280),Vector2(562,530),Vector2(623,673),Vector2(856,762),Vector2(921,924)],
+	"black_square_maze:die_bed":[Vector2(665,221),Vector2(1042,316),Vector2(1281,408)],
+	"rescue_cast_etch:broken_bridge_well":[Vector2(723,632),Vector2(748,429),Vector2(868,279)],
+	"rescue_cast_stove:echo_vault":[Vector2(103,1184),Vector2(336,1243),Vector2(1412,1200),Vector2(1653,1052),Vector2(1727,748),Vector2(1707,601)],
+	"rescue_cast_pour:rescue_cast_pit":[Vector2(473,842),Vector2(466,1050),Vector2(552,1142),Vector2(738,1189)],
+	"spillway_turn:inspection_walk":[Vector2(168,466),Vector2(310,455),Vector2(417,394)],
+	"spillway_turn:buried_river":[Vector2(119,544),Vector2(272,599)],
+	"inspection_walk:drumhouse":[Vector2(644,353),Vector2(822,396)]
 }
 const GOLD := Color("#f3cf8e")
 const EDGE := Color("#9bc8cf")
@@ -185,6 +197,8 @@ static func surveyed(scene: String, rooms: Array[Dictionary]) -> Array[Dictionar
 				return false
 			if GameManager.chart_shows(scene, room.id, edge.position):
 				return true
+			if edge.get("survey_at_mouth", false):
+				return false
 			return SnowOathManager.reveals_unknown_requirements() or (
 				not edge.has("destination_scene") and GameManager.chart_has_room(scene, edge.target_room)
 			)
@@ -227,9 +241,15 @@ static func node_radius(room: Dictionary) -> float:
 static func symbol_scale(view: Transform2D) -> float:
 	return clampf(view.x.length() / 0.86, 0.5, 1.0)
 
-static func frame(rooms: Array[Dictionary], size: Vector2, zoom: float, focus: String, compact: bool) -> Transform2D:
+static func frame(rooms: Array[Dictionary], size: Vector2, zoom: float, focus: String, compact: bool,
+		ink: Array[Dictionary] = []) -> Transform2D:
 	var box := Rect2(station(rooms[0]),Vector2.ZERO)
 	for room in rooms: box = box.expand(station(room))
+	# An outer return can swing well past both stations. Only fit strokes
+	# that will be drawn: unseen galleries must not move the chart.
+	for link in ink:
+		for corner: Vector2 in link.line:
+			box = box.expand(corner)
 	var margin := Vector2(13,11) if compact else Vector2(75,57)
 	var span := (size - margin*2) / box.size.max(Vector2(1,1))
 	var factor := minf(minf(span.x,span.y),0.52 if compact else 1.65) * zoom

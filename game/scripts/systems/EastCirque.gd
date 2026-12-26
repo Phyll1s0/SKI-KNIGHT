@@ -157,6 +157,8 @@ func _door(id: String, at: Vector2, opens: bool) -> Area2D:
 	door.unlock_flag = RETURN_FLAG
 	door.timber_hatch = true
 	door.opens_from_here = opens
+	# A snowdoor crosses the pass immediately, without the cave fade.
+	door.add_to_group("chart_gate")
 	door.rider = get_parent().get_node("Player")
 	add_child(door)
 	return door
@@ -179,7 +181,7 @@ func append_rooms(map: Node, rooms: Array[Dictionary]) -> void:
 		[mouth,"东冰斗口","风雪工棚，雪门上刻着风向标",Rect2(3400,-180,1480,1340),[
 			map.make_room_exit("mouth_workshop",Vector2(3400,710),"left","first_lock_antechamber","main"),map.make_room_exit("mouth_bench",Vector2(3710,638),"up",bench,"branch"),
 			map.make_room_exit("mouth_core",Vector2(4350,790),"up",core,"branch"),map.make_room_exit("mouth_camp",Vector2(4880,997),"right",shelter,"main"),
-			map.make_room_exit("mouth_pass",Vector2(3456,710),"right",pass_id,"shortcut","",RETURN_FLAG)]],
+			map.make_room_exit("mouth_pass",$WestSnowDoor.global_position,"right",pass_id,"shortcut","",RETURN_FLAG).merged({"passage_peer":$PassSnowDoor.global_position})]],
 		[core,"蓝冰取样龛","侧碛背阴处的蓝冰透镜",Rect2(4340,739,439,100),[
 			map.make_room_exit("core_mouth",Vector2(4350,790),"left",mouth,"branch")]],
 		[bench,"侧碛长台","蓝冰龛顶上的灰色窄脊",Rect2(3700,190,1760,545),[
@@ -203,7 +205,7 @@ func append_rooms(map: Node, rooms: Array[Dictionary]) -> void:
 		[approach,"冰斗东坡","外坡尽头的风蚀岩肩",Rect2(6930,560,lip.x-6930,600),[
 			map.make_room_exit("ascent_chimney",Vector2(6930,959),"left",chimney,"main"),map.make_room_exit("ascent_pass",valley_exit,"right",pass_id,"main")]],
 		[pass_id,"东风鞍口","风廊石门与高地界碑",Rect2(lip.x,-180,8700-lip.x,1340),[
-			map.make_room_exit("pass_ridge",lip,"up",balloon,"branch"),map.make_room_exit("pass_ascent",valley_exit,"left",approach,"main"),map.make_room_exit("pass_mouth",Vector2(8140,653),"left",mouth,"shortcut","",RETURN_FLAG),
+			map.make_room_exit("pass_ridge",lip,"up",balloon,"branch"),map.make_room_exit("pass_ascent",valley_exit,"left",approach,"main"),map.make_room_exit("pass_mouth",$PassSnowDoor.global_position,"left",mouth,"shortcut").merged({"passage_peer":$WestSnowDoor.global_position}),
 			map.make_room_exit("pass_highland",Vector2(8480,650),"right","blizzard_highlands","portal","","boss1_defeated")]]]
 	var cloud := Rect2(9530,-1320,1910,1180)
 	rooms.append({"id":"cirque_cloud","name":"云上测风所","landmark":"半埋的风塔",

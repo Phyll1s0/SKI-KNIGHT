@@ -210,7 +210,7 @@ func _landmarks() -> void:
 	GameManager.set_story_flag("watchtower_frontcourt_shortcut")
 	for flag in Net.DIAL.FLAGS:
 		GameManager.set_story_flag(flag)
-	for zone in ["TestMap","BlizzardHighlands","IceCave","SnowyPeak",Net.WEST]:
+	for zone in ["TestMap","GlacierMaze","BlizzardHighlands","IceCave","SnowyPeak",Net.WEST]:
 		GameManager.clear_room_progress()
 		var map = load(Net.scene_file(zone)).instantiate()
 		map.area_title = ""
@@ -221,6 +221,16 @@ func _landmarks() -> void:
 		var mini = map.get_node("HUD/Minimap")
 		if zone == "TestMap":
 			_check_gate(mini,map.get_node("PatrolPost"),"east_post","ForestPost","fir_line",Vector2.ZERO)
+		elif zone == "GlacierMaze":
+			var east = map.get_node("EastCirque/PassSnowDoor")
+			var west = map.get_node("EastCirque/WestSnowDoor")
+			GameManager.set_story_flag(east.unlock_flag, false)
+			_check_gate(mini, east, "cirque_pass", zone, "cirque_mouth", west.global_position)
+			_check(GameManager.mark_destination(zone, "cirque_pass"), "pin the known east end")
+			_check(Passes.next_exit(map.scene_file_path, "cirque_mouth", mini._rooms, west.global_position).is_empty(),
+					"closed west latch cannot be followed")
+			GameManager.set_story_flag(east.unlock_flag)
+			_check_gate(mini, west, "cirque_mouth", zone, "cirque_pass", east.global_position)
 		elif zone == Net.WEST:
 			_check_gate(mini,map.get_node("TraverseCol"),"pack_col",Net.EAST,"north_col",Net.SADDLES[Net.EAST][1])
 			var dial = map.get_node("TraverseDial")
@@ -237,7 +247,15 @@ func _landmarks() -> void:
 				_check_gate(mini,inner,gallery,zone,port[1],outer.global_position)
 			if zone == "BlizzardHighlands":
 				_check_gate(mini,map.get_node("WatchtowerShortcutReturn"),"buried_watchtower",zone,
-					"guard_antechamber", map.get_node("FrontcourtShortcutSeal").global_position)
+					"wind_column_rift", map.get_node("FrontcourtShortcutSeal").global_position)
+			if zone in ["BlizzardHighlands", "SnowyPeak"]:
+				var peak: bool = zone == "SnowyPeak"
+				var leg := "rescue_crown" if peak else "rescue_flag"
+				var home := "snow_king_arena" if peak else "second_lock_wind_gate"
+				var host := "snow_king_arena" if peak else "wind_spur"
+				GameManager.set_story_flag(leg + "_run_crossed")
+				_check_gate(mini, map.get_node("RunReturn"), leg + "_run", zone, host, map.get_node("RunMouth").position)
+				_check_gate(mini, map.get_node("RunFinish"), leg + "_roost", zone, home, map.get_node("RunBypass").position)
 		get_tree().current_scene = self
 		map.free()
 		get_tree().paused = false

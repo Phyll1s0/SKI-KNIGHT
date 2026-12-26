@@ -119,13 +119,13 @@ static func install(map: Node2D, rooms: Array[Dictionary], hard: bool) -> void:
 	var bounds := Rect2(ORIGIN,Vector2(run.width,1080))
 	rooms.append({"id":run.room_id,"name":"悬星旗脊" if hard else "回风旗谷",
 		"rect":bounds,"camera":bounds,"show_title":false,"challenge_flag":crossed,
-		"exits":[map.make_room_exit(run.room_id+"_back",start,"down",host,"main"),
+		"exits":[map.make_room_exit(run.room_id+"_back",start,"down",host,"main").merged({"passage_peer":mouth}),
 			map.make_room_exit(run.room_id+"_last",last,"right",ledge,"main")]})
 	rooms.append({"id":ledge,"name":"王冠尽头" if hard else "守风台",
 		"rect":Rect2(ORIGIN+Vector2(end.x,0),Vector2(end.z,1080)),"camera":bounds,
 		"show_title":false,"challenge_flag":run.room_id+"_prize",
 		"exits":[map.make_room_exit(run.room_id+"_ledge",last,"left",run.room_id,"main"),
-			map.make_room_exit(run.room_id+"_out",finish,"down",home,"shortcut","",crossed)]})
+			map.make_room_exit(run.room_id+"_out",finish,"down",home,"shortcut","",crossed).merged({"passage_peer":apron})]})
 
 func _on_reward(id: String, unlocked: bool) -> void:
 	if id != room_id + "_crossed": return

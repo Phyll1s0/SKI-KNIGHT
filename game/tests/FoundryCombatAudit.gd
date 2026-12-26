@@ -111,8 +111,14 @@ func _run() -> void:
 	var snow: float = service.global_position.y + service.surface_y(p.global_position.x-service.global_position.x)
 	_expect(p.is_on_floor() and absf(p.global_position.y+25-snow)<5 and "坠落" not in hits,
 			"the service walk catches a missed bucket without fall damage: "+str(p.position))
-	await _ski(p,5110)
-	await _ski(p,5530)
+	var return_hp := GameManager.player_hp
+	for x in [5110, 5530]:
+		await _ski(p,x)
+		if not is_instance_valid(p) or p._is_dead:
+			push_error("died on the service runout to " + str(x))
+			get_tree().quit(1)
+			return
+	_expect(GameManager.player_hp == return_hp, "the forced landing clears the shell's strike and body")
 	_expect(p.position.y>1640 and GameManager.current_room_id=="die_bed","upper ramp rejoins the usable lower gallery: "+str(p.position))
 	_expect(not cave.get_node("PortalToPeak")._is_unlocked(),"factory branch never bypasses the giant")
 	var dummy := Punchbag.new()

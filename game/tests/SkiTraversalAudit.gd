@@ -4,6 +4,9 @@ var failures: Array[String] = []
 
 func _ski(p: CharacterBody2D, x: float) -> void:
 	for i in 1450:
+		if not is_instance_valid(p):
+			_expect(false, "skier lost on the way to " + str(x))
+			break
 		var dx := x-p.position.x
 		var vx := p.velocity.x
 		Input.action_release("move_left")

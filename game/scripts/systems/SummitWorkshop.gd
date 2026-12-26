@@ -100,25 +100,21 @@ func _build(map: Node2D, rooms: Array[Dictionary], well: Node2D) -> void:
 	high.position.x = 443
 	high.profile = PackedVector2Array([Vector2(0,arc[0]),Vector2(320,arc[1]),Vector2(700,arc[2]),Vector2(1110,arc[3])])
 	high.name = "UpperGallery"
-	high.externally_skinned = style != 0
+	high.externally_skinned = true
 	high.thickness = 42
 	high.z_index = -2
 	add_child(high)
+	var roof := high.transform * high.profile
+	var region: String = ["BlizzardHighlands", "IceCave", "SnowyPeak"][style]
+	add_child(Exposure.side_route(region, PackedVector2Array(), [Exposure.cornice(roof, 60.0, 48.0)], -2))
 	if style == 0:
-		for x in [325,810]:
-			var bottom := RIDGE.height_at(snow,x+443)
-			ART.place(self,"Pillar",ART.TIMBER_PIER,Vector2(x+443,bottom+14),Vector2(98,bottom-high.surface_y(x)+22),Color("#91aabc"),-5)
+		Span.span(self, Span.TRESTLE, roof, snow)
+	elif style == 2:
+		Span.span(self, Span.MOON, roof, snow)
 	else:
-		var roof := high.transform * high.profile
-		var ridge := Exposure.side_route("SnowyPeak" if style == 2 else "IceCave",
-			PackedVector2Array(), [Exposure.cornice(roof, 60.0, 48.0)], -2)
-		add_child(ridge)
-		if style == 2:
-			Span.span(self, Span.MOON, roof, snow)
-		else:
-			var mid := Vector2(996, RIDGE.height_at(roof,996))
-			Span.span(self, Span.FOUNDRY, PackedVector2Array([roof[0],roof[1],mid]), snow, -5, false, false, true)
-			Span.span(self, Span.FOUNDRY, PackedVector2Array([mid,roof[2],roof[3]]), snow, -5, true, true)
+		var mid := Vector2(996, RIDGE.height_at(roof,996))
+		Span.span(self, Span.FOUNDRY, PackedVector2Array([roof[0],roof[1],mid]), snow, -5, false, false, true)
+		Span.span(self, Span.FOUNDRY, PackedVector2Array([mid,roof[2],roof[3]]), snow, -5, true, true)
 	var band := AtlasTexture.new()
 	band.atlas = PLATE
 	var h := PLATE.get_height()/3.0
@@ -135,6 +131,9 @@ func _build(map: Node2D, rooms: Array[Dictionary], well: Node2D) -> void:
 	sky.material = atmosphere
 	add_child(sky)
 	_register(map,rooms,well)
+	if style == 0:
+		const Descent := preload("res://scripts/systems/RidgeReturn.gd")
+		Descent.install(self, rooms, rooms_inside[0], snow, 1670, Descent.SAIL, "gauge_basin", Vector2(5600, 985))
 	for spawn: Array in plan.patrol:
 		var guard := (load(spawn[1]) as PackedScene).instantiate()
 		guard.name = "Sentry"+str(spawn[0])
@@ -209,7 +208,7 @@ func _door(parent: Node2D, id: String, at: Vector2, lock: String, deck: PackedVe
 		mouth.summit = style == 2
 		mouth.deck = deck
 		mouth.returning = parent == self
-		door.mouth = mouth
+		door.fit_mouth(mouth)
 	parent.add_child(door)
 	if style == 0:
 		ART.place(door,"Insignia",ART.PENNANT,Vector2(20,-112),Vector2(58,63),Color.WHITE,1)

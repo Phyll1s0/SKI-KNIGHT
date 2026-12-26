@@ -21,7 +21,7 @@ SUITES = {
              "TraverseNetwork", "SideContour", "Canopy", "WaterSteps", "KiteLofts", "OreStair", "StarReflections",
              "InstrumentPass", "OrchardDraft", "TideBalance", "ThreadShuttle", "ReedBreath", "WindWall",
              "LastLantern", "GlassRun", "CrosswindMill", "AfterimagePool",
-             "SurveyRolls", "SurveyPaper", "SpineWeave", "SpineAccess", "ReturnTrain", "FastView"),
+             "SurveyRolls", "SurveyPaper", "SpineWeave", "SpineAccess", "ReturnTrain", "FastView", "ShiftCage", "OuterReturns"),
     "animation": ("VisualAudio", "Blade", "EnemyState", "RiderRecovery", "LatePatrol",
                   "RegionalRoster", "BodyContact", "AlpineDuel", "FoundryCombat", "Workshop", "MotionContinuity", "FastView"),
 }
@@ -127,10 +127,10 @@ def main():
             elif label in ("BellChronicleAudit", "JournalImprintAudit", "AchievementsAudit", "NarrativeFlowAudit",
                            "SkiTurnAudit", "SnowLoadAudit", "SnowGearRecoveryAudit", "SnowNotesAudit", "SnowImprintAudit",
                            "FrozenFerryAudit", "FrozenFerrySightAudit", "QuarryRigAudit", "FlameBasinAudit", "CorniceAudit", "WindBridgeAudit",
-                           "TraverseNetworkAudit", "WaterStepsAudit", "KiteLoftsAudit", "OreStairAudit",
+                           "TraverseNetworkAudit", "WaterStepsAudit", "KiteLoftsAudit", "OreStairAudit", "FoundryCombatAudit",
                            "StarReflectionsAudit", "InstrumentPassAudit", "OrchardDraftAudit", "TideBalanceAudit",
                            "ThreadShuttleAudit", "ReedBreathAudit", "WindWallAudit",
-                           "LastLanternAudit", "GlassRunAudit", "CrosswindMillAudit", "AfterimagePoolAudit"):
+                           "LastLanternAudit", "GlassRunAudit", "CrosswindMillAudit", "AfterimagePoolAudit", "ShiftCageAudit", "OuterReturnsAudit"):
                 rates = (60, 8, 120)
             elif label.startswith(("CourseRunAudit", "PostRunAudit", "FoothillSnowAudit", "UpperSnowfieldsAudit",
                                    "GallerySnowAudit", "CanopyAudit")):

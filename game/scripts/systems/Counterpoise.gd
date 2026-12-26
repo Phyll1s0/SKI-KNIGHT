@@ -34,7 +34,7 @@ func build(map: Node2D, definitions: Array[Dictionary], canal: Node2D) -> void:
 		Vector2(1520,1156)],Span.TRESTLE)
 	_rail("Silver",[Vector2(1770,1137),Vector2(2070,1166),
 		Vector2(2240,1190),Vector2(2480,1190)],Span.PRISM)
-	_rail("Black",[Vector2(2800,1270),Vector2(3170,1261),
+	var black := _rail("Black",[Vector2(2800,1270),Vector2(3170,1261),
 		Vector2(3630,1142),Vector2(4032,1122)],Span.PRISM)
 	var copper := _rail("Copper",[Vector2(8610,1091),Vector2(8890,1091),Vector2(9220,1165),
 		Vector2(9520,1195),Vector2(9783,1195)],Span.FOUNDRY)
@@ -101,6 +101,11 @@ func build(map: Node2D, definitions: Array[Dictionary], canal: Node2D) -> void:
 	camp.name = "FurnaceRest"
 	camp.position = _foot(ground,4660) + Vector2.UP * 24
 	add_child(camp)
+	const Cage := preload("res://scripts/systems/ShiftCage.gd")
+	var ridge := preload("res://scripts/systems/UpperSnowfields.gd").profile(map.get_node("MeltGalleryEast"))
+	Cage.install(map, definitions, HUB, to_global(_foot(ground, 5220)),
+		"black_square_maze", _foot(ridge, 1570))
+	Cage.install(map, definitions, ETCH, to_global(_foot(black, 2970)), "broken_bridge_well", Vector2(2440, 780))
 	citadel = _foot(dais,5000)
 	preload("res://scripts/systems/BellCourt.gd").new().build(map,definitions,self)
 

@@ -178,8 +178,10 @@ func _reach_drumhouse() -> void:
 	await _stop_at(6525)
 	await _trace_loop("die_bed", "bell_hollow", "echo_vault")
 	await _tap(KEY_F)
+	var crossing_hp := GameManager.player_hp
 	await _clear(foundry.get_node("Bell"), KEY_A)
 	await _stop_at(4400)
+	_expect(GameManager.player_hp == crossing_hp, "clear the bell and land on the west service walk")
 	await _clear(foundry.get_node("IntakeBell"), KEY_A)
 	await _stop_at(3286)
 

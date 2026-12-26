@@ -15,6 +15,7 @@ var depth_marks := 0
 var keeper_index := -1
 var return_mark := false
 var passage_verb := "穿过"
+var park_on_arrival := false
 const TrailProp := preload("res://scripts/systems/TrailProp.gd")
 var mouth: TrailProp
 var sill := Vector2.ZERO
@@ -35,22 +36,27 @@ func _ready() -> void:
 				silk.self_modulate = Color(1.4,2.3,2.8)
 				silk.rotation = -0.65
 		if mouth == null:
-			mouth = _make_mouth()
+			fit_mouth(_make_mouth())
 		else:
 			# A fitted portal already includes its own lamps and door furniture.
 			$Bell.hide()
-		mouth.name = "RecessedMouth"
-		mouth.kind = mouth.Kind.ENTRANCE
-		mouth.compact = true
-		mouth.keeper_index = keeper_index
 		if keeper_index >= 0 or wayfinder:
 			$Bell.hide()
-		mouth.timbered = timber_hatch
-		mouth.wayfinder = wayfinder
-		mouth.z_as_relative = false
-		mouth.z_index = -3
-		add_child(mouth)
 	_refresh()
+
+# Surveying an unmounted map may never call _ready. Own the custom artwork
+# as soon as it is fitted so it also goes away with a discarded map.
+func fit_mouth(art: TrailProp) -> void:
+	mouth = art
+	mouth.name = "RecessedMouth"
+	mouth.kind = mouth.Kind.ENTRANCE
+	mouth.compact = true
+	mouth.keeper_index = keeper_index
+	mouth.timbered = timber_hatch
+	mouth.wayfinder = wayfinder
+	mouth.z_as_relative = false
+	mouth.z_index = -3
+	add_child(mouth)
 
 func _make_mouth() -> TrailProp:
 	return TrailProp.new()
@@ -76,7 +82,7 @@ func use_focused() -> void:
 	if preload("res://scripts/patrol/PatrolLinks.gd").enter(self):
 		return
 	if into_wall:
-		if rider.enter_depth_passage(global_position, other.global_position + Vector2.UP*24.5):
+		if rider.enter_depth_passage(global_position, other.global_position + Vector2.UP*24.5, null, park_on_arrival):
 			SoundManager.play_portal()
 		return
 	rider.travel_rescue_passage(other.global_position + Vector2.UP*33)
