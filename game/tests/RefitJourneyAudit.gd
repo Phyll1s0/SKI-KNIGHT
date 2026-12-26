@@ -105,7 +105,7 @@ func _check_fitted_pages() -> void:
 	bench.slots[BOARD].pressed.emit()
 	var page := bench.details
 	await _frames(4)
-	_expect(page.rows.get_child_count() == 5 and "+8 / +12" in _effects(page)
+	_expect(page.rows.get_child_count() == 6 and "+8 / +12" in _effects(page) and "湿雪与硬辙" in _effects(page)
 		and page.rows.get_rect().end.y + 8 <= page.leave.position.y,
 		"all fitted effects fit above return")
 	_expect("极速 850" in _effects(page) and "平行式" not in _effects(page) and "→" not in _effects(page),

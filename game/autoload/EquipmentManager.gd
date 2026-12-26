@@ -55,6 +55,15 @@ func fitted(slot: Slot) -> bool:
 func steering_multiplier() -> float:
 	return 1.2 if fitted(Slot.SNOWBOARD) else 1.0
 
+func runner_drag(rank := refit_rank(Slot.SNOWBOARD)) -> float:
+	return 1.0 - 0.15 * rank
+
+func thaw_seconds(rank := refit_rank(Slot.SUIT)) -> float:
+	return [0.65, 0.35, 0.0][rank] if has_equipment(Slot.SUIT) else 1.0
+
+func reading_range(rank := refit_rank(Slot.GOGGLES)) -> float:
+	return 160.0 + 100.0 * rank if has_equipment(Slot.GOGGLES) else 0.0
+
 func gear_name(slot: Slot) -> String:
 	if slot == Slot.HELMET and has_equipment(slot):
 		return "巡山雪盔"

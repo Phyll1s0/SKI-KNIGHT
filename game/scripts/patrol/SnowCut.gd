@@ -5,6 +5,13 @@ extends RefCounted
 const Land := preload("res://scripts/patrol/Relief.gd")
 const BEDS := preload("res://assets/generated/terrain/snow_beds.webp")
 const LIPS := preload("res://assets/generated/terrain/snow_lips.webp")
+const BANK := preload("res://assets/generated/terrain/snow_banks.webp")
+const BACKS := [
+	Rect2(20,79,730,159), Rect2(785,79,730,159),
+	Rect2(19,350,728,125), Rect2(785,343,730,136),
+	Rect2(19,592,728,130), Rect2(787,575,730,149),
+	Rect2(19,837,730,112), Rect2(786,836,730,113)
+]
 const BANDS := [Vector2(4,201), Vector2(209,405), Vector2(414,610), Vector2(619,813), Vector2(821,1019)]
 const EDGES := [
 	Rect2(30,77,706,160), Rect2(802,81,704,155),
@@ -79,6 +86,22 @@ static func paint(patch: Node2D) -> void:
 	patch.draw_mesh(patch.relief, BEDS)
 	if kind != patch.POWDER:
 		patch.draw_polyline_colors(rim, glint, 2.4 if kind == patch.ICE else 1.6, true)
+	if not patch.runout and half >= 150.0:
+		var variant := int(patch.position.x * 0.1) & 1
+		var span := minf(half * 0.71, 206.0)
+		if kind == patch.SLUSH:
+			bank(patch, patch.bed, -half + span * 0.5, 2 + variant, span, -1.0)
+			bank(patch, patch.bed, half - span * 0.51, 3 - variant, span, 1.0)
+		elif kind == patch.ICE:
+			bank(patch, patch.bed, half - span * 0.65, 4 + variant, span, 1.0)
+		elif kind == patch.TRACK and patch.joint:
+			bank(patch, patch.bed, 0.0, 6 + variant, span, -1.0 if variant else 1.0)
+			var angle := Land.foot(patch.bed, patch.position.x - 24.0).angle_to_point(
+					Land.foot(patch.bed, patch.position.x + 24.0))
+			patch.draw_set_transform(Vector2.ZERO, angle)
+			patch.draw_polyline(PackedVector2Array([Vector2(-7, 1),Vector2(2,13),Vector2(-1,20),
+					Vector2(12,40)]), Color("#e4f6ffe3"), 4.0, true)
+			patch.draw_set_transform(Vector2.ZERO)
 	if kind == patch.SCREE or (kind == patch.POWDER and not patch.runout):
 		var count := maxi(1, floori(half / 159.0))
 		for i in count:
@@ -104,3 +127,21 @@ static func crest(node: Node2D, bed: PackedVector2Array, x: float, index: int, w
 	node.draw_set_transform(at, left.angle_to_point(right), Vector2(way, 1.0))
 	node.draw_texture_rect_region(LIPS, Rect2(-width * 0.5, 2.0 - rise, width, rise), src, Color("#e5eef9"))
 	node.draw_set_transform(Vector2.ZERO)
+
+
+static func bank(node: Node2D, bed: PackedVector2Array, x: float, index: int, width: float, way: float) -> void:
+	var rect: Rect2 = BACKS[index]
+	var points := PackedVector2Array()
+	var uv := PackedVector2Array()
+	var tint := PackedColorArray()
+	for pass_id in 2:
+		for i in 17:
+			var t := i / 16.0 if pass_id == 0 else (16 - i) / 16.0
+			var pos := node.position.x + x + (t - 0.5) * width * way
+			var at := Land.foot(bed, pos) - node.position
+			var height := width * rect.size.y / rect.size.x
+			at.y += 2.0 - height * (1 - pass_id)
+			points.append(at)
+			uv.append((rect.position + Vector2(t, pass_id) * rect.size) / BANK.get_size())
+			tint.append(Color("#eef7ff", smoothstep(0, 0.13, minf(t, 1.0 - t))))
+	node.draw_polygon(points, tint, uv, BANK)

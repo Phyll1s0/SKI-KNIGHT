@@ -75,9 +75,19 @@ func spray(strength: float, burst: bool, grade: float, facing: int, braking: boo
 	if is_zero_approx(travel_dir):
 		travel_dir = float(facing)
 	var spray_dir := -travel_dir
-	snow_plume(parent, rider.global_position + Vector2(0,21), strength, burst, spray_dir, grade, braking and speed > 16.0, icy)
+	const Patch := preload("res://scripts/patrol/SnowPatch.gd")
+	var surface: int = rider.snow_contact.surface
+	var wet := surface == Patch.SLUSH
+	var grit := surface == Patch.SCREE
+	if not wet and not grit:
+		snow_plume(parent, rider.global_position + Vector2(0,21), strength, burst, spray_dir, grade, braking and speed > 16.0, icy)
 	var count := roundi(lerpf(1.0, 9.0 if burst else 5.0, clampf(strength, 0.0, 1.0)))
 	var base_color := Color(0.78, 0.95, 1.0, 0.76) if icy else Color(0.92, 0.98, 1.0, 0.82)
+	if wet:
+		base_color = Color("#b4f1f5c8")
+	elif grit:
+		base_color = Color("#ecbb8ac4")
+		count = 5 if rider.snow_contact.shoulder > 0.25 else 1
 	for _index in range(count):
 		var fleck := Line2D.new()
 		fleck.name = "PlayerSnowFleck"
@@ -89,7 +99,15 @@ func spray(strength: float, burst: bool, grade: float, facing: int, braking: boo
 			spray_dir * randf_range(10.0, 34.0 + speed * 0.025),
 			randf_range(-18.0, 7.0)
 		)
-		fleck.points = PackedVector2Array([Vector2.ZERO, local_end])
+		if wet:
+			local_end.x *= lerpf(1.2, 1.9, strength)
+			local_end.y = minf(-3, local_end.y)
+			fleck.points = PackedVector2Array([Vector2.ZERO, local_end * 0.4 + Vector2.UP * 5, local_end])
+		elif grit:
+			fleck.width = randf_range(1.7, 3.4)
+			fleck.points = PackedVector2Array([Vector2.ZERO, local_end * 0.11])
+		else:
+			fleck.points = PackedVector2Array([Vector2.ZERO, local_end])
 		parent.add_child(fleck)
 		fleck.global_position = rider.global_position + Vector2(0, 21) + Vector2(
 			spray_dir * randf_range(14.0, 26.0), randf_range(-2.0, 2.0)).rotated(grade)

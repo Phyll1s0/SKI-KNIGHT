@@ -38,11 +38,13 @@ static func fit(parent: Node2D, player: CharacterBody2D, bed: PackedVector2Array
 
 
 func _draw() -> void:
-	if kind != SPRING:
+	if kind != SPRING or _bank.is_empty():
 		return
 	var cut := preload("res://scripts/patrol/SnowCut.gd")
-	cut.crest(self, _bank, -93.0 * way, 5, 166.0, way)
-	cut.crest(self, _bank, -17.0 * way, 4, 133.0, way)
+	var span := minf(220.0, _bank[-1].x - _bank[0].x)
+	var center := clampf(position.x - way * 66, _bank[0].x + span * 0.5, _bank[-1].x - span * 0.5)
+	cut.bank(self, _bank, center - position.x, int(position.x) & 1, span, way)
+	cut.crest(self, _bank, center - position.x - 26 * way, 4, span * 0.64, way)
 
 
 func _ready() -> void:

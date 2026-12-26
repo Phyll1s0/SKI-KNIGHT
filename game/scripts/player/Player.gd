@@ -53,6 +53,7 @@ var _glide_cut := false
 var _brake_held := false
 var wax_remaining := 0.0
 var snow_patches: Array[SnowPatch] = []
+var snow_contact := preload("res://scripts/player/SnowContact.gd").new()
 var _home_braking := 0.0
 var _lab_brake := false
 var _brake_started := false
@@ -443,9 +444,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		var incoming := velocity.x
 		_handle_movement(delta)
-		if patch and not _brake_held and _hurt_control_timer <= 0 and _stagger_timer <= 0 \
-				and _carving_dash_timer <= 0:
-			patch.carry_speed(delta, Input.get_axis("move_left", "move_right"), incoming)
+		snow_contact.ride(self, patch, delta, Input.get_axis("move_left", "move_right"), incoming)
 		if _stagger_timer <= 0.0:
 			_handle_jump()
 			_handle_attack()
@@ -667,6 +666,7 @@ func face_passage_exit(left: bool) -> void:
 	_visuals.face(left)
 
 func _place_in_passage(at: Vector2) -> void:
+	snow_contact.reset()
 	wax_remaining = 0.0
 	_on_ice_surface = false
 	_fieldwork_remaining = 0.0
@@ -1348,6 +1348,9 @@ func _update_sprite_motion_pose(tuck: float, response := Vector3.ZERO) -> void:
 		target_position.y += 3.2 * land_weight
 		target_rotation *= 1.0 - 0.45 * land_weight
 
+	if snow_contact.shoulder > 0.0 and is_on_floor():
+		target_rotation -= signf(velocity.x) * snow_contact.shoulder * 0.13
+		target_scale.y *= 1.0 - snow_contact.shoulder * 0.09
 	if _attack_visual_timer > 0.0:
 		var attack_weight := _EDGE_SETTLE.sample(1.0-_attack_visual_timer / _ATTACK_POSE_DURATION)
 		var phase := _swing_drawing_time() / _ATTACK_POSE_DURATION
@@ -1408,6 +1411,10 @@ func _update_environment_feedback(on_floor_now: bool) -> void:
 		strength *= 0.46
 	if is_braking:
 		strength = minf(strength + 0.28, 1.25)
+	elif snow_contact.surface == SnowPatch.POWDER:
+		strength = minf(strength + 0.42, 1.15)
+	elif snow_contact.surface == SnowPatch.TRACK:
+		strength *= 0.46
 	_spawn_snow_spray(strength, false)
 	_snow_spray_timer = lerpf(0.13, 0.045, clampf(strength, 0.0, 1.0))
 
@@ -1610,6 +1617,7 @@ func _log_damage_source(amount: int, hit_source_position: Vector2, source_name: 
 		" source_pos=", source_pos_text)
 
 func die(fell_into_pit: bool = false) -> void:
+	snow_contact.reset()
 	if _is_dead:
 		return
 	_is_dead = true

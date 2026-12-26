@@ -7,6 +7,7 @@ enum { POWDER, ICE, TRACK, SCREE, SLUSH }
 var kind: int
 var runout := false
 var engaged := true
+var joint := false
 var bed: PackedVector2Array
 var half_width := HALF
 var skier: CharacterBody2D
