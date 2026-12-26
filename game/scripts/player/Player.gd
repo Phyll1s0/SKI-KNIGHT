@@ -183,6 +183,12 @@ var _helmet_query_shape: RectangleShape2D = RectangleShape2D.new()
 @onready var attack_collision: CollisionShape2D = $AttackArea/AttackCollision
 @onready var anim: AnimationPlayer = get_node_or_null("AnimationPlayer")
 @onready var _visuals := RiderVisuals.new(sprite, _skis, anim)
+@onready var _camera: Camera2D = $Camera2D
+var _base_follow := 0.0
+var _last_follow := 0.0
+var _draw_step := Vector2.ZERO
+var _pose_origin := Vector2.ZERO
+var _draw_phase := 0.5
 
 func _ready() -> void:
 	add_to_group("player")
@@ -384,7 +390,38 @@ func pull_up_at_home() -> void:
 	_clear_edge()
 	_carving_dash_timer = 0.0
 
+func _process(delta: float) -> void:
+	var skiing := _camera.is_current() and is_physics_processing() and not _is_dead \
+			and not aboard_balloon and not is_traversing_depth()
+	# Room entry can change the chase rate. Leave zoom, limits and authored pans alone.
+	if _camera.position_smoothing_speed != _last_follow:
+		_base_follow = _camera.position_smoothing_speed
+	# At steady speed the lag in seconds is 1 / rate - delta. Aim for 80 ms
+	# at cruising speed without slowing an already faster camera.
+	var fast := smoothstep(250.0, 620.0, absf(velocity.x)) if skiing else 0.0
+	var chase := maxf(_base_follow, 1.0 / (0.08 + delta))
+	_camera.position_smoothing_speed = lerpf(_base_follow, chase, fast)
+	_last_follow = _camera.position_smoothing_speed
+
+	# The camera scrolls between physics ticks. Centre the visual correction
+	# on the usual draw phase so a clock locked to physics adds no delay.
+	var fraction := Engine.get_physics_interpolation_fraction()
+	_draw_phase = lerpf(_draw_phase, fraction, 1.0 - exp(-6.0 * delta))
+	if not skiing:
+		_clear_draw_step()
+	elif _draw_step != Vector2.ZERO:
+		sprite.position = _pose_origin + _draw_step * clampf(fraction - _draw_phase, -0.5, 0.5)
+		if _fx.ribbon.visible:
+			_fx.ribbon.queue_redraw()
+
+func _clear_draw_step() -> void:
+	# Never feed a sub-frame offset back into planting the boots or the next pose.
+	if _draw_step != Vector2.ZERO:
+		sprite.position = _pose_origin
+		_draw_step = Vector2.ZERO
+
 func _physics_process(delta: float) -> void:
+	_clear_draw_step()
 	wax_remaining = maxf(0.0, wax_remaining - delta)
 	if _is_dead or aboard_balloon:
 		return
@@ -484,6 +521,9 @@ func _physics_process(delta: float) -> void:
 	_update_environment_feedback(on_floor_now)
 	_update_oath_detection_pulse(delta)
 	_update_sprite(delta)
+	if not is_physics_interpolated_and_enabled() and _camera.is_current():
+		_pose_origin = sprite.position
+		_draw_step = get_position_delta() * smoothstep(250.0, 465.0, absf(velocity.x))
 
 func _update_action_buffers(delta: float, was_on_floor: bool) -> void:
 	if was_on_floor:
@@ -698,6 +738,7 @@ func _sync_held_brake() -> void:
 	_brake_started = false
 
 func _reset_ski_motion() -> void:
+	_clear_draw_step()
 	trail_imprint.reset()
 	snow_contact.reset()
 	_turn.clear()
@@ -772,6 +813,7 @@ func return_to_flag(destination: Vector2) -> void:
 	_begin_passage(global_position + Vector2.DOWN * 98, destination, true)
 
 func _begin_passage(mouth: Vector2, destination: Vector2, recovery: bool) -> void:
+	_clear_draw_step()
 	_flag_recovery = recovery
 	_cancel_swing()
 	_fieldwork_remaining = 0.0

@@ -79,8 +79,12 @@ func spray(strength: float, burst: bool, grade: float, facing: int, braking: boo
 	var surface: int = rider.snow_contact.surface
 	var wet := surface == Patch.SLUSH
 	var grit := surface == Patch.SCREE
+	# At full speed a new plume starts every three ticks. Shorten the wake,
+	# not the burst that signals a landing or an edge bite.
+	var glide := smoothstep(320.0, 580.0, speed) if not (burst or braking or wet or grit) else 0.0
 	if not wet and not grit:
-		snow_plume(parent, rider.global_position + Vector2(0,21), strength, burst, spray_dir, grade, braking and speed > 16.0, icy)
+		snow_plume(parent, rider.global_position + Vector2(0,21), strength, burst, spray_dir,
+				grade, braking and speed > 16.0, icy, glide)
 	var count := roundi(lerpf(1.0, 9.0 if burst else 5.0, clampf(strength, 0.0, 1.0)))
 	var base_color := Color(0.78, 0.95, 1.0, 0.76) if icy else Color(0.92, 0.98, 1.0, 0.82)
 	if wet:
@@ -88,6 +92,7 @@ func spray(strength: float, burst: bool, grade: float, facing: int, braking: boo
 	elif grit:
 		base_color = Color("#ecbb8ac4")
 		count = 5 if rider.snow_contact.shoulder > 0.25 else 1
+	var life := lerpf(0.22, 0.16, glide)
 	for _index in range(count):
 		var fleck := Line2D.new()
 		fleck.name = "PlayerSnowFleck"
@@ -112,8 +117,8 @@ func spray(strength: float, burst: bool, grade: float, facing: int, braking: boo
 		fleck.global_position = rider.global_position + Vector2(0, 21) + Vector2(
 			spray_dir * randf_range(14.0, 26.0), randf_range(-2.0, 2.0)).rotated(grade)
 		var tween := fleck.create_tween()
-		tween.tween_property(fleck, "position", fleck.position + Vector2(spray_dir * randf_range(10.0, 28.0), randf_range(-10.0, 5.0)), 0.22)
-		tween.parallel().tween_property(fleck, "modulate:a", 0.0, 0.22)
+		tween.tween_property(fleck, "position", fleck.position + Vector2(spray_dir * randf_range(10.0, 28.0), randf_range(-10.0, 5.0)), life)
+		tween.parallel().tween_property(fleck, "modulate:a", 0.0, life)
 		tween.tween_callback(fleck.queue_free)
 
 # Unlike the loose spray, the two cuts stay on the bank as the tails sweep past.
@@ -139,7 +144,7 @@ func edge_marks(sole: float, grade: float, icy: bool, carving: bool) -> void:
 		fade.tween_callback(mark.queue_free)
 
 static func snow_plume(parent: Node, at: Vector2, strength: float, burst: bool, spray_dir: float, grade: float,
-		is_braking: bool, icy: bool) -> void:
+		is_braking: bool, icy: bool, glide := 0.0) -> void:
 	var visual := Sprite2D.new()
 	visual.name = "GeneratedSnowInteraction"
 	visual.texture = _LANDING_PUFF_TEXTURE if burst else (_BRAKE_SPRAY_TEXTURE if is_braking else _SKI_SPRAY_TEXTURE)
@@ -162,6 +167,7 @@ static func snow_plume(parent: Node, at: Vector2, strength: float, burst: bool, 
 	visual.modulate.a *= clampf(strength * 0.9 + 0.22, 0.30, 1.0)
 	visual.global_position = at + Vector2(0 if burst else spray_dir * 20.0, 0).rotated(grade)
 	var tween := visual.create_tween().set_parallel(true)
-	tween.tween_property(visual, "scale", visual.scale * 1.18, 0.28)
-	tween.tween_property(visual, "modulate:a", 0.0, 0.28)
+	var life := lerpf(0.28, 0.18, glide)
+	tween.tween_property(visual, "scale", visual.scale * 1.18, life)
+	tween.tween_property(visual, "modulate:a", 0.0, life)
 	tween.chain().tween_callback(visual.queue_free)
