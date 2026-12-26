@@ -82,6 +82,7 @@ func _run() -> void:
 		atlas.close_map()
 		_depart(world)
 
+	await _saddles()
 	village = await _arrive_at(VILLAGE)
 	atlas = village.get_node("HUD/Minimap/FullMap")
 	await _press(JOY_BUTTON_BACK, true)
@@ -95,6 +96,42 @@ func _run() -> void:
 	if failures.is_empty():
 		print("SURVEY_PAPER_AUDIT_OK")
 	get_tree().quit(int(not failures.is_empty()))
+
+
+# Exercise both saddles without gifting their other mouths or a chapter.
+func _saddles() -> void:
+	for area in Paper.Saddles.SADDLES:
+		var path := Paper.Saddles.scene_file(area)
+		var world := await _arrive_at(path)
+		var atlas: FullMap = world.get_node("HUD/Minimap/FullMap")
+		for zone in Rolls.Journey.SPINE:
+			var stop: Array = Paper.Saddles.STOPS[zone]
+			if stop[3] != area: continue
+			var act := Rolls.chapter(zone)
+			var scene := Paper.Saddles.scene_file(zone)
+			var key := "traverse_open_" + String(zone).to_snake_case()
+			GameManager.discover_room(path, stop[4])
+			GameManager.chart_ground(path, stop[4], stop[5])
+			GameManager.enter_room(path, stop[4], "")
+			GameManager.discover_room(scene, stop[1])
+			GameManager.chart_ground(scene, stop[1], stop[2])
+			for visited in [false, true]:
+				GameManager.set_story_flag(key, visited)
+				var before := GameManager.charted_tracks.duplicate(true)
+				atlas.open_map()
+				atlas._toggle_paper()
+				var sheet := atlas._paper
+				_expect(not sheet._col.is_empty() and sheet._home == stop[4], "missing saddle position " + zone)
+				_expect((sheet._ports.get(act, "") == stop[4]) == visited, "saddle latch " + zone)
+				if visited:
+					_expect(sheet.act == act, "nearest valid return " + zone)
+					var far := 5 if area == Paper.Saddles.WEST else 1
+					sheet._turn(far)
+					_expect(not sheet._ports.has(far), "an indirect pass is not a direct stop")
+					sheet._turn(act)
+				_expect(GameManager.charted_tracks == before, "saddle sketch cannot draw new terrain")
+				atlas.close_map()
+		_depart(world)
 
 
 # Exercise a real surveyed side mouth in every act, with a different

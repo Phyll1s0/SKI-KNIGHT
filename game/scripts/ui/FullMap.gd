@@ -1030,8 +1030,7 @@ func _toggle_paper() -> void:
 		_panning = false
 		# A fallback menu selection is not evidence the skier is there.
 		var here := GameManager.current_room_id if GameManager.current_room_scene == _scene_path else ""
-		var spur := Paper.rejoin(_get_discovered_rooms(), here, _underlay)
-		_paper.open(_atlas.chart.here, here, spur, _player_facing)
+		_paper.open(_atlas.chart, here, _get_discovered_rooms(), _underlay, _player_facing)
 		FOLIO.INK.set_title(_title_label, "山路纸图")
 	_key_guide()
 	_map_canvas.queue_redraw()
