@@ -190,6 +190,10 @@ static func survey(room: Dictionary, actions: Array, strips: Array[Vector2]) -> 
 			_protect(gaps, end.x, clear)
 	for action in actions:
 		if action.has("pos"):
+			# Speed gates, unlike lever stands, don't require a stop. Follow
+			# their whole curve in one pair of ruts or one sheet of ice.
+			if action.kind == "flag" and kind in [Patch.TRACK, Patch.ICE]:
+				continue
 			var margin := clear if action.kind in ["chock", "bell", "post", "flag"] else 265.0
 			_protect(gaps, action.pos.x, margin)
 	for span in strips:
@@ -234,7 +238,7 @@ static func survey(room: Dictionary, actions: Array, strips: Array[Vector2]) -> 
 		var span: PackedVector2Array = room.high_span
 		_protect(gaps, (span[0].x + span[-1].x) * 0.5, (span[-1].x - span[0].x) * 0.5 + clear)
 	for gap in gaps:
-		_shape(fields, room, kind, gap)
+		_shape(fields, room, kind, gap, actions)
 	return fields
 
 
@@ -250,7 +254,7 @@ static func _protect(gaps: Array[Vector2], x: float, radius: float) -> void:
 			gaps.insert(i, Vector2(span.x, x - radius))
 
 
-static func _shape(fields: Array[Vector3], room: Dictionary, kind: int, gap: Vector2) -> void:
+static func _shape(fields: Array[Vector3], room: Dictionary, kind: int, gap: Vector2, actions: Array) -> void:
 	var width := gap.y - gap.x
 	var center := (gap.x + gap.y) * 0.5
 	var bed: PackedVector2Array = room.ground
@@ -261,6 +265,11 @@ static func _shape(fields: Array[Vector3], room: Dictionary, kind: int, gap: Vec
 		# before an uphill push, never in a braking area.
 		var joint: bool = kind == Patch.TRACK and width > 1430 and room.id != "fir_line" \
 				and absf(Land.foot(bed, center + 225).y - Land.foot(bed, center - 225).y) > 43
+		if joint:
+			for marker in actions:
+				if marker.kind == "flag" and absf(marker.pos.x - center) < 560:
+					joint = false
+					break
 		fields.append(Vector3(center, width, float(joint)))
 		return
 	# Place drifts in troughs and wind lips on crests. Read the finished
