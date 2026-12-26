@@ -23,6 +23,22 @@ const PLATES := {
 # A destination and the little window in the preceding arch share a
 # painting. The last value aims the window at its identifying landmark.
 const VISTAS := {
+	"lamp_oil": ["wick", 0, 0.34],
+	"long_wick": ["wick", 1, 0.66],
+	"signal_hill": ["fogbank", 0, 0.65],
+	"fog_hat": ["fogbank", 1, 0.34],
+	"clock_cut": ["phase", 0, 0.36],
+	"bass_court": ["phase", 1, 0.64],
+	"spire_knot": ["windlass", 0, 0.36],
+	"spun_walk": ["windlass", 1, 0.66],
+	"feather_gap": ["vigil", 0, 0.39],
+	"paper_wing": ["vigil", 1, 0.66],
+	"sidereal_stair": ["darkstar", 0, 0.28],
+	"evening_glass": ["darkstar", 1, 0.69],
+	"morning_glass": ["astrolabe", 0, 0.37],
+	"split_bark": ["astrolabe", 1, 0.67],
+	"drift_quiet": ["pennon", 0, 0.30],
+	"red_angle": ["pennon", 1, 0.63],
 	"spout_run": ["lamp", 0, 0.37],
 	"lantern_tarn": ["lamp", 1, 0.68],
 	"pink_pitch": ["post", 0, 0.32],
@@ -64,10 +80,9 @@ static func wheel_house(id: String) -> bool:
 
 
 static func panorama(route: Dictionary) -> Texture2D:
-	if VISTAS.has(route.id):
-		var view: Array = VISTAS[route.id]
-		return _band(load("res://assets/generated/backgrounds/%s_hollows.webp" % view[0]), view[1], 2)
 	var sheet := load("res://assets/generated/backgrounds/%s" % route.sky) as Texture2D
+	if VISTAS.has(route.id):
+		return _band(sheet, VISTAS[route.id][1], 2)
 	# Each atlas has one view per district, not one continuous skyline.
 	match route.sky:
 		"back_mountain_galleries.webp":

@@ -1,0 +1,208 @@
+extends Control
+
+# A bought survey is a tracing, not ink. It has no room names, coordinates
+# on snow, travel destinations, requirements, or player-owned bookmarks.
+const Rolls := preload("res://scripts/systems/SurveyRolls.gd")
+const Chart := preload("res://scripts/ui/MountainChart.gd")
+const Atlas := preload("res://scripts/ui/MountainAtlas.gd")
+const Ink := preload("res://scripts/ui/TrailChartInk.gd")
+const Folio := preload("res://scripts/ui/FieldFolio.gd")
+const Patrol := preload("res://scripts/patrol/PatrolLinks.gd")
+
+# Surveyors follow the public approach to the first patrol gate in each
+# district. Do not include a return shortcut just because both ends are here.
+const APPROACH := {
+	"TestMap": ["training_yard", "training_ridge", "mountain_pass", "cedar_valley", "bell_shelter",
+			"bell_hill", "lift_gorge", "glacier_pass", "post_cutting", "east_post"],
+	"GlacierMaze": ["melt_camp", "three_ice_tongues", "first_lock_antechamber", "cirque_mouth",
+			"cirque_bivouac", "cirque_chimney", "cirque_ascent", "cirque_pass"],
+	"BlizzardHighlands": ["buried_watchtower", "crosswind_corridor", "wind_column_rift",
+			"guard_antechamber", "lake_inlet", "gauge_basin", "gauge_station", "east_lee", "wind_spur"],
+	"IceCave": ["blue_lantern_entrance", "black_square_maze", "broken_bridge_well",
+			"white_night_core_antechamber", "giant_lock_room"],
+	"SnowyPeak": ["pilgrimage_ridge", "crown_steps", "throne_antechamber", "snow_king_arena"]
+}
+
+signal dismissed
+
+var acts: Array[int] = []
+var act := 0
+var _zone := ""
+var _home := ""
+var _spread: Array[Dictionary] = []
+var _tabs: Array[Rect2] = []
+
+
+static func _point(id: String, station: Vector2) -> Dictionary:
+	return {"id": id, "station": station, "rect": Rect2(), "exits": []}
+
+
+static func outline(zone: String, rooms: Array) -> Array[Dictionary]:
+	var ridge: Array[Dictionary] = []
+	if not Rolls.owned(Rolls.chapter(zone)):
+		return ridge
+	if APPROACH.has(zone):
+		for id in APPROACH[zone]:
+			if not ridge.is_empty():
+				ridge[-1].exits.append({"target_room": id})
+			ridge.append(_point(id, Chart.STATIONS[id]))
+	elif Rolls.Journey.BOOKS.has(zone):
+		var peaks := {}
+		for room in rooms:
+			if room.get("trunk", room.get("category", -1) == 0):
+				peaks[room.id] = _point(room.id, Chart.station(room))
+				ridge.append(peaks[room.id])
+		for room in rooms:
+			if not peaks.has(room.id):
+				continue
+			for edge in room.exits:
+				if not peaks.has(edge.target_room) or edge.has("destination_scene") or edge.get("hidden", false):
+					continue
+				if edge.get("kind", "") == "main" and not edge.has("concealed_valve"):
+					peaks[room.id].exits.append({"target_room": edge.target_room})
+	return ridge
+
+
+# Keep the main ridge legible under the much larger network of inked
+# side roads. This annotation belongs to the drawing, not the route finder.
+static func emphasize(links: Array[Dictionary], ridge: Array[Dictionary]) -> void:
+	var primary := {}
+	for span in Chart.paths(ridge):
+		primary[span.a + ":" + span.b] = true
+	for link in links:
+		link.ridge = primary.has(link.a + ":" + link.b)
+
+
+static func trace(canvas: Control, ridge: Array[Dictionary], view: Transform2D, faint: bool) -> void:
+	var chalk := Color("#879faa") if faint else Color("#d8dfd4")
+	var rail := Color("#243946")
+	for link in Chart.paths(ridge):
+		var line := Ink.PROFILE.curved(view * link.line, 26.0)
+		Ink.PROFILE.stroke(canvas, line, Ink.PROFILE.SHADE, 10.0)
+		Ink.PROFILE.stroke(canvas, line, chalk, 6.0)
+		Ink.PROFILE.stroke(canvas, line, rail, 3.0)
+	for room in ridge:
+		var p := view * Chart.station(room)
+		canvas.draw_circle(p, 6.0, Ink.PROFILE.SHADE, true, -1, true)
+		canvas.draw_circle(p, 4.2, chalk, true, -1, true)
+		canvas.draw_circle(p, 2.4, rail, true, -1, true)
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	hide()
+
+
+func open(zone: String, home: String) -> void:
+	acts = Rolls.library()
+	if acts.is_empty():
+		return
+	_zone = zone
+	_home = home
+	var chapter := Rolls.chapter(zone)
+	_turn(chapter if acts.has(chapter) else acts[-1])
+	show()
+
+
+func _turn(next: int) -> void:
+	if next not in acts:
+		return
+	act = next
+	_spread.clear()
+	var foot: String = Rolls.Journey.SPINE[act - 1]
+	var height: String = Patrol.STOPS[foot].scene
+	# No map scene, body, stop, or inventory gets instantiated to turn a page.
+	var book = load("res://scripts/patrol/%sBook.gd" % Rolls.Journey.BOOKS[height]).new()
+	_spread.append({"zone": foot, "ridge": outline(foot, [])})
+	_spread.append({"zone": height, "ridge": outline(height, book.routes.values())})
+	queue_redraw()
+
+
+func flip(step: int) -> void:
+	if acts.size() > 1:
+		_turn(acts[posmod(acts.find(act) + step, acts.size())])
+		SoundManager.play_page()
+
+
+func _draw() -> void:
+	if _spread.size() != 2:
+		return
+	# A single contour from the valley to the patrol gate and up onto
+	# the high loop. Each half keeps the orientation of its local chart.
+	var lower := Rect2(64, 228, 556, 260)
+	var upper := Rect2(660, 55, 498, 299)
+	var a := _fit(_spread[0].ridge, lower)
+	var b := _fit(_spread[1].ridge, upper)
+	var base: Vector2 = a * Chart.station(_spread[0].ridge[-1])
+	var crest: Vector2 = b * Chart.station(_spread[1].ridge[0])
+	var neck := (lower.end.x + upper.position.x) * 0.5
+	var line := Ink.PROFILE.curved(PackedVector2Array([base, Vector2(neck, base.y),
+			Vector2(neck, crest.y), crest]), 28.0)
+	Ink.PROFILE.stroke(self, line, Ink.PROFILE.SHADE, 7.5)
+	Ink.PROFILE.stroke(self, line, Chart.GOLD, 2.6)
+	_impression(_spread[0], a, Vector2(213, 104))
+	_impression(_spread[1], b, Vector2(927, 438))
+	_tabs.clear()
+	if acts.size() < 2:
+		return
+	var step := 202.0
+	var x := (size.x - acts.size() * step) * 0.5
+	for chapter in acts:
+		var box := Rect2(x, size.y - 85, step, 56)
+		_tabs.append(box)
+		var zone: String = Rolls.Journey.SPINE[chapter - 1]
+		_caption(zone, box.get_center(), 23, chapter == act)
+		if chapter == act:
+			var foot := box.get_center() + Vector2(0, 24)
+			Folio.rule(self, foot - Vector2(58, 0), foot + Vector2(58, 0))
+			Folio.lozenge(self, foot, 4, Chart.GOLD)
+		x += step
+
+
+func _fit(rooms: Array[Dictionary], box: Rect2) -> Transform2D:
+	var view := Chart.frame(rooms, box.size + Vector2(150, 114), 1, "", false)
+	view.origin += box.position - Vector2(75, 57)
+	return view
+
+
+func _impression(plate: Dictionary, view: Transform2D, title: Vector2) -> void:
+	var zone: String = plate.zone
+	var cell: int = Atlas.PLATES[zone][0]
+	var cut := Rect2(Vector2(cell % 4, floori(cell / 4.0)) * 362 + Vector2(2, 3), Vector2(356, 355))
+	draw_texture_rect_region(Atlas.BLOCKS, Rect2(title - Vector2(131, 73), Vector2(146, 146)), cut)
+	_caption(zone, title + Vector2(101, 0), 28, zone == _zone)
+	trace(self, plate.ridge, view, false)
+	for point in plate.ridge:
+		var scene := "res://scenes/maps/%s.tscn" % zone
+		var at := view * Chart.station(point)
+		if not GameManager.chart_has_room(scene, point.id):
+			continue
+		if _zone == zone and point.id == _home:
+			Ink.rider(self, at, 1.0, 1.3)
+		else:
+			draw_circle(at, 6, Chart.GOLD, true, -1, true)
+
+
+func _caption(zone: String, at: Vector2, px: int, lit: bool) -> void:
+	var title: String = GameManager.AREA_NAMES[zone]
+	var font := SceneManager.get_ui_font()
+	var width := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var p := at + Vector2(-width * 0.5, px * 0.35)
+	draw_string_outline(font, p, title, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 7, Ink.PROFILE.SHADE)
+	draw_string(font, p, title, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Chart.GOLD if lit else Ink.PROFILE.SNOW)
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		mouse_default_cursor_shape = CURSOR_POINTING_HAND if _tabs.any(func(box): return box.has_point(event.position)) else CURSOR_ARROW
+	elif event is InputEventMouseButton and event.pressed:
+		match event.button_index:
+			MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_WHEEL_UP:
+				dismissed.emit()
+			MOUSE_BUTTON_LEFT:
+				for i in _tabs.size():
+					if _tabs[i].has_point(event.position) and act != acts[i]:
+						_turn(acts[i])
+						SoundManager.play_page()
+						break
+		accept_event()

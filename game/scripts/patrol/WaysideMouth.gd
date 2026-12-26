@@ -49,7 +49,7 @@ func _ready() -> void:
 	var side := door.get_parent()
 	var chapter: int = side.book.chapter - 1
 	if not unmarked:
-		plate = door.connection.get("trailhead", door.connection.get("return_line", ""))
+		plate = door.connection.get("trailhead", door.connection.get("return_line", door.connection.get("spur", "")))
 	var section: Rect2 = PASS[chapter]
 	arch = Polygon2D.new()
 	arch.name = "Lintel"
@@ -84,7 +84,7 @@ func _ready() -> void:
 		light.set_shader_parameter("returning", back)
 		if back:
 			arch.self_modulate *= Color(0.72, 0.82, 0.94)
-	elif (chapter == 0 and door.connection.get("spine", false)) or arch.texture == ABBEY \
+	elif door.connection.has("spur") or (chapter == 0 and door.connection.get("spine", false)) or arch.texture == ABBEY \
 			or (Prints.VISTAS.has(door.connection.target) and not door.connection.deep):
 		_post_view(side.book.routes, door.connection.target)
 	if chapter == 3:

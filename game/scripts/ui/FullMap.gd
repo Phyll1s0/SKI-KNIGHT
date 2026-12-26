@@ -17,6 +17,11 @@ var _arrival := Vector2.INF
 var _hover_mouth := Vector2.INF
 var _near_gate := {}
 var _mouth_links: Array[Dictionary] = []
+const Paper := preload("res://scripts/ui/SurveyPaper.gd")
+var _paper: Paper
+var _paper_button: Button
+var _has_paper := false
+var _underlay: Array[Dictionary] = []
 const Atlas := preload("res://scripts/ui/MountainAtlas.gd")
 const Pin := preload("res://scripts/ui/BookPin.gd")
 var _pin: Pin
@@ -82,8 +87,11 @@ func open_map() -> void:
 		return
 	_page_address.clear()
 	_collect_map_data()
-	if _rooms.is_empty():
+	_has_paper = not Paper.Rolls.library().is_empty()
+	if _rooms.is_empty() and not _has_paper:
 		return
+	_paper.hide()
+	_underlay = Paper.outline(_scene_path.get_file().get_basename(), _rooms)
 	_select_initial_room()
 	_home = _selected_room_id
 	_atlas.hide()
@@ -91,8 +99,13 @@ func open_map() -> void:
 	set_filter(MapFilter.ALL)
 	_index_exits()
 	_atlas.chart.build(_scene_path, _home, _get_discovered_rooms())
-	_trace_pass(GameManager.atlas_goal)
-	_refresh_step()
+	if _rooms.is_empty():
+		_toggle_paper()
+	else:
+		if not _underlay.is_empty():
+			_zoom = 1.0
+		_trace_pass(GameManager.atlas_goal)
+		_refresh_step()
 	_hover = ""
 	_clicked_pin = false
 	_exit_pin = Vector2.INF
@@ -127,6 +140,7 @@ func close_map() -> void:
 		return
 	visible = false
 	_atlas.hide()
+	_paper.hide()
 	if _did_pause_tree:
 		get_tree().paused = false
 		_did_pause_tree = false
@@ -300,6 +314,9 @@ func navigate_rooms(direction: Vector2) -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
+	if _paper.visible:
+		_paper_input(event)
+		return
 	# On either sheet a direction belongs to the chart, not a rebound field shortcut.
 	for key in EXIT_DIRECTION:
 		if event.is_action_pressed("ui_" + key):
@@ -323,8 +340,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("minimap_zoom_in") or event.is_action_pressed("minimap_zoom_out"):
 		var closer := event.is_action_pressed("minimap_zoom_in")
-		if not closer and _zoom <= 1.001 and _overview.visible:
+		if not closer and _zoom <= 1.001 and _can_browse_atlas():
 			_toggle_atlas()
+		elif not closer and _zoom <= 1.001 and _active_filter == MapFilter.ALL and _has_paper:
+			_toggle_paper()
 		elif (closer and _zoom < SURVEY_ZOOM - 0.001) or (not closer and is_equal_approx(_zoom, SURVEY_ZOOM)):
 			_toggle_survey()
 		else:
@@ -361,8 +380,8 @@ func _build_ui() -> void:
 	_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_tabs = TabBar.new()
 	_tabs.name = "Filters"
-	_tabs.position = Vector2(371,22)
-	_tabs.size = Vector2(469,46)
+	_tabs.position = Vector2(337,22)
+	_tabs.size = Vector2(389,46)
 	_tabs.focus_mode = Control.FOCUS_NONE
 	_tabs.add_theme_font_override("font",_font)
 	_tabs.add_theme_font_size_override("font_size",20)
@@ -384,7 +403,10 @@ func _build_ui() -> void:
 	_pin.size = Vector2(56, 56)
 	_screen.add_child(_pin)
 	_pin.switched.connect(_pin_pressed)
-	_overview = FOLIO.button(_screen,"全山",Rect2(1022,18,112,53),_toggle_atlas)
+	_paper_button = FOLIO.button(_screen, "纸图", Rect2(732,18,100,53), _toggle_paper)
+	_paper_button.focus_mode = Control.FOCUS_NONE
+	_paper_button.hide()
+	_overview = FOLIO.button(_screen,"全山",Rect2(1022,18,112,53),_return_or_atlas)
 	_overview.focus_mode = Control.FOCUS_NONE
 	_overview.hide()
 	_switch_view = FOLIO.button(_screen,"区域",Rect2(898,18,112,53),_toggle_survey)
@@ -416,6 +438,9 @@ func _build_ui() -> void:
 	_map_canvas.clip_contents = true
 	_atlas = Atlas.new()
 	_map_canvas.add_child(_atlas)
+	_paper = Paper.new()
+	_map_canvas.add_child(_paper)
+	_paper.dismissed.connect(_toggle_paper)
 	_keys = FOLIO.label(_screen,"",Rect2(90,677,1100,30),16,Color("#a8bdbc"),HORIZONTAL_ALIGNMENT_CENTER)
 	_keys.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	KeybindManager.prompt_changed.connect(_key_guide)
@@ -748,20 +773,32 @@ func _draw_full_map() -> void:
 	_mouth_links.clear()
 	_near_gate = {}
 	_pin.offer(_atlas.chart.here, _selected_room_id, _selected_room_id == _home or not _heading_for.is_empty())
-	if _atlas.visible or _active_filter != MapFilter.ALL:
+	if _atlas.visible or _paper.visible or _active_filter != MapFilter.ALL:
 		_pin.hide()
-	_overview.visible = _active_filter == MapFilter.ALL and _atlas.chart.zones.size() > 1
-	_overview.text = "返回" if _atlas.visible else "全山"
-	_switch_view.visible = not _atlas.visible and _active_filter == MapFilter.ALL and rooms.size() > 1
+	_paper_button.visible = _has_paper and not _paper.visible and _active_filter == MapFilter.ALL
+	_overview.visible = not _rooms.is_empty() and (_paper.visible or _can_browse_atlas())
+	_overview.text = "返回" if _atlas.visible or _paper.visible else "全山"
+	_switch_view.visible = not (_atlas.visible or _paper.visible) and _active_filter == MapFilter.ALL and (
+		rooms.size() > 1 or (not rooms.is_empty() and not _underlay.is_empty()))
 	_switch_view.text = "区域" if _zoom >= SURVEY_ZOOM-0.001 else "雪道"
-	if _atlas.visible: return
+	if _atlas.visible or _paper.visible: return
 	_exit_pin = Vector2.INF
 	if rooms.is_empty():
-		INK.rider(_map_canvas,_map_canvas.size*0.5,_player_facing)
+		# First landing: the field chart waits for 60 px of skiing before
+		# recording ink. A purchased ridge is already legible at rest.
+		if not _underlay.is_empty():
+			_view = CHART.frame(_underlay, _map_canvas.size, 1.0, "", false)
+			Paper.trace(_map_canvas, _underlay, _view, true)
+			for point in _underlay:
+				if point.id == GameManager.current_room_id and _scene_path == GameManager.current_room_scene:
+					INK.rider(_map_canvas, _view * CHART.station(point), _player_facing, 1.2)
+		else:
+			INK.rider(_map_canvas,_map_canvas.size*0.5,_player_facing)
 		return
 	# At close range use the explored collision profile, not a magnified room icon.
 	var previews := _get_pathfinding_preview_rooms()
-	var single := rooms.size()==1 and previews.is_empty()
+	var paper := not _underlay.is_empty() and _active_filter == MapFilter.ALL
+	var single := rooms.size()==1 and previews.is_empty() and not paper
 	if single or _zoom >= SURVEY_ZOOM-0.001:
 		var focus_room := _get_selected_room(rooms)
 		if not focus_room.is_empty() and not _survey.inked_runs(_scene_path,focus_room.id).is_empty():
@@ -769,10 +806,15 @@ func _draw_full_map() -> void:
 			return
 	var extent := rooms.duplicate()
 	extent.append_array(previews)
+	if paper:
+		extent.append_array(_underlay)
 	_view = CHART.frame(extent,_map_canvas.size,_zoom,_selected_room_id,false)
 	_view.origin += _pan
 	var route := CHART.route(rooms,_home,_selected_room_id)
 	var links := CHART.paths(rooms)
+	if paper:
+		Paper.trace(_map_canvas, _underlay, _view, true)
+		Paper.emphasize(links, _underlay)
 	CHART.stroke(_map_canvas,links,_view,route,false)
 	for room in rooms:
 		_centers[room.id] = _view * CHART.station(room)
@@ -959,6 +1001,50 @@ func _change_zoom(amount: float) -> void:
 	_pan = Vector2.ZERO
 	_map_canvas.queue_redraw()
 
+func _can_browse_atlas() -> bool:
+	return _active_filter == MapFilter.ALL and _atlas.chart.zones.size() > 1 and _atlas.chart.zones.has(_atlas.chart.here)
+
+
+func _return_or_atlas() -> void:
+	if _paper.visible:
+		_toggle_paper()
+	else:
+		_toggle_atlas()
+
+
+func _toggle_paper() -> void:
+	if _paper.visible:
+		if _rooms.is_empty():
+			close_map()
+			return
+		_paper.hide()
+		_tabs.visible = not _passes.is_empty() or not _frontiers.is_empty()
+		FOLIO.INK.set_title(_title_label, GameManager.AREA_NAMES.get(_atlas.chart.here, "山中"))
+	else:
+		if not _has_paper:
+			return
+		_atlas.hide()
+		_tabs.hide()
+		_dragging = false
+		_panning = false
+		_paper.open(_atlas.chart.here, _home)
+		FOLIO.INK.set_title(_title_label, "山路纸图")
+	_key_guide()
+	_map_canvas.queue_redraw()
+
+
+func _paper_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
+		_paper.flip(-1 if event.is_action_pressed("ui_left") else 1)
+	elif event.is_action_pressed("open_map"):
+		close_map()
+	elif KeybindManager.panel_back(event) or event.is_action_pressed("minimap_zoom_in"):
+		_toggle_paper()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
 func _toggle_atlas() -> void:
 	if _atlas.visible:
 		_atlas.hide()
@@ -975,6 +1061,8 @@ func _toggle_atlas() -> void:
 func _atlas_input(event: InputEvent) -> void:
 	if event.is_action_pressed("open_map"):
 		close_map()
+	elif event.is_action_pressed("minimap_zoom_out") and _has_paper:
+		_toggle_paper()
 	elif KeybindManager.panel_back(event) or event.is_action_pressed("minimap_zoom_in"):
 		_toggle_atlas()
 	elif event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
@@ -1063,7 +1151,7 @@ func _at(point: Vector2) -> String:
 	return hit
 
 func _key_guide() -> void:
-	_keys.visible = TrailOptions.values.input_hints and not _atlas.visible
+	_keys.visible = TrailOptions.values.input_hints and not _atlas.visible and not _paper.visible
 	_map_canvas.offset_bottom = -41 if _keys.visible else -18
 	if not _keys.visible: return
 	var pad := KeybindManager.input_device() == "gamepad"
@@ -1083,7 +1171,7 @@ func _pan_by(offset: Vector2) -> void:
 	_map_canvas.queue_redraw()
 
 func _process(delta: float) -> void:
-	if not visible or _atlas.visible or _zoom <= 1.001: return
+	if not visible or _atlas.visible or _paper.visible or _zoom <= 1.001: return
 	var axis := Vector2.ZERO
 	for device in Input.get_connected_joypads():
 		axis = Vector2(Input.get_joy_axis(device, JOY_AXIS_RIGHT_X), Input.get_joy_axis(device, JOY_AXIS_RIGHT_Y))
@@ -1094,7 +1182,7 @@ func _process(delta: float) -> void:
 	if not axis.is_zero_approx(): _pan_by(-axis.limit_length()*delta*615.0)
 
 func _on_map_canvas_input(event: InputEvent) -> void:
-	if _atlas.visible: return
+	if _atlas.visible or _paper.visible: return
 	if event is InputEventMouseMotion:
 		if _dragging and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 			if _pressed.distance_to(event.position)>5: _panning = true
@@ -1141,6 +1229,8 @@ func _on_map_canvas_input(event: InputEvent) -> void:
 	elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN and _zoom <= 1.001 and _overview.visible:
 			_toggle_atlas()
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and _zoom <= 1.001 and _paper_button.visible:
+			_toggle_paper()
 		else:
 			_change_zoom(0.2 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -0.2)
 	_map_canvas.accept_event()

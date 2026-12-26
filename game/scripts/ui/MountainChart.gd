@@ -84,6 +84,38 @@ const STATIONS := {
 
 # Bends keep longer bypasses clear of intermediate rooms. Ordered west to east.
 const BENDS := {
+	# Ledges back to the ridge use the gaps between stations, never a through-room.
+	"forage:reed_house":[Vector2(684,415),Vector2(890,410),Vector2(1096,404)],
+	"lamp_oil:post_yard":[Vector2(-410,413),Vector2(-198,417),Vector2(13,421)],
+	"rope_floor:timber_cut":[Vector2(-212,157),Vector2(34,311)],
+	"sled_shop:saw_bridge":[Vector2(431,92),Vector2(534,59),Vector2(637,25)],
+	"spout_run:turn_basin":[Vector2(75,49),Vector2(218,57),Vector2(299,158)],
+	"wind_fir:short_rise":[Vector2(742,293),Vector2(824,239)],
+	"fog_hat:shingle":[Vector2(-189,420),Vector2(148,414)],
+	"loop_pool:clock_cut":[Vector2(698,48),Vector2(989,72)],
+	"moor_line:horsehead":[Vector2(-393,179),Vector2(-32,158)],
+	"rime_tail:tube_neck":[Vector2(-64,414),Vector2(-53,522)],
+	"silt_mouth:ebb_chime":[Vector2(883,181),Vector2(1155,181)],
+	"spring_sill:flood_lamp":[Vector2(261,694),Vector2(601,504)],
+	"knot_row:wind_vane_room":[Vector2(492,612),Vector2(651,411)],
+	"nunatak:shuttle_hull":[Vector2(-32,400),Vector2(-72,468),Vector2(-64,536)],
+	"sail_cloister:lee_breach":[Vector2(-76,159),Vector2(254,192)],
+	"singing_roof:feather_gap":[Vector2(375,169),Vector2(638,174),Vector2(901,179)],
+	"spire_knot:weather_tower":[Vector2(-192,303),Vector2(94,300)],
+	"wake_arch:search_party":[Vector2(430,126),Vector2(585,8)],
+	"bass_court:empty_cage":[Vector2(-226,328),Vector2(8,439)],
+	"bent_pipe:east_bearings":[Vector2(-82,159),Vector2(218,186)],
+	"drawbar:sun_tapper":[Vector2(582,54),Vector2(664,-54)],
+	"hearth_bend:cup_ring":[Vector2(782,268),Vector2(1150,294)],
+	"ladle_yard:sling_room":[Vector2(804,245),Vector2(840,557)],
+	"strike_walk:vesper_dam":[Vector2(255,37),Vector2(279,-154)],
+	"brass_ridge:rim_light":[Vector2(292,139),Vector2(292,-22)],
+	"drift_quiet:dawn_scope":[Vector2(452,149),Vector2(616,202)],
+	"evening_glass:blue_ladder":[Vector2(-69,247),Vector2(218,303)],
+	"last_orbit:fire_slope":[Vector2(883,298),Vector2(1155,287)],
+	"meridian:blue_rise":[Vector2(666,305),Vector2(977,274)],
+	"shadow_cup:snow_glass":[Vector2(571,185),Vector2(623,117),Vector2(675,49)],
+	"sidereal_stair:ring_seat":[Vector2(-367,537),Vector2(-34,557)],
 	"night_green:short_rise":[Vector2(838,407),Vector2(821,352),Vector2(837,297)],
 	"blue_pump:reflected_dam":[Vector2(-62,646),Vector2(-76,584),Vector2(-62,525)],
 	"east_cloth:weather_cock":[Vector2(-290,-53),Vector2(-187,-68),Vector2(-76,-52)],
@@ -100,7 +132,7 @@ const BENDS := {
 	"ladle_yard:hollow_rail":[Vector2(784,282),Vector2(811,368),Vector2(806,454)],
 	"hollow_rail:last_cart":[Vector2(861,544),Vector2(957,537),Vector2(1012,515)],
 	"flag_fall:old_mark":[Vector2(981,530),Vector2(997,425)],
-	"post_yard:sled_shop":[Vector2(235,287),Vector2(278,177)],
+	"post_yard:sled_shop":[Vector2(263,300),Vector2(427,279),Vector2(428,185)],
 	"lantern_pitch:long_wick":[Vector2(110,163),Vector2(131,124)],
 	"rescue_post_balcony:mail_viaduct":[Vector2(713,-34),Vector2(713,128)],
 	"rescue_cast_choir:stamp_walk":[Vector2(831,-253),Vector2(814,-87),Vector2(1067,16),Vector2(1124,163)],
@@ -281,16 +313,21 @@ static func route(rooms: Array[Dictionary], start: String, goal: String) -> Arra
 static func stroke(c: Control, links: Array[Dictionary], view: Transform2D, route_ids: Array[String], compact: bool) -> void:
 	var width := 2.6 if compact else 7.4
 	var ordered := []
+	var trunk := []
 	var highlights := []
 	for link in links:
 		var line := INK.PROFILE.curved(view * link.line, 7.0 if compact else 26.0)
 		var i := route_ids.find(link.a)
 		if not compact and not link.locked and i >= 0 and route_ids.has(link.b) and absi(route_ids.find(link.b)-i) == 1:
 			highlights.append(line)
+		elif not compact and link.get("ridge", false):
+			trunk.append(line)
 		else:
 			ordered.append(line)
 	# Finish every bridge before inking the next. A dark break at a crossing
 	# means grade separation; only a station circle joins different trails.
+	var plain := ordered.size()
+	ordered.append_array(trunk)
 	var unlit := ordered.size()
 	ordered.append_array(highlights)
 	for i in ordered.size():
@@ -301,6 +338,8 @@ static func stroke(c: Control, links: Array[Dictionary], view: Transform2D, rout
 			INK.PROFILE.stroke(c, line, INK.PROFILE.ROCK, width - 2.6)
 			if i >= unlit:
 				INK.PROFILE.stroke(c, line, GOLD, 2.7)
+			elif i >= plain:
+				INK.PROFILE.stroke(c, line, INK.PROFILE.SNOW, 2.2)
 
 static func relief(c: Control, _room: Dictionary, pos: Vector2, selected: bool, match_filter: bool, width: float, preview := false, scale := 1.0) -> void:
 	var radius := clampf(width*0.45,10.0,17.0)

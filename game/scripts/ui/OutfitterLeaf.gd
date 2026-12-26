@@ -7,6 +7,7 @@ var page: Control
 var gold: Label
 var leave: Button
 var refit: Button
+var rolls: Button
 var rows: Array[Dictionary] = []
 var workshop := false
 const Relics := preload("res://scripts/systems/TrailRelics.gd")
@@ -21,7 +22,7 @@ var _asked := -1
 static func portrait_for(craft: bool) -> AtlasTexture:
 	return Friends.portrait_for(craft)
 
-func prepare(location: String, craft: bool, close: Callable, at_bench: Callable) -> void:
+func prepare(location: String, craft: bool, close: Callable, at_bench: Callable, at_rolls: Callable) -> void:
 	workshop = craft
 	page = Control.new()
 	add_child(page)
@@ -58,14 +59,18 @@ func prepare(location: String, craft: bool, close: Callable, at_bench: Callable)
 	Book.image(page,Book.emblem(Book.COIN),Rect2(279,567,39,39))
 	gold = Book.label(page,"",Rect2(332,562,199,47),28,INK.GOLD)
 	Book.title(page,"整备" if craft else "货单",Rect2(695,55,492,68),42)
-	leave = Book.button(page,"离开",Rect2(862,562,159,53),close)
+	var can_refit := at_bench.is_valid()
+	leave = Book.button(page,"离开",Rect2(1029 if can_refit else 976,562,159,53),close)
 	leave.name = "Leave"
-	if at_bench.is_valid():
-		leave.position.x = 976
-		refit = Book.button(page,"改良",Rect2(746,562,159,53),at_bench)
+	rolls = Book.button(page,"纸图",Rect2(862 if can_refit else 746,562,159,53),at_rolls)
+	rolls.name = "SurveyRolls"
+	leave.focus_neighbor_left = leave.get_path_to(rolls)
+	rolls.focus_neighbor_right = rolls.get_path_to(leave)
+	if can_refit:
+		refit = Book.button(page,"改良",Rect2(695,562,159,53),at_bench)
 		refit.name = "Refit"
-		leave.focus_neighbor_left = leave.get_path_to(refit)
-		refit.focus_neighbor_right = refit.get_path_to(leave)
+		rolls.focus_neighbor_left = rolls.get_path_to(refit)
+		refit.focus_neighbor_right = refit.get_path_to(rolls)
 
 func _ask(index: int) -> void:
 	if _asked == index:
@@ -158,8 +163,11 @@ func refresh_focus() -> void:
 			last.focus_neighbor_bottom = last.get_path_to(buy)
 		last = buy
 	var footer := refit if refit else leave
-	footer.focus_neighbor_left = footer.get_path_to(samples) if pattern.visible else NodePath()
-	footer.focus_neighbor_top = footer.get_path_to(last) if last else NodePath()
+	var left := refit if refit else rolls
+	left.focus_neighbor_left = left.get_path_to(samples) if pattern.visible else NodePath()
+	for button: Button in [refit, rolls, leave]:
+		if not button: continue
+		button.focus_neighbor_top = button.get_path_to(last) if last else NodePath()
 	if last:
 		last.focus_neighbor_bottom = last.get_path_to(footer)
 	samples.focus_neighbor_right = samples.get_path_to(first)

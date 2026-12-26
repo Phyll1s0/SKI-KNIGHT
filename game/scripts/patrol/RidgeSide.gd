@@ -160,6 +160,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		gate.circuit = world
 		add_child(gate)
 		gates[port.target] = gate
+		preload("res://scripts/patrol/SpineWeave.gd").standard(self, gate)
 		if (book.chapter in [1, 2] and route.category == Book.MAIN) or (book.chapter == 3 and not port.has("instrument")):
 			preload("res://scripts/patrol/PostBuffer.gd").at_door(self, gate)
 	for feature in route.stops:
@@ -202,6 +203,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	if route.id == "blue_log":
 		preload("res://scripts/patrol/OreStair.gd").mount(self)
 	preload("res://scripts/patrol/Cornice.gd").build(self)
+	preload("res://scripts/patrol/ReturnTrain.gd").dress(self)
 	_process(0.0)
 
 
@@ -396,7 +398,8 @@ func _under_cover() -> bool:
 	if route.has("print") or route.id == "two_meridians":
 		return false
 	if route.id in ["lamp_well", "blue_transom", "horsehead", "lee_breach", "window_return",
-			"wind_vane_room", "clockwell", "ring_seat"]:
+			"wind_vane_room", "clockwell", "ring_seat", "hollow_aqueduct", "pendulum",
+			"blue_pump", "shrine_drum", "bass_court", "spun_walk", "drift_quiet"]:
 		return true
 	if book.chapter == 1:
 		return route.id in ["pine_cellar", "kerf", "lantern_room", "mail_pit", "sap_kiln",
