@@ -5,6 +5,7 @@ const Wake := preload("res://scripts/patrol/TrailWake.gd")
 const Target := preload("res://scripts/systems/InteractionTarget.gd")
 const Lift := preload("res://scripts/systems/CableCar.gd")
 const Turn := preload("res://scripts/player/SkiTurn.gd")
+const Fields := preload("res://scripts/systems/UpperSnowfields.gd")
 
 var rider: CharacterBody2D
 
@@ -34,6 +35,8 @@ func _run() -> void:
 			_line(Patch.ICE, [Vector2(2640, 1080), Vector2(2800, 1080), Vector2(3000, 888)])
 			_clear([Vector2(1380, 490), Vector2(1450, 780), Vector2(2150, 1040), Vector2(3860, 780)])
 			_check_foundry(map)
+			await _climb_falls(map.get_node("MountainWell"))
+			await _cross_roof(map.get_node("CastingCanal"))
 		else:
 			_check_footing(5030, 5090, 400)
 			_check_footing(5610, 5720, 326)
@@ -43,6 +46,7 @@ func _run() -> void:
 			_line(Patch.ICE, [Vector2(6380, 814), Vector2(6775, 851), Vector2(7250, 939)])
 			_line(Patch.ICE, [Vector2(6672, 401), Vector2(7064, 589)])
 			_clear([Vector2(2500, 500), Vector2(3430, 320), Vector2(5120, 400), Vector2(7690, 940)])
+			await _ride_wind_lines(map)
 		get_tree().current_scene = self
 		map.free()
 		await _frames(3)
@@ -55,10 +59,21 @@ func _run() -> void:
 
 func _check_foundry(map: Node2D) -> void:
 	var well := map.get_node("MountainWell") as Node2D
-	_line(Patch.SLUSH, [well.to_global(Vector2(1200, 649)), well.to_global(Vector2(1600, 624))])
+	_line(Patch.SLUSH, [well.to_global(Vector2(1140, 656)), well.to_global(Vector2(1200, 649)),
+		well.to_global(Vector2(1310, 636))])
+	_check_footing(1740, 1920, -1056)
+	var shop := map.get_node("SummitWorkshop") as Node2D
+	_line(Patch.TRACK, [shop.to_global(Vector2(920, 412)), shop.to_global(Vector2(1143, 427)),
+		shop.to_global(Vector2(1400, 457))])
+	_line(Patch.SLUSH, [shop.to_global(Vector2(920, 705)), shop.to_global(Vector2(1400, 696))])
+	_clear([shop.to_global(Vector2(730, 407)), shop.to_global(Vector2(1500, 469))])
 	var canal := map.get_node("CastingCanal") as Node2D
 	_line(Patch.SLUSH, [canal.to_global(Vector2(4930, 2157)), canal.to_global(Vector2(5600, 2179))])
 	_line(Patch.TRACK, [canal.to_global(Vector2(4960, 1848)), canal.to_global(Vector2(5570, 1826))])
+	_line(Patch.TRACK, [canal.to_global(Vector2(1400, 490)), canal.to_global(Vector2(1860, 563))])
+	_line(Patch.TRACK, [canal.to_global(Vector2(6220, 459)), canal.to_global(Vector2(6720, 396))])
+	_clear([canal.to_global(Vector2(1212, 465)), canal.to_global(Vector2(2048, 561)),
+		canal.to_global(Vector2(6900, 396))])
 	_clear([canal.to_global(Vector2(1100, 1752)), canal.to_global(Vector2(5100, 1180))])
 	# The alloy train crosses three separate spans, with an open gap at each joint.
 	var foundry := map.get_node("Counterpoise") as Node2D
@@ -66,6 +81,78 @@ func _check_foundry(map: Node2D) -> void:
 	_line(Patch.TRACK, [foundry.to_global(Vector2(2070, 1166)), foundry.to_global(Vector2(2240, 1190))])
 	_line(Patch.TRACK, [foundry.to_global(Vector2(3170, 1261)), foundry.to_global(Vector2(3630, 1142))])
 	_clear([foundry.to_global(Vector2(1645, 1147)), foundry.to_global(Vector2(2640, 1230))])
+
+
+func _climb_falls(well: Node2D) -> void:
+	rider.travel_rescue_passage(well.to_global(Vector2(965, 644)))
+	await _frames(6)
+	await _ski(rider, 1810)
+	_expect(StoryLogManager.snow_notes.pages.has("slush") and is_zero_approx(rider.snow_contact.wet),
+		"the waterfall crossing must thaw before the return jump")
+	await _hop_toward("move_left", 27)
+	await _ski(rider, 1690)
+	_expect(rider.is_on_floor() and GameManager.current_room_id == "rescue_prism_2",
+		"turning from the dry shoulder must reach the upper ledge")
+
+
+func _run_to(x: float) -> void:
+	Input.action_press("move_right")
+	for i in 240:
+		await _frames(1)
+		if rider.position.x >= x:
+			break
+	Input.action_release("move_right")
+	_expect(absf(rider.position.x - x) < 20 and rider.is_on_floor(), "missed takeoff at " + str(x))
+
+
+func _cross_roof(canal: Node2D) -> void:
+	rider.travel_rescue_passage(canal.to_global(Vector2(840, 410)))
+	await _frames(8)
+	await _ski(rider, 1700)
+	_expect(rider.snow_contact.surface == Patch.TRACK, "braking on the refinery rail")
+	for lip in [2096, 3270, 4756, 5930]:
+		await _run_to(lip)
+		await _hop_toward("move_right", 35)
+		if lip == 3270:
+			await _ski(rider, 4270)
+	var door := canal.get_node("Ingot") as Node2D
+	await _ski(rider, door.global_position.x)
+	_expect(rider.position.distance_to(door.global_position) < 36 and rider.snow_contact.surface == -1,
+		"the pouring rail leaves room to stop at the ingot door")
+
+
+func _ride_wind_lines(map: Node2D) -> void:
+	var scour := map.get_node("GeneratedDescentRoutes/WindScour") as Node2D
+	_expect(scour.is_visible_in_tree() and _layer(scour) > _layer(map.get_node("ExposedMountainside"))
+		and _layer(scour) < _layer(rider.get_node("Sprite2D/TwinSkis")), "scour must sit under the skis")
+	_clear([Vector2(5274, 438), Vector2(5425, 514), Vector2(5572, 595), Vector2(5710, 669)])
+	rider.travel_rescue_passage(Vector2(4790, 371))
+	await _frames(10)
+	await _run_to(5520)
+	await _hop_toward("move_right", 22)
+	await _ski(rider, 6310)
+	_expect(rider.position.y < 415 and not StoryLogManager.snow_notes.pages.has("wind"),
+		"the second jet alone carries the skier; its approach is not a wind lip")
+
+	# The lower lip must lift the skier without passing through the descending shelf.
+	var shelf := Fields.profile(map.get_node("ShelfB"))
+	var valley: PackedVector2Array = map.get_node("HomewardRun/Profile").polygon.slice(0, -2)
+	rider.travel_rescue_passage(Patch.Land.foot(valley, 6000) + Vector2.UP * 35)
+	await _frames(10)
+	await _run_to(6280)
+	Input.action_press("move_right")
+	Input.action_press("jump")
+	var clearance := INF
+	for i in 110:
+		await _frames(1)
+		var p := rider.position
+		clearance = minf(clearance, p.y - Patch.Land.foot(shelf, p.x).y)
+		if i > 3 and rider.is_on_floor():
+			break
+	Input.action_release("jump")
+	Input.action_release("move_right")
+	_expect(StoryLogManager.snow_notes.pages.has("wind") and clearance > 115 and rider.is_on_floor()
+		and rider.position.x > 6900, "the valley jump needs headroom below ShelfB: " + str(clearance))
 
 
 # A dry slope can still carry an untrained rider past a lamp or a takeoff.

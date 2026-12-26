@@ -310,13 +310,18 @@ func _ensure_descent_route_options() -> void:
 		column.lift_speed = -540.0
 		column.horizontal_force = 80.0
 		column.max_horizontal_speed = 900.0
-		routes.add_child(column)
 		var pennant := Pennant.new()
 		pennant.name = "WindSilk"
 		var launch: float = column.position.x - column.column_size.x * 0.72
 		var bed: PackedVector2Array = $HomewardRun/Profile.polygon.slice(0, -2)
 		if _takeoffs.size() == 1:
-			bed = $ShelfA.transform * $ShelfA.profile
+			bed = Fields.profile($ShelfA)
+			var scour := Node2D.new()
+			scour.name = "WindScour"
+			scour.z_index = -1
+			scour.draw.connect(_draw_wind_scour.bind(scour, bed, launch))
+			routes.add_child(scour)
+		routes.add_child(column)
 		var y := preload("res://scripts/systems/RidgeContour.gd").height_at(bed, launch)
 		pennant.position = Vector2(launch, y) - column.position
 		pennant.z_index = -1
@@ -334,6 +339,18 @@ func _ensure_descent_route_options() -> void:
 		var bed: PackedVector2Array = $ShelfA.transform * $ShelfA.profile if rail.position.x < 5800 else $HomewardRun/Profile.polygon.slice(0, -2)
 		Span.span(routes, Span.TIMBER, rail.transform * rail.profile, bed, -5, rail.position.x > 5800)
 	_dress_homeward(routes)
+
+
+# The existing jet owns the launch. Follow the ledge under the flag walk
+# with wind-packed snow, without adding another contact or impulse.
+func _draw_wind_scour(face: Node2D, bed: PackedVector2Array, launch: float) -> void:
+	var slope := PackedVector2Array()
+	for p in bed:
+		if p.x >= 5190 and p.x <= 5710:
+			slope.append(p)
+	preload("res://scripts/systems/Firn.gd").crest(face, slope, 38, Color("#dce8fa"), true)
+	Patch.Cut.bank(face, slope, launch - 92, 1, 250, 1.0)
+	Patch.Cut.crest(face, slope, launch - 212, 5, 168, 1.0)
 
 
 func _dress_homeward(routes: Node2D) -> void:
@@ -371,7 +388,8 @@ func _lay_peak_snow() -> void:
 	var home: PackedVector2Array = $HomewardRun/Profile.polygon.slice(0, -2)
 	snow.cover(self, home, 4720, 5650, Patch.ICE)
 	snow.cover(self, home, 6200, 7300, Patch.ICE)
-	snow.ridge(self, home, 7160)
+	# Take off while the second shelf is still high above the valley.
+	snow.ridge(self, home, 6280)
 	snow.ridge(self, Fields.profile($ShelfA), 5030)
 	snow.ridge($GeneratedDescentRoutes, PackedVector2Array(FLAG_WALK[0]), 5650)
 	snow.cover(self, Fields.profile($ShelfB), 6440, 7310, Patch.ICE, true)
