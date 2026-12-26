@@ -83,8 +83,8 @@ points = PackedVector2Array(0, 0, 440, 0, 142, -96, 82, -106, 0, -106)
 [sub_resource type="ConvexPolygonShape2D" id="Sh_lamp_approach"]
 points = PackedVector2Array(0, 0, 180, 0, 180, -74, 122, -64)
 
-[sub_resource type="ConvexPolygonShape2D" id="Sh_lamp_descent"]
-points = PackedVector2Array(0, 0, 245, 0, 120, -56, 0, -74)
+[sub_resource type="RectangleShape2D" id="Sh_lamp_landing"]
+size = Vector2(245, 16)
 
 [sub_resource type="ConvexPolygonShape2D" id="Sh_sl_xr"]
 points = PackedVector2Array(0, 0, 491, 0, 491, -300, 352, -300, 322, -293, 286, -274)
@@ -217,11 +217,14 @@ position = Vector2(440, 780)
 [node name="Col" type="CollisionShape2D" parent="SlopeEntryR"]
 shape = SubResource("Sh_lamp_approach")
 
-; 中层第一落差坡（进入坑中）
+; Run out level under the lantern before the jump or the drop into the intake.
 [node name="SlopeMid1L" type="StaticBody2D" parent="."]
 position = Vector2(620, 780)
 [node name="Col" type="CollisionShape2D" parent="SlopeMid1L"]
-shape = SubResource("Sh_lamp_descent")
+position = Vector2(122.5, -8)
+shape = SubResource("Sh_lamp_landing")
+[node name="Descent" type="CollisionPolygon2D" parent="SlopeMid1L"]
+polygon = PackedVector2Array(0, -74, 46, -54, 100, -16, 0, -16)
 
 ; A jump takes the lit upper ice seam; riding straight keeps the deep intake open.
 [node name="SlopeDeepEntry" type="StaticBody2D" parent="."]
@@ -232,6 +235,14 @@ stone = 2
 rock_frame = Rect2(796,467,1304,620)
 profile = PackedVector2Array(0,0, 40,-13, 84,-40, 146,-91, 211,-150, 264,-193, 304,-212)
 valley_floor = PackedVector2Array(0,4, 30,9, 53,21, 87,17, 137,-7, 187,-56, 249,-76, 304,-109)
+
+; The spillway turns back onto the river here. Both ends meet the riverbed.
+[node name="SpillwayBank" type="StaticBody2D" parent="."]
+position = Vector2(420, 1257)
+z_index = -2
+script = ExtResource("ridge")
+stone = 2
+profile = PackedVector2Array(0,0, 75,0, 105,18, 135,45)
 
 [node name="SlopeDeep1R" type="StaticBody2D" parent="."]
 position = Vector2(1600, 1080)

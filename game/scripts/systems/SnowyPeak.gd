@@ -28,7 +28,8 @@ const _FINAL_EXIT_GATE_NAME := "FinalBossExitGate"
 const _FINAL_ARENA_TRIGGER_NAME := "FinalBossArenaTrigger"
 const _DESCENT_TRIAL_FLAG := "summit_high_snow_line_complete"
 const FLAG_WALK := [
-	[Vector2(5090,326), Vector2(5325,308), Vector2(5555,319), Vector2(5735,347)],
+	# Level the wind lip so the first landing can be checked before the gap.
+	[Vector2(5090,326), Vector2(5325,308), Vector2(5590,326), Vector2(5735,326)],
 	# The lift slides into a level berth shared with the last 200 px of the bridge.
 	[Vector2(5850,358), Vector2(5908,366), Vector2(6000,392), Vector2(6050,401), Vector2(6250,401)],
 ]
