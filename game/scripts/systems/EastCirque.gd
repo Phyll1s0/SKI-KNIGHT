@@ -85,11 +85,11 @@ func _ready() -> void:
 func fit_bench(player: CharacterBody2D) -> void:
 	const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 	const Flag := preload("res://scripts/systems/CoursePennant.gd")
-	# Follow the same split as the collision: the breakable middle never
-	# inherits the western ice. Missing the high jump lands in the drift.
+	# The first jump lands on snow. The second half of the bench carries
+	# speed onto the breakable crossing without painting over its cracks.
 	var west := PackedVector2Array(BENCH.slice(0, 4))
 	var east := PackedVector2Array(BENCH.slice(4))
-	Patch.place(self, player, west, 4080, 670, Patch.ICE, true).z_index = -1
+	Patch.place(self, player, west, 4270, 300, Patch.ICE, true).z_index = -1
 	Patch.place(self, player, PackedVector2Array(RIDGE_W), 4705, 390, Patch.ICE, true).z_index = -1
 	Patch.place(self, player, east, 5060, 740, Patch.POWDER, true).z_index = -1
 	var basin := PackedVector2Array(VALLEY)

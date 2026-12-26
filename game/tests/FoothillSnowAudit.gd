@@ -27,7 +27,7 @@ func _run() -> void:
 			_check_bed(patch)
 		match id:
 			"TestMap": await _post(map)
-			"GlacierMaze": _cirque(map)
+			"GlacierMaze": await _cirque(map)
 			"BlizzardHighlands": _highlands(map)
 			"PackTraverse": await _pack(map)
 		get_tree().current_scene = self
@@ -103,7 +103,8 @@ func _post(map: Node2D) -> void:
 
 
 func _cirque(map: Node2D) -> void:
-	_field(Vector2(4100, 585), Patch.ICE, 600, true)
+	_snow(Vector2(4090, 587))
+	_field(Vector2(4180, 572), Patch.ICE, 300, true)
 	_snow(Vector2(4540, 549)) # breakable span
 	_field(Vector2(4705, 410), Patch.ICE, 350, true)
 	_field(Vector2(4920, 591), Patch.POWDER, 700, true)
@@ -119,6 +120,26 @@ func _cirque(map: Node2D) -> void:
 	_field(haul.to_global(Vector2(2110, 572)), Patch.ICE, 450, true)
 	_snow(haul.to_global(Vector2(3380, 1139)))
 	_snow(map.OUTER_DOOR)
+	# Approach from the real camp. Check both jumps from the drift and
+	# the snow landing before taking the ice across the breaking span.
+	var rider := map.get_node("Player") as CharacterBody2D
+	await _ski(rider, 4320)
+	await _hop_toward("move_right", 30)
+	await _ski(rider, 4575)
+	_expect(GameManager.current_room_id == "cirque_core", "a jump from the drift reaches the blue core")
+	await _ski(rider, 3560)
+	await _ski(rider, 3672)
+	await _hop_toward("move_right", 32)
+	await _ski(rider, 4090)
+	_expect(GameManager.current_room_id == "cirque_moraine" and absf(rider.position.x - 4090) < 25
+			and is_zero_approx(rider.velocity.x), "brake on the western bench: " + str(rider.position))
+	await _ski(rider, 4948)
+	_expect(rider.is_on_floor() and rider.position.y < 600, "cross the break and regain grip on the eastern bench")
+	await _hop_toward("move_right", 28)
+	await _ski(rider, 5022)
+	await _hop_toward("move_right", 32)
+	await _ski(rider, 5200)
+	_expect(GameManager.current_room_id == "cirque_arete" and rider.position.y < 500, "the serac still links both decks")
 
 
 func _highlands(map: Node2D) -> void:
