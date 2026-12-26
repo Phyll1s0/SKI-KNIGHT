@@ -58,7 +58,16 @@ func _run() -> void:
 
 
 func _check_foundry(map: Node2D) -> void:
+	var survey = map.get_node("HUD/Minimap")._survey
+	var stamp := map.get_node("ChainFoundry/CastMark") as Node2D
+	_expect(survey.room_at(stamp.global_position) == "stamp_walk"
+		and is_equal_approx(survey.nearest_floor(stamp.global_position), 1370.0), "stamp charted on the wrong deck")
+	_check_footing(6020, 6095, 1370)
+	_line(Patch.TRACK, [Vector2(5410, 1586), Vector2(5515, 1589), Vector2(5642, 1579), Vector2(5750, 1552)])
+	_clear([Vector2(5260, 1571), Vector2(5390, 1585)])
 	var well := map.get_node("MountainWell") as Node2D
+	_line(Patch.POWDER, [Vector2(2030, 346), Vector2(2070, 356), Vector2(2140, 406)])
+	_clear([Vector2(1870, 322), Vector2(2070, 490), Vector2(2150, 494)])
 	_line(Patch.SLUSH, [well.to_global(Vector2(1140, 656)), well.to_global(Vector2(1200, 649)),
 		well.to_global(Vector2(1310, 636))])
 	_check_footing(1740, 1920, -1056)
@@ -95,13 +104,14 @@ func _climb_falls(well: Node2D) -> void:
 		"turning from the dry shoulder must reach the upper ledge")
 
 
-func _run_to(x: float) -> void:
-	Input.action_press("move_right")
+func _run_to(x: float, way := 1.0) -> void:
+	var action := "move_right" if way > 0 else "move_left"
+	Input.action_press(action)
 	for i in 240:
 		await _frames(1)
-		if rider.position.x >= x:
+		if (rider.position.x - x) * way >= 0:
 			break
-	Input.action_release("move_right")
+	Input.action_release(action)
 	_expect(absf(rider.position.x - x) < 20 and rider.is_on_floor(), "missed takeoff at " + str(x))
 
 
@@ -122,6 +132,7 @@ func _cross_roof(canal: Node2D) -> void:
 
 
 func _ride_wind_lines(map: Node2D) -> void:
+	EquipmentManager.equip(EquipmentManager.Slot.GOGGLES)
 	var scour := map.get_node("GeneratedDescentRoutes/WindScour") as Node2D
 	_expect(scour.is_visible_in_tree() and _layer(scour) > _layer(map.get_node("ExposedMountainside"))
 		and _layer(scour) < _layer(rider.get_node("Sprite2D/TwinSkis")), "scour must sit under the skis")
@@ -134,7 +145,7 @@ func _ride_wind_lines(map: Node2D) -> void:
 	_expect(rider.position.y < 415 and not StoryLogManager.snow_notes.pages.has("wind"),
 		"the second jet alone carries the skier; its approach is not a wind lip")
 
-	# The lower lip must lift the skier without passing through the descending shelf.
+	# A normal hop here must stay below ShelfB without help from the high road.
 	var shelf := Fields.profile(map.get_node("ShelfB"))
 	var valley: PackedVector2Array = map.get_node("HomewardRun/Profile").polygon.slice(0, -2)
 	rider.travel_rescue_passage(Patch.Land.foot(valley, 6000) + Vector2.UP * 35)
@@ -151,8 +162,100 @@ func _ride_wind_lines(map: Node2D) -> void:
 			break
 	Input.action_release("jump")
 	Input.action_release("move_right")
-	_expect(StoryLogManager.snow_notes.pages.has("wind") and clearance > 115 and rider.is_on_floor()
+	_expect(not StoryLogManager.snow_notes.pages.has("wind") and clearance > 115 and rider.is_on_floor()
 		and rider.position.x > 6900, "the valley jump needs headroom below ShelfB: " + str(clearance))
+
+	var well := map.get_node("MountainWell") as Node2D
+	for floor_line in [well.route.bed, well.route.ledges[0], well.route.ledges[1]]:
+		await _approach(well, PackedVector2Array(floor_line), 1660, 1480)
+		await _hop_toward("move_left", 26)
+		_expect(not StoryLogManager.snow_notes.pages.has("wind"), "caught the terrace wind from below")
+	for x in [4500, 4800]:
+		await _approach(map, valley, 3940, x)
+		await _hop_toward("move_right", 32)
+		_expect(not StoryLogManager.snow_notes.pages.has("wind"), "caught wind from the lift or under ShelfA")
+
+	await _approach(well, PackedVector2Array(well.route.ledges[3]), 1660, 1480)
+	await _ride_lip(well, 1480, PackedVector2Array(well.route.ledges[2]))
+	_expect(GameManager.current_room_id == "rescue_lune_2" and StoryLogManager.snow_notes.pages.has("wind"),
+		"the upper turn must cross the moon arch")
+	var passage := map.get_node("RescuePassage") as Node2D
+	var rear := passage.get_node("BackMountain") as Node2D
+	await _approach(rear, PackedVector2Array(rear.route.decks[0]), 534, 794)
+	await _ride_lip(rear, 794, PackedVector2Array(rear.route.decks[1]))
+	await _approach(passage, Fields.profile(passage.get_node("Foldback")), 2200, 1940)
+	await _ride_lip(passage, 1940, Fields.profile(passage.get_node("WatchGallery")))
+	await _approach(map, PackedVector2Array(well.route.runout), 1680, 2020)
+	await _ride_lip(map, 2020, map.get_node("SummitSpine/Profile").polygon.slice(0, -2), 10)
+
+	var first := Fields.profile(map.get_node("ShelfA"))
+	for fast in [false, true]:
+		if fast:
+			SkillManager.unlock(SkillManager.Skill.PARALLEL_SKIING)
+			SkillManager.unlock(SkillManager.Skill.CARVING)
+			EquipmentManager.equip(EquipmentManager.Slot.SNOWBOARD)
+		await _approach(map, valley, 3940, 4600)
+		await _ride_lip(map, 4600, valley, 36, first)
+		await _approach(map, first, 4610, 4800)
+		await _ride_lip(map, 4800, PackedVector2Array(map.FLAG_WALK[0]))
+		await _run_to(5565)
+		await _ride_lip(map.get_node("GeneratedDescentRoutes"), 5565, shelf)
+
+	EquipmentManager.unequip(EquipmentManager.Slot.GOGGLES)
+	await _approach(well, PackedVector2Array(well.route.ledges[3]), 1660, 1480)
+	await _ride_lip(well, 1480, PackedVector2Array(well.route.ledges[2]))
+
+
+func _approach(host: Node2D, bed: PackedVector2Array, start: float, x: float) -> void:
+	rider.travel_rescue_passage(host.to_global(Patch.Land.foot(bed, start)) + Vector2.UP * 32)
+	await _frames(11)
+	await _run_to(host.to_global(Vector2(x, 0)).x, signf(x - start))
+
+
+func _ride_lip(host: Node2D, x: int, landing: PackedVector2Array, hold := 36, roof := PackedVector2Array()) -> void:
+	var label := "%s x%d: " % [host.name, x]
+	var lip: Wake
+	for child in host.get_children():
+		if child is Wake and child.kind == Wake.SPRING and child.position.x == x:
+			lip = child
+	if lip == null:
+		failures.append(label + "missing wind lip")
+		return
+	var action := "move_right" if lip.way > 0 else "move_left"
+	# A glint visible for one physics step can still miss every presentation.
+	var seen: Array[Vector2] = []
+	var watch := func():
+		for child in lip.get_children():
+			if child is Wake.Landing and child.is_visible_in_tree():
+				seen.append(host.to_local(child.global_position))
+	get_tree().process_frame.connect(watch)
+	var clearance := INF
+	var peak := rider.position.y
+	Input.action_press(action)
+	Input.action_press("jump")
+	for tick in 110:
+		await _frames(1)
+		if tick == 2:
+			_expect(lip._caught, label + "no lift on a grounded launch")
+		if tick == hold - 1:
+			Input.action_release("jump")
+		peak = minf(peak, rider.position.y)
+		if not roof.is_empty():
+			clearance = minf(clearance, rider.position.y - Patch.Land.foot(roof, rider.position.x).y)
+		if tick > 2 and rider.is_on_floor():
+			break
+	get_tree().process_frame.disconnect(watch)
+	Input.action_release("jump")
+	Input.action_release(action)
+	_expect(rider.is_on_floor() and rider.position.y - peak <= rider.fall_damage_height_threshold
+		and clearance > 72, label + "unsafe landing at " + str(rider.position))
+	_expect(seen.is_empty() == (EquipmentManager.reading_range() == 0), label + "wrong lens visibility")
+	for point in seen:
+		_expect(point.x >= landing[0].x and point.x <= landing[-1].x
+			and absf(point.y - Patch.Land.foot(landing, point.x).y) < 1
+			and absf(point.x - host.to_local(rider.position).x) < 20, label + "wrong reflection: " + str(point))
+	_expect(not lip.get_children().any(func(n): return n is Wake.Landing and n.visible),
+		label + "reflection survived landing")
 
 
 # A dry slope can still carry an untrained rider past a lamp or a takeoff.
@@ -192,7 +295,7 @@ func _check_survey(map: Node2D) -> void:
 			ridges += 1
 			_expect(node.lip_only and _supported(node.global_position), "ungrounded wind lip " + str(node.global_position))
 	if map.name == &"SnowyPeak":
-		_expect(ridges >= 3, "missing summit and gallery takeoffs")
+		_expect(ridges == 7, "unexpected summit or gallery takeoff count")
 	var skis := _layer(rider.get_node("Sprite2D/TwinSkis"))
 	for field: Patch in rider.snow_patches:
 		var host := field.get_parent() as Node2D
