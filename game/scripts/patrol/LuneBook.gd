@@ -596,9 +596,11 @@ func _old_summit() -> void:
 	_overhang(long_gaze, [Vector2(14540, 815), Vector2(14750, 815), Vector2(14990, 846)], -282)
 	_overhang(blue_rise, [Vector2(9960, 920), Vector2(10010, 920), Vector2(10250, 935),
 			Vector2(10440, 935)], 344)
-	var flag := Land.foot(blue_rise.ground, 11475)
-	_deck(blue_rise, PackedVector2Array([Vector2(10890, 810), Vector2(11175, 800),
-			Vector2(11375, 790), flag]), Spans.GRANITE)
+	var crest := Land.foot(blue_rise.ground, 11475)
+	# Overlap in x only: a skier turning back above the opening catches
+	# either shoulder. The bent tip and the powder still pass underneath.
+	_deck(blue_rise, PackedVector2Array([Vector2(10738, 877), Vector2(10890, 810), Vector2(11175, 800),
+			Vector2(11375, 790), crest]), Spans.GRANITE)
 	_overhang(split_bark, [Land.foot(split_bark.ground, 12475), Vector2(12880, 966),
 			Vector2(13190, 966)], 296)
 	reward(old_mark,3,Objects.PENNANT,"举旗","没有名字的峰","师父留在雪脊上的旧旗，密密麻麻排着一串我不认得的名字。\n顺着山势回头一望才明白——那全是山脚村里挨家挨户的门牌。",["rise_one","rise_two","rise_three"],"两面旗错开了。")

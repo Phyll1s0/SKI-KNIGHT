@@ -7,6 +7,7 @@ const Circuit := preload("res://scripts/patrol/RidgeCircuit.gd")
 const Lip := preload("res://scripts/patrol/Cornice.gd")
 const Player := preload("res://scenes/player/Player.tscn")
 const BENDS := {"long_gaze": 3, "blue_rise": 3, "split_bark": 4}
+const TAKEOFFS := {"early": -64, "tap": -64, "wind": -380, "late": 306, "backjump": 560}
 
 var book := Book.new()
 var hill: Hill
@@ -31,8 +32,9 @@ func _run() -> void:
 		await _descend(id)
 		await _cross(id, "low")
 		await _cross(id, "early")
-	for move in ["coast", "late", "return", "backjump", "short"]:
+	for move in ["coast", "late", "return", "backjump", "tap", "wind"]:
 		await _cross("blue_rise", move)
+	await _turn_over_gap()
 	for message in failures: push_error(message)
 	if failures.is_empty(): print("CORNICE_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
@@ -150,11 +152,12 @@ func _cross(id: String, move: String) -> void:
 		if (returning and along < -700) or (not returning and along > 1110):
 			finished = true
 			break
-		var early := move in ["early", "short"] and along > -64
-		if jump < 0 and (early or (move == "late" and along > 306) or (move == "backjump" and along < 560)):
-			Input.action_press("jump")
-			jump = tick
-		if jump >= 0 and tick == jump + (19 if move == "short" else 36):
+		if jump < 0 and TAKEOFFS.has(move):
+			var target: float = TAKEOFFS[move]
+			if (returning and along < target) or (not returning and along > target):
+				Input.action_press("jump")
+				jump = tick
+		if jump >= 0 and tick == jump + (3 if move == "tap" else 36):
 			Input.action_release("jump")
 		if rider.is_on_floor() and along > 500 and along < 730:
 			high = high or Land.foot(hill.ground, rider.position.x).y - (rider.position.y + 24) > 42
@@ -163,7 +166,30 @@ func _cross(id: String, move: String) -> void:
 		await get_tree().physics_frame
 	_expect(finished and not lip._sheltered, label + " blocked or false shelter")
 	_expect(bent == (move in ["late", "coast", "return"]), label + " false or missed pressure")
-	_expect(sprung == (id == "blue_rise" and move in ["early", "short"]), label + " wrong wind")
+	_expect(sprung == (id == "blue_rise" and move in ["early", "tap", "wind"]), label + " wrong wind")
 	if id == "blue_rise" and not returning:
-		_expect(high == (move == "early"), label + " wrong landing")
+		_expect(high == (move in ["early", "wind"]), label + " wrong landing")
 	await _finish(label)
+
+
+# A full jump back from the flag, followed by a correction over the gap,
+# used to miss both shoulders and fall 385 px into the lower lane.
+func _turn_over_gap() -> void:
+	await _start("blue_rise", 1460)
+	for tick in 280:
+		if _along() < 650: break
+		await get_tree().physics_frame
+	Input.action_press("jump")
+	await _frames(5)
+	Input.action_release(action)
+	Input.action_press("move_right")
+	await _frames(31)
+	Input.action_release("jump")
+	await _frames(9)
+	Input.action_release("move_right")
+	for tick in 60:
+		if rider.is_on_floor(): break
+		await get_tree().physics_frame
+	_expect(rider.is_on_floor() and rider.position.y + 24 < lip.position.y,
+			"the returning jump missed the upper snow")
+	await _finish("return correction")

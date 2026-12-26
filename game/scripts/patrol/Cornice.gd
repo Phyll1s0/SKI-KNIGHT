@@ -155,7 +155,7 @@ func _physics_process(delta: float) -> void:
 				SoundManager.play_landing_snow(0.78)
 			_arm.rotation = _way * BEND_ANGLE * flex * lerpf(0.4, 1.0, flex)
 		Phase.DOWN:
-			if not active or _rider.velocity.y < 0:
+			if not active or _rider.is_on_floor() or _rider.velocity.y < 0:
 				_riding_down = false
 			var drop := minf(1.0, _age / 0.31)
 			_arm.rotation = _way * (BEND_ANGLE + 0.18 * drop)
