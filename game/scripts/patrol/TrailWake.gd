@@ -42,10 +42,17 @@ func _draw() -> void:
 	if kind != SPRING or _bank.is_empty():
 		return
 	var cut := preload("res://scripts/patrol/SnowCut.gd")
-	var span := minf(220.0, _bank[-1].x - _bank[0].x)
-	var center := clampf(position.x - way * 66, _bank[0].x + span * 0.5, _bank[-1].x - span * 0.5)
-	cut.bank(self, _bank, center - position.x, int(position.x) & 1, span, way)
-	cut.crest(self, _bank, center - position.x - 26 * way, 4, span * 0.64, way)
+	# The curl is downwind and the grass lies against its long back. Anchor
+	# both ends to the actual shelf so a short step never grows a false ramp.
+	var span := minf(264.0 if lip_only else 234.0, _bank[-1].x - _bank[0].x)
+	var center := clampf(position.x - way * span * 0.34,
+			_bank[0].x + span * 0.5, _bank[-1].x - span * 0.5) - position.x
+	var variant := int(position.x / 67.0) & 1
+	if lip_only:
+		cut.bank(self, _bank, center, cut.WIND[variant], span, way, cut.MARGINS)
+	else:
+		cut.bank(self, _bank, center, cut.BACKS[variant], span, way)
+		cut.crest(self, _bank, center - span * 0.21 * way, 4 + variant, span * 0.54, way)
 
 
 func _ready() -> void:
@@ -119,7 +126,7 @@ func _physics_process(delta: float) -> void:
 	_clock = fposmod(_clock + delta, 3.2)
 	const FLOW := 1.72
 	var active := kind != VENT or _clock < FLOW
-	_spray.emitting = active
+	_spray.emitting = active and (kind != SPRING or TrailOptions.values.snow)
 	if _plume:
 		# Residual snow can drift on after the lift stops. Fade the water
 		# itself on the same clock that gives the skier an impulse.

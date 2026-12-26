@@ -6,6 +6,10 @@ const Land := preload("res://scripts/patrol/Relief.gd")
 const BEDS := preload("res://assets/generated/terrain/snow_beds.webp")
 const LIPS := preload("res://assets/generated/terrain/snow_lips.webp")
 const BANK := preload("res://assets/generated/terrain/snow_banks.webp")
+const MARGINS := preload("res://assets/generated/terrain/alpine_margins.webp")
+const WIND := [Rect2(20, 99, 734, 213), Rect2(785, 79, 721, 233)]
+const SLABS := [Rect2(12, 414, 736, 211), Rect2(782, 486, 742, 139)]
+const SHORE := [Rect2(14, 743, 735, 210), Rect2(781, 797, 737, 156)]
 const BACKS := [
 	Rect2(20,79,730,159), Rect2(785,79,730,159),
 	Rect2(19,350,728,125), Rect2(785,343,730,136),
@@ -92,12 +96,14 @@ static func paint(patch: Node2D) -> void:
 		var variant := int(patch.position.x * 0.1) & 1
 		var span := minf(half * 0.71, 206.0)
 		if kind == patch.SLUSH:
-			bank(patch, patch.bed, -half + span * 0.5, 2 + variant, span, -1.0)
-			bank(patch, patch.bed, half - span * 0.51, 3 - variant, span, 1.0)
+			# Both beaches face inwards. The downstream one is washed lower.
+			var high := -1.0 if rim[0].y < rim[-1].y else 1.0
+			bank(patch, patch.bed, high * (half - span * 0.5), SHORE[variant], span, -high, MARGINS)
+			bank(patch, patch.bed, -high * (half - span * 0.5), BACKS[3 - variant], span, high)
 		elif kind == patch.ICE:
-			bank(patch, patch.bed, half - span * 0.65, 4 + variant, span, 1.0)
+			bank(patch, patch.bed, half - span * 0.65, BACKS[4 + variant], span, 1.0)
 		elif kind == patch.TRACK and patch.joint:
-			bank(patch, patch.bed, 0.0, 6 + variant, span, -1.0 if variant else 1.0)
+			bank(patch, patch.bed, 0.0, BACKS[6 + variant], span, -1.0 if variant else 1.0)
 			var angle := Land.foot(patch.bed, patch.position.x - 24.0).angle_to_point(
 					Land.foot(patch.bed, patch.position.x + 24.0))
 			patch.draw_set_transform(Vector2.ZERO, angle)
@@ -111,6 +117,9 @@ static func paint(patch: Node2D) -> void:
 			var scale := 0.86 + sin(patch.position.x + i * 2.5) * 0.14
 			var span := minf(half * 1.65 / count, 235.0) * scale
 			var art := (int(patch.position.x) + i) & 1
+			if kind == patch.SCREE and i == 0 and not patch.runout:
+				bank(patch, patch.bed, center, SLABS[art], span, -1.0 if art else 1.0, MARGINS)
+				continue
 			if kind == patch.POWDER:
 				art += 2
 				span *= 0.91
@@ -131,8 +140,8 @@ static func crest(node: Node2D, bed: PackedVector2Array, x: float, index: int, w
 	node.draw_set_transform(Vector2.ZERO)
 
 
-static func bank(node: Node2D, bed: PackedVector2Array, x: float, index: int, width: float, way: float) -> void:
-	var rect: Rect2 = BACKS[index]
+static func bank(node: Node2D, bed: PackedVector2Array, x: float, rect: Rect2,
+		width: float, way: float, sheet: Texture2D = BANK) -> void:
 	var points := PackedVector2Array()
 	var uv := PackedVector2Array()
 	var tint := PackedColorArray()
@@ -144,6 +153,6 @@ static func bank(node: Node2D, bed: PackedVector2Array, x: float, index: int, wi
 			var height := width * rect.size.y / rect.size.x
 			at.y += 2.0 - height * (1 - pass_id)
 			points.append(at)
-			uv.append((rect.position + Vector2(t, pass_id) * rect.size) / BANK.get_size())
+			uv.append((rect.position + Vector2(t, pass_id) * rect.size) / sheet.get_size())
 			tint.append(Color("#eef7ff", smoothstep(0, 0.13, minf(t, 1.0 - t))))
-	node.draw_polygon(points, tint, uv, BANK)
+	node.draw_polygon(points, tint, uv, sheet)

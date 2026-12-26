@@ -7,6 +7,7 @@ uniform float blend;
 uniform bool anchored_strata = false;
 uniform sampler2D district_strata : source_color, filter_linear;
 uniform vec2 district = vec2(-1.0);
+uniform vec2 crust = vec2(0.064, 0.008);
 uniform vec2 underpass = vec2(-512.0);
 varying float behind;
 varying vec2 rock_edge;
@@ -64,6 +65,8 @@ void fragment() {
 	float layer = mix(blend, min(blend, 0.44), smoothstep(0.38, 0.95, d));
 	if (anchored_strata) { layer *= 1.0 - 0.82 * smoothstep(0.13, 0.54, d); }
 	stone = mix(stone, section * rock_tint, layer);
+	float x = UV.x * 895.0;
+	float melt = crust.x + crust.y * (sin(x * 0.053) + 0.5 * cos(x * 0.13));
 	if (district.x >= 0.0) {
 		// Keep the safety shoulders snowy. Below that edge the same rock
 		// traverses the entire district, including the ground below a bridge.
@@ -77,12 +80,14 @@ void fragment() {
 			vec3 above = strata_row(cell + vec2(0.0, 1.0));
 			face = mix(above, face, smoothstep(0.0, 0.2, cell.y));
 		}
-		stone.rgb = mix(stone.rgb, face * rock_tint.rgb, 0.87 * smoothstep(0.095, 0.24, cut));
+		// Break up the snowpack on the exposed side of the pass. The first
+		// centimetres always stay white until a real riding surface takes over.
+		melt = max(0.031, melt + 0.44 * crust.y * sin(along * 36.0));
+		float buried = smoothstep(melt + 0.012, melt + 0.13, cut);
+		stone.rgb = mix(stone.rgb, face * rock_tint.rgb, 0.87 * buried);
 	}
 	float shade = smoothstep(0.002, 0.009, d) * (1.0 - smoothstep(0.009, 0.024, d));
 	// A wind-cut snowpack over the rock, not a second ledge.
-	float x = UV.x * 895.0;
-	float melt = 0.064 + 0.008 * sin(x * 0.053) + 0.004 * cos(x * 0.13);
 	float ice = 1.0 - smoothstep(0.012, melt, d);
 	vec3 powder = mix(stone.rgb, vec3(0.81, 0.91, 0.99), ice * 0.66);
 	vec3 packed = mix(powder, vec3(0.30, 0.49, 0.65), 0.46 * shade);
