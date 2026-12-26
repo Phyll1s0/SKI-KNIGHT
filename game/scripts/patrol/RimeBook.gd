@@ -332,6 +332,9 @@ func _init() -> void:
 
 func _shape(edge: Dictionary, i: int) -> void:
 	super._shape(edge, i)
+	if (edge.id == "narrows" and i == 0) or (edge.id == "moor_line" and i == 2):
+		preload("res://scripts/patrol/FrozenFerry.gd").survey(edge, i, edge.id == "narrows")
+		return
 	if edge.id == "hollow_aqueduct" and edge.sections[i].act == TRAVERSE:
 		# Ease both approaches onto the ice. Keep the same toes and the
 		# open centre; no invisible catch plane across the water.
