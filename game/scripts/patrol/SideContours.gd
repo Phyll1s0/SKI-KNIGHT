@@ -5,6 +5,11 @@ const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 const Art := preload("res://scripts/patrol/SpurLandmark.gd")
 const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 const Wake := preload("res://scripts/patrol/TrailWake.gd")
+const SYSTEMS := {
+	2: preload("res://scripts/patrol/WaterSteps.gd"),
+	3: preload("res://scripts/patrol/KiteLofts.gd"),
+	5: preload("res://scripts/patrol/StarReflections.gd"),
+}
 
 # These are shelves in the room's existing survey, not an extension at its
 # east end. Coordinates are absolute: the roofs are independent of the valley
@@ -72,7 +77,16 @@ const LINES := {
 }
 
 
+static func shelf(room: Dictionary, tile: int, knots: PackedVector2Array) -> PackedVector2Array:
+	var rail := PackedVector2Array([knots[0]])
+	Land.append_grade(rail, knots)
+	room.decks.append({"surface": rail, "tile": tile, "fold": true})
+	return rail
+
+
 static func lay(room: Dictionary) -> void:
+	if SYSTEMS.has(room.chapter):
+		SYSTEMS[room.chapter].lay(room)
 	if not LINES.has(room.id):
 		return
 	var plan: Array = LINES[room.id]
@@ -81,14 +95,22 @@ static func lay(room: Dictionary) -> void:
 		var knots := PackedVector2Array()
 		for i in range(0, points.size(), 2):
 			knots.append(Vector2(points[i], points[i + 1]))
-		var rail := PackedVector2Array([knots[0]])
-		Land.append_grade(rail, knots)
-		room.decks.append({"surface": rail, "tile": plan[2], "fold": true})
-		runs.append(rail)
+		runs.append(shelf(room, plan[2], knots))
 	room.fold = {"runs": runs, "tile": plan[0], "bearing": plan[1]}
 
 
+static func weave(book) -> void:
+	if SYSTEMS.has(book.chapter):
+		SYSTEMS[book.chapter].weave(book)
+
+
 static func dress(wing) -> void:
+	if SYSTEMS.has(wing.route.chapter):
+		SYSTEMS[wing.route.chapter].dress(wing)
+	if wing.route.id == "lantern_crane":
+		Art.plant(wing, wing.route.crane_run, 15190, Art.CAR)
+	elif wing.route.id == "mail_pit":
+		_strip(wing, wing.route.siding, Patch.TRACK, 182, 385)
 	if not wing.route.has("fold"):
 		return
 	var plan: Dictionary = wing.route.fold

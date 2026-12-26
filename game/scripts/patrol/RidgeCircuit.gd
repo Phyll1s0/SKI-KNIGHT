@@ -76,7 +76,7 @@ func _ready() -> void:
 				"returning":true, "deep":false, "coach":true
 			})
 	for path in book.routes.values():
-		if path.has("assignment") or path.has("fold"):
+		if path.has("assignment") or path.has("fold") or path.has("vistas"):
 			_frame_crossings(path)
 		sheets.append(path)
 		for connection in path.ports:
@@ -131,6 +131,9 @@ func _adjust_view() -> void:
 func _frame_crossings(path: Dictionary) -> void:
 	var overlooks := PackedVector2Array()
 	var span := 0.0
+	for point: Vector2 in path.get("vistas", []):
+		overlooks.append(point)
+		span = maxf(span, Land.foot(path.ground, point.x).y - point.y + 284.0)
 	if path.has("fold"):
 		for rail: PackedVector2Array in path.fold.runs:
 			var count := ceili((rail[-1].x - rail[0].x) / 460.0)
@@ -275,6 +278,8 @@ func survey_routes(paper) -> void:
 		var rows := []
 		_append_surface(rows, path.ground, path.origin)
 		for deck in path.decks:
+			if deck.has("balance") and not path.get("stair_ready", false):
+				continue
 			_append_surface(rows, deck.surface, path.origin)
 		for pair in path.lifts:
 			rows.append([path.origin + pair[0], path.origin + pair[1], true])

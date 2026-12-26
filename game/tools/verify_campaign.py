@@ -18,7 +18,8 @@ SUITES = {
              "CourseRun", "PostRun", "CompassJourney", "SkiGrip", "WindPace",
              "SkiTurn", "SnowLoad", "SnowGearRecovery", "SnowNotes", "SnowImprint", "FrozenFerry", "QuarryRig",
              "FrozenFerrySight", "FlameBasin", "Cornice", "WindBridge", "SnowDistrict", "FoothillSnow", "GallerySnow", "UpperSnowfields",
-             "TraverseNetwork", "SideContour"),
+             "TraverseNetwork", "SideContour", "Canopy", "WaterSteps", "KiteLofts", "OreStair", "StarReflections",
+             "InstrumentPass"),
     "animation": ("VisualAudio", "Blade", "EnemyState", "RiderRecovery", "LatePatrol",
                   "RegionalRoster", "BodyContact", "AlpineDuel", "FoundryCombat", "Workshop", "MotionContinuity"),
 }
@@ -122,10 +123,11 @@ def main():
             elif label in ("BellChronicleAudit", "JournalImprintAudit", "AchievementsAudit", "NarrativeFlowAudit",
                            "SkiTurnAudit", "SnowLoadAudit", "SnowGearRecoveryAudit", "SnowNotesAudit", "SnowImprintAudit",
                            "FrozenFerryAudit", "FrozenFerrySightAudit", "QuarryRigAudit", "FlameBasinAudit", "CorniceAudit", "WindBridgeAudit",
-                           "TraverseNetworkAudit"):
+                           "TraverseNetworkAudit", "WaterStepsAudit", "KiteLoftsAudit", "OreStairAudit",
+                           "StarReflectionsAudit", "InstrumentPassAudit"):
                 rates = (60, 8, 120)
             elif label.startswith(("CourseRunAudit", "PostRunAudit", "FoothillSnowAudit", "UpperSnowfieldsAudit",
-                                   "GallerySnowAudit")):
+                                   "GallerySnowAudit", "CanopyAudit")):
                 rates = (60, 8)
             else:
                 rates = (60,)
@@ -134,7 +136,7 @@ def main():
                 limit = 470000 if "Journey" in label or label.startswith(("Homecoming", "PassExtension")) else 42000
                 if label in ("RidgeFloorAudit", "HighLineAudit", "PostRunAudit"):
                     limit = 125000
-                if label.startswith("FirstAscent"):
+                if label.startswith("FirstAscent") or label == "CanopyAudit":
                     limit = 165000
                 if label == "SideContourAudit":
                     limit = 190000

@@ -6,14 +6,15 @@ const YARDS := [
 	preload("res://assets/generated/foregrounds/spur_gantries.webp"),
 	preload("res://assets/generated/foregrounds/spur_yards.webp"),
 	preload("res://assets/generated/foregrounds/spur_towers.webp"),
+	preload("res://assets/generated/foregrounds/spur_instruments.webp"),
 ]
 enum { POST, WHEEL, MAST, BELL, DIAL, SAP, BEACON, BOAT, CLOCK, LOOM, KITE, MILL,
-	PIPES, ORE, CAIRN, SCOPE, QUARTZ, CAR }
+	PIPES, ORE, CAIRN, SCOPE, QUARTZ, CAR, SCALE, DRUM, MIRROR, SPRING, GLASSHOUSE, VOTIVE }
 # The same stone footing fits the pier but leaves the suspended parts plumb.
 const HEIGHTS := [198, 223, 205, 209, 217, 205, 230, 201, 216, 179, 192, 207,
-	236, 229, 164, 209, 148, 207]
+	236, 229, 164, 209, 148, 207, 202, 119, 123, 144, 214, 171]
 const BASE := [484, 482, 494, 482, 489, 484, 498, 498, 498, 480, 484, 481,
-	484, 485, 484, 483, 487, 486]
+	484, 485, 484, 483, 487, 486, 480, 485, 486, 482, 483, 486]
 
 
 static func plant(host: Node2D, bed: PackedVector2Array, x: float, tile: int) -> Polygon2D:

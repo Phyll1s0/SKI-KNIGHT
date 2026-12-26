@@ -84,6 +84,7 @@ const STATIONS := {
 
 # Bends keep longer bypasses clear of intermediate rooms. Ordered west to east.
 const BENDS := {
+	"blue_pump:reflected_dam":[Vector2(-62,646),Vector2(-76,584),Vector2(-62,525)],
 	"east_cloth:weather_cock":[Vector2(-290,-53),Vector2(-187,-68),Vector2(-76,-52)],
 	"broken_eye:evening_glass":[Vector2(-603,423),Vector2(-608,244),Vector2(-548,171),Vector2(-362,156),Vector2(-239,174)],
 	"east_cloth:wind_mill":[Vector2(-463,31), Vector2(-510,165), Vector2(-437,301), Vector2(-208,326), Vector2(-88,305)],

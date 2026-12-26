@@ -93,6 +93,8 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	add_child(floor_body)
 	_lowlands.append(ground)
 	for deck in route.decks:
+		if deck.has("balance"):
+			continue # The hanging step gains a collider when its chain settles.
 		if deck.has("ferry"):
 			preload("res://scripts/patrol/FrozenFerry.gd").install(self, rider, deck, route.name)
 		elif deck.has("fracture"):
@@ -140,7 +142,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 			GameManager.story_flag_changed.connect(sync)
 			_steer_air(pair[2], GameManager.has_story_flag(pair[2]), draft, pair[2])
 	for port in route.ports:
-		if not port.has("coach") and not port.has("tram") and not port.has("vent"):
+		if not port.has("coach") and not port.has("tram") and not port.has("vent") and not port.has("instrument"):
 			_buttress(port)
 		var gate := Door.instantiate()
 		gate.set_script(Gate)
@@ -151,7 +153,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		gate.circuit = world
 		add_child(gate)
 		gates[port.target] = gate
-		if (book.chapter in [1, 2] and route.category == Book.MAIN) or book.chapter == 3:
+		if (book.chapter in [1, 2] and route.category == Book.MAIN) or (book.chapter == 3 and not port.has("instrument")):
 			preload("res://scripts/patrol/PostBuffer.gd").at_door(self, gate)
 	for feature in route.stops:
 		_place(feature)
@@ -190,6 +192,8 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	Depth.dress(self, rider, route, book.chapter, activities, _under_cover())
 	District.dress(self, cutaway.material)
 	preload("res://scripts/patrol/SideContours.gd").dress(self)
+	if route.id == "blue_log":
+		preload("res://scripts/patrol/OreStair.gd").mount(self)
 	preload("res://scripts/patrol/Cornice.gd").build(self)
 	_process(0.0)
 

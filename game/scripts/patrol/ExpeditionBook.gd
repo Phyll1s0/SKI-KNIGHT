@@ -110,6 +110,16 @@ func fit_side_bells() -> void:
 		if Lines.SPURS.has(room.id) or (chapter > 1 and room.category == SIDE):
 			Lines.fit_bells(room)
 		preload("res://scripts/patrol/SideContours.gd").lay(room)
+	preload("res://scripts/patrol/SideContours.gd").weave(self)
+
+
+# A visitor on the far side cannot release the return catch.
+func instrument_pass(a: Dictionary, here: Vector2, b: Dictionary, there: Vector2, key: String, art: int) -> void:
+	connect_landings(a, here, b, there, key, key + "_return")
+	for room in [a, b]:
+		room.ports[-1].instrument = art
+		room.exits[-1].kind = "shortcut"
+		room.exits[-1].concealed_valve = true
 
 
 func _clearings(room: Dictionary, main := false) -> Array[Vector4]:
