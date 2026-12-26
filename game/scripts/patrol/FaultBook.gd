@@ -536,6 +536,12 @@ func _bronze_eclipse() -> void:
 		bend(Land.WAVE, FIELD_BENCH), bend(Land.SPRING, TORCH), bend(Land.RUNOUT, WINCH)])
 	var flame_basin := reach("flame_basin", "融金槽", Vector2(4,-2), 5, [
 		bend(Land.SERRATE, TORCH), bend(Land.FAN, CARVE), bend(Land.TROUGH, BRIDGE), bend(Land.WAVE, SHEPHERD, true), bend(Land.BELL, TORCH)])
+	# Jump from either pennant to the inspection walk. Its two foundry spans
+	# share a pier clear of the climb bell on the wet line below.
+	_deck(flame_basin, PackedVector2Array([
+		Vector2(4600, 976), Vector2(4800, 941), Vector2(5020, 913), Vector2(5350, 909),
+		Vector2(5710, 918), Vector2(5910, 945), Vector2(6100, 977)
+	]))
 	var sun_tapper := reach("sun_tapper", "守锣台", Vector2(4,-1), 9, [
 		bend(Land.DELTA, DRUM), bend(Land.SPRING, HEADWIND), bend(Land.ICEFALL, GLIDE, true), bend(Land.TUNNEL, TUNING), bend(Land.TWIN, FIELD_CLIMB)])
 	var eclipse_room := reach("eclipse_room", "黑日工坊", Vector2(3,-1), 8, [
