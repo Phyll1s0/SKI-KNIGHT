@@ -133,8 +133,10 @@ func _lay_cave_snow() -> void:
 	# needs short alternating pushes and stops under its perch.
 	snow.cover(rear, rear.bed, 370, 935, Patch.ICE)
 	var well := $MountainWell
-	snow.cover(well, PackedVector2Array(well.route.ledges[0]), 1160, 1650, Patch.SLUSH, true)
+	# Let the skis dry on the level shoulder before turning back up the falls.
+	snow.cover(well, PackedVector2Array(well.route.ledges[0]), 1120, 1330, Patch.SLUSH, true)
 	snow.cover($SummitWorkshop, $SummitWorkshop.snow, 645, 1510, Patch.SLUSH)
+	snow.cover($SummitWorkshop, Fields.profile($SummitWorkshop/UpperGallery), 900, 1430, Patch.TRACK, true)
 	_lay_furnace_snow(snow)
 
 func _bank_edge(col: CollisionShape2D) -> PackedVector2Array:
@@ -158,8 +160,11 @@ func _lay_furnace_snow(snow: Fields) -> void:
 	snow.haul($CastingCanal/ColdFlue, 6010, 6840)
 	snow.haul($CastingCanal/Flow)
 	snow.haul($CastingCanal/Drum, 1220)
+	# The roof haul starts beyond the crown sling and ends before the ingot door.
+	snow.haul($CastingCanal/Refinery, 1380, 1880)
 	for rail in [$CastingCanal/Cinders, $CastingCanal/Grate, $CastingCanal/Mould]:
 		snow.haul(rail)
+	snow.haul($CastingCanal/Pour, 6200, 6740)
 	var furnace := $Counterpoise
 	snow.cover(furnace, furnace.ground, 1700, 3540, Patch.SLUSH)
 	snow.cover(furnace, furnace.ground, 5550, 8660, Patch.TRACK)
