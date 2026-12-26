@@ -13,7 +13,11 @@ const VALLEY := [Vector2(3400,710),Vector2(3508,710),Vector2(3530,715),Vector2(3
 	Vector2(4530,899),Vector2(4590,914),Vector2(4760,960),Vector2(4870,997),Vector2(5090,1006),Vector2(5300,993),Vector2(5340,985),Vector2(5440,985),Vector2(5490,973),Vector2(5610,947),Vector2(5870,915),Vector2(6100,916),Vector2(6350,955),Vector2(6560,985),Vector2(6780,985),Vector2(7000,951),Vector2(7220,876),Vector2(7470,792),Vector2(7540,763),Vector2(7580,754),Vector2(7656,754),Vector2(7696,743),Vector2(7784,695),Vector2(7824,688),Vector2(7940,688),Vector2(7980,679),Vector2(8072,659),Vector2(8180,650),Vector2(8520,650),Vector2(8720,661)]
 const RIDGE_W := [Vector2(3350,170),Vector2(3540,170),Vector2(3780,202),Vector2(4020,259),Vector2(4300,302),Vector2(4620,383),Vector2(4780,434),Vector2(4920,465)]
 const RIDGE_M := [Vector2(5100,488),Vector2(5270,493),Vector2(5550,463),Vector2(5880,398),Vector2(6140,375),Vector2(6365,375)]
-const RIDGE_E := [Vector2(6520,381),Vector2(6790,360),Vector2(7010,373),Vector2(7060,384),Vector2(7110,411),Vector2(7260,505),Vector2(7310,532),Vector2(7360,545),Vector2(7430,548),Vector2(7490,544),Vector2(7650,541),Vector2(7780,542)]
+const RIDGE_E := [Vector2(6520,381),Vector2(6790,360),Vector2(6900,371),
+	# Give an untrained rider a full braking and turning shelf at the basket.
+	Vector2(6940,373),Vector2(7130,373),Vector2(7175,385),Vector2(7215,408),
+	Vector2(7386,518),Vector2(7426,540),Vector2(7466,546),Vector2(7530,543),
+	Vector2(7650,541),Vector2(7780,542)]
 const BENCH := [Vector2(3710,638),Vector2(3890,620),Vector2(4180,572),Vector2(4430,547),Vector2(4660,550),
 	# Keep a full skier and a little headroom beneath the upturned nose of the serac.
 	Vector2(4770,565),Vector2(4840,581),Vector2(4908,604),Vector2(4930,611),Vector2(4984,612),

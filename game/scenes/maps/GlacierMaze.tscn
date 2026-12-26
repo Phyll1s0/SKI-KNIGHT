@@ -324,10 +324,10 @@ note_text = "第一道锁从来不是为了阻拦回家的人。\n它细听每�
 signature_text = "—— 第一锁封存档案"
 
 [node name="HighExitStepA" type="StaticBody2D" parent="."]
-position = Vector2(2476, 296)
+position = Vector2(2446, 291)
 z_index = -1
 script = ExtResource("ridge")
-profile = PackedVector2Array(0,0, 32,-2, 68,1, 114,-2, 164,-6, 199,-14, 223,-25, 254,-47, 278,-60)
+profile = PackedVector2Array(0,0, 60,0, 106,-5, 150,-14, 176,-21, 242,-21, 263,-26, 287,-44, 308,-55)
 stone = 2
 thickness = 36.0
 
@@ -560,7 +560,7 @@ position = Vector2(1630, 112)
 position = Vector2(2240, 194)
 
 [node name="Turret4" parent="." instance=ExtResource("5")]
-position = Vector2(2640, 264)
+position = Vector2(2655, 246)
 max_hp = 65
 attack_damage = 18
 detect_range = 165.0

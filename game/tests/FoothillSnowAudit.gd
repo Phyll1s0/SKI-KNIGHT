@@ -179,6 +179,21 @@ func _cirque(map: Node2D) -> void:
 	await _hop_toward("move_right", 32)
 	await _ski(rider, 5200)
 	_expect(GameManager.current_room_id == "cirque_arete" and rider.position.y < 500, "the serac still links both decks")
+	# Arrive just beyond the basket, before the first keeper grants parallel turns.
+	# On the old lip a short overshoot sent the rider down to the pass patrol.
+	var basket := cirque.get_node("SoundingBalloon")
+	var dock: Vector2 = basket.docks[0]
+	rider.travel_rescue_passage(dock + Vector2(-29, -25))
+	await _frames(6)
+	rider.velocity.x = 342.0
+	await _frames(12)
+	_expect(not SkillManager.has_skill(SkillManager.Skill.PARALLEL_SKIING)
+			and rider.position.x > dock.x + 20 and rider.is_on_floor(),
+			"coast past the unlit basket on ordinary skis: " + str(rider.position - dock))
+	await _ski(rider, dock.x)
+	_expect(absf(rider.position.x - dock.x) < 18 and rider.is_on_floor()
+			and is_zero_approx(rider.velocity.x) and InteractionFocus.focused == basket,
+			"turn on snow at the basket without a skill: " + str(rider.position))
 
 
 func _lip(parent: Node2D, bed: PackedVector2Array, x: float, way: float) -> void:
