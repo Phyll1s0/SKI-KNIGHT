@@ -1,0 +1,106 @@
+extends "res://tests/SpineWeaveAudit.gd"
+
+# Start on the ordinary approach in an empty profile. No progress, keys or
+# ski skills are granted. Movement between the berths uses keyboard events.
+func _run() -> void:
+	if DisplayServer.get_name() != "headless" or GameManager.developer_mode_enabled \
+			or not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-") or SaveSystem.has_save():
+		get_tree().quit(2)
+		return
+	get_tree().current_scene = null
+	for area in Journey.BOOKS:
+		var book: Book = load("res://scripts/patrol/%sBook.gd" % Journey.BOOKS[area]).new()
+		for room in book.routes.values():
+			if not room.has("switchback"): continue
+			label = area + "/" + room.id
+			for gate in room.ports:
+				if gate.has("turn"):
+					await _turn(area, book, room, gate)
+	_hold([])
+	_expect(trips == 4, "missing hairpin tests: %d" % trips)
+	for problem in failures:
+		push_error(problem)
+	if failures.is_empty():
+		print("FOLDED_PASS_AUDIT_OK")
+	get_tree().quit(0 if failures.is_empty() else 1)
+
+
+func _missed_lip(guide, room: Dictionary) -> bool:
+	var trace: Dictionary = room.switchback
+	await guide.coast(trace.heel.x)
+	if guide.failed: return false
+	_hold([KEY_SPACE])
+	await _frames(36)
+	_hold([])
+	for tick in 90:
+		await _frames(1)
+		if rider.is_on_floor(): break
+	var rim: Vector2 = trace.near[0 if trace.side > 0 else -1]
+	await guide.coast(rim.x + trace.side * 56)
+	if guide.failed: return false
+	_hold([KEY_A if trace.side > 0 else KEY_D])
+	var air := false
+	for tick in 120:
+		await _frames(1)
+		if not rider.is_on_floor():
+			air = true
+		elif air:
+			break
+	var foot: Vector2 = rider.position - room.origin + BOOTS
+	var depth := foot.y - rim.y
+	if not air or not rider.is_on_floor() or depth < 85 or depth > 218 or GameManager.has_story_flag(trace.flag):
+		return _miss("unguarded drop from %s" % rim)
+	print("TURN_CATCH ", label, " fall=", depth, " boots=", foot)
+	await guide.coast(trace.heel.x)
+	return not guide.failed
+
+
+func _turn(area: String, book: Book, room: Dictionary, gate: Dictionary) -> void:
+	var trace: Dictionary = room.switchback
+	var other: Dictionary = book.routes[gate.target]
+	var mate: Vector2 = gate.peer - other.origin
+	var hp := GameManager.player_hp
+	var guide := Guide.new()
+	if trace.down:
+		if not await _camp(area, other, mate.x - trace.side * 111.0): return
+		if not await _ski_to(room.id) or not await _cross(room.id): return
+		_expect(not GameManager.has_story_flag(trace.flag), label + " opens on entry")
+		if (rider._facing > 0) != (trace.side > 0):
+			_miss("facing the high wall")
+			return
+		guide.attach(self, false)
+		await guide.descend_turn(trace)
+	else:
+		if not await _camp(area, room, trace.low.x): return
+		_hold([KEY_S])
+		await _frames(90)
+		if GameManager.has_story_flag(trace.flag) or rider.position.y - room.origin.y < trace.low.y - 38:
+			_miss("early lift bypass")
+			return
+		guide.attach(self, false)
+		if not await _missed_lip(guide, room): return
+		await guide.climb_turn(trace)
+		if guide.failed: return
+		await guide.coast(trace.door.x)
+		if guide.failed or not await _cross(other.id) or not await _cross(room.id): return
+	if guide.failed: return
+	if trace.down:
+		# A flush landing at rest is insufficient: the 200px car can
+		# block a loaded skier passing either edge at full speed.
+		await guide.coast(trace.low.x - trace.side * 571)
+		await guide.coast(trace.heel.x, 64)
+		if guide.failed: return
+	if not SaveSystem._read_slot().get("story_flags", {}).get(trace.flag, false):
+		_miss("switch not saved")
+		return
+	# Approach from below a second time, with the saved switch and on a
+	# fresh map instance. Ride to the upper floor and cross in both ways.
+	if not await _camp(area, room, trace.low.x - trace.side * 175): return
+	guide.attach(self, false)
+	await guide.ride_winch(trace)
+	if guide.failed: return
+	await guide.coast(trace.door.x)
+	if guide.failed or not await _cross(other.id) or not await _cross(room.id): return
+	_expect(GameManager.player_hp == hp, label + " unsafe descent")
+	trips += 1
+	print("TURN_BERTH ", label, " boots ", rider.position + BOOTS - room.origin, " stored ", trace.flag)

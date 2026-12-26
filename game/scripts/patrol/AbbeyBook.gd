@@ -238,21 +238,22 @@ func _init() -> void:
 	connect_route(slack_hall, 1, fold_closet, LEFT)
 	connect_route(fold_closet, RIGHT, blue_transom, LEFT)
 	marked_pass(slack_hall, wind_vane_room, Threshold.ROTOR)
-	marked_pass(wind_vane_room, canvas_gully, Threshold.SAIL)
-	marked_pass(canvas_gully, window_return, Threshold.ROTOR)
-	marked_pass(window_return, sail_spindle, Threshold.SAIL)
+	const Turns := preload("res://scripts/patrol/FoldedPass.gd")
+	Turns.bend(self, wind_vane_room, canvas_gully, 1, Threshold.SAIL)
+	connect_route(canvas_gully, LEFT, window_return, RIGHT, "", "", {"landmark": Threshold.ROTOR})
+	connect_route(window_return, LEFT, sail_spindle, RIGHT, "", "", {"landmark": Threshold.SAIL})
 	connect_route(
 		sail_spindle,
-		RIGHT,
+		LEFT,
 		weather_tower,
 		5,
 		"wind_pivot_free",
 		"wind_hatch_reached",
 		{"part": Parts.VANE, "hint": "帆轴没归位。", "landmark": Threshold.DRUM}
 	)
-	connect_route(weather_tower, 2, storm_walk, LEFT, "abbey_veered", "",
+	connect_route(weather_tower, 2, storm_walk, RIGHT, "abbey_veered", "",
 		{"part": Parts.VANE, "hint": "风还在往下灌。", "landmark": Threshold.BELL})
-	marked_pass(storm_walk, singing_roof, Threshold.ROTOR)
+	Turns.bend(self, storm_walk, singing_roof, -1, Threshold.ROTOR)
 	connect_route(singing_roof, RIGHT, wake_arch, LEFT, "wake_bell_moving", "",
 		{"hint": "旗手还在听钟。", "landmark": Threshold.SAIL})
 	channel(weather_tower, 2, "abbey_veered")

@@ -125,6 +125,10 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		var shore := not crossing and book.chapter == 2 and route.has("loft")
 		var car := _lift("Counterweight" if crossing else "Funicular", pair[0], pair[1],
 				pair[2] if pair.size() > 2 else "", false, shore)
+		if route.has("switchback") and pair.size() > 2 and pair[2] == route.switchback.flag:
+			car.wait_for_release = true
+			car.wait_for_exit = true
+			car.speed = 315.0
 		if shore and route.has("weir"):
 			car.wait_for_release = true
 		if crossing:
@@ -141,6 +145,10 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	for pair in route.drafts:
 		var rise: float = pair[0].y - pair[1].y
 		var draft := _draft("Thermal", pair[0], rise, 525 if rise < 410 else 582)
+		if route.has("switchback") and pair[0] == route.switchback.heel:
+			var snow := draft.get_node("ColumnVisual") as ColorRect
+			snow.material = snow.material.duplicate()
+			snow.material.set_shader_parameter("strength", 1.86)
 		if pair.size() > 2:
 			var sync := _steer_air.bind(draft, pair[2])
 			GameManager.story_flag_changed.connect(sync)
@@ -160,6 +168,8 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		preload("res://scripts/patrol/SpineWeave.gd").standard(self, gate)
 		if (book.chapter in [1, 2] and route.category == Book.MAIN) or (book.chapter == 3 and not port.has("instrument")):
 			preload("res://scripts/patrol/PostBuffer.gd").at_door(self, gate)
+	if route.has("switchback"):
+		preload("res://scripts/patrol/FoldedPass.gd").fit(self)
 	for feature in route.stops:
 		_place(feature)
 		if feature.flag == "post_sled_runner":
@@ -1008,6 +1018,8 @@ func _physics_process(dt: float) -> void:
 	if freight_velocity > 0.0 and is_instance_valid(dispatch):
 		_roll_sled(dt)
 	var here := to_local(rider.global_position)
+	if route.has("switchback"):
+		preload("res://scripts/patrol/FoldedPass.gd").trip(self, here)
 	for check in activities:
 		var delta: Vector2 = check.pos - here
 		if check.kind == "gust":

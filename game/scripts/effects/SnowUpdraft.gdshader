@@ -1,5 +1,7 @@
 shader_type canvas_item;
 
+uniform float strength : hint_range(0.0, 2.0) = 1.0;
+
 // Soft rising streamers and short, faster trails of entrained snow.
 void fragment() {
 	float y = UV.y;
@@ -20,5 +22,5 @@ void fragment() {
 	vec2 speck = (fract(p) - 0.5) * vec2(8.0, 4.3);
 	float snow = 0.52 * exp(-dot(speck, speck) * 2.3);
 	float fade = edge * (1.0 - smoothstep(0.28, 0.49, abs(x)));
-	COLOR = vec4(0.84, 0.97, 1.0, (gust + snow) * fade * COLOR.a);
+	COLOR = vec4(0.84, 0.97, 1.0, min(1.0, (gust + snow) * fade * strength) * COLOR.a);
 }

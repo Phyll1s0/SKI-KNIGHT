@@ -245,12 +245,13 @@ func _init() -> void:
 		east_bearings, 2, lost_headroom, LEFT, "prism_throws", "", {"part": Parts.PRISM, "hint": "矿灯的光没落到井里。"}
 	)
 	connect_route(lost_headroom, RIGHT, tooth_cut, 4, "", "prism_from_below")
-	marked_pass(tooth_cut, ladle_yard, Arch.PIPES)
-	marked_pass(ladle_yard, gear_fall, Arch.GEAR)
-	marked_pass(gear_fall, clockwell, Arch.ICE)
+	const Turns := preload("res://scripts/patrol/FoldedPass.gd")
+	Turns.bend(self, ladle_yard, tooth_cut, 1, Arch.PIPES, true)
+	connect_route(ladle_yard, LEFT, gear_fall, RIGHT, "", "", {"landmark": Arch.GEAR})
+	connect_route(gear_fall, LEFT, clockwell, RIGHT, "", "", {"landmark": Arch.ICE})
 	connect_route(
 		clockwell,
-		RIGHT,
+		LEFT,
 		empty_cage,
 		3,
 		"foundry_test_note",
@@ -258,10 +259,10 @@ func _init() -> void:
 		{"part": Parts.TONGUE, "hint": "校音台还没有回声。", "landmark": Arch.BELL}
 	)
 	connect_route(
-		empty_cage, 4, undertone, LEFT, "fault_reversed", "",
+		empty_cage, 4, undertone, RIGHT, "fault_reversed", "",
 		{"part": Parts.TONGUE, "hint": "吊钟不响，回链不转。", "landmark": Arch.PIPES}
 	)
-	marked_pass(undertone, strike_walk, Arch.BELL)
+	Turns.bend(self, strike_walk, undertone, -1, Arch.BELL, true)
 	marked_pass(strike_walk, upstroke, Arch.GEAR)
 	marked_pass(upstroke, drawbar, Arch.ICE)
 	connect_route(drawbar, 2, hammer_crypt, LEFT)

@@ -251,6 +251,73 @@ func _purse_duel(info: Dictionary) -> void:
 		_fail("failed to free " + info.flag)
 
 
+func ride_winch(trace: Dictionary) -> void:
+	if failed: return
+	await coast(trace.low.x)
+	if failed: return
+	trip._hold([KEY_S])
+	for tick in 245:
+		await trip._frames(1)
+		if p.is_on_floor() and absf(p.position.y - map.active.route.origin.y + 24 - trace.high.y) < 7:
+			return
+	_fail("missed return lift in " + map.active.route.id)
+
+
+func climb_turn(trace: Dictionary) -> void:
+	if failed: return
+	var hill: Node2D = map.active
+	if hill.to_local(p.global_position).y <= trace.door.y + 48:
+		return
+	if GameManager.has_story_flag(trace.flag):
+		await ride_winch(trace)
+		return
+	await coast(trace.heel.x)
+	if failed: return
+	trip._hold([KEY_SPACE])
+	for tick in 115:
+		await trip._frames(1)
+		if tick == 37: trip._hold([])
+		if tick > 3 and p.is_on_floor(): break
+	var here := hill.to_local(p.global_position + Vector2.DOWN * 24)
+	var lip: Vector2 = trace.near[0 if trace.side > 0 else -1]
+	if here.y > lip.y + 54:
+		_fail("lost the updraft in %s at %s" % [hill.route.id, here])
+		return
+	await coast(lip.x + trace.side * 111)
+	if failed: return
+	var steer := KEY_A if trace.side > 0 else KEY_D
+	trip._hold([steer])
+	for tick in 75:
+		await trip._frames(1)
+		if (p.position.x - lip.x) * trace.side < 38: break
+	await trip._hop(steer, 28)
+	trip._hold([steer])
+	for tick in 78:
+		await trip._frames(1)
+		if p.is_on_floor(): break
+	here = hill.to_local(p.global_position + Vector2.DOWN * 24)
+	if here.y > trace.far[-1 if trace.side > 0 else 0].y + 12:
+		_fail("missed the split in %s at %s" % [hill.route.id, here])
+
+
+func descend_turn(trace: Dictionary) -> void:
+	if failed: return
+	var steer := KEY_D if trace.side > 0 else KEY_A
+	var hill: Node2D = map.active
+	trip._hold([steer])
+	var shelf := false
+	for tick in 410:
+		await trip._frames(1)
+		if not p.is_on_floor(): continue
+		var feet := hill.to_local(p.global_position + Vector2.DOWN * 24)
+		if feet.y < trace.door.y + 120: continue
+		if feet.y > trace.heel.y - 94: break
+		shelf = true
+	await coast(trace.heel.x, 64.0)
+	if not shelf or not GameManager.has_story_flag(trace.flag):
+		_fail("missed the middle bank or the switch in " + hill.route.id)
+
+
 func door(target: String, expect := true) -> void:
 	if failed:
 		return
@@ -259,6 +326,8 @@ func door(target: String, expect := true) -> void:
 		return
 	var gate = map.active.gates[target]
 	var previous: String = map.active.route.id
+	if gate.connection.has("turn"):
+		await climb_turn(map.active.route.switchback)
 	await _approach(gate.connection.place)
 	if failed:
 		return
@@ -290,6 +359,10 @@ func door(target: String, expect := true) -> void:
 			"RIDGE ", previous, " > ", target, " hp ", GameManager.player_hp, " ", now - _last, " ", now - start
 		)
 		_last = now
+		if map.active.route.has("switchback") and map.active.route.switchback.down \
+				and map.active.gates[previous].connection.has("turn"):
+			await descend_turn(map.active.route.switchback)
+			if failed: return
 		if complete and GameManager.player_hp < GameManager.player_max_hp:
 			var fire = map.active.marks.get("rest_" + target)
 			if is_instance_valid(fire):
@@ -519,7 +592,8 @@ func fault() -> void:
 		await ore_shift()
 	else:
 		await door("ladle_yard")
-	await guard("ladle_master")
+	if not failed:
+		await guard("ladle_master", -1 if p.position.x > map.active.actors.ladle_master.position.x else 1)
 	await use("chime_tongue")
 	await door("gear_fall")
 	await door("clockwell")
