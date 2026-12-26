@@ -38,24 +38,60 @@ func _run() -> void:
 		panes[1].position.x - panes[0].position.x == 580), "two panes with a 380 px stop")
 	for way in [1, -1]:
 		StoryLogManager.snow_notes.pages.clear()
+		await _preview(way)
 		var low := await _run_line(way, false)
 		_expect(not StoryLogManager.snow_notes.pages.has("thin_ice"), "no discovery from below")
 		var high := await _run_line(way, true)
 		var page: Dictionary = StoryLogManager.snow_notes.pages.get("thin_ice", {})
 		_expect(page.get("events", []) == ["crossed"] and page.get("site") == room.name, "ferry postscript")
 		print("FERRY SAVED dir=", way, " seconds=", (low - high) / 60.0)
-		_expect(high < low, "clean line saves the climb in either direction")
+		_expect(low - high >= 6 * 60 and low - high <= 10 * 60, "six to ten seconds saved")
 		await _fall(way)
 		await _leap(way)
 		await _fall(way, true)
+		await _fall(way, true, true)
 		await _retreat(way)
+	await _start(bank, ferry.knot.position.x - 60)
+	rider.face_passage_exit(false)
+	await _swing()
+	_expect(ferry.knot.remaining == 3 and not GameManager.has_story_flag(Ferry.PLANK_FLAG),
+			"one standing cut leaves the line tied")
+	await _door("watch_jetty")
+	var tied := SaveSystem.read_slot(SaveSystem.active_slot)
+	await _door("narrows")
+	_observe()
+	_expect(ferry.knot.remaining == Knot.THICK and panes.size() == 2,
+			"a partly cut knot is still tied on return, even with a crossing note")
 	await _stationary_cut()
-	await _enter("moor_line")
+	StoryLogManager.snow_notes.pages.clear()
+	await _door("watch_jetty")
+	var released := SaveSystem.read_slot(SaveSystem.active_slot)
+	_expect(not tied.story_flags.has(Ferry.PLANK_FLAG) and released.story_flags.get(Ferry.PLANK_FLAG, false),
+			"only a severed rope is remembered by the harbour checkpoint")
+	await _door("narrows")
+	_observe()
+	_check_plank()
 	for way in [1, -1]:
-		await _run_line(way, false)
 		await _run_line(way, true)
+	await _enter("moor_line")
+	_clearance()
+	for way in [1, -1]:
+		await _preview(way)
+		var low := await _run_line(way, false)
+		var high := await _run_line(way, true)
+		_expect(high < low, "the single sheet pays off from either bank")
+		await _fall(way)
+		await _fall(way, true)
+	SaveSystem.apply_progress(tied, true)
 	await _enter("narrows")
-	_expect(ferry.knot.remaining == Knot.THICK, "the old crossing is fresh on re-entry")
+	_expect(ferry.knot != null and panes.size() == 2, "reload before the cut")
+	await _enter("moor_line")
+	SaveSystem.apply_progress(released, true)
+	await _enter("narrows")
+	_check_plank()
+	await _enter("moor_line")
+	SaveSystem.apply_progress(tied, true)
+	await _enter("narrows")
 	await _fittings()
 	await _kits()
 	get_tree().current_scene = self
@@ -72,6 +108,24 @@ func _enter(id: String) -> void:
 	room = map.book.routes[id]
 	bank = room.sections[0 if id == "narrows" else 2].bridge
 	await _start(room.ground, bank[0].x - 320)
+	_observe()
+
+
+func _door(target: String) -> void:
+	var gate := map.active.gates[target] as Node2D
+	if not gate.can_focus():
+		rider.travel_rescue_passage(gate.global_position + Vector2.UP * 26)
+		await _frames(9)
+	_expect(gate.can_focus() and not gate.locked(), "open passage to " + target)
+	gate.use_focused()
+	for tick in 180:
+		await get_tree().physics_frame
+		if map.active.route.id == target and not rider.is_traversing_depth() and not map._pending_berth:
+			return
+	_expect(false, "did not settle through the door to " + target)
+
+
+func _observe() -> void:
 	ferry = map.active.get_node("FrozenFerry")
 	panes.clear()
 	for child in ferry.get_children():
@@ -80,7 +134,42 @@ func _enter(id: String) -> void:
 			child.load_started.connect(func(_p): contacts.append(absf(rider.velocity.x)))
 			child.crossed.connect(func(way): crossings.append(way))
 			child.collapsed.connect(func(_p): breaks += 1)
-	_expect(map.active.route.id == id and not panes.is_empty(), "missing " + id)
+	_expect(map.active.route.id == room.id and not panes.is_empty(), "missing " + room.id)
+
+
+func _check_plank() -> void:
+	var deck := ferry.gangway.find_children("*", "CollisionPolygon2D", false, false)
+	_expect(ferry.knot == null and panes.size() == 1 and panes[0].position.x > ferry.gangway.position.x + 500
+			and is_zero_approx(ferry.gangway.rotation) and deck.size() == 1
+			and ferry._timber.region_rect == Ferry.Art.PLANK and ferry._tackle.is_empty(),
+			"return to a single solid plank and an independent east pane")
+	_expect(not StoryLogManager.snow_notes.pages.has("thin_ice"), "plank does not depend on the postscript")
+
+
+func _preview(way: int) -> void:
+	var toe := bank[0 if way > 0 else -1].x
+	var sample := ferry.get_node("WestSample" if way > 0 else "EastSample") as Sprite2D
+	var snow := Land.foot(room.ground, sample.position.x)
+	_expect(sample.region_rect == Ferry.Art.FLOE and sample.is_visible_in_tree() and sample.z_index < 0
+			and absf(snow.y - sample.position.y) <= 12, "broken sample on approach snow")
+	# Frame the decision 0.65 s before the short jump, allowing another
+	# 130 px for camera lag. No speed overrides or actual ice contact here.
+	for speed in [580, 850]:
+		await _start(room.ground, toe - way * (113 + 0.65 * speed + 130))
+		map._adjust_view()
+		var bounds := sample.get_global_transform_with_canvas() * sample.get_rect()
+		_expect(sample.get_viewport_rect().encloses(bounds) and bounds.position.y > 100,
+				"%s sample out of frame dir=%d speed=%d rect=%s" % [room.id, way, speed, bounds])
+
+
+func _clearance() -> void:
+	# Every minimum of two piecewise linear paths lies at a vertex of either path.
+	var gap := INF
+	for point in bank + room.ground:
+		if point.x >= bank[0].x and point.x <= bank[-1].x:
+			gap = minf(gap, Land.foot(room.ground, point.x).y - Land.foot(bank, point.x).y)
+	print("FERRY CLEARANCE ", room.id, " px=", gap)
+	_expect(gap >= 64, "both weir shoulders clear the low road")
 
 
 func _start(profile: PackedVector2Array, x: float) -> void:
@@ -140,12 +229,12 @@ func _run_line(way: int, high: bool, cut := false, long_jump := false) -> int:
 	return ticks
 
 
-func _fall(way: int, climb_back := false) -> void:
-	var pane := panes[0 if way > 0 else -1]
+func _fall(way: int, climb_back := false, from_island := false) -> void:
+	var pane := panes[0 if (way > 0) != from_island else -1]
 	var edge := pane.position.x + (pane.span if way < 0 else 0.0)
 	await _start(bank, edge - 54 * way)
 	var hp: int = rider.hp
-	var label := "collapse dir=%d" % way
+	var label := "%s collapse dir=%d from_island=%s" % [room.id, way, from_island]
 	var stages: Array[int] = []
 	var changes: Array[int] = []
 	var time := 0
@@ -167,8 +256,12 @@ func _fall(way: int, climb_back := false) -> void:
 	print("FERRY ", label, " stages=", stages, " frames=", changes)
 	_expect(stages == [Ice.Phase.CLEAR, Ice.Phase.WHITE, Ice.Phase.CRACKED, Ice.Phase.OPEN]
 			and changes == [1, 17, 30, 45] and breaks == 1, "staged pressure " + label)
-	_expect(panes[-1 if way > 0 else 0].phase == Ice.Phase.CLEAR, "local pressure " + label)
+	for other in panes:
+		if other != pane:
+			_expect(other.phase == Ice.Phase.CLEAR, "local pressure " + label)
 	await _frames(54)
+	var facets := pane._skin.get_node("Facets") as Sprite2D
+	_expect(is_zero_approx(facets.self_modulate.a), "no glass over open water " + label)
 	_expect(rider.is_on_floor() and absf(_foot().y - Land.foot(room.ground, _foot().x).y) <= 2.0
 			and rider.hp == hp and crossings.is_empty(), "lower timber " + label)
 	if climb_back:
@@ -183,14 +276,23 @@ func _fall(way: int, climb_back := false) -> void:
 		_expect(_foot().y < pane.position.y and pane.phase == Ice.Phase.CLEAR
 				and contacts.size() == 1, "no pressure in midair " + label)
 		await _frames(20)
-		_expect(rider.is_on_floor() and contacts.size() == 2 and crossings.is_empty(),
+		_expect(rider.is_on_floor() and contacts.size() == 2 and crossings.is_empty() and facets.self_modulate.a > 0,
 				"land back on the fresh sheet " + label)
-		Input.action_press(_key(-way))
-		await _frames(41)
-		Input.action_release(_key(-way))
-		_expect((edge - _foot().x) * way > 0 and rider.hp == hp and crossings.is_empty(),
-				"leaving mid-sheet is not a crossing " + label)
-		return
+		if not from_island:
+			Input.action_press(_key(-way))
+			await _frames(41)
+			Input.action_release(_key(-way))
+			_expect((edge - _foot().x) * way > 0 and rider.hp == hp and crossings.is_empty(),
+					"leaving mid-sheet is not a crossing " + label)
+			return
+		# Stop on the same refrozen sheet again, without resetting the rider.
+		for tick in 46:
+			if pane.phase == Ice.Phase.OPEN:
+				break
+			await get_tree().physics_frame
+		_expect(breaks == 2 and pane.phase == Ice.Phase.OPEN, "second collapse " + label)
+		await _frames(54)
+		_expect(rider.is_on_floor() and rider.hp == hp, "second safe landing " + label)
 	Input.action_press(_key(way))
 	var elapsed := 54
 	for i in 546:
@@ -201,7 +303,7 @@ func _fall(way: int, climb_back := false) -> void:
 	Input.action_release(_key(way))
 	print("FERRY RECOVERY dir=", way, " seconds=", elapsed / 60.0)
 	_expect(pane.phase == Ice.Phase.CLEAR and not pane.collision.disabled, "refreeze " + label)
-	_expect((_foot().x - bank[-1 if way > 0 else 0].x) * way > 60 and contacts.size() == 1
+	_expect((_foot().x - bank[-1 if way > 0 else 0].x) * way > 60 and contacts.size() == breaks
 			and rider.hp == hp and crossings.is_empty(), "recover in ten seconds " + label)
 
 
@@ -217,6 +319,9 @@ func _stationary_cut() -> void:
 	var seat := panes[0].position.x + panes[0].span * 0.5
 	await _start(bank, target - 60)
 	var flags := GameManager.story_flags.duplicate()
+	_expect(ferry._timber.region_rect == Ferry.Art.UNDERSIDE and ferry.gangway.rotation < -1.0
+			and ferry.gangway.find_children("*", "CollisionPolygon2D", false, false).is_empty(),
+			"raised timber has no skiable lip")
 	rider.face_passage_exit(true)
 	await _swing()
 	_expect(ferry.knot.remaining == Knot.THICK, "no backward hit")
@@ -225,8 +330,10 @@ func _stationary_cut() -> void:
 		await _swing()
 		_expect(ferry.knot.remaining == value, "one decrement per real swing")
 		var deck := ferry.gangway.find_children("*", "CollisionPolygon2D", false, false)
-		_expect(deck.size() == int(value == 0), "plank release")
-	_expect(GameManager.story_flags == flags, "no progression on environmental hits")
+		_expect(deck.size() == int(value == 0) and (ferry._timber.region_rect == Ferry.Art.PLANK) == (value == 0),
+				"snow edge and physical plank release together")
+	flags[Ferry.PLANK_FLAG] = true
+	_expect(GameManager.story_flags == flags, "only the ferry changes on environmental hits")
 	await _start(bank, seat)
 	await _frames(75)
 	_expect(rider.is_on_floor() and absf(_foot().y - ferry.gangway.position.y) < 2
@@ -307,11 +414,13 @@ func _kits() -> void:
 		await _run_line(way, true)
 		await _island_stop(way, false)
 	GameManager.set_story_flag("refit_sword_2")
+	var before_cut := SaveSystem.capture_progress().duplicate(true)
 	var force: Array[int] = []
 	ferry.knot.struck.connect(func(value): force.append(value))
 	await _run_line(-1, true, true)
 	_expect(force == [5], "tempered sliding cut consumes exactly one strike")
 	await _enter("moor_line")
+	SaveSystem.apply_progress(before_cut)
 	await _enter("narrows")
 	EquipmentManager.equip(BOARD)
 	EquipmentManager.equip(EquipmentManager.Slot.GOGGLES, 2)
