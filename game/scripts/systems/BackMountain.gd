@@ -5,19 +5,26 @@ const CACHE := preload("res://scenes/systems/HiddenCache.tscn")
 const LIFT := preload("res://scenes/systems/CableCar.tscn")
 const Exposure := preload("res://scripts/systems/AlpineExposure.gd")
 const Span := preload("res://scripts/systems/TrailUnderpass.gd")
+const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 const GALLERIES := preload("res://assets/generated/backgrounds/back_mountain_galleries.webp")
 const PLATE_ROW := {"mail":0,"thaw":1,"sail":2,"echo":3,"crown":4}
 const ROUTES := {
 	"mail":{"names":["炭窑背道","烘袋斜廊"],"mark":"烟道下的红砖烘床","tint":Color("#9e7963"),
 		"bed":[Vector2(0,566),Vector2(385,580),Vector2(740,646),Vector2(1110,665),Vector2(1460,565),Vector2(1700,554)],
+		"field":{"kind":Patch.POWDER,"x":890,"width":640},
 		"decks":[[Vector2(310,528),Vector2(550,495),Vector2(890,438),Vector2(1100,436)]],
 		"prize":Vector2(987,437)},
 	"thaw":{"names":["蓝冰背槽","融水量台"],"mark":"带水垢的斜行升斗","tint":Color("#6ca0ab"),
-		"bed":[Vector2(0,590),Vector2(360,636),Vector2(820,678),Vector2(1230,675),Vector2(1600,615),Vector2(1930,570)],
+		# Level snow at the basket and east door lets a beginner turn back
+		# after overshooting, without sliding straight into the frozen basin.
+		"bed":[Vector2(0,590),Vector2(270,624.5),Vector2(350,641),Vector2(510,641),
+			Vector2(820,678),Vector2(1230,675),Vector2(1600,615),Vector2(1750,585),Vector2(1930,585)],
+		"field":{"kind":Patch.ICE,"x":1120,"width":640},
 		"decks":[[Vector2(700,389),Vector2(1020,379),Vector2(1330,395)],[Vector2(1420,495),Vector2(1560,506)]],
 		"prize":Vector2(1050,381)},
 	"sail":{"names":["背风折廊","收帆横梁"],"mark":"岩檐下卷起的旧挡风布","tint":Color("#8c9890"),"reverse":true,
 		"bed":[Vector2(0,572),Vector2(300,607),Vector2(735,692),Vector2(1130,686),Vector2(1510,643),Vector2(1900,599),Vector2(2120,595)],
+		"field":{"kind":Patch.SCREE,"x":1030,"width":660},
 		"decks":[[Vector2(596,414),Vector2(840,413),Vector2(1030,436),Vector2(1320,478),Vector2(1580,535),Vector2(1830,550)]],
 		"prize":Vector2(830,413)},
 	"echo":{"names":["层岩鸣井","第二听音台"],"mark":"上下错开的双层听音架","tint":Color("#778cac"),
@@ -75,6 +82,12 @@ func build(path: Node2D, map: Node2D, rooms: Array[Dictionary], hall: String, lo
 	cuts.texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
 	var face := Exposure.side_route(map.scene_file_path.get_file().get_basename(), shell, [], -4)
 	add_child(face)
+	# Only the basin changes underfoot. The two doorways, the basket and
+	# the collectible walk above it all keep their ordinary snow.
+	if route.has("field"):
+		var basin: Dictionary = route.field
+		var snow := Patch.place(self, map.get_node("Player"), bed, basin.x, basin.width, basin.kind)
+		snow.z_index = face.z_index + 1
 	cuts.draw.connect(_paint_roof.bind(cuts,face.texture))
 	add_child(cuts)
 	for segment: Array in route.decks:

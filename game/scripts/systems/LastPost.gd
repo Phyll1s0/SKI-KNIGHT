@@ -61,6 +61,7 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	Patch.place(self, rider, turn, 5900, 1260, Patch.TRACK, true)
 	Patch.place(self, rider, rail, 4210, 1390, Patch.TRACK, true)
 	Patch.place(self, rider, wing, 2610, 990, Patch.TRACK, true)
+	Patch.place(self, rider, clock, 1250, 600, Patch.TRACK, true)
 	_ridge_end(ground[0],false)
 	_ridge_end(ground[-1],true,2)
 	_ridge_end(clock[0]-Vector2(178,0),false)

@@ -42,6 +42,9 @@ func build(map: Node2D, definitions: Array[Dictionary], inner_door: Vector2) -> 
 	const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 	Patch.place(self, rider, ground, 1860, 2160, Patch.ICE)
 	Patch.place(self, rider, ground, 3145, 410, Patch.POWDER)
+	# The timber road carries sled runners above the ice. Leave 350 px
+	# of snow for the takeoff over the break to the inscription.
+	Patch.place(self, rider, bridge, 1095, 630, Patch.TRACK, true)
 	Patch.place(self, rider, roof, 2890, 620, Patch.ICE, true)
 	Patch.place(self, rider, head, 3230, 580, Patch.ICE, true)
 	Patch.place(self, rider, run, 2090, 480, Patch.ICE, true)
