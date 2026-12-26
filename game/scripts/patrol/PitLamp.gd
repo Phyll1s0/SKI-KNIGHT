@@ -41,7 +41,7 @@ func _process(delta: float) -> void:
 			at = light.get_global_transform_with_canvas() * Vector2(-63, -203)
 		elif light is Wayside:
 			at = light.get_global_transform_with_canvas() * light.wick
-		elif light.texture == Lantern.PLATE:
+		elif light is Sprite2D and light.texture == Lantern.PLATE:
 			at = light.get_global_transform_with_canvas() * Lantern.glass(light)
 		else:
 			at.y -= 84

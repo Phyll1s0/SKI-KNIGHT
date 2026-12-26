@@ -23,14 +23,24 @@ const PLATES := {
 # A destination and the little window in the preceding arch share a
 # painting. The last value aims the window at its identifying landmark.
 const VISTAS := {
+	"spout_run": ["lamp", 0, 0.37],
+	"lantern_tarn": ["lamp", 1, 0.68],
 	"pink_pitch": ["post", 0, 0.32],
 	"short_rise": ["post", 1, 0.32],
+	"ebb_chime": ["crossing", 0, 0.67],
+	"hollow_aqueduct": ["crossing", 1, 0.32],
 	"pendulum": ["rime", 0, 0.54],
 	"blue_pump": ["rime", 1, 0.36],
+	"west_tooth": ["squall", 0, 0.67],
+	"shrine_drum": ["squall", 1, 0.34],
 	"fray_cliff": ["abbey", 0, 0.56],
 	"sky_stair": ["abbey", 1, 0.41],
+	"bell_water": ["cistern", 0, 0.39],
+	"cup_ring": ["cistern", 1, 0.68],
 	"blue_log": ["fault", 0, 0.43],
 	"prayer_reed": ["fault", 1, 0.5],
+	"blue_rise": ["cairn", 0, 0.30],
+	"rim_light": ["cairn", 1, 0.66],
 	"two_meridians": ["lune", 0, 0.53],
 	"flag_base": ["lune", 1, 0.32],
 }

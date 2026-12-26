@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/WindWallAudit.gd" id="script"]
+
+[node name="WindWallAudit" type="Node2D"]
+script = ExtResource("script")

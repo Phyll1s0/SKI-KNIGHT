@@ -1,7 +1,6 @@
 extends Node2D
 
 const Land := preload("res://scripts/patrol/Relief.gd")
-const Cuts := preload("res://scripts/patrol/SideContours.gd")
 const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 const Gear := preload("res://scripts/systems/TrailHardware.gd")
 const Lantern := preload("res://scripts/systems/PassLantern.gd")
@@ -27,7 +26,7 @@ static func survey(book) -> void:
 	for at: Vector2 in STEPS:
 		var half := Vector2.RIGHT * HALF
 		vault.decks.append({"surface": PackedVector2Array([at - half, at + half]), "balance": true})
-	var bank := Cuts.shelf(vault, Span.FOUNDRY, PackedVector2Array([
+	var bank := Land.shelf(vault, Span.FOUNDRY, PackedVector2Array([
 		Vector2(11535, 641), Vector2(11850, 620), Vector2(12150, 615), Vector2(12630, 608)]))
 	var head := Land.foot(bank, 11860)
 	var gate: Dictionary = book._connection(vault, head, destination, Land.foot(destination.ground, 1340), TARE)

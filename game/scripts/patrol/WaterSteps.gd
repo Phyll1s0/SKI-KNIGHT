@@ -31,9 +31,7 @@ static func lay(room: Dictionary) -> void:
 
 
 static func _bank(room: Dictionary, knots: Array, x: float) -> void:
-	var rail := PackedVector2Array([knots[0]])
-	Land.append_grade(rail, PackedVector2Array(knots))
-	room.decks.append({"surface": rail, "tile": Spans.ICE, "fold": true})
+	var rail := Land.shelf(room, Spans.ICE, PackedVector2Array(knots))
 	if not room.has("water_steps"):
 		room.water_steps = []
 	room.water_steps.append(rail)

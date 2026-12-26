@@ -235,7 +235,16 @@ func _lens() -> void:
 		camera.reset_smoothing()
 		camera.force_update_scroll()
 		var spring: Node2D = hill.activities.filter(func(a): return a.kind == "spring")[0].obj
-		var crest: PackedVector2Array = hill.route.decks[-1].surface
+		# Survey order also includes the western return saddle. Identify the
+		# actual receiver by its joint with the ground beyond the lip.
+		var join := Land.foot(hill.route.ground, 11475)
+		var banks: Array = hill.route.decks.filter(func(deck):
+			return deck.surface[-1].is_equal_approx(join))
+		_expect(banks.size() == 1, "blue flag crest must meet the surveyed hillside")
+		if banks.size() != 1:
+			await _finish("wind lens")
+			return
+		var crest: PackedVector2Array = banks[0].surface
 		for frame in 180:
 			if _along() > -64: break
 			await get_tree().physics_frame
