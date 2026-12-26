@@ -85,6 +85,7 @@ static func _mirror(wing, path: PackedVector2Array, x: float):
 	mirror.bed = path
 	wing.add_child(mirror)
 	mirror.glass = Art.plant(mirror, path, x, Art.MIRROR)
+	mirror.glass.modulate = Color.WHITE
 	mirror.lens = mirror.glass.position + Vector2.UP * 74
 	return mirror
 

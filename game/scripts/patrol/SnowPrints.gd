@@ -20,6 +20,21 @@ const PLATES := {
 	"earthshine": ["lune",2],
 }
 
+# A destination and the little window in the preceding arch share a
+# painting. The last value aims the window at its identifying landmark.
+const VISTAS := {
+	"pink_pitch": ["post", 0, 0.32],
+	"short_rise": ["post", 1, 0.32],
+	"pendulum": ["rime", 0, 0.54],
+	"blue_pump": ["rime", 1, 0.36],
+	"fray_cliff": ["abbey", 0, 0.56],
+	"sky_stair": ["abbey", 1, 0.41],
+	"blue_log": ["fault", 0, 0.43],
+	"prayer_reed": ["fault", 1, 0.5],
+	"two_meridians": ["lune", 0, 0.53],
+	"flag_base": ["lune", 1, 0.32],
+}
+
 static func replied(station: int) -> bool:
 	var district: String = ["post", "rime", "abbey", "fault", "lune"][station]
 	for id in PLATES:
@@ -39,6 +54,9 @@ static func wheel_house(id: String) -> bool:
 
 
 static func panorama(route: Dictionary) -> Texture2D:
+	if VISTAS.has(route.id):
+		var view: Array = VISTAS[route.id]
+		return _band(load("res://assets/generated/backgrounds/%s_hollows.webp" % view[0]), view[1], 2)
 	var sheet := load("res://assets/generated/backgrounds/%s" % route.sky) as Texture2D
 	# Each atlas has one view per district, not one continuous skyline.
 	match route.sky:

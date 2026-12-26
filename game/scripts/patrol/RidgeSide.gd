@@ -72,6 +72,12 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		# Keep the vault of the cavern in view even on the valley floor.
 		sky_margin = Vector2(395, 55)
 		sky.modulate = Color("#94c0da")
+	if Prints.VISTAS.has(route.id):
+		# Leave the crowns of the pendulum, kites and sighting rings visible.
+		sky_margin = Vector2(300, 34)
+		if route.id in ["two_meridians", "sky_stair"]:
+			# Push the distant rings and sails behind their working counterparts.
+			sky.modulate = Color("#91a6c9")
 	if book.chapter == 1 and route.id in ["sled_shop", "post_incline"]:
 		sky.modulate = Color("#94acc4")
 	add_child(sky)
@@ -387,7 +393,7 @@ func _steer_air(key: String, opened: bool, flow: Area2D, required: String) -> vo
 
 
 func _under_cover() -> bool:
-	if route.has("print"):
+	if route.has("print") or route.id == "two_meridians":
 		return false
 	if route.id in ["lamp_well", "blue_transom", "horsehead", "lee_breach", "window_return",
 			"wind_vane_room", "clockwell", "ring_seat"]:
