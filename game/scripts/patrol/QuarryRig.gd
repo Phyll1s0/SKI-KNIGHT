@@ -37,6 +37,24 @@ static func trail(parent: Node2D, bed: PackedVector2Array, x: float, face_left :
 	press.rotation = (Land.foot(bed, x + 40) - Land.foot(bed, x - 40)).angle()
 	press.z_index = -1
 	press.self_modulate.a = 0.85
+	if not "route" in parent or parent.route.id != "boot_point":
+		return
+	# Expose only a steep, solid facet behind the drift. The snow and
+	# prints stay in front; the first rideable ice is still on the bridge.
+	var ice := Sprite2D.new()
+	ice.name = "WestBlueBank" if face_left else "EastBlueBank"
+	ice.texture = preload("res://assets/generated/terrain/snow_banks.webp")
+	ice.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	ice.region_enabled = true
+	ice.region_filter_clip_enabled = true
+	ice.region_rect = Rect2(538, 592, 206, 127) if face_left else Rect2(1302, 576, 210, 144)
+	ice.flip_h = not face_left
+	ice.scale = Vector2(118, 114) / ice.region_rect.size
+	ice.offset = Vector2.UP * ice.region_rect.size.y * 0.5
+	ice.position = Land.foot(bed, x + (15 if face_left else -15)) + Vector2.DOWN * 31
+	ice.rotation = press.rotation + (-0.46 if face_left else 0.46)
+	ice.z_index = -4
+	parent.add_child(ice)
 
 
 static func _piece(parent: Node2D, crop: Rect2, at: Vector2, height: float) -> Sprite2D:

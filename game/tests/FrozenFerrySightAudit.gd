@@ -49,6 +49,8 @@ func _run() -> void:
 			await _ride("narrows", way)
 			await _ride("boot_point", way)
 			await _ride("boot_point", way, true)
+			if not fast:
+				await _check_bank(way)
 	get_tree().current_scene = self
 	map.queue_free()
 	await _frames(5)
@@ -84,7 +86,37 @@ func _landmarks(parent: Node2D, toe: float, way: int, edge: float) -> Dictionary
 				cues.mooring = sprite
 	if parent is Ferry:
 		cues.floe = parent.get_node("WestSample" if way > 0 else "EastSample")
+	else:
+		cues.blue = parent.get_node("WestBlueBank" if way > 0 else "EastBlueBank")
 	return cues
+
+
+func _check_bank(way: int) -> void:
+	var hill := map.active
+	var bank: PackedVector2Array = hill.route.high_span
+	var toe := bank[0 if way > 0 else -1].x
+	var ice := hill.get_node("WestBlueBank" if way > 0 else "EastBlueBank") as Sprite2D
+	var setback := (toe - ice.position.x) * way
+	var foot := Land.foot(hill.ground, ice.position.x)
+	Input.action_press("brake")
+	rider.travel_rescue_passage(hill.to_global(foot) + Vector2.UP * 26)
+	await _frames(30)
+	Input.action_release("brake")
+	var snow: Patch = rider._underfoot()
+	_expect(snow != null and snow.kind == Patch.POWDER and not rider._is_on_ice_surface()
+			and is_zero_approx(rider.velocity.x) and ice.z_index < snow.z_index,
+			"the sample behind the prints must remain powder underfoot")
+	# Check the painted tip rather than the transparent corners of the atlas crop.
+	var tip := Vector2(671, 600) if way > 0 else Vector2(1452, 584)
+	tip -= ice.region_rect.get_center()
+	if ice.flip_h:
+		tip.x = -tip.x
+	tip = ice.transform * (tip + ice.offset)
+	var rise := Land.foot(hill.ground, tip.x).y - tip.y
+	print("BLUE BANK ", ice.name, " toe=", toe, " local_bounds=", ice.transform * ice.get_rect(),
+			" setback=", setback, " tip_above_snow=", rise)
+	_expect(setback >= 300 and setback <= 350 and rise > 60 and ice.get_child_count() == 0,
+			"exposed, decorative ice behind the drift")
 
 
 func _ride(id: String, way: int, early := false) -> void:
@@ -174,7 +206,7 @@ func _ride(id: String, way: int, early := false) -> void:
 				if not seen.has(key):
 					seen[key] = tick
 					approach[key] = roundi(speed)
-				if key in ["floe", "shard"]:
+				if key in ["floe", "shard", "blue"]:
 					material_visible = true
 		if not seen.has("lip") and view.has_point(canvas * Land.foot(bank, edge)):
 			seen.lip = tick
@@ -182,7 +214,7 @@ func _ride(id: String, way: int, early := false) -> void:
 			material_visible = true
 			if not seen.has("face"):
 				seen.face = tick
-		if thin and seen.has("floe") and not material_visible:
+		if seen.has("floe" if thin else "blue") and not material_visible:
 			blind_frames += 1
 		if thin and pane._skin.glint > 0 and not seen.has("ruts"):
 			seen.ruts = tick
@@ -205,3 +237,5 @@ func _ride(id: String, way: int, early := false) -> void:
 	else:
 		# Footprints announce a safe bank, not the material of the high span.
 		_expect(tick - seen.get("prints", tick) >= 0.65 * hz, "late footprints " + label)
+		_expect(passed - seen.get("blue", tick) >= 0.65 * hz and blind_frames == 0,
+				"late or interrupted blue ice preview " + label)
