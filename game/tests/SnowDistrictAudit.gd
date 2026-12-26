@@ -32,14 +32,7 @@ func _survey() -> void:
 		for room: Dictionary in world.book.routes.values():
 			var kind := District.terrain(room.id)
 			catchments[kind] = true
-			# Neighbours are connected by a usable mouth, not just two
-			# nearby room coordinates on the atlas.
-			var continues := false
-			for gate in room.ports:
-				if world.book.routes.has(gate.target) and District.terrain(gate.target) == kind:
-					continues = true
-					break
-			_expect(continues, "isolated terrain at " + room.id)
+			_check_connections(world.book.routes, room.id, kind)
 			rider.travel_rescue_passage(room.origin + Vector2(265, Land.LINE - 24))
 			world._refresh_room_membership()
 			_expect(world.active.route.id == room.id, "wrong hillside " + room.id)
@@ -60,10 +53,29 @@ func _survey() -> void:
 	get_tree().quit(0 if failures.is_empty() else 1)
 
 
+# Start from every room: a one-way return shouldn't hide an isolated pocket.
+func _check_connections(routes: Dictionary, origin: String, kind: int) -> void:
+	var connected: Array[String] = [origin]
+	var i := 0
+	while i < connected.size() and connected.size() < 4:
+		for gate in routes[connected[i]].ports:
+			if routes.has(gate.target) and gate.target not in connected and District.terrain(gate.target) == kind:
+				connected.append(gate.target)
+		i += 1
+	_expect(connected.size() >= 4, "small terrain island at " + origin)
+
+
 func _check(wing: Node2D, rider: CharacterBody2D) -> void:
 	var room: Dictionary = wing.route
 	var type := District.terrain(room.id)
 	_expect(type >= 0, "no geology for " + room.id)
+	var snow: ShaderMaterial = wing.get_node("ExposedMountainside").material
+	var support: Texture2D = snow.get_shader_parameter("roadbed")
+	if type == Patch.TRACK and room.chapter in [2, 4]:
+		var expected := District.Strata.VIADUCT if room.chapter == 2 else District.Strata.BRACES
+		_expect(support == expected, "missing haulage footing in " + room.id)
+	else:
+		_expect(support == null, "haulage footing outside its district in " + room.id)
 	total += 1
 	var found := 0
 	var primary := 0.0

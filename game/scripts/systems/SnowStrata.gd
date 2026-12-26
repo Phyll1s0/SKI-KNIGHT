@@ -3,6 +3,8 @@ extends RefCounted
 const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 const WIND := 5
 const STRATA := preload("res://assets/generated/terrain/district_strata.webp")
+const VIADUCT := preload("res://assets/generated/terrain/keeper_beds.webp")
+const BRACES := preload("res://assets/generated/terrain/workshop_foundations.webp")
 # Thickness and irregularity of safe snow above the local bedrock.
 const CRUST := {
 	Patch.POWDER: Vector2(0.106, 0.038), Patch.ICE: Vector2(0.064, 0.004),
@@ -21,8 +23,11 @@ static func _layer(kind: int, rock: int = -1) -> Vector4:
 static func district(material: ShaderMaterial, kind: int, chapter: int) -> void:
 	# Timber roots only belong to the forest, even if the foundry has sled tracks.
 	var rock := kind
-	if kind == Patch.TRACK and chapter != 1:
+	if kind == Patch.TRACK and chapter in [2, 4]:
 		rock = Patch.ICE if chapter == 2 else Patch.SCREE
+		material.set_shader_parameter("roadbed", VIADUCT if chapter == 2 else BRACES)
+		# Shorter, lighter mine props stay inside the lantern beam.
+		material.set_shader_parameter("footing", Vector2.ONE if chapter == 2 else Vector2(1.7, 1.525))
 	material.set_shader_parameter("district", _layer(kind, rock))
 	material.set_shader_parameter("strength", 0.87)
 

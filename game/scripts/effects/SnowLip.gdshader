@@ -11,6 +11,8 @@ uniform vec4 district = vec4(-1.0, -1.0, 0.064, 0.008);
 uniform vec4 next_district = vec4(0.0);
 uniform vec2 divide = vec2(0.0);
 uniform float strength = 0.87;
+uniform sampler2D roadbed : source_color, filter_linear, repeat_disable;
+uniform vec2 footing = vec2(0.0); // density and exposure
 uniform vec2 underpass = vec2(-512.0);
 varying float east;
 varying float behind;
@@ -101,6 +103,15 @@ void fragment() {
 		// centimetres always stay white until a real riding surface takes over.
 		melt = max(0.031, melt + 0.44 * crust.y * sin(along * 36.0));
 		float buried = smoothstep(melt + 0.012, melt + 0.13, cut);
+		if (footing.x > 0.0) {
+			// The first row of each support atlas sits below the safe white shoulder.
+			float span = abs(mod(UV.x * 0.76 * footing.x, 2.0) - 1.0);
+			float depth = (d - 0.078) * footing.x;
+			vec2 support_uv = vec2(0.007 + 0.986 * span, clamp(depth * 0.51, 0.016, 0.327));
+			vec3 works = texture(roadbed, support_uv).rgb;
+			float show = smoothstep(0.0, 0.092, depth) * (1.0 - smoothstep(0.34, 0.64, depth + cut - d));
+			face = mix(face, works * footing.y, 0.88 * show);
+		}
 		stone.rgb = mix(stone.rgb, face * rock_tint.rgb, strength * buried);
 	}
 	float shade = smoothstep(0.002, 0.009, d) * (1.0 - smoothstep(0.009, 0.024, d));
