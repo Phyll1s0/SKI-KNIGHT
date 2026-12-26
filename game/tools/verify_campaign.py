@@ -16,8 +16,9 @@ SUITES = {
              "TrailLab", "BellChronicle", "JournalImprint", "AtlasCourse", "MailCoach", "Waystone", "BookPin",
              "GrandTour", "WhiteNight", "RidgeFloor", "HighLine", "BellRun", "RidgeJourney", "PassExtension",
              "CourseRun", "PostRun", "CompassJourney", "SkiGrip", "WindPace",
-             "SkiTurn", "SnowLoad", "SnowNotes", "SnowImprint", "FrozenFerry", "QuarryRig",
-             "Cornice", "SnowDistrict", "FoothillSnow", "GallerySnow", "UpperSnowfields", "TraverseNetwork"),
+             "SkiTurn", "SnowLoad", "SnowGearRecovery", "SnowNotes", "SnowImprint", "FrozenFerry", "QuarryRig",
+             "FlameBasin", "Cornice", "SnowDistrict", "FoothillSnow", "GallerySnow", "UpperSnowfields",
+             "TraverseNetwork"),
     "animation": ("VisualAudio", "Blade", "EnemyState", "RiderRecovery", "LatePatrol",
                   "RegionalRoster", "BodyContact", "AlpineDuel", "FoundryCombat", "Workshop", "MotionContinuity"),
 }
@@ -119,8 +120,9 @@ def main():
             if wind:
                 rates = (60, 30, 120)
             elif label in ("BellChronicleAudit", "JournalImprintAudit", "AchievementsAudit", "NarrativeFlowAudit",
-                           "SkiTurnAudit", "SnowLoadAudit", "SnowNotesAudit", "SnowImprintAudit",
-                           "FrozenFerryAudit", "QuarryRigAudit", "CorniceAudit", "TraverseNetworkAudit"):
+                           "SkiTurnAudit", "SnowLoadAudit", "SnowGearRecoveryAudit", "SnowNotesAudit", "SnowImprintAudit",
+                           "FrozenFerryAudit", "QuarryRigAudit", "FlameBasinAudit", "CorniceAudit",
+                           "TraverseNetworkAudit"):
                 rates = (60, 8, 120)
             elif label.startswith(("CourseRunAudit", "PostRunAudit", "FoothillSnowAudit", "UpperSnowfieldsAudit",
                                    "GallerySnowAudit")):
