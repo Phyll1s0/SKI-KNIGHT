@@ -69,7 +69,8 @@ static func buy(act: int) -> bool:
 	var previous: Variant = GameManager.story_flags.get(key)
 	GameManager.story_flags[key] = true
 	GameManager.gold -= cost
-	if not SaveSystem.save():
+	# A failed sale is rolled back here; never retry its temporary balance.
+	if not SaveSystem.save(false):
 		GameManager.gold += cost
 		if had_flag:
 			GameManager.story_flags[key] = previous

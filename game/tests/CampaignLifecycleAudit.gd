@@ -80,6 +80,9 @@ func _run() -> void:
 	_expect(pause.visible and get_tree().paused and not SceneManager.is_transitioning(), "blocked save keeps the journey paused")
 	_expect(original == FileAccess.get_file_as_bytes(SaveSystem.SAVE_PATH), "blocked exit keeps last good save")
 	_expect(DirAccess.remove_absolute(pending) == OK, "allow retry")
+	await _frames(210)
+	_expect(get_tree().paused and pause.visible and pause.get_node("VBox/Title").text == "暂停"
+			and not SceneManager.is_transitioning(), "automatic recovery clears the error without taking over the menu")
 	pause._on_menu_pressed()
 	await _frames(90)
 	if not _at(MENU): return
@@ -198,6 +201,8 @@ func _run() -> void:
 	_expect(GameManager.player_max_hp==100 and not GameManager.has_story_flag(GameManager.HOME_COMPASS),"fresh rider does not inherit either compass")
 	_check_departure_kit()
 	_check_pickup_saves(get_tree().current_scene.get_node("Player"))
+	await _check_retries()
+	_check_extra_records()
 	await _check_return_locks()
 	SoundManager._release_all_audio_for_shutdown()
 	await _frames(180)
@@ -205,6 +210,78 @@ func _run() -> void:
 		push_error(issue)
 	if failures.is_empty(): print("CAMPAIGN_LIFECYCLE_AUDIT_OK")
 	get_tree().quit(int(not failures.is_empty()))
+
+# Leave the disk blocked through the first timer tick. Only the failed
+# checkpoint and accepted partial writes may reach it once it recovers.
+func _check_retries() -> void:
+	const Rolls := preload("res://scripts/systems/SurveyRolls.gd")
+	get_tree().paused = true
+	SaveSystem.select_slot(5)
+	GameManager.gold = 8
+	_expect(SaveSystem.save(), "seed fifth journey")
+	var pending := SaveSystem.SAVE_PATH + ".pending"
+	var other := FileAccess.get_file_as_bytes(SaveSystem.slot_path(4))
+	_expect(DirAccess.make_dir_absolute(pending) == OK, "interrupt checkpoint")
+	StoryLogManager.record_entry("retry_letter", "信", "灯下。", "", "记录", false, false)
+	GameManager.gold = 56
+	_expect(not SaveSystem.save(), "report a blocked full save")
+	GameManager.gold = 88
+	GameManager.story_flags.test_unsaved = true
+	StoryLogManager.bookmark = "retry_letter"
+	SaveSystem.save_bookmark()
+	GameManager.sighted_places[CABIN] = {"camp":true}
+	SaveSystem.save_room_progress_only()
+	GameManager.add_pending_equipment_drop(CABIN, Vector2(30, 40), 1, 1, "雪镜")
+	SaveSystem.save_equipment_drops_only()
+	_expect(not Rolls.buy(1) and GameManager.gold == 88 and not Rolls.owned(1),
+			"declined purchase refunded with an earlier checkpoint pending")
+	GameManager.pending_equipment_drops.clear()
+	GameManager.sighted_places.clear()
+	await _frames(210)
+	_expect(SaveSystem._read_slot().gold == 8 and SaveSystem._retry.wait_time > 3, "back off on a second failure")
+	_expect(DirAccess.remove_absolute(pending) == OK, "allow delayed checkpoint")
+	await _frames(370)
+	var saved := SaveSystem._read_slot()
+	_expect(saved.gold == 56 and not saved.story_flags.has("test_unsaved") and not saved.story_flags.has(Rolls.FLAG % 1),
+			"recover the checkpoint without later play or a rolled-back purchase")
+	_expect(saved.story_log.bookmark == "retry_letter" and saved.sighted_places.has(CABIN)
+			and saved.pending_equipment_drops.size() == 1, "partial writes compose on the failed checkpoint")
+	_expect(DirAccess.make_dir_absolute(pending) == OK and not SaveSystem.save(), "second interruption")
+	SaveSystem.select_slot(4)
+	_expect(DirAccess.remove_absolute(pending) == OK, "switch and unblock")
+	await _frames(205)
+	_expect(FileAccess.get_file_as_bytes(SaveSystem.SAVE_PATH) == other and SaveSystem.read_slot(5).gold == 56,
+			"a late retry cannot cross slots")
+	SaveSystem.select_slot(5)
+	_expect(DirAccess.make_dir_absolute(pending) == OK and not SaveSystem.save(), "interrupt before deletion")
+	SaveSystem.delete_save()
+	_expect(DirAccess.remove_absolute(pending) == OK, "unblock after deletion")
+	await _frames(205)
+	_expect(not SaveSystem.has_save(), "no resurrection after deletion")
+	get_tree().paused = false
+
+
+func _check_extra_records() -> void:
+	var data := {
+		"current_scene": PEAK, "story_flags":{"boss1_defeated":1, "boss2_defeated":"false"},
+		"discovered_rooms":{PEAK:[], CABIN:{"home":true, "missing":[]}},
+		"skills":{"parallel_skiing":true, "ice_blade":["bad"]},
+		"snow_oaths":{"unlocked":[{}, "return_edge", 7], "equipped":[false, "return_edge"]},
+		"pending_equipment_drops":[{"slot":0, "x":[]}, {"slot":37}, {"id":"old", "slot":1.0}]
+	}
+	_expect(SaveSystem._resume_route(data).scene == SaveSystem.BLIZZARD_HIGHLANDS_SCENE,
+			"invalid flags do not bypass the second keeper in the slot preview")
+	SaveSystem.apply_progress(data, true)
+	_expect(GameManager.has_story_flag("boss1_defeated") and not GameManager.has_story_flag("boss2_defeated"),
+			"resume and preview use the same locks")
+	_expect(GameManager.is_room_discovered(CABIN, "home") and not GameManager.is_room_discovered(CABIN, "missing")
+			and GameManager.discover_room(PEAK, "pilgrimage_ridge"), "only restore valid discoveries")
+	_expect(SkillManager.has_skill(SkillManager.Skill.PARALLEL_SKIING) and
+			not SkillManager.has_skill(SkillManager.Skill.ICE_BLADE), "not every truthy value is a skill")
+	_expect(SnowOathManager.equipped_oaths == ["return_edge"], "valid loadout survives bad ids")
+	_expect(GameManager.pending_equipment_drops.size() == 1 and GameManager.pending_equipment_drops[0].id == "old",
+			"legacy goggles survive malformed neighbours")
+
 
 func _check_return_locks() -> void:
 	const NORTH := "res://scenes/maps/NorthTraverse.tscn"
