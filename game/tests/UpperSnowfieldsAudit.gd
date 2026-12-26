@@ -4,6 +4,7 @@ const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 const Wake := preload("res://scripts/patrol/TrailWake.gd")
 const Target := preload("res://scripts/systems/InteractionTarget.gd")
 const Lift := preload("res://scripts/systems/CableCar.gd")
+const Turn := preload("res://scripts/player/SkiTurn.gd")
 
 var rider: CharacterBody2D
 
@@ -25,12 +26,17 @@ func _run() -> void:
 		await _frames(4)
 		_check_survey(map)
 		if id == "IceCave":
+			_check_footing(750, 855, 764)
+			_check_footing(435, 485, 1257)
+			_line(Patch.ICE, [Vector2(935, 617), Vector2(1100, 490), Vector2(1220, 500)])
 			_line(Patch.SLUSH, [Vector2(580, 1310), Vector2(765, 1395), Vector2(1010, 1480)])
 			_line(Patch.TRACK, [Vector2(3750, 1520), Vector2(4770, 1680), Vector2(5800, 1703)])
 			_line(Patch.ICE, [Vector2(2640, 1080), Vector2(2800, 1080), Vector2(3000, 888)])
 			_clear([Vector2(1380, 490), Vector2(1450, 780), Vector2(2150, 1040), Vector2(3860, 780)])
 			_check_foundry(map)
 		else:
+			_check_footing(5030, 5090, 400)
+			_check_footing(5610, 5720, 326)
 			_line(Patch.ICE, [Vector2(1640, 746), Vector2(1840, 741), Vector2(2030, 663)])
 			_line(Patch.ICE, [Vector2(4800, 809), Vector2(5120, 866), Vector2(5540, 791)])
 			_line(Patch.ICE, [Vector2(6380, 814), Vector2(6775, 851), Vector2(7250, 939)])
@@ -59,6 +65,19 @@ func _check_foundry(map: Node2D) -> void:
 	_line(Patch.TRACK, [foundry.to_global(Vector2(2070, 1166)), foundry.to_global(Vector2(2240, 1190))])
 	_line(Patch.TRACK, [foundry.to_global(Vector2(3170, 1261)), foundry.to_global(Vector2(3630, 1142))])
 	_clear([foundry.to_global(Vector2(1645, 1147)), foundry.to_global(Vector2(2640, 1230))])
+
+
+# A dry slope can still carry an untrained rider past a lamp or a takeoff.
+# Check the floor on this level, not the snow on the route underneath it.
+func _check_footing(west: float, east: float, y: float) -> void:
+	var space := rider.get_world_2d().direct_space_state
+	for i in 5:
+		var p := Vector2(lerpf(west, east, i / 4.0), y)
+		var ray := PhysicsRayQueryParameters2D.create(p + Vector2.UP * 12, p + Vector2.DOWN * 12, 1)
+		var hit := space.intersect_ray(ray)
+		_expect(not hit.is_empty() and absf(hit.normal.x) <= Turn.SLOPE, "no braking room at " + str(p))
+		if not hit.is_empty():
+			_clear([hit.position])
 
 
 func _line(kind: int, feet: Array) -> void:

@@ -114,7 +114,8 @@ func _lay_cave_snow() -> void:
 	# Two wet hollows, separated by the prism door, the spring and the
 	# counterweight landing. The upper inspection walk stays out of the water.
 	var river := PackedVector2Array($UnderIceWorks.BED)
-	snow.cover($UnderIceWorks, river, 490, 1190, Patch.SLUSH, false, 0)
+	var bank_end: Vector2 = $UnderIceWorks.to_local($SpillwayBank.to_global($SpillwayBank.profile[-1]))
+	snow.cover($UnderIceWorks, river, bank_end.x, 1190, Patch.SLUSH, false, 0)
 	snow.cover($UnderIceWorks, river, 2360, 2820, Patch.SLUSH, false, 0)
 	snow.cover($UnderIceWorks, Fields.profile($UnderIceWorks/InspectionGallery),
 		1120, 1880, Patch.TRACK, true, 0)
@@ -207,7 +208,7 @@ func _setup_noncombat_interaction() -> void:
 	var lantern := ensure_world_interaction({
 		"name": "RelightBlueEntranceLantern",
 		"id": "ice_cave_blue_lantern_relit",
-		"position": Vector2(750, 698),
+		"position": Vector2(750, 738),
 		"display_name": "蓝灯洞口主灯",
 		"prompt": "点灯",
 		"completion": "蓝灯亮了，冰塔偏了头。",
