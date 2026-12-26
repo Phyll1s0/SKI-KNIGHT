@@ -196,6 +196,7 @@ func _check_headroom(hill, marker: Node2D, height: float) -> void:
 func _supports(hill) -> void:
 	var id: String = hill.route.id
 	var markers := PackedVector2Array()
+	var low_post := false
 	for item in hill.activities:
 		if item.kind == "hammer":
 			hammers += 1
@@ -237,6 +238,11 @@ func _supports(hill) -> void:
 		elif part is Polygon2D and part.texture == Span.PIERS:
 			piers += 1
 			var mesh: PackedVector2Array = part.polygon
+			if id == "turn_basin" and mesh[0].x < 7691 and mesh[-1].x > 7691:
+				low_post = true
+				var uv: PackedVector2Array = part.uv
+				_check(uv[-1].y - uv[0].y < Span.COLUMNS[Span.POST].size.y * 0.5,
+						"short mail bridge uses the stone base, not a flattened tower")
 			for i in range(0, mesh.size(), 4):
 				for j in 3:
 					_check(mesh[i + j + 1].y > mesh[i + j].y, id + " folded pier")
@@ -257,6 +263,8 @@ func _supports(hill) -> void:
 			for dx in [-68, 0, 68]:
 				var edge := Land.foot(hill.ground, x + dx * part.scale.x)
 				_check(part.position.y - 16 * part.scale.y >= edge.y and part.z_index < -3, id + " hanging lamp")
+	if id == "turn_basin":
+		_check(low_post, "the arches meet on one pier beyond the red pennant")
 	for item in hill.activities:
 		if item.kind == "rise":
 			for at in markers:

@@ -13,9 +13,7 @@ uniform vec2 divide = vec2(0.0);
 uniform float strength = 0.87;
 uniform sampler2D roadbed : source_color, filter_linear, repeat_disable;
 uniform vec2 footing = vec2(0.0); // density and exposure
-uniform vec2 underpass = vec2(-512.0);
 varying float east;
-varying float behind;
 varying vec2 rock_edge;
 varying vec2 gallery; // underside opacity and ambient light
 void vertex() {
@@ -25,15 +23,6 @@ void vertex() {
 		east = smoothstep(divide.x, divide.y, VERTEX.x);
 	}
 	gallery = COLOR.gb;
-	// Recede only where a raised lip would cross the rider's silhouette.
-	// When riding on the lip, both skis stay on unshaded snow.
-	behind = 0.0;
-	if (COLOR.a < 0.75) {
-		vec2 delta = underpass - VERTEX;
-		behind = (1.0 - smoothstep(40.0, 192.0, abs(delta.x)))
-			* smoothstep(-12.0, 21.0, delta.y - 0.22 * abs(delta.x))
-			* (1.0 - smoothstep(78.0, 142.0, delta.y));
-	}
 }
 
 // Each atlas cell has a painted overlap. Blend it on both axes so ridges
@@ -125,6 +114,5 @@ void fragment() {
 	float edge = smoothstep(0.0,0.28,d)*seam;
 	float coverage = smoothstep(edge-0.06,edge+0.03,rock_edge.x+0.04);
 	float bevel = smoothstep(edge,edge+0.18,rock_edge.x);
-	crest = mix(crest, vec3(0.14,0.32,0.48), behind * 0.71);
 	COLOR = vec4(crest*mix(0.73,1.0,max(bevel,ice))*gallery.y,stone.a*coverage*gallery.x);
 }
