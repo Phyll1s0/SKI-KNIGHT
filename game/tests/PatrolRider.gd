@@ -301,20 +301,28 @@ func climb_turn(trace: Dictionary) -> void:
 	if here.y > lip.y + 54:
 		_fail("lost the updraft in %s at %s" % [hill.route.id, here])
 		return
-	await coast(lip.x + trace.side * 111)
+	if not trace.middle.is_empty():
+		await _crest_step(hill, trace.side, lip, trace.middle)
+		if failed: return
+		lip = trace.middle[0 if trace.side > 0 else -1]
+	await _crest_step(hill, trace.side, lip, trace.far)
+
+
+func _crest_step(hill: Node2D, side: int, lip: Vector2, target: PackedVector2Array) -> void:
+	await coast(lip.x + side * 111)
 	if failed: return
-	var steer := KEY_A if trace.side > 0 else KEY_D
+	var steer := KEY_A if side > 0 else KEY_D
 	trip._hold([steer])
 	for tick in 75:
 		await trip._frames(1)
-		if (p.position.x - lip.x) * trace.side < 38: break
+		if (p.position.x - lip.x) * side < 38: break
 	await trip._hop(steer, 28)
 	trip._hold([steer])
 	for tick in 78:
 		await trip._frames(1)
 		if p.is_on_floor(): break
-	here = hill.to_local(p.global_position + Vector2.DOWN * 24)
-	if here.y > trace.far[-1 if trace.side > 0 else 0].y + 12:
+	var here := hill.to_local(p.global_position + Vector2.DOWN * 24)
+	if here.y > target[-1 if side > 0 else 0].y + 12:
 		_fail("missed the split in %s at %s" % [hill.route.id, here])
 
 
@@ -675,8 +683,9 @@ func lune() -> void:
 	await guard("orbit_watcher")
 	await use("moon_vernier")
 	await door("dawn_scope")
-	if complete:
+	if complete or GameManager.player_hp <= 46:
 		await rest_if_wounded("halo_tin")
+	if complete:
 		await door("shadow_box")
 		await _chime("shadow_box", "小大小小大")
 		await door("moon_eye")
@@ -696,10 +705,13 @@ func lune() -> void:
 	await door("east_eye")
 	if complete: await earthshine()
 	await use("focus_halo")
-	await door("ring_seat")
-	await use("lunar_drive")
-	if complete: await _ride_rim()
 	await door("axle_ledge")
+	await use("lunar_drive")
+	if complete:
+		await door("ring_seat")
+		if not failed: await _approach(map.active.route.sections[1].landing)
+		await _ride_rim()
+		await door("axle_ledge")
 	await door("crossbeam")
 	if complete:
 		await use("star_station")

@@ -28,6 +28,7 @@
 			"blue_log",
 			"bone_scale",
 			"casting_sun",
+			"chain_drum",
 			"chime_shore",
 			"clockwell",
 			"cup_ring",
@@ -264,7 +265,8 @@
 			"tide_face",
 			"tube_neck",
 			"vent_gorge",
-			"watch_jetty"
+			"watch_jetty",
+			"wheel_loft"
 		]
 	},
 	"WindAbbey": {
@@ -329,6 +331,7 @@
 			"weather_cock",
 			"weather_tower",
 			"west_tooth",
+			"wind_clutch",
 			"wind_mill",
 			"wind_vane_room",
 			"window_return"

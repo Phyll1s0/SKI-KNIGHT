@@ -26,7 +26,8 @@ func _init() -> void:
 		"return_summit.webp",
 		"summit_workshops.png",
 		"crown_starlight.webp",
-		"mountain_wells.webp"
+		"mountain_wells.webp",
+		"upper_stations.webp"
 	])
 	tile = Spans.MOON
 	var eastern_halo := trail(
@@ -189,22 +190,22 @@ func _init() -> void:
 	var axle_ledge := trail(
 		"axle_ledge",
 		"极轴脊",
-		Vector2(1, 3),
-		5,
+		Vector2(1, 1),
+		11,
 		[
 			bend(Land.FAN, TORCH, true),
 			bend(Land.SWITCH, CARVE),
 			bend(Land.SLIP, FIR, true),
 			bend(Land.WEIR, WINCH),
-			bend(Land.SHELF, TRAVERSE),
-			bend(Land.SPRING, GLIDE)
+			bend(Land.SHELF, POSTS),
+			bend(Land.SPRING, TRAVERSE)
 		],
 		MAIN
 	)
 	var crossbeam := trail(
 		"crossbeam",
 		"星桥配平道",
-		Vector2(2, 3),
+		Vector2(2, 1),
 		3,
 		[
 			bend(Land.FAN, BRIDGE),
@@ -219,7 +220,7 @@ func _init() -> void:
 	var wane_dock := trail(
 		"wane_dock",
 		"缺月渡",
-		Vector2(3, 3),
+		Vector2(3, 1),
 		0,
 		[
 			bend(Land.SLIP, CREST, true),
@@ -248,7 +249,7 @@ func _init() -> void:
 	var moon_eye := trail(
 		"moon_eye",
 		"失焦镜室",
-		Vector2(3, 1),
+		Vector2(3.51, 0.41),
 		TWILIGHT,
 		[
 			bend(Land.WEIR, CREST, true),
@@ -271,32 +272,21 @@ func _init() -> void:
 	marked_pass(blue_ladder, meridian, Arch.CRESCENT)
 	marked_pass(meridian, pale_caldera, Arch.BELFRY)
 	marked_pass(pale_caldera, last_orbit, Arch.ORBIT)
-	connect_route(
-		last_orbit, RIGHT, dawn_scope, LEFT, "moon_vernier", "",
-		{"part": Parts.SEXTANT, "hint": "刻度旁只剩一道凹痕。", "landmark": Arch.ROSE}
-	)
-	marked_pass(dawn_scope, shadow_cup, Arch.CRESCENT)
-	marked_pass(shadow_cup, brass_ridge, Arch.BELFRY)
-	marked_pass(brass_ridge, east_eye, Arch.ORBIT)
-	connect_route(
-		east_eye,
-		RIGHT,
-		ring_seat,
-		2,
-		"focus_halo",
-		"halo_inside",
-		{"part": Parts.SEXTANT, "hint": "月影还没重合。", "landmark": Arch.CRESCENT}
-	)
-	connect_route(
-		ring_seat, 4, axle_ledge, LEFT, "lunar_drive", "",
-		{"part": Parts.SEXTANT, "hint": "月台的刻度停在了东面。", "landmark": Arch.BELFRY}
-	)
-	marked_pass(axle_ledge, crossbeam, Arch.ROSE)
+	const Turns := preload("res://scripts/patrol/FoldedPass.gd")
+	Turns.bend(self, last_orbit, dawn_scope, 1, Arch.ROSE, false, "moon_vernier", "",
+		{"part": Parts.SEXTANT, "hint": "刻度旁只剩一道凹痕。"})
+	connect_route(dawn_scope, LEFT, shadow_cup, RIGHT, "", "", {"landmark": Arch.CRESCENT})
+	connect_route(shadow_cup, LEFT, brass_ridge, RIGHT, "", "", {"landmark": Arch.BELFRY})
+	connect_route(brass_ridge, LEFT, east_eye, RIGHT, "", "", {"landmark": Arch.ORBIT})
+	Turns.bend(self, east_eye, axle_ledge, -1, Arch.CRESCENT, false, "focus_halo", "halo_inside",
+		{"part": Parts.SEXTANT, "hint": "月影还没重合。"})
+	connect_route(axle_ledge, RIGHT, crossbeam, LEFT, "lunar_drive", "",
+		{"part": Parts.SEXTANT, "hint": "月台的刻度停在了东面。", "landmark": Arch.ROSE})
 	marked_pass(crossbeam, wane_dock, Arch.CRESCENT)
 	connect_route(dawn_scope, 3, shadow_box, LEFT)
 	connect_route(shadow_box, RIGHT, moon_eye, LEFT)
 	channel(ring_seat, 4, "lunar_drive")
-	stop(
+	var dial := stop(
 		ring_seat,
 		1,
 		"dial",
@@ -310,6 +300,9 @@ func _init() -> void:
 			"verb": "合轨"
 		}
 	)
+	twin_drive(axle_ledge, 4, dial, ring_seat, 4, "折返")
+	for berth in [axle_ledge, ring_seat]:
+		berth.ports[-1].landmark = Arch.BELFRY
 	stop(
 		meridian,
 		2,
@@ -320,7 +313,7 @@ func _init() -> void:
 	)
 	stop(last_orbit, 4, "guard", "orbit_watcher", "", {"actor": "AstralPriestess", "at": 0.325})
 	stop(last_orbit, 4, "relic", "moon_vernier")
-	stop(dawn_scope, 1, "medicine", "halo_tin", "", {"at": 0.26})
+	stop(dawn_scope, 5, "medicine", "halo_tin", "", {"at": 0.93})
 	stop(moon_eye, 2, "plate", "plate_lune", "月背", {"story": "右下角露出一双扶着相机的手。\n这回雪地够亮，连师父被风吹歪的影子都照进来了。"})
 	run_to_fork(moon_eye, "plate_lune", dawn_scope, base(dawn_scope, 3, 0.58), Passage.SKYLIGHT)
 	stop(
@@ -618,29 +611,29 @@ func _earthshine() -> void:
 		"white_bow": 25550, "snow_glass": 24450, "earthrise": 24350,
 		"drift_quiet": 23550, "rim_light": 24550
 	})
-	var return_glow := reach("return_glow", "地照夹室", Vector2(1,1), 8, [
+	var return_glow := reach("return_glow", "地照夹室", Vector2(1,0), 8, [
 		bend(Land.SWITCH, GLIDE, true), bend(Land.SHELF, SHEPHERD), bend(Land.FAN, OVERLOOK), bend(Land.WEIR, FLUE), bend(Land.DRUMLIN, RUSH)],true)
-	var copper_arc := reach("copper_arc", "黄道弧", Vector2(1,0), 10, [
+	var copper_arc := reach("copper_arc", "黄道弧", Vector2(1,-1), 10, [
 		bend(Land.WEIR, TORCH), bend(Land.SLIP, CARVE, true), bend(Land.DELTA, SWITCHBACK)])
-	var silver_claw := reach("silver_claw", "银爪岬", Vector2(1,-1), 1, [
+	var silver_claw := reach("silver_claw", "银爪岬", Vector2(1,-2), 1, [
 		bend(Land.SHELF, TORCH), bend(Land.HEADWALL, GLIDE), bend(Land.TWIN, CARVE, true)])
-	var rim_light := reach("rim_light", "北弦", Vector2(2,-1), 9, [
+	var rim_light := reach("rim_light", "北弦", Vector2(2,-2), 9, [
 		bend(Land.KNEE, HEADWIND), bend(Land.WAVE, TORCH, true), bend(Land.FAN, TRAVERSE),
 		bend(Land.SLIP, SHEPHERD), bend(Land.CREVASSE, DRUM), bend(Land.WEIR, WINCH)])
-	var lens_cell := reach("lens_cell", "寒光匣", Vector2(3,-1), 3, [
+	var lens_cell := reach("lens_cell", "寒光匣", Vector2(3,-2), 3, [
 		bend(Land.DRUMLIN, CREST, true), bend(Land.TROUGH, TRESTLE), bend(Land.FAN, HEADWIND),
 		bend(Land.TUNNEL, TUNING), bend(Land.BELL, TORCH), bend(Land.SPRING, GLIDE)],true)
-	var white_bow := reach("white_bow", "白虹窗", Vector2(4,-1), 2, [
+	var white_bow := reach("white_bow", "白虹窗", Vector2(4,-2), 2, [
 		bend(Land.NEEDLE, GLIDE, true), bend(Land.MEADOW, DRUM), bend(Land.DELTA, FORK), bend(Land.WEIR, TORCH), bend(Land.ICEFALL, RUSH)])
-	var snow_glass := reach("snow_glass", "极光镜架", Vector2(4,0), -1, [
+	var snow_glass := reach("snow_glass", "极光镜架", Vector2(4,-1), -1, [
 		bend(Land.TROUGH, DIVE), bend(Land.HUMP, OVERLOOK), bend(Land.TWIN, CREST, true), bend(Land.RUNOUT, SWITCHBACK)])
-	var crossing_ears := reach("crossing_ears", "双隙", Vector2(3,0), 5, [
+	var crossing_ears := reach("crossing_ears", "双隙", Vector2(3,-1), 5, [
 		bend(Land.DRUMLIN, GLIDE, true), bend(Land.KNEE, CREST), bend(Land.FAN, TORCH), bend(Land.BOWL, TRAVERSE),
 		bend(Land.WEIR, HEADWIND), bend(Land.SHELF, DRUM), bend(Land.FAN, RUSH)])
-	var earthrise := reach("earthrise", "望乡原", Vector2(2,0), 7, [
+	var earthrise := reach("earthrise", "望乡原", Vector2(2,-1), 7, [
 		bend(Land.SWITCH, DIVE), bend(Land.FAN, OVERLOOK), bend(Land.TWIN, DRUM),
 		bend(Land.MEADOW, HEADWIND), bend(Land.BANK, TUNING), bend(Land.WEIR, FLUE)])
-	var drift_quiet := reach("drift_quiet", "白夜回廊", Vector2(2,1), 6, [
+	var drift_quiet := reach("drift_quiet", "白夜回廊", Vector2(2,0), 6, [
 		bend(Land.TWIN, SHEPHERD), bend(Land.ICEFALL, TRESTLE), bend(Land.DRUMLIN, DRUM)])
 	link(routes.east_eye, return_glow, 4, LEFT)
 	link(return_glow, copper_arc, RIGHT, LEFT)

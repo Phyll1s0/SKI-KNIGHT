@@ -1,7 +1,7 @@
 extends "res://tests/SpineWeaveAudit.gd"
 
-# Start on the ordinary approach in an empty profile. No progress, keys or
-# ski skills are granted. Movement between the berths uses keyboard events.
+# The final two keyways must turn away an untrained skier first. Only
+# then supply the missing part to test the crossing and its reverse.
 func _run() -> void:
 	if DisplayServer.get_name() != "headless" or GameManager.developer_mode_enabled \
 			or not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-") or SaveSystem.has_save():
@@ -17,7 +17,7 @@ func _run() -> void:
 				if gate.has("turn"):
 					await _turn(area, book, room, gate)
 	_hold([])
-	_expect(trips == 7, "missing hairpin tests: %d" % trips)
+	_expect(trips == 9 and denied == 2, "missing hairpin tests: %d" % trips)
 	for problem in failures:
 		push_error(problem)
 	if failures.is_empty():
@@ -103,6 +103,10 @@ func _turn(area: String, book: Book, room: Dictionary, gate: Dictionary) -> void
 		if guide.failed: return
 		if trace.mail and not await _recall_post(guide, room): return
 		await guide.coast(trace.door.x)
+		if not gate.lock.is_empty():
+			if guide.failed or not await _try_latch(gate.lock, other.id): return
+			GameManager.set_story_flag(gate.lock)
+			await _frames(3)
 		if guide.failed or not await _cross(other.id) or not await _cross(room.id): return
 	if guide.failed: return
 	if trace.down:

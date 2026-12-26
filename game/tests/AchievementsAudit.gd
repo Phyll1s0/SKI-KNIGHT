@@ -178,11 +178,27 @@ func _check_slots() -> void:
 	SaveSystem.select_slot(5)
 	var old := Achievements.progress(false)
 	_expect(old.boss3_defeated.x == 1 and old.final_boss_defeated.x == 0 and old.rooms.x == 0, "slot five legacy evolution")
+	var before_drives := complete.duplicate(true)
+	var new_rooms := {"RimeWorks": "wheel_loft", "WindAbbey": "wind_clutch", "ChimeFault": "chain_drum"}
+	for area in new_rooms:
+		before_drives.discovered_rooms["res://scenes/maps/%s.tscn" % area].erase(new_rooms[area])
+	var missing := Achievements.survey.measure(before_drives)
+	_expect(missing.rooms.y - missing.rooms.x == 3 and missing.summit.x == missing.summit.y - 1,
+		"the lower stations do not also discover the three upper controls")
+	_store(5, before_drives)
+	Achievements._backfill()
+	_expect(not Achievements.earned.has("summit"), "no new medal until the upper controls are explored")
 	_store(5, complete)
 	Achievements._backfill()
 	_expect(Achievements.earned.get("summit") == 5 and Achievements.earned.get("home") == 1,
 		"one real checklist, first slot preserved")
 	_expect(events.is_empty() and not Achievements.earned.has("return_ice"), "no fabricated combat from a save")
+	_store(5, before_drives)
+	Achievements.earned.clear()
+	Achievements._load_archive()
+	Achievements._backfill()
+	_expect(Achievements.earned.get("summit") == 5 and Achievements.progress(false).rooms == missing.rooms,
+		"the medal stays earned while the route now has unexplored galleries")
 	_store(5, {})
 	Achievements.earned.clear()
 	Achievements._load_archive()

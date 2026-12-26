@@ -7,6 +7,7 @@ const DRIVES := [
 	["RimeWorks", "horsehead", "wheel_loft", "head_gate", "spill_ice"],
 	["WindAbbey", "weather_tower", "wind_clutch", "sail_spindle", "storm_walk"],
 	["ChimeFault", "empty_cage", "chain_drum", "clockwell", "undertone"],
+	["MoonTraverse", "ring_seat", "axle_ledge", "east_eye", "crossbeam"],
 ]
 
 
@@ -38,6 +39,9 @@ func _relay(area: String, hub: String, gallery: String, upstream: String, ahead:
 	if not await _camp(area, yard, old.place.x): return
 	var guide := Guide.new()
 	guide.attach(self, false)
+	# The moon dial belongs to the elevated rim, not the ground below it.
+	await guide._approach(old.place)
+	if guide.failed: return
 	var hatch = guide.map.active.gates[gallery]
 	# The caption resolves in _process, not on the physics contact tick.
 	await get_tree().process_frame

@@ -22,7 +22,7 @@ static func _rail(room: Dictionary, tile: int, side: int, line: Array) -> Packed
 # A windward lip goes up to the next room. In a mine it is the arrival
 # side instead, with two safe drops back to the unbroken valley floor.
 static func bend(book, room: Dictionary, next: Dictionary, side: int, art: int,
-		down := false) -> void:
+		down := false, lock := "", back := "", fittings := {}) -> void:
 	var edge: float = room.width if side > 0 else 0.0
 	var heel := Land.foot(room.ground, edge - side * 265.0)
 	# Level both runners of the 200 px carriage. On a rising bank the
@@ -33,6 +33,7 @@ static func bend(book, room: Dictionary, next: Dictionary, side: int, art: int,
 	var mail: bool = book.chapter == 1
 	var near: PackedVector2Array
 	var far: PackedVector2Array
+	var middle := PackedVector2Array()
 	if down:
 		near = _rail(room, book.tile, side, [
 			Vector2(525, 681), Vector2(687, 677), Vector2(1016, 643),
@@ -49,6 +50,22 @@ static func bend(book, room: Dictionary, next: Dictionary, side: int, art: int,
 			Vector2(1990, 514), Vector2(2400, 514)])
 		far = near
 		room.lifts.append([heel, Land.foot(near, heel.x)])
+	# The far crest takes two separate launches. A continuous, inclined
+	# recovery shelf follows both gaps back towards the same column.
+	elif book.chapter == 5:
+		var rise := 28.0 if side < 0 else 0.0
+		_rail(room, book.tile, side, [
+			Vector2(456, 764), Vector2(699, 734), Vector2(923, 708),
+			Vector2(1080, 686), Vector2(1315, 651), Vector2(1520, 634)])
+		near = _rail(room, book.tile, side, [
+			Vector2(49, 581), Vector2(403, 581), Vector2(567, 565), Vector2(697, 565)])
+		middle = _rail(room, book.tile, side, [
+			Vector2(865, 513 - rise), Vector2(981, 513 - rise),
+			Vector2(1172, 487 - rise), Vector2(1342, 487 - rise)])
+		far = _rail(room, book.tile, side, [
+			Vector2(1517, 421 - rise * 2), Vector2(1850, 421 - rise * 2),
+			Vector2(1990, 399 - rise * 2), Vector2(2490, 399 - rise * 2)])
+		room.drafts.append([heel, Land.foot(near, heel.x) + Vector2.DOWN * 11])
 	else:
 		# Let a missed leap land on the bank below the split, not at the
 		# bottom of the shaft. It never reaches the gate in one jump.
@@ -73,13 +90,14 @@ static func bend(book, room: Dictionary, next: Dictionary, side: int, art: int,
 	var top := Land.foot(far, low.x)
 	room.lifts.append([low, top, key])
 	room.switchback = {"side":side, "down":down, "mail":mail, "glaze":glaze, "flag":key, "door":door,
-			"heel":heel, "low":low, "high":top, "near":near, "far":far}
+			"heel":heel, "low":low, "high":top, "near":near, "middle":middle, "far":far}
 	var peer: Vector2 = book.base(next, book.RIGHT if side > 0 else book.LEFT)
 	var options := {"landmark":art} if art >= 0 else {}
+	options.merge(fittings)
 	if down:
 		book.connect_landings(next, peer, room, door, "", "", options)
 	else:
-		book.connect_landings(room, door, next, peer, "", "", options)
+		book.connect_landings(room, door, next, peer, lock, back, options)
 	room.ports[-1].turn = -side
 
 
@@ -97,6 +115,9 @@ static func fit(hill) -> void:
 	elif not trace.mail:
 		var rim: Vector2 = trace.near[0 if trace.side > 0 else -1]
 		_wick(hill, trace.near, rim.x + trace.side * 83)
+		if not trace.middle.is_empty():
+			var crown: Vector2 = trace.middle[0 if trace.side > 0 else -1]
+			_wick(hill, trace.middle, crown.x + trace.side * 79)
 
 
 static func _wick(hill, shelf: PackedVector2Array, x: float) -> void:
