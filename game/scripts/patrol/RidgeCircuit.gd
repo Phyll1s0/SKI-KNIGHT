@@ -76,7 +76,7 @@ func _ready() -> void:
 				"returning":true, "deep":false, "coach":true
 			})
 	for path in book.routes.values():
-		if path.has("assignment"):
+		if path.has("assignment") or path.has("fold"):
 			_frame_crossings(path)
 		sheets.append(path)
 		for connection in path.ports:
@@ -131,6 +131,16 @@ func _adjust_view() -> void:
 func _frame_crossings(path: Dictionary) -> void:
 	var overlooks := PackedVector2Array()
 	var span := 0.0
+	if path.has("fold"):
+		for rail: PackedVector2Array in path.fold.runs:
+			var count := ceili((rail[-1].x - rail[0].x) / 460.0)
+			for i in count:
+				var x := lerpf(rail[0].x, rail[-1].x, (i + 0.5) / count)
+				var perch := Land.foot(rail, x)
+				var above := Land.foot(path.ground, x).y - perch.y
+				if above > 135.0:
+					overlooks.append(perch)
+					span = maxf(span, above + 305.0)
 	for site in path.ports + path.stops:
 		if site.has("target"):
 			if site.deep or site.has("return_line") or site.has("chute") or site.has("skylight"):

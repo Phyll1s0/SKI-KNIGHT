@@ -109,6 +109,7 @@ func fit_side_bells() -> void:
 	for room in routes.values():
 		if Lines.SPURS.has(room.id) or (chapter > 1 and room.category == SIDE):
 			Lines.fit_bells(room)
+		preload("res://scripts/patrol/SideContours.gd").lay(room)
 
 
 func _clearings(room: Dictionary, main := false) -> Array[Vector4]:

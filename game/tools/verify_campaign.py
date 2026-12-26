@@ -18,7 +18,7 @@ SUITES = {
              "CourseRun", "PostRun", "CompassJourney", "SkiGrip", "WindPace",
              "SkiTurn", "SnowLoad", "SnowGearRecovery", "SnowNotes", "SnowImprint", "FrozenFerry", "QuarryRig",
              "FrozenFerrySight", "FlameBasin", "Cornice", "WindBridge", "SnowDistrict", "FoothillSnow", "GallerySnow", "UpperSnowfields",
-             "TraverseNetwork"),
+             "TraverseNetwork", "SideContour"),
     "animation": ("VisualAudio", "Blade", "EnemyState", "RiderRecovery", "LatePatrol",
                   "RegionalRoster", "BodyContact", "AlpineDuel", "FoundryCombat", "Workshop", "MotionContinuity"),
 }
@@ -136,6 +136,8 @@ def main():
                     limit = 125000
                 if label.startswith("FirstAscent"):
                     limit = 165000
+                if label == "SideContourAudit":
+                    limit = 190000
                 if label == "GrandTourAudit":
                     limit = 1500000
                 command = ["--fixed-fps", str(fps), "--quit-after", str(limit), *args]
