@@ -271,6 +271,13 @@ func serialize() -> Dictionary:
 	return journal
 
 
+func _page_text(value: Variant, fallback := "") -> String:
+	if not value is String:
+		return fallback
+	var text: String = value.strip_edges()
+	return text if not text.is_empty() else fallback
+
+
 func deserialize(data: Variant) -> void:
 	_restoring = true
 	_clear_margins()
@@ -283,7 +290,7 @@ func deserialize(data: Variant) -> void:
 	read_order.clear()
 	if data is Dictionary:
 		var saved: Dictionary = data
-		bookmark = str(saved.get("bookmark",""))
+		bookmark = _page_text(saved.get("bookmark"))
 		if typeof(saved.get("episode")) in [TYPE_FLOAT,TYPE_INT]: episode = int(saved.episode)
 		if typeof(saved.get("leaf")) in [TYPE_FLOAT,TYPE_INT]: leaf = maxi(0, int(saved.leaf))
 		var entries_value: Variant = saved.get("entries", {})
@@ -292,16 +299,16 @@ func deserialize(data: Variant) -> void:
 				if not entry_value is Dictionary:
 					continue
 				var entry: Dictionary = entry_value
-				var entry_id := String(entry.get("id", "")).strip_edges()
-				var body := String(entry.get("body", "")).strip_edges()
+				var entry_id := _page_text(entry.get("id"))
+				var body := _page_text(entry.get("body"))
 				if entry_id.is_empty() or body.is_empty():
 					continue
 				read_entries[entry_id] = {
 					"id": entry_id,
-					"title": String(entry.get("title", "无题记录")),
+					"title": _page_text(entry.get("title"), "无题记录"),
 					"body": body,
-					"source": String(entry.get("source", "")),
-					"type": String(entry.get("type", "记录")),
+					"source": _page_text(entry.get("source")),
+					"type": _page_text(entry.get("type"), "记录"),
 				}
 				var origin := preload("res://scripts/systems/Postmarks.gd").from_entry(entry)
 				if not origin.is_empty():
@@ -309,7 +316,7 @@ func deserialize(data: Variant) -> void:
 		var order_value: Variant = saved.get("order", [])
 		if order_value is Array:
 			for order_id_value in order_value:
-				var order_id := String(order_id_value)
+				var order_id := _page_text(order_id_value)
 				if read_entries.has(order_id) and order_id not in read_order:
 					read_order.append(order_id)
 	for entry_id in read_entries:

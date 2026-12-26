@@ -193,7 +193,8 @@ func unlock_oath(oath_id: String, show_notification: bool = true) -> bool:
 func set_loadout(requested: Array) -> bool:
 	var normalized: Array[String] = []
 	for oath_value in requested:
-		var oath_id := String(oath_value)
+		if not oath_value is String: continue
+		var oath_id: String = oath_value
 		if not OATHS.has(oath_id) or not is_unlocked(oath_id) or oath_id in normalized:
 			continue
 		normalized.append(oath_id)
@@ -237,24 +238,19 @@ func deserialize(data: Variant) -> void:
 	room_entry_positions.clear()
 	if data is Dictionary:
 		var saved: Dictionary = data
-		var unlocked_value: Variant = saved.get("unlocked", [])
-		if unlocked_value is Dictionary:
-			for oath_id in unlocked_value:
-				if bool(unlocked_value[oath_id]) and OATHS.has(String(oath_id)):
-					unlocked_oaths[String(oath_id)] = true
-		elif unlocked_value is Array:
-			for oath_value in unlocked_value:
-				var oath_id := String(oath_value)
-				if OATHS.has(oath_id):
-					unlocked_oaths[oath_id] = true
-		var requested: Array = saved.get("equipped", []) if saved.get("equipped", []) is Array else []
-		set_loadout(requested)
-		var cleared: Variant = saved.get("cleared_room_rewards", {})
-		if cleared is Dictionary:
-			cleared_room_rewards = cleared.duplicate(true)
-		var rescue: Variant = saved.get("room_rescue_used", {})
-		if rescue is Dictionary:
-			room_rescue_used = rescue.duplicate(true)
+		var unlocked: Variant = saved.get("unlocked")
+		if unlocked is Dictionary:
+			var flags := SaveSystem.saved_flags(unlocked)
+			for id in flags:
+				if flags[id] and OATHS.has(id):
+					unlocked_oaths[id] = true
+		elif unlocked is Array:
+			for id in unlocked:
+				if id is String and OATHS.has(id):
+					unlocked_oaths[id] = true
+		set_loadout(saved.equipped if saved.get("equipped") is Array else [])
+		cleared_room_rewards = SaveSystem.saved_flags(saved.get("cleared_room_rewards"))
+		room_rescue_used = SaveSystem.saved_flags(saved.get("room_rescue_used"))
 	sync_progress_unlocks(false)
 	equipment_changed.emit(equipped_oaths.duplicate())
 	capacity_changed.emit(get_capacity())
