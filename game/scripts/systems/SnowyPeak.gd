@@ -380,7 +380,8 @@ func _lay_peak_snow() -> void:
 	snow.ridge(rear, PackedVector2Array(rear.route.decks[0]), 794)
 	var well := $MountainWell
 	snow.cover(well, PackedVector2Array(well.route.bed), 1080, 1680, Patch.ICE)
-	snow.ridge(well, PackedVector2Array(well.route.ledges[0]), 1480, -1)
+	# Only the moon terrace has sky above it. Jump back across its broken arch.
+	snow.ridge(well, PackedVector2Array(well.route.ledges[3]), 1480, -1)
 	snow.cover($SummitWorkshop, $SummitWorkshop.snow, 440, 1540, Patch.ICE)
 
 	# The lift landings separate the two glacial basins. The high route
@@ -388,10 +389,12 @@ func _lay_peak_snow() -> void:
 	var home: PackedVector2Array = $HomewardRun/Profile.polygon.slice(0, -2)
 	snow.cover(self, home, 4720, 5650, Patch.ICE)
 	snow.cover(self, home, 6200, 7300, Patch.ICE)
-	# Take off while the second shelf is still high above the valley.
-	snow.ridge(self, home, 6280)
-	snow.ridge(self, Fields.profile($ShelfA), 5030)
-	snow.ridge($GeneratedDescentRoutes, PackedVector2Array(FLAG_WALK[0]), 5650)
+	# Take off beyond the lift and meet the rising bank of the first basin.
+	# The second basin drops away just as ShelfB closes over a fast skier.
+	var shoulder := PackedVector2Array([Patch.Land.foot(home, 4560), Patch.Land.foot(home, 4650)])
+	snow.ridge(self, shoulder, 4600)
+	snow.ridge(self, Fields.profile($ShelfA).slice(1), 4800)
+	snow.ridge($GeneratedDescentRoutes, PackedVector2Array(FLAG_WALK[0]), 5565)
 	snow.cover(self, Fields.profile($ShelfB), 6440, 7310, Patch.ICE, true)
 
 func _ensure_descent_status_ui() -> void:

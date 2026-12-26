@@ -121,7 +121,8 @@ func _lay_cave_snow() -> void:
 		1120, 1880, Patch.TRACK, true, 0)
 	var cast := PackedVector2Array($ChainFoundry.BED)
 	snow.cover($ChainFoundry, cast, 3650, 6000, Patch.TRACK)
-	snow.haul($ChainFoundry/ServiceWalk)
+	# Let the return rail release before the drop to the die bed.
+	snow.haul($ChainFoundry/ServiceWalk, 150)
 	snow.cover($ChainFoundry, cast, 7030, 7660, Patch.ICE)
 
 	# The eastern drain lies beyond the basket. Its floor draws its own
@@ -135,6 +136,8 @@ func _lay_cave_snow() -> void:
 	var well := $MountainWell
 	# Let the skis dry on the level shoulder before turning back up the falls.
 	snow.cover(well, PackedVector2Array(well.route.ledges[0]), 1120, 1330, Patch.SLUSH, true)
+	# A drift on the steep end catches the turn above the archive.
+	snow.cover(self, PackedVector2Array(well.route.runout), 2020, 2150, Patch.POWDER, true)
 	snow.cover($SummitWorkshop, $SummitWorkshop.snow, 645, 1510, Patch.SLUSH)
 	snow.cover($SummitWorkshop, Fields.profile($SummitWorkshop/UpperGallery), 900, 1430, Patch.TRACK, true)
 	_lay_furnace_snow(snow)
