@@ -53,7 +53,7 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	])
 	# Carry the two arches on the banks, not on the kiln floor visible
 	# through the gap. A support under every sample would stretch the span.
-	var seat := PackedVector2Array([_foot(flow, runoff[0].x), _foot(crown, runoff[4].x)])
+	var seat := PackedVector2Array([_foot(flow, runoff[0].x), flow[-1], crown[0], _foot(crown, runoff[4].x)])
 	Span.span(self, Span.COMPASS, runoff.slice(0, 5), seat, -5, false, false, true)
 	Span.span(self, Span.FOUNDRY, runoff.slice(4), crown, -5, false, true)
 	Span.pier(self, Span.FOUNDRY, runoff, runoff[4].x, 670.0, _strut)
@@ -65,7 +65,8 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 		Vector2(4520,432),Vector2(4680,455),Vector2(4780,466)],Span.TRESTLE)
 	var mould := _shelf("Mould",[Vector2(5160,469),Vector2(5430,528),Vector2(5695,537),
 		Vector2(5970,522)])
-	Span.span(self, Span.TRESTLE, mould, PackedVector2Array([_foot(runoff, 5160), _foot(crown, 5760)]))
+	var feet := PackedVector2Array([_foot(runoff, mould[0].x), runoff[-1], _foot(crown, 5510), crown[-1]])
+	Span.span(self, Span.TRESTLE, mould, feet)
 	_lowlands.append(mould)
 	var pour := _rail("Pour",[Vector2(6176,466),Vector2(6600,396),
 		Vector2(7170,396),Vector2(7360,396)],Span.FOUNDRY)
