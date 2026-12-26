@@ -3,6 +3,7 @@ extends RefCounted
 # Kept per rider rather than per room. Only completed impressions reach
 # StoryLogManager: loading a slot never restores half a takeoff or a brake.
 const Patch := preload("res://scripts/patrol/SnowPatch.gd")
+const Turn := preload("res://scripts/player/SkiTurn.gd")
 const NAMES := ["powder", "ice", "track", "scree", "slush"]
 var _id := 0
 var _kind := -1
@@ -10,7 +11,9 @@ var _origin := Vector2.INF
 var _previous := Vector2.INF
 var _duration := 0.0
 var _observed := false
-var _pressed := false
+var _skidded := false
+var _first_ice: Dictionary
+var _low_y := -INF
 var _climbed := false
 var _landed := false
 var _into_drift := false
@@ -26,12 +29,14 @@ func reset() -> void:
 	_landed = false
 	_into_drift = false
 	_observed = false
+	_first_ice = {}
+	_skidded = false
 
 
 func take_wind(body: CharacterBody2D) -> void:
+	StoryLogManager.record_terrain("wind", GameManager.current_room_name)
 	if not body._double_jump_used and _wind == INF:
-		_wind = body.global_position.y
-		StoryLogManager.record_terrain("wind", GameManager.current_room_name)
+		_wind = body._last_grounded_y
 
 
 func turn(icy: bool) -> void:
@@ -60,6 +65,7 @@ func sample(body: CharacterBody2D, patch: Patch, dt: float, incoming: float) -> 
 		_wind = INF
 	var id := patch.get_instance_id() if patch else 0
 	var travel := at.distance_to(_previous)
+	var climbing := at.y < _previous.y
 	if id != _id or travel > 72:
 		if _kind == Patch.SLUSH and _observed and travel <= 72 and body.is_on_floor() \
 				and absf(incoming) >= 300 and EquipmentManager.has_equipment(EquipmentManager.Slot.SUIT) \
@@ -67,7 +73,9 @@ func sample(body: CharacterBody2D, patch: Patch, dt: float, incoming: float) -> 
 			StoryLogManager.record_terrain("slush", _site, "dry_exit")
 		_origin = at
 		_duration = 0.0
-		_pressed = false
+		_skidded = false
+		_first_ice = {}
+		_low_y = at.y
 		_climbed = false
 		_observed = false
 		_into_drift = false
@@ -76,32 +84,47 @@ func sample(body: CharacterBody2D, patch: Patch, dt: float, incoming: float) -> 
 		_site = GameManager.current_room_name
 	elif travel > 0.08:
 		_duration += dt
+		# Long ruts can dip below their entrance before climbing out.
+		if _kind == Patch.TRACK and at.y > _previous.y:
+			_low_y = at.y
 	_previous = at
 	if not patch:
 		_landed = false
 		return
-	if not Input.is_action_pressed("brake"):
-		_pressed = false
-	elif absf(incoming) > 72:
-		_pressed = true
-	if _kind == Patch.ICE and _pressed and body._brake_held and absf(body.velocity.x) < 1:
-		var stop := "carve_stop" if SkillManager.carving_all_surface_brake() else "parallel_stop"
-		StoryLogManager.record_terrain("ice", _site, stop)
-		_pressed = false
+	if _kind == Patch.ICE and Input.is_action_pressed("brake"):
+		_ice_brake(body, incoming)
 	var landing_here := _kind == Patch.POWDER and _landed
 	_landed = false
 	if not _observed and (_duration >= 0.12 or at.distance_to(_origin) >= 48 or landing_here):
 		var event := "landed" if landing_here else ""
-		if _kind == Patch.ICE and _pressed and not SkillManager.can_brake_on_ice():
+		if _skidded:
 			event = "missed_stop"
-		StoryLogManager.record_terrain(NAMES[_kind], _site, event)
+		var found := StoryLogManager.record_terrain(NAMES[_kind], _site, event)
+		if found and _kind == Patch.ICE and event.is_empty() and not SkillManager.can_brake_on_ice():
+			_first_ice = StoryLogManager.snow_notes.pages.ice
 		_observed = true
 	if landing_here:
 		_into_drift = true
-	if _kind == Patch.POWDER and _observed and _into_drift and body._brake_held and absf(body.velocity.x) < 1:
-		StoryLogManager.record_terrain("powder", _site, "soft_stop")
-		_into_drift = false
-	if _kind == Patch.TRACK and _observed and not _climbed and at.y < _origin.y - 48 and absf(incoming) > 300 \
-			and EquipmentManager.refit_rank(EquipmentManager.Slot.SNOWBOARD) > 0:
+	if _into_drift:
+		if body.velocity.x == 0.0:
+			if body._brake_held and (landing_here or incoming != 0.0):
+				StoryLogManager.record_terrain("powder", _site, "soft_stop")
+			_into_drift = false
+		elif body.velocity.x * incoming <= 0 or absf(body.velocity.x) > absf(incoming):
+			_into_drift = false
+	if _kind == Patch.TRACK and _observed and not _climbed and climbing and at.y <= _low_y - 48 \
+			and absf(incoming) > 300 and EquipmentManager.refit_rank(EquipmentManager.Slot.SNOWBOARD) > 0:
 		StoryLogManager.record_terrain("track", _site, "wax_climb")
 		_climbed = true
+
+
+func _ice_brake(body: CharacterBody2D, incoming: float) -> void:
+	if body._brake_held:
+		if incoming != 0.0 and body.velocity.x == 0.0:
+			var stop := "carve_stop" if SkillManager.carving_all_surface_brake() else "parallel_stop"
+			StoryLogManager.record_terrain("ice", _site, stop)
+	elif not _skidded and absf(incoming) >= Turn.ICE_STRIDE and body.velocity.x != 0.0:
+		# A tap can precede discovery or follow it on this same piece of ice.
+		_skidded = true
+		if not _first_ice.is_empty():
+			StoryLogManager.record_initial_skid(_first_ice)

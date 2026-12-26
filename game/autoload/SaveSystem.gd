@@ -225,11 +225,8 @@ func save_bookmark() -> void:
 	var data := _read_slot()
 	if not data.get("story_log") is Dictionary:
 		return
-	var journal: Dictionary = data.story_log
-	if not journal.get("entries") is Dictionary or not journal.entries.has(StoryLogManager.bookmark):
-		return
-	StoryLogManager.write_bookmark(journal)
-	_write_slot(data)
+	if StoryLogManager.write_bookmark(data.story_log, true):
+		_write_slot(data)
 
 
 func save_room_progress_only() -> void:

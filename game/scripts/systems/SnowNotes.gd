@@ -27,7 +27,8 @@ const LEAVES := {
 	"thin_ice": {
 		"title": "薄冰",
 		"line": "水下有一串气泡，跟着我的板尖跑。",
-		"after": {"crossed": "我回头找那串气泡。它还在半路呢。"},
+		"first": {"bridge": "脚下一声轻响，白纹爬到了我的板尖。"},
+		"after": {"crossed": "我滑到了对面。靴子还是干的。"},
 	},
 	"wind": {
 		"title": "风蚀脊",
@@ -109,13 +110,17 @@ func serialize() -> Dictionary:
 	return {"pages": pages.values().duplicate(true), "bookmark": bookmark}
 
 
-func write_bookmark(saved: Variant) -> void:
+func write_bookmark(saved: Variant) -> bool:
 	# A partial save can only move the ribbon among already saved leaves.
-	if saved is Dictionary and saved.get("pages") is Array:
-		for page in saved.pages:
-			if page is Dictionary and page.get("kind") == bookmark:
-				saved.bookmark = bookmark
-				return
+	if not saved is Dictionary or not saved.get("pages") is Array:
+		return false
+	if bookmark.is_empty() or saved.get("bookmark") == bookmark:
+		return false
+	for page in saved.pages:
+		if page is Dictionary and page.get("kind") == bookmark:
+			saved.bookmark = bookmark
+			return true
+	return false
 
 
 func restore(saved: Variant) -> void:

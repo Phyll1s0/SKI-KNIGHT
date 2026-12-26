@@ -140,6 +140,8 @@ func _input(event: InputEvent) -> void:
 				_move(1)
 			else:
 				_return_to_notes()
+		elif _index._volume != _volume and not _index._snow.visible:
+			_choose_volume(_index._volume)
 		elif event.is_action_pressed("ui_accept") or _index._snow.visible:
 			_index.begin_reading()
 		else:
@@ -319,26 +321,26 @@ func _change_volume(step: int) -> void:
 	if _spread.visible or _snow.visible or _volume == Index.PERSONAL:
 		_move(step)
 		return
-	if _index._volume != _volume:
-		if step < 0:
-			_browse(_volume)
-		elif not _loose.is_empty():
-			_by_id(_loose[0])
-		else:
-			_open_snow()
+	if not StoryLogManager.snow_notes.pages.is_empty():
+		# Travel through the directory, not through each volume's first letter.
+		var tab := _index._volume + step
+		while tab >= 0 and tab <= Index.PERSONAL:
+			if not _index._tabs[tab].disabled:
+				_browse(tab)
+				return
+			tab += step
+		if step > 0 and _index._volume == Index.PERSONAL:
+			if _loose.is_empty():
+				_open_snow()
+			else:
+				_by_id(_loose[0])
 		return
-	var has_snow := not StoryLogManager.snow_notes.pages.is_empty()
 	var candidate := _position + step
 	while candidate >= 0 and candidate < _entries.size():
-		var group := Story.index_of(_entries[candidate].id)
-		if group == Index.PERSONAL and has_snow:
-			break
-		if group != _volume:
+		if Story.index_of(_entries[candidate].id) != _volume:
 			_select(candidate)
 			return
 		candidate += step
-	if step > 0 and has_snow:
-		_browse(Index.PERSONAL)
 
 
 # Browsing the insert must not open an unrelated loose letter, clear its
@@ -497,6 +499,8 @@ func _key_guide() -> void:
 		and (_index._snow.visible or not _entries.is_empty())
 	if not _keys.visible: return
 	var action := tr("雪路") if _index._snow.visible else tr("连读")
+	if _index._volume != _volume and not _index._snow.visible:
+		action = tr("翻阅")
 	var hints := ["%s %s" % [KeybindManager.get_prompt_text("attack"), action]]
 	if _pin.visible:
 		hints.append("%s 钉图" % KeybindManager.get_prompt_text("skill"))
