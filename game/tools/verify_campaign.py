@@ -127,7 +127,7 @@ def main():
             elif label in ("BellChronicleAudit", "JournalImprintAudit", "AchievementsAudit", "NarrativeFlowAudit",
                            "SkiTurnAudit", "SnowLoadAudit", "SnowGearRecoveryAudit", "SnowNotesAudit", "SnowImprintAudit",
                            "FrozenFerryAudit", "FrozenFerrySightAudit", "QuarryRigAudit", "FlameBasinAudit", "CorniceAudit", "WindBridgeAudit",
-                           "TraverseNetworkAudit", "WaterStepsAudit", "KiteLoftsAudit", "OreStairAudit",
+                           "TraverseNetworkAudit", "WaterStepsAudit", "KiteLoftsAudit", "OreStairAudit", "FoundryCombatAudit",
                            "StarReflectionsAudit", "InstrumentPassAudit", "OrchardDraftAudit", "TideBalanceAudit",
                            "ThreadShuttleAudit", "ReedBreathAudit", "WindWallAudit",
                            "LastLanternAudit", "GlassRunAudit", "CrosswindMillAudit", "AfterimagePoolAudit", "ShiftCageAudit", "OuterReturnsAudit"):

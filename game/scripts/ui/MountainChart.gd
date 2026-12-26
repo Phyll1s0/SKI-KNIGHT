@@ -62,8 +62,10 @@ const STATIONS := {
 	"chain_memory_room":Vector2(729,15), "rescue_echo_hall":Vector2(1092,60),
 	"rescue_echo_loft":Vector2(1283,2), "rescue_echo_back":Vector2(1060,-85),
 	"rescue_echo_back_ledge":Vector2(847,-146), "drumhouse":Vector2(960,485),
-	"chain_intake":Vector2(1138,498), "die_bed":Vector2(1369,582),
-	"stamp_walk":Vector2(1229,694), "bell_hollow":Vector2(1541,702),
+	"chain_intake":Vector2(1138,498), "die_bed":Vector2(1350,679),
+	# The casting rack is above the trough. Keep the cross-gallery
+	# return west of the mine bucket, not on its upward bearing.
+	"stamp_walk":Vector2(1413,464), "bell_hollow":Vector2(1579,720),
 	"echo_vault":Vector2(1633,494), "rescue_cast_stove":Vector2(33,1045),
 	"rescue_cast_canal":Vector2(319,1092), "rescue_cast_heel":Vector2(386,961),
 	"rescue_cast_tongue":Vector2(249,878), "rescue_cast_drum":Vector2(56,827),

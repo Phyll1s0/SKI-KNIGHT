@@ -219,6 +219,16 @@ func _cursor_rooms(m: FullMap, zone: String) -> void:
 			m.navigate_rooms(direction)
 			steps[room.id].append(m.get_selected_room_id())
 	_check_cursor(steps, zone)
+	if zone == "IceCave":
+		# The short return cage and the old bucket both rise. The
+		# upward key must still reach the vault, even with both inked.
+		for leg in [["die_bed", Vector2.RIGHT, "bell_hollow"],
+				["bell_hollow", Vector2.UP, "echo_vault"],
+				["echo_vault", Vector2.LEFT, "die_bed"],
+				["die_bed", Vector2.UP, "stamp_walk"],
+				["stamp_walk", Vector2.DOWN, "die_bed"]]:
+			_check(m.select_room(leg[0]) and m.navigate_rooms(leg[1]) and m.get_selected_room_id() == leg[2],
+					"fork from " + leg[0] + " to " + leg[2] + " selected " + m.get_selected_room_id())
 
 
 func _crowded_junction(m: FullMap) -> void:
