@@ -25,6 +25,7 @@ var actors := {}
 var activities: Array[Dictionary] = []
 var lamps: Array[Node2D] = []
 var dispatch: Sprite2D
+var dispatch_flag: Sprite2D
 var freight_velocity := 0.0
 var loading_bay := 0.0
 
@@ -193,6 +194,8 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 			loading_bay = book.right(route) - 239.0
 			if GameManager.has_story_flag(feature.flag):
 				_park_sled()
+			elif GameManager.has_story_flag(feature.needs):
+				_tie_standard(marks[feature.flag].main)
 	preload("res://scripts/patrol/ReturnLantern.gd").mount(self)
 	for index in route.sections.size():
 		_paint_bend(index)
@@ -610,13 +613,25 @@ func _patrol_cleared(item: Dictionary, actor: Node2D) -> void:
 		marks[item.watching].release_lock()
 
 
+# After the runner is found, move the mill flag onto the rear upright.
+# Carry that same flag through the short drop off the repair stands.
+func _tie_standard(cart: Sprite2D) -> void:
+	dispatch_flag.reparent(cart, false)
+	dispatch_flag.scale = Vector2(0.66, 1.0) * (125.0 / dispatch_flag.texture.get_height()) / cart.scale
+	dispatch_flag.position = Vector2(-176, cart.get_rect().position.y + 214)
+	dispatch_flag.show_behind_parent = true
+	dispatch_flag.z_index = 0
+
+
 func release_sled(at: Vector2) -> void:
 	dispatch = Timber.mail_sled(self, at + Vector2.DOWN * 3, false)
 	dispatch.rotation = _pitch(at.x, 52)
 	# The same box drops off the trestles onto the new runner.
 	dispatch.offset.y -= Timber.ON_BLOCKS.size.y - Timber.RUNNING.size.y
+	_tie_standard(dispatch)
 	var settle := dispatch.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	settle.tween_property(dispatch, "offset:y", -Timber.RUNNING.size.y * 0.5, 0.17)
+	settle.parallel().tween_property(dispatch_flag, "position:y", 214.0 - Timber.RUNNING.size.y, 0.17)
 	freight_velocity = 86.0
 	SoundManager.play_home_bell(false)
 
@@ -624,6 +639,7 @@ func release_sled(at: Vector2) -> void:
 func _park_sled() -> void:
 	if not is_instance_valid(dispatch):
 		dispatch = Timber.mail_sled(self, Vector2.ZERO, false)
+		_tie_standard(dispatch)
 	freight_velocity = 0.0
 	dispatch.position = _foot(ground, loading_bay) + Vector2.DOWN * 3
 	dispatch.rotation = _pitch(loading_bay, 52)

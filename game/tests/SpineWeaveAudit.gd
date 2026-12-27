@@ -12,6 +12,7 @@ var label := ""
 var trips := 0
 var denied := 0
 var free_returns := 0
+var branches := 0
 var glides := 0
 
 
@@ -24,14 +25,18 @@ func _run() -> void:
 	get_tree().current_scene = null
 	for area in Journey.BOOKS:
 		var book: Book = load("res://scripts/patrol/%sBook.gd" % Journey.BOOKS[area]).new()
+		for room in book.routes.values():
+			if room.category != Book.MAIN:
+				await _follow_standard(area, room)
 		for row in Weave.TURNOUTS[book.chapter]:
 			await _pair(area, book, row[0], row[2], row[4] if row.size() == 5 else "")
 		if RAISED.has(book.chapter):
 			var pair: Array = RAISED[book.chapter]
 			await _pair(area, book, pair[0], pair[1], "")
 		print("SPINE_WEAVE ", area, " round_trips=", trips, " denied=", denied,
-				" free_returns=", free_returns, " through=", glides, " ticks=", Engine.get_physics_frames())
+				" free_returns=", free_returns, " branches=", branches, " through=", glides, " ticks=", Engine.get_physics_frames())
 	_hold([])
+	_expect(branches == 159, "not all branches have a skiable way home")
 	_expect(trips == (32 + 2) * 2 and glides == trips and denied == 11 and free_returns == 11, "incomplete crossing coverage")
 	for problem in failures:
 		push_error(problem)
@@ -50,6 +55,36 @@ func _shelf(room: Dictionary, target: String) -> PackedVector2Array:
 					and Book.Land.foot(edge, port.place.x).distance_to(port.place) < 2:
 				return edge
 	return PackedVector2Array()
+
+
+# Start on the longer approach. A line on the survey is not a return
+# unless the skier can focus it, cross and still stop by the other door.
+func _follow_standard(area: String, room: Dictionary) -> void:
+	var doors: Array = room.ports.filter(func(p): return p.get("homeward", false))
+	if doors.size() != 1:
+		failures.append(room.id + " should have one way home")
+		return
+	var port: Dictionary = doors[0]
+	label = room.id + " -> " + port.target
+	var rail := _shelf(room, port.target)
+	if rail.is_empty():
+		rail = room.ground
+	var x: float = port.place.x
+	var side := 1 if rail[-1].x - x > x - rail[0].x else -1
+	if not await _camp(area, room, x + side * 138, rail):
+		return
+	var gate = rider.get_parent().active.gates.get(port.target)
+	if not is_instance_valid(gate) or not gate.is_visible_in_tree() or gate.locked():
+		_miss("closed return")
+		return
+	var flag: Sprite2D = gate.get_node_or_null("RidgeStandard")
+	if port.deep:
+		_expect(not flag, label + " revealed a hidden entry")
+	elif not flag or not flag.is_visible_in_tree() or not flag.texture:
+		_miss("no visible flag on the free way back")
+		return
+	if await _ski_to(port.target) and await _cross(port.target):
+		branches += 1
 
 
 func _pair(area: String, book: Book, source: String, target: String, lock: String) -> void:
@@ -113,8 +148,8 @@ func _pass_below(area: String, room: Dictionary, rail: PackedVector2Array, way: 
 	return _miss("could not pass below the turnout")
 
 
-func _camp(area: String, room: Dictionary, x: float) -> bool:
-	var bed: Vector2 = room.origin + Book.Land.foot(room.ground, x)
+func _camp(area: String, room: Dictionary, x: float, rail := PackedVector2Array()) -> bool:
+	var bed: Vector2 = room.origin + Book.Land.foot(room.ground if rail.is_empty() else rail, x)
 	_hold([KEY_S])
 	GameManager.respawn_scene = "res://scenes/maps/%s.tscn" % area
 	GameManager.respawn_position = bed + Vector2.UP * 26

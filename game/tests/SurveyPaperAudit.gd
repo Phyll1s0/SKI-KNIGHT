@@ -78,6 +78,7 @@ func _run() -> void:
 			var included := height.any(func(item): return item.id == lane.id)
 			_expect(included == (lane.category == world.book.MAIN), "revealed a valley or missed public snow " + lane.id)
 		_check_folds(atlas._rooms, height)
+		_check_flags(world.book, atlas._rooms, height)
 		_check_retired_mouths(world, atlas)
 		_side_sheet(atlas, height, post)
 		atlas.close_map()
@@ -250,6 +251,26 @@ func _crosses(a: PackedVector2Array, b: PackedVector2Array, allow_ends := false)
 	return false
 
 
+func _check_flags(book, rooms: Array[Dictionary], height: Array[Dictionary]) -> void:
+	var backward := height.duplicate()
+	backward.reverse()
+	for room in rooms:
+		if room.trunk: continue
+		var expected := [room.id]
+		var here: Dictionary = book.routes[room.id]
+		while here.category != book.MAIN and expected.size() <= 3:
+			var signs: Array = here.ports.filter(func(p): return p.get("homeward", false))
+			if signs.size() != 1: break
+			here = book.routes[signs[0].target]
+			expected.append(here.id)
+		var route := Paper.rejoin(rooms, room.id, backward)
+		_expect(route.size() >= 2 and book.routes[route[-1].id].category == book.MAIN,
+			"lost the route from " + room.id)
+		# A discovered shortcut may be shorter than the public trail.
+		_expect(route.size() < expected.size() or route.map(func(r): return r.id) == expected,
+			"paper disagrees with the flag at " + room.id)
+
+
 func _one_way() -> void:
 	var root := Paper._point("root", Vector2(100, 45))
 	var side := Paper._point("landing", Vector2(30, 200))
@@ -273,6 +294,17 @@ func _one_way() -> void:
 	_expect(linked.size() == 3 and MapInk.paths(linked).size() == 2 and linked[1].id == "shaft",
 			"draw only the actual, usable connection")
 	_expect(side.exits.size() == 3 and root.exits.size() == 1, "never rewrite ink to make an exit")
+	var lamp := Paper._point("lamp", Vector2(50, 60))
+	side.exits.append({"target_room": "lamp", "homeward": true})
+	lamp.exits.append({"target_room": "root", "homeward": true})
+	_expect(Paper.rejoin(ink, "landing", ridge)[1].id == "shaft", "unseen flag cannot reveal the lamp")
+	ink.append(lamp)
+	_expect(Paper.rejoin(ink, "landing", ridge)[1].id == "lamp", "follow the known flag on a tie")
+	lamp.exits[0].unlock_flag = "audit_closed_shaft"
+	_expect(Paper.rejoin(ink, "landing", ridge)[1].id == "shaft", "a flag cannot bypass a lock")
+	lamp.exits[0].erase("unlock_flag")
+	side.exits[0].erase("unlock_flag")
+	_expect(Paper.rejoin(ink, "landing", ridge).size() == 2, "still prefer a shorter unlocked path")
 
 
 func _check_span(all: Array[Dictionary], ridge: Array[Dictionary], zone: String) -> void:

@@ -149,13 +149,20 @@ func _ride_patrol(scene: String, entry_x := 0) -> bool:
 	_expect(GameManager.has_story_flag("post_sled_runner") and not GameManager.has_story_flag("post_sled_away"),
 		"keep the runner without mending the sled")
 	if not await _glide("post_yard", KEY_A): return false
+	var silk: Sprite2D = post.active.dispatch_flag
+	_expect(silk != null and silk.get_parent() == post.active.marks.post_sled_away.main
+		and silk.is_visible_in_tree(), "the runner points back to the empty sled")
 	if resume:
 		var sill := rider.position
 		await _frames(180)
 		_expect(rider.position.distance_to(sill) < 3.0, "no downhill drift at the shop return")
 	await trip.use("post_sled_away")
 	if trip.failed: return false
+	_expect(silk != null and silk.get_parent() == post.active.dispatch, "the departing sled kept its flag")
 	if not await _resume_post("post_yard", "post_sled_away"): return false
+	silk = post.active.dispatch_flag
+	_expect(silk != null and silk.is_visible_in_tree() and silk.get_parent() == post.active.dispatch
+		and not post.active.gates.timber_cut.has_node("RidgeStandard"), "one marked exit after dispatch")
 	if not await _relay(): return false
 	if not await _glide("east"): return false
 	return await _arrive("GlacierMaze")

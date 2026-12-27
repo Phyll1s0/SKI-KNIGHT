@@ -356,20 +356,32 @@ static func paths(rooms: Array[Dictionary]) -> Array[Dictionary]:
 static func route(rooms: Array[Dictionary], start: String, goal: String) -> Array[String]:
 	var index := {}
 	for room in rooms: index[room.id] = room
-	if not index.has(start) or not index.has(goal): return []
-	var parent := {}
-	parent[start] = ""
+	if not index.has(goal): return []
+	return nearest(index, start, {goal: true})
+
+
+# One breadth-first search for the whole ridge. In a tie follow the same
+# cloth the skier sees on the snow, regardless of the atlas drawing order.
+static func nearest(index: Dictionary, start: String, goals: Dictionary) -> Array[String]:
+	if not index.has(start) or goals.is_empty(): return []
+	var parent := {start: ""}
 	var queue := [start]
-	while not queue.is_empty():
-		var id: String = queue.pop_front()
-		if id == goal: break
-		for exit in index[id].exits:
-			var to: String = exit.target_room
-			if not index.has(to) or parent.has(to) or exit.has("destination_scene") or locked(exit): continue
-			parent[to] = id
-			queue.append(to)
+	var cursor := 0
+	var goal := ""
+	while cursor < queue.size():
+		var id: String = queue[cursor]
+		cursor += 1
+		if goals.has(id):
+			goal = id
+			break
+		for marked in [true, false]:
+			for exit in index[id].exits:
+				if exit.get("homeward", false) != marked: continue
+				var to: String = exit.target_room
+				if not index.has(to) or parent.has(to) or exit.has("destination_scene") or locked(exit): continue
+				parent[to] = id
+				queue.append(to)
 	var result: Array[String] = []
-	if not parent.has(goal): return result
 	while goal != "":
 		result.push_front(goal)
 		goal = parent[goal]
