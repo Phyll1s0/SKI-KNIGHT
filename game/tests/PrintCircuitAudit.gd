@@ -20,6 +20,7 @@ var source := ""
 var original := 0
 var next_mark := 0
 var brakes := 0
+var approach_shift := 0
 
 
 func _run() -> void:
@@ -27,7 +28,12 @@ func _run() -> void:
 		get_tree().quit(2)
 		return
 	TrailOptions.values.titles = false
-	use_pad = OS.get_cmdline_user_args().has("controller")
+	var args := OS.get_cmdline_user_args()
+	use_pad = args.has("controller")
+	if args.has("before-mark"):
+		approach_shift = -10
+	elif args.has("after-mark"):
+		approach_shift = 10
 	var blank := SaveSystem.capture_progress().duplicate(true)
 	get_tree().current_scene = null
 	var finished := 0
@@ -44,7 +50,7 @@ func _run() -> void:
 		push_error(problem)
 	if failures.is_empty():
 		print("PRINT_CIRCUIT_AUDIT_OK routes=", finished, " contacts=", print_contacts,
-				" brakes=", brakes, " actions=", used, " controller=", use_pad)
+				" brakes=", brakes, " actions=", used, " controller=", use_pad, " shift=", approach_shift)
 	get_tree().quit(int(not failures.is_empty()))
 
 
@@ -69,6 +75,12 @@ func _round_trip(outside: String, id: String, descent: int) -> bool:
 		# Start nearer the lip on the ore chutes with chapter equipment.
 		steps[2][0] = 10328
 		steps[3][0] = 9560
+	# Vary only the approach targets. Check the same marked edges and
+	# brake on the same shelves, including the one-way joints near props.
+	if approach_shift != 0:
+		for step in steps:
+			if step is Array:
+				step[0] += approach_shift * step[1]
 	next_mark = 0
 	var hp := GameManager.player_hp
 	if not await _ride_print(area, room, steps, 580 if chapter == 1 else 700):

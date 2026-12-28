@@ -137,6 +137,10 @@ def main():
         for name in SWITCHBACK_PADS:
             if any(test.stem == name for test in tests):
                 cases.append((f"{name} (controller)", [f"res://tests/{name}.tscn", "--", "controller"]))
+        if any(test.stem == "PrintCircuitAudit" for test in tests):
+            scene = "res://tests/PrintCircuitAudit.tscn"
+            cases.append(("PrintCircuitAudit (before mark)", [scene, "--", "before-mark"]))
+            cases.append(("PrintCircuitAudit (after mark, controller)", [scene, "--", "controller", "after-mark"]))
         if any(test.stem == "MailCoachAudit" for test in tests):
             cases.append(("MailCoachAudit (keyboard)", ["res://tests/MailCoachAudit.tscn", "--", "keyboard"]))
         if any(test.stem == "CourseRunAudit" for test in tests):
@@ -171,8 +175,8 @@ def main():
             for fps in rates:
                 title = f"{label} ({fps} fps)" if len(rates) > 1 else label
                 limit = 470000 if "Journey" in label or label.startswith(("Homecoming", "PassExtension")) else 42000
-                if label in ("RidgeFloorAudit", "HighLineAudit", "PostRunAudit", "SpineWeaveAudit", "FoldedPassAudit",
-                             "PrintCircuitAudit", "PrintCircuitAudit (controller)"):
+                if label.startswith("PrintCircuitAudit") or label in (
+                        "RidgeFloorAudit", "HighLineAudit", "PostRunAudit", "SpineWeaveAudit", "FoldedPassAudit"):
                     limit = 125000
                 if label.startswith("FirstAscent") or label == "CanopyAudit":
                     limit = 165000
