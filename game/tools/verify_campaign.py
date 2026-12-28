@@ -10,7 +10,13 @@ import sys
 import tempfile
 
 GAME = Path(__file__).resolve().parents[1]
+SWITCHBACKS = ("PrintSlope", "Outcrop", "Afterlight", "AfterlightAlbum", "PrintCircuit",
+               "MoonFan", "IceRead", "PrintMap", "PlateRibbon", "VillageEchoes", "Pairing")
+SWITCHBACK_PADS = ("AfterlightAudit", "PrintCircuitAudit", "MoonFanAudit", "IceReadAudit")
+SWITCHBACK_RATES = (*SWITCHBACK_PADS, "PrintSlopeAudit", "AfterlightAlbumAudit", "PrintMapAudit",
+                    "PlateRibbonAudit", *(f"{name} (controller)" for name in SWITCHBACK_PADS))
 SUITES = {
+    "switchbacks": SWITCHBACKS,
     "audio": ("VisualAudio", "KeeperChamber", "TrailRetry", "ScoreExit"),
     "journeys": ("Homecoming", "GrandTour"),
     "flow": ("CampaignLifecycle", "CampaignRoute", "MapGateFlow", "TrailStation", "FieldFolio", "PackLedger", "RefitJourney", "Achievements", "Homecoming",
@@ -22,7 +28,7 @@ SUITES = {
              "TraverseNetwork", "SideContour", "Canopy", "WaterSteps", "KiteLofts", "OreStair", "StarReflections",
              "InstrumentPass", "OrchardDraft", "TideBalance", "ThreadShuttle", "ReedBreath", "WindWall",
              "LastLantern", "GlassRun", "CrosswindMill", "AfterimagePool",
-             "SurveyRolls", "SurveyPaper", "SpineWeave", "SpineAccess", "ReturnTrain", "FastView", "ShiftCage", "OuterReturns", "FoldedPass", "DriveRelay", "PrintSlope", "Outcrop", "Afterlight", "AfterlightAlbum"),
+             "SurveyRolls", "SurveyPaper", "SpineWeave", "SpineAccess", "ReturnTrain", "FastView", "ShiftCage", "OuterReturns", "FoldedPass", "DriveRelay", *SWITCHBACKS),
     "animation": ("VisualAudio", "Blade", "EnemyState", "RiderRecovery", "LatePatrol",
                   "RegionalRoster", "BodyContact", "AlpineDuel", "FoundryCombat", "Workshop", "MotionContinuity", "FastView"),
 }
@@ -124,8 +130,9 @@ def main():
                           ["res://tests/HomecomingAudit.tscn", "--", "keyboard", "retry", "lifts"]))
         if any(test.stem == "GrandTourAudit" for test in tests):
             cases.append(("GrandTourAudit (controller)", ["res://tests/GrandTourAudit.tscn", "--", "controller"]))
-        if any(test.stem == "AfterlightAudit" for test in tests):
-            cases.append(("AfterlightAudit (controller)", ["res://tests/AfterlightAudit.tscn", "--", "controller"]))
+        for name in SWITCHBACK_PADS:
+            if any(test.stem == name for test in tests):
+                cases.append((f"{name} (controller)", [f"res://tests/{name}.tscn", "--", "controller"]))
         if any(test.stem == "MailCoachAudit" for test in tests):
             cases.append(("MailCoachAudit (keyboard)", ["res://tests/MailCoachAudit.tscn", "--", "keyboard"]))
         if any(test.stem == "CourseRunAudit" for test in tests):
@@ -150,8 +157,7 @@ def main():
                            "StarReflectionsAudit", "InstrumentPassAudit", "OrchardDraftAudit", "TideBalanceAudit",
                            "ThreadShuttleAudit", "ReedBreathAudit", "WindWallAudit",
                            "LastLanternAudit", "GlassRunAudit", "CrosswindMillAudit", "AfterimagePoolAudit", "ShiftCageAudit", "OuterReturnsAudit",
-                           "FoldedPassAudit", "DriveRelayAudit", "PrintSlopeAudit",
-                           "AfterlightAudit", "AfterlightAudit (controller)", "AfterlightAlbumAudit"):
+                           "FoldedPassAudit", "DriveRelayAudit", *SWITCHBACK_RATES):
                 rates = (60, 8, 120)
             elif label.startswith(("CourseRunAudit", "PostRunAudit", "FoothillSnowAudit", "UpperSnowfieldsAudit",
                                    "GallerySnowAudit", "CanopyAudit")):
@@ -161,7 +167,8 @@ def main():
             for fps in rates:
                 title = f"{label} ({fps} fps)" if len(rates) > 1 else label
                 limit = 470000 if "Journey" in label or label.startswith(("Homecoming", "PassExtension")) else 42000
-                if label in ("RidgeFloorAudit", "HighLineAudit", "PostRunAudit", "SpineWeaveAudit", "FoldedPassAudit"):
+                if label in ("RidgeFloorAudit", "HighLineAudit", "PostRunAudit", "SpineWeaveAudit", "FoldedPassAudit",
+                             "PrintCircuitAudit", "PrintCircuitAudit (controller)"):
                     limit = 125000
                 if label.startswith("FirstAscent") or label == "CanopyAudit":
                     limit = 165000
