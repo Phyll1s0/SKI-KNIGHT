@@ -738,6 +738,10 @@ func travel_rescue_passage(at: Vector2) -> void:
 		_finish_depth_passage()
 	_place_in_passage(at)
 
+func hold_at_station() -> void:
+	# A restored stop has no lift animation to apply the station brake.
+	_station_brake = true
+
 func face_passage_exit(left: bool) -> void:
 	_facing = -1 if left else 1
 	_visuals.face(left)

@@ -105,6 +105,14 @@ func _ready() -> void:
 	if not is_instance_valid(active):
 		_player.travel_rescue_passage($DefaultSpawn.position)
 		_refresh_room_membership()
+	# The white corridor opens onto a slope. A cold load skips the
+	# passage finish, so stop only at its doorstep until the rider steers.
+	if SceneManager.get_spawn_point_name() == SceneManager.SAVE_RESPAWN_POINT \
+			and is_instance_valid(active) and active.route.id == "moon_eye" \
+			and GameManager.has_story_flag("home_reflection") and active.gates.has("drift_quiet"):
+		var door: Node2D = active.gates.drift_quiet
+		if door.global_position.distance_to(_player.global_position) <= 90.0:
+			_player.hold_at_station()
 	_adjust_view()
 	if encounter_chapter == 4:
 		add_child(preload("res://scripts/patrol/PitLamp.gd").new())
