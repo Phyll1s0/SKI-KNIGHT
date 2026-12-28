@@ -156,6 +156,7 @@ const LINES := {
 
 
 static func lay(room: Dictionary) -> void:
+	preload("res://scripts/patrol/HighLines.gd").fit_snow_fan(room)
 	for craft in PASSES.get(room.chapter, []) + CROSSINGS.get(room.chapter, []):
 		craft.lay(room)
 	if PARCELS.has(room.id):
@@ -192,6 +193,8 @@ static func weave(book) -> void:
 
 
 static func dress(wing) -> void:
+	if wing.route.has("snow_fan"):
+		_dress_fan(wing, wing.route.snow_fan)
 	var chapter: int = wing.route.chapter
 	for craft in PASSES.get(chapter, []) + CROSSINGS.get(chapter, []):
 		craft.dress(wing)
@@ -350,3 +353,29 @@ static func _fit_parcel(wing, post: Dictionary) -> void:
 		bench.sack = Goods.at(wing, Goods.BAG, foot + Vector2.DOWN * 3, 42, -1)
 		bench.sack.name = "WaitingParcel"
 		bench.sack.visible = bench.taken and not GameManager.has_story_flag(post.service)
+
+
+# The letter at Star Station mentions a child's little skid marks.
+# Cut the same three bars into the two approaches. Only the outer bank
+# carries powder. A turn on the bars still leads to the original step.
+static func _dress_fan(wing, fan: Dictionary) -> void:
+	var bank: PackedVector2Array = fan.outer
+	_strip(wing, bank, Patch.POWDER, 22, 22)
+	var marks := Node2D.new()
+	marks.name = "BrakeMarks"
+	marks.position = Land.foot(fan.shelf, fan.lip.x - 128.0 * fan.way)
+	marks.z_index = -2
+	marks.draw.connect(func() -> void:
+		for i in 3:
+			var cut := PackedVector2Array()
+			var span := 8.0 + 1.6 * i
+			var center: float = marks.position.x - fan.way * (2 - i) * 30.0
+			for j in 5:
+				var t := j * 0.25
+				var x: float = center + fan.way * (2.0 * t - 1.0) * span
+				var snow := Land.foot(fan.shelf, x) - marks.position
+				cut.append(snow + Vector2.DOWN * (1.0 + 6.5 * t + sin(PI * t) * 1.8))
+			marks.draw_polyline(cut, Color("#345172dc"), 3.4, true)
+			marks.draw_polyline(Transform2D(0, Vector2.DOWN * 2) * cut, Color("#f5ffff"), 1.9, true)
+	)
+	wing.add_child(marks)

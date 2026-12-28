@@ -2,6 +2,7 @@ extends "res://scripts/systems/PlatePass.gd"
 
 # The route is continuous across galleries. The rail, snow skin, piers and map
 # use the same surveyed coordinates, including sloped upper landings.
+const BAY_WIDTH := 750.0
 const PARTS := preload("res://assets/generated/foregrounds/survey_stations.webp")
 const HOIST := preload("res://scenes/systems/CableCar.tscn")
 const COLD := preload("res://scripts/effects/ColdGlass.gdshader")
@@ -51,8 +52,9 @@ func _process(_dt: float) -> void:
 	sky.scale = Vector2.ONE*ratio
 	sky.position = center + (Vector2(0.5,0.5)-slide.clamp(Vector2.ZERO,Vector2.ONE))*(size*ratio-span-Vector2(8,8))
 
-func _rail(id: String, points: Array, tile: int, split := 750.0) -> PackedVector2Array:
-	var edge := _shelf(id,points)
+func _rail(id: String, points: Array, tile: int, split := BAY_WIDTH,
+		min_margin := 1.0) -> PackedVector2Array:
+	var edge := _shelf(id, points, min_margin)
 	var length := edge[-1].x-edge[0].x
 	var bays := ceili(length/split)
 	var tiers := _tier_banks(edge)

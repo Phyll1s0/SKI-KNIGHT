@@ -71,6 +71,7 @@ static func install(hill) -> void:
 	var plan: Dictionary = hill.route.exposure
 	var index := Art.KEYS.find(hill.route.id)
 	assert(index >= 0 and Art.FLAGS[index] == plan.plate.replace("plate_", "afterlight_"))
+	preload("res://scripts/patrol/PrintTracks.gd").lay(hill)
 	for first: bool in [true, false]:
 		var shelf := new()
 		shelf.act = index
