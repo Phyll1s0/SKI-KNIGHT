@@ -93,23 +93,24 @@ func _count(source: Dictionary, keys: Array) -> int:
 
 
 func measure(data: Dictionary) -> Dictionary:
-	var flags := _dict(data.get("story_flags"))
-	if data.has("evolution_count"):
-		flags = flags.duplicate()
-		for key in SaveSystem.legacy_keeper_flags(data):
-			flags[key] = true
+	# Backfill is permanent. Accept the same switches as Continue, including old 0/1 saves.
+	var flags := SaveSystem.saved_flags(data.get("story_flags"))
+	for key in SaveSystem.legacy_keeper_flags(data):
+		flags[key] = true
 	var entries := _dict(_dict(data.get("story_log")).get("entries"))
 	var found := _dict(data.get("discovered_rooms"))
 	var equipment := _dict(data.get("equipment_progress"))
 	var worn := _dict(data.get("equipment"))
 	var unlocked: Variant = _dict(data.get("snow_oaths")).get("unlocked")
+	if unlocked is Dictionary:
+		unlocked = SaveSystem.saved_flags(unlocked)
 	var oath_count := 0
 	for oath in SnowOathManager.OATH_ORDER:
 		if (unlocked is Array and unlocked.has(oath)) or (unlocked is Dictionary and unlocked.get(oath, false)):
 			oath_count += 1
 	var visited := 0
 	for path in rooms:
-		visited += _count(_dict(found.get(path)), rooms[path])
+		visited += _count(SaveSystem.saved_flags(found.get(path)), rooms[path])
 	var bound := 0
 	for key in pages:
 		var entry := _dict(entries.get(key))
@@ -133,14 +134,14 @@ func measure(data: Dictionary) -> Dictionary:
 		"oaths": Vector2i(oath_count, SnowOathManager.OATH_ORDER.size()),
 		"gear": Vector2i(equipped, GEAR.size()),
 		"refits": Vector2i(upgraded, upgrades),
-		"skills": Vector2i(_count(_dict(data.get("skills")), SKILLS), SKILLS.size()),
+		"skills": Vector2i(_count(SaveSystem.saved_flags(data.get("skills")), SKILLS), SKILLS.size()),
 		"home": Vector2i(int(cleared), 1),
 		"compasses": Vector2i(_count(flags, COMPASSES), COMPASSES.size()),
 		"excursions": Vector2i(_count(flags, Mountain.INSCRIPTIONS.keys()), Mountain.INSCRIPTIONS.size()),
 		"bells": Vector2i(_count(flags, BELLS), BELLS.size()),
 	}
 	for key in KEEPERS + ["armored_bear_hidden_challenge_complete", "moon_song_returned"]:
-		marks[key] = Vector2i(int(bool(flags.get(key, false))), 1)
+		marks[key] = Vector2i(int(flags.get(key, false)), 1)
 	# A legacy negative is a page, not proof of having fought the echo or used the shutter.
 	var clear: bool = flags.get("white_night_echo",false) and flags.get("final_boss_defeated",false)
 	marks.ending_lamps = Vector2i(int(cleared and flags.get("ending_lamps",false)),1)

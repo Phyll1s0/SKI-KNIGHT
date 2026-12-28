@@ -1,5 +1,23 @@
 extends "res://tests/SpineWeaveAudit.gd"
 
+# Local coordinates must stay compatible with a berth saved before the
+# extra steps. Width and rise are measured from one snow edge to the next.
+const STATIONS := {
+	"wind_vane_room": [463, 436], "storm_walk": [463, 436],
+	"ladle_yard": [419, 409], "strike_walk": [419, 409],
+	"last_orbit": [421, 399], "east_eye": [365, 343],
+}
+const STAIRS := {
+	"wind_vane_room": [Vector2(144, 52), Vector2(172, 19)],
+	"storm_walk": [Vector2(168, 25), Vector2(140, 59)],
+	"last_orbit": [Vector2(170, 41), Vector2(154, 83)],
+	"east_eye": [Vector2(146, 94), Vector2(138, 65)],
+}
+
+var upper_catches := 0
+var mine_steps := 0
+
+
 # The final two keyways must turn away an untrained skier first. Only
 # then supply the missing part to test the crossing and its reverse.
 func _run() -> void:
@@ -18,6 +36,7 @@ func _run() -> void:
 					await _turn(area, book, room, gate)
 	_hold([])
 	_expect(trips == 9 and denied == 2, "missing hairpin tests: %d" % trips)
+	_expect(upper_catches == 4 and mine_steps == 6, "missing upper catches or mine landings")
 	for problem in failures:
 		push_error(problem)
 	if failures.is_empty():
@@ -40,8 +59,110 @@ func _recall_post(guide, room: Dictionary) -> bool:
 	return not guide.failed
 
 
-func _missed_lip(guide, room: Dictionary) -> bool:
+func _profile(room: Dictionary) -> bool:
+	if not STATIONS.has(room.id): return true
 	var trace: Dictionary = room.switchback
+	var edge: float = room.width if trace.side > 0 else 0.0
+	var station: Array = STATIONS[room.id]
+	var high := Vector2(edge - trace.side * 1670, station[0])
+	var door := Vector2(edge - trace.side * 2140, station[1])
+	if trace.high.distance_to(high) > 0.5 or trace.door.distance_to(door) > 0.5 \
+			or absf(trace.low.x - high.x) > 0.5 or trace.middle.is_empty():
+		return _miss("lost a station or the intermediate ledge")
+	for dx in [-100, 100]:
+		if absf(Book.Land.foot(trace.far, high.x + dx).y - high.y) > 0.5 \
+				or absf(Book.Land.foot(room.ground, high.x + dx).y - trace.low.y) > 0.5:
+			return _miss("tilted cable landing")
+	if room.id in ["wind_vane_room", "storm_walk", "last_orbit"]:
+		var kind := "rise" if room.id == "storm_walk" else "bell"
+		var count := 0
+		for post in rider.get_parent().active.activities:
+			if post.kind != kind: continue
+			var gap := absf(post.pos.x - trace.low.x)
+			if gap > 400: continue
+			if gap < 170 or not is_instance_valid(post.obj) or absf(post.obj.position.x - post.pos.x) > 1:
+				return _miss("bell obscures the car or lost its hook")
+			count += 1
+			print("TURN_BELL ", label, " kind=", kind, " pos=", post.pos, " gap=", gap)
+		if count != 1: return _miss("lost the playable bell by the return station")
+	if trace.down: return not STAIRS.has(room.id)
+	var rail: Array[PackedVector2Array] = [trace.near, trace.middle, trace.far]
+	for i in 2:
+		var lip: Vector2 = rail[i][0 if trace.side > 0 else -1]
+		var next: Vector2 = rail[i+1][-1 if trace.side > 0 else 0]
+		var step := Vector2(absf(next.x - lip.x), lip.y - next.y)
+		if step != STAIRS[room.id][i]:
+			return _miss("changed jump %d at %s" % [i + 1, lip])
+	for point: Vector2 in trace.recovery:
+		if point.y - high.y < 170 or absf(point.x - high.x) < 120:
+			return _miss("catch rail can reach the gate or obstruct the lift")
+	if room.id in ["wind_vane_room", "storm_walk"]:
+		return _abbey_runout(room)
+	return true
+
+
+func _abbey_runout(room: Dictionary) -> bool:
+	var trace: Dictionary = room.switchback
+	var catchment: PackedVector2Array = trace.recovery
+	var tail := catchment[0 if trace.side > 0 else -1]
+	# Test every vertex of either piecewise-linear profile. The new
+	# downhill runout must not become a stepping stone from the valley.
+	for point: Vector2 in catchment + room.ground:
+		if point.x < catchment[0].x or point.x > catchment[-1].x: continue
+		if Book.Land.foot(room.ground, point.x).y - Book.Land.foot(catchment, point.x).y < 160:
+			return _miss("valley can jump straight onto the runout")
+	# A skier slipping off the end can travel towards the winch and door.
+	var bottom: PackedVector2Array = room.ground
+	var span := PackedVector2Array([tail, trace.door])
+	for point: Vector2 in bottom + span:
+		if (point.x - tail.x) * trace.side > 0 or (point.x - trace.door.x) * trace.side < 0:
+			continue
+		if Book.Land.foot(bottom, point.x).y - tail.y > 298:
+			return _miss("unsafe fall beyond the recovery tail")
+	return true
+
+
+func _on_bank(room: Dictionary, rail: PackedVector2Array) -> bool:
+	var foot: Vector2 = rider.position - room.origin + BOOTS
+	return rider.is_on_floor() and GameManager.current_room_id == room.id \
+			and foot.x >= rail[0].x and foot.x <= rail[-1].x \
+			and absf(foot.y - Book.Land.foot(rail, foot.x).y) < 8
+
+
+# In addition to the uninterrupted descent and reload, take the short
+# line off each lamp at walking speed. Inspect the very first landing.
+func _stepped_descent(guide, room: Dictionary) -> bool:
+	var trace: Dictionary = room.switchback
+	var hp := GameManager.player_hp
+	var rails: Array[PackedVector2Array] = [trace.far, trace.middle, trace.near, room.ground]
+	for i in 3:
+		var lip: Vector2 = rails[i][-1 if trace.side > 0 else 0]
+		await guide.coast(lip.x - trace.side * 58)
+		if guide.failed or not _on_bank(room, rails[i]):
+			return _miss("missed the approach to drop %d" % (i + 1))
+		_hold([KEY_D if trace.side > 0 else KEY_A])
+		var air := false
+		for tick in 120:
+			await _frames(1)
+			if not rider.is_on_floor():
+				air = true
+			elif air:
+				break
+		var foot: Vector2 = rider.position - room.origin + BOOTS
+		if not air or not _on_bank(room, rails[i+1]) or GameManager.player_hp != hp \
+				or foot.y - lip.y < 65 or foot.y - lip.y > 280:
+			return _miss("wrong first contact on drop %d at %s" % [i + 1, foot])
+		mine_steps += 1
+		print("TURN_DROP ", label, " step=", i + 1, " fall=", foot.y - lip.y, " boots=", foot)
+		_hold([KEY_S])
+		await _frames(12)
+	await guide.coast(trace.heel.x, 64)
+	return not guide.failed and _on_bank(room, room.ground)
+
+
+func _missed_lip(guide, room: Dictionary, second := false) -> bool:
+	var trace: Dictionary = room.switchback
+	var hp := GameManager.player_hp
 	await guide.coast(trace.heel.x)
 	if guide.failed: return false
 	_hold([KEY_SPACE])
@@ -51,6 +172,11 @@ func _missed_lip(guide, room: Dictionary) -> bool:
 		await _frames(1)
 		if rider.is_on_floor(): break
 	var rim: Vector2 = trace.near[0 if trace.side > 0 else -1]
+	if second:
+		await guide._crest_step(rider.get_parent().active, trace.side, rim, trace.middle)
+		if guide.failed or not _on_bank(room, trace.middle) or GameManager.has_story_flag(trace.flag):
+			return _miss("first leap missed the middle bank or opened the lift")
+		rim = trace.middle[0 if trace.side > 0 else -1]
 	await guide.coast(rim.x + trace.side * 56)
 	if guide.failed: return false
 	if trace.glaze:
@@ -70,9 +196,15 @@ func _missed_lip(guide, room: Dictionary) -> bool:
 	var depth := foot.y - rim.y
 	if not air or not rider.is_on_floor() or depth < 85 or depth > 218 or GameManager.has_story_flag(trace.flag):
 		return _miss("unguarded drop from %s" % rim)
-	print("TURN_CATCH ", label, " fall=", depth, " boots=", foot)
+	if not _on_bank(room, trace.recovery) or GameManager.player_hp != hp:
+		return _miss("wrong recovery bank or damage at %s" % foot)
+	print("TURN_CATCH ", label, " fall=", depth, " boots=", foot, " second=", second)
 	await guide.coast(trace.heel.x)
-	return not guide.failed
+	if guide.failed or not _on_bank(room, room.ground) or GameManager.player_hp != hp \
+			or GameManager.has_story_flag(trace.flag):
+		return _miss("lost the retry at the foot of the wind column")
+	if second: upper_catches += 1
+	return true
 
 
 # Keep one continuous direction from the lower slope through take-off.
@@ -152,6 +284,7 @@ func _turn(area: String, book: Book, room: Dictionary, gate: Dictionary) -> void
 	if trace.down:
 		if not await _camp(area, other, mate.x - trace.side * 111.0): return
 		if not await _ski_to(room.id) or not await _cross(room.id): return
+		if not _profile(room): return
 		_expect(not GameManager.has_story_flag(trace.flag), label + " opens on entry")
 		if (rider._facing > 0) != (trace.side > 0):
 			_miss("facing the high wall")
@@ -162,6 +295,7 @@ func _turn(area: String, book: Book, room: Dictionary, gate: Dictionary) -> void
 	else:
 		if not await _lean_into_wall(area, room): return
 		if not await _camp(area, room, trace.low.x): return
+		if not _profile(room): return
 		_hold([KEY_S])
 		await _frames(90)
 		if GameManager.has_story_flag(trace.flag) or rider.position.y - room.origin.y < trace.low.y - 38:
@@ -169,6 +303,7 @@ func _turn(area: String, book: Book, room: Dictionary, gate: Dictionary) -> void
 			return
 		guide.attach(self, false)
 		if not trace.mail and not await _missed_lip(guide, room): return
+		if STAIRS.has(room.id) and not await _missed_lip(guide, room, true): return
 		await guide.climb_turn(trace)
 		if guide.failed: return
 		if trace.mail and not await _recall_post(guide, room): return
@@ -198,5 +333,6 @@ func _turn(area: String, book: Book, room: Dictionary, gate: Dictionary) -> void
 	await guide.coast(trace.door.x)
 	if guide.failed or not await _cross(other.id) or not await _cross(room.id): return
 	_expect(GameManager.player_hp == hp, label + " unsafe descent")
-	trips += 1
 	print("TURN_BERTH ", label, " boots ", rider.position + BOOTS - room.origin, " stored ", trace.flag)
+	if trace.down and not await _stepped_descent(guide, room): return
+	trips += 1

@@ -39,9 +39,11 @@ var _panning := false
 var _view := Transform2D.IDENTITY
 var _home := ""
 var _centers := {}
+var _station_hits := {}
 var _hover := ""
 var _exit_pin := Vector2.INF
 var _clicked_pin := false
+var _clicked_room := ""
 
 var _rooms: Array[Dictionary] = []
 var _scene_path := ""
@@ -108,6 +110,7 @@ func open_map() -> void:
 		_refresh_step()
 	_hover = ""
 	_clicked_pin = false
+	_clicked_room = ""
 	_exit_pin = Vector2.INF
 	_dragging = false
 	visible = true
@@ -329,13 +332,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _atlas.visible:
 		_atlas_input(event)
 		return
-	# In the chart B always goes back, even though it is also Interact on skis.
-	if event is InputEventJoypadButton and event.is_action_pressed("attack") and not event.is_action_pressed("open_map") \
-			and _follow_mouth(_near_gate):
-		get_viewport().set_input_as_handled()
-		return
+	# In the chart B always goes back, including after a binding swap.
 	if event.is_action_pressed("open_map") or KeybindManager.panel_back(event):
 		close_map()
+		get_viewport().set_input_as_handled()
+		return
+	var pad := event is InputEventJoypadButton or event is InputEventJoypadMotion
+	if pad and not _near_gate.is_empty() \
+			and event.is_action_pressed(_mouth_action()) and KeybindManager.fresh_press(event) \
+			and _follow_mouth(_near_gate):
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("minimap_zoom_in") or event.is_action_pressed("minimap_zoom_out"):
@@ -354,7 +359,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_pin.toggle()
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("interact") and not _near_gate.is_empty() and _follow_mouth(_near_gate):
+	if not pad and event.is_action_pressed("interact") and not _near_gate.is_empty() and _follow_mouth(_near_gate):
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("ui_accept"):
@@ -670,6 +675,14 @@ func _follow_mouth(entry: Dictionary) -> bool:
 	_hover = ""
 	return true
 
+# A swap can put Attack on B or a direction, which belong to navigation.
+# Use the displaced button when possible. These field shortcuts have no
+# other job on this sheet. The caption and the input must pick the same one.
+func _mouth_action() -> String:
+	return KeybindManager.panel_shortcut(["attack", "interact", "field_kit", "open_story_log",
+		"move_left", "move_right", "toggle_minimap", "open_pack"])
+
+
 func _draw_pair(blocked: Array[Rect2]) -> void:
 	var size := _map_canvas.size
 	var entry := {}
@@ -685,7 +698,7 @@ func _draw_pair(blocked: Array[Rect2]) -> void:
 	if entry.is_empty(): return
 	_near_gate = entry
 	var c := _map_canvas
-	var key := "X" if KeybindManager.input_device() == "gamepad" else KeybindManager.get_display_text("interact")
+	var key := KeybindManager.get_prompt_text(_mouth_action() if KeybindManager.input_device() == "gamepad" else "interact")
 	var hint := "%s  另一端" % key
 	var foot := Vector2(48, size.y-26)
 	c.draw_string_outline(_font,foot,hint,HORIZONTAL_ALIGNMENT_LEFT,-1,18,6,Color("#101820"))
@@ -767,6 +780,23 @@ func _exit_bearing(room: Dictionary, edge: Dictionary) -> Vector2:
 				return Vector2(signf(edge.position.x-other.position.x),-0.83).normalized()
 	return EXIT_DIRECTION.get(edge.direction,Vector2.RIGHT)
 
+# Stamps and the rider keep their pixel size when the room symbols shrink.
+# Reserve the same space for clicks that we already keep clear of captions.
+func _station_bounds(stops: Dictionary) -> Array[Rect2]:
+	var taken: Array[Rect2] = []
+	var ink_scale := CHART.symbol_scale(_view)
+	_station_hits.clear()
+	for id in _centers:
+		var space := Vector2(21,21) * ink_scale
+		if id == _home and _has_player:
+			space = space.max(Vector2(21,20))
+		elif stops.has(id):
+			space = space.max(Vector2(12 * stops[id].size() + 4, 18))
+		taken.append(Rect2(_centers[id] - space, space * 2))
+		_station_hits[id] = space.max(Vector2(22,22) * ink_scale)
+	return taken
+
+
 func _draw_full_map() -> void:
 	var rooms := _get_discovered_rooms()
 	_centers.clear()
@@ -827,15 +857,8 @@ func _draw_full_map() -> void:
 		var sites: Array = stops.get(marked, [])
 		sites.append("bookmark")
 		stops[marked] = sites
-	var taken: Array[Rect2] = []
 	var ink_scale := CHART.symbol_scale(_view)
-	var half := Vector2(21,21)*ink_scale
-	for id in _centers:
-		var space := half
-		if stops.has(id):
-			space = space.max(Vector2(12 * stops[id].size() + 4, 18))
-		if id==_home: space = space.max(Vector2(21,20))
-		taken.append(Rect2(_centers[id]-space,space*2))
+	var taken := _station_bounds(stops)
 	for link in links:
 		if link.locked:
 			var mid: Vector2 = _view*link.line[1].lerp(link.line[2],0.5)
@@ -1170,10 +1193,10 @@ func _at(point: Vector2) -> String:
 		if entry.rect.has_point(point): return entry.room
 	var hit := ""
 	var closest := INF
-	var half := Vector2(22,22) * CHART.symbol_scale(_view)
 	for id in _centers:
-		var d: Vector2 = (_centers[id]-point).abs()/half
-		if d.x <= 1.0 and d.y <= 1.0 and d.length_squared() < closest:
+		var half: Vector2 = _station_hits[id]
+		var d: Vector2 = (_centers[id]-point).abs()
+		if d.x <= half.x and d.y <= half.y and d.length_squared() < closest:
 			closest = d.length_squared()
 			hit = id
 	return hit
@@ -1234,7 +1257,10 @@ func _on_map_canvas_input(event: InputEvent) -> void:
 				_clicked_pin = false
 				_map_canvas.accept_event()
 				return
-			var id := _at(event.position)
+			# A successful first click may have recentered the chart between
+			# frames. The original station still owns this double click.
+			var id := _clicked_room if not _clicked_room.is_empty() and _clicked_room == _selected_room_id else _at(event.position)
+			_clicked_room = ""
 			if id != "" and select_room(id):
 				_change_zoom(SURVEY_ZOOM-_zoom)
 			else:
@@ -1246,6 +1272,7 @@ func _on_map_canvas_input(event: InputEvent) -> void:
 			_pressed = event.position
 			_panning = false
 			_clicked_pin = false
+			_clicked_room = ""
 		elif not _panning:
 			_clicked_pin = _hits_pin(_pressed) and _hits_pin(event.position)
 			if _clicked_pin:
@@ -1253,7 +1280,8 @@ func _on_map_canvas_input(event: InputEvent) -> void:
 			elif _follow_mouth(_mouth_at(event.position)):
 				_clicked_pin = true
 			else:
-				select_room(_at(event.position))
+				var room := _at(event.position)
+				if select_room(room): _clicked_room = room
 	elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN and _zoom <= 1.001 and _overview.visible:
 			_toggle_atlas()

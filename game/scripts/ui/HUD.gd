@@ -67,17 +67,22 @@ func _learn_turn(count: int) -> void:
 
 # Finish the current encounter instead of playing its wind-up over the thaw.
 func keeper_farewell(line: String, title: String, true_name := "") -> void:
-	var farewell := {"title": title, "line": line, "true_name": true_name}
+	replace_echo(line, title, true_name)
+
+# Repeated inspections can turn a page while the previous one is still
+# visible. Never discard dialogue from another speaker in the same room.
+func replace_echo(line: String, title: String, true_name := "") -> void:
+	var latest := {"title": title, "line": line, "true_name": true_name}
 	var turn := _waiting.size()
 	for i in range(_waiting.size() - 1, -1, -1):
 		if _waiting[i].title == title:
 			turn = i
 			_waiting.remove_at(i)
 	if _echo and _echo.speaker.text == title:
-		_waiting.push_front(farewell)
+		_waiting.push_front(latest)
 		_next_echo()
 	else:
-		_waiting.insert(turn, farewell)
+		_waiting.insert(turn, latest)
 		if not _echo:
 			_next_echo()
 

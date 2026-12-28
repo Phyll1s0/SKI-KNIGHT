@@ -54,3 +54,195 @@ static func turn(tower: Sprite2D, east := false) -> void:
 	start.finished.connect(func():
 		vane.create_tween().set_loops().tween_property(vane, "rotation", arc, 4.1).as_relative()
 	)
+
+
+const Letters := preload("res://scripts/patrol/PatrolLetters.gd")
+const REPLY_ART := {
+	"ash_sleeping": [FIRE, 72, "看炉门"], "winter_wax": [SAP, 62, "看蜡桶"],
+	"lamp_glove": [LAMP, 74, "看灯罩"], "pilot_signal": [SPOOL, 53, "看针脚"],
+	"spare_lining": [KITE, 53, "看毯角"], "strung_warp": [QUILT, 53, "看毯边"],
+	"handed_notes": [BAG, 55, "看封口"], "ore_tally": [BOX, 79, "看铜签"],
+	"two_poles": [SPYGLASS, 54, "看镜匣"], "dusk_light": [MOON, 78, "看刻线"],
+}
+
+
+# Use the same snow as the stop. Nine of these shelves have another
+# skiable line directly underneath them, including a door one step down.
+static func mount_replies(hill: Node2D) -> void:
+	for pair in Letters.REPLIES:
+		var paper: bool = hill.marks.has(pair.letter)
+		var key: String = pair.letter if paper else pair.work
+		if not hill.marks.has(key):
+			continue
+		var fixture = hill.marks[key]
+		var seat: Vector2 = fixture.data.place
+		var edge: PackedVector2Array = hill._support(seat)
+		var x := clampf(seat.x - 76.0, edge[0].x + 42, edge[-1].x - 42)
+		var reply := TrailReply.new()
+		reply.name = "TrailReply"
+		reply.position = hill._foot(edge, x)
+		var slope: Vector2 = hill._foot(edge, x + 27) - hill._foot(edge, x - 27)
+		reply.rotation = slope.angle()
+		reply.z_index = -1
+		reply.pair = pair
+		reply.lines = pair.paper if paper else pair.bench
+		reply.fixture = fixture
+		reply.rider = hill.rider
+		var piece: Array = REPLY_ART[key]
+		reply.body = at(reply, piece[0], Vector2.DOWN * bury(piece[0]), piece[1], -1)
+		reply.body.name = "Keepsake"
+		reply.get_node("PromptLabel").text = piece[2]
+		hill.add_child(reply)
+		return
+
+
+class TrailReply extends "res://scripts/systems/InteractionTarget.gd":
+	const INK := Color("#392631")
+	const PAPER := Color("#f4d69e")
+	const THREAD := Color("#b63a39")
+	const GOLD := Color("#eba950")
+	const LIGHT := Color("#fff7cb")
+	var fixture
+	var rider: CharacterBody2D
+	var body: Sprite2D
+	var pair: Dictionary
+	var lines: Array
+	var found := false
+	var worked := false
+
+	func _init() -> void:
+		var prompt := Label.new()
+		prompt.name = "PromptLabel"
+		add_child(prompt)
+		collision_layer = 0
+		collision_mask = 0
+
+	func _ready() -> void:
+		GameManager.story_flag_changed.connect(_changed)
+		_refresh()
+
+	func _changed(flag: String, _active: bool) -> void:
+		if flag == pair.work or flag == pair.letter or flag == StoryLogManager.get_read_flag(pair.letter):
+			_refresh()
+
+	func _refresh() -> void:
+		found = GameManager.has_story_flag(pair.letter) or StoryLogManager.is_read(pair.letter)
+		worked = GameManager.has_story_flag(pair.work)
+		body.modulate = Color.WHITE if worked else Color("#96a4bd")
+		if fixture.data.flag == "ash_sleeping":
+			# Leave the cold bowl, including its feet, when the wick is out.
+			var cut: Rect2 = DETAIL[FIRE]
+			if not worked:
+				cut = Rect2(cut.position + Vector2.DOWN * 147, cut.size - Vector2.DOWN * 147)
+			body.region_rect = cut
+			body.offset = Vector2.UP * cut.size.y * 0.5
+		queue_redraw()
+
+	func detail() -> String:
+		if not found and not worked:
+			return ""
+		return lines[int(found) + 2 * int(worked) - 1]
+
+	func can_focus() -> bool:
+		if not (found or worked) or not is_instance_valid(rider) or not rider.is_on_floor():
+			return false
+		if absf(rider.velocity.x) > 100.0 or rider.is_traversing_depth() or fixture.can_focus():
+			return false
+		var gap := rider.global_position - global_position
+		return absf(gap.x) <= 70 and absf(gap.y + 25) <= 39 and within_reach(rider, 85.0)
+
+	func focus_penalty() -> float:
+		return 180.0
+
+	func use_focused() -> void:
+		if can_focus():
+			InteractionFocus.observe(self, detail())
+
+	func _star(at: Vector2, radius: float, color: Color) -> void:
+		var points := PackedVector2Array()
+		for j in 10:
+			points.append(at + Vector2.UP.rotated(j * TAU / 10.0 + 0.17) * radius * (1.0 if j % 2 == 0 else 0.45))
+		draw_colored_polygon(points, color)
+
+	func _draw() -> void:
+		match pair.letter:
+			"ash_sleeping":
+				var y := -15.0 if fixture.data.flag == pair.letter else -24.0
+				draw_rect(Rect2(-15, y - 9, 30, 18), INK)
+				draw_rect(Rect2(-14, y - 8, 28, 16), PAPER)
+				if found:
+					_star(Vector2(-6, y), 6.5, INK)
+				if worked:
+					_star(Vector2(6, y), 6, Color("#bb5d27"))
+			"lamp_glove":
+				_shade()
+			"spare_lining":
+				_cover()
+			"handed_notes":
+				_seal()
+			"two_poles":
+				_sight()
+
+	func _shade() -> void:
+		# The pierced cloth is still on the spool at the signal station.
+		var seam := PackedVector2Array([Vector2(-15, -26), Vector2(-8, -32), Vector2(0, -29),
+				Vector2(8, -31), Vector2(14, -25)])
+		if fixture.data.flag == pair.work:
+			draw_rect(Rect2(-16, -36, 32, 17), PAPER)
+		if found:
+			draw_line(Vector2(4, -23), Vector2(17, -48), INK, 3.0, true)
+			draw_line(Vector2(4, -23), Vector2(17, -48), LIGHT, 1.5, true)
+			draw_polyline(seam, THREAD, 2.5, true)
+		for hole in seam:
+			if worked:
+				draw_circle(hole, 5, Color("#ffba484d"))
+			draw_circle(hole, 1.9, LIGHT if worked else INK, true, -1, true)
+
+	func _cover() -> void:
+		# Two empty cuffs become a pair. The woven hem can arrive first
+		# when the rider already has the warm suit.
+		draw_line(Vector2(-23, -13), Vector2(23, -13), INK, 4.0, true)
+		if worked:
+			draw_line(Vector2(-23, -13), Vector2(23, -13), GOLD, 2.5, true)
+			for j in 5:
+				_star(Vector2(-20 + j * 10, -17), 3.2, LIGHT)
+		if found:
+			for side in [-1, 1]:
+				var cuff := Vector2(side * 9, -23)
+				draw_line(cuff, cuff + Vector2.UP * 10, INK, 14.0, true)
+				draw_circle(cuff + Vector2.UP * 10, 7, INK, true, -1, true)
+				draw_circle(cuff + Vector2(side * 6, -4), 3.5, THREAD, true, -1, true)
+				draw_line(cuff, cuff + Vector2.UP * 10, THREAD, 11.0, true)
+				draw_circle(cuff + Vector2.UP * 10, 5.5, THREAD, true, -1, true)
+				draw_line(cuff + Vector2.LEFT * 6, cuff + Vector2.RIGHT * 6, PAPER, 3.0, true)
+
+	func _seal() -> void:
+		var y := -24.0 if fixture.data.flag == pair.letter else -38.0
+		draw_line(Vector2(-6, y - 13), Vector2(0, y), INK, 2, true)
+		draw_rect(Rect2(-14, y - 6, 30, 16), INK)
+		draw_rect(Rect2(-13, y - 5, 28, 14), GOLD)
+		if worked:
+			for j in 3:
+				draw_circle(Vector2(1 + j * 5, y + 1), 1.65, INK, true, -1, true)
+		if found:
+			var wax := Vector2(-8, y + 4)
+			draw_circle(wax, 8, INK, true, -1, true)
+			draw_circle(wax, 7, THREAD, true, -1, true)
+			for j in 3:
+				var a := wax + Vector2(-4, j * 2)
+				draw_line(a, a + Vector2(7, -4), PAPER, 1.1, true)
+
+	func _sight() -> void:
+		var pane := Vector2(-13, -17)
+		draw_rect(Rect2(pane - Vector2(10, 9), Vector2(20, 18)), INK)
+		for i in 4:
+			var corner := pane + Vector2(-8 + (i % 2) * 9, -7 + (i >> 1) * 8)
+			draw_rect(Rect2(corner, Vector2(7, 6)), LIGHT if worked else Color("#628499"))
+		if found:
+			var tip := pane + Vector2(9, -4)
+			var pin := Vector2(15, -36)
+			draw_line(pin, tip, INK, 5, true)
+			draw_line(pin, tip, GOLD, 2.5, true)
+			draw_circle(pin, 3.5, GOLD, true, -1, true)
+			if worked:
+				_star(tip, 6.5, LIGHT)

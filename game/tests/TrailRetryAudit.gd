@@ -230,6 +230,7 @@ func _remap(keys) -> void:
 		and KeybindManager.get_gamepad_text("open_pack") == "手柄 X", "trigger swaps survive reload")
 	_expect(KeybindManager.get_primary_keycode("jump") == KEY_SPACE and KeybindManager.get_primary_keycode("attack") == KEY_J,
 		"keyboard and controller slots survive together")
+	_reconnect_triggers(lt, rt)
 	KeybindManager.restore_action("jump")
 	_expect(KeybindManager.get_gamepad_text("jump") == "手柄 A" and not lt.is_action("jump"), "clear both slots")
 	for motion in [lt,rt]:
@@ -237,6 +238,36 @@ func _remap(keys) -> void:
 		get_viewport().push_input(motion)
 	KeybindManager.reset_to_default()
 	await _frames(2)
+
+func _reconnect_triggers(left: InputEventJoypadMotion, right: InputEventJoypadMotion) -> void:
+	# Simulate a loss of connection while both triggers are held. No neutral
+	# sample arrives for the disconnected device before its ID is reused.
+	var jump := left.duplicate() as InputEventJoypadMotion
+	var attack := right.duplicate() as InputEventJoypadMotion
+	var other := left.duplicate() as InputEventJoypadMotion
+	jump.device = 3
+	attack.device = 3
+	other.device = 4
+	for press in [jump, attack, other]:
+		KeybindManager._input(press)
+		_expect(KeybindManager.fresh_press(press) and not KeybindManager.fresh_press(press.duplicate()),
+			"one trigger press per device and axis")
+	_expect(KeybindManager.input_device() == "gamepad", "pad prompts before disconnection")
+	Input.joy_connection_changed.emit(3, false)
+	if Input.get_connected_joypads().is_empty():
+		_expect(KeybindManager.input_device() == "keyboard_mouse", "last pad removed restores keyboard hints")
+	Input.joy_connection_changed.emit(3, true)
+	var again := jump.duplicate() as InputEventJoypadMotion
+	KeybindManager._input(again)
+	_expect(KeybindManager.fresh_press(again) and KeybindManager.fresh_press(attack.duplicate()),
+		"first LT and RT after reconnect are fresh without a release event")
+	_expect(KeybindManager.input_device() == "gamepad" and again.is_action("jump") and attack.is_action("attack"),
+		"returning pad keeps the trigger remap and restores its hints")
+	_expect(not KeybindManager.fresh_press(other.duplicate()), "do not repeat another pad's held trigger")
+	for press in [jump, attack, other]:
+		press.axis_value = 0.0
+		KeybindManager.fresh_press(press)
+
 
 func _check_input_panel(dialog: Control, options: Control) -> void:
 	var ink := preload("res://scripts/ui/SummitUI.gd")
@@ -283,6 +314,7 @@ func _tower() -> void:
 	_expect(mini.panel.visible,"stick opens pocket map")
 	_pad(JOY_BUTTON_RIGHT_STICK,false)
 	_expect(not mini.panel.visible,"release stows map")
+	_check_pocket_holds(mini)
 	_pad(JOY_BUTTON_BACK,true)
 	_pad(JOY_BUTTON_BACK,false)
 	for i in 4:
@@ -303,8 +335,31 @@ func _tower() -> void:
 	map.free()
 	await _frames(4)
 
-func _pad(index: JoyButton, pressed: bool) -> void:
+func _check_pocket_holds(mini: CanvasLayer) -> void:
+	var tab := InputEventKey.new()
+	tab.physical_keycode = KEY_TAB
+	tab.pressed = true
+	_pad(JOY_BUTTON_RIGHT_STICK, true, 3)
+	_pad(JOY_BUTTON_RIGHT_STICK, false, 4)
+	_expect(mini.panel.visible, "a release from another pad does not stow the map")
+	_pad(JOY_BUTTON_RIGHT_STICK, true, 4)
+	Input.joy_connection_changed.emit(3, false)
+	_expect(mini.panel.visible, "a second pad can keep holding the map")
+	Input.joy_connection_changed.emit(4, false)
+	_expect(not mini.panel.visible and not get_tree().has_group("pocket_chart"), "the last disconnect clears the map corner")
+	Input.joy_connection_changed.emit(3, true)
+	_pad(JOY_BUTTON_RIGHT_STICK, true, 3)
+	get_viewport().push_input(tab)
+	Input.joy_connection_changed.emit(3, false)
+	_expect(mini.panel.visible, "disconnect cannot cancel a keyboard hold")
+	tab.pressed = false
+	get_viewport().push_input(tab)
+	_expect(not mini.panel.visible, "release Tab to stow after disconnect")
+
+
+func _pad(index: JoyButton, pressed: bool, device := 0) -> void:
 	var event := InputEventJoypadButton.new()
+	event.device = device
 	event.button_index = index
 	event.pressed = pressed
 	get_viewport().push_input(event)

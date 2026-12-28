@@ -42,3 +42,35 @@ static func read(id: String, copy: String) -> String:
 	if not first.is_empty() and (copy == first or copy.begins_with(first + "\n\n")):
 		return TEXT[id] + copy.substr(first.length())
 	return copy
+
+
+# One shelf by the sheet, one by the working fixture. At each, the three
+# readings are sheet only, work only, then both. They belong to the scenery,
+# never to a saved edition of the letter or to the list of finds.
+const REPLIES := [
+	{
+		"letter": "ash_sleeping", "work": "winter_wax",
+		"paper": ["炭纸背面写着「蜡线吊桥」。", "松蜡化了，炉边露出半张炭纸。", "炭星旁边，多了一颗蜡做的。"],
+		"bench": ["炭星底下的蜡还硬着。", "蜡桶上刻着「暖灰暗仓」。", "新蜡封住了炭星，蹭不掉了。"],
+	},
+	{
+		"letter": "lamp_glove", "work": "pilot_signal",
+		"paper": ["灯罩缝好了，签上写着「领航台」。", "回号灯一亮，针眼就显出来了。", "拆掉的两行针脚，亮得最久。"],
+		"bench": ["鱼骨针还别在回号灯的罩上。", "灯芯井送来的罩子，有两排小孔。", "针脚走歪了，光却穿过去了。"],
+	},
+	{
+		"letter": "spare_lining", "work": "strung_warp",
+		"paper": ["手套的线头，绕在百结廊的梭上。", "新毯送到了，第二只枕头鼓鼓的。", "毯边留了两个兜，刚好一手一个。"],
+		"bench": ["梭边留着两根短短的手套绳。", "毯角绣着「旧毡窖，第二张床」。", "五颗小星星，一颗也没缝进里头。"],
+	},
+	{
+		"letter": "handed_notes", "work": "ore_tally",
+		"paper": ["歪戳下面一行小字「蓝铜签库」。", "新打的号，压在旧手印旁边。", "号打得笔直。旁边的戳还是歪的。"],
+		"bench": ["火漆印歪了，号码那格还空着。", "签上写着「印模退回地火急弯」。", "最后一张铜签，连毛线纹也印上了。"],
+	},
+	{
+		"letter": "two_poles", "work": "dusk_light",
+		"paper": ["刻线伸到图边，标着「昏星楼」。", "西边亮起一小格，比星星方。", "那扇窗，正落在旧刻线上。"],
+		"bench": ["镜框上的刻线，低了半寸。", "镜匣里垫着子午影壁的拓纸。", "镜子往下挪半寸，窗里有人添灯。"],
+	},
+]

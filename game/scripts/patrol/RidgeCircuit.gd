@@ -134,6 +134,12 @@ func _frame_crossings(path: Dictionary) -> void:
 	for point: Vector2 in path.get("vistas", []):
 		overlooks.append(point)
 		span = maxf(span, Land.foot(path.ground, point.x).y - point.y + 284.0)
+		if path.has("parcel"):
+			# Keep a constant lens from door to door. A short shelf may
+			# be seen first from a much deeper part of the bowl.
+			span = maxf(span, 663.0)
+			for dx: float in [-410.0, 410.0]:
+				span = maxf(span, Land.foot(path.ground, point.x + dx).y - point.y + 220)
 	if path.has("fold"):
 		for rail: PackedVector2Array in path.fold.runs:
 			var count := ceili((rail[-1].x - rail[0].x) / 460.0)
@@ -186,6 +192,19 @@ func _look_uphill(at: Vector2, overlooks: PackedVector2Array, half: float) -> Ve
 	return focus
 
 
+# Show the next shelf from the current one, not all three floors from
+# the valley. Weight both edges of the window to avoid a camera step
+# during takeoff or when dropping through the gap between two roofs.
+func _upper_snow(at: Vector2, rims: PackedVector2Array, half: float) -> float:
+	var lift := 0.0
+	for rim in rims:
+		var rise := at.y - rim.y
+		var near := 1.0 - smoothstep(320, 740, absf(rim.x - at.x))
+		var stage := smoothstep(20, 164, rise) * (1.0 - smoothstep(270, 418, rise))
+		lift = maxf(lift, near * stage * minf(half - 146.0, 121.0))
+	return lift
+
+
 func _physics_process(delta: float) -> void:
 	heat = maxf(0.0, heat - delta)
 	super._physics_process(delta)
@@ -204,6 +223,9 @@ func _physics_process(delta: float) -> void:
 		var at := active.to_local(_player.global_position)
 		camera.position = _look_uphill(at, active.route.overlooks,
 				camera.get_viewport_rect().size.y / (2.0 * camera.zoom.y))
+		if active.route.has("parcel"):
+			var half := camera.get_viewport_rect().size.y / (2.0 * camera.zoom.y)
+			camera.position.y = minf(camera.position.y, -_upper_snow(at, active.route.parcel.rims, half))
 		if active.route.has("switchback"):
 			camera.position += preload("res://scripts/patrol/FoldedPass.gd").overlook(active.route.switchback, at)
 	if (

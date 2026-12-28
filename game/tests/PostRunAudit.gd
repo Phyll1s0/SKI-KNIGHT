@@ -162,7 +162,8 @@ func _ride_patrol(scene: String, entry_x := 0) -> bool:
 	if not await _resume_post("post_yard", "post_sled_away"): return false
 	silk = post.active.dispatch_flag
 	_expect(silk != null and silk.is_visible_in_tree() and silk.get_parent() == post.active.dispatch
-		and not post.active.gates.timber_cut.has_node("RidgeStandard"), "one marked exit after dispatch")
+		and not post.active.gates.timber_cut.has_node("RidgeStandard")
+		and not post.active.gates.post_incline.has_node("RidgeStandard"), "one marked exit after dispatch")
 	if not await _relay(): return false
 	if not await _glide("east"): return false
 	return await _arrive("GlacierMaze")
@@ -215,6 +216,9 @@ func _relay() -> bool:
 	await trip.coast(post.active.route.outgoing.x + 120)
 	_check_bags(0)
 	if not await _resume_post("white_mail"): return false
+	var east: Sprite2D = post.active.gates.east.get_node_or_null("RidgeStandard")
+	_expect(east != null and east.is_visible_in_tree() and east.transform.x.x > 0
+		and not east.material.get_shader_parameter("homeward"), "the eastern exit has its own forward flag")
 	_check_bags(0)
 	_expect(GameManager.has_story_flag("mail_sent_post_incline") and GameManager.has_story_flag("mail_sent_forage"),
 		"delivered bags stay on the sled")

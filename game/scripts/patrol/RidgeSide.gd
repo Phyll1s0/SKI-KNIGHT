@@ -168,6 +168,12 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 			var sync := _steer_air.bind(draft, pair[2])
 			GameManager.story_flag_changed.connect(sync)
 			_steer_air(pair[2], GameManager.has_story_flag(pair[2]), draft, pair[2])
+	# This hidden room can also be reached from the white corridor.
+	# Offer that known way back until the other recess is discovered.
+	var via_corridor: bool = (route.id == "moon_eye"
+		and GameManager.has_story_flag("home_reflection")
+		and GameManager.is_room_discovered(world.scene_file_path, "drift_quiet")
+		and not GameManager.is_room_discovered(world.scene_file_path, "shadow_box"))
 	for port in route.ports:
 		if not port.has("coach") and not port.has("tram") and not port.has("vent") and not port.has("instrument"):
 			_buttress(port)
@@ -177,6 +183,9 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		gate.position = port.place
 		gate.rider = rider
 		gate.connection = port
+		if via_corridor and port.target in ["shadow_box", "drift_quiet"]:
+			gate.connection = port.duplicate()
+			gate.connection.homeward = port.target == "drift_quiet"
 		gate.circuit = world
 		add_child(gate)
 		gates[port.target] = gate
@@ -185,6 +194,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 			preload("res://scripts/patrol/PostBuffer.gd").at_door(self, gate)
 	if route.has("switchback"):
 		preload("res://scripts/patrol/FoldedPass.gd").fit(self)
+		Land.outcrop(self)
 	for feature in route.stops:
 		_place(feature)
 		if feature.flag == "post_sled_runner":
@@ -229,6 +239,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		preload("res://scripts/patrol/OreStair.gd").mount(self)
 	preload("res://scripts/patrol/Cornice.gd").build(self)
 	preload("res://scripts/patrol/ReturnTrain.gd").dress(self)
+	Goods.mount_replies(self)
 	_process(0.0)
 
 

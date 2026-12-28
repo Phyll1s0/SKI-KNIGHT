@@ -83,6 +83,7 @@ func _run() -> void:
 	await _frames(210)
 	_expect(get_tree().paused and pause.visible and pause.get_node("VBox/Title").text == "暂停"
 			and not SceneManager.is_transitioning(), "automatic recovery clears the error without taking over the menu")
+	_check_early_recovery(pause, pending)
 	pause._on_menu_pressed()
 	await _frames(90)
 	if not _at(MENU): return
@@ -203,6 +204,7 @@ func _run() -> void:
 	_check_pickup_saves(get_tree().current_scene.get_node("Player"))
 	await _check_retries()
 	_check_extra_records()
+	_check_early_peak_camp()
 	await _check_return_locks()
 	SoundManager._release_all_audio_for_shutdown()
 	await _frames(180)
@@ -261,13 +263,40 @@ func _check_retries() -> void:
 	get_tree().paused = false
 
 
+func _check_early_recovery(pause, pending: String) -> void:
+	var recoveries := []
+	var recovered := func(): recoveries.append(true)
+	SaveSystem.save_recovered.connect(recovered)
+	StoryLogManager.record_entry("cabin_letter", "信", "灯下。", "", "记录", false, false)
+	_expect(DirAccess.make_dir_absolute(pending) == OK, "interrupt exit before a bookmark")
+	pause._on_menu_pressed()
+	_expect(pause.get_node("VBox/Title").text == "未能存档" and not SaveSystem._retry.is_stopped(),
+		"show the blocked exit while a retry is pending")
+	_expect(DirAccess.remove_absolute(pending) == OK, "restore storage before the timer fires")
+	var gold := GameManager.gold
+	GameManager.gold += 5
+	StoryLogManager.bookmark = "cabin_letter"
+	SaveSystem.save_bookmark()
+	var saved := SaveSystem._read_slot()
+	_expect(saved.gold == gold and saved.story_log.bookmark == "cabin_letter",
+		"bookmark saves the failed checkpoint without later gold")
+	_expect(get_tree().paused and pause.visible and pause.get_node("VBox/Title").text == "暂停"
+		and not SceneManager.is_transitioning() and SaveSystem._retry.is_stopped(),
+		"an early write clears the stale warning and leaves the menu open")
+	GameManager.gold = gold
+	SaveSystem.save_room_progress_only()
+	_expect(recoveries.size() == 1, "report the recovery once, not on ordinary writes")
+	SaveSystem.save_recovered.disconnect(recovered)
+
+
 func _check_extra_records() -> void:
 	var data := {
 		"current_scene": PEAK, "story_flags":{"boss1_defeated":1, "boss2_defeated":"false"},
 		"discovered_rooms":{PEAK:[], CABIN:{"home":true, "missing":[]}},
 		"skills":{"parallel_skiing":true, "ice_blade":["bad"]},
 		"snow_oaths":{"unlocked":[{}, "return_edge", 7], "equipped":[false, "return_edge"]},
-		"pending_equipment_drops":[{"slot":0, "x":[]}, {"slot":37}, {"id":"old", "slot":1.0}]
+		"pending_equipment_drops":[{"slot":0, "x":[]}, {"slot":37}, {"slot":1.5},
+			{"id":"old", "slot":1.0}, {"id":"sword", "slot":4.0}]
 	}
 	_expect(SaveSystem._resume_route(data).scene == SaveSystem.BLIZZARD_HIGHLANDS_SCENE,
 			"invalid flags do not bypass the second keeper in the slot preview")
@@ -281,6 +310,46 @@ func _check_extra_records() -> void:
 	_expect(SnowOathManager.equipped_oaths == ["return_edge"], "valid loadout survives bad ids")
 	_expect(GameManager.pending_equipment_drops.size() == 1 and GameManager.pending_equipment_drops[0].id == "old",
 			"legacy goggles survive malformed neighbours")
+
+
+func _check_early_peak_camp() -> void:
+	# The highlands line was saved before journals and distinct keeper flags.
+	var camp := {"current_scene": PEAK, "respawn_scene": PEAK, "respawn_x": 300, "respawn_y": 856,
+		"evolution_count": 3, "story_flags": {"blizzard_highlands_entry_quote": true},
+		"skills": {"parallel_skiing": true, "back_flip": true, "carving": true}, "gold": 28}
+	var third := SaveSystem.BOSS3_DEFEATED_FLAG
+	_expect(SaveSystem._resume_route(camp).scene == PEAK and Achievements.survey.measure(camp)[third].x == 1,
+		"pre-journal summit survives the slot preview and medal survey")
+	var maps := ["res://scenes/maps/TestMap.tscn", SaveSystem.GLACIER_MAZE_SCENE,
+		SaveSystem.BLIZZARD_HIGHLANDS_SCENE, SaveSystem.ICE_CAVE_SCENE, PEAK]
+	for location in maps:
+		for fire in maps:
+			var travelling := camp.duplicate(true)
+			travelling.current_scene = location
+			travelling.respawn_scene = fire
+			_expect(SaveSystem._resume_route(travelling).scene == fire
+					and third in SaveSystem.legacy_keeper_flags(travelling),
+					"old pause exit keeps the actual camp and the vanquished keeper")
+	for field in ["current_scene", "respawn_scene"]:
+		for place in ["", VILLAGE, "res://scenes/maps/MoonTraverse.tscn", "res://scenes/maps/NorthTraverse.tscn"]:
+			var unknown := camp.duplicate(true)
+			unknown[field] = place
+			_expect(third not in SaveSystem.legacy_keeper_flags(unknown), "not a pre-journal map " + place)
+	for key in ["story_log", "discovered_rooms", "snow_oaths", "growth_version",
+				"charted_tracks", "sighted_places", "atlas_goal", "atlas_room"]:
+		var newer := camp.duplicate(true)
+		newer[key] = 2 if key == "growth_version" else {}
+		_expect(SaveSystem._resume_route(newer).scene == SaveSystem.ICE_CAVE_SCENE, "no modern bypass with " + key)
+	for flags in [null, [], {}, {"blizzard_highlands_entry_quote": true, "boss3_defeated": false}]:
+		var ambiguous := camp.duplicate(true)
+		ambiguous.story_flags = flags
+		_expect(SaveSystem._resume_route(ambiguous).scene == SaveSystem.ICE_CAVE_SCENE, "ambiguous third lock")
+	SaveSystem.select_slot(5)
+	SaveSystem._write_slot(camp)
+	SaveSystem.save_room_progress_only()
+	var partial := SaveSystem.read_slot(5)
+	_expect(partial.gold == 28 and partial.story_flags.size() == 2 and partial.story_flags.get(third, false)
+		and SaveSystem._resume_route(partial).scene == PEAK, "mapping before a full save preserves just the earned lock")
 
 
 func _check_return_locks() -> void:

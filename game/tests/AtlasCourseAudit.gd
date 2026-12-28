@@ -269,6 +269,68 @@ func _cursor_rooms(m: FullMap, zone: String) -> void:
 					"fork from " + leg[0] + " to " + leg[2] + " selected " + m.get_selected_room_id())
 
 
+func _station_clicks(m: FullMap, zone: String) -> void:
+	var rooms := m._get_discovered_rooms()
+	m._view = Chart.frame(rooms, m._map_canvas.size, 1.0, "", false, Chart.paths(rooms))
+	m._centers.clear()
+	for room in rooms:
+		m._centers[room.id] = m._view * Chart.station(room)
+	m._home = ""
+	var checked_stops := 0
+	for site in m._sites:
+		if site.kind not in ["savepoint", "shop"] or not m._centers.has(site.room):
+			continue
+		checked_stops += 1
+		m._station_bounds({site.room: [site.kind, "bookmark"]})
+		var p: Vector2 = m._centers[site.room]
+		for offset in [-20, -12, 12, 20]:
+			_check(m._at(p + Vector2.RIGHT * offset) == site.room, "paired stamps at " + site.room)
+		m._station_bounds({})
+		_check(m._at(p + Vector2(27, 0)) != site.room, "no stale target after removing a pin")
+	if zone == "BlizzardHighlands":
+		var gate := "second_lock_wind_gate"
+		m._station_bounds({gate: ["shop", "savepoint", "bookmark"]})
+		for offset in [-32, -24, 0, 24, 32]:
+			_check(m._at(m._centers[gate] + Vector2.RIGHT * offset) == gate, "three visible stamps at the wind gate")
+	if zone == "IceCave":
+		_check(checked_stops >= 5, "stop checks include the foundry")
+		for home in ["rescue_cast_copper", "rescue_cast_cauldron"]:
+			m._home = home
+			var pin := "rescue_cast_copper" if home == "rescue_cast_cauldron" else "rescue_cast_cauldron"
+			m._station_bounds({pin: ["bookmark"]})
+			var at: Vector2 = m._centers[home]
+			var to: Vector2 = m._centers[pin]
+			var step := at.direction_to(to) * 15.0
+			_check(m._at(at + step) == home and m._at(to - step) == pin, "closest icon at " + home)
+		_recenter_between_clicks(m, rooms)
+
+
+func _recenter_between_clicks(m: FullMap, rooms: Array[Dictionary]) -> void:
+	m.open_map()
+	m.select_room("rescue_cast_cauldron")
+	m._change_zoom(1.2 - m._zoom)
+	var target := "rescue_cast_copper"
+	var point := Vector2.ZERO
+	for twice in [false, true]:
+		# A redraw after the first release places the target at the center.
+		m._view = Chart.frame(rooms, m._map_canvas.size, m._zoom, m.get_selected_room_id(), false, Chart.paths(rooms))
+		for room in rooms:
+			m._centers[room.id] = m._view * Chart.station(room)
+		m._station_bounds({})
+		if not twice: point = m._centers[target]
+		else: _check(m._at(point) != target, "the original position no longer names the target")
+		for down in [true, false]:
+			var event := InputEventMouseButton.new()
+			event.position = point
+			event.button_index = MOUSE_BUTTON_LEFT
+			event.pressed = down
+			event.double_click = twice and down
+			m._on_map_canvas_input(event)
+		_check(m.get_selected_room_id() == target, "both clicks address the same station")
+	_check(is_equal_approx(m._zoom, m.SURVEY_ZOOM), "double click opens the recentered room")
+	m.close_map()
+
+
 func _crowded_junction(m: FullMap) -> void:
 	var size := m._map_canvas.size
 	var room := size * 0.5
@@ -357,6 +419,91 @@ func _pin(m: CanvasLayer) -> void:
 	GameManager.player_hp = hp
 
 
+# Exercise the real room installer, including upper ledges and the single
+# sloping floor. These are existing stops, never new pins or journal pages.
+const MATCHES := {
+	"ForestPost": ["pine_cellar", "ash_sleeping", "long_wick", "winter_wax"],
+	"RimeWorks": ["lamp_well", "lamp_glove", "ice_pilot", "pilot_signal"],
+	"WindAbbey": ["spare_bed", "spare_lining", "knot_row", "strung_warp"],
+	"ChimeFault": ["hearth_bend", "handed_notes", "blue_log", "ore_tally"],
+	"MoonTraverse": ["meridian", "two_poles", "evening_glass", "dusk_light"],
+}
+
+
+func _replies(root, zone: String) -> void:
+	const Letters := preload("res://scripts/patrol/PatrolLetters.gd")
+	var sites: Array = MATCHES[zone]
+	var page: String = sites[1]
+	var work: String = sites[3]
+	var read_flag := StoryLogManager.get_read_flag(page)
+	var old := GameManager.story_flags.duplicate()
+	var suffix := "\n\n留在背面的签字。"
+	_check(Letters.read(page, Letters.FIRST_PRINT[page] + suffix) == Letters.TEXT[page] + suffix
+		and Letters.read(page, suffix) == suffix, zone + " old editions keep their signatures")
+	var pins: Dictionary = root.book.collectables.duplicate(true)
+	var player = root.get_node("Player")
+	Input.action_press("brake")
+	for key in [page, work, read_flag]:
+		GameManager.set_story_flag(key, false)
+	for i in [0, 2]:
+		var room: Dictionary = root.book.routes[sites[i]]
+		var here: String = sites[i + 1]
+		var there: String = work if i == 0 else page
+		var stop: Dictionary = room.stops.filter(func(s): return s.flag == here)[0]
+		player.travel_rescue_passage(room.origin + stop.place + Vector2(-76, -54))
+		for tick in 20:
+			await get_tree().physics_frame
+		var hill = root.active
+		var reply = hill.get_node_or_null("TrailReply")
+		_check(hill.route.id == room.id and reply != null, room.id + " matching object on arrival")
+		if reply == null:
+			continue
+		var edge: PackedVector2Array = hill._support(stop.place)
+		var x: float = reply.position.x
+		_check(x > edge[0].x + 40 and x < edge[-1].x - 40 and
+			hill._foot(edge, x).distance_to(reply.position) < 0.1 and
+			x < hill.marks[here].position.x - 110, room.id + " supported beside the original")
+		_check(reply.fixture == hill.marks[here] and not hill.marks.values().has(reply)
+			and reply.collision_layer == 0 and reply.collision_mask == 0, room.id + " clear of skis and pins")
+		if i == 2:
+			_check(reply.found and reply.worked and not reply.detail().is_empty(), room.id + " reloaded pair")
+			GameManager.set_story_flag(read_flag, false)
+			GameManager.set_story_flag(work, false)
+		_check(reply.detail().is_empty() and not reply.can_focus(), room.id + " no early clue")
+		GameManager.set_story_flag(there)
+		var hint: String = reply.detail()
+		_check(hint.length() > 0 and hint.length() <= 20 and reply.can_focus()
+			and InteractionFocus._nearest_target(player, true) == reply, room.id + " inspect either order")
+		var flags := GameManager.story_flags.duplicate()
+		var journal := StoryLogManager.serialize()
+		var gold := GameManager.gold
+		reply.use_focused()
+		_check(InteractionFocus._inspection == reply and InteractionFocus._observation == hint and
+			GameManager.story_flags == flags and GameManager.gold == gold and
+			StoryLogManager.serialize() == journal, room.id + " one observation, no rewards or writes")
+		player.travel_rescue_passage(hill.marks[here].global_position + Vector2.UP * 35)
+		for tick in 14:
+			await get_tree().physics_frame
+		_check(InteractionFocus._nearest_target(player, true) == hill.marks[here], room.id + " original stop wins")
+		GameManager.set_story_flag(here)
+		var both: String = reply.detail()
+		GameManager.set_story_flag(there, false)
+		var local: String = reply.detail()
+		_check(not both.is_empty() and not local.is_empty() and both != hint and local != hint and
+			local != both, room.id + " three distinct readings")
+		# Return with just the historical journal flag and the working fixture.
+		GameManager.set_story_flag(page, false)
+		GameManager.set_story_flag(read_flag)
+		GameManager.set_story_flag(work)
+		_check(reply.found and reply.worked and reply.detail() == both, room.id + " journal-only old sheet")
+	Input.action_release("brake")
+	for key in [page, work, read_flag]:
+		GameManager.set_story_flag(key, old.get(key, false))
+		if not old.has(key):
+			GameManager.story_flags.erase(key)
+	_check(root.book.collectables == pins, zone + " unchanged collection")
+
+
 func _run() -> void:
 	_rows()
 	_passes()
@@ -413,6 +560,9 @@ func _run() -> void:
 				)
 			_check(found == 1, "one return in " + zone)
 		_cursor_rooms(m, zone)
+		_station_clicks(m, zone)
+		if zone in MATCHES:
+			await _replies(root, zone)
 		get_tree().current_scene = null
 		root.queue_free()
 		for i in 4:

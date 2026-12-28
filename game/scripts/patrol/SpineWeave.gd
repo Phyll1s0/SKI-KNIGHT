@@ -142,8 +142,8 @@ static func _trace_home(book) -> void:
 static func standard(wing, gate) -> void:
 	var port: Dictionary = gate.connection
 	var continuing: bool = port.get("spine", false) and not port.returning
-	# The mail yard has one travelling standard, not two competing exits.
-	if not (continuing or port.get("homeward", false)) or port.deep or port.lock == "post_sled_away":
+	# Only the yard shares its flag with the sled. Other gates can share the lock.
+	if not (continuing or port.get("homeward", false)) or port.deep or port.get("travelling_standard", false):
 		return
 	var rail: PackedVector2Array = wing._support(port.place)
 	var way: float = port.get("turn", -1.0 if port.place.x < 560.0 else 1.0)

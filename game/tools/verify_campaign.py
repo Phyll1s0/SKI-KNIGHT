@@ -12,6 +12,7 @@ import tempfile
 GAME = Path(__file__).resolve().parents[1]
 SUITES = {
     "audio": ("VisualAudio", "KeeperChamber", "TrailRetry", "ScoreExit"),
+    "journeys": ("Homecoming", "GrandTour"),
     "flow": ("CampaignLifecycle", "CampaignRoute", "MapGateFlow", "TrailStation", "FieldFolio", "PackLedger", "RefitJourney", "Achievements", "Homecoming",
              "TrailLab", "BellChronicle", "JournalImprint", "AtlasCourse", "MailCoach", "Waystone", "BookPin",
              "GrandTour", "WhiteNight", "RidgeFloor", "HighLine", "BellRun", "RidgeJourney", "PassExtension",
@@ -25,6 +26,12 @@ SUITES = {
     "animation": ("VisualAudio", "Blade", "EnemyState", "RiderRecovery", "LatePatrol",
                   "RegionalRoster", "BodyContact", "AlpineDuel", "FoundryCombat", "Workshop", "MotionContinuity", "FastView"),
 }
+JOURNEYS = {
+    "keyboard": ("HomecomingAudit (keyboard)", "GrandTourAudit"),
+    "controller": ("HomecomingAudit", "GrandTourAudit (controller)"),
+}
+JOURNEY_INPUTS = {label: device for device, pair in JOURNEYS.items() for label in pair}
+JOURNEY_INPUTS["HomecomingAudit (keyboard, rematches, lifts)"] = "keyboard"
 
 
 def profile_root():
@@ -49,7 +56,15 @@ def run(game, engine, args, label, marker=None, wind_reference=None, clocks=None
                                 text=True, errors="replace", timeout=5400 if "--fixed-fps" in args else 600)
     issues = re.search(r"(?m)^(?:SCRIPT ERROR|ERROR|WARNING):", result.stdout)
     ok = result.returncode == 0 and not issues and (not marker or marker in result.stdout)
-    if ok and clocks is not None and label in ("GrandTourAudit", "HomecomingAudit (keyboard)"):
+    if ok and label in JOURNEY_INPUTS:
+        device = JOURNEY_INPUTS[label]
+        lines = [line for line in result.stdout.splitlines() if line.startswith("TOUR_INPUTS")]
+        expected = (r"TOUR_INPUTS keyboard=0 controller=[1-9][0-9]*" if device == "controller"
+                    else r"TOUR_INPUTS keyboard=[1-9][0-9]* controller=0")
+        ok = len(lines) == 1 and re.fullmatch(expected, lines[0]) is not None
+        if not ok:
+            print(f"Expected one {device}-only TOUR_INPUTS line for {label}, got {lines}")
+    if ok and clocks is not None and any(label in pair for pair in JOURNEYS.values()):
         timing = re.search(r"^TOUR_CLOCK (.+)$", result.stdout, re.MULTILINE)
         ok = timing is not None
         if ok:
@@ -107,6 +122,8 @@ def main():
             cases.append(("HomecomingAudit (keyboard)", ["res://tests/HomecomingAudit.tscn", "--", "keyboard"]))
             cases.append(("HomecomingAudit (keyboard, rematches, lifts)",
                           ["res://tests/HomecomingAudit.tscn", "--", "keyboard", "retry", "lifts"]))
+        if any(test.stem == "GrandTourAudit" for test in tests):
+            cases.append(("GrandTourAudit (controller)", ["res://tests/GrandTourAudit.tscn", "--", "controller"]))
         if any(test.stem == "MailCoachAudit" for test in tests):
             cases.append(("MailCoachAudit (keyboard)", ["res://tests/MailCoachAudit.tscn", "--", "keyboard"]))
         if any(test.stem == "CourseRunAudit" for test in tests):
@@ -147,7 +164,7 @@ def main():
                     limit = 165000
                 if label == "SideContourAudit":
                     limit = 190000
-                if label == "GrandTourAudit":
+                if label.startswith("GrandTourAudit"):
                     limit = 1500000
                 command = ["--fixed-fps", str(fps), "--quit-after", str(limit), *args]
                 if label == "PostRunAudit" and fps == 8:
@@ -160,20 +177,24 @@ def main():
                 passed += run(game, options.godot, command, title, "AUDIT_OK",
                               wind_reference if wind else None, clocks)
                 total += 1
-        if len(clocks) == 2:
-            for trip, ticks in clocks.items():
+        journeys_ok = True
+        for device, (main, full) in JOURNEYS.items():
+            if main not in clocks or full not in clocks:
+                continue
+            for trip in (main, full):
+                ticks = clocks[trip]
                 print(f"{trip}: {ticks} physics ticks (journey, playable, moving/combat)")
-            ratios = [a/b for a, b in zip(clocks["GrandTourAudit"], clocks["HomecomingAudit (keyboard)"])]
-            print("Collection / main route: " + ", ".join(f"{value:.3f}x" for value in ratios))
+            ratios = [a/b for a, b in zip(clocks[full], clocks[main])]
+            print(f"Collection / main route ({device}): " + ", ".join(f"{value:.3f}x" for value in ratios))
             # The 60 Hz time floors include the moving/combat sample, so
             # extra fades, menus or waits cannot make a short route pass.
-            if (min(clocks["HomecomingAudit (keyboard)"]) < 60 * 60 * 60
-                    or min(clocks["GrandTourAudit"]) < 3 * 60 * 60 * 60
+            if (min(clocks[main]) < 60 * 60 * 60
+                    or min(clocks[full]) < 3 * 60 * 60 * 60
                     or min(ratios) < 3.0):
-                print("FAIL  journey time or exploration ratio below target")
-                return 1
+                print(f"FAIL  {device} journey time or exploration ratio below target")
+                journeys_ok = False
         print(f"{passed}/{total} audits passed")
-        return int(passed != total)
+        return int(passed != total or not journeys_ok)
 
 
 if __name__ == "__main__":

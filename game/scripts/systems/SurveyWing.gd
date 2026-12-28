@@ -55,6 +55,7 @@ func _rail(id: String, points: Array, tile: int, split := 750.0) -> PackedVector
 	var edge := _shelf(id,points)
 	var length := edge[-1].x-edge[0].x
 	var bays := ceili(length/split)
+	var tiers := _tier_banks(edge)
 	for bay in bays:
 		var left := edge[0].x + length * float(bay) / bays
 		var right := edge[0].x + length * float(bay+1) / bays
@@ -62,14 +63,113 @@ func _rail(id: String, points: Array, tile: int, split := 750.0) -> PackedVector
 		for p in edge:
 			if p.x > left and p.x < right: roof.append(p)
 		roof.append(_foot(edge,right))
-		var landing := _arch_seat(roof)
+		var landing := _arch_seat(roof) if tiers.is_empty() else _tier_seat(roof, tile, tiers)
 		var reverse := not Span.COLUMNS.has(tile) and bay % 2 == 1
 		Span.span(self, tile, roof, landing, -5, reverse, bay > 0, bay + 1 < bays)
 	if Span.COLUMNS.has(tile):
+		var base: Callable = _strut if tiers.is_empty() else _bank_below.bind(tiers)
 		for bay in range(1, bays):
-			Span.pier(self, tile, edge, edge[0].x + length * bay / bays, length / bays, _strut)
+			Span.pier(self, tile, edge, edge[0].x + length * bay / bays, length / bays, base)
 	_lowlands.append(edge)
 	return edge
+
+
+# A postal route can be built from its upper terminus down. Read the
+# surveyed runs in full, independently of which rail was painted first.
+# Only the new stacked courses need independent foundations.
+func _tier_banks(edge: PackedVector2Array) -> Array[PackedVector2Array]:
+	var tiers: Array[PackedVector2Array] = []
+	if not "route" in self:
+		return tiers
+	var plan: Variant = get("route")
+	if not plan is Dictionary:
+		return tiers
+	if plan.has("parcel"):
+		tiers.append_array(plan.parcel.runs)
+	elif plan.has("switchback"):
+		for deck: Dictionary in plan.decks:
+			if deck.get("switchback", false):
+				tiers.append(deck.surface)
+	if not tiers.has(edge):
+		tiers.clear()
+	return tiers
+
+
+# A shelf must carry the whole painted foot. Rest a narrow overhang
+# on the next complete bank rather than cutting off the column in air.
+func _foundation(roof: PackedVector2Array, tiers: Array[PackedVector2Array],
+		start: float, end: float) -> PackedVector2Array:
+	var left := lerpf(roof[0].x, roof[-1].x, start)
+	var right := lerpf(roof[0].x, roof[-1].x, end)
+	var x := (left + right) * 0.5
+	var top := Contour.height_at(roof, x)
+	var bank := ground
+	var depth := Contour.height_at(ground, x)
+	for run in tiers:
+		if run[0].x > left or run[-1].x < right:
+			continue
+		var y := Contour.height_at(run, x)
+		if y > top + 16.0 and y < depth:
+			bank = run
+			depth = y
+	return bank
+
+
+# Each side follows its own snow exactly. All changes of level go
+# behind the open arch. The lunar painting has two arches and a third
+# load-bearing foot in the middle, including when the edges are cropped.
+func _tier_seat(roof: PackedVector2Array, tile: int, tiers: Array[PackedVector2Array]) -> PackedVector2Array:
+	var double_vault := tile == Span.MOON
+	var toe := 0.18 if double_vault else (0.36 if tile == Span.ICE else 0.31)
+	# A ledge that ends immediately behind the paint leaves no room for
+	# a transition. In that case continue the whole foot down behind it.
+	var apron := 0.085 if double_vault else 0.115
+	var left := _foundation(roof, tiers, 0.0, toe + apron)
+	var right := _foundation(roof, tiers, 1.0 - toe - apron, 1.0)
+	var middle := _foundation(roof, tiers, 0.38 - apron, 0.62 + apron) if double_vault else left
+	var start := roof[0].x
+	var width := roof[-1].x - start
+	var count := ceili(width / Span.SAMPLE)
+	var bank := PackedVector2Array()
+	for i in count + 1:
+		var t := float(i) / count
+		var x := start + width * t
+		var a := Contour.height_at(left, x)
+		var b := Contour.height_at(right, x)
+		var y := lerpf(a, b, smoothstep(toe, 1.0 - toe, t))
+		if double_vault:
+			var m := Contour.height_at(middle, x)
+			y = lerpf(a, m, smoothstep(toe, 0.38, t)) if t < 0.5 else lerpf(m, b, smoothstep(0.62, 1.0 - toe, t))
+		# Even the transparent web between two columns needs continuous
+		# backing when a short ledge ends in the middle of an opening.
+		var underside := _foot(roof, x) + Vector2.DOWN * (1.0 if double_vault else 6.0)
+		bank.append(Vector2(x, maxf(y, _bank_below(underside, tiers).y)))
+	var rim := floori(count * toe)
+	if double_vault:
+		var center := ceili(count * 0.38)
+		_ease_opening(bank, rim, center)
+		_ease_opening(bank, count - center, count - rim)
+	else:
+		_ease_opening(bank, rim, count - rim)
+	return bank
+
+
+# A single deep column can stretch the crown into a spike. Spread it
+# across the opening with the shallowest grade that preserves both
+# fixed ends. Increasing y never lifts a column off the bank below.
+func _ease_opening(bank: PackedVector2Array, first: int, last: int) -> void:
+	if last <= first + 1:
+		return
+	var step := (bank[last].x - bank[first].x) / (last - first)
+	var reach := maxf(step, absf(bank[last].y - bank[first].y) / (last - first))
+	for i in range(first + 1, last):
+		reach = maxf(reach, (bank[i].y - bank[first].y) / (i - first))
+		reach = maxf(reach, (bank[i].y - bank[last].y) / (last - i))
+	for i in range(first + 1, last):
+		bank[i].y = maxf(bank[i].y, bank[i-1].y - reach)
+	for i in range(last - 1, first, -1):
+		bank[i].y = maxf(bank[i].y, bank[i+1].y - reach)
+
 
 # A chord across a hollow leaves both buttresses hanging. Sample the
 # same columns as the arch mesh, then carry the deeper foundation behind
@@ -90,8 +190,12 @@ func _arch_seat(roof: PackedVector2Array) -> PackedVector2Array:
 
 
 func _strut(top: Vector2) -> Vector2:
+	return _bank_below(top, _lowlands)
+
+
+func _bank_below(top: Vector2, banks: Array[PackedVector2Array]) -> Vector2:
 	var base := _foot(ground,top.x)
-	for edge in _lowlands:
+	for edge in banks:
 		if top.x < edge[0].x or top.x > edge[-1].x: continue
 		var p := _foot(edge,top.x)
 		if p.y > top.y + 16.0 and p.y < base.y: base = p

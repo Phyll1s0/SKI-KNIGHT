@@ -78,7 +78,8 @@ func _load_archive() -> void:
 	for medal in MEDALS:
 		var id: String = medal[0]
 		var slot: Variant = saved.get(id)
-		if typeof(slot) in [TYPE_INT, TYPE_FLOAT] and slot >= 1 and slot <= SaveSystem.SLOT_COUNT:
+		if typeof(slot) in [TYPE_INT, TYPE_FLOAT] and slot >= 1 and slot <= SaveSystem.SLOT_COUNT \
+				and slot == int(slot):
 			earned[id] = int(slot)
 
 

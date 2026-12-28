@@ -156,6 +156,7 @@ var _action_meta: Dictionary = {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	bindings_changed.connect(func(): prompt_changed.emit())
 	for entry in ACTIONS:
 		_action_meta[String(entry.get("action", ""))] = entry
@@ -189,11 +190,28 @@ func get_display_text(action_name: String) -> String:
 	var binding: Dictionary = _get_primary_binding(action_name)
 	return _binding_to_text(binding)
 
+# A disconnected trigger may never send a neutral event. Forget just that
+# device's presses so a new controller reusing its ID can act immediately.
+func _on_joy_connection_changed(device: int, connected: bool) -> void:
+	for axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+		_trigger_edges.erase(Vector2i(device, axis))
+	if not connected and _pad_prompts and Input.get_connected_joypads().is_empty():
+		_pad_prompts = false
+		prompt_changed.emit()
+
+
 # One squeeze may be delivered to several panels in the same input pass.
 # Remember its leading event until the trigger returns to rest.
 func fresh_press(event: InputEvent) -> bool:
-	if not event is InputEventJoypadMotion or event.axis not in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
-		return true
+	if event is InputEventJoypadMotion and event.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+		if not _trigger_press(event): return false
+	# A panel can consume this event before the autoload sees _input.
+	# Set its prompt before opening it, even on the first squeeze.
+	_track_device(event)
+	return true
+
+
+func _trigger_press(event: InputEventJoypadMotion) -> bool:
 	var slot := Vector2i(event.device, event.axis)
 	if event.axis_value <= 0.25:
 		_trigger_edges.erase(slot)
@@ -207,7 +225,9 @@ func _input(event: InputEvent) -> void:
 	if not fresh_press(event):
 		# Continuous gameplay (braking, steering) still polls Input directly.
 		get_viewport().set_input_as_handled()
-		return
+
+
+func _track_device(event: InputEvent) -> void:
 	var pad := _pad_prompts
 	if (event is InputEventJoypadButton and event.pressed) or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.45):
 		pad = true
@@ -277,6 +297,19 @@ func navigates(event: InputEvent) -> bool:
 
 func panel_back(event: InputEvent) -> bool:
 	return (event.is_action_pressed("ui_cancel") and fresh_press(event)) or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B)
+
+# Directions and B are reserved for navigation. If a swap has placed the
+# preferred action there, borrow a free field binding, leaving A for Accept.
+func panel_shortcut(actions: Array[String]) -> String:
+	for action in actions:
+		var button: int = _pad_binding(action).get("button_index", -1)
+		if button in [JOY_BUTTON_B, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT,
+				JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
+			continue
+		if button != JOY_BUTTON_A or action == actions[0]:
+			return action
+	return ""
+
 
 func reserved_click(action: String, binding: Dictionary) -> bool:
 	return action == "ui_cancel" and binding.get("kind") == "mouse_button" and binding.get("button_index") == MOUSE_BUTTON_LEFT

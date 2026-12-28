@@ -126,6 +126,10 @@ static func fit_bells(room: Dictionary) -> void:
 		var rise := Vector2.ZERO
 		for offset in range(180, int(seg.length) - 620, 160):
 			var x: float = seg.start + offset
+			# Keep the first storm bell on the actual slope, clear of the
+			# return car. Other rooms keep their original hook candidates.
+			if room.id == "storm_walk" and absf(x - room.switchback.low.x) < 170:
+				continue
 			if x - last < 5200 or (room.stops + room.ports).any(func(p): return absf(p.place.x - x) < 420):
 				continue
 			var end: float = minf(seg.length - 80, offset + 1120)
