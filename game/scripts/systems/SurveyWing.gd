@@ -86,6 +86,8 @@ func _tier_banks(edge: PackedVector2Array) -> Array[PackedVector2Array]:
 		return tiers
 	if plan.has("parcel"):
 		tiers.append_array(plan.parcel.runs)
+	elif plan.has("exposure"):
+		tiers.append_array(plan.exposure.banks)
 	elif plan.has("switchback"):
 		for deck: Dictionary in plan.decks:
 			if deck.get("switchback", false):

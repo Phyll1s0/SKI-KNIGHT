@@ -52,6 +52,11 @@ func _ready() -> void:
 	sled.snow = vista.surface
 	sled.rider = $Player
 	add_child(sled)
+	var rack := preload("res://scripts/systems/AfterlightRack.gd").new()
+	rack.name = "AfterlightRack"
+	rack.snow = vista.surface
+	rack.rider = $Player
+	add_child(rack)
 	$ReplyLedger/TrailProp.hide()
 	_hang_station_lamps()
 	if not GameManager.has_story_flag("descent_homecoming_complete"):

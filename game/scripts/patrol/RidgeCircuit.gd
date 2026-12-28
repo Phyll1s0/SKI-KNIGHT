@@ -142,7 +142,7 @@ func _frame_crossings(path: Dictionary) -> void:
 	for point: Vector2 in path.get("vistas", []):
 		overlooks.append(point)
 		span = maxf(span, Land.foot(path.ground, point.x).y - point.y + 284.0)
-		if path.has("parcel"):
+		if path.has("parcel") or path.has("exposure"):
 			# Keep a constant lens from door to door. A short shelf may
 			# be seen first from a much deeper part of the bowl.
 			span = maxf(span, 663.0)
@@ -231,9 +231,10 @@ func _physics_process(delta: float) -> void:
 		var at := active.to_local(_player.global_position)
 		camera.position = _look_uphill(at, active.route.overlooks,
 				camera.get_viewport_rect().size.y / (2.0 * camera.zoom.y))
-		if active.route.has("parcel"):
+		if active.route.has("parcel") or active.route.has("exposure"):
+			var terraces: Dictionary = active.route.get("exposure", active.route.get("parcel", {}))
 			var half := camera.get_viewport_rect().size.y / (2.0 * camera.zoom.y)
-			camera.position.y = minf(camera.position.y, -_upper_snow(at, active.route.parcel.rims, half))
+			camera.position.y = minf(camera.position.y, -_upper_snow(at, terraces.rims, half))
 		if active.route.has("switchback"):
 			camera.position += preload("res://scripts/patrol/FoldedPass.gd").overlook(active.route.switchback, at)
 	if (

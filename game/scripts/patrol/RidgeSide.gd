@@ -195,6 +195,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	if route.has("switchback"):
 		preload("res://scripts/patrol/FoldedPass.gd").fit(self)
 		Land.outcrop(self)
+	preload("res://scripts/patrol/Outcrops.gd").dress(self)
 	for feature in route.stops:
 		_place(feature)
 		if feature.flag == "post_sled_runner":
@@ -240,6 +241,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	preload("res://scripts/patrol/Cornice.gd").build(self)
 	preload("res://scripts/patrol/ReturnTrain.gd").dress(self)
 	Goods.mount_replies(self)
+	preload("res://scripts/patrol/Afterlight.gd").install(self)
 	_process(0.0)
 
 
@@ -288,6 +290,19 @@ func _build_sill(deck: Dictionary) -> void:
 	if route.id == "fir_line" or deck.has("fast") or deck.has("fold"):
 		shelves[-1] = Snow.cornice(rail, 245.0, 72.0)
 	Snow.trim_overhang(shelves[-1], rail, ground)
+	if deck.has("exposure"):
+		# A snow lip can be deep above the valley yet only a few hand
+		# spans above the next crossing. Keep that lower traverse visible.
+		var shell: PackedVector2Array = shelves[-1]
+		for i in range(rail.size(), shell.size()):
+			var x := shell[i].x
+			var top := Land.foot(rail, x).y
+			for bed: PackedVector2Array in route.exposure.banks:
+				if bed == rail or x < bed[0].x or x > bed[-1].x:
+					continue
+				var gap := Land.foot(bed, x).y - top
+				if gap > 0:
+					shell[i].y = minf(shell[i].y, top + gap * 0.46)
 
 
 func _patch_ice(surface: PackedVector2Array) -> void:

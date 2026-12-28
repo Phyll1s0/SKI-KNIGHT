@@ -84,6 +84,28 @@ func _reflected_return() -> void:
 	_expect(not GameManager.is_room_discovered(map.scene_file_path, "shadow_box")
 			and not gates.shadow_box.has_node("RidgeStandard") and gates.shadow_box.prompt_label.text == "穿过",
 			"the other recess is neither mapped nor advertised as the way home")
+	# A Continue does not run the lift's arrival code. Use the camp that
+	# the real crossing just wrote, release the brake and let gravity act.
+	var slot := SaveSystem.read_slot(SaveSystem.active_slot)
+	var here := Vector2(slot.get("respawn_x", 0), slot.get("respawn_y", 0))
+	_expect(slot.get("respawn_scene") == map.scene_file_path and
+			here.distance_to(gates.drift_quiet.global_position) < 85, "saved at the corridor door")
+	var scene: String = map.scene_file_path
+	_hold([])
+	GameManager.respawn_position = here
+	SceneManager.redirect_to(scene, SceneManager.SAVE_RESPAWN_POINT)
+	if get_tree().change_scene_to_file(scene) != OK:
+		_fail("could not reload the moon chamber")
+		return
+	await get_tree().scene_changed
+	rider = get_tree().current_scene.get_node("Player")
+	await _frames(20)
+	var standing := rider.global_position
+	await _frames(155)
+	var shift := standing.distance_to(rider.global_position)
+	_expect(GameManager.current_room_id == "moon_eye" and rider.is_on_floor() and shift < 2.0
+			and InteractionFocus.caption.text == "返回", "drifted away from the saved exit")
+	print("SPINE_COLD_RETURN drift=", shift)
 	if not await _cross("drift_quiet"):
 		return
 	# Rebuild the chamber from the other end after personally finding it.

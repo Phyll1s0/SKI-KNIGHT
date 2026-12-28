@@ -22,7 +22,7 @@ SUITES = {
              "TraverseNetwork", "SideContour", "Canopy", "WaterSteps", "KiteLofts", "OreStair", "StarReflections",
              "InstrumentPass", "OrchardDraft", "TideBalance", "ThreadShuttle", "ReedBreath", "WindWall",
              "LastLantern", "GlassRun", "CrosswindMill", "AfterimagePool",
-             "SurveyRolls", "SurveyPaper", "SpineWeave", "SpineAccess", "ReturnTrain", "FastView", "ShiftCage", "OuterReturns", "FoldedPass", "DriveRelay"),
+             "SurveyRolls", "SurveyPaper", "SpineWeave", "SpineAccess", "ReturnTrain", "FastView", "ShiftCage", "OuterReturns", "FoldedPass", "DriveRelay", "PrintSlope", "Outcrop", "Afterlight", "AfterlightAlbum"),
     "animation": ("VisualAudio", "Blade", "EnemyState", "RiderRecovery", "LatePatrol",
                   "RegionalRoster", "BodyContact", "AlpineDuel", "FoundryCombat", "Workshop", "MotionContinuity", "FastView"),
 }
@@ -124,6 +124,8 @@ def main():
                           ["res://tests/HomecomingAudit.tscn", "--", "keyboard", "retry", "lifts"]))
         if any(test.stem == "GrandTourAudit" for test in tests):
             cases.append(("GrandTourAudit (controller)", ["res://tests/GrandTourAudit.tscn", "--", "controller"]))
+        if any(test.stem == "AfterlightAudit" for test in tests):
+            cases.append(("AfterlightAudit (controller)", ["res://tests/AfterlightAudit.tscn", "--", "controller"]))
         if any(test.stem == "MailCoachAudit" for test in tests):
             cases.append(("MailCoachAudit (keyboard)", ["res://tests/MailCoachAudit.tscn", "--", "keyboard"]))
         if any(test.stem == "CourseRunAudit" for test in tests):
@@ -148,7 +150,8 @@ def main():
                            "StarReflectionsAudit", "InstrumentPassAudit", "OrchardDraftAudit", "TideBalanceAudit",
                            "ThreadShuttleAudit", "ReedBreathAudit", "WindWallAudit",
                            "LastLanternAudit", "GlassRunAudit", "CrosswindMillAudit", "AfterimagePoolAudit", "ShiftCageAudit", "OuterReturnsAudit",
-                           "FoldedPassAudit", "DriveRelayAudit"):
+                           "FoldedPassAudit", "DriveRelayAudit", "PrintSlopeAudit",
+                           "AfterlightAudit", "AfterlightAudit (controller)", "AfterlightAlbumAudit"):
                 rates = (60, 8, 120)
             elif label.startswith(("CourseRunAudit", "PostRunAudit", "FoothillSnowAudit", "UpperSnowfieldsAudit",
                                    "GallerySnowAudit", "CanopyAudit")):
