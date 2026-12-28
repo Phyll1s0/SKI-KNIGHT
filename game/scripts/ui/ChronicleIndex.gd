@@ -26,6 +26,7 @@ var _story: Button
 var _chapter_only: Button
 var _snow: Button
 var _thread: Control
+var _ribbon := preload("res://scripts/ui/PlateRibbon.gd").new()
 var _mode: Button
 var _jump: Button
 var _titles := true
@@ -69,6 +70,7 @@ func _ready() -> void:
 	_thread.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_thread)
 	_thread.draw.connect(_draw_thread)
+	add_child(_ribbon)
 	_story = Book.button(self, "", Rect2(150, 583, 370, 55), begin_reading)
 	_story.focus_mode = FOCUS_NONE
 	_story.add_theme_color_override("font_color", Gold)
@@ -225,8 +227,9 @@ func _stamp(button: Button, slot: int) -> void:
 func _draw_thread() -> void:
 	var thread := Color("#d87351")
 	var line := Color("#a37b597d")
-	var x := 201.0 - (_stitched.size() - 1) * 26.0
-	Book.rule(_thread, Vector2(14, 16), Vector2(388, 16), line)
+	var pitch := 36.0 if _ribbon.visible else 52.0
+	var x := (_thread.size.x - (_stitched.size() - 1) * pitch) * 0.5
+	Book.rule(_thread, Vector2(14, 16), Vector2(_thread.size.x - 14, 16), line)
 	for id in _stitched:
 		var p := Vector2(x, 16)
 		_thread.draw_circle(p, 10, Color("#101b21"), true, -1, true)
@@ -234,7 +237,7 @@ func _draw_thread() -> void:
 		_thread.draw_circle(p, 7, thread if joined else Book.STITCH, false, 1.5, true)
 		if joined:
 			Book.lozenge(_thread, p, 4, Gold)
-		x += 52.0
+		x += pitch
 
 
 func bind(volume: int, id: String, loose: Array[String]) -> void:
@@ -299,6 +302,9 @@ func bind(volume: int, id: String, loose: Array[String]) -> void:
 		mark.tooltip_text = Story.display_title(entry) if not entry.is_empty() else ""
 		mark.queue_redraw()
 	_layout_marks()
+	_ribbon.offer(id if id in _slots else "")
+	_thread.position.x = 100 if _ribbon.visible else 135
+	_thread.size.x = 110 if _ribbon.visible else 402
 	_thread.visible = not personal
 	_thread.queue_redraw()
 	_story.visible = not personal and not id.is_empty()
