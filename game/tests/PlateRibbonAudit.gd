@@ -156,6 +156,29 @@ func _rebound() -> void:
 			reader._return_to_notes()
 		KeybindManager.restore_action("brake")
 
+	for order in [[JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER],
+			[JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_LEFT_SHOULDER]]:
+		reader._by_id("plate_post")
+		var brake := InputEventJoypadButton.new()
+		brake.button_index = order[0]
+		var glance := InputEventJoypadButton.new()
+		glance.button_index = order[1]
+		KeybindManager.set_primary_event("brake", brake)
+		KeybindManager.set_primary_event("toggle_minimap", glance)
+		_pad(JOY_BUTTON_GUIDE)
+		var spare := JOY_BUTTON_LEFT_STICK if order[0] == JOY_BUTTON_LEFT_SHOULDER else JOY_BUTTON_RIGHT_STICK
+		_check(not slip.unfolded and slip._caption.text.ends_with(KeybindManager.get_prompt_text("minimap_zoom_in")),
+			"both shoulders reserved, show the displaced stick")
+		_layout()
+		_pad(spare)
+		_check(slip.unfolded and reader._choice == "plate_post", "displaced stick opens the slip")
+		_pad(spare)
+		_check(not slip.unfolded and before == StoryLogManager.serialize(), "displaced stick closes without edits")
+		_pad(JOY_BUTTON_RIGHT_SHOULDER)
+		_check(reader._choice != "plate_post" and not slip.visible, "both shoulders still turn pages")
+		KeybindManager.restore_action("toggle_minimap")
+		KeybindManager.restore_action("brake")
+
 	reader._by_id("plate_post")
 	var trigger := InputEventJoypadMotion.new()
 	trigger.axis = JOY_AXIS_TRIGGER_RIGHT

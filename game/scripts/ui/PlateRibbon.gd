@@ -83,7 +83,8 @@ func _flip() -> void:
 # shares a page key, borrow a free field shortcut for this device only.
 func _shortcut() -> String:
 	var pad := KeybindManager.input_device() == "gamepad"
-	for action in ["brake", "field_kit", "toggle_minimap"]:
+	# Swapping both sticks onto the shoulders moves their old buttons to zoom.
+	for action in ["brake", "field_kit", "toggle_minimap", "minimap_zoom_in", "minimap_zoom_out"]:
 		for binding in InputMap.action_get_events(action):
 			if pad != (binding is InputEventJoypadButton or binding is InputEventJoypadMotion):
 				continue
