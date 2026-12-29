@@ -17,6 +17,7 @@ func _run() -> void:
 		get_tree().quit(2)
 		return
 	TrailOptions.values.titles = false
+	var clean := SaveSystem.capture_progress().duplicate(true)
 	get_tree().current_scene = null
 	for id: String in SPURS:
 		label = id
@@ -55,12 +56,25 @@ func _run() -> void:
 				_ink(chart, scene, side, rail, bearing)
 				bends += 1
 		await _visits(map, room, chart)
+	# Starting slightly before or past the mark once caused a false
+	# landing on the middle shelf, well before the second real drop.
+	var sent := 0
+	for delta_x in [-30, 10]:
+		_hold([])
+		SaveSystem.apply_progress(clean.duplicate(true))
+		var run: Array = SPURS.heel_brake.duplicate(true)
+		run[1] += delta_x
+		var book: Book = load("res://scripts/patrol/%sBook.gd" % Journey.BOOKS[run[0]]).new()
+		label = "drum run " + str(delta_x)
+		if await _approach_parcel(run[0], book.routes.heel_brake, run, Post.PARCELS.heel_brake):
+			sent += 1
+	_expect(sent == 2, "skipped a rolling drop")
 	_hold([])
 	_expect(ledges == 19 and bends == 29 and stations == 5 and marks == 7, "incomplete parcel map coverage")
 	for problem in failures:
 		push_error(problem)
 	if failures.is_empty():
-		print("PARCEL_MAP_AUDIT_OK ledges=", ledges, " switchbacks=", bends, " racks=", stations, " jobs=", marks)
+		print("PARCEL_MAP_AUDIT_OK ledges=", ledges, " switchbacks=", bends, " racks=", stations, " jobs=", marks, " drum_runs=", sent)
 	get_tree().quit(0 if failures.is_empty() else 1)
 
 
