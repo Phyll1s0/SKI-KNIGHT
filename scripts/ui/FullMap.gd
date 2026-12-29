@@ -45,6 +45,7 @@ var _view := Transform2D.IDENTITY
 var _home := ""
 var _centers := {}
 var _station_hits := {}
+var _caption_hits := {}
 var _hover := ""
 var _exit_pin := Vector2.INF
 var _clicked_pin := false
@@ -325,22 +326,8 @@ func navigate_rooms(direction: Vector2) -> bool:
 	# Following a door on the close-up sheet still lands on the opposite sill.
 	if _zoom < SURVEY_ZOOM - 0.001 and _prints.center(_selected_room_id).is_finite():
 		return true
-	_arrival = _passage_landing(current, _selected_room_id, from)
+	_arrival = CHART.departure(current, _selected_room_id, from).get("passage_peer", Vector2.INF)
 	return true
-
-
-func _passage_landing(room: Dictionary, target: String, from: Vector2) -> Vector2:
-	const Passes := preload("res://scripts/systems/KnownPasses.gd")
-	var doors: Array[Dictionary] = []
-	for edge in room.exits:
-		if edge.target_room != target or not edge.has("passage_peer") or CHART.locked(edge):
-			continue
-		if edge.has("destination_scene"):
-			continue
-		if not from.is_finite():
-			return edge.passage_peer
-		doors.append({"at": edge.position, "peer": edge.passage_peer})
-	return Passes.nearest_exit(doors, from).get("peer", Vector2.INF)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -822,9 +809,15 @@ func _point_exit(links: Array[Dictionary], taken: Array[Rect2]) -> void:
 		dir = from.direction_to(_view * CHART.STATIONS[edge.target_room])
 	for link in links:
 		if entry.room in [link.a, link.b] and edge.target_room in [link.a, link.b] and link.kinds.has(edge.kind):
-			var trail: PackedVector2Array = _view * link.line
-			at = trail[1].lerp(trail[2],0.5)
-			_map_canvas.draw_polyline(trail, CHART.GOLD, 3.2, true)
+			var trail := CHART.curve(link, _view)
+			if entry.room == link.b:
+				trail.reverse()
+			var approach := CHART.to_gate(trail)
+			at = approach[-1]
+			if CHART.locked(edge):
+				trail = approach
+			INK.PROFILE.stroke(_map_canvas, trail, INK.PROFILE.SHADE, 10.0)
+			INK.PROFILE.stroke(_map_canvas, trail, CHART.GOLD, 4.6)
 			break
 	if at == from:
 		if not edge.has("destination_scene") and SnowOathManager.reveals_unknown_requirements() and CHART.STATIONS.has(edge.target_room):
@@ -871,6 +864,7 @@ func _station_bounds(stops: Dictionary) -> Array[Rect2]:
 func _draw_full_map() -> void:
 	var rooms := _get_discovered_rooms()
 	_centers.clear()
+	_caption_hits.clear()
 	_mouth_links.clear()
 	_site_links.clear()
 	_near_gate = {}
@@ -915,17 +909,17 @@ func _draw_full_map() -> void:
 	extent.append_array(previews)
 	if paper:
 		extent.append_array(_underlay)
-	var links := CHART.paths(rooms)
+	var route := CHART.route(rooms,_home,_selected_room_id)
+	var links := CHART.paths(rooms, route, _player_position)
 	var visible_ink := links + CHART.paths(_underlay) if paper else links
 	_view = CHART.frame(extent, _map_canvas.size, _zoom, _selected_room_id, false, visible_ink)
 	_view.origin += _pan
-	var route := CHART.route(rooms,_home,_selected_room_id)
 	# Keep the actual rounded ink for label placement, including purchased contours.
 	var trails: Array[PackedVector2Array] = []
 	if paper:
 		trails = Paper.trace(_map_canvas, _underlay, _view, true)
 		Paper.emphasize(links, _underlay)
-	trails.append_array(CHART.stroke(_map_canvas, links, _view, route, false, _player_position))
+	trails.append_array(CHART.stroke(_map_canvas, links, _view, false))
 	for room in rooms:
 		_centers[room.id] = _view * CHART.station(room)
 	var stops := PLACES.services(_scene_path,_sites,_rooms) if _active_filter==MapFilter.ALL else {}
@@ -938,10 +932,6 @@ func _draw_full_map() -> void:
 		stops[marked] = sites
 	var ink_scale := CHART.symbol_scale(_view)
 	var taken := _station_bounds(stops)
-	for link in links:
-		if link.locked:
-			var mid: Vector2 = _view*link.line[1].lerp(link.line[2],0.5)
-			taken.append(Rect2(mid-Vector2(12,12),Vector2(24,24)))
 	# A bell sketch is not an actual node: no title, contents, click target
 	# or paths onward until the rider surveys the far side.
 	var outlines: Array[Rect2] = []
@@ -950,7 +940,7 @@ func _draw_full_map() -> void:
 		var box := Rect2(tip-Vector2(17,17),Vector2(34,34))
 		if taken.any(func(bounds): return bounds.intersects(box)):
 			continue
-		CHART.relief(_map_canvas,room,tip,false,false,30.0,true)
+		CHART.relief(_map_canvas,tip,false,false,30.0,true)
 		outlines.append(box)
 	if _active_filter != MapFilter.ALL:
 		_point_exit(links,taken)
@@ -988,13 +978,18 @@ func _draw_full_map() -> void:
 			if not _centers.has(point.id):
 				anchors.append(_view * CHART.station(point))
 	var labels: Array[Dictionary] = []
+	var wide := _zoom <= 1.2 and _active_filter == MapFilter.ALL and rooms.size() > 12
 	for room in rooms:
 		var id: String = room.id
 		var p: Vector2 = _centers[id]
 		var focus := id == _selected_room_id or id == _hover
 		var lit := _room_matches_filter(room)
 		var width := CHART.node_radius(room)*ink_scale
-		CHART.relief(_map_canvas,room,p,focus,lit,width,false,ink_scale)
+		var junction: bool = room.exits.size() >= 3
+		if focus or stops.has(id) or (id == _home and _has_player):
+			CHART.relief(_map_canvas,p,focus,lit,width)
+		else:
+			CHART.stop(_map_canvas, p, ink_scale, junction, lit, route.has(id))
 		if id==_home and _has_player:
 			INK.rider(_map_canvas,p,_player_facing,1.17)
 		elif stops.has(id):
@@ -1013,50 +1008,65 @@ func _draw_full_map() -> void:
 					Pin.paint(_map_canvas, spot, 36.0)
 				else:
 					INK.place(_map_canvas,stamps[n],spot,size)
-		else:
-			_map_canvas.draw_circle(p,3.2,CHART.GOLD if focus else INK.FADED,true,-1,true)
-		var rank := 5 if focus else (4 if id in [_home, marked] else 1)
+		elif focus:
+			_map_canvas.draw_circle(p,4.2,CHART.GOLD,true,-1,true)
+		var rank := 5 if id == _selected_room_id else (4 if id in [_home, marked] else 1)
 		if rank < 4:
-			if stops.has(id) or room.get("descent", false) or room.exits.any(func(e): return e.has("destination_scene")):
+			if stops.has(id) or room.get("descent", false) or (junction and route.has(id)) \
+					or room.exits.any(func(e): return e.has("destination_scene")):
 				rank = 3
-			elif room.get("trunk", false) or room.exits.size() >= 3 or route.has(id):
+			elif room.get("trunk", false) or junction or route.has(id):
 				rank = 2
 			# The wide view is for finding the next junction. Individual
 			# room names remain available on hover, focus, or zooming in.
-			if _zoom <= 1.2 and _active_filter == MapFilter.ALL and rooms.size() > 12 and rank < 2:
+			if wide and rank < 2 and not focus:
 				continue
 		labels.append({"room":room, "rank":rank})
 	labels.sort_custom(func(a,b): return a.rank>b.rank)
-	var reading := _selected_room_id if _hover.is_empty() else _hover
+	var hover: Dictionary = {}
 	for item in labels:
 		var room: Dictionary = item.room
+		if room.id == _hover: hover = room
 		if item.rank<4 and not _room_matches_filter(room): continue
+		if wide and _caption_hits.size() >= 8: continue
 		var p: Vector2 = _centers[room.id]
-		var px := 19 if item.rank>=4 else 16
-		var width := _font.get_string_size(room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
-		var center := _label_center(p, width, room.id == reading, taken, trails, anchors)
-		if not center.is_finite(): continue
-		var start := center+Vector2(-width/2,px*0.36)
-		_map_canvas.draw_string_outline(_font,start,room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,px,6,Color("#09141e"))
-		_map_canvas.draw_string(_font,start,room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,px,CHART.GOLD if item.rank==5 else Color("#e1f1ee"))
+		if wide and item.rank < 4 and _caption_hits.keys().any(func(id): return p.distance_to(_centers[id]) < 128):
+			continue
+		_draw_name(room, 24 if item.rank >= 4 else 20, item.rank == 5, taken, trails, anchors)
+	# Keep existing names still under the mouse. Only add a temporary name
+	# for a station that did not have room in the normal layout.
+	if not hover.is_empty() and not _caption_hits.has(_hover):
+		_draw_name(hover, 24, true, taken, trails, anchors)
+
+
+func _draw_name(room: Dictionary, px: int, active: bool, taken: Array[Rect2],
+		trails: Array[PackedVector2Array], anchors: Array[Vector2]) -> void:
+	var width := _font.get_string_size(room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+	var center := _label_center(_centers[room.id], width, active, taken, trails, anchors)
+	if not center.is_finite(): return
+	_caption_hits[room.id] = taken[-1]
+	var start := center+Vector2(-width/2,px*0.36)
+	var color := CHART.GOLD if active or room.id == _hover else Color("#e1f1ee")
+	_map_canvas.draw_string_outline(_font,start,room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,px,6,Color("#09141e"))
+	_map_canvas.draw_string(_font,start,room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
 
 func _label_center(p: Vector2, width: float, reading: bool, taken: Array[Rect2],
 		trails: Array[PackedVector2Array], anchors: Array[Vector2]) -> Vector2:
 	var offsets := [
-		Vector2(0,-36), Vector2(0,36), Vector2(0,-42), Vector2(0,42),
+		Vector2(0,-39), Vector2(0,39), Vector2(0,-45), Vector2(0,45),
 		Vector2(-26,-40), Vector2(26,40), Vector2(26,-40), Vector2(-26,40),
 		Vector2(-31-width/2,0), Vector2(31+width/2,0)
 	]
 	var local_count := offsets.size()
 	# Only the active name can leave its station for the title margin.
 	if reading:
-		var inset := 45 + width/2
+		var inset := 48 + width/2
 		for y in [20, _map_canvas.size.y - 20]:
-			for x in [_map_canvas.size.x/2, inset, _map_canvas.size.x - inset]:
+			for x in [inset, _map_canvas.size.x - inset, _map_canvas.size.x/2]:
 				offsets.append(Vector2(x, y) - p)
 	for i in offsets.size():
 		var center: Vector2 = p + offsets[i]
-		var bounds := Rect2(center - Vector2(width/2 + 5, 13), Vector2(width + 10, 26))
+		var bounds := Rect2(center - Vector2(width/2 + 5, 15), Vector2(width + 10, 30))
 		if not Rect2(Vector2.ZERO, _map_canvas.size).encloses(bounds): continue
 		if taken.any(func(r): return r.intersects(bounds)): continue
 		if i < local_count and not _nearest_caption(p, bounds, anchors): continue
@@ -1221,7 +1231,7 @@ func _toggle_paper() -> void:
 		_panning = false
 		# A fallback menu selection is not evidence the skier is there.
 		var here := GameManager.current_room_id if GameManager.current_room_scene == _scene_path else ""
-		_paper.open(_atlas.chart, here, _get_discovered_rooms(), _underlay, _player_facing)
+		_paper.open(_atlas.chart, here, _get_discovered_rooms(), _underlay, _player_facing, _player_position)
 		FOLIO.INK.set_title(_title_label, "山路纸图")
 	_key_guide()
 	_map_canvas.queue_redraw()
@@ -1347,6 +1357,10 @@ func _at(point: Vector2) -> String:
 		if d.x <= half.x and d.y <= half.y and d.length_squared() < closest:
 			closest = d.length_squared()
 			hit = id
+	if hit.is_empty():
+		for id in _caption_hits:
+			if _caption_hits[id].has_point(point):
+				return id
 	return hit
 
 func _key_guide() -> void:

@@ -186,13 +186,16 @@ func _parallel_mouths(zone: String, m: FullMap) -> void:
 		var links := Chart.paths(pair)
 		var road := Chart.route(pair, outside, inside)
 		for side in ["branch", "shortcut"]:
-			var chosen := Chart.route_strokes(links, road, mouths[side].position)
+			var chosen := Chart.paths(pair, road, mouths[side].position).filter(func(link): return link.on_route)
 			var door := "shortcut" if open and side == "shortcut" else "branch"
-			_check(chosen.size() == 1 and links[chosen[0]].kind == door, "one usable entrance at " + outside)
-			var peer := m._passage_landing(start, inside, mouths[side].position)
+			_check(chosen.size() == 1 and chosen[0].kind == door, "one usable entrance at " + outside)
+			var peer: Vector2 = Chart.departure(start, inside, mouths[side].position).passage_peer
 			_check(peer == mouths[door].passage_peer, "cursor and ink use the same door at " + outside)
-		var back := Chart.route_strokes(links, Chart.route(pair, inside, outside), mouths.shortcut.passage_peer)
-		_check(back.size() == 1 and links[back[0]].kind == "shortcut", "open from inside " + inside)
+		var at: Vector2 = mouths.shortcut.passage_peer
+		var back := Chart.paths(pair, Chart.route(pair, inside, outside), at).filter(func(link): return link.on_route)
+		_check(back.size() == 1 and back[0].kind == "shortcut", "open from inside " + inside)
+		var spur := FullMap.Paper.rejoin(pair, inside, [start], at)
+		_check(spur.size() == 2 and spur[0].exits[0].kind == "shortcut", "paper uses the same return from " + inside)
 		for link in links:
 			var line: PackedVector2Array = link.line
 			var east := line[1].x > line[0].lerp(line[-1], 0.31).x
@@ -239,7 +242,7 @@ func _junctions(rooms: Array[Dictionary], links: Array[Dictionary], size: Vector
 	var drawn: Array[PackedVector2Array] = []
 	var branches := {}
 	for link in links:
-		var line := Chart.INK.PROFILE.curved(view * link.line, 7.0 if compact else 26.0)
+		var line := Chart.curve(link, view, compact)
 		for point in [0, -1]:
 			var room: String = link.a if point == 0 else link.b
 			var bearing := line[point].direction_to(line[1 if point == 0 else -2])
@@ -406,6 +409,12 @@ func _recenter_between_clicks(m: FullMap, rooms: Array[Dictionary]) -> void:
 
 
 func _crowded_junction(m: FullMap) -> void:
+	var bend := PackedVector2Array([Vector2.ZERO, Vector2(20, 0), Vector2(20, 40), Vector2(120, 40)])
+	var approach := Chart.to_gate(bend)
+	_check(approach[-1] == Vector2(40, 40) and approach[0] == bend[0], "gate sits halfway along the drawn pass")
+	bend.reverse()
+	var reverse := Chart.to_gate(bend)
+	_check(reverse[-1] == approach[-1] and reverse[0] == bend[0], "highlight the near side only")
 	var size := m._map_canvas.size
 	var room := size * 0.5
 	var blocked: Array[Rect2] = [Rect2(0, 0, size.x, size.y - 44)]
@@ -416,6 +425,10 @@ func _crowded_junction(m: FullMap) -> void:
 	var active := m._label_center(room, 95, true, blocked, trails, anchors)
 	_check(active.is_finite() and active.y > size.y - 44, "active room name clears the junction")
 	_check(blocked.size() == 2 and not blocked[0].intersects(blocked[1]), "reserve the active caption")
+	m._caption_hits = {"active": blocked[-1]}
+	_check(m._at(active) == "active", "only drawn captions are clickable")
+	m._caption_hits.clear()
+	_check(m._at(active).is_empty(), "no invisible caption after changing sheets")
 	blocked.clear()
 	anchors.append(room + Vector2(48, -62))
 	var caption := m._label_center(room, 95, false, blocked, trails, anchors)

@@ -295,7 +295,7 @@ func _overview() -> bool:
 	var links := CHART.paths(known)
 	var view := CHART.frame(known, PLOT.size, 1, "", true, links)
 	view.origin += PLOT.position
-	CHART.stroke(draw_area, links, view, [], true)
+	CHART.stroke(draw_area, links, view, true)
 	var rider_at := Vector2.INF
 	for room in known:
 		var at := view*CHART.station(room)
