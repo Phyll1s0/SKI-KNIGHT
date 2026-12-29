@@ -327,7 +327,7 @@ func _draw_discovered_room_map() -> void:
 
 func _draw_survey(offset: Vector2, scale: float) -> void:
 	var skier := _rider_anchor(offset,scale)
-	var trails := INK.terrain(draw_area,_survey,offset,scale,PLOT,_scene_path,true,skier)
+	var trails := INK.terrain(draw_area,_survey,offset,scale,PLOT,_scene_path,GameManager.current_room_id,true,skier)
 	var boot := Vector2.INF
 	if _player is CharacterBody2D and _player.is_on_floor():
 		boot = _player.global_position + Vector2.DOWN * 24
@@ -379,6 +379,14 @@ func _get_room_map_transform() -> Dictionary:
 	if _minimap_scale <= LOCAL_ZOOM:
 		reach = maxf(reach, 660.0)
 	var floors := _survey.local_floor_span(focus, reach, _scene_path)
+	if _minimap_scale <= LOCAL_ZOOM:
+		# A return car may be just to one side of the end of a shelf.
+		# Ease both stops into view before the skier steps onto it.
+		var shaft := _survey.known_winch(_scene_path, GameManager.current_room_id)
+		if not shaft.is_empty():
+			var dx := absf(focus.x - shaft[0].x)
+			var weight := 1.0 - smoothstep(half_view.x * 0.64, half_view.x, dx)
+			floors = floors.lerp(Vector2(minf(floors.x, shaft[1].y), maxf(floors.y, shaft[0].y)), weight)
 	if _minimap_scale <= LOCAL_ZOOM and floors.y > floors.x:
 		draw_scale = minf(draw_scale, (content_size.y-44.0)/(floors.y-floors.x))
 		half_view = content_size*0.5/draw_scale

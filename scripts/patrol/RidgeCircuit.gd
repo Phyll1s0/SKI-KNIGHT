@@ -351,6 +351,9 @@ func survey_routes(paper) -> void:
 			_append_surface(rows, deck.surface, path.origin)
 		for pair in path.lifts:
 			rows.append([path.origin + pair[0], path.origin + pair[1], true])
+		if path.has("switchback"):
+			var turn: Dictionary = path.switchback
+			paper.add_winch(path.id, path.origin + turn.low, path.origin + turn.high, turn.flag)
 		for pair in path.drafts:
 			paper.add_draft(PackedVector2Array([path.origin + pair[0], path.origin + pair[1]]),
 				pair[2] if pair.size() > 2 else "")

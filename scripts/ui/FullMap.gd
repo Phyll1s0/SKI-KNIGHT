@@ -612,7 +612,7 @@ func _draw_survey(room: Dictionary, magnification: float) -> void:
 	var skier := Vector2.INF
 	if _has_player and GameManager.chart_has_room(_scene_path,_home):
 		skier = offset + (_player_position + Vector2.DOWN * 24) * scale - Vector2.DOWN * 26
-	var trails := INK.terrain(_map_canvas, _survey, offset, scale, plot, _scene_path, _active_filter == MapFilter.ALL, skier)
+	var trails := INK.terrain(_map_canvas, _survey, offset, scale, plot, _scene_path, room.id, _active_filter == MapFilter.ALL, skier)
 	var markers: Array[Dictionary] = []
 	if _active_filter == MapFilter.ALL:
 		markers = _survey_markers(known, offset, scale, plot)
