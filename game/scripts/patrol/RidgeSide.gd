@@ -510,11 +510,7 @@ func _buttress(port: Dictionary) -> void:
 
 
 func _support(at: Vector2) -> PackedVector2Array:
-	for shelf in route.decks:
-		var rim: PackedVector2Array = shelf.surface
-		if at.x >= rim[0].x and at.x <= rim[-1].x and absf(_foot(rim, at.x).y - at.y) < 22:
-			return rim
-	return ground
+	return Book.support(route, at)
 
 
 func seat_arch(arch: Sprite2D, sill: Vector2) -> void:
@@ -544,18 +540,9 @@ func _flight_perch(at: Vector2) -> Vector2:
 
 func _place(item: Dictionary) -> void:
 	var thing: Node2D
-	var foot: Vector2 = item.place
-	var tilt := 0.0
-	if item.kind not in ["guard", "patrol", "scale"]:
-		# Put the piece next to the natural braking point. The prop and its
-		# trigger share a foot even on one-way shelves with no solid ray hit.
-		var contour := _support(foot)
-		var seat_x := clampf(foot.x + Book.STOP_SHIFT, contour[0].x + 36, contour[-1].x - 36)
-		foot = _foot(contour, seat_x)
-		if item.kind in ["relay", "sled"]:
-			var chord := _foot(contour, seat_x + 34) - _foot(contour, seat_x - 34)
-			tilt = clampf(chord.angle(),-0.14,0.14)
-			foot.y += maxf(0.0,absf(chord.y)*0.5-4.8)
+	var pose := Book.stop_seat(route, item)
+	var foot := pose.origin
+	var tilt := pose.get_rotation()
 	match item.kind:
 		"cache" when item.has("gold"):
 			var box := preload("res://scripts/patrol/TrailCoffer.gd").new()

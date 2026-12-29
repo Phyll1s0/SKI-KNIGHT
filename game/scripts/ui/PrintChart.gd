@@ -6,6 +6,7 @@ const Print := preload("res://scripts/patrol/Afterlight.gd")
 const Art := Print.Art
 const Goods := Print.Goods
 const Parcel := preload("res://scripts/ui/ParcelInk.gd")
+const Fitting := preload("res://scripts/ui/FittingInk.gd")
 const Survey := preload("res://scripts/ui/TerrainSurvey.gd")
 const Profile := preload("res://scripts/ui/ProfileInk.gd")
 const Gold := Color("#ffc672")
@@ -29,6 +30,7 @@ func collect(map: Node) -> void:
 	_sites.clear()
 	_layers.clear()
 	if not _book_id:
+		Fitting.fixed_stops(map, _sites)
 		return
 	for index in Art.KEYS.size():
 		var room: Dictionary = map.book.routes.get(Art.KEYS[index], {})
@@ -64,6 +66,7 @@ func collect(map: Node) -> void:
 				runs.append(edge)
 				ways.append(turn.side if edge == turn.recovery else way)
 			_trace_runs(room, runs, ways)
+		Fitting.route_stops(room, _sites)
 
 
 func _trace_runs(room: Dictionary, runs: Array, ways: Array) -> void:
@@ -96,19 +99,23 @@ static func _done(site: Dictionary) -> bool:
 func encounter(map: Node, id: String) -> bool:
 	if not _sites.has(id) or GameManager.current_room_scene != _scene \
 			or GameManager.current_room_id != id or map.scene_file_path != _scene \
-			or not is_instance_valid(map.active) or map.active.route.id != id \
 			or not GameManager.chart_has_room(_scene, id):
+		return false
+	var host: Node = map.active if _book_id else map
+	if not is_instance_valid(host) or (_book_id and host.route.id != id):
 		return false
 	var seen: Dictionary = GameManager.sighted_places.get(_scene, {})
 	for site in _sites[id]:
-		if site.has("parcel") and Parcel.observe(map.active, _scene, site, seen):
+		if site.stamp.begins_with("savepoint:"):
+			continue # ChartPlaces owns the camp stamp.
+		if site.has("parcel") and Parcel.observe(host, _scene, site, seen):
 			GameManager.sighted_places[_scene] = seen
 			return true
 		# The action itself saves the flag. Never backfill another stamp on
 		# arrival in an old slot, or save again after a same-frame interaction.
 		if seen.has(site.stamp) or _done(site):
 			continue
-		var fixture = map.active.get_node_or_null(site.node)
+		var fixture = host.get_node_or_null(site.node)
 		if is_instance_valid(fixture) and fixture.is_visible_in_tree() and fixture.can_focus() \
 				and GameManager.chart_shows(_scene, id, site.pos):
 			seen[site.stamp] = true
@@ -124,6 +131,10 @@ func known(id: String) -> Array[Dictionary]:
 	var seen: Dictionary = GameManager.sighted_places.get(_scene, {})
 	for site in _sites[id]:
 		var done := _done(site)
+		# A carried piece marks its known destination until fitted. Keep
+		# the visit in the slot, never a second copy of the inventory.
+		if site.has("part") and (done or not GameManager.has_story_flag(site.part)):
+			continue
 		if (done or seen.has(site.stamp)) and GameManager.chart_shows(_scene, id, site.pos):
 			var copy: Dictionary = site.duplicate()
 			if copy.has("parcel"):
@@ -237,7 +248,10 @@ static func symbol(canvas: Control, site: Dictionary, p: Vector2, diameter: floa
 	canvas.draw_circle(p, radius, ink, false, 1.35, true)
 	var crop: Rect2
 	var sheet: Texture2D = Art.SHEET
-	if site.has("parcel") or site.tool:
+	if site.has("part"):
+		crop = site.icon.region
+		sheet = site.icon.atlas
+	elif site.has("parcel") or site.tool:
 		var piece: int = site.parcel.art if site.has("parcel") else Print.JOBS[site.index].tool
 		if piece == Goods.SAIL:
 			piece = Goods.FAN
@@ -245,7 +259,8 @@ static func symbol(canvas: Control, site: Dictionary, p: Vector2, diameter: floa
 		sheet = Goods.WIND if piece >= Goods.FAN else Goods.IMAGE
 	else:
 		crop = Art.CUTS[site.index]
-	var size := crop.size * (diameter * 0.73 / maxf(crop.size.x, crop.size.y))
+	var fill := 0.83 if site.has("part") else 0.73
+	var size := crop.size * (diameter * fill / maxf(crop.size.x, crop.size.y))
 	canvas.draw_texture_rect_region(sheet, Rect2(p - size * 0.5, size), crop)
 	if site.done:
 		var foot := p + Vector2(0.72, 0.62) * radius
@@ -265,15 +280,21 @@ static func leader(canvas: Control, mark: Dictionary, small: bool) -> void:
 	canvas.draw_circle(mark.toe, 1.5 if small else 2.6, color, true, -1, true)
 
 
-func caption(canvas: Control, font: Font, id: String, start: Vector2) -> void:
+func caption(canvas: Control, font: Font, id: String, start: Vector2, offset: Vector2, scale: float) -> void:
+	const SIZE := 22
 	for site in known(id):
 		var title: String
-		if site.has("parcel"):
+		if site.has("part"):
+			title = site.label
+		elif site.has("parcel"):
 			title = Parcel.caption(site)
 		else:
 			title = Print.JOBS[site.index].work if site.tool else Art.TITLES[site.index]
-		symbol(canvas, site, start + Vector2(14, -7), 27.0)
-		var at := start + Vector2(35, 0)
-		canvas.draw_string_outline(font, at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Paper)
-		canvas.draw_string(font, at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Profile.SNOW)
-		start.x += 57.0 + font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		symbol(canvas, site, start + Vector2(16, -8), 32.0)
+		var at := start + Vector2(40, 0)
+		canvas.draw_string_outline(font, at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, 5, Paper)
+		canvas.draw_string(font, at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, Profile.SNOW)
+		start.x += 62.0 + font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x
+		if site.has("part"):
+			Fitting.bearing(canvas, start + Vector2(0, -8), offset + site.pos * scale)
+			start.x += 28.0

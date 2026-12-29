@@ -5,6 +5,10 @@ extends RefCounted
 const PRIORITY := {"boss": 89, "savepoint": 84, "shop": 82, "cave": 76}
 
 
+static func stamp(kind: String, at: Vector2) -> String:
+	return "%s:%d:%d" % [kind, roundi(at.x), roundi(at.y)]
+
+
 static func collect(map: Node, survey) -> Array[Dictionary]:
 	var sites: Array[Dictionary] = []
 	var live := {}
@@ -25,7 +29,7 @@ static func collect(map: Node, survey) -> Array[Dictionary]:
 				kind = "cave"
 			var foot := node.global_position
 			foot.y = survey.nearest_floor(foot + Vector2.DOWN * 12, 87.0)
-			var key := "%s:%d:%d" % [kind, roundi(node.global_position.x), roundi(node.global_position.y)]
+			var key := stamp(kind, node.global_position)
 			# A portal and its shortcut can share the same stamped mouth.
 			if live.has(key):
 				if not live[key].node.is_visible_in_tree() and node.is_visible_in_tree():
