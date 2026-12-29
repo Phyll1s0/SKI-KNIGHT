@@ -11,7 +11,7 @@ import tempfile
 
 GAME = Path(__file__).resolve().parents[1]
 SWITCHBACKS = ("PrintSlope", "Outcrop", "Afterlight", "AfterlightAlbum", "PrintCircuit",
-               "MoonFan", "IceRead", "PrintMap", "PlateRibbon", "VillageEchoes", "Pairing")
+               "MoonFan", "IceRead", "WindSurvey", "PrintMap", "PlateRibbon", "VillageEchoes", "Pairing")
 SWITCHBACK_PADS = ("AfterlightAudit", "PrintCircuitAudit", "MoonFanAudit", "IceReadAudit")
 SWITCHBACK_RATES = (*SWITCHBACK_PADS, "PrintSlopeAudit", "AfterlightAlbumAudit", "PrintMapAudit",
                     "PlateRibbonAudit", *(f"{name} (controller)" for name in SWITCHBACK_PADS))
