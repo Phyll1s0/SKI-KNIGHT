@@ -185,10 +185,41 @@ func _check_folds(rooms: Array[Dictionary], ridge: Array[Dictionary]) -> void:
 			drawn.append(branch)
 
 
-func _crosses(a: PackedVector2Array, b: PackedVector2Array) -> bool:
+# A rider may first arrive by a blind drop, or know the whole way back.
+# Both change the frame. Test the rounded route actually sent to the canvas.
+func _check_thread(rooms: Array[Dictionary], ridge: Array[Dictionary], zone: String) -> void:
+	var sheet := Paper.new()
+	sheet._zone = zone
+	sheet.acts = Rolls.library()
+	sheet._turn(Rolls.chapter(zone))
+	var half := 0 if zone in Paper.APPROACH else 1
+	for room in rooms:
+		var alone: Array[Dictionary] = [room]
+		for ink in [alone, rooms]:
+			sheet._spur = Paper.rejoin(ink, room.id, ridge)
+			var views := sheet._spread_views()
+			var seam := sheet._thread(views)
+			var rise := (seam[-1].y - seam[0].y) * (1 if sheet.act == 4 else -1)
+			_expect(rise > 60, "wrong direction at " + room.id)
+			for p in seam:
+				_expect(p.y >= 36 and p.y <= 528, "thread outside page: " + room.id)
+			for junction in ridge + sheet._spur:
+				var at := views[half] * MapInk.station(junction)
+				if at.is_equal_approx(seam[0]) or at.is_equal_approx(seam[-1]): continue
+				for i in range(1, seam.size()):
+					var near := Geometry2D.get_closest_point_to_segment(at, seam[i-1], seam[i])
+					_expect(near.distance_to(at) >= 24, "thread beside a false landing: " + room.id)
+			for link in MapInk.paths(ridge) + MapInk.paths(sheet._spur):
+				var line := Paper.Ink.PROFILE.curved(views[half] * link.line, 26.0)
+				_expect(not _crosses(seam, line, true), "thread crosses ink at " + room.id)
+	sheet.free()
+
+
+func _crosses(a: PackedVector2Array, b: PackedVector2Array, allow_ends := false) -> bool:
 	for i in range(1, a.size()):
 		for j in range(1, b.size()):
-			if Geometry2D.segment_intersects_segment(a[i - 1], a[i], b[j - 1], b[j]) != null:
+			var hit = Geometry2D.segment_intersects_segment(a[i - 1], a[i], b[j - 1], b[j])
+			if hit != null and not (allow_ends and minf(a[0].distance_to(hit), a[-1].distance_to(hit)) < 1):
 				return true
 	return false
 
@@ -232,4 +263,5 @@ func _check_span(all: Array[Dictionary], ridge: Array[Dictionary], zone: String)
 				return not gate.get("hidden", false) and gate.target_room == edge.target_room),
 				"unverified paper crossing " + point.id + " / " + edge.target_room)
 		_expect(not MapInk.route(ridge, ridge[0].id, point.id).is_empty(), "disconnected contour " + point.id)
+	_check_thread(all, ridge, zone)
 	print("TRACING ", zone, " ", ridge.size())

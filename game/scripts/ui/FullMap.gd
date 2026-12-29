@@ -813,10 +813,12 @@ func _draw_full_map() -> void:
 	_view = CHART.frame(extent, _map_canvas.size, _zoom, _selected_room_id, false, visible_ink)
 	_view.origin += _pan
 	var route := CHART.route(rooms,_home,_selected_room_id)
+	# Keep the actual rounded ink for label placement, including purchased contours.
+	var trails: Array[PackedVector2Array] = []
 	if paper:
-		Paper.trace(_map_canvas, _underlay, _view, true)
+		trails = Paper.trace(_map_canvas, _underlay, _view, true)
 		Paper.emphasize(links, _underlay)
-	CHART.stroke(_map_canvas,links,_view,route,false)
+	trails.append_array(CHART.stroke(_map_canvas, links, _view, route, false))
 	for room in rooms:
 		_centers[room.id] = _view * CHART.station(room)
 	var stops := PLACES.services(_scene_path,_sites,_rooms) if _active_filter==MapFilter.ALL else {}
@@ -875,6 +877,14 @@ func _draw_full_map() -> void:
 			else:
 				_map_canvas.draw_circle(end,5.0,INK.INK,false,1.8,true)
 	taken.append_array(outlines)
+	var anchors: Array[Vector2] = []
+	anchors.assign(_centers.values())
+	for box in outlines:
+		anchors.append(box.get_center())
+	if paper:
+		for point in _underlay:
+			if not _centers.has(point.id):
+				anchors.append(_view * CHART.station(point))
 	var labels: Array[Dictionary] = []
 	for room in rooms:
 		var id: String = room.id
@@ -916,38 +926,53 @@ func _draw_full_map() -> void:
 		var p: Vector2 = _centers[room.id]
 		var px := 19 if item.rank>=4 else 16
 		var width := _font.get_string_size(room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
-		var center := _label_center(p, width, room.id == reading, taken, links)
+		var center := _label_center(p, width, room.id == reading, taken, trails, anchors)
 		if not center.is_finite(): continue
 		var start := center+Vector2(-width/2,px*0.36)
 		_map_canvas.draw_string_outline(_font,start,room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,px,6,Color("#09141e"))
 		_map_canvas.draw_string(_font,start,room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,px,CHART.GOLD if item.rank==5 else Color("#e1f1ee"))
 
-func _label_center(p: Vector2, width: float, reading: bool, taken: Array[Rect2], links: Array[Dictionary]) -> Vector2:
+func _label_center(p: Vector2, width: float, reading: bool, taken: Array[Rect2],
+		trails: Array[PackedVector2Array], anchors: Array[Vector2]) -> Vector2:
 	var offsets := [
-		Vector2(0,-42), Vector2(0,40), Vector2(-31,-43), Vector2(31,40),
-		Vector2(31,-43), Vector2(-31,40), Vector2(-64-width/2,0), Vector2(64+width/2,0)
+		Vector2(0,-36), Vector2(0,36), Vector2(0,-42), Vector2(0,42),
+		Vector2(-26,-40), Vector2(26,40), Vector2(26,-40), Vector2(-26,40),
+		Vector2(-31-width/2,0), Vector2(31+width/2,0)
 	]
-	# Crowded junctions can use the survey's title margin for the active name only.
+	var local_count := offsets.size()
+	# Only the active name can leave its station for the title margin.
 	if reading:
 		var inset := 45 + width/2
 		for y in [20, _map_canvas.size.y - 20]:
-			for x in [inset, _map_canvas.size.x/2, _map_canvas.size.x - inset]:
+			for x in [_map_canvas.size.x/2, inset, _map_canvas.size.x - inset]:
 				offsets.append(Vector2(x, y) - p)
-	for shift: Vector2 in offsets:
-		var center := p + shift
+	for i in offsets.size():
+		var center: Vector2 = p + offsets[i]
 		var bounds := Rect2(center - Vector2(width/2 + 5, 13), Vector2(width + 10, 26))
 		if not Rect2(Vector2.ZERO, _map_canvas.size).encloses(bounds): continue
 		if taken.any(func(r): return r.intersects(bounds)): continue
-		if _crosses_corridor(bounds, links): continue
+		if i < local_count and not _nearest_caption(p, bounds, anchors): continue
+		if _crosses_corridor(bounds, trails): continue
 		taken.append(bounds)
 		return center
 	return Vector2.INF
 
-func _crosses_corridor(rect: Rect2, links: Array[Dictionary]) -> bool:
-	for link in links:
-		var path: PackedVector2Array = _view*link.line
+# A long name can be centered on the correct room but touch its neighbour.
+func _nearest_caption(p: Vector2, bounds: Rect2, anchors: Array[Vector2]) -> bool:
+	var center := bounds.get_center()
+	var reach := p.distance_to(center) + 4.0
+	var gap := p.distance_to(p.clamp(bounds.position, bounds.end)) + 3.0
+	for at in anchors:
+		if at.is_equal_approx(p): continue
+		if at.distance_to(center) < reach or at.distance_to(at.clamp(bounds.position, bounds.end)) < gap:
+			return false
+	return true
+
+func _crosses_corridor(rect: Rect2, trails: Array[PackedVector2Array]) -> bool:
+	var padding := rect.grow(5)
+	for path in trails:
 		for i in range(1,path.size()):
-			var span := _survey.clip_interval(path[i-1],path[i],rect.grow(4))
+			var span := _survey.clip_interval(path[i-1],path[i],padding)
 			if span.y>span.x: return true
 	return false
 

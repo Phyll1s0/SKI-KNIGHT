@@ -166,6 +166,8 @@ func _forks(scene: String, book, rooms: Array[Dictionary]) -> void:
 
 func _geometry(rooms: Array[Dictionary]) -> void:
 	var links := Chart.paths(rooms)
+	for size in [Vector2(900, 455), Vector2(1190, 610)]:
+		_junctions(rooms, links, size)
 	var unique := {}
 	for link in links:
 		var stroke: PackedVector2Array = link.line
@@ -190,6 +192,42 @@ func _geometry(rooms: Array[Dictionary]) -> void:
 				_check(distance > 36, "false intersection " + room.id + " between " + link.a + " / " + link.b)
 	checked += rooms.size()
 	trails += links.size()
+
+
+# Measure the rendered curves, not just control points. A small paper radius can
+# otherwise hide two exits behind one stroke or make a pair of false forks.
+func _junctions(rooms: Array[Dictionary], links: Array[Dictionary], size: Vector2) -> void:
+	var view := Chart.frame(rooms, size, 1, "", false, links)
+	var drawn: Array[PackedVector2Array] = []
+	var branches := {}
+	for link in links:
+		var line := Chart.INK.PROFILE.curved(view * link.line, 26.0)
+		for point in [0, -1]:
+			var room: String = link.a if point == 0 else link.b
+			var bearing := line[point].direction_to(line[1 if point == 0 else -2])
+			if not branches.has(room):
+				branches[room] = []
+			for other: Vector2 in branches[room]:
+				_check(absf(bearing.angle_to(other)) >= deg_to_rad(24), "merged exits at " + room)
+			branches[room].append(bearing)
+		for other in drawn:
+			_check(_clear_crossing(line, other), "tangled crossing near " + link.a + " / " + link.b)
+		drawn.append(line)
+
+
+func _clear_crossing(a: PackedVector2Array, b: PackedVector2Array) -> bool:
+	var shared := a[0] == b[0] or a[0] == b[-1] or a[-1] == b[0] or a[-1] == b[-1]
+	for i in range(1, a.size()):
+		var bounds := Rect2(a[i-1], a[i] - a[i-1]).abs()
+		for j in range(1, b.size()):
+			if not bounds.intersects(Rect2(b[j-1], b[j] - b[j-1]).abs(), true):
+				continue
+			if shared and (i == 1 or i == a.size()-1) and (j == 1 or j == b.size()-1):
+				continue
+			if Geometry2D.segment_intersects_segment(a[i-1], a[i], b[j-1], b[j]) != null:
+				if shared or absf(a[i-1].direction_to(a[i]).cross(b[j-1].direction_to(b[j]))) < 0.5:
+					return false
+	return true
 
 
 func _check_cursor(steps: Dictionary, zone: String) -> void:
@@ -235,12 +273,22 @@ func _crowded_junction(m: FullMap) -> void:
 	var size := m._map_canvas.size
 	var room := size * 0.5
 	var blocked: Array[Rect2] = [Rect2(0, 0, size.x, size.y - 44)]
-	var links: Array[Dictionary] = []
-	var normal := m._label_center(room, 95, false, blocked, links)
+	var trails: Array[PackedVector2Array] = []
+	var anchors: Array[Vector2] = [room]
+	var normal := m._label_center(room, 95, false, blocked, trails, anchors)
 	_check(not normal.is_finite(), "don't fill the margin with passive labels")
-	var active := m._label_center(room, 95, true, blocked, links)
+	var active := m._label_center(room, 95, true, blocked, trails, anchors)
 	_check(active.is_finite() and active.y > size.y - 44, "active room name clears the junction")
 	_check(blocked.size() == 2 and not blocked[0].intersects(blocked[1]), "reserve the active caption")
+	blocked.clear()
+	anchors.append(room + Vector2(48, -62))
+	var caption := m._label_center(room, 95, false, blocked, trails, anchors)
+	_check(caption.is_finite() and caption.y > room.y, "long caption stays away from the next room")
+	trails.append(PackedVector2Array([room + Vector2(-70, 36), room + Vector2(70, 36)]))
+	blocked.clear()
+	caption = m._label_center(room, 95, false, blocked, trails, anchors)
+	_check(caption.is_finite() and not m._crosses_corridor(blocked[0], trails),
+			"caption clears the rounded ink, including a purchased ridge")
 
 
 func _cursor_regions() -> void:

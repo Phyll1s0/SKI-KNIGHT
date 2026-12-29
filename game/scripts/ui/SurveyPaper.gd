@@ -78,11 +78,13 @@ static func emphasize(links: Array[Dictionary], ridge: Array[Dictionary]) -> voi
 		link.ridge = primary.has(link.a + ":" + link.b)
 
 
-static func trace(canvas: Control, ridge: Array[Dictionary], view: Transform2D, faint: bool) -> void:
+static func trace(canvas: Control, ridge: Array[Dictionary], view: Transform2D, faint: bool) -> Array[PackedVector2Array]:
+	var trails: Array[PackedVector2Array] = []
 	var chalk := Color("#879faa") if faint else Color("#d8dfd4")
 	var rail := Color("#243946")
 	for link in Chart.paths(ridge):
 		var line := Ink.PROFILE.curved(view * link.line, 26.0)
+		trails.append(line)
 		Ink.PROFILE.stroke(canvas, line, Ink.PROFILE.SHADE, 10.0)
 		Ink.PROFILE.stroke(canvas, line, chalk, 6.0)
 		Ink.PROFILE.stroke(canvas, line, rail, 3.0)
@@ -91,6 +93,7 @@ static func trace(canvas: Control, ridge: Array[Dictionary], view: Transform2D, 
 		canvas.draw_circle(p, 6.0, Ink.PROFILE.SHADE, true, -1, true)
 		canvas.draw_circle(p, 4.2, chalk, true, -1, true)
 		canvas.draw_circle(p, 2.4, rail, true, -1, true)
+	return trails
 
 
 func _ready() -> void:
@@ -184,25 +187,77 @@ func flip(step: int) -> void:
 		SoundManager.play_page()
 
 
+# A fold can bring the second half of the climb below its approach when
+# the two charts fit different extents. Keep both far margins fixed and
+# share just the vertical space needed for the pass (a descent in act IV).
+func _spread_views() -> Array[Transform2D]:
+	var down := act == 4
+	var foot := _fit(_spread[0], Rect2(64, 73 if down else 228, 556, 260))
+	var peak := _fit(_spread[1], Rect2(660, 200 if down else 55, 498, 299))
+	var a := foot * Chart.station(_spread[0].ridge[-1])
+	var b := peak * Chart.station(_spread[1].ridge[0])
+	var lower := 48.0 if down else 520.0
+	var upper := 520.0 if down else 48.0
+	var span := absf(a.y - lower) + absf(b.y - upper)
+	var ratio := minf(1.0, (absf(lower - upper) - 68.0) / maxf(span, 1.0))
+	foot.y.y *= ratio
+	peak.y.y *= ratio
+	foot.origin.y = lerpf(lower, foot.origin.y, ratio)
+	peak.origin.y = lerpf(upper, peak.origin.y, ratio)
+	return [foot, peak]
+
+
+# A surveyed branch may reach past the pass into the gutter. Turn the
+# thread around that ink, rather than implying another interchange.
+func _elbow(index: int, view: Transform2D, peg: Vector2) -> float:
+	if _zone != _spread[index].zone or _spur.is_empty():
+		return peg.y
+	var toward := 1 if index == 0 else -1
+	var side := -1.0 if act == 4 else 1.0
+	var end := peg + Vector2(0, side * 520)
+	var points := PackedVector2Array([view * Chart.station(_spur[0])])
+	for link in Chart.paths(_spur):
+		var line: PackedVector2Array = view * link.line
+		points.append_array(line)
+		for i in range(1, line.size()):
+			var cut = Geometry2D.segment_intersects_segment(peg, end, line[i - 1], line[i])
+			if cut != null and peg.distance_to(cut) > 5:
+				side = 1.0 if act == 4 else -1.0
+	var top := INF
+	var bottom := -INF
+	for point in points:
+		if (point.x - peg.x) * toward > 19:
+			top = minf(top, point.y)
+			bottom = maxf(bottom, point.y)
+	if top >= peg.y + 24 or bottom <= peg.y - 24:
+		return peg.y
+	return maxf(peg.y + 40, bottom + 30) if side > 0 else minf(peg.y - 40, top - 30)
+
+
+func _thread(views: Array[Transform2D]) -> PackedVector2Array:
+	var a := views[0] * Chart.station(_spread[0].ridge[-1])
+	var b := views[1] * Chart.station(_spread[1].ridge[0])
+	var left := _elbow(0, views[0], a)
+	var right := _elbow(1, views[1], b)
+	var line := PackedVector2Array([a])
+	if left != a.y: line.append(Vector2(a.x, left))
+	line.append(Vector2(640, left))
+	line.append(Vector2(640, right))
+	if right != b.y: line.append(Vector2(b.x, right))
+	line.append(b)
+	return Ink.PROFILE.curved(line, 28.0)
+
+
 func _draw() -> void:
 	if _spread.size() != 2:
 		return
-	# A single contour from the valley to the patrol gate and up onto
-	# the high loop. Each half keeps the orientation of its local chart.
 	var down := act == 4
-	var lower := Rect2(64, 73 if down else 228, 556, 260)
-	var upper := Rect2(660, 200 if down else 55, 498, 299)
-	var a := _fit(_spread[0], lower)
-	var b := _fit(_spread[1], upper)
-	var base: Vector2 = a * Chart.station(_spread[0].ridge[-1])
-	var crest: Vector2 = b * Chart.station(_spread[1].ridge[0])
-	var neck := (lower.end.x + upper.position.x) * 0.5
-	var line := Ink.PROFILE.curved(PackedVector2Array([base, Vector2(neck, base.y),
-			Vector2(neck, crest.y), crest]), 28.0)
+	var views := _spread_views()
+	var line := _thread(views)
 	Ink.PROFILE.stroke(self, line, Ink.PROFILE.SHADE, 7.5)
 	Ink.PROFILE.stroke(self, line, Chart.GOLD, 2.6)
-	_impression(_spread[0], a, Vector2(213, 438 if down else 104))
-	_impression(_spread[1], b, Vector2(927, 104 if down else 438))
+	_impression(_spread[0], views[0], Vector2(213, 438 if down else 104))
+	_impression(_spread[1], views[1], Vector2(927, 104 if down else 438))
 	if _ports.has(act):
 		_draw_col(down)
 	_tabs.clear()
