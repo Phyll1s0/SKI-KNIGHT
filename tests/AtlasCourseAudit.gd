@@ -56,6 +56,10 @@ func _rows() -> void:
 	var mixed := Rows.from_save({"4": [-20, -12, -4.5, 1, 2, 3.8, 5.0, 7.0, 8, 1e24],
 			"2147483648": [1, 2], "-2147483649:0": true})
 	_check(mixed == {"4": [-20, -12, 5, 7]}, "invalid coordinates do not fill the gap between two valid shelves")
+	var padded := Rows.from_save({"-000000000000007": [-4, -1], "+00000000000002:-7": true,
+			"999999999999999999999999999": [0, 1], "-18446744073709551616:-7": true,
+			"3:18446744073709551616": true})
+	_check(padded == {"-7": [-4, -1, 2, 2]}, "padded cells survive oversized keys in either format")
 
 
 func _mark(zone: String, room: String, point := Vector2.ZERO) -> void:

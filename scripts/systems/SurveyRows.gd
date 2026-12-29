@@ -45,6 +45,12 @@ static func _coordinate(value: Variant) -> bool:
 			and value == int(value)
 
 
+static func _cell_key(value: String) -> bool:
+	# is_valid_int checks syntax only. Reject excess digits before int()
+	# can overflow, while accepting signed or zero-padded legacy cells.
+	return value.is_valid_int() and value.lstrip("+-0").length() <= 10 and _coordinate(int(value))
+
+
 static func from_save(cells: Dictionary) -> Dictionary:
 	if cells.get("*") is bool and cells["*"]:
 		return {"*": true}
@@ -52,7 +58,7 @@ static func from_save(cells: Dictionary) -> Dictionary:
 	for key in cells:
 		if not key is String:
 			continue
-		if key.is_valid_int() and _coordinate(int(key)):
+		if _cell_key(key):
 			var spans: Variant = cells[key]
 			if not spans is Array or spans.size() % 2 != 0:
 				continue
@@ -64,7 +70,6 @@ static func from_save(cells: Dictionary) -> Dictionary:
 		elif key.contains(":") and cells[key] is bool and cells[key]:
 			# Migrate old "x:y":true saves; ignore retired jump guides.
 			var parts: PackedStringArray = key.split(":", true, 1)
-			if parts[0].is_valid_int() and parts[1].is_valid_int() \
-					and _coordinate(int(parts[0])) and _coordinate(int(parts[1])):
+			if _cell_key(parts[0]) and _cell_key(parts[1]):
 				add(rows, int(parts[1]), int(parts[0]), int(parts[0]))
 	return rows

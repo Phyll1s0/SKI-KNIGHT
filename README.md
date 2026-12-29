@@ -148,7 +148,7 @@ Prompts follow your last input device. Change the primary bindings in **Keybind 
 <a id="maps"></a>
 ## The mountain
 
-Hold `Tab` for a quick look at your tracks. Press `M` to compare elevations. On a switchback, gold marks the snow under your skis and blue shows the other levels you’ve visited. On the regional map, select a name or a stop to trace the route in gold. The line ends at the first locked gate.
+Hold `Tab` for a quick look at your tracks. Press `M` to compare elevations. On a switchback, gold marks the snow under your skis and blue shows the other levels you’ve visited. Select a name or a stop on the regional map to trace a known, open route in gold. When you inspect a locked passage with the `需要招式` filter, the highlight stops at the lock.
 
 <details>
 <summary>Reading the pocket map and elevation atlas</summary>

@@ -224,12 +224,16 @@ func _run() -> void:
 	menu = get_tree().current_scene
 	menu.start_btn.pressed.emit()
 	menu.get_node("Overwrite/Replace").pressed.emit()
-	await _frames(49)
+	# The intro can already exist while its fade still blocks input.
+	# Wait for control to return independently of the render rate.
+	if SceneManager.is_transitioning():
+		await SceneManager.scene_transition_finished
 	if not _at(INTRO): return
 	var skip := InputEventAction.new()
 	skip.action = "ui_cancel"
 	skip.pressed = true
 	get_viewport().push_input(skip)
+	_expect(SceneManager.is_transitioning(), "skip starts the cabin transition immediately")
 	skip = skip.duplicate()
 	skip.pressed = false
 	get_viewport().push_input(skip)
