@@ -4,6 +4,7 @@ extends RefCounted
 # a second way around the balloon, pennants, or any keeper.
 const FRESH := "winter_patrol"
 const RETURN := "SurveyLinkReturn"
+const FROM_POST := "FromForestPost"
 const STATION := preload("res://scenes/systems/TraverseStation.tscn")
 const SPAWN := preload("res://scripts/systems/SpawnPoint.gd")
 const STOPS := {
@@ -78,21 +79,29 @@ static func return_position(stage: String) -> Vector2:
 	return STOPS[stage].land + Vector2.UP * 26
 
 
+static func _berth(map: Node2D, point: String, at: Vector2) -> void:
+	var berth := SPAWN.new()
+	berth.name = point
+	berth.point_name = point
+	berth.position = at
+	map.add_child(berth)
+	if SceneManager.get_spawn_point_name() == point:
+		# Do not leave a future death/load pointing behind the pass just exited.
+		GameManager.respawn_scene = map.scene_file_path
+		GameManager.respawn_position = berth.position
+		SaveSystem.save.call_deferred()
+
+
 static func install(map: Node2D) -> void:
 	var stage := map.scene_file_path.get_file().get_basename()
 	if not STOPS.has(stage):
 		return
 	var port: Dictionary = STOPS[stage]
-	var berth := SPAWN.new()
-	berth.name = RETURN
-	berth.point_name = RETURN
-	berth.position = return_position(stage)
-	map.add_child(berth)
-	if SceneManager.get_spawn_point_name() == RETURN:
-		# Do not leave a future death/load pointing behind the pass just exited.
-		GameManager.respawn_scene = map.scene_file_path
-		GameManager.respawn_position = berth.position
-		SaveSystem.save.call_deferred()
+	_berth(map, RETURN, return_position(stage))
+	# The first circuit enters the next chapter at its western camp. Keep
+	# the eastern mail coach and unrelated DefaultSpawn visits independent.
+	if stage == "GlacierMaze" and SceneManager.get_spawn_point_name() == FROM_POST:
+		_berth(map, FROM_POST, map.get_node("DefaultSpawn").position)
 	if needs_pass(port.scene):
 		return
 	# Once through, the original route remains clear. Older saves get the

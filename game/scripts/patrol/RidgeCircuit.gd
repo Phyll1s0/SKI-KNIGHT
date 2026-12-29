@@ -317,7 +317,8 @@ func depart(gate: Door) -> void:
 		make_camp(_player.global_position)
 		SaveSystem.save()
 		var glacier := book.chapter == 1 and upward
-		var spawn := "DefaultSpawn" if glacier else "SurveyLinkReturn"
+		const Links := preload("res://scripts/patrol/PatrolLinks.gd")
+		var spawn := Links.FROM_POST if glacier else Links.RETURN
 		SceneManager.go_to(_leaving(upward), spawn, glacier)
 		return
 	if not _player.enter_depth_passage(gate.global_position, step.peer + Vector2.UP * 26.5,
