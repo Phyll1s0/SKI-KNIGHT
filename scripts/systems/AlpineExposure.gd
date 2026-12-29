@@ -268,6 +268,30 @@ static func trim_overhang(shell: PackedVector2Array, rail: PackedVector2Array, v
 		thickness = maxf(thickness, toe * (1.0 - smoothstep(104.0, 210.0, space)))
 		shell[i].y = top + minf(space * 0.46, thickness)
 
+
+# A return can run just below a high cornice, far above the valley.
+# Retain the shape of the rock and soften the cut past both ends of
+# the lower landing. Only the underside moves, never the ski surfaces.
+static func trim_crossing(shell: PackedVector2Array, rail: PackedVector2Array, bed: PackedVector2Array) -> void:
+	const FADE := 130.0
+	const HEADROOM := 94.0
+	for i in range(rail.size(), shell.size()):
+		var x := shell[i].x
+		var beyond := absf(x - clampf(x, bed[0].x, bed[-1].x))
+		if beyond >= FADE:
+			continue
+		var top := Ridge.height_at(rail, x)
+		var gap := Ridge.height_at(bed, x) - top
+		if gap <= 0.0:
+			continue
+		var depth := shell[i].y - top
+		# On the tightest turns keep a thin snow lip. Scale the exposed
+		# rock by its original relief so the underside still has a grain.
+		var limit := maxf(gap * 0.16, gap - HEADROOM)
+		var cut := minf(depth, limit * lerpf(0.8, 1.0, smoothstep(30.0, 88.0, depth)))
+		shell[i].y = top + lerpf(cut, depth, smoothstep(0.0, FADE, beyond))
+
+
 static func _surface(zone: int, verts: PackedVector2Array, uvs: PackedVector2Array, margins: PackedColorArray, layer: int, spine := false) -> MeshInstance2D:
 	var rock := MeshInstance2D.new()
 	rock.name = "ExposedMountainside"

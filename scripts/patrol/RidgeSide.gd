@@ -294,19 +294,10 @@ func _build_sill(deck: Dictionary) -> void:
 	if route.id == "fir_line" or deck.has("fast") or deck.has("fold"):
 		shelves[-1] = Snow.cornice(rail, 245.0, 72.0)
 	Snow.trim_overhang(shelves[-1], rail, ground)
-	if deck.has("exposure"):
-		# A snow lip can be deep above the valley yet only a few hand
-		# spans above the next crossing. Keep that lower traverse visible.
-		var shell: PackedVector2Array = shelves[-1]
-		for i in range(rail.size(), shell.size()):
-			var x := shell[i].x
-			var top := Land.foot(rail, x).y
-			for bed: PackedVector2Array in route.exposure.banks:
-				if bed == rail or x < bed[0].x or x > bed[-1].x:
-					continue
-				var gap := Land.foot(bed, x).y - top
-				if gap > 0:
-					shell[i].y = minf(shell[i].y, top + gap * 0.46)
+	for other: Dictionary in route.decks:
+		var bed: PackedVector2Array = other.surface
+		if bed[-1].x > rail[0].x and bed[0].x < rail[-1].x and bed != rail:
+			Snow.trim_crossing(shelves[-1], rail, bed)
 
 
 func _patch_ice(surface: PackedVector2Array) -> void:

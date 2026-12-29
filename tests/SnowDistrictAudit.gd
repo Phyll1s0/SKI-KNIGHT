@@ -16,6 +16,7 @@ var cuts := [0, 0, 0, 0, 0]
 var stacked := 0
 var checked_feet := 0
 var split_bays := 0
+var crossings := 0
 
 
 func _ready() -> void:
@@ -53,6 +54,8 @@ func _survey() -> void:
 	_expect(cuts == [1, 2, 2, 2, 2], "missing switchback sections " + str(cuts))
 	_expect(stacked >= 9 and checked_feet > 60 and split_bays >= 6, "missing stacked arch coverage")
 	print("ARCH_SEATS rooms=", stacked, " feet=", checked_feet, " split=", split_bays)
+	_expect(crossings >= 100, "missing stacked snow shelves")
+	print("OVERHEAD_CLEARANCE pairs=", crossings)
 	_expect(total >= 215 and surfaces >= 900 and bends >= 50 and joints > 20, "five broad and distinct sets of riding conditions")
 	_expect(untouched.is_empty(), "each district leaves a sign underfoot")
 	for failure in failures:
@@ -78,6 +81,7 @@ func _check(wing: Node2D, rider: CharacterBody2D) -> void:
 	var room: Dictionary = wing.route
 	_check_outcrop(wing, room)
 	_check_bearings(wing, room)
+	_check_clearance(wing, room)
 	var type := District.terrain(room.id)
 	_expect(type >= 0, "no geology for " + room.id)
 	var snow: ShaderMaterial = wing.get_node("ExposedMountainside").material
@@ -254,6 +258,42 @@ func _check_bearings(wing: Node2D, room: Dictionary) -> void:
 	split_bays += split
 	_expect(count == needed, "arch count %d/%d in %s" % [count, needed, room.id])
 	print("ARCH_ROOM ", room.id, " bays=", count, " split=", split)
+
+
+# Compare the painted underside to the lower ski line, including the
+# lower lip when it ends between two samples of the upper face.
+func _check_clearance(wing: Node2D, room: Dictionary) -> void:
+	for deck: Dictionary in room.decks:
+		var top: PackedVector2Array = deck.surface
+		var underside := PackedVector2Array()
+		for shell: PackedVector2Array in wing.shelves:
+			if shell.size() > top.size() and shell.slice(0, top.size()) == top:
+				underside = shell.slice(top.size())
+				underside.reverse()
+				break
+		if underside.is_empty():
+			continue # Hanging steps and breaks have no permanent rock face.
+		for other: Dictionary in room.decks:
+			var bed: PackedVector2Array = other.surface
+			var left := maxf(top[0].x, bed[0].x)
+			var right := minf(top[-1].x, bed[-1].x)
+			if right <= left or top == bed:
+				continue
+			var below := false
+			for point: Vector2 in underside + bed:
+				if point.x < left or point.x > right:
+					continue
+				var foot := Land.foot(bed, point.x).y
+				var gap := foot - Land.foot(top, point.x).y
+				if gap <= 0:
+					continue
+				below = true
+				var free_height := foot - Land.foot(underside, point.x).y
+				if free_height < minf(84.0, gap * 0.8):
+					_expect(false, "low overhang in %s at %s" % [room.id, point])
+					return
+			if below:
+				crossings += 1
 
 
 # Re-read the visible rock in the finished scene, including the clipped
