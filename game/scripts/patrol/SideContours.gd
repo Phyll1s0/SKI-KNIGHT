@@ -11,9 +11,12 @@ const Works := preload("res://scripts/patrol/MountainWorks.gd")
 
 # On a spur, step off the low run to send a part down to the village.
 # Each bundle travels with the local service. Finding the bundle and
-# bringing that service back can happen in either order.
+# bringing that service back can happen in either order. Ways give the
+# riding direction along a shelf, indexed by bay, not by visit.
+# Below the drum the rider reverses immediately after each drop.
 const PARCELS := {
 	"lamp_oil": {
+		"ways":[1, -1, 1],
 		"part":"sled_lantern", "service":"lamp_fed", "art":Goods.LAMP, "verb":"寄灯",
 		"waiting":"空灯挂上邮钩了。等灯油坡上的火亮起来。", "sent":"那盏小灯，给村口的孩子留着。",
 		"tile":Span.TIMBER, "seat":2490, "crest":2,
@@ -25,6 +28,7 @@ const PARCELS := {
 			[1650,436, 1910,426, 2290,352, 2390,345, 2590,345, 2760,363]],
 	},
 	"signal_hill": {
+		"ways":[-1, 1, 1, -1],
 		"part":"sled_float", "service":"coals_glow", "art":Goods.BUOY, "verb":"系浮圈",
 		"waiting":"绳结冻在浮圈上。烟柱坡的炭火还没红。", "sent":"系在橇边。过水的时候，小手也好抓。",
 		"tile":Span.ICE, "seat":12500, "crest":3,
@@ -37,6 +41,7 @@ const PARCELS := {
 			[12330,424, 12640,424, 12950,442, 13210,458, 13600,481, 13950,470]],
 	},
 	"cloud_spokes": {
+		"ways":[1, -1, 1, 1],
 		"part":"sled_kite", "service":"west_wheel", "art":Goods.FLIER, "verb":"放纸鸢",
 		"waiting":"线还垂着。要借西翼风轮一口气。", "sent":"鸢尾往山下去了。风绳正好牵小橇。",
 		"tile":Span.MASONRY, "seat":20640, "crest":3,
@@ -49,6 +54,7 @@ const PARCELS := {
 			[19900,367, 20240,334, 20430,326, 20780,326, 20940,347]],
 	},
 	"heel_brake": {
+		"ways":[-1, 1, -1],
 		"part":"sled_gear", "service":"weight_in", "art":Goods.GEAR, "verb":"送铜轮",
 		"waiting":"轮子滚到秤边就停了。等旧磅道上的矿车过磅。", "sent":"磅房留了只铜轮。转一圈，正好松一尺绳。",
 		"tile":Span.FOUNDRY, "seat":5080, "crest":2,
@@ -60,6 +66,7 @@ const PARCELS := {
 			[3690,867, 4150,834, 4470,822, 5530,822, 6060,875, 6280,878]],
 	},
 	"fire_slope": {
+		"ways":[1, -1, -1, 1, 1],
 		"part":"sled_flag", "service":"cross_slope", "art":Goods.PENNANT, "verb":"寄小旗",
 		"waiting":"小旗压在雪下。等折返火线的旗子接上。", "sent":"旧旗角剪了一面小的。村口的雪橇有旗了。",
 		"tile":Span.MOON, "seat":4320, "crest":4,
@@ -174,7 +181,7 @@ static func lay(room: Dictionary) -> void:
 			var n := ceili((high[-1].x - high[0].x) / 430.0)
 			for k in n + 1:
 				lifts.append(Land.foot(high, lerpf(high[0].x, high[-1].x, float(k) / n)))
-		room.parcel = {"runs":shelves, "seat":seat, "rims":lifts}
+		room.parcel = {"runs":shelves, "seat":seat, "rims":lifts, "post":post}
 		if not room.has("vistas"):
 			room.vistas = []
 		room.vistas.append(saddle)
