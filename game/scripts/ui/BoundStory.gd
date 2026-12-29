@@ -6,7 +6,6 @@ signal turn(step: int)
 const Book := preload("res://scripts/ui/RidgeLedger.gd")
 const Story := preload("res://scripts/systems/BellChronicle.gd")
 const Ink := Book.INK
-const Index := preload("res://scripts/ui/ChronicleIndex.gd")
 const COLOPHON := 6
 const Print := preload("res://scripts/ui/Letterpress.gd")
 
@@ -33,7 +32,7 @@ func _ready() -> void:
 	_act = Book.label(self, "", Rect2(86, 322, 503, 40), 21, Ink.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	_left = Print.new()
 	add_child(_left)
-	_title = Index.heading(self, "", Rect2(707, 99, 478, 78), 44)
+	_title = Book.title(self, "", Rect2(707, 99, 478, 78), 44)
 	Book.band(self, 196, 787, 1098)
 	_right = Print.new()
 	add_child(_right)

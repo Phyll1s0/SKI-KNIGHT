@@ -12,6 +12,7 @@ const Print := preload("res://scripts/ui/Letterpress.gd")
 const Paper := preload("res://scripts/ui/TurningLeaf.gd")
 const Exposure := preload("res://scripts/ui/JournalExposure.gd")
 const Gold := Book.INK.GOLD
+const TITLE_SIZE := 43
 const Pin := preload("res://scripts/ui/BookPin.gd")
 const Chimes := preload("res://scripts/ui/WindowChimes.gd")
 var _pin: Pin
@@ -180,7 +181,7 @@ func _build_ui() -> void:
 	_ledger.add_child(_entry)
 	_entry.position = Vector2(640, 0)
 	_entry.size = Vector2(640, 680)
-	_detail_title = Index.heading(_entry, "", Rect2(60, 55, 479, 64), 39)
+	_detail_title = Book.title(_entry, "", Rect2(60, 55, 479, 64), TITLE_SIZE)
 	_detail_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_detail_meta = Book.label(_entry, "", Rect2(60, 122, 479, 40), 20, Book.TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 	_detail_meta.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -225,7 +226,7 @@ func _make_flyleaf() -> Control:
 	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cover.size = Book.SIZE
 	_ledger.add_child(cover)
-	Index.heading(cover, "回铃手记", Rect2(90, 134, 492, 88), 60)
+	Book.title(cover, "回铃手记", Rect2(90, 134, 492, 88), 60)
 	var view := AtlasTexture.new()
 	view.atlas = preload("res://assets/generated/backgrounds/mail_sleigh.webp")
 	view.region = Rect2(1, 1, 765, 337)
@@ -237,7 +238,7 @@ func _make_flyleaf() -> Control:
 	printout.material = wash
 	Book.band(cover, 548, 253, 419)
 	Book.image(cover, Book.icon(Book.LETTER), Rect2(871, 156, 136, 136))
-	Index.heading(cover, "等一封信", Rect2(709, 302, 460, 66), 40)
+	Book.title(cover, "等一封信", Rect2(709, 302, 460, 66), 40)
 	var note := Book.label(cover, "拆开沿途的信封，\n这里就会多一页。", Rect2(709, 392, 460, 105),
 		25, Book.TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 	note.add_theme_constant_override("line_spacing", 9)
@@ -301,8 +302,7 @@ func _refresh_entries() -> void:
 		_volume = 0 if StoryLogManager.snow_notes.pages.is_empty() else Index.PERSONAL
 		_index.bind(_volume, "", _loose)
 		_chimes.hide()
-		Book.INK.set_title(_detail_title, "空白页")
-		_detail_title.add_theme_font_size_override("font_size", 43)
+		_set_heading("空白页")
 		_detail_meta.text = ""
 		_pin.hide()
 		_detail_meta.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -410,12 +410,7 @@ func _select(i: int, from_end := false, viewing := true) -> void:
 		StoryLogManager.unread.erase(_choice)
 	_chimes.offer(_volume)
 	_index.bind(_volume, _choice, _loose, _chimes.visible)
-	Book.INK.set_title(_detail_title, Story.display_title(entry))
-	var face := _detail_title.get_theme_font("font")
-	var px := 43
-	while px > 24 and face.get_string_size(_detail_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > 477:
-		px -= 1
-	_detail_title.add_theme_font_size_override("font_size", px)
+	_set_heading(Story.display_title(entry))
 	_detail_meta.text = Story.byline(entry)
 	var origin: Array = entry.get("origin", [])
 	if origin.size() == 2:
@@ -431,6 +426,21 @@ func _select(i: int, from_end := false, viewing := true) -> void:
 	_fit_letter(Story.letter_text(entry))
 	_show_sheet(_detail_body.pages.size() - 1 if from_end else 0)
 	_animate(_entry, step)
+
+
+func _set_heading(words: String) -> void:
+	# Old personal notes can be much longer than the bound chapter titles.
+	# Keep a small heading entirely in print and reset the face on each turn.
+	var face := Book.INK.title_face(words)
+	var px := TITLE_SIZE
+	var width := _detail_title.size.x - 2
+	while px > 24 and face.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
+		px -= 1
+		if px < 36:
+			face = Book.INK.PRINT_FACE
+	_detail_title.add_theme_font_override("font", face)
+	_detail_title.add_theme_font_size_override("font_size", px)
+	_detail_title.text = words
 
 
 func _fit_letter(words: String) -> void:

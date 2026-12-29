@@ -41,15 +41,11 @@ var _titles := true
 const SEAL := Color("#ec8868")
 
 
-static func heading(parent: Control, title: String, box: Rect2, px: int) -> Label:
-	return Book.title(parent, title, box, px)
-
-
 func _ready() -> void:
 	size = Vector2(635, 678)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	Book.image(self, Book.emblem(Book.QUILL), Rect2(96, 63, 66, 66))
-	heading(self, "回铃手记", Rect2(164, 56, 186, 79), 43)
+	Book.title(self, "回铃手记", Rect2(164, 56, 186, 79), 43)
 	_count = Book.label(self, "", Rect2(354, 76, 207, 41), 20, Book.TEAL, HORIZONTAL_ALIGNMENT_RIGHT)
 	Book.band(self, 144, 110, 559)
 	for i in 7:

@@ -478,6 +478,13 @@ func _run() -> void:
 	add_child(logbook)
 	logbook.open_log()
 	_check(logbook._detail_title.text == "空白页" and logbook.get_visible_entry_ids().is_empty(), "blank leaf")
+	const Ink := preload("res://scripts/ui/SummitUI.gd")
+	logbook._set_heading("寄到雪山那边的信和从山上带回的铃声")
+	_check(logbook._detail_title.get_theme_font("font") == Ink.PRINT_FACE
+			and logbook._detail_title.get_theme_font_size("font_size") < 36, "long personal title uses print")
+	logbook._set_heading("空白页")
+	_check(logbook._detail_title.get_theme_font("font") == Ink.BRUSH_FACE
+			and logbook._detail_title.get_theme_font_size("font_size") == logbook.TITLE_SIZE, "next page restores display lettering")
 	_check(logbook._flyleaf.is_visible_in_tree() and not logbook._index.visible and not logbook._entry.visible
 		and not logbook._keys.visible, "the empty journal is an illustrated flyleaf")
 	var press = logbook._detail_body

@@ -91,6 +91,8 @@ func _board(region: String, zone: String, index: int, target: Dictionary) -> boo
 	for i in index:
 		await _tap(KEY_RIGHT)
 	_expect(panel._destination.text == target.name, "the displayed station is the landing")
+	_expect(panel._destination.get_theme_font("font") == SceneManager.get_ui_font(),
+			"the destination selector stays in print")
 	await _tap(KEY_ENTER)
 	if not await _arrive(zone):
 		return false

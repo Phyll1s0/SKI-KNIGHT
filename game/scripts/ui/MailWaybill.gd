@@ -51,7 +51,7 @@ func _ready() -> void:
 	_map.size = Vector2(490, 328)
 	_map.draw.connect(_chart)
 	_map.gui_input.connect(_on_chart)
-	_destination = Page.title(leaf, "", Rect2(782, 455, 330, 70), 36)
+	_destination = Page.label(leaf, "", Rect2(782, 455, 330, 70), 36, Page.INK.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
 	_control(leaf, "〈", Rect2(701, 461, 78, 58), _step.bind(-1), "前一站")
 	_control(leaf, "〉", Rect2(1114, 461, 78, 58), _step.bind(1), "后一站")
 	_control(leaf, "出发", Rect2(833, 559, 225, 64), _depart, "")
@@ -91,7 +91,7 @@ func open(route: Trip, scene: String, stops: Array[Dictionary]) -> void:
 
 func _step(delta: int) -> void:
 	_index = wrapi(_index + delta, 0, _stops.size())
-	Page.INK.set_title(_destination, _stops[_index].name)
+	_destination.text = _stops[_index].name
 	_map.queue_redraw()
 
 
