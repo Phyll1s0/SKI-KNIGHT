@@ -126,6 +126,16 @@ func _ride_print(area: String, room: Dictionary, steps: Array, speed: int) -> bo
 	return _printed_foot().distance_to(site.seat) < 25 and GameManager.player_hp == hp
 
 
-func _at_print(_room: Dictionary, _key: String) -> bool:
+func _at_print(room: Dictionary, key: String) -> bool:
+	if room.id == "moon_eye" and key == "anchor":
+		# Turn back short of the drop and revisit the mirror on the same shelf.
+		# A skier going straight to the fourth ledge never tests this return.
+		var guide := Guide.new()
+		guide.attach(self, false)
+		var shelf: PackedVector2Array = room.exposure.runs[2]
+		for x in [16288.0, room.exposure.anchor.x]:
+			await guide.coast(x)
+			if guide.failed or not _print_on(shelf):
+				return _miss("fell through the mirror shelf before %.0f" % x)
 	await _frames(1)
 	return true
