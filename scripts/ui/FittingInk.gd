@@ -23,6 +23,11 @@ static func fixed_stops(map: Node, sites: Dictionary) -> void:
 			_add(sites, "cirque_balloon", Relics.MATCH_FLAG, dock, "EastCirque/SoundingBalloon")
 			_add(sites, "cirque_bivouac", Relics.CLASP_FLAG,
 					cirque.get_node("PatrolChest").global_position, "EastCirque/Matches")
+			var hatch := map.get_node("SledHatch") as Node2D
+			if hatch.unlock_flag == Relics.PIN_FLAG:
+				var key := Places.stamp("cave", hatch.global_position)
+				var stop := _add(sites, "cirque_pass", Relics.PIN_FLAG, hatch.global_position, "SledHatch", key)
+				stop.via = "rescue_haul_bed"
 			_add(sites, "rescue_haul_winch", Relics.PIN_FLAG,
 					map.get_node("LiftBrake").global_position, "LiftBrake")
 
@@ -34,7 +39,7 @@ static func route_stops(room: Dictionary, sites: Dictionary) -> void:
 			_add(sites, room.id, part, room.origin + Book.stop_seat(room, bench).origin, bench.flag)
 
 
-static func _add(sites: Dictionary, room: String, part: String, at: Vector2, node: String, key := "") -> void:
+static func _add(sites: Dictionary, room: String, part: String, at: Vector2, node: String, key := "") -> Dictionary:
 	if not sites.has(room):
 		var marks: Array[Dictionary] = []
 		sites[room] = marks
@@ -45,6 +50,8 @@ static func _add(sites: Dictionary, room: String, part: String, at: Vector2, nod
 		icon.region = Hardware.REGIONS[Hardware.Part.MAIL]
 	else:
 		icon = Relics.icon(Relics.GOODS[part][0])
-	sites[room].append({"room":room, "pos":at, "tool":true, "flag":Pack.INSTALLED[part],
+	var stop := {"room":room, "pos":at, "tool":true, "flag":Pack.INSTALLED[part],
 		"stamp":key if not key.is_empty() else "fit/" + part, "node":node,
-		"part":part, "icon":icon, "label":Finds.ITEMS[part][1]})
+		"part":part, "icon":icon, "label":Finds.ITEMS[part][1]}
+	sites[room].append(stop)
+	return stop

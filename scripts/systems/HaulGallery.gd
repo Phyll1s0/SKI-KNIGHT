@@ -96,6 +96,9 @@ func build(map: Node2D, definitions: Array[Dictionary], inner_door: Vector2) -> 
 	hatch.unlock_flag = latch
 	hatch.missing_part = "销孔空着"
 	hatch.socket = Relics.mount(hatch,Relics.PIN,Vector2(50,-51),38)
+	hatch.socket.visible = not cleared
+	if not cleared:
+		GameManager.room_discovered.connect(_take_pin_down)
 	hatch._refresh()
 	for room in rooms:
 		if room.id == "cirque_pass":
@@ -113,3 +116,10 @@ func build(map: Node2D, definitions: Array[Dictionary], inner_door: Vector2) -> 
 			var link: Dictionary = world.make_room_exit("haul_vault",VAULT_MOUTH,"up","star_vault","boss")
 			link.passage_peer = inner_door
 			room.exits.append(link)
+
+
+# The socket helps identify the hatch. The pin itself rides down with the
+# skier to the brake, the same state used on return from a saved game.
+func _take_pin_down(scene: String, id: String) -> void:
+	if scene == world.scene_file_path and id == BASIN:
+		world.get_node("SledHatch").socket.hide()

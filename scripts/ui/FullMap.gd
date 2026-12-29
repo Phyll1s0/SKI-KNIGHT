@@ -709,9 +709,9 @@ func _draw_survey(room: Dictionary) -> void:
 			blocked.append(Rect2(trail[i-1],Vector2.ZERO).expand(trail[i]).grow(8))
 	for mark in placed:
 		var p: Vector2 = mark.position
+		if mark.get("selected", false):
+			_map_canvas.draw_circle(p, 21.5, CHART.GOLD, false, 2.0, true)
 		if mark.has("impression"):
-			if mark.selected:
-				_map_canvas.draw_circle(p, 21.5, CHART.GOLD, false, 2.0, true)
 			_prints.symbol(_map_canvas, mark.impression, p, 36)
 			continue
 		if mark.kind!="player" and mark.kind!="focus" and mark.anchor.distance_to(p)>7:

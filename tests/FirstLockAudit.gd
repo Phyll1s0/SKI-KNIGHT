@@ -106,21 +106,40 @@ func _run() -> void:
 	_press_interact()
 	await _frames(55)
 	_expect(GameManager.current_room_id=="cirque_pass", "the shaft needs a pin")
-	var saddle: Array = m.get_node("HUD/Minimap")._survey.floor_runs("cirque_pass")
+	var mini = m.get_node("HUD/Minimap")
+	var saddle: Array = mini._survey.floor_runs("cirque_pass")
+	var stop: CollisionShape2D = m.get_node("EastCirque/PassBuffer").get_child(0)
+	var shutter: CollisionShape2D = m.get_node("LockShutter/Col")
+	var bumper := stop.global_transform * stop.shape.get_rect()
+	var grate := shutter.global_transform * shutter.shape.get_rect()
 	var floor_seen := false
 	for run in saddle:
-		if run[0].x < 8348 and run[1].x > 8388 and is_equal_approx(run[0].y, 650.0):
-			floor_seen = is_equal_approx(run[1].y, 650.0)
-		_expect(not (run[0].x >= 8200 and run[0].y < 640 and run[0].y > 400),
+		if run[0].x < grate.position.x and run[1].x > grate.end.x and is_equal_approx(run[0].y, grate.end.y):
+			floor_seen = is_equal_approx(run[1].y, grate.end.y)
+		_expect(not run[0].is_equal_approx(bumper.position) and not run[0].is_equal_approx(grate.position),
 				"the one-way stop and falling gate are not floating platforms")
 	_expect(floor_seen, "the shutter stands on an unbroken snowbank")
 	await _inspect_saddle(m, p)
+	var hatch = m.get_node("SledHatch")
+	_expect(mini._prints.known("cirque_pass").is_empty(), "a visit alone has no pin to fit")
 	GameManager.set_story_flag("cirque_haul_pin")
+	var visits := GameManager.sighted_places.duplicate(true)
+	GameManager.sighted_places.erase(m.scene_file_path)
+	_expect(mini._prints.known("cirque_pass").is_empty(), "the pin cannot reveal a hidden entrance")
+	GameManager.sighted_places = visits
+	_expect(mini._prints.center("cirque_pass").is_equal_approx(hatch.global_position)
+			and mini._prints.known(ledge.DRUM).is_empty(), "the pin recalls just the known entrance")
+	var view: Dictionary = mini._get_room_map_transform()
+	var marks: Array = mini._survey_markers(view.offset, view.scale, [])
+	_expect(marks.filter(func(mark): return mark.has("socket") and mark.front == hatch.mouth).size() == 1,
+			"fit the pin into the hatch stamp")
 	_expect(not m.get_node("SledHatch/RecessedMouth/TimberBarrier").visible, "the pin removes the boards at the hatch")
 	_expect("运药斜井" in m.get_node("SledHatch").prompt_label.text, "an open hatch names the shaft")
 	_press_interact()
 	await _frames(65)
 	_expect(GameManager.current_room_id==ledge.BASIN,"the eastern hatch enters the sled rut")
+	_expect(mini._prints.known("cirque_pass").is_empty() and not hatch.socket.visible
+			and not GameManager.has_story_flag(ledge.RELEASE), "the pin goes down to the winch with the skier")
 	_expect(not ledge.get_node("DrumBasket").is_active(), "a still basket before release")
 	p.travel_rescue_passage(m.get_node("LiftBrake").position+Vector2.UP*34)
 	await _frames(20)

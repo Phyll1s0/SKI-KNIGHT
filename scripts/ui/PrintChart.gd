@@ -163,8 +163,8 @@ func encounter(map: Node, id: String) -> bool:
 	if not _sites.has(id):
 		return false
 	for site in _sites[id]:
-		if site.stamp.begins_with("savepoint:"):
-			continue # ChartPlaces owns the camp stamp.
+		if site.stamp.begins_with("savepoint:") or site.has("via"):
+			continue # ChartPlaces owns the camp and passage stamps.
 		if site.has("parcel") and Parcel.observe(host, _scene, site, seen):
 			GameManager.sighted_places[_scene] = seen
 			return true
@@ -191,6 +191,10 @@ func known(id: String) -> Array[Dictionary]:
 			var trip := Parcel.transfer(_scene, site, seen)
 			if not trip.is_empty() and GameManager.chart_shows(_scene, id, site.pos):
 				result.append(trip)
+			continue
+		# A visited hatch is useful on the way in. After crossing it the
+		# winch is the only place left to fit the pin.
+		if site.has("via") and GameManager.is_room_discovered(_scene, site.via):
 			continue
 		var done := _done(site)
 		# A carried piece marks its known destination until fitted. Keep
@@ -251,6 +255,14 @@ func add_markers(markers: Array[Dictionary], id: String, offset: Vector2, scale:
 		for point in _points(site):
 			var toe := offset + point * scale
 			if not plot.has_point(toe):
+				continue
+			if site.has("via"):
+				# Use the opening itself, never a second marker beside it.
+				for mark in markers:
+					if mark.has("front") and mark.point.key == site.stamp:
+						mark.socket = site.icon
+						mark.selected = point == focus
+						break
 				continue
 			var anchor := toe + Vector2.UP * (13 if small else 24)
 			anchor.y = maxf(anchor.y, plot.position.y)

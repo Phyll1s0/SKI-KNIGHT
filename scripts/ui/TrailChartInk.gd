@@ -198,3 +198,8 @@ static func landmark(canvas: Control, mark: Dictionary, at: Vector2, height: flo
 		var board := Vector2(0.88, 0.58) * height
 		var foot := at + Vector2.DOWN * height * 0.32
 		canvas.draw_texture_rect_region(fence.texture, Rect2(foot - board * 0.5, board), frame_rect(fence))
+	elif mark.has("socket"):
+		var pin: AtlasTexture = mark.socket
+		var fit := pin.region.size * (height * 0.72 / pin.region.size.y)
+		var center := at + Vector2.DOWN * height * 0.12
+		canvas.draw_texture_rect_region(pin.atlas, Rect2(center - fit * 0.5, fit), pin.region)

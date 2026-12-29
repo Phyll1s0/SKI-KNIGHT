@@ -52,6 +52,10 @@ func _run() -> void:
 			for mark in mini._prints._sites[id]:
 				if not mark.has("part"):
 					continue
+				if mark.has("via"):
+					_expect(mark.node == "SledHatch" and mark.part == "cirque_haul_pin"
+						and mark.flag == "haul_brake_released", "the hatch is a waypoint to the brake")
+					continue
 				GameManager.set_story_flag(mark.flag, false)
 				GameManager.set_story_flag(mark.part, false)
 				_hold([KEY_S])
