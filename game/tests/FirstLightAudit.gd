@@ -56,6 +56,7 @@ func _run() -> void:
 		_expect(hook.x > last_hook + 44.0 and hook.x < 6560 and absf(hook.y - 332.5) < 2.0,
 				"the sorting rack has four spaced hooks: " + str(hook))
 		last_hook = hook.x
+	var checked_close := false
 	var saved := 0
 	var seen := 0
 	var previous := GameManager.player_hp
@@ -67,6 +68,9 @@ func _run() -> void:
 		if cue.visible and cue.text == "已存档" and rider.position.x < 1400.0:
 			saved += 1
 			_expect(cue.binding.is_empty(), "do not offer rest while leaving the camp")
+		if not checked_close and rider.position.x > 745.0:
+			checked_close = true
+			_check_last_turn()
 		var center := cam.get_screen_center_position()
 		var half := cam.get_viewport_rect().size / (cam.zoom * 2.0)
 		var distance := (trap.position - center).abs()
@@ -78,6 +82,7 @@ func _run() -> void:
 			break
 		previous = GameManager.player_hp
 	_hold([])
+	_expect(checked_close, "coast past the first camp")
 	_expect(saved >= 60 and saved <= 85, "read the save on a fast pass: " + str(saved))
 	_expect(previous - GameManager.player_hp == trap.damage, "the no-jump line still catches the rime")
 	var lead := seen - 1 # Don't count the tick on which damage landed.
@@ -87,3 +92,16 @@ func _run() -> void:
 	for fault in failures: push_error(fault)
 	if failures.is_empty(): print("FIRST_LIGHT_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+# Use the real, unsaved trail between the camp and the first inscription.
+func _check_last_turn() -> void:
+	_expect(get_tree().root.close_requested.is_connected(SaveSystem._flush_survey_on_close),
+		"desktop close flushes the last stretch of snow")
+	var before := SaveSystem._read_slot()
+	SaveSystem._flush_survey_on_close()
+	var after := SaveSystem._read_slot()
+	_expect(before.charted_tracks != after.charted_tracks and after.charted_tracks ==
+		JSON.parse_string(JSON.stringify(GameManager.charted_tracks)), "keep the last turns on the map")
+	before.erase("charted_tracks")
+	after.erase("charted_tracks")
+	_expect(before == after, "retain the exact camp status and rewards")

@@ -18,6 +18,8 @@ func _ready() -> void:
 	_retry.one_shot = true
 	_retry.timeout.connect(_retry_save)
 	add_child(_retry)
+	if not OS.has_feature("web"):
+		get_tree().root.close_requested.connect(_flush_survey_on_close)
 	var prefs := ConfigFile.new()
 	if prefs.load(SLOT_PREF)==OK:
 		active_slot = clampi(int(prefs.get_value("journey","slot",1)),1,SLOT_COUNT)
@@ -314,12 +316,40 @@ func save_bookmark() -> void:
 		_write_slot(data)
 
 
+# A desktop close can fall between two landmarks. Keep the last turns on
+# the map without making the rider's current state a new checkpoint.
+func _flush_survey_on_close() -> void:
+	if GameManager.developer_mode_enabled:
+		return
+	var scene := get_tree().current_scene
+	var rider := SceneManager.current_rider()
+	if scene == null or rider == null or not scene.is_ancestor_of(rider) \
+			or SceneManager.is_transitioning() or rider.get("_is_dead") == true \
+			or GameManager.current_room_scene != scene.scene_file_path:
+		if not _pending.is_empty():
+			_retry_save()
+		return
+	var data := _checkpoint()
+	if data.is_empty():
+		return
+	# The slot reader represents integers in a row as JSON numbers (floats).
+	# Compare like for like so closing an unchanged map never rewrites it.
+	if _pending.is_empty() and (GameManager.charted_tracks.is_empty() or \
+			data.get("charted_tracks", {}) == JSON.parse_string(JSON.stringify(GameManager.charted_tracks))):
+		return
+	_write_survey(data)
+
+
 func save_room_progress_only() -> void:
 	if GameManager.developer_mode_enabled:
 		return
 	var data := _checkpoint()
 	if data.is_empty():
 		return
+	_write_survey(data)
+
+
+func _write_survey(data: Dictionary) -> void:
 	# The first map update changes the schema before a full camp save.
 	# Keep only the victory established by this checkpoint, never a live flag.
 	if data.has("story_flags") and BOSS3_DEFEATED_FLAG in legacy_keeper_flags(data):
