@@ -2,7 +2,8 @@ extends CanvasLayer
 
 const Book := preload("res://scripts/ui/RidgeLedger.gd")
 const Plate := preload("res://scripts/systems/GlassPlate.gd")
-const Art := preload("res://scripts/patrol/AfterlightArt.gd")
+const Print := preload("res://scripts/patrol/Afterlight.gd")
+const Art := Print.Art
 const TITLES := ["倒着盖的邮戳", "逆行的吊篮", "背风的一面", "空出的一席", "月背"]
 const PLACES := ["朝日投递台", "绞盘暗室", "回风轮室", "炉心厅", "失焦镜室"]
 const LEAVES := ["一", "二", "三", "四", "五"]
@@ -141,20 +142,37 @@ func open(states: PackedInt32Array) -> void:
 	show()
 
 
+# Keep the rack, voices and pair count tied to completed finds. A loose
+# slip can still repeat the last cue heard on the mountain in either order.
+func _return_cue() -> String:
+	var key: String = Art.FLAGS[index]
+	if GameManager.has_story_flag(key + "_set"):
+		return Print.JOBS[index].set
+	if GameManager.has_story_flag(key + "_found"):
+		return Print.JOBS[index].found
+	return ""
+
+
 func select(page: int) -> void:
 	index = posmod(page, slots.size())
 	var state := slots[index]
 	var has_photo := (state & 1) != 0
 	var has_item := (state & 2) != 0
 	Book.INK.set_title(_negative_title, TITLES[index] if has_photo else "空相纸")
-	Book.INK.set_title(_item_title, Art.TITLES[index] if has_item else "空着的纸夹")
 	photo.texture = Plate.view_for(Plate.TRAIL[index]) if has_photo else null
 	gift.texture = Art.icon(Art.FLAGS[index]) if has_item else null
 	_camera.visible = not has_photo
 	_hanger.visible = not has_item
 	_negative_site.text = ("拍于" if has_photo else "相机在") + PLACES[index]
-	_item_site.text = ("带回自" if has_item else "去看看") + Art.ROOMS[index]
-	words.text = NOTES[index][state]
+	var cue := "" if has_item else _return_cue()
+	if cue.is_empty():
+		Book.INK.set_title(_item_title, Art.TITLES[index] if has_item else "空着的纸夹")
+		_item_site.text = ("带回自" if has_item else "去看看") + Art.ROOMS[index]
+		words.text = NOTES[index][state]
+	else:
+		Book.INK.set_title(_item_title, "夹签上的字")
+		_item_site.text = "回到" + Art.ROOMS[index]
+		words.text = cue.replace("。", "。\n").strip_edges()
 	for i in _tabs.size():
 		_tabs[i].modulate = Color.WHITE if index == i else Color("#9eb2bb")
 		_tabs[i].add_theme_color_override("font_color", Book.INK.GOLD if index == i else Book.INK.IVORY)

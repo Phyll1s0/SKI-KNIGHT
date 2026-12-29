@@ -351,7 +351,42 @@ func _return_letter() -> void:
 	village.free()
 
 
+func _lake_letter() -> void:
+	const OLD := "测风湖边丢了一把断尺，冰井深处落了一支音叉。"
+	const SITES := [[preload("res://scenes/maps/SurveyLake.tscn"), "WindTrace"],
+		[preload("res://scenes/maps/ChainFoundry.tscn"), "ReturnChime"]]
+	var blank := SaveSystem.capture_progress().duplicate(true)
+	for first in 2:
+		SaveSystem.apply_progress(blank, true)
+		for step in 2:
+			var site: Array = SITES[(first + step) % 2]
+			var branch: Node = site[0].instantiate()
+			var cache := branch.get_node(site[1])
+			branch.remove_child(cache)
+			branch.free()
+			add_child(cache)
+			cache._open_cache()
+			cache.free()
+			SaveSystem.apply_progress(SaveSystem.read_slot(SaveSystem.active_slot), true)
+			_check(StoryLogManager.is_read("under_lake_signal") == (step == 1), "lake letter needs both finds")
+		var page := StoryLogManager.get_entry("under_lake_signal")
+		var body: String = page.get("body", "")
+		_check("折风岬" in body and "回声穹桥" in body and "测风湖" not in body,
+			"both orders name the actual rooms")
+		var slip := {"id":"under_lake_signal", "body":OLD + "\n\n旧签"}
+		var displayed := Story.letter_text(slip)
+		_check("折风岬" in displayed and "回声穹桥" in displayed and displayed.ends_with("旧签"),
+			"old lake slip keeps its signature")
+		GameManager.set_story_flag(Story.Relay.WEST)
+		GameManager.set_story_flag(Story.Relay.NORTH)
+		var reply := Story.letter_text(slip)
+		_check(reply.begins_with(displayed) and "你先吃" in reply and slip.body == OLD + "\n\n旧签",
+			"both bells still answer an old slip without rewriting it")
+	SaveSystem.apply_progress(blank, true)
+
+
 func _run() -> void:
+	_lake_letter()
 	const Letters := preload("res://scripts/patrol/PatrolLetters.gd")
 	for id in Letters.FIRST_PRINT:
 		var first: String = Letters.FIRST_PRINT[id]

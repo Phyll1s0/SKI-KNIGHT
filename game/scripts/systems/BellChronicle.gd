@@ -12,6 +12,7 @@ const REPLIES := {
 	"boss_identity_third_lock": "boss3_defeated",
 	"snow_king_last_gate_identity": "final_boss_defeated",
 }
+const LAKE_OPENING := "折风岬的岩檐上丢了一把断尺，回声穹桥边落了一支音叉。"
 const LAST_GATE := "「他们叫我王。其实，我只是最后一扇门。」"
 const CROWN_QUESTION := "「村口那盏灯，还亮着吗？」"
 const WIND_SIGHT := "白须巫师把冰杖插进雪里。杖尖一晃，人已经站到风的另一头。"
@@ -337,9 +338,17 @@ static func letter_text(entry: Dictionary) -> String:
 		return entry.body.replace(change[0], change[1])
 	if entry.id == "cirque_pilot_log" and entry.body.trim_prefix("云上").begins_with("测风所失联第七天。"):
 		return Relics.PILOT_LOG
-	if not postscribed(entry.id):
-		return entry.body
-	return entry.body + "\n\n我故意慢了半拍。山那边也慢了半拍。\n红绳下压着一行字：「今天我值班。你先吃。」"
+	if entry.id == "under_lake_signal":
+		# An earlier printing named a lake that isn't on the route. Keep
+		# any inscription and the two-bell reply on the corrected page.
+		const OLD := "测风湖边丢了一把断尺，冰井深处落了一支音叉。"
+		var page: String = entry.body
+		if page.begins_with(OLD):
+			page = LAKE_OPENING + page.trim_prefix(OLD)
+		if postscribed(entry.id):
+			page += "\n\n我故意慢了半拍。山那边也慢了半拍。\n红绳下压着一行字：「今天我值班。你先吃。」"
+		return page
+	return entry.body
 
 
 static func illustration(volume: int) -> AtlasTexture:
