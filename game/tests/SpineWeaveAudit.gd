@@ -406,6 +406,9 @@ func _approach_parcel(area: String, room: Dictionary, run: Array, post: Dictiona
 				return false
 		elif not await _jump_onto(bank, step[1]):
 			return false
+		var toe: Vector2 = slope.to_local(rider.global_position + BOOTS)
+		var promised: float = post.legs[step[0]][0]
+		_expect(absf(toe.x - promised) <= 64, label + " missed mineral bed at " + str(toe))
 		await _frames(1)
 		if GameManager.player_hp < hp or rider._is_dead:
 			return _miss("hard landing at shelf " + str(step[0]))

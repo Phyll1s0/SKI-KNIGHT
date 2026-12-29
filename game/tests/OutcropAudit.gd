@@ -6,9 +6,11 @@ const NEW := ["pine_cellar", "lamp_well", "fold_closet", "hammer_crypt", "moon_e
 const SPURS := ["siding", "saw_cradle", "sap_kiln", "night_green",
 		"narrows", "sluice_house", "hour_house", "wind_mill", "dyer_hall", "kite_yard",
 		"organ_loft", "sorting_gate", "casting_sun", "star_lobby", "moss_gate", "return_glow"]
+const PARCELS := ["lamp_oil", "signal_hill", "cloud_spokes", "heel_brake", "fire_slope"]
 const LAYERS := ["OutcropRock", "OutcropMinerals"]
 var climbs := 0
 var spurs := 0
+var parcels := 0
 var untouched := 0
 var triangles := 0
 var peak := 0
@@ -31,8 +33,8 @@ func _survey() -> void:
 		get_tree().current_scene = world
 		var rider: CharacterBody2D = world.get_node("Player")
 		for room: Dictionary in world.book.routes.values():
-			var selected: bool = room.id in NEW or room.id in SPURS
-			if not selected and not room.has("switchback") and not room.has("parcel"):
+			var selected: bool = room.id in NEW or room.id in SPURS or room.id in PARCELS
+			if not selected and not room.has("switchback"):
 				continue
 			rider.travel_rescue_passage(room.origin + Vector2(265, Land.LINE - 24))
 			world._refresh_room_membership()
@@ -48,11 +50,11 @@ func _survey() -> void:
 		get_tree().current_scene = self
 		world.free()
 		await get_tree().process_frame
-	for id in NEW + SPURS:
+	for id in NEW + SPURS + PARCELS:
 		_expect(seen.count(id) == 1, "missing or duplicate cut " + id)
-	_expect(climbs == 19 and spurs == 34 and untouched == 14, "unexpected survey extent")
+	_expect(climbs == 19 and spurs == 34 and parcels == 19 and untouched == 9, "unexpected survey extent")
 	print("OUTCROP_TOTAL rooms=", seen.size(), " new_runs=", climbs, " spur_runs=", spurs,
-			" controls=", untouched, " triangles=", triangles, " max_vertices=", peak)
+			" parcel_runs=", parcels, " controls=", untouched, " triangles=", triangles, " max_vertices=", peak)
 	for failure in failures:
 		push_error(failure)
 	if failures.is_empty():
@@ -62,12 +64,28 @@ func _survey() -> void:
 
 func _check(wing: Node2D, room: Dictionary) -> void:
 	var fresh: bool = room.id in NEW
-	if not room.has("exposure" if fresh else "fold"):
+	var parcel: bool = room.id in PARCELS
+	var plan: Dictionary = room.get("parcel" if parcel else ("exposure" if fresh else "fold"), {})
+	if plan.is_empty():
 		_expect(false, "no plan in " + room.id)
 		return
-	var plan: Dictionary = room.exposure if fresh else room.fold
+	var spaces: Array[Vector2] = []
 	if fresh:
 		climbs += plan.runs.size()
+		spaces.append(plan.anchor)
+		spaces.append(plan.seat)
+	elif parcel:
+		parcels += plan.runs.size()
+		spaces.append(wing.marks[plan.post.part].position)
+		if room.id == "heel_brake":
+			spaces.append(wing.marks.sled_drum_free.position)
+		for i in plan.runs.size():
+			var leg: Array = plan.post.legs[i]
+			var bank: PackedVector2Array = plan.runs[i]
+			for x in leg:
+				_expect(x >= bank[0].x and x <= bank[-1].x, room.id + " bearing in air")
+			if i == plan.post.crest:
+				_expect(plan.seat.x == leg[1], room.id + " misses rack")
 	else:
 		spurs += plan.runs.size()
 	var floor_shape := wing.get_node("Snowline").get_child(0) as CollisionPolygon2D
@@ -135,11 +153,16 @@ func _check(wing: Node2D, room: Dictionary) -> void:
 						receiving[lane] += 1
 				elif along < minf(edge[-1].x - edge[0].x, 1050.0) * 0.47:
 					receiving[lane] += 1
-				for foot: Vector2 in [plan.anchor, plan.seat]:
+			elif parcel and lane > 0:
+				var x: float = plan.post.legs[lane - 1][0]
+				if absf(p.x - x) < 135.0:
+					receiving[lane] += 1
+			if (fresh or parcel) and lane > 0:
+				for foot in spaces:
 					if absf(p.x - foot.x) < 64 and p.y <= foot.y and p.y >= foot.y - 96:
 						_expect(false, "busy object silhouette %s at %s" % [room.id, p])
 						return
-				for lower: PackedVector2Array in plan.banks:
+				for lower: PackedVector2Array in (plan.runs if parcel else plan.banks):
 					if lower == edge or p.x < lower[0].x or p.x > lower[-1].x:
 						continue
 					var y := _at(lower, p.x)
@@ -157,7 +180,7 @@ func _check(wing: Node2D, room: Dictionary) -> void:
 			triangles += 1
 		for lane in rails.size():
 			_expect(visible[lane] >= 3, "empty %s/%s lane %d" % [room.id, key, lane])
-			if lane > 0 and fresh:
+			if lane > 0 and (fresh or parcel):
 				_expect(receiving[lane] >= 3, "no landing mark %s/%s lane %d" % [room.id, key, lane])
 	peak = maxi(peak, total)
 	_expect(total < 16000, "large geometry batch " + room.id)

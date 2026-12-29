@@ -37,7 +37,10 @@ func _run() -> void:
 			var facing: int = step[1]
 			if id == "heel_brake" and step[0] > 0:
 				facing *= -1
-			_ink(chart, scene, room, room.parcel.runs[step[0]], facing)
+			var rail: PackedVector2Array = room.parcel.runs[step[0]]
+			_ink(chart, scene, room, rail, facing)
+			var leg: Array = room.parcel.post.legs[step[0]]
+			_cut(chart, scene, room, rail, leg)
 			ledges += 1
 		for side in book.routes.values():
 			if not side.has("switchback"):
@@ -77,6 +80,27 @@ func _ink(chart: Chart, scene: String, room: Dictionary, rail: PackedVector2Arra
 		for line in lines:
 			for point: Vector2 in line.stroke:
 				_expect(absf(point.x) <= GameManager.CHART_CELL.x * 3.01 * zoom, id + " ink crossed the fog")
+
+
+# A catch beyond either end is still snow. Only the travelled
+# segment carries the cut, even when viewed through a narrow window.
+func _cut(chart: Chart, scene: String, room: Dictionary, rail: PackedVector2Array, leg: Array) -> void:
+	var left := mini(leg[0], leg[1])
+	var right := maxi(leg[0], leg[1])
+	var mid := (left + right) * 0.5
+	for x: float in [mid, rail[0].x + 72.0, rail[-1].x - 72.0]:
+		var foot: Vector2 = room.origin + Book.Land.foot(rail, x)
+		GameManager.chart_ground(scene, room.id, foot)
+		var lines := chart.layers(room.id, foot, -foot, 1.0, Rect2(-67, -85, 134, 170))
+		var lit := lines.filter(func(l): return l.active)
+		if lit.size() != 1:
+			_fail(room.id + " no active ink underfoot")
+			continue
+		var at: float = lit[0].cut + x
+		if x == mid:
+			_expect(absf(at - mid) < 1, room.id + " lost travel bearing")
+		if is_finite(at):
+			_expect(at >= left and at <= right and absf(at - x) < 67, room.id + " arrow on runout")
 
 
 func _visit(map, room: Dictionary, point: Vector2) -> void:
