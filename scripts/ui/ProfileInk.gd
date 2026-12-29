@@ -37,9 +37,39 @@ static func collect(
 			var end := a.lerp(b, span.y)
 			if end.x - start.x > 0.04:
 				segments.append(PackedVector2Array([start, end]))
+	return _join(segments, minf(scale * 2.4, 1.25))
+
+
+# At rest on a new slope, trace only the connected floor under the boots
+# inside the current camera. No upper terraces, tracks or rooms beyond it.
+static func footprint(survey, id: String, boot: Vector2, visible: Rect2) -> PackedVector2Array:
+	var segments: Array[PackedVector2Array] = []
+	for run in survey.runs.get(id, []):
+		if run[2]:
+			continue
+		var a: Vector2 = run[0]
+		var b: Vector2 = run[1]
+		var span: Vector2 = survey.clip_interval(a, b, visible)
+		if span.x >= span.y or is_equal_approx(a.x, b.x):
+			continue
+		var pair := PackedVector2Array([a.lerp(b, span.x), a.lerp(b, span.y)])
+		if a.x > b.x:
+			pair.reverse()
+		segments.append(pair)
+	var best := PackedVector2Array()
+	var gap := 8.0
+	for stroke in _join(segments, 0.5):
+		for i in range(1, stroke.size()):
+			var p := Geometry2D.get_closest_point_to_segment(boot, stroke[i - 1], stroke[i])
+			if p.distance_to(boot) < gap:
+				gap = p.distance_to(boot)
+				best = stroke
+	return best
+
+
+static func _join(segments: Array[PackedVector2Array], cut: float) -> Array[PackedVector2Array]:
 	segments.sort_custom(func(a, b): return a[0].x < b[0].x)
 	var trails: Array[PackedVector2Array] = []
-	var cut := minf(scale * 2.4, 1.25)
 	for seg in segments:
 		var best := -1
 		var score := INF

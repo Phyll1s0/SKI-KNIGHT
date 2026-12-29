@@ -13,6 +13,7 @@ func _ready() -> void:
 	_test_marker_clustering_and_spacing()
 	_test_map_dimensions()
 	_test_survey_boundaries()
+	_test_first_landing()
 	_test_exploration_ink()
 	_test_sighted_places()
 	_test_mountain_chart()
@@ -155,6 +156,27 @@ func _test_survey_boundaries() -> void:
 	survey.collect(area, [])
 	_expect(survey.runs[""][0].size() == 3, "atlas keeps its lightweight survey format")
 	area.free()
+
+func _test_first_landing() -> void:
+	const Profile := preload("res://scripts/ui/ProfileInk.gd")
+	var survey := preload("res://scripts/ui/TerrainSurvey.gd").new()
+	var camera := Rect2(50, 0, 300, 250)
+	survey.runs.valley = [
+		[Vector2(0, 50), Vector2(400, 50), false],
+		[Vector2(0, 160), Vector2(140, 160), false],
+		[Vector2(230, 120), Vector2(140, 160), false],
+		[Vector2(230, 120), Vector2(330, 80), true],
+		[Vector2(290, 120), Vector2(400, 120), false]
+	]
+	survey.runs.hidden = [[Vector2(230, 120), Vector2(400, 120), false]]
+	var before := GameManager.charted_tracks.duplicate(true)
+	var snow := Profile.footprint(survey, "valley", Vector2(95, 160), camera)
+	_expect(snow == PackedVector2Array([Vector2(50, 160), Vector2(140, 160), Vector2(230, 120)]),
+			"preview follows the landing but not a cable, roof, gap, unseen room or offscreen trail")
+	_expect(Profile.footprint(survey, "valley", Vector2(95, 110), camera).is_empty(),
+			"do not draw a different ledge through the skier")
+	_expect(before == GameManager.charted_tracks, "first glance is not a survey")
+
 
 func _test_exploration_ink() -> void:
 	const SCENE := "res://chart_probe"

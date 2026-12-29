@@ -73,4 +73,3 @@ func _draw() -> void:
 		var end := root + Vector2(side*34,0)
 		draw_line(root,end,Color("#0d1e2499"),2.0,true)
 		draw_polyline_colors(PackedVector2Array([root,end]),PackedColorArray([Ink.GOLD,Color("#ffda9400")]),1.0,true)
-		draw_colored_polygon(PackedVector2Array([root+Vector2.UP*2.5,root+Vector2.RIGHT*3.5,root+Vector2.DOWN*2.5,root+Vector2.LEFT*3.5]),Ink.GOLD)

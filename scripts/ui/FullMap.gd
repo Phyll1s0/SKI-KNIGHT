@@ -532,7 +532,7 @@ func _collect_map_data() -> void:
 			_player_position = node.global_position
 			_player_grounded = node is CharacterBody2D and node.is_on_floor()
 			_has_player = true
-			_approach = APPROACH.at(scene, _player_position)
+			_approach = APPROACH.at(scene, node, _survey)
 			break
 	FOLIO.INK.set_title(_title_label, _get_area_display_name(scene))
 
@@ -688,11 +688,16 @@ func _draw_survey(room: Dictionary, magnification: float) -> void:
 			if mark.get("destination", "") != "":
 				_register_mouth(p,mark)
 	_draw_pair(blocked)
-	_map_canvas.draw_string_outline(_font,Vector2(45,43),room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,23,6,Color("#101820"))
-	_map_canvas.draw_string(_font,Vector2(45,43),room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,23,CHART.GOLD)
+	_survey_title(room.name)
 	if _active_filter == MapFilter.ALL:
 		var start := 75.0 + _font.get_string_size(room.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x
 		_site_links = _prints.caption(_map_canvas, _font, room.id, Vector2(start, 42))
+
+
+func _survey_title(title: String) -> void:
+	_map_canvas.draw_string_outline(_font,Vector2(45,43),title,HORIZONTAL_ALIGNMENT_LEFT,-1,23,6,Color("#101820"))
+	_map_canvas.draw_string(_font,Vector2(45,43),title,HORIZONTAL_ALIGNMENT_LEFT,-1,23,CHART.GOLD)
+
 
 func _site_at(point: Vector2) -> Dictionary:
 	for link in _site_links:
@@ -883,6 +888,8 @@ func _draw_full_map() -> void:
 	if _on_approach():
 		APPROACH.paint(_map_canvas, _approach, _survey, Rect2(Vector2.ZERO, _map_canvas.size),
 			_player_facing, false, _pan, maxf(1.0, _zoom / SURVEY_ZOOM))
+		if _approach.has("landing"):
+			_survey_title(_approach.landing)
 		return
 	if rooms.is_empty():
 		# First landing: the field chart waits for 60 px of skiing before
