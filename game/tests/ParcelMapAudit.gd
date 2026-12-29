@@ -8,6 +8,7 @@ const FRAME := Rect2(-800, -300, 1600, 600)
 var ledges := 0
 var bends := 0
 var stations := 0
+var knots := 0
 var marks := 0
 
 
@@ -32,6 +33,7 @@ func _run() -> void:
 		mini.set_process(false)
 		var chart: Chart = mini._prints
 		var scene: String = map.scene_file_path
+		_knots(map, room)
 		# Test the actual landing plan, including the two reversals below
 		# the drum and the split middle crossing on the last ridge.
 		for step: Array in SPURS[id][2]:
@@ -70,12 +72,51 @@ func _run() -> void:
 			sent += 1
 	_expect(sent == 2, "skipped a rolling drop")
 	_hold([])
-	_expect(ledges == 19 and bends == 29 and stations == 5 and marks == 7, "incomplete parcel map coverage")
+	_expect(ledges == 19 and knots == 19 and bends == 29 and stations == 5 and marks == 7, "incomplete parcel map coverage")
 	for problem in failures:
 		push_error(problem)
 	if failures.is_empty():
-		print("PARCEL_MAP_AUDIT_OK ledges=", ledges, " switchbacks=", bends, " racks=", stations, " jobs=", marks, " drum_runs=", sent)
+		print("PARCEL_MAP_AUDIT_OK ledges=", ledges, " switchbacks=", bends, " racks=", stations, " jobs=", marks, " knots=", knots, " drum_runs=", sent)
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+
+# Use the independent riding script for the bearing and takeoff.
+# A drum drop leaves the old bank before turning back on the new one.
+func _knots(map, room: Dictionary) -> void:
+	var ink = map.active.get_node_or_null("ParcelTracks")
+	var run: Array = SPURS[room.id]
+	var steps: Array = run[2]
+	if not ink or ink.marks.size() != steps.size():
+		_fail(room.id + " missing knots")
+		return
+	var source: PackedVector2Array = room.ground
+	for i in steps.size():
+		var step: Array = steps[i]
+		var mark: Dictionary = ink.marks[i]
+		var way: int = step[1]
+		var drop: bool = step.size() >= 4 and step[3] == 0
+		var x: float = run[1]
+		if drop:
+			x = source[-1 if way > 0 else 0].x - way * 62
+		elif step.size() >= 4:
+			x = step[3]
+		elif step.size() == 3:
+			x = step[2]
+		_expect(mark.target == step[0] and mark.way == way and mark.edge == source \
+				and mark.point == Book.Land.foot(source, x) and mark.drop == drop \
+				and mark.get("short", false) == (step.size() > 4), label + " wrong departure " + str(i))
+		_expect(not ink.highlighted(mark), label + " already highlighted " + str(i))
+		source = room.parcel.runs[step[0]]
+		knots += 1
+	var service: String = room.parcel.post.service
+	GameManager.set_story_flag(service)
+	for mark in ink.marks:
+		_expect(ink.highlighted(mark) != mark.drop, label + " premature or missing glow")
+	if room.id == "heel_brake":
+		GameManager.set_story_flag("sled_drum_free")
+		_expect(ink.marks.all(func(m): return ink.highlighted(m)), label + " dark open drum")
+		GameManager.set_story_flag("sled_drum_free", false)
+	GameManager.set_story_flag(service, false)
 
 
 func _ink(chart: Chart, scene: String, room: Dictionary, rail: PackedVector2Array, way: int) -> void:
@@ -162,6 +203,8 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 	if id == "heel_brake":
 		_expect("松闸" in Ink.caption(first), "unreleased drum")
 	GameManager.set_story_flag(post.part)
+	var ink = map.active.get_node_or_null("ParcelTracks")
+	_expect(ink and ink.found and not ink.marks.any(func(m): return ink.highlighted(m)), label + " kept empty route")
 	if id == "heel_brake":
 		var slip := chart.known(id)[0]
 		_expect(slip.targets.is_empty() and "接矿车" in Ink.caption(slip), "scale without cart")
