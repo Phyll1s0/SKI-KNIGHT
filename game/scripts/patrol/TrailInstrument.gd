@@ -138,6 +138,15 @@ func _fit_pier() -> void:
 
 
 func waiting_for() -> String:
+	if key == "tidal_clock":
+		# Both catches can move the hands before the rider visits the dial.
+		if finished or engaged != Vector2.ONE or GameManager.has_story_flag("clock_hour"):
+			return ""
+		if GameManager.can_mark("RimeWorks", "tide_face"):
+			return "两针都动了，半潮钟盘还没合上。"
+		if GameManager.can_mark("RimeWorks", "high_tide"):
+			return "两针都动了。过了满潮口，还得合钟盘。"
+		return "两针都动了，钟面还没合拢。"
 	if key not in ["summit_post_wind", "summit_ore_clock"]:
 		return ""
 	var parts := ["左帆", "右帆"] if key == "summit_post_wind" else ["铜针", "蓝针"]

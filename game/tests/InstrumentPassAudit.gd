@@ -66,7 +66,49 @@ func _pair(area: String, a: String, b: String, errand: String) -> void:
 				"missed " + dest + " by " + str(foot - landing))
 		_expect(not GameManager.has_story_flag(errand) and not StoryLogManager.is_read(errand),
 				"pass awarded " + errand)
+	if area == "RimeWorks":
+		await _clock_turn(world)
 	_hold([])
 	get_tree().current_scene = self
 	world.queue_free()
 	await _frames(15)
+
+
+# The short return from high tide bypasses the assembly bench.
+func _clock_turn(world: Node) -> void:
+	var tide: Dictionary = world.book.routes.high_tide
+	var port: Dictionary = tide.ports.filter(func(p): return p.target == "hour_house").front()
+	for flag in ["fast_catch", "slow_catch"]:
+		GameManager.set_story_flag(flag)
+	rider.travel_rescue_passage(tide.origin + port.place + Vector2.UP * 26)
+	world._refresh_room_membership()
+	await _frames(18)
+	_expect(InteractionFocus.focused == world.active.gates.hour_house, "high tide shortcut")
+	await _tap(KEY_F)
+	_hold([KEY_S])
+	await _frames(99)
+	if world.active.route.id != "hour_house":
+		failures.append("missed the dial return")
+		return
+	var dial = world.active.marks.tidal_clock
+	rider.travel_rescue_passage(dial.global_position + Vector2.UP * 25)
+	await _frames(18)
+	_expect(InteractionFocus.focused == dial and dial.main.drive == Vector2.ONE
+		and InteractionFocus.caption.text == "察看", "two moving hands before the dial is assembled")
+	await _tap(KEY_F)
+	await _frames(8)
+	var cue := InteractionFocus.caption.text
+	_expect("满潮口" in cue and "半潮钟盘" not in cue and not GameManager.can_mark("RimeWorks", "tide_face"),
+		"refer back to the charted approach, not the hidden dial " + cue)
+	_expect(not GameManager.has_story_flag("tidal_clock") and not GameManager.has_story_flag("clock_hour"),
+		"inspection completed the clock")
+	GameManager.discover_room(world.scene_file_path, "tide_face")
+	GameManager.chart_ground(world.scene_file_path, "tide_face", world.book.routes.tide_face.origin)
+	await _tap(KEY_F)
+	await _frames(8)
+	_expect("半潮钟盘" in InteractionFocus.caption.text, "revisit the known clock face")
+	GameManager.set_story_flag("clock_hour")
+	await _frames(8)
+	_expect(InteractionFocus.caption.text == "调钟", "old return cue after assembly")
+	for flag in ["fast_catch", "slow_catch", "clock_hour"]:
+		GameManager.set_story_flag(flag, false)

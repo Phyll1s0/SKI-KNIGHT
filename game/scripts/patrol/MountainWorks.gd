@@ -270,11 +270,11 @@ func use_focused() -> void:
 			return
 		if main is Instrument:
 			main.strike()
-			if data.get("finish", false):
-				return
 			var cue := (main as Instrument).waiting_for()
 			if not cue.is_empty():
 				InteractionFocus.observe(self, cue)
+				return
+			if data.get("finish", false):
 				return
 		if main is Drive:
 			main.touch()
