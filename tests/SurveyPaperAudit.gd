@@ -60,6 +60,8 @@ func _run() -> void:
 		_expect(atlas._paper.act == i + 1, "turn back on keyboard")
 		await _press(KEY_ESCAPE)
 		_expect(atlas.visible and not atlas._paper.visible and get_tree().paused, "back to trail map")
+		if i == 1:
+			await _check_zoom_stack(atlas)
 		_expect(old == GameManager.charted_tracks and ink == GameManager.discovered_rooms and GameManager.atlas_goal == "",
 			"paper never writes a travelled road")
 		atlas.close_map()
@@ -102,6 +104,30 @@ func _run() -> void:
 
 # Recall a visited, now inactive slope. The old foot of the bend no
 # longer goes anywhere; visiting it isn't a visit to the new high sill.
+func _check_zoom_stack(atlas: FullMap) -> void:
+	await _press(KEY_MINUS)
+	_expect(atlas._atlas.visible, "zoom out to the mountain")
+	atlas._atlas.selected = "TestMap"
+	await _press(JOY_BUTTON_RIGHT_SHOULDER, true)
+	_expect(atlas._paper.visible and not atlas._atlas.visible, "zoom out to purchased paper")
+	await _press(JOY_BUTTON_B, true)
+	_expect(atlas._atlas.visible and not atlas._paper.visible and atlas._atlas.selected == "TestMap",
+			"back from paper remembers the mountain and highlighted area")
+	if not atlas._atlas.visible:
+		atlas._toggle_atlas()
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.position = atlas._atlas.get_global_rect().get_center()
+	wheel.pressed = true
+	get_viewport().push_input(wheel, true)
+	await _frames(2)
+	_expect(atlas._paper.visible and not atlas._atlas.visible, "the wheel can also reach the paper")
+	await _press(KEY_EQUAL)
+	_expect(atlas._atlas.visible and not atlas._paper.visible, "zoom in one sheet at a time")
+	await _press(KEY_ESCAPE)
+	_expect(atlas.is_open() and not atlas._atlas.visible and get_tree().paused, "the next back returns to the region")
+
+
 func _check_retired_mouths(world, atlas: FullMap) -> void:
 	const LEGACY := {
 		"ForestPost": ["cave:23485:-8380", "cave:10975:-8473"],

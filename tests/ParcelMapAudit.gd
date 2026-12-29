@@ -227,6 +227,26 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 	var runs := chart.layers(id, at, -at, 1, FRAME)
 	_expect(runs.filter(func(r): return r.active).size() == 1, id + " lost the rack floor after collection")
 	if id == "fire_slope":
+		var full: FullMap = map.get_node("HUD/Minimap/FullMap")
+		full.open_map()
+		await _frames(4)
+		var before := GameManager.story_flags.duplicate()
+		for i in 4:
+			for down in [true, false]:
+				var event: InputEvent
+				if i % 2 == 0:
+					event = InputEventKey.new()
+					event.keycode = KEY_F
+					event.physical_keycode = KEY_F
+				else:
+					event = InputEventJoypadButton.new()
+					event.button_index = JOY_BUTTON_X
+				event.pressed = down
+				get_viewport().push_input(event, true)
+				await _frames(2)
+			_expect(full.is_open() and full._arrival == pending.targets[i % 3], "keyboard and pad follow the same flags")
+		_expect(before == GameManager.story_flags, "inspecting a flag cannot cross it")
+		full.close_map()
 		for n in [2, 0]:
 			GameManager.set_story_flag("cross_slope_" + str(n))
 		var remaining := chart.known(id)[0]

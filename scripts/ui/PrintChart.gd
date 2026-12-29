@@ -251,8 +251,9 @@ static func leader(canvas: Control, mark: Dictionary, small: bool) -> void:
 	canvas.draw_circle(mark.toe, 1.5 if small else 2.6, color, true, -1, true)
 
 
-func caption(canvas: Control, font: Font, id: String, start: Vector2) -> void:
+func caption(canvas: Control, font: Font, id: String, start: Vector2) -> Array[Dictionary]:
 	const SIZE := 22
+	var links: Array[Dictionary] = []
 	for site in known(id):
 		var title: String
 		if site.has("part"):
@@ -265,4 +266,15 @@ func caption(canvas: Control, font: Font, id: String, start: Vector2) -> void:
 		var at := start + Vector2(40, 0)
 		canvas.draw_string_outline(font, at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, 5, Paper)
 		canvas.draw_string(font, at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, Profile.SNOW)
-		start.x += 62.0 + font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x
+		var width := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x
+		# The caption and the stamp use identical coordinates. In particular
+		# a receipt with no visited work site must have no clickable address.
+		var points := _points(site)
+		if not site.done and not points.is_empty():
+			var rect := Rect2(start - Vector2(6, 32), Vector2(54 + width, 47))
+			links.append({"room":id, "rect":rect, "points":points})
+			var tint := Water if site.tool else Gold
+			var base := at + Vector2(0, 8)
+			canvas.draw_line(base, base + Vector2(width, 0), Color(tint, 0.7), 1.4, true)
+		start.x += 62.0 + width
+	return links
