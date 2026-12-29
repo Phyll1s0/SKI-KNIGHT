@@ -101,6 +101,8 @@ func _check_margin(map: Node) -> void:
 		"the training cache uses the pack's wax, not the box")
 	_expect(screen.encloses(box) and box.position.x > screen.size.x * 0.64
 		and box.end.y < screen.size.y * 0.25, "pickups leave both skis and the shutter clear")
+	_expect(toast.item_name_label.get_theme_font("font") == SceneManager.get_ui_font()
+		and toast.effect_label.get_theme_font("font") == SceneManager.get_ui_font(), "pickup and effect in print")
 	_expect(box.encloses(toast.item_name_label.get_global_rect()) and box.encloses(toast.effect_label.get_global_rect()),
 		"the longest trail receipt and its effect stay within the margin")
 	var rider = map.get_node("Player")

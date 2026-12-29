@@ -116,8 +116,9 @@ func _open_cache() -> void:
 		StoryLogManager.record_entry(_resolved_cache_id,cache_title,cache_description,"探空台","尾签",false)
 	if _resolved_cache_id in ["highland_wind_trace", "foundry_return_chime"] \
 			and GameManager.has_story_flag("highland_wind_trace") and GameManager.has_story_flag("foundry_return_chime"):
+		const Chronicle := preload("res://scripts/systems/BellChronicle.gd")
 		StoryLogManager.record_entry("under_lake_signal", "一长两短",
-			"测风湖边丢了一把断尺，冰井深处落了一支音叉。\n把断尺贴在耳边，轻轻敲一下——\n\n隔着厚厚的雪山，那边干脆地回了两声。", "折风岬 · 回声穹桥", "回音", false)
+			Chronicle.LAKE_OPENING + "\n把断尺贴在耳边，轻轻敲一下——\n\n隔着厚厚的雪山，那边干脆地回了两声。", "折风岬 · 回声穹桥", "回音", false)
 	_apply_open_visuals()
 	var part := EquipmentManager.part_for_cache(_resolved_cache_id)
 	var reward := cache_title if part.is_empty() else part

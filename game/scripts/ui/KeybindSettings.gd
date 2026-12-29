@@ -1,78 +1,47 @@
-extends Control
+extends "res://scripts/ui/InputFolio.gd"
 
-const Book := preload("res://scripts/ui/RidgeLedger.gd")
-
-@onready var action_list: VBoxContainer = $Overlay/Panel/VBox/Scroll/ActionList
-@onready var hint_label: Label = $Overlay/Panel/VBox/Hint
-@onready var overlay: ColorRect = $Overlay
-@onready var panel: Panel = $Overlay/Panel
-
-var _buttons: Dictionary = {}
-var _listening_action: String = ""
-var _listening_armed: bool = false
+var _listening_action := ""
+var _listening_armed := false
 var _ignored_mouse_buttons: Dictionary = {}
+var _cancel_hint: Label
+var _restore_hint: Label
 
 func _ready() -> void:
-	visible = false
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	Book.style_input_panel(panel)
-	_center_panel()
-	if not resized.is_connected(_center_panel):
-		resized.connect(_center_panel)
-	_rebuild_rows()
-	KeybindManager.bindings_changed.connect(_refresh_button_texts)
+	_build("恢复默认", _on_reset_pressed, close_panel)
+	_cancel_hint = Book.label(leaf, "", Rect2(111,553,448,60), 28, Book.TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+	_restore_hint = Book.label(leaf, "Backspace   恢复此项", Rect2(710,553,468,60), 28, Book.TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+	binding.mouse_filter = MOUSE_FILTER_STOP
+	binding.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	binding.gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+			_begin_listening(selected)
+	)
 
 func open_panel() -> void:
-	_center_panel()
-	visible = true
-	move_to_front()
+	_open()
 	_cancel_listening()
-	_refresh_button_texts()
-	_buttons.move_left.grab_focus()
 
 func close_panel() -> void:
-	visible = false
+	hide()
 	_cancel_listening()
 
-func _rebuild_rows() -> void:
-	_buttons.clear()
-	for child in action_list.get_children():
-		child.queue_free()
-	for entry in KeybindManager.get_actions():
-		var action_name: String = String(entry.get("action", ""))
-		var label_text: String = String(entry.get("label", action_name))
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		var name_label := Label.new()
-		name_label.text = label_text
-		name_label.custom_minimum_size = Vector2(180, 39)
-		name_label.add_theme_font_size_override("font_size", 19)
-		name_label.add_theme_color_override("font_color", Book.TEAL)
-		name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		var key_button := Button.new()
-		key_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		key_button.add_theme_font_size_override("font_size", 19)
-		Book.INK.style_button(key_button)
-		key_button.focus_mode = Control.FOCUS_ALL
-		key_button.focus_entered.connect(func(): $Overlay/Panel/VBox/Scroll.ensure_control_visible(key_button))
-		key_button.pressed.connect(_begin_listening.bind(action_name))
-		row.add_child(name_label)
-		row.add_child(key_button)
-		action_list.add_child(row)
-		_buttons[action_name] = key_button
-	_refresh_button_texts()
+func _activate(action: String) -> void:
+	_begin_listening(action)
 
-func _begin_listening(action_name: String) -> void:
-	_listening_action = action_name
+func _begin_listening(action: String) -> void:
+	_buttons[action].grab_focus()
+	_select(action)
+	_listening_action = action
 	_listening_armed = false
 	_ignored_mouse_buttons.clear()
 	for button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
 		if Input.is_mouse_button_pressed(button_index):
 			_ignored_mouse_buttons[button_index] = true
-	_refresh_button_texts()
-	hint_label.text = "手柄按键互换    Esc 取消    Backspace 恢复键鼠"
-	call_deferred("_arm_listening")
+	# While capturing, even the paging arrows and footer are binding targets.
+	leaf.mouse_behavior_recursive = MOUSE_BEHAVIOR_DISABLED
+	leaf.focus_behavior_recursive = FOCUS_BEHAVIOR_DISABLED
+	_refresh()
+	_arm_listening.call_deferred()
 
 func _arm_listening() -> void:
 	if not _listening_action.is_empty():
@@ -82,24 +51,32 @@ func _cancel_listening() -> void:
 	_listening_action = ""
 	_listening_armed = false
 	_ignored_mouse_buttons.clear()
-	hint_label.text = "键盘  ·  鼠标  ·  手柄"
-	_refresh_button_texts()
+	leaf.mouse_behavior_recursive = MOUSE_BEHAVIOR_INHERITED
+	leaf.focus_behavior_recursive = FOCUS_BEHAVIOR_INHERITED
+	if visible and not selected.is_empty():
+		_buttons[selected].grab_focus()
+	_refresh()
 
-func _refresh_button_texts() -> void:
-	for action_name in _buttons.keys():
-		var button: Button = _buttons[action_name]
-		if button == null:
-			continue
-		button.text = "按下任意键..." if action_name == _listening_action else "%s    ·    %s" % [
-			KeybindManager.get_display_text(action_name), KeybindManager.get_gamepad_text(action_name)]
+func _refresh() -> void:
+	super()
+	var editing := not _listening_action.is_empty()
+	for control in [reset, back, page_number, _arrows[0], _arrows[1]]:
+		control.visible = not editing
+	_cancel_hint.visible = editing
+	_restore_hint.visible = editing
+	if editing:
+		device.text = "键盘、鼠标或手柄"
+		_value("按下新键")
+		hint_label.text = "手柄按键会互换"
+		_cancel_hint.text = "按 B 取消" if selected == "ui_cancel" else "Esc 或 B   取消"
+	else:
+		hint_label.text = "按 A 改键" if _using_pad else "点选动作或按回车改键"
 
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
 	if _listening_action.is_empty():
-		if KeybindManager.panel_back(event):
-			get_viewport().set_input_as_handled()
-			close_panel()
+		_navigation(event, close_panel)
 		return
 	if not _listening_armed:
 		return
@@ -108,14 +85,15 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		_cancel_listening()
 		return
-	var captured_event: InputEvent = _capture_binding_event(event)
+	var captured_event := _capture_binding_event(event)
 	if captured_event == null:
 		return
 	get_viewport().set_input_as_handled()
-	var taken := KeybindManager.conflict(_listening_action,captured_event)
+	var taken := KeybindManager.conflict(_listening_action, captured_event)
 	if not taken.is_empty():
 		hint_label.text = "已用于「%s」" % taken
 		return
+	_using_pad = event is InputEventJoypadButton or event is InputEventJoypadMotion
 	KeybindManager.set_primary_event(_listening_action, captured_event)
 	_cancel_listening()
 
@@ -171,36 +149,3 @@ func _capture_binding_event(event: InputEvent) -> InputEvent:
 func _on_reset_pressed() -> void:
 	KeybindManager.reset_to_default()
 	_cancel_listening()
-
-func _on_close_pressed() -> void:
-	close_panel()
-
-func _center_panel() -> void:
-	_fit_full_rect(self)
-	_fit_full_rect(overlay)
-	var viewport_size := get_viewport_rect().size
-	var available_width: float = maxf(viewport_size.x - 48.0, 280.0)
-	var available_height: float = maxf(viewport_size.y - 48.0, 320.0)
-	var panel_size := Vector2(minf(680.0, available_width), minf(560.0, available_height))
-	panel.anchor_left = 0.5
-	panel.anchor_top = 0.5
-	panel.anchor_right = 0.5
-	panel.anchor_bottom = 0.5
-	panel.offset_left = -panel_size.x * 0.5
-	panel.offset_top = -panel_size.y * 0.5
-	panel.offset_right = panel_size.x * 0.5
-	panel.offset_bottom = panel_size.y * 0.5
-	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-
-func _fit_full_rect(control: Control) -> void:
-	if control == null:
-		return
-	control.anchor_left = 0.0
-	control.anchor_top = 0.0
-	control.anchor_right = 1.0
-	control.anchor_bottom = 1.0
-	control.offset_left = 0.0
-	control.offset_top = 0.0
-	control.offset_right = 0.0
-	control.offset_bottom = 0.0

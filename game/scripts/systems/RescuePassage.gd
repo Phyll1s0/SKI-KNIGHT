@@ -175,6 +175,8 @@ func _mouth(id: String, at: Vector2, map: Node2D, flag := "", opens := false) ->
 	door.opens_from_here = opens
 	door.rider = map.get_node("Player")
 	door.into_wall = true
+	# Both the surface doors and the deeper galleries can end on bare inclines.
+	door.park_on_arrival = true
 	door.depth_marks = 2 if id in ["DeepMouth","LoftMouth","RearEntry","RearExit"] else 1
 	door.return_mark = id in ["Shutter","InsideLatch","LoftMouth","RearExit"]
 	door.passage_verb = "深入" if id in ["DeepMouth","LoftMouth"] else ("出洞" if id in ["RearEntry","RearExit","WayBack","InsideLatch"] else "入洞")

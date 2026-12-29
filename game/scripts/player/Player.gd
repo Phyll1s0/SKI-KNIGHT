@@ -502,7 +502,16 @@ func _physics_process(delta: float) -> void:
 	if _fx.ribbon.visible:
 		_fx.ribbon.queue_redraw()
 
+	# With zero velocity a floor snap can still creep across a steep sill.
+	# Stop only during a parked landing. Normal skiing needs slope motion.
+	var stop_before := floor_stop_on_slope
+	if _station_brake:
+		floor_stop_on_slope = true
+	var travelling := was_on_floor and velocity.y >= 0.0
 	move_and_slide()
+	floor_stop_on_slope = stop_before
+	if travelling and not is_on_floor() and velocity.y >= 0.0:
+		snow_contact.rejoin_shelf(self)
 	var on_floor_now: bool = is_on_floor()
 	_update_fall_damage_state(was_on_floor, on_floor_now)
 	if _is_dead:

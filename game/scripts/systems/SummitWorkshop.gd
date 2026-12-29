@@ -179,6 +179,7 @@ func _register(map: Node2D, rooms: Array[Dictionary], well: Node2D) -> void:
 		outside.sill = Vector2(RIDGE.height_at(edge,x-65),RIDGE.height_at(edge,x+65))-Vector2.ONE*foot.y
 		var inside := _door(self,"Gate"+str(i),Vector2(146,snow[0].y) if i==0 else Vector2(3370,585),lock,snow)
 		inside.passage_verb = "返回"
+		inside.park_on_arrival = true
 		outside.other = inside
 		inside.other = outside
 		var kind := "branch" if i==0 else "shortcut"

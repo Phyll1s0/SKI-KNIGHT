@@ -3,6 +3,9 @@ extends RefCounted
 # Local to the skier. A moving strip or two levels at the same x must not
 # share a timer, and unloading a hillside must not leave a reference to it.
 const Patch := preload("res://scripts/patrol/SnowPatch.gd")
+# A single shallow collision can lose contact by less than a pixel.
+# Four pixels leaves room for the 14 px half-width on the steepest lip.
+const SHELF_TOLERANCE := 4.0
 const STRIDE := 182.0
 const JOINT_CLEARANCE := 24.0
 var surface := -1
@@ -14,6 +17,43 @@ var _joint := 0
 var _side := 0.0
 var _last_foot := Vector2.INF
 var _span := Vector2.ZERO
+var _shelves: Array[PackedVector2Array] = []
+
+
+# Keep geometry, never a reference to a hill after it unloads.
+func set_shelves(runs: Array, frame: Transform2D) -> void:
+	_shelves.clear()
+	for rail: PackedVector2Array in runs:
+		_shelves.append(frame * rail)
+
+
+# Only retry a grounded glide with both samples on one continuous
+# shelf. Clearing a real lip, a gap, or jumping must end contact.
+func rejoin_shelf(body: CharacterBody2D) -> void:
+	if _shelves.is_empty():
+		return
+	var toe := body.global_position + Vector2.DOWN * 24
+	var last := toe - body.get_position_delta()
+	for rail in _shelves:
+		if minf(last.x, toe.x) < rail[0].x or maxf(last.x, toe.x) > rail[-1].x:
+			continue
+		if absf(Patch.Land.foot(rail, toe.x).y - toe.y) > SHELF_TOLERANCE \
+				or absf(Patch.Land.foot(rail, last.x).y - last.y) > SHELF_TOLERANCE:
+			continue
+		var reach := body.floor_snap_length
+		var skin := body.safe_margin
+		# Let Godot resolve the actual one-way floor. A broad margin
+		# alone can push through the shallower slopes, so use it only
+		# if the first subpixel check still found no support.
+		body.floor_snap_length = minf(reach, SHELF_TOLERANCE)
+		body.safe_margin = 0.18
+		body.apply_floor_snap()
+		if not body.is_on_floor():
+			body.safe_margin = 1.0
+			body.apply_floor_snap()
+		body.safe_margin = skin
+		body.floor_snap_length = reach
+		return
 
 
 func reset() -> void:

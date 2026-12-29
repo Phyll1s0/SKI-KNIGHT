@@ -32,7 +32,13 @@ func _run() -> void:
 
 
 func _valley() -> bool:
+	var camp: Node2D = rider.get_parent().get_node("DefaultSpawn")
+	var slot := SaveSystem.read_slot(SaveSystem.active_slot)
+	var berth := Vector2(slot.get("respawn_x", 0), slot.get("respawn_y", 0))
+	_expect(slot.get("respawn_scene") == rider.get_parent().scene_file_path and berth.distance_to(camp.position) < 2,
+			"continue in the new valley before touching the first fire")
 	await _rest(250)
+	_expect(absf(GameManager.respawn_position.x - 250) < 2, "the first fire takes over from the entrance")
 	# Skip the catch pan. Keep moving until the actual shutter, then
 	# recover via the bivouac and the balloon without a spare pin.
 	_hold([KEY_D])

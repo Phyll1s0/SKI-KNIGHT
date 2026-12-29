@@ -54,7 +54,7 @@ func _letter(face: Font, word: String, pixels: int, x: float, y: float, tint: Co
 
 
 func _draw() -> void:
-	var font := Ink.title_face(text)
+	var font := Ink.PRINT_FACE
 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT,-1,VERB_SIZE).x
 	var key_width := Ink.PRINT_FACE.get_string_size(binding,HORIZONTAL_ALIGNMENT_LEFT,-1,KEY_SIZE).x
 	var key_box := maxf(key_width+21,36) if not binding.is_empty() else 0.0

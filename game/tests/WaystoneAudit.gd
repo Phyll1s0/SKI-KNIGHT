@@ -384,7 +384,95 @@ func _sled(bench) -> void:
 	parked = true
 
 
+func _summit_pier(id: String, bench) -> void:
+	var hill = bench.get_parent()
+	var meter = bench.main
+	var pier := meter.get_node_or_null("Pier") as Polygon2D
+	_check(pier != null and pier.texture == Span.PIERS, id + " missing pier")
+	if pier == null:
+		return
+	var wind := id == "summit_post_wind"
+	var at := Vector2(5675, 821.174) if wind else Vector2(6528, 945.363)
+	_check(bench.position.distance_to(at) < 0.1 and absf(meter.global_rotation) < 0.001,
+		id + " level the instrument without moving its prompt")
+	var rim := PackedVector2Array()
+	for i in range(1, pier.polygon.size() - 1):
+		rim.append(hill.to_local(pier.to_global(pier.polygon[i])))
+	var bed: PackedVector2Array = hill._support(bench.position)
+	var half: float = meter.region_rect.size.x * meter.scale.x / 2.0
+	_check(rim[0].x <= at.x - half and rim[-1].x >= at.x + half, id + " full base")
+	for x in range(ceili(rim[0].x), floori(rim[-1].x) + 1):
+		var depth := Land.foot(rim, x).y - Land.foot(bed, x).y
+		_check(absf(depth - Land.SINK) < 0.1, id + " drifted off the snow at " + str(x))
+
+
+func _summit_cues(id: String, bench, inputs: Array) -> void:
+	var hill = bench.get_parent()
+	var rider := bench.rider as CharacterBody2D
+	var start := rider.global_position
+	var speed := rider.velocity
+	var ground := Land.foot(hill._support(bench.position), bench.position.x)
+	rider.global_position = hill.to_global(ground + Vector2.UP * 25)
+	rider.velocity = Vector2.DOWN * 480
+	rider.move_and_slide()
+	_check(bench.can_focus() and InteractionFocus._inspection != bench, id + " silent on approach")
+	var rooms := GameManager.discovered_rooms
+	var chart := GameManager.charted_tracks
+	GameManager.discovered_rooms = {}
+	GameManager.charted_tracks = {}
+	var wind := id == "summit_post_wind"
+	var origins := [
+		["ForestPost", "fir_line", "racer_gate", "邮铃", "邮路", "听铃屋"],
+		["WindAbbey", "nunatak", "wind_mill", "两股风", "修院", "风门阶"]
+	] if wind else [
+		["RimeWorks", "rime_tail", "hour_house", "潮钟", "冰川", "落砂站"],
+		["ChimeFault", "chime_shore", "last_cart", "矿车", "井下", "末班车台"]
+	]
+	for stage in 3:
+		if stage:
+			for source in origins:
+				var scene := "res://scenes/maps/%s.tscn" % source[0]
+				GameManager.discover_room(scene, source[stage])
+				GameManager.chart_ground(scene, source[stage], Vector2.ZERO)
+		var known := GameManager.discovered_rooms.duplicate(true)
+		var marks := GameManager.charted_tracks.duplicate(true)
+		for mask in [0, 2, 1]:
+			for i in 2:
+				GameManager.set_story_flag(inputs[i], bool(mask & (1 << i)))
+			var saved := GameManager.story_flags.duplicate(true)
+			bench.use_focused()
+			var line := InteractionFocus._observation
+			_check(InteractionFocus._inspection == bench and line.length() <= 20, id + " no short inspection")
+			for i in 2:
+				_check((origins[i][3 + stage] in line) == not bool(mask & (1 << i)),
+					id + " wrong missing source " + line)
+				_check(stage == 2 or origins[i][5] not in line, id + " named an uncharted room")
+			_check(GameManager.story_flags == saved and GameManager.discovered_rooms == known
+				and GameManager.charted_tracks == marks, id + " inspection wrote progress")
+	for flag in inputs:
+		GameManager.set_story_flag(flag, false)
+	GameManager.discovered_rooms = rooms
+	GameManager.charted_tracks = chart
+	rider.global_position = start
+	rider.velocity = speed
+
+
 func _instrument(id: String, bench) -> void:
+	if id in ["sky_east", "sky_west"]:
+		# The boxed spyglass carries the sun disc. A violet prism on
+		# the other tray must never appear before its own case is found.
+		var east := id == "sky_east"
+		var key := "moon_dust" if east else "polar_film"
+		var before := GameManager.has_story_flag(key)
+		_check(bench.data.needs == key, id + " bound to wrong case")
+		GameManager.set_story_flag(key, false)
+		_check(not bench.glass.visible, id + " glass without case")
+		GameManager.set_story_flag(key)
+		_check(bench.glass.visible and bench.glass.texture == Goods.WIND
+			and bench.glass.region_rect == Goods.DETAIL[Goods.SUN if east else Goods.PRISM],
+			id + " tray does not match the lens")
+		GameManager.set_story_flag(key, before)
+		return
 	if id in Drive.STATIONS:
 		_drive(id, bench)
 		return
@@ -401,6 +489,9 @@ func _instrument(id: String, bench) -> void:
 	var meter = bench.main
 	instruments += 1
 	_check(meter.drive == Vector2.ZERO, id + " at rest")
+	if id in ["summit_post_wind", "summit_ore_clock"]:
+		_summit_pier(id, bench)
+		_summit_cues(id, bench, inputs)
 	GameManager.set_story_flag(inputs[1])
 	meter._process(1.0)
 	_check(meter.drive == Vector2.DOWN, id + " right before left")
@@ -409,6 +500,9 @@ func _instrument(id: String, bench) -> void:
 	GameManager.set_story_flag(inputs[0])
 	meter._process(1.0)
 	_check(meter.drive == Vector2.ONE and meter.focus == 0.0, id + " waiting for the rider")
+	if id in ["summit_post_wind", "summit_ore_clock"]:
+		_check(meter.waiting_for().is_empty() and bench.prompt_label.text == bench.data.verb,
+			id + " clear return note before fitting")
 	if meter.optical:
 		_check(not bench._fits(), "other half of the optics is still needed")
 		for flag in bench.data.requires:

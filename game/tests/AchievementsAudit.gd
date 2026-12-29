@@ -274,6 +274,8 @@ func _check_ride() -> void:
 	_expect(not get_tree().paused and not SaveSystem.has_save(), "cosmetic rewards neither pause nor create a journey")
 	var chart := map.get_node("HUD/Minimap/Panel") as Control
 	chart.show()
+	_expect(notice._title.get_theme_font("font") == Ink.PRINT_FACE
+			and notice._banner.get_global_rect().encloses(notice._title.get_global_rect()), "medal caption in print")
 	var age: float = notice._elapsed
 	await _frames(15)
 	_expect(not notice.visible and notice._elapsed == age, "a medal pauses behind the pocket map")

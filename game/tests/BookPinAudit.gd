@@ -159,9 +159,14 @@ func _page(map) -> void:
 	_tap(JOY_BUTTON_RIGHT_SHOULDER)
 	await _settle()
 	_check(chart._selected_room_id == "red_platform", "return to the thread")
+	_tap(JOY_BUTTON_LEFT_SHOULDER)
+	await _settle()
+	chart._pan_by(Vector2(-1800, 0))
+	_check(not chart._pan.is_zero_approx(), "pan the signed snowfield")
 	_click(chart._pin)
 	await _settle()
 	_check(GameManager.atlas_goal.is_empty() and not chart._pin.visible, "cancel from paper")
+	_check(chart._pan.is_zero_approx() and chart.get_selected_room_id() == room, "unpin returns to the skier")
 	chart.close_map()
 	await _settle()
 	_check(not is_instance_valid(mini._pin), "no marker without consent")
@@ -204,6 +209,73 @@ func _check_gate(mini, door: Node2D, here: String, zone: String, there: String, 
 	_check(is_instance_valid(mini._pin) and mini._pin.get_parent() == door, "route clasp " + label)
 
 
+# Exercise the live HUD update without advancing physics between sampled stops.
+func _ski_to(mini, at: Vector2) -> void:
+	mini._player.global_position = at
+	get_tree().paused = false
+	mini._process(1.0 / 60.0)
+	get_tree().paused = true
+
+
+func _new_ink(mini) -> void:
+	GameManager.clear_room_progress()
+	_chart("training_yard", Vector2(200, 656), CAMP)
+	_chart("training_ridge", Vector2(2200, 656), CAMP)
+	GameManager.enter_room(CAMP, "training_yard", "")
+	_check(GameManager.mark_destination("TestMap", "training_ridge"), "pin a known ridge")
+	_ski_to(mini, Vector2(200, 656))
+	_check(mini._step.is_empty(), "no clasp over uncharted snow")
+	_ski_to(mini, Vector2(1100, 656))
+	var chart: FullMap = mini.full_map
+	chart.open_map()
+	_check(not chart._step.is_empty() and mini._step == chart._step, "new ink on the ramp reaches both charts")
+	chart.close_map()
+
+
+func _paired_mouths(mini, passage: Node2D) -> void:
+	GameManager.clear_room_progress()
+	var scene: String = mini._scene_path
+	var west: Node2D = passage.get_node("WayBack")
+	var east: Node2D = passage.get_node("InsideLatch")
+	_chart("broken_bridge_well", passage.get_node("TrailMouth").global_position, scene)
+	for mouth: Node2D in [west, east]:
+		_chart("rescue_echo_hall", mouth.global_position, scene)
+		Places.encounter(scene, mouth.global_position + Vector2.UP * 24, mini._points)
+	GameManager.enter_room(scene, "rescue_echo_hall", "")
+	_check(GameManager.mark_destination("IceCave", "broken_bridge_well"), "pin the well above both doors")
+	_ski_to(mini, west.global_position + Vector2.UP * 24)
+	_check(is_instance_valid(mini._pin) and mini._pin.get_parent() == west, "west door first")
+	var clasp: Sprite2D = mini._pin
+	_ski_to(mini, west.global_position + Vector2(130, -24))
+	_check(is_instance_valid(clasp) and mini._pin == clasp, "crossing a cell keeps the same clasp")
+	var middle := west.global_position.lerp(east.global_position, 0.5) + Vector2.UP * 24
+	_ski_to(mini, middle + Vector2.LEFT * 8)
+	var cell: Vector2 = mini._last_ink
+	mini._player.aboard_balloon = true
+	_ski_to(mini, middle + Vector2.RIGHT * 8)
+	_check(is_instance_valid(mini._pin) and mini._pin.get_parent() == west, "no rerouting in flight")
+	mini._player.aboard_balloon = false
+	_ski_to(mini, middle + Vector2.RIGHT * 8)
+	_check(mini._last_ink == cell and is_instance_valid(clasp) and mini._pin == clasp
+			and clasp.get_parent() == east, "crossing the midpoint within one cell moves the same clasp")
+	_ski_to(mini, east.global_position + Vector2.UP * 24)
+	var chart: FullMap = mini.full_map
+	chart.open_map()
+	_check(is_instance_valid(mini._pin) and mini._pin.get_parent() == east and mini._pin.modulate.a > 0.9
+			and mini._step == chart._step, "both charts and the visible clasp follow the nearer east door")
+	chart.close_map()
+	_chart("blue_lantern_entrance", Vector2(250, 760), scene)
+	GameManager.mark_destination("IceCave", "blue_lantern_entrance")
+	_ski_to(mini, east.global_position + Vector2.UP * 24)
+	_check(mini._step.is_empty() and not is_instance_valid(mini._pin), "no stale clasp for a disconnected goal")
+	GameManager.mark_destination("IceCave", "broken_bridge_well")
+	_ski_to(mini, east.global_position + Vector2.UP * 24)
+	_check(is_instance_valid(mini._pin) and mini._pin.get_parent() == east, "repin without moving a cell")
+	GameManager.enter_room(scene, "broken_bridge_well", "")
+	_ski_to(mini, passage.get_node("TrailMouth").global_position + Vector2.UP * 24)
+	_check(mini._step.is_empty() and not is_instance_valid(mini._pin), "leave no spare clasp on arrival")
+
+
 func _landmarks() -> void:
 	const Net := Passes.Saddles
 	GameManager.set_story_flag("boss2_defeated")
@@ -221,6 +293,7 @@ func _landmarks() -> void:
 		var mini = map.get_node("HUD/Minimap")
 		if zone == "TestMap":
 			_check_gate(mini,map.get_node("PatrolPost"),"east_post","ForestPost","fir_line",Vector2.ZERO)
+			_new_ink(mini)
 		elif zone == "GlacierMaze":
 			var east = map.get_node("EastCirque/PassSnowDoor")
 			var west = map.get_node("EastCirque/WestSnowDoor")
@@ -245,6 +318,8 @@ func _landmarks() -> void:
 				var gallery := "rescue_"+String(well.route.key)+"_"+level
 				_check_gate(mini,outer,port[1],zone,gallery,inner.global_position)
 				_check_gate(mini,inner,gallery,zone,port[1],outer.global_position)
+			if zone == "IceCave":
+				_paired_mouths(mini, map.get_node("RescuePassage"))
 			if zone == "BlizzardHighlands":
 				_check_gate(mini,map.get_node("WatchtowerShortcutReturn"),"buried_watchtower",zone,
 					"wind_column_rift", map.get_node("FrontcourtShortcutSeal").global_position)

@@ -51,6 +51,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	position = view.position
 	rider = world.get_node("Player")
 	world.add_child(self)
+	rider.snow_contact.set_shelves(route.parcel.runs if route.has("parcel") else [], global_transform)
 	sky = Sprite2D.new()
 	if route.category == Book.DESCENT:
 		sky.texture = Prints.return_view(book.chapter)
@@ -160,6 +161,8 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		# Allow the skier to keep leaning into the wall until the turn.
 		var bend: bool = not fold.is_empty() and pair[0] == fold.heel
 		var draft := _draft("Thermal", pair[0], rise, 525 if rise < 410 else 582, 350.0 if bend else 156.0)
+		if route.has("snow_fan") and pair[0] == route.snow_fan.inlet:
+			draft.spill = route.snow_fan.lip.y - pair[1].y
 		if bend:
 			var snow := draft.get_node("ColumnVisual") as ColorRect
 			snow.material = snow.material.duplicate()

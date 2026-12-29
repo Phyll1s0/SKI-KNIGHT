@@ -13,7 +13,7 @@ var _done := Callable()
 
 func _ready() -> void:
 	layer = 99
-	Ink.heading(item_name_label, 26)
+	Ink.caption(item_name_label, 26)
 	effect_label.add_theme_font_override("font", Ink.PRINT_FACE)
 	effect_label.add_theme_color_override("font_color", Ink.GOLD)
 	dismiss()
@@ -38,7 +38,7 @@ func show_notification(item_name: String, effect: String, done_callback := Calla
 		return
 	const Book := preload("res://scripts/ui/FieldFolio.gd")
 	icon.texture = illustration if illustration else Book.icon(Book.MOUNT)
-	Ink.set_title(item_name_label, item_name)
+	item_name_label.text = item_name
 	effect_label.text = effect
 	effect_label.visible = not effect.is_empty()
 	_elapsed = 0.0

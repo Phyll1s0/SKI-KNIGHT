@@ -12,6 +12,7 @@ var _pad := OS.get_cmdline_user_args().has("controller")
 var _seed := {}
 var _drop := -1.0
 var _rides := 0
+var _climbs := 0
 var _events := 0
 
 
@@ -60,7 +61,12 @@ func _run() -> void:
 				# passing the first cut, then set off again from rest.
 				await _ride(room, cap, "late", 14 if cap == 850 else 15)
 				await _ride(room, cap, "last", 15 if cap == 850 else 16)
+		if not _baseline:
+			await _wind_checks(room)
 	_hold([])
+	if not _baseline:
+		_expect(_climbs == 16, "missing ascent or shelf check")
+		print("FAN_TURNS ", _climbs)
 	print("FAN_TOTAL ", JSON.stringify({"controller":_pad, "baseline":_baseline, "rides":_rides, "inputs":_events, "errors":failures}))
 	for problem in failures:
 		push_error(problem)
@@ -266,3 +272,75 @@ func _check_ride(report: Dictionary, cap: int, line: String) -> void:
 		_expect(report.powder_ticks == 0, label + " powder touched short turn")
 	_rides += 1
 	print("FAN_RIDE ", JSON.stringify(report))
+
+
+# Share the same physical shelves as the descent. Start on snow, then
+# steer only once the ski tips clear the return lip.
+func _wind_checks(room: Dictionary) -> void:
+	var fan: Dictionary = room.snow_fan
+	var lip: Vector2 = fan.lip
+	var way: int = fan.way
+	var inward := KEY_A if way > 0 else KEY_D
+	var last := "closed" if room.id == "return_glow" else "center"
+	for mode in ["near", "turn", "late", "hold", "brake", last, "rim", "rim_inner"]:
+		_loadout(850 if mode in ["near", "late"] else 580)
+		label = room.id + " " + mode
+		var above: bool = mode in ["rim", "rim_inner"]
+		var inlet: Vector2 = fan.inlet
+		var start := inlet.x + way * (-76 if mode == "near" else 76)
+		if mode == "center":
+			start = inlet.x
+		elif above:
+			start = lip.x - way * (24 if mode == "rim_inner" else 0)
+		var locked: bool = mode == "closed"
+		if room.id == "return_glow":
+			GameManager.set_story_flag("earthshine", not locked)
+		if not await _camp("MoonTraverse", room, start, fan.shelf if above else room.ground):
+			return
+		await _frames(20)
+		for n in 135:
+			if rider._invincible_timer <= 0:
+				break
+			await _frames(1)
+		var wind = rider.get_parent().active.get_node("Thermal")
+		_expect(wind.is_physics_processing() != locked and rider._invincible_timer <= 0, label + " setup")
+		var origin: Vector2 = rider.global_position + BOOTS - room.origin
+		var hp := GameManager.player_hp
+		var peak := 0.0
+		var turn := -1
+		var landed := false
+		var top: bool = not (locked or mode == "brake")
+		var target: PackedVector2Array = fan.shelf if top else room.ground
+		_hold([KEY_SPACE])
+		for tick in 240:
+			await _frames(1)
+			if not is_instance_valid(rider) or rider._is_dead or GameManager.current_room_id != room.id:
+				_miss("left the shaft")
+				return
+			var foot: Vector2 = rider.global_position + BOOTS - room.origin
+			peak = maxf(peak, origin.y - foot.y)
+			if peak > 1.0 and rider.is_on_floor():
+				landed = _aligned(foot, target)
+				break
+			if above or locked:
+				_hold([])
+			elif mode == "brake":
+				if peak > 102.0:
+					_hold([KEY_S])
+			elif foot.y <= lip.y - 6.0:
+				if turn < 0:
+					turn = tick
+				var held: bool = mode == "hold" or (mode == "late" and tick < turn + 12)
+				_hold([KEY_SPACE, inward] if held else [inward])
+		_hold([KEY_S])
+		await _frames(20)
+		var rest: Vector2 = rider.global_position + BOOTS - room.origin
+		_expect(landed and _aligned(rest, target) and rider.is_on_floor()
+				and GameManager.player_hp == hp, label + " wrong floor or injury")
+		if above or locked:
+			_expect(peak > 20.0 and peak < 80.0, label + " borrowed the wind")
+		elif top:
+			_expect(turn >= 0 and peak + lip.y - origin.y < 205.0, label + " overshot the turn")
+		else:
+			_expect(peak < 180.0, label + " brake ignored")
+		_climbs += 1

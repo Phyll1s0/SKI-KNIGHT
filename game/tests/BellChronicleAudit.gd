@@ -23,6 +23,43 @@ func _add(id: String, body := "雪停了。") -> void:
 	StoryLogManager.record_entry(id, "旧信", body, "邮路", "纸条", false)
 
 
+func _check_index(book: StoryLog) -> void:
+	var index := book._index
+	book._by_id("mentor_broken_wind_direction")
+	var saved := StoryLogManager.serialize()
+	var found := []
+	for page in index._slots.size():
+		for i in index._slots.size():
+			var mark := index._marks[i]
+			if not mark.visible:
+				continue
+			_check(mark.size.x >= 400 and index.get_global_rect().encloses(mark.get_global_rect()),
+				"single column of readable titles")
+			found.append(index._slots[i])
+		if not index._forward.visible or found.size() >= index._slots.size():
+			break
+		index._forward.pressed.emit()
+	_check(found == index._slots and index._back.visible, "every collected title exactly once")
+	_check(index._tabs[0].text == "雪松邮路" and index._tabs[1].text == "〉" and not index._tabs[2].visible,
+		"one readable chapter with an arrow to the next")
+	_check(StoryLogManager.serialize() == saved, "browsing the index preserves the facing page and unread seals")
+	book._move(1)
+	_check(book._choice == "mentor_training_rule" and index._marks[3].visible and not index._marks[2].visible,
+		"the next letter brings its index page into view")
+	index._mode.pressed.emit()
+	_check(index._marks[3].visible and index._marks[0].visible and not index._marks[6].visible,
+		"gallery keeps the selected letter in a group of six")
+	index._mode.pressed.emit()
+	_check(index._marks[3].visible and not index._marks[2].visible, "back to the selected title")
+	index._back.pressed.emit()
+	_check(index._marks[2].visible and not index._back.visible, "return to the first sheet")
+	index._tabs[1].pressed.emit()
+	_check(book._volume == 1 and index._tabs[0].text == "〈" and index._tabs[1].text == "冰川引水"
+		and index._tabs[2].text == "〉", "next chapter, both directions available")
+	index._tabs[0].pressed.emit()
+	_check(book._volume == 0, "return to the previous chapter")
+
+
 func _check_clicks(book: CanvasLayer) -> void:
 	for action in ["attack", "interact", "open_story_log"]:
 		book._by_id("mentor_departure_warning")
@@ -351,7 +388,52 @@ func _return_letter() -> void:
 	village.free()
 
 
+func _lake_letter() -> void:
+	const OLD := "测风湖边丢了一把断尺，冰井深处落了一支音叉。"
+	const SITES := [[preload("res://scenes/maps/SurveyLake.tscn"), "WindTrace"],
+		[preload("res://scenes/maps/ChainFoundry.tscn"), "ReturnChime"]]
+	var blank := SaveSystem.capture_progress().duplicate(true)
+	for first in 2:
+		SaveSystem.apply_progress(blank, true)
+		for step in 2:
+			var site: Array = SITES[(first + step) % 2]
+			var branch: Node = site[0].instantiate()
+			var cache := branch.get_node(site[1])
+			branch.remove_child(cache)
+			branch.free()
+			add_child(cache)
+			cache._open_cache()
+			cache.free()
+			SaveSystem.apply_progress(SaveSystem.read_slot(SaveSystem.active_slot), true)
+			_check(StoryLogManager.is_read("under_lake_signal") == (step == 1), "lake letter needs both finds")
+		var page := StoryLogManager.get_entry("under_lake_signal")
+		var body: String = page.get("body", "")
+		_check("折风岬" in body and "回声穹桥" in body and "测风湖" not in body,
+			"both orders name the actual rooms")
+		var slip := {"id":"under_lake_signal", "body":OLD + "\n\n旧签"}
+		var displayed := Story.letter_text(slip)
+		_check("折风岬" in displayed and "回声穹桥" in displayed and displayed.ends_with("旧签"),
+			"old lake slip keeps its signature")
+		GameManager.set_story_flag(Story.Relay.WEST)
+		GameManager.set_story_flag(Story.Relay.NORTH)
+		var book: StoryLog = Reader.instantiate()
+		add_child(book)
+		book.open_log("under_lake_signal")
+		var letter := book._detail_body
+		_check(letter.pages.size() == 1 and letter.get_content_height() <= letter.size.y
+			and letter.text == Story.letter_text(page) and letter.text.ends_with("你先吃。」")
+			and book._print.visible and book._print.position.y + book._print.size.y * book._print.scale.y < letter.position.y,
+			"both saddles, both place names and the signed reply fit under the photograph")
+		book.close_log()
+		book.free()
+		var reply := Story.letter_text(slip)
+		_check(reply.begins_with(displayed) and "你先吃" in reply and slip.body == OLD + "\n\n旧签",
+			"both bells still answer an old slip without rewriting it")
+	SaveSystem.apply_progress(blank, true)
+
+
 func _run() -> void:
+	_lake_letter()
 	const Letters := preload("res://scripts/patrol/PatrolLetters.gd")
 	for id in Letters.FIRST_PRINT:
 		var first: String = Letters.FIRST_PRINT[id]
@@ -396,6 +478,15 @@ func _run() -> void:
 	add_child(logbook)
 	logbook.open_log()
 	_check(logbook._detail_title.text == "空白页" and logbook.get_visible_entry_ids().is_empty(), "blank leaf")
+	const Ink := preload("res://scripts/ui/SummitUI.gd")
+	logbook._set_heading("寄到雪山那边的信和从山上带回的铃声")
+	_check(logbook._detail_title.get_theme_font("font") == Ink.PRINT_FACE
+			and logbook._detail_title.get_theme_font_size("font_size") < 36, "long personal title uses print")
+	logbook._set_heading("空白页")
+	_check(logbook._detail_title.get_theme_font("font") == Ink.BRUSH_FACE
+			and logbook._detail_title.get_theme_font_size("font_size") == logbook.TITLE_SIZE, "next page restores display lettering")
+	_check(logbook._flyleaf.is_visible_in_tree() and not logbook._index.visible and not logbook._entry.visible
+		and not logbook._keys.visible, "the empty journal is an illustrated flyleaf")
 	var press = logbook._detail_body
 	var clause := "听见两声铃，就回来吃饭。"
 	var line := "我去看看。炉上有汤。" + clause
@@ -412,6 +503,8 @@ func _run() -> void:
 	logbook.open_log()
 	_check(not logbook._index._marks[0].visible or logbook._index._marks[0].disabled, "unseen")
 	_check(logbook._index._marks[0].tooltip_text.is_empty(), "no tooltip spoiler")
+	_check(not logbook._flyleaf.visible and logbook._index._marks.filter(func(mark): return mark.visible).size() == 1
+		and not logbook._index._folio.visible and not logbook._index._story.visible, "one collected title, no placeholders")
 	_check(logbook._index._slots[Story.number(keys[2]) - 1] == keys[2], "fixed slot")
 	_add(keys[1])
 	_check(logbook._index._story.disabled and not Story.ready(0), "unfinished episode")
@@ -468,6 +561,7 @@ func _run() -> void:
 	pages.append("travelers_letter")
 	_check(logbook.get_visible_entry_ids() == pages, "chronological binding plus legacy letters")
 	_check(logbook._index._count.text.ends_with("72 / 72"), "loose letters do not inflate the bound page count")
+	_check_index(logbook)
 	_check_clicks(logbook)
 	logbook._by_id("firelight_home")
 	_check(logbook._index._chapter_only.visible, "can also read just the selected part")

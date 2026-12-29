@@ -12,6 +12,7 @@ const Print := preload("res://scripts/ui/Letterpress.gd")
 const Paper := preload("res://scripts/ui/TurningLeaf.gd")
 const Exposure := preload("res://scripts/ui/JournalExposure.gd")
 const Gold := Book.INK.GOLD
+const TITLE_SIZE := 43
 const Pin := preload("res://scripts/ui/BookPin.gd")
 const Chimes := preload("res://scripts/ui/WindowChimes.gd")
 var _pin: Pin
@@ -28,6 +29,7 @@ var _ledger: Control
 var _index: Index
 var _spread: Spread
 var _snow: Snow
+var _flyleaf: Control
 var _entry: Control
 var _detail_title: Label
 var _detail_meta: Label
@@ -166,6 +168,7 @@ func _build_ui() -> void:
 	_ledger = Control.new()
 	host.add_child(_ledger)
 	Book.bind(host, _ledger)
+	_flyleaf = _make_flyleaf()
 	_index = Index.new()
 	_ledger.add_child(_index)
 	_chimes = Chimes.new()
@@ -178,9 +181,9 @@ func _build_ui() -> void:
 	_ledger.add_child(_entry)
 	_entry.position = Vector2(640, 0)
 	_entry.size = Vector2(640, 680)
-	_detail_title = Book.title(_entry, "", Rect2(60, 55, 479, 64), 40)
+	_detail_title = Book.title(_entry, "", Rect2(60, 55, 479, 64), TITLE_SIZE)
 	_detail_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_detail_meta = Book.label(_entry, "", Rect2(60, 122, 479, 40), 18, Book.TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+	_detail_meta = Book.label(_entry, "", Rect2(60, 122, 479, 40), 20, Book.TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 	_detail_meta.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_detail_meta.gui_input.connect(_source_input)
 	_pin = Pin.new()
@@ -199,7 +202,7 @@ func _build_ui() -> void:
 	_next.tooltip_text = "下一页"
 	_prev.focus_mode = Control.FOCUS_NONE
 	_next.focus_mode = Control.FOCUS_NONE
-	_number = Book.label(_entry, "", Rect2(154, 586, 293, 56), 18, Gold, HORIZONTAL_ALIGNMENT_CENTER)
+	_number = Book.label(_entry, "", Rect2(154, 586, 293, 56), 20, Gold, HORIZONTAL_ALIGNMENT_CENTER)
 	_spread = Spread.new()
 	_ledger.add_child(_spread)
 	_spread.return_to_notes.connect(_return_to_notes)
@@ -213,9 +216,33 @@ func _build_ui() -> void:
 	close.focus_mode = Control.FOCUS_NONE
 	close.add_theme_font_size_override("font_size", 29)
 	close.tooltip_text = "合上"
-	_keys = Book.label(_ledger,"",Rect2(90,646,1100,30),16,Color("#a8bdbc"),HORIZONTAL_ALIGNMENT_CENTER)
+	_keys = Book.label(_ledger,"",Rect2(90,646,1100,30),18,Color("#a8bdbc"),HORIZONTAL_ALIGNMENT_CENTER)
 	_keys.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	KeybindManager.prompt_changed.connect(_key_guide)
+
+
+func _make_flyleaf() -> Control:
+	var cover := Control.new()
+	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cover.size = Book.SIZE
+	_ledger.add_child(cover)
+	Book.title(cover, "回铃手记", Rect2(90, 134, 492, 88), 60)
+	var view := AtlasTexture.new()
+	view.atlas = preload("res://assets/generated/backgrounds/mail_sleigh.webp")
+	view.region = Rect2(1, 1, 765, 337)
+	view.filter_clip = true
+	var printout := Book.image(cover, view, Rect2(77, 259, 519, 227))
+	printout.stretch_mode = TextureRect.STRETCH_SCALE
+	var wash := ShaderMaterial.new()
+	wash.shader = preload("res://scripts/effects/AlbumWash.gdshader")
+	printout.material = wash
+	Book.band(cover, 548, 253, 419)
+	Book.image(cover, Book.icon(Book.LETTER), Rect2(871, 156, 136, 136))
+	Book.title(cover, "等一封信", Rect2(709, 302, 460, 66), 40)
+	var note := Book.label(cover, "拆开沿途的信封，\n这里就会多一页。", Rect2(709, 392, 460, 105),
+		25, Book.TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+	note.add_theme_constant_override("line_spacing", 9)
+	return cover
 
 
 func _source_input(event: InputEvent) -> void:
@@ -252,7 +279,7 @@ func _on_terrain_changed() -> void:
 	elif _entries.is_empty():
 		_refresh_entries()
 	else:
-		_index.bind(_index._volume, _choice, _loose)
+		_index.bind(_index._volume, _choice, _loose, _chimes.visible)
 		_key_guide()
 
 
@@ -268,13 +295,14 @@ func _refresh_entries() -> void:
 	_volume = 0
 	_spread.hide()
 	_snow.hide()
+	_flyleaf.hide()
 	_entry.show()
 	_index.show()
 	if _entries.is_empty():
 		_volume = 0 if StoryLogManager.snow_notes.pages.is_empty() else Index.PERSONAL
 		_index.bind(_volume, "", _loose)
 		_chimes.hide()
-		Book.INK.set_title(_detail_title, "空白页")
+		_set_heading("空白页")
 		_detail_meta.text = ""
 		_pin.hide()
 		_detail_meta.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -287,6 +315,10 @@ func _refresh_entries() -> void:
 		_keys.hide()
 		if _volume == Index.PERSONAL:
 			_open_snow()
+		else:
+			_index.hide()
+			_entry.hide()
+			_flyleaf.show()
 		return
 	var episode := StoryLogManager.episode
 	var leaf := StoryLogManager.leaf
@@ -346,8 +378,8 @@ func _change_volume(step: int) -> void:
 # Browsing the insert must not open an unrelated loose letter, clear its
 # unread seal, or lose the continuation sheet on the facing page.
 func _browse(volume: int) -> void:
-	_index.bind(volume, _choice, _loose)
 	_chimes.offer(volume)
+	_index.bind(volume, _choice, _loose, _chimes.visible)
 	_key_guide()
 
 
@@ -376,10 +408,9 @@ func _select(i: int, from_end := false, viewing := true) -> void:
 	_volume = Story.index_of(_choice)
 	if viewing:
 		StoryLogManager.unread.erase(_choice)
-	_index.bind(_volume, _choice, _loose)
-	var heading := Story.display_title(entry)
-	Book.INK.set_title(_detail_title, heading)
-	_detail_title.add_theme_font_size_override("font_size", 36 if heading.length() > 10 else 40)
+	_chimes.offer(_volume)
+	_index.bind(_volume, _choice, _loose, _chimes.visible)
+	_set_heading(Story.display_title(entry))
 	_detail_meta.text = Story.byline(entry)
 	var origin: Array = entry.get("origin", [])
 	if origin.size() == 2:
@@ -391,23 +422,48 @@ func _select(i: int, from_end := false, viewing := true) -> void:
 	_detail_meta.mouse_filter = Control.MOUSE_FILTER_STOP if _pin.visible else Control.MOUSE_FILTER_IGNORE
 	_detail_meta.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_detail_meta.tooltip_text = "[%s] 查看来处" % KeybindManager.get_prompt_text("open_map") if _pin.visible else ""
-	_chimes.offer(_volume)
 	_print.bind(_choice)
 	_fit_letter(Story.letter_text(entry))
 	_show_sheet(_detail_body.pages.size() - 1 if from_end else 0)
 	_animate(_entry, step)
 
 
+func _set_heading(words: String) -> void:
+	# Old personal notes can be much longer than the bound chapter titles.
+	# Keep a small heading entirely in print and reset the face on each turn.
+	var face := Book.INK.title_face(words)
+	var px := TITLE_SIZE
+	var width := _detail_title.size.x - 2
+	while px > 24 and face.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
+		px -= 1
+		if px < 36:
+			face = Book.INK.PRINT_FACE
+	_detail_title.add_theme_font_override("font", face)
+	_detail_title.add_theme_font_size_override("font_size", px)
+	_detail_title.text = words
+
+
 func _fit_letter(words: String) -> void:
-	# Keep the same type size on every leaf. Give the print the space left by
-	# the shaped text, including the signature or any postscript earned later.
+	# Use the largest type that keeps the whole letter together. The last
+	# pass preserves the old pagination of long letters and their bookmarks.
 	const FOOT := 580.0
 	const GUTTER := 12.0
 	var top := 344.0 if _print.visible else 192.0
 	var area := Rect2(43, top, 514, FOOT - top)
-	_detail_body.typeset(words, area)
-	if not _print.visible and _detail_body.pages.size() > 1:
-		# Leave room for the signed postscript without shrinking the print.
+	for px in [24, 23, 22]:
+		_detail_body.typeset(words, area, px)
+		if _detail_body.pages.size() == 1:
+			break
+	if _print.visible and _detail_body.pages.size() > 1:
+		# A developed plate can bring a postscript. Tighten its paragraph
+		# spacing before shrinking the image or separating the last line.
+		for px in [24, 23, 22]:
+			_detail_body.typeset(words, area, px, 2.0, 7.0)
+			if _detail_body.pages.size() == 1:
+				break
+		if _detail_body.pages.size() > 1:
+			_detail_body.typeset(words, area, 22)
+	elif _detail_body.pages.size() > 1:
 		_detail_body.typeset(words, area, 22, 1.0, 5.0)
 	if _detail_body.pages.size() == 1:
 		var limit := _print.position.y + _print.size.y + GUTTER if _print.visible else 228.0
@@ -457,7 +513,7 @@ func _return_to_notes() -> void:
 		_choose_volume(current)
 	else:
 		StoryLogManager.unread.erase(_choice)
-		_index.bind(_volume, _choice, _loose)
+		_index.bind(_volume, _choice, _loose, _chimes.visible)
 		_animate(_entry, -1)
 
 
@@ -501,12 +557,15 @@ func _key_guide() -> void:
 	var action := tr("雪路") if _index._snow.visible else tr("连读")
 	if _index._volume != _volume and not _index._snow.visible:
 		action = tr("翻阅")
-	var hints := ["%s %s" % [KeybindManager.get_prompt_text("attack"), action]]
+	var hints := []
+	if _index._snow.visible or _index._volume != _volume or not _index._story.disabled:
+		hints.append("%s %s" % [KeybindManager.get_prompt_text("attack"), action])
 	if _pin.visible:
 		hints.append("%s 钉图" % KeybindManager.get_prompt_text("skill"))
 		hints.append("%s 查看来处" % KeybindManager.get_prompt_text("open_map"))
 	if _chimes.visible: hints.append("%s 听铃" % KeybindManager.get_prompt_text("brake"))
 	_keys.text = "      ".join(hints)
+	_keys.visible = not hints.is_empty()
 
 func _animate(leaf: Control, step: int) -> void:
 	_key_guide()

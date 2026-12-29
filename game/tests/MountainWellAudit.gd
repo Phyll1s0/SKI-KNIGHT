@@ -1,6 +1,7 @@
 extends "res://tests/SkiTraversalAudit.gd"
 
 const WELLS := preload("res://scripts/systems/MountainWell.gd")
+const Contour := preload("res://scripts/systems/RidgeContour.gd")
 var well: Node2D
 var p: CharacterBody2D
 var chapter: String
@@ -109,8 +110,15 @@ func _check_vault(map: Node2D) -> void:
 		var door: Vector2 = well.route.ports[-1][2]
 		_expect(absf((vertices[0].x+vertices[-1].x)*0.5-door.x)<1.0,"crescent lines up with moon gate")
 
+func _await_focus(target: Node) -> void:
+	# Focus is sampled at render time, after several physics ticks at low FPS.
+	for i in 2:
+		if InteractionFocus.focused==target: return
+		await get_tree().process_frame
+
 func _cross(door_name: String, destination: String) -> bool:
 	var door = well.get_node(door_name)
+	await _await_focus(door)
 	if InteractionFocus.focused != door:
 		failures.append(chapter+" cannot focus "+door_name+" from "+str(well.to_local(p.position))+" expected "+str(door.position))
 		return false
@@ -135,7 +143,10 @@ func _route(m: Node2D) -> void:
 	p.travel_rescue_passage(trail.global_position+Vector2(-40,-38))
 	await _ski(p,trail.global_position.x)
 	_expect(GameManager.current_room_id==ports[0][1],chapter+" entrance belongs to the lower trail")
+	var camera: Camera2D = p.get_node("Camera2D")
+	var exterior := camera.zoom
 	if not await _cross("Trail0",prefix+"0"): return
+	var interior := camera.zoom
 	var hp := GameManager.player_hp
 	match chapter:
 		"BlizzardHighlands":
@@ -143,6 +154,7 @@ func _route(m: Node2D) -> void:
 			_expect(p.position.y-well.position.y<710,"wind reaches the vane gallery: "+str(well.to_local(p.position)))
 			await _move(403)
 			await _hop_toward("move_right",29)
+			await _coast_from_refit("move_right")
 		"IceCave":
 			await _move(445)
 			Input.action_press("brake")
@@ -156,6 +168,7 @@ func _route(m: Node2D) -> void:
 			if not await _cross("Trail1",prefix+"1"): return
 			await _move(1490)
 			await _hop_toward("move_left",27)
+			await _coast_from_refit("move_left")
 		"SnowyPeak":
 			await _move(1035)
 			await _hop_toward("move_right",27)
@@ -165,7 +178,7 @@ func _route(m: Node2D) -> void:
 			var supply := well.get_node("GallerySupply")
 			_expect(GameManager.current_room_id == prefix+"1" and not supply.can_focus(), "no full health prompt in the gallery")
 			GameManager.take_damage(12)
-			await _frames(4)
+			await _await_focus(supply)
 			_expect(InteractionFocus.focused == supply, "gallery pack is on the middle ledge")
 			_press_interact()
 			await _frames(6)
@@ -177,16 +190,15 @@ func _route(m: Node2D) -> void:
 			Input.action_release("brake")
 			_expect(GameManager.player_hp == hp-1 and not supply.can_focus(), "a fading supply cannot be used twice")
 			hp = GameManager.player_hp
-			await _move(478)
-			_expect(GameManager.current_room_id==prefix+"1","the returning balcony reaches the west window: "+str(well.to_local(p.position)))
-			await _hop_toward("move_right",28)
-			await _move(980)
-			_expect(p.position.y-well.position.y<410,"the last jump reaches the moon ledge")
-			await _hop_toward("move_right",37)
+			await _moon_arch()
+			await _moon_overshoot()
+			await _moon_arch()
 	await _move(ports[-1][3].x)
 	_expect(GameManager.player_hp==hp,chapter+" calm interior traversal is safe")
 	_expect(GameManager.current_room_id==prefix+"2",chapter+" upper route is separately discovered")
+	_expect(camera.zoom == interior, chapter + " changed zoom across tiers")
 	if not await _cross("Well2",ports[-1][1]): return
+	_expect(camera.zoom == exterior, chapter + " retained the shaft view outside")
 	if chapter=="SnowyPeak":
 		_expect(not m._final_boss_fight_active and p.position.x<2400,"the moon route stays before the arena")
 	if chapter=="IceCave":
@@ -198,14 +210,149 @@ func _route(m: Node2D) -> void:
 		_expect(p.is_on_floor() and absf(p.position.x-end_x+35)<24 and p.position.y<well.route.runout[-1].y,chapter+" upper lip is skiable")
 		await _ski(p,upper.global_position.x)
 	if not await _cross("Trail2",prefix+"2"): return
+	_expect(camera.zoom == interior, chapter + " inconsistent return framing")
 	if chapter=="SnowyPeak":
 		hp = GameManager.player_hp
+		# Coming back through the upper mouth, compare idle with a short push.
+		await _frames(90)
+		_expect(InteractionFocus.focused==well.get_node("Well2"), "an idle arrival stays on the moon terrace")
+		Input.action_press("move_right")
+		await _frames(30)
+		Input.action_release("move_right")
+		await _frames(100)
+		var sole := well.to_local(p.position)+Vector2.DOWN*24
+		_expect(p.is_on_floor() and sole.x>1790 and sole.y<500,"coasting off the lip rests on the shoulder")
+		await _hop_toward("move_left",32)
+		await _move(1660)
+		_expect(InteractionFocus.focused==well.get_node("Well2") and GameManager.player_hp==hp,"one jump regains the terrace")
 		await _move(1051)
 		_expect(GameManager.current_room_id==prefix+"1" and p.is_on_floor() and GameManager.player_hp==hp,"a missed moon arch drops onto the westbound ledge")
+		# A running jump from the middle must pass below the new west lip.
+		await _move(435)
+		Input.action_press("move_right")
+		for i in 140:
+			if well.to_local(p.position).x>=1130: break
+			await get_tree().physics_frame
+		_expect(p.is_on_floor() and p.velocity.x>550, "carry downhill speed into the jump")
+		await _hop_toward("move_right",55)
+		var foot := well.to_local(p.position)+Vector2.DOWN*24
+		_expect(foot.x>1520 and foot.y>500 and p.velocity.y>0,"one jump cannot bypass the west turn")
 	# Check the lower mouth in reverse without depending on a particular descent.
 	p.travel_rescue_passage(well.get_node("Well0").global_position+Vector2.UP*38)
 	await _move(ports[0][3].x)
 	await _cross("Well0",ports[0][1])
+
+# A turn needs room for the full runner beyond the 14-unit body.
+func _check_tips() -> void:
+	var view := get_viewport().get_visible_rect()
+	var screen := get_viewport().get_canvas_transform()
+	for side in [-1, 1]:
+		var tip := p.global_position + Vector2(48 * side, 24)
+		_expect(view.has_point(screen * tip), chapter + " clipped a ski at the buttress")
+
+
+func _coast_from_refit(action: String) -> void:
+	# Repeat the natural approach with the local part in hand. Release the
+	# direction on the first prompt without applying the brake or using F.
+	var cache = well.get_node("RefitCache")
+	var gate := well.get_node("Well2")
+	await _move(well.route.cache.x)
+	await _await_focus(cache)
+	_expect(InteractionFocus.focused==cache, chapter+" upper part can be reached")
+	Input.action_press("brake")
+	_press_interact()
+	await _frames(24)
+	Input.action_release("brake")
+	_expect(GameManager.has_story_flag(cache.cache_id), chapter+" collect the part before leaving")
+	Input.action_press(action)
+	for i in 150:
+		await get_tree().physics_frame
+		if InteractionFocus.focused==gate: break
+	Input.action_release(action)
+	_expect(InteractionFocus.focused==gate, chapter+" approach the upper opening from its cache")
+	if chapter=="BlizzardHighlands":
+		await _frames(360)
+		_expect(p.is_on_floor() and absf(p.velocity.x)<2 and InteractionFocus.focused==gate,
+			"the vane bank rolls the rider back to the skylight: "+str(well.to_local(p.position)))
+		return
+	await _frames(135)
+	_check_tips()
+	var sole := well.to_local(p.position)+Vector2.DOWN*24
+	_expect(p.is_on_floor() and sole.x<100 and sole.y>395 and sole.y<500, "the west ice shoulder catches a missed exit")
+	await _hop_toward("move_right",32)
+	await _move(260)
+	_expect(InteractionFocus.focused==gate, "one jump recovers the crystal opening")
+	# Take the lower route instead. Cross while the moving basket is away.
+	Input.action_press("move_left")
+	await _frames(130)
+	Input.action_release("move_left")
+	var lift := well.get_node("GlacierLift") as Node2D
+	for i in 550:
+		if lift.position.y>991: break
+		await get_tree().physics_frame
+	_expect(lift.position.y>991, "the hoist can still return to the pool")
+	Input.action_press("move_right")
+	await _frames(10)
+	Input.action_release("move_right")
+	await _frames(125)
+	_expect(p.is_on_floor() and GameManager.current_room_id=="rescue_prism_1",
+		"the ice ramp feeds the waterfall without the hoist: "+str(well.to_local(p.position)))
+	await _move(965)
+	_expect(InteractionFocus.focused==well.get_node("Well1"), "the waterfall mouth stays reachable")
+	await _move(1490)
+	await _hop_toward("move_left",27)
+
+func _moon_arch() -> void:
+	await _move(478)
+	_expect(GameManager.current_room_id=="rescue_lune_1","the returning balcony reaches the west window: "+str(well.to_local(p.position)))
+	await _hop_toward("move_right",28)
+	await _move(980)
+	_expect(p.position.y-well.position.y<410,"the last jump reaches the moon ledge")
+	await _hop_toward("move_right",37)
+
+func _moon_overshoot() -> void:
+	# Carry speed through the broken arch and past the east end without braking.
+	var camera: Camera2D = p.get_node("Camera2D")
+	var bottom := 0.0
+	Input.action_press("move_right")
+	for i in 280:
+		await get_tree().physics_frame
+		if bottom==0 and well.to_local(p.position).x>1790 and not p.is_on_floor():
+			var center := well.to_local(camera.get_screen_center_position())
+			bottom = center.y + get_viewport().get_visible_rect().size.y/(2*camera.zoom.y)
+	Input.action_release("move_right")
+	var sole := well.to_local(p.position)+Vector2.DOWN*24
+	_expect(p.is_on_floor() and sole.x>1790 and sole.y>400 and sole.y<bottom-24
+		and GameManager.current_room_id=="rescue_lune_2","the east shoulder catches the rider in view: "+str(sole))
+	_check_tips()
+	# Use the last grounded view, then project the actual touchdown
+	# into it. Leave a ski length of snow on either side in the frame.
+	var last := get_viewport().get_canvas_transform()
+	var departed := false
+	var landed := false
+	var zoom := camera.zoom
+	Input.action_release("brake")
+	Input.action_press("move_left")
+	for i in 180:
+		await get_tree().physics_frame
+		_expect(camera.zoom == zoom, "no zoom change in midair")
+		if not p.is_on_floor():
+			departed = true
+		elif departed:
+			landed = true
+			break
+		else:
+			last = get_viewport().get_canvas_transform()
+	Input.action_release("move_left")
+	var x := well.to_local(p.position).x
+	var ledge := PackedVector2Array(well.route.ledges[1])
+	var area := get_viewport().get_visible_rect().grow(-36)
+	for dx in [-36, 0, 36]:
+		var target := well.to_global(Vector2(x+dx, Contour.height_at(ledge, x+dx)))
+		_expect(area.has_point(last * target), "west landing crowded against screen edge: " + str(last * target))
+	_expect(landed and p.is_on_floor() and GameManager.current_room_id=="rescue_lune_1",
+		"the shoulder feeds the westbound gallery")
+	await _move(1190)
 
 func _ski_approach(m: Node2D) -> void:
 	# Isolate the geometry from combat, leaving the wind and collision active.

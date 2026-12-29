@@ -7,12 +7,14 @@ var drafts: Array[PackedVector2Array] = []
 var rooms: Array[Dictionary] = []
 var measure_relief := false
 var _ink: Dictionary = {}
+var _draft_gates: Dictionary = {}
 
 func collect(map: Node, definitions: Array[Dictionary]) -> void:
 	runs.clear()
 	_ink.clear()
 	cabins.clear()
 	drafts.clear()
+	_draft_gates.clear()
 	rooms = definitions.duplicate()
 	rooms.sort_custom(func(a: Dictionary, b: Dictionary): return a.rect.get_area() < b.rect.get_area())
 	if map.has_method("survey_routes"):
@@ -20,7 +22,8 @@ func collect(map: Node, definitions: Array[Dictionary]) -> void:
 		return
 	if map.is_inside_tree():
 		for wind in map.get_tree().get_nodes_in_group("wind_column"):
-			if map.is_ancestor_of(wind): drafts.append(wind.survey_draft())
+			if map.is_ancestor_of(wind) and wind.is_physics_processing():
+				add_draft(wind.survey_draft())
 	for body: StaticBody2D in map.find_children("*", "StaticBody2D", true, false):
 		if body.name in [&"WallLeft",&"WallRight",&"LakeBoundaryWall",&"WallLeftExt",&"WallRightExt"]: continue
 		if not body.is_visible_in_tree() or not (body.collision_layer & 1):
@@ -55,6 +58,27 @@ func collect(map: Node, definitions: Array[Dictionary]) -> void:
 					if measure_relief:
 						depths = Vector2(_depth_at(vertices, i, 0.01), _depth_at(vertices, i, 0.99))
 					_record(a, b, false, depths)
+
+func add_draft(column: PackedVector2Array, required := "") -> void:
+	drafts.append(column)
+	if not required.is_empty():
+		_draft_gates[column[0]] = required
+
+
+# Ink just the launch in the snow. A discovered ledge above it or a
+# neighbouring room at the same height does not reveal the way back.
+func known_launch(scene: String, column: PackedVector2Array) -> Vector2:
+	var low := column[0]
+	if _draft_gates.has(low) and not GameManager.has_story_flag(_draft_gates[low]):
+		return Vector2.INF
+	var foot := Vector2(low.x, nearest_floor(low, 112.0))
+	var id := room_at(foot + Vector2.UP * 24)
+	if id.is_empty() or not GameManager.chart_has_room(scene, id):
+		return Vector2.INF
+	if not GameManager.chart_shows(scene, id, foot) or not GameManager.chart_shows(scene, id, low):
+		return Vector2.INF
+	return foot
+
 
 # Stop at this body's underside. A catwalk must not look like a solid mountain.
 # A collision edge can cross most of a room. Split it at grid boundaries,

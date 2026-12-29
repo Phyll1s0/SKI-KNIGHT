@@ -1,111 +1,59 @@
-extends Control
-
-const Book := preload("res://scripts/ui/RidgeLedger.gd")
-
-@onready var sensitivity_slider: HSlider = $Overlay/Panel/VBox/Content/SensitivityRow/Slider
-@onready var sensitivity_value: Label = $Overlay/Panel/VBox/Content/SensitivityRow/ValueLabel
-@onready var mapping_list: GridContainer = $Overlay/Panel/VBox/Content/Scroll/MappingList
+extends "res://scripts/ui/InputFolio.gd"
 
 const DEADZONE_MIN: float = 0.05
 const DEADZONE_MAX: float = 0.5
 const DEFAULT_DEADZONE: float = 0.15
 
-var _current_deadzone: float = DEFAULT_DEADZONE
-var _did_pause_tree: bool = false
+@onready var sensitivity_slider := HSlider.new()
+var _did_pause_tree := false
 
 func _ready() -> void:
-	visible = false
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	Book.style_input_panel($Overlay/Panel)
-	Book.style_slider(sensitivity_slider, $Overlay/Panel/VBox/Content/SensitivityRow/SensitivityLabel)
-	# 确保按钮在树暂停时也能接收点击事件
-	$Overlay/Panel/VBox/Footer/CloseBtn.process_mode = Node.PROCESS_MODE_ALWAYS
-	$Overlay/Panel/VBox/Footer/ResetBtn.process_mode = Node.PROCESS_MODE_ALWAYS
-	
-	# 从 project.godot 读取当前 deadzone
-	var move_left_deadzone = InputMap.action_get_deadzone("move_left")
-	if move_left_deadzone > 0.0:
-		_current_deadzone = move_left_deadzone
-	
-	# 初始化滑块
+	_build("重置灵敏度", _reset_to_default, close_panel, sensitivity_slider)
+	var deadzone := InputMap.action_get_deadzone("move_left")
 	sensitivity_slider.min_value = 1.0 - DEADZONE_MAX
 	sensitivity_slider.max_value = 1.0 - DEADZONE_MIN
 	sensitivity_slider.step = 0.01
-	sensitivity_slider.value = 1.0 - _current_deadzone
+	sensitivity_slider.value = 1.0 - (deadzone if deadzone > 0.0 else DEFAULT_DEADZONE)
 	sensitivity_slider.value_changed.connect(_on_sensitivity_changed)
 	sensitivity_slider.drag_ended.connect(TrailOptions.flush.unbind(1))
-	
-	_update_sensitivity_label()
-	_build_mapping_list()
-	KeybindManager.bindings_changed.connect(_build_mapping_list)
-	
-	$Overlay/Panel/VBox/Footer/CloseBtn.pressed.connect(close_panel)
-	$Overlay/Panel/VBox/Footer/ResetBtn.pressed.connect(_reset_to_default)
 
 func open_panel() -> void:
-	visible = true
-	move_to_front()
-	sensitivity_slider.grab_focus()
+	_open()
 	if not get_tree().paused and get_parent().name != &"MainMenu":
 		get_tree().paused = true
 		_did_pause_tree = true
 
 func close_panel() -> void:
 	TrailOptions.flush()
-	visible = false
+	hide()
 	if _did_pause_tree:
 		get_tree().paused = false
 		_did_pause_tree = false
 
 func _on_sensitivity_changed(value: float) -> void:
-	_current_deadzone = 1.0 - value
-	_update_sensitivity_label()
-	TrailOptions.change("deadzone",_current_deadzone)
+	TrailOptions.change("deadzone", 1.0 - value)
+	_refresh()
 
-func _update_sensitivity_label() -> void:
-	var percentage := roundi((1.0 - _current_deadzone) * 100)
-	sensitivity_value.text = str(percentage) + "%"
+func _refresh() -> void:
+	super()
+	if selected.is_empty():
+		device.text = "灵敏度"
+		_value("%d%%" % roundi(sensitivity_slider.value * 100))
+		hint_label.text = "左摇杆控制移动"
+	else:
+		hint_label.text = "在按键设置中更改"
 
 func _reset_to_default() -> void:
 	sensitivity_slider.value = 1.0 - DEFAULT_DEADZONE
-
-func _build_mapping_list() -> void:
-	for child in mapping_list.get_children():
-		mapping_list.remove_child(child)
-		child.queue_free()
-	_mapping("移动", "左摇杆")
-	for entry in KeybindManager.get_actions():
-		_mapping(entry.label, KeybindManager.get_gamepad_text(entry.action))
-
-func _mapping(action: String, key: String) -> void:
-	var row := HBoxContainer.new()
-	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_theme_constant_override("separation", 8)
-	var action_label := Label.new()
-	action_label.text = action
-	action_label.custom_minimum_size.y = 33
-	action_label.add_theme_font_size_override("font_size", 18)
-	action_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	action_label.add_theme_color_override("font_color", Book.TEAL)
-	var key_label := Label.new()
-	key_label.text = key
-	key_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	key_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	key_label.add_theme_font_size_override("font_size", 18)
-	key_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	key_label.add_theme_color_override("font_color", Book.INK.IVORY)
-	row.add_child(action_label)
-	row.add_child(key_label)
-	mapping_list.add_child(row)
+	_show_page(0)
 
 func _input(event: InputEvent) -> void:
-	if visible and sensitivity_slider.has_focus():
+	if not visible:
+		return
+	if sensitivity_slider.has_focus():
 		var step := int(event.is_action_pressed("ui_right", true)) - int(event.is_action_pressed("ui_left", true))
 		if step:
 			sensitivity_slider.value += 0.05 * step
 			get_viewport().set_input_as_handled()
 			return
-	if visible and KeybindManager.panel_back(event):
-		close_panel()
-		get_viewport().set_input_as_handled()
+	_navigation(event, close_panel)

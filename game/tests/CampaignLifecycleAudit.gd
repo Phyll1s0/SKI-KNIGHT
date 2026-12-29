@@ -15,14 +15,25 @@ func _run() -> void:
 		push_error("An empty disposable QA profile is required")
 		get_tree().quit(2)
 		return
+	# Room previews may inspect a scene without ever mounting its UI.
+	# Unparented controls must not survive disposal of those previews.
+	var count := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
+	for source in [preload(MENU), preload("res://scenes/ui/PauseMenu.tscn")]:
+		var preview: Node = source.instantiate()
+		preview.free()
+		_expect(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) == count,
+			"no orphan controls from " + source.resource_path)
 	var menu = load(MENU).instantiate()
 	get_tree().root.add_child(menu)
 	get_tree().current_scene = menu
 	await _frames(70)
 	_expect(get_window().title == menu.get_node("Subtitle").text, "window title matches the menu")
 	_expect(menu.start_btn.has_focus() and not menu.continue_btn.visible, "new player starts on New Game")
+	_check_menu_type(menu.main_buttons, [menu.title_label, menu.subtitle])
 	menu.get_node("MainButtons/SlotBtn").pressed.emit()
 	_expect(menu.get_node("Slots").visible and menu.get_node("Slots").get_child_count()==6,"five save slots and a back command")
+	await _frames(3)
+	_check_menu_type(menu.get_node("Slots"), [menu._place, menu._number])
 	menu.get_node("Slots").get_child(4).pressed.emit()
 	_expect(SaveSystem.active_slot==5 and not menu.continue_btn.visible,"selecting an empty slot leaves Continue unavailable")
 	GameManager.gold = 23
@@ -79,6 +90,8 @@ func _run() -> void:
 	pause._on_menu_pressed()
 	_expect(pause.visible and get_tree().paused and not SceneManager.is_transitioning(), "blocked save keeps the journey paused")
 	_expect(original == FileAccess.get_file_as_bytes(SaveSystem.SAVE_PATH), "blocked exit keeps last good save")
+	await _frames(3)
+	_check_menu_type(pause.get_node("VBox"))
 	_expect(DirAccess.remove_absolute(pending) == OK, "allow retry")
 	await _frames(210)
 	_expect(get_tree().paused and pause.visible and pause.get_node("VBox/Title").text == "暂停"
@@ -108,8 +121,11 @@ func _run() -> void:
 	_expect(not SaveSystem.has_save(),"deleting slot five leaves slot one untouched")
 	SaveSystem.select_slot(1)
 	_expect(menu.continue_btn.has_focus() and not saved.is_empty(), "saved game defaults to Continue")
+	_check_menu_type(menu.main_buttons, [menu.title_label, menu.subtitle])
 	menu.start_btn.pressed.emit()
 	_expect(menu.get_node("Overwrite/Keep").has_focus(), "overwrite defaults to Keep")
+	await _frames(3)
+	_check_menu_type(menu.get_node("Overwrite"), [menu.title_label, menu.subtitle])
 	menu.get_node("Overwrite/Keep").pressed.emit()
 	_expect(saved == FileAccess.get_file_as_bytes(SaveSystem.SAVE_PATH), "cancel preserves save bytes")
 	menu.continue_btn.pressed.emit()
@@ -215,6 +231,32 @@ func _run() -> void:
 
 # Leave the disk blocked through the first timer tick. Only the failed
 # checkpoint and accepted partial writes may reach it once it recovers.
+func _check_menu_type(group: Control, captions: Array = []) -> void:
+	var viewport := get_viewport().get_visible_rect()
+	const Ink := preload("res://scripts/ui/SummitUI.gd")
+	var prior: Array[Rect2] = []
+	for item in captions + group.get_children():
+		if not (item is Label or item is Button) or not item.is_visible_in_tree() or item.text.is_empty():
+			continue
+		var bounds: Rect2 = item.get_global_rect()
+		var pixels: int = item.get_theme_font_size("font_size")
+		var face: Font = item.get_theme_font("font")
+		if item.name == "Title":
+			_expect(face == Ink.BRUSH_FACE, "display title in brush lettering")
+		else:
+			_expect(face == Ink.PRINT_FACE or (face is FontVariation and face.base_font == Ink.PRINT_FACE),
+					"menu text in print: " + item.text)
+		var width := face.get_string_size(item.text, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels).x
+		if item is Button:
+			width += item.get_theme_stylebox("normal").get_minimum_size().x
+			_expect(bounds.size.y >= 44, "selectable height for " + item.text)
+		_expect(pixels >= 28 and width <= item.size.x + 1, "readable on one line: " + item.text)
+		_expect(viewport.grow(1).encloses(bounds), "menu text on screen: " + item.text)
+		for rect in prior:
+			_expect(not rect.intersects(bounds), "separate menu lines: " + item.text)
+		prior.append(bounds)
+	_expect(not prior.is_empty(), "menu labels visible in " + group.name)
+
 func _check_retries() -> void:
 	const Rolls := preload("res://scripts/systems/SurveyRolls.gd")
 	get_tree().paused = true

@@ -172,7 +172,9 @@ func _check_bound_pages() -> void:
 		var title := book._detail_title
 		var face := title.get_theme_font("font")
 		var pixels := title.get_theme_font_size("font_size")
-		_expect(face == Ink.BRUSH_FACE, "embedded brush for " + id)
+		_expect(face == Ink.BRUSH_FACE and pixels >= 36, "hand-lettered journal title for " + id)
+		_expect(book._detail_meta.get_theme_font("font") == Ink.PRINT_FACE
+				and book._number.get_theme_font("font") == Ink.PRINT_FACE, "journal captions in print for " + id)
 		_expect(face.get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels).x <= title.size.x,
 			"uncut title for " + id)
 		var body := book._detail_body
@@ -1131,18 +1133,32 @@ func _crown_workshop() -> bool:
 	await _hop(KEY_D, 37)
 	await _use(5260, "Well2")
 	await _frames(42)
-	await _stop_at(1850)
 	var polar = rider.get_parent().get_node("ArmoredIceBear1")
+	# Arrivals at this door vary with the approach. Watch the bear walk
+	# downhill from the far side while the skis are still parked on the sill.
+	var ready := false
+	for i in 360:
+		var gap: float = rider.position.x - polar.position.x
+		if polar.velocity.x < 0 and gap >= 250 and gap <= 255:
+			ready = true
+			break
+		await _frames(1)
+	_expect(ready and rider.is_on_floor(), "observe the downhill patrol from the sill")
+	await _stop_at(1850)
+	# Settle after the falcon's pass. Striking the windup interrupts the
+	# charge and cannot earn the medal, even with enough snowflow.
+	await _frames(26)
 	var swing := false
 	for i in 82:
 		var delta_x: float = rider.position.x - polar.position.x
-		var strike: bool = delta_x < 172 and not swing
+		var strike: bool = polar.state == polar.State.CHARGING and delta_x < 172 and not swing
 		_hold([KEY_A, KEY_J] if strike else [KEY_A])
 		swing = swing or strike
 		await _frames(1)
 		if GameManager.has_story_flag("armored_bear_hidden_challenge_complete"):
 			break
-	_expect(GameManager.has_story_flag("armored_bear_hidden_challenge_complete"), "earn spike")
+	_expect(swing, "strike only after the bear starts rushing")
+	_expect(GameManager.has_story_flag("armored_bear_hidden_challenge_complete"), "earn the countercharge medal")
 	await _stop_at(950)
 	await _rest(300)
 	return true

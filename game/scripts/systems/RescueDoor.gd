@@ -86,6 +86,8 @@ func use_focused() -> void:
 			SoundManager.play_portal()
 		return
 	rider.travel_rescue_passage(other.global_position + Vector2.UP*33)
+	if park_on_arrival:
+		rider.hold_at_station()
 	var map := rider.get_parent()
 	map._refresh_room_membership()
 	var camera := rider.get_node_or_null("Camera2D") as Camera2D

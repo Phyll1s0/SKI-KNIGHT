@@ -35,8 +35,7 @@ func _build() -> void:
 	_seal = Book.image(_banner, null, Rect2(10, 6, 68, 68))
 	_seal.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	Book.label(_banner, "成就解锁", Rect2(90, 9, 150, 24), 15, Book.INK.GOLD)
-	_title = Book.title(_banner, "", Rect2(88, 30, 164, 40), 29)
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_title = Book.label(_banner, "", Rect2(88, 31, 164, 40), 26, Book.INK.IVORY)
 
 
 func _draw_banner() -> void:
@@ -75,7 +74,7 @@ func _process(delta: float) -> void:
 			_build()
 		var i := Achievements.index_of(_pending[0])
 		_seal.texture = Art.icon(i)
-		Book.INK.set_title(_title, Achievements.MEDALS[i][1])
+		_title.text = Achievements.MEDALS[i][1]
 	show()
 	_elapsed += delta
 	var fade := smoothstep(0.0, 0.24, _elapsed) * (1.0 - smoothstep(DURATION - 0.36, DURATION, _elapsed))

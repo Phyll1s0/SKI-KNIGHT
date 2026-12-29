@@ -15,11 +15,14 @@ const _MARKER_LAYOUT := preload("res://scripts/ui/MapMarkerLayout.gd")
 const CHART := preload("res://scripts/ui/MountainChart.gd")
 const INK := preload("res://scripts/ui/TrailChartInk.gd")
 const PLACES := preload("res://scripts/ui/ChartPlaces.gd")
+const Passes := preload("res://scripts/systems/KnownPasses.gd")
 const Pin := preload("res://scripts/ui/BookPin.gd")
 
 var _pin: Sprite2D
 var _step := {}
 var _retrace := true
+var _crossings: Array[Dictionary] = []
+var _crossing := {}
 
 var _minimap_scale: float = LOCAL_ZOOM
 var _player: Node2D = null
@@ -187,7 +190,14 @@ func _survey_position(at: Vector2) -> void:
 	var id := GameManager.current_room_id
 	if GameManager.current_room_scene != _scene_path or not GameManager.is_room_discovered(_scene_path,id): return
 	var cell := (at/GameManager.CHART_CELL).floor()
-	if cell == _last_ink and _ink_room == id: return
+	if cell == _last_ink and _ink_room == id:
+		# Two doors can swap priority inside a single cell. Compare only
+		# those doors here, without rebuilding a regional route each frame.
+		if not _retrace and _crossings.size() > 1:
+			var nearest := Passes.nearest_exit(_crossings, at)
+			if nearest != _crossing:
+				_place_clasp(nearest)
+		return
 	GameManager.chart_ground(_scene_path,id,at)
 	# Survey the visible landing under a jump, never a lower room behind a deck.
 	var landing := _survey.landing_below(id,at)
@@ -195,6 +205,9 @@ func _survey_position(at: Vector2) -> void:
 		GameManager.chart_ground(_scene_path,id,landing)
 	_last_ink = cell
 	_ink_room = id
+	# Even in the same room, new snow can expose a ramp or a nearer exit.
+	if not GameManager.atlas_goal.is_empty():
+		_invalidate()
 
 func _invalidate(_event = null, _state = null) -> void:
 	_retrace = true
@@ -202,27 +215,37 @@ func _invalidate(_event = null, _state = null) -> void:
 
 func _hang_clasp() -> void:
 	_retrace = false
-	if is_instance_valid(_pin):
-		_pin.hide()
-		_pin.queue_free()
-		_pin = null
-	_step = {}
-	if GameManager.atlas_goal.is_empty() or _scene_path != GameManager.current_room_scene:
-		return
-	_step = PLACES.bearing(_scene_path, GameManager.current_room_id, _rooms, _player.global_position, _points, _survey)
+	_crossings.clear()
+	if _scene_path == GameManager.current_room_scene:
+		_crossings = Passes.next_exits(_scene_path, GameManager.current_room_id, _rooms)
+	_place_clasp({} if _crossings.is_empty() else Passes.nearest_exit(_crossings, _player.global_position))
+
+
+func _place_clasp(crossing: Dictionary) -> void:
+	_crossing = crossing
+	_step = PLACES.locate_exit(_scene_path, GameManager.current_room_id, _rooms, crossing, _points, _survey)
 	if not is_instance_valid(_step.get("node")):
+		if is_instance_valid(_pin):
+			_pin.hide()
+			_pin.queue_free()
+			_pin = null
 		return
 	var door: Node2D = _step.node
-	_pin = Sprite2D.new()
-	_pin.name = "RouteClasp"
-	_pin.texture = Pin.CLASP
-	_pin.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_pin.z_index = 1
-	_pin.z_as_relative = false
-	_pin.scale = Vector2.ONE * (46.0 / Pin.CLASP.get_height())
-	_pin.offset.y = 97.0
+	if is_instance_valid(_pin):
+		if _pin.get_parent() == door:
+			return
+		_pin.reparent(door, false)
+	else:
+		_pin = Sprite2D.new()
+		_pin.name = "RouteClasp"
+		_pin.texture = Pin.CLASP
+		_pin.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_pin.z_index = 1
+		_pin.z_as_relative = false
+		_pin.scale = Vector2.ONE * (46.0 / Pin.CLASP.get_height())
+		_pin.offset.y = 97.0
+		door.add_child(_pin)
 	_pin.position = Vector2(56, -134) if door.has_node("RecessedMouth/Lintel") else Vector2(39, -132)
-	door.add_child(_pin)
 
 
 func _process(delta: float) -> void:

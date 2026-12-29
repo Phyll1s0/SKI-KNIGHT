@@ -20,7 +20,9 @@ const ROUTES := {
 			Vector2(1510,960),Vector2(1570,949),Vector2(1650,918),Vector2(1760,856),
 			Vector2(1810,836),Vector2(WIDTH,829)],
 		"ledges":[[Vector2(320,620),Vector2(760,658),Vector2(1230,700),Vector2(1680,700),Vector2(1720,708)],
-			[Vector2(380,505),Vector2(825,433),Vector2(1320,351),Vector2(1700,351)]],
+			# Leave the skylight flat. The last drift banks back toward it.
+			[Vector2(380,505),Vector2(825,433),Vector2(1320,351),Vector2(1630,351),
+				Vector2(1710,339),Vector2(1780,325),Vector2(WIDTH-18,309)]],
 		"turns":[[Vector2(1440,960),Vector2(1440,700)],[Vector2(400,627),Vector2(400,502)]]
 	},
 	"IceCave": {
@@ -30,10 +32,14 @@ const ROUTES := {
 		"ports":[[0,"buried_river",Vector2(1410,1553.54),Vector2(1680,948)],
 			[1,"inspection_walk",Vector2(2370,1277),Vector2(965,676)],
 			[2,"black_square_maze",Vector2(1870,322),Vector2(260,342)]],
-		"bed":[Vector2(0,980),Vector2(520,980),Vector2(970,1000),Vector2(1520,948),Vector2(WIDTH,948)],
-		"ledges":[[Vector2(376,722),Vector2(710,706),Vector2(965,676),Vector2(1410,624),Vector2(1690,624)],
+		# Carve two steps into the west wall. Keep the lower nose outside
+		# the moving basket and dip the opposite lip to catch a slow crossing.
+		"bed":[Vector2(0,436),Vector2(44,436),Vector2(160,604),Vector2(242,684),
+			Vector2(245,782),Vector2(254,894),Vector2(272,950),Vector2(302,980),
+			Vector2(520,980),Vector2(970,1000),Vector2(1520,948),Vector2(WIDTH,948)],
+		"ledges":[[Vector2(376,738),Vector2(396,721),Vector2(710,706),Vector2(965,676),Vector2(1410,624),Vector2(1690,624)],
 			[Vector2(120,342),Vector2(400,342),Vector2(880,421),Vector2(1290,511),Vector2(1550,530)]],
-		"turns":[[Vector2(445,980),Vector2(386,722)],[Vector2(1490,624),Vector2(1490,526)]],
+		"turns":[[Vector2(445,980),Vector2(396,721)],[Vector2(1490,624),Vector2(1490,526)]],
 		"runout":[Vector2(1740,322),Vector2(1930,322),Vector2(2070,356),Vector2(2170,428)]
 	},
 	"SnowyPeak": {
@@ -46,7 +52,10 @@ const ROUTES := {
 		"ledges":[[Vector2(1050,895),Vector2(1330,832),Vector2(1530,785),Vector2(1740,785)],
 			[Vector2(365,547),Vector2(710,570),Vector2(1130,622),Vector2(1460,665),Vector2(1720,665)],
 			[Vector2(445,434),Vector2(750,426),Vector2(1000,416)],
-			[Vector2(1104,407),Vector2(1410,347),Vector2(1570,324),Vector2(1790,324)]],
+			[Vector2(1104,407),Vector2(1410,347),Vector2(1570,324),Vector2(1790,324)],
+			# Catch an overshoot at the east jamb. The west lip feeds the
+			# return gallery, too high to bypass the long climb on one jump.
+			[Vector2(1520,444),Vector2(1660,430),Vector2(WIDTH-18,430)]],
 		"turns":[[Vector2(1530,785),Vector2(1530,665)],[Vector2(493,556),Vector2(493,433)]],
 		"runout":[Vector2(1260,475),Vector2(1410,414),Vector2(1530,357),Vector2(1570,346),Vector2(1780,346),Vector2(1860,362),Vector2(1980,391),Vector2(2140,458),Vector2(2260,532),Vector2(2310,558)]
 	}
@@ -73,7 +82,7 @@ func build(map: Node2D, rooms: Array[Dictionary], design: Dictionary) -> void:
 	for pts: Array in route.ledges:
 		_shelf(pts)
 		shelves.append(Exposure.cornice(PackedVector2Array(pts)))
-	var wall := Exposure.past_frame(shell, WIDTH) if route.mark != MOUTH.Mark.VANE else shell
+	var wall := Exposure.past_frame(shell, WIDTH)
 	bed.add_child(Exposure.side_route(region, wall, shelves))
 	_support_galleries()
 	if route.has("runout"):
@@ -150,8 +159,14 @@ func _close_gallery(foot: Vector2, side: int) -> void:
 
 func _register_rooms(map: Node2D, rooms: Array[Dictionary]) -> void:
 	var prefix := "rescue_" + String(route.key) + "_"
-	var camera := Rect2(position, Vector2(WIDTH,1270))
+	# The skis extend past their collision box when turning at either
+	# buttress. Show the posts behind them without moving the room edge.
+	var camera := Rect2(position, Vector2(WIDTH,1270)).grow_individual(24,0,24,0)
 	var cuts := [706,500] if route.mark==MOUTH.Mark.MOON else [751,539]
+	# The fast westbound return loses almost a storey between the
+	# shoulder and the gallery. Keep the landing in view at takeoff,
+	# with one framing for all three tiers to avoid zooming mid-jump.
+	var zoom := 1.32 if route.mark == MOUTH.Mark.MOON else 0.0
 	var limits := [1270,cuts[0],cuts[1],0]
 	for i in 3:
 		var id := prefix + str(i)
@@ -161,7 +176,7 @@ func _register_rooms(map: Node2D, rooms: Array[Dictionary]) -> void:
 			exits.append(map.make_room_exit(id+"_down",position+route.turns[i-1][1],"down",prefix+str(i-1),"branch"))
 		if i<2:
 			exits.append(map.make_room_exit(id+"_up",position+route.turns[i][0],"up",prefix+str(i+1),"branch"))
-		rooms.append({"id":id,"name":route.names[i],"rect":box,"camera":camera,
+		rooms.append({"id":id,"name":route.names[i],"rect":box,"camera":camera,"zoom":zoom,
 			"show_title":false,"landmark":route.landmark,"exits":exits})
 	var survey := preload("res://scripts/ui/TerrainSurvey.gd").new()
 	if map.is_inside_tree():
@@ -261,7 +276,10 @@ func _support_galleries() -> void:
 			Span.span(self, Span.TRESTLE, upper.slice(1), lower)
 		MOUTH.Mark.ICE:
 			Span.span(self, Span.PRISM, lower, bed)
-			Span.span(self, Span.PRISM, upper, lower, -5, true)
+			# The west pier now seats on ice. The other two still meet the gallery.
+			var bank := bed.slice(0,4)
+			bank.append_array(lower)
+			Span.span(self, Span.PRISM, upper, bank, -5, true)
 		MOUTH.Mark.MOON:
 			Span.span(self, Span.COMPASS, lower, bed)
 			# Both the west and middle piers reach the valley. The middle
@@ -269,8 +287,11 @@ func _support_galleries() -> void:
 			var landing := bed.slice(0,4)
 			landing.append_array(lower.slice(1))
 			Span.span(self, Span.MOON, upper, landing)
-			for i in [2,3]:
-				Span.span(self, Span.MASONRY, PackedVector2Array(route.ledges[i]), upper, -5, i==3)
+			var east := PackedVector2Array(route.ledges[3])
+			var shoulder := PackedVector2Array(route.ledges[4])
+			Span.span(self, Span.MASONRY, PackedVector2Array(route.ledges[2]), upper)
+			Span.span(self, Span.MASONRY, east, Span.first_bank(east, upper, shoulder), -5, true)
+			Span.span(self, Span.MASONRY, shoulder, upper)
 
 # The runout is outside the cave. Its local coordinates match the outdoor
 # trails, so the piers can follow the real snowbed without adding collision.

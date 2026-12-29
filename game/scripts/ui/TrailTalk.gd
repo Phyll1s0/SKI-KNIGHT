@@ -24,11 +24,9 @@ func _ready() -> void:
 		label.mouse_filter = MOUSE_FILTER_IGNORE
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	Ink.heading(speaker, 27)
+	Ink.caption(speaker, 24)
 	speaker.add_theme_color_override("font_color", Ink.GOLD)
-	line.add_theme_font_override("font", Ink.PRINT_FACE)
-	line.add_theme_font_size_override("font_size", 21)
-	line.add_theme_color_override("font_color", Ink.IVORY)
+	Ink.caption(line, 21)
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	modulate.a = 0
 	hide()
@@ -47,7 +45,7 @@ func turn(source: Node2D, title: String, text: String) -> void:
 		actor = source
 		_leaving = false
 		_page = 0
-		Ink.set_title(speaker, title)
+		speaker.text = title
 		if not is_in_group("local_dialogue"):
 			add_to_group("local_dialogue")
 		SoundManager.play_narrative_chime()
@@ -63,7 +61,7 @@ func turn(source: Node2D, title: String, text: String) -> void:
 	var height := maxf(40, line.get_minimum_size().y)
 	size = Vector2(width, height + 84)
 	speaker.position = Vector2(42, 14)
-	speaker.size = Vector2(size.x - 84, 38)
+	speaker.size = Vector2(size.x - 84, 36)
 	line.position = Vector2(43, 50)
 	line.size = Vector2(width - 86, height)
 	_follow()

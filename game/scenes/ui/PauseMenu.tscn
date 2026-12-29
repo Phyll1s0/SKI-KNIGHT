@@ -24,11 +24,11 @@ anchor_left = 0.19
 anchor_top = 0.5
 anchor_right = 0.19
 anchor_bottom = 0.5
-offset_left = -160.0
-offset_top = -270.0
-offset_right = 160.0
-offset_bottom = 270.0
-theme_override_constants/separation = 12
+offset_left = -187
+offset_top = -307
+offset_right = 187
+offset_bottom = 307
+theme_override_constants/separation = 10
 alignment = 1
 
 [node name="Title" type="Label" parent="VBox"]

@@ -599,7 +599,7 @@ func _draw_survey(room: Dictionary, magnification: float) -> void:
 	var offset := size*Vector2(0.5,0.54)-center*scale+_pan
 	var plot := Rect2(Vector2.ZERO,size)
 	var known := _get_discovered_rooms()
-	var trails := INK.terrain(_map_canvas,_survey,offset,scale,plot,_scene_path)
+	var trails := INK.terrain(_map_canvas, _survey, offset, scale, plot, _scene_path, _active_filter == MapFilter.ALL)
 	var markers: Array[Dictionary] = []
 	if _active_filter == MapFilter.ALL:
 		markers = _survey_markers(known, offset, scale, plot)
@@ -814,7 +814,13 @@ func _station_bounds(stops: Dictionary) -> Array[Rect2]:
 		elif stops.has(id):
 			space = space.max(Vector2(12 * stops[id].size() + 4, 18))
 		taken.append(Rect2(_centers[id] - space, space * 2))
-		_station_hits[id] = space.max(Vector2(22,22) * ink_scale)
+		var hit := space.max(Vector2(22,22) * ink_scale)
+		# A single finished stamp may be 31 px wide. Keep its tick
+		# clickable without moving labels or widening adjoining stops.
+		var pins: Array = stops.get(id, [])
+		if (id != _home or not _has_player) and pins.size() == 1 and pins[0] is Dictionary and pins[0].get("done", false):
+			hit.x = maxf(hit.x, 18.0)
+		_station_hits[id] = hit
 	return taken
 
 
@@ -1175,6 +1181,7 @@ func _pin_pressed() -> void:
 		_showing_step = false
 		_arrival = Vector2.INF
 		_selected_room_id = _home
+		_pan = Vector2.ZERO
 	_map_canvas.queue_redraw()
 
 

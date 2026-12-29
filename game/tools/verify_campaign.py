@@ -11,7 +11,7 @@ import tempfile
 
 GAME = Path(__file__).resolve().parents[1]
 SWITCHBACKS = ("PrintSlope", "Outcrop", "Afterlight", "AfterlightAlbum", "PrintCircuit",
-               "MoonFan", "IceRead", "PrintMap", "PlateRibbon", "VillageEchoes", "Pairing")
+               "MoonFan", "IceRead", "WindSurvey", "PrintMap", "ParcelMap", "PlateRibbon", "VillageEchoes", "Pairing")
 SWITCHBACK_PADS = ("AfterlightAudit", "PrintCircuitAudit", "MoonFanAudit", "IceReadAudit")
 SWITCHBACK_RATES = (*SWITCHBACK_PADS, "PrintSlopeAudit", "AfterlightAlbumAudit", "PrintMapAudit",
                     "PlateRibbonAudit", *(f"{name} (controller)" for name in SWITCHBACK_PADS))
@@ -20,7 +20,7 @@ SUITES = {
     "audio": ("VisualAudio", "KeeperChamber", "TrailRetry", "ScoreExit"),
     "journeys": ("Homecoming", "GrandTour"),
     "flow": ("CampaignLifecycle", "CampaignRoute", "MapGateFlow", "TrailStation", "FieldFolio", "PackLedger", "RefitJourney", "Achievements", "Homecoming",
-             "TrailLab", "BellChronicle", "JournalImprint", "AtlasCourse", "MailCoach", "Waystone", "BookPin",
+             "TrailLab", "BellChronicle", "JournalImprint", "AtlasCourse", "MailCoach", "Waystone", "BookPin", "Doorstep",
              "GrandTour", "WhiteNight", "RidgeFloor", "HighLine", "BellRun", "RidgeJourney", "PassExtension",
              "CourseRun", "PostRun", "CompassJourney", "SkiGrip", "WindPace",
              "SkiTurn", "SnowLoad", "SnowGearRecovery", "SnowNotes", "SnowImprint", "FrozenFerry", "QuarryRig",
@@ -28,7 +28,7 @@ SUITES = {
              "TraverseNetwork", "SideContour", "Canopy", "WaterSteps", "KiteLofts", "OreStair", "StarReflections",
              "InstrumentPass", "OrchardDraft", "TideBalance", "ThreadShuttle", "ReedBreath", "WindWall",
              "LastLantern", "GlassRun", "CrosswindMill", "AfterimagePool",
-             "SurveyRolls", "SurveyPaper", "SpineWeave", "SpineAccess", "ReturnTrain", "FastView", "ShiftCage", "OuterReturns", "FoldedPass", "DriveRelay", *SWITCHBACKS),
+             "SurveyRolls", "SurveyPaper", "SpineWeave", "SpineAccess", "RidgeBerth", "ReturnTrain", "FastView", "ShiftCage", "OuterReturns", "FoldedPass", "DriveRelay", *SWITCHBACKS),
     "animation": ("VisualAudio", "Blade", "EnemyState", "RiderRecovery", "LatePatrol",
                   "RegionalRoster", "BodyContact", "AlpineDuel", "FoundryCombat", "Workshop", "MotionContinuity", "FastView"),
 }
@@ -165,7 +165,7 @@ def main():
                            "StarReflectionsAudit", "InstrumentPassAudit", "OrchardDraftAudit", "TideBalanceAudit",
                            "ThreadShuttleAudit", "ReedBreathAudit", "WindWallAudit",
                            "LastLanternAudit", "GlassRunAudit", "CrosswindMillAudit", "AfterimagePoolAudit", "ShiftCageAudit", "OuterReturnsAudit",
-                           "FoldedPassAudit", "DriveRelayAudit", *SWITCHBACK_RATES):
+                           "FoldedPassAudit", "DriveRelayAudit", "DoorstepAudit", "RidgeBerthAudit", *SWITCHBACK_RATES):
                 rates = (60, 8, 120)
             elif label.startswith(("CourseRunAudit", "PostRunAudit", "FoothillSnowAudit", "UpperSnowfieldsAudit",
                                    "GallerySnowAudit", "CanopyAudit")):

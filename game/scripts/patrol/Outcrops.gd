@@ -17,9 +17,10 @@ const DIP := [0.32, -0.21, 0.62, -0.39, 0.15]
 static func dress(wing) -> void:
 	var room: Dictionary = wing.route
 	var ascent := room.has("exposure")
-	if not ascent and not room.has("fold"):
+	var parcel := room.has("parcel")
+	if not ascent and not parcel and not room.has("fold"):
 		return
-	var plan: Dictionary = room.exposure if ascent else room.fold
+	var plan: Dictionary = room.parcel if parcel else (room.exposure if ascent else room.fold)
 	var act: int = room.chapter
 	var beds := Land.StonePrint.new(Land._LUNAR if act == 5 else Land._SOIL)
 	var veins := Land.StonePrint.new(Land._LUNAR if act == 5 else Land.Contour.PLATES)
@@ -30,7 +31,10 @@ static func dress(wing) -> void:
 		if toe.is_empty():
 			continue
 		var width := edge[-1].x - edge[0].x
-		if ascent:
+		if parcel:
+			_delivery(edge, toe, plan.post.legs[k], beds, veins, act, k == plan.post.crest)
+			roots.append(Land.foot(edge, plan.post.legs[k][0]))
+		elif ascent:
 			# Read each leg in its own direction, even where it overlaps
 			# the previous one. Gather the vein beneath the receiving end.
 			var way: int = plan.ways[k]
@@ -80,14 +84,39 @@ static func dress(wing) -> void:
 					var other: PackedVector2Array = plan.runs[k + 1]
 					roots.append(edge[-1].lerp(other[0], 0.5))
 	_valley(room.ground, roots, beds, veins, act)
+	# Fade only the stone behind the working objects.
+	var spaces: Array[Vector2] = []
 	if ascent:
-		# A photographer below a thin shelf should be legible through
-		# the arches. Fade only the stone behind the two working objects.
-		for point: Vector2 in [plan.anchor, plan.seat]:
-			_reserve(beds, point)
-			_reserve(veins, point)
+		spaces.append(plan.anchor)
+		spaces.append(plan.seat)
+	elif parcel:
+		spaces.append(plan.seat)
+		if plan.has("brake"):
+			spaces.append(plan.brake)
+	for point in spaces:
+		_reserve(beds, point)
+		_reserve(veins, point)
 	beds.hang(wing, "OutcropRock")
 	veins.hang(wing, "OutcropMinerals")
+
+
+# A longer run has a broken tongue below its departure. On short
+# crossings the pocket itself runs out towards the lip. Either way
+# the bearing comes from the next turn, including the two ore drops.
+static func _delivery(edge: PackedVector2Array, toe: PackedVector2Array, leg: Array,
+		beds: Land.StonePrint, veins: Land.StonePrint, act: int, last: bool) -> void:
+	var landing: float = leg[0]
+	var end: float = leg[1]
+	var way := signf(end - landing)
+	var reach := absf(end - landing)
+	var span := minf(edge[-1].x - edge[0].x, clampf(reach * 0.74, 430.0, 865.0))
+	var left := clampf(landing - span * (0.31 if way > 0 else 0.69), edge[0].x, edge[-1].x - span)
+	var start := left if way > 0 else left + span
+	_pocket(Land.CutFace.new(edge, toe, start, start + span * way), beds, veins, act)
+	var open := (end - start) * way - span
+	if not last and open > 205.0:
+		var tip := Land.CutFace.new(edge, toe, end - way * minf(open * 0.91, 500.0), end)
+		_tongue(tip, veins, act)
 
 
 static func _underside(shells: Array, edge: PackedVector2Array) -> PackedVector2Array:

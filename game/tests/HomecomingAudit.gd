@@ -403,7 +403,7 @@ func _court(x: int, room: String, actor: String, flag: String) -> bool:
 	var keeper: String = {"star_vault":"岚爪", "wind_chapel":"赫尔岑", "chain_crucible":"奥尔玛",
 		"crown_sanctum":"雪王"}[room]
 	_expect(echo != null and line in echo.line.text and echo.speaker.text == keeper
-		and echo.speaker.get_theme_font("font") == Voice.Ink.BRUSH_FACE
+		and echo.speaker.get_theme_font("font") == Voice.Ink.PRINT_FACE
 		and echo.line.get_theme_font("font") == Voice.Ink.PRINT_FACE,
 		"the open door leaves one signed, readable echo in " + room)
 	var postscript: String = {"整星":"boss_identity_first_lock", "门帘添了绒":"boss_identity_second_lock",

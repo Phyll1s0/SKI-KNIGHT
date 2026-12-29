@@ -21,6 +21,7 @@ func _run() -> void:
 	StoryLogManager.reset()
 	_combinations()
 	_pages()
+	_half_pages()
 	await _village(PackedInt32Array([0, 0, 0, 0, 0]))
 	await _village(PackedInt32Array([1, 0, 0, 0, 0]))
 	await _village(PackedInt32Array([0, 2, 0, 0, 0]))
@@ -30,7 +31,7 @@ func _run() -> void:
 	for failure in failures:
 		push_error("AFTERLIGHT ALBUM: " + failure)
 	if failures.is_empty():
-		print("AFTERLIGHT_ALBUM_AUDIT_OK combinations=1024 pages=20 villages=5")
+		print("AFTERLIGHT_ALBUM_AUDIT_OK combinations=1024 pages=20 partial=20 villages=5")
 	get_tree().quit(0 if failures.is_empty() else 1)
 
 
@@ -109,6 +110,56 @@ func _pages() -> void:
 			_expect(not get_tree().paused, "pause leak after leaf %d" % i)
 	_expect(captions.size() == 20, "expected twenty notes")
 	album.free()
+
+
+# Reload after leaving either end of each switchback. A neighbouring
+# photograph opens the rack even when this room's camera is still full.
+func _half_pages() -> void:
+	const FIND := ["回邮戳", "解结", "短风带", "托盘", "尖脊"]
+	const WORK := ["印泥", "绳盘", "轮子", "铜模", "镜架"]
+	var blank := SaveSystem.capture_progress().duplicate(true)
+	var album := Reader.new()
+	add_child(album)
+	for first: String in ["_set", "_found"]:
+		for parity in 2:
+			SaveSystem.apply_progress(blank, true)
+			var states := PackedInt32Array()
+			for i in Art.FLAGS.size():
+				GameManager.set_story_flag(Art.FLAGS[i] + first)
+				states.append(int(i % 2 == parity))
+				if states[i]:
+					StoryLogManager.record_entry(Plate.TRAIL[i], "旧底片", "还没晒干。", Reader.PLACES[i], "底片", false)
+			_expect(SaveSystem.save(), "save one impression per room")
+			SaveSystem.apply_progress(blank, true)
+			SaveSystem.apply_progress(SaveSystem.read_slot(SaveSystem.active_slot), true)
+			var prior := GameManager.story_flags.duplicate(true)
+			var log_before := StoryLogManager.serialize()
+			var checksum := FileAccess.get_sha256(SaveSystem.SAVE_PATH)
+			_expect(Reader.snapshot() == states, "partial trip must not issue a keepsake")
+			album.open(Reader.snapshot())
+			for i in Art.FLAGS.size():
+				var target: String = FIND[i] if first == "_set" else WORK[i]
+				album.select(i)
+				_expect(target in album.words.text and album._item_site.text == "回到" + Art.ROOMS[i]
+					and album._item_title.text == "夹签上的字",
+					"missing return cue " + Art.FLAGS[i] + first + " / " + album.words.text)
+				_expect(album.gift.texture == null and album.words.get_line_count() <= 3
+					and (album.photo.texture != null) == bool(states[i]) and "0 / 5" in album._margin.text,
+					"unfinished page leaked a reward or overflowed " + Art.FLAGS[i])
+			album.close()
+			_expect(GameManager.story_flags == prior and StoryLogManager.serialize() == log_before
+				and FileAccess.get_sha256(SaveSystem.SAVE_PATH) == checksum, "return cue wrote progress")
+			# Both halves without a summary are already complete on older slots.
+			for flag: String in Art.FLAGS:
+				GameManager.set_story_flag(flag + ("_found" if first == "_set" else "_set"))
+			album.open(Reader.snapshot())
+			for i in Art.FLAGS.size():
+				album.select(i)
+				_expect(album.gift.texture != null and album.words.text == Reader.NOTES[i][states[i] + 2],
+					"stale half-page after finishing " + Art.FLAGS[i])
+			album.close()
+	album.free()
+	SaveSystem.apply_progress(blank, true)
 
 
 func _village(states: PackedInt32Array) -> void:

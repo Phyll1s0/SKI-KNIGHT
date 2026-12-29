@@ -24,13 +24,34 @@ static func set_title(label: Label, text: String) -> void:
 		label.add_theme_font_override("font", face)
 	label.text = text
 
+static func caption(label: Label, pixels: int) -> void:
+	label.add_theme_font_override("font", PRINT_FACE)
+	label.add_theme_font_size_override("font_size", pixels)
+	label.add_theme_color_override("font_color", IVORY)
+
 static func heading(label: Label, pixels: int) -> void:
 	set_title(label, label.text)
 	label.add_theme_font_size_override("font_size", pixels)
 	label.add_theme_color_override("font_color", IVORY)
 
-static func style_button(button: Button) -> void:
+# Keep controls, numbers and captions in print, distinct from display titles.
+static func menu_face(weight: float, tracking := 0) -> FontVariation:
+	var face := FontVariation.new()
+	face.base_font = PRINT_FACE
+	face.variation_embolden = weight
+	face.spacing_glyph = tracking
+	return face
+
+static func menu_caption(label: Label, pixels: int) -> void:
+	label.add_theme_font_override("font", menu_face(0.65, 2))
+	label.add_theme_font_size_override("font_size", pixels)
+	label.add_theme_color_override("font_color", IVORY)
+
+static func style_button(button: Button, leading := false) -> void:
 	var blank := StyleBoxEmpty.new()
+	if leading:
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		blank.content_margin_left = 52
 	for state in ["normal", "pressed", "hover", "focus", "disabled"]:
 		button.add_theme_stylebox_override(state, blank)
 	button.add_theme_color_override("font_color", Color("#d3e2ef"))
@@ -40,10 +61,18 @@ static func style_button(button: Button) -> void:
 		if button.focus_mode != Control.FOCUS_NONE and not button.disabled and button.is_visible_in_tree():
 			button.grab_focus()
 	)
-	button.draw.connect(_draw_cursor.bind(button))
+	button.draw.connect(_draw_cursor.bind(button, leading))
 
-static func _draw_cursor(button: Button) -> void:
+static func _draw_cursor(button: Button, leading: bool) -> void:
 	if button.has_focus() and not button.disabled:
+		if leading:
+			var center := Vector2(17, button.size.y * 0.5)
+			var points := PackedVector2Array()
+			for i in 8:
+				points.append(center + Vector2.RIGHT.rotated(i * PI / 4) * (14 if i % 2 == 0 else 5))
+			button.draw_colored_polygon(points, GOLD)
+			button.draw_circle(center, 2.5, Color("#193045"), true, -1, true)
+			return
 		for side in [-1, 1]:
 			var p := button.size * 0.5 + Vector2(side * (button.size.x * 0.5 - 14), 0)
 			button.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -4),

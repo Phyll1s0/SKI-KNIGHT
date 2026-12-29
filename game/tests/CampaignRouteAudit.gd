@@ -246,6 +246,10 @@ func _check_return_visits() -> void:
 	_check(not SceneManager.is_world_input_blocked() and not get_tree().paused and talk.visible
 		and talk.speaker.text == child.display_name and talk.line.text == child.get_resolved_dialogue().get_slice("\n",0)
 		and is_zero_approx(SceneManager._overlay.color.a), "the village stays playable under a named, local reply")
+	_check(talk.speaker.get_theme_font("font") == SceneManager.get_ui_font()
+		and talk.line.get_theme_font("font") == SceneManager.get_ui_font()
+		and talk.speaker.get_global_rect().end.y <= talk.line.get_global_rect().position.y,
+		"speaker and dialogue on separate lines in print")
 	_check(talk.get_global_rect().encloses(talk.line.get_global_rect())
 		and talk.line.get_line_count() == talk.line.get_visible_line_count()
 		and talk.size.y < 210, "the first reply fits inside its painted frame")

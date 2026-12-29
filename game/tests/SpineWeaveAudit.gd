@@ -370,6 +370,8 @@ func _parcel_journey() -> void:
 			continue
 		var stop = rider.get_parent().active.marks[post.part]
 		_expect(stop.taken and not stop.main.visible and not stop.sack.visible, label + " sent")
+		var receipts: Array = rider.get_parent().get_node("HUD/Minimap")._prints.known(id)
+		_expect(receipts.size() == 1 and receipts[0].done and not receipts[0].waiting, label + " missing delivered stamp")
 		print("SPINE_SENT ", id, " ", room.parcel.seat)
 	await _village_sled()
 
@@ -404,6 +406,9 @@ func _approach_parcel(area: String, room: Dictionary, run: Array, post: Dictiona
 				return false
 		elif not await _jump_onto(bank, step[1]):
 			return false
+		var toe: Vector2 = slope.to_local(rider.global_position + BOOTS)
+		var promised: float = post.legs[step[0]][0]
+		_expect(absf(toe.x - promised) <= 64, label + " missed mineral bed at " + str(toe))
 		await _frames(1)
 		if GameManager.player_hp < hp or rider._is_dead:
 			return _miss("hard landing at shelf " + str(step[0]))
@@ -412,6 +417,9 @@ func _approach_parcel(area: String, room: Dictionary, run: Array, post: Dictiona
 	if guide.failed or not stop.can_focus() or InteractionFocus.focused != stop:
 		return _miss("no focus at " + str(point))
 	var before: int = GameManager.gold
+	var chart = rider.get_parent().get_node("HUD/Minimap")._prints
+	var stamps: Array = chart.known(room.id)
+	_expect(stamps.size() == 1 and not stamps[0].done and not stamps[0].waiting, label + " missed rack on arrival")
 	_expect(InteractionFocus.caption.text == post.verb, label + " missing action")
 	await _tap(KEY_F)
 	await _frames(12)
@@ -419,6 +427,8 @@ func _approach_parcel(area: String, room: Dictionary, run: Array, post: Dictiona
 	_expect(stop.taken and not stop.main.visible and not stop.can_focus(), label + " taken once")
 	_expect(GameManager.has_story_flag(post.part) and disk.story_flags.get(post.part, false), label + " saved item")
 	_expect(before == GameManager.gold and hp == GameManager.player_hp, label + " no gold or health change")
+	stamps = chart.known(room.id)
+	_expect(stamps.size() == 1 and stamps[0].waiting and stamps[0].targets.is_empty(), label + " return to empty rack")
 	if not is_instance_valid(stop.sack) or not stop.sack.visible or GameManager.has_story_flag(post.service):
 		return _miss("missing waiting sack")
 	return true
