@@ -1,0 +1,106 @@
+extends "res://tests/PrintSlopeAudit.gd"
+
+# Physical receiver positions and the inventory are checked independently.
+# These placements are fixtures, not traversal or progression grants in-game.
+const Pack := preload("res://scripts/systems/TrailPack.gd")
+var visited := {}
+
+
+func _run() -> void:
+	if not _print_isolated():
+		get_tree().quit(2)
+		return
+	TrailOptions.values.titles = false
+	var clean := SaveSystem.capture_progress().duplicate(true)
+	get_tree().current_scene = null
+	for area in Journey.BOOKS:
+		var book: Book = load("res://scripts/patrol/%sBook.gd" % Journey.BOOKS[area]).new()
+		for room in book.routes.values():
+			for stop in room.stops:
+				if stop.flag not in Pack.INSTALLED.values():
+					continue
+				_hold([])
+				SaveSystem.apply_progress(clean.duplicate(true))
+				label = stop.flag
+				if not await _camp(area, room, stop.place.x):
+					return
+				await _frames(5)
+				var map = get_tree().current_scene
+				var foot: Vector2 = map.active.get_node(stop.flag).global_position
+				if absf(foot.y - rider.global_position.y) > 100:
+					GameManager.chart_ground(map.scene_file_path, room.id, foot)
+					_expect(not map.get_node("HUD/Minimap")._prints.encounter(map, room.id), room.id + " lower road")
+				rider.travel_rescue_passage(foot + Vector2.UP * 29)
+				await _frames(12)
+				GameManager.chart_ground(map.scene_file_path, room.id, rider.global_position)
+				await _check_receiver(map, room.id, stop.needs, foot)
+
+	_hold([])
+	for area in ["TestMap", "GlacierMaze"]:
+		SaveSystem.apply_progress(clean.duplicate(true))
+		var path := "res://scenes/maps/%s.tscn" % area
+		SceneManager.redirect_to(path, "")
+		if get_tree().change_scene_to_file(path) != OK:
+			_fail("cannot enter " + area)
+			return
+		await get_tree().scene_changed
+		var map = get_tree().current_scene
+		rider = map.get_node("Player")
+		await _frames(25)
+		var mini = map.get_node("HUD/Minimap")
+		for id in mini._prints._sites:
+			for mark in mini._prints._sites[id]:
+				if not mark.has("part"):
+					continue
+				GameManager.set_story_flag(mark.flag, false)
+				GameManager.set_story_flag(mark.part, false)
+				_hold([KEY_S])
+				var sole: Vector2 = mark.pos
+				sole.y = mini._survey.nearest_floor(sole + Vector2.DOWN * 12, 115.0)
+				rider.travel_rescue_passage(sole + Vector2.UP * 26)
+				await _frames(15)
+				await _check_receiver(map, id, mark.part, mark.pos)
+		_hold([])
+	_expect(visited.size() == Pack.INSTALLED.size(), "missing pack destinations")
+	for failure in failures:
+		push_error(failure)
+	if failures.is_empty():
+		print("FITTING_MAP_AUDIT_OK ", visited.size())
+	get_tree().quit(0 if failures.is_empty() else 1)
+
+
+func _check_receiver(map, room: String, part: String, foot: Vector2) -> void:
+	var mini = map.get_node("HUD/Minimap")
+	var sheet = mini._prints
+	var scene: String = map.scene_file_path
+	var matches: Array = sheet._sites.get(room, []).filter(func(row): return row.get("part", "") == part)
+	_expect(matches.size() == 1 and not visited.has(part), part + " one receiving point")
+	if matches.size() != 1:
+		return
+	var mark: Dictionary = matches[0]
+	visited[part] = true
+	_expect(room == GameManager.current_room_id and foot.distance_to(mark.pos) < 0.1, room + " location")
+	_expect(sheet.known(room).is_empty(), part + " no cargo")
+	GameManager.sighted_places[scene] = {}
+	GameManager.set_story_flag(part)
+	_expect(sheet.known(room).is_empty(), part + " no discovery from inventory")
+	GameManager.set_story_flag(part, false)
+	if part == "viaduct_last_mailbag":
+		mini.PLACES.encounter(scene, rider.global_position, mini._points)
+	else:
+		sheet.encounter(map, room)
+	_expect(GameManager.sighted_places[scene].has(mark.stamp), room + " actual visit")
+	GameManager.set_story_flag(part)
+	_expect(sheet.known(room).size() == 1 and sheet.center(room).is_equal_approx(foot), room + " in reach")
+	_expect(part in Pack.contents(), part + " still packed")
+	mini.full_map.open_map()
+	await _frames(2)
+	_expect(mini.full_map._prints.known(room).size() == 1, room + " on both maps")
+	mini.full_map.close_map()
+	var saved := SaveSystem.capture_progress().duplicate(true)
+	GameManager.set_story_flag(mark.flag)
+	_expect(sheet.known(room).is_empty() and part not in Pack.contents(), part + " fitted")
+	SaveSystem.apply_progress(saved)
+	_expect(sheet.known(room).size() == 1, room + " stamp restored")
+	GameManager.set_story_flag(mark.flag)
+	await _frames(3)

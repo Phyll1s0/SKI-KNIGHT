@@ -245,6 +245,31 @@ func position(edge: Dictionary, i: int, along := 0.5) -> Vector2:
 	return edge.sections[i].get("landing", base(edge, i))
 
 
+static func support(route: Dictionary, at: Vector2) -> PackedVector2Array:
+	for shelf in route.decks:
+		var rim: PackedVector2Array = shelf.surface
+		if at.x >= rim[0].x and at.x <= rim[-1].x and absf(Land.foot(rim, at.x).y - at.y) < 22:
+			return rim
+	return route.ground
+
+
+# The workbench and its return mark share one seat, including on shelves.
+static func stop_seat(route: Dictionary, item: Dictionary) -> Transform2D:
+	var foot: Vector2 = item.place
+	var tilt := 0.0
+	if item.kind not in ["guard", "patrol", "scale"]:
+		# Put the piece next to the natural braking point. The prop and its
+		# trigger share a foot even on one-way shelves with no solid ray hit.
+		var contour := support(route, foot)
+		var seat_x := clampf(foot.x + STOP_SHIFT, contour[0].x + 36, contour[-1].x - 36)
+		foot = Land.foot(contour, seat_x)
+		if item.kind in ["relay", "sled"]:
+			var chord := Land.foot(contour, seat_x + 34) - Land.foot(contour, seat_x - 34)
+			tilt = clampf(chord.angle(),-0.14,0.14)
+			foot.y += maxf(0.0,absf(chord.y)*0.5-4.8)
+	return Transform2D(tilt, foot)
+
+
 func stop(edge: Dictionary, i: int, kind: String, flag: String, label := "", options := {}) -> Dictionary:
 	var at := position(edge, i, options.get("at", 0.5))
 	var item := {"place": at, "kind": kind, "flag": flag, "label": label, "section": i}

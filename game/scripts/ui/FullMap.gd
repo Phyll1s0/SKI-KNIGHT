@@ -684,7 +684,7 @@ func _draw_survey(room: Dictionary, magnification: float) -> void:
 	_map_canvas.draw_string(_font,Vector2(45,43),room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,23,CHART.GOLD)
 	if _active_filter == MapFilter.ALL:
 		var start := 75.0 + _font.get_string_size(room.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x
-		_prints.caption(_map_canvas, _font, room.id, Vector2(start, 42))
+		_prints.caption(_map_canvas, _font, room.id, Vector2(start, 42), offset, scale)
 
 func _register_mouth(at: Vector2, mark: Dictionary) -> void:
 	_mouth_links.append({"rect":Rect2(at-Vector2.ONE*22,Vector2.ONE*44),"room":mark.target,
