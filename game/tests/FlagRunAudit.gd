@@ -39,6 +39,7 @@ func _run() -> void:
 				clearance = minf(clearance,cat.global_position.distance_to(trap.global_position))
 				await _frames(1)
 			_expect(clearance>155, "melt lever stays clear over a full patrol: "+str(clearance))
+			await _first_counter(m)
 		elif chapter == "BlizzardHighlands":
 			var prev := 860.0
 			for x in range(1850,2251,10):
@@ -56,6 +57,38 @@ func _run() -> void:
 	for f in failures: push_error("FLAG_RUN_AUDIT: "+f)
 	if failures.is_empty(): print("FLAG_RUN_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _first_counter(m) -> void:
+	GameManager.set_story_flag("boss1_intro_seen", true)
+	var keeper = m.get_node("IceLynxBoss")
+	var skier = m._player
+	skier.travel_rescue_passage(keeper.global_position - Vector2(82, 5))
+	await _frames(14)
+	keeper.set_physics_process(false)
+	keeper._change_state(keeper.State.MELEE)
+	keeper._attack_hit_done = true
+	keeper._change_state(keeper.State.RECOVER)
+	await _frames(3)
+	_expect(InteractionFocus.idle_caption.is_empty(), "taking a hit is not a counter")
+	keeper._change_state(keeper.State.MELEE)
+	keeper._change_state(keeper.State.RECOVER)
+	skier.face_passage_exit(true)
+	await _frames(3)
+	_expect(InteractionFocus.idle_caption.is_empty(), "no cut behind the skier")
+	skier.face_passage_exit(false)
+	await _frames(4)
+	_expect(InteractionFocus.caption.text == "挥剑" and InteractionFocus.caption.binding == KeybindManager.get_prompt_text("attack"),
+			"one reachable cut after a miss")
+	var hp: int = keeper.hp
+	Input.action_press("attack")
+	await _frames(2)
+	Input.action_release("attack")
+	await _frames(42)
+	_expect(keeper.hp < hp and not keeper.counter_open, "the offered cut lands")
+	keeper._change_state(keeper.State.MELEE)
+	keeper._change_state(keeper.State.RECOVER)
+	await _frames(4)
+	_expect(InteractionFocus.idle_caption.is_empty(), "one answer finishes the lesson")
 
 func _wind_lines(m) -> void:
 	# Isolate the lift from attacks and exposure. Passing under it must never launch the rider.

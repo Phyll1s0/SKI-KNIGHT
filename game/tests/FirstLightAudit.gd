@@ -58,6 +58,7 @@ func _run() -> void:
 		last_hook = hook.x
 	var checked_close := false
 	var saved := 0
+	var braking := 0
 	var seen := 0
 	var previous := GameManager.player_hp
 	_hold([KEY_D])
@@ -68,6 +69,13 @@ func _run() -> void:
 		if cue.visible and cue.text == "已存档" and rider.position.x < 1400.0:
 			saved += 1
 			_expect(cue.binding.is_empty(), "do not offer rest while leaving the camp")
+		if cue.visible and cue.text == "刹车" and rider.position.x > 2600.0:
+			if braking == 0:
+				var guard := map.get_node("Enemy5") as Node2D
+				var right := cam.get_screen_center_position().x + cam.get_viewport_rect().size.x / (2.0 * cam.zoom.x)
+				_expect(right >= guard.global_position.x + 32.0, "the soldier is in frame at the first brake cue")
+			braking += 1
+			_expect(cue.binding == KeybindManager.get_prompt_text("brake"), "use the assigned brake")
 		if not checked_close and rider.position.x > 745.0:
 			checked_close = true
 			_check_last_turn()
@@ -83,6 +91,7 @@ func _run() -> void:
 		previous = GameManager.player_hp
 	_hold([])
 	_expect(checked_close, "coast past the first camp")
+	_expect(braking >= 30 and InteractionFocus.idle_caption.is_empty(), "see the brake before the guard and clear it on the far side")
 	_expect(saved >= 60 and saved <= 85, "read the save on a fast pass: " + str(saved))
 	_expect(previous - GameManager.player_hp == trap.damage, "the no-jump line still catches the rime")
 	var lead := seen - 1 # Don't count the tick on which damage landed.

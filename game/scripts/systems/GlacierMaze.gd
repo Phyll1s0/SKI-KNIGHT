@@ -258,6 +258,9 @@ func _configure_boss1_flow() -> void:
 	_set_blizzard_portal_unlocked(false)
 	if is_instance_valid(_boss1) and _boss1.has_signal("defeated"):
 		_boss1.defeated.connect(_on_boss1_defeated, CONNECT_ONE_SHOT)
+		var lesson := preload("res://scripts/ui/FirstBladeLesson.gd").new()
+		lesson.foe = _boss1
+		add_child(lesson)
 
 func _set_blizzard_portal_unlocked(is_unlocked: bool) -> void:
 	_return_door.visible = is_unlocked

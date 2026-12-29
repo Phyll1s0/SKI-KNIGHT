@@ -5,6 +5,7 @@ const Thaw := preload("res://scripts/effects/KeeperThaw.gd")
 # 高机动性：扑跳冲击 + 近战抓击，死亡掉落「平行式滑雪」技能
 
 signal defeated
+signal counter_answered
 
 const _PLACEHOLDER_VISUALS := preload("res://scripts/systems/BossPlaceholderVisuals.gd")
 const Windup := preload("res://scripts/systems/BossAttackTelegraph.gd")
@@ -597,6 +598,9 @@ func _finish_pounce() -> void:
 	_change_state(State.RECOVER)
 
 # ── 受击 / 死亡 ─────────────────────────────────────────────
+func counter_time_left() -> float:
+	return _recovery_duration - _state_timer if counter_open else 0.0
+
 func blade_reply() -> int:
 	return RiderImpact.Reply.LOW_CUT
 
@@ -608,6 +612,7 @@ func take_damage(amount: int, hit_pos: Vector2 = Vector2.ZERO) -> bool:
 	var answered := amount > 0 and counter_open
 	if answered:
 		counter_open = false
+		counter_answered.emit()
 		GameManager.on_boss_hit()
 		amount = roundi(amount * 1.25)
 	hp -= amount

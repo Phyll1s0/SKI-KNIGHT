@@ -57,6 +57,10 @@ func _ready() -> void:
 	_lay_post_snow()
 	_add_entry_valley_landmarks()
 	_setup_training_challenges()
+	if not GameManager.is_room_discovered(scene_file_path, "bell_shelter") and not GameManager.has_story_flag("boss1_defeated"):
+		var lesson := preload("res://scripts/ui/FirstBladeLesson.gd").new()
+		lesson.foe = $Enemy5
+		add_child(lesson)
 	$PostHouseRest.rested.connect(_deliver_last_post)
 
 func _deliver_last_post() -> void:
@@ -71,7 +75,7 @@ func _deliver_last_post() -> void:
 
 func _process(delta: float) -> void:
 	super._process(delta)
-	_frame_gorge_descent()
+	_frame_valley(delta)
 	_control_reward_cooldown = maxf(_control_reward_cooldown - delta, 0.0)
 	_strike_reward_cooldown = maxf(_strike_reward_cooldown - delta, 0.0)
 	_strike_feedback_cooldown = maxf(_strike_feedback_cooldown - delta, 0.0)
@@ -89,7 +93,7 @@ func _process(delta: float) -> void:
 		_control_active = false
 		_control_stage = 0
 
-func _frame_gorge_descent() -> void:
+func _frame_valley(delta: float) -> void:
 	if not is_instance_valid(_player): return
 	# Reveal the ice beyond the blind crest, then let the skier catch up with
 	# the camera. Preserve the upper ridge view when jumping onto it.
@@ -99,6 +103,13 @@ func _frame_gorge_descent() -> void:
 	# landing in frame until the skis actually rise above its lip.
 	var low_road := smoothstep(478, 561, at.y)
 	var camera: Camera2D = _player.get_node("Camera2D")
+	# Show the guard past the lip before asking for the brake. The pan
+	# belongs to the downhill approach, not the ridge or the return climb.
+	if at.x > 2340.0 and at.x < 3550.0:
+		var approach := smoothstep(2340, 2800, at.x) * (1.0 - smoothstep(2960, 3550, at.x))
+		var lead := 166.0 * approach * low_road * smoothstep(0, 265, _player.velocity.x)
+		camera.position = Vector2(move_toward(camera.position.x, lead, 360.0 * delta), 0.0)
+		return
 	camera.position = Vector2(135, clampf(755 - at.y, 0, 133)) * crest * low_road
 
 func get_rest_pacing_plan() -> Array[Dictionary]:
