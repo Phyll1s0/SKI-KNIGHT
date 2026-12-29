@@ -7,6 +7,7 @@ const MENU := "res://scenes/ui/MainMenu.tscn"
 
 var _pending: Array[String] = []
 var _banner: Control
+var _caption: Label
 var _title: Label
 var _seal: TextureRect
 var _elapsed := 0.0
@@ -30,18 +31,18 @@ func _build() -> void:
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_banner)
 	_banner.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_banner.size = Vector2(260, 80)
+	_banner.size = Vector2(260, 96)
 	_banner.draw.connect(_draw_banner)
-	_seal = Book.image(_banner, null, Rect2(10, 6, 68, 68))
+	_seal = Book.image(_banner, null, Rect2(10, 14, 68, 68))
 	_seal.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	Book.label(_banner, "成就解锁", Rect2(90, 9, 150, 24), 15, Book.INK.GOLD)
-	_title = Book.label(_banner, "", Rect2(88, 31, 164, 40), 26, Book.INK.IVORY)
+	_caption = Book.label(_banner, "成就解锁", Rect2(88, 8, 150, 36), 22, Book.INK.GOLD)
+	_title = Book.label(_banner, "", Rect2(88, 44, 152, 44), 28, Book.INK.IVORY)
 
 
 func _draw_banner() -> void:
 	_banner.draw_colored_polygon(PackedVector2Array([Vector2(12, 6), Vector2(258, 6),
-		Vector2(246, 40), Vector2(258, 74), Vector2(12, 74), Vector2(0, 40)]), Color("#071517ed"))
-	for y in [7, 73]:
+		Vector2(246, 48), Vector2(258, 90), Vector2(12, 90), Vector2(0, 48)]), Color("#071517ed"))
+	for y in [7, 89]:
 		Book.rule(_banner, Vector2(62, y), Vector2(246, y), Book.STITCH)
 
 

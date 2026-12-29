@@ -109,15 +109,19 @@ func _fit_slots() -> void:
 	$Slots.position = _leaf.position + Vector2(709, 198) * _leaf.scale
 
 func _preview_slot(n: int) -> void:
-	var record := SaveSystem.read_slot(n)
-	var area := str(record.get("current_scene", "")).get_file().get_basename()
+	var preview := SaveSystem.slot_preview(n)
+	var area: String = preview.area
+	_number.text = "%02d" % n
+	_place.text = "山脚小屋" if preview.label == "空白" else preview.label
+	_plate.visible = not area.is_empty()
+	if not _plate.visible:
+		_plate.texture = null
+		return
 	for i in Journey.ACTS.size():
 		if area in Journey.ACTS[i] and not area in Journey.VIEWS:
 			area = Journey.SPINE[i]
 			break
 	_plate.texture = load("res://assets/generated/backgrounds/" + Journey.VIEWS.get(area, "dawn_refuge.png"))
-	_number.text = "%02d" % n
-	_place.text = "山脚小屋" if not FileAccess.file_exists(SaveSystem.slot_path(n)) else SaveSystem.slot_label(n)
 	_plate.modulate.a = 0.6
 	_plate.create_tween().tween_property(_plate, "modulate:a", 1.0, 0.2)
 

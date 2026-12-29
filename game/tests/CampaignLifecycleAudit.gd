@@ -41,11 +41,14 @@ func _run() -> void:
 		var bytes := JSON.stringify(bad).to_utf8_buffer()
 		_expect(SaveSystem._replace_slot(bytes) == OK, "write malformed fixture")
 		_expect(SaveSystem.slot_label(5) == "无法读取", "invalid slot is not a journey")
+		menu._preview_slot(5)
+		_expect(not menu._plate.visible and menu._plate.texture == null, "no destination shown for unreadable slots")
 		menu._refresh_save_ui()
 		menu.continue_btn.pressed.emit()
 		_expect(GameManager.gold == 23 and not SceneManager.is_transitioning(), "reject a bad journey before changing live state")
 		_expect(FileAccess.get_file_as_bytes(SaveSystem.SAVE_PATH) == bytes, "failed continue preserves the file")
 		if SceneManager.is_transitioning(): break
+	_check_slot_art(menu)
 	SaveSystem.delete_save()
 	menu._open_slots()
 	menu.get_node("Slots").get_child(0).pressed.emit()
@@ -392,6 +395,24 @@ func _check_early_peak_camp() -> void:
 	var partial := SaveSystem.read_slot(5)
 	_expect(partial.gold == 28 and partial.story_flags.size() == 2 and partial.story_flags.get(third, false)
 		and SaveSystem._resume_route(partial).scene == PEAK, "mapping before a full save preserves just the earned lock")
+
+
+func _check_slot_art(menu) -> void:
+	const Journey := preload("res://scripts/systems/MountainJourney.gd")
+	var checkpoint := {"current_scene": PEAK, "respawn_scene": "res://scenes/maps/NorthTraverse.tscn"}
+	for stage in [0, 1, 2]:
+		checkpoint.evolution_count = stage
+		_expect(SaveSystem._write_slot(checkpoint), "stage a cross-region return")
+		var before := FileAccess.get_sha256(SaveSystem.SAVE_PATH)
+		SaveSystem.select_slot(1)
+		menu._preview_slot(5)
+		var area: String = ["GlacierMaze", "BlizzardHighlands", "NorthTraverse"][stage]
+		var view: String = ["GlacierMaze", "BlizzardHighlands", "IceCave"][stage]
+		_expect(menu._place.text.begins_with(GameManager.AREA_NAMES[area]) and menu._plate.visible
+			and menu._plate.texture.resource_path.get_file() == Journey.VIEWS[view], "camp artwork for " + area)
+		_expect(SaveSystem.active_slot == 1 and FileAccess.get_sha256(SaveSystem.slot_path(5)) == before,
+			"browsing another slot changes neither selection nor progress")
+		SaveSystem.select_slot(5)
 
 
 func _check_return_locks() -> void:
