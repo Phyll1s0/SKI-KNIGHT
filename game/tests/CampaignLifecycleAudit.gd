@@ -34,8 +34,19 @@ func _run() -> void:
 	_expect(menu.get_node("Slots").visible and menu.get_node("Slots").get_child_count()==6,"five save slots and a back command")
 	await _frames(3)
 	_check_menu_type(menu.get_node("Slots"), [menu._place, menu._number])
-	menu.get_node("Slots").get_child(4).pressed.emit()
-	_expect(SaveSystem.active_slot==5 and not menu.continue_btn.visible,"selecting an empty slot leaves Continue unavailable")
+	var slots := menu.get_node("Slots") as VBoxContainer
+	slots.get_child(4).grab_focus()
+	slots.get_child(5).pressed.emit()
+	_expect(SaveSystem.active_slot == 1 and not SceneManager.is_transitioning()
+		and menu.get_node("MainButtons/SlotBtn").has_focus(), "preview and back keep the original slot")
+	menu._open_slots()
+	# Simulate a sync into an empty slot while its page still says New Journey.
+	var late := JSON.stringify({"current_scene": CABIN, "gold": 29}).to_utf8_buffer()
+	_expect(SaveSystem.replace_file(SaveSystem.slot_path(5), late) == OK, "write arriving slot")
+	slots.get_child(4).pressed.emit()
+	_expect(SaveSystem.active_slot == 5 and not SceneManager.is_transitioning()
+		and menu.continue_btn.has_focus() and FileAccess.get_file_as_bytes(SaveSystem.SAVE_PATH) == late,
+		"a late file is never replaced by a stale empty button")
 	GameManager.gold = 23
 	for bad in [{}, {"gold": 78}, {"current_scene": CABIN, "equipment": []}, {"current_scene": "res://scenes/maps/Removed.tscn"}]:
 		var bytes := JSON.stringify(bad).to_utf8_buffer()
@@ -43,22 +54,28 @@ func _run() -> void:
 		_expect(SaveSystem.slot_label(5) == "无法读取", "invalid slot is not a journey")
 		menu._preview_slot(5)
 		_expect(not menu._plate.visible and menu._plate.texture == null, "no destination shown for unreadable slots")
-		menu._refresh_save_ui()
+		menu._open_slots()
+		slots.get_child(4).pressed.emit()
+		_expect(menu.continue_btn.has_focus() and not SceneManager.is_transitioning(),
+			"an unreadable slot never starts a fresh run")
 		menu.continue_btn.pressed.emit()
 		_expect(GameManager.gold == 23 and not SceneManager.is_transitioning(), "reject a bad journey before changing live state")
 		_expect(FileAccess.get_file_as_bytes(SaveSystem.SAVE_PATH) == bytes, "failed continue preserves the file")
 		if SceneManager.is_transitioning(): break
 	_check_slot_art(menu)
 	SaveSystem.delete_save()
-	menu._open_slots()
-	menu.get_node("Slots").get_child(0).pressed.emit()
 	var controls = menu.get_node("GamepadSettings")
 	controls.open_panel()
 	await _frames(4)
 	_expect(not get_tree().paused and controls.visible, "the gamepad guide does not freeze the main menu")
 	controls.close_panel()
 	var prelude := SoundManager._music
-	menu.start_btn.pressed.emit()
+	menu._open_slots()
+	slots.get_child(0).pressed.emit()
+	_expect(SaveSystem.active_slot == 1 and SceneManager.is_transitioning()
+		and not menu.main_buttons.visible, "one empty-slot press goes straight to the intro")
+	slots.get_child(2).pressed.emit()
+	_expect(SaveSystem.active_slot == 1, "a second press during the fade cannot switch journeys")
 	await _frames(110)
 	if not _at(INTRO): return
 	_expect(ResourceLoader.has_cached(CABIN), "the cabin is ready before the opening line fades")
@@ -122,8 +139,10 @@ func _run() -> void:
 		_expect(record.gold==slot*11,"slot %d retains its own journey"%slot)
 	SaveSystem.delete_save()
 	_expect(not SaveSystem.has_save(),"deleting slot five leaves slot one untouched")
-	SaveSystem.select_slot(1)
-	_expect(menu.continue_btn.has_focus() and not saved.is_empty(), "saved game defaults to Continue")
+	menu._open_slots()
+	menu.get_node("Slots").get_child(0).pressed.emit()
+	_expect(menu.continue_btn.has_focus() and not saved.is_empty() and SaveSystem.active_slot == 1
+		and not SceneManager.is_transitioning(), "saved game defaults to Continue")
 	_check_menu_type(menu.main_buttons, [menu.title_label, menu.subtitle])
 	menu.start_btn.pressed.emit()
 	_expect(menu.get_node("Overwrite/Keep").has_focus(), "overwrite defaults to Keep")
