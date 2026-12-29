@@ -36,12 +36,20 @@ func select_slot(slot: int) -> void:
 	prefs.save(SLOT_PREF)
 
 func slot_label(slot: int) -> String:
-	var path := slot_path(slot)
-	if not FileAccess.file_exists(path): return "空白"
+	return slot_preview(slot).label
+
+
+# The last room visited and the camp reached by Continue may be different.
+# Read once so the caption and illustration always describe the same journey.
+func slot_preview(slot: int) -> Dictionary:
+	if not FileAccess.file_exists(slot_path(slot)):
+		return {"area": "IntroCabin", "label": "空白"}
 	var data := read_slot(slot)
-	if not _can_resume(data): return "无法读取"
+	if not _can_resume(data):
+		return {"area": "", "label": "无法读取"}
 	var area := String(_resume_route(data).scene).get_file().get_basename()
-	return "%s · 等级 %d"%[GameManager.AREA_NAMES.get(area,"山中"),_saved_level(data)]
+	var label := "%s · 等级 %d" % [GameManager.AREA_NAMES.get(area, "山中"), _saved_level(data)]
+	return {"area": area, "label": label}
 
 
 # Accept 0/1 as well as Boolean switches. Never let a
