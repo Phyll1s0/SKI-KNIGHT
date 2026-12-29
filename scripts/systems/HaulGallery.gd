@@ -48,9 +48,31 @@ func build(map: Node2D, definitions: Array[Dictionary], inner_door: Vector2) -> 
 	Patch.place(self, rider, roof, 2890, 620, Patch.ICE, true)
 	Patch.place(self, rider, head, 3230, 580, Patch.ICE, true)
 	Patch.place(self, rider, run, 2090, 480, Patch.ICE, true)
-	for segment in [[bridge,Span.TIMBER],[roof,Span.PRISM],[head,Span.GRANITE],
-			[run,Span.ICE],[lip,Span.MOON],[apron,Span.ICE],[step,Span.TRESTLE],[loft,Span.PRISM]]:
-		Span.span(self,segment[1],segment[0],ground,-5)
+	# The lower track drops away under the sled way. One full-width
+	# arch would flatten the lamp and stretch its posts at the shallow lip.
+	Span.span(self, Span.TIMBER, bridge.slice(0, 3), ground, -5, false, false, true)
+	Span.span(self, Span.TIMBER, bridge.slice(2, 4), ground, -5, true, true, true)
+	Span.span(self, Span.TIMBER, bridge.slice(3), ground, -5, false, true)
+	Span.span(self, Span.PRISM, roof, ground)
+	Span.span(self, Span.ICE, apron, ground)
+	# The moon gallery has a central foot as well as two end posts.
+	# Join the shelves inside the openings between the columns.
+	var bank := ground.slice(0, 2)
+	bank.append(_foot(ground, 510))
+	bank.append_array(bridge)
+	bank.append_array(roof)
+	bank.append_array(ground.slice(12))
+	# Inset the paired granite toes from the ice window's thin lip.
+	var cap := head.duplicate()
+	cap.insert(2, _foot(head, 2950))
+	Span.span(self, Span.GRANITE, cap.slice(0, 3), bank, -5, false, false, true)
+	Span.span(self, Span.GRANITE, cap.slice(2), bank, -5, true, true)
+	Span.span(self, Span.ICE, run, bank)
+	Span.span(self, Span.MOON, lip, bank)
+	# These narrow ledges rise more than 500 px above the basket.
+	var bed := func(at: Vector2) -> Vector2: return _foot(ground, at.x)
+	Span.pier(self, Span.FOUNDRY, step, 4115, 520, bed)
+	Span.pier(self, Span.ICE, loft, 4426, 750, bed)
 	for at in [bridge[-1],_foot(head,2650),_foot(run,1570),_foot(step,4150)]:
 		var flag := Flag.new()
 		flag.position = at
