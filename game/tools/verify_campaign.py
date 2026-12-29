@@ -28,7 +28,7 @@ SUITES = {
              "TraverseNetwork", "SideContour", "Canopy", "WaterSteps", "KiteLofts", "OreStair", "StarReflections",
              "InstrumentPass", "OrchardDraft", "TideBalance", "ThreadShuttle", "ReedBreath", "WindWall",
              "LastLantern", "GlassRun", "CrosswindMill", "AfterimagePool",
-             "SurveyRolls", "SurveyPaper", "SpineWeave", "SpineAccess", "ReturnTrain", "FastView", "ShiftCage", "OuterReturns", "FoldedPass", "DriveRelay", *SWITCHBACKS),
+             "SurveyRolls", "SurveyPaper", "SpineWeave", "SpineAccess", "RidgeBerth", "ReturnTrain", "FastView", "ShiftCage", "OuterReturns", "FoldedPass", "DriveRelay", *SWITCHBACKS),
     "animation": ("VisualAudio", "Blade", "EnemyState", "RiderRecovery", "LatePatrol",
                   "RegionalRoster", "BodyContact", "AlpineDuel", "FoundryCombat", "Workshop", "MotionContinuity", "FastView"),
 }
@@ -165,7 +165,7 @@ def main():
                            "StarReflectionsAudit", "InstrumentPassAudit", "OrchardDraftAudit", "TideBalanceAudit",
                            "ThreadShuttleAudit", "ReedBreathAudit", "WindWallAudit",
                            "LastLanternAudit", "GlassRunAudit", "CrosswindMillAudit", "AfterimagePoolAudit", "ShiftCageAudit", "OuterReturnsAudit",
-                           "FoldedPassAudit", "DriveRelayAudit", "DoorstepAudit", *SWITCHBACK_RATES):
+                           "FoldedPassAudit", "DriveRelayAudit", "DoorstepAudit", "RidgeBerthAudit", *SWITCHBACK_RATES):
                 rates = (60, 8, 120)
             elif label.startswith(("CourseRunAudit", "PostRunAudit", "FoothillSnowAudit", "UpperSnowfieldsAudit",
                                    "GallerySnowAudit", "CanopyAudit")):

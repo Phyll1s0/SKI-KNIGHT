@@ -105,14 +105,17 @@ func _ready() -> void:
 	if not is_instance_valid(active):
 		_player.travel_rescue_passage($DefaultSpawn.position)
 		_refresh_room_membership()
-	# The white corridor opens onto a slope. A cold load skips the
-	# passage finish, so stop only at its doorstep until the rider steers.
-	if SceneManager.get_spawn_point_name() == SceneManager.SAVE_RESPAWN_POINT \
-			and is_instance_valid(active) and active.route.id == "moon_eye" \
-			and GameManager.has_story_flag("home_reflection") and active.gates.has("drift_quiet"):
-		var door: Node2D = active.gates.drift_quiet
-		if door.global_position.distance_to(_player.global_position) <= 90.0:
-			_player.hold_at_station()
+	# A saved berth skips the passage animation and its arrival brake.
+	if SceneManager.get_spawn_point_name() == SceneManager.SAVE_RESPAWN_POINT and is_instance_valid(active):
+		for gate in active.gates.values():
+			var gap: Vector2 = _player.global_position - gate.global_position
+			var at_sill := absf(gap.x) <= 2.0 and absf(gap.y + 24.0) <= 8.0
+			# Keep the wider tolerance for existing mirror-room saves.
+			var mirror: bool = active.route.id == "moon_eye" and gate.connection.target == "drift_quiet" \
+					and GameManager.has_story_flag("home_reflection") and gap.length() <= 90.0
+			if mirror or (at_sill and gate.visible and not gate.locked() and _paired_door(gate.connection, false)):
+				_player.hold_at_station()
+				break
 	_adjust_view()
 	if encounter_chapter == 4:
 		add_child(preload("res://scripts/patrol/PitLamp.gd").new())
@@ -287,6 +290,19 @@ func _leaving(forward: bool) -> String:
 	return "res://scenes/maps/%s.tscn" % next
 
 
+# A downhill shortcut or a coach can end without a door on the other side.
+# Count an arrival latch only on a real crossing, before its flag is written.
+func _paired_door(step: Dictionary, crossing: bool) -> bool:
+	if not book.routes.has(step.target) or step.has("tram") or step.has("coach"):
+		return false
+	var far: Dictionary = book.routes[step.target]
+	for back in far.ports:
+		if back.target == active.route.id and step.peer.distance_to(far.origin + back.place) < 2.0:
+			return back.lock.is_empty() or GameManager.has_story_flag(back.lock) \
+					or (crossing and step.get("unlatch", "") == back.lock)
+	return false
+
+
 func depart(gate: Door) -> void:
 	var step: Dictionary = gate.connection
 	var to: String = step.target
@@ -304,7 +320,8 @@ func depart(gate: Door) -> void:
 		var spawn := "DefaultSpawn" if glacier else "SurveyLinkReturn"
 		SceneManager.go_to(_leaving(upward), spawn, glacier)
 		return
-	if not _player.enter_depth_passage(gate.global_position, step.peer + Vector2.UP * 26.5, gate.carriage):
+	if not _player.enter_depth_passage(gate.global_position, step.peer + Vector2.UP * 26.5,
+			gate.carriage, _paired_door(step, true)):
 		return
 	arrived_from = active.route.id
 	if step.has("unlatch"):
