@@ -52,7 +52,7 @@ func _initialize() -> void:
 	var icon := load(_import_path("res://assets/trail.png")) as Texture2D
 	if not icon or icon.get_width() != icon.get_height() or icon.get_width() < 256:
 		failures.append("Expected a square runtime icon")
-	for directory in ["tests", "tools", "build", "docs", "images"]:
+	for directory in ["tests", "tools", "build", "docs", "images", "game"]:
 		if DirAccess.dir_exists_absolute("res://" + directory):
 			failures.append("Development directory: " + directory)
 	for file in [".trail-lab.cfg", "override.cfg", "AGENTS.md", "todolist.txt", "image.png", "image.png.import"]:

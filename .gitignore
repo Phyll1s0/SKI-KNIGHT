@@ -4,6 +4,9 @@
 *.swo
 *~
 
+# An older checkout can leave private art, builds and local settings here.
+/game/
+
 # Machine-local QA unlock (never bundle this in releases)
 /.trail-lab.cfg
 /override.cfg

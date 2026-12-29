@@ -321,6 +321,8 @@ The menu and exploration cues combine [VCSL](https://github.com/sgossner/VCSL) i
 
 [`project.godot`](project.godot) is at the repository root. Open the project here and run commands from this directory.
 
+**Updating an older checkout?** After pulling, check any leftover `game/` directory for local artwork, settings and exports. Back it up outside the project before opening Godot. If you keep it in place, add an empty `game/.gdignore` so the editor skips it. Open the root `project.godot` to resume work.
+
 - [Scenes](scenes) and [scripts](scripts) define the [maps](scenes/maps), [switchbacks](scripts/patrol), [player](scripts/player) and [interface](scripts/ui).
 - [Autoloads](autoload) handle saves, input, travel and sound. [Assets](assets) contains in-game art and audio. [Images](images) contains the gallery above and the [knight portrait](images/knight-portrait.png).
 - [Tests](tests) contains headless scenes. [Tools](tools) includes the [campaign runner](tools/verify_campaign.py) and export checks.
