@@ -245,6 +245,36 @@ func position(edge: Dictionary, i: int, along := 0.5) -> Vector2:
 	return edge.sections[i].get("landing", base(edge, i))
 
 
+# The live slope and a map of an unloaded hill need the same post positions.
+func flag_positions(route: Dictionary, section: int) -> PackedVector2Array:
+	var posts := PackedVector2Array()
+	var count := 3 if route.sections[section].act == POSTS else 2
+	for j in count:
+		posts.append(course_mark(route, section, 0.24 + (0.52 * j) / (count - 1)))
+	return posts
+
+
+# Flags and their timing checks share a real foot. Keep a racing gate out
+# of a doorway, but don't move a marker on a separate road below a bridge.
+func course_mark(route: Dictionary, i: int, along: float) -> Vector2:
+	var at := base(route, i, along)
+	for features in [route.ports, route.stops]:
+		for item in features:
+			var delta: Vector2 = at - item.place
+			if absf(delta.y) > 130 or absf(delta.x) > 192:
+				continue
+			var side := -1.0 if delta.x < 0 else 1.0
+			at = Land.foot(route.ground, item.place.x + side * 238.0)
+	# A climb bell has an upright left of the hook. Move the lamp or wind
+	# streamer, never the takeoff or a timed pair of racing gates.
+	var section: Dictionary = route.sections[i]
+	if section.has("rise") and section.act in [TORCH, HEADWIND]:
+		var hook: float = section.start + section.rise.x
+		if absf(at.x - hook) < 218.0:
+			at = Land.foot(route.ground, hook + (-290.0 if at.x < hook else 242.0))
+	return at
+
+
 static func support(route: Dictionary, at: Vector2) -> PackedVector2Array:
 	for shelf in route.decks:
 		var rim: PackedVector2Array = shelf.surface

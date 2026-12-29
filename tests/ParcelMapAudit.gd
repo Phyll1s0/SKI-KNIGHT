@@ -195,14 +195,20 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 		_fail(id + " missing parcel")
 		return
 	var first: Dictionary = stamps[0]
-	_expect(not first.done and not first.waiting and chart.center(id) == at, id + " visit counts as delivery")
+	_expect(not first.done and not first.waiting, id + " visit counts as delivery")
 	if id == "heel_brake":
-		_expect("松闸" in Ink.caption(first), "unreleased drum")
+		_expect("松闸" in Ink.caption(first) and first.targets.is_empty()
+				and not chart.center(id).is_finite(), "unseen handbrake got a pin on the lower rack")
+		await _unwind(map, room, chart)
+	_expect(chart.center(id) == at, id + " a usable rack should be marked")
 	GameManager.set_story_flag(post.part)
 	var ink = map.active.get_node_or_null("ParcelTracks")
 	_expect(ink and ink.found and not ink.marks.any(func(m): return ink.highlighted(m)), label + " kept empty route")
 	var seen: Dictionary = GameManager.sighted_places[scene].duplicate()
-	GameManager.sighted_places[scene] = {first.stamp:true}
+	# Old or damaged stamps on the same sheet cannot send a skier to a
+	# bogus coordinate. This also applies to a legacy fully visible room.
+	GameManager.sighted_places[scene] = {first.stamp:true, "work/%s:12:17" % post.service:true,
+			"work/%s_0:12:17" % post.service:true, "work/%s:999999999999999999999999:5" % post.service:true}
 	_expect(chart.known(id)[0].waiting and not chart.center(id).is_finite(),
 			id + " sent the skier to an empty rack before visiting the work site")
 	GameManager.sighted_places[scene] = seen
@@ -210,7 +216,7 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 		var slip := chart.known(id)[0]
 		_expect(slip.targets.is_empty() and not chart.center(id).is_finite() and "接矿车" in Ink.caption(slip),
 				"scale without cart")
-		GameManager.set_story_flag("cart_chain")
+		await _cart_trip(map, room, chart, targets[0])
 	var snapshot := SaveSystem.capture_progress().duplicate(true)
 	GameManager.restore_chart({})
 	_expect(chart.known(id).is_empty(), id + " leaked onto blank page")
@@ -232,18 +238,7 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 		await _frames(4)
 		var before := GameManager.story_flags.duplicate()
 		for i in 4:
-			for down in [true, false]:
-				var event: InputEvent
-				if i % 2 == 0:
-					event = InputEventKey.new()
-					event.keycode = KEY_F
-					event.physical_keycode = KEY_F
-				else:
-					event = InputEventJoypadButton.new()
-					event.button_index = JOY_BUTTON_X
-				event.pressed = down
-				get_viewport().push_input(event, true)
-				await _frames(2)
+			await _follow(i % 2 == 1)
 			_expect(full.is_open() and full._arrival == pending.targets[i % 3], "keyboard and pad follow the same flags")
 		_expect(before == GameManager.story_flags, "inspecting a flag cannot cross it")
 		full.close_map()
@@ -261,4 +256,84 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 	GameManager.set_story_flag(post.part)
 	var sent := chart.known(id)[0]
 	_expect(sent.done and not sent.waiting and "村口" in Ink.caption(sent), id + " no confirmation")
+	var empty: Array[Dictionary] = []
+	chart.add_markers(empty, id, -at, 1, FRAME, true)
+	_expect(sent.targets.is_empty() and empty.is_empty() and not chart.center(id).is_finite(),
+			id + " an empty shelf stayed marked after delivery")
 	stations += 1
+
+
+func _follow(pad: bool) -> void:
+	for down in [true, false]:
+		var event: InputEvent
+		if pad:
+			event = InputEventJoypadButton.new()
+			event.button_index = JOY_BUTTON_X
+		else:
+			event = InputEventKey.new()
+			event.keycode = KEY_F
+			event.physical_keycode = KEY_F
+		event.pressed = down
+		get_viewport().push_input(event, true)
+		await _frames(2)
+
+
+func _unwind(map, room: Dictionary, chart: Chart) -> void:
+	var brake: Vector2 = map.active.marks.sled_drum_free.global_position
+	await _visit(map, room, brake - room.origin)
+	_expect(chart.encounter(map, room.id) and not chart.encounter(map, room.id), "brake visit")
+	_expect(chart.center(room.id) == brake, "handbrake drawn on the wrong floor")
+	var full: FullMap = map.get_node("HUD/Minimap/FullMap")
+	full.open_map()
+	await _frames(4)
+	await _follow(false)
+	_expect(full.is_open() and full._arrival == brake and not GameManager.has_story_flag("sled_drum_free"),
+			"locating the brake should not release it")
+	full.close_map()
+	await _frames(5)
+	await _tap(KEY_F)
+	_hold([KEY_S])
+	await _frames(92)
+	_expect(GameManager.has_story_flag("sled_drum_free"), "could not release the drum on skis")
+	await _visit(map, room, room.parcel.seat)
+
+
+func _cart_trip(map, room: Dictionary, chart: Chart, scale: Vector2) -> void:
+	var hall: Dictionary = map.book.routes.sorting_gate
+	var stop: Dictionary = hall.stops.filter(func(t): return t.flag == "cart_chain")[0]
+	var seat := Book.stop_seat(hall, stop).origin
+	var floor_pos := Book.Land.foot(Book.support(hall, seat), seat.x)
+	var scene: String = map.scene_file_path
+	await _visit(map, hall, floor_pos)
+	GameManager.chart_ground(scene, hall.id, hall.origin + seat)
+	_expect(not chart.known(room.id)[0].has("destination"), "cart seen through the lens")
+	_expect(chart.encounter(map, hall.id) and not chart.encounter(map, hall.id), "cart visit")
+	var hitch: Vector2 = map.active.marks.cart_chain.global_position
+	_expect(chart.center(hall.id) == hitch, "cart stamp does not match its hitch")
+	await _visit(map, room, room.parcel.seat)
+	var full: FullMap = map.get_node("HUD/Minimap/FullMap")
+	full.open_map()
+	await _frames(4)
+	var flags := GameManager.story_flags.duplicate()
+	GameManager.mark_destination("ChimeFault", hall.id)
+	await _follow(true)
+	_expect(full.is_open() and full._selected_room_id == hall.id and full._arrival == hitch
+			and GameManager.current_room_id == room.id, "map did not preview the hitch in the other room")
+	await _tap(KEY_TAB)
+	_expect(full._selected_room_id == room.id and GameManager.atlas_room == hall.id
+			and flags == GameManager.story_flags, "preview changed the pin or the job")
+	full.close_map()
+	_hold([KEY_S])
+	await _visit(map, hall, floor_pos)
+	await _frames(8)
+	await _tap(KEY_F)
+	_hold([KEY_S])
+	await _frames(10)
+	_expect(GameManager.has_story_flag("cart_chain") and not chart.center(hall.id).is_finite(), "empty hitch")
+	full.open_map()
+	await _frames(4)
+	await _follow(false)
+	_expect(full._selected_room_id == room.id and full._arrival == room.origin + scale
+			and GameManager.current_room_id == hall.id, "could not look back from the cart to the scale")
+	full.close_map()
+	await _visit(map, room, room.parcel.seat)

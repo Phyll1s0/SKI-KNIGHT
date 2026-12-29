@@ -5,6 +5,7 @@ extends RefCounted
 const Print := preload("res://scripts/patrol/Afterlight.gd")
 const Art := Print.Art
 const Goods := Print.Goods
+const Timber := preload("res://scripts/patrol/Timber.gd")
 const Parcel := preload("res://scripts/ui/ParcelInk.gd")
 const Fitting := preload("res://scripts/ui/FittingInk.gd")
 const Survey := preload("res://scripts/ui/TerrainSurvey.gd")
@@ -49,8 +50,10 @@ func collect(map: Node) -> void:
 		_trace_runs(room, plan.runs)
 	for room in map.book.routes.values():
 		if room.has("parcel"):
-			var stamp: Array[Dictionary] = [Parcel.site(room)]
-			_sites[room.id] = stamp
+			var slip := Parcel.site(room, map.book)
+			_register(slip)
+			if slip.has("cart"):
+				_register(slip.cart)
 			_trace_runs(room, room.parcel.runs)
 		elif room.has("switchback"):
 			var turn: Dictionary = room.switchback
@@ -61,6 +64,13 @@ func collect(map: Node) -> void:
 				runs.append(edge)
 			_trace_runs(room, runs)
 		Fitting.route_stops(room, _sites)
+
+
+func _register(site: Dictionary) -> void:
+	if not _sites.has(site.room):
+		var sites: Array[Dictionary] = []
+		_sites[site.room] = sites
+	_sites[site.room].append(site)
 
 
 func _trace_runs(room: Dictionary, runs: Array) -> void:
@@ -118,6 +128,11 @@ func known(id: String) -> Array[Dictionary]:
 		return result
 	var seen: Dictionary = GameManager.sighted_places.get(_scene, {})
 	for site in _sites[id]:
+		if site.has("transfer"):
+			var trip := Parcel.transfer(_scene, site, seen)
+			if not trip.is_empty() and GameManager.chart_shows(_scene, id, site.pos):
+				result.append(trip)
+			continue
 		var done := _done(site)
 		# A carried piece marks its known destination until fitted. Keep
 		# the visit in the slot, never a second copy of the inventory.
@@ -136,6 +151,8 @@ func known(id: String) -> Array[Dictionary]:
 func add_stops(stops: Dictionary) -> void:
 	for id: String in _sites:
 		var sites := known(id)
+		# A return caption in the empty hall belongs to the scale, not the hall.
+		sites = sites.filter(func(s): return not (s.has("transfer") and s.has("destination")))
 		if sites.is_empty():
 			continue
 		# The station may also carry a service icon or a bookmark.
@@ -219,7 +236,13 @@ static func symbol(canvas: Control, site: Dictionary, p: Vector2, diameter: floa
 	canvas.draw_circle(p, radius, ink, false, 1.35, true)
 	var crop: Rect2
 	var sheet: Texture2D = Art.SHEET
-	if site.has("part"):
+	if site.has("show_brake"):
+		crop = Timber.CUTS[Timber.BRAKE]
+		sheet = Timber.SHEET
+	elif site.has("transfer"):
+		crop = Goods.DETAIL[Goods.CART]
+		sheet = Goods.IMAGE
+	elif site.has("part"):
 		crop = site.icon.region
 		sheet = site.icon.atlas
 	elif site.has("parcel") or site.tool:
@@ -256,7 +279,7 @@ func caption(canvas: Control, font: Font, id: String, start: Vector2) -> Array[D
 	var links: Array[Dictionary] = []
 	for site in known(id):
 		var title: String
-		if site.has("part"):
+		if site.has("part") or site.has("transfer"):
 			title = site.label
 		elif site.has("parcel"):
 			title = Parcel.caption(site)
@@ -270,9 +293,9 @@ func caption(canvas: Control, font: Font, id: String, start: Vector2) -> Array[D
 		# The caption and the stamp use identical coordinates. In particular
 		# a receipt with no visited work site must have no clickable address.
 		var points := _points(site)
-		if not site.done and not points.is_empty():
+		if not site.done and (not points.is_empty() or site.has("destination")):
 			var rect := Rect2(start - Vector2(6, 32), Vector2(54 + width, 47))
-			links.append({"room":id, "rect":rect, "points":points})
+			links.append({"room":id, "rect":rect, "points":points, "destination":site.get("destination", {})})
 			var tint := Water if site.tool else Gold
 			var base := at + Vector2(0, 8)
 			canvas.draw_line(base, base + Vector2(width, 0), Color(tint, 0.7), 1.4, true)

@@ -708,8 +708,18 @@ func _focus_site(links: Array[Dictionary]) -> bool:
 		return false
 	var points := PackedVector2Array()
 	for link in links:
-		if link.room == _selected_room_id:
-			points.append_array(link.points)
+		if link.room != _selected_room_id:
+			continue
+		var stop: Dictionary = link.get("destination", {})
+		if not stop.is_empty():
+			# Preview a known job in another room without moving the skier or pin.
+			if not GameManager.chart_shows(_scene_path, stop.room, stop.pos) or not select_room(stop.room):
+				return false
+			_arrival = stop.pos
+			_hover = ""
+			_hover_mouth = Vector2.INF
+			return true
+		points.append_array(link.points)
 	if points.is_empty():
 		return false
 	# E.g. cycle through the flags still standing on the last ridge.

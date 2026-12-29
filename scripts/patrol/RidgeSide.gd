@@ -716,10 +716,9 @@ func _paint_bend(i: int) -> void:
 			else:
 				Patch.place(self, rider, ground, seg.strip, District.LENGTH[kind], kind)
 		Book.CARVE, Book.POSTS, Book.RUSH, Book.GLIDE:
-			var count := 3 if action == Book.POSTS else 2
-			for j in count:
-				var along := 0.24 + (0.52 * j) / (count - 1)
-				var at := _course_mark(i, along)
+			var posts := book.flag_positions(route, i)
+			for j in posts.size():
+				var at := posts[j]
 				if seg.has("rise") and absf(at.x - seg.start - seg.rise.x) < 218.0:
 					continue
 				var post := Flag.new()
@@ -732,7 +731,7 @@ func _paint_bend(i: int) -> void:
 				activities.append({"kind": "flag", "pos": at, "obj": post, "speed": limit, "last": INF})
 				if seg.has("signal"):
 					activities[-1].speed = seg.pace
-					_hook_signal(activities[-1],seg.signal,j,count)
+					_hook_signal(activities[-1],seg.signal,j,posts.size())
 		Book.FIR, Book.DIVE, Book.CREST:
 			for u: float in [0.22, 0.74] if action == Book.DIVE else [0.46]:
 				var at := _foot(ground, seg.jump_mark) if seg.has("jump_mark") else _timber_foot(i, u)
@@ -751,7 +750,7 @@ func _paint_bend(i: int) -> void:
 				activities.append({"kind": "log", "pos": at, "obj": obstacle, "down": false})
 		Book.SHEPHERD, Book.HANDOFF:
 			if book.chapter > 1:
-				_region_feature(_course_mark(i, 0.5), true, side)
+				_region_feature(book.course_mark(route, i, 0.5), true, side)
 				_decorate(i)
 				return
 			var lever := preload("res://scripts/patrol/TowRelease.gd").new()
@@ -761,7 +760,7 @@ func _paint_bend(i: int) -> void:
 			activities.append({"kind": "chock", "pos": mid, "obj": lever})
 		Book.TORCH:
 			for u: float in [0.29, 0.76]:
-				var at := _course_mark(i, u)
+				var at := book.course_mark(route, i, u)
 				var lantern := _lantern(at.x, 141)
 				lamps.append(lantern)
 				activities.append({"kind": "light", "pos": at, "obj": lantern, "down": false})
@@ -772,7 +771,7 @@ func _paint_bend(i: int) -> void:
 			var pennants: Array[Node2D] = []
 			var stations := [0.21, 0.61, 0.98] if seg.shape == Land.QUARRY else [0.24, 0.52, 0.8]
 			for u: float in stations:
-				var at := _course_mark(i, u)
+				var at := book.course_mark(route, i, u)
 				var silk := Flag.new()
 				silk.position = at
 				silk.scale.x = -side
@@ -885,27 +884,6 @@ func _fit_pennant(marker: Node2D, at: Vector2, mast_scale := 1.0) -> void:
 	var ratio := minf(1.0, _headroom(at) / (81.0 * mast_scale))
 	# Keep a readable strip of cloth even on the shortest post.
 	marker.scale *= Vector2(maxf(0.70 / mast_scale, ratio), ratio)
-
-
-# Flags and their timing checks share a real foot. Keep a racing gate out
-# of a doorway, but don't move a marker on a separate road below a bridge.
-func _course_mark(i: int, along: float) -> Vector2:
-	var at := book.base(route, i, along)
-	for features in [route.ports, route.stops]:
-		for item in features:
-			var delta: Vector2 = at - item.place
-			if absf(delta.y) > 130 or absf(delta.x) > 192:
-				continue
-			var side := -1.0 if delta.x < 0 else 1.0
-			at = _foot(ground, item.place.x + side * 238.0)
-	# A climb bell has an upright left of the hook. Move the lamp or wind
-	# streamer, never the takeoff or a timed pair of racing gates.
-	var section: Dictionary = route.sections[i]
-	if section.has("rise") and section.act in [Book.TORCH, Book.HEADWIND]:
-		var hook: float = section.start + section.rise.x
-		if absf(at.x - hook) < 218.0:
-			at = _foot(ground, hook + (-290.0 if at.x < hook else 242.0))
-	return at
 
 
 # A hop over a fallen spruce should not secretly become a 300 px fall.
