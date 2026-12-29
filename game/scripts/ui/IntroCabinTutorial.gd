@@ -7,6 +7,7 @@ var outdoors := false
 var _elapsed := 0.0
 var _action := ""
 var _tried := {}
+@onready var _bench := get_parent().get_node_or_null("LogBench") as Node2D
 @onready var rider: CharacterBody2D = get_parent().get_node("Player")
 
 func _ready() -> void:
@@ -47,9 +48,11 @@ func _lesson(at: Vector2) -> String:
 		if at.x > 270 and at.x < 579 and not _tried.has("jump") and absf(rider.velocity.x) < 165:
 			return "jump"
 		return ""
-	if at.x < -85 and rider.velocity.x > 175 and not _tried.has("brake"):
+	# Leave time to recognise the key before the near edge of the woodpile.
+	var takeoff := minf(-85.0, _bench.position.x - 0.9 * rider.velocity.x)
+	if at.x < takeoff and rider.velocity.x > 175 and not _tried.has("brake"):
 		return "brake"
-	if at.x >= -85 and at.x < 270 and not _tried.has("jump"):
+	if at.x >= takeoff and at.x < 270 and not _tried.has("jump"):
 		return "jump"
 	if at.x >= 630 and at.x <= 831 and at.y < 515 and not GameManager.has_story_flag("first_village_chime"):
 		return "attack"

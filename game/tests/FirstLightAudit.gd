@@ -11,7 +11,13 @@ func _run() -> void:
 	_expect(rider.position.x < -900, "the cabin opens onto the west shelf")
 	_hold([KEY_D])
 	await _frames(54)
-	_expect(InteractionFocus.idle_caption == "刹车", "brake on the descent")
+	var prompt := InteractionFocus.caption
+	_expect(prompt.visible and prompt.text == "刹车", "brake on the descent")
+	for frame in 64:
+		if rider.position.x >= -260.0: break
+		await _frames(1)
+	_expect(rider.position.x < -220.0 and prompt.visible and prompt.text == "跳跃"
+		and prompt.binding == KeybindManager.get_prompt_text("jump"), "see the jump key before the stall")
 	await _stop_at(0)
 	_expect(InteractionFocus.idle_caption == "跳跃", "jump at the woodpile")
 	for x in [212, 552]:
@@ -50,12 +56,17 @@ func _run() -> void:
 		_expect(hook.x > last_hook + 44.0 and hook.x < 6560 and absf(hook.y - 332.5) < 2.0,
 				"the sorting rack has four spaced hooks: " + str(hook))
 		last_hook = hook.x
+	var saved := 0
 	var seen := 0
 	var previous := GameManager.player_hp
 	_hold([KEY_D])
 	for frame in 2400:
 		await _frames(1)
 		if rider.position.x > 4740: break
+		var cue := InteractionFocus.caption
+		if cue.visible and cue.text == "已存档" and rider.position.x < 1400.0:
+			saved += 1
+			_expect(cue.binding.is_empty(), "do not offer rest while leaving the camp")
 		var center := cam.get_screen_center_position()
 		var half := cam.get_viewport_rect().size / (cam.zoom * 2.0)
 		var distance := (trap.position - center).abs()
@@ -67,6 +78,7 @@ func _run() -> void:
 			break
 		previous = GameManager.player_hp
 	_hold([])
+	_expect(saved >= 60 and saved <= 85, "read the save on a fast pass: " + str(saved))
 	_expect(previous - GameManager.player_hp == trap.damage, "the no-jump line still catches the rime")
 	var lead := seen - 1 # Don't count the tick on which damage landed.
 	_expect(lead >= 60, "one second to read the ice before contact: " + str(lead))
