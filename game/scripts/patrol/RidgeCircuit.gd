@@ -343,7 +343,8 @@ func survey_routes(paper) -> void:
 		for pair in path.lifts:
 			rows.append([path.origin + pair[0], path.origin + pair[1], true])
 		for pair in path.drafts:
-			paper.drafts.append(PackedVector2Array([path.origin + pair[0], path.origin + pair[1]]))
+			paper.add_draft(PackedVector2Array([path.origin + pair[0], path.origin + pair[1]]),
+				pair[2] if pair.size() > 2 else "")
 		paper.runs[path.id] = rows
 	if is_instance_valid(active):
 		for child in active.get_children():

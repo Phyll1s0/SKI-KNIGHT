@@ -693,6 +693,7 @@ func _vent_melt_shaft() -> void:
 	shaft.landing_drift = 148
 	add_child(shaft)
 	shaft.mark_launch(Vector2(1426, 780))
+	$HUD/Minimap.refresh()
 
 func _on_dark_ambush_trigger_body_entered(body: Node) -> void:
 	if not body.is_in_group("player"):

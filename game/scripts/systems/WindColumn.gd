@@ -39,8 +39,8 @@ func mark_launch(world_foot: Vector2) -> void:
 
 func survey_draft() -> PackedVector2Array:
 	var half: float = $CollisionShape2D.shape.size.y * 0.5
-	var drift := absf(lift_speed) * 0.20
-	return PackedVector2Array([global_position + Vector2.DOWN*half, global_position + Vector2.UP*(half+drift)])
+	# Report the actual opening. The chimney and vane well have scaled shafts.
+	return PackedVector2Array([to_global(Vector2.DOWN * half), to_global(Vector2.UP * half)])
 
 func _physics_process(delta: float) -> void:
 	for body in _bodies.keys():

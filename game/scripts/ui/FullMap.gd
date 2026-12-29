@@ -599,7 +599,7 @@ func _draw_survey(room: Dictionary, magnification: float) -> void:
 	var offset := size*Vector2(0.5,0.54)-center*scale+_pan
 	var plot := Rect2(Vector2.ZERO,size)
 	var known := _get_discovered_rooms()
-	var trails := INK.terrain(_map_canvas,_survey,offset,scale,plot,_scene_path)
+	var trails := INK.terrain(_map_canvas, _survey, offset, scale, plot, _scene_path, _active_filter == MapFilter.ALL)
 	var markers: Array[Dictionary] = []
 	if _active_filter == MapFilter.ALL:
 		markers = _survey_markers(known, offset, scale, plot)
