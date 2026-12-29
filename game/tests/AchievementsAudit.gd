@@ -276,6 +276,17 @@ func _check_ride() -> void:
 	chart.show()
 	_expect(notice._title.get_theme_font("font") == Ink.PRINT_FACE
 			and notice._banner.get_global_rect().encloses(notice._title.get_global_rect()), "medal caption in print")
+	var caption: Label = notice._caption
+	var title: Label = notice._title
+	var px := title.get_theme_font_size("font_size")
+	_expect(caption.get_theme_font("font") == Ink.PRINT_FACE and caption.get_theme_font_size("font_size") >= 22
+		and px >= 26, "two readable sizes in the corner")
+	_expect(notice._banner.get_global_rect().encloses(caption.get_global_rect())
+		and not caption.get_rect().intersects(title.get_rect()), "announcement above the medal name %s %s" % [
+		caption.get_rect(), title.get_rect()])
+	for medal in Achievements.MEDALS:
+		var width := Ink.PRINT_FACE.get_string_size(medal[1], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		_expect(title.position.x + width <= 240.0, "medal text clear of the ribbon cut " + medal[0])
 	var age: float = notice._elapsed
 	await _frames(15)
 	_expect(not notice.visible and notice._elapsed == age, "a medal pauses behind the pocket map")

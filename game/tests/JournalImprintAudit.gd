@@ -105,6 +105,11 @@ func _check_margin(map: Node) -> void:
 		and toast.effect_label.get_theme_font("font") == SceneManager.get_ui_font(), "pickup and effect in print")
 	_expect(box.encloses(toast.item_name_label.get_global_rect()) and box.encloses(toast.effect_label.get_global_rect()),
 		"the longest trail receipt and its effect stay within the margin")
+	var effect: Label = toast.effect_label
+	var px := effect.get_theme_font_size("font_size")
+	var width := effect.get_theme_font("font").get_string_size(effect.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	_expect(px >= 22 and width <= effect.size.x and not effect.get_global_rect().intersects(
+		toast.item_name_label.get_global_rect()), "the brake bonus fits below the receipt without ellipsis")
 	var rider = map.get_node("Player")
 	var elapsed: float = toast._elapsed
 	_expect(rider.enter_depth_passage(rider.global_position, rider.global_position), "start a covered passage")
