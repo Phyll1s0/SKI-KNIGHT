@@ -166,7 +166,7 @@ func _forks(scene: String, book, rooms: Array[Dictionary]) -> void:
 
 func _geometry(rooms: Array[Dictionary]) -> void:
 	var links := Chart.paths(rooms)
-	for size in [Vector2(900, 455), Vector2(1190, 610)]:
+	for size in [Vector2(228, 122), Vector2(900, 455), Vector2(1190, 610)]:
 		_junctions(rooms, links, size)
 	var unique := {}
 	for link in links:
@@ -197,11 +197,13 @@ func _geometry(rooms: Array[Dictionary]) -> void:
 # Measure the rendered curves, not just control points. A small paper radius can
 # otherwise hide two exits behind one stroke or make a pair of false forks.
 func _junctions(rooms: Array[Dictionary], links: Array[Dictionary], size: Vector2) -> void:
-	var view := Chart.frame(rooms, size, 1, "", false, links)
+	var compact := size.x < 300
+	var view := Chart.frame(rooms, size, 1, "", compact, links)
+	var crossings: Array[Vector2] = []
 	var drawn: Array[PackedVector2Array] = []
 	var branches := {}
 	for link in links:
-		var line := Chart.INK.PROFILE.curved(view * link.line, 26.0)
+		var line := Chart.INK.PROFILE.curved(view * link.line, 7.0 if compact else 26.0)
 		for point in [0, -1]:
 			var room: String = link.a if point == 0 else link.b
 			var bearing := line[point].direction_to(line[1 if point == 0 else -2])
@@ -211,11 +213,39 @@ func _junctions(rooms: Array[Dictionary], links: Array[Dictionary], size: Vector
 				_check(absf(bearing.angle_to(other)) >= deg_to_rad(24), "merged exits at " + room)
 			branches[room].append(bearing)
 		for other in drawn:
-			_check(_clear_crossing(line, other), "tangled crossing near " + link.a + " / " + link.b)
+			_check(_clear_crossing(line, other, crossings), "tangled crossing near " + link.a + " / " + link.b)
 		drawn.append(line)
+	_check_crossing_targets(rooms, view, crossings, compact)
 
 
-func _clear_crossing(a: PackedVector2Array, b: PackedVector2Array) -> bool:
+# A bridge is not a transfer. Exercise each possible rider or print location
+# separately, using the same hit boxes as the map's mouse handler.
+func _check_crossing_targets(rooms: Array[Dictionary], view: Transform2D,
+		crossings: Array[Vector2], compact: bool) -> void:
+	const Prints := preload("res://scripts/patrol/AfterlightArt.gd")
+	var chart := FullMap.new()
+	chart._view = view
+	chart._has_player = true
+	for room in rooms:
+		var center := view * Chart.station(room)
+		if compact:
+			for at in crossings:
+				_check(center.distance_to(at) > 4.7, "crossing under pocket map station " + room.id)
+			continue
+		chart._centers = {room.id: center}
+		chart._home = room.id
+		chart._station_bounds({})
+		for at in crossings:
+			_check(chart._at(at).is_empty(), "crossing selects the rider at " + room.id)
+		if room.id in Prints.KEYS:
+			chart._home = ""
+			chart._station_bounds({room.id: ["tool", "find", "bookmark"]})
+			for at in crossings:
+				_check(chart._at(at).is_empty(), "crossing selects the signed print at " + room.id)
+	chart.free()
+
+
+func _clear_crossing(a: PackedVector2Array, b: PackedVector2Array, crossings: Array[Vector2]) -> bool:
 	var shared := a[0] == b[0] or a[0] == b[-1] or a[-1] == b[0] or a[-1] == b[-1]
 	for i in range(1, a.size()):
 		var bounds := Rect2(a[i-1], a[i] - a[i-1]).abs()
@@ -224,9 +254,11 @@ func _clear_crossing(a: PackedVector2Array, b: PackedVector2Array) -> bool:
 				continue
 			if shared and (i == 1 or i == a.size()-1) and (j == 1 or j == b.size()-1):
 				continue
-			if Geometry2D.segment_intersects_segment(a[i-1], a[i], b[j-1], b[j]) != null:
+			var at: Variant = Geometry2D.segment_intersects_segment(a[i-1], a[i], b[j-1], b[j])
+			if at != null:
 				if shared or absf(a[i-1].direction_to(a[i]).cross(b[j-1].direction_to(b[j]))) < 0.5:
 					return false
+				crossings.append(at)
 	return true
 
 
