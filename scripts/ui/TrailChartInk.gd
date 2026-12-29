@@ -26,7 +26,9 @@ static func terrain(canvas: Control, survey, offset: Vector2, scale: float, clip
 			var foot: Vector2 = survey.known_launch(scene, column)
 			if foot.is_finite():
 				_wind(canvas, offset + foot * scale, clip, small, skier)
-	PROFILE.snowline(canvas,trails,small)
+	# On a long return the full sheet covers several screens of snow.
+	# Thin its strokes without shrinking the stamps, wind or pulley.
+	PROFILE.snowline(canvas,trails,small or scale < PROFILE.FINE_SCALE)
 	if show_features:
 		var path: PackedVector2Array = survey.known_winch(scene, room)
 		if not path.is_empty():

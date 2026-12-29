@@ -13,6 +13,7 @@ const INK := preload("res://scripts/ui/TrailChartInk.gd")
 const APPROACH := preload("res://scripts/ui/PassApproach.gd")
 const SHEET := preload("res://assets/generated/backgrounds/survey_night.webp")
 const SURVEY_ZOOM := 1.8
+const CLOSE_ZOOM := 2.8
 const EXIT_DIRECTION := {"up":Vector2.UP, "down":Vector2.DOWN, "left":Vector2.LEFT, "right":Vector2.RIGHT}
 var _approach := {}
 var _arrival := Vector2.INF
@@ -601,12 +602,35 @@ func _survey_markers(known: Array[Dictionary], offset: Vector2, scale: float, pl
 		markers.append(pin)
 	return markers
 
-func _draw_survey(room: Dictionary, magnification: float) -> void:
+func _local_job() -> bool:
+	return _arrival.is_finite() and _has_player and _active_filter == MapFilter.ALL \
+			and _selected_room_id == _home and GameManager.current_room_id == _home \
+			and GameManager.current_room_scene == _scene_path and _prints.is_target(_home, _arrival)
+
+
+# Reading a local address should show which side of the rider it is on.
+# Use one uniform scale and leave unvisited snow blank, even on the long
+# haul back to the scales. Zooming in settles on the working floor.
+func _survey_view(center: Vector2, zoom: float) -> Transform2D:
+	var size := _map_canvas.size.max(Vector2.ONE)
+	var base := size.x / 3280.0
+	var scale := base * maxf(zoom / SURVEY_ZOOM, 1.0)
+	if _local_job():
+		var boot := _player_position + Vector2.DOWN * 24
+		var distance := (boot - center).abs().max(Vector2.ONE)
+		var fit := minf(base, minf(0.72 * size.x / distance.x, 0.56 * size.y / distance.y))
+		var close := clampf(inverse_lerp(SURVEY_ZOOM, CLOSE_ZOOM, zoom), 0.0, 1.0)
+		scale = fit * pow(base * CLOSE_ZOOM / (SURVEY_ZOOM * fit), close)
+		center = center.lerp(boot, 0.5 * (1.0 - close) * fit / scale)
+	return Transform2D(0, Vector2.ONE * scale, 0, size * Vector2(0.5, 0.54) - center * scale)
+
+
+func _draw_survey(room: Dictionary) -> void:
 	var runs: Array = _survey.inked_runs(_scene_path,room.id)
 	var size := _map_canvas.size
-	var scale := size.x / 3280.0 * magnification
-	var center := _survey_center(room,runs)
-	var offset := size*Vector2(0.5,0.54)-center*scale+_pan
+	var view := _survey_view(_survey_center(room,runs), _zoom)
+	var scale := view.x.x
+	var offset := view.origin + _pan
 	var plot := Rect2(Vector2.ZERO,size)
 	var known := _get_discovered_rooms()
 	var skier := Vector2.INF
@@ -620,7 +644,7 @@ func _draw_survey(room: Dictionary, magnification: float) -> void:
 		_prints.trace(_map_canvas, room.id, boot, offset, scale, plot, trails)
 		if room.id == _home:
 			PLACES.guide(markers, _step, offset, scale, plot)
-		_prints.add_markers(markers, room.id, offset, scale, plot, false)
+		_prints.add_markers(markers, room.id, offset, scale, plot, false, _arrival)
 	if skier.is_finite():
 		markers.append({"anchor":skier, "kind":"player","priority":100,"locked":true})
 	for other in known:
@@ -667,6 +691,8 @@ func _draw_survey(room: Dictionary, magnification: float) -> void:
 	for mark in placed:
 		var p: Vector2 = mark.position
 		if mark.has("impression"):
+			if mark.selected:
+				_map_canvas.draw_circle(p, 21.5, CHART.GOLD, false, 2.0, true)
 			_prints.symbol(_map_canvas, mark.impression, p, 36)
 			continue
 		if mark.kind!="player" and mark.kind!="focus" and mark.anchor.distance_to(p)>7:
@@ -725,6 +751,8 @@ func _focus_site(links: Array[Dictionary]) -> bool:
 	# E.g. cycle through the flags still standing on the last ridge.
 	# This is a local view only. The journal's pinned room stays intact.
 	_arrival = points[(points.find(_arrival) + 1) % points.size()]
+	if _selected_room_id == _home:
+		_zoom = SURVEY_ZOOM
 	_pan = Vector2.ZERO
 	_map_canvas.queue_redraw()
 	return true
@@ -918,7 +946,7 @@ func _draw_full_map() -> void:
 	if single or _zoom >= SURVEY_ZOOM-0.001:
 		var focus_room := _get_selected_room(rooms)
 		if not focus_room.is_empty() and not _survey.inked_runs(_scene_path,focus_room.id).is_empty():
-			_draw_survey(focus_room, maxf(_zoom/SURVEY_ZOOM,1.0))
+			_draw_survey(focus_room)
 			return
 	var extent := rooms.duplicate()
 	extent.append_array(previews)
@@ -1203,7 +1231,16 @@ func _step_zoom(closer: bool, at := Vector2.INF) -> void:
 			_toggle_survey()
 		return
 	var previous := _zoom
-	_zoom = clampf(_zoom + (0.2 if closer else -0.2), SURVEY_ZOOM, 2.8)
+	_zoom = clampf(_zoom + (0.2 if closer else -0.2), SURVEY_ZOOM, CLOSE_ZOOM)
+	if _local_job():
+		var before := _survey_view(_arrival, previous)
+		var after := _survey_view(_arrival, _zoom)
+		if at.is_finite():
+			var foot := before.affine_inverse() * (at - _pan)
+			_pan_by(at - after * foot - _pan)
+		else:
+			_pan_by(_pan * (after.x.x / before.x.x - 1.0))
+		return
 	# Keep the same patch of snow under the pointer as the scale changes.
 	var anchor := _map_canvas.size * Vector2(0.5, 0.54)
 	if not at.is_finite() or _on_approach():
@@ -1211,7 +1248,7 @@ func _step_zoom(closer: bool, at := Vector2.INF) -> void:
 	_pan_by((_pan + anchor - at) * (_zoom / previous - 1.0))
 
 func _change_zoom(amount: float) -> void:
-	_zoom = clampf(_zoom+amount,1.0,2.8)
+	_zoom = clampf(_zoom+amount,1.0,CLOSE_ZOOM)
 	_pan = Vector2.ZERO
 	_map_canvas.queue_redraw()
 
@@ -1420,12 +1457,13 @@ func _pan_by(offset: Vector2) -> void:
 			return
 		# An unvisited room can be many screens wide. Bound a drag by
 		# the surveyed snow, including the upper and lower switchbacks.
-		var center := _survey_center(selected, runs)
+		var view := _survey_view(_survey_center(selected, runs), _zoom)
+		var center := view.affine_inverse() * (size * Vector2(0.5, 0.54))
 		var span := Rect2(center, Vector2.ZERO)
 		for run in runs:
 			if not run[2]:
 				span = span.expand(run[0]).expand(run[1])
-		var scale := size.x / 3280.0 * _zoom / SURVEY_ZOOM
+		var scale := view.x.x
 		next = next.clamp((center - span.end) * scale, (center - span.position) * scale)
 	else:
 		next = next.clamp(-size * 0.36, size * 0.36)

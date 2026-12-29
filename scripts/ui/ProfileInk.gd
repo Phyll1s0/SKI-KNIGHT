@@ -4,6 +4,7 @@ const SHADE := Color("#091721")
 const EDGE := Color("#678695")
 const ROCK := Color("#334d5b")
 const SNOW := Color("#d8ebe8")
+const FINE_SCALE := 0.15
 
 
 # Join matching endpoints before stroking. Boundaries between rooms never

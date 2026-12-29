@@ -269,6 +269,10 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 	GameManager.restore_chart({})
 	_expect(chart.known(id).is_empty(), id + " leaked onto blank page")
 	SaveSystem.apply_progress(snapshot)
+	# Applying a slot clears the live room. A normal reload mounts the
+	# hillside again, while this test keeps its existing nodes.
+	MapRoom.at_point(get_tree().get_nodes_in_group("map_room"), rider.global_position).activate_for_player(rider)
+	_expect(GameManager.current_room_id == id, id + " wrong room on return")
 	var pending := chart.known(id)[0]
 	_expect(not pending.done and pending.waiting and pending.targets.size() == targets.size(), id + " lost receipt")
 	match id:
@@ -291,6 +295,7 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 		_expect(icons.size() == 1 and icons[0].toe == Vector2.ZERO, id + " misplaced pin")
 	var runs := chart.layers(id, at, -at, 1, FRAME)
 	_expect(runs.filter(func(r): return r.active).size() == 1, id + " lost the rack floor after collection")
+	await _frame_return(map, room, pending.targets[0])
 	if id == "fire_slope":
 		var full: FullMap = map.get_node("HUD/Minimap/FullMap")
 		full.open_map()
@@ -299,6 +304,11 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 		for i in 4:
 			await _follow(i % 2 == 1)
 			_expect(full.is_open() and full._arrival == pending.targets[i % 3], "keyboard and pad follow the same flags")
+			var flags: Array[Dictionary] = []
+			chart.add_markers(flags, id, -full._arrival * 0.1, 0.1, FRAME, false, full._arrival)
+			var selected := flags.filter(func(m): return m.selected)
+			_expect(flags.size() == 3 and selected.size() == 1 and selected[0].toe == Vector2.ZERO,
+					"distinguish the selected flag from the other two")
 		_expect(before == GameManager.story_flags, "inspecting a flag cannot cross it")
 		full.close_map()
 		for n in [2, 0]:
@@ -321,6 +331,38 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 	_expect(sent.targets.is_empty() and empty.is_empty() and not chart.center(id).is_finite(),
 			id + " an empty shelf stayed marked after delivery")
 	stations += 1
+
+
+func _frame_return(map, room: Dictionary, target: Vector2) -> void:
+	var full: FullMap = map.get_node("HUD/Minimap/FullMap")
+	var tracks := GameManager.charted_tracks.duplicate(true)
+	var pin := GameManager.atlas_room
+	full.open_map()
+	full.set_filter(FullMap.MapFilter.ALL)
+	await _frames(4)
+	await _follow(false)
+	var area := Rect2(Vector2.ZERO, full._map_canvas.size)
+	var boot: Vector2 = rider.global_position + BOOTS
+	var view := full._survey_view(target, full._zoom)
+	var window := area.grow(-60)
+	_expect(full._local_job() and full._arrival == target and window.has_point(view * target)
+			and window.has_point(view * boot - Vector2.DOWN * 26), room.id + " lost one end of the return")
+	var pointer := view * target
+	full._step_zoom(true, pointer)
+	var closer := full._survey_view(target, full._zoom)
+	_expect(closer.x.x > view.x.x and (closer * target + full._pan).distance_to(pointer) < 0.5,
+			room.id + " moved the target under the mouse")
+	full._step_zoom(false, pointer)
+	_expect(full._pan.length() < 0.5, room.id + " pointer zoom drift")
+	for i in 5:
+		full._step_zoom(true)
+	var focus := full._survey_view(target, full._zoom)
+	_expect((focus * target + full._pan).distance_to(area.size * Vector2(0.5, 0.54)) < 1.0,
+			room.id + " missed the work floor at close zoom")
+	full._locate_rider()
+	_expect(not full._local_job() and not full._arrival.is_finite() and GameManager.atlas_room == pin
+			and GameManager.charted_tracks == tracks, room.id + " changed the survey or bookmark")
+	full.close_map()
 
 
 func _follow(pad: bool) -> void:
@@ -403,6 +445,7 @@ func _cart_trip(map, room: Dictionary, chart: Chart, scale: Vector2) -> void:
 	await _frames(4)
 	await _follow(false)
 	_expect(full._selected_room_id == room.id and full._arrival == room.origin + scale
-			and GameManager.current_room_id == hall.id, "could not look back from the cart to the scale")
+			and GameManager.current_room_id == hall.id and not full._local_job(),
+			"could not look back from the cart to the scale")
 	full.close_map()
 	await _visit(map, room, room.parcel.seat)

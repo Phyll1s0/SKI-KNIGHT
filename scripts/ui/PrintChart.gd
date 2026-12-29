@@ -179,8 +179,15 @@ static func _points(site: Dictionary) -> PackedVector2Array:
 	return site.targets if site.has("targets") else PackedVector2Array([site.pos])
 
 
+func is_target(id: String, point: Vector2) -> bool:
+	for site in known(id):
+		if not site.done and point in _points(site):
+			return true
+	return false
+
+
 func add_markers(markers: Array[Dictionary], id: String, offset: Vector2, scale: float,
-		plot: Rect2, small: bool) -> void:
+		plot: Rect2, small: bool, focus := Vector2.INF) -> void:
 	for site in known(id):
 		for point in _points(site):
 			var toe := offset + point * scale
@@ -188,8 +195,8 @@ func add_markers(markers: Array[Dictionary], id: String, offset: Vector2, scale:
 				continue
 			var anchor := toe + Vector2.UP * (13 if small else 24)
 			anchor.y = maxf(anchor.y, plot.position.y)
-			markers.append({"toe":toe, "anchor":anchor,
-				"kind":site.flag, "impression":site, "priority":73})
+			markers.append({"toe":toe, "anchor":anchor, "selected":point == focus,
+				"kind":site.flag, "impression":site, "priority":95 if point == focus else 73})
 
 
 func layers(id: String, boot: Vector2, offset: Vector2, scale: float, clip: Rect2) -> Array[Dictionary]:
@@ -220,7 +227,7 @@ static func _underfoot(line: PackedVector2Array, foot: Vector2, scale: float) ->
 
 func trace(canvas: Control, id: String, boot: Vector2, offset: Vector2, scale: float,
 		clip: Rect2, trails: Array) -> void:
-	var small := clip.size.x < 500
+	var small := clip.size.x < 500 or scale < Profile.FINE_SCALE
 	var lit := false
 	for tier in layers(id, boot, offset, scale, clip):
 		var line: PackedVector2Array = tier.stroke
