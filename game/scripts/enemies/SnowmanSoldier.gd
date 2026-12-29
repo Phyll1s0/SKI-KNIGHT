@@ -104,6 +104,9 @@ func _ready() -> void:
 	while ancestor != null:
 		if ancestor.scene_file_path.ends_with("/TestMap.tscn"):
 			allow_slide_step = false
+			# The first guard teaches the keeper's wind-up with a shorter cue.
+			_telegraph.boss_audio = true
+			_telegraph.warning_pitch = 1.55
 			break
 		ancestor = ancestor.get_parent()
 

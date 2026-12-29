@@ -17,6 +17,8 @@ func _run() -> void:
 		if chapter == "TestMap":
 			var guard = m.get_node("Enemy5")
 			_expect(absf(guard.position.x-3400)<100 and guard.slash_windup>0.4,"tutorial patrol stays clear of the pass supply")
+			_expect(guard._telegraph.boss_audio and guard._telegraph.warning_pitch > 1.4,
+				"the first lesson sounds while the soldier draws back")
 			var damage: int = guard.attack_damage
 			m.respawn_delay = 0.04
 			guard.queue_free()

@@ -54,6 +54,11 @@ var _bell_trim_db := 0.0
 var _score_shutdown := false
 var _quitting := false
 var _ski_target_db := -80.0
+var _glide_db := -80.0
+var _wind_db := -80.0
+var _cave_db := -80.0
+var _combat_focus := 0.0
+var _ambient_trim := 0.0
 var _ski_target_pitch := 1.0
 var _ski_motion_age := 1.0
 var _brake_cooldown := 0.0
@@ -117,16 +122,34 @@ func _process(delta: float) -> void:
 	_paper_cooldown = maxf(_paper_cooldown - delta, 0.0)
 	if _ski_motion_age > 0.22:
 		_ski_target_db = -80.0
-	var release := 140.0 if _brake_cooldown > 0.0 and _ski_target_db < _ski_loop.volume_db else 52.0
-	_ski_loop.volume_db = move_toward(_ski_loop.volume_db, maxf(-80.0, _ski_target_db+_turn_trim_db), release * delta)
+	var release := 140.0 if _brake_cooldown > 0.0 and _ski_target_db < _glide_db else 52.0
+	_glide_db = move_toward(_glide_db, maxf(-80.0, _ski_target_db+_turn_trim_db), release * delta)
+	var trim := _step_ambient_trim(delta)
+	_ski_loop.volume_db = maxf(-80.0, _glide_db + trim)
 	_ski_loop.pitch_scale = move_toward(_ski_loop.pitch_scale, _ski_target_pitch, 0.65 * delta)
 	var environment := _get_environment_targets()
 	environment.x = maxf(-80.0, environment.x + _turn_trim_db)
-	_wind_loop.volume_db = move_toward(_wind_loop.volume_db, float(environment[0]), 30.0 * delta)
-	_cave_loop.volume_db = move_toward(_cave_loop.volume_db, float(environment[1]), 30.0 * delta)
+	_wind_db = move_toward(_wind_db, environment.x, 30.0 * delta)
+	_cave_db = move_toward(_cave_db, environment.y, 30.0 * delta)
+	_wind_loop.volume_db = maxf(-80.0, _wind_db + trim)
+	_cave_loop.volume_db = maxf(-80.0, _cave_db + trim)
 	_update_loop_playback(_ski_loop, _ski_target_db)
 	_update_loop_playback(_wind_loop, float(environment[0]))
 	_update_loop_playback(_cave_loop, float(environment[1]))
+
+# Only sustained snow and weather move behind a tell. Use the undimmed
+# glide for the score so a strike cannot be mistaken for a stop.
+func _step_ambient_trim(delta: float) -> float:
+	if _combat_focus <= 0.0 and is_zero_approx(_ambient_trim):
+		return 0.0
+	var level := clampf(float(TrailOptions.values.combat) / 50.0, 0.0, 1.0)
+	if level == 0.0 or AudioServer.is_bus_mute(AudioServer.get_bus_index("Combat")):
+		_combat_focus = 0.0
+	var target := -8.5 * smoothstep(0.0, 0.32, _combat_focus) * level
+	_ambient_trim = move_toward(_ambient_trim, target, delta * (196.0 if target < _ambient_trim else 43.0))
+	_combat_focus = maxf(0.0, _combat_focus - delta)
+	return _ambient_trim
+
 
 func update_player_motion(speed_ratio: float, is_braking: bool, is_grounded: bool) -> void:
 	_ski_motion_age = 0.0
@@ -177,16 +200,18 @@ func play_enemy_action(source: Node2D, action: Action) -> void:
 	var point := source.get_global_transform_with_canvas().origin
 	if not screen.grow(64).has_point(point): return
 	_action_cooldown = 0.075
+	_combat_focus = maxf(_combat_focus, 0.28)
 	var channel := _actions[action]
 	var level := _action_levels[action]
 	channel.volume_db = level - 7.0 * clampf(point.distance_to(screen.get_center()) / (screen.size.x * 0.5), 0, 1)
 	_play_with_pitch(channel, randf_range(0.96, 1.03))
 
-func play_boss_telegraph() -> void:
+func play_boss_telegraph(pitch := 1.0) -> void:
 	if _boss_telegraph_cooldown > 0.0:
 		return
 	_boss_telegraph_cooldown = 0.54
-	_play_with_pitch(_boss_telegraph, randf_range(0.96, 1.04))
+	_combat_focus = maxf(_combat_focus, 0.54)
+	_play_with_pitch(_boss_telegraph, pitch * randf_range(0.96, 1.04))
 
 func play_home_bell(reply: bool) -> void:
 	_bell_hold = 1.25
@@ -348,7 +373,10 @@ func preview_level(key: String) -> void:
 	else:
 		play_landing_snow(0.5)
 
-func play_player_attack()  -> void: _play(_player_attack)
+func play_player_attack() -> void:
+	_combat_focus = maxf(_combat_focus, 0.21)
+	_play(_player_attack)
+
 func play_player_hurt()    -> void: _play_with_pitch(_player_hurt, randf_range(0.97, 1.03))
 func play_player_jump() -> void:
 	_player_jump.volume_db = -19.0 + _turn_trim_db
@@ -379,6 +407,8 @@ func play_contact(hit: Impact) -> void:
 	_finish = _finish or hit.lethal
 
 func _play_contact() -> void:
+	if _contact_kind in [Impact.Kind.ANSWER, Impact.Kind.BREAK]:
+		_combat_focus = maxf(_combat_focus, 0.29)
 	match _contact_kind:
 		Impact.Kind.BREAK: _play($PostureBreak)
 		Impact.Kind.ANSWER: _play($CounterCut)
@@ -462,7 +492,7 @@ func _update_score(delta: float) -> void:
 			_music.follow_trail(scene.has_method("on_side_trail") and scene.on_side_trail(), delta)
 	else:
 		_music.advance(_score_key.ends_with("Rise"), delta, between)
-	var trim := _step_trail_trim(_score_key,_ski_loop.volume_db,delta)
+	var trim := _step_trail_trim(_score_key,_glide_db,delta)
 	trim += _step_bell_trim(_score_key,delta)
 	var gain := _music_target*db_to_linear(trim)
 	if _turn:
