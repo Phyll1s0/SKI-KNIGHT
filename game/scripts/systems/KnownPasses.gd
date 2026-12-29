@@ -140,36 +140,49 @@ func build(scene: String, start: String, rooms: Array[Dictionary]) -> void:
 # Resolve only the next crossing. A surveyed one-way descent and a return
 # passage can have different latches. Neither is reversible by assumption.
 static func next_exit(scene: String, start: String, rooms: Array[Dictionary], from: Vector2) -> Dictionary:
+	return nearest_exit(next_exits(scene, start, rooms), from)
+
+
+# Keep the reachable mouths of this hop separate from the skier's position.
+static func next_exits(scene: String, start: String, rooms: Array[Dictionary]) -> Array[Dictionary]:
+	var choices: Array[Dictionary] = []
 	var zone := GameManager.atlas_goal
 	if zone.is_empty() or not GameManager.chart_has_room(scene, start):
-		return {}
+		return choices
 	var ink := Chart.surveyed(scene, rooms)
 	var goal := GameManager.atlas_room
 	if scene.get_file().get_basename() != zone:
 		var passes := new()
 		passes.build(scene, start, ink)
 		if not passes.exits.has(zone):
-			return {}
+			return choices
 		var border: Dictionary = passes.exits[zone]
 		if start == border.room:
-			return {"at": border.at, "gate": true}
+			choices.append({"at": border.at, "gate": true})
+			return choices
 		goal = border.room
 	var walk := Chart.route(ink, start, goal)
 	if walk.size() < 2:
-		return {}
-	var step := {}
-	var best := INF
+		return choices
 	for room in ink:
 		if room.id != start:
 			continue
 		for edge in room.exits:
 			if edge.target_room != walk[1] or edge.has("destination_scene") or Chart.locked(edge):
 				continue
-			var gap := from.distance_squared_to(edge.position)
-			if gap < best:
-				step = {"at": edge.position, "gate": edge.has("passage_peer")}
-				best = gap
+			choices.append({"at": edge.position, "gate": edge.has("passage_peer")})
 		break
+	return choices
+
+
+static func nearest_exit(choices: Array[Dictionary], from: Vector2) -> Dictionary:
+	var step := {}
+	var best := INF
+	for choice in choices:
+		var gap := from.distance_squared_to(choice.at)
+		if gap < best:
+			step = choice
+			best = gap
 	return step
 
 

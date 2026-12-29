@@ -123,7 +123,11 @@ static func visible(scene: String, point: Dictionary, rooms: Array[Dictionary]) 
 static func bearing(scene: String, id: String, rooms: Array[Dictionary], skier: Vector2,
 		points: Array[Dictionary], survey) -> Dictionary:
 	const Passes := preload("res://scripts/systems/KnownPasses.gd")
-	var step := Passes.next_exit(scene, id, rooms, skier)
+	return locate_exit(scene, id, rooms, Passes.next_exit(scene, id, rooms, skier), points, survey)
+
+
+static func locate_exit(scene: String, id: String, rooms: Array[Dictionary], step: Dictionary,
+		points: Array[Dictionary], survey) -> Dictionary:
 	if step.is_empty():
 		return {}
 	if step.gate:

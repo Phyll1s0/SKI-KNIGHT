@@ -1175,6 +1175,7 @@ func _pin_pressed() -> void:
 		_showing_step = false
 		_arrival = Vector2.INF
 		_selected_room_id = _home
+		_pan = Vector2.ZERO
 	_map_canvas.queue_redraw()
 
 
