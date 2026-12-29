@@ -211,7 +211,10 @@ func _chapters(has_personal: bool) -> void:
 		var area: String = "散页" if i == PERSONAL else Story.VOLUMES[i].area
 		var step := at - current
 		tab.text = area if step == 0 else ("〈" if step < 0 else "〉")
-		tab.tooltip_text = area if i == PERSONAL else "第%s卷   %s" % [Story.NUMERALS[i], area]
+		tab.tooltip_text = area
+		if i != PERSONAL:
+			var chapter := "归卷" if i == 5 else "第%s卷" % Story.NUMERALS[i]
+			tab.tooltip_text = "%s   %s" % [chapter, area]
 		tab.add_theme_color_override("font_color", Book.INK.IVORY if step == 0 else Book.TEAL)
 		tab.add_theme_font_size_override("font_size", 28 if step == 0 else 26)
 		tab.size = Vector2(190 if step == 0 else 56, 64)

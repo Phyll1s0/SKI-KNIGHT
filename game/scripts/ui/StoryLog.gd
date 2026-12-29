@@ -443,8 +443,16 @@ func _fit_letter(words: String) -> void:
 		_detail_body.typeset(words, area, px)
 		if _detail_body.pages.size() == 1:
 			break
-	if not _print.visible and _detail_body.pages.size() > 1:
-		# Leave room for the signed postscript without shrinking the print.
+	if _print.visible and _detail_body.pages.size() > 1:
+		# A developed plate can bring a postscript. Tighten its paragraph
+		# spacing before shrinking the image or separating the last line.
+		for px in [24, 23, 22]:
+			_detail_body.typeset(words, area, px, 2.0, 7.0)
+			if _detail_body.pages.size() == 1:
+				break
+		if _detail_body.pages.size() > 1:
+			_detail_body.typeset(words, area, 22)
+	elif _detail_body.pages.size() > 1:
 		_detail_body.typeset(words, area, 22, 1.0, 5.0)
 	if _detail_body.pages.size() == 1:
 		var limit := _print.position.y + _print.size.y + GUTTER if _print.visible else 228.0

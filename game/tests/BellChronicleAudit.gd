@@ -416,6 +416,16 @@ func _lake_letter() -> void:
 			"old lake slip keeps its signature")
 		GameManager.set_story_flag(Story.Relay.WEST)
 		GameManager.set_story_flag(Story.Relay.NORTH)
+		var book: StoryLog = Reader.instantiate()
+		add_child(book)
+		book.open_log("under_lake_signal")
+		var letter := book._detail_body
+		_check(letter.pages.size() == 1 and letter.get_content_height() <= letter.size.y
+			and letter.text == Story.letter_text(page) and letter.text.ends_with("你先吃。」")
+			and book._print.visible and book._print.position.y + book._print.size.y * book._print.scale.y < letter.position.y,
+			"both saddles, both place names and the signed reply fit under the photograph")
+		book.close_log()
+		book.free()
 		var reply := Story.letter_text(slip)
 		_check(reply.begins_with(displayed) and "你先吃" in reply and slip.body == OLD + "\n\n旧签",
 			"both bells still answer an old slip without rewriting it")
