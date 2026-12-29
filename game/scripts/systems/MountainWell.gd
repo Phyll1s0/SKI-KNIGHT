@@ -46,7 +46,10 @@ const ROUTES := {
 		"ledges":[[Vector2(1050,895),Vector2(1330,832),Vector2(1530,785),Vector2(1740,785)],
 			[Vector2(365,547),Vector2(710,570),Vector2(1130,622),Vector2(1460,665),Vector2(1720,665)],
 			[Vector2(445,434),Vector2(750,426),Vector2(1000,416)],
-			[Vector2(1104,407),Vector2(1410,347),Vector2(1570,324),Vector2(1790,324)]],
+			[Vector2(1104,407),Vector2(1410,347),Vector2(1570,324),Vector2(1790,324)],
+			# Catch an overshoot at the east jamb. The west lip feeds the
+			# return gallery, too high to bypass the long climb on one jump.
+			[Vector2(1520,444),Vector2(1660,430),Vector2(WIDTH-18,430)]],
 		"turns":[[Vector2(1530,785),Vector2(1530,665)],[Vector2(493,556),Vector2(493,433)]],
 		"runout":[Vector2(1260,475),Vector2(1410,414),Vector2(1530,357),Vector2(1570,346),Vector2(1780,346),Vector2(1860,362),Vector2(1980,391),Vector2(2140,458),Vector2(2260,532),Vector2(2310,558)]
 	}
@@ -269,8 +272,11 @@ func _support_galleries() -> void:
 			var landing := bed.slice(0,4)
 			landing.append_array(lower.slice(1))
 			Span.span(self, Span.MOON, upper, landing)
-			for i in [2,3]:
-				Span.span(self, Span.MASONRY, PackedVector2Array(route.ledges[i]), upper, -5, i==3)
+			var east := PackedVector2Array(route.ledges[3])
+			var shoulder := PackedVector2Array(route.ledges[4])
+			Span.span(self, Span.MASONRY, PackedVector2Array(route.ledges[2]), upper)
+			Span.span(self, Span.MASONRY, east, Span.first_bank(east, upper, shoulder), -5, true)
+			Span.span(self, Span.MASONRY, shoulder, upper)
 
 # The runout is outside the cave. Its local coordinates match the outdoor
 # trails, so the piers can follow the real snowbed without adding collision.
