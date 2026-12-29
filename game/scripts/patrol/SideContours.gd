@@ -13,10 +13,12 @@ const Works := preload("res://scripts/patrol/MountainWorks.gd")
 # Each bundle travels with the local service. Finding the bundle and
 # bringing that service back can happen in either order. Each leg gives
 # two local x positions along a bay, from landing to takeoff or rack.
-# The flag run visits 0, 2, 1, 3, 4. Both drum drops reverse on landing.
+# Entry is the first takeoff from the valley. Order lists the bays in
+# riding order. Short is the receiving bay of a low, running jump.
 const PARCELS := {
 	"lamp_oil": {
-		"legs":[[1260, 2710], [2620, 1790], [1890, 2490]],
+		"entry":1150,
+		"legs":[[1260, 2720], [2620, 1780], [1890, 2490]],
 		"part":"sled_lantern", "service":"lamp_fed", "art":Goods.LAMP, "verb":"寄灯",
 		"waiting":"空灯挂上邮钩了。等灯油坡上的火亮起来。", "sent":"那盏小灯，给村口的孩子留着。",
 		"tile":Span.TIMBER, "seat":2490, "crest":2,
@@ -28,7 +30,8 @@ const PARCELS := {
 			[1650,436, 1910,426, 2290,352, 2390,345, 2590,345, 2760,363]],
 	},
 	"signal_hill": {
-		"legs":[[14140, 12330], [12430, 12790], [13230, 13620], [13520, 12500]],
+		"entry":14250, "short":2,
+		"legs":[[14140, 12320], [12430, 12780], [13230, 13630], [13520, 12500]],
 		"part":"sled_float", "service":"coals_glow", "art":Goods.BUOY, "verb":"系浮圈",
 		"waiting":"绳结冻在浮圈上。烟柱坡的炭火还没红。", "sent":"系在橇边。过水的时候，小手也好抓。",
 		"tile":Span.ICE, "seat":12500, "crest":3,
@@ -41,7 +44,8 @@ const PARCELS := {
 			[12330,424, 12640,424, 12950,442, 13210,458, 13600,481, 13950,470]],
 	},
 	"cloud_spokes": {
-		"legs":[[18770, 20620], [20540, 19260], [19370, 19640], [20210, 20640]],
+		"entry":18630,
+		"legs":[[18770, 20630], [20540, 19250], [19370, 19620], [20210, 20640]],
 		"part":"sled_kite", "service":"west_wheel", "art":Goods.FLIER, "verb":"放纸鸢",
 		"waiting":"线还垂着。要借西翼风轮一口气。", "sent":"鸢尾往山下去了。风绳正好牵小橇。",
 		"tile":Span.MASONRY, "seat":20640, "crest":3,
@@ -54,6 +58,7 @@ const PARCELS := {
 			[19900,367, 20240,334, 20430,326, 20780,326, 20940,347]],
 	},
 	"heel_brake": {
+		"entry":6740,
 		"legs":[[6620, 4920], [4610, 5530], [5890, 5080]],
 		"part":"sled_gear", "service":"weight_in", "art":Goods.GEAR, "verb":"送铜轮",
 		"waiting":"轮子滚到秤边就停了。等旧磅道上的矿车过磅。", "sent":"磅房留了只铜轮。转一圈，正好松一尺绳。",
@@ -66,7 +71,8 @@ const PARCELS := {
 			[3690,867, 4150,834, 4470,822, 5530,822, 6060,875, 6280,878]],
 	},
 	"fire_slope": {
-		"legs":[[2370, 4590], [3190, 2810], [4470, 3620], [2900, 3440], [3990, 4320]],
+		"entry":2220, "order":[0, 2, 1, 3, 4], "short":1,
+		"legs":[[2370, 4600], [3190, 2800], [4470, 3640], [2900, 3420], [3990, 4320]],
 		"part":"sled_flag", "service":"cross_slope", "art":Goods.PENNANT, "verb":"寄小旗",
 		"waiting":"小旗压在雪下。等折返火线的旗子接上。", "sent":"旧旗角剪了一面小的。村口的雪橇有旗了。",
 		"tile":Span.MOON, "seat":4320, "crest":4,
@@ -288,6 +294,7 @@ static func _strike(wing, bed: PackedVector2Array, x: float, direction: int) -> 
 
 
 static func _fit_parcel(wing, post: Dictionary) -> void:
+	preload("res://scripts/patrol/PrintTracks.gd").lay(wing)
 	var site: Dictionary = wing.route.parcel
 	var beds: Array[PackedVector2Array] = site.runs
 	match wing.route.id:

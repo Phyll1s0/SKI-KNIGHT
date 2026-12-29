@@ -16,18 +16,50 @@ const FACETS := [Color("#ffc989"), Color("#bff6ff"), Color("#cee5fb"),
 var marks: Array[Dictionary] = []
 var act: int
 var flag: String
+var service := ""
+var drum := false
 var fixed := false
 var found := false
 
 
 static func lay(hill) -> void:
 	var tracks := new()
-	tracks.name = "PrintTracks"
 	tracks.z_index = -1
-	tracks.act = Art.KEYS.find(hill.route.id)
-	tracks.flag = Art.FLAGS[tracks.act]
-	tracks._survey(hill.route)
+	var room: Dictionary = hill.route
+	if room.has("parcel"):
+		tracks.name = "ParcelTracks"
+		tracks.act = room.chapter - 1
+		tracks.flag = room.parcel.post.part
+		tracks.service = room.parcel.post.service
+		tracks.drum = room.parcel.has("brake")
+		tracks._parcel(room)
+	else:
+		tracks.name = "PrintTracks"
+		tracks.act = Art.KEYS.find(room.id)
+		tracks.flag = Art.FLAGS[tracks.act]
+		tracks._survey(room)
 	hill.add_child(tracks)
+
+
+# Use the same sighted legs as the survey. On the drum the next
+# bank turns back as soon as the skis touch down, so the trailing
+# knot belongs to the shelf above, just shy of its open end.
+func _parcel(room: Dictionary) -> void:
+	var site: Dictionary = room.parcel
+	var post: Dictionary = site.post
+	var order: Array = post.get("order", range(site.runs.size()))
+	var source: PackedVector2Array = room.ground
+	var at: float = post.entry
+	for i in order.size():
+		var target: int = order[i]
+		var drop := drum and i > 0
+		var way: int = site.ways[order[i - 1] if drop else target]
+		var start := Land.foot(source, at - (way * 62 if drop else 0))
+		_add(source, start, way, target, drop)
+		if post.get("short", -1) == target:
+			marks.back().short = true
+		source = site.runs[target]
+		at = post.legs[target][1]
 
 
 func _survey(room: Dictionary) -> void:
@@ -62,11 +94,17 @@ func _ready() -> void:
 
 
 func _changed(key: String, _value: bool) -> void:
-	if key == flag or key == flag + "_set" or key == flag + "_found":
+	if key == flag or key == flag + "_set" or key == flag + "_found" \
+			or key == service or (drum and key == "sled_drum_free"):
 		_refresh()
 
 
 func _refresh() -> void:
+	if not service.is_empty():
+		found = GameManager.has_story_flag(flag)
+		fixed = GameManager.has_story_flag(service)
+		queue_redraw()
+		return
 	var done := Art.complete(flag)
 	fixed = done or GameManager.has_story_flag(flag + "_set")
 	found = done or GameManager.has_story_flag(flag + "_found")
@@ -75,6 +113,12 @@ func _refresh() -> void:
 
 # When just one half is done, pick out the stretch leading to its partner.
 func highlighted(mark: Dictionary) -> bool:
+	if not service.is_empty():
+		if found:
+			return false
+		if drum and mark.drop:
+			return GameManager.has_story_flag("sled_drum_free")
+		return fixed
 	return fixed != found and fixed == mark.past_tool
 
 
@@ -87,12 +131,18 @@ func _draw() -> void:
 		var bright := highlighted(mark)
 		var rim := lip if mark.drop else start
 		_cuts(edge, start, rim, way, bright)
+		# Leave the scratches in the snow, without guiding a return
+		# trip up to an empty rack.
+		if found and not service.is_empty():
+			continue
 		draw_set_transform(start, 0, Vector2(way, 1))
 		_pin(bright)
 		if mark.drop:
 			draw_set_transform(rim, 0, Vector2(way, 1))
 			_spill(bright)
 		else:
+			if mark.get("short", false):
+				draw_set_transform(start, 0, Vector2(way, 0.68))
 			_lift(bright)
 		draw_set_transform(Vector2.ZERO)
 
