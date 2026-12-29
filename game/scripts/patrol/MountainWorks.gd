@@ -15,6 +15,9 @@ var place: String
 var main: Sprite2D
 var fitting: Sprite2D
 var glass: Sprite2D
+var sack: Sprite2D
+var haul: Line2D
+var lowering: Tween
 var taken := false
 
 
@@ -81,6 +84,14 @@ func _ready() -> void:
 		if data.kind == "sled":
 			fitting.rotation = 0.64
 	taken = GameManager.has_story_flag(data.flag)
+	if data.has("pulley"):
+		haul = Line2D.new()
+		haul.width = 3.0
+		haul.default_color = Color("#994e32")
+		haul.antialiased = true
+		haul.z_index = -1
+		add_child(haul)
+		_lower_wheel(1.0 if _fits() else 0.0)
 	_apply()
 	GameManager.story_flag_changed.connect(_changed)
 	_caption()
@@ -119,9 +130,31 @@ func _mount(prop: int) -> Sprite2D:
 	return mechanism
 
 
+func _lower_wheel(progress: float) -> void:
+	var point: Vector2 = data.pulley
+	main.position = point.lerp(Vector2.DOWN * Objects.bury(data.object), progress)
+	var drum: Vector2 = data.drum
+	var shaft := point + Vector2.UP * 105
+	haul.points = PackedVector2Array([drum, drum.lerp(shaft, 0.5) + Vector2.DOWN * (8 - progress * 6),
+			shaft, main.position + Vector2.UP * 35])
+
+
 func _changed(flag: String, active: bool) -> void:
 	if flag == data.flag:
 		taken = active
+	if haul and flag == data.needs:
+		if lowering: lowering.kill()
+		if active:
+			lowering = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			lowering.tween_method(_lower_wheel, 0.0, 1.0, 1.1)
+		else:
+			_lower_wheel(0.0)
+	if is_instance_valid(sack) and flag in [data.flag, data.parcel.service]:
+		sack.visible = taken and not GameManager.has_story_flag(data.parcel.service)
+		if taken and flag == data.parcel.service and active:
+			var hud := get_tree().current_scene.get_node_or_null("HUD")
+			if hud:
+				hud.show_echo(data.parcel.sent)
 	if flag == data.flag or flag == data.get("needs", "") or flag in data.get("requires",[]) or (flag == "spare_lining" and data.get("lining",false)):
 		_apply()
 		_caption()
@@ -144,6 +177,9 @@ func _apply() -> void:
 			main.modulate = Color("#ffe6b9")
 			if data.object == Objects.SAIL: Objects.turn(main, data.flag == "east_wheel")
 			if data.has("dispatch") or data.get("take",false): main.hide()
+		if data.has("parcel"):
+			main.visible = not taken
+			if haul: haul.visible = not taken
 	if fitting:
 		fitting.modulate = Color.WHITE if _fits() else Color("#8299a3ae")
 		if data.kind == "sled":
@@ -187,6 +223,8 @@ func _caption() -> void:
 
 
 func can_focus() -> bool:
+	if lowering and lowering.is_running():
+		return false
 	if data.kind == "medicine" and GameManager.player_hp >= GameManager.player_max_hp:
 		return false
 	if taken and data.flag != "organ_stop":
@@ -286,6 +324,11 @@ func use_focused() -> void:
 		get_parent().world.make_camp(global_position + Vector2.UP * 30)
 	if data.has("story"):
 		NotificationManager.record_entry(data.label, data.story)
+	elif data.has("parcel"):
+		var post: Dictionary = data.parcel
+		var hud := get_tree().current_scene.get_node_or_null("HUD")
+		if hud:
+			hud.show_echo(post.sent if GameManager.has_story_flag(post.service) else post.waiting)
 	elif not data.label.is_empty() and data.kind in ["relic", "cache"]:
 		NotificationManager.show_item_acquired(data.label, "")
 	if main is Drive:

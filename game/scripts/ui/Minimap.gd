@@ -34,6 +34,7 @@ var _visited_from := Vector2.INF
 var _on_trail := false
 var _last_ink := Vector2.INF
 var _ink_room := ""
+var _holds := {}
 
 @onready var panel: Panel = $Panel
 @onready var draw_area: Control = $Panel/DrawArea
@@ -44,6 +45,7 @@ func _ready() -> void:
 	panel.hide()
 	panel.visibility_changed.connect(_reserve_corner)
 	full_map.map_opened.connect(_stow)
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	GameManager.game_completed.connect(_stow_for_victory)
 	draw_area.draw.connect(_on_draw)
 	draw_area.gui_input.connect(_on_chart_input)
@@ -65,7 +67,19 @@ func _stow_for_victory() -> void:
 	full_map.close_map()
 
 func _stow() -> void:
+	_holds.clear()
 	panel.hide()
+
+func _hold_source(event: InputEvent) -> int:
+	return event.device if event is InputEventJoypadButton or event is InputEventJoypadMotion else -1
+
+func _release_hold(source: int) -> void:
+	if _holds.erase(source) and _holds.is_empty():
+		_stow()
+
+func _on_joy_connection_changed(device: int, connected: bool) -> void:
+	if not connected:
+		_release_hold(device)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_instance_valid(panel):
@@ -73,7 +87,7 @@ func _notification(what: int) -> void:
 
 func _input(event: InputEvent) -> void:
 	if event.is_action_released("toggle_minimap"):
-		_stow()
+		_release_hold(_hold_source(event))
 
 func _unhandled_input(event: InputEvent) -> void:
 	if get_tree().has_group("victory_sequence") or InteractionFocus.has_open_panel() \
@@ -85,6 +99,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		open_full_map()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_minimap"):
+		_holds[_hold_source(event)] = true
 		if not panel.visible:
 			panel.show()
 			_marker_refresh = 1.0

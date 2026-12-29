@@ -142,6 +142,7 @@ func fit_side_bells() -> void:
 		if Lines.SPURS.has(room.id) or (chapter > 1 and room.category == SIDE):
 			Lines.fit_bells(room)
 		preload("res://scripts/patrol/SideContours.gd").lay(room)
+		preload("res://scripts/patrol/PrintSlopes.gd").lay(room)
 	preload("res://scripts/patrol/SideContours.gd").weave(self)
 	preload("res://scripts/patrol/SpineWeave.gd").weave(self)
 	preload("res://scripts/patrol/ReturnTrain.gd").plan(self)

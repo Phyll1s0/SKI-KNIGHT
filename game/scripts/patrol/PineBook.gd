@@ -334,7 +334,7 @@ func _init() -> void:
 	)
 	connect_route(
 		post_yard, RIGHT, post_incline, LEFT, "post_sled_away", "",
-		{"part": Parts.SHOE, "hint": "车辙断了。", "landmark": Arch.PULLEY}
+		{"part": Parts.SHOE, "hint": "车辙断了。", "landmark": Arch.PULLEY, "travelling_standard": true}
 	)
 	marked_pass(post_incline, forage, Arch.HERB)
 	marked_pass(forage, wind_fir, Arch.WIND)

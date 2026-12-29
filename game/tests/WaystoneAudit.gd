@@ -65,7 +65,8 @@ func _threshold(map, lane: Dictionary, gate: Dictionary) -> void:
 	var label: String = lane.id + " to " + gate.target
 	ports += 1
 	var standard: Sprite2D = door.get_node_or_null("RidgeStandard")
-	var onward: bool = gate.get("spine", false) and not gate.returning and gate.lock != "post_sled_away"
+	var travelling_flag: bool = lane.id == "post_yard" and gate.target == "post_incline"
+	var onward: bool = gate.get("spine", false) and not gate.returning and not travelling_flag
 	var returning: bool = gate.get("homeward", false) and not gate.deep
 	_check(is_instance_valid(standard) == (onward or returning), label + " visible route only")
 	if standard:

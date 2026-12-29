@@ -362,9 +362,43 @@ func _check_hidden_entrance(map) -> void:
 	get_viewport().push_input(follow)
 	_expect(atlas.is_open() and atlas.get_selected_room_id() == secret and atlas._arrival == edge.passage_peer,
 		"X follows the paired mouth without closing the map")
+	_check_mouth_bindings(atlas, host, secret, place)
 	await _pad(JOY_BUTTON_B)
 	_expect(not atlas.is_open(), "B still exits the chart")
+	KeybindManager.reset_to_default()
 	SnowOathManager.set_loadout(["return_edge"])
+
+func _check_mouth_bindings(atlas: FullMap, host: String, secret: String, place: Vector2) -> void:
+	var rt := InputEventJoypadMotion.new()
+	rt.axis = JOY_AXIS_TRIGGER_RIGHT
+	rt.axis_value = 0.95
+	KeybindManager.set_primary_event("attack", rt)
+	for n in 2:
+		atlas.select_room(host)
+		atlas._near_gate = atlas._mouth_at(place)
+		get_viewport().push_input(rt.duplicate())
+		_expect(atlas.get_selected_room_id() == (secret if n == 0 else host), "one crossing per squeeze")
+	_expect(KeybindManager.get_prompt_text(atlas._mouth_action()) == "右扳机 RT", "the prompt follows the trigger")
+	rt.axis_value = 0.0
+	get_viewport().push_input(rt)
+	KeybindManager.reset_to_default()
+	for action in ["move_right", "interact"]:
+		var x := InputEventJoypadButton.new()
+		x.button_index = JOY_BUTTON_X
+		x.pressed = true
+		KeybindManager.set_primary_event(action, x)
+		atlas.select_room(host)
+		atlas._near_gate = atlas._mouth_at(place)
+		get_viewport().push_input(x)
+		_expect(atlas.get_selected_room_id() == secret and KeybindManager.get_prompt_text(atlas._mouth_action()) == "X",
+			"the displaced button follows the mouth when attack is reserved")
+		x.pressed = false
+		get_viewport().push_input(x)
+		if action != "interact": KeybindManager.reset_to_default()
+	# With Attack now on B the next press must still return to the slope.
+	atlas.select_room(host)
+	atlas._near_gate = atlas._mouth_at(place)
+
 
 func _pin_click(atlas, twice: bool) -> void:
 	for down in [true, false]:

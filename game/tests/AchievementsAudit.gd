@@ -18,6 +18,7 @@ func _run() -> void:
 	Achievements.unlocked.connect(func(id): events.append(id))
 	_check_catalogue()
 	await _check_title()
+	_check_damaged_slot()
 	_check_slots()
 	_check_patrol_index()
 	await _check_ride()
@@ -156,6 +157,41 @@ func _complete() -> Dictionary:
 func _store(slot: int, data: Dictionary) -> void:
 	var path := SaveSystem.slot_path(slot)
 	_expect(SaveSystem.replace_file(path, JSON.stringify(data).to_utf8_buffer()) == OK, "fixture on disk")
+
+
+func _check_damaged_slot() -> void:
+	var oaths := SnowOathManager.OATH_ORDER
+	var data := {
+		"story_flags": {"boss1_defeated": 1, "boss2_defeated": 2, "boss3_defeated": 0},
+		"skills": {"parallel_skiing": true, "ice_blade": ["bad"]},
+		"discovered_rooms": {"res://scenes/maps/TestMap.tscn": {"training_yard": 1.0, "training_ridge": "false"}},
+		"snow_oaths": {"unlocked": {oaths[0]: 1, oaths[1]: -1, oaths[2]: 0}},
+	}
+	_store(1, data)
+	var before := FileAccess.get_sha256(SaveSystem.slot_path(1))
+	# A fractional slot must not claim a medal before the original file
+	# can be credited. Whole numbers encoded as JSON floats remain valid.
+	var archive := {"boss1_defeated": 4.5, "boss2_defeated": "3", "boss3_defeated": true,
+		"answer": 1.0, "edge": 5.0, "break": 0, "double_cut": 6}
+	_expect(SaveSystem.replace_file(Achievements.ARCHIVE, JSON.stringify(archive).to_utf8_buffer()) == OK,
+		"write a mixed medal archive")
+	Achievements._load_archive()
+	_expect(Achievements.earned == {"answer": 1, "edge": 5}, "medal slots must be whole numbers in range")
+	Achievements._backfill()
+	Achievements.earned.clear()
+	Achievements._load_archive()
+	_expect(events.is_empty() and Achievements.earned == {"boss1_defeated": 1, "answer": 1, "edge": 5},
+		"bad switches cannot leave permanent medals in the archive")
+	_expect(FileAccess.get_sha256(SaveSystem.slot_path(1)) == before, "do not repair a slot during backfill")
+	var tally := Achievements.progress(false)
+	_expect(tally.rooms.x == 1 and tally.skills.x == 1 and tally.oaths.x == 1,
+		"count only valid saved switches, including legacy numeric ones")
+	data.story_flags.boss2_defeated = "false"
+	data.evolution_count = 1
+	var untouched := data.duplicate(true)
+	tally = Achievements.survey.measure(data)
+	_expect(tally.get("boss2_defeated") == Vector2i(0, 1) and data == untouched,
+		"malformed keeper switches do not throw or mutate the source")
 
 
 func _check_slots() -> void:

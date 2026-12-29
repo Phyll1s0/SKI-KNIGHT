@@ -145,7 +145,7 @@ func _write_slot(data: Dictionary, retry_on_failure := true) -> bool:
 	var snapshot := JSON.stringify(data, "\t").to_utf8_buffer()
 	var result := _replace_slot(snapshot)
 	if result == OK:
-		_cancel_retry()
+		_finish_write()
 		return true
 	if _pending.is_empty():
 		print("[SaveSystem] Could not update " + SAVE_PATH + ": " + error_string(result))
@@ -163,12 +163,18 @@ func _cancel_retry() -> void:
 	_pending = PackedByteArray()
 
 
+func _finish_write() -> void:
+	# A bookmark or map update can flush the checkpoint before the timer fires.
+	if not _pending.is_empty():
+		_cancel_retry()
+		save_recovered.emit()
+
+
 func _retry_save() -> void:
 	if _pending.is_empty() or GameManager.developer_mode_enabled:
 		_cancel_retry()
 	elif _replace_slot(_pending) == OK:
-		_cancel_retry()
-		save_recovered.emit()
+		_finish_write()
 	else:
 		_retry.start(minf(_retry.wait_time * 2, 30.0))
 
@@ -227,7 +233,8 @@ func _restore_drops(drops: Array) -> void:
 		# must still be valid before a map can instantiate a pickup.
 		if not entry is Dictionary or typeof(entry.get("slot")) not in [TYPE_INT, TYPE_FLOAT]:
 			continue
-		if entry.slot < 0 or entry.slot >= EquipmentManager.Slot.size() or entry.slot != int(entry.slot):
+		# The sword can be tempered, but never dropped or equipped as a pickup.
+		if entry.slot != int(entry.slot) or not GEAR_KEYS.has(int(entry.slot)):
 			continue
 		if not entry.get("id", "") is String or not entry.get("scene_path", "") is String \
 				or not entry.get("label_text", "") is String:
@@ -305,6 +312,10 @@ func save_room_progress_only() -> void:
 	var data := _checkpoint()
 	if data.is_empty():
 		return
+	# The first map update changes the schema before a full camp save.
+	# Keep only the victory established by this checkpoint, never a live flag.
+	if data.has("story_flags") and BOSS3_DEFEATED_FLAG in legacy_keeper_flags(data):
+		data.story_flags[BOSS3_DEFEATED_FLAG] = true
 	data["discovered_rooms"] = GameManager.discovered_rooms
 	data["charted_tracks"] = GameManager.charted_tracks
 	data["atlas_goal"] = GameManager.atlas_goal
@@ -335,9 +346,32 @@ func legacy_keeper_flags(data: Dictionary) -> Array[String]:
 		old.append(BOSS1_DEFEATED_FLAG)
 	if count >= 2:
 		old.append(BOSS2_DEFEATED_FLAG)
-	if count >= 3 and not data.get("story_flags") is Dictionary:
+	if count == 3 and _predates_keeper_flags(data):
 		old.append(BOSS3_DEFEATED_FLAG)
 	return old
+
+
+func _predates_keeper_flags(data: Dictionary) -> bool:
+	# The journal, oaths and separate lock flags arrived together. A missing
+	# or damaged switch in a later edition is not evidence of a victory.
+	if data.has("story_log") or data.has("snow_oaths") or data.has("growth_version"):
+		return false
+	if not data.has("story_flags"):
+		return true
+	# One edition already recorded the highlands line, but no keeper flags.
+	if not data.story_flags is Dictionary or data.story_flags != {"blizzard_highlands_entry_quote": true}:
+		return false
+	for key in ["discovered_rooms", "charted_tracks", "sighted_places", "atlas_goal", "atlas_room"]:
+		if data.has(key):
+			return false
+	# A pause-menu save records the current map and the previous camp.
+	# The two may differ, even immediately after leaving the giant's cave.
+	const EARLY_MAPS := ["res://scenes/maps/TestMap.tscn", GLACIER_MAZE_SCENE,
+		BLIZZARD_HIGHLANDS_SCENE, ICE_CAVE_SCENE, SNOWY_PEAK_SCENE]
+	if data.get("current_scene") not in EARLY_MAPS or data.get("respawn_scene") not in EARLY_MAPS:
+		return false
+	var skills := saved_flags(data.get("skills"))
+	return skills.get("parallel_skiing", false) and skills.get("back_flip", false) and skills.get("carving", false)
 
 
 func apply_progress(data: Dictionary, from_slot := false) -> void:

@@ -9,9 +9,9 @@ A 2D skiing action-exploration adventure built in Godot 4.
 <p>
   <img src="https://img.shields.io/badge/Godot-4.6%2B-478CBF?logo=godotengine&logoColor=white" alt="Godot 4.6 or newer">
   <img src="https://img.shields.io/badge/Language-GDScript-5B9B56" alt="Written in GDScript">
-  <img src="https://img.shields.io/badge/World-19%20Maps%20%C2%B7%20368%20Rooms-3A7CA5" alt="19 maps and 368 rooms across five acts, five circuits, and village">
+  <img src="https://img.shields.io/badge/World-19%20Maps%20%C2%B7%20371%20Rooms-3A7CA5" alt="19 maps and 371 rooms across five acts, five circuits, and village">
   <img src="https://img.shields.io/badge/Chronicle-72%20Pages%20%C2%B7%2023%20Medals-8C6D46" alt="72 bound chronicle pages and 23 achievements across two pages">
-  <img src="https://img.shields.io/badge/QA-63%20Test%20Scenes-D7A23B" alt="63 automated Godot test scenes">
+  <img src="https://img.shields.io/badge/QA-110%20Test%20Scenes-D7A23B" alt="110 automated Godot test scenes">
 </p>
 
 <p>
@@ -31,7 +31,7 @@ A 2D skiing action-exploration adventure built in Godot 4.
 
 </div>
 
-At dawn, the soup is still warm on the stove, and a note waits beside a brass bell: your mentor's medicine sled stopped short of the first lock, and Lan Zhao has never left that bell ringing alone through the night. Step out the cabin door into the foothill village, cross the smith's yard, and climb a continuous mountain of **19 connected maps and 368 rooms** where every slope is both a path and a weapon.
+At dawn, the soup is still warm on the stove, and a note waits beside a brass bell: your mentor's medicine sled stopped short of the first lock, and Lan Zhao has never left that bell ringing alone through the night. Step out the cabin door into the foothill village, cross the smith's yard, and climb a continuous mountain of **19 connected maps and 371 rooms** where every slope is both a path and a weapon.
 
 **SKI KNIGHT** (`滑雪骑士`) blends momentum-driven 2D skiing with quiet, HUD-free boss duels, progressive hand-inked cartography, **three progressive endings**, and a **72-page stitched chronicle** told through letters, glass camera plates, and passing voices on the ridge.
 
@@ -80,7 +80,7 @@ At dawn, the soup is still warm on the stove, and a note waits beside a brass be
 <a id="the-mountain"></a>
 ## The Mountain
 
-Across **368 rooms**, the mountain spans **19 map scenes**. Fourteen are independent routes and hubs. Five are built into the slopes around them: the Weighhouse and East Cirque, Survey Lake, the Under-Ice Works, and the Chain Foundry.
+Across **371 rooms**, the mountain spans **19 map scenes**. Fourteen are independent routes and hubs. Five are built into the slopes around them: the Weighhouse and East Cirque, Survey Lake, the Under-Ice Works, and the Chain Foundry.
 
 | Act & Region | Landmarks & Route Structure | Lockkeeper |
 | --- | --- | --- |
@@ -92,8 +92,34 @@ Across **368 rooms**, the mountain spans **19 map scenes**. Fourteen are indepen
 | **Act V · Crown Summit** (`雪冠绝顶`) | Alpenglow ridge, jetstream gusts, **Star-Hung Flag Ridge** (`悬星旗脊`), **Crownless Sanctum** (with broken-crown rematches and the hidden **White Night** rift), and the post-boss **Homeward New Snow Run** (`归程新雪道`) with updraft ribbons and high flag-walk back toward the valley. | **Snow King** *(`无冠圣堂` · The Last Gate)* |
 | **Epilogue · Foothill Village** (`山脚村庄`) | Signal wire holding five station return lamps, collection memorials, responsive villagers, warm supper inside the cabin, and the road back up to Northridge Pass. Unlock the deepest ending to awaken the **aurora** over the village and cabin windows and take the sixth glass photograph. | — |
 
+<a id="five-act-switchbacks"></a>
+### Switchbacks and the Village Album
+
+Send a parcel down from each circuit to help a child build a sled. Five hidden rooms also have switchbacks that lead to a tool and a keepsake. You can use the tool or pick up the keepsake first. Pair each keepsake with a photograph at the village drying rack to uncover a memory.
+
+<details>
+<summary><strong>五幕山路更新 · 展开查看走法与物件对照（含探索提示）</strong></summary>
+
+**沿路寄件。** 每一幕都有一件东西可以寄回村。先拿物件或先办当地的事都行。比如在旧磅道，松闸只能放下铜轮，还得让矿车过磅。回村按 **F** 看小橇上的纸条，五件齐了就能试橇。
+
+**循着底片找旧物。** 五间隐藏房共添了 19 段可滑雪面。站稳后按 **F**，装置和旧物各记一步。先拿到回邮戳也没关系，沿右侧滑下两层，就能在长木台上找到印泥。
+
+![从左到右依次是回邮戳、红绳结、小风带、杯底拓片和背带扣](game/assets/sprites/afterlight_details.svg)
+
+| 幕 | 隐藏房与走法 | 装置 | 旧物 | 底片拍摄地 |
+| --- | --- | --- | --- | --- |
+| 一 | 暖灰暗仓 · 踏上旧桥，沿横梁折回信架 | 调印泥 | 回邮戳 | 朝日投递台 |
+| 二 | 灯芯井 · 沿冰岸折返，跳过水口 | 收吊绳 | 红绳结 | 绞盘暗室 |
+| 三 | 叠帆间 · 顺着弯梁上攀，在高处转向 | 转风轮 | 小风带 | 回风轮室 |
+| 四 | 封炉配重窖 · 从右沿滑下，再掉头滑下左沿 | 落铜模 | 杯底拓片 | 炉心厅 |
+| 五 | 失焦镜室 · 先回到中层，再从右边的尖脊折上顶台 | 转镜架 | 背带扣 | 失焦镜室 |
+
+**回村翻相纸。** 拿到一张底片，或完成一件旧物的两步互动后，就能在村口找到晒片架。按 **F** 打开，用左右键翻页。只拿到其中一样时，另一边会留下线索。两样都找到后，再回来读这段往事。相册沿用原有的五张底片，手记仍为 72 页。
+
+</details>
+
 ### Connected Circuits & Hidden Layers
-- **Two lines down the same slope.** All 56 main rooms across the five circuits have an upper line and a lower run. Take the high bridge over fractured ice, catch the wind in an abbey sail, or cut a crystal to light the way beneath the foundry hammers. Miss a jump and you can keep skiing below.
+- **Two lines down the same slope.** Across the five circuits, 59 rooms follow the main ridge and 159 branch off it. Many have an upper crossing and a lower run. Take the high bridge over fractured ice, catch the wind in an abbey sail, or cut a crystal to light the way beneath the foundry hammers. Miss a jump and you can keep skiing below.
 - **Five Outlying Circuits (`ForestPost`, `RimeWorks`, `WindAbbey`, `ChimeFault`, `MoonTraverse`):** Each act loops into a full mountain circuit—the Cedar Post Road (with timber runout buffers, uphill climb-carry bells, and optional `MailRelay` pouches), Glacier Aqueduct (with glass gauge columns and sluice valves), Windwheel Abbey (with paired landmarks and spindle vane recovery), Under-Shaft Chime Fault, and Crescent Moon Traverse—with its own architecture, regional patrols, 15 excursion trials, and photographic glass plates.
 - **Behind the Trail (`RescuePassage` & `BackMountain`):** Beside each act's rescue bell sits a recessed mountain arch (`F` on the ground) hiding an interior mechanism (sorting racks, thawing pipes, storm sails, acoustic shaft, watchtower telescope), a one-way shortcut latch, a witness letter, and a back-mountain keepsake.
 - **Mountain Wells & Summit Workshops (`MountainWell` & `SummitWorkshop`):** Ride an updraft through windmill beams, a hoist behind frozen falls, or a moonlit arcade to reach three elite-guarded workshops awarding refit materials and permanent fittings.
@@ -254,7 +280,7 @@ game/
 │   └── sounds/music/ # 27 original Vorbis (.ogg) tracks and White Night synced stingers
 ├── scenes/
 │   ├── maps/         # 19 map scenes: cabin, village, 5 acts, 5 embedded sub-regions,
-│   │                 # 2 cross-divide corridors, and 5 outlying mountain circuits (368 rooms)
+│   │                 # 2 cross-divide corridors, and 5 outlying mountain circuits (371 rooms)
 │   ├── player/       # Player.tscn, IceBlade.tscn
 │   ├── enemies/      # 29 scenes (19 patrols, 5 elites, 4 lockkeepers, IceBall projectile)
 │   ├── systems/      # Interactables, CableCar, WindColumn, RescueDoor, Portals, Shops
@@ -276,7 +302,7 @@ game/
 │   └── ui/           # FieldFolio, RidgeLedger, JourneyLeaf, OutfitterLeaf, ArtisanBench,
 │                     # Backpack, GearDetails, GearReveal, TrailVoice, AchievementBook, MedalInk,
 │                     # ChronicleIndex, BoundStory, ChartPlaces, MountainChart, ...
-├── tests/            # 63 *Audit.tscn headless scenes
+├── tests/            # 110 *Audit.tscn headless scenes
 └── tools/            # 15 scripts: verify_campaign.py, verify_release.gd, preview_web.cjs,
                       # render_score.py, render_feature_music.py, trail_atmospheres.py,
                       # build_audio_assets.py, build_generated_atlases.py, both font builders,
@@ -294,8 +320,9 @@ python3 game/tools/verify_campaign.py --suite animation # Movement, sword impact
 python3 game/tools/verify_campaign.py --suite audio     # Audio cues, keeper chambers, retries, score exit
 ```
 
+- **Switchbacks and the village album.** [PrintSlopeAudit](game/tests/PrintSlopeAudit.gd) skis the five routes with two sets of gear. [OutcropAudit](game/tests/OutcropAudit.gd) checks the rock below the snow. [AfterlightAudit](game/tests/AfterlightAudit.gd) exercises both interaction orders with keyboard and simulated controller input. [AfterlightAlbumAudit](game/tests/AfterlightAlbumAudit.gd) checks all 1,024 combinations of plates and keepsakes. It also checks that closing the album after a controller remap leaves the rider at rest.
 - **Routes and reading:** `HighLineAudit` checks the high and low approaches across all five circuits. `BellRunAudit` plays each moving bell puzzle in both directions. `JournalImprintAudit` checks plate previews, unread order, and opening the right page at 8, 60, and 120 FPS. Each input or frame-rate variant counts as a separate run in the final tally.
-- **Full-campaign & endgame journeys:** `HomecomingAudit` (gamepad, keyboard, and chamber rematches), `GrandTourAudit`, `WhiteNightAudit`, and `HearthAudit` drive a fresh slot from the cabin through all 368 rooms, 72 chronicle pages, 23 achievements, both flag runs, the Bronze Cantor, all five glass plates, all three ending tiers, the three-form White Night climax, and the aurora cabin shutter.
+- **Full-campaign & endgame journeys:** `HomecomingAudit` (gamepad, keyboard, and chamber rematches), `GrandTourAudit`, `WhiteNightAudit`, and `HearthAudit` drive a fresh slot from the cabin through all 371 rooms, 72 chronicle pages, 23 achievements, both flag runs, the Bronze Cantor, all five glass plates, all three ending tiers, the three-form White Night climax, and the aurora cabin shutter.
 - **Edition, post-road & frame-rate checks:** `BellChronicleAudit` checks legacy save display compatibility, stitched spreads, and dual village-bell replies across 8, 60, and 120 FPS; `PostRunAudit` checks continuous and resumed runs across the opening post road and glacier locks at 8 and 60 FPS; `PackLedgerAudit` and `RefitJourneyAudit` verify backpack accounting, two-way home visits, and artisan refits; `WindPaceAudit` verifies identical ski trajectories across 30, 60, and 120 FPS; `CourseRunAudit` validates takeoff momentum and edge springs across keyboard, D-pad, and partial analog stick at 8 and 60 FPS.
 - **Combat & roster animation checks:** The animation suite samples all 19 patrol species, five regional elites, four lockkeepers, and the White Night tempest in their native terrain—verifying sword impacts, follow-through replies, reflected ice balls, posture breaks, recovery frames, and three-bus audio cues.
 - **Contact and save checks:** `BodyContactAudit` checks 30 encounter types and verifies helmet absorption, lost health and overkill on a lethal impact. `CampaignLifecycleAudit` covers corrupt slots, interrupted saves and checkpoint recovery across locked regions.

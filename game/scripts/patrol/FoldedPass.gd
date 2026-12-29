@@ -20,7 +20,7 @@ static func _rail(room: Dictionary, tile: int, side: int, line: Array) -> Packed
 
 
 # A windward lip goes up to the next room. In a mine it is the arrival
-# side instead, with two safe drops back to the unbroken valley floor.
+# side instead, with three drops back to the unbroken valley floor.
 static func bend(book, room: Dictionary, next: Dictionary, side: int, art: int,
 		down := false, lock := "", back := "", fittings := {}) -> void:
 	var edge: float = room.width if side > 0 else 0.0
@@ -29,20 +29,33 @@ static func bend(book, room: Dictionary, next: Dictionary, side: int, art: int,
 	# uphill side of its one-way collider can otherwise catch the skis.
 	room.ground = book._station_sill(room.ground, edge - side * WINCH)
 	var low := Land.foot(room.ground, edge - side * WINCH)
+	# The second drum bell shares the return car's upright on these
+	# east faces. Move the playable bell and its strike point together.
+	if room.id in ["wind_vane_room", "last_orbit"]:
+		room.sections[-1].bell_stops = [0.33, 0.61]
 	var key: String = "turn_" + room.id
 	var mail: bool = book.chapter == 1
 	var near: PackedVector2Array
 	var far: PackedVector2Array
 	var middle := PackedVector2Array()
+	var recovery := PackedVector2Array()
 	if down:
-		# Leave room to touch down before the timber shoe even at
-		# parallel speed, with a full intermediate bank for a slow drop.
-		near = _rail(room, book.tile, side, [
-			Vector2(799, 681), Vector2(923, 677), Vector2(1252, 643),
-			Vector2(1471, 636), Vector2(1706, 650)])
+		# Brake at each lamp to ski all three steps. At cruising speed the
+		# skis can clear the short upper shelf, so the long bank below must
+		# catch that flight too. Its upturned tip checks the final drop.
+		if side > 0:
+			near = _rail(room, book.tile, side, [
+				Vector2(813, 674), Vector2(969, 693), Vector2(1206, 659), Vector2(1380, 655)])
+			middle = _rail(room, book.tile, side, [
+				Vector2(1172, 577), Vector2(1224, 577), Vector2(1362, 524), Vector2(1518, 524)])
+		else:
+			near = _rail(room, book.tile, side, [
+				Vector2(828, 665), Vector2(974, 691), Vector2(1074, 684),
+				Vector2(1210, 655), Vector2(1405, 655)])
+			middle = _rail(room, book.tile, side, [
+				Vector2(1240, 561), Vector2(1332, 547), Vector2(1518, 547)])
 		far = _rail(room, book.tile, side, [
-			Vector2(1436, 444), Vector2(1512, 439), Vector2(1528, 431), Vector2(1560, 419),
-			Vector2(1870, 419), Vector2(1970, 409), Vector2(2490, 409)])
+			Vector2(1544, 419), Vector2(1870, 419), Vector2(1970, 409), Vector2(2490, 409)])
 	elif mail:
 		# The first fold teaches the reversal without a jump. Stay on
 		# the hoist to the top, then ski west over a single shoulder.
@@ -52,26 +65,68 @@ static func bend(book, room: Dictionary, next: Dictionary, side: int, art: int,
 			Vector2(1990, 514), Vector2(2400, 514)])
 		far = near
 		room.lifts.append([heel, Land.foot(near, heel.x)])
-	# The far crest takes two separate launches. A continuous, inclined
-	# recovery shelf follows both gaps back towards the same column.
-	elif book.chapter == 5:
-		var rise := 28.0 if side < 0 else 0.0
-		_rail(room, book.tile, side, [
-			Vector2(456, 764), Vector2(699, 734), Vector2(923, 708),
-			Vector2(1080, 686), Vector2(1315, 651), Vector2(1520, 634)])
-		near = _rail(room, book.tile, side, [
-			Vector2(0, 581), Vector2(403, 581), Vector2(567, 565), Vector2(697, 565)])
-		middle = _rail(room, book.tile, side, [
-			Vector2(865, 513 - rise), Vector2(981, 513 - rise),
-			Vector2(1172, 487 - rise), Vector2(1342, 487 - rise)])
-		far = _rail(room, book.tile, side, [
-			Vector2(1517, 421 - rise * 2), Vector2(1850, 421 - rise * 2),
-			Vector2(1990, 399 - rise * 2), Vector2(2490, 399 - rise * 2)])
+	elif book.chapter == 3 or book.chapter == 5:
+		# The first and last flats are also the wind column and cable
+		# stations. Shape the two jumps between them, never the berths.
+		# Below both gaps one continuous runout leads back to the wind.
+		# Carry the middle grade almost to the second lip. A long flat
+		# here builds enough speed to fly over the catch bank on a miss.
+		if book.chapter == 3 and side > 0:
+			# Wind vane. A short high step, then a long, low crossing.
+			# In both abbey rooms the tail bends back down to keep a
+			# second fall below the injury threshold after a late stop.
+			recovery = _rail(room, book.tile, side, [
+				Vector2(456, 746), Vector2(685, 713), Vector2(902, 710),
+				Vector2(1128, 682), Vector2(1330, 690), Vector2(1540, 701)])
+			near = _rail(room, book.tile, side, [
+				Vector2(0, 581), Vector2(397, 581), Vector2(548, 565), Vector2(653, 565)])
+			middle = _rail(room, book.tile, side, [
+				Vector2(797, 513), Vector2(969, 518), Vector2(1148, 495), Vector2(1196, 495)])
+			far = _rail(room, book.tile, side, [
+				Vector2(1368, 476), Vector2(1526, 463), Vector2(1860, 463),
+				Vector2(1978, 436), Vector2(2490, 436)])
+		elif book.chapter == 3:
+			# Storm walk. Carry speed over the notch before the high stair.
+			recovery = _rail(room, book.tile, side, [
+				Vector2(497, 752), Vector2(691, 741), Vector2(965, 709),
+				Vector2(1190, 706), Vector2(1360, 718), Vector2(1550, 730)])
+			near = _rail(room, book.tile, side, [
+				Vector2(0, 581), Vector2(397, 581), Vector2(448, 594),
+				Vector2(643, 560), Vector2(713, 560)])
+			middle = _rail(room, book.tile, side, [
+				Vector2(881, 535), Vector2(1002, 544), Vector2(1178, 522), Vector2(1222, 522)])
+			far = _rail(room, book.tile, side, [
+				Vector2(1362, 463), Vector2(1860, 463), Vector2(1978, 436), Vector2(2490, 436)])
+		elif side > 0:
+			# Last orbit. Gather speed on the low terrace before the long rise.
+			recovery = _rail(room, book.tile, side, [
+				Vector2(456, 753), Vector2(650, 726), Vector2(937, 704),
+				Vector2(1070, 700), Vector2(1330, 623), Vector2(1540, 614)])
+			near = _rail(room, book.tile, side, [
+				Vector2(0, 581), Vector2(397, 581), Vector2(451, 596),
+				Vector2(610, 562), Vector2(696, 562)])
+			middle = _rail(room, book.tile, side, [
+				Vector2(866, 521), Vector2(992, 528), Vector2(1177, 504), Vector2(1232, 504)])
+			far = _rail(room, book.tile, side, [
+				Vector2(1386, 421), Vector2(1850, 421), Vector2(1990, 399), Vector2(2490, 399)])
+		else:
+			# East eye. Take the tallest stair first. The slanted shelf
+			# continues the climb, then levels out before a shorter jump.
+			recovery = _rail(room, book.tile, side, [
+				Vector2(467, 741), Vector2(680, 708), Vector2(893, 702),
+				Vector2(1085, 642), Vector2(1330, 576), Vector2(1540, 566)])
+			near = _rail(room, book.tile, side, [
+				Vector2(0, 581), Vector2(397, 581), Vector2(455, 600),
+				Vector2(634, 565), Vector2(722, 565)])
+			middle = _rail(room, book.tile, side, [
+				Vector2(868, 471), Vector2(976, 471), Vector2(1186, 430), Vector2(1233, 430)])
+			far = _rail(room, book.tile, side, [
+				Vector2(1371, 365), Vector2(1850, 365), Vector2(1990, 343), Vector2(2490, 343)])
 		room.drafts.append([heel, Land.foot(near, heel.x) + Vector2.DOWN * 11])
 	else:
 		# Let a missed leap land on the bank below the split, not at the
 		# bottom of the shaft. It never reaches the gate in one jump.
-		_rail(room, book.tile, side, [
+		recovery = _rail(room, book.tile, side, [
 			Vector2(693, 764), Vector2(875, 734), Vector2(1090, 716),
 			Vector2(1240, 721), Vector2(1360, 741)])
 		near = _rail(room, book.tile, side, [
@@ -92,7 +147,8 @@ static func bend(book, room: Dictionary, next: Dictionary, side: int, art: int,
 	var top := Land.foot(far, low.x)
 	room.lifts.append([low, top, key])
 	room.switchback = {"side":side, "down":down, "mail":mail, "glaze":glaze, "flag":key, "door":door,
-			"heel":heel, "low":low, "high":top, "near":near, "middle":middle, "far":far}
+			"heel":heel, "low":low, "high":top, "near":near, "middle":middle, "far":far,
+			"recovery":recovery}
 	var peer: Vector2 = book.base(next, book.RIGHT if side > 0 else book.LEFT)
 	var options := {"landmark":art} if art >= 0 else {}
 	options.merge(fittings)
@@ -111,9 +167,11 @@ static func fit(hill) -> void:
 		Buffer.new().mount(hill, hill.rider, hill.ground, trace.heel.x, trace.side, "", false)
 	Buffer.new().mount(hill, hill.rider, trace.far, trace.door.x, -trace.side, "", false)
 	if trace.down:
-		# The second lamp must be visible from the upper lip through the
-		# moving mine veil, before committing to either drop.
-		_wick(hill, trace.near, trace.near[0 if trace.side > 0 else -1].x + trace.side * 401)
+		# Mark the actual downhill edges on both short shelves. Keep the
+		# valley light below the final drop where it can be seen from above.
+		for rail: PackedVector2Array in [trace.middle, trace.near]:
+			var ledge := rail[-1 if trace.side > 0 else 0]
+			_wick(hill, rail, ledge.x - trace.side * 82, trace.side < 0)
 		var drop: Vector2 = trace.near[-1 if trace.side > 0 else 0]
 		_wick(hill, hill.ground, drop.x + trace.side * 132)
 	elif not trace.mail:
@@ -122,13 +180,49 @@ static func fit(hill) -> void:
 		if not trace.middle.is_empty():
 			var crown: Vector2 = trace.middle[0 if trace.side > 0 else -1]
 			_wick(hill, trace.middle, crown.x + trace.side * 79)
+			_ski_marks(hill, trace)
 
 
-static func _wick(hill, shelf: PackedVector2Array, x: float) -> void:
-	var mine: bool = hill.route.switchback.down
+# Only the paired uphill launches carry tracks. Let two narrow grooves
+# fade out before the snow ends, leaving the return bank unmarked.
+static func _ski_marks(hill, trace: Dictionary) -> void:
+	var marks := Node2D.new()
+	marks.name = "TakeoffTracks"
+	marks.z_index = -2
+	var side: int = trace.side
+	marks.draw.connect(func() -> void:
+		var shade := PackedColorArray()
+		var glint := PackedColorArray()
+		for i in 5:
+			var pressure := 1.0 - absf(i - 2.0) * 0.5
+			shade.append(Color("#264468", pressure * 0.86))
+			glint.append(Color("#f3ffff", pressure * 0.92))
+		for rail: PackedVector2Array in [trace.near, trace.middle]:
+			var lip := rail[0 if side > 0 else -1]
+			for runner in 2:
+				var cut := PackedVector2Array()
+				for i in 5:
+					var inset := 49.0 - 6.5 * i - 2.0 * runner
+					var snow := Land.foot(rail, lip.x + side * inset)
+					cut.append(snow + Vector2.DOWN * (1.35 + 2.7 * runner + 0.18 * i * (4 - i)))
+				marks.draw_polyline_colors(cut, shade, 1.55, true)
+				marks.draw_polyline_colors(Transform2D(0, Vector2.DOWN) * cut, glint, 1.0, true)
+	)
+	hill.add_child(marks)
+
+
+static func _wick(hill, shelf: PackedVector2Array, x: float, left_drop := false) -> void:
+	var trace: Dictionary = hill.route.switchback
+	var mine: bool = trace.down
 	var lamp := Sprite2D.new()
-	Lamp.fit(lamp, Lamp.PIT if mine else Lamp.BRASS, 92,
-			Vector2(175, 540) if mine else Vector2(106, 579))
+	# Reflect the pinned foot with the glass. Keep both bases at their
+	# existing positions and the illumination on the side of the gap.
+	var pin := Vector2(175, 540) if mine else Vector2(106, 579)
+	var cut := Lamp.PIT if mine else Lamp.BRASS
+	if left_drop or (not mine and trace.side > 0):
+		lamp.flip_h = true
+		pin.x = cut.size.x - pin.x
+	Lamp.fit(lamp, cut, 92, pin)
 	var radius := (102 if mine else 68) * lamp.scale.x
 	lamp.position = Vector2(x, maxf(Land.foot(shelf, x-radius).y, Land.foot(shelf, x+radius).y) + 2)
 	lamp.z_index = -4
@@ -142,7 +236,7 @@ static func overlook(trace: Dictionary, at: Vector2) -> Vector2:
 	# Look ahead and down only when poised above an open drop. Return
 	# framing to the boots during the fall, also on the return lift.
 	var bias := 0.0
-	for rail: PackedVector2Array in [trace.far, trace.near]:
+	for rail: PackedVector2Array in [trace.far, trace.middle, trace.near]:
 		var edge := rail[-1 if trace.side > 0 else 0]
 		var dx := absf(edge.x - at.x)
 		var dy := absf(edge.y - (at.y + 24.0))

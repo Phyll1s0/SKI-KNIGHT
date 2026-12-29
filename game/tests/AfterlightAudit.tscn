@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/AfterlightAudit.gd" id="script"]
+
+[node name="AfterlightAudit" type="Node2D"]
+script = ExtResource("script")

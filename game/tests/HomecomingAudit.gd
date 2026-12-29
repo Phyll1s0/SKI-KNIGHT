@@ -19,6 +19,8 @@ const REACTION_FRAMES := {
 }
 var pad := not OS.get_cmdline_user_args().has("keyboard")
 var _crossings := {}
+var _key_presses := 0
+var _pad_presses := 0
 
 # Same clock for the straight, alternate and collection runs. Count start/finish
 # on scene arrival, never count menu time or idle waits as movement.
@@ -84,6 +86,21 @@ func _physics_process(_delta: float) -> void:
 	var offset := rider.global_position.x - camera.get_screen_center_position().x
 	var across := 0.5 + offset * camera.zoom.x / get_viewport().get_visible_rect().size.x
 	_crossings[track] = maxf(_crossings.get(track, 0.0), across)
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed:
+		_key_presses += 1
+	elif event is InputEventJoypadButton and event.pressed:
+		_pad_presses += 1
+
+
+func _check_device() -> void:
+	print("TOUR_INPUTS keyboard=", _key_presses, " controller=", _pad_presses)
+	if pad:
+		_expect(_pad_presses > 0 and _key_presses == 0, "the controller route never needs a keyboard")
+	else:
+		_expect(_key_presses > 0 and _pad_presses == 0, "the keyboard route never needs a controller")
+
 
 func _key(key: Key, down: bool) -> void:
 	if not pad:
@@ -666,22 +683,19 @@ func _descend() -> void:
 	var lifts := OS.get_cmdline_user_args().has("lifts")
 	if lifts and not await _ride_summit_lifts(): return
 	var lips := [4060, 5520] if pad and not lifts else []
-	var tested_escape := false
+	var tested_pause := false
 	var release := -1
 	_hold([KEY_D])
 	for frame in 1200:
 		await _frames(1)
 		if get_tree().paused or rider._is_dead: break
-		if not tested_escape and get_tree().has_group("victory_sequence"):
-			tested_escape = true
-			var esc := InputEventKey.new()
-			esc.physical_keycode = KEY_ESCAPE
-			esc.keycode = KEY_ESCAPE
-			esc.pressed = true
-			get_viewport().push_input(esc)
-			esc.pressed = false
-			get_viewport().push_input(esc)
-			_expect(not get_tree().paused, "escape does not pause the glide into the village")
+		if not tested_pause and get_tree().has_group("victory_sequence"):
+			tested_pause = true
+			# Keep the skis moving. Test Start on the controller and Esc on the keyboard.
+			_key(KEY_ESCAPE, true)
+			_key(KEY_ESCAPE, false)
+			Input.flush_buffered_events()
+			_expect(not get_tree().paused, "the last glide ignores the pause command")
 		if GameManager.player_hp < before:
 			_fail("unavoidable damage on the homeward run at " + str(rider.position))
 			return
@@ -697,7 +711,7 @@ func _descend() -> void:
 		_fail("the unbroken descent must end at the victory screen")
 		return
 	_expect(rider.position.x < 7810.0 and is_zero_approx(rider.velocity.x), "the rider brakes before the village wall even with the direction held")
-	_expect(tested_escape and SoundManager._score_key == "Hearth", "the victory overlay owns the score")
+	_expect(tested_pause and SoundManager._score_key == "Hearth", "the victory overlay owns the score")
 	_expect(GameManager.has_story_flag("summit_high_snow_line_complete") == (pad and not lifts),
 		"only crossing both ridges awards the high line")
 	await _tap(KEY_ENTER)
@@ -721,6 +735,7 @@ func _descend() -> void:
 		await _ring_home_bell()
 	if not await _visit_home(): return
 	_expect(not GameManager.developer_mode_enabled and not get_tree().paused, "normal play resumes")
+	_check_device()
 	for fault in failures: push_error(fault)
 	if failures.is_empty(): print("HOMECOMING_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)

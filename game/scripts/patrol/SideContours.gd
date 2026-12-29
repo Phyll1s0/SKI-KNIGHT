@@ -5,6 +5,73 @@ const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 const Art := preload("res://scripts/patrol/SpurLandmark.gd")
 const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 const Wake := preload("res://scripts/patrol/TrailWake.gd")
+const Goods := preload("res://scripts/patrol/SideGoods.gd")
+const Timber := preload("res://scripts/patrol/Timber.gd")
+const Works := preload("res://scripts/patrol/MountainWorks.gd")
+
+# On a spur, step off the low run to send a part down to the village.
+# Each bundle travels with the local service. Finding the bundle and
+# bringing that service back can happen in either order.
+const PARCELS := {
+	"lamp_oil": {
+		"part":"sled_lantern", "service":"lamp_fed", "art":Goods.LAMP, "verb":"寄灯",
+		"waiting":"空灯挂上邮钩了。等灯油坡上的火亮起来。", "sent":"那盏小灯，给村口的孩子留着。",
+		"tile":Span.TIMBER, "seat":2490, "crest":2,
+		# Climb east on the sawmill roof, back over the hollow, then
+		# east again. The timber gallery catches a missed last jump.
+		"bays":[
+			[1170,874, 1510,858, 1830,828, 2130,808, 2500,708, 2760,659, 3150,653],
+			[1020,649, 1490,565, 1790,547, 2090,544, 2540,534, 2950,525, 3320,587, 3560,651],
+			[1650,436, 1910,426, 2290,352, 2390,345, 2590,345, 2760,363]],
+	},
+	"signal_hill": {
+		"part":"sled_float", "service":"coals_glow", "art":Goods.BUOY, "verb":"系浮圈",
+		"waiting":"绳结冻在浮圈上。烟柱坡的炭火还没红。", "sent":"系在橇边。过水的时候，小手也好抓。",
+		"tile":Span.ICE, "seat":12500, "crest":3,
+		# Leave the moraine to the west. The ice above the trough is
+		# split where the meltwater escapes. The far lip is snow.
+		"bays":[
+			[11970,759, 12380,767, 12830,823, 13240,856, 13950,803, 14380,797],
+			[11660,649, 12180,650, 12510,644, 12920,654],
+			[13100,652, 13470,612, 13800,590, 14110,598, 14560,634],
+			[12330,424, 12640,424, 12950,442, 13210,458, 13600,481, 13950,470]],
+	},
+	"cloud_spokes": {
+		"part":"sled_kite", "service":"west_wheel", "art":Goods.FLIER, "verb":"放纸鸢",
+		"waiting":"线还垂着。要借西翼风轮一口气。", "sent":"鸢尾往山下去了。风绳正好牵小橇。",
+		"tile":Span.MASONRY, "seat":20640, "crest":3,
+		# Approach from the lee side, turn west at the vane, then
+		# cross a notch at roof level on the rising wind.
+		"bays":[
+			[18680,693, 18930,700, 19430,766, 19890,795, 20350,784, 20850,798, 21380,776],
+			[18430,547, 18900,517, 19230,531, 19600,540, 20030,577, 20450,659, 20860,630, 21290,600, 21500,611, 21970,747],
+			[19080,418, 19450,409, 19710,403],
+			[19900,367, 20240,334, 20430,326, 20780,326, 20940,347]],
+	},
+	"heel_brake": {
+		"part":"sled_gear", "service":"weight_in", "art":Goods.GEAR, "verb":"送铜轮",
+		"waiting":"轮子滚到秤边就停了。等旧磅道上的矿车过磅。", "sent":"磅房留了只铜轮。转一圈，正好松一尺绳。",
+		"tile":Span.FOUNDRY, "seat":5080, "crest":2,
+		# Follow the descending ore tram. Leave the lip over the first
+		# basin, reverse on the short shelf and land under the weighbeam.
+		"bays":[
+			[4920,509, 5500,509, 5800,580, 6290,684, 6490,702, 6860,712],
+			[4160,651, 4590,636, 4820,639, 5190,672, 5530,687],
+			[3690,867, 4150,834, 4470,822, 5530,822, 6060,875, 6280,878]],
+	},
+	"fire_slope": {
+		"part":"sled_flag", "service":"cross_slope", "art":Goods.PENNANT, "verb":"寄小旗",
+		"waiting":"小旗压在雪下。等折返火线的旗子接上。", "sent":"旧旗角剪了一面小的。村口的雪橇有旗了。",
+		"tile":Span.MOON, "seat":4320, "crest":4,
+		# Two exposed ridges with a lee landing below each one.
+		"bays":[
+			[2230,738, 2520,767, 2860,768, 3340,793, 3810,781, 4330,728, 4750,668, 5140,665],
+			[2030,604, 2480,565, 2790,571, 3140,580, 3380,579],
+			[3560,591, 3890,570, 4070,560, 4930,560, 5290,592],
+			[2620,465, 2890,439, 3290,428, 3510,425],
+			[3700,371, 3940,343, 4190,330, 4450,330, 4640,349]],
+	},
+}
 const PASSES := {
 	1: [preload("res://scripts/patrol/LastLantern.gd")],
 	2: [preload("res://scripts/patrol/WaterSteps.gd")],
@@ -91,6 +158,25 @@ const LINES := {
 static func lay(room: Dictionary) -> void:
 	for craft in PASSES.get(room.chapter, []) + CROSSINGS.get(room.chapter, []):
 		craft.lay(room)
+	if PARCELS.has(room.id):
+		var post: Dictionary = PARCELS[room.id]
+		var shelves: Array[PackedVector2Array] = []
+		for bay in post.bays:
+			shelves.append(Land.shelf_at(room, post.tile, bay))
+		var seat := Land.foot(shelves[post.crest], post.seat)
+		# Survey the first landing from the valley. The higher courses
+		# are revealed on the climb, without pulling the skier off screen.
+		var lowest := shelves[2 if room.id == "heel_brake" else 0]
+		var saddle := Land.foot(lowest, (lowest[0].x + lowest[-1].x) * 0.5)
+		var lifts := PackedVector2Array([seat])
+		for high: PackedVector2Array in shelves:
+			var n := ceili((high[-1].x - high[0].x) / 430.0)
+			for k in n + 1:
+				lifts.append(Land.foot(high, lerpf(high[0].x, high[-1].x, float(k) / n)))
+		room.parcel = {"runs":shelves, "seat":seat, "rims":lifts}
+		if not room.has("vistas"):
+			room.vistas = []
+		room.vistas.append(saddle)
 	if not LINES.has(room.id):
 		return
 	var plan: Array = LINES[room.id]
@@ -109,6 +195,8 @@ static func dress(wing) -> void:
 	var chapter: int = wing.route.chapter
 	for craft in PASSES.get(chapter, []) + CROSSINGS.get(chapter, []):
 		craft.dress(wing)
+	if wing.route.has("parcel"):
+		_fit_parcel(wing, PARCELS[wing.route.id])
 	if wing.route.id == "lantern_crane":
 		Art.plant(wing, wing.route.crane_run, 15190, Art.CAR)
 	elif wing.route.id == "mail_pit":
@@ -182,3 +270,83 @@ static func _strike(wing, bed: PackedVector2Array, x: float, direction: int) -> 
 	var bell: Dictionary = wing._trail_bell(Land.foot(bed, x))
 	bell.carry = direction
 	bell.obj.scale.x = direction
+
+
+static func _fit_parcel(wing, post: Dictionary) -> void:
+	var site: Dictionary = wing.route.parcel
+	var beds: Array[PackedVector2Array] = site.runs
+	match wing.route.id:
+		"lamp_oil":
+			_strip(wing, beds[0], Patch.TRACK, 160, 403)
+		"signal_hill":
+			_strip(wing, beds[1], Patch.ICE, 720, 85)
+			_strip(wing, beds[2], Patch.POWDER, 172, 694)
+		"cloud_spokes":
+			Wake.fit(wing, wing.rider, beds[2], 19520, Wake.SAIL, 1.0)
+		"heel_brake":
+			_strip(wing, beds[0], Patch.SCREE, 340, 296)
+		"fire_slope":
+			_strip(wing, beds[2], Patch.POWDER, 560, 764)
+			_strip(wing, beds[3], Patch.TRACK, 153, 152)
+	# Leave a trace of the local craft after the load has gone. These
+	# objects have no interaction of their own and never hide the parcel.
+	var surface: PackedVector2Array = beds[post.crest]
+	var rest := Land.foot(surface, site.seat.x - 85)
+	var mount: Sprite2D
+	match post.art:
+		Goods.BUOY:
+			mount = Goods.at(wing, Goods.REEL, rest + Vector2.DOWN * 5, 57, -2)
+		Goods.FLIER:
+			mount = Goods.at(wing, Goods.SPOOL, rest + Vector2.DOWN * 3, 55, -2)
+		Goods.GEAR:
+			mount = Timber.plant(wing, Timber.BUFFER, rest + Vector2.DOWN * 4, 56, -2)
+		Goods.PENNANT:
+			mount = Goods.at(wing, Goods.SPYGLASS, rest + Vector2.DOWN * 3, 44, -2)
+		_:
+			mount = Timber.plant(wing, Timber.RACK, rest + Vector2.DOWN * 4, 80, -2)
+	mount.name = "ParcelRack"
+	var bench := Works.new()
+	bench.name = post.part
+	bench.data = {"kind":"relay", "flag":post.part, "object":post.art, "verb":post.verb,
+		"take":true, "label":"", "parcel":post}
+	if wing.route.id == "heel_brake":
+		# The drum must be released from above. Arriving from the west
+		# under the scale lets a rider inspect the rope, never take the load.
+		var winch := Works.new()
+		winch.name = "ParcelBrake"
+		winch.rider = wing.rider
+		winch.position = Land.foot(beds[0], 5260)
+		winch.data = {"kind":"brake", "flag":"sled_drum_free", "verb":"松闸", "label":""}
+		wing.add_child(winch)
+		wing.marks[winch.data.flag] = winch
+		bench.data.needs = winch.data.flag
+		bench.data.hint = "铜轮还吊在头顶。上面的手闸压着绳。"
+		var crown := Land.foot(beds[0], site.seat.x)
+		bench.data.pulley = crown - site.seat
+		bench.data.drum = winch.position - site.seat + Vector2(0, -36)
+		var frame := Goods.at(wing, Goods.MAST, crown + Vector2.DOWN * 6, 116, -3)
+		frame.name = "WheelTower"
+		Goods.at(wing, Goods.REEL, crown + Vector2.UP * 79, 49, -2)
+	bench.rider = wing.rider
+	bench.position = site.seat
+	bench.place = wing.route.name
+	wing.add_child(bench)
+	wing.marks[post.part] = bench
+	# Hang a cloth tag at the matching service only after the bundle
+	# reaches it. The tag leaves as soon as that service is running.
+	var spot := Vector2.INF
+	var station = wing.marks.get(post.service)
+	if is_instance_valid(station):
+		spot = station.position
+	else:
+		for mark in wing.activities:
+			if mark.get("signal_id", "") == post.service:
+				spot = mark.pos
+				break
+	if spot != Vector2.INF:
+		var snow: PackedVector2Array = wing._support(spot)
+		var offset := 127.0 if post.service == "cross_slope" else 97.0
+		var foot := Land.foot(snow, clampf(spot.x - offset, snow[0].x + 24, snow[-1].x - 24))
+		bench.sack = Goods.at(wing, Goods.BAG, foot + Vector2.DOWN * 3, 42, -1)
+		bench.sack.name = "WaitingParcel"
+		bench.sack.visible = bench.taken and not GameManager.has_story_flag(post.service)

@@ -264,6 +264,7 @@ func _run() -> void:
 		return
 	_hold([])
 	await _frames(24)
+	_check_device()
 	_check_collection()
 	_check_bound_pages()
 	await _check_loose_pages()

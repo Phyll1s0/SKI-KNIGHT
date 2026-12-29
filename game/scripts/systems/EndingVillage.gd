@@ -45,6 +45,18 @@ func _ready() -> void:
 	vista.z_index = -7
 	add_child(vista)
 	_seat_village(vista)
+	# The child's sled travels only between the cabin and the chart stall.
+	# Its runners follow this village's own surface, including the brow.
+	var sled := ParcelSled.new()
+	sled.name = "ParcelSled"
+	sled.snow = vista.surface
+	sled.rider = $Player
+	add_child(sled)
+	var rack := preload("res://scripts/systems/AfterlightRack.gd").new()
+	rack.name = "AfterlightRack"
+	rack.snow = vista.surface
+	rack.rider = $Player
+	add_child(rack)
 	$ReplyLedger/TrailProp.hide()
 	_hang_station_lamps()
 	if not GameManager.has_story_flag("descent_homecoming_complete"):
@@ -85,6 +97,156 @@ func _ready() -> void:
 	var revised := _write_rescue_reply()
 	_refresh_collection_memorials()
 	_remember_homecoming.call_deferred(revised)
+
+
+class ParcelSled extends "res://scripts/systems/InteractionTarget.gd":
+	const Post := preload("res://scripts/patrol/SideContours.gd")
+	const Goods := preload("res://scripts/patrol/SideGoods.gd")
+	const Wood := preload("res://scripts/patrol/Timber.gd")
+	const Land := preload("res://scripts/patrol/Relief.gd")
+	const Light := preload("res://scripts/systems/PassLantern.gd")
+	const START := -670.0
+	const END := -354.0
+	const SPOTS := {
+		"sled_lantern": Vector3(56, -22, 46), "sled_float": Vector3(-43, -19, 39),
+		"sled_kite": Vector3(-32, -65, 55), "sled_gear": Vector3(4, -14, 27),
+		"sled_flag": Vector3(26, -34, 76),
+	}
+	var rider: CharacterBody2D
+	var snow: PackedVector2Array
+	var parts := {}
+	var cord: Line2D
+	var tow: Line2D
+	var lens: PointLight2D
+	var distance := 0.0
+	var speed := 0.0
+	var back := false
+	var camera: Camera2D
+	var rest_x := 0.0
+	var pending: Array[String] = []
+	var page := 0
+
+	func _init() -> void:
+		var cue := Label.new()
+		cue.name = "PromptLabel"
+		add_child(cue)
+		collision_layer = 0
+		collision_mask = 0
+		z_index = -1
+
+	func _ready() -> void:
+		set_physics_process(false)
+		var sled := Wood.mail_sled(self, Vector2.DOWN * 4, false)
+		sled.scale *= 0.68
+		sled.z_index = 0
+		var hook := Wood.plant(get_parent(), Wood.BUFFER, Land.foot(snow, START - 112) + Vector2.DOWN * 5, 47)
+		hook.name = "SledHitch"
+		tow = _thread()
+		for post: Dictionary in Post.PARCELS.values():
+			if not GameManager.has_story_flag(post.part):
+				continue
+			if not GameManager.has_story_flag(post.service):
+				pending.append(post.waiting)
+				continue
+			var seat: Vector3 = SPOTS[post.part]
+			var piece := Goods.at(self, post.art,
+					Vector2(seat.x, seat.y), seat.z, 1)
+			piece.name = post.part
+			parts[post.part] = piece
+			match post.part:
+				"sled_lantern":
+					lens = Light.spill(self, piece.position + Vector2.UP * 28, Vector2(128, 115), Light.AMBER, 0.6)
+				"sled_kite":
+					cord = _thread()
+				"sled_gear":
+					piece.position.y -= seat.z * 0.5
+					piece.offset = Vector2.ZERO
+		_pose()
+		prompt_label.text = "试橇" if parts.size() == SPOTS.size() else "看小橇"
+
+	func _thread() -> Line2D:
+		var string := Line2D.new()
+		string.default_color = Color("#764836")
+		string.width = 1.7
+		string.antialiased = true
+		string.z_index = -1
+		add_child(string)
+		return string
+
+	func can_focus() -> bool:
+		if is_physics_processing() or not is_instance_valid(rider) or not rider.is_on_floor():
+			return false
+		var gap := to_local(rider.global_position)
+		return absf(gap.x) < 83 and absf(gap.y + 24) < 40 and absf(rider.velocity.x) < 90
+
+	func use_focused() -> void:
+		if not can_focus():
+			return
+		if parts.size() == SPOTS.size():
+			camera = rider.get_node("Camera2D")
+			rest_x = camera.position.x
+			set_physics_process(true)
+			SoundManager.play_narrative_chime()
+			return
+		if not pending.is_empty():
+			get_parent().get_node("HUD").replace_echo(pending[page], "橇上的纸条")
+			if pending.size() > 1:
+				prompt_label.text = "翻纸条 %d/%d" % [page + 1, pending.size()]
+				page = (page + 1) % pending.size()
+			return
+		var words := "我把小橇拴在家门口。谁上灯油坡，帮我捎盏小灯呀。"
+		if not parts.is_empty():
+			if not parts.has("sled_lantern"):
+				words = "天暗了我就找不着橇。灯油坡上，还挂着小灯吗？"
+			elif not parts.has("sled_float"):
+				words = "上回滑进水里，手都冻红了。烟柱坡上有多的浮圈吗？"
+			elif not parts.has("sled_kite"):
+				words = "风从西边来。要是有拨云西翼的纸鸢，橇能跟着飞吗？"
+			elif not parts.has("sled_gear"):
+				words = "绳子收不回来啦。旧磅道上，说不定有合用的轮子。"
+			else:
+				words = "橇比雪堆还矮。折返火线上的旧旗角，给我一小块就好。"
+		get_parent().get_node("HUD").show_echo(words, "橇上的纸条")
+
+	func _physics_process(dt: float) -> void:
+		if back:
+			speed = move_toward(speed, -125, 385 * dt)
+		else:
+			# Gravity along the road, then tension from the unwinding line.
+			var pull := 920.0 * sin(rotation)
+			speed += (pull - maxf(0.0, distance - 215.0) * 15.0 - speed * 0.24) * dt
+		distance = clampf(distance + speed * cos(rotation) * dt, 0.0, END - START)
+		if not back and (distance >= END - START or speed <= 0.0 and distance > 215.0):
+			speed = 0.0
+			back = true
+		elif back and distance <= 0.0:
+			speed = 0.0
+			back = false
+			set_physics_process(false)
+		_pose()
+		# Let the camera follow the sled a little if the player stayed by
+		# the hitch. Skating away returns control to the rider at once.
+		var near := 1.0 - smoothstep(85.0, 245.0, absf(rider.position.x - START))
+		camera.position.x = rest_x + near * smoothstep(0.0, 290.0, distance) * 99.0
+
+	func _pose() -> void:
+		var x := START + distance
+		var left := Land.foot(snow, x - 53)
+		var right := Land.foot(snow, x + 53)
+		position = (left + right) * 0.5
+		rotation = (right - left).angle()
+		var anchor := to_local(Land.foot(snow, START - 112) + Vector2.UP * 28)
+		var knot := Vector2(-49, -16)
+		tow.points = PackedVector2Array([anchor, anchor.lerp(knot, 0.5) + Vector2.DOWN * (3 if back else 8), knot])
+		if parts.has("sled_gear"):
+			parts.sled_gear.rotation = distance / 14.0
+		if cord:
+			var kite: Sprite2D = parts.sled_kite
+			var rise := smoothstep(0.0, 120.0, distance)
+			kite.position = Vector2(-32, -65).lerp(Vector2(-123, -126), rise)
+			kite.rotation = -0.32 - 0.28 * rise
+			cord.points = PackedVector2Array([knot, kite.position])
+
 
 func _welcome_crew(aurora: bool) -> void:
 	for craft in [true, false]:
