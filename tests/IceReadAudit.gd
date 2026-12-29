@@ -164,7 +164,7 @@ func _cross_cut(room: Dictionary, reverse: bool, intentional_miss: bool) -> void
 			_expect(stepped and open_hole, label + " stood on thin ice without breaking through")
 		else:
 			_expect(on_surface > 0, "fast line did not use the actual span")
-			_expect(stepped or slide_contacts == 0, "on-ice slide ignored by fracture detector")
+			_expect(stepped, "the bridge supports the rider, including on a snapped downhill glide")
 			_bridge_ink(room, panels)
 		await _frames(200)
 		_bridge_ink(room, panels)

@@ -216,6 +216,11 @@ func _test_first_landing() -> void:
 			"preview follows the landing but not a cable, roof, gap, unseen room or offscreen trail")
 	_expect(Profile.footprint(survey, "valley", Vector2(95, 110), camera).is_empty(),
 			"do not draw a different ledge through the skier")
+	_expect(Profile.footprint(survey, "valley", Vector2(278,120), camera) == PackedVector2Array([
+		Vector2(290,120),Vector2(350,120)]), "a board resting on the lip still knows its shelf")
+	_expect(Profile.footprint(survey, "valley", Vector2(274,120), camera).is_empty()
+			and Profile.footprint(survey, "valley", Vector2(292,110), camera).is_empty(),
+			"keep empty space beyond the body and between storeys")
 	_expect(before == GameManager.charted_tracks, "first glance is not a survey")
 
 

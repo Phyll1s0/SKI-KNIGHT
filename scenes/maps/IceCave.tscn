@@ -292,10 +292,13 @@ thickness = 36.0
 profile = PackedVector2Array(0,0, 55,-4, 121,-15, 178,-12, 252,0)
 valley_floor = PackedVector2Array(0,178, 95,112, 174,68, 252,8)
 
+; Catch the return jump from the low bridge without roofing over the rider.
+; The east lip stays at x=1105 for the crossing to DeepPlatB.
 [node name="DeepPlatA" type="StaticBody2D" parent="."]
-position = Vector2(1050, 940)
+position = Vector2(1035, 940)
 [node name="Col" type="CollisionShape2D" parent="DeepPlatA"]
-shape = SubResource("Sh_plat_xs")
+shape = SubResource("Sh_plat_md")
+one_way_collision = true
 
 [node name="DeepPlatB" type="StaticBody2D" parent="."]
 position = Vector2(1280, 980)
@@ -305,9 +308,11 @@ shape = SubResource("Sh_plat_xs")
 
 
 [node name="CrackedDeepBridgeA" parent="." instance=ExtResource("15")]
-position = Vector2(1165, 981)
-span = 120.0
-break_delay = 0.8
+; Match both lips along the 120 by 40 rise. The body sits 11 px below the face.
+position = Vector2(1161.5215, 960.4355)
+rotation = 0.321750554
+span = 126.491106
+break_delay = 1.15
 respawn_delay = 2.6
 
 [node name="CrackedDeepBridgeB" parent="." instance=ExtResource("15")]

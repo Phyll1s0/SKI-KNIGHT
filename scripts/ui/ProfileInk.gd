@@ -71,12 +71,15 @@ static func footprint(survey, id: String, boot: Vector2, visible: Rect2) -> Pack
 			pair.reverse()
 		segments.append(pair)
 	var best := PackedVector2Array()
-	var gap := 8.0
+	# The rider can balance on either edge of a 28 px wide body. Allow
+	# that overhang horizontally without reaching up to a separate shelf.
+	var gap := INF
 	for stroke in _join(segments, 0.5):
 		for i in range(1, stroke.size()):
 			var p := Geometry2D.get_closest_point_to_segment(boot, stroke[i - 1], stroke[i])
-			if p.distance_to(boot) < gap:
-				gap = p.distance_to(boot)
+			var delta := (p - boot).abs()
+			if delta.x <= 14.0 and delta.y < 8.0 and delta.length_squared() < gap:
+				gap = delta.length_squared()
 				best = stroke
 	return best
 

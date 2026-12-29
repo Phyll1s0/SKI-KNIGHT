@@ -228,21 +228,26 @@ func _test_ice_landing(map: Node2D, p: CharacterBody2D) -> void:
 	p.travel_rescue_passage(ice.global_position + Vector2.UP * 60)
 	await _frames(24)
 	_expect(p.is_on_floor() and ice._breaking and ice.crack_a.visible, "landing on thin ice shows the first crack")
-	var middle := tip - Vector2.RIGHT * bounds.size.x * 0.5
+	var heel: Vector2 = ice.collision.to_global(bounds.position)
+	var first: CollisionShape2D = map.get_node("DeepPlatA/Col")
+	var first_edge := first.to_global(Vector2(first.shape.get_rect().end.x, first.shape.get_rect().position.y))
+	_expect(heel.is_equal_approx(first_edge), "the west lip of the cracked ice meets the medicine shelf")
+	var middle := heel.lerp(tip, 0.5)
 	var id: String = map.get_node("HUD/Minimap")._survey.room_at(middle)
 	_mapped_floor(map, id, middle, true, "cracking cave shelf")
 	p.travel_rescue_passage(map.get_node("DefaultSpawn").global_position)
-	await _frames(55)
+	await _frames(ceili(ice.break_delay * Engine.physics_ticks_per_second) + 2)
 	_expect(ice.collision.disabled and not ice.visual.visible and not stable.disabled, "only thin ice disappears")
 	_mapped_floor(map, id, middle, false, "broken cave shelf")
 	_mapped_floor(map, id, ledge + Vector2.RIGHT * 24, true, "neighbouring ledge")
-	await _frames(165)
+	await _frames(ceili(ice.respawn_delay * Engine.physics_ticks_per_second) + 2)
 	_mapped_floor(map, id, middle, true, "restored cave shelf")
 	_expect(not ice.collision.disabled and ice.trigger.monitoring and ice.visual.visible
 		and not ice.crack_a.visible, "the shelf and sensor return together")
 	_expect(mount != null and mount.global_position.is_equal_approx(axle)
 		and not lift.global_position.is_equal_approx(start),
 		"the bracket stays on the cliff as the lift moves")
+	await _check_return_across_ice(map, p, ice, ledge, first_edge)
 	var before := GameManager.player_hp
 	var boarded := false
 	var descended := false
@@ -403,3 +408,51 @@ func _test_reach(p: CharacterBody2D, note) -> void:
 	await _frames(42)
 	_expect(not note.has_open_panel(), "an upward pass cannot queue an action for the return trip")
 	if note.has_open_panel(): _press_interact()
+
+
+func _check_return_across_ice(map: Node, rider: CharacterBody2D, ice: Node, east: Vector2, west: Vector2) -> void:
+	# From the lower bridge a jump can rise through the medicine shelf.
+	# Leave a little time to turn before putting down the right edge.
+	Input.action_press("brake")
+	rider.travel_rescue_passage(west + Vector2(-183, 65))
+	await _frames(40)
+	_expect(rider.is_on_floor() and rider.global_position.y > west.y + 64, "start below the kit")
+	Input.action_release("brake")
+	Input.action_press("jump")
+	await _frames(12)
+	Input.action_press("move_right")
+	for tick in 65:
+		await _frames(1)
+		if rider.global_position.x >= west.x - 129:
+			break
+	Input.action_release("move_right")
+	Input.action_release("jump")
+	Input.action_press("brake")
+	await _frames(36)
+	_expect(rider.is_on_floor() and absf(rider.global_position.y + 24 - west.y) < 1.0
+			and map.get_node("SupplyPointEntrance").global_position.distance_to(rider.global_position) < 90,
+			"the return jump reaches the medicine shelf")
+	rider.travel_rescue_passage(east + Vector2(55, -26))
+	await _frames(20)
+	Input.action_release("brake")
+	Input.action_press("move_left")
+	for tick in 60:
+		await _frames(1)
+		if rider.global_position.x < east.x - 17:
+			break
+	_expect(ice._breaking and ice.crack_a.visible, "the uphill crossing takes weight")
+	Input.action_release("move_left")
+	Input.action_press("brake")
+	await _frames(12)
+	Input.action_release("brake")
+	Input.action_press("move_left")
+	for tick in 80:
+		await _frames(1)
+		if rider.global_position.x < west.x - 15:
+			break
+	Input.action_release("move_left")
+	Input.action_press("brake")
+	await _frames(24)
+	_expect(rider.is_on_floor() and absf(rider.global_position.y + 24 - west.y) < 1.0
+			and rider.global_position.x < west.x, "a short check on the bridge leaves time to reach shelter")
+	Input.action_release("brake")
