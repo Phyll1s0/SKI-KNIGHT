@@ -60,11 +60,13 @@ var _next: Button
 var _legend: Label
 const PLACES := preload("res://scripts/ui/ChartPlaces.gd")
 var _sites: Array[Dictionary] = []
+var _prints := preload("res://scripts/ui/PrintChart.gd").new()
 var _survey := preload("res://scripts/ui/TerrainSurvey.gd").new()
 var _did_pause_tree := false
 var _font: Font = null
 var _player_facing := 1.0
 var _has_player := false
+var _player_grounded := false
 var _player_position := Vector2.ZERO
 
 var _screen: Control = null
@@ -308,6 +310,10 @@ func navigate_rooms(direction: Vector2) -> bool:
 	if best_room.is_empty():
 		return false
 	if not select_room(String(best_room.get("id", ""))): return false
+	# An overview selection should frame the same prints by D-pad and by mouse.
+	# Following a door on the close-up sheet still lands on the opposite sill.
+	if _zoom < SURVEY_ZOOM - 0.001 and _prints.center(_selected_room_id).is_finite():
+		return true
 	for edge in current.exits:
 		if edge.target_room == _selected_room_id and edge.has("passage_peer"):
 			_arrival = edge.passage_peer
@@ -507,11 +513,13 @@ func _collect_map_data() -> void:
 		return (a.get("rect", Rect2()) as Rect2).position.x < (b.get("rect", Rect2()) as Rect2).position.x
 	)
 	_survey.collect(scene, _rooms)
+	_prints.collect(scene)
 	_sites = PLACES.collect(scene,_survey)
 	for node in get_tree().get_nodes_in_group("player"):
 		if scene.is_ancestor_of(node) and node is Node2D:
 			_player_facing = -1.0 if node.get("_facing") == -1 else 1.0
 			_player_position = node.global_position
+			_player_grounded = node is CharacterBody2D and node.is_on_floor()
 			_has_player = true
 			break
 	FOLIO.INK.set_title(_title_label, _get_area_display_name(scene))
@@ -543,6 +551,8 @@ func _survey_center(room: Dictionary, runs: Array) -> Vector2:
 	if _arrival.is_finite(): return _arrival
 	if _has_player and room.id == _home:
 		return _player_position
+	var imprint := _prints.center(room.id)
+	if imprint.is_finite(): return imprint
 	var box := Rect2(runs[0][0],Vector2.ZERO)
 	for run in runs:
 		box = box.expand(run[0]).expand(run[1])
@@ -593,8 +603,11 @@ func _draw_survey(room: Dictionary, magnification: float) -> void:
 	var markers: Array[Dictionary] = []
 	if _active_filter == MapFilter.ALL:
 		markers = _survey_markers(known, offset, scale, plot)
+		var boot := _player_position + Vector2.DOWN * 24 if _has_player and _player_grounded and room.id == _home else Vector2.INF
+		_prints.trace(_map_canvas, room.id, boot, offset, scale, plot)
 		if room.id == _home:
 			PLACES.guide(markers, _step, offset, scale, plot)
+		_prints.add_markers(markers, room.id, offset, scale, plot, false)
 	if _has_player and GameManager.chart_has_room(_scene_path,_home):
 		markers.append({"anchor":offset+(_player_position+Vector2.DOWN*24)*scale-Vector2.DOWN*26,
 			"kind":"player","priority":100,"locked":true})
@@ -634,11 +647,16 @@ func _draw_survey(room: Dictionary, magnification: float) -> void:
 	var blocked: Array[Rect2] = [Rect2(30,7,310,48)]
 	for mark in placed:
 		blocked.append(Rect2(mark.position-Vector2(20,20),Vector2(40,40)))
+		if mark.has("impression"):
+			_prints.leader(_map_canvas, mark, false)
 	for trail in trails:
 		for i in range(1,trail.size()):
 			blocked.append(Rect2(trail[i-1],Vector2.ZERO).expand(trail[i]).grow(8))
 	for mark in placed:
 		var p: Vector2 = mark.position
+		if mark.has("impression"):
+			_prints.symbol(_map_canvas, mark.impression, p, 36)
+			continue
 		if mark.kind!="player" and mark.kind!="focus" and mark.anchor.distance_to(p)>7:
 			_map_canvas.draw_line(mark.toe,p,INK.FADED,1.3,true)
 		if mark.kind == "focus":
@@ -658,6 +676,9 @@ func _draw_survey(room: Dictionary, magnification: float) -> void:
 	_draw_pair(blocked)
 	_map_canvas.draw_string_outline(_font,Vector2(45,43),room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,23,6,Color("#101820"))
 	_map_canvas.draw_string(_font,Vector2(45,43),room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,23,CHART.GOLD)
+	if _active_filter == MapFilter.ALL:
+		var start := 75.0 + _font.get_string_size(room.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x
+		_prints.caption(_map_canvas, _font, room.id, Vector2(start, 42))
 
 func _register_mouth(at: Vector2, mark: Dictionary) -> void:
 	_mouth_links.append({"rect":Rect2(at-Vector2.ONE*22,Vector2.ONE*44),"room":mark.target,
@@ -852,6 +873,8 @@ func _draw_full_map() -> void:
 	for room in rooms:
 		_centers[room.id] = _view * CHART.station(room)
 	var stops := PLACES.services(_scene_path,_sites,_rooms) if _active_filter==MapFilter.ALL else {}
+	if _active_filter == MapFilter.ALL:
+		_prints.add_stops(stops)
 	var marked := GameManager.atlas_room if _active_filter == MapFilter.ALL and GameManager.atlas_goal == _atlas.chart.here else ""
 	if not marked.is_empty() and _centers.has(marked):
 		var sites: Array = stops.get(marked, [])
@@ -921,10 +944,16 @@ func _draw_full_map() -> void:
 		elif stops.has(id):
 			var stamps: Array = stops[id]
 			var size := clampf(width*0.9,22.0,31.0) if stamps.size()==1 else 24.0
+			var start := p - Vector2.RIGHT * (stamps.size() - 1) * 0.5 * size
+			if stamps.size() > 1:
+				for n in stamps.size():
+					_map_canvas.draw_circle(start + Vector2.RIGHT * n * size, 13, CHART.ROCK, true, -1, true)
 			for n in stamps.size():
-				var spot := p+Vector2.RIGHT*(n-(stamps.size()-1)*0.5)*size
-				if stamps.size()>1: _map_canvas.draw_circle(spot,13,CHART.ROCK,true,-1,true)
-				if stamps[n] == "bookmark":
+				var spot := start + Vector2.RIGHT * n * size
+				if stamps[n] is Dictionary:
+					# Keep the lower-right tick inside the 24 px station spacing.
+					_prints.symbol(_map_canvas, stamps[n], spot, 20 if stamps.size() > 1 else size)
+				elif stamps[n] == "bookmark":
 					Pin.paint(_map_canvas, spot, 36.0)
 				else:
 					INK.place(_map_canvas,stamps[n],spot,size)

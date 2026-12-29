@@ -449,6 +449,8 @@ func _shape(edge: Dictionary, i: int) -> void:
 				var lip := high - Vector2.RIGHT * dir * 263 + Vector2.DOWN * rise * 0.5
 				if Land.foot(bed, lip.x).y > lip.y + 70.0:
 					_deck(edge, Land.span(lip - Vector2.RIGHT * 147, lip + Vector2.RIGHT * 147))
+					if sec.act == FLUE:
+						sec.return_step = edge.decks.back()
 			_runout(edge, low, dir)
 
 

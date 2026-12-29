@@ -17,6 +17,8 @@
 [ext_resource type="Script" path="res://scripts/systems/SurveyStall.gd" id="stall"]
 [ext_resource type="Script" path="res://scripts/systems/TrailProp.gd" id="sled"]
 
+[ext_resource type="Script" path="res://scripts/systems/VillageEchoes.gd" id="echoes"]
+
 [sub_resource type="RectangleShape2D" id="Sh_step"]
 size = Vector2(760, 24)
 
@@ -228,3 +230,6 @@ position = Vector2(1180,676)
 target_scene = "res://scenes/maps/TestMap.tscn"
 spawn_point_name = "FromVillage"
 chapter_entry = true
+
+[node name="VillageEchoes" type="Node" parent="."]
+script = ExtResource("echoes")

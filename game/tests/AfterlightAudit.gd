@@ -95,6 +95,17 @@ func _at_print(room: Dictionary, key: String) -> bool:
 		return _miss("wrong prop after " + key)
 	if second and (not node.fixed or not node.found or not opposite.fixed or not opposite.found):
 		return _miss("other station did not update")
+	var tracks = hill.get_node("PrintTracks")
+	if tracks.fixed != node.fixed or tracks.found != node.found:
+		return _miss("tracks out of sync after " + key)
+	var lit := 0
+	for mark in tracks.marks:
+		if tracks.highlighted(mark):
+			lit += 1
+			if second or mark.past_tool != tool:
+				return _miss("wrong stretch picked out after " + key)
+	if not second and (lit == 0 or lit == tracks.marks.size()):
+		return _miss("missing route to the other half")
 	var checksum := FileAccess.get_sha256(SaveSystem.SAVE_PATH)
 	await _tap(KEY_F)
 	_hold([KEY_S])

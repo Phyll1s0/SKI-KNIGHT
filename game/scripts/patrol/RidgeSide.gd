@@ -236,6 +236,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	Depth.dress(self, rider, route, book.chapter, activities, _under_cover())
 	District.dress(self, cutaway.material)
 	preload("res://scripts/patrol/SideContours.gd").dress(self)
+	preload("res://scripts/patrol/IceRead.gd").dress(self)
 	if route.id == "blue_log":
 		preload("res://scripts/patrol/OreStair.gd").mount(self)
 	preload("res://scripts/patrol/Cornice.gd").build(self)
@@ -286,7 +287,7 @@ func _dress_upper_span() -> void:
 
 
 func _build_sill(deck: Dictionary) -> void:
-	var rail := _rail("Sill", Array(deck.surface), deck.tile)
+	var rail := _rail("Sill", Array(deck.surface), deck.tile, BAY_WIDTH, deck.get("min_margin", 1.0))
 	if route.id == "fir_line" or deck.has("fast") or deck.has("fold"):
 		shelves[-1] = Snow.cornice(rail, 245.0, 72.0)
 	Snow.trim_overhang(shelves[-1], rail, ground)

@@ -11,7 +11,7 @@ A 2D skiing action-exploration adventure built in Godot 4.
   <img src="https://img.shields.io/badge/Language-GDScript-5B9B56" alt="Written in GDScript">
   <img src="https://img.shields.io/badge/World-19%20Maps%20%C2%B7%20371%20Rooms-3A7CA5" alt="19 maps and 371 rooms across five acts, five circuits, and village">
   <img src="https://img.shields.io/badge/Chronicle-72%20Pages%20%C2%B7%2023%20Medals-8C6D46" alt="72 bound chronicle pages and 23 achievements across two pages">
-  <img src="https://img.shields.io/badge/QA-110%20Test%20Scenes-D7A23B" alt="110 automated Godot test scenes">
+  <img src="https://img.shields.io/badge/QA-117%20Test%20Scenes-D7A23B" alt="117 automated Godot test scenes">
 </p>
 
 <p>
@@ -97,12 +97,18 @@ Across **371 rooms**, the mountain spans **19 map scenes**. Fourteen are indepen
 
 Send a parcel down from each circuit to help a child build a sled. Five hidden rooms also have switchbacks that lead to a tool and a keepsake. You can use the tool or pick up the keepsake first. Pair each keepsake with a photograph at the village drying rack to uncover a memory.
 
+Look for a short cord beside the ski tracks at a turn. A raised end points to a jump. A hanging end marks a drop you can ski off. On the map, the ledge under your skis glows gold. Select a photograph in the Bell Chronicle and press the brake button to see what you left behind.
+
 <details>
 <summary><strong>五幕山路更新 · 展开查看走法与物件对照（含探索提示）</strong></summary>
 
 **沿路寄件。** 每一幕都有一件东西可以寄回村。先拿物件或先办当地的事都行。比如在旧磅道，松闸只能放下铜轮，还得让矿车过磅。回村按 **F** 看小橇上的纸条，五件齐了就能试橇。
 
 **循着底片找旧物。** 五间隐藏房共添了 19 段可滑雪面。站稳后按 **F**，装置和旧物各记一步。先拿到回邮戳也没关系，沿右侧滑下两层，就能在长木台上找到印泥。
+
+**认折返点。** 绳头扬起来就顺着它跳，垂在雪沿外就滑下去。在封炉配重窖，第一处从右沿滑出，落稳后换向，从左沿滑下第二层。做完一边的事，另一边的绳结会亮起暖光。
+
+**看脚下的高度。** 按住 **Tab** 看随身图，或按 **M** 打开区域图的雪道视图。金线是脚下这一层，青线是已探过的其他折返段。沿路走近装置或旧物后，图上才会留下对应标记。
 
 ![从左到右依次是回邮戳、红绳结、小风带、杯底拓片和背带扣](game/assets/sprites/afterlight_details.svg)
 
@@ -114,7 +120,9 @@ Send a parcel down from each circuit to help a child build a sled. Five hidden r
 | 四 | 封炉配重窖 · 从右沿滑下，再掉头滑下左沿 | 落铜模 | 杯底拓片 | 炉心厅 |
 | 五 | 失焦镜室 · 先回到中层，再从右边的尖脊折上顶台 | 转镜架 | 背带扣 | 失焦镜室 |
 
-**回村翻相纸。** 拿到一张底片，或完成一件旧物的两步互动后，就能在村口找到晒片架。按 **F** 打开，用左右键翻页。只拿到其中一样时，另一边会留下线索。两样都找到后，再回来读这段往事。相册沿用原有的五张底片，手记仍为 72 页。
+**看回访夹签。** 按 **N** 打开回铃手记，选中已经拍到的底片，按 **S** 或点「回访夹签」。比如已找到红绳结，夹签会提醒你回灯芯井转绳盘。改过键的话，以夹签上的提示为准。
+
+**回村翻相纸。** 拿到一张底片，或完成一件旧物的两步互动后，就能在村口找到晒片架。按 **F** 打开，用左右键翻页。只拿到其中一样时，另一边会留下线索。两样都找到后，再回来读这段往事。相册沿用原有的五张底片，手记仍为 72 页。听完第一次回村的欢迎，再带着旧物回来，村民还会聊起你走过的地方。结局专属场景保留原来的对白。
 
 </details>
 
@@ -255,6 +263,7 @@ Prompts switch automatically between keyboard and gamepad input. Primary binding
 | Zoom Map | `=` / `-` *(or scroll)* | `LB` / `RB` |
 | Bell Chronicle (`回铃手记`) / Turn Pages | `N`, then `←` / `→` or `PgUp` / `PgDn` | D-Pad Up, then Left / Right or `LB` / `RB` |
 | Chronicle: read / pin / show origin / play chimes | `J` / `K` / `M` / `S` | `X` / `Y` / `Back` / `L3` or `RT` |
+| Fold or unfold a return note on a photograph | `S` or click the note | `L3` or `RT` |
 | Field Kit (`徽记 · 雪具 · 招式`) | `I`, then `A` / `D` or `←` / `→` | D-Pad Down, then Left / Right |
 | Backpack (`背包`) | `B` *(or Pause → 背包)* | `LT` *(or Pause → 背包, first rest tile)* |
 | Pause / Travel Folio / Achievements / Cancel | `Esc` | `Start` / `Menu` |
@@ -302,7 +311,7 @@ game/
 │   └── ui/           # FieldFolio, RidgeLedger, JourneyLeaf, OutfitterLeaf, ArtisanBench,
 │                     # Backpack, GearDetails, GearReveal, TrailVoice, AchievementBook, MedalInk,
 │                     # ChronicleIndex, BoundStory, ChartPlaces, MountainChart, ...
-├── tests/            # 110 *Audit.tscn headless scenes
+├── tests/            # 117 *Audit.tscn headless scenes
 └── tools/            # 15 scripts: verify_campaign.py, verify_release.gd, preview_web.cjs,
                       # render_score.py, render_feature_music.py, trail_atmospheres.py,
                       # build_audio_assets.py, build_generated_atlases.py, both font builders,
@@ -315,12 +324,15 @@ Run from the repository root with Godot on `PATH` and Python 3. Install `uv` or 
 
 ```bash
 python3 game/tools/verify_campaign.py                   # All scenes and input, route and frame-rate variants
+python3 game/tools/verify_campaign.py --suite switchbacks # Landings, turn cues, map layers and keepsakes
 python3 game/tools/verify_campaign.py --suite flow      # Saves, gates, folio, pack, refits, circuits, journeys
 python3 game/tools/verify_campaign.py --suite animation # Movement, sword impacts, patrols, workshops, audio
 python3 game/tools/verify_campaign.py --suite audio     # Audio cues, keeper chambers, retries, score exit
 ```
 
 - **Switchbacks and the village album.** [PrintSlopeAudit](game/tests/PrintSlopeAudit.gd) skis the five routes with two sets of gear. [OutcropAudit](game/tests/OutcropAudit.gd) checks the rock below the snow. [AfterlightAudit](game/tests/AfterlightAudit.gd) exercises both interaction orders with keyboard and simulated controller input. [AfterlightAlbumAudit](game/tests/AfterlightAlbumAudit.gd) checks all 1,024 combinations of plates and keepsakes. It also checks that closing the album after a controller remap leaves the rider at rest.
+- **Returning by a different route.** [PrintCircuitAudit](game/tests/PrintCircuitAudit.gd) enters through the actual doors and skis back out. [IceReadAudit](game/tests/IceReadAudit.gd) and [MoonFanAudit](game/tests/MoonFanAudit.gd) cover the glacial crossings and summit landings. [PrintMapAudit](game/tests/PrintMapAudit.gd) checks that unexplored layers stay hidden. [PlateRibbonAudit](game/tests/PlateRibbonAudit.gd) and [VillageEchoesAudit](game/tests/VillageEchoesAudit.gd) follow the same discoveries into the journal and village.
+- **Reading the clocks.** Journey logs report elapsed, playable and moving or combat time. They help compare routes between builds. A shorter run can pass. The optional new-save playtest report records the player's actual level and purchases at the time of the snapshot.
 - **Routes and reading:** `HighLineAudit` checks the high and low approaches across all five circuits. `BellRunAudit` plays each moving bell puzzle in both directions. `JournalImprintAudit` checks plate previews, unread order, and opening the right page at 8, 60, and 120 FPS. Each input or frame-rate variant counts as a separate run in the final tally.
 - **Full-campaign & endgame journeys:** `HomecomingAudit` (gamepad, keyboard, and chamber rematches), `GrandTourAudit`, `WhiteNightAudit`, and `HearthAudit` drive a fresh slot from the cabin through all 371 rooms, 72 chronicle pages, 23 achievements, both flag runs, the Bronze Cantor, all five glass plates, all three ending tiers, the three-form White Night climax, and the aurora cabin shutter.
 - **Edition, post-road & frame-rate checks:** `BellChronicleAudit` checks legacy save display compatibility, stitched spreads, and dual village-bell replies across 8, 60, and 120 FPS; `PostRunAudit` checks continuous and resumed runs across the opening post road and glacier locks at 8 and 60 FPS; `PackLedgerAudit` and `RefitJourneyAudit` verify backpack accounting, two-way home visits, and artisan refits; `WindPaceAudit` verifies identical ski trajectories across 30, 60, and 120 FPS; `CourseRunAudit` validates takeoff momentum and edge springs across keyboard, D-pad, and partial analog stick at 8 and 60 FPS.

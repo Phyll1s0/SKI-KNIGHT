@@ -4,14 +4,15 @@ extends RefCounted
 # actual one-way Sills, snow skin and span profiles to the existing route.
 # All coordinates are local ski contacts. Keep the old ground, ports,
 # pickups, patrols and their order unchanged. Bays run from left to right,
-# ways is the intended travel direction on each bay.
+# ways is the intended travel direction on each bay. Each turn is
+# [current bay, start x]. A third entry means slide off the rim.
 const Land := preload("res://scripts/patrol/Relief.gd")
 const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 const PLANS := {
 	# Go west across the old bridge first. The short timber steps sit
 	# entirely inside its shoulders, with the crank out from under the roof.
 	"pine_cellar": {
-		"plate":"plate_post", "tile":Span.TIMBER, "entry":8500,
+		"plate":"plate_post", "tile":Span.TIMBER, "entry":8500, "bridge":6470,
 		"anchor":[0,7940], "seat":[2,7250], "vista":[0,6650],
 		"ways":[1,-1,1], "turns":[[0,7690],[1,6890]],
 		"bays":[
@@ -24,6 +25,8 @@ const PLANS := {
 	"lamp_well": {
 		"plate":"plate_ice", "tile":Span.ICE, "entry":7560,
 		"anchor":[0,9980], "seat":[3,9530], "vista":[1,8700],
+		# Give the short ice shelf a continuous braking surface.
+		"margins":{2:4.0},
 		"ways":[1,-1,1,1], "turns":[[0,9660],[1,8420],[2,9110]],
 		"bays":[
 			[7450,841, 7780,816, 8180,805, 8510,778, 8850,789, 9300,757, 9740,737, 10180,737, 10610,778, 10930,847],
@@ -36,6 +39,9 @@ const PLANS := {
 	"fold_closet": {
 		"plate":"plate_wind", "tile":Span.MASONRY, "entry":7560,
 		"anchor":[1,5100], "seat":[3,5920], "vista":[1,6730],
+		# Braking across the shallow joints at the foot of the bow can
+		# sink a ski 3 px into the adjoining one-way face.
+		"margins":{1:4.0, 3:4.0},
 		"ways":[-1,-1,1,-1], "turns":[[0,6990],[1,5330],[2,6490]],
 		"bays":[
 			[4330,850, 4700,777, 5080,735, 5500,729, 5910,743, 6280,787, 6650,778, 6970,752, 7310,795, 7710,836],
@@ -49,7 +55,7 @@ const PLANS := {
 	"hammer_crypt": {
 		"plate":"plate_forge", "tile":Span.FOUNDRY, "entry":8270,
 		"anchor":[0,10020], "seat":[2,10460], "vista":[0,9810],
-		"ways":[1,-1,1], "turns":[[0,10360],[1,9500]],
+		"ways":[1,-1,1], "turns":[[0,10328,true],[1,9560,true]],
 		"bays":[
 			[8260,731, 8470,686, 8770,571, 9100,501, 9500,474, 9790,453, 10260,453, 10400,461],
 			[9460,605, 9780,592, 10030,605, 10400,616, 10770,607, 10990,657, 11170,744, 11360,845],
@@ -60,8 +66,9 @@ const PLANS := {
 	"moon_eye": {
 		"plate":"plate_lune", "tile":Span.MOON, "entry":14540,
 		"anchor":[2,15580], "seat":[4,16400], "vista":[1,16420],
+		"margins":{4:4.0},
 		"ways":[1,-1,1,1,-1],
-		"turns":[[0,17420],[1,15330],[2,16570],[1,17140],[3,17230]],
+		"turns":[[0,17420],[1,15330],[2,16500,true],[1,17140],[3,17230]],
 		"bays":[
 			[14450,846, 14800,785, 15200,770, 15500,775, 15830,752, 16250,759, 16650,789, 17060,772, 17410,749, 17860,799, 18290,805, 18420,820],
 			[14960,662, 15280,615, 15710,620, 16020,639, 16340,631, 16670,647, 17030,620, 17470,636, 17760,679],
@@ -93,6 +100,8 @@ static func lay(room: Dictionary) -> void:
 	for bay in plan.bays:
 		var rail := Land.shelf_at(room, plan.tile, bay)
 		room.decks[-1].exposure = runs.size()
+		if plan.has("margins") and plan.margins.has(runs.size()):
+			room.decks[-1].min_margin = plan.margins[runs.size()]
 		runs.append(rail)
 		banks.append(rail)
 		var n := ceili((rail[-1].x - rail[0].x) / 390.0)

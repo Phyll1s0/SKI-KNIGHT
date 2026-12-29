@@ -143,3 +143,51 @@ static func fit_bells(room: Dictionary) -> void:
 			bells += 1
 			if bells == 2:
 				break
+
+
+# The two flues have an inner step for short turns. A fast board sails
+# above it, so catch it one level higher, beyond the shaft. Coordinates
+# are direction, then (distance out, drop) from the real launch edge.
+const SNOW_FANS := {
+	"return_glow": [-1, 378, 155, 460, 150, 614, 142, 744, 149],
+	"crossbeam": [1, 380, 155, 460, 150, 565, 131, 706, 153],
+}
+
+
+static func fit_snow_fan(room: Dictionary) -> void:
+	if not SNOW_FANS.has(room.id):
+		return
+	var plan: Array = SNOW_FANS[room.id]
+	var way: int = plan[0]
+	for bend in room.sections:
+		if bend.act != Book.FLUE or not bend.has("return_step"):
+			continue
+		for index in room.decks.size():
+			var deck: Dictionary = room.decks[index]
+			var shelf: PackedVector2Array = deck.surface
+			var site: Vector2 = bend.landing
+			if site.x < shelf[0].x or site.x > shelf[-1].x or Land.foot(shelf, site.x).distance_to(site) > 2:
+				continue
+			var lip := shelf[-1 if way > 0 else 0]
+			var knots := PackedVector2Array()
+			for k in range(1, plan.size(), 2):
+				knots.append(lip + Vector2(way * plan[k], plan[k + 1]))
+			if way < 0:
+				knots.reverse()
+			# Set the outer arch on the valley before the short step is
+			# painted in front. Their small overlap cannot carry a whole pier.
+			var bank := PackedVector2Array([knots[0]])
+			Land.append_grade(bank, knots)
+			# Lengthen the inner shoulder for a rider restarting at the lip.
+			# Keep its outer end fixed and the toe 2 px clear of
+			# the 78 px half-width of the wind column.
+			var step: PackedVector2Array = bend.return_step.surface
+			var inner := 0 if way > 0 else -1
+			step[inner] = Vector2(bend.upper.x + way * 80.0, step[inner].y)
+			# Flatten the one-pixel drift across the crown. The near-flat
+			# diagonal could break floor contact for two ticks under braking.
+			step[1].y = step[2].y
+			bend.return_step.surface = step
+			room.decks.insert(index + 1, {"surface":bank, "tile":deck.tile, "fold":true})
+			room.snow_fan = {"outer":bank, "shelf":shelf, "lip":lip, "way":way}
+			return

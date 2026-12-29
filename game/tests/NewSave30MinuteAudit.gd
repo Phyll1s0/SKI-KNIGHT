@@ -15,6 +15,7 @@ func _run() -> void:
 	_take_snapshot()
 	_prepare_clean_state()
 	PlaytestTelemetry.start_new_save_session()
+	_test_independent_pace()
 	_set_elapsed_minutes(1.0)
 	GameManager.enter_room("res://scenes/maps/TestMap.tscn", "training_ground", "旧试板坪")
 	_set_elapsed_minutes(3.8)
@@ -93,6 +94,21 @@ func _set_elapsed_minutes(minutes: float) -> void:
 	PlaytestTelemetry._session_start_msec = Time.get_ticks_msec() - int(minutes * 60.0 * 1000.0)
 
 
+func _test_independent_pace() -> void:
+	# A new player can still be exploring when the snapshot is taken.
+	_set_elapsed_minutes(30.0)
+	var rows: Array = PlaytestTelemetry.build_report("no_purchase").targets
+	_expect(rows.size() == 7, "observations stay readable by v1 clients")
+	if rows.size() != 7:
+		return
+	_expect(rows[5].actual == 1 and rows[5].status == "已记录", "slow exploration keeps the actual level")
+	for i in [2, 3, 4]:
+		_expect(rows[i].actual_seconds == -1.0 and rows[i].status == "未发生", "no invented arrival or purchase")
+	_expect(rows[6].actual == 0 and rows[6].status == "通过", "shopping is optional")
+	var incomplete: Array[Dictionary] = [{"cost": 45}]
+	_expect(not PlaytestTelemetry._purchase_rows_complete(incomplete), "incomplete transactions still fail")
+
+
 func _test_report(report: Dictionary) -> void:
 	_expect(String(report.get("schema", "")) == "skiknight.new_save_playtest.v1", "report uses the stable schema")
 	var summary: Dictionary = report.get("summary", {})
@@ -114,7 +130,11 @@ func _test_report(report: Dictionary) -> void:
 	_expect(_contains_content(skipped, "glacier_speed_route_complete"), "report lists optional content that was skipped")
 	_expect(not _contains_content(skipped, "training_control_gate_complete"), "completed training is removed from skipped content")
 	var targets: Array = report.get("targets", [])
-	_expect(targets.size() == 7, "report evaluates every 30-minute target")
+	_expect(targets.size() == 7, "all observations present")
+	if targets.size() == 7:
+		for i in range(6):
+			_expect(targets[i].status == "已记录", "report describes play without grading pace")
+		_expect(absf(targets[3].actual_seconds - 1080.0) <= 0.2, "keeps the time of the first purchase")
 
 
 func _test_export(report: Dictionary) -> void:

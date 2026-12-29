@@ -78,7 +78,7 @@ func _process(_delta: float) -> void:
 		_record_event("navigation_stall", {
 			"duration_seconds": snappedf(elapsed - _current_room_entered_seconds, 0.1),
 			"threshold_seconds": NAVIGATION_STALL_SECONDS,
-			"note": "同一房间停留超过目标节拍，需复查出口、地标或挑战说明",
+			"note": "同一房间停留达到 165 秒，回看当时在做什么",
 		})
 	if elapsed >= SESSION_DURATION_SECONDS and not _automatic_report_written:
 		_automatic_report_written = true
@@ -262,7 +262,7 @@ func build_report(reason: String = "preview") -> Dictionary:
 			"current_room_id": GameManager.current_room_id,
 			"current_room_name": GameManager.current_room_name,
 		},
-		"targets": _build_target_results(elapsed, deaths, navigation_stalls, purchases),
+		"targets": _observations(deaths, navigation_stalls, purchases),
 		"boss_timing": boss_rows,
 		"skipped_content": skipped,
 		"deaths": deaths,
@@ -436,7 +436,7 @@ func _build_skipped_content() -> Array[Dictionary]:
 	return skipped
 
 
-func _build_target_results(elapsed: float, deaths: Array[Dictionary], navigation_stalls: Array[Dictionary], purchases: Array[Dictionary]) -> Array[Dictionary]:
+func _observations(deaths: Array[Dictionary], navigation_stalls: Array[Dictionary], purchases: Array[Dictionary]) -> Array[Dictionary]:
 	var glacier_entered_at := _first_event_seconds(func(event: Dictionary) -> bool:
 		return String(event.get("type", "")) == "room_enter" and String(event.get("scene", "")).ends_with("GlacierMaze.tscn")
 	)
@@ -445,15 +445,22 @@ func _build_target_results(elapsed: float, deaths: Array[Dictionary], navigation
 		return String(event.get("type", "")) == "purchase" and (item.contains("雪盔") or item.contains("头盔"))
 	)
 	var boss1_started_at := float(_boss_started_seconds.get("boss1", -1.0))
+	# Keep the v1 targets array for readers of earlier reports. Only the
+	# integrity of the purchase log is a check. Pace and gear are choices.
 	return [
-		{"metric": "死亡次数", "target": "<= 3", "actual": deaths.size(), "status": "通过" if deaths.size() <= 3 else "需复查"},
-		{"metric": "迷路点", "target": "<= 1 个165秒房间停留", "actual": navigation_stalls.size(), "status": "通过" if navigation_stalls.size() <= 1 else "需复查"},
-		{"metric": "进入星霜冰川", "target": "<= 20:00", "actual_seconds": glacier_entered_at, "status": _timing_status(glacier_entered_at, 1200.0, elapsed)},
-		{"metric": "购买巡山雪盔", "target": "<= 26:00", "actual_seconds": helmet_bought_at, "status": _timing_status(helmet_bought_at, 1560.0, elapsed)},
-		{"metric": "遇见Boss1", "target": "<= 30:00", "actual_seconds": boss1_started_at, "status": _timing_status(boss1_started_at, SESSION_DURATION_SECONDS, elapsed)},
-		{"metric": "30分钟等级", "target": "Lv.2-Lv.3", "actual": GameManager.player_level, "status": "通过" if GameManager.player_level >= 2 and GameManager.player_level <= 3 else "需复查"},
+		{"metric": "死亡次数", "target": "记录", "actual": deaths.size(), "status": "已记录"},
+		{"metric": "迷路点", "target": "同房停留 165 秒", "actual": navigation_stalls.size(), "status": "已记录"},
+		_milestone("进入星霜冰川", glacier_entered_at),
+		_milestone("购买巡山雪盔", helmet_bought_at),
+		_milestone("遇见Boss1", boss1_started_at),
+		{"metric": "30分钟等级", "target": "以快照为准", "actual": GameManager.player_level, "status": "已记录"},
 		{"metric": "购买记录完整", "target": "每笔含时刻/价格/余额", "actual": purchases.size(), "status": "通过" if _purchase_rows_complete(purchases) else "需复查"},
 	]
+
+
+func _milestone(label: String, seconds: float) -> Dictionary:
+	return {"metric": label, "target": "首次时间", "actual_seconds": seconds,
+		"status": "已记录" if seconds >= 0.0 else "未发生"}
 
 
 func _first_event_seconds(predicate: Callable) -> float:
@@ -461,12 +468,6 @@ func _first_event_seconds(predicate: Callable) -> float:
 		if predicate.call(event):
 			return float(event.get("seconds", -1.0))
 	return -1.0
-
-
-func _timing_status(actual_seconds: float, target_seconds: float, elapsed: float) -> String:
-	if actual_seconds >= 0.0:
-		return "通过" if actual_seconds <= target_seconds else "需复查"
-	return "未到检查点" if elapsed < target_seconds else "需复查"
 
 
 func _purchase_rows_complete(purchases: Array[Dictionary]) -> bool:

@@ -56,11 +56,11 @@ func _open(map: Node2D, definitions: Array[Dictionary], entry: String, bed: Arra
 	add_child(bedrock)
 	GameManager.story_flag_changed.connect(_release)
 
-func _shelf(id: String, points: Array) -> PackedVector2Array:
+func _shelf(id: String, points: Array, min_margin := 1.0) -> PackedVector2Array:
 	var profile := PackedVector2Array(points)
 	var ledge := StaticBody2D.new()
 	ledge.name = id
-	Contour.install_deck(ledge,profile)
+	Contour.install_deck(ledge, profile, 14.0, min_margin)
 	add_child(ledge)
 	shelves.append(Snow.cornice(profile))
 	return profile

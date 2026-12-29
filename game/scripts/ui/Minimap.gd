@@ -26,6 +26,7 @@ var _player: Node2D = null
 var _points: Array[Dictionary] = []
 var _rooms: Array[Dictionary] = []
 var _scene_path: String = ""
+var _prints := preload("res://scripts/ui/PrintChart.gd").new()
 var _survey := preload("res://scripts/ui/TerrainSurvey.gd").new()
 var _map: Node
 var _marker_refresh := 0.0
@@ -146,6 +147,7 @@ func _find_nodes() -> void:
 	draw_area.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not _rooms.is_empty() else Control.CURSOR_ARROW
 	_scene_path = _map.scene_file_path
 	_survey.collect(_map, _rooms)
+	_prints.collect(_map)
 	# Chapter pauses can delay a portal's floor snap for several frames.
 	for gate in get_tree().get_nodes_in_group("portal"):
 		if _map.is_ancestor_of(gate) and gate.has_signal("grounded") and gate.is_physics_processing() \
@@ -229,7 +231,8 @@ func _process(delta: float) -> void:
 		if not _visited_from.is_finite(): _visited_from = _player.global_position
 		if absf(_player.global_position.x-_visited_from.x)>=54: _on_trail = true
 		if _on_trail and not _player.aboard_balloon and not _player.is_traversing_depth() and not _player._is_dead:
-			if PLACES.encounter(_scene_path,_player.global_position,_points):
+			var stamped := _prints.encounter(_map, GameManager.current_room_id)
+			if PLACES.encounter(_scene_path,_player.global_position,_points) or stamped:
 				SaveSystem.save_room_progress_only()
 				_invalidate()
 		if _retrace:
@@ -292,16 +295,26 @@ func _draw_discovered_room_map() -> void:
 	_draw_survey(transform.offset,transform.scale)
 
 func _draw_survey(offset: Vector2, scale: float) -> void:
-	var markers: Array[Dictionary] = []
 	var trails := INK.terrain(draw_area,_survey,offset,scale,PLOT,_scene_path)
+	var boot := Vector2.INF
+	if _player is CharacterBody2D and _player.is_on_floor():
+		boot = _player.global_position + Vector2.DOWN * 24
+	_prints.trace(draw_area, GameManager.current_room_id, boot, offset, scale, PLOT)
+	_draw_markers(_survey_markers(offset, scale, trails))
+
+func _survey_markers(offset: Vector2, scale: float, trails: Array) -> Array[Dictionary]:
+	var markers: Array[Dictionary] = []
 	for point in _points:
 		if not _point_visible(point): continue
 		var mark := PLACES.marker(point,offset,scale,true)
 		if PLOT.has_point(mark.toe): markers.append(mark)
+	# Resolve the clasp among real door markers before adding non-door icons.
 	PLACES.guide(markers, _step, offset, scale, PLOT)
+	_prints.add_markers(markers, GameManager.current_room_id, offset, scale, PLOT, true)
 	var here := offset+_player.global_position*scale
 	markers.append({"anchor":here-Vector2.DOWN*8,"kind":"player","draw_kind":"player","priority":100,"locked":true})
-	_draw_markers(markers,trails)
+	var placed := _MARKER_LAYOUT.layout(markers,PLOT.grow(-13),26.0,6.0,trails)
+	return placed
 
 func _get_room_map_transform() -> Dictionary:
 	if _rooms.is_empty():
@@ -372,14 +385,16 @@ func _get_current_room_data() -> Dictionary:
 			return room
 	return {}
 
-func _draw_markers(markers: Array[Dictionary], trails: Array) -> void:
-	var placed := _MARKER_LAYOUT.layout(markers,PLOT.grow(-13),26.0,6.0,trails)
+func _draw_markers(placed: Array[Dictionary]) -> void:
 	for mark in placed:
-		if mark.position.distance_to(mark.anchor)>6 and mark.kind!="player":
+		if mark.has("impression"):
+			_prints.leader(draw_area, mark, true)
+		elif mark.position.distance_to(mark.anchor)>6 and mark.kind!="player":
 			draw_area.draw_line(mark.toe,mark.position,INK.FADED,1.1,true)
 	for i in range(placed.size()-1,-1,-1):
 		var mark := placed[i]
 		if mark.kind=="player": INK.rider(draw_area,mark.position,_get_player_facing(),0.88)
+		elif mark.has("impression"): _prints.symbol(draw_area, mark.impression, mark.position, 20)
 		elif mark.get("guided", false): Pin.paint(draw_area, mark.position, 25.0)
 		else: INK.place(draw_area,mark.kind,mark.position,21.0)
 
