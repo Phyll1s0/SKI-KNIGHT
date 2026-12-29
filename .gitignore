@@ -5,7 +5,8 @@
 *~
 
 # Machine-local QA unlock (never bundle this in releases)
-game/.trail-lab.cfg
+/.trail-lab.cfg
+/override.cfg
 
 # Local notes
 temp.txt
@@ -21,34 +22,40 @@ playtest_30min.md
 snow_oath.md
 
 # Local design / art-production docs
-game/WEB_EXPORT.md
-game/assets/ART_ASSET_INTERFACE.md
-game/assets/art_prompts/
-game/assets/generated/ART_ASSETS.md
-docs/blog/introducing-ski-knight.md
+/WEB_EXPORT.md
+/assets/ART_ASSET_INTERFACE.md
+/assets/art_prompts/
+/assets/generated/ART_ASSETS.md
+/docs/
 
 # Local art sources and their Godot import sidecars. Keep the runtime
 # timelines, transparent atlases and script/shader UIDs under version control.
-/game/assets/generated/**/*_chroma.png*
-/game/assets/generated/animation/*_action_sheet_transparent.png*
-/game/assets/generated/animation/*_sheet_4x2[256]0.png*
-/game/assets/generated/animation/player_heroine*_sheet_*x144.png*
-/game/assets/generated/characters/*_reference.png*
-/game/assets/generated/sprites/boss_elite_reference_transparent.png*
-/game/assets/generated/textures/snow_terrain_tileset.png*
+/assets/generated/**/*_chroma.png*
+/assets/generated/animation/*_action_sheet_transparent.png*
+/assets/generated/animation/*_sheet_4x2[256]0.png*
+/assets/generated/animation/player_heroine*_sheet_*x144.png*
+/assets/generated/characters/*_reference.png*
+/assets/generated/sprites/boss_elite_reference_transparent.png*
+/assets/generated/textures/snow_terrain_tileset.png*
 
 # Godot generated cache
-game/.godot/
-game/.import/
-game/.mono/
+/.godot/
+/.import/
+/.mono/
 
 # Exported builds and packaged artifacts
-game/build/
+/build/*
+!/build/.gdignore
 *.pck
 *.exe
 *.zip
 *.dmg
 *.app
+
+# Local tool dependencies
+__pycache__/
+node_modules/
+.venv/
 
 # Logs and temporary files
 *.log

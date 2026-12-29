@@ -1,7 +1,7 @@
 # /// script
 # dependencies = ["numpy>=2", "scipy>=1.14", "soundfile>=0.13", "pyloudnorm==0.1.1"]
 # ///
-"""Render the trail score and side variations: uv run game/tools/render_score.py /path/to/VCSL
+"""Render the trail score and side variations: uv run tools/render_score.py /path/to/VCSL
 
 Steinway B, concert and folk harps, bass recorder, marimba and vibes: VCSL, CC0.
 https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e
