@@ -41,6 +41,32 @@ static func collect(
 	return _join(segments, minf(scale * 2.4, 1.25))
 
 
+# Contact uses the same half-width as the rider's 28 px collision box.
+# A ski can rest on a lip, or on the uphill corner of the box. Keep
+# the drawn snow clipped to the real ends even when the rider overhangs.
+static func _support_gap_squared(line: PackedVector2Array, foot: Vector2, scale: float) -> float:
+	if line.size() < 2 or not foot.is_finite() or scale <= 0.0:
+		return INF
+	var reach := 14.0 * scale
+	if foot.x < line[0].x - reach or foot.x > line[-1].x + reach:
+		return INF
+	var gap := INF
+	for i in range(1, line.size()):
+		if line[i].x < foot.x - reach:
+			continue
+		if line[i - 1].x > foot.x + reach:
+			break
+		var point := Geometry2D.get_closest_point_to_segment(foot, line[i - 1], line[i])
+		var delta := (point - foot).abs()
+		if delta.x <= reach and delta.y < 8.0 * scale:
+			gap = minf(gap, delta.length_squared())
+	return gap
+
+
+static func underfoot(line: PackedVector2Array, foot: Vector2, scale: float) -> bool:
+	return is_finite(_support_gap_squared(line, foot, scale))
+
+
 # At rest on a new slope, trace only the connected floor under the boots
 # inside the current camera. No upper terraces, tracks or rooms beyond it.
 static func footprint(survey, id: String, boot: Vector2, visible: Rect2) -> PackedVector2Array:
@@ -57,14 +83,21 @@ static func footprint(survey, id: String, boot: Vector2, visible: Rect2) -> Pack
 		if a.x > b.x:
 			pair.reverse()
 		segments.append(pair)
+	return supporting_run(_join(segments, 0.5), boot, 1.0)
+
+
+# At a fork both branches may touch the edge of a board. Prefer the one
+# beneath its centre, independent of the order they are drawn.
+static func supporting_run(trails: Array, foot: Vector2, scale: float) -> PackedVector2Array:
 	var best := PackedVector2Array()
-	var gap := 8.0
-	for stroke in _join(segments, 0.5):
-		for i in range(1, stroke.size()):
-			var p := Geometry2D.get_closest_point_to_segment(boot, stroke[i - 1], stroke[i])
-			if p.distance_to(boot) < gap:
-				gap = p.distance_to(boot)
-				best = stroke
+	if not foot.is_finite():
+		return best
+	var gap := INF
+	for stroke: PackedVector2Array in trails:
+		var distance := _support_gap_squared(stroke, foot, scale)
+		if distance < gap:
+			gap = distance
+			best = stroke
 	return best
 
 

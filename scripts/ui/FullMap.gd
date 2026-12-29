@@ -16,6 +16,7 @@ const SURVEY_ZOOM := 1.8
 const CLOSE_ZOOM := 2.8
 const EXIT_DIRECTION := {"up":Vector2.UP, "down":Vector2.DOWN, "left":Vector2.LEFT, "right":Vector2.RIGHT}
 var _approach := {}
+var _kit := {}
 var _arrival := Vector2.INF
 var _hover_mouth := Vector2.INF
 var _near_gate := {}
@@ -500,6 +501,7 @@ func _collect_map_data() -> void:
 	_room_ids.clear()
 	_has_player = false
 	_approach.clear()
+	_kit.clear()
 	var scene := get_parent()
 	while scene != null and not scene.has_method("setup_map_rooms"):
 		scene = scene.get_parent()
@@ -531,7 +533,8 @@ func _collect_map_data() -> void:
 			_player_position = node.global_position
 			_player_grounded = node is CharacterBody2D and node.is_on_floor()
 			_has_player = true
-			_approach = APPROACH.at(scene, node, _survey)
+			_approach = APPROACH.at(scene, node, _survey, _sites)
+			_kit = APPROACH.aid(scene, node, _survey, _approach)
 			break
 	FOLIO.INK.set_title(_title_label, _get_area_display_name(scene))
 
@@ -614,6 +617,25 @@ func _local_job() -> bool:
 func _survey_view(center: Vector2, zoom: float) -> Transform2D:
 	var size := _map_canvas.size.max(Vector2.ONE)
 	var base := size.x / 3280.0
+	# A new room may have only a few ski lengths of ink, even late in a run.
+	# Fit the current bank until enough terrain is known to fill a normal view.
+	if _active_filter == MapFilter.ALL and _has_player and _selected_room_id == _home \
+			and not _arrival.is_finite() and _heading_for.is_empty() and _step.is_empty() \
+			and not _home.is_empty() and GameManager.chart_has_room(_scene_path, _home):
+		if not GameManager.charted_tracks[_scene_path][_home].has("*"):
+			var reach := Vector2(420, 1)
+			for run in _survey.inked_runs(_scene_path, _home):
+				if not run[2]:
+					reach = reach.max((run[0] - center).abs()).max((run[1] - center).abs())
+			base = maxf(base, minf(size.x * 0.43 / reach.x, size.y * 0.38 / reach.y))
+		# A ride can end in a different room. Leave both known stops in
+		# frame at the normal zoom without fitting distant machinery.
+		var boot := _player_position + Vector2.DOWN * 24
+		for line in _survey.known_winches(_scene_path, _home):
+			var near := Geometry2D.get_closest_point_to_segment(boot, line[0], line[1])
+			if near.distance_to(boot) < 180:
+				var arm := (line[0] - center).abs().max((line[1] - center).abs()).max(Vector2.ONE)
+				base = minf(base, minf(size.x * 0.43 / arm.x, size.y * 0.38 / arm.y))
 	var scale := base * maxf(zoom / SURVEY_ZOOM, 1.0)
 	if _local_job():
 		var boot := _player_position + Vector2.DOWN * 24
@@ -646,6 +668,9 @@ func _draw_survey(room: Dictionary) -> void:
 		_prints.trace(_map_canvas, room.id, boot, offset, scale, plot, trails)
 		if room.id == _home:
 			PLACES.guide(markers, _step, offset, scale, plot)
+			if _step.is_empty() and not _arrival.is_finite() and _heading_for.is_empty():
+				APPROACH.offer_aid(markers, _kit, offset, scale, plot)
+				PLACES.shutters(markers, _survey, offset, scale, plot)
 		_prints.add_markers(markers, room.id, offset, scale, plot, false, _arrival)
 	if skier.is_finite():
 		markers.append({"anchor":skier, "kind":"player","priority":100,"locked":true})
@@ -692,9 +717,9 @@ func _draw_survey(room: Dictionary) -> void:
 			blocked.append(Rect2(trail[i-1],Vector2.ZERO).expand(trail[i]).grow(8))
 	for mark in placed:
 		var p: Vector2 = mark.position
+		if mark.get("selected", false):
+			_map_canvas.draw_circle(p, 21.5, CHART.GOLD, false, 2.0, true)
 		if mark.has("impression"):
-			if mark.selected:
-				_map_canvas.draw_circle(p, 21.5, CHART.GOLD, false, 2.0, true)
 			_prints.symbol(_map_canvas, mark.impression, p, 36)
 			continue
 		if mark.kind!="player" and mark.kind!="focus" and mark.anchor.distance_to(p)>7:
@@ -704,13 +729,15 @@ func _draw_survey(room: Dictionary) -> void:
 			_map_canvas.draw_circle(mark.toe,4,CHART.GOLD,true,-1,true)
 			_draw_exit_focus(p,mark.symbol)
 			continue
-		if mark.kind=="player":
+		if mark.has("aid"):
+			APPROACH.paint_aid(_map_canvas, mark.aid, p, false)
+		elif mark.kind=="player":
 			INK.rider(_map_canvas,p,_player_facing,1.6)
 		else:
 			if mark.get("guided", false):
 				Pin.paint(_map_canvas, p, 43.0)
 			else:
-				INK.place(_map_canvas,mark.kind,p,36.0)
+				INK.landmark(_map_canvas,mark,p,36.0)
 			if mark.get("destination", "") != "":
 				_register_mouth(p,mark)
 	_draw_pair(blocked)
@@ -925,7 +952,7 @@ func _draw_full_map() -> void:
 	_exit_pin = Vector2.INF
 	if _on_approach():
 		APPROACH.paint(_map_canvas, _approach, _survey, Rect2(Vector2.ZERO, _map_canvas.size),
-			_player_facing, false, _pan, maxf(1.0, _zoom / SURVEY_ZOOM))
+			_player_facing, false, _pan, maxf(1.0, _zoom / SURVEY_ZOOM), _kit)
 		if _approach.has("landing"):
 			_survey_title(_approach.landing)
 		return
@@ -1189,7 +1216,8 @@ func _on_approach() -> bool:
 	# A bought outline covers the region. Until the first push, the closer
 	# view can still show the visible landing without awarding survey ink.
 	return not _approach.is_empty() and _active_filter == MapFilter.ALL \
-			and (_underlay.is_empty() or (_home.is_empty() and _zoom >= SURVEY_ZOOM - 0.001)) \
+			and (_underlay.is_empty() or (_zoom >= SURVEY_ZOOM - 0.001 and (_home.is_empty() or _approach.has("landing")))) \
+			and (_home.is_empty() or (_selected_room_id == _home and _prints.known(_home).is_empty())) \
 			and _heading_for.is_empty() and not _arrival.is_finite() and _step.is_empty()
 
 func _can_locate() -> bool:
@@ -1465,6 +1493,8 @@ func _pan_by(offset: Vector2) -> void:
 		for run in runs:
 			if not run[2]:
 				span = span.expand(run[0]).expand(run[1])
+		for line in _survey.known_winches(_scene_path, selected.id):
+			span = span.expand(line[0]).expand(line[1])
 		var scale := view.x.x
 		next = next.clamp((center - span.end) * scale, (center - span.position) * scale)
 	else:

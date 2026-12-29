@@ -122,13 +122,28 @@ func _clock(post: Node2D) -> void:
 
 func _sled(map: Node2D) -> void:
 	var haul := map.get_node("HaulGallery") as Node2D
+	_gallery_feet(haul)
 	var hatch := haul.get_node("SledHatchReturn") as Area2D
+	rider.travel_rescue_passage(hatch.global_position + Vector2.UP * 25)
+	await _frames(12)
+	var chart = map.get_node("HUD/Minimap")._survey
+	await _stop_at(3778)
+	_expect(not GameManager.is_room_discovered(map.scene_file_path, haul.TRESTLE)
+			and chart.inked_runs(map.scene_file_path, haul.TRESTLE).is_empty(),
+			"skiing under the timber cannot reveal the suspended road")
+	for x in [535, 660, 790]:
+		var snow: Vector2 = haul.to_global(haul._foot(haul.ground, x))
+		_expect(chart.room_at(snow) == haul.BASIN and chart.room_at(snow + Vector2.UP * 24) == haul.BASIN,
+				"the skis and rider stay together in the lower rut")
 	rider.travel_rescue_passage(hatch.global_position + Vector2.UP * 25)
 	await _frames(12)
 	await _carry(KEY_D, 439)
 	await _hop(KEY_D, 30)
 	await _stop_at(960)
 	_field(haul, Patch.TRACK, 780, 1410, true)
+	_expect(GameManager.current_room_id == haul.TRESTLE
+			and GameManager.chart_has_room(map.scene_file_path, haul.TRESTLE),
+			"the jump onto the runners charts the upper road")
 	await _stop_at(1670)
 	_expect(rider._underfoot() == null, "snow before the jump to the inscription")
 	await _carry(KEY_D, 1755)
@@ -141,3 +156,40 @@ func _sled(map: Node2D) -> void:
 	_field(haul, Patch.TRACK, 780, 1410, true)
 	await _stop_at(roundi(hatch.global_position.x))
 	_expect(InteractionFocus.focused == hatch, "the west drop returns to the hatch")
+
+
+# A short step takes a single upright. The wider ice and timber spans
+# need both feet (and the middle foot of the two-bay vault) on snow.
+func _gallery_feet(haul) -> void:
+	const Span := preload("res://scripts/systems/TrailUnderpass.gd")
+	var banks: Array = [haul.ground]
+	for face: CollisionPolygon2D in haul.find_children("*", "CollisionPolygon2D", true, false):
+		if face.one_way_collision:
+			banks.append(face.polygon.slice(0, 2))
+	var posts := 0
+	var bays := 0
+	for arch in haul.get_children():
+		var points: PackedVector2Array
+		var columns: Array[float]
+		var offset := 10.0
+		if arch is Polygon2D and arch.texture == Span.PIERS:
+			points = arch.polygon
+			columns = [0.5]
+			offset = 15
+			posts += 1
+		elif arch is MeshInstance2D and arch.material is ShaderMaterial \
+				and arch.material.shader == preload("res://scripts/effects/Underpass.gdshader"):
+			points = arch.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			columns = [0.08, 0.92]
+			if arch.texture == Span.VAULTS:
+				columns.append(0.5)
+			bays += 1
+		else:
+			continue
+		for column: float in columns:
+			var toe := points[4 * roundi((points.size() / 4.0 - 1.0) * column) + 3]
+			var seated := banks.any(func(line):
+				return toe.x >= line[0].x and toe.x <= line[-1].x \
+						and absf(haul._foot(line, toe.x).y + offset - toe.y) < 0.2)
+			_expect(seated, "unseated gallery support at " + str(toe))
+	_expect(posts == 2 and bays >= 9, "uprights below the loft and short spans below the sled road")

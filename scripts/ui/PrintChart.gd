@@ -163,8 +163,8 @@ func encounter(map: Node, id: String) -> bool:
 	if not _sites.has(id):
 		return false
 	for site in _sites[id]:
-		if site.stamp.begins_with("savepoint:"):
-			continue # ChartPlaces owns the camp stamp.
+		if site.stamp.begins_with("savepoint:") or site.has("via"):
+			continue # ChartPlaces owns the camp and passage stamps.
 		if site.has("parcel") and Parcel.observe(host, _scene, site, seen):
 			GameManager.sighted_places[_scene] = seen
 			return true
@@ -191,6 +191,10 @@ func known(id: String) -> Array[Dictionary]:
 			var trip := Parcel.transfer(_scene, site, seen)
 			if not trip.is_empty() and GameManager.chart_shows(_scene, id, site.pos):
 				result.append(trip)
+			continue
+		# A visited hatch is useful on the way in. After crossing it the
+		# winch is the only place left to fit the pin.
+		if site.has("via") and GameManager.is_room_discovered(_scene, site.via):
 			continue
 		var done := _done(site)
 		# A carried piece marks its known destination until fitted. Keep
@@ -252,6 +256,14 @@ func add_markers(markers: Array[Dictionary], id: String, offset: Vector2, scale:
 			var toe := offset + point * scale
 			if not plot.has_point(toe):
 				continue
+			if site.has("via"):
+				# Use the opening itself, never a second marker beside it.
+				for mark in markers:
+					if mark.has("front") and mark.point.key == site.stamp:
+						mark.socket = site.icon
+						mark.selected = point == focus
+						break
+				continue
 			var anchor := toe + Vector2.UP * (13 if small else 24)
 			anchor.y = maxf(anchor.y, plot.position.y)
 			markers.append({"toe":toe, "anchor":anchor, "selected":point == focus,
@@ -263,25 +275,15 @@ func layers(id: String, boot: Vector2, offset: Vector2, scale: float, clip: Rect
 	if not _layers.has(id) or not GameManager.chart_has_room(_scene, id):
 		return lines
 	var foot := offset + boot * scale
+	var strokes: Array[PackedVector2Array] = []
 	for rail in _layers[id]:
 		if offset.x + rail.left * scale > clip.end.x or offset.x + rail.right * scale < clip.position.x:
 			continue
-		for line in Profile.collect(rail.survey, offset, scale, clip, _scene, id):
-			lines.append({"stroke":line, "active":_underfoot(line, foot, scale)})
+		strokes.append_array(Profile.collect(rail.survey, offset, scale, clip, _scene, id))
+	var active := Profile.supporting_run(strokes, foot, scale)
+	for line in strokes:
+		lines.append({"stroke":line, "active":line == active})
 	return lines
-
-
-# Test the clipped stroke, so a second patch beyond an unexplored gap
-# cannot identify itself as part of the skier's current shelf.
-static func _underfoot(line: PackedVector2Array, foot: Vector2, scale: float) -> bool:
-	if not foot.is_finite() or foot.x < line[0].x or foot.x > line[-1].x:
-		return false
-	for i in range(1, line.size()):
-		var a := line[i - 1]
-		var b := line[i]
-		if b.x >= foot.x:
-			return absf(foot.y - remap(foot.x, a.x, b.x, a.y, b.y)) < 9.0 * scale
-	return false
 
 
 func trace(canvas: Control, id: String, boot: Vector2, offset: Vector2, scale: float,
@@ -316,25 +318,35 @@ func trace(canvas: Control, id: String, boot: Vector2, offset: Vector2, scale: f
 # Use only clipped, surveyed snow. An open seam, a second patch in fog
 # or the skier passing overhead must never acquire a new stroke.
 static func landing(trails: Array, foot: Vector2, scale: float, small: bool) -> PackedVector2Array:
-	var floor_line := PackedVector2Array()
 	if trails.size() < 2 or not foot.is_finite():
+		return PackedVector2Array()
+	var floor_line := Profile.supporting_run(trails, foot, scale)
+	if floor_line.is_empty():
 		return floor_line
 	var radius := 62.0 if small else 185.0
+	# Test the whole visible fork. Its closest point can be the joint
+	# itself even when the two paths separate within a ski length.
+	var extent := Vector2(1.0, 1.2) * radius
+	var nearby := Rect2(foot - extent, extent * 2.0)
 	var other := false
 	for line: PackedVector2Array in trails:
-		if line[0].x > foot.x + radius or line[-1].x < foot.x - radius:
-			continue
-		if _underfoot(line, foot, scale):
-			floor_line = line
+		if line == floor_line or line[0].x > nearby.end.x or line[-1].x < nearby.position.x:
 			continue
 		for i in range(1, line.size()):
-			var p := Geometry2D.get_closest_point_to_segment(foot, line[i - 1], line[i])
-			var gap := absf(p.y - foot.y)
-			if absf(p.x - foot.x) < radius * 0.65 and gap > 28 * scale and gap < radius * 1.2:
+			var a := line[i - 1]
+			var b := line[i]
+			var span := Survey.clip_interval(a, b, nearby)
+			if span.x >= span.y:
+				continue
+			var start := absf(lerpf(a.y, b.y, span.x) - foot.y)
+			var end := absf(lerpf(a.y, b.y, span.y) - foot.y)
+			if maxf(start, end) > 28.0 * scale:
 				other = true
 				break
+		if other:
+			break
 	var light := PackedVector2Array()
-	if not other or floor_line.is_empty():
+	if not other:
 		return light
 	var stroke := Profile.curved(floor_line, 5 if small else 15)
 	for i in range(1, stroke.size()):

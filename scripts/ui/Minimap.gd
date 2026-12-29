@@ -311,10 +311,12 @@ func _overview() -> bool:
 	return true
 
 func _draw_discovered_room_map() -> void:
-	var approach := APPROACH.at(_map, _player, _survey)
+	var approach := APPROACH.at(_map, _player, _survey, _points)
+	var kit := APPROACH.aid(_map, _player, _survey, approach) if _step.is_empty() else {}
 	var blank: bool = GameManager.charted_tracks.get(_scene_path, {}).is_empty()
-	if not approach.is_empty() and _step.is_empty() and (is_equal_approx(_minimap_scale, LOCAL_ZOOM) or blank):
-		APPROACH.paint(draw_area, approach, _survey, PLOT, _get_player_facing(), true)
+	if not approach.is_empty() and _step.is_empty() and _prints.known(GameManager.current_room_id).is_empty() \
+			and (is_equal_approx(_minimap_scale, LOCAL_ZOOM) or blank):
+		APPROACH.paint(draw_area, approach, _survey, PLOT, _get_player_facing(), true, Vector2.ZERO, 1.0, kit)
 		return
 	if blank:
 		INK.rider(draw_area,PLOT.get_center(),_get_player_facing())
@@ -323,18 +325,18 @@ func _draw_discovered_room_map() -> void:
 	var transform := _get_room_map_transform()
 	if transform.is_empty():
 		return
-	_draw_survey(transform.offset,transform.scale)
+	_draw_survey(transform.offset,transform.scale,kit)
 
-func _draw_survey(offset: Vector2, scale: float) -> void:
+func _draw_survey(offset: Vector2, scale: float, kit := {}) -> void:
 	var skier := _rider_anchor(offset,scale)
 	var trails := INK.terrain(draw_area,_survey,offset,scale,PLOT,_scene_path,GameManager.current_room_id,true,skier)
 	var boot := Vector2.INF
 	if _player is CharacterBody2D and _player.is_on_floor():
 		boot = _player.global_position + Vector2.DOWN * 24
 	_prints.trace(draw_area, GameManager.current_room_id, boot, offset, scale, PLOT, trails)
-	_draw_markers(_survey_markers(offset, scale, trails))
+	_draw_markers(_survey_markers(offset, scale, trails, kit))
 
-func _survey_markers(offset: Vector2, scale: float, trails: Array) -> Array[Dictionary]:
+func _survey_markers(offset: Vector2, scale: float, trails: Array, kit := {}) -> Array[Dictionary]:
 	var markers: Array[Dictionary] = []
 	for point in _points:
 		if not _point_visible(point): continue
@@ -342,6 +344,9 @@ func _survey_markers(offset: Vector2, scale: float, trails: Array) -> Array[Dict
 		if PLOT.has_point(mark.toe): markers.append(mark)
 	# Resolve the clasp among real door markers before adding non-door icons.
 	PLACES.guide(markers, _step, offset, scale, PLOT)
+	APPROACH.offer_aid(markers, kit, offset, scale, PLOT, true)
+	if _step.is_empty():
+		PLACES.shutters(markers, _survey, offset, scale, PLOT, true)
 	_prints.add_markers(markers, GameManager.current_room_id, offset, scale, PLOT, true)
 	markers.append({"anchor":_rider_anchor(offset,scale),"kind":"player","draw_kind":"player","priority":100,"locked":true})
 	var placed := _MARKER_LAYOUT.layout(markers,PLOT.grow(-13),26.0,6.0,trails)
@@ -379,18 +384,31 @@ func _get_room_map_transform() -> Dictionary:
 	if _minimap_scale <= LOCAL_ZOOM:
 		reach = maxf(reach, 660.0)
 	var floors := _survey.local_floor_span(focus, reach, _scene_path)
+	var tram := Rect2()
+	# Keep the overhead line, its hooks and the moving deck inside the frame.
+	var stops := PLOT.grow_individual(-16, -40, -16, -16)
 	if _minimap_scale <= LOCAL_ZOOM:
 		# A return car may be just to one side of the end of a shelf.
 		# Ease both stops into view before the skier steps onto it.
+		var boot := focus + Vector2.DOWN * 24
+		var closest := 180.0
 		for shaft in _survey.known_winches(_scene_path, GameManager.current_room_id):
 			if not is_equal_approx(shaft[0].x, shaft[1].x):
+				var at := Geometry2D.get_closest_point_to_segment(boot, shaft[0], shaft[1])
+				var distance := boot.distance_to(at)
+				if distance < closest:
+					closest = distance
+					tram = Rect2(boot, Vector2.ZERO).expand(shaft[0]).expand(shaft[1])
 				continue
 			var dx := absf(focus.x - shaft[0].x)
 			var weight := 1.0 - smoothstep(half_view.x * 0.64, half_view.x, dx)
 			floors = floors.lerp(Vector2(minf(floors.x, shaft[1].y), maxf(floors.y, shaft[0].y)), weight)
 	if _minimap_scale <= LOCAL_ZOOM and floors.y > floors.x:
 		draw_scale = minf(draw_scale, (content_size.y-44.0)/(floors.y-floors.x))
-		half_view = content_size*0.5/draw_scale
+	if tram.size.x > 0:
+		var fit := stops.size / tram.size.max(Vector2.ONE)
+		draw_scale = minf(draw_scale, minf(fit.x, fit.y))
+	half_view = content_size*0.5/draw_scale
 	focus.y = (floors.x+floors.y)*0.5
 	for axis in range(2):
 		if map_bounds.size[axis] > 2.0 * half_view[axis]:
@@ -400,6 +418,8 @@ func _get_room_map_transform() -> Dictionary:
 	var offset := content_center - center * draw_scale
 	var anchor := _rider_anchor(offset, draw_scale)
 	offset += anchor.clamp(PLOT.position + RIDER_MARGIN, PLOT.end - RIDER_MARGIN) - anchor
+	if tram.size.x > 0:
+		offset = offset.clamp(stops.position - tram.position * draw_scale, stops.end - tram.end * draw_scale)
 	return {
 		"offset": offset,
 		"scale": draw_scale,
@@ -444,9 +464,10 @@ func _draw_markers(placed: Array[Dictionary]) -> void:
 	for i in range(placed.size()-1,-1,-1):
 		var mark := placed[i]
 		if mark.kind=="player": INK.rider(draw_area,mark.position,_get_player_facing(),0.88)
+		elif mark.has("aid"): APPROACH.paint_aid(draw_area, mark.aid, mark.position, true)
 		elif mark.has("impression"): _prints.symbol(draw_area, mark.impression, mark.position, 20)
 		elif mark.get("guided", false): Pin.paint(draw_area, mark.position, 25.0)
-		else: INK.place(draw_area,mark.kind,mark.position,21.0)
+		else: INK.landmark(draw_area,mark,mark.position,21.0)
 
 func _get_player_facing() -> float:
 	if _player and _player.has_method("get"):

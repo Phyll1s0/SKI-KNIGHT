@@ -43,10 +43,14 @@ func _run() -> void:
 		_check_span(rooms, atlas._underlay, zone)
 		if i == 0:
 			await _check_first_roll(atlas)
+		else:
+			_check_arrival(world, atlas, zone, false)
 		atlas.close_map()
 		GameManager.chart_ground(path, first, world.get_node("Player").global_position)
 		atlas.open_map()
 		_expect(atlas.get_discovered_room_count() == 1 and atlas._zoom == 1.0, "one real room " + zone)
+		if zone == "GlacierMaze":
+			_check_first_tracks(world, atlas, path, first)
 		for point in atlas._underlay:
 			if point.id != first:
 				_expect(not atlas.select_room(point.id) and not GameManager.can_mark(zone, point.id),
@@ -76,6 +80,7 @@ func _run() -> void:
 		var world := await _arrive_at("res://scenes/maps/%s.tscn" % post)
 		atlas = world.get_node("HUD/Minimap/FullMap")
 		atlas.open_map()
+		_check_arrival(world, atlas, post, true)
 		var height: Array[Dictionary] = atlas._underlay
 		_check_span(atlas._rooms, height, post)
 		for lane in world.book.routes.values():
@@ -102,6 +107,62 @@ func _run() -> void:
 	if failures.is_empty():
 		print("SURVEY_PAPER_AUDIT_OK")
 	get_tree().quit(int(not failures.is_empty()))
+
+
+func _check_arrival(world: Node, atlas: FullMap, zone: String, patrol: bool) -> void:
+	var view := atlas._approach
+	if view.is_empty() or not view.has("fixtures"):
+		_expect(false, zone + " empty approach")
+		return
+	var fixtures: Array = view.fixtures
+	_expect(fixtures.filter(func(f): return f.kind == "cave").size() == 1, zone + " return door")
+	var fences := world.get_tree().get_nodes_in_group("ability_gate").filter(func(gate):
+		return world.is_ancestor_of(gate) and not gate.is_gate_open() and gate.global_position.x < 700.0)
+	_expect(fixtures.filter(func(f): return f.kind == "fence").size() == fences.size(), zone + " timber gate")
+	var stops := 1 if patrol else 2
+	if zone == "GlacierMaze":
+		stops += 1
+	_expect(fixtures.size() == stops + fences.size(), zone + " unexpected landmarks")
+	for item in fixtures:
+		_expect(item.crop.has_area() and Rect2(Vector2.ZERO, item.sheet.get_size()).encloses(item.crop),
+				zone + " invalid landmark crop")
+	if patrol: return
+	var skier = world.get_node("Player")
+	var back = world.get_node("PortalBack")
+	_expect(fixtures.any(func(f): return f.kind == "savepoint"), zone + " missing camp")
+	_expect(not GameManager.chart_has_room(world.scene_file_path, GameManager.current_room_id)
+			and not GameManager.sighted_places.has(world.scene_file_path), zone + " preview counted as a visit")
+	skier.face_passage_exit(false)
+	_expect(InteractionFocus._passage_hint(skier).is_empty(), zone + " announced the previous area on arrival")
+	skier.face_passage_exit(true)
+	_expect(InteractionFocus._passage_hint(skier) == back.destination_hint(), zone + " lost return hint")
+	skier.face_passage_exit(false)
+
+
+func _check_first_tracks(world: Node, atlas: FullMap, path: String, id: String) -> void:
+	atlas._toggle_survey()
+	_expect(atlas._on_approach(), "close view after buying a sheet keeps the first bank")
+	atlas._toggle_survey()
+	_expect(not atlas._on_approach(), "one step back still shows the purchased region")
+	var tracks := GameManager.charted_tracks.duplicate(true)
+	var stamps := GameManager.sighted_places.duplicate(true)
+	var skier := world.get_node("Player") as CharacterBody2D
+	var start := skier.global_position
+	skier.global_position.x = 328.0
+	GameManager.chart_ground(path, id, skier.global_position)
+	atlas.PLACES.encounter(path, skier.global_position, atlas._sites)
+	var approach := atlas.APPROACH.at(world, skier, atlas._survey, atlas._sites)
+	_expect(approach.get("fixtures", []).size() == 3, "a sliver of cable must not erase the door, camp and sled")
+	var stamps_here: Dictionary = GameManager.sighted_places.get(path, {})
+	_expect(stamps_here.keys() == ["savepoint:250:860"], "the sled is in sight but not stamped yet")
+	# A visit beyond the bank or a legacy full sheet takes precedence.
+	atlas.PLACES.encounter(path, Vector2(680, 844), atlas._sites)
+	_expect(atlas.APPROACH.at(world, skier, atlas._survey, atlas._sites).is_empty(), "never hide a known mouth")
+	GameManager.sighted_places = stamps
+	GameManager.charted_tracks[path][id] = {"*": true}
+	_expect(atlas.APPROACH.at(world, skier, atlas._survey, atlas._sites).is_empty(), "never crop an older full survey")
+	GameManager.charted_tracks = tracks
+	skier.global_position = start
 
 
 func _check_first_roll(atlas: FullMap) -> void:

@@ -110,15 +110,26 @@ func _physics_process(_delta: float) -> void:
 		if not rider is CharacterBody2D or not rider.is_in_group("player"):
 			continue
 		if rider.is_on_floor():
-			for i in rider.get_slide_collision_count():
-				var hit: KinematicCollision2D = rider.get_slide_collision(i)
-				if hit.get_collider() == self:
-					StoryLogManager.record_terrain("thin_ice", GameManager.current_room_name, "bridge")
-					_crack(to_local(hit.get_position()).x)
-					set_physics_process(false)
-					return
+			var hit := _support(rider)
+			if hit:
+				StoryLogManager.record_terrain("thin_ice", GameManager.current_room_name, "bridge")
+				_crack(to_local(hit.get_position()).x)
+				set_physics_process(false)
 		return
 	set_physics_process(false)
+
+# Snapping to a downhill pane does not always produce a slide collision.
+# Test the actual ski footprint. A sensor by itself also reaches the bank.
+func _support(rider: CharacterBody2D) -> KinematicCollision2D:
+	for i in rider.get_slide_collision_count():
+		var hit := rider.get_slide_collision(i)
+		if hit.get_collider() == self:
+			return hit
+	var probe := KinematicCollision2D.new()
+	if rider.test_move(rider.global_transform, Vector2.DOWN * 1.0, probe) and probe.get_collider() == self:
+		return probe
+	return null
+
 
 func _crack(x := 0.0) -> void:
 	_breaking = true

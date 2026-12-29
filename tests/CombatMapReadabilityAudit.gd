@@ -13,6 +13,7 @@ func _ready() -> void:
 	_test_marker_clustering_and_spacing()
 	_test_map_dimensions()
 	_test_survey_boundaries()
+	_test_ramp_foundation()
 	_test_first_landing()
 	_test_return_bank()
 	_test_exploration_ink()
@@ -153,10 +154,71 @@ func _test_survey_boundaries() -> void:
 		GameManager.chart_ground(RIDGE,id,Vector2(90,80))
 	var printout := Nib.collect(survey,Vector2.ZERO,1.0,Rect2(-20,0,300,150),RIDGE)
 	_expect(printout.size()==1 and printout[0].size()==4,"one ink stroke through three surveyed pieces")
+	# The last step to the night patrol gallery is flush with a room seam.
+	survey.collect(area, [{"id":"upper","rect":Rect2(0,0,200,80)}, {"id":"lower","rect":Rect2(0,80,200,60)}])
+	GameManager.discover_room(RIDGE, "upper")
+	GameManager.chart_ground(RIDGE, "upper", Vector2(90,56))
+	var shelf := Nib.collect(survey, Vector2.ZERO, 1.0, Rect2(-20,0,300,150), RIDGE)
+	_expect(shelf.size() == 1 and Nib.underfoot(shelf[0], Vector2(90,80), 1.0)
+			and survey.floor_runs("lower").is_empty(), "the upper visit records the step without a visit below")
 	survey.measure_relief = false
 	survey.collect(area, [])
 	_expect(survey.runs[""][0].size() == 3, "atlas keeps its lightweight survey format")
 	area.free()
+
+func _test_ramp_foundation() -> void:
+	const Profile := preload("res://scripts/ui/ProfileInk.gd")
+	var survey := preload("res://scripts/ui/TerrainSurvey.gd").new()
+	survey.measure_relief = true
+	var hill := StaticBody2D.new()
+	var area := Node2D.new()
+	add_child(area)
+	area.add_child(hill)
+	var slab := CollisionShape2D.new()
+	slab.shape = RectangleShape2D.new()
+	slab.shape.size = Vector2(400, 20)
+	slab.position = Vector2(200, 210)
+	hill.add_child(slab)
+	var slope := CollisionShape2D.new()
+	slope.shape = ConvexPolygonShape2D.new()
+	slope.shape.points = PackedVector2Array([Vector2(100,200),Vector2(260,200),Vector2(260,120)])
+	hill.add_child(slope)
+	var camera := Rect2(0, 0, 420, 300)
+	var rooms: Array[Dictionary] = [{"id":"bank", "rect":camera}]
+	survey.collect(area, rooms)
+	var from_lake := Profile.footprint(survey, "bank", Vector2(55,200), camera)
+	var from_rise := Profile.footprint(survey, "bank", Vector2(190,155), camera)
+	_expect(from_lake == from_rise and from_lake == PackedVector2Array([
+		Vector2(0,200),Vector2(100,200),Vector2(260,120)]), "climb the wedge without drawing its buried base")
+	_expect(survey.nearest_floor(Vector2(340,202)) == 200.0 and survey.runs.bank.size() == 3,
+			"other end of the slab remains in the survey")
+	for run in survey.runs.bank:
+		if is_equal_approx(run[0].y, run[1].y):
+			_expect(run[3].is_equal_approx(Vector2(20,20)), "trimmed snow keeps its depth")
+	slope.one_way_collision = true
+	survey.collect(area, rooms)
+	var under := Profile.footprint(survey, "bank", Vector2(190,200), camera)
+	_expect(under == PackedVector2Array([Vector2(0,200), Vector2(400,200)]), "a passable shelf keeps the return underneath")
+	# The lamp descent ends on a rectangular lip laid on top of the slab.
+	# It covers the foundation, and the descending triangle covers part of it.
+	slope.one_way_collision = false
+	var lip := CollisionShape2D.new()
+	lip.shape = RectangleShape2D.new()
+	lip.shape.size = Vector2(100, 16)
+	lip.position = Vector2(310, 192)
+	hill.add_child(lip)
+	var downhill := CollisionPolygon2D.new()
+	downhill.polygon = PackedVector2Array([Vector2(260,120), Vector2(330,184), Vector2(260,184)])
+	hill.add_child(downhill)
+	survey.collect(area, rooms)
+	var descent := Profile.footprint(survey, "bank", Vector2(352,184), camera)
+	_expect(descent == PackedVector2Array([Vector2(0,200), Vector2(100,200), Vector2(260,120),
+			Vector2(330,184), Vector2(360,184)]) and survey.runs.bank.size() == 5,
+			"draw the descent to the lip once, keeping the exposed tail")
+	survey.collect(area, [])
+	_expect(survey.nearest_floor(Vector2(190,202)) == 200.0, "drawing never moves a physical landing")
+	area.free()
+
 
 func _test_first_landing() -> void:
 	const Profile := preload("res://scripts/ui/ProfileInk.gd")
@@ -176,6 +238,11 @@ func _test_first_landing() -> void:
 			"preview follows the landing but not a cable, roof, gap, unseen room or offscreen trail")
 	_expect(Profile.footprint(survey, "valley", Vector2(95, 110), camera).is_empty(),
 			"do not draw a different ledge through the skier")
+	_expect(Profile.footprint(survey, "valley", Vector2(278,120), camera) == PackedVector2Array([
+		Vector2(290,120),Vector2(350,120)]), "a board resting on the lip still knows its shelf")
+	_expect(Profile.footprint(survey, "valley", Vector2(274,120), camera).is_empty()
+			and Profile.footprint(survey, "valley", Vector2(292,110), camera).is_empty(),
+			"keep empty space beyond the body and between storeys")
 	_expect(before == GameManager.charted_tracks, "first glance is not a survey")
 
 
@@ -195,6 +262,38 @@ func _test_return_bank() -> void:
 		_expect(p.y == boot.y, "light jumped from the landing to the rail")
 	var patch := Chart.landing(trail, Vector2(244, 110), 0.32, false)
 	_expect(not patch.is_empty() and patch[-1].x == 250, "ink crossed a break in the ice")
+	# Keep exactly the snow that touches the ski. The same stance may
+	# straddle the end of a shelf on both the pocket and expanded sheets.
+	for scale in [0.19, 0.44, 1.0]:
+		var view := Transform2D(0, Vector2.ONE * scale, 0, Vector2(132, 42))
+		var steps := [view * left, view * right, view * ground]
+		for pos in [Vector2(262,110), Vector2(338,110)]:
+			var lip := Chart.landing(steps, view * pos, scale, scale < 0.3)
+			var end := view * Vector2(250 if pos.x < 300 else 350,110)
+			_expect(not lip.is_empty() and lip[-1 if pos.x < 300 else 0].is_equal_approx(end),
+					"overhanging boots mark only the supporting shelf")
+		for pos in [Vector2(265,110), Vector2(335,110), Vector2(250,100)]:
+			_expect(Chart.landing(steps, view * pos, scale, scale < 0.3).is_empty(),
+					"no contact outside the body or between platforms")
+		var ramp := PackedVector2Array([Vector2(0,96), Vector2(72,42)])
+		var foot := view * Vector2(24,67.5)
+		_expect(not Chart.landing([view * ramp, view * ground], foot, scale, scale < 0.3).is_empty(),
+				"uphill corner rests on the ramp to the lift")
+		# A second ramp joins the lift apron just behind the skier.
+		var fork := view * PackedVector2Array([Vector2(10,110), Vector2(120,175)])
+		var apron := view * ground
+		var toe := view * Vector2(130,175)
+		for pair in [[fork, apron], [apron, fork]]:
+			var line := Chart.landing(pair, toe, scale, scale < 0.3)
+			_expect(not line.is_empty() and line[0].y == toe.y and line[-1].y == toe.y,
+					"show the snow under the rider, whichever fork was painted first")
+	var rise := PackedVector2Array([Vector2(0,110), Vector2(100,110), Vector2(180,50)])
+	var back := PackedVector2Array([Vector2(-130,175), Vector2(0,110)])
+	_expect(not Chart.landing([rise, back], Vector2(140,69.5), 1.0, false).is_empty(),
+			"the apron stays readable as the skier reaches the steep slope")
+	var remote := PackedVector2Array([Vector2(0,80), Vector2(20,175)])
+	_expect(Chart.landing([ground,remote], boot, 0.32, false).is_empty(),
+			"a distant fork does not mark an otherwise unambiguous straight")
 	var pocket := [PackedVector2Array([Vector2(18, 52), Vector2(82, 54)]),
 			PackedVector2Array([Vector2(18, 72), Vector2(102, 72)])]
 	_expect(not Chart.landing(pocket, Vector2(49, 72), 0.19, true).is_empty(), "missing lower pocket bank")

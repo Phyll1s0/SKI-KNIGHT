@@ -48,9 +48,31 @@ func build(map: Node2D, definitions: Array[Dictionary], inner_door: Vector2) -> 
 	Patch.place(self, rider, roof, 2890, 620, Patch.ICE, true)
 	Patch.place(self, rider, head, 3230, 580, Patch.ICE, true)
 	Patch.place(self, rider, run, 2090, 480, Patch.ICE, true)
-	for segment in [[bridge,Span.TIMBER],[roof,Span.PRISM],[head,Span.GRANITE],
-			[run,Span.ICE],[lip,Span.MOON],[apron,Span.ICE],[step,Span.TRESTLE],[loft,Span.PRISM]]:
-		Span.span(self,segment[1],segment[0],ground,-5)
+	# The lower track drops away under the sled way. One full-width
+	# arch would flatten the lamp and stretch its posts at the shallow lip.
+	Span.span(self, Span.TIMBER, bridge.slice(0, 3), ground, -5, false, false, true)
+	Span.span(self, Span.TIMBER, bridge.slice(2, 4), ground, -5, true, true, true)
+	Span.span(self, Span.TIMBER, bridge.slice(3), ground, -5, false, true)
+	Span.span(self, Span.PRISM, roof, ground)
+	Span.span(self, Span.ICE, apron, ground)
+	# The moon gallery has a central foot as well as two end posts.
+	# Join the shelves inside the openings between the columns.
+	var bank := ground.slice(0, 2)
+	bank.append(_foot(ground, 510))
+	bank.append_array(bridge)
+	bank.append_array(roof)
+	bank.append_array(ground.slice(12))
+	# Inset the paired granite toes from the ice window's thin lip.
+	var cap := head.duplicate()
+	cap.insert(2, _foot(head, 2950))
+	Span.span(self, Span.GRANITE, cap.slice(0, 3), bank, -5, false, false, true)
+	Span.span(self, Span.GRANITE, cap.slice(2), bank, -5, true, true)
+	Span.span(self, Span.ICE, run, bank)
+	Span.span(self, Span.MOON, lip, bank)
+	# These narrow ledges rise more than 500 px above the basket.
+	var bed := func(at: Vector2) -> Vector2: return _foot(ground, at.x)
+	Span.pier(self, Span.FOUNDRY, step, 4115, 520, bed)
+	Span.pier(self, Span.ICE, loft, 4426, 750, bed)
 	for at in [bridge[-1],_foot(head,2650),_foot(run,1570),_foot(step,4150)]:
 		var flag := Flag.new()
 		flag.position = at
@@ -77,6 +99,15 @@ func build(map: Node2D, definitions: Array[Dictionary], inner_door: Vector2) -> 
 
 	_register(BASIN,"运药斜井",Rect2(0,0,3420,1540),"冰壁上的两道橇痕",RELEASE)
 	_register(TRESTLE,"悬橇栈道",Rect2(490,739,2790,293),"三锁铭文",StoryLogManager.get_read_flag("three_lock_rhyme"))
+	# The sled rut passes inside the trestle's bounds at the hatch.
+	# Follow the two upper decks so the low ride stays in the shaft.
+	var top: Vector2 = rooms[-1].rect.position
+	var edge := PackedVector2Array([top])
+	for deck in [bridge, roof]:
+		for point: Vector2 in deck:
+			edge.append(to_global(point + Vector2.DOWN * 6))
+	edge.append(Vector2(rooms[-1].rect.end.x, top.y))
+	rooms[-1].outline = edge
 	_register(DRUM,"绞盘井",Rect2(3420,0,1130,1540),"绞车与药篮",RELEASE)
 	_register(RETURN,"回索冰檐",Rect2(1400,0,2495,728),"朝西的绳结","boss1_defeated")
 	_register(VESTIBULE,"残星台",Rect2(0,0,1400,621),"爪痕下的星纹","boss1_defeated")
@@ -96,6 +127,9 @@ func build(map: Node2D, definitions: Array[Dictionary], inner_door: Vector2) -> 
 	hatch.unlock_flag = latch
 	hatch.missing_part = "销孔空着"
 	hatch.socket = Relics.mount(hatch,Relics.PIN,Vector2(50,-51),38)
+	hatch.socket.visible = not cleared
+	if not cleared:
+		GameManager.room_discovered.connect(_take_pin_down)
 	hatch._refresh()
 	for room in rooms:
 		if room.id == "cirque_pass":
@@ -113,3 +147,10 @@ func build(map: Node2D, definitions: Array[Dictionary], inner_door: Vector2) -> 
 			var link: Dictionary = world.make_room_exit("haul_vault",VAULT_MOUTH,"up","star_vault","boss")
 			link.passage_peer = inner_door
 			room.exits.append(link)
+
+
+# The socket helps identify the hatch. The pin itself rides down with the
+# skier to the brake, the same state used on return from a saved game.
+func _take_pin_down(scene: String, id: String) -> void:
+	if scene == world.scene_file_path and id == BASIN:
+		world.get_node("SledHatch").socket.hide()
