@@ -21,7 +21,7 @@ func _ready() -> void:
 func raise_title(number: int, place: String) -> void:
 	act = number - 1
 	title = place
-	brush = INK.title_face(ACTS[act] + title)
+	brush = INK.title_face(title)
 	elapsed = 0.0
 	show()
 	set_process(true)
@@ -57,10 +57,10 @@ func _draw() -> void:
 	var k := minf(1.0, minf(size.x / 920, size.y / 440))
 	draw_set_transform(size * 0.5, 0, Vector2.ONE * k)
 	var opacity := smoothstep(0,FADE_IN,elapsed)*alpha
-	_center_text(ACTS[act], Vector2(0,-44), 29, Color("#bac5cf",opacity))
-	_center_text(title, Vector2(0,20), 66, Color("#f6f5ef",opacity))
+	_center_text(INK.PRINT_FACE, ACTS[act], Vector2(0,-44), 29, Color("#bac5cf",opacity))
+	_center_text(brush, title, Vector2(0,20), 66, Color("#f6f5ef",opacity))
 
-func _center_text(text: String, point: Vector2, pixels: int, color: Color) -> void:
-	var span := brush.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels)
-	var baseline := (brush.get_ascent(pixels) - brush.get_descent(pixels)) * 0.5
-	draw_string(brush, point + Vector2(-span.x * 0.5, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels, color)
+func _center_text(face: Font, text: String, point: Vector2, pixels: int, color: Color) -> void:
+	var span := face.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels)
+	var baseline := (face.get_ascent(pixels) - face.get_descent(pixels)) * 0.5
+	draw_string(face, point + Vector2(-span.x * 0.5, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels, color)

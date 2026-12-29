@@ -50,11 +50,9 @@ func _ready() -> void:
 		label.add_theme_constant_override("shadow_offset_x", 0)
 		label.add_theme_constant_override("shadow_offset_y", 2)
 		label.add_theme_constant_override("shadow_outline_size", 1)
-	Ink.heading(speaker, 34)
+	Ink.caption(speaker, 30)
 	speaker.add_theme_color_override("font_color", Color("#c4e9ff"))
-	line.add_theme_font_override("font", Ink.PRINT_FACE)
-	line.add_theme_font_size_override("font_size", 24)
-	line.add_theme_color_override("font_color", Ink.IVORY)
+	Ink.caption(line, 24)
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	line.add_theme_constant_override("line_spacing", 4)
 
@@ -66,7 +64,7 @@ func write(title: String, words: String, passing := false, true_name := "") -> v
 	if not passing:
 		_stone.texture = Art.piece(Art.STONE)
 	speaker.visible = not title.is_empty()
-	Ink.set_title(speaker, title)
+	speaker.text = title
 	line.text = words
 	# The skier still needs to see the snow and gauges during a passing line.
 	if passing:
@@ -80,14 +78,14 @@ func write(title: String, words: String, passing := false, true_name := "") -> v
 		_lines.anchor_bottom = 0.89
 		_lines.add_theme_constant_override("separation", 2)
 		speaker.add_theme_color_override("font_color", Ink.GOLD)
-		speaker.add_theme_font_size_override("font_size", 30)
+		speaker.add_theme_font_size_override("font_size", 27)
 
 func illuminate(alpha: float, phase: float) -> void:
 	modulate.a = alpha
 	if not _true_name.is_empty():
 		speaker.modulate.a = smoothstep(0.0, 0.055, absf(phase - 0.29))
 		if phase >= 0.29 and speaker.text != _true_name:
-			Ink.set_title(speaker, _true_name)
+			speaker.text = _true_name
 	motes.position = size * Vector2(0.5, 0.745 if _passing else 0.347)
 	motes.scale = Vector2.ONE * lerpf(0.45, 0.61, phase)
 	motes.rotation = lerpf(-0.04, 0.04, phase)

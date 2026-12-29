@@ -24,6 +24,11 @@ static func set_title(label: Label, text: String) -> void:
 		label.add_theme_font_override("font", face)
 	label.text = text
 
+static func caption(label: Label, pixels: int) -> void:
+	label.add_theme_font_override("font", PRINT_FACE)
+	label.add_theme_font_size_override("font_size", pixels)
+	label.add_theme_color_override("font_color", IVORY)
+
 static func heading(label: Label, pixels: int) -> void:
 	set_title(label, label.text)
 	label.add_theme_font_size_override("font_size", pixels)
