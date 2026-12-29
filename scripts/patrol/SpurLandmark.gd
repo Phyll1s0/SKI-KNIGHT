@@ -22,6 +22,14 @@ static func region(tile: int) -> Rect2:
 	return Rect2(start + Vector2(3, 2), Vector2(506, BASE[tile] - 2))
 
 
+# Both the mounted landmark and the chart need the same side of a gap.
+static func footing(plan: Dictionary) -> PackedVector2Array:
+	for bed: PackedVector2Array in plan.runs:
+		if plan.bearing >= bed[0].x and plan.bearing <= bed[-1].x:
+			return bed
+	return PackedVector2Array()
+
+
 static func plant(host: Node2D, bed: PackedVector2Array, x: float, tile: int) -> Polygon2D:
 	var work := Polygon2D.new()
 	work.name = "TrailYard"

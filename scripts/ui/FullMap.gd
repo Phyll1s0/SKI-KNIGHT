@@ -636,6 +636,8 @@ func _draw_survey(room: Dictionary) -> void:
 	var skier := Vector2.INF
 	if _has_player and GameManager.chart_has_room(_scene_path,_home):
 		skier = offset + (_player_position + Vector2.DOWN * 24) * scale - Vector2.DOWN * 26
+	if _active_filter == MapFilter.ALL:
+		_prints.draw_landmark(_map_canvas, room.id, offset, scale, plot, skier)
 	var trails := INK.terrain(_map_canvas, _survey, offset, scale, plot, _scene_path, room.id, _active_filter == MapFilter.ALL, skier)
 	var markers: Array[Dictionary] = []
 	if _active_filter == MapFilter.ALL:

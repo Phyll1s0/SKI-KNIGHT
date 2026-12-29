@@ -23,6 +23,7 @@ var marks := {}
 var gates := {}
 var actors := {}
 var activities: Array[Dictionary] = []
+var carriages: Dictionary = {}
 var lamps: Array[Node2D] = []
 var dispatch: Sprite2D
 var dispatch_flag: Sprite2D
@@ -136,6 +137,8 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		var post: bool = fold.get("mail", false) and pair[0] == fold.heel
 		var car := _lift("Counterweight" if crossing else "Funicular", pair[0], pair[1],
 				pair[2] if pair.size() > 2 else "", post, shore)
+		# Two different cables in the same room can share the power switch.
+		carriages[pair[0]] = car
 		if post or (not fold.is_empty() and pair.size() > 2 and pair[2] == fold.flag):
 			car.wait_for_release = not post
 			car.wait_for_exit = true

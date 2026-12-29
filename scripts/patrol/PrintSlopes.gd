@@ -66,7 +66,9 @@ const PLANS := {
 	"moon_eye": {
 		"plate":"plate_lune", "tile":Span.MOON, "entry":14540,
 		"anchor":[2,15580], "seat":[4,16400], "vista":[1,16420],
-		"margins":{4:4.0},
+		# On the way back to the mirror the skis can dip past the
+		# shallow joins at the crest, even before reaching the lip.
+		"margins":{2:5.0, 4:4.0},
 		"ways":[1,-1,1,1,-1],
 		"turns":[[0,17420],[1,15330],[2,16500,true],[1,17140],[3,17230]],
 		"bays":[

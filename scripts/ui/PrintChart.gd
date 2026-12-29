@@ -10,6 +10,7 @@ const Parcel := preload("res://scripts/ui/ParcelInk.gd")
 const Fitting := preload("res://scripts/ui/FittingInk.gd")
 const Survey := preload("res://scripts/ui/TerrainSurvey.gd")
 const Profile := preload("res://scripts/ui/ProfileInk.gd")
+const Yard := preload("res://scripts/patrol/SpurLandmark.gd")
 const Gold := Color("#ffc672")
 const Water := Color("#86dfde")
 const Paper := Color("#102331")
@@ -18,6 +19,7 @@ var _scene := ""
 var _book_id := 0
 var _sites: Dictionary = {}
 var _layers: Dictionary = {}
+var _yards: Dictionary = {}
 
 
 func collect(map: Node) -> void:
@@ -30,6 +32,7 @@ func collect(map: Node) -> void:
 	_scene = map.scene_file_path
 	_sites.clear()
 	_layers.clear()
+	_yards.clear()
 	if not _book_id:
 		Fitting.fixed_stops(map, _sites)
 		return
@@ -55,6 +58,13 @@ func collect(map: Node) -> void:
 			if slip.has("cart"):
 				_register(slip.cart)
 			_trace_runs(room, room.parcel.runs)
+		elif room.has("fold"):
+			_trace_runs(room, room.fold.runs)
+			var bed := Yard.footing(room.fold)
+			if not bed.is_empty():
+				var toe: Vector2 = room.origin + Yard.Land.foot(bed, room.fold.bearing)
+				_yards[room.id] = {"tile":room.fold.tile, "toe":toe, "bed":bed,
+					"stamp":"yard/%s:%d:%d" % [room.id, floori(toe.x), floori(toe.y)]}
 		elif room.has("switchback"):
 			var turn: Dictionary = room.switchback
 			var runs := []
@@ -64,6 +74,49 @@ func collect(map: Node) -> void:
 				runs.append(edge)
 			_trace_runs(room, runs)
 		Fitting.route_stops(room, _sites)
+
+
+func landmark(id: String) -> Dictionary:
+	if not _yards.has(id) or not GameManager.chart_has_room(_scene, id):
+		return {}
+	var yard: Dictionary = _yards[id]
+	if not GameManager.sighted_places.get(_scene, {}).has(yard.stamp):
+		return {}
+	return yard if GameManager.chart_shows(_scene, id, yard.toe) else {}
+
+
+# At the clock, a single survey cell can cover both the valley and the
+# ice shelf. Only a grounded pass along the shelf discovers the landmark.
+func _passed_yard(hill: Node2D, id: String, seen: Dictionary) -> bool:
+	var yard: Dictionary = _yards[id]
+	var rider: CharacterBody2D = hill.rider
+	if seen.has(yard.stamp) or not is_instance_valid(rider) or not rider.is_on_floor() \
+			or rider.aboard_balloon or rider.is_traversing_depth() or rider._is_dead:
+		return false
+	if absf(rider.global_position.x - yard.toe.x) > 160.0 or not GameManager.chart_shows(_scene, id, yard.toe):
+		return false
+	var boot: Vector2 = hill.to_local(rider.global_position + Vector2.DOWN * 24)
+	var bed: PackedVector2Array = yard.bed
+	return boot.x >= bed[0].x and boot.x <= bed[-1].x and absf(boot.y - Yard.Land.foot(bed, boot.x).y) < 9.0
+
+
+# Paint scenery below the snowline, without a task ring or a hit target.
+func draw_landmark(canvas: Control, id: String, offset: Vector2, scale: float, plot: Rect2, skier: Vector2) -> void:
+	var yard := landmark(id)
+	if yard.is_empty():
+		return
+	var tile: int = yard.tile
+	var toe: Vector2 = offset + yard.toe * scale
+	var crop := Yard.region(tile)
+	var height := clampf(Yard.HEIGHTS[tile] * scale, 58.0, 100.0)
+	var size := crop.size * (height / crop.size.y)
+	var frame := Rect2(toe - size * Vector2(0.5, 0.96), size)
+	if frame.position.y < 60.0 or not plot.grow(-2).encloses(frame):
+		return
+	var tint := Color(0.95, 1.0, 1.0, 0.92)
+	if skier.is_finite():
+		tint.a = lerpf(0.17, tint.a, smoothstep(0.37, 1.1, frame.get_center().distance_to(skier) / height))
+	canvas.draw_texture_rect_region(Yard.YARDS[floori(tile / 6.0)], frame, crop, tint)
 
 
 func _register(site: Dictionary) -> void:
@@ -95,7 +148,7 @@ static func _done(site: Dictionary) -> bool:
 # Reuse the real item's reach check. A jump overhead, skiing directly
 # below, an old whole-room map or a glimpse through the lens cannot stamp it.
 func encounter(map: Node, id: String) -> bool:
-	if not _sites.has(id) or GameManager.current_room_scene != _scene \
+	if (not _sites.has(id) and not _yards.has(id)) or GameManager.current_room_scene != _scene \
 			or GameManager.current_room_id != id or map.scene_file_path != _scene \
 			or not GameManager.chart_has_room(_scene, id):
 		return false
@@ -103,6 +156,12 @@ func encounter(map: Node, id: String) -> bool:
 	if not is_instance_valid(host) or (_book_id and host.route.id != id):
 		return false
 	var seen: Dictionary = GameManager.sighted_places.get(_scene, {})
+	if _yards.has(id) and _passed_yard(host, id, seen):
+		seen[_yards[id].stamp] = true
+		GameManager.sighted_places[_scene] = seen
+		return true
+	if not _sites.has(id):
+		return false
 	for site in _sites[id]:
 		if site.stamp.begins_with("savepoint:"):
 			continue # ChartPlaces owns the camp stamp.

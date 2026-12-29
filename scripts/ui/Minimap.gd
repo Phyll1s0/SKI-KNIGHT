@@ -382,8 +382,9 @@ func _get_room_map_transform() -> Dictionary:
 	if _minimap_scale <= LOCAL_ZOOM:
 		# A return car may be just to one side of the end of a shelf.
 		# Ease both stops into view before the skier steps onto it.
-		var shaft := _survey.known_winch(_scene_path, GameManager.current_room_id)
-		if not shaft.is_empty():
+		for shaft in _survey.known_winches(_scene_path, GameManager.current_room_id):
+			if not is_equal_approx(shaft[0].x, shaft[1].x):
+				continue
 			var dx := absf(focus.x - shaft[0].x)
 			var weight := 1.0 - smoothstep(half_view.x * 0.64, half_view.x, dx)
 			floors = floors.lerp(Vector2(minf(floors.x, shaft[1].y), maxf(floors.y, shaft[0].y)), weight)

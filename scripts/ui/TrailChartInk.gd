@@ -1,6 +1,8 @@
 extends RefCounted
 
 const PROFILE := preload("res://scripts/ui/ProfileInk.gd")
+const Terrain := preload("res://scripts/ui/TerrainSurvey.gd")
+const TRAM_HALF_WIDTH := 17.0
 const SYMBOLS := preload("res://assets/sprites/ui/trail_chart_symbols.svg")
 const CELLS := {"savepoint":0,"portal":1,"supply":2,"shop":3,"repair":4,"cache":5,"shortcut":6,"equipment":7,"skill":8,"story":9,"lock":10}
 const INK := Color("#b9e9df")
@@ -30,8 +32,7 @@ static func terrain(canvas: Control, survey, offset: Vector2, scale: float, clip
 	# Thin its strokes without shrinking the stamps, wind or pulley.
 	PROFILE.snowline(canvas,trails,small or scale < PROFILE.FINE_SCALE)
 	if show_features:
-		var path: PackedVector2Array = survey.known_winch(scene, room)
-		if not path.is_empty():
+		for path: PackedVector2Array in survey.known_winches(scene, room):
 			_winch(canvas, Transform2D(0, Vector2.ONE * scale, 0, offset) * path, clip, small)
 	return trails
 
@@ -42,6 +43,23 @@ static func _winch(canvas: Control, path: PackedVector2Array, clip: Rect2, small
 	var low := path[0]
 	var high := path[1]
 	var unit := 0.70 if small else 1.25
+	var vertical := is_equal_approx(low.x, high.x)
+	var width := (11.5 if vertical else TRAM_HALF_WIDTH) * unit
+	if vertical:
+		_shaft(canvas, low, high, clip, unit)
+	else:
+		_tram(canvas, path, clip, unit)
+	if path.size() < 3 or not clip.grow(-width - 3.0 * unit).has_point(path[2]):
+		return
+	var deck := path[2]
+	var side := Vector2.RIGHT * width
+	canvas.draw_line(deck - side, deck + side, PAPER, 6.3 * unit, true)
+	canvas.draw_line(deck - side, deck + side, CABLE, 3.4 * unit, true)
+	for post in [deck - side, deck + side]:
+		canvas.draw_line(post, post + Vector2.UP * 6 * unit, CABLE, 2.5 * unit, true)
+
+
+static func _shaft(canvas: Control, low: Vector2, high: Vector2, clip: Rect2, unit: float) -> void:
 	var top := maxf(high.y, clip.position.y + 2)
 	var bottom := minf(low.y, clip.end.y - 2)
 	if bottom - top < 10 * unit or low.x < clip.position.x + 4 or low.x > clip.end.x - 4:
@@ -54,14 +72,38 @@ static func _winch(canvas: Control, path: PackedVector2Array, clip: Rect2, small
 	if clip.grow(-5.0 * unit).has_point(axle):
 		canvas.draw_circle(axle, 4.8 * unit, PAPER, true, -1, true)
 		canvas.draw_circle(axle, 3.3 * unit, CABLE, false, 1.6 * unit, true)
-	if path.size() < 3 or not clip.grow(-14 * unit).has_point(path[2]):
-		return
-	var deck := path[2]
-	var side := Vector2.RIGHT * 11.5 * unit
-	canvas.draw_line(deck - side, deck + side, PAPER, 6.3 * unit, true)
-	canvas.draw_line(deck - side, deck + side, CABLE, 3.4 * unit, true)
-	for post in [deck - side, deck + side]:
-		canvas.draw_line(post, post + Vector2.UP * 6 * unit, CABLE, 2.5 * unit, true)
+
+
+# Suspend the deck below a thin rope. A sloping crossing must not read
+# as a continuous strip of skiable snow between the two stations.
+static func _tram(canvas: Control, path: PackedVector2Array, clip: Rect2, unit: float) -> void:
+	# Leave space for the fixed-size portrait even at the closest stop.
+	var rise := Vector2.UP * 50.0 * unit
+	var a := path[0] + rise
+	var b := path[1] + rise
+	var inner := clip.grow(-3.0 * unit)
+	var span := Terrain.clip_interval(a, b, inner)
+	if span.x < span.y:
+		var left := a.lerp(b, span.x)
+		var right := a.lerp(b, span.y)
+		canvas.draw_line(left, right, PAPER, 3.8 * unit, true)
+		canvas.draw_line(left, right, CABLE, 1.3 * unit, true)
+	for index in path.size():
+		var stop := path[index]
+		if index < 2 and path.size() == 3 and stop.distance_to(path[2]) < 8 * unit:
+			continue
+		var hook := stop + rise
+		if not inner.has_point(hook) or not inner.has_point(stop):
+			continue
+		if index == 2:
+			if not inner.grow(-TRAM_HALF_WIDTH * unit).has_point(stop):
+				continue
+			for side: float in [-1.0, 1.0]:
+				var edge := stop + Vector2.RIGHT * side * TRAM_HALF_WIDTH * unit
+				canvas.draw_line(edge, hook, Color(CABLE, 0.86), 1.6 * unit, true)
+		else:
+			canvas.draw_line(stop, hook, Color(CABLE, 0.75), 1.8 * unit, true)
+		canvas.draw_circle(hook, 3.0 * unit, CABLE, true, -1, true)
 
 
 # Keep both wisps readable while the skier is inside the column. Pin

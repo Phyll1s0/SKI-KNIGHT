@@ -103,33 +103,33 @@ func floor_runs(id: String) -> Array:
 	return rows
 
 
-func add_winch(id: String, low: Vector2, high: Vector2, flag: String) -> void:
-	_winches[id] = {"low":low, "high":high, "flag":flag}
+func add_winch(id: String, low: Vector2, high: Vector2, flag: String, car: Cable = null) -> void:
+	if not _winches.has(id):
+		_winches[id] = []
+	_winches[id].append({"low":low, "high":high, "flag":flag, "car":car})
 
 
-# Only a completed switchback with two surveyed landings has a known
-# return. A distant room has a cable, but no live carriage to locate.
-func known_winch(scene: String, id: String) -> PackedVector2Array:
-	var line := PackedVector2Array()
+# A known cable can be recalled on another hillside. A moving platform
+# is drawn only when the actual car is mounted and its position is known.
+func known_winches(scene: String, id: String) -> Array[PackedVector2Array]:
+	var lines: Array[PackedVector2Array] = []
 	if not _winches.has(id) or not GameManager.chart_has_room(scene, id):
-		return line
-	var winch: Dictionary = _winches[id]
-	if not GameManager.has_story_flag(winch.flag) or not GameManager.chart_shows(scene, id, winch.low) \
-			or not GameManager.chart_shows(scene, id, winch.high):
-		return line
-	line.append(winch.low)
-	line.append(winch.high)
-	for car in cabins:
-		if not is_instance_valid(car) or not car is Cable \
-				or car.activation_flag != winch.flag:
+		return lines
+	for winch: Dictionary in _winches[id]:
+		if not winch.flag.is_empty() and not GameManager.has_story_flag(winch.flag):
 			continue
-		if not car.is_active():
-			return PackedVector2Array()
-		var deck: Vector2 = winch.low + (car.global_position - car.survey_track()[0])
-		if GameManager.chart_shows(scene, id, deck):
-			line.append(deck)
-		break
-	return line
+		if not GameManager.chart_shows(scene, id, winch.low) or not GameManager.chart_shows(scene, id, winch.high):
+			continue
+		var line := PackedVector2Array([winch.low, winch.high])
+		if is_instance_valid(winch.car):
+			var car: Cable = winch.car
+			if not car.is_active():
+				continue
+			var deck: Vector2 = winch.low + (car.global_position - car.survey_track()[0])
+			if GameManager.chart_shows(scene, id, deck):
+				line.append(deck)
+		lines.append(line)
+	return lines
 
 
 func add_draft(column: PackedVector2Array, required := "") -> void:

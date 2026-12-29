@@ -350,10 +350,14 @@ func survey_routes(paper) -> void:
 				continue
 			_append_surface(rows, deck.surface, path.origin)
 		for pair in path.lifts:
-			rows.append([path.origin + pair[0], path.origin + pair[1], true])
-		if path.has("switchback"):
-			var turn: Dictionary = path.switchback
-			paper.add_winch(path.id, path.origin + turn.low, path.origin + turn.high, turn.flag)
+			var low: Vector2 = path.origin + pair[0]
+			var high: Vector2 = path.origin + pair[1]
+			rows.append([low, high, true])
+			# The loom temporarily adds its own moving rails to this list.
+			# Only mounted cable cars have a permanent pair of stations.
+			if not here or active.carriages.has(pair[0]):
+				paper.add_winch(path.id, low, high, pair[2] if pair.size() > 2 else "",
+						active.carriages[pair[0]] if here else null)
 		for pair in path.drafts:
 			paper.add_draft(PackedVector2Array([path.origin + pair[0], path.origin + pair[1]]),
 				pair[2] if pair.size() > 2 else "")
