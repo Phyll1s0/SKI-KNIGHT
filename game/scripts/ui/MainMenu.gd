@@ -129,7 +129,9 @@ func _open_slots() -> void:
 	if _menu_input_guard_active or SceneManager.is_transitioning(): return
 	for i in SaveSystem.SLOT_COUNT:
 		var label := SaveSystem.slot_label(i+1)
-		$Slots.get_child(i).text = "%02d    %s" % [i+1,"新旅程" if label == "空白" else label]
+		var button := $Slots.get_child(i) as Button
+		button.set_meta(&"new_journey", label == "空白")
+		button.text = "%02d    %s" % [i+1,"新旅程" if label == "空白" else label]
 	main_buttons.hide()
 	_folio.show()
 	_fit_slots()
@@ -137,7 +139,16 @@ func _open_slots() -> void:
 	$Slots.get_child(SaveSystem.active_slot-1).grab_focus()
 
 func _choose_slot(n: int) -> void:
+	if not $Slots.visible or _menu_input_guard_active or SceneManager.is_transitioning():
+		return
 	SaveSystem.select_slot(n)
+	if SaveSystem.active_slot != n:
+		return
+	# Start only the empty journey shown on the page. A file may have
+	# appeared or disappeared while the picker was open.
+	if $Slots.get_child(n - 1).get_meta(&"new_journey", false) and not SaveSystem.has_save():
+		_start_fresh()
+		return
 	_refresh_save_ui()
 	_close_slots()
 	(continue_btn if continue_btn.visible else start_btn).grab_focus()
@@ -188,7 +199,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		_on_back_pressed()
 		return
-	if $Slots.visible and KeybindManager.panel_back(event):
+	if $Slots.visible and not SceneManager.is_transitioning() and KeybindManager.panel_back(event):
 		get_viewport().set_input_as_handled()
 		_close_slots()
 	elif $Overwrite.visible and KeybindManager.panel_back(event):
@@ -198,10 +209,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _confirm_new_game() -> void:
 	if $Overwrite.visible and not SceneManager.is_transitioning():
 		$Overwrite.hide()
+		SaveSystem.delete_save()
 		_start_fresh()
 
 func _start_fresh() -> void:
-	SaveSystem.delete_save()
 	GameManager.player_max_hp          = GameManager.BASE_PLAYER_MAX_HP
 	GameManager.player_hp              = GameManager.BASE_PLAYER_MAX_HP
 	GameManager.player_exp             = 0
