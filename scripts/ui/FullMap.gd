@@ -617,7 +617,7 @@ func _draw_survey(room: Dictionary, magnification: float) -> void:
 	if _active_filter == MapFilter.ALL:
 		markers = _survey_markers(known, offset, scale, plot)
 		var boot := _player_position + Vector2.DOWN * 24 if _has_player and _player_grounded and room.id == _home else Vector2.INF
-		_prints.trace(_map_canvas, room.id, boot, offset, scale, plot)
+		_prints.trace(_map_canvas, room.id, boot, offset, scale, plot, trails)
 		if room.id == _home:
 			PLACES.guide(markers, _step, offset, scale, plot)
 		_prints.add_markers(markers, room.id, offset, scale, plot, false)

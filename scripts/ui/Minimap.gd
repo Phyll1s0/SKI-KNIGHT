@@ -331,7 +331,7 @@ func _draw_survey(offset: Vector2, scale: float) -> void:
 	var boot := Vector2.INF
 	if _player is CharacterBody2D and _player.is_on_floor():
 		boot = _player.global_position + Vector2.DOWN * 24
-	_prints.trace(draw_area, GameManager.current_room_id, boot, offset, scale, PLOT)
+	_prints.trace(draw_area, GameManager.current_room_id, boot, offset, scale, PLOT, trails)
 	_draw_markers(_survey_markers(offset, scale, trails))
 
 func _survey_markers(offset: Vector2, scale: float, trails: Array) -> Array[Dictionary]:

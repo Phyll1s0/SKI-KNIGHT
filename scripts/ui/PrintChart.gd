@@ -217,8 +217,10 @@ static func _underfoot(line: PackedVector2Array, foot: Vector2, scale: float) ->
 	return false
 
 
-func trace(canvas: Control, id: String, boot: Vector2, offset: Vector2, scale: float, clip: Rect2) -> void:
+func trace(canvas: Control, id: String, boot: Vector2, offset: Vector2, scale: float,
+		clip: Rect2, trails: Array) -> void:
 	var small := clip.size.x < 500
+	var lit := false
 	for tier in layers(id, boot, offset, scale, clip):
 		var line: PackedVector2Array = tier.stroke
 		var length := line[-1].x - line[0].x
@@ -227,6 +229,61 @@ func trace(canvas: Control, id: String, boot: Vector2, offset: Vector2, scale: f
 		var color := Gold if tier.active else Water
 		var width := (2.8 if tier.active else 1.6) if small else (4.2 if tier.active else 2.6)
 		canvas.draw_polyline(Profile.curved(line, 5 if small else 15), color, width, true)
+		lit = lit or tier.active
+	if lit or not boot.is_finite():
+		return
+	# After a fall the lower snow is often a continuous valley floor.
+	# Light only the local contact, not an entire kilometre of road.
+	var foot := offset + boot * scale
+	var line := landing(trails, foot, scale, small)
+	if line.is_empty():
+		return
+	var colors := PackedColorArray()
+	var radius := 62.0 if small else 185.0
+	for point in line:
+		var opacity := 1.0 - smoothstep(0.54, 1.0, absf(point.x - foot.x) / radius)
+		colors.append(Color(Gold, opacity))
+	canvas.draw_polyline_colors(line, colors, 2.8 if small else 4.2, true)
+
+
+# Use only clipped, surveyed snow. An open seam, a second patch in fog
+# or the skier passing overhead must never acquire a new stroke.
+static func landing(trails: Array, foot: Vector2, scale: float, small: bool) -> PackedVector2Array:
+	var floor_line := PackedVector2Array()
+	if trails.size() < 2 or not foot.is_finite():
+		return floor_line
+	var radius := 62.0 if small else 185.0
+	var other := false
+	for line: PackedVector2Array in trails:
+		if line[0].x > foot.x + radius or line[-1].x < foot.x - radius:
+			continue
+		if _underfoot(line, foot, scale):
+			floor_line = line
+			continue
+		for i in range(1, line.size()):
+			var p := Geometry2D.get_closest_point_to_segment(foot, line[i - 1], line[i])
+			var gap := absf(p.y - foot.y)
+			if absf(p.x - foot.x) < radius * 0.65 and gap > 28 * scale and gap < radius * 1.2:
+				other = true
+				break
+	var light := PackedVector2Array()
+	if not other or floor_line.is_empty():
+		return light
+	var stroke := Profile.curved(floor_line, 5 if small else 15)
+	for i in range(1, stroke.size()):
+		var a := stroke[i - 1]
+		var b := stroke[i]
+		if b.x < foot.x - radius or a.x > foot.x + radius:
+			continue
+		if light.is_empty():
+			light.append(a)
+		# Long straight spans need interior samples for the two soft ends.
+		for f in [-1.0, -0.54, 0.54, 1.0]:
+			var x: float = foot.x + f * radius
+			if x > a.x and x < b.x:
+				light.append(Vector2(x, remap(x, a.x, b.x, a.y, b.y)))
+		light.append(b)
+	return light
 
 
 static func symbol(canvas: Control, site: Dictionary, p: Vector2, diameter: float) -> void:
