@@ -69,9 +69,15 @@ for name in sorted(files):
     elif name.endswith(".py"):
         compile(Path(name).read_bytes(), name, "exec")
 
-# The README uses relative paths for local media and explicit IDs for navigation.
+# Headings provide the regular GitHub links. Keep explicit IDs for older URLs.
 page = Path("README.md").read_text(encoding="utf-8")
-anchors = set(re.findall(r'<a id="([^"]+)"', page))
+titles = re.findall(r"^#{1,6} +(.+)$", page, re.M)
+anchors = {re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-") for title in titles}
+for alias in re.findall(r'<a id="([^"]+)"', page):
+    if alias in anchors:
+        errors.append(f"README.md: duplicate anchor #{alias}")
+    anchors.add(alias)
+
 for line, text in enumerate(page.splitlines(), 1):
     for target in re.findall(r'(?:\]\(|\b(?:href|src)=")([^)"\s]+)', text):
         url = urlsplit(target)
