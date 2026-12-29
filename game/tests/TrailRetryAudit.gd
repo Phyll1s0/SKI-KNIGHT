@@ -81,6 +81,55 @@ func _leave_during_fade() -> void:
 	await _frames(70)
 	_expect(get_tree().current_scene == self, "a discarded rider cannot reload the room")
 
+func _check_options_spread(controls) -> void:
+	var ink := preload("res://scripts/ui/SummitUI.gd")
+	var emphasis := controls.heading.get_theme_font("font") as FontVariation
+	var inside: Rect2 = controls.page.get_global_rect().grow(-16)
+	_expect(get_viewport().get_visible_rect().encloses(controls.page.get_global_rect()), "whole settings spread fits the viewport")
+	_expect(emphasis and emphasis.base_font == ink.PRINT_FACE and emphasis.variation_embolden > 0, "settings use bold print")
+	var headings := ["显示", "声音", "操控", "辅助"]
+	var rows := [["全屏","飘雪","房间名"], ["music","effects","combat"], ["按键设置","手柄与摇杆"],
+			["刹车不触发冲刺","延长蓄势时间","按键提示"]]
+	if OS.has_feature("web"): rows[0].erase("全屏")
+	_menu_key(KEY_LEFT)
+	for i in headings.size():
+		if i: _menu_key(KEY_DOWN)
+		var tab := get_viewport().gui_get_focus_owner() as Button
+		_expect(tab and tab.text == headings[i] and controls.heading.text == headings[i], "current category " + headings[i])
+		var left: Array = []
+		var right: Array = []
+		var titles: Array = []
+		for item in controls.page.get_children():
+			if not item.is_visible_in_tree(): continue
+			if item is Label:
+				titles.append(item.text)
+				_expect(item.get_theme_font("font") == emphasis and item.get_theme_font_size("font_size") >= 40,
+						"large settings heading " + item.text)
+			if item is Button and item.text in headings: left.append(item.text)
+			elif item is Button and item.text != "返回": right.append(item.text)
+			elif item is HSlider: right.append(str(item.name))
+			for text in [item] + item.get_children():
+				if not (text is Label or text is Button): continue
+				_expect(inside.encloses(text.get_global_rect()) and text.get_theme_font("font") in [ink.PRINT_FACE, emphasis]
+						and text.get_theme_font_size("font_size") >= 28, "readable settings text " + text.text)
+		_expect(titles == ["设置", headings[i]] and left == headings, "all four categories and one current heading")
+		_expect(right == rows[i] and right.size() <= 3, "only the current options are shown for " + headings[i])
+	_menu_pad(JOY_BUTTON_A)
+	var brake: Button = controls.page.get_node("steady_brake")
+	_expect(brake.has_focus(), "confirm moves from the category to its first switch")
+	var previous := brake.button_pressed
+	_menu_pad(JOY_BUTTON_A)
+	_expect(TrailOptions.values.steady_brake != previous, "controller changes the brake assist")
+	_menu_pad(JOY_BUTTON_A)
+	_expect(TrailOptions.values.steady_brake == previous, "controller restores the brake assist")
+	_menu_pad(JOY_BUTTON_LEFT_SHOULDER)
+	_menu_key(KEY_PAGEUP)
+	_expect(controls.page.get_node("music").has_focus(), "shoulder and Page Up return to sound")
+	_menu_key(KEY_UP)
+	_expect(controls._tabs[1].has_focus(), "up exits the volume slider")
+	_menu_key(KEY_RIGHT)
+	_expect(controls.page.get_node("music").has_focus(), "right enters the sound page")
+
 func _options() -> void:
 	var menu = load("res://scenes/ui/PauseMenu.tscn").instantiate()
 	add_child(menu)
@@ -89,6 +138,7 @@ func _options() -> void:
 	await _frames(2)
 	var controls = menu.get_node("Controls")
 	_expect(controls.first.has_focus(),"pause options have initial focus")
+	_check_options_spread(controls)
 	var legacy := ConfigFile.new()
 	legacy.set_value("options","effects",0)
 	_expect(TrailOptions._preferences(legacy).combat == 0.0, "old silent profiles stay silent")
@@ -121,16 +171,9 @@ func _options() -> void:
 	_expect(AudioServer.is_bus_mute(AudioServer.get_bus_index("Combat")) and
 			not AudioServer.is_bus_mute(AudioServer.get_bus_index("Trail")), "quiet weapons, audible snow")
 	combat.value = initial_combat
-	var ink := preload("res://scripts/ui/SummitUI.gd")
-	var headings := ["显示", "声音", "操控", "辅助"]
-	for label in controls.page.get_children():
-		if label is Label and label.text in headings:
-			_expect(label.get_theme_font("font") == ink.BRUSH_FACE, "one brush face for " + label.text)
-			_expect(label.get_theme_font_size("font_size") == 38, "one heading size for " + label.text)
-			headings.erase(label.text)
-	_expect(headings.is_empty(), "all four headings on the settings spread")
+	_menu_pad(JOY_BUTTON_RIGHT_SHOULDER)
 	var keys = menu.get_node("KeybindSettings")
-	keys.open_panel()
+	_menu_key(KEY_ENTER)
 	await _frames(4)
 	await _check_input_panel(keys, controls)
 	await _check_capture(keys)
@@ -140,7 +183,8 @@ func _options() -> void:
 	var restored := get_viewport().gui_get_focus_owner()
 	_expect(restored is Button and restored.text == "按键设置", "restore keybind focus")
 	var pad = menu.get_node("GamepadSettings")
-	pad.open_panel()
+	_menu_pad(JOY_BUTTON_DPAD_DOWN)
+	_menu_pad(JOY_BUTTON_A)
 	await _frames(4)
 	await _check_input_panel(pad, controls, true)
 	var initial: float = pad.sensitivity_slider.value
@@ -156,6 +200,8 @@ func _options() -> void:
 	_menu_pad(JOY_BUTTON_B)
 	_expect(not pad.visible, "B closes the gamepad page")
 	_expect(get_tree().paused and menu.get_node("Controls").is_ancestor_of(get_viewport().gui_get_focus_owner()),"return to options, still paused")
+	var pad_button := get_viewport().gui_get_focus_owner() as Button
+	_expect(pad_button and pad_button.text == "手柄与摇杆" and controls.heading.text == "操控", "restore the same gamepad button")
 	menu.get_node("Controls").back.emit()
 	_expect(menu.get_node("VBox/SettingsBtn").has_focus(),"back returns to settings")
 	menu.close_menu()
