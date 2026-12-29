@@ -345,6 +345,8 @@ func _survey_markers(offset: Vector2, scale: float, trails: Array, kit := {}) ->
 	# Resolve the clasp among real door markers before adding non-door icons.
 	PLACES.guide(markers, _step, offset, scale, PLOT)
 	APPROACH.offer_aid(markers, kit, offset, scale, PLOT, true)
+	if _step.is_empty():
+		PLACES.shutters(markers, _survey, offset, scale, PLOT, true)
 	_prints.add_markers(markers, GameManager.current_room_id, offset, scale, PLOT, true)
 	markers.append({"anchor":_rider_anchor(offset,scale),"kind":"player","draw_kind":"player","priority":100,"locked":true})
 	var placed := _MARKER_LAYOUT.layout(markers,PLOT.grow(-13),26.0,6.0,trails)
@@ -450,7 +452,7 @@ func _draw_markers(placed: Array[Dictionary]) -> void:
 		elif mark.has("aid"): APPROACH.paint_aid(draw_area, mark.aid, mark.position, true)
 		elif mark.has("impression"): _prints.symbol(draw_area, mark.impression, mark.position, 20)
 		elif mark.get("guided", false): Pin.paint(draw_area, mark.position, 25.0)
-		else: INK.place(draw_area,mark.kind,mark.position,21.0)
+		else: INK.landmark(draw_area,mark,mark.position,21.0)
 
 func _get_player_facing() -> float:
 	if _player and _player.has_method("get"):

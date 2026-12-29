@@ -81,7 +81,7 @@ static func aid(map: Node, player: Node2D, survey, view: Dictionary) -> Dictiona
 		_fences(map, snow, barriers)
 		if barriers.any(func(gate): return (gate.toe.x - at.x) * (gate.toe.x - player.global_position.x) < 0):
 			continue
-		kit = {"toe":toe, "sheet":prop.texture, "crop":_crop(prop), "edge":snow,
+		kit = {"toe":toe, "sheet":prop.texture, "crop":INK.frame_rect(prop), "edge":snow,
 				"rider":player.global_position.x, "fixtures":view.get("fixtures", [])}
 		nearest = gap
 	return kit
@@ -162,14 +162,7 @@ static func _fences(map: Node, snow: PackedVector2Array, marks: Array[Dictionary
 		var fence := gate.get_node_or_null("TimberSeal") as Sprite2D
 		if is_instance_valid(fence) and fence.is_visible_in_tree() and fence.texture:
 			marks.append({"toe":foot, "kind":"fence", "key":"", "title":"", "sheet":fence.texture,
-					"crop":_crop(fence), "flip":false, "lit":false})
-
-
-static func _crop(prop: Sprite2D) -> Rect2:
-	if prop.region_enabled:
-		return prop.region_rect
-	var frame := prop.texture.get_size() / Vector2(prop.hframes, prop.vframes)
-	return Rect2(Vector2(prop.frame_coords) * frame, frame)
+					"crop":INK.frame_rect(fence), "flip":false, "lit":false})
 
 
 # Only draw the furniture on this continuous, camera-clipped span.
@@ -212,7 +205,7 @@ static func _in_sight(sites: Array[Dictionary], id: String, snow: PackedVector2A
 				continue
 			sheet = prop.texture
 			flip = prop.flip_h != (prop.global_transform.x.x < 0.0)
-			crop = _crop(prop)
+			crop = INK.frame_rect(prop)
 		if sheet and crop.has_area():
 			marks.append({"toe":foot, "kind":site.kind, "title":title, "sheet":sheet,
 					"crop":crop, "key":site.key, "flip":flip, "lit":lit})

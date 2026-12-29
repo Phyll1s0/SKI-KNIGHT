@@ -203,4 +203,32 @@ static func marker(point: Dictionary, offset: Vector2, scale: float, compact: bo
 		"peer": Vector2.INF,
 		"sill": Vector2.INF
 	}
+	if point.kind == "cave" and is_instance_valid(point.get("node")):
+		var door: Node = point.node
+		# The marked snow doors and the pin-operated mine hatch share a bank.
+		# Use the door the rider visited and keep its original stamp.
+		if door.is_in_group(&"chart_gate") or is_instance_valid(door.get("socket")):
+			var front := door.get_node_or_null("RecessedMouth") as Sprite2D
+			if front and front.texture and front.is_visible_in_tree():
+				mark.front = front
 	return mark
+
+
+# An obstruction is not a visited passage. Follow the grate's live state
+# only on surveyed snow, without giving it a key, a label or a destination.
+static func shutters(markers: Array[Dictionary], survey, offset: Vector2, scale: float,
+		clip: Rect2, small := false) -> void:
+	for gate in survey.shutters:
+		if not is_instance_valid(gate) or not gate.is_visible_in_tree():
+			continue
+		var grille := gate.get_node_or_null("Visual/SealedGrille") as Sprite2D
+		if not grille or not grille.texture or not grille.is_visible_in_tree():
+			continue
+		var at := grille.global_position
+		var id: String = survey.room_at(at)
+		if id.is_empty() or id != GameManager.current_room_id or not GameManager.chart_shows(GameManager.current_room_scene, id, at):
+			continue
+		var toe := offset + at * scale
+		if clip.has_point(toe):
+			markers.append({"kind":"shutter", "priority":83, "grille":grille, "toe":toe,
+					"anchor":toe - Vector2(0, 16 if small else 30)})

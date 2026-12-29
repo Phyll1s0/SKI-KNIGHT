@@ -4,6 +4,7 @@ extends RefCounted
 const Cable := preload("res://scripts/systems/CableCar.gd")
 var runs: Dictionary = {}
 var cabins: Array[Node2D] = []
+var shutters: Array[StaticBody2D] = []
 var drafts: Array[PackedVector2Array] = []
 var rooms: Array[Dictionary] = []
 var measure_relief := false
@@ -16,6 +17,7 @@ func collect(map: Node, definitions: Array[Dictionary]) -> void:
 	runs.clear()
 	_ink.clear()
 	cabins.clear()
+	shutters.clear()
 	drafts.clear()
 	_draft_gates.clear()
 	_ice.clear()
@@ -35,8 +37,10 @@ func collect(map: Node, definitions: Array[Dictionary]) -> void:
 	var levels: Array[Array] = []
 	for body: StaticBody2D in map.find_children("*", "StaticBody2D", true, false):
 		if body.name in [&"WallLeft",&"WallRight",&"LakeBoundaryWall",&"WallLeftExt",&"WallRightExt"]: continue
-		if not rooms.is_empty() and (body.name == &"LockShutter" or (
-				body.name == &"Blocker" and body.get_parent().is_in_group("ability_gate"))):
+		if not rooms.is_empty() and body.name == &"LockShutter":
+			shutters.append(body)
+			continue
+		if not rooms.is_empty() and body.name == &"Blocker" and body.get_parent().is_in_group("ability_gate"):
 			continue
 		if not body.is_visible_in_tree() or not (body.collision_layer & 1):
 			continue

@@ -662,6 +662,7 @@ func _draw_survey(room: Dictionary) -> void:
 			PLACES.guide(markers, _step, offset, scale, plot)
 			if _step.is_empty() and not _arrival.is_finite() and _heading_for.is_empty():
 				APPROACH.offer_aid(markers, _kit, offset, scale, plot)
+				PLACES.shutters(markers, _survey, offset, scale, plot)
 		_prints.add_markers(markers, room.id, offset, scale, plot, false, _arrival)
 	if skier.is_finite():
 		markers.append({"anchor":skier, "kind":"player","priority":100,"locked":true})
@@ -728,7 +729,7 @@ func _draw_survey(room: Dictionary) -> void:
 			if mark.get("guided", false):
 				Pin.paint(_map_canvas, p, 43.0)
 			else:
-				INK.place(_map_canvas,mark.kind,p,36.0)
+				INK.landmark(_map_canvas,mark,p,36.0)
 			if mark.get("destination", "") != "":
 				_register_mouth(p,mark)
 	_draw_pair(blocked)

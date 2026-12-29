@@ -164,3 +164,37 @@ static func place(canvas: Control, kind: String, at: Vector2, height: float) -> 
 	var crop: Rect2 = EMBLEMS[kind]
 	var size := crop.size * (height / maxf(crop.size.x,crop.size.y))
 	canvas.draw_texture_rect_region(SITES,Rect2(at-size*0.5,size),crop)
+
+
+static func frame_rect(prop: Sprite2D) -> Rect2:
+	if prop.region_enabled:
+		return prop.region_rect
+	var frame := prop.texture.get_size() / Vector2(prop.hframes, prop.vframes)
+	return Rect2(Vector2(prop.frame_coords) * frame, frame)
+
+
+static func landmark(canvas: Control, mark: Dictionary, at: Vector2, height: float) -> void:
+	if mark.has("grille"):
+		const Art := preload("res://scripts/systems/AlpineStructures.gd")
+		var grille: Sprite2D = mark.grille
+		if not is_instance_valid(grille) or not grille.is_visible_in_tree():
+			return
+		var size := Vector2(1.4, 1.64) * height
+		canvas.draw_texture_rect_region(grille.texture, Rect2(at - size * 0.5, size), Art.LOCK_ARCH)
+		size = Vector2(0.82, 1.32) * height
+		canvas.draw_texture_rect_region(grille.texture, Rect2(at - size * 0.5 + Vector2.DOWN * height * 0.14, size), frame_rect(grille))
+		size = Vector2(0.54, 0.6) * height
+		canvas.draw_texture_rect_region(grille.texture, Rect2(at - size * 0.5, size), Art.STAR)
+		return
+	if not is_instance_valid(mark.get("front")):
+		place(canvas, mark.kind, at, height)
+		return
+	var front: Sprite2D = mark.front
+	var crop := frame_rect(front)
+	var size := crop.size * (height * 1.24 / crop.size.y)
+	canvas.draw_texture_rect_region(front.texture, Rect2(at - size * 0.5, size), crop)
+	var fence := front.get_node_or_null("TimberBarrier") as Sprite2D
+	if fence and fence.visible and fence.texture:
+		var board := Vector2(0.88, 0.58) * height
+		var foot := at + Vector2.DOWN * height * 0.32
+		canvas.draw_texture_rect_region(fence.texture, Rect2(foot - board * 0.5, board), frame_rect(fence))
