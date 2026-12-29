@@ -1,0 +1,159 @@
+extends "res://tests/SpineWeaveAudit.gd"
+
+# SpineWeave rides the approaches and completes the actual services. Here
+# keep chart ink, physical contacts and job flags independent, as on a reload.
+const Chart := preload("res://scripts/ui/PrintChart.gd")
+const Ink := Chart.Parcel
+const FRAME := Rect2(-800, -300, 1600, 600)
+var ledges := 0
+var bends := 0
+var stations := 0
+var marks := 0
+
+
+func _run() -> void:
+	if DisplayServer.get_name() != "headless" or GameManager.developer_mode_enabled or SaveSystem.has_save() \
+			or not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
+		get_tree().quit(2)
+		return
+	TrailOptions.values.titles = false
+	get_tree().current_scene = null
+	for id: String in SPURS:
+		label = id
+		var area: String = SPURS[id][0]
+		var book: Book = load("res://scripts/patrol/%sBook.gd" % Journey.BOOKS[area]).new()
+		var room: Dictionary = book.routes[id]
+		if not await _camp(area, room, SPURS[id][1]):
+			break
+		await _frames(6)
+		var map = rider.get_parent()
+		var mini = map.get_node("HUD/Minimap")
+		mini.set_process(false)
+		var chart: Chart = mini._prints
+		var scene: String = map.scene_file_path
+		# Test the actual landing plan, including the two reversals below
+		# the drum and the split middle crossing on the last ridge.
+		for step: Array in SPURS[id][2]:
+			var facing: int = step[1]
+			if id == "heel_brake" and step[0] > 0:
+				facing *= -1
+			_ink(chart, scene, room, room.parcel.runs[step[0]], facing)
+			ledges += 1
+		for side in book.routes.values():
+			if not side.has("switchback"):
+				continue
+			var turn: Dictionary = side.switchback
+			# Count physical decks. The first room has two names for one rail.
+			for deck in side.decks:
+				if not deck.get("switchback", false):
+					continue
+				var rail: PackedVector2Array = deck.surface
+				var bearing: int = turn.side if turn.down or rail == turn.recovery else -turn.side
+				_ink(chart, scene, side, rail, bearing)
+				bends += 1
+		await _visits(map, room, chart)
+	_hold([])
+	_expect(ledges == 19 and bends == 29 and stations == 5 and marks == 7, "incomplete parcel map coverage")
+	for problem in failures:
+		push_error(problem)
+	if failures.is_empty():
+		print("PARCEL_MAP_AUDIT_OK ledges=", ledges, " switchbacks=", bends, " racks=", stations, " jobs=", marks)
+	get_tree().quit(0 if failures.is_empty() else 1)
+
+
+func _ink(chart: Chart, scene: String, room: Dictionary, rail: PackedVector2Array, way: int) -> void:
+	var foot: Vector2 = room.origin + Book.Land.foot(rail, (rail[0].x + rail[-1].x) * 0.5)
+	var id: String = room.id
+	GameManager.discover_room(scene, id)
+	GameManager.restore_chart({})
+	_expect(chart.layers(id, foot, -foot, 1, FRAME).is_empty(), id + " unsurveyed shelf")
+	GameManager.chart_ground(scene, id, foot)
+	for zoom in [0.0625, 0.28]:
+		var lines := chart.layers(id, foot, -foot * zoom, zoom, FRAME)
+		var lit := lines.filter(func(l): return l.active)
+		_expect(lit.size() == 1 and lit[0].way == way, id + " wrong shelf " + str(foot))
+		var dark := chart.layers(id, Vector2.INF, -foot * zoom, zoom, FRAME)
+		_expect(not dark.any(func(l): return l.active), id + " highlighted while away")
+		for line in lines:
+			for point: Vector2 in line.stroke:
+				_expect(absf(point.x) <= GameManager.CHART_CELL.x * 3.01 * zoom, id + " ink crossed the fog")
+
+
+func _visit(map, room: Dictionary, point: Vector2) -> void:
+	rider.travel_rescue_passage(room.origin + point + Vector2.UP * 26)
+	map._refresh_room_membership()
+	for tick in 20:
+		await _frames(1)
+		if tick >= 3 and rider.is_on_floor():
+			break
+	var gap: Vector2 = rider.global_position + BOOTS - room.origin - point
+	_expect(gap.length() < 8 and rider.is_on_floor(), label + " missed test floor " + str(point) + " by " + str(gap))
+
+
+func _visits(map, room: Dictionary, chart: Chart) -> void:
+	var id: String = room.id
+	var post: Dictionary = Post.PARCELS[id]
+	var scene: String = map.scene_file_path
+	var at: Vector2 = room.origin + room.parcel.seat
+	GameManager.restore_chart(null)
+	_expect(not chart.encounter(map, id) and chart.known(id).is_empty(), id + " legacy map invented visit")
+	# Visit the remote service first, without doing the job. Only the rack
+	# can give it meaning, and the flags must each have their own toe.
+	var targets: Array[Vector2] = []
+	if map.active.marks.has(post.service):
+		targets.append(map.active.marks[post.service].position)
+	else:
+		for gate in map.active.activities:
+			if gate.get("signal_id", "") == post.service:
+				targets.append(gate.pos)
+	for local in targets:
+		await _visit(map, room, local)
+		_expect(chart.encounter(map, id) and not chart.encounter(map, id), id + " work stamped incorrectly")
+		_expect(chart.known(id).is_empty(), id + " revealed parcel at service")
+		marks += 1
+	await _visit(map, room, Book.Land.foot(room.ground, room.parcel.seat.x))
+	_expect(not chart.encounter(map, id) and chart.known(id).is_empty(), id + " lower road claimed rack")
+	await _visit(map, room, room.parcel.seat)
+	_expect(chart.encounter(map, id) and not chart.encounter(map, id), id + " rack not stamped once")
+	var stamps := chart.known(id)
+	if stamps.size() != 1:
+		_fail(id + " missing parcel")
+		return
+	var first: Dictionary = stamps[0]
+	_expect(not first.done and not first.waiting and chart.center(id) == at, id + " visit counts as delivery")
+	if id == "heel_brake":
+		_expect("松闸" in Ink.caption(first), "unreleased drum")
+	GameManager.set_story_flag(post.part)
+	if id == "heel_brake":
+		var slip := chart.known(id)[0]
+		_expect(slip.targets.is_empty() and "接矿车" in Ink.caption(slip), "scale without cart")
+		GameManager.set_story_flag("cart_chain")
+	var snapshot := SaveSystem.capture_progress().duplicate(true)
+	GameManager.restore_chart({})
+	_expect(chart.known(id).is_empty(), id + " leaked onto blank page")
+	SaveSystem.apply_progress(snapshot)
+	var pending := chart.known(id)[0]
+	_expect(not pending.done and pending.waiting and pending.targets.size() == targets.size(), id + " lost receipt")
+	for local in targets:
+		var foot: Vector2 = (room.origin + local).floor()
+		_expect(foot in pending.targets, id + " wrong service floor " + str(foot))
+		var icons: Array[Dictionary] = []
+		chart.add_markers(icons, id, -foot, 1, Rect2(-24, -48, 48, 96), true)
+		_expect(icons.size() == 1 and icons[0].toe == Vector2.ZERO, id + " misplaced pin")
+	var runs := chart.layers(id, at, -at, 1, FRAME)
+	_expect(runs.any(func(r): return r.active) and not runs.any(func(r): return r.way), id + " kept sending back")
+	if id == "fire_slope":
+		for n in [2, 0]:
+			GameManager.set_story_flag("cross_slope_" + str(n))
+		var remaining := chart.known(id)[0]
+		_expect(remaining.targets.size() == 1 and "1面旗" in Ink.caption(remaining), "two flags still marked")
+	# A service can also be completed before the parcel. Neither state
+	# should mark the work sent until both flags are present.
+	GameManager.set_story_flag(post.part, false)
+	GameManager.set_story_flag(post.service)
+	var early := chart.known(id)[0]
+	_expect(not early.done and not early.waiting and chart.center(id) == at, id + " sent without item")
+	GameManager.set_story_flag(post.part)
+	var sent := chart.known(id)[0]
+	_expect(sent.done and not sent.waiting and "村口" in Ink.caption(sent), id + " no confirmation")
+	stations += 1
