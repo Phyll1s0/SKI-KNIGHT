@@ -458,6 +458,21 @@ func _summit_cues(id: String, bench, inputs: Array) -> void:
 
 
 func _instrument(id: String, bench) -> void:
+	if id in ["sky_east", "sky_west"]:
+		# The boxed spyglass carries the sun disc. A violet prism on
+		# the other tray must never appear before its own case is found.
+		var east := id == "sky_east"
+		var key := "moon_dust" if east else "polar_film"
+		var before := GameManager.has_story_flag(key)
+		_check(bench.data.needs == key, id + " bound to wrong case")
+		GameManager.set_story_flag(key, false)
+		_check(not bench.glass.visible, id + " glass without case")
+		GameManager.set_story_flag(key)
+		_check(bench.glass.visible and bench.glass.texture == Goods.WIND
+			and bench.glass.region_rect == Goods.DETAIL[Goods.SUN if east else Goods.PRISM],
+			id + " tray does not match the lens")
+		GameManager.set_story_flag(key, before)
+		return
 	if id in Drive.STATIONS:
 		_drive(id, bench)
 		return
