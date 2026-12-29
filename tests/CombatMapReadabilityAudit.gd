@@ -192,7 +192,22 @@ func _test_ramp_foundation() -> void:
 	survey.collect(area, rooms)
 	var under := Profile.footprint(survey, "bank", Vector2(190,200), camera)
 	_expect(under == PackedVector2Array([Vector2(0,200), Vector2(400,200)]), "a passable shelf keeps the return underneath")
+	# The lamp descent ends on a rectangular lip laid on top of the slab.
+	# It covers the foundation, and the descending triangle covers part of it.
 	slope.one_way_collision = false
+	var lip := CollisionShape2D.new()
+	lip.shape = RectangleShape2D.new()
+	lip.shape.size = Vector2(100, 16)
+	lip.position = Vector2(310, 192)
+	hill.add_child(lip)
+	var downhill := CollisionPolygon2D.new()
+	downhill.polygon = PackedVector2Array([Vector2(260,120), Vector2(330,184), Vector2(260,184)])
+	hill.add_child(downhill)
+	survey.collect(area, rooms)
+	var descent := Profile.footprint(survey, "bank", Vector2(352,184), camera)
+	_expect(descent == PackedVector2Array([Vector2(0,200), Vector2(100,200), Vector2(260,120),
+			Vector2(330,184), Vector2(360,184)]) and survey.runs.bank.size() == 5,
+			"draw the descent to the lip once, keeping the exposed tail")
 	survey.collect(area, [])
 	_expect(survey.nearest_floor(Vector2(190,202)) == 200.0, "drawing never moves a physical landing")
 	area.free()

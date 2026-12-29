@@ -29,13 +29,14 @@ func collect(map: Node, definitions: Array[Dictionary]) -> void:
 		for wind in map.get_tree().get_nodes_in_group("wind_column"):
 			if map.is_ancestor_of(wind) and wind.is_physics_processing():
 				add_draft(wind.survey_draft())
-	# Some banks use a solid wedge laid over a flat foundation. The covered
-	# part of that foundation is not another run below the ramp.
+	# Ramps can end in a short slab on top of another floor. Where solid
+	# faces touch, only the exposed top belongs on the survey.
 	var bases := {}
 	var levels: Array[Array] = []
 	for body: StaticBody2D in map.find_children("*", "StaticBody2D", true, false):
 		if body.name in [&"WallLeft",&"WallRight",&"LakeBoundaryWall",&"WallLeftExt",&"WallRightExt"]: continue
-		if not rooms.is_empty() and body.name == &"Blocker" and body.get_parent().is_in_group("ability_gate"):
+		if not rooms.is_empty() and (body.name == &"LockShutter" or (
+				body.name == &"Blocker" and body.get_parent().is_in_group("ability_gate"))):
 			continue
 		if not body.is_visible_in_tree() or not (body.collision_layer & 1):
 			continue
@@ -50,6 +51,10 @@ func collect(map: Node, definitions: Array[Dictionary]) -> void:
 			if col is CollisionPolygon2D and not col.disabled:
 				vertices = col.polygon
 			elif col is CollisionShape2D and (not col.disabled or fragile):
+				# A one-way stop acts sideways. Its upper edge cannot carry skis,
+				# even before the timber drops out of the way.
+				if not rooms.is_empty() and col.one_way_collision and is_zero_approx(col.global_transform.y.y):
+					continue
 				if col.shape is RectangleShape2D:
 					var r: Rect2 = col.shape.get_rect()
 					vertices = PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
@@ -58,8 +63,8 @@ func collect(map: Node, definitions: Array[Dictionary]) -> void:
 			if vertices.size() < 3:
 				continue
 			vertices = col.global_transform * vertices
-			var wedge: bool = not rooms.is_empty() and col is CollisionShape2D and col.shape is ConvexPolygonShape2D \
-					and not col.one_way_collision and not fragile
+			var solid: bool = not rooms.is_empty() and not col.one_way_collision and not fragile \
+					and (col is CollisionShape2D or col.build_mode == CollisionPolygon2D.BUILD_SOLIDS)
 			var area := 0.0
 			for i in vertices.size():
 				area += vertices[i - 1].cross(vertices[i])
@@ -67,7 +72,7 @@ func collect(map: Node, definitions: Array[Dictionary]) -> void:
 				var a := vertices[i - 1]
 				var b := vertices[i]
 				var d := b - a
-				if wedge and d.x * signf(area) < -4.0 and is_zero_approx(d.y):
+				if solid and d.x * signf(area) < -4.0 and is_zero_approx(d.y):
 					if not bases.has(a.y):
 						bases[a.y] = []
 					bases[a.y].append(Vector2(minf(a.x, b.x), maxf(a.x, b.x)))

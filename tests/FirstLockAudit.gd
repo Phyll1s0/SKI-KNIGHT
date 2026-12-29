@@ -106,6 +106,14 @@ func _run() -> void:
 	_press_interact()
 	await _frames(55)
 	_expect(GameManager.current_room_id=="cirque_pass", "the shaft needs a pin")
+	var saddle: Array = m.get_node("HUD/Minimap")._survey.floor_runs("cirque_pass")
+	var floor_seen := false
+	for run in saddle:
+		if run[0].x < 8348 and run[1].x > 8388 and is_equal_approx(run[0].y, 650.0):
+			floor_seen = is_equal_approx(run[1].y, 650.0)
+		_expect(not (run[0].x >= 8200 and run[0].y < 640 and run[0].y > 400),
+				"the one-way stop and falling gate are not floating platforms")
+	_expect(floor_seen, "the shutter stands on an unbroken snowbank")
 	GameManager.set_story_flag("cirque_haul_pin")
 	_expect("运药斜井" in m.get_node("SledHatch").prompt_label.text, "an open hatch names the shaft")
 	_press_interact()
