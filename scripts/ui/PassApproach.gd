@@ -38,13 +38,26 @@ static func surface(edge: PackedVector2Array, x: float) -> Vector2:
 	return edge[-1]
 
 
+static func _end(view: Dictionary) -> float:
+	# Keep the approach and its first rise together. Never follow the surface
+	# into the next room or show any of the hidden platforms above it.
+	return minf(view.edge[-1].x, maxf(view.camp, view.here.x) + 390.0)
+
+
+static func limit_pan(view: Dictionary, width: float, zoom: float, pan: Vector2) -> Vector2:
+	# At normal scale the gate and the first fire already fit together.
+	# At higher magnification slide only through the cropped part of the run.
+	var start: float = view.edge[0].x
+	var end := _end(view)
+	var extra := (width - 176.0) / (end - start) * maxf(0.0, zoom - 1.0)
+	return Vector2(clampf(pan.x, (view.here.x - end) * extra, (view.here.x - start) * extra), 0.0)
+
+
 static func paint(canvas: Control, view: Dictionary, survey, box: Rect2, facing: float,
 		small: bool, pan := Vector2.ZERO, zoom := 1.0) -> void:
 	var ground: PackedVector2Array = view.edge
 	var rider: Vector2 = view.here
-	# Keep the approach and its first rise together. Never follow the surface
-	# into the next room or show any of the hidden platforms above it.
-	var limit := minf(ground[-1].x, maxf(view.camp + 390.0, rider.x + 390.0))
+	var limit := _end(view)
 	var end := 1
 	while end < ground.size() and ground[end].x < limit:
 		end += 1

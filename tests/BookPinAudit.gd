@@ -163,6 +163,13 @@ func _page(map) -> void:
 	await _settle()
 	chart._pan_by(Vector2(-1800, 0))
 	_check(not chart._pan.is_zero_approx(), "pan the signed snowfield")
+	_tap(JOY_BUTTON_RIGHT_STICK)
+	await _settle()
+	_check(chart.is_open() and chart._pan.is_zero_approx() and not chart._arrival.is_finite()
+			and chart.get_selected_room_id() == room, "recenter without closing the snowfield")
+	_check(GameManager.atlas_room == "red_platform" and SaveSystem._read_slot().atlas_room == "red_platform",
+			"looking at the skier leaves the saved destination alone")
+	chart._pan_by(Vector2(-1800, 0))
 	_click(chart._pin)
 	await _settle()
 	_check(GameManager.atlas_goal.is_empty() and not chart._pin.visible, "cancel from paper")
