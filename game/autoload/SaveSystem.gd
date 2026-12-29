@@ -2,6 +2,11 @@ extends Node
 # SaveSystem — Autoload
 # 使用 user:// 存档，JSON 格式
 
+signal save_recovered
+
+var _pending := PackedByteArray()
+var _retry := Timer.new()
+
 const SLOT_COUNT := 5
 const SLOT_PREF := "user://journey_slot.cfg"
 var active_slot := 1
@@ -9,6 +14,10 @@ var SAVE_PATH: String:
 	get: return slot_path(active_slot)
 
 func _ready() -> void:
+	_retry.process_mode = Node.PROCESS_MODE_ALWAYS
+	_retry.one_shot = true
+	_retry.timeout.connect(_retry_save)
+	add_child(_retry)
 	var prefs := ConfigFile.new()
 	if prefs.load(SLOT_PREF)==OK:
 		active_slot = clampi(int(prefs.get_value("journey","slot",1)),1,SLOT_COUNT)
@@ -19,6 +28,8 @@ func slot_path(slot: int) -> String:
 func select_slot(slot: int) -> void:
 	if GameManager.developer_mode_enabled: return
 	if slot<1 or slot>SLOT_COUNT: return
+	if active_slot != slot:
+		_cancel_retry()
 	active_slot = slot
 	var prefs := ConfigFile.new()
 	prefs.set_value("journey","slot",slot)
@@ -33,6 +44,22 @@ func slot_label(slot: int) -> String:
 	return "%s · 等级 %d"%[GameManager.AREA_NAMES.get(area,"山中"),_saved_level(data)]
 
 
+# Accept 0/1 as well as Boolean switches. Never let a
+# damaged array or a string such as "false" stand in for an opened lock.
+func saved_flags(raw: Variant) -> Dictionary:
+	var result := {}
+	if raw is Dictionary:
+		for key in raw:
+			if not key is String:
+				continue
+			var value: Variant = raw[key]
+			if value is bool:
+				result[key] = value
+			elif (value is int or value is float) and (value == 0 or value == 1):
+				result[key] = value == 1
+	return result
+
+
 func _resume_scene(data: Dictionary) -> String:
 	var camp: String = data.get("respawn_scene", "")
 	return camp if not camp.is_empty() else data.get("current_scene", "")
@@ -42,7 +69,7 @@ func _resume_scene(data: Dictionary) -> String:
 func _resume_route(data: Dictionary) -> Dictionary:
 	var scene := _resume_scene(data)
 	var entrance := ""
-	var flags: Dictionary = data.get("story_flags", {}) if data.get("story_flags") is Dictionary else {}
+	var flags := saved_flags(data.get("story_flags"))
 	var legacy := legacy_keeper_flags(data)
 	if scene in [SNOWY_PEAK_SCENE, "res://scenes/maps/MoonTraverse.tscn"] \
 			and not flags.get(BOSS3_DEFEATED_FLAG, false) and BOSS3_DEFEATED_FLAG not in legacy:
@@ -94,7 +121,6 @@ const BOSS3_DEFEATED_FLAG := "boss3_defeated"
 const FINAL_BOSS_DEFEATED_FLAG := "final_boss_defeated"
 const PEAK_DESCENT_START_X := 4100.0
 
-# A partial save must start from disk, never from the skier's unsaved loadout.
 func _read_slot() -> Dictionary:
 	return read_slot(active_slot)
 
@@ -111,17 +137,48 @@ func read_slot(slot: int) -> Dictionary:
 	return parsed if parsed is Dictionary else {}
 
 
-# Leave the last complete journey in place if a write stops partway through.
-func _write_slot(data: Dictionary) -> bool:
+# Remember bytes, not live dictionaries: retrying a camp save must not bank
+# the rider's later health, purchases, or position. Only one timer is armed.
+func _write_slot(data: Dictionary, retry_on_failure := true) -> bool:
 	if GameManager.developer_mode_enabled:
 		return false
-	var result := _replace_slot(JSON.stringify(data, "\t").to_utf8_buffer())
-	if result != OK:
+	var snapshot := JSON.stringify(data, "\t").to_utf8_buffer()
+	var result := _replace_slot(snapshot)
+	if result == OK:
+		_cancel_retry()
+		return true
+	if _pending.is_empty():
 		print("[SaveSystem] Could not update " + SAVE_PATH + ": " + error_string(result))
 		if not get_tree().paused and not NotificationManager.is_busy():
 			NotificationManager.show_item_acquired("未能存档", "")
-		return false
-	return true
+	if retry_on_failure:
+		_pending = snapshot
+		if _retry.is_stopped():
+			_retry.start(3.0)
+	return false
+
+
+func _cancel_retry() -> void:
+	_retry.stop()
+	_pending = PackedByteArray()
+
+
+func _retry_save() -> void:
+	if _pending.is_empty() or GameManager.developer_mode_enabled:
+		_cancel_retry()
+	elif _replace_slot(_pending) == OK:
+		_cancel_retry()
+		save_recovered.emit()
+	else:
+		_retry.start(minf(_retry.wait_time * 2, 30.0))
+
+
+# A partial write must extend the latest checkpoint, even while the disk
+# is unavailable. Slot previews and an explicit Continue still read disk.
+func _checkpoint() -> Dictionary:
+	if _pending.is_empty():
+		return _read_slot()
+	return JSON.parse_string(_pending.get_string_from_utf8())
 
 
 func _replace_slot(bytes: PackedByteArray) -> Error:
@@ -146,7 +203,7 @@ func replace_file(path: String, bytes: PackedByteArray) -> Error:
 func save_equipment_drops_only() -> void:
 	if GameManager.developer_mode_enabled:
 		return
-	var data := _read_slot()
+	var data := _checkpoint()
 	if data.is_empty() and FileAccess.file_exists(SAVE_PATH):
 		return
 	data["pending_equipment_drops"] = GameManager.pending_equipment_drops
@@ -157,14 +214,27 @@ func save_equipment_drops_only() -> void:
 # 从存档加载装备掉落列表（不影响其他数据）
 func load_equipment_drops_only() -> void:
 	if GameManager.developer_mode_enabled: return
-	var data := _read_slot()
+	var data := _checkpoint()
 	if data.is_empty() or not data.get("pending_equipment_drops", []) is Array:
 		return
-	var drops_in_file: Array = data.get("pending_equipment_drops", [])
+	_restore_drops(data.get("pending_equipment_drops", []))
+
+
+func _restore_drops(drops: Array) -> void:
 	GameManager.pending_equipment_drops.clear()
-	for entry in drops_in_file:
-		if entry is Dictionary:
-			GameManager.pending_equipment_drops.append(entry)
+	for entry in drops:
+		# Early drops can omit their position and scene. The gear slot
+		# must still be valid before a map can instantiate a pickup.
+		if not entry is Dictionary or typeof(entry.get("slot")) not in [TYPE_INT, TYPE_FLOAT]:
+			continue
+		if entry.slot < 0 or entry.slot >= EquipmentManager.Slot.size() or entry.slot != int(entry.slot):
+			continue
+		if not entry.get("id", "") is String or not entry.get("scene_path", "") is String \
+				or not entry.get("label_text", "") is String:
+			continue
+		if not ["x", "y", "level"].all(func(key): return typeof(entry.get(key, 0)) in [TYPE_INT, TYPE_FLOAT]):
+			continue
+		GameManager.pending_equipment_drops.append(entry.duplicate(true))
 
 const GEAR_KEYS := {
 	EquipmentManager.Slot.HELMET: "helmet",
@@ -212,17 +282,17 @@ func capture_progress() -> Dictionary:
 		"respawn_scene": GameManager.respawn_scene,
 	}
 
-func save() -> bool:
+func save(retry_on_failure := true) -> bool:
 	if GameManager.developer_mode_enabled or get_tree().current_scene == null:
 		return false
-	return _write_slot(capture_progress())
+	return _write_slot(capture_progress(), retry_on_failure)
 
 
 # Closing a book must not bank health, purchases or a new spawn point.
 func save_bookmark() -> void:
 	if GameManager.developer_mode_enabled:
 		return
-	var data := _read_slot()
+	var data := _checkpoint()
 	if not data.get("story_log") is Dictionary:
 		return
 	if StoryLogManager.write_bookmark(data.story_log, true):
@@ -232,7 +302,7 @@ func save_bookmark() -> void:
 func save_room_progress_only() -> void:
 	if GameManager.developer_mode_enabled:
 		return
-	var data := _read_slot()
+	var data := _checkpoint()
 	if data.is_empty():
 		return
 	data["discovered_rooms"] = GameManager.discovered_rooms
@@ -271,8 +341,9 @@ func legacy_keeper_flags(data: Dictionary) -> Array[String]:
 
 
 func apply_progress(data: Dictionary, from_slot := false) -> void:
-	var saved_story_flags: Variant = data.get("story_flags", null)
-	GameManager.story_flags = saved_story_flags.duplicate(true) if saved_story_flags is Dictionary else {}
+	if from_slot:
+		_cancel_retry()
+	GameManager.story_flags = saved_flags(data.get("story_flags"))
 	GameManager.player_exp = data.get("player_exp",0)
 	GameManager.evolution_count = clampi(data.get("evolution_count",0),0,3)
 	var level := _saved_level(data)
@@ -285,8 +356,11 @@ func apply_progress(data: Dictionary, from_slot := false) -> void:
 	GameManager.gold               = data.get("gold", 0)
 	GameManager.has_suit_fragment  = data.get("has_suit_fragment", false)
 	GameManager.has_goggles_part   = data.get("has_goggles_part",  false)
-	var saved_discovered_rooms: Variant = data.get("discovered_rooms", null)
-	GameManager.discovered_rooms = saved_discovered_rooms.duplicate(true) if saved_discovered_rooms is Dictionary else {}
+	GameManager.discovered_rooms = {}
+	if data.get("discovered_rooms") is Dictionary:
+		for path in data.discovered_rooms:
+			if path is String and data.discovered_rooms[path] is Dictionary:
+				GameManager.discovered_rooms[path] = saved_flags(data.discovered_rooms[path])
 	GameManager.restore_chart(
 		data.get("charted_tracks"), data.get("sighted_places"), data.get("atlas_goal", ""), data.get("atlas_room", "")
 	)
@@ -298,14 +372,11 @@ func apply_progress(data: Dictionary, from_slot := false) -> void:
 		for flag in legacy_keeper_flags(data):
 			GameManager.story_flags[flag] = true
 	GameManager.clear_death_retry_state()
-	GameManager.pending_equipment_drops.clear()
-	for entry in data.get("pending_equipment_drops", []):
-		if entry is Dictionary:
-			GameManager.pending_equipment_drops.append(entry.duplicate(true))
+	_restore_drops(data.get("pending_equipment_drops", []))
 
 	for skill in SkillManager.unlocked_skills: SkillManager.unlocked_skills[skill] = false
 	GameManager.has_ice_blade = false
-	SkillManager.deserialize(data.get("skills",{}))
+	SkillManager.deserialize(saved_flags(data.get("skills")))
 	StoryLogManager.deserialize(data.get("story_log", {}))
 	SnowOathManager.deserialize(data.get("snow_oaths", {}))
 
@@ -388,6 +459,7 @@ func has_save() -> bool:
 
 func delete_save() -> void:
 	if GameManager.developer_mode_enabled: return
+	_cancel_retry()
 	for path in [SAVE_PATH, SAVE_PATH + ".pending"]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)

@@ -32,6 +32,7 @@ func _run() -> void:
 	await _check_prints()
 	await _check_unread_order()
 	await _check_letters(map)
+	_check_damaged_pages()
 	get_tree().current_scene = self
 	map.queue_free()
 	await _frames(3)
@@ -41,6 +42,37 @@ func _run() -> void:
 		for issue in failures:
 			push_error(issue)
 	get_tree().quit(int(not failures.is_empty()))
+
+
+func _check_damaged_pages() -> void:
+	var journal := {
+		"entries": {
+			"first": {"id":"first", "body":"旧信", "title":3, "source":{}, "type":false},
+			"broken": {"id":"broken", "body":[]},
+			"missing": {"id":{}, "body":"no key"},
+			"last": {"id":"last", "body":"回信"}
+		},
+		"order":["last", {}, null, "broken", "last", "first"], "bookmark":"last",
+		"unread":{"last":"revised", "broken":"page"}, "unread_order":[19, "last"]
+	}
+	var letters := StoryLogManager
+	var count := _events.size()
+	letters.deserialize(journal)
+	_expect(not letters._restoring and letters.read_order == ["last", "first"] and
+			letters.bookmark == "last" and letters.unread == {"last":"revised"},
+			"a broken page must not swallow its neighbour or its ribbon")
+	var page := letters.get_entry("first")
+	_expect(page.get("title") == "无题记录" and page.get("source") == "" and page.get("type") == "记录",
+			"keep a valid body when a caption is damaged")
+	journal.bookmark = []
+	journal.leaf = 7
+	letters.deserialize(journal)
+	_expect(letters.bookmark == "first" and letters.leaf == 0 and _events.size() == count,
+			"invalid ribbon falls back silently")
+	letters.record_entry("recovered", "新信", "灯亮了。", "", "记录", false)
+	_expect(_events.size() == count + 1 and letters.is_read("recovered"), "new pages still announce")
+	letters.deserialize(letters.serialize())
+	_expect(letters.read_order == ["last", "first", "recovered"], "recovered order round trip")
 
 
 func _action(action: String, held: bool) -> void:

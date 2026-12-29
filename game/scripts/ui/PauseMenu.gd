@@ -16,6 +16,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_WHEN_PAUSED
 	_build_pause()
 	$Controls.back.connect(_show_controls.bind(false))
+	SaveSystem.save_recovered.connect(_on_save_recovered)
 	$VBox/EquipmentBtn.pressed.connect(_show_kit)
 	$VBox/BackpackBtn.pressed.connect(_show_backpack)
 	$VBox/AchievementsBtn.pressed.connect(_show_achievements.bind(true))
@@ -148,6 +149,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_continue_pressed() -> void:
 	close_menu()
+
+func _on_save_recovered() -> void:
+	if visible:
+		INK.set_title($VBox/Title, "暂停")
+
 
 func _on_menu_pressed() -> void:
 	if not GameManager.developer_mode_enabled and not SaveSystem.save():
