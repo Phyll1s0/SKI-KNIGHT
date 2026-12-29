@@ -223,6 +223,7 @@ func _junctions(rooms: Array[Dictionary], links: Array[Dictionary], size: Vector
 func _check_crossing_targets(rooms: Array[Dictionary], view: Transform2D,
 		crossings: Array[Vector2], compact: bool) -> void:
 	const Prints := preload("res://scripts/patrol/AfterlightArt.gd")
+	const Post := preload("res://scripts/patrol/SideContours.gd")
 	var chart := FullMap.new()
 	chart._view = view
 	chart._has_player = true
@@ -237,11 +238,12 @@ func _check_crossing_targets(rooms: Array[Dictionary], view: Transform2D,
 		chart._station_bounds({})
 		for at in crossings:
 			_check(chart._at(at).is_empty(), "crossing selects the rider at " + room.id)
-		if room.id in Prints.KEYS:
+		if room.id in Prints.KEYS or room.id in Post.PARCELS:
 			chart._home = ""
-			chart._station_bounds({room.id: ["tool", "find", "bookmark"]})
+			var pins := ["parcel", "bookmark"] if room.id in Post.PARCELS else ["tool", "find", "bookmark"]
+			chart._station_bounds({room.id: pins})
 			for at in crossings:
-				_check(chart._at(at).is_empty(), "crossing selects the signed print at " + room.id)
+				_check(chart._at(at).is_empty(), "crossing selects a marked stop at " + room.id)
 	chart.free()
 
 
