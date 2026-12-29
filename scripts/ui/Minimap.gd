@@ -11,6 +11,8 @@ const SCALE_MAX := 0.14
 const SCALE_STEP := 0.01
 const LOCAL_ZOOM := 0.06
 const LOCAL_WIDTH := 1240.0
+const RIDER_HALF_HEIGHT := 13.0
+const RIDER_MARGIN := Vector2(15, 15)
 const _MARKER_LAYOUT := preload("res://scripts/ui/MapMarkerLayout.gd")
 const CHART := preload("res://scripts/ui/MountainChart.gd")
 const INK := preload("res://scripts/ui/TrailChartInk.gd")
@@ -346,7 +348,9 @@ func _survey_markers(offset: Vector2, scale: float, trails: Array) -> Array[Dict
 	return placed
 
 func _rider_anchor(offset: Vector2, scale: float) -> Vector2:
-	return offset + _player.global_position * scale - Vector2.DOWN * 8
+	# The small portrait has a fixed size. Keep its skis on the same
+	# snow as the world-space boots, even at maximum magnification.
+	return offset + (_player.global_position + Vector2.DOWN * 24) * scale - Vector2.DOWN * RIDER_HALF_HEIGHT
 
 func _get_room_map_transform() -> Dictionary:
 	if _rooms.is_empty():
@@ -382,8 +386,13 @@ func _get_room_map_transform() -> Dictionary:
 	for axis in range(2):
 		if map_bounds.size[axis] > 2.0 * half_view[axis]:
 			center[axis] = clampf(focus[axis], map_bounds.position[axis] + half_view[axis], map_bounds.end[axis] - half_view[axis])
+	# At the end of a ridge, or above a deep drop, shift the paper just
+	# enough to fit the skier. Clamping only the icon puts it on a lower run.
+	var offset := content_center - center * draw_scale
+	var anchor := _rider_anchor(offset, draw_scale)
+	offset += anchor.clamp(PLOT.position + RIDER_MARGIN, PLOT.end - RIDER_MARGIN) - anchor
 	return {
-		"offset": content_center - center * draw_scale,
+		"offset": offset,
 		"scale": draw_scale,
 	}
 
