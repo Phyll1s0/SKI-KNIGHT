@@ -323,17 +323,50 @@ func _check_cursor(steps: Dictionary, zone: String) -> void:
 			return
 
 
-func _cursor_rooms(m: FullMap, zone: String) -> void:
-	for room in m._rooms:
-		_mark(zone, room.id)
+func _check_stations(m: FullMap, zone: String) -> void:
 	var steps := {}
-	for room in m._rooms:
+	for room in m._get_discovered_rooms():
 		steps[room.id] = []
 		for direction in FullMap.EXIT_DIRECTION.values():
 			_check(m.select_room(room.id), "select " + room.id)
 			m.navigate_rooms(direction)
 			steps[room.id].append(m.get_selected_room_id())
 	_check_cursor(steps, zone)
+
+
+func _cursor_rooms(m: FullMap, zone: String) -> void:
+	# Before the rest of the mountain is inked, a long passage used to
+	# claim both axes at these forks, making a nearer branch unreachable.
+	var forks := {
+		"IceCave": ["blue_lantern_entrance", "black_square_maze", "spillway_turn",
+				"broken_bridge_well", "inspection_walk", "rescue_prism_2"],
+		"BlizzardHighlands": ["rescue_flag_run", "wind_spur", "rescue_flag_roost", "east_lee",
+				"gauge_station", "gauge_basin", "lake_inlet", "rescue_vane_0", "second_lock_wind_gate",
+				"guard_antechamber", "rescue_sail_hall"],
+		"ForestPost": ["sap_kiln", "long_wick", "spout_run", "amber_west", "pine_cellar",
+				"lantern_pitch", "turn_apron", "turn_basin"],
+		"RimeWorks": ["press_gate", "red_flume", "tube_neck", "head_pool", "hollow_aqueduct",
+				"shingle", "rime_tail"],
+	}
+	if forks.has(zone):
+		GameManager.clear_room_progress()
+		for id in forks[zone]:
+			_mark(zone, id)
+		_check(m.get_discovered_room_count() == forks[zone].size(), "partial survey " + zone)
+		_check_stations(m, zone + " partial")
+	if zone == "IceCave":
+		GameManager.clear_room_progress()
+		for id in ["rescue_cast_cauldron", "rescue_cast_pour", "rescue_cast_scrap",
+				"rescue_cast_stove", "rescue_prism_0", "spillway_turn"]:
+			_mark(zone, id)
+		_check_stations(m, "foundry")
+		for leg in [[Vector2.LEFT, "rescue_cast_stove"], [Vector2.UP, "rescue_prism_0"]]:
+			_check(m.select_room("rescue_cast_pour") and m.navigate_rooms(leg[0])
+					and m.get_selected_room_id() == leg[1], "distinct axes at the spout " + leg[1])
+	for room in m._rooms:
+		_mark(zone, room.id)
+	_check(m.get_discovered_room_count() == m._rooms.size(), "full survey " + zone)
+	_check_stations(m, zone)
 	if zone == "IceCave":
 		# The short return cage and the old bucket both rise. The
 		# upward key must still reach the vault, even with both inked.

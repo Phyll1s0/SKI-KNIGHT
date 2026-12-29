@@ -303,18 +303,16 @@ func navigate_rooms(direction: Vector2) -> bool:
 		var primary := delta.dot(direction)
 		if primary <= 1.0:
 			continue
-		var spatial_cost := CHART.cursor_cost(delta, direction)
-		var score := spatial_cost
-		# A tunnel's exit can point away from its station on the chart. Only
-		# favor nearby, aligned links; at a shared fork take the nearer branch.
-		if absf(delta.cross(direction)) <= primary * 2.0:
+		var score := CHART.cursor_cost(delta, direction)
+		# A tunnel can bend away from its door. Ignore lateral drift
+		# only on the axis of a reasonably aligned passage.
+		if absf(delta.cross(direction)) <= primary * 1.5:
 			for edge in current.exits:
 				if edge.has("destination_scene") or edge.target_room != candidate.id:
 					continue
 				if EXIT_DIRECTION.get(edge.direction) == direction:
-					score = delta.length() * 0.25
+					score = delta.length()
 					break
-				score = spatial_cost * 0.5
 		if score < best_score:
 			best_score = score
 			best_room = candidate

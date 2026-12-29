@@ -261,7 +261,13 @@ static func station(room: Dictionary) -> Vector2:
 	return STATIONS.get(room.id, room.rect.get_center() * 0.13)
 
 static func cursor_cost(offset: Vector2, direction: Vector2) -> float:
-	return offset.length() + 1.35 * absf(offset.cross(direction))
+	# Use distance along the chosen axis to judge lateral drift. A station
+	# almost straight above should be a poor target for a sideways press.
+	var forward := offset.dot(direction)
+	if forward <= 0.0:
+		return INF
+	var drift := offset.cross(direction) / forward
+	return offset.length() * (1.0 + drift * drift)
 
 static func skill_pass(edge: Dictionary) -> bool:
 	# A one-time ice seal is an ordinary shortcut after breaking it.
