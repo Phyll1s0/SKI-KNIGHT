@@ -126,10 +126,24 @@ func _sled(map: Node2D) -> void:
 	var hatch := haul.get_node("SledHatchReturn") as Area2D
 	rider.travel_rescue_passage(hatch.global_position + Vector2.UP * 25)
 	await _frames(12)
+	var chart = map.get_node("HUD/Minimap")._survey
+	await _stop_at(3778)
+	_expect(not GameManager.is_room_discovered(map.scene_file_path, haul.TRESTLE)
+			and chart.inked_runs(map.scene_file_path, haul.TRESTLE).is_empty(),
+			"skiing under the timber cannot reveal the suspended road")
+	for x in [535, 660, 790]:
+		var snow: Vector2 = haul.to_global(haul._foot(haul.ground, x))
+		_expect(chart.room_at(snow) == haul.BASIN and chart.room_at(snow + Vector2.UP * 24) == haul.BASIN,
+				"the skis and rider stay together in the lower rut")
+	rider.travel_rescue_passage(hatch.global_position + Vector2.UP * 25)
+	await _frames(12)
 	await _carry(KEY_D, 439)
 	await _hop(KEY_D, 30)
 	await _stop_at(960)
 	_field(haul, Patch.TRACK, 780, 1410, true)
+	_expect(GameManager.current_room_id == haul.TRESTLE
+			and GameManager.chart_has_room(map.scene_file_path, haul.TRESTLE),
+			"the jump onto the runners charts the upper road")
 	await _stop_at(1670)
 	_expect(rider._underfoot() == null, "snow before the jump to the inscription")
 	await _carry(KEY_D, 1755)

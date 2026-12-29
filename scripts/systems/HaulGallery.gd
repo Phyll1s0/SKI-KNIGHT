@@ -99,6 +99,15 @@ func build(map: Node2D, definitions: Array[Dictionary], inner_door: Vector2) -> 
 
 	_register(BASIN,"运药斜井",Rect2(0,0,3420,1540),"冰壁上的两道橇痕",RELEASE)
 	_register(TRESTLE,"悬橇栈道",Rect2(490,739,2790,293),"三锁铭文",StoryLogManager.get_read_flag("three_lock_rhyme"))
+	# The sled rut passes inside the trestle's bounds at the hatch.
+	# Follow the two upper decks so the low ride stays in the shaft.
+	var top: Vector2 = rooms[-1].rect.position
+	var edge := PackedVector2Array([top])
+	for deck in [bridge, roof]:
+		for point: Vector2 in deck:
+			edge.append(to_global(point + Vector2.DOWN * 6))
+	edge.append(Vector2(rooms[-1].rect.end.x, top.y))
+	rooms[-1].outline = edge
 	_register(DRUM,"绞盘井",Rect2(3420,0,1130,1540),"绞车与药篮",RELEASE)
 	_register(RETURN,"回索冰檐",Rect2(1400,0,2495,728),"朝西的绳结","boss1_defeated")
 	_register(VESTIBULE,"残星台",Rect2(0,0,1400,621),"爪痕下的星纹","boss1_defeated")
