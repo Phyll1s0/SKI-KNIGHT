@@ -240,6 +240,10 @@ func _check_crossing_targets(rooms: Array[Dictionary], view: Transform2D,
 			_check(chart._at(at).is_empty(), "crossing selects the rider at " + room.id)
 		if room.id in Prints.KEYS or room.id in Post.PARCELS:
 			chart._home = ""
+			chart._station_bounds({room.id: [{"done":true}]})
+			var size := clampf(Chart.node_radius(room) * Chart.symbol_scale(view) * 0.9, 22, 31)
+			var tick := center + Vector2(1.15, 0.62) * size * 0.47
+			_check(chart._at(tick) == room.id, "cannot select completed tick at " + room.id)
 			var pins := ["parcel", "bookmark"] if room.id in Post.PARCELS else ["tool", "find", "bookmark"]
 			chart._station_bounds({room.id: pins})
 			for at in crossings:
