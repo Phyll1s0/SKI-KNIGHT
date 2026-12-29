@@ -44,7 +44,7 @@ static func collect(
 # inside the current camera. No upper terraces, tracks or rooms beyond it.
 static func footprint(survey, id: String, boot: Vector2, visible: Rect2) -> PackedVector2Array:
 	var segments: Array[PackedVector2Array] = []
-	for run in survey.runs.get(id, []):
+	for run in survey.floor_runs(id):
 		if run[2]:
 			continue
 		var a: Vector2 = run[0]

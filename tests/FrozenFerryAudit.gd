@@ -138,6 +138,7 @@ func _observe() -> void:
 
 
 func _check_plank() -> void:
+	_mapped_floor(map, room.id, ferry.gangway.to_global(Vector2.RIGHT * 100), true, "solid return plank")
 	var deck := ferry.gangway.find_children("*", "CollisionPolygon2D", false, false)
 	_expect(ferry.knot == null and panes.size() == 1 and panes[0].position.x > ferry.gangway.position.x + 500
 			and is_zero_approx(ferry.gangway.rotation) and deck.size() == 1
@@ -260,6 +261,10 @@ func _fall(way: int, climb_back := false, from_island := false) -> void:
 		if other != pane:
 			_expect(other.phase == Ice.Phase.CLEAR, "local pressure " + label)
 	await _frames(54)
+	for surface in panes:
+		_mapped_floor(map, room.id, surface.to_global(Vector2.RIGHT * surface.span * 0.5),
+				surface != pane, "independent ice " + label)
+	_mapped_floor(map, room.id, room.origin + Land.foot(room.ground, _foot().x), true, "catch " + label)
 	var facets := pane._skin.get_node("Facets") as Sprite2D
 	_expect(is_zero_approx(facets.self_modulate.a), "no glass over open water " + label)
 	_expect(rider.is_on_floor() and absf(_foot().y - Land.foot(room.ground, _foot().x).y) <= 2.0
@@ -303,6 +308,7 @@ func _fall(way: int, climb_back := false, from_island := false) -> void:
 	Input.action_release(_key(way))
 	print("FERRY RECOVERY dir=", way, " seconds=", elapsed / 60.0)
 	_expect(pane.phase == Ice.Phase.CLEAR and not pane.collision.disabled, "refreeze " + label)
+	_mapped_floor(map, room.id, pane.to_global(Vector2.RIGHT * pane.span * 0.5), true, "refreeze " + label)
 	_expect((_foot().x - bank[-1 if way > 0 else 0].x) * way > 60 and contacts.size() == breaks
 			and rider.hp == hp and crossings.is_empty(), "recover in ten seconds " + label)
 

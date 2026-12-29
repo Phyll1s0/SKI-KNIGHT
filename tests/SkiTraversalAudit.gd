@@ -59,3 +59,22 @@ func _frames(n: int) -> void:
 func _expect(ok: bool, message: String) -> void:
 	if not ok:
 		failures.append(message)
+
+
+func _mapped_floor(world, id: String, where: Vector2, solid: bool, detail: String) -> void:
+	var scene: String = world.scene_file_path
+	# Check the support after the whole joint has been surveyed. A missing
+	# stroke must be a real hole, never just an unsurveyed patch.
+	GameManager.chart_ground(scene, id, where)
+	var mini = world.get_node("HUD/Minimap")
+	var full = mini.full_map
+	full._collect_map_data()
+	for page in [mini, full]:
+		var ink := preload("res://scripts/ui/ProfileInk.gd").collect(
+				page._survey, -where, 1.0, Rect2(-28, -28, 56, 56), scene, id)
+		var hit := false
+		for line in ink:
+			for i in range(1, line.size()):
+				if Geometry2D.get_closest_point_to_segment(Vector2.ZERO, line[i - 1], line[i]).length() < 1.0:
+					hit = true
+		_expect(hit == solid, detail + " " + str(page.name) + " expected support=" + str(solid) + " at " + str(where))

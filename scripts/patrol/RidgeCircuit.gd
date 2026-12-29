@@ -6,6 +6,7 @@ const Book := preload("res://scripts/patrol/PassBook.gd")
 const Hill := preload("res://scripts/patrol/RidgeSide.gd")
 const Land := preload("res://scripts/patrol/Relief.gd")
 const Goods := preload("res://scripts/patrol/SideGoods.gd")
+const Ferry := preload("res://scripts/patrol/FrozenFerry.gd")
 const Spawn := preload("res://scripts/systems/SpawnPoint.gd")
 const Door := preload("res://scripts/systems/RescueDoor.gd")
 
@@ -337,7 +338,14 @@ func survey_routes(paper) -> void:
 	for path in book.routes.values():
 		var rows := []
 		_append_surface(rows, path.ground, path.origin)
+		var here: bool = is_instance_valid(active) and active.route.id == path.id
 		for deck in path.decks:
+			if here and deck.has("fracture"):
+				continue # Use each live panel below, not the unbroken span.
+			if here and deck.has("ferry"):
+				for bank in [deck.ferry.west, deck.ferry.island, deck.ferry.east]:
+					_append_surface(rows, bank, path.origin)
+				continue
 			if deck.has("balance") and not path.get("stair_ready", false):
 				continue
 			_append_surface(rows, deck.surface, path.origin)
@@ -351,6 +359,10 @@ func survey_routes(paper) -> void:
 		for child in active.get_children():
 			if child.has_method("survey_track"):
 				paper.cabins.append(child)
+			elif child.is_in_group("fracture_ice"):
+				paper.add_ice(active.route.id, child.collision)
+			elif child is Ferry:
+				child.survey_crossing(paper, active.route.id)
 
 
 func _append_surface(rows: Array, points: PackedVector2Array, origin: Vector2) -> void:
