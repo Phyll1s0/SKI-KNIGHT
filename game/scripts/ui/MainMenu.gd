@@ -30,18 +30,36 @@ func _ready() -> void:
 	_set_menu_input_enabled(false)
 	_build_slots()
 	_refresh_save_ui()
-	INK.heading(title_label, 108)
+	_frame_dawn()
 	$Overwrite/Keep.pressed.connect(_cancel_new_game)
 	$Overwrite/Replace.pressed.connect(_confirm_new_game)
 	settings_menu.back.connect(_on_back_pressed)
 	$MainButtons/AchievementsBtn.pressed.connect(_open_achievements)
 	$AchievementsPage.back.connect(_close_achievements)
+	var text_face := INK.menu_face(0.28, 1)
 	for group in [main_buttons, $Overwrite]:
 		for item in group.get_children():
 			if item is Button:
-				INK.style_button(item)
+				INK.style_button(item, true)
+				item.add_theme_font_override("font", text_face)
+				item.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	_animate_entrance()
 	_release_input_guard.call_deferred()
+
+func _frame_dawn() -> void:
+	# Shade only the edge with the type, leaving the summit in sunlight.
+	var wash := GradientTexture2D.new()
+	wash.gradient = Gradient.new()
+	wash.gradient.offsets = PackedFloat32Array([0.0, 0.24, 0.5, 0.72, 1.0])
+	wash.gradient.colors = PackedColorArray([Color("#071424ed"), Color("#0b1e36cd"),
+		Color("#0e21354f"), Color("#14273a12"), Color("#151e3200")])
+	wash.fill_to = Vector2.RIGHT
+	var edge := Book.image($BG, wash, Rect2())
+	edge.stretch_mode = TextureRect.STRETCH_SCALE
+	edge.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	title_label.add_theme_font_override("font", INK.menu_face(0.74, 6))
+	subtitle.add_theme_font_override("font", INK.menu_face(0.38, 7))
+	INK.menu_heading($Overwrite/Question, 39)
 
 func _refresh_save_ui() -> void:
 	subtitle.text = get_window().title
@@ -54,12 +72,14 @@ func _build_slots() -> void:
 	_folio.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_folio.add_child(_leaf)
 	Book.bind(_folio, _leaf)
-	_number = Book.title(_leaf, "", Rect2(112, 94, 452, 64), 38)
+	_number = Book.title(_leaf, "", Rect2(112, 94, 452, 64), 44)
+	INK.menu_heading(_number, 44)
 	_plate = Book.image(_leaf, null, Rect2(112, 198, 452, 240))
 	_plate.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	Book.band(_leaf, 462, 123, 553)
-	_place = Book.label(_leaf, "", Rect2(106, 482, 464, 56), 25, INK.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
-	Book.title(_leaf, "存档", Rect2(710, 94, 450, 64), 40)
+	_place = Book.label(_leaf, "", Rect2(106, 482, 464, 56), 30, INK.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
+	var heading := Book.title(_leaf, "存档", Rect2(710, 94, 450, 64), 44)
+	INK.menu_heading(heading, 44)
 	Book.band(_leaf, 175, 746, 1124)
 	_folio.hide()
 	$Slots.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
@@ -69,15 +89,18 @@ func _build_slots() -> void:
 	$MainButtons/SlotBtn.pressed.connect(_open_slots)
 	for n in range(1,SaveSystem.SLOT_COUNT+1):
 		var button := Button.new()
-		button.custom_minimum_size.y = 59
-		button.add_theme_font_size_override("font_size", 23)
+		button.custom_minimum_size.y = 64
+		button.add_theme_font_size_override("font_size", 29)
+		button.add_theme_font_override("font", INK.PRINT_FACE)
 		button.focus_entered.connect(_preview_slot.bind(n))
 		button.pressed.connect(_choose_slot.bind(n))
 		$Slots.add_child(button)
 		INK.style_button(button)
 	var back := Button.new()
 	back.text = "返回"
-	back.custom_minimum_size.y = 40
+	back.custom_minimum_size.y = 86
+	back.add_theme_font_override("font", INK.PRINT_FACE)
+	back.add_theme_font_size_override("font_size", 28)
 	back.pressed.connect(_close_slots)
 	$Slots.add_child(back)
 	INK.style_button(back)
@@ -103,7 +126,7 @@ func _open_slots() -> void:
 	if _menu_input_guard_active or SceneManager.is_transitioning(): return
 	for i in SaveSystem.SLOT_COUNT:
 		var label := SaveSystem.slot_label(i+1)
-		$Slots.get_child(i).text = "%02d     %s" % [i+1,"新旅程" if label == "空白" else label]
+		$Slots.get_child(i).text = "%02d    %s" % [i+1,"新旅程" if label == "空白" else label]
 	main_buttons.hide()
 	_folio.show()
 	_fit_slots()

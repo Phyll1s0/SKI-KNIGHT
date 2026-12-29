@@ -31,9 +31,9 @@ func _build_pause() -> void:
 	var backdrop := Ledger.image($BG, wash, Rect2())
 	backdrop.stretch_mode = TextureRect.STRETCH_SCALE
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	INK.heading($VBox/Title, 46)
-	_location = Ledger.label($VBox, "", Rect2(), 20, Ledger.TEAL, HORIZONTAL_ALIGNMENT_CENTER)
-	_location.custom_minimum_size.y = 34
+	INK.menu_heading($VBox/Title, 55)
+	_location = Ledger.label($VBox, "", Rect2(), 28, Ledger.TEAL, HORIZONTAL_ALIGNMENT_CENTER)
+	_location.custom_minimum_size.y = 44
 	$VBox.move_child(_location, 1)
 	_location.draw.connect(_underline)
 	var pack := AtlasTexture.new()
@@ -45,11 +45,13 @@ func _build_pause() -> void:
 		"AchievementsBtn": Ledger.emblem(Ledger.STAR), "SettingsBtn": Ledger.emblem(Ledger.PAD),
 		"MenuBtn": Ledger.emblem(Ledger.SHUT),
 	}
+	var face := INK.menu_face(0.24, 1)
 	for key in icons:
 		var button: Button = $VBox.get_node(key)
 		INK.style_button(button)
-		button.add_theme_font_override("font", INK.PRINT_FACE)
-		button.add_theme_font_size_override("font_size", 21)
+		button.add_theme_font_override("font", face)
+		button.add_theme_font_size_override("font_size", 30)
+		button.custom_minimum_size.y = 52
 		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		button.draw.connect(_draw_choice.bind(button, icons[key]))
 
@@ -62,7 +64,7 @@ func _underline() -> void:
 func _draw_choice(button: Button, icon: Texture2D) -> void:
 	var active := button.has_focus()
 	var tint := Color.WHITE if active else Color("#adc2cb")
-	button.draw_texture_rect(icon, Rect2(47, (button.size.y - 34) * 0.5, 34, 34), false, tint)
+	button.draw_texture_rect(icon, Rect2(43, (button.size.y - 40) * 0.5, 40, 40), false, tint)
 	if active:
 		var edge := Vector2(84, button.size.y - 2)
 		button.draw_line(edge, Vector2(button.size.x - 84, edge.y), Ledger.STITCH)
@@ -109,7 +111,7 @@ func _hide_kit() -> void:
 func open_menu() -> void:
 	if visible or SceneManager.is_world_input_blocked():
 		return
-	INK.set_title($VBox/Title, "暂停")
+	$VBox/Title.text = "暂停"
 	visible = true
 	_location.text = GameManager.current_room_name
 	_location.visible = not _location.text.is_empty()
@@ -152,12 +154,12 @@ func _on_continue_pressed() -> void:
 
 func _on_save_recovered() -> void:
 	if visible:
-		INK.set_title($VBox/Title, "暂停")
+		$VBox/Title.text = "暂停"
 
 
 func _on_menu_pressed() -> void:
 	if not GameManager.developer_mode_enabled and not SaveSystem.save():
-		INK.set_title($VBox/Title, "未能存档")
+		$VBox/Title.text = "未能存档"
 		$VBox/MenuBtn.grab_focus()
 		return
 	close_menu()
