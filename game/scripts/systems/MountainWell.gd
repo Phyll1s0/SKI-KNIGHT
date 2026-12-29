@@ -82,7 +82,7 @@ func build(map: Node2D, rooms: Array[Dictionary], design: Dictionary) -> void:
 	for pts: Array in route.ledges:
 		_shelf(pts)
 		shelves.append(Exposure.cornice(PackedVector2Array(pts)))
-	var wall := Exposure.past_frame(shell, WIDTH) if route.mark != MOUTH.Mark.VANE else shell
+	var wall := Exposure.past_frame(shell, WIDTH)
 	bed.add_child(Exposure.side_route(region, wall, shelves))
 	_support_galleries()
 	if route.has("runout"):
@@ -159,8 +159,14 @@ func _close_gallery(foot: Vector2, side: int) -> void:
 
 func _register_rooms(map: Node2D, rooms: Array[Dictionary]) -> void:
 	var prefix := "rescue_" + String(route.key) + "_"
-	var camera := Rect2(position, Vector2(WIDTH,1270))
+	# The skis extend past their collision box when turning at either
+	# buttress. Show the posts behind them without moving the room edge.
+	var camera := Rect2(position, Vector2(WIDTH,1270)).grow_individual(24,0,24,0)
 	var cuts := [706,500] if route.mark==MOUTH.Mark.MOON else [751,539]
+	# The fast westbound return loses almost a storey between the
+	# shoulder and the gallery. Keep the landing in view at takeoff,
+	# with one framing for all three tiers to avoid zooming mid-jump.
+	var zoom := 1.32 if route.mark == MOUTH.Mark.MOON else 0.0
 	var limits := [1270,cuts[0],cuts[1],0]
 	for i in 3:
 		var id := prefix + str(i)
@@ -170,7 +176,7 @@ func _register_rooms(map: Node2D, rooms: Array[Dictionary]) -> void:
 			exits.append(map.make_room_exit(id+"_down",position+route.turns[i-1][1],"down",prefix+str(i-1),"branch"))
 		if i<2:
 			exits.append(map.make_room_exit(id+"_up",position+route.turns[i][0],"up",prefix+str(i+1),"branch"))
-		rooms.append({"id":id,"name":route.names[i],"rect":box,"camera":camera,
+		rooms.append({"id":id,"name":route.names[i],"rect":box,"camera":camera,"zoom":zoom,
 			"show_title":false,"landmark":route.landmark,"exits":exits})
 	var survey := preload("res://scripts/ui/TerrainSurvey.gd").new()
 	if map.is_inside_tree():
