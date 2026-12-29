@@ -5,8 +5,8 @@ const INPUT_GUARD_DURATION := 0.25
 const INK := preload("res://scripts/ui/SummitUI.gd")
 const Book := preload("res://scripts/ui/RidgeLedger.gd")
 const Journey := preload("res://scripts/systems/MountainJourney.gd")
-var _folio := Control.new()
-var _leaf := Control.new()
+@onready var _folio := Control.new()
+@onready var _leaf := Control.new()
 var _plate: TextureRect
 var _place: Label
 var _number: Label

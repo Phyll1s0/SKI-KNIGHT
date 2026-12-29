@@ -15,6 +15,14 @@ func _run() -> void:
 		push_error("An empty disposable QA profile is required")
 		get_tree().quit(2)
 		return
+	# Room previews may inspect a scene without ever mounting its UI.
+	# Unparented controls must not survive disposal of those previews.
+	var count := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
+	for source in [preload(MENU), preload("res://scenes/ui/PauseMenu.tscn")]:
+		var preview: Node = source.instantiate()
+		preview.free()
+		_expect(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) == count,
+			"no orphan controls from " + source.resource_path)
 	var menu = load(MENU).instantiate()
 	get_tree().root.add_child(menu)
 	get_tree().current_scene = menu

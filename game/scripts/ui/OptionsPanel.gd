@@ -10,7 +10,7 @@ const WIDTH := 418.0
 const RIGHT := 736.0
 
 var first: Control
-var page := Control.new()
+@onready var page := Control.new()
 var heading: Label
 var _tabs: Array[Button] = []
 var _rows := [[], [], [], []]

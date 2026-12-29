@@ -4,7 +4,7 @@ const DEADZONE_MIN: float = 0.05
 const DEADZONE_MAX: float = 0.5
 const DEFAULT_DEADZONE: float = 0.15
 
-var sensitivity_slider := HSlider.new()
+@onready var sensitivity_slider := HSlider.new()
 var _did_pause_tree := false
 
 func _ready() -> void:

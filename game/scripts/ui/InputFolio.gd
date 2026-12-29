@@ -11,7 +11,7 @@ const GROUPS := [
 	["地图", ["open_map", "toggle_minimap", "minimap_zoom_in", "minimap_zoom_out"]],
 ]
 
-var leaf := Control.new()
+@onready var leaf := Control.new()
 var heading: Label
 var page_number: Label
 var device: Label
