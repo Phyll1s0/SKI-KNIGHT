@@ -312,10 +312,11 @@ func _overview() -> bool:
 
 func _draw_discovered_room_map() -> void:
 	var approach := APPROACH.at(_map, _player, _survey, _points)
+	var kit := APPROACH.aid(_map, _player, _survey, approach) if _step.is_empty() else {}
 	var blank: bool = GameManager.charted_tracks.get(_scene_path, {}).is_empty()
 	if not approach.is_empty() and _step.is_empty() and _prints.known(GameManager.current_room_id).is_empty() \
 			and (is_equal_approx(_minimap_scale, LOCAL_ZOOM) or blank):
-		APPROACH.paint(draw_area, approach, _survey, PLOT, _get_player_facing(), true)
+		APPROACH.paint(draw_area, approach, _survey, PLOT, _get_player_facing(), true, Vector2.ZERO, 1.0, kit)
 		return
 	if blank:
 		INK.rider(draw_area,PLOT.get_center(),_get_player_facing())
@@ -324,18 +325,18 @@ func _draw_discovered_room_map() -> void:
 	var transform := _get_room_map_transform()
 	if transform.is_empty():
 		return
-	_draw_survey(transform.offset,transform.scale)
+	_draw_survey(transform.offset,transform.scale,kit)
 
-func _draw_survey(offset: Vector2, scale: float) -> void:
+func _draw_survey(offset: Vector2, scale: float, kit := {}) -> void:
 	var skier := _rider_anchor(offset,scale)
 	var trails := INK.terrain(draw_area,_survey,offset,scale,PLOT,_scene_path,GameManager.current_room_id,true,skier)
 	var boot := Vector2.INF
 	if _player is CharacterBody2D and _player.is_on_floor():
 		boot = _player.global_position + Vector2.DOWN * 24
 	_prints.trace(draw_area, GameManager.current_room_id, boot, offset, scale, PLOT, trails)
-	_draw_markers(_survey_markers(offset, scale, trails))
+	_draw_markers(_survey_markers(offset, scale, trails, kit))
 
-func _survey_markers(offset: Vector2, scale: float, trails: Array) -> Array[Dictionary]:
+func _survey_markers(offset: Vector2, scale: float, trails: Array, kit := {}) -> Array[Dictionary]:
 	var markers: Array[Dictionary] = []
 	for point in _points:
 		if not _point_visible(point): continue
@@ -343,6 +344,7 @@ func _survey_markers(offset: Vector2, scale: float, trails: Array) -> Array[Dict
 		if PLOT.has_point(mark.toe): markers.append(mark)
 	# Resolve the clasp among real door markers before adding non-door icons.
 	PLACES.guide(markers, _step, offset, scale, PLOT)
+	APPROACH.offer_aid(markers, kit, offset, scale, PLOT, true)
 	_prints.add_markers(markers, GameManager.current_room_id, offset, scale, PLOT, true)
 	markers.append({"anchor":_rider_anchor(offset,scale),"kind":"player","draw_kind":"player","priority":100,"locked":true})
 	var placed := _MARKER_LAYOUT.layout(markers,PLOT.grow(-13),26.0,6.0,trails)
@@ -445,6 +447,7 @@ func _draw_markers(placed: Array[Dictionary]) -> void:
 	for i in range(placed.size()-1,-1,-1):
 		var mark := placed[i]
 		if mark.kind=="player": INK.rider(draw_area,mark.position,_get_player_facing(),0.88)
+		elif mark.has("aid"): APPROACH.paint_aid(draw_area, mark.aid, mark.position, true)
 		elif mark.has("impression"): _prints.symbol(draw_area, mark.impression, mark.position, 20)
 		elif mark.get("guided", false): Pin.paint(draw_area, mark.position, 25.0)
 		else: INK.place(draw_area,mark.kind,mark.position,21.0)

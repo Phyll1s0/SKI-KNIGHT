@@ -5,6 +5,8 @@ extends RefCounted
 const INK := preload("res://scripts/ui/TrailChartInk.gd")
 const PATH := "res://scenes/maps/TestMap.tscn"
 const YARD := "training_yard"
+const KIT_WIDTH := 52.0
+const POCKET_KIT_WIDTH := 25.0
 
 
 static func at(map: Node, player: Node2D, survey, sites: Array[Dictionary]) -> Dictionary:
@@ -19,10 +21,7 @@ static func at(map: Node, player: Node2D, survey, sites: Array[Dictionary]) -> D
 	if scene != PATH or id != YARD:
 		if not player is CharacterBody2D or not player.is_on_floor() or id.is_empty():
 			return {}
-		var boot := here + Vector2.DOWN * 24.0
-		var camera := player.get_canvas_transform().affine_inverse() * player.get_viewport_rect()
-		var window := camera.intersection(Rect2(boot - Vector2(600, 182), Vector2(1200, 364)))
-		var snow := INK.PROFILE.footprint(survey, id, boot, window)
+		var snow := _bank(player, survey, id)
 		if snow.size() < 2 or snow[-1].x - snow[0].x < 16.0:
 			return {}
 		var fixtures := _in_sight(sites, id, snow)
@@ -43,6 +42,86 @@ static func at(map: Node, player: Node2D, survey, sites: Array[Dictionary]) -> D
 	var lit := GameManager.respawn_scene == PATH and is_equal_approx(GameManager.respawn_position.x, camp.global_position.x)
 	return {"edge": edge, "gate": gate, "village": gate.global_position.x,
 		"post": post, "camp": camp.global_position.x, "here": here, "lit": lit}
+
+
+static func _bank(player: Node2D, survey, id: String) -> PackedVector2Array:
+	var boot := player.global_position + Vector2.DOWN * 24.0
+	var camera := player.get_canvas_transform().affine_inverse() * player.get_viewport_rect()
+	var window := camera.intersection(Rect2(boot - Vector2(600, 182), Vector2(1200, 364)))
+	return INK.PROFILE.footprint(survey, id, boot, window)
+
+
+# A medicine lamp is a live hint, never a stamp. Do not send an injured
+# rider to a box on a shelf above, across a gap, or behind a closed gate.
+static func aid(map: Node, player: Node2D, survey, view: Dictionary) -> Dictionary:
+	if not is_instance_valid(map) or not is_instance_valid(player) or not player is CharacterBody2D \
+			or GameManager.player_hp <= 0 or GameManager.player_hp >= GameManager.player_max_hp \
+			or not player.is_on_floor() or map.scene_file_path != GameManager.current_room_scene:
+		return {}
+	var id := GameManager.current_room_id
+	var snow := PackedVector2Array()
+	var nearest := INF
+	var kit := {}
+	for box in map.get_tree().get_nodes_in_group(&"supply_point"):
+		if not map.is_ancestor_of(box) or not box.is_visible_in_tree() or not box.signals_to(player):
+			continue
+		var prop: Sprite2D = box.prop
+		var at := prop.global_position
+		var gap := player.global_position.distance_squared_to(at)
+		if gap >= nearest or not prop.is_visible_in_tree() or not prop.texture:
+			continue
+		if snow.is_empty():
+			snow = view.edge if view.has("landing") else _bank(player, survey, id)
+		if snow.size() < 2 or at.x < snow[0].x or at.x > snow[-1].x:
+			continue
+		var toe := surface(snow, at.x)
+		if absf(toe.y - box.global_position.y) > 48.0:
+			continue
+		var barriers: Array[Dictionary] = []
+		_fences(map, snow, barriers)
+		if barriers.any(func(gate): return (gate.toe.x - at.x) * (gate.toe.x - player.global_position.x) < 0):
+			continue
+		kit = {"toe":toe, "sheet":prop.texture, "crop":_crop(prop), "edge":snow,
+				"rider":player.global_position.x, "fixtures":view.get("fixtures", [])}
+		nearest = gap
+	return kit
+
+
+# If the rider is on top of the chest, set it beside the skis on the
+# same ledge. Avoid shifting it into a gate, a bench or an empty drop.
+static func _aid_spot(kit: Dictionary, offset: Vector2, scale: float, small: bool) -> Vector2:
+	var width := POCKET_KIT_WIDTH if small else KIT_WIDTH
+	var lift := Vector2.UP * width * 0.41
+	var home: Vector2 = offset + kit.toe * scale + lift
+	var gap := (width + 1.0) / scale
+	var margin := width * 0.5 / scale
+	var dx: float = kit.toe.x - kit.rider
+	if absf(dx) >= gap:
+		return home
+	var first := -gap if dx < 0.0 else gap
+	for side: float in [first, -first]:
+		var x: float = kit.rider + side
+		if x - margin < kit.edge[0].x or x + margin > kit.edge[-1].x:
+			continue
+		if kit.fixtures.any(func(f): return absf(f.toe.x - x) < gap):
+			continue
+		return offset + surface(kit.edge, x) * scale + lift
+	return home
+
+
+static func offer_aid(markers: Array[Dictionary], kit: Dictionary, offset: Vector2,
+		scale: float, clip: Rect2, small := false) -> void:
+	if kit.is_empty() or not GameManager.chart_shows(GameManager.current_room_scene, GameManager.current_room_id, kit.toe):
+		return
+	var at: Vector2 = offset + kit.toe * scale
+	if clip.has_point(at):
+		markers.append({"kind":"aid", "aid":kit, "priority":50, "toe":at,
+				"anchor":_aid_spot(kit, offset, scale, small)})
+
+
+static func paint_aid(canvas: Control, kit: Dictionary, center: Vector2, small: bool) -> void:
+	var size: Vector2 = kit.crop.size * ((POCKET_KIT_WIDTH if small else KIT_WIDTH) / kit.crop.size.x)
+	canvas.draw_texture_rect_region(kit.sheet, Rect2(center - size * 0.5, size), kit.crop)
 
 
 # Once a second feature is known, give the ordinary chart its controls back.
@@ -203,7 +282,7 @@ static func limit_pan(view: Dictionary, width: float, zoom: float, pan: Vector2)
 
 
 static func paint(canvas: Control, view: Dictionary, survey, box: Rect2, facing: float,
-		small: bool, pan := Vector2.ZERO, zoom := 1.0) -> void:
+		small: bool, pan := Vector2.ZERO, zoom := 1.0, kit := {}) -> void:
 	var ground: PackedVector2Array = view.edge
 	var rider: Vector2 = view.here
 	var limit := _end(view)
@@ -229,6 +308,10 @@ static func paint(canvas: Control, view: Dictionary, survey, box: Rect2, facing:
 	canvas.draw_polyline(ice, INK.PROFILE.SHADE, 5.0 if small else 10.0, true)
 	canvas.draw_polyline(ice, Color("#85b0c3"), 2.0 if small else 4.0, true)
 	var boot := origin + (rider + Vector2.DOWN * 24.0) * scale
+	if not kit.is_empty():
+		var at := _aid_spot(kit, origin, scale, small)
+		if box.grow(-13 if small else -26).has_point(at):
+			paint_aid(canvas, kit, at, small)
 	if view.has("landing"):
 		if GameManager.chart_has_room(view.scene, view.id):
 			# Cells can graze the next shelf before the rider has even left

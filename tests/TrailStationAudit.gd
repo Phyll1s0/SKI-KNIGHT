@@ -173,16 +173,24 @@ func _run() -> void:
 			p.travel_rescue_passage(target.global_position + Vector2(-20,-8))
 			await _frames(12)
 			_expect(InteractionFocus.focused == target, "injured player focuses the rescue box")
+			var pocket = map.get_node("HUD/Minimap")
+			var saved := GameManager.sighted_places.duplicate(true)
+			var light: Dictionary = pocket.APPROACH.aid(map, p, pocket._survey, {})
+			_expect(not light.is_empty() and light.sheet == prop.texture, "the lamp points out the nearby usable box")
+			_expect(GameManager.sighted_places == saved, "supplies never add a permanent stamp")
 			_press_interact()
 			await _frames(2)
 			_expect(GameManager.player_hp == GameManager.player_max_hp and prop.self_modulate != Color.WHITE, "refill heals and dims the box")
 			GameManager.player_hp -= 2
 			_press_interact()
 			_expect(GameManager.player_hp != GameManager.player_max_hp, "empty box cannot heal twice")
+			_expect(pocket.APPROACH.aid(map, p, pocket._survey, {}).is_empty(), "no lamp during refill")
 			await _frames(135)
 			_expect(prop.self_modulate == Color.WHITE, "replenished station regains its warm light")
+			_expect(not pocket.APPROACH.aid(map, p, pocket._survey, {}).is_empty(), "a replenished box can guide an injured rider")
 			GameManager.player_hp = GameManager.player_max_hp
 			await _frames(2)
+			_expect(pocket.APPROACH.aid(map, p, pocket._survey, {}).is_empty(), "a healthy rider sees no supply prompt on the map")
 			_expect(not target.can_focus() and InteractionFocus.focused != target,
 				"a full-health rider is not offered an unusable supply")
 		get_tree().current_scene = self
@@ -413,10 +421,15 @@ func _test_reach(p: CharacterBody2D, note) -> void:
 func _check_return_across_ice(map: Node, rider: CharacterBody2D, ice: Node, east: Vector2, west: Vector2) -> void:
 	# From the lower bridge a jump can rise through the medicine shelf.
 	# Leave a little time to turn before putting down the right edge.
+	var pocket = map.get_node("HUD/Minimap")
+	var old_hp := GameManager.player_hp
+	GameManager.player_hp = 1
 	Input.action_press("brake")
 	rider.travel_rescue_passage(west + Vector2(-183, 65))
 	await _frames(40)
 	_expect(rider.is_on_floor() and rider.global_position.y > west.y + 64, "start below the kit")
+	_expect(not map.get_node("SupplyPointEntrance").signals_to(rider)
+			and pocket.APPROACH.aid(map, rider, pocket._survey, {}).is_empty(), "no lamp through the shelf")
 	Input.action_release("brake")
 	Input.action_press("jump")
 	await _frames(12)
@@ -432,6 +445,8 @@ func _check_return_across_ice(map: Node, rider: CharacterBody2D, ice: Node, east
 	_expect(rider.is_on_floor() and absf(rider.global_position.y + 24 - west.y) < 1.0
 			and map.get_node("SupplyPointEntrance").global_position.distance_to(rider.global_position) < 90,
 			"the return jump reaches the medicine shelf")
+	_expect(not pocket.APPROACH.aid(map, rider, pocket._survey, {}).is_empty(), "the kit appears on its own bank")
+	GameManager.player_hp = old_hp
 	rider.travel_rescue_passage(east + Vector2(55, -26))
 	await _frames(20)
 	Input.action_release("brake")
