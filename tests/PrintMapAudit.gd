@@ -151,6 +151,9 @@ func _history(scene: String, room: Dictionary, chart: Chart) -> void:
 			GameManager.restore_chart(null, {scene:stamps})
 			var done := 3 if flags & 4 else flags
 			var marks := chart.known(id)
+			if marks.size() == 2 and done in [1, 2]:
+				var next: Vector2 = room.origin + (plan.seat if done == 1 else plan.anchor)
+				_expect(chart.center(id).is_equal_approx(next), id + " review the unfinished impression")
 			for side in [1, 2]:
 				var hits := marks.filter(func(m): return m.tool == (side == 1))
 				_expect(hits.size() == int(bool((done | seen) & side))

@@ -148,16 +148,23 @@ func center(id: String) -> Vector2:
 	var sites := known(id)
 	if sites.is_empty():
 		return Vector2.INF
-	if sites[0].has("targets") and not sites[0].targets.is_empty():
-		return sites[0].targets[0]
+	# An empty receipt has no known working point yet. In particular the
+	# rack that issued it is no longer the place to go.
+	if sites[0].has("targets"):
+		return Vector2.INF if sites[0].targets.is_empty() else sites[0].targets[0]
+	if sites.size() == 2 and sites[0].done != sites[1].done:
+		return sites[1].pos if sites[0].done else sites[0].pos
 	return (sites.front().pos + sites.back().pos) * 0.5
+
+
+static func _points(site: Dictionary) -> PackedVector2Array:
+	return site.targets if site.has("targets") else PackedVector2Array([site.pos])
 
 
 func add_markers(markers: Array[Dictionary], id: String, offset: Vector2, scale: float,
 		plot: Rect2, small: bool) -> void:
 	for site in known(id):
-		var points: PackedVector2Array = site.get("targets", PackedVector2Array([site.pos]))
-		for point in points:
+		for point in _points(site):
 			var toe := offset + point * scale
 			if not plot.has_point(toe):
 				continue

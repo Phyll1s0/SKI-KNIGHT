@@ -201,9 +201,15 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 	GameManager.set_story_flag(post.part)
 	var ink = map.active.get_node_or_null("ParcelTracks")
 	_expect(ink and ink.found and not ink.marks.any(func(m): return ink.highlighted(m)), label + " kept empty route")
+	var seen: Dictionary = GameManager.sighted_places[scene].duplicate()
+	GameManager.sighted_places[scene] = {first.stamp:true}
+	_expect(chart.known(id)[0].waiting and not chart.center(id).is_finite(),
+			id + " sent the skier to an empty rack before visiting the work site")
+	GameManager.sighted_places[scene] = seen
 	if id == "heel_brake":
 		var slip := chart.known(id)[0]
-		_expect(slip.targets.is_empty() and "接矿车" in Ink.caption(slip), "scale without cart")
+		_expect(slip.targets.is_empty() and not chart.center(id).is_finite() and "接矿车" in Ink.caption(slip),
+				"scale without cart")
 		GameManager.set_story_flag("cart_chain")
 	var snapshot := SaveSystem.capture_progress().duplicate(true)
 	GameManager.restore_chart({})
@@ -211,6 +217,7 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 	SaveSystem.apply_progress(snapshot)
 	var pending := chart.known(id)[0]
 	_expect(not pending.done and pending.waiting and pending.targets.size() == targets.size(), id + " lost receipt")
+	_expect(chart.center(id) in pending.targets and chart.center(id) != at, id + " missed the visited work site")
 	for local in targets:
 		var foot: Vector2 = (room.origin + local).floor()
 		_expect(foot in pending.targets, id + " wrong service floor " + str(foot))
@@ -223,7 +230,8 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 		for n in [2, 0]:
 			GameManager.set_story_flag("cross_slope_" + str(n))
 		var remaining := chart.known(id)[0]
-		_expect(remaining.targets.size() == 1 and "1面旗" in Ink.caption(remaining), "two flags still marked")
+		_expect(remaining.targets.size() == 1 and "1面旗" in Ink.caption(remaining)
+				and chart.center(id) == remaining.targets[0], "two flags still marked")
 	# A service can also be completed before the parcel. Neither state
 	# should mark the work sent until both flags are present.
 	GameManager.set_story_flag(post.part, false)
