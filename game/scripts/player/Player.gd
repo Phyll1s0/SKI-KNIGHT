@@ -290,13 +290,30 @@ func _update_attack_hitbox() -> void:
 		return
 	var range_bonus: float = EquipmentManager.attack_range_bonus()
 	var forward_reach: float = attack_forward_reach * (1.0 + range_bonus)
-	var center_offset: float = forward_reach * 0.5
 	var shape: RectangleShape2D = attack_collision.shape as RectangleShape2D
 	if shape != null:
 		shape.size = Vector2(forward_reach, attack_vertical_size)
 	var direction := _strike_facing if _is_attacking else _facing
-	attack_area.rotation = _grade()
-	attack_area.position = Vector2(center_offset * direction, 0.0).rotated(attack_area.rotation)
+	attack_area.transform = _cut_pose(forward_reach, direction)
+
+func _cut_pose(reach: float, direction: int) -> Transform2D:
+	var angle := _grade()
+	return Transform2D(angle, Vector2(0.5 * reach * direction, 0.0).rotated(angle))
+
+# Preview the equipped blade on the current grade without activating the Area.
+# A moving lesson can lead the skier, a counter must already be in reach.
+func can_land_cut(foe: CharacterBody2D, opening: float, lead := 0.0) -> bool:
+	if _is_dead or _stagger_timer > 0.0 or _is_attacking or _attack_buffer_timer > 0.0 \
+			or _attack_timer > _ATTACK_BUFFER_TIME or opening < _attack_timer + _SWORD_START + 0.06:
+		return false
+	var core := foe.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if core == null or core.disabled or (foe.global_position.x - global_position.x) * _facing < 0:
+		return false
+	var blade := attack_collision.shape as RectangleShape2D
+	var at := global_transform * _cut_pose(blade.size.x, _facing) * attack_collision.transform
+	var motion := at.x * velocity.x * lead
+	return blade.collide_with_motion(at, motion, core.shape, core.global_transform, Vector2.ZERO) \
+		and CONTACT_RULES.share_lane(self, foe)
 
 func _grade() -> float:
 	return Vector2.UP.angle_to(get_floor_normal()) if is_on_floor() else 0.0

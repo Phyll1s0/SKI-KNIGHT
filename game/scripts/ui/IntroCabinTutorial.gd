@@ -1,22 +1,9 @@
-extends Node
+extends "res://scripts/ui/TrailGesture.gd"
 
-# Offer a single gesture where it has a use. InteractionFocus gives nearby
-# letters, doors and people priority over this idle cue.
-const LABELS := {"move": "移动", "jump": "跳跃", "attack": "挥剑", "brake": "刹车"}
 var outdoors := false
 var _elapsed := 0.0
-var _action := ""
 var _tried := {}
 @onready var _bench := get_parent().get_node_or_null("LogBench") as Node2D
-@onready var rider: CharacterBody2D = get_parent().get_node("Player")
-
-func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_PAUSABLE
-	KeybindManager.prompt_changed.connect(_refresh)
-
-func _exit_tree() -> void:
-	InteractionFocus.idle_caption = ""
-	InteractionFocus.idle_keys = ""
 
 func _process(delta: float) -> void:
 	if SceneManager.is_world_input_blocked():
@@ -28,11 +15,7 @@ func _process(delta: float) -> void:
 		_tried.jump = true
 	if outdoors and Input.is_action_pressed("brake") and absf(rider.velocity.x) > 25.0:
 		_tried.brake = true
-	var next := _lesson(rider.position)
-	if next == _action:
-		return
-	_action = next
-	_refresh()
+	_offer(_lesson(rider.position))
 
 func _lesson(at: Vector2) -> String:
 	if not rider.is_on_floor():
@@ -57,15 +40,3 @@ func _lesson(at: Vector2) -> String:
 	if at.x >= 630 and at.x <= 831 and at.y < 515 and not GameManager.has_story_flag("first_village_chime"):
 		return "attack"
 	return ""
-
-func _refresh() -> void:
-	InteractionFocus.idle_caption = LABELS.get(_action, "")
-	if _action.is_empty():
-		InteractionFocus.idle_keys = ""
-	elif _action == "move":
-		InteractionFocus.idle_keys = "左摇杆" if KeybindManager.input_device() == "gamepad" else (
-			KeybindManager.get_prompt_text("move_left") + " / " + KeybindManager.get_prompt_text("move_right"))
-	elif _action == "brake" and KeybindManager.input_device() == "gamepad" and KeybindManager._extra_brake():
-		InteractionFocus.idle_keys = "RT"
-	else:
-		InteractionFocus.idle_keys = KeybindManager.get_prompt_text(_action)
