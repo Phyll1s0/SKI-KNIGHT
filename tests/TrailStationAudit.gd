@@ -255,6 +255,7 @@ func _test_ice_landing(map: Node2D, p: CharacterBody2D) -> void:
 	_expect(mount != null and mount.global_position.is_equal_approx(axle)
 		and not lift.global_position.is_equal_approx(start),
 		"the bracket stays on the cliff as the lift moves")
+	await _check_intake(map, p, ice)
 	await _check_return_across_ice(map, p, ice, ledge, first_edge)
 	var before := GameManager.player_hp
 	var boarded := false
@@ -418,6 +419,29 @@ func _test_reach(p: CharacterBody2D, note) -> void:
 	if note.has_open_panel(): _press_interact()
 
 
+func _check_intake(map: Node, rider: CharacterBody2D, ice: Node) -> void:
+	# Stay on the lower line. Braking after the lip should land the skier
+	# within reach of medicine, with the first pane still untouched.
+	var old_hp := GameManager.player_hp
+	GameManager.player_hp = 1
+	Input.action_press("brake")
+	rider.travel_rescue_passage(map.get_node("DefaultSpawn").global_position)
+	await _frames(20)
+	Input.action_release("brake")
+	Input.action_press("move_right")
+	for tick in 220:
+		await _frames(1)
+		if rider.global_position.x >= 925:
+			break
+	Input.action_release("move_right")
+	Input.action_press("brake")
+	await _frames(70)
+	_expect(rider.is_on_floor() and InteractionFocus.focused == map.get_node("SupplyPointEntrance")
+			and not ice._breaking and not ice._broken, "the intake leaves time to take medicine on solid ground")
+	Input.action_release("brake")
+	GameManager.player_hp = old_hp
+
+
 func _check_return_across_ice(map: Node, rider: CharacterBody2D, ice: Node, east: Vector2, west: Vector2) -> void:
 	# From the lower bridge a jump can rise through the medicine shelf.
 	# Leave a little time to turn before putting down the right edge.
@@ -425,7 +449,7 @@ func _check_return_across_ice(map: Node, rider: CharacterBody2D, ice: Node, east
 	var old_hp := GameManager.player_hp
 	GameManager.player_hp = 1
 	Input.action_press("brake")
-	rider.travel_rescue_passage(west + Vector2(-183, 65))
+	rider.travel_rescue_passage(Vector2(922, 995))
 	await _frames(40)
 	_expect(rider.is_on_floor() and rider.global_position.y > west.y + 64, "start below the kit")
 	_expect(not map.get_node("SupplyPointEntrance").signals_to(rider)
@@ -436,7 +460,7 @@ func _check_return_across_ice(map: Node, rider: CharacterBody2D, ice: Node, east
 	Input.action_press("move_right")
 	for tick in 65:
 		await _frames(1)
-		if rider.global_position.x >= west.x - 129:
+		if rider.global_position.x >= 976:
 			break
 	Input.action_release("move_right")
 	Input.action_release("jump")
