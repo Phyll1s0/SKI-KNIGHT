@@ -638,7 +638,7 @@ func _draw_survey(room: Dictionary, magnification: float) -> void:
 			var toe := offset + takeoff * scale
 			if pointed:
 				var at := toe + dir * 51.0 + Vector2.UP * absf(dir.x) * 32.0
-				markers.append({"anchor":at,"dir":dir,"kind":"focus","symbol":_marker_kind(edge),
+				markers.append({"anchor":at,"kind":"focus","symbol":_marker_kind(edge),
 					"toe":toe,"priority":90})
 				continue
 	markers.assign(markers.filter(func(m): return plot.has_point(m.anchor)))
@@ -668,7 +668,7 @@ func _draw_survey(room: Dictionary, magnification: float) -> void:
 		if mark.kind == "focus":
 			_map_canvas.draw_dashed_line(mark.toe,p,CHART.GOLD,2.3,5.0,true)
 			_map_canvas.draw_circle(mark.toe,4,CHART.GOLD,true,-1,true)
-			_draw_exit_focus(p,mark.symbol,mark.dir)
+			_draw_exit_focus(p,mark.symbol)
 			continue
 		if mark.kind=="player":
 			INK.rider(_map_canvas,p,_player_facing,1.6)
@@ -684,7 +684,7 @@ func _draw_survey(room: Dictionary, magnification: float) -> void:
 	_map_canvas.draw_string(_font,Vector2(45,43),room.name,HORIZONTAL_ALIGNMENT_LEFT,-1,23,CHART.GOLD)
 	if _active_filter == MapFilter.ALL:
 		var start := 75.0 + _font.get_string_size(room.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x
-		_prints.caption(_map_canvas, _font, room.id, Vector2(start, 42), offset, scale)
+		_prints.caption(_map_canvas, _font, room.id, Vector2(start, 42))
 
 func _register_mouth(at: Vector2, mark: Dictionary) -> void:
 	_mouth_links.append({"rect":Rect2(at-Vector2.ONE*22,Vector2.ONE*44),"room":mark.target,
@@ -755,22 +755,17 @@ func _draw_pair(blocked: Array[Rect2]) -> void:
 func _marker_kind(edge: Dictionary) -> String:
 	if _active_filter == MapFilter.ABILITY_GATE:
 		return "lock" if CHART.missing_skill(edge) else "skill"
-	return "exit"
+	return "portal"
 
-func _draw_exit_focus(at: Vector2, kind: String, direction: Vector2) -> void:
+func _draw_exit_focus(at: Vector2, kind: String) -> void:
 	_exit_pin = at
 	var gold := CHART.GOLD
 	var c := _map_canvas
 	c.draw_circle(at,16.5,CHART.ROCK,true,-1,true)
 	c.draw_arc(at,15.5,0,TAU,40,gold,2.2,true)
-	if kind == "exit":
-		var wing := direction.orthogonal()*5.2
-		c.draw_line(at-direction*8,at+direction*7,gold,2.6,true)
-		c.draw_polyline(PackedVector2Array([at+wing,at+direction*7,at-wing]),gold,2.7,true)
-	else:
-		c.draw_set_transform(at,0,Vector2.ONE*1.43)
-		INK.glyph(c,kind,Vector2.ZERO)
-		c.draw_set_transform(Vector2.ZERO)
+	c.draw_set_transform(at,0,Vector2.ONE*1.43)
+	INK.glyph(c,kind,Vector2.ZERO)
+	c.draw_set_transform(Vector2.ZERO)
 
 # Draw the actual pass between inked rooms. At the fog boundary, draw a
 # short outward bearing instead; only the bell can reveal the far outline.
@@ -795,7 +790,7 @@ func _point_exit(links: Array[Dictionary], taken: Array[Rect2]) -> void:
 			at += dir * (75.0 if absf(dir.x)>0.6 else 60.0)
 		_map_canvas.draw_dashed_line(from, at, CHART.GOLD, 3.2, 6, true)
 	var p := at.clamp(Vector2(19,19), _map_canvas.size - Vector2(19,19))
-	_draw_exit_focus(p, _marker_kind(edge), dir)
+	_draw_exit_focus(p, _marker_kind(edge))
 	taken.append(Rect2(p-Vector2(19,19),Vector2(38,38)))
 
 # Only fan out exits already inked on this visit. An undiscovered second

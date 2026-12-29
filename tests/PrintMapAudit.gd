@@ -161,7 +161,8 @@ func _history(scene: String, room: Dictionary, chart: Chart) -> void:
 		var rail: PackedVector2Array = plan.runs[i]
 		var boot: Vector2 = room.origin + rail[rail.size() / 2]
 		var active := chart.layers(id, boot, -room.origin, 1.0, plot).filter(func(s): return s.active)
-		_expect(active.size() == 1 and active[0].way == plan.ways[i], id + " wrong active tier")
+		_expect(active.size() == 1 and active[0].stroke[0].distance_to(rail[0]) < 2.0
+				and active[0].stroke[-1].distance_to(rail[-1]) < 2.0, id + " wrong active tier")
 		tiers += 1
 	GameManager.restore_chart({})
 	_expect(chart.known(id).is_empty() and not chart.center(id).is_finite(), id + " flag leaked into fog")

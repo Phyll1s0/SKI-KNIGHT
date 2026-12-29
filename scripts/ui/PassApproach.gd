@@ -99,15 +99,6 @@ static func paint(canvas: Control, view: Dictionary, survey, box: Rect2, facing:
 		_caption(canvas, village, GameManager.AREA_NAMES.EndingVillage, INK.FADED)
 		_caption(canvas, camp, "营地", INK.CABLE if view.lit else INK.PROFILE.SNOW)
 
-	var goal: float = limit if (view.lit and rider.x > view.camp - 95.0) or rider.x >= view.camp else view.camp
-	if (goal - rider.x) * scale > (44.0 if small else 117.0):
-		var cue := surface(edge, lerpf(rider.x, goal, 0.55))
-		var tip := origin + cue * scale - Vector2.DOWN * (10 if small else 26)
-		var r := 4.0 if small else 8.0
-		for step in 2:
-			var head := tip + Vector2.RIGHT * r * (1.5 * step - 0.75)
-			canvas.draw_polyline(PackedVector2Array([head + Vector2(-r, -r), head, head + Vector2(-r, r)]),
-				INK.CABLE, 2.0 if small else 3.5, true)
 	INK.rider(canvas, boot - Vector2.DOWN * (11 if small else 26), facing, 0.78 if small else 1.6)
 
 

@@ -37,25 +37,20 @@ func _run() -> void:
 		# Test the actual landing plan, including the two reversals below
 		# the drum and the split middle crossing on the last ridge.
 		for step: Array in SPURS[id][2]:
-			var facing: int = step[1]
-			if id == "heel_brake" and step[0] > 0:
-				facing *= -1
 			var rail: PackedVector2Array = room.parcel.runs[step[0]]
-			_ink(chart, scene, room, rail, facing)
+			_ink(chart, scene, room, rail)
 			var leg: Array = room.parcel.post.legs[step[0]]
-			_cut(chart, scene, room, rail, leg)
+			_runout(chart, scene, room, rail, leg)
 			ledges += 1
 		for side in book.routes.values():
 			if not side.has("switchback"):
 				continue
-			var turn: Dictionary = side.switchback
 			# Count physical decks. The first room has two names for one rail.
 			for deck in side.decks:
 				if not deck.get("switchback", false):
 					continue
 				var rail: PackedVector2Array = deck.surface
-				var bearing: int = turn.side if turn.down or rail == turn.recovery else -turn.side
-				_ink(chart, scene, side, rail, bearing)
+				_ink(chart, scene, side, rail)
 				bends += 1
 		await _visits(map, room, chart)
 	# Starting slightly before or past the mark once caused a false
@@ -119,7 +114,7 @@ func _knots(map, room: Dictionary) -> void:
 	GameManager.set_story_flag(service, false)
 
 
-func _ink(chart: Chart, scene: String, room: Dictionary, rail: PackedVector2Array, way: int) -> void:
+func _ink(chart: Chart, scene: String, room: Dictionary, rail: PackedVector2Array) -> void:
 	var foot: Vector2 = room.origin + Book.Land.foot(rail, (rail[0].x + rail[-1].x) * 0.5)
 	var id: String = room.id
 	GameManager.discover_room(scene, id)
@@ -129,7 +124,7 @@ func _ink(chart: Chart, scene: String, room: Dictionary, rail: PackedVector2Arra
 	for zoom in [0.0625, 0.28]:
 		var lines := chart.layers(id, foot, -foot * zoom, zoom, FRAME)
 		var lit := lines.filter(func(l): return l.active)
-		_expect(lit.size() == 1 and lit[0].way == way, id + " wrong shelf " + str(foot))
+		_expect(lit.size() == 1 and lit[0].stroke[0].x < 0 and lit[0].stroke[-1].x > 0, id + " wrong shelf " + str(foot))
 		var dark := chart.layers(id, Vector2.INF, -foot * zoom, zoom, FRAME)
 		_expect(not dark.any(func(l): return l.active), id + " highlighted while away")
 		for line in lines:
@@ -137,9 +132,9 @@ func _ink(chart: Chart, scene: String, room: Dictionary, rail: PackedVector2Arra
 				_expect(absf(point.x) <= GameManager.CHART_CELL.x * 3.01 * zoom, id + " ink crossed the fog")
 
 
-# A catch beyond either end is still snow. Only the travelled
-# segment carries the cut, even when viewed through a narrow window.
-func _cut(chart: Chart, scene: String, room: Dictionary, rail: PackedVector2Array, leg: Array) -> void:
+# A shelf should stay continuous underfoot through a reversal, including
+# both runouts when the rider is looking through a narrow window.
+func _runout(chart: Chart, scene: String, room: Dictionary, rail: PackedVector2Array, leg: Array) -> void:
 	var left := mini(leg[0], leg[1])
 	var right := maxi(leg[0], leg[1])
 	var mid := (left + right) * 0.5
@@ -151,11 +146,12 @@ func _cut(chart: Chart, scene: String, room: Dictionary, rail: PackedVector2Arra
 		if lit.size() != 1:
 			_fail(room.id + " no active ink underfoot")
 			continue
-		var at: float = lit[0].cut + x
-		if x == mid:
-			_expect(absf(at - mid) < 1, room.id + " lost travel bearing")
-		if is_finite(at):
-			_expect(at >= left and at <= right and absf(at - x) < 67, room.id + " arrow on runout")
+		var line: PackedVector2Array = lit[0].stroke
+		_expect(line[0].x >= -67 and line[0].x < -50 and line[-1].x > 50 and line[-1].x <= 67,
+				room.id + " broken or unclipped shelf at " + str(x))
+		for point in line:
+			var ground: Vector2 = room.origin + Book.Land.foot(rail, point.x + x)
+			_expect(absf(point.y + foot.y - ground.y) < 1.0, room.id + " ink left the surface")
 
 
 func _visit(map, room: Dictionary, point: Vector2) -> void:
@@ -222,7 +218,7 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 		chart.add_markers(icons, id, -foot, 1, Rect2(-24, -48, 48, 96), true)
 		_expect(icons.size() == 1 and icons[0].toe == Vector2.ZERO, id + " misplaced pin")
 	var runs := chart.layers(id, at, -at, 1, FRAME)
-	_expect(runs.any(func(r): return r.active) and not runs.any(func(r): return r.way), id + " kept sending back")
+	_expect(runs.filter(func(r): return r.active).size() == 1, id + " lost the rack floor after collection")
 	if id == "fire_slope":
 		for n in [2, 0]:
 			GameManager.set_story_flag("cross_slope_" + str(n))
