@@ -878,7 +878,7 @@ func _draw_full_map() -> void:
 	_overview.visible = not _rooms.is_empty() and (_paper.visible or _can_browse_atlas())
 	_overview.text = "返回" if _atlas.visible or _paper.visible else "全山"
 	_switch_view.visible = not (_atlas.visible or _paper.visible) and _active_filter == MapFilter.ALL and (
-		rooms.size() > 1 or (not rooms.is_empty() and not _underlay.is_empty()))
+		rooms.size() > 1 or (not _underlay.is_empty() and (not rooms.is_empty() or not _approach.is_empty())))
 	_switch_view.text = "区域" if _zoom >= SURVEY_ZOOM-0.001 else "雪道"
 	_locate.visible = _can_locate()
 	if _atlas.visible or _paper.visible: return
@@ -1146,7 +1146,10 @@ func _on_filter_changed(tab: int) -> void:
 		set_filter(tab)
 
 func _on_approach() -> bool:
-	return not _approach.is_empty() and _active_filter == MapFilter.ALL and _underlay.is_empty() \
+	# A bought outline covers the region. Until the first push, the closer
+	# view can still show the visible landing without awarding survey ink.
+	return not _approach.is_empty() and _active_filter == MapFilter.ALL \
+			and (_underlay.is_empty() or (_home.is_empty() and _zoom >= SURVEY_ZOOM - 0.001)) \
 			and _heading_for.is_empty() and not _arrival.is_finite() and _step.is_empty()
 
 func _can_locate() -> bool:
@@ -1173,8 +1176,9 @@ func _locate_rider() -> void:
 	set_filter(MapFilter.ALL)
 
 func _step_zoom(closer: bool, at := Vector2.INF) -> void:
-	var single := _on_approach() or (_active_filter == MapFilter.ALL and _underlay.is_empty() \
-			and get_discovered_room_count() < 2)
+	if closer and _home.is_empty() and _approach.is_empty():
+		return
+	var single := _active_filter == MapFilter.ALL and _underlay.is_empty() and get_discovered_room_count() < 2
 	var minimum := SURVEY_ZOOM if single else 1.0
 	if not closer and _zoom <= minimum + 0.001:
 		if _can_browse_atlas():
@@ -1183,7 +1187,7 @@ func _step_zoom(closer: bool, at := Vector2.INF) -> void:
 			_toggle_paper()
 		return
 	if _zoom < SURVEY_ZOOM - 0.001 or (not closer and is_equal_approx(_zoom, SURVEY_ZOOM)):
-		if at.is_finite() and not single:
+		if at.is_finite() and not single and not _home.is_empty():
 			_change_zoom(0.2 if closer else -0.2)
 		else:
 			_toggle_survey()

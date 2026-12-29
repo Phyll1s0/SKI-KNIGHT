@@ -41,6 +41,8 @@ func _run() -> void:
 		_expect(atlas._underlay.size() == Paper.APPROACH[zone].size() and atlas.get_discovered_room_count() == 0,
 			"early outline with no survey " + zone)
 		_check_span(rooms, atlas._underlay, zone)
+		if i == 0:
+			await _check_first_roll(atlas)
 		atlas.close_map()
 		GameManager.chart_ground(path, first, world.get_node("Player").global_position)
 		atlas.open_map()
@@ -102,8 +104,22 @@ func _run() -> void:
 	get_tree().quit(int(not failures.is_empty()))
 
 
-# Recall a visited, now inactive slope. The old foot of the bend no
-# longer goes anywhere; visiting it isn't a visit to the new high sill.
+func _check_first_roll(atlas: FullMap) -> void:
+	var tracks := GameManager.charted_tracks.duplicate(true)
+	_expect(not atlas._approach.is_empty() and not atlas._on_approach(), "village paper opens on the ridge")
+	await _press(KEY_EQUAL)
+	_expect(atlas._on_approach(), "zoom from uninked paper to the village slope")
+	await _press(JOY_BUTTON_RIGHT_SHOULDER, true)
+	_expect(not atlas._on_approach() and is_equal_approx(atlas._zoom, 1.0) and not atlas._paper.visible,
+			"return to the uninked ridge before turning the page")
+	atlas._step_zoom(true, Vector2(100, 120))
+	_expect(atlas._on_approach(), "one wheel notch reaches a real slope")
+	atlas._step_zoom(false, Vector2(100, 120))
+	_expect(not atlas._on_approach() and is_equal_approx(atlas._zoom, 1.0), "wheel returns to the ridge")
+	_expect(tracks == GameManager.charted_tracks and atlas.get_discovered_room_count() == 0,
+			"zooming a purchased sheet never records a trail")
+
+
 func _check_zoom_stack(atlas: FullMap) -> void:
 	await _press(KEY_MINUS)
 	_expect(atlas._atlas.visible, "zoom out to the mountain")
@@ -128,6 +144,8 @@ func _check_zoom_stack(atlas: FullMap) -> void:
 	_expect(atlas.is_open() and not atlas._atlas.visible and get_tree().paused, "the next back returns to the region")
 
 
+# Recall a visited, now inactive slope. The old foot of the bend no
+# longer goes anywhere; visiting it isn't a visit to the new high sill.
 func _check_retired_mouths(world, atlas: FullMap) -> void:
 	const LEGACY := {
 		"ForestPost": ["cave:23485:-8380", "cave:10975:-8473"],
