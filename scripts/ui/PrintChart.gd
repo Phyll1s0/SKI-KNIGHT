@@ -267,21 +267,8 @@ func layers(id: String, boot: Vector2, offset: Vector2, scale: float, clip: Rect
 		if offset.x + rail.left * scale > clip.end.x or offset.x + rail.right * scale < clip.position.x:
 			continue
 		for line in Profile.collect(rail.survey, offset, scale, clip, _scene, id):
-			lines.append({"stroke":line, "active":_underfoot(line, foot, scale)})
+			lines.append({"stroke":line, "active":Profile.underfoot(line, foot, scale)})
 	return lines
-
-
-# Test the clipped stroke, so a second patch beyond an unexplored gap
-# cannot identify itself as part of the skier's current shelf.
-static func _underfoot(line: PackedVector2Array, foot: Vector2, scale: float) -> bool:
-	if not foot.is_finite() or foot.x < line[0].x or foot.x > line[-1].x:
-		return false
-	for i in range(1, line.size()):
-		var a := line[i - 1]
-		var b := line[i]
-		if b.x >= foot.x:
-			return absf(foot.y - remap(foot.x, a.x, b.x, a.y, b.y)) < 9.0 * scale
-	return false
 
 
 func trace(canvas: Control, id: String, boot: Vector2, offset: Vector2, scale: float,
@@ -324,7 +311,7 @@ static func landing(trails: Array, foot: Vector2, scale: float, small: bool) -> 
 	for line: PackedVector2Array in trails:
 		if line[0].x > foot.x + radius or line[-1].x < foot.x - radius:
 			continue
-		if _underfoot(line, foot, scale):
+		if Profile.underfoot(line, foot, scale):
 			floor_line = line
 			continue
 		for i in range(1, line.size()):

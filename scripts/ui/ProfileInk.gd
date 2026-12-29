@@ -41,6 +41,19 @@ static func collect(
 	return _join(segments, minf(scale * 2.4, 1.25))
 
 
+# Test the clipped stroke, so a second patch beyond an unexplored gap
+# cannot identify itself as part of the skier's current shelf.
+static func underfoot(line: PackedVector2Array, foot: Vector2, scale: float) -> bool:
+	if not foot.is_finite() or foot.x < line[0].x or foot.x > line[-1].x:
+		return false
+	for i in range(1, line.size()):
+		var a := line[i - 1]
+		var b := line[i]
+		if b.x >= foot.x:
+			return absf(foot.y - remap(foot.x, a.x, b.x, a.y, b.y)) < 9.0 * scale
+	return false
+
+
 # At rest on a new slope, trace only the connected floor under the boots
 # inside the current camera. No upper terraces, tracks or rooms beyond it.
 static func footprint(survey, id: String, boot: Vector2, visible: Rect2) -> PackedVector2Array:

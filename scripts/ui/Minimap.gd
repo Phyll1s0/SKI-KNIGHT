@@ -311,9 +311,10 @@ func _overview() -> bool:
 	return true
 
 func _draw_discovered_room_map() -> void:
-	var approach := APPROACH.at(_map, _player, _survey)
+	var approach := APPROACH.at(_map, _player, _survey, _points)
 	var blank: bool = GameManager.charted_tracks.get(_scene_path, {}).is_empty()
-	if not approach.is_empty() and _step.is_empty() and (is_equal_approx(_minimap_scale, LOCAL_ZOOM) or blank):
+	if not approach.is_empty() and _step.is_empty() and _prints.known(GameManager.current_room_id).is_empty() \
+			and (is_equal_approx(_minimap_scale, LOCAL_ZOOM) or blank):
 		APPROACH.paint(draw_area, approach, _survey, PLOT, _get_player_facing(), true)
 		return
 	if blank:

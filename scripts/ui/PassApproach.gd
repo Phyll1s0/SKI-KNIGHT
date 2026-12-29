@@ -1,20 +1,23 @@
 extends RefCounted
-## The village door and first hearth are in sight from the same snowbank.
-## Show the approach in pencil until the rider earns permanent survey ink.
+## Trace the visible starting bank in pencil. Actual tracks go on top in ink.
+## The drawing has no effect on discoveries, visited sites or save points.
 
 const INK := preload("res://scripts/ui/TrailChartInk.gd")
 const PATH := "res://scenes/maps/TestMap.tscn"
 const YARD := "training_yard"
 
 
-static func at(map: Node, player: Node2D, survey) -> Dictionary:
+static func at(map: Node, player: Node2D, survey, sites: Array[Dictionary]) -> Dictionary:
 	if not is_instance_valid(map) or not is_instance_valid(player) or map.scene_file_path != GameManager.current_room_scene:
 		return {}
+	var scene := map.scene_file_path
+	var id := GameManager.current_room_id
+	var recorded: Dictionary = GameManager.charted_tracks.get(scene, {})
+	if recorded.size() > 1 or (not recorded.is_empty() and not recorded.has(id)) or recorded.get(id, {}).has("*"):
+		return {}
 	var here := player.global_position
-	if map.scene_file_path != PATH or GameManager.current_room_id != YARD:
-		var id := GameManager.current_room_id
-		if not player is CharacterBody2D or not player.is_on_floor() or id.is_empty() \
-				or not GameManager.charted_tracks.get(map.scene_file_path, {}).is_empty():
+	if scene != PATH or id != YARD:
+		if not player is CharacterBody2D or not player.is_on_floor() or id.is_empty():
 			return {}
 		var boot := here + Vector2.DOWN * 24.0
 		var camera := player.get_canvas_transform().affine_inverse() * player.get_viewport_rect()
@@ -22,10 +25,12 @@ static func at(map: Node, player: Node2D, survey) -> Dictionary:
 		var snow := INK.PROFILE.footprint(survey, id, boot, window)
 		if snow.size() < 2 or snow[-1].x - snow[0].x < 16.0:
 			return {}
-		return {"edge": snow, "here": here, "landing": GameManager.current_room_name}
-	var recorded: Dictionary = GameManager.charted_tracks.get(PATH, {})
-	if recorded.size() > 1 or (not recorded.is_empty() and not recorded.has(YARD)) or recorded.get(YARD, {}).has("*"):
-		return {}
+		var fixtures := _in_sight(sites, id, snow)
+		_fences(map, snow, fixtures)
+		if not recorded.is_empty() and not _first_bank(scene, id, here, sites, fixtures, survey):
+			return {}
+		return {"edge": snow, "here": here, "landing": GameManager.current_room_name,
+				"fixtures": fixtures, "scene": scene, "id": id}
 	var ground := map.get_node("GroundLeft/Shape") as CollisionPolygon2D
 	var gate := map.get_node("VillageRoad/VillageGate") as Sprite2D
 	var camp := map.get_node("SavePoint1") as Node2D
@@ -38,6 +43,129 @@ static func at(map: Node, player: Node2D, survey) -> Dictionary:
 	var lit := GameManager.respawn_scene == PATH and is_equal_approx(GameManager.respawn_position.x, camp.global_position.x)
 	return {"edge": edge, "gate": gate, "village": gate.global_position.x,
 		"post": post, "camp": camp.global_position.x, "here": here, "lit": lit}
+
+
+# Once a second feature is known, give the ordinary chart its controls back.
+# A piece of cable through a fog cell is not yet a working lift.
+static func _first_bank(scene: String, id: String, here: Vector2, sites: Array[Dictionary],
+		fixtures: Array[Dictionary], survey) -> bool:
+	if fixtures.is_empty() or not sites.any(func(site):
+		return site.room == id and is_instance_valid(site.node) and site.node.name in [&"Door_west", &"PortalBack"]):
+		return false
+	for key in GameManager.sighted_places.get(scene, {}):
+		if not fixtures.any(func(f): return f.key == key):
+			return false
+	if not survey.known_winches(scene, id).is_empty():
+		return false
+	for launch in survey.drafts:
+		if survey.known_launch(scene, launch).is_finite():
+			return false
+	for run in survey.inked_runs(scene, id):
+		if run[2]:
+			continue
+		if maxf(absf(run[0].x - here.x), absf(run[1].x - here.x)) > 680.0:
+			return false
+	return true
+
+
+# A locked chapter gate may be closer than the first hearth. It is a
+# visible obstruction, not a new point of interest on the survey.
+static func _fences(map: Node, snow: PackedVector2Array, marks: Array[Dictionary]) -> void:
+	for gate in map.get_tree().get_nodes_in_group(&"ability_gate"):
+		if not map.is_ancestor_of(gate) or gate.is_gate_open():
+			continue
+		var at: Vector2 = gate.global_position
+		if at.x < snow[0].x or at.x > snow[-1].x:
+			continue
+		var foot := surface(snow, at.x)
+		if absf(foot.y - at.y) > gate.gate_height * 0.5 + 8.0:
+			continue
+		var fence := gate.get_node_or_null("TimberSeal") as Sprite2D
+		if is_instance_valid(fence) and fence.is_visible_in_tree() and fence.texture:
+			marks.append({"toe":foot, "kind":"fence", "key":"", "title":"", "sheet":fence.texture,
+					"crop":_crop(fence), "flip":false, "lit":false})
+
+
+static func _crop(prop: Sprite2D) -> Rect2:
+	if prop.region_enabled:
+		return prop.region_rect
+	var frame := prop.texture.get_size() / Vector2(prop.hframes, prop.vframes)
+	return Rect2(Vector2(prop.frame_coords) * frame, frame)
+
+
+# Only draw the furniture on this continuous, camera-clipped span.
+static func _in_sight(sites: Array[Dictionary], id: String, snow: PackedVector2Array) -> Array[Dictionary]:
+	var marks: Array[Dictionary] = []
+	for site in sites:
+		if site.room != id or not is_instance_valid(site.node) or not site.node.is_visible_in_tree():
+			continue
+		var point: Vector2 = site.pos
+		if point.x < snow[0].x or point.x > snow[-1].x:
+			continue
+		var foot := surface(snow, point.x)
+		if absf(foot.y - point.y) > 8.0:
+			continue
+		var door: Node2D = site.node
+		var title := ""
+		var sheet: Texture2D
+		var crop: Rect2
+		var flip := false
+		var lit := false
+		if door.name == &"Door_west":
+			var arch := door.get_node_or_null("RecessedMouth/Lintel") as Polygon2D
+			if not is_instance_valid(arch) or not arch.is_visible_in_tree() or arch.uv.is_empty():
+				continue
+			title = door.connection.name
+			sheet = arch.texture
+			crop = Rect2(arch.uv[0], arch.uv[-1] - arch.uv[0])
+		else:
+			if door.name == &"PortalBack":
+				title = door.destination_hint()
+				if title.is_empty(): continue
+			elif site.kind == "savepoint":
+				title = "营地"
+				lit = GameManager.respawn_scene == GameManager.current_room_scene \
+						and is_equal_approx(GameManager.respawn_position.x, point.x)
+			elif site.kind != "shop":
+				continue
+			var prop := door.get_node_or_null("TrailProp") as Sprite2D
+			if not is_instance_valid(prop) or not prop.is_visible_in_tree() or not prop.texture:
+				continue
+			sheet = prop.texture
+			flip = prop.flip_h != (prop.global_transform.x.x < 0.0)
+			crop = _crop(prop)
+		if sheet and crop.has_area():
+			marks.append({"toe":foot, "kind":site.kind, "title":title, "sheet":sheet,
+					"crop":crop, "key":site.key, "flip":flip, "lit":lit})
+	return marks
+
+
+static func _landmarks(canvas: Control, marks: Array[Dictionary], origin: Vector2, scale: float,
+		box: Rect2, boot: Vector2, small: bool) -> void:
+	for mark in marks:
+		var foot: Vector2 = origin + mark.toe * scale
+		var width := 28.0 if small else 104.0
+		if mark.kind == "fence":
+			width = 14.0 if small else 56.0
+		var crop: Rect2 = mark.crop
+		var size := crop.size * (width / maxf(crop.size.x, crop.size.y))
+		if mark.kind == "fence":
+			size.y *= 1.65
+		var frame := Rect2(foot - size * Vector2(0.50, 0.96), size)
+		if not box.encloses(frame):
+			continue
+		if mark.flip:
+			frame.size.x *= -1
+		var fade := smoothstep(width * 0.30, width * 0.68, absf(boot.x - foot.x))
+		var opacity := 1.0 if mark.kind == "fence" else lerpf(0.32, 1.0, fade)
+		canvas.draw_texture_rect_region(mark.sheet, frame, crop, Color(1.0, 1.0, 1.0, opacity))
+		if mark.lit:
+			var badge: Rect2 = INK.EMBLEMS.savepoint
+			var flame := badge.size * ((14.0 if small else 37.0) / badge.size.y)
+			var lamp := foot - Vector2(flame.x * 0.5, size.y + flame.y)
+			canvas.draw_texture_rect_region(INK.SITES, Rect2(lamp, flame), badge)
+		if not small and not mark.title.is_empty():
+			_caption(canvas, foot, mark.title, INK.CABLE if mark.lit else INK.FADED)
 
 
 static func surface(edge: PackedVector2Array, x: float) -> Vector2:
@@ -60,7 +188,9 @@ static func _end(view: Dictionary) -> float:
 static func _span(view: Dictionary) -> float:
 	var length: float = _end(view) - view.edge[0].x
 	# Don't magnify a short platform to the width of a whole valley.
-	return maxf(length, 1320.0) if view.has("landing") else length
+	if not view.has("landing"):
+		return length
+	return maxf(length, 990.0 if not view.fixtures.is_empty() else 1320.0)
 
 
 static func limit_pan(view: Dictionary, width: float, zoom: float, pan: Vector2) -> Vector2:
@@ -100,11 +230,17 @@ static func paint(canvas: Control, view: Dictionary, survey, box: Rect2, facing:
 	canvas.draw_polyline(ice, Color("#85b0c3"), 2.0 if small else 4.0, true)
 	var boot := origin + (rider + Vector2.DOWN * 24.0) * scale
 	if view.has("landing"):
+		if GameManager.chart_has_room(view.scene, view.id):
+			# Cells can graze the next shelf before the rider has even left
+			# camp. Only darken the run this approach actually stands on.
+			var ink := INK.PROFILE.collect(survey, origin, scale, box, view.scene, view.id)
+			INK.PROFILE.snowline(canvas, ink.filter(func(line):
+				return INK.PROFILE.underfoot(line, boot, scale)), small)
+		_landmarks(canvas, view.fixtures, origin, scale, box, boot, small)
 		INK.rider(canvas, boot - Vector2.DOWN * (11 if small else 26), facing, 0.78 if small else 1.6)
 		return
-	var ink := INK.PROFILE.collect(survey, origin, scale, box, PATH, YARD)
-	INK.PROFILE.snowline(canvas, ink, small)
 
+	INK.PROFILE.snowline(canvas, INK.PROFILE.collect(survey, origin, scale, box, PATH, YARD), small)
 	var village := origin + surface(edge, view.village) * scale
 	var camp := origin + surface(edge, view.camp) * scale
 	var gate: Sprite2D = view.gate

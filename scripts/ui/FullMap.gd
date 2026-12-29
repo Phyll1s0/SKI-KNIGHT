@@ -531,7 +531,7 @@ func _collect_map_data() -> void:
 			_player_position = node.global_position
 			_player_grounded = node is CharacterBody2D and node.is_on_floor()
 			_has_player = true
-			_approach = APPROACH.at(scene, node, _survey)
+			_approach = APPROACH.at(scene, node, _survey, _sites)
 			break
 	FOLIO.INK.set_title(_title_label, _get_area_display_name(scene))
 
@@ -614,6 +614,17 @@ func _local_job() -> bool:
 func _survey_view(center: Vector2, zoom: float) -> Transform2D:
 	var size := _map_canvas.size.max(Vector2.ONE)
 	var base := size.x / 3280.0
+	# As the first landmarks leave the camera, keep the earned bank readable.
+	# Ease out to the usual framing as the line grows in either direction.
+	if _active_filter == MapFilter.ALL and _has_player and _selected_room_id == _home \
+			and not _arrival.is_finite() and _underlay.is_empty() and _step.is_empty() \
+			and not _home.is_empty() and GameManager.charted_tracks.get(_scene_path, {}).size() == 1 \
+			and not GameManager.charted_tracks[_scene_path].get(_home, {}).has("*"):
+		var reach := Vector2(620, 1)
+		for run in _survey.inked_runs(_scene_path, _home):
+			if not run[2]:
+				reach = reach.max((run[0] - center).abs()).max((run[1] - center).abs())
+		base = maxf(base, minf(size.x * 0.43 / reach.x, size.y * 0.38 / reach.y))
 	var scale := base * maxf(zoom / SURVEY_ZOOM, 1.0)
 	if _local_job():
 		var boot := _player_position + Vector2.DOWN * 24
@@ -1189,7 +1200,8 @@ func _on_approach() -> bool:
 	# A bought outline covers the region. Until the first push, the closer
 	# view can still show the visible landing without awarding survey ink.
 	return not _approach.is_empty() and _active_filter == MapFilter.ALL \
-			and (_underlay.is_empty() or (_home.is_empty() and _zoom >= SURVEY_ZOOM - 0.001)) \
+			and (_underlay.is_empty() or (_zoom >= SURVEY_ZOOM - 0.001 and (_home.is_empty() or _approach.has("landing")))) \
+			and (_home.is_empty() or (_selected_room_id == _home and _prints.known(_home).is_empty())) \
 			and _heading_for.is_empty() and not _arrival.is_finite() and _step.is_empty()
 
 func _can_locate() -> bool:

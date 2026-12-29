@@ -154,6 +154,10 @@ func _passage_hint(player: Node2D) -> String:
 			if portal and hint.is_empty():
 				if player is CharacterBody2D and absf(player.velocity.x) > 210.0:
 					continue
+				# A chapter starts within speaking distance of its way back.
+				# Don't announce the last mountain while looking up the new one.
+				if mouth.name == &"PortalBack" and player.get("_facing") == 1:
+					continue
 				hint = mouth.destination_hint()
 				if hint.is_empty():
 					continue
