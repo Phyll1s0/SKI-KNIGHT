@@ -53,6 +53,18 @@ func _run() -> void:
 				_ink(chart, scene, side, rail)
 				bends += 1
 		await _visits(map, room, chart)
+	# Check the first two westbound turns with a shorter key press too.
+	standing_hold = 18
+	for id in ["lamp_oil", "cloud_spokes"]:
+		_hold([])
+		SaveSystem.apply_progress(clean.duplicate(true))
+		var area: String = SPURS[id][0]
+		var book: Book = load("res://scripts/patrol/%sBook.gd" % Journey.BOOKS[area]).new()
+		var room: Dictionary = book.routes[id]
+		label = id + " short hold"
+		if await _approach_parcel(area, room, SPURS[id], Post.PARCELS[id]):
+			await _check_bank(book, room)
+	standing_hold = 30
 	# Starting slightly before or past the mark once caused a false
 	# landing on the middle shelf, well before the second real drop.
 	var sent := 0
@@ -73,6 +85,42 @@ func _run() -> void:
 	if failures.is_empty():
 		print("PARCEL_MAP_AUDIT_OK ledges=", ledges, " switchbacks=", bends, " racks=", stations, " jobs=", marks, " knots=", knots, " drum_runs=", sent)
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+
+func _check_bank(book: Book, room: Dictionary) -> void:
+	# Old checkpoints and dropped gear must still land on the two shelves,
+	# with the skis above the one-way surface instead of beneath it.
+	var former := [Vector2(2720, 667), Vector2(2620, 532)] if room.id == "lamp_oil" else [
+			Vector2(20630, 792), Vector2(20540, 652)]
+	for i in former.size():
+		var saved: Vector2 = room.origin + former[i] - BOOTS
+		var gap: float = room.origin.y + Book.Land.foot(room.parcel.runs[i], former[i].x).y - saved.y
+		_expect(book.settle_position(saved) == saved and gap >= 20 and gap < 80,
+				label + " old berth slipped through shelf " + str(i))
+	# Entering at this offset puts the skis on a shallow joint at full
+	# speed. Never accept a lower floor as a successful traverse.
+	var rail: PackedVector2Array = room.parcel.runs[1]
+	var right := rail[-1].x - 56.5
+	_hold([KEY_S])
+	await _visit(rider.get_parent(), room, Book.Land.foot(rail, right))
+	await _frames(8)
+	var health := GameManager.player_hp
+	# Allow a second to start, then an average of 300 px/s uphill.
+	var limit := ceili((1.0 + (right - rail[0].x) / 300.0) * Engine.physics_ticks_per_second)
+	_hold([KEY_A])
+	for tick in limit:
+		await _frames(1)
+		var foot: Vector2 = rider.global_position + BOOTS - room.origin
+		if foot.y > Book.Land.foot(rail, foot.x).y + 8:
+			_hold([KEY_S])
+			_fail(label + " fell through the return at " + str(foot))
+			return
+		if foot.x <= rail[0].x + 38:
+			_hold([KEY_S])
+			_expect(GameManager.player_hp == health, label + " lost health on the return")
+			return
+	_hold([KEY_S])
+	_fail(label + " failed to cross the return bank")
 
 
 # Use the independent riding script for the bearing and takeoff.

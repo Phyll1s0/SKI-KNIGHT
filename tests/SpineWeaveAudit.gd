@@ -27,6 +27,7 @@ var denied := 0
 var free_returns := 0
 var branches := 0
 var glides := 0
+var standing_hold := 30
 
 
 func _run() -> void:
@@ -262,7 +263,7 @@ func _jump_onto(rail: PackedVector2Array, way: int) -> bool:
 		return _miss("no standing takeoff from " + str(start))
 	_hold([steer, KEY_SPACE])
 	for tick in 100:
-		if tick == 30:
+		if tick == standing_hold:
 			_hold([steer])
 		await _frames(1)
 		if not rider.is_on_floor():
