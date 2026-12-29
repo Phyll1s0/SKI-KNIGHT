@@ -2,6 +2,8 @@ extends Sprite2D
 
 # Bearings in painted pixels, independent of scale or the slope of the bench.
 const SHEET := preload("res://assets/generated/foregrounds/alpine_instruments.webp")
+const Land := preload("res://scripts/patrol/Relief.gd")
+const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 const Lantern := preload("res://scripts/patrol/LastLantern.gd")
 const WINDOWS := [Lantern.MILE, Lantern.LAKE, Lantern.HOME]
 const FIRST_LIGHT := 0.84
@@ -14,6 +16,14 @@ const COPPER := Rect2(135, 522, 106, 470)
 const BLUE := Rect2(275, 522, 106, 470)
 const SAIL := Rect2(525, 530, 475, 455)
 const LUNAR := Rect2(1037, 523, 466, 470)
+# Give a place its name only when the player could point to it on the map.
+# Each line follows the same input as its moving sail or clock hand.
+const ORIGINS := {
+	"night_baton": ["ForestPost", "racer_gate", "听铃屋系铃", "邮路的铃", "邮铃"],
+	"twin_vanes": ["WindAbbey", "wind_mill", "风门阶合帆", "修院的风", "两股风"],
+	"tidal_clock": ["RimeWorks", "hour_house", "落砂站调钟", "冰川的潮钟", "潮钟"],
+	"ore_shift": ["ChimeFault", "last_cart", "末班车台卸车", "井下的矿车", "矿车"],
+}
 const COLD := Color("#68778d")
 const WARM := Color(1.27, 1.15, 0.98)
 
@@ -81,7 +91,69 @@ func _ready() -> void:
 		optical.set_shader_parameter("valley", preload("res://assets/generated/backgrounds/foothill_homes.webp"))
 		moon.material = optical
 		pieces.append(moon)
+	if key in ["summit_post_wind", "summit_ore_clock"]:
+		_fit_pier()
 	refresh(true)
+
+
+# The wide twin rotors and the clock need a level axle on a steep bank.
+# Keep the original interaction point. Cut the pier along the occupied
+# surface, including the grade breaks under the machine's full footprint.
+func _fit_pier() -> void:
+	var bench := get_parent() as Node2D
+	var bed: PackedVector2Array = bench.get_parent()._support(bench.position)
+	var half := ceilf(region_rect.size.x * scale.x * 0.5)
+	var left := bench.position.x - half
+	var right := bench.position.x + half
+	var rim := PackedVector2Array([Land.foot(bed, left)])
+	for p in bed:
+		if p.x > left and p.x < right:
+			rim.append(p)
+	rim.append(Land.foot(bed, right))
+	var top := rim[0].y
+	for p in rim:
+		top = minf(top, p.y)
+	top -= 14.0
+	rotation = -bench.rotation
+	position = bench.transform.affine_inverse() * Vector2(bench.position.x, top)
+	var pier := Polygon2D.new()
+	pier.name = "Pier"
+	pier.texture = Span.PIERS
+	pier.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	pier.z_index = -1
+	pier.scale = Vector2.ONE / scale
+	# The moon gallery has a stone cornice. The ore clock keeps its rivets.
+	var origin := Vector2(1227, 750) if key == "summit_post_wind" else Vector2(842, 669)
+	var ratio := 228.0 / (2.0 * half)
+	var points := PackedVector2Array([Vector2(-half, 0)])
+	for p in rim:
+		points.append(p - Vector2(bench.position.x, top - Land.SINK))
+	points.append(Vector2(half, 0))
+	var pixels := PackedVector2Array()
+	for p in points:
+		pixels.append(origin + (p + Vector2(half, 0)) * ratio)
+	pier.polygon = points
+	pier.uv = pixels
+	add_child(pier)
+
+
+func waiting_for() -> String:
+	if key not in ["summit_post_wind", "summit_ore_clock"]:
+		return ""
+	var parts := ["左帆", "右帆"] if key == "summit_post_wind" else ["铜针", "蓝针"]
+	var missing := PackedStringArray()
+	for i in 2:
+		var flag: String = get_parent().data.requires[i]
+		if GameManager.has_story_flag(flag):
+			continue
+		var source: Array = ORIGINS[flag]
+		var clue: String = source[4]
+		if GameManager.can_mark(source[0], source[1]):
+			clue = source[2]
+		elif GameManager.can_mark(source[0]):
+			clue = source[3]
+		missing.append(parts[i] + "等" + clue)
+	return "" if missing.is_empty() else "，".join(missing) + "。"
 
 
 func refresh(initial := false) -> void:
