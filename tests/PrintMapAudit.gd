@@ -8,6 +8,7 @@ const EXTRA := {KEY_TAB:JOY_BUTTON_RIGHT_STICK, KEY_EQUAL:JOY_BUTTON_LEFT_SHOULD
 		KEY_MINUS:JOY_BUTTON_RIGHT_SHOULDER}
 var cases := 0
 var tiers := 0
+var spur_tiers := 0
 var below := 0
 var returns := 0
 
@@ -70,14 +71,15 @@ func _run() -> void:
 			below += 1
 			if point == "seat":
 				_history(map.scene_file_path, room, chart)
+				_side_roads(map.scene_file_path, book, chart)
 	_hold([])
 	_expect(print_contacts == 21 and print_stops == 10 and below == 10 and cases == 160
-			and tiers == 19 and returns == 1, "incomplete map coverage")
+			and tiers == 19 and spur_tiers == 34 and returns == 1, "incomplete map coverage")
 	for problem in failures:
 		print("PRINT_MAP_FAIL ", problem)
 	if failures.is_empty():
 		print("PRINT_MAP_AUDIT_OK landings=", print_contacts, " visits=", print_stops,
-				" below=", below, " states=", cases, " tiers=", tiers, " returns=", returns)
+				" below=", below, " states=", cases, " tiers=", tiers, " spurs=", spur_tiers, " returns=", returns)
 	get_tree().quit(int(not failures.is_empty()))
 
 
@@ -176,6 +178,24 @@ func _history(scene: String, room: Dictionary, chart: Chart) -> void:
 	GameManager.chart_ground(scene, id, room.origin + plan.runs[0][-2])
 	var parts := chart.layers(id, left, -room.origin, 1.0, plot)
 	_expect(parts.size() >= 2 and parts.filter(func(s): return s.active).size() == 1, id + " ink across a gap")
+
+
+func _side_roads(scene: String, book: Book, chart: Chart) -> void:
+	for room: Dictionary in book.routes.values():
+		if not room.has("fold"):
+			continue
+		var plot := Rect2(Vector2.ZERO, room.rect.size)
+		GameManager.discover_room(scene, room.id)
+		_expect(chart.layers(room.id, Vector2.INF, -room.origin, 1.0, plot).is_empty(), room.id + " unseen shelf")
+		for rail: PackedVector2Array in room.fold.runs:
+			var x := lerpf(rail[0].x, rail[-1].x, 0.5)
+			var foot: Vector2 = room.origin + Book.Land.foot(rail, x)
+			GameManager.chart_ground(scene, room.id, foot)
+			var layers := chart.layers(room.id, foot, -room.origin, 1.0, plot)
+			var lit := layers.filter(func(s): return s.active)
+			_expect(lit.size() == 1 and lit[0].stroke[0].x >= rail[0].x - 0.1
+					and lit[0].stroke[-1].x <= rail[-1].x + 0.1, room.id + " lit across a gap")
+			spur_tiers += 1
 
 
 func _check_boot_position(pocket, foot: Vector2, where: String) -> void:

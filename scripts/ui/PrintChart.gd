@@ -55,6 +55,8 @@ func collect(map: Node) -> void:
 			if slip.has("cart"):
 				_register(slip.cart)
 			_trace_runs(room, room.parcel.runs)
+		elif room.has("fold"):
+			_trace_runs(room, room.fold.runs)
 		elif room.has("switchback"):
 			var turn: Dictionary = room.switchback
 			var runs := []
