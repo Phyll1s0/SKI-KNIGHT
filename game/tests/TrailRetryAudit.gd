@@ -132,25 +132,17 @@ func _options() -> void:
 	var keys = menu.get_node("KeybindSettings")
 	keys.open_panel()
 	await _frames(4)
-	_check_input_panel(keys, controls)
+	await _check_input_panel(keys, controls)
+	await _check_capture(keys)
 	await _remap(keys)
-	keys.close_panel()
+	_menu_key(KEY_ESCAPE)
+	_expect(not keys.visible, "escape closes the keyboard page")
 	var restored := get_viewport().gui_get_focus_owner()
 	_expect(restored is Button and restored.text == "按键设置", "restore keybind focus")
 	var pad = menu.get_node("GamepadSettings")
 	pad.open_panel()
 	await _frames(4)
-	_check_input_panel(pad, controls)
-	var mappings: ScrollContainer = pad.mapping_list.get_parent()
-	_expect(not mappings.get_v_scroll_bar().visible and not mappings.get_h_scroll_bar().visible,
-			"all gamepad actions fit on one page")
-	_expect(pad.mapping_list.columns == 2 and pad.mapping_list.get_child_count() == KeybindManager.ACTIONS.size()+1,
-		"stick plus all remappable actions fit in two columns")
-	var pack_row := false
-	for row in pad.mapping_list.get_children():
-		if row.get_child(0).text == "背包":
-			pack_row = row.get_child(1).text == "左扳机 LT" and mappings.get_global_rect().encloses(row.get_global_rect())
-	_expect(pack_row, "the default backpack trigger is visible without scrolling")
+	await _check_input_panel(pad, controls, true)
 	var initial: float = pad.sensitivity_slider.value
 	pad.sensitivity_slider.value = 0.91
 	pad.sensitivity_slider.drag_ended.emit(true)
@@ -161,7 +153,8 @@ func _options() -> void:
 	_pad(JOY_BUTTON_DPAD_LEFT,false)
 	_expect(is_equal_approx(pad.sensitivity_slider.value,0.86), "one pad step is five percent")
 	pad.sensitivity_slider.value = initial
-	pad.close_panel()
+	_menu_pad(JOY_BUTTON_B)
+	_expect(not pad.visible, "B closes the gamepad page")
 	_expect(get_tree().paused and menu.get_node("Controls").is_ancestor_of(get_viewport().gui_get_focus_owner()),"return to options, still paused")
 	menu.get_node("Controls").back.emit()
 	_expect(menu.get_node("VBox/SettingsBtn").has_focus(),"back returns to settings")
@@ -209,6 +202,8 @@ func _remap(keys) -> void:
 	_pad(JOY_BUTTON_X,false)
 	_expect(KeybindManager.get_gamepad_text("jump") == "手柄 X" and KeybindManager.get_gamepad_text("attack") == "手柄 A",
 		"swap occupied face buttons")
+	_menu_pad(JOY_BUTTON_RIGHT_SHOULDER)
+	_expect(keys._buttons.attack.has_focus(), "shoulder turns the page when not capturing")
 	keys._buttons.attack.pressed.emit()
 	await _frames(2)
 	for axis in [JOY_AXIS_LEFT_X, JOY_AXIS_TRIGGER_LEFT]:
@@ -269,15 +264,91 @@ func _reconnect_triggers(left: InputEventJoypadMotion, right: InputEventJoypadMo
 		KeybindManager.fresh_press(press)
 
 
-func _check_input_panel(dialog: Control, options: Control) -> void:
+func _menu_key(code: Key) -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.pressed = pressed
+		get_viewport().push_input(event)
+
+func _menu_pad(index: JoyButton) -> void:
+	_pad(index, true)
+	_pad(index, false)
+
+func _check_input_panel(dialog, options: Control, guide := false) -> void:
 	var ink := preload("res://scripts/ui/SummitUI.gd")
-	var panel: Panel = dialog.get_node("Overlay/Panel")
-	var title: Label = panel.get_node("VBox/Title")
-	var footer: HBoxContainer = panel.get_node("VBox/Footer")
-	var inside := panel.get_global_rect().grow(-16)
-	_expect(inside.encloses(title.get_global_rect()) and inside.encloses(footer.get_global_rect()), "dialog insets: " + title.text)
-	_expect(title.get_theme_font("font") == ink.BRUSH_FACE and title.get_theme_font_size("font_size") == 38, "dialog heading: " + title.text)
-	_expect(options.first.get_focus_mode_with_override() == Control.FOCUS_NONE, "focus stays in " + title.text)
+	var inside: Rect2 = dialog.leaf.get_global_rect().grow(-16)
+	_expect(get_viewport().get_visible_rect().encloses(dialog.leaf.get_global_rect()), "whole input guide fits in the viewport")
+	var emphasis := dialog.heading.get_theme_font("font") as FontVariation
+	_expect(emphasis and emphasis.base_font == ink.PRINT_FACE and emphasis.variation_embolden > 0
+			and dialog.binding.get_theme_font("font") == emphasis and dialog.heading.get_theme_font_size("font_size") >= 40,
+			"clear print heading and current binding for input settings")
+	_expect(options.first.get_focus_mode_with_override() == Control.FOCUS_NONE, "focus stays in input settings")
+	if guide:
+		_expect(dialog.sensitivity_slider.has_focus() and dialog.binding.text.ends_with("%")
+				and "左摇杆" in dialog.hint_label.text, "stick movement and sensitivity are visible on entry")
+		_menu_pad(JOY_BUTTON_LEFT_SHOULDER)
+		_menu_pad(JOY_BUTTON_RIGHT_SHOULDER)
+		_menu_pad(JOY_BUTTON_DPAD_DOWN)
+	else:
+		_menu_key(KEY_LEFT)
+		_menu_key(KEY_RIGHT)
+	var seen := {}
+	for group in dialog.GROUPS.size():
+		await _frames(1)
+		_expect(dialog.page == group, "both page directions work")
+		var count := 0
+		for i in KeybindManager.ACTIONS.size():
+			var button := get_viewport().gui_get_focus_owner() as Button
+			if button not in dialog._buttons.values(): break
+			var action: String = dialog._buttons.find_key(button)
+			_expect(not seen.has(action) and button.is_visible_in_tree() and button.text == KeybindManager.get_action_label(action),
+					"reading order reaches " + action)
+			var expected := KeybindManager.get_gamepad_text(action).trim_prefix("手柄 ") if guide else KeybindManager.get_display_text(action)
+			_expect(dialog.selected == action and dialog.binding.text == expected, "current device shows " + action)
+			if guide and action == "open_pack":
+				_expect(expected == "左扳机 LT", "backpack defaults to the left trigger")
+			for text in [button, dialog.binding, dialog.device, dialog.hint_label, dialog.heading, dialog.page_number, dialog.reset, dialog.back]:
+				_expect(text.is_visible_in_tree() and inside.encloses(text.get_global_rect())
+						and text.get_theme_font("font") in [ink.PRINT_FACE, emphasis] and text.get_theme_font_size("font_size") >= 28,
+						"readable inside the guide " + text.text)
+			seen[action] = true
+			count += 1
+			if guide: _menu_pad(JOY_BUTTON_DPAD_DOWN)
+			else: _menu_key(KEY_DOWN)
+		_expect(count > 0 and count <= 4 and dialog.reset.has_focus(), "a short action list leads to the footer")
+		if guide: _menu_pad(JOY_BUTTON_RIGHT_SHOULDER)
+		else: _menu_key(KEY_PAGEDOWN)
+	for entry in KeybindManager.get_actions():
+		_expect(seen.has(entry.action), "reachable input action " + entry.action)
+	_expect(dialog.page == 0, "pages wrap back to the start")
+
+func _check_capture(keys) -> void:
+	_menu_key(KEY_DOWN)
+	_menu_key(KEY_DOWN)
+	_menu_key(KEY_ENTER)
+	await _frames(2)
+	_menu_key(KEY_D)
+	_expect(keys._listening_action == "jump" and "向右移动" in keys.hint_label.text
+			and KeybindManager.get_primary_keycode("jump") == KEY_SPACE, "reject an occupied key without leaving capture")
+	_menu_key(KEY_ESCAPE)
+	_expect(keys._listening_action.is_empty() and keys._buttons.jump.has_focus(), "escape returns to the same action")
+	_menu_pad(JOY_BUTTON_A)
+	await _frames(2)
+	_menu_pad(JOY_BUTTON_RIGHT_SHOULDER)
+	_expect(keys.page == 0 and keys.binding.text == "右肩键" and KeybindManager.get_gamepad_text("minimap_zoom_out") == "手柄 A",
+			"capturing a shoulder swaps actions without turning the page")
+	_menu_key(KEY_ENTER)
+	await _frames(2)
+	_menu_key(KEY_BACKSPACE)
+	_expect(KeybindManager.get_gamepad_text("jump") == "手柄 A" and KeybindManager.get_gamepad_text("minimap_zoom_out") == "右肩键",
+			"backspace restores the displaced shoulder")
+	if Input.get_connected_joypads().is_empty():
+		_menu_pad(JOY_BUTTON_DPAD_DOWN)
+		_expect(keys.binding.text == "左摇杆按下 / RT", "the extra brake remains visible")
+		Input.joy_connection_changed.emit(0, false)
+		_expect(keys.binding.text == "S" and keys._buttons.brake.has_focus(), "last disconnect restores keyboard prompts in place")
 
 func _tower() -> void:
 	var map = load("res://scenes/maps/BlizzardHighlands.tscn").instantiate()
