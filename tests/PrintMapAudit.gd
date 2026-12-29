@@ -111,6 +111,7 @@ func _at_print(room: Dictionary, point: String) -> bool:
 	var foot := rider.global_position + BOOTS
 	var strokes := chart.layers(room.id, foot, t.offset, t.scale, pocket.PLOT)
 	_expect(strokes.any(func(s): return s.active), where + " no active layer")
+	_check_boot_position(pocket, foot, where)
 	_hold([KEY_S])
 	_expect(not pocket.panel.visible, where + " R3 release")
 
@@ -175,6 +176,20 @@ func _history(scene: String, room: Dictionary, chart: Chart) -> void:
 	GameManager.chart_ground(scene, id, room.origin + plan.runs[0][-2])
 	var parts := chart.layers(id, left, -room.origin, 1.0, plot)
 	_expect(parts.size() >= 2 and parts.filter(func(s): return s.active).size() == 1, id + " ink across a gap")
+
+
+func _check_boot_position(pocket, foot: Vector2, where: String) -> void:
+	var saved: float = pocket._minimap_scale
+	for zoom: float in [0.05, 0.06, 0.07, 0.09, 0.11, 0.14]:
+		pocket._minimap_scale = zoom
+		var t: Dictionary = pocket._get_room_map_transform()
+		var pins: Array = pocket._survey_markers(t.offset, t.scale, [])
+		var hero: Dictionary = pins.filter(func(m): return m.kind == "player").front()
+		var toe: Vector2 = t.offset + foot * t.scale
+		_expect(hero.position == hero.anchor and (hero.position + Vector2.DOWN * 13).distance_to(toe) < 0.1
+				and pocket.PLOT.encloses(Rect2(hero.position - Vector2(14, 13), Vector2(28, 26))),
+				where + " skier detached from the current shelf at " + str(zoom))
+	pocket._minimap_scale = saved
 
 
 func _guided_return(area: String, room: Dictionary) -> void:

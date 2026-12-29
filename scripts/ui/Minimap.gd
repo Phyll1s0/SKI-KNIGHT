@@ -11,6 +11,8 @@ const SCALE_MAX := 0.14
 const SCALE_STEP := 0.01
 const LOCAL_ZOOM := 0.06
 const LOCAL_WIDTH := 1240.0
+const RIDER_HALF_HEIGHT := 13.0
+const RIDER_MARGIN := Vector2(15, 15)
 const _MARKER_LAYOUT := preload("res://scripts/ui/MapMarkerLayout.gd")
 const CHART := preload("res://scripts/ui/MountainChart.gd")
 const INK := preload("res://scripts/ui/TrailChartInk.gd")
@@ -325,11 +327,11 @@ func _draw_discovered_room_map() -> void:
 
 func _draw_survey(offset: Vector2, scale: float) -> void:
 	var skier := _rider_anchor(offset,scale)
-	var trails := INK.terrain(draw_area,_survey,offset,scale,PLOT,_scene_path,true,skier)
+	var trails := INK.terrain(draw_area,_survey,offset,scale,PLOT,_scene_path,GameManager.current_room_id,true,skier)
 	var boot := Vector2.INF
 	if _player is CharacterBody2D and _player.is_on_floor():
 		boot = _player.global_position + Vector2.DOWN * 24
-	_prints.trace(draw_area, GameManager.current_room_id, boot, offset, scale, PLOT)
+	_prints.trace(draw_area, GameManager.current_room_id, boot, offset, scale, PLOT, trails)
 	_draw_markers(_survey_markers(offset, scale, trails))
 
 func _survey_markers(offset: Vector2, scale: float, trails: Array) -> Array[Dictionary]:
@@ -346,7 +348,9 @@ func _survey_markers(offset: Vector2, scale: float, trails: Array) -> Array[Dict
 	return placed
 
 func _rider_anchor(offset: Vector2, scale: float) -> Vector2:
-	return offset + _player.global_position * scale - Vector2.DOWN * 8
+	# The small portrait has a fixed size. Keep its skis on the same
+	# snow as the world-space boots, even at maximum magnification.
+	return offset + (_player.global_position + Vector2.DOWN * 24) * scale - Vector2.DOWN * RIDER_HALF_HEIGHT
 
 func _get_room_map_transform() -> Dictionary:
 	if _rooms.is_empty():
@@ -375,6 +379,14 @@ func _get_room_map_transform() -> Dictionary:
 	if _minimap_scale <= LOCAL_ZOOM:
 		reach = maxf(reach, 660.0)
 	var floors := _survey.local_floor_span(focus, reach, _scene_path)
+	if _minimap_scale <= LOCAL_ZOOM:
+		# A return car may be just to one side of the end of a shelf.
+		# Ease both stops into view before the skier steps onto it.
+		var shaft := _survey.known_winch(_scene_path, GameManager.current_room_id)
+		if not shaft.is_empty():
+			var dx := absf(focus.x - shaft[0].x)
+			var weight := 1.0 - smoothstep(half_view.x * 0.64, half_view.x, dx)
+			floors = floors.lerp(Vector2(minf(floors.x, shaft[1].y), maxf(floors.y, shaft[0].y)), weight)
 	if _minimap_scale <= LOCAL_ZOOM and floors.y > floors.x:
 		draw_scale = minf(draw_scale, (content_size.y-44.0)/(floors.y-floors.x))
 		half_view = content_size*0.5/draw_scale
@@ -382,8 +394,13 @@ func _get_room_map_transform() -> Dictionary:
 	for axis in range(2):
 		if map_bounds.size[axis] > 2.0 * half_view[axis]:
 			center[axis] = clampf(focus[axis], map_bounds.position[axis] + half_view[axis], map_bounds.end[axis] - half_view[axis])
+	# At the end of a ridge, or above a deep drop, shift the paper just
+	# enough to fit the skier. Clamping only the icon puts it on a lower run.
+	var offset := content_center - center * draw_scale
+	var anchor := _rider_anchor(offset, draw_scale)
+	offset += anchor.clamp(PLOT.position + RIDER_MARGIN, PLOT.end - RIDER_MARGIN) - anchor
 	return {
-		"offset": content_center - center * draw_scale,
+		"offset": offset,
 		"scale": draw_scale,
 	}
 

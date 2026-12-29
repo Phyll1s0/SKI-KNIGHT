@@ -1,6 +1,7 @@
 extends RefCounted
 
 # The same surveyed runs are used by the live map and the paused atlas.
+const Cable := preload("res://scripts/systems/CableCar.gd")
 var runs: Dictionary = {}
 var cabins: Array[Node2D] = []
 var drafts: Array[PackedVector2Array] = []
@@ -8,6 +9,8 @@ var rooms: Array[Dictionary] = []
 var measure_relief := false
 var _ink: Dictionary = {}
 var _draft_gates: Dictionary = {}
+var _ice: Dictionary = {}
+var _winches: Dictionary = {}
 
 func collect(map: Node, definitions: Array[Dictionary]) -> void:
 	runs.clear()
@@ -15,6 +18,8 @@ func collect(map: Node, definitions: Array[Dictionary]) -> void:
 	cabins.clear()
 	drafts.clear()
 	_draft_gates.clear()
+	_ice.clear()
+	_winches.clear()
 	rooms = definitions.duplicate()
 	rooms.sort_custom(func(a: Dictionary, b: Dictionary): return a.rect.get_area() < b.rect.get_area())
 	if map.has_method("survey_routes"):
@@ -33,11 +38,12 @@ func collect(map: Node, definitions: Array[Dictionary]) -> void:
 			_record(track[0], track[1], true)
 			cabins.append(body)
 			continue
+		var fragile := body.is_in_group("fracture_ice")
 		for col in body.get_children():
 			var vertices := PackedVector2Array()
 			if col is CollisionPolygon2D and not col.disabled:
 				vertices = col.polygon
-			elif col is CollisionShape2D and not col.disabled:
+			elif col is CollisionShape2D and (not col.disabled or fragile):
 				if col.shape is RectangleShape2D:
 					var r: Rect2 = col.shape.get_rect()
 					vertices = PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
@@ -57,7 +63,74 @@ func collect(map: Node, definitions: Array[Dictionary]) -> void:
 					var depths := Vector2.ZERO
 					if measure_relief:
 						depths = Vector2(_depth_at(vertices, i, 0.01), _depth_at(vertices, i, 0.99))
-					_record(a, b, false, depths)
+					_record(a, b, false, depths, col if fragile else null)
+
+# On the occupied slope the actual bearing surfaces replace the bridge
+# outline. A tilted breakable span can lose one pane while its neighbour holds.
+func add_ice(id: String, shape: CollisionShape2D) -> void:
+	var face := shape.shape.get_rect()
+	var line := [shape.to_global(face.position),
+			shape.to_global(face.position + Vector2.RIGHT * face.size.x), false]
+	runs[id].append(line)
+	_track_ice(id, line, shape)
+
+
+func _track_ice(id: String, line: Array, shape: CollisionShape2D) -> void:
+	if not _ice.has(id):
+		_ice[id] = []
+	_ice[id].append({"shape":shape, "line":line, "open":false})
+
+
+# Check only this room's moving seams. Changing a contact invalidates
+# its clipped ink even when the rider stayed in one chart cell.
+func floor_runs(id: String) -> Array:
+	if not runs.has(id):
+		return []
+	var rows: Array = runs[id]
+	if not _ice.has(id):
+		return rows
+	for pane in _ice[id]:
+		# The ferry replaces its west pane with a solid plank on the same line.
+		var open: bool = is_instance_valid(pane.shape) and pane.shape.disabled
+		if open == pane.open:
+			continue
+		pane.open = open
+		_ink.erase(id)
+		if open:
+			rows.erase(pane.line)
+		else:
+			rows.append(pane.line)
+	return rows
+
+
+func add_winch(id: String, low: Vector2, high: Vector2, flag: String) -> void:
+	_winches[id] = {"low":low, "high":high, "flag":flag}
+
+
+# Only a completed switchback with two surveyed landings has a known
+# return. A distant room has a cable, but no live carriage to locate.
+func known_winch(scene: String, id: String) -> PackedVector2Array:
+	var line := PackedVector2Array()
+	if not _winches.has(id) or not GameManager.chart_has_room(scene, id):
+		return line
+	var winch: Dictionary = _winches[id]
+	if not GameManager.has_story_flag(winch.flag) or not GameManager.chart_shows(scene, id, winch.low) \
+			or not GameManager.chart_shows(scene, id, winch.high):
+		return line
+	line.append(winch.low)
+	line.append(winch.high)
+	for car in cabins:
+		if not is_instance_valid(car) or not car is Cable \
+				or car.activation_flag != winch.flag:
+			continue
+		if not car.is_active():
+			return PackedVector2Array()
+		var deck: Vector2 = winch.low + (car.global_position - car.survey_track()[0])
+		if GameManager.chart_shows(scene, id, deck):
+			line.append(deck)
+		break
+	return line
+
 
 func add_draft(column: PackedVector2Array, required := "") -> void:
 	drafts.append(column)
@@ -84,14 +157,15 @@ func known_launch(scene: String, column: PackedVector2Array) -> Vector2:
 # A collision edge can cross most of a room. Split it at grid boundaries,
 # retaining the original slope and thickness through every surveyed interval.
 func inked_runs(scene: String, id: String) -> Array:
-	if id.is_empty(): return runs.get(id,[])
+	var floors := floor_runs(id)
+	if id.is_empty(): return floors
 	var cells: Dictionary = GameManager.charted_tracks.get(scene,{}).get(id,{})
 	if cells.is_empty(): return []
-	if cells.has("*"): return runs.get(id,[])
+	if cells.has("*"): return floors
 	var revision := cells.hash()
 	if _ink.has(id) and _ink[id].revision == revision: return _ink[id].edges
 	var edges := []
-	for run: Array in runs.get(id,[]):
+	for run: Array in floors:
 		var a: Vector2 = run[0]
 		var b: Vector2 = run[1]
 		var cuts: Array[float] = [0.0,1.0]
@@ -133,7 +207,7 @@ func _depth_at(poly: PackedVector2Array, edge: int, t: float) -> float:
 
 func nearest_floor(hint: Vector2, max_distance := INF) -> float:
 	var height := hint.y
-	for run: Array in runs.get(room_at(hint),[]):
+	for run: Array in floor_runs(room_at(hint)):
 		var a: Vector2 = run[0]
 		var b: Vector2 = run[1]
 		if run[2] or hint.x < minf(a.x,b.x) or hint.x > maxf(a.x,b.x):
@@ -159,7 +233,7 @@ func room_at(at: Vector2) -> String:
 func landing_below(id: String, at: Vector2) -> Vector2:
 	var distance := 218.0
 	var landing := at
-	for run: Array in runs.get(id,[]):
+	for run: Array in floor_runs(id):
 		var a: Vector2 = run[0]
 		var b: Vector2 = run[1]
 		if run[2] or at.x < minf(a.x,b.x) or at.x > maxf(a.x,b.x):
@@ -187,7 +261,7 @@ func local_floor_span(at: Vector2, reach: float, scene_path: String) -> Vector2:
 				high = maxf(high,floor_y)
 	return Vector2(low,high)
 
-func _record(a: Vector2, b: Vector2, track: bool, depths := Vector2.ZERO) -> void:
+func _record(a: Vector2, b: Vector2, track: bool, depths := Vector2.ZERO, ice: CollisionShape2D = null) -> void:
 	# A continuous floor can cross several rooms, including a smaller nested room.
 	var cuts: Array[float] = [0.0, 1.0]
 	for room in rooms:
@@ -213,6 +287,8 @@ func _record(a: Vector2, b: Vector2, track: bool, depths := Vector2.ZERO) -> voi
 		if measure_relief:
 			run.append(Vector2(lerpf(depths.x,depths.y,cuts[i-1]),lerpf(depths.x,depths.y,cuts[i])))
 		runs[id].append(run)
+		if ice:
+			_track_ice(id, run, ice)
 
 static func clip_interval(a: Vector2, b: Vector2, rect: Rect2) -> Vector2:
 	var interval := Vector2(0, 1)
@@ -232,7 +308,7 @@ func draw_on(canvas: Control, offset: Vector2, scale: float, clip: Rect2, scene_
 	for id: String in runs:
 		if not id.is_empty() and not GameManager.is_room_discovered(scene_path, id):
 			continue
-		for run: Array in runs[id]:
+		for run: Array in floor_runs(id):
 			var a: Vector2 = offset + run[0] * scale
 			var b: Vector2 = offset + run[1] * scale
 			var span := clip_interval(a, b, clip)

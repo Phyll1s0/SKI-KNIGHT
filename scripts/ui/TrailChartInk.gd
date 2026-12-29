@@ -15,10 +15,10 @@ const EMBLEMS := {
 }
 
 static func terrain(canvas: Control, survey, offset: Vector2, scale: float, clip: Rect2, scene: String,
-		show_wind := true, skier := Vector2.INF) -> Array[PackedVector2Array]:
+		room: String, show_features := true, skier := Vector2.INF) -> Array[PackedVector2Array]:
 	var trails := PROFILE.collect(survey,offset,scale,clip,scene)
 	var small := clip.size.x < 500.0
-	if show_wind:
+	if show_features:
 		var margin := clip.grow(scale * 112.0)
 		for column: PackedVector2Array in survey.drafts:
 			if not margin.has_point(offset + column[0] * scale):
@@ -26,8 +26,42 @@ static func terrain(canvas: Control, survey, offset: Vector2, scale: float, clip
 			var foot: Vector2 = survey.known_launch(scene, column)
 			if foot.is_finite():
 				_wind(canvas, offset + foot * scale, clip, small, skier)
-	PROFILE.snowline(canvas,trails,small)
+	# On a long return the full sheet covers several screens of snow.
+	# Thin its strokes without shrinking the stamps, wind or pulley.
+	PROFILE.snowline(canvas,trails,small or scale < PROFILE.FINE_SCALE)
+	if show_features:
+		var path: PackedVector2Array = survey.known_winch(scene, room)
+		if not path.is_empty():
+			_winch(canvas, Transform2D(0, Vector2.ONE * scale, 0, offset) * path, clip, small)
 	return trails
+
+
+# A pulley and two strands distinguish the shaft from the snow. Never
+# pin a moving deck to the window edge when it has left the view.
+static func _winch(canvas: Control, path: PackedVector2Array, clip: Rect2, small: bool) -> void:
+	var low := path[0]
+	var high := path[1]
+	var unit := 0.70 if small else 1.25
+	var top := maxf(high.y, clip.position.y + 2)
+	var bottom := minf(low.y, clip.end.y - 2)
+	if bottom - top < 10 * unit or low.x < clip.position.x + 4 or low.x > clip.end.x - 4:
+		return
+	for dx in [-2.3, 2.3]:
+		var x: float = low.x + dx * unit
+		canvas.draw_line(Vector2(x, top), Vector2(x, bottom), PAPER, 3.1 * unit, true)
+		canvas.draw_line(Vector2(x, top), Vector2(x, bottom), Color(CABLE, 0.82), 1.25 * unit, true)
+	var axle := high + Vector2.DOWN * 5.5 * unit
+	if clip.grow(-5.0 * unit).has_point(axle):
+		canvas.draw_circle(axle, 4.8 * unit, PAPER, true, -1, true)
+		canvas.draw_circle(axle, 3.3 * unit, CABLE, false, 1.6 * unit, true)
+	if path.size() < 3 or not clip.grow(-14 * unit).has_point(path[2]):
+		return
+	var deck := path[2]
+	var side := Vector2.RIGHT * 11.5 * unit
+	canvas.draw_line(deck - side, deck + side, PAPER, 6.3 * unit, true)
+	canvas.draw_line(deck - side, deck + side, CABLE, 3.4 * unit, true)
+	for post in [deck - side, deck + side]:
+		canvas.draw_line(post, post + Vector2.UP * 6 * unit, CABLE, 2.5 * unit, true)
 
 
 # Keep both wisps readable while the skier is inside the column. Pin

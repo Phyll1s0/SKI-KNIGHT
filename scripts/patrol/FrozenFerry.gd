@@ -20,8 +20,8 @@ var _east_bank: PackedVector2Array
 var _island: PackedVector2Array
 
 
-# Keep both takeoff positions along the original snowline. The chart uses the
-# joined profile, but only the separate banks get permanent collision.
+# An unloaded room retains its joined profile. On the live crossing,
+# only the separate banks and the island get permanent collision.
 static func survey(room: Dictionary, index: int, island: bool) -> void:
 	var section: Dictionary = room.sections[index]
 	var original: PackedVector2Array = section.bridge
@@ -103,6 +103,14 @@ func _berth(rider: CharacterBody2D, room_title: String) -> void:
 	_cord.append(right)
 	_approach(_west_bank[0].x, 1)
 	_approach(_east_bank[-1].x, -1)
+
+
+func survey_crossing(paper, id: String) -> void:
+	for child in get_children():
+		if child is Ice and not child.is_queued_for_deletion():
+			paper.add_ice(id, child.collision)
+	if _west == null and not _island.is_empty():
+		paper.runs[id].append([to_global(_west_bank[-1]), to_global(_island[0]), false])
 
 
 func _sheet(rider: CharacterBody2D, a: Vector2, b: Vector2, room_title: String) -> Ice:

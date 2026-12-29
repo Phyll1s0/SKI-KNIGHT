@@ -5,6 +5,7 @@ extends RefCounted
 const Print := preload("res://scripts/patrol/Afterlight.gd")
 const Art := Print.Art
 const Goods := Print.Goods
+const Timber := preload("res://scripts/patrol/Timber.gd")
 const Parcel := preload("res://scripts/ui/ParcelInk.gd")
 const Fitting := preload("res://scripts/ui/FittingInk.gd")
 const Survey := preload("res://scripts/ui/TerrainSurvey.gd")
@@ -49,8 +50,10 @@ func collect(map: Node) -> void:
 		_trace_runs(room, plan.runs)
 	for room in map.book.routes.values():
 		if room.has("parcel"):
-			var stamp: Array[Dictionary] = [Parcel.site(room)]
-			_sites[room.id] = stamp
+			var slip := Parcel.site(room, map.book)
+			_register(slip)
+			if slip.has("cart"):
+				_register(slip.cart)
 			_trace_runs(room, room.parcel.runs)
 		elif room.has("switchback"):
 			var turn: Dictionary = room.switchback
@@ -61,6 +64,13 @@ func collect(map: Node) -> void:
 				runs.append(edge)
 			_trace_runs(room, runs)
 		Fitting.route_stops(room, _sites)
+
+
+func _register(site: Dictionary) -> void:
+	if not _sites.has(site.room):
+		var sites: Array[Dictionary] = []
+		_sites[site.room] = sites
+	_sites[site.room].append(site)
 
 
 func _trace_runs(room: Dictionary, runs: Array) -> void:
@@ -118,6 +128,11 @@ func known(id: String) -> Array[Dictionary]:
 		return result
 	var seen: Dictionary = GameManager.sighted_places.get(_scene, {})
 	for site in _sites[id]:
+		if site.has("transfer"):
+			var trip := Parcel.transfer(_scene, site, seen)
+			if not trip.is_empty() and GameManager.chart_shows(_scene, id, site.pos):
+				result.append(trip)
+			continue
 		var done := _done(site)
 		# A carried piece marks its known destination until fitted. Keep
 		# the visit in the slot, never a second copy of the inventory.
@@ -136,6 +151,9 @@ func known(id: String) -> Array[Dictionary]:
 func add_stops(stops: Dictionary) -> void:
 	for id: String in _sites:
 		var sites := known(id)
+		# A cross-room caption points at another station. Keep only one
+		# stamp on the overview, over the actual hitch or scale.
+		sites = sites.filter(func(s): return not s.has("destination"))
 		if sites.is_empty():
 			continue
 		# The station may also carry a service icon or a bookmark.
@@ -161,8 +179,15 @@ static func _points(site: Dictionary) -> PackedVector2Array:
 	return site.targets if site.has("targets") else PackedVector2Array([site.pos])
 
 
+func is_target(id: String, point: Vector2) -> bool:
+	for site in known(id):
+		if not site.done and point in _points(site):
+			return true
+	return false
+
+
 func add_markers(markers: Array[Dictionary], id: String, offset: Vector2, scale: float,
-		plot: Rect2, small: bool) -> void:
+		plot: Rect2, small: bool, focus := Vector2.INF) -> void:
 	for site in known(id):
 		for point in _points(site):
 			var toe := offset + point * scale
@@ -170,8 +195,8 @@ func add_markers(markers: Array[Dictionary], id: String, offset: Vector2, scale:
 				continue
 			var anchor := toe + Vector2.UP * (13 if small else 24)
 			anchor.y = maxf(anchor.y, plot.position.y)
-			markers.append({"toe":toe, "anchor":anchor,
-				"kind":site.flag, "impression":site, "priority":73})
+			markers.append({"toe":toe, "anchor":anchor, "selected":point == focus,
+				"kind":site.flag, "impression":site, "priority":95 if point == focus else 73})
 
 
 func layers(id: String, boot: Vector2, offset: Vector2, scale: float, clip: Rect2) -> Array[Dictionary]:
@@ -200,8 +225,10 @@ static func _underfoot(line: PackedVector2Array, foot: Vector2, scale: float) ->
 	return false
 
 
-func trace(canvas: Control, id: String, boot: Vector2, offset: Vector2, scale: float, clip: Rect2) -> void:
-	var small := clip.size.x < 500
+func trace(canvas: Control, id: String, boot: Vector2, offset: Vector2, scale: float,
+		clip: Rect2, trails: Array) -> void:
+	var small := clip.size.x < 500 or scale < Profile.FINE_SCALE
+	var lit := false
 	for tier in layers(id, boot, offset, scale, clip):
 		var line: PackedVector2Array = tier.stroke
 		var length := line[-1].x - line[0].x
@@ -210,6 +237,61 @@ func trace(canvas: Control, id: String, boot: Vector2, offset: Vector2, scale: f
 		var color := Gold if tier.active else Water
 		var width := (2.8 if tier.active else 1.6) if small else (4.2 if tier.active else 2.6)
 		canvas.draw_polyline(Profile.curved(line, 5 if small else 15), color, width, true)
+		lit = lit or tier.active
+	if lit or not boot.is_finite():
+		return
+	# After a fall the lower snow is often a continuous valley floor.
+	# Light only the local contact, not an entire kilometre of road.
+	var foot := offset + boot * scale
+	var line := landing(trails, foot, scale, small)
+	if line.is_empty():
+		return
+	var colors := PackedColorArray()
+	var radius := 62.0 if small else 185.0
+	for point in line:
+		var opacity := 1.0 - smoothstep(0.54, 1.0, absf(point.x - foot.x) / radius)
+		colors.append(Color(Gold, opacity))
+	canvas.draw_polyline_colors(line, colors, 2.8 if small else 4.2, true)
+
+
+# Use only clipped, surveyed snow. An open seam, a second patch in fog
+# or the skier passing overhead must never acquire a new stroke.
+static func landing(trails: Array, foot: Vector2, scale: float, small: bool) -> PackedVector2Array:
+	var floor_line := PackedVector2Array()
+	if trails.size() < 2 or not foot.is_finite():
+		return floor_line
+	var radius := 62.0 if small else 185.0
+	var other := false
+	for line: PackedVector2Array in trails:
+		if line[0].x > foot.x + radius or line[-1].x < foot.x - radius:
+			continue
+		if _underfoot(line, foot, scale):
+			floor_line = line
+			continue
+		for i in range(1, line.size()):
+			var p := Geometry2D.get_closest_point_to_segment(foot, line[i - 1], line[i])
+			var gap := absf(p.y - foot.y)
+			if absf(p.x - foot.x) < radius * 0.65 and gap > 28 * scale and gap < radius * 1.2:
+				other = true
+				break
+	var light := PackedVector2Array()
+	if not other or floor_line.is_empty():
+		return light
+	var stroke := Profile.curved(floor_line, 5 if small else 15)
+	for i in range(1, stroke.size()):
+		var a := stroke[i - 1]
+		var b := stroke[i]
+		if b.x < foot.x - radius or a.x > foot.x + radius:
+			continue
+		if light.is_empty():
+			light.append(a)
+		# Long straight spans need interior samples for the two soft ends.
+		for f in [-1.0, -0.54, 0.54, 1.0]:
+			var x: float = foot.x + f * radius
+			if x > a.x and x < b.x:
+				light.append(Vector2(x, remap(x, a.x, b.x, a.y, b.y)))
+		light.append(b)
+	return light
 
 
 static func symbol(canvas: Control, site: Dictionary, p: Vector2, diameter: float) -> void:
@@ -219,7 +301,10 @@ static func symbol(canvas: Control, site: Dictionary, p: Vector2, diameter: floa
 	canvas.draw_circle(p, radius, ink, false, 1.35, true)
 	var crop: Rect2
 	var sheet: Texture2D = Art.SHEET
-	if site.has("part"):
+	if site.has("show_brake"):
+		crop = Timber.CUTS[Timber.BRAKE]
+		sheet = Timber.SHEET
+	elif site.has("icon"):
 		crop = site.icon.region
 		sheet = site.icon.atlas
 	elif site.has("parcel") or site.tool:
@@ -230,7 +315,7 @@ static func symbol(canvas: Control, site: Dictionary, p: Vector2, diameter: floa
 		sheet = Goods.WIND if piece >= Goods.FAN else Goods.IMAGE
 	else:
 		crop = Art.CUTS[site.index]
-	var fill := 0.83 if site.has("part") else 0.73
+	var fill := 0.83 if site.has("icon") else 0.73
 	var size := crop.size * (diameter * fill / maxf(crop.size.x, crop.size.y))
 	canvas.draw_texture_rect_region(sheet, Rect2(p - size * 0.5, size), crop)
 	if site.done:
@@ -256,7 +341,7 @@ func caption(canvas: Control, font: Font, id: String, start: Vector2) -> Array[D
 	var links: Array[Dictionary] = []
 	for site in known(id):
 		var title: String
-		if site.has("part"):
+		if site.has("part") or site.has("transfer"):
 			title = site.label
 		elif site.has("parcel"):
 			title = Parcel.caption(site)
@@ -270,9 +355,9 @@ func caption(canvas: Control, font: Font, id: String, start: Vector2) -> Array[D
 		# The caption and the stamp use identical coordinates. In particular
 		# a receipt with no visited work site must have no clickable address.
 		var points := _points(site)
-		if not site.done and not points.is_empty():
+		if not site.done and (not points.is_empty() or site.has("destination")):
 			var rect := Rect2(start - Vector2(6, 32), Vector2(54 + width, 47))
-			links.append({"room":id, "rect":rect, "points":points})
+			links.append({"room":id, "rect":rect, "points":points, "destination":site.get("destination", {})})
 			var tint := Water if site.tool else Gold
 			var base := at + Vector2(0, 8)
 			canvas.draw_line(base, base + Vector2(width, 0), Color(tint, 0.7), 1.4, true)

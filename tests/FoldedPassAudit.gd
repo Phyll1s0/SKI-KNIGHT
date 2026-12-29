@@ -272,6 +272,39 @@ func _resume_switch(guide, room: Dictionary, hp: int) -> bool:
 	return not guide.failed
 
 
+func _check_winch(room: Dictionary) -> void:
+	var world = rider.get_parent()
+	var scene: String = world.scene_file_path
+	var pocket = world.get_node("HUD/Minimap")
+	var survey = pocket._survey
+	var ink: PackedVector2Array = survey.known_winch(scene, room.id)
+	var low: Vector2 = room.origin + room.switchback.low
+	var high: Vector2 = room.origin + room.switchback.high
+	_expect(ink.size() == 3 and ink[0] == low and ink[1] == high
+			and ink[2].distance_to(rider.global_position + BOOTS) < 32, label + " missing return lift " + str(ink))
+	var view: Dictionary = pocket._get_room_map_transform()
+	for station in [low, high]:
+		_expect(pocket.PLOT.grow(-6).has_point(view.offset + station * view.scale), label + " clipped winch")
+	var sheet: Dictionary = GameManager.charted_tracks[scene]
+	var saved: Dictionary = sheet[room.id]
+	for end in [low, high]:
+		sheet[room.id] = {}
+		GameManager.chart_ground(scene, room.id, end)
+		_expect(survey.known_winch(scene, room.id).is_empty(), label + " revealed the opposite station")
+	sheet[room.id] = saved
+
+
+func _sealed_winch(room: Dictionary) -> void:
+	var world = rider.get_parent()
+	var scene: String = world.scene_file_path
+	var survey = world.get_node("HUD/Minimap")._survey
+	# Even a fully mapped room from an old save must wait for the real switch.
+	var entries := GameManager.charted_tracks.duplicate(true)
+	GameManager.charted_tracks[scene] = {room.id:{"*":true}}
+	_expect(survey.known_winch(scene, room.id).is_empty(), label + " sealed lift shown as a return")
+	GameManager.charted_tracks = entries
+
+
 func _turn(area: String, book: Book, room: Dictionary, gate: Dictionary) -> void:
 	# Load through the normal chapter gates, not a debug warp.
 	for i in range(1, book.chapter - 1):
@@ -285,6 +318,7 @@ func _turn(area: String, book: Book, room: Dictionary, gate: Dictionary) -> void
 		if not await _camp(area, other, mate.x - trace.side * 111.0): return
 		if not await _ski_to(room.id) or not await _cross(room.id): return
 		if not _profile(room): return
+		_sealed_winch(room)
 		_expect(not GameManager.has_story_flag(trace.flag), label + " opens on entry")
 		if (rider._facing > 0) != (trace.side > 0):
 			_miss("facing the high wall")
@@ -296,6 +330,7 @@ func _turn(area: String, book: Book, room: Dictionary, gate: Dictionary) -> void
 		if not await _lean_into_wall(area, room): return
 		if not await _camp(area, room, trace.low.x): return
 		if not _profile(room): return
+		_sealed_winch(room)
 		_hold([KEY_S])
 		await _frames(90)
 		if GameManager.has_story_flag(trace.flag) or rider.position.y - room.origin.y < trace.low.y - 38:
@@ -330,8 +365,13 @@ func _turn(area: String, book: Book, room: Dictionary, gate: Dictionary) -> void
 	guide.attach(self, false)
 	await guide.ride_winch(trace)
 	if guide.failed: return
+	_check_winch(room)
 	await guide.coast(trace.door.x)
-	if guide.failed or not await _cross(other.id) or not await _cross(room.id): return
+	if guide.failed or not await _cross(other.id): return
+	var world = rider.get_parent()
+	var distant = world.get_node("HUD/Minimap")._survey.known_winch(world.scene_file_path, room.id)
+	_expect(distant.size() == 2, label + " distant station invented a moving car")
+	if not await _cross(room.id): return
 	_expect(GameManager.player_hp == hp, label + " unsafe descent")
 	print("TURN_BERTH ", label, " boots ", rider.position + BOOTS - room.origin, " stored ", trace.flag)
 	if trace.down and not await _stepped_descent(guide, room): return

@@ -14,6 +14,7 @@ func _ready() -> void:
 	_test_map_dimensions()
 	_test_survey_boundaries()
 	_test_first_landing()
+	_test_return_bank()
 	_test_exploration_ink()
 	_test_sighted_places()
 	_test_mountain_chart()
@@ -176,6 +177,27 @@ func _test_first_landing() -> void:
 	_expect(Profile.footprint(survey, "valley", Vector2(95, 110), camera).is_empty(),
 			"do not draw a different ledge through the skier")
 	_expect(before == GameManager.charted_tracks, "first glance is not a survey")
+
+
+func _test_return_bank() -> void:
+	const Chart := preload("res://scripts/ui/PrintChart.gd")
+	var ground := PackedVector2Array([Vector2(0, 175), Vector2(610, 175)])
+	var left := PackedVector2Array([Vector2(0, 110), Vector2(250, 110)])
+	var right := PackedVector2Array([Vector2(350, 110), Vector2(560, 105)])
+	var boot := Vector2(300, 175)
+	var trail := [left, right, ground]
+	_expect(Chart.landing([ground], boot, 0.32, false).is_empty(), "single track needs no second mark")
+	_expect(Chart.landing(trail, Vector2(300, 110), 0.32, false).is_empty(), "open gap became solid")
+	_expect(Chart.landing(trail, Vector2.INF, 0.32, false).is_empty(), "airborne marker lit the ground")
+	var edge := Chart.landing(trail, boot, 0.32, false)
+	_expect(edge.size() >= 4, "no ink below the gap")
+	for p in edge:
+		_expect(p.y == boot.y, "light jumped from the landing to the rail")
+	var patch := Chart.landing(trail, Vector2(244, 110), 0.32, false)
+	_expect(not patch.is_empty() and patch[-1].x == 250, "ink crossed a break in the ice")
+	var pocket := [PackedVector2Array([Vector2(18, 52), Vector2(82, 54)]),
+			PackedVector2Array([Vector2(18, 72), Vector2(102, 72)])]
+	_expect(not Chart.landing(pocket, Vector2(49, 72), 0.19, true).is_empty(), "missing lower pocket bank")
 
 
 func _test_exploration_ink() -> void:

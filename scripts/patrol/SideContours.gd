@@ -17,16 +17,17 @@ const Works := preload("res://scripts/patrol/MountainWorks.gd")
 # riding order. Short is the receiving bay of a low, running jump.
 const PARCELS := {
 	"lamp_oil": {
-		"entry":1150,
+		"entry":1150, "margins":{1:4.0},
 		"legs":[[1260, 2720], [2620, 1780], [1890, 2490]],
 		"part":"sled_lantern", "service":"lamp_fed", "art":Goods.LAMP, "verb":"寄灯",
 		"waiting":"空灯挂上邮钩了。等灯油坡上的火亮起来。", "sent":"那盏小灯，给村口的孩子留着。",
 		"tile":Span.TIMBER, "seat":2490, "crest":2,
 		# Climb east on the sawmill roof, back over the hollow, then
-		# east again. The timber gallery catches a missed last jump.
+		# east again. The pause at the knot and the receiving shoulder
+		# are cut into the old grades, keeping saved boots above the snow.
 		"bays":[
-			[1170,874, 1510,858, 1830,828, 2130,808, 2500,708, 2760,659, 3150,653],
-			[1020,649, 1490,565, 1790,547, 2090,544, 2540,534, 2950,525, 3320,587, 3560,651],
+			[1170,874, 1510,858, 1830,828, 2130,808, 2500,708, 2660,678, 2780,678, 3150,653],
+			[1020,649, 1490,565, 1790,547, 2090,544, 2540,554, 2720,554, 2950,525, 3320,587, 3560,651],
 			[1650,436, 1910,426, 2290,352, 2390,345, 2590,345, 2760,363]],
 	},
 	"signal_hill": {
@@ -44,16 +45,17 @@ const PARCELS := {
 			[12330,424, 12640,424, 12950,442, 13210,458, 13600,481, 13950,470]],
 	},
 	"cloud_spokes": {
-		"entry":18630,
+		"entry":18630, "margins":{1:4.0},
 		"legs":[[18770, 20630], [20540, 19250], [19370, 19620], [20210, 20640]],
 		"part":"sled_kite", "service":"west_wheel", "art":Goods.FLIER, "verb":"放纸鸢",
 		"waiting":"线还垂着。要借西翼风轮一口气。", "sent":"鸢尾往山下去了。风绳正好牵小橇。",
 		"tile":Span.MASONRY, "seat":20640, "crest":3,
 		# Approach from the lee side, turn west at the vane, then
-		# cross a notch at roof level on the rising wind.
+		# cross a notch at roof level on the rising wind. Let the first
+		# turn settle on the flat before the long approach to the notch.
 		"bays":[
-			[18680,693, 18930,700, 19430,766, 19890,795, 20350,784, 20850,798, 21380,776],
-			[18430,547, 18900,517, 19230,531, 19600,540, 20030,577, 20450,659, 20860,630, 21290,600, 21500,611, 21970,747],
+			[18680,693, 18930,700, 19430,766, 19890,795, 20350,784, 20540,794, 20700,794, 20850,798, 21380,776],
+			[18430,547, 18900,517, 19230,531, 19600,540, 20030,577, 20480,670, 20620,670, 20860,630, 21290,600, 21500,611, 21970,747],
 			[19080,418, 19450,409, 19710,403],
 			[19900,367, 20240,334, 20430,326, 20780,326, 20940,347]],
 	},
@@ -176,7 +178,12 @@ static func lay(room: Dictionary) -> void:
 		var post: Dictionary = PARCELS[room.id]
 		var shelves: Array[PackedVector2Array] = []
 		for bay in post.bays:
-			shelves.append(Land.shelf_at(room, post.tile, bay))
+			var edge := Land.shelf_at(room, post.tile, bay)
+			# A fast reversal can sink the runners 3 px into the next
+			# one-way face at the shallow joints of the receiving bank.
+			if post.has("margins") and post.margins.has(shelves.size()):
+				room.decks[-1].min_margin = post.margins[shelves.size()]
+			shelves.append(edge)
 		var seat := Land.foot(shelves[post.crest], post.seat)
 		# Survey the first landing from the valley. The higher courses
 		# are revealed on the climb, without pulling the skier off screen.

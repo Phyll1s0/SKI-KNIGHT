@@ -228,10 +228,16 @@ func _test_ice_landing(map: Node2D, p: CharacterBody2D) -> void:
 	p.travel_rescue_passage(ice.global_position + Vector2.UP * 60)
 	await _frames(24)
 	_expect(p.is_on_floor() and ice._breaking and ice.crack_a.visible, "landing on thin ice shows the first crack")
+	var middle := tip - Vector2.RIGHT * bounds.size.x * 0.5
+	var id: String = map.get_node("HUD/Minimap")._survey.room_at(middle)
+	_mapped_floor(map, id, middle, true, "cracking cave shelf")
 	p.travel_rescue_passage(map.get_node("DefaultSpawn").global_position)
 	await _frames(55)
 	_expect(ice.collision.disabled and not ice.visual.visible and not stable.disabled, "only thin ice disappears")
+	_mapped_floor(map, id, middle, false, "broken cave shelf")
+	_mapped_floor(map, id, ledge + Vector2.RIGHT * 24, true, "neighbouring ledge")
 	await _frames(165)
+	_mapped_floor(map, id, middle, true, "restored cave shelf")
 	_expect(not ice.collision.disabled and ice.trigger.monitoring and ice.visual.visible
 		and not ice.crack_a.visible, "the shelf and sensor return together")
 	_expect(mount != null and mount.global_position.is_equal_approx(axle)

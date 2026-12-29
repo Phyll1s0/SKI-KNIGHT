@@ -165,7 +165,9 @@ func _cross_cut(room: Dictionary, reverse: bool, intentional_miss: bool) -> void
 		else:
 			_expect(on_surface > 0, "fast line did not use the actual span")
 			_expect(stepped or slide_contacts == 0, "on-ice slide ignored by fracture detector")
+			_bridge_ink(room, panels)
 		await _frames(200)
+		_bridge_ink(room, panels)
 		for pane in panels:
 			_expect(pane.is_visible_in_tree() and not pane.get_parent().get_parent().collision.disabled,
 					"pane / collision not restored")
@@ -176,3 +178,11 @@ func _cross_cut(room: Dictionary, reverse: bool, intentional_miss: bool) -> void
 			" foot=", foot, " hp_delta=", GameManager.player_hp - hp, " panes=", panels.size(),
 			" surface_frames=", on_surface, " hits=", slide_contacts, " stepped=", stepped, " air=", airborne, " hidden_samples=", hidden, " jump=", jumped, " landed=", landed)
 	if landed: rides += 1
+
+
+func _bridge_ink(room: Dictionary, panels: Array[CanvasItem]) -> void:
+	for skin in panels:
+		var block = skin.get_parent().get_parent()
+		var face: Rect2 = block.collision.shape.get_rect()
+		var toe: Vector2 = block.collision.to_global(face.position + Vector2.RIGHT * face.size.x * 0.5)
+		_mapped_floor(rider.get_parent(), room.id, toe, not block.collision.disabled, "split bridge")

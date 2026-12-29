@@ -53,6 +53,18 @@ func _run() -> void:
 				_ink(chart, scene, side, rail)
 				bends += 1
 		await _visits(map, room, chart)
+	# Check the first two westbound turns with a shorter key press too.
+	standing_hold = 18
+	for id in ["lamp_oil", "cloud_spokes"]:
+		_hold([])
+		SaveSystem.apply_progress(clean.duplicate(true))
+		var area: String = SPURS[id][0]
+		var book: Book = load("res://scripts/patrol/%sBook.gd" % Journey.BOOKS[area]).new()
+		var room: Dictionary = book.routes[id]
+		label = id + " short hold"
+		if await _approach_parcel(area, room, SPURS[id], Post.PARCELS[id]):
+			await _check_bank(book, room)
+	standing_hold = 30
 	# Starting slightly before or past the mark once caused a false
 	# landing on the middle shelf, well before the second real drop.
 	var sent := 0
@@ -73,6 +85,42 @@ func _run() -> void:
 	if failures.is_empty():
 		print("PARCEL_MAP_AUDIT_OK ledges=", ledges, " switchbacks=", bends, " racks=", stations, " jobs=", marks, " knots=", knots, " drum_runs=", sent)
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+
+func _check_bank(book: Book, room: Dictionary) -> void:
+	# Old checkpoints and dropped gear must still land on the two shelves,
+	# with the skis above the one-way surface instead of beneath it.
+	var former := [Vector2(2720, 667), Vector2(2620, 532)] if room.id == "lamp_oil" else [
+			Vector2(20630, 792), Vector2(20540, 652)]
+	for i in former.size():
+		var saved: Vector2 = room.origin + former[i] - BOOTS
+		var gap: float = room.origin.y + Book.Land.foot(room.parcel.runs[i], former[i].x).y - saved.y
+		_expect(book.settle_position(saved) == saved and gap >= 20 and gap < 80,
+				label + " old berth slipped through shelf " + str(i))
+	# Entering at this offset puts the skis on a shallow joint at full
+	# speed. Never accept a lower floor as a successful traverse.
+	var rail: PackedVector2Array = room.parcel.runs[1]
+	var right := rail[-1].x - 56.5
+	_hold([KEY_S])
+	await _visit(rider.get_parent(), room, Book.Land.foot(rail, right))
+	await _frames(8)
+	var health := GameManager.player_hp
+	# Allow a second to start, then an average of 300 px/s uphill.
+	var limit := ceili((1.0 + (right - rail[0].x) / 300.0) * Engine.physics_ticks_per_second)
+	_hold([KEY_A])
+	for tick in limit:
+		await _frames(1)
+		var foot: Vector2 = rider.global_position + BOOTS - room.origin
+		if foot.y > Book.Land.foot(rail, foot.x).y + 8:
+			_hold([KEY_S])
+			_fail(label + " fell through the return at " + str(foot))
+			return
+		if foot.x <= rail[0].x + 38:
+			_hold([KEY_S])
+			_expect(GameManager.player_hp == health, label + " lost health on the return")
+			return
+	_hold([KEY_S])
+	_fail(label + " failed to cross the return bank")
 
 
 # Use the independent riding script for the bearing and takeoff.
@@ -195,28 +243,49 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 		_fail(id + " missing parcel")
 		return
 	var first: Dictionary = stamps[0]
-	_expect(not first.done and not first.waiting and chart.center(id) == at, id + " visit counts as delivery")
+	_expect(not first.done and not first.waiting and not first.has("icon"), id + " visit replaced the parcel")
 	if id == "heel_brake":
-		_expect("松闸" in Ink.caption(first), "unreleased drum")
+		_expect("松闸" in Ink.caption(first) and first.targets.is_empty()
+				and not chart.center(id).is_finite(), "unseen handbrake got a pin on the lower rack")
+		await _unwind(map, room, chart)
+	_expect(chart.center(id) == at, id + " a usable rack should be marked")
 	GameManager.set_story_flag(post.part)
 	var ink = map.active.get_node_or_null("ParcelTracks")
 	_expect(ink and ink.found and not ink.marks.any(func(m): return ink.highlighted(m)), label + " kept empty route")
 	var seen: Dictionary = GameManager.sighted_places[scene].duplicate()
-	GameManager.sighted_places[scene] = {first.stamp:true}
-	_expect(chart.known(id)[0].waiting and not chart.center(id).is_finite(),
+	# Old or damaged stamps on the same sheet cannot send a skier to a
+	# bogus coordinate. This also applies to a legacy fully visible room.
+	GameManager.sighted_places[scene] = {first.stamp:true, "work/%s:12:17" % post.service:true,
+			"work/%s_0:12:17" % post.service:true, "work/%s:999999999999999999999999:5" % post.service:true}
+	_expect(chart.known(id)[0].waiting and not chart.known(id)[0].has("icon") and not chart.center(id).is_finite(),
 			id + " sent the skier to an empty rack before visiting the work site")
 	GameManager.sighted_places[scene] = seen
 	if id == "heel_brake":
 		var slip := chart.known(id)[0]
 		_expect(slip.targets.is_empty() and not chart.center(id).is_finite() and "接矿车" in Ink.caption(slip),
 				"scale without cart")
-		GameManager.set_story_flag("cart_chain")
+		await _cart_trip(map, room, chart, targets[0])
 	var snapshot := SaveSystem.capture_progress().duplicate(true)
 	GameManager.restore_chart({})
 	_expect(chart.known(id).is_empty(), id + " leaked onto blank page")
 	SaveSystem.apply_progress(snapshot)
+	# Applying a slot clears the live room. A normal reload mounts the
+	# hillside again, while this test keeps its existing nodes.
+	MapRoom.at_point(get_tree().get_nodes_in_group("map_room"), rider.global_position).activate_for_player(rider)
+	_expect(GameManager.current_room_id == id, id + " wrong room on return")
 	var pending := chart.known(id)[0]
 	_expect(not pending.done and pending.waiting and pending.targets.size() == targets.size(), id + " lost receipt")
+	match id:
+		"lamp_oil", "signal_hill":
+			_expect(pending.icon.region == Ink.Goods.DETAIL[Ink.Goods.LAMP], id + " missing lamp")
+		"cloud_spokes":
+			_expect(pending.icon.region == Ink.Goods.DETAIL[Ink.Goods.FAN]
+					and pending.icon.atlas == Ink.Goods.WIND, "missing fan")
+		"heel_brake":
+			_expect(pending.icon.region == Ink.Yard.region(Ink.Yard.SCALE)
+					and pending.icon.atlas == map.active.marks.weight_in.beam.texture, "missing weighbeam")
+		"fire_slope":
+			_expect(not pending.has("icon") and post.art == Ink.Goods.PENNANT, "lost pennant")
 	_expect(chart.center(id) in pending.targets and chart.center(id) != at, id + " missed the visited work site")
 	for local in targets:
 		var foot: Vector2 = (room.origin + local).floor()
@@ -226,25 +295,20 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 		_expect(icons.size() == 1 and icons[0].toe == Vector2.ZERO, id + " misplaced pin")
 	var runs := chart.layers(id, at, -at, 1, FRAME)
 	_expect(runs.filter(func(r): return r.active).size() == 1, id + " lost the rack floor after collection")
+	await _frame_return(map, room, pending.targets[0])
 	if id == "fire_slope":
 		var full: FullMap = map.get_node("HUD/Minimap/FullMap")
 		full.open_map()
 		await _frames(4)
 		var before := GameManager.story_flags.duplicate()
 		for i in 4:
-			for down in [true, false]:
-				var event: InputEvent
-				if i % 2 == 0:
-					event = InputEventKey.new()
-					event.keycode = KEY_F
-					event.physical_keycode = KEY_F
-				else:
-					event = InputEventJoypadButton.new()
-					event.button_index = JOY_BUTTON_X
-				event.pressed = down
-				get_viewport().push_input(event, true)
-				await _frames(2)
+			await _follow(i % 2 == 1)
 			_expect(full.is_open() and full._arrival == pending.targets[i % 3], "keyboard and pad follow the same flags")
+			var flags: Array[Dictionary] = []
+			chart.add_markers(flags, id, -full._arrival * 0.1, 0.1, FRAME, false, full._arrival)
+			var selected := flags.filter(func(m): return m.selected)
+			_expect(flags.size() == 3 and selected.size() == 1 and selected[0].toe == Vector2.ZERO,
+					"distinguish the selected flag from the other two")
 		_expect(before == GameManager.story_flags, "inspecting a flag cannot cross it")
 		full.close_map()
 		for n in [2, 0]:
@@ -260,5 +324,128 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 	_expect(not early.done and not early.waiting and chart.center(id) == at, id + " sent without item")
 	GameManager.set_story_flag(post.part)
 	var sent := chart.known(id)[0]
-	_expect(sent.done and not sent.waiting and "村口" in Ink.caption(sent), id + " no confirmation")
+	_expect(sent.done and not sent.waiting and not sent.has("icon") and "村口" in Ink.caption(sent),
+			id + " no confirmation")
+	var empty: Array[Dictionary] = []
+	chart.add_markers(empty, id, -at, 1, FRAME, true)
+	_expect(sent.targets.is_empty() and empty.is_empty() and not chart.center(id).is_finite(),
+			id + " an empty shelf stayed marked after delivery")
 	stations += 1
+
+
+func _frame_return(map, room: Dictionary, target: Vector2) -> void:
+	var full: FullMap = map.get_node("HUD/Minimap/FullMap")
+	var tracks := GameManager.charted_tracks.duplicate(true)
+	var pin := GameManager.atlas_room
+	full.open_map()
+	full.set_filter(FullMap.MapFilter.ALL)
+	await _frames(4)
+	await _follow(false)
+	var area := Rect2(Vector2.ZERO, full._map_canvas.size)
+	var boot: Vector2 = rider.global_position + BOOTS
+	var view := full._survey_view(target, full._zoom)
+	var window := area.grow(-60)
+	_expect(full._local_job() and full._arrival == target and window.has_point(view * target)
+			and window.has_point(view * boot - Vector2.DOWN * 26), room.id + " lost one end of the return")
+	var pointer := view * target
+	full._step_zoom(true, pointer)
+	var closer := full._survey_view(target, full._zoom)
+	_expect(closer.x.x > view.x.x and (closer * target + full._pan).distance_to(pointer) < 0.5,
+			room.id + " moved the target under the mouse")
+	full._step_zoom(false, pointer)
+	_expect(full._pan.length() < 0.5, room.id + " pointer zoom drift")
+	for i in 5:
+		full._step_zoom(true)
+	var focus := full._survey_view(target, full._zoom)
+	_expect((focus * target + full._pan).distance_to(area.size * Vector2(0.5, 0.54)) < 1.0,
+			room.id + " missed the work floor at close zoom")
+	full._locate_rider()
+	_expect(not full._local_job() and not full._arrival.is_finite() and GameManager.atlas_room == pin
+			and GameManager.charted_tracks == tracks, room.id + " changed the survey or bookmark")
+	full.close_map()
+
+
+func _follow(pad: bool) -> void:
+	for down in [true, false]:
+		var event: InputEvent
+		if pad:
+			event = InputEventJoypadButton.new()
+			event.button_index = JOY_BUTTON_X
+		else:
+			event = InputEventKey.new()
+			event.keycode = KEY_F
+			event.physical_keycode = KEY_F
+		event.pressed = down
+		get_viewport().push_input(event, true)
+		await _frames(2)
+
+
+func _unwind(map, room: Dictionary, chart: Chart) -> void:
+	var brake: Vector2 = map.active.marks.sled_drum_free.global_position
+	await _visit(map, room, brake - room.origin)
+	_expect(chart.encounter(map, room.id) and not chart.encounter(map, room.id), "brake visit")
+	_expect(chart.center(room.id) == brake, "handbrake drawn on the wrong floor")
+	var full: FullMap = map.get_node("HUD/Minimap/FullMap")
+	full.open_map()
+	await _frames(4)
+	await _follow(false)
+	_expect(full.is_open() and full._arrival == brake and not GameManager.has_story_flag("sled_drum_free"),
+			"locating the brake should not release it")
+	full.close_map()
+	await _frames(5)
+	await _tap(KEY_F)
+	_hold([KEY_S])
+	await _frames(92)
+	_expect(GameManager.has_story_flag("sled_drum_free"), "could not release the drum on skis")
+	await _visit(map, room, room.parcel.seat)
+
+
+func _cart_trip(map, room: Dictionary, chart: Chart, scale: Vector2) -> void:
+	var hall: Dictionary = map.book.routes.sorting_gate
+	var stop: Dictionary = hall.stops.filter(func(t): return t.flag == "cart_chain")[0]
+	var seat := Book.stop_seat(hall, stop).origin
+	var floor_pos := Book.Land.foot(Book.support(hall, seat), seat.x)
+	var scene: String = map.scene_file_path
+	await _visit(map, hall, floor_pos)
+	GameManager.chart_ground(scene, hall.id, hall.origin + seat)
+	_expect(not chart.known(room.id)[0].has("destination"), "cart seen through the lens")
+	_expect(chart.encounter(map, hall.id) and not chart.encounter(map, hall.id), "cart visit")
+	var hitch: Vector2 = map.active.marks.cart_chain.global_position
+	_expect(chart.center(hall.id) == hitch, "cart stamp does not match its hitch")
+	var overview := {room.id:["bookmark"]}
+	chart.add_stops(overview)
+	_expect(overview[room.id] == ["bookmark"] and overview[hall.id].size() == 1
+			and overview[hall.id][0].icon.region == Ink.Goods.DETAIL[Ink.Goods.CART]
+			and chart.known(room.id)[0].icon == overview[hall.id][0].icon, "duplicate or missing cart")
+	await _visit(map, room, room.parcel.seat)
+	var full: FullMap = map.get_node("HUD/Minimap/FullMap")
+	full.open_map()
+	await _frames(4)
+	var flags := GameManager.story_flags.duplicate()
+	GameManager.mark_destination("ChimeFault", hall.id)
+	await _follow(true)
+	_expect(full.is_open() and full._selected_room_id == hall.id and full._arrival == hitch
+			and GameManager.current_room_id == room.id, "map did not preview the hitch in the other room")
+	await _tap(KEY_TAB)
+	_expect(full._selected_room_id == room.id and GameManager.atlas_room == hall.id
+			and flags == GameManager.story_flags, "preview changed the pin or the job")
+	full.close_map()
+	_hold([KEY_S])
+	await _visit(map, hall, floor_pos)
+	await _frames(8)
+	await _tap(KEY_F)
+	_hold([KEY_S])
+	await _frames(10)
+	_expect(GameManager.has_story_flag("cart_chain") and not chart.center(hall.id).is_finite(), "empty hitch")
+	overview = {hall.id:["bookmark"]}
+	chart.add_stops(overview)
+	_expect(overview[hall.id] == ["bookmark"] and overview[room.id].size() == 1
+			and chart.known(hall.id)[0].icon == overview[room.id][0].icon, "duplicate or missing scale")
+	full.open_map()
+	await _frames(4)
+	await _follow(false)
+	_expect(full._selected_room_id == room.id and full._arrival == room.origin + scale
+			and GameManager.current_room_id == hall.id and not full._local_job(),
+			"could not look back from the cart to the scale")
+	full.close_map()
+	await _visit(map, room, room.parcel.seat)

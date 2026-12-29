@@ -4,6 +4,7 @@ const SHADE := Color("#091721")
 const EDGE := Color("#678695")
 const ROCK := Color("#334d5b")
 const SNOW := Color("#d8ebe8")
+const FINE_SCALE := 0.15
 
 
 # Join matching endpoints before stroking. Boundaries between rooms never
@@ -44,7 +45,7 @@ static func collect(
 # inside the current camera. No upper terraces, tracks or rooms beyond it.
 static func footprint(survey, id: String, boot: Vector2, visible: Rect2) -> PackedVector2Array:
 	var segments: Array[PackedVector2Array] = []
-	for run in survey.runs.get(id, []):
+	for run in survey.floor_runs(id):
 		if run[2]:
 			continue
 		var a: Vector2 = run[0]
