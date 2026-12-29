@@ -83,7 +83,7 @@ static func trace(canvas: Control, ridge: Array[Dictionary], view: Transform2D, 
 	var chalk := Color("#879faa") if faint else Color("#d8dfd4")
 	var rail := Color("#243946")
 	for link in Chart.paths(ridge):
-		var line := Ink.PROFILE.curved(view * link.line, 26.0)
+		var line := Chart.curve(link, view)
 		trails.append(line)
 		Ink.PROFILE.stroke(canvas, line, Ink.PROFILE.SHADE, 10.0)
 		Ink.PROFILE.stroke(canvas, line, chalk, 6.0)
@@ -103,7 +103,8 @@ func _ready() -> void:
 
 # A purchased sheet is not survey data. Trace one way back only through
 # inked rooms and actual unlocked exits. Never reverse a one-way drop.
-static func rejoin(rooms: Array[Dictionary], home: String, ridge: Array[Dictionary]) -> Array[Dictionary]:
+static func rejoin(rooms: Array[Dictionary], home: String, ridge: Array[Dictionary],
+		skier := Vector2.INF) -> Array[Dictionary]:
 	if home.is_empty() or ridge.is_empty() or ridge.any(func(r): return r.id == home):
 		return []
 	var known := {}
@@ -119,21 +120,20 @@ static func rejoin(rooms: Array[Dictionary], home: String, ridge: Array[Dictiona
 	# Even an isolated landing deserves a true position, not a guessed link.
 	var trail: Array[Dictionary] = [_point(home, Chart.station(known[home]))]
 	for i in range(1, best.size()):
-		for edge in known[best[i-1]].exits:
-			if edge.target_room == best[i] and not edge.has("destination_scene") and not Chart.locked(edge):
-				trail[-1].exits.append(edge)
-				break
+		var edge := Chart.departure(known[best[i-1]], best[i], skier if i == 1 else Vector2.INF)
+		trail[-1].exits.append(edge)
 		trail.append(_point(best[i], Chart.station(known[best[i]])))
 	return trail
 
 
-func open(chart: Atlas.Passes, home: String, ink: Array[Dictionary], ridge: Array[Dictionary], facing: float) -> void:
+func open(chart: Atlas.Passes, home: String, ink: Array[Dictionary], ridge: Array[Dictionary], facing: float,
+		skier := Vector2.INF) -> void:
 	acts = Rolls.library()
 	if acts.is_empty():
 		return
 	_zone = chart.here
 	_home = home
-	_spur = rejoin(ink, home, ridge)
+	_spur = rejoin(ink, home, ridge, skier)
 	_facing = facing
 	_col = []
 	_ports.clear()

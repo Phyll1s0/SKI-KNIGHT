@@ -62,9 +62,6 @@ static func _wind(canvas: Control, foot: Vector2, clip: Rect2, small: bool, skie
 		var path := PROFILE.curved(stroke, unit * 3.2)
 		canvas.draw_polyline(path, Color("#0c2431ce"), 4.2 * unit, true)
 		canvas.draw_polyline(path, Color("#99e9f4e8"), 1.9 * unit, true)
-	var tip := center + Vector2(-1,-11) * unit
-	canvas.draw_colored_polygon(PackedVector2Array([tip,tip+Vector2(4.2,4) * unit,
-		tip+Vector2(0,3) * unit,tip+Vector2(-4.2,4) * unit]),CABLE)
 	canvas.draw_circle(center + Vector2(6, -9) * unit, 1.25 * unit, PROFILE.SNOW, true, -1, true)
 
 static func glyph(canvas: Control, kind: String, p: Vector2) -> void:

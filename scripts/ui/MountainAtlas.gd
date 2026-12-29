@@ -2,6 +2,7 @@ extends Control
 
 signal chosen(zone: String)
 signal dismissed
+signal paper_requested
 
 const Chart := preload("res://scripts/ui/MountainChart.gd")
 const Ink := preload("res://scripts/ui/TrailChartInk.gd")
@@ -168,4 +169,6 @@ func _gui_input(e: InputEvent) -> void:
 				chosen.emit(found)
 		elif e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_RIGHT]:
 			dismissed.emit()
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			paper_requested.emit()
 		accept_event()

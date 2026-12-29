@@ -261,7 +261,13 @@ static func station(room: Dictionary) -> Vector2:
 	return STATIONS.get(room.id, room.rect.get_center() * 0.13)
 
 static func cursor_cost(offset: Vector2, direction: Vector2) -> float:
-	return offset.length() + 1.35 * absf(offset.cross(direction))
+	# Use distance along the chosen axis to judge lateral drift. A station
+	# almost straight above should be a poor target for a sideways press.
+	var forward := offset.dot(direction)
+	if forward <= 0.0:
+		return INF
+	var drift := offset.cross(direction) / forward
+	return offset.length() * (1.0 + drift * drift)
 
 static func skill_pass(edge: Dictionary) -> bool:
 	# A one-time ice seal is an ordinary shortcut after breaking it.
@@ -309,12 +315,33 @@ static func frame(rooms: Array[Dictionary], size: Vector2, zoom: float, focus: S
 				break
 	return Transform2D(0,Vector2.ONE*factor,0,size*0.5-center*factor)
 
-static func paths(rooms: Array[Dictionary]) -> Array[Dictionary]:
+# Resolve a directed hop before joining the two sides into a stroke.
+# Both halls have a shutter that can be opened from the inside.
+static func departure(room: Dictionary, target: String, from := Vector2.INF) -> Dictionary:
+	var chosen := {}
+	var distance := INF
+	for edge in room.exits:
+		if edge.target_room != target or edge.has("destination_scene") or locked(edge):
+			continue
+		if not from.is_finite():
+			return edge
+		var gap := from.distance_squared_to(edge.get("position", Vector2.INF))
+		if chosen.is_empty() or gap < distance:
+			chosen = edge
+			distance = gap
+	return chosen
+
+
+static func paths(rooms: Array[Dictionary], route_ids: Array[String] = [], skier := Vector2.INF) -> Array[Dictionary]:
 	var known := {}
 	var links: Array[Dictionary] = []
 	for room in rooms: known[room.id] = station(room)
 	var seen := {}
 	for room in rooms:
+		var hop := route_ids.find(room.id)
+		var chosen := {}
+		if hop >= 0 and hop + 1 < route_ids.size():
+			chosen = departure(room, route_ids[hop + 1], skier if hop == 0 else Vector2.INF)
 		for edge in room.exits:
 			var target: String = edge.target_room
 			if edge.has("destination_scene") or not known.has(target) or target==room.id: continue
@@ -326,13 +353,12 @@ static func paths(rooms: Array[Dictionary]) -> Array[Dictionary]:
 			var key := a+":"+b
 			# Different latches on the two sides still share one ink stroke.
 			# Only a separate, physically parallel shortcut gets a second line.
-			var gate := locked(edge)
 			var kind := String(edge.get("kind","main"))
 			var parallel := key in ["broken_bridge_well:rescue_echo_hall","crown_steps:rescue_crown_hall"]
 			var pair := key + (":shortcut" if parallel and kind == "shortcut" else "")
 			if seen.has(pair):
 				var other: Dictionary = seen[pair]
-				other.locked = other.locked and gate
+				other.on_route = other.on_route or is_same(edge, chosen)
 				other.cave = other.cave or edge.has("passage_peer")
 				other.kinds[kind] = true
 				continue
@@ -345,11 +371,13 @@ static func paths(rooms: Array[Dictionary]) -> Array[Dictionary]:
 				var side := 1 if (key.hash() % 2 == 0) else -1
 				var bend := delta.normalized().orthogonal() * side * minf(16,delta.length()*0.13)
 				if parallel:
-					bend = delta.normalized().orthogonal() * (43 if kind=="shortcut" else -43)
+					# In both halls the return shutter is east of the open door.
+					bend = delta.normalized().orthogonal() * (-43 if kind=="shortcut" else 43)
 				line.append(known[a] + delta*0.31 + bend)
 				line.append(known[a] + delta*0.71 + bend*0.7)
 			line.append(known[b])
-			var link := {"a":a,"b":b,"line":line,"locked":gate,"cave":edge.has("passage_peer"),"kind":kind,"kinds":{kind:true}}
+			var link := {"a":a,"b":b,"line":line,"on_route":is_same(edge, chosen),
+				"cave":edge.has("passage_peer"),"kind":kind,"kinds":{kind:true}}
 			links.append(link)
 			seen[pair] = link
 	return links
@@ -390,15 +418,33 @@ static func nearest(index: Dictionary, start: String, goals: Dictionary) -> Arra
 		goal = parent[goal]
 	return result
 
-static func stroke(c: Control, links: Array[Dictionary], view: Transform2D, route_ids: Array[String], compact: bool) -> Array[PackedVector2Array]:
-	var width := 2.6 if compact else 7.4
+static func curve(link: Dictionary, view: Transform2D, compact := false) -> PackedVector2Array:
+	return INK.PROFILE.curved(view * link.line, 7.0 if compact else 26.0)
+
+
+# Stop a locked highlight at its clasp, measured along the actual curve.
+static func to_gate(line: PackedVector2Array) -> PackedVector2Array:
+	var distance := 0.0
+	for i in range(1, line.size()):
+		distance += line[i - 1].distance_to(line[i])
+	distance *= 0.5
+	for i in range(1, line.size()):
+		var span := line[i - 1].distance_to(line[i])
+		if distance <= span:
+			var part := line.slice(0, i)
+			part.append(line[i - 1].move_toward(line[i], distance))
+			return part
+		distance -= span
+	return line
+
+
+static func stroke(c: Control, links: Array[Dictionary], view: Transform2D, compact: bool) -> Array[PackedVector2Array]:
 	var ordered: Array[PackedVector2Array] = []
 	var trunk := []
 	var highlights := []
 	for link in links:
-		var line := INK.PROFILE.curved(view * link.line, 7.0 if compact else 26.0)
-		var i := route_ids.find(link.a)
-		if not compact and not link.locked and i >= 0 and route_ids.has(link.b) and absi(route_ids.find(link.b)-i) == 1:
+		var line := curve(link, view, compact)
+		if not compact and link.on_route:
 			highlights.append(line)
 		elif not compact and link.get("ridge", false):
 			trunk.append(line)
@@ -412,17 +458,35 @@ static func stroke(c: Control, links: Array[Dictionary], view: Transform2D, rout
 	ordered.append_array(highlights)
 	for i in ordered.size():
 		var line: PackedVector2Array = ordered[i]
+		var width := 2.6 if compact else 3.6
+		var color := INK.PROFILE.SNOW if compact else Color("#8fb6c3")
+		if i >= unlit:
+			color = GOLD
+			width = 5.8
+		elif i >= plain:
+			color = INK.PROFILE.SNOW
+			width = 4.6
+		elif not highlights.is_empty():
+			color = Color("#7195a7")
 		INK.PROFILE.stroke(c, line, INK.PROFILE.SHADE, width + (3.5 if compact else 6.0))
-		INK.PROFILE.stroke(c, line, INK.PROFILE.SNOW, width)
-		if not compact:
-			INK.PROFILE.stroke(c, line, INK.PROFILE.ROCK, width - 2.6)
-			if i >= unlit:
-				INK.PROFILE.stroke(c, line, GOLD, 2.7)
-			elif i >= plain:
-				INK.PROFILE.stroke(c, line, INK.PROFILE.SNOW, 2.2)
+		INK.PROFILE.stroke(c, line, color, width)
 	return ordered
 
-static func relief(c: Control, _room: Dictionary, pos: Vector2, selected: bool, match_filter: bool, width: float, preview := false, scale := 1.0) -> void:
+
+# Reserve full rings for places where the skier makes a decision.
+static func stop(c: Control, pos: Vector2, scale: float, junction: bool, lit: bool, on_route: bool) -> void:
+	var radius := (6.0 + 4.0 * scale) if junction else (3.4 + 2.2 * scale)
+	var color := GOLD if on_route else INK.PROFILE.SNOW
+	if not lit:
+		color = INK.FADED
+	c.draw_circle(pos, radius + 2.4, INK.PROFILE.SHADE, true, -1, true)
+	if junction:
+		c.draw_circle(pos, radius - 1.4, color, false, 3.0, true)
+	else:
+		c.draw_circle(pos, radius, color, true, -1, true)
+
+
+static func relief(c: Control, pos: Vector2, selected: bool, match_filter: bool, width: float, preview := false) -> void:
 	var radius := clampf(width*0.45,10.0,17.0)
 	var ring := GOLD if selected else INK.PROFILE.SNOW
 	if not match_filter: ring = INK.FADED
@@ -433,7 +497,3 @@ static func relief(c: Control, _room: Dictionary, pos: Vector2, selected: bool, 
 	c.draw_circle(pos,radius+1.8,INK.PROFILE.SHADE,true,-1,true)
 	c.draw_circle(pos,radius-1,ROCK,true,-1,true)
 	c.draw_circle(pos,radius-1,ring,false,2.0,true)
-	if selected:
-		for side: float in [-1.0,1.0]:
-			var tip := pos+Vector2.UP*side*(radius+4)
-			c.draw_line(tip,tip+Vector2.UP*side*4*scale,ring,1.65,true)

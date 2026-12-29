@@ -295,7 +295,7 @@ func _overview() -> bool:
 	var links := CHART.paths(known)
 	var view := CHART.frame(known, PLOT.size, 1, "", true, links)
 	view.origin += PLOT.position
-	CHART.stroke(draw_area, links, view, [], true)
+	CHART.stroke(draw_area, links, view, true)
 	var rider_at := Vector2.INF
 	for room in known:
 		var at := view*CHART.station(room)
@@ -309,11 +309,12 @@ func _overview() -> bool:
 	return true
 
 func _draw_discovered_room_map() -> void:
-	var approach := APPROACH.at(_map, _player.global_position)
-	if not approach.is_empty() and _step.is_empty() and (is_equal_approx(_minimap_scale, LOCAL_ZOOM) or not GameManager.charted_tracks.has(_scene_path)):
+	var approach := APPROACH.at(_map, _player, _survey)
+	var blank: bool = GameManager.charted_tracks.get(_scene_path, {}).is_empty()
+	if not approach.is_empty() and _step.is_empty() and (is_equal_approx(_minimap_scale, LOCAL_ZOOM) or blank):
 		APPROACH.paint(draw_area, approach, _survey, PLOT, _get_player_facing(), true)
 		return
-	if not GameManager.charted_tracks.has(_scene_path):
+	if blank:
 		INK.rider(draw_area,PLOT.get_center(),_get_player_facing())
 		return
 	if is_equal_approx(_minimap_scale,SCALE_MIN) and _overview(): return

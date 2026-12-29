@@ -93,10 +93,23 @@ func _check_receiver(map, room: String, part: String, foot: Vector2) -> void:
 	GameManager.set_story_flag(part)
 	_expect(sheet.known(room).size() == 1 and sheet.center(room).is_equal_approx(foot), room + " in reach")
 	_expect(part in Pack.contents(), part + " still packed")
-	mini.full_map.open_map()
-	await _frames(2)
-	_expect(mini.full_map._prints.known(room).size() == 1, room + " on both maps")
-	mini.full_map.close_map()
+	var full: FullMap = mini.full_map
+	full.open_map()
+	await _frames(4)
+	_expect(full._prints.known(room).size() == 1 and full._site_links.size() == 1, room + " on both maps")
+	if not full._site_links.is_empty():
+		var box: Rect2 = full._site_links[0].rect
+		for down in [true, false]:
+			var event := InputEventMouseButton.new()
+			event.button_index = MOUSE_BUTTON_LEFT
+			event.pressed = down
+			event.position = box.get_center()
+			full._on_map_canvas_input(event)
+		_expect(full._arrival.is_equal_approx(foot) and full.is_open() and part in Pack.contents()
+				and not GameManager.has_story_flag(mark.flag), room + " preview the real bench without installing the item")
+		full._locate_rider()
+		_expect(not full._arrival.is_finite() and full._site_links.is_empty(), room + " no stale hit region")
+	full.close_map()
 	var saved := SaveSystem.capture_progress().duplicate(true)
 	GameManager.set_story_flag(mark.flag)
 	_expect(sheet.known(room).is_empty() and part not in Pack.contents(), part + " fitted")

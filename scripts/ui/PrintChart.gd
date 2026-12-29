@@ -46,47 +46,35 @@ func collect(map: Node) -> void:
 				"node":"PrintTool" if tool else "PrintFind", "pair":key,
 				"flag":flag, "stamp":"print/" + flag})
 		_sites[room.id] = sites
-		_trace_runs(room, plan.runs, plan.ways)
+		_trace_runs(room, plan.runs)
 	for room in map.book.routes.values():
 		if room.has("parcel"):
 			var stamp: Array[Dictionary] = [Parcel.site(room)]
 			_sites[room.id] = stamp
-			_trace_runs(room, room.parcel.runs, room.parcel.ways)
+			_trace_runs(room, room.parcel.runs)
 		elif room.has("switchback"):
 			var turn: Dictionary = room.switchback
-			# Descend the mine in the opposite direction. A recovery
-			# bank points back to the wind, never across the broken span.
-			# The first hoist shares one rail for near and far.
-			var way: int = turn.side if turn.down else -turn.side
 			var runs := []
-			var ways := []
 			for edge: PackedVector2Array in [turn.near, turn.middle, turn.far, turn.recovery]:
 				if edge.is_empty() or edge in runs:
 					continue
 				runs.append(edge)
-				ways.append(turn.side if edge == turn.recovery else way)
-			_trace_runs(room, runs, ways)
+			_trace_runs(room, runs)
 		Fitting.route_stops(room, _sites)
 
 
-func _trace_runs(room: Dictionary, runs: Array, ways: Array) -> void:
+func _trace_runs(room: Dictionary, runs: Array) -> void:
 	# Survey each individual rail through the same cell clipping as the
 	# white snowline. A notch or a blank patch must break both strokes.
 	var rails: Array[Dictionary] = []
-	for i in runs.size():
-		var line: PackedVector2Array = Transform2D(0, room.origin) * runs[i]
+	for run: PackedVector2Array in runs:
+		var line := Transform2D(0, room.origin) * run
 		var survey := Survey.new()
 		var rows := []
 		for k in range(1, line.size()):
 			rows.append([line[k - 1], line[k], false])
 		survey.runs[room.id] = rows
-		var reach := Vector2(line[0].x, line[-1].x)
-		if room.has("parcel"):
-			# Keep the runout, but never put a forward arrow past a
-			# reversal or beyond the waiting parcel.
-			var leg: Array = room.parcel.post.legs[i]
-			reach = Vector2(mini(leg[0], leg[1]), maxi(leg[0], leg[1])) + Vector2.ONE * room.origin.x
-		rails.append({"survey":survey, "way":ways[i], "left":line[0].x, "right":line[-1].x, "reach":reach})
+		rails.append({"survey":survey, "left":line[0].x, "right":line[-1].x})
 	_layers[room.id] = rails
 
 
@@ -160,16 +148,23 @@ func center(id: String) -> Vector2:
 	var sites := known(id)
 	if sites.is_empty():
 		return Vector2.INF
-	if sites[0].has("targets") and not sites[0].targets.is_empty():
-		return sites[0].targets[0]
+	# An empty receipt has no known working point yet. In particular the
+	# rack that issued it is no longer the place to go.
+	if sites[0].has("targets"):
+		return Vector2.INF if sites[0].targets.is_empty() else sites[0].targets[0]
+	if sites.size() == 2 and sites[0].done != sites[1].done:
+		return sites[1].pos if sites[0].done else sites[0].pos
 	return (sites.front().pos + sites.back().pos) * 0.5
+
+
+static func _points(site: Dictionary) -> PackedVector2Array:
+	return site.targets if site.has("targets") else PackedVector2Array([site.pos])
 
 
 func add_markers(markers: Array[Dictionary], id: String, offset: Vector2, scale: float,
 		plot: Rect2, small: bool) -> void:
 	for site in known(id):
-		var points: PackedVector2Array = site.get("targets", PackedVector2Array([site.pos]))
-		for point in points:
+		for point in _points(site):
 			var toe := offset + point * scale
 			if not plot.has_point(toe):
 				continue
@@ -184,19 +179,11 @@ func layers(id: String, boot: Vector2, offset: Vector2, scale: float, clip: Rect
 	if not _layers.has(id) or not GameManager.chart_has_room(_scene, id):
 		return lines
 	var foot := offset + boot * scale
-	var finished := false
-	if _sites.has(id):
-		var site: Dictionary = _sites[id][0]
-		finished = site.has("parcel") and _done(site)
 	for rail in _layers[id]:
 		if offset.x + rail.left * scale > clip.end.x or offset.x + rail.right * scale < clip.position.x:
 			continue
 		for line in Profile.collect(rail.survey, offset, scale, clip, _scene, id):
-			var reach: Vector2 = rail.reach * scale + Vector2.ONE * offset.x
-			var left := maxf(reach.x, line[0].x)
-			var right := minf(reach.y, line[-1].x)
-			lines.append({"stroke":line, "way":0 if finished else rail.way,
-				"cut":(left + right) * 0.5 if right - left >= 14 else INF, "active":_underfoot(line, foot, scale)})
+			lines.append({"stroke":line, "active":_underfoot(line, foot, scale)})
 	return lines
 
 
@@ -223,22 +210,6 @@ func trace(canvas: Control, id: String, boot: Vector2, offset: Vector2, scale: f
 		var color := Gold if tier.active else Water
 		var width := (2.8 if tier.active else 1.6) if small else (4.2 if tier.active else 2.6)
 		canvas.draw_polyline(Profile.curved(line, 5 if small else 15), color, width, true)
-		# Put a small directional cut in the ink, never across a gap.
-		if tier.way == 0 or not is_finite(tier.cut) or length < (31 if small else 62):
-			continue
-		var x: float = tier.cut
-		for i in range(1, line.size()):
-			var a := line[i - 1]
-			var b := line[i]
-			if b.x < x:
-				continue
-			var p := Vector2(x, remap(x, a.x, b.x, a.y, b.y))
-			var dir := a.direction_to(b) * float(tier.way) * (3.1 if small else 5.6)
-			var side := dir.orthogonal()
-			var cut := PackedVector2Array([p - dir * 0.52 + side, p + dir * 0.62, p - dir * 0.52 - side])
-			canvas.draw_polyline(cut, Paper, 3.6 if small else 5.0, true)
-			canvas.draw_polyline(cut, color, 1.6 if small else 2.5, true)
-			break
 
 
 static func symbol(canvas: Control, site: Dictionary, p: Vector2, diameter: float) -> void:
@@ -280,8 +251,9 @@ static func leader(canvas: Control, mark: Dictionary, small: bool) -> void:
 	canvas.draw_circle(mark.toe, 1.5 if small else 2.6, color, true, -1, true)
 
 
-func caption(canvas: Control, font: Font, id: String, start: Vector2, offset: Vector2, scale: float) -> void:
+func caption(canvas: Control, font: Font, id: String, start: Vector2) -> Array[Dictionary]:
 	const SIZE := 22
+	var links: Array[Dictionary] = []
 	for site in known(id):
 		var title: String
 		if site.has("part"):
@@ -294,7 +266,15 @@ func caption(canvas: Control, font: Font, id: String, start: Vector2, offset: Ve
 		var at := start + Vector2(40, 0)
 		canvas.draw_string_outline(font, at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, 5, Paper)
 		canvas.draw_string(font, at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, Profile.SNOW)
-		start.x += 62.0 + font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x
-		if site.has("part"):
-			Fitting.bearing(canvas, start + Vector2(0, -8), offset + site.pos * scale)
-			start.x += 28.0
+		var width := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x
+		# The caption and the stamp use identical coordinates. In particular
+		# a receipt with no visited work site must have no clickable address.
+		var points := _points(site)
+		if not site.done and not points.is_empty():
+			var rect := Rect2(start - Vector2(6, 32), Vector2(54 + width, 47))
+			links.append({"room":id, "rect":rect, "points":points})
+			var tint := Water if site.tool else Gold
+			var base := at + Vector2(0, 8)
+			canvas.draw_line(base, base + Vector2(width, 0), Color(tint, 0.7), 1.4, true)
+		start.x += 62.0 + width
+	return links

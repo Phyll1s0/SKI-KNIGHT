@@ -48,18 +48,3 @@ static func _add(sites: Dictionary, room: String, part: String, at: Vector2, nod
 	sites[room].append({"room":room, "pos":at, "tool":true, "flag":Pack.INSTALLED[part],
 		"stamp":key if not key.is_empty() else "fit/" + part, "node":node,
 		"part":part, "icon":icon, "label":Finds.ITEMS[part][1]})
-
-
-# In a long room the receiver can be several screens away. Point from
-# the centre of the current sheet, including the player's drag and zoom.
-static func bearing(canvas: Control, at: Vector2, target: Vector2) -> void:
-	var plot := Rect2(Vector2.ZERO, canvas.size)
-	if plot.has_point(target):
-		return
-	var dir := plot.get_center().direction_to(target)
-	var side := dir.orthogonal()
-	var tip := at + dir * 9
-	for width in [6.0, 3.0]:
-		var color := Color("#102331") if width > 3 else Color("#86dfde")
-		canvas.draw_line(at - dir * 10, tip, color, width, true)
-		canvas.draw_polyline(PackedVector2Array([at - side * 8, tip, at + side * 8]), color, width, true)

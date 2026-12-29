@@ -75,6 +75,7 @@ Steer with `A` and `D`, brake with `S`, jump with `Space`, swing with `J` and in
 | --- | --- | --- |
 | Glance at Pocket Map | Hold `Tab` | Hold `R3` *(Right Stick Press)* |
 | Regional Elevation Atlas | `M` | `Back` / `View` |
+| Return to your skier on the regional map | Tap `Tab` or click the portrait | Tap `R3` |
 | Pan a zoomed map | Drag or `Shift` + arrows | Right Stick |
 | Inspect rooms / follow a paired cave | Arrows / `F` or click the entrance | D-Pad / `X` |
 | Cycle Atlas Filters | `Enter` | `A` |
@@ -147,7 +148,7 @@ Prompts follow your last input device. Change the primary bindings in **Keybind 
 <a id="maps"></a>
 ## The mountain
 
-Hold `Tab` for a quick look at your tracks. Press `M` to compare elevations. On a switchback, gold marks your current level and blue shows the other levels you’ve visited.
+Hold `Tab` for a quick look at your tracks. Press `M` to compare elevations. On a switchback, gold marks the snow under your skis and blue shows the other levels you’ve visited. Select a name or a stop on the regional map to trace a known, open route in gold. When you inspect a locked passage with the `需要招式` filter, the highlight stops at the lock.
 
 <details>
 <summary>Reading the pocket map and elevation atlas</summary>
@@ -155,11 +156,11 @@ Hold `Tab` for a quick look at your tracks. Press `M` to compare elevations. On 
 Each save records explored snow in `96×72` world cells. Reuniting the early sled letters widens your charting brush while wearing goggles. **Visited-only sketching (`ChartPlaces`)** stamps camps, sheds, cave mouths, and chambers only after you reach them—keeping the chart free of enemy radar or item checklists.
 
 - **Hold-to-Peek Pocket Map (`Hold Tab` / `Hold R3`).** Unfolds a dark topographic survey sheet in the upper right without pausing, showing inked snowlines, your rider marker, a fading ski trail, and visited marks. Release to clear.
-- **Side-Elevation Mountain Atlas (`M` / `Back`).** Switch between the silver-ink regional overview (`全山`) and zoomed terrain snowlines (`雪道`), cycle filters (`Enter` / `A`), and **click any paired cave mouth** to inspect a live inset of its destination snowline before crossing. The **Pathfinding Bell** (`寻路铃`) sketches one room ahead without naming it or spoiling its contents.
+- **Side-Elevation Mountain Atlas (`M` / `Back`).** Zoom out from the snow (`雪道`) to the region (`区域`), then to the mountain (`全山`) and any paper maps you own (`纸图`). Hover over a paired cave mouth to preview the far side. Click to inspect that landing. Tap `Tab` / `R3` on the regional map to return to the skier and keep your bookmark. The **Pathfinding Bell** (`寻路铃`) sketches one room ahead without naming it or spoiling its contents.
 
-If you’re carrying a part, a mark can point you back to a handoff point you’ve already seen. The mark disappears when the part is fitted. See [map controls](#controls) for panning, zoom and cave inspection.
+When you carry a part, the map marks its handoff point if you’ve visited it. The mark disappears once the part is fitted. On a parcel run, click the task caption to inspect a known stop that still needs work. See [map controls](#controls) for panning, zoom and cave inspection.
 
-![Starfrost Glacier side-elevation mountain chart drawn in silver ink over nocturnal peaks](images/region-map.webp)
+![Starfrost Glacier with a gold route from the skier at Melt Camp to the bookmarked pass](images/region-map.webp)
 
 <sub>In-engine Starfrost Glacier chart (expanded for demonstration) connecting Melt Camp, Weighbridge, East Cirque, Survey Balloon station, and Starfrost Vault.</sub>
 
@@ -198,7 +199,7 @@ Look for a short cord beside the ski tracks at a turn. A raised end points to a 
 
 **认折返点。** 绳头扬起来就顺着它跳，垂在雪沿外就滑下去。在封炉配重窖，第一处从右沿滑出，落稳后换向，从左沿滑下第二层。做完一边的事，另一边的绳结会亮起暖光。
 
-**看脚下的高度。** 按住 **Tab** 看随身图，或按 **M** 打开区域图的雪道视图。金线是脚下这一层，青线是已探过的其他折返段。沿路走近装置或旧物后，图上才会留下对应标记。
+**看脚下的高度。** 按住 **Tab** 看随身图，按 **M** 打开地图。雪道上，金线是脚下这一层，青线是已探过的其他折返段。切到区域图，点地名就能看路线。看远了，轻按 **Tab** 或点右上角的骑士头像回到脚下，夹签会保留。
 
 ![从左到右依次是回邮戳、红绳结、小风带、杯底拓片和背带扣](assets/sprites/afterlight_details.svg)
 

@@ -151,6 +151,9 @@ func _history(scene: String, room: Dictionary, chart: Chart) -> void:
 			GameManager.restore_chart(null, {scene:stamps})
 			var done := 3 if flags & 4 else flags
 			var marks := chart.known(id)
+			if marks.size() == 2 and done in [1, 2]:
+				var next: Vector2 = room.origin + (plan.seat if done == 1 else plan.anchor)
+				_expect(chart.center(id).is_equal_approx(next), id + " review the unfinished impression")
 			for side in [1, 2]:
 				var hits := marks.filter(func(m): return m.tool == (side == 1))
 				_expect(hits.size() == int(bool((done | seen) & side))
@@ -161,7 +164,8 @@ func _history(scene: String, room: Dictionary, chart: Chart) -> void:
 		var rail: PackedVector2Array = plan.runs[i]
 		var boot: Vector2 = room.origin + rail[rail.size() / 2]
 		var active := chart.layers(id, boot, -room.origin, 1.0, plot).filter(func(s): return s.active)
-		_expect(active.size() == 1 and active[0].way == plan.ways[i], id + " wrong active tier")
+		_expect(active.size() == 1 and active[0].stroke[0].distance_to(rail[0]) < 2.0
+				and active[0].stroke[-1].distance_to(rail[-1]) < 2.0, id + " wrong active tier")
 		tiers += 1
 	GameManager.restore_chart({})
 	_expect(chart.known(id).is_empty() and not chart.center(id).is_finite(), id + " flag leaked into fog")

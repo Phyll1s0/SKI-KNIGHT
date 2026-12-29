@@ -433,9 +433,12 @@ func apply_progress(data: Dictionary, from_slot := false) -> void:
 		for path in data.discovered_rooms:
 			if path is String and data.discovered_rooms[path] is Dictionary:
 				GameManager.discovered_rooms[path] = saved_flags(data.discovered_rooms[path])
-	GameManager.restore_chart(
-		data.get("charted_tracks"), data.get("sighted_places"), data.get("atlas_goal", ""), data.get("atlas_room", "")
-	)
+	# Only an absent survey predates partial exploration. A damaged field
+	# must not promote every discovered room to a fully inked destination.
+	var tracks: Variant = data.get("charted_tracks")
+	if data.has("charted_tracks") and not tracks is Dictionary:
+		tracks = {}
+	GameManager.restore_chart(tracks, data.get("sighted_places"), data.get("atlas_goal", ""), data.get("atlas_room", ""))
 	GameManager.current_room_scene = ""
 	GameManager.current_room_id = ""
 	GameManager.current_room_name = ""

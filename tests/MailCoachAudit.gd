@@ -32,6 +32,20 @@ func _open_route(book: Book, scene: String) -> void:
 		partial.size() == 2 and partial[0].id == book.first and partial[1].id == book.last,
 		"visiting another end of the same room must not reveal the stop"
 	)
+	var panel := Coach.Ledger.new()
+	add_child(panel)
+	panel.open(book, scene, partial)
+	_expect(panel._pins.size() == 2 and not panel._names[2].visible and panel._names[1].text == partial[1].name,
+			"only the two surveyed platforms have captions")
+	var at := panel._names[1].get_rect().get_center()
+	var select := InputEventMouseButton.new()
+	select.position = at
+	select.button_index = MOUSE_BUTTON_LEFT
+	select.pressed = true
+	panel._on_chart(select)
+	_expect(panel.visible and panel._destination.text == partial[1].name, "the name selects without embarking")
+	panel._close()
+	panel.free()
 	_survey(book, scene, book.interchange, 548)
 	_expect(book.coach_stops(scene).size() == 3, "all three landings have been charted")
 	GameManager.set_story_flag(Links.FRESH, false)
@@ -70,6 +84,28 @@ func _board(region: String, zone: String, index: int, target: Dictionary) -> boo
 		return false
 	_expect(panel._roads.size() == 3, "off-route rooms are not illustrated")
 	if index == 1:
+		_expect(panel._note.get_line_count() == 2, "no isolated punctuation in the letter")
+		var busy: Array[Rect2] = []
+		for i in panel._names.size():
+			var box: Rect2 = panel._names[i].get_rect()
+			_expect(Rect2(Vector2.ZERO, panel._map.size).encloses(box)
+					and not busy.any(func(r): return r.intersects(box)), "room on the page for each station")
+			_expect(panel._station_at(box.get_center()) == i and panel._station_at(panel._pins[i]) == i,
+					"name and station agree")
+			busy.append(box)
+		# Direction keys still browse after an in-game binding swap.
+		if pad:
+			var right := InputEventJoypadButton.new()
+			right.button_index = JOY_BUTTON_DPAD_RIGHT
+			KeybindManager.set_primary_event("interact", right)
+		else:
+			KeybindManager.set_primary_key("interact", KEY_RIGHT)
+		await _tap(KEY_RIGHT)
+		KeybindManager.restore_action("interact")
+		if not panel.visible or panel._index != 1 or not get_tree().paused:
+			_fail("rebound direction should select, never depart")
+			return false
+		panel._step(-1)
 		if not pad:
 			var click := InputEventMouseButton.new()
 			click.button_index = MOUSE_BUTTON_LEFT

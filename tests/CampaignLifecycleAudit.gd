@@ -224,12 +224,16 @@ func _run() -> void:
 	menu = get_tree().current_scene
 	menu.start_btn.pressed.emit()
 	menu.get_node("Overwrite/Replace").pressed.emit()
-	await _frames(49)
+	# The intro can already exist while its fade still blocks input.
+	# Wait for control to return independently of the render rate.
+	if SceneManager.is_transitioning():
+		await SceneManager.scene_transition_finished
 	if not _at(INTRO): return
 	var skip := InputEventAction.new()
 	skip.action = "ui_cancel"
 	skip.pressed = true
 	get_viewport().push_input(skip)
+	_expect(SceneManager.is_transitioning(), "skip starts the cabin transition immediately")
 	skip = skip.duplicate()
 	skip.pressed = false
 	get_viewport().push_input(skip)
@@ -354,6 +358,18 @@ func _check_early_recovery(pause, pending: String) -> void:
 
 
 func _check_extra_records() -> void:
+	var old := {"current_scene": PEAK, "discovered_rooms": {PEAK: {"pilgrimage_ridge":true}}}
+	SaveSystem.apply_progress(old, true)
+	_expect(GameManager.chart_shows(PEAK, "pilgrimage_ridge", Vector2.ZERO),
+			"a pre-survey save keeps the discovered room")
+	for damaged in [[], false, null, "missing"]:
+		old.charted_tracks = damaged
+		old.atlas_goal = "SnowyPeak"
+		old.atlas_room = "pilgrimage_ridge"
+		SaveSystem.apply_progress(old, true)
+		_expect(GameManager.is_room_discovered(PEAK, "pilgrimage_ridge")
+				and not GameManager.chart_has_room(PEAK, "pilgrimage_ridge") and GameManager.atlas_goal.is_empty(),
+				"damaged survey data cannot become a full map or a signed room")
 	var data := {
 		"current_scene": PEAK, "story_flags":{"boss1_defeated":1, "boss2_defeated":"false"},
 		"discovered_rooms":{PEAK:[], CABIN:{"home":true, "missing":[]}},

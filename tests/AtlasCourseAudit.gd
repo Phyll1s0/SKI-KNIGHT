@@ -53,6 +53,13 @@ func _rows() -> void:
 		Rows.from_save({"-71": [1, 2, 3], "bad:key": true, "*": [], "2": ["a", 7]}).is_empty(),
 		"invalid data cannot reveal terrain"
 	)
+	var mixed := Rows.from_save({"4": [-20, -12, -4.5, 1, 2, 3.8, 5.0, 7.0, 8, 1e24],
+			"2147483648": [1, 2], "-2147483649:0": true})
+	_check(mixed == {"4": [-20, -12, 5, 7]}, "invalid coordinates do not fill the gap between two valid shelves")
+	var padded := Rows.from_save({"-000000000000007": [-4, -1], "+00000000000002:-7": true,
+			"999999999999999999999999999": [0, 1], "-18446744073709551616:-7": true,
+			"3:18446744073709551616": true})
+	_check(padded == {"-7": [-4, -1, 2, 2]}, "padded cells survive oversized keys in either format")
 
 
 func _mark(zone: String, room: String, point := Vector2.ZERO) -> void:
@@ -164,6 +171,42 @@ func _forks(scene: String, book, rooms: Array[Dictionary]) -> void:
 	_check(count == (2 if book.chapter in [3, 5] else 1), "earned paths in " + scene)
 
 
+func _parallel_mouths(zone: String, m: FullMap) -> void:
+	var outside := "broken_bridge_well" if zone == "IceCave" else "crown_steps"
+	var inside := "rescue_echo_hall" if zone == "IceCave" else "rescue_crown_hall"
+	var pair := m._rooms.filter(func(room): return room.id in [inside, outside])
+	var mouths := {}
+	var start := {}
+	for room in pair:
+		if room.id == outside:
+			start = room
+			for edge in room.exits:
+				if edge.target_room == inside:
+					mouths[edge.kind] = edge
+	var flag: String = mouths.shortcut.unlock_flag
+	var saved := GameManager.has_story_flag(flag)
+	for open in [false, true]:
+		GameManager.set_story_flag(flag, open)
+		var links := Chart.paths(pair)
+		var road := Chart.route(pair, outside, inside)
+		for side in ["branch", "shortcut"]:
+			var chosen := Chart.paths(pair, road, mouths[side].position).filter(func(link): return link.on_route)
+			var door := "shortcut" if open and side == "shortcut" else "branch"
+			_check(chosen.size() == 1 and chosen[0].kind == door, "one usable entrance at " + outside)
+			var peer: Vector2 = Chart.departure(start, inside, mouths[side].position).passage_peer
+			_check(peer == mouths[door].passage_peer, "cursor and ink use the same door at " + outside)
+		var at: Vector2 = mouths.shortcut.passage_peer
+		var back := Chart.paths(pair, Chart.route(pair, inside, outside), at).filter(func(link): return link.on_route)
+		_check(back.size() == 1 and back[0].kind == "shortcut", "open from inside " + inside)
+		var spur := FullMap.Paper.rejoin(pair, inside, [start], at)
+		_check(spur.size() == 2 and spur[0].exits[0].kind == "shortcut", "paper uses the same return from " + inside)
+		for link in links:
+			var line: PackedVector2Array = link.line
+			var east := line[1].x > line[0].lerp(line[-1], 0.31).x
+			_check(east == (link.kind == "shortcut"), "shutter on east side of " + inside)
+	GameManager.set_story_flag(flag, saved)
+
+
 func _geometry(rooms: Array[Dictionary]) -> void:
 	var links := Chart.paths(rooms)
 	for size in [Vector2(228, 122), Vector2(900, 455), Vector2(1190, 610)]:
@@ -203,7 +246,7 @@ func _junctions(rooms: Array[Dictionary], links: Array[Dictionary], size: Vector
 	var drawn: Array[PackedVector2Array] = []
 	var branches := {}
 	for link in links:
-		var line := Chart.INK.PROFILE.curved(view * link.line, 7.0 if compact else 26.0)
+		var line := Chart.curve(link, view, compact)
 		for point in [0, -1]:
 			var room: String = link.a if point == 0 else link.b
 			var bearing := line[point].direction_to(line[1 if point == 0 else -2])
@@ -284,17 +327,50 @@ func _check_cursor(steps: Dictionary, zone: String) -> void:
 			return
 
 
-func _cursor_rooms(m: FullMap, zone: String) -> void:
-	for room in m._rooms:
-		_mark(zone, room.id)
+func _check_stations(m: FullMap, zone: String) -> void:
 	var steps := {}
-	for room in m._rooms:
+	for room in m._get_discovered_rooms():
 		steps[room.id] = []
 		for direction in FullMap.EXIT_DIRECTION.values():
 			_check(m.select_room(room.id), "select " + room.id)
 			m.navigate_rooms(direction)
 			steps[room.id].append(m.get_selected_room_id())
 	_check_cursor(steps, zone)
+
+
+func _cursor_rooms(m: FullMap, zone: String) -> void:
+	# Before the rest of the mountain is inked, a long passage used to
+	# claim both axes at these forks, making a nearer branch unreachable.
+	var forks := {
+		"IceCave": ["blue_lantern_entrance", "black_square_maze", "spillway_turn",
+				"broken_bridge_well", "inspection_walk", "rescue_prism_2"],
+		"BlizzardHighlands": ["rescue_flag_run", "wind_spur", "rescue_flag_roost", "east_lee",
+				"gauge_station", "gauge_basin", "lake_inlet", "rescue_vane_0", "second_lock_wind_gate",
+				"guard_antechamber", "rescue_sail_hall"],
+		"ForestPost": ["sap_kiln", "long_wick", "spout_run", "amber_west", "pine_cellar",
+				"lantern_pitch", "turn_apron", "turn_basin"],
+		"RimeWorks": ["press_gate", "red_flume", "tube_neck", "head_pool", "hollow_aqueduct",
+				"shingle", "rime_tail"],
+	}
+	if forks.has(zone):
+		GameManager.clear_room_progress()
+		for id in forks[zone]:
+			_mark(zone, id)
+		_check(m.get_discovered_room_count() == forks[zone].size(), "partial survey " + zone)
+		_check_stations(m, zone + " partial")
+	if zone == "IceCave":
+		GameManager.clear_room_progress()
+		for id in ["rescue_cast_cauldron", "rescue_cast_pour", "rescue_cast_scrap",
+				"rescue_cast_stove", "rescue_prism_0", "spillway_turn"]:
+			_mark(zone, id)
+		_check_stations(m, "foundry")
+		for leg in [[Vector2.LEFT, "rescue_cast_stove"], [Vector2.UP, "rescue_prism_0"]]:
+			_check(m.select_room("rescue_cast_pour") and m.navigate_rooms(leg[0])
+					and m.get_selected_room_id() == leg[1], "distinct axes at the spout " + leg[1])
+	for room in m._rooms:
+		_mark(zone, room.id)
+	_check(m.get_discovered_room_count() == m._rooms.size(), "full survey " + zone)
+	_check_stations(m, zone)
 	if zone == "IceCave":
 		# The short return cage and the old bucket both rise. The
 		# upward key must still reach the vault, even with both inked.
@@ -370,6 +446,12 @@ func _recenter_between_clicks(m: FullMap, rooms: Array[Dictionary]) -> void:
 
 
 func _crowded_junction(m: FullMap) -> void:
+	var bend := PackedVector2Array([Vector2.ZERO, Vector2(20, 0), Vector2(20, 40), Vector2(120, 40)])
+	var approach := Chart.to_gate(bend)
+	_check(approach[-1] == Vector2(40, 40) and approach[0] == bend[0], "gate sits halfway along the drawn pass")
+	bend.reverse()
+	var reverse := Chart.to_gate(bend)
+	_check(reverse[-1] == approach[-1] and reverse[0] == bend[0], "highlight the near side only")
 	var size := m._map_canvas.size
 	var room := size * 0.5
 	var blocked: Array[Rect2] = [Rect2(0, 0, size.x, size.y - 44)]
@@ -380,6 +462,10 @@ func _crowded_junction(m: FullMap) -> void:
 	var active := m._label_center(room, 95, true, blocked, trails, anchors)
 	_check(active.is_finite() and active.y > size.y - 44, "active room name clears the junction")
 	_check(blocked.size() == 2 and not blocked[0].intersects(blocked[1]), "reserve the active caption")
+	m._caption_hits = {"active": blocked[-1]}
+	_check(m._at(active) == "active", "only drawn captions are clickable")
+	m._caption_hits.clear()
+	_check(m._at(active).is_empty(), "no invisible caption after changing sheets")
 	blocked.clear()
 	anchors.append(room + Vector2(48, -62))
 	var caption := m._label_center(room, 95, false, blocked, trails, anchors)
@@ -560,6 +646,8 @@ func _run() -> void:
 		_check(Guide.view(root) != null and not Guide.question(root).is_empty(), "folio " + zone)
 		var sheet: Array[Dictionary] = m._rooms
 		_geometry(sheet)
+		if zone in ["IceCave", "SnowyPeak"]:
+			_parallel_mouths(zone, m)
 		if zone == "TestMap":
 			_crowded_junction(m)
 			_pin(m)

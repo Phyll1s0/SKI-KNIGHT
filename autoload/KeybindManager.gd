@@ -510,6 +510,8 @@ func _binding_to_text(binding: Dictionary) -> String:
 	match String(binding.get("kind", "")):
 		"key":
 			var keycode: int = int(binding.get("keycode", KEY_NONE))
+			if keycode == KEY_EQUAL: return "="
+			if keycode == KEY_MINUS: return "-"
 			return OS.get_keycode_string(keycode) if keycode != KEY_NONE else "未设置"
 		"mouse_button":
 			var mouse_button: int = int(binding.get("button_index", MOUSE_BUTTON_NONE))
