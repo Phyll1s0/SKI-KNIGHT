@@ -131,6 +131,10 @@ static func _trace_home(book) -> void:
 			var room: Dictionary = pair[0]
 			if not seen.has(room.id):
 				pair[1].homeward = true
+				for exit in room.exits:
+					if exit.target_room == next.id and not exit.has("destination_scene"):
+						exit.homeward = true
+						break
 				seen[room.id] = true
 				queue.append(room)
 
@@ -138,11 +142,16 @@ static func _trace_home(book) -> void:
 static func standard(wing, gate) -> void:
 	var port: Dictionary = gate.connection
 	var continuing: bool = port.get("spine", false) and not port.returning
-	if not (continuing or port.get("homeward", false)) or port.deep:
+	# The mail yard has one travelling standard, not two competing exits.
+	if not (continuing or port.get("homeward", false)) or port.deep or port.lock == "post_sled_away":
 		return
 	var rail: PackedVector2Array = wing._support(port.place)
 	var way: float = port.get("turn", -1.0 if port.place.x < 560.0 else 1.0)
-	var foot := Land.foot(rail, clampf(port.place.x - way * 150, rail[0].x, rail[-1].x))
+	# Clear the repair trestle and the small speed pennant on the bell slope.
+	if port.has("buffer_until") or wing.route.id == "sun_tapper":
+		way = -1.0
+	var setback := 207.0 if continuing else 190.0
+	var foot := Land.foot(rail, clampf(port.place.x - way * setback, rail[0].x, rail[-1].x))
 	var height := 157.0 if continuing else 125.0
 	var flag := Sprite2D.new()
 	flag.name = "RidgeStandard"
@@ -150,10 +159,13 @@ static func standard(wing, gate) -> void:
 	flag.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	flag.centered = false
 	flag.offset = Vector2(-31, -493)
-	flag.scale = Vector2(-way * 0.72, 1.0) * height / STANDARD.get_height()
+	flag.scale = Vector2(way * 0.66, 1.0) * height / STANDARD.get_height()
 	flag.position = foot - port.place + Vector2.DOWN * 5
 	flag.z_index = -1
 	var silk := ShaderMaterial.new()
 	silk.shader = SILK
+	silk.set_shader_parameter("homeward", not continuing)
 	flag.material = silk
 	gate.add_child(flag)
+	if port.has("buffer_until"):
+		wing.dispatch_flag = flag

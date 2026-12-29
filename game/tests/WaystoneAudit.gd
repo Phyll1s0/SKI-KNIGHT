@@ -64,6 +64,17 @@ func _threshold(map, lane: Dictionary, gate: Dictionary) -> void:
 	var door = hill.gates[gate.target]
 	var label: String = lane.id + " to " + gate.target
 	ports += 1
+	var standard: Sprite2D = door.get_node_or_null("RidgeStandard")
+	var onward: bool = gate.get("spine", false) and not gate.returning and gate.lock != "post_sled_away"
+	var returning: bool = gate.get("homeward", false) and not gate.deep
+	_check(is_instance_valid(standard) == (onward or returning), label + " visible route only")
+	if standard:
+		var root: Vector2 = gate.place + standard.position
+		var bank := Land.foot(hill._support(gate.place), root.x)
+		_check(absf(root.y - bank.y - 5) < 1, label + " flag off its own shelf")
+		_check(standard.material.get_shader_parameter("homeward") == returning, label + " wrong return colour")
+		var direction := signf(standard.transform.x.x)
+		_check((gate.place.x - root.x) * direction > 148, label + " cloth must point to its own entrance")
 	_outside(hill, gate.place, Vector2(178, 134), label)
 	if Prints.VISTAS.has(gate.target) and gate.has("facade"):
 		var view := Prints.panorama(map.book.routes[gate.target]) as AtlasTexture
@@ -353,7 +364,10 @@ func _drive(id: String, bench) -> void:
 func _sled(bench) -> void:
 	var hill = bench.get_parent()
 	_check(bench.main.region_rect == Timber.ON_BLOCKS, "the unfinished sled rests on its stands")
+	var silk: Sprite2D = hill.dispatch_flag
+	_check(silk != null and silk.get_parent() == hill.gates.timber_cut, "one way to the runner")
 	hill.release_sled(bench.position)
+	_check(silk != null and silk.get_parent() == hill.dispatch and silk.transform.x.x > 0, "delivery carries the same flag")
 	_check(hill.dispatch.region_rect == Timber.RUNNING, "the mail departs on the new runner")
 	for i in 1600:
 		if hill.freight_velocity == 0:

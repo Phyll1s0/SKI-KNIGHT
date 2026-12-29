@@ -111,12 +111,11 @@ static func rejoin(rooms: Array[Dictionary], home: String, ridge: Array[Dictiona
 		known[room.id] = room
 	if not known.has(home):
 		return []
-	var best: Array[String] = []
+	var joints := {}
 	for joint in ridge:
-		if not known.has(joint.id): continue
-		var way := Chart.route(rooms, home, joint.id)
-		if not way.is_empty() and (best.is_empty() or way.size() < best.size()):
-			best = way
+		if known.has(joint.id):
+			joints[joint.id] = true
+	var best := Chart.nearest(known, home, joints)
 	# Even an isolated landing deserves a true position, not a guessed link.
 	var trail: Array[Dictionary] = [_point(home, Chart.station(known[home]))]
 	for i in range(1, best.size()):
