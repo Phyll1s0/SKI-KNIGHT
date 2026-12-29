@@ -409,6 +409,17 @@ func _test_audio_runtime() -> void:
 	SoundManager._narrative_cooldown = 0.0
 	SoundManager.play_ice_crack()
 	SoundManager.play_boss_telegraph()
+	var combat := AudioServer.get_bus_index("Combat")
+	var mix := AudioServer.get_bus_volume_db(combat)
+	_expect(SoundManager._step_ambient_trim(0.06) < -7.5, "make room for the warning at normal volume")
+	for tick in 60: SoundManager._step_ambient_trim(1.0 / 60)
+	_expect(is_zero_approx(SoundManager._ambient_trim) and is_equal_approx(mix,AudioServer.get_bus_volume_db(combat)),
+		"weather returns without changing the combat slider")
+	var muted := AudioServer.is_bus_mute(combat)
+	AudioServer.set_bus_mute(combat, true)
+	SoundManager.play_player_attack()
+	_expect(is_zero_approx(SoundManager._step_ambient_trim(0.05)), "muted sword does not pump the snow")
+	AudioServer.set_bus_mute(combat, muted)
 	SoundManager.play_narrative_chime()
 	_expect(SoundManager._brake_cooldown > 0.0, "brake sound dispatches through its cooldown-protected channel")
 	_expect(SoundManager._narrative_cooldown > 0.0, "narrative sound dispatches through its cooldown-protected channel")

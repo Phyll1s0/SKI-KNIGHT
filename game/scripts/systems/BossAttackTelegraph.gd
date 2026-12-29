@@ -8,6 +8,7 @@ const FLAKE := preload("res://assets/generated/animation/hoarfrost_pulse.webp")
 enum Cue { LOAD, CAST, WAKE, SEAL }
 
 var boss_audio := true
+var warning_pitch := 1.0
 var _cue := Cue.LOAD
 var _phase := 0.0
 var _size := 1.0
@@ -19,7 +20,7 @@ func _ready() -> void:
 
 func _pose(cue: Cue, anchor: Vector2, progress: float, size: float) -> void:
 	if not visible and boss_audio and cue != Cue.WAKE:
-		SoundManager.play_boss_telegraph()
+		SoundManager.play_boss_telegraph(warning_pitch)
 	_cue = cue
 	position = anchor
 	_phase = clampf(progress, 0.0, 1.0)
