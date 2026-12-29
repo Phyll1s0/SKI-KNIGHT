@@ -29,8 +29,14 @@ func collect(map: Node, definitions: Array[Dictionary]) -> void:
 		for wind in map.get_tree().get_nodes_in_group("wind_column"):
 			if map.is_ancestor_of(wind) and wind.is_physics_processing():
 				add_draft(wind.survey_draft())
+	# Some banks use a solid wedge laid over a flat foundation. The covered
+	# part of that foundation is not another run below the ramp.
+	var bases := {}
+	var levels: Array[Array] = []
 	for body: StaticBody2D in map.find_children("*", "StaticBody2D", true, false):
 		if body.name in [&"WallLeft",&"WallRight",&"LakeBoundaryWall",&"WallLeftExt",&"WallRightExt"]: continue
+		if not rooms.is_empty() and body.name == &"Blocker" and body.get_parent().is_in_group("ability_gate"):
+			continue
 		if not body.is_visible_in_tree() or not (body.collision_layer & 1):
 			continue
 		if body.has_method("survey_track"):
@@ -52,6 +58,8 @@ func collect(map: Node, definitions: Array[Dictionary]) -> void:
 			if vertices.size() < 3:
 				continue
 			vertices = col.global_transform * vertices
+			var wedge: bool = not rooms.is_empty() and col is CollisionShape2D and col.shape is ConvexPolygonShape2D \
+					and not col.one_way_collision and not fragile
 			var area := 0.0
 			for i in vertices.size():
 				area += vertices[i - 1].cross(vertices[i])
@@ -59,11 +67,46 @@ func collect(map: Node, definitions: Array[Dictionary]) -> void:
 				var a := vertices[i - 1]
 				var b := vertices[i]
 				var d := b - a
+				if wedge and d.x * signf(area) < -4.0 and is_zero_approx(d.y):
+					if not bases.has(a.y):
+						bases[a.y] = []
+					bases[a.y].append(Vector2(minf(a.x, b.x), maxf(a.x, b.x)))
 				if d.x * signf(area) > 4.0 and absf(d.y) <= absf(d.x) * 1.6:
 					var depths := Vector2.ZERO
 					if measure_relief:
 						depths = Vector2(_depth_at(vertices, i, 0.01), _depth_at(vertices, i, 0.99))
-					_record(a, b, false, depths, col if fragile else null)
+					if not rooms.is_empty() and is_zero_approx(d.y) and not fragile:
+						levels.append([a, b, depths])
+					else:
+						_record(a, b, false, depths, col if fragile else null)
+	for spans in bases.values():
+		spans.sort_custom(func(a, b): return a.x < b.x)
+	for level in levels:
+		_record_level(level[0], level[1], level[2], bases.get(level[0].y, []))
+
+
+# A solid ramp can cover the middle of a slab. Keep the exposed ends,
+# including their original relief, before dividing them between rooms.
+func _record_level(a: Vector2, b: Vector2, depths: Vector2, spans: Array) -> void:
+	if spans.is_empty():
+		_record(a, b, false, depths)
+		return
+	if a.x > b.x:
+		_record_level(b, a, Vector2(depths.y, depths.x), spans)
+		return
+	var start := 0.0
+	for span: Vector2 in spans:
+		if span.y <= a.x:
+			continue
+		if span.x >= b.x:
+			break
+		var cut := inverse_lerp(a.x, b.x, span.x)
+		if cut > start:
+			var rise := Vector2(lerpf(depths.x, depths.y, start), lerpf(depths.x, depths.y, cut))
+			_record(a.lerp(b, start), a.lerp(b, cut), false, rise)
+		start = maxf(start, inverse_lerp(a.x, b.x, span.y))
+	if start < 1.0:
+		_record(a.lerp(b, start), b, false, Vector2(lerpf(depths.x, depths.y, start), depths.y))
 
 # On the occupied slope the actual bearing surfaces replace the bridge
 # outline. A tilted breakable span can lose one pane while its neighbour holds.

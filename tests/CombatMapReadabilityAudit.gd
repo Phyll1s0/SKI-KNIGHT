@@ -13,6 +13,7 @@ func _ready() -> void:
 	_test_marker_clustering_and_spacing()
 	_test_map_dimensions()
 	_test_survey_boundaries()
+	_test_ramp_foundation()
 	_test_first_landing()
 	_test_return_bank()
 	_test_exploration_ink()
@@ -157,6 +158,45 @@ func _test_survey_boundaries() -> void:
 	survey.collect(area, [])
 	_expect(survey.runs[""][0].size() == 3, "atlas keeps its lightweight survey format")
 	area.free()
+
+func _test_ramp_foundation() -> void:
+	const Profile := preload("res://scripts/ui/ProfileInk.gd")
+	var survey := preload("res://scripts/ui/TerrainSurvey.gd").new()
+	survey.measure_relief = true
+	var hill := StaticBody2D.new()
+	var area := Node2D.new()
+	add_child(area)
+	area.add_child(hill)
+	var slab := CollisionShape2D.new()
+	slab.shape = RectangleShape2D.new()
+	slab.shape.size = Vector2(400, 20)
+	slab.position = Vector2(200, 210)
+	hill.add_child(slab)
+	var slope := CollisionShape2D.new()
+	slope.shape = ConvexPolygonShape2D.new()
+	slope.shape.points = PackedVector2Array([Vector2(100,200),Vector2(260,200),Vector2(260,120)])
+	hill.add_child(slope)
+	var camera := Rect2(0, 0, 420, 300)
+	var rooms: Array[Dictionary] = [{"id":"bank", "rect":camera}]
+	survey.collect(area, rooms)
+	var from_lake := Profile.footprint(survey, "bank", Vector2(55,200), camera)
+	var from_rise := Profile.footprint(survey, "bank", Vector2(190,155), camera)
+	_expect(from_lake == from_rise and from_lake == PackedVector2Array([
+		Vector2(0,200),Vector2(100,200),Vector2(260,120)]), "climb the wedge without drawing its buried base")
+	_expect(survey.nearest_floor(Vector2(340,202)) == 200.0 and survey.runs.bank.size() == 3,
+			"other end of the slab remains in the survey")
+	for run in survey.runs.bank:
+		if is_equal_approx(run[0].y, run[1].y):
+			_expect(run[3].is_equal_approx(Vector2(20,20)), "trimmed snow keeps its depth")
+	slope.one_way_collision = true
+	survey.collect(area, rooms)
+	var under := Profile.footprint(survey, "bank", Vector2(190,200), camera)
+	_expect(under == PackedVector2Array([Vector2(0,200), Vector2(400,200)]), "a passable shelf keeps the return underneath")
+	slope.one_way_collision = false
+	survey.collect(area, [])
+	_expect(survey.nearest_floor(Vector2(190,202)) == 200.0, "drawing never moves a physical landing")
+	area.free()
+
 
 func _test_first_landing() -> void:
 	const Profile := preload("res://scripts/ui/ProfileInk.gd")
