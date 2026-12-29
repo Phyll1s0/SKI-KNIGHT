@@ -49,7 +49,7 @@ func collect(map: Node) -> void:
 		if room.has("parcel"):
 			var stamp: Array[Dictionary] = [Parcel.site(room)]
 			_sites[room.id] = stamp
-			_trace_runs(room, room.parcel.runs, room.parcel.post.ways)
+			_trace_runs(room, room.parcel.runs, room.parcel.ways)
 		elif room.has("switchback"):
 			var turn: Dictionary = room.switchback
 			# Descend the mine in the opposite direction. A recovery
@@ -77,7 +77,13 @@ func _trace_runs(room: Dictionary, runs: Array, ways: Array) -> void:
 		for k in range(1, line.size()):
 			rows.append([line[k - 1], line[k], false])
 		survey.runs[room.id] = rows
-		rails.append({"survey":survey, "way":ways[i], "left":line[0].x, "right":line[-1].x})
+		var reach := Vector2(line[0].x, line[-1].x)
+		if room.has("parcel"):
+			# Keep the runout, but never put a forward arrow past a
+			# reversal or beyond the waiting parcel.
+			var leg: Array = room.parcel.post.legs[i]
+			reach = Vector2(mini(leg[0], leg[1]), maxi(leg[0], leg[1])) + Vector2.ONE * room.origin.x
+		rails.append({"survey":survey, "way":ways[i], "left":line[0].x, "right":line[-1].x, "reach":reach})
 	_layers[room.id] = rails
 
 
@@ -175,7 +181,11 @@ func layers(id: String, boot: Vector2, offset: Vector2, scale: float, clip: Rect
 		if offset.x + rail.left * scale > clip.end.x or offset.x + rail.right * scale < clip.position.x:
 			continue
 		for line in Profile.collect(rail.survey, offset, scale, clip, _scene, id):
-			lines.append({"stroke":line, "way":0 if finished else rail.way, "active":_underfoot(line, foot, scale)})
+			var reach: Vector2 = rail.reach * scale + Vector2.ONE * offset.x
+			var left := maxf(reach.x, line[0].x)
+			var right := minf(reach.y, line[-1].x)
+			lines.append({"stroke":line, "way":0 if finished else rail.way,
+				"cut":(left + right) * 0.5 if right - left >= 14 else INF, "active":_underfoot(line, foot, scale)})
 	return lines
 
 
@@ -203,9 +213,9 @@ func trace(canvas: Control, id: String, boot: Vector2, offset: Vector2, scale: f
 		var width := (2.8 if tier.active else 1.6) if small else (4.2 if tier.active else 2.6)
 		canvas.draw_polyline(Profile.curved(line, 5 if small else 15), color, width, true)
 		# Put a small directional cut in the ink, never across a gap.
-		if tier.way == 0 or length < (31 if small else 62):
+		if tier.way == 0 or not is_finite(tier.cut) or length < (31 if small else 62):
 			continue
-		var x := (line[0].x + line[-1].x) * 0.5
+		var x: float = tier.cut
 		for i in range(1, line.size()):
 			var a := line[i - 1]
 			var b := line[i]
