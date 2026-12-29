@@ -1,6 +1,7 @@
 extends "res://tests/SkiTraversalAudit.gd"
 
 const WELLS := preload("res://scripts/systems/MountainWell.gd")
+const Contour := preload("res://scripts/systems/RidgeContour.gd")
 var well: Node2D
 var p: CharacterBody2D
 var chapter: String
@@ -142,7 +143,10 @@ func _route(m: Node2D) -> void:
 	p.travel_rescue_passage(trail.global_position+Vector2(-40,-38))
 	await _ski(p,trail.global_position.x)
 	_expect(GameManager.current_room_id==ports[0][1],chapter+" entrance belongs to the lower trail")
+	var camera: Camera2D = p.get_node("Camera2D")
+	var exterior := camera.zoom
 	if not await _cross("Trail0",prefix+"0"): return
+	var interior := camera.zoom
 	var hp := GameManager.player_hp
 	match chapter:
 		"BlizzardHighlands":
@@ -192,7 +196,9 @@ func _route(m: Node2D) -> void:
 	await _move(ports[-1][3].x)
 	_expect(GameManager.player_hp==hp,chapter+" calm interior traversal is safe")
 	_expect(GameManager.current_room_id==prefix+"2",chapter+" upper route is separately discovered")
+	_expect(camera.zoom == interior, chapter + " changed zoom across tiers")
 	if not await _cross("Well2",ports[-1][1]): return
+	_expect(camera.zoom == exterior, chapter + " retained the shaft view outside")
 	if chapter=="SnowyPeak":
 		_expect(not m._final_boss_fight_active and p.position.x<2400,"the moon route stays before the arena")
 	if chapter=="IceCave":
@@ -204,6 +210,7 @@ func _route(m: Node2D) -> void:
 		_expect(p.is_on_floor() and absf(p.position.x-end_x+35)<24 and p.position.y<well.route.runout[-1].y,chapter+" upper lip is skiable")
 		await _ski(p,upper.global_position.x)
 	if not await _cross("Trail2",prefix+"2"): return
+	_expect(camera.zoom == interior, chapter + " inconsistent return framing")
 	if chapter=="SnowyPeak":
 		hp = GameManager.player_hp
 		# Coming back through the upper mouth, compare idle with a short push.
@@ -235,6 +242,15 @@ func _route(m: Node2D) -> void:
 	await _move(ports[0][3].x)
 	await _cross("Well0",ports[0][1])
 
+# A turn needs room for the full runner beyond the 14-unit body.
+func _check_tips() -> void:
+	var view := get_viewport().get_visible_rect()
+	var screen := get_viewport().get_canvas_transform()
+	for side in [-1, 1]:
+		var tip := p.global_position + Vector2(48 * side, 24)
+		_expect(view.has_point(screen * tip), chapter + " clipped a ski at the buttress")
+
+
 func _coast_from_refit(action: String) -> void:
 	# Repeat the natural approach with the local part in hand. Release the
 	# direction on the first prompt without applying the brake or using F.
@@ -260,6 +276,7 @@ func _coast_from_refit(action: String) -> void:
 			"the vane bank rolls the rider back to the skylight: "+str(well.to_local(p.position)))
 		return
 	await _frames(135)
+	_check_tips()
 	var sole := well.to_local(p.position)+Vector2.DOWN*24
 	_expect(p.is_on_floor() and sole.x<100 and sole.y>395 and sole.y<500, "the west ice shoulder catches a missed exit")
 	await _hop_toward("move_right",32)
@@ -307,8 +324,35 @@ func _moon_overshoot() -> void:
 	var sole := well.to_local(p.position)+Vector2.DOWN*24
 	_expect(p.is_on_floor() and sole.x>1790 and sole.y>400 and sole.y<bottom-24
 		and GameManager.current_room_id=="rescue_lune_2","the east shoulder catches the rider in view: "+str(sole))
+	_check_tips()
+	# Use the last grounded view, then project the actual touchdown
+	# into it. Leave a ski length of snow on either side in the frame.
+	var last := get_viewport().get_canvas_transform()
+	var departed := false
+	var landed := false
+	var zoom := camera.zoom
+	Input.action_release("brake")
+	Input.action_press("move_left")
+	for i in 180:
+		await get_tree().physics_frame
+		_expect(camera.zoom == zoom, "no zoom change in midair")
+		if not p.is_on_floor():
+			departed = true
+		elif departed:
+			landed = true
+			break
+		else:
+			last = get_viewport().get_canvas_transform()
+	Input.action_release("move_left")
+	var x := well.to_local(p.position).x
+	var ledge := PackedVector2Array(well.route.ledges[1])
+	var area := get_viewport().get_visible_rect().grow(-36)
+	for dx in [-36, 0, 36]:
+		var target := well.to_global(Vector2(x+dx, Contour.height_at(ledge, x+dx)))
+		_expect(area.has_point(last * target), "west landing crowded against screen edge: " + str(last * target))
+	_expect(landed and p.is_on_floor() and GameManager.current_room_id=="rescue_lune_1",
+		"the shoulder feeds the westbound gallery")
 	await _move(1190)
-	_expect(p.is_on_floor() and GameManager.current_room_id=="rescue_lune_1","the shoulder feeds the westbound gallery")
 
 func _ski_approach(m: Node2D) -> void:
 	# Isolate the geometry from combat, leaving the wind and collision active.
