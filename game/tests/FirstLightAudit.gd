@@ -88,7 +88,17 @@ func _run() -> void:
 	var lead := seen - 1 # Don't count the tick on which damage landed.
 	_expect(lead >= 60, "one second to read the ice before contact: " + str(lead))
 	print("GORGE_VIEW ", lead, " frames")
-	await _frames(180)
+	var caught := false
+	var landed := false
+	var draft = map.get_node("GorgeRecoveryGust")
+	_expect(draft.has_node("WindSilk"), "a pennant at the foot of the recovery updraft")
+	for frame in 180:
+		await _frames(1)
+		if draft._bodies.has(rider): caught = true
+		if caught and rider.is_on_floor() and rider.position.x > 4762 and rider.position.y < 650:
+			landed = true
+			break
+	_expect(landed, "release after the ice to reach the eastern shelf")
 	for fault in failures: push_error(fault)
 	if failures.is_empty(): print("FIRST_LIGHT_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)

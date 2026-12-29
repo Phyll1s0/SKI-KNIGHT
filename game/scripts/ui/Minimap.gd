@@ -323,7 +323,8 @@ func _draw_discovered_room_map() -> void:
 	_draw_survey(transform.offset,transform.scale)
 
 func _draw_survey(offset: Vector2, scale: float) -> void:
-	var trails := INK.terrain(draw_area,_survey,offset,scale,PLOT,_scene_path)
+	var skier := _rider_anchor(offset,scale)
+	var trails := INK.terrain(draw_area,_survey,offset,scale,PLOT,_scene_path,true,skier)
 	var boot := Vector2.INF
 	if _player is CharacterBody2D and _player.is_on_floor():
 		boot = _player.global_position + Vector2.DOWN * 24
@@ -339,10 +340,12 @@ func _survey_markers(offset: Vector2, scale: float, trails: Array) -> Array[Dict
 	# Resolve the clasp among real door markers before adding non-door icons.
 	PLACES.guide(markers, _step, offset, scale, PLOT)
 	_prints.add_markers(markers, GameManager.current_room_id, offset, scale, PLOT, true)
-	var here := offset+_player.global_position*scale
-	markers.append({"anchor":here-Vector2.DOWN*8,"kind":"player","draw_kind":"player","priority":100,"locked":true})
+	markers.append({"anchor":_rider_anchor(offset,scale),"kind":"player","draw_kind":"player","priority":100,"locked":true})
 	var placed := _MARKER_LAYOUT.layout(markers,PLOT.grow(-13),26.0,6.0,trails)
 	return placed
+
+func _rider_anchor(offset: Vector2, scale: float) -> Vector2:
+	return offset + _player.global_position * scale - Vector2.DOWN * 8
 
 func _get_room_map_transform() -> Dictionary:
 	if _rooms.is_empty():

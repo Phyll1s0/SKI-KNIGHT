@@ -603,7 +603,10 @@ func _draw_survey(room: Dictionary, magnification: float) -> void:
 	var offset := size*Vector2(0.5,0.54)-center*scale+_pan
 	var plot := Rect2(Vector2.ZERO,size)
 	var known := _get_discovered_rooms()
-	var trails := INK.terrain(_map_canvas, _survey, offset, scale, plot, _scene_path, _active_filter == MapFilter.ALL)
+	var skier := Vector2.INF
+	if _has_player and GameManager.chart_has_room(_scene_path,_home):
+		skier = offset + (_player_position + Vector2.DOWN * 24) * scale - Vector2.DOWN * 26
+	var trails := INK.terrain(_map_canvas, _survey, offset, scale, plot, _scene_path, _active_filter == MapFilter.ALL, skier)
 	var markers: Array[Dictionary] = []
 	if _active_filter == MapFilter.ALL:
 		markers = _survey_markers(known, offset, scale, plot)
@@ -612,9 +615,8 @@ func _draw_survey(room: Dictionary, magnification: float) -> void:
 		if room.id == _home:
 			PLACES.guide(markers, _step, offset, scale, plot)
 		_prints.add_markers(markers, room.id, offset, scale, plot, false)
-	if _has_player and GameManager.chart_has_room(_scene_path,_home):
-		markers.append({"anchor":offset+(_player_position+Vector2.DOWN*24)*scale-Vector2.DOWN*26,
-			"kind":"player","priority":100,"locked":true})
+	if skier.is_finite():
+		markers.append({"anchor":skier, "kind":"player","priority":100,"locked":true})
 	for other in known:
 		if other.id != room.id or _active_filter == MapFilter.ALL:
 			continue
