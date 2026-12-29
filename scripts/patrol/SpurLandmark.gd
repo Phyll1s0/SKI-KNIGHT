@@ -17,6 +17,11 @@ const BASE := [484, 482, 494, 482, 489, 484, 498, 498, 498, 480, 484, 481,
 	484, 485, 484, 483, 487, 486, 480, 485, 486, 482, 483, 486]
 
 
+static func region(tile: int) -> Rect2:
+	var start := Vector2(tile % 3, 1 if tile % 6 >= 3 else 0) * 512.0
+	return Rect2(start + Vector2(3, 2), Vector2(506, BASE[tile] - 2))
+
+
 static func plant(host: Node2D, bed: PackedVector2Array, x: float, tile: int) -> Polygon2D:
 	var work := Polygon2D.new()
 	work.name = "TrailYard"
@@ -25,13 +30,12 @@ static func plant(host: Node2D, bed: PackedVector2Array, x: float, tile: int) ->
 	work.z_index = -4
 	work.position = Land.foot(bed, x)
 	work.modulate = Color("#bad2e7") if tile != PIPES else Color("#9ac0e3")
-	var start := Vector2(tile % 3, 1 if tile % 6 >= 3 else 0) * 512.0
-	var cut := Rect2(start + Vector2(3, 2), Vector2(506, BASE[tile] - 2))
+	var cut := region(tile)
 	Land.fit_stonework(work, work.position, bed, cut, HEIGHTS[tile])
 	var fabric := ShaderMaterial.new()
 	fabric.shader = Motion
 	fabric.set_shader_parameter("kind", tile)
-	fabric.set_shader_parameter("tile_origin", start / 512.0)
+	fabric.set_shader_parameter("tile_origin", (cut.position / 512.0).floor())
 	work.material = fabric
 	host.add_child(work)
 	return work

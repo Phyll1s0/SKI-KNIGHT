@@ -151,8 +151,9 @@ func known(id: String) -> Array[Dictionary]:
 func add_stops(stops: Dictionary) -> void:
 	for id: String in _sites:
 		var sites := known(id)
-		# A return caption in the empty hall belongs to the scale, not the hall.
-		sites = sites.filter(func(s): return not (s.has("transfer") and s.has("destination")))
+		# A cross-room caption points at another station. Keep only one
+		# stamp on the overview, over the actual hitch or scale.
+		sites = sites.filter(func(s): return not s.has("destination"))
 		if sites.is_empty():
 			continue
 		# The station may also carry a service icon or a bookmark.
@@ -296,10 +297,7 @@ static func symbol(canvas: Control, site: Dictionary, p: Vector2, diameter: floa
 	if site.has("show_brake"):
 		crop = Timber.CUTS[Timber.BRAKE]
 		sheet = Timber.SHEET
-	elif site.has("transfer"):
-		crop = Goods.DETAIL[Goods.CART]
-		sheet = Goods.IMAGE
-	elif site.has("part"):
+	elif site.has("icon"):
 		crop = site.icon.region
 		sheet = site.icon.atlas
 	elif site.has("parcel") or site.tool:
@@ -310,7 +308,7 @@ static func symbol(canvas: Control, site: Dictionary, p: Vector2, diameter: floa
 		sheet = Goods.WIND if piece >= Goods.FAN else Goods.IMAGE
 	else:
 		crop = Art.CUTS[site.index]
-	var fill := 0.83 if site.has("part") else 0.73
+	var fill := 0.83 if site.has("icon") else 0.73
 	var size := crop.size * (diameter * fill / maxf(crop.size.x, crop.size.y))
 	canvas.draw_texture_rect_region(sheet, Rect2(p - size * 0.5, size), crop)
 	if site.done:

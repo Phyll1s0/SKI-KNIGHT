@@ -243,7 +243,7 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 		_fail(id + " missing parcel")
 		return
 	var first: Dictionary = stamps[0]
-	_expect(not first.done and not first.waiting, id + " visit counts as delivery")
+	_expect(not first.done and not first.waiting and not first.has("icon"), id + " visit replaced the parcel")
 	if id == "heel_brake":
 		_expect("松闸" in Ink.caption(first) and first.targets.is_empty()
 				and not chart.center(id).is_finite(), "unseen handbrake got a pin on the lower rack")
@@ -257,7 +257,7 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 	# bogus coordinate. This also applies to a legacy fully visible room.
 	GameManager.sighted_places[scene] = {first.stamp:true, "work/%s:12:17" % post.service:true,
 			"work/%s_0:12:17" % post.service:true, "work/%s:999999999999999999999999:5" % post.service:true}
-	_expect(chart.known(id)[0].waiting and not chart.center(id).is_finite(),
+	_expect(chart.known(id)[0].waiting and not chart.known(id)[0].has("icon") and not chart.center(id).is_finite(),
 			id + " sent the skier to an empty rack before visiting the work site")
 	GameManager.sighted_places[scene] = seen
 	if id == "heel_brake":
@@ -271,6 +271,17 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 	SaveSystem.apply_progress(snapshot)
 	var pending := chart.known(id)[0]
 	_expect(not pending.done and pending.waiting and pending.targets.size() == targets.size(), id + " lost receipt")
+	match id:
+		"lamp_oil", "signal_hill":
+			_expect(pending.icon.region == Ink.Goods.DETAIL[Ink.Goods.LAMP], id + " missing lamp")
+		"cloud_spokes":
+			_expect(pending.icon.region == Ink.Goods.DETAIL[Ink.Goods.FAN]
+					and pending.icon.atlas == Ink.Goods.WIND, "missing fan")
+		"heel_brake":
+			_expect(pending.icon.region == Ink.Yard.region(Ink.Yard.SCALE)
+					and pending.icon.atlas == map.active.marks.weight_in.beam.texture, "missing weighbeam")
+		"fire_slope":
+			_expect(not pending.has("icon") and post.art == Ink.Goods.PENNANT, "lost pennant")
 	_expect(chart.center(id) in pending.targets and chart.center(id) != at, id + " missed the visited work site")
 	for local in targets:
 		var foot: Vector2 = (room.origin + local).floor()
@@ -303,7 +314,8 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 	_expect(not early.done and not early.waiting and chart.center(id) == at, id + " sent without item")
 	GameManager.set_story_flag(post.part)
 	var sent := chart.known(id)[0]
-	_expect(sent.done and not sent.waiting and "村口" in Ink.caption(sent), id + " no confirmation")
+	_expect(sent.done and not sent.waiting and not sent.has("icon") and "村口" in Ink.caption(sent),
+			id + " no confirmation")
 	var empty: Array[Dictionary] = []
 	chart.add_markers(empty, id, -at, 1, FRAME, true)
 	_expect(sent.targets.is_empty() and empty.is_empty() and not chart.center(id).is_finite(),
@@ -358,6 +370,11 @@ func _cart_trip(map, room: Dictionary, chart: Chart, scale: Vector2) -> void:
 	_expect(chart.encounter(map, hall.id) and not chart.encounter(map, hall.id), "cart visit")
 	var hitch: Vector2 = map.active.marks.cart_chain.global_position
 	_expect(chart.center(hall.id) == hitch, "cart stamp does not match its hitch")
+	var overview := {room.id:["bookmark"]}
+	chart.add_stops(overview)
+	_expect(overview[room.id] == ["bookmark"] and overview[hall.id].size() == 1
+			and overview[hall.id][0].icon.region == Ink.Goods.DETAIL[Ink.Goods.CART]
+			and chart.known(room.id)[0].icon == overview[hall.id][0].icon, "duplicate or missing cart")
 	await _visit(map, room, room.parcel.seat)
 	var full: FullMap = map.get_node("HUD/Minimap/FullMap")
 	full.open_map()
@@ -378,6 +395,10 @@ func _cart_trip(map, room: Dictionary, chart: Chart, scale: Vector2) -> void:
 	_hold([KEY_S])
 	await _frames(10)
 	_expect(GameManager.has_story_flag("cart_chain") and not chart.center(hall.id).is_finite(), "empty hitch")
+	overview = {hall.id:["bookmark"]}
+	chart.add_stops(overview)
+	_expect(overview[hall.id] == ["bookmark"] and overview[room.id].size() == 1
+			and chart.known(hall.id)[0].icon == overview[room.id][0].icon, "duplicate or missing scale")
 	full.open_map()
 	await _frames(4)
 	await _follow(false)

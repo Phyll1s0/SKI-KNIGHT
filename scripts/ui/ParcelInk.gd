@@ -3,10 +3,26 @@ extends RefCounted
 # A receipt belongs to one room. The rack and the place that completes
 # the work can be several hills apart. Neither one discovers the other.
 const Book := preload("res://scripts/patrol/PassBook.gd")
+const Goods := preload("res://scripts/patrol/SideGoods.gd")
+const Yard := preload("res://scripts/patrol/SpurLandmark.gd")
 const LABELS := {
 	"sled_lantern": "小灯", "sled_float": "浮圈", "sled_kite": "纸鸢",
 	"sled_gear": "铜轮", "sled_flag": "小旗"
 }
+
+
+# Build the stamp once per route book. The stamp follows the mechanism
+# in the room, including the fan mounted on a sail's bare mast.
+static func _fixture(stop: Dictionary) -> AtlasTexture:
+	var icon := AtlasTexture.new()
+	if stop.kind == "scale":
+		icon.atlas = Yard.YARDS[floori(Yard.SCALE / 6.0)]
+		icon.region = Yard.region(Yard.SCALE)
+	else:
+		var piece: int = Goods.FAN if stop.object == Goods.SAIL else stop.object
+		icon.atlas = Goods.WIND if piece >= Goods.FAN else Goods.IMAGE
+		icon.region = Goods.DETAIL[piece]
+	return icon
 
 
 # Addresses come from the same fixtures as the snow. A saved contact
@@ -14,15 +30,17 @@ const LABELS := {
 static func site(room: Dictionary, book: Book) -> Dictionary:
 	var post: Dictionary = room.parcel.post
 	var work := {}
+	var fixture: AtlasTexture
 	for stop in room.stops:
 		if stop.flag == post.service:
 			work[post.service] = room.origin + Book.stop_seat(room, stop).origin
+			fixture = _fixture(stop)
 	for i in room.sections.size():
 		if room.sections[i].get("signal", "") == post.service:
 			var posts := book.flag_positions(room, i)
 			for n in posts.size():
 				work[post.service + "_" + str(n)] = room.origin + posts[n]
-	var slip := {"room":room.id, "pos":room.origin + room.parcel.seat, "work":work,
+	var slip := {"room":room.id, "pos":room.origin + room.parcel.seat, "work":work, "fixture":fixture,
 		"flag":post.part, "node":post.part, "stamp":"parcel/" + post.part, "parcel":post}
 	if room.parcel.has("brake"):
 		slip.brake = room.origin + room.parcel.brake
@@ -32,6 +50,7 @@ static func site(room: Dictionary, book: Book) -> Dictionary:
 				var at: Vector2 = hall.origin + Book.stop_seat(hall, bench).origin
 				slip.cart = {"room":hall.id, "pos":at, "flag":bench.flag, "node":bench.flag,
 					"stamp":_stamp(bench.flag, at), "transfer":true, "tool":true,
+					"icon":_fixture(bench), "fixture":fixture,
 					"scale":work[post.service], "return_room":room.id, "title":room.name}
 	return slip
 
@@ -103,11 +122,14 @@ static func receipt(scene: String, slip: Dictionary, taken: bool, seen: Dictiona
 	if key == "weight_in" and not GameManager.has_story_flag("cart_chain"):
 		if _seen(scene, slip.cart.room, "cart_chain", slip.cart.pos, seen):
 			slip.destination = slip.cart
+			slip.icon = slip.cart.icon
 		return
 	for flag: String in slip.work:
 		var at: Vector2 = slip.work[flag]
 		if not GameManager.has_story_flag(flag) and _seen(scene, slip.room, flag, at, seen):
 			slip.targets.append(at.floor())
+	if not slip.targets.is_empty() and slip.fixture:
+		slip.icon = slip.fixture
 
 
 # The same task can be opened from either end. Once the cart is hitched,
@@ -125,6 +147,7 @@ static func transfer(scene: String, stop: Dictionary, seen: Dictionary) -> Dicti
 		slip.label = "接矿车"
 	elif _seen(scene, stop.return_room, "weight_in", stop.scale, seen):
 		slip.label = "去%s过磅" % stop.title
+		slip.icon = stop.fixture
 		slip.destination = {"room":stop.return_room, "pos":stop.scale}
 	else:
 		return {}
