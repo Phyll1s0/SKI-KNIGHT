@@ -8,6 +8,7 @@ extends Area2D
 @export var landing_drift := 0.0
 @export var column_size := Vector2(120, 280)
 
+var spill := 0.0
 var _bodies := {} # Rider -> has already caught this updraft.
 
 func _ready() -> void:
@@ -46,6 +47,7 @@ func _physics_process(delta: float) -> void:
 		if not is_instance_valid(body):
 			_bodies.erase(body)
 			continue
+		var lift := lift_speed
 		if jump_entry:
 			if Input.is_action_pressed("brake"):
 				_bodies[body] = false
@@ -56,6 +58,12 @@ func _physics_process(delta: float) -> void:
 			if body.is_on_floor() or body.velocity.y >= 0.0:
 				_bodies[body] = false
 				continue
+			# Above the lip the wind fades. It carries an existing rider,
+			# but a jump from the shelf itself must stay an ordinary jump.
+			if spill > 0.0 and to_local(body.global_position).y < spill - column_size.y * 0.5:
+				if not _bodies[body]:
+					continue
+				lift *= 0.7
 			if not _bodies[body] and body.velocity.y > -280.0:
 				continue
 			_bodies[body] = true
@@ -65,7 +73,7 @@ func _physics_process(delta: float) -> void:
 		if landing_drift != 0.0 and is_zero_approx(Input.get_axis("move_left", "move_right")):
 			if absf(body.velocity.x) < absf(landing_drift):
 				body.velocity.x = move_toward(body.velocity.x, landing_drift, 920.0 * delta)
-		body.velocity.y = minf(body.velocity.y, lift_speed)
+		body.velocity.y = minf(body.velocity.y, lift)
 		if not is_zero_approx(horizontal_force):
 			body.velocity.x = clampf(
 				body.velocity.x + horizontal_force * delta,

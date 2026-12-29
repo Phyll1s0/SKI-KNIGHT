@@ -189,5 +189,10 @@ static func fit_snow_fan(room: Dictionary) -> void:
 			step[1].y = step[2].y
 			bend.return_step.surface = step
 			room.decks.insert(index + 1, {"surface":bank, "tile":deck.tile, "fold":true})
-			room.snow_fan = {"outer":bank, "shelf":shelf, "lip":lip, "way":way}
+			# Carry a turn just beyond the one-way rim, even if the skier
+			# releases jump there. Keep the rim, ramp and braking marks fixed.
+			for column in room.drafts:
+				if column[0] == bend.lower:
+					column[1] += Vector2.UP * 96.0
+			room.snow_fan = {"outer":bank, "shelf":shelf, "lip":lip, "way":way, "inlet":bend.lower}
 			return
