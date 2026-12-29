@@ -53,6 +53,9 @@ func _rows() -> void:
 		Rows.from_save({"-71": [1, 2, 3], "bad:key": true, "*": [], "2": ["a", 7]}).is_empty(),
 		"invalid data cannot reveal terrain"
 	)
+	var mixed := Rows.from_save({"4": [-20, -12, -4.5, 1, 2, 3.8, 5.0, 7.0, 8, 1e24],
+			"2147483648": [1, 2], "-2147483649:0": true})
+	_check(mixed == {"4": [-20, -12, 5, 7]}, "invalid coordinates do not fill the gap between two valid shelves")
 
 
 func _mark(zone: String, room: String, point := Vector2.ZERO) -> void:
