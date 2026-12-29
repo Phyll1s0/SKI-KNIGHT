@@ -83,10 +83,8 @@ func _leave_during_fade() -> void:
 
 func _check_options_spread(controls) -> void:
 	var ink := preload("res://scripts/ui/SummitUI.gd")
-	var emphasis := controls.heading.get_theme_font("font") as FontVariation
 	var inside: Rect2 = controls.page.get_global_rect().grow(-16)
 	_expect(get_viewport().get_visible_rect().encloses(controls.page.get_global_rect()), "whole settings spread fits the viewport")
-	_expect(emphasis and emphasis.base_font == ink.PRINT_FACE and emphasis.variation_embolden > 0, "settings use bold print")
 	var headings := ["显示", "声音", "操控", "辅助"]
 	var rows := [["全屏","飘雪","房间名"], ["music","effects","combat"], ["按键设置","手柄与摇杆"],
 			["刹车不触发冲刺","延长蓄势时间","按键提示"]]
@@ -103,14 +101,15 @@ func _check_options_spread(controls) -> void:
 			if not item.is_visible_in_tree(): continue
 			if item is Label:
 				titles.append(item.text)
-				_expect(item.get_theme_font("font") == emphasis and item.get_theme_font_size("font_size") >= 40,
+				_expect(item.get_theme_font("font") == ink.BRUSH_FACE and item.get_theme_font_size("font_size") >= 40,
 						"large settings heading " + item.text)
 			if item is Button and item.text in headings: left.append(item.text)
 			elif item is Button and item.text != "返回": right.append(item.text)
 			elif item is HSlider: right.append(str(item.name))
 			for text in [item] + item.get_children():
 				if not (text is Label or text is Button): continue
-				_expect(inside.encloses(text.get_global_rect()) and text.get_theme_font("font") in [ink.PRINT_FACE, emphasis]
+				var expected_face: Font = ink.BRUSH_FACE if text == item and item is Label else ink.PRINT_FACE
+				_expect(inside.encloses(text.get_global_rect()) and text.get_theme_font("font") == expected_face
 						and text.get_theme_font_size("font_size") >= 28, "readable settings text " + text.text)
 		_expect(titles == ["设置", headings[i]] and left == headings, "all four categories and one current heading")
 		_expect(right == rows[i] and right.size() <= 3, "only the current options are shown for " + headings[i])
@@ -326,10 +325,10 @@ func _check_input_panel(dialog, options: Control, guide := false) -> void:
 	var ink := preload("res://scripts/ui/SummitUI.gd")
 	var inside: Rect2 = dialog.leaf.get_global_rect().grow(-16)
 	_expect(get_viewport().get_visible_rect().encloses(dialog.leaf.get_global_rect()), "whole input guide fits in the viewport")
-	var emphasis := dialog.heading.get_theme_font("font") as FontVariation
+	var emphasis := dialog.binding.get_theme_font("font") as FontVariation
 	_expect(emphasis and emphasis.base_font == ink.PRINT_FACE and emphasis.variation_embolden > 0
-			and dialog.binding.get_theme_font("font") == emphasis and dialog.heading.get_theme_font_size("font_size") >= 40,
-			"clear print heading and current binding for input settings")
+			and dialog.heading.get_theme_font("font") == ink.BRUSH_FACE and dialog.heading.get_theme_font_size("font_size") >= 40,
+			"lettered title and bold print binding for input settings")
 	_expect(options.first.get_focus_mode_with_override() == Control.FOCUS_NONE, "focus stays in input settings")
 	if guide:
 		_expect(dialog.sensitivity_slider.has_focus() and dialog.binding.text.ends_with("%")
@@ -356,8 +355,10 @@ func _check_input_panel(dialog, options: Control, guide := false) -> void:
 			if guide and action == "open_pack":
 				_expect(expected == "左扳机 LT", "backpack defaults to the left trigger")
 			for text in [button, dialog.binding, dialog.device, dialog.hint_label, dialog.heading, dialog.page_number, dialog.reset, dialog.back]:
+				var expected_face: Font = ink.BRUSH_FACE if text == dialog.heading else ink.PRINT_FACE
+				if text == dialog.binding: expected_face = emphasis
 				_expect(text.is_visible_in_tree() and inside.encloses(text.get_global_rect())
-						and text.get_theme_font("font") in [ink.PRINT_FACE, emphasis] and text.get_theme_font_size("font_size") >= 28,
+						and text.get_theme_font("font") == expected_face and text.get_theme_font_size("font_size") >= 28,
 						"readable inside the guide " + text.text)
 			seen[action] = true
 			count += 1

@@ -31,7 +31,7 @@ func _build_pause() -> void:
 	var backdrop := Ledger.image($BG, wash, Rect2())
 	backdrop.stretch_mode = TextureRect.STRETCH_SCALE
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	INK.menu_heading($VBox/Title, 55)
+	INK.heading($VBox/Title, 62)
 	_location = Ledger.label($VBox, "", Rect2(), 28, Ledger.TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 	_location.custom_minimum_size.y = 44
 	$VBox.move_child(_location, 1)

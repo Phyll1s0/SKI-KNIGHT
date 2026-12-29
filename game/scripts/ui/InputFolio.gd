@@ -34,7 +34,7 @@ func _build(reset_title: String, restore: Callable, dismiss: Callable, slider: H
 	_slider = slider
 	add_child(leaf)
 	Book.bind(self, leaf)
-	heading = Book.label(leaf, "", Rect2(134,82,426,77), 46, INK.IVORY)
+	heading = Book.label(leaf, "", Rect2(134,82,426,77), 52, INK.IVORY)
 	Book.band(leaf, 166, 126, 544)
 	page_number = Book.label(leaf, "", Rect2(191,553,288,60), 28, Book.TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 	for step in [-1, 1]:
@@ -48,11 +48,7 @@ func _build(reset_title: String, restore: Callable, dismiss: Callable, slider: H
 	device = Book.label(leaf, "", Rect2(710,244,468,52), 30, Book.TEAL, HORIZONTAL_ALIGNMENT_CENTER)
 	binding = Book.label(leaf, "", Rect2(710,296,468,120), 78, INK.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	hint_label = Book.label(leaf, "", Rect2(700,432,488,54), 28, INK.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
-	var emphasis := FontVariation.new()
-	emphasis.base_font = INK.PRINT_FACE
-	emphasis.variation_embolden = 0.45
-	heading.add_theme_font_override("font", emphasis)
-	binding.add_theme_font_override("font", emphasis)
+	binding.add_theme_font_override("font", INK.menu_face(0.45))
 	reset = Book.button(leaf, reset_title, Rect2(720,553,240,60), restore)
 	back = Book.button(leaf, "返回", Rect2(996,553,156,60), dismiss)
 	for control in [reset, back]:
@@ -98,7 +94,7 @@ func _turn(step: int) -> void:
 
 func _show_page(index: int) -> void:
 	page = index
-	heading.text = GROUPS[page][0]
+	INK.set_title(heading, GROUPS[page][0])
 	_art.texture = [Book.icon(Book.WIND), Book.icon(Book.STEEL), Book.emblem(Book.QUILL), Book.icon(Book.COMPASS)][page]
 	var items: Array[Control] = []
 	if _slider:

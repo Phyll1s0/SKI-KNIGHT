@@ -29,7 +29,7 @@ static func heading(label: Label, pixels: int) -> void:
 	label.add_theme_font_size_override("font_size", pixels)
 	label.add_theme_color_override("font_color", IVORY)
 
-# Upright type for menus. Keep the lettering on signed notes independent.
+# Keep controls, numbers and captions in print, distinct from display titles.
 static func menu_face(weight: float, tracking := 0) -> FontVariation:
 	var face := FontVariation.new()
 	face.base_font = PRINT_FACE
@@ -37,7 +37,7 @@ static func menu_face(weight: float, tracking := 0) -> FontVariation:
 	face.spacing_glyph = tracking
 	return face
 
-static func menu_heading(label: Label, pixels: int) -> void:
+static func menu_caption(label: Label, pixels: int) -> void:
 	label.add_theme_font_override("font", menu_face(0.65, 2))
 	label.add_theme_font_size_override("font_size", pixels)
 	label.add_theme_color_override("font_color", IVORY)

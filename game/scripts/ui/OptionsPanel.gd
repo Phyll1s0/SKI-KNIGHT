@@ -21,12 +21,9 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(page)
 	Book.bind(self, page)
-	var emphasis := FontVariation.new()
-	emphasis.base_font = INK.PRINT_FACE
-	emphasis.variation_embolden = 0.45
-	var title := Book.label(page, "设置", Rect2(134,82,418,77), 46, INK.IVORY)
-	heading = Book.label(page, "", Rect2(RIGHT+8,82,418,77), 46, INK.IVORY)
-	for label in [title, heading]: label.add_theme_font_override("font", emphasis)
+	var title := Book.label(page, "设置", Rect2(134,82,418,77), 52, INK.IVORY)
+	INK.set_title(title, title.text)
+	heading = Book.label(page, "", Rect2(RIGHT+8,82,418,77), 52, INK.IVORY)
 	Book.band(page, 166, 126, 544)
 	Book.band(page, 166, RIGHT, RIGHT+WIDTH)
 	for i in SECTIONS.size():
@@ -83,7 +80,7 @@ func _link_controls() -> void:
 
 func _select(index: int) -> void:
 	_section = index
-	heading.text = SECTIONS[index]
+	INK.set_title(heading, SECTIONS[index])
 	for i in _tabs.size():
 		var current := i == index
 		_tabs[i].add_theme_color_override("font_color", INK.GOLD if current else INK.IVORY)

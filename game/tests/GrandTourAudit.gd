@@ -172,8 +172,9 @@ func _check_bound_pages() -> void:
 		var title := book._detail_title
 		var face := title.get_theme_font("font")
 		var pixels := title.get_theme_font_size("font_size")
-		_expect(face is FontVariation and face.base_font == Ink.PRINT_FACE and face.variation_embolden > 0.0,
-			"journal heading uses the embedded sans face for " + id)
+		_expect(face == Ink.BRUSH_FACE and pixels >= 36, "hand-lettered journal title for " + id)
+		_expect(book._detail_meta.get_theme_font("font") == Ink.PRINT_FACE
+				and book._number.get_theme_font("font") == Ink.PRINT_FACE, "journal captions in print for " + id)
 		_expect(face.get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels).x <= title.size.x,
 			"uncut title for " + id)
 		var body := book._detail_body

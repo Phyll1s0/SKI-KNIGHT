@@ -57,9 +57,9 @@ func _frame_dawn() -> void:
 	var edge := Book.image($BG, wash, Rect2())
 	edge.stretch_mode = TextureRect.STRETCH_SCALE
 	edge.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	title_label.add_theme_font_override("font", INK.menu_face(0.74, 6))
+	INK.set_title(title_label, title_label.text)
 	subtitle.add_theme_font_override("font", INK.menu_face(0.38, 7))
-	INK.menu_heading($Overwrite/Question, 39)
+	INK.menu_caption($Overwrite/Question, 39)
 
 func _refresh_save_ui() -> void:
 	subtitle.text = get_window().title
@@ -72,14 +72,13 @@ func _build_slots() -> void:
 	_folio.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_folio.add_child(_leaf)
 	Book.bind(_folio, _leaf)
-	_number = Book.title(_leaf, "", Rect2(112, 94, 452, 64), 44)
-	INK.menu_heading(_number, 44)
+	_number = Book.label(_leaf, "", Rect2(112, 94, 452, 64), 44, INK.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
+	INK.menu_caption(_number, 44)
 	_plate = Book.image(_leaf, null, Rect2(112, 198, 452, 240))
 	_plate.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	Book.band(_leaf, 462, 123, 553)
 	_place = Book.label(_leaf, "", Rect2(106, 482, 464, 56), 30, INK.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
-	var heading := Book.title(_leaf, "存档", Rect2(710, 94, 450, 64), 44)
-	INK.menu_heading(heading, 44)
+	Book.title(_leaf, "存档", Rect2(710, 94, 450, 64), 49)
 	Book.band(_leaf, 175, 746, 1124)
 	_folio.hide()
 	$Slots.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)

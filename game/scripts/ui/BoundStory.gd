@@ -55,7 +55,7 @@ func present(volume: int) -> void:
 	var chapter: Dictionary = Story.VOLUMES[mini(volume, 5)]
 	var story: Array = Story.COLOPHON if last else chapter.letters
 	_act.text = "卷底    ·    旧练习册" if last else "回铃    /    " + Story.NUMERALS[volume]
-	_title.text = "折角里的回执" if last else chapter.title
+	Ink.set_title(_title, "折角里的回执" if last else chapter.title)
 	_painting.texture = (
 		load("res://assets/generated/backgrounds/foothill_reunion.webp")
 		if last

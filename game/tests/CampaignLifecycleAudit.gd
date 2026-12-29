@@ -233,6 +233,7 @@ func _run() -> void:
 # checkpoint and accepted partial writes may reach it once it recovers.
 func _check_menu_type(group: Control, captions: Array = []) -> void:
 	var viewport := get_viewport().get_visible_rect()
+	const Ink := preload("res://scripts/ui/SummitUI.gd")
 	var prior: Array[Rect2] = []
 	for item in captions + group.get_children():
 		if not (item is Label or item is Button) or not item.is_visible_in_tree() or item.text.is_empty():
@@ -240,6 +241,11 @@ func _check_menu_type(group: Control, captions: Array = []) -> void:
 		var bounds: Rect2 = item.get_global_rect()
 		var pixels: int = item.get_theme_font_size("font_size")
 		var face: Font = item.get_theme_font("font")
+		if item.name == "Title":
+			_expect(face == Ink.BRUSH_FACE, "display title in brush lettering")
+		else:
+			_expect(face == Ink.PRINT_FACE or (face is FontVariation and face.base_font == Ink.PRINT_FACE),
+					"menu text in print: " + item.text)
 		var width := face.get_string_size(item.text, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels).x
 		if item is Button:
 			width += item.get_theme_stylebox("normal").get_minimum_size().x
