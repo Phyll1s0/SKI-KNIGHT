@@ -310,8 +310,9 @@ static func paint(canvas: Control, view: Dictionary, survey, box: Rect2, facing:
 			# Cells can graze the next shelf before the rider has even left
 			# camp. Only darken the run this approach actually stands on.
 			var ink := INK.PROFILE.collect(survey, origin, scale, box, view.scene, view.id)
-			INK.PROFILE.snowline(canvas, ink.filter(func(line):
-				return INK.PROFILE.underfoot(line, boot, scale)), small)
+			var contact := INK.PROFILE.supporting_run(ink, boot, scale)
+			if not contact.is_empty():
+				INK.PROFILE.snowline(canvas, [contact], small)
 		_landmarks(canvas, view.fixtures, origin, scale, box, boot, small)
 		INK.rider(canvas, boot - Vector2.DOWN * (11 if small else 26), facing, 0.78 if small else 1.6)
 		return

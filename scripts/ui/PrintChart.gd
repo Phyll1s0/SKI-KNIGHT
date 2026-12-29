@@ -275,11 +275,14 @@ func layers(id: String, boot: Vector2, offset: Vector2, scale: float, clip: Rect
 	if not _layers.has(id) or not GameManager.chart_has_room(_scene, id):
 		return lines
 	var foot := offset + boot * scale
+	var strokes: Array[PackedVector2Array] = []
 	for rail in _layers[id]:
 		if offset.x + rail.left * scale > clip.end.x or offset.x + rail.right * scale < clip.position.x:
 			continue
-		for line in Profile.collect(rail.survey, offset, scale, clip, _scene, id):
-			lines.append({"stroke":line, "active":Profile.underfoot(line, foot, scale)})
+		strokes.append_array(Profile.collect(rail.survey, offset, scale, clip, _scene, id))
+	var active := Profile.supporting_run(strokes, foot, scale)
+	for line in strokes:
+		lines.append({"stroke":line, "active":line == active})
 	return lines
 
 
@@ -315,25 +318,35 @@ func trace(canvas: Control, id: String, boot: Vector2, offset: Vector2, scale: f
 # Use only clipped, surveyed snow. An open seam, a second patch in fog
 # or the skier passing overhead must never acquire a new stroke.
 static func landing(trails: Array, foot: Vector2, scale: float, small: bool) -> PackedVector2Array:
-	var floor_line := PackedVector2Array()
 	if trails.size() < 2 or not foot.is_finite():
+		return PackedVector2Array()
+	var floor_line := Profile.supporting_run(trails, foot, scale)
+	if floor_line.is_empty():
 		return floor_line
 	var radius := 62.0 if small else 185.0
+	# Test the whole visible fork. Its closest point can be the joint
+	# itself even when the two paths separate within a ski length.
+	var extent := Vector2(1.0, 1.2) * radius
+	var nearby := Rect2(foot - extent, extent * 2.0)
 	var other := false
 	for line: PackedVector2Array in trails:
-		if line[0].x > foot.x + radius or line[-1].x < foot.x - radius:
-			continue
-		if Profile.underfoot(line, foot, scale):
-			floor_line = line
+		if line == floor_line or line[0].x > nearby.end.x or line[-1].x < nearby.position.x:
 			continue
 		for i in range(1, line.size()):
-			var p := Geometry2D.get_closest_point_to_segment(foot, line[i - 1], line[i])
-			var gap := absf(p.y - foot.y)
-			if absf(p.x - foot.x) < radius * 0.65 and gap > 28 * scale and gap < radius * 1.2:
+			var a := line[i - 1]
+			var b := line[i]
+			var span := Survey.clip_interval(a, b, nearby)
+			if span.x >= span.y:
+				continue
+			var start := absf(lerpf(a.y, b.y, span.x) - foot.y)
+			var end := absf(lerpf(a.y, b.y, span.y) - foot.y)
+			if maxf(start, end) > 28.0 * scale:
 				other = true
 				break
+		if other:
+			break
 	var light := PackedVector2Array()
-	if not other or floor_line.is_empty():
+	if not other:
 		return light
 	var stroke := Profile.curved(floor_line, 5 if small else 15)
 	for i in range(1, stroke.size()):

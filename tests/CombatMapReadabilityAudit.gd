@@ -262,6 +262,38 @@ func _test_return_bank() -> void:
 		_expect(p.y == boot.y, "light jumped from the landing to the rail")
 	var patch := Chart.landing(trail, Vector2(244, 110), 0.32, false)
 	_expect(not patch.is_empty() and patch[-1].x == 250, "ink crossed a break in the ice")
+	# Keep exactly the snow that touches the ski. The same stance may
+	# straddle the end of a shelf on both the pocket and expanded sheets.
+	for scale in [0.19, 0.44, 1.0]:
+		var view := Transform2D(0, Vector2.ONE * scale, 0, Vector2(132, 42))
+		var steps := [view * left, view * right, view * ground]
+		for pos in [Vector2(262,110), Vector2(338,110)]:
+			var lip := Chart.landing(steps, view * pos, scale, scale < 0.3)
+			var end := view * Vector2(250 if pos.x < 300 else 350,110)
+			_expect(not lip.is_empty() and lip[-1 if pos.x < 300 else 0].is_equal_approx(end),
+					"overhanging boots mark only the supporting shelf")
+		for pos in [Vector2(265,110), Vector2(335,110), Vector2(250,100)]:
+			_expect(Chart.landing(steps, view * pos, scale, scale < 0.3).is_empty(),
+					"no contact outside the body or between platforms")
+		var ramp := PackedVector2Array([Vector2(0,96), Vector2(72,42)])
+		var foot := view * Vector2(24,67.5)
+		_expect(not Chart.landing([view * ramp, view * ground], foot, scale, scale < 0.3).is_empty(),
+				"uphill corner rests on the ramp to the lift")
+		# A second ramp joins the lift apron just behind the skier.
+		var fork := view * PackedVector2Array([Vector2(10,110), Vector2(120,175)])
+		var apron := view * ground
+		var toe := view * Vector2(130,175)
+		for pair in [[fork, apron], [apron, fork]]:
+			var line := Chart.landing(pair, toe, scale, scale < 0.3)
+			_expect(not line.is_empty() and line[0].y == toe.y and line[-1].y == toe.y,
+					"show the snow under the rider, whichever fork was painted first")
+	var rise := PackedVector2Array([Vector2(0,110), Vector2(100,110), Vector2(180,50)])
+	var back := PackedVector2Array([Vector2(-130,175), Vector2(0,110)])
+	_expect(not Chart.landing([rise, back], Vector2(140,69.5), 1.0, false).is_empty(),
+			"the apron stays readable as the skier reaches the steep slope")
+	var remote := PackedVector2Array([Vector2(0,80), Vector2(20,175)])
+	_expect(Chart.landing([ground,remote], boot, 0.32, false).is_empty(),
+			"a distant fork does not mark an otherwise unambiguous straight")
 	var pocket := [PackedVector2Array([Vector2(18, 52), Vector2(82, 54)]),
 			PackedVector2Array([Vector2(18, 72), Vector2(102, 72)])]
 	_expect(not Chart.landing(pocket, Vector2(49, 72), 0.19, true).is_empty(), "missing lower pocket bank")
