@@ -37,6 +37,8 @@ func _run() -> void:
 	_hold([])
 	_expect(trips == 9 and denied == 2, "missing hairpin tests: %d" % trips)
 	_expect(upper_catches == 4 and mine_steps == 6, "missing upper catches or mine landings")
+	await _shared_switch()
+	_hold([])
 	for problem in failures:
 		push_error(problem)
 	if failures.is_empty():
@@ -272,12 +274,44 @@ func _resume_switch(guide, room: Dictionary, hp: int) -> bool:
 	return not guide.failed
 
 
+# The long crossing and a vertical shaft share one switch in this room.
+# During the crossing the unoccupied car must stay at its own station.
+func _shared_switch() -> void:
+	var book: Book = preload("res://scripts/patrol/FaultBook.gd").new()
+	var room: Dictionary = book.routes.empty_cage
+	label = "ChimeFault/" + room.id
+	var dock: Vector2 = room.lifts[1][0]
+	GameManager.set_story_flag("fault_reversed", false)
+	if not await _camp("ChimeFault", room, dock.x): return
+	var world = rider.get_parent()
+	var scene: String = world.scene_file_path
+	var survey = world.get_node("HUD/Minimap")._survey
+	GameManager.charted_tracks[scene] = {room.id:{"*":true}}
+	_expect(survey.known_winches(scene, room.id).is_empty(), label + " dormant cars")
+	GameManager.set_story_flag("fault_reversed")
+	await _frames(112)
+	var boots: Vector2 = rider.global_position + BOOTS
+	_expect(boots.x > room.origin.x + dock.x + 200, label + " did not depart")
+	var lines: Array = survey.known_winches(scene, room.id)
+	_expect(lines.size() == 2, label + " missing cable")
+	for line: PackedVector2Array in lines:
+		var expected: Vector2 = boots if line[0] == room.origin + dock else room.origin + room.lifts[0][0]
+		_expect(line.size() == 3 and line[2].distance_to(expected) < 18, label + " swapped cars")
+
+
+func _return_cable(survey, scene: String, room: Dictionary) -> PackedVector2Array:
+	for cable: PackedVector2Array in survey.known_winches(scene, room.id):
+		if cable[0] == room.origin + room.switchback.low:
+			return cable
+	return PackedVector2Array()
+
+
 func _check_winch(room: Dictionary) -> void:
 	var world = rider.get_parent()
 	var scene: String = world.scene_file_path
 	var pocket = world.get_node("HUD/Minimap")
 	var survey = pocket._survey
-	var ink: PackedVector2Array = survey.known_winch(scene, room.id)
+	var ink: PackedVector2Array = _return_cable(survey, scene, room)
 	var low: Vector2 = room.origin + room.switchback.low
 	var high: Vector2 = room.origin + room.switchback.high
 	_expect(ink.size() == 3 and ink[0] == low and ink[1] == high
@@ -290,7 +324,7 @@ func _check_winch(room: Dictionary) -> void:
 	for end in [low, high]:
 		sheet[room.id] = {}
 		GameManager.chart_ground(scene, room.id, end)
-		_expect(survey.known_winch(scene, room.id).is_empty(), label + " revealed the opposite station")
+		_expect(_return_cable(survey, scene, room).is_empty(), label + " revealed the opposite station")
 	sheet[room.id] = saved
 
 
@@ -301,7 +335,7 @@ func _sealed_winch(room: Dictionary) -> void:
 	# Even a fully mapped room from an old save must wait for the real switch.
 	var entries := GameManager.charted_tracks.duplicate(true)
 	GameManager.charted_tracks[scene] = {room.id:{"*":true}}
-	_expect(survey.known_winch(scene, room.id).is_empty(), label + " sealed lift shown as a return")
+	_expect(_return_cable(survey, scene, room).is_empty(), label + " sealed lift shown as a return")
 	GameManager.charted_tracks = entries
 
 
@@ -369,7 +403,7 @@ func _turn(area: String, book: Book, room: Dictionary, gate: Dictionary) -> void
 	await guide.coast(trace.door.x)
 	if guide.failed or not await _cross(other.id): return
 	var world = rider.get_parent()
-	var distant = world.get_node("HUD/Minimap")._survey.known_winch(world.scene_file_path, room.id)
+	var distant = _return_cable(world.get_node("HUD/Minimap")._survey, world.scene_file_path, room)
 	_expect(distant.size() == 2, label + " distant station invented a moving car")
 	if not await _cross(room.id): return
 	_expect(GameManager.player_hp == hp, label + " unsafe descent")
