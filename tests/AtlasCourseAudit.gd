@@ -167,6 +167,39 @@ func _forks(scene: String, book, rooms: Array[Dictionary]) -> void:
 	_check(count == (2 if book.chapter in [3, 5] else 1), "earned paths in " + scene)
 
 
+func _parallel_mouths(zone: String, m: FullMap) -> void:
+	var outside := "broken_bridge_well" if zone == "IceCave" else "crown_steps"
+	var inside := "rescue_echo_hall" if zone == "IceCave" else "rescue_crown_hall"
+	var pair := m._rooms.filter(func(room): return room.id in [inside, outside])
+	var mouths := {}
+	var start := {}
+	for room in pair:
+		if room.id == outside:
+			start = room
+			for edge in room.exits:
+				if edge.target_room == inside:
+					mouths[edge.kind] = edge
+	var flag: String = mouths.shortcut.unlock_flag
+	var saved := GameManager.has_story_flag(flag)
+	for open in [false, true]:
+		GameManager.set_story_flag(flag, open)
+		var links := Chart.paths(pair)
+		var road := Chart.route(pair, outside, inside)
+		for side in ["branch", "shortcut"]:
+			var chosen := Chart.route_strokes(links, road, mouths[side].position)
+			var door := "shortcut" if open and side == "shortcut" else "branch"
+			_check(chosen.size() == 1 and links[chosen[0]].kind == door, "one usable entrance at " + outside)
+			var peer := m._passage_landing(start, inside, mouths[side].position)
+			_check(peer == mouths[door].passage_peer, "cursor and ink use the same door at " + outside)
+		var back := Chart.route_strokes(links, Chart.route(pair, inside, outside), mouths.shortcut.passage_peer)
+		_check(back.size() == 1 and links[back[0]].kind == "shortcut", "open from inside " + inside)
+		for link in links:
+			var line: PackedVector2Array = link.line
+			var east := line[1].x > line[0].lerp(line[-1], 0.31).x
+			_check(east == (link.kind == "shortcut"), "shutter on east side of " + inside)
+	GameManager.set_story_flag(flag, saved)
+
+
 func _geometry(rooms: Array[Dictionary]) -> void:
 	var links := Chart.paths(rooms)
 	for size in [Vector2(228, 122), Vector2(900, 455), Vector2(1190, 610)]:
@@ -563,6 +596,8 @@ func _run() -> void:
 		_check(Guide.view(root) != null and not Guide.question(root).is_empty(), "folio " + zone)
 		var sheet: Array[Dictionary] = m._rooms
 		_geometry(sheet)
+		if zone in ["IceCave", "SnowyPeak"]:
+			_parallel_mouths(zone, m)
 		if zone == "TestMap":
 			_crowded_junction(m)
 			_pin(m)

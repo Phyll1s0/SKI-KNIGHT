@@ -319,16 +319,29 @@ func navigate_rooms(direction: Vector2) -> bool:
 			best_room = candidate
 	if best_room.is_empty():
 		return false
+	var from := _player_position if current.id == _home else _arrival
 	if not select_room(String(best_room.get("id", ""))): return false
 	# An overview selection should frame the same prints by D-pad and by mouse.
 	# Following a door on the close-up sheet still lands on the opposite sill.
 	if _zoom < SURVEY_ZOOM - 0.001 and _prints.center(_selected_room_id).is_finite():
 		return true
-	for edge in current.exits:
-		if edge.target_room == _selected_room_id and edge.has("passage_peer"):
-			_arrival = edge.passage_peer
-			break
+	_arrival = _passage_landing(current, _selected_room_id, from)
 	return true
+
+
+func _passage_landing(room: Dictionary, target: String, from: Vector2) -> Vector2:
+	const Passes := preload("res://scripts/systems/KnownPasses.gd")
+	var doors: Array[Dictionary] = []
+	for edge in room.exits:
+		if edge.target_room != target or not edge.has("passage_peer") or CHART.locked(edge):
+			continue
+		if edge.has("destination_scene"):
+			continue
+		if not from.is_finite():
+			return edge.passage_peer
+		doors.append({"at": edge.position, "peer": edge.passage_peer})
+	return Passes.nearest_exit(doors, from).get("peer", Vector2.INF)
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
@@ -912,7 +925,7 @@ func _draw_full_map() -> void:
 	if paper:
 		trails = Paper.trace(_map_canvas, _underlay, _view, true)
 		Paper.emphasize(links, _underlay)
-	trails.append_array(CHART.stroke(_map_canvas, links, _view, route, false))
+	trails.append_array(CHART.stroke(_map_canvas, links, _view, route, false, _player_position))
 	for room in rooms:
 		_centers[room.id] = _view * CHART.station(room)
 	var stops := PLACES.services(_scene_path,_sites,_rooms) if _active_filter==MapFilter.ALL else {}

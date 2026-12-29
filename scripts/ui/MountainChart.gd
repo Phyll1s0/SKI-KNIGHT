@@ -330,9 +330,13 @@ static func paths(rooms: Array[Dictionary]) -> Array[Dictionary]:
 			var kind := String(edge.get("kind","main"))
 			var parallel := key in ["broken_bridge_well:rescue_echo_hall","crown_steps:rescue_crown_hall"]
 			var pair := key + (":shortcut" if parallel and kind == "shortcut" else "")
+			var departures := {}
+			if not gate:
+				departures[room.id] = edge.get("position", Vector2.INF)
 			if seen.has(pair):
 				var other: Dictionary = seen[pair]
 				other.locked = other.locked and gate
+				other.departures.merge(departures)
 				other.cave = other.cave or edge.has("passage_peer")
 				other.kinds[kind] = true
 				continue
@@ -345,11 +349,13 @@ static func paths(rooms: Array[Dictionary]) -> Array[Dictionary]:
 				var side := 1 if (key.hash() % 2 == 0) else -1
 				var bend := delta.normalized().orthogonal() * side * minf(16,delta.length()*0.13)
 				if parallel:
-					bend = delta.normalized().orthogonal() * (43 if kind=="shortcut" else -43)
+					# In both halls the return shutter is east of the open door.
+					bend = delta.normalized().orthogonal() * (-43 if kind=="shortcut" else 43)
 				line.append(known[a] + delta*0.31 + bend)
 				line.append(known[a] + delta*0.71 + bend*0.7)
 			line.append(known[b])
-			var link := {"a":a,"b":b,"line":line,"locked":gate,"cave":edge.has("passage_peer"),"kind":kind,"kinds":{kind:true}}
+			var link := {"a":a,"b":b,"line":line,"locked":gate,"departures":departures,
+				"cave":edge.has("passage_peer"),"kind":kind,"kinds":{kind:true}}
 			links.append(link)
 			seen[pair] = link
 	return links
@@ -390,15 +396,41 @@ static func nearest(index: Dictionary, start: String, goals: Dictionary) -> Arra
 		goal = parent[goal]
 	return result
 
-static func stroke(c: Control, links: Array[Dictionary], view: Transform2D, route_ids: Array[String], compact: bool) -> Array[PackedVector2Array]:
+# A hall may have two doors to the same valley. Its inside latch can be
+# used before the outside shutter. Highlight just the usable departure,
+# choosing the nearest open mouth on the first hop like the snow map.
+static func route_strokes(links: Array[Dictionary], ids: Array[String], skier: Vector2) -> PackedInt32Array:
+	var chosen := PackedInt32Array()
+	for i in range(1, ids.size()):
+		var start := ids[i - 1]
+		var end := ids[i]
+		var closest := -1
+		var distance := INF
+		for n in links.size():
+			var link := links[n]
+			if end not in [link.a, link.b] or not link.departures.has(start):
+				continue
+			var at: Vector2 = link.departures[start]
+			var gap := skier.distance_squared_to(at) if i == 1 and skier.is_finite() else 0.0
+			if closest < 0 or gap < distance:
+				closest = n
+				distance = gap
+		if closest >= 0:
+			chosen.append(closest)
+	return chosen
+
+
+static func stroke(c: Control, links: Array[Dictionary], view: Transform2D, route_ids: Array[String],
+		compact: bool, skier := Vector2.INF) -> Array[PackedVector2Array]:
 	var width := 2.6 if compact else 7.4
 	var ordered: Array[PackedVector2Array] = []
 	var trunk := []
 	var highlights := []
-	for link in links:
+	var selected := route_strokes(links, route_ids, skier)
+	for i in links.size():
+		var link := links[i]
 		var line := INK.PROFILE.curved(view * link.line, 7.0 if compact else 26.0)
-		var i := route_ids.find(link.a)
-		if not compact and not link.locked and i >= 0 and route_ids.has(link.b) and absi(route_ids.find(link.b)-i) == 1:
+		if not compact and i in selected:
 			highlights.append(line)
 		elif not compact and link.get("ridge", false):
 			trunk.append(line)
