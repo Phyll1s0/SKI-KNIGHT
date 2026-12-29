@@ -50,7 +50,6 @@ godot --editor --path .
 
 After import, `godot --path .` launches the game directly. The interface is in Simplified Chinese. Pick an empty save slot to start, then follow the path from the cabin into the village.
 
-<a id="controls"></a>
 ## Controls
 
 Steer with `A` and `D`, brake with `S`, jump with `Space`, swing with `J` and interact with `F`. Rest at a camp to heal and save. Selecting an empty slot starts a journey immediately. For an occupied slot, choose **Continue** to resume.
@@ -145,7 +144,6 @@ Prompts follow your last input device. Change the primary bindings in **Keybind 
 
 </details>
 
-<a id="the-mountain"></a>
 <a id="maps"></a>
 ## The mountain
 
@@ -244,7 +242,6 @@ Look for a short cord beside the ski tracks at a turn. A raised end points to a 
 
 </details>
 
-<a id="screenshots"></a>
 ## Screenshots
 
 | Act IV · Deepwell Ice Cave | Act V · Crown Summit & Aurora |
@@ -286,7 +283,6 @@ Look for a short cord beside the ski tracks at a turn. A raised end points to a 
 
 </details>
 
-<a id="soundtrack"></a>
 ## Soundtrack
 
 The game pairs **27 Vorbis tracks and transition cues** with **25 WAV effects**. Preview the Music, Environment and Combat sliders (`音乐 / 环境 / 招式`) in Options.
