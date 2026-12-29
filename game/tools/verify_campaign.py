@@ -20,7 +20,7 @@ SUITES = {
     "audio": ("VisualAudio", "KeeperChamber", "TrailRetry", "ScoreExit"),
     "journeys": ("Homecoming", "GrandTour"),
     "flow": ("CampaignLifecycle", "CampaignRoute", "MapGateFlow", "TrailStation", "FieldFolio", "PackLedger", "RefitJourney", "Achievements", "Homecoming",
-             "TrailLab", "BellChronicle", "JournalImprint", "AtlasCourse", "MailCoach", "Waystone", "BookPin",
+             "TrailLab", "BellChronicle", "JournalImprint", "AtlasCourse", "MailCoach", "Waystone", "BookPin", "Doorstep",
              "GrandTour", "WhiteNight", "RidgeFloor", "HighLine", "BellRun", "RidgeJourney", "PassExtension",
              "CourseRun", "PostRun", "CompassJourney", "SkiGrip", "WindPace",
              "SkiTurn", "SnowLoad", "SnowGearRecovery", "SnowNotes", "SnowImprint", "FrozenFerry", "QuarryRig",
@@ -165,7 +165,7 @@ def main():
                            "StarReflectionsAudit", "InstrumentPassAudit", "OrchardDraftAudit", "TideBalanceAudit",
                            "ThreadShuttleAudit", "ReedBreathAudit", "WindWallAudit",
                            "LastLanternAudit", "GlassRunAudit", "CrosswindMillAudit", "AfterimagePoolAudit", "ShiftCageAudit", "OuterReturnsAudit",
-                           "FoldedPassAudit", "DriveRelayAudit", *SWITCHBACK_RATES):
+                           "FoldedPassAudit", "DriveRelayAudit", "DoorstepAudit", *SWITCHBACK_RATES):
                 rates = (60, 8, 120)
             elif label.startswith(("CourseRunAudit", "PostRunAudit", "FoothillSnowAudit", "UpperSnowfieldsAudit",
                                    "GallerySnowAudit", "CanopyAudit")):

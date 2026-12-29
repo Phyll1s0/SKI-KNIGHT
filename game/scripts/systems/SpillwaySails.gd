@@ -52,6 +52,7 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	_register(LOFT,"回风轮室",Rect2(0,0,1090,549),"旧风轮下的相机",flag)
 	_passage("ChapelSpillway",Vector2(4350,-8826),_foot(ground,170),"wind_chapel",VALE,"right",COURT)
 	_passage("LakeSpillway",Vector2(3850,751.2),_foot(ground,3740),"lake_inlet",VALE,"up",COURT)
+	$LakeSpillwayReturn.park_on_arrival = true
 	_link("sail_shaft",to_global(foot),to_global(_foot(east,3060)),VALE,GALLERY,"up")
 	_link("sail_top",to_global(waist[0]),to_global(loft[-1]),GALLERY,LOFT,"left")
 	_link("sail_drop",to_global(loft[0]),to_global(_foot(ground,310)),LOFT,VALE,"down")

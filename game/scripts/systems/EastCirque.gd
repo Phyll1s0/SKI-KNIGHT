@@ -60,6 +60,7 @@ func _ready() -> void:
 		stop.name = "PassBuffer"
 		stop.mount(self, east.rider, PackedVector2Array(VALLEY), east.position.x, 1, "boss1_defeated", true)
 	west.other = east
+	west.park_on_arrival = true
 	east.other = west
 	_build_cloud_station()
 	const Relics := preload("res://scripts/systems/TrailRelics.gd")
