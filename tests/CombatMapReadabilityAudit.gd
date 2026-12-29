@@ -154,6 +154,13 @@ func _test_survey_boundaries() -> void:
 		GameManager.chart_ground(RIDGE,id,Vector2(90,80))
 	var printout := Nib.collect(survey,Vector2.ZERO,1.0,Rect2(-20,0,300,150),RIDGE)
 	_expect(printout.size()==1 and printout[0].size()==4,"one ink stroke through three surveyed pieces")
+	# The last step to the night patrol gallery is flush with a room seam.
+	survey.collect(area, [{"id":"upper","rect":Rect2(0,0,200,80)}, {"id":"lower","rect":Rect2(0,80,200,60)}])
+	GameManager.discover_room(RIDGE, "upper")
+	GameManager.chart_ground(RIDGE, "upper", Vector2(90,56))
+	var shelf := Nib.collect(survey, Vector2.ZERO, 1.0, Rect2(-20,0,300,150), RIDGE)
+	_expect(shelf.size() == 1 and Nib.underfoot(shelf[0], Vector2(90,80), 1.0)
+			and survey.floor_runs("lower").is_empty(), "the upper visit records the step without a visit below")
 	survey.measure_relief = false
 	survey.collect(area, [])
 	_expect(survey.runs[""][0].size() == 3, "atlas keeps its lightweight survey format")
