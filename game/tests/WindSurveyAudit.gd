@@ -15,6 +15,13 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	const Ink := preload("res://scripts/ui/TrailChartInk.gd")
+	var sample := Vector2(100, 120)
+	for small in [true,false]:
+		var clear := Ink.wind_center(sample,Vector2.INF,small)
+		var shifted := Ink.wind_center(sample,clear,small)
+		_check(clear.x == sample.x and clear.y < sample.y, "a free launch stays over the snow")
+		_check(absf(clear.x - shifted.x) >= (23 if small else 40), "wind remains visible under the rider")
 	for area in Journey.SPINE + Journey.BOOKS.keys():
 		GameManager.clear_room_progress()
 		var map = load("res://scenes/maps/%s.tscn" % area).instantiate()

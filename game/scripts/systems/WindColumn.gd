@@ -71,7 +71,16 @@ func _physics_process(delta: float) -> void:
 				body.velocity.x = move_toward(body.velocity.x, 0.0, 950.0 * delta)
 		# An open recovery flue must carry a stationary rider past its lip.
 		if landing_drift != 0.0 and is_zero_approx(Input.get_axis("move_left", "move_right")):
-			if absf(body.velocity.x) < absf(landing_drift):
+			# At the bottom of the first gorge, releasing the stick gives the
+			# updraft room to lift a fast skier. Holding a direction skims on.
+			if not jump_entry:
+				var along := landing_drift
+				if body.global_position.y > global_position.y - column_size.y * 0.3:
+					var target := global_position.x + landing_drift * 0.2
+					var cap := absf(landing_drift)
+					along = clampf(3.0 * (target - body.global_position.x), -cap, cap)
+				body.velocity.x = move_toward(body.velocity.x, along, 3100.0 * delta)
+			elif absf(body.velocity.x) < absf(landing_drift):
 				body.velocity.x = move_toward(body.velocity.x, landing_drift, 920.0 * delta)
 		body.velocity.y = minf(body.velocity.y, lift)
 		if not is_zero_approx(horizontal_force):

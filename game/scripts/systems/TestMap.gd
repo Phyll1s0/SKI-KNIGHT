@@ -39,7 +39,7 @@ func _ready() -> void:
 	preload("res://scripts/systems/SignalArch.gd").village_gate($VillageRoad)
 	$GroundLeft/Visual.polygon = $GroundLeft/Shape.polygon
 	$PassRunout/Visual.polygon = $PassRunout/Shape.polygon
-	$GorgeRecoveryGust/ColumnVisual.modulate.a = 0.66
+	$GorgeRecoveryGust/ColumnVisual.modulate.a = 0.86
 	$SavePoint1/TrailProp.hide()
 	$SavePointBellShelter/TrailProp.hide()
 	_correct_removed_savepoint2_respawn_if_needed()
@@ -159,6 +159,10 @@ func _build_entry_valley_extension() -> void:
 		Vector2(4790,887),Vector2(4920,821),Vector2(5060,735),Vector2(5120,723),
 		Vector2(5210,700),Vector2(_ENTRY_VALLEY_RIGHT,680)])
 	_add_terrain_mass(terrain,"GorgeRunout",bed,_ENTRY_VALLEY_BOTTOM,Color(0.38,0.55,0.72))
+	# Put the pennant on the far side, clear of the rime and its takeoff.
+	var draft := $GorgeRecoveryGust
+	var staff: float = draft.position.x + draft.column_size.x * 0.38
+	draft.mark_launch(to_global(Vector2(staff, Section.height_at(bed,staff))))
 	var west := PackedVector2Array([Vector2(4225,550),Vector2(4270,544),Vector2(4350,554),
 		Vector2(4420,571),Vector2(4480,568),Vector2(4550,554),Vector2(4600,551),Vector2(4695,564)])
 	var east := PackedVector2Array([Vector2(4762,576),Vector2(4800,580),Vector2(4860,605),

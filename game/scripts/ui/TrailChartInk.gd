@@ -15,7 +15,7 @@ const EMBLEMS := {
 }
 
 static func terrain(canvas: Control, survey, offset: Vector2, scale: float, clip: Rect2, scene: String,
-		show_wind := true) -> Array[PackedVector2Array]:
+		show_wind := true, skier := Vector2.INF) -> Array[PackedVector2Array]:
 	var trails := PROFILE.collect(survey,offset,scale,clip,scene)
 	var small := clip.size.x < 500.0
 	if show_wind:
@@ -25,18 +25,31 @@ static func terrain(canvas: Control, survey, offset: Vector2, scale: float, clip
 				continue
 			var foot: Vector2 = survey.known_launch(scene, column)
 			if foot.is_finite():
-				_wind(canvas, offset + foot * scale, clip, small)
+				_wind(canvas, offset + foot * scale, clip, small, skier)
 	PROFILE.snowline(canvas,trails,small)
 	return trails
 
 
-# Two wisps at the foot, never a line to an unseen destination. Keep
-# these out of the terrain and marker layout, including at small scales.
-static func _wind(canvas: Control, foot: Vector2, clip: Rect2, small: bool) -> void:
+# Keep both wisps readable while the skier is inside the column. Pin
+# the displaced symbol to the actual foot, never to an unseen landing.
+static func wind_center(foot: Vector2, skier: Vector2, small: bool) -> Vector2:
+	var center := foot + Vector2.UP * (13.0 if small else 25.0)
+	var gap := 25.0 if small else 42.0
+	var distance := center - skier
+	if absf(distance.x) < gap and absf(distance.y) < gap:
+		center.x = skier.x + (gap if distance.x >= 0 else -gap)
+	return center
+
+
+static func _wind(canvas: Control, foot: Vector2, clip: Rect2, small: bool, skier: Vector2) -> void:
 	var unit := 0.78 if small else 1.52
-	var center := foot + Vector2.UP * (16.5 * unit)
+	var center := wind_center(foot, skier, small)
 	if not clip.encloses(Rect2(center - Vector2(10, 12) * unit, Vector2(20, 24) * unit)):
 		return
+	if absf(center.x - foot.x) > 3 and clip.has_point(foot):
+		var root := center + Vector2.DOWN * 10 * unit
+		canvas.draw_line(foot,root,Color("#99e9f49a"),1.3,true)
+		canvas.draw_circle(foot,1.8 * unit,INK,true,-1,true)
 	var strokes := [
 		PackedVector2Array([Vector2(-4, 9), Vector2(-1, 5), Vector2(-1, 2),
 			Vector2(-4, -2), Vector2(-4, -5), Vector2(-1, -9)]),
@@ -49,6 +62,9 @@ static func _wind(canvas: Control, foot: Vector2, clip: Rect2, small: bool) -> v
 		var path := PROFILE.curved(stroke, unit * 3.2)
 		canvas.draw_polyline(path, Color("#0c2431ce"), 4.2 * unit, true)
 		canvas.draw_polyline(path, Color("#99e9f4e8"), 1.9 * unit, true)
+	var tip := center + Vector2(-1,-11) * unit
+	canvas.draw_colored_polygon(PackedVector2Array([tip,tip+Vector2(4.2,4) * unit,
+		tip+Vector2(0,3) * unit,tip+Vector2(-4.2,4) * unit]),CABLE)
 	canvas.draw_circle(center + Vector2(6, -9) * unit, 1.25 * unit, PROFILE.SNOW, true, -1, true)
 
 static func glyph(canvas: Control, kind: String, p: Vector2) -> void:
