@@ -20,7 +20,9 @@ const ROUTES := {
 			Vector2(1510,960),Vector2(1570,949),Vector2(1650,918),Vector2(1760,856),
 			Vector2(1810,836),Vector2(WIDTH,829)],
 		"ledges":[[Vector2(320,620),Vector2(760,658),Vector2(1230,700),Vector2(1680,700),Vector2(1720,708)],
-			[Vector2(380,505),Vector2(825,433),Vector2(1320,351),Vector2(1700,351)]],
+			# Leave the skylight flat. The last drift banks back toward it.
+			[Vector2(380,505),Vector2(825,433),Vector2(1320,351),Vector2(1630,351),
+				Vector2(1710,339),Vector2(1780,325),Vector2(WIDTH-18,309)]],
 		"turns":[[Vector2(1440,960),Vector2(1440,700)],[Vector2(400,627),Vector2(400,502)]]
 	},
 	"IceCave": {
@@ -30,10 +32,14 @@ const ROUTES := {
 		"ports":[[0,"buried_river",Vector2(1410,1553.54),Vector2(1680,948)],
 			[1,"inspection_walk",Vector2(2370,1277),Vector2(965,676)],
 			[2,"black_square_maze",Vector2(1870,322),Vector2(260,342)]],
-		"bed":[Vector2(0,980),Vector2(520,980),Vector2(970,1000),Vector2(1520,948),Vector2(WIDTH,948)],
-		"ledges":[[Vector2(376,722),Vector2(710,706),Vector2(965,676),Vector2(1410,624),Vector2(1690,624)],
+		# Carve two steps into the west wall. Keep the lower nose outside
+		# the moving basket and dip the opposite lip to catch a slow crossing.
+		"bed":[Vector2(0,436),Vector2(44,436),Vector2(160,604),Vector2(242,684),
+			Vector2(245,782),Vector2(254,894),Vector2(272,950),Vector2(302,980),
+			Vector2(520,980),Vector2(970,1000),Vector2(1520,948),Vector2(WIDTH,948)],
+		"ledges":[[Vector2(376,738),Vector2(396,721),Vector2(710,706),Vector2(965,676),Vector2(1410,624),Vector2(1690,624)],
 			[Vector2(120,342),Vector2(400,342),Vector2(880,421),Vector2(1290,511),Vector2(1550,530)]],
-		"turns":[[Vector2(445,980),Vector2(386,722)],[Vector2(1490,624),Vector2(1490,526)]],
+		"turns":[[Vector2(445,980),Vector2(396,721)],[Vector2(1490,624),Vector2(1490,526)]],
 		"runout":[Vector2(1740,322),Vector2(1930,322),Vector2(2070,356),Vector2(2170,428)]
 	},
 	"SnowyPeak": {
@@ -264,7 +270,10 @@ func _support_galleries() -> void:
 			Span.span(self, Span.TRESTLE, upper.slice(1), lower)
 		MOUTH.Mark.ICE:
 			Span.span(self, Span.PRISM, lower, bed)
-			Span.span(self, Span.PRISM, upper, lower, -5, true)
+			# The west pier now seats on ice. The other two still meet the gallery.
+			var bank := bed.slice(0,4)
+			bank.append_array(lower)
+			Span.span(self, Span.PRISM, upper, bank, -5, true)
 		MOUTH.Mark.MOON:
 			Span.span(self, Span.COMPASS, lower, bed)
 			# Both the west and middle piers reach the valley. The middle

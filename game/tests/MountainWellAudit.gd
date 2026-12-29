@@ -150,6 +150,7 @@ func _route(m: Node2D) -> void:
 			_expect(p.position.y-well.position.y<710,"wind reaches the vane gallery: "+str(well.to_local(p.position)))
 			await _move(403)
 			await _hop_toward("move_right",29)
+			await _coast_from_refit("move_right")
 		"IceCave":
 			await _move(445)
 			Input.action_press("brake")
@@ -163,6 +164,7 @@ func _route(m: Node2D) -> void:
 			if not await _cross("Trail1",prefix+"1"): return
 			await _move(1490)
 			await _hop_toward("move_left",27)
+			await _coast_from_refit("move_left")
 		"SnowyPeak":
 			await _move(1035)
 			await _hop_toward("move_right",27)
@@ -232,6 +234,56 @@ func _route(m: Node2D) -> void:
 	p.travel_rescue_passage(well.get_node("Well0").global_position+Vector2.UP*38)
 	await _move(ports[0][3].x)
 	await _cross("Well0",ports[0][1])
+
+func _coast_from_refit(action: String) -> void:
+	# Repeat the natural approach with the local part in hand. Release the
+	# direction on the first prompt without applying the brake or using F.
+	var cache = well.get_node("RefitCache")
+	var gate := well.get_node("Well2")
+	await _move(well.route.cache.x)
+	await _await_focus(cache)
+	_expect(InteractionFocus.focused==cache, chapter+" upper part can be reached")
+	Input.action_press("brake")
+	_press_interact()
+	await _frames(24)
+	Input.action_release("brake")
+	_expect(GameManager.has_story_flag(cache.cache_id), chapter+" collect the part before leaving")
+	Input.action_press(action)
+	for i in 150:
+		await get_tree().physics_frame
+		if InteractionFocus.focused==gate: break
+	Input.action_release(action)
+	_expect(InteractionFocus.focused==gate, chapter+" approach the upper opening from its cache")
+	if chapter=="BlizzardHighlands":
+		await _frames(360)
+		_expect(p.is_on_floor() and absf(p.velocity.x)<2 and InteractionFocus.focused==gate,
+			"the vane bank rolls the rider back to the skylight: "+str(well.to_local(p.position)))
+		return
+	await _frames(135)
+	var sole := well.to_local(p.position)+Vector2.DOWN*24
+	_expect(p.is_on_floor() and sole.x<100 and sole.y>395 and sole.y<500, "the west ice shoulder catches a missed exit")
+	await _hop_toward("move_right",32)
+	await _move(260)
+	_expect(InteractionFocus.focused==gate, "one jump recovers the crystal opening")
+	# Take the lower route instead. Cross while the moving basket is away.
+	Input.action_press("move_left")
+	await _frames(130)
+	Input.action_release("move_left")
+	var lift := well.get_node("GlacierLift") as Node2D
+	for i in 550:
+		if lift.position.y>991: break
+		await get_tree().physics_frame
+	_expect(lift.position.y>991, "the hoist can still return to the pool")
+	Input.action_press("move_right")
+	await _frames(10)
+	Input.action_release("move_right")
+	await _frames(125)
+	_expect(p.is_on_floor() and GameManager.current_room_id=="rescue_prism_1",
+		"the ice ramp feeds the waterfall without the hoist: "+str(well.to_local(p.position)))
+	await _move(965)
+	_expect(InteractionFocus.focused==well.get_node("Well1"), "the waterfall mouth stays reachable")
+	await _move(1490)
+	await _hop_toward("move_left",27)
 
 func _moon_arch() -> void:
 	await _move(478)
