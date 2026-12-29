@@ -1,7 +1,7 @@
 # /// script
 # dependencies = ["fonttools==4.63.0"]
 # ///
-"""Build the in-game heading subset: uv run game/tools/build_heading_font.py MaShanZheng-Regular.ttf
+"""Build the in-game heading subset: uv run tools/build_heading_font.py MaShanZheng-Regular.ttf
 
 Based on Ma Shan Zheng 2.003 (SIL OFL, see assets/fonts/LICENSE.MaShanZheng.txt).
 The input is the full, unmodified font, not the in-game subset.

@@ -107,7 +107,11 @@ def main():
         if subprocess.run([*cmd, "--check"]).returncode:
             return 1
     # No untracked source sheets, local .godot cache, or player profile can mask a missing asset.
-    files = subprocess.check_output(["git", "ls-files", "-z", "--", "."], cwd=GAME)
+    # Leave the repository gallery and CI files out of the throwaway project.
+    files = subprocess.check_output(
+        ["git", "ls-files", "-z", "--", ".", ":(exclude)images/", ":(exclude).github/"],
+        cwd=GAME,
+    )
     with tempfile.TemporaryDirectory(prefix="skiknight-build-") as build:
         game = Path(build)
         for name in filter(None, files.split(b"\0")):

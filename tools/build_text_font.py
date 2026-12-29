@@ -1,7 +1,7 @@
 # /// script
 # dependencies = ["fonttools==4.63.0"]
 # ///
-"""Regenerate the print face with uv run game/tools/build_text_font.py [--check]."""
+"""Regenerate the print face with uv run tools/build_text_font.py [--check]."""
 
 import argparse
 import hashlib

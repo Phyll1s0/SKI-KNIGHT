@@ -1,4 +1,4 @@
-// node game/tools/preview_web.cjs /tmp/ski-preview TestMap GlacierMaze
+// node tools/preview_web.cjs /tmp/ski-preview TestMap GlacierMaze
 // Requires playwright-core and Chrome. Only a headless WebGL context is used.
 const { chromium } = require('playwright-core');
 const { execFileSync } = require('node:child_process');
@@ -83,7 +83,7 @@ async function preview(output, ...maps) {
     fs.mkdirSync(build);
     fs.mkdirSync(project);
     const config = fs.readFileSync(path.join(game, 'project.godot'), 'utf8');
-    for (const entry of ['assets','scenes','autoload','scripts','tests','tools/export','export_presets.cfg','image.png','image.png.import']) {
+    for (const entry of ['assets','scenes','autoload','scripts','tests','tools/export','export_presets.cfg']) {
       fs.cpSync(path.join(game, entry), path.join(project, entry), { recursive: true, mode: fs.constants.COPYFILE_FICLONE });
     }
     if (maps.some(m => sections.has(m))) {
