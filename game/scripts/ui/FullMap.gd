@@ -10,9 +10,11 @@ const FILTER_NAMES := ["全部路线", "通往新区域", "需要招式"]
 const FOLIO := preload("res://scripts/ui/FieldFolio.gd")
 const CHART := preload("res://scripts/ui/MountainChart.gd")
 const INK := preload("res://scripts/ui/TrailChartInk.gd")
+const APPROACH := preload("res://scripts/ui/PassApproach.gd")
 const SHEET := preload("res://assets/generated/backgrounds/survey_night.webp")
 const SURVEY_ZOOM := 1.8
 const EXIT_DIRECTION := {"up":Vector2.UP, "down":Vector2.DOWN, "left":Vector2.LEFT, "right":Vector2.RIGHT}
+var _approach := {}
 var _arrival := Vector2.INF
 var _hover_mouth := Vector2.INF
 var _near_gate := {}
@@ -490,6 +492,7 @@ func _collect_map_data() -> void:
 	_rooms.clear()
 	_room_ids.clear()
 	_has_player = false
+	_approach.clear()
 	var scene := get_parent()
 	while scene != null and not scene.has_method("setup_map_rooms"):
 		scene = scene.get_parent()
@@ -521,6 +524,7 @@ func _collect_map_data() -> void:
 			_player_position = node.global_position
 			_player_grounded = node is CharacterBody2D and node.is_on_floor()
 			_has_player = true
+			_approach = APPROACH.at(scene, _player_position)
 			break
 	FOLIO.INK.set_title(_title_label, _get_area_display_name(scene))
 
@@ -840,6 +844,11 @@ func _draw_full_map() -> void:
 	_switch_view.text = "区域" if _zoom >= SURVEY_ZOOM-0.001 else "雪道"
 	if _atlas.visible or _paper.visible: return
 	_exit_pin = Vector2.INF
+	if not _approach.is_empty() and _active_filter == MapFilter.ALL and _underlay.is_empty() \
+			and _heading_for.is_empty() and not _arrival.is_finite() and _step.is_empty():
+		APPROACH.paint(_map_canvas, _approach, _survey, Rect2(Vector2.ZERO, _map_canvas.size),
+			_player_facing, false, _pan, maxf(1.0, _zoom / SURVEY_ZOOM))
+		return
 	if rooms.is_empty():
 		# First landing: the field chart waits for 60 px of skiing before
 		# recording ink. A purchased ridge is already legible at rest.

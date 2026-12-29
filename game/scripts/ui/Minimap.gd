@@ -14,6 +14,7 @@ const LOCAL_WIDTH := 1240.0
 const _MARKER_LAYOUT := preload("res://scripts/ui/MapMarkerLayout.gd")
 const CHART := preload("res://scripts/ui/MountainChart.gd")
 const INK := preload("res://scripts/ui/TrailChartInk.gd")
+const APPROACH := preload("res://scripts/ui/PassApproach.gd")
 const PLACES := preload("res://scripts/ui/ChartPlaces.gd")
 const Passes := preload("res://scripts/systems/KnownPasses.gd")
 const Pin := preload("res://scripts/ui/BookPin.gd")
@@ -308,6 +309,10 @@ func _overview() -> bool:
 	return true
 
 func _draw_discovered_room_map() -> void:
+	var approach := APPROACH.at(_map, _player.global_position)
+	if not approach.is_empty() and _step.is_empty() and (is_equal_approx(_minimap_scale, LOCAL_ZOOM) or not GameManager.charted_tracks.has(_scene_path)):
+		APPROACH.paint(draw_area, approach, _survey, PLOT, _get_player_facing(), true)
+		return
 	if not GameManager.charted_tracks.has(_scene_path):
 		INK.rider(draw_area,PLOT.get_center(),_get_player_facing())
 		return

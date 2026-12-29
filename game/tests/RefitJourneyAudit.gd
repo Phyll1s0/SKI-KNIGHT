@@ -339,6 +339,7 @@ func _run() -> void:
 	await _frames(240)
 	_expect(rider.is_on_floor() and absf(rider.position.x - map.get_node("FromVillage").position.x) < 1,
 		"the snowbank holds a stationary rider clear of the return gate")
+	_check_village_approach(map, rider)
 	if not await _walk_to_exit("move_left"): return
 	await _frames(65)
 	var village := get_tree().current_scene
@@ -560,3 +561,24 @@ func _run() -> void:
 	if failures.is_empty():
 		print("REFIT_JOURNEY_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func _check_village_approach(map: Node, rider: CharacterBody2D) -> void:
+	var before := GameManager.charted_tracks.duplicate(true)
+	var stamps := GameManager.sighted_places.duplicate(true)
+	var chart: FullMap = map.get_node("HUD/Minimap/FullMap")
+	chart.open_map()
+	var entry := chart._approach
+	_expect(not entry.is_empty(), "the starting slope is visible before the first turn")
+	if not entry.is_empty():
+		_expect(entry.village < rider.global_position.x and entry.camp > rider.global_position.x,
+			"return gate on the left and first hearth ahead")
+		_expect(entry.post == map.get_node("PracticePost") and not entry.lit,
+			"the red village bell marks a future rest, not an active save")
+		var floor: Vector2 = chart.APPROACH.surface(entry.edge, rider.global_position.x)
+		_expect(absf(floor.y - rider.global_position.y - 24.0) < 2.0,
+			"the first portrait stands on the actual bank")
+		_expect(entry.edge[-1].x < map._CONTROL_GATE_RULES[0].position.x,
+			"no preview across the first training gate")
+	chart.close_map()
+	_expect(GameManager.charted_tracks == before and GameManager.sighted_places == stamps,
+		"the approach is a preview, never survey progress or an unearned camp stamp")
