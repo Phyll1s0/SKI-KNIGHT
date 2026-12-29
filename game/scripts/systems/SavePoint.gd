@@ -99,8 +99,10 @@ func _update_respawn_for_body(body: CharacterBody2D) -> void:
 		GameManager.respawn_scene = String(get_tree().current_scene.scene_file_path)
 
 func _save_checkpoint() -> void:
-	_saved_feedback = 0.75 if SaveSystem.save() and not quiet_arrival else 0.0
+	_saved_feedback = 1.25 if SaveSystem.save() and not quiet_arrival else 0.0
 	_refresh_prompt()
+	if _saved_feedback > 0.0:
+		InteractionFocus.note_checkpoint(self)
 
 func _refresh_prompt() -> void:
 	if prompt_label == null:

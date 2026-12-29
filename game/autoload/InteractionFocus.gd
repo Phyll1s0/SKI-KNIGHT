@@ -7,6 +7,7 @@ var caption := preload("res://scripts/ui/InteractionCue.gd").new()
 var idle_caption := ""
 var idle_keys := ""
 var _binding := ""
+var _checkpoint: Target
 var _inspection: Target
 var _observation := ""
 var _inspected_action := ""
@@ -44,6 +45,8 @@ func unregister_target(target: Target) -> void:
 		_pending = null
 	if focused == target:
 		focused = null
+	if _checkpoint == target:
+		_checkpoint = null
 	if _inspection == target:
 		_inspection = null
 		_observation_left = 0.0
@@ -111,6 +114,9 @@ func _physics_process(delta: float) -> void:
 	if same: _use(chosen)
 
 # A failed attempt borrows the action line; it isn't an item pickup.
+func note_checkpoint(target: Target) -> void:
+	_checkpoint = target
+
 func observe(target: Target, detail: String, memory := "") -> void:
 	_inspection = target
 	_observation = detail
@@ -171,18 +177,30 @@ func _process(delta: float) -> void:
 			_observation_left = 0.0
 	if player != null and not is_instance_valid(focused) and not _passages.is_empty():
 		message = _passage_hint(player)
-	if player != null and not is_instance_valid(focused) and message.is_empty():
-		message = idle_caption
-		if not message.is_empty(): key = idle_keys
+	var passing := false
 	# A fly-by may last only a few frames. Hide the cue, never the
 	# interaction. Braking brings it back without a new proximity event.
 	if player is CharacterBody2D and is_instance_valid(focused) and not focused.allows_airborne_reach():
 		var speed := absf(player.velocity.x)
-		if speed > 260.0:
+		passing = speed > 260.0
+		if passing:
 			_focus_time = 0.0
 		if _focus_time < 0.065 or (_focus_time < 0.18 and speed > 130.0 and not caption.visible):
 			message = ""
 			key = ""
+	# The skier can leave a camp before its confirmation has faded. The
+	# camp owns the timer. Never carry the rest action away from the fire.
+	if is_instance_valid(_checkpoint):
+		if player == null or _checkpoint.offers_action() or not _checkpoint.is_visible_in_tree() \
+				or not player.get_parent().is_ancestor_of(_checkpoint):
+			_checkpoint = null
+		elif message.is_empty() and key.is_empty():
+			message = _checkpoint.prompt_label.text
+	# A hidden conversation on the street must not interrupt a jump cue.
+	if player != null and message.is_empty() and key.is_empty() \
+			and (not is_instance_valid(focused) or passing):
+		message = idle_caption
+		if not message.is_empty(): key = idle_keys
 	caption.present(message, key, delta)
 
 func _blocked(rider: CharacterBody2D = SceneManager.current_rider()) -> bool:
