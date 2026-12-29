@@ -233,9 +233,9 @@ static func dress(wing) -> void:
 		return
 	var plan: Dictionary = wing.route.fold
 	var runs: Array[PackedVector2Array] = plan.runs
-	for bed in runs:
-		if plan.bearing >= bed[0].x and plan.bearing <= bed[-1].x:
-			Art.plant(wing, bed, plan.bearing, plan.tile)
+	var bed := Art.footing(plan)
+	if not bed.is_empty():
+		Art.plant(wing, bed, plan.bearing, plan.tile)
 	var first := runs.front() as PackedVector2Array
 	var last := runs.back() as PackedVector2Array
 	match plan.tile:

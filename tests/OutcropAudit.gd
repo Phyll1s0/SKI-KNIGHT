@@ -1,7 +1,9 @@
 extends "res://tests/SkiTraversalAudit.gd"
 
-# Mounted geometry only. These scene visits do not certify a jump or a route.
+# Mounted geometry and chart contacts. These visits do not certify a jump or a route.
 const Land := preload("res://scripts/patrol/Relief.gd")
+const Yard := preload("res://scripts/patrol/SpurLandmark.gd")
+const Chart := preload("res://scripts/ui/PrintChart.gd")
 const NEW := ["pine_cellar", "lamp_well", "fold_closet", "hammer_crypt", "moon_eye"]
 const SPURS := ["siding", "saw_cradle", "sap_kiln", "night_green",
 		"narrows", "sluice_house", "hour_house", "wind_mill", "dyer_hall", "kite_yard",
@@ -32,6 +34,9 @@ func _survey() -> void:
 		get_tree().root.add_child(world)
 		get_tree().current_scene = world
 		var rider: CharacterBody2D = world.get_node("Player")
+		world.get_node("HUD/Minimap").set_process(false)
+		var chart := Chart.new()
+		chart.collect(world)
 		for room: Dictionary in world.book.routes.values():
 			var selected: bool = room.id in NEW or room.id in SPURS or room.id in PARCELS
 			if not selected and not room.has("switchback"):
@@ -41,6 +46,8 @@ func _survey() -> void:
 			_expect(world.active.route.id == room.id, "wrong room " + room.id)
 			if selected:
 				_check(world.active, room)
+				if room.id in SPURS:
+					await _check_landmark(world.active, room, chart)
 				seen.append(room.id)
 			else:
 				for layer in LAYERS:
@@ -60,6 +67,36 @@ func _survey() -> void:
 	if failures.is_empty():
 		print("OUTCROP_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+
+func _check_landmark(wing: Node2D, room: Dictionary, chart: Chart) -> void:
+	# A doorway in night_green uses the same atlas as the ridge beacon.
+	var matches := wing.get_children().filter(func(node):
+		return node is Polygon2D and node.material is ShaderMaterial and node.material.shader == Yard.Motion \
+				and node.material.get_shader_parameter("kind") == room.fold.tile)
+	_expect(matches.size() == 1, room.id + " missing or duplicate ridge landmark")
+	if matches.size() != 1:
+		return
+	var world := wing.get_parent()
+	var point: Vector2 = matches[0].global_position
+	GameManager.chart_ground(world.scene_file_path, room.id, point)
+	for rail: PackedVector2Array in [room.ground, Yard.footing(room.fold)]:
+		var boot := Land.foot(rail, room.fold.bearing)
+		wing.rider.travel_rescue_passage(wing.to_global(boot) + Vector2.UP * 26)
+		var contacts := 0
+		var stamps := 0
+		for tick in 12:
+			await _frames(1)
+			if wing.rider.is_on_floor():
+				contacts += 1
+			if chart.encounter(world, room.id):
+				stamps += 1
+		var on_shelf: bool = rail != room.ground
+		_expect(contacts > 0 and stamps == int(on_shelf)
+				and chart.landmark(room.id).is_empty() != on_shelf, room.id + " wrong landmark floor")
+	var mark: Dictionary = chart.landmark(room.id)
+	_expect(not mark.is_empty() and mark.toe.is_equal_approx(point)
+			and mark.tile == room.fold.tile, room.id + " misplaced landmark")
 
 
 func _check(wing: Node2D, room: Dictionary) -> void:
