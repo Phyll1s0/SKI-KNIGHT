@@ -384,18 +384,31 @@ func _get_room_map_transform() -> Dictionary:
 	if _minimap_scale <= LOCAL_ZOOM:
 		reach = maxf(reach, 660.0)
 	var floors := _survey.local_floor_span(focus, reach, _scene_path)
+	var tram := Rect2()
+	# Keep the overhead line, its hooks and the moving deck inside the frame.
+	var stops := PLOT.grow_individual(-16, -40, -16, -16)
 	if _minimap_scale <= LOCAL_ZOOM:
 		# A return car may be just to one side of the end of a shelf.
 		# Ease both stops into view before the skier steps onto it.
+		var boot := focus + Vector2.DOWN * 24
+		var closest := 180.0
 		for shaft in _survey.known_winches(_scene_path, GameManager.current_room_id):
 			if not is_equal_approx(shaft[0].x, shaft[1].x):
+				var at := Geometry2D.get_closest_point_to_segment(boot, shaft[0], shaft[1])
+				var distance := boot.distance_to(at)
+				if distance < closest:
+					closest = distance
+					tram = Rect2(boot, Vector2.ZERO).expand(shaft[0]).expand(shaft[1])
 				continue
 			var dx := absf(focus.x - shaft[0].x)
 			var weight := 1.0 - smoothstep(half_view.x * 0.64, half_view.x, dx)
 			floors = floors.lerp(Vector2(minf(floors.x, shaft[1].y), maxf(floors.y, shaft[0].y)), weight)
 	if _minimap_scale <= LOCAL_ZOOM and floors.y > floors.x:
 		draw_scale = minf(draw_scale, (content_size.y-44.0)/(floors.y-floors.x))
-		half_view = content_size*0.5/draw_scale
+	if tram.size.x > 0:
+		var fit := stops.size / tram.size.max(Vector2.ONE)
+		draw_scale = minf(draw_scale, minf(fit.x, fit.y))
+	half_view = content_size*0.5/draw_scale
 	focus.y = (floors.x+floors.y)*0.5
 	for axis in range(2):
 		if map_bounds.size[axis] > 2.0 * half_view[axis]:
@@ -405,6 +418,8 @@ func _get_room_map_transform() -> Dictionary:
 	var offset := content_center - center * draw_scale
 	var anchor := _rider_anchor(offset, draw_scale)
 	offset += anchor.clamp(PLOT.position + RIDER_MARGIN, PLOT.end - RIDER_MARGIN) - anchor
+	if tram.size.x > 0:
+		offset = offset.clamp(stops.position - tram.position * draw_scale, stops.end - tram.end * draw_scale)
 	return {
 		"offset": offset,
 		"scale": draw_scale,

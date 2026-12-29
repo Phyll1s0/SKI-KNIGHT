@@ -43,9 +43,9 @@ static func _winch(canvas: Control, path: PackedVector2Array, clip: Rect2, small
 	var low := path[0]
 	var high := path[1]
 	var unit := 0.70 if small else 1.25
-	var vertical := is_equal_approx(low.x, high.x)
-	var width := (11.5 if vertical else TRAM_HALF_WIDTH) * unit
-	if vertical:
+	var steep := absf(low.y - high.y) > 1.5 * absf(low.x - high.x)
+	var width := (11.5 if steep else TRAM_HALF_WIDTH) * unit
+	if steep:
 		_shaft(canvas, low, high, clip, unit)
 	else:
 		_tram(canvas, path, clip, unit)
@@ -60,15 +60,19 @@ static func _winch(canvas: Control, path: PackedVector2Array, clip: Rect2, small
 
 
 static func _shaft(canvas: Control, low: Vector2, high: Vector2, clip: Rect2, unit: float) -> void:
-	var top := maxf(high.y, clip.position.y + 2)
-	var bottom := minf(low.y, clip.end.y - 2)
-	if bottom - top < 10 * unit or low.x < clip.position.x + 4 or low.x > clip.end.x - 4:
+	var span := Terrain.clip_interval(high, low, clip.grow(-4.0 * unit))
+	if span.x >= span.y:
 		return
-	for dx in [-2.3, 2.3]:
-		var x: float = low.x + dx * unit
-		canvas.draw_line(Vector2(x, top), Vector2(x, bottom), PAPER, 3.1 * unit, true)
-		canvas.draw_line(Vector2(x, top), Vector2(x, bottom), Color(CABLE, 0.82), 1.25 * unit, true)
-	var axle := high + Vector2.DOWN * 5.5 * unit
+	var start := high.lerp(low, span.x)
+	var finish := high.lerp(low, span.y)
+	if start.distance_to(finish) < 10 * unit:
+		return
+	var direction := (low - high).normalized()
+	for sign_x: float in [-1.0, 1.0]:
+		var side := direction.orthogonal() * sign_x * 2.3 * unit
+		canvas.draw_line(start + side, finish + side, PAPER, 3.1 * unit, true)
+		canvas.draw_line(start + side, finish + side, Color(CABLE, 0.82), 1.25 * unit, true)
+	var axle := high + direction * 5.5 * unit
 	if clip.grow(-5.0 * unit).has_point(axle):
 		canvas.draw_circle(axle, 4.8 * unit, PAPER, true, -1, true)
 		canvas.draw_circle(axle, 3.3 * unit, CABLE, false, 1.6 * unit, true)
@@ -98,12 +102,13 @@ static func _tram(canvas: Control, path: PackedVector2Array, clip: Rect2, unit: 
 		if index == 2:
 			if not inner.grow(-TRAM_HALF_WIDTH * unit).has_point(stop):
 				continue
-			for side: float in [-1.0, 1.0]:
-				var edge := stop + Vector2.RIGHT * side * TRAM_HALF_WIDTH * unit
-				canvas.draw_line(edge, hook, Color(CABLE, 0.86), 1.6 * unit, true)
+			# One hanger and a roller leave the rider's outline clear.
+			canvas.draw_line(stop, hook, Color(CABLE, 0.84), 2.0 * unit, true)
+			canvas.draw_circle(hook, 5.0 * unit, PAPER, true, -1, true)
+			canvas.draw_circle(hook, 3.5 * unit, CABLE, false, 1.8 * unit, true)
 		else:
 			canvas.draw_line(stop, hook, Color(CABLE, 0.75), 1.8 * unit, true)
-		canvas.draw_circle(hook, 3.0 * unit, CABLE, true, -1, true)
+			canvas.draw_circle(hook, 3.0 * unit, CABLE, true, -1, true)
 
 
 # Keep both wisps readable while the skier is inside the column. Pin

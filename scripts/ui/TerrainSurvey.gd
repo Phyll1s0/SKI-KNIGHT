@@ -46,7 +46,18 @@ func collect(map: Node, definitions: Array[Dictionary]) -> void:
 			continue
 		if body.has_method("survey_track"):
 			var track: PackedVector2Array = body.survey_track()
-			_record(track[0], track[1], true)
+			if body is Cable and track[0].distance_to(track[1]) >= GameManager.CHART_CELL.y:
+				# Chart the deck's top edge. Short oscillating flag-run
+				# platforms never carry a rider between two stations.
+				var col := body.get_node("Col") as CollisionShape2D
+				var deck := col.to_global(Vector2(0, col.shape.get_rect().position.y)) - body.global_position
+				var origin := track[0] + deck
+				var destination := track[1] + deck
+				var crossed := _record(origin, destination, true)
+				if not crossed.is_empty():
+					_register_car(crossed, origin, destination, body.activation_flag, body)
+			else:
+				_record(track[0], track[1], true)
 			cabins.append(body)
 			continue
 		var fragile := body.is_in_group("fracture_ice")
@@ -156,9 +167,17 @@ func floor_runs(id: String) -> Array:
 
 
 func add_winch(id: String, low: Vector2, high: Vector2, flag: String, car: Cable = null) -> void:
-	if not _winches.has(id):
-		_winches[id] = []
-	_winches[id].append({"low":low, "high":high, "flag":flag, "car":car})
+	_register_car([id], low, high, flag, car)
+
+
+func _register_car(rooms_on_line: Array[String], a: Vector2, b: Vector2, flag: String, car: Cable) -> void:
+	var line := {"a":a, "b":b, "first":rooms_on_line[0], "last":rooms_on_line[-1],
+			"flag":flag, "car":car, "crosses":rooms_on_line.size() > 1}
+	for id in rooms_on_line:
+		if not _winches.has(id):
+			_winches[id] = []
+		if not _winches[id].has(line):
+			_winches[id].append(line)
 
 
 # A known cable can be recalled on another hillside. A moving platform
@@ -170,15 +189,21 @@ func known_winches(scene: String, id: String) -> Array[PackedVector2Array]:
 	for winch: Dictionary in _winches[id]:
 		if not winch.flag.is_empty() and not GameManager.has_story_flag(winch.flag):
 			continue
-		if not GameManager.chart_shows(scene, id, winch.low) or not GameManager.chart_shows(scene, id, winch.high):
+		if not GameManager.chart_has_room(scene, winch.first) or not GameManager.chart_shows(scene, winch.first, winch.a) \
+				or not GameManager.chart_has_room(scene, winch.last) or not GameManager.chart_shows(scene, winch.last, winch.b):
 			continue
-		var line := PackedVector2Array([winch.low, winch.high])
+		var line := PackedVector2Array([winch.a, winch.b])
+		# Some homeward lifts start upstairs. Keep the drum at the
+		# high end and the moving deck relative to its actual start.
+		if line[0].y < line[1].y:
+			line.reverse()
 		if is_instance_valid(winch.car):
 			var car: Cable = winch.car
 			if not car.is_active():
 				continue
-			var deck: Vector2 = winch.low + (car.global_position - car.survey_track()[0])
-			if GameManager.chart_shows(scene, id, deck):
+			var deck: Vector2 = winch.a + (car.global_position - car.survey_track()[0])
+			var here := room_at(deck + Vector2.UP * 24) if winch.crosses else id
+			if GameManager.chart_has_room(scene, here) and GameManager.chart_shows(scene, here, deck):
 				line.append(deck)
 		lines.append(line)
 	return lines
@@ -313,10 +338,11 @@ func local_floor_span(at: Vector2, reach: float, scene_path: String) -> Vector2:
 				high = maxf(high,floor_y)
 	return Vector2(low,high)
 
-func _record(a: Vector2, b: Vector2, track: bool, depths := Vector2.ZERO, ice: CollisionShape2D = null) -> void:
+func _record(a: Vector2, b: Vector2, track: bool, depths := Vector2.ZERO, ice: CollisionShape2D = null) -> Array[String]:
 	# Rooms follow the rider's centre. Cut snow at that height, then ink
 	# the unshifted surface so the last step into a gallery stays underfoot.
-	var offset := Vector2.ZERO if track else Vector2.UP * 24.0
+	var crossings: Array[String] = []
+	var offset := Vector2.UP * 24.0
 	var start := a + offset
 	var end := b + offset
 	var cuts: Array[float] = [0.0, 1.0]
@@ -337,6 +363,8 @@ func _record(a: Vector2, b: Vector2, track: bool, depths := Vector2.ZERO, ice: C
 		var id := room_at(start.lerp(end, (cuts[i - 1] + cuts[i]) * 0.5))
 		if id.is_empty() and not rooms.is_empty():
 			continue
+		if track and (crossings.is_empty() or crossings[-1] != id):
+			crossings.append(id)
 		if not runs.has(id):
 			runs[id] = []
 		var run := [a.lerp(b, cuts[i - 1]), a.lerp(b, cuts[i]), track]
@@ -345,6 +373,7 @@ func _record(a: Vector2, b: Vector2, track: bool, depths := Vector2.ZERO, ice: C
 		runs[id].append(run)
 		if ice:
 			_track_ice(id, run, ice)
+	return crossings
 
 static func clip_interval(a: Vector2, b: Vector2, rect: Rect2) -> Vector2:
 	var interval := Vector2(0, 1)

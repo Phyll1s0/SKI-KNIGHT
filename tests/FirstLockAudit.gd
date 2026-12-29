@@ -16,6 +16,8 @@ func _run() -> void:
 	get_tree().current_scene = m
 	var p = m._player
 	var lift = m.get_node("RightCableCar")
+	var chart = m.get_node("HUD/Minimap")._survey
+	var scene: String = m.scene_file_path
 	p.travel_rescue_passage(Vector2(1090,820))
 	await _frames(32)
 	Input.action_press("brake")
@@ -78,6 +80,7 @@ func _run() -> void:
 	p.travel_rescue_passage(Vector2(3370,665))
 	await _frames(70)
 	_expect(lift.position==lift._start,"empty car waits below the grille")
+	_expect(chart.known_winches(scene, "first_lock_antechamber").is_empty(), "one stop cannot reveal the lock lift")
 	await _ski(p,3250)
 
 	Input.action_press("brake")
@@ -85,6 +88,18 @@ func _run() -> void:
 
 	Input.action_release("brake")
 	_expect(p.position.y<158 and p.is_on_floor(),"ride through the lock floor without a skill")
+	for room in ["first_lock_antechamber", "lynx_lock_room"]:
+		var lines: Array = chart.known_winches(scene, room)
+		_expect(lines.size() == 1 and lines[0].size() == 3 and lines[0][0].y > lines[0][1].y
+				and absf(lines[0][2].y - p.position.y - 24) < 6, "the same deck at both ends of the lock lift: " + room)
+	var full: FullMap = m.get_node("HUD/Minimap").full_map
+	full.open_map()
+	await _frames(2)
+	var fit := full._survey_view(p.global_position, full.SURVEY_ZOOM)
+	var inside := Rect2(Vector2.ZERO, full._map_canvas.size).grow(-18)
+	for stop in lift.survey_track():
+		_expect(inside.has_point(fit * (stop + Vector2.UP * 10)), "both sides of the lock fit on the first sheet")
+	full.close_map()
 	if p.position.y<158:
 		await _ski(p,3330)
 		_expect(not m.get_node("VaultMouth").can_focus(),"the old lift connects to the cirque, not the guardian")
@@ -147,11 +162,16 @@ func _run() -> void:
 	await _frames(10)
 	_expect(ledge.get_node("DrumBasket").is_active(), "the brake frees the drum")
 	var drum = ledge.get_node("DrumBasket")
+	_expect(chart.known_winches(scene, ledge.DRUM).is_empty(), "releasing the brake does not reveal the high return")
 	await _ski(p, drum.global_position.x)
 	Input.action_press("brake")
 	await _frames(175)
 	_expect(p.is_on_floor() and p.global_position.y < ledge.position.y+670,
 			"slide straight onto the basket from the brake and ride to the high return")
+	var route: Array = chart.known_winches(scene, ledge.DRUM)
+	_expect(route.size() == 1 and route[0].size() == 3
+			and route[0][2].is_equal_approx(drum.global_position + Vector2.UP * 10),
+			"surveyed drum follows the basket from the winch")
 	p.travel_rescue_passage(m.OUTER_DOOR+Vector2.UP*30)
 	await _frames(24)
 	_expect(InteractionFocus.focused==m.get_node("VaultMouth") and GameManager.current_room_id==ledge.VESTIBULE,"challenge is only at the head of the upper return")
