@@ -17,7 +17,7 @@ const Works := preload("res://scripts/patrol/MountainWorks.gd")
 # riding order. Short is the receiving bay of a low, running jump.
 const PARCELS := {
 	"lamp_oil": {
-		"entry":1150, "margins":{1:4.0},
+		"entry":1150,
 		"legs":[[1260, 2720], [2620, 1780], [1890, 2490]],
 		"part":"sled_lantern", "service":"lamp_fed", "art":Goods.LAMP, "verb":"寄灯",
 		"waiting":"空灯挂上邮钩了。等灯油坡上的火亮起来。", "sent":"那盏小灯，给村口的孩子留着。",
@@ -45,7 +45,7 @@ const PARCELS := {
 			[12330,424, 12640,424, 12950,442, 13210,458, 13600,481, 13950,470]],
 	},
 	"cloud_spokes": {
-		"entry":18630, "margins":{1:4.0},
+		"entry":18630,
 		"legs":[[18770, 20630], [20540, 19250], [19370, 19620], [20210, 20640]],
 		"part":"sled_kite", "service":"west_wheel", "art":Goods.FLIER, "verb":"放纸鸢",
 		"waiting":"线还垂着。要借西翼风轮一口气。", "sent":"鸢尾往山下去了。风绳正好牵小橇。",
@@ -178,12 +178,7 @@ static func lay(room: Dictionary) -> void:
 		var post: Dictionary = PARCELS[room.id]
 		var shelves: Array[PackedVector2Array] = []
 		for bay in post.bays:
-			var edge := Land.shelf_at(room, post.tile, bay)
-			# A fast reversal can sink the runners 3 px into the next
-			# one-way face at the shallow joints of the receiving bank.
-			if post.has("margins") and post.margins.has(shelves.size()):
-				room.decks[-1].min_margin = post.margins[shelves.size()]
-			shelves.append(edge)
+			shelves.append(Land.shelf_at(room, post.tile, bay))
 		var seat := Land.foot(shelves[post.crest], post.seat)
 		# Survey the first landing from the valley. The higher courses
 		# are revealed on the climb, without pulling the skier off screen.

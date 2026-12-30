@@ -99,7 +99,11 @@ static func append_grade(out: PackedVector2Array, points: PackedVector2Array) ->
 static func shelf(room: Dictionary, tile: int, knots: PackedVector2Array) -> PackedVector2Array:
 	var rail := PackedVector2Array([knots[0]])
 	append_grade(rail, knots)
-	room.decks.append({"surface": rail, "tile": tile, "fold": true})
+	# On a rounded crest the next face can be almost flat. The leading
+	# ski may already be 3 px inside it when the previous face ends.
+	# Keep the one-way join continuous without extending either lip.
+	var margin := 4.0 if rail.size() > 2 else 1.0
+	room.decks.append({"surface": rail, "tile": tile, "fold": true, "min_margin": margin})
 	return rail
 
 static func shelf_at(room: Dictionary, tile: int, coords: Array) -> PackedVector2Array:
