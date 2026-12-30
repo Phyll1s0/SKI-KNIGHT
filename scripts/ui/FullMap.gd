@@ -22,6 +22,7 @@ var _hover_mouth := Vector2.INF
 var _near_gate := {}
 var _mouth_links: Array[Dictionary] = []
 var _site_links: Array[Dictionary] = []
+var _site_markers: Array[Dictionary] = []
 const Paper := preload("res://scripts/ui/SurveyPaper.gd")
 var _paper: Paper
 var _paper_button: Button
@@ -40,6 +41,7 @@ var _switch_view: Button
 var _locate: Button
 var _heading_for := ""
 var _pan := Vector2.ZERO
+const DRAG_THRESHOLD := 5.0
 var _pressed := Vector2.ZERO
 var _dragging := false
 var _panning := false
@@ -98,7 +100,6 @@ func open_map() -> void:
 	if visible or get_tree().has_group("victory_sequence"):
 		return
 	_page_address.clear()
-	_site_links.clear()
 	_collect_map_data()
 	_has_paper = not Paper.Rolls.library().is_empty()
 	if _rooms.is_empty() and not _has_paper:
@@ -188,7 +189,7 @@ func select_room(room_id: String) -> bool:
 				set_filter(MapFilter.ALL)
 			_heading_for = ""
 			_selected_room_id = room_id
-			_site_links.clear()
+			_clear_survey_links()
 			_showing_step = false
 			_arrival = Vector2.INF
 			_pan = Vector2.ZERO
@@ -225,7 +226,7 @@ func _matches() -> Array[Dictionary]:
 
 func set_filter(index: int) -> void:
 	_heading_for = ""
-	_site_links.clear()
+	_clear_survey_links()
 	_showing_step = false
 	if index < 0 or index >= FILTER_NAMES.size() or _tabs.is_tab_hidden(index):
 		index = MapFilter.ALL
@@ -626,6 +627,12 @@ func _flag_span(boot: Vector2) -> Rect2:
 	return Rect2()
 
 
+func _follows_rider() -> bool:
+	return _active_filter == MapFilter.ALL and _has_player and _selected_room_id == _home \
+			and not _arrival.is_finite() and _heading_for.is_empty() and _step.is_empty() \
+			and not _home.is_empty() and GameManager.chart_has_room(_scene_path, _home)
+
+
 # Reading a local address should show which side of the rider it is on.
 # Use one uniform scale and leave unvisited snow blank, even on the long
 # haul back to the scales. Zooming in settles on the working floor.
@@ -634,9 +641,7 @@ func _survey_view(center: Vector2, zoom: float) -> Transform2D:
 	var base := size.x / 3280.0
 	# A new room may have only a few ski lengths of ink, even late in a run.
 	# Fit the current bank until enough terrain is known to fill a normal view.
-	var follow := _active_filter == MapFilter.ALL and _has_player and _selected_room_id == _home \
-			and not _arrival.is_finite() and _heading_for.is_empty() and _step.is_empty() \
-			and not _home.is_empty() and GameManager.chart_has_room(_scene_path, _home)
+	var follow := _follows_rider()
 	if follow:
 		var surveyed := _survey.inked_runs(_scene_path, _home)
 		if not GameManager.charted_tracks[_scene_path][_home].has("*"):
@@ -747,6 +752,11 @@ func _draw_survey(room: Dictionary) -> void:
 			_map_canvas.draw_circle(p, 21.5, CHART.GOLD, false, 2.0, true)
 		if mark.has("impression"):
 			_prints.symbol(_map_canvas, mark.impression, p, 36)
+			# Layout can move a symbol away from the track. Hit the ink,
+			# but focus its original floor, including each individual flag.
+			if not mark.impression.done:
+				_site_markers.append({"room":room.id, "rect":Rect2(p - Vector2.ONE * 21, Vector2.ONE * 42),
+					"points":PackedVector2Array([mark.address])})
 			continue
 		if mark.kind!="player" and mark.kind!="focus" and mark.anchor.distance_to(p)>7:
 			_map_canvas.draw_line(mark.toe,p,INK.FADED,1.3,true)
@@ -778,10 +788,21 @@ func _survey_title(title: String) -> void:
 	_map_canvas.draw_string(_font,Vector2(45,43),title,HORIZONTAL_ALIGNMENT_LEFT,-1,23,CHART.GOLD)
 
 
+func _clear_survey_links() -> void:
+	_site_links.clear()
+	_site_markers.clear()
+	_mouth_links.clear()
+	_near_gate = {}
+
+
 func _site_at(point: Vector2) -> Dictionary:
+	# Only captions participate in the keyboard and controller cycle.
 	for link in _site_links:
 		if link.rect.has_point(point):
 			return link
+	for mark in _site_markers:
+		if mark.rect.has_point(point):
+			return mark
 	return {}
 
 func _focus_site(links: Array[Dictionary]) -> bool:
@@ -961,9 +982,7 @@ func _draw_full_map() -> void:
 	var rooms := _get_discovered_rooms()
 	_centers.clear()
 	_caption_hits.clear()
-	_mouth_links.clear()
-	_site_links.clear()
-	_near_gate = {}
+	_clear_survey_links()
 	_pin.offer(_atlas.chart.here, _selected_room_id, _selected_room_id == _home or not _heading_for.is_empty())
 	if _atlas.visible or _paper.visible or _active_filter != MapFilter.ALL:
 		_pin.hide()
@@ -1288,9 +1307,12 @@ func _step_zoom(closer: bool, at := Vector2.INF) -> void:
 		return
 	var previous := _zoom
 	_zoom = clampf(_zoom + (0.2 if closer else -0.2), SURVEY_ZOOM, CLOSE_ZOOM)
-	if _local_job():
-		var before := _survey_view(_arrival, previous)
-		var after := _survey_view(_arrival, _zoom)
+	# On a run with several flags the view changes center and scale even
+	# before a flag is selected. Keep the actual snow under the pointer.
+	if _local_job() or (_follows_rider() and not _on_approach()):
+		var center := _arrival if _arrival.is_finite() else _player_position
+		var before := _survey_view(center, previous)
+		var after := _survey_view(center, _zoom)
 		if at.is_finite():
 			var foot := before.affine_inverse() * (at - _pan)
 			_pan_by(at - after * foot - _pan)
@@ -1304,6 +1326,7 @@ func _step_zoom(closer: bool, at := Vector2.INF) -> void:
 	_pan_by((_pan + anchor - at) * (_zoom / previous - 1.0))
 
 func _change_zoom(amount: float) -> void:
+	_clear_survey_links()
 	_zoom = clampf(_zoom+amount,1.0,CLOSE_ZOOM)
 	_pan = Vector2.ZERO
 	_map_canvas.queue_redraw()
@@ -1539,11 +1562,36 @@ func _process(delta: float) -> void:
 		axis += Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 	if not axis.is_zero_approx(): _pan_by(-axis.limit_length()*delta*615.0)
 
+func _click_chart(point: Vector2) -> void:
+	# Even a small motion can cross the edge of a button. Never apply
+	# a release to a different symbol or to the room behind it.
+	var site := _site_at(point)
+	if site != _site_at(_pressed):
+		return
+	if not site.is_empty():
+		_clicked_pin = _focus_site([site])
+		return
+	if _hits_pin(point) or _hits_pin(_pressed):
+		_clicked_pin = _hits_pin(point) and _hits_pin(_pressed)
+		if _clicked_pin:
+			_toggle_survey()
+		return
+	var mouth := _mouth_at(point)
+	if mouth != _mouth_at(_pressed):
+		return
+	if not mouth.is_empty():
+		_clicked_pin = _follow_mouth(mouth)
+		return
+	var room := _at(point)
+	if room != "" and room == _at(_pressed) and select_room(room):
+		_clicked_room = room
+
+
 func _on_map_canvas_input(event: InputEvent) -> void:
 	if _atlas.visible or _paper.visible: return
 	if event is InputEventMouseMotion:
 		if _dragging and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
-			if _pressed.distance_to(event.position)>5: _panning = true
+			if _pressed.distance_to(event.position) > DRAG_THRESHOLD: _panning = true
 			if _panning:
 				_pan_by(event.relative)
 		var pin := _hits_pin(event.position)
@@ -1557,7 +1605,12 @@ func _on_map_canvas_input(event: InputEvent) -> void:
 			_map_canvas.queue_redraw()
 	if not event is InputEventMouseButton: return
 	if event.button_index == MOUSE_BUTTON_LEFT:
-		if event.double_click and event.pressed:
+		if event.canceled:
+			_dragging = false
+			_panning = false
+			_clicked_pin = false
+			_clicked_room = ""
+		elif event.double_click and event.pressed:
 			_dragging = false
 			_panning = true
 			# The first click on a pin has already changed scale.
@@ -1575,26 +1628,16 @@ func _on_map_canvas_input(event: InputEvent) -> void:
 				_change_zoom(1.0-_zoom)
 			_map_canvas.accept_event()
 			return
-		_dragging = event.pressed
-		if event.pressed:
+		elif event.pressed:
+			_dragging = true
 			_pressed = event.position
 			_panning = false
 			_clicked_pin = false
 			_clicked_room = ""
-		elif not _panning:
-			var site := _site_at(event.position)
-			if not site.is_empty() and site.rect.has_point(_pressed) and _focus_site([site]):
-				_clicked_pin = true
-				_map_canvas.accept_event()
-				return
-			_clicked_pin = _hits_pin(_pressed) and _hits_pin(event.position)
-			if _clicked_pin:
-				_toggle_survey()
-			elif _follow_mouth(_mouth_at(event.position)):
-				_clicked_pin = true
-			else:
-				var room := _at(event.position)
-				if select_room(room): _clicked_room = room
+		elif _dragging:
+			_dragging = false
+			if not _panning and _pressed.distance_to(event.position) <= DRAG_THRESHOLD:
+				_click_chart(event.position)
 	elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		_step_zoom(event.button_index == MOUSE_BUTTON_WHEEL_UP, event.position)
 	_map_canvas.accept_event()

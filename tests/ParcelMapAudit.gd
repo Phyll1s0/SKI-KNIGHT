@@ -418,12 +418,14 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 		full.close_map()
 		# A rider can enter the same marked run from either end without
 		# selecting a particular flag. Keep the whole run in that first view.
-		for side in [-1, 1]:
-			var edge := targets[0 if side < 0 else -1]
+		for side in [-1, 0, 1]:
+			var edge := targets[side + 1]
 			await _visit(map, room, Book.Land.foot(room.ground, edge.x + 266 * side))
 			full.open_map()
 			await _frames(3)
 			_flag_frame(full, pending.targets)
+			_zoom_run(full, pending.targets[1])
+			await _point_at_flag(full, pending.targets, 1 - side)
 			full.close_map()
 		for n in [2, 0]:
 			GameManager.set_story_flag("cross_slope_" + str(n))
@@ -483,6 +485,40 @@ func _flag_frame(full: FullMap, targets: PackedVector2Array) -> void:
 	for target in targets:
 		_expect(safe.has_point(view * target + Vector2.UP * 24),
 				"known flag off the page at " + str(target))
+
+
+func _point_at_flag(full: FullMap, targets: PackedVector2Array, index: int) -> void:
+	var flags := GameManager.story_flags.duplicate()
+	var pin := GameManager.atlas_room
+	var point := full._survey_view(rider.global_position, full._zoom) * targets[index] + Vector2.UP * 24
+	# Standing on the middle flag makes layout move it clear of the rider.
+	if index == 1:
+		var moved := full._site_markers.filter(func(mark): return mark.points[0] == targets[index])
+		_expect(moved.size() == 1 and full._site_at(point).is_empty(), "the rider stole the middle flag")
+		if moved.is_empty():
+			return
+		point = moved[0].rect.get_center()
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = point
+		event.pressed = down
+		full._on_map_canvas_input(event)
+	_expect(full._arrival == targets[index] and full._local_job(), "click missed the individual flag")
+	await _frames(3)
+	await _follow(index == 0)
+	_expect(full._arrival == targets[(index + 1) % targets.size()], "resume the course after a mouse selection")
+	_expect(flags == GameManager.story_flags and pin == GameManager.atlas_room, "looking at a flag changed progress")
+
+
+func _zoom_run(full: FullMap, target: Vector2) -> void:
+	var center := rider.global_position
+	var pointer := full._survey_view(center, full._zoom) * target
+	full._step_zoom(true, pointer)
+	var after := full._survey_view(center, full._zoom) * target + full._pan
+	_expect(after.distance_to(pointer) < 0.5, "zoom shifted a flag by %s before selection" % str(after - pointer))
+	full._step_zoom(false, pointer)
+	_expect(full._pan.length() < 0.5, "zooming back drifted off the run")
 
 
 func _frame_return(map, room: Dictionary, target: Vector2) -> void:
@@ -599,5 +635,7 @@ func _cart_trip(map, room: Dictionary, chart: Chart, scale: Vector2) -> void:
 	_expect(full._selected_room_id == room.id and full._arrival == room.origin + scale
 			and GameManager.current_room_id == hall.id and not full._local_job(),
 			"could not look back from the cart to the scale")
+	_expect(full._prints.is_target(room.id, full._arrival),
+			"missing highlight at the scale %s vs %s" % [full._arrival, chart.center(room.id)])
 	full.close_map()
 	await _visit(map, room, room.parcel.seat)

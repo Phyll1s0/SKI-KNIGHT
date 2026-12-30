@@ -279,7 +279,7 @@ func add_markers(markers: Array[Dictionary], id: String, offset: Vector2, scale:
 				continue
 			var anchor := toe + Vector2.UP * (13 if small else 24)
 			anchor.y = maxf(anchor.y, plot.position.y)
-			markers.append({"toe":toe, "anchor":anchor, "selected":point == focus,
+			markers.append({"toe":toe, "anchor":anchor, "address":point, "selected":point == focus,
 				"kind":site.flag, "impression":site, "priority":95 if point == focus else 73})
 
 
