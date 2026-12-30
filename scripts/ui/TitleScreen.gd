@@ -16,14 +16,15 @@ func _ready() -> void:
 	_tint_snow()
 	Ink.set_title($Title, $Title.text)
 	$Subtitle.text = get_window().title
-	$Subtitle.add_theme_font_override("font", Ink.menu_face(0.36, 9))
+	$Subtitle.add_theme_font_override("font", Ink.menu_face(0.20, 7, Ink.SERIF_FACE))
 	$Subtitle.draw.connect(_draw_rules)
-	$Hint.add_theme_font_override("font", Ink.PRINT_FACE)
+	$Hint.add_theme_font_override("font", Ink.SERIF_FACE)
 	for button in [start, medals, repository, options, leave]:
 		_style(button)
 	options.draw.connect(_draw_gear)
 	options.focus_entered.connect(func(): $Hint.text = "设置")
 	options.focus_exited.connect(func(): $Hint.text = "")
+	repository.focus_entered.connect(func(): $Hint.text = "打开项目主页")
 	repository.focus_exited.connect(func(): $Hint.text = "")
 	_navigation()
 
@@ -83,9 +84,10 @@ func _navigation() -> void:
 
 func _style(button: Button) -> void:
 	var primary := button == start or button == medals
-	button.add_theme_font_override("font", Ink.menu_face(0.56 if primary else 0.25, 4 if primary else 0))
+	button.add_theme_font_override("font", Ink.menu_face(0.35 if primary else 0.22,
+		5 if primary else 0, Ink.SERIF_FACE))
 	button.add_theme_color_override("font_outline_color", Color("#0a172862"))
-	button.add_theme_constant_override("outline_size", 4)
+	button.add_theme_constant_override("outline_size", 3)
 	Ink.style_page_button(button, false, Ink.IVORY if primary else Color("#dbe7f2"))
 	if primary:
 		button.draw.connect(_draw_selection.bind(button))
@@ -97,20 +99,20 @@ func _draw_rules() -> void:
 	var width := label.get_theme_font("font").get_string_size(label.text,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
 	for side in [-1, 1]:
-		var end := center + Vector2(side * (width * 0.5 + 22), 0)
-		label.draw_line(end, end + Vector2(side * 75, 0), Color("#ffdc99a0"), 1.4, true)
-		Book.lozenge(label, end, 3.5, Ink.GOLD)
+		var end := center + Vector2(side * (width * 0.5 + 18), 0)
+		label.draw_line(end, end + Vector2(side * 58, 0), Color("#ffdc99a0"), 1.4, true)
+		Book.lozenge(label, end, 3.0, Ink.GOLD)
 
 
 func _draw_selection(button: Button) -> void:
 	if not button.has_focus():
 		return
 	var center := button.size * 0.5
-	var span := 118 if button == start else 75
+	var span := 103 if button == start else 62
 	for side in [-1, 1]:
 		var p := center + Vector2(side * span, 0)
-		Book.lozenge(button, p, 7, Ink.GOLD)
-		button.draw_line(p + Vector2(11 * side, 0), p + Vector2(36 * side, 0), Ink.GOLD, 1.6, true)
+		Book.lozenge(button, p, 5.5, Ink.GOLD)
+		button.draw_line(p + Vector2(11 * side, 0), p + Vector2(32 * side, 0), Ink.GOLD, 1.3, true)
 
 
 func _draw_gear() -> void:
@@ -120,7 +122,7 @@ func _draw_gear() -> void:
 	for tooth in 8:
 		for step in 4:
 			var angle: float = (tooth + [-0.25, -0.15, 0.15, 0.25][step]) * PI / 4.0
-			ring.append(center + Vector2.from_angle(angle) * (17 if step in [1, 2] else 13))
+			ring.append(center + Vector2.from_angle(angle) * (14 if step in [1, 2] else 10.5))
 	ring.append(ring[0])
-	options.draw_polyline(ring, ink, 2.6, true)
-	options.draw_arc(center, 5.7, 0, TAU, 32, ink, 2.6, true)
+	options.draw_polyline(ring, ink, 2.1, true)
+	options.draw_arc(center, 4.6, 0, TAU, 32, ink, 2.1, true)

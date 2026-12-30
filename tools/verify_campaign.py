@@ -101,7 +101,7 @@ def main():
     parser.add_argument("--suite", choices=["all", *SUITES], default="all")
     parser.add_argument("--godot", default="godot")
     options = parser.parse_args()
-    for tool in ("build_heading_font.py", "build_text_font.py"):
+    for tool in ("build_heading_font.py", "build_text_font.py", "build_menu_font.py"):
         script = str(GAME / "tools" / tool)
         cmd = ["uv", "run", script] if shutil.which("uv") else [sys.executable, script]
         if subprocess.run([*cmd, "--check"]).returncode:

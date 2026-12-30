@@ -48,7 +48,7 @@ cd SKI-KNIGHT
 godot --editor --path .
 ```
 
-After import, `godot --path .` launches the game directly. The interface is in Simplified Chinese. Choose **开始游戏** (Start) to open the five-slot journey book. Choose an empty **新旅程** slot to start in the cabin or select a saved journey to resume at its checkpoint.
+After import, `godot --path .` launches the game directly. The interface is in Simplified Chinese. Choose **开始游戏** (Start) to open the journey book. Slots 01–03 are on the first page and 04–05 are on the second. The book opens at the last active slot. Choose an empty **新旅程** slot to start in the cabin or select a saved journey to resume at its checkpoint.
 
 ## Controls
 
@@ -337,7 +337,7 @@ python3 tools/check_repo.py
 <details>
 <summary>Run a Godot suite</summary>
 
-Use Python 3 and put Godot on `PATH`. Install `uv` or provide `fonttools==4.63.0` in the Python environment for the two font checks. The runner imports a clean copy of Git-tracked files and gives each case its own temporary save profile.
+Use Python 3 and put Godot on `PATH`. Install `uv` or provide `fonttools==4.63.0` in the Python environment for the font checks. The runner imports a clean copy of Git-tracked files and gives each case its own temporary save profile.
 
 Stage newly added runtime assets before running `verify_campaign.py`, since the runner intentionally excludes untracked files so missing assets cannot be masked by local caches.
 
@@ -385,13 +385,13 @@ node tools/preview_web.cjs /tmp/ski-preview TestMap GlacierMaze
 <summary>Asset tools and local reports</summary>
 
 - **Music & audio (`render_score.py`, `render_feature_music.py`, `trail_variations.py`, `trail_atmospheres.py`, `build_audio_assets.py`).** Build all 27 `.ogg` tracks/stingers and 25 `.wav` foley/combat assets.
-- **Typography.** `build_heading_font.py` builds `MaShanZheng-Chapters.ttf` with custom `瞭`, `·` and `→` glyphs. `build_text_font.py` builds `NotoSansSC-Trail.otf`. The campaign runner checks both subsets before importing the game.
+- **Typography.** `build_heading_font.py` builds `MaShanZheng-Chapters.ttf` with custom `瞭`, `·` and `→` glyphs. `build_text_font.py` builds `NotoSansSC-Trail.otf`. [`build_menu_font.py`](tools/build_menu_font.py) builds the title screen and save picker subset from Noto Serif CJK SC Regular 2.003. The campaign runner checks all three subsets offline before importing the game.
 - **Web.** [`mountain.html`](tools/export/mountain.html) handles the loading screen and Web Audio sample cleanup. The trial export does not install an offline service worker.
 - **Atlases (`pack_rider_motion.py`, `pack_vault_lynx.py`, `pack_patrol_sentry.py`, `pack_alpine_cast.py`, `build_generated_atlases.py`).** Build OpenCV DIS optical-flow motion atlases, boot-pivot registrations, terrain strata, and foreground sheets.
 - **Local playtest telemetry (`PlaytestTelemetry`).** Debug and `playtest` builds write session reports and contact totals under `user://playtests`. Standard release builds skip these reports.
 
 </details>
 
-The game uses [`MaShanZheng-Chapters.ttf`](assets/fonts/LICENSE.MaShanZheng.txt) for headings and [`NotoSansSC-Trail.otf`](assets/fonts/LICENSE.noto-cjk.txt) for body text.
+The game uses [`MaShanZheng-Chapters.ttf`](assets/fonts/LICENSE.MaShanZheng.txt) for headings, [`SkiKnight-Menu.otf`](assets/fonts/LICENSE.noto-cjk.txt) for the title screen and save picker, and [`NotoSansSC-Trail.otf`](assets/fonts/LICENSE.noto-cjk.txt) for body text.
 
 **[Read the SKI KNIGHT dev journal on phyll1s0.com](https://phyll1s0.com/posts/ski-knight)**

@@ -5,6 +5,7 @@ const IVORY := Color("#fff4dd")
 const GOLD := Color("#ffda94")
 
 const BRUSH_FACE := preload(BRUSH)
+const SERIF_FACE := preload("res://assets/fonts/SkiKnight-Menu.otf")
 const PRINT_FACE := preload("res://assets/fonts/NotoSansSC-Trail.otf")
 
 # A system fallback may answer has_char() even if this brush has no ink
@@ -35,15 +36,15 @@ static func heading(label: Label, pixels: int) -> void:
 	label.add_theme_color_override("font_color", IVORY)
 
 # Keep controls, numbers and captions in print, distinct from display titles.
-static func menu_face(weight: float, tracking := 0) -> FontVariation:
+static func menu_face(weight: float, tracking := 0, base: Font = PRINT_FACE) -> FontVariation:
 	var face := FontVariation.new()
-	face.base_font = PRINT_FACE
+	face.base_font = base
 	face.variation_embolden = weight
 	face.spacing_glyph = tracking
 	return face
 
 static func menu_caption(label: Label, pixels: int) -> void:
-	label.add_theme_font_override("font", menu_face(0.65, 2))
+	label.add_theme_font_override("font", menu_face(0.33, 2, SERIF_FACE))
 	label.add_theme_font_size_override("font_size", pixels)
 	label.add_theme_color_override("font_color", IVORY)
 

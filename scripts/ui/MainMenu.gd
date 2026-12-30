@@ -73,7 +73,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _open_repository() -> void:
 	if _on_title() and OS.shell_open(REPOSITORY_URL) != OK:
-		$MainButtons/Hint.text = "无法打开浏览器"
+		$MainButtons/Hint.text = "无法打开项目主页"
 
 
 func _on_quit_pressed() -> void:

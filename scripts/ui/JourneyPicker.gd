@@ -4,6 +4,7 @@ extends Control
 signal back
 signal start_fresh
 
+const SLOTS_PER_PAGE := 3
 const Ink := preload("res://scripts/ui/SummitUI.gd")
 const Book := preload("res://scripts/ui/RidgeLedger.gd")
 const Intro := preload("res://scripts/ui/NewGameIntro.gd")
@@ -11,6 +12,9 @@ const Journey := preload("res://scripts/systems/MountainJourney.gd")
 
 @onready var leaf: Control = $Leaf
 @onready var slots: VBoxContainer = $Leaf/Slots
+@onready var footer: HBoxContainer = $Leaf/Footer
+@onready var turn: Button = $Leaf/Footer/Turn
+@onready var back_button: Button = $Leaf/Footer/Back
 @onready var restart: Button = $Leaf/Restart
 @onready var overwrite: VBoxContainer = $Leaf/Overwrite
 
@@ -21,59 +25,77 @@ var _header: Label
 var _stamps := {}
 var _page_default: Button
 var _highlight := 1
+var _other_page_slot := SLOTS_PER_PAGE + 1
 
 
 func _ready() -> void:
 	Book.bind(self, leaf)
-	_number = Book.label(leaf, "", Rect2(112, 94, 452, 64), 40, Ink.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
-	Ink.menu_caption(_number, 40)
-	_plate = Book.image(leaf, null, Rect2(112, 198, 452, 240))
+	_number = Book.label(leaf, "", Rect2(112, 103, 452, 64), 33, Ink.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
+	Ink.menu_caption(_number, 33)
+	_plate = Book.image(leaf, null, Rect2(142, 202, 392, 208))
 	_plate.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	Book.band(leaf, 462, 123, 553)
-	_place = Book.label(leaf, "", Rect2(106, 482, 464, 56), 30, Ink.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
-	_header = Book.title(leaf, "选择存档", Rect2(710, 94, 450, 64), 49)
-	Book.band(leaf, 175, 746, 1124)
-	Ink.menu_caption($Leaf/Overwrite/Question, 38)
-	for button in [restart, $Leaf/Overwrite/Keep, $Leaf/Overwrite/Replace]:
+	Book.band(leaf, 432, 155, 521)
+	_place = Book.label(leaf, "", Rect2(106, 447, 464, 44), 26, Ink.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
+	_place.add_theme_font_override("font", Ink.SERIF_FACE)
+	_header = Book.title(leaf, "选择存档", Rect2(710, 103, 450, 64), 42)
+	Book.band(leaf, 185, 774, 1096)
+	Ink.menu_caption($Leaf/Overwrite/Question, 32)
+	for button in [turn, back_button, restart, $Leaf/Overwrite/Keep, $Leaf/Overwrite/Replace]:
 		_style(button)
 	for n in range(1, SaveSystem.SLOT_COUNT + 1):
-		var button := _add_button("Slot%d" % n, "", _choose.bind(n))
-		button.focus_neighbor_left = button.get_path_to(restart)
+		var button := Button.new()
+		button.name = "Slot%d" % n
+		button.custom_minimum_size.y = 84
+		button.add_theme_font_size_override("font_size", 27)
+		slots.add_child(button)
+		_style(button)
+		button.pressed.connect(_choose.bind(n))
 		button.focus_entered.connect(_preview_slot.bind(n))
-	_add_button("Back", "返回", _back).custom_minimum_size.y = 86
+	turn.focus_neighbor_right = turn.get_path_to(back_button)
+	turn.focus_neighbor_bottom = turn.get_path_to(back_button)
+	back_button.focus_neighbor_left = back_button.get_path_to(turn)
 
 
 func _style(button: Button) -> void:
 	Ink.style_page_button(button)
-	button.add_theme_font_override("font", Ink.PRINT_FACE)
-
-
-func _add_button(id: String, text: String, action: Callable) -> Button:
-	var button := Button.new()
-	button.name = id
-	button.text = text
-	button.custom_minimum_size.y = 64
-	button.add_theme_font_size_override("font_size", 29)
-	button.pressed.connect(action)
-	slots.add_child(button)
-	_style(button)
-	return button
+	button.add_theme_font_override("font", Ink.menu_face(0.18, 1, Ink.SERIF_FACE))
 
 
 func open() -> void:
 	show()
+	_other_page_slot = SLOTS_PER_PAGE + 1 if SaveSystem.active_slot <= SLOTS_PER_PAGE else 1
 	_list(SaveSystem.active_slot)
+
+
+func _turn_page() -> void:
+	if not turn.is_visible_in_tree() or SceneManager.is_transitioning():
+		return
+	var target := _other_page_slot
+	_other_page_slot = _highlight
+	_list(target)
 
 
 func _list(n: int) -> void:
 	overwrite.hide()
 	_header.show()
 	slots.show()
+	footer.show()
+	var first_page := n <= SLOTS_PER_PAGE
+	turn.text = "下一页" if first_page else "上一页"
+	var last: Button
 	for i in range(1, SaveSystem.SLOT_COUNT + 1):
-		_stamps[i] = _stamp(i)
-		var label := SaveSystem.slot_label(i)
 		var button := slots.get_child(i - 1) as Button
-		button.text = "%02d    %s" % [i, "新旅程" if label == "空白" else label]
+		button.visible = (i <= SLOTS_PER_PAGE) == first_page
+		if not button.visible:
+			continue
+		_stamps[i] = _stamp(i)
+		var preview := SaveSystem.slot_preview(i)
+		var label: String = GameManager.AREA_NAMES.get(preview.area, preview.label)
+		button.text = "%02d    %s" % [i, "新旅程" if preview.label == "空白" else label]
+		last = button
+	last.focus_neighbor_bottom = last.get_path_to(turn)
+	for item in [turn, back_button]:
+		item.focus_neighbor_top = item.get_path_to(last)
 	_page_default = slots.get_child(n - 1)
 	if _page_default.has_focus():
 		_preview_slot(n)
@@ -90,7 +112,9 @@ func _preview_slot(n: int) -> void:
 	_number.text = "存档 %02d" % n if area.is_empty() else "%02d   %s" % [n, action]
 	_place.text = "山脚小屋" if empty else preview.label
 	restart.visible = not empty and not overwrite.visible
-	restart.focus_neighbor_right = restart.get_path_to(slots.get_child(n - 1))
+	var row := slots.get_child(n - 1) as Button
+	row.focus_neighbor_left = row.get_path_to(restart if restart.visible else row)
+	restart.focus_neighbor_right = restart.get_path_to(row)
 	_plate.visible = not area.is_empty()
 	if not _plate.visible:
 		_plate.texture = null
@@ -118,7 +142,7 @@ func _unchanged(n: int) -> bool:
 
 
 func _choose(n: int) -> void:
-	if not slots.is_visible_in_tree() or SceneManager.is_transitioning() or not _unchanged(n):
+	if not slots.get_child(n - 1).is_visible_in_tree() or SceneManager.is_transitioning() or not _unchanged(n):
 		return
 	if SaveSystem.slot_preview(n).area.is_empty():
 		_place.text = "无法读取，已保留原存档"
@@ -140,6 +164,7 @@ func _offer_restart() -> void:
 	if not restart.is_visible_in_tree() or SceneManager.is_transitioning() or not _unchanged(_highlight):
 		return
 	slots.hide()
+	footer.hide()
 	restart.hide()
 	_header.hide()
 	_number.text = "存档 %02d" % _highlight

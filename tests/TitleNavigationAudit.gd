@@ -30,8 +30,9 @@ func _run() -> void:
 	await _tap(KEY_LEFT)
 	_expect(cover.repository.has_focus() and menu.REPOSITORY_URL == "https://github.com/Phyll1s0/SKI-KNIGHT",
 		"the public project is reachable without a pointer")
+	_expect(cover.get_node("Hint").text == "打开项目主页", "explain the external action on focus")
 	await _tap(KEY_DOWN)
-	_expect(cover.start.has_focus(), "down returns from the corner")
+	_expect(cover.start.has_focus() and cover.get_node("Hint").text.is_empty(), "down returns from the corner")
 	await _tap(KEY_DOWN)
 	_expect(cover.medals.has_focus(), "down from Start reaches the medals")
 	await _tap(KEY_UP)
@@ -40,10 +41,10 @@ func _run() -> void:
 	_expect(book.slots.get_child(1).has_focus() and not SceneManager.is_transitioning(),
 		"holding Enter opens the last saved slot without selecting it")
 	# On desktop the new page can enter an idle pointer without a mouse move.
-	var other := book.slots.get_child(3) as Button
+	var other := book.slots.get_child(2) as Button
 	other.mouse_entered.emit()
 	_expect(book.slots.get_child(1).has_focus(), "laying a page under the pointer keeps the default")
-	book.slots.get_child(1).grab_focus()
+	await _check_pages(book)
 	await _pad(JOY_BUTTON_DPAD_LEFT)
 	_expect(book.restart.has_focus(), "left reaches restart on the saved slot")
 	await _pad(JOY_BUTTON_A)
@@ -62,12 +63,13 @@ func _run() -> void:
 	_expect(menu.settings_menu.visible, "open options")
 	await _tap(KEY_ESCAPE)
 	_expect(cover.options.has_focus(), "return to the gear")
-	var edge: Vector2 = cover.start.get_global_rect().end - Vector2(22, 16)
+	var edge: Vector2 = cover.start.get_global_rect().end - Vector2(22, 32)
 	await _click(edge)
 	_expect(book.slots.get_child(1).has_focus(), "a still pointer does not select a different slot after the turn")
+	_expect(other.get_global_rect().has_point(edge), "second click would land on a visible empty journey")
 	await _click(edge, true)
 	_expect(book.slots.get_child(1).has_focus() and not SceneManager.is_transitioning() and SaveSystem.active_slot == 2,
-		"a double-click on Start must not begin a fifth journey")
+		"a double-click on Start must not begin another journey")
 	var motion := InputEventMouseMotion.new()
 	motion.position = other.get_global_rect().get_center()
 	motion.relative = Vector2(11, -3)
@@ -95,6 +97,32 @@ func _run() -> void:
 	if failures.is_empty():
 		print("TITLE_NAVIGATION_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+
+func _check_pages(book) -> void:
+	var rows: Array = book.slots.get_children()
+	_expect(rows.size() == 5 and rows[0].visible and rows[1].visible and rows[2].visible
+		and not rows[3].visible and not rows[4].visible, "show only three slots on the first page")
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	_expect(book.turn.has_focus() and book.turn.text == "下一页", "D-pad reaches the second page")
+	await _pad(JOY_BUTTON_A)
+	_expect(rows[3].has_focus() and not rows[0].visible and not rows[1].visible and not rows[2].visible
+		and rows[4].visible and book.turn.text == "上一页", "the second page keeps slots four and five")
+	await _tap(KEY_DOWN)
+	_expect(rows[4].has_focus() and book._number.text.begins_with("05"), "preview the fifth slot")
+	await _click(book.turn.get_global_rect().get_center())
+	_expect(rows[2].has_focus(), "return to the last preview on the first page")
+	await _click(book.turn.get_global_rect().get_center())
+	_expect(rows[4].has_focus() and not FileAccess.file_exists(SaveSystem.slot_path(5)),
+		"return to the last preview on page two without starting a journey")
+	await _tap(KEY_DOWN)
+	await _tap(KEY_RIGHT)
+	_expect(book.back_button.has_focus() and SaveSystem.active_slot == 2, "paging never commits a selection")
+	await _tap(KEY_LEFT)
+	await _tap(KEY_ENTER)
+	await _tap(KEY_UP)
+	_expect(rows[1].has_focus(), "restore the saved row using the keyboard")
 
 
 # GUI input is delivered on draw frames. Several physics steps can pass

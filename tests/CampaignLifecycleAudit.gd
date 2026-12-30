@@ -31,15 +31,19 @@ func _run() -> void:
 	menu.start_btn.pressed.emit()
 	var picker = menu.picker
 	var slots: VBoxContainer = picker.slots
-	_expect(slots.is_visible_in_tree() and slots.get_child_count() == 6 and slots.get_child(0).has_focus(),
-		"Start offers five save slots and a back command")
+	_expect(slots.is_visible_in_tree() and slots.get_child_count() == 5 and slots.get_child(0).has_focus()
+		and not slots.get_child(3).visible and picker.footer.visible, "Start shows the first three journeys")
 	await _frames(3)
-	_check_menu_type(slots, [picker._place, picker._number])
+	_check_menu_type(slots, [picker._place, picker._number, picker.turn, picker.back_button], true)
+	slots.get_child(4).pressed.emit()
+	_expect(not SceneManager.is_transitioning() and SaveSystem.active_slot == 1, "hidden slots cannot start a journey")
+	picker.turn.pressed.emit()
 	slots.get_child(4).grab_focus()
-	slots.get_child(5).pressed.emit()
+	picker.back_button.pressed.emit()
 	_expect(SaveSystem.active_slot == 1 and not SceneManager.is_transitioning()
 		and menu.start_btn.has_focus(), "preview and back keep the original slot")
 	menu.start_btn.pressed.emit()
+	picker.turn.pressed.emit()
 	_check_changed_slots(picker)
 	SaveSystem.select_slot(5)
 	GameManager.gold = 23
@@ -65,6 +69,8 @@ func _run() -> void:
 	controls.close_panel()
 	var prelude := SoundManager._music
 	menu.start_btn.pressed.emit()
+	_expect(slots.get_child(4).has_focus(), "slot five automatically opens the second page")
+	picker.turn.pressed.emit()
 	slots.get_child(0).pressed.emit()
 	_expect(SaveSystem.active_slot == 1 and SceneManager.is_transitioning()
 		and not menu.main_buttons.visible, "one empty-slot press goes straight to the intro")
@@ -136,13 +142,14 @@ func _run() -> void:
 	menu.start_btn.pressed.emit()
 	picker = menu.picker
 	slots = picker.slots
-	slots.get_child(0).grab_focus()
+	_expect(slots.get_child(4).has_focus() and not slots.get_child(0).visible, "restore the last page")
+	picker.turn.pressed.emit()
 	_expect(picker.restart.visible and not saved.is_empty() and SaveSystem.active_slot == 5
 		and not SceneManager.is_transitioning(), "preview keeps the active save until the rider chooses")
 	picker.restart.pressed.emit()
 	_expect(picker.overwrite.get_node("Keep").has_focus(), "overwrite defaults to Keep")
 	await _frames(3)
-	_check_menu_type(picker.overwrite, [picker._place, picker._number])
+	_check_menu_type(picker.overwrite, [picker._place, picker._number], true)
 	picker.overwrite.get_node("Keep").pressed.emit()
 	_expect(slots.get_child(0).has_focus() and SaveSystem.active_slot == 5
 		and saved == FileAccess.get_file_as_bytes(SaveSystem.slot_path(1)), "cancel preserves save bytes and selection")
@@ -274,7 +281,7 @@ func _check_cover(menu) -> void:
 		_expect(absf(item.get_global_rect().get_center().x - center) < 1, key + " is centered")
 	_expect(cover.get_node("SettingsBtn").position.x > center and cover.get_node("GitHubBtn").position.x > center,
 		"utilities stay in the top corner")
-	_check_menu_type(cover)
+	_check_menu_type(cover, [], true)
 
 
 func _check_changed_slots(picker) -> void:
@@ -307,7 +314,7 @@ func _check_changed_slots(picker) -> void:
 		"missing continue target refreshes the picker without starting a journey")
 
 
-func _check_menu_type(group: Control, captions: Array = []) -> void:
+func _check_menu_type(group: Control, captions: Array = [], entry := false) -> void:
 	var viewport := get_viewport().get_visible_rect()
 	const Ink := preload("res://scripts/ui/SummitUI.gd")
 	var prior: Array[Rect2] = []
@@ -317,16 +324,23 @@ func _check_menu_type(group: Control, captions: Array = []) -> void:
 		var bounds: Rect2 = item.get_global_rect()
 		var pixels: int = item.get_theme_font_size("font_size")
 		var face: Font = item.get_theme_font("font")
+		var expected := Ink.SERIF_FACE if entry else Ink.PRINT_FACE
+		var minimum := 24 if entry else 28
 		if item.name == "Title":
-			_expect(face == Ink.BRUSH_FACE, "display title in brush lettering")
-		else:
-			_expect(face == Ink.PRINT_FACE or (face is FontVariation and face.base_font == Ink.PRINT_FACE),
-					"menu text in print: " + item.text)
+			expected = Ink.BRUSH_FACE
+			if entry:
+				_expect(pixels >= 96 and pixels <= 116, "leave room for the summit above the title")
+		elif item.name in ["Subtitle", "GitHubBtn", "Hint"]:
+			minimum = 21
+		elif entry and item is Button:
+			_expect(pixels <= 32, "restrained lettering for " + item.text)
+		_expect(face == expected or (face is FontVariation and face.base_font == expected),
+			"menu typeface for " + item.text)
 		var width := face.get_string_size(item.text, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels).x
 		if item is Button:
 			width += item.get_theme_stylebox("normal").get_minimum_size().x
 			_expect(bounds.size.y >= 44, "selectable height for " + item.text)
-		_expect(pixels >= (24 if item.name == "GitHubBtn" else 28) and width <= item.size.x + 1, "readable on one line: " + item.text)
+		_expect(pixels >= minimum and width <= item.size.x + 1, "readable on one line: " + item.text)
 		_expect(viewport.grow(1).encloses(bounds), "menu text on screen: " + item.text)
 		for rect in prior:
 			_expect(not rect.intersects(bounds), "separate menu lines: " + item.text)
