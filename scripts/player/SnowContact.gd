@@ -3,9 +3,6 @@ extends RefCounted
 # Local to the skier. A moving strip or two levels at the same x must not
 # share a timer, and unloading a hillside must not leave a reference to it.
 const Patch := preload("res://scripts/patrol/SnowPatch.gd")
-# A single shallow collision can lose contact by less than a pixel.
-# Four pixels leaves room for the 14 px half-width on the steepest lip.
-const SHELF_TOLERANCE := 4.0
 const STRIDE := 182.0
 const JOINT_CLEARANCE := 24.0
 var surface := -1
@@ -37,15 +34,20 @@ func rejoin_shelf(body: CharacterBody2D) -> void:
 	for rail in _shelves:
 		if minf(last.x, toe.x) < rail[0].x or maxf(last.x, toe.x) > rail[-1].x:
 			continue
-		if absf(Patch.Land.foot(rail, toe.x).y - toe.y) > SHELF_TOLERANCE \
-				or absf(Patch.Land.foot(rail, last.x).y - last.y) > SHELF_TOLERANCE:
+		var before := Patch.Land.foot(rail, last.x).y
+		var after := Patch.Land.foot(rail, toe.x).y
+		# The centre of the board can clear four pixels on a fast descent
+		# while its uphill edge still grazes the snow. Allow one step of
+		# this particular grade, without increasing the reach on level ice.
+		var tolerance := clampf(absf(after - before) + 1.0, 4.0, 6.0)
+		if absf(after - toe.y) > tolerance or absf(before - last.y) > tolerance:
 			continue
 		var reach := body.floor_snap_length
 		var skin := body.safe_margin
 		# Let Godot resolve the actual one-way floor. A broad margin
 		# alone can push through the shallower slopes, so use it only
 		# if the first subpixel check still found no support.
-		body.floor_snap_length = minf(reach, SHELF_TOLERANCE)
+		body.floor_snap_length = minf(reach, tolerance)
 		body.safe_margin = 0.18
 		body.apply_floor_snap()
 		if not body.is_on_floor():

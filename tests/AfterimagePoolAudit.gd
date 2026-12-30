@@ -66,6 +66,10 @@ func _run() -> void:
 	await _cross(12900, 15500)
 	await _enter("vesper_dam", 2700, 21950)
 	await _cross(5180, 3140)
+	SkillManager.unlock(SkillManager.Skill.PARALLEL_SKIING)
+	EquipmentManager.equip(EquipmentManager.Slot.SNOWBOARD, 1)
+	SkillManager.unlock(SkillManager.Skill.CARVING)
+	await _leave_pool()
 	_hold([])
 	_expect(hp == GameManager.player_hp and drop < rider.fall_damage_height_threshold, "unsafe fall: " + str(drop))
 	_expect(flags == GameManager.story_flags and gold == GameManager.gold and xp == GameManager.player_exp,
@@ -91,6 +95,26 @@ func _enter(id: String, x: int, width: int) -> void:
 	await _frames(12)
 	pool = cave.active.get_node("AfterimagePool")
 	_expect(_low() and not pool._ice.engaged and not pool._glow.visible, id + " stale ice on entry")
+
+
+# The ice under the pump can disappear. The adjacent copper bank
+# must still carry the board across its shallow joints on the way out.
+func _leave_pool() -> void:
+	var bank: PackedVector2Array = pool.banks[1]
+	var start := Land.foot(bank, bank[0].x + 39)
+	_hold([KEY_S])
+	rider.travel_rescue_passage(pool.to_global(start + Vector2.UP * 26))
+	await _frames(12)
+	_hold([KEY_D])
+	for tick in 120:
+		await _frames(1)
+		var foot := pool.to_local(rider.global_position) + Vector2.DOWN * 24
+		if not rider.is_on_floor() or absf(foot.y - Land.foot(bank, foot.x).y) > 6:
+			_expect(false, "lost copper bank at " + str(foot))
+			return
+		if foot.x > bank[-1].x - 38:
+			return
+	_expect(false, "could not leave the copper lip")
 
 
 func _low() -> bool:

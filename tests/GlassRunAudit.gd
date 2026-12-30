@@ -44,6 +44,12 @@ func _run() -> void:
 		await _ride(DAM, 13700, 8010, [13440, 12820], [1, 0])
 	_expect(flags == GameManager.story_flags and purse == Vector2i(GameManager.gold, GameManager.player_exp),
 			"ice changed progress or rewards")
+	if failures.is_empty():
+		SkillManager.unlock(SkillManager.Skill.PARALLEL_SKIING)
+		EquipmentManager.equip(EquipmentManager.Slot.SNOWBOARD, 1)
+		SkillManager.unlock(SkillManager.Skill.CARVING)
+		await _full_speed(0, 1, 42.1)
+		await _full_speed(2, -1, 98.3)
 	get_tree().current_scene = self
 	map.queue_free()
 	await _frames(5)
@@ -100,6 +106,36 @@ func _ink(skin: Patch) -> void:
 			for at in line:
 				var foot := map.active.to_local((at - offset) / scale)
 				_expect(absf(Land.foot(skin.bed, foot.x).y - foot.y) < 0.2, "blue ice on the low road")
+
+
+# Start at the same old save berths on each side. A fast run in either
+# direction must stay on its ledge until the actual take-off lip.
+func _full_speed(index: int, side: int, inset: float) -> void:
+	var room: Dictionary = map.book.routes[DAM]
+	var bed: PackedVector2Array = room.glass_run[index]
+	var start := (bed[0].x if side > 0 else bed[-1].x) + side * inset
+	var finish := (bed[-1].x if side > 0 else bed[0].x) - side * 38.0
+	var at: Vector2 = room.origin + Land.foot(bed, start) + Vector2.UP * 26
+	_expect(map.book.settle_position(at) == at, "shifted ice approach")
+	_hold([KEY_S])
+	rider.travel_rescue_passage(at)
+	await _frames(12)
+	_hold([KEY_D if side > 0 else KEY_A])
+	var speed := 0.0
+	for n in 500:
+		await _frames(1)
+		var foot := map.active.to_local(rider.global_position) + Vector2.DOWN * 24
+		if not rider.is_on_floor() or absf(foot.y - Land.foot(bed, foot.x).y) > 8.0:
+			_expect(false, "lost the ice at " + str(foot))
+			_hold([])
+			return
+		speed = maxf(speed, absf(rider.velocity.x))
+		if (foot.x - finish) * side >= 0:
+			_expect(speed >= 820.0, "slow run on the dam")
+			_hold([])
+			return
+	_hold([])
+	_expect(false, "short run on the dam at " + str(start))
 
 
 func _edge() -> void:

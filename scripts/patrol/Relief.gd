@@ -99,6 +99,11 @@ static func append_grade(out: PackedVector2Array, points: PackedVector2Array) ->
 # Ski contact and the atlas must agree on the ends of every fixed
 # tier. Dynamic ice, cables and the ground are tracked separately.
 static func tiers(room: Dictionary) -> Array:
+	# The raised dam and both copper banks are fixed. Never register
+	# the water between them as a shelf, even when it briefly freezes.
+	for key in ["glass_run", "pool_banks"]:
+		if room.has(key):
+			return room[key]
 	for key in ["parcel", "exposure", "fold"]:
 		if room.has(key):
 			return room[key].runs
