@@ -172,6 +172,9 @@ func _init() -> void:
 	)
 	# Returning from the shop also sets the berth for older repaired-sled saves.
 	post_yard.ground = _station_sill(post_yard.ground, post_yard.sections[1].mid)
+	# The gear goes into the winch on the moraine, before the lift.
+	# A rider checking the map here must still be in reach on return.
+	post_incline.ground = _station_sill(post_incline.ground, post_incline.sections[1].mid + STOP_SHIFT)
 	# Hook and crest measured along each bend. Leave the approach to
 	# the stalled mail, the loft fight and the departure buffers quiet.
 	fir_line.sections[0].rise = Vector2(1850, 2820)

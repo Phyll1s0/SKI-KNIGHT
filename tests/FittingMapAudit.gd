@@ -26,10 +26,24 @@ func _run() -> void:
 					return
 				await _frames(5)
 				var map = get_tree().current_scene
-				var foot: Vector2 = map.active.get_node(stop.flag).global_position
+				var bench = map.active.get_node(stop.flag)
+				var foot: Vector2 = bench.global_position
 				if absf(foot.y - rider.global_position.y) > 100:
 					GameManager.chart_ground(map.scene_file_path, room.id, foot)
 					_expect(not map.get_node("HUD/Minimap")._prints.encounter(map, room.id), room.id + " lower road")
+				# A stamp can survive even when the skier has slid off the
+				# step. Check both approaches after releasing the brake.
+				for side in [-1, 1]:
+					var sole := foot + Vector2(72 * side, 0)
+					sole.y = map.get_node("HUD/Minimap")._survey.nearest_floor(sole + Vector2.DOWN * 12, 115.0)
+					_hold([KEY_S])
+					rider.travel_rescue_passage(sole + Vector2.UP * 29)
+					await _frames(16)
+					_expect(bench.can_focus(), "%s approach %d" % [stop.flag, side])
+					_hold([])
+					await _frames(60)
+					_expect(bench.can_focus(), "%s slid out of reach %d" % [stop.flag, side])
+				_hold([KEY_S])
 				rider.travel_rescue_passage(foot + Vector2.UP * 29)
 				await _frames(12)
 				GameManager.chart_ground(map.scene_file_path, room.id, rider.global_position)
