@@ -31,6 +31,7 @@ func _run() -> void:
 	await _check_post_road(yard)
 	await _check_note_focus(yard)
 	await _check_gorge_return(yard)
+	await _check_gorge_tablet(yard)
 	yard.free()
 	await get_tree().physics_frame
 
@@ -448,6 +449,32 @@ func _check_gorge_return(map) -> void:
 			landed = true
 			break
 	_check(landed, "a neutral skier floats onto the east rim, not back into the flue: " + str(p.position))
+
+func _check_gorge_tablet(map) -> void:
+	var rider = map.get_node("Player")
+	var tablet = map.get_node("StorySteleGlacierPass")
+	var signpost = map.get_node("RepairFirstLockRouteMarker")
+	Input.action_press("brake")
+	rider.travel_rescue_passage(Vector2(5042, 695))
+	for i in 21:
+		await get_tree().physics_frame
+	_check(rider.is_on_floor() and InteractionFocus.focused == signpost, "the upper rim offers the sign")
+	_check(not tablet.can_focus(), "the glacier tablet is below the rider's snow shelf")
+	# Keep this check independent of the partial village homecoming test.
+	var was_visible: bool = signpost.visible
+	signpost.hide()
+	for i in 8:
+		await get_tree().physics_frame
+	_check(tablet.is_unread(), "passing the rim leaves the tablet unread")
+	_check(InteractionFocus.focused != tablet and InteractionFocus._nearest_target(rider, true) != tablet,
+			"neither the caption nor a second press reaches through the rim")
+	signpost.visible = was_visible
+	rider.travel_rescue_passage(Vector2(4960, 761))
+	for i in 21:
+		await get_tree().physics_frame
+	_check(rider.is_on_floor() and InteractionFocus.focused == tablet
+			and InteractionFocus._nearest_target(rider, true) == tablet, "the lower route offers its inscription")
+	Input.action_release("brake")
 
 func _check_post_road(map) -> void:
 	var p: CharacterBody2D = map.get_node("Player")
