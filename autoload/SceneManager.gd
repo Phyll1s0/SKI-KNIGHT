@@ -10,7 +10,7 @@ const SAVE_RESPAWN_POINT := "__SAVE_RESPAWN__"
 const COURT_RETRY := "__COURT_RETRY__"
 const INSCRIPTION_GUARD := 0.4
 const STORY_QUOTE_FADE_DURATION := 0.45
-const UI_FONT_PATH := "res://assets/fonts/NotoSansSC-Trail.otf"
+const INK := preload("res://scripts/ui/SummitUI.gd")
 const UI_DEFAULT_FONT_SIZE := 16
 const JOURNEY := preload("res://scripts/systems/MountainJourney.gd")
 
@@ -20,7 +20,6 @@ var _is_transitioning: bool = false
 var _is_showing_story_quote: bool = false
 var _close_quote := false
 var _inscription_time := 0.0
-var _ui_font: Font = null
 var _ui_theme: Theme = null
 
 # 运行时创建的遮罩节点（避免依赖外部 .tscn）
@@ -142,9 +141,7 @@ func is_transitioning() -> bool:
 	return _is_transitioning
 
 func get_ui_font() -> Font:
-	if _ui_font == null:
-		_ui_font = load(UI_FONT_PATH) as Font
-	return _ui_font
+	return INK.PRINT_FACE
 
 func show_inscription(text: String, title := "") -> void:
 	if _is_transitioning or _is_showing_story_quote:

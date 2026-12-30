@@ -1,7 +1,7 @@
 # /// script
 # dependencies = ["fonttools==4.63.0"]
 # ///
-"""Build the title and journey subset with uv run tools/build_menu_font.py NotoSerifCJKsc-Regular.otf.
+"""Build the Roman alphabet and numeral subset with uv run tools/build_menu_font.py NotoSerifCJKsc-Regular.otf.
 
 Use --check to validate the shipped subset offline. Source (OFL 1.1):
 https://github.com/notofonts/noto-cjk/blob/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Serif/OTF/SimplifiedChinese/NotoSerifCJKsc-Regular.otf
@@ -20,13 +20,11 @@ SOURCE_SHA256 = "2a2eae2628df83556c54018c41e20fa532c1b862c5256ae8b3f23feb918d12c
 
 
 def repertoire():
-    # Include dynamic area names, levels and fallback labels from save previews.
-    points = set(range(32, 127))
-    for file in ("scenes/ui/MainMenu.tscn", "scripts/ui/MainMenu.gd",
-                 "scripts/ui/TitleScreen.gd", "scripts/ui/JourneyPicker.gd",
-                 "autoload/SaveSystem.gd", "autoload/GameManager.gd"):
-        text = (GAME / file).read_text(encoding="utf-8")
-        points.update(ord(char) for char in text if ord(char) > 127)
+    # The Roman face takes priority in the font stack. Do not add Han
+    # characters here, even when English and Chinese share a single label.
+    points = set(range(0x20, 0x7F)) | set(range(0xA0, 0x100))
+    points.update(range(0xFF01, 0xFF5F))
+    points.update(map(ord, "·×÷−–—…‘’“”‰"))
     return points
 
 
@@ -63,9 +61,8 @@ def main():
             parser.error("Expected upstream Noto Serif CJK SC Regular 2.003")
         build(args.source, points)
     with TTFont(OUTPUT) as face:
-        missing = points - face.getBestCmap().keys()
-        if missing:
-            parser.error("Regenerate the menu face. Missing: " + "".join(map(chr, sorted(missing))))
+        if points != face.getBestCmap().keys():
+            parser.error("Regenerate the Roman alphabet and numeral subset from the pinned source")
     print(f"{len(points)} characters covered; {OUTPUT.stat().st_size:,} bytes")
 
 

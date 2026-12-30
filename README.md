@@ -385,13 +385,13 @@ node tools/preview_web.cjs /tmp/ski-preview TestMap GlacierMaze
 <summary>Asset tools and local reports</summary>
 
 - **Music & audio (`render_score.py`, `render_feature_music.py`, `trail_variations.py`, `trail_atmospheres.py`, `build_audio_assets.py`).** Build all 27 `.ogg` tracks/stingers and 25 `.wav` foley/combat assets.
-- **Typography.** `build_heading_font.py` builds `MaShanZheng-Chapters.ttf` with custom `瞭`, `·` and `→` glyphs. `build_text_font.py` builds `NotoSansSC-Trail.otf`. [`build_menu_font.py`](tools/build_menu_font.py) builds the title screen and save picker subset from Noto Serif CJK SC Regular 2.003. The campaign runner checks all three subsets offline before importing the game.
+- **Typography.** `build_heading_font.py` builds `MaShanZheng-Chapters.ttf` with custom `瞭`, `·` and `→` glyphs. `build_text_font.py` builds `NotoSansSC-Trail.otf`. [`build_menu_font.py`](tools/build_menu_font.py) builds the Latin and numeric subset from Noto Serif CJK SC Regular 2.003. [TrailText.tres](assets/fonts/TrailText.tres) selects the typeface for each script in a mixed line. The campaign runner checks all three subsets offline before importing the game.
 - **Web.** [`mountain.html`](tools/export/mountain.html) handles the loading screen and Web Audio sample cleanup. The trial export does not install an offline service worker.
 - **Atlases (`pack_rider_motion.py`, `pack_vault_lynx.py`, `pack_patrol_sentry.py`, `pack_alpine_cast.py`, `build_generated_atlases.py`).** Build OpenCV DIS optical-flow motion atlases, boot-pivot registrations, terrain strata, and foreground sheets.
 - **Local playtest telemetry (`PlaytestTelemetry`).** Debug and `playtest` builds write session reports and contact totals under `user://playtests`. Standard release builds skip these reports.
 
 </details>
 
-The game uses [`MaShanZheng-Chapters.ttf`](assets/fonts/LICENSE.MaShanZheng.txt) for headings, [`SkiKnight-Menu.otf`](assets/fonts/LICENSE.noto-cjk.txt) for the title screen and save picker, and [`NotoSansSC-Trail.otf`](assets/fonts/LICENSE.noto-cjk.txt) for body text.
+The game uses [`MaShanZheng-Chapters.ttf`](assets/fonts/LICENSE.MaShanZheng.txt) for Chinese lettering, [`SkiKnight-Menu.otf`](assets/fonts/LICENSE.noto-cjk.txt) for Latin text and numbers, and [`NotoSansSC-Trail.otf`](assets/fonts/LICENSE.noto-cjk.txt) for characters missing from the brush font in older saves.
 
 **[Read the SKI KNIGHT dev journal on phyll1s0.com](https://phyll1s0.com/posts/ski-knight)**

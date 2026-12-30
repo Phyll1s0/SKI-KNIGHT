@@ -16,9 +16,9 @@ func _ready() -> void:
 	_tint_snow()
 	Ink.set_title($Title, $Title.text)
 	$Subtitle.text = get_window().title
-	$Subtitle.add_theme_font_override("font", Ink.menu_face(0.20, 7, Ink.SERIF_FACE))
+	$Subtitle.add_theme_font_override("font", Ink.menu_face(0.20, 7))
 	$Subtitle.draw.connect(_draw_rules)
-	$Hint.add_theme_font_override("font", Ink.SERIF_FACE)
+	$Hint.add_theme_font_override("font", Ink.PRINT_FACE)
 	for button in [start, medals, repository, options, leave]:
 		_style(button)
 	options.draw.connect(_draw_gear)
@@ -84,8 +84,7 @@ func _navigation() -> void:
 
 func _style(button: Button) -> void:
 	var primary := button == start or button == medals
-	button.add_theme_font_override("font", Ink.menu_face(0.35 if primary else 0.22,
-		5 if primary else 0, Ink.SERIF_FACE))
+	button.add_theme_font_override("font", Ink.menu_face(0.22, 5 if primary else 0, primary))
 	button.add_theme_color_override("font_outline_color", Color("#0a172862"))
 	button.add_theme_constant_override("outline_size", 3)
 	Ink.style_page_button(button, false, Ink.IVORY if primary else Color("#dbe7f2"))
