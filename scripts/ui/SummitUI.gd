@@ -47,7 +47,7 @@ static func menu_caption(label: Label, pixels: int) -> void:
 	label.add_theme_font_size_override("font_size", pixels)
 	label.add_theme_color_override("font_color", IVORY)
 
-static func style_button(button: Button, leading := false) -> void:
+static func _button_ink(button: Button, leading: bool) -> void:
 	var blank := StyleBoxEmpty.new()
 	if leading:
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -57,11 +57,34 @@ static func style_button(button: Button, leading := false) -> void:
 	button.add_theme_color_override("font_color", Color("#d3e2ef"))
 	for state in ["font_hover_color", "font_focus_color", "font_pressed_color"]:
 		button.add_theme_color_override(state, GOLD)
+
+static func style_button(button: Button, leading := false) -> void:
+	_button_ink(button, leading)
 	button.mouse_entered.connect(func():
 		if button.focus_mode != Control.FOCUS_NONE and not button.disabled and button.is_visible_in_tree():
 			button.grab_focus()
 	)
 	button.draw.connect(_draw_cursor.bind(button, leading))
+
+# Revealing a new page under an idle pointer also emits mouse_entered.
+# Keep keyboard and controller focus until the pointer actually travels.
+static func style_page_button(button: Button, cursor := true, text_color := Color("#d3e2ef")) -> void:
+	_button_ink(button, false)
+	button.add_theme_color_override("font_color", text_color)
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseMotion and not event.relative.is_zero_approx() \
+				and not button.disabled and button.focus_mode != Control.FOCUS_NONE:
+			button.grab_focus()
+	)
+	var tint := func():
+		var key := "font_focus_color" if button.has_focus() else "font_color"
+		button.add_theme_color_override("font_hover_color", button.get_theme_color(key))
+	button.focus_entered.connect(tint)
+	button.focus_exited.connect(tint)
+	tint.call()
+	if cursor:
+		button.draw.connect(_draw_cursor.bind(button, false))
 
 static func _draw_cursor(button: Button, leading: bool) -> void:
 	if button.has_focus() and not button.disabled:

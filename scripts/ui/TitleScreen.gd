@@ -57,24 +57,6 @@ func _tint_snow() -> void:
 		veil.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 
 
-func _process(_delta: float) -> void:
-	if is_visible_in_tree() and TrailOptions.values.snow:
-		queue_redraw()
-
-
-func _draw() -> void:
-	if not TrailOptions.values.snow:
-		return
-	var time := Time.get_ticks_msec() * 0.001
-	for i in 52:
-		var depth := float(i % 7) / 7.0
-		var speed := time * (10.0 + 20.0 * depth)
-		var x := fposmod(i * 733.0 + sin(i * 5.71) * 129.0 - speed + 11.0 * sin(time + i), size.x)
-		var y := fposmod(i * 109.0 + cos(i * 8.6) * 113.0 + speed * 1.3, size.y)
-		var weight := smoothstep(0.10, 0.31, absf(x / size.x - 0.5))
-		draw_circle(Vector2(x, y), 0.65 + depth * 1.6, Color(0.92, 0.96, 1, weight * 0.55), true, -1, true)
-
-
 func _navigation() -> void:
 	# No diagonal jumps to a corner while moving between the two main choices.
 	var order := [start, medals]
@@ -100,21 +82,11 @@ func _navigation() -> void:
 
 
 func _style(button: Button) -> void:
-	var empty := StyleBoxEmpty.new()
-	for state in ["normal", "pressed", "hover", "focus", "disabled"]:
-		button.add_theme_stylebox_override(state, empty)
 	var primary := button == start or button == medals
 	button.add_theme_font_override("font", Ink.menu_face(0.56 if primary else 0.25, 4 if primary else 0))
-	button.add_theme_color_override("font_color", Ink.IVORY if primary else Color("#dbe7f2"))
 	button.add_theme_color_override("font_outline_color", Color("#0a172862"))
 	button.add_theme_constant_override("outline_size", 4)
-	for key in ["font_focus_color", "font_hover_color", "font_pressed_color"]:
-		button.add_theme_color_override(key, Ink.GOLD)
-	button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-	button.mouse_entered.connect(func():
-		if not button.disabled and button.is_visible_in_tree():
-			button.grab_focus()
-	)
+	Ink.style_page_button(button, false, Ink.IVORY if primary else Color("#dbe7f2"))
 	if primary:
 		button.draw.connect(_draw_selection.bind(button))
 

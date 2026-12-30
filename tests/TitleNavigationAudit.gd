@@ -39,10 +39,17 @@ func _run() -> void:
 	await _tap(KEY_ENTER, 42)
 	_expect(book.slots.get_child(1).has_focus() and not SceneManager.is_transitioning(),
 		"holding Enter opens the last saved slot without selecting it")
+	# On desktop the new page can enter an idle pointer without a mouse move.
+	var other := book.slots.get_child(3) as Button
+	other.mouse_entered.emit()
+	_expect(book.slots.get_child(1).has_focus(), "laying a page under the pointer keeps the default")
+	book.slots.get_child(1).grab_focus()
 	await _pad(JOY_BUTTON_DPAD_LEFT)
 	_expect(book.restart.has_focus(), "left reaches restart on the saved slot")
 	await _pad(JOY_BUTTON_A)
-	_expect(book.overwrite.get_node("Keep").has_focus(), "replace defaults to Keep")
+	book.overwrite.get_node("Replace").mouse_entered.emit()
+	_expect(book.overwrite.get_node("Keep").has_focus() and book._number.text == "存档 02",
+		"even a pointer above Replace defaults to Keep and the preview identifies the correct slot")
 	await _pad(JOY_BUTTON_B)
 	_expect(book.slots.get_child(1).has_focus() and not book.overwrite.visible, "B cancels only the replacement")
 	await _pad(JOY_BUTTON_DPAD_UP)
@@ -61,8 +68,16 @@ func _run() -> void:
 	await _click(edge, true)
 	_expect(book.slots.get_child(1).has_focus() and not SceneManager.is_transitioning() and SaveSystem.active_slot == 2,
 		"a double-click on Start must not begin a fifth journey")
+	var motion := InputEventMouseMotion.new()
+	motion.position = other.get_global_rect().get_center()
+	motion.relative = Vector2(11, -3)
+	get_viewport().push_input(motion, true)
+	await _redraw()
+	_expect(other.has_focus() and SaveSystem.active_slot == 2, "moving the mouse previews but does not select")
 	await _tap(KEY_ESCAPE)
-	_expect(cover.start.has_focus(), "Escape returns to Start")
+	cover.leave.mouse_entered.emit()
+	_expect(cover.start.has_focus(), "Escape returns to Start even if the pointer rests on Quit")
+	cover.start.grab_focus()
 	await _click(cover.medals.get_global_rect().get_center())
 	_expect(menu.get_node("AchievementsPage").visible, "click medals on title")
 	await _tap(KEY_ESCAPE)

@@ -44,8 +44,7 @@ func _ready() -> void:
 
 
 func _style(button: Button) -> void:
-	Ink.style_button(button)
-	button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	Ink.style_page_button(button)
 	button.add_theme_font_override("font", Ink.PRINT_FACE)
 
 
@@ -143,6 +142,7 @@ func _offer_restart() -> void:
 	slots.hide()
 	restart.hide()
 	_header.hide()
+	_number.text = "存档 %02d" % _highlight
 	$Leaf/Overwrite/Question.text = "替换存档 %02d？" % _highlight
 	overwrite.show()
 	$Leaf/Overwrite/Keep.grab_focus()
