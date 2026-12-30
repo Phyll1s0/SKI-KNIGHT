@@ -249,9 +249,19 @@ func is_target(id: String, point: Vector2) -> bool:
 	return false
 
 
+# Keep a lone stamp as a landmark on the way back from a gate.
+# Once both ends are known, leave finished impressions to the album
+# and the overview. Never point to the location of an unseen partner.
+func directions(id: String) -> Array[Dictionary]:
+	var sites := known(id)
+	if sites.size() < 2:
+		return sites
+	return sites.filter(func(site): return not site.has("pair") or not site.done)
+
+
 func add_markers(markers: Array[Dictionary], id: String, offset: Vector2, scale: float,
 		plot: Rect2, small: bool, focus := Vector2.INF) -> void:
-	for site in known(id):
+	for site in directions(id):
 		for point in _points(site):
 			var toe := offset + point * scale
 			if not plot.has_point(toe):
@@ -410,14 +420,16 @@ static func leader(canvas: Control, mark: Dictionary, small: bool) -> void:
 func caption(canvas: Control, font: Font, id: String, start: Vector2) -> Array[Dictionary]:
 	const SIZE := 22
 	var links: Array[Dictionary] = []
-	for site in known(id):
+	for site in directions(id):
+		if site.has("pair") and site.done:
+			continue
 		var title: String
 		if site.has("part") or site.has("transfer"):
 			title = site.label
 		elif site.has("parcel"):
 			title = Parcel.caption(site)
 		else:
-			title = Print.JOBS[site.index].work if site.tool else Art.TITLES[site.index]
+			title = Print.JOBS[site.index].work if site.tool else Print.JOBS[site.index].find
 		symbol(canvas, site, start + Vector2(16, -8), 32.0)
 		var at := start + Vector2(40, 0)
 		canvas.draw_string_outline(font, at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, 5, Paper)

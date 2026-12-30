@@ -154,6 +154,11 @@ func _history(scene: String, room: Dictionary, chart: Chart) -> void:
 			GameManager.restore_chart(null, {scene:stamps})
 			var done := 3 if flags & 4 else flags
 			var marks := chart.known(id)
+			var leads := chart.directions(id)
+			var pins: Array[Dictionary] = []
+			chart.add_markers(pins, id, -room.origin, 1.0, Rect2(Vector2.ZERO, room.rect.size), true)
+			var expected := marks if marks.size() < 2 else marks.filter(func(m): return not m.done)
+			_expect(leads == expected and pins.map(func(m): return m.impression) == leads, id + " stale or hidden stop on the map")
 			if marks.size() == 2 and done in [1, 2]:
 				var next: Vector2 = room.origin + (plan.seat if done == 1 else plan.anchor)
 				_expect(chart.center(id).is_equal_approx(next), id + " review the unfinished impression")
