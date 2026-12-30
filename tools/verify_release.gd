@@ -43,7 +43,8 @@ func _initialize() -> void:
 		return
 	_check_sources(root)
 	for file in ["assets/first_light.png", "assets/fonts/NotoSansSC-Trail.otf",
-			"assets/fonts/MaShanZheng-Chapters.ttf"]:
+			"assets/fonts/MaShanZheng-Chapters.ttf", "assets/fonts/SkiKnight-Menu.otf",
+			"assets/fonts/TrailText.tres"]:
 		if not load(_import_path("res://" + file)):
 			failures.append("Unreadable startup resource: " + file)
 	for file in ["project.binary", "assets/fonts/LICENSE.MaShanZheng.txt", "assets/fonts/LICENSE.noto-cjk.txt",
