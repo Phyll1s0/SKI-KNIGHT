@@ -20,6 +20,10 @@ func _start_journey() -> bool:
 	get_tree().current_scene = menu
 	await _frames(59)
 	await _tap(KEY_ENTER)
+	if not menu.picker.slots.get_child(0).has_focus() or SceneManager.is_transitioning():
+		_fail("Start opens the first empty journey")
+		return false
+	await _tap(KEY_ENTER)
 	return await _arrive("IntroCabin")
 
 func _collect_patrol() -> bool:

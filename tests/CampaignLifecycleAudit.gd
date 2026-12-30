@@ -27,50 +27,50 @@ func _run() -> void:
 	get_tree().root.add_child(menu)
 	get_tree().current_scene = menu
 	await _frames(70)
-	_expect(get_window().title == menu.get_node("Subtitle").text, "window title matches the menu")
-	_expect(menu.start_btn.has_focus() and not menu.continue_btn.visible, "new player starts on New Game")
-	_check_menu_type(menu.main_buttons, [menu.title_label, menu.subtitle])
-	menu.get_node("MainButtons/SlotBtn").pressed.emit()
-	_expect(menu.get_node("Slots").visible and menu.get_node("Slots").get_child_count()==6,"five save slots and a back command")
+	_check_cover(menu)
+	menu.start_btn.pressed.emit()
+	var picker = menu.picker
+	var slots: VBoxContainer = picker.slots
+	_expect(slots.is_visible_in_tree() and slots.get_child_count() == 5 and slots.get_child(0).has_focus()
+		and not slots.get_child(3).visible and picker.footer.visible, "Start shows the first three journeys")
 	await _frames(3)
-	_check_menu_type(menu.get_node("Slots"), [menu._place, menu._number])
-	var slots := menu.get_node("Slots") as VBoxContainer
-	slots.get_child(4).grab_focus()
-	slots.get_child(5).pressed.emit()
-	_expect(SaveSystem.active_slot == 1 and not SceneManager.is_transitioning()
-		and menu.get_node("MainButtons/SlotBtn").has_focus(), "preview and back keep the original slot")
-	menu._open_slots()
-	# Simulate a sync into an empty slot while its page still says New Journey.
-	var late := JSON.stringify({"current_scene": CABIN, "gold": 29}).to_utf8_buffer()
-	_expect(SaveSystem.replace_file(SaveSystem.slot_path(5), late) == OK, "write arriving slot")
+	_check_menu_type(slots, [picker._place, picker._number, picker.turn, picker.back_button], true)
 	slots.get_child(4).pressed.emit()
-	_expect(SaveSystem.active_slot == 5 and not SceneManager.is_transitioning()
-		and menu.continue_btn.has_focus() and FileAccess.get_file_as_bytes(SaveSystem.SAVE_PATH) == late,
-		"a late file is never replaced by a stale empty button")
+	_expect(not SceneManager.is_transitioning() and SaveSystem.active_slot == 1, "hidden slots cannot start a journey")
+	picker.turn.pressed.emit()
+	slots.get_child(4).grab_focus()
+	picker.back_button.pressed.emit()
+	_expect(SaveSystem.active_slot == 1 and not SceneManager.is_transitioning()
+		and menu.start_btn.has_focus(), "preview and back keep the original slot")
+	menu.start_btn.pressed.emit()
+	picker.turn.pressed.emit()
+	_check_changed_slots(picker)
+	SaveSystem.select_slot(5)
 	GameManager.gold = 23
 	for bad in [{}, {"gold": 78}, {"current_scene": CABIN, "equipment": []}, {"current_scene": "res://scenes/maps/Removed.tscn"}]:
 		var bytes := JSON.stringify(bad).to_utf8_buffer()
 		_expect(SaveSystem._replace_slot(bytes) == OK, "write malformed fixture")
 		_expect(SaveSystem.slot_label(5) == "无法读取", "invalid slot is not a journey")
-		menu._preview_slot(5)
-		_expect(not menu._plate.visible and menu._plate.texture == null, "no destination shown for unreadable slots")
-		menu._open_slots()
+		picker.open()
+		_expect(not picker._plate.visible and picker._plate.texture == null, "no destination shown for unreadable slots")
 		slots.get_child(4).pressed.emit()
-		_expect(menu.continue_btn.has_focus() and not SceneManager.is_transitioning(),
+		_expect(slots.get_child(4).has_focus() and picker._place.text.contains("保留") and not SceneManager.is_transitioning(),
 			"an unreadable slot never starts a fresh run")
-		menu.continue_btn.pressed.emit()
 		_expect(GameManager.gold == 23 and not SceneManager.is_transitioning(), "reject a bad journey before changing live state")
 		_expect(FileAccess.get_file_as_bytes(SaveSystem.SAVE_PATH) == bytes, "failed continue preserves the file")
 		if SceneManager.is_transitioning(): break
-	_check_slot_art(menu)
+	_check_slot_art(picker)
 	SaveSystem.delete_save()
+	picker._back()
 	var controls = menu.get_node("GamepadSettings")
 	controls.open_panel()
 	await _frames(4)
 	_expect(not get_tree().paused and controls.visible, "the gamepad guide does not freeze the main menu")
 	controls.close_panel()
 	var prelude := SoundManager._music
-	menu._open_slots()
+	menu.start_btn.pressed.emit()
+	_expect(slots.get_child(4).has_focus(), "slot five automatically opens the second page")
+	picker.turn.pressed.emit()
 	slots.get_child(0).pressed.emit()
 	_expect(SaveSystem.active_slot == 1 and SceneManager.is_transitioning()
 		and not menu.main_buttons.visible, "one empty-slot press goes straight to the intro")
@@ -139,18 +139,22 @@ func _run() -> void:
 		_expect(record.gold==slot*11,"slot %d retains its own journey"%slot)
 	SaveSystem.delete_save()
 	_expect(not SaveSystem.has_save(),"deleting slot five leaves slot one untouched")
-	menu._open_slots()
-	menu.get_node("Slots").get_child(0).pressed.emit()
-	_expect(menu.continue_btn.has_focus() and not saved.is_empty() and SaveSystem.active_slot == 1
-		and not SceneManager.is_transitioning(), "saved game defaults to Continue")
-	_check_menu_type(menu.main_buttons, [menu.title_label, menu.subtitle])
 	menu.start_btn.pressed.emit()
-	_expect(menu.get_node("Overwrite/Keep").has_focus(), "overwrite defaults to Keep")
+	picker = menu.picker
+	slots = picker.slots
+	_expect(slots.get_child(4).has_focus() and not slots.get_child(0).visible, "restore the last page")
+	picker.turn.pressed.emit()
+	_expect(picker.restart.visible and not saved.is_empty() and SaveSystem.active_slot == 5
+		and not SceneManager.is_transitioning(), "preview keeps the active save until the rider chooses")
+	picker.restart.pressed.emit()
+	_expect(picker.overwrite.get_node("Keep").has_focus(), "overwrite defaults to Keep")
 	await _frames(3)
-	_check_menu_type(menu.get_node("Overwrite"), [menu.title_label, menu.subtitle])
-	menu.get_node("Overwrite/Keep").pressed.emit()
-	_expect(saved == FileAccess.get_file_as_bytes(SaveSystem.SAVE_PATH), "cancel preserves save bytes")
-	menu.continue_btn.pressed.emit()
+	_check_menu_type(picker.overwrite, [picker._place, picker._number], true)
+	picker.overwrite.get_node("Keep").pressed.emit()
+	_expect(slots.get_child(0).has_focus() and SaveSystem.active_slot == 5
+		and saved == FileAccess.get_file_as_bytes(SaveSystem.slot_path(1)), "cancel preserves save bytes and selection")
+	slots.get_child(0).pressed.emit()
+	_expect(SaveSystem.active_slot == 1 and SceneManager.is_transitioning(), "one press continues an existing journey")
 	await _frames(90)
 	if not _at(CABIN): return
 	_expect(GameManager.sighted_places.get(CABIN,{}) == marks,"the chart-only save survives a real menu and slot switch")
@@ -208,7 +212,11 @@ func _run() -> void:
 	overlay.get_node("VBox/MenuBtn").pressed.emit()
 	await _frames(90)
 	if not _at(MENU): return
-	get_tree().current_scene.get_node("MainButtons/ContinueBtn").pressed.emit()
+	menu = get_tree().current_scene
+	_check_cover(menu)
+	menu.start_btn.pressed.emit()
+	_expect(menu.picker.slots.get_child(0).has_focus(), "homecoming preselects the saved slot")
+	menu.picker.slots.get_child(0).pressed.emit()
 	await _frames(650)
 	if not _at(VILLAGE): return
 	_expect(GameManager.player_max_hp==GameManager.expected_max_hp_for_level(GameManager.player_level) and GameManager.has_story_flag(GameManager.HOME_COMPASS),"compass bonuses survive a second load without stacking")
@@ -223,7 +231,13 @@ func _run() -> void:
 	if not _at(MENU): return
 	menu = get_tree().current_scene
 	menu.start_btn.pressed.emit()
-	menu.get_node("Overwrite/Replace").pressed.emit()
+	menu.picker.restart.pressed.emit()
+	menu.picker.overwrite.get_node("Replace").pressed.emit()
+	var replacement := SaveSystem.read_slot(1)
+	_expect(replacement.get("current_scene") == CABIN and SaveSystem._can_resume(replacement)
+		and not replacement.has("sighted_places") and replacement.get("gold", 0) == 0
+		and replacement.get("story_flags", {}).get(preload("res://scripts/patrol/PatrolLinks.gd").FRESH, false),
+		"even closing during the opening leaves a clean, resumable cabin")
 	# The intro can already exist while its fade still blocks input.
 	# Wait for control to return independently of the render rate.
 	if SceneManager.is_transitioning():
@@ -255,9 +269,52 @@ func _run() -> void:
 	if failures.is_empty(): print("CAMPAIGN_LIFECYCLE_AUDIT_OK")
 	get_tree().quit(int(not failures.is_empty()))
 
-# Leave the disk blocked through the first timer tick. Only the failed
-# checkpoint and accepted partial writes may reach it once it recovers.
-func _check_menu_type(group: Control, captions: Array = []) -> void:
+func _check_cover(menu) -> void:
+	var cover: Control = menu.main_buttons
+	_expect(get_window().title == cover.get_node("Subtitle").text, "window title matches the menu")
+	_expect(menu.start_btn.has_focus() and menu.start_btn.text == "开始游戏" and not menu.picker.visible,
+		"Start always opens the same quiet title")
+	_expect(not cover.has_node("ContinueBtn") and not cover.has_node("SlotBtn"), "no duplicate journey actions on the cover")
+	var center := get_viewport().get_visible_rect().get_center().x
+	for key in ["Title", "Subtitle", "StartBtn", "AchievementsBtn"]:
+		var item := cover.get_node(key) as Control
+		_expect(absf(item.get_global_rect().get_center().x - center) < 1, key + " is centered")
+	_expect(cover.get_node("SettingsBtn").position.x > center and cover.get_node("GitHubBtn").position.x > center,
+		"utilities stay in the top corner")
+	_check_menu_type(cover, [], true)
+
+
+func _check_changed_slots(picker) -> void:
+	var row: Button = picker.slots.get_child(4)
+	var path := SaveSystem.slot_path(5)
+	var late := JSON.stringify({"current_scene": CABIN, "gold": 29}).to_utf8_buffer()
+	_expect(SaveSystem.replace_file(path, late) == OK, "write arriving slot")
+	row.pressed.emit()
+	_expect(SaveSystem.active_slot == 1 and not SceneManager.is_transitioning()
+		and row.has_focus() and FileAccess.get_file_as_bytes(path) == late,
+		"a late file is never opened or replaced by a stale empty button")
+	picker.restart.pressed.emit()
+	var newer := JSON.stringify({"current_scene": CABIN, "gold": 83}).to_utf8_buffer()
+	_expect(SaveSystem.replace_file(path, newer) == OK, "sync during confirmation")
+	picker.overwrite.get_node("Replace").pressed.emit()
+	_expect(not picker.overwrite.visible and row.has_focus() and SaveSystem.active_slot == 1
+		and FileAccess.get_file_as_bytes(path) == newer, "reject stale consent for a newer journey")
+	var before := GameManager.gold
+	var pending := path + ".pending"
+	_expect(DirAccess.make_dir_absolute(pending) == OK, "block staging for an explicit restart")
+	picker.restart.pressed.emit()
+	picker.overwrite.get_node("Replace").pressed.emit()
+	_expect(not SceneManager.is_transitioning() and row.has_focus() and picker._place.text.contains("保留")
+		and SaveSystem.active_slot == 1 and FileAccess.get_file_as_bytes(path) == newer
+		and GameManager.gold == before and SaveSystem._pending.is_empty(), "a failed restart never drops the old journey")
+	_expect(DirAccess.remove_absolute(pending) == OK, "restore the staging directory")
+	_expect(DirAccess.remove_absolute(path) == OK, "sync removes the selected file")
+	row.pressed.emit()
+	_expect(not SceneManager.is_transitioning() and "新旅程" in row.text and not picker.restart.visible,
+		"missing continue target refreshes the picker without starting a journey")
+
+
+func _check_menu_type(group: Control, captions: Array = [], entry := false) -> void:
 	var viewport := get_viewport().get_visible_rect()
 	const Ink := preload("res://scripts/ui/SummitUI.gd")
 	var prior: Array[Rect2] = []
@@ -267,22 +324,31 @@ func _check_menu_type(group: Control, captions: Array = []) -> void:
 		var bounds: Rect2 = item.get_global_rect()
 		var pixels: int = item.get_theme_font_size("font_size")
 		var face: Font = item.get_theme_font("font")
+		var expected := Ink.SERIF_FACE if entry else Ink.PRINT_FACE
+		var minimum := 24 if entry else 28
 		if item.name == "Title":
-			_expect(face == Ink.BRUSH_FACE, "display title in brush lettering")
-		else:
-			_expect(face == Ink.PRINT_FACE or (face is FontVariation and face.base_font == Ink.PRINT_FACE),
-					"menu text in print: " + item.text)
+			expected = Ink.BRUSH_FACE
+			if entry:
+				_expect(pixels >= 96 and pixels <= 116, "leave room for the summit above the title")
+		elif item.name in ["Subtitle", "GitHubBtn", "Hint"]:
+			minimum = 21
+		elif entry and item is Button:
+			_expect(pixels <= 32, "restrained lettering for " + item.text)
+		_expect(face == expected or (face is FontVariation and face.base_font == expected),
+			"menu typeface for " + item.text)
 		var width := face.get_string_size(item.text, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels).x
 		if item is Button:
 			width += item.get_theme_stylebox("normal").get_minimum_size().x
 			_expect(bounds.size.y >= 44, "selectable height for " + item.text)
-		_expect(pixels >= 28 and width <= item.size.x + 1, "readable on one line: " + item.text)
+		_expect(pixels >= minimum and width <= item.size.x + 1, "readable on one line: " + item.text)
 		_expect(viewport.grow(1).encloses(bounds), "menu text on screen: " + item.text)
 		for rect in prior:
 			_expect(not rect.intersects(bounds), "separate menu lines: " + item.text)
 		prior.append(bounds)
 	_expect(not prior.is_empty(), "menu labels visible in " + group.name)
 
+# Leave the disk blocked through the first timer tick. Only the failed
+# checkpoint and accepted partial writes may reach it once it recovers.
 func _check_retries() -> void:
 	const Rolls := preload("res://scripts/systems/SurveyRolls.gd")
 	get_tree().paused = true

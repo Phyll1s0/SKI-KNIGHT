@@ -19,7 +19,7 @@ SUITES = {
     "switchbacks": SWITCHBACKS,
     "audio": ("VisualAudio", "KeeperChamber", "TrailRetry", "ScoreExit"),
     "journeys": ("Homecoming", "GrandTour"),
-    "flow": ("CampaignLifecycle", "CampaignRoute", "MapGateFlow", "TrailStation", "FieldFolio", "PackLedger", "RefitJourney", "Achievements", "Homecoming",
+    "flow": ("TitleNavigation", "CampaignLifecycle", "CampaignRoute", "MapGateFlow", "TrailStation", "FieldFolio", "PackLedger", "RefitJourney", "Achievements", "Homecoming",
              "TrailLab", "BellChronicle", "JournalImprint", "AtlasCourse", "MailCoach", "Waystone", "BookPin", "Doorstep",
              "GrandTour", "WhiteNight", "RidgeFloor", "HighLine", "BellRun", "RidgeJourney", "PassExtension",
              "CourseRun", "PostRun", "CompassJourney", "SkiGrip", "WindPace",
@@ -101,7 +101,7 @@ def main():
     parser.add_argument("--suite", choices=["all", *SUITES], default="all")
     parser.add_argument("--godot", default="godot")
     options = parser.parse_args()
-    for tool in ("build_heading_font.py", "build_text_font.py"):
+    for tool in ("build_heading_font.py", "build_text_font.py", "build_menu_font.py"):
         script = str(GAME / "tools" / tool)
         cmd = ["uv", "run", script] if shutil.which("uv") else [sys.executable, script]
         if subprocess.run([*cmd, "--check"]).returncode:
@@ -162,7 +162,7 @@ def main():
                 rates = (60, 30, 120)
             elif label == "FastViewAudit":
                 rates = (60, 30, 120, 8)
-            elif label in ("BellChronicleAudit", "JournalImprintAudit", "AchievementsAudit", "NarrativeFlowAudit",
+            elif label in ("TitleNavigationAudit", "BellChronicleAudit", "JournalImprintAudit", "AchievementsAudit", "NarrativeFlowAudit",
                            "SkiTurnAudit", "SnowLoadAudit", "SnowGearRecoveryAudit", "SnowNotesAudit", "SnowImprintAudit",
                            "FrozenFerryAudit", "FrozenFerrySightAudit", "QuarryRigAudit", "FlameBasinAudit", "CorniceAudit", "WindBridgeAudit",
                            "TraverseNetworkAudit", "WaterStepsAudit", "KiteLoftsAudit", "OreStairAudit", "FoundryCombatAudit",

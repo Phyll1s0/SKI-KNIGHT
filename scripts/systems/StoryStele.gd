@@ -31,7 +31,12 @@ func _process(delta: float) -> void:
 	$TrailProp.warm_corner(SceneManager.current_rider(), is_unread(), delta)
 
 func can_focus() -> bool:
-	return _player_nearby and not _showing_quote and not message_text.strip_edges().is_empty()
+	if not _player_nearby or _showing_quote or message_text.strip_edges().is_empty():
+		return false
+	# A tablet on the lower run can be inside the trigger on the ridge.
+	# Check the current lane for the caption and again at the actual press.
+	var rider := SceneManager.current_rider()
+	return rider != null and within_reach(rider, interaction_radius)
 
 func use_focused() -> void:
 	if message_text.strip_edges().is_empty():

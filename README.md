@@ -48,11 +48,11 @@ cd SKI-KNIGHT
 godot --editor --path .
 ```
 
-After import, `godot --path .` launches the game directly. The interface is in Simplified Chinese. Pick an empty save slot to start, then follow the path from the cabin into the village.
+After import, `godot --path .` launches the game directly. The interface is in Simplified Chinese. Choose **开始游戏** (Start) to open the journey book. Slots 01–03 are on the first page and 04–05 are on the second. The book opens at the last active slot. Choose an empty **新旅程** slot to start in the cabin or select a saved journey to resume at its checkpoint.
 
 ## Controls
 
-Steer with `A` and `D`, brake with `S`, jump with `Space`, swing with `J` and interact with `F`. Rest at a camp to heal and save. Selecting an empty slot starts a journey immediately. For an occupied slot, choose **Continue** to resume.
+Steer with `A` and `D`, brake with `S`, jump with `Space`, swing with `J` and interact with `F`. Rest at a camp to heal and save. To start over in an occupied slot, select **重新开始** under its preview. The confirmation defaults to **保留存档** (Keep).
 
 <details>
 <summary>Keyboard and controller bindings</summary>
@@ -337,7 +337,7 @@ python3 tools/check_repo.py
 <details>
 <summary>Run a Godot suite</summary>
 
-Use Python 3 and put Godot on `PATH`. Install `uv` or provide `fonttools==4.63.0` in the Python environment for the two font checks. The runner imports a clean copy of Git-tracked files and gives each case its own temporary save profile.
+Use Python 3 and put Godot on `PATH`. Install `uv` or provide `fonttools==4.63.0` in the Python environment for the font checks. The runner imports a clean copy of Git-tracked files and gives each case its own temporary save profile.
 
 Stage newly added runtime assets before running `verify_campaign.py`, since the runner intentionally excludes untracked files so missing assets cannot be masked by local caches.
 
@@ -356,6 +356,7 @@ python3 tools/verify_campaign.py                   # All scenes and input, route
 <details>
 <summary>What the campaign suites exercise</summary>
 
+- **Title and saves.** [TitleNavigationAudit](tests/TitleNavigationAudit.gd) exercises the title, journey book and corner controls with keyboard, mouse and simulated gamepad input. [CampaignLifecycleAudit](tests/CampaignLifecycleAudit.gd) checks interrupted restarts, changes while the book is open and resuming after the ending.
 - **Switchbacks and the village album.** [PrintSlopeAudit](tests/PrintSlopeAudit.gd) skis the five routes with two sets of gear. [OutcropAudit](tests/OutcropAudit.gd) checks the rock below the snow. [AfterlightAudit](tests/AfterlightAudit.gd) exercises both interaction orders with keyboard and simulated controller input. [AfterlightAlbumAudit](tests/AfterlightAlbumAudit.gd) checks all 1,024 combinations of plates and keepsakes. It also checks that closing the album after a controller remap leaves the rider at rest.
 - **Returning by a different route.** [PrintCircuitAudit](tests/PrintCircuitAudit.gd) enters through the actual doors and skis back out. [IceReadAudit](tests/IceReadAudit.gd) and [MoonFanAudit](tests/MoonFanAudit.gd) cover the glacial crossings and summit landings. [PrintMapAudit](tests/PrintMapAudit.gd) checks that unexplored layers stay hidden. [PlateRibbonAudit](tests/PlateRibbonAudit.gd) and [VillageEchoesAudit](tests/VillageEchoesAudit.gd) follow the same discoveries into the journal and village.
 - **Reading the clocks.** Journey logs report elapsed, playable and moving or combat time. They help compare routes between builds. A shorter run can pass. The optional new-save playtest report records the player's actual level and purchases at the time of the snapshot.
@@ -384,13 +385,13 @@ node tools/preview_web.cjs /tmp/ski-preview TestMap GlacierMaze
 <summary>Asset tools and local reports</summary>
 
 - **Music & audio (`render_score.py`, `render_feature_music.py`, `trail_variations.py`, `trail_atmospheres.py`, `build_audio_assets.py`).** Build all 27 `.ogg` tracks/stingers and 25 `.wav` foley/combat assets.
-- **Typography.** `build_heading_font.py` builds `MaShanZheng-Chapters.ttf` with custom `瞭`, `·` and `→` glyphs. `build_text_font.py` builds `NotoSansSC-Trail.otf`. The campaign runner checks both subsets before importing the game.
+- **Typography.** `build_heading_font.py` builds `MaShanZheng-Chapters.ttf` with custom `瞭`, `·` and `→` glyphs. `build_text_font.py` builds `NotoSansSC-Trail.otf`. [`build_menu_font.py`](tools/build_menu_font.py) builds the title screen and save picker subset from Noto Serif CJK SC Regular 2.003. The campaign runner checks all three subsets offline before importing the game.
 - **Web.** [`mountain.html`](tools/export/mountain.html) handles the loading screen and Web Audio sample cleanup. The trial export does not install an offline service worker.
 - **Atlases (`pack_rider_motion.py`, `pack_vault_lynx.py`, `pack_patrol_sentry.py`, `pack_alpine_cast.py`, `build_generated_atlases.py`).** Build OpenCV DIS optical-flow motion atlases, boot-pivot registrations, terrain strata, and foreground sheets.
 - **Local playtest telemetry (`PlaytestTelemetry`).** Debug and `playtest` builds write session reports and contact totals under `user://playtests`. Standard release builds skip these reports.
 
 </details>
 
-The game uses [`MaShanZheng-Chapters.ttf`](assets/fonts/LICENSE.MaShanZheng.txt) for headings and [`NotoSansSC-Trail.otf`](assets/fonts/LICENSE.noto-cjk.txt) for body text.
+The game uses [`MaShanZheng-Chapters.ttf`](assets/fonts/LICENSE.MaShanZheng.txt) for headings, [`SkiKnight-Menu.otf`](assets/fonts/LICENSE.noto-cjk.txt) for the title screen and save picker, and [`NotoSansSC-Trail.otf`](assets/fonts/LICENSE.noto-cjk.txt) for body text.
 
 **[Read the SKI KNIGHT dev journal on phyll1s0.com](https://phyll1s0.com/posts/ski-knight)**

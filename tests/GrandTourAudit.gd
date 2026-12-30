@@ -320,8 +320,20 @@ func _cabin_and_viaduct() -> bool:
 	if not await _skirmish("BellCourier"):
 		return false
 	await _use(4590)
+	# Return below the courier. Countersteer at the draft so the rider
+	# settles by the glacier tablet instead of crossing the roof above it.
+	await _stop_at(3960)
+	await _slide(4750)
+	_hold([KEY_A])
+	for i in 80:
+		await _frames(1)
+		if rider.is_on_floor() and rider.position.y > 742 and rider.position.x > 4820:
+			break
+	await _use(4930, "StorySteleGlacierPass")
+	_expect(StoryLogManager.is_read("first_lock_pass_stone"), "read the tablet from the lower run")
 	await _use(5050, "RepairFirstLockRouteMarker")
-	await _use(5000, "StorySteleGlacierPass")
+	_expect(GameManager.has_story_flag("entry_route_marker_repaired"), "restore the sign at the fork")
+	await _stop_at(5064)
 	await _return_fire()
 	await _stop_at(5735)
 	var lift = rider.get_parent().get_node("MailLift")

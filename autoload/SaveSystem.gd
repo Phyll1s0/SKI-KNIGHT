@@ -37,6 +37,34 @@ func select_slot(slot: int) -> void:
 	prefs.set_value("journey","slot",slot)
 	prefs.save(SLOT_PREF)
 
+# Use the normal slot reader's defaults for a new rider. A confirmed restart
+# must leave a resumable cabin even if the game closes during the opening.
+func begin_journey(slot: int, cabin: String, replace_existing: bool) -> bool:
+	if slot < 1 or slot > SLOT_COUNT or GameManager.developer_mode_enabled or SceneManager.is_transitioning():
+		return false
+	var path := slot_path(slot)
+	if FileAccess.file_exists(path) != replace_existing:
+		return false
+	var first := {
+		"current_scene": cabin,
+		"respawn_scene": "",
+		"growth_version": 2,
+		"story_flags": {preload("res://scripts/patrol/PatrolLinks.gd").FRESH: true},
+		"charted_tracks": {},
+	}
+	if not _can_resume(first):
+		return false
+	if replace_existing:
+		# Commit to the chosen file before changing either the active slot or
+		# live state. Never defer a failed overwrite to a later retry.
+		if replace_file(path, JSON.stringify(first, "\t").to_utf8_buffer()) != OK:
+			return false
+	select_slot(slot)
+	apply_progress(first, true)
+	GameManager.rest_pacing_samples.clear()
+	return true
+
+
 func slot_label(slot: int) -> String:
 	return slot_preview(slot).label
 
