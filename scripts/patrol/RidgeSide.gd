@@ -248,6 +248,10 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	preload("res://scripts/patrol/Cornice.gd").build(self)
 	preload("res://scripts/patrol/ReturnTrain.gd").dress(self)
 	Goods.mount_replies(self)
+	# A drift on the receiving beam slows the first drop from the stamp.
+	# Keep the launch from the long wooden floor below it clear.
+	if route.id == "pine_cellar":
+		Patch.place(self, rider, route.exposure.runs[1], 7800, 234, Patch.POWDER, true)
 	preload("res://scripts/patrol/Afterlight.gd").install(self)
 	_process(0.0)
 

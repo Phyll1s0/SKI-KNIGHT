@@ -99,12 +99,13 @@ func _at_print(room: Dictionary, key: String) -> bool:
 	if tracks.fixed != node.fixed or tracks.found != node.found:
 		return _miss("tracks out of sync after " + key)
 	var lit := 0
-	for mark in tracks.marks:
+	var marks: Array = tracks.visible_marks()
+	for mark in marks:
 		if tracks.highlighted(mark):
 			lit += 1
 			if second or mark.past_tool != tool:
 				return _miss("wrong stretch picked out after " + key)
-	if not second and (lit == 0 or lit == tracks.marks.size()):
+	if not second and (lit == 0 or (tool and lit == marks.size())):
 		return _miss("missing route to the other half")
 	var checksum := FileAccess.get_sha256(SaveSystem.SAVE_PATH)
 	await _tap(KEY_F)
@@ -119,21 +120,46 @@ func _at_print(room: Dictionary, key: String) -> bool:
 
 
 func _last_first(area: String, room: Dictionary) -> bool:
-	for key: String in ["seat", "anchor"]:
-		var pos: Vector2 = room.exposure[key]
-		var rail := PackedVector2Array()
-		for edge: PackedVector2Array in room.exposure.runs:
-			if edge[0].x <= pos.x and pos.x <= edge[-1].x and Book.Land.foot(edge, pos.x).distance_to(pos) < 1:
-				rail = edge
-		if rail.is_empty() or not await _camp(area, room, pos.x, rail):
-			return false
-		await _frames(22)
-		if not await _at_print(room, key):
-			return false
-		if key == "seat":
-			var data := SaveSystem.read_slot(2)
-			SaveSystem.apply_progress(data, true)
-	return true
+	var site: Dictionary = room.exposure
+	var start: Vector2 = site.seat
+	var rail := PackedVector2Array()
+	for edge: PackedVector2Array in site.runs:
+		if edge[0].x <= start.x and start.x <= edge[-1].x and Book.Land.foot(edge, start.x).distance_to(start) < 1:
+			rail = edge
+	if rail.is_empty() or not await _camp(area, room, start.x, rail):
+		return _miss("missing find shelf")
+	await _frames(22)
+	if not await _at_print(room, "seat"):
+		return false
+	SaveSystem.apply_progress(SaveSystem.read_slot(2), true)
+	# Follow the actual knots all the way back. Do not respawn on the
+	# tool or accept crossing a shelf without being able to stop on it.
+	var tracks = rider.get_parent().active.get_node("PrintTracks")
+	var guide := Guide.new()
+	guide.attach(self, false)
+	var hp := GameManager.player_hp
+	for mark in tracks.visible_marks():
+		if mark.edge != rail:
+			continue
+		if not tracks.highlighted(mark) or not _print_on(rail):
+			return _miss("unmarked turn back to the tool")
+		rail = site.runs[mark.target]
+		if mark.drop:
+			if not await _over_lip(rail, mark.way, 0, 0):
+				return false
+		else:
+			await guide.coast(mark.point.x)
+			if guide.failed or not await _jump_onto(rail, mark.way):
+				return _miss("unreachable return jump")
+		_hold([KEY_S])
+		await _frames(27)
+		if not _print_on(rail) or GameManager.player_hp != hp:
+			return _miss("could not brake on return shelf")
+	await guide.coast(site.anchor.x)
+	await _frames(12)
+	if guide.failed or not _print_on(rail) or GameManager.player_hp != hp:
+		return _miss("left the tool shelf")
+	return await _at_print(room, "anchor")
 
 
 func _village() -> bool:
