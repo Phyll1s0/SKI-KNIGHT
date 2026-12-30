@@ -113,6 +113,9 @@ func _process(dt: float) -> void:
 func _enter_pass() -> void:
 	_returning = null
 	set_process(false)
+	# A fatal collision can resolve just before the mouth reports entry.
+	if GameManager.death_retry_pending or SceneManager.is_transitioning():
+		return
 	SoundManager.play_portal()
 	if not preload("res://scripts/patrol/PatrolLinks.gd").enter(self):
 		SceneManager.go_to(target_scene, spawn_point_name, chapter_entry)

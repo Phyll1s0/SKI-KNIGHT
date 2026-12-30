@@ -75,7 +75,7 @@ func _activate_for_body(body: CharacterBody2D) -> void:
 	_save_checkpoint()
 
 func has_nearby_player() -> bool:
-	return is_instance_valid(_player_nearby) and _player_nearby.is_on_floor()
+	return is_instance_valid(_player_nearby) and _player_nearby.is_on_floor() and not GameManager.death_retry_pending
 
 func rest_and_save(persist_progress: bool = true) -> bool:
 	if not has_nearby_player():

@@ -543,7 +543,7 @@ func _on_final_boss_defeated() -> void:
 	create_tween().tween_callback(SoundManager.play_home_bell.bind(true)).set_delay(0.48)
 
 func _on_exit_portal_reached(body: Node) -> void:
-	if _victory_cg_triggered or not body.is_in_group("player") or _duel.active:
+	if _victory_cg_triggered or not body.is_in_group("player") or _duel.active or GameManager.death_retry_pending:
 		return
 	if not GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG):
 		return

@@ -470,6 +470,7 @@ func _physics_process(delta: float) -> void:
 	# 掉坑死亡线由地图控制；有深层路线的地图会把它放到更低处。
 	var pit_death_y := _get_current_pit_death_y()
 	if pit_death_y > 0.0 and global_position.y > pit_death_y:
+		if _crossing_pass(): return
 		if _try_oath_fall_rescue():
 			return
 		die(true)
@@ -499,7 +500,7 @@ func _physics_process(delta: float) -> void:
 		_respawn_grace = false
 	if _prev_inv > 0.0:
 		_update_hit_tint()
-	if _invincible_timer <= 0.0 and $RiderContact.has_overlapping_bodies():
+	if _invincible_timer <= 0.0 and $RiderContact.has_overlapping_bodies() and not _crossing_pass():
 		_check_patrol_contacts()
 		if _is_dead: return
 
@@ -1689,9 +1690,14 @@ func _swing_pose_time() -> float:
 signal respawn_countdown(seconds_left: int)
 signal respawned
 # ── Hit / Death ────────────────────────────────────────────
+# An exit that already owns the rider must not send zero health through
+# the fade. The old rider's death tween would be freed with the map.
+func _crossing_pass() -> bool:
+	return SceneManager.is_transitioning() or get_tree().has_group("victory_sequence")
+
 func take_damage(amount: int, hit_source_position: Vector2 = Vector2.ZERO, source_name: String = "", weight: int = RiderImpact.LIGHT, contact_body: Node = null) -> void:
 	if GameManager.developer_mode_enabled and GameManager.developer_invulnerable: return
-	if _invincible_timer > 0.0 or _is_dead or is_traversing_depth() or aboard_balloon:
+	if _invincible_timer > 0.0 or _is_dead or is_traversing_depth() or aboard_balloon or _crossing_pass():
 		return
 	_station_brake = false
 	var final_damage: int = _get_incoming_damage_value(amount, source_name)
@@ -1736,7 +1742,7 @@ func take_damage(amount: int, hit_source_position: Vector2 = Vector2.ZERO, sourc
 # Exposure is attrition, not an attack. It neither grants combat immunity nor breaks a swing.
 func lose_warmth(amount: int) -> void:
 	if GameManager.developer_mode_enabled and GameManager.developer_invulnerable: return
-	if _is_dead or is_traversing_depth() or aboard_balloon or amount <= 0:
+	if _is_dead or is_traversing_depth() or aboard_balloon or amount <= 0 or _crossing_pass():
 		return
 	_last_damage_source = "寒冷区域"
 	var before := GameManager.player_hp

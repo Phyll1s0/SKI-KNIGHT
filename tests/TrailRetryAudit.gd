@@ -17,6 +17,7 @@ func _run() -> void:
 	PlaytestTelemetry.discard_session()
 	await _continue_wind_trial()
 	await _lost_camp()
+	await _pass_injury()
 	await _leave_during_fade()
 	SoundManager._release_all_audio_for_shutdown()
 	for issue in failures: push_error(issue)
@@ -121,6 +122,69 @@ func _lost_camp() -> void:
 	map.free()
 	SaveSystem.select_slot(other_slot)
 	await _frames(5)
+
+
+# The same ice hit can resolve on either side of a portal collision.
+# Death owns the retry or the gate owns the crossing, never both.
+func _pass_injury() -> void:
+	var other_slot := SaveSystem.active_slot
+	SaveSystem.select_slot(5)
+	var glacier = load(SaveSystem.GLACIER_MAZE_SCENE).instantiate()
+	get_tree().root.add_child(glacier)
+	get_tree().current_scene = glacier
+	var skier = glacier.get_node("Player")
+	skier.travel_rescue_passage(Vector2(250,810))
+	await _frames(35)
+	skier.travel_rescue_passage(Vector2(45,855))
+	skier.take_damage(9999, Vector2(71,855))
+	await _frames(6)
+	_expect(GameManager.death_retry_pending and not SceneManager.is_transitioning(), "a fatal hit blocks the doorway")
+	if GameManager.death_retry_pending or SceneManager.is_transitioning():
+		await SceneManager.scene_transition_finished
+		await _frames(12)
+	skier = SceneManager.current_rider()
+	if skier and skier.get_parent().name == "GlacierMaze":
+		_expect(skier.hp == skier.max_hp and absf(skier.position.x - 250) < 5, "revive inside the glacier")
+		GameManager.take_damage(GameManager.player_hp - 1)
+		await _cross_west(skier, "TestMap", true)
+		skier = SceneManager.current_rider()
+		if skier and skier.get_parent().name == "TestMap":
+			_expect(skier.hp == 1 and GameManager.player_hp == 1, "a late shot cannot send a dead rider through")
+			skier.travel_rescue_passage(Vector2(-313,656))
+			await _cross_west(skier, "EndingVillage", false)
+			skier = SceneManager.current_rider()
+			_expect(skier and skier.hp == skier.max_hp and GameManager.player_hp == skier.hp
+				and is_equal_approx(skier.get_parent().get_node("HUD")._health, 1.0), "the village heals both rider and gauge")
+	else:
+		_expect(false, "the retry went to the wrong region")
+	var map := get_tree().current_scene
+	get_tree().current_scene = self
+	map.free()
+	SaveSystem.select_slot(other_slot)
+	await _frames(5)
+
+
+func _cross_west(skier, region: String, fire: bool) -> void:
+	Input.action_press("move_left")
+	for tick in 135:
+		if SceneManager.is_transitioning(): break
+		await _frames(1)
+	Input.action_release("move_left")
+	if not SceneManager.is_transitioning():
+		_expect(false, "reach the gate to " + region)
+		return
+	if fire:
+		var shot = preload("res://scenes/enemies/IceBall.tscn").instantiate()
+		skier.get_parent().add_child(shot)
+		shot.global_position = skier.global_position + Vector2(55,0)
+		shot.speed = 920
+		shot.init(Vector2.LEFT)
+		await _frames(9)
+		_expect(not is_instance_valid(shot) and not skier._is_dead and skier.hp == 1,
+			"the projectile reached the departing rider during the fade")
+	await SceneManager.scene_transition_finished
+	await _frames(12)
+	_expect(get_tree().current_scene.name == region and not GameManager.death_retry_pending, "arrive in " + region)
 
 
 func _leave_during_fade() -> void:
