@@ -16,6 +16,7 @@ func _run() -> void:
 	await _choir()
 	PlaytestTelemetry.discard_session()
 	await _continue_wind_trial()
+	await _lost_camp()
 	await _leave_during_fade()
 	SoundManager._release_all_audio_for_shutdown()
 	for issue in failures: push_error(issue)
@@ -64,6 +65,63 @@ func _continue_wind_trial() -> void:
 	get_tree().current_scene = self
 	map.free()
 	await _frames(5)
+
+func _lost_camp() -> void:
+	const ROAD := "res://scenes/maps/TestMap.tscn"
+	var other_slot := SaveSystem.active_slot
+	var other_hash := FileAccess.get_sha256(SaveSystem.SAVE_PATH)
+	SaveSystem.select_slot(4)
+	var data := {"current_scene": ROAD, "respawn_scene": ROAD, "respawn_x": 400, "respawn_y": 1230,
+		"gold": 67, "player_hp": 11, "story_flags": {"village_departure":true}, "charted_tracks": {}}
+	_expect(SaveSystem._write_slot(data), "stage a camp under the snow")
+	var holder := Node.new()
+	get_tree().root.add_child(holder)
+	get_tree().current_scene = holder
+	for visit in ["lost", "reopen", "retired", "valid"]:
+		if visit in ["retired", "valid"]:
+			data.respawn_x = 2630 if visit == "retired" else 400
+			data.respawn_y = 656
+			_expect(SaveSystem._write_slot(data), "stage the " + visit + " checkpoint")
+		if not SaveSystem.load_save():
+			_expect(false, "load the road " + visit)
+			break
+		await SceneManager.scene_transition_finished
+		await _frames(45)
+		var skier := SceneManager.current_rider()
+		var saved := SaveSystem.read_slot(4)
+		if not is_instance_valid(skier) or not skier.is_on_floor() or GameManager.death_retry_pending:
+			_expect(false, visit + " fell on arrival")
+			break
+		_expect(saved.gold == 67 and saved.player_hp == 11 and saved.story_flags.village_departure,
+			visit + " keeps the journey without saving the automatic heal")
+		if visit in ["lost", "reopen"]:
+			_expect(absf(skier.global_position.x - 200) < 5 and saved.respawn_x == 0 and saved.respawn_y == 0,
+				"land at the same region entrance, including on the next launch")
+		elif visit == "retired":
+			_expect(absf(skier.global_position.x - 3720) < 5 and saved.respawn_x == 3720,
+				"an old camp still moves to the nearest surviving shelter")
+		else:
+			_expect(absf(skier.global_position.x - 400) < 5, "honor a camp with solid ground")
+			skier.global_position.y = get_tree().current_scene.pit_death_y + 1
+			await _frames(3)
+			_expect(GameManager.death_retry_pending and GameManager.respawn_position.x == 400,
+				"a later fall still costs a life and keeps the real camp")
+			if not GameManager.death_retry_pending:
+				break
+			await SceneManager.scene_transition_finished
+			await _frames(12)
+			skier = SceneManager.current_rider()
+			_expect(is_instance_valid(skier) and skier.is_on_floor() and absf(skier.global_position.x - 400) < 5,
+				"revive at the working camp")
+			_expect(get_tree().current_scene.get_node("SavePoint1").rest_and_save()
+				and SaveSystem.read_slot(4).player_hp == GameManager.player_max_hp, "deliberate rest saves the heal")
+	_expect(FileAccess.get_sha256(SaveSystem.slot_path(other_slot)) == other_hash, "protect the other journey")
+	var map := get_tree().current_scene
+	get_tree().current_scene = self
+	map.free()
+	SaveSystem.select_slot(other_slot)
+	await _frames(5)
+
 
 func _leave_during_fade() -> void:
 	var rider = preload("res://scenes/player/Player.tscn").instantiate()

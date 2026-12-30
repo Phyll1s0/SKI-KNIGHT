@@ -277,8 +277,7 @@ func _correct_removed_savepoint2_respawn_if_needed() -> void:
 		return
 	if not _is_removed_savepoint2_respawn(GameManager.respawn_position):
 		return
-	GameManager.respawn_position = _get_safe_respawn_after_removed_savepoint2()
-	SaveSystem.save()
+	_relocate_camp(_get_safe_respawn_after_removed_savepoint2())
 
 func _is_removed_savepoint2_respawn(respawn_position: Vector2) -> bool:
 	for savepoint_x in _REMOVED_SAVEPOINT_XS:

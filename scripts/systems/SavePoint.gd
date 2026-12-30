@@ -4,6 +4,7 @@ extends "res://scripts/systems/InteractionTarget.gd"
 
 const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHelper.gd")
 const _REST_MENU_SCENE := preload("res://scenes/ui/RestMenu.tscn")
+const _CAMP_RADIUS := 88.0
 
 signal activated(rest_id: String)
 signal rested
@@ -20,7 +21,7 @@ var _checked_in := false
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("savepoint")
-	_INTERACTION_VISUALS.expand_collision_shape(self, 88.0, Vector2(150, 110))
+	_INTERACTION_VISUALS.expand_collision_shape(self, _CAMP_RADIUS, Vector2(150, 110))
 	_rest_menu = _REST_MENU_SCENE.instantiate() as RestMenu
 	add_child(_rest_menu)
 	_rest_menu.configure(self)
@@ -63,8 +64,11 @@ func _activate_for_body(body: CharacterBody2D) -> void:
 	var current_scene_path := ""
 	if get_tree().current_scene != null:
 		current_scene_path = String(get_tree().current_scene.scene_file_path)
-	var already_active: bool = current_scene_path == GameManager.respawn_scene \
-		and GameManager.respawn_position.is_equal_approx(respawn_pos)
+	# A camp marker and the snow under it need not share a height.
+	# Settling at the same fire on Continue is not a new checkpoint.
+	var previous := GameManager.respawn_position
+	var already_active := current_scene_path == GameManager.respawn_scene and previous != Vector2.ZERO \
+		and is_equal_approx(previous.x, respawn_pos.x) and absf(previous.y - respawn_pos.y) <= _CAMP_RADIUS
 	if already_active:
 		return
 	_update_respawn_for_body(body)

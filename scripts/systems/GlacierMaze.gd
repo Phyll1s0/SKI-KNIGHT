@@ -61,15 +61,14 @@ var _speed_route_elapsed: float = 0.0
 var _speed_route_repeat_cooldown: float = 0.0
 
 func _ready() -> void:
-	var migrated_rest := migrate_removed_rest_respawn(
+	migrate_removed_rest_respawn(
 		[Vector2(1510.0, 860.0)],
 		["SavePoint1", "SavePoint3"]
 	)
 	_simplify_glacier_play_space()
 	# Old right-camp saves may be below the new moraine. Leave upper-route saves alone.
 	if GameManager.respawn_scene == scene_file_path and GameManager.respawn_position.x >= 2700.0 and GameManager.respawn_position.x <= 2830.0 and GameManager.respawn_position.y > $SavePoint3.position.y:
-		GameManager.respawn_position = $SavePoint3.position
-		migrated_rest = true
+		_relocate_camp($SavePoint3.position)
 	_add_glacier_archive_geometry()
 	super._ready()
 	const Patch := preload("res://scripts/patrol/SnowPatch.gd")
@@ -93,8 +92,6 @@ func _ready() -> void:
 	_setup_route_choices()
 	_build_lock_vault()
 	_configure_boss1_flow()
-	if migrated_rest:
-		SaveSystem.save()
 
 func _dress_first_lock(moraine: PackedVector2Array) -> void:
 	const Art := preload("res://scripts/systems/AlpineStructures.gd")
@@ -311,7 +308,7 @@ func _simplify_glacier_play_space() -> void:
 	camera_limit_bottom = _READABLE_CAMERA_BOTTOM
 	pit_death_y = _READABLE_PIT_DEATH_Y
 	if GameManager.respawn_scene == scene_file_path and GameManager.respawn_position.y > _READABLE_CAMERA_BOTTOM:
-		GameManager.respawn_position = $SavePoint1.position
+		_relocate_camp($SavePoint1.position)
 	for node_name in _DISABLED_CAVE_BRANCH_NODES:
 		_disable_optional_node(node_name)
 	for node_name in _REDUCED_PLATFORM_NODES:
