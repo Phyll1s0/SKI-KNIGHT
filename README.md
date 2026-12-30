@@ -33,7 +33,7 @@ A 2D skiing action-exploration adventure built in Godot 4.
 
 The soup is still warm on the stove. Next to a brass bell, a note says your mentor’s medicine sled stopped short of the first lock. Lan Zhao has never left that bell ringing through the night.
 
-In **SKI KNIGHT** (滑雪骑士), you can spend the speed from a downhill run on a sword strike or a jump to a higher ledge. Follow the sled tracks across **19 connected maps**, face four lockkeepers and piece together a story from letters and glass plates. Your route back to the village can change how the journey ends.
+In **SKI KNIGHT** (踏雪骑士), you can spend the speed from a downhill run on a sword strike or a jump to a higher ledge. Follow the sled tracks across **19 connected maps**, face four lockkeepers and piece together a story from letters and glass plates. Your route back to the village can change how the journey ends.
 
 ![The knight carving across the sunlit Northridge Pass ridge on twin skis with the brass-and-ink trail gauge](images/snow-entrance.webp)
 

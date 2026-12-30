@@ -271,6 +271,8 @@ func _run() -> void:
 
 func _check_cover(menu) -> void:
 	var cover: Control = menu.main_buttons
+	_expect(cover.get_node("Title").text == "踏雪骑士" and cover.get_node("Subtitle").text == "SKI KNIGHT",
+		"localized title and English subtitle")
 	_expect(get_window().title == cover.get_node("Subtitle").text, "window title matches the menu")
 	_expect(menu.start_btn.has_focus() and menu.start_btn.text == "开始游戏" and not menu.picker.visible,
 		"Start always opens the same quiet title")
