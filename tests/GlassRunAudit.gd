@@ -82,6 +82,19 @@ func _approach(id: String, start: int) -> void:
 
 func _edge() -> void:
 	await _approach(DAM, 13510)
+	# The tongue is shorter than the run-in. The edge seen from the low
+	# road must still leave the whole jump across the notch.
+	var ledge: PackedVector2Array = map.active.route.glass_run[1]
+	var strip: Array = rider.snow_patches.filter(func(p): return p.bed == ledge)
+	_expect(strip.size() == 1, "one ice strip on the tongue")
+	if strip.size() == 1:
+		var skin: Patch = strip[0]
+		var left := skin.position.x - skin.half_width
+		var right := skin.position.x + skin.half_width
+		_expect(left >= ledge[0].x and left < ledge[0].x + 24 and right <= ledge[-1].x
+				and right > ledge[-1].x - 24, "painted ice outside the tongue")
+		_expect(not skin.touches(map.active.to_global(ledge[0] + Vector2.LEFT * 52)),
+				"false ice in the gap")
 	var hp: int = rider.hp
 	await _carry(KEY_A, 13410)
 	await _hop(KEY_A, 38)
