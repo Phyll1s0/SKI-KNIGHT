@@ -2,6 +2,7 @@ extends "res://tests/FirstAscentAudit.gd"
 
 const Land := preload("res://scripts/patrol/Relief.gd")
 const Patch := preload("res://scripts/patrol/SnowPatch.gd")
+const Profile := preload("res://scripts/ui/ProfileInk.gd")
 const Circuit := preload("res://scripts/patrol/RidgeCircuit.gd")
 const DAM := "spring_sill"
 const VAULT := "hollow_aqueduct"
@@ -80,6 +81,27 @@ func _approach(id: String, start: int) -> void:
 	_expect(map.active.route.id == id and rider.is_on_floor(), "approach " + id)
 
 
+# Both snow and ice are visible through this window. The skin must
+# stop at the notch, even if the trail underneath fills the entire plot.
+func _ink(skin: Patch) -> void:
+	var mini := map.get_node("HUD/Minimap")
+	var scale := 0.375
+	var offset := Vector2(260, 110) - skin.global_position * scale
+	for width in [540, 208]:
+		var clip := Rect2(0, 0, width, 280)
+		var trails := Profile.collect(mini._survey, offset, scale, clip, map.scene_file_path, DAM)
+		var lines := Profile.exposed(skin, trails, offset, scale)
+		_expect(trails.size() >= 2 and lines.size() == 1, "one exposed layer at the dam")
+		if lines.size() == 1:
+			var line := lines[0]
+			_expect(absf(line[0].x - (260 - skin.half_width * scale)) < 0.1, "skin crosses the notch")
+			_expect(line[-1].x <= width and line[-1].x >= minf(width - 2, 260 + skin.half_width * scale - 0.1),
+					"incorrect clipping on the ice tongue")
+			for at in line:
+				var foot := map.active.to_local((at - offset) / scale)
+				_expect(absf(Land.foot(skin.bed, foot.x).y - foot.y) < 0.2, "blue ice on the low road")
+
+
 func _edge() -> void:
 	await _approach(DAM, 13510)
 	# The tongue is shorter than the run-in. The edge seen from the low
@@ -89,6 +111,7 @@ func _edge() -> void:
 	_expect(strip.size() == 1, "one ice strip on the tongue")
 	if strip.size() == 1:
 		var skin: Patch = strip[0]
+		_ink(skin)
 		var left := skin.position.x - skin.half_width
 		var right := skin.position.x + skin.half_width
 		_expect(left >= ledge[0].x and left < ledge[0].x + 24 and right <= ledge[-1].x

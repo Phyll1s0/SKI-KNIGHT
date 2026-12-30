@@ -18,6 +18,7 @@ const Paper := Color("#102331")
 
 var _scene := ""
 var _book_id := 0
+var _beds: Array = []
 var _sites: Dictionary = {}
 var _layers: Dictionary = {}
 var _yards: Dictionary = {}
@@ -29,6 +30,8 @@ func collect(map: Node) -> void:
 	var book_id: int = map.book.get_instance_id() if map.has_method("survey_routes") else 0
 	if _book_id == book_id and _scene == map.scene_file_path:
 		return
+	# Snow patches enter and leave this same array at every door.
+	_beds = map.get_node("Player").snow_patches if book_id else []
 	_book_id = book_id
 	_scene = map.scene_file_path
 	_sites.clear()
@@ -374,13 +377,18 @@ func trace(canvas: Control, id: String, boot: Vector2, offset: Vector2, scale: f
 		clip: Rect2, trails: Array) -> void:
 	var small := clip.size.x < 500 or scale < Profile.FINE_SCALE
 	var lit := false
-	for tier in layers(id, boot, offset, scale, clip):
+	var shelves := layers(id, boot, offset, scale, clip)
+	if not small:
+		for tier in shelves:
+			if tier.stroke[-1].x - tier.stroke[0].x >= 9:
+				_illustrate(canvas, tier, clip, scale)
+		if id == GameManager.current_room_id and _scene == GameManager.current_room_scene:
+			Profile.snow_beds(canvas, _beds, trails, offset, scale)
+	for tier in shelves:
 		var line: PackedVector2Array = tier.stroke
 		var length := line[-1].x - line[0].x
 		if length < (3 if small else 9):
 			continue
-		if not small:
-			_illustrate(canvas, tier, clip, scale)
 		var color := Gold if tier.active else Water
 		var width := (2.8 if tier.active else 1.6) if small else (4.2 if tier.active else 2.6)
 		canvas.draw_polyline(Profile.curved(line, 5 if small else 15), color, width, true)

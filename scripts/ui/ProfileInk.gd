@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Surface := preload("res://scripts/patrol/SnowPatch.gd")
 const SHADE := Color("#091721")
 const EDGE := Color("#678695")
 const ROCK := Color("#334d5b")
@@ -122,6 +123,79 @@ static func _join(segments: Array[PackedVector2Array], cut: float) -> Array[Pack
 		else:
 			trails[best].append(seg[-1])
 	return trails
+
+
+# Trim the live surface to the same surveyed ink that carries the skis.
+# A pane over the same x in another storey cannot lend its ice to the snow.
+static func exposed(strip: Surface, trails: Array, offset: Vector2, scale: float) -> Array[PackedVector2Array]:
+	var pieces: Array[PackedVector2Array] = []
+	if not strip.engaged:
+		return pieces
+	var center := offset.x + strip.global_position.x * scale
+	var west := center - strip.half_width * scale
+	var east := center + strip.half_width * scale
+	for path: PackedVector2Array in trails:
+		if path.size() < 2 or path[0].x >= east or path[-1].x <= west:
+			continue
+		for i in range(1, path.size()):
+			var a := path[i - 1]
+			var b := path[i]
+			var left := maxf(west, a.x)
+			var right := minf(east, b.x)
+			if right - left < 0.01:
+				continue
+			var p := a.lerp(b, inverse_lerp(a.x, b.x, left))
+			var q := a.lerp(b, inverse_lerp(a.x, b.x, right))
+			if strip.touches(((p + q) * 0.5 - offset) / scale, 0.5):
+				pieces.append(PackedVector2Array([p, q]))
+	return _join(pieces, 0.04)
+
+
+static func snow_beds(canvas: Control, strips: Array, trails: Array, offset: Vector2, scale: float) -> void:
+	if scale <= 0.18:
+		return
+	var texture := Surface.Cut.BEDS
+	var tint := Color(0.91, 0.95, 1.0, 0.87 * smoothstep(0.18, 0.26, scale))
+	var foot := Color(0.5, 0.63, 0.8, 0.0)
+	var top := Vector2.DOWN * 2.4
+	var base := Vector2.DOWN * minf(28.0, 68.0 * scale)
+	for strip: Surface in strips:
+		var lines := exposed(strip, trails, offset, scale)
+		if lines.is_empty():
+			continue
+		var band: Vector2 = Surface.Cut.BANDS[strip.kind] / float(texture.get_height())
+		var start := offset.x + (strip.global_position.x - strip.half_width) * scale
+		var width := strip.half_width * 2.0 * scale
+		var reach := maxf(width, scale * 740.0)
+		var fade := minf(width * 0.28, 18.0)
+		for line in lines:
+			if line[-1].x - line[0].x < 8.5:
+				continue
+			# Only the ends of the bed fade. Panning never moves the grain.
+			_split(line, start + fade)
+			_split(line, start + width - fade)
+			for i in range(1, line.size()):
+				var a := line[i - 1]
+				var b := line[i]
+				var left := a.x - start
+				var right := b.x - start
+				var c := Color(tint, tint.a * smoothstep(0.0, fade, minf(left, width - left)))
+				var d := Color(tint, tint.a * smoothstep(0.0, fade, minf(right, width - right)))
+				var colors := PackedColorArray([c, d, foot, foot])
+				var shape := PackedVector2Array([a + top, b + top, b + base, a + base])
+				var u := left / reach
+				var v := right / reach
+				var uv := PackedVector2Array([Vector2(u, band.x), Vector2(v, band.x),
+						Vector2(v, band.y), Vector2(u, band.y)])
+				canvas.draw_primitive(shape, colors, uv, texture)
+
+
+static func _split(line: PackedVector2Array, x: float) -> void:
+	for i in range(1, line.size()):
+		if line[i - 1].x < x and x < line[i].x:
+			var t := inverse_lerp(line[i - 1].x, line[i].x, x)
+			line.insert(i, line[i - 1].lerp(line[i], t))
+			return
 
 
 static func curved(points: PackedVector2Array, radius: float) -> PackedVector2Array:
