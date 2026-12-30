@@ -51,29 +51,21 @@ func collect(map: Node) -> void:
 				"node":"PrintTool" if tool else "PrintFind", "pair":key,
 				"flag":flag, "stamp":"print/" + flag})
 		_sites[room.id] = sites
-		_trace_runs(room, plan.runs)
 	for room in map.book.routes.values():
 		if room.has("parcel"):
 			var slip := Parcel.site(room, map.book)
 			_register(slip)
 			if slip.has("cart"):
 				_register(slip.cart)
-			_trace_runs(room, room.parcel.runs)
 		elif room.has("fold"):
-			_trace_runs(room, room.fold.runs)
 			var bed := Yard.footing(room.fold)
 			if not bed.is_empty():
 				var toe: Vector2 = room.origin + Yard.Land.foot(bed, room.fold.bearing)
 				_yards[room.id] = {"tile":room.fold.tile, "toe":toe, "bed":bed,
 					"stamp":"yard/%s:%d:%d" % [room.id, floori(toe.x), floori(toe.y)]}
-		elif room.has("switchback"):
-			var turn: Dictionary = room.switchback
-			var runs := []
-			for edge: PackedVector2Array in [turn.near, turn.middle, turn.far, turn.recovery]:
-				if edge.is_empty() or edge in runs:
-					continue
-				runs.append(edge)
-			_trace_runs(room, runs)
+		var tiers := Yard.Land.tiers(room)
+		if not tiers.is_empty():
+			_trace_runs(room, tiers)
 		Fitting.route_stops(room, _sites)
 
 

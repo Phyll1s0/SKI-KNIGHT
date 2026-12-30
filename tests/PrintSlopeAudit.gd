@@ -157,6 +157,12 @@ func _ride_joins() -> void:
 		["WindAbbey", "fold_closet", "exposure", 2, -1, 67.7],
 		["WindAbbey", "cloud_spokes", "parcel", 0, 1, 98.2],
 		["MoonTraverse", "return_glow", "fold", 2, 1, 67.8],
+		# Even a two-tick loss of contact can hide a prompt or drop
+		# the brake before the skis have reached the edge.
+		["ForestPost", "night_green", "fold", 1, -1, 67.7],
+		["RimeWorks", "narrows", "fold", 1, 1, 98.3],
+		["RimeWorks", "lamp_well", "exposure", 2, 1, 98.3],
+		["ChimeFault", "hammer_crypt", "exposure", 2, 1, 98.3],
 	]:
 		var area: String = leg[0]
 		var book: Book = load("res://scripts/patrol/%sBook.gd" % Journey.BOOKS[area]).new()
@@ -179,7 +185,7 @@ func _ride_joins() -> void:
 		for tick in limit:
 			await _frames(1)
 			var foot := _printed_foot()
-			if rider._is_dead or foot.y > Book.Land.foot(rail, foot.x).y + 8:
+			if rider._is_dead or not rider.is_on_floor() or foot.y > Book.Land.foot(rail, foot.x).y + 8:
 				break
 			if (foot.x - finish) * way >= 0:
 				across = true

@@ -96,6 +96,21 @@ static func append_grade(out: PackedVector2Array, points: PackedVector2Array) ->
 	out.append(points[-1])
 
 
+# Ski contact and the atlas must agree on the ends of every fixed
+# tier. Dynamic ice, cables and the ground are tracked separately.
+static func tiers(room: Dictionary) -> Array:
+	for key in ["parcel", "exposure", "fold"]:
+		if room.has(key):
+			return room[key].runs
+	var runs: Array[PackedVector2Array] = []
+	if room.has("switchback"):
+		var turn: Dictionary = room.switchback
+		for edge: PackedVector2Array in [turn.near, turn.middle, turn.far, turn.recovery]:
+			if not edge.is_empty() and edge not in runs:
+				runs.append(edge)
+	return runs
+
+
 static func shelf(room: Dictionary, tile: int, knots: PackedVector2Array) -> PackedVector2Array:
 	var rail := PackedVector2Array([knots[0]])
 	append_grade(rail, knots)

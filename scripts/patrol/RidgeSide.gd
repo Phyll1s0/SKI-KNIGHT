@@ -52,7 +52,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	position = view.position
 	rider = world.get_node("Player")
 	world.add_child(self)
-	rider.snow_contact.set_shelves(route.parcel.runs if route.has("parcel") else [], global_transform)
+	rider.snow_contact.set_shelves(Land.tiers(route), global_transform)
 	sky = Sprite2D.new()
 	if route.category == Book.DESCENT:
 		sky.texture = Prints.return_view(book.chapter)
