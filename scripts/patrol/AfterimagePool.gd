@@ -117,6 +117,13 @@ func _cast(wing) -> void:
 	queue_redraw()
 
 
+# The faces overlap to keep the skis grounded. Trace their shared knots
+# so the overlap cannot appear as a second ledge in the survey.
+func survey_crossing(paper, id: String) -> void:
+	for i in _faces.size():
+		paper.add_ice_span(id, _faces[i], to_global(channel[i]), to_global(channel[i + 1]))
+
+
 func _physics_process(dt: float) -> void:
 	if not is_instance_valid(rider):
 		return
