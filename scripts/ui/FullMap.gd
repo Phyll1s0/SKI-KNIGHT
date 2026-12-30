@@ -611,6 +611,21 @@ func _local_job() -> bool:
 			and GameManager.current_room_scene == _scene_path and _prints.is_target(_home, _arrival)
 
 
+# Include only surveyed, unfinished flags on one run. A distant ridge
+# must not pull the camera off the skier until a flag is selected.
+func _flag_span(boot: Vector2) -> Rect2:
+	for site in _prints.directions(_home):
+		if not site.has("targets") or site.targets.size() < 2:
+			continue
+		var targets: PackedVector2Array = site.targets
+		var span := Rect2(targets[0], Vector2.ZERO)
+		for point in targets:
+			span = span.expand(point)
+		if _arrival in targets or (not _arrival.is_finite() and span.grow(480).has_point(boot)):
+			return span.expand(boot)
+	return Rect2()
+
+
 # Reading a local address should show which side of the rider it is on.
 # Use one uniform scale and leave unvisited snow blank, even on the long
 # haul back to the scales. Zooming in settles on the working floor.
@@ -619,9 +634,10 @@ func _survey_view(center: Vector2, zoom: float) -> Transform2D:
 	var base := size.x / 3280.0
 	# A new room may have only a few ski lengths of ink, even late in a run.
 	# Fit the current bank until enough terrain is known to fill a normal view.
-	if _active_filter == MapFilter.ALL and _has_player and _selected_room_id == _home \
+	var follow := _active_filter == MapFilter.ALL and _has_player and _selected_room_id == _home \
 			and not _arrival.is_finite() and _heading_for.is_empty() and _step.is_empty() \
-			and not _home.is_empty() and GameManager.chart_has_room(_scene_path, _home):
+			and not _home.is_empty() and GameManager.chart_has_room(_scene_path, _home)
+	if follow:
 		var surveyed := _survey.inked_runs(_scene_path, _home)
 		if not GameManager.charted_tracks[_scene_path][_home].has("*"):
 			var reach := Vector2(420, 1)
@@ -642,13 +658,18 @@ func _survey_view(center: Vector2, zoom: float) -> Transform2D:
 		if not riding:
 			center.y = _prints.elevation(_home, surveyed, center, size / base)
 	var scale := base * maxf(zoom / SURVEY_ZOOM, 1.0)
-	if _local_job():
+	var selected := _local_job()
+	if selected or follow:
 		var boot := _player_position + Vector2.DOWN * 24
-		var distance := (boot - center).abs().max(Vector2.ONE)
-		var fit := minf(base, minf(0.72 * size.x / distance.x, 0.56 * size.y / distance.y))
-		var close := clampf(inverse_lerp(SURVEY_ZOOM, CLOSE_ZOOM, zoom), 0.0, 1.0)
-		scale = fit * pow(base * CLOSE_ZOOM / (SURVEY_ZOOM * fit), close)
-		center = center.lerp(boot, 0.5 * (1.0 - close) * fit / scale)
+		var run := _flag_span(boot)
+		if selected and run.size == Vector2.ZERO:
+			run = Rect2(boot, Vector2.ZERO).expand(center)
+		if run.size != Vector2.ZERO:
+			var span := run.size.max(Vector2.ONE)
+			var fit := minf(base, minf(0.72 * size.x / span.x, 0.56 * size.y / span.y))
+			var close := clampf(inverse_lerp(SURVEY_ZOOM, CLOSE_ZOOM, zoom), 0.0, 1.0)
+			scale = fit * pow(base * CLOSE_ZOOM / (SURVEY_ZOOM * fit), close)
+			center = center.lerp(run.get_center(), (1.0 - close) * fit / scale)
 	return Transform2D(0, Vector2.ONE * scale, 0, size * Vector2(0.5, 0.54) - center * scale)
 
 

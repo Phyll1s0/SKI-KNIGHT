@@ -408,6 +408,7 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 		for i in 4:
 			await _follow(i % 2 == 1)
 			_expect(full.is_open() and full._arrival == pending.targets[i % 3], "keyboard and pad follow the same flags")
+			_flag_frame(full, pending.targets)
 			var flags: Array[Dictionary] = []
 			chart.add_markers(flags, id, -full._arrival * 0.1, 0.1, FRAME, false, full._arrival)
 			var selected := flags.filter(func(m): return m.selected)
@@ -415,6 +416,15 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 					"distinguish the selected flag from the other two")
 		_expect(before == GameManager.story_flags, "inspecting a flag cannot cross it")
 		full.close_map()
+		# A rider can enter the same marked run from either end without
+		# selecting a particular flag. Keep the whole run in that first view.
+		for side in [-1, 1]:
+			var edge := targets[0 if side < 0 else -1]
+			await _visit(map, room, Book.Land.foot(room.ground, edge.x + 266 * side))
+			full.open_map()
+			await _frames(3)
+			_flag_frame(full, pending.targets)
+			full.close_map()
 		for n in [2, 0]:
 			GameManager.set_story_flag("cross_slope_" + str(n))
 		var remaining := chart.known(id)[0]
@@ -462,6 +472,17 @@ func _hearth(map, post: Dictionary, lit: bool) -> void:
 		var rack = map.active.marks[post.part]
 		_expect(fixture.region_rect == Ink.Goods.DETAIL[Ink.Goods.LAMP]
 				and rack.main.material != null, label + " empty lamp already burning")
+
+
+func _flag_frame(full: FullMap, targets: PackedVector2Array) -> void:
+	var center := full._arrival if full._arrival.is_finite() else rider.global_position
+	var view := full._survey_view(center, FullMap.SURVEY_ZOOM)
+	var safe := Rect2(Vector2.ZERO, full._map_canvas.size).grow(-52)
+	_expect(safe.has_point(view * (rider.global_position + BOOTS) + Vector2.UP * 26),
+			"lost the rider while surveying the race")
+	for target in targets:
+		_expect(safe.has_point(view * target + Vector2.UP * 24),
+				"known flag off the page at " + str(target))
 
 
 func _frame_return(map, room: Dictionary, target: Vector2) -> void:
