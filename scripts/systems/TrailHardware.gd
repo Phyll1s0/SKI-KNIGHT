@@ -86,7 +86,7 @@ func set_winch(released: bool, animate := false, rider: CharacterBody2D = null) 
 		_pull = create_tween().set_trans(Tween.TRANS_SINE)
 		_pull.tween_interval(0.13)
 		_pull.tween_property(handle, "shader_parameter/pull", 1.0, 0.31)
-		if is_instance_valid(rider) and rider.has_method("winch_grip"):
+		if is_instance_valid(rider) and rider.has_method("work_grip"):
 			var cord := Node2D.new()
 			add_child(cord)
 			cord.draw.connect(_draw_cord.bind(cord, rider, handle))
@@ -97,7 +97,7 @@ func set_winch(released: bool, animate := false, rider: CharacterBody2D = null) 
 
 func _draw_cord(cord: Node2D, rider: CharacterBody2D, handle: ShaderMaterial) -> void:
 	if not is_instance_valid(rider): return
-	var grip: Vector2 = rider.winch_grip()
+	var grip: Vector2 = rider.work_grip("haul")
 	if not grip.is_finite(): return
 	var angle := -1.09 * float(handle.get_shader_parameter("pull"))
 	var pin := Vector2(132,-121) + Vector2(30,-73).rotated(angle)

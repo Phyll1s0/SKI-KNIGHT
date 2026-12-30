@@ -961,8 +961,8 @@ func reach_for_keepsake(at: Vector2, gesture := "gather") -> void:
 	_fieldwork_remaining = _visuals.gesture_duration(gesture)
 
 
-func winch_grip() -> Vector2:
-	if _current_anim_name == "haul" and _fieldwork_remaining > 0.0 and sprite.frame in [5,51,55,7]:
+func work_grip(gesture: String) -> Vector2:
+	if _current_anim_name == gesture and _fieldwork_remaining > 0.0 and sprite.frame in [5,51,55,7]:
 		return _visuals.glove()
 	return Vector2.INF
 
