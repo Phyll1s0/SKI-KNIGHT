@@ -18,6 +18,7 @@ func _ready() -> void:
 	bronze.collision_mask = 0
 	bronze.monitoring = false
 	var face := CollisionShape2D.new()
+	face.name = "CollisionShape2D"
 	var bounds := RectangleShape2D.new()
 	bounds.size = MOUTH.size * ROPE_SCALE
 	face.shape = bounds

@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/enemies/IceBall.tscn" id="ice"]
+[ext_resource type="Script" path="res://scripts/systems/BellSnowball.gd" id="practice"]
+
+[node name="BellSnowball" instance=ExtResource("ice")]
+script = ExtResource("practice")

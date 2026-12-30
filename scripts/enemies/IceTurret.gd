@@ -33,8 +33,9 @@ const CHARGE_DURATION := 0.65
 const AIM_LOCK_DURATION := 0.25
 const FIRE_DURATION := 0.18
 const RECOVERY_DURATION := 1.20
+const FREEZE_DURATION := 2.4
 
-enum State { IDLE, CHARGE_TRACK, CHARGE_LOCKED, FIRE_ACTIVE, RECOVERY, DEAD }
+enum State { IDLE, CHARGE_TRACK, CHARGE_LOCKED, FIRE_ACTIVE, RECOVERY, DEAD, FROZEN }
 
 var hp: int = max_hp
 var _region: Node
@@ -90,6 +91,17 @@ func _physics_process(delta: float) -> void:
 	if global_position != _sampled_at:
 		_stance.sample_ground(self, body_collision)
 		_sampled_at = global_position
+
+	# Moving past the detection area must not clear the freeze. The next
+	# shot goes through a full reload and aim lock after the lens opens.
+	if state == State.FROZEN:
+		_state_timer -= delta
+		if _state_timer <= 0.0:
+			sprite.self_modulate = Color.WHITE
+			_fire_timer = _reload_delay()
+			_set_idle()
+		_update_attack_visual(delta)
+		return
 
 	# 保底玩家检测
 	var rider := SceneManager.current_rider()
@@ -165,6 +177,11 @@ func _update_attack_visual(delta: float = 0.0) -> void:
 			lean = (-0.14 if not sprite.flip_h else 0.14)*kick
 		State.RECOVERY:
 			pose = _ANIMATION_TIMELINE.frame_at([9,10,10,17,12,12,6,11,0],RECOVERY_DURATION-_state_timer,RECOVERY_DURATION)
+		State.FROZEN:
+			var ice := smoothstep(0.0, 0.5, _state_timer)
+			load = 0.22 * ice
+			pose = 12 if _state_timer > 0.5 else (4 if _state_timer > 0.2 else 5)
+			sprite.self_modulate = Color.WHITE.lerp(Color(0.56, 1.53, 2.08), ice)
 	_show_frame(pose)
 	_stance.plant_on_snow(sprite, body_collision, FEET[pose], _base_sprite_scale, lean, load, delta, 0.22)
 
@@ -248,6 +265,16 @@ func _terrain_hit(end: Vector2) -> Dictionary:
 	query.hit_from_inside = true
 	return get_world_2d().direct_space_state.intersect_ray(query)
 
+# Only the returning projectile calls this on impact. Leave the turret
+# vulnerable to the sword, but let the rider ski straight through it.
+func returned_frost() -> void:
+	if _is_dead: return
+	state = State.FROZEN
+	_state_timer = FREEZE_DURATION
+
+func allows_patrol_contact() -> bool:
+	return state != State.FROZEN
+
 func take_damage(amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
 	if _is_dead:
 		return
@@ -262,7 +289,7 @@ func take_damage(amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> void:
 		_die()
 
 func take_posture_damage(_amount: int, _hit_pos: Vector2 = Vector2.ZERO) -> bool:
-	if _is_dead or state == State.RECOVERY:
+	if _is_dead or state in [State.RECOVERY, State.FROZEN]:
 		return false
 	state = State.RECOVERY
 	_state_timer = 0.60
@@ -280,6 +307,7 @@ func _die() -> void:
 	state = State.DEAD
 	if sprite:
 		_show_frame(12)
+		sprite.self_modulate = Color.WHITE
 		sprite.modulate = Color(0.5, 0.5, 0.5, 1.0)
 		sprite.scale = _base_sprite_scale
 	GameManager.gain_exp(exp_reward)

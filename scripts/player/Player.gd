@@ -52,6 +52,8 @@ var _spring_jump := false
 const _AIR_KICK_TIME := 0.28
 var _air_kick := 0.0
 var _edge_planted := false
+var _frost_edge := false
+var _riposte := false
 var _strike_speed := 0.0
 var _glide_cut := false
 var _brake_held := false
@@ -300,11 +302,18 @@ func _cut_pose(reach: float, direction: int) -> Transform2D:
 	var angle := _grade()
 	return Transform2D(angle, Vector2(0.5 * reach * direction, 0.0).rotated(angle))
 
+func _cut_recovery() -> float:
+	# A returned shard lets the next cut begin as the blade comes home.
+	# Spending it on a spring instead leaves the normal cooldown intact.
+	return minf(_attack_timer, _attack_visual_timer) if _frost_edge else _attack_timer
+
+
 # Preview the equipped blade on the current grade without activating the Area.
 # A moving lesson can lead the skier, a counter must already be in reach.
-func can_land_cut(foe: CharacterBody2D, opening: float, lead := 0.0) -> bool:
+func can_land_cut(foe: CollisionObject2D, opening: float, lead := 0.0) -> bool:
+	var recovery := _cut_recovery()
 	if _is_dead or _stagger_timer > 0.0 or _is_attacking or _attack_buffer_timer > 0.0 \
-			or _attack_timer > _ATTACK_BUFFER_TIME or opening < _attack_timer + _SWORD_START + 0.06:
+			or recovery > _ATTACK_BUFFER_TIME or opening < recovery + _SWORD_START + 0.06:
 		return false
 	var core := foe.get_node_or_null("CollisionShape2D") as CollisionShape2D
 	if core == null or core.disabled or (foe.global_position.x - global_position.x) * _facing < 0:
@@ -328,6 +337,7 @@ func _update_edge(delta: float) -> void:
 	if not is_on_floor() or _stagger_timer > 0 or _carving_dash_timer > 0 or _is_attacking:
 		return
 	if _brake_started and get_snowflow_ratio() >= SnowOathManager.get_snowflow_tier_one_ratio():
+		_frost_edge = false
 		edge_speed = minf(absf(velocity.x), max_ski_speed)
 		edge_time = edge_window()
 		_edge_planted = true
@@ -335,6 +345,7 @@ func _update_edge(delta: float) -> void:
 
 func receive_first_edge() -> void:
 	# The gift is a banked cut, not a forced dash into the rift.
+	_frost_edge = false
 	edge_speed = max_ski_speed
 	edge_time = 3.2
 	_settle_time = 0.34
@@ -346,6 +357,7 @@ func edge_window() -> float:
 
 func _clear_edge() -> void:
 	_edge_planted = false
+	_frost_edge = false
 	edge_speed = 0.0
 	edge_time = 0.0
 
@@ -371,7 +383,9 @@ func _strike_flow() -> float:
 func _get_attack_damage_value() -> int:
 	var speed_bonus: int = int(maxf(absf(velocity.x), _strike_speed) / 50.0)
 	var equipment_mult: float = 1.0 + EquipmentManager.attack_damage_bonus()
-	var tier := _flow_tier(_strike_flow())
+	# A riposte gets first-tier damage without inventing speed for a
+	# challenge, a second banked cut or the braking achievement.
+	var tier := maxi(_flow_tier(_strike_flow()), 1 if _riposte else 0)
 	var snowflow_mult := _flow_multiplier(tier)
 	var oath_mult := SnowOathManager.get_snowflow_melee_multiplier() if snowflow_mult > 1.0 else 1.0
 	if not is_on_floor() and SnowOathManager.is_equipped("sail_edge"):
@@ -1000,6 +1014,10 @@ func _try_start_carving_dash(input_dir: float) -> bool:
 		return false
 	if not _brake_started:
 		return false
+	# Brake reads held input. It can see the chord before the jump press
+	# reaches the action buffer. Leave that charge for the takeoff.
+	if _frost_edge and (Input.is_action_pressed("jump") or Input.is_action_just_pressed("jump")) and _can_spring():
+		return false
 	var dash_dir: float = signf(input_dir)
 	if is_zero_approx(dash_dir):
 		return false
@@ -1112,8 +1130,9 @@ func _jump_contact() -> Vector2:
 	return global_position + Vector2(-signf(normal.x) * half.x, half.y)
 
 func _can_spring() -> bool:
-	# The first brake press still belongs to Carving; let the edge bite first.
-	return _edge_planted and is_on_floor() and _settle_time <= 0.26 and absf(velocity.x) <= 45.0 \
+	# A downhill edge must settle first. A returned shot is already primed.
+	return (_edge_planted or (_frost_edge and _brake_held)) and is_on_floor() \
+		and _settle_time <= 0.26 and absf(velocity.x) <= 45.0 \
 		and _attack_buffer_timer <= 0.0 and not _is_attacking
 
 func _spring_from_edge() -> bool:
@@ -1121,7 +1140,8 @@ func _spring_from_edge() -> bool:
 		return false
 	var steer := Input.get_axis("move_left","move_right")
 	if absf(steer) < 0.5: return false
-	velocity.x = signf(steer) * minf(edge_speed, max_ski_speed) * 0.76
+	var spring := max_ski_speed * 0.75 if _frost_edge else minf(edge_speed, max_ski_speed)
+	velocity.x = signf(steer) * spring * 0.76
 	_clear_edge()
 	_settle_time = 0.0
 	_spawn_snow_spray(0.55)
@@ -1164,11 +1184,12 @@ func _handle_jump() -> void:
 
 # ── Attack ─────────────────────────────────────────────────
 func _handle_attack() -> void:
-	if _attack_buffer_timer > 0.0 and _attack_timer <= 0.0:
+	if _attack_buffer_timer > 0.0 and _cut_recovery() <= 0.0:
 		_attack_buffer_timer = 0.0
 		_attack_timer = attack_cooldown
 		_is_attacking = true
 		_attack_visual_timer = _ATTACK_POSE_DURATION
+		_riposte = _frost_edge
 		_strike_speed = edge_speed
 		_glide_cut = is_on_floor() and absf(velocity.x) > 160.0 and velocity.x * _facing > 0.0
 		_clear_edge()
@@ -1187,6 +1208,7 @@ func _handle_attack() -> void:
 	if elapsed >= _SWORD_END:
 		attack_area.monitoring = false
 		_is_attacking = false
+		_riposte = false
 		_strike_speed = 0.0
 	elif elapsed >= _SWORD_START and not attack_area.monitoring:
 		_update_attack_hitbox()
@@ -1224,10 +1246,11 @@ func _opening_draw() -> BladeDraw:
 func _draw_sword_ribbon() -> void:
 	var phase := clampf(inverse_lerp(_SWORD_START, _SWORD_END, _swing_drawing_time()), 0, 1)
 	var elapsed := _ATTACK_POSE_DURATION - _attack_visual_timer - _impact_at if _impact_at >= 0.0 else -1.0
-	_fx.draw_blade(phase, _strike_facing, _strike_speed > 0.0, elapsed, _impact_point)
+	_fx.draw_blade(phase, _strike_facing, _riposte or _strike_speed > 0.0, elapsed, _impact_point)
 
 func _cancel_swing() -> void:
 	_glide_cut = false
+	_riposte = false
 	_reply = RiderImpact.Reply.NORMAL
 	_strike_speed = 0.0
 	_is_attacking = false
@@ -1256,6 +1279,11 @@ func _meet_ice(area: Area2D) -> void:
 		return
 	ball.send_back(attack_damage)
 	_returned_ice = true
+	# The next input chooses a quick cut or a planted spring. Finish the
+	# current hit window first, and never replace stored downhill speed.
+	if edge_speed == 0.0:
+		_frost_edge = true
+		edge_time = edge_window()
 	meet_steel(ball.global_position, ball.direction, ball.reply)
 
 
@@ -1299,6 +1327,7 @@ func _try_hit_attack_body(id: int) -> void:
 			back_cut.emit(body)
 		var carry := maxf(_strike_speed, absf(velocity.x))
 		if carry >= max_ski_speed * SnowOathManager.get_snowflow_tier_one_ratio():
+			_frost_edge = false
 			edge_speed = maxf(edge_speed, minf(carry, max_ski_speed))
 			edge_time = maxf(edge_time, edge_window())
 	if hit.damage > 0 and hit.kind != Impact.Kind.ARMOUR and _ember_cooldown <= 0 \

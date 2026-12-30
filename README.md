@@ -103,6 +103,8 @@ Prompts follow your last input device. Change the primary bindings in **Keybind 
 
 ### Using momentum
 
+- **Return a shot.** Face incoming ice and swing as it reaches your blade. While the gold mark lasts, swing again for a quick, stronger cut, or brake to a stop and press direction + Jump to spring away. To practice, stop beside the bell in the first mountain pass and tap it with your sword. The loose snowball is harmless. Ring the bell at speed for the separate Snowflow challenge.
+- **Slip past a turret.** A returned shot that hits an ice turret freezes it for 2.4 seconds. Ski through while its lens is iced shut, or stay close and strike. As the blue fades, the turret wakes and starts reloading.
 - **Carry speed into a stop.** Skiing past **60%** and **85%** of top speed builds two tiers of Snowflow, empowering melee strikes. Brake on the ground at either tier and a gold mark holds beneath the momentum gauge for **0.78 seconds** (extendable via `long_edge` in Options). Swing to spend that speed on one boosted cut, or brake to a catch and press direction + Jump for an **edge spring**—trading the stored strike for horizontal reach.
 - **Read the snow.** Powder slows a fast descent, packed sled tracks carry speed uphill, and a wind lip rewards a timed jump. On bare ice, coast until you learn **Parallel Skiing** (`平行式`), which lets you brake gradually on ice and stop immediately on snow. **Carving** (`卡宾`) adds an ice stop and a momentum-preserving dash.
 - **Choose the high line.** **Back Flip** (`后空翻`) adds a second jump for upper archives and flag runs. **Ice Blade** (`冰刃`) gives you a ranged frost slash, upgraded to dual diagonal blades with Nightglow Goggles.
