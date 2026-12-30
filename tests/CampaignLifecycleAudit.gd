@@ -226,6 +226,11 @@ func _run() -> void:
 	menu.start_btn.pressed.emit()
 	menu.picker.restart.pressed.emit()
 	menu.picker.overwrite.get_node("Replace").pressed.emit()
+	var replacement := SaveSystem.read_slot(1)
+	_expect(replacement.get("current_scene") == CABIN and SaveSystem._can_resume(replacement)
+		and not replacement.has("sighted_places") and replacement.get("gold", 0) == 0
+		and replacement.get("story_flags", {}).get(preload("res://scripts/patrol/PatrolLinks.gd").FRESH, false),
+		"even closing during the opening leaves a clean, resumable cabin")
 	# The intro can already exist while its fade still blocks input.
 	# Wait for control to return independently of the render rate.
 	if SceneManager.is_transitioning():
@@ -287,6 +292,15 @@ func _check_changed_slots(picker) -> void:
 	picker.overwrite.get_node("Replace").pressed.emit()
 	_expect(not picker.overwrite.visible and row.has_focus() and SaveSystem.active_slot == 1
 		and FileAccess.get_file_as_bytes(path) == newer, "reject stale consent for a newer journey")
+	var before := GameManager.gold
+	var pending := path + ".pending"
+	_expect(DirAccess.make_dir_absolute(pending) == OK, "block staging for an explicit restart")
+	picker.restart.pressed.emit()
+	picker.overwrite.get_node("Replace").pressed.emit()
+	_expect(not SceneManager.is_transitioning() and row.has_focus() and picker._place.text.contains("保留")
+		and SaveSystem.active_slot == 1 and FileAccess.get_file_as_bytes(path) == newer
+		and GameManager.gold == before and SaveSystem._pending.is_empty(), "a failed restart never drops the old journey")
+	_expect(DirAccess.remove_absolute(pending) == OK, "restore the staging directory")
 	_expect(DirAccess.remove_absolute(path) == OK, "sync removes the selected file")
 	row.pressed.emit()
 	_expect(not SceneManager.is_transitioning() and "新旅程" in row.text and not picker.restart.visible,

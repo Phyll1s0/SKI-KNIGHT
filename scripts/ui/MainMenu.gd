@@ -102,39 +102,5 @@ func _is_action_pressed_if_exists(action_name: String) -> bool:
 
 
 func _start_fresh() -> void:
-	GameManager.player_max_hp          = GameManager.BASE_PLAYER_MAX_HP
-	GameManager.player_hp              = GameManager.BASE_PLAYER_MAX_HP
-	GameManager.player_exp             = 0
-	GameManager.player_level           = 1
-	GameManager.player_attack          = GameManager.BASE_PLAYER_ATTACK
-	GameManager.evolution_count        = 0
-	GameManager.has_double_jump        = false
-	GameManager.gold                   = 0
-	GameManager.has_suit_fragment      = false
-	GameManager.has_goggles_part       = false
-	GameManager.has_ice_blade          = false
-	GameManager.respawn_position       = Vector2.ZERO
-	GameManager.respawn_scene          = ""
-	GameManager.story_flags.clear()
-	GameManager.set_story_flag(preload("res://scripts/patrol/PatrolLinks.gd").FRESH)
-	GameManager.clear_room_progress()
-	EquipmentManager.equipment_level[EquipmentManager.Slot.HELMET]    = 0
-	EquipmentManager.equipment_level[EquipmentManager.Slot.GOGGLES]   = 0
-	EquipmentManager.equipment_level[EquipmentManager.Slot.SNOWBOARD] = 0
-	EquipmentManager.equipment_level[EquipmentManager.Slot.SUIT]      = 0
-	EquipmentManager.unlocked_level[EquipmentManager.Slot.HELMET]    = 0
-	EquipmentManager.unlocked_level[EquipmentManager.Slot.GOGGLES]   = 0
-	EquipmentManager.unlocked_level[EquipmentManager.Slot.SNOWBOARD] = 0
-	EquipmentManager.unlocked_level[EquipmentManager.Slot.SUIT]      = 0
-	GameManager.pending_equipment_drops.clear()
-	EquipmentManager.ensure_departure_goggles()
-	GameManager.rest_pacing_samples.clear()
-	GameManager.clear_death_retry_state()
-	SkillManager.unlocked_skills[SkillManager.Skill.ICE_BLADE]       = false
-	SkillManager.unlocked_skills[SkillManager.Skill.PARALLEL_SKIING] = false
-	SkillManager.unlocked_skills[SkillManager.Skill.CARVING]         = false
-	SkillManager.unlocked_skills[SkillManager.Skill.BACK_FLIP]       = false
-	StoryLogManager.reset()
-	SnowOathManager.reset()
 	PlaytestTelemetry.start_new_save_session()
 	SceneManager.go_to("res://scenes/ui/NewGameIntro.tscn")

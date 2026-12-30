@@ -6,6 +6,7 @@ signal start_fresh
 
 const Ink := preload("res://scripts/ui/SummitUI.gd")
 const Book := preload("res://scripts/ui/RidgeLedger.gd")
+const Intro := preload("res://scripts/ui/NewGameIntro.gd")
 const Journey := preload("res://scripts/systems/MountainJourney.gd")
 
 @onready var leaf: Control = $Leaf
@@ -18,6 +19,7 @@ var _place: Label
 var _number: Label
 var _header: Label
 var _stamps := {}
+var _page_default: Button
 var _highlight := 1
 
 
@@ -73,11 +75,11 @@ func _list(n: int) -> void:
 		var label := SaveSystem.slot_label(i)
 		var button := slots.get_child(i - 1) as Button
 		button.text = "%02d    %s" % [i, "新旅程" if label == "空白" else label]
-	var selected := slots.get_child(n - 1) as Button
-	if selected.has_focus():
+	_page_default = slots.get_child(n - 1)
+	if _page_default.has_focus():
 		_preview_slot(n)
 	else:
-		selected.grab_focus()
+		_page_default.grab_focus()
 
 
 func _preview_slot(n: int) -> void:
@@ -122,12 +124,13 @@ func _choose(n: int) -> void:
 	if SaveSystem.slot_preview(n).area.is_empty():
 		_place.text = "无法读取，已保留原存档"
 		return
+	if _stamps[n] == "empty":
+		_begin(n, false)
+		return
 	SaveSystem.select_slot(n)
 	if SaveSystem.active_slot != n:
 		return
-	if _stamps[n] == "empty" and not SaveSystem.has_save():
-		start_fresh.emit()
-	elif SaveSystem.load_save(true):
+	if SaveSystem.load_save(true):
 		PlaytestTelemetry.discard_session()
 	else:
 		_list(n)
@@ -153,15 +156,24 @@ func _cancel_restart() -> void:
 func _confirm_restart() -> void:
 	if not overwrite.is_visible_in_tree() or SceneManager.is_transitioning() or not _unchanged(_highlight):
 		return
-	SaveSystem.select_slot(_highlight)
-	if SaveSystem.active_slot != _highlight:
-		return
-	SaveSystem.delete_save()
-	if SaveSystem.has_save():
-		_list(_highlight)
-		_place.text = "无法替换，已保留原存档"
-		return
-	start_fresh.emit()
+	_begin(_highlight, true)
+
+
+func _begin(n: int, replace_existing: bool) -> void:
+	if SaveSystem.begin_journey(n, Intro.GAME_SCENE_PATH, replace_existing):
+		start_fresh.emit()
+	else:
+		_list(n)
+		_place.text = "无法替换，已保留原存档" if replace_existing else "暂时无法开始新旅程"
+
+
+# Start and Keep both overlap other journeys after the page turns. A small
+# pointer movement between clicks can also cause a different row to hover.
+func _input(event: InputEvent) -> void:
+	if slots.is_visible_in_tree() and event is InputEventMouseButton and event.pressed \
+			and event.double_click and event.button_index == MOUSE_BUTTON_LEFT:
+		get_viewport().set_input_as_handled()
+		_page_default.grab_focus()
 
 
 func _unhandled_input(event: InputEvent) -> void:
