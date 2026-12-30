@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/KeybindSettings.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/GamepadSettings.tscn" id="3"]
 [ext_resource type="Texture2D" path="res://assets/generated/backgrounds/snow_mountain_parallax_dawn.png" id="dawn"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/github-mark-white.svg" id="github"]
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -100,14 +101,17 @@ theme_override_font_sizes/font_size = 27
 text = "成就"
 
 [node name="GitHubBtn" type="Button" parent="MainButtons"]
+texture_filter = 4
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -212.0
+offset_left = -166.0
 offset_top = 24.0
-offset_right = -98.0
+offset_right = -104.0
 offset_bottom = 84.0
-text = "GitHub"
-theme_override_font_sizes/font_size = 21
+theme_override_constants/icon_max_width = 32
+icon = ExtResource("github")
+icon_alignment = 1
+expand_icon = true
 accessibility_name = "打开 SKI KNIGHT 的 GitHub 主页"
 
 [node name="SettingsBtn" type="Button" parent="MainButtons"]
