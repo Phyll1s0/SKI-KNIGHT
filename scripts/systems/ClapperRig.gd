@@ -13,7 +13,7 @@ var _lift_angle := 0.0
 var _gear: Sprite2D
 var _hammer: Sprite2D
 var _arm := Node2D.new()
-var _last_side := 0
+var _warned := false
 
 func _ready() -> void:
 	_gear = Brass.piece(self,Brass.WHEEL,Vector2.ZERO,103)
@@ -27,7 +27,6 @@ func _ready() -> void:
 		set_physics_process(false)
 	else:
 		_move(arc)
-		_last_side = 1
 
 func _rope() -> void:
 	var hook := _hammer.position
@@ -50,6 +49,9 @@ func _settle(t: float) -> void:
 	_hammer.self_modulate = Color(1.38,1.12,0.60).lerp(Color("#598cbe"),s)
 	_arm.queue_redraw()
 
+func swinging() -> bool:
+	return _hoisted == 0.0 and is_visible_in_tree()
+
 func head() -> Vector2:
 	return _arm.to_global(_hammer.position+Vector2.DOWN*50)
 
@@ -62,13 +64,22 @@ func _physics_process(dt: float) -> void:
 	if not is_instance_valid(rider) or rider.is_traversing_depth(): return
 	var distance := rider.global_position-global_position
 	if absf(distance.x)>720 or absf(distance.y-260)>490: return
+	var previous := absf(angle)
 	_time += dt
 	_move(cos(_time*speed)*arc)
-	var side := signi(roundi(angle*100.0))
-	if side != 0 and side != _last_side:
-		SoundManager.play_enemy_action(self,SoundManager.Action.SWISH)
-		_last_side = side
-	_hammer.self_modulate = Color.WHITE.lerp(Color(1.50,1.21,0.96),1.0-smoothstep(0.08,0.62,absf(angle)))
+	var inbound := absf(angle) < previous
+	if not inbound:
+		_warned = false
+	elif not _warned and is_visible_in_tree():
+		# The wheel can be outside the viewport on a steep return.
+		# Let the iron announce its stroke as it comes into view.
+		if get_viewport_rect().grow(46).has_point(_hammer.get_global_transform_with_canvas().origin):
+			SoundManager.play_enemy_action(_hammer, SoundManager.Action.SWISH)
+			_warned = true
+	var heat := 1.0 - smoothstep(0.08, 0.62, absf(angle))
+	if inbound:
+		heat = maxf(heat, 1.0 - smoothstep(0.74, 1.0, absf(angle) / arc))
+	_hammer.self_modulate = Color.WHITE.lerp(Color(1.50, 1.21, 0.96), heat)
 	var point := head()
 	if Brass.cut_reaches(rider,point,Vector2(19,30)):
 		_lift_angle = angle

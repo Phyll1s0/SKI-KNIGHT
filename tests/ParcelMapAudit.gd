@@ -4,6 +4,7 @@ extends "res://tests/SpineWeaveAudit.gd"
 # keep chart ink, physical contacts and job flags independent, as on a reload.
 const Chart := preload("res://scripts/ui/PrintChart.gd")
 const Ink := Chart.Parcel
+const Pit := preload("res://scripts/patrol/PitLamp.gd")
 const Pennant := preload("res://scripts/systems/CoursePennant.gd")
 const FRAME := Rect2(-800, -300, 1600, 600)
 var ledges := 0
@@ -83,6 +84,9 @@ func _run() -> void:
 	SaveSystem.apply_progress(clean.duplicate(true))
 	await _race()
 	_hold([])
+	SaveSystem.apply_progress(clean.duplicate(true))
+	await _shaft()
+	_hold([])
 	_expect(ledges == 19 and knots == 19 and bends == 29 and stations == 5 and marks == 7, "incomplete parcel map coverage")
 	for problem in failures:
 		push_error(problem)
@@ -139,6 +143,45 @@ func _race() -> void:
 	var flags: Dictionary = SaveSystem.read_slot(SaveSystem.active_slot).get("story_flags", {})
 	_expect(not guide.failed and flags.get("cross_slope", false)
 			and not hill.marks.sled_flag.sack.visible, "return pass did not send the flag")
+
+
+# The cart returns through the unlit shaft. Meet the second hammer with
+# the ordinary board and no goggles, reacting to the start of the return.
+func _shaft() -> void:
+	label = "cart return"
+	var room: Dictionary = preload("res://scripts/patrol/FaultBook.gd").new().routes.spare_axle
+	if not await _camp("ChimeFault", room, 15055):
+		return
+	var map = rider.get_parent()
+	var veil: Pit = map.get_children().filter(func(node): return node is Pit)[0]
+	var swings: Array = map.active.activities.filter(func(a): return a.kind == "hammer")
+	var rig = swings.back().obj
+	var hp := GameManager.player_hp
+	var delay := -1
+	_hold([KEY_D])
+	for tick in 250:
+		await _frames(1)
+		if not rig.swinging() or GameManager.player_hp < hp:
+			break
+		if delay < 0:
+			if not rig._warned or absf(rig.global_position.x - rider.global_position.x) > 180:
+				continue
+			veil._process(0.0)
+			var light: Vector4 = veil.shade.get_shader_parameter("chime")
+			var face: Vector2 = map.get_canvas_transform() * rig.head()
+			_expect(light.w > 0.8 and Vector2(light.x, light.y).distance_to(face) < 1.0,
+					"the lamp missed the moving iron")
+			delay = 0
+		delay += 1
+		if delay == 10:
+			_hold([KEY_D, KEY_J])
+		if delay == 12:
+			_hold([KEY_D])
+	_hold([KEY_S])
+	veil._process(0.0)
+	var quiet: Vector4 = veil.shade.get_shader_parameter("chime")
+	_expect(delay >= 10 and not rig.swinging() and GameManager.player_hp == hp and quiet.w == 0,
+			"late warning, missed counter or light left on in the shaft")
 
 
 func _check_bank(book: Book, room: Dictionary) -> void:

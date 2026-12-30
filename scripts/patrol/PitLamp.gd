@@ -70,5 +70,28 @@ func _process(delta: float) -> void:
 				bank.route.switchback, bank.to_local(p.global_position))
 		look = aim * 0.72
 	follow(p, delta, span, 176.0, false, look)
+	shade.set_shader_parameter("chime", _sweep(bank, p))
 	shade.set_shader_parameter("gates", lamps)
 	shade.set_shader_parameter("lamplight", 0.97)
+
+
+# Show the moving iron from the same track, even at the dark end of
+# the shaft. The two real lamp slots remain available to the exits.
+func _sweep(bank: Node2D, p: CharacterBody2D) -> Vector4:
+	if p.is_traversing_depth() or p._is_dead:
+		return Vector4.ZERO
+	const RANGE := 530.0
+	var shoe := bank.to_local(p.global_position) + Vector2.DOWN * 24
+	for check in bank.activities:
+		if check.kind != "hammer" or absf(check.pos.x - shoe.x) >= RANGE:
+			continue
+		var rig = check.obj
+		if not rig.swinging() or bank._support(shoe) != bank.route.ground:
+			continue
+		var strength := 1.0 - smoothstep(335.0, RANGE, shoe.distance_to(check.pos))
+		if strength <= 0.0:
+			continue
+		var view := bank.get_canvas_transform()
+		var at: Vector2 = view * rig.head()
+		return Vector4(at.x, at.y, 134.0 * view.x.length(), strength * 0.95)
+	return Vector4.ZERO
