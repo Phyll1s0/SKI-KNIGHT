@@ -78,8 +78,12 @@ func _resume_trial(checkpoint: Vector2, entrance: int, gold: int) -> void:
 	await _tap(KEY_ENTER)
 	await _frames(128)
 	var menu := get_tree().current_scene
-	if not is_instance_valid(menu) or menu.name != "MainMenu" or not menu.continue_btn.has_focus():
-		_fail("the course save should default to Continue")
+	if not is_instance_valid(menu) or menu.name != "MainMenu" or not menu.start_btn.has_focus():
+		_fail("the course returns to Start")
+		return
+	await _tap(KEY_ENTER)
+	if not menu.picker.slots.get_child(SaveSystem.active_slot - 1).has_focus():
+		_fail("the book should default to the last course save")
 		return
 	await _tap(KEY_ENTER)
 	if not await _arrive("BlizzardHighlands"): return

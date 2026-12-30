@@ -1,6 +1,8 @@
 [gd_scene format=3 uid="uid://cx8ildmt1114h"]
 
 [ext_resource type="Script" uid="uid://dkunsvvc8pucy" path="res://scripts/ui/MainMenu.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/ui/TitleScreen.gd" id="title"]
+[ext_resource type="Script" path="res://scripts/ui/JourneyPicker.gd" id="journey"]
 [ext_resource type="Script" path="res://scripts/ui/OptionsPanel.gd" id="options"]
 [ext_resource type="Script" path="res://scripts/ui/AchievementBook.gd" id="achievements"]
 [ext_resource type="PackedScene" path="res://scenes/ui/KeybindSettings.tscn" id="2"]
@@ -25,7 +27,7 @@ color = Color(0.01, 0.025, 0.045, 1)
 clip_contents = true
 
 [node name="Dawn" type="TextureRect" parent="BG"]
-anchor_right = 1.29
+anchor_right = 1.08
 anchor_bottom = 1.0
 expand_mode = 1
 stretch_mode = 6
@@ -33,152 +35,163 @@ texture = ExtResource("dawn")
 modulate = Color(1, 1, 1, 1)
 mouse_filter = 2
 
-[node name="Title" type="Label" parent="."]
-layout_mode = 1
-anchor_left = 0.0
-anchor_top = 0.0
-anchor_right = 0.0
-anchor_bottom = 0.0
-offset_left = 97
-offset_top = 100
-offset_right = 842
-offset_bottom = 255
-grow_horizontal = 2
+[node name="MainButtons" type="Control" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("title")
+
+[node name="Title" type="Label" parent="MainButtons"]
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -424.0
+offset_top = -203.0
+offset_right = 424.0
+offset_bottom = -37.0
 text = "滑雪骑士"
-horizontal_alignment = 0
-theme_override_font_sizes/font_size = 122
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 138
 theme_override_colors/font_color = Color(1, 0.98, 0.93, 1)
-theme_override_constants/outline_size = 0
-theme_override_colors/font_outline_color = Color(0.28, 0.60, 1.0, 0.8)
 theme_override_constants/shadow_offset_x = 0
 theme_override_constants/shadow_offset_y = 5
-theme_override_colors/font_shadow_color = Color(0.01, 0.04, 0.07, 0.42)
-vertical_alignment = 1
+theme_override_colors/font_shadow_color = Color(0.01, 0.04, 0.07, 0.55)
 
-[node name="Subtitle" type="Label" parent="."]
-layout_mode = 1
-anchor_left = 0.0
-anchor_top = 0.0
-anchor_right = 0.0
-anchor_bottom = 0.0
-offset_left = 112
-offset_top = 46
-offset_right = 916
-offset_bottom = 94
-grow_horizontal = 2
-text = "SKI KNIGHT"
-horizontal_alignment = 0
-theme_override_font_sizes/font_size = 28
-theme_override_colors/font_color = Color(1, 0.855, 0.58, 1)
-vertical_alignment = 1
-
-[node name="Divider" type="ColorRect" parent="."]
-visible = false
-layout_mode = 1
+[node name="Subtitle" type="Label" parent="MainButtons"]
 anchor_left = 0.5
-anchor_top = 0.0
+anchor_top = 0.5
 anchor_right = 0.5
-anchor_bottom = 0.0
-offset_left = -160.0
-offset_top = 332.0
-offset_right = 160.0
-offset_bottom = 334.0
-grow_horizontal = 2
-color = Color(0.42, 0.70, 1.0, 0.35)
-
-[node name="MainButtons" type="VBoxContainer" parent="."]
-layout_mode = 1
-anchor_left = 0.0
-anchor_top = 0.0
-anchor_right = 0.0
-anchor_bottom = 0.0
-offset_left = 97
-offset_top = 273
-offset_right = 445
-offset_bottom = 665
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_constants/separation = 10
-
-[node name="ContinueBtn" type="Button" parent="MainButtons"]
-custom_minimum_size = Vector2(315, 54)
-layout_mode = 2
-theme_override_font_sizes/font_size = 34
-theme_override_colors/font_color = Color(0.5, 1.0, 0.75, 1.0)
-text = "继续游戏"
-visible = false
+anchor_bottom = 0.5
+offset_left = -246.0
+offset_top = -29.0
+offset_right = 246.0
+offset_bottom = 17.0
+text = "SKI KNIGHT"
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 28
+theme_override_colors/font_color = Color(1, 0.86, 0.61, 1)
+theme_override_colors/font_shadow_color = Color(0.01, 0.04, 0.07, 0.7)
+theme_override_constants/shadow_offset_y = 2
 
 [node name="StartBtn" type="Button" parent="MainButtons"]
-custom_minimum_size = Vector2(315, 54)
-layout_mode = 2
-theme_override_font_sizes/font_size = 34
-text = "新游戏"
-
-[node name="SlotBtn" type="Button" parent="MainButtons"]
-custom_minimum_size = Vector2(315, 54)
-theme_override_font_sizes/font_size = 34
-text = "存档 01"
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -164.0
+offset_top = 66.0
+offset_right = 164.0
+offset_bottom = 140.0
+theme_override_font_sizes/font_size = 38
+text = "开始游戏"
 
 [node name="AchievementsBtn" type="Button" parent="MainButtons"]
-custom_minimum_size = Vector2(315, 54)
-layout_mode = 2
-theme_override_font_sizes/font_size = 34
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -164.0
+offset_top = 151.0
+offset_right = 164.0
+offset_bottom = 217.0
+theme_override_font_sizes/font_size = 32
 text = "成就"
 
+[node name="GitHubBtn" type="Button" parent="MainButtons"]
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -245.0
+offset_top = 24.0
+offset_right = -110.0
+offset_bottom = 84.0
+text = "GitHub"
+theme_override_font_sizes/font_size = 25
+tooltip_text = "在浏览器打开 SKI KNIGHT 项目"
+
 [node name="SettingsBtn" type="Button" parent="MainButtons"]
-custom_minimum_size = Vector2(315, 54)
-layout_mode = 2
-theme_override_font_sizes/font_size = 34
-text = "设置"
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -94.0
+offset_top = 24.0
+offset_right = -32.0
+offset_bottom = 84.0
+accessibility_name = "设置"
 
 [node name="QuitBtn" type="Button" parent="MainButtons"]
-custom_minimum_size = Vector2(315, 54)
-layout_mode = 2
-theme_override_font_sizes/font_size = 34
-theme_override_colors/font_color = Color(1.0, 0.55, 0.55, 0.9)
-text = "退出游戏"
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 28.0
+offset_top = -86.0
+offset_right = 146.0
+offset_bottom = -26.0
+theme_override_font_sizes/font_size = 28
+text = "退出"
+
+[node name="Hint" type="Label" parent="MainButtons"]
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -526.0
+offset_right = -42.0
+offset_top = 88.0
+offset_bottom = 132.0
+horizontal_alignment = 2
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 24
+mouse_filter = 2
+
+[node name="Journeys" type="Control" parent="."]
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("journey")
+
+[node name="Leaf" type="Control" parent="Journeys"]
+
+[node name="Slots" type="VBoxContainer" parent="Journeys/Leaf"]
+offset_left = 709.0
+offset_top = 198.0
+offset_right = 1161.0
+theme_override_constants/separation = 3
+
+[node name="Restart" type="Button" parent="Journeys/Leaf"]
+visible = false
+offset_left = 198.0
+offset_top = 551.0
+offset_right = 478.0
+offset_bottom = 615.0
+text = "重新开始"
+theme_override_font_sizes/font_size = 28
+
+[node name="Overwrite" type="VBoxContainer" parent="Journeys/Leaf"]
+visible = false
+offset_left = 709.0
+offset_top = 210.0
+offset_right = 1161.0
+theme_override_constants/separation = 20
+
+[node name="Question" type="Label" parent="Journeys/Leaf/Overwrite"]
+custom_minimum_size = Vector2(0, 104)
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 38
+
+[node name="Keep" type="Button" parent="Journeys/Leaf/Overwrite"]
+text = "保留存档"
+custom_minimum_size = Vector2(315, 66)
+theme_override_font_sizes/font_size = 32
+
+[node name="Replace" type="Button" parent="Journeys/Leaf/Overwrite"]
+text = "替换并开始"
+custom_minimum_size = Vector2(315, 66)
+theme_override_font_sizes/font_size = 32
 
 [node name="SettingsMenu" type="Control" parent="."]
 visible = false
 anchor_right = 1.0
 anchor_bottom = 1.0
 script = ExtResource("options")
-
-[node name="Slots" type="VBoxContainer" parent="."]
-visible = false
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -165.0
-offset_right = 165.0
-offset_top = 350.0
-theme_override_constants/separation = 3
-
-[node name="Overwrite" type="VBoxContainer" parent="."]
-visible = false
-anchor_left = 0.0
-anchor_right = 0.0
-offset_left = 104
-offset_right = 524
-offset_top = 304
-theme_override_constants/separation = 20
-anchor_top = 0.0
-anchor_bottom = 0.0
-offset_bottom = 564
-
-[node name="Question" type="Label" parent="Overwrite"]
-text = "重新出发会替换当前存档。"
-horizontal_alignment = 0
-theme_override_font_sizes/font_size = 39
-
-[node name="Keep" type="Button" parent="Overwrite"]
-text = "保留存档"
-custom_minimum_size = Vector2(315, 62)
-theme_override_font_sizes/font_size = 34
-
-[node name="Replace" type="Button" parent="Overwrite"]
-text = "替换并开始"
-custom_minimum_size = Vector2(315, 62)
-theme_override_font_sizes/font_size = 34
 
 [node name="AchievementsPage" type="Control" parent="."]
 visible = false
@@ -190,7 +203,15 @@ script = ExtResource("achievements")
 
 [node name="GamepadSettings" parent="." instance=ExtResource("3")]
 
-[connection signal="pressed" from="MainButtons/ContinueBtn" to="." method="_on_continue_pressed"]
 [connection signal="pressed" from="MainButtons/StartBtn" to="." method="_on_start_pressed"]
+[connection signal="pressed" from="MainButtons/AchievementsBtn" to="." method="_open_achievements"]
+[connection signal="pressed" from="MainButtons/GitHubBtn" to="." method="_open_repository"]
 [connection signal="pressed" from="MainButtons/SettingsBtn" to="." method="_on_settings_pressed"]
 [connection signal="pressed" from="MainButtons/QuitBtn" to="." method="_on_quit_pressed"]
+[connection signal="back" from="Journeys" to="." method="_close_slots"]
+[connection signal="start_fresh" from="Journeys" to="." method="_start_fresh"]
+[connection signal="pressed" from="Journeys/Leaf/Restart" to="Journeys" method="_offer_restart"]
+[connection signal="pressed" from="Journeys/Leaf/Overwrite/Keep" to="Journeys" method="_cancel_restart"]
+[connection signal="pressed" from="Journeys/Leaf/Overwrite/Replace" to="Journeys" method="_confirm_restart"]
+[connection signal="back" from="SettingsMenu" to="." method="_on_back_pressed"]
+[connection signal="back" from="AchievementsPage" to="." method="_close_achievements"]
