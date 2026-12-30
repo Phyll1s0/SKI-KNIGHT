@@ -43,11 +43,13 @@ func _initialize() -> void:
 		return
 	_check_sources(root)
 	for file in ["assets/first_light.png", "assets/fonts/NotoSansSC-Trail.otf",
-			"assets/fonts/MaShanZheng-Chapters.ttf"]:
+			"assets/fonts/MaShanZheng-Chapters.ttf", "assets/fonts/SkiKnight-Menu.otf"]:
 		if not load(_import_path("res://" + file)):
 			failures.append("Unreadable startup resource: " + file)
+	# The font stack references three imported UIDs. Check the remap here
+	# and let _boot_menu load it with the pack's actual project UID cache.
 	for file in ["project.binary", "assets/fonts/LICENSE.MaShanZheng.txt", "assets/fonts/LICENSE.noto-cjk.txt",
-			"assets/fonts/NotoSansSC-Trail.otf", "assets/fonts/MaShanZheng-Chapters.ttf"]:
+			"assets/fonts/TrailText.tres"]:
 		_require(file)
 	var icon := load(_import_path("res://assets/trail.png")) as Texture2D
 	if not icon or icon.get_width() != icon.get_height() or icon.get_width() < 256:

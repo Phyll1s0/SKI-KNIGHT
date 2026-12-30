@@ -271,6 +271,8 @@ func _run() -> void:
 
 func _check_cover(menu) -> void:
 	var cover: Control = menu.main_buttons
+	_expect(cover.get_node("Title").text == "踏雪骑士" and cover.get_node("Subtitle").text == "SKI KNIGHT",
+		"localized title and English subtitle")
 	_expect(get_window().title == cover.get_node("Subtitle").text, "window title matches the menu")
 	_expect(menu.start_btn.has_focus() and menu.start_btn.text == "开始游戏" and not menu.picker.visible,
 		"Start always opens the same quiet title")
@@ -324,7 +326,7 @@ func _check_menu_type(group: Control, captions: Array = [], entry := false) -> v
 		var bounds: Rect2 = item.get_global_rect()
 		var pixels: int = item.get_theme_font_size("font_size")
 		var face: Font = item.get_theme_font("font")
-		var expected := Ink.SERIF_FACE if entry else Ink.PRINT_FACE
+		var expected: Font = Ink.PRINT_FACE
 		var minimum := 24 if entry else 28
 		if item.name == "Title":
 			expected = Ink.BRUSH_FACE
@@ -334,8 +336,11 @@ func _check_menu_type(group: Control, captions: Array = [], entry := false) -> v
 			minimum = 21
 		elif entry and item is Button:
 			_expect(pixels <= 32, "restrained lettering for " + item.text)
-		_expect(face == expected or (face is FontVariation and face.base_font == expected),
-			"menu typeface for " + item.text)
+		if expected == Ink.PRINT_FACE and face is FontVariation and face != expected:
+			_expect(face.base_font == Ink.ROMAN_FACE and not face.fallbacks.is_empty(),
+				"mixed lettering for " + item.text)
+		else:
+			_expect(face == expected, "menu typeface for " + item.text)
 		var width := face.get_string_size(item.text, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels).x
 		if item is Button:
 			width += item.get_theme_stylebox("normal").get_minimum_size().x

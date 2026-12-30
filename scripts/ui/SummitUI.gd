@@ -5,19 +5,27 @@ const IVORY := Color("#fff4dd")
 const GOLD := Color("#ffda94")
 
 const BRUSH_FACE := preload(BRUSH)
-const SERIF_FACE := preload("res://assets/fonts/SkiKnight-Menu.otf")
-const PRINT_FACE := preload("res://assets/fonts/NotoSansSC-Trail.otf")
+const ROMAN_FACE := preload("res://assets/fonts/SkiKnight-Menu.otf")
+const PRINT_FACE := preload("res://assets/fonts/TrailText.tres")
+const LEGACY_FACE := preload("res://assets/fonts/NotoSansSC-Trail.otf")
 
-# A system fallback may answer has_char() even if this brush has no ink
-# for that glyph. Check the embedded face before shaping the whole line.
+# Preserve the brush and its metrics on existing headings. Mixed lines
+# use the Roman subset first. Unavailable titles from old saves still
+# fall back as a whole, independent of fonts installed on the device.
 static func title_face(text: String) -> Font:
 	var server := TextServerManager.get_primary_interface()
 	var brush := BRUSH_FACE.get_rids()[0]
+	var mixed := false
 	for i in text.length():
 		var code := text.unicode_at(i)
-		if code > 32 and not server.font_has_char(brush, code):
-			return PRINT_FACE
-	return BRUSH_FACE
+		if code <= 32:
+			continue
+		var in_brush := server.font_has_char(brush, code)
+		if ROMAN_FACE.has_char(code) and (code < 128 or not in_brush):
+			mixed = true
+		elif not in_brush:
+			return LEGACY_FACE
+	return PRINT_FACE if mixed else BRUSH_FACE
 
 static func set_title(label: Label, text: String) -> void:
 	var face := title_face(text)
@@ -35,16 +43,25 @@ static func heading(label: Label, pixels: int) -> void:
 	label.add_theme_font_size_override("font_size", pixels)
 	label.add_theme_color_override("font_color", IVORY)
 
-# Keep controls, numbers and captions in print, distinct from display titles.
-static func menu_face(weight: float, tracking := 0, base: Font = PRINT_FACE) -> FontVariation:
+# Only lighten Chinese strokes on the cover and in the journey book.
+# Set tracking on each face, as Godot lays out fallback runs separately.
+static func menu_face(weight: float, tracking := 0, lighter := false) -> FontVariation:
 	var face := FontVariation.new()
-	face.base_font = base
+	face.base_font = ROMAN_FACE
 	face.variation_embolden = weight
 	face.spacing_glyph = tracking
+	if lighter:
+		var brush := FontVariation.new()
+		brush.base_font = BRUSH_FACE
+		brush.variation_embolden = -0.20
+		brush.spacing_glyph = tracking
+		face.fallbacks = [brush, LEGACY_FACE]
+	else:
+		face.fallbacks = [BRUSH_FACE, LEGACY_FACE]
 	return face
 
 static func menu_caption(label: Label, pixels: int) -> void:
-	label.add_theme_font_override("font", menu_face(0.33, 2, SERIF_FACE))
+	label.add_theme_font_override("font", menu_face(0.20, 2, true))
 	label.add_theme_font_size_override("font_size", pixels)
 	label.add_theme_color_override("font_color", IVORY)
 

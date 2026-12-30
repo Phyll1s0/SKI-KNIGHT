@@ -23,11 +23,11 @@ func _run() -> void:
 		_check_type(line, FOLIO.INK.BRUSH_FACE)
 	for line in ["赫尔岑", "蓝袍巫师", "风门巫师 · 逆风执杖", "白夜回响", "灯火连山", "白夜尽头", "第六张底片", "北岭红围巾"]:
 		_check_type(line, FOLIO.INK.BRUSH_FACE)
-	_check_type("舊巡山廊", FOLIO.INK.PRINT_FACE)
+	_check_type("舊巡山廊", FOLIO.INK.LEGACY_FACE)
 	var title := Label.new()
 	FOLIO.INK.heading(title, 38)
 	FOLIO.INK.set_title(title, "舊巡山廊")
-	_expect(title.get_theme_font("font") == SceneManager.get_ui_font(), "fallback as a whole title")
+	_expect(title.get_theme_font("font") == FOLIO.INK.LEGACY_FACE, "fallback as a whole title")
 	FOLIO.INK.set_title(title, "回铃手记")
 	_expect(title.get_theme_font("font") == FOLIO.INK.BRUSH_FACE, "turning a page restores the brush")
 	title.free()

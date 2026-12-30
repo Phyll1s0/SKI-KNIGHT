@@ -326,7 +326,8 @@ func _check_input_panel(dialog, options: Control, guide := false) -> void:
 	var inside: Rect2 = dialog.leaf.get_global_rect().grow(-16)
 	_expect(get_viewport().get_visible_rect().encloses(dialog.leaf.get_global_rect()), "whole input guide fits in the viewport")
 	var emphasis := dialog.binding.get_theme_font("font") as FontVariation
-	_expect(emphasis and emphasis.base_font == ink.PRINT_FACE and emphasis.variation_embolden > 0
+	_expect(emphasis and emphasis.base_font == ink.ROMAN_FACE and emphasis.variation_embolden > 0
+			and emphasis.fallbacks[0] == ink.BRUSH_FACE
 			and dialog.heading.get_theme_font("font") == ink.BRUSH_FACE and dialog.heading.get_theme_font_size("font_size") >= 40,
 			"lettered title and bold print binding for input settings")
 	_expect(options.first.get_focus_mode_with_override() == Control.FOCUS_NONE, "focus stays in input settings")

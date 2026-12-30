@@ -1,0 +1,9 @@
+[gd_resource type="FontVariation" load_steps=4 format=3]
+
+[ext_resource type="FontFile" path="res://assets/fonts/SkiKnight-Menu.otf" id="roman"]
+[ext_resource type="FontFile" path="res://assets/fonts/MaShanZheng-Chapters.ttf" id="brush"]
+[ext_resource type="FontFile" path="res://assets/fonts/NotoSansSC-Trail.otf" id="legacy"]
+
+[resource]
+base_font = ExtResource("roman")
+fallbacks = Array[Font]([ExtResource("brush"), ExtResource("legacy")])

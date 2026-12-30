@@ -36,7 +36,7 @@ func _ready() -> void:
 	_plate.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	Book.band(leaf, 432, 155, 521)
 	_place = Book.label(leaf, "", Rect2(106, 447, 464, 44), 26, Ink.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
-	_place.add_theme_font_override("font", Ink.SERIF_FACE)
+	_place.add_theme_font_override("font", Ink.PRINT_FACE)
 	_header = Book.title(leaf, "选择存档", Rect2(710, 103, 450, 64), 42)
 	Book.band(leaf, 185, 774, 1096)
 	Ink.menu_caption($Leaf/Overwrite/Question, 32)
@@ -58,7 +58,7 @@ func _ready() -> void:
 
 func _style(button: Button) -> void:
 	Ink.style_page_button(button)
-	button.add_theme_font_override("font", Ink.menu_face(0.18, 1, Ink.SERIF_FACE))
+	button.add_theme_font_override("font", Ink.menu_face(0.18, 1, true))
 
 
 func open() -> void:

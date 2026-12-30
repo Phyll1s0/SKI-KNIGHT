@@ -25,6 +25,11 @@ func _run() -> void:
 	var cover = menu.main_buttons
 	var book = menu.picker
 	_expect(cover.start.has_focus(), "the title always starts at Start")
+	_check_lettering(cover.repository.get_theme_font("font"), "GitHub")
+	_check_lettering(cover.get_node("Subtitle").get_theme_font("font"), "SKI KNIGHT")
+	_check_lettering(cover.start.get_theme_font("font"), "开始游戏")
+	_check_lettering(SceneManager.get_ui_font(), "左扳机 LT 0 / 23")
+	_check_lettering(preload("res://scripts/ui/SummitUI.gd").title_face("山路 05"), "山路 05")
 	await _tap(KEY_RIGHT)
 	_expect(cover.options.has_focus(), "right reaches the gear")
 	await _tap(KEY_LEFT)
@@ -44,6 +49,8 @@ func _run() -> void:
 	var other := book.slots.get_child(2) as Button
 	other.mouse_entered.emit()
 	_expect(book.slots.get_child(1).has_focus(), "laying a page under the pointer keeps the default")
+	_check_lettering(book.slots.get_child(1).get_theme_font("font"), book.slots.get_child(1).text)
+	_check_lettering(book._place.get_theme_font("font"), book._place.text)
 	await _check_pages(book)
 	await _pad(JOY_BUTTON_DPAD_LEFT)
 	_expect(book.restart.has_focus(), "left reaches restart on the saved slot")
@@ -97,6 +104,25 @@ func _run() -> void:
 	if failures.is_empty():
 		print("TITLE_NAVIGATION_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+
+# Inspect the shaped glyphs. Checking the base font alone misses the digits
+# and key names inside a Chinese label, especially in a FontVariation.
+func _check_lettering(face: Font, words: String) -> void:
+	const Ink := preload("res://scripts/ui/SummitUI.gd")
+	var server := TextServerManager.get_primary_interface()
+	var line := server.create_shaped_text()
+	server.shaped_text_add_string(line, words, face.get_rids(), 28)
+	server.shaped_text_shape(line)
+	var glyphs := server.shaped_text_get_glyphs(line)
+	_expect(glyphs.size() == words.length(), "complete text " + words)
+	for glyph in glyphs:
+		var code := words.unicode_at(glyph.start)
+		var font := Ink.BRUSH_FACE if code >= 0x4e00 and code <= 0x9fff else Ink.ROMAN_FACE
+		var expected := server.font_get_name(font.get_rids()[0])
+		_expect(glyph.index > 0 and glyph.font_rid.is_valid() and server.font_get_name(glyph.font_rid) == expected,
+			"lettering for " + words[glyph.start] + " in " + words)
+	server.free_rid(line)
 
 
 func _check_pages(book) -> void:
