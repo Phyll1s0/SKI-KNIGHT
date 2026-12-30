@@ -332,7 +332,7 @@ func _check_menu_type(group: Control, captions: Array = [], entry := false) -> v
 			expected = Ink.BRUSH_FACE
 			if entry:
 				_expect(pixels >= 96 and pixels <= 116, "leave room for the summit above the title")
-		elif item.name in ["Subtitle", "GitHubBtn", "Hint"]:
+		elif item.name in ["Subtitle", "Hint"]:
 			minimum = 21
 		elif entry and item is Button:
 			_expect(pixels <= 32, "restrained lettering for " + item.text)

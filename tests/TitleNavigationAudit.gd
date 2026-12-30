@@ -25,7 +25,12 @@ func _run() -> void:
 	var cover = menu.main_buttons
 	var book = menu.picker
 	_expect(cover.start.has_focus(), "the title always starts at Start")
-	_check_lettering(cover.repository.get_theme_font("font"), "GitHub")
+	var link: Button = cover.repository
+	_expect(link.icon != null and link.text.is_empty() and "GitHub" in link.accessibility_name
+		and link.pressed.is_connected(menu._open_repository), "the named icon opens the project page")
+	_expect(link.size == cover.options.size and link.position.y == cover.options.position.y
+		and link.get_global_rect().end.x < cover.options.get_global_rect().position.x,
+		"the two corner controls have separate, matching hit areas")
 	_check_lettering(cover.get_node("Subtitle").get_theme_font("font"), "SKI KNIGHT")
 	_check_lettering(cover.start.get_theme_font("font"), "开始游戏")
 	_check_lettering(SceneManager.get_ui_font(), "左扳机 LT 0 / 23")
@@ -38,6 +43,14 @@ func _run() -> void:
 	_expect(cover.get_node("Hint").text == "打开项目主页", "explain the external action on focus")
 	await _tap(KEY_DOWN)
 	_expect(cover.start.has_focus() and cover.get_node("Hint").text.is_empty(), "down returns from the corner")
+	var hover := InputEventMouseMotion.new()
+	hover.position = link.get_global_rect().get_center()
+	hover.relative = Vector2(-9, 4)
+	get_viewport().push_input(hover, true)
+	await _redraw()
+	_expect(link.has_focus() and cover.get_node("Hint").text == "打开项目主页",
+		"mouse movement explains the icon without opening a browser")
+	await _tap(KEY_DOWN)
 	await _tap(KEY_DOWN)
 	_expect(cover.medals.has_focus(), "down from Start reaches the medals")
 	await _tap(KEY_UP)

@@ -394,4 +394,6 @@ node tools/preview_web.cjs /tmp/ski-preview TestMap GlacierMaze
 
 The game uses [`MaShanZheng-Chapters.ttf`](assets/fonts/LICENSE.MaShanZheng.txt) for Chinese lettering, [`SkiKnight-Menu.otf`](assets/fonts/LICENSE.noto-cjk.txt) for Latin text and numbers, and [`NotoSansSC-Trail.otf`](assets/fonts/LICENSE.noto-cjk.txt) for characters missing from the brush font in older saves.
 
+The title screen links to this repository using the [GitHub Invertocat](https://brand.github.com/foundations/logo), a trademark of GitHub, Inc.
+
 **[Read the SKI KNIGHT dev journal on phyll1s0.com](https://phyll1s0.com/posts/ski-knight)**

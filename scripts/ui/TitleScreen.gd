@@ -22,6 +22,7 @@ func _ready() -> void:
 	for button in [start, medals, repository, options, leave]:
 		_style(button)
 	options.draw.connect(_draw_gear)
+	repository.draw.connect(_draw_project_focus)
 	options.focus_entered.connect(func(): $Hint.text = "设置")
 	options.focus_exited.connect(func(): $Hint.text = "")
 	repository.focus_entered.connect(func(): $Hint.text = "打开项目主页")
@@ -112,6 +113,11 @@ func _draw_selection(button: Button) -> void:
 		var p := center + Vector2(side * span, 0)
 		Book.lozenge(button, p, 5.5, Ink.GOLD)
 		button.draw_line(p + Vector2(11 * side, 0), p + Vector2(32 * side, 0), Ink.GOLD, 1.3, true)
+
+
+func _draw_project_focus() -> void:
+	if repository.has_focus():
+		repository.draw_arc(repository.size * 0.5, 23.0, 0, TAU, 48, Ink.GOLD, 1.6, true)
 
 
 func _draw_gear() -> void:

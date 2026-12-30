@@ -366,12 +366,28 @@ func _check_hidden_entrance(map) -> void:
 	_expect(not CHART.unseen_secret(file,edge), "hidden passage is charted after entry and restore")
 	_expect(atlas._get_selected_room().exits.has(edge), "the chart now pairs the actual mouths")
 	var place := Vector2(250,140)
-	atlas._register_mouth(place,{"destination":"inner","target":secret,"sill":edge.position,"peer":edge.passage_peer})
-	_expect(atlas._follow_mouth(atlas._mouth_at(place)), "click follows the discovered entrance")
+	var gate := {"destination":"inner","target":secret,"sill":edge.position,"peer":edge.passage_peer}
+	atlas._register_mouth(place, gate)
+	_map_button(atlas, place, false)
+	_expect(atlas.get_selected_room_id() == host, "a stray release must not follow a gate")
+	_map_button(atlas, place + Vector2.RIGHT * 90, true)
+	_map_button(atlas, place, false)
+	_expect(atlas.get_selected_room_id() == host, "fast drag without motion events followed a gate")
+	_map_button(atlas, place + Vector2.RIGHT * 23, true)
+	_map_button(atlas, place + Vector2.RIGHT * 21, false)
+	_expect(atlas.get_selected_room_id() == host, "a release just inside the gate stole another click")
+	_map_button(atlas, place, true)
+	_map_button(atlas, place, false, true)
+	_expect(atlas.get_selected_room_id() == host, "a canceled click followed a gate")
+	_map_button(atlas, place, true)
+	_map_button(atlas, place + Vector2.ONE, false)
+	_expect(atlas.get_selected_room_id() == secret, "click follows the discovered entrance")
 	var runs: Array = atlas._survey.inked_runs(file,secret)
 	_expect(not runs.is_empty() and atlas._survey_center(atlas._get_selected_room(),runs)==edge.passage_peer,
 		"arrive at the opposite sill, never the room midpoint")
 	_expect(atlas.select_room(host), "return to the known mouth")
+	_expect(atlas._mouth_at(place).is_empty() and atlas._near_gate.is_empty(), "old gate survived a room change")
+	atlas._register_mouth(place, gate)
 	atlas._near_gate = atlas._mouth_at(place)
 	var follow := InputEventJoypadButton.new()
 	follow.button_index = JOY_BUTTON_X
@@ -379,19 +395,20 @@ func _check_hidden_entrance(map) -> void:
 	get_viewport().push_input(follow)
 	_expect(atlas.is_open() and atlas.get_selected_room_id() == secret and atlas._arrival == edge.passage_peer,
 		"X follows the paired mouth without closing the map")
-	_check_mouth_bindings(atlas, host, secret, place)
+	_check_mouth_bindings(atlas, host, secret, place, gate)
 	await _pad(JOY_BUTTON_B)
 	_expect(not atlas.is_open(), "B still exits the chart")
 	KeybindManager.reset_to_default()
 	SnowOathManager.set_loadout(["return_edge"])
 
-func _check_mouth_bindings(atlas: FullMap, host: String, secret: String, place: Vector2) -> void:
+func _check_mouth_bindings(atlas: FullMap, host: String, secret: String, place: Vector2, gate: Dictionary) -> void:
 	var rt := InputEventJoypadMotion.new()
 	rt.axis = JOY_AXIS_TRIGGER_RIGHT
 	rt.axis_value = 0.95
 	KeybindManager.set_primary_event("attack", rt)
 	for n in 2:
 		atlas.select_room(host)
+		atlas._register_mouth(place, gate)
 		atlas._near_gate = atlas._mouth_at(place)
 		get_viewport().push_input(rt.duplicate())
 		_expect(atlas.get_selected_room_id() == (secret if n == 0 else host), "one crossing per squeeze")
@@ -405,6 +422,7 @@ func _check_mouth_bindings(atlas: FullMap, host: String, secret: String, place: 
 		x.pressed = true
 		KeybindManager.set_primary_event(action, x)
 		atlas.select_room(host)
+		atlas._register_mouth(place, gate)
 		atlas._near_gate = atlas._mouth_at(place)
 		get_viewport().push_input(x)
 		_expect(atlas.get_selected_room_id() == secret and KeybindManager.get_prompt_text(atlas._mouth_action()) == "X",
@@ -414,8 +432,17 @@ func _check_mouth_bindings(atlas: FullMap, host: String, secret: String, place: 
 		if action != "interact": KeybindManager.reset_to_default()
 	# With Attack now on B the next press must still return to the slope.
 	atlas.select_room(host)
+	atlas._register_mouth(place, gate)
 	atlas._near_gate = atlas._mouth_at(place)
 
+
+func _map_button(atlas: FullMap, point: Vector2, down: bool, canceled := false) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = down
+	event.canceled = canceled
+	event.position = point
+	atlas._on_map_canvas_input(event)
 
 func _pin_click(atlas, twice: bool) -> void:
 	for down in [true, false]:
