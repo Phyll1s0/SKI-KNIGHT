@@ -313,6 +313,8 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 			"work/%s_0:12:17" % post.service:true, "work/%s:999999999999999999999999:5" % post.service:true}
 	_expect(chart.known(id)[0].waiting and not chart.known(id)[0].has("icon") and not chart.center(id).is_finite(),
 			id + " sent the skier to an empty rack before visiting the work site")
+	if id != "heel_brake":
+		_expect("寄件架" in Ink.caption(chart.known(id)[0]), id + " lost bearing before finding the work")
 	GameManager.sighted_places[scene] = seen
 	if id == "heel_brake":
 		var slip := chart.known(id)[0]
@@ -329,6 +331,8 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 	_expect(GameManager.current_room_id == id, id + " wrong room on return")
 	var pending := chart.known(id)[0]
 	_expect(not pending.done and pending.waiting and pending.targets.size() == targets.size(), id + " lost receipt")
+	_expect("寄件架" not in Ink.caption(pending) and Ink.caption(pending).length() <= 10,
+			id + " repeated the directions at a marked work site")
 	match id:
 		"lamp_oil", "signal_hill":
 			var fixture: Sprite2D = map.active.marks[post.service].main
@@ -375,7 +379,14 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 		_expect(parcel.visible and absf(parcel.position.x + 127.0 - targets[1].x) < 1.0,
 				"the tag still hangs at a completed flag")
 		_expect(remaining.targets.size() == 1 and "1面旗" in Ink.caption(remaining)
-				and chart.center(id) == remaining.targets[0], "two flags still marked")
+				and chart.center(id) == remaining.targets[0] and "从左侧" in Ink.caption(remaining),
+				"missed the eastbound downhill post")
+		GameManager.set_story_flag("cross_slope_0", false)
+		_expect("2面旗" in Ink.caption(chart.known(id)[0]), "wrong partial flag count")
+		GameManager.set_story_flag("cross_slope_1")
+		remaining = chart.known(id)[0]
+		_expect(remaining.targets.size() == 1 and "从右侧" in Ink.caption(remaining)
+				and remaining.targets[0] == (room.origin + targets[0]).floor(), "missed the westbound return")
 	# A service can also be completed before the parcel. Neither state
 	# should mark the work sent until both flags are present.
 	GameManager.set_story_flag(post.part, false)
