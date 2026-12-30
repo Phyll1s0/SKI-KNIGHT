@@ -16,6 +16,7 @@ var main: Sprite2D
 var fitting: Sprite2D
 var glass: Sprite2D
 var sack: Sprite2D
+var sack_stops := {}
 var haul: Line2D
 var lowering: Tween
 var taken := false
@@ -139,6 +140,18 @@ func _lower_wheel(progress: float) -> void:
 			shaft, main.position + Vector2.UP * 35])
 
 
+# Use the same ordered stamps as the receipt. A skier can cross
+# any two flags, collect the pennant later, then reload on the ridge.
+func place_sack() -> void:
+	sack.hide()
+	if taken and not GameManager.has_story_flag(data.parcel.service):
+		for key: String in sack_stops:
+			if not GameManager.has_story_flag(key):
+				sack.position = sack_stops[key]
+				sack.show()
+				break
+
+
 func _changed(flag: String, active: bool) -> void:
 	if flag == data.flag:
 		taken = active
@@ -149,8 +162,8 @@ func _changed(flag: String, active: bool) -> void:
 			lowering.tween_method(_lower_wheel, 0.0, 1.0, 1.1)
 		else:
 			_lower_wheel(0.0)
-	if is_instance_valid(sack) and flag in [data.flag, data.parcel.service]:
-		sack.visible = taken and not GameManager.has_story_flag(data.parcel.service)
+	if is_instance_valid(sack) and (flag in sack_stops or flag in [data.flag, data.parcel.service]):
+		place_sack()
 		if taken and flag == data.parcel.service and active:
 			var hud := get_tree().current_scene.get_node_or_null("HUD")
 			if hud:

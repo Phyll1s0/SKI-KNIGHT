@@ -4,6 +4,7 @@ extends "res://tests/SpineWeaveAudit.gd"
 # keep chart ink, physical contacts and job flags independent, as on a reload.
 const Chart := preload("res://scripts/ui/PrintChart.gd")
 const Ink := Chart.Parcel
+const Pennant := preload("res://scripts/systems/CoursePennant.gd")
 const FRAME := Rect2(-800, -300, 1600, 600)
 var ledges := 0
 var bends := 0
@@ -79,12 +80,65 @@ func _run() -> void:
 			sent += 1
 	_expect(sent == 2, "skipped a rolling drop")
 	_hold([])
+	SaveSystem.apply_progress(clean.duplicate(true))
+	await _race()
+	_hold([])
 	_expect(ledges == 19 and knots == 19 and bends == 29 and stations == 5 and marks == 7, "incomplete parcel map coverage")
 	for problem in failures:
 		push_error(problem)
 	if failures.is_empty():
 		print("PARCEL_MAP_AUDIT_OK ledges=", ledges, " switchbacks=", bends, " racks=", stations, " jobs=", marks, " knots=", knots, " drum_runs=", sent)
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+
+# The last ridge needs a return through the first flag. The other two
+# posts must accept a fast downhill run, including the colour of the
+# cloth before contact. The parcel goes with the remaining work.
+func _race() -> void:
+	label = "fire_slope fast return"
+	SkillManager.unlock(SkillManager.Skill.PARALLEL_SKIING)
+	EquipmentManager.equip(EquipmentManager.Slot.SNOWBOARD, 1)
+	SkillManager.unlock(SkillManager.Skill.CARVING)
+	GameManager.set_story_flag("sled_flag")
+	var room: Dictionary = preload("res://scripts/patrol/LuneBook.gd").new().routes.fire_slope
+	var start: float = room.sections[2].start + 20
+	if not await _camp("MoonTraverse", room, start):
+		return
+	var hill = rider.get_parent().active
+	var gates: Array = hill.activities.filter(func(a): return a.get("signal_id", "") == "cross_slope")
+	var open := {}
+	_hold([KEY_D])
+	for tick in 630:
+		await _frames(1)
+		for gate in gates:
+			var ahead: float = gate.pos.x - rider.position.x
+			if ahead > 100 and ahead < 260 and rider.velocity.x > 830 and gate.obj.trim == Pennant.Trim.OPEN:
+				open[gate.stamp] = true
+		if GameManager.has_story_flag("cross_slope_2"):
+			break
+	_expect(open.has("cross_slope_1") and open.has("cross_slope_2"), "good speed showed a red flag")
+	_expect(gates.size() == 3 and gates[1].down and gates[2].down and not gates[0].down
+			and hill.marks.sled_flag.sack.visible, "wrong pending return flag")
+	# Come back through the same lower ridge after restoring a partial
+	# delivery. The first flag is uphill from the original approach.
+	_hold([])
+	var saved := SaveSystem.read_slot(SaveSystem.active_slot)
+	SaveSystem.apply_progress(saved, true)
+	if not await _camp("MoonTraverse", room, room.sections[2].start + room.sections[2].length - 80):
+		return
+	hill = rider.get_parent().active
+	var sack: Sprite2D = hill.marks.sled_flag.sack
+	var first: Vector2 = hill.book.flag_positions(room, 2)[0]
+	_expect(sack.visible and absf(first.x - sack.position.x - 127) < 1.0
+			and not GameManager.has_story_flag("cross_slope_0")
+			and GameManager.has_story_flag("cross_slope_1") and GameManager.has_story_flag("cross_slope_2"),
+			"wrong flag after restoring downhill pass")
+	var guide := Guide.new()
+	guide.attach(self, false)
+	await guide.coast(start)
+	var flags: Dictionary = SaveSystem.read_slot(SaveSystem.active_slot).get("story_flags", {})
+	_expect(not guide.failed and flags.get("cross_slope", false)
+			and not hill.marks.sled_flag.sack.visible, "return pass did not send the flag")
 
 
 func _check_bank(book: Book, room: Dictionary) -> void:
@@ -314,6 +368,9 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 		for n in [2, 0]:
 			GameManager.set_story_flag("cross_slope_" + str(n))
 		var remaining := chart.known(id)[0]
+		var parcel: Sprite2D = map.active.marks[post.part].sack
+		_expect(parcel.visible and absf(parcel.position.x + 127.0 - targets[1].x) < 1.0,
+				"the tag still hangs at a completed flag")
 		_expect(remaining.targets.size() == 1 and "1面旗" in Ink.caption(remaining)
 				and chart.center(id) == remaining.targets[0], "two flags still marked")
 	# A service can also be completed before the parcel. Neither state

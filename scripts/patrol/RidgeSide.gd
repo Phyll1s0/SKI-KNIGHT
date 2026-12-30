@@ -1059,9 +1059,12 @@ func _physics_process(dt: float) -> void:
 			continue
 		if check.kind == "flag":
 			if check.get("down",false): continue
-			if absf(delta.x) > 67:
-				check.obj.guide(speed, check.speed, 810)
-			if absf(check.last) < 45 and delta.x * check.last <= 0 and delta.y < 102 and delta.y > 0:
+			# These posts only require a minimum speed. Keep the cloth
+			# responsive through the approach, even on the fastest board.
+			if absf(delta.x) > 67 or delta.x * rider.velocity.x > 0:
+				check.obj.guide(speed, check.speed, INF)
+			if check.last != 0 and absf(check.last) < 45 and absf(delta.x) < 45 \
+					and delta.x * check.last <= 0 and delta.y < 102 and delta.y > 0:
 				var fast: bool = speed >= check.speed
 				check.obj.cross_gate(fast)
 				if fast:

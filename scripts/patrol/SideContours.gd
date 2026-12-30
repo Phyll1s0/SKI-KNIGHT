@@ -358,22 +358,24 @@ static func _fit_parcel(wing, post: Dictionary) -> void:
 	wing.marks[post.part] = bench
 	# Hang a cloth tag at the matching service only after the bundle
 	# reaches it. The tag leaves as soon as that service is running.
-	var spot := Vector2.INF
+	var stations := {}
 	var station = wing.marks.get(post.service)
 	if is_instance_valid(station):
-		spot = station.position
+		stations[post.service] = station.position
 	else:
 		for mark in wing.activities:
 			if mark.get("signal_id", "") == post.service:
-				spot = mark.pos
-				break
-	if spot != Vector2.INF:
+				stations[mark.stamp] = mark.pos
+	for key: String in stations:
+		var spot: Vector2 = stations[key]
 		var snow: PackedVector2Array = wing._support(spot)
 		var offset := 127.0 if post.service == "cross_slope" else 97.0
 		var foot := Land.foot(snow, clampf(spot.x - offset, snow[0].x + 24, snow[-1].x - 24))
-		bench.sack = Goods.at(wing, Goods.BAG, foot + Vector2.DOWN * 3, 42, -1)
+		bench.sack_stops[key] = foot + Vector2.DOWN * 3
+	if not stations.is_empty():
+		bench.sack = Goods.at(wing, Goods.BAG, Vector2.ZERO, 42, -1)
 		bench.sack.name = "WaitingParcel"
-		bench.sack.visible = bench.taken and not GameManager.has_story_flag(post.service)
+		bench.place_sack()
 
 
 # The letter at Star Station mentions a child's little skid marks.
