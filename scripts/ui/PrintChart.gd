@@ -2,6 +2,7 @@ extends RefCounted
 
 # A print has two independent impressions. The plate may have been found
 # in a different room, so it is never evidence of a visit to either end.
+const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 const Print := preload("res://scripts/patrol/Afterlight.gd")
 const Art := Print.Art
 const Goods := Print.Goods
@@ -50,29 +51,21 @@ func collect(map: Node) -> void:
 				"node":"PrintTool" if tool else "PrintFind", "pair":key,
 				"flag":flag, "stamp":"print/" + flag})
 		_sites[room.id] = sites
-		_trace_runs(room, plan.runs)
 	for room in map.book.routes.values():
 		if room.has("parcel"):
 			var slip := Parcel.site(room, map.book)
 			_register(slip)
 			if slip.has("cart"):
 				_register(slip.cart)
-			_trace_runs(room, room.parcel.runs)
 		elif room.has("fold"):
-			_trace_runs(room, room.fold.runs)
 			var bed := Yard.footing(room.fold)
 			if not bed.is_empty():
 				var toe: Vector2 = room.origin + Yard.Land.foot(bed, room.fold.bearing)
 				_yards[room.id] = {"tile":room.fold.tile, "toe":toe, "bed":bed,
 					"stamp":"yard/%s:%d:%d" % [room.id, floori(toe.x), floori(toe.y)]}
-		elif room.has("switchback"):
-			var turn: Dictionary = room.switchback
-			var runs := []
-			for edge: PackedVector2Array in [turn.near, turn.middle, turn.far, turn.recovery]:
-				if edge.is_empty() or edge in runs:
-					continue
-				runs.append(edge)
-			_trace_runs(room, runs)
+		var tiers := Yard.Land.tiers(room)
+		if not tiers.is_empty():
+			_trace_runs(room, tiers)
 		Fitting.route_stops(room, _sites)
 
 
@@ -137,7 +130,14 @@ func _trace_runs(room: Dictionary, runs: Array) -> void:
 		for k in range(1, line.size()):
 			rows.append([line[k - 1], line[k], false])
 		survey.runs[room.id] = rows
-		rails.append({"survey":survey, "left":line[0].x, "right":line[-1].x})
+		var tile := -1
+		for deck: Dictionary in room.decks:
+			if deck.surface == run:
+				tile = deck.tile
+				break
+		var width := line[-1].x - line[0].x
+		var span := width / maxi(1, ceili(width / Span.BAY_WIDTH))
+		rails.append({"survey":survey, "left":line[0].x, "right":line[-1].x, "tile":tile, "span":span})
 	_layers[room.id] = rails
 
 
@@ -249,9 +249,19 @@ func is_target(id: String, point: Vector2) -> bool:
 	return false
 
 
+# Keep a lone stamp as a landmark on the way back from a gate.
+# Once both ends are known, leave finished impressions to the album
+# and the overview. Never point to the location of an unseen partner.
+func directions(id: String) -> Array[Dictionary]:
+	var sites := known(id)
+	if sites.size() < 2:
+		return sites
+	return sites.filter(func(site): return not site.has("pair") or not site.done)
+
+
 func add_markers(markers: Array[Dictionary], id: String, offset: Vector2, scale: float,
 		plot: Rect2, small: bool, focus := Vector2.INF) -> void:
-	for site in known(id):
+	for site in directions(id):
 		for point in _points(site):
 			var toe := offset + point * scale
 			if not plot.has_point(toe):
@@ -279,11 +289,85 @@ func layers(id: String, boot: Vector2, offset: Vector2, scale: float, clip: Rect
 	for rail in _layers[id]:
 		if offset.x + rail.left * scale > clip.end.x or offset.x + rail.right * scale < clip.position.x:
 			continue
-		strokes.append_array(Profile.collect(rail.survey, offset, scale, clip, _scene, id))
+		for line in Profile.collect(rail.survey, offset, scale, clip, _scene, id):
+			strokes.append(line)
+			lines.append({"stroke":line, "tile":rail.tile,
+					"left":offset.x + rail.left * scale, "span":rail.span * scale})
 	var active := Profile.supporting_run(strokes, foot, scale)
-	for line in strokes:
-		lines.append({"stroke":line, "active":line == active})
+	for tier in lines:
+		tier.active = tier.stroke == active
 	return lines
+
+
+# Balance the visible climb around the rider, including a valley floor
+# below the shelves. Keep this shift in world units across zoom steps.
+func elevation(id: String, runs: Array, center: Vector2, extent: Vector2) -> float:
+	if not _layers.has(id):
+		return center.y
+	var reach := Rect2(center - extent * 0.5, extent)
+	var top := center.y
+	var low := center.y
+	for run in runs:
+		if run[2]:
+			continue
+		var span := Survey.clip_interval(run[0], run[1], reach)
+		if span.x >= span.y:
+			continue
+		var a := lerpf(run[0].y, run[1].y, span.x)
+		var b := lerpf(run[0].y, run[1].y, span.y)
+		top = minf(top, minf(a, b))
+		low = maxf(low, maxf(a, b))
+	return move_toward(center.y, (top + low) * 0.5, extent.y * 0.15)
+
+
+# Sample the same bays as the bridge in the world. Only paint a thin
+# strip below each surveyed segment. Holes and unseen banks stay open.
+static func _illustrate(canvas: Control, tier: Dictionary, clip: Rect2, scale: float) -> void:
+	var tile: int = tier.tile
+	if tile < 0 or tier.span <= 0.0 or scale <= 0.2:
+		return
+	var line: PackedVector2Array = tier.stroke
+	var origin: float = tier.left
+	var span: float = tier.span
+	var depth := minf(54.0 * scale, 39.0)
+	var texture: Texture2D = Span.SOURCES[tile]
+	var cut: Rect2 = Span.TILES[tile]
+	var margin: float = Span.MORTAR[tile] * cut.size.x
+	cut.position.x += margin
+	cut.size.x -= margin * 2.0
+	cut.position.y += cut.size.y * 0.05
+	cut.size.y *= 0.34
+	var tint := Color(0.77, 0.86, 0.98, 0.94 * smoothstep(0.2, 0.28, scale))
+	var fade := Color(0.45, 0.59, 0.76, 0.0)
+	var colors := PackedColorArray([tint, tint, fade, fade])
+	var size := texture.get_size()
+	var top := Vector2.DOWN * 5.0
+	var foot := Vector2.DOWN * depth
+	var down := Vector2.DOWN * cut.size.y
+	for i in range(1, line.size()):
+		var a := line[i - 1]
+		var b := line[i]
+		if b.x <= a.x or minf(a.y, b.y) > clip.end.y - top.y:
+			continue
+		var left := (a.x - origin) / span
+		var right := (b.x - origin) / span
+		for bay in range(floori(left), ceili(right)):
+			var u := maxf(left, bay)
+			var v := minf(right, bay + 1)
+			if (v - u) * span < 0.02:
+				continue
+			var p := a.lerp(b, inverse_lerp(left, right, u))
+			var q := a.lerp(b, inverse_lerp(left, right, v))
+			var shape := PackedVector2Array([p + top, q + top, q + foot, p + foot])
+			u -= bay
+			v -= bay
+			if bay % 2 == 1 and not Span.COLUMNS.has(tile):
+				u = 1.0 - u
+				v = 1.0 - v
+			var start := cut.position + Vector2.RIGHT * u * cut.size.x
+			var end := cut.position + Vector2.RIGHT * v * cut.size.x
+			var uv := PackedVector2Array([start / size, end / size, (end + down) / size, (start + down) / size])
+			canvas.draw_polygon(shape, colors, uv, texture)
 
 
 func trace(canvas: Control, id: String, boot: Vector2, offset: Vector2, scale: float,
@@ -295,6 +379,8 @@ func trace(canvas: Control, id: String, boot: Vector2, offset: Vector2, scale: f
 		var length := line[-1].x - line[0].x
 		if length < (3 if small else 9):
 			continue
+		if not small:
+			_illustrate(canvas, tier, clip, scale)
 		var color := Gold if tier.active else Water
 		var width := (2.8 if tier.active else 1.6) if small else (4.2 if tier.active else 2.6)
 		canvas.draw_polyline(Profile.curved(line, 5 if small else 15), color, width, true)
@@ -410,14 +496,16 @@ static func leader(canvas: Control, mark: Dictionary, small: bool) -> void:
 func caption(canvas: Control, font: Font, id: String, start: Vector2) -> Array[Dictionary]:
 	const SIZE := 22
 	var links: Array[Dictionary] = []
-	for site in known(id):
+	for site in directions(id):
+		if site.has("pair") and site.done:
+			continue
 		var title: String
 		if site.has("part") or site.has("transfer"):
 			title = site.label
 		elif site.has("parcel"):
 			title = Parcel.caption(site)
 		else:
-			title = Print.JOBS[site.index].work if site.tool else Art.TITLES[site.index]
+			title = Print.JOBS[site.index].work if site.tool else Print.JOBS[site.index].find
 		symbol(canvas, site, start + Vector2(16, -8), 32.0)
 		var at := start + Vector2(40, 0)
 		canvas.draw_string_outline(font, at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, 5, Paper)

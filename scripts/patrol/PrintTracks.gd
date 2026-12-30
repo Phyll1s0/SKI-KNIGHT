@@ -14,6 +14,7 @@ const FACETS := [Color("#ffc989"), Color("#bff6ff"), Color("#cee5fb"),
 		Color("#ffd078"), Color("#faeaff")]
 
 var marks: Array[Dictionary] = []
+var _return: Array[Dictionary] = []
 var act: int
 var flag: String
 var service := ""
@@ -55,7 +56,7 @@ func _parcel(room: Dictionary) -> void:
 		var drop := drum and i > 0
 		var way: int = site.ways[order[i - 1] if drop else target]
 		var start := Land.foot(source, at - (way * 62 if drop else 0))
-		_add(source, start, way, target, drop)
+		marks.append(_mark(source, start, way, target, drop))
 		if post.get("short", -1) == target:
 			marks.back().short = true
 		source = site.runs[target]
@@ -66,11 +67,11 @@ func _survey(room: Dictionary) -> void:
 	var plan: Dictionary = Slopes.PLANS[room.id]
 	var site: Dictionary = room.exposure
 	if plan.has("bridge"):
-		_add(room.ground, site.entry, -1, -1)
+		marks.append(_mark(room.ground, site.entry, -1, -1))
 		var bridge: PackedVector2Array = site.banks[0]
-		_add(bridge, Land.foot(bridge, plan.bridge), plan.ways[0], 0)
+		marks.append(_mark(bridge, Land.foot(bridge, plan.bridge), plan.ways[0], 0))
 	else:
-		_add(room.ground, site.entry, plan.ways[0], 0)
+		marks.append(_mark(room.ground, site.entry, plan.ways[0], 0))
 	var past_tool := false
 	for i in plan.turns.size():
 		var turn: Array = plan.turns[i]
@@ -79,13 +80,27 @@ func _survey(room: Dictionary) -> void:
 		var drop: bool = turn.size() > 2 and turn[2]
 		var way: int = plan.ways[current if drop else next]
 		past_tool = past_tool or current == plan.anchor[0]
-		_add(site.runs[current], site.turns[i], way, next, drop, past_tool)
+		marks.append(_mark(site.runs[current], site.turns[i], way, next, drop, past_tool))
+	# After a find-first visit the next turn is on the find's own
+	# shelf. Keep the approach from below for skiers who fell off.
+	_return = marks.filter(func(m): return not m.past_tool)
+	var edge: PackedVector2Array = site.runs[plan.seat[0]]
+	for leg: Array in plan.back:
+		var way: int = leg[1]
+		var drop := leg.size() == 2
+		var x: float = edge[-1 if way > 0 else 0].x - way * 62 if drop else leg[2]
+		_return.append(_mark(edge, Land.foot(edge, x), way, leg[0], drop))
+		edge = site.runs[leg[0]]
 
 
-func _add(edge: PackedVector2Array, point: Vector2, way: int, target: int,
-		drop := false, past_tool := false) -> void:
-	marks.append({"edge":edge, "point":point, "way":way, "target":target,
-			"drop":drop, "past_tool":past_tool})
+func _mark(edge: PackedVector2Array, point: Vector2, way: int, target: int,
+		drop := false, past_tool := false) -> Dictionary:
+	return {"edge":edge, "point":point, "way":way, "target":target,
+			"drop":drop, "past_tool":past_tool}
+
+
+func visible_marks() -> Array[Dictionary]:
+	return _return if found and not fixed and service.is_empty() else marks
 
 
 func _ready() -> void:
@@ -123,7 +138,7 @@ func highlighted(mark: Dictionary) -> bool:
 
 
 func _draw() -> void:
-	for mark in marks:
+	for mark in visible_marks():
 		var edge: PackedVector2Array = mark.edge
 		var way: int = mark.way
 		var start: Vector2 = mark.point
@@ -133,7 +148,7 @@ func _draw() -> void:
 		_cuts(edge, start, rim, way, bright)
 		# Leave the scratches in the snow, without guiding a return
 		# trip up to an empty rack.
-		if found and not service.is_empty():
+		if found and (fixed or not service.is_empty()):
 			continue
 		draw_set_transform(start, 0, Vector2(way, 1))
 		_pin(bright)
@@ -234,9 +249,6 @@ func _spill(bright: bool) -> void:
 func _ribbon(edge: PackedVector2Array, seam: PackedVector2Array, bright: bool) -> void:
 	var ink := Color("#532336")
 	var cloth := Color("#be4336")
-	if fixed and found:
-		cloth = Color("#6c6477")
-		ink = Color("#30384b")
 	if bright:
 		cloth = Color("#ed792c")
 	draw_colored_polygon(edge, cloth)

@@ -622,20 +622,25 @@ func _survey_view(center: Vector2, zoom: float) -> Transform2D:
 	if _active_filter == MapFilter.ALL and _has_player and _selected_room_id == _home \
 			and not _arrival.is_finite() and _heading_for.is_empty() and _step.is_empty() \
 			and not _home.is_empty() and GameManager.chart_has_room(_scene_path, _home):
+		var surveyed := _survey.inked_runs(_scene_path, _home)
 		if not GameManager.charted_tracks[_scene_path][_home].has("*"):
 			var reach := Vector2(420, 1)
-			for run in _survey.inked_runs(_scene_path, _home):
+			for run in surveyed:
 				if not run[2]:
 					reach = reach.max((run[0] - center).abs()).max((run[1] - center).abs())
 			base = maxf(base, minf(size.x * 0.43 / reach.x, size.y * 0.38 / reach.y))
 		# A ride can end in a different room. Leave both known stops in
 		# frame at the normal zoom without fitting distant machinery.
 		var boot := _player_position + Vector2.DOWN * 24
+		var riding := false
 		for line in _survey.known_winches(_scene_path, _home):
 			var near := Geometry2D.get_closest_point_to_segment(boot, line[0], line[1])
 			if near.distance_to(boot) < 180:
+				riding = true
 				var arm := (line[0] - center).abs().max((line[1] - center).abs()).max(Vector2.ONE)
 				base = minf(base, minf(size.x * 0.43 / arm.x, size.y * 0.38 / arm.y))
+		if not riding:
+			center.y = _prints.elevation(_home, surveyed, center, size / base)
 	var scale := base * maxf(zoom / SURVEY_ZOOM, 1.0)
 	if _local_job():
 		var boot := _player_position + Vector2.DOWN * 24
