@@ -48,11 +48,11 @@ cd SKI-KNIGHT
 godot --editor --path .
 ```
 
-After import, `godot --path .` launches the game directly. The interface is in Simplified Chinese. Pick an empty save slot to start, then follow the path from the cabin into the village.
+After import, `godot --path .` launches the game directly. The interface is in Simplified Chinese. Choose **开始游戏** (Start) to open the five-slot journey book. Choose an empty **新旅程** slot to start in the cabin or select a saved journey to resume at its checkpoint.
 
 ## Controls
 
-Steer with `A` and `D`, brake with `S`, jump with `Space`, swing with `J` and interact with `F`. Rest at a camp to heal and save. Selecting an empty slot starts a journey immediately. For an occupied slot, choose **Continue** to resume.
+Steer with `A` and `D`, brake with `S`, jump with `Space`, swing with `J` and interact with `F`. Rest at a camp to heal and save. To start over in an occupied slot, select **重新开始** under its preview. The confirmation defaults to **保留存档** (Keep).
 
 <details>
 <summary>Keyboard and controller bindings</summary>
@@ -356,6 +356,7 @@ python3 tools/verify_campaign.py                   # All scenes and input, route
 <details>
 <summary>What the campaign suites exercise</summary>
 
+- **Title and saves.** [TitleNavigationAudit](tests/TitleNavigationAudit.gd) exercises the title, journey book and corner controls with keyboard, mouse and simulated gamepad input. [CampaignLifecycleAudit](tests/CampaignLifecycleAudit.gd) checks interrupted restarts, changes while the book is open and resuming after the ending.
 - **Switchbacks and the village album.** [PrintSlopeAudit](tests/PrintSlopeAudit.gd) skis the five routes with two sets of gear. [OutcropAudit](tests/OutcropAudit.gd) checks the rock below the snow. [AfterlightAudit](tests/AfterlightAudit.gd) exercises both interaction orders with keyboard and simulated controller input. [AfterlightAlbumAudit](tests/AfterlightAlbumAudit.gd) checks all 1,024 combinations of plates and keepsakes. It also checks that closing the album after a controller remap leaves the rider at rest.
 - **Returning by a different route.** [PrintCircuitAudit](tests/PrintCircuitAudit.gd) enters through the actual doors and skis back out. [IceReadAudit](tests/IceReadAudit.gd) and [MoonFanAudit](tests/MoonFanAudit.gd) cover the glacial crossings and summit landings. [PrintMapAudit](tests/PrintMapAudit.gd) checks that unexplored layers stay hidden. [PlateRibbonAudit](tests/PlateRibbonAudit.gd) and [VillageEchoesAudit](tests/VillageEchoesAudit.gd) follow the same discoveries into the journal and village.
 - **Reading the clocks.** Journey logs report elapsed, playable and moving or combat time. They help compare routes between builds. A shorter run can pass. The optional new-save playtest report records the player's actual level and purchases at the time of the snapshot.
