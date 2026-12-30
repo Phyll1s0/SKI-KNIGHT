@@ -331,7 +331,10 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 	_expect(not pending.done and pending.waiting and pending.targets.size() == targets.size(), id + " lost receipt")
 	match id:
 		"lamp_oil", "signal_hill":
-			_expect(pending.icon.region == Ink.Goods.DETAIL[Ink.Goods.LAMP], id + " missing lamp")
+			var fixture: Sprite2D = map.active.marks[post.service].main
+			_expect(pending.icon.region == fixture.region_rect and pending.icon.atlas == fixture.texture,
+					id + " map mismatches the work site")
+			_hearth(map, post, false)
 		"cloud_spokes":
 			_expect(pending.icon.region == Ink.Goods.DETAIL[Ink.Goods.FAN]
 					and pending.icon.atlas == Ink.Goods.WIND, "missing fan")
@@ -377,6 +380,8 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 	# should mark the work sent until both flags are present.
 	GameManager.set_story_flag(post.part, false)
 	GameManager.set_story_flag(post.service)
+	if id in ["lamp_oil", "signal_hill"]:
+		_hearth(map, post, true)
 	var early := chart.known(id)[0]
 	_expect(not early.done and not early.waiting and chart.center(id) == at, id + " sent without item")
 	GameManager.set_story_flag(post.part)
@@ -388,6 +393,21 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 	_expect(sent.targets.is_empty() and empty.is_empty() and not chart.center(id).is_finite(),
 			id + " an empty shelf stayed marked after delivery")
 	stations += 1
+
+
+func _hearth(map, post: Dictionary, lit: bool) -> void:
+	var station = map.active.marks[post.service]
+	var fixture: Sprite2D = station.main
+	var reflection := station.get_node_or_null("ReflectedLight") as PointLight2D
+	_expect(reflection and reflection.enabled == lit and (fixture.material == null) == lit,
+			label + " light does not follow service")
+	if post.service == "coals_glow":
+		var flame := fixture.get_node_or_null("Flame") as Sprite2D
+		_expect(flame and flame.visible == lit, label + " wrong fire in bowl")
+	else:
+		var rack = map.active.marks[post.part]
+		_expect(fixture.region_rect == Ink.Goods.DETAIL[Ink.Goods.LAMP]
+				and rack.main.material != null, label + " empty lamp already burning")
 
 
 func _frame_return(map, room: Dictionary, target: Vector2) -> void:

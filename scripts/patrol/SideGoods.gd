@@ -1,5 +1,7 @@
 extends RefCounted
 
+# These light relays burn on an open grate. Other LAMP stops use glass.
+const BRAZIERS := ["coals_glow", "cove_warm", "winter_wax"]
 const IMAGE := preload("res://assets/generated/foregrounds/expedition_goods.webp")
 const WIND := preload("res://assets/generated/foregrounds/windworks.webp")
 enum {BOX, BAG, SAP, BANNER, BUOY, SLUICE, HOUR, LAMP, SAIL, LOOM, KITE, ORGAN, CART, GONG, SCOPE, MOON, FAN, MAST, SPOOL, SHUTTLE, FLIER, FIRE, PRISM, REEL, GEAR, SUN, PIPE, LENS, LETTERS, QUILT, PENNANT, SPYGLASS}

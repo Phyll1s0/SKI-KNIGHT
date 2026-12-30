@@ -7,6 +7,7 @@ const Valve := preload("res://scripts/patrol/RimeValve.gd")
 const Instrument := preload("res://scripts/patrol/TrailInstrument.gd")
 const Timber := preload("res://scripts/patrol/Timber.gd")
 const Relics := preload("res://scripts/systems/TrailRelics.gd")
+const Lantern := preload("res://scripts/systems/PassLantern.gd")
 const Gear := preload("res://scripts/systems/TrailHardware.gd")
 
 var rider: CharacterBody2D
@@ -15,6 +16,8 @@ var place: String
 var main: Sprite2D
 var fitting: Sprite2D
 var glass: Sprite2D
+var flame: Gear
+var reflection: PointLight2D
 var sack: Sprite2D
 var sack_stops := {}
 var haul: Line2D
@@ -38,11 +41,17 @@ func _ready() -> void:
 			if data.object == Objects.ORGAN:
 				main = Console.new()
 				add_child(main)
+			elif data.flag in Objects.BRAZIERS:
+				main = _mount(Gear.Part.BRAZIER)
+				flame = Gear.new()
+				flame.mount_flame(main)
 			elif Instrument.accepts(data.flag):
 				main = Instrument.new()
 				add_child(main)
 			else:
 				main = Objects.at(self,data.object,Vector2.DOWN*Objects.bury(data.object))
+			if data.object == Objects.LAMP and not data.has("parcel"):
+				reflection = Lantern.spill(self, Vector2.UP * 26, Vector2(222, 152), Lantern.AMBER, 0.50)
 			if data.has("glass"):
 				main.flip_h = data.get("turn", false)
 				glass = Objects.at(self, data.glass, Vector2.ZERO, 24)
@@ -190,7 +199,16 @@ func _apply() -> void:
 			main.modulate = Color("#ffe6b9")
 			if data.object == Objects.SAIL: Objects.turn(main, data.flag == "east_wheel")
 			if data.has("dispatch") or data.get("take",false): main.hide()
+		if reflection:
+			reflection.enabled = taken
+			if flame:
+				flame.visible = taken
+			else:
+				Gear.glass(main, taken)
 		if data.has("parcel"):
+			# The empty lantern on the rack is never the working light.
+			if data.object == Objects.LAMP:
+				Gear.glass(main, false)
 			main.visible = not taken
 			if haul: haul.visible = not taken
 	if fitting:

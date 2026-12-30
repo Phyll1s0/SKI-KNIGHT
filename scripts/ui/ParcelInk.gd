@@ -4,6 +4,7 @@ extends RefCounted
 # the work can be several hills apart. Neither one discovers the other.
 const Book := preload("res://scripts/patrol/PassBook.gd")
 const Goods := preload("res://scripts/patrol/SideGoods.gd")
+const Gear := preload("res://scripts/systems/TrailHardware.gd")
 const Yard := preload("res://scripts/patrol/SpurLandmark.gd")
 const LABELS := {
 	"sled_lantern": "小灯", "sled_float": "浮圈", "sled_kite": "纸鸢",
@@ -18,6 +19,9 @@ static func _fixture(stop: Dictionary) -> AtlasTexture:
 	if stop.kind == "scale":
 		icon.atlas = Yard.YARDS[floori(Yard.SCALE / 6.0)]
 		icon.region = Yard.region(Yard.SCALE)
+	elif stop.flag in Goods.BRAZIERS:
+		icon.atlas = load(Gear.HARDWARE)
+		icon.region = Gear.REGIONS[Gear.Part.BRAZIER]
 	else:
 		var piece: int = Goods.FAN if stop.object == Goods.SAIL else stop.object
 		icon.atlas = Goods.WIND if piece >= Goods.FAN else Goods.IMAGE

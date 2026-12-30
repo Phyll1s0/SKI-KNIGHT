@@ -126,16 +126,7 @@ func _build_visual() -> void:
 	add_child(_visual_root)
 	if visual_style == 1:
 		_flame = Hardware.new()
-		_flame.name = "Flame"
-		_flame.part = Hardware.Part.FLAME
-		_visual_root.add_child(_flame)
-		# Register the base at the coal line in the bowl's source image.
-		_flame.position = Vector2(0, -150)
-		_flame.scale /= _visual_root.scale
-		var size := _flame.scale
-		var flicker := _flame.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
-		flicker.tween_property(_flame, "scale", size * Vector2(0.91, 1.12), 0.31)
-		flicker.tween_property(_flame, "scale", size, 0.47)
+		_flame.mount_flame(_visual_root)
 
 
 func _add_lantern_reflection() -> void:
