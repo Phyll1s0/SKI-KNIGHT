@@ -2,7 +2,7 @@ extends "res://scripts/systems/PlatePass.gd"
 
 # The route is continuous across galleries. The rail, snow skin, piers and map
 # use the same surveyed coordinates, including sloped upper landings.
-const BAY_WIDTH := 750.0
+const BAY_WIDTH := Span.BAY_WIDTH
 const PARTS := preload("res://assets/generated/foregrounds/survey_stations.webp")
 const HOIST := preload("res://scenes/systems/CableCar.tscn")
 const COLD := preload("res://scripts/effects/ColdGlass.gdshader")

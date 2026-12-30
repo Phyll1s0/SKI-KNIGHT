@@ -158,7 +158,8 @@ func _history(scene: String, room: Dictionary, chart: Chart) -> void:
 			var pins: Array[Dictionary] = []
 			chart.add_markers(pins, id, -room.origin, 1.0, Rect2(Vector2.ZERO, room.rect.size), true)
 			var expected := marks if marks.size() < 2 else marks.filter(func(m): return not m.done)
-			_expect(leads == expected and pins.map(func(m): return m.impression) == leads, id + " stale or hidden stop on the map")
+			_expect(leads == expected and pins.map(func(m): return m.impression) == leads,
+					id + " stale or hidden stop on the map")
 			if marks.size() == 2 and done in [1, 2]:
 				var next: Vector2 = room.origin + (plan.seat if done == 1 else plan.anchor)
 				_expect(chart.center(id).is_equal_approx(next), id + " review the unfinished impression")
@@ -174,7 +175,16 @@ func _history(scene: String, room: Dictionary, chart: Chart) -> void:
 		var active := chart.layers(id, boot, -room.origin, 1.0, plot).filter(func(s): return s.active)
 		_expect(active.size() == 1 and active[0].stroke[0].distance_to(rail[0]) < 2.0
 				and active[0].stroke[-1].distance_to(rail[-1]) < 2.0, id + " wrong active tier")
+		_check_bays(room, rail, active)
 		tiers += 1
+	var step := Vector2(100, 200)
+	var high: Vector2 = plan.seat
+	var lower := [[high - Vector2(160, 0), high + Vector2(160, 0), false],
+			[high - Vector2(0, 120), high + Vector2(20, 220), true]]
+	var page := Vector2(1200, 600)
+	_expect(is_equal_approx(chart.elevation(id, lower, high, page), high.y), id + " cable pulled the map")
+	lower.append([high + step, high + step * 2, false])
+	_expect(is_equal_approx(chart.elevation(id, lower, high, page), high.y + 90.0), id + " lost high bank")
 	GameManager.restore_chart({})
 	_expect(chart.known(id).is_empty() and not chart.center(id).is_finite(), id + " flag leaked into fog")
 	# Two patches of one shelf separated by fog must not share a highlight.
@@ -200,7 +210,17 @@ func _side_roads(scene: String, book: Book, chart: Chart) -> void:
 			var lit := layers.filter(func(s): return s.active)
 			_expect(lit.size() == 1 and lit[0].stroke[0].x >= rail[0].x - 0.1
 					and lit[0].stroke[-1].x <= rail[-1].x + 0.1, room.id + " lit across a gap")
+			_check_bays(room, rail, lit)
 			spur_tiers += 1
+
+
+func _check_bays(room: Dictionary, rail: PackedVector2Array, lit: Array) -> void:
+	var width := rail[-1].x - rail[0].x
+	var deck := Array(room.decks).filter(func(d): return d.surface == rail)
+	_expect(deck.size() == 1 and lit.size() == 1 and lit[0].tile == deck[0].tile
+			and absf(lit[0].left - rail[0].x) < 0.1
+			and is_equal_approx(lit[0].span, width / ceili(width / Chart.Span.BAY_WIDTH)),
+			room.id + " material or bay spacing drifted from its shelf")
 
 
 func _check_boot_position(pocket, foot: Vector2, where: String) -> void:

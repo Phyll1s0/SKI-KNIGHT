@@ -10,6 +10,7 @@ const PIERS := preload("res://assets/generated/foregrounds/valley_piers.webp")
 const WORKSHOP := preload("res://assets/generated/foregrounds/wayworks.webp")
 enum { GRANITE, TIMBER, ICE, MASONRY, MOON, PRISM, POST, TRESTLE, COMPASS, FOUNDRY, FRINGE,
 	LATTICE, ICEBOW }
+const BAY_WIDTH := 750.0
 const SAMPLE := 16.0
 const COLUMNS := {
 	ICE: Rect2(4, 44, 360, 950),
