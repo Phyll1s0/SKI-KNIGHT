@@ -1,6 +1,9 @@
 extends "res://scripts/ui/TrailGesture.gd"
 
+const BELL_CUTS := {"ring": "敲铃", "return": "击回", "riposte": "追斩"}
+
 var foe: CharacterBody2D
+var practice: Callable
 var _braked := false
 var _counter := false
 
@@ -20,7 +23,19 @@ func _physics_process(_delta: float) -> void:
 		var opening: float = foe.counter_time_left()
 		_offer("attack" if opening > 0.0 and rider.can_land_cut(foe, opening) else "")
 	else:
-		_offer(_approach())
+		var cue: String = practice.call() if practice.is_valid() else ""
+		_offer(_approach() if cue.is_empty() else cue)
+
+func _refresh() -> void:
+	if BELL_CUTS.has(_action):
+		InteractionFocus.idle_caption = BELL_CUTS[_action]
+		InteractionFocus.idle_keys = KeybindManager.get_prompt_text("attack")
+	elif _action in ["spring_left", "spring_right"]:
+		var side := "move_left" if _action == "spring_left" else "move_right"
+		InteractionFocus.idle_caption = "借力跳"
+		InteractionFocus.idle_keys = KeybindManager.get_prompt_text(side) + " + " + KeybindManager.get_prompt_text("jump")
+	else:
+		super._refresh()
 
 func _approach() -> String:
 	var gap := foe.global_position - rider.global_position

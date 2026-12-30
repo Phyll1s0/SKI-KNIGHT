@@ -55,7 +55,7 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
-	var migrated_rest := migrate_removed_rest_respawn(
+	migrate_removed_rest_respawn(
 		[Vector2(1760.0, 840.0), Vector2(3040.0, 840.0)],
 		["SavePoint1", "SavePointBossApproach"]
 	)
@@ -95,8 +95,6 @@ func _ready() -> void:
 	_configure_boss2_flow()
 	wind_direction = -1.0
 	_update_wind_status_ui()
-	if migrated_rest:
-		SaveSystem.save()
 
 func _lake_drive_changed(key: String, _on: bool) -> void:
 	if key in _LAKE_DRIVE:

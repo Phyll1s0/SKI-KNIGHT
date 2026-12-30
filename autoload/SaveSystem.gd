@@ -377,6 +377,21 @@ func save_room_progress_only() -> void:
 	_write_survey(data)
 
 
+# Move only the matching camp. Continue heals the rider and rebuilds
+# inventory in memory, neither of which belongs in a position repair.
+func relocate_camp(scene: String, previous: Vector2, landing: Vector2) -> void:
+	if GameManager.developer_mode_enabled:
+		return
+	var data := _checkpoint()
+	if not _can_resume(data) or _resume_scene(data) != scene or not data.has("respawn_x") or not data.has("respawn_y"):
+		return
+	if Vector2(data.respawn_x, data.respawn_y) != previous:
+		return
+	data.respawn_x = landing.x
+	data.respawn_y = landing.y
+	_write_slot(data)
+
+
 func _write_survey(data: Dictionary) -> void:
 	# The first map update changes the schema before a full camp save.
 	# Keep only the victory established by this checkpoint, never a live flag.

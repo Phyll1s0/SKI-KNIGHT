@@ -16,6 +16,8 @@ func _run() -> void:
 	await _choir()
 	PlaytestTelemetry.discard_session()
 	await _continue_wind_trial()
+	await _lost_camp()
+	await _pass_injury()
 	await _leave_during_fade()
 	SoundManager._release_all_audio_for_shutdown()
 	for issue in failures: push_error(issue)
@@ -64,6 +66,126 @@ func _continue_wind_trial() -> void:
 	get_tree().current_scene = self
 	map.free()
 	await _frames(5)
+
+func _lost_camp() -> void:
+	const ROAD := "res://scenes/maps/TestMap.tscn"
+	var other_slot := SaveSystem.active_slot
+	var other_hash := FileAccess.get_sha256(SaveSystem.SAVE_PATH)
+	SaveSystem.select_slot(4)
+	var data := {"current_scene": ROAD, "respawn_scene": ROAD, "respawn_x": 400, "respawn_y": 1230,
+		"gold": 67, "player_hp": 11, "story_flags": {"village_departure":true}, "charted_tracks": {}}
+	_expect(SaveSystem._write_slot(data), "stage a camp under the snow")
+	var holder := Node.new()
+	get_tree().root.add_child(holder)
+	get_tree().current_scene = holder
+	for visit in ["lost", "reopen", "retired", "valid"]:
+		if visit in ["retired", "valid"]:
+			data.respawn_x = 2630 if visit == "retired" else 400
+			data.respawn_y = 656
+			_expect(SaveSystem._write_slot(data), "stage the " + visit + " checkpoint")
+		if not SaveSystem.load_save():
+			_expect(false, "load the road " + visit)
+			break
+		await SceneManager.scene_transition_finished
+		await _frames(45)
+		var skier := SceneManager.current_rider()
+		var saved := SaveSystem.read_slot(4)
+		if not is_instance_valid(skier) or not skier.is_on_floor() or GameManager.death_retry_pending:
+			_expect(false, visit + " fell on arrival")
+			break
+		_expect(saved.gold == 67 and saved.player_hp == 11 and saved.story_flags.village_departure,
+			visit + " keeps the journey without saving the automatic heal")
+		if visit in ["lost", "reopen"]:
+			_expect(absf(skier.global_position.x - 200) < 5 and saved.respawn_x == 0 and saved.respawn_y == 0,
+				"land at the same region entrance, including on the next launch")
+		elif visit == "retired":
+			_expect(absf(skier.global_position.x - 3720) < 5 and saved.respawn_x == 3720,
+				"an old camp still moves to the nearest surviving shelter")
+		else:
+			_expect(absf(skier.global_position.x - 400) < 5, "honor a camp with solid ground")
+			skier.global_position.y = get_tree().current_scene.pit_death_y + 1
+			await _frames(3)
+			_expect(GameManager.death_retry_pending and GameManager.respawn_position.x == 400,
+				"a later fall still costs a life and keeps the real camp")
+			if not GameManager.death_retry_pending:
+				break
+			await SceneManager.scene_transition_finished
+			await _frames(12)
+			skier = SceneManager.current_rider()
+			_expect(is_instance_valid(skier) and skier.is_on_floor() and absf(skier.global_position.x - 400) < 5,
+				"revive at the working camp")
+			_expect(get_tree().current_scene.get_node("SavePoint1").rest_and_save()
+				and SaveSystem.read_slot(4).player_hp == GameManager.player_max_hp, "deliberate rest saves the heal")
+	_expect(FileAccess.get_sha256(SaveSystem.slot_path(other_slot)) == other_hash, "protect the other journey")
+	var map := get_tree().current_scene
+	get_tree().current_scene = self
+	map.free()
+	SaveSystem.select_slot(other_slot)
+	await _frames(5)
+
+
+# The same ice hit can resolve on either side of a portal collision.
+# Death owns the retry or the gate owns the crossing, never both.
+func _pass_injury() -> void:
+	var other_slot := SaveSystem.active_slot
+	SaveSystem.select_slot(5)
+	var glacier = load(SaveSystem.GLACIER_MAZE_SCENE).instantiate()
+	get_tree().root.add_child(glacier)
+	get_tree().current_scene = glacier
+	var skier = glacier.get_node("Player")
+	skier.travel_rescue_passage(Vector2(250,810))
+	await _frames(35)
+	skier.travel_rescue_passage(Vector2(45,855))
+	skier.take_damage(9999, Vector2(71,855))
+	await _frames(6)
+	_expect(GameManager.death_retry_pending and not SceneManager.is_transitioning(), "a fatal hit blocks the doorway")
+	if GameManager.death_retry_pending or SceneManager.is_transitioning():
+		await SceneManager.scene_transition_finished
+		await _frames(12)
+	skier = SceneManager.current_rider()
+	if skier and skier.get_parent().name == "GlacierMaze":
+		_expect(skier.hp == skier.max_hp and absf(skier.position.x - 250) < 5, "revive inside the glacier")
+		GameManager.take_damage(GameManager.player_hp - 1)
+		await _cross_west(skier, "TestMap", true)
+		skier = SceneManager.current_rider()
+		if skier and skier.get_parent().name == "TestMap":
+			_expect(skier.hp == 1 and GameManager.player_hp == 1, "a late shot cannot send a dead rider through")
+			skier.travel_rescue_passage(Vector2(-313,656))
+			await _cross_west(skier, "EndingVillage", false)
+			skier = SceneManager.current_rider()
+			_expect(skier and skier.hp == skier.max_hp and GameManager.player_hp == skier.hp
+				and is_equal_approx(skier.get_parent().get_node("HUD")._health, 1.0), "the village heals both rider and gauge")
+	else:
+		_expect(false, "the retry went to the wrong region")
+	var map := get_tree().current_scene
+	get_tree().current_scene = self
+	map.free()
+	SaveSystem.select_slot(other_slot)
+	await _frames(5)
+
+
+func _cross_west(skier, region: String, fire: bool) -> void:
+	Input.action_press("move_left")
+	for tick in 135:
+		if SceneManager.is_transitioning(): break
+		await _frames(1)
+	Input.action_release("move_left")
+	if not SceneManager.is_transitioning():
+		_expect(false, "reach the gate to " + region)
+		return
+	if fire:
+		var shot = preload("res://scenes/enemies/IceBall.tscn").instantiate()
+		skier.get_parent().add_child(shot)
+		shot.global_position = skier.global_position + Vector2(55,0)
+		shot.speed = 920
+		shot.init(Vector2.LEFT)
+		await _frames(9)
+		_expect(not is_instance_valid(shot) and not skier._is_dead and skier.hp == 1,
+			"the projectile reached the departing rider during the fade")
+	await SceneManager.scene_transition_finished
+	await _frames(12)
+	_expect(get_tree().current_scene.name == region and not GameManager.death_retry_pending, "arrive in " + region)
+
 
 func _leave_during_fade() -> void:
 	var rider = preload("res://scenes/player/Player.tscn").instantiate()

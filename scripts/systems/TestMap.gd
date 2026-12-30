@@ -32,7 +32,11 @@ var _control_reward_cooldown: float = 0.0
 var _strike_reward_cooldown: float = 0.0
 var _strike_feedback_cooldown: float = 0.0
 const PracticeBell := preload("res://scripts/patrol/ClimbBell.gd")
+const BellSnowball := preload("res://scripts/systems/BellSnowball.gd")
+const PracticeShot := preload("res://scenes/systems/BellSnowball.tscn")
 var _strike_target_root: PracticeBell
+var _practice_ball: BellSnowball
+var _answered_bell := false
 
 
 func _ready() -> void:
@@ -60,6 +64,7 @@ func _ready() -> void:
 	if not GameManager.is_room_discovered(scene_file_path, "bell_shelter") and not GameManager.has_story_flag("boss1_defeated"):
 		var lesson := preload("res://scripts/ui/FirstBladeLesson.gd").new()
 		lesson.foe = $Enemy5
+		lesson.practice = _bell_cue
 		add_child(lesson)
 	$PostHouseRest.rested.connect(_deliver_last_post)
 
@@ -277,8 +282,7 @@ func _correct_removed_savepoint2_respawn_if_needed() -> void:
 		return
 	if not _is_removed_savepoint2_respawn(GameManager.respawn_position):
 		return
-	GameManager.respawn_position = _get_safe_respawn_after_removed_savepoint2()
-	SaveSystem.save()
+	_relocate_camp(_get_safe_respawn_after_removed_savepoint2())
 
 func _is_removed_savepoint2_respawn(respawn_position: Vector2) -> bool:
 	for savepoint_x in _REMOVED_SAVEPOINT_XS:
@@ -588,20 +592,53 @@ func _complete_control_challenge() -> void:
 	_award_training_completion(_CONTROL_CHALLENGE_FLAG, first_completion)
 	_control_reward_cooldown = 4.0
 
+func _bell_cue() -> String:
+	if not _player._brake_held or not _player.is_on_floor() or absf(_player.velocity.x) > 45.0:
+		return ""
+	# Show one choice at a time. After a successful riposte the next
+	# practice shot teaches a spring, even when turning away from the bell.
+	if _answered_bell and _player._frost_edge and _player._can_spring():
+		var steer := Input.get_axis("move_left", "move_right")
+		if absf(steer) < 0.5:
+			steer = _player.global_position.x - _STRIKE_HOOK.x
+		return "spring_left" if steer < 0.0 else "spring_right"
+	if not _player.can_land_cut(_strike_target_root.bronze, INF):
+		return ""
+	if _player._frost_edge:
+		return "riposte"
+	if is_instance_valid(_practice_ball) and _practice_ball.incoming():
+		return "return"
+	return "ring" if _strike_feedback_cooldown <= 0.0 else ""
+
+
 func _on_blade_contact(area: Area2D) -> void:
 	if area != _strike_target_root.bronze or not _player.attack_area.monitoring: return
 	if (area.global_position.x - _player.global_position.x) * _player._strike_facing < 0.0: return
+	if _player._riposte and _player._strike_flow() < SnowOathManager.get_snowflow_tier_one_ratio():
+		_answered_bell = true
+		_pulse_strike_target()
+		SoundManager.play_home_bell(true)
+		return
 	if _player._strike_flow() < SnowOathManager.get_snowflow_tier_one_ratio() or _strike_reward_cooldown > 0.0:
 		if _strike_feedback_cooldown <= 0.0:
 			_strike_feedback_cooldown = 1.8
 			_pulse_strike_target(false)
 			SoundManager.play_home_bell(false)
+			if _player.is_on_floor() and absf(_player.velocity.x) < _player.walk_speed:
+				var axis := Vector2(_player._strike_facing, 0).rotated(_player.attack_area.global_rotation)
+				_toss_snow.call_deferred(_player.global_position, axis)
 		return
 	var first_completion := not GameManager.has_story_flag(_STRIKE_CHALLENGE_FLAG)
 	_pulse_strike_target()
 	_strike_target_root.carry()
 	_award_training_completion(_STRIKE_CHALLENGE_FLAG, first_completion)
 	_strike_reward_cooldown = 12.0
+
+func _toss_snow(skier: Vector2, axis: Vector2) -> void:
+	_practice_ball = PracticeShot.instantiate()
+	add_child(_practice_ball)
+	_practice_ball.toss(_STRIKE_HOOK + Vector2.DOWN * 40, skier, axis)
+
 
 func _award_training_completion(flag_name: String, first_completion: bool) -> void:
 	var exp_reward := _TRAINING_FIRST_EXP if first_completion else _TRAINING_REPEAT_EXP

@@ -41,7 +41,7 @@ var _dark_ambush_remaining := 0
 var _dark_ambush_persist_on_complete := true
 
 func _ready() -> void:
-	var migrated_rest := migrate_removed_rest_respawn(
+	migrate_removed_rest_respawn(
 		[Vector2(1760, 1026), Vector2(3300, 646)], ["SavePoint3", "SavePoint4"], 82.0
 	)
 	_upgrade_map_readability()
@@ -93,8 +93,6 @@ func _ready() -> void:
 	_configure_dark_ambush()
 	_configure_boss3_flow()
 	_ensure_cave_darkness_overlay()
-	if migrated_rest:
-		SaveSystem.save()
 
 func _lay_cave_snow() -> void:
 	var snow := Fields.new(_player)

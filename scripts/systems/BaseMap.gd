@@ -31,6 +31,7 @@ const _ENEMY_RUNTIME_UNSTUCK_MAX_PER_TICK := 64
 @export var drop_equipment_on_death: bool = false
 
 var _player: CharacterBody2D = null
+var _unlanded_camp := Vector2.ZERO
 var _cold_timer: float = 0.0
 var _enemy_unstuck_timer: float = 0.0
 var _room_title_layer: CanvasLayer = null
@@ -71,6 +72,13 @@ func _ready() -> void:
 	_queue_area_title()
 
 func _physics_process(delta: float) -> void:
+	# A retired camp can load below the current snow. Only watch the
+	# initial landing. Once the skis touch down, a fall is ordinary play.
+	if _unlanded_camp != Vector2.ZERO and is_instance_valid(_player):
+		if _player.is_on_floor() or GameManager.respawn_position != _unlanded_camp or GameManager.respawn_scene != scene_file_path:
+			_unlanded_camp = Vector2.ZERO
+		elif pit_death_y > 0.0 and _player.global_position.y > pit_death_y:
+			_recover_camp()
 	_refresh_room_membership()
 	_update_room_clear_oath(delta)
 	if cold_zone and is_instance_valid(_player):
@@ -375,9 +383,15 @@ func migrate_removed_rest_respawn(
 			nearest_distance = distance
 	if nearest == null:
 		return false
-	GameManager.respawn_position = nearest.global_position
-	GameManager.respawn_scene = scene_file_path
+	_relocate_camp(nearest.global_position)
 	return true
+
+func _relocate_camp(landing: Vector2) -> void:
+	var previous := GameManager.respawn_position
+	GameManager.respawn_scene = scene_file_path
+	GameManager.respawn_position = landing
+	if is_inside_tree() and previous != landing:
+		SaveSystem.relocate_camp(scene_file_path, previous, landing)
 
 func _connect_rest_pacing_nodes() -> void:
 	for node in get_tree().get_nodes_in_group("savepoint"):
@@ -590,6 +604,11 @@ func _place_player() -> void:
 	if _player == null:
 		return
 	if spawn_name == SceneManager.SAVE_RESPAWN_POINT and GameManager.respawn_position != Vector2.ZERO:
+		if not GameManager.developer_mode_enabled and GameManager.respawn_scene == scene_file_path:
+			_unlanded_camp = GameManager.respawn_position
+			if not _unlanded_camp.is_finite():
+				_recover_camp()
+				return
 		_player.travel_rescue_passage(GameManager.respawn_position)
 		return
 	var spawn: Node = _find_spawn(spawn_name)
@@ -600,6 +619,15 @@ func _place_player() -> void:
 			_player.travel_rescue_passage(spawn.global_position)
 		else:
 			_player.global_position = spawn.global_position
+
+func _recover_camp() -> void:
+	_unlanded_camp = Vector2.ZERO
+	var entry := _find_spawn("DefaultSpawn") as Marker2D
+	if entry == null:
+		return
+	_relocate_camp(Vector2.ZERO)
+	_player.travel_rescue_passage(entry.global_position)
+
 
 func _apply_camera_limits() -> void:
 	if _player == null:

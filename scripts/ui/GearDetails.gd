@@ -84,6 +84,7 @@ func _effects(slot: EquipmentManager.Slot) -> void:
 	match slot:
 		Slot.SWORD:
 			_line("静止剑伤", str(EquipmentManager.standing_cut()))
+			_line("弹回飞冰", "追斩，或刹住借力跳")
 			_line("斩绳", "更利落" if EquipmentManager.refit_rank(slot) else "可分刀切断")
 		Slot.SNOWBOARD:
 			_line("滑行极速", str(roundi(EquipmentManager.ski_speed())))

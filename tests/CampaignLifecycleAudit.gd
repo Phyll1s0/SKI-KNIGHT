@@ -194,6 +194,9 @@ func _run() -> void:
 			break
 		await _frames(1)
 	_expect(get_tree().has_group("victory_sequence") and not get_tree().paused, "the victory lead-in runs before pause")
+	var home_hp := GameManager.player_hp
+	peak.get_node("Player").take_damage(9999, Vector2(7690, 865))
+	_expect(GameManager.player_hp == home_hp and not GameManager.death_retry_pending, "a late hit cannot cancel homecoming")
 	for action in ["open_map", "toggle_minimap"]:
 		var event := InputEventAction.new()
 		event.action = action

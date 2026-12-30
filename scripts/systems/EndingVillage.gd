@@ -20,7 +20,7 @@ var _crew: Array[Friends] = []
 
 func _ready() -> void:
 	get_tree().paused = false
-	GameManager.player_hp = GameManager.player_max_hp
+	GameManager.heal(GameManager.player_max_hp)
 	# Kitchen and street share the same doorstep, before and after the descent.
 	if GameManager.has_story_flag("village_departure") or GameManager.has_story_flag("descent_homecoming_complete"):
 		area_title = ""

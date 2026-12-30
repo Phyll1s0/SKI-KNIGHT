@@ -24,6 +24,7 @@ func _run() -> void:
 	add_child(rider)
 	await _frames(16)
 	_check_keepers()
+	await _check_frost_follow_up()
 	await _check_opening()
 	await _check_keeper_releases()
 	await _check_plant()
@@ -32,6 +33,9 @@ func _run() -> void:
 	await _check_return()
 	await _check_keeper_releases(true)
 	await _frames(30)
+	rider.free()
+	ground.free()
+	await _check_practice_bell()
 	for reason in failures: push_error(reason)
 	if failures.is_empty(): print("BLADE_AUDIT_OK")
 	get_tree().quit(int(not failures.is_empty()))
@@ -82,6 +86,120 @@ func _check_keepers() -> void:
 	cut.land(kite,rider.position,Vector2.RIGHT,5,0.6)
 	_expect(cut.kind == Impact.Kind.BREAK and kite.caught, "catching a sail interrupts the actual move")
 	kite.free()
+
+
+func _return_from_rest() -> void:
+	rider.travel_rescue_passage(Vector2(420, 370))
+	rider.face_passage_exit(false)
+	await _frames(44)
+	var shot = _shot(102, Vector2.LEFT)
+	Input.action_press("attack")
+	await _frames(7)
+	Input.action_release("attack")
+	_expect(shot.returned and rider.edge_time > 0.0 and rider.velocity.is_zero_approx(),
+		"returning ice banks a choice without moving the skis")
+	shot.free()
+
+
+func _check_frost_follow_up() -> void:
+	# The first blade must clear before a fresh press can answer a close
+	# threat. This is a real hit, but no downhill speed or brake was earned.
+	var ordinary: int = rider._get_attack_damage_value()
+	await _return_from_rest()
+	await _frames(9)
+	var turret = _actor("IceTurret", 72)
+	var start: int = turret.hp
+	_expect(not rider._is_attacking, "the returning cut is over")
+	Input.action_press("attack")
+	await _frames(11)
+	Input.action_release("attack")
+	_expect(start - turret.hp > ordinary and rider.edge_time == 0.0, "spend one return on a faster, stronger cut")
+	_expect(turret.allows_patrol_contact(), "a sword hit alone cannot freeze a turret")
+	_expect(not Achievements.earned.has("edge") and not Achievements.earned.has("return_ice"),
+		"neither a brake nor a projectile hit")
+	var after: int = turret.hp
+	await _frames(24)
+	_expect(turret.hp == after and rider._get_attack_damage_value() == ordinary, "one hit, no permanent damage bonus")
+	turret.free()
+	var carving := SkillManager.has_skill(SkillManager.Skill.CARVING)
+	for steer in ["move_left", "move_right"]:
+		SkillManager.unlocked_skills[SkillManager.Skill.CARVING] = steer == "move_right"
+		await _return_from_rest()
+		await _frames(10)
+		for action in ["brake", steer, "jump"]:
+			Input.action_press(action)
+		await _frames(2)
+		for action in ["brake", steer, "jump"]:
+			Input.action_release(action)
+		var side := -1 if steer == "move_left" else 1
+		_expect(rider._spring_jump and rider.velocity.x * side > rider.walk_speed and rider.velocity.y < 0
+			and rider._carving_dash_timer == 0.0, "spring takes priority over a dash " + steer)
+		_expect(rider.edge_time == 0.0 and rider._invincible_timer <= 0, "no second use or free protection")
+		_expect(rider._cut_recovery() == rider._attack_timer and rider._attack_timer > 0.0,
+			"a spring cannot also shorten the next cut")
+	SkillManager.unlocked_skills[SkillManager.Skill.CARVING] = carving
+	await _return_from_rest()
+	await _frames(80)
+	_expect(rider.edge_time == 0.0 and rider._get_attack_damage_value() == ordinary, "a missed opportunity expires")
+	rider.travel_rescue_passage(Vector2(370,365))
+	await _frames(16)
+
+
+func _check_practice_bell() -> void:
+	var road = load("res://scenes/maps/TestMap.tscn").instantiate()
+	get_tree().root.add_child(road)
+	get_tree().current_scene = road
+	rider = road.get_node("Player")
+	Input.action_press("brake")
+	rider.travel_rescue_passage(Vector2(2416,635))
+	rider.face_passage_exit(false)
+	await _frames(45)
+	var before := [rider.hp, GameManager.gold, GameManager.player_exp]
+	for choice in ["miss", "riposte", "spring"]:
+		_expect(InteractionFocus.idle_caption == "敲铃", "ready for another attempt within reach")
+		Input.action_press("attack")
+		await _frames(7)
+		Input.action_release("attack")
+		var shot = road.get_node_or_null("BellSnowball")
+		if not is_instance_valid(shot):
+			_expect(false, "a slow strike releases a practice ball")
+			break
+		_expect(not shot.area.monitoring, "practice cannot harm the skier or hit a passing enemy")
+		if choice != "miss":
+			for tick in 72:
+				if InteractionFocus.idle_caption == "击回": break
+				await _frames(1)
+			_expect(InteractionFocus.idle_caption == "击回", "signal the returning arc")
+			await _frames(12)
+			Input.action_press("attack")
+			await _frames(8)
+			Input.action_release("attack")
+			_expect(is_instance_valid(shot) and shot.returned, "catch the practice shot on the blade")
+			await _frames(11)
+		if choice == "riposte":
+			_expect(InteractionFocus.idle_caption == "追斩", "offer the follow-up while it can land")
+			Input.action_press("attack")
+			await _frames(9)
+			Input.action_release("attack")
+			_expect(rider._riposte, "the same follow-up works at the bell")
+		elif choice == "spring":
+			_expect(InteractionFocus.idle_caption == "借力跳" and InteractionFocus.idle_keys ==
+				KeybindManager.get_prompt_text("move_left") + " + " + KeybindManager.get_prompt_text("jump"),
+				"the next return teaches the jump back to the shelf")
+			Input.action_press("move_left")
+			Input.action_press("jump")
+			await _frames(10)
+			Input.action_release("jump")
+			Input.action_release("move_left")
+			_expect(rider._spring_jump and rider.velocity.x < 0, "take off toward the upper shelf")
+		await _frames(125)
+		_expect(not is_instance_valid(shot) and [rider.hp, GameManager.gold, GameManager.player_exp] == before,
+			"practice leaves health and rewards alone")
+		_expect(not GameManager.has_story_flag("training_snowflow_strike_complete"), "the moving challenge still awaits")
+	Input.action_release("brake")
+	get_tree().current_scene = self
+	road.free()
+	await _frames(5)
 
 
 func _check_opening() -> void:
@@ -294,6 +412,7 @@ func _check_return() -> void:
 	await _frames(7)
 	Input.action_release("attack")
 	_expect(shot.returned and shot.direction.x > 0.99 and rider._returned_ice, "a frontal cut reverses the actual ice ball")
+	_expect(turret.allows_patrol_contact(), "the path is unsafe until the shot arrives")
 	_expect(not Achievements.earned.has("return_ice"), "batting a ball away is not a return hit")
 	_expect(rider.sprite.frame == 13 and rider._blade_draw == rider.BladeDraw.HIGH,
 		"the parry is held in front, never overhead: " + str([rider.sprite.frame, rider._blade_draw]))
@@ -305,6 +424,14 @@ func _check_return() -> void:
 	_expect(not is_instance_valid(shot) and turret.hp == hp - 10 and rider.hp == health,
 		"the returned ball must reach a real target, without hurting its rider")
 	_expect(Achievements.earned.has("return_ice"), "the returning ball reached a real target")
+	_expect(turret.state == turret.State.FROZEN and not turret.allows_patrol_contact(),
+		"the returning hit opens a path past the turret")
+	_expect(not turret.take_posture_damage(1, rider.position), "a stagger cannot shorten the freeze")
+	turret._physics_process(turret.FREEZE_DURATION - 0.3)
+	_expect(not turret.allows_patrol_contact(), "the lens begins to open before contact damage returns")
+	turret._physics_process(0.31)
+	_expect(turret.allows_patrol_contact() and turret.state == turret.State.IDLE and turret._fire_timer > 0.0
+		and turret.sprite.self_modulate == Color.WHITE, "thaw into a fresh reload, without firing a stored shot")
 	turret.free()
 
 	# A diagonal shot enters high and later than a flat one. Catch it
