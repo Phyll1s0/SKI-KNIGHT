@@ -304,6 +304,14 @@ func stop(edge: Dictionary, i: int, kind: String, flag: String, label := "", opt
 	var at := position(edge, i, options.get("at", 0.5))
 	var item := {"place": at, "kind": kind, "flag": flag, "label": label, "section": i}
 	item.merge(options, true)
+	if i >= 0 and item.has("part") and item.has("needs") and edge.sections[i].has("landing_deck"):
+		# The socket is offset from the middle of the last step. Level
+		# the whole tread at its real height, keeping both horizontal
+		# limits so the jump in and the lower return stay unchanged.
+		var deck: Dictionary = edge.sections[i].landing_deck
+		var y := stop_seat(edge, item).origin.y
+		for j in deck.surface.size():
+			deck.surface[j].y = y
 	edge.stops.append(item)
 	if kind in ["relic", "record", "portrait", "plate", "cache"]:
 		assert(not collectables.has(flag))
@@ -425,6 +433,7 @@ func _shape(edge: Dictionary, i: int) -> void:
 				_deck(edge, Land.span(center - half - lip, center + half))
 			sec.steps = flats
 			sec.landing = flats[-1] + Vector2.UP * 6
+			sec.landing_deck = edge.decks.back()
 			# On a falling face the downhill side can be far below the steps.
 			# Give a skier coasting off the last sill a real, reachable runout.
 			var return_lip: Vector2 = flats[-1]

@@ -359,20 +359,24 @@ func _parcel_journey() -> void:
 		var post: Dictionary = Post.PARCELS[id]
 		if not await _approach_parcel(area, room, SPURS[id], post):
 			continue
-		# Rebuild at the service, after leaving the item on its rack.
-		# Exercise the shipper itself, including the wagon and flag race.
+		# Stay on the same trip from the rack to the work site. In the
+		# mine this includes both trips through the adjoining shaft.
+		var guide := Guide.new()
+		guide.attach(self, false)
 		var served: bool
 		match post.service:
-			"weight_in": served = await _parcel_scale(area, book, room)
-			"cross_slope": served = await _parcel_flags(area, room, post.service)
-			_: served = await _parcel_device(area, room, post.service)
-		if not served:
+			"weight_in": served = await _parcel_scale(guide)
+			"cross_slope": served = await _parcel_flags(guide, room, post.service)
+			_: served = await _parcel_device(guide, post.service)
+		var saved: Dictionary = SaveSystem.read_slot(SaveSystem.active_slot).get("story_flags", {})
+		if not served or not saved.get(post.service, false) or not saved.get(post.part, false):
 			_miss("service did not deliver " + post.part)
 			continue
 		var stop = rider.get_parent().active.marks[post.part]
 		_expect(stop.taken and not stop.main.visible and not stop.sack.visible, label + " sent")
 		var receipts: Array = rider.get_parent().get_node("HUD/Minimap")._prints.known(id)
-		_expect(receipts.size() == 1 and receipts[0].done and not receipts[0].waiting, label + " missing delivered stamp")
+		_expect(receipts.size() == 1 and receipts[0].done and not receipts[0].waiting
+				and receipts[0].targets.is_empty(), label + " missing delivered stamp")
 		print("SPINE_SENT ", id, " ", room.parcel.seat)
 	await _village_sled()
 
@@ -461,18 +465,12 @@ func _over_lip(bank: PackedVector2Array, way: int, takeoff: int, short_jump: int
 	return _miss("no second lip")
 
 
-func _parcel_device(area: String, room: Dictionary, key: String) -> bool:
-	var stops: Array = room.stops.filter(func(s): return s.flag == key)
+func _parcel_device(guide: Guide, key: String) -> bool:
+	var stops: Array = guide.map.active.route.stops.filter(func(s): return s.flag == key)
 	if stops.size() != 1:
 		return false
-	var place: Vector2 = stops[0].place
-	var support: PackedVector2Array = room.ground
-	for shelf in room.decks:
-		var rail: PackedVector2Array = shelf.surface
-		if place.x >= rail[0].x and place.x <= rail[-1].x and absf(Book.Land.foot(rail, place.x).y - place.y) < 22:
-			support = rail
-			break
-	if not await _camp(area, room, place.x, support):
+	await guide._approach(stops[0].place)
+	if guide.failed:
 		return false
 	await _frames(14)
 	var device = rider.get_parent().active.marks[key]
@@ -484,23 +482,21 @@ func _parcel_device(area: String, room: Dictionary, key: String) -> bool:
 	return device.taken and GameManager.has_story_flag(key)
 
 
-func _parcel_scale(area: String, book: Book, room: Dictionary) -> bool:
-	if not await _parcel_device(area, book.routes.sorting_gate, "cart_chain"):
+func _parcel_scale(guide: Guide) -> bool:
+	await guide.door("spare_axle")
+	await guide.door("sorting_gate")
+	if guide.failed or not await _parcel_device(guide, "cart_chain"):
 		return false
-	var stops: Array = room.stops.filter(func(s): return s.flag == "weight_in")
-	if stops.size() != 1:
-		return false
-	var x: float = stops[0].place.x
-	if not await _camp(area, room, x - 435):
+	await guide.door("spare_axle")
+	await guide.door("heel_brake")
+	if guide.failed:
 		return false
 	var wing = rider.get_parent().active
 	var tow = wing.get_node_or_null("Towcart_chain")
 	var scale = wing.marks.weight_in
 	if not is_instance_valid(tow) or scale.balance > 0 or GameManager.has_story_flag("weight_in"):
 		return _miss("missing unweighed wagon")
-	var guide := Guide.new()
-	guide.attach(self, false)
-	await guide.coast(x + 100)
+	await guide.coast(scale.position.x + 100)
 	await _frames(28)
 	var contact: Vector2 = scale.to_local(tow.vehicle.global_position)
 	print("SPINE_WAGON ", contact, " ", scale.balance)
@@ -508,12 +504,13 @@ func _parcel_scale(area: String, book: Book, room: Dictionary) -> bool:
 			and scale.balance == 1.0 and GameManager.has_story_flag("weight_in")
 
 
-func _parcel_flags(area: String, room: Dictionary, key: String) -> bool:
+func _parcel_flags(guide: Guide, room: Dictionary, key: String) -> bool:
 	var run: Dictionary = room.sections[2]
-	if run.get("signal", "") != key or not await _camp(area, room, run.start + 45):
+	if run.get("signal", "") != key:
 		return false
-	var guide := Guide.new()
-	guide.attach(self, false)
+	await guide.coast(run.start + 45)
+	if guide.failed:
+		return false
 	await guide.signal_pass(key)
 	var count := 0
 	for gate in rider.get_parent().active.activities:

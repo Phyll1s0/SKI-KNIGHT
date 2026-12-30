@@ -2,6 +2,7 @@ extends "res://tests/FirstAscentAudit.gd"
 
 const Land := preload("res://scripts/patrol/Relief.gd")
 const Patch := preload("res://scripts/patrol/SnowPatch.gd")
+const Profile := preload("res://scripts/ui/ProfileInk.gd")
 const Circuit := preload("res://scripts/patrol/RidgeCircuit.gd")
 const DAM := "spring_sill"
 const VAULT := "hollow_aqueduct"
@@ -43,6 +44,12 @@ func _run() -> void:
 		await _ride(DAM, 13700, 8010, [13440, 12820], [1, 0])
 	_expect(flags == GameManager.story_flags and purse == Vector2i(GameManager.gold, GameManager.player_exp),
 			"ice changed progress or rewards")
+	if failures.is_empty():
+		SkillManager.unlock(SkillManager.Skill.PARALLEL_SKIING)
+		EquipmentManager.equip(EquipmentManager.Slot.SNOWBOARD, 1)
+		SkillManager.unlock(SkillManager.Skill.CARVING)
+		await _full_speed(0, 1, 42.1)
+		await _full_speed(2, -1, 98.3)
 	get_tree().current_scene = self
 	map.queue_free()
 	await _frames(5)
@@ -80,8 +87,73 @@ func _approach(id: String, start: int) -> void:
 	_expect(map.active.route.id == id and rider.is_on_floor(), "approach " + id)
 
 
+# Both snow and ice are visible through this window. The skin must
+# stop at the notch, even if the trail underneath fills the entire plot.
+func _ink(skin: Patch) -> void:
+	var mini := map.get_node("HUD/Minimap")
+	var scale := 0.375
+	var offset := Vector2(260, 110) - skin.global_position * scale
+	for width in [540, 208]:
+		var clip := Rect2(0, 0, width, 280)
+		var trails := Profile.collect(mini._survey, offset, scale, clip, map.scene_file_path, DAM)
+		var lines := Profile.exposed(skin, trails, offset, scale)
+		_expect(trails.size() >= 2 and lines.size() == 1, "one exposed layer at the dam")
+		if lines.size() == 1:
+			var line := lines[0]
+			_expect(absf(line[0].x - (260 - skin.half_width * scale)) < 0.1, "skin crosses the notch")
+			_expect(line[-1].x <= width and line[-1].x >= minf(width - 2, 260 + skin.half_width * scale - 0.1),
+					"incorrect clipping on the ice tongue")
+			for at in line:
+				var foot := map.active.to_local((at - offset) / scale)
+				_expect(absf(Land.foot(skin.bed, foot.x).y - foot.y) < 0.2, "blue ice on the low road")
+
+
+# Start at the same old save berths on each side. A fast run in either
+# direction must stay on its ledge until the actual take-off lip.
+func _full_speed(index: int, side: int, inset: float) -> void:
+	var room: Dictionary = map.book.routes[DAM]
+	var bed: PackedVector2Array = room.glass_run[index]
+	var start := (bed[0].x if side > 0 else bed[-1].x) + side * inset
+	var finish := (bed[-1].x if side > 0 else bed[0].x) - side * 38.0
+	var at: Vector2 = room.origin + Land.foot(bed, start) + Vector2.UP * 26
+	_expect(map.book.settle_position(at) == at, "shifted ice approach")
+	_hold([KEY_S])
+	rider.travel_rescue_passage(at)
+	await _frames(12)
+	_hold([KEY_D if side > 0 else KEY_A])
+	var speed := 0.0
+	for n in 500:
+		await _frames(1)
+		var foot := map.active.to_local(rider.global_position) + Vector2.DOWN * 24
+		if not rider.is_on_floor() or absf(foot.y - Land.foot(bed, foot.x).y) > 8.0:
+			_expect(false, "lost the ice at " + str(foot))
+			_hold([])
+			return
+		speed = maxf(speed, absf(rider.velocity.x))
+		if (foot.x - finish) * side >= 0:
+			_expect(speed >= 820.0, "slow run on the dam")
+			_hold([])
+			return
+	_hold([])
+	_expect(false, "short run on the dam at " + str(start))
+
+
 func _edge() -> void:
 	await _approach(DAM, 13510)
+	# The tongue is shorter than the run-in. The edge seen from the low
+	# road must still leave the whole jump across the notch.
+	var ledge: PackedVector2Array = map.active.route.glass_run[1]
+	var strip: Array = rider.snow_patches.filter(func(p): return p.bed == ledge)
+	_expect(strip.size() == 1, "one ice strip on the tongue")
+	if strip.size() == 1:
+		var skin: Patch = strip[0]
+		_ink(skin)
+		var left := skin.position.x - skin.half_width
+		var right := skin.position.x + skin.half_width
+		_expect(left >= ledge[0].x and left < ledge[0].x + 24 and right <= ledge[-1].x
+				and right > ledge[-1].x - 24, "painted ice outside the tongue")
+		_expect(not skin.touches(map.active.to_global(ledge[0] + Vector2.LEFT * 52)),
+				"false ice in the gap")
 	var hp: int = rider.hp
 	await _carry(KEY_A, 13410)
 	await _hop(KEY_A, 38)

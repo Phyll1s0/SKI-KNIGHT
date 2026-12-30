@@ -52,7 +52,11 @@ static func dress(wing) -> void:
 			Slate.bed(wing, wing.ground, 10170, Slate.ICE, 575, true)
 			Slate.bed(wing, wing.ground, 10830, Slate.ICE, 550)
 			Patch.place(wing, wing.rider, beds[0], 10630, 3870, Patch.ICE, true)
-			Patch.place(wing, wing.rider, beds[1], 12980, 690, Patch.ICE, true)
+			# Keep both painted lips on the middle tongue. The notch on
+			# the left is a real drop to the old dam, even from below.
+			var start := beds[1][0].x
+			var end := beds[1][-1].x - 15.0
+			Patch.place(wing, wing.rider, beds[1], (start + end) * 0.5, end - start, Patch.ICE, true)
 			Patch.place(wing, wing.rider, beds[2], 14945, 2420, Patch.ICE, true)
 		"hollow_aqueduct":
 			Patch.place(wing, wing.rider, beds[0], 11965, 540, Patch.ICE, true)

@@ -36,6 +36,7 @@ func _run() -> void:
 			"jump through the unformed reflection")
 	_hold([KEY_S])
 	await _frames(48)
+	_check_survey()
 	_expect(_low(), "no invisible ice catches a jump from below")
 	await _stop_at(2700)
 	await _cross(5180, 3140)
@@ -48,6 +49,7 @@ func _run() -> void:
 	await _frames(38)
 	_hold([KEY_S])
 	await _frames(60)
+	_check_survey()
 	_expect(_low() and pool._cold == 0, "unweight the ice and land in the original water")
 	await _stop_at(5180)
 	await _cross(2700, 4960)
@@ -57,12 +59,17 @@ func _run() -> void:
 	await _cross(15720, 13210)
 	await _cross(12900, 15500)
 	await _scrub(13125, 13950, 14010)
+	_check_survey()
 	_expect(_low() and pool._cold == 0 and absf(rider.position.x - Pool.HEARTH) < 110,
 			"losing speed over hot copper spills to the low road")
 	await _stop_at(15720)
 	await _cross(12900, 15500)
 	await _enter("vesper_dam", 2700, 21950)
 	await _cross(5180, 3140)
+	SkillManager.unlock(SkillManager.Skill.PARALLEL_SKIING)
+	EquipmentManager.equip(EquipmentManager.Slot.SNOWBOARD, 1)
+	SkillManager.unlock(SkillManager.Skill.CARVING)
+	await _leave_pool()
 	_hold([])
 	_expect(hp == GameManager.player_hp and drop < rider.fall_damage_height_threshold, "unsafe fall: " + str(drop))
 	_expect(flags == GameManager.story_flags and gold == GameManager.gold and xp == GameManager.player_exp,
@@ -90,6 +97,26 @@ func _enter(id: String, x: int, width: int) -> void:
 	_expect(_low() and not pool._ice.engaged and not pool._glow.visible, id + " stale ice on entry")
 
 
+# The ice under the pump can disappear. The adjacent copper bank
+# must still carry the board across its shallow joints on the way out.
+func _leave_pool() -> void:
+	var bank: PackedVector2Array = pool.banks[1]
+	var start := Land.foot(bank, bank[0].x + 39)
+	_hold([KEY_S])
+	rider.travel_rescue_passage(pool.to_global(start + Vector2.UP * 26))
+	await _frames(12)
+	_hold([KEY_D])
+	for tick in 120:
+		await _frames(1)
+		var foot := pool.to_local(rider.global_position) + Vector2.DOWN * 24
+		if not rider.is_on_floor() or absf(foot.y - Land.foot(bank, foot.x).y) > 6:
+			_expect(false, "lost copper bank at " + str(foot))
+			return
+		if foot.x > bank[-1].x - 38:
+			return
+	_expect(false, "could not leave the copper lip")
+
+
 func _low() -> bool:
 	var foot := pool.to_local(rider.global_position) + Vector2.DOWN * 24
 	return rider.is_on_floor() and absf(foot.y - Land.foot(cave.active.ground, foot.x).y) < 6
@@ -99,7 +126,28 @@ func _on_ice() -> bool:
 	return rider.is_on_floor() and rider._underfoot() == pool._ice
 
 
+func _check_survey() -> void:
+	var id: String = cave.active.route.id
+	var survey = cave.get_node("HUD/Minimap")._survey
+	var runs: Array = survey.floor_runs(id)
+	var ink: Array = survey.inked_runs(cave.scene_file_path, id)
+	var solid_seen := false
+	for i in pool._faces.size():
+		var a := pool.to_global(pool.channel[i])
+		var b := pool.to_global(pool.channel[i + 1])
+		var expected := not pool._faces[i].disabled
+		_expect(runs.has([a, b, false]) == expected, "%s floating ice panel %d" % [id, i])
+		var mid := (a + b) * 0.5
+		if GameManager.chart_shows(cave.scene_file_path, id, mid):
+			var visible := ink.any(func(edge: Array):
+				return Geometry2D.get_closest_point_to_segment(mid, edge[0], edge[1]).distance_to(mid) < 0.1)
+			_expect(visible == expected, "%s stale ink over water at %d" % [id, i])
+			solid_seen = solid_seen or visible
+	_expect(solid_seen == pool._ice.engaged, id + " missing contact over water")
+
+
 func _check_cast(x: float) -> void:
+	_check_survey()
 	var at := pool.to_global(Land.foot(pool.channel, x))
 	var ray := PhysicsRayQueryParameters2D.create(at + Vector2.UP * 8, at + Vector2.DOWN * 8,
 			1, [rider.get_rid()])
@@ -151,6 +199,7 @@ func _cross(end: int, jump := 0) -> void:
 	await _stop_at(end)
 	var label := "%s to %d jump=%d ice=%.1f wet=%s" % [cave.active.route.id, end, jump, ice, wet]
 	print("POOL ", label)
+	_check_survey()
 	_expect(_low() and not pool._ice.engaged, label + " missed the low rejoin")
 	if jump:
 		_expect(ice > pool.channel[-1].x - pool.channel[0].x - 30, label + " lost support")

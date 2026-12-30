@@ -4,6 +4,8 @@ extends "res://tests/SpineWeaveAudit.gd"
 # keep chart ink, physical contacts and job flags independent, as on a reload.
 const Chart := preload("res://scripts/ui/PrintChart.gd")
 const Ink := Chart.Parcel
+const Pit := preload("res://scripts/patrol/PitLamp.gd")
+const Pennant := preload("res://scripts/systems/CoursePennant.gd")
 const FRAME := Rect2(-800, -300, 1600, 600)
 var ledges := 0
 var bends := 0
@@ -79,12 +81,107 @@ func _run() -> void:
 			sent += 1
 	_expect(sent == 2, "skipped a rolling drop")
 	_hold([])
+	SaveSystem.apply_progress(clean.duplicate(true))
+	await _race()
+	_hold([])
+	SaveSystem.apply_progress(clean.duplicate(true))
+	await _shaft()
+	_hold([])
 	_expect(ledges == 19 and knots == 19 and bends == 29 and stations == 5 and marks == 7, "incomplete parcel map coverage")
 	for problem in failures:
 		push_error(problem)
 	if failures.is_empty():
 		print("PARCEL_MAP_AUDIT_OK ledges=", ledges, " switchbacks=", bends, " racks=", stations, " jobs=", marks, " knots=", knots, " drum_runs=", sent)
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+
+# The last ridge needs a return through the first flag. The other two
+# posts must accept a fast downhill run, including the colour of the
+# cloth before contact. The parcel goes with the remaining work.
+func _race() -> void:
+	label = "fire_slope fast return"
+	SkillManager.unlock(SkillManager.Skill.PARALLEL_SKIING)
+	EquipmentManager.equip(EquipmentManager.Slot.SNOWBOARD, 1)
+	SkillManager.unlock(SkillManager.Skill.CARVING)
+	GameManager.set_story_flag("sled_flag")
+	var room: Dictionary = preload("res://scripts/patrol/LuneBook.gd").new().routes.fire_slope
+	var start: float = room.sections[2].start + 20
+	if not await _camp("MoonTraverse", room, start):
+		return
+	var hill = rider.get_parent().active
+	var gates: Array = hill.activities.filter(func(a): return a.get("signal_id", "") == "cross_slope")
+	var open := {}
+	_hold([KEY_D])
+	for tick in 630:
+		await _frames(1)
+		for gate in gates:
+			var ahead: float = gate.pos.x - rider.position.x
+			if ahead > 100 and ahead < 260 and rider.velocity.x > 830 and gate.obj.trim == Pennant.Trim.OPEN:
+				open[gate.stamp] = true
+		if GameManager.has_story_flag("cross_slope_2"):
+			break
+	_expect(open.has("cross_slope_1") and open.has("cross_slope_2"), "good speed showed a red flag")
+	_expect(gates.size() == 3 and gates[1].down and gates[2].down and not gates[0].down
+			and hill.marks.sled_flag.sack.visible, "wrong pending return flag")
+	# Come back through the same lower ridge after restoring a partial
+	# delivery. The first flag is uphill from the original approach.
+	_hold([])
+	var saved := SaveSystem.read_slot(SaveSystem.active_slot)
+	SaveSystem.apply_progress(saved, true)
+	if not await _camp("MoonTraverse", room, room.sections[2].start + room.sections[2].length - 80):
+		return
+	hill = rider.get_parent().active
+	var sack: Sprite2D = hill.marks.sled_flag.sack
+	var first: Vector2 = hill.book.flag_positions(room, 2)[0]
+	_expect(sack.visible and absf(first.x - sack.position.x - 127) < 1.0
+			and not GameManager.has_story_flag("cross_slope_0")
+			and GameManager.has_story_flag("cross_slope_1") and GameManager.has_story_flag("cross_slope_2"),
+			"wrong flag after restoring downhill pass")
+	var guide := Guide.new()
+	guide.attach(self, false)
+	await guide.coast(start)
+	var flags: Dictionary = SaveSystem.read_slot(SaveSystem.active_slot).get("story_flags", {})
+	_expect(not guide.failed and flags.get("cross_slope", false)
+			and not hill.marks.sled_flag.sack.visible, "return pass did not send the flag")
+
+
+# The cart returns through the unlit shaft. Meet the second hammer with
+# the ordinary board and no goggles, reacting to the start of the return.
+func _shaft() -> void:
+	label = "cart return"
+	var room: Dictionary = preload("res://scripts/patrol/FaultBook.gd").new().routes.spare_axle
+	if not await _camp("ChimeFault", room, 15055):
+		return
+	var map = rider.get_parent()
+	var veil: Pit = map.get_children().filter(func(node): return node is Pit)[0]
+	var swings: Array = map.active.activities.filter(func(a): return a.kind == "hammer")
+	var rig = swings.back().obj
+	var hp := GameManager.player_hp
+	var delay := -1
+	_hold([KEY_D])
+	for tick in 250:
+		await _frames(1)
+		if not rig.swinging() or GameManager.player_hp < hp:
+			break
+		if delay < 0:
+			if not rig._warned or absf(rig.global_position.x - rider.global_position.x) > 180:
+				continue
+			veil._process(0.0)
+			var light: Vector4 = veil.shade.get_shader_parameter("chime")
+			var face: Vector2 = map.get_canvas_transform() * rig.head()
+			_expect(light.w > 0.8 and Vector2(light.x, light.y).distance_to(face) < 1.0,
+					"the lamp missed the moving iron")
+			delay = 0
+		delay += 1
+		if delay == 10:
+			_hold([KEY_D, KEY_J])
+		if delay == 12:
+			_hold([KEY_D])
+	_hold([KEY_S])
+	veil._process(0.0)
+	var quiet: Vector4 = veil.shade.get_shader_parameter("chime")
+	_expect(delay >= 10 and not rig.swinging() and GameManager.player_hp == hp and quiet.w == 0,
+			"late warning, missed counter or light left on in the shaft")
 
 
 func _check_bank(book: Book, room: Dictionary) -> void:
@@ -259,6 +356,8 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 			"work/%s_0:12:17" % post.service:true, "work/%s:999999999999999999999999:5" % post.service:true}
 	_expect(chart.known(id)[0].waiting and not chart.known(id)[0].has("icon") and not chart.center(id).is_finite(),
 			id + " sent the skier to an empty rack before visiting the work site")
+	if id != "heel_brake":
+		_expect("寄件架" in Ink.caption(chart.known(id)[0]), id + " lost bearing before finding the work")
 	GameManager.sighted_places[scene] = seen
 	if id == "heel_brake":
 		var slip := chart.known(id)[0]
@@ -275,9 +374,14 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 	_expect(GameManager.current_room_id == id, id + " wrong room on return")
 	var pending := chart.known(id)[0]
 	_expect(not pending.done and pending.waiting and pending.targets.size() == targets.size(), id + " lost receipt")
+	_expect("寄件架" not in Ink.caption(pending) and Ink.caption(pending).length() <= 10,
+			id + " repeated the directions at a marked work site")
 	match id:
 		"lamp_oil", "signal_hill":
-			_expect(pending.icon.region == Ink.Goods.DETAIL[Ink.Goods.LAMP], id + " missing lamp")
+			var fixture: Sprite2D = map.active.marks[post.service].main
+			_expect(pending.icon.region == fixture.region_rect and pending.icon.atlas == fixture.texture,
+					id + " map mismatches the work site")
+			_hearth(map, post, false)
 		"cloud_spokes":
 			_expect(pending.icon.region == Ink.Goods.DETAIL[Ink.Goods.FAN]
 					and pending.icon.atlas == Ink.Goods.WIND, "missing fan")
@@ -304,6 +408,7 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 		for i in 4:
 			await _follow(i % 2 == 1)
 			_expect(full.is_open() and full._arrival == pending.targets[i % 3], "keyboard and pad follow the same flags")
+			_flag_frame(full, pending.targets)
 			var flags: Array[Dictionary] = []
 			chart.add_markers(flags, id, -full._arrival * 0.1, 0.1, FRAME, false, full._arrival)
 			var selected := flags.filter(func(m): return m.selected)
@@ -311,15 +416,36 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 					"distinguish the selected flag from the other two")
 		_expect(before == GameManager.story_flags, "inspecting a flag cannot cross it")
 		full.close_map()
+		# A rider can enter the same marked run from either end without
+		# selecting a particular flag. Keep the whole run in that first view.
+		for side in [-1, 1]:
+			var edge := targets[0 if side < 0 else -1]
+			await _visit(map, room, Book.Land.foot(room.ground, edge.x + 266 * side))
+			full.open_map()
+			await _frames(3)
+			_flag_frame(full, pending.targets)
+			full.close_map()
 		for n in [2, 0]:
 			GameManager.set_story_flag("cross_slope_" + str(n))
 		var remaining := chart.known(id)[0]
+		var parcel: Sprite2D = map.active.marks[post.part].sack
+		_expect(parcel.visible and absf(parcel.position.x + 127.0 - targets[1].x) < 1.0,
+				"the tag still hangs at a completed flag")
 		_expect(remaining.targets.size() == 1 and "1面旗" in Ink.caption(remaining)
-				and chart.center(id) == remaining.targets[0], "two flags still marked")
+				and chart.center(id) == remaining.targets[0] and "从左侧" in Ink.caption(remaining),
+				"missed the eastbound downhill post")
+		GameManager.set_story_flag("cross_slope_0", false)
+		_expect("2面旗" in Ink.caption(chart.known(id)[0]), "wrong partial flag count")
+		GameManager.set_story_flag("cross_slope_1")
+		remaining = chart.known(id)[0]
+		_expect(remaining.targets.size() == 1 and "从右侧" in Ink.caption(remaining)
+				and remaining.targets[0] == (room.origin + targets[0]).floor(), "missed the westbound return")
 	# A service can also be completed before the parcel. Neither state
 	# should mark the work sent until both flags are present.
 	GameManager.set_story_flag(post.part, false)
 	GameManager.set_story_flag(post.service)
+	if id in ["lamp_oil", "signal_hill"]:
+		_hearth(map, post, true)
 	var early := chart.known(id)[0]
 	_expect(not early.done and not early.waiting and chart.center(id) == at, id + " sent without item")
 	GameManager.set_story_flag(post.part)
@@ -331,6 +457,32 @@ func _visits(map, room: Dictionary, chart: Chart) -> void:
 	_expect(sent.targets.is_empty() and empty.is_empty() and not chart.center(id).is_finite(),
 			id + " an empty shelf stayed marked after delivery")
 	stations += 1
+
+
+func _hearth(map, post: Dictionary, lit: bool) -> void:
+	var station = map.active.marks[post.service]
+	var fixture: Sprite2D = station.main
+	var reflection := station.get_node_or_null("ReflectedLight") as PointLight2D
+	_expect(reflection and reflection.enabled == lit and (fixture.material == null) == lit,
+			label + " light does not follow service")
+	if post.service == "coals_glow":
+		var flame := fixture.get_node_or_null("Flame") as Sprite2D
+		_expect(flame and flame.visible == lit, label + " wrong fire in bowl")
+	else:
+		var rack = map.active.marks[post.part]
+		_expect(fixture.region_rect == Ink.Goods.DETAIL[Ink.Goods.LAMP]
+				and rack.main.material != null, label + " empty lamp already burning")
+
+
+func _flag_frame(full: FullMap, targets: PackedVector2Array) -> void:
+	var center := full._arrival if full._arrival.is_finite() else rider.global_position
+	var view := full._survey_view(center, FullMap.SURVEY_ZOOM)
+	var safe := Rect2(Vector2.ZERO, full._map_canvas.size).grow(-52)
+	_expect(safe.has_point(view * (rider.global_position + BOOTS) + Vector2.UP * 26),
+			"lost the rider while surveying the race")
+	for target in targets:
+		_expect(safe.has_point(view * target + Vector2.UP * 24),
+				"known flag off the page at " + str(target))
 
 
 func _frame_return(map, room: Dictionary, target: Vector2) -> void:

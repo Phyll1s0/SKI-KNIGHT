@@ -132,8 +132,12 @@ func _record_level(a: Vector2, b: Vector2, depths: Vector2, spans: Array) -> voi
 # outline. A tilted breakable span can lose one pane while its neighbour holds.
 func add_ice(id: String, shape: CollisionShape2D) -> void:
 	var face := shape.shape.get_rect()
-	var line := [shape.to_global(face.position),
-			shape.to_global(face.position + Vector2.RIGHT * face.size.x), false]
+	add_ice_span(id, shape, shape.to_global(face.position),
+			shape.to_global(face.position + Vector2.RIGHT * face.size.x))
+
+
+func add_ice_span(id: String, shape: CollisionShape2D, a: Vector2, b: Vector2) -> void:
+	var line := [a, b, false]
 	runs[id].append(line)
 	_track_ice(id, line, shape)
 

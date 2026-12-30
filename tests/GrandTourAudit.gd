@@ -2,6 +2,7 @@ extends "res://tests/PassExtensionAudit.gd"
 
 # The long line is played from a clean slot. Don't teleport to a fixture, set
 # story flags or grant equipment: every tool must come from its own route.
+const Pack := preload("res://scripts/systems/TrailPack.gd")
 const Kit := preload("res://scripts/systems/TrailHardware.gd")
 const CACHE := preload("res://scripts/systems/HiddenCache.gd")
 const LETTER := preload("res://scripts/systems/PaperNote.gd")
@@ -9,6 +10,7 @@ const TABLET := preload("res://scripts/systems/StoryStele.gd")
 const PHOTO := preload("res://scripts/systems/GlassPlate.gd")
 const WORKS := preload("res://scripts/systems/SummitWorkshop.gd")
 
+var _carried := {}
 var _seen := {}
 var _targets := {}
 var _reading := {}
@@ -53,6 +55,13 @@ func _arrive(id: String) -> bool:
 	return true
 
 
+# A finished mechanism alone cannot prove that the rider ever carried
+# its part. Check the pack at pickup and again after the whole journey.
+func _track_part(key: String, taken: bool) -> void:
+	if taken and key in Pack.INSTALLED and key in Pack.contents():
+		_carried[key] = true
+
+
 func _check_collection() -> void:
 	const Story := preload("res://scripts/systems/BellChronicle.gd")
 	_expect(Story.complete(), "every numbered leaf is recoverable in one journey")
@@ -69,6 +78,11 @@ func _check_collection() -> void:
 	for key in Finds.ITEMS:
 		_expect(data.story_flags.get(key, false), "keepsake was earned on the road: " + key)
 	print("KEEPSAKES ", Finds.collected().size(), "/", Finds.ITEMS.size())
+	var pack := Pack.contents()
+	for part: String in Pack.INSTALLED:
+		var receiver: String = Pack.INSTALLED[part]
+		_expect(_carried.has(part), "never carried " + part)
+		_expect(data.story_flags.get(receiver, false) and not pack.has(part), "undelivered part at " + receiver)
 	var rooms := 0
 	for zone in data.discovered_rooms.values():
 		rooms += zone.size()
@@ -230,6 +244,7 @@ func _run() -> void:
 	pad = OS.get_cmdline_user_args().has("controller")
 	if not await _start_journey():
 		return
+	GameManager.story_flag_changed.connect(_track_part)
 	if not await _cabin_and_viaduct():
 		return
 	if not await _weighhouse():

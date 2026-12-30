@@ -7,6 +7,7 @@ const Valve := preload("res://scripts/patrol/RimeValve.gd")
 const Instrument := preload("res://scripts/patrol/TrailInstrument.gd")
 const Timber := preload("res://scripts/patrol/Timber.gd")
 const Relics := preload("res://scripts/systems/TrailRelics.gd")
+const Lantern := preload("res://scripts/systems/PassLantern.gd")
 const Gear := preload("res://scripts/systems/TrailHardware.gd")
 
 var rider: CharacterBody2D
@@ -14,8 +15,12 @@ var data: Dictionary
 var place: String
 var main: Sprite2D
 var fitting: Sprite2D
+var socket: Vector2
 var glass: Sprite2D
+var flame: Gear
+var reflection: PointLight2D
 var sack: Sprite2D
+var sack_stops := {}
 var haul: Line2D
 var lowering: Tween
 var taken := false
@@ -37,11 +42,17 @@ func _ready() -> void:
 			if data.object == Objects.ORGAN:
 				main = Console.new()
 				add_child(main)
+			elif data.flag in Objects.BRAZIERS:
+				main = _mount(Gear.Part.BRAZIER)
+				flame = Gear.new()
+				flame.mount_flame(main)
 			elif Instrument.accepts(data.flag):
 				main = Instrument.new()
 				add_child(main)
 			else:
 				main = Objects.at(self,data.object,Vector2.DOWN*Objects.bury(data.object))
+			if data.object == Objects.LAMP and not data.has("parcel"):
+				reflection = Lantern.spill(self, Vector2.UP * 26, Vector2(222, 152), Lantern.AMBER, 0.50)
 			if data.has("glass"):
 				main.flip_h = data.get("turn", false)
 				glass = Objects.at(self, data.glass, Vector2.ZERO, 24)
@@ -78,9 +89,9 @@ func _ready() -> void:
 		add_child(line)
 	if data.has("part") and not main is Drive:
 		var size: Vector2 = Gear.SIZES[data.get("prop", Gear.Part.SHUTTLE)]
-		var seat: Vector2 = data.get("seat", Vector2(0, -size.y * 0.57))
+		socket = data.get("seat", Vector2(0, -size.y * 0.57))
 		var height: float = data.get("height", minf(37.0, size.y * 0.57))
-		fitting = Relics.mount(self, data.part, seat, height)
+		fitting = Relics.mount(self, data.part, socket, height)
 		if data.kind == "sled":
 			fitting.rotation = 0.64
 	taken = GameManager.has_story_flag(data.flag)
@@ -139,6 +150,18 @@ func _lower_wheel(progress: float) -> void:
 			shaft, main.position + Vector2.UP * 35])
 
 
+# Use the same ordered stamps as the receipt. A skier can cross
+# any two flags, collect the pennant later, then reload on the ridge.
+func place_sack() -> void:
+	sack.hide()
+	if taken and not GameManager.has_story_flag(data.parcel.service):
+		for key: String in sack_stops:
+			if not GameManager.has_story_flag(key):
+				sack.position = sack_stops[key]
+				sack.show()
+				break
+
+
 func _changed(flag: String, active: bool) -> void:
 	if flag == data.flag:
 		taken = active
@@ -149,8 +172,8 @@ func _changed(flag: String, active: bool) -> void:
 			lowering.tween_method(_lower_wheel, 0.0, 1.0, 1.1)
 		else:
 			_lower_wheel(0.0)
-	if is_instance_valid(sack) and flag in [data.flag, data.parcel.service]:
-		sack.visible = taken and not GameManager.has_story_flag(data.parcel.service)
+	if is_instance_valid(sack) and (flag in sack_stops or flag in [data.flag, data.parcel.service]):
+		place_sack()
 		if taken and flag == data.parcel.service and active:
 			var hud := get_tree().current_scene.get_node_or_null("HUD")
 			if hud:
@@ -177,17 +200,29 @@ func _apply() -> void:
 			main.modulate = Color("#ffe6b9")
 			if data.object == Objects.SAIL: Objects.turn(main, data.flag == "east_wheel")
 			if data.has("dispatch") or data.get("take",false): main.hide()
+		if reflection:
+			reflection.enabled = taken
+			if flame:
+				flame.visible = taken
+			else:
+				Gear.glass(main, taken)
 		if data.has("parcel"):
+			# The empty lantern on the rack is never the working light.
+			if data.object == Objects.LAMP:
+				Gear.glass(main, false)
 			main.visible = not taken
 			if haul: haul.visible = not taken
 	if fitting:
-		fitting.modulate = Color.WHITE if _fits() else Color("#8299a3ae")
 		if data.kind == "sled":
+			# The loose runner leans on the blocks until the sled departs.
 			fitting.visible = _fits() and not taken
-		if taken:
+		else:
+			# A part in the pack is not yet on the machine.
+			fitting.visible = taken
+			fitting.position = socket
 			fitting.rotation = -0.16 if data.kind == "dial" else 0.0
-			fitting.modulate = Color("#efcc8e")
-			main.modulate = Color("#fff6dc")
+			fitting.modulate = Color("#ffebbf")
+			main.modulate = Color("#fff6dc") if taken else Color.WHITE
 	if taken:
 		if data.kind in ["record", "cache"]:
 			main.modulate = Color("#6f899b")
@@ -195,10 +230,22 @@ func _apply() -> void:
 			main.flip_h = true
 		elif data.kind == "sled":
 			main.hide()
-			if fitting:
-				fitting.hide()
 	if main.has_method("set_lit"):
 		main.set_lit(taken)
+
+
+# Only a live interaction plays the gesture. Restoring the flag seats
+# the part immediately, even if the last room closed during the reach.
+func _insert_part(t: float) -> void:
+	if not taken:
+		return
+	var grip: Vector2 = rider.work_grip("fit") if is_instance_valid(rider) else Vector2.INF
+	if not grip.is_finite():
+		t = 1.0
+		grip = to_global(socket)
+	fitting.show()
+	fitting.position = to_local(grip).lerp(socket, t)
+	fitting.rotation = (-0.16 if data.kind == "dial" else 0.0) - 0.48 * (1.0 - t)
 
 
 func _fits() -> bool:
@@ -287,7 +334,8 @@ func use_focused() -> void:
 		GameManager.heal(44)
 		rider.hp = GameManager.player_hp
 	var gesture := "gather"
-	if data.flag == "rime_inlet" or data.kind in ["dial", "rack"]:
+	var install: bool = is_instance_valid(fitting) and data.kind != "sled"
+	if data.flag == "rime_inlet" or data.kind in ["dial", "rack"] or install:
 		gesture = "fit"
 	elif data.kind in ["sled", "brake"]:
 		gesture = "haul"
@@ -305,6 +353,14 @@ func use_focused() -> void:
 	if data.kind == "sled":
 		get_parent().release_sled(position)
 	GameManager.set_story_flag(data.flag)
+	if install:
+		# The lock and inventory commit now. Only the light waits for contact.
+		main.set_lit(false)
+		fitting.hide()
+		var placement := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+		placement.tween_interval(0.15)
+		placement.tween_method(_insert_part, 0.0, 1.0, 0.23).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		placement.tween_callback(_apply)
 	if data.kind == "relay":
 		if data.flag == "rescue_kite":
 			_launch(0)

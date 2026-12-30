@@ -41,11 +41,11 @@ func _exit_tree() -> void:
 
 # Sample the same profile we draw, before the brake, pose and stored strike.
 # An overhead shelf can share every x coordinate with the valley floor.
-func touches(foot: Vector2) -> bool:
+func touches(foot: Vector2, tolerance := 16.0) -> bool:
 	if not engaged:
 		return false
 	var at := to_local(foot)
-	return absf(at.x) < half_width and absf(at.y + position.y - Land.foot(bed, at.x + position.x).y) < 16
+	return absf(at.x) < half_width and absf(at.y + position.y - Land.foot(bed, at.x + position.x).y) < tolerance
 
 
 func carry_speed(delta: float, direction: float, incoming: float) -> void:

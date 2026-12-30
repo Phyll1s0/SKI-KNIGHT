@@ -4,6 +4,7 @@ const Contact := preload("res://scripts/systems/SnowContact.gd")
 
 enum Part { BRAZIER, FLAME, VANE, WINCH, BLUE_LAMP, POST, CACHE, EMPTY_CACHE, SPIKES, LIFT, COIN, PENDANT, MAIL, SKIS, CRYSTAL, PACK, CAIRN, GATE,
 	POSTMARK, GAUGE, SHUTTLE, FORKS, ASTROLABE, GUIDE_DIAL, HOME_DIAL, CRADLE, SUN_PLATE, MOON_PLATE }
+const HARDWARE := "res://assets/generated/foregrounds/trail_hardware.webp"
 const KEEPSAKES := "res://assets/generated/foregrounds/pass_keepsakes.png"
 const SURVEY_IMAGE := "res://assets/generated/foregrounds/survey_saddle.webp"
 const SUN_BEARING := "pack_arch_bearing"
@@ -60,7 +61,7 @@ func display(piece: Part) -> void:
 		texture = load("res://assets/generated/foregrounds/mine_beacons.webp")
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	elif part != Part.LIFT:
-		texture = load("res://assets/generated/foregrounds/trail_hardware.webp")
+		texture = load(HARDWARE)
 	else:
 		texture = load("res://assets/generated/foregrounds/freight_gear.webp")
 		region_rect = Rect2(736,477,791,109)
@@ -85,7 +86,7 @@ func set_winch(released: bool, animate := false, rider: CharacterBody2D = null) 
 		_pull = create_tween().set_trans(Tween.TRANS_SINE)
 		_pull.tween_interval(0.13)
 		_pull.tween_property(handle, "shader_parameter/pull", 1.0, 0.31)
-		if is_instance_valid(rider) and rider.has_method("winch_grip"):
+		if is_instance_valid(rider) and rider.has_method("work_grip"):
 			var cord := Node2D.new()
 			add_child(cord)
 			cord.draw.connect(_draw_cord.bind(cord, rider, handle))
@@ -96,7 +97,7 @@ func set_winch(released: bool, animate := false, rider: CharacterBody2D = null) 
 
 func _draw_cord(cord: Node2D, rider: CharacterBody2D, handle: ShaderMaterial) -> void:
 	if not is_instance_valid(rider): return
-	var grip: Vector2 = rider.winch_grip()
+	var grip: Vector2 = rider.work_grip("haul")
 	if not grip.is_finite(): return
 	var angle := -1.09 * float(handle.get_shader_parameter("pull"))
 	var pin := Vector2(132,-121) + Vector2(30,-73).rotated(angle)
@@ -111,13 +112,31 @@ func _draw_cord(cord: Node2D, rider: CharacterBody2D, handle: ShaderMaterial) ->
 	cord.draw_polyline(points, Color("#e49261"), 4.0, true)
 
 
+# Anchor the flame to the coal line in the bowl's source image.
+func mount_flame(bowl: Node2D) -> void:
+	name = "Flame"
+	part = Part.FLAME
+	bowl.add_child(self)
+	position = Vector2(0, -150)
+	scale /= bowl.scale
+	var size := scale
+	var flicker := create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+	flicker.tween_property(self, "scale", size * Vector2(0.91, 1.12), 0.31)
+	flicker.tween_property(self, "scale", size, 0.47)
+
+
 func set_lit(lit: bool) -> void:
+	glass(self, lit)
+
+
+static func glass(art: Sprite2D, lit: bool) -> void:
 	if lit:
-		material = null
+		art.material = null
 	else:
 		var cold := ShaderMaterial.new()
 		cold.shader = preload("res://scripts/effects/ColdGlass.gdshader")
-		material = cold
+		art.material = cold
+
 
 func _physics_process(_delta: float) -> void:
 	# Only paint moves. The map owns all collision shapes and interaction radii.

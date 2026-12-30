@@ -4,6 +4,7 @@ extends RefCounted
 # the work can be several hills apart. Neither one discovers the other.
 const Book := preload("res://scripts/patrol/PassBook.gd")
 const Goods := preload("res://scripts/patrol/SideGoods.gd")
+const Gear := preload("res://scripts/systems/TrailHardware.gd")
 const Yard := preload("res://scripts/patrol/SpurLandmark.gd")
 const LABELS := {
 	"sled_lantern": "小灯", "sled_float": "浮圈", "sled_kite": "纸鸢",
@@ -18,6 +19,9 @@ static func _fixture(stop: Dictionary) -> AtlasTexture:
 	if stop.kind == "scale":
 		icon.atlas = Yard.YARDS[floori(Yard.SCALE / 6.0)]
 		icon.region = Yard.region(Yard.SCALE)
+	elif stop.flag in Goods.BRAZIERS:
+		icon.atlas = load(Gear.HARDWARE)
+		icon.region = Gear.REGIONS[Gear.Part.BRAZIER]
 	else:
 		var piece: int = Goods.FAN if stop.object == Goods.SAIL else stop.object
 		icon.atlas = Goods.WIND if piece >= Goods.FAN else Goods.IMAGE
@@ -30,6 +34,7 @@ static func _fixture(stop: Dictionary) -> AtlasTexture:
 static func site(room: Dictionary, book: Book) -> Dictionary:
 	var post: Dictionary = room.parcel.post
 	var work := {}
+	var approaches := {}
 	var fixture: AtlasTexture
 	for stop in room.stops:
 		if stop.flag == post.service:
@@ -39,9 +44,18 @@ static func site(room: Dictionary, book: Book) -> Dictionary:
 		if room.sections[i].get("signal", "") == post.service:
 			var posts := book.flag_positions(room, i)
 			for n in posts.size():
-				work[post.service + "_" + str(n)] = room.origin + posts[n]
+				var key: String = post.service + "_" + str(n)
+				work[key] = room.origin + posts[n]
+				# Sample the snow on both sides. On the last ridge the
+				# first uphill flag is much easier on the way back.
+				var before := Book.Land.foot(room.ground, posts[n].x - 180)
+				var after := Book.Land.foot(room.ground, posts[n].x + 180)
+				if absf(after.y - before.y) > 18:
+					approaches[key] = "左侧" if after.y > before.y else "右侧"
 	var slip := {"room":room.id, "pos":room.origin + room.parcel.seat, "work":work, "fixture":fixture,
 		"flag":post.part, "node":post.part, "stamp":"parcel/" + post.part, "parcel":post}
+	if not approaches.is_empty():
+		slip.approaches = approaches
 	if room.parcel.has("brake"):
 		slip.brake = room.origin + room.parcel.brake
 		var hall: Dictionary = book.routes.sorting_gate
@@ -163,20 +177,29 @@ static func caption(slip: Dictionary) -> String:
 		if part == "sled_gear" and not GameManager.has_story_flag("sled_drum_free"):
 			return "先去上层松闸" if slip.has("show_brake") else "铜轮还悬着，先去右上方松闸"
 		return slip.parcel.verb
+	# A marked destination only needs its action. Keep a bearing
+	# relative to the known rack while the work is still in the fog.
+	var marked: bool = not slip.targets.is_empty()
 	match part:
-		"sled_lantern": return "小灯已挂好，去寄件架右下方添灯油"
-		"sled_float": return "浮圈已系好，去寄件架左下方拨亮炭火"
-		"sled_kite": return "纸鸢还缺风，去寄件架左下方拨帆"
+		"sled_lantern": return "添灯油" if marked else "去寄件架右下方添灯油"
+		"sled_float": return "拨亮炭火" if marked else "去寄件架左下方拨亮炭火"
+		"sled_kite": return "拨帆" if marked else "去寄件架左下方拨帆"
 		"sled_gear":
 			if not GameManager.has_story_flag("cart_chain"):
 				if slip.has("destination"):
 					return "去换签厅接矿车"
 				return "铜轮等着过磅，先去%s接矿车" % ("换签厅" if GameManager.can_mark("ChimeFault", "sorting_gate") else "井下")
-			return "把矿车停上寄件架右下方的秤台"
+			return "停车过磅" if marked else "把矿车停上寄件架右下方的秤台"
 		"sled_flag":
 			var left := 0
-			for n in 3:
-				if not GameManager.has_story_flag("cross_slope_" + str(n)):
+			var last := ""
+			for flag: String in slip.work:
+				if not GameManager.has_story_flag(flag):
 					left += 1
-			return "寄件架右下方还剩%d面旗，滑快些穿过去" % left
+					last = flag
+			if left > slip.targets.size():
+				return "寄件架右下方，滑快些过%d面旗" % left
+			if left == 1 and slip.get("approaches", {}).has(last):
+				return "从%s下坡过1面旗" % slip.approaches[last]
+			return "加速穿过%d面旗" % left
 	return label

@@ -6,7 +6,6 @@ const Book := preload("res://scripts/patrol/PassBook.gd")
 const Hill := preload("res://scripts/patrol/RidgeSide.gd")
 const Land := preload("res://scripts/patrol/Relief.gd")
 const Goods := preload("res://scripts/patrol/SideGoods.gd")
-const Ferry := preload("res://scripts/patrol/FrozenFerry.gd")
 const Spawn := preload("res://scripts/systems/SpawnPoint.gd")
 const Door := preload("res://scripts/systems/RescueDoor.gd")
 
@@ -368,7 +367,7 @@ func survey_routes(paper) -> void:
 				paper.cabins.append(child)
 			elif child.is_in_group("fracture_ice"):
 				paper.add_ice(active.route.id, child.collision)
-			elif child is Ferry:
+			elif child.has_method("survey_crossing"):
 				child.survey_crossing(paper, active.route.id)
 
 
