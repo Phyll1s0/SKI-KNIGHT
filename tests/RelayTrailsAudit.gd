@@ -17,6 +17,9 @@ func _run() -> void:
 	EquipmentManager.ensure_departure_goggles()
 	var start := SaveSystem.capture_progress().duplicate(true)
 	await _gather()
+	await _herbs(true)
+	SaveSystem.apply_progress(start, true)
+	await _herbs(false)
 	SaveSystem.apply_progress(start, true)
 	await _shared_sled()
 	SaveSystem.apply_progress(start, true)
@@ -86,6 +89,52 @@ func _gather() -> void:
 	await _coast(3800)
 	_expect(_rider.snow_contact.surface == Patch.POWDER and _rider.snow_contact._skim == 0.0,
 			"no advantage for simply crossing the edge")
+	await _leave_hill()
+
+
+func _herbs(delivered: bool) -> void:
+	await _load_hill("WindAbbey")
+	await _arrive("wind_mill", 5700)
+	var shelf: PackedVector2Array = _room.sections[1].bridge
+	var rack = _map.active.marks.mill_herbs
+	await _on_snow(shelf, rack.position.x)
+	GameManager.take_damage(80)
+	_rider.hp = GameManager.player_hp
+	_expect(not rack.main.visible and not rack.can_focus(), "no herbs in the crosswind")
+	rack.use_focused()
+	_expect(not GameManager.has_story_flag("mill_herbs"), "the empty rack cannot be consumed")
+
+	var sails = _map.active.marks.twin_vanes
+	GameManager.set_story_flag("west_wheel")
+	GameManager.set_story_flag("east_wheel")
+	await _on_snow(shelf, sails.position.x)
+	_expect(sails.can_focus() and not rack.can_focus(), "the vanes have their own reach")
+	sails.use_focused()
+	await _on_snow(shelf, rack.position.x)
+	_expect(rack.main.visible and rack.extra_bundle.visible == delivered, "the sled adds a second bundle")
+	GameManager.heal(80)
+	_rider.hp = GameManager.player_hp
+	rack.use_focused()
+	_expect(not rack.can_focus() and rack.main.visible, "a healthy rider can leave the herbs")
+	GameManager.take_damage(80)
+	_rider.hp = GameManager.player_hp
+	var expected := GameManager.player_hp + (66 if delivered else 44)
+	rack.use_focused()
+	rack.use_focused()
+	var saved := SaveSystem.read_slot(SaveSystem.active_slot)
+	_expect(saved.story_flags.get("mill_herbs", false) and saved.player_hp == expected and _rider.hp == expected,
+			"one dose including the first chapter's parcel")
+	await _leave_hill()
+	SaveSystem.apply_progress(saved, true)
+	await _load_hill("WindAbbey")
+	await _arrive("wind_mill", 5700)
+	rack = _map.active.marks.mill_herbs
+	await _on_snow(_room.sections[1].bridge, rack.position.x)
+	GameManager.take_damage(80)
+	if not delivered:
+		GameManager.set_story_flag(EquipmentManager.PINE_WAX)
+	_expect(not rack.main.visible and not rack.extra_bundle.visible and not rack.can_focus(),
+			"neither reload nor a late sled refills a used rack")
 	await _leave_hill()
 
 

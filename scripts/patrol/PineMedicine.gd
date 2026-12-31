@@ -37,6 +37,9 @@ static func lay(room: Dictionary) -> void:
 	var views: PackedVector2Array = room.get("vistas", PackedVector2Array())
 	views.append(rails[0][0])
 	views.append(Land.foot(rails[-1], STOPS[room.id].bag) + Vector2.UP * 68)
+	if room.id == "frost_hand":
+		views.append(rails[1][-1])
+		views.append(rails[2][0])
 	room.vistas = views
 	room.dispensary = rails
 

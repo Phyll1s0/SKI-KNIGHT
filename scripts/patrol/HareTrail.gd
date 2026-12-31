@@ -36,10 +36,15 @@ static func lay(room: Dictionary) -> void:
 			# A second try from the lake bed, below the eastern arch.
 			room.hare_run = Land.shelf_at(room, Span.ICEBOW, [
 				5920,1049, 6170,1040, 6400,1038, 6610,1012, 6790,1015])
+			# Seat the old arch on this lower shelf, not on the lake below.
+			room.decks.push_front(room.decks.pop_back())
 		_:
 			return
 	var views: PackedVector2Array = room.get("vistas", PackedVector2Array())
 	views.append(room.hare_run[1])
+	if room.id == "night_green":
+		# Track the turning hare above the deepest part of the bowl.
+		views.append(Land.foot(room.hare_run, 9080))
 	room.vistas = views
 
 
