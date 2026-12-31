@@ -17,6 +17,7 @@ func _run() -> void:
 	PlaytestTelemetry.discard_session()
 	await _continue_wind_trial()
 	await _lost_camp()
+	await _buried_berth()
 	await _pass_injury()
 	await _leave_during_fade()
 	SoundManager._release_all_audio_for_shutdown()
@@ -124,6 +125,85 @@ func _lost_camp() -> void:
 	await _frames(5)
 
 
+func _buried_berth() -> void:
+	const Land := preload("res://scripts/patrol/Relief.gd")
+	const ABBEY := "res://scenes/maps/WindAbbey.tscn"
+	var other_slot := SaveSystem.active_slot
+	var previous := SaveSystem.capture_progress().duplicate(true)
+	SaveSystem.select_slot(4)
+	var book := preload("res://scripts/patrol/AbbeyBook.gd").new()
+	var room: Dictionary = book.routes.window_return
+	var floor_at: Vector2 = room.origin + Land.foot(room.ground, 10950)
+	var bridge: Vector2 = room.origin + Land.foot(room.sections[2].bridge, 10125)
+	var data := {"current_scene": ABBEY, "respawn_scene": ABBEY, "gold": 67,
+		"story_flags": {"boss1_defeated": true, "winter_patrol": true}, "charted_tracks": {}}
+	var holder := Node.new()
+	get_tree().root.add_child(holder)
+	get_tree().current_scene = holder
+	for stop in ["buried", "reopen", "bridge"]:
+		var surface := bridge if stop == "bridge" else floor_at
+		if stop != "reopen":
+			data.respawn_x = surface.x
+			data.respawn_y = surface.y + (70 if stop == "buried" else -26)
+			_expect(SaveSystem._write_slot(data), "write " + stop + " berth")
+		if not SaveSystem.load_save():
+			_expect(false, "continue at " + stop + " berth")
+			break
+		await SceneManager.scene_transition_finished
+		await _frames(26)
+		var skier := SceneManager.current_rider()
+		var saved := SaveSystem.read_slot(4)
+		var boots := skier.global_position + Vector2.DOWN * 24
+		_expect(GameManager.current_room_id == room.id and skier.is_on_floor() and boots.distance_to(surface) < 5,
+			stop + " must land on the intended stratum, never inside bedrock")
+		_expect(saved.gold == 67 and saved.story_flags.boss1_defeated and saved.respawn_scene == ABBEY
+			and absf(saved.respawn_x - surface.x) < 5 and absf(saved.respawn_y + 24 - surface.y) < 5,
+			stop + " must keep a supported berth on disk")
+	await _regraded_berths()
+	var map := get_tree().current_scene
+	get_tree().current_scene = self
+	map.free()
+	SaveSystem.select_slot(other_slot)
+	SaveSystem.apply_progress(previous)
+	await _frames(5)
+
+
+# Both cuts had already been shortened when these camps were written.
+# Keep their x even if the new approach is above or below the old snow.
+func _regraded_berths() -> void:
+	const Land := preload("res://scripts/patrol/Relief.gd")
+	const WORKS := "res://scenes/maps/RimeWorks.tscn"
+	var book := preload("res://scripts/patrol/RimeBook.gd").new()
+	for example in [["press_gate", 1745, 1083], ["tube_neck", 2610, 777]]:
+		var room: Dictionary = book.routes[example[0]]
+		var old: Vector2 = room.origin + Vector2(example[1], example[2])
+		var surface: Vector2 = room.origin + Land.foot(room.ground, old.x)
+		var kit := book.settle_position(old + Vector2.UP * 42)
+		_expect(absf(kit.x - old.x) < 1 and absf(kit.y + 30 - surface.y) < 1,
+			room.id + " keep lost gear by the same bend")
+		var data := {"current_scene": WORKS, "respawn_scene": WORKS, "gold": 67,
+			"respawn_x": old.x, "respawn_y": old.y - 24, "story_flags": {"boss1_defeated": true},
+			"charted_tracks": {}}
+		_expect(SaveSystem._write_slot(data), room.id + " previous approach")
+		for visit in 2:
+			if not SaveSystem.load_save():
+				_expect(false, room.id + " resume after reshaping the bank")
+				return
+			await SceneManager.scene_transition_finished
+			await _frames(55)
+			var skier := SceneManager.current_rider()
+			var saved := SaveSystem.read_slot(4)
+			var stored := Vector2(saved.respawn_x, saved.respawn_y)
+			var boots := skier.global_position + Vector2.DOWN * 24
+			_expect(GameManager.current_room_id == room.id and skier.is_on_floor()
+				and boots.distance_to(surface) < 4 and stored.distance_to(skier.global_position) < 2
+				and saved.gold == 67, "%s load %d stays put through the fade" % [room.id, visit])
+		Input.action_press("move_right")
+		await _frames(15)
+		Input.action_release("move_right")
+		_expect(SceneManager.current_rider().global_position.x > old.x + 6, room.id + " push off after continue")
+
+
 # The same ice hit can resolve on either side of a portal collision.
 # Death owns the retry or the gate owns the crossing, never both.
 func _pass_injury() -> void:
@@ -139,12 +219,31 @@ func _pass_injury() -> void:
 	skier.take_damage(9999, Vector2(71,855))
 	await _frames(6)
 	_expect(GameManager.death_retry_pending and not SceneManager.is_transitioning(), "a fatal hit blocks the doorway")
+	var chart := get_tree().get_first_node_in_group("full_map_ui")
+	var pause = glacier._get_pause_menu()
+	for action in ["open_map", "ui_cancel"]:
+		for down in [true, false]:
+			var event := InputEventAction.new()
+			event.action = action
+			event.pressed = down
+			get_viewport().push_input(event)
+		await _frames(2)
+		_expect(not chart.is_open() and not pause.visible and not get_tree().paused,
+			"a dying skier cannot stop the retry with " + action)
+		if chart.is_open():
+			chart.close_map()
+		if pause.visible:
+			pause.close_menu()
 	if GameManager.death_retry_pending or SceneManager.is_transitioning():
 		await SceneManager.scene_transition_finished
 		await _frames(12)
 	skier = SceneManager.current_rider()
 	if skier and skier.get_parent().name == "GlacierMaze":
 		_expect(skier.hp == skier.max_hp and absf(skier.position.x - 250) < 5, "revive inside the glacier")
+		_menu_key(KEY_ESCAPE)
+		pause = get_tree().current_scene._get_pause_menu()
+		_expect(pause.visible and get_tree().paused, "pause works again after the retry")
+		pause.close_menu()
 		GameManager.take_damage(GameManager.player_hp - 1)
 		await _cross_west(skier, "TestMap", true)
 		skier = SceneManager.current_rider()

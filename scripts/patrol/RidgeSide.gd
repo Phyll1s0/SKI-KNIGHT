@@ -626,6 +626,8 @@ func _patrol_cleared(item: Dictionary, actor: Node2D) -> void:
 	GameManager.award_keeper_gold(randi_range(2, 5), self, actor.global_position)
 	if item.has("watching") and marks.has(item.watching):
 		marks[item.watching].release_lock()
+		# The sentry payout and the broken seal precede the separate chest reward.
+		SaveSystem.save()
 
 
 # After the runner is found, move the mill flag onto the rear upright.
@@ -757,11 +759,13 @@ func _paint_bend(i: int) -> void:
 			add_child(lever)
 			activities.append({"kind": "chock", "pos": mid, "obj": lever})
 		Book.TORCH:
-			for u: float in [0.29, 0.76]:
-				var at := book.course_mark(route, i, u)
+			var posts := [book.course_mark(route, i, 0.29), book.course_mark(route, i, 0.76)]
+			for at: Vector2 in posts:
 				var lantern := _lantern(at.x, 141)
 				lamps.append(lantern)
 				activities.append({"kind": "light", "pos": at, "obj": lantern, "down": false})
+			if book.chapter == 4:
+				preload("res://scripts/patrol/LampRun.gd").mount(self, i, posts[0], posts[1])
 
 		Book.HEADWIND:
 			var stream := {"kind": "gust", "pos": mid, "heading": -side, "width": seg.length * 0.35}

@@ -14,6 +14,11 @@ var swing := 0.0:
 		if not is_equal_approx(swing, value):
 			swing = value
 			_apply_swing()
+var lit_by_lens := false:
+	set(value):
+		if lit_by_lens != value:
+			lit_by_lens = value
+			queue_redraw()
 var latched := false:
 	set(value):
 		latched = value
@@ -46,6 +51,15 @@ func _draw() -> void:
 	draw_set_transform(-FOOT * SCALE, 0.0, Vector2.ONE * SCALE)
 	for piece in [Rect2(0, 0, 384, 105), Rect2(0, 105, 256, 111), Rect2(0, 216, 384, 232)]:
 		draw_texture_rect_region(WOOD, piece, piece)
-	draw_set_transform((HINGE - FOOT) * SCALE, 0.0 if latched else swing, Vector2.ONE * SCALE)
+	var bearing := 0.0 if latched else swing
+	if lit_by_lens:
+		draw_set_transform((HINGE - FOOT) * SCALE, bearing)
+		var heart := Vector2(0, 16)
+		for i in range(6, 0, -1):
+			draw_circle(heart, 7 + i * 5, Color(1.0, 0.67, 0.20, 0.12))
+		var tip := heart + Vector2(12, -9)
+		for axis in [Vector2(0, 8), Vector2(5, 0)]:
+			draw_line(tip - axis, tip + axis, Color("#fffbd2"), 1.8, true)
+	draw_set_transform((HINGE - FOOT) * SCALE, bearing, Vector2.ONE * SCALE)
 	draw_texture_rect_region(WOOD, Rect2(BELL.position - HINGE, BELL.size), BELL,
-			Color("#a0a6a9") if latched else Color.WHITE)
+			Color("#a0a6a9") if latched else (Color(1.7, 1.55, 1.08) if lit_by_lens else Color.WHITE))

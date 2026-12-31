@@ -384,6 +384,21 @@ func _return_letter() -> void:
 	saved = SaveSystem._read_slot().story_log
 	_check(saved.entries.rescue_village_reply.body == paired and saved.order == order
 		and saved.bookmark == "rescue_mail_record", "returning after pairing repairs the old page without a second strike")
+
+	# With every parcel in the picture, soft wraps also consume paper.
+	for route in preload("res://scripts/systems/RescueRouteData.gd").ROUTES.values():
+		_add("rescue_%s_record" % route.id)
+	village._write_rescue_reply()
+	ledger = village.get_node("ReplyLedger")
+	ledger._toggle_note()
+	for i in 22:
+		await get_tree().process_frame
+	var body: Label = ledger.body_label
+	_check(ledger.note_panel.get_global_rect().end.y < ledger.fold.get_global_rect().position.y
+		and body.get_line_count() == body.get_visible_line_count()
+		and body.text.replace("\n", "") == ledger.note_text.replace("\n", ""), "complete reply clears the fold button")
+	ledger.fold.pressed.emit()
+	_check(not ledger.has_open_panel() and not get_tree().paused, "fold the long reply and continue")
 	get_tree().current_scene = self
 	village.free()
 

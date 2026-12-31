@@ -1,5 +1,6 @@
 extends "res://tests/SnowLoadAudit.gd"
 
+const Gifts := preload("res://scripts/patrol/ParcelGifts.gd")
 const CABIN := "res://scenes/maps/IntroCabin.tscn"
 const KIT := [Slot.HELMET, Slot.GOGGLES, Slot.SNOWBOARD, Slot.SUIT]
 const DROP_X := 520.0
@@ -30,6 +31,9 @@ func _journey() -> void:
 	var slot := SaveSystem.active_slot
 	GameManager.set_story_flag("village_departure")
 	GameManager.set_story_flag("workshop_prism")
+	for gift in Gifts.BY_SLOT.values():
+		GameManager.set_story_flag(gift.part)
+		GameManager.set_story_flag(gift.service)
 	for item in KIT:
 		EquipmentManager.equip(item)
 	for item in [Slot.HELMET, Slot.SUIT, Slot.SNOWBOARD]:
@@ -44,13 +48,22 @@ func _journey() -> void:
 	await _frames(8)
 	_expect(camp.get_node("SavePointStart").rest_and_save(), "save the fitted kit at camp")
 	var original := SaveSystem.read_slot(slot)
+	_check_moves(true)
 	var worn := await _ride("worn", true)
 	runner.travel_rescue_passage(lane.to_global(Vector2(DROP_X, 536)))
 	await _frames(6)
 	var old_id := runner.get_instance_id()
+	GameManager.gold += 9
+	GameManager.set_story_flag("unbanked_gear_test")
 	runner.die()
 	var dropped: Dictionary = SaveSystem.read_slot(slot)
 	_expect(dropped.pending_equipment_drops.size() == KIT.size(), "death persists all four drops")
+	for key in SaveSystem.GEAR_KEYS.values():
+		_expect(dropped.equipment.get(key) == 0, "save the empty slot for " + key)
+	_expect(dropped.equipment_progress == original.equipment_progress, "keep all unlocks")
+	_expect(dropped.gold == original.gold and dropped.player_hp == original.player_hp
+			and dropped.respawn_x == original.respawn_x and dropped.respawn_y == original.respawn_y
+			and not dropped.story_flags.has("unbanked_gear_test"), "a drop cannot bank the rest of the run")
 	await _arrival()
 	_expect(runner.get_instance_id() != old_id, "a new rider inherits the loss after death")
 	_check_drops(dropped.pending_equipment_drops)
@@ -69,6 +82,7 @@ func _journey() -> void:
 	Input.action_press("move_right")
 	await _frames(65)
 	Input.action_release("move_right")
+	_check_moves(true)
 	_expect(lane.to_local(runner.global_position).x > DROP_X + 40 and GameManager.pending_equipment_drops.is_empty(),
 		"pass every pickup and reclaim the kit")
 	var reclaimed := SaveSystem.read_slot(slot)
@@ -82,6 +96,60 @@ func _journey() -> void:
 	_expect(SaveSystem.active_slot == slot and get_tree().get_nodes_in_group("equipment_pickup").is_empty(),
 		"no duplicate drops on the same journey")
 	_expect(worn.is_equal_approx(await _ride("reclaimed_reload", true)), "reloading does not stack the fittings")
+	_check_moves(true)
+	await _legacy_gear(dropped)
+
+
+func _check_moves(worn: bool) -> void:
+	for gift in Gifts.BY_SLOT.values():
+		var stays: bool = gift.slot in [Slot.SNOWBOARD, Slot.SWORD]
+		_expect(Gifts.earned(gift) and Gifts.active(gift) == (stays or worn),
+			"losing gear suspends only its own lesson " + gift.name)
+
+
+func _legacy_gear(dropped: Dictionary) -> void:
+	# Older journals can name the goggles without saying where they fell.
+	# The other items still have valid slope positions but no unique keys.
+	var records: Array = dropped.pending_equipment_drops.duplicate(true)
+	var old := dropped.duplicate(true)
+	old.pending_equipment_drops = records
+	for item in records:
+		match int(item.slot):
+			Slot.GOGGLES:
+				item.erase("scene_path")
+				item.erase("x")
+				item.erase("y")
+				item.id = "old-pair"
+			Slot.HELMET:
+				item.erase("id")
+			_:
+				item.id = "old-pair"
+	if not SaveSystem._write_slot(old) or not SaveSystem.load_save():
+		_expect(false, "continue a pre-location drop ledger")
+		return
+	await _arrival()
+	_expect(EquipmentManager.has_equipment(Slot.GOGGLES) and GameManager.pending_equipment_drops.size() == 3,
+		"recover only the unplaced pair at the camp")
+	var ids := {}
+	for item in GameManager.pending_equipment_drops:
+		var key: String = item.get("id", "")
+		_expect(not key.is_empty() and not ids.has(key), "every surviving drop has its own key")
+		ids[key] = true
+	runner.travel_rescue_passage(lane.to_global(Vector2(DROP_X - 240, 536)))
+	await _frames(6)
+	Input.action_press("move_right")
+	await _frames(65)
+	Input.action_release("move_right")
+	var recovered := SaveSystem.read_slot(SaveSystem.active_slot)
+	_expect(GameManager.pending_equipment_drops.is_empty() and recovered.pending_equipment_drops.is_empty(),
+		"collect old and unnamed drops exactly once")
+	if not SaveSystem.load_save():
+		_expect(false, "continue a recovered legacy save")
+		return
+	await _arrival()
+	_expect(get_tree().get_nodes_in_group("equipment_pickup").is_empty(), "no restored ghost gear")
+	for part in KIT:
+		_expect(EquipmentManager.has_equipment(part), "all lost pieces worn after another launch")
 
 
 func _arrival() -> void:
@@ -92,6 +160,7 @@ func _arrival() -> void:
 
 
 func _check_drops(saved: Array) -> void:
+	_check_moves(false)
 	var ids := {}
 	for item in saved:
 		ids[int(item.slot)] = item.id

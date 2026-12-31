@@ -68,6 +68,16 @@ const REPLY_ART := {
 }
 
 
+class Brazier:
+	static func light(body: Sprite2D, lit: bool) -> void:
+		# Leave the cold bowl, including its feet, when the wick is out.
+		var cut: Rect2 = DETAIL[FIRE]
+		if not lit:
+			cut = Rect2(cut.position + Vector2.DOWN * 147, cut.size - Vector2.DOWN * 147)
+		body.region_rect = cut
+		body.offset = Vector2.UP * cut.size.y * 0.5
+
+
 # Use the same snow as the stop. Nine of these shelves have another
 # skiable line directly underneath them, including a door one step down.
 static func mount_replies(hill: Node2D) -> void:
@@ -132,12 +142,7 @@ class TrailReply extends "res://scripts/systems/InteractionTarget.gd":
 		worked = GameManager.has_story_flag(pair.work)
 		body.modulate = Color.WHITE if worked else Color("#96a4bd")
 		if fixture.data.flag == "ash_sleeping":
-			# Leave the cold bowl, including its feet, when the wick is out.
-			var cut: Rect2 = DETAIL[FIRE]
-			if not worked:
-				cut = Rect2(cut.position + Vector2.DOWN * 147, cut.size - Vector2.DOWN * 147)
-			body.region_rect = cut
-			body.offset = Vector2.UP * cut.size.y * 0.5
+			Brazier.light(body, worked)
 		queue_redraw()
 
 	func detail() -> String:

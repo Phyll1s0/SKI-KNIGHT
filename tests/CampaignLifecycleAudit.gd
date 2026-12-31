@@ -15,14 +15,13 @@ func _run() -> void:
 		push_error("An empty disposable QA profile is required")
 		get_tree().quit(2)
 		return
-	# Room previews may inspect a scene without ever mounting its UI.
-	# Unparented controls must not survive disposal of those previews.
+	# Previews can inspect a menu or a room with a rider without entering the tree.
 	var count := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
-	for source in [preload(MENU), preload("res://scenes/ui/PauseMenu.tscn")]:
+	for source in [preload(MENU), preload("res://scenes/ui/PauseMenu.tscn"), preload(CABIN)]:
 		var preview: Node = source.instantiate()
 		preview.free()
 		_expect(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) == count,
-			"no orphan controls from " + source.resource_path)
+			"no orphan nodes from " + source.resource_path)
 	var menu = load(MENU).instantiate()
 	get_tree().root.add_child(menu)
 	get_tree().current_scene = menu
@@ -71,7 +70,19 @@ func _run() -> void:
 	menu.start_btn.pressed.emit()
 	_expect(slots.get_child(4).has_focus(), "slot five automatically opens the second page")
 	picker.turn.pressed.emit()
+	var opening := SaveSystem.slot_path(1) + ".pending"
+	_expect(DirAccess.make_dir_absolute(opening) == OK, "block the first write to an empty slot")
 	slots.get_child(0).pressed.emit()
+	_expect(SaveSystem.active_slot == 5 and not SceneManager.is_transitioning()
+		and not FileAccess.file_exists(SaveSystem.slot_path(1)) and SaveSystem._pending.is_empty()
+		and picker._place.text.contains("无法") and slots.get_child(0).has_focus(),
+		"a failed first write must leave the player in the previous slot with a visible retry")
+	_expect(DirAccess.remove_absolute(opening) == OK, "unblock the first cabin save")
+	slots.get_child(0).pressed.emit()
+	var first := SaveSystem.read_slot(1)
+	_expect(SaveSystem._can_resume(first) and first.get("current_scene") == CABIN
+		and first.get("story_flags", {}).get(preload("res://scripts/patrol/PatrolLinks.gd").FRESH, false),
+		"the opening of a new slot already has a resumable cabin")
 	_expect(SaveSystem.active_slot == 1 and SceneManager.is_transitioning()
 		and not menu.main_buttons.visible, "one empty-slot press goes straight to the intro")
 	slots.get_child(2).pressed.emit()

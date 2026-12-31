@@ -92,15 +92,19 @@ func _set_lines() -> void:
 	# Late replies grow in place. Fit the text to the unpainted part of the page.
 	for pixels in [22, 21, 20, 19, 18]:
 		var paragraphs := note_text.split("\n")
+		# compose inserts editorial breaks only. Count soft wraps as well,
+		# including the extra line when a closing phrase moves together.
+		var rows := 0
 		for i in paragraphs.size():
-			paragraphs[i] = Print.compose(paragraphs[i], font, pixels, body_label.size.x)
-		var lines := "\n".join(paragraphs)
+			var layout := TextParagraph.new()
+			paragraphs[i] = Print.compose(paragraphs[i], font, pixels, body_label.size.x, layout)
+			rows += maxi(1, layout.get_line_count())
 		var leading := 6 if pixels == 22 else 3
-		if pixels > 18 and (lines.count("\n") + 1) * (ceilf(font.get_height(pixels)) + leading) > 216:
+		if pixels > 18 and rows * (ceilf(font.get_height(pixels)) + leading) > 216:
 			continue
 		body_label.add_theme_font_size_override("font_size", pixels)
 		body_label.add_theme_constant_override("line_spacing", leading)
-		body_label.text = lines
+		body_label.text = "\n".join(paragraphs)
 		break
 
 func _process(delta: float) -> void:

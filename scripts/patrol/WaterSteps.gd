@@ -1,5 +1,6 @@
 extends Node2D
 
+const Glass := preload("res://scripts/patrol/GlassRun.gd")
 const Land := preload("res://scripts/patrol/Relief.gd")
 const Spans := preload("res://scripts/systems/TrailUnderpass.gd")
 const Drive := preload("res://scripts/patrol/RidgeDrive.gd")
@@ -17,6 +18,22 @@ var spray: CPUParticles2D
 
 static func lay(room: Dictionary) -> void:
 	match room.id:
+		"head_pool":
+			# Fold a third line between the watercourse and its high bridge.
+			# The dry west shoulder is one ordinary jump below the parapet.
+			_bank(room, [Vector2(2690, 749), Vector2(2820, 747), Vector2(2980, 794),
+					Vector2(3060, 802), Vector2(3470, 802), Vector2(3560, 812),
+					Vector2(3700, 875), Vector2(3810, 916)], 3250)
+			# Build the lower bank first, so the existing bridge piers
+			# stop at the channel instead of passing through the ice.
+			room.decks.push_front(room.decks.pop_back())
+			room.vistas.append(Land.foot(room.sections[0].bridge, 3250))
+		"sluice_house":
+			# In the second trough the wet bed is the bridge itself. Run up
+			# either shoulder or skip the pool to reach the higher raceway.
+			_bank(room, [Vector2(4850, 673), Vector2(5020, 662), Vector2(5300, 604),
+					Vector2(5480, 569), Vector2(5880, 565), Vector2(6130, 573),
+					Vector2(6370, 618), Vector2(6660, 676)], 5700, Spans.ICEBOW)
 		"reflected_dam":
 			# The open wheel well separates the old lever steps from the spillway.
 			_bank(room, [Vector2(10730, 811), Vector2(11140, 809), Vector2(11430, 791),
@@ -30,8 +47,8 @@ static func lay(room: Dictionary) -> void:
 					Vector2(7820, 801), Vector2(7970, 803), Vector2(8130, 850)], 7790)
 
 
-static func _bank(room: Dictionary, knots: Array, x: float) -> void:
-	var rail := Land.shelf(room, Spans.ICE, PackedVector2Array(knots))
+static func _bank(room: Dictionary, knots: Array, x: float, tile := Spans.ICE) -> void:
+	var rail := Land.shelf(room, tile, PackedVector2Array(knots))
 	if not room.has("water_steps"):
 		room.water_steps = []
 	room.water_steps.append(rail)
@@ -52,6 +69,19 @@ static func dress(wing) -> void:
 		return
 	var banks: Array = wing.route.water_steps
 	match wing.route.id:
+		"head_pool":
+			var channel: PackedVector2Array = banks[0]
+			Patch.place(wing, wing.rider, channel, 3250, 450, Patch.SLUSH, true)
+			Glass.drips(wing, wing.route.sections[0].bridge, channel, 3110, 3380)
+			_mount(wing, channel, 2810, 1)
+			_mount(wing, channel, 3560, -1)
+		"sluice_house":
+			var middle: PackedVector2Array = wing.route.sections[1].bridge
+			Patch.place(wing, wing.rider, middle, 5400, 510, Patch.SLUSH, true)
+			Patch.place(wing, wing.rider, banks[0], 5750, 1510, Patch.ICE, true)
+			Glass.drips(wing, banks[0], middle, 5235, 5550)
+			_mount(wing, banks[0], 5110, 1)
+			_mount(wing, banks[0], 6390, -1)
 		"reflected_dam":
 			_mount(wing, wing.ground, 10560, 0)
 			# The skier may not yet know how to edge on ice. Keep a braking

@@ -5,12 +5,14 @@ signal closed(slot: int)
 const Ink := preload("res://scripts/ui/SummitUI.gd")
 const Folio := preload("res://scripts/ui/FieldFolio.gd")
 const Slot := EquipmentManager.Slot
+const Gifts := preload("res://scripts/patrol/ParcelGifts.gd")
 const ICE := Color("#b8d6e1")
 var selected := Slot.SNOWBOARD
 var arrows: Array[Button] = []
 var sheet := Control.new()
 var item: Label
 var image: TextureRect
+var lesson: Label
 var rows := VBoxContainer.new()
 var leave: Button
 var _arrival: Tween
@@ -30,7 +32,8 @@ func _ready() -> void:
 	Ink.heading(item, 48)
 	item.add_theme_color_override("font_color", Ink.GOLD)
 	sheet.draw.connect(_ornament)
-	image = Folio.image(sheet, null, Rect2(539, 98, 202, 202))
+	image = Folio.image(sheet, null, Rect2(551, 94, 178, 178))
+	lesson = Folio.label(sheet, "", Rect2(335, 274, 610, 40), 24, ICE, HORIZONTAL_ALIGNMENT_CENTER)
 	image.pivot_offset = image.size * 0.5
 	for side in [-1, 1]:
 		var arrow := Folio.button(sheet, "〈" if side < 0 else "〉",
@@ -67,6 +70,9 @@ func _select(slot: EquipmentManager.Slot) -> void:
 		arrow.visible = browse
 	Ink.set_title(item, EquipmentManager.gear_name(slot))
 	image.texture = EquipmentManager.gear_icon(slot)
+	var gift: Dictionary = Gifts.BY_SLOT[slot]
+	lesson.text = Gifts.hint(gift)
+	lesson.add_theme_color_override("font_color", Ink.GOLD if Gifts.active(gift) else ICE)
 	if _arrival: _arrival.kill()
 	image.scale = Vector2.ONE * 0.87
 	_arrival = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)

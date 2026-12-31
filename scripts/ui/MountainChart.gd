@@ -120,6 +120,7 @@ const BENDS := {
 	"last_orbit:fire_slope":[Vector2(877,288),Vector2(1205,291)],
 	"meridian:blue_rise":[Vector2(583,598),Vector2(789,653),Vector2(1292,611),Vector2(1382,482),Vector2(1392,237),Vector2(1275,130),Vector2(1166,157)],
 	"shadow_cup:snow_glass":[Vector2(601,178),Vector2(759,175),Vector2(839,149),Vector2(863,56),Vector2(843,-28),Vector2(780,-93)],
+	"morning_glass:mercury_bowl":[Vector2(-485,293),Vector2(-430,406)],
 	"sidereal_stair:ring_seat":[Vector2(-367,537),Vector2(-34,557)],
 	"night_green:short_rise":[Vector2(960,424),Vector2(975,369),Vector2(900,298)],
 	"blue_pump:reflected_dam":[Vector2(-41,692),Vector2(-63,667),Vector2(-62,569)],

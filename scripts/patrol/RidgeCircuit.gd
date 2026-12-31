@@ -20,7 +20,7 @@ var _pending_berth := false
 static func prepare_runner(body: CharacterBody2D) -> void:
 	# In the lower chart rows coordinates exceed 100,000 px. A slightly
 	# wider recovery margin stops a shared vertex reading as a 45-degree wall.
-	body.safe_margin = 0.36
+	body.safe_margin = 0.64
 	# Round only the terrain contact. The rectangular RiderContact used for
 	# damage is intentionally separate and retains its exact dimensions.
 	var sole := CapsuleShape2D.new()
@@ -105,21 +105,26 @@ func _ready() -> void:
 	if not is_instance_valid(active):
 		_player.travel_rescue_passage($DefaultSpawn.position)
 		_refresh_room_membership()
-	# A saved berth skips the passage animation and its arrival brake.
-	if SceneManager.get_spawn_point_name() == SceneManager.SAVE_RESPAWN_POINT and is_instance_valid(active):
-		for gate in active.gates.values():
-			var gap: Vector2 = _player.global_position - gate.global_position
-			var at_sill := absf(gap.x) <= 2.0 and absf(gap.y + 24.0) <= 8.0
-			# Keep the wider tolerance for existing mirror-room saves.
-			var mirror: bool = active.route.id == "moon_eye" and gate.connection.target == "drift_quiet" \
-					and GameManager.has_story_flag("home_reflection") and gap.length() <= 90.0
-			if mirror or (at_sill and gate.visible and not gate.locked() and _paired_door(gate.connection, false)):
-				_player.hold_at_station()
-				break
+	if SceneManager.get_spawn_point_name() == SceneManager.SAVE_RESPAWN_POINT \
+			and is_instance_valid(active) and _should_park_saved_rider():
+		_player.hold_at_station()
 	_adjust_view()
 	if encounter_chapter == 4:
 		add_child(preload("res://scripts/patrol/PitLamp.gd").new())
 	_pending_berth = true
+
+
+# A sloping camp can drift while the curtain is still up. Keep the skis
+# planted until the first input, except at closed or one-way crossings.
+func _should_park_saved_rider() -> bool:
+	for gate in active.gates.values():
+		var gap: Vector2 = _player.global_position - gate.global_position
+		if active.route.id == "moon_eye" and gate.connection.target == "drift_quiet" \
+				and GameManager.has_story_flag("home_reflection") and gap.length() <= 90.0:
+			return true
+		if absf(gap.x) <= 2.0 and absf(gap.y + 24.0) <= 8.0:
+			return gate.visible and not gate.locked() and _paired_door(gate.connection, false)
+	return true
 
 
 func _spawn_pending_equipment_drops() -> void:

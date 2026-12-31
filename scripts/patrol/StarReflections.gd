@@ -1,5 +1,6 @@
 extends Node2D
 
+const Dial := preload("res://scripts/patrol/IceDial.gd")
 const Land := preload("res://scripts/patrol/Relief.gd")
 const Spans := preload("res://scripts/systems/TrailUnderpass.gd")
 const Goods := preload("res://scripts/patrol/SideGoods.gd")
@@ -49,6 +50,10 @@ static func _shelf(room: Dictionary, tile: int, coords: Array) -> void:
 
 
 static func weave(book) -> void:
+	var bowl: Dictionary = book.routes.mercury_bowl
+	var dawn: Dictionary = book.routes.morning_glass
+	book.instrument_pass(bowl, Land.foot(bowl.ground, 10350),
+			dawn, Land.foot(dawn.sections[1].bridge, 6020), Dial.OPEN, Art.MIRROR)
 	var stair: Dictionary = book.routes.sidereal_stair
 	var dial: Dictionary = book.routes.two_meridians
 	book.instrument_pass(stair, Land.foot(stair.stars[1], 18045),
@@ -57,6 +62,10 @@ static func weave(book) -> void:
 
 static func dress(wing) -> void:
 	var room: Dictionary = wing.route
+	if room.id == "mercury_bowl":
+		Dial.mount(wing, 8280, true)
+		Dial.mount(wing, 9620, false)
+		return
 	if room.chapter != 5 or room.id not in ["sidereal_stair", "two_meridians"]:
 		return
 	var runs: Array = room.stars

@@ -72,6 +72,7 @@ func _run() -> void:
 			if point == "seat":
 				_history(map.scene_file_path, room, chart)
 				_side_roads(map.scene_file_path, book, chart)
+				_fixed_layers(map.scene_file_path, book, chart)
 	_hold([])
 	_expect(print_contacts == 21 and print_stops == 10 and below == 10 and cases == 160
 			and tiers == 19 and spur_tiers == 34 and returns == 1, "incomplete map coverage")
@@ -193,6 +194,30 @@ func _history(scene: String, room: Dictionary, chart: Chart) -> void:
 	GameManager.chart_ground(scene, id, room.origin + plan.runs[0][-2])
 	var parts := chart.layers(id, left, -room.origin, 1.0, plot)
 	_expect(parts.size() >= 2 and parts.filter(func(s): return s.active).size() == 1, id + " ink across a gap")
+
+
+# At the sluice, for example, a raceway shares the room with a separate
+# side road. Check the same survey on the old and the new decks together.
+func _fixed_layers(scene: String, book: Book, chart: Chart) -> void:
+	GameManager.restore_chart({})
+	for room: Dictionary in book.routes.values():
+		var plot := Rect2(Vector2.ZERO, room.rect.size)
+		GameManager.discover_room(scene, room.id)
+		var rails := Book.Land.tiers(room)
+		_expect(chart.layers(room.id, Vector2.INF, -room.origin, 1.0, plot).is_empty(), room.id + " ink before survey")
+		for deck: Dictionary in room.decks:
+			var rail: PackedVector2Array = deck.surface
+			if deck.has("ferry") or deck.has("balance") or deck.has("fracture"):
+				_expect(rail not in rails, room.id + " moving or broken span treated as permanent")
+				continue
+			if not deck.has("fold"):
+				continue
+			for t in [0.2, 0.51, 0.8]:
+				var x := lerpf(rail[0].x, rail[-1].x, t)
+				var foot: Vector2 = room.origin + Book.Land.foot(rail, x)
+				GameManager.chart_ground(scene, room.id, foot)
+				var layers := chart.layers(room.id, foot, -room.origin, 1.0, plot)
+				_check_bays(room, rail, layers.filter(func(s): return s.active))
 
 
 func _side_roads(scene: String, book: Book, chart: Chart) -> void:

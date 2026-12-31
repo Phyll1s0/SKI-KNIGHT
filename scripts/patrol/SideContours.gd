@@ -6,6 +6,7 @@ const Art := preload("res://scripts/patrol/SpurLandmark.gd")
 const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 const Wake := preload("res://scripts/patrol/TrailWake.gd")
 const Goods := preload("res://scripts/patrol/SideGoods.gd")
+const Gifts := preload("res://scripts/patrol/ParcelGifts.gd")
 const Timber := preload("res://scripts/patrol/Timber.gd")
 const Works := preload("res://scripts/patrol/MountainWorks.gd")
 
@@ -19,7 +20,8 @@ const PARCELS := {
 	"lamp_oil": {
 		"entry":1150,
 		"legs":[[1260, 2720], [2620, 1780], [1890, 2490]],
-		"part":"sled_lantern", "service":"lamp_fed", "art":Goods.LAMP, "verb":"寄灯",
+		"gift":Gifts.LAMP, "part":Gifts.LAMP.part, "service":Gifts.LAMP.service,
+		"art":Goods.LAMP, "verb":"寄灯",
 		"waiting":"空灯挂上邮钩了。等灯油坡上的火亮起来。", "sent":"那盏小灯，给村口的孩子留着。",
 		"tile":Span.TIMBER, "seat":2490, "crest":2,
 		# Climb east on the sawmill roof, back over the hollow, then
@@ -33,7 +35,8 @@ const PARCELS := {
 	"signal_hill": {
 		"entry":14250, "short":2,
 		"legs":[[14140, 12320], [12430, 12780], [13230, 13630], [13520, 12500]],
-		"part":"sled_float", "service":"coals_glow", "art":Goods.BUOY, "verb":"系浮圈",
+		"gift":Gifts.FLOAT_RING, "part":Gifts.FLOAT_RING.part, "service":Gifts.FLOAT_RING.service,
+		"art":Goods.BUOY, "verb":"系浮圈",
 		"waiting":"绳结冻在浮圈上。烟柱坡的炭火还没红。", "sent":"系在橇边。过水的时候，小手也好抓。",
 		"tile":Span.ICE, "seat":12500, "crest":3,
 		# Leave the moraine to the west. The ice above the trough is
@@ -47,7 +50,8 @@ const PARCELS := {
 	"cloud_spokes": {
 		"entry":18630,
 		"legs":[[18770, 20630], [20540, 19250], [19370, 19620], [20210, 20640]],
-		"part":"sled_kite", "service":"west_wheel", "art":Goods.FLIER, "verb":"放纸鸢",
+		"gift":Gifts.KITE, "part":Gifts.KITE.part, "service":Gifts.KITE.service,
+		"art":Goods.FLIER, "verb":"放纸鸢",
 		"waiting":"线还垂着。要借西翼风轮一口气。", "sent":"鸢尾往山下去了。风绳正好牵小橇。",
 		"tile":Span.MASONRY, "seat":20640, "crest":3,
 		# Approach from the lee side, turn west at the vane, then
@@ -62,7 +66,8 @@ const PARCELS := {
 	"heel_brake": {
 		"entry":6740,
 		"legs":[[6620, 4920], [4610, 5530], [5890, 5080]],
-		"part":"sled_gear", "service":"weight_in", "art":Goods.GEAR, "verb":"送铜轮",
+		"gift":Gifts.WHEEL, "part":Gifts.WHEEL.part, "service":Gifts.WHEEL.service,
+		"art":Goods.GEAR, "verb":"送铜轮",
 		"waiting":"轮子滚到秤边就停了。等旧磅道上的矿车过磅。", "sent":"磅房留了只铜轮。转一圈，正好松一尺绳。",
 		"tile":Span.FOUNDRY, "seat":5080, "crest":2, "drum":5260,
 		# Follow the descending ore tram. Leave the lip over the first
@@ -75,7 +80,8 @@ const PARCELS := {
 	"fire_slope": {
 		"entry":2220, "order":[0, 2, 1, 3, 4], "short":1,
 		"legs":[[2370, 4600], [3190, 2800], [4470, 3640], [2900, 3420], [3990, 4320]],
-		"part":"sled_flag", "service":"cross_slope", "art":Goods.PENNANT, "verb":"寄小旗",
+		"gift":Gifts.FLAG, "part":Gifts.FLAG.part, "service":Gifts.FLAG.service,
+		"art":Goods.PENNANT, "verb":"寄小旗",
 		"waiting":"小旗压在雪下。等折返火线的旗子接上。", "sent":"旧旗角剪了一面小的。村口的雪橇有旗了。",
 		"tile":Span.MOON, "seat":4320, "crest":4,
 		# Two exposed ridges with a lee landing below each one.
@@ -95,13 +101,17 @@ const PASSES := {
 			preload("res://scripts/patrol/WindWall.gd")],
 }
 const CROSSINGS := {
-	1: [preload("res://scripts/patrol/OrchardDraft.gd")],
+	1: [preload("res://scripts/patrol/OrchardDraft.gd"),
+			preload("res://scripts/patrol/WoodSled.gd")],
 	2: [preload("res://scripts/patrol/TideBalance.gd"),
 			preload("res://scripts/patrol/GlassRun.gd")],
 	3: [preload("res://scripts/patrol/ThreadShuttle.gd"),
-			preload("res://scripts/patrol/CrosswindMill.gd")],
+			preload("res://scripts/patrol/CrosswindMill.gd"),
+			preload("res://scripts/patrol/WindShutters.gd"),
+			preload("res://scripts/patrol/KiteHome.gd")],
 	4: [preload("res://scripts/patrol/ReedBreath.gd"),
 			preload("res://scripts/patrol/AfterimagePool.gd")],
+	5: [preload("res://scripts/patrol/MoonSteps.gd")],
 }
 
 # These are shelves in the room's existing survey, not an extension at its

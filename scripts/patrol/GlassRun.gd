@@ -63,14 +63,14 @@ static func dress(wing) -> void:
 			Patch.place(wing, wing.rider, beds[0], 12475, 480, Patch.SLUSH, true)
 			Patch.place(wing, wing.rider, beds[0], 13045, 660, Patch.ICE, true)
 			Patch.place(wing, wing.rider, beds[1], 12665, 470, Patch.ICE, true)
-			_drips(wing, beds[1], beds[0])
+			drips(wing, beds[1], beds[0], 12470, 12705)
 
 
-static func _drips(wing, roof: PackedVector2Array, pool: PackedVector2Array) -> void:
+static func drips(wing, roof: PackedVector2Array, pool: PackedVector2Array, left: float, right: float) -> void:
 	var melt := Polygon2D.new()
 	melt.z_index = -4
-	melt.polygon = PackedVector2Array([Land.foot(roof, 12470), Land.foot(roof, 12705),
-			Land.foot(pool, 12705), Land.foot(pool, 12470)])
+	melt.polygon = PackedVector2Array([Land.foot(roof, left), Land.foot(roof, right),
+			Land.foot(pool, right), Land.foot(pool, left)])
 	# An untextured Polygon2D need not supply UVs. Encode the two banks in RG.
 	melt.vertex_colors = PackedColorArray([Color.BLACK, Color.RED, Color.YELLOW, Color.GREEN])
 	var drops := ShaderMaterial.new()

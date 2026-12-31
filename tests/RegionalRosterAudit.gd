@@ -2,6 +2,7 @@ extends "res://tests/SkiTraversalAudit.gd"
 
 # Inventory the live tree after the map has installed annexes and materialised
 # its ambush. Names, colour variations and duplicate instances are not species.
+const Gifts := preload("res://scripts/patrol/ParcelGifts.gd")
 const STAGES := {
 	"TestMap": ["BellCourier", "SnowmanSoldier", "IceTurret", "ConeRoller"],
 	"GlacierMaze": ["GlacierGuard", "IceCat", "IceTurret", "SkyWatch", "SwitchbackScout"],
@@ -132,15 +133,37 @@ func _check_coffer(map, room: Dictionary, task: Dictionary) -> void:
 				player.back_cut.emit(actor)
 				_expect(not GameManager.has_story_flag(sentry) and gold == GameManager.gold, "a back cut need not kill")
 			_expect(box.can_focus() and box._unlatched(), task.flag + " releases its seal")
+			var unlocked := SaveSystem.read_slot(SaveSystem.active_slot)
+			var latch: String = sentry if task.gold % 2 == 0 else task.flag + "_freed"
+			_expect(unlocked.story_flags.get(latch, false) and not unlocked.story_flags.has(task.flag)
+				and unlocked.gold == gold, task.flag + " preserves the released seal and purse before opening")
 		_expect(GameManager.player_hp == arrival_hp, task.flag + " time to interact before first hit")
 		_expect(task.gold >= 10 and task.gold <= 20, task.flag + " a modest single payout")
 	if not task.tune.is_empty():
 		_expect(room.hidden, task.flag + " behind a secret entrance")
+		EquipmentManager.equip(Gifts.LAMP.slot)
+		GameManager.set_story_flag(Gifts.LAMP.part)
+		GameManager.set_story_flag(Gifts.LAMP.service, false)
+		Input.action_press("brake")
+		await _frames(4)
+		_check_light(box, 0)
+		GameManager.set_story_flag(Gifts.LAMP.service)
+		await _frames(3)
+		_check_light(box, -1 if task.tune[0] == "大" else 1)
+		Input.action_release("brake")
+		await _frames(2)
+		_check_light(box, 0)
+		Input.action_press("brake")
+		await _frames(2)
 		box.use_focused()
 		box._ring(1 if task.tune[0] == "大" else -1)
 		_expect(not box._unlatched() and box._heard.is_empty(), task.flag + " rejects wrong opening")
 		for note in task.tune:
-			box._ring(-1 if note == "大" else 1)
+			var side := -1 if note == "大" else 1
+			_check_light(box, side)
+			box._ring(side)
+		_check_light(box, 0)
+		Input.action_release("brake")
 		var saved := SaveSystem.read_slot(SaveSystem.active_slot)
 		_expect(saved.story_flags.get(task.flag + "_tuned", false) and not saved.story_flags.has(task.flag),
 			task.flag + " unlock and award are separate saves")
@@ -164,6 +187,11 @@ func _check_coffer(map, room: Dictionary, task: Dictionary) -> void:
 		task.flag + " wax paid once")
 	_expect(SnowOathManager.earned_clasps().size() == clasps + int(task.flag in SnowOathManager.SOCKETS),
 		task.flag + " clasp paid once")
+
+func _check_light(box, expected: int) -> void:
+	for side in [-1, 1]:
+		_expect(box._bells[side].lit_by_lens == (expected == side),
+			box.data.flag + " light after " + box._heard + " expected " + str(expected))
 
 func _reload_coffer(map, box, archive: Dictionary):
 	var task: Dictionary = box.data

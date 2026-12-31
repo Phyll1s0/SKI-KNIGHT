@@ -135,7 +135,9 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func is_world_input_blocked() -> bool:
-	return _is_transitioning or _is_showing_story_quote
+	# A pause or map opened during the death tween stalls the retry.
+	# Returning to the title from there would save a zero-health rider.
+	return _is_transitioning or _is_showing_story_quote or GameManager.death_retry_pending
 
 func is_transitioning() -> bool:
 	return _is_transitioning
