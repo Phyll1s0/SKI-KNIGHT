@@ -266,7 +266,7 @@ func _setup_peak_rooms() -> void:
 		{
 			"id": "new_snow_descent",
 			"name": "归程新雪道",
-			"landmark": "双缆车站、雪势喷流与山脚新路标",
+			"landmark": "双缆车站、顺风雪流与山脚新路标",
 			"challenge_flag": _DESCENT_TRIAL_FLAG,
 			"rect": Rect2(4100, -160, 3900, 1280),
 			"camera": Rect2(3540, -160, 4460, 1280),

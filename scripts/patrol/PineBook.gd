@@ -540,7 +540,7 @@ func _rail_letter() -> void:
 	}
 	# One recognisable job and silhouette per stop. Keep the station order:
 	# old saves, pins and the book index address these rooms independently.
-	var siding := reach("siding", "电铃岔口", Vector2(-1,3), -1, [
+	var siding := reach("siding", "铜铃岔口", Vector2(-1,3), -1, [
 		bend(Land.BELL, DRUM), bend(Land.NARROW, SPUR), bend(Land.MEADOW, GLIDE)])
 	var red_intake := reach("red_intake", "岩松分拣线", Vector2(-2,3), 9, [
 		bend(Land.HUMP, SHEPHERD, true), bend(Land.SLIP, SPUR)])
@@ -576,7 +576,7 @@ func _rail_letter() -> void:
 	relay(lamp_oil,1,"lamp_fed",Objects.LAMP,"添灯油")
 	relay(steam_house,1,"cancelled_mail",Objects.BOX,"盖戳",{"needs":"take_canvas","hint":"皮带印还在。"})
 	relay(rope_floor,2,"brass_cord",Objects.BANNER,"拉索")
-	reward(red_platform,1,Objects.BOX,"交信","最后一趟邮车","整袋积信里最旧的那一封，收件人栏只写着我的小名。\n拆开才明白，大封雪过后我头一回学会刹车那天，师父给整条邮路每个值班房都寄了报喜信。",["brass_cord","cancelled_mail"],"候车铃没响。")
+	reward(red_platform,1,Objects.BOX,"交信","最后一趟邮车","整袋积信里最旧的那一封，收件人栏只写着我的小名。\n拆开才看明白——大封雪过后，我头一回学会刹车。那天，师父给整条邮路的每个值班房都寄了信。",["brass_cord","cancelled_mail"],"候车铃没响。")
 	run_to_fork(red_platform, "rail_letter", routes.post_yard, position(routes.post_yard, 0), Passage.MAIL_CAR)
 	# Someone who slips under the mail hatch ends up at the empty bag
 	# rack. Turn back and the uphill rail leads straight onto the landing.
@@ -652,7 +652,7 @@ func _night_baton() -> void:
 		bend(Land.BANK, FIELD_CLIMB), bend(Land.WEIR, OVERLOOK), bend(Land.MEADOW, TORCH, true)])
 	var thin_span := reach("thin_span", "狭湾门", Vector2(7,4), 12, [
 		bend(Land.SWITCH, HEADWIND), bend(Land.WEIR, TRAVERSE, true), bend(Land.DELTA, RUSH), bend(Land.SLIP, BRIDGE)])
-	var reed_house := reach("reed_house", "旧竞逐台", Vector2(7,3), 1, [
+	var reed_house := reach("reed_house", "旧试速台", Vector2(7,3), 1, [
 		bend(Land.FAN, DRUM), bend(Land.SPRING, FIR), bend(Land.KNEE, COAST, true),
 		bend(Land.SHELF, SPUR), bend(Land.FAN, FIELD_CLIMB), bend(Land.BOWL, FORK, true)])
 	var frost_hand := reach("frost_hand", "凝霜弯", Vector2(7,2), 2, [

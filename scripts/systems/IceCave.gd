@@ -500,7 +500,7 @@ func _setup_cave_rooms() -> void:
 		{
 			"id": "blue_lantern_entrance",
 			"name": "蓝灯洞口",
-			"landmark": "入口蓝晶、旧测绘石与第一盏安全灯",
+			"landmark": "入口蓝晶、旧测绘石与第一盏引路灯",
 			"challenge_flag": "",
 			"rect": Rect2(0, -180, 900, 1630),
 			"camera": Rect2(0, -180, 1450, 1260),
@@ -513,7 +513,7 @@ func _setup_cave_rooms() -> void:
 		{
 			"id": "black_square_maze",
 			"name": "墨冰迷廊",
-			"landmark": "方形灯域、双层符文与封闭伏击室",
+			"landmark": "方格灯影、双层冰刻与折返冰室",
 			"challenge_flag": _DARK_AMBUSH_FLAG,
 			"rect": Rect2(900, -180, 1300, 1630),
 			"camera": Rect2(430, -180, 2310, 1460),
@@ -527,7 +527,7 @@ func _setup_cave_rooms() -> void:
 		{
 			"id": "broken_bridge_well",
 			"name": "碎桥深井",
-			"landmark": "三段碎冰桥、深井锁链与上下双线",
+			"landmark": "三段碎冰桥、深井锁链与高低冰道",
 			"challenge_flag": "",
 			"rect": Rect2(2200, -180, 1100, 1630),
 			"camera": Rect2(1680, -180, 2150, 1460),
@@ -566,7 +566,7 @@ func _setup_cave_rooms() -> void:
 		{
 			"id": "chain_memory_room",
 			"name": "回链石室",
-			"landmark": "回折冰槽、旧锁链图与师父行动记录",
+			"landmark": "回折冰槽、旧锁链图与师父留下的笔迹",
 			"challenge_flag": _CHAIN_MEMORY_CACHE_FLAG,
 			"rect": Rect2(2360, 150, 800, 360),
 			"camera": Rect2(1840, 60, 1850, 900),
@@ -617,7 +617,7 @@ func _setup_cave_rooms() -> void:
 			make_room_exit("bed_hollow",Vector2(6650,1619),"right","bell_hollow","branch"),
 			make_room_exit("chime_descent",chime[0],
 				"down","bell_hollow","shortcut","","foundry_return_chime")]},
-		{"id":"stamp_walk","name":"冲印长栈","landmark":"渡过冷模沟的吊斗与掌印模",
+		{"id":"stamp_walk","name":"压印长栈","landmark":"渡过冷模沟的吊斗与掌印模",
 			"challenge_flag":"foundry_third_impression","rect":Rect2(4690,1020,1635,553),"camera":rail_camera,
 			"outline":PackedVector2Array([Vector2(4690,1020),Vector2(6325,1020),Vector2(6325,1530),
 				Vector2(6080,1440),Vector2(5710,1420),Vector2(5490,1443),

@@ -189,7 +189,7 @@ static func caption(slip: Dictionary) -> String:
 				if slip.has("destination"):
 					return "去换签厅接矿车"
 				return "铜轮等着过磅，先去%s接矿车" % ("换签厅" if GameManager.can_mark("ChimeFault", "sorting_gate") else "井下")
-			return "停车过磅" if marked else "把矿车停上寄件架右下方的秤台"
+			return "停车过磅" if marked else "将矿车停在寄件架右下方的秤台"
 		"sled_flag":
 			var left := 0
 			var last := ""
@@ -198,7 +198,7 @@ static func caption(slip: Dictionary) -> String:
 					left += 1
 					last = flag
 			if left > slip.targets.size():
-				return "寄件架右下方，滑快些过%d面旗" % left
+				return "寄件架右下方，加速穿过%d面旗" % left
 			if left == 1 and slip.get("approaches", {}).has(last):
 				return "从%s下坡过1面旗" % slip.approaches[last]
 			return "加速穿过%d面旗" % left

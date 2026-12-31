@@ -150,7 +150,7 @@ func _show_page(which: Page) -> void:
 				_move_tile(skill)
 	elif page == Page.GEAR:
 		INK.set_title(heading, "雪具")
-		summary.text = "等级 %d     ·     生命  %d / %d     ·     静止剑伤  %d" % [GameManager.player_level, GameManager.player_hp, GameManager.player_max_hp, EquipmentManager.standing_cut()]
+		summary.text = "等级 %d     ·     生命  %d / %d     ·     挥剑伤害  %d" % [GameManager.player_level, GameManager.player_hp, GameManager.player_max_hp, EquipmentManager.standing_cut()]
 		var next := GameManager.exp_needed_for_next_level()
 		if next > 0:
 			summary.text += "     ·     经验  %d / %d" % [GameManager.player_exp,next]

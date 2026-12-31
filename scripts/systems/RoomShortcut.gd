@@ -4,7 +4,7 @@ class_name RoomShortcut
 const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHelper.gd")
 
 @export var shortcut_flag: String = ""
-@export var display_name: String = "永久捷径"
+@export var display_name: String = "山腹近道"
 @export var destination: Vector2 = Vector2.ZERO
 @export var can_unlock_here: bool = false
 @export var required_skill: int = -1

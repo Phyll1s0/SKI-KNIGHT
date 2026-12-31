@@ -32,15 +32,15 @@ const OATH_ORDER: Array[String] = [
 const OATHS := {
 	"swallow_tail": {
 		"name": "飞羽扣", "category": "控速", "cost": 1,
-		"source": "twin_lantern_room", "description": "滑出崖边后，可起跳的时间延长 0.08 秒",
+		"source": "twin_lantern_room", "description": "滑离崖边后，仍多留 0.08 秒起跳时机",
 	},
 	"ember_knot": {
 		"name": "赤心结", "category": "近战", "cost": 2,
-		"source": "twin_skiff_hold", "description": "近战命中恢复 3 点生命，格挡无效，每 2 秒一次",
+		"source": "twin_skiff_hold", "description": "近战命中恢复 3 点生命，被格挡不触发，每 2 秒一次",
 	},
 	"echo_lens": {
 		"name": "回光镜", "category": "探索", "cost": 1,
-		"source": "twin_blue_log", "description": "冰窟可见范围 +20%；远处有宝箱或信件时发光",
+		"source": "twin_blue_log", "description": "冰窟照亮范围 +20%；远处藏有旧箱或信件时发光",
 	},
 	"pine_spur": {
 		"name": "松针扣", "category": "控速", "cost": 1,
@@ -57,7 +57,7 @@ const OATHS := {
 	"return_edge": {
 		"name": "回锋纹", "category": "控速", "cost": 1,
 		"source": "training_control_gate_complete",
-		"description": "转向加速度 +20%；受击后辅助转向延长 0.1 秒",
+		"description": "转向加速度 +20%；受击后稳板时机延长 0.1 秒",
 	},
 	"light_snow_blade": {
 		"name": "轻雪刃", "category": "控速", "cost": 2,
@@ -67,7 +67,7 @@ const OATHS := {
 	"long_slope_heart": {
 		"name": "长坡心", "category": "控速", "cost": 2,
 		"source": "blizzard_tailwind_trial_complete",
-		"description": "下坡加速度 +12%；一档雪势起，平地摩擦力 −20%",
+		"description": "下坡加速度 +12%；一档雪势起，平地滑行阻力 −20%",
 	},
 	"ice_pulse_blade": {
 		"name": "冰脉刃", "category": "近战", "cost": 2,
@@ -77,12 +77,12 @@ const OATHS := {
 	"frost_break_spike": {
 		"name": "破霜钉", "category": "近战", "cost": 2,
 		"source": "armored_bear_hidden_challenge_complete",
-		"description": "连击间隔不超过 1.2 秒，第三击将伤害的 35% 追加为架势伤害",
+		"description": "1.2 秒内连斩至第三击，将伤害的 35% 追加为架势伤害",
 	},
 	"nightwatch_warmth": {
 		"name": "守夜余温", "category": "近战", "cost": 1,
 		"source": "three_lockkeeper_records_complete",
-		"description": "首次清空房间；恢复 8% 生命",
+		"description": "首次清空房间，恢复 8% 生命",
 	},
 	"pathfinding_bell": {
 		"name": "寻路铃", "category": "探索", "cost": 1,
@@ -97,7 +97,7 @@ const OATHS := {
 	"camp_return_rope": {
 		"name": "回营绳", "category": "探索", "cost": 2,
 		"source": "summit_high_snow_line_complete",
-		"description": "坠崖后以 35% 生命回到入口；每间一次，休息后恢复",
+		"description": "坠崖后带 35% 生命回到入口；每处雪道一次，休息后恢复",
 	},
 }
 

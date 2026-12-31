@@ -408,7 +408,7 @@ func _setup_highland_rooms() -> void:
 		{
 			"id": "crosswind_corridor",
 			"name": "横风长廊",
-			"landmark": "残墙避风点与六秒风向标",
+			"landmark": "残墙避风处与换向风向标",
 			"challenge_flag": _TAILWIND_TRIAL_FLAG,
 			"rect": Rect2(1000, -180, 900, 1340),
 			"camera": Rect2(600, -180, 1760, 1180),

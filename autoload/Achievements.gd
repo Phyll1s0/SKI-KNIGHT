@@ -9,10 +9,10 @@ const ARCHIVE := "user://summit_medals.json"
 # The artwork follows these rows. Stable IDs, never atlas indices, go to disk.
 const ROWS := ["守锁与归途", "山中藏品", "技艺与远行", "隐秘回响"]
 const MEDALS := [
-	["boss1_defeated", "雪落无声", "击败第一守锁者。"],
-	["boss2_defeated", "风眼之中", "击败第二守锁者。"],
-	["boss3_defeated", "最后一炉", "击败第三守锁者。"],
-	["final_boss_defeated", "无人加冕", "击败第四守锁者。"],
+	["boss1_defeated", "雪落无声", "越过第一道锁，让冰窟重归无声。"],
+	["boss2_defeated", "风眼之中", "穿过第二道风门，在风眼里站稳脚跟。"],
+	["boss3_defeated", "最后一炉", "解开第三道重锁，听见炉心停锤。"],
+	["final_boss_defeated", "无人加冕", "推开山顶最后一扇门，看霜冠落雪。"],
 	["home", "两碗热汤", "四道锁尽开，平安回村。"],
 	["pages", "一页不少", "把六卷手记的每一页都装订好。"],
 	["oaths", "雪誓成环", "集齐山中全部雪誓徽记。"],
@@ -30,7 +30,7 @@ const MEDALS := [
 	["bells", "隔山应答", "敲响两道鞍口的铃，在村里听见回应。"],
 	["moon_song_returned", "月光有谱", "让村口的铃唱出你落在月脊上的节拍。"],
 	["ending_lamps", "灯火连山", "五卷合订，五站通明，双钟应答，接过山路的下一班。"],
-	["white_night_echo", "白夜尽头", "踏入裂口深处，斩散学会模仿骑士脚步的白夜回响。"],
+	["white_night_echo", "白夜尽头", "踏入裂口深处，斩散学着骑士剑步的白夜回响。"],
 	["ending_aurora", "第六张底片", "极光落窗，在炉火边按下属于自己的快门。"],
 ]
 const SECRETS := ["return_ice", "double_cut", "armored_bear_hidden_challenge_complete", "bells", "moon_song_returned",

@@ -45,7 +45,7 @@ func _init() -> void:
 	)
 	var horsehead := trail(
 		"horsehead",
-		"水马分流塔",
+		"冰堰分流塔",
 		Vector2(1, 3),
 		5,
 		[
@@ -523,4 +523,4 @@ func _tidal_clock() -> void:
 	var slow := relay(slack_tide,3,"slow_catch",Objects.HOUR,"提起",{"requires":["first_wave","last_wave"],"hint":"钟声一轻一重。"})
 	recall(tide_face, face, slack_tide, slow, "折返")
 	power(hour_house,4,"slow_catch")
-	reward(hour_house,2,Objects.HOUR,"调钟","潮水的刻度","两面潮钟都慢了半刻。守水人没拨快它们。\n她只在两根铜针重合的刻度上，轻轻刻下最后一名还没下山之人的名字。",["clock_hour"],"钟摆只响了一边。")
+	reward(hour_house,2,Objects.HOUR,"调钟","潮水的刻度","两面潮钟都慢了半刻。守水人没拨快它们。\n她只在两根铜针重合的刻度上，轻轻刻下最后那个还没下山的人的名字。",["clock_hour"],"钟摆只响了一边。")

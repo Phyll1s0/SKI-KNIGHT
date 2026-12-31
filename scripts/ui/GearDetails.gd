@@ -83,14 +83,14 @@ func _select(slot: EquipmentManager.Slot) -> void:
 func _effects(slot: EquipmentManager.Slot) -> void:
 	match slot:
 		Slot.SWORD:
-			_line("静止剑伤", str(EquipmentManager.standing_cut()))
+			_line("挥剑伤害", str(EquipmentManager.standing_cut()))
 			_line("弹回飞冰", "追斩，或刹住借力跳")
 			_line("斩绳", "更利落" if EquipmentManager.refit_rank(slot) else "可分刀切断")
 		Slot.SNOWBOARD:
 			_line("滑行极速", str(roundi(EquipmentManager.ski_speed())))
 			if EquipmentManager.refit_rank(slot):
 				_line("雪势一档 / 二档剑伤", EquipmentManager.board_cut_text())
-				_line("湿雪与硬辙", "较少失速")
+				_line("湿雪与硬辙", "不易失速")
 			if GameManager.has_story_flag("cirque_cloud_spurs"):
 				_line("逆风齿蜡", "上坡 +24%")
 		Slot.GOGGLES:
@@ -99,7 +99,7 @@ func _effects(slot: EquipmentManager.Slot) -> void:
 			if EquipmentManager.has_lighting():
 				_line(NotificationManager.LENS, "照明 · 追加斜向冰刃")
 		Slot.HELMET:
-			_line("碎岩", "缓冲")
+			_line("碎岩", "稳身缓冲")
 			_line("高速冲撞", "攻击力 ×%.1f" % EquipmentManager.collision_damage_mult())
 			_line("碰撞减伤", "%d%%" % roundi(100 * EquipmentManager.collision_damage_reduction()))
 			_line("坠落减伤", "%d%%" % roundi(100 * EquipmentManager.fall_damage_reduction()))

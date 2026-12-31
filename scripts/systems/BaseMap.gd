@@ -242,9 +242,9 @@ func ensure_world_interaction(definition: Dictionary) -> WorldInteraction:
 	interaction.name = node_name
 	interaction.position = definition.get("position", Vector2.ZERO)
 	interaction.interaction_id = String(definition.get("id", node_name.to_snake_case()))
-	interaction.display_name = String(definition.get("display_name", "旧设施"))
-	interaction.prompt_action_text = String(definition.get("prompt", "操作"))
-	interaction.completion_text = String(definition.get("completion", "设施重新运转。"))
+	interaction.display_name = String(definition.get("display_name", "旧机关"))
+	interaction.prompt_action_text = String(definition.get("prompt", "拨动"))
+	interaction.completion_text = String(definition.get("completion", "旧机关重新转了起来。"))
 	interaction.visual_style = int(definition.get("style", 0))
 	interaction.gold_reward = int(definition.get("gold", 0))
 	interaction.heal_ratio = float(definition.get("heal_ratio", 0.0))

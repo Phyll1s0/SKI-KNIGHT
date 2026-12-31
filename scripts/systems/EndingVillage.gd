@@ -356,7 +356,7 @@ func _write_rescue_reply() -> bool:
 		answer = "我拉响一声长铃。远处风门与矿井的方向，两盏灯依次应声亮起。"
 		if Relay.paired():
 			answer += "紧接着，一线琥珀灯火从雪峰一路奔下来，亮到我家窗前。"
-	ledger.note_text = opening + "\n" + answer + "楼下，师父敲了敲碗沿：「这回你坐着，换我盛汤。」"
+	ledger.note_text = opening + "\n" + answer + "\n楼下，师父敲了敲碗沿：「这回你坐着，换我盛汤。」"
 	ledger.body_label.text = ledger.note_text
 	return StoryLogManager.revise_body(ledger.entry_id, ledger.journal_body())
 

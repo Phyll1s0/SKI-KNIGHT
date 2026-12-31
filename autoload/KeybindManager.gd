@@ -47,7 +47,7 @@ const ACTIONS := [
 	},
 	{
 		"action": "attack",
-		"label": "攻击",
+		"label": "挥剑",
 		"default_binding": {"kind": "key", "keycode": KEY_J},
 		"pad_binding": {"kind": "joy_button", "button_index": JOY_BUTTON_X},
 	},

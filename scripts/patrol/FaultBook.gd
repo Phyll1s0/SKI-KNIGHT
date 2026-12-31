@@ -156,7 +156,7 @@ func _init() -> void:
 	)
 	var undertone := trail(
 		"undertone",
-		"底声道",
+		"井底回声廊",
 		Vector2(1, 2),
 		2,
 		[
@@ -510,7 +510,7 @@ func _ore_shift() -> void:
 	power(sling_room,5,"ore_tally")
 	scale_stop(bone_scale,3,"weight_out","cart_chain")
 	power(bone_scale,4,"weight_out")
-	reward(last_cart,4,Objects.CART,"卸车","空车多重","满载与卸货后的两张磅单叠在一起，算来算去，总差着一个瘦小孩子的分量。\n原来大封雪那年偷偷钻进空矿车躲风的孩子，师父和奥尔玛早就心照不宣。",["weight_in","weight_out","ore_tally"],"两张磅单对不上。")
+	reward(last_cart,4,Objects.CART,"卸车","空车多重","重车与空车的两张磅单叠在一起，算来算去，总多出一个瘦小孩子的分量。\n大封雪那年偷偷钻进空矿车躲风，原来师父和奥尔玛谁也没点破。",["weight_in","weight_out","ore_tally"],"两张磅单对不上。")
 
 func _bronze_eclipse() -> void:
 	season("bronze_eclipse", 1)
@@ -574,6 +574,6 @@ func _bronze_eclipse() -> void:
 	relay(sun_tapper,3,"sun_knocker",Objects.GONG,"落锤",{"requires":["molten_gold","sun_rings"],"hint":"铜锣还没热。"})
 	power(eclipse_room,2,"sun_knocker")
 	relay(eclipse_room,2,"iris_set",Objects.SUN,"嵌瞳",{"needs":"sun_seed","hint":"铜镜里没有光。"})
-	reward(melt_nave,5,Objects.GONG,"起转","井底的太阳","钟匠们用碎铜镜与回流水，在暗井中央映出了一轮不落的太阳。\n常年在幽暗里换班的矿工，只要抬起头，就能看见山脚村里的日出。",["iris_set","sun_knocker","water_echo"],"水面上的倒影还在晃。")
+	reward(melt_nave,5,Objects.GONG,"起转","井底的太阳","钟匠们用碎铜镜与回流水，在暗井中央映出了一轮不落的太阳。\n井下换班的人不必等上井，只要抬起头，就能看见山脚村里的日出。",["iris_set","sun_knocker","water_echo"],"水面上的倒影还在晃。")
 	channel(melt_nave,6,"bronze_eclipse")
 	power(casting_sun,2,"bronze_eclipse")

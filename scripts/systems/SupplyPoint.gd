@@ -75,7 +75,7 @@ func _refresh_prompt() -> void:
 	if prompt_label == null:
 		return
 	if _recovery_feedback > 0.0:
-		prompt_label.text = "已回满"
+		prompt_label.text = "气力已满"
 	elif _cooldown_timer > 0.0 or GameManager.player_hp >= GameManager.player_max_hp:
 		prompt_label.text = ""
 	else:

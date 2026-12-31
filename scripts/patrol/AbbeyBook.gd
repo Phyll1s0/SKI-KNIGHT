@@ -398,7 +398,7 @@ func _twin_vanes() -> void:
 	run_to_fork(east_cloth, "east_wheel", wind_mill, Land.foot(mill_walk, wind_mill.sections[1].mid + 339.0))
 	power(spire_knot,0,"east_wheel")
 	power(boreal_porch,1,"east_wheel")
-	reward(wind_mill,1,Objects.SAIL,"合帆","剪开的云","东翼风轮把狂风送进云端，西翼又把残风卷回修院。\n师父总把给孩子们晾药草的布架，支在这两股风交手后恰好安静的空当里。",["west_wheel","east_wheel"],"两股风错开了。")
+	reward(wind_mill,1,Objects.SAIL,"合帆","剪开的云","东翼风轮把狂风送进云端，西翼又把残风卷回修院。\n两股风交手处，恰好留出一块静地。师父总把给孩子们晾药草的布架支在那儿。",["west_wheel","east_wheel"],"两股风错开了。")
 
 func _woven_shelter() -> void:
 	season("woven_shelter", 2)
@@ -518,4 +518,4 @@ func _rescue_kite() -> void:
 	channel(lost_train,4,"light_for_help")
 	signal_run(paper_wing,3,"gather_wind",376)
 	channel(paper_wing,4,"gather_wind")
-	reward(paper_wing,4,Objects.REEL,"放飞","从坡下看","乘风升起来的不是家书，是修院旗手亲手缝制的红鸢。\n风鸢刚越过雪脊，远处暗谷里便依次亮起三粒灯火——一粒比一粒低，稳稳沿着山背滑回了家。",["light_for_help","sound_for_help","cotton_reel","cut_frost"],"鸢尾还垂着。")
+	reward(paper_wing,4,Objects.REEL,"放飞","从坡下看","乘风升起来的不是家书，是旗手缝的红鸢。\n红鸢刚越过雪脊，远处暗谷里便依次亮起三粒灯火——一粒比一粒低，稳稳沿着山背滑回了家。",["light_for_help","sound_for_help","cotton_reel","cut_frost"],"鸢尾还垂着。")

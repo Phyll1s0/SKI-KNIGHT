@@ -352,7 +352,7 @@ func _setup_map_rooms() -> void:
 		{
 			"id": "training_ridge",
 			"name": "试雪山脊",
-			"landmark": "四道雪门与雪沟斩击靶",
+			"landmark": "四道雪门与雪沟试剑靶",
 			"challenge_flag": "training_room_mastered",
 			"rect": Rect2(1280, -180, 1320, 1340),
 			"camera": Rect2(790, -180, 2310, 1180),
@@ -405,7 +405,7 @@ func _setup_map_rooms() -> void:
 		{
 			"id": "bell_hill",
 			"name": "钟坡",
-			"landmark": "倾斜钟脊与上下路线分岔",
+			"landmark": "斜坡钟脊与高低岔路",
 			"rect": Rect2(4000, -180, 230, 1340),
 			"camera": Rect2(3480, -180, 1510, 1180),
 			"exits": [

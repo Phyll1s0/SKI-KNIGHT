@@ -149,7 +149,7 @@ position = Vector2(1420, 850)
 entry_id = "mentor_glacier_beacon_action"
 entry_title = "霜又合上了"
 log_source = "融冰营地"
-note_text = "烽火点好了。冰坡那三道刹痕，是我留的。\n白夜封住了岚爪的记性。今天，它头一回没认出我。\n迎刃可返霜。飞冰高了，就跃起挥剑。\n我震裂颈环的霜壳。它舔了舔我的手，霜又合上了。"
+note_text = "烽火点好了。冰坡那三道刹痕，是我留的。\n白夜封住了岚爪的记性。今天，它头一回没认出我。\n迎刃能返霜；飞冰来得高了，就跃起挥剑。\n我震裂颈环的霜壳。它舔了舔我的手，霜又合上了。"
 signature_text = "—— 北岭守夜人"
 
 [node name="WallLeft" type="StaticBody2D" parent="."]
@@ -320,7 +320,7 @@ position = Vector2(2500, 40)
 entry_id = "lockkeeper_first_archive"
 entry_title = "听雪的锁"
 log_source = "封冰档案室"
-note_text = "第一道锁从来不是为了阻拦回家的人。\n它细听每一道切过雪面的板痕，确认山腹里的白夜没有学会模仿骑士的脚步。"
+note_text = "第一道锁从来不是为了拦住回家的人。\n它细听每一道切过雪面的板痕，生怕山腹里的白夜，学了骑士的脚步混下山去。"
 signature_text = "—— 第一锁封存档案"
 
 ; The patrol gallery ends at 2414. Leave a real drop to the flume

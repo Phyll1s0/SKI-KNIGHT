@@ -7,9 +7,9 @@ const Hardware := preload("res://scripts/systems/TrailHardware.gd")
 const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHelper.gd")
 
 @export var interaction_id: String = ""
-@export var display_name: String = "旧设施"
-@export var prompt_action_text: String = "操作"
-@export_multiline var completion_text: String = "设施重新运转。"
+@export var display_name: String = "旧机关"
+@export var prompt_action_text: String = "拨动"
+@export_multiline var completion_text: String = "旧机关重新转了起来。"
 @export_enum("ROUTE_MARKER:0", "BEACON:1", "WIND_VANE:2", "BLUE_LANTERN:3", "CABLE_WINCH:4") var visual_style: int = 0
 @export var gold_reward: int = 0
 @export_range(0.0, 1.0, 0.01) var heal_ratio: float = 0.0

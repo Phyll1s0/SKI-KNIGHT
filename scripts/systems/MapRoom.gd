@@ -2,7 +2,7 @@ extends Node2D
 class_name MapRoom
 
 @export var room_id: String = ""
-@export var display_name: String = "未命名房间"
+@export var display_name: String = "山中雪道"
 @export var landmark_name: String = ""
 @export var challenge_name: String = ""
 @export var challenge_flag: String = ""

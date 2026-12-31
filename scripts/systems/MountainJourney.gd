@@ -123,7 +123,7 @@ const ROOMS := {
 		"drumhouse": "东井卷扬房",
 		"chain_intake": "卸链巷",
 		"die_bed": "冷模沟",
-		"stamp_walk": "冲印长栈",
+		"stamp_walk": "压印长栈",
 		"bell_hollow": "听冰槽",
 		"echo_vault": "回声穹桥",
 		"chain_crucible": "铸锁炉心",

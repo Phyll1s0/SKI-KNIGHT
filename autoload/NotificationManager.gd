@@ -2,8 +2,8 @@ extends Node
 # NotificationManager — Autoload
 # 管理全局物品获得通知显示
 
-const HELMET_EFFECT := "碰撞与坠落减伤 30% · 击退减半　高速冲撞 ×1.5"
-const LENS_EFFECT := "攻击距离 +20%　伤害 +30% · 照明与斜向冰刃"
+const HELMET_EFFECT := "碰撞与坠落减伤 30% · 击退减半 · 高速冲撞 ×1.5"
+const LENS_EFFECT := "攻击距离 +20% · 伤害 +30% · 照明与斜向冰刃"
 
 const _NOTIFICATION_SCENE := preload("res://scenes/ui/ItemNotification.tscn")
 
@@ -92,11 +92,11 @@ func get_equipment_description(slot: int, level: int) -> Dictionary:
 func get_skill_description(skill_id: int) -> Dictionary:
 	match skill_id:
 		SkillManager.Skill.ICE_BLADE:
-			return {"name": "冰刃", "desc": "远程投掷"}
+			return {"name": "冰刃", "desc": "远程霜刃"}
 		SkillManager.Skill.PARALLEL_SKIING:
 			return {"name": "平行式", "desc": "极速 +120 · 冰面缓刹"}
 		SkillManager.Skill.BACK_FLIP:
 			return {"name": "后空翻", "desc": "二段跳"}
 		SkillManager.Skill.CARVING:
-			return {"name": "卡宾", "desc": "冰雪急停"}
+			return {"name": "卡宾", "desc": "冰雪急停 · 借势疾冲"}
 	return {"name": "招式", "desc": ""}

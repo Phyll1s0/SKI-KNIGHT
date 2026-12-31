@@ -495,7 +495,7 @@ func _waxing_dial() -> void:
 		bend(Land.TWIN, DIVE), bend(Land.NARROW, HEADWIND), bend(Land.TUNNEL, TORCH)])
 	var evening_glass := reach("evening_glass", "昏星楼", Vector2(-1,2), 0, [
 		bend(Land.FAN, GLIDE), bend(Land.WEIR, WINCH, true), bend(Land.TUNNEL, TUNING)])
-	var tilt_yard := reach("tilt_yard", "准直庭", Vector2(-1,3), 8, [
+	var tilt_yard := reach("tilt_yard", "校星庭", Vector2(-1,3), 8, [
 		bend(Land.SHELF, DIVE), bend(Land.WEIR, SHEPHERD), bend(Land.TWIN, RUSH), bend(Land.MORAINE, TRAVERSE),
 		bend(Land.ICEFALL, DRUM, true), bend(Land.FAN, TORCH), bend(Land.MEADOW, BRIDGE)])
 	var pale_scale := reach("pale_scale", "银弧刻度", Vector2(-2,3), 5, [
@@ -596,7 +596,7 @@ func _old_summit() -> void:
 			Vector2(11375, 790), crest]), Spans.GRANITE)
 	_overhang(split_bark, [Land.foot(split_bark.ground, 12475), Vector2(12880, 966),
 			Vector2(13190, 966)], 296)
-	reward(old_mark,3,Objects.PENNANT,"举旗","没有名字的峰","师父留在雪脊上的旧旗，密密麻麻排着一串我不认得的名字。\n顺着山势回头一望才明白——那全是山脚村里挨家挨户的门牌。",["rise_one","rise_two","rise_three"],"两面旗错开了。")
+	reward(old_mark,3,Objects.PENNANT,"举旗","没有名字的峰","师父留在雪脊上的旧旗，密密麻麻排着一串细小的数。\n顺着山势回头一望才明白——那全是山脚村里挨家挨户的门牌。",["rise_one","rise_two","rise_three"],"两面旗错开了。")
 
 
 func _overhang(room: Dictionary, shoulder: PackedVector2Array, reach_px: float) -> void:

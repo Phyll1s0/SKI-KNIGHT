@@ -526,7 +526,7 @@ func _setup_glacier_rooms() -> void:
 		{
 			"id": "three_ice_tongues",
 			"name": "三段冰舌",
-			"landmark": "三片递减摩擦冰面与远处的运药秤盘",
+			"landmark": "三段越滑越快的蓝冰与远处的运药秤盘",
 			"challenge_flag": "glacier_speed_route_complete",
 			"rect": Rect2(900, 360, 1800, 800),
 			"camera": Rect2(380, 120, 2830, 1040),
@@ -541,7 +541,7 @@ func _setup_glacier_rooms() -> void:
 		{
 			"id": "nightwatch_gallery",
 			"name": "旧巡山廊",
-			"landmark": "蓝线高路、巡山手记与两名高路守卫",
+			"landmark": "蓝线高路、巡山手记与廊上巡哨",
 			"challenge_flag": "glacier_high_route_patrol_cache",
 			"rect": Rect2(800, -180, 2060, 540),
 			"camera": Rect2(300, -180, 3090, 960),
@@ -555,7 +555,7 @@ func _setup_glacier_rooms() -> void:
 		{
 			"id": "first_lock_antechamber",
 			"name": "霜锁前阶",
-			"landmark": "补给营地与回爬缆车",
+			"landmark": "背风营地与上山缆车",
 			"rect": Rect2(2700, 360, 700, 800),
 			"camera": Rect2(2300, 120, 1830, 1040),
 			"exits": [

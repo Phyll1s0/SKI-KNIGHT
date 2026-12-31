@@ -338,13 +338,13 @@ cooldown_seconds = 22.0
 [node name="WatchtowerShortcutReturn" parent="." instance=ExtResource("21")]
 position = Vector2(700, 650)
 shortcut_flag = "watchtower_frontcourt_shortcut"
-display_name = "哨塔维修隧道"
+display_name = "哨塔检修暗道"
 destination = Vector2(2870, 835.5)
 
 [node name="FrontcourtShortcutSeal" parent="." instance=ExtResource("21")]
 position = Vector2(2870, 860)
 shortcut_flag = "watchtower_frontcourt_shortcut"
-display_name = "哨塔维修隧道"
+display_name = "哨塔检修暗道"
 destination = Vector2(700, 625.5)
 can_unlock_here = true
 required_skill = 0
