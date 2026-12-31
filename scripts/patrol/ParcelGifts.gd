@@ -14,7 +14,7 @@ const FLOAT_RING := {
 }
 const KITE := {
 	"slot":Slot.SNOWBOARD, "part":"sled_kite", "service":"west_wheel",
-	"home":"拨云西翼", "parcel_job":"放纸鸢", "local_job":"拨帆", "name":"牵风", "move":"下落时按住刹车缓降",
+	"home":"拨云西翼", "parcel_job":"放纸鸢", "local_job":"拨帆", "name":"牵风", "move":"下落时按刹车缓降，松开方向减速",
 }
 const WHEEL := {
 	"slot":Slot.HELMET, "part":"sled_gear", "service":"weight_in",
@@ -55,7 +55,7 @@ static func tack_hint() -> String:
 		return "在拨云西翼学会牵风，就能用新帆折返。"
 	if not EquipmentManager.has_equipment(Slot.SUIT):
 		return "穿上雪服，纸鸢就能带你折返。"
-	return "展开纸鸢后，按反方向折返一次。"
+	return "纸鸢展开后，松开方向减速，反向可折返一次。"
 
 
 static func hint(gift: Dictionary) -> String:
@@ -74,7 +74,7 @@ static func hint(gift: Dictionary) -> String:
 		return "踏水　从偏心桥东侧的融水起跳" if GameManager.has_story_flag(WEST) else "踏水　从偏心桥西侧的融水起跳"
 	if active(gift):
 		if gift == KITE and can_tack():
-			return "牵风　下落时按住刹车，可反向折返一次"
+			return "牵风　下落按刹车，松开方向减速，反向折返"
 		if gift == LAMP and not GameManager.has_story_flag(HARE_HOME):
 			if GameManager.has_story_flag(HARE_FOUND):
 				return "照铃　到望月湖肩，刹停照亮桥上的足迹"

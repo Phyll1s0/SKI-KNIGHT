@@ -161,11 +161,25 @@ func _latches(helmet: bool) -> void:
 	_expect(Gifts.hint(Gifts.WHEEL).contains("冻浦码头"), "the first bank is on the helmet card")
 	await _coast(10250, true)
 	_expect(not GameManager.has_story_flag(Lock.INLET), "passing the flags below cannot ram the ice above")
-	await _arrive("narrows", 8430)
-	await _jump(_room.tide_bank, 1)
 	if helmet:
+		# Miss at speed before learning the ice brake. Turn back on the
+		# snow beneath the latch, then jump from the moving approach.
+		await _arrive("narrows", 6950)
+		await _coast(9470)
+		Input.action_press("brake")
+		await _frames(45)
+		_release()
+		await _coast(7750)
+		await _coast(8300)
+		Input.action_press("move_right")
+		Input.action_press("jump")
+		await _frames(2)
+		await _land()
+		_expect(_on(_room.tide_bank), "recover the high line on the next approach")
 		await _coast(10320, true)
 	else:
+		await _arrive("narrows", 8430)
+		await _jump(_room.tide_bank, 1)
 		await _coast(9880, true)
 		_expect(not GameManager.has_story_flag(Lock.INLET) and _on(_room.tide_bank),
 				"brake on a level bank without the first keeper's turn")

@@ -86,17 +86,26 @@ func _float_ring() -> void:
 
 
 func _paper_kite() -> void:
-	for deploy in [false, true]:
+	for line in ["plain", "short", "long"]:
+		var deploy: bool = line != "plain"
 		GameManager.set_story_flag(Gifts.KITE.service, deploy)
 		runner.travel_rescue_passage(lane.to_global(Vector2(1550, 80)))
 		GameManager.heal(999)
 		runner._invincible_timer = 0.0
 		runner.velocity.x = 300
 		await _frames(22)
+		var approach: float = runner.velocity.x
+		if line == "long":
+			Input.action_press("move_right")
 		Input.action_press("brake")
 		await _frames(12)
 		var moves = runner._parcel_moves
 		_expect((runner.velocity.y < 180.0) == deploy, "a fresh press can slow a fall")
+		if line == "short":
+			_expect(runner.velocity.x > approach * 0.4 and runner.velocity.x < approach * 0.85, "a centered kite sheds speed above a narrow bank")
+		else:
+			_expect(runner.velocity.x >= approach - 1.0, line + " jump keeps its approach speed")
+		print("KITE ", line, " from ", approach, " to ", runner.velocity.x)
 		_expect((is_instance_valid(moves._kite) and moves._kite.visible) == deploy, "deploy the paper kite")
 		Input.action_release("brake")
 		await _frames(3)
@@ -106,7 +115,7 @@ func _paper_kite() -> void:
 		_expect(runner.velocity.y > falling, "a second pull cannot open another kite")
 		_release()
 		await _frames(75)
-		print("GLIDE ",deploy," hp=",runner.hp," at=",runner.position)
+		print("GLIDE ",line," hp=",runner.hp," at=",runner.position)
 		_expect(runner.is_on_floor(), "reach the lower sill")
 
 

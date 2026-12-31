@@ -5,6 +5,7 @@ const Gifts := preload("res://scripts/patrol/ParcelGifts.gd")
 const Goods := preload("res://scripts/patrol/SideGoods.gd")
 const Snow := preload("res://scripts/patrol/SnowPatch.gd")
 const SILK_TIME := 0.72
+const KITE_DRAG := 2.1
 const SETTLE_SPEED := 146.0
 const BRACE_TIME := 0.24
 const STEP_TIME := 0.48
@@ -135,6 +136,11 @@ func glide(rider: CharacterBody2D, dt: float) -> void:
 		rider.velocity.x *= -0.8
 		_burst(Vector2(0, -20))
 		SoundManager.play_clasp()
+	# Bring the line overhead to settle on a short shelf. Leaning into
+	# the jump keeps the carry, including the speed left after a tack.
+	if rider._carving_dash_timer <= 0:
+		var pull := 1.0 - smoothstep(0.0, 0.55, absf(steer))
+		rider.velocity.x *= exp(-KITE_DRAG * pull * minf(_silk, dt))
 	var old := rider.velocity.y
 	if old > SETTLE_SPEED:
 		rider.velocity.y = move_toward(old, SETTLE_SPEED, 2550.0 * dt)
