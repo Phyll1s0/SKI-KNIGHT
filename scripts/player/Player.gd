@@ -770,6 +770,7 @@ func _update_fall_damage_state(was_on_floor: bool, on_floor_now: bool) -> void:
 				_spawn_snow_spray(_landing_load, true)
 				if snow_underfoot:
 					SoundManager.play_landing_snow(_landing_load)
+					snow_contact.land(_underfoot(), descent)
 				landed.emit(descent)
 			_apply_fall_damage_if_needed(descent)
 		_last_grounded_y = global_position.y

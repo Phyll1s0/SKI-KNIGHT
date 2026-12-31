@@ -10,10 +10,12 @@ const BRACE_TIME := 0.24
 const STEP_TIME := 0.48
 const AMBER := Color("#ffdb82")
 
+var water_takeoff := 0
 var brace := 0.0
 var foothold := 0.0
 var _stepped := false
 var _unfurled := false
+var _tacked := false
 var _silk := 0.0
 var _kite: Sprite2D
 var _cord := Vector2.ZERO
@@ -31,6 +33,7 @@ func reset() -> void:
 
 
 func interrupt() -> void:
+	water_takeoff = 0
 	if brace > 0.0 or foothold > 0.0:
 		queue_redraw()
 	brace = 0.0
@@ -45,6 +48,7 @@ func update(rider: CharacterBody2D, dt: float) -> void:
 	brace = maxf(0.0, brace - dt)
 	foothold = maxf(0.0, foothold - dt)
 	if rider.is_on_floor():
+		water_takeoff = 0
 		_stepped = false
 		_unfurled = false
 		_silk = 0.0
@@ -73,9 +77,16 @@ func catch_patrol(rider: CharacterBody2D, at: Vector2) -> bool:
 
 func skip_water(rider: CharacterBody2D) -> bool:
 	var speed := absf(rider.velocity.x)
-	if rider.snow_contact.surface != Snow.SLUSH or rider._brake_held or speed < 175.0 \
-			or not Gifts.active(Gifts.FLOAT_RING):
+	if rider.snow_contact.surface != Snow.SLUSH or rider._brake_held or speed < 175.0:
 		return false
+	# A borrowed ring belongs to this exact pool. It cannot follow the
+	# player onto an overlapping shelf, to a different room or into a save.
+	var pool: Snow = rider._underfoot()
+	if not pool or pool.kind != Snow.SLUSH or not Gifts.earned(Gifts.FLOAT_RING):
+		return false
+	if not pool.moored_ring and not EquipmentManager.refit_equipped(Gifts.FLOAT_RING.slot):
+		return false
+	water_takeoff = pool.get_instance_id()
 	rider.snow_contact.wet = 0.0
 	rider.velocity.x = signf(rider.velocity.x) * minf(rider.trail_speed(), speed + 120.0)
 	_burst(Vector2(-signf(rider.velocity.x) * 9.0, 22), true)
@@ -108,12 +119,22 @@ func glide(rider: CharacterBody2D, dt: float) -> void:
 		_hide_kite()
 		return
 	if rider._brake_started and not _unfurled and Gifts.active(Gifts.KITE):
+		_tacked = false
 		_silk = SILK_TIME
 		_unfurled = true
 	if _silk <= 0 or not Gifts.active(Gifts.KITE):
 		_silk = 0.0
 		_hide_kite()
 		return
+	# The weaver's lining turns the kite once per flight. Reverse only
+	# on deliberate countersteering and give up some of the carried speed.
+	var steer := Input.get_axis("move_left", "move_right")
+	if not _tacked and absf(steer) > 0.55 and steer * rider.velocity.x < -120 \
+			and rider._carving_dash_timer <= 0 and rider._stagger_timer <= 0 and Gifts.can_tack():
+		_tacked = true
+		rider.velocity.x *= -0.8
+		_burst(Vector2(0, -20))
+		SoundManager.play_clasp()
 	var old := rider.velocity.y
 	if old > SETTLE_SPEED:
 		rider.velocity.y = move_toward(old, SETTLE_SPEED, 2550.0 * dt)

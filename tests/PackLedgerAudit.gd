@@ -239,9 +239,14 @@ func _visit(map, shop) -> void:
 	await _frames(2)
 	if shop.is_in_group("shop"):
 		for row in shop.shop_panel.rows:
-			for part in row.line.get_children():
-				if part is Label and part.position.x == 790:
-					_expect(part.get_minimum_size().x <= 224 and part.position.y + part.size.y < 51, "gear copy fits before price: " + part.text)
+			for part: Label in [row.title, row.detail]:
+				_expect(part.get_minimum_size().x <= 224 and part.get_rect().end.y < 51
+						and part.get_rect().end.x <= row.note.position.x, "gear copy fits before price: " + part.text)
+			_expect(row.title.get_rect().end.y <= row.detail.position.y, "room below " + row.title.text)
+		for slot in [Slot.HELMET, Slot.GOGGLES]:
+			var label: Label = shop.shop_panel.rows[shop._shelf.find(slot)].detail
+			_expect(label.get_line_count() == 2 and label.text.replace("\n", " · ") == shop.OFFERS[slot][1],
+					"the two-line offer preserves every bonus at " + spot)
 		_expect(not shop.shop_panel.rows[3].line.visible and not shop.shop_panel.rows[1].line.visible,
 			"no unreached lens or unstitched upgrade at " + spot)
 		_expect(shop.shop_panel.refit.has_focus(), "workshop route without any purchasable goods")

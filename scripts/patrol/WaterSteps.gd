@@ -14,6 +14,7 @@ var way: int # Zero is the vertical wheel; the two outlets face each other.
 var rotor: Sprite2D
 var water: ShaderMaterial
 var spray: CPUParticles2D
+var feed := ""
 
 
 static func lay(room: Dictionary) -> void:
@@ -73,30 +74,31 @@ static func dress(wing) -> void:
 			var channel: PackedVector2Array = banks[0]
 			Patch.place(wing, wing.rider, channel, 3250, 450, Patch.SLUSH, true)
 			Glass.drips(wing, wing.route.sections[0].bridge, channel, 3110, 3380)
-			_mount(wing, channel, 2810, 1)
-			_mount(wing, channel, 3560, -1)
+			mount(wing, channel, 2810, 1)
+			mount(wing, channel, 3560, -1)
 		"sluice_house":
 			var middle: PackedVector2Array = wing.route.sections[1].bridge
 			Patch.place(wing, wing.rider, middle, 5400, 510, Patch.SLUSH, true)
 			Patch.place(wing, wing.rider, banks[0], 5750, 1510, Patch.ICE, true)
 			Glass.drips(wing, banks[0], middle, 5235, 5550)
-			_mount(wing, banks[0], 5110, 1)
-			_mount(wing, banks[0], 6390, -1)
+			mount(wing, banks[0], 5110, 1)
+			mount(wing, banks[0], 6390, -1)
 		"reflected_dam":
-			_mount(wing, wing.ground, 10560, 0)
+			mount(wing, wing.ground, 10560, 0)
 			# The skier may not yet know how to edge on ice. Keep a braking
 			# pocket in front of the spring, without changing the lower run.
 			Patch.place(wing, wing.rider, banks[0], 11180, 500, Patch.ICE, true)
 			Patch.place(wing, wing.rider, banks[0], 11710, 466, Patch.POWDER, true)
 		"press_gate":
-			_mount(wing, banks[0], 6360, 1)
-			_mount(wing, banks[1], 8010, -1)
+			mount(wing, banks[0], 6360, 1)
+			mount(wing, banks[1], 8010, -1)
 
 
-static func _mount(wing, surface: PackedVector2Array, x: float, direction: int) -> void:
+static func mount(wing, surface: PackedVector2Array, x: float, direction: int, flag := "") -> void:
 	var unit := new()
 	unit.rider = wing.rider
 	unit.bed = surface
+	unit.feed = flag
 	unit.way = direction
 	unit.position = Land.foot(surface, x)
 	unit.z_index = -2
@@ -151,7 +153,9 @@ func _ready() -> void:
 
 func _refresh(_flag := "", _value := false) -> void:
 	var open := GameManager.has_story_flag("upper_weir")
-	if way != 0:
+	if not feed.is_empty():
+		open = GameManager.has_story_flag(feed)
+	elif way != 0:
 		open = GameManager.has_story_flag("pump_float") and GameManager.has_story_flag("check_valve") == (way > 0)
 	set_physics_process(open)
 	water.set_shader_parameter("pressure", 1.0 if open else 0.0)

@@ -1,86 +1,14 @@
-extends "res://tests/SkiTraversalAudit.gd"
+extends "res://tests/RidgeRide.gd"
 
 const Dial := preload("res://scripts/patrol/IceDial.gd")
 const Home := preload("res://scripts/patrol/KiteHome.gd")
 const Moon := preload("res://scripts/patrol/MoonSteps.gd")
-const Land := preload("res://scripts/patrol/Relief.gd")
 const Sled := preload("res://scripts/patrol/WoodSled.gd")
 const Shutters := preload("res://scripts/patrol/WindShutters.gd")
-const BOOTS := Vector2.DOWN * 24
-var _map: Node2D
-var _rider: CharacterBody2D
-var _room: Dictionary
 
 
 func _ready() -> void:
-	if DisplayServer.get_name() != "headless" or SaveSystem.has_save() or GameManager.developer_mode_enabled \
-			or not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
-		get_tree().quit(2)
-		return
-	process_mode = PROCESS_MODE_ALWAYS
-	_run.call_deferred()
-
-
-func _load_hill(zone: String) -> void:
-	_map = load("res://scenes/maps/" + zone + ".tscn").instantiate()
-	_map.area_title = ""
-	get_tree().root.add_child(_map)
-	get_tree().current_scene = _map
-	await _frames(8)
-	_rider = _map.get_node("Player")
-
-
-func _leave_hill() -> void:
-	_release()
-	get_tree().current_scene = self
-	_map.free()
-	await _frames(5)
-
-
-func _release() -> void:
-	for action in ["brake", "move_left", "move_right", "jump", "attack"]:
-		Input.action_release(action)
-
-
-func _arrive(key: String, x: float) -> void:
-	_release()
-	GameManager.heal(999)
-	_room = _map.book.routes[key]
-	Input.action_press("brake")
-	_rider.travel_rescue_passage(_room.origin + Land.foot(_room.ground, x) + Vector2.UP * 28)
-	await _frames(12)
-	Input.action_release("brake")
-	_expect(_rider.is_on_floor() and _map.active.route.id == key, key + " enter on snow")
-
-
-func _foot() -> Vector2:
-	return _map.active.to_local(_rider.global_position + BOOTS)
-
-
-func _on(rail: PackedVector2Array) -> bool:
-	var foot := _foot()
-	return _rider.is_on_floor() and foot.x >= rail[0].x - 8 and foot.x <= rail[-1].x + 8 \
-			and absf(foot.y - Land.foot(rail, foot.x).y) < 9
-
-
-func _jump(rail: PackedVector2Array, way: int) -> void:
-	var start := _foot()
-	Input.action_press("brake")
-	Input.action_press("jump")
-	await _frames(1)
-	Input.action_release("brake")
-	Input.action_press("move_right" if way > 0 else "move_left")
-	await _land()
-	_expect(_on(rail), _room.id + " wrong landing from " + str(start) + " to " + str(_foot()))
-
-
-func _swing(way: int, repeats := 1) -> void:
-	_rider.face_passage_exit(way < 0)
-	for i in repeats:
-		Input.action_press("attack")
-		await _frames(5)
-		Input.action_release("attack")
-		await _frames(35)
+	_start(_run)
 
 
 func _run() -> void:
@@ -242,24 +170,6 @@ func _water_lines() -> void:
 			_expect(_on(high if trained else wet), "only a trained water jump takes the high line " + key)
 		GameManager.set_story_flag("sled_float", false)
 	await _leave_hill()
-
-
-func _on_snow(rail: PackedVector2Array, x: float) -> void:
-	_release()
-	Input.action_press("brake")
-	_rider.travel_rescue_passage(_room.origin + Land.foot(rail, x) + Vector2.UP * 28)
-	await _frames(12)
-	Input.action_release("brake")
-	_expect(_on(rail), "start on the intended shelf at " + str(x))
-
-
-func _land() -> void:
-	for i in 130:
-		await get_tree().physics_frame
-		if _rider.is_on_floor():
-			break
-	_release()
-	await _frames(2)
 
 
 func _moon_tracks() -> void:

@@ -110,7 +110,23 @@ func _check_fitted_pages() -> void:
 		"all fitted effects fit above return")
 	_expect("极速 850" in _effects(page) and "平行式" not in _effects(page) and "→" not in _effects(page),
 		"the board reads the current speed, not a progression chart")
+	GameManager.set_story_flag(EquipmentManager.PINE_WAX)
+	page._select(BOARD)
+	await _frames(3)
+	_expect(page.rows.get_child_count() == 6 and "轻落" in _effects(page) and "硬辙" in _effects(page)
+		and page.rows.get_rect().end.y + 24 <= page.leave.position.y,
+		"pine wax and a full refit leave room to return")
+	GameManager.set_story_flag(EquipmentManager.PINE_WAX, false)
+	GameManager.set_story_flag("remedy_forage")
 	page._select(LENS)
+	_expect("下一份在苍松口" in _effects(page), "the lens recalls an out-of-order find")
+	for key in ["remedy_fir_line", "remedy_frost_hand"]:
+		GameManager.set_story_flag(key)
+	page._select(LENS)
+	_expect("白信坡" in _effects(page), "the lens recalls the returning sled")
+	GameManager.set_story_flag(EquipmentManager.PINE_WAX)
+	page._select(LENS)
+	_expect("药包" not in _effects(page), "the lens clears a delivered errand")
 	_expect("照夜雪镜" == page.item.text and "+40%" in _effects(page) and "+30%" in _effects(page),
 		"the upgraded and fitted lens includes attack and reach")
 	GameManager.set_story_flag("refit_felt_2", false)

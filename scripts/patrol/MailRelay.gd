@@ -2,6 +2,7 @@ extends Node2D
 
 const Timber := preload("res://scripts/patrol/Timber.gd")
 const Land := preload("res://scripts/patrol/Relief.gd")
+const Medicine := preload("res://scripts/patrol/PineMedicine.gd")
 const SHEET := "res://assets/generated/foregrounds/post_relay.webp"
 const FRAME := Rect2(73, 1, 496, 608)
 const BAG := Rect2(663, 9, 524, 601)
@@ -48,7 +49,9 @@ func _ready() -> void:
 		_sled.rotation = hill._pitch(position.x, 87)
 		for leg in LEGS:
 			if GameManager.has_story_flag("mail_sent_" + leg): _load_bag(leg, false)
-		set_physics_process(carried() > 0)
+		if GameManager.has_story_flag(EquipmentManager.PINE_WAX):
+			Medicine.cargo(self, _sled.rotation)
+		set_physics_process(carried() > 0 or Medicine.waiting())
 		return
 	position = route.pouch
 	var road: PackedVector2Array = hill._support(position)
@@ -85,6 +88,7 @@ func _physics_process(_dt: float) -> void:
 	set_physics_process(false)
 	if _sled:
 		_deliver()
+		Medicine.deliver(self, _sled.rotation)
 	else:
 		GameManager.set_story_flag("mail_lifted_" + _leg)
 		SoundManager.play_pipe(LEGS.find(_leg))

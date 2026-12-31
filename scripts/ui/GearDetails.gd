@@ -6,6 +6,7 @@ const Ink := preload("res://scripts/ui/SummitUI.gd")
 const Folio := preload("res://scripts/ui/FieldFolio.gd")
 const Slot := EquipmentManager.Slot
 const Gifts := preload("res://scripts/patrol/ParcelGifts.gd")
+const Medicine := preload("res://scripts/patrol/PineMedicine.gd")
 const ICE := Color("#b8d6e1")
 var selected := Slot.SNOWBOARD
 var arrows: Array[Button] = []
@@ -94,9 +95,12 @@ func _effects(slot: EquipmentManager.Slot) -> void:
 			_line("斩绳", "更利落" if EquipmentManager.refit_rank(slot) else "可分刀切断")
 		Slot.SNOWBOARD:
 			_line("滑行极速", str(roundi(EquipmentManager.ski_speed())))
+			var soft := GameManager.has_story_flag(EquipmentManager.PINE_WAX)
 			if EquipmentManager.refit_rank(slot):
 				_line("雪势一档 / 二档剑伤", EquipmentManager.board_cut_text())
-				_line("湿雪与硬辙", "不易失速")
+				_line("保速", "湿雪、硬辙、松雪轻落" if soft else "湿雪与硬辙")
+			elif soft:
+				_line("轻落", "落入松雪时保速")
 			if GameManager.has_story_flag("cirque_cloud_spurs"):
 				_line("逆风齿蜡", "上坡 +24%")
 		Slot.GOGGLES:
@@ -104,6 +108,9 @@ func _effects(slot: EquipmentManager.Slot) -> void:
 			_line("攻击伤害", "+%d%%" % roundi(100 * EquipmentManager.attack_damage_bonus()))
 			if EquipmentManager.has_lighting():
 				_line(NotificationManager.LENS, "照明 · 追加斜向冰刃")
+			var errand := Medicine.errand()
+			if not errand.is_empty():
+				_line("药包", errand)
 		Slot.HELMET:
 			_line("碎岩", "稳身缓冲")
 			_line("高速冲撞", "攻击力 ×%.1f" % EquipmentManager.collision_damage_mult())
@@ -112,6 +119,8 @@ func _effects(slot: EquipmentManager.Slot) -> void:
 		Slot.SUIT:
 			_line("", "抵御严寒")
 			_line("出水", "起步更快" if EquipmentManager.thaw_seconds() > 0 else "不再拖步")
+			if GameManager.has_story_flag(Gifts.WARP):
+				_line("回帆", "牵风时反向折返" if Gifts.can_tack() else "在拨云西翼学牵风")
 	if EquipmentManager.fitted(slot):
 		var fitting: Dictionary = EquipmentManager.FITTINGS[slot]
 		_line(fitting.label, fitting.effect)

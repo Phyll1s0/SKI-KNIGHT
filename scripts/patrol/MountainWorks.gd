@@ -385,6 +385,10 @@ func use_focused() -> void:
 		get_parent().world.make_camp(global_position + Vector2.UP * 30)
 	if data.has("story"):
 		NotificationManager.record_entry(data.label, data.story)
+	elif data.flag == Gifts.WARP:
+		var hud := get_tree().current_scene.get_node_or_null("HUD")
+		if hud:
+			hud.show_echo(Gifts.tack_hint(), "雪服 · 回帆")
 	elif data.has("parcel"):
 		var post: Dictionary = data.parcel
 		var hud := get_tree().current_scene.get_node_or_null("HUD")

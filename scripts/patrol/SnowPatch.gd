@@ -8,6 +8,7 @@ var kind: int
 var runout := false
 var engaged := true
 var joint := false
+var moored_ring := false
 var bed: PackedVector2Array
 var half_width := HALF
 var skier: CharacterBody2D
