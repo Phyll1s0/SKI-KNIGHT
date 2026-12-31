@@ -34,8 +34,10 @@ static func lay(room: Dictionary) -> void:
 			beds.append(Land.shelf_at(room, Span.FRINGE, [
 				11550,912, 11900,878, 12080,907, 12290,981,
 				12530,993, 12720,971, 12980,891, 13280,854, 13570,862]))
+			# A full westward leap can clear the old lip. Curl the ice
+			# back over the basin, leaving the short hop in the water.
 			beds.append(Land.shelf_at(room, Span.ICE, [
-				12420,875, 12585,856, 12760,847, 12910,850]))
+				12200,812, 12330,815, 12480,837, 12585,856, 12760,847, 12910,850]))
 			views.append(Land.foot(beds[1], 12630))
 		_:
 			return
@@ -62,7 +64,7 @@ static func dress(wing) -> void:
 			Patch.place(wing, wing.rider, beds[0], 11965, 540, Patch.ICE, true)
 			Patch.place(wing, wing.rider, beds[0], 12475, 480, Patch.SLUSH, true)
 			Patch.place(wing, wing.rider, beds[0], 13045, 660, Patch.ICE, true)
-			Patch.place(wing, wing.rider, beds[1], 12665, 470, Patch.ICE, true)
+			Patch.place(wing, wing.rider, beds[1], 12555, 690, Patch.ICE, true)
 			drips(wing, beds[1], beds[0], 12470, 12705)
 
 

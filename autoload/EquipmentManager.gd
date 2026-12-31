@@ -8,6 +8,7 @@ const SLOT_NAMES := {Slot.HELMET: "雪盔", Slot.GOGGLES: "雪镜", Slot.SNOWBOA
 enum Slot { HELMET, GOGGLES, SNOWBOARD, SUIT, SWORD }
 const KIT_ORDER: Array[Slot] = [Slot.SNOWBOARD, Slot.HELMET, Slot.GOGGLES, Slot.SUIT, Slot.SWORD]
 const FIRST_GOGGLES := "旧雪镜"
+const PINE_WAX := "post_pine_wax"
 
 # The sword is always carried. Only its temper is saved, never a droppable item.
 const TEMPER_FEES := [60, 140, 240, 360]

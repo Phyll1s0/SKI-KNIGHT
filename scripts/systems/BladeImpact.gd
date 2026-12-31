@@ -1,5 +1,7 @@
 extends RefCounted
 
+const IN_FLIGHT := &"rider_projectile"
+
 # A resolved contact, shared by the sword, helmet and thrown ice. Touching a
 # hitbox is not enough: the target can disappear or refuse damage this tick.
 enum Kind { MISS, CUT, ARMOUR, ANSWER, BREAK }

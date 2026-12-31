@@ -162,7 +162,9 @@ func _on_menu_pressed() -> void:
 		INK.set_title($VBox/Title, "未能存档")
 		$VBox/MenuBtn.grab_focus()
 		return
-	close_menu()
+	# Keep the departing world frozen through the fade. SceneManager
+	# releases the pause when it replaces the scene.
+	hide()
 	SceneManager.go_to("res://scenes/ui/MainMenu.tscn")
 
 func _show_journal(open: bool) -> void:

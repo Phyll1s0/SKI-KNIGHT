@@ -52,7 +52,8 @@ static func _shelf(room: Dictionary, tile: int, coords: Array) -> void:
 static func weave(book) -> void:
 	var bowl: Dictionary = book.routes.mercury_bowl
 	var dawn: Dictionary = book.routes.morning_glass
-	book.instrument_pass(bowl, Land.foot(bowl.ground, 10350),
+	# Leave a dry approach between the second lens and the next ice strip.
+	book.instrument_pass(bowl, Land.foot(bowl.ground, 10240),
 			dawn, Land.foot(dawn.sections[1].bridge, 6020), Dial.OPEN, Art.MIRROR)
 	var stair: Dictionary = book.routes.sidereal_stair
 	var dial: Dictionary = book.routes.two_meridians

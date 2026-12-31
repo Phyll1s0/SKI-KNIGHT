@@ -91,20 +91,38 @@ func fold_pattern() -> bool:
 	_update_note()
 	return true
 
+# Keep each bonus together. Put the break on the side of the middle
+# bonus that gives the narrower pair of lines in the actual mixed font.
+static func _offer_text(effect: String, px: int) -> String:
+	const JOIN := " · "
+	var parts := effect.split(JOIN)
+	var best := effect
+	var width := INF
+	for i in range(1, parts.size()):
+		var option := JOIN.join(parts.slice(0, i)) + "\n" + JOIN.join(parts.slice(i))
+		var measure := INK.PRINT_FACE.get_multiline_string_size(option, HORIZONTAL_ALIGNMENT_LEFT, -1, px)
+		if measure.x < width:
+			best = option
+			width = measure.x
+	return best
+
+
 func offer(item: String, effect: String, texture: Texture2D, cost: int, action: Callable) -> Button:
 	var line := Control.new()
 	line.mouse_filter = MOUSE_FILTER_IGNORE
 	page.add_child(line)
 	Book.band(line,-51,694,1183)
 	Book.image(line,texture,Rect2(691,-45,90,90))
-	Book.label(line,item,Rect2(790,-46,212,36),24,INK.IVORY)
-	Book.label(line,effect.replace(" · ", "\n"),Rect2(790,-10,224,56),17,Book.TEAL)
+	var title := Book.label(line, item, Rect2(790, -46, 212, 36), 24, INK.IVORY)
+	const EFFECT_SIZE := 17
+	var detail := Book.label(line, _offer_text(effect, EFFECT_SIZE), Rect2(790, -10, 224, 56), EFFECT_SIZE, Book.TEAL)
 	var price := Book.label(line,str(cost),Rect2(1090,-37,81,32),20,INK.GOLD)
 	var token := Book.image(line,Book.emblem(Book.COIN),Rect2(1055,-35,26,26))
 	var buy := Book.button(line,"购买",Rect2(1022,-2,151,45),action)
 	buy.name = "Buy"+str(rows.size())
 	var note := Book.label(line,"",Rect2(1014,-5,167,42),19,Book.SOFT,HORIZONTAL_ALIGNMENT_CENTER)
-	rows.append({"line":line,"buy":buy,"note":note,"token":token,"price":price,"cost":cost})
+	rows.append({"line":line, "title":title, "detail":detail, "buy":buy,
+			"note":note, "token":token, "price":price, "cost":cost})
 	return buy
 
 func update_offer(index: int, available: bool, owned: bool, limited := false) -> void:

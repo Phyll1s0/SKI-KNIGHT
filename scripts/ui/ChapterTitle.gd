@@ -26,7 +26,7 @@ func raise_title(number: int, place: String) -> void:
 	show()
 	set_process(true)
 	queue_redraw()
-	while elapsed < FADE_IN:
+	while visible and elapsed < FADE_IN:
 		await get_tree().process_frame
 	set_process(false)
 	_held_at = Time.get_ticks_msec()
@@ -44,11 +44,16 @@ func skip() -> void:
 func _process(delta: float) -> void:
 	elapsed += delta
 	if elapsed >= LENGTH:
-		hide()
-		set_process(false)
-		finished.emit()
+		dismiss()
 	else:
 		queue_redraw()
+
+func dismiss() -> void:
+	if not visible:
+		return
+	hide()
+	set_process(false)
+	finished.emit()
 
 func _draw() -> void:
 	if not visible or title.is_empty():

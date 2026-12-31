@@ -2,6 +2,7 @@ extends RefCounted
 
 # Each parcel and its service can be completed in either order. These two
 # existing records are the receipt, even for a journey from before the gifts.
+const Press := preload("res://scripts/patrol/ResinRun.gd")
 const Slot := preload("res://autoload/EquipmentManager.gd").Slot
 const LAMP := {
 	"slot":Slot.GOGGLES, "part":"sled_lantern", "service":"lamp_fed",
@@ -13,7 +14,7 @@ const FLOAT_RING := {
 }
 const KITE := {
 	"slot":Slot.SNOWBOARD, "part":"sled_kite", "service":"west_wheel",
-	"home":"拨云西翼", "parcel_job":"放纸鸢", "local_job":"拨帆", "name":"牵风", "move":"下落时按住刹车缓降",
+	"home":"拨云西翼", "parcel_job":"放纸鸢", "local_job":"拨帆", "name":"牵风", "move":"下落时按刹车缓降，松开方向减速",
 }
 const WHEEL := {
 	"slot":Slot.HELMET, "part":"sled_gear", "service":"weight_in",
@@ -23,6 +24,14 @@ const FLAG := {
 	"slot":Slot.SWORD, "part":"sled_flag", "service":"cross_slope",
 	"home":"折返火线", "parcel_job":"寄小旗", "local_job":"穿过三面旗", "name":"踏锋", "move":"空中斩中后可再跳一次",
 }
+# Keep equipment captions and the work on the hill on the same records.
+const HARE_FOUND := "bell_hare_found"
+const HARE_HOME := "bell_hare_home"
+const INLET := "narrows_ice_latch"
+const OUTLET := "high_tide_sluice"
+const WEST := "clock_west_water"
+const EAST := "clock_east_water"
+const WARP := "strung_warp"
 const BY_SLOT := {
 	Slot.GOGGLES:LAMP, Slot.SUIT:FLOAT_RING, Slot.SNOWBOARD:KITE, Slot.HELMET:WHEEL, Slot.SWORD:FLAG,
 }
@@ -37,8 +46,40 @@ static func active(gift: Dictionary) -> bool:
 	return earned(gift) and (gift.slot == Slot.SWORD or EquipmentManager.refit_equipped(gift.slot))
 
 
+static func can_tack() -> bool:
+	return GameManager.has_story_flag(WARP) and EquipmentManager.has_equipment(Slot.SUIT) and active(KITE)
+
+
+static func tack_hint() -> String:
+	if not earned(KITE):
+		return "在拨云西翼学会牵风，就能用新帆折返。"
+	if not EquipmentManager.has_equipment(Slot.SUIT):
+		return "穿上雪服，纸鸢就能带你折返。"
+	return "纸鸢展开后，松开方向减速，反向可折返一次。"
+
+
 static func hint(gift: Dictionary) -> String:
+	# Keep one caption. A job already under way takes precedence over a
+	# later invitation. Never hide a missing piece of the parcel itself.
+	var room := GameManager.current_room_id
+	var unopened := not GameManager.has_story_flag(gift.part) and not GameManager.has_story_flag(gift.service)
+	if unopened and gift == KITE and Press.PRESSES.has(room):
+		return Press.lesson(room)
+	if unopened and gift == WHEEL:
+		if GameManager.has_story_flag(INLET) and not GameManager.has_story_flag(OUTLET):
+			return "满潮口　乘浮冰上升，向左跳去开闸"
+		if room in ["narrows", "high_tide"] and not GameManager.has_story_flag(INLET):
+			return "冻浦码头　登上双旗上方的冰坡，冲开冰闩"
+	if gift == FLOAT_RING and earned(gift) and GameManager.has_story_flag(WEST) != GameManager.has_story_flag(EAST):
+		return "踏水　从偏心桥东侧的融水起跳" if GameManager.has_story_flag(WEST) else "踏水　从偏心桥西侧的融水起跳"
 	if active(gift):
+		if gift == KITE and can_tack():
+			return "牵风　下落按刹车，松开方向减速，反向折返"
+		if gift == LAMP and not GameManager.has_story_flag(HARE_HOME):
+			if GameManager.has_story_flag(HARE_FOUND):
+				return "照铃　到望月湖肩，刹停照亮桥上的足迹"
+			if room == "night_green":
+				return "照铃　在高桥旁刹停，照亮雪中足迹"
 		return gift.name + "　" + gift.move
 	if earned(gift):
 		return receipt(gift)
@@ -53,5 +94,7 @@ static func hint(gift: Dictionary) -> String:
 static func receipt(gift: Dictionary) -> String:
 	var kit: String = EquipmentManager.SLOT_NAMES[gift.slot]
 	if not active(gift):
+		if gift == FLOAT_RING:
+			return "踏水　浮圈旁起跳，穿雪服后各处融水都能借力"
 		return "学会" + gift.name + "　需装备" + kit
 	return kit + " · " + gift.name + "　" + gift.move

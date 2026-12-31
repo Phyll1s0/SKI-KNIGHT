@@ -230,6 +230,20 @@ func _ice_coast() -> void:
 	await _frames(18)
 	_expect(skier.velocity.x * side > 0 and turns.is_empty(), "roll back downhill without a turn")
 
+	# A novice can slide into a flat hollow from below run-in speed
+	# with the uphill direction already held. Only step after a full stop.
+	await _start(1900, true, 84)
+	Input.action_press(back)
+	var stopped := false
+	for tick in 470:
+		await _frames(1)
+		if is_zero_approx(skier.velocity.x):
+			stopped = true
+		if skier.velocity.x * side < 0.0:
+			break
+	_expect(stopped and skier.velocity.x * side < 0.0 and turns.is_empty() and skier.edge_speed == 0.0,
+			"step out of an ice hollow after coming to rest without a carve")
+
 
 func _change_surface() -> void:
 	await _start(FLAT, false, 580)

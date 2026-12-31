@@ -17,6 +17,8 @@ const JOURNEY := preload("res://scripts/systems/MountainJourney.gd")
 var _target_scene: String = ""
 var _spawn_point_name: String = "DefaultSpawn"
 var _is_transitioning: bool = false
+var _window_closing := false
+var _fade_tween: Tween
 var _is_showing_story_quote: bool = false
 var _close_quote := false
 var _inscription_time := 0.0
@@ -40,6 +42,8 @@ func current_rider() -> CharacterBody2D:
 
 func _ready() -> void:
 	get_window().title = "SKI KNIGHT"
+	if not OS.has_feature("web"):
+		get_window().close_requested.connect(_on_window_closing)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_ensure_global_ui_theme()
 	if not get_tree().node_added.is_connected(_on_tree_node_added):
@@ -66,8 +70,18 @@ func _ready() -> void:
 	_canvas.add_child(_conversation)
 
 
+# Desktop shutdown leaves a few frames for sound to fade. Finish the
+# pending fade now so it cannot swap maps or resume play on the way out.
+func _on_window_closing() -> void:
+	_window_closing = true
+	_chapter.dismiss()
+	if _fade_tween and _fade_tween.is_valid():
+		_fade_tween.custom_step(FADE_DURATION)
+	_overlay.color.a = 1.0
+
+
 func go_to(scene_path: String, spawn_point: String = "DefaultSpawn", chapter_entry := false) -> void:
-	if _is_transitioning:
+	if _is_transitioning or _window_closing:
 		return
 	_is_transitioning = true
 	_target_scene    = scene_path
@@ -78,6 +92,8 @@ func go_to(scene_path: String, spawn_point: String = "DefaultSpawn", chapter_ent
 	_introducing = chapter_entry and act >= 0 and (previous == null or previous.scene_file_path != scene_path)
 	scene_transition_started.emit()
 	await _fade(0.0, 1.0)                         # 淡出 → 黑屏
+	if _window_closing:
+		return
 	# TrailLab owns its pause through arrival; a departing menu does not.
 	var lab_move := not TrailLab.pending.is_empty()
 	var pause_for_title := _introducing and not lab_move
@@ -88,9 +104,13 @@ func go_to(scene_path: String, spawn_point: String = "DefaultSpawn", chapter_ent
 	# Paint the chapter first and spend its still interval loading the slope.
 	if _introducing:
 		await _chapter.raise_title(act + 1, GameManager.AREA_NAMES[zone])
+	if _window_closing:
+		return
 	get_tree().change_scene_to_file(_target_scene)
 	await get_tree().process_frame               # 等新场景的 _ready 执行完
 	await get_tree().process_frame
+	if _window_closing:
+		return
 	_refresh_tree_ui_theme()
 	var map := get_tree().current_scene
 	if lab_move: await TrailLab.arrive(map)
@@ -98,7 +118,11 @@ func go_to(scene_path: String, spawn_point: String = "DefaultSpawn", chapter_ent
 		map._refresh_room_membership()
 	if _chapter.visible:
 		await _chapter.finish_title()
+	if _window_closing:
+		return
 	await _fade(1.0, 0.0)                         # 淡入 → 正常
+	if _window_closing:
+		return
 	if pause_for_title:
 		get_tree().paused = false
 	_introducing = false
@@ -175,10 +199,10 @@ func show_inscription(text: String, title := "") -> void:
 
 func _fade(from_alpha: float, to_alpha: float) -> void:
 	_overlay.color.a = from_alpha
-	var tween := create_tween()
-	tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tween.tween_property(_overlay, "color:a", to_alpha, FADE_DURATION)
-	await tween.finished
+	_fade_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_fade_tween.tween_property(_overlay, "color:a", to_alpha, FADE_DURATION)
+	await _fade_tween.finished
+	_fade_tween = null
 
 func _ensure_global_ui_theme() -> void:
 	var tree := get_tree()

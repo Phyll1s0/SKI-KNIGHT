@@ -12,6 +12,7 @@ var pressure := 0.0
 var _downhill := false
 var _recordable := false
 var _at_zero := false
+var _ice_descent := false
 
 
 func unload() -> void:
@@ -25,6 +26,7 @@ func clear() -> void:
 	incoming = 0.0
 	icy = false
 	_downhill = false
+	_ice_descent = false
 
 
 func read(speed: float, normal_x: float, ice: bool) -> void:
@@ -32,6 +34,7 @@ func read(speed: float, normal_x: float, ice: bool) -> void:
 	# under it. A slow stride on level ice is not a downhill run-in.
 	if ice != icy:
 		unload()
+		_ice_descent = false
 	if normal_x * incoming <= SLOPE:
 		_downhill = false
 		_recordable = false
@@ -50,10 +53,12 @@ func steer(speed: float, coast: float, stick: float, accel: float, assist: float
 	if not carving and (icy or not SkillManager.has_skill(SkillManager.Skill.PARALLEL_SKIING)):
 		unload()
 		var scrub := 138.0 if icy else accel
-		# Only active steering bottoms out at SKID. Drag can finish a coast
-		# and gravity can pull us back down. A held stick isn't a fresh step.
+		# A counterpress can only slow the skid. When the grade itself
+		# carried us into an ice hollow, let a complete stop end that run.
+		# An opposite hold on level ice alone still needs a fresh step.
 		var cap := maxf(SKID, absf(speed) - scrub * absf(stick) * delta)
-		_at_zero = coast == 0.0
+		_ice_descent = icy and (_ice_descent or on_run)
+		_at_zero = coast == 0.0 and not _ice_descent
 		return incoming * clampf(coast * incoming, 0.0, cap)
 
 	if pressure == 0.0:

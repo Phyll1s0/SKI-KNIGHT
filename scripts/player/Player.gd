@@ -199,6 +199,7 @@ func _ready() -> void:
 	add_to_group("player")
 	add_child(_parcel_moves)
 	_sync_held_brake()
+	SceneManager.scene_transition_started.connect(_end_attacks)
 	landed.connect(trail_imprint.landing)
 	slope_turned.connect(trail_imprint.turn)
 	refresh_cosmetic_skin()
@@ -585,7 +586,7 @@ func _update_action_buffers(delta: float, was_on_floor: bool) -> void:
 		_jump_buffer_timer = maxf(_jump_buffer_timer - delta, 0.0)
 	if _jump_buffer_timer > 0.0 and Input.is_action_just_released("jump"):
 		_tap_in_buffer = true
-	if Input.is_action_just_pressed("attack"):
+	if Input.is_action_just_pressed("attack") and not _crossing_pass():
 		_attack_buffer_timer = _ATTACK_BUFFER_TIME
 	else:
 		_attack_buffer_timer = maxf(_attack_buffer_timer - delta, 0.0)
@@ -769,6 +770,7 @@ func _update_fall_damage_state(was_on_floor: bool, on_floor_now: bool) -> void:
 				_spawn_snow_spray(_landing_load, true)
 				if snow_underfoot:
 					SoundManager.play_landing_snow(_landing_load)
+					snow_contact.land(_underfoot(), descent)
 				landed.emit(descent)
 			_apply_fall_damage_if_needed(descent)
 		_last_grounded_y = global_position.y
@@ -1081,7 +1083,7 @@ func _check_patrol_contacts() -> void:
 		return
 
 func _handle_body_collision() -> void:
-	if not EquipmentManager.has_equipment(EquipmentManager.Slot.HELMET):
+	if not EquipmentManager.has_equipment(EquipmentManager.Slot.HELMET) or _crossing_pass():
 		_collision_hit_set.clear()
 		return
 	var spd := absf(velocity.x)
@@ -1275,6 +1277,11 @@ func _draw_sword_ribbon() -> void:
 	var phase := clampf(inverse_lerp(_SWORD_START, _SWORD_END, _swing_drawing_time()), 0, 1)
 	var elapsed := _ATTACK_POSE_DURATION - _attack_visual_timer - _impact_at if _impact_at >= 0.0 else -1.0
 	_fx.draw_blade(phase, _strike_facing, _riposte or _strike_speed > 0.0, elapsed, _impact_point)
+
+func _end_attacks() -> void:
+	_cancel_swing()
+	# Deferred contacts ignore queued shots, even on the last physics tick.
+	get_tree().call_group(Impact.IN_FLIGHT, &"queue_free")
 
 func _cancel_swing() -> void:
 	_glide_cut = false
@@ -1854,7 +1861,7 @@ func die(fell_into_pit: bool = false) -> void:
 	_reset_ski_motion()
 	_is_dead = true
 	sprite.self_modulate = Color.WHITE
-	_cancel_swing()
+	_end_attacks()
 	_visuals.reset()
 	_play_anim("dead")
 	PlaytestTelemetry.record_death("坠入深坑" if fell_into_pit else _last_damage_source, global_position)
@@ -1884,11 +1891,7 @@ func die(fell_into_pit: bool = false) -> void:
 	tween.parallel().tween_property(sprite, "modulate:a", 0.0, 0.5)
 
 	# “死亡完成”后自动回到最近复活点
-	tween.tween_callback(_finish_death)
-
-func _finish_death() -> void:
-	GameManager.clear_death_retry_state()
-	respawn()
+	tween.tween_callback(respawn)
 
 func _try_oath_fall_rescue() -> bool:
 	var scene := get_tree().current_scene
@@ -1900,6 +1903,7 @@ func _try_oath_fall_rescue() -> bool:
 	)
 	if not bool(rescue.get("success", false)):
 		return false
+	SaveSystem.save_rope_use(rescue.key)
 	global_position = rescue.get("position", _last_safe_position) + Vector2(0, -28)
 	_reset_ski_motion()
 	velocity = Vector2.ZERO
@@ -1952,25 +1956,21 @@ func respawn() -> void:
 	wax_remaining = 0.0
 	_reset_ski_motion()
 	_clear_edge()
-	print("[Player] respawn() called")
-	GameManager.clear_death_retry_state()
+	# Restore health for the arriving rider. The outgoing body and its
+	# checkpoint stay locked until the next Player enters the scene.
 	velocity = Vector2.ZERO
 	_cancel_swing()
 	_collision_hit_set.clear()
-	_is_dead = false
-	_respawn_grace = true
-	_invincible_timer = 2.0
 	max_hp = GameManager.player_max_hp
 	hp = max_hp
 	GameManager.player_hp = hp
 	GameManager.hp_changed.emit(hp, max_hp)
 	
-	if GameManager.developer_mode_enabled and TrailLab.retry_on_death(): return
-	print("[Player] Equipment after respawn:")
-	var items := EquipmentManager.get_equipped_items()
-	print("[Player] Equipped items: %d" % items.size())
-	for item in items:
-		print("  - slot=%d level=%d" % [item["slot"], item["level"]])
+	if GameManager.developer_mode_enabled:
+		# TrailLab accepts a retry only when world input has been released.
+		GameManager.clear_death_retry_state()
+		if TrailLab.retry_on_death():
+			return
 
 	# 复活逻辑：回到存档点所在地图；如果没有存档点则在当前地图 DefaultSpawn 复活
 	var have_save_point: bool = not GameManager.respawn_scene.is_empty() and GameManager.respawn_position != Vector2.ZERO
@@ -1991,6 +1991,11 @@ func respawn() -> void:
 			SceneManager.go_to(target_scene, spawn_target)
 		return
 
+	# A map without a scene path reuses this body in place.
+	_is_dead = false
+	_respawn_grace = true
+	_invincible_timer = 2.0
+	GameManager.clear_death_retry_state()
 	var pos: Vector2 = GameManager.respawn_position
 	if pos == Vector2.ZERO:
 		for node in get_tree().get_nodes_in_group("spawn_point"):
@@ -2026,7 +2031,7 @@ func _on_attack_area_body_entered(body: Node) -> void:
 # ── Ice Blade skill ────────────────────────────────────────
 func _handle_skill(delta: float) -> void:
 	_skill_timer = max(_skill_timer - delta, 0.0)
-	if _stagger_timer <= 0.0 and Input.is_action_just_pressed("skill") and _skill_timer <= 0.0:
+	if _stagger_timer <= 0.0 and Input.is_action_just_pressed("skill") and _skill_timer <= 0.0 and not _crossing_pass():
 		if not GameManager.has_ice_blade:
 			return
 		_skill_timer = ice_blade_cooldown

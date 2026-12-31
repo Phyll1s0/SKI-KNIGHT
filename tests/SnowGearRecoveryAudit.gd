@@ -97,6 +97,7 @@ func _journey() -> void:
 		"no duplicate drops on the same journey")
 	_expect(worn.is_equal_approx(await _ride("reclaimed_reload", true)), "reloading does not stack the fittings")
 	_check_moves(true)
+	await _displaced_gear(dropped)
 	await _legacy_gear(dropped)
 
 
@@ -105,6 +106,34 @@ func _check_moves(worn: bool) -> void:
 		var stays: bool = gift.slot in [Slot.SNOWBOARD, Slot.SWORD]
 		_expect(Gifts.earned(gift) and Gifts.active(gift) == (stays or worn),
 			"losing gear suspends only its own lesson " + gift.name)
+
+
+func _displaced_gear(dropped: Dictionary) -> void:
+	# A removed map and a nested scene both have positions, but neither is
+	# ever a journey's current scene. A real drop on another hill must stay.
+	const REMOTE := SaveSystem.ICE_CAVE_SCENE
+	var old := dropped.duplicate(true)
+	var remote: Dictionary
+	for item in old.pending_equipment_drops:
+		match int(item.slot):
+			Slot.GOGGLES:
+				item.scene_path = "res://scenes/maps/NoLongerHere.tscn"
+			Slot.HELMET:
+				item.scene_path = "res://scenes/maps/SurveyLake.tscn"
+			Slot.SUIT:
+				item.scene_path = REMOTE
+				remote = item.duplicate(true)
+	if not SaveSystem._write_slot(old) or not SaveSystem.load_save():
+		_expect(false, "continue gear left in an unreachable scene")
+		return
+	await _arrival()
+	_expect(EquipmentManager.has_equipment(Slot.GOGGLES) and EquipmentManager.has_equipment(Slot.HELMET),
+		"unreachable gear returns to the camp despite stale coordinates")
+	var camp := SaveSystem.read_slot(SaveSystem.active_slot)
+	_expect(camp.pending_equipment_drops.size() == 2 and GameManager.get_pending_equipment_drops(REMOTE) == [remote],
+		"both valid slopes keep their drops at the original coordinates")
+	_expect(not EquipmentManager.has_equipment(Slot.SNOWBOARD) and not EquipmentManager.has_equipment(Slot.SUIT),
+		"no early return of located gear")
 
 
 func _legacy_gear(dropped: Dictionary) -> void:

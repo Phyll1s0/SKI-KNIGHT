@@ -191,7 +191,10 @@ func _frame_crossings(path: Dictionary) -> void:
 		span = maxf(span, 576)
 	if not overlooks.is_empty():
 		path.overlooks = overlooks
-		path.zoom = clampf(720.0 / span, 0.87, 1.5)
+		# The high medicine rack sits above two turns. Leave enough
+		# room for its top even under the lowest part of the crossing.
+		var widest := 0.81 if path.has("dispensary") else 0.87
+		path.zoom = clampf(720.0 / span, widest, 1.5)
 
 
 func _look_uphill(at: Vector2, overlooks: PackedVector2Array, half: float) -> Vector2:

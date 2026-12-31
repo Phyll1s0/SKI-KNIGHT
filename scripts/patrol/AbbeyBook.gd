@@ -396,6 +396,12 @@ func _twin_vanes() -> void:
 	recall(east_cloth, wheel, weather_cock, pin, "折返")
 	var mill_walk: PackedVector2Array = wind_mill.sections[1].bridge
 	run_to_fork(east_cloth, "east_wheel", wind_mill, Land.foot(mill_walk, wind_mill.sections[1].mid + 339.0))
+	# The herbs dry in the lee of the paired sails. Put the rack on
+	# the westbound way home, opposite the return from the east wheel.
+	stop(wind_mill, 1, "medicine", "mill_herbs", "", {
+		"place": Land.foot(mill_walk, wind_mill.sections[1].mid - 354.0),
+		"needs": "twin_vanes", "delivery": EquipmentManager.PINE_WAX,
+	})
 	power(spire_knot,0,"east_wheel")
 	power(boreal_porch,1,"east_wheel")
 	reward(wind_mill,1,Objects.SAIL,"合帆","剪开的云","东翼风轮把狂风送进云端，西翼又把残风卷回修院。\n两股风交手处，恰好留出一块静地。师父总把给孩子们晾药草的布架支在那儿。",["west_wheel","east_wheel"],"两股风错开了。")

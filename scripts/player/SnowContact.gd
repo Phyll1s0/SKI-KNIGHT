@@ -7,6 +7,7 @@ const STRIDE := 182.0
 const JOINT_CLEARANCE := 24.0
 var surface := -1
 var wet := 0.0
+var _skim := 0.0
 var shoulder := 0.0
 var _last := 0
 var _strike := 0
@@ -61,12 +62,20 @@ func rejoin_shelf(body: CharacterBody2D) -> void:
 func reset() -> void:
 	surface = -1
 	wet = 0.0
+	_skim = 0.0
 	shoulder = 0.0
 	_last = 0
 	_strike = 0
 	_joint = 0
 	_span = Vector2.ZERO
 	_last_foot = Vector2.INF
+
+
+# A jump onto powder carries the existing glide. Walking onto it, touching
+# a second surface or stopping the skis must not store a boost for later.
+func land(patch: Patch, descent: float) -> void:
+	if patch and patch.kind == Patch.POWDER and descent >= 60 and GameManager.has_story_flag(EquipmentManager.PINE_WAX):
+		_skim = 0.5
 
 
 func ride(body: CharacterBody2D, patch: Patch, dt: float, direction: float, incoming: float) -> void:
@@ -93,7 +102,13 @@ func ride(body: CharacterBody2D, patch: Patch, dt: float, direction: float, inco
 	_side = x
 	surface = patch.kind if patch else -1
 	if body._hurt_control_timer > 0 or body._stagger_timer > 0 or body._carving_dash_timer > 0:
+		_skim = 0.0
 		return
+	if _skim > 0.0:
+		if surface == Patch.POWDER and not body._brake_held and incoming * direction > 145:
+			_skim = move_toward(_skim, 0.0, dt)
+			return
+		_skim = 0.0
 	if surface == Patch.SLUSH:
 		wet = EquipmentManager.thaw_seconds()
 	if patch and not body._brake_held:

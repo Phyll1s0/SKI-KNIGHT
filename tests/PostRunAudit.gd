@@ -384,6 +384,7 @@ func _run_out(x: float, toward := KEY_D) -> bool:
 	var hill = post.active
 	var last := rider.position.x
 	var still := 0
+	var anchor := last
 	for tick in 5900:
 		var keys := [toward]
 		# Every main approach now has a patrol. Jump or cut without braking.
@@ -394,7 +395,14 @@ func _run_out(x: float, toward := KEY_D) -> bool:
 		if rider._is_dead or not is_instance_valid(hill):
 			_fail("lost in %s before %.0f at %.0f, HP %d" % [GameManager.current_room_id, x, last, GameManager.player_hp])
 			return false
-		still = still + 1 if absf(last - rider.position.x) < 0.08 and rider.is_on_floor() else 0
+		# The one-way timber resolves up to a fraction of a pixel back
+		# and forth. Require a stationary foot over the entire window,
+		# not 25 individually small steps that could add up to a slide.
+		if not rider.is_on_floor() or absf(anchor - rider.position.x) >= 1.0:
+			anchor = rider.position.x
+			still = 0
+		else:
+			still += 1
 		last = rider.position.x
 		if still >= 25: return true
 	_fail("no stop before " + str(x))

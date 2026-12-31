@@ -21,6 +21,7 @@ var glass: Sprite2D
 var flame: Gear
 var reflection: PointLight2D
 var sack: Sprite2D
+var extra_bundle: Sprite2D
 var sack_stops := {}
 var haul: Line2D
 var lowering: Tween
@@ -61,6 +62,9 @@ func _ready() -> void:
 				glass.offset = Vector2.ZERO
 		"medicine":
 			main = Timber.plant(self, Timber.MEDICINE, Vector2.DOWN * 4, 114, 0)
+			if data.has("delivery"):
+				Timber.plant(self, Timber.RACK, Vector2(27, 2), 129, -1)
+				extra_bundle = Timber.plant(self, Timber.MEDICINE, Vector2(-49, 2), 65, 1)
 		"brake":
 			main = Timber.plant(self, Timber.BRAKE, Vector2.DOWN * 3, 97, 0)
 		"record", "cache":
@@ -179,12 +183,19 @@ func _changed(flag: String, active: bool) -> void:
 			var hud := get_tree().current_scene.get_node_or_null("HUD")
 			if hud:
 				hud.show_echo(data.parcel.sent, Gifts.receipt(data.parcel.gift))
+	if extra_bundle and flag == data.delivery:
+		_apply()
 	if flag == data.flag or flag == data.get("needs", "") or flag in data.get("requires",[]) or (flag == "spare_lining" and data.get("lining",false)):
 		_apply()
 		_caption()
 
 
 func _apply() -> void:
+	if data.kind == "medicine":
+		main.visible = not taken and _fits()
+		if extra_bundle:
+			extra_bundle.visible = main.visible and GameManager.has_story_flag(data.delivery)
+		return
 	if main is Drive or main is Valve:
 		main.refresh(_fits(), taken)
 		return
@@ -273,7 +284,7 @@ func _caption() -> void:
 func can_focus() -> bool:
 	if lowering and lowering.is_running():
 		return false
-	if data.kind == "medicine" and GameManager.player_hp >= GameManager.player_max_hp:
+	if data.kind == "medicine" and (not _fits() or GameManager.player_hp >= GameManager.player_max_hp):
 		return false
 	if taken and data.flag != "organ_stop":
 		return false
@@ -332,7 +343,8 @@ func use_focused() -> void:
 	if data.kind == "medicine":
 		if GameManager.player_hp >= GameManager.player_max_hp:
 			return
-		GameManager.heal(44)
+		var delivered := data.has("delivery") and GameManager.has_story_flag(data.delivery)
+		GameManager.heal(66 if delivered else 44)
 		rider.hp = GameManager.player_hp
 	var gesture := "gather"
 	var install: bool = is_instance_valid(fitting) and data.kind != "sled"
@@ -385,6 +397,10 @@ func use_focused() -> void:
 		get_parent().world.make_camp(global_position + Vector2.UP * 30)
 	if data.has("story"):
 		NotificationManager.record_entry(data.label, data.story)
+	elif data.flag == Gifts.WARP:
+		var hud := get_tree().current_scene.get_node_or_null("HUD")
+		if hud:
+			hud.show_echo(Gifts.tack_hint(), "雪服 · 回帆")
 	elif data.has("parcel"):
 		var post: Dictionary = data.parcel
 		var hud := get_tree().current_scene.get_node_or_null("HUD")
