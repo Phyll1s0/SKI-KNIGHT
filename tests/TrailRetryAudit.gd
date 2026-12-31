@@ -263,6 +263,17 @@ func _pass_injury() -> void:
 	await _frames(5)
 
 
+func _use_both_blades() -> void:
+	var unlocked := GameManager.has_ice_blade
+	GameManager.has_ice_blade = true
+	Input.action_press("attack")
+	Input.action_press("skill")
+	await _frames(2)
+	Input.action_release("attack")
+	Input.action_release("skill")
+	GameManager.has_ice_blade = unlocked
+
+
 func _cross_west(skier, region: String, fire: bool) -> void:
 	Input.action_press("move_left")
 	for tick in 135:
@@ -278,10 +289,33 @@ func _cross_west(skier, region: String, fire: bool) -> void:
 		shot.global_position = skier.global_position + Vector2(55,0)
 		shot.speed = 920
 		shot.init(Vector2.LEFT)
-		await _frames(9)
+		# A patrol can reach an open gate while the old world is fading.
+		var guard := preload("res://scenes/enemies/IceTurret.tscn").instantiate()
+		guard.position = skier.position + Vector2(95, 0)
+		skier.get_parent().add_child(guard)
+		guard.set_physics_process(false)
+		var guard_hp: int = guard.hp
+		var helmet := EquipmentManager.Slot.HELMET
+		var worn: int = EquipmentManager.equipment_level.get(helmet, 0)
+		var unlocked: int = EquipmentManager.unlocked_level.get(helmet, 0)
+		EquipmentManager.equip(helmet)
+		skier.velocity.x = 520
+		await _use_both_blades()
+		_expect(not skier._is_attacking and skier._skill_timer <= 0.0,
+				"the departing skier cannot swing or launch another blade through a closing gate")
+		await _frames(7)
+		_expect(absf(skier.position.x - guard.position.x) <= skier.helmet_collision_forward_range,
+				"the helmet reached the guard")
+		_expect(guard.hp == guard_hp, "the departing helmet struck the guard for " + str(guard_hp - guard.hp))
+		EquipmentManager.unlocked_level[helmet] = unlocked
+		EquipmentManager.equip(helmet, worn)
 		_expect(not is_instance_valid(shot) and not skier._is_dead and skier.hp == 1,
 			"the projectile reached the departing rider during the fade")
 	await SceneManager.scene_transition_finished
+	if fire:
+		var arrived := SceneManager.current_rider()
+		await _use_both_blades()
+		_expect(arrived._is_attacking and arrived._skill_timer > 0.0, "both attacks work on arrival")
 	await _frames(12)
 	_expect(get_tree().current_scene.name == region and not GameManager.death_retry_pending, "arrive in " + region)
 

@@ -123,15 +123,18 @@ func _resume_route(data: Dictionary) -> Dictionary:
 	return {"scene": scene, "entrance": entrance}
 
 
+func _journey_scene(path: String) -> bool:
+	return path.get_base_dir() == "res://scenes/maps" and path.ends_with(".tscn") \
+			and GameManager.AREA_NAMES.has(path.get_file().get_basename()) \
+			and ResourceLoader.exists(path, "PackedScene")
+
+
 # Validate before any autoload is changed. Older saves can omit fields entirely.
 func _can_resume(data: Dictionary) -> bool:
 	for key in ["current_scene", "respawn_scene"]:
 		if not data.get(key, "") is String:
 			return false
-	var scene := _resume_scene(data)
-	if scene.get_base_dir() != "res://scenes/maps" or not scene.ends_with(".tscn") \
-			or not GameManager.AREA_NAMES.has(scene.get_file().get_basename()) \
-			or not ResourceLoader.exists(scene, "PackedScene"):
+	if not _journey_scene(_resume_scene(data)):
 		return false
 	for key in ["growth_version", "player_level", "player_exp", "evolution_count", "player_hp", "gold", "respawn_x", "respawn_y"]:
 		if typeof(data.get(key, 0)) not in [TYPE_FLOAT, TYPE_INT]:
@@ -289,6 +292,12 @@ func _restore_drops(drops: Array) -> void:
 		if not ["x", "y", "level"].all(func(key): return typeof(entry.get(key, 0)) in [TYPE_INT, TYPE_FLOAT]):
 			continue
 		var item: Dictionary = entry.duplicate(true)
+		# Only a journey scene can host a pickup. Let the same camp fallback
+		# as an unlocated drop recover gear with a stale path and coordinates.
+		if not _journey_scene(item.get("scene_path", "")):
+			item.erase("scene_path")
+			item.erase("x")
+			item.erase("y")
 		var key: String = item.get("id", "")
 		# Pickup removes by id. An empty key would respawn forever and a
 		# shared key would silently remove a second piece still on the slope.
@@ -347,9 +356,27 @@ func capture_progress() -> Dictionary:
 	}
 
 func save(retry_on_failure := true) -> bool:
-	if GameManager.developer_mode_enabled or get_tree().current_scene == null:
+	# Contact signals can still arrive during the death animation. Only the
+	# separate drop ledger is allowed to transfer gear out of this checkpoint.
+	if GameManager.developer_mode_enabled or GameManager.death_retry_pending or get_tree().current_scene == null:
 		return false
 	return _write_slot(capture_progress(), retry_on_failure)
+
+
+# A fall spends the rope even if the game closes before the next fire.
+# Merge just that charge into the latest checkpoint, including a pending write.
+func save_rope_use(key: String) -> void:
+	if GameManager.developer_mode_enabled:
+		return
+	var data := _checkpoint()
+	if not data.get("snow_oaths") is Dictionary:
+		return
+	var used := saved_flags(data.snow_oaths.get("room_rescue_used"))
+	if used.get(key, false):
+		return
+	used[key] = true
+	data.snow_oaths.room_rescue_used = used
+	_write_slot(data)
 
 
 # Closing a book must not bank health, purchases or a new spawn point.

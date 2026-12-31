@@ -14,7 +14,7 @@ func _ready() -> void:
 		return
 
 func _on_body_entered(body: Node) -> void:
-	if not body.is_in_group("player") or SkillManager.has_skill(skill as SkillManager.Skill):
+	if GameManager.death_retry_pending or not body.is_in_group("player") or SkillManager.has_skill(skill as SkillManager.Skill):
 		return
 	SkillManager.unlock(skill as SkillManager.Skill)
 	SaveSystem.save()

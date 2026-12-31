@@ -294,7 +294,7 @@ func has_fall_rescue() -> bool:
 	return is_equipped("camp_return_rope")
 
 func claim_room_clear_heal(scene_path: String, room_id: String) -> bool:
-	if not is_equipped("nightwatch_warmth"):
+	if GameManager.death_retry_pending or not is_equipped("nightwatch_warmth"):
 		return false
 	var key := _room_key(scene_path, room_id)
 	if bool(cleared_room_rewards.get(key, false)):
@@ -315,7 +315,7 @@ func try_consume_fall_rescue(scene_path: String, room_id: String) -> Dictionary:
 	if bool(room_rescue_used.get(key, false)) or not room_entry_positions.has(key):
 		return {"success": false}
 	room_rescue_used[key] = true
-	return {"success": true, "position": room_entry_positions[key]}
+	return {"success": true, "position": room_entry_positions[key], "key": key}
 
 func reset_rest_charges() -> void:
 	room_rescue_used.clear()

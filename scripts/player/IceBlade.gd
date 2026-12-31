@@ -16,6 +16,9 @@ var _hit_count: int = 0
 
 @onready var area: Area2D = $Area2D
 
+func _ready() -> void:
+	add_to_group(Impact.IN_FLIGHT)
+
 func init(dir: Vector2, dmg: int) -> void:
 	direction = dir.normalized()
 	damage = dmg

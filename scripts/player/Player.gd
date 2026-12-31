@@ -199,6 +199,7 @@ func _ready() -> void:
 	add_to_group("player")
 	add_child(_parcel_moves)
 	_sync_held_brake()
+	SceneManager.scene_transition_started.connect(_end_attacks)
 	landed.connect(trail_imprint.landing)
 	slope_turned.connect(trail_imprint.turn)
 	refresh_cosmetic_skin()
@@ -585,7 +586,7 @@ func _update_action_buffers(delta: float, was_on_floor: bool) -> void:
 		_jump_buffer_timer = maxf(_jump_buffer_timer - delta, 0.0)
 	if _jump_buffer_timer > 0.0 and Input.is_action_just_released("jump"):
 		_tap_in_buffer = true
-	if Input.is_action_just_pressed("attack"):
+	if Input.is_action_just_pressed("attack") and not _crossing_pass():
 		_attack_buffer_timer = _ATTACK_BUFFER_TIME
 	else:
 		_attack_buffer_timer = maxf(_attack_buffer_timer - delta, 0.0)
@@ -1081,7 +1082,7 @@ func _check_patrol_contacts() -> void:
 		return
 
 func _handle_body_collision() -> void:
-	if not EquipmentManager.has_equipment(EquipmentManager.Slot.HELMET):
+	if not EquipmentManager.has_equipment(EquipmentManager.Slot.HELMET) or _crossing_pass():
 		_collision_hit_set.clear()
 		return
 	var spd := absf(velocity.x)
@@ -1275,6 +1276,11 @@ func _draw_sword_ribbon() -> void:
 	var phase := clampf(inverse_lerp(_SWORD_START, _SWORD_END, _swing_drawing_time()), 0, 1)
 	var elapsed := _ATTACK_POSE_DURATION - _attack_visual_timer - _impact_at if _impact_at >= 0.0 else -1.0
 	_fx.draw_blade(phase, _strike_facing, _riposte or _strike_speed > 0.0, elapsed, _impact_point)
+
+func _end_attacks() -> void:
+	_cancel_swing()
+	# Deferred contacts ignore queued shots, even on the last physics tick.
+	get_tree().call_group(Impact.IN_FLIGHT, &"queue_free")
 
 func _cancel_swing() -> void:
 	_glide_cut = false
@@ -1854,7 +1860,7 @@ func die(fell_into_pit: bool = false) -> void:
 	_reset_ski_motion()
 	_is_dead = true
 	sprite.self_modulate = Color.WHITE
-	_cancel_swing()
+	_end_attacks()
 	_visuals.reset()
 	_play_anim("dead")
 	PlaytestTelemetry.record_death("坠入深坑" if fell_into_pit else _last_damage_source, global_position)
@@ -1900,6 +1906,7 @@ func _try_oath_fall_rescue() -> bool:
 	)
 	if not bool(rescue.get("success", false)):
 		return false
+	SaveSystem.save_rope_use(rescue.key)
 	global_position = rescue.get("position", _last_safe_position) + Vector2(0, -28)
 	_reset_ski_motion()
 	velocity = Vector2.ZERO
@@ -2026,7 +2033,7 @@ func _on_attack_area_body_entered(body: Node) -> void:
 # ── Ice Blade skill ────────────────────────────────────────
 func _handle_skill(delta: float) -> void:
 	_skill_timer = max(_skill_timer - delta, 0.0)
-	if _stagger_timer <= 0.0 and Input.is_action_just_pressed("skill") and _skill_timer <= 0.0:
+	if _stagger_timer <= 0.0 and Input.is_action_just_pressed("skill") and _skill_timer <= 0.0 and not _crossing_pass():
 		if not GameManager.has_ice_blade:
 			return
 		_skill_timer = ice_blade_cooldown

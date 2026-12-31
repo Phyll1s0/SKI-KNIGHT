@@ -72,6 +72,7 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 
 func send_back(limit: int) -> void:
+	add_to_group(Impact.IN_FLIGHT)
 	returned = true
 	_timer = 0.0
 	direction = -direction
