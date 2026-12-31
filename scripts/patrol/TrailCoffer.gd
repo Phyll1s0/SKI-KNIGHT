@@ -1,6 +1,7 @@
 extends "res://scripts/systems/InteractionTarget.gd"
 
 const Art := preload("res://scripts/systems/TrailHardware.gd")
+const Gifts := preload("res://scripts/patrol/ParcelGifts.gd")
 const Bell := preload("res://scenes/systems/RescueBell.tscn")
 const Land := preload("res://scripts/patrol/Relief.gd")
 const SPAN := 182.0
@@ -52,6 +53,7 @@ func _ready() -> void:
 		_seal.self_modulate = Color("#ffc17c")
 		rider.back_cut.connect(_prise)
 	if not _phrase.is_empty():
+		set_physics_process(not _opened and not _unlatched())
 		for side: int in [-1, 1]:
 			var bell := Bell.instantiate()
 			var x := position.x + side * SPAN
@@ -111,6 +113,8 @@ func _refresh() -> void:
 		_studs[i].modulate = Color.WHITE if _unlatched() or i < _heard.length() else Color("#435363")
 	for bell in _bells.values():
 		bell.latched = _opened or _unlatched()
+	if not _bells.is_empty():
+		_light_answer()
 	if _unlatched():
 		set_physics_process(false)
 		for bell in chorus:
@@ -118,7 +122,25 @@ func _refresh() -> void:
 			bell.modulate = Color("#e0c795")
 
 
+# Reflect the next beat in the actual bell. No interaction, progress
+# or map discovery is granted from the other side of a shelf.
+func _light_answer() -> void:
+	var next_side := 0
+	if not _opened and not _unlatched() and is_instance_valid(rider) and rider._brake_held \
+			and not rider._is_dead and rider.is_on_floor() and not rider.is_traversing_depth() \
+			and absf(rider.velocity.x) < 25.0 and Gifts.active(Gifts.LAMP):
+		var at: Vector2 = get_parent().to_local(rider.global_position)
+		if absf(at.x - position.x) <= SPAN + 95.0 and absf(at.y + 25.0 - Land.foot(get_parent().ground, at.x).y) < 30.0:
+			next_side = -1 if _phrase[_heard.length()] == "大" else 1
+	for side: int in _bells:
+		_bells[side].lit_by_lens = side == next_side
+
+
 func _physics_process(delta: float) -> void:
+	if not _bells.is_empty():
+		_light_answer()
+	if chorus.is_empty():
+		return
 	if _window > 0:
 		_window = maxf(0, _window - delta)
 		if _window == 0:
@@ -205,7 +227,18 @@ func _ring(side: int) -> void:
 	while not _phrase.begins_with(_heard):
 		_heard = _heard.substr(1)
 	if _heard == _phrase:
-		GameManager.set_story_flag(data.flag + "_tuned")
-		SoundManager.play_narrative_chime()
-		SaveSystem.save()
+		_finish_tune()
+	else:
+		_refresh()
+
+
+func answer_from_snow(notes: String) -> void:
+	if not _opened and not _unlatched() and not notes.is_empty() and notes == _phrase:
+		_finish_tune()
+
+
+func _finish_tune() -> void:
+	GameManager.set_story_flag(data.flag + "_tuned")
+	SoundManager.play_narrative_chime()
+	SaveSystem.save()
 	_refresh()

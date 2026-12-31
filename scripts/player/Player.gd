@@ -187,6 +187,7 @@ var _helmet_query_shape: RectangleShape2D = RectangleShape2D.new()
 @onready var attack_collision: CollisionShape2D = $AttackArea/AttackCollision
 @onready var anim: AnimationPlayer = get_node_or_null("AnimationPlayer")
 @onready var _visuals := RiderVisuals.new(sprite, _skis, anim)
+@onready var _parcel_moves := preload("res://scripts/player/ParcelMoves.gd").new()
 @onready var _camera: Camera2D = $Camera2D
 var _base_follow := 0.0
 var _last_follow := 0.0
@@ -196,6 +197,7 @@ var _draw_phase := 0.5
 
 func _ready() -> void:
 	add_to_group("player")
+	add_child(_parcel_moves)
 	_sync_held_brake()
 	landed.connect(trail_imprint.landing)
 	slope_turned.connect(trail_imprint.turn)
@@ -418,6 +420,7 @@ func _get_ice_blade_damage_value() -> int:
 func pull_up_at_home() -> void:
 	# The victory screen waits 0.45s. Coast to a stop before the edge of town.
 	_turn.clear()
+	_parcel_moves.reset()
 	_home_braking = maxf(1400.0, absf(velocity.x) / 0.32)
 	_cancel_swing()
 	_clear_edge()
@@ -477,6 +480,7 @@ func _physics_process(delta: float) -> void:
 		_settle_time = lerpf(0.085, 0.19, _brake_load)
 	if not home:
 		_update_edge(delta)
+		_parcel_moves.update(self, delta)
 	if _brake_started and was_on_floor and absf(velocity.x) > 40.0:
 		PlaytestTelemetry.record_brake(absf(velocity.x))
 		if snow_underfoot:
@@ -530,6 +534,7 @@ func _physics_process(delta: float) -> void:
 			_handle_jump()
 			_handle_attack()
 		_handle_skill(delta)
+		_parcel_moves.glide(self, delta)
 	_fx.ribbon.visible = _is_attacking and attack_area.monitoring
 	if _fx.ribbon.visible:
 		_fx.ribbon.queue_redraw()
@@ -798,6 +803,7 @@ func _reset_ski_motion() -> void:
 	_clear_draw_step()
 	trail_imprint.reset()
 	snow_contact.reset()
+	_parcel_moves.reset()
 	_turn.clear()
 	_wind_foot = Vector2.INF
 	_wind_launch = Vector2.ZERO
@@ -1059,6 +1065,16 @@ func _check_patrol_contacts() -> void:
 		if not CONTACT_RULES.share_lane(self, body):
 			continue
 		_contacted_patrols[body] = true
+		if _parcel_moves.catch_patrol(self, body.global_position):
+			# Spend the press here. Carving must not consume the new edge on this tick.
+			_brake_started = false
+			_carving_dash_timer = 0.0
+			_edge_planted = true
+			edge_speed = maxf(edge_speed, max_ski_speed * 0.75)
+			edge_time = edge_window()
+			_spawn_snow_spray(0.72, true)
+			SoundManager.play_ice_strike()
+			return
 		var speed := smoothstep(walk_speed, max_ski_speed, absf(velocity.x))
 		var damage := PATROL_IMPACT + 2 * GameManager.evolution_count + roundi(FULL_SPEED_IMPACT_BONUS * speed)
 		take_damage(damage, body.global_position, "巡兵碰撞", RiderImpact.GRAZE, body)
@@ -1154,16 +1170,28 @@ func _handle_jump() -> void:
 	if is_on_floor():
 		_double_jump_used = false
 	if _jump_buffer_timer > 0.0:
+		var blade_step := false
 		if is_on_floor() or _coyote_timer > 0.0:
 			_spring_jump = _spring_from_edge()
 			velocity.y = jump_force
-			if is_on_floor() and not Input.is_action_pressed("brake"):
+			if is_on_floor() and not _spring_jump and _parcel_moves.skip_water(self):
+				velocity.y *= 1.15
+				_wind_foot = Vector2.INF
+				_spawn_snow_spray(0.9)
+			elif is_on_floor() and not Input.is_action_pressed("brake"):
 				_wind_foot = _jump_contact()
 				_wind_launch = velocity
 			_jump_buffer_timer = 0.0
 			_coyote_timer = 0.0
 			_double_jump_used = false
 			_jump_stretch_timer = _JUMP_STRETCH_DURATION
+		elif _parcel_moves.leap():
+			_wind_foot = Vector2.INF
+			_spring_jump = false
+			velocity.y = jump_force * 0.82
+			_jump_buffer_timer = 0.0
+			_jump_stretch_timer = _JUMP_STRETCH_DURATION
+			blade_step = true
 		elif SkillManager.can_double_jump() and not _double_jump_used:
 			_wind_foot = Vector2.INF
 			_spring_jump = false
@@ -1175,7 +1203,7 @@ func _handle_jump() -> void:
 			_jump_stretch_timer = _JUMP_STRETCH_DURATION * 0.9
 		# A tap released before landing and its release edge must only cut once.
 		if _jump_buffer_timer == 0.0:
-			if snow_underfoot and not _double_jump_used:
+			if blade_step or (snow_underfoot and not _double_jump_used):
 				SoundManager.play_player_jump()
 			cut = cut or _tap_in_buffer
 	if cut and velocity.y < -140.0:
@@ -1322,6 +1350,8 @@ func _try_hit_attack_body(id: int) -> void:
 	if EquipmentManager.has_equipment(EquipmentManager.Slot.HELMET):
 		_collision_hit_set[body] = true
 	hit.heavy = _strike_speed > 0.0 or _strike_flow() >= SnowOathManager.get_snowflow_tier_two_ratio()
+	if hit.damage > 0 and hit.kind != Impact.Kind.ARMOUR and not is_on_floor():
+		_parcel_moves.find_foothold()
 	if hit.damage > 0 and hit.kind != Impact.Kind.ARMOUR and body.is_in_group("trail_patrol"):
 		if behind:
 			back_cut.emit(body)
@@ -1729,6 +1759,7 @@ func take_damage(amount: int, hit_source_position: Vector2 = Vector2.ZERO, sourc
 	if _invincible_timer > 0.0 or _is_dead or is_traversing_depth() or aboard_balloon or _crossing_pass():
 		return
 	_station_brake = false
+	_parcel_moves.interrupt()
 	var final_damage: int = _get_incoming_damage_value(amount, source_name)
 	_last_damage_source = source_name if not source_name.strip_edges().is_empty() else "未知伤害"
 	var before := GameManager.player_hp

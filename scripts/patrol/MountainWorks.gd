@@ -1,6 +1,7 @@
 extends "res://scripts/systems/InteractionTarget.gd"
 
 const Objects := preload("res://scripts/patrol/SideGoods.gd")
+const Gifts := preload("res://scripts/patrol/ParcelGifts.gd")
 const Console := preload("res://scripts/patrol/WindChest.gd")
 const Drive := preload("res://scripts/patrol/RidgeDrive.gd")
 const Valve := preload("res://scripts/patrol/RimeValve.gd")
@@ -177,7 +178,7 @@ func _changed(flag: String, active: bool) -> void:
 		if taken and flag == data.parcel.service and active:
 			var hud := get_tree().current_scene.get_node_or_null("HUD")
 			if hud:
-				hud.show_echo(data.parcel.sent)
+				hud.show_echo(data.parcel.sent, Gifts.receipt(data.parcel.gift))
 	if flag == data.flag or flag == data.get("needs", "") or flag in data.get("requires",[]) or (flag == "spare_lining" and data.get("lining",false)):
 		_apply()
 		_caption()
@@ -388,7 +389,10 @@ func use_focused() -> void:
 		var post: Dictionary = data.parcel
 		var hud := get_tree().current_scene.get_node_or_null("HUD")
 		if hud:
-			hud.show_echo(post.sent if GameManager.has_story_flag(post.service) else post.waiting)
+			if Gifts.earned(post.gift):
+				hud.show_echo(post.sent, Gifts.receipt(post.gift))
+			else:
+				hud.show_echo(post.waiting)
 	elif not data.label.is_empty() and data.kind in ["relic", "cache"]:
 		NotificationManager.show_item_acquired(data.label, "")
 	if main is Drive:

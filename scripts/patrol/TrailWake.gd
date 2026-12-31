@@ -101,6 +101,22 @@ func _ready() -> void:
 		add_child(_plume)
 
 
+# A tethered fan is still visible, but its spray and push start together.
+# The signal belongs to this hillside and disconnects on a room change.
+func drive_from(flag: String) -> void:
+	GameManager.story_flag_changed.connect(_set_drive.bind(flag))
+	_set_drive(flag, GameManager.has_story_flag(flag), flag)
+
+
+func _set_drive(flag: String, active: bool, circuit: String) -> void:
+	if flag != circuit:
+		return
+	set_physics_process(active)
+	_wheel.get_parent().modulate = Color.WHITE if active else Color("#8490a2")
+	if not active:
+		_spray.emitting = false
+
+
 func mark_takeoff() -> void:
 	lip_only = true
 	# Blown snow follows the lift, never the rider's predicted arc.

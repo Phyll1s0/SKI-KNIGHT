@@ -1,5 +1,6 @@
 extends "res://tests/SnowLoadAudit.gd"
 
+const Gifts := preload("res://scripts/patrol/ParcelGifts.gd")
 const CABIN := "res://scenes/maps/IntroCabin.tscn"
 const KIT := [Slot.HELMET, Slot.GOGGLES, Slot.SNOWBOARD, Slot.SUIT]
 const DROP_X := 520.0
@@ -30,6 +31,9 @@ func _journey() -> void:
 	var slot := SaveSystem.active_slot
 	GameManager.set_story_flag("village_departure")
 	GameManager.set_story_flag("workshop_prism")
+	for gift in Gifts.BY_SLOT.values():
+		GameManager.set_story_flag(gift.part)
+		GameManager.set_story_flag(gift.service)
 	for item in KIT:
 		EquipmentManager.equip(item)
 	for item in [Slot.HELMET, Slot.SUIT, Slot.SNOWBOARD]:
@@ -44,6 +48,7 @@ func _journey() -> void:
 	await _frames(8)
 	_expect(camp.get_node("SavePointStart").rest_and_save(), "save the fitted kit at camp")
 	var original := SaveSystem.read_slot(slot)
+	_check_moves(true)
 	var worn := await _ride("worn", true)
 	runner.travel_rescue_passage(lane.to_global(Vector2(DROP_X, 536)))
 	await _frames(6)
@@ -77,6 +82,7 @@ func _journey() -> void:
 	Input.action_press("move_right")
 	await _frames(65)
 	Input.action_release("move_right")
+	_check_moves(true)
 	_expect(lane.to_local(runner.global_position).x > DROP_X + 40 and GameManager.pending_equipment_drops.is_empty(),
 		"pass every pickup and reclaim the kit")
 	var reclaimed := SaveSystem.read_slot(slot)
@@ -90,7 +96,15 @@ func _journey() -> void:
 	_expect(SaveSystem.active_slot == slot and get_tree().get_nodes_in_group("equipment_pickup").is_empty(),
 		"no duplicate drops on the same journey")
 	_expect(worn.is_equal_approx(await _ride("reclaimed_reload", true)), "reloading does not stack the fittings")
+	_check_moves(true)
 	await _legacy_gear(dropped)
+
+
+func _check_moves(worn: bool) -> void:
+	for gift in Gifts.BY_SLOT.values():
+		var stays: bool = gift.slot in [Slot.SNOWBOARD, Slot.SWORD]
+		_expect(Gifts.earned(gift) and Gifts.active(gift) == (stays or worn),
+			"losing gear suspends only its own lesson " + gift.name)
 
 
 func _legacy_gear(dropped: Dictionary) -> void:
@@ -146,6 +160,7 @@ func _arrival() -> void:
 
 
 func _check_drops(saved: Array) -> void:
+	_check_moves(false)
 	var ids := {}
 	for item in saved:
 		ids[int(item.slot)] = item.id

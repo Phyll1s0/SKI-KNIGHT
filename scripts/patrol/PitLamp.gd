@@ -24,7 +24,7 @@ func _process(delta: float) -> void:
 	if view.x <= 0 or view.y <= 0:
 		return
 	var wavering := smoothstep(0.0, 2.5, tracing.heat)
-	var span := Vector2(211, 139)
+	var span := Vector2(211, 139) + preload("res://scripts/patrol/LampRun.gd").extra_light()
 	if EquipmentManager.has_equipment(EquipmentManager.Slot.GOGGLES):
 		span += Vector2(86, 50)
 	if GameManager.has_story_flag("prism_throws"):

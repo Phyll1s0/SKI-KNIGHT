@@ -9,6 +9,7 @@ func _run() -> void:
 	await _pair("ForestPost", "short_rise", "night_green", "night_baton")
 	await _pair("RimeWorks", "reflected_dam", "blue_pump", "rill_race")
 	await _pair("WindAbbey", "paper_wing", "sky_stair", "rescue_kite")
+	await _pair("MoonTraverse", "mercury_bowl", "morning_glass", "waxing_dial")
 	await _pair("MoonTraverse", "sidereal_stair", "two_meridians", "waxing_dial")
 	await _pair("MoonTraverse", "red_angle", "blue_rise", "old_summit")
 	for problem in failures:

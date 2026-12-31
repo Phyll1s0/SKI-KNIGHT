@@ -4,6 +4,7 @@ extends CanvasLayer
 const INK := preload("res://scripts/ui/SummitUI.gd")
 const FOLIO := preload("res://scripts/ui/FieldFolio.gd")
 const Details := preload("res://scripts/ui/GearDetails.gd")
+const Gifts := preload("res://scripts/patrol/ParcelGifts.gd")
 var details: Details
 enum Page { OATHS, GEAR, MOVES }
 const Skill := SkillManager.Skill
@@ -163,6 +164,10 @@ func _show_page(which: Page) -> void:
 					effect = "雪势一档 / 二档剑伤  " + EquipmentManager.board_cut_text()
 			elif slot == EquipmentManager.Slot.SWORD and EquipmentManager.refit_rank(slot):
 				effect = "锻造加成  " + EquipmentManager.refit_effect(slot)
+			var gift: Dictionary = Gifts.BY_SLOT[slot]
+			# Use the existing caption. Never hide a smith's stat when hints are off.
+			if effect.is_empty() or (TrailOptions.values.input_hints and Gifts.earned(gift)):
+				effect = Gifts.hint(gift)
 			_tile(EquipmentManager.gear_icon(slot), EquipmentManager.gear_name(slot), effect)
 			var button := strip.get_child(-1) as Button
 			button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
