@@ -1891,11 +1891,7 @@ func die(fell_into_pit: bool = false) -> void:
 	tween.parallel().tween_property(sprite, "modulate:a", 0.0, 0.5)
 
 	# “死亡完成”后自动回到最近复活点
-	tween.tween_callback(_finish_death)
-
-func _finish_death() -> void:
-	GameManager.clear_death_retry_state()
-	respawn()
+	tween.tween_callback(respawn)
 
 func _try_oath_fall_rescue() -> bool:
 	var scene := get_tree().current_scene
@@ -1960,25 +1956,21 @@ func respawn() -> void:
 	wax_remaining = 0.0
 	_reset_ski_motion()
 	_clear_edge()
-	print("[Player] respawn() called")
-	GameManager.clear_death_retry_state()
+	# Restore health for the arriving rider. The outgoing body and its
+	# checkpoint stay locked until the next Player enters the scene.
 	velocity = Vector2.ZERO
 	_cancel_swing()
 	_collision_hit_set.clear()
-	_is_dead = false
-	_respawn_grace = true
-	_invincible_timer = 2.0
 	max_hp = GameManager.player_max_hp
 	hp = max_hp
 	GameManager.player_hp = hp
 	GameManager.hp_changed.emit(hp, max_hp)
 	
-	if GameManager.developer_mode_enabled and TrailLab.retry_on_death(): return
-	print("[Player] Equipment after respawn:")
-	var items := EquipmentManager.get_equipped_items()
-	print("[Player] Equipped items: %d" % items.size())
-	for item in items:
-		print("  - slot=%d level=%d" % [item["slot"], item["level"]])
+	if GameManager.developer_mode_enabled:
+		# TrailLab accepts a retry only when world input has been released.
+		GameManager.clear_death_retry_state()
+		if TrailLab.retry_on_death():
+			return
 
 	# 复活逻辑：回到存档点所在地图；如果没有存档点则在当前地图 DefaultSpawn 复活
 	var have_save_point: bool = not GameManager.respawn_scene.is_empty() and GameManager.respawn_position != Vector2.ZERO
@@ -1999,6 +1991,11 @@ func respawn() -> void:
 			SceneManager.go_to(target_scene, spawn_target)
 		return
 
+	# A map without a scene path reuses this body in place.
+	_is_dead = false
+	_respawn_grace = true
+	_invincible_timer = 2.0
+	GameManager.clear_death_retry_state()
 	var pos: Vector2 = GameManager.respawn_position
 	if pos == Vector2.ZERO:
 		for node in get_tree().get_nodes_in_group("spawn_point"):

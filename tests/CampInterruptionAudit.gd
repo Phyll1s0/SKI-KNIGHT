@@ -199,16 +199,33 @@ func _late_pickup() -> void:
 	_expect(not SnowOathManager.claim_room_clear_heal(PASS, "wind_trial") and GameManager.player_hp == 0,
 			"a delayed clear cannot heal or consume the reward during death")
 	_expect(not SaveSystem.save() and SaveSystem.read_slot(3) == saved, "a late callback cannot bank a death")
-	get_tree().current_scene = self
-	hill.free()
-	GameManager.clear_death_retry_state()
-	SaveSystem.apply_progress(saved, true)
-	hill = load(PASS).instantiate()
-	get_tree().root.add_child(hill)
-	get_tree().current_scene = hill
-	await _frames(32)
+	# Let the real retry replace the map. On a second fall a little above
+	# the box, reviving the old body during the fade would land it inside.
+	await SceneManager.scene_transition_finished
+	await _frames(8)
+	hill = get_tree().current_scene
 	player = hill.get_node("Player")
-	player.travel_rescue_passage(hill.get_node("IceBladeSkillBox").global_position)
+	token = hill.get_node("IceBladeSkillBox")
+	var pickup := token.global_position
+	var above := pickup + Vector2.UP * 94
+	player.travel_rescue_passage(above)
+	player.take_damage(9999, Vector2.UP, "fall above pickup")
+	_expect(GameManager.death_retry_pending, "second fall starts a retry")
+	await SceneManager.scene_transition_started
+	await _frames(5)
+	_expect(player._is_dead and GameManager.death_retry_pending and player.global_position.is_equal_approx(above),
+			"only the arriving rider can move or save")
+	await SceneManager.scene_transition_finished
+	await _frames(8)
+	hill = get_tree().current_scene
+	player = hill.get_node("Player")
+	saved = SaveSystem.read_slot(3)
+	_expect(not GameManager.death_retry_pending and not player._is_dead and player.hp == player.max_hp,
+			"the new rider is alive at the fire")
+	_expect(hill.has_node("IceBladeSkillBox") and not GameManager.has_ice_blade
+			and saved.skills == camp.skills and saved.gold == camp.gold,
+			"no pickup or checkpoint write during the outgoing fade")
+	player.travel_rescue_passage(pickup)
 	await _frames(8)
 	_expect(GameManager.has_ice_blade and SaveSystem.read_slot(3).skills != camp.skills,
 			"a living skier can still recover the skill on retry")
