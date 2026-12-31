@@ -69,23 +69,33 @@ var former_widths := {}
 # The vertical strata are save-stable. Only move an old berth if the snow
 # or shelf that supported it is gone; a valid return ledge must stay high.
 func settle_position(at: Vector2) -> Vector2:
-	for key in former_widths:
+	if at == Vector2.ZERO or not at.is_finite():
+		return at
+	for key in routes:
 		var room: Dictionary = routes[key]
 		var local: Vector2 = at - room.origin
 		if local.y < 0 or local.y > Land.HEIGHT:
 			continue
+		# Even when the width stayed fixed, a raised valley floor can bury
+		# a saved rider inside solid bedrock. Keep the same x on that slope.
+		var resized := former_widths.has(key)
 		if local.x >= 40 and local.x < room.width - 40:
 			var gap := Land.foot(room.ground, local.x).y - local.y
-			if gap >= 20 and gap < 80:
+			if gap >= 20 and (not resized or gap < 80):
 				return at
-			for deck in room.decks:
-				var edge: PackedVector2Array = deck.surface
-				if local.x < edge[0].x or local.x > edge[-1].x:
-					continue
-				gap = Land.foot(edge, local.x).y - local.y
-				if gap >= 20 and gap < 80:
-					return at
-		var x := clampf(local.x * room.width / float(former_widths[key]), 265.0, right(room))
+			if gap >= 80:
+				for deck in room.decks:
+					var edge: PackedVector2Array = deck.surface
+					if local.x < edge[0].x or local.x > edge[-1].x:
+						continue
+					var height := Land.foot(edge, local.x).y - local.y
+					if height >= 20 and height < 80:
+						return at
+		var x := local.x
+		if resized:
+			x *= room.width / float(former_widths[key])
+		if resized or x < 40 or x >= room.width - 40:
+			x = clampf(x, 265.0, right(room))
 		return room.origin + Land.foot(room.ground, x) + Vector2.UP * 30
 	return at
 

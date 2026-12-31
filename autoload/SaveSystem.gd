@@ -54,11 +54,10 @@ func begin_journey(slot: int, cabin: String, replace_existing: bool) -> bool:
 	}
 	if not _can_resume(first):
 		return false
-	if replace_existing:
-		# Commit to the chosen file before changing either the active slot or
-		# live state. Never defer a failed overwrite to a later retry.
-		if replace_file(path, JSON.stringify(first, "\t").to_utf8_buffer()) != OK:
-			return false
+	# Check the first write before leaving the picker, even for an empty slot.
+	# A failed opening must not switch riders or schedule a delayed overwrite.
+	if replace_file(path, JSON.stringify(first, "\t").to_utf8_buffer()) != OK:
+		return false
 	select_slot(slot)
 	apply_progress(first, true)
 	GameManager.rest_pacing_samples.clear()
@@ -244,12 +243,17 @@ func replace_file(path: String, bytes: PackedByteArray) -> Error:
 	return result
 
 
-func save_equipment_drops_only() -> void:
+func save_equipment_drops_only(dropped_kit := false) -> void:
 	if GameManager.developer_mode_enabled:
 		return
 	var data := _checkpoint()
 	if data.is_empty() and FileAccess.file_exists(SAVE_PATH):
 		return
+	# Moving the worn kit to the snow is a single transfer. Leave the
+	# checkpoint's health, purse, room, and other progress untouched.
+	if dropped_kit:
+		data["equipment"] = gear_levels(EquipmentManager.equipment_level)
+		data["equipment_progress"] = gear_levels(EquipmentManager.unlocked_level)
 	data["pending_equipment_drops"] = GameManager.pending_equipment_drops
 	if not data.has("current_scene") and get_tree().current_scene:
 		data["current_scene"] = get_tree().current_scene.scene_file_path
@@ -266,6 +270,11 @@ func load_equipment_drops_only() -> void:
 
 func _restore_drops(drops: Array) -> void:
 	GameManager.pending_equipment_drops.clear()
+	var occupied := {}
+	for entry in drops:
+		if entry is Dictionary and entry.get("id") is String:
+			occupied[entry.id] = true
+	var seen := {}
 	for entry in drops:
 		# Early drops can omit their position and scene. The gear slot
 		# must still be valid before a map can instantiate a pickup.
@@ -279,7 +288,17 @@ func _restore_drops(drops: Array) -> void:
 			continue
 		if not ["x", "y", "level"].all(func(key): return typeof(entry.get(key, 0)) in [TYPE_INT, TYPE_FLOAT]):
 			continue
-		GameManager.pending_equipment_drops.append(entry.duplicate(true))
+		var item: Dictionary = entry.duplicate(true)
+		var key: String = item.get("id", "")
+		# Pickup removes by id. An empty key would respawn forever and a
+		# shared key would silently remove a second piece still on the slope.
+		if key.strip_edges().is_empty() or seen.has(key):
+			key = "legacy-%d" % GameManager.pending_equipment_drops.size()
+			while occupied.has(key):
+				key += "-"
+			item.id = key
+		seen[key] = true
+		GameManager.pending_equipment_drops.append(item)
 
 const GEAR_KEYS := {
 	EquipmentManager.Slot.HELMET: "helmet",

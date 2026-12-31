@@ -64,6 +64,7 @@ func _ready() -> void:
 	preload("res://scripts/patrol/PatrolLinks.gd").install(self)
 	_register_enemies()
 	SaveSystem.load_equipment_drops_only()  # 从存档加载装备掉落（死亡复活时需要）
+	_locate_legacy_drops()
 	_spawn_pending_equipment_drops()         # 先生成装备掉落
 	_place_player()                          # 再放置玩家（避免玩家刚好在掉落点导致 require_reenter）
 	_apply_camera_limits()
@@ -639,6 +640,29 @@ func _apply_camera_limits() -> void:
 		camera.limit_right = camera_limit_right
 	if camera_limit_bottom >= 0:
 		camera.limit_bottom = camera_limit_bottom
+
+# The old ledger sometimes recorded the lost kit without a map or
+# coordinates. Keep located items on their own slopes. Place the rest
+# with an actual camp or trailhead before any room adjusts its contours.
+func _locate_legacy_drops() -> void:
+	for item in GameManager.pending_equipment_drops:
+		var path: String = item.get("scene_path", "")
+		if not path.is_empty() and path != scene_file_path:
+			continue
+		if not path.is_empty() and item.has("x") and item.has("y"):
+			var spot := Vector2(item.x, item.y)
+			if spot.is_finite() and spot != Vector2.ZERO:
+				continue
+		var origin := GameManager.respawn_position
+		if GameManager.respawn_scene != scene_file_path or not origin.is_finite() or origin == Vector2.ZERO:
+			var entry := _find_spawn("DefaultSpawn") as Marker2D
+			if not entry:
+				continue
+			origin = entry.global_position
+		item.scene_path = scene_file_path
+		item.x = origin.x
+		item.y = origin.y
+
 
 func _spawn_pending_equipment_drops() -> void:
 	var scene := get_tree().current_scene

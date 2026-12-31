@@ -192,6 +192,7 @@ func _fit_island(rider: CharacterBody2D, pivot: Vector2) -> void:
 func _release() -> void:
 	# The cut, not the end of the animation, survives the next room change.
 	GameManager.set_story_flag(PLANK_FLAG)
+	SaveSystem.save()
 	_tackle.clear()
 	queue_redraw()
 	var drop := gangway.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)

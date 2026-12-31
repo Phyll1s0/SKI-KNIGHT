@@ -118,6 +118,7 @@ func _release() -> void:
 	GameManager.set_story_flag(BRIDGE_FLAG)
 	if _cuts == 1:
 		StoryLogManager.record_terrain("scree", _title, "single_cut")
+	SaveSystem.save()
 	_ropes.clear()
 	queue_redraw()
 	var drop := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)

@@ -132,6 +132,10 @@ func _check_coffer(map, room: Dictionary, task: Dictionary) -> void:
 				player.back_cut.emit(actor)
 				_expect(not GameManager.has_story_flag(sentry) and gold == GameManager.gold, "a back cut need not kill")
 			_expect(box.can_focus() and box._unlatched(), task.flag + " releases its seal")
+			var unlocked := SaveSystem.read_slot(SaveSystem.active_slot)
+			var latch: String = sentry if task.gold % 2 == 0 else task.flag + "_freed"
+			_expect(unlocked.story_flags.get(latch, false) and not unlocked.story_flags.has(task.flag)
+				and unlocked.gold == gold, task.flag + " preserves the released seal and purse before opening")
 		_expect(GameManager.player_hp == arrival_hp, task.flag + " time to interact before first hit")
 		_expect(task.gold >= 10 and task.gold <= 20, task.flag + " a modest single payout")
 	if not task.tune.is_empty():

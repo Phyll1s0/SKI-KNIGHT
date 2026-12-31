@@ -626,6 +626,8 @@ func _patrol_cleared(item: Dictionary, actor: Node2D) -> void:
 	GameManager.award_keeper_gold(randi_range(2, 5), self, actor.global_position)
 	if item.has("watching") and marks.has(item.watching):
 		marks[item.watching].release_lock()
+		# The sentry payout and the broken seal precede the separate chest reward.
+		SaveSystem.save()
 
 
 # After the runner is found, move the mill flag onto the rear upright.

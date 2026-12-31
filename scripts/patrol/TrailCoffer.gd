@@ -86,6 +86,7 @@ func _prise(actor: Node2D) -> void:
 		return
 	GameManager.set_story_flag(data.flag + "_freed")
 	release_lock()
+	SaveSystem.save()
 
 
 func release_lock() -> void:

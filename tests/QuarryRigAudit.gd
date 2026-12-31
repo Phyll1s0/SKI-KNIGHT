@@ -39,8 +39,11 @@ func _run() -> void:
 		Input.action_release("attack")
 		await _frames(38)
 		_expect(rig.knot.remaining == left and rig.lowered == (left == 0), "basic cuts " + str(left))
+		if left > 0:
+			_expect(not SaveSystem.read_slot(SaveSystem.active_slot).story_flags.has(Rig.BRIDGE_FLAG),
+				"a partly cut quarry rope stays tied on disk")
 	_expect(StoryLogManager.snow_notes.pages.scree.events.is_empty(), "three cuts are not one")
-	_expect(SaveSystem.save(), "save the cut in this slot")
+	# No rest or room change should be needed to keep a shortcut.
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(SaveSystem.SAVE_PATH))
 	_expect(saved.story_flags.get(Rig.BRIDGE_FLAG, false), "bridge survives a save without a one-cut note")
 	for way in [1, -1]:

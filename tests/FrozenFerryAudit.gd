@@ -63,6 +63,8 @@ func _run() -> void:
 	_expect(ferry.knot.remaining == Knot.THICK and panes.size() == 2,
 			"a partly cut knot is still tied on return, even with a crossing note")
 	await _stationary_cut()
+	_expect(SaveSystem.read_slot(SaveSystem.active_slot).story_flags.get(Ferry.PLANK_FLAG, false),
+		"keep the severed rope before leaving the harbour")
 	StoryLogManager.snow_notes.pages.clear()
 	await _door("watch_jetty")
 	var released := SaveSystem.read_slot(SaveSystem.active_slot)

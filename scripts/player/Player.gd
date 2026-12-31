@@ -1840,7 +1840,7 @@ func die(fell_into_pit: bool = false) -> void:
 	
 	if should_drop:
 		_drop_equipped_items(fell_into_pit)
-	SaveSystem.save_equipment_drops_only()  # 只保存掉落物品，不覆盖复活点
+	SaveSystem.save_equipment_drops_only(should_drop and not items.is_empty())
 	velocity = Vector2.ZERO
 	respawn_countdown.emit(1)
 
