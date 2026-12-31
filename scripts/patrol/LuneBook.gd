@@ -499,7 +499,7 @@ func _waxing_dial() -> void:
 		bend(Land.SHELF, DIVE), bend(Land.WEIR, SHEPHERD), bend(Land.TWIN, RUSH), bend(Land.MORAINE, TRAVERSE),
 		bend(Land.ICEFALL, DRUM, true), bend(Land.FAN, TORCH), bend(Land.MEADOW, BRIDGE)])
 	var pale_scale := reach("pale_scale", "银弧刻度", Vector2(-2,3), 5, [
-		bend(Land.KNEE, CREST), bend(Land.BANK, OVERLOOK), bend(Land.WEIR, FLUE), bend(Land.RUNOUT, STAMP)])
+		bend(Land.COMBE, CREST), bend(Land.BANK, OVERLOOK), bend(Land.WEIR, FLUE), bend(Land.RUNOUT, STAMP)])
 	link(routes.eastern_halo, star_lobby, 1, LEFT)
 	link(star_lobby, mercury_bowl, RIGHT, LEFT)
 	link(mercury_bowl, broken_eye, RIGHT, LEFT)
@@ -614,7 +614,7 @@ func _earthshine() -> void:
 	var return_glow := reach("return_glow", "地照夹室", Vector2(1,0), 8, [
 		bend(Land.SWITCH, GLIDE, true), bend(Land.SHELF, SHEPHERD), bend(Land.FAN, OVERLOOK), bend(Land.WEIR, FLUE), bend(Land.DRUMLIN, RUSH)],true)
 	var copper_arc := reach("copper_arc", "黄道弧", Vector2(1,-1), 10, [
-		bend(Land.WEIR, TORCH), bend(Land.SLIP, CARVE, true), bend(Land.DELTA, SWITCHBACK)])
+		bend(Land.CROWN, TORCH), bend(Land.SLIP, CARVE, true), bend(Land.DELTA, SWITCHBACK)])
 	var silver_claw := reach("silver_claw", "银爪岬", Vector2(1,-2), 1, [
 		bend(Land.SHELF, TORCH), bend(Land.HEADWALL, GLIDE), bend(Land.TWIN, CARVE, true)])
 	var rim_light := reach("rim_light", "北弦", Vector2(2,-2), 9, [

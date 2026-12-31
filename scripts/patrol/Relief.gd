@@ -32,7 +32,15 @@ enum {
 	DRUMLIN,
 	WAVE,
 	QUARRY,
-	LEE_BANK
+	LEE_BANK,
+	SPILLWAY,
+	SIPHON,
+	SADDLE,
+	CROWN,
+	RISER,
+	SLUICE,
+	CUTTING,
+	COMBE
 }
 
 # Coordinates are metres on the survey sheet (1 unit = 100 world pixels).
@@ -71,6 +79,24 @@ const RELIEF := [
 	# A shallow, sheltered continuation below the two halves of the wind
 	# bridge. A normal jump from the west apron can clear the hollow.
 	[0, 0, 4, 0, 9, -0.78, 13, -0.78, 18, 0.17, 21, 0.28, 22, 0.28, 25, 0, 27, 0],
+	# Read westward at the flood lamps. The posts sit on separate ice
+	# shelves with a short flat where a skier can brake before climbing.
+	[0, 0, 3, 0, 6, -0.76, 10, -0.76, 13, -0.04, 16, -0.04, 20, 0.64, 24, 0.64, 29, 0, 32, 0],
+	# Dip into the pipe, then let the steam catch the rider on a level lip.
+	[0, 0, 3, 0, 7, 0.56, 9, 0.56, 13, 1.29, 18, 1.29, 22, 0.61, 25, 0.61, 29, 0, 31, 0],
+	# Two shallow scoops of ice flank a level platform for the sentry and box.
+	[0, 0, 2, 0, 5, 0.4, 8, 0.4, 13, -0.92, 19, -0.92, 24, 0.42, 27, 0.42, 32, 0, 34, 0],
+	# Follow the brass arc up to the exposed watch, then ski out between lamps.
+	[0, 0, 3, 0, 8, -0.88, 11, -0.88, 17, -1.96, 22, -1.96, 28, -0.89, 31, -0.89, 35, 0, 38, 0],
+	# Bring the rising pipe back to its old flag runout. A longer flat would
+	# pull the patrol away from the gauge and onto the approach to the vent.
+	[0, 0, 2, 0, 5, -0.82, 14, -0.82, 19, -0.21, 24, 0.46, 27, 0.9, 31, 0, 34, 0],
+	# Keep the side door in the bottom of the pressure sluice.
+	[0, 0, 2, 0, 7, 0.72, 10, 0.72, 16, 1.9, 20.5, 1.9, 24, 1.44, 29, 0.8, 31, 0.8, 35, 0, 36, 0],
+	# The final car and the silver dial each need a flat watch at 21 m.
+	# A rail cutting climbs in two pitches. The dial sits beyond a hollow.
+	[0, 0, 2, 0, 6, -1.12, 9, -1.12, 14, -0.47, 18, -1.32, 24, -1.32, 28, 0, 31, 0],
+	[0, 0, 3, 0, 7, 0.58, 11, 0.58, 18.5, -0.78, 24, -0.78, 28, 0, 31, 0],
 ]
 
 const Contour := preload("res://scripts/systems/RidgeContour.gd")

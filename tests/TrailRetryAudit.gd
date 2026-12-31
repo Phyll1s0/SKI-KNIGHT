@@ -159,12 +159,49 @@ func _buried_berth() -> void:
 		_expect(saved.gold == 67 and saved.story_flags.boss1_defeated and saved.respawn_scene == ABBEY
 			and absf(saved.respawn_x - surface.x) < 5 and absf(saved.respawn_y + 24 - surface.y) < 5,
 			stop + " must keep a supported berth on disk")
+	await _regraded_berths()
 	var map := get_tree().current_scene
 	get_tree().current_scene = self
 	map.free()
 	SaveSystem.select_slot(other_slot)
 	SaveSystem.apply_progress(previous)
 	await _frames(5)
+
+
+# Both cuts had already been shortened when these camps were written.
+# Keep their x even if the new approach is above or below the old snow.
+func _regraded_berths() -> void:
+	const Land := preload("res://scripts/patrol/Relief.gd")
+	const WORKS := "res://scenes/maps/RimeWorks.tscn"
+	var book := preload("res://scripts/patrol/RimeBook.gd").new()
+	for example in [["press_gate", 1745, 1083], ["tube_neck", 2610, 777]]:
+		var room: Dictionary = book.routes[example[0]]
+		var old: Vector2 = room.origin + Vector2(example[1], example[2])
+		var surface: Vector2 = room.origin + Land.foot(room.ground, old.x)
+		var kit := book.settle_position(old + Vector2.UP * 42)
+		_expect(absf(kit.x - old.x) < 1 and absf(kit.y + 30 - surface.y) < 1,
+			room.id + " keep lost gear by the same bend")
+		var data := {"current_scene": WORKS, "respawn_scene": WORKS, "gold": 67,
+			"respawn_x": old.x, "respawn_y": old.y - 24, "story_flags": {"boss1_defeated": true},
+			"charted_tracks": {}}
+		_expect(SaveSystem._write_slot(data), room.id + " previous approach")
+		for visit in 2:
+			if not SaveSystem.load_save():
+				_expect(false, room.id + " resume after reshaping the bank")
+				return
+			await SceneManager.scene_transition_finished
+			await _frames(55)
+			var skier := SceneManager.current_rider()
+			var saved := SaveSystem.read_slot(4)
+			var stored := Vector2(saved.respawn_x, saved.respawn_y)
+			var boots := skier.global_position + Vector2.DOWN * 24
+			_expect(GameManager.current_room_id == room.id and skier.is_on_floor()
+				and boots.distance_to(surface) < 4 and stored.distance_to(skier.global_position) < 2
+				and saved.gold == 67, "%s load %d stays put through the fade" % [room.id, visit])
+		Input.action_press("move_right")
+		await _frames(15)
+		Input.action_release("move_right")
+		_expect(SceneManager.current_rider().global_position.x > old.x + 6, room.id + " push off after continue")
 
 
 # The same ice hit can resolve on either side of a portal collision.

@@ -98,7 +98,7 @@ func _init() -> void:
 		Vector2(4, 3),
 		1,
 		[
-			bend(Land.MEADOW, TORCH),
+			bend(Land.SHELF, TORCH),
 			bend(Land.FAN, FORK),
 			bend(Land.DRUMLIN, CREST),
 			bend(Land.SERRATE, GLIDE, true),
@@ -230,7 +230,7 @@ func _init() -> void:
 		Vector2(4, 1),
 		0,
 		[
-			bend(Land.TUNNEL, SPUR, true),
+			bend(Land.MEADOW, SPUR, true),
 			bend(Land.WEIR, TORCH),
 			bend(Land.MORAINE, GLIDE),
 			bend(Land.FAN, WINCH, true)
@@ -411,7 +411,7 @@ func _organ_stop() -> void:
 	var bass_court := reach("bass_court", "低簧堂", Vector2(-2,2), 9, [
 		bend(Land.TWIN, DRUM, true), bend(Land.TUNNEL, TORCH), bend(Land.BANK, BRIDGE), bend(Land.KNEE, DRUM), bend(Land.FAN, GUST)])
 	var stop_box := reach("stop_box", "哑管暗箱", Vector2(-2,3), 3, [
-		bend(Land.BELL, TORCH), bend(Land.WEIR, DIVE), bend(Land.SLIP, GLIDE, true), bend(Land.SHELF, TUNING), bend(Land.RUNOUT, TORCH)],true)
+		bend(Land.SADDLE, TORCH), bend(Land.WEIR, DIVE), bend(Land.SLIP, GLIDE, true), bend(Land.SHELF, TUNING), bend(Land.RUNOUT, TORCH)],true)
 	var prayer_reed := reach("prayer_reed", "祈声道", Vector2(-2,1), 0, [
 		bend(Land.NARROW, FIELD_BENCH), bend(Land.SHELF, TORCH), bend(Land.NEEDLE, HEADWIND), bend(Land.BANK, OVERLOOK),
 		bend(Land.DRUMLIN, FIR), bend(Land.TUNNEL, DRUM), bend(Land.WEIR, WINCH)])
@@ -486,7 +486,7 @@ func _ore_shift() -> void:
 	var bone_scale := reach("bone_scale", "骨衡台", Vector2(5,4), 3, [
 		bend(Land.TROUGH, TORCH), bend(Land.HEADWALL, DIVE, true), bend(Land.WEIR, GLIDE), bend(Land.FAN, TORCH), bend(Land.SHELF, WINCH)])
 	var last_cart := reach("last_cart", "末班车台", Vector2(6,4), 9, [
-		bend(Land.KNEE, CREST), bend(Land.SPRING, OVERLOOK), bend(Land.BELL, TORCH, true), bend(Land.NARROW, GLIDE), bend(Land.TUNNEL, SWITCHBACK)])
+		bend(Land.CUTTING, CREST), bend(Land.SPRING, OVERLOOK), bend(Land.BELL, TORCH, true), bend(Land.NARROW, GLIDE), bend(Land.TUNNEL, SWITCHBACK)])
 	link(routes.tooth_cut, sorting_gate, 1, LEFT)
 	link(sorting_gate, spare_axle, RIGHT, LEFT)
 	link(spare_axle, heel_brake, RIGHT, LEFT)

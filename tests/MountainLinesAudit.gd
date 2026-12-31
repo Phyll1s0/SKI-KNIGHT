@@ -87,6 +87,8 @@ func _run() -> void:
 	TrailOptions.values.titles = false
 	EquipmentManager.ensure_departure_goggles()
 	var start := SaveSystem.capture_progress().duplicate(true)
+	await _approaches()
+	SaveSystem.apply_progress(start.duplicate(true))
 	await _wood_run()
 	SaveSystem.apply_progress(start.duplicate(true))
 	await _water_lines()
@@ -101,6 +103,49 @@ func _run() -> void:
 	if failures.is_empty():
 		print("MOUNTAIN_LINES_AUDIT_OK")
 	get_tree().quit(int(not failures.is_empty()))
+
+
+# Start at the first flag with the original skis. Even a small backward
+# drift before this push can turn it into a skid on the ice. Test the other
+# landings with wax, including the return jump through the live vent.
+func _approaches() -> void:
+	await _load_hill("RimeWorks")
+	await _crest("standpipe", 2375, 1, false)
+	EquipmentManager.equip(EquipmentManager.Slot.SNOWBOARD, 2)
+	SkillManager.unlock(SkillManager.Skill.PARALLEL_SKIING)
+	await _crest("standpipe", 2375, 1)
+	await _crest("tube_neck", 2450, -1)
+	await _crest("press_gate", 1430, 1)
+	await _leave_hill()
+	await _load_hill("ChimeFault")
+	await _crest("stop_box", 2160, -1)
+	await _leave_hill()
+	await _load_hill("MoonTraverse")
+	await _crest("copper_arc", 2920, 1)
+	await _leave_hill()
+
+
+func _crest(key: String, takeoff: int, way: int, wax := true) -> void:
+	# Return after clearing the watch so only the landing can hurt the rider.
+	for item in _map.book.routes[key].stops:
+		if item.kind in ["patrol", "guard"]:
+			GameManager.set_story_flag(item.flag)
+	await _arrive(key, takeoff - way * 840)
+	var hp := GameManager.player_hp
+	if wax:
+		_rider.warm_runners()
+	Input.action_press("move_right" if way > 0 else "move_left")
+	for i in 270:
+		if (_foot().x - takeoff) * way >= 0:
+			break
+		await get_tree().physics_frame
+	_expect(absf(_foot().x - takeoff) < 16, key + " push off and reach the lip")
+	Input.action_press("jump")
+	await _frames(3)
+	_expect(not _rider.is_on_floor(), key + " leave the snow")
+	await _land()
+	_expect(_on(_room.ground) and GameManager.player_hp == hp and (_foot().x - takeoff) * way > 300,
+		key + " land safely beyond the crest")
 
 
 func _wood_run() -> void:

@@ -83,7 +83,7 @@ func _init() -> void:
 		Vector2(3, 3),
 		2,
 		[
-			bend(Land.TUNNEL, TORCH, true),
+			bend(Land.SPILLWAY, TORCH, true),
 			bend(Land.WEIR, SPUR),
 			bend(Land.KNEE, FIR),
 			bend(Land.CREVASSE, GLIDE),
@@ -99,7 +99,7 @@ func _init() -> void:
 		Vector2(3, 2),
 		0,
 		[
-			bend(Land.SPRING, POSTS),
+			bend(Land.RISER, POSTS),
 			bend(Land.FAN, SHEPHERD),
 			bend(Land.BOWL, TRAVERSE),
 			bend(Land.TWIN, HEADWIND, true),
@@ -426,7 +426,7 @@ func _rill_race() -> void:
 		bend(Land.WEIR, FIR), bend(Land.DRUMLIN, RUSH), bend(Land.DELTA, SPUR),
 		bend(Land.MEADOW, CARVE), bend(Land.HUMP, HEADWIND, true), bend(Land.TWIN, FIELD_BENCH)])
 	var tube_neck := reach("tube_neck", "蛇颈管", Vector2(0,5), 2, [
-		bend(Land.KNEE, SHEPHERD), bend(Land.SPRING, TRESTLE), bend(Land.TROUGH, WINCH), bend(Land.BANK, CARVE)])
+		bend(Land.SIPHON, SHEPHERD), bend(Land.SPRING, TRESTLE), bend(Land.TROUGH, WINCH), bend(Land.BANK, CARVE)])
 	var blue_pump := reach("blue_pump", "底井泵房", Vector2(0,6), 5, [
 		bend(Land.BOWL, RUSH, true), bend(Land.CREVASSE, DRUM), bend(Land.SHELF, FORK), bend(Land.WEIR, WINCH)])
 	var spring_sill := reach("spring_sill", "岩泉坝", Vector2(1,6), 4, [
@@ -438,7 +438,7 @@ func _rill_race() -> void:
 		bend(Land.TWIN, FIR), bend(Land.BOWL, TRESTLE), bend(Land.KNEE, CARVE, true), bend(Land.MEADOW, HEADWIND),
 		bend(Land.BANK, TRAVERSE), bend(Land.SLIP, FIR), bend(Land.WEIR, FLUE)])
 	var press_gate := reach("press_gate", "冰压百叶", Vector2(1,5), 7, [
-		bend(Land.FAN, RUSH), bend(Land.SPRING, DRUM), bend(Land.MEADOW, STAMP)])
+		bend(Land.SLUICE, RUSH), bend(Land.SPRING, DRUM), bend(Land.MEADOW, STAMP)])
 	link(routes.shingle, sluice_house, 2, LEFT)
 	link(sluice_house, head_pool, RIGHT, LEFT)
 	link(head_pool, reflected_dam, RIGHT, LEFT)
