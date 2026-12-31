@@ -5,6 +5,8 @@ const ROPE := "camp_return_rope"
 const WARMTH := "nightwatch_warmth"
 enum Duel { DEFEAT, VICTORY, EXIT }
 
+var _closing := false
+
 
 func _ready() -> void:
 	if DisplayServer.get_name() != "headless" or SaveSystem.has_save() or GameManager.developer_mode_enabled \
@@ -27,9 +29,31 @@ func _run() -> void:
 	_expect(first == FileAccess.get_sha256(SaveSystem.slot_path(1)), "no writes in another slot")
 	for failure in failures:
 		push_error(failure)
-	if failures.is_empty():
+	if not failures.is_empty():
+		get_tree().quit(1)
+		return
+
+	# The desktop close handler keeps the mixer alive for a short tail.
+	# Closing late in a fade must not use that time to load another map.
+	var tree := get_tree()
+	var leaving := Node.new()
+	tree.root.add_child(leaving)
+	tree.current_scene = leaving
+	tree.scene_changed.connect(_changed_while_closing)
+	SceneManager.go_to(CEDARS)
+	await tree.create_timer(SceneManager.FADE_DURATION * 0.8).timeout
+	_closing = true
+	tree.root.close_requested.emit()
+
+
+func _changed_while_closing() -> void:
+	push_error("The next map started during desktop shutdown")
+	get_tree().quit(1)
+
+
+func _exit_tree() -> void:
+	if _closing and SoundManager._score_shutdown and failures.is_empty():
 		print("CAMP_INTERRUPTION_AUDIT_OK")
-	get_tree().quit(int(not failures.is_empty()))
 
 
 func _rope() -> void:
