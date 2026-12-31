@@ -15,9 +15,10 @@ A 2D skiing action-exploration adventure built in Godot 4.
 </p>
 
 <p>
+  <a href="#paintings">Paintings</a> &middot;
   <a href="#skiing">Skiing &amp; Swordplay</a> &middot;
-  <a href="#world">The Mountain</a> &middot;
-  <a href="#maps">Maps &amp; Duels</a> &middot;
+  <a href="#scenes">Scenes</a> &middot;
+  <a href="#patrols">Patrols &amp; Maps</a> &middot;
   <a href="#systems">Gear &amp; Chronicle</a> &middot;
   <a href="#play">Play</a> &middot;
   <a href="#development">Development</a>
@@ -25,7 +26,7 @@ A 2D skiing action-exploration adventure built in Godot 4.
 
 <img src="images/title-screen.webp" alt="SKI KNIGHT (踏雪骑士) 1080p title screen in Godot 4.6.2" width="100%">
 
-<sub>All screenshots below are 1080p in-engine captures from Godot 4.6.2 (Simplified Chinese interface).</sub>
+<sub>All screenshots below are 1080p in-engine captures from Godot 4.6.2, alongside native-aspect mountain paintings (Simplified Chinese interface).</sub>
 
 </div>
 
@@ -34,6 +35,46 @@ The soup is still warm on the stove. Beside the brass bell, a note says your men
 Carve downhill to turn speed into sword strikes, ice parries, and edge springs. Follow the sled tracks across **19 connected maps (371 rooms)**, bind **72 chronicle pages** and **five glass plates**, and uncover what waits beyond the pass.
 
 > **Mountain Dispatch *(Redacted)*** — Four locks seal the ascent: **Lan Zhao** (`第一锁`), **`████`** (`第二锁`), **`████`** (`第三锁`), and **`██████`** (`最后一扇门`). What stirs beneath the snow as **`████`**—and how the village greets your return—is left for the climb.
+
+<a id="paintings"></a>
+## Mountain Paintings
+
+Seven native-aspect paintings drawn for the passes, cableways, foundries, and alpine stations along the climb.
+
+<img src="images/art-pass-bell.webp" alt="Mountain pass bell artwork overlooking snowy ridges" width="100%">
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="images/art-cableway.webp" alt="Sunrise cableway painting above cedar peaks" width="100%"><br>
+      <sub><b>Sunrise Cableway</b> · 朝日索道</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="images/art-bell-foundry.webp" alt="Subterranean blue bell foundry painting" width="100%"><br>
+      <sub><b>Bell Foundry</b> · 铸钟炉房</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="images/art-rescue-post.webp" alt="Alpine rescue post painting in mountain snow" width="100%"><br>
+      <sub><b>Alpine Rescue Post</b> · 山腰旧站</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="images/art-winter-window.webp" alt="Warm winter window looking onto snow" width="100%"><br>
+      <sub><b>Winter Window</b> · 寒冬暖窗</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="images/art-eye-of-the-storm.webp" alt="Storm sky painting over high alpine peaks" width="100%"><br>
+      <sub><b>Eye of the Storm</b> · 高脊风眼</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="images/art-five-stations.webp" alt="Five mountain stations at dawn painting" width="100%"><br>
+      <sub><b>Five Stations at Dawn</b> · 破晓五站</sub>
+    </td>
+  </tr>
+</table>
 
 <a id="skiing"></a>
 ## Skiing & Swordplay
@@ -51,6 +92,9 @@ Build Snowflow on the downhill, brake to bank that momentum for a boosted cut or
       <sub><b>Snowflow</b> · Downhill speed charges the blade</sub>
     </td>
   </tr>
+</table>
+
+<table>
   <tr>
     <td align="center" width="33.3%">
       <img src="images/heel-brake.webp" alt="Braking hard on snow to store momentum" width="100%"><br>
@@ -67,82 +111,148 @@ Build Snowflow on the downhill, brake to bank that momentum for a boosted cut or
   </tr>
 </table>
 
-<a id="world"></a>
-## Across the Mountain
+<a id="scenes"></a>
+## Scene Studies Across the Mountain
 
-Five acts, five multi-line circuits, two cross-divide corridors, and a foothill village that remembers what you light, deliver, and refit.
+HUD-free captures across the five acts, outlying patrol circuits, aqueducts, windwheel lofts, subterranean foundries, and high observatories.
 
 <table>
+  <tr>
+    <td align="center" width="33.3%">
+      <img src="images/scene-amber-pines.webp" alt="Amber-lit pine slope on the Cedar Post Road" width="100%"><br>
+      <sub><b>Amber Pines</b> · 松林邮路</sub>
+    </td>
+    <td align="center" width="33.3%">
+      <img src="images/scene-lake-lantern.webp" alt="Lantern beside a frozen mountain lake" width="100%"><br>
+      <sub><b>Lake Lantern</b> · 望月湖肩</sub>
+    </td>
+    <td align="center" width="33.3%">
+      <img src="images/scene-train.webp" alt="Steam return coach on a mountain siding" width="100%"><br>
+      <sub><b>Return Coach</b> · 返程邮车</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33.3%">
+      <img src="images/scene-aqueduct.webp" alt="Hollow glacier aqueduct spanning snow cliffs" width="100%"><br>
+      <sub><b>Hollow Aqueduct</b> · 中空渡槽</sub>
+    </td>
+    <td align="center" width="33.3%">
+      <img src="images/scene-harbour.webp" alt="Frozen alpine harbour and timber piers" width="100%"><br>
+      <sub><b>Frozen Harbour</b> · 冻浦码头</sub>
+    </td>
+    <td align="center" width="33.3%">
+      <img src="images/scene-water-clock.webp" alt="Tidal water clock mechanism in Glacier Aqueduct" width="100%"><br>
+      <sub><b>Tidal Water Clock</b> · 潮水钟盘</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33.3%">
+      <img src="images/scene-porch.webp" alt="Boreal porch of Windwheel Abbey" width="100%"><br>
+      <sub><b>Boreal Porch</b> · 修院北檐</sub>
+    </td>
+    <td align="center" width="33.3%">
+      <img src="images/scene-dye-yard.webp" alt="Cloth drying yard inside Windwheel Abbey" width="100%"><br>
+      <sub><b>Dyer's Yard</b> · 晒布场</sub>
+    </td>
+    <td align="center" width="33.3%">
+      <img src="images/scene-paper-kite.webp" alt="Paper kite pass above highland clouds" width="100%"><br>
+      <sub><b>Paper Kite Pass</b> · 天灯垭口</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33.3%">
+      <img src="images/scene-molten-ore.webp" alt="Molten ore channels inside the subterranean foundry" width="100%"><br>
+      <sub><b>Molten Ore Basin</b> · 融金槽</sub>
+    </td>
+    <td align="center" width="33.3%">
+      <img src="images/scene-pendulum.webp" alt="Swinging pendulum hammers in the bronze foundry" width="100%"><br>
+      <sub><b>Pendulum Hall</b> · 铸钟摆锤</sub>
+    </td>
+    <td align="center" width="33.3%">
+      <img src="images/scene-wave.webp" alt="Frozen ice wave arching over a snow channel" width="100%"><br>
+      <sub><b>Frozen Wave</b> · 满潮冰浪</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33.3%">
+      <img src="images/scene-conservatory.webp" alt="Glass conservatory perched on the upper mountain" width="100%"><br>
+      <sub><b>Mountain Conservatory</b> · 观象玻璃阁</sub>
+    </td>
+    <td align="center" width="33.3%">
+      <img src="images/scene-moon-arcade.webp" alt="Moonlit stone arcade along Crescent Moon Traverse" width="100%"><br>
+      <sub><b>Moon Arcade</b> · 星仪回廊</sub>
+    </td>
+    <td align="center" width="33.3%">
+      <img src="images/scene-star-rings.webp" alt="Brass astrolabe rings on a high snowy ridge" width="100%"><br>
+      <sub><b>Star Rings</b> · 铜弧山脊</sub>
+    </td>
+  </tr>
   <tr>
     <td align="center" width="33.3%">
       <img src="images/foothill-village.webp" alt="Foothill Village at dawn" width="100%"><br>
       <sub><b>Foothill Village</b> · 山脚村庄</sub>
     </td>
     <td align="center" width="33.3%">
-      <img src="images/mail-viaduct.webp" alt="Northridge Pass mail viaduct" width="100%"><br>
-      <sub><b>Northridge Pass</b> · 北岭山口</sub>
-    </td>
-    <td align="center" width="33.3%">
-      <img src="images/lamp-oil.webp" alt="Cedar Post Road lamp-oil slope" width="100%"><br>
-      <sub><b>Cedar Post Road</b> · 灯油坡</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="33.3%">
       <img src="images/glacier-ice.webp" alt="Starfrost Glacier weighbridge and cyan ice" width="100%"><br>
       <sub><b>Starfrost Glacier</b> · 星霜冰川</sub>
     </td>
     <td align="center" width="33.3%">
       <img src="images/glacier-balloon.webp" alt="East Cirque survey balloon above the mist" width="100%"><br>
-      <sub><b>East Cirque</b> · 东冰斗</sub>
-    </td>
-    <td align="center" width="33.3%">
-      <img src="images/signal-hill.webp" alt="Glacier Aqueduct signal hill" width="100%"><br>
-      <sub><b>Glacier Aqueduct</b> · 冰川引水</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="33.3%">
-      <img src="images/survey-lake.webp" alt="Survey Lake cracked ice and wheelhouse" width="100%"><br>
-      <sub><b>Survey Lake</b> · 测雪湖盆</sub>
-    </td>
-    <td align="center" width="33.3%">
-      <img src="images/cloud-spokes.webp" alt="Wind Abbey cloud spokes ridge" width="100%"><br>
-      <sub><b>Wind Abbey</b> · 拨云西翼</sub>
-    </td>
-    <td align="center" width="33.3%">
-      <img src="images/wind-abbey.webp" alt="Wind Abbey stone arch and glacier spire" width="100%"><br>
-      <sub><b>Wind Abbey</b> · 风轮修院</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="50%">
-      <img src="images/ice-cave.webp" alt="Deepwell Ice Cave lit by a blue lantern" width="100%"><br>
-      <sub><b>Deepwell Ice Cave</b> · 深井冰窟</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="images/fire-slope.webp" alt="Highland switchback circuit slope" width="100%"><br>
-      <sub><b>Highland Circuit</b> · 折返火线</sub>
+      <sub><b>East Cirque</b> · 东冰斗探空台</sub>
     </td>
   </tr>
 </table>
 
-<a id="maps"></a>
-## Zero-HUD Duels & Elevation Atlas
+<a id="patrols"></a>
+## Patrols, Zero-HUD Duels & Maps
 
-No boss health bars, no enemy radar. Hold `Tab` for the pocket map, or open `M` to compare switchback elevations in gold and blue ink.
+Read every foe directly off snow spray, wind gusts, and steel—no boss health bars and no enemy radar. Hold `Tab` for the pocket map, or open `M` to compare switchback elevations in gold and blue ink.
+
+<table>
+  <tr>
+    <td align="center" width="33.3%">
+      <img src="images/scene-ibex.webp" alt="Bell-wearing ibex patrol on an alpine slope" width="100%"><br>
+      <sub><b>Bell Ibex</b> · 系铃岩羊</sub>
+    </td>
+    <td align="center" width="33.3%">
+      <img src="images/scene-ice-cat.webp" alt="Ice cat stalking across blue glacier ice" width="100%"><br>
+      <sub><b>Ice Cat</b> · 冰猫</sub>
+    </td>
+    <td align="center" width="33.3%">
+      <img src="images/scene-kite-herald.webp" alt="Kite Herald riding highland crosswinds" width="100%"><br>
+      <sub><b>Kite Herald</b> · 绛风鸢</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33.3%">
+      <img src="images/scene-red-captain.webp" alt="Red Sail Captain on a wind-swept timber crossing" width="100%"><br>
+      <sub><b>Red Sail Captain</b> · 红帆长</sub>
+    </td>
+    <td align="center" width="33.3%">
+      <img src="images/scene-priestess.webp" alt="Astral Priestess under high-altitude starlight" width="100%"><br>
+      <sub><b>Astral Priestess</b> · 司曜巫女</sub>
+    </td>
+    <td align="center" width="33.3%">
+      <img src="images/scene-red-pennant.webp" alt="Red pennant course across a ridge" width="100%"><br>
+      <sub><b>Red Pennant Run</b> · 悬旗风脊</sub>
+    </td>
+  </tr>
+</table>
 
 <table>
   <tr>
     <td align="center" width="50%">
       <img src="images/star-vault-lynx.webp" alt="Facing first lockkeeper Lan Zhao in Starfrost Vault without a boss HUD" width="100%"><br>
-      <sub><b>First Lock · Lan Zhao</b> · Zero-HUD combat inside Starfrost Vault</sub>
+      <sub><b>First Lock · Lan Zhao</b> · Zero-HUD duel inside Starfrost Vault</sub>
     </td>
     <td align="center" width="50%">
       <img src="images/cirque-pocket-map.webp" alt="Hold-to-peek pocket map in East Cirque" width="100%"><br>
       <sub><b>Pocket Map</b> · Hold <code>Tab</code> to glance at inked slopes without pausing</sub>
     </td>
   </tr>
+</table>
+
+<table>
   <tr>
     <td align="center" width="33.3%">
       <img src="images/region-map.webp" alt="Regional mountain atlas with traced gold route" width="100%"><br>
