@@ -222,6 +222,10 @@ static func survey(room: Dictionary, actions: Array, strips: Array[Vector2]) -> 
 		if seg.has("steps"):
 			_protect(gaps, seg.steps[0].x, 425)
 	# Keep the ferry, quarry switch and return-water trench in their own clearings.
+	if room.id == "narrows":
+		# A missed jump can put a novice on the steep back of the ice.
+		# Keep dry snow in the hollow for a new stride in either direction.
+		_protect(gaps, 9040, 180)
 	if room.id == "lee_quarry":
 		_protect(gaps, 2630, 1550)
 		for fan in Quarry.FANS:
