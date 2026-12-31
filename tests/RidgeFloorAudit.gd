@@ -20,24 +20,63 @@ func _ready() -> void:
 	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
 		get_tree().quit(2)
 		return
+	set_physics_process(false)
+	await _slow_return()
 	_build()
+	set_physics_process(true)
+
+
+func _ground(lane: Dictionary) -> StaticBody2D:
+	var ground := Hill.snowline(Land.bedrock(lane.ground))
+	ground.position = lane.origin
+	add_child(ground)
+	return ground
+
+
+func _runner(lane: Dictionary, x: float) -> CharacterBody2D:
+	var rider := CharacterBody2D.new()
+	var runner := CollisionShape2D.new()
+	runner.name = "CollisionShape2D"
+	rider.add_child(runner)
+	Circuit.prepare_runner(rider)
+	rider.floor_stop_on_slope = false
+	rider.floor_snap_length = 12
+	rider.collision_layer = 0
+	rider.position = lane.origin + Land.foot(lane.ground, x) + Vector2.UP * 26
+	add_child(rider)
+	return rider
+
+
+# The long crossing can miss the seam depending on the preceding runout.
+# Cross the west shoulder from several offsets at walking speed, using the
+# player's airborne gravity and the room's original world coordinates.
+func _slow_return() -> void:
+	var lane: Dictionary = Books[-1].new().routes.split_bark
+	var ground := _ground(lane)
+	var probes: Array[CharacterBody2D] = []
+	for i in 8:
+		probes.append(_runner(lane, 12335.0 + i * 0.3))
+	for tick in Engine.physics_ticks_per_second * 2:
+		await get_tree().physics_frame
+		for probe in probes:
+			probe.velocity.x = -125.0
+			if not probe.is_on_floor():
+				probe.velocity.y += 980.0 / Engine.physics_ticks_per_second
+			probe.move_and_slide()
+	for probe in probes:
+		if probe.position.x > 12120 or not probe.is_on_floor():
+			print("SNAG split_bark slow return ", probe.position)
+			lost += 1
+		probe.queue_free()
+	ground.queue_free()
+	print("SLOW_RETURN ", probes.size(), " snags ", lost)
+
 
 func _build() -> void:
 	var book = Books[chapter].new()
 	for lane in book.routes.values():
-		var ground := Hill.snowline(Land.bedrock(lane.ground))
-		ground.position=lane.origin
-		add_child(ground)
-		var rider := CharacterBody2D.new()
-		var runner := CollisionShape2D.new()
-		runner.name="CollisionShape2D"
-		rider.add_child(runner)
-		Circuit.prepare_runner(rider)
-		rider.floor_stop_on_slope=false
-		rider.floor_snap_length=12
-		rider.collision_layer=0
-		rider.position=lane.origin+Land.foot(lane.ground,265)+Vector2.UP*26
-		add_child(rider)
+		var ground := _ground(lane)
+		var rider := _runner(lane, 265.0)
 		running.append({"rider":rider,"right":lane.width-265,"direction":1,"id":lane.id,"stall":0,"stage":ground,"edge":Land.foot(lane.ground,lane.width-265)})
 
 func _physics_process(dt: float) -> void:

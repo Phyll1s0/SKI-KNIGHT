@@ -20,7 +20,7 @@ var _pending_berth := false
 static func prepare_runner(body: CharacterBody2D) -> void:
 	# In the lower chart rows coordinates exceed 100,000 px. A slightly
 	# wider recovery margin stops a shared vertex reading as a 45-degree wall.
-	body.safe_margin = 0.36
+	body.safe_margin = 0.64
 	# Round only the terrain contact. The rectangular RiderContact used for
 	# damage is intentionally separate and retains its exact dimensions.
 	var sole := CapsuleShape2D.new()
