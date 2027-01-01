@@ -87,6 +87,9 @@ func _describe(id: String) -> void:
 
 func _illustrate(image: TextureRect, id: String) -> void:
 	image.material = null
+	if Pack.Stock.PARTS.has(id):
+		image.texture = Pack.Stock.icon(id)
+		return
 	match id:
 		"post_relay": image.texture = Pack.Relay.icon()
 		"pattern": image.texture = Pack.Reward.emblem(Pack.Slot.SUIT)

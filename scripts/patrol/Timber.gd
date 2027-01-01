@@ -69,6 +69,19 @@ static func mail_sled(host: Node2D, at: Vector2, broken: bool) -> Sprite2D:
 	return cart
 
 
+# The foot of the painted shaft is offset from the centre of the crop.
+static func lantern(host: Node2D, bed: PackedVector2Array, x: float, height: float,
+		reverse := false, layer := -4) -> Sprite2D:
+	var scale_factor := height / CUTS[LANTERN].size.y
+	var centre := x + (41.0 if reverse else -41.0) * scale_factor
+	var half := 68.0 * scale_factor
+	var bottom := maxf(Land.foot(bed, centre - half).y, Land.foot(bed, centre + half).y)
+	var anchor := Vector2(x, maxf(Land.foot(bed, centre).y, bottom) + 22.0 * scale_factor)
+	var post := plant(host, LANTERN, anchor, height, layer)
+	post.flip_h = reverse
+	return post
+
+
 static func plant(host: Node2D, part: int, foot: Vector2, height: float, layer := -2) -> Sprite2D:
 	var cut: Rect2 = CUTS[part]
 	var prop := Sprite2D.new()

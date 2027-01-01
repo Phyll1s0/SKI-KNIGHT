@@ -163,6 +163,14 @@ func _apply_open_visuals(animate := true) -> void:
 			visual_root.scale = Vector2.ONE * 57.0 / token.get_height()
 			visual_root.offset = Vector2.UP * token.get_height() * 0.5
 		visual_root.visible = not _opened or animate
+		if _opened and animate and _resolved_cache_id in Relics.GAUGES:
+			var rider := SceneManager.current_rider()
+			if is_instance_valid(rider):
+				var transfer := preload("res://scripts/effects/InHand.gd").new()
+				add_child(transfer)
+				transfer.collect(rider, visual_root, Color("#ffd78e"))
+			visual_root.hide()
+			return
 		if _opened and animate:
 			var lift := create_tween().set_parallel()
 			lift.tween_property(visual_root, "position:y", -32.0, 0.28).as_relative()

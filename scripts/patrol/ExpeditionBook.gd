@@ -132,9 +132,91 @@ func twin_drive(lane: Dictionary, section: int, old: Dictionary,
 			break
 
 
+# A bench needs room to stop on either side even after releasing the
+# brake. Keep its surveyed height and the approach outside the landing.
+# The two chimes of a letter box also need their own standing space.
+func _level_workshops(room: Dictionary) -> void:
+	for item in room.stops:
+		if item.kind in ["guard", "patrol", "shelter", "scale"]:
+			continue
+		var at := stop_seat(room, item).origin
+		var surface := support(room, item.place)
+		var reach := 271.0 if not item.get("tune", "").is_empty() else 98.0
+		if not _runs_away(surface, at.x, reach):
+			continue
+		var width := reach + 232
+		var start := maxf(surface[0].x, at.x - width)
+		var end := minf(surface[-1].x, at.x + width)
+		if surface == room.ground:
+			# A platform or wind shaft retains its original takeoff.
+			for way in room.lifts + room.drafts:
+				var x: float = way[0].x
+				if x > at.x + reach + 55:
+					end = minf(end, x - 44)
+				elif x < at.x - reach - 55:
+					start = maxf(start, x + 44)
+			if not room.has("old_sills"):
+				room.old_sills = []
+			room.old_sills.append({"x": at.x, "width": width, "surface": surface})
+			room.ground = _footing(surface, at, reach, start, end)
+			continue
+		for deck in room.decks:
+			if surface != deck.surface:
+				continue
+			if not deck.has("former_surface"):
+				deck.former_surface = surface.duplicate()
+			var bed := _footing(surface, at, reach, start, end)
+			surface.clear()
+			surface.append_array(bed)
+			break
+
+
+# Blend into the old profile without shaving off a far lip. Use the
+# same surface array for the bridge, its collision and the map.
+static func _footing(path: PackedVector2Array, at: Vector2, reach: float, start: float, end: float) -> PackedVector2Array:
+	var bed := PackedVector2Array()
+	for point in path:
+		if point.x < start:
+			bed.append(point)
+	var west := Land.foot(path, start)
+	var east := Land.foot(path, end)
+	var left := at + Vector2.LEFT * reach
+	var right := at + Vector2.RIGHT * reach
+	if left.x - start < 34:
+		bed.append(Vector2(start, at.y))
+	else:
+		for t: float in [0, 0.25, 0.50, 0.75, 1.0]:
+			var point := west.lerp(left, t)
+			point.y = lerpf(west.y, at.y, lerpf(t, smoothstep(0.0, 1.0, t), 0.24))
+			bed.append(point)
+	if end - right.x < 34:
+		bed.append(Vector2(end, at.y))
+	else:
+		for t: float in [1.0, 0.75, 0.50, 0.25, 0]:
+			var point := east.lerp(right, t)
+			point.y = lerpf(east.y, at.y, lerpf(t, smoothstep(0.0, 1.0, t), 0.24))
+			bed.append(point)
+	for point in path:
+		if point.x > end:
+			bed.append(point)
+	return bed
+
+
+static func _runs_away(surface: PackedVector2Array, x: float, reach: float) -> bool:
+	for j in range(1, surface.size()):
+		if surface[j - 1].x >= x + reach:
+			break
+		if surface[j].x <= x - reach:
+			continue
+		if absf((surface[j] - surface[j - 1]).normalized().y) > 0.078:
+			return true
+	return false
+
+
 func fit_side_bells() -> void:
 	const Prints := preload("res://scripts/patrol/SnowPrints.gd")
 	for room in routes.values():
+		_level_workshops(room)
 		# Keep the district's facade choices, but record the actual panorama
 		# once all the arches have been paired.
 		if Prints.VISTAS.has(room.id):

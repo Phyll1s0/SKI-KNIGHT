@@ -40,7 +40,29 @@ enum {
 	RISER,
 	SLUICE,
 	CUTTING,
-	COMBE
+	COMBE,
+	POST_BANK,
+	SAW_TOOTH,
+	BELL_MOUTH,
+	RELAY_DROP,
+	RESIN_DITCH,
+	KETTLE,
+	HEADCUT,
+	ICE_RAFTS,
+	TIDE_LEDGE,
+	TIDE_RACE,
+	BELL_GAP,
+	LOOM_COL,
+	WIND_NOTCH,
+	WIND_PIPE,
+	LEE_TERRACE,
+	COAL_CHUTE,
+	PIPE_ORGAN,
+	MOON_INLET,
+	DARK_LIMB,
+	FORKED_SPUR,
+	LOTUS_CUP,
+	HAMMER_FALL
 }
 
 # Coordinates are metres on the survey sheet (1 unit = 100 world pixels).
@@ -97,7 +119,68 @@ const RELIEF := [
 	# A rail cutting climbs in two pitches. The dial sits beyond a hollow.
 	[0, 0, 2, 0, 6, -1.12, 9, -1.12, 14, -0.47, 18, -1.32, 24, -1.32, 28, 0, 31, 0],
 	[0, 0, 3, 0, 7, 0.58, 11, 0.58, 18.5, -0.78, 24, -0.78, 28, 0, 31, 0],
+	# A flat apron for the parcel, then two descending steps into the wind shaft.
+	[0, 0, 3, 0, 8, -1.39, 12, -1.39, 16, -0.18, 18, -0.18, 23, 1.79, 26, 1.79, 29, 0.86, 32, 0, 34, 0],
+	# Two opposite kicks lead out of the saw cut. The opening is mirrored.
+	[0, 0, 2, 0, 6, 1.4, 10, 1.4, 15, -0.64, 18, -0.64, 21, 0.48, 24, 0.48, 30, -0.52, 32, 0, 34, 0],
+	# A hanging valley between flags. The middle light floats above its bed.
+	[0, 0, 3, 0, 7, -1.24, 9, -1.24, 14, 0.84, 17, 0.84, 23, -1.35, 27, -1.35, 32, 0, 34, 0],
+	# Run downhill past the first pair of lights, then spring from a second bench.
+	[0, 0, 3, 0, 8, -1.18, 10, -1.18, 15, 0.54, 18, 0.54, 22, 1.74, 26, 1.74, 30, 0.37, 33, -0.46, 36, 0, 38, 0],
+	# Climb the step beyond the outlet. The fallen log rests on the upper lip.
+	[0, 0, 2, 0, 5, 1.1, 7, 1.1, 12, -0.65, 14, -0.65, 19, 1.4, 21, 1.4, 25, 0, 27, 0],
+	# A glacial kettle with an island of ice between the two runouts.
+	[0, 0, 2, 0, 8, 2.36, 11, 2.36, 15, 1, 18, 1, 22, 2.6, 26, 2.6, 32, 0.41, 35, 0, 37, 0],
+	# The dam spills in ledges into a run-up to the last flag.
+	[0, 0, 2, 0, 6, -1.07, 10, -1.07, 14, 0.21, 17, 0.21, 21, 1.83, 25, 1.83, 29, 0.17, 33, -0.58, 36, 0, 38, 0],
+	# Cross two tilted floes. Each ring hangs just past a different seam.
+	[0, 0, 3, 0, 7, 1.12, 9, 1.12, 13, -0.48, 16, -0.48, 21, 1, 23, 1, 27, -0.63, 30, -0.63, 34, 0.68, 36, 0.68, 38, 0, 40, 0],
+	# Ice ground flat by the tide, with a sharp shoulder just before the spring.
+	[0, 0, 3, 0, 8, 1.56, 12, 1.56, 18, -0.85, 21, -0.85, 25, -1.49, 28, -1.49, 32, 0, 34, 0],
+	# A rising tide at the first gate, two sloping tide marks on the way out.
+	[0, 0, 2, 0, 6, -1.26, 9, -1.26, 14, 0.71, 17, 0.71, 20, -0.41, 22, -0.41, 27, 1.24, 29, 1.24, 34, 0, 36, 0],
+	# Cross a slot in the rock between the two bronze bells.
+	[0, 0, 3, 0, 7, -0.96, 10.5, -0.96, 15, 0.88, 16, 0.88, 21, -1.12, 24, -1.12, 29, 0, 31, 0],
+	# Two windward ribs seat the bells. Leave the new silk landing untouched.
+	[0, 0, 3, 0, 7, -1.55, 10, -1.55, 14, 0.19, 15.5, 0.19, 19, -1.22, 21, -1.22, 25, -0.32, 27, 0, 29, 0],
+	# The loose vane stands above a saddle with a lower lip on the east.
+	[0, 0, 2, 0, 7, 1.64, 9, 1.64, 15, -0.97, 17, -0.97, 21, 0.49, 23, 0.49, 27, -0.83, 30, 0, 32, 0],
+	# The wind rises from a deep throat, between two ribs of pale shale.
+	[0, 0, 3, 0, 7, -0.9, 9, -0.9, 15, 1.58, 18, 1.58, 25, -1.27, 27, -1.27, 32, 0, 34, 0],
+	# Leave the last gate on a long sheltered slope, clear of the return arch.
+	[0, 0, 3, 0, 7, 1.32, 11, 1.32, 14, 0.28, 17, 0.28, 22, -1.71, 25, -1.71, 31, -0.51, 36, 0, 38, 0],
+	# A chain of ore hoppers. Each warm light sits at a lower rim.
+	[0, 0, 2, 0, 6, 1.34, 9, 1.34, 13, 0.02, 16, 0.02, 21, 1.94, 24.5, 1.94, 30, 0, 32, 0],
+	# The low flue gives way to the original shelf beneath the music box.
+	[0, 0, 3, 0, 8, 1.77, 11, 1.77, 15, 0.54, 18, 0.54, 23, -0.92, 26, -0.92, 29, 0, 31, 0],
+	# A low crescent bay. Keep a ski jump between each of the last two rings.
+	[0, 0, 3, 0, 8, 0.69, 12, 0.95, 16, 1.9, 20, 2.12, 24, 1.36, 29, 0.21, 33, -0.7, 36, -0.7, 38, 0, 40, 0],
+	# The shadow lies between a close, bright horn and the lower eastern flag.
+	[0, 0, 2, 0, 7, -1.7, 10, -1.7, 16, 0.61, 20, 0.61, 24, -0.7, 27, -0.7, 31, 0.66, 34, 0, 36, 0],
+	# Catch the star from the cut between the two broken spars.
+	[0, 0, 2, 0, 5, -0.79, 7, -0.79, 10, 0.38, 12, 0.38, 15, -0.65, 18, 0, 20, 0],
+	# A flat seat for the lily and a raised shoulder to catch a long leap.
+	[0, 0, 3, 0, 5, 0.52, 9, 1.84, 16, 1.84, 20, 0.69, 25, -1.09, 27, -1.09, 31, 0, 33, 0],
+	# The striker's side descends in two steps. One last little crest
+	# faces the return run from the workshop.
+	[0, 0, 2, 0, 6, -1.32, 8, -1.32, 12, 0.26, 15, 0.26, 19, 1.67, 21, 1.67, 26, -0.46, 28, -0.46, 31, 0, 33, 0]
 ]
+
+# Each new cut keeps the width of its predecessor. Read the old face
+# when recovering boots or equipment from a pre-cut checkpoint.
+const PRIOR_GRADE := {
+	POST_BANK: SPRING, SAW_TOOTH: SPRING, BELL_MOUTH: BELL,
+	RELAY_DROP: WEIR, RESIN_DITCH: BEND, KETTLE: BOWL,
+	HEADCUT: WEIR, ICE_RAFTS: ICEFALL, TIDE_LEDGE: WAVE,
+	TIDE_RACE: SLIP, BELL_GAP: RUNOUT, LOOM_COL: MORAINE,
+	WIND_NOTCH: SHELF, WIND_PIPE: BELL, LEE_TERRACE: WEIR,
+	COAL_CHUTE: TUNNEL, PIPE_ORGAN: RUNOUT, MOON_INLET: ICEFALL,
+	DARK_LIMB: DRUMLIN, FORKED_SPUR: NARROW, LOTUS_CUP: TWIN, HAMMER_FALL: TWIN,
+}
+
+# Meltwater already has a flat sill in these profiles. Its centre is
+# measured from the left edge of the section, in pixels.
+const WATER_SILLS := {LOTUS_CUP: 1300.0, HAMMER_FALL: 2000.0}
 
 const Contour := preload("res://scripts/systems/RidgeContour.gd")
 const LINE := 920.0

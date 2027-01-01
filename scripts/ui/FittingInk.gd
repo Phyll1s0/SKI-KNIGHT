@@ -6,6 +6,7 @@ const Places := preload("res://scripts/ui/ChartPlaces.gd")
 const Book := preload("res://scripts/patrol/PassBook.gd")
 const Pack := preload("res://scripts/systems/TrailPack.gd")
 const Finds := Pack.Finds
+const Stock := Pack.Stock
 const Relics := Pack.Relics
 const Hardware := Finds.Hardware
 
@@ -34,9 +35,38 @@ static func fixed_stops(map: Node, sites: Dictionary) -> void:
 
 static func route_stops(room: Dictionary, sites: Dictionary) -> void:
 	for bench in room.get("stops", []):
+		var parts := Stock.parts_for(bench)
+		if not parts.is_empty():
+			if not sites.has(room.id):
+				var holders: Array[Dictionary] = []
+				sites[room.id] = holders
+			sites[room.id].append({"room":room.id, "pos":room.origin + Book.stop_seat(room, bench).origin,
+					"tool":true, "flag":bench.flag, "node":bench.flag,
+					"stamp":Stock.stamp(bench.flag), "supplies":parts})
+			continue
+		var tool := Relics.gauge_for(bench.flag)
+		if not tool.is_empty():
+			var stop := _add(sites, room.id, tool, room.origin + Book.stop_seat(room, bench).origin, bench.flag)
+			stop.flag = bench.flag
+			if bench.flag == Pack.INSTALLED[tool]:
+				stop.requires = Relics.GAUGES[tool].test
+			continue
 		var part: String = bench.get("needs", "")
 		if not part.is_empty() and Pack.INSTALLED.get(part) == bench.flag:
 			_add(sites, room.id, part, room.origin + Book.stop_seat(room, bench).origin, bench.flag)
+
+
+static func carried(site: Dictionary) -> Dictionary:
+	for part: String in site.supplies:
+		if not GameManager.has_story_flag(part):
+			continue
+		var copy := site.duplicate()
+		copy.part = part
+		copy.done = false
+		copy.label = Stock.PARTS[part][0]
+		copy.icon = Stock.icon(part)
+		return copy
+	return {}
 
 
 static func _add(sites: Dictionary, room: String, part: String, at: Vector2, node: String, key := "") -> Dictionary:
@@ -51,7 +81,7 @@ static func _add(sites: Dictionary, room: String, part: String, at: Vector2, nod
 	else:
 		icon = Relics.icon(Relics.GOODS[part][0])
 	var stop := {"room":room, "pos":at, "tool":true, "flag":Pack.INSTALLED[part],
-		"stamp":key if not key.is_empty() else "fit/" + part, "node":node,
+		"stamp":key if not key.is_empty() else Relics.stamp(part, room), "node":node,
 		"part":part, "icon":icon, "label":Finds.ITEMS[part][1]}
 	sites[room].append(stop)
 	return stop

@@ -8,6 +8,7 @@ const Reward := preload("res://scripts/systems/BossRewardPickup.gd")
 const Marks := preload("res://scripts/systems/HiddenCache.gd")
 const Relay := preload("res://scripts/patrol/MailRelay.gd")
 const Slot := EquipmentManager.Slot
+const Stock := preload("res://scripts/systems/WorkshopStock.gd")
 const INSTALLED := {
 	"viaduct_last_mailbag": "viaduct_mail_delivered",
 	"post_sled_runner": "post_sled_away",
@@ -18,8 +19,8 @@ const INSTALLED := {
 	Relics.PIN_FLAG: "haul_brake_released",
 	"abbey_vane": "wind_pivot_free",
 	"abbey_prism": "prism_throws",
-	"chime_tongue": "foundry_test_note",
-	"moon_vernier": "focus_halo",
+	"chime_tongue": Relics.GAUGES.chime_tongue.drive,
+	"moon_vernier": Relics.GAUGES.moon_vernier.drive,
 }
 # The two survey plates fly straight into the arch, never into the bag.
 const KEEPSAKES := [
@@ -47,6 +48,10 @@ const PART_TEXT := {
 
 static func contents() -> Dictionary:
 	var stacks := {}
+	for id: String in Stock.PARTS:
+		var piece: Array = Stock.PARTS[id]
+		if GameManager.has_story_flag(id) and not GameManager.has_story_flag(piece[1]):
+			stacks[id] = _item(piece[0], id, Stock.description(id))
 	var mail := Relay.carried()
 	if mail > 0:
 		stacks.post_relay = _item("雪松邮袋", "", "袋口别着半张药签。\n封蜡上的小号角，和红橇上的一模一样。", mail)
@@ -71,6 +76,8 @@ static func contents() -> Dictionary:
 		elif GameManager.has_story_flag(INSTALLED[id]):
 			continue
 		stacks[id] = _find(id, 1 if id in Relics.FABRIC else 0)
+		if id in Relics.GAUGES:
+			stacks[id].text = Relics.gauge_note(id)
 	var count := Marks.trail_count()
 	if count:
 		var text := Marks.edge_effect() if count >= Marks.EDGE_AT else "木片背后刻着同一个记号。"

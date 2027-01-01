@@ -202,8 +202,17 @@ func known(id: String) -> Array[Dictionary]:
 		var done := _done(site)
 		# A carried piece marks its known destination until fitted. Keep
 		# the visit in the slot, never a second copy of the inventory.
-		if site.has("part") and (done or not GameManager.has_story_flag(site.part)):
+		if site.has("supplies"):
+			if not done and seen.has(site.stamp) and GameManager.chart_shows(_scene, id, site.pos):
+				var tool := Fitting.carried(site)
+				if not tool.is_empty():
+					result.append(tool)
 			continue
+		if site.has("part"):
+			if done or not GameManager.has_story_flag(site.part) or GameManager.has_story_flag(Fitting.Pack.INSTALLED[site.part]):
+				continue
+			if site.has("requires") and not GameManager.has_story_flag(site.requires):
+				continue
 		if (done or seen.has(site.stamp)) and GameManager.chart_shows(_scene, id, site.pos):
 			var copy: Dictionary = site.duplicate()
 			if copy.has("parcel"):
