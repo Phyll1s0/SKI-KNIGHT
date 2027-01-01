@@ -82,6 +82,7 @@ func _ready() -> void:
 	_setup_highland_rooms()
 	const Traces := preload("res://scripts/systems/EarlyTracks.gd")
 	Traces.install(self, Traces.Pass.SADDLE)
+	preload("res://scripts/patrol/WindTrain.gd").highland(self, _player)
 	_setup_noncombat_interaction()
 	GameManager.story_flag_changed.connect(_lake_drive_changed)
 	_sync_lake_draft()

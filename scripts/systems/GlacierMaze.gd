@@ -76,6 +76,7 @@ func _ready() -> void:
 	_player.ski_friction = 190.0
 	Patch.place($GlacierMoraine, _player, bed, 2965, 170, Patch.ICE).z_index = -1
 	$EastCirque.fit_bench(_player)
+	preload("res://scripts/systems/PawTrail.gd").basin($EastCirque, _player)
 	var flume: PackedVector2Array = $Weighhouse/WestFlume.transform * $Weighhouse/WestFlume.profile
 	# Ice the raised chute between the landing and the brake, not the
 	# beacon road directly below it where beginners need to dodge spikes.
@@ -89,6 +90,8 @@ func _ready() -> void:
 	_upgrade_map_readability()
 	preload("res://scripts/systems/AlpineExposure.gd").install(self)
 	_dress_first_lock(bed)
+	preload("res://scripts/effects/PassingCrags.gd").moraine(self, $Player/Camera2D)
+	preload("res://scripts/patrol/CharRun.gd").first_sight(self, _player, bed)
 	_setup_route_choices()
 	_build_lock_vault()
 	_configure_boss1_flow()

@@ -409,9 +409,30 @@ func carillon(r: Dictionary, i: int, flag: String, tone: int) -> void:
 func scale_stop(r: Dictionary, i: int, flag: String, cargo: String) -> void:
 	stop(r,i,"scale",flag,"",{"needs":cargo})
 
-func leap(r: Dictionary, i: int, flag: String) -> void:
-	assert(r.sections[i].act==TRAVERSE)
-	r.sections[i].leap = flag
+# Keep the outer feet seated on the approach. Change the snow, wind launch,
+# chart and scoring together by giving them the same two cut banks.
+func leap(r: Dictionary, i: int, flag: String, gap: int, left: int, right_rise: int) -> void:
+	var ridge: Dictionary = r.sections[i]
+	assert(ridge.act == TRAVERSE)
+	var old: PackedVector2Array = ridge.bridge
+	var face := old.duplicate()
+	var middle := (old[2].x + old[3].x) * 0.5
+	face[2] = Vector2(middle - gap * 0.5, old[2].y - left)
+	face[3] = Vector2(middle + gap * 0.5, old[3].y - right_rise)
+	# Keep the last stride below the transition to uphill walking.
+	# A high shoulder can otherwise bleed off a full run-up on return.
+	face[1].y = face[2].y + minf(30, (face[2].x - face[1].x) * 0.057)
+	face[4].y = face[3].y + minf(30, (face[4].x - face[3].x) * 0.057)
+	for deck in r.decks:
+		if deck.surface == old.slice(0, 3) or deck.surface == old.slice(3):
+			deck.former_surface = deck.surface
+			deck.surface = face.slice(0, 3) if deck.surface[0].x < middle else face.slice(3)
+	ridge.bridge = face
+	ridge.leap = flag
+	var vistas: PackedVector2Array = r.get("vistas", PackedVector2Array())
+	for side in [2, 3]:
+		vistas.append(face[side] + Vector2.UP * 138)
+	r.vistas = vistas
 
 
 # Finish high, leave on skis, and come back to the trunk ahead of the next

@@ -39,7 +39,7 @@ func _init() -> void:
 			bend(Land.DELTA, HEADWIND, true),
 			bend(Land.TWIN, FIR),
 			bend(Land.TUNNEL, TORCH),
-			bend(Land.BOWL, RUSH)
+			bend(Land.KETTLE, RUSH)
 		],
 		MAIN
 	)
@@ -55,7 +55,7 @@ func _init() -> void:
 			bend(Land.MORAINE, SPUR),
 			bend(Land.SWITCH, BRIDGE),
 			bend(Land.RUNOUT, POSTS),
-			bend(Land.WEIR, RUSH)
+			bend(Land.HEADCUT, RUSH)
 		],
 		MAIN
 	)
@@ -372,7 +372,7 @@ func _blue_harbour() -> void:
 	var skiff_hold := reach("skiff_hold", "风帆库", Vector2(-2,4), 2, [
 		bend(Land.KNEE, CARVE), bend(Land.BEND, DIVE, true), bend(Land.TROUGH, TORCH, true), bend(Land.ICEFALL, GLIDE), bend(Land.DELTA, SPUR)],true)
 	var boot_point := reach("boot_point", "靴印岬", Vector2(-3,3), 4, [
-		bend(Land.TUNNEL, TORCH, true), bend(Land.WEIR, CARVE), bend(Land.SWITCH, HEADWIND), bend(Land.SLIP, OVERLOOK), bend(Land.ICEFALL, RUSH)])
+		bend(Land.TUNNEL, TORCH, true), bend(Land.WEIR, CARVE), bend(Land.SWITCH, HEADWIND), bend(Land.SLIP, OVERLOOK), bend(Land.ICE_RAFTS, RUSH)])
 	var moor_line := reach("moor_line", "漂木沙岸", Vector2(-3,2), 6, [
 		bend(Land.RUNOUT, CARVE), bend(Land.SPRING, WINCH, true), bend(Land.WEIR, BRIDGE), bend(Land.BELL, RUSH),
 		bend(Land.DRUMLIN, FIR), bend(Land.WAVE, TRAVERSE, true), bend(Land.SHELF, FORK)])
@@ -475,9 +475,9 @@ func _tidal_clock() -> void:
 		bend(Land.MORAINE, COVE), bend(Land.CREVASSE, HEADWIND), bend(Land.SHELF, CARVE)])
 	var pendulum := reach("pendulum", "摆针堤", Vector2(5,-1), 5, [
 		bend(Land.TUNNEL, SHEPHERD), bend(Land.SERRATE, DIVE), bend(Land.TROUGH, TRESTLE), bend(Land.HUMP, GLIDE),
-		bend(Land.SLIP, RUSH, true), bend(Land.BELL, FIELD_BENCH), bend(Land.WEIR, DRUM)])
+		bend(Land.TIDE_RACE, RUSH, true), bend(Land.BELL, FIELD_BENCH), bend(Land.WEIR, DRUM)])
 	var amber_watch := reach("amber_watch", "冰封的摆锤", Vector2(6,-1), 8, [
-		bend(Land.WAVE, CREST), bend(Land.WEIR, POSTS), bend(Land.MORAINE, OVERLOOK, true), bend(Land.MEADOW, STAMP), bend(Land.DRUMLIN, TORCH)],true)
+		bend(Land.TIDE_LEDGE, CREST), bend(Land.WEIR, POSTS), bend(Land.MORAINE, OVERLOOK, true), bend(Land.MEADOW, STAMP), bend(Land.DRUMLIN, TORCH)],true)
 	var clock_cut := reach("clock_cut", "偏心桥", Vector2(6,0), 3, [
 		bend(Land.SHELF, FIELD_HOLLOW), bend(Land.TROUGH, DRUM, true), bend(Land.WEIR, GUST), bend(Land.HEADWALL, SHEPHERD),
 		bend(Land.TWIN, TRAVERSE), bend(Land.SLIP, HEADWIND), bend(Land.FAN, POSTS)])

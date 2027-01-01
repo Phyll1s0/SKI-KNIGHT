@@ -45,11 +45,15 @@ func _fly(to: Vector2) -> bool:
 
 func _flank() -> void:
 	var to := rider.global_position - home
-	if absf(to.x) > approach_range or to.y < -32.0 or to.y > 235.0: return
+	# At the summit a skier can stop at the kit below the ice. A fast
+	# run, however, will cross the whole apron before the wings fold.
+	var advance := maxf(0.0, -signf(to.x) * rider.velocity.x)
+	var lead_in := minf(136.0, advance * 0.82) if reads_speed and rider.is_on_floor() else 0.0
+	if absf(to.x) > approach_range + lead_in or to.y < -32.0 or to.y > 235.0: return
 	_face_rider()
 	# Settle on the near side, never fly through the player to start a cut.
 	var incoming := maxf(-face * rider.velocity.x, 0.0)
-	var lead := minf(incoming * 0.64, 218.0 if reads_speed else 116.0)
+	var lead := minf(incoming * 0.64, 303.0 if reads_speed else 116.0)
 	var near_side := rider.global_position - Vector2(face * (94.0 + lead), 70)
 	if lead > 36.0:
 		var surface := _floor_below(Vector2(near_side.x, home.y - 24.0), 270.0)
@@ -60,11 +64,18 @@ func _flank() -> void:
 	_enter(Beat.FLANK)
 
 func _lock_cut() -> void:
+	# Don't commit an early approach against someone who stopped on the
+	# shoulder. Once the wings fold, the mark can never change again.
+	var offset := rider.global_position.x - home.x
+	if reads_speed and absf(offset) > approach_range and rider.is_on_floor() \
+			and -signf(offset) * rider.velocity.x < 55.0:
+		_enter(Beat.RETURN)
+		return
 	_face_rider()
 	var mark := rider.global_position
 	# The summit variant reads a downhill run once. Braking after the fold baits a miss.
 	if reads_speed and rider.is_on_floor() and -face * rider.velocity.x > 55.0:
-		var lead_x := mark.x + clampf(rider.velocity.x * 0.56, -123.0, 123.0)
+		var lead_x := mark.x + clampf(rider.velocity.x * 0.56, -208.0, 208.0)
 		var ground := _floor_below(Vector2(lead_x, global_position.y - 10), 178)
 		if not ground.is_empty():
 			mark = ground.position + Vector2.UP * 25.0
@@ -82,7 +93,7 @@ func _act(dt: float) -> void:
 			var bob := Vector2(sin(clock * 1.65) * 26, sin(clock * 3.3) * 9)
 			var watch := home + bob * smoothstep(0.0, 0.42, age)
 			_fly(global_position.move_toward(watch, 105.0 * dt))
-			if age >= 0.68 and _has_target(319):
+			if age >= 0.68 and _has_target(382 if reads_speed else 319):
 				_flank()
 		Beat.FLANK:
 			if not _fly(start.lerp(perch, smoothstep(0, 0.36, age))):

@@ -30,6 +30,7 @@ const _DARK_AMBUSH_TRIGGER := "DarkAmbushTrigger"
 @onready var _portal_to_peak: Area2D = $PortalToPeak
 @onready var _portal_collision: CollisionShape2D = $PortalToPeak/CollisionShape2D
 
+var _glint := preload("res://scripts/effects/MineGlint.gd").new()
 var _darkness_layer: Veil
 var _darkness_material: ShaderMaterial = null
 var _lamp_focus := 0.0
@@ -387,6 +388,7 @@ func _ensure_cave_darkness_overlay() -> void:
 	_darkness_layer.name = "CaveDarknessOverlay"
 	add_child(_darkness_layer)
 	_darkness_material = _darkness_layer.shade
+	_glint.find_stations(self)
 	_update_cave_darkness_overlay()
 
 # Several trails can share a room. Only the strongest nearby tell on
@@ -442,6 +444,11 @@ func _update_cave_darkness_overlay(delta := 0.0) -> void:
 	if not in_court and strike.w <= 0.0:
 		strike = _relay_light()
 	_darkness_material.set_shader_parameter("chime", strike)
+	# The square maze and the duel keep their original silhouettes.
+	var square := GameManager.current_room_id == "black_square_maze"
+	_darkness_material.set_shader_parameter("rounding", 0.0 if square or in_court else 0.76)
+	var busy := in_court or _dark_ambush_active or strike.w > 0.0
+	_darkness_material.set_shader_parameter("reflected", Vector4.ZERO if busy else _glint.reflection(_player))
 	var light := 0.0 if _sluices.is_empty() else smoothstep(0.43, 0.94, _sluices[0].lowered)
 	if light > 0.0:
 		var west := _sluices[0].light()

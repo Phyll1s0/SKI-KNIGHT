@@ -71,6 +71,7 @@ func _ready() -> void:
 		Lantern.fit(lamp, Lantern.PENDANT, 58, Vector2(158, 10))
 		Lantern.spill(lamp, Lantern.glass(lamp), Vector2(215,185), Lantern.AMBER, 0.58, -6, 0)
 		_signals.append(lamp)
+	preload("res://scripts/effects/HoistWire.gd").new().connect_pit(self, $DrumClutch, _skip)
 	_clutch_changed(CLUTCH,GameManager.has_story_flag(CLUTCH))
 	GameManager.story_flag_changed.connect(_clutch_changed)
 

@@ -45,6 +45,10 @@ func _ready() -> void:
 	vista.z_index = -7
 	add_child(vista)
 	_seat_village(vista)
+	# Visible from the very first departure. This is the same enamel
+	# plate sewn to the end of the old flag, with no additional prompt.
+	var plate = preload("res://scripts/effects/DoorLight.gd").signboard($HomeDoor, Vector2(0, -116), 2, 25)
+	plate.z_index = -3
 	# The child's sled travels only between the cabin and the chart stall.
 	# Its runners follow this village's own surface, including the brow.
 	var sled := ParcelSled.new()

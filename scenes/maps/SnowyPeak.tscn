@@ -105,7 +105,9 @@ has_bench = true
 position = Vector2(2500, 476)
 
 [node name="SupplyPointSummitRun" parent="." instance=ExtResource("17")]
-position = Vector2(1308, 767)
+; The snow apron between the rescue door and the first falcon approach.
+position = Vector2(1519, 762)
+interaction_radius = 85.0
 display_name = "冠阶药箱"
 cooldown_seconds = 26.0
 
@@ -121,7 +123,7 @@ message_text = "「我守到山脚最后一扇窗熄灯。」\n落款那一格�
 position = Vector2(1120, 795)
 
 [node name="StairFalcon" parent="." instance=ExtResource("harrier")]
-position = Vector2(1650, 584)
+position = Vector2(1786, 584)
 approach_range = 184.0
 reads_speed = true
 
@@ -153,6 +155,7 @@ spawn_point_name = "FromPeak"
 ; ─ 存档点（Boss竞技场内，打完Boss立即存档）────────────────────────
 [node name="StorySteleNoCrown" parent="." instance=ExtResource("14")]
 position = Vector2(3430, 302)
+interaction_radius = 108.0
 entry_id = "new_road_marker"
 entry_title = "夜里也通"
 log_source = "雪冠山门"

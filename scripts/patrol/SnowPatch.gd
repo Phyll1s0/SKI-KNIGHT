@@ -31,6 +31,17 @@ static func place(parent: Node2D, rider: CharacterBody2D, path: PackedVector2Arr
 	return strip
 
 
+# Keep the bank's existing relief and registration. A bridge over a
+# drift must never turn into a speed strip along with the snow below it.
+static func pack_drifts(wing, left: float, right: float) -> void:
+	for bank in wing.rider.snow_patches:
+		var at: Vector2 = wing.to_local(bank.global_position)
+		if bank.kind == POWDER and at.x >= left and at.x <= right \
+				and absf(at.y - Land.foot(wing.ground, at.x).y) < 5:
+			bank.kind = TRACK
+			bank.queue_redraw()
+
+
 func _enter_tree() -> void:
 	skier.snow_patches.append(self)
 

@@ -1,5 +1,7 @@
 extends Node2D
 
+signal hoisted
+
 # Pivot, toothed wheel, double cable and striking surface all follow one arc.
 const Brass := preload("res://scripts/systems/ChoirBrass.gd")
 var rider: CharacterBody2D
@@ -64,6 +66,7 @@ func _physics_process(dt: float) -> void:
 	if not is_instance_valid(rider) or rider.is_traversing_depth(): return
 	var distance := rider.global_position-global_position
 	if absf(distance.x)>720 or absf(distance.y-260)>490: return
+	var earlier := head()
 	var previous := absf(angle)
 	_time += dt
 	_move(cos(_time*speed)*arc)
@@ -81,14 +84,25 @@ func _physics_process(dt: float) -> void:
 		heat = maxf(heat, 1.0 - smoothstep(0.74, 1.0, absf(angle) / arc))
 	_hammer.self_modulate = Color.WHITE.lerp(Color(1.50, 1.21, 0.96), heat)
 	var point := head()
-	if Brass.cut_reaches(rider,point,Vector2(19,30)):
+	var cut := Brass.cut_reaches(rider, point, Vector2(19,30))
+	# Only loose clappers on the mining trail answer the helmet.
+	# Neither a retreating head nor a locked trial can spend the guard.
+	# A tipped head can clip the helmet with a corner even when its
+	# centre is higher than the upright half-height of 55.
+	var gap := point - rider.global_position
+	var reach := absf(sin(angle)) * 32 + absf(cos(angle)) * 55 + (20 if gap.y < 0 else 8)
+	var caught: bool = not cut and latch.is_empty() and absf(gap.x) <= 84 and absf(gap.y) <= reach \
+			and (earlier.x - point.x) * gap.x > 0 and rider.brace_impact(point)
+	if cut or caught:
 		_lift_angle = angle
 		_hoisted = 0.001
-		rider.meet_steel(point)
+		if cut:
+			rider.meet_steel(point)
 		SoundManager.play_home_bell(true)
 		if not latch.is_empty():
 			GameManager.set_story_flag(latch)
 			SaveSystem.save()
+		hoisted.emit()
 		return
 	var offset := _arm.to_local(rider.global_position)-_arm.to_local(point)
 	if absf(offset.x)<32 and absf(offset.y)<55:

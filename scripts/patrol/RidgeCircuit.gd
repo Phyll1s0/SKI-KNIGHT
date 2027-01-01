@@ -279,6 +279,15 @@ func _physics_process(delta: float) -> void:
 			var terraces: Dictionary = active.route.get("exposure", active.route.get("parcel", {}))
 			var half := camera.get_viewport_rect().size.y / (2.0 * camera.zoom.y)
 			camera.position.y = minf(camera.position.y, -_upper_snow(at, terraces.rims, half))
+		if active.route.has("sluice"):
+			var half := camera.get_viewport_rect().size.y / (2.0 * camera.zoom.y)
+			camera.position = preload("res://scripts/patrol/SpillChain.gd").frame(at, camera.position, half)
+		if active.route.has("chimes"):
+			var half := camera.get_viewport_rect().size.y / (2.0 * camera.zoom.y)
+			camera.position = active.get_node("SplitChimes").frame(at, camera.position, half)
+		if active.route.has("water_clock"):
+			var half := camera.get_viewport_rect().size.y / (2.0 * camera.zoom.y)
+			camera.position = active.get_node("VesperLift").frame(at, camera.position, half)
 		if active.route.has("switchback"):
 			camera.position += preload("res://scripts/patrol/FoldedPass.gd").overlook(active.route.switchback, at)
 	if (
@@ -391,6 +400,15 @@ func survey_routes(paper) -> void:
 			if deck.has("balance") and not path.get("stair_ready", false):
 				continue
 			_append_surface(rows, deck.surface, path.origin)
+		if not here:
+			for cloth in path.get("ribbons", []):
+				if preload("res://scripts/patrol/SilkFloor.gd").taut(cloth):
+					_append_surface(rows, cloth.surface, path.origin)
+		# A dropped drawbridge stays inked after leaving the room. On
+		# approach its two live collision shapes settle independently.
+		if not here and path.has("quay") and GameManager.has_story_flag(path.quay.job):
+			for side in path.quay.runs:
+				_append_surface(rows, side, path.origin)
 		for pair in path.lifts:
 			var low: Vector2 = path.origin + pair[0]
 			var high: Vector2 = path.origin + pair[1]

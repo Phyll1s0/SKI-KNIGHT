@@ -117,6 +117,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	if book.chapter == 1 and route.id in ["sled_shop", "post_incline"]:
 		sky.modulate = Color("#94acc4")
 	add_child(sky)
+	preload("res://scripts/effects/PassingCrags.gd").dress(self)
 	_rock = Land.bedrock(ground)
 	var floor_body := snowline(_rock)
 	var fold: Dictionary = route.get("switchback", {})

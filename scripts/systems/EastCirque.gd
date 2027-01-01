@@ -106,6 +106,7 @@ func fit_bench(player: CharacterBody2D) -> void:
 	Patch.place(self, player, PackedVector2Array(RIDGE_W), 4705, 390, Patch.ICE, true).z_index = -1
 	Patch.place(self, player, east, 5060, 740, Patch.POWDER, true).z_index = -1
 	var basin := PackedVector2Array(VALLEY)
+	preload("res://scripts/patrol/QuartzStair.gd").cirque(self, player, basin)
 	Patch.place(self, player, basin, 4340, 680, Patch.POWDER).z_index = -1
 	# The chimney and the return post both have a full snow approach.
 	Patch.place(self, player, basin, 7025, 470, Patch.ICE).z_index = -1

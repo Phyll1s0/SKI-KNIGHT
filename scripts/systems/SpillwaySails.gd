@@ -34,6 +34,7 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 		var mid := floori(deck.size()*0.5)
 		Span.span(self,Span.TRESTLE,deck.slice(0,mid+1),ground,-5)
 		Span.span(self,Span.GRANITE,deck.slice(mid),ground,-5,true)
+	preload("res://scripts/patrol/Backwash.gd").install(self, VALE)
 	var foot := _foot(ground,3060)
 	_draft("SailShaft",foot,272,540)
 	for at in [_foot(east,2470),_foot(waist,1360)]:

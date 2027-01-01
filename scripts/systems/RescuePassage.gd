@@ -109,6 +109,9 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	var inner_e := Vector2(width-120,_surface(width-120))
 	var ext_w := _mouth("TrailMouth",west-position,map)
 	var ext_e := _mouth("Shutter",east-position,map,latch)
+	if design.id == "crown":
+		# The next step east belongs to the medicine box, even when empty.
+		ext_w.right_reach = 64.0
 	ext_w.sill = survey.threshold(west,56)
 	ext_e.sill = survey.threshold(east,56)
 	var in_w := _mouth("WayBack",inner_w,map)

@@ -68,6 +68,9 @@ func _ready() -> void:
 	super._ready()
 	_setup_peak_rooms()
 	_setup_noncombat_interaction()
+	const Line := preload("res://scripts/effects/HoistWire.gd")
+	Line.new().connect_summit(self, $CrestCableWinch)
+	Line.new().connect_summit(self, $StartDescentCableWinch, $CableCar1)
 	_ensure_final_boss_arena_layout()
 	_ensure_descent_route_options()
 	preload("res://scripts/systems/AlpineExposure.gd").install(self)
@@ -95,6 +98,7 @@ func _setup_noncombat_interaction() -> void:
 		"name": "CrestCableWinch", "position": Course.CROWN_BELL - Vector2(415, 18),
 	}))
 	lever.z_index = 2
+	lever.interaction_radius = 82.0
 
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
@@ -585,6 +589,9 @@ func _ensure_final_boss_arena_layout() -> void:
 		Vector2(64.0, 488.0),
 		false
 	))
+	var frame := arena.get_node(_FINAL_EXIT_GATE_NAME + "/CrownArch") as Sprite2D
+	var foot := frame.global_position - Vector2.DOWN * 8
+	preload("res://scripts/systems/SnowContact.gd").drift(frame, Transform2D(0.0, foot), 206)
 	_add_final_boss_trigger(arena)
 
 func _make_final_boss_gate(
@@ -606,7 +613,14 @@ func _make_final_boss_gate(
 	body.add_child(collision)
 
 	const ART := preload("res://scripts/systems/AlpineStructures.gd")
-	var gate := ART.place(body, "Visual", ART.GRILLE, Vector2(0, size.y*0.5), Vector2(94, 244), Color("#a6b3c2"), -1)
+	# Both grilles sink into the same snow shelf. Leave the downhill
+	# arch standing when the king opens the road home.
+	var sill := Vector2(0, 320.0 - node_position.y)
+	var gate := ART.place(body, "Visual", ART.GRILLE, sill + Vector2.DOWN * 6,
+			Vector2(104, 219), Color("#a6b3c2"), -4)
+	if node_name == _FINAL_EXIT_GATE_NAME:
+		ART.place(body, "CrownArch", ART.LOCK_ARCH, sill + Vector2.DOWN * 8,
+				Vector2(212, 278), Color("#cbd3e4"), -3)
 	gate.visible = not start_disabled
 	return body
 
