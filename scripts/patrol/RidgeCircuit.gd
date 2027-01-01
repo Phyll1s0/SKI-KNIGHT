@@ -282,6 +282,9 @@ func _physics_process(delta: float) -> void:
 		if active.route.has("sluice"):
 			var half := camera.get_viewport_rect().size.y / (2.0 * camera.zoom.y)
 			camera.position = preload("res://scripts/patrol/SpillChain.gd").frame(at, camera.position, half)
+		if active.route.has("sleigh"):
+			var half := camera.get_viewport_rect().size.y / (2.0 * camera.zoom.y)
+			camera.position = preload("res://scripts/patrol/MoonSleigh.gd").frame(at, camera.position, half)
 		if active.route.has("chimes"):
 			var half := camera.get_viewport_rect().size.y / (2.0 * camera.zoom.y)
 			camera.position = active.get_node("SplitChimes").frame(at, camera.position, half)

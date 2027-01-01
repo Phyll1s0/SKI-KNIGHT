@@ -444,6 +444,20 @@ func save_rope_use(key: String) -> void:
 	_write_slot(data)
 
 
+# A ski camera can fire while the rider is in flight. Keep the pose
+# without banking an incidental hit, a pickup or a different camp.
+func save_ridge_album() -> void:
+	if GameManager.developer_mode_enabled or GameManager.death_retry_pending:
+		return
+	var data := _checkpoint()
+	if not data.get("story_log") is Dictionary:
+		return
+	data.story_log.ridge_album = StoryLogManager.ridge_album.pictures.duplicate(true)
+	if data.get("story_flags") is Dictionary:
+		StoryLogManager.ridge_album.write_lights(data.story_flags)
+	_write_slot(data)
+
+
 # Closing a book must not bank health, purchases or a new spawn point.
 func save_bookmark() -> void:
 	if GameManager.developer_mode_enabled:
