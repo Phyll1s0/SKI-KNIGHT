@@ -25,7 +25,10 @@ func _ready() -> void:
 	_refresh_player_presence.call_deferred()
 
 func _process(delta: float) -> void:
-	_recovery_feedback = maxf(0.0, _recovery_feedback - delta)
+	if GameManager.player_hp < GameManager.player_max_hp:
+		_recovery_feedback = 0.0
+	else:
+		_recovery_feedback = maxf(0.0, _recovery_feedback - delta)
 	if _cooldown_timer > 0.0:
 		_cooldown_timer = maxf(_cooldown_timer - delta, 0.0)
 		if is_zero_approx(_cooldown_timer):
@@ -59,13 +62,16 @@ func focus_penalty() -> float:
 	return 200.0 if _cooldown_timer > 0.0 or GameManager.player_hp >= GameManager.player_max_hp else 0.0
 
 func use_focused() -> void:
-	_try_use_supply()
-
-func _try_use_supply() -> void:
-	if _cooldown_timer > 0.0 or GameManager.player_hp >= GameManager.player_max_hp:
+	var rider := SceneManager.current_rider()
+	if not rider or not within_reach(rider, approach_radius()):
 		return
-	GameManager.player_hp = GameManager.player_max_hp
-	GameManager.hp_changed.emit(GameManager.player_hp, GameManager.player_max_hp)
+	rider.reach_for_keepsake(prop.global_position)
+	var roll := preload("res://scripts/effects/InHand.gd").new()
+	add_child(roll)
+	var pocket: Vector2 = prop.get_rect().position + prop.get_rect().size * Vector2(0.62, 0.47)
+	roll.medicine(rider, prop.to_global(pocket))
+	GameManager.heal(GameManager.player_max_hp)
+	SoundManager.play_clasp()
 	_cooldown_timer = maxf(cooldown_seconds, 0.0)
 	prop.set_depleted(_cooldown_timer > 0)
 	_recovery_feedback = 1.4 if show_notification else 0.0

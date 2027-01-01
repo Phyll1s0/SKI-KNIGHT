@@ -34,7 +34,7 @@ const TRAILS := {
 	"SnowyPeak": [
 		["PassDancer",Vector2(993,773),175],
 		["StepOracle",Vector2(1910,673),253],
-		["StairFalcon",Vector2(1555,724),184],
+		["StairFalcon",Vector2(1685,712),184],
 		["ArmoredIceBear1",Vector2(1580,294),540],
 		["SummitWorkshop/WorkshopWarden",Vector2(2545,-13960),183],
 	],

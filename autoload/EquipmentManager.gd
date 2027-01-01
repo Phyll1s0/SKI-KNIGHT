@@ -222,14 +222,13 @@ func refit(slot: Slot) -> bool:
 	var fee := refit_fee(slot)
 	if not can_refit(slot) or GameManager.gold < fee:
 		return false
-	if fee > 0:
-		GameManager.add_gold(-fee)
 	var rank := refit_rank(slot) + 1
+	var marks: Array[String] = [_refit_flag(slot, rank)]
 	if slot == Slot.SWORD:
-		GameManager.set_story_flag("spent_steel_%d" % rank)
-	GameManager.set_story_flag(_refit_flag(slot, rank))
+		marks.append("spent_steel_%d" % rank)
+	if not SaveSystem.purchase(fee, marks):
+		return false
 	equipment_changed.emit(slot, rank if slot == Slot.SWORD else equipment_level[slot])
-	SaveSystem.save()
 	return true
 
 func standing_cut() -> int:

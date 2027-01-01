@@ -39,7 +39,7 @@ func _init() -> void:
 			bend(Land.TUNNEL, FORK),
 			bend(Land.SLIP, GLIDE, true),
 			bend(Land.TROUGH, BRIDGE),
-			bend(Land.RUNOUT, DRUM),
+			bend(Land.BELL_GAP, DRUM),
 			bend(Land.MORAINE, CREST)
 		],
 		MAIN
@@ -91,7 +91,7 @@ func _init() -> void:
 			bend(Land.TUNNEL, DIVE),
 			bend(Land.TROUGH, BRIDGE),
 			bend(Land.NEEDLE, CARVE),
-			bend(Land.WEIR, GLIDE)
+			bend(Land.LEE_TERRACE, GLIDE)
 		],
 		MAIN
 	)
@@ -131,7 +131,7 @@ func _init() -> void:
 		Vector2(3, 2),
 		2,
 		[
-			bend(Land.BELL, HEADWIND),
+			bend(Land.WIND_PIPE, HEADWIND),
 			bend(Land.ICEFALL, CARVE, true),
 			bend(Land.DELTA, FORK),
 			bend(Land.SHELF, TORCH, true),
@@ -427,10 +427,10 @@ func _woven_shelter() -> void:
 	var spare_bed := reach("spare_bed", "旧毡窖", Vector2(0,6), 3, [
 		bend(Land.HUMP, TRESTLE), bend(Land.RUNOUT, SHEPHERD), bend(Land.FAN, SWITCHBACK)],true)
 	var fray_cliff := reach("fray_cliff", "流苏岩", Vector2(1,6), 4, [
-		bend(Land.HEADWALL, DIVE), bend(Land.BANK, FIELD_CLIMB), bend(Land.TWIN, HEADWIND), bend(Land.MORAINE, DRUM),
+		bend(Land.HEADWALL, DIVE), bend(Land.BANK, FIELD_CLIMB), bend(Land.TWIN, HEADWIND), bend(Land.LOOM_COL, DRUM),
 		bend(Land.WEIR, TRESTLE), bend(Land.KNEE, FIR), bend(Land.SPRING, RUSH)])
 	var knot_row := reach("knot_row", "百结廊", Vector2(2,6), 5, [
-		bend(Land.SERRATE, HEADWIND), bend(Land.SHELF, CREST), bend(Land.WAVE, TORCH),
+		bend(Land.SERRATE, HEADWIND), bend(Land.WIND_NOTCH, CREST), bend(Land.WAVE, TORCH),
 		bend(Land.WEIR, TRAVERSE), bend(Land.BANK, FIR), bend(Land.DELTA, STAMP)])
 	var camp_cloth := reach("camp_cloth", "缝雪营", Vector2(2,5), 0, [
 		bend(Land.DRUMLIN, GLIDE, true), bend(Land.ICEFALL, OVERLOOK), bend(Land.TUNNEL, HEADWIND),

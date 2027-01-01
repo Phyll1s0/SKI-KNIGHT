@@ -65,9 +65,9 @@ func update(rider: CharacterBody2D, dt: float) -> void:
 		queue_redraw()
 
 
-# A guard turns one incoming patrol contact into a banked edge. Holding
+# A guard turns one incoming contact into a banked edge. Holding
 # the brake before the encounter, facing away or crossing a boss cannot do it.
-func catch_patrol(rider: CharacterBody2D, at: Vector2) -> bool:
+func catch_impact(rider: CharacterBody2D, at: Vector2) -> bool:
 	var dx := at.x - rider.global_position.x
 	if brace <= 0.0 or rider._is_attacking or dx * rider._facing <= 0.0 or not Gifts.active(Gifts.WHEEL):
 		return false

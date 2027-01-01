@@ -129,7 +129,7 @@ func _init() -> void:
 		Vector2(3, 2),
 		0,
 		[
-			bend(Land.TUNNEL, TORCH),
+			bend(Land.COAL_CHUTE, TORCH),
 			bend(Land.SLIP, GLIDE),
 			bend(Land.DRUMLIN, BRIDGE, true),
 			bend(Land.DELTA, TORCH),
@@ -411,7 +411,7 @@ func _organ_stop() -> void:
 	var bass_court := reach("bass_court", "低簧堂", Vector2(-2,2), 9, [
 		bend(Land.TWIN, DRUM, true), bend(Land.TUNNEL, TORCH), bend(Land.BANK, BRIDGE), bend(Land.KNEE, DRUM), bend(Land.FAN, GUST)])
 	var stop_box := reach("stop_box", "哑管暗箱", Vector2(-2,3), 3, [
-		bend(Land.SADDLE, TORCH), bend(Land.WEIR, DIVE), bend(Land.SLIP, GLIDE, true), bend(Land.SHELF, TUNING), bend(Land.RUNOUT, TORCH)],true)
+		bend(Land.SADDLE, TORCH), bend(Land.WEIR, DIVE), bend(Land.SLIP, GLIDE, true), bend(Land.SHELF, TUNING), bend(Land.PIPE_ORGAN, TORCH)],true)
 	var prayer_reed := reach("prayer_reed", "祈声道", Vector2(-2,1), 0, [
 		bend(Land.NARROW, FIELD_BENCH), bend(Land.SHELF, TORCH), bend(Land.NEEDLE, HEADWIND), bend(Land.BANK, OVERLOOK),
 		bend(Land.DRUMLIN, FIR), bend(Land.TUNNEL, DRUM), bend(Land.WEIR, WINCH)])
@@ -525,7 +525,7 @@ func _bronze_eclipse() -> void:
 		bend(Land.KNEE, GLIDE, true), bend(Land.SPRING, TRAVERSE), bend(Land.TUNNEL, DRUM), bend(Land.HEADWALL, RUSH)])
 	var ore_petal := reach("ore_petal", "冻莲锻台", Vector2(1,-1), 7, [
 		bend(Land.BANK, TORCH), bend(Land.MEADOW, FIELD_BENCH), bend(Land.WAVE, CREST, true), bend(Land.TROUGH, TORCH),
-		bend(Land.RUNOUT, DROP), bend(Land.DRUMLIN, TRESTLE), bend(Land.TWIN, FIELD_CLIMB)])
+		bend(Land.RUNOUT, DROP), bend(Land.DRUMLIN, TRESTLE), bend(Land.LOTUS_CUP, FIELD_CLIMB)])
 	var iris_slit := reach("iris_slit", "铜瞳暗格", Vector2(1,-2), 2, [
 		bend(Land.WEIR, TORCH), bend(Land.TWIN, POSTS), bend(Land.BANK, SWITCHBACK), bend(Land.BELL, DRUM), bend(Land.FAN, TORCH, true)],true)
 	var vesper_dam := reach("vesper_dam", "暮水池", Vector2(2,-2), 3, [
@@ -543,7 +543,7 @@ func _bronze_eclipse() -> void:
 		Vector2(5710, 918), Vector2(5910, 945), Vector2(6100, 977)
 	]))
 	var sun_tapper := reach("sun_tapper", "守锣台", Vector2(4,-1), 9, [
-		bend(Land.DELTA, DRUM), bend(Land.SPRING, HEADWIND), bend(Land.ICEFALL, GLIDE, true), bend(Land.TUNNEL, TUNING), bend(Land.TWIN, FIELD_CLIMB)])
+		bend(Land.DELTA, DRUM), bend(Land.SPRING, HEADWIND), bend(Land.ICEFALL, GLIDE, true), bend(Land.TUNNEL, TUNING), bend(Land.HAMMER_FALL, FIELD_CLIMB)])
 	var eclipse_room := reach("eclipse_room", "黑日工坊", Vector2(3,-1), 8, [
 		bend(Land.HEADWALL, DIVE, true), bend(Land.BANK, TORCH), bend(Land.WEIR, WINCH), bend(Land.SHELF, DRUM), bend(Land.SLIP, GLIDE)])
 	var melt_nave := reach("melt_nave", "火轮中轴", Vector2(2,-1), 6, [

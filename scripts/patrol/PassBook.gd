@@ -74,13 +74,34 @@ const PREVIOUS_APPROACH := {
 }
 
 
-func _on_previous_approach(room: Dictionary, at: Vector2) -> bool:
-	if not PREVIOUS_APPROACH.has(room.id) or at.x < Land.PAD or at.x > Land.PAD + room.sections[0].length:
-		return false
-	var previous := PackedVector2Array([Vector2(Land.PAD, Land.LINE)])
-	Land.grade(previous, PREVIOUS_APPROACH[room.id], room.sections[0].west)
-	var above := Land.foot(previous, at.x).y - at.y
-	return above >= 20 and above < 80
+func _on_previous_grade(room: Dictionary, at: Vector2) -> bool:
+	for sill in room.get("old_sills", []):
+		if absf(at.x - sill.x) > sill.width:
+			continue
+		var gap := Land.foot(sill.surface, at.x).y - at.y
+		if gap >= 20 and gap < 80:
+			return true
+	for section: Dictionary in room.sections:
+		if at.x < section.start or at.x > section.start + section.length:
+			continue
+		var old: int = Land.PRIOR_GRADE.get(section.shape, -1)
+		if section.start == Land.PAD and PREVIOUS_APPROACH.has(room.id):
+			old = PREVIOUS_APPROACH[room.id]
+		if old < 0:
+			return false
+		var previous := PackedVector2Array([Vector2(section.start, Land.LINE)])
+		Land.grade(previous, old, section.west)
+		# In saves from the wet districts, the natural grade had already
+		# been cut into a shallow pool. Measure from its old floor, not
+		# from either the new strip or the uncut rock.
+		if section.act in [FIELD_CLIMB, FIELD_BENCH, FIELD_HOLLOW]:
+			var former := section.duplicate()
+			former.shape = old
+			former.strip = _surface_center(previous, former)
+			previous = District.sculpt(previous, former, District.terrain(room.id))
+		var above := Land.foot(previous, at.x).y - at.y
+		return above >= 20 and above < 80
+	return false
 
 
 # The vertical strata are save-stable. Only move an old berth if the snow
@@ -98,9 +119,14 @@ func settle_position(at: Vector2) -> Vector2:
 		var resized := former_widths.has(key)
 		if local.x >= 40 and local.x < room.width - 40:
 			var gap := Land.foot(room.ground, local.x).y - local.y
-			if gap >= 20 and (not resized or gap < 80):
-				return at
-			if gap >= 80:
+			if gap >= 20:
+				for cloth in room.get("ribbons", []):
+					if not preload("res://scripts/patrol/SilkFloor.gd").taut(cloth):
+						continue
+					var rail: PackedVector2Array = cloth.surface
+					var space := Land.foot(rail, local.x).y - local.y
+					if local.x >= rail[0].x and local.x <= rail[1].x and space >= 20 and space < 80:
+						return at
 				for deck in room.decks:
 					var edge: PackedVector2Array = deck.surface
 					if local.x < edge[0].x or local.x > edge[-1].x:
@@ -108,8 +134,28 @@ func settle_position(at: Vector2) -> Vector2:
 					var height := Land.foot(edge, local.x).y - local.y
 					if height >= 20 and height < 80:
 						return at
+				# A low shelf and the valley floor can both be within 80
+				# pixels. Check the old tread first if the new one would
+				# bury the skis. Only a receding bank can change x.
+				for deck in room.decks:
+					if not deck.has("former_surface"):
+						continue
+					var old: PackedVector2Array = deck.former_surface
+					if local.x < old[0].x or local.x > old[-1].x:
+						continue
+					var clearance := Land.foot(old, local.x).y - local.y
+					if clearance >= 20 and clearance < 80:
+						var bank: PackedVector2Array = deck.surface
+						var seat := local.x
+						if gap < 80 and (seat < bank[0].x or seat > bank[-1].x or Land.foot(bank, seat).y - local.y >= 20):
+							continue
+						if bank[0].x != old[0].x or bank[-1].x != old[-1].x:
+							seat = clampf(local.x, bank[0].x + 16, bank[-1].x - 16)
+						return room.origin + Land.foot(bank, seat) + Vector2.UP * 30
+				if gap < 80 or (not resized and not _on_previous_grade(room, local)):
+					return at
 		var x := local.x
-		if resized and not _on_previous_approach(room, local):
+		if resized and not _on_previous_grade(room, local):
 			x *= room.width / float(former_widths[key])
 		if resized or x < 40 or x >= room.width - 40:
 			x = clampf(x, 265.0, right(room))
@@ -175,6 +221,8 @@ func trail(id: String, label: String, station: Vector2, paint: int, bends: Array
 	for segment in sections:
 		if segment.act == WINCH:
 			path = _station_sill(path, segment.start + segment.length*(0.63 if segment.west else 0.37))
+		elif Land.WATER_SILLS.has(segment.shape):
+			segment.strip = segment.start + Land.WATER_SILLS[segment.shape]
 		elif segment.act in [FIELD_CLIMB, FIELD_BENCH, FIELD_HOLLOW, CORNICE_DRIFT]:
 			segment.strip = _surface_center(path, segment)
 			# The catch below a breakable shelf must stay below both lips.

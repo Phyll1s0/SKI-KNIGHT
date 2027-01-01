@@ -171,26 +171,35 @@ func _side() -> int:
 	return roundi((rider.global_position.x - global_position.x) / SPAN)
 
 
+# Until the lock releases each bell owns its separate reach.
+func approach_radius() -> float:
+	return 94.0 if not _opened and _unlatched() else 0.0
+
+
 func can_focus() -> bool:
 	if _opened or not is_instance_valid(rider) or not rider.is_on_floor() or rider.is_traversing_depth():
 		return false
-	if data.has("sentry") and not _unlatched():
+	var reach := approach_radius()
+	if reach > 0:
+		prompt_label.text = "开箱"
+		return within_reach(rider, reach)
+	if data.has("sentry"):
 		return false
 	var side := _side()
-	if side != 0 and (_unlatched() or not _bells.has(side)):
+	if side != 0 and not _bells.has(side):
 		return false
 	var at: Vector2 = global_position if side == 0 else _bells[side].global_position
 	var gap := rider.global_position - at
 	if absf(gap.x) > 90 or absf(gap.y + 25) > 42:
 		return false
-	prompt_label.text = ("读信" if not _unlatched() else "开箱") if side == 0 else ("大钟" if side < 0 else "小钟")
+	prompt_label.text = "读信" if side == 0 else ("大钟" if side < 0 else "小钟")
 	return true
 
 
 func use_focused() -> void:
 	if not can_focus():
 		return
-	var side := _side()
+	var side := 0 if _unlatched() else _side()
 	if side != 0:
 		rider.reach_for_keepsake(_bells[side].global_position, "fit")
 		_ring(side)

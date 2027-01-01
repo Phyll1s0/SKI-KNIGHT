@@ -49,7 +49,7 @@ static func lay(room: Dictionary) -> void:
 						13420,794, 13640,879]])
 		"short_rise":
 			_station(room, HOME, 19680, 21170, [
-				[19350,943, 19620,916, 19880,904, 20210,935],
+				[19212,920, 19350,943, 19620,916, 19880,904, 20210,935],
 				[20400,858, 20770,824, 21210,785, 21580,799, 22000,829, 22450,865]],
 				[19940,1035, 20280,1043, 20560,1020, 21010,976, 21580,981, 21900,997])
 		_:
@@ -139,6 +139,7 @@ func _mount(wing) -> void:
 		_settle()
 	else:
 		_park(_run[0], _start.x, _side)
+		preload("res://scripts/patrol/SleighLanyard.gd").hang(self, wing, _start)
 	_show_flame(1.0 if _home else 0.0)
 
 

@@ -160,6 +160,8 @@ var _current_anim_name: String:
 	get: return _visuals.current
 var _coyote_timer: float = 0.0
 var _jump_buffer_timer: float = 0.0
+# A buffered tap can be released before the frame it leaves a moving roof.
+var snow_takeoff := false
 var _tap_in_buffer := false
 var _hurt_control_timer: float = 0.0
 var _flinch_timer := 0.0
@@ -367,6 +369,18 @@ func _clear_edge() -> void:
 func trail_speed() -> float:
 	return max_ski_speed + (70.0 if wax_remaining > 0.0 else 0.0)
 
+func can_take_trail_action() -> bool:
+	return not _is_dead and GameManager.player_hp > 0 and not aboard_balloon and not is_traversing_depth() \
+			and _hurt_control_timer <= 0 and _stagger_timer <= 0 and not SceneManager.is_world_input_blocked()
+
+# A taut line or an updraft limits free fall. Landing damage uses height,
+# so retain the drop equivalent to the remaining downward speed.
+func ease_descent(limit: float) -> void:
+	if velocity.y <= limit:
+		return
+	velocity.y = limit
+	_airborne_peak_y = maxf(_airborne_peak_y, global_position.y - limit * limit / (2.0 * gravity))
+
 func warm_runners() -> void:
 	wax_remaining = 2.5
 	if not _brake_held and not _is_dead and _stagger_timer <= 0 and absf(velocity.x) > 95:
@@ -458,6 +472,7 @@ func _clear_draw_step() -> void:
 		_draw_step = Vector2.ZERO
 
 func _physics_process(delta: float) -> void:
+	snow_takeoff = false
 	_clear_draw_step()
 	wax_remaining = maxf(0.0, wax_remaining - delta)
 	if _is_dead or aboard_balloon:
@@ -536,6 +551,7 @@ func _physics_process(delta: float) -> void:
 			_handle_attack()
 		_handle_skill(delta)
 		_parcel_moves.glide(self, delta)
+	air_drift = 0.0
 	_fx.ribbon.visible = _is_attacking and attack_area.monitoring
 	if _fx.ribbon.visible:
 		_fx.ribbon.queue_redraw()
@@ -546,10 +562,20 @@ func _physics_process(delta: float) -> void:
 	if _station_brake:
 		floor_stop_on_slope = true
 	var travelling := was_on_floor and velocity.y >= 0.0
+	var start := global_position
+	var approach := velocity
+	var normal_snap := floor_snap_length
+	if travelling:
+		floor_snap_length = snow_contact.glide_snap(self, approach.x * delta)
 	move_and_slide()
+	floor_snap_length = normal_snap
+	if not was_on_floor and approach.y < 0.0 and get_slide_collision_count() > 0:
+		snow_contact.pass_under_shelf(self, start, approach)
 	floor_stop_on_slope = stop_before
 	if travelling and not is_on_floor() and velocity.y >= 0.0:
 		snow_contact.rejoin_shelf(self)
+	elif not was_on_floor and not is_on_floor() and velocity.y > 0.0:
+		snow_contact.land_on_shelf(self, approach.x)
 	var on_floor_now: bool = is_on_floor()
 	_update_fall_damage_state(was_on_floor, on_floor_now)
 	if _is_dead:
@@ -573,6 +599,11 @@ func _physics_process(delta: float) -> void:
 	if not is_physics_interpolated_and_enabled() and _camera.is_current():
 		_pose_origin = sprite.position
 		_draw_step = get_position_delta() * smoothstep(250.0, 465.0, absf(velocity.x))
+
+func echo_jump() -> void:
+	if is_on_floor() and can_take_trail_action() and Input.is_action_pressed("jump"):
+		_jump_buffer_timer = _JUMP_BUFFER_TIME
+		_tap_in_buffer = false
 
 func _update_action_buffers(delta: float, was_on_floor: bool) -> void:
 	if was_on_floor:
@@ -742,13 +773,14 @@ func _handle_movement(delta: float) -> void:
 		if input_dir != 0:
 			# Leaning forward sets a minimum steering speed; it must not
 			# multiply the speed carried off the lip again on every tick.
-			var carried := minf(absf(velocity.x), speed_limit)
+			var relative := velocity.x - air_drift
+			var carried := minf(absf(relative), speed_limit)
 			var air_target_speed := maxf(walk_speed * absf(input_dir), carried)
 			var air_steering := air_ctrl * EquipmentManager.steering_multiplier()
-			if velocity.x * input_dir < -20.0:
+			if relative * input_dir < -20.0:
 				air_steering += oath_turn_assist * 0.48
-			velocity.x = move_toward(
-				velocity.x,
+			velocity.x = air_drift + move_toward(
+				relative,
 				signf(input_dir) * air_target_speed,
 				air_steering * control_assist * delta
 			)
@@ -801,6 +833,7 @@ func _sync_held_brake() -> void:
 	_brake_started = false
 
 func _reset_ski_motion() -> void:
+	snow_takeoff = false
 	_station_brake = false
 	_clear_draw_step()
 	trail_imprint.reset()
@@ -809,6 +842,7 @@ func _reset_ski_motion() -> void:
 	_turn.clear()
 	_wind_foot = Vector2.INF
 	_wind_launch = Vector2.ZERO
+	air_drift = 0.0
 	_sync_held_brake()
 	_on_ice_surface = false
 	_climb_time = 0.0
@@ -1049,6 +1083,20 @@ const FULL_SPEED_IMPACT_BONUS := 8
 
 # Evaluate contact on the same physics snapshot as the overlap. The rider can
 # share a volume before reaching the same shelf or before an enemy reappears.
+func brace_impact(at: Vector2) -> bool:
+	if not can_take_trail_action() or not _parcel_moves.catch_impact(self, at):
+		return false
+	# Spend the press here. Carving must not consume the new edge on this tick.
+	_brake_started = false
+	_carving_dash_timer = 0.0
+	_edge_planted = true
+	edge_speed = maxf(edge_speed, max_ski_speed * 0.75)
+	edge_time = edge_window()
+	_spawn_snow_spray(0.72, true)
+	SoundManager.play_ice_strike()
+	return true
+
+
 func _check_patrol_contacts() -> void:
 	for body in $RiderContact.get_overlapping_bodies():
 		if not is_instance_valid(body) or _contacted_patrols.has(body) or not body.is_in_group("enemy"):
@@ -1067,15 +1115,7 @@ func _check_patrol_contacts() -> void:
 		if not CONTACT_RULES.share_lane(self, body):
 			continue
 		_contacted_patrols[body] = true
-		if _parcel_moves.catch_patrol(self, body.global_position):
-			# Spend the press here. Carving must not consume the new edge on this tick.
-			_brake_started = false
-			_carving_dash_timer = 0.0
-			_edge_planted = true
-			edge_speed = maxf(edge_speed, max_ski_speed * 0.75)
-			edge_time = edge_window()
-			_spawn_snow_spray(0.72, true)
-			SoundManager.play_ice_strike()
+		if brace_impact(body.global_position):
 			return
 		var speed := smoothstep(walk_speed, max_ski_speed, absf(velocity.x))
 		var damage := PATROL_IMPACT + 2 * GameManager.evolution_count + roundi(FULL_SPEED_IMPACT_BONUS * speed)
@@ -1136,6 +1176,9 @@ func _handle_body_collision() -> void:
 var _double_jump_used: bool = false
 # One grounded launch can meet a wind lip a few steps later. Keep its
 # support and impulse even when both edges of a short tap arrived together.
+# Air steering is relative to a moving launch surface. The carrier
+# renews this drift each step while the rider is still in its slipstream.
+var air_drift := 0.0
 var _wind_foot := Vector2.INF
 var _wind_launch := Vector2.ZERO
 
@@ -1174,6 +1217,7 @@ func _handle_jump() -> void:
 	if _jump_buffer_timer > 0.0:
 		var blade_step := false
 		if is_on_floor() or _coyote_timer > 0.0:
+			snow_takeoff = is_on_floor()
 			_spring_jump = _spring_from_edge()
 			velocity.y = jump_force
 			if is_on_floor() and not _spring_jump and _parcel_moves.skip_water(self):

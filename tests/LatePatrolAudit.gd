@@ -5,7 +5,7 @@ extends "res://tests/SkiTraversalAudit.gd"
 const RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const PLACES := {
 	"CrestFalcon": ["SnowyPeak", Vector2(1940,326)],
-	"StairFalcon": ["SnowyPeak", Vector2(1555,724)],
+	"StairFalcon": ["SnowyPeak", Vector2(1685,712)],
 	"FlumeScout": ["GlacierMaze", Vector2(2080,531)],
 	"PassScout": ["GlacierMaze", Vector2(7420,513)],
 	"CrystalShell": ["IceCave", Vector2(1785,973)],
@@ -403,7 +403,7 @@ func _shelves() -> void:
 	_expect(guard != null and foe != null, "patrol pair respawned")
 	if guard != null and foe != null:
 		_expect(guard.position.y < 435 and guard.is_on_floor(), "respawns on runtime shelf")
-		_expect(foe.position.distance_to(Vector2(1650, 584)) < 36, "airborne respawn")
+		_expect(foe.position.distance_to(Vector2(1786, 584)) < 36, "airborne respawn")
 		_expect(foe.max_hp == patrol_hp and guard.max_hp == guard_hp, "no double scaling")
 		_expect(foe.approach_range == 184.0 and foe.reads_speed, "preserves the shorter summit approach")
 		rider.travel_rescue_passage(Vector2(1310, 410))

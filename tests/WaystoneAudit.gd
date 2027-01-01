@@ -345,7 +345,7 @@ func _drive(id: String, bench) -> void:
 	var rest := meter.gear.rotation
 	meter.touch()
 	meter._process(0.12)
-	_check((water or meter.socket.visible) and not meter.running and not is_equal_approx(rest, meter.gear.rotation), id + " stuck")
+	_check((water or meter.socket.visible != meter.carries_tool()) and not meter.running and not is_equal_approx(rest, meter.gear.rotation), id + " stuck")
 	meter._process(0.8)
 	_check(is_equal_approx(rest, meter.gear.rotation), id + " returns to rest")
 	if water:
@@ -357,9 +357,9 @@ func _drive(id: String, bench) -> void:
 	var fitting := meter.gear.rotation
 	_check((water or meter.socket.visible) and not is_equal_approx(fitting, rest), id + " insertion")
 	meter._process(0.27)
-	_check((water or not meter.socket.visible) and not is_equal_approx(meter.gear.rotation, fitting), id + " active")
+	_check((water or meter.socket.visible == meter.carries_tool()) and not is_equal_approx(meter.gear.rotation, fitting), id + " active")
 	meter.refresh(false, false)
-	_check((water or meter.socket.visible) and is_equal_approx(meter.gear.rotation, rest), id + " reset")
+	_check((water or meter.socket.visible != meter.carries_tool()) and is_equal_approx(meter.gear.rotation, rest), id + " reset")
 
 
 func _sled(bench) -> void:

@@ -94,9 +94,7 @@ func _count(source: Dictionary, keys: Array) -> int:
 
 func measure(data: Dictionary) -> Dictionary:
 	# Backfill is permanent. Accept the same switches as Continue, including old 0/1 saves.
-	var flags := SaveSystem.saved_flags(data.get("story_flags"))
-	for key in SaveSystem.legacy_keeper_flags(data):
-		flags[key] = true
+	var flags := SaveSystem.checkpoint_flags(data)
 	var entries := _dict(_dict(data.get("story_log")).get("entries"))
 	var found := _dict(data.get("discovered_rooms"))
 	var equipment := _dict(data.get("equipment_progress"))
@@ -134,7 +132,7 @@ func measure(data: Dictionary) -> Dictionary:
 		"oaths": Vector2i(oath_count, SnowOathManager.OATH_ORDER.size()),
 		"gear": Vector2i(equipped, GEAR.size()),
 		"refits": Vector2i(upgraded, upgrades),
-		"skills": Vector2i(_count(SaveSystem.saved_flags(data.get("skills")), SKILLS), SKILLS.size()),
+		"skills": Vector2i(_count(SaveSystem.checkpoint_skills(data, flags), SKILLS), SKILLS.size()),
 		"home": Vector2i(int(cleared), 1),
 		"compasses": Vector2i(_count(flags, COMPASSES), COMPASSES.size()),
 		"excursions": Vector2i(_count(flags, Mountain.INSCRIPTIONS.keys()), Mountain.INSCRIPTIONS.size()),

@@ -108,6 +108,8 @@ func _ready() -> void:
 	setup_map_rooms(defs)
 	super._ready()
 	_crosswind()
+	if not north:
+		preload("res://scripts/systems/PawTrail.gd").pass_snow(self)
 	_refresh_room_membership()
 	var cam := _player.get_node("Camera2D") as Camera2D
 	cam.reset_smoothing()

@@ -41,7 +41,7 @@ func _draw_street(street: Node2D) -> void:
 	# Let the swept road cover the bottoms of the drifts. Leave the door,
 	# the two sets of steps and the bell wire clear.
 	var snow := snow_color()
-	street.draw_texture_rect_region(DRIFTS, Rect2(-1360, surface[0].y - 47, 420, 53), BANK, snow)
+	street.draw_texture_rect_region(DRIFTS, Rect2(-1360, surface[0].y - 39, 324, 45), BANK, snow)
 	for i in range(2, surface.size() - 2):
 		var edge := surface[i + 1] - surface[i]
 		street.draw_set_transform(surface[i], edge.angle())

@@ -57,15 +57,16 @@ func collect(map: Node, definitions: Array[Dictionary]) -> void:
 				if not crossed.is_empty():
 					_register_car(crossed, origin, destination, body.activation_flag, body)
 			else:
-				_record(track[0], track[1], true)
+				for leg in range(1, track.size()):
+					_record(track[leg - 1], track[leg], true)
 			cabins.append(body)
 			continue
-		var fragile := body.is_in_group("fracture_ice")
+		var changing_ice := body.is_in_group("fracture_ice") or body.is_in_group("growing_ice")
 		for col in body.get_children():
 			var vertices := PackedVector2Array()
 			if col is CollisionPolygon2D and not col.disabled:
 				vertices = col.polygon
-			elif col is CollisionShape2D and (not col.disabled or fragile):
+			elif col is CollisionShape2D and (not col.disabled or changing_ice):
 				# A one-way stop acts sideways. Its upper edge cannot carry skis,
 				# even before the timber drops out of the way.
 				if not rooms.is_empty() and col.one_way_collision and is_zero_approx(col.global_transform.y.y):
@@ -78,7 +79,7 @@ func collect(map: Node, definitions: Array[Dictionary]) -> void:
 			if vertices.size() < 3:
 				continue
 			vertices = col.global_transform * vertices
-			var solid: bool = not rooms.is_empty() and not col.one_way_collision and not fragile \
+			var solid: bool = not rooms.is_empty() and not col.one_way_collision and not changing_ice \
 					and (col is CollisionShape2D or col.build_mode == CollisionPolygon2D.BUILD_SOLIDS)
 			var area := 0.0
 			for i in vertices.size():
@@ -95,10 +96,10 @@ func collect(map: Node, definitions: Array[Dictionary]) -> void:
 					var depths := Vector2.ZERO
 					if measure_relief:
 						depths = Vector2(_depth_at(vertices, i, 0.01), _depth_at(vertices, i, 0.99))
-					if not rooms.is_empty() and is_zero_approx(d.y) and not fragile:
+					if not rooms.is_empty() and is_zero_approx(d.y) and not changing_ice:
 						levels.append([a, b, depths])
 					else:
-						_record(a, b, false, depths, col if fragile else null)
+						_record(a, b, false, depths, col if changing_ice else null)
 	for spans in bases.values():
 		spans.sort_custom(func(a, b): return a.x < b.x)
 	for level in levels:
@@ -142,6 +143,14 @@ func add_ice_span(id: String, shape: CollisionShape2D, a: Vector2, b: Vector2) -
 	_track_ice(id, line, shape)
 
 
+# Keep a single segment for a rocking span. Its ends turn about the
+# axle in the field, including when the rider is standing still.
+func add_rocker(id: String, shape: CollisionShape2D, half: float) -> void:
+	var pivot := shape.get_parent() as Node2D
+	add_ice_span(id, shape, pivot.to_global(Vector2.LEFT * half), pivot.to_global(Vector2.RIGHT * half))
+	_ice[id][-1].half = half
+
+
 func _track_ice(id: String, line: Array, shape: CollisionShape2D) -> void:
 	if not _ice.has(id):
 		_ice[id] = []
@@ -159,6 +168,15 @@ func floor_runs(id: String) -> Array:
 	for pane in _ice[id]:
 		# The ferry replaces its west pane with a solid plank on the same line.
 		var open: bool = is_instance_valid(pane.shape) and pane.shape.disabled
+		if pane.has("half"):
+			open = not is_instance_valid(pane.shape) or open
+			if not open:
+				var pivot := pane.shape.get_parent() as Node2D
+				var start := pivot.to_global(Vector2.LEFT * pane.half)
+				if start != pane.line[0]:
+					pane.line[0] = start
+					pane.line[1] = pivot.to_global(Vector2.RIGHT * pane.half)
+					_ink.erase(id)
 		if open == pane.open:
 			continue
 		pane.open = open

@@ -17,7 +17,8 @@ func _run() -> void:
 		var book: Book = load("res://scripts/patrol/%sBook.gd" % Journey.BOOKS[area]).new()
 		for room in book.routes.values():
 			for stop in room.stops:
-				if stop.flag not in Pack.INSTALLED.values():
+				var tool := Pack.Relics.gauge_for(stop.flag)
+				if tool.is_empty() and stop.flag not in Pack.INSTALLED.values():
 					continue
 				_hold([])
 				SaveSystem.apply_progress(clean.duplicate(true))
@@ -47,7 +48,7 @@ func _run() -> void:
 				rider.travel_rescue_passage(foot + Vector2.UP * 29)
 				await _frames(12)
 				GameManager.chart_ground(map.scene_file_path, room.id, rider.global_position)
-				await _check_receiver(map, room.id, stop.needs, foot)
+				await _check_receiver(map, room.id, stop.needs if tool.is_empty() else tool, foot)
 
 	_hold([])
 	for area in ["TestMap", "GlacierMaze"]:
@@ -79,7 +80,7 @@ func _run() -> void:
 				await _frames(15)
 				await _check_receiver(map, id, mark.part, mark.pos)
 		_hold([])
-	_expect(visited.size() == Pack.INSTALLED.size(), "missing pack destinations")
+	_expect(visited.size() == Pack.INSTALLED.size() + 2 * Pack.Relics.GAUGES.size(), "missing pack destinations")
 	for failure in failures:
 		push_error(failure)
 	if failures.is_empty():
@@ -92,11 +93,12 @@ func _check_receiver(map, room: String, part: String, foot: Vector2) -> void:
 	var sheet = mini._prints
 	var scene: String = map.scene_file_path
 	var matches: Array = sheet._sites.get(room, []).filter(func(row): return row.get("part", "") == part)
-	_expect(matches.size() == 1 and not visited.has(part), part + " one receiving point")
+	_expect(matches.size() == 1, part + " one receiving point per slope")
 	if matches.size() != 1:
 		return
 	var mark: Dictionary = matches[0]
-	visited[part] = true
+	_expect(not visited.has(mark.stamp), part + " separate visit " + room)
+	visited[mark.stamp] = true
 	_expect(room == GameManager.current_room_id and foot.distance_to(mark.pos) < 0.1, room + " location")
 	_expect(sheet.known(room).is_empty(), part + " no cargo")
 	GameManager.sighted_places[scene] = {}
@@ -109,6 +111,11 @@ func _check_receiver(map, room: String, part: String, foot: Vector2) -> void:
 		sheet.encounter(map, room)
 	_expect(GameManager.sighted_places[scene].has(mark.stamp), room + " actual visit")
 	GameManager.set_story_flag(part)
+	if mark.has("requires"):
+		_expect(sheet.known(room).is_empty(), room + " not measured yet")
+		GameManager.set_story_flag(mark.requires)
+	if part in Pack.Relics.GAUGES:
+		_expect(map.book.routes[room].name in Pack.contents()[part].text, room + " address after discovery")
 	_expect(sheet.known(room).size() == 1 and sheet.center(room).is_equal_approx(foot), room + " in reach")
 	_expect(part in Pack.contents(), part + " still packed")
 	var full: FullMap = mini.full_map
@@ -130,15 +137,39 @@ func _check_receiver(map, room: String, part: String, foot: Vector2) -> void:
 	full.close_map()
 	var saved := SaveSystem.capture_progress().duplicate(true)
 	var bench = map.active.get_node(mark.node) if map.has_method("survey_routes") else null
-	if bench and bench.fitting and bench.data.kind != "sled":
+	var test_only: bool = mark.flag != Pack.INSTALLED[part]
+	if part in Pack.Relics.GAUGES:
+		await _measure(bench, part, test_only)
+	elif bench and bench.fitting and bench.data.kind != "sled":
 		await _install(bench, part)
 	else:
 		GameManager.set_story_flag(mark.flag)
-	_expect(sheet.known(room).is_empty() and part not in Pack.contents(), part + " fitted")
+	_expect(sheet.known(room).is_empty() and (part in Pack.contents()) == test_only, part + " trip stage")
 	SaveSystem.apply_progress(saved)
 	_expect(sheet.known(room).size() == 1, room + " stamp restored")
 	GameManager.set_story_flag(mark.flag)
 	await _frames(3)
+
+
+func _measure(bench, part: String, testing: bool) -> void:
+	var piece: Sprite2D = bench.fitting if testing else bench.main.socket
+	_expect(not piece.visible, part + " in pack before use")
+	await _tap(KEY_F)
+	var saved: Dictionary = SaveSystem.read_slot(1).story_flags
+	_expect(saved.get(bench.data.flag, false), part + " committed on press")
+	_expect((part in Pack.contents()) == testing, part + " remains until final installation")
+	var held := false
+	var reached := false
+	for tick in 56:
+		var grip: Vector2 = rider.work_grip("fit")
+		if piece.visible and grip.is_finite() and piece.global_position.distance_to(grip) < 7.0:
+			held = true
+		var at: Vector2 = bench.socket if testing else bench.main._seat()
+		if piece.visible and piece.position.distance_to(at) < 7.0:
+			reached = true
+		await _frames(1)
+	_expect(held and reached, part + " transfer by hand at " + bench.data.flag)
+	_expect(piece.visible != testing, part + " only the drive keeps it")
 
 
 func _install(bench, part: String) -> void:

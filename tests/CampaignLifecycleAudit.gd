@@ -199,6 +199,9 @@ func _run() -> void:
 	_expect(chart.full_map.is_open() and get_tree().paused, "the summit survey owns its pause")
 	chart._stow_for_victory()
 	_expect(not chart.full_map.is_open() and not get_tree().paused, "the survey releases its pause before victory")
+	var exit_block := SaveSystem.SAVE_PATH + ".pending"
+	var before_finish := SaveSystem.read_slot(1)
+	_expect(DirAccess.make_dir_absolute(exit_block) == OK, "interrupt the finish-line save")
 	peak.get_node("Player").travel_rescue_passage(peak.get_node("PortalExit").position)
 	for frame in 60:
 		if get_tree().has_group("victory_sequence"):
@@ -223,7 +226,21 @@ func _run() -> void:
 			"crossing the actual finish opens victory with the epilogue selected")
 	_expect(GameManager.respawn_scene == VILLAGE and GameManager.has_story_flag("descent_homecoming_complete"),
 			"victory saves homecoming before the menu choice")
-	overlay.get_node("VBox/MenuBtn").pressed.emit()
+	var back: Button = overlay.get_node("VBox/MenuBtn")
+	var caption := back.text
+	var purse := GameManager.gold
+	GameManager.gold += 17
+	back.pressed.emit()
+	back.pressed.emit()
+	_expect(get_tree().paused and not SceneManager.is_transitioning() and back.has_focus()
+		and back.text != caption and not SaveSystem._retry.is_stopped() and SaveSystem.read_slot(1) == before_finish,
+		"an interrupted finish must stay out of the picker with its retry still scheduled")
+	_expect(DirAccess.remove_absolute(exit_block) == OK, "allow the finish to be recorded")
+	back.pressed.emit()
+	var arrival := SaveSystem.read_slot(1)
+	_expect(back.text == caption and arrival.respawn_scene == VILLAGE and arrival.gold == purse
+		and arrival.story_flags.get("descent_homecoming_complete") and SaveSystem._pending.is_empty(),
+		"retry the finish exactly as it was before opening the menu")
 	await _frames(90)
 	if not _at(MENU): return
 	menu = get_tree().current_scene

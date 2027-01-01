@@ -228,7 +228,7 @@ func _init() -> void:
 			bend(Land.KNEE, POSTS),
 			bend(Land.DELTA, HEADWIND),
 			bend(Land.FAN, SHEPHERD),
-			bend(Land.ICEFALL, GLIDE)
+			bend(Land.MOON_INLET, GLIDE)
 		],
 		MAIN
 	)
@@ -385,6 +385,7 @@ func _init() -> void:
 
 	run_home("flag_fall", "旧旗雪脊", Vector2(5.29, 4.84), "old_summit", "old_mark", "pale_caldera", 6,
 		[bend(Land.MORAINE, CREST), bend(Land.WAVE, POSTS)])
+	preload("res://scripts/patrol/VillageSignal.gd").frame(routes.flag_fall, flag_positions(routes.flag_fall, 1))
 	staff_paths(["MirrorSkater", "GaleFalcon"])
 	fit_side_bells()
 
@@ -552,7 +553,7 @@ func _old_summit() -> void:
 		bend(Land.BEND, CREST), bend(Land.BOWL, TRAVERSE, true),
 		bend(Land.BANK, HEADWIND), bend(Land.NEEDLE, CORNICE_DRIFT), bend(Land.FAN, RUSH)])
 	var split_bark := reach("split_bark", "风倒栈", Vector2(5,2), 2, [
-		bend(Land.HEADWALL, RUSH), bend(Land.NARROW, SHEPHERD), bend(Land.LEE_BANK, TRAVERSE),
+		bend(Land.HEADWALL, RUSH), bend(Land.FORKED_SPUR, SHEPHERD), bend(Land.LEE_BANK, TRAVERSE),
 		bend(Land.SLIP, DIVE), bend(Land.MEADOW, FIELD_CLIMB), bend(Land.WEIR, FLUE)])
 	var last_banner := reach("last_banner", "上弦旗", Vector2(5,3), 1, [
 		bend(Land.BANK, FIR, true), bend(Land.ICEFALL, FIELD_CLIMB), bend(Land.WAVE, HEADWIND),
@@ -575,15 +576,15 @@ func _old_summit() -> void:
 	link(old_mark, fire_slope, 0, 3, "", "", "high_flag")
 	link(last_banner, moss_gate, 4, 2, "", "", "near_flag")
 	link(old_mark, red_angle, 2, 2, "", "", "grey_step")
-	leap(flag_base,3,"rise_one")
+	leap(flag_base, 3, "rise_one", 274, 0, 0)
 	channel(red_angle,2,"rise_one")
 	signal_run(fire_slope,2,"cross_slope",338)
 	power(fire_slope,5,"cross_slope")
 	relay(long_gaze,4,"petal",Objects.LETTERS,"取拓片",{"take":true,"story":Letters.TEXT.petal})
 	long_gaze.stops.back().label = "石缝里的花"
-	leap(blue_rise,1,"rise_two")
+	leap(blue_rise, 1, "rise_two", 418, 32, -36)
 	channel(split_bark,5,"rise_two")
-	leap(last_banner,3,"rise_three")
+	leap(last_banner, 3, "rise_three", 462, -16, 46)
 	# The three outer peaks share a breakable lip. Only the fixed snow goes
 	# into the survey: the hollow underneath stays part of the original run.
 	_overhang(long_gaze, [Vector2(14540, 815), Vector2(14750, 815), Vector2(14990, 846)], -282)
@@ -612,7 +613,7 @@ func _earthshine() -> void:
 		"drift_quiet": 23550, "rim_light": 24550
 	})
 	var return_glow := reach("return_glow", "地照夹室", Vector2(1,0), 8, [
-		bend(Land.SWITCH, GLIDE, true), bend(Land.SHELF, SHEPHERD), bend(Land.FAN, OVERLOOK), bend(Land.WEIR, FLUE), bend(Land.DRUMLIN, RUSH)],true)
+		bend(Land.SWITCH, GLIDE, true), bend(Land.SHELF, SHEPHERD), bend(Land.FAN, OVERLOOK), bend(Land.WEIR, FLUE), bend(Land.DARK_LIMB, RUSH)],true)
 	var copper_arc := reach("copper_arc", "黄道弧", Vector2(1,-1), 10, [
 		bend(Land.CROWN, TORCH), bend(Land.SLIP, CARVE, true), bend(Land.DELTA, SWITCHBACK)])
 	var silver_claw := reach("silver_claw", "银爪岬", Vector2(1,-2), 1, [
@@ -651,12 +652,12 @@ func _earthshine() -> void:
 	link(earthrise, copper_arc, 1, 2, "", "", "rim_home")
 	relay(return_glow,2,"moon_dust",Objects.SPYGLASS,"取镜",{"take":true})
 	stop(silver_claw,1,"patrol","rim_sentry","",{"actor":"GaleFalcon","at":0.385})
-	leap(rim_light,2,"night_vault")
+	leap(rim_light, 2, "night_vault", 554, 19, 19)
 	power(rim_light,5,"night_vault")
 	relay(lens_cell,3,"polar_film",Objects.PRISM,"取镜",{"take":true})
 	relay(white_bow,2,"sky_east",Objects.SCOPE,"对焦",{"glass":Objects.SUN,"needs":"moon_dust","hint":"镜面太晃眼了。"})
 	relay(snow_glass,3,"sky_west",Objects.SCOPE,"合光",{"glass":Objects.PRISM,"turn":true,"needs":"polar_film","hint":"只漏进一线光。"})
-	leap(crossing_ears,3,"night_arc")
+	leap(crossing_ears, 3, "night_arc", 350, -42, 46)
 	signal_run(crossing_ears,6,"night_lap",413)
 	reward(earthrise,4,Objects.MOON,"留影","白夜里的一盏灯","极光褪得最淡的那一瞬，山脚雪原里亮起了一点微黄的灯火。\n「若你先滑回村，替后面还在路上的人留一盏灯——哪怕只剩一盏。」",["sky_east","sky_west","night_arc","night_lap"],"镜里的月亮还有重影。")
 	channel(earthrise,5,"earthshine")

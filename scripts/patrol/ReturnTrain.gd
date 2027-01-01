@@ -3,6 +3,7 @@ extends "res://scripts/systems/InteractionTarget.gd"
 const Land := preload("res://scripts/patrol/Relief.gd")
 const Platform := preload("res://scripts/patrol/ReturnPlatform.gd")
 const Coach := preload("res://scripts/patrol/ReturnCoach.gd")
+const Express := preload("res://scripts/patrol/MailTrain.gd")
 const FARE := 6
 # One snow bench along each excursion, off the timed signals, patrols and
 # free links. The sidings don't create chart exits or change any door.
@@ -68,6 +69,10 @@ func can_focus() -> bool:
 		and within_reach(_rider, 103.0)
 
 
+static func price() -> int:
+	return maxi(0, FARE - Express.rebate())
+
+
 func _unavailable() -> String:
 	# This is an early way out, not an award. A discovered room alone
 	# does not prove a visit to the first platform.
@@ -75,8 +80,9 @@ func _unavailable() -> String:
 	if not GameManager.chart_has_room(scene, _home.id) \
 			or not GameManager.chart_shows(scene, _home.id, _home.origin + _home.return_train):
 		return "尚未到过起点站"
-	if GameManager.gold < FARE:
-		return "还差 %d 金" % (FARE - GameManager.gold)
+	var cost := price()
+	if GameManager.gold < cost:
+		return "还差 %d 金" % (cost - GameManager.gold)
 	return ""
 
 
@@ -93,7 +99,7 @@ func use_focused() -> void:
 		return
 	_quote(false)
 	var target: Vector2 = _home.origin + _home.return_train + Vector2.UP * 26.5
-	_coach.fare = FARE
+	_coach.fare = price()
 	_rider.enter_depth_passage(global_position, target, _coach)
 
 
@@ -105,10 +111,12 @@ func _quote(open: bool) -> void:
 
 
 func _caption() -> void:
+	var cost := price()
+	var fare := "免票" if cost == 0 else "%d 金" % cost
 	if _quoted:
-		prompt_label.text = "回%s · %d 金　%s 取消" % [_home.name, FARE, KeybindManager.get_prompt_text("ui_cancel")]
+		prompt_label.text = "回%s · %s　%s 取消" % [_home.name, fare, KeybindManager.get_prompt_text("ui_cancel")]
 	else:
-		prompt_label.text = "返程列车 · %d 金" % FARE
+		prompt_label.text = "返程列车 · " + fare
 
 
 func _physics_process(_dt: float) -> void:

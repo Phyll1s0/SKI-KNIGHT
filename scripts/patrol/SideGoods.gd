@@ -156,6 +156,10 @@ class TrailReply extends "res://scripts/systems/InteractionTarget.gd":
 		if absf(rider.velocity.x) > 100.0 or rider.is_traversing_depth() or fixture.can_focus():
 			return false
 		var gap := rider.global_position - global_position
+		# Reading the main piece can remove its prompt. Do not immediately
+		# hand the same position (and a second tap) to the new reply.
+		if absf(gap.x) + 18.0 > absf(fixture.global_position.x - rider.global_position.x):
+			return false
 		return absf(gap.x) <= 70 and absf(gap.y + 25) <= 39 and within_reach(rider, 85.0)
 
 	func focus_penalty() -> float:
@@ -224,32 +228,55 @@ class TrailReply extends "res://scripts/systems/InteractionTarget.gd":
 				draw_line(cuff + Vector2.LEFT * 6, cuff + Vector2.RIGHT * 6, PAPER, 3.0, true)
 
 	func _seal() -> void:
-		var y := -24.0 if fixture.data.flag == pair.letter else -38.0
-		draw_line(Vector2(-6, y - 13), Vector2(0, y), INK, 2, true)
-		draw_rect(Rect2(-14, y - 6, 30, 16), INK)
-		draw_rect(Rect2(-13, y - 5, 28, 14), GOLD)
+		if not found and not worked:
+			return
+		# Leather is left bare until a real seal or stamp is attached.
+		var y := -21.0 if fixture.data.flag == pair.letter else -38.0
+		draw_set_transform(Vector2(0, y), -0.18 if not worked else 0.08)
+		var link := PackedVector2Array([Vector2(-9, -11), Vector2(-7, -14),
+				Vector2(-3, -12), Vector2(-6, -4)])
+		draw_polyline(link, INK, 2.8, true)
+		draw_polyline(link, GOLD, 1.4, true)
 		if worked:
+			var plate := PackedVector2Array([Vector2(-11,-1), Vector2(-6,-6), Vector2(14,-6),
+					Vector2(14,5), Vector2(-6,5), Vector2(-11,1)])
+			draw_polygon(plate, PackedColorArray([Color("#925331"), Color("#c78448"), PAPER,
+					Color("#a55b23"), GOLD, Color("#7d482a")]))
+			plate.append(plate[0])
+			draw_polyline(plate, INK, 1.5, true)
 			for j in 3:
-				draw_circle(Vector2(1 + j * 5, y + 1), 1.65, INK, true, -1, true)
+				var stamp := Vector2(2 + j * 4.4, -1)
+				draw_circle(stamp + Vector2.DOWN, 1.55, PAPER, true, -1, true)
+				draw_circle(stamp, 1.55, INK, true, -1, true)
 		if found:
-			var wax := Vector2(-8, y + 4)
-			draw_circle(wax, 8, INK, true, -1, true)
-			draw_circle(wax, 7, THREAD, true, -1, true)
+			var wax := Vector2(-6, 1)
+			draw_circle(wax, 7.5, INK, true, -1, true)
+			draw_circle(wax + Vector2.UP, 6.8, THREAD, true, -1, true)
+			draw_arc(wax + Vector2.UP, 4.8, -PI, 0.25, 10, Color("#ff9761"), 1.0, true)
 			for j in 3:
-				var a := wax + Vector2(-4, j * 2)
-				draw_line(a, a + Vector2(7, -4), PAPER, 1.1, true)
+				var a := wax + Vector2(-3, j * 1.9 - 1.8)
+				draw_line(a, a + Vector2(5, -2.8), PAPER, 0.9, true)
+		draw_set_transform(Vector2.ZERO)
 
 	func _sight() -> void:
-		var pane := Vector2(-13, -17)
-		draw_rect(Rect2(pane - Vector2(10, 9), Vector2(20, 18)), INK)
-		for i in 4:
-			var corner := pane + Vector2(-8 + (i % 2) * 9, -7 + (i >> 1) * 8)
-			draw_rect(Rect2(corner, Vector2(7, 6)), LIGHT if worked else Color("#628499"))
+		if not found and not worked:
+			return
+		var pane := Vector2(-12, -17)
+		draw_circle(pane, 8.8, INK, true, -1, true)
+		draw_circle(pane, 7.8, GOLD, true, -1, true)
+		draw_circle(pane, 6.7, Color("#173656"), true, -1, true)
+		if worked:
+			const Glow := preload("res://scripts/effects/ReflectedLight.gd")
+			Glow.glow(self, pane, Vector2.ONE * 22, Color("#ffcc74a4"))
+			for i in 4:
+				var corner := pane + Vector2(-4 + (i % 2) * 4.5, -4 + (i >> 1) * 4.5)
+				draw_rect(Rect2(corner, Vector2(3.5, 3.5)), LIGHT)
 		if found:
-			var tip := pane + Vector2(9, -4)
 			var pin := Vector2(15, -36)
-			draw_line(pin, tip, INK, 5, true)
-			draw_line(pin, tip, GOLD, 2.5, true)
-			draw_circle(pin, 3.5, GOLD, true, -1, true)
+			var tip := pane + Vector2(6, -4)
+			draw_line(pin, tip, INK, 3.8, true)
+			draw_line(pin, tip, GOLD, 1.7, true)
+			draw_circle(pin, 3.5, INK, true, -1, true)
+			draw_circle(pin, 2.5, GOLD, true, -1, true)
 			if worked:
-				_star(tip, 6.5, LIGHT)
+				_star(tip, 5.0, LIGHT)

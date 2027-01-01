@@ -9,6 +9,11 @@ const Goods := preload("res://scripts/patrol/SideGoods.gd")
 const Gifts := preload("res://scripts/patrol/ParcelGifts.gd")
 const Timber := preload("res://scripts/patrol/Timber.gd")
 const Works := preload("res://scripts/patrol/MountainWorks.gd")
+const Seed := preload("res://scripts/patrol/SaplingPass.gd")
+const SignalLake := preload("res://scripts/patrol/LakeSignal.gd")
+const Express := preload("res://scripts/patrol/MailTrain.gd")
+const Owl := preload("res://scripts/patrol/OwlBalance.gd")
+const Skiff := preload("res://scripts/patrol/SkiffRun.gd")
 
 # On a spur, step off the low run to send a part down to the village.
 # Each bundle travels with the local service. Finding the bundle and
@@ -101,23 +106,46 @@ const PASSES := {
 			preload("res://scripts/patrol/WindWall.gd")],
 }
 const CROSSINGS := {
-	1: [preload("res://scripts/patrol/OrchardDraft.gd"),
+	1: [Express, preload("res://scripts/patrol/SwallowPost.gd"),
+			preload("res://scripts/patrol/FoxGrove.gd"),
+			preload("res://scripts/patrol/SawWheel.gd"),
+			preload("res://scripts/patrol/OrchardDraft.gd"),
 			preload("res://scripts/patrol/ResinRun.gd"),
 			preload("res://scripts/patrol/WoodSled.gd"),
 			preload("res://scripts/patrol/PineMedicine.gd"),
 			preload("res://scripts/patrol/HareTrail.gd")],
-	2: [preload("res://scripts/patrol/TideBalance.gd"),
+	2: [Seed, Skiff, SignalLake, preload("res://scripts/patrol/CharRun.gd"),
+			preload("res://scripts/patrol/TideBalance.gd"),
 			preload("res://scripts/patrol/GlassRun.gd"),
 			preload("res://scripts/patrol/FloatRun.gd"),
 			preload("res://scripts/patrol/TideLatch.gd")],
-	3: [preload("res://scripts/patrol/ThreadShuttle.gd"),
+	3: [Seed, Express, preload("res://scripts/patrol/WindTrain.gd"),
+			preload("res://scripts/patrol/WeaversWalk.gd"),
+			preload("res://scripts/patrol/ThreadShuttle.gd"),
 			preload("res://scripts/patrol/CrosswindMill.gd"),
 			preload("res://scripts/patrol/WindShutters.gd"),
 			preload("res://scripts/patrol/KiteHome.gd"),
-			preload("res://scripts/patrol/WindRig.gd")],
-	4: [preload("res://scripts/patrol/ReedBreath.gd"),
+			preload("res://scripts/patrol/WindRig.gd"),
+			preload("res://scripts/patrol/SpringSilk.gd")],
+	4: [Seed, Owl, Express, SignalLake, preload("res://scripts/patrol/InclineCart.gd"),
+			preload("res://scripts/patrol/LotusLift.gd"),
+			preload("res://scripts/patrol/HammerRide.gd"),
+			preload("res://scripts/patrol/DawnSkip.gd"),
+			preload("res://scripts/patrol/SpillChain.gd"),
+			preload("res://scripts/patrol/SplitChimes.gd"),
+			preload("res://scripts/patrol/VesperLift.gd"),
+			preload("res://scripts/patrol/ReedBreath.gd"),
 			preload("res://scripts/patrol/AfterimagePool.gd")],
-	5: [preload("res://scripts/patrol/MoonSteps.gd")],
+	5: [Seed, Skiff, Owl, Express, SignalLake, preload("res://scripts/patrol/MoonSteps.gd"),
+			preload("res://scripts/patrol/MoonBridge.gd"),
+			preload("res://scripts/patrol/StarVault.gd"),
+			preload("res://scripts/patrol/MoonTheatre.gd"),
+			preload("res://scripts/patrol/FieldCamera.gd"),
+			preload("res://scripts/patrol/LightRun.gd"),
+			preload("res://scripts/patrol/MoonSleigh.gd"),
+			preload("res://scripts/patrol/SilkRelay.gd"),
+			preload("res://scripts/patrol/LanternRiver.gd"),
+			preload("res://scripts/patrol/WindTrain.gd")],
 }
 
 # These are shelves in the room's existing survey, not an extension at its
@@ -234,6 +262,27 @@ static func dress(wing) -> void:
 	var chapter: int = wing.route.chapter
 	for craft in PASSES.get(chapter, []) + CROSSINGS.get(chapter, []):
 		craft.dress(wing)
+	if chapter == 1:
+		preload("res://scripts/patrol/LanternFlight.gd").dress(wing)
+		preload("res://scripts/patrol/HareRace.gd").dress(wing)
+		preload("res://scripts/patrol/PineFall.gd").dress(wing)
+		preload("res://scripts/patrol/SortingPress.gd").dress(wing)
+	if chapter == 1 or chapter == 5:
+		preload("res://scripts/patrol/DeerCrossing.gd").dress(wing)
+	if chapter == 2 or chapter == 4:
+		preload("res://scripts/patrol/QuartzStair.gd").dress(wing)
+		preload("res://scripts/patrol/Backwash.gd").dress(wing)
+	if chapter == 1 or chapter == 4:
+		preload("res://scripts/patrol/CoalFlight.gd").dress(wing)
+	if chapter >= 3:
+		preload("res://scripts/patrol/RescueLead.gd").dress(wing)
+	if chapter == 4:
+		preload("res://scripts/patrol/BellCasting.gd").dress(wing)
+	if chapter == 5:
+		preload("res://scripts/patrol/PollenRun.gd").dress(wing)
+		preload("res://scripts/patrol/VillageSignal.gd").dress(wing)
+	if wing.route.id == "fold_closet":
+		preload("res://scripts/patrol/BellFlight.gd").hang(wing)
 	if wing.route.has("parcel"):
 		_fit_parcel(wing, PARCELS[wing.route.id])
 	if wing.route.id == "lantern_crane":

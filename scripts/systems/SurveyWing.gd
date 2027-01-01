@@ -15,6 +15,7 @@ const PIECES := [
 
 var sky: Sprite2D
 var sky_margin := Vector2(1380, 252)
+var sky_focus := Vector2.ZERO
 var _lowlands: Array[PackedVector2Array] = []
 
 func _station(parent: Node2D, part: int, foot: Vector2, height: float, layer := -2) -> Sprite2D:
@@ -48,9 +49,12 @@ func _process(_dt: float) -> void:
 	var span := get_viewport_rect().size / cam.zoom
 	var cover := (span + sky_margin) / size
 	var ratio := maxf(cover.x, cover.y)
-	var slide := (center-span*0.5)/(view.size-span).max(Vector2.ONE)
+	var slide := (center-span*0.5)/(view.size-span).max(Vector2.ONE) + _focus_at(center.x)
 	sky.scale = Vector2.ONE*ratio
 	sky.position = center + (Vector2(0.5,0.5)-slide.clamp(Vector2.ZERO,Vector2.ONE))*(size*ratio-span-Vector2(8,8))
+
+func _focus_at(_x: float) -> Vector2:
+	return sky_focus
 
 func _rail(id: String, points: Array, tile: int, split := BAY_WIDTH,
 		min_margin := 1.0) -> PackedVector2Array:

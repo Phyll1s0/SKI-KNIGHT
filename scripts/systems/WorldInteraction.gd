@@ -3,6 +3,7 @@ class_name WorldInteraction
 
 signal completed(interaction_id: String)
 
+const Wick := preload("res://scripts/effects/BlueWick.gd")
 const Hardware := preload("res://scripts/systems/TrailHardware.gd")
 const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHelper.gd")
 
@@ -21,6 +22,7 @@ var _is_complete := false
 var _player_nearby: CharacterBody2D = null
 var _visual_root: Node2D = null
 var _flame: Hardware
+var _wick: Wick
 
 
 func _ready() -> void:
@@ -59,8 +61,14 @@ func can_focus() -> bool:
 	return _player_nearby != null and not _is_complete
 
 func use_focused() -> void:
-	if visual_style == 4 and can_focus() and _player_nearby.has_method("reach_for_keepsake"):
-		_player_nearby.reach_for_keepsake(global_position, "haul")
+	# A buffered press can enter range between draws. Use this physics
+	# step's rider both for the gesture and for the winch lanyard.
+	_refresh_player_presence()
+	if not can_focus():
+		return
+	if _player_nearby.has_method("reach_for_keepsake"):
+		var gesture: String = ["fit", "fit", "turn", "fit", "haul"][visual_style]
+		_player_nearby.reach_for_keepsake(_visual_root.global_position, gesture)
 	interact()
 
 
@@ -75,12 +83,22 @@ func interact(persist_progress: bool = true, give_feedback: bool = true) -> bool
 		GameManager.heal(maxi(1, int(ceil(float(GameManager.player_max_hp) * heal_ratio))))
 	_apply_completion_visual(give_feedback)
 	if give_feedback:
-		SoundManager.play_narrative_chime()
+		if _resolved_id == "summit_cable_winch_started":
+			SoundManager.play_clasp()
+			# Only the pulled crank rings, never both ends or a restored flag.
+			create_tween().tween_callback(_answer).set_delay(0.39)
+		else:
+			SoundManager.play_narrative_chime()
 		NotificationManager.record_entry(completion_text, "")
 	if persist_progress:
 		SaveSystem.save()
 	completed.emit(_resolved_id)
 	return true
+
+
+func _answer() -> void:
+	if _is_complete:
+		SoundManager.play_home_bell(false)
 
 
 func is_completed() -> bool:
@@ -124,7 +142,10 @@ func _build_visual() -> void:
 	elif _resolved_id == "summit_cable_winch_started":
 		_visual_root.z_index = -3
 	add_child(_visual_root)
-	if visual_style == 1:
+	if visual_style == 3:
+		_wick = Wick.new()
+		_wick.mount(_visual_root)
+	elif visual_style == 1:
 		_flame = Hardware.new()
 		_flame.mount_flame(_visual_root)
 
@@ -164,6 +185,7 @@ func _apply_completion_visual(animate := false) -> void:
 	if visual_style == 3:
 		(_visual_root as Hardware).set_lit(_is_complete)
 		$IceReflection.enabled = _is_complete
+		_wick.kindle(_is_complete, animate)
 	elif visual_style == 4:
 		(_visual_root as Hardware).set_winch(_is_complete, animate, _player_nearby)
 

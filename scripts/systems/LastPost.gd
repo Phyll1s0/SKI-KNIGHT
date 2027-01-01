@@ -62,6 +62,7 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	Patch.place(self, rider, rail, 4210, 1390, Patch.TRACK, true)
 	Patch.place(self, rider, wing, 2610, 990, Patch.TRACK, true)
 	Patch.place(self, rider, clock, 1250, 600, Patch.TRACK, true)
+	preload("res://scripts/patrol/SortingPress.gd").mount(self, BRANCH)
 	_ridge_end(ground[0],false)
 	_ridge_end(ground[-1],true,2)
 	_ridge_end(clock[0]-Vector2(178,0),false)
@@ -71,7 +72,10 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	var second := _lift("ClockSling", _foot(clock,422), Vector2(422,484), "", true)
 	var express := _lift("DispatchSling", Vector2(7170,427), _foot(ground,7170), RECALL, true)
 	express.speed = 345
-	_draft("BagVent",_foot(gantry,3670),577,471)
+	# Give the skier's head room to clear the planks from below. Braking
+	# in the updraft must arrest the rider above the rail, not under it.
+	var vent := _draft("BagVent", _foot(gantry,3670) + Vector2.UP * 48, 529, 471)
+	vent.get_node("WindSilk").position.y += 48
 	_draft("Leeward",_foot(wing,2370),681,502)
 	_station(self,HOUSE,_foot(ground,532)+Vector2.DOWN*4,169)
 	_station(self,HOUSE,_foot(turn,6480)+Vector2.DOWN*4,138)

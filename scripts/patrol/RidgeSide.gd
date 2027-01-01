@@ -80,9 +80,44 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		if route.id in ["two_meridians", "sky_stair", "ebb_chime", "spout_run"]:
 			# Push the distant rings and sails behind their working counterparts.
 			sky.modulate = Color("#91a6c9")
+	if route.id == "morning_glass":
+		# Give the golden stars a patch of dawn above the snow. The
+		# previous peak sat squarely behind the point of focus.
+		sky_margin = Vector2(300, 325)
+		sky_focus = Vector2(-0.24, -0.315)
+	elif route.id == "evening_glass":
+		sky_margin = Vector2(300, 123)
+		sky_focus = Vector2(-0.19, -0.17)
+	if route.id == "blue_rise":
+		# Keep the distant blue streamer clear of the takeoff pennant.
+		sky_focus = Vector2(0.404, 0.19)
+	elif route.id == "old_mark":
+		sky_focus = Vector2(-0.372, 0)
+	elif route.id == "crossing_ears":
+		sky_focus = Vector2(-0.26, -0.12)
+	if route.id == "wane_dock":
+		# Keep the crescent above the hinge, clear of the upper crop.
+		sky_focus = Vector2(0, -0.094)
+	if route.id == "blue_log":
+		# Keep the ore buckets on their own cable, clear of the stamp
+		# at arm's length. Crop inside the texture at every view size.
+		sky_margin = Vector2(325, 246)
+		sky_focus = Vector2(0.265, 0.59)
+	if route.id == "sun_tapper":
+		# Keep the foreground mallet out of the silhouette of the great
+		# bell, including when viewed from the water below the stand.
+		sky_margin = Vector2(844, 143)
+		sky_focus = Vector2(-0.54, -0.21)
+	elif route.id == "melt_nave":
+		sky_margin = Vector2(530, 135)
+		sky_focus = Vector2(0.27, 0.0)
+	elif route.id == "eclipse_room":
+		sky_margin = Vector2(275, 104)
+		sky_focus = Vector2(0.12, 0.12)
 	if book.chapter == 1 and route.id in ["sled_shop", "post_incline"]:
 		sky.modulate = Color("#94acc4")
 	add_child(sky)
+	preload("res://scripts/effects/PassingCrags.gd").dress(self)
 	_rock = Land.bedrock(ground)
 	var floor_body := snowline(_rock)
 	var fold: Dictionary = route.get("switchback", {})
@@ -258,6 +293,16 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 
 # The lower drift is already fitted. Give the existing high spans a payoff
 # without adding a stop, changing the race timing or recording a moon song.
+func _focus_at(x: float) -> Vector2:
+	if route.id == "return_glow":
+		# Leave a field of stars behind the top of the paper moon.
+		var crossing := smoothstep(11540, 14280, x) * (1.0 - smoothstep(14740, 17370, x))
+		return sky_focus + Vector2(-0.21, 0.09) * crossing
+	if route.id == "sun_tapper":
+		return sky_focus + Vector2.RIGHT * 0.61 * smoothstep(14070.0, 16250.0, x)
+	return sky_focus
+
+
 func _dress_upper_span() -> void:
 	if not route.has("high_span"):
 		return
@@ -297,6 +342,17 @@ func _dress_upper_span() -> void:
 
 
 func _build_sill(deck: Dictionary) -> void:
+	if deck.get("silk", false) or deck.has("bough"):
+		# Both materials have thin snow, but the tips of a bough narrow
+		# to a twig. Keep the full top profile for headroom and the map.
+		var bough := deck.has("bough")
+		var line := _shelf("Bough" if bough else "Selvedge", Array(deck.surface), deck.min_margin)
+		var hem := line.duplicate()
+		for i in range(line.size() - 1, -1, -1):
+			var depth := 4 if bough and i in [0, line.size() - 1] else 18
+			hem.append(line[i] + Vector2.DOWN * depth)
+		shelves[-1] = hem
+		return
 	var rail := _rail("Sill", Array(deck.surface), deck.tile, BAY_WIDTH, deck.get("min_margin", 1.0))
 	if route.id == "fir_line" or deck.has("fast") or deck.has("fold"):
 		shelves[-1] = Snow.cornice(rail, 245.0, 72.0)
@@ -378,14 +434,7 @@ func _lantern(x: float, height: float, reverse := false) -> Sprite2D:
 			Lantern.spill(lamp, Lantern.glass(lamp), Vector2(216, 225),
 				Lantern.BLUE if mine else Lantern.AMBER, 0.38)
 		return lamp
-	var scale_factor := height / Timber.CUTS[Timber.LANTERN].size.y
-	var centre := x + (41.0 if reverse else -41.0) * scale_factor
-	var half := 68.0 * scale_factor
-	var bottom := maxf(_foot(ground, centre - half).y, _foot(ground, centre + half).y)
-	var anchor := Vector2(x, maxf(_foot(ground, centre).y, bottom) + 22.0 * scale_factor)
-	var post := Timber.plant(self, Timber.LANTERN, anchor, height, -4)
-	post.flip_h = reverse
-	return post
+	return Timber.lantern(self, ground, x, height, reverse)
 
 
 # The first lamp answers in view of the switch. The final one marks the
@@ -571,6 +620,8 @@ func _place(item: Dictionary) -> void:
 				icon.position = Vector2(-15, -31)
 				icon.rotation = 0.64
 				icon.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			elif item.flag in Relic.GAUGES:
+				preload("res://scripts/effects/TuningBench.gd").cradle(thing, icon, item.flag == "chime_tongue")
 			elif item.flag == "rime_gauge":
 				preload("res://scripts/patrol/RimeValve.gd").cradle(thing, icon)
 		"plate":
@@ -1073,6 +1124,8 @@ func _physics_process(dt: float) -> void:
 				check.obj.cross_gate(fast)
 				if fast:
 					_stamp(check)
+					if check.has("beacon"):
+						check.beacon.call()
 					_push(66)
 			check.last = delta.x
 			continue

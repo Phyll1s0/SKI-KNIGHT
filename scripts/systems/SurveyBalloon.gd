@@ -14,6 +14,7 @@ var dock := 0
 var elapsed := -1.0
 var step_from: Vector2
 var framing: float
+var _bridge: Node2D
 @onready var camera: Camera2D = rider.get_node("Camera2D")
 
 func _ready() -> void:
@@ -68,6 +69,9 @@ func use_focused() -> void:
 		SoundManager.play_narrative_chime()
 		SaveSystem.save()
 		return
+	if not _bridge:
+		_bridge = load("res://scripts/effects/CloudViaduct.gd").new()
+		get_parent().add_child(_bridge)
 	framing = camera.position.y
 	step_from = rider.global_position
 	rider.travel_rescue_passage(step_from)
@@ -94,6 +98,7 @@ func _physics_process(dt: float) -> void:
 	passenger += Vector2(-6*direction, -9)*sin(PI*seat)
 	rim.visible = seat > 0.32
 	rider.ride_basket(passenger, dock == 1, seat, rotation + 0.08*direction*sin(PI*seat))
+	_bridge.follow(camera, global_position, t, dock == 1, dt)
 	if elapsed >= TRAVEL:
 		dock = 1-dock
 		elapsed = -1.0

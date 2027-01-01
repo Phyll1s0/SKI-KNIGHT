@@ -35,6 +35,7 @@ var _spill: PointLight2D
 var observatory_rail := false
 var _wheel: Sprite2D
 var _shaft: Node2D
+var _axle: Vector2
 var _mooring: Sprite2D
 var _dock_light: PointLight2D
 
@@ -136,12 +137,15 @@ func _ready_to_depart(rider: CharacterBody2D, delta: float) -> bool:
 func is_active() -> bool:
 	return _active
 
+func hoist_head() -> Vector2:
+	return _shaft.to_global(_axle)
+
 func survey_track() -> PackedVector2Array:
 	return PackedVector2Array([_start, _end])
 
 func _on_story_flag_changed(flag_name: String, value: bool) -> void:
-	if value and flag_name == activation_flag:
-		_active = true
+	if flag_name == activation_flag and value != _active:
+		_active = value
 		_wait = first_boarding_time
 		_apply_active_visual()
 
@@ -179,8 +183,8 @@ func _build_rig() -> void:
 	# The mail hoists start at opposite ends of the same kind of shaft.
 	if postal_hoist or shore_winch or activation_flag == SUMMIT or (has_node("UpperMount") and is_zero_approx(span.x)):
 		_shaft = track
-		var axle := head + (span if span.y < 0 else Vector2.ZERO)
-		track.draw.connect(_draw_hoist.bind(axle))
+		_axle = head + (span if span.y < 0 else Vector2.ZERO)
+		track.draw.connect(_draw_hoist)
 	else:
 		track.draw.connect(_draw_rope.bind(track, head, head + span))
 	for foot: Vector2 in [Vector2.ZERO, span]:
@@ -321,10 +325,10 @@ func _draw_arm(anchor: Node2D, dx: float) -> void:
 	anchor.draw_line(hook,cap+Vector2.DOWN*35,Color("#544945"),5,true)
 	anchor.draw_line(hook,cap+Vector2.DOWN*35,Color("#907352"),2,true)
 
-func _draw_hoist(axle: Vector2) -> void:
+func _draw_hoist() -> void:
 	var hook := _shaft.to_local(_hook.global_position)
-	if hook.y > axle.y + 1.0:
-		_draw_rope(_shaft, axle, hook)
+	if hook.y > _axle.y + 1.0:
+		_draw_rope(_shaft, _axle, hook)
 
 func _draw_rope(canvas: Node2D, a: Vector2, b: Vector2) -> void:
 	canvas.draw_line(a, b, Color("#263040"), 4.5, true)

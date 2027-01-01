@@ -3,6 +3,7 @@ extends RefCounted
 const _SKI_SPRAY_TEXTURE := preload("res://assets/generated/effects/ski_spray_effect.png")
 const _BRAKE_SPRAY_TEXTURE := preload("res://assets/generated/effects/brake_spray_effect.png")
 const _LANDING_PUFF_TEXTURE := preload("res://assets/generated/effects/landing_puff_effect.png")
+const HUB := Vector2(128, 100)
 const TIP_PIXELS := [Vector2(121,14),Vector2(198,36),Vector2(226,99),Vector2(207,156)]
 const GLIDE_TIPS := {68:Vector2(115,7),78:Vector2(133,3),79:Vector2(174,20),
 	80:Vector2(223,50),81:Vector2(235,78),69:Vector2(241,104),82:Vector2(225,133),70:Vector2(208,179)}
@@ -18,19 +19,26 @@ func _init(body: CharacterBody2D, image: Sprite2D) -> void:
 	ribbon.hide()
 	rider.add_child(ribbon)
 
-# Follow the painted tips of frames 11-14, including their in-between poses.
+# The live ribbon, the ski camera and the projector all read the tip
+# from the painted cel, including the low glide cut and the in-betweens.
+static func blade_tip(frame: int) -> Vector2:
+	var index := frame-11
+	var halfway := frame in [57,58,59]
+	if halfway: index = frame-57
+	if not GLIDE_TIPS.has(frame) and (index < 0 or index > 3): return Vector2.ZERO
+	var tip: Vector2 = GLIDE_TIPS[frame] - HUB if GLIDE_TIPS.has(frame) else TIP_PIXELS[index] - HUB
+	if halfway:
+		tip = tip.slerp(TIP_PIXELS[index + 1] - HUB, 0.5)
+	return tip
+
+
 func draw_blade(t: float, facing: int, powered: bool, contact_age: float, point: Vector2) -> void:
 	var weight := sin(PI*t)
 	if weight < 0.02: return
-	var index := sprite.frame-11
-	var halfway := sprite.frame in [57,58,59]
-	if halfway: index = sprite.frame-57
-	if not GLIDE_TIPS.has(sprite.frame) and (index < 0 or index > 3): return
-	var hub := Vector2(128,100)
-	var tip: Vector2 = GLIDE_TIPS[sprite.frame]-hub if GLIDE_TIPS.has(sprite.frame) else TIP_PIXELS[index]-hub
-	if halfway:
-		tip = tip.slerp(TIP_PIXELS[index+1]-hub,0.5)
-	var hub_local := sprite.get_rect().position+hub
+	var tip := blade_tip(sprite.frame)
+	if tip == Vector2.ZERO:
+		return
+	var hub_local := sprite.get_rect().position + HUB
 	var line := PackedVector2Array()
 	var lights := PackedColorArray()
 	var inside := PackedVector2Array()

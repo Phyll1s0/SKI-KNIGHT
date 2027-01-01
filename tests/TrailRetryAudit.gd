@@ -16,6 +16,7 @@ func _run() -> void:
 	await _choir()
 	PlaytestTelemetry.discard_session()
 	await _continue_wind_trial()
+	await _old_lessons()
 	await _lost_camp()
 	await _buried_berth()
 	await _pass_injury()
@@ -67,6 +68,82 @@ func _continue_wind_trial() -> void:
 	get_tree().current_scene = self
 	map.free()
 	await _frames(5)
+
+func _old_lessons() -> void:
+	const EARLY := SaveSystem.BLIZZARD_HIGHLANDS_SCENE
+	const CAVE := SaveSystem.ICE_CAVE_SCENE
+	const PEAK := SaveSystem.SNOWY_PEAK_SCENE
+	var original := SaveSystem.capture_progress().duplicate(true)
+	var previous_slot := SaveSystem.active_slot
+	SaveSystem.select_slot(5)
+	var holder := Node.new()
+	get_tree().root.add_child(holder)
+	get_tree().current_scene = holder
+	for stage in [1, 2, 3]:
+		var scene: String = [EARLY, CAVE, PEAK][stage - 1]
+		var old := {"current_scene":scene, "respawn_scene":scene, "gold":37, "evolution_count":stage}
+		if stage == 2:
+			old.has_double_jump = true
+		_expect(SaveSystem._write_slot(old), "stage a pre-skill checkpoint")
+		var before := FileAccess.get_sha256(SaveSystem.SAVE_PATH)
+		_expect(Achievements.survey.measure(old).skills.x == stage and not old.has("skills")
+				and FileAccess.get_sha256(SaveSystem.SAVE_PATH) == before, "the preview does not repair a save")
+		if not SaveSystem.load_save():
+			_expect(false, "load the old checkpoint")
+			break
+		await SceneManager.scene_transition_finished
+		await _frames(24)
+		var map := get_tree().current_scene
+		var skier := SceneManager.current_rider()
+		_expect(map.scene_file_path == scene and GameManager.evolution_count == stage
+				and GameManager.gold == 37 and not GameManager.has_ice_blade, "recover only the earned moves")
+		if stage == 2:
+			Input.action_press("jump")
+			await _frames(10)
+			Input.action_release("jump")
+			await _frames(14)
+			Input.action_press("jump")
+			await _frames(3)
+			Input.action_release("jump")
+			_expect(skier._double_jump_used and skier.velocity.y < -300 and GameManager.has_double_jump,
+					"a second real jump after the second lock")
+			_expect(not map.get_node("ChainMemoryCarvingGate").is_gate_open(), "the third turn still needs its keeper")
+		else:
+			var gate = map.get_node("ParallelSkiGate" if stage == 1 else "CarvingGate")
+			Input.action_press("move_right")
+			await _frames(195)
+			Input.action_release("move_right")
+			_expect(gate.is_gate_open() and skier.global_position.x > gate.global_position.x + 128,
+					"cross the original gate on skis after Continue")
+	var last := get_tree().current_scene
+	get_tree().current_scene = self
+	last.free()
+	await _frames(3)
+	var won := {"current_scene":CAVE, "story_flags":{"boss1_defeated":1, "boss2_defeated":true},
+			"player_level":7, "growth_version":2, "skills":{"parallel_skiing":true}}
+	SaveSystem.apply_progress(won, true)
+	_expect(GameManager.evolution_count == 2 and GameManager.player_level == 7 and SkillManager.can_double_jump(),
+			"the next lesson follows the two proven victories even without an old count")
+	GameManager.set_story_flag("boss3_defeated")
+	GameManager.evolve()
+	_expect(SkillManager.carving_all_surface_brake(), "the giant teaches the third turn")
+	var uncertain := {"current_scene":PEAK, "growth_version":2, "evolution_count":3, "player_level":9}
+	SaveSystem.apply_progress(uncertain, true)
+	_expect(SaveSystem._resume_route(uncertain).scene == CAVE and not SkillManager.carving_all_surface_brake()
+			and GameManager.player_level == 9, "an ambiguous third lock preserves levels but grants no pass")
+	GameManager.set_story_flag("boss3_defeated")
+	GameManager.evolve()
+	_expect(SkillManager.carving_all_surface_brake(), "a real victory still teaches carving at the cap")
+	for count in [1.5, 4, -1]:
+		var damaged := {"current_scene":PEAK, "evolution_count":count}
+		_expect(SaveSystem.legacy_keeper_flags(damaged).is_empty(), "an invalid count is not a win")
+	SaveSystem.apply_progress({"current_scene":EARLY, "has_double_jump":true}, true)
+	_expect(SkillManager.can_double_jump() and not GameManager.has_story_flag("boss2_defeated"),
+			"the old jump bit alone never proves a keeper victory")
+	SaveSystem.apply_progress({"current_scene":EARLY}, true)
+	_expect(not SkillManager.can_double_jump() and not GameManager.has_double_jump, "no lesson leaks into another rider")
+	SaveSystem.select_slot(previous_slot)
+	SaveSystem.apply_progress(original)
 
 func _lost_camp() -> void:
 	const ROAD := "res://scenes/maps/TestMap.tscn"

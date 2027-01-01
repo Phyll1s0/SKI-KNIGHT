@@ -66,6 +66,20 @@ const STITCH_TALES := [
 	"「铜线得顺着腕子弯。\n线头藏进夹缝，握拳就不扎了。」",
 	"「把布斜过来，听，沙沙的。\n顺着这道纹裁，抬胳膊才不紧。」",
 ]
+# These two tools are measured at a bench, then carried to either
+# end of one drive. A measurement unlocks the path, never a second part.
+const GAUGES := {
+	"chime_tongue": {
+		"test": "foundry_test_note", "drive": "fault_reversed", "area": "ChimeFault",
+		"bench": ["clockwell", "井底校音台"], "ends": [["chain_drum", "井腰卷筒"], ["empty_cage", "哑钟班房"]],
+		"first": "试音", "last": "已试音，挂回吊钟。",
+	},
+	"moon_vernier": {
+		"test": "focus_halo", "drive": "lunar_drive", "area": "MoonTraverse",
+		"bench": ["east_eye", "东目镜"], "ends": [["axle_ledge", "极轴脊"], ["ring_seat", "失准的月台"]],
+		"first": "对焦", "last": "已对焦，装上极轴。",
+	},
+}
 const GOODS := {
 	"moon_vernier": [SEXTANT, "月台游标", "铜弧磨得发亮。拇指贴上那块凹痕，\n月牙正好挪了一格。"],
 	"chime_tongue": [TONGUE, "吊钟的钟舌", "最底下那圈铜，敲薄了一指。\n指节一弹，余音从手腕走到肘弯。"],
@@ -81,6 +95,35 @@ const GOODS := {
 	"coat_copper": [COPPER, "暖铜线", "从尺柄上退下来的细铜丝，\n绕在指头上，还是原来那个弯。"],
 	"coat_oilskin": [CLOTH, "星纹风布", "布边一排细密的针眼。\n对着天举高了，满手背都是星星。"],
 }
+
+
+static func gauge_for(job: String) -> String:
+	for id: String in GAUGES:
+		if job == GAUGES[id].test or job == GAUGES[id].drive:
+			return id
+	return ""
+
+
+# Preserve the old visit key for the first stop. Each drive end has its
+# own visit. Standing at the bottom must not reveal the upper landing.
+static func stamp(id: String, room: String) -> String:
+	if id in GAUGES and room != GAUGES[id].bench[0]:
+		return "fit/" + id + "/" + room
+	return "fit/" + id
+
+
+static func gauge_note(id: String) -> String:
+	var plan: Dictionary = GAUGES[id]
+	var tested := GameManager.has_story_flag(plan.test)
+	var scene := "res://scenes/maps/%s.tscn" % plan.area
+	var visited: Dictionary = GameManager.sighted_places.get(scene, {})
+	var address: PackedStringArray = []
+	for place in plan.ends if tested else [plan.bench]:
+		if visited.has(stamp(id, place[0])) and GameManager.chart_has_room(scene, place[0]):
+			address.append(place[1])
+	if tested:
+		return plan.last if address.is_empty() else " · ".join(address) + "\n" + plan.last
+	return GOODS[id][2] if address.is_empty() else address[0] + "　" + plan.first
 
 
 static func icon(part: int) -> AtlasTexture:
@@ -114,7 +157,7 @@ static func lay(parent: Node2D, key: String, name: String, sole: Vector2) -> Are
 	cache.position = sole + Vector2.UP * 23
 	cache.cache_id = key
 	cache.prompt_action_text = "拾取"
-	cache.interaction_radius = 79
+	cache.interaction_radius = 94 if key in GAUGES else 79
 	cache.contributes_to_trail = false
 	cache.gold_reward = 0
 	parent.add_child(cache)

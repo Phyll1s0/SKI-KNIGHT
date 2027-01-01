@@ -52,6 +52,10 @@ func _ready() -> void:
 	_setup_map_rooms()
 	const Traces := preload("res://scripts/systems/EarlyTracks.gd")
 	Traces.install(self, Traces.Pass.POST)
+	preload("res://scripts/systems/PawTrail.gd").first_snow(self)
+	preload("res://scripts/patrol/SwallowPost.gd").departure(self)
+	preload("res://scripts/patrol/DeerCrossing.gd").valley(self)
+	preload("res://scripts/effects/PassingCrags.gd").foothills(self, $Player/Camera2D)
 	# Settle on the actual entrance before the chapter fades in.
 	_refresh_room_membership()
 	$Player/Camera2D.reset_smoothing()

@@ -76,7 +76,9 @@ func _ready() -> void:
 				"returning":true, "deep":false, "coach":true
 			})
 	for path in book.routes.values():
-		if path.has("assignment") or path.has("fold") or path.has("vistas") or path.has("has_turnout") or path.has("switchback"):
+		if (path.has("assignment") or path.has("fold") or path.has("vistas")
+				or path.has("has_turnout") or path.has("switchback")
+				or (path.chapter >= 4 and not path.stops.is_empty())):
 			_frame_crossings(path)
 		sheets.append(path)
 		for connection in path.ports:
@@ -142,14 +144,39 @@ func _adjust_view() -> void:
 	camera.force_update_scroll()
 
 
+# Read the roof of a workshop from the valley on either side. Use the
+# shifted seat on its own shelf. Looking only at the middle of an upward
+# slope can hide the entire piece just before the turn.
+func _workshop_span(path: Dictionary, site: Dictionary, overlooks: PackedVector2Array) -> float:
+	var foot := Book.stop_seat(path, site).origin
+	var height := Hill.Works.framing_height(site)
+	if Land.foot(path.ground, foot.x).y - foot.y < 96.0 and height < 160.0:
+		return 0.0
+	overlooks.append(foot + Vector2.UP * clampf(height - 16.0, 33.0, 156.0))
+	var span := 0.0
+	for dx: float in [-420.0, -210.0, 0.0, 210.0, 420.0]:
+		var rise := Land.foot(path.ground, foot.x + dx).y - foot.y
+		# Reserve the space under the skis and above the highest pixel.
+		# On the return the upper left also holds the health bar.
+		span = maxf(span, rise + height + (187.0 if dx > 0 else 147.0))
+	return span
+
+
 # Set the lens once, under the doorway fade. A pump, winch or open pass
 # above the valley should be readable before the skier goes underneath it.
 func _frame_crossings(path: Dictionary) -> void:
 	var overlooks := PackedVector2Array()
 	var span := 0.0
+	var workshop := 0.0
 	for point: Vector2 in path.get("vistas", []):
 		overlooks.append(point)
 		span = maxf(span, Land.foot(path.ground, point.x).y - point.y + 284.0)
+		if path.has("skiff") or path.has("sun_line"):
+			# A sail can crest the next bank before the skis. Allow for
+			# the footing below, and the HUD in the top sixth of the view.
+			for dx in [-425.0, 425.0]:
+				var rise := Land.foot(path.ground, point.x + dx).y - point.y
+				span = maxf(span, (rise + 102) * 1.20)
 		if path.has("parcel") or path.has("exposure"):
 			# Keep a constant lens from door to door. A short shelf may
 			# be seen first from a much deeper part of the bowl.
@@ -170,6 +197,10 @@ func _frame_crossings(path: Dictionary) -> void:
 		if site.has("target"):
 			if site.deep or site.has("turn") or site.has("return_line") or site.has("chute") or site.has("skylight"):
 				continue
+		elif path.chapter >= 4:
+			if site.kind not in ["guard", "patrol", "scale", "shelter"]:
+				workshop = maxf(workshop, _workshop_span(path, site, overlooks))
+			continue
 		elif site.kind != "relay":
 			continue
 		var foot: Vector2 = site.place
@@ -194,7 +225,9 @@ func _frame_crossings(path: Dictionary) -> void:
 		# The high medicine rack sits above two turns. Leave enough
 		# room for its top even under the lowest part of the crossing.
 		var widest := 0.81 if path.has("dispensary") else 0.87
-		path.zoom = clampf(720.0 / span, widest, 1.5)
+		if path.has("sun_line") or path.has("whale_ice") or path.has("sluice") or workshop > 827.0:
+			widest = 0.80
+		path.zoom = clampf(720.0 / maxf(span, workshop), widest, 1.5)
 
 
 func _look_uphill(at: Vector2, overlooks: PackedVector2Array, half: float) -> Vector2:
@@ -246,6 +279,18 @@ func _physics_process(delta: float) -> void:
 			var terraces: Dictionary = active.route.get("exposure", active.route.get("parcel", {}))
 			var half := camera.get_viewport_rect().size.y / (2.0 * camera.zoom.y)
 			camera.position.y = minf(camera.position.y, -_upper_snow(at, terraces.rims, half))
+		if active.route.has("sluice"):
+			var half := camera.get_viewport_rect().size.y / (2.0 * camera.zoom.y)
+			camera.position = preload("res://scripts/patrol/SpillChain.gd").frame(at, camera.position, half)
+		if active.route.has("sleigh"):
+			var half := camera.get_viewport_rect().size.y / (2.0 * camera.zoom.y)
+			camera.position = preload("res://scripts/patrol/MoonSleigh.gd").frame(at, camera.position, half)
+		if active.route.has("chimes"):
+			var half := camera.get_viewport_rect().size.y / (2.0 * camera.zoom.y)
+			camera.position = active.get_node("SplitChimes").frame(at, camera.position, half)
+		if active.route.has("water_clock"):
+			var half := camera.get_viewport_rect().size.y / (2.0 * camera.zoom.y)
+			camera.position = active.get_node("VesperLift").frame(at, camera.position, half)
 		if active.route.has("switchback"):
 			camera.position += preload("res://scripts/patrol/FoldedPass.gd").overlook(active.route.switchback, at)
 	if (
@@ -262,7 +307,9 @@ func _physics_process(delta: float) -> void:
 func _refresh_room_membership() -> void:
 	if not is_instance_valid(_player):
 		return
-	if is_instance_valid(active) and active.view.has_point(_player.global_position):
+	# A jump can carry the rider above the room's surveyed rectangle.
+	# Stay in that room until the skis actually reach another stratum.
+	if is_instance_valid(active) and active.view.grow_side(SIDE_TOP, 440).has_point(_player.global_position):
 		return
 	super._refresh_room_membership()
 	if not book.routes.has(_active_map_room_id):
@@ -356,6 +403,15 @@ func survey_routes(paper) -> void:
 			if deck.has("balance") and not path.get("stair_ready", false):
 				continue
 			_append_surface(rows, deck.surface, path.origin)
+		if not here:
+			for cloth in path.get("ribbons", []):
+				if preload("res://scripts/patrol/SilkFloor.gd").taut(cloth):
+					_append_surface(rows, cloth.surface, path.origin)
+		# A dropped drawbridge stays inked after leaving the room. On
+		# approach its two live collision shapes settle independently.
+		if not here and path.has("quay") and GameManager.has_story_flag(path.quay.job):
+			for side in path.quay.runs:
+				_append_surface(rows, side, path.origin)
 		for pair in path.lifts:
 			var low: Vector2 = path.origin + pair[0]
 			var high: Vector2 = path.origin + pair[1]

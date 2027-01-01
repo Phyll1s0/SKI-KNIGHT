@@ -80,6 +80,8 @@ static func install(map: Node2D, rooms: Array[Dictionary], hard: bool) -> void:
 	bypass.other = exit
 	run._home_door = bypass
 	if hard:
+		# Leave room for the master crank, even after it is locked open.
+		exit.right_reach = 64.0
 		# Two adjacent doors at the crest: sunrise at the start of the run,
 		# the broken crown at the far landing. Both returns overlook the pass.
 		const North := preload("res://assets/generated/backgrounds/aurora_spire.png")
@@ -251,6 +253,8 @@ func _ready() -> void:
 	prize.name = "Prize"
 	prize.position = Vector2(width-414,course[-1].y)
 	prize.cache_id = GameManager.HOME_COMPASS if advanced else GameManager.GUIDE_COMPASS
+	if advanced:
+		prize.interaction_radius = 78.0
 	prize.contributes_to_trail = false
 	prize.prompt_action_text = "摘取"
 	prize.gold_reward = 54 if advanced else 32

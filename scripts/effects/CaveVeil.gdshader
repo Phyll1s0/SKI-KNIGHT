@@ -4,6 +4,8 @@ uniform vec4 gates = vec4(0.0);
 uniform float lamplight = 0.0;
 uniform float lamp_radius = 97.0;
 uniform vec4 chime = vec4(0.0);
+uniform vec4 reflected = vec4(0.0);
+uniform float rounding = 0.0;
 uniform vec2 viewport_size = vec2(1280.0, 720.0);
 uniform vec2 half_size = vec2(160.0, 105.0);
 uniform float feather = 155.0;
@@ -20,8 +22,9 @@ void fragment() {
 	vec2 center = center_uv * viewport_size;
 	float breath = sin(time * breath_speed) * breath_amount;
 	vec2 active_half_size = half_size + vec2(breath, breath * 0.62);
-	vec2 box_delta = abs(pixel - center) - active_half_size;
-	float signed_distance = length(max(box_delta, vec2(0.0))) + min(max(box_delta.x, box_delta.y), 0.0);
+	float radius = min(active_half_size.x, active_half_size.y) * rounding;
+	vec2 box_delta = abs(pixel - center) - active_half_size + vec2(radius);
+	float signed_distance = length(max(box_delta, vec2(0.0))) + min(max(box_delta.x, box_delta.y), 0.0) - radius;
 	float darkness = smoothstep(0.0, feather, signed_distance);
 	// A nearby attack or a focused lift lamp can pierce the soft falloff.
 	if (chime.w > 0.0) {
@@ -29,6 +32,14 @@ void fragment() {
 		float t = clamp(dot(pixel - center, shaft) / max(1.0, dot(shaft, shaft)), 0.0, 1.0);
 		float d = length(pixel - center - shaft * t);
 		darkness *= 1.0 - chime.w * (1.0 - smoothstep(chime.z * 0.42, chime.z, d));
+	}
+	// A close brass face catches the lamp above the skier. Spill down
+	// the pier to show what holds the bench up, without clearing the sky.
+	if (reflected.w > 0.0) {
+		vec2 offset = pixel - reflected.xy;
+		offset.y *= offset.y > 0.0 ? 0.68 : 1.0;
+		float falloff = smoothstep(reflected.z * 0.34, reflected.z, length(offset));
+		darkness *= 1.0 - reflected.w * (1.0 - falloff);
 	}
 	if (lamplight > 0.0) {
 		vec2 stretch = vec2(1.0, 0.63);

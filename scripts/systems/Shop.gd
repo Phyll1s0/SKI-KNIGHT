@@ -162,28 +162,29 @@ func _purchase(id: int, persist := true) -> bool:
 	if id not in _shelf or _owned(id) or not _available(id): return false
 	var price: int = EquipmentManager.STEEL_STOCK[steel_stock] if id == IRON else OFFERS[id][2]
 	if GameManager.gold < price: return false
+	var marks: Array[String] = []
+	if id == IRON:
+		marks.append(steel_stock)
+	elif id == OATH:
+		marks.append(ICE_PULSE_OATH_FLAG)
+	var level := 2 if id == Slots.GOGGLES else 1
+	var is_new := id >= 0 and int(EquipmentManager.unlocked_level.get(id, 0)) < level
+	if not SaveSystem.purchase(price, marks, id, level, persist):
+		if _open:
+			shop_panel.fold_pattern()
+			shop_panel.pattern_note.hide()
+			shop_panel.greeting.text = "未能存档，金币还在。请重试。"
+			shop_panel.greeting.show()
+		return false
 	var gain := ""
 	if id == IRON:
-		GameManager.set_story_flag(steel_stock)
 		SoundManager.play_pickup()
 		NotificationManager.show_item_acquired(IRON_NAME, "", "霜铁 +1", Bench.Spread.iron_icon())
-	elif id == OATH:
-		GameManager.set_story_flag(ICE_PULSE_OATH_FLAG,true)
-		SnowOathManager.sync_progress_unlocks(true)
-	else:
-		if id == Slots.SUIT: GameManager.has_suit_fragment = false
-		if id == Slots.GOGGLES: GameManager.has_goggles_part = false
-		var level := 2 if id == Slots.GOGGLES else 1
-		var is_new := int(EquipmentManager.unlocked_level.get(id,0)) < level
-		EquipmentManager.equip(id,level)
-		if is_new:
-			var notice := NotificationManager.get_equipment_description(id,level)
-			NotificationManager.record_entry(notice.name,notice.desc)
-			gain = notice.desc
-	# gold_changed redraws the shelf after both the item and its ingredients have changed.
-	GameManager.add_gold(-price)
-	PlaytestTelemetry.record_purchase(IRON_NAME if id == IRON else OFFERS[id][0],price)
-	if persist: SaveSystem.save()
+	elif is_new:
+		var notice := NotificationManager.get_equipment_description(id, level)
+		NotificationManager.record_entry(notice.name, notice.desc)
+		gain = notice.desc
+	PlaytestTelemetry.record_purchase(IRON_NAME if id == IRON else OFFERS[id][0], price)
 	if _open and not gain.is_empty():
 		Reveal.play(self, id, OFFERS[id][0], gain)
 	return true

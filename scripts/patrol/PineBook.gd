@@ -41,7 +41,7 @@ func _init() -> void:
 			bend(Land.HUMP, FIR),
 			bend(Land.SHELF, CARVE),
 			bend(Land.FAN, BRIDGE),
-			bend(Land.SPRING, DRUM),
+			bend(Land.POST_BANK, DRUM),
 			bend(Land.SWITCH, GLIDE, true)
 		],
 		MAIN
@@ -83,7 +83,7 @@ func _init() -> void:
 		Vector2(2, 2),
 		5,
 		[
-			bend(Land.SPRING, GLIDE, true),
+			bend(Land.SAW_TOOTH, GLIDE, true),
 			bend(Land.BEND, FIR),
 			bend(Land.SHELF, POSTS),
 			bend(Land.NARROW, SPUR),
@@ -605,7 +605,7 @@ func _cedar_wax() -> void:
 	var blue_pith := reach("blue_pith", "树心空井", Vector2(-1,0), 5, [
 		bend(Land.KNEE, GLIDE), bend(Land.SPRING, TORCH, true), bend(Land.MORAINE, TRESTLE), bend(Land.BOWL, GUST), bend(Land.FAN, CARVE, true)],true)
 	var spout_run := reach("spout_run", "树梢流道", Vector2(0,0), 12, [
-		bend(Land.SERRATE, TORCH, true), bend(Land.DELTA, SWITCHBACK), bend(Land.TROUGH, HEADWIND), bend(Land.BEND, CREST),
+		bend(Land.SERRATE, TORCH, true), bend(Land.DELTA, SWITCHBACK), bend(Land.TROUGH, HEADWIND), bend(Land.RESIN_DITCH, CREST),
 		bend(Land.RUNOUT, DRUM, true), bend(Land.NARROW, FORK), bend(Land.SWITCH, GLIDE)])
 	var steamer := reach("steamer", "移桶台", Vector2(1,0), 4, [
 		bend(Land.BOWL, OVERLOOK), bend(Land.MEADOW, WINCH), bend(Land.TWIN, CARVE, true), bend(Land.BANK, TRAVERSE)])
@@ -659,7 +659,7 @@ func _night_baton() -> void:
 		bend(Land.MEADOW, CARVE), bend(Land.WEIR, HEADWIND, true), bend(Land.HUMP, BRIDGE, true), bend(Land.SWITCH, FIR),
 		bend(Land.DELTA, FIELD_HOLLOW), bend(Land.BELL, RUSH), bend(Land.FAN, TRAVERSE)])
 	var bell_cap := reach("bell_cap", "织铃工坊", Vector2(6,2), 7, [
-		bend(Land.BELL, GLIDE), bend(Land.FAN, TORCH, true), bend(Land.MORAINE, POSTS), bend(Land.NARROW, SPUR)],true)
+		bend(Land.BELL_MOUTH, GLIDE), bend(Land.FAN, TORCH, true), bend(Land.MORAINE, POSTS), bend(Land.NARROW, SPUR)],true)
 	var lantern_tarn := reach("lantern_tarn", "望月湖肩", Vector2(6,3), 13, [
 		bend(Land.BANK, RUSH), bend(Land.TROUGH, BRIDGE, true), bend(Land.SHELF, DIVE), bend(Land.SPRING, FIELD_CLIMB, true),
 		bend(Land.FAN, CARVE), bend(Land.BEND, TRESTLE), bend(Land.TUNNEL, GLIDE)])
@@ -667,7 +667,7 @@ func _night_baton() -> void:
 		bend(Land.FAN, CREST), bend(Land.DELTA, DRUM, true), bend(Land.DRUMLIN, CARVE),
 		bend(Land.SWITCH, OVERLOOK), bend(Land.MEADOW, FIR), bend(Land.TROUGH, GLIDE)])
 	var racer_gate := reach("racer_gate", "听铃屋", Vector2(4,2), 8, [
-		bend(Land.WEIR, GLIDE), bend(Land.MEADOW, DRUM), bend(Land.SWITCH, SPUR)])
+		bend(Land.RELAY_DROP, GLIDE), bend(Land.MEADOW, DRUM), bend(Land.SWITCH, SPUR)])
 	link(routes.white_mail, night_green, 3, LEFT)
 	link(night_green, lantern_mile, RIGHT, LEFT)
 	link(lantern_mile, thin_span, RIGHT, LEFT, "", "")

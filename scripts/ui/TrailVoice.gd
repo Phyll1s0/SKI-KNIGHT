@@ -10,6 +10,7 @@ var _lines := VBoxContainer.new()
 var _stone := TextureRect.new()
 var _passing := false
 var _true_name := ""
+var _cue := TextureRect.new()
 
 func _ready() -> void:
 	var shade := GradientTexture2D.new()
@@ -23,6 +24,24 @@ func _ready() -> void:
 	expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	# A short trail cue floats over the sky. Leave the entire
+	# approach, both banks and the interaction key unobstructed.
+	var glow := GradientTexture2D.new()
+	glow.width = 192
+	glow.height = 48
+	glow.fill = GradientTexture2D.FILL_RADIAL
+	glow.fill_from = Vector2(0.5, 0.5)
+	glow.fill_to = Vector2(1, 0.5)
+	glow.gradient = Gradient.new()
+	glow.gradient.offsets = PackedFloat32Array([0.0, 0.57, 1.0])
+	glow.gradient.colors = PackedColorArray([Color("#04152cbd"), Color("#04152c89"), Color("#04152c00")])
+	_cue.texture = glow
+	_cue.mouse_filter = MOUSE_FILTER_IGNORE
+	_cue.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	add_child(_cue)
+	_cue.set_anchors_preset(PRESET_CENTER_TOP)
+	_cue.hide()
 
 	_stone.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_stone.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -66,8 +85,26 @@ func write(title: String, words: String, passing := false, true_name := "") -> v
 	speaker.visible = not title.is_empty()
 	speaker.text = title
 	line.text = words
+	# Check the rendered width. A named voice, a long thought or a
+	# two-line instruction keeps its space below the horizon.
+	var width := Ink.PRINT_FACE.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	var compact := passing and title.is_empty() and true_name.is_empty() and not "\n" in words \
+			and width < minf(552.0, size.x * 0.46)
+	_cue.visible = compact
+	motes.visible = not compact
+	self_modulate.a = 0.0 if compact else 1.0
+	line.add_theme_color_override("font_outline_color", Color("#091527c4"))
+	line.add_theme_constant_override("outline_size", 4 if compact else 0)
+	if compact:
+		_cue.size = Vector2(width + 163, 82)
+		_cue.position = Vector2(size.x * 0.5, 62) - _cue.size * 0.5
+		_lines.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
+		_lines.offset_top = 27
+		_lines.offset_bottom = 97
+		return
 	# The skier still needs to see the snow and gauges during a passing line.
 	if passing:
+		_lines.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 		var fade := texture as GradientTexture2D
 		fade.gradient.offsets = PackedFloat32Array([0.52, 0.70, 0.835, 1.0])
 		fade.gradient.colors = PackedColorArray([Color("#06132100"), Color("#06132182"),

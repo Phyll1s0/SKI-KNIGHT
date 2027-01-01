@@ -145,6 +145,10 @@ func _apply_level_bonus() -> void:
 # ── 进化（击败 Boss 后调用）──────────────────────────────────
 func evolve() -> void:
 	if evolution_count >= SkillManager.KEEPER_TURNS.size():
+		# A save can retain the level cap but still need the third lock.
+		# Its actual victory must teach the missing turn exactly once.
+		if has_story_flag("boss3_defeated"):
+			SkillManager.unlock(SkillManager.Skill.CARVING)
 		return
 	evolution_count += 1
 	SkillManager.unlock(SkillManager.KEEPER_TURNS[evolution_count - 1])

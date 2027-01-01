@@ -2,6 +2,7 @@ extends "res://scripts/systems/InteractionTarget.gd"
 
 const Objects := preload("res://scripts/patrol/SideGoods.gd")
 const Gifts := preload("res://scripts/patrol/ParcelGifts.gd")
+const Tuning := preload("res://scripts/effects/TuningBench.gd")
 const Console := preload("res://scripts/patrol/WindChest.gd")
 const Drive := preload("res://scripts/patrol/RidgeDrive.gd")
 const Valve := preload("res://scripts/patrol/RimeValve.gd")
@@ -10,14 +11,28 @@ const Timber := preload("res://scripts/patrol/Timber.gd")
 const Relics := preload("res://scripts/systems/TrailRelics.gd")
 const Lantern := preload("res://scripts/systems/PassLantern.gd")
 const Gear := preload("res://scripts/systems/TrailHardware.gd")
+const Record := preload("res://scripts/effects/FieldRecord.gd")
+const Stock := preload("res://scripts/systems/WorkshopStock.gd")
+const Tray := preload("res://scripts/effects/WorkshopTray.gd")
+const Forge := preload("res://scripts/effects/ForgeBench.gd")
+const Sight := preload("res://scripts/effects/PairedScopes.gd")
+const Standard := preload("res://scripts/effects/RidgeStandard.gd")
+const EngineRig := preload("res://scripts/effects/SkyEngine.gd")
 
 var rider: CharacterBody2D
 var data: Dictionary
 var place: String
 var main: Sprite2D
+var tray: Tray
+var forge: Forge
+var mechanism: EngineRig
+var standard: Standard
 var fitting: Sprite2D
 var socket: Vector2
 var glass: Sprite2D
+var lens_case: Sprite2D
+var _lens_hand := Vector2.ZERO
+var reading: Sight
 var flame: Gear
 var reflection: PointLight2D
 var sack: Sprite2D
@@ -26,6 +41,42 @@ var sack_stops := {}
 var haul: Line2D
 var lowering: Tween
 var taken := false
+
+
+# Read the silhouette from the same artwork used at the bench. The room
+# chooses its lens before it instantiates these pieces, even on a return.
+static func framing_height(site: Dictionary) -> float:
+	if site.flag in Tuning.HEIGHTS:
+		return Tuning.HEIGHTS[site.flag]
+	if site.flag in Tuning.MOUNTS:
+		return Tuning.MOUNTS[site.flag]
+	if site.flag == "old_summit":
+		return Standard.RISE
+	if site.flag in Drive.STATIONS:
+		return Drive.HEIGHT[Drive.STATIONS.find(site.flag)]
+	if site.has("glass"):
+		return 246.0
+	if EngineRig.HEIGHTS.has(site.flag):
+		return EngineRig.HEIGHTS[site.flag]
+	if Forge.HEIGHTS.has(site.flag):
+		return Forge.HEIGHTS[site.flag]
+	if Record.MARKS.has(site.flag):
+		return Record.MARKS[site.flag][1]
+	if Tray.PIECES.has(site.flag):
+		var parts: Array = Tray.PIECES[site.flag]
+		return parts[1] + parts[2]
+	match site.kind:
+		"medicine": return 114.0
+		"plate": return 118.0
+		"relic": return 60.0
+		"relay":
+			if site.object == Objects.ORGAN:
+				return 192.0
+			if Instrument.accepts(site.flag):
+				# Allow for a sweep of the rotors and the pier below a clock.
+				return 270.0 if site.flag in ["summit_post_wind", "summit_ore_clock"] else 208.0
+			return Objects.SIZES[site.object]
+		_: return Gear.SIZES[site.get("prop", Gear.Part.MAIL)].y
 
 
 func _init() -> void:
@@ -40,8 +91,24 @@ func _init() -> void:
 func _ready() -> void:
 	var kind: String = data.kind
 	match kind:
+		"chime", "dial" when data.flag in Tuning.HEIGHTS:
+			main = Tuning.new()
+			add_child(main)
+			main.mount(self)
+		"relay" when data.flag == "old_summit":
+			standard = Standard.new()
+			main = standard.mount(self)
+		"relay", "dial" when EngineRig.HEIGHTS.has(data.flag):
+			mechanism = EngineRig.new()
+			main = mechanism.mount(self)
 		"relay":
-			if data.object == Objects.ORGAN:
+			if Tray.PIECES.has(data.flag):
+				tray = Tray.new()
+				main = tray.mount(self)
+			elif Forge.HEIGHTS.has(data.flag):
+				forge = Forge.new()
+				main = forge.mount(self)
+			elif data.object == Objects.ORGAN:
 				main = Console.new()
 				add_child(main)
 			elif data.flag in Objects.BRAZIERS:
@@ -57,9 +124,15 @@ func _ready() -> void:
 				reflection = Lantern.spill(self, Vector2.UP * 26, Vector2(222, 152), Lantern.AMBER, 0.50)
 			if data.has("glass"):
 				main.flip_h = data.get("turn", false)
+				if data.needs in ["gather_brass", "moon_dust"]:
+					lens_case = Tray.part(self, data.needs, 39, Vector2(-24, -19))
+					lens_case.name = "LensCase"
+					lens_case.offset = Vector2.ZERO
 				glass = Objects.at(self, data.glass, Vector2.ZERO, 24)
 				glass.name = "Filter"
 				glass.offset = Vector2.ZERO
+				reading = Sight.new()
+				reading.mount(self, main.flip_h)
 		"medicine":
 			main = Timber.plant(self, Timber.MEDICINE, Vector2.DOWN * 4, 114, 0)
 			if data.has("delivery"):
@@ -67,6 +140,9 @@ func _ready() -> void:
 				extra_bundle = Timber.plant(self, Timber.MEDICINE, Vector2(-49, 2), 65, 1)
 		"brake":
 			main = Timber.plant(self, Timber.BRAKE, Vector2.DOWN * 3, 97, 0)
+		"record" when Record.MARKS.has(data.flag):
+			main = Record.new()
+			add_child(main)
 		"record", "cache":
 			main = _mount(data.get("prop", Gear.Part.MAIL))
 		"rack":
@@ -92,7 +168,7 @@ func _ready() -> void:
 		line.antialiased = true
 		line.z_index = -2
 		add_child(line)
-	if data.has("part") and not main is Drive:
+	if data.has("part") and not (main is Drive or main is Tuning):
 		var size: Vector2 = Gear.SIZES[data.get("prop", Gear.Part.SHUTTLE)]
 		socket = data.get("seat", Vector2(0, -size.y * 0.57))
 		var height: float = data.get("height", minf(37.0, size.y * 0.57))
@@ -113,18 +189,34 @@ func _ready() -> void:
 	_caption()
 
 
-# The filter leaves its tray on the tripod and twists into the brass ring.
-# Only the filter moves; a mirror pointing west has the same fixed feet.
+# The early and lunar filters travel in different cases. Bring the
+# glass to the actual glove, then seat it in the fixed brass ring.
 func _focus_glass(stage: float) -> void:
 	var side := -1.0 if main.flip_h else 1.0
 	var ring := Vector2(side * 43.4, -89.0)
 	var tray := Vector2(1.5 * side, -32.0)
-	var seat := smoothstep(0.58, 1.0, stage)
-	glass.position = tray.lerp(ring, stage) + Vector2(side * 25, -16) * sin(PI * stage)
+	var lift := smoothstep(0.04, 0.29, stage)
+	if lens_case:
+		lens_case.visible = glass.visible and stage < 0.83
+		lens_case.modulate.a = 1.0 - smoothstep(0.42, 0.83, stage)
+		tray = lens_case.position + Vector2.DOWN * 8
+	var palm := tray
+	if stage > 0 and stage < 1:
+		if stage < 0.40 and is_instance_valid(rider):
+			var grip: Vector2 = rider.work_grip("fit")
+			if grip.is_finite() and grip.distance_to(global_position) <= 123:
+				_lens_hand = to_local(grip)
+		palm = _lens_hand
+	var reach := smoothstep(0.36, 0.97, stage)
+	var seat := smoothstep(0.71, 1.0, stage)
+	var held := tray.lerp(palm, lift) + Vector2.UP * 7 * sin(PI * lift)
+	glass.position = held.lerp(ring, reach) + Vector2(side * 19, -14) * sin(PI * reach)
 	glass.rotation = side * lerpf(0.04, -0.33, seat)
-	var height: float = 24.0 / glass.region_rect.size.y
+	var loose := 14.0 if lens_case else 29.0
+	var height := lerpf(lerpf(loose, 29.0, lift), 24.0, seat) / glass.region_rect.size.y
 	glass.scale = Vector2(height * lerpf(1.0, 0.45, seat), height)
 	glass.modulate = Color("#e2ddce").lerp(Color(1.68, 1.51, 1.25), seat)
+	reading.settle(ring, smoothstep(0.91, 1.0, stage))
 
 
 func _launch(stage: float) -> void:
@@ -191,12 +283,27 @@ func _changed(flag: String, active: bool) -> void:
 
 
 func _apply() -> void:
+	if main is Record:
+		main.mark(taken)
+		return
 	if data.kind == "medicine":
 		main.visible = not taken and _fits()
 		if extra_bundle:
 			extra_bundle.visible = main.visible and GameManager.has_story_flag(data.delivery)
 		return
-	if main is Drive or main is Valve:
+	if tray:
+		tray.refresh(taken)
+		return
+	if standard:
+		standard.refresh(taken)
+		return
+	if mechanism:
+		mechanism.refresh(_fits(), taken)
+		return
+	if forge:
+		forge.refresh(_fits(), taken)
+		return
+	if main is Drive or main is Valve or main is Tuning:
 		main.refresh(_fits(), taken)
 		return
 	if data.kind == "relay":
@@ -274,11 +381,37 @@ func _caption() -> void:
 		verb = "重听"
 	elif not _fits():
 		verb = "试音" if main is Console else "察看"
+	elif Stock.PARTS.has(data.flag):
+		verb = Stock.PARTS[data.flag][2]
 	elif data.kind == "medicine":
 		verb = "补给"
+	elif main is Record:
+		verb = Record.MARKS[data.flag][2]
 	elif data.kind in ["record", "plate", "cache", "relic"]:
 		verb = "拾取"
 	prompt_label.text = verb
+
+
+# An equipped filter can be readied just before landing on its mount.
+# It is still fitted on the ground. Releasing the brake, taking a hit
+# or rising through the shelf discards the press. Keep dispatches,
+# valves and inspections strictly on the spot.
+func approach_radius() -> float:
+	if taken:
+		return 0.0
+	if glass:
+		if not is_instance_valid(rider) or not rider._brake_held or not rider.can_take_trail_action() \
+				or not _fits() or absf(rider.velocity.x) > 118:
+			return 0.0
+		var gap := to_local(rider.global_position + Vector2.DOWN * 24)
+		if absf(gap.x) > 85 or absf(gap.y) > 37 or (not rider.is_on_floor() and rider.velocity.y <= 0):
+			return 0.0
+		return 98.0
+	if not (data.kind in ["record", "medicine", "cache"] or data.get("take", false)):
+		return 0.0
+	if data.kind == "medicine" and GameManager.player_hp >= GameManager.player_max_hp:
+		return 0.0
+	return 98.0 if _fits() else 0.0
 
 
 func can_focus() -> bool:
@@ -290,6 +423,9 @@ func can_focus() -> bool:
 		return false
 	if not is_instance_valid(rider) or not rider.is_on_floor() or rider.is_traversing_depth():
 		return false
+	var reach := approach_radius()
+	if reach > 0.0:
+		return within_reach(rider, reach)
 	return (
 		absf(rider.global_position.y - global_position.y + 25.0) < 56
 		and absf(rider.global_position.x - global_position.x) < 92
@@ -319,6 +455,9 @@ func use_focused() -> void:
 	var fitted := _fits()
 	var opened := _open_relief(fitted)
 	if not fitted:
+		var missing := standard.missing() if standard else Stock.missing(data, get_parent())
+		if not missing.is_empty():
+			InteractionFocus.observe(self, missing)
 		if opened and data.has("recall"):
 			rider.reach_for_keepsake(global_position)
 			if main is Instrument:
@@ -337,24 +476,32 @@ func use_focused() -> void:
 				return
 		if main is Drive:
 			main.touch()
-		if data.has("hint"):
+		if missing.is_empty() and data.has("hint"):
 			InteractionFocus.observe(self, data.hint)
 		return
 	if data.kind == "medicine":
 		if GameManager.player_hp >= GameManager.player_max_hp:
 			return
 		var delivered := data.has("delivery") and GameManager.has_story_flag(data.delivery)
+		var supply := preload("res://scripts/effects/InHand.gd").new()
+		add_child(supply)
+		var bundle := extra_bundle if delivered else main
+		supply.medicine(rider, bundle.to_global(bundle.get_rect().get_center()), delivered)
 		GameManager.heal(66 if delivered else 44)
-		rider.hp = GameManager.player_hp
 	var gesture := "gather"
 	var install: bool = is_instance_valid(fitting) and data.kind != "sled"
-	if data.flag == "rime_inlet" or data.kind in ["dial", "rack"] or install:
+	if mechanism:
+		gesture = "haul" if data.flag == "sun_knocker" else "turn"
+	elif data.flag == "rime_inlet" or data.kind in ["dial", "rack"] or install or forge or glass \
+			or (main is Drive and main.carries_tool()):
 		gesture = "fit"
-	elif data.kind in ["sled", "brake"]:
+	elif standard or data.kind in ["sled", "brake"]:
 		gesture = "haul"
 	elif data.kind == "valve" or main is Drive:
 		gesture = "turn"
 	rider.reach_for_keepsake(global_position, gesture)
+	if tray:
+		tray.lift()
 	if data.has("story"):
 		if StoryLogManager.record_entry(data.flag, data.label, data.story, place, data.get("paper", "遗物"), false):
 			var scene := get_tree().current_scene
@@ -366,7 +513,9 @@ func use_focused() -> void:
 	if data.kind == "sled":
 		get_parent().release_sled(position)
 	GameManager.set_story_flag(data.flag)
-	if install:
+	if main is Tuning:
+		main.test()
+	elif install:
 		# The lock and inventory commit now. Only the light waits for contact.
 		main.set_lit(false)
 		fitting.hide()
@@ -374,19 +523,26 @@ func use_focused() -> void:
 		placement.tween_interval(0.15)
 		placement.tween_method(_insert_part, 0.0, 1.0, 0.23).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		placement.tween_callback(_apply)
-	if data.kind == "relay":
+	if standard:
+		standard.start()
+	elif mechanism:
+		mechanism.start()
+	elif data.kind == "relay":
 		if data.flag == "rescue_kite":
 			_launch(0)
 			create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT).tween_method(_launch,0.0,1.0,1.6)
-		if main is Console:
+		if forge:
+			forge.fit()
+		elif main is Console:
 			main.listen()
 		elif main is Instrument:
 			main.strike()
 		elif data.has("dispatch"):
 			get_parent().attach_load(data)
 		elif glass:
+			_lens_hand = to_local(rider.global_position) + Vector2.UP * 11
 			_focus_glass(0.0)
-			var focus := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			var focus := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 			focus.tween_method(_focus_glass, 0.0, 1.0, 0.64)
 		elif main.visible and data.object != Objects.SAIL:
 			var rise := create_tween().set_trans(Tween.TRANS_SINE)
@@ -413,6 +569,6 @@ func use_focused() -> void:
 		NotificationManager.show_item_acquired(data.label, "")
 	if main is Drive:
 		main.touch()
-	elif not main is Console and not main is Instrument and data.kind != "sled":
+	elif not mechanism and not forge and not main is Console and not main is Instrument and not main is Tuning and data.kind != "sled":
 		SoundManager.play_narrative_chime()
 	SaveSystem.save()

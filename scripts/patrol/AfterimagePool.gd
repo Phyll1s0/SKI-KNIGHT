@@ -6,6 +6,7 @@ const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 const Goods := preload("res://scripts/patrol/SideGoods.gd")
 const Lamp := preload("res://scripts/systems/PassLantern.gd")
 const GLASS := preload("res://assets/generated/terrain/glacier_cracked_surface.png")
+const Chimes := preload("res://scripts/effects/WaterChimes.gd")
 const HEARTH := 14636.0
 const QUENCH := 0.76
 const REACH := 196.0
@@ -18,6 +19,7 @@ var _ice: Patch
 var _glow: PointLight2D
 var _water: PackedVector2Array
 var _fire := 0.0
+var _chimes: Chimes
 var _cold := 0.0
 var _load := 0.0
 var _solid := Vector2i.ZERO
@@ -66,6 +68,12 @@ func _cast(wing) -> void:
 		knots = PackedVector2Array([west, Vector2(14200,925), Vector2(_fire,970), east])
 		var bowl := Goods.at(self, Goods.FIRE, Land.foot(_water, _fire) + Vector2.DOWN * 5, 62, -2)
 		wing.lamps.append(bowl)
+		_chimes = Chimes.new()
+		_chimes.z_index = -2
+		_chimes.position = Vector2(HEARTH, 970)
+		add_child(_chimes)
+		var tones := preload("res://scripts/patrol/SpillChain.gd").TONES
+		_chimes.hang(bowl, [GameManager.has_story_flag(tones[0]), GameManager.has_story_flag(tones[1])])
 		Lamp.spill(self, bowl.position + Vector2.UP * 40, Vector2(225,155), Lamp.AMBER, 0.62)
 	var bed := PackedVector2Array([west])
 	Land.append_grade(bed, knots)
@@ -132,6 +140,8 @@ func _physics_process(dt: float) -> void:
 	var right := channel[-1].x
 	var near := foot.x > left - 155 and foot.x < right + 155
 	if not near and _cold == 0:
+		if _chimes:
+			_chimes.quench(false, dt)
 		return
 	# Only a loaded copper lip can start the backflow. A jump through the
 	# reflection, or the wet road directly underneath, never creates a floor.
@@ -140,13 +150,25 @@ func _physics_process(dt: float) -> void:
 	var borne: bool = near and rider.is_on_floor() and not rider._is_dead and not rider.is_traversing_depth() \
 			and (on_bank or _ice.touches(rider.global_position + Vector2.DOWN * 24)) \
 			and absf(Land.foot(bed, foot.x).y - foot.y) < 7.0
+	# The two bells let the skier hold an existing crust with the
+	# brake. Reaching up from the water must never create new ice.
+	var holding := false
+	if _chimes:
+		holding = _chimes.paired and borne and absf(foot.x - _fire) <= 103 \
+				and rider._brake_held and rider.can_take_trail_action()
+		# The fresh crust bites the edges. A parallel skier needs room
+		# to stop in the hot span without having learned carving yet.
+		if holding and absf(Input.get_axis("move_left", "move_right")) < 0.25:
+			rider.velocity.x = move_toward(rider.velocity.x, 0.0, 4120.0 * dt)
+		_chimes.quench(holding, dt)
+		material.set_shader_parameter("hearth", 0.0 if holding else _fire)
 	if borne:
 		if foot.x == _load and _cold == QUENCH and absf(_load - _fire) > 103:
 			return
 		_load = foot.x
 	# No cold water wells up through the hot rib between the clock's two pools.
 	# Carry the crust across on momentum; braking here melts it under the skis.
-	if borne and absf(_load - _fire) > 103:
+	if borne and (holding or absf(_load - _fire) > 103):
 		_cold = QUENCH
 	elif _cold > 0:
 		_cold = maxf(0, _cold - dt * (1.0 if borne else 2.0))
