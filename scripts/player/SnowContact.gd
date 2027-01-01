@@ -25,6 +25,93 @@ func set_shelves(runs: Array, frame: Transform2D) -> void:
 		_shelves.append(frame * rail)
 
 
+# The vertical seam between two faces of a one-way deck can catch the
+# front ski mid-jump. Retry just this step from below, against every
+# collider except that deck. A real wall or lintel must still stop us.
+func pass_under_shelf(body: CharacterBody2D, start: Vector2, launch: Vector2) -> void:
+	if launch.y >= 0.0 or _shelves.is_empty() or not _only_one_way_contacts(body):
+		return
+	var roof := body.get_slide_collision(0).get_collider() as StaticBody2D
+	if not roof or roof is AnimatableBody2D:
+		return
+	for owner in roof.get_shape_owners():
+		if not roof.is_shape_owner_one_way_collision_enabled(owner):
+			return
+	var toe := start + Vector2.DOWN * 24
+	for rail in _shelves:
+		if toe.x < rail[0].x - 14 or toe.x > rail[-1].x + 14:
+			continue
+		var depth := toe.y - Patch.Land.foot(rail, toe.x).y
+		if depth < -1.0 or depth > 30.0:
+			continue
+		body.add_collision_exception_with(roof)
+		body.global_position = start
+		body.velocity = launch
+		body.move_and_slide()
+		body.remove_collision_exception_with(roof)
+		return
+
+
+# A fast landing can cross the skin of a one-way slope in a single
+# step. Widening that skin also catches jumps that never cleared the
+# underside. Only retry a downward crossing of the same fixed shelf.
+func land_on_shelf(body: CharacterBody2D, approach: float) -> void:
+	if _shelves.is_empty():
+		return
+	var end := body.global_position
+	var toe := end + Vector2.DOWN * 24
+	var last := toe - body.get_position_delta()
+	if last.y >= toe.y:
+		return
+	for rail in _shelves:
+		if minf(last.x, toe.x) < rail[0].x or maxf(last.x, toe.x) > rail[-1].x:
+			continue
+		var surface_y := Patch.Land.foot(rail, toe.x).y
+		if toe.y < surface_y or last.y > Patch.Land.foot(rail, last.x).y:
+			continue
+		# Let the physics server confirm support. Never manufacture a
+		# landing if the collider is gone or disabled.
+		var reach := body.floor_snap_length
+		body.floor_snap_length = 6.0
+		body.global_position = Vector2(end.x, surface_y - 28)
+		body.apply_floor_snap()
+		body.floor_snap_length = reach
+		if body.is_on_floor():
+			body.velocity.y = 0.0
+			# A seam hit side-on can consume all forward speed. Only
+			# ignore that wall if the contact was a one-way snow face.
+			if body.is_on_wall() and _only_one_way_contacts(body):
+				body.velocity.x = approach
+		else:
+			body.global_position = end
+		return
+
+
+func _only_one_way_contacts(body: CharacterBody2D) -> bool:
+	for i in body.get_slide_collision_count():
+		var face := body.get_slide_collision(i).get_collider_shape()
+		if not face is CollisionPolygon2D or not face.one_way_collision:
+			return false
+	return body.get_slide_collision_count() > 0
+
+
+# A long floor snap at a shallow one-way join can latch onto the side
+# of the next face, several pixels below its top. Follow the measured
+# descent here. Keep normal snap on ground, moving decks and real lips.
+func glide_snap(body: CharacterBody2D, dx: float) -> float:
+	var reach := body.floor_snap_length
+	var toe := body.global_position + Vector2.DOWN * 24
+	for rail in _shelves:
+		var x := toe.x + dx
+		if minf(toe.x, x) < rail[0].x or maxf(toe.x, x) > rail[-1].x:
+			continue
+		var before := Patch.Land.foot(rail, toe.x).y
+		if absf(before - toe.y) < 3.0:
+			var descent := maxf(0.0, Patch.Land.foot(rail, x).y - before)
+			return minf(reach, descent + 2.0)
+	return reach
+
+
 # Only retry a grounded glide with both samples on one continuous
 # shelf. Clearing a real lip, a gap, or jumping must end contact.
 func rejoin_shelf(body: CharacterBody2D) -> void:

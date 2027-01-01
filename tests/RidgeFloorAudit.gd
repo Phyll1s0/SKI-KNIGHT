@@ -21,6 +21,8 @@ func _ready() -> void:
 		get_tree().quit(2)
 		return
 	set_physics_process(false)
+	await _rising_jump()
+	await _gallery_landings()
 	await _slow_return()
 	_build()
 	set_physics_process(true)
@@ -45,6 +47,88 @@ func _runner(lane: Dictionary, x: float) -> CharacterBody2D:
 	rider.position = lane.origin + Land.foot(lane.ground, x) + Vector2.UP * 26
 	add_child(rider)
 	return rider
+
+
+# A ski passing up through the seam at the first paper roost must retain
+# its approach. Cover the same seam with real stone on either axis.
+func _rising_jump() -> void:
+	var room: Dictionary = Books[0].new().routes.fir_line
+	var bank: PackedVector2Array = Land.tiers(room)[0]
+	var roof := StaticBody2D.new()
+	preload("res://scripts/systems/SnowCrossing.gd").install_deck(roof, bank, 14, 4)
+	add_child(roof)
+	var snow := preload("res://scripts/player/SnowContact.gd").new()
+	snow.set_shelves([bank], roof.global_transform)
+	var foot := Vector2(2059.09521, 866.98743)
+	var start := foot + Vector2.UP * 24
+	var launch := Vector2(580, -470)
+	for barrier in ["clear", "wall", "ceiling"]:
+		var stone := StaticBody2D.new()
+		if barrier != "clear":
+			var shape := CollisionShape2D.new()
+			var block := RectangleShape2D.new()
+			block.size = Vector2(12, 124) if barrier == "wall" else Vector2(124, 12)
+			stone.position = start + (Vector2.RIGHT * 24 if barrier == "wall" else Vector2.UP * 33)
+			shape.shape = block
+			stone.add_child(shape)
+		add_child(stone)
+		var probe := _runner(room, start.x)
+		probe.position = start
+		probe.velocity = launch
+		await get_tree().physics_frame
+		probe.move_and_slide()
+		snow.pass_under_shelf(probe, start, launch)
+		var free := probe.velocity.is_equal_approx(launch) and not probe.is_on_wall() and not probe.is_on_floor()
+		if (barrier == "clear" and not free) or (barrier == "wall" and not probe.is_on_wall()) \
+				or (barrier == "ceiling" and not probe.is_on_ceiling()) or not probe.get_collision_exceptions().is_empty():
+			prints("JUMP AT ROOST", barrier, probe.velocity, probe.position)
+			lost += 1
+		probe.queue_free()
+		stone.queue_free()
+	roof.queue_free()
+	await get_tree().physics_frame
+
+
+# Real descents over two seams of the bowed gallery, in both directions.
+# Descending from the underside, a gap and a disabled collider must stay open.
+func _gallery_landings() -> void:
+	var room: Dictionary = Books[2].new().routes.fold_closet
+	var bank: PackedVector2Array = room.exposure.runs[2]
+	var roof := StaticBody2D.new()
+	roof.position = room.origin
+	preload("res://scripts/systems/SnowCrossing.gd").install_deck(roof, bank, 14, 4)
+	add_child(roof)
+	var snow := preload("res://scripts/player/SnowContact.gd").new()
+	snow.set_shelves([bank], roof.global_transform)
+	await get_tree().physics_frame
+	for flight in [
+		[Vector2(5768.63037, 473.13412), Vector2(768, 680), true],
+		[Vector2(6744.13379, 505.53741), Vector2(-580, 468), true],
+		[Land.foot(bank, 5800) + Vector2.DOWN * 19, Vector2(380, 425), false],
+		[Land.foot(bank, 5800) + Vector2.DOWN * 10, Vector2(0, -550), false],
+		[bank[-1] + Vector2(35, -14), Vector2(428, 350), false],
+		[Vector2(5768.63037, 473.13412), Vector2(768, 680), false, "disabled"],
+	]:
+		if flight.size() > 3:
+			roof.collision_layer = 0
+			await get_tree().physics_frame
+		var probe := _runner(room, flight[0].x)
+		probe.position = room.origin + flight[0] + Vector2.UP * 24
+		probe.velocity = flight[1]
+		for i in 6:
+			await get_tree().physics_frame
+			probe.move_and_slide()
+			if not probe.is_on_floor() and probe.velocity.y > 0:
+				snow.land_on_shelf(probe, flight[1].x)
+			if probe.is_on_floor():
+				break
+			probe.velocity.y += 980.0 / Engine.physics_ticks_per_second
+		if probe.is_on_floor() != flight[2]:
+			prints("MISSED GALLERY", flight, probe.position - room.origin)
+			lost += 1
+		probe.queue_free()
+	roof.queue_free()
+	await get_tree().physics_frame
 
 
 # The long crossing can miss the seam depending on the preceding runout.
