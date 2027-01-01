@@ -239,8 +239,10 @@ func _temper(artisan, p) -> void:
 	artisan.back()
 
 func _stock(shop, price: int) -> void:
+	# The simulated victories also teach turns on load. Restore the whole
+	# rider so those moves and their level caps cannot fund the next test.
+	var original := SaveSystem.capture_progress().duplicate(true)
 	var flags := GameManager.story_flags.duplicate()
-	var purse := GameManager.gold
 	GameManager.gold = 1000
 	GameManager.story_flags = {}
 	_expect(not shop._purchase(shop.IRON) and GameManager.gold == 1000, "no steel before the forge is available")
@@ -258,8 +260,7 @@ func _stock(shop, price: int) -> void:
 	for id in EquipmentManager.SIDE_KEEPERS:
 		GameManager.set_story_flag(id)
 	_expect(not shop._purchase(shop.IRON) and Pack.contents().frost_iron.amount == 10, "no surplus sale")
-	GameManager.story_flags = flags
-	GameManager.gold = purse
+	SaveSystem.apply_progress(original)
 	SaveSystem.save()
 
 func _walk_to_exit(direction := "move_right") -> bool:

@@ -94,7 +94,20 @@ func _on_game_completed() -> void:
 
 
 func _on_main_menu_pressed() -> void:
+	# The slot picker only reads disk. Keep the epilogue available while
+	# the finish is still in memory, including during a paused retry.
+	if not SaveSystem.flush_pending():
+		var menu: Button = $VBox/MenuBtn
+		if not SaveSystem.save_recovered.is_connected(_restore_menu):
+			SaveSystem.save_recovered.connect(_restore_menu.bind(menu.text), CONNECT_ONE_SHOT)
+		menu.text = "未能存档　重试"
+		menu.grab_focus()
+		return
 	SceneManager.go_to("res://scenes/ui/MainMenu.tscn")
+
+
+func _restore_menu(caption: String) -> void:
+	$VBox/MenuBtn.text = caption
 
 
 func _on_epilogue_pressed() -> void:

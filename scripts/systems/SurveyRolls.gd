@@ -62,22 +62,7 @@ static func buy(act: int) -> bool:
 	var cost := price(act)
 	if not available(act) or owned(act) or GameManager.gold < cost:
 		return false
-	var key := FLAG % act
-	# Save both changes together. No HUD, shop or story listener should
-	# observe a provisional purchase if the atomic slot replacement fails.
-	var had_flag := GameManager.story_flags.has(key)
-	var previous: Variant = GameManager.story_flags.get(key)
-	GameManager.story_flags[key] = true
-	GameManager.gold -= cost
-	# A failed sale is rolled back here; never retry its temporary balance.
-	if not SaveSystem.save(false):
-		GameManager.gold += cost
-		if had_flag:
-			GameManager.story_flags[key] = previous
-		else:
-			GameManager.story_flags.erase(key)
+	if GameManager.developer_mode_enabled or not SaveSystem.purchase(cost, [FLAG % act]):
 		return false
-	GameManager.story_flag_changed.emit(key, true)
-	GameManager.gold_changed.emit(GameManager.gold)
 	PlaytestTelemetry.record_purchase(GameManager.AREA_NAMES[Journey.SPINE[act - 1]] + "纸图", cost)
 	return true

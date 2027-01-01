@@ -106,18 +106,17 @@ func _resume_scene(data: Dictionary) -> String:
 func _resume_route(data: Dictionary) -> Dictionary:
 	var scene := _resume_scene(data)
 	var entrance := ""
-	var flags := saved_flags(data.get("story_flags"))
-	var legacy := legacy_keeper_flags(data)
+	var flags := checkpoint_flags(data)
 	if scene in [SNOWY_PEAK_SCENE, "res://scenes/maps/MoonTraverse.tscn"] \
-			and not flags.get(BOSS3_DEFEATED_FLAG, false) and BOSS3_DEFEATED_FLAG not in legacy:
+			and not flags.get(BOSS3_DEFEATED_FLAG, false):
 		scene = ICE_CAVE_SCENE
 		entrance = "FromPeak"
 	if scene in [ICE_CAVE_SCENE, "res://scenes/maps/ChimeFault.tscn", "res://scenes/maps/NorthTraverse.tscn"] \
-			and not flags.get(BOSS2_DEFEATED_FLAG, false) and BOSS2_DEFEATED_FLAG not in legacy:
+			and not flags.get(BOSS2_DEFEATED_FLAG, false):
 		scene = BLIZZARD_HIGHLANDS_SCENE
 		entrance = "FromIceCave"
 	if scene in [BLIZZARD_HIGHLANDS_SCENE, "res://scenes/maps/WindAbbey.tscn"] \
-			and not flags.get(BOSS1_DEFEATED_FLAG, false) and BOSS1_DEFEATED_FLAG not in legacy:
+			and not flags.get(BOSS1_DEFEATED_FLAG, false):
 		scene = GLACIER_MAZE_SCENE
 		entrance = "FromBlizzard"
 	return {"scene": scene, "entrance": entrance}
@@ -160,6 +159,11 @@ const BOSS2_DEFEATED_FLAG := "boss2_defeated"
 const BOSS3_DEFEATED_FLAG := "boss3_defeated"
 const FINAL_BOSS_DEFEATED_FLAG := "final_boss_defeated"
 const PEAK_DESCENT_START_X := 4100.0
+const KEEPER_SKILLS := {
+	BOSS1_DEFEATED_FLAG: "parallel_skiing",
+	BOSS2_DEFEATED_FLAG: "back_flip",
+	BOSS3_DEFEATED_FLAG: "carving",
+}
 
 func _read_slot() -> Dictionary:
 	return read_slot(active_slot)
@@ -210,12 +214,21 @@ func _finish_write() -> void:
 		save_recovered.emit()
 
 
+# A manual retry must write the finish-line snapshot, never recapture
+# the fading world. A failed button press keeps the existing timer.
+func flush_pending() -> bool:
+	if _pending.is_empty():
+		return true
+	if GameManager.developer_mode_enabled or _replace_slot(_pending) != OK:
+		return false
+	_finish_write()
+	return true
+
+
 func _retry_save() -> void:
-	if _pending.is_empty() or GameManager.developer_mode_enabled:
+	if GameManager.developer_mode_enabled:
 		_cancel_retry()
-	elif _replace_slot(_pending) == OK:
-		_finish_write()
-	else:
+	elif not flush_pending():
 		_retry.start(minf(_retry.wait_time * 2, 30.0))
 
 
@@ -363,6 +376,58 @@ func save(retry_on_failure := true) -> bool:
 	return _write_slot(capture_progress(), retry_on_failure)
 
 
+# Commit coins, ingredients and the purchase in one checkpoint. Only
+# publish the reward after replacement succeeds. In particular, a
+# declined sale cannot replace a queued camp save or trigger its timer.
+func purchase(price: int, marks: Array[String], slot := -1, rank := 1, persist := true) -> bool:
+	if price < 0 or GameManager.gold < price or GameManager.death_retry_pending:
+		return false
+	var gear := GEAR_KEYS.has(slot)
+	if not gear and marks.is_empty():
+		return false
+	for key in marks:
+		if GameManager.has_story_flag(key):
+			return false
+	var lining := slot == EquipmentManager.Slot.SUIT
+	var lens := slot == EquipmentManager.Slot.GOGGLES
+	if persist and not GameManager.developer_mode_enabled:
+		if get_tree().current_scene == null:
+			return false
+		var receipt := capture_progress()
+		receipt.gold -= price
+		# The rank tables are fresh. The story flags are a live reference.
+		receipt.story_flags = GameManager.story_flags.duplicate()
+		for key in marks:
+			receipt.story_flags[key] = true
+		const BLADE := "ice_pulse_blade"
+		if SnowOathManager.OATHS[BLADE].source in marks and not SnowOathManager.is_unlocked(BLADE):
+			receipt.snow_oaths.unlocked.append(BLADE)
+			receipt.story_flags.oath_fire_seen = true
+		if gear:
+			var part: String = GEAR_KEYS[slot]
+			receipt.equipment[part] = rank
+			receipt.equipment_progress[part] = maxi(receipt.equipment_progress[part], rank)
+			if lining:
+				receipt.has_suit_fragment = false
+			if lens:
+				receipt.has_goggles_part = false
+		if not _write_slot(receipt, false):
+			return false
+
+	GameManager.gold -= price
+	if lining:
+		GameManager.has_suit_fragment = false
+	if lens:
+		GameManager.has_goggles_part = false
+	if gear:
+		EquipmentManager.equip(slot, rank)
+	for key in marks:
+		GameManager.set_story_flag(key)
+	if price > 0:
+		GameManager.gold_changed.emit(GameManager.gold)
+	return true
+
+
 # A fall spends the rope even if the game closes before the next fire.
 # Merge just that charge into the latest checkpoint, including a pending write.
 func save_rope_use(key: String) -> void:
@@ -450,8 +515,43 @@ func _write_survey(data: Dictionary) -> void:
 	data["sighted_places"] = GameManager.sighted_places
 	_write_slot(data)
 
-func _saved_level(data: Dictionary) -> int:
-	var cap := GameManager.LEVEL_CAPS[clampi(data.get("evolution_count",0),0,3)]
+# Each keeper teaches a permanent move before saving the victory. Some
+# earlier records kept the lock or the evolution but no separate skill
+# table. Resolve one journey here for Continue, previews and medals alike.
+func checkpoint_flags(data: Dictionary) -> Dictionary:
+	var flags := saved_flags(data.get("story_flags"))
+	for flag in legacy_keeper_flags(data):
+		flags[flag] = true
+	return flags
+
+
+func checkpoint_skills(data: Dictionary, flags: Dictionary) -> Dictionary:
+	var learned := saved_flags(data.get("skills"))
+	if not learned.has("back_flip") and data.get("has_double_jump") is bool and data.has_double_jump:
+		learned.back_flip = true
+	for flag in KEEPER_SKILLS:
+		if flags.get(flag, false):
+			learned[KEEPER_SKILLS[flag]] = true
+	return learned
+
+
+func _keeper_turns(data: Dictionary, flags: Dictionary) -> int:
+	# Keep the existing level cap even when a newer save lacks the third
+	# lock. Only a continuous run of wins may raise a missing count.
+	if data.get("evolution_count") == 3:
+		return 3
+	var turns := 0
+	for key in KEEPER_SKILLS:
+		if not flags.get(key, false):
+			break
+		turns += 1
+	return turns
+
+
+func _saved_level(data: Dictionary, turns := -1) -> int:
+	if turns < 0:
+		turns = _keeper_turns(data, checkpoint_flags(data))
+	var cap := GameManager.LEVEL_CAPS[turns]
 	var level := int(data.get("player_level",1))
 	if data.get("growth_version",1) < 2 or level > 10:
 		# Some early saves only recorded a level, with no cumulative XP.
@@ -467,7 +567,7 @@ func _saved_level(data: Dictionary) -> int:
 func legacy_keeper_flags(data: Dictionary) -> Array[String]:
 	var count: Variant = data.get("evolution_count")
 	var old: Array[String] = []
-	if typeof(count) not in [TYPE_INT, TYPE_FLOAT]:
+	if typeof(count) not in [TYPE_INT, TYPE_FLOAT] or (count != 1 and count != 2 and count != 3):
 		return old
 	if count >= 1:
 		old.append(BOSS1_DEFEATED_FLAG)
@@ -504,10 +604,11 @@ func _predates_keeper_flags(data: Dictionary) -> bool:
 func apply_progress(data: Dictionary, from_slot := false) -> void:
 	if from_slot:
 		_cancel_retry()
-	GameManager.story_flags = saved_flags(data.get("story_flags"))
+	GameManager.story_flags = checkpoint_flags(data) if from_slot else saved_flags(data.get("story_flags"))
 	GameManager.player_exp = data.get("player_exp",0)
-	GameManager.evolution_count = clampi(data.get("evolution_count",0),0,3)
-	var level := _saved_level(data)
+	GameManager.evolution_count = _keeper_turns(data, GameManager.story_flags) if from_slot \
+			else clampi(data.get("evolution_count",0),0,3)
+	var level := _saved_level(data, GameManager.evolution_count)
 	GameManager.player_level = level
 	GameManager.player_exp = maxi(GameManager.player_exp,GameManager.EXP_TABLE[level-1])
 	GameManager.player_max_hp = GameManager.expected_max_hp_for_level(level)
@@ -531,16 +632,16 @@ func apply_progress(data: Dictionary, from_slot := false) -> void:
 	GameManager.current_room_scene = ""
 	GameManager.current_room_id = ""
 	GameManager.current_room_name = ""
-	if from_slot:
-		# Migrate like other saved flags, without simulating a fresh keeper defeat.
-		for flag in legacy_keeper_flags(data):
-			GameManager.story_flags[flag] = true
 	GameManager.clear_death_retry_state()
 	_restore_drops(data.get("pending_equipment_drops", []))
 
 	for skill in SkillManager.unlocked_skills: SkillManager.unlocked_skills[skill] = false
 	GameManager.has_ice_blade = false
-	SkillManager.deserialize(saved_flags(data.get("skills")))
+	if from_slot:
+		SkillManager.deserialize(checkpoint_skills(data, GameManager.story_flags))
+		GameManager.has_double_jump = SkillManager.can_double_jump()
+	else:
+		SkillManager.deserialize(saved_flags(data.get("skills")))
 	StoryLogManager.deserialize(data.get("story_log", {}))
 	SnowOathManager.deserialize(data.get("snow_oaths", {}))
 

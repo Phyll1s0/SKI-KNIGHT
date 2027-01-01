@@ -200,11 +200,20 @@ func _fit() -> void:
 	if not order.is_empty():
 		if Relic.commission(order):
 			SoundManager.play_home_bell(true)
-		_list()
+			_list()
+		elif order != Relic.next_bell() or GameManager.gold < order.fee:
+			_list()
+		else:
+			voice.text = "未能存档，金币还在。请重试。"
+			confirm.grab_focus()
 		return
 	var slot := selected
 	if not EquipmentManager.refit(slot):
-		_list()
+		if EquipmentManager.can_refit(slot) and GameManager.gold >= EquipmentManager.refit_fee(slot):
+			voice.text = "未能存档，材料还在。请重试。"
+			confirm.grab_focus()
+		else:
+			_list()
 		return
 	var stat: String = "近战剑伤" if slot == Slot.SWORD else EquipmentManager.REFITS[slot].stat
 	var gain := "%s    %s" % [stat, EquipmentManager.refit_effect(slot)]

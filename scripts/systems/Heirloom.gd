@@ -26,10 +26,7 @@ static func commission(order: Dictionary) -> bool:
 	var bell := next_bell()
 	if bell.is_empty() or order != bell or GameManager.gold < int(bell.fee):
 		return false
-	GameManager.add_gold(-int(bell.fee))
-	GameManager.set_story_flag(bell.flag)
-	SaveSystem.save()
-	return true
+	return SaveSystem.purchase(int(bell.fee), [bell.flag])
 
 
 static func place(parent: Node2D, key: String, point: Vector2, verb: String, action: Callable):
