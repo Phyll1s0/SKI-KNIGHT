@@ -2,6 +2,8 @@ extends "res://scripts/patrol/ClimbBell.gd"
 
 # The five blind spurs climb back towards their one gate. The hook sits
 # just to the right of each rise, away from pickup ranges and bell puzzles.
+signal rung
+
 const POSTS := {
 	"lantern_room": ["coal_names", [13300, 6200]],
 	"mail_pit": ["take_canvas", [7690, 5060, 3070]],
@@ -42,6 +44,11 @@ func _ready() -> void:
 
 func _draw_bronze() -> void:
 	bronze.draw_texture_rect_region(Lamp.PLATE, Rect2(-16, 0, 32, 60), Lamp.PENDANT)
+
+
+func strike(impulse: float) -> void:
+	super.strike(impulse)
+	rung.emit()
 
 
 func _switch(flag: String, active: bool) -> void:

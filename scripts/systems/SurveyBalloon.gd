@@ -1,5 +1,7 @@
 extends "res://scripts/systems/InteractionTarget.gd"
 
+const HighRoad := preload("res://scripts/effects/CloudViaduct.gd")
+const Glow := preload("res://scripts/effects/ReflectedLight.gd")
 const ART := preload("res://scripts/systems/AlpineStructures.gd")
 const TRAVEL := 7.6
 const BOARD := 0.38
@@ -14,7 +16,10 @@ var dock := 0
 var elapsed := -1.0
 var step_from: Vector2
 var framing: float
-var _bridge: Node2D
+var _bridge: HighRoad
+var _heat := 0.0
+var _wing := false
+var _lamp := Vector2.ONE
 @onready var camera: Camera2D = rider.get_node("Camera2D")
 
 func _ready() -> void:
@@ -25,6 +30,7 @@ func _ready() -> void:
 	flame.visible = GameManager.has_story_flag(FIRE)
 	add_child(flame)
 	flame.scale *= 0.47
+	_lamp = flame.scale
 	GameManager.story_flag_changed.connect(_on_flag)
 	rim.hide()
 	rim.texture = ART.WORKS
@@ -40,6 +46,7 @@ func _ready() -> void:
 	set_physics_process(false)
 
 func _update_caption() -> void:
+	approach_name = "测风气球" if dock == 0 else "返航气球"
 	if not GameManager.has_story_flag(FIRE):
 		prompt_label.text = "点火" if _has_spark() else "察看"
 	else:
@@ -63,24 +70,45 @@ func use_focused() -> void:
 	if not can_focus() or SceneManager.is_world_input_blocked(): return
 	if not GameManager.has_story_flag(FIRE):
 		if not _has_spark():
-			InteractionFocus.observe(self, "灯芯受潮了")
+			read_aloud(rider, "测风气球", "灯芯受潮了。谷底的红帐篷前有一箱火柴。\n往右落到鞍口，再沿谷底向左。取到火柴，借风柱跳回来。")
 			return
 		GameManager.set_story_flag(FIRE)
 		SoundManager.play_narrative_chime()
 		SaveSystem.save()
 		return
 	if not _bridge:
-		_bridge = load("res://scripts/effects/CloudViaduct.gd").new()
+		_bridge = HighRoad.new()
 		get_parent().add_child(_bridge)
 	framing = camera.position.y
 	step_from = rider.global_position
 	rider.travel_rescue_passage(step_from)
 	rider.aboard_balloon = true
 	elapsed = 0.0
+	_heat = 0.0
+	_wing = HighRoad.has_wing()
+	prompt_label.text = ""
+	InteractionFocus.carrier = self
 	set_physics_process(true)
 
+# The slow ride stays available. Only accelerate the open-air part of
+# the trip. Leave time to board, clear the shoulder and step off normally.
+func _burn(dt: float) -> float:
+	var flying := elapsed >= BOARD and elapsed < TRAVEL - BOARD
+	var held := flying and Input.is_action_pressed("interact") and not SceneManager.is_world_input_blocked()
+	_heat = move_toward(_heat, 1.0 if held else 0.0, dt * (2.3 if held else 3.4))
+	var span := smoothstep(BOARD, 1.17, minf(elapsed, TRAVEL - elapsed))
+	var rate := _heat * span
+	if elapsed >= BOARD and elapsed < TRAVEL - 1.11 and not held and _heat < 0.12:
+		prompt_label.text = "按住加火，乘纸燕的风" if _wing else "按住加火加速"
+	else:
+		prompt_label.text = ""
+	flame.scale = _lamp * Vector2(1.0 + rate * 0.68, 1.0 + rate * 0.94)
+	queue_redraw()
+	return 1.0 + rate * (1.94 if _wing else 1.36)
+
+
 func _physics_process(dt: float) -> void:
-	elapsed = minf(TRAVEL, elapsed + dt)
+	elapsed = minf(TRAVEL, elapsed + dt * _burn(dt))
 	var t := clampf(inverse_lerp(BOARD, TRAVEL - BOARD, elapsed), 0.0, 1.0)
 	var direction := 1.0 if dock == 0 else -1.0
 	position = _flight(t if dock == 0 else 1.0-t)
@@ -106,6 +134,10 @@ func _physics_process(dt: float) -> void:
 		rotation = 0.0
 		flame.modulate.a = 1.0
 		rider.aboard_balloon = false
+		InteractionFocus.carrier = null
+		_heat = 0.0
+		flame.scale = _lamp
+		queue_redraw()
 		rider.travel_rescue_passage(step_to)
 		SoundManager.play_landing_snow(0.23)
 		_update_caption()
@@ -113,6 +145,19 @@ func _physics_process(dt: float) -> void:
 
 # The western shoulder stands 290 above the station. Crest before it,
 # then settle into the bowl; on the way back follow the same path in reverse.
+# The map uses the flown path, including the shoulder above the upper dock.
+# Sample by position so a faster burner never changes the plotted route.
+func remaining_path() -> PackedVector2Array:
+	var path := PackedVector2Array()
+	if elapsed < 0: return path
+	var t := clampf(inverse_lerp(BOARD, TRAVEL - BOARD, elapsed), 0.0, 1.0)
+	var home := get_parent() as Node2D
+	for i in 41:
+		var phase := lerpf(t, 1.0, i / 40.0)
+		path.append(home.to_global(_flight(phase if dock == 0 else 1.0 - phase)))
+	return path
+
+
 func _flight(t: float) -> Vector2:
 	const CREST := 0.71
 	var high := docks[1].y - 438.0
@@ -123,3 +168,5 @@ func _flight(t: float) -> Vector2:
 
 func _draw() -> void:
 	ART.stamp(self,ART.BALLOON,Vector2.DOWN*3,SIZE,Color("#e7e8ed"))
+	if _heat > 0:
+		Glow.glow(self, Vector2(0, -108), Vector2(67, 69), Color(1,0.51,0.14,_heat * 0.55))

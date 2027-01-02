@@ -362,8 +362,12 @@ func _test_sighted_places() -> void:
 	GameManager.clear_room_progress()
 	_expect(not Registry.visible(SITE,merchant,sheets),"new slot retains no old markers")
 	const LAKE := "res://scenes/maps/BlizzardHighlands.tscn"
-	var legacy := {LAKE: {"cave:4380:806": true}, SITE: {"cave:4380:806": true}}
+	const ICE := "res://scenes/maps/GlacierMaze.tscn"
+	var legacy := {LAKE: {"cave:4380:806": true}, SITE: {"cave:4380:806": true},
+			ICE: {"cave:2020:276": true, "cave:680:869": true}}
 	GameManager.restore_chart({}, legacy)
+	_expect(GameManager.sighted_places[ICE] == {"cave:1404:270": true, "cave:680:869": true}
+			and legacy[ICE].has("cave:2020:276"), "the old thaw exit follows its new sill, other stamps stay put")
 	_expect(GameManager.sighted_places[LAKE] == {"cave:4720:857": true}
 		and GameManager.sighted_places[SITE] == legacy[SITE] and legacy[LAKE].has("cave:4380:806"),
 		"only the visited sail entrance follows the new saddle, without editing the source slot")

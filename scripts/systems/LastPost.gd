@@ -43,15 +43,29 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 		Vector2(2580,1221),Vector2(2820,1210),Vector2(3160,1160)],Span.TIMBER)
 	var clock := _rail("ClockGallery",[Vector2(205,1108),Vector2(550,1108),
 		Vector2(876,1162),Vector2(1060,1196),Vector2(1240,1201),Vector2(1792,1165)],Span.POST)
-	var deck := _rail("SnowEaves",[Vector2(515,484),Vector2(950,484),Vector2(1240,527),
-		Vector2(1480,531)],Span.TIMBER)
-	var roof := _rail("Slate",[Vector2(1700,500),Vector2(2060,472),Vector2(2510,472)],Span.TIMBER)
-	var dormer := _rail("Dormer",[Vector2(2800,400),Vector2(3080,412),Vector2(3340,457),
-		Vector2(3790,477),Vector2(3970,477)],Span.POST)
-	_rail("Dawn",[Vector2(4300,488),Vector2(4670,456),
-		Vector2(5080,346),Vector2(5420,336)],Span.POST)
-	var terrace := _rail("CameraBalcony",[Vector2(5660,452),Vector2(6160,435),
-		Vector2(6345,412),Vector2(6900,412),Vector2(7078,427)],Span.TIMBER)
+	var deck := _shelf("SnowEaves",[Vector2(515,484),Vector2(950,484),Vector2(1240,527),
+		Vector2(1480,531)])
+	var roof := _shelf("Slate",[Vector2(1700,500),Vector2(2060,472),Vector2(2510,472)])
+	var dormer := _shelf("Dormer",[Vector2(2800,400),Vector2(3080,412),Vector2(3340,457),
+		Vector2(3790,477),Vector2(3970,477)])
+	var sunrise := _shelf("Dawn",[Vector2(4300,488),Vector2(4670,456),
+		Vector2(5080,346),Vector2(5420,336)])
+	var terrace := _shelf("CameraBalcony",[Vector2(5660,452),Vector2(6160,435),
+		Vector2(6345,412),Vector2(6900,412),Vector2(7078,427)])
+	# The viaduct feet sit on the middle run. Bridge the holes in that
+	# run behind the open arches. Keep the express shaft clear on the
+	# right, where the camera balcony overhangs the mail terminal.
+	var banks := clock.duplicate()
+	banks.append_array(wing)
+	banks.append_array(rail)
+	banks.append_array(turn)
+	Span.span(self, Span.TRESTLE, deck, banks)
+	Span.span(self, Span.TIMBER, roof, banks, -5, true)
+	Span.span(self, Span.POST, dormer, banks)
+	var shoulder := PackedVector2Array([_foot(rail, 4660), rail[-1]])
+	shoulder.append_array(turn)
+	Span.span(self, Span.TRESTLE, sunrise, shoulder, -5, true)
+	Span.span(self, Span.POST, terrace, turn)
 	_paint()
 	# The sorting hollow catches a fall from the winch; the long mail
 	# runners above it keep their ruts right through the fly-by seals.
@@ -62,11 +76,9 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	Patch.place(self, rider, rail, 4210, 1390, Patch.TRACK, true)
 	Patch.place(self, rider, wing, 2610, 990, Patch.TRACK, true)
 	Patch.place(self, rider, clock, 1250, 600, Patch.TRACK, true)
-	preload("res://scripts/patrol/SortingPress.gd").mount(self, BRANCH)
+	preload("res://scripts/patrol/SortingPress.gd").mount(self, BRANCH, [gantry, rail])
 	_ridge_end(ground[0],false)
 	_ridge_end(ground[-1],true,2)
-	_ridge_end(clock[0]-Vector2(178,0),false)
-	_ridge_end(terrace[-1]+Vector2(270,0),true)
 
 	var carriage := _lift("MailSling", _foot(ground,6940), Vector2(6940,1275), "", true)
 	var second := _lift("ClockSling", _foot(clock,422), Vector2(422,484), "", true)
@@ -74,9 +86,13 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	express.speed = 345
 	# Give the skier's head room to clear the planks from below. Braking
 	# in the updraft must arrest the rider above the rail, not under it.
-	var vent := _draft("BagVent", _foot(gantry,3670) + Vector2.UP * 48, 529, 471)
-	vent.get_node("WindSilk").position.y += 48
+	var vent := _draft("BagVent", _foot(gantry,3670), 577, 471)
+	vent.clear_deck = true
 	_draft("Leeward",_foot(wing,2370),681,502)
+	preload("res://scripts/systems/AirMail.gd").new().open(self, [
+		"ClockGallery", "Reversal", "ReturnLine", "RedSpur",
+		"SnowEaves", "Slate", "Dormer", "Dawn", "CameraBalcony"
+	])
 	_station(self,HOUSE,_foot(ground,532)+Vector2.DOWN*4,169)
 	_station(self,HOUSE,_foot(turn,6480)+Vector2.DOWN*4,138)
 	_station(self,HOUSE,_foot(deck,780)+Vector2.DOWN*4,156)

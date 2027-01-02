@@ -16,11 +16,28 @@ var _side := 0.0
 var _last_foot := Vector2.INF
 var _span := Vector2.ZERO
 var _shelves: Array[PackedVector2Array] = []
+var _fixed := 0
 
 
 # Keep geometry, never a reference to a hill after it unloads.
 func set_shelves(runs: Array, frame: Transform2D) -> void:
 	_shelves.clear()
+	_fixed = 0
+	for rail: PackedVector2Array in runs:
+		add_shelf(rail, frame)
+
+
+# Unlike a scrolling patrol, a mountain has several permanent galleries
+# at once. A later one must not discard the earlier one-way landings.
+func add_shelf(rail: PackedVector2Array, frame: Transform2D) -> void:
+	_shelves.insert(_fixed, frame * rail)
+	_fixed += 1
+
+
+# A new span replaces only the moving part of the support list. The
+# ski still needs every fixed landing, including the original high road.
+func set_spans(runs: Array, frame: Transform2D) -> void:
+	_shelves.resize(_fixed)
 	for rail: PackedVector2Array in runs:
 		_shelves.append(frame * rail)
 
@@ -29,27 +46,58 @@ func set_shelves(runs: Array, frame: Transform2D) -> void:
 # front ski mid-jump. Retry just this step from below, against every
 # collider except that deck. A real wall or lintel must still stop us.
 func pass_under_shelf(body: CharacterBody2D, start: Vector2, launch: Vector2) -> void:
-	if launch.y >= 0.0 or _shelves.is_empty() or not _only_one_way_contacts(body):
+	if launch.y >= 0.0 or not _only_one_way_contacts(body):
 		return
-	var roof := body.get_slide_collision(0).get_collider() as StaticBody2D
-	if not roof or roof is AnimatableBody2D:
+	var contact := body.get_slide_collision(0)
+	var roof := contact.get_collider() as StaticBody2D
+	if not roof:
 		return
 	for owner in roof.get_shape_owners():
 		if not roof.is_shape_owner_one_way_collision_enabled(owner):
 			return
 	var toe := start + Vector2.DOWN * 24
-	for rail in _shelves:
-		if toe.x < rail[0].x - 14 or toe.x > rail[-1].x + 14:
-			continue
-		var depth := toe.y - Patch.Land.foot(rail, toe.x).y
-		if depth < -1.0 or depth > 30.0:
-			continue
-		body.add_collision_exception_with(roof)
-		body.global_position = start
-		body.velocity = launch
-		body.move_and_slide()
-		body.remove_collision_exception_with(roof)
+	# Use the contact x for the leading edge. At full speed the centre
+	# can start a whole tick farther from the lip than the ski radius.
+	var hit := contact.get_position()
+	# A moving deck has no fixed line in the snow survey. A rising tip
+	# can catch its lower corner for a tick, rearming the jump or ending
+	# a lift. Only retry from below an actual level one-way rim. A car
+	# overtaking the rider from below still counts as a landing.
+	if roof is AnimatableBody2D:
+		var edge := contact.get_collider_shape() as CollisionPolygon2D
+		if not edge or edge.polygon.size() != 4 or launch.y >= contact.get_collider_velocity().y:
+			return
+		var a := edge.to_global(edge.polygon[0])
+		var b := edge.to_global(edge.polygon[1])
+		if is_equal_approx(a.y, b.y) and toe.y > a.y - 1 and toe.y < a.y + 48 \
+				and absf(hit.y - a.y) <= 18:
+			_retry_ascent(body, start, launch, roof)
 		return
+	for rail in _shelves:
+		# Ice panels extend three pixels past their surveyed joints.
+		if hit.x < rail[0].x - 5 or hit.x > rail[-1].x + 5:
+			continue
+		# At the top of a jump the skier can still be rising while the
+		# uphill grade rises faster. If the boots already cleared this
+		# slope and are moving into its top face, keep that real landing.
+		if body.is_on_floor() and launch.dot(body.get_floor_normal()) < 0.0 \
+				and toe.x >= rail[0].x and toe.x <= rail[-1].x \
+				and toe.y <= Patch.Land.foot(rail, toe.x).y + 0.05:
+			return
+		var surface := Patch.Land.foot(rail, hit.x).y
+		var depth := toe.y - surface
+		if depth < -1.0 or depth > 48.0 or absf(hit.y - surface) > 18.0:
+			continue
+		_retry_ascent(body, start, launch, roof)
+		return
+
+
+func _retry_ascent(body: CharacterBody2D, start: Vector2, launch: Vector2, roof: StaticBody2D) -> void:
+	body.add_collision_exception_with(roof)
+	body.global_position = start
+	body.velocity = launch
+	body.move_and_slide()
+	body.remove_collision_exception_with(roof)
 
 
 # A fast landing can cross the skin of a one-way slope in a single
@@ -90,7 +138,7 @@ func land_on_shelf(body: CharacterBody2D, approach: float) -> void:
 func _only_one_way_contacts(body: CharacterBody2D) -> bool:
 	for i in body.get_slide_collision_count():
 		var face := body.get_slide_collision(i).get_collider_shape()
-		if not face is CollisionPolygon2D or not face.one_way_collision:
+		if not (face is CollisionPolygon2D or face is CollisionShape2D) or not face.one_way_collision:
 			return false
 	return body.get_slide_collision_count() > 0
 

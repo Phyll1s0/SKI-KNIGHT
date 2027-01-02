@@ -35,12 +35,16 @@ const POST_MOUTHS := [Rect2(12, 16, 620, 581), Rect2(645, 37, 618, 560),
 	Rect2(10, 610, 625, 575), Rect2(641, 611, 624, 574),
 	Rect2(0, 0, 512, 486), PASS[1]]
 
+const WAY_LAMPS := preload("res://assets/generated/foregrounds/way_lamps.png")
+const ARCHES := [Rect2(4, 225, 504, 645), Rect2(514, 267, 500, 603), Rect2(1019, 91, 516, 779)]
 var plate := ""
 var unmarked := false
 var wick := Vector2(0, -56)
 var light: ShaderMaterial
 var arch: Polygon2D
 var _shutter: Tween
+var _reflection: PointLight2D
+var leads_uphill := false
 
 
 func _ready() -> void:
@@ -54,6 +58,12 @@ func _ready() -> void:
 	arch = Polygon2D.new()
 	arch.name = "Lintel"
 	arch.texture = WORKS if chapter in [1, 4] else SKY
+	if door.connection.has("lamp") or door.connection.has("lantern"):
+		arch.texture = WAY_LAMPS
+		_fit(chapter, side._support(door.position), ARCHES[chapter], [212, 206, 246][chapter], false)
+		wick = Vector2(0, -129)
+		_reflection = Lantern.spill(self, wick, Vector2(191, 179), Lantern.AMBER, 0.37, -3, -3)
+		return
 	if unmarked:
 		_hollow(chapter, side, door)
 		return
@@ -192,9 +202,27 @@ func _reply(key: String, done: bool) -> void:
 		light.set_shader_parameter("lit", done)
 
 
+func guide_rider(toward: bool) -> void:
+	if not _reflection:
+		return
+	leads_uphill = toward and not get_parent().locked()
+	light.set_shader_parameter("cool_ribbon", not leads_uphill)
+	light.set_shader_parameter("back", not leads_uphill)
+	var flag := get_parent().get_node_or_null("RidgeStandard") as Sprite2D
+	if flag:
+		flag.material.set_shader_parameter("cool_ribbon", not leads_uphill)
+	_reflection.enabled = leads_uphill
+	_reflection.energy = 0.64
+	arch.self_modulate = Color("#fffbf1") if leads_uphill else (
+		Color("#728398") if get_parent().locked() else Color("#bfcde1")
+	)
+
+
 func set_barred(closed: bool) -> void:
 	var hidden: bool = unmarked and get_parent().connection.deep
 	light.set_shader_parameter("lit", not closed and not hidden if plate.is_empty() else GameManager.has_story_flag(plate))
+	if arch.texture == WAY_LAMPS:
+		guide_rider(leads_uphill and not closed)
 	if arch.texture != SKYLIGHTS:
 		super.set_barred(closed)
 		return

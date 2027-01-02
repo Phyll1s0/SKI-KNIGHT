@@ -90,11 +90,13 @@ func _ready() -> void:
 	_upgrade_map_readability()
 	preload("res://scripts/systems/AlpineExposure.gd").install(self)
 	_dress_first_lock(bed)
-	preload("res://scripts/effects/PassingCrags.gd").moraine(self, $Player/Camera2D)
+	var skeleton := preload("res://scripts/effects/PassingCrags.gd").moraine(self, $Player/Camera2D)
+	preload("res://scripts/patrol/FossilRun.gd").wake($EastCirque, _player, skeleton)
 	preload("res://scripts/patrol/CharRun.gd").first_sight(self, _player, bed)
 	_setup_route_choices()
 	_build_lock_vault()
 	_configure_boss1_flow()
+	preload("res://scripts/systems/PassWatch.gd").fit(self, Vector2($LockShutter.position.x - 85, 652), _BOSS1_DEFEATED_FLAG)
 
 func _dress_first_lock(moraine: PackedVector2Array) -> void:
 	const Art := preload("res://scripts/systems/AlpineStructures.gd")
@@ -178,8 +180,8 @@ func _setup_noncombat_interaction() -> void:
 		"id": "glacier_melt_beacon_lit",
 		"position": Vector2(824, 812),
 		"display_name": "融冰营地烽火",
-		"prompt": "点燃",
-		"completion": "缆绳上的冰掉了。",
+		"prompt": "点燃烽火，融掉冰刺",
+		"completion": "谷底的冰刺融了，左边的升降台也能用了。",
 		"style": 1,
 		"heal_ratio": 0.12,
 	})
@@ -311,7 +313,12 @@ func _simplify_glacier_play_space() -> void:
 	camera_limit_bottom = _READABLE_CAMERA_BOTTOM
 	pit_death_y = _READABLE_PIT_DEATH_Y
 	if GameManager.respawn_scene == scene_file_path and GameManager.respawn_position.y > _READABLE_CAMERA_BOTTOM:
-		_relocate_camp($SavePoint1.position)
+		# Preserve the eastern fire if its saved snowline sank just out of view.
+		var camp := GameManager.respawn_position
+		if is_equal_approx(camp.x, $BivouacRest.position.x) and camp.y - $BivouacRest.position.y <= 196:
+			_relocate_camp($BivouacRest.position)
+		else:
+			_relocate_camp($SavePoint1.position)
 	for node_name in _DISABLED_CAVE_BRANCH_NODES:
 		_disable_optional_node(node_name)
 	for node_name in _REDUCED_PLATFORM_NODES:
@@ -512,6 +519,17 @@ func _add_glacier_archive_geometry() -> void:
 	visual.z_index = -1
 	body.add_child(visual)
 
+func _flume_outline(chute: StaticBody2D, bounds: Rect2) -> PackedVector2Array:
+	var bank: PackedVector2Array = chute.global_transform * chute.profile
+	const Ridge := preload("res://scripts/systems/RidgeContour.gd")
+	var floor_line := PackedVector2Array([bounds.position, Vector2(bounds.end.x, bounds.position.y),
+			Vector2(bounds.end.x, Ridge.height_at(bank, bounds.end.x) + 10)])
+	for i in range(bank.size() - 1, -1, -1):
+		if bank[i].x >= bounds.end.x or bank[i].x <= bounds.position.x: continue
+		floor_line.append(bank[i] + Vector2.DOWN * 10)
+	floor_line.append(Vector2(bounds.position.x, Ridge.height_at(bank, bounds.position.x) + 10))
+	return floor_line
+
 func _setup_glacier_rooms() -> void:
 	var definitions: Array[Dictionary] = [
 		{
@@ -537,7 +555,7 @@ func _setup_glacier_rooms() -> void:
 				make_room_exit("tongues_to_camp", Vector2(900, 810), "left", "melt_camp", "main"),
 				make_room_exit("tongues_to_gallery", Vector2(980, 360), "up", "nightwatch_gallery", "branch"),
 				make_room_exit("tongues_to_scales", Vector2(1798,778), "up", "glacier_weighhouse", "branch"),
-				make_room_exit("tongues_to_melt_ledge",Vector2(2110,802),"up","weigh_east_flume","branch"),
+				make_room_exit("tongues_to_melt_ledge",$Weighhouse/MeltwaterLedge.position + Vector2(10, -2),"up","weigh_east_flume","branch"),
 				make_room_exit("tongues_to_antechamber", Vector2(2700, 840), "right", "first_lock_antechamber", "main"),
 			],
 		},
@@ -598,9 +616,13 @@ func _setup_glacier_rooms() -> void:
 		},
 	]
 	var flume_camera := Rect2(200,55,3070,1030)
+	# Flying under the west flume and falling off the suspended scale
+	# must leave the deck above unexplored, even in midair.
+	var east := Rect2(1825, 360, 1340, 363)
+	var west := Rect2(275, 548, 995, 253)
 	definitions.append_array([
 		{"id":"weigh_west_flume","name":"西引雪槽","landmark":"钉在桥墩上的运药木槽",
-			"rect":Rect2(275,548,995,253),"camera":flume_camera,"exits":[
+			"rect":west,"outline":_flume_outline($Weighhouse/WestFlume, west),"camera":flume_camera,"exits":[
 				make_room_exit("flume_to_camp",Vector2(306,775),"left","melt_camp","branch"),
 				make_room_exit("flume_to_scales",Vector2(1262,620),"down","glacier_weighhouse","branch"),
 				make_room_exit("west_over_weighbridge",Vector2(1270,582),"right","weigh_east_flume","shortcut","","glacier_weighbridge_lowered")]},
@@ -616,7 +638,7 @@ func _setup_glacier_rooms() -> void:
 				make_room_exit("sorting_to_gallery",Vector2(1550,302),"up","nightwatch_gallery","branch")]},
 		{"id":"weigh_east_flume","name":"东送橇道","landmark":"通向卸货坡的冰槽",
 			# A jump over the scout stays on the flume, below the patrol gallery.
-			"rect":Rect2(1825,360,1340,363),"camera":flume_camera,"exits":[
+			"rect":east,"outline":_flume_outline($Weighhouse/EastFlume, east),"camera":flume_camera,"exits":[
 				make_room_exit("east_to_scales",Vector2(1825,565),"left","glacier_weighhouse","main"),
 				make_room_exit("east_over_weighbridge",Vector2(1630,582),"left","weigh_west_flume","shortcut","","glacier_weighbridge_lowered"),
 				make_room_exit("flume_to_melt_ledge",Vector2(2412,590),"down","three_ice_tongues","branch"),

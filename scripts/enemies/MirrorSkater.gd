@@ -45,6 +45,10 @@ func _sweep(p: Vector2, label: String) -> void:
 func _act(dt: float) -> void:
 	var target := 0.0
 	if state not in [Beat.GLIDE,Beat.BRAKE] and not _has_target(438):
+		# Losing the lane mid-sweep cancels the stroke. Carrying its
+		# peak speed into an ordinary glide runs far beyond the warning.
+		if state == Beat.CROSS:
+			velocity.x = 0.0
 		_enter(Beat.BRAKE)
 	match state:
 		Beat.GLIDE:

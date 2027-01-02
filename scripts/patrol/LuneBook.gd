@@ -27,7 +27,8 @@ func _init() -> void:
 		"summit_workshops.png",
 		"crown_starlight.webp",
 		"mountain_wells.webp",
-		"upper_stations.webp"
+		"upper_stations.webp",
+		"earthshine_cloister.png"
 	])
 	tile = Spans.MOON
 	var eastern_halo := trail(
@@ -612,7 +613,7 @@ func _earthshine() -> void:
 		"white_bow": 25550, "snow_glass": 24450, "earthrise": 24350,
 		"drift_quiet": 23550, "rim_light": 24550
 	})
-	var return_glow := reach("return_glow", "地照夹室", Vector2(1,0), 8, [
+	var return_glow := reach("return_glow", "地照夹室", Vector2(1,0), 12, [
 		bend(Land.SWITCH, GLIDE, true), bend(Land.SHELF, SHEPHERD), bend(Land.FAN, OVERLOOK), bend(Land.WEIR, FLUE), bend(Land.DARK_LIMB, RUSH)],true)
 	var copper_arc := reach("copper_arc", "黄道弧", Vector2(1,-1), 10, [
 		bend(Land.CROWN, TORCH), bend(Land.SLIP, CARVE, true), bend(Land.DELTA, SWITCHBACK)])

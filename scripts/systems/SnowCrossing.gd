@@ -25,6 +25,26 @@ static func install_deck(deck: StaticBody2D, edge: PackedVector2Array, depth := 
 		face.polygon = PackedVector2Array([a,b,b+Vector2.DOWN*depth,a+Vector2.DOWN*depth])
 		deck.add_child(face)
 
+static func ice_faces(host: StaticBody2D, channel: PackedVector2Array) -> Array[CollisionShape2D]:
+	var faces: Array[CollisionShape2D] = []
+	# Overlap the one-way faces by a ski tip: two exactly abutting ends
+	# can lift the trailing runner off a downhill joint for several ticks.
+	for i in range(channel.size() - 1):
+		var along := channel[i + 1] - channel[i]
+		var face := CollisionShape2D.new()
+		var slab := RectangleShape2D.new()
+		slab.size = Vector2(along.length() + 6, 12)
+		face.shape = slab
+		face.rotation = along.angle()
+		face.position = channel[i] + along * 0.5 + Vector2.DOWN.rotated(face.rotation) * 6
+		face.one_way_collision = true
+		face.one_way_collision_margin = 4
+		face.disabled = true
+		host.add_child(face)
+		faces.append(face)
+	return faces
+
+
 func surface_y(x: float) -> float:
 	for i in range(1, profile.size()):
 		if x <= profile[i].x:

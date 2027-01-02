@@ -15,7 +15,7 @@ const GOLD := Color("#ffbc62")
 const ICE := Color("#83e1ff")
 const CENTER := Vector2(22790, 638)
 
-var _ring := Polygon2D.new()
+var _ring: Polygon2D
 var _glass := ShaderMaterial.new()
 var _plates: Array[Sprite2D] = []
 var _gems: Array[Sprite2D] = []
@@ -34,6 +34,21 @@ static func sunbird(on: Node2D, span: float) -> Sprite2D:
 	return bird
 
 
+static func bezel(host: Node2D, at: Vector2, size: float) -> Polygon2D:
+	var rim := Polygon2D.new()
+	rim.texture = PLATE
+	rim.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	rim.polygon = PackedVector2Array([Vector2.ZERO, Vector2(911, 0), Vector2(911, 784),
+			Vector2(997, 1018), Vector2(0, 1018)])
+	rim.uv = rim.polygon
+	rim.offset = Vector2(-484, -497)
+	rim.scale = Vector2.ONE * size
+	rim.position = at
+	rim.z_index = -1
+	host.add_child(rim)
+	return rim
+
+
 func frame(wing, source: Vector2, berths: Array, half: float) -> void:
 	_source = source
 	_glass.shader = IMAGE
@@ -45,16 +60,7 @@ func frame(wing, source: Vector2, berths: Array, half: float) -> void:
 	view.position = CENTER
 	view.scale = Vector2.ONE * 525.0 / HOME.get_size()
 	add_child(view)
-	_ring.texture = PLATE
-	_ring.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_ring.polygon = PackedVector2Array([Vector2.ZERO, Vector2(911, 0), Vector2(911, 784),
-			Vector2(997, 1018), Vector2(0, 1018)])
-	_ring.uv = _ring.polygon
-	_ring.offset = Vector2(-484, -497)
-	_ring.scale = Vector2.ONE * 0.719
-	_ring.position = CENTER
-	_ring.z_index = -1
-	add_child(_ring)
+	_ring = bezel(self, CENTER, 0.719)
 	for at: Vector2 in berths:
 		var scale_y := (half * 2.0 + 34.0) / RAFT.size.x
 		var vessel := Tray.sprite(self, RAFT, RAFT.size.y * scale_y, at, PLATE)

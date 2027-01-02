@@ -16,9 +16,14 @@ var _age := 0.0
 func collect(rider: CharacterBody2D, item: Sprite2D, tint: Color) -> void:
 	texture = item.texture
 	texture_filter = item.texture_filter
-	region_enabled = true
-	region_filter_clip_enabled = true
-	region_rect = item.region_rect
+	# Individual AtlasTexture keepsakes are already cropped. Reapplying
+	# an empty sprite region would make the piece vanish in the glove.
+	region_enabled = item.region_enabled
+	if region_enabled:
+		region_filter_clip_enabled = true
+		region_rect = item.region_rect
+	flip_h = item.flip_h
+	flip_v = item.flip_v
 	scale = item.scale
 	_begin(rider, item.to_global(item.get_rect().get_center()), tint)
 

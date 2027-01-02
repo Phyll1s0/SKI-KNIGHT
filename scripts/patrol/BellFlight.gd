@@ -20,6 +20,7 @@ var _time := 0.0
 var _swings := PackedFloat32Array()
 var _played := ""
 var _flight := 0.0
+var _lead := 0.0
 
 
 static func hang(wing) -> void:
@@ -34,7 +35,10 @@ static func hang(wing) -> void:
 		var p := Land.foot(first if high else wing.ground, SITES[i])
 		choir._line.append(p + Vector2.UP * (52 if high else 36))
 		choir._swings.append(0)
-	choir._bird.scale = Vector2.ONE * 0.68
+	choir._bird.scale = Vector2.ONE * 0.62
+	choir._bird.visible = false
+	if box._opened or box._unlatched():
+		choir._flight = 1.0
 	choir.add_child(choir._bird)
 	choir.z_index = -1
 	choir.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -61,7 +65,7 @@ func _physics_process(dt: float) -> void:
 		_flight = minf(1.0, _flight + dt * 0.64)
 	for i in _swings.size():
 		_swings[i] = maxf(0, _swings[i] - dt * 0.76)
-	_follow(foot.x)
+	_follow(foot.x, rider._facing, dt)
 	queue_redraw()
 
 
@@ -86,25 +90,34 @@ func _listen(foot: Vector2, rider: CharacterBody2D) -> void:
 		_box.answer_from_snow(_played)
 
 
-func _follow(x: float) -> void:
-	# The crane crosses the open bay between the stone arches. Its two
-	# streamers lie just above the ski line of the next bell.
-	var here := clampf(x + 236, _line[0].x - 745, _line[-1].x + 1450)
-	var a := _line[0]
-	var b := _line[-1]
-	for p in _line:
-		if p.x < here:
-			a = p
-		else:
-			b = p
-			break
-	var y := lerpf(a.y, b.y, smoothstep(7010, 7980, here) if a == _line[1] else
-			clampf((here - a.x) / maxf(1, b.x - a.x), 0, 1))
-	if here > 7900 or here < _line[0].x - 490:
-		y = Land.foot(_ground, here).y - 50
-	var above := y - 44 + 11 * sin(_time * 3.3)
-	var point := Vector2(here + 433 * _flight, above - 168 * _flight)
-	_bird.glide(point, 1, _time * 5.6, -0.3 * _flight + 0.06 * cos(_time * 4), 0.66)
+func _follow(x: float, heading: int, dt: float) -> void:
+	# Guide the return as well as the outward run. Follow the actual
+	# bowed beam: a straight chord clips its stone belly on the turn.
+	if _flight >= 1:
+		_bird.visible = false
+		return
+	if _bird.position == Vector2.ZERO or absf(_bird.position.x - x) > 785:
+		_lead = heading * 225.0
+	else:
+		_lead = move_toward(_lead, heading * 225.0, 995.0 * dt)
+	# If a stroke is still missing, turn at the last chime. Don't
+	# fly into the patrol and advertise it as the next bell.
+	var end := _line[-1].x + 183
+	var here := clampf(x + _lead, _line[0].x - 745, end)
+	if here >= end:
+		heading = -1
+	var low := Land.foot(_ground, here).y
+	var rail: PackedVector2Array = get_parent().route.exposure.runs[0]
+	var west := rail[0].x
+	var east := rail[-1].x
+	var above := Land.foot(rail, clampf(here, west, east)).y - 58
+	var fold := smoothstep(west - 340, west - 86, here) * (1.0 - smoothstep(east + 75, east + 415, here))
+	var valley := 89.0 - 30 * smoothstep(9520, 9850, here) * (1.0 - smoothstep(10540, 10710, here))
+	var height := lerpf(low - valley, above, fold) + 5 * sin(_time * 3.3)
+	var point := Vector2(here + 330 * _flight, height - 110 * _flight)
+	_bird.visible = true
+	_bird.modulate.a = 1.0 - smoothstep(0.35, 1.0, _flight)
+	_bird.glide(point, heading, _time * 5.6, -0.3 * _flight + 0.06 * cos(_time * 4), 0.66)
 
 
 func _draw() -> void:

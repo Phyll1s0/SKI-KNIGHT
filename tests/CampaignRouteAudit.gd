@@ -492,8 +492,20 @@ func _check_post_road(map) -> void:
 	p.position = Vector2(5380, 645)
 	p.velocity = Vector2.ZERO
 	var hp := GameManager.player_hp
+	var damage: Array = []
+	var remember := func(h: int, _maximum: int):
+		# Capture the approach speed before knockback. The uphill pitch
+		# can slow a collision even if the rider never applies the brake.
+		var speed := smoothstep(p.walk_speed, p.max_ski_speed, absf(p.velocity.x))
+		var expected := {"巡兵碰撞": 20 + roundi(8 * speed), "松塔兽 · 卷雪": 16}
+		damage.append([p.position.x, p._last_damage_source, hp - h, expected.get(p._last_damage_source)])
+	GameManager.hp_changed.connect(remember)
 	await _slide_to(map, 7840)
-	_check(hp - GameManager.player_hp == 28, "an unbraked crossing at the postal patrol costs one full-speed impact")
+	GameManager.hp_changed.disconnect(remember)
+	# At the new uphill station the roller can finish its windup first.
+	# Both an impact and a roll are valid, but never both on one pass.
+	_check(damage.size() == 1 and damage[0][0] > 7150 and damage[0][3] == damage[0][2],
+			"one unbraked hit on the uphill pitch, clear of the bridge landing: " + str(damage))
 	_check(p.position.y > 610 and p.position.y < 690, "low road reaches the east station on skis")
 	_check(GameManager.respawn_position.distance_to(map.get_node("PostHouseRest").position) < 150, "sheltered inn registers as a checkpoint")
 	await _slide_to(map, 7920)

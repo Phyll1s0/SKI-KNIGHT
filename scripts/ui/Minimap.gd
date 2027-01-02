@@ -121,7 +121,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func open_full_map() -> void:
 	if full_map != null:
-		full_map.open_map()
+		full_map.open_nearby()
 
 func _zoom_by(step: float) -> void:
 	_minimap_scale = clampf(_minimap_scale+step,SCALE_MIN,SCALE_MAX)
@@ -134,7 +134,7 @@ func _on_chart_input(event: InputEvent) -> void:
 		return
 	match event.button_index:
 		MOUSE_BUTTON_LEFT:
-			if _rooms.is_empty():
+			if not is_instance_valid(_player):
 				return
 			open_full_map()
 		MOUSE_BUTTON_WHEEL_UP: _zoom_by(SCALE_STEP)
@@ -150,7 +150,7 @@ func _find_nodes() -> void:
 		return
 	_player = _map.get_node("Player")
 	_collect_rooms()
-	draw_area.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not _rooms.is_empty() else Control.CURSOR_ARROW
+	draw_area.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_scene_path = _map.scene_file_path
 	_survey.collect(_map, _rooms)
 	_prints.collect(_map)

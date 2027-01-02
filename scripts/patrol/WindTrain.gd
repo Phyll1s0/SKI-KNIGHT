@@ -39,8 +39,13 @@ var _last := Vector2.INF
 var _guide := false
 var _ridge := false
 var _passing := 0.0
-var _sky := 0.0
+var _station := false
+var _crest: PackedVector2Array
+var _gallery: PackedVector2Array
 var _close := false
+var _catch_width := 150.0
+var _long_loop := false
+var _ring_offset := 0.0
 
 
 static func lay(room: Dictionary) -> void:
@@ -61,14 +66,19 @@ static func dress(wing) -> void:
 		return
 	if key == "white_bow" and not (GameManager.has_story_flag(SUN) or GameManager.has_story_flag("rescue_kite")):
 		return
+	rig(wing, SPANS[key])
+
+
+static func rig(wing, plan: Array):
 	var line := new()
 	line.name = "WindTrain"
 	line._rider = wing.rider
-	line._close = key == "white_bow"
+	line._close = wing.route.id == "white_bow"
 	line.process_physics_priority = wing.rider.process_physics_priority + 2
 	line.z_index = -1
 	wing.add_child(line)
-	line._string(wing.ground, SPANS[key])
+	line._string(wing.ground, plan)
+	return line
 
 
 # The highland descent introduces the paper train. Keep it untethered
@@ -78,7 +88,10 @@ static func highland(world: Node2D, rider: CharacterBody2D) -> void:
 	gust._ridge = true
 	gust._rider = rider
 	gust.z_index = -4
-	gust._dragon.scale = Vector2.ONE * 0.62
+	var lee := world.get_node("LeeCrest")
+	gust._crest = lee.transform * lee.profile
+	gust._gallery = world.get_node("SurveyLake/ShelfWest/Col").polygon.slice(0, 5)
+	gust._dragon.scale = Vector2.ONE * 0.51
 	gust.add_child(gust._dragon)
 	gust.hide()
 	world.add_child(gust)
@@ -102,6 +115,16 @@ func _arc(t: float) -> Vector2:
 	return (_spool + Vector2.UP * 135).lerp(_end, t) + Vector2.UP * (_sag * sin(t * PI))
 
 
+# Sample only the remaining free line. Dropping the grip restores
+# the snow route on the next map opening.
+func flight() -> PackedVector2Array:
+	var begin := clampf(_travel, 0, 1) if _held else 0.0
+	var path := PackedVector2Array([_rider.global_position + Vector2.DOWN * 24 if _held else to_global(_spool)])
+	for i in 25:
+		path.append(to_global(_arc(lerpf(begin, 1.0, i / 24.0))))
+	return path
+
+
 func _physics_process(dt: float) -> void:
 	if not is_instance_valid(_rider):
 		return
@@ -117,6 +140,7 @@ func _physics_process(dt: float) -> void:
 	if not visible or not _rider.can_take_trail_action() or teleported:
 		_drop()
 		_fall = 0
+		_ring_offset = 0
 		_free = 0
 		return
 	_clock += dt
@@ -134,7 +158,7 @@ func _physics_process(dt: float) -> void:
 			_fall = 0
 		elif _fall > 0:
 			_rider.ease_descent(340)
-		elif _free <= 0 and jumping and absf(x) < 150 and _rider.velocity.x * _dir > -25:
+		elif _free <= 0 and jumping and absf(x) < _catch_width and _rider.velocity.x * _dir > -25:
 			var reach := 128 if Gifts.active(Gifts.KITE) else 88
 			if (foot + Vector2.UP * 30).distance_to(_loop) <= reach and foot.y < _spool.y - 63:
 				_catch(foot)
@@ -199,6 +223,11 @@ func _drop() -> void:
 	_travel = 0
 
 
+func lower_ring() -> void:
+	_long_loop = true
+	_catch_width = 331
+
+
 func _loose(dt: float) -> void:
 	if _free > 0:
 		_free = maxf(0, _free - dt * 0.93)
@@ -211,34 +240,47 @@ func _loose(dt: float) -> void:
 	_dragon.modulate.a = minf(1, _dragon.modulate.a + dt * 3)
 	var ripple := 7 * sin(_clock * 2.5)
 	_loop = _spool + Vector2((24 + 12 * sin(_clock * 1.65)) * _dir, -136 + ripple)
+	if _long_loop:
+		var run := to_local(_rider.global_position).x - _spool.x
+		var pull := clampf(run - 14, -157.0, 236.0) if absf(run) < 362 and Input.is_action_pressed("jump") else 0.0
+		_ring_offset = move_toward(_ring_offset, pull, dt * (1670 if pull > 0 else 855))
+		_loop += Vector2(_ring_offset, absf(_ring_offset) * 0.14)
 	var anchor := _loop + Vector2((37 + 26 * sin(_clock * 1.2)) * _dir, (-79 if _close else -111) + ripple * 0.82)
 	_dragon.fly(anchor, dt, (-0.14 + 0.07 * sin(2.1 * _clock)) * _dir, 0.0, float(_saved) * 0.42)
 
 
 func _fly_past(dt: float, foot: Vector2) -> void:
-	# One flyover per visit. Only the top route can see over the inlet.
-	# Coming in beneath it, wait for clear sky past the last ibex instead.
+	# The upper pass climbs over the near gallery. The alternate pass
+	# crosses the actual opening between the return lift and the wind lip.
 	if _passing >= 1:
 		return
 	if _passing == 0:
 		var crest := foot.x > 3820 and foot.x < 4480 and foot.y < 580
-		var station := foot.x > 6880 and foot.x < 7490 and foot.y > 635
-		if not (crest or station) or not _rider.can_take_trail_action():
+		_station = foot.x > 6880 and foot.x < 7490 and foot.y > 635
+		if not (crest or _station) or not _rider.can_take_trail_action():
 			return
-		_sky = 627 if station else 153
 		visible = true
 	var wind: bool = get_parent()._tailwind_active
 	_passing = minf(1, _passing + dt * (0.43 if wind else 0.33))
-	var eye := get_viewport().get_camera_2d()
-	var top := foot.y - 240
-	if eye:
-		top = to_local(eye.get_screen_center_position()).y - get_viewport_rect().size.y * 0.5 / eye.zoom.y
-	_sky = maxf(top + 128, move_toward(_sky, foot.y - 142, 225 * dt))
-	var start := Vector2(foot.x - 565, _sky + 26)
-	var at := start + Vector2(1190 * _passing, -27 * sin(_passing * PI))
+	var t := _passing
+	var at := Vector2.ZERO
+	var angle := -0.15 + 0.12 * sin(7 * t)
+	if _station:
+		at.x = lerpf(7160, 7656, t)
+		at.y = lerpf(734, 678, t) - 17 * sin(PI * t)
+		angle *= 0.61
+	else:
+		at.x = foot.x + lerpf(64, 452, t)
+		# Bank the trailing fins uphill. The gallery stands above
+		# the lake, so the train has to clear it even after a dive.
+		angle = lerpf(0.39, -0.28, smoothstep(4360, 4950, at.x))
+		var bank := Land.foot(_crest, at.x - 310)
+		var roof := Land.foot(_gallery, at.x + 212)
+		at.y = minf(foot.y - 167, minf(bank.y - 52, roof.y - 121))
+		at.y -= sin(t * PI) * 21
 	var lit := GameManager.has_story_flag("highland_wind_vane_calibrated")
-	_dragon.fly(at, dt, -0.15 + 0.12 * sin(7 * _passing), 0.67 if wind else 0.13, 0.63 if lit else 0.0)
-	_dragon.modulate.a = smoothstep(0, 0.13, _passing) * (1 - smoothstep(0.72, 1, _passing))
+	_dragon.fly(at, dt, angle, 0.67 if wind else 0.13, 0.63 if lit else 0.0)
+	_dragon.modulate.a = smoothstep(0, 0.13, t) * (1 - smoothstep(0.72, 1, t))
 	if _passing >= 1:
 		hide()
 

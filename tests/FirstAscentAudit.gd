@@ -2,6 +2,9 @@ extends "res://tests/SkiTraversalAudit.gd"
 
 # Start at the real menu. After that, only keyboard events may move the skier,
 # select a save, use a device or fight. No fixture spawns or progress grants.
+# Patrol, ice gully, and the uphill roller after the bridge landing.
+const LOW_ROAD_JUMPS := [3200, 4410, 7100]
+
 var rider: CharacterBody2D
 var held := []
 var miss_vane := false
@@ -60,6 +63,7 @@ func _ride_patrol(scene: String, entry_x := 0) -> bool:
 	return true
 
 func _cross_pass(destination: String, jumps: Array = []) -> bool:
+	var next_jump := 0
 	if destination == "TestMap" and rider.get_parent().name == &"IntroCabin":
 		if not await _cross_pass("EndingVillage"):
 			return false
@@ -75,8 +79,8 @@ func _cross_pass(destination: String, jumps: Array = []) -> bool:
 			_hold([])
 			_fail("death before " + destination)
 			return false
-		if not jumps.is_empty() and rider.position.x > jumps[0] and rider.is_on_floor():
-			jumps.pop_front()
+		if next_jump < jumps.size() and rider.position.x > jumps[next_jump] and rider.is_on_floor():
+			next_jump += 1
 			_hold([KEY_D, KEY_SPACE])
 			release = frame + 19
 		elif frame == release:

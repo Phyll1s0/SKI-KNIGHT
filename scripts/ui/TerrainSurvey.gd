@@ -231,6 +231,32 @@ func known_winches(scene: String, id: String) -> Array[PackedVector2Array]:
 	return lines
 
 
+# The local sketch receives only working machinery on the current slope.
+# Looking at it cannot add a line to the permanent exploration record.
+func operating_cables(room: String) -> Array[PackedVector2Array]:
+	var paths: Array[PackedVector2Array] = []
+	for id: String in _winches:
+		if not room.is_empty() and room != id:
+			continue
+		for winch: Dictionary in _winches[id]:
+			var car: Cable = winch.car
+			if id != winch.first or not is_instance_valid(car) or not car.is_active():
+				continue
+			var path := PackedVector2Array([winch.a, winch.b])
+			if path[0].y < path[1].y: path.reverse()
+			path.append(winch.a + (car.global_position - car.survey_track()[0]))
+			paths.append(path)
+	return paths
+
+
+func operating_columns() -> Array[PackedVector2Array]:
+	var paths: Array[PackedVector2Array] = []
+	for wind in drafts:
+		if not _draft_gates.has(wind[0]) or GameManager.has_story_flag(_draft_gates[wind[0]]):
+			paths.append(wind)
+	return paths
+
+
 func add_draft(column: PackedVector2Array, required := "") -> void:
 	drafts.append(column)
 	if not required.is_empty():

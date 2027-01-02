@@ -5,6 +5,20 @@ const Lane := preload("res://scripts/systems/EnemyCombatRules.gd")
 @onready var prompt_label: Label = $PromptLabel
 var countertop: StaticBody2D
 
+# A sign is readable before it is usable. Keep this independent of actual
+# reach so pressing a key near a fly-by never selects a door on another deck.
+var approach_name := ""
+
+
+func read_aloud(rider: CharacterBody2D, title: String, detail: String) -> void:
+	var hud := rider.get_parent().get_node_or_null("HUD")
+	if hud and hud.dialogue:
+		rider.hold_at_station(hud.dialogue)
+		hud.dialogue.turn(self, title, detail)
+	else:
+		InteractionFocus.observe(self, detail.get_slice("\n", 0))
+
+
 func _enter_tree() -> void:
 	InteractionFocus.register_target(self)
 	var hint := get_node("PromptLabel") as Label
@@ -16,6 +30,12 @@ func _enter_tree() -> void:
 
 func _exit_tree() -> void:
 	InteractionFocus.unregister_target(self)
+
+# A return door can still be examined up close without calling riders
+# off the main slope as they pass it.
+func calls_ahead() -> bool:
+	return not approach_name.is_empty()
+
 
 func can_focus() -> bool:
 	return false

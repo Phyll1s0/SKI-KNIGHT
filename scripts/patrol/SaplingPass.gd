@@ -11,6 +11,10 @@ const Land := preload("res://scripts/patrol/Relief.gd")
 const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 const Wash := preload("res://scripts/effects/ReflectedLight.gd")
 const SITES := {
+	# The first pip reaches the next landing immediately. The innermost
+	# limb catches a drop off the left bridge lip or a jump from below.
+	"sled_shop": {"seed":"timber_cut", "roots":[15886], "shade":Color.WHITE,
+		"perch":15750, "boughs":[[15501,819, 15630,801, 15736,797, 15854,815, 15981,843, 16127,867]]},
 	# Two frozen crowns over the basin. The second points at the sluice.
 	"head_gate": {"seed":"timber_cut", "roots":[14460,15230], "shade":Color("#a1dffa"),
 		"perch":15488, "boughs":[[13980,815, 14140,790, 14370,810, 14665,854],
@@ -38,6 +42,7 @@ var _side := 1
 var _along: PackedVector2Array
 var _clock := 0.0
 var _scent := 0.0
+var _bridge := PackedVector2Array()
 
 
 static func lay(room: Dictionary) -> void:
@@ -57,11 +62,47 @@ static func lay(room: Dictionary) -> void:
 	room.saplings = rails
 
 
+# The new branch is an alternate approach to the existing workbench.
+# From below an old bridge, use a reachable takeoff on the snow. On the
+# upper road follow the deck to its own lip, without a detour to the valley.
+static func bench(book, room: Dictionary, foot: Vector2, sign: Dictionary) -> bool:
+	if not room.has("saplings") or foot.x < room.saplings[0][0].x:
+		return false
+	var limb: PackedVector2Array = room.saplings[0]
+	var snow := Land.foot(room.ground, foot.x)
+	if foot.x < limb[-1].x and foot.y <= Land.foot(limb, foot.x).y + 22:
+		sign.tip = "向左滑下树枝，落到工作台上。按住取滑木。"
+		sign.action = ""
+		return true
+	for door in room.ports:
+		if door.target != "turn_apron": continue
+		var span: PackedVector2Array = book.support(room, door.place)
+		var high := foot.x <= span[-1].x + 10 and foot.x >= span[0].x - 15 and foot.y < snow.y - 39
+		if high:
+			sign.approach = room.origin + Land.foot(span, span[0].x + 245)
+			sign.boarding = "石桥左端"
+			sign.tip = "滑过桥上的门，从左端向左跳到树枝上。再往左滑到工作台。"
+		elif foot.x >= span[-1].x - 215:
+			sign.approach = room.origin + Land.foot(room.ground, span[-1].x - 35)
+			sign.boarding = "石桥右端"
+			sign.tip = "向左跳上石桥，滑过桥上的门，再跳到狐狸身边。也可以从桥下走。"
+		elif foot.x >= limb[-1].x - 58:
+			sign.approach = room.origin + Land.foot(room.ground, span[0].x + 42)
+			sign.boarding = "花楸树下"
+			sign.tip = "靠近桥的左端，向左跳到树枝上，再滑到工作台。也可以去左边找矮台。"
+		else:
+			return false
+		sign.action = "jump"
+		return true
+	return false
+
+
 static func dress(wing) -> void:
 	if not SITES.has(wing.route.id):
 		return
 	var plan: Dictionary = SITES[wing.route.id]
 	if not wing.route.has("saplings"):
+		if wing.route.id == "sled_shop": return
 		var pocket := Land.foot(wing.ground, plan.roots.front())
 		Rowan.piece(wing, Rowan.DEN, pocket + Vector2.DOWN * 14, 216, -5).modulate = plan.shade
 		return
@@ -74,7 +115,6 @@ static func dress(wing) -> void:
 		tree.modulate = plan.shade
 	for i in branches.size():
 		Rowan.limb(wing, branches[i], 1 if i % 2 == 1 else -1)
-	Wind.attach(wing, branches)
 	var friend := new()
 	friend.name = "SaplingPass"
 	friend._rider = wing.rider
@@ -84,13 +124,23 @@ static func dress(wing) -> void:
 	friend.z_index = -1
 	wing.add_child(friend)
 	friend.add_child(friend._fox)
+	preload("res://scripts/patrol/FoxDen.gd").visit(friend, friend._perch, true, wing.route.id)
+	if wing.route.id == "sled_shop":
+		friend._bridge = wing._support(wing.gates.turn_apron.position)
+		# On this first approach the falling leaves also catch an early
+		# jump over the foot of the new branch.
+		branches = branches.duplicate()
+		branches.append(friend._bridge)
+	Wind.attach(wing, branches)
 
 
 func _physics_process(dt: float) -> void:
 	if not is_instance_valid(_rider):
 		return
 	var foot := to_local(_rider.global_position) + Vector2.DOWN * 24
-	visible = absf(foot.x - _perch.x) < 1600
+	if not _bridge.is_empty() and not GameManager.has_story_flag("post_sled_runner"):
+		_guidance(foot)
+	visible = absf(foot.x - _perch.x) < (2820 if not _bridge.is_empty() else 1600)
 	if not visible:
 		return
 	_clock = fposmod(_clock + dt, 32)
@@ -103,9 +153,23 @@ func _physics_process(dt: float) -> void:
 		_scent = 3
 		SoundManager.play_page()
 	var pose := Fox.STAND if near else Fox.SIT
-	var bow := 0.12 * smoothstep(2.65, 2.96, _scent)
-	_fox.pose(_perch, pose, _side, bow * _side, 1 + 0.02 * cos(4 * _clock))
+	_fox.sit_near(_along, _perch, foot, pose, _side, 0.0, 1 + 0.02 * cos(4 * _clock), _clock, dt)
 	queue_redraw()
+
+
+func _guidance(foot: Vector2) -> void:
+	if not _rider.is_on_floor() or not _rider.can_take_trail_action():
+		return
+	var lesson = get_parent().world.lesson
+	var floor_y := Land.foot(get_parent().ground, foot.x).y
+	if absf(floor_y - foot.y) < 12.0:
+		if foot.x > _bridge[-1].x - 196 and foot.x < _bridge[-1].x + 481:
+			lesson.fork(self, "jump", "向左跳上桥，去找小狐狸")
+		elif foot.x > _along[-1].x - 52 and foot.x < _bridge[0].x + 531:
+			lesson.fork(self, "jump", "向左跳到狐狸的树枝上")
+	elif foot.x >= _bridge[0].x and foot.x <= _bridge[0].x + 630 \
+			and absf(foot.y - Land.foot(_bridge, foot.x).y) < 12:
+		lesson.fork(self, "jump", "桥尾向左跳，落到树枝上")
 
 
 func _draw() -> void:

@@ -18,6 +18,11 @@ func _trace_loop(home: String, lower: String, upper: String) -> void:
 	var atlas := get_tree().current_scene.get_node("HUD/Minimap").full_map as FullMap
 	await _tap(KEY_M)
 	_expect(atlas.is_open() and atlas.get_selected_room_id() == home, "return to " + home)
+	_expect(atlas._nearby.visible and atlas._nearby.has_records, "current route and records at " + home)
+	for page in 2:
+		if not atlas._nearby.visible: break
+		await _tap(KEY_PAGEDOWN)
+	_expect(atlas._screen.visible, "open the surveyed fork at " + home)
 	for pick in [[KEY_RIGHT,lower], [KEY_UP,upper], [KEY_LEFT,home]]:
 		await _tap(pick[0])
 		_expect(atlas.get_selected_room_id() == pick[1], "select " + pick[1] + " from the mapped fork")

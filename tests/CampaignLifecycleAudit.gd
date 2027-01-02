@@ -532,6 +532,29 @@ func _check_early_peak_camp() -> void:
 	var partial := SaveSystem.read_slot(5)
 	_expect(partial.gold == 28 and partial.story_flags.size() == 2 and partial.story_flags.get(third, false)
 		and SaveSystem._resume_route(partial).scene == PEAK, "mapping before a full save preserves just the earned lock")
+	var lamp := preload("res://scripts/patrol/LanternFlight.gd").LAKE
+	var previous := GameManager.story_flags.duplicate(true)
+	GameManager.set_story_flag(lamp)
+	GameManager.set_story_flag(third)
+	for scheme in ["early", "unmarked", "modern"]:
+		for camera in [false, true]:
+			var stored := camp.duplicate(true)
+			if scheme == "unmarked":
+				stored.erase("story_flags")
+			elif scheme == "modern":
+				stored.growth_version = 2
+			var route := SaveSystem._resume_route(stored)
+			_expect(SaveSystem._write_slot(stored), "stage a pre-journal switch")
+			if camera:
+				SaveSystem.save_ridge_album()
+			else:
+				SaveSystem.save_trail_mark(lamp)
+			partial = SaveSystem.read_slot(5)
+			_expect(partial.gold == camp.gold and SaveSystem._resume_route(partial) == route
+					and partial.story_flags.get(third, false) == (scheme != "modern")
+					and partial.story_flags.get(lamp, false) == (not camera),
+					scheme + " partial switch preserves only the earned victory")
+	GameManager.story_flags = previous
 
 
 func _check_slot_art(menu) -> void:

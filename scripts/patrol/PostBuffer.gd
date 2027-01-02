@@ -11,6 +11,28 @@ var _direction: float
 var _shoe: Sprite2D
 
 
+# Side passes can end at the actual rock face. Keep the mouth usable all
+# the way to the wall, and draw a physical stop at the real collision.
+static func at_edge(side: Node2D, gate: Area2D) -> void:
+	var port: Dictionary = gate.connection
+	if port.has("instrument") or port.has("coach") or port.has("tram"):
+		return
+	var edge := 0.0
+	if port.place.is_equal_approx(side.book.base(side.route, side.book.RIGHT)):
+		edge = side.route.width
+		gate.right_reach = edge - port.place.x
+	elif port.place.is_equal_approx(side.book.base(side.route, side.book.LEFT)):
+		gate.left_reach = port.place.x
+	else:
+		return
+	if port.deep or port.has("turn") or port.has("chute") or side.route.has("switchback"):
+		return
+	var at := Land.foot(side.ground, 15.0 if edge == 0.0 else edge - 15.0)
+	var mark := Timber.plant(side, Timber.BUFFER, at + Vector2.DOWN * 4, 71, -2)
+	if side.book.chapter == 2:
+		mark.self_modulate = Color("#bddeef")
+
+
 static func at_door(side: Node2D, gate: Area2D) -> void:
 	var port: Dictionary = gate.connection
 	var latch: String = port.get("buffer_until", "")

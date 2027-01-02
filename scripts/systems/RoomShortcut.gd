@@ -8,6 +8,7 @@ const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHe
 @export var destination: Vector2 = Vector2.ZERO
 @export var can_unlock_here: bool = false
 @export var required_skill: int = -1
+@export var right_reach := INF
 
 var _player_nearby: CharacterBody2D = null
 var _travel_cooldown: float = 0.0
@@ -41,6 +42,7 @@ func _process(delta: float) -> void:
 
 func can_focus() -> bool:
 	return is_instance_valid(_player_nearby) and _travel_cooldown <= 0.0 \
+		and _player_nearby.global_position.x - global_position.x <= right_reach \
 		and _player_nearby.is_on_floor() and not _player_nearby.is_traversing_depth()
 
 func use_focused() -> void:
@@ -50,6 +52,13 @@ func _interact() -> void:
 	if not can_focus():
 		return
 	if not _is_unlocked():
+		if shortcut_flag == "watchtower_frontcourt_shortcut":
+			if not can_unlock_here:
+				read_aloud(_player_nearby, display_name, "门闩在另一头。沿着下层雪道往右，找竖起的风袋。\n暗道入口就在风袋左边。")
+				return
+			if not SkillManager.has_skill(SkillManager.Skill.ICE_BLADE):
+				read_aloud(_player_nearby, display_name, "回哨塔的近路封住了，冰刃在哨塔顶上。\n要去营地，就在右边的风袋下起跳。")
+				return
 		try_unlock_shortcut()
 		return
 	if _player_nearby.enter_depth_passage(global_position, destination):
@@ -98,6 +107,11 @@ func _refresh_prompt() -> void:
 	if prompt_label == null:
 		return
 	var action_name := "穿行" if _is_unlocked() else ("破封" if can_unlock_here else "察看")
+	if shortcut_flag == "watchtower_frontcourt_shortcut":
+		if _is_unlocked():
+			action_name = "回哨塔" if can_unlock_here else "去营地下方"
+		elif can_unlock_here:
+			action_name = "用冰刃开暗道" if SkillManager.has_skill(SkillManager.Skill.ICE_BLADE) else "查看暗道"
 	prompt_label.text = action_name
 
 func _on_body_entered(body: Node) -> void:

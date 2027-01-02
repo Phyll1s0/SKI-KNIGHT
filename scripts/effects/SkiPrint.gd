@@ -69,8 +69,8 @@ func _draw() -> void:
 	var id: int = _photo.frame
 	var crop := Rect2(Vector2(id % 12, floori(id / 12.0)) * cell, cell)
 	draw_set_transform(boot, -way * 0.08, Vector2(way, 1) * scale_factor)
+	Skis.paint_print(self, id)
 	draw_texture_rect_region(_rider, Rect2(Vector2(-cell.x * 0.5, -Skis.CONTACT_ROW), cell), crop)
-	Skis.paint_ski(self, Vector2.ZERO, true, 0, false)
 	if _photo.cut:
 		glint(self, id, 0.97)
 	draw_set_transform(Vector2.ZERO)

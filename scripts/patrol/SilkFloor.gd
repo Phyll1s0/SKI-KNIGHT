@@ -2,12 +2,13 @@ extends RefCounted
 
 # A taut length is both a one-way floor and a stroke on the map. Store
 # only the two measured ends and the flag that leaves it open on return.
-const Land := preload("res://scripts/patrol/Relief.gd")
 
 
 # The streamers can be released out of order. The first reachable
 # ledge always starts at the bottom, even when it came from the far bank.
 static func taut(row: Dictionary) -> bool:
+	if row.has("tie") and not preload("res://scripts/patrol/AfterlightArt.gd").complete(row.tie):
+		return false
 	if row.has("group"):
 		var count := 0
 		for tag in row.group:
@@ -39,11 +40,11 @@ static func mount(host: Node2D, rows: Array) -> Array[CollisionShape2D]:
 
 
 static func support(wing, tops: Array[CollisionShape2D]) -> void:
-	var rails := Land.tiers(wing.route)
+	var rails: Array[PackedVector2Array] = []
 	for i in tops.size():
 		if not tops[i].disabled:
 			rails.append(wing.route.ribbons[i].surface)
-	wing.rider.snow_contact.set_shelves(rails, wing.global_transform)
+	wing.rider.snow_contact.set_spans(rails, wing.global_transform)
 
 
 static func which(tops: Array[CollisionShape2D], foot: Vector2) -> int:

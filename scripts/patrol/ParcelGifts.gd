@@ -58,6 +58,16 @@ static func tack_hint() -> String:
 	return "纸鸢展开后，松开方向减速，反向可折返一次。"
 
 
+# A long room can include a bridge, a camp and a row of lanterns
+# several valleys apart. The nearby prop owns the temporary kit hint.
+static func _nearby(room: String, prop: String) -> String:
+	var world := GameManager.get_tree().current_scene
+	if not world or room.is_empty():
+		return ""
+	var fixture = world.get_node_or_null(NodePath(room + "/" + prop))
+	return fixture.kit_hint() if fixture else ""
+
+
 static func hint(gift: Dictionary) -> String:
 	# Keep one caption. A job already under way takes precedence over a
 	# later invitation. Never hide a missing piece of the parcel itself.
@@ -77,18 +87,31 @@ static func hint(gift: Dictionary) -> String:
 			return "踏锋　跃起斩旗，也能把灯送回家"
 		if room == "flag_fall" and gift == LAMP:
 			return "照铃　靠近高灯时刹车，灯会落到手里"
+		if gift == FLOAT_RING and room in ["lens_cell", "mercury_bowl"]:
+			return "踏水　镜前起跳，踏浪再跳能上高台"
 		if gift == FLOAT_RING and room == "melt_nave" and GameManager.has_story_flag("bronze_eclipse"):
 			return "踏水　在火轮下的融水起跳，追金燕越过铜镜"
 		if gift == FLOAT_RING and room in ["hollow_aqueduct", "pendulum", "rescue_sails_vale", "melt_nave"]:
 			return "踏水　在铜轮旁按住跳跃，随金鳟逆流而上"
-		if gift == FLOAT_RING and room in ["boot_point", "loop_pool"]:
-			return "踏水　跟着金鳟起跳，顺水滑过断冰"
+		if gift == FLOAT_RING:
+			var pool := _nearby(room, "CharRun")
+			if not pool.is_empty():
+				return pool
+			if room in ["boot_point", "loop_pool"]:
+				return "踏水　跟着金鳟起跳，顺水滑过断冰"
 		if gift == WHEEL and room == "ore_petal":
 			return "接势　落在蓝叶上，铜莲就会开"
 		if gift == WHEEL and room in ["upstroke", "drawbar", "stop_box", "bent_pipe", "spare_axle", "bone_scale", "flame_basin"]:
 			return "接势　迎着摆锤，在近身时刹车"
 		if gift == KITE and room in ["nunatak", "lee_quarry", "spun_walk", "kite_yard", "white_bow"]:
 			return "牵风　抓环后按住跳跃，刹车收线穿金环"
+		if gift == KITE and room == "singing_roof":
+			var roof := _nearby(room, "RoofDuet")
+			if not roof.is_empty(): return roof
+		if gift == KITE and room in ["weather_tower", "canvas_gully", "singing_roof", "wake_arch"]:
+			return "牵风　提前跳起接帆，到风车旁反向跳回来"
+		if gift == KITE and room == "rescue_sails_vale":
+			return "牵风　滑过红帆起跳，就能直上栈桥"
 		if gift == KITE and can_tack():
 			return "牵风　下落按刹车，松开方向减速，反向折返"
 		if gift == LAMP and not GameManager.has_story_flag(HARE_HOME):
@@ -96,8 +119,10 @@ static func hint(gift: Dictionary) -> String:
 				return "照铃　到望月湖肩，刹停照亮桥上的足迹"
 			if room == "night_green":
 				return "照铃　在高桥旁刹停，照亮雪中足迹"
-		if gift == LAMP and room in ["lantern_mile", "reed_house", "bell_cap", "lantern_tarn", "racer_gate"]:
-			return "照铃　刹车放起头顶的天灯"
+		if gift == LAMP:
+			var row := _nearby(room, "PaperLights")
+			if not row.is_empty():
+				return row
 		if gift == LAMP and room in ["nunatak", "fray_cliff", "dyer_hall", "wind_mill", "storm_walk"]:
 			return "照铃　在绸面下刹住起跳，直上高架"
 		return gift.name + "　" + gift.move

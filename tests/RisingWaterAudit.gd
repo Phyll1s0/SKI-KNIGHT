@@ -1,5 +1,6 @@
 extends "res://tests/RidgeRide.gd"
 
+const Surge := preload("res://scripts/patrol/Upstream.gd")
 const School := preload("res://scripts/patrol/CharRun.gd")
 const Gifts := preload("res://scripts/patrol/ParcelGifts.gd")
 const Slot := preload("res://autoload/EquipmentManager.gd").Slot
@@ -25,6 +26,16 @@ func _run() -> void:
 		EquipmentManager.unequip(Slot.SUIT)
 		await _skip(key, false)
 	await _leave_hill()
+	for friend in [false, true]:
+		if friend:
+			GameManager.set_story_flag(Surge.Ice.MARK)
+		await _load_hill("RimeWorks")
+		for key in Surge.BERTHS:
+			for direction in [1, -1]:
+				if not friend:
+					await _pool(key, direction, true, false)
+				await _pool(key, direction, friend, friend)
+		await _leave_hill()
 	for reason in failures:
 		push_error(reason)
 	if failures.is_empty():
@@ -47,6 +58,41 @@ func _spring(key: String) -> void:
 		_expect(_on(_room.trout[1]), key + " clear the second gap without a ring")
 	await _coast(run._rim.x + way * 35)
 	_expect(run._lit and GameManager.player_hp == GameManager.player_max_hp, key + " reach the high buoy safely")
+
+
+func _pool(key: String, way: int, running: bool, friend: bool) -> void:
+	var x: float = School.UNDER[key]
+	await _arrive(key, x - way * (344 if running else 103))
+	var lift := _map.active.get_node("CharRun/Upstream") as Surge
+	var hp := GameManager.player_hp
+	if running:
+		_rider.velocity.x = way * 490
+		await _coast(x - way * 87)
+		Input.action_press("move_right" if way > 0 else "move_left")
+	else:
+		Input.action_press("brake")
+		_rider.face_passage_exit(way < 0)
+		await _frames(18)
+	Input.action_press("attack")
+	await _frames(10)
+	Input.action_release("attack")
+	if running and not friend:
+		_expect(lift._air <= 0.0 and _rider.is_on_floor(), key + " passing cut keeps the lower route")
+		_release()
+		return
+	_expect(lift._air > 0.0, key + " launch from a real stroke")
+	await _land()
+	var goal := lift._banks[1 if way > 0 else 0]
+	_expect(_rider.is_on_floor() and _foot().distance_to(goal) < 54 and GameManager.player_hp == hp,
+			key + " steer to the solid bank " + str(way))
+	if key == "narrows":
+		var knot = _map.active.get_node("FrozenFerry").knot
+		var strength: int = knot.remaining
+		await _frames(13)
+		Input.action_press("attack")
+		await _frames(13)
+		Input.action_release("attack")
+		_expect(knot.remaining < strength, "land within cutting distance, facing the rope")
 
 
 func _skip(key: String, ready: bool) -> void:

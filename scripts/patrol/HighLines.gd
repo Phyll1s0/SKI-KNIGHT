@@ -26,6 +26,7 @@ const VAULTS := {
 	"clockwell": 248, "upstroke": 257, "blue_ladder": 257, "pale_caldera": 252,
 	"dawn_scope": 225, "wane_dock": 268
 }
+const MILL_OFFSET := 325.0
 const SCORES := {"eastern_halo": 170.0, "shadow_cup": 195.0, "axle_ledge": 215.0}
 # Lower snow line approaches. Do not put another rung of the puzzle in
 # front of a coffer, or pull a skier through a landing or a pickup.
@@ -65,8 +66,24 @@ static func lay(room: Dictionary, chapter: int, tile: int) -> void:
 			if p.x > start + 8 and p.x < end - 8:
 				piece.append(p)
 		piece.append(Land.foot(arc, end))
+		if chapter == 3 and laps == 2:
+			# Leave a short level seat below each spindle. The approach
+			# on either side is still a slope, but a skier waiting for the
+			# cloth to open can reverse here without a carving lesson.
+			var seat := Land.foot(piece, end - MILL_OFFSET if i == 0 else start + MILL_OFFSET)
+			for p in piece.size():
+				var grade := smoothstep(86.0, 310.0, absf(piece[p].x - seat.x))
+				piece[p].y = lerpf(seat.y, piece[p].y, grade)
+		var deck := {"surface": piece, "tile": tile, "fast": true}
+		if room.id == "weather_tower":
+			# Keep the red silk and both mill seats at their original height.
+			# Open the low shoulders so a passing helmet clears the stonework.
+			deck.former_surface = piece.duplicate()
+			var wheel := end - MILL_OFFSET if i == 0 else start + MILL_OFFSET
+			for p in piece.size():
+				piece[p].y -= 74.0 * smoothstep(234, 677, absf(piece[p].x - wheel))
 		banks.append(piece)
-		room.decks.append({"surface": piece, "tile": tile, "fast": true})
+		room.decks.append(deck)
 	var span := clampf(length * 0.76, 1400.0, 2180.0)
 	room.run = {"span": span, "center": left + length * 0.5, "banks": banks}
 	if chapter == 2:

@@ -1,6 +1,7 @@
 shader_type canvas_item;
 
 uniform bool homeward = false;
+uniform bool cool_ribbon = false;
 varying vec4 tint;
 void vertex() {
 	tint = COLOR;
@@ -12,7 +13,10 @@ void fragment() {
 	float gust = TIME * 3.0 - uv.x * 9.0;
 	uv.y += loose * (0.026 * sin(gust) + 0.013 * sin(gust * 1.71));
 	vec4 paint = texture(TEXTURE, uv);
-	if (homeward) {
+	if (cool_ribbon) {
+		float dye = smoothstep(0.06, 0.28, paint.r - max(paint.g, paint.b));
+		paint.rgb = mix(paint.rgb, paint.r * vec3(0.23, 0.54, 0.88), dye);
+	} else if (homeward) {
 		// Keep the pole and the stitched highlights, dye only the scarlet cloth.
 		float dye = smoothstep(0.06, 0.28, paint.r - max(paint.g, paint.b));
 		paint.gb = mix(paint.gb, paint.rr, vec2(0.62, 0.13) * dye);

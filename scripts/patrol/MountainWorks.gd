@@ -45,6 +45,9 @@ var taken := false
 
 # Read the silhouette from the same artwork used at the bench. The room
 # chooses its lens before it instantiates these pieces, even on a return.
+const Road := preload("res://scripts/patrol/LampRoad.gd")
+
+
 static func framing_height(site: Dictionary) -> float:
 	if site.flag in Tuning.HEIGHTS:
 		return Tuning.HEIGHTS[site.flag]
@@ -376,6 +379,11 @@ func _fits() -> bool:
 
 
 func _caption() -> void:
+	if Road.FIXTURES.has(data.flag):
+		var clue: Array = Road.FIXTURES[data.flag]
+		approach_name = "" if taken else clue[0]
+		prompt_label.text = clue[1] if _fits() else "查看" + clue[0]
+		return
 	var verb: String = data.get("verb", "察看")
 	if taken and main is Console:
 		verb = "重听"
@@ -407,6 +415,8 @@ func approach_radius() -> float:
 		if absf(gap.x) > 85 or absf(gap.y) > 37 or (not rider.is_on_floor() and rider.velocity.y <= 0):
 			return 0.0
 		return 98.0
+	if Road.FIXTURES.has(data.flag):
+		return 125.0
 	if not (data.kind in ["record", "medicine", "cache"] or data.get("take", false)):
 		return 0.0
 	if data.kind == "medicine" and GameManager.player_hp >= GameManager.player_max_hp:
@@ -429,6 +439,7 @@ func can_focus() -> bool:
 	return (
 		absf(rider.global_position.y - global_position.y + 25.0) < 56
 		and absf(rider.global_position.x - global_position.x) < 92
+		and Lane.share_lane(rider, self, Vector2.UP * 18, countertop)
 	)
 
 
@@ -455,6 +466,9 @@ func use_focused() -> void:
 	var fitted := _fits()
 	var opened := _open_relief(fitted)
 	if not fitted:
+		if Road.FIXTURES.has(data.flag) and not opened:
+			Road.check_fitting(self)
+			return
 		var missing := standard.missing() if standard else Stock.missing(data, get_parent())
 		if not missing.is_empty():
 			InteractionFocus.observe(self, missing)

@@ -337,6 +337,10 @@ func restore_chart(saved: Variant, stamps: Variant = null, goal: Variant = "", r
 		var lake: Dictionary = sighted_places.get("res://scenes/maps/BlizzardHighlands.tscn", {})
 		if lake.erase("cave:4380:806"):
 			lake["cave:4720:857"] = true
+		# The rear entrance to the thaw channel used to sit on the sagging bridge.
+		var gallery: Dictionary = sighted_places.get("res://scenes/maps/GlacierMaze.tscn", {})
+		if gallery.erase("cave:2020:276"):
+			gallery["cave:1404:270"] = true
 	# Legacy saves knew whole rooms. Preserve them, never their neighbours.
 	for scene in discovered_rooms:
 		if not discovered_rooms[scene] is Dictionary: continue

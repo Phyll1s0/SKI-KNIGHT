@@ -32,6 +32,7 @@ const _ENEMY_RUNTIME_UNSTUCK_MAX_PER_TICK := 64
 
 var _player: CharacterBody2D = null
 var _unlanded_camp := Vector2.ZERO
+var _check_camp := false
 var _cold_timer: float = 0.0
 var _enemy_unstuck_timer: float = 0.0
 var _room_title_layer: CanvasLayer = null
@@ -76,10 +77,19 @@ func _physics_process(delta: float) -> void:
 	# A retired camp can load below the current snow. Only watch the
 	# initial landing. Once the skis touch down, a fall is ordinary play.
 	if _unlanded_camp != Vector2.ZERO and is_instance_valid(_player):
-		if _player.is_on_floor() or GameManager.respawn_position != _unlanded_camp or GameManager.respawn_scene != scene_file_path:
+		if GameManager.respawn_position != _unlanded_camp or GameManager.respawn_scene != scene_file_path:
+			_unlanded_camp = Vector2.ZERO
+		elif _check_camp and not _camp_supported(_unlanded_camp):
+			var stop := _camp_shelter(_unlanded_camp)
+			# Older starts over open snow can have a safe drop into the
+			# village. Prefer a matching fire when a ledge disappeared.
+			if stop != Vector2.ZERO or not _camp_supported(_unlanded_camp, _player.fall_damage_height_threshold):
+				_recover_camp(stop)
+		elif _player.is_on_floor():
 			_unlanded_camp = Vector2.ZERO
 		elif pit_death_y > 0.0 and _player.global_position.y > pit_death_y:
 			_recover_camp()
+		_check_camp = false
 	_refresh_room_membership()
 	_update_room_clear_oath(delta)
 	if cold_zone and is_instance_valid(_player):
@@ -606,6 +616,7 @@ func _place_player() -> void:
 		return
 	if spawn_name == SceneManager.SAVE_RESPAWN_POINT and GameManager.respawn_position != Vector2.ZERO:
 		if not GameManager.developer_mode_enabled and GameManager.respawn_scene == scene_file_path:
+			_check_camp = true
 			_unlanded_camp = GameManager.respawn_position
 			if not _unlanded_camp.is_finite():
 				_recover_camp()
@@ -621,13 +632,62 @@ func _place_player() -> void:
 		else:
 			_player.global_position = spawn.global_position
 
-func _recover_camp() -> void:
+# Check once, when the generated snow and one-way bridges have entered
+# physics. A buried body can report is_on_floor() inside a solid mass.
+# The centre of a camp, door or returning berth sits just above its skis.
+func _camp_supported(at: Vector2, reach := 96.0) -> bool:
+	if not at.is_finite() or (pit_death_y > 0.0 and at.y > pit_death_y):
+		return false
+	var space := get_world_2d().direct_space_state
+	var point := PhysicsPointQueryParameters2D.new()
+	point.position = at
+	point.collision_mask = 1
+	# The east post returns below a bridge, on a separate snow bank.
+	for contact in space.intersect_point(point):
+		var body := contact.collider as CollisionObject2D
+		if not body or not body.is_shape_owner_one_way_collision_enabled(body.shape_find_owner(contact.shape)):
+			return false
+	var ray := PhysicsRayQueryParameters2D.create(at, at + Vector2.DOWN * reach, 1)
+	var hit := space.intersect_ray(ray)
+	return not hit.is_empty() and hit.normal.y < -0.55
+
+
+func _camp_shelter(at: Vector2) -> Vector2:
+	# A saved rest uses the marker's x but the skier's height. Never
+	# choose a new checkpoint across a gate, or on a different storey.
+	var markers := get_tree().get_nodes_in_group("savepoint")
+	var berth := _find_spawn(preload("res://scripts/patrol/PatrolLinks.gd").RETURN)
+	if berth:
+		markers.append(berth)
+	for marker in markers:
+		if not is_ancestor_of(marker):
+			continue
+		var stop: Vector2 = marker.global_position
+		if is_equal_approx(at.x, stop.x) and absf(at.y - stop.y) <= 196 and _camp_supported(stop):
+			return stop
+	return Vector2.ZERO
+
+
+func _recover_camp(stop := Vector2.ZERO) -> void:
 	_unlanded_camp = Vector2.ZERO
-	var entry := _find_spawn("DefaultSpawn") as Marker2D
-	if entry == null:
-		return
-	_relocate_camp(Vector2.ZERO)
-	_player.travel_rescue_passage(entry.global_position)
+	if stop == Vector2.ZERO:
+		var entry := _find_spawn("DefaultSpawn") as Marker2D
+		if entry == null:
+			return
+		_player.travel_rescue_passage(entry.global_position)
+	else:
+		_player.travel_rescue_passage(stop)
+	# Unlocated gear has already been set at the old fire in _ready.
+	# Follow only that exact point. A drop on another slope stays there.
+	var previous := GameManager.respawn_position
+	for drop in GameManager.get_pending_equipment_drops(scene_file_path):
+		if Vector2(drop.x, drop.y) == previous:
+			drop.x = _player.global_position.x
+			drop.y = _player.global_position.y
+	for item in get_tree().get_nodes_in_group("equipment_pickup"):
+		if is_ancestor_of(item) and item.runtime_drop and item.global_position == previous:
+			item.global_position = _player.global_position
+	_relocate_camp(stop)
 
 
 func _apply_camera_limits() -> void:

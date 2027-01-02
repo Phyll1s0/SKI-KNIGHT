@@ -20,6 +20,16 @@ func _enter():
 func _check_footings(map: Node2D) -> void:
 	const Contour := preload("res://scripts/systems/RidgeContour.gd")
 	var bed: PackedVector2Array = map.get_node("GlacierMoraine/Col").polygon.slice(0, -2)
+	var works := map.get_node("Weighhouse")
+	var pan := works.get_node("CatchBed") as StaticBody2D
+	for x in range(1175, 1711, 10):
+		var clearance: float = Contour.height_at(bed, x) - works._foot(pan, x).y
+		_expect(clearance > 100.0, "the catch pan clears the lower road at x=%d" % x)
+	for point: Vector2 in [Vector2(1832, 714), Vector2(1832, 559), Vector2(1008, 699), Vector2(1008, 615)]:
+		var room := MapRoom.at_point(map._rooms, point)
+		var upper := point.y < 630
+		var deck := "weigh_west_flume" if point.x < 1300 else "weigh_east_flume"
+		_expect(room != null and (room.room_id == deck) == upper, "flume boundary " + str(point))
 	var hall := map.get_node("FirstLockGateVisual")
 	var piers := hall.find_children("Footing*", "Sprite2D", false, false)
 	_expect(piers.size() == 2, "the gate stands on both piers")
@@ -94,9 +104,9 @@ func _run() -> void:
 	await _ski(p,1730)
 	_expect(p.position.y<470,"clock balcony is reachable with a normal jump: "+str(p.position))
 	await _ski(p,1850)
-	_expect(p.is_on_floor() and p.position.y>497 and p.position.y<525,"overshooting the balcony lands on the stitched brake apron: "+str(p.position))
+	_expect(p.is_on_floor() and p.position.y>497 and p.position.y<525,"overshooting the balcony lands on the banked snow: "+str(p.position))
 	await _ski(p,1990)
-	_expect(p.is_on_floor() and p.position.y>525 and p.position.y<545,"the apron runs out level with the east flume")
+	_expect(p.is_on_floor() and p.position.y>525 and p.position.y<545,"the bank runs out level with the east flume")
 	await _ski(p,1720)
 	await _hop_toward("move_right",13)
 	await _ski(p,1730)

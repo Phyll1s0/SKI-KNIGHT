@@ -52,6 +52,11 @@ func _couple() -> void:
 	_train.draw_line(Vector2(21, -23), Vector2(Stock.COUPLING * (CARS.size() - 1), -23), Color("#524139"), 8, true)
 
 
+static func has_wing() -> bool:
+	return GameManager.has_story_flag("post_ice_reply") or GameManager.has_story_flag("viaduct_mail_delivered") \
+			or GameManager.has_story_flag("rail_letter")
+
+
 func follow(camera: Camera2D, basket: Vector2, t: float, returning: bool, dt: float) -> void:
 	var fade := smoothstep(0.05, 0.23, t) * (1.0 - smoothstep(0.75, 0.95, t))
 	visible = fade > 0.001
@@ -72,7 +77,7 @@ func follow(camera: Camera2D, basket: Vector2, t: float, returning: bool, dt: fl
 	_train.position.x = lerpf(TUNNEL - tail, -TUNNEL, span)
 	for wagon in _train.get_children():
 		wagon.turn(_train.position.x / SIZE, sin(span * PI))
-	_birds.visible = GameManager.has_story_flag("viaduct_mail_delivered") or GameManager.has_story_flag("rail_letter")
+	_birds.visible = has_wing()
 	if _birds.visible:
 		var fly := smoothstep(0.24, 0.79, t)
 		var roof := _train.position + Vector2(69, -37)

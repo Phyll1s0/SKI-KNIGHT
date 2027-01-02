@@ -28,7 +28,8 @@ func _init() -> void:
 		"mountain_wells.webp",
 		"back_mountain_galleries.webp",
 		"postal_divide.webp",
-		"return_highlands.webp"
+		"return_highlands.webp",
+		"white_post_lake.png"
 	])
 	tile = Spans.POST
 	var fir_line := trail(
@@ -159,7 +160,7 @@ func _init() -> void:
 		"white_mail",
 		"白信坡",
 		Vector2(5, 3),
-		1,
+		14,
 		[
 			bend(Land.BELL, CARVE, true),
 			bend(Land.TUNNEL, POSTS),
@@ -322,7 +323,9 @@ func _init() -> void:
 	)
 
 	marked_pass(fir_line, post_yard, Arch.HORN)
-	connect_route(post_yard, 3, timber_cut, LEFT, "", "",
+	# The mill now opens at the rowan crest. The climb bell and the
+	# mail-coach berth remain on the west spur, in their saved positions.
+	connect_landings(post_yard, position(post_yard, 3), timber_cut, Land.foot(timber_cut.ground, 2925), "", "",
 			{"landmark": Arch.MILL, "buffer_until": "post_sled_away"})
 	marked_pass(timber_cut, turn_basin, Arch.LARCH)
 	preload("res://scripts/patrol/FoldedPass.gd").bend(self, turn_basin, sled_shop, 1, Arch.SHOP)

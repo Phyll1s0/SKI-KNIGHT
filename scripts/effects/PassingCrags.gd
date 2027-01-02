@@ -47,10 +47,10 @@ const VALLEY := {
 	"lantern_mile":[[36, ROOT, 345, -623, 0.48], [103, PINE, 417, -666, 0.54],
 			[163, TOWN, 298, 510, 0.3], [231, ROOT, 465, 758, 0.56]],
 	"thin_span":[[36, MILL, 249, 424, 0.34], [127, PINE, 324, 537, 0.52]],
-	"reed_house":[[49, TOWN, 289, -509, 0.34], [107, PINE, 429, 679, 0.56], [191, ROOT, 426, 691, 0.49]],
+	"reed_house":[[49, TOWN, 289, -509, 0.34], [107, PINE, 429, 679, 0.56], [208, ROOT, 396, 642, 0.49]],
 	"frost_hand":[[67, ROOT, 421, -655, 0.5], [118, PINE, 460, -780, 0.56],
 			[175, TOWN, 251, 497, 0.28], [243, PINE, 346, 630, 0.41]],
-	"lantern_tarn":[[38, PINE, 400, 640, 0.55], [88, ROOT, 378, -629, 0.45], [164, TOWN, 263, 476, 0.33]],
+	"lantern_tarn":[[38, PINE, 400, 640, 0.55], [88, ROOT, 378, -629, 0.45], [206, TOWN, 240, 421, 0.35]],
 	"short_rise":[[39, PINE, 371, -656, 0.55], [131, MILL, 329, 561, 0.31], [182, ROOT, 405, 638, 0.47]],
 }
 const NIGHT := ["night_green", "long_wick", "lantern_mile", "lantern_tarn", "spout_run"]
@@ -180,7 +180,7 @@ static func foothills(world: Node2D, camera: Camera2D) -> void:
 	cliff._process(0.0)
 
 
-static func moraine(world: Node2D, camera: Camera2D) -> void:
+static func moraine(world: Node2D, camera: Camera2D) -> Sprite2D:
 	var cliff := new()
 	cliff.z_index = -15
 	cliff._camera = camera
@@ -188,8 +188,10 @@ static func moraine(world: Node2D, camera: Camera2D) -> void:
 	var plate := load(RIME) as Texture2D
 	cliff._place(plate, Vector2(191,375), FANG, -729, 0.44, Color("577cba"))
 	cliff._place(plate, Vector2(2029,78), WEIR, 469, 0.28, Color("466ca1"))
-	cliff._place(plate, Vector2(5935,422), BONES, 820, 0.48, Color("396991"))
+	# Keep the rib cage in the valley, below the open gap between the two banks.
+	cliff._place(plate, Vector2(5935,540), BONES, 820, 0.48, Color("396991"))
 	cliff._process(0.0)
+	return cliff._faces.back()
 
 
 static func place(wing, plate: Texture2D, group: Array, tint: Color) -> void:

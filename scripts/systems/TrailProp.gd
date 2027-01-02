@@ -36,7 +36,10 @@ func _ready() -> void:
 			region = _region_for_map(map_name)
 			_indoors = map_name == "IntroCabin"
 			const Clearing := preload("res://scripts/systems/BellClearing.gd")
-			if map_name == "GlacierMaze" and kind == Kind.ENTRANCE and get_parent().name in [&"TrailMouth", &"SledHatch"]:
+			if map_name == "BlizzardHighlands" and kind == Kind.ENTRANCE and get_parent().name in [&"TrailMouth", &"Shutter"]:
+				_fit_sail_loft()
+				return
+			if map_name == "GlacierMaze" and kind == Kind.ENTRANCE and get_parent().name in [&"TrailMouth", &"Shutter", &"SledHatch"]:
 				_fit_ice_house(get_parent().name == &"SledHatch")
 				return
 			if map_name in ["TestMap", "PackTraverse"] and Clearing.SIGNS.has(get_parent().name):
@@ -196,15 +199,7 @@ func _fit_post_hut(cell: int) -> void:
 	self_modulate = Color("#e2e6ec")
 	_install_barrier(false)
 	if cell == 3:
-		const Poles := preload("res://scripts/systems/AlpineStructures.gd")
-		barrier.hframes = 1
-		barrier.vframes = 1
-		barrier.texture = Poles.GATES
-		barrier.region_enabled = true
-		barrier.region_rect = Poles.GRILLE
-		barrier.region_filter_clip_enabled = true
-		barrier.offset = Vector2(-Poles.GRILLE.size.x / 2.0, -Poles.GRILLE.size.y)
-		barrier.scale = Vector2(0.41, 0.46)
+		_fit_grille(Vector2(0.41, 0.46))
 	else:
 		barrier.scale = Vector2(0.49, 0.42)
 	var view := "snow_mountain_parallax_dawn.png"
@@ -225,6 +220,30 @@ func _fit_post_hut(cell: int) -> void:
 	_window.set_shader_parameter("center", Vector2(0.50, 0.80 if cell < 2 else 0.73))
 	_window.set_shader_parameter("aperture", Vector2(0.224, 0.37))
 	_window.set_shader_parameter("tuck_sides", false)
+
+
+func _fit_sail_loft() -> void:
+	get_parent().get_node("Bell").hide()
+	texture = load("res://assets/generated/foregrounds/sailmakers_loft.png")
+	centered = false
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	offset = Vector2(-630, -1196)
+	scale = Vector2.ONE * 0.145
+	self_modulate = Color("#d6e2fa")
+	_install_barrier(false)
+	_fit_grille(Vector2(1.20, 0.83))
+
+
+func _fit_grille(sizing: Vector2) -> void:
+	const Poles := preload("res://scripts/systems/AlpineStructures.gd")
+	barrier.hframes = 1
+	barrier.vframes = 1
+	barrier.texture = Poles.GATES
+	barrier.region_enabled = true
+	barrier.region_rect = Poles.GRILLE
+	barrier.region_filter_clip_enabled = true
+	barrier.offset = Vector2(-Poles.GRILLE.size.x / 2.0, -Poles.GRILLE.size.y)
+	barrier.scale = sizing
 
 
 func _fit_ice_house(haul: bool) -> void:

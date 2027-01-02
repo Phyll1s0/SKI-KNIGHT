@@ -33,7 +33,7 @@ func _ready() -> void:
 
 
 func turn(source: Node2D, title: String, text: String) -> void:
-	if actor == source and not _leaving:
+	if actor == source and not _leaving and _pages == text.strip_edges().split("\n", false):
 		_page += 1
 		if _page >= _pages.size():
 			_leaving = true
@@ -55,7 +55,10 @@ func turn(source: Node2D, title: String, text: String) -> void:
 	# height on its first frame. Establish the line measure before setting text.
 	line.text = ""
 	var span := Ink.PRINT_FACE.get_string_size(_pages[_page], HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
-	var width := clampf(span + 112.0, 364.0, 546.0)
+	# Balance a wrapped phrase on both lines. Otherwise the last character
+	# of a place name can end up alone against the lower ornament.
+	var rows := maxf(1.0, ceilf(span / 451.0))
+	var width := clampf(ceilf(span / rows) + 119.0, 364.0, 546.0)
 	line.size = Vector2(width - 86, 40)
 	line.text = _pages[_page]
 	var height := maxf(40, line.get_minimum_size().y)
@@ -67,6 +70,12 @@ func turn(source: Node2D, title: String, text: String) -> void:
 	_follow()
 	show()
 	queue_redraw()
+
+
+func prompt_for(source: Node2D) -> String:
+	if not visible or _leaving or not is_instance_valid(source) or actor != source:
+		return ""
+	return "继续" if _page + 1 < _pages.size() else "收起"
 
 
 func _draw() -> void:

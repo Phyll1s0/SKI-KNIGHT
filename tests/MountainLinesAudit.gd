@@ -223,6 +223,7 @@ func _moon_tracks() -> void:
 		await _leave_hill()
 
 	# The original four sword strikes remain playable below the snow line.
+	TrailOptions.values.input_hints = true
 	for way in [-1, 1]:
 		SaveSystem.apply_progress(first.duplicate(true))
 		await _load_hill("MoonTraverse")
@@ -236,16 +237,20 @@ func _moon_tracks() -> void:
 		if way < 0:
 			stops.reverse()
 		var hit := 0
+		var cued := false
 		Input.action_press("move_right" if way > 0 else "move_left")
 		for i in 820:
 			await get_tree().physics_frame
 			Input.action_release("attack")
+			if InteractionFocus.idle_caption == box.RUN:
+				cued = true
 			if hit < stops.size() and (stops[hit] - _foot().x) * way < 114:
 				Input.action_press("attack")
 				hit += 1
 			if box._opened:
 				break
 		_release()
+		_expect(cued and not box._calling, "light the first reachable bell and clear the guide on success")
 		_expect(hit == 4 and box._opened and GameManager.gold == gold + 45, "four running cuts from either end")
 		await _leave_hill()
 

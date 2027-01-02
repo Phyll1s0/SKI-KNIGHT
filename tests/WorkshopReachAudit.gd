@@ -39,11 +39,51 @@ func _run() -> void:
 	await _load_hill("ChimeFault")
 	await _separate_actions()
 	await _leave_hill()
+	await _pack_prints(original)
 	for reason in failures:
 		push_error(reason)
 	if failures.is_empty():
 		print("WORKSHOP_REACH_AUDIT_OK")
 	get_tree().quit(int(not failures.is_empty()))
+
+
+func _pack_prints(original: Dictionary) -> void:
+	const Art := preload("res://scripts/patrol/AfterlightArt.gd")
+	var zones := ["ForestPost", "RimeWorks", "WindAbbey", "ChimeFault", "MoonTraverse"]
+	for i in zones.size():
+		SaveSystem.apply_progress(original, true)
+		await _load_hill(zones[i])
+		await _arrive(Art.KEYS[i], 589)
+		var spot: Vector2 = _room.exposure.seat
+		var find = _map.active.get_node("PrintFind")
+		var tool = _map.active.get_node("PrintTool")
+		_expect(tool.approach_radius() == 0, "tools always need a press on the spot")
+		var rail := Pass.support(_room, spot)
+		var key: String = Art.FLAGS[i] + "_found"
+		var way := 1 if i % 2 else -1
+		var button := "move_right" if way > 0 else "move_left"
+		for attempt in ["below", "turn", "collect"]:
+			await _on_snow(_room.ground if attempt == "below" else rail, spot.x - 117 * way)
+			_rider.velocity.x = way * 462
+			Input.action_press(button)
+			_press_interact()
+			_expect((InteractionFocus._pending == find) == (attempt != "below"), key + " same shelf only")
+			if attempt == "turn":
+				_release()
+				_rider.velocity.x = -462 * way
+			await _frames(10)
+			_release()
+			var caught: bool = attempt == "collect"
+			_expect(GameManager.has_story_flag(key) == caught, key + " " + attempt)
+			var hand := find.get_node_or_null("InHand") as Sprite2D
+			if caught:
+				_expect(hand and hand.texture == find.prop.texture and hand.get_rect().has_area()
+						and not find.prop.visible and find.approach_radius() == 0, key + " pass the icon to the glove")
+			else:
+				_expect(not hand, key + " no transfer without the piece")
+			await _frames(20)
+			_expect(not find.has_node("InHand"), "the hand is clear")
+		await _leave_hill()
 
 
 func _taken(item: Dictionary) -> bool:
@@ -123,6 +163,20 @@ func _separate_actions() -> void:
 	Input.action_press("move_left")
 	await _frames(9)
 	_expect(not _taken(item) and not InteractionFocus._pending, "turning away forfeits the reach")
+	for rescue in [false, true]:
+		var rail := Pass.support(_room, item.place)
+		await _on_snow(rail, x - 144)
+		_rider.velocity.x = 595
+		Input.action_press("move_right")
+		_press_interact()
+		_expect(InteractionFocus._pending == _map.active.marks.foundry_stamp, "fast approach to the same die")
+		if rescue:
+			_rider.travel_rescue_passage(_room.origin + Land.foot(rail, x - 68) + Vector2.UP * 24)
+		else:
+			_rider.take_damage(3)
+			_expect(_rider._hurt_control_timer > 0, "the blow interrupts the press")
+		await _frames(8)
+		_expect(not _taken(item) and not InteractionFocus._pending, "don't collect after a hit or a passage")
 	await _arrive("hearth_bend", 808)
 	var slab: Node2D = _map.active.marks.handed_notes
 	var reply: Node2D = _map.active.get_node("TrailReply")

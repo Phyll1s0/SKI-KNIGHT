@@ -26,7 +26,7 @@ func _approach_glacier() -> bool:
 	_expect(rider.position.y < 550, "the pass lip leads to the courier above the gorge")
 	if not await _skirmish("BellCourier"): return false
 	_expect(GameManager.player_hp == GameManager.player_max_hp, "a late jump evades the returning wave")
-	if not await _cross_pass("GlacierMaze", [6630]): return false
+	if not await _cross_pass("GlacierMaze", [LOW_ROAD_JUMPS[-1]]): return false
 	await _rest(250)
 	await _stop_at(320)
 	await _hop(KEY_D, 24)

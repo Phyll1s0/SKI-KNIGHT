@@ -65,6 +65,12 @@ static func inlet(parent: Node2D, ice: PackedVector2Array, hole: Vector2, width:
 	return glaze
 
 
+func breach() -> void:
+	_path = 24
+	_running = true
+	spray()
+
+
 func spray() -> void:
 	_glint = 1.0
 

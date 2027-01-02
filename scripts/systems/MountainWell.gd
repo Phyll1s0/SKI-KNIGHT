@@ -105,6 +105,7 @@ func build(map: Node2D, rooms: Array[Dictionary], design: Dictionary) -> void:
 		wind.scale = Vector2(1.95,0.74)
 		wind.lift_speed = -407
 		add_child(wind)
+		preload("res://scripts/systems/LiftSail.gd").tower(self, map)
 	_seat_turn_marks()
 	turn_marks = Node2D.new()
 	turn_marks.z_index = -2
@@ -262,6 +263,7 @@ func _shelf(points: Array, offset := Vector2.ZERO) -> StaticBody2D:
 	body.name = "UpperRunout" if offset!=Vector2.ZERO else "SnowLedge"
 	add_child(body)
 	preload("res://scripts/systems/SnowCrossing.gd").install_deck(body,points)
+	rider.snow_contact.add_shelf(PackedVector2Array(points), body.global_transform)
 	return body
 
 func _support_galleries() -> void:

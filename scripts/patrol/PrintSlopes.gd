@@ -15,7 +15,7 @@ const PLANS := {
 	# inside its shoulders. Leave enough room on the return to brake
 	# on the middle beam before dropping to the ink on the long one.
 	"pine_cellar": {
-		"plate":"plate_post", "tile":Span.TIMBER, "entry":8500, "bridge":6470,
+		"plate":"plate_post", "tile":Span.LATTICE, "entry":8500, "bridge":6470,
 		"anchor":[0,7940], "seat":[2,7250], "vista":[0,6650],
 		"ways":[1,-1,1], "turns":[[0,7690],[1,6890]],
 		"back":[[1,1],[0,1]],
@@ -43,11 +43,11 @@ const PLANS := {
 	# catches a late stop on the way back to the wind wheel.
 	"fold_closet": {
 		"plate":"plate_wind", "tile":Span.MASONRY, "entry":7560,
-		"anchor":[1,5100], "seat":[3,5920], "vista":[1,6730],
+		"anchor":[1,5020], "seat":[3,5920], "vista":[1,6730],
 		"ways":[-1,-1,1,-1], "turns":[[0,6990],[1,5330],[2,6490]],
 		"back":[[2,-1],[1,-1]],
 		"bays":[
-			[4330,850, 4700,777, 5080,735, 5500,729, 5910,743, 6280,787, 6650,778, 6970,752, 7310,795, 7710,836],
+			[4140,803, 4590,814, 4700,777, 5080,735, 5500,729, 5910,743, 6280,787, 6650,778, 6970,752, 7310,795, 7710,836],
 			[4730,657, 4820,654, 4920,627, 5280,627, 5630,608, 6010,636, 6420,668, 6760,646, 7090,629, 7310,663],
 			[5120,529, 5400,529, 5680,499, 6030,492, 6400,527, 6710,516, 6950,557],
 			[5640,429, 5760,411, 6060,411, 6260,404, 6540,418]],
@@ -108,6 +108,15 @@ static func lay(room: Dictionary) -> void:
 	for bay in plan.bays:
 		var rail := Land.shelf_at(room, plan.tile, bay)
 		room.decks[-1].exposure = runs.size()
+		if room.id == "fold_closet" and runs.is_empty():
+			# Bank the return just west of the first bell. The old snow
+			# ended in a downhill lip; lift saved boots onto the new one.
+			var knots := PackedVector2Array([Vector2(4330, 850)])
+			for i in range(4, bay.size(), 2):
+				knots.append(Vector2(bay[i], bay[i + 1]))
+			var old := PackedVector2Array([knots[0]])
+			Land.append_grade(old, knots)
+			room.decks[-1].former_surface = old
 		if plan.has("margins") and plan.margins.has(runs.size()):
 			room.decks[-1].min_margin = plan.margins[runs.size()]
 		runs.append(rail)

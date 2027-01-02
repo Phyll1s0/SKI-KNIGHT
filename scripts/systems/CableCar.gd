@@ -5,6 +5,8 @@ extends AnimatableBody2D
 
 const Lantern := preload("res://scripts/systems/PassLantern.gd")
 const Hardware := preload("res://scripts/systems/TrailHardware.gd")
+const Lesson := preload("res://scripts/ui/SlopeLesson.gd")
+const BACK := "再按返程"
 const SUMMIT := "summit_cable_winch_started"
 const DRUM := "ice_cave_drum_coupled"
 const WHEEL_RADIUS := 23.0
@@ -25,6 +27,7 @@ const WHEEL_RADIUS := 23.0
 @export var shore_winch := false
 var wait_for_release := false
 var wait_for_exit := false
+var arrival_lesson: Lesson
 var _arrived := false
 var _boarded := 0.0
 var _elapsed := 0.0
@@ -66,8 +69,14 @@ func _physics_process(delta: float) -> void:
 		# An arriving passenger is not another call. Leave the car, jump,
 		# or make a fresh brake press to ask for the return journey.
 		var passenger := get_tree().get_first_node_in_group("player") as CharacterBody2D
-		if not is_instance_valid(passenger) or not _on_deck(passenger) or Input.is_action_just_pressed("brake"):
+		if not is_instance_valid(passenger) or not _on_deck(passenger):
 			_arrived = false
+		elif Input.is_action_just_pressed("brake"):
+			_arrived = false
+			if arrival_lesson:
+				arrival_lesson.learned(BACK)
+		elif arrival_lesson and _wait <= wait_time - 0.55:
+			arrival_lesson.suggest(self, "brake", BACK)
 	if _wait > 0.0:
 		_wait -= delta
 		return
@@ -131,6 +140,15 @@ func _ready_to_depart(rider: CharacterBody2D, delta: float) -> bool:
 	if wait_for_release and not Input.is_action_pressed("brake"):
 		aboard = aboard and is_zero_approx(Input.get_axis("move_left", "move_right"))
 	_boarded = _boarded + delta if aboard else 0.0
+	# At the downhill stop the tail of a stationary ski can still
+	# overlap the cliff. Bring it just inside the cable before release.
+	if _boarded > 0.07 and travel_offset.y * _dir > absf(travel_offset.x) \
+			and (Input.is_action_pressed("brake") or is_zero_approx(Input.get_axis("move_left", "move_right"))):
+		var seat: float = $Col.shape.size.x * absf($Col.global_scale.x) * 0.31
+		var offset := rider.global_position.x - global_position.x
+		if absf(offset) > seat:
+			var tuck := minf(absf(offset) - seat, 170.0 * delta)
+			rider.move_and_collide(Vector2.LEFT * signf(offset) * tuck)
 	_lantern.self_modulate = Color("#acbdca").lerp(Color(1.6,1.3,0.84),clampf(_boarded/0.32,0,1))
 	return _boarded >= 0.32
 

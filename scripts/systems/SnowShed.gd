@@ -11,9 +11,9 @@ const LOW := [Vector2(1230,680),Vector2(1290,680),Vector2(1400,702),Vector2(1490
 	Vector2(1740,682),Vector2(1850,710),Vector2(1940,717),Vector2(2070,695),Vector2(2170,680),Vector2(2200,680)]
 
 func _ready() -> void:
-	_mass("WestCap",WEST)
-	_mass("EastCap",EAST)
-	_mass("PackedDrift",LOW)
+	_cap("WestCap", WEST)
+	_cap("EastCap", EAST)
+	_drift()
 	_brace("EaveBrace", $WestEave, 1140, 57)
 	_brace("WestAbutment", $WestEave, 1218, 64)
 	_brace("WestMezzanineFrame", $WestMezzanine, 1598, 139)
@@ -35,13 +35,22 @@ func _brace(id: String, deck: StaticBody2D, x: float, width: float) -> void:
 		Vector2(width, foot - top), Color("#9ca9bc"))
 	move_child(frame, 0)
 
-func _mass(id: String, edge: Array) -> void:
-	var face := PackedVector2Array(edge)
-	for i in range(edge.size()-1,-1,-1):
-		var point: Vector2 = edge[i]
-		face.append(Vector2(point.x, 1160) if id == "PackedDrift" else point + Vector2.DOWN*32)
+# The eave and snow behind it form one skiable ridge. An upward jump
+# under either edge must not find an invisible wall inside the drift.
+func _cap(id: String, edge: Array) -> void:
+	var cap := StaticBody2D.new()
+	cap.name = id
+	Section.install_deck(cap, PackedVector2Array(edge))
+	add_child(cap)
+
+
+func _drift() -> void:
+	var face := PackedVector2Array(LOW)
+	for i in range(LOW.size() - 1, -1, -1):
+		var point: Vector2 = LOW[i]
+		face.append(Vector2(point.x, 1160))
 	var body := StaticBody2D.new()
-	body.name = id
+	body.name = "PackedDrift"
 	var shape := CollisionPolygon2D.new()
 	shape.polygon = face
 	body.add_child(shape)
@@ -60,7 +69,7 @@ func _roof_edge(west: bool) -> PackedVector2Array:
 	return PackedVector2Array([$EastVentLip.position])+PackedVector2Array(EAST)+extension.slice(1)
 
 func shelter_outline() -> PackedVector2Array:
-	# Stop at the solid eaves; the open approaches are part of the outside road.
+	# Stop at the painted eaves; the open approaches are part of the outside road.
 	var edge := PackedVector2Array()
 	for point: Vector2 in WEST + EAST:
 		edge.append(point + Vector2.DOWN * 19.0)

@@ -275,8 +275,8 @@ script = ExtResource("ridge")
 stone = 3
 thickness = 63.0
 rock_frame = Rect2(1982,212,2882,687)
-profile = PackedVector2Array(0,0, 65,8, 146,36, 220,51, 302,58, 392,45, 478,10, 574,-24, 645,-40, 730,-49, 800,-48, 887,-42, 946,-44, 1068,-44, 1115,-51, 1165,-70, 1230,-100, 1270,-113, 1320,-114, 1400,-108, 1492,-103, 1580,-103, 1655,-112, 1745,-114, 1830,-114, 1890,-107, 1950,-88, 2020,-46, 2130,35, 2270,142, 2390,236, 2505,326, 2620,412, 2730,491, 2818,548, 2882,564)
-valley_floor = PackedVector2Array(0,235, 174,263, 398,235, 580,272, 778,235, 953,184, 1070,161, 1200,215, 1380,206, 1550,134, 1730,215, 1910,360, 2060,447, 2190,510, 2368,471, 2542,479, 2608,482, 2818,548, 2882,564)
+profile = PackedVector2Array(0,0, 65,8, 146,36, 220,51, 302,58, 392,45, 478,10, 574,-24, 645,-40, 730,-49, 800,-48, 887,-42, 946,-44, 1068,-44, 1115,-51, 1165,-70, 1230,-100, 1270,-113, 1320,-114, 1400,-108, 1492,-103, 1580,-103, 1655,-112, 1745,-114, 1830,-114, 1890,-103, 1950,-69, 2020,-15, 2130,82, 2270,208, 2390,318, 2505,420, 2570,472, 2608,501, 2651,523)
+valley_floor = PackedVector2Array(0,235, 174,263, 398,235, 580,272, 778,235, 953,184, 1070,161, 1200,215, 1380,206, 1550,134, 1730,215, 1910,360, 2060,447, 2190,510, 2368,471, 2528,482, 2608,512, 2651,523)
 
 
 
@@ -303,7 +303,8 @@ horizontal_force = -40.0
 
 [node name="StormCorridorUpdraft" parent="." instance=ExtResource("17")]
 position = Vector2(3040, 618)
-column_size = Vector2(172, 476)
+column_size = Vector2(210, 476)
+gather = true
 jump_entry = true
 lift_speed = -625.0
 
@@ -347,6 +348,7 @@ shortcut_flag = "watchtower_frontcourt_shortcut"
 display_name = "哨塔检修暗道"
 destination = Vector2(700, 625.5)
 can_unlock_here = true
+right_reach = 71.0
 required_skill = 0
 
 [node name="SavePointBossApproach" parent="." instance=ExtResource("8")]
@@ -375,10 +377,10 @@ position = Vector2(2650, 251)
 position = Vector2(3440, 365)
 
 [node name="InletIbex" parent="." instance=ExtResource("ibex")]
-position = Vector2(4410, 779)
+position = Vector2(4360, 771)
 
 [node name="ShoreIbex" parent="." instance=ExtResource("ibex")]
-position = Vector2(6380, 900)
+position = Vector2(6853, 908)
 
 ; ─ 传送门 ────────────────────────────────────────────────────────
 [node name="PortalBack" parent="." instance=ExtResource("6")]

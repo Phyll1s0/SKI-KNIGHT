@@ -5,7 +5,12 @@ const VALE := "rescue_sails_vale"
 const GALLERY := "rescue_sails_gallery"
 const LOFT := "rescue_sails_loft"
 const PRINT := "plate_wind"
+const Sail := preload("res://scripts/systems/LiftSail.gd")
+const Art := preload("res://scripts/patrol/AfterlightArt.gd")
+const TIE := Art.FLAGS[2]
 var vanes: Array[Flag] = []
+var streamers: Array[Flag] = []
+var has_streamers := false
 
 func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	name = "SpillwaySails"
@@ -37,6 +42,7 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	preload("res://scripts/patrol/Backwash.gd").install(self, VALE)
 	var foot := _foot(ground,3060)
 	_draft("SailShaft",foot,272,540)
+	Sail.spillway(self, east, waist, loft)
 	for at in [_foot(east,2470),_foot(waist,1360)]:
 		var cloth := Flag.new()
 		cloth.position = at
@@ -44,6 +50,19 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 		cloth.z_index = -1
 		add_child(cloth)
 		vanes.append(cloth)
+	# The short streamers on the sleds fly the other way. They only
+	# appear after both ends of the job in the sail loft are done.
+	for at in [_foot(loft, Sail.OUTER), _foot(waist, Sail.INNER)]:
+		var cloth := Flag.new()
+		cloth.position = at
+		cloth.scale = Vector2.ONE * 0.84
+		cloth.z_index = -1
+		add_child(cloth)
+		cloth.cross_gate(true)
+		Art.mount(cloth, TIE, Vector2(2, -10), 29)
+		streamers.append(cloth)
+	_tie_streamers(TIE, false)
+	GameManager.story_flag_changed.connect(_tie_streamers)
 	_negative(PRINT,_foot(loft,553),"背风的一面",
 		"风门巫师赫尔岑背对着镜头。白须结了冰，杖尖的风绕过一排挤满孩子的雪橇，刮了整夜。","回风轮室")
 
@@ -57,6 +76,14 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	_link("sail_shaft",to_global(foot),to_global(_foot(east,3060)),VALE,GALLERY,"up")
 	_link("sail_top",to_global(waist[0]),to_global(loft[-1]),GALLERY,LOFT,"left")
 	_link("sail_drop",to_global(loft[0]),to_global(_foot(ground,310)),LOFT,VALE,"down")
+
+func _tie_streamers(key: String, _active: bool) -> void:
+	if not key.begins_with(TIE):
+		return
+	has_streamers = Art.complete(TIE)
+	for cloth in streamers:
+		cloth.visible = has_streamers
+
 
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(rider) or not view.has_point(rider.global_position): return

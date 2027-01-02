@@ -1,7 +1,9 @@
 extends RefCounted
 
 # Health and damage rise separately; the later regions retain their supply economy.
-const HEALTH := [1.0, 1.0, 1.18, 1.32, 1.48]
+# A skier leaving the post has both departure goggles and a speed cut.
+# The glacier patrol can weather that pass without hitting any harder.
+const HEALTH := [1.0, 1.14, 1.18, 1.32, 1.48]
 const DAMAGE := [1.0, 1.0, 1.10, 1.18, 1.28]
 
 static func apply(enemy: Node, attacks: Array[StringName]) -> Node:

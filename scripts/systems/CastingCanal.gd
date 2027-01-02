@@ -2,6 +2,8 @@ extends "res://scripts/systems/SurveyWing.gd"
 
 # A low strike releases the mine's return sling. The second arch raises
 # the same little bell above the boots, in reach of a jump cut.
+const Lift := preload("res://scripts/systems/FurnaceLift.gd")
+const Lesson := preload("res://scripts/ui/SlopeLesson.gd")
 const Brass := preload("res://scripts/systems/ChoirBrass.gd")
 const NOTE := "foundry_return_chime"
 const CLAPPER := "casting_long_note"
@@ -15,6 +17,10 @@ const WEST := "rescue_cast_drum"
 const HEAD := "rescue_cast_gallery"
 const END := "rescue_cast_pour"
 
+const LOW_CUE := "挥剑敲钟"
+const HIGH_CUE := "跳斩钟舌"
+var _lesson := Lesson.new()
+var _lift_steam := Lift.new()
 var _bells: Array[Sprite2D] = []
 var _lamps: Array[Sprite2D] = []
 var _keys := [CLAPPER,TONGUE]
@@ -37,12 +43,19 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	_rail("Tram",[Vector2(4620,1930),Vector2(4960,1848),Vector2(5250,1826),
 		Vector2(5570,1826),Vector2(6000,1878)],Span.GRANITE)
 	var heel := _rail("ColdFlue",[Vector2(6010,1283),Vector2(6410,1292),
-		Vector2(6780,1265),Vector2(7046,1265)],Span.PRISM)
+		Vector2(6780,1265),Vector2(7046,1265)],Span.MASONRY)
 	var crown := _rail("SwingArc",[Vector2(4160,1260),Vector2(4490,1208),
 		Vector2(4900,1180),Vector2(5340,1180),Vector2(5760,1236)],Span.FOUNDRY)
 	var flow := _rail("Flow",[Vector2(2360,1198),Vector2(2580,1198),Vector2(2780,1260),Vector2(2990,1303),
-		Vector2(3420,1260),Vector2(3880,1222)],Span.PRISM)
-	var drum := _rail("Drum",[Vector2(500,1072),Vector2(827,1074),Vector2(1220,1124),
+		Vector2(3420,1260),Vector2(3880,1222)],Span.FOUNDRY,810)
+	# The left edge of the centre pier clips the very tip of the lower
+	# flue. Its broad plinth seats on the meltwater bed behind it.
+	Span.pier(self, Span.FOUNDRY, flow, 3120, 760,
+			func(p: Vector2) -> Vector2: return _foot(ground, p.x))
+	_rime(heel)
+	_rime(flow)
+	var drum := _rail("Drum",[Vector2(500,1072),Vector2(660,1074),
+		Vector2(916,1074),Vector2(1220,1124),
 		Vector2(1620,1166),Vector2(2110,1152)],Span.FOUNDRY)
 	# A missed crossing above the high bell feeds onto the flue, not back
 	# to the kiln. The ridge above stays just beyond a double jump.
@@ -58,7 +71,7 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	Span.span(self, Span.FOUNDRY, runoff.slice(4), crown, -5, false, true)
 	Span.pier(self, Span.FOUNDRY, runoff, runoff[4].x, 670.0, _strut)
 	_lowlands.append(runoff)
-	var upper := _rail("Refinery",[Vector2(246,444),Vector2(948,444),Vector2(1290,471),
+	var upper := _rail("Refinery",[Vector2(816,444),Vector2(948,444),Vector2(1290,471),
 		Vector2(1830,563),Vector2(2100,560)],Span.FOUNDRY)
 	_rail("Cinders",[Vector2(2400,503),Vector2(2980,438),Vector2(3280,464)],Span.COMPASS, 910)
 	_rail("Grate",[Vector2(3600,444),Vector2(3940,403),Vector2(4260,397),
@@ -73,20 +86,20 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	_paint()
 	_ridge_end(ground[0],false,1)
 	_ridge_end(ground[-1],true,2)
-	_ridge_end(upper[0]-Vector2(224,0),false,1)
-	_ridge_end(pour[-1]+Vector2(124,0),true,2)
 	var car := _lift("SandSling",_foot(ground,7140),Vector2(7140,1265),CLAPPER)
 	car.speed = 287
-	var loft := _lift("CrownSling",_foot(drum,792),Vector2(792,444),TONGUE)
-	# The second basket lands on a through deck; keep its head over the deck.
-	loft.upper_station_offset = -120
+	# The roof ends at the basket. A continuous upper rail let the
+	# cabin return through solid snow without taking its passenger.
+	var loft := _lift("CrownSling",_foot(drum,792),upper[0] - Vector2.RIGHT * 93,TONGUE)
+	loft.upper_station_offset = 120
 	_cast(_foot(ground,1100),166)
 	_cast(_foot(crown,5100),292)
 	_pilot(_foot(ground,6845))
 	_pilot(_foot(drum,1040))
-	_station(self,WHEEL,_foot(upper,1212),148)
-	_station(self,WHEEL,_foot(heel,6640),133)
-	_draft("SideChimney",_foot(ground,5325),982,508)
+	_draft("SideChimney",_foot(ground,Lift.DRAFT),982,508)
+	_lesson.name = "FurnaceLesson"
+	map.add_child(_lesson)
+	_lift_steam.mount(self, _lesson)
 	_refresh_bells()
 
 	_register(MOUTH,"矿钟试音场",Rect2(0,1480,3250,990),"最低的铜钟",CLAPPER)
@@ -104,6 +117,8 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	_link("cast_sling",to_global(car.position),to_global(car.position+car.travel_offset),BELT,FOOT,"up",CLAPPER)
 	_join("cast_reed",FOOT,REED,Vector2(5790,1270),"left")
 	_join("cast_drum",REED,WEST,Vector2(2230,1170),"left")
+	_link("cast_ram", to_global(_foot(ground,Lift.PUMP)), to_global(_foot(flow,Lift.PUMP)),
+			MOUTH, REED, "up", CLAPPER)
 	_link("cast_flue",to_global(_foot(ground,5325)),to_global(_foot(crown,5325)),BELT,REED,"up")
 	_link("cast_loft",to_global(loft.position),to_global(loft.position+loft.travel_offset),WEST,HEAD,"up",TONGUE)
 	_join("cast_pour",HEAD,END,Vector2(4290,401),"right")
@@ -116,7 +131,25 @@ func build(map: Node2D, definitions: Array[Dictionary]) -> void:
 	const Cage := preload("res://scripts/systems/ShiftCage.gd")
 	Cage.install(map, definitions, REED, to_global(_foot(crown, 4590)), "blue_lantern_entrance", Vector2(700, 600))
 	balcony = _foot(pour,7010)
+	preload("res://scripts/patrol/PostBuffer.gd").new().mount(self, rider, pour, balcony.x, 1, "", false)
+	preload("res://scripts/systems/BridgeBelay.gd").rig(self, [
+		"ColdFlue", "SwingArc", "Flow", "Drum", "Refinery", "Cinders", "Grate", "Mould", "Pour"
+	])
 	preload("res://scripts/systems/Counterpoise.gd").new().build(map,definitions,self)
+
+# The boiler levels are built from the bottom up. Keep a whole
+# abutment on one landing even when a short flue ends behind it.
+func _tier_banks(_edge: PackedVector2Array) -> Array[PackedVector2Array]:
+	return _lowlands
+
+
+# Thin hanging ice at the cap. Stretching the frozen vault all the
+# way down two storeys makes a blue wall over the meltwater route.
+func _rime(edge: PackedVector2Array) -> void:
+	var top := Transform2D(0, Vector2.DOWN * 6)
+	var bottom := Transform2D(0, Vector2.DOWN * 98)
+	Span.span(self, Span.FRINGE, top * edge, bottom * edge, -4)
+
 
 func _cast(foot: Vector2, height: float) -> void:
 	_station(self,FRAME,foot + Vector2.DOWN*7,height,-2)
@@ -138,6 +171,7 @@ func _refresh_bells() -> void:
 		_bells[i].self_modulate = Color("#b7edff") if struck else Color.WHITE
 		_lit(_lamps[i],struck)
 		if not struck: all = false
+	_lift_steam._heated = GameManager.has_story_flag(CLAPPER)
 	if all: GameManager.set_story_flag(MARK)
 
 func _physics_process(dt: float) -> void:
@@ -147,7 +181,13 @@ func _physics_process(dt: float) -> void:
 		var bell := _bells[i]
 		var key: String = _keys[i]
 		var point := bell.global_position + Vector2.DOWN*61
-		if _strike[i] == 0.0 and Brass.cut_reaches(rider,point,Vector2(24,29)):
+		if not GameManager.has_story_flag(key) and rider.can_take_trail_action():
+			var off := rider.global_position - point
+			if absf(off.x) < 136.0 + absf(rider.velocity.x) * 0.24 and absf(off.y) < 196.0:
+				var hint := LOW_CUE if i == 0 else HIGH_CUE
+				_lesson.suggest(self, "jump" if i == 1 and rider.is_on_floor() else "attack", hint)
+		if _strike[i] == 0.0 and rider.can_take_trail_action() and Brass.cut_reaches(rider,point,Vector2(24,29)):
+			_lesson.learned(LOW_CUE if i == 0 else HIGH_CUE)
 			_strike[i] = 1.0
 			bell.set_meta("swing",-rider._strike_facing)
 			SoundManager.play_home_bell(i == 1)

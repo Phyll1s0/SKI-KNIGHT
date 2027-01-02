@@ -21,32 +21,29 @@ position = Vector2(1630, 582)
 script = ExtResource("ridge")
 stone = 2
 thickness = 51.0
-; A settled drift catches the fall from the patrol gallery below the damage
-; threshold. Roll back down to the teeth without moving the trap itself.
-profile = PackedVector2Array(0,0, 90,-8, 270,-25, 444,-27, 565,0, 650,2, 697,-2, 755,-18, 797,-22, 921,-22, 949,-18, 982,-9, 1010,-8, 1190,-24, 1260,0, 1345,43, 1445,111, 1510,166, 1542,187, 1562,196)
+; The overshoot below the clock balcony blends into one continuous
+; drift. There is no head-high sliver of deck across the eastbound run.
+profile = PackedVector2Array(0,0, 90,-10, 180,-29, 220,-36, 260,-35, 350,-26, 444,-27, 565,0, 650,2, 697,-2, 755,-18, 797,-22, 921,-22, 949,-18, 982,-9, 1010,-8, 1190,-24, 1260,0, 1345,43, 1445,111, 1510,166, 1542,187, 1562,196)
 valley_floor = PackedVector2Array(0,214, 30,212, 190,230, 390,298, 550,298, 660,243, 795,203, 880,194, 1060,216, 1270,278, 1445,278, 1490,258, 1562,196)
 
 [node name="MeltwaterLedge" type="StaticBody2D" parent="."]
-position = Vector2(2100, 804)
+position = Vector2(2100, 759)
 script = ExtResource("ridge")
 stone = 2
-thickness = 29.0
-profile = PackedVector2Array(0,0, 48,-6, 95,-23, 158,-53, 220,-87, 268,-104, 312,-111)
+thickness = 22.0
+profile = PackedVector2Array(0,0, 48,-7, 95,-19, 158,-40, 220,-64, 268,-74, 312,-82)
 
 [node name="CatchBed" type="StaticBody2D" parent="."]
 position = Vector2(1170, 684)
 script = ExtResource("trough")
-profile = PackedVector2Array(0,0, 110,29, 215,48, 320,48, 420,36, 498,40, 580,78, 642,114, 675,135, 700,145)
+; The loaded sling ends at its eastern rope. Leave a real opening
+; above the moraine and a short drop back to the lower trail.
+profile = PackedVector2Array(0,0, 108,16, 212,24, 290,24, 342,19, 410,7, 466,0, 512,1, 540,3)
 
 [node name="ClockBalcony" type="StaticBody2D" parent="."]
-position = Vector2(1680, 476)
+position = Vector2(1680, 467)
 script = ExtResource("deck")
-profile = PackedVector2Array(0,0, 141,0)
-
-[node name="BrakeApron" type="StaticBody2D" parent="."]
-position = Vector2(1818, 524)
-script = ExtResource("trough")
-profile = PackedVector2Array(0,0, 28,4, 67,15, 107,27, 144,32, 162,32)
+profile = PackedVector2Array(0,0, 138,0)
 
 [node name="SortingLoft" type="StaticBody2D" parent="."]
 position = Vector2(1468, 371)
@@ -54,10 +51,10 @@ script = ExtResource("deck")
 profile = PackedVector2Array(0,0, 146,0, 210,16)
 
 [node name="ReleaseBeam" parent="." instance=ExtResource("winch")]
-position = Vector2(1470, 704)
+position = Vector2(1470, 680)
 interaction_id = "glacier_weighbridge_lowered"
 display_name = "运药秤房"
-prompt_action_text = "松闸"
+prompt_action_text = "松闸合上秤桥"
 completion_text = "两道雪槽合拢了。"
 visual_style = 4
 interaction_radius = 80.0

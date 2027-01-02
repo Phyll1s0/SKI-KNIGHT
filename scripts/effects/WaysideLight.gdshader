@@ -12,9 +12,17 @@ uniform sampler2D destination : source_color, filter_linear, repeat_disable;
 uniform vec2 sight = vec2(0.0);
 uniform vec2 view_span = vec2(1.0);
 uniform bool returning = false;
+// Red cloth identifies only the next turn. On the way back the same
+// painted fibres carry a blue cast, without changing the snowy lintel.
+uniform bool cool_ribbon = false;
 
 void fragment() {
 	vec2 p = (UV - base_uv) / span_uv;
+	if (cool_ribbon) {
+		float cloth = smoothstep(0.027, 0.19, COLOR.r - max(COLOR.g, COLOR.b));
+		vec3 thread = COLOR.r * vec3(0.22, 0.56, 0.94) + COLOR.g * vec3(0.35, 0.18, 0.03);
+		COLOR.rgb = mix(COLOR.rgb, thread, cloth);
+	}
 	vec2 d = (p - vec2(0.5, 0.845)) * vec2(5.7, 3.45);
 	float inside = 1.0 - smoothstep(0.3, 1.15, length(d));
 	float shade = 1.0 - smoothstep(0.04, 0.26, COLOR.g);

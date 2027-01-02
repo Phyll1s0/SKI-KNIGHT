@@ -67,6 +67,7 @@ func _run() -> void:
 	_expect(_relay._lit[2] and Route.total() == 1, "air cut rings the matched post")
 	_expect(not _rider.is_on_floor() and _rider._parcel_moves.foothold > 0, "a struck flag offers another jump")
 	await _leave_hill()
+	await _calves(snow)
 	for reason in failures:
 		push_error(reason)
 	if failures.is_empty():
@@ -103,3 +104,73 @@ func _downhill(leap: bool) -> void:
 		await _coast(3550)
 	await _coast(6550)
 	_expect(_rider.hp == GameManager.player_max_hp, "the steep landing keeps the whole party intact")
+
+
+# A missed lantern can reappear only at its own flag. The post,
+# the calf and the skier all use the same held/delivered pair.
+func _calves(snow: Dictionary) -> void:
+	TrailOptions.values.input_hints = true
+	SaveSystem.apply_progress(snow.duplicate(true), true)
+	GameManager.set_story_flag(Route.Wake.memory("mercury_bowl"))
+	await _load_hill("MoonTraverse")
+	await _arrive("flag_fall", 5510)
+	_relay = _map.active.get_node("VillageSignal")
+	_expect(not _relay._lights[0].returned() and not _relay._lights[1].returned()
+			and _relay._lights[2].returned(), "the western leap only helps the cabin")
+	await _coast(6640)
+	_expect(not _relay._packed.has(true), "ski under the calf without taking the lantern")
+	await _leave_hill()
+	GameManager.set_story_flag(Route.Wake.memory("lens_cell"))
+	await _load_hill("MoonTraverse")
+	await _arrive("flag_fall", 3280)
+	_relay = _map.active.get_node("VillageSignal")
+	await _fly(true)
+	_expect(_relay._packed[0] and not _relay._lit[0] and _rider.is_on_floor(),
+			"brake after the catch without lighting a post")
+	await _leave_hill()
+	await _resume(3800)
+	_expect(not _relay._lights[0].returned() and _relay._packed[0], "no duplicate on the hook after a reload")
+	await _coast(4515)
+	_expect(_relay._lit[0] and Route.total() == 1, "deliver the restored lamp at speed")
+	await _leave_hill()
+	SaveSystem.apply_progress(snow.duplicate(true), true)
+	for key in Route.Wake.HEIGHTS:
+		GameManager.set_story_flag(Route.Wake.memory(key))
+	await _load_hill("MoonTraverse")
+	await _arrive("flag_fall", 3280)
+	_relay = _map.active.get_node("VillageSignal")
+	await _fly(false)
+	await _leave_hill()
+	await _resume(5960)
+	_expect(_relay._lit.all(func(hit): return hit) and Route.total() == 3, "all addresses retained")
+	_expect(not _relay._lights.any(func(lamp): return lamp.returned()), "no second flight after delivery")
+	await _leave_hill()
+
+
+func _fly(stop: bool) -> void:
+	var next := 0
+	var press := -1
+	_rider.velocity.x = 630
+	Input.action_press("move_right")
+	for tick in 540:
+		await get_tree().physics_frame
+		if press >= 0 and tick - press == 5:
+			Input.action_release("jump")
+		if next < 3:
+			var lamp := _relay._lights[next]
+			if lamp.returned() and lamp.pick.x - _foot().x < 202:
+				press = tick
+				Input.action_press("jump")
+				next += 1
+		if stop and _relay._packed[0]:
+			_release()
+			Input.action_press("brake")
+			await _frames(76)
+			break
+		if _foot().x > 6550:
+			break
+	_release()
+	_expect(_map.lesson.knows(Route.RETURN), "the first catch clears the prompt")
+	_expect(_rider.hp == GameManager.player_max_hp, "no fall damage after the steep bank")
+	if not stop:
+		_expect(next == 3 and Route.total() == 3, "three short taps land before all three flags")

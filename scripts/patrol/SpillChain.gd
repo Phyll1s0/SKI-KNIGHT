@@ -101,7 +101,7 @@ func _physics_process(dt: float) -> void:
 	if not is_instance_valid(_rider):
 		return
 	var foot := to_local(_rider.global_position) + Vector2.DOWN * 24
-	var active: bool = _rider.can_take_trail_action() and _last.distance_to(foot) < 118
+	var active: bool = _rider.can_link_trail_action(_last, foot, 118)
 	_last = foot
 	if not active:
 		_bearing = 0
@@ -121,7 +121,7 @@ func _physics_process(dt: float) -> void:
 		_seek(foot, dt)
 	if active and _flight > 0:
 		_pass_bell(foot, dt)
-	var tip := _hand(foot) if _bearing else _bar()
+	var tip := to_local(_rider.hold_bar()) if _bearing else _bar()
 	_gate.pose(dt, tip, _bearing != 0, absf(tip.x - foot.x) < 274)
 
 
@@ -181,7 +181,7 @@ func _leave(complete: bool) -> void:
 	_flight = 1.48
 	_wait = 0.49
 	if complete:
-		_rider.velocity = Vector2(_bearing * 701, -487)
+		_rider.launch_from_sling(Vector2(_bearing * 701, -487))
 		_rider.trail_imprint.take_wind(_rider)
 		SoundManager.play_player_jump()
 	_bearing = 0

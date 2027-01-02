@@ -12,6 +12,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	TrailOptions.values.titles = false
+	TrailOptions.values.input_hints = true
 	var opening := SaveSystem.capture_progress().duplicate(true)
 	await _load_hill("ChimeFault")
 	await _arrive("ladle_yard", 14790)
@@ -23,7 +24,15 @@ func _run() -> void:
 	_expect(not _cast(0), "only strike the real side of the bell")
 	await _swing(-1)
 	_expect(_cast(0), "the blade works the eastern ladle")
+	var bridge := false
+	for rail: PackedVector2Array in Land.tiers(_room):
+		if rail[0].x <= 12600 and rail[-1].x >= 12600:
+			bridge = true
+			await _on_snow(rail, 12600)
+			_expect(InteractionFocus.idle_caption.is_empty(), "no treadle prompt above the trough")
+	_expect(bridge, "there is a return shelf over the mould")
 	await _arrive("ladle_yard", 12784)
+	_expect(InteractionFocus.idle_caption == Forge.CUES[1], "brake at the treadle")
 	_expect(not _cast(1), "the treadle takes a real hold")
 	Input.action_press("brake")
 	await _frames(23)
@@ -45,6 +54,8 @@ func _run() -> void:
 	_expect(after < first and GameManager.player_hp == GameManager.player_max_hp, "cast all three to speed up the low return")
 	await _leave_hill()
 	SaveSystem.apply_progress(opening, true)
+	await _helm()
+	SaveSystem.apply_progress(opening, true)
 	GameManager.set_story_flag(Gifts.FLOAT_RING.part)
 	EquipmentManager.equip(Slot.SUIT)
 	await _load_hill("ChimeFault")
@@ -62,6 +73,24 @@ func _run() -> void:
 	if failures.is_empty():
 		print("BELL_CASTING_AUDIT_OK")
 	get_tree().quit(int(not failures.is_empty()))
+
+
+func _helm() -> void:
+	GameManager.set_story_flag(Gifts.WHEEL.part)
+	EquipmentManager.equip(Slot.HELMET)
+	await _load_hill("ChimeFault")
+	for step in 3:
+		if step == 1:
+			GameManager.set_story_flag(Gifts.WHEEL.service)
+			EquipmentManager.unequip(Slot.HELMET)
+		if step == 2:
+			EquipmentManager.equip(Slot.HELMET)
+		await _arrive("ladle_yard", 12300)
+		await _coast(12744)
+		Input.action_press("brake")
+		await _frames(3)
+		_expect(_cast(1) == (step == 2), "only the completed helmet catches the wheel on a quick brake")
+	await _leave_hill()
 
 
 func _return_run() -> int:

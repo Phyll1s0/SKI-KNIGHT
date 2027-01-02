@@ -7,7 +7,7 @@ const TRAILS := {
 	"TestMap": [
 		["Enemy5",Vector2(3320,696),173],
 		["Turret2",Vector2(5280,659),255],
-		["PostRoadPatrol",Vector2(6720,788),134],
+		["PostRoadPatrol",Vector2(7202,765),134],
 		["BellCourier",Vector2(4360,510),155],
 	],
 	"GlacierMaze": [

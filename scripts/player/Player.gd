@@ -93,6 +93,9 @@ var _depth_elapsed := -1.0
 var _depth_carriage: Node2D
 var _park_on_arrival := false
 var _station_brake := false
+var _station_action: CanvasItem
+var _station_push := 0.0
+var _ski_stop := KinematicCollision2D.new()
 var _flag_recovery := false
 var _depth_target := Vector2.ZERO
 var _depth_foot := Vector2.ZERO
@@ -162,7 +165,10 @@ var _coyote_timer: float = 0.0
 var _jump_buffer_timer: float = 0.0
 # A buffered tap can be released before the frame it leaves a moving roof.
 var snow_takeoff := false
+var _reset_tick := -2
 var _tap_in_buffer := false
+var _carried_rise := false
+var _gripping_until := -1
 var _hurt_control_timer: float = 0.0
 var _flinch_timer := 0.0
 var _hit_weight := RiderImpact.LIGHT
@@ -373,13 +379,22 @@ func can_take_trail_action() -> bool:
 	return not _is_dead and GameManager.player_hp > 0 and not aboard_balloon and not is_traversing_depth() \
 			and _hurt_control_timer <= 0 and _stagger_timer <= 0 and not SceneManager.is_world_input_blocked()
 
+# Even a short passage can put the boots back on the same stretch of snow.
+# Never splice a half-finished swing or echo to the first step after a reset.
+func can_link_trail_action(previous: Vector2, foot: Vector2, span := 96.0) -> bool:
+	return Engine.get_physics_frames() > _reset_tick + 1 \
+			and previous.distance_squared_to(foot) < span * span and can_take_trail_action()
+
 # A taut line or an updraft limits free fall. Landing damage uses height,
 # so retain the drop equivalent to the remaining downward speed.
-func ease_descent(limit: float) -> void:
-	if velocity.y <= limit:
+func ease_descent(limit: float, supported := false) -> void:
+	if velocity.y <= limit and not supported:
 		return
-	velocity.y = limit
-	_airborne_peak_y = maxf(_airborne_peak_y, global_position.y - limit * limit / (2.0 * gravity))
+	# A load-bearing cable may be descending more slowly than the limit.
+	# Only a speed clamp or a live grip should shorten the measured drop.
+	velocity.y = minf(velocity.y, limit)
+	var fall := maxf(velocity.y, 0.0)
+	_airborne_peak_y = maxf(_airborne_peak_y, global_position.y - fall * fall / (2.0 * gravity))
 
 func warm_runners() -> void:
 	wax_remaining = 2.5
@@ -559,7 +574,10 @@ func _physics_process(delta: float) -> void:
 	# With zero velocity a floor snap can still creep across a steep sill.
 	# Stop only during a parked landing. Normal skiing needs slope motion.
 	var stop_before := floor_stop_on_slope
-	if _station_brake:
+	var blocked := _against_buffer()
+	if blocked:
+		velocity.x = 0.0
+	if _station_brake or blocked:
 		floor_stop_on_slope = true
 	var travelling := was_on_floor and velocity.y >= 0.0
 	var start := global_position
@@ -574,7 +592,9 @@ func _physics_process(delta: float) -> void:
 	floor_stop_on_slope = stop_before
 	if travelling and not is_on_floor() and velocity.y >= 0.0:
 		snow_contact.rejoin_shelf(self)
-	elif not was_on_floor and not is_on_floor() and velocity.y > 0.0:
+	# A short passage can leave yesterday's floor contact on the body for
+	# one tick. A real downward crossing still counts after the snap fails.
+	if not is_on_floor() and velocity.y > 0.0:
 		snow_contact.land_on_shelf(self, approach.x)
 	var on_floor_now: bool = is_on_floor()
 	_update_fall_damage_state(was_on_floor, on_floor_now)
@@ -590,7 +610,7 @@ func _physics_process(delta: float) -> void:
 			_turn.clear()
 	else:
 		_turn.clear()
-	_handle_body_collision()   # 头盔撞击伤害
+	_handle_body_collision(delta)   # 头盔撞击伤害
 	if _is_attacking and attack_area.monitoring:
 		_update_attack_hitbox()
 	_update_environment_feedback(on_floor_now)
@@ -600,10 +620,27 @@ func _physics_process(delta: float) -> void:
 		_pose_origin = sprite.position
 		_draw_step = get_position_delta() * smoothstep(250.0, 465.0, absf(velocity.x))
 
+# Once the sling lets go, releasing the original jump cannot shorten
+# the throw. A new jump (including a second jump) still has its own cut.
+func launch_from_sling(impulse: Vector2) -> void:
+	# Once the sling takes the weight, an earlier carving dash must
+	# not overwrite its impulse on the next tick. Keep the cooldown.
+	_carving_dash_timer = 0.0
+	velocity = impulse
+	_wind_foot = Vector2.INF
+	_carried_rise = true
+
+
 func echo_jump() -> void:
 	if is_on_floor() and can_take_trail_action() and Input.is_action_pressed("jump"):
 		_jump_buffer_timer = _JUMP_BUFFER_TIME
 		_tap_in_buffer = false
+
+# A release and the next press can share a physics tick. A tap ends
+# with the button up. A renewed hold must keep its full takeoff, even
+# when the press was buffered a few steps before landing.
+func _jump_released() -> bool:
+	return Input.is_action_just_released("jump") and not Input.is_action_pressed("jump")
 
 func _update_action_buffers(delta: float, was_on_floor: bool) -> void:
 	if was_on_floor:
@@ -615,7 +652,7 @@ func _update_action_buffers(delta: float, was_on_floor: bool) -> void:
 		_tap_in_buffer = false
 	else:
 		_jump_buffer_timer = maxf(_jump_buffer_timer - delta, 0.0)
-	if _jump_buffer_timer > 0.0 and Input.is_action_just_released("jump"):
+	if _jump_buffer_timer > 0.0 and _jump_released():
 		_tap_in_buffer = true
 	if Input.is_action_just_pressed("attack") and not _crossing_pass():
 		_attack_buffer_timer = _ATTACK_BUFFER_TIME
@@ -637,13 +674,40 @@ func _get_current_pit_death_y() -> float:
 	return 1100.0
 
 # ── Movement ───────────────────────────────────────────────
+# A held direction was relaunching the skis against the same stop every
+# four ticks. Probe just above the snow, so a slope, jump or retreat stays
+# free. Never latch the body: a lowered barrier clears on the next tick.
+func _against_buffer() -> bool:
+	if not is_on_floor() or velocity.y < 0 or is_zero_approx(velocity.x) or absf(velocity.x) > 80:
+		return false
+	var side := signf(velocity.x)
+	var nose := global_transform.translated(Vector2.UP * 3.0)
+	if not test_move(nose, Vector2(side * 1.75, 0), _ski_stop, 0.08):
+		return false
+	var wall := _ski_stop.get_collider()
+	return wall is StaticBody2D and not wall is AnimatableBody2D and _ski_stop.get_normal().x * side < -0.97
+
+
 func _handle_movement(delta: float) -> void:
 	var input_dir: float = Input.get_axis("move_left", "move_right")
 	_on_uphill = false
+	# Dig in only after an intentional stop at a doorway. Passing through
+	# a prompt, feathering the brake or jumping must never catch the skis.
+	if not _station_brake and _brake_held and not input_dir and absf(velocity.x) < 12.0 and is_on_floor():
+		var door := InteractionFocus.focused
+		if is_instance_valid(door) and door.is_in_group("room_shortcut") and door.can_focus() \
+				and can_take_trail_action() and door.is_inside_tree() and get_parent().is_ancestor_of(door):
+			hold_at_station()
 	# On a sloped doorstep, wait for an intentional push. A held steering
 	# direction still carries straight through the first frame out of a lift.
 	if _station_brake:
-		if input_dir or _stagger_timer > 0.0 or Input.is_action_pressed("jump") \
+		# A sign or clasp can catch a skier already holding a direction.
+		# Once centred, the next push is a fresh decision to ski away.
+		if not input_dir:
+			_station_push = 0.0
+		var reading := _station_push == signf(input_dir) and is_instance_valid(_station_action) \
+				and _station_action.is_visible_in_tree() and not _station_action.is_queued_for_deletion()
+		if (input_dir and not reading) or _stagger_timer > 0.0 or Input.is_action_pressed("jump") \
 				or Input.is_action_pressed("attack") or Input.is_action_pressed("skill"):
 			_station_brake = false
 		else:
@@ -818,9 +882,10 @@ func travel_rescue_passage(at: Vector2) -> void:
 		_finish_depth_passage()
 	_place_in_passage(at)
 
-func hold_at_station() -> void:
-	# A restored stop has no lift animation to apply the station brake.
+func hold_at_station(action: CanvasItem = null) -> void:
 	_station_brake = true
+	_station_action = action
+	_station_push = signf(Input.get_axis("move_left", "move_right")) if action else 0.0
 
 func face_passage_exit(left: bool) -> void:
 	_facing = -1 if left else 1
@@ -833,8 +898,15 @@ func _sync_held_brake() -> void:
 	_brake_started = false
 
 func _reset_ski_motion() -> void:
+	_reset_tick = Engine.get_physics_frames()
+	_helmet_contacts.clear()
+	_collision_hit_set.clear()
+	_gripping_until = -1
+	_carried_rise = false
 	snow_takeoff = false
 	_station_brake = false
+	_station_action = null
+	_station_push = 0.0
 	_clear_draw_step()
 	trail_imprint.reset()
 	snow_contact.reset()
@@ -1018,6 +1090,19 @@ func reach_for_keepsake(at: Vector2, gesture := "gather") -> void:
 	_fieldwork_remaining = _visuals.gesture_duration(gesture)
 
 
+# Suspended gear follows the free glove, including skin, flip and ski pitch.
+# Refresh only while attached. A destroyed rig cannot strand the pose.
+func ski_binding() -> Vector2:
+	return to_global(sprite.position + _skis.contact())
+
+
+func hold_bar() -> Vector2:
+	_gripping_until = Engine.get_physics_frames() + 1
+	if _current_anim_name == "grip" and sprite.frame == 7:
+		return _visuals.glove()
+	return global_position + Vector2(_facing * 15, -6)
+
+
 func work_grip(gesture: String) -> Vector2:
 	if _current_anim_name == gesture and _fieldwork_remaining > 0.0 and sprite.frame in [5,51,55,7]:
 		return _visuals.glove()
@@ -1076,6 +1161,8 @@ func _is_on_ice_surface() -> bool:
 # ── Helmet collision damage (头盔撞击) ─────────────────────
 # 玩家不与敌人体发生物理碰撞，因此这里用前向近距离检测来结算冲撞伤害
 var _collision_hit_set: Dictionary = {}
+var _helmet_contacts: Dictionary[int, float] = {}
+var _attack_held := false
 
 const CONTACT_RULES := preload("res://scripts/systems/EnemyCombatRules.gd")
 const PATROL_IMPACT := 20
@@ -1122,7 +1209,22 @@ func _check_patrol_contacts() -> void:
 		take_damage(damage, body.global_position, "巡兵碰撞", RiderImpact.GRAZE, body)
 		return
 
-func _handle_body_collision() -> void:
+func _handle_body_collision(delta: float) -> void:
+	# A helmet can connect one step before a cut is pressed. Track the
+	# remaining pose time with the sign of travel. Losing speed on the
+	# impact must not immediately rearm the same forward swing.
+	if not _helmet_contacts.is_empty():
+		for id in _helmet_contacts.keys():
+			var left := move_toward(_helmet_contacts[id], 0.0, delta)
+			if left == 0.0:
+				_helmet_contacts.erase(id)
+			else:
+				_helmet_contacts[id] = left
+	# Input can become held just before the buffer receives its press.
+	# Reserve that one step, not the entire time the key is held.
+	var down := Input.is_action_pressed("attack")
+	var opening := down and not _attack_held and _cut_recovery() <= 0.0 and _stagger_timer <= 0.0
+	_attack_held = down
 	if not EquipmentManager.has_equipment(EquipmentManager.Slot.HELMET) or _crossing_pass():
 		_collision_hit_set.clear()
 		return
@@ -1131,7 +1233,9 @@ func _handle_body_collision() -> void:
 		_collision_hit_set.clear()
 		return
 	var move_dir := signf(velocity.x)
-	if is_zero_approx(move_dir):
+	# The forward cut owns the pass from windup through contact. Otherwise
+	# the helmet can land first and the blade hits the very same target.
+	if is_zero_approx(move_dir) or (opening and _facing == move_dir) or (_is_attacking and _strike_facing == move_dir):
 		return
 	_helmet_query_shape.size = Vector2(helmet_collision_forward_range, helmet_collision_vertical_range)
 	var query := PhysicsShapeQueryParameters2D.new()
@@ -1159,15 +1263,14 @@ func _handle_body_collision() -> void:
 			continue
 		if absf(to_enemy.y) > helmet_collision_vertical_range or not CONTACT_RULES.share_lane(self, enemy):
 			continue
-		# Body callbacks arrive after movement. Let the active forward swing
-		# own this pass; a helmet hit now would erase the enemy's charge first.
-		if _strike_facing == move_dir and ((_is_attacking and attack_area.monitoring) \
-				or (_attack_visual_timer > 0.0 and _attack_hit_bodies.has(enemy))):
+		if _strike_facing == move_dir and _attack_visual_timer > 0.0 and _attack_hit_bodies.has(enemy):
 			continue
 		var dmg := int(float(attack_damage) * EquipmentManager.collision_damage_mult())
 		var hit := Impact.new()
 		if hit.land(enemy, global_position, Vector2(move_dir, 0), dmg):
 			_collision_hit_set[enemy] = true
+			if hit.damage > 0:
+				_helmet_contacts[enemy.get_instance_id()] = move_dir * _ATTACK_POSE_DURATION
 			hit.heavy = true
 			Sparks.new().play(get_parent(), hit)
 
@@ -1209,7 +1312,9 @@ func _spring_from_edge() -> bool:
 	return true
 
 func _handle_jump() -> void:
-	var cut := Input.is_action_just_released("jump")
+	var cut := _jump_released()
+	if is_on_floor() or velocity.y >= 0.0:
+		_carried_rise = false
 	if is_on_floor() or velocity.y >= 0.0 or Input.is_action_pressed("brake"):
 		_wind_foot = Vector2.INF
 	if is_on_floor():
@@ -1249,10 +1354,11 @@ func _handle_jump() -> void:
 			_jump_stretch_timer = _JUMP_STRETCH_DURATION * 0.9
 		# A tap released before landing and its release edge must only cut once.
 		if _jump_buffer_timer == 0.0:
+			_carried_rise = false
 			if blade_step or (snow_underfoot and not _double_jump_used):
 				SoundManager.play_player_jump()
 			cut = cut or _tap_in_buffer
-	if cut and velocity.y < -140.0:
+	if cut and not _carried_rise and velocity.y < -140.0:
 		velocity.y *= _JUMP_RELEASE_MULTIPLIER
 		_wind_launch.y *= _JUMP_RELEASE_MULTIPLIER
 
@@ -1380,6 +1486,8 @@ func _try_hit_attack_body(id: int) -> void:
 	var body := instance_from_id(id) as Node2D
 	if not _is_attacking or not attack_area.monitoring or body == null:
 		return
+	if _helmet_contacts.get(id, 0.0) * _strike_facing > 0.0:
+		return
 	if _attack_hit_bodies.has(body) or not CONTACT_RULES.share_lane(self, body):
 		return
 	var hit := Impact.new()
@@ -1471,7 +1579,9 @@ func _update_sprite(delta: float) -> void:
 	elif _is_attacking or _attack_visual_timer > 0.0:
 		_play_anim("attack", delta)
 	elif not is_on_floor():
-		if _air_kick > 0.0:
+		if _gripping_until >= Engine.get_physics_frames():
+			_play_anim("grip", delta)
+		elif _air_kick > 0.0:
 			_play_anim("jump_again",delta)
 		elif _skimming_lip(global_position.y - _airborne_peak_y):
 			_play_anim(_current_anim_name, delta)
@@ -2004,7 +2114,6 @@ func respawn() -> void:
 	# checkpoint stay locked until the next Player enters the scene.
 	velocity = Vector2.ZERO
 	_cancel_swing()
-	_collision_hit_set.clear()
 	max_hp = GameManager.player_max_hp
 	hp = max_hp
 	GameManager.player_hp = hp

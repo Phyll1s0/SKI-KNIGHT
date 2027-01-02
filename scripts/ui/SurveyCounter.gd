@@ -4,7 +4,7 @@ const Rolls := preload("res://scripts/systems/SurveyRolls.gd")
 const Friends := preload("res://scripts/systems/PassFriends.gd")
 const Book := preload("res://scripts/ui/RidgeLedger.gd")
 const INK := preload("res://scripts/ui/SummitUI.gd")
-const GREETING := "纸上只描山势，岔路留给你添。"
+const GREETING := "按 %s 就能看路线，分文不收。\n这张画能补上远处的山脊。"
 
 var rows: Array[Dictionary] = []
 var gold: Label
@@ -23,10 +23,10 @@ func prepare(close: Callable, location := "", craft := false) -> void:
 	var host: String = Friends.NAMES[int(craft)] + " · " + shop
 	Book.title(page, host, Rect2(94, 55, 492, 68))
 	Book.image(page, Friends.portrait_for(craft), Rect2(136, 121, 412, 338))
-	greeting = Book.label(page, GREETING, Rect2(96, 480, 488, 72), 24, INK.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
+	greeting = Book.label(page, "", Rect2(96, 480, 488, 72), 24, INK.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
 	Book.image(page, Book.emblem(Book.COIN), Rect2(279, 567, 39, 39))
 	gold = Book.label(page, "", Rect2(332, 562, 199, 47), 28, INK.GOLD)
-	Book.title(page, "山路纸图", Rect2(695, 55, 492, 68))
+	Book.title(page, "山脊全景", Rect2(695, 55, 492, 68))
 	leave = Book.button(page, "离开" if location.is_empty() else "返回", Rect2(862, 562, 159, 53), close)
 	leave.name = "Leave"
 	leave.add_theme_font_size_override("font_size", 24)
@@ -51,7 +51,7 @@ func prepare(close: Callable, location := "", craft := false) -> void:
 
 func open() -> void:
 	show()
-	greeting.text = GREETING
+	greeting.text = GREETING % KeybindManager.get_prompt_text("open_map")
 	_refresh(GameManager.gold)
 	for row in rows:
 		if not row.buy.disabled:
@@ -99,7 +99,7 @@ func _buy(act: int) -> void:
 	if not Rolls.buy(act):
 		greeting.text = "未能存档，金币已退回。"
 		return
-	greeting.text = GREETING
+	greeting.text = "收进了探索足迹。\n打开地图，在山景图里翻看。"
 	SoundManager.play_pickup()
 	# Repeated confirm should never buy the adjacent volume.
 	leave.grab_focus()

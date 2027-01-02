@@ -125,7 +125,7 @@ func _reflected_return() -> void:
 
 func _shelf(room: Dictionary, target: String) -> PackedVector2Array:
 	for port in room.ports:
-		if port.target != target:
+		if port.get("lamp", port.target) != target:
 			continue
 		for deck in room.decks:
 			var edge: PackedVector2Array = deck.surface

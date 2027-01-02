@@ -11,6 +11,12 @@ const Books := [
 	preload("res://scripts/patrol/AbbeyBook.gd"),
 	preload("res://scripts/patrol/FaultBook.gd"),
 	preload("res://scripts/patrol/LuneBook.gd")]
+# Under-bridge crossings share one lesson line with the surrounding
+# slope, even in this isolated run without the rest of the chapter.
+class Course extends Hill:
+	var lesson := preload("res://scripts/ui/SlopeLesson.gd").new()
+
+
 var runs := 0
 # Entry offset, gap offset, jump held (physics ticks); the zero case stays below.
 const APPROACHES := [Vector3i.ZERO, Vector3i(76, 38, 23), Vector3i(48, 10, 18),
@@ -49,7 +55,8 @@ func _survey() -> void:
 func _ride(room: Dictionary, way: int, approach: Vector3i) -> void:
 	runs += 1
 	var high := approach != Vector3i.ZERO
-	var hill := Hill.new()
+	var hill := Course.new()
+	hill.world = hill
 	hill.position = room.origin
 	hill.route = room
 	hill.ground = room.ground
@@ -73,6 +80,7 @@ func _ride(room: Dictionary, way: int, approach: Vector3i) -> void:
 	rider.position = Land.foot(room.ground, entry - way * 590.0) + Vector2.UP * 25
 	hill.add_child(rider)
 	hill.rider = rider
+	hill.add_child(hill.lesson)
 	Cuts.dress(hill)
 	_expect(hill.has_node("TrailYard"), room.id + " missing landmark")
 	await _frames(5)

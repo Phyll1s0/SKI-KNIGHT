@@ -108,7 +108,9 @@ func _check_coffer(map, room: Dictionary, task: Dictionary) -> void:
 	var arrival_hp := GameManager.player_hp
 	await _frames(36)
 	var box = map.active.marks[task.flag]
-	_expect(box.can_focus() == (not task.tune.is_empty()) and not box._opened, task.flag + " initial lock")
+	_expect(box.can_focus() and not box._opened and not box._unlatched(), task.flag + " advertises a usable lock")
+	_expect(box.prompt_label.text == ("按住开箱" if task.tune.is_empty() else "读信"),
+			task.flag + " names the way to open it")
 	var gold := GameManager.gold
 	var wax := EquipmentManager.parts_available(EquipmentManager.Slot.SNOWBOARD)
 	var clasps := SnowOathManager.earned_clasps().size()

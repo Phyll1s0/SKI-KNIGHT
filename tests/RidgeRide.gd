@@ -2,6 +2,10 @@ extends "res://tests/SkiTraversalAudit.gd"
 
 const Land := preload("res://scripts/patrol/Relief.gd")
 const BOOTS := Vector2.DOWN * 24
+const TRAIL_KEYS := {
+	KEY_A: JOY_BUTTON_DPAD_LEFT, KEY_D: JOY_BUTTON_DPAD_RIGHT, KEY_SPACE: JOY_BUTTON_A,
+	KEY_J: JOY_BUTTON_X, KEY_F: JOY_BUTTON_B
+}
 var _map: Node2D
 var _rider: CharacterBody2D
 var _room: Dictionary
@@ -38,6 +42,22 @@ func _release() -> void:
 			Input.action_release(action)
 
 
+func _ski_input(code: Key, down: bool, pad: bool) -> void:
+	if pad:
+		var button := InputEventJoypadButton.new()
+		button.device = 0
+		button.button_index = TRAIL_KEYS[code]
+		button.pressed = down
+		Input.parse_input_event(button)
+	else:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.pressed = down
+		Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
 func _arrive(key: String, x: float) -> void:
 	_release()
 	GameManager.heal(999)
@@ -47,6 +67,29 @@ func _arrive(key: String, x: float) -> void:
 	await _frames(12)
 	Input.action_release("brake")
 	_expect(_rider.is_on_floor() and _map.active.route.id == key, key + " enter on snow")
+
+
+# Collect the actual two props. Arrival is a fixture, but both interactions,
+# the intermediate flag and the saved state must go through the live game.
+func _pair_keepsake(zone: String, room: String, flag: String) -> void:
+	await _load_hill(zone)
+	var plan: Dictionary = _map.book.routes[room]
+	for point in ["anchor", "seat"]:
+		var at: Vector2 = plan.exposure[point]
+		await _arrive(room, at.x)
+		Input.action_press("brake")
+		_rider.travel_rescue_passage(plan.origin + at + Vector2.UP * 28)
+		await _frames(18)
+		var target = _map.active.get_node("PrintTool" if point == "anchor" else "PrintFind")
+		_expect(InteractionFocus.focused == target, room + " reach " + point)
+		_press_interact()
+		await _frames(9)
+		_release()
+		var flags: Dictionary = SaveSystem.read_slot(SaveSystem.active_slot).story_flags
+		_expect(flags.get(flag, false) == (point == "seat") and flags.get(flag + "_set", false),
+				room + " save " + point)
+	await _leave_hill()
+	SaveSystem.apply_progress(SaveSystem.read_slot(SaveSystem.active_slot), true)
 
 
 func _foot() -> Vector2:

@@ -76,17 +76,24 @@ func catch_impact(rider: CharacterBody2D, at: Vector2) -> bool:
 	return true
 
 
-func skip_water(rider: CharacterBody2D) -> bool:
-	var speed := absf(rider.velocity.x)
-	if rider.snow_contact.surface != Snow.SLUSH or rider._brake_held or speed < 175.0:
-		return false
-	# A borrowed ring belongs to this exact pool. It cannot follow the
-	# player onto an overlapping shelf, to a different room or into a save.
+# Share the same takeoff with the foundry prompt. A borrowed ring belongs
+# to the exact pool at the boots, even under an overlapping return bridge.
+func skim_pool(rider: CharacterBody2D) -> Snow:
+	if rider.snow_contact.surface != Snow.SLUSH or rider._brake_held or absf(rider.velocity.x) < 175.0:
+		return null
 	var pool: Snow = rider._underfoot()
 	if not pool or pool.kind != Snow.SLUSH or not Gifts.earned(Gifts.FLOAT_RING):
-		return false
+		return null
 	if not pool.moored_ring and not EquipmentManager.refit_equipped(Gifts.FLOAT_RING.slot):
+		return null
+	return pool
+
+
+func skip_water(rider: CharacterBody2D) -> bool:
+	var pool := skim_pool(rider)
+	if not pool:
 		return false
+	var speed := absf(rider.velocity.x)
 	water_takeoff = pool.get_instance_id()
 	rider.snow_contact.wet = 0.0
 	rider.velocity.x = signf(rider.velocity.x) * minf(rider.trail_speed(), speed + 120.0)

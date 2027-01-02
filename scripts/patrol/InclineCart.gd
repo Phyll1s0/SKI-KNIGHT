@@ -17,6 +17,8 @@ const Wash := preload("res://scripts/effects/ReflectedLight.gd")
 const HALF := 93.0
 const HEIGHT := 72.0
 const PAYOUT := 548.0
+const BOARD := "跳上矿车"
+const STAY := "刹住随车"
 # Dock, high point, takeoff direction, gong, receiving shelves.
 const LOADS := {
 	"gear_fall": [Vector2(11510, 854), Vector2(10658, 644), -1, 9260,
@@ -169,10 +171,12 @@ func _physics_process(dt: float) -> void:
 	_ringing = maxf(0, _ringing - dt)
 	var live: bool = _rider.can_take_trail_action()
 	var seated := live and _seated(foot)
+	if live:
+		_cue(foot, seated)
 	if seated and not _rolling:
 		_rolling = true
 		_pause = 0.23
-	elif live and _aboard and not seated and _rider.velocity.y < -451 and Input.is_action_pressed("jump"):
+	elif live and _aboard and not seated and _rider.snow_takeoff:
 		_unload()
 	_belay(live, seated, foot)
 	_aboard = seated
@@ -183,6 +187,29 @@ func _physics_process(dt: float) -> void:
 		_ring()
 	_gong.rotation = sin(_clock * 6.42) * (0.045 + _ringing * 0.39)
 	queue_redraw()
+
+
+# The upper switchback in the cup goes back over the car. Make its
+# departure side clear at the rim, without another mark on the map.
+func _departure() -> String:
+	if get_parent().route.id == "cup_ring":
+		return "向左折回"
+	return "向左跳出" if _direction < 0 else "向右跳出"
+
+
+func _cue(foot: Vector2, seated: bool) -> void:
+	var lesson = get_parent().world.lesson
+	if seated:
+		lesson.learned(BOARD)
+		if _travel >= (0.72 if _winch else 0.92):
+			lesson.learned(STAY)
+			lesson.suggest(self, "jump", _departure())
+		elif not _rider._brake_held and absf(_rider.velocity.x) > 40.0:
+			lesson.suggest(self, "brake", STAY)
+	elif not _rolling and _rider.is_on_floor():
+		var gap := foot - _car.position
+		if gap.y > 32.0 and absf(gap.x) < 415.0 and (absf(gap.x) < 220 or gap.x * _rider.velocity.x < 0):
+			lesson.suggest(self, "jump", BOARD)
 
 
 # A slip off the moving skip pays out its safety line until the next
@@ -231,9 +258,12 @@ func _unload() -> void:
 	var steer := Input.get_axis("move_left", "move_right")
 	if _travel < (0.72 if _winch else 0.92) or _direction * steer <= 0.12:
 		return
-	_rider._wind_foot = Vector2.INF
+	# The top wheel throws the skier to the landing. Tapping the jump
+	# key must not cut the lift halfway across the gap.
+	get_parent().world.lesson.learned(_departure())
 	var kick := 468.0 if _winch else 366.0
-	_rider.velocity.x = _direction * maxf(_direction * _rider.velocity.x, kick)
+	var vx := _direction * maxf(_direction * _rider.velocity.x, kick)
+	_rider.launch_from_sling(Vector2(vx, minf(_rider.velocity.y, _rider.jump_force)))
 	_rider.trail_imprint.take_wind(_rider)
 	_gleam = 1
 

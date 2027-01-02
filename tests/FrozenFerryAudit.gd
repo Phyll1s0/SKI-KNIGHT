@@ -122,7 +122,7 @@ func _door(target: String) -> void:
 	gate.use_focused()
 	for tick in 180:
 		await get_tree().physics_frame
-		if map.active.route.id == target and not rider.is_traversing_depth() and not map._pending_berth:
+		if map.active.route.id == target and not rider.is_traversing_depth() and map._pending_berth == map.Berth.NONE:
 			return
 	_expect(false, "did not settle through the door to " + target)
 

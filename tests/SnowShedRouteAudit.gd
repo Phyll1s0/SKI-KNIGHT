@@ -47,6 +47,8 @@ func _run() -> void:
 	await _ski(rider,1450)
 	_expect(rider.position.y<530 and rider.position.x>1410,"ordinary jump at the west fork enters the roof: "+str(rider.position))
 	_expect(GameManager.player_hp==hp,"changing routes imposes no fall damage")
+	await _under_eave(rider, 1141, 1)
+	await _under_eave(rider, 2249, -1)
 	get_tree().current_scene = self
 	map.free()
 	for fault in failures:
@@ -54,3 +56,30 @@ func _run() -> void:
 	if failures.is_empty():
 		print("SNOW_SHED_ROUTE_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+
+# A short hop cannot reach the roof. Keep travelling under it even when
+# the skier's helmet is level with the snow above the first column.
+func _under_eave(rider: CharacterBody2D, start: float, side: int) -> void:
+	var direction := "move_right" if side > 0 else "move_left"
+	Input.action_press("brake")
+	rider.travel_rescue_passage(Vector2(start, 649))
+	await _frames(20)
+	Input.action_release("brake")
+	_expect(rider.is_on_floor(), "settled beside the shed")
+	rider.velocity.x = 435.0 * side
+	Input.action_press(direction)
+	Input.action_press("jump")
+	var nose := ""
+	var high := rider.position.y
+	for tick in 34:
+		if tick == 5: Input.action_release("jump")
+		await _frames(1)
+		high = minf(high, rider.position.y)
+		for i in rider.get_slide_collision_count():
+			var contact := rider.get_slide_collision(i)
+			if contact.get_normal().x * side < -0.85:
+				nose = contact.get_collider().name
+	Input.action_release(direction)
+	_expect(high < 605 and nose.is_empty() and (rider.position.x - start) * side > 155,
+			"carry a short hop through the eave at %d, caught on %s" % [start, nose])

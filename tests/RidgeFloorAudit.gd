@@ -58,18 +58,43 @@ func _rising_jump() -> void:
 	var roof := StaticBody2D.new()
 	preload("res://scripts/systems/SnowCrossing.gd").install_deck(roof, bank, 14, 4)
 	add_child(roof)
+	await _through(room, roof, bank, Vector2(2059.09521, 866.98743), Vector2(580, -470))
+
+	# The narrow side of a rectangular one-way panel at the abbey
+	# can zero a westbound jump while the ski is still underneath it.
+	room = Books[2].new().routes.kite_run
+	bank = room.ribbons[1].surface
+	roof = StaticBody2D.new()
+	roof.position = room.origin
+	preload("res://scripts/systems/SnowCrossing.gd").ice_faces(roof, bank)[0].disabled = false
+	add_child(roof)
+	var toe: Vector2 = room.origin + Vector2(5857.0,1063.0)
+	await _through(room, roof, bank, toe, Vector2(-513.57,-388.86))
+
+	# The tipped ski brushes a moving basket's lower left corner
+	# while still rising. There is no surveyed snow at this height.
+	room = Books[3].new().routes.hammer_crypt
+	var rim := PackedVector2Array([Vector2(-124, 0), Vector2(124, 0)])
+	roof = AnimatableBody2D.new()
+	roof.position = room.origin + Vector2(7810, 753)
+	preload("res://scripts/systems/SnowCrossing.gd").install_deck(roof, rim, 15, 4)
+	add_child(roof)
+	await _through(room, roof, PackedVector2Array(), room.origin + Vector2(7668.538, 762.168),
+			Vector2(540, -353.3241))
+
+
+func _through(room: Dictionary, roof: StaticBody2D, bank: PackedVector2Array, foot: Vector2, launch: Vector2) -> void:
 	var snow := preload("res://scripts/player/SnowContact.gd").new()
-	snow.set_shelves([bank], roof.global_transform)
-	var foot := Vector2(2059.09521, 866.98743)
+	if not bank.is_empty():
+		snow.set_shelves([bank], roof.global_transform)
 	var start := foot + Vector2.UP * 24
-	var launch := Vector2(580, -470)
 	for barrier in ["clear", "wall", "ceiling"]:
 		var stone := StaticBody2D.new()
 		if barrier != "clear":
 			var shape := CollisionShape2D.new()
 			var block := RectangleShape2D.new()
 			block.size = Vector2(12, 124) if barrier == "wall" else Vector2(124, 12)
-			stone.position = start + (Vector2.RIGHT * 24 if barrier == "wall" else Vector2.UP * 33)
+			stone.position = start + (Vector2.RIGHT * signf(launch.x) * 21 if barrier == "wall" else Vector2.UP * 33)
 			shape.shape = block
 			stone.add_child(shape)
 		add_child(stone)
@@ -82,7 +107,7 @@ func _rising_jump() -> void:
 		var free := probe.velocity.is_equal_approx(launch) and not probe.is_on_wall() and not probe.is_on_floor()
 		if (barrier == "clear" and not free) or (barrier == "wall" and not probe.is_on_wall()) \
 				or (barrier == "ceiling" and not probe.is_on_ceiling()) or not probe.get_collision_exceptions().is_empty():
-			prints("JUMP AT ROOST", barrier, probe.velocity, probe.position)
+			prints("JUMP THROUGH", room.id, barrier, probe.velocity, probe.position)
 			lost += 1
 		probe.queue_free()
 		stone.queue_free()

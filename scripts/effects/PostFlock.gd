@@ -27,6 +27,12 @@ static func perch(host: Node2D, number: int, size := 1.0, way := 1.0) -> Node2D:
 	return flock
 
 
+# Let the wake follow the wingbeats but keep the lead fold under the skis.
+func carry(dt: float, boot: Vector2, spread: float, pitch: float) -> void:
+	wheel(dt, boot, spread, pitch)
+	position -= transform.basis_xform(_birds[0].position)
+
+
 func wheel(dt: float, aim: Vector2, spread: float, pitch := 0.0) -> void:
 	position = aim
 	_spread = spread

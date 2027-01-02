@@ -112,7 +112,7 @@ func _clear_margins() -> void:
 func reset() -> void:
 	_clear_margins()
 	moon_song.intervals.clear()
-	ridge_album.pictures.clear()
+	ridge_album.restore(null)
 	snow_notes.restore(null)
 	bookmark = ""
 	episode = -1
@@ -269,8 +269,7 @@ func serialize() -> Dictionary:
 		"moon_song": moon_song.intervals.duplicate(),
 		"snow_notes": snow_notes.serialize(),
 	}
-	if not ridge_album.pictures.is_empty():
-		journal.ridge_album = ridge_album.pictures.duplicate(true)
+	ridge_album.write_pictures(journal)
 	write_bookmark(journal)
 	return journal
 
@@ -285,7 +284,8 @@ func _page_text(value: Variant, fallback := "") -> String:
 func deserialize(data: Variant) -> void:
 	_restoring = true
 	_clear_margins()
-	ridge_album.restore(data.get("ridge_album") if data is Dictionary else null)
+	ridge_album.restore(data.get("ridge_album") if data is Dictionary else null,
+			data.get("ridge_portrait") if data is Dictionary else null)
 	moon_song.restore(data.get("moon_song", []) if data is Dictionary else [])
 	snow_notes.restore(data.get("snow_notes") if data is Dictionary else null)
 	bookmark = ""

@@ -8,6 +8,9 @@ const Wash := preload("res://scripts/effects/ReflectedLight.gd")
 const Land := preload("res://scripts/patrol/Relief.gd")
 const Blade := preload("res://scripts/systems/ChoirBrass.gd")
 const Gifts := preload("res://scripts/patrol/ParcelGifts.gd")
+const Lesson := preload("res://scripts/ui/SlopeLesson.gd")
+const STRIKE := "击开晶阶"
+const CLIMB := "踏上晶阶"
 const HALF := 113.0
 const BEDS := {
 	"cirque_bivouac": [5788, Vector2(5640, 833), Vector2(5572, 724)],
@@ -18,6 +21,7 @@ const BEDS := {
 	"bell_water": [10960, Vector2(11103, 1007), Vector2(11278, 907)]
 }
 const GALLERIES := {"flame_basin": "standpipe", "bell_water": "vent_gorge"}
+var lesson: Lesson
 var _rider: CharacterBody2D
 var _site: String
 var _foot: Vector2
@@ -50,6 +54,11 @@ static func _fit(host: Node2D, rider: CharacterBody2D, snow: PackedVector2Array,
 	var steps := new()
 	steps._rider = rider
 	steps._site = key
+	if key == "cirque_bivouac":
+		steps.lesson = Lesson.new()
+		host.get_parent().add_child(steps.lesson)
+	else:
+		steps.lesson = host.world.lesson
 	steps.name = "QuartzStair"
 	steps.process_physics_priority = rider.process_physics_priority + 1
 	steps.add_to_group("growing_ice")
@@ -129,6 +138,7 @@ func _physics_process(dt: float) -> void:
 		return
 	_time = fposmod(_time + dt, 100.0)
 	_burst = maxf(0, _burst - dt)
+	_teach(foot)
 	if _open == 0:
 		_strike(foot)
 	elif _open < _stone.size() and not _faces[_open - 1].disabled:
@@ -140,6 +150,18 @@ func _physics_process(dt: float) -> void:
 	_shell.shine(_time, power + _burst if _open else power * 0.41)
 	_core.shine(_time, 0.43 + power if _open == 0 else 0.52)
 	queue_redraw()
+
+
+func _teach(foot: Vector2) -> void:
+	if _open == _stone.size() or not _rider.is_on_floor():
+		return
+	var gap := _foot - foot
+	if absf(gap.y) > 78.0 or (absf(gap.x) > 119.0 and gap.x * _rider.velocity.x <= 0):
+		return
+	if _open == 0 and absf(gap.x) < 325:
+		lesson.suggest(self, "attack", STRIKE)
+	elif _open == 1 and absf(gap.x) < 220:
+		lesson.suggest(self, "jump", CLIMB)
 
 
 func _strike(foot: Vector2) -> void:
@@ -157,10 +179,13 @@ func _start(at: Vector2) -> void:
 	_jet = at
 	_open += 1
 	if _open == 1:
+		lesson.learned(STRIKE)
 		SoundManager.play_ice_strike()
 	else:
 		SoundManager.play_ice_crack()
 	if _open == _faces.size():
+		if not _spring:
+			lesson.learned(CLIMB)
 		GameManager.set_story_flag("quartz_" + _site)
 		SaveSystem.save()
 

@@ -183,8 +183,32 @@ func _mouth(id: String, at: Vector2, map: Node2D, flag := "", opens := false) ->
 	door.depth_marks = 2 if id in ["DeepMouth","LoftMouth","RearEntry","RearExit"] else 1
 	door.return_mark = id in ["Shutter","InsideLatch","LoftMouth","RearExit"]
 	door.passage_verb = "深入" if id in ["DeepMouth","LoftMouth"] else ("出洞" if id in ["RearEntry","RearExit","WayBack","InsideLatch"] else "入洞")
+	if id in ["TrailMouth", "Shutter"]:
+		door.passage_verb = "进" + design.sign
+		if id == "TrailMouth":
+			door.approach_name = design.sign
+		else:
+			# Keep the barred exit quiet until a rider stops to inspect it.
+			door.latch_title = design.sign + "后门"
+			door.locked_reading = rear_note
 	add_child(door)
 	return door
+
+
+func rear_note() -> String:
+	# Give the through route first. Both choices fit on one page.
+	var lead := ""
+	match design.id:
+		"mail":
+			lead = "出山走右边的红门。"
+		"thaw":
+			if not GameManager.has_story_flag("cirque_matches") and not GameManager.has_story_flag("cirque_burner_lit"):
+				lead = "往右去红帐篷。"
+		"sail":
+			if not GameManager.has_story_flag("boss2_defeated"):
+				lead = "沿湖向右找风柱。"
+	return lead + design.rear
+
 
 func _solid(id: String, shape: PackedVector2Array) -> void:
 	var body := StaticBody2D.new()

@@ -16,7 +16,7 @@ var returns := 0
 func _run() -> void:
 	if not await _start_journey(): return
 	if not await _cross_pass("TestMap"): return
-	if not await _cross_pass("GlacierMaze", [3200, 4410, 6630]): return
+	if not await _cross_pass("GlacierMaze", LOW_ROAD_JUMPS): return
 	_expect(GameManager.has_story_flag("forest_post_passed"), "the first lock is ahead")
 	_expect(stops == 13, "all staffed landings")
 	_expect(GameManager.player_hp == 100, "a deliberate clean line stays safe")

@@ -22,6 +22,8 @@ const _SHELTER_ZONES: Array[Dictionary] = [
 	{"name": "背风岩檐", "rect": Rect2(1610, 388, 245, 214)},
 	{"name": "风廊营地", "rect": Rect2(2910, 730, 350, 250)},
 	{"name": "风门前庭", "rect": Rect2(2910, 120, 370, 250)},
+	{"name": "旧风帆绳场", "rect": Rect2(4616, 743, 208, 186)},
+	{"name": "绳场后门", "rect": Rect2(6386, 823, 208, 185)},
 	{"name": "湖畔救生棚", "rect": Rect2(5250, 740, 420, 300)},
 	{"name": "雪尺水房", "rect": Rect2(6860, 260, 1190, 800)},
 	{"name": "背风湖岸", "rect": Rect2(8050, 565, 1950, 635)},
@@ -69,7 +71,7 @@ func _ready() -> void:
 	const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 	# The shaded descent freezes, not the shore where the supply and
 	# well stand. A basic skier gets 380 px to brake before the medicine.
-	Patch.place($SurveyLake, _player, bed, 4850, 460, Patch.ICE).z_index = -1
+	Patch.place($SurveyLake, _player, bed, 5045, 426, Patch.ICE).z_index = -1
 	# The exposed bank starts past the sail passage and ends before the
 	# lift. A first short crossing precedes the longer faces in the spillway.
 	Patch.place($SurveyLake, _player, bed, 6985, 270, Patch.SCREE).z_index = -1
@@ -79,7 +81,9 @@ func _ready() -> void:
 	var crest: PackedVector2Array = ledge.transform * ledge.profile
 	Wake.fit($SurveyLake, _player, crest, 8750, Wake.SPRING, -1.0, false).mark_takeoff()
 	shoe.mount($SurveyLake, _player, bed, $SurveyLake/EastDraft.position.x - 36.0, 1.0, "", true)
+	$StormCorridorUpdraft.mark_launch(Vector2(3015, 860))
 	_setup_highland_rooms()
+	add_child(preload("res://scripts/systems/HighlandGuide.gd").new())
 	const Traces := preload("res://scripts/systems/EarlyTracks.gd")
 	Traces.install(self, Traces.Pass.SADDLE)
 	preload("res://scripts/patrol/WindTrain.gd").highland(self, _player)
@@ -94,6 +98,7 @@ func _ready() -> void:
 	$HUD/SnowParticles.hide()
 	preload("res://scripts/systems/AlpineExposure.gd").install(self)
 	_configure_boss2_flow()
+	preload("res://scripts/systems/PassWatch.gd").fit(self, $PortalToIceCave.position + Vector2(-47, 2), _BOSS2_DEFEATED_FLAG)
 	wind_direction = -1.0
 	_update_wind_status_ui()
 
@@ -136,7 +141,7 @@ func _setup_noncombat_interaction() -> void:
 		"id": "highland_wind_vane_calibrated",
 		"position": Vector2(1080, 811),
 		"display_name": "哨塔风向标",
-		"prompt": "校准",
+		"prompt": "校准风向标，延长顺风",
 		"completion": "红帆鼓起来了。",
 		"style": 2,
 		"gold": 24,

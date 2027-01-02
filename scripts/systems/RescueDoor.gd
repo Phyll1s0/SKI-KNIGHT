@@ -4,6 +4,8 @@ var other: Area2D
 var unlock_flag := ""
 var opens_from_here := false
 var missing_part := ""
+var locked_reading: Callable
+var latch_title := ""
 var socket: Sprite2D
 var rider: CharacterBody2D
 var into_wall := false
@@ -74,6 +76,9 @@ func use_focused() -> void:
 	if not can_focus() or not is_instance_valid(other):
 		return
 	if locked() and not opens_from_here:
+		if locked_reading.is_valid():
+			read_aloud(rider, latch_title if not latch_title.is_empty() else approach_name, locked_reading.call())
+			return
 		InteractionFocus.observe(self, "从另一侧闩住了" if missing_part.is_empty() else missing_part)
 		return
 	if locked():
@@ -106,5 +111,6 @@ func _refresh() -> void:
 	if mouth != null: mouth.set_barred(barred if timber_hatch else locked())
 	$Bell.latched = barred
 	var action := "察看" if barred else passage_verb
+	if barred and not latch_title.is_empty(): action = "看" + latch_title
 	if locked() and opens_from_here and not timber_hatch: action = "抬闩"
 	prompt_label.text = action

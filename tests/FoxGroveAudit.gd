@@ -37,8 +37,10 @@ func _run() -> void:
 	await _leave_hill()
 	SaveSystem.apply_progress(start, true)
 	await _load_hill("ForestPost")
+	_expect(not _map.book.routes.sled_shop.has("saplings"), "no high route for a fresh save")
 	for key in Grove.GROVES:
 		await _harvest(key)
+		if key == "timber_cut": await _workshop()
 	await _leave_hill()
 	var complete := SaveSystem.read_slot(SaveSystem.active_slot)
 	SaveSystem.apply_progress(start, true)
@@ -94,6 +96,65 @@ func _harvest(key: String) -> void:
 	_release()
 	_expect(_rider.is_on_floor() and GameManager.player_hp == GameManager.player_max_hp,
 			key + " riding out of the canopy does not cost health")
+
+
+func _workshop() -> void:
+	const Guide := preload("res://scripts/systems/AscentGuide.gd")
+	var shop: Dictionary = _map.book.routes.sled_shop
+	_expect(shop.has("saplings"), "the first seed reaches the neighbouring shop before reloading")
+	await _coast(6594, true)
+	_expect(InteractionFocus.focused == _map.active.gates.lamp_sled_shop, "the lower door on the run out of the crown")
+	_press_interact()
+	await _frames(89)
+	_expect(_map.active.route.id == "sled_shop", "direct crossing from the tree")
+	if _map.active.route.id != "sled_shop": return
+	_room = shop
+	var kit = _map.active.get_node_or_null("SaplingPass")
+	if not kit:
+		_expect(false, "missing perch")
+		return
+	var sign := Guide.ridge(_map, _rider.global_position)
+	_expect(sign.get("boarding") == "石桥右端", "the map leads to the bridge with a seed")
+	await _left(17842)
+	_expect(_on(kit._bridge), "land by the boiler spur")
+	var goal := Guide.ridge(_map, _rider.global_position)
+	_expect(goal.get("boarding") == "石桥左端", "stay on this bridge to take off")
+	await _left(16462)
+	_expect(_on(kit._along), "reach the new branch from the bridge")
+	await _frames(6)
+	_press_interact()
+	await _frames(41)
+	var talk = _map.get_node("HUD").dialogue
+	_expect(talk.visible and "滑木" in talk.line.text, "speak to the fox again at the shop")
+	_press_interact()
+	await _frames(46)
+	_press_interact()
+	await _frames(14)
+	await _coast(15264, true)
+	_expect(InteractionFocus.focused == _map.active.marks.post_sled_runner, "ride onto the bench")
+	for down in [true, false]:
+		var press := InputEventKey.new()
+		press.keycode = KEY_F
+		press.physical_keycode = KEY_F
+		press.pressed = down
+		Input.parse_input_event(press)
+		await _frames(61 if down else 9)
+	_expect(GameManager.has_story_flag("post_sled_runner") and not GameManager.has_story_flag("post_courier_relief")
+			and GameManager.player_hp == GameManager.player_max_hp, "open by hand without fighting below")
+	await _leave_hill()
+	SaveSystem.apply_progress(SaveSystem.read_slot(SaveSystem.active_slot), true)
+	await _load_hill("ForestPost")
+	await _arrive("sled_shop", 18510)
+	_expect(_room.has("saplings") and _room.saplings.size() == 1
+			and GameManager.has_story_flag("post_sled_runner"), "one saved crossing")
+
+
+func _left(x: float) -> void:
+	await _coast(x)
+	Input.action_press("move_left")
+	Input.action_press("jump")
+	await _frames(16)
+	await _land()
 
 
 func _leap(x: float, way: int, drop := false) -> void:

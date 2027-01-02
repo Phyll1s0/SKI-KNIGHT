@@ -125,8 +125,9 @@ const RELIEF := [
 	[0, 0, 2, 0, 6, 1.4, 10, 1.4, 15, -0.64, 18, -0.64, 21, 0.48, 24, 0.48, 30, -0.52, 32, 0, 34, 0],
 	# A hanging valley between flags. The middle light floats above its bed.
 	[0, 0, 3, 0, 7, -1.24, 9, -1.24, 14, 0.84, 17, 0.84, 23, -1.35, 27, -1.35, 32, 0, 34, 0],
-	# Run downhill past the first pair of lights, then spring from a second bench.
-	[0, 0, 3, 0, 8, -1.18, 10, -1.18, 15, 0.54, 18, 0.54, 22, 1.74, 26, 1.74, 30, 0.37, 33, -0.46, 36, 0, 38, 0],
+	# The lee drift softens the reverse jump from the third light without
+	# changing the run-up to the mail platform.
+	[0, 0, 3, 0, 8, -1.18, 10, -1.18, 15, 0.54, 18, 0.54, 22, 1.48, 26, 1.48, 30, 0.37, 33, -0.46, 36, 0, 38, 0],
 	# Climb the step beyond the outlet. The fallen log rests on the upper lip.
 	[0, 0, 2, 0, 5, 1.1, 7, 1.1, 12, -0.65, 14, -0.65, 19, 1.4, 21, 1.4, 25, 0, 27, 0],
 	# A glacial kettle with an island of ice between the two runouts.

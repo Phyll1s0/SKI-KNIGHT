@@ -45,6 +45,9 @@ func can_focus() -> bool:
 func use_focused() -> void:
 	var hud := _hud()
 	if hud and hud.dialogue:
+		var skier := SceneManager.current_rider()
+		if is_instance_valid(skier) and skier.is_on_floor():
+			skier.hold_at_station(hud.dialogue)
 		hud.dialogue.turn(self, display_name, get_resolved_dialogue())
 
 

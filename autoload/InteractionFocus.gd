@@ -7,6 +7,9 @@ var caption := preload("res://scripts/ui/InteractionCue.gd").new()
 var idle_caption := ""
 var idle_keys := ""
 var _binding := ""
+# A passenger can hold the same binding to tend the burner, but the
+# basket must never become a second boarding target in flight.
+var carrier: Target
 var _checkpoint: Target
 var _inspection: Target
 var _observation := ""
@@ -16,6 +19,7 @@ var _focus_time := 0.0
 const REACH_WINDOW := 0.12
 var _pending: Target
 var _reach_left := 0.0
+var _reach_from := Vector2.INF
 var _targets: Array[Target] = []
 var _passages: Array[Node2D] = []
 
@@ -41,6 +45,8 @@ func register_target(target: Target) -> void:
 
 func unregister_target(target: Target) -> void:
 	_targets.erase(target)
+	if carrier == target:
+		carrier = null
 	if _pending == target:
 		_pending = null
 	if focused == target:
@@ -93,7 +99,9 @@ func _approaching(player: CharacterBody2D) -> Target:
 		var gap := target.global_position - player.global_position
 		if player.is_on_floor() and player.velocity.x * gap.x <= 0.0:
 			continue
-		var margin := minf(34.0, player.velocity.length() * REACH_WINDOW)
+		# Remember the press for the same fraction of a second on a fast
+		# downhill. Actual use still requires contact with this exact item.
+		var margin := minf(90.0, player.velocity.length() * REACH_WINDOW)
 		if gap.length_squared() < best and target.within_reach(player, radius + margin):
 			nearest = target
 			best = gap.length_squared()
@@ -106,6 +114,12 @@ func _physics_process(delta: float) -> void:
 	if player == null or _reach_left < 0.0 or not _pending.is_visible_in_tree() or _pending.approach_radius() <= 0.0:
 		_pending = null
 		return
+	# A hit or a short rescue passage ends the approach even if the
+	# same tray is still the closest target when the boots touch down.
+	if player.has_method(&"can_link_trail_action") and not player.can_link_trail_action(_reach_from, player.global_position):
+		_pending = null
+		return
+	_reach_from = player.global_position
 	var chosen := _nearest_target(player, true)
 	if chosen == null: return
 	# Never redirect an early press to another object on the way through.
@@ -165,6 +179,42 @@ func _passage_hint(player: Node2D) -> String:
 			message = hint
 	return message
 
+# Preview a named junction while there is still time to brake. The preview
+# cannot arm travel or steal a press from a closer pickup on the same slope.
+func _notice(player: CharacterBody2D) -> String:
+	if get_tree().has_group("local_dialogue"):
+		return ""
+	var speed := absf(player.velocity.x)
+	# At rest use the actual side of the item, never a residual velocity
+	# (or an assumption that the player is facing it). Keep the view local.
+	var slow := speed < 118.0
+	var reach := minf(204.0 + speed * 0.68, 680.0)
+	var choice := ""
+	var best := INF
+	for target in _targets:
+		if not target.calls_ahead() or not target.is_visible_in_tree() \
+				or not player.get_parent().is_ancestor_of(target):
+			continue
+		var ahead := target.global_position - player.global_position
+		var x := absf(ahead.x)
+		if x > reach or absf(ahead.y - 24) > 112.0 + x * 0.21:
+			continue
+		var behind := not slow and ahead.x * player.velocity.x < 0.0
+		if behind and x > 389.0:
+			continue
+		if absf(ahead.y - 24) > 54.0 + x * 0.27:
+			continue
+		var cost := x + (reach if behind else 0.0)
+		if cost < best:
+			best = cost
+			var where := "刚经过" if behind else "前方"
+			if slow:
+				where = "左边" if ahead.x < 0 else "右边"
+				if x < 46: where = "附近"
+			choice = where + "  " + target.approach_name
+	return choice
+
+
 func _process(delta: float) -> void:
 	var player := _available_rider()
 	var previous := focused
@@ -182,9 +232,9 @@ func _process(delta: float) -> void:
 	if player != null and not is_instance_valid(focused) and not _passages.is_empty():
 		message = _passage_hint(player)
 	var passing := false
-	# A fly-by may last only a few frames. Hide the cue, never the
-	# interaction. Braking brings it back without a new proximity event.
-	if player is CharacterBody2D and is_instance_valid(focused) and not focused.allows_airborne_reach():
+	# Named landmarks remain readable even at full downhill speed.
+	if player is CharacterBody2D and is_instance_valid(focused) and not focused.calls_ahead() \
+			and not focused.allows_airborne_reach():
 		var speed := absf(player.velocity.x)
 		passing = speed > 260.0
 		if passing:
@@ -200,11 +250,26 @@ func _process(delta: float) -> void:
 			_checkpoint = null
 		elif message.is_empty() and key.is_empty():
 			message = _checkpoint.prompt_label.text
+	# Landmarks are part of the route even with key tips disabled. A
+	# jump or a strike with a short window takes priority over a preview.
+	if player is CharacterBody2D and message.is_empty() and key.is_empty() and idle_caption.is_empty() \
+			and (not is_instance_valid(focused) or passing):
+		message = _notice(player)
 	# A hidden conversation on the street must not interrupt a jump cue.
 	if player != null and message.is_empty() and key.is_empty() \
 			and (not is_instance_valid(focused) or passing):
 		message = idle_caption
 		if not message.is_empty(): key = idle_keys
+	var talk := get_tree().get_first_node_in_group("local_dialogue")
+	if talk and is_instance_valid(focused):
+		var line: String = talk.prompt_for(focused)
+		if not line.is_empty():
+			message = line
+			key = _binding
+	if is_instance_valid(carrier) and carrier.is_visible_in_tree() and not get_tree().paused \
+			and not SceneManager.is_world_input_blocked() and not has_open_panel():
+		message = carrier.prompt_label.text
+		key = _binding if not message.is_empty() else ""
 	caption.present(message, key, delta)
 
 func _blocked(rider: CharacterBody2D = SceneManager.current_rider()) -> bool:
@@ -236,6 +301,7 @@ func _input(event: InputEvent) -> void:
 		elif rider is CharacterBody2D:
 			_pending = _approaching(rider)
 			if _pending != null:
+				_reach_from = rider.global_position
 				_reach_left = REACH_WINDOW
 				get_viewport().set_input_as_handled()
 
