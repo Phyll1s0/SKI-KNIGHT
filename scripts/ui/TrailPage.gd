@@ -371,7 +371,9 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func read_key(event: InputEvent) -> void:
-	if event.is_action_pressed("open_map") or KeybindManager.panel_back(event):
+	# Keep directions on the map even when they double as shortcuts on the slope.
+	var navigating := KeybindManager.navigates(event)
+	if not navigating and (event.is_action_pressed("open_map") or KeybindManager.panel_back(event)):
 		dismissed.emit()
 	elif (event is InputEventKey and event.pressed and not event.echo \
 			and (event.physical_keycode if event.physical_keycode else event.keycode) == _advice_key(false)) \
@@ -401,10 +403,10 @@ func read_key(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_accept") and not _moved():
 		_expanded = false
 		plot.browse(1)
-	elif event.is_action_pressed("ui_accept") or event.is_action_pressed("toggle_minimap"):
+	elif event.is_action_pressed("ui_accept") or (not navigating and event.is_action_pressed("toggle_minimap")):
 		_expanded = false
 		plot.reset()
-	elif event.is_action_pressed("minimap_zoom_in") or event.is_action_pressed("minimap_zoom_out"):
+	elif not navigating and (event.is_action_pressed("minimap_zoom_in") or event.is_action_pressed("minimap_zoom_out")):
 		plot.scale_at(1.21 if event.is_action_pressed("minimap_zoom_in") else 1 / 1.21, plot.size * 0.5)
 	else:
 		for key in ["ui_left", "ui_right", "ui_up", "ui_down"]:
