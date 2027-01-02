@@ -5,7 +5,7 @@ extends "res://tests/FirstAscentAudit.gd"
 func _run() -> void:
 	if not await _start_journey() or not await _cross_pass("TestMap"):
 		return
-	if not await _cross_pass("GlacierMaze", [3200, 4410, 6630]):
+	if not await _cross_pass("GlacierMaze", LOW_ROAD_JUMPS):
 		return
 	_hold([])
 	await _frames(45)

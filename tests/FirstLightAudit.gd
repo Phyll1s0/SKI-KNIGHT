@@ -10,9 +10,17 @@ func _run() -> void:
 	if not await _cross_pass("EndingVillage"): return
 	_expect(rider.position.x < -900, "the cabin opens onto the west shelf")
 	_hold([KEY_D])
-	await _frames(54)
 	var prompt := InteractionFocus.caption
-	_expect(prompt.visible and prompt.text == "刹车", "brake on the descent")
+	var toy := rider.get_parent().get_node("ParcelSled")
+	var passed_toy := false
+	for frame in 92:
+		await _frames(1)
+		if rider.position.x < -857.0: continue
+		if rider.position.x > -468.0: break
+		passed_toy = passed_toy or InteractionFocus.focused == toy
+		_expect(prompt.visible and prompt.text == "刹车" and prompt.binding == KeybindManager.get_prompt_text("brake"),
+				"the brake cue stays up from the cabin through the child's sled")
+	_expect(passed_toy, "the note stays within reach during the lesson")
 	for frame in 64:
 		if rider.position.x >= -260.0: break
 		await _frames(1)
@@ -28,13 +36,24 @@ func _run() -> void:
 		_expect(rider.position.y < 585, "land above street level")
 	await _stop_at(685)
 	_expect(InteractionFocus.idle_caption == "挥剑", "blade near the bell")
+	var village := rider.get_parent()
+	var bell = village.get_node("AnswerBell")
+	_expect(not bell.get_node("AnimationPlayer").is_playing() and is_zero_approx(bell.swing),
+			"the village waits for the first cut")
 	_hold([KEY_D, KEY_J])
 	await _frames(4)
 	_hold([KEY_S])
-	await _frames(12)
-	var village := rider.get_parent()
-	_expect(absf(village.get_node("AnswerBell").swing) > 0.1, "the blade sets the bell swinging")
-	await _frames(68)
+	# A single sample can coincide with the rope passing through vertical.
+	# Catch the first swing and its return on the same trip to the pass.
+	var high := 0.0
+	var low := 0.0
+	for tick in 36:
+		await _frames(1)
+		high = maxf(high, bell.swing)
+		low = minf(low, bell.swing)
+	_expect(high > 0.4 and low < -0.18, "the blade sets the bell swinging in both directions")
+	await _frames(44)
+	_expect(is_zero_approx(bell.swing), "the practice bell settles")
 	for lamp in village.get_node("VillageSignalWire").get_children():
 		_expect(not lamp.lit and lamp.modulate == Color.WHITE, "practice leaves no station lit")
 	_expect(GameManager.has_story_flag("first_village_chime"), "answer the practice bell")

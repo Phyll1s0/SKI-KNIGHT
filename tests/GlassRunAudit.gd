@@ -32,7 +32,8 @@ func _run() -> void:
 		await _ride(DAM, 8010, 13700, [8490], [0])
 		await _ride(DAM, 8010, 16450, [8490, 12490, 13220], [0, 1, 2])
 		await _ride(DAM, 16450, 8010, [16385, 13760, 12820], [2, 1, 0])
-		await _edge()
+		await _edge(true)
+		await _edge(false)
 		await _ride(VAULT, 11340, 13800, [], [])
 		await _ride(VAULT, 13800, 11340, [], [])
 		await _ride(VAULT, 11340, 13800, [11470], [0], true)
@@ -138,8 +139,10 @@ func _full_speed(index: int, side: int, inset: float) -> void:
 	_expect(false, "short run on the dam at " + str(start))
 
 
-func _edge() -> void:
-	await _approach(DAM, 13510)
+func _edge(fast: bool) -> void:
+	# A long run-up once worked as a slow approach only because the
+	# underside of the one-way lip erased three quarters of the speed.
+	await _approach(DAM, 13510 if fast else 13440)
 	# The tongue is shorter than the run-in. The edge seen from the low
 	# road must still leave the whole jump across the notch.
 	var ledge: PackedVector2Array = map.active.route.glass_run[1]
@@ -157,6 +160,8 @@ func _edge() -> void:
 	var hp: int = rider.hp
 	await _carry(KEY_A, 13410)
 	await _hop(KEY_A, 38)
+	if fast:
+		_expect(rider.velocity.x < -430 and not rider.is_on_floor(), "no side impact on the ice lip")
 	_hold([KEY_A])
 	for tick in 65:
 		if rider.is_on_floor():
@@ -170,7 +175,14 @@ func _edge() -> void:
 	await _frames(185)
 	var foot := map.active.to_local(rider.global_position) + Vector2.DOWN * 24
 	print("GLASS BRAKE ", start, " -> ", foot, " speed ", rider.velocity.x)
-	_expect(foot.x < 12740 and absf(foot.y - Land.foot(map.active.ground, foot.x).y) < 4, "skid to dry road")
+	if fast:
+		var beyond: PackedVector2Array = map.active.route.glass_run[0]
+		_expect(foot.x < beyond[-1].x and absf(foot.y - Land.foot(beyond, foot.x).y) < 4
+				and rider._on_ice_surface and rider.velocity.x < -300 and rider.hp == hp,
+				"momentum clears the notch onto the next ice shelf")
+	else:
+		_expect(foot.x < 12740 and absf(foot.y - Land.foot(map.active.ground, foot.x).y) < 4
+				and not rider._on_ice_surface and absf(rider.velocity.x) < 2, "skid to dry road")
 	_hold([KEY_A])
 	await _frames(14)
 	await _hop(KEY_A, 38)

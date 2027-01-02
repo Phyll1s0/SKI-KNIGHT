@@ -156,10 +156,13 @@ func _lost_camp() -> void:
 	var holder := Node.new()
 	get_tree().root.add_child(holder)
 	get_tree().current_scene = holder
-	for visit in ["lost", "reopen", "retired", "valid"]:
-		if visit in ["retired", "valid"]:
-			data.respawn_x = 2630 if visit == "retired" else 400
-			data.respawn_y = 656
+	var old_camps := {
+		"void": Vector2(436, -33752), "buried": Vector2(400, 816),
+		"bridge": Vector2(7705, 661), "retired": Vector2(2630, 656), "valid": Vector2(400, 656)}
+	for visit in ["lost", "reopen", "void", "buried", "settled", "bridge", "retired", "valid"]:
+		if old_camps.has(visit):
+			data.respawn_x = old_camps[visit].x
+			data.respawn_y = old_camps[visit].y
 			_expect(SaveSystem._write_slot(data), "stage the " + visit + " checkpoint")
 		if not SaveSystem.load_save():
 			_expect(false, "load the road " + visit)
@@ -173,9 +176,16 @@ func _lost_camp() -> void:
 			break
 		_expect(saved.gold == 67 and saved.player_hp == 11 and saved.story_flags.village_departure,
 			visit + " keeps the journey without saving the automatic heal")
-		if visit in ["lost", "reopen"]:
+		if visit in ["lost", "reopen", "void"]:
 			_expect(absf(skier.global_position.x - 200) < 5 and saved.respawn_x == 0 and saved.respawn_y == 0,
 				"land at the same region entrance, including on the next launch")
+		elif visit in ["buried", "settled"]:
+			_expect(skier.global_position.distance_to(Vector2(400, 656)) < 3
+				and saved.respawn_x == 400 and absf(saved.respawn_y - 656) <= 5,
+				"move an embedded skier back to the same camp on both launches")
+		elif visit == "bridge":
+			_expect(skier.global_position.distance_to(Vector2(7705, 662)) < 4 and saved.respawn_x == 7705,
+				"the post returns under a passable bridge, not inside a snow bank")
 		elif visit == "retired":
 			_expect(absf(skier.global_position.x - 3720) < 5 and saved.respawn_x == 3720,
 				"an old camp still moves to the nearest surviving shelter")
@@ -212,16 +222,19 @@ func _buried_berth() -> void:
 	var room: Dictionary = book.routes.window_return
 	var floor_at: Vector2 = room.origin + Land.foot(room.ground, 10950)
 	var bridge: Vector2 = room.origin + Land.foot(room.sections[2].bridge, 10125)
-	var data := {"current_scene": ABBEY, "respawn_scene": ABBEY, "gold": 67,
+	var data := {"current_scene": ABBEY, "respawn_scene": ABBEY, "gold": 67, "player_hp": 13,
 		"story_flags": {"boss1_defeated": true, "winter_patrol": true}, "charted_tracks": {}}
 	var holder := Node.new()
 	get_tree().root.add_child(holder)
 	get_tree().current_scene = holder
-	for stop in ["buried", "reopen", "bridge"]:
+	for stop in ["buried", "reopen", "lost_roof", "bridge"]:
 		var surface := bridge if stop == "bridge" else floor_at
+		if stop == "lost_roof":
+			# West of the layered shutters, there is no intermediate rail.
+			surface = room.origin + Land.foot(room.ground, 4600)
 		if stop != "reopen":
 			data.respawn_x = surface.x
-			data.respawn_y = surface.y + (70 if stop == "buried" else -26)
+			data.respawn_y = surface.y + {"buried": 70, "lost_roof": -498}.get(stop, -26)
 			_expect(SaveSystem._write_slot(data), "write " + stop + " berth")
 		if not SaveSystem.load_save():
 			_expect(false, "continue at " + stop + " berth")
@@ -233,7 +246,7 @@ func _buried_berth() -> void:
 		var boots := skier.global_position + Vector2.DOWN * 24
 		_expect(GameManager.current_room_id == room.id and skier.is_on_floor() and boots.distance_to(surface) < 5,
 			stop + " must land on the intended stratum, never inside bedrock")
-		_expect(saved.gold == 67 and saved.story_flags.boss1_defeated and saved.respawn_scene == ABBEY
+		_expect(saved.gold == 67 and saved.player_hp == 13 and saved.story_flags.boss1_defeated and saved.respawn_scene == ABBEY
 			and absf(saved.respawn_x - surface.x) < 5 and absf(saved.respawn_y + 24 - surface.y) < 5,
 			stop + " must keep a supported berth on disk")
 	await _regraded_berths()

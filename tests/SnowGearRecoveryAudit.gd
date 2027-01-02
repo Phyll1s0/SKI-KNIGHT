@@ -137,10 +137,12 @@ func _displaced_gear(dropped: Dictionary) -> void:
 
 
 func _legacy_gear(dropped: Dictionary) -> void:
-	# Older journals can name the goggles without saying where they fell.
-	# The other items still have valid slope positions but no unique keys.
+	# Older journals can name goggles without saying where they fell.
+	# They must follow a repaired fire on the first Continue. The other
+	# items have valid slope positions but no unique keys.
 	var records: Array = dropped.pending_equipment_drops.duplicate(true)
 	var old := dropped.duplicate(true)
+	old.respawn_y += 160
 	old.pending_equipment_drops = records
 	for item in records:
 		match int(item.slot):

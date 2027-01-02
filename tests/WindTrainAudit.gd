@@ -40,11 +40,47 @@ func _run() -> void:
 	await _ride("white_bow", "reverse")
 	_expect(not GameManager.has_story_flag(Line.SUN), "rescuing the kite alone does not claim the ring")
 	await _leave_hill()
+	GameManager.set_story_flag("boss1_defeated")
+	await _over_crest(4258, false)
+	await _over_crest(3915, true)
+	await _over_crest(7056, true)
 	for reason in failures:
 		push_error(reason)
 	if failures.is_empty():
 		print("WIND_TRAIN_AUDIT_OK")
 	get_tree().quit(int(not failures.is_empty()))
+
+
+func _over_crest(x: int, moving: bool) -> void:
+	await _load_hill("BlizzardHighlands")
+	var line: Line
+	for child in _map.get_children():
+		if child is Line:
+			line = child
+	var cliff := _map.get_node("LeeCrest")
+	var crest: PackedVector2Array = cliff.global_transform * cliff.profile
+	var bank: PackedVector2Array = _map.get_node("SurveyLake/FloorLake/Col").polygon.slice(0, -2)
+	var ledge: PackedVector2Array = _map.get_node("SurveyLake/ShelfWest/Col").polygon.slice(0, 5)
+	Input.action_press("brake")
+	_rider.travel_rescue_passage(Land.foot(bank if x > 5300 else crest, x) + Vector2.UP * 27)
+	var clear := true
+	var shown := false
+	for i in 220:
+		await get_tree().physics_frame
+		if i == 12 and moving:
+			Input.action_release("brake")
+			Input.action_press("move_right")
+			_rider.velocity.x = 620
+		if line._passing >= 1: break
+		if not line.visible or line._dragon.modulate.a < 0.3: continue
+		shown = true
+		for segment in line._dragon._path:
+			var at := line._dragon.to_global(segment)
+			for edge in [crest, bank, ledge]:
+				if at.x >= edge[0].x and at.x <= edge[-1].x and Land.foot(edge, at.x).y - at.y < 22:
+					clear = false
+	_expect(shown and clear, "tail and fins clear the snow at " + str(x))
+	await _leave_hill()
 
 
 func _ride(key: String, mode: String) -> void:

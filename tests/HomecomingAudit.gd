@@ -111,6 +111,10 @@ func _key(key: Key, down: bool) -> void:
 	event.pressed = down
 	Input.parse_input_event(event)
 
+func _lower_cirque() -> String:
+	return "cirque_ascent"
+
+
 func _run() -> void:
 	if not await _start_journey(): return
 	_expect(GameManager.current_room_id == "intro_cabin", "the hut is its own location")
@@ -122,7 +126,7 @@ func _run() -> void:
 	await _leave_haul()
 	if not await _cross_pass("BlizzardHighlands"): return
 	var glacier := "res://scenes/maps/GlacierMaze.tscn"
-	_expect(GameManager.is_room_discovered(glacier,"cirque_cloud") and GameManager.is_room_discovered(glacier,"cirque_ascent"),
+	_expect(GameManager.is_room_discovered(glacier,"cirque_cloud") and GameManager.is_room_discovered(glacier, _lower_cirque()),
 		"both the lower route and the aerie belong to the main journey")
 	await _rest(300)
 	await _cross_highlands()
@@ -149,7 +153,7 @@ func _run() -> void:
 	await _descend()
 
 func _approach_glacier() -> bool:
-	if not await _cross_pass("GlacierMaze", [3200, 4410, 6630]): return false
+	if not await _cross_pass("GlacierMaze", LOW_ROAD_JUMPS): return false
 	_expect(GameManager.gold >= preload("res://scripts/systems/Shop.gd").HELMET_COST,
 			"the post run pays for a helmet even without detours")
 	await _rest(250)

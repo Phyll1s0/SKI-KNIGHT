@@ -4,7 +4,7 @@ extends "res://tests/LatePatrolAudit.gd"
 # to choose a move on its own and inspect the pages that were actually shown.
 const COURTS := {
 	"BellCourier": ["TestMap",Vector2(4380,516),"TELL","COMMIT","RECOVER"],
-	"PostRoadPatrol": ["TestMap",Vector2(6738,788),"CURL","ROLL","UNFURL"],
+	"PostRoadPatrol": ["TestMap",Vector2(7220,761),"CURL","ROLL","UNFURL"],
 	"GlacierGuard": ["GlacierMaze",Vector2(2120,224),"TELL","COMMIT","RECOVER"],
 	"RidgeIbex": ["BlizzardHighlands",Vector2(2480,235),"KNEEL","BOUND","SKID"],
 	"VaneKite": ["BlizzardHighlands",Vector2(1374,532),"REEF","GUST","SLACK"],

@@ -10,6 +10,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	TrailOptions.values.titles = false
+	TrailOptions.values.input_hints = true
 	var opening := SaveSystem.capture_progress().duplicate(true)
 	await _load_hill("ChimeFault")
 	await _turn_back()
@@ -54,6 +55,8 @@ func _board(key: String) -> Cart:
 
 
 func _turn_back() -> void:
+	await _arrive("bent_pipe", Cart.LOADS.bent_pipe[0].x - 171)
+	_expect(InteractionFocus.idle_caption == Cart.BOARD, "learn to board at the foot of the incline")
 	var rig := await _board("bent_pipe")
 	Input.action_press("brake")
 	await _frames(41)
@@ -81,6 +84,7 @@ func _ride(key: String, improved: bool) -> void:
 		if rig._travel >= (0.74 if improved else 1.0):
 			break
 	await _frames(1 if improved else 12)
+	_expect(InteractionFocus.idle_caption == rig._departure(), key + " call out the actual departure side")
 	var sheet := Survey.new()
 	_map.survey_routes(sheet)
 	_expect(sheet.cabins.has(rig._car) and rig._car.survey_track()[0] == _room.origin + plan[0], key + " live cart")
@@ -90,7 +94,13 @@ func _ride(key: String, improved: bool) -> void:
 	_release()
 	Input.action_press("move_right" if way == 1 else "move_left")
 	Input.action_press("jump")
-	await _frames(5)
+	if improved:
+		Input.action_release("jump")
+		await _frames(5)
+	else:
+		await _frames(2)
+		Input.action_release("jump")
+		await _frames(3)
 	_expect(_rider.velocity.x * way >= (445.0 if improved else 345.0), key + " jump clear of the rim")
 	await _land()
 	_expect(_on(_room.ore_runs[0]), key + " reach the first shelf")

@@ -4,6 +4,7 @@ const Journey := preload("res://scripts/systems/MountainJourney.gd")
 var errors: Array[String] = []
 var launches := 0
 var gates := 0
+var timber_vents := 0
 
 
 func _ready() -> void:
@@ -75,7 +76,8 @@ func _run() -> void:
 		get_tree().current_scene = self
 		map.free()
 		await get_tree().process_frame
-	_check(launches == 64 and gates == 29, "missing launch or gate")
+	_check(timber_vents == 1, "expected one firewood vent in the timber cut")
+	_check(launches == 65 and gates == 30, "survey found %d launches and %d gates" % [launches, gates])
 	for issue in errors:
 		push_error(issue)
 	if errors.is_empty():
@@ -85,6 +87,9 @@ func _run() -> void:
 
 func _test(paper, scene: String, path: PackedVector2Array, id: String, foot: Vector2, key: String) -> void:
 	launches += 1
+	if key == preload("res://scripts/patrol/WoodSled.gd").STACKED:
+		_check(id == "timber_cut", "misplaced firewood vent")
+		timber_vents += 1
 	var label := id + " " + str(path[0])
 	_check(not id.is_empty(), "missing room " + label)
 	GameManager.discover_room(scene, id)

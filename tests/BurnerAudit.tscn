@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/BurnerAudit.gd" id="1"]
+
+[node name="BurnerAudit" type="Node"]
+script = ExtResource("1")

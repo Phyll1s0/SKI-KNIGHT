@@ -105,6 +105,15 @@ func _rope() -> void:
 	GameManager.gold = 68
 	_expect(not SaveSystem.save(), "queue a newer camp")
 	GameManager.add_gold(90)
+	GameManager.set_story_flag("loose_cargo")
+	var lantern := preload("res://scripts/patrol/LanternFlight.gd").LAKE
+	GameManager.set_story_flag(lantern)
+	SaveSystem.save_trail_mark(lantern)
+	var print := StoryLogManager.ridge_album
+	print.portrait = print.pose(player, false)
+	GameManager.set_story_flag(print.CHIMES[0])
+	SaveSystem.save_ridge_album()
+	_expect(SaveSystem.read_slot(2).gold == after.gold, "failed switches leave the last fire on disk")
 	player.travel_rescue_passage(Vector2(1710, hill.pit_death_y + 8))
 	await _frames(4)
 	_expect(SnowOathManager.room_rescue_used.get(key, false), "the renewed rope caught another fall")
@@ -113,6 +122,10 @@ func _rope() -> void:
 	var retried := SaveSystem.read_slot(2)
 	_expect(retried.snow_oaths.room_rescue_used.get(key, false) and retried.gold == 68,
 			"commit the charge with the newest queued camp, not the loose gold")
+	_expect(retried.story_flags.get(lantern, false) and retried.story_flags.get(print.CHIMES[0], false)
+			and not retried.story_flags.has("loose_cargo"), "only the two pending trail marks travelled with the rope")
+	_expect(retried.story_log.get("ridge_portrait", {}).get("frame", -1) == print.portrait.frame,
+			"the latest picture in the pending snapshot survives the rescue")
 	get_tree().current_scene = self
 	hill.free()
 	await _frames(3)

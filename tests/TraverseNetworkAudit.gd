@@ -89,6 +89,39 @@ func _check_catch(map: Node, lower: String) -> void:
 	_expect(mark.position.y<bottom-12, "can see the landing before leaving the lip at "+str(mark.position))
 	_expect(not GameManager.chart_has_room(map.scene_file_path,lower), "looking down does not reveal "+lower)
 
+func _return_bearing(scene: Node, gate: Node) -> void:
+	var route := preload("res://scripts/systems/MountainRoute.gd")
+	var home: Dictionary = route.current(scene, scene._player.global_position, GameManager.current_room_id)
+	_expect(home.get("key") == gate.name and home.get("title") == gate.destination_name
+			and home.has("beyond"), "the sign we arrived at is an open way back to " + gate.destination_name)
+
+
+func _missed_bridge() -> void:
+	# A first visit can start on the high deck. It is possible to rest
+	# in the valley with neither of the lower host latches open.
+	var before := SaveSystem.capture_progress().duplicate(true)
+	GameManager.set_story_flag("traverse_open_blizzard_highlands")
+	GameManager.set_story_flag("boss1_defeated")
+	var west = _load_map(NET.WEST)
+	await _frames(15)
+	var p = west._player
+	await _ski(p, 3420)
+	var route := preload("res://scripts/systems/MountainRoute.gd")
+	var way: Dictionary = route.current(west, p.global_position, GameManager.current_room_id)
+	var sign = west.get_node("TraverseBlizzardHighlands")
+	_expect(way.get("key") == sign.name and way.has("approach"), "give the takeoff for the only open gate")
+	if way.has("approach"):
+		await _ski(p, way.approach.x)
+		await _hop_toward("move_left", 26)
+		await _ski(p, sign.position.x)
+		_expect(InteractionFocus.focused == sign and sign.is_open(), "jump at the mapped lip reaches the highland sign")
+		way = route.current(west, p.global_position, GameManager.current_room_id)
+		_expect(not way.has("approach"), "on the upper deck there is no need to jump")
+	_remove_map(west)
+	await _frames(4)
+	SaveSystem.apply_progress(before, true)
+
+
 func _run() -> void:
 	if not OS.get_user_data_dir().get_file().begins_with("Skiknight-Campaign-QA-"):
 		push_error("TraverseNetworkAudit needs a disposable profile")
@@ -112,8 +145,15 @@ func _run() -> void:
 	await _ski(p,2800)
 	var closed=west.get_node("TraverseGlacierMaze")
 	_expect(not closed.is_open() and InteractionFocus.focused==closed,"a first crossing cannot open a host latch from the wrong side")
-	_press_interact()
-	await _frames(8)
+	for repeat in 2:
+		_press_interact()
+		await _frames(128)
+		var note = west.get_node("HUD").dialogue
+		_expect(note.visible and "冰斗宿营地" in note.line.text and not closed.is_open(),
+				"reading the far latch twice leaves a clear way back with no unlock")
+		_press_interact()
+		await _frames(24)
+		_expect(not note.visible, "dismiss the sign")
 	_expect(not SceneManager.is_transitioning() and get_tree().current_scene==west,"closed station cannot change scene")
 	await _ski(p,3420)
 	_expect(west.get_node("TraverseRest").has_nearby_player() and GameManager.respawn_scene==west.scene_file_path,"lower road reaches a live checkpoint")
@@ -152,6 +192,7 @@ func _run() -> void:
 	_expect(west.get_node("TraverseRest").has_nearby_player(),"the catch bench feeds back to the low stop")
 	_remove_map(west)
 	await _frames(3)
+	await _missed_bridge()
 	for origin: String in NET.STOPS:
 		var s: Array=NET.STOPS[origin]
 		if not String(s[6]).is_empty(): GameManager.set_story_flag(s[6],true)
@@ -169,6 +210,7 @@ func _run() -> void:
 		_expect(GameManager.has_story_flag(latch) and road._player.position.distance_to(s[5])<43 and road._player.is_on_floor(),origin+": named arrival is beside the matching station: "+str(road._player.position))
 		var file:=FileAccess.open(SaveSystem.SAVE_PATH,FileAccess.READ)
 		_expect(file!=null and JSON.parse_string(file.get_as_text()).story_flags.get(latch,false),origin+": latch persisted")
+		_return_bearing(road, road.get_node("Traverse"+origin))
 		var back=await _cross(road.get_node("Traverse"+origin))
 		if back!=null:
 			_expect(back._player.position.distance_to(s[2])<55 and back._player.is_on_floor(),origin+": arrives back on the original route, not its default spawn: "+str(back._player.position))

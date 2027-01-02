@@ -93,6 +93,28 @@ func run() -> void:
 		print("RESCUE_ROUTE_AUDIT_OK")
 	get_tree().quit(0 if failures.is_empty() else 1)
 
+func _read_shutter(chapter: String, player: CharacterBody2D, door: Area2D, talk: Control) -> void:
+	Input.action_press("brake")
+	player.travel_rescue_passage(door.global_position + Vector2.UP * 31)
+	await _frames(19)
+	Input.action_release("brake")
+	var start := player.global_position
+	var hp := GameManager.player_hp
+	_press_interact()
+	await _frames(242)
+	_expect(talk.visible and talk.actor == door and "后门" in talk.speaker.text and "里面" in talk.line.text,
+			chapter + " leave both directions on screen until dismissed")
+	_expect(player.global_position.distance_to(start) < 12 and InteractionFocus.focused == door and hp == GameManager.player_hp,
+			chapter + " dry footing out of combat and cold while inspecting the shutter")
+	_press_interact()
+	await _frames(28)
+	_expect(not talk.visible and door.locked(), chapter + " reading once cannot lift the latch")
+	Input.action_press("move_left")
+	await _frames(18)
+	Input.action_release("move_left")
+	_expect(player.global_position.x < start.x - 18, chapter + " turn away from the shutter")
+
+
 func _traverse(chapter: String) -> void:
 	var map = load("res://scenes/maps/%s.tscn" % chapter).instantiate()
 	map.area_title = ""
@@ -109,6 +131,7 @@ func _traverse(chapter: String) -> void:
 	await _frames(4)
 	GameManager.set_story_flag(exit.unlock_flag,false)
 	_expect(east.locked(),chapter + ": surface latch cannot be used before opening inside")
+	await _read_shutter(chapter, player, east, map.get_node("HUD").dialogue)
 	if id == "sail":
 		_expect(path.position.x == 4100, "the relocated sail entrance keeps existing interior chart cells")
 		# Approach on the lake bed; GrandTour returns from the upper survey bridge.

@@ -40,6 +40,7 @@ func _run() -> void:
 	_expect(not GameManager.developer_mode_enabled and rider.max_ski_speed == 580.0, "ordinary starting skis")
 	await _descend(1, Vector2(1724, 380), KEY_D)
 	await _descend(-1, Vector2(1631, 378), KEY_A)
+	await _see_guard()
 	get_tree().current_scene = self
 	hill.queue_free()
 	await _frames(4)
@@ -112,11 +113,44 @@ func _descend(direction: int, crest: Vector2, key: Key) -> void:
 	_expect(peak_spray >= 2 and peak_spray <= 5, label + "visible but short-lived powder wake")
 
 
+# Keep the target and its cue in the same frame on the actual approach.
+func _see_guard() -> void:
+	const Lesson := preload("res://scripts/ui/FirstBladeLesson.gd")
+	var lesson: Lesson
+	for child in hill.get_children():
+		if child is Lesson:
+			lesson = child
+	var enemy: CharacterBody2D = hill.get_node("Enemy5")
+	_key(KEY_S, true)
+	rider.travel_rescue_passage(Vector2(1724, 380))
+	hill._refresh_room_membership()
+	camera.reset_smoothing()
+	camera.force_update_scroll()
+	await _frames(40)
+	_key(KEY_S, false)
+	_key(KEY_D, true)
+	var visible_at_cue := false
+	for n in 250:
+		await get_tree().physics_frame
+		if is_instance_valid(lesson) and lesson._action == "brake":
+			var at := enemy.get_global_transform_with_canvas().origin
+			var screen := get_viewport().get_visible_rect()
+			print("GUARD_CUE ", at, " ahead ", camera.position.x, " speed ", rider.velocity.x)
+			visible_at_cue = screen.grow(-18).has_point(at) and rider.velocity.x > 210.0
+			break
+	_key(KEY_D, false)
+	_expect(visible_at_cue, "see the approaching guard when the first brake cue appears")
+
+
 func _process(delta: float) -> void:
 	if way == 0:
 		return
 	steady_lens = steady_lens and camera.is_current() and camera.zoom == Vector2(1.5, 1.5) \
-			and camera.position == Vector2.ZERO and camera.offset == Vector2(0, -16)
+			and is_zero_approx(camera.position.y) and camera.offset == Vector2(0, -16)
+	if way > 0 and rider.position.x > 1610.0 and rider.position.x < 3770.0:
+		steady_lens = steady_lens and camera.position.x >= 0 and camera.position.x <= 132.0
+	else:
+		steady_lens = steady_lens and is_zero_approx(camera.position.x)
 	if absf(rider.velocity.x) <= 210.0:
 		slow_follow = slow_follow and camera.position_smoothing_speed == 6.5
 	if rider.velocity.x * way < FAST:

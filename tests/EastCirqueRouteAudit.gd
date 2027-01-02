@@ -93,8 +93,18 @@ func _run() -> void:
 	_press_interact()
 	await _frames(6)
 	_expect(not p.aboard_balloon and not GameManager.has_story_flag("cirque_burner_lit"),"wet wick blocks takeoff")
-	_expect(InteractionFocus.caption.text == "灯芯受潮了" and InteractionFocus.caption.binding.is_empty(),
-			"examining the wick replaces the cue rather than stacking a notification")
+	var talk = map.get_node("HUD").dialogue
+	_expect(talk.actor == balloon and "红帐篷" in talk.line.text and "火柴" in talk.line.text,
+			"the wet wick identifies the next reachable landmark")
+	await _frames(124)
+	_expect(talk.visible and "火柴" in talk.line.text, "time alone does not skip the clue")
+	_press_interact()
+	await _frames(18)
+	_expect(talk.actor == balloon and "鞍口" in talk.line.text and "风柱" in talk.line.text,
+			"the second page gives both directions")
+	_press_interact()
+	await _frames(18)
+	_expect(not talk.visible, "the rider closes the clue before ignition")
 	GameManager.set_story_flag("cirque_matches",true)
 	_expect(balloon.prompt_label.text == "点火", "matches enable lighting")
 	_press_interact()

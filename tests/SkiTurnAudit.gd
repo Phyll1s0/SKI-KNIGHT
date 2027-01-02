@@ -43,6 +43,7 @@ func _run() -> void:
 		await _continuous_bank()
 		await _back_cut()
 		await _hop()
+		await _jump_edges()
 
 	# The same high-assist setup must improve a known turn, not grant a new one.
 	EquipmentManager.equip(BOARD)
@@ -147,6 +148,17 @@ func _ordinary() -> void:
 
 
 func _novice() -> void:
+	await _start(BANK)
+	Input.action_press(back)
+	var stopped := false
+	var walked := false
+	for tick in 106:
+		await _frames(1)
+		if is_zero_approx(skier.velocity.x): stopped = true
+		if skier.velocity.x * side < 0:
+			walked = true
+			break
+	_expect(stopped and walked and turns.is_empty() and skier.edge_speed == 0, "sustained snow push stops, then steps uphill")
 	await _start(BANK)
 	Input.action_press(back)
 	await _frames(45)
@@ -317,6 +329,30 @@ func _back_cut() -> void:
 	target.free()
 	_release()
 	await _frames(36)
+
+
+# Godot can report both edges in one physics tick. Match the final
+# button state on the snow and while buffering the next takeoff.
+func _jump_edges() -> void:
+	for early in [false, true]:
+		for held in [false, true]:
+			await _start(FLAT, false, 0.0)
+			var floor_y: float = skier.global_position.y
+			if early:
+				skier.velocity.y = -85.0
+				await _frames(6)
+				_expect(not skier.is_on_floor(), "input before the skis return")
+			Input.action_press("jump")
+			Input.action_release("jump")
+			if held:
+				Input.action_press("jump")
+			var rise := 0.0
+			for tick in 46:
+				await get_tree().physics_frame
+				rise = maxf(rise, floor_y - skier.global_position.y)
+			Input.action_release("jump")
+			_expect(rise > 130.0 if held else rise > 25.0 and rise < 60.0,
+					"final jump edge " + str([early, held, rise]))
 
 
 func _hop() -> void:

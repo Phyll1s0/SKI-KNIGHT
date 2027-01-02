@@ -61,7 +61,7 @@ func _outside(hill, at: Vector2, clearance: Vector2, label: String) -> void:
 
 func _threshold(map, lane: Dictionary, gate: Dictionary) -> void:
 	var hill = map.active
-	var door = hill.gates[gate.target]
+	var door = hill.gates[gate.get("lamp", gate.target)]
 	var label: String = lane.id + " to " + gate.target
 	ports += 1
 	var standard: Sprite2D = door.get_node_or_null("RidgeStandard")
@@ -109,8 +109,18 @@ func _threshold(map, lane: Dictionary, gate: Dictionary) -> void:
 	if gate.get("spine", false):
 		_check(door.mouth is Wayside and door.mouth.plate.is_empty(), label + " main")
 		if map.book.chapter in [1, 3, 4, 5] and map.book.routes.has(gate.target):
-			_check(gate.has("landmark"), label + " internal pass needs a landmark")
-	if gate.has("landmark"):
+			_check(gate.has("landmark") or gate.has("lamp"), label + " internal pass needs a landmark")
+	if gate.has("lamp") or gate.has("lantern"):
+		_check(door.mouth is Wayside and door.mouth.arch.texture == Wayside.WAY_LAMPS,
+				label + " marked with the actual ribbon arch")
+		if gate.has("lamp"):
+			var peers: Array = map.book.routes[gate.target].ports
+			_check(peers.any(func(p):
+				return p.target == lane.id and p.has("lamp") and p.lock == gate.lock and p.returning != gate.returning
+			), label + " paired ribbon")
+		elif gate.has("landmark"):
+			landmarks[map.book.chapter] = 1 + landmarks.get(map.book.chapter, 0)
+	elif gate.has("landmark"):
 		var mine: bool = map.book.chapter == 4
 		var art: Texture2D = Wayside.FOUNDRY if mine else Wayside.LUNAR
 		var cuts := Wayside.MINE_MOUTHS if mine else Wayside.PEAK_MOUTHS
@@ -287,7 +297,7 @@ func _supports(hill) -> void:
 func _relief_valve(map, lane: Dictionary, gate: Dictionary) -> void:
 	var edge: Dictionary = lane.exits.filter(func(e): return e.target_room == gate.target).front()
 	var pair: Array[Dictionary] = [lane, map.book.routes[gate.target]]
-	var door = map.active.gates[gate.target]
+	var door = map.active.gates[gate.get("lamp", gate.target)]
 	var key: String = gate.lock
 	var file: String = map.scene_file_path
 	var owners: Array = lane.stops.filter(func(s): return s.get("opens", "") == key)
@@ -370,12 +380,17 @@ func _sled(bench) -> void:
 	hill.release_sled(bench.position)
 	_check(silk != null and silk.get_parent() == hill.dispatch and silk.transform.x.x > 0, "delivery carries the same flag")
 	_check(hill.dispatch.region_rect == Timber.RUNNING, "the mail departs on the new runner")
-	for i in 1600:
-		if hill.freight_velocity == 0:
-			break
+	var before: Vector2 = hill.rider.global_position
+	for i in 120:
 		hill._roll_sled(1.0 / 60)
+	_check(is_equal_approx(hill.dispatch.position.x, bench.position.x), "no movement without the rider")
+	for i in 1800:
+		hill.rider.position.x = hill.position.x + bench.position.x + 6.0 * i
+		hill._roll_sled(1.0 / 60)
+		if is_equal_approx(hill.dispatch.position.x, hill.loading_bay): break
 	var at: Vector2 = hill.dispatch.position
-	_check(is_zero_approx(hill.freight_velocity) and is_equal_approx(at.x, hill.loading_bay), "stops by the pass")
+	hill.rider.global_position = before
+	_check(is_equal_approx(at.x, hill.loading_bay), "stops by the pass")
 	_check(is_equal_approx(at.y, Land.foot(hill.ground, at.x).y + 3.0), "runners on the snow")
 	_outside(hill, at, Vector2(106, 80), "bay")
 	hill._park_sled()
@@ -623,7 +638,6 @@ func _check_forks(book, skies: Dictionary) -> void:
 func _check_assignment(book, hill, source: String) -> void:
 	var lane: Dictionary = hill.route
 	var camera := hill.rider.get_node("Camera2D") as Camera2D
-	var half := camera.get_viewport_rect().size.y / (2.0 * camera.zoom.y)
 	var overlooks: PackedVector2Array = lane.get("overlooks", PackedVector2Array())
 	for port in lane.ports:
 		if port.deep or port.has("return_line") or port.has("chute") or port.has("skylight"):
@@ -642,11 +656,14 @@ func _check_assignment(book, hill, source: String) -> void:
 		for dx: float in [-385.0, 0.0, 385.0]:
 			var bank := Land.foot(lane.ground, lip.x + dx)
 			var at := bank + Vector2.UP * 24
+			# Approaches sample their local lens, not the arrival gate 20,000 pixels away.
+			var zoom: float = hill.world._lens(lane, at.x) if lane.has("local_frames") else camera.zoom.y
+			var half := camera.get_viewport_rect().size.y / (2.0 * zoom)
 			var bias: Vector2 = hill.world._look_uphill(at, overlooks, half)
 			var centre := at.y + camera.offset.y + bias.y
 			_check(centre - half <= lip.y - headroom and centre + half >= bank.y + 84,
 					lane.id + " cannot see crossing and skis from " + str(dx))
-			var screen := camera.get_viewport_rect().size * 0.5 + (lip - at - camera.offset - bias) * camera.zoom
+			var screen := camera.get_viewport_rect().size * 0.5 + (lip - at - camera.offset - bias) * zoom
 			_check(screen.x > 320 or screen.y > 120, lane.id + " crossing behind the health bar")
 	if not side_views.has(lane.assignment):
 		side_views[lane.assignment] = {}

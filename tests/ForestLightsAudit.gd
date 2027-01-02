@@ -26,6 +26,7 @@ func _run() -> void:
 	await _goggles()
 	await _tethers(true)
 	await _rabbits()
+	await _tie_bell()
 	await _leave_hill()
 	for reason in failures:
 		push_error(reason)
@@ -34,11 +35,39 @@ func _run() -> void:
 	get_tree().quit(int(not failures.is_empty()))
 
 
+func _tie_bell() -> void:
+	await _arrive("racer_gate", 9460)
+	var hook = _map.active.marks.night_baton
+	for part in hook.data.requires:
+		GameManager.set_story_flag(part)
+	await _frames(6)
+	_press_interact()
+	await _frames(8)
+	_expect(_on(_room.ground) and not GameManager.has_story_flag("night_baton"),
+			"the low bank cannot reach through the bell loft")
+	var shelf := preload("res://scripts/patrol/PassBook.gd").support(_room, hook.position)
+	await _on_snow(shelf, hook.position.x)
+	_press_interact()
+	await _frames(8)
+	_expect(GameManager.has_story_flag("night_baton"), "tie the bell on its own landing")
+
+
 func _birds() -> void:
 	for key in Post.STAGES:
 		var x: float = Post.STAGES[key][0]
 		await _arrive(key, x - 510)
+		var roost: Post
+		for node in _map.active.get_children():
+			if node is Post and not node._flag.is_empty(): roost = node
 		await _coast(x + 1130)
+		_expect(roost._flew and GameManager.has_story_flag(roost._departure), key + " one departure")
+		var lead := roost._lead
+		await _arrive(key, x - 510)
+		await _frames(9)
+		_expect(roost._lead >= lead, key + " flying forward as the rider turns")
+		var remaining := roost._seat.x + 980.0 - roost._lead
+		await _frames(maxi(1, ceili(remaining * 60.0 / 414.0) + 5))
+		_expect(not roost._birds.visible, key + " no respawn behind the rider")
 		_expect(not GameManager.has_story_flag("post_swallow_" + key), key + " low road stays open without signing")
 		await _arrive(key, x - 510)
 		await _coast(x)
@@ -90,6 +119,14 @@ func _lanterns() -> void:
 			await _frames(4)
 			await _land()
 			_expect(train._last == 0 and train._taken[0], "board at the bench beyond the hollow")
+			# Miss the high lamp coming the other way. The runout itself
+			# must catch the landing without help from a lit lantern.
+			await _arrive("racer_gate", 4684)
+			await _coast(4521)
+			Input.action_press("jump")
+			await _coast(4171)
+			await _land()
+			_expect(GameManager.player_hp == GameManager.player_max_hp, "clear the hollow in reverse")
 
 
 func _tethers(lens: bool) -> void:
@@ -121,9 +158,11 @@ func _goggles() -> void:
 	var field: Flight = _map.active.get_node("PaperLights")
 	_expect(field._lit == 0, "an unfilled lamp cannot reach the high paper")
 	GameManager.set_story_flag(Gifts.LAMP.service)
+	_expect(Gifts.hint(Gifts.LAMP).contains("天灯"), "show the lantern technique near the actual row")
 	for point in Flight.FLIGHTS.lantern_tarn:
 		await _arrive("lantern_tarn", point[0])
 	_expect(GameManager.has_story_flag(Flight.LAKE), "brake with the lit goggles to reach each light from below")
+	_expect(Gifts.hint(Gifts.LAMP).contains("灯鲤"), "the next step changes after the last light")
 	await _frames(318)
 	_expect(field._bank.is_empty(), "all the distant lamps have flown away")
 

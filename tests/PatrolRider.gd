@@ -348,13 +348,14 @@ func descend_turn(trace: Dictionary) -> void:
 		_fail("missed the middle bank or the switch in " + hill.route.id)
 
 
-func door(target: String, expect := true) -> void:
+func door(target: String, expect := true, lamp := false) -> void:
 	if failed:
 		return
-	if not map.active.gates.has(target):
+	var key := "lamp_" + target if lamp else target
+	if not map.active.gates.has(key):
 		_fail("no link " + target)
 		return
-	var gate = map.active.gates[target]
+	var gate = map.active.gates[key]
 	var previous: String = map.active.route.id
 	if gate.connection.has("turn"):
 		await climb_turn(map.active.route.switchback)
@@ -375,6 +376,11 @@ func door(target: String, expect := true) -> void:
 	if map.active.route.id != target if expect else map.active.route.id != previous:
 		_fail("cannot travel to " + target)
 		return
+	if expect and lamp:
+		var back = map.active.gates.get("lamp_" + previous)
+		if not back or back.locked() or p.global_position.distance_to(back.global_position) > 60:
+			_fail("no matching return at " + target)
+			return
 	if expect:
 		const PAD := preload("res://scripts/patrol/Relief.gd").PAD
 		var bounds: Rect2 = map.active.view
@@ -581,7 +587,9 @@ func abbey(miss_vane := false) -> void:
 	await guard("vane_sentinel")
 	if not miss_vane: await use("abbey_vane")
 	await door("canvas_gully")
-	if not failed and OS.get_cmdline_user_args().has("retry") and GameManager.player_hp * 4 < GameManager.player_max_hp * 3:
+	# The long optional roof circuit has three more patrols. Stop at the
+	# sailmaker's first-aid kit when wounded on the way to the high wind.
+	if not failed and GameManager.player_hp * 4 < GameManager.player_max_hp * 3:
 		await use("sail_tin")
 	await door("window_return")
 	await door("sail_spindle")

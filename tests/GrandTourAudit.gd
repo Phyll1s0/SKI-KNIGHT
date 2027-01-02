@@ -292,7 +292,7 @@ func _run() -> void:
 	get_tree().quit(0 if failures.is_empty() else 1)
 
 
-func _cabin_and_viaduct() -> bool:
+func _to_courier() -> bool:
 	await _take_letter()
 	await _stop_at(172)
 	await _hop(KEY_D, 27)
@@ -320,6 +320,25 @@ func _cabin_and_viaduct() -> bool:
 	if not await _skirmish("BellCourier"):
 		return false
 	await _use(4590)
+	return true
+
+
+func _carry_mailbag() -> void:
+	await _use(6834, "Mailbag")
+	_expect(GameManager.has_story_flag("viaduct_last_mailbag"), "bag from the platform")
+	await _stop_at(6646)
+	_hold([KEY_S])
+	for i in 320:
+		await _frames(1)
+		if rider.is_on_floor() and rider.position.y > 813:
+			break
+	await _rest(6348)
+	_expect(GameManager.has_story_flag("viaduct_mail_delivered"), "deliver at the post house")
+
+
+func _cabin_and_viaduct() -> bool:
+	if not await _to_courier():
+		return false
 	# Return below the courier. Countersteer at the draft so the rider
 	# settles by the glacier tablet instead of crossing the roof above it.
 	await _stop_at(3960)
@@ -353,14 +372,7 @@ func _cabin_and_viaduct() -> bool:
 	await _stop_at(230)
 	if not await _leave("TraverseTestMap", "TestMap"):
 		return false
-	await _use(6834)
-	await _stop_at(6646)
-	_hold([KEY_S])
-	for i in 320:
-		await _frames(1)
-		if rider.is_on_floor() and rider.position.y > 813:
-			break
-	await _rest(6348)
+	await _carry_mailbag()
 	await _use(6010)
 	await _use(6055, "DeepMouth")
 	await _stop_at(5940)
@@ -496,7 +508,7 @@ func _cirque() -> bool:
 	await _stop_at(5580)
 	await _use(5195)
 	await _rest(5390)
-	await _stop_at(5705)
+	await _stop_at(int(preload("res://scripts/systems/TraverseLinks.gd").STOPS.GlacierMaze[2].x))
 	if not await _leave("TraverseGlacierMaze", "PackTraverse"):
 		return false
 	await _stop_at(2800)

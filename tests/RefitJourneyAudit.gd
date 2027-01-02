@@ -399,6 +399,8 @@ func _run() -> void:
 	var point = map.get_node("SavePoint1")
 	p.travel_rescue_passage(point.global_position)
 	await _frames(15)
+	_expect(map.get_node("BellBrazier")._hot and is_equal_approx(GameManager.respawn_position.x, point.global_position.x),
+		"lighting the first brazier matches the actual checkpoint")
 	GameManager.take_damage(29)
 	var rest = point._rest_menu
 	_expect(rest.open_menu(), "open a real rest point")
@@ -589,6 +591,7 @@ func _check_village_approach(map: Node, rider: CharacterBody2D) -> void:
 	if not entry.is_empty():
 		_expect(entry.village < rider.global_position.x and entry.camp > rider.global_position.x,
 			"return gate on the left and first hearth ahead")
+		_expect(not map.get_node("BellBrazier")._hot, "the bell is cold before skis touch the camp")
 		_expect(entry.post == map.get_node("PracticePost") and not entry.lit,
 			"the red village bell marks a future rest, not an active save")
 		var floor: Vector2 = chart.APPROACH.surface(entry.edge, rider.global_position.x)

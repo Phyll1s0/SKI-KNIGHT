@@ -66,6 +66,8 @@ func _start(id: String, approach: float) -> void:
 	rider.position = Land.foot(room.ground, root.x + way * approach) + Vector2.UP * 25
 	hill.add_child(rider)
 	hill.rider = rider
+	_expect(rider.snow_contact._fixed == hill.shelves.size() and not hill.shelves.is_empty(),
+			id + " the skier inherits every shelf prepared before arrival")
 	hill._paint_bend(BENDS[id])
 	Lip.build(hill)
 	lip = hill.get_node("Cornice")

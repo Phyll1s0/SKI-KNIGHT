@@ -122,6 +122,9 @@ func _at_print(room: Dictionary, point: String) -> bool:
 	await _press(KEY_M)
 	if not full.is_open():
 		return _miss("Back did not open the atlas")
+	_expect(full._nearby.visible, where + " always starts on the live slope")
+	await _press(KEY_J)
+	_expect(full._screen.visible and not full._nearby.visible, where + " X opens exploration records")
 	await _press(KEY_EQUAL)
 	_expect(full._zoom > full.SURVEY_ZOOM and full._prints.known(room.id) == marks, where + " zoom on snow")
 	await _press(KEY_MINUS)
@@ -288,7 +291,9 @@ func _guided_return(area: String, room: Dictionary) -> void:
 		return
 	await _press(KEY_M)
 	var full: FullMap = pocket.full_map
-	_expect(full.is_open() and is_equal_approx(full._zoom, 1.0), "bought paper opens the region")
+	_expect(full._nearby.visible, "bought paper keeps the live slope first")
+	await _press(KEY_J)
+	_expect(full.is_open() and full._screen.visible and is_equal_approx(full._zoom, 1.0), "region retains the paid outline")
 	await _press(KEY_LEFT)
 	await _press(KEY_EQUAL)
 	var center := full._survey_center(room, full._survey.inked_runs(scene, room.id))
