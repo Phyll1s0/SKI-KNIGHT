@@ -1,0 +1,47 @@
+踏雪骑士  SKI KNIGHT
+引擎与字体说明  •  Engine and font notices
+
+Godot Engine 4.6.2
+引擎与字体许可附后。
+
+中文题字与正文  Ski Knight Brush Regular
+以 Ma Shan Zheng 2.003 为基础制作游戏字集，补入「瞭」「·」「→」。
+Copyright 2018 The MaShanZheng Project Authors (https://github.com/googlefonts/mashanzheng)
+ZhongQi
+
+备用字形  Noto Sans CJK SC
+游戏使用 NotoSansSC-Trail.otf 字集。
+© 2014-2021 Adobe (http://www.adobe.com/).
+Ryoko NISHIZUKA 西塚涼子 (kana, bopomofo & ideographs); Paul D. Hunt (Latin, Greek & Cyrillic); Sandoll Communications 산돌커뮤니케이션, Soo-young JANG 장수영 & Joo-yeon KANG 강주연 (hangul elements, letters & syllables)
+
+英文与数字  Ski Knight Menu
+英文、键名与数字使用 Noto Serif CJK SC Regular 2.003 的字形子集 SkiKnight-Menu.otf。
+© 2017-2024 Adobe (http://www.adobe.com/).
+Ryoko NISHIZUKA 西塚涼子 (kana & ideographs); Frank Grießhammer (Latin, Greek & Cyrillic); Wenlong ZHANG 张文龙 (bopomofo); Sandoll Communications 산돌커뮤니케이션, Soohyun PARK 박수현, Yejin WE 위예진 & Donghoon HAN 한동훈 (hangul elements, letters & syllables)
+
+GitHub Invertocat
+The GitHub mark is a trademark of GitHub, Inc. It links to the game repository.
+https://brand.github.com/foundations/logo
+
+Godot Engine  •  MIT
+
+Copyright (c) 2014-present Godot Engine contributors (see AUTHORS.md).
+Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

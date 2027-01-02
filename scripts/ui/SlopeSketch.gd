@@ -85,6 +85,7 @@ var arrival := -1
 var selected := -1
 var hover := -1
 var _links: Array[Dictionary] = []
+var destination := Rect2()
 var zoom := 1.0
 var shift := Vector2.ZERO
 
@@ -474,6 +475,7 @@ func _draw() -> void:
 	_edge = Rect2(Vector2.ZERO, size)
 	_taken.clear()
 	_links.clear()
+	destination = Rect2()
 	_snow()
 	_features()
 	if goal.has("flight"):
@@ -489,7 +491,10 @@ func _draw() -> void:
 	if not goal.is_empty():
 		_taken.append(sign)
 		if _edge.intersects(sign):
-			if not close:
+			destination = sign
+			if close:
+				_halo(mark - Vector2(0, 28), SUN)
+			else:
 				_emblem(goal, mark, 66.0)
 			draw_circle(mark, 6.1, CUT, true, -1, true)
 			draw_circle(mark, 4.5, SUN, true, -1, true)
@@ -497,23 +502,23 @@ func _draw() -> void:
 		_halo(p - Vector2(0, 24), SKY)
 		Ink.rider(self, p - Vector2(0, 25), facing, 1.5)
 		draw_line(p + Vector2(-13, 1), p + Vector2(13, 1), UI.IVORY, 3.0, true)
-	var caption := Rect2()
-	if not goal.is_empty():
-		caption = _caption(goal.title, mark, SUN, 27, 80 if not close else 64)
 	if goal.has("approach"):
 		_board_here(_project(goal.approach))
 	for i in _stops.size():
 		if i != arrival: _draw_stop(i)
-	# Fit the label around nearby objects, never move a high object to
-	# the low road to make room for the words above the rider.
-	if not close or goal.is_empty():
-		_caption("你在这里", p, Color("#ddf6ff"), 23, 57)
-	# Reuse the actual stop and its name, never add another pin or move
-	# the view when the player wants to see where the passage lands.
-	if arrival >= 0 and _edge.intersects(sign):
-		_links.append({"index":arrival, "icon":sign, "caption":caption})
+	if arrival >= 0 and destination.has_area():
+		_links.append({"index":arrival, "icon":sign, "caption":Rect2()})
 		if selected == arrival or hover == arrival:
 			draw_arc(mark - Vector2(0, 32), 43, -PI, PI, 60, SUN, 1.9, true)
+	# Place every hit box first. Revealing a name must never displace
+	# a neighbouring icon or make it vanish under the pointer.
+	for link in _links:
+		if link.index != hover: continue
+		if hover == arrival:
+			link.caption = _caption(goal.title, mark, SUN, 25, 80 if not close else 64)
+		else:
+			var foot: Vector2 = link.icon.position + Vector2(34, 53)
+			link.caption = _caption(_stops[hover].title, foot, UI.IVORY, 23, 62)
 
 
 func _board_here(foot: Vector2) -> void:
@@ -521,13 +526,10 @@ func _board_here(foot: Vector2) -> void:
 	# pointer that could be mistaken for the player's location.
 	if not _edge.grow(-7).has_point(foot):
 		return
-	var title: String = goal.boarding
-	if title == "矮台下" or title == "风柱": title = "起跳处"
 	_halo(foot, Color(SUN, 0.25))
 	draw_line(foot + Vector2(-22, 1), foot + Vector2(22, 1), CUT, 8.0, true)
 	draw_line(foot + Vector2(-21, 1), foot + Vector2(21, 1), SUN, 3.5, true)
 	_taken.append(Rect2(foot - Vector2(26, 10), Vector2(52, 19)))
-	_caption(title, foot, SUN, 22, -32)
 
 
 func _draw_stop(i: int) -> void:
@@ -577,8 +579,7 @@ func _draw_stop(i: int) -> void:
 	else:
 		Ink.place(self, site.kind, p, 41)
 	_taken.append(tile)
-	var caption := _caption(site.title, foot, UI.IVORY if focus else SKY, 21, 62)
-	_links.append({"index": i, "icon": tile, "caption": caption})
+	_links.append({"index": i, "icon": tile, "caption": Rect2()})
 
 
 func _busy(spot: Rect2) -> bool:

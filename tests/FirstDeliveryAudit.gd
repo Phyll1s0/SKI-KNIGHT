@@ -62,6 +62,28 @@ func _run() -> void:
 		clerk = _map.active.get_node("Postmistress")
 		_expect(not clerk._rope and clerk._relay.visible and not clerk._envelope.visible, "handed over after reload")
 		_expect(Guide.ridge(_map, _rider.global_position).get("key") == "east", "ready to leave")
+		await _leave_hill()
+
+		# An earlier swallow stamp also pays for a reply on the low run.
+		SaveSystem.apply_progress(travel.duplicate(true), true)
+		GameManager.set_story_flag("post_swallow_fir_line")
+		await _load_hill("ForestPost")
+		await _arrive("white_mail", 17960)
+		clerk = _map.active.get_node("Postmistress")
+		_expect(clerk._envelope.visible, "bridge remains open before handing over the earlier stamp")
+		await _on_snow(_room.ground, clerk.position.x - 119)
+		await _frames(18)
+		_press_interact()
+		await _frames(8)
+		_expect(GameManager.has_story_flag(Delivery.REPLY) and not GameManager.has_story_flag(Delivery.HIGH),
+				"earlier stamp delivers a reply without claiming the upper bridge")
+		_expect(not clerk._envelope.visible, "retire the letter after the low delivery")
+		await _leave_hill()
+		SaveSystem.apply_progress(SaveSystem.read_slot(SaveSystem.active_slot), true)
+		await _load_hill("ForestPost")
+		await _arrive("white_mail", 17960)
+		clerk = _map.active.get_node("Postmistress")
+		_expect(not clerk._envelope.visible and not clerk._rope, "no duplicate errand after reloading a stamped delivery")
 	await _leave_hill()
 	for issue in failures: print("DELIVERY_FAIL ", issue)
 	if failures.is_empty(): print("FIRST_DELIVERY_AUDIT_OK")
@@ -104,8 +126,8 @@ func _ride(high: bool) -> void:
 		if not Delivery.underway(): break
 		var foot := _foot()
 		var cue := InteractionFocus.caption
-		if cue.text == "跳上断桥取信" and cue.binding.is_empty(): bridge += 1
-		if cue.text == "桥边再跳一次" and cue.binding.is_empty(): gap += 1
+		if cue.text == "按住跳上断桥取信" and cue.binding.is_empty(): bridge += 1
+		if cue.text == "按住跳过桥缝" and cue.binding.is_empty(): gap += 1
 		var wagon := clerk._wagon.position
 		latched = latched and absf(wagon.x - foot.x) <= Harness.REACH + 14 and clerk._rope.visible
 		carried = carried or wagon.x - previous.x > 3

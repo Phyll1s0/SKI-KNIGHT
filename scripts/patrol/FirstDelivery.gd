@@ -64,7 +64,6 @@ func _ready() -> void:
 	var rack := Timber.plant(_side, Timber.RACK, _launch, 86)
 	rack.rotation = (Land.foot(_rail, _launch.x + 40) - Land.foot(_rail, _launch.x - 40)).angle()
 	_envelope = Goods.at(_side, Goods.LETTERS, _launch - Vector2(10, 41), 43, -1)
-	_envelope.visible = not GameManager.has_story_flag(HIGH)
 	_paper.z_index = 2
 	_paper.hide()
 	_side.add_child(_paper)
@@ -89,7 +88,9 @@ func _has_letter() -> bool:
 
 
 func _update_clerk() -> void:
-	var waiting := not GameManager.has_story_flag(REPLY) and _has_letter()
+	var replied := GameManager.has_story_flag(REPLY)
+	_envelope.visible = not replied and not GameManager.has_story_flag(HIGH)
+	var waiting := not replied and _has_letter()
 	prompt_label.text = "交邮橇" if _rope else ("送信" if waiting else "和收信人说话")
 	_pose(1 if waiting else 0)
 
@@ -162,14 +163,13 @@ func _physics_process(dt: float) -> void:
 		if _rider.velocity.x > 0.0 and _rider.is_on_floor():
 			var span: PackedVector2Array = _side.route.run.banks[0]
 			if foot.x > 18060 and foot.x < span[0].x:
-				_side.world.lesson.fork(self, "jump", "跳上断桥取信")
+				_side.world.lesson.fork(self, "jump", "按住跳上断桥取信")
 			elif foot.x > span[-1].x - 430 and foot.x <= span[-1].x \
 					and absf(Land.foot(span, foot.x).y - foot.y) < 10:
-				_side.world.lesson.fork(self, "jump", "桥边再跳一次")
+				_side.world.lesson.fork(self, "jump", "按住跳过桥缝")
 		if absf(foot.x - _launch.x) < 87 and _rider.is_on_floor() \
 				and absf(Land.foot(_rail, foot.x).y - foot.y) < 9:
 			GameManager.set_story_flag(HIGH)
-			_envelope.hide()
 			_update_clerk()
 			_rider.warm_runners()
 			SoundManager.play_clasp()

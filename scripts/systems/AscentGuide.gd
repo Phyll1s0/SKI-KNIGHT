@@ -19,6 +19,17 @@ const WORK := {
 		["wind_pivot_free", "sail_spindle", "回转轴", "跳上木台，把叶柄装进轴心。"],
 		["abbey_veered", "weather_tower", "风塔", "转动风塔，把风送到钟顶。"],
 		["wake_bell_moving", "singing_roof", "钟顶旗索", "搭升降台上去，提旗撞钟。"],
+	],
+	4: [
+		["chime_tongue", "ladle_yard", "吊钟的钟舌", "按住取出钟舌。击退守卫后，轻按就能拿。"],
+		["foundry_test_note", "clockwell", "井底校音台", "把钟舌放到校音台上试音。"],
+		["fault_reversed", "chain_drum", "吊钟", "挂起钟舌，让回链转动。"],
+	],
+	5: [
+		["moon_vernier", "last_orbit", "月台游标", "按住取出游标。击退守卫后，轻按就能拿。"],
+		["focus_halo", "east_eye", "东目镜", "装上游标，对准月影。"],
+		["lunar_drive", "axle_ledge", "极轴刻度盘", "转动刻度盘，让两弯月合轨。"],
+		["moon_descender", "wane_dock", "缺月渡", "转动月盘，把桥放下。"],
 	]
 }
 const TO_USE := {
@@ -35,6 +46,8 @@ const SUMMITS := {
 	1: ["融冰营地", "穿过尽头的山门，去找运药的人。"],
 	2: ["东风鞍口", "回到气球旁的鞍口，再从井门下去。"],
 	3: ["折风岬", "回到折风岬，穿过旗门。"],
+	4: ["重链锁室", "回到重链锁室，再进石门就到铸锁炉心。"],
+	5: ["雪冠山门", "回到雪冠山门，再从旗门进悬星旗脊。"],
 }
 
 
@@ -282,7 +295,7 @@ static func ridge(world, here: Vector2, preview := false) -> Dictionary:
 			if GameManager.has_story_flag(part[0]):
 				continue
 			goal = part[1]
-			if room.id in ["wheel_loft", "wind_clutch"] and world.active.marks.has(part[0]):
+			if room.id in ["wheel_loft", "wind_clutch", "empty_cage", "ring_seat"] and world.active.marks.has(part[0]):
 				goal = room.id
 			sign = _fitting(book, book.routes[goal], part)
 			if room.id == "horsehead" and part[0] == "rime_raised":

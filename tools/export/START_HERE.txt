@@ -1,0 +1,35 @@
+踏雪骑士   SKI KNIGHT
+
+第一次启动
+请把压缩包完整解压到新文件夹。游戏自带运行环境。
+Windows　打开 Skiknight.exe。请把 Skiknight.pck 和程序放在一起。程序未签名。
+macOS　打开 SKI KNIGHT.app。此版本尚未经过 Apple 公证。
+如果系统阻止启动，请保留提示信息，核对下载来源。请勿关闭系统保护。
+
+出门
+点「开始游戏」，选择一格「新旅程」。第 4、5 格在存档册的第二页。
+在木屋桌边按 F 读信，再按一次收起。向右滑出门。遇到岔路，松开方向，按 S 刹住。
+到了苍松口，找第一座石桥尽头亮着的红绸门，站稳后按 F 进分拨场。
+
+键盘
+A / D 移动　空格跳跃　S 刹车　J 挥剑　F 交谈或互动
+想跳远就多按一会儿空格。开箱时按住 F，受击后可以再试。
+按 M 看附近的坡道。小人是你，金点是下一站。按 H 看走法。
+按住 Tab 看随身图。按 M 或 Esc 关掉大地图。
+
+手柄
+左摇杆或十字键移动　A 跳跃　RT 刹车　X 挥剑　B 互动
+按 Back 打开地图，按下左摇杆查看走法，按 Y 切换本幕，按 B 返回。
+
+下次接着玩
+按 Esc 选「保存并离开」。下次选「开始游戏」，点原存档，从最近的营地出发。
+升级前请先退出游戏，建议备份 Skiknight 存档文件夹。
+Windows　%APPDATA%\Godot\app_userdata\Skiknight
+macOS　~/Library/Application Support/Godot/app_userdata/Skiknight
+
+Simplified Chinese interface. Extract the entire archive before launching.
+Choose 开始游戏 and select an empty slot marked 新旅程 to begin.
+A / D move, Space jumps, S brakes, J swings the sword and F interacts.
+Press M to open the map and H to read route hints.
+
+https://github.com/Phyll1s0/SKI-KNIGHT
