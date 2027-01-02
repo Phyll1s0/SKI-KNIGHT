@@ -45,6 +45,39 @@ for name in ("project.godot", "export_presets.cfg"):
         if match:
             check_resource(name, line, match[1])
 
+
+# Keep the public game version separate from the desktop build counter.
+# The last pre-1.0 package already shipped with build 58 on both platforms.
+def setting(filename, key):
+    content = Path(filename).read_text(encoding="utf-8")
+    matches = re.findall(rf'^{re.escape(key)}="([^"]+)"$', content, re.M)
+    if len(matches) != 1:
+        errors.append(f"{filename}: expected one {key}")
+        return ""
+    return matches[0]
+
+
+version = setting("project.godot", "config/version")
+build = setting("export_presets.cfg", "application/version")
+for label, value in (("game version", version), ("desktop build", build)):
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", value):
+        errors.append(f"Invalid {label}: {value!r}")
+
+if setting("project.godot", "config/name") != "Skiknight":
+    errors.append("Changing the Godot project name moves existing saves")
+for key, expected in (
+    ("application/short_version", version),
+    ("application/product_version", version + ".0"),
+    ("application/file_version", build + ".0"),
+    ("application/bundle_identifier", "com.phyll1s0.skiknight"),
+):
+    if setting("export_presets.cfg", key) != expected:
+        errors.append(f"export_presets.cfg: expected {key}={expected}")
+
+tag = os.environ.get("SKI_RELEASE_TAG")
+if tag is not None and tag != "v" + version:
+    errors.append(f"Release tag {tag!r} does not match v{version}")
+
 # Ignore dynamically assembled filenames. Godot's campaign suites cover those.
 scene = re.compile(r'^\[ext_resource\b.*?\bpath="res://([^"]+)"')
 script = re.compile(
@@ -92,4 +125,4 @@ for line, text in enumerate(page.splitlines(), 1):
 
 if errors:
     sys.exit("\n".join(errors))
-print(f"Checked {references} Godot references and {links} local README links.")
+print(f"v{version} (build {build}) · Checked {references} Godot references and {links} local README links.")
