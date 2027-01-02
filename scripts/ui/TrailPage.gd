@@ -14,7 +14,7 @@ const KEYS := {
 	"savepoint": "", "cave": "interact", "work": "interact", "lamp": "interact",
 	"balloon": "interact", "boss": "interact",
 }
-const WALK := ["DoorPortal", "ReturnToPass", "PortalToGlacier", "PortalToBlizzard", "PortalToIceCave"]
+const WALK := ["DoorPortal", "ReturnToPass", "PortalToGlacier", "PortalToBlizzard", "PortalToIceCave", "PortalToPeak", "PortalExit"]
 const DEEP := Color("#112431")
 const GOLD := Color("#ffda95")
 const MIST := Color("#bfd6de")
@@ -167,7 +167,7 @@ func _action() -> String:
 	if step.is_empty() or step.key in WALK:
 		return ""
 	var action: String = step.get("action", KEYS.get(step.symbol, ""))
-	if step.key in ["IceLynxBoss", "FrozenGuardBoss"]:
+	if step.key in ["IceLynxBoss", "FrozenGuardBoss", "AvalancheGiantBoss", "SnowKingBoss"]:
 		action = "attack"
 	if action.is_empty():
 		return ""

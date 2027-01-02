@@ -35,6 +35,9 @@ static func _site(world, path: String, label: String, tip: String, icon := "cave
 static func arrival(step: Dictionary, chapter_id: int) -> Dictionary:
 	if step.has("beyond"):
 		return step.beyond
+	# The wind chapel and the summit reuse door names for different landings.
+	if chapter_id > 3:
+		return {}
 	match step.get("key", ""):
 		"SavePoint1":
 			return {"title":"山腹防雪棚", "tip":"贴着雪地滑进木棚。沿屋顶的旗子滑，也能到下一处营火。"}
@@ -98,6 +101,8 @@ static func current(world, here: Vector2, room: String) -> Dictionary:
 		return {}
 	if world.has_method("survey_routes"):
 		return Guide.ridge(world, here, true)
+	if room in ["rescue_crown_run", "rescue_crown_roost"]:
+		return _peak(world, here, room)
 	if room.begins_with("rescue_") and not room.begins_with("rescue_haul_") and not room.begins_with("rescue_flag_"):
 		return _way_out(world, here, room)
 	match world.scene_file_path.get_file().get_basename():
@@ -113,6 +118,10 @@ static func current(world, here: Vector2, room: String) -> Dictionary:
 			return _cirque(world, here, room)
 		"BlizzardHighlands":
 			return _wind(world, here, room)
+		"IceCave":
+			return _cave(world, here, room)
+		"SnowyPeak":
+			return _peak(world, here, room)
 	return {}
 
 
@@ -368,5 +377,56 @@ static func _pennant(run, here: Vector2) -> Dictionary:
 	var next: Vector3 = flags[mini(i + 1, flags.size() - 1)]
 	var hint := "在旗边向右起跳。落上下一座雪台后刹车，稳住再跳。"
 	if run.advanced and flags[i].y - next.y > 120:
-		hint = "在双旗旁后空翻起跳，升高后转向右边。"
+		hint = "从双旗旁向右跳。升到高处，松开跳跃键再按一次。"
 	return Guide.point(run.global_position + Vector2(next.x + 65, next.y), "下一面旗", hint, "flag")
+
+
+# The west hoist rejoins the bridge above the lower trail. Keep its riders
+# on the upper route even while the other hoist is still locked.
+static func _cave(world, here: Vector2, room: String) -> Dictionary:
+	var won := _has("boss3_defeated")
+	if room == "chain_crucible":
+		if won:
+			return _site(world, "CourtReturn", "回重链锁室", "原路出厅，沿右坡去雪冠绝顶。")
+		return _site(world, "AvalancheGiantBoss", "雪崩巨人", "等重锤落地，躲过冲击再近身挥剑。", "boss")
+	var lower := here.y >= 1090 or here.x < 1900
+	if not _has("ice_cave_drum_coupled"):
+		if lower:
+			return _site(world, "UnderIceWorks/DrumClutch", "东井卷扬机", "沿下层到东井，找到升斗旁的铜轮合闸。", "work")
+	else:
+		var lift = world.get_node("UnderIceWorks/EastSkip")
+		var ends: PackedVector2Array = lift.survey_track()
+		var rising := absf(here.x - ends[0].x) < 60 and here.y < ends[0].y - 60 and here.y > ends[1].y
+		if lower or rising:
+			var title := "白夜井口" if rising else "东井升斗"
+			var tip := "等升斗到顶，再向右滑。" if rising else "在铜轮右边等升斗。站稳，升到井口后往右滑。"
+			var step := Guide.point(ends[1 if rising else 0], title, tip, "lift", "UnderIceWorks/EastSkip")
+			step.action = ""
+			return step
+	if won:
+		return _site(world, "PortalToPeak", "雪冠绝顶", "沿上层向右，滑过最右边的山门。")
+	if Link.needs_pass("ChimeFault"):
+		return _site(world, "CourtMouth", "井下钟班", "从重链锁室的石门进去，先去井下接班。")
+	return _site(world, "CourtMouth", "铸锁炉心", "再进这扇石门，迎战雪崩巨人。")
+
+
+static func _peak(world, here: Vector2, room: String) -> Dictionary:
+	var won := _has("final_boss_defeated")
+	match room:
+		"crown_sanctum":
+			if won:
+				return _site(world, "CourtReturn", "回王冠尽头", "原路出厅，找左边的下山木门。")
+			return _site(world, "SnowKingBoss", "雪王", "避开冰刃，在他收招时靠近。", "boss")
+		"rescue_crown_run":
+			return _pennant(world.get_node("FlagRun"), here)
+		"rescue_crown_roost":
+			if won:
+				return _site(world, "RunFinish", "下山", "从木门回到雪冠山门，向右滑下山。")
+			return _site(world, "CourtMouth", "无冠圣堂", "从木门旁向右，到尽头的石门前入厅。")
+	if won:
+		return _site(world, "PortalExit", "山脚村庄", "沿雪道一直向右滑，穿过山门回家。")
+	if _has("rescue_crown_run_crossed"):
+		return _site(world, "RunBypass", "王冠近路", "从上山木门直达王冠尽头，再向右进圣堂。")
+	if Link.needs_pass("MoonTraverse"):
+		return _site(world, "RunMouth", "弦月台", "在雪冠山门入谷，先走弦月台。")
+	return _site(world, "RunMouth", "悬星旗脊", "沿旗向右跳。遇到双旗，在空中再跳一次。")

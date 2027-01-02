@@ -582,6 +582,107 @@ func _branches() -> void:
 	_expect(_doors >= 28, "all three valleys")
 
 
+func _late_stop(room: String, path: String, title: String) -> void:
+	var mark := _map.get_node(path) as Node2D
+	var flags := GameManager.story_flags.duplicate()
+	var step := Route.current(_map, mark.global_position, room)
+	_expect(step.get("key") == path and step.get("title") == title and step.get("at") == mark.global_position,
+			room + " leads to " + title)
+	var act := Route.chapter(_map.scene_file_path.get_file().get_basename())
+	_expect(Route.arrival(step, act).is_empty(), "no wind chapel preview for " + title)
+	_expect(flags == GameManager.story_flags, "reading the route cannot advance " + room)
+
+
+func _camp_map(at: Vector2, gate: String) -> void:
+	_rider.travel_rescue_passage(at)
+	await _frames(25)
+	await _tap_key(KEY_M)
+	_expect(_open() and _page.step.get("key") == gate and not _page._reading(), "one quiet stop at " + gate)
+	if _open():
+		await _tap_key(KEY_H)
+		_expect(_page._reading() and _page.plot.selected == -1, "read the next stop from camp")
+		await _tap_key(KEY_M)
+		_expect(not get_tree().paused, "return to the slope")
+
+
+func _late_circuit(zone: String, stops: Array) -> void:
+	await _load_hill(zone)
+	for stop in stops:
+		if stop.size() == 4:
+			await _arrive(stop[3], 316)
+			var other := Route.current(_map, _rider.global_position, stop[3])
+			_expect(other.get("key") == stop[1], "show the other end of the drive in " + stop[3])
+		await _arrive(stop[0], 316)
+		var here: Vector2 = _rider.global_position
+		var step := Route.current(_map, here, stop[0])
+		_expect(step.get("key") == stop[1] and not GameManager.has_story_flag(stop[1]), "find " + stop[1])
+		GameManager.set_story_flag(stop[1])
+		await _frames(5)
+		step = Route.current(_map, here, stop[0])
+		_expect(step.get("target", step.get("key")) == stop[2], "leave " + stop[0] + " for " + stop[2])
+	await _leave_hill()
+
+
+func _late_fires() -> void:
+	var before := SaveSystem.capture_progress().duplicate(true)
+	GameManager.set_story_flag(Route.Link.FRESH)
+	GameManager.set_story_flag("boss2_defeated")
+	await _late_circuit("ChimeFault", [
+		["ladle_yard", "chime_tongue", "gear_fall"],
+		["clockwell", "foundry_test_note", "chain_drum"],
+		["chain_drum", "fault_reversed", "undertone", "empty_cage"],
+	])
+	await _late_circuit("MoonTraverse", [
+		["last_orbit", "moon_vernier", "dawn_scope"],
+		["east_eye", "focus_halo", "axle_ledge"],
+		["axle_ledge", "lunar_drive", "crossbeam", "ring_seat"],
+		["wane_dock", "moon_descender", "east"],
+	])
+	await _load_hill("IceCave")
+	_set_page()
+	var bridge := Route.current(_map, Vector2(2050, 1032), "black_square_maze")
+	_expect(bridge.get("key") == "CourtMouth", "stay above the shaft after taking the west hoist")
+	_late_stop("drumhouse", "UnderIceWorks/DrumClutch", "东井卷扬机")
+	GameManager.set_story_flag("ice_cave_drum_coupled")
+	var lift = _map.get_node("UnderIceWorks/EastSkip")
+	var bottom: Vector2 = lift.survey_track()[0]
+	var lift_step := Route.current(_map, bottom + Vector2.LEFT * 90, "drumhouse")
+	_expect(lift_step.get("at") == bottom and lift_step.get("action") == "", "wait at the lower landing without jumping")
+	lift_step = Route.current(_map, Vector2(bottom.x, 930), "white_night_core_antechamber")
+	_expect(lift_step.get("at") == lift.survey_track()[1], "wait for the top after crossing the room boundary")
+	await _camp_map(Vector2(3528, 744), "CourtMouth")
+	_late_stop("white_night_core_antechamber", "CourtMouth", "井下钟班")
+	GameManager.set_story_flag("chime_fault_passed")
+	_late_stop("giant_lock_room", "CourtMouth", "铸锁炉心")
+	_late_stop("chain_crucible", "AvalancheGiantBoss", "雪崩巨人")
+	GameManager.set_story_flag("boss3_defeated")
+	_late_stop("chain_crucible", "CourtReturn", "回重链锁室")
+	_late_stop("giant_lock_room", "PortalToPeak", "雪冠绝顶")
+	await _leave_hill()
+	await _load_hill("SnowyPeak")
+	_set_page()
+	await _camp_map(Vector2(2570, 285), "RunMouth")
+	_late_stop("throne_antechamber", "RunMouth", "弦月台")
+	GameManager.set_story_flag("moon_traverse_passed")
+	_late_stop("snow_king_arena", "RunMouth", "悬星旗脊")
+	var run = _map.get_node("FlagRun")
+	var jump := Route.current(_map, run.global_position + Vector2(140, 586), "rescue_crown_run")
+	_expect(jump.get("symbol") == "flag" and jump.get("at", Vector2.ZERO).x > run.global_position.x + 470,
+			"aim at the next flag instead of returning to the entry")
+	GameManager.set_story_flag("rescue_crown_run_crossed")
+	_late_stop("snow_king_arena", "RunBypass", "王冠近路")
+	_late_stop("rescue_crown_roost", "CourtMouth", "无冠圣堂")
+	_late_stop("crown_sanctum", "SnowKingBoss", "雪王")
+	GameManager.set_story_flag("final_boss_defeated")
+	_late_stop("crown_sanctum", "CourtReturn", "回王冠尽头")
+	_late_stop("rescue_crown_roost", "RunFinish", "下山")
+	_late_stop("new_snow_descent", "PortalExit", "山脚村庄")
+	GameManager.set_story_flag("descent_homecoming_complete")
+	_expect(Route.current(_map, _rider.global_position, "crown_steps").is_empty(), "no return order after homecoming")
+	await _leave_hill()
+	SaveSystem.apply_progress(before, true)
+
+
 func _snowline() -> void:
 	const Draw := preload("res://scripts/ui/SnowTrace.gd")
 	var low := [Vector2(0, 120), Vector2(100, 130), false]
@@ -617,6 +718,7 @@ func _visit() -> void:
 	await _touch()
 	await _controller()
 	await _branches()
+	await _late_fires()
 	for problem in failures: print("TRAIL_MAP_FAIL ", problem)
 	if failures.is_empty(): print("TRAIL_MAP_AUDIT_OK returns=", _doors)
 	get_tree().quit(0 if failures.is_empty() else 1)
