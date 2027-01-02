@@ -4,12 +4,19 @@ on:
   push:
     tags:
       - 'v*'
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '.github/workflows/release.yml'
+      - 'project.godot'
+      - 'export_presets.cfg'
+      - 'tools/export/**'
+      - 'tools/verify_release.gd'
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag to publish (e.g. v58.0.0)
+        description: Release tag matching the checked-out project (e.g. v1.0.0)
         required: true
-        default: v58.0.0
 
 permissions:
   contents: read
@@ -20,28 +27,23 @@ concurrency:
 
 env:
   GODOT_VERSION: 4.6.2
+  TAG: ${{ github.event_name == 'pull_request' && 'candidate' || inputs.tag || github.ref_name }}
 
 jobs:
   build-linux-windows:
-    name: Export Windows & Linux
+    name: Export desktop packages
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Resolve release tag
-        id: meta
-        shell: bash
+      - name: Check the project and requested release version
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TAG="${{ inputs.tag }}"
-          else
-            TAG="${GITHUB_REF_NAME}"
-          fi
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-
-      - name: Run lightweight repository check
-        run: python3 tools/check_repo.py
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then export SKI_RELEASE_TAG="$TAG"; fi
+          python3 tools/check_repo.py
 
       - name: Install Godot ${{ env.GODOT_VERSION }} and export templates
         shell: bash
@@ -71,8 +73,10 @@ jobs:
           set -euo pipefail
           mkdir -p build/windows build/linux dist
           godot --headless --path . --export-release "Windows Desktop" "$GITHUB_WORKSPACE/build/windows/Skiknight.exe"
-          godot --headless --path . --export-release "Linux" "$GITHUB_WORKSPACE/build/linux/Skiknight.x86_64"
-          chmod +x build/linux/Skiknight.x86_64
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            godot --headless --path . --export-release "Linux" "$GITHUB_WORKSPACE/build/linux/Skiknight.x86_64"
+            chmod +x build/linux/Skiknight.x86_64
+          fi
 
       - name: Verify exported packs
         shell: bash
@@ -81,15 +85,20 @@ jobs:
           EMPTY="$(mktemp -d)"
           trap 'rm -rf "$EMPTY"' EXIT
           godot --headless --path "$EMPTY" --script "$GITHUB_WORKSPACE/tools/verify_release.gd" -- "$GITHUB_WORKSPACE/build/windows/Skiknight.pck"
-          godot --headless --path "$EMPTY" --script "$GITHUB_WORKSPACE/tools/verify_release.gd" -- "$GITHUB_WORKSPACE/build/linux/Skiknight.pck"
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            godot --headless --path "$EMPTY" --script "$GITHUB_WORKSPACE/tools/verify_release.gd" -- "$GITHUB_WORKSPACE/build/linux/Skiknight.pck"
+          fi
 
       - name: Archive Windows and Linux packages
         shell: bash
         run: |
           set -euo pipefail
-          TAG="${{ steps.meta.outputs.tag }}"
+          cp tools/export/START_HERE.txt build/windows/
+          cat tools/export/NOTICES.txt assets/fonts/LICENSE.MaShanZheng.txt assets/fonts/LICENSE.noto-cjk.txt > build/windows/THIRD_PARTY_NOTICES.txt
           (cd build/windows && zip -qr "$GITHUB_WORKSPACE/dist/SKI-KNIGHT-${TAG}-windows-x86_64.zip" .)
-          tar -C build/linux -czf "dist/SKI-KNIGHT-${TAG}-linux-x86_64.tar.gz" .
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            tar -C build/linux -czf "dist/SKI-KNIGHT-${TAG}-linux-x86_64.tar.gz" .
+          fi
           ls -lh dist/
 
       - uses: actions/upload-artifact@v4
@@ -100,21 +109,16 @@ jobs:
 
   build-macos:
     name: Export macOS (Universal)
+    if: github.event_name != 'pull_request'
     runs-on: macos-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Resolve release tag
-        id: meta
-        shell: bash
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TAG="${{ inputs.tag }}"
-          else
-            TAG="${GITHUB_REF_NAME}"
-          fi
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+      - name: Check the requested release version
+        run: SKI_RELEASE_TAG="$TAG" python3 tools/check_repo.py
 
       - name: Install Godot ${{ env.GODOT_VERSION }} and export templates
         shell: bash
@@ -161,8 +165,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          TAG="${{ steps.meta.outputs.tag }}"
-          ditto -c -k --sequesterRsrc --keepParent "build/macOS/SKI KNIGHT.app" "dist/SKI-KNIGHT-${TAG}-macos-universal.zip"
+          cp tools/export/START_HERE.txt build/macOS/
+          cat tools/export/NOTICES.txt assets/fonts/LICENSE.MaShanZheng.txt assets/fonts/LICENSE.noto-cjk.txt > build/macOS/THIRD_PARTY_NOTICES.txt
+          codesign --verify --deep --strict "build/macOS/SKI KNIGHT.app"
+          ditto -c -k --norsrc --keepParent "build/macOS/SKI KNIGHT.app" "dist/SKI-KNIGHT-${TAG}-macos-universal.zip"
+          zip -j "dist/SKI-KNIGHT-${TAG}-macos-universal.zip" build/macOS/*.txt
           ls -lh dist/
 
       - uses: actions/upload-artifact@v4
@@ -171,25 +178,49 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  windows-smoke:
+    name: Launch the unpacked game on Windows
+    needs: build-linux-windows
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-linux-windows
+      - name: Verify the player download and boot the release executable
+        shell: pwsh
+        run: |
+          $archive = Get-Item "SKI-KNIGHT-${env:TAG}-windows-x86_64.zip"
+          Expand-Archive $archive.FullName -DestinationPath game
+          foreach ($entry in 'Skiknight.exe', 'Skiknight.pck', 'START_HERE.txt', 'THIRD_PARTY_NOTICES.txt') {
+            if (!(Test-Path "game/$entry" -PathType Leaf)) { throw "Missing $entry" }
+          }
+          $exe = Get-Item game/Skiknight.exe
+          $exe.VersionInfo | Format-List FileVersion, ProductVersion, ProductName
+          Get-FileHash $archive.FullName, $exe.FullName, "game/Skiknight.pck" -Algorithm SHA256 | Format-List
+          $log = Join-Path $env:RUNNER_TEMP "ski-boot.log"
+          $env:APPDATA = Join-Path $env:RUNNER_TEMP "ski-profile"
+          New-Item -ItemType Directory -Path $env:APPDATA | Out-Null
+          $game = Start-Process -FilePath $exe.FullName -WorkingDirectory $exe.DirectoryName `
+            -ArgumentList "--headless --quit-after 120 --log-file `"$log`"" -Wait -PassThru
+          if ($game.ExitCode -ne 0) { throw "Game exited with code $($game.ExitCode)" }
+          $output = Get-Content $log -Raw
+          Write-Output $output
+          if (!$output.Contains("Godot Engine v$env:GODOT_VERSION") -or $output -match '(?m)^(SCRIPT )?ERROR:') {
+            throw "Startup verification failed"
+          }
+
   publish:
     name: Publish GitHub Release
-    needs: [build-linux-windows, build-macos]
+    if: github.event_name != 'pull_request'
+    needs: [windows-smoke, build-macos]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Resolve release tag
-        id: meta
-        shell: bash
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TAG="${{ inputs.tag }}"
-          else
-            TAG="${GITHUB_REF_NAME}"
-          fi
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/download-artifact@v4
         with:
@@ -205,31 +236,30 @@ jobs:
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Create or update GitHub Release
+      - name: Create a release without replacing an existing draft or published build
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.meta.outputs.tag }}
         shell: bash
         run: |
           set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Keeping the existing release and its attachments for $TAG."
+            exit 0
+          fi
           NOTES="$(cat <<EOF
           ## SKI KNIGHT · 踏雪骑士 (${TAG})
 
-          Pre-built desktop packages exported from Godot ${GODOT_VERSION} and verified with \`tools/verify_release.gd\`.
+          Extract the entire archive before starting. No Godot installation is required.
+          The game uses Simplified Chinese. Choose 开始游戏 and a slot marked 新旅程, then press M on the slope for the map.
 
           ### Downloads
-          - **macOS (Apple Silicon & Intel):** \`SKI-KNIGHT-${TAG}-macos-universal.zip\` — unzip and open \`SKI KNIGHT.app\`. If Gatekeeper warns on first launch, right-click the app and choose **Open** (or run \`xattr -cr "SKI KNIGHT.app"\`).
+          - **macOS (Apple Silicon & Intel):** \`SKI-KNIGHT-${TAG}-macos-universal.zip\` — unzip and open \`SKI KNIGHT.app\`. This build is ad hoc signed and has not been notarized by Apple.
           - **Windows (64-bit):** \`SKI-KNIGHT-${TAG}-windows-x86_64.zip\` — unzip and run \`Skiknight.exe\`.
           - **Linux (64-bit):** \`SKI-KNIGHT-${TAG}-linux-x86_64.tar.gz\` — extract and run \`./Skiknight.x86_64\`.
           EOF
           )"
 
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --title "SKI KNIGHT · 踏雪骑士 ${TAG}" --notes "$NOTES"
-            gh release upload "$TAG" release-assets/* --clobber
-          else
-            gh release create "$TAG" release-assets/* \
-              --target "$GITHUB_SHA" \
-              --title "SKI KNIGHT · 踏雪骑士 ${TAG}" \
-              --notes "$NOTES"
-          fi
+          gh release create "$TAG" release-assets/* \
+            --target "$GITHUB_SHA" \
+            --title "SKI KNIGHT · 踏雪骑士 ${TAG}" \
+            --notes "$NOTES"
