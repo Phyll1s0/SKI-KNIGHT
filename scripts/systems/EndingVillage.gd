@@ -19,6 +19,9 @@ var _lamps: Array[_RETURN_LAMP] = []
 var _crew: Array[Friends] = []
 
 func _ready() -> void:
+	# The village bell answers a real cut. The ambient trail loop would
+	# keep moving it before contact and fight the return stroke.
+	$AnswerBell/AnimationPlayer.stop()
 	get_tree().paused = false
 	GameManager.heal(GameManager.player_max_hp)
 	# Kitchen and street share the same doorstep, before and after the descent.
@@ -112,9 +115,9 @@ class ParcelSled extends "res://scripts/systems/InteractionTarget.gd":
 	const START := -670.0
 	const END := -354.0
 	const SPOTS := {
-		"sled_lantern": Vector3(56, -22, 46), "sled_float": Vector3(-43, -19, 39),
-		"sled_kite": Vector3(-32, -65, 55), "sled_gear": Vector3(4, -14, 27),
-		"sled_flag": Vector3(26, -34, 76),
+		"sled_lantern": Vector3(35, -20, 40), "sled_float": Vector3(-41, -15, 32),
+		"sled_kite": Vector3(-32, -65, 55), "sled_gear": Vector3(-7, -8, 23),
+		"sled_flag": Vector3(12, -20, 76),
 	}
 	var rider: CharacterBody2D
 	var snow: PackedVector2Array
@@ -128,7 +131,6 @@ class ParcelSled extends "res://scripts/systems/InteractionTarget.gd":
 	var camera: Camera2D
 	var rest_x := 0.0
 	var pending: Array[String] = []
-	var page := 0
 
 	func _init() -> void:
 		var cue := Label.new()
@@ -140,9 +142,14 @@ class ParcelSled extends "res://scripts/systems/InteractionTarget.gd":
 
 	func _ready() -> void:
 		set_physics_process(false)
-		var sled := Wood.mail_sled(self, Vector2.DOWN * 4, false)
-		sled.scale *= 0.68
-		sled.z_index = 0
+		var sled := Sprite2D.new()
+		sled.name = "Juniper"
+		sled.texture = preload("res://assets/generated/foregrounds/juniper_sledge.png")
+		sled.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		sled.centered = false
+		sled.offset = Vector2(-1012, -721)
+		sled.scale = Vector2.ONE * 0.063
+		add_child(sled)
 		var hook := Wood.plant(get_parent(), Wood.BUFFER, Land.foot(snow, START - 112) + Vector2.DOWN * 5, 47)
 		hook.name = "SledHitch"
 		tow = _thread()
@@ -166,7 +173,15 @@ class ParcelSled extends "res://scripts/systems/InteractionTarget.gd":
 					piece.position.y -= seat.z * 0.5
 					piece.offset = Vector2.ZERO
 		_pose()
-		prompt_label.text = "试橇" if parts.size() == SPOTS.size() else "看小橇"
+		approach_name = "孩子的小橇"
+		prompt_label.text = "试橇" if parts.size() == SPOTS.size() else "读小橇上的纸条"
+		if GameManager.has_story_flag("post_ice_reply"):
+			var letter := preload("res://scripts/effects/PaperSwallow.gd").new()
+			letter.name = "WhitePostReply"
+			add_child(letter)
+			if not parts.is_empty():
+				letter.scale *= 0.72
+			letter.pose(Vector2(-6, -28), 0.9, -0.23, 0.76)
 
 	func _thread() -> Line2D:
 		var string := Line2D.new()
@@ -177,11 +192,16 @@ class ParcelSled extends "res://scripts/systems/InteractionTarget.gd":
 		add_child(string)
 		return string
 
+	func calls_ahead() -> bool:
+		# Let the first downhill brake lesson run through the toy's reach.
+		# A press can still stop here. Once braking, show the note as usual.
+		return not is_physics_processing() and InteractionFocus.idle_caption.is_empty()
+
 	func can_focus() -> bool:
 		if is_physics_processing() or not is_instance_valid(rider) or not rider.is_on_floor():
 			return false
 		var gap := to_local(rider.global_position)
-		return absf(gap.x) < 83 and absf(gap.y + 24) < 40 and absf(rider.velocity.x) < 90
+		return absf(gap.x) < 94 and absf(gap.y + 24) < 44
 
 	func use_focused() -> void:
 		if not can_focus():
@@ -193,10 +213,7 @@ class ParcelSled extends "res://scripts/systems/InteractionTarget.gd":
 			SoundManager.play_narrative_chime()
 			return
 		if not pending.is_empty():
-			get_parent().get_node("HUD").replace_echo(pending[page], "橇上的纸条")
-			if pending.size() > 1:
-				prompt_label.text = "翻纸条 %d/%d" % [page + 1, pending.size()]
-				page = (page + 1) % pending.size()
+			read_aloud(rider, "橇上的纸条", "\n".join(pending))
 			return
 		var words := "我把小橇拴在家门口。谁上灯油坡，帮我捎盏小灯呀。"
 		if not parts.is_empty():
@@ -210,7 +227,13 @@ class ParcelSled extends "res://scripts/systems/InteractionTarget.gd":
 				words = "绳子收不回来啦。旧磅道上，说不定有合用的轮子。"
 			else:
 				words = "橇比雪堆还矮。折返火线上的旧旗角，给我一小块就好。"
-		get_parent().get_node("HUD").show_echo(words, "橇上的纸条")
+		elif GameManager.has_story_flag("post_ice_reply"):
+			words = "回信到了！我把它折成纸燕，系在了橇上。\n" + words
+		elif GameManager.has_story_flag("post_bridge_return") or preload("res://scripts/patrol/SwallowPost.gd").stamps() > 0:
+			words = "替我把信带去白信坡吧。收信人就在坡尽头。"
+		elif not GameManager.has_story_flag("post_sled_away"):
+			words = "我的小橇拴好啦。坏的是山上分拨场那架红邮橇。\n你路过苍松口时，能跳上石桥，帮我捎封信去白信坡吗？"
+		read_aloud(rider, "橇上的纸条", words)
 
 	func _physics_process(dt: float) -> void:
 		if back:
@@ -240,7 +263,7 @@ class ParcelSled extends "res://scripts/systems/InteractionTarget.gd":
 		position = (left + right) * 0.5
 		rotation = (right - left).angle()
 		var anchor := to_local(Land.foot(snow, START - 112) + Vector2.UP * 28)
-		var knot := Vector2(-49, -16)
+		var knot := Vector2(-58, -9)
 		tow.points = PackedVector2Array([anchor, anchor.lerp(knot, 0.5) + Vector2.DOWN * (3 if back else 8), knot])
 		if parts.has("sled_gear"):
 			parts.sled_gear.rotation = distance / 14.0

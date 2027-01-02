@@ -53,8 +53,12 @@ func cross_gate(success: bool) -> void:
 	_kick = 1.0
 	_set_silk()
 
+func cloth_frame() -> Rect2:
+	return BLUE if trim in [Trim.OPEN, Trim.TAKEN] else RED
+
+
 func _set_silk() -> void:
-	var patch := BLUE if trim in [Trim.OPEN, Trim.TAKEN] else RED
+	var patch := cloth_frame()
 	var coords := PackedVector2Array()
 	for i in STRIPS + 1:
 		var top := patch.position + Vector2(patch.size.x * i / STRIPS, 0)

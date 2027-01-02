@@ -28,6 +28,11 @@ var _pennants: Array[Pennant] = []
 var _control_active: bool = false
 var _control_stage: int = 0
 var _control_elapsed: float = 0.0
+var _checked_speed := false
+var _under_cloth := false
+var _lesson := preload("res://scripts/ui/SlopeLesson.gd").new()
+var _missed_flag := -1
+var _missed_note := ""
 var _control_reward_cooldown: float = 0.0
 var _strike_reward_cooldown: float = 0.0
 var _strike_feedback_cooldown: float = 0.0
@@ -65,6 +70,7 @@ func _ready() -> void:
 	_lay_post_snow()
 	_add_entry_valley_landmarks()
 	_setup_training_challenges()
+	add_child(_lesson)
 	if not GameManager.is_room_discovered(scene_file_path, "bell_shelter") and not GameManager.has_story_flag("boss1_defeated"):
 		var lesson := preload("res://scripts/ui/FirstBladeLesson.gd").new()
 		lesson.foe = $Enemy5
@@ -88,19 +94,71 @@ func _process(delta: float) -> void:
 	_control_reward_cooldown = maxf(_control_reward_cooldown - delta, 0.0)
 	_strike_reward_cooldown = maxf(_strike_reward_cooldown - delta, 0.0)
 	_strike_feedback_cooldown = maxf(_strike_feedback_cooldown - delta, 0.0)
-	if not _control_active:
+
+
+# Sample braking on the snow, even if the next render misses the post.
+func _physics_process(delta: float) -> void:
+	super._physics_process(delta)
+	_show_crossing()
+	if not _control_active or not is_instance_valid(_player):
 		return
 	var next: Dictionary = _CONTROL_GATE_RULES[_control_stage]
-	_pennants[_control_stage].guide(_get_player_snowflow_ratio(), next.min, next.max)
+	var distance: Vector2 = next.position - _player.position
+	var speed := _get_player_snowflow_ratio()
+	if distance.x > 138 or absf(distance.y) > next.size.y * 0.5 + 16 \
+			or _player.velocity.x <= 0 or speed < next.min:
+		_checked_speed = false
+	elif _player._brake_held and speed <= next.max:
+		# A correctly checked flag stays blue to the pole, even as the
+		# eave pitches down again. A skier still has to cross the trigger.
+		_checked_speed = true
+	_pennants[_control_stage].guide(speed, next.min, 1.0 if _checked_speed else float(next.max))
 	_control_elapsed += delta
 	if _control_elapsed > _CONTROL_TIME_LIMIT:
-		_fail_control_challenge()
-	elif is_instance_valid(_player) and (_player.global_position.x < 1220.0 \
-			or _player.position.x > next.position.x + next.size.x or _player._is_dead):
+		_fail_control_challenge("这趟超时了。回到屋檐第一面旗，沿屋顶再滑一趟。")
+	elif _player.position.x < 1220.0 or distance.x < -next.size.x or _player._is_dead:
 		for pennant in _pennants:
 			pennant.reset()
-		_control_active = false
-		_control_stage = 0
+		_reset_run()
+	elif _under_cloth:
+		if absf(distance.y) > next.size.y * 0.5 + 16 or _player.velocity.x <= 0:
+			_reset_run()
+		elif distance.x < -45:
+			_fail_control_challenge("过旗太快。下坡时对准红旗，提前点刹让它变蓝。")
+		elif speed <= next.max:
+			_pass_flag(speed, next)
+
+
+# One cue at a time. Keep it out of the winding gap while the skier
+# is using the lift or passing under the deck.
+func _show_crossing() -> void:
+	if not is_instance_valid(_player) or not _player.is_on_floor() or _player._is_dead:
+		return
+	var x: float = _player.position.x
+	if x < 1500 or x > 7480 or _player.velocity.x < -5: return
+	var foot: Vector2 = _player.global_position + Vector2.DOWN * 24
+	var bridge := $PostViaduct
+	if _control_active and _control_stage >= 2 and not _checked_speed:
+		var target := _pennants[_control_stage]
+		if target.position.x - x < 294 and _get_player_snowflow_ratio() >= 0.61:
+			_lesson.suggest(target, "brake", "点刹，让旗变蓝")
+	elif x > 4910 and x < bridge.TAKEOFF.x + 116 and bridge.on_walk(foot):
+		_lesson.fork(bridge.walk, "jump", "在邮灯旁向右长跳，上桥")
+	elif bridge.on_brace(foot):
+		_lesson.fork(bridge.brace, "jump", "到梁顶灯下，长跳上桥")
+	elif x > 4710 and x < 5150 and foot.y > 539 and has_node("Turret2"):
+		_lesson.suggest($Turret2, "jump", "跳过冰炮")
+	elif x > 6590 and foot.y > 637:
+		var patrol := get_node_or_null("PostRoadPatrol") as Node2D
+		if patrol and x < patrol.position.x and not patrol._is_dead:
+			_lesson.suggest(patrol, "jump", "上坡跳过松塔兽")
+
+
+func _reset_run() -> void:
+	_control_active = false
+	_control_stage = 0
+	_checked_speed = false
+	_under_cloth = false
 
 func _frame_valley(delta: float) -> void:
 	if not is_instance_valid(_player): return
@@ -112,14 +170,30 @@ func _frame_valley(delta: float) -> void:
 	# landing in frame until the skis actually rise above its lip.
 	var low_road := smoothstep(478, 561, at.y)
 	var camera: Camera2D = _player.get_node("Camera2D")
-	# Show the guard past the lip before asking for the brake. The pan
-	# belongs to the downhill approach, not the ridge or the return climb.
-	if at.x > 2340.0 and at.x < 3550.0:
-		var approach := smoothstep(2340, 2800, at.x) * (1.0 - smoothstep(2960, 3550, at.x))
-		var lead := 166.0 * approach * low_road * smoothstep(0, 265, _player.velocity.x)
-		camera.position = Vector2(move_toward(camera.position.x, lead, 360.0 * delta), 0.0)
+	# Let the first guard come into view before the brake cue. Build
+	# the lead over the whole descent, so the skier never jumps sideways
+	# as the crest drops away. Keep slow runs and the return centered.
+	if at.x > 1610.0 and at.x < 3770.0:
+		var guard := get_node_or_null("Enemy5")
+		var lead := 0.0
+		if is_instance_valid(guard) and not guard._is_dead:
+			var approach := smoothstep(1610, 2740, at.x) * (1.0 - smoothstep(2820, 3540, at.x))
+			lead = 132.0 * approach * smoothstep(110, 265, _player.velocity.x) * smoothstep(300, 475, at.y)
+		var rate := 186.0 if _player.velocity.x < 360.0 and camera.position.x > lead else 58.0
+		camera.position = Vector2(move_toward(camera.position.x, lead, rate * delta), 0.0)
 		return
-	camera.position = Vector2(135, clampf(755 - at.y, 0, 133)) * crest * low_road
+	var launch := smoothstep(4680, 5320, at.x) * (1.0 - smoothstep(5490, 6090, at.x))
+	var sky := 1.0 - smoothstep(442, 552, at.y)
+	var ahead := clampf(_player.velocity.x / 320.0, 0.0, 1.0)
+	var target := Vector2(135, clampf(755 - at.y, 0, 133)) * crest * low_road
+	target.x += 143.0 * launch * sky * ahead
+	# The two approaches converge here. Frame the uphill roller early,
+	# without dragging the camera off the bridge or ahead at a standstill.
+	var lower := smoothstep(588, 756, at.y)
+	var bend := smoothstep(6150, 6740, at.x) * (1.0 - smoothstep(7060, 7540, at.x))
+	target.x += 154.0 * bend * lower * ahead
+	camera.position.x = move_toward(camera.position.x, target.x, delta * 237.0)
+	camera.position.y = target.y
 
 func get_rest_pacing_plan() -> Array[Dictionary]:
 	return [
@@ -198,10 +272,13 @@ func _build_entry_valley_extension() -> void:
 		Vector2(5360, 680), Vector2(5500, 717), Vector2(5710, 790),
 		Vector2(5860, 790), Vector2(6100, 861), Vector2(6270, 904),
 		Vector2(6440, 904), Vector2(6610, 861), Vector2(6810, 849),
-		Vector2(7000, 867), Vector2(7270, 809), Vector2(7414, 758),
+		# Keep a run-in after the arch so a landing and a jump are two separate inputs.
+		Vector2(6970, 865), Vector2(7060, 858), Vector2(7138, 855),
+		Vector2(7250, 845), Vector2(7330, 812), Vector2(7400, 768),
 		Vector2(7445, 748), Vector2(7537, 748), Vector2(7572, 738),
 		Vector2(7670, 695), Vector2(7705, 686), Vector2(8040, 686),
 	]), _ENTRY_VALLEY_BOTTOM, Color(0.36, 0.51, 0.62))
+	$PostViaduct.bridge_gorge(terrain, lookout[-1], east, bed)
 
 func _carve_ridge(parent: Node2D, id: String, edge: PackedVector2Array, bed: PackedVector2Array, depth: float) -> void:
 	var ridge := Section.new()
@@ -435,9 +512,10 @@ func _setup_map_rooms() -> void:
 			"name": "师父瞭望台",
 			"landmark": "高处旧测风仪与封存工具箱",
 			"challenge_flag": "hidden_cache_entry_observatory",
-			"rect": Rect2(4230, -180, 620, 564),
+			"rect": Rect2(4230, -180, 670, 564),
 			"camera": Rect2(3980, -180, 1280, 980),
 			"exits": [
+				_make_room_exit("observatory_to_pass", Vector2(4900, 390), "right", "glacier_pass", "branch"),
 				_make_room_exit("observatory_to_gorge", Vector2(4600, 321), "down", "lift_gorge", "branch"),
 			],
 		},
@@ -448,6 +526,8 @@ func _setup_map_rooms() -> void:
 			"rect": Rect2(4900, -180, 460, 1340),
 			"camera": Rect2(4080, -180, 1830, 1180),
 			"exits": [
+				_make_room_exit("pass_to_observatory", Vector2(4900, 390), "left", "mentor_observatory", "branch"),
+				_make_room_exit("pass_to_walk", Vector2(5360, 450), "right", "mail_viaduct", "branch"),
 				_make_room_exit("pass_to_gorge", Vector2(4900, 820), "left", "lift_gorge", "shortcut"),
 				_make_room_exit("pass_to_post", Vector2(5360, 680), "right", "post_cutting", "main"),
 			],
@@ -470,6 +550,7 @@ func _setup_map_rooms() -> void:
 			"challenge_flag": "viaduct_last_mailbag",
 			"rect": Rect2(5360, -180, 2120, 710), "camera": Rect2(4850, -180, 3190, 1240),
 			"exits": [
+				_make_room_exit("deck_to_pass", Vector2(5360, 450), "left", "glacier_pass", "branch"),
 				_make_room_exit("deck_to_post", Vector2(5735, 518), "down", "post_cutting", "branch"),
 				make_room_exit("parcel_to_post", Vector2(6646, 336), "down", "post_cutting", "shortcut", "", "viaduct_last_mailbag"),
 				_make_room_exit("deck_to_east", Vector2(7480, 515), "right", "east_post", "branch"),
@@ -495,7 +576,7 @@ func _setup_noncombat_interaction() -> void:
 		"id": "entry_route_marker_repaired",
 		"position": Vector2(5050, 720),
 		"display_name": "第一锁旧路标",
-		"prompt": "扶正",
+		"prompt": "扶正路标",
 		"completion": "路牌立住了。",
 		"style": 0,
 		"gold": 3,
@@ -554,10 +635,12 @@ func _on_control_gate_body_entered(body: Node, gate_index: int) -> void:
 			return
 		for pennant in _pennants:
 			pennant.reset()
+		_reset_run()
+		_missed_flag = -1
 		_pennants[0].cross_gate(true)
 		if not GameManager.has_story_flag("first_silk_seen"):
 			GameManager.set_story_flag("first_silk_seen")
-			$HUD.show_echo("蓝旗正好。红了，便是太慢，或太快。", "师父的批注")
+			$HUD.show_echo("下坡和出棚时各点一次刹车。四面旗都变蓝，就成了。", "师父的批注")
 		_control_active = true
 		_control_stage = 1
 		_control_elapsed = 0.0
@@ -566,13 +649,25 @@ func _on_control_gate_body_entered(body: Node, gate_index: int) -> void:
 		return
 	var ratio := _get_player_snowflow_ratio()
 	var rule: Dictionary = _CONTROL_GATE_RULES[gate_index]
-	var minimum_ratio := float(rule["min"])
-	var maximum_ratio := float(rule["max"])
-	if ratio < minimum_ratio or ratio > maximum_ratio:
-		_fail_control_challenge()
+	# If already braking at the pole, allow the skier to finish the
+	# check under the cloth. A late press beyond the flag cannot score.
+	if ratio > rule.max and not _checked_speed and _player._brake_held:
+		_under_cloth = true
 		return
-	_pennants[gate_index].cross_gate(true)
-	if gate_index == _CONTROL_GATE_RULES.size() - 1:
+	_pass_flag(ratio, rule)
+
+
+func _pass_flag(ratio: float, rule: Dictionary) -> void:
+	if ratio < rule.min:
+		_fail_control_challenge("过旗太慢。松开刹车往前滑，旗子变蓝时穿过。")
+		return
+	if ratio > rule.max and not _checked_speed:
+		_fail_control_challenge("过旗太快。下坡时对准红旗，提前点刹让它变蓝。")
+		return
+	_pennants[_control_stage].cross_gate(true)
+	_checked_speed = false
+	_under_cloth = false
+	if _control_stage == _CONTROL_GATE_RULES.size() - 1:
 		_complete_control_challenge()
 	else:
 		_control_stage += 1
@@ -582,14 +677,40 @@ func _get_player_snowflow_ratio() -> float:
 		return 0.0
 	return float(_player.call("get_snowflow_ratio"))
 
-func _fail_control_challenge() -> void:
+func _fail_control_challenge(note: String) -> void:
 	_pennants[_control_stage].cross_gate(false)
-	_control_active = false
-	_control_stage = 0
+	_missed_flag = _control_stage
+	_missed_note = note
+	_reset_run()
+
+
+func control_flag(foot: Vector2) -> Dictionary:
+	# The downhill flag is visible from both decks. During a run the
+	# actual next flag and its live cloth replace that general landmark.
+	var post := _pennants[2]
+	var note := "从屋顶第一面红旗起跑。下坡点刹，让四面旗变蓝，能拿回锋纹。"
+	var action := "brake"
+	if _control_active:
+		post = _pennants[_control_stage]
+		if post.trim == Pennant.Trim.SLACK:
+			note = "旗子垂下来了。松刹车向右滑，等它变蓝时穿过去。"
+			action = "move_right"
+		elif post.trim == Pennant.Trim.OPEN:
+			note = "旗子蓝了，顺势穿过去。屋顶下坡和出棚时各点一次刹车。"
+			action = ""
+		else:
+			note = "红旗绷紧，速度太快。点刹让它变蓝，在旗杆旁滑过。"
+	elif _missed_flag >= 0 and absf(foot.x - _pennants[_missed_flag].position.x) < 650:
+		post = _pennants[_missed_flag]
+		note = _missed_note
+	elif GameManager.has_story_flag(_CONTROL_CHALLENGE_FLAG):
+		note = "已经拿到回锋纹。在营地装上，转身更快。"
+		action = ""
+	return {"at":post.global_position, "frame":post.cloth_frame(), "tip":note, "action":action}
+
 
 func _complete_control_challenge() -> void:
-	_control_active = false
-	_control_stage = 0
+	_reset_run()
 	var first_completion := not GameManager.has_story_flag(_CONTROL_CHALLENGE_FLAG)
 	if not first_completion and _control_reward_cooldown > 0.0:
 		return

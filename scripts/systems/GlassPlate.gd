@@ -80,7 +80,7 @@ func is_unread() -> bool:
 	return not StoryLogManager.is_read(entry)
 
 func approach_radius() -> float:
-	return 99.0 if is_unread() else 0.0
+	return 99.0 if is_instance_valid(rider) and is_unread() else 0.0
 
 func can_focus() -> bool:
 	return is_unread() and is_instance_valid(rider) and rider.is_on_floor() and not rider.is_traversing_depth() \

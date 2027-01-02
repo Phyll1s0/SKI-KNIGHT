@@ -62,7 +62,7 @@ func prepare(location: String, craft: bool, close: Callable, at_bench: Callable,
 	var can_refit := at_bench.is_valid()
 	leave = Book.button(page,"离开",Rect2(1029 if can_refit else 976,562,159,53),close)
 	leave.name = "Leave"
-	rolls = Book.button(page,"纸图",Rect2(862 if can_refit else 746,562,159,53),at_rolls)
+	rolls = Book.button(page,"山景图",Rect2(862 if can_refit else 746,562,159,53),at_rolls)
 	rolls.name = "SurveyRolls"
 	leave.focus_neighbor_left = leave.get_path_to(rolls)
 	rolls.focus_neighbor_right = rolls.get_path_to(leave)

@@ -217,6 +217,17 @@ func fit_side_bells() -> void:
 	const Prints := preload("res://scripts/patrol/SnowPrints.gd")
 	for room in routes.values():
 		_level_workshops(room)
+		# A skylight sits on the blend out of the workbench. Its old
+		# height can be just below the new deck. Seat both the physical
+		# door and its surveyed point on the finished landing.
+		for gate in room.ports:
+			if not gate.get("skylight", false):
+				continue
+			var rim := support(room, gate.place)
+			gate.place = Land.foot(rim, gate.place.x)
+			for exit in room.exits:
+				if exit.get("earned_descent", false) and exit.target_room == gate.target:
+					exit.position = room.origin + gate.place
 		# Keep the district's facade choices, but record the actual panorama
 		# once all the arches have been paired.
 		if Prints.VISTAS.has(room.id):
@@ -228,6 +239,7 @@ func fit_side_bells() -> void:
 	preload("res://scripts/patrol/SideContours.gd").weave(self)
 	preload("res://scripts/patrol/SpineWeave.gd").weave(self)
 	preload("res://scripts/patrol/ReturnTrain.gd").plan(self)
+	preload("res://scripts/patrol/LampRoad.gd").install(self)
 
 
 # A visitor on the far side cannot release the return catch.
@@ -274,6 +286,10 @@ func _clearings(room: Dictionary, main := false) -> Array[Vector4]:
 				var crossing: PackedVector2Array = room.high_span
 				if foot.x > crossing[0].x - 1650 and foot.x < crossing[-1].x + 1650:
 					continue
+			# The two abbey mills cast their lines toward each other. Leave
+			# the turn and its approach clear of a gust from directly above.
+			if main and chapter == 3 and room.run.banks.size() == 2 and absf(foot.x - room.run.center) < 1040:
+				continue
 			if main and room.run.banks.any(func(s): return absf(s[0].x - foot.x) < 430 or absf(s[-1].x - foot.x) < 420):
 				continue
 			var space := 3000.0

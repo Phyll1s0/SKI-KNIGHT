@@ -38,7 +38,18 @@ static func set_mark(mark: Sprite2D, key: StringName) -> void:
 
 
 static func install(map: Node2D, floor_at: Callable) -> void:
-	plant(map, floor_at, map.get_node("SavePoint1").position.x, POST, 109)
+	var camp := map.get_node("SavePoint1") as Area2D
+	plant(map, floor_at, camp.position.x, POST, 109)
+	# The red scarf and bell remain visible from both sides. Put the coals
+	# on the track beside them, not on the raised mound behind the skis.
+	const Hearth := preload("res://scripts/effects/EmberKiln.gd")
+	var x := camp.position.x - 39
+	var lit := GameManager.respawn_scene == map.scene_file_path \
+			and is_equal_approx(GameManager.respawn_position.x, camp.global_position.x)
+	var coals := Hearth.plant(map, Vector2(x, floor_at.call(x)), Hearth.BRAZIER, 59, lit)
+	coals.name = "BellBrazier"
+	if not lit:
+		camp.connect("activated", Callable(coals, "fire").unbind(1), CONNECT_ONE_SHOT)
 	plant(map, floor_at, map.get_node("SavePointBellShelter").position.x - 14, SHELTER, 202)
 	plant(map, floor_at, -38, PINE, 212)
 	plant(map, floor_at, 712, LEDGE, 196, true)

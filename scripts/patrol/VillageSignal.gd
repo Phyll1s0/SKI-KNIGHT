@@ -2,6 +2,8 @@ extends Node2D
 
 # On the return from Old Summit, carry the three addresses back to the
 # signal flags. A lamp missed at a fast gate survives a detour or a reload.
+const Wake := preload("res://scripts/patrol/WhaleWake.gd")
+const RETURN := "跃起接灯"
 const Beacon := preload("res://scripts/effects/BeaconGlass.gd")
 const Gifts := preload("res://scripts/patrol/ParcelGifts.gd")
 const Sword := preload("res://scripts/systems/ChoirBrass.gd")
@@ -21,6 +23,7 @@ var _sky := false
 var _hinted := false
 var _pace := false
 var _side := 1
+var _ferry := false
 
 
 static func frame(room: Dictionary, gates: PackedVector2Array) -> void:
@@ -61,6 +64,10 @@ func _rig(wing) -> void:
 		elif post.kind == "star":
 			# The first lamp has the same high line and speed bonus.
 			post.obj.hide()
+	var east := GameManager.has_story_flag(Wake.memory("lens_cell"))
+	var west := GameManager.has_story_flag(Wake.memory("mercury_bowl"))
+	_ferry = east or west
+	var fins := [east, east and west, west]
 	for i in 3:
 		var lamp := Beacon.new()
 		add_child(lamp)
@@ -69,6 +76,8 @@ func _rig(wing) -> void:
 		_packed.append(GameManager.has_story_flag(HELD[i]) or _lit[i])
 		var hook: Vector2 = Land.foot(wing.ground, RIDGE[i]) + Vector2.UP * RISE[i]
 		lamp.hang(wing.ground, i, hook, _ports[i], _sky, _packed[i], _lit[i])
+		if fins[i]:
+			lamp.lend_fin(wing.ground)
 	_pose(0.0, to_local(_rider.global_position) + Vector2.DOWN * 24, false)
 
 
@@ -84,13 +93,19 @@ func _physics_process(dt: float) -> void:
 		return
 	# The final lamp is on a steep runout. Its draft breaks the fall
 	# before the return to the low flags, even on a late jump.
-	if foot.x > 3230 and foot.x < 4590 and not _rider.is_on_floor() and _packed.has(true):
+	var glide := foot.x > 3230 and foot.x < 4590 and _packed.has(true)
+	if not _rider.is_on_floor() and (glide or (_ferry and foot.x > 3490 and foot.x < 6690)):
 		_rider.ease_descent(568.0)
 	for i in 3:
 		if _lit[i]:
 			continue
 		if not _packed[i]:
-			if absf(foot.x - RIDGE[i]) < 177:
+			if _lights[i].returned():
+				var dx := _lights[i].pick.x - foot.x
+				var run_up := clampf(absf(_rider.velocity.x) * 0.61, 89, 330)
+				if _rider.is_on_floor() and (absf(dx) < 76 or (absf(dx) < run_up and dx * _side > 0)):
+					get_parent().world.lesson.suggest(self, "jump", RETURN)
+			if absf(foot.x - _lights[i].pick.x) < 177:
 				_reach(i, foot)
 		elif absf(foot.x - _ports[i].x) < 181:
 			if not _rider.is_on_floor() and Gifts.active(Gifts.FLAG) and \
@@ -128,6 +143,10 @@ func _reach(i: int, foot: Vector2) -> void:
 	var point := to_global(bulb)
 	var slice := Sword.cut_reaches(_rider, point, Vector2(28, 31))
 	var span := Vector2(87, 69) if _sky else Vector2(60, 59)
+	if _lights[i].returned():
+		if _rider.is_on_floor() and not slice:
+			return
+		span = Vector2(101, 76)
 	# The runners can brush the hook on the way over. The gap to
 	# the tassel is measured from the hands when jumping from below.
 	var gap := foot - Vector2(0, 41) - bulb
@@ -137,11 +156,26 @@ func _reach(i: int, foot: Vector2) -> void:
 		_rider._parcel_moves.find_foothold()
 	elif not slice:
 		_rider.reach_for_keepsake(point)
+	if _lights[i].returned():
+		get_parent().world.lesson.learned(RETURN)
+		_settle(i, foot)
 	_lights[i].take()
 	_packed[i] = true
 	SoundManager.play_clasp()
 	GameManager.set_story_flag(HELD[i])
 	SaveSystem.save()
+
+
+# Over the falling bank a normal jump can sail over the next two
+# posts. A running catch curls back towards the snow before this one.
+# Braking or a second jump still lets the player break away.
+func _settle(i: int, foot: Vector2) -> void:
+	if _rider.velocity.x < 195.0 or _rider.is_on_floor() or _rider._brake_held:
+		return
+	var landing := Land.foot(get_parent().ground, _ports[i].x - 149.0) - foot
+	var time := maxf(landing.x / 476.0, 0.31 + maxf(0, landing.y) / 548.0)
+	_rider.velocity.x = minf(_rider.velocity.x, landing.x / time)
+	_rider.velocity.y = landing.y / time - _rider.gravity * time * 0.5
 
 
 func _greet(i: int) -> void:

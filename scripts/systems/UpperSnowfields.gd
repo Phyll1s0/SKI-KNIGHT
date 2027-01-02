@@ -32,7 +32,7 @@ static func profile(deck: Deck) -> PackedVector2Array:
 
 # The furnace rails and timber bridges both use SnowCrossing.install_deck.
 # Each one-way face starts with the two ends of its skiable edge.
-func haul(rail: StaticBody2D, west := -INF, east := INF) -> void:
+static func rail_edge(rail: StaticBody2D) -> PackedVector2Array:
 	var top := PackedVector2Array()
 	for face in rail.get_children():
 		if face is CollisionPolygon2D and face.one_way_collision:
@@ -41,4 +41,9 @@ func haul(rail: StaticBody2D, west := -INF, east := INF) -> void:
 				top.append(line[0])
 			assert(top[-1].is_equal_approx(line[0]))
 			top.append(line[1])
+	return top
+
+
+func haul(rail: StaticBody2D, west := -INF, east := INF) -> void:
+	var top := rail_edge(rail)
 	cover(rail, top, maxf(west, top[0].x), minf(east, top[-1].x), Patch.TRACK, true, 0)

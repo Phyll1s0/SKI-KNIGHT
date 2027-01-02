@@ -28,6 +28,8 @@ var _letter: Sprite2D
 var _clock := 0.0
 var _launch := 0.0
 var _flew := false
+var _lead := 0.0
+var _departure := ""
 var _turn := 0.0
 var _returns := false
 
@@ -97,11 +99,16 @@ func _mount(low: Vector2, high: Vector2, returning := 0) -> void:
 	else:
 		Goods.at(self, Goods.BOX, low + Vector2.DOWN * 3, 51, -2)
 	if not _flag.is_empty():
+		preload("res://scripts/patrol/PostBox.gd").fit(self, low, get_parent().route.id)
 		Patch.place(self, _rider, _rail, high.x, 526, Patch.TRACK)
 		Timber.plant(self, Timber.RACK, high, 96)
 		_letter = Goods.at(self, Goods.LETTERS, high - Vector2(10, 45), 49, -1)
 		_letter.visible = not GameManager.has_story_flag(_flag)
 	_birds.wheel(0, low + Vector2.UP * 54, 0)
+	_departure = "flight_" + _flag if not _flag.is_empty() else "flight_out_%d" % returning
+	_birds.visible = not GameManager.has_story_flag(_departure)
+	if not _flag.is_empty() and GameManager.has_story_flag(_flag):
+		_birds.hide()
 
 
 func _physics_process(dt: float) -> void:
@@ -111,28 +118,40 @@ func _physics_process(dt: float) -> void:
 	var dx := here.x - _start.x
 	visible = dx > -1200 and here.x < _seat.x + 1600 and absf(here.y - _start.y) < 980
 	if not visible or _rider.is_traversing_depth() or _rider._is_dead or _rider.aboard_balloon:
-		_launch = 0.0
-		_flew = false
-		_turn = 0.0
+		if _flew:
+			_birds.hide()
 		return
 	if SceneManager.is_world_input_blocked():
 		return
 	_clock += dt
-	if dx < -495:
-		_launch = 0.0
-		_flew = false
-		_turn = 0.0
-	if dx >= -345 and dx < 100 and _rider.velocity.x > 64:
-		_flew = true
-	if _flew:
-		_launch = minf(1.0, _launch + dt * 2.12)
-	_wave(dt, here.x)
+	if _birds.visible:
+		_fly(dt, here.x, dx)
 	if _flag.is_empty():
 		return
 	if _rider.is_on_floor():
+		if _letter.visible and dx > -702 and dx < -105 and _rider.velocity.x > 0:
+			get_parent().world.lesson.fork(self, "jump", "信箱旁起跳，上桥取信")
 		_check_roof(here + Vector2.DOWN * 24)
 	elif absf(dx) < 240 and _rider._wind_foot.is_finite():
 		_ride_wake()
+
+
+# Only the take-off depends on the skier. Once clear of the post, the birds
+# keep flying even through a stop or turn. The wake and letter remain usable.
+func _fly(dt: float, x: float, dx: float) -> void:
+	if not _flew and dx >= -345 and dx < 100 and _rider.velocity.x > 64:
+		_flew = true
+		_lead = x
+		# This is scenery. Let the next ordinary save remember it.
+		GameManager.set_story_flag(_departure)
+	if not _flew:
+		_wave(dt, _start.x - 317)
+		return
+	_launch = minf(1.0, _launch + dt * 2.12)
+	_lead = maxf(_lead + 414.0 * dt, x)
+	_wave(dt, _lead)
+	if _lead > _seat.x + 980:
+		_birds.hide()
 
 
 func _wave(dt: float, x: float) -> void:
@@ -146,6 +165,7 @@ func _wave(dt: float, x: float) -> void:
 		_turn = minf(1, _turn + dt * 0.94)
 		aim = over.lerp(_seat + Vector2.UP * 103, smoothstep(0, 1, _turn))
 		aim.y -= sin(_turn * PI) * 64
+		aim += Vector2(-0.62, -0.46) * maxf(0, extra - 440.0)
 	else:
 		aim += Vector2(extra, -0.24 * extra)
 		if _flag == "post_swallow_post_yard":
@@ -180,4 +200,4 @@ func _check_roof(foot: Vector2) -> void:
 	SaveSystem.save()
 	var hud: Node = get_parent().world.get_node_or_null("HUD") as Node
 	if hud:
-		hud.show_echo("纸燕先飞往白信坡了。" if stamps() < 3 else "三只纸燕都飞回了红橇。", "山邮")
+		hud.show_echo("带上信，去白信坡找收信人。" if stamps() < 3 else "三只纸燕都飞回了红橇。", "山邮")

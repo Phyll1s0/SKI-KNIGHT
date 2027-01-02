@@ -23,7 +23,7 @@ func build(map: Node2D, definitions: Array[Dictionary], canal: Node2D) -> void:
 	_open_survey(map, definitions, "furnace", [
 		Vector2(0,1856),Vector2(1340,1856),Vector2(1880,1978),Vector2(2190,2023),
 		Vector2(2480,2040),Vector2(2940,2040),Vector2(3200,1996),Vector2(3470,1924),
-		Vector2(3870,1889),Vector2(4400,1911),Vector2(4580,1934),Vector2(5310,1934),
+		Vector2(3870,1889),Vector2(4004,1899),Vector2(4246,1899),Vector2(4400,1911),Vector2(4580,1934),Vector2(5310,1934),
 		Vector2(5710,1882),Vector2(5980,1850),Vector2(6330,1844),Vector2(6570,1878),
 		Vector2(7290,2077),Vector2(7630,2131),Vector2(8120,2131),Vector2(8450,2096),
 		Vector2(8860,1980),Vector2(9210,1934),Vector2(10250,1934)
@@ -49,8 +49,6 @@ func build(map: Node2D, definitions: Array[Dictionary], canal: Node2D) -> void:
 	_paint()
 	_ridge_end(ground[0],false,2)
 	_ridge_end(ground[-1],true,2)
-	_ridge_end(Vector2(0,1222),false,1)
-	_ridge_end(Vector2(10250,1195),true,1)
 	_lift("WestLift",_foot(ground,340),Vector2(340,1222),WEST)
 	_lift("EastLift",_foot(ground,9876),Vector2(9876,1195),EAST)
 	_station(self,WHEEL,_foot(pewter,890),125)
@@ -87,6 +85,9 @@ func build(map: Node2D, definitions: Array[Dictionary], canal: Node2D) -> void:
 	var link := _lift("TippingBucket",Vector2(4125,1122),_foot(ground,4125))
 	link.speed = 314
 	link.upper_station_offset = -128
+	preload("res://scripts/systems/BridgeBelay.gd").rig(self, [
+		"Crown", "Pewter", "Silver", "Black", "Copper", "Tongs", "Dross", "BellChimney"
+	])
 	_join("pit_west",HUB,GLASS,_foot(ground,3530),"left")
 	_join("west_note",GLASS,RED,_foot(ground,1640),"left")
 	_join("pit_east",HUB,CHANNEL,_foot(ground,6330),"right")

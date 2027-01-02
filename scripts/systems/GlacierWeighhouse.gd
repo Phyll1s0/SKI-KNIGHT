@@ -11,8 +11,11 @@ const BASKET := Rect2(1216,382,146,88)
 const SILL := Rect2(649,35,216,39)
 var _travel := 0.0
 var _pan_load := 0.0
+var _held := false
+var _last := Vector2.INF
 
 func _ready() -> void:
+	process_physics_priority = get_parent().get_node("Player").process_physics_priority + 1
 	if GameManager.has_story_flag(FLAG):
 		_travel = 1.0
 		_seat_bridge()
@@ -28,21 +31,54 @@ func _ready() -> void:
 	var far_bank: PackedVector2Array = $EastFlume.transform * $EastFlume.valley_floor
 	Span.span(self,Span.ICE,($EastFlume.transform * $EastFlume.profile).slice(0,5),far_bank,-4,true)
 
+func on_pan(foot: Vector2) -> bool:
+	var pan := $CatchBed
+	return foot.x >= pan.position.x - 10 and foot.x <= pan.position.x + pan.profile[-1].x + 10 \
+			and absf(foot.y - _foot(pan, foot.x).y) < 12.0
+
+
 # The scale responds to a skier in the catch pan, not someone passing
 # directly above on the walkway or below on the moraine.
 func _physics_process(delta: float) -> void:
 	var rider := get_parent().get_node_or_null("Player") as CharacterBody2D
-	var pressed: bool = is_instance_valid(rider) and rider.is_on_floor() and $ReleaseBeam.can_focus()
+	if not is_instance_valid(rider): return
+	if $ReleaseBeam.is_completed():
+		_kick(rider)
+		return
+	var pressed: bool = rider.is_on_floor() and $ReleaseBeam.can_focus()
 	if pressed:
 		var shoe := to_local(rider.global_position) + Vector2.DOWN * 24.0
-		pressed = absf(shoe.y - _foot($CatchBed, shoe.x).y) < 12.0
+		pressed = on_pan(shoe)
+		# The sling takes up speed while it measures a load. Leave both
+		# exits open and let go as soon as the lever has been pulled.
+		if pressed and rider.can_take_trail_action():
+			rider.velocity.x = clampf(rider.velocity.x, -175, 175)
 	var next := move_toward(_pan_load, 1.0 if pressed else 0.0, delta * (6.0 if pressed else 3.0))
 	if next != _pan_load:
 		_pan_load = next
 		queue_redraw()
 
+
+# A jump against the moving counterweight clears the eastern hinge.
+# Never push a rider who coasts off, brakes or changes their mind.
+func _kick(rider: CharacterBody2D) -> void:
+	var foot := to_local(rider.global_position) + Vector2.DOWN * 24
+	var takeoff: bool = _held and rider.snow_takeoff and rider.can_link_trail_action(_last, foot)
+	_held = rider.is_on_floor() and on_pan(foot)
+	_last = foot
+	if not takeoff or rider.velocity.y >= 0 or rider.velocity.x < -30 \
+			or Input.get_axis("move_left", "move_right") <= 0.1 or Input.is_action_pressed("brake"):
+		return
+	var rise := sqrt(2 * rider.gravity * (maxf(0, foot.y - EAST.y) + 39))
+	rider.launch_from_sling(Vector2(maxf(rider.velocity.x, 368), -rise))
+	rider.trail_imprint.take_wind(rider)
+	SoundManager.play_clasp()
+
+
 func _on_release(_id: String) -> void:
-	set_physics_process(false)
+	var rider := get_parent().get_node("Player")
+	_last = to_local(rider.global_position) + Vector2.DOWN * 24
+	_held = rider.is_on_floor() and on_pan(_last)
 	var motion := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	motion.tween_method(_set_travel, 0.0, 1.0, 1.1)
 	motion.tween_callback(_seat_bridge)
@@ -86,13 +122,11 @@ func _draw() -> void:
 	# A faded stretcher tie on both rails quietly links the outbound and return loads.
 	for knot in [Vector2(1644,308),Vector2(1786,424)]:
 		draw_polyline(PackedVector2Array([knot+Vector2(-8,1),knot+Vector2(6,-2),knot+Vector2(9,9),knot+Vector2(14,14)]),Color("#a2695c"),3.4,true)
-	for x in [1835.0,1881.0]:
-		_pier(_foot($BrakeApron,x)+Vector2.DOWN*4,_foot($EastFlume,x),15.0)
 	# The drum sits on the sloping timber; the haul line runs over its axle.
 	var bearing := _foot($SortingLoft,1652)+Vector2.DOWN*2
 	var pivot := bearing-Vector2(0,22)
 	Structures.stamp(self,Structures.WINCH,bearing,Vector2(53,47))
-	var meter := Vector2(1400,660)
+	var meter := _foot($CatchBed, 1400) + Vector2.UP * 72
 	for dx in [-30.0,30.0]:
 		var shoe := _foot($CatchBed,meter.x+dx)
 		_pier(meter+Vector2(dx,22),shoe,15.0)

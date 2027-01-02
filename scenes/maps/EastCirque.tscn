@@ -9,8 +9,9 @@
 script = ExtResource("cirque")
 
 [node name="Chimney" parent="." instance=ExtResource("wind")]
-position = Vector2(6440,614)
+position = Vector2(6440,644)
 scale = Vector2(1.15,1.9)
+column_size = Vector2(120,312)
 lift_speed = -388.0
 
 [node name="IceCore" parent="." instance=ExtResource("cache")]
@@ -30,7 +31,7 @@ gold_reward = 16
 contributes_to_trail = false
 
 [node name="Matches" parent="." instance=ExtResource("cache")]
-position = Vector2(5200,976)
+position = Vector2(5252,965)
 cache_id = "cirque_matches"
 prompt_action_text = "拾取"
 gold_reward = 0

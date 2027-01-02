@@ -6,6 +6,7 @@ const Wash := preload("res://scripts/effects/ReflectedLight.gd")
 const Trees := preload("res://assets/generated/foregrounds/alpine_treeline.webp")
 const Land := preload("res://scripts/patrol/Relief.gd")
 const Press := preload("res://scripts/patrol/ResinRun.gd")
+const Post := preload("res://scripts/patrol/NutPost.gd")
 const Patch := preload("res://scripts/patrol/SnowPatch.gd")
 # Hang low on the first straight and above the lip on later runs.
 # Each roll runs out before the next rack, gate or patrol.
@@ -15,6 +16,7 @@ const PINES := {
 	"spout_run": [[3750, 49, 1100], [20180, 152, 1930]],
 	"sap_kiln": [[6120, 137, 2570]],
 	"pink_pitch": [[5700, 49, 2610]],
+	"frost_hand": [[7450, 53, 1660]],
 	"sun_tree": [[4950, 149, 1940]],
 	"long_wick": [[4490, 155, 3390]],
 	"forage": [[14940, 51, 1730]],
@@ -23,6 +25,7 @@ const RADIUS := 25.0
 var _rider: CharacterBody2D
 var _ground: PackedVector2Array
 var _cone := Cone.new()
+var _post: Post
 var _branch: Vector2
 var _rest: Vector2
 var _clock := 0.0
@@ -42,6 +45,7 @@ static func dress(wing) -> void:
 		pine.z_index = -1
 		wing.add_child(pine)
 		pine._hang(Land.foot(wing.ground, p[0]), p[1])
+		pine._post = Post.hang(wing, p[0], p[2])
 
 
 func _hang(at: Vector2, rise: float) -> void:
@@ -90,6 +94,8 @@ func _physics_process(dt: float) -> void:
 		var sway := sin(_clock * 1.95 + _rest.x)
 		_cone.position = _rest + Vector2(7.0 * sway, 2.0 * sway * sway)
 		_cone.rotation = 0.105 * sway
+		if _post and absf(foot.x - _rest.x) < 390 and _rider.can_take_trail_action():
+			_post.offer(foot - _rest, _rest.y < Land.foot(_ground, _rest.x).y - 85)
 		if Blade.cut_reaches(_rider, _cone.global_position, Vector2(21, 27)) \
 				and (_cone.position.x - foot.x) * _rider._strike_facing >= 0:
 			_drop(_rider._strike_facing)
@@ -118,6 +124,8 @@ func _roll(dt: float) -> void:
 			_trail.remove_at(0)
 	Patch.pack_drifts(get_parent(), minf(was, x) - 495, maxf(was, x) + 495)
 	if x == _stop:
+		if _post and _post.receive(_side):
+			_cone.modulate.a = 0.0
 		_cone.modulate.a = maxf(0.0, _cone.modulate.a - dt * 2.0)
 		if _cone.modulate.a <= 0.0:
 			set_physics_process(false)

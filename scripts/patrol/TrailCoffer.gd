@@ -5,8 +5,9 @@ const Gifts := preload("res://scripts/patrol/ParcelGifts.gd")
 const Bell := preload("res://scenes/systems/RescueBell.tscn")
 const Land := preload("res://scripts/patrol/Relief.gd")
 const SPAN := 182.0
-const Chime := preload("res://scripts/patrol/ClimbBell.gd")
-const Brass := preload("res://scripts/systems/ChoirBrass.gd")
+const Wash := preload("res://scripts/effects/ReflectedLight.gd")
+const RUN := "连敲开箱"
+const Chime := preload("res://scripts/patrol/ChimeTie.gd")
 
 var rider: CharacterBody2D
 var data: Dictionary
@@ -19,9 +20,11 @@ var _bells := {}
 var _studs: Array[Sprite2D] = []
 var _seal: Sprite2D
 var chorus: Array[Chime] = []
+var _calling: Chime
 var _next := 0
 var _direction := 0
 var _window := 0.0
+var _last := Vector2.INF
 
 
 func _init() -> void:
@@ -42,10 +45,7 @@ func _ready() -> void:
 	if data.has("notes") and not _opened and not _unlatched():
 		for x: float in data.notes:
 			var note := Chime.new()
-			note.practice = true
-			note.region = get_parent().book.chapter
-			note.position = Vector2(x, Land.foot(get_parent().ground, x - 54).y - 73) - position
-			add_child(note)
+			note.mount(self, get_parent().ground, x, get_parent().book.chapter)
 			chorus.append(note)
 		set_physics_process(true)
 	if data.has("sentry") and not _opened and not _unlatched():
@@ -105,6 +105,7 @@ func release_lock() -> void:
 
 
 func _refresh() -> void:
+	approach_name = "" if _opened else "宝箱"
 	_box.display(Art.Part.EMPTY_CACHE if _opened else Art.Part.CACHE)
 	if _letter:
 		_letter.visible = not _opened and not _unlatched()
@@ -116,6 +117,7 @@ func _refresh() -> void:
 	if not _bells.is_empty():
 		_light_answer()
 	if _unlatched():
+		_guide(null)
 		set_physics_process(false)
 		for bell in chorus:
 			bell.latched = true
@@ -136,6 +138,13 @@ func _light_answer() -> void:
 		_bells[side].lit_by_lens = side == next_side
 
 
+func _reset_run() -> void:
+	_next = 0
+	_window = 0
+	for bell in chorus:
+		bell.modulate = Color.WHITE
+
+
 func _physics_process(delta: float) -> void:
 	if not _bells.is_empty():
 		_light_answer()
@@ -144,27 +153,59 @@ func _physics_process(delta: float) -> void:
 	if _window > 0:
 		_window = maxf(0, _window - delta)
 		if _window == 0:
-			_next = 0
-			for bell in chorus:
-				bell.modulate = Color.WHITE
-	if not is_instance_valid(rider) or rider._is_dead or rider.is_traversing_depth():
+			_reset_run()
+	if not is_instance_valid(rider):
 		return
-	var way: int = rider._strike_facing
-	if rider.velocity.x * way < 145 or (_next and way != _direction):
+	var live: bool = rider.can_link_trail_action(_last, rider.global_position)
+	_last = rider.global_position
+	if not live and _next:
+		_reset_run()
+	if not live or absf(rider.velocity.x) < 145:
+		_guide(null)
 		return
+	var way := signi(roundi(rider.velocity.x))
+	if _next and way != _direction:
+		_reset_run()
 	var bell := chorus[_next if way > 0 else -1 - _next]
 	var center := bell.bronze.to_global(bell.bronze.get_child(0).position)
-	if not Brass.cut_reaches(rider, center):
+	var gap := center - rider.global_position
+	if absf(gap.y) < 156 and gap.x * way > 0 and gap.x * way < 448:
+		var foot := get_parent().to_local(rider.global_position) as Vector2
+		var below := Land.foot(get_parent().ground, foot.x).y - foot.y
+		_guide(bell if absf(below - 24) < 55 else null)
+	else:
+		_guide(null)
+	if rider._strike_facing != way or not bell.struck(rider):
 		return
 	_direction = way
+	_guide(null)
 	bell.strike(0.68 * way)
 	bell.modulate = Color(1.36, 1.19, 0.76)
 	SoundManager.play_pipe(_next + 1)
 	_next += 1
 	_window = 3.25
 	if _next == chorus.size():
+		get_parent().world.lesson.learned(RUN)
 		GameManager.set_story_flag(data.flag + "_tuned")
 		_open()
+
+
+# Show the next real target on the lower run. The two stationary
+# bells beside the chest still use the letter and the interact key.
+func _guide(bell: Chime) -> void:
+	if bell != _calling:
+		_calling = bell
+		queue_redraw()
+	if bell and _next == 0 and rider.is_on_floor():
+		get_parent().world.lesson.suggest(self, "attack", RUN)
+
+
+func _draw() -> void:
+	if not _calling:
+		return
+	var at := _calling.position + Vector2.DOWN * 43
+	Wash.glow(self, at, Vector2(74, 72), Color("#ffbb49b3"))
+	Wash.glow(self, at + Vector2.DOWN * 32, Vector2(61, 11), Color("#ffe79f84"))
 
 
 func _side() -> int:
@@ -173,7 +214,7 @@ func _side() -> int:
 
 # Until the lock releases each bell owns its separate reach.
 func approach_radius() -> float:
-	return 94.0 if not _opened and _unlatched() else 0.0
+	return 104.0 if not _opened and (data.has("sentry") or _unlatched()) else 0.0
 
 
 func can_focus() -> bool:
@@ -181,16 +222,14 @@ func can_focus() -> bool:
 		return false
 	var reach := approach_radius()
 	if reach > 0:
-		prompt_label.text = "开箱"
+		prompt_label.text = "开箱" if _unlatched() else "按住开箱"
 		return within_reach(rider, reach)
-	if data.has("sentry"):
-		return false
 	var side := _side()
 	if side != 0 and not _bells.has(side):
 		return false
 	var at: Vector2 = global_position if side == 0 else _bells[side].global_position
 	var gap := rider.global_position - at
-	if absf(gap.x) > 90 or absf(gap.y + 25) > 42:
+	if absf(gap.x) > SPAN * 0.5 or absf(gap.y + 25) > 42:
 		return false
 	prompt_label.text = "读信" if side == 0 else ("大钟" if side < 0 else "小钟")
 	return true
@@ -198,6 +237,9 @@ func can_focus() -> bool:
 
 func use_focused() -> void:
 	if not can_focus():
+		return
+	if data.has("sentry") and not _unlatched():
+		preload("res://scripts/systems/WorkingClasp.gd").start(self, rider, approach_radius(), _by_hand)
 		return
 	var side := 0 if _unlatched() else _side()
 	if side != 0:
@@ -208,6 +250,15 @@ func use_focused() -> void:
 	if not _unlatched():
 		get_parent().world.get_node("HUD").show_echo(data.letter, data.label)
 		return
+	_open()
+
+
+func _by_hand() -> void:
+	if _opened:
+		return
+	if not _unlatched():
+		GameManager.set_story_flag(data.flag + "_freed")
+		release_lock()
 	_open()
 
 
@@ -237,17 +288,19 @@ func _ring(side: int) -> void:
 		_heard = _heard.substr(1)
 	if _heard == _phrase:
 		_finish_tune()
+		SaveSystem.save()
 	else:
 		_refresh()
 
 
-func answer_from_snow(notes: String) -> void:
+func answer_from_snow(notes: String, archive: Callable = SaveSystem.save_trail_mark) -> void:
 	if not _opened and not _unlatched() and not notes.is_empty() and notes == _phrase:
-		_finish_tune()
+		archive.call(_finish_tune())
 
 
-func _finish_tune() -> void:
-	GameManager.set_story_flag(data.flag + "_tuned")
+func _finish_tune() -> String:
+	var latch: String = data.flag + "_tuned"
+	GameManager.set_story_flag(latch)
 	SoundManager.play_narrative_chime()
-	SaveSystem.save()
 	_refresh()
+	return latch

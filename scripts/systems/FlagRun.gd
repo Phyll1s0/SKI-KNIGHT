@@ -13,13 +13,13 @@ const ORIGIN := Vector2(150,-11600)
 # Left edge, snowline, usable width. Twin flags mark a backflip climb.
 const WIND_END := Vector3(6600,449,820)
 const CROWN_END := Vector3(9484,427,820)
+# Three longer, recognisable landings break up the short jumps.
+# Keep the start, ledge, compass and keeper in their original places.
+const Way := preload("res://scripts/systems/FlagWay.gd")
 const TRAINING := [
-	Vector3(0,600,480), Vector3(604,531,242), Vector3(1022,605,211),
-	Vector3(1370,523,246), Vector3(1753,432,227), Vector3(2175,542,205),
-	Vector3(2550,489,177), Vector3(2898,509,197), Vector3(3285,614,242),
-	Vector3(3668,535,183), Vector3(4002,460,187), Vector3(4384,531,202),
-	Vector3(4778,585,192), Vector3(5110,490,211), Vector3(5476,427,204),
-	Vector3(5880,545,202), Vector3(6254,505,176), WIND_END]
+	Vector3(0,600,480), Vector3(604,531,242), Vector3(1022,605,990),
+	Vector3(2175,542,205), Vector3(2550,489,952), Vector3(3668,535,933),
+	Vector3(4778,585,954), Vector3(5880,545,202), Vector3(6254,505,176), WIND_END]
 const CROWN := [
 	Vector3(0,610,470), Vector3(636,520,173), Vector3(997,598,163),
 	Vector3(1410,406,184), Vector3(1782,500,200), Vector3(2147,415,164),
@@ -40,6 +40,7 @@ var rider: CharacterBody2D
 var course: Array
 var advanced := false
 var room_id: String
+var way: Way
 var lit := -1
 var _started := false
 var _home_door: Area2D
@@ -58,6 +59,7 @@ static func install(map: Node2D, rooms: Array[Dictionary], hard: bool) -> void:
 	run.rider = map._player
 	run.advanced = hard
 	run.course = CROWN if hard else TRAINING
+	if not hard: run.way = Way.new()
 	run.room_id = CROWN_PATH if hard else WIND_PATH
 	run.width = run.course[-1].x + run.course[-1].z
 	map.add_child(run)
@@ -71,9 +73,15 @@ static func install(map: Node2D, rooms: Array[Dictionary], hard: bool) -> void:
 	var last := ORIGIN + Vector2(end.x+18,end.y)
 	var finish := ORIGIN + Vector2(end.x+126,end.y)
 	var entry := run._door(map,"RunMouth",mouth,"入谷")
-	var back := run._door(map,"RunReturn",start,"返回")
-	var exit := run._door(map,"RunFinish",finish,"下山" if hard else "出谷")
-	var bypass := run._door(map,"RunBypass",apron,"上山" if hard else "入谷")
+	if not hard:
+		const Links := preload("res://scripts/patrol/PatrolLinks.gd")
+		var place := "风轮修院" if Links.needs_pass("WindAbbey") else "回风旗谷"
+		entry.approach_name = place
+		entry.passage_verb = "入谷 · " + place
+		entry._refresh()
+	var back := run._door(map,"RunReturn",start,"返回" if hard else "返回冰湖")
+	var exit := run._door(map,"RunFinish",finish,"下山" if hard else "出谷回营地")
+	var bypass := run._door(map,"RunBypass",apron,"上山" if hard else "直达守风台")
 	entry.other = back
 	back.other = entry
 	exit.other = bypass
@@ -206,7 +214,7 @@ func _crown_bed(ridge: Ridge, index: int, d: Vector3) -> void:
 	Slate.crown(ridge, cell, wide, width, 1120.0 - d.y)
 
 func _moving(i: int) -> bool:
-	return i in [4,8,13,16,20,23] if advanced else i in [5,11,15]
+	return i in [4,8,13,16,20,23] if advanced else i in [3,7]
 
 func _ready() -> void:
 	backdrop = Sprite2D.new()
@@ -240,15 +248,20 @@ func _ready() -> void:
 		ridge.name = "Landing%d" % i
 		ridge.position = foot
 		ridge.profile = PackedVector2Array([Vector2.ZERO,Vector2(d.z,0)])
+		if way: ridge.profile = Way.deck(i, d.z)
 		ridge.stone = Ridge.Stone.SCHIST if advanced else Ridge.Stone.WIND
 		ridge.thickness = 54
 		ridge.valley_floor = PackedVector2Array([Vector2(0,242),Vector2(d.z,242)])
 		ridge.self_modulate = Color("#ffe6d7") if advanced else Color("#d9edff")
 		add_child(ridge)
-		_outcrop(ridge, i, d)
+		if way and i in Way.BRIDGES:
+			way.span(ridge, i)
+		else:
+			_outcrop(ridge, i, d)
 		_flag(i, ridge, d.z-64 if i < course.size()-1 else 35)
 		if advanced and i in HIGH_JUMPS:
 			_flag(i, ridge, 24)
+	if way: way.rig(self)
 	var prize := Cache.instantiate()
 	prize.name = "Prize"
 	prize.position = Vector2(width-414,course[-1].y)
@@ -256,7 +269,7 @@ func _ready() -> void:
 	if advanced:
 		prize.interaction_radius = 78.0
 	prize.contributes_to_trail = false
-	prize.prompt_action_text = "摘取"
+	prize.prompt_action_text = "摘取" if advanced else "取领滑罗盘"
 	prize.gold_reward = 54 if advanced else 32
 	add_child(prize)
 	var cradle := Kit.new()
@@ -299,8 +312,10 @@ func _physics_process(_delta: float) -> void:
 					SaveSystem.save()
 		for lift in _lifts: lift.set_physics_process(inside)
 		_started = false
+		if way: way.reset()
 		_mark(-1)
 	if not inside or rider.is_traversing_depth(): return
+	if way: way.gust.assist(self, rider)
 	if p.y > 707 or p.x < 0 or p.x > width:
 		# The court sits near the outer edge. A run-out past an earned bell
 		# is not a failed jump; misses between pennants still restart the run.
@@ -308,6 +323,11 @@ func _physics_process(_delta: float) -> void:
 		var retry := to_global(Vector2(first.z*0.5,first.y-24.5))
 		if p.x > width and GameManager.has_story_flag(room_id+"_crossed"):
 			retry = (CROWN_BELL if advanced else WIND_BELL) + Vector2.UP*24.5
+		elif way and _started and way.last >= 0:
+			retry = way.restart()
+			_mark(-1)
+			rider.return_to_flag(retry)
+			return
 		_started = false
 		_mark(-1)
 		rider.return_to_flag(retry)
@@ -315,9 +335,13 @@ func _physics_process(_delta: float) -> void:
 		for i in course.size():
 			if _moving(i): continue
 			var d: Vector3 = course[i]
-			if p.x >= d.x and p.x <= d.x+d.z and absf(p.y+24-d.y)<5:
+			if p.x < d.x or p.x > d.x + d.z: continue
+			var y := d.y
+			if way: y += get_node("Landing%d" % i).surface_y(p.x - d.x)
+			if absf(p.y + 24 - y) < 5:
 				_mark(i)
 				if i == 0: _started = true
+				if way and _started: way.landed(i)
 				if i == course.size()-1 and _started and not GameManager.has_story_flag(room_id+"_crossed"):
 					GameManager.set_story_flag(room_id+"_crossed",true)
 					SaveSystem.save()

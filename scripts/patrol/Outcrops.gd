@@ -175,12 +175,21 @@ static func _valley(ground: PackedVector2Array, roots: PackedVector2Array,
 			], Color("#aabad6bb"))
 		var side := 1.0 if DIP[act - 1] > 0.0 else -1.0
 		var tint: Color = TONE[act - 1]
-		tint.a = 0.63
+		tint.a = 0.48
 		bank.lay(beds, GRAIN[act - 1], joint - side * 0.43, joint + side * 0.51, [
 			0,0.31,0.33, 0.22,0.16,0.62, 0.39,0.19,0.80, 0.47,0.04,0.76,
 			0.58,0.27,0.92, 0.77,0.38,0.87, 1,0.69,0.71
 		], tint)
+		# A vein showing through drift has softer edges and less contrast
+		# than the same fresh fracture high on the shelf. Bury thin tips
+		# first so a fork cannot read like an arrow on the snow.
+		var first := veins.points.size()
 		_seam(bank, veins, act, joint - side * 0.11, joint + side * 0.27)
+		for i in range(first, veins.points.size()):
+			var shade := veins.shades[i]
+			var depth := veins.points[i].y - Land.foot(ground, veins.points[i].x).y
+			shade.a *= lerpf(0.16, 0.52, smoothstep(40, 182, depth))
+			veins.shades[i] = shade
 
 
 # Local distance runs inwards from a real lip. Leave the washed-out end

@@ -2,6 +2,7 @@ extends "res://scripts/systems/BaseMap.gd"
 
 # All rooms exist in the journal. Only the occupied hillside owns physics
 # bodies. A depth passage swaps them while the view is fully covered.
+const Guide := preload("res://scripts/systems/AscentGuide.gd")
 const Book := preload("res://scripts/patrol/PassBook.gd")
 const Hill := preload("res://scripts/patrol/RidgeSide.gd")
 const Land := preload("res://scripts/patrol/Relief.gd")
@@ -10,11 +11,18 @@ const Spawn := preload("res://scripts/systems/SpawnPoint.gd")
 const Door := preload("res://scripts/systems/RescueDoor.gd")
 
 @export var itinerary: Script
+@onready var lesson := preload("res://scripts/ui/SlopeLesson.gd").new()
 var book: Book
 var active: Hill
 var arrived_from := ""
+var examined := {}
+var _lamps := {}
+var _last_bearing := Vector2.INF
+var _bearing := {}
+var _landing := Vector2.INF
 var heat := 0.0
-var _pending_berth := false
+enum Berth { NONE, RESUME, CROSSING }
+var _pending_berth := Berth.NONE
 
 
 static func prepare_runner(body: CharacterBody2D) -> void:
@@ -61,6 +69,9 @@ func _ready() -> void:
 			"spine": true
 		}
 	)
+	if book.chapter <= 3:
+		exit.ports[-1].lantern = true
+		GameManager.story_flag_changed.connect(_new_bearing)
 	for stop in book.coach_stops(scene_file_path):
 		if stop.spawn == "DefaultSpawn":
 			continue
@@ -101,8 +112,9 @@ func _ready() -> void:
 				path.exits.append(back)
 	setup_map_rooms(sheets)
 	if GameManager.respawn_scene == scene_file_path:
-		GameManager.respawn_position = book.settle_position(GameManager.respawn_position)
+		_relocate_camp(book.settle_position(GameManager.respawn_position))
 	super._ready()
+	add_child(lesson)
 	_refresh_room_membership()
 	if not is_instance_valid(active):
 		_player.travel_rescue_passage($DefaultSpawn.position)
@@ -113,7 +125,8 @@ func _ready() -> void:
 	_adjust_view()
 	if encounter_chapter == 4:
 		add_child(preload("res://scripts/patrol/PitLamp.gd").new())
-	_pending_berth = true
+	if SceneManager.get_spawn_point_name() == SceneManager.SAVE_RESPAWN_POINT and SaveSystem.has_save():
+		_pending_berth = Berth.RESUME
 
 
 # A sloping camp can drift while the curtain is still up. Keep the skis
@@ -127,6 +140,21 @@ func _should_park_saved_rider() -> bool:
 		if absf(gap.x) <= 2.0 and absf(gap.y + 24.0) <= 8.0:
 			return gate.visible and not gate.locked() and _paired_door(gate.connection, false)
 	return true
+
+
+func _camp_shelter(at: Vector2) -> Vector2:
+	# A removed high shelf must not send the rider to another mountain.
+	if not is_instance_valid(active) or not active.view.has_point(at):
+		return Vector2.ZERO
+	var foot := Land.foot(active.route.ground, active.to_local(at).x)
+	var stop := active.to_global(foot + Vector2.UP * 30)
+	return stop if _camp_supported(stop) else Vector2.ZERO
+
+
+func _recover_camp(stop := Vector2.ZERO) -> void:
+	super._recover_camp(stop)
+	if is_instance_valid(active) and _should_park_saved_rider():
+		_player.hold_at_station()
 
 
 func _spawn_pending_equipment_drops() -> void:
@@ -162,7 +190,7 @@ func _workshop_span(path: Dictionary, site: Dictionary, overlooks: PackedVector2
 	return span
 
 
-# Set the lens once, under the doorway fade. A pump, winch or open pass
+# Establish the widest framing for each slope. A pump, winch or open pass
 # above the valley should be readable before the skier goes underneath it.
 func _frame_crossings(path: Dictionary) -> void:
 	var overlooks := PackedVector2Array()
@@ -228,6 +256,48 @@ func _frame_crossings(path: Dictionary) -> void:
 		if path.has("sun_line") or path.has("whale_ice") or path.has("sluice") or workshop > 827.0:
 			widest = 0.80
 		path.zoom = clampf(720.0 / maxf(span, workshop), widest, 1.5)
+		_local_frames(path)
+
+
+# Only pull back for a high landmark that is actually in view. A high
+# dispensary 15,000 pixels away used to halve the rider at the entrance.
+# The lens depends only on the ground track, never on a jump or the stick.
+func _local_frames(path: Dictionary) -> void:
+	if book.chapter > 3 or path.zoom >= 1.5:
+		return
+	var cues := PackedVector2Array()
+	for at: Vector2 in path.overlooks:
+		var height := 0.0
+		for dx: float in [-414, 0, 414]:
+			height = maxf(height, Land.foot(path.ground, at.x + dx).y - at.y)
+		var span := height + (290.0 if path.has("dispensary") else 254.0)
+		# The top of a wheel is 108 pixels higher than a door. Include
+		# the entire sail as soon as its landing comes into view.
+		if path.stops.any(func(item): return item.place == at and item.get("object", -1) == Goods.SAIL):
+			span = maxf(span, height + 342.0)
+		if path.has("fold") or path.has("parcel") or path.has("exposure"):
+			span = maxf(span, 612.0)
+		var wide := clampf(720.0 / maxf(1, span), path.zoom, 1.5)
+		if wide < 1.45:
+			cues.append(Vector2(at.x, wide))
+	path.local_frames = cues
+
+
+func _lens(path: Dictionary, x: float) -> float:
+	var zoom := 1.5
+	for cue: Vector2 in path.local_frames:
+		var distance := absf(x - cue.x)
+		zoom = minf(zoom, lerpf(cue.y, 1.5, smoothstep(495, 2210, distance)))
+	return zoom
+
+
+func _frame_hill() -> void:
+	if not is_instance_valid(active) or not active.route.has("local_frames"):
+		return
+	var camera := $Player/Camera2D as Camera2D
+	var aim := _lens(active.route, active.to_local(_player.global_position).x)
+	if absf(camera.zoom.x - aim) > 0.0001:
+		camera.zoom = Vector2.ONE * aim
 
 
 func _look_uphill(at: Vector2, overlooks: PackedVector2Array, half: float) -> Vector2:
@@ -257,9 +327,68 @@ func _upper_snow(at: Vector2, rims: PackedVector2Array, half: float) -> float:
 	return lift
 
 
+func _new_bearing(flag: String, raised: bool) -> void:
+	_last_bearing = Vector2.INF
+	# The seed and this perch are on the same map. Fit the inactive
+	# workshop before the survey or a first crossing can read its decks.
+	const Seeds := preload("res://scripts/patrol/SaplingPass.gd")
+	if book.chapter == 1 and raised and flag == Seeds.Grove.harvest("timber_cut"):
+		Seeds.lay(book.routes.sled_shop)
+		_frame_crossings(book.routes.sled_shop)
+
+
+# The overview and the physical lamps read the same unlocked route. A
+# branch can have two doors to the same valley, so light the exact sill.
+func guide_lamps() -> void:
+	if _lamps.is_empty():
+		_bearing = {}
+		return
+	_last_bearing = _player.global_position
+	_bearing = Guide.ridge(self, _last_bearing)
+	for key: String in _lamps:
+		_lamps[key].guide_rider(_bearing.get("key", "") == key)
+
+
+# When a short passage folds the route, face the objective under cover.
+# Never steer the skis. Only call out the bend if the player actually
+# carries the old heading past the return door.
+func _face_next() -> void:
+	_landing = Vector2.INF
+	if _bearing.is_empty():
+		return
+	for gate: Node2D in _lamps.values():
+		if gate.global_position.distance_to(_player.global_position) > 77 or gate.locked():
+			continue
+		var toward: Vector2 = _bearing.get("approach", _bearing.at)
+		if absf(toward.x - gate.global_position.x) > 358:
+			_player.face_passage_exit(toward.x < gate.global_position.x)
+			_landing = gate.global_position
+		break
+
+
+func _check_bend() -> void:
+	if not _landing.is_finite() or _bearing.is_empty():
+		return
+	var next: Vector2 = _bearing.get("approach", _bearing.at)
+	var side := signf(next.x - _landing.x)
+	var travel: float = side * (_player.global_position.x - _landing.x)
+	if travel > 317 or travel < -1200 or absf(next.x - _landing.x) < 212:
+		_landing = Vector2.INF
+	elif travel < -158 and _player.is_on_floor() and _player.can_take_trail_action():
+		var way := "向左找" if side < 0 else "向右找"
+		lesson.fork(active, "move_left" if side < 0 else "move_right", way + _bearing.title)
+
+
 func _physics_process(delta: float) -> void:
 	heat = maxf(0.0, heat - delta)
 	super._physics_process(delta)
+	_frame_hill()
+	if not _lamps.is_empty():
+		var gap := _last_bearing - _player.global_position
+		if absf(gap.x) > 120.0 or (_bearing.has("symbol") and _bearing.symbol == "work" and _player.is_on_floor() and absf(gap.y) > 33):
+			guide_lamps()
+		_check_bend()
+		Guide.at_foot(self, _player, _bearing)
 	if is_instance_valid(active) and active.route.has("loft"):
 		var offset: Vector2 = active.to_local(_player.global_position) - active.route.loft
 		var approach := 1.0 - smoothstep(420, 1140, absf(offset.x))
@@ -294,14 +423,19 @@ func _physics_process(delta: float) -> void:
 		if active.route.has("switchback"):
 			camera.position += preload("res://scripts/patrol/FoldedPass.gd").overlook(active.route.switchback, at)
 	if (
-		_pending_berth
+		_pending_berth != Berth.NONE
 		and not SceneManager.is_world_input_blocked()
 		and not _player.is_traversing_depth()
 		and _player.is_on_floor()
 	):
-		_pending_berth = false
-		make_camp(_player.global_position)
-		SaveSystem.save()
+		# Continuing a journey may correct its landing. A full save here
+		# would also bank the heal and overwrite unrelated checkpoint data.
+		if _pending_berth == Berth.RESUME:
+			_relocate_camp(_player.global_position)
+		else:
+			make_camp(_player.global_position)
+			SaveSystem.save()
+		_pending_berth = Berth.NONE
 
 
 func _refresh_room_membership() -> void:
@@ -321,8 +455,15 @@ func _refresh_room_membership() -> void:
 		active.queue_free()
 	active = Hill.new()
 	active.build(self, book, book.routes[_active_map_room_id])
-	# A folded passage can join two left ends. Face into the slope while
-	# still under cover; at a mid-slope fork preserve the rider's choice.
+	_lamps.clear()
+	for key: String in active.gates:
+		var door = active.gates[key]
+		if door.connection.has("lamp") or door.connection.has("lantern"):
+			_lamps[key] = door
+	guide_lamps()
+	_frame_hill()
+	# An edge or folded turn takes precedence over an intermediate lamp.
+	_face_next()
 	var x := active.to_local(_player.global_position).x
 	var from_right := x > active.view.size.x - Land.PAD
 	if from_right or x < Land.PAD:
@@ -332,7 +473,7 @@ func _refresh_room_membership() -> void:
 		if absf(x - trace.door.x) < 180:
 			_player.face_passage_exit(trace.side < 0)
 	get_node("HUD/Minimap").refresh()
-	_pending_berth = true
+	_pending_berth = Berth.CROSSING
 
 
 func make_camp(sill: Vector2) -> void:
@@ -380,6 +521,11 @@ func depart(gate: Door) -> void:
 			gate.carriage, _paired_door(step, true)):
 		return
 	arrived_from = active.route.id
+	if arrived_from == "post_yard" and to == "white_mail" and step.has("lamp") \
+			and not GameManager.has_story_flag("forest_post_passed"):
+		GameManager.set_story_flag("post_sled_on_pass")
+	elif arrived_from == "post_yard" and to == "post_incline" and not GameManager.has_story_flag("post_sled_on_pass"):
+		GameManager.set_story_flag("post_sled_delivered")
 	if step.has("unlatch"):
 		GameManager.set_story_flag(step.unlatch)
 	if gate.carriage == null:
@@ -404,6 +550,11 @@ func survey_routes(paper) -> void:
 				continue
 			_append_surface(rows, deck.surface, path.origin)
 		if not here:
+			const Timber := preload("res://scripts/patrol/TimberLatch.gd")
+			var arms: Array = Timber.EDGES.get(path.id, [])
+			for i in arms.size():
+				if GameManager.has_story_flag(Timber.mark(path.id, i)):
+					_append_surface(rows, PackedVector2Array(arms[i]), path.origin)
 			for cloth in path.get("ribbons", []):
 				if preload("res://scripts/patrol/SilkFloor.gd").taut(cloth):
 					_append_surface(rows, cloth.surface, path.origin)

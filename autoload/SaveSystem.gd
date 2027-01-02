@@ -446,14 +446,41 @@ func save_rope_use(key: String) -> void:
 
 # A ski camera can fire while the rider is in flight. Keep the pose
 # without banking an incidental hit, a pickup or a different camp.
-func save_ridge_album() -> void:
+func save_ridge_album(latch := "") -> void:
+	_save_trail_effect(latch, true)
+
+
+# An automatic catch or a bell can fire between two camps. Extend the
+# pending snapshot, never the live inventory. Opening a chest by hand
+# remains a full transaction so that its payment travels with the seal.
+func save_trail_mark(mark: String) -> void:
+	_save_trail_effect(mark, false)
+
+
+func _save_trail_effect(mark: String, photograph: bool) -> void:
 	if GameManager.developer_mode_enabled or GameManager.death_retry_pending:
 		return
-	var data := _checkpoint()
-	if not data.get("story_log") is Dictionary:
+	if not mark.is_empty() and not GameManager.has_story_flag(mark):
 		return
-	data.story_log.ridge_album = StoryLogManager.ridge_album.pictures.duplicate(true)
-	if data.get("story_flags") is Dictionary:
+	var data := _checkpoint()
+	if data.is_empty():
+		# A first journey can still be waiting for its initial camp.
+		if not mark.is_empty() and not has_save():
+			save()
+		return
+	if not data.get("story_flags", {}) is Dictionary:
+		return
+	_preserve_early_lock(data)
+	if not data.has("story_flags"):
+		data.story_flags = {}
+	if not mark.is_empty():
+		data.story_flags[mark] = true
+	if photograph:
+		if not data.get("story_log", {}) is Dictionary:
+			return
+		if not data.has("story_log"):
+			data.story_log = {}
+		StoryLogManager.ridge_album.write_pictures(data.story_log)
 		StoryLogManager.ridge_album.write_lights(data.story_flags)
 	_write_slot(data)
 
@@ -517,11 +544,17 @@ func relocate_camp(scene: String, previous: Vector2, landing: Vector2) -> void:
 	_write_slot(data)
 
 
-func _write_survey(data: Dictionary) -> void:
-	# The first map update changes the schema before a full camp save.
-	# Keep only the victory established by this checkpoint, never a live flag.
-	if data.has("story_flags") and BOSS3_DEFEATED_FLAG in legacy_keeper_flags(data):
+# The first map, mark or picture can change the schema that proves an
+# old victory. Determine it from this exact record before adding any keys.
+func _preserve_early_lock(data: Dictionary) -> void:
+	if BOSS3_DEFEATED_FLAG in legacy_keeper_flags(data):
+		if not data.has("story_flags"):
+			data.story_flags = {}
 		data.story_flags[BOSS3_DEFEATED_FLAG] = true
+
+
+func _write_survey(data: Dictionary) -> void:
+	_preserve_early_lock(data)
 	data["discovered_rooms"] = GameManager.discovered_rooms
 	data["charted_tracks"] = GameManager.charted_tracks
 	data["atlas_goal"] = GameManager.atlas_goal

@@ -3,6 +3,15 @@ class_name WorldInteraction
 
 signal completed(interaction_id: String)
 
+# These landmarks change the route while the skis are moving. Keep the
+# action visible at speed until it has actually been used.
+const WAYMARKS := {
+	"entry_route_marker_repaired": "路标",
+	"glacier_melt_beacon_lit": "融冰烽火",
+	"highland_wind_vane_calibrated": "风向标",
+	"haul_brake_released": "绞盘",
+	"glacier_weighbridge_lowered": "秤桥手闸",
+}
 const Wick := preload("res://scripts/effects/BlueWick.gd")
 const Hardware := preload("res://scripts/systems/TrailHardware.gd")
 const _INTERACTION_VISUALS := preload("res://scripts/systems/InteractionVisualHelper.gd")
@@ -56,6 +65,14 @@ func _process(_delta: float) -> void:
 
 func approach_radius() -> float:
 	return 0.0 if _is_complete else interaction_radius
+
+func calls_ahead() -> bool:
+	# The weighing pan hangs between two other ski runs. Only announce
+	# the lever at speed when the skier is actually within reach of it.
+	if _resolved_id == "glacier_weighbridge_lowered":
+		return can_focus() and _player_nearby.is_on_floor()
+	return super.calls_ahead()
+
 
 func can_focus() -> bool:
 	return _player_nearby != null and not _is_complete
@@ -176,6 +193,8 @@ func _add_lantern_reflection() -> void:
 
 
 func _apply_completion_visual(animate := false) -> void:
+	if WAYMARKS.has(_resolved_id):
+		approach_name = "" if _is_complete else WAYMARKS[_resolved_id]
 	# The cold-glass shader already dims the lantern, without dimming its frame twice.
 	_visual_root.self_modulate = Color.WHITE if _is_complete or visual_style == 3 else Color("#b4c2ce")
 	if visual_style in [0, 2]:

@@ -49,5 +49,10 @@ func _approach() -> String:
 		_braked = true
 	# Leave time to see the key and come down to the soldier's speed.
 	if not _braked and speed > 210.0 and gap.x <= 90.0 + speed * 0.65:
-		return "brake"
+		# The camp descent and a short approach give the camera different
+		# leads. Wait until the guard's weapon, not just its centre, fits.
+		var screen := get_viewport().get_visible_rect()
+		var guard := foe.get_global_transform_with_canvas().origin
+		if screen.grow(-64.0).has_point(guard):
+			return "brake"
 	return "attack" if rider.can_land_cut(foe, INF, 0.22) else ""

@@ -51,7 +51,8 @@ func _ready() -> void:
 	var west := _door("WestSnowDoor",Vector2(3456,710),false)
 	var case := preload("res://scripts/systems/PatrolChest.gd").new()
 	case.name = "PatrolChest"
-	case.position = Vector2(5252, _valley_y(5252) + 4.0)
+	var seat: float = $Matches.position.x
+	case.position = Vector2(seat, _valley_y(seat) + 4.0)
 	case.rotation = Vector2(260, -16).angle()
 	add_child(case)
 	var east := _door("PassSnowDoor",Vector2(8140,653),true)
@@ -76,10 +77,13 @@ func _ready() -> void:
 	balloon.z_index = -1
 	add_child(balloon)
 	# Striped scraps from the envelope mark its fuel, lift, and landing.
-	for x in [5070,6360,6825,10160]:
+	for x in [5070,6360,6825,7760,10160]:
 		var sock := preload("res://scripts/systems/SoundingSock.gd").new()
 		sock.updraft = x == 6360
 		var ground := _valley_y(x) if x<6800 else (_height(RIDGE_E,x) if x<9000 else -498.0)
+		if x == 7760:
+			sock.name = "SaddleSock"
+			sock.at_saddle(balloon.rider)
 		sock.position = Vector2(x,ground+5)
 		sock.z_index = -1
 		add_child(sock)
@@ -106,7 +110,16 @@ func fit_bench(player: CharacterBody2D) -> void:
 	Patch.place(self, player, PackedVector2Array(RIDGE_W), 4705, 390, Patch.ICE, true).z_index = -1
 	Patch.place(self, player, east, 5060, 740, Patch.POWDER, true).z_index = -1
 	var basin := PackedVector2Array(VALLEY)
+	$Chimney.between(to_global(RIDGE_M[-1]), to_global(RIDGE_E[0]))
+	var lip := preload("res://scripts/systems/SoundingSock.gd").new()
+	lip.name = "WellSock"
+	lip.position = RIDGE_M[-1] + Vector2(-46, 4)
+	lip.updraft = true
+	lip.z_index = -1
+	add_child(lip)
+	$Chimney.process_physics_priority = player.process_physics_priority + 1
 	preload("res://scripts/patrol/QuartzStair.gd").cirque(self, player, basin)
+	preload("res://scripts/systems/TentRope.gd").span(self, player)
 	Patch.place(self, player, basin, 4340, 680, Patch.POWDER).z_index = -1
 	# The chimney and the return post both have a full snow approach.
 	Patch.place(self, player, basin, 7025, 470, Patch.ICE).z_index = -1
@@ -120,23 +133,33 @@ func fit_bench(player: CharacterBody2D) -> void:
 
 func _build_cloud_station() -> void:
 	var summit := preload("res://scripts/systems/RidgeContour.gd").new()
+	summit.name = "StationRidge"
 	summit.position = Vector2(9510,-500)
-	summit.profile = PackedVector2Array([Vector2(0,-290),Vector2(230,-103),Vector2(430,0),
+	summit.profile = PackedVector2Array([Vector2(0,-188),Vector2(100,-188),Vector2(230,-103),Vector2(430,0),
 		Vector2(640,0),Vector2(860,42),Vector2(960,40),Vector2(1120,0),Vector2(1400,-125),
-		Vector2(1640,-125),Vector2(1780,-183),Vector2(1950,-320)])
+		Vector2(1640,-125),Vector2(1780,-183),Vector2(1850,-224),Vector2(1950,-224)])
 	summit.stone = summit.Stone.WIND
 	summit.thickness = 174
 	summit.valley_floor = PackedVector2Array([Vector2(0,220),Vector2(1950,220)])
 	add_child(summit)
 	Art.place(self,"WeatherTower",Art.TOWER,Vector2(10910,-579),Vector2(202,283),Color("#b0c6da"),-4)
-	Art.place(self,"CloudSerac",Art.SERAC,Vector2(9740,-561),Vector2(218,237),Color("#b8cee6"),-4)
-	for x in [80,1870]:
+	for x: float in [80.0,1870.0]:
 		var wall := CollisionShape2D.new()
 		var face := RectangleShape2D.new()
 		face.size = Vector2(24,1420)
 		wall.shape = face
 		wall.position = Vector2(x,-705)
 		summit.add_child(wall)
+		# End the shelf in ice at the actual contact plane. The west
+		# tooth stays below the balloon's path on both crossings.
+		var west := x == 80
+		var side := -1.0 if west else 1.0
+		var edge := x - side * face.size.x * 0.5
+		var foot := Vector2(edge, summit.surface_y(edge))
+		var size := Vector2(194, 207) if west else Vector2(234, 298)
+		var serac := Art.place(summit, "WestIce" if west else "EastIce", Art.SERAC,
+				foot + Vector2(size.x * 0.215 * side, 44), size, Color("#c3dcf4"), -1)
+		serac.flip_h = not west
 
 func _mass(id: String, edge: Array, depth: float) -> void:
 	var outline := PackedVector2Array(edge)

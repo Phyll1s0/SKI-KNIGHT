@@ -12,7 +12,16 @@ const Flag := preload("res://scripts/systems/CoursePennant.gd")
 const Hardware := preload("res://scripts/systems/TrailHardware.gd")
 
 var world: Node2D
-var rider: CharacterBody2D
+# Geometry may be ready before a skier joins the mountain. Keep the
+# original top edges, not the expanded outlines used to draw the snow.
+var _unclaimed: Array[PackedVector2Array] = []
+var rider: CharacterBody2D:
+	set(value):
+		rider = value
+		if rider and not _unclaimed.is_empty():
+			for edge in _unclaimed:
+				rider.snow_contact.add_shelf(edge, global_transform)
+			_unclaimed.clear()
 var rooms: Array[Dictionary]
 var view: Rect2
 var camera_zoom := 0.0
@@ -62,6 +71,10 @@ func _shelf(id: String, points: Array, min_margin := 1.0) -> PackedVector2Array:
 	ledge.name = id
 	Contour.install_deck(ledge, profile, 14.0, min_margin)
 	add_child(ledge)
+	if is_instance_valid(rider):
+		rider.snow_contact.add_shelf(profile, ledge.global_transform)
+	else:
+		_unclaimed.append(profile)
 	shelves.append(Snow.cornice(profile))
 	return profile
 

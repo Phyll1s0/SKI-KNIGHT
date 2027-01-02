@@ -366,7 +366,8 @@ static func stop_seat(route: Dictionary, item: Dictionary) -> Transform2D:
 		# Put the piece next to the natural braking point. The prop and its
 		# trigger share a foot even on one-way shelves with no solid ray hit.
 		var contour := support(route, foot)
-		var seat_x := clampf(foot.x + STOP_SHIFT, contour[0].x + 36, contour[-1].x - 36)
+		var offset := -STOP_SHIFT if item.get("approach_from_right", false) else STOP_SHIFT
+		var seat_x := clampf(foot.x + offset, contour[0].x + 36, contour[-1].x - 36)
 		foot = Land.foot(contour, seat_x)
 		if item.kind in ["relay", "sled"]:
 			var chord := Land.foot(contour, seat_x + 34) - Land.foot(contour, seat_x - 34)
@@ -554,11 +555,30 @@ func _shape(edge: Dictionary, i: int) -> void:
 			if short_arch:
 				long_bridge[1].y = arc + 16.0
 				long_bridge[4].y = arc + 16.0
+			var former := PackedVector2Array()
+			if edge.id == "fold_closet" and sec.act == BRIDGE:
+				former = long_bridge.duplicate()
+				# The paper crane follows the lower bells under this arch.
+				# The eastern bank rises sharply into the foot of the span.
+				# Keep both lips low enough for a running jump from the snow.
+				for j in long_bridge.size():
+					long_bridge[j].y -= [67.0, 49.0, 46.0, 46.0, 78.0, 86.0][j]
+				arc = long_bridge[2].y
 			if sec.act == TRAVERSE:
-				_deck(edge, long_bridge.slice(0, 3))
-				_deck(edge, long_bridge.slice(3))
+				if edge.id == "singing_roof" and i == 4:
+					# Lift the low eaves clear of the skier's head on the
+					# bell road. Keep the same gap and both old berths.
+					former = long_bridge.duplicate()
+					for j in long_bridge.size():
+						long_bridge[j].y -= [52.0, 21.0, 0.0, 0.0, 0.0, 50.0][j]
+				for j in [0, 3]:
+					_deck(edge, long_bridge.slice(j, j + 3))
+					if not former.is_empty():
+						edge.decks.back().former_surface = former.slice(j, j + 3)
 			else:
 				_deck(edge, long_bridge)
+				if not former.is_empty():
+					edge.decks.back().former_surface = former
 				sec.landing = Vector2(mid.x, arc)
 			sec.bridge = long_bridge
 		GUST, WINCH, FLUE:

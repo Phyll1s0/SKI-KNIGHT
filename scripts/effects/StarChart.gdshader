@@ -4,6 +4,7 @@ shader_type canvas_item;
 // gold leaf, first outlining the figure, then developing the blue enamel.
 uniform float light : hint_range(0.0, 1.0) = 0.0;
 uniform float phase = 0.0;
+uniform vec2 rider = vec2(-1800.0);
 varying vec2 at;
 
 void vertex() {
@@ -21,5 +22,8 @@ void fragment() {
 	vec3 lit = mix(gilt, pigment.rgb, light * 0.53);
 	lit += (leaf * 0.34 + 0.1) * beam * vec3(1.0, 0.92, 0.55);
 	float density = mix(0.39 + 0.38 * leaf, 0.94, light);
-	COLOR = vec4(lit, pigment.a * density);
+	// Keep the skier legible when the arc crosses the gilded antlers.
+	float clear = smoothstep(21.0, 81.0, length((at - rider) * vec2(0.87, 1.0)));
+	lit = mix(vec3(0.065, 0.15, 0.33), lit, 0.13 + 0.87 * clear);
+	COLOR = vec4(lit, pigment.a * density * (0.79 + 0.21 * clear));
 }

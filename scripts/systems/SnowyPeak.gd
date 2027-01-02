@@ -116,7 +116,7 @@ func _physics_process(delta: float) -> void:
 		var input_dir: float = Input.get_axis("move_left", "move_right")
 		var resistance: float = 0.28 if input_dir * _wind_dir < 0.0 else 1.0
 		# The stone threshold is in the lee; a rider can stop and re-enter.
-		if not $RunMouth.can_focus():
+		if not $RunMouth.can_focus() and not _in_watch_door(_player.global_position):
 			_player.velocity.x += peak_wind_force * _wind_dir * resistance * delta
 	elif px >= DESCENT_START_X and not _victory_cg_triggered:
 		# Zone4: 微风向右，助力下山（不对抗）
@@ -124,8 +124,16 @@ func _physics_process(delta: float) -> void:
 	_update_descent_trial(delta)
 	_update_descent_status_ui()
 
+func _in_watch_door(at: Vector2) -> bool:
+	var door := get_node_or_null("RescuePassage/Shutter") as Node2D
+	if not door: return false
+	var gap := at - door.global_position
+	return absf(gap.x) < 94 and absf(gap.y) <= 85
+
+
 func _is_cold_exposed(at: Vector2) -> bool:
-	return at.y >= 0 and not GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG) and at.x > 800.0 and at.x < _PEAK_WIND_END_X and at.y < 580.0
+	return at.y >= 0 and at.y < 580.0 and at.x > 800.0 and at.x < _PEAK_WIND_END_X \
+			and not GameManager.has_story_flag(_FINAL_BOSS_DEFEATED_FLAG) and not _in_watch_door(at)
 
 func get_rest_pacing_plan() -> Array[Dictionary]:
 	return [
@@ -370,9 +378,9 @@ func _dress_homeward(routes: Node2D) -> void:
 
 func _lay_peak_snow() -> void:
 	var snow := Fields.new(_player)
-	# The frozen basin ends at the foot of the oracle's rise. Leave the
-	# duelling slope dry so a skier can hold an edge through both casts.
-	snow.cover(self, $SummitSpine/Profile.polygon.slice(0, -2), 1580, 1840, Patch.ICE)
+	# Keep the bandage stop and a ski length beyond its reach on dry snow.
+	# The ice ends before the duel on the oracle's rise.
+	snow.cover(self, $SummitSpine/Profile.polygon.slice(0, -2), 1680, 1840, Patch.ICE)
 	snow.ridge(self, PackedVector2Array($MountainWell.route.runout), 2020)
 
 	var passage := $RescuePassage

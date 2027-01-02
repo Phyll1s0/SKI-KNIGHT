@@ -11,7 +11,8 @@ const HIGH := {WEST:["pack_crown",1985.0],EAST:["north_rail",3032.0]}
 # Local room, far room, physical station positions and the main-line lock.
 const STOPS := {
 	"TestMap":["悬空运邮桥","mail_viaduct",Vector2(6080,336),WEST,"pack_yard",Vector2(230,738),""],
-	"GlacierMaze":["冰斗宿营地","cirque_bivouac",Vector2(5705,953),WEST,"pack_basin",Vector2(2800,934),""],
+	# Keep the crossing on the level snow beyond the amber crystal.
+	"GlacierMaze":["冰斗宿营地","cirque_bivouac",Vector2(6018,916),WEST,"pack_basin",Vector2(2800,934),""],
 	"BlizzardHighlands":["北岸标尺廊","gauge_traverse",Vector2(6030,437),WEST,"pack_crown",Vector2(4190,554),"boss1_defeated"],
 	"IceCave":["铸链厂冷模沟","die_bed",Vector2(6280,1620),EAST,"north_fan",Vector2(2580,930),"boss2_defeated"],
 	"SnowyPeak":["朝圣山脊","pilgrimage_ridge",Vector2(553,880),EAST,"north_foot",Vector2(5870,674),"boss3_defeated"]

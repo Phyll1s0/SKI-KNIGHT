@@ -61,16 +61,20 @@ func steer(direction: int, pressure := 0.0, delta := 0.0) -> void:
 		queue_redraw()
 
 func _mount(index: int, near: bool) -> Vector2:
+	return rider.get_rect().position + heel(index, near, pitch)
+
+# The photo and the live boots share the same registration, including
+# interpolated poses. The cell origin is its top left before mirroring.
+static func heel(index: int, near: bool, angle := 0.0) -> Vector2:
 	if index >= LINK_FIRST:
-		var heel: float = LINK_HEEL[index - LINK_FIRST]
-		var front := Vector2(256.0 - heel,184)
-		return rider.get_rect().position + front + (Vector2.ZERO if near else Vector2(heel-front.x,0).rotated(pitch))
+		var rear_x: float = LINK_HEEL[index - LINK_FIRST]
+		var front := Vector2(256.0 - rear_x,184)
+		return front + (Vector2.ZERO if near else Vector2(rear_x-front.x,0).rotated(angle))
 	if index >= REAR.size():
 		var pair: Array = TWEEN_PAIRS.data[index-REAR.size()]
-		return _mount(pair[0],near).lerp(_mount(pair[1],near),0.5)
+		return heel(pair[0],near,angle).lerp(heel(pair[1],near,angle),0.5)
 	var toe := Vector2(FRONT_X[index],184)
-	var mount: Vector2 = toe if near else toe + (REAR[index]-toe).rotated(pitch)
-	return rider.get_rect().position + mount
+	return toe if near else toe + (REAR[index]-toe).rotated(angle)
 
 # Contact normals switch instantly at a seam. Sample the snow under both
 # ends of a ski once per physics tick, not every time an animation frame changes.
@@ -123,7 +127,12 @@ func contact() -> Vector2:
 	if rider.flip_h: point.x = -point.x
 	return rider.transform.basis_xform(point)
 
-func _tail_lift(index: int) -> float:
+static func paint_print(canvas: Node2D, frame: int) -> void:
+	var contact := Vector2(128, CONTACT_ROW)
+	paint_ski(canvas, heel(frame, false) - contact, false, _tail_lift(frame))
+	paint_ski(canvas, heel(frame, true) - contact, true, 0)
+
+static func _tail_lift(index: int) -> float:
 	if index >= LINK_FIRST: return 0.075 if index == 74 else 0.0
 	if index >= REAR.size():
 		var pair: Array = TWEEN_PAIRS.data[index-REAR.size()]

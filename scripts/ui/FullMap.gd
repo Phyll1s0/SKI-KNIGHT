@@ -6,6 +6,12 @@ signal map_closed
 
 enum MapFilter { ALL, UNKNOWN_EXIT, ABILITY_GATE }
 
+const Nearby := preload("res://scripts/ui/TrailPage.gd")
+var _nearby: Nearby
+var _back_to_slope: Button
+var _world: Node
+var _from_slope := false
+
 const FILTER_NAMES := ["全部路线", "通往新区域", "需要招式"]
 const FOLIO := preload("res://scripts/ui/FieldFolio.gd")
 const CHART := preload("res://scripts/ui/MountainChart.gd")
@@ -96,14 +102,22 @@ func _ready() -> void:
 	visible = false
 	add_to_group("full_map_ui")
 
-func open_map() -> void:
+func open_nearby() -> void:
+	open_map(true)
+
+
+func open_map(nearby := false) -> void:
 	if visible or get_tree().has_group("victory_sequence"):
 		return
 	_page_address.clear()
 	_collect_map_data()
 	_has_paper = not Paper.Rolls.library().is_empty()
-	if _rooms.is_empty() and not _has_paper:
+	_from_slope = nearby and _has_player and is_instance_valid(_world)
+	if not _from_slope and _rooms.is_empty() and not _has_paper:
 		return
+	_screen.visible = not _from_slope
+	_back_to_slope.visible = _from_slope
+	_title_label.offset_left = 107 if _from_slope else 76
 	_paper.hide()
 	_paper_from_atlas = false
 	_underlay = Paper.outline(_scene_path.get_file().get_basename(), _rooms)
@@ -115,7 +129,8 @@ func open_map() -> void:
 	_index_exits()
 	_atlas.chart.build(_scene_path, _home, _get_discovered_rooms())
 	if _rooms.is_empty():
-		_toggle_paper()
+		if not _from_slope:
+			_toggle_paper()
 	else:
 		if not _underlay.is_empty():
 			_zoom = 1.0
@@ -127,6 +142,9 @@ func open_map() -> void:
 	_exit_pin = Vector2.INF
 	_dragging = false
 	_panning = false
+	if _from_slope:
+		_nearby.prepare(_world, _player_position, _player_facing, _survey, _sites,
+				not _home.is_empty() or _has_paper)
 	visible = true
 	if not get_tree().paused:
 		get_tree().paused = true
@@ -152,10 +170,30 @@ func preview_page(zone: String, room: String) -> void:
 		_atlas.queue_redraw()
 
 
+func _browse_records() -> void:
+	_nearby.hide()
+	_screen.show()
+	if _rooms.is_empty() and not _paper.visible:
+		_toggle_paper()
+	_map_canvas.queue_redraw()
+	SoundManager.play_page()
+
+
+func _return_to_slope() -> void:
+	_dragging = false
+	_panning = false
+	_screen.hide()
+	_nearby._overview(false, false)
+	_nearby.show()
+	SoundManager.play_page()
+
+
 func close_map() -> void:
 	if not visible:
 		return
 	visible = false
+	_nearby.hide()
+	_screen.show()
 	_atlas.hide()
 	_paper.hide()
 	if _did_pause_tree:
@@ -334,6 +372,14 @@ func navigate_rooms(direction: Vector2) -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
+	if _nearby.visible:
+		_nearby.read_key(event)
+		get_viewport().set_input_as_handled()
+		return
+	if _from_slope and event.is_action_pressed("ui_page_up"):
+		_return_to_slope()
+		get_viewport().set_input_as_handled()
+		return
 	if _paper.visible:
 		_paper_input(event)
 		return
@@ -389,6 +435,14 @@ func _build_ui() -> void:
 	paper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_screen.add_child(paper)
+	_nearby = Nearby.new()
+	_nearby.name = "Nearby"
+	add_child(_nearby)
+	_nearby.dismissed.connect(close_map)
+	_nearby.records_requested.connect(_browse_records)
+	_back_to_slope = FOLIO.button(_screen, "附近", Rect2(23, 18, 76, 53), _return_to_slope)
+	_back_to_slope.focus_mode = Control.FOCUS_NONE
+	_back_to_slope.hide()
 	_title_label = _label("Title", 34, Color("#f2e5cb"), Vector4(76,12,400,72))
 	FOLIO.INK.heading(_title_label, 38)
 	_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -417,7 +471,7 @@ func _build_ui() -> void:
 	_pin.size = Vector2(56, 56)
 	_screen.add_child(_pin)
 	_pin.switched.connect(_pin_pressed)
-	_paper_button = FOLIO.button(_screen, "纸图", Rect2(732,18,100,53), _toggle_paper)
+	_paper_button = FOLIO.button(_screen, "山景图", Rect2(732,18,100,53), _toggle_paper)
 	_paper_button.focus_mode = Control.FOCUS_NONE
 	_paper_button.hide()
 	_overview = FOLIO.button(_screen,"全山",Rect2(1006,18,98,53),_return_or_atlas)
@@ -508,6 +562,7 @@ func _collect_map_data() -> void:
 		scene = scene.get_parent()
 	if scene == null:
 		scene = get_tree().current_scene
+	_world = scene
 	_scene_path = scene.scene_file_path if scene != null else ""
 	if scene == null:
 		return
@@ -1367,7 +1422,7 @@ func _toggle_paper() -> void:
 		# A fallback menu selection is not evidence the skier is there.
 		var here := GameManager.current_room_id if GameManager.current_room_scene == _scene_path else ""
 		_paper.open(_atlas.chart, here, _get_discovered_rooms(), _underlay, _player_facing, _player_position)
-		FOLIO.INK.set_title(_title_label, "山路纸图")
+		FOLIO.INK.set_title(_title_label, "山脊全景")
 	_key_guide()
 	_map_canvas.queue_redraw()
 
@@ -1552,7 +1607,7 @@ func _pan_by(offset: Vector2) -> void:
 	_map_canvas.queue_redraw()
 
 func _process(delta: float) -> void:
-	if not visible or _atlas.visible or _paper.visible or _zoom <= 1.001: return
+	if not visible or _nearby.visible or _atlas.visible or _paper.visible or _zoom <= 1.001: return
 	var axis := Vector2.ZERO
 	for device in Input.get_connected_joypads():
 		axis = Vector2(Input.get_joy_axis(device, JOY_AXIS_RIGHT_X), Input.get_joy_axis(device, JOY_AXIS_RIGHT_Y))

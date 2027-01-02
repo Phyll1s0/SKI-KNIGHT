@@ -4,6 +4,9 @@ enum Beat { WADDLE, CURL, ROLL, UNFURL }
 var state := Beat.WADDLE
 var turn := 0.0
 var start_x := 0.0
+# Some short pitches border a landing on one side and a door on the
+# other. A second charge cannot start outside that pitch and drift away.
+@export var roll_radius := 0.0
 const SOLES := [Vector2(254,430),Vector2(246,432),Vector2(250,431),
 	Vector2(258,421),Vector2(266,426),Vector2(242,427),
 	Vector2(255,432),Vector2(258,434),Vector2(255,428),
@@ -20,20 +23,29 @@ func _enter(next: Beat) -> void:
 		struck = false
 		SoundManager.play_enemy_action(self,SoundManager.Action.RUSH)
 
+func _room_to_roll(direction: float) -> float:
+	if roll_radius <= 0.0:
+		return INF
+	var home: Vector2 = get_meta("combat_spawn_position", global_position)
+	return roll_radius - (global_position.x - home.x) * direction
+
+
 func _act(dt: float) -> void:
 	var speed := 0.0
 	match state:
 		Beat.WADDLE:
 			face = RULES.patrol_direction(self,face,64)
 			speed = face * 39.0
-			if age >= 0.42 and is_on_floor() and _has_target(248) and absf(rider.global_position.y-global_position.y)<84:
+			if age >= 0.42 and is_on_floor() and _has_target(248) and absf(rider.global_position.y-global_position.y)<84 \
+					and _room_to_roll(signf(rider.global_position.x - global_position.x)) > 79:
 				_face_rider()
 				_enter(Beat.CURL)
 		Beat.CURL:
 			if not _has_target(347): _enter(Beat.UNFURL)
 			elif age >= 0.63: _enter(Beat.ROLL)
 		Beat.ROLL:
-			if age >= 0.89 or is_on_wall() or absf(global_position.x-start_x)>237 or not RULES.has_footing_ahead(self,face):
+			if age >= 0.89 or is_on_wall() or absf(global_position.x-start_x)>237 \
+					or _room_to_roll(face) <= absf(velocity.x) * dt or not RULES.has_footing_ahead(self,face):
 				velocity.x = 0.0
 				_enter(Beat.UNFURL)
 			else:

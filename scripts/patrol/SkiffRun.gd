@@ -9,8 +9,11 @@ const Gifts := preload("res://scripts/patrol/ParcelGifts.gd")
 const Cutter := preload("res://scripts/effects/IceCutter.gd")
 const Wash := preload("res://scripts/effects/ReflectedLight.gd")
 const RESCUE := "iceboat_rescue"
+const TOW := "iceboat_haul_line"
+const HITCH := preload("res://scripts/patrol/SkiffHitch.gd")
 # Positive marks hang over the run. Negative marks skim the ice.
 const COURSES := {
+	"silt_mouth": [[22538, 24118, -23058, 23508]],
 	"skiff_hold": [
 		[1025, 4570, -1880, 2890, -3990],
 		[15920, 10050, 14750, -14080, 13170, -11840, 10920],
@@ -39,7 +42,8 @@ var _at := Vector2.INF
 var _x := 0.0
 var _clock := 0.0
 var _wait := 0.0
-var _hinted := false
+var _courier := false
+var _tied := false
 var _casting := false
 var _adrift := 0.0
 
@@ -62,6 +66,8 @@ static func dress(wing) -> void:
 	var key: String = wing.route.id
 	if not COURSES.has(key):
 		return
+	if key == "silt_mouth" and not GameManager.has_story_flag("rime_balanced"):
+		return
 	if key == "wane_dock" and not (GameManager.has_story_flag(RESCUE) or GameManager.has_story_flag("blue_harbour")):
 		return
 	for course: Array in COURSES[key]:
@@ -69,6 +75,7 @@ static func dress(wing) -> void:
 		race._bed = wing.ground
 		race._rider = wing.rider
 		race._moon = key == "wane_dock"
+		race._courier = key == "silt_mouth"
 		race._way = signi(course[1] - course[0])
 		race._returning = race._way < 0
 		race.name = "SkiffHome" if race._returning else "SkiffRun"
@@ -76,6 +83,7 @@ static func dress(wing) -> void:
 		race.process_physics_priority = wing.rider.process_physics_priority + 2
 		wing.add_child(race)
 		race._moor(course)
+		HITCH.fit(race)
 
 
 func _moor(course: Array) -> void:
@@ -95,11 +103,14 @@ func _physics_process(dt: float) -> void:
 		return
 	var foot := to_local(_rider.global_position) + Vector2.DOWN * 24
 	var shift := _at.distance_squared_to(foot) > 150 * 150
+	var linked: bool = _rider.can_link_trail_action(_at, foot)
 	_at = foot
 	var along := (foot.x - _knot.x) * _way
 	visible = along > -1500 and (foot.x - _end) * _way < 1450 and absf(foot.y - _knot.y) < 1000
 	var steer := Input.get_axis("move_left", "move_right") * _way
-	var active: bool = visible and not shift and _rider.can_take_trail_action()
+	var active: bool = visible and not shift and linked
+	if _tied and (not active or steer < -0.08 or absf(along) > 158 or not _rider.is_on_floor()):
+		_tied = false
 	if _sailing and (not active or steer < -0.08 or along < -140):
 		_cast_off()
 	if not visible:
@@ -137,19 +148,14 @@ func _board(foot: Vector2, steer: float, dt: float) -> void:
 	if absf(gap.x) > 330 or absf(gap.y - 33) > 116:
 		_wait = 0
 		return
-	if not _hinted and TrailOptions.values.input_hints and _ready_to_go() \
-			and (foot.x - _knot.x) * _way < 32:
-		var hud: Node = get_parent().world.get_node_or_null("HUD")
-		if hud:
-			hud.show_echo("挥剑解缆　蓝灯前点刹，跃起捞圈")
-		_hinted = true
 	var close := absf(gap.x) < 95 and _rider.is_on_floor()
 	_wait = _wait + dt if close and Input.is_action_pressed("brake") and steer > 0.1 else 0.0
 	if not _ready_to_go() or steer < -0.08:
 		return
-	if _wait < 0.21 and not Blade.cut_reaches(_rider, to_global(_knot), Vector2(30,26)):
+	if not (_tied and steer > 0.1) and _wait < 0.21 and not Blade.cut_reaches(_rider, to_global(_knot), Vector2(30,26)):
 		return
 	_wait = 0
+	_tied = false
 	_sailing = true
 	_trim = 0
 	_rest = 0
@@ -177,6 +183,11 @@ func _ski(foot: Vector2, steer: float, dt: float) -> void:
 		if not _rider.is_on_floor():
 			_rider.ease_descent(512.0)
 	_signals(foot)
+	if _courier:
+		for i in _marks.size():
+			if _state[i] == 0 and _marks[i].x - foot.x < 494:
+				get_parent().world.lesson.suggest(self, "brake" if _lamps[i] else "jump", "蓝灯点刹" if _lamps[i] else "跃起捞圈")
+				break
 	if (foot.x - _end) * _way >= 0:
 		if _state.count(1) == _state.size():
 			_rescue()
@@ -198,7 +209,8 @@ func _signals(foot: Vector2) -> void:
 				continue
 		else:
 			# A completed mailbag gives the rescue party a longer strap.
-			var reach := 113.0 if GameManager.has_story_flag("rail_letter") else 84.0
+			var wide := GameManager.has_story_flag("rail_letter") or (_courier and GameManager.has_story_flag("post_ice_reply"))
+			var reach := 113.0 if wide else 84.0
 			if _rider.is_on_floor() or (gap + Vector2.DOWN * 105).length() > reach:
 				continue
 			_rings += 1
@@ -209,6 +221,14 @@ func _signals(foot: Vector2) -> void:
 func _rescue() -> void:
 	_rider.warm_runners()
 	SoundManager.play_narrative_chime()
+	if _courier:
+		if not GameManager.has_story_flag(TOW):
+			GameManager.set_story_flag(TOW)
+			SaveSystem.save_trail_mark(TOW)
+			var bell: Node = get_parent().world.get_node_or_null("HUD")
+			if bell:
+				bell.show_echo("运药斜井换上长索了。离绳环远一点也能跳上桥。", "还流槽")
+		return
 	if not _returning or GameManager.has_story_flag(RESCUE):
 		return
 	GameManager.set_story_flag(RESCUE)
@@ -249,7 +269,7 @@ func _draw() -> void:
 				Cutter.signal_at(self, _marks[i], not _lamps[i], _clock, _state[i])
 	if _casting or _ship.modulate.a < 0.3:
 		return
-	var ring := _at + Vector2.UP * 27 if _sailing else _knot
+	var ring := to_local(_rider.ski_binding()) if (_sailing or _tied) and is_instance_valid(_rider) else _knot
 	var hook := _ship.transform * Cutter.HOOK
 	var cord := PackedVector2Array()
 	for i in 17:
@@ -257,7 +277,7 @@ func _draw() -> void:
 		cord.append(ring.lerp(hook, t) + Vector2.DOWN * t * (1 - t) * (31 if _sailing else 64))
 	draw_polyline(cord, Color("412928"), 4.6, true)
 	draw_polyline(cord, Color("ffbf5f"), 2.3, true)
-	if _sailing:
+	if _sailing or _tied:
 		return
 	var foot := _knot + Vector2.DOWN * 42
 	draw_line(foot, _knot + Vector2.UP * 6, Color("824326"), 7, true)

@@ -8,6 +8,10 @@ const Wash := preload("res://scripts/effects/ReflectedLight.gd")
 const Land := preload("res://scripts/patrol/Relief.gd")
 const Gifts := preload("res://scripts/patrol/ParcelGifts.gd")
 const Story := preload("res://scripts/patrol/TrailMotif.gd")
+const Duet := preload("res://scripts/patrol/GongEcho.gd")
+const ROOMS := ["hearth_bend", "undertone", "empty_cage"]
+const RIDE := "按住踏星"
+const CUT := "敲锣踏星"
 # Projection, first two stars, ordinary bank, restored star, high bank.
 const CHARTS := {
 	"return_glow": [Chart.STAG, Vector2(10645,797), Vector2(11144,705), Vector2(11655,652),
@@ -35,8 +39,9 @@ var _flash := Vector2.ZERO
 var _heat := 0.0
 var _last_star := 0
 var _trail := PackedVector2Array()
-var _wait := 0.0
-var _hinted := false
+var _disc: Sprite2D
+var _shade: Duet.Shade
+var _echoing := false
 
 
 static func lay(room: Dictionary) -> void:
@@ -71,6 +76,11 @@ func _align(bed: PackedVector2Array, center: Vector2) -> void:
 	add_child(_chart)
 	_chart.project(_plan[0], base, center, _side, 416 if _plan[0] == Chart.STAG else 441)
 	_seen = Story.recalled(_plan[0])
+	if GameManager.has_story_flag(Duet.mark(ROOMS[_plan[0]])):
+		_disc = Duet.Horn.disc(self, 46)
+		_disc.position = base + Vector2(-7 * _side, -45)
+		_shade = Duet.Shade.new()
+		add_child(_shade)
 
 
 func _restored() -> bool:
@@ -84,12 +94,13 @@ func _physics_process(dt: float) -> void:
 	var lead: Vector2 = _plan[1]
 	var dx := (foot.x - lead.x) * _side
 	visible = dx > -1240 and dx < 3150 and absf(foot.y - lead.y) < 1330
-	var moved := foot.distance_squared_to(_last) > 155 * 155
+	var live: bool = _rider.can_link_trail_action(_last, foot, 155)
 	_last = foot
-	if not visible or moved or not _rider.can_take_trail_action():
+	if not visible or not live:
 		_reset()
 		_away = 0
-		_wait = 0
+		if _shade:
+			_shade.clear()
 		return
 
 	_clock = fposmod(_clock + dt, 100)
@@ -102,14 +113,21 @@ func _physics_process(dt: float) -> void:
 		_rider.ease_descent(604)
 	if _step == 0:
 		_bonus = _restored()
-		if not _hinted and TrailOptions.values.input_hints:
-			_guide(dt, foot, lead)
-	var jump := Input.is_action_pressed("jump")
+		_guide(foot, dx)
+		_take_echo(foot, lead)
 	var against := Input.get_axis("move_left", "move_right") * _side < -0.4
+	if _echoing and (against or _rider._brake_held):
+		_echoing = false
+		_step = 3
+	var jump := Input.is_action_pressed("jump") or _echoing
+	if _shade:
+		_shade.trace(_rider, dt, 0.46, 0.66 if _echoing else 0.0)
 	if _step == 0 and _away <= 0 and jump and not against and not _rider.is_on_floor():
 		var offset := foot - lead
 		if _rider.velocity.y < 120 and _rider.velocity.x * _side > -35 and absf(offset.x) < 103 \
 				and absf(offset.y) < 42:
+			if not _echoing:
+				get_parent().world.lesson.learned(RIDE)
 			_bound(1, 2, foot, dt)
 	elif _step > 0 and _step < 3:
 		if not jump or against:
@@ -129,25 +147,51 @@ func _physics_process(dt: float) -> void:
 			_trail.remove_at(0)
 	_move = move_toward(_move, 1.0 if _away > 0 else 0.0, dt * 4)
 	var nearby := 1.0 - smoothstep(122, 669, absf(dx))
-	_chart.develop(dt, maxf(_move, nearby * (1.0 if _bonus else 0.8)))
+	_chart.develop(dt, maxf(_move, nearby * (1.0 if _bonus else 0.8)), foot + Vector2.UP * 28)
 	queue_redraw()
 
 
-func _guide(dt: float, foot: Vector2, lead: Vector2) -> void:
-	if not _rider.is_on_floor() or absf(_rider.velocity.x) > 42 or absf(foot.x - lead.x) > 155 \
-			or foot.y < lead.y or foot.y > lead.y + 183:
-		_wait = 0
+# The instrument for each animal takes the matching disc from the foundry.
+# A downhill cut can call the image even without a held jump. Memories
+# and equipped gifts still decide whether the third star is in the sky.
+func _guide(foot: Vector2, dx: float) -> void:
+	if not _rider.is_on_floor() or dx < -510 or dx > 74:
 		return
-	_wait += dt
-	if _wait < 0.9:
+	if absf(foot.y - Land.foot(get_parent().ground, foot.x).y) > 13:
 		return
-	var hud: Node = get_parent().world.get_node_or_null("HUD")
-	if hud:
-		hud.show_echo("踏星　按住跳跃，沿星光跃上高台。" if _bonus else "踏星　按住跳跃，越过两颗星。")
-	_hinted = true
+	var forward := _rider.velocity.x * _side
+	if dx < -110 and forward <= 15:
+		return
+	var lesson = get_parent().world.lesson
+	if _disc and not lesson.knows(CUT) and forward > 65.0:
+		if dx < -116:
+			lesson.suggest(self, "attack", CUT)
+	elif dx >= -387 and forward > -35:
+		lesson.suggest(self, "jump", RIDE)
+
+
+func _take_echo(foot: Vector2, lead: Vector2) -> void:
+	if not _disc or not _rider.is_on_floor() or _rider._brake_held:
+		return
+	if _rider.velocity.x * _side < 65 or _rider._strike_facing != _side:
+		return
+	var dx := (_disc.position.x - foot.x) * _side
+	if dx < -11 or dx > 140 or absf(foot.y - Land.foot(get_parent().ground, foot.x).y) > 12:
+		return
+	if not Duet.Blade.cut_reaches(_rider, _disc.global_position, Vector2(19, 20)):
+		return
+	_echoing = true
+	get_parent().world.lesson.learned(CUT)
+	# The first step must still intersect the star. Leave a clear gap
+	# above the moving nose of the skis as they pass over the lens.
+	var span := maxf(0.39, absf(lead.x - foot.x) / 521.0)
+	_rider.launch_from_sling((lead - foot) / span + Vector2.UP * _rider.gravity * span * 0.5)
+	SoundManager.play_home_bell(false)
 
 
 func _reset() -> void:
+	_last_star = 0
+	_echoing = false
 	_step = 0
 	_trail.clear()
 

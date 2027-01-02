@@ -16,6 +16,13 @@ func _ready() -> void:
 	unlock_flag = connection.lock
 	missing_part = connection.get("hint", "另一端还拴着。")
 	passage_verb = "滑降" if connection.has("downhill") else "穿过"
+	if connection.has("lamp") or connection.has("lantern"):
+		approach_name = connection.name
+		passage_verb = "去" + connection.name if connection.target != "east" else "出山"
+		left_reach = 132.0
+		right_reach = 132.0
+	if connection.has("spur") and not connection.deep and circuit.encounter_chapter <= 3:
+		passage_verb = ("回到" if connection.returning else "岔路 · ") + connection.name
 	if connection.has("vent"):
 		passage_verb = "折返" if connection.returning else connection.vent
 	elif connection.has("skylight"):
@@ -70,6 +77,8 @@ func _ready() -> void:
 
 
 func _make_mouth() -> TrailProp:
+	if connection.has("lamp") or connection.has("lantern"):
+		return Wayside.new()
 	if connection.has("skylight") or connection.has("facade") or connection.has("spur"):
 		return Wayside.new()
 	if connection.has("coach") or connection.has("chute"):
@@ -116,14 +125,36 @@ func _refresh() -> void:
 			create_tween().tween_property(arch, "modulate", day, 0.45)
 
 
+func guide_rider(toward: bool) -> void:
+	mouth.guide_rider(toward)
+	if locked():
+		prompt_label.text = "查看封门"
+	elif mouth.leads_uphill or connection.target == "east":
+		prompt_label.text = passage_verb
+	elif connection.target == circuit.arrived_from or connection.returning:
+		prompt_label.text = "返回" + connection.name
+	else:
+		prompt_label.text = "岔路 · " + connection.name
+
+
+func calls_ahead() -> bool:
+	return super.calls_ahead() and mouth is Wayside and mouth.leads_uphill
+
+
 func can_focus() -> bool:
-	return visible and not ((fixture or connection.has("skylight")) and locked()) and super.can_focus()
+	# Steps on a service return can be closer than the height of a door.
+	# Keep the full reach along a slope, never through the sill above it.
+	return visible and not ((fixture or connection.has("skylight")) and locked()) \
+			and super.can_focus() and Lane.share_lane(rider, self, Vector2.UP * 18)
 
 
 func use_focused() -> void:
 	if not can_focus():
 		return
 	if locked():
+		if connection.has("lamp"):
+			read_aloud(rider, "往" + connection.name, missing_part)
+			return
 		InteractionFocus.observe(self, missing_part)
 		return
 	circuit.depart(self)

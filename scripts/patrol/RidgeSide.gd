@@ -15,6 +15,7 @@ const District := preload("res://scripts/patrol/SnowDistricts.gd")
 const Wake := preload("res://scripts/patrol/TrailWake.gd")
 const Depth := preload("res://scripts/patrol/PassDepth.gd")
 const Brass := preload("res://scripts/systems/ChoirBrass.gd")
+const Duet := preload("res://scripts/patrol/GongEcho.gd")
 const Goods := preload("res://scripts/patrol/SideGoods.gd")
 
 var route: Dictionary
@@ -23,11 +24,13 @@ var marks := {}
 var gates := {}
 var actors := {}
 var activities: Array[Dictionary] = []
+var arch_mills: Array[Wake] = []
 var carriages: Dictionary = {}
 var lamps: Array[Node2D] = []
 var dispatch: Sprite2D
 var dispatch_flag: Sprite2D
-var freight_velocity := 0.0
+const Harness := preload("res://scripts/patrol/MailHarness.gd")
+var harness: Harness
 var loading_bay := 0.0
 
 
@@ -52,7 +55,9 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	position = view.position
 	rider = world.get_node("Player")
 	world.add_child(self)
-	rider.snow_contact.set_shelves(Land.tiers(route), global_transform)
+	# Drop the old room. PlatePass registers each fixed deck as it
+	# installs its collider, once, including the original high road.
+	rider.snow_contact.set_shelves([], global_transform)
 	sky = Sprite2D.new()
 	if route.category == Book.DESCENT:
 		sky.texture = Prints.return_view(book.chapter)
@@ -80,6 +85,25 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		if route.id in ["two_meridians", "sky_stair", "ebb_chime", "spout_run"]:
 			# Push the distant rings and sails behind their working counterparts.
 			sky.modulate = Color("#91a6c9")
+	if route.id == "fir_line":
+		# Keep the painted mail cable clear of the foreground letter box.
+		sky_focus = Vector2(0.0, 0.38)
+	if route.id == "white_mail":
+		sky_margin = Vector2(420, 94)
+		sky_focus = Vector2(-0.13, -0.28)
+		sky.modulate = Color("#c9d2da")
+	elif route.id == "loop_pool":
+		sky_margin = Vector2(320, 119)
+		sky_focus = Vector2(0.18, -0.035)
+		sky.modulate = Color("#b7d7ec")
+	if route.id == "lantern_tarn":
+		# Keep the lantern's feet and lake edge above the near bank.
+		sky_margin = Vector2(360, 176)
+		sky_focus = Vector2(-0.072, 0.386)
+	elif route.id == "night_green":
+		sky_margin = Vector2(596, 153)
+		sky_focus = Vector2(-0.53, 0.03)
+		sky.modulate = Color("#9ab3cb")
 	if route.id == "morning_glass":
 		# Give the golden stars a patch of dawn above the snow. The
 		# previous peak sat squarely behind the point of focus.
@@ -88,6 +112,9 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	elif route.id == "evening_glass":
 		sky_margin = Vector2(300, 123)
 		sky_focus = Vector2(-0.19, -0.17)
+	if route.id == "weather_tower":
+		sky_margin = Vector2(480, 135)
+		sky.modulate = Color("#bed0e3")
 	if route.id == "blue_rise":
 		# Keep the distant blue streamer clear of the takeoff pennant.
 		sky_focus = Vector2(0.404, 0.19)
@@ -95,6 +122,11 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		sky_focus = Vector2(-0.372, 0)
 	elif route.id == "crossing_ears":
 		sky_focus = Vector2(-0.26, -0.12)
+	if route.id == "ring_seat":
+		sky_margin = Vector2(420, 142)
+	if route.id == "return_glow":
+		sky_margin = Vector2(240, 36)
+		sky.modulate = Color("#d6dcf3")
 	if route.id == "wane_dock":
 		# Keep the crescent above the hinge, clear of the upper crop.
 		sky_focus = Vector2(0, -0.094)
@@ -220,7 +252,8 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 			_buttress(port)
 		var gate := Door.instantiate()
 		gate.set_script(Gate)
-		gate.name = "Door_" + port.target
+		var entrance: String = port.get("lamp", port.target)
+		gate.name = "Door_" + entrance
 		gate.position = port.place
 		gate.rider = rider
 		gate.connection = port
@@ -229,10 +262,12 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 			gate.connection.homeward = port.target == "drift_quiet"
 		gate.circuit = world
 		add_child(gate)
-		gates[port.target] = gate
+		gates[entrance] = gate
 		preload("res://scripts/patrol/SpineWeave.gd").standard(self, gate)
 		if (book.chapter in [1, 2] and route.category == Book.MAIN) or (book.chapter == 3 and not port.has("instrument")):
 			preload("res://scripts/patrol/PostBuffer.gd").at_door(self, gate)
+		elif book.chapter <= 3:
+			preload("res://scripts/patrol/PostBuffer.gd").at_edge(self, gate)
 	if route.has("switchback"):
 		preload("res://scripts/patrol/FoldedPass.gd").fit(self)
 		Land.outcrop(self)
@@ -245,7 +280,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 			Timber.yard(self, ground, feature.place.x - 176, Timber.COUNTER, 201)
 			loading_bay = book.right(route) - 239.0
 			if GameManager.has_story_flag(feature.flag):
-				_park_sled()
+				_restore_sled(feature.place)
 			elif GameManager.has_story_flag(feature.needs):
 				_tie_standard(marks[feature.flag].main)
 	preload("res://scripts/patrol/ReturnLantern.gd").mount(self)
@@ -259,6 +294,8 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 		var relay := preload("res://scripts/patrol/MailRelay.gd").new()
 		relay.name = "MailRelay"
 		add_child(relay)
+		if route.id == "white_mail":
+			preload("res://scripts/patrol/FirstDelivery.gd").install(self, relay)
 	if route.has("weir") and not GameManager.has_story_flag(route.weir.flag):
 		preload("res://scripts/patrol/PostBuffer.gd").new().fit(
 				self, route.weir.seat, route.weir.get("side", 1.0), route.weir.flag)
@@ -276,6 +313,7 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 					attach_load(task)
 	Depth.dress(self, rider, route, book.chapter, activities, _under_cover())
 	District.dress(self, cutaway.material)
+	preload("res://scripts/patrol/SluiceReturn.gd").fit(self)
 	preload("res://scripts/patrol/SideContours.gd").dress(self)
 	preload("res://scripts/patrol/IceRead.gd").dress(self)
 	if route.id == "blue_log":
@@ -287,22 +325,57 @@ func build(parent: Node2D, travel: Book, record: Dictionary) -> void:
 	# Keep the launch from the long wooden floor below it clear.
 	if route.id == "pine_cellar":
 		Patch.place(self, rider, route.exposure.runs[1], 7800, 234, Patch.POWDER, true)
+		preload("res://scripts/patrol/DoubleExposure.gd").new().mount(self)
 	preload("res://scripts/patrol/Afterlight.gd").install(self)
 	_process(0.0)
 
 
-# The lower drift is already fitted. Give the existing high spans a payoff
-# without adding a stop, changing the race timing or recording a moon song.
+# Keep background mills, cables and hanging cloth clear of the working bar.
+const LOOM_VIEWS := {
+	"fray_cliff": Vector2(-0.30, -0.174), "red_card": Vector2(0.14, 0.14),
+	"wind_mill": Vector2(0.10, -0.14), "dyer_hall": Vector2(-0.28, -0.14),
+}
+
+
+# Move distant ladles and bells out of the working line on approach.
+# Keep the wider shaft visible on either side.
+const MECHANISM_VIEWS := {
+	"weather_tower": [16575, Vector2(-0.44, -0.28)],
+	"canvas_gully": [15275, Vector2(0.46, -0.18)],
+	"singing_roof": [8975, Vector2(-0.53, 0.19)],
+	"wake_arch": [6875, Vector2(0.52, -0.18)],
+	"cup_ring": [17050, Vector2(-0.45, -0.18)],
+	"gear_fall": [11120, Vector2(0.43, 0.04)],
+	"ladle_yard": [11250, Vector2(-0.45, -0.18)],
+	"last_cart": [10300, Vector2(-0.44, -0.14)],
+	"stop_box": [15780, Vector2(-0.39, -0.14)],
+	"empty_cage": [14050, Vector2(0.36, 0.04)],
+}
+
+
 func _focus_at(x: float) -> Vector2:
-	if route.id == "return_glow":
-		# Leave a field of stars behind the top of the paper moon.
-		var crossing := smoothstep(11540, 14280, x) * (1.0 - smoothstep(14740, 17370, x))
-		return sky_focus + Vector2(-0.21, 0.09) * crossing
+	if MECHANISM_VIEWS.has(route.id):
+		var focus: Array = MECHANISM_VIEWS[route.id]
+		return sky_focus + focus[1] * (1.0 - smoothstep(810.0, 5360.0, absf(x - focus[0])))
+	if LOOM_VIEWS.has(route.id):
+		var hub: float = preload("res://scripts/patrol/SilkSwing.gd").RIGS[route.id]
+		var bay := 1.0 - smoothstep(720.0, 4150.0, absf(x - hub))
+		return sky_focus + LOOM_VIEWS[route.id] * bay
+	if route.id == "fir_line":
+		# Keep the distant telegraph wire low under the red hanging strap.
+		var underpass := smoothstep(9570, 11010, x) * (1.0 - smoothstep(11880, 13620, x))
+		return sky_focus + Vector2(-0.09, -0.21) * underpass
+	if route.id == "ring_seat":
+		# Keep the locomotive clear of the telescope while on the trestle.
+		var crossing := smoothstep(6730, 11400, x) * (1.0 - smoothstep(14925, 20460, x))
+		return sky_focus + Vector2(-0.45, -0.12) * crossing
 	if route.id == "sun_tapper":
 		return sky_focus + Vector2.RIGHT * 0.61 * smoothstep(14070.0, 16250.0, x)
 	return sky_focus
 
 
+# The lower drift is already fitted. Give the existing high spans a payoff
+# without adding a stop, changing the race timing or recording a moon song.
 func _dress_upper_span() -> void:
 	if not route.has("high_span"):
 		return
@@ -342,6 +415,10 @@ func _dress_upper_span() -> void:
 
 
 func _build_sill(deck: Dictionary) -> void:
+	if deck.has("shade"):
+		var rim := _shelf("Lampshade", Array(deck.surface), deck.min_margin)
+		shelves[-1] = Snow.cornice(rim, 44, 15)
+		return
 	if deck.get("silk", false) or deck.has("bough"):
 		# Both materials have thin snow, but the tips of a bough narrow
 		# to a twig. Keep the full top profile for headroom and the map.
@@ -353,7 +430,8 @@ func _build_sill(deck: Dictionary) -> void:
 			hem.append(line[i] + Vector2.DOWN * depth)
 		shelves[-1] = hem
 		return
-	var rail := _rail("Sill", Array(deck.surface), deck.tile, BAY_WIDTH, deck.get("min_margin", 1.0))
+	var split := preload("res://scripts/patrol/SilkSwing.gd").bay_width(route.id, deck.surface, BAY_WIDTH)
+	var rail := _rail("Sill", Array(deck.surface), deck.tile, split, deck.get("min_margin", 1.0))
 	if route.id == "fir_line" or deck.has("fast") or deck.has("fold"):
 		shelves[-1] = Snow.cornice(rail, 245.0, 72.0)
 	Snow.trim_overhang(shelves[-1], rail, ground)
@@ -383,9 +461,10 @@ func _fast_line(run: Dictionary) -> void:
 		_takeoff(ground, launch - 40, 1.0)
 		if run.banks.size() > 1:
 			# Feed both lips of the arch, never a skier in the shelter below.
-			Wake.fit(self, rider, first, first[-1].x - 325.0, Wake.MILL, 1.0)
+			const STEP := preload("res://scripts/patrol/HighLines.gd").MILL_OFFSET
+			arch_mills.append(Wake.fit(self, rider, first, first[-1].x - STEP, Wake.MILL, 1.0))
 			var last: PackedVector2Array = run.banks.back()
-			Wake.fit(self, rider, last, last[0].x + 325.0, Wake.MILL, -1.0)
+			arch_mills.append(Wake.fit(self, rider, last, last[0].x + STEP, Wake.MILL, -1.0))
 	else:
 		# The high road can start in the very first bend. Keep a snow
 		# apron at its entrance, including the downhill return to the door.
@@ -507,7 +586,7 @@ func _under_cover() -> bool:
 		return route.id in ["pine_cellar", "kerf", "lantern_room", "mail_pit", "sap_kiln",
 			"red_intake", "bore_round", "steam_house", "red_platform", "turn_apron", "bell_cap", "racer_gate"]
 	return route.has("assignment") and route.sky in ["back_mountain_galleries.webp", "summit_workshops.png",
-			"spillway_sails.webp", "mountain_wells.webp", "first_vault.webp", "homeward_pairs.webp"]
+			"earthshine_cloister.png", "spillway_sails.webp", "mountain_wells.webp", "first_vault.webp", "homeward_pairs.webp"]
 
 
 func _buttress(port: Dictionary) -> void:
@@ -685,6 +764,7 @@ func _patrol_cleared(item: Dictionary, actor: Node2D) -> void:
 # Carry that same flag through the short drop off the repair stands.
 func _tie_standard(cart: Sprite2D) -> void:
 	dispatch_flag.reparent(cart, false)
+	dispatch_flag.material.set_shader_parameter("cool_ribbon", false)
 	dispatch_flag.scale = Vector2(0.66, 1.0) * (125.0 / dispatch_flag.texture.get_height()) / cart.scale
 	dispatch_flag.position = Vector2(-176, cart.get_rect().position.y + 214)
 	dispatch_flag.show_behind_parent = true
@@ -700,29 +780,57 @@ func release_sled(at: Vector2) -> void:
 	var settle := dispatch.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	settle.tween_property(dispatch, "offset:y", -Timber.RUNNING.size.y * 0.5, 0.17)
 	settle.parallel().tween_property(dispatch_flag, "position:y", 214.0 - Timber.RUNNING.size.y, 0.17)
-	freight_velocity = 86.0
+	_hook_sled()
 	SoundManager.play_home_bell(false)
 
 
-func _park_sled() -> void:
+func _hook_sled() -> void:
+	harness = Harness.new()
+	harness.attach(self, dispatch)
+
+
+func _restore_sled(bench: Vector2) -> void:
+	if GameManager.has_story_flag("post_sled_on_pass"):
+		# The skier left through the mail gate. The flag and the sleigh
+		# are on the other side until the handover, even on a return.
+		dispatch_flag.hide()
+		return
+	# A crossing and the next camp share the same save. In older slots the
+	# two next stops can already be known, even without the handover flag.
+	if GameManager.has_story_flag("post_sled_delivered") or GameManager.has_story_flag("forest_post_passed") \
+			or GameManager.is_room_discovered(world.scene_file_path, "post_incline") \
+			or GameManager.is_room_discovered(world.scene_file_path, "white_mail"):
+		_park_sled()
+		return
+	var boot := to_local(rider.global_position)
+	var x := clampf(bench.x, boot.x - Harness.REACH, boot.x + Harness.REACH)
+	_seat_sled(x)
+	_hook_sled()
+
+
+func _seat_sled(x: float) -> void:
+	x = clampf(x, 138.0, loading_bay)
 	if not is_instance_valid(dispatch):
 		dispatch = Timber.mail_sled(self, Vector2.ZERO, false)
 		_tie_standard(dispatch)
-	freight_velocity = 0.0
-	dispatch.position = _foot(ground, loading_bay) + Vector2.DOWN * 3
-	dispatch.rotation = _pitch(loading_bay, 52)
+	dispatch.position = _foot(ground, x) + Vector2.DOWN * 3
+	dispatch.rotation = _pitch(x, 52)
+
+
+func _park_sled() -> void:
+	if is_instance_valid(harness):
+		harness.hide()
+		harness.queue_free()
+		harness = null
+	_seat_sled(loading_bay)
 
 
 func _roll_sled(dt: float) -> void:
-	var gap := loading_bay - dispatch.position.x
-	var goal := minf(618.0, sqrt(maxf(0.0, 1000.0 * gap)))
-	freight_velocity = move_toward(freight_velocity, goal, (325.0 if goal > freight_velocity else 500.0) * dt)
-	var x := dispatch.position.x + freight_velocity * dt
-	if x >= loading_bay or gap < 0.5:
-		_park_sled()
-		return
-	dispatch.position = _foot(ground, x) + Vector2.DOWN * 3
-	dispatch.rotation = _pitch(x, 52)
+	var here := to_local(rider.global_position)
+	var distance := harness.follow(dispatch, here, dt)
+	_seat_sled(dispatch.position.x + distance)
+	harness.trace_snow(dispatch, dt, distance)
+	harness.update_rope(dispatch, here)
 
 
 func _trail_bell(at: Vector2) -> Dictionary:
@@ -811,6 +919,10 @@ func _paint_bend(i: int) -> void:
 			activities.append({"kind": "chock", "pos": mid, "obj": lever})
 		Book.TORCH:
 			var posts := [book.course_mark(route, i, 0.29), book.course_mark(route, i, 0.76)]
+			# The warm-rail lamps mark the takeoffs. Keep the second
+			# lantern out of the camera's viewing window.
+			if route.id == "moon_eye":
+				posts = [_foot(ground, 5230), _foot(ground, 7730)]
 			for at: Vector2 in posts:
 				var lantern := _lantern(at.x, 141)
 				lamps.append(lantern)
@@ -971,6 +1083,10 @@ func _pitch(x: float, radius := 24.0) -> float:
 	return (_foot(ground, x + radius) - _foot(ground, x - radius)).angle()
 
 
+func _near_light(x: float) -> bool:
+	return book.chapter == 1 and preload("res://scripts/patrol/LanternFlight.gd").near_cord(route.id, x)
+
+
 func _decorate(index: int) -> void:
 	var section: Dictionary = route.sections[index]
 	var x: float = section.start
@@ -987,17 +1103,20 @@ func _decorate(index: int) -> void:
 	elif book.chapter == 1 and route.id in ["timber_cut", "saw_bridge", "sled_shop"] and index % 3 == 0:
 		Timber.yard(self, ground, x, Timber.LOGS, 114)
 	elif book.chapter == 1:
-		var pines := Timber.plant(
-			self, Timber.COPSE if shape % 2 else Timber.PINE, location + Vector2.DOWN * 40, height, -7
-		)
-		pines.flip_h = section.west
-		pines.modulate = Color("#a0b6cb")
+		if not _near_light(x):
+			var pines := Timber.plant(
+				self, Timber.COPSE if shape % 2 else Timber.PINE, location + Vector2.DOWN * 40, height, -7
+			)
+			pines.flip_h = section.west
+			pines.modulate = Color("#a0b6cb")
 	elif book.chapter == 3:
 		# Leave sight lines to the sails. Only a stone shoulder marks a
 		# change of height; the glacier's blue spires belong across the pass.
 		if section.has("bridge") or section.has("rise") or section.has("steps"):
 			Slate.bed(self, ground, x, Slate.RUIN, 238, section.west)
 	elif book.chapter == 5:
+		if route.has("whistle") and absf(route.whistle.x - x) < 360:
+			return
 		var cell: Rect2 = [Slate.NEEDLE, Slate.STRATA, Slate.RUIN, Slate.STRATA][(index + shape) % 4]
 		Slate.bed(self, ground, x, cell, 148 + shape % 5 * 27, section.west)
 	elif book.chapter == 4:
@@ -1015,7 +1134,10 @@ func _decorate(index: int) -> void:
 				_:
 					cell = Slate.COLUMN if section.west else Slate.ICE
 		var breadth := 160 + shape % 5 * 21 if cell == Slate.ICE else 222 + shape % 5 * 24
-		Slate.bed(self, ground, x, cell, breadth, section.west)
+		# Leave the suspended car against the light. The dark ice tower on
+		# this section used to sit exactly halfway across its rails.
+		var crag_x := x - 1575 if route.id == "bent_pipe" and absf(x - 20475) < 20 else x
+		Slate.bed(self, ground, crag_x, cell, breadth, section.west)
 	elif section.has("rise") or section.has("bridge") or index == 0:
 		var crag := Art.place(
 			self,
@@ -1030,12 +1152,13 @@ func _decorate(index: int) -> void:
 	var shelf := x + 185
 	if book.chapter not in [2, 3] and shape % 4 == 0 and not activities.any(func(a): return absf(a.pos.x - shelf) < 260) \
 			and not (route.ports + route.stops).any(func(s): return absf(s.place.x - shelf) < 230):
-		_lantern(shelf, 124)
+		if not Duet.near_stand(route.id, shelf) and not _near_light(shelf):
+			_lantern(shelf, 124)
 	if book.chapter in [2, 3] or section.has("steps") or section.has("bridge") or section.has("lower"):
 		return
 	for u: float in [0.19, 0.68] if shape % 2 == 0 else [0.34, 0.81]:
 		var at := book.base(route, index, u)
-		if _headroom(at, 84.0) < 160.0:
+		if _headroom(at, 84.0) < 160.0 or _near_light(at.x):
 			continue
 		if activities.any(func(item): return absf(item.pos.x - at.x) < 196):
 			continue
@@ -1094,7 +1217,7 @@ func _stamp(post: Dictionary) -> void:
 func _physics_process(dt: float) -> void:
 	if not is_instance_valid(rider) or rider.is_traversing_depth() or rider._is_dead:
 		return
-	if freight_velocity > 0.0 and is_instance_valid(dispatch):
+	if is_instance_valid(harness) and is_instance_valid(dispatch):
 		_roll_sled(dt)
 	var here := to_local(rider.global_position)
 	if route.has("switchback"):

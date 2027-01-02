@@ -5,6 +5,13 @@ var _elapsed := 0.0
 var _tried := {}
 @onready var _bench := get_parent().get_node_or_null("LogBench") as Node2D
 
+func _ready() -> void:
+	super._ready()
+	var atlas := get_parent().get_node_or_null("HUD/Minimap/FullMap") as FullMap
+	if atlas:
+		atlas.map_opened.connect(func(): _tried.map = true)
+
+
 func _process(delta: float) -> void:
 	if SceneManager.is_world_input_blocked():
 		return
@@ -30,6 +37,8 @@ func _lesson(at: Vector2) -> String:
 			return "attack"
 		if at.x > 270 and at.x < 579 and not _tried.has("jump") and absf(rider.velocity.x) < 165:
 			return "jump"
+		if at.x >= 583 and at.y > 694 and not _tried.has("map"):
+			return "open_map"
 		return ""
 	# Leave time to recognise the key before the near edge of the woodpile.
 	var takeoff := minf(-85.0, _bench.position.x - 0.9 * rider.velocity.x)
@@ -39,4 +48,6 @@ func _lesson(at: Vector2) -> String:
 		return "jump"
 	if at.x >= 630 and at.x <= 831 and at.y < 515 and not GameManager.has_story_flag("first_village_chime"):
 		return "attack"
+	if at.x >= 665 and not _tried.has("map"):
+		return "open_map"
 	return ""

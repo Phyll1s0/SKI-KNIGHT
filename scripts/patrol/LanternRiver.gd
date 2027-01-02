@@ -75,7 +75,8 @@ func _put_out(wing) -> void:
 	_tops = Floor.mount(self, wing.route.ribbons)
 	_home = GameManager.has_story_flag(WIN)
 	for i in 3:
-		_awake.append(GameManager.has_story_flag(Village.HOME[i]))
+		var earlier := GameManager.has_story_flag(preload("res://scripts/patrol/LampFerry.gd").FLAGS[i])
+		_awake.append(earlier or GameManager.has_story_flag(Village.HOME[i]))
 		var at := Land.foot(wing.ground, HOOKS[i])
 		var roots := PackedVector2Array([at])
 		if i == 1:

@@ -2,6 +2,7 @@ extends Node2D
 
 # One set of lamps travels from the ridge to the three signal flags. The
 # plate belongs to the lamp, so the address doesn't change in flight.
+const Calf := preload("res://scripts/effects/StarWhale.gd")
 const Lamp := preload("res://scripts/effects/DoorLight.gd")
 const Bird := preload("res://scripts/effects/WellMirror.gd")
 const Tray := preload("res://scripts/effects/WorkshopTray.gd")
@@ -17,6 +18,11 @@ const HOOK := Rect2(1372, 2, 344, 682)
 const PIN := Rect2(1781, 27, 390, 685)
 const SCENES := [POST, HAMLET, CABIN]
 const BLUE := Color("#7ce6ff")
+const FLIGHT := [
+	[Calf.COAST, Vector2(0.385, 0.385), Vector2(51, -112)],
+	[Calf.SURGE, Vector2(-0.352, 0.352), Vector2(-42, -109)],
+	[Calf.BREACH, Vector2(0.404, 0.404), Vector2(48, -129)]
+]
 const HEIGHT := 88.0
 const CENTER := Vector2(0, 36)
 const STOP := Vector2(92, -94)
@@ -40,6 +46,10 @@ var _home := 0.0
 var _onboard := false
 var _free := false
 var _bearer: Sprite2D
+var _calf: Calf
+var _berth: Vector2
+var _transit := 0.0
+var _reach := 0.0
 var pick: Vector2
 
 
@@ -100,12 +110,53 @@ func _mirage() -> void:
 	_window.material = _film
 
 
+# There is only one numbered lamp. A calf carries a missed one down
+# the mountain, then waits just uphill of the matching post. On the
+# way back the hook is still usable, even with the original goggles.
+func lend_fin(ground: PackedVector2Array) -> void:
+	if _onboard:
+		return
+	_calf = Calf.new()
+	_calf.scale = FLIGHT[_id][1]
+	add_child(_calf)
+	_berth = Land.foot(ground, _gate.x - 429) + Vector2.UP * 168.0 - CENTER
+
+
+func _carry(foot: Vector2, center: Vector2, swing: float, dt: float) -> Vector2:
+	_transit = smoothstep(_link.x + 693, _berth.x - 718, foot.x)
+	var bank := _berth + Vector2(32 * sin(_clock * 2.0), 11 * swing)
+	# The calf can rise with a jump on the steep final bend. Its
+	# lowest pass still clears a skier coasting underneath it.
+	var lift := clampf(bank.y + CENTER.y - (foot.y - 54), 0.0, 158.0)
+	lift *= 1.0 - smoothstep(146, 375, absf(foot.x - bank.x))
+	_reach = move_toward(_reach, lift, 568 * dt)
+	bank.y -= _reach
+	var sky := center.lerp(bank, _transit)
+	sky.y -= sin(PI * _transit) * 682
+	_calf.visible = _transit > 0
+	if _calf.visible:
+		_calf.modulate.a = smoothstep(0.0, 0.17, _transit)
+		_calf.position = sky + FLIGHT[_id][2]
+		_calf.swim(_clock, 0.065 * swing, FLIGHT[_id][0])
+	return sky
+
+
+func returned() -> bool:
+	return _transit >= 1.0 and not _onboard
+
+
 func rest_y() -> float:
 	return _link.y + CENTER.y
 
 
 func take() -> void:
 	_unhook = _lantern.position
+	if _calf and _calf.visible:
+		var lift := create_tween().set_parallel()
+		var exit := Vector2(267 * signf(_calf.scale.x), -172)
+		lift.tween_property(_calf, "position", _calf.position + exit, 0.72)
+		lift.tween_property(_calf, "modulate:a", 0, 0.72).set_trans(Tween.TRANS_QUAD)
+	_transit = 0.0
 	_onboard = true
 	_chase = 0.0
 
@@ -143,6 +194,8 @@ func ride(dt: float, foot: Vector2, side: int, seat: int, tug: float) -> void:
 		center.y -= 96 * sin(PI * _home)
 		_lantern.rotation = (1.0 - _home) * 0.76 * swing
 		_lit = move_toward(_lit, 1.0, dt * 2.2)
+	if _calf and not _onboard:
+		center = _carry(foot, center, swing, dt)
 	_sign.visible = not _on or _home < 0.75
 	_sign.modulate = Color("#b8eafa") if not _onboard else Color.WHITE
 	pick = center + CENTER.rotated(_lantern.rotation)
@@ -150,7 +203,7 @@ func ride(dt: float, foot: Vector2, side: int, seat: int, tug: float) -> void:
 	_lantern.scale = Vector2.ONE * (1.0 if not _onboard or _on else 0.81)
 	_lantern.light(1.0 + 0.2 * swing if not _onboard or _on else 0.82)
 	if _bearer:
-		_bearer.visible = not _on
+		_bearer.visible = not _on and _transit <= 0.0
 		_bearer.position = center + Vector2(0, -14 if _onboard else -44.0 + swing * 12)
 		_bearer.flip_h = side < 0
 		_bearer.rotation = 0.17 * swing
@@ -162,7 +215,9 @@ func ride(dt: float, foot: Vector2, side: int, seat: int, tug: float) -> void:
 
 
 func _draw() -> void:
-	if not _onboard and _swing > 0:
+	if not _onboard and _transit > 0:
+		draw_line(_lantern.position, _lantern.position + Vector2.UP * 52, Lamp.GILT, 2.1, true)
+	elif not _onboard and _swing > 0:
 		draw_line(_link, _lantern.position, Lamp.GILT, 2.1, true)
 	var source := _gate + STOP
 	var light := BLUE.lerp(Lamp.FIRE, _lit)

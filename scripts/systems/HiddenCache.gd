@@ -102,14 +102,15 @@ func _catch_released(key: String, _value: bool) -> void:
 func _sealed() -> bool:
 	return Relics.SEALS.has(_resolved_cache_id) and not GameManager.has_story_flag(Relics.SEALS[_resolved_cache_id][0])
 
-func _open_cache() -> void:
+func _open_cache(by_hand := false) -> void:
 	if _opened:
 		return
-	if _sealed():
-		var seal: Array = Relics.SEALS[_resolved_cache_id]
-		InteractionFocus.observe(self, seal[1], seal[2])
+	if _sealed() and not by_hand:
+		var skier := SceneManager.current_rider()
+		preload("res://scripts/systems/WorkingClasp.gd").start(self, skier, interaction_radius, _open_cache.bind(true))
 		return
 	_opened = true
+	approach_name = ""
 	GameManager.set_story_flag(_resolved_cache_id, true)
 	if gold_reward > 0: GameManager.add_gold(gold_reward)
 	if _resolved_cache_id == "cirque_pilot_log":
@@ -163,7 +164,7 @@ func _apply_open_visuals(animate := true) -> void:
 			visual_root.scale = Vector2.ONE * 57.0 / token.get_height()
 			visual_root.offset = Vector2.UP * token.get_height() * 0.5
 		visual_root.visible = not _opened or animate
-		if _opened and animate and _resolved_cache_id in Relics.GAUGES:
+		if _opened and animate and (_resolved_cache_id in Relics.GAUGES or _resolved_cache_id == Relics.PIN_FLAG):
 			var rider := SceneManager.current_rider()
 			if is_instance_valid(rider):
 				var transfer := preload("res://scripts/effects/InHand.gd").new()
@@ -196,6 +197,12 @@ func _apply_open_visuals(animate := true) -> void:
 
 func _refresh_prompt() -> void:
 	prompt_label.text = "察看" if _sealed() else prompt_action_text
+	if _resolved_cache_id == "cirque_cloud_spurs":
+		approach_name = "" if _opened else "风塔木箱"
+		prompt_label.text = "开风塔木箱"
+	elif Relics.SEALS.has(_resolved_cache_id) or _resolved_cache_id == Relics.PIN_FLAG or _resolved_cache_id in Relics.FABRIC:
+		approach_name = "" if _opened else cache_title
+		prompt_label.text = ("按住取出" if _sealed() else "拾取") + cache_title
 
 func _resolve_cache_id() -> String:
 	var cleaned_id := cache_id.strip_edges()

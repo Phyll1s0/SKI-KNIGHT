@@ -60,6 +60,7 @@ func _ready() -> void:
 	scenery.z_index = -4
 	scenery.draw.connect(_draw_joinery.bind(scenery))
 	add_child(scenery)
+	preload("res://scripts/systems/LoftPortrait.gd").hang(self)
 	if homecoming:
 		Lantern.spill(self, Vector2(293, 702), Vector2(346, 163), Lantern.AMBER, 0.34, -10, -3)
 

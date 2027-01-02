@@ -6,6 +6,10 @@ uniform vec4 mist : source_color = vec4(0.40, 0.53, 0.73, 0.34);
 uniform bool mine;
 uniform bool pools;
 uniform bool summit;
+// In the cirque the lit socket and the ribs belong to the parallax
+// plate. The wave stays on the bones as the camera climbs or drops.
+uniform bool fossil;
+uniform vec2 echo;
 uniform vec2 rider;
 varying vec2 ridge;
 uniform float firelight = 0.0;
@@ -45,7 +49,14 @@ void fragment() {
 	} else {
 		stone += windows * vec3(0.46, 0.27, 0.07) * firelight;
 	}
-	if (mine || summit) {
+	if (fossil) {
+		vec2 socket = (at - vec2(0.323, 0.482)) * vec2(1.3, 1.0);
+		float eye = 1.0 - smoothstep(0.0, 0.067, length(socket));
+		float band = abs(at.x + 0.22 * (at.y - 0.40) - echo.y);
+		float ridge_light = (1.0 - smoothstep(0.0, 0.115, band)) * smoothstep(0.29, 0.78, COLOR.r);
+		stone += vec3(1.0, 0.66, 0.19) * echo.x * (eye * 1.8 + ridge_light * 0.61);
+	}
+	if (mine || summit || fossil) {
 		// The white rim of the rock and the copper pour must not cut
 		// across the skier's silhouette when the parallax layers cross.
 		vec2 gap = (ridge - rider + vec2(0.0, 12.0)) / vec2(113.0, 91.0);

@@ -106,7 +106,7 @@ const PASSES := {
 			preload("res://scripts/patrol/WindWall.gd")],
 }
 const CROSSINGS := {
-	1: [Express, preload("res://scripts/patrol/SwallowPost.gd"),
+	1: [Seed, Express, preload("res://scripts/patrol/SwallowPost.gd"),
 			preload("res://scripts/patrol/FoxGrove.gd"),
 			preload("res://scripts/patrol/SawWheel.gd"),
 			preload("res://scripts/patrol/OrchardDraft.gd"),
@@ -118,14 +118,20 @@ const CROSSINGS := {
 			preload("res://scripts/patrol/TideBalance.gd"),
 			preload("res://scripts/patrol/GlassRun.gd"),
 			preload("res://scripts/patrol/FloatRun.gd"),
-			preload("res://scripts/patrol/TideLatch.gd")],
+			preload("res://scripts/patrol/TideLatch.gd"),
+			preload("res://scripts/patrol/NeedleLight.gd")],
 	3: [Seed, Express, preload("res://scripts/patrol/WindTrain.gd"),
+			preload("res://scripts/patrol/RoofDuet.gd"),
 			preload("res://scripts/patrol/WeaversWalk.gd"),
 			preload("res://scripts/patrol/ThreadShuttle.gd"),
 			preload("res://scripts/patrol/CrosswindMill.gd"),
 			preload("res://scripts/patrol/WindShutters.gd"),
 			preload("res://scripts/patrol/KiteHome.gd"),
 			preload("res://scripts/patrol/WindRig.gd"),
+			preload("res://scripts/patrol/TwinSails.gd"),
+			preload("res://scripts/patrol/PaperCrossing.gd"),
+			preload("res://scripts/patrol/AbbeyGlass.gd"),
+			preload("res://scripts/patrol/PrismWalk.gd"),
 			preload("res://scripts/patrol/SpringSilk.gd")],
 	4: [Seed, Owl, Express, SignalLake, preload("res://scripts/patrol/InclineCart.gd"),
 			preload("res://scripts/patrol/LotusLift.gd"),
@@ -139,6 +145,7 @@ const CROSSINGS := {
 	5: [Seed, Skiff, Owl, Express, SignalLake, preload("res://scripts/patrol/MoonSteps.gd"),
 			preload("res://scripts/patrol/MoonBridge.gd"),
 			preload("res://scripts/patrol/StarVault.gd"),
+			preload("res://scripts/patrol/WhaleWake.gd"),
 			preload("res://scripts/patrol/MoonTheatre.gd"),
 			preload("res://scripts/patrol/FieldCamera.gd"),
 			preload("res://scripts/patrol/LightRun.gd"),
@@ -266,21 +273,30 @@ static func dress(wing) -> void:
 		preload("res://scripts/patrol/LanternFlight.gd").dress(wing)
 		preload("res://scripts/patrol/HareRace.gd").dress(wing)
 		preload("res://scripts/patrol/PineFall.gd").dress(wing)
+		preload("res://scripts/patrol/TimberLatch.gd").dress(wing)
 		preload("res://scripts/patrol/SortingPress.gd").dress(wing)
+		preload("res://scripts/patrol/SwallowHoist.gd").dress(wing)
 	if chapter == 1 or chapter == 5:
 		preload("res://scripts/patrol/DeerCrossing.gd").dress(wing)
+	if chapter == 2:
+		preload("res://scripts/patrol/OtterVolley.gd").dress(wing)
 	if chapter == 2 or chapter == 4:
 		preload("res://scripts/patrol/QuartzStair.gd").dress(wing)
 		preload("res://scripts/patrol/Backwash.gd").dress(wing)
 	if chapter == 1 or chapter == 4:
 		preload("res://scripts/patrol/CoalFlight.gd").dress(wing)
+	if chapter == 3:
+		preload("res://scripts/patrol/SilkSwing.gd").dress(wing)
 	if chapter >= 3:
 		preload("res://scripts/patrol/RescueLead.gd").dress(wing)
 	if chapter == 4:
 		preload("res://scripts/patrol/BellCasting.gd").dress(wing)
+		preload("res://scripts/patrol/GongEcho.gd").dress(wing)
+		preload("res://scripts/patrol/NightShift.gd").dress(wing)
 	if chapter == 5:
 		preload("res://scripts/patrol/PollenRun.gd").dress(wing)
 		preload("res://scripts/patrol/VillageSignal.gd").dress(wing)
+		preload("res://scripts/patrol/MoonPortrait.gd").dress(wing)
 	if wing.route.id == "fold_closet":
 		preload("res://scripts/patrol/BellFlight.gd").hang(wing)
 	if wing.route.has("parcel"):

@@ -352,8 +352,10 @@ contributes_to_trail = false
 [node name="PostHouseRest" parent="." instance=ExtResource("9")]
 position = Vector2(6348, 894)
 
+; Leave room to settle beyond the post-house beams before the first roll.
 [node name="PostRoadPatrol" parent="." instance=ExtResource("roller")]
-position = Vector2(6860, 816)
+position = Vector2(7342, 749)
+roll_radius = 132.0
 
 ; Portal → Glacier Maze
 [node name="PortalToGlacier" parent="." instance=ExtResource("7")]

@@ -87,8 +87,7 @@ func _physics_process(_dt: float) -> void:
 	if absf(gap.x) > 66 or gap.y < -104 or gap.y > -4: return
 	set_physics_process(false)
 	if _sled:
-		_deliver()
-		Medicine.deliver(self, _sled.rotation)
+		receive()
 	else:
 		GameManager.set_story_flag("mail_lifted_" + _leg)
 		SoundManager.play_pipe(LEGS.find(_leg))
@@ -98,6 +97,11 @@ func _physics_process(_dt: float) -> void:
 	# The rack is on surveyed snow even if the handoff happens mid-jump.
 	get_parent().world.make_camp(global_position + Vector2.UP * 30)
 	SaveSystem.save()
+
+
+func receive() -> void:
+	_deliver()
+	Medicine.deliver(self, _sled.rotation)
 
 
 func _catch(t: float, start: Vector2) -> void:

@@ -80,21 +80,7 @@ func _cast(wing) -> void:
 	var count := ceili((east.x - west.x) / 54.0)
 	for i in count + 1:
 		channel.append(Land.foot(bed, lerpf(west.x, east.x, float(i) / count)))
-	# Overlap the one-way faces by a ski tip: two exactly abutting ends
-	# can lift the trailing runner off a downhill joint for several ticks.
-	for i in count:
-		var along := channel[i + 1] - channel[i]
-		var face := CollisionShape2D.new()
-		var slab := RectangleShape2D.new()
-		slab.size = Vector2(along.length() + 6, 12)
-		face.shape = slab
-		face.rotation = along.angle()
-		face.position = channel[i] + along * 0.5 + Vector2.DOWN.rotated(face.rotation) * 6
-		face.one_way_collision = true
-		face.one_way_collision_margin = 4
-		face.disabled = true
-		add_child(face)
-		_faces.append(face)
+	_faces = preload("res://scripts/systems/SnowCrossing.gd").ice_faces(self, channel)
 	_ice = Patch.place(self, rider, channel, (west.x + east.x) * 0.5, east.x - west.x, Patch.ICE, true)
 	_ice.engaged = false
 	_ice.hide() # The reflected and frozen faces share the skin below.

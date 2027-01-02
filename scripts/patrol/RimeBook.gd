@@ -24,7 +24,8 @@ func _init() -> void:
 		"first_vault.webp",
 		"ice_cave_painterly_backdrop.png",
 		"mountain_wells.webp",
-		"upper_stations.webp"
+		"upper_stations.webp",
+		"glacial_rings.png"
 	])
 	tile = Spans.ICE
 	var rime_tail := trail(
@@ -177,7 +178,7 @@ func _init() -> void:
 		"loop_pool",
 		"量水环池",
 		Vector2(3, 1),
-		0,
+		11,
 		[
 			bend(Land.MORAINE, POSTS),
 			bend(Land.TUNNEL, BRIDGE, true),
@@ -270,7 +271,9 @@ func _init() -> void:
 		{"story": Letters.TEXT.lamp_glove, "prop": Fittings.PACK}
 	)
 	stop(standpipe, 4, "guard", "rime_pipe_watch", "", {"actor": "GlacierGuard", "at": 0.675})
-	stop(standpipe, 4, "relic", "rime_gauge", "", {"camp": true})
+	# The short route climbs this stair from the right. A box beyond
+	# the right edge of a leftward landing lost focus before braking.
+	stop(standpipe, 4, "relic", "rime_gauge", "", {"camp": true, "approach_from_right": true})
 	stop(
 		head_gate,
 		4,

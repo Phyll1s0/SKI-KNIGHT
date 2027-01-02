@@ -35,3 +35,27 @@ func pose(at: Vector2, index: int, side: int, angle := 0.0, size := 1.0) -> void
 
 func nose(index: int) -> Vector2:
 	return transform * (SNIFF[index - STAND] if index >= STAND else Vector2(139,-117))
+
+
+# Let a resting fox step clear of the skier's boots while the player
+# reads. Its paws follow the grade. The fixed interaction point stays
+# at the den or on the original branch.
+func sit_near(path: PackedVector2Array, home: Vector2, foot: Vector2, idle: int,
+		side: int, shift: float, size: float, clock: float, dt: float) -> void:
+	const Snow := preload("res://scripts/patrol/Relief.gd")
+	var dx := foot.x - home.x
+	var target := home.x + shift
+	if absf(dx) < 218 and absf(foot.y - home.y) < 93:
+		if absf(dx) < 26:
+			side = -1 if position.x > home.x else 1
+		else:
+			side = -1 if dx < 0 else 1
+		target = home.x - side * 77
+	var x := move_toward(position.x, target, dt * 570)
+	if absf(position.x - home.x) > 270: x = target
+	var moving := absf(x - target) > 2
+	if moving:
+		side = int(signf(target - x))
+		idle = int(clock * 21) % 8
+	var angle := (Snow.foot(path, x + 14) - Snow.foot(path, x - 14)).angle()
+	pose(Snow.foot(path, x), idle, side, angle, size)

@@ -5,6 +5,7 @@ extends RefCounted
 const SLOPE := 0.08
 const RUN_IN := 140.0
 const SKID := 72.0
+const STOP_HOLD := 0.51
 
 var incoming := 0.0
 var icy := false
@@ -13,9 +14,11 @@ var _downhill := false
 var _recordable := false
 var _at_zero := false
 var _ice_descent := false
+var _slow_hold := 0.0
 
 
 func unload() -> void:
+	_slow_hold = 0.0
 	pressure = 0.0
 	_recordable = false
 	_at_zero = false
@@ -51,7 +54,16 @@ func steer(speed: float, coast: float, stick: float, accel: float, assist: float
 		delta: float, on_run: bool) -> float:
 	var carving := SkillManager.has_skill(SkillManager.Skill.CARVING)
 	if not carving and (icy or not SkillManager.has_skill(SkillManager.Skill.PARALLEL_SKIING)):
-		unload()
+		# A long uphill push on snow used to trap a beginner in a slow
+		# downhill skid until the end of the bank. Let them come fully to
+		# rest before stepping back. No linked turn, edge charge or ice grip.
+		_slow_hold = _slow_hold + delta if not icy and on_run and absf(stick) >= 0.65 \
+				and absf(speed) <= SKID + 1.0 else 0.0
+		pressure = 0.0
+		_recordable = false
+		_at_zero = false
+		if _slow_hold >= STOP_HOLD:
+			return move_toward(speed, 0.0, accel * 0.52 * delta)
 		var scrub := 138.0 if icy else accel
 		# A counterpress can only slow the skid. When the grade itself
 		# carried us into an ice hollow, let a complete stop end that run.

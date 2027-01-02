@@ -16,6 +16,9 @@ const CASTS := [
 	[12725, "forge_treadle", Vector2(59, -6)],
 	[11142, "forge_crown", Vector2(155, -157)],
 ]
+const MOVES := ["attack", "brake", "jump"]
+const CUES := ["敲钟浇轨", "压住铜轮", "跳起撞钟"]
+const SKIM := "踏水浇轨"
 const HEAT := Color("#ff7628")
 const COOL := Color("#74e9ec")
 
@@ -33,7 +36,6 @@ var _clock := 0.0
 var _age := -1.0
 var _load := 0.0
 var _lit := false
-var _hinted := false
 
 
 static func complete() -> bool:
@@ -131,25 +133,35 @@ func _waiting(foot: Vector2, dt: float) -> void:
 		return
 	var gap := foot - target
 	var on_bank := _rider.is_on_floor() and bank.touches(_rider.global_position + Vector2.DOWN * 24)
-	var release: bool = _rider._parcel_moves.water_takeoff == bank.get_instance_id() and not _rider.is_on_floor()
+	var skipped: bool = _rider._parcel_moves.water_takeoff == bank.get_instance_id() and not _rider.is_on_floor()
+	var release := skipped
 	_lit = Gifts.active(Gifts.LAMP) and _rider._brake_held and on_bank
 	match kind:
 		STRIKE:
 			release = release or Brass.cut_reaches(_rider, to_global(target), Vector2(22, 25))
 		LOAD:
 			var pressed: bool = on_bank and absf(gap.x) <= 79 and _rider._brake_held
-			_load = move_toward(_load, 1.0 if pressed else 0.0, 3.0 * dt)
+			# The refitted helmet can bank the impact in one deliberate brake.
+			var bite: bool = pressed and _rider._brake_started and absf(_rider.velocity.x) >= 150.0 \
+					and Gifts.active(Gifts.WHEEL)
+			_load = 1.0 if bite else move_toward(_load, 1.0 if pressed else 0.0, 3.0 * dt)
 			release = release or _load >= 1
 		LEAP:
 			if not _rider.is_on_floor() and absf(gap.x) < 67 and gap.y > -29 and gap.y < 70:
 				release = true
+	var lesson = get_parent().world.lesson
 	if release:
+		lesson.learned(SKIM if skipped else CUES[kind])
 		_cast()
-	elif not _hinted and TrailOptions.values.input_hints and on_bank and absf(_rider.velocity.x) < 36:
-		_hinted = true
-		var hud: Node = get_parent().world.get_node_or_null("HUD")
-		if hud:
-			hud.show_echo(["挥剑敲钟，浇出铜轨。", "在铜轮上刹住，压下踏板。", "跳起来撞响吊钟。"][kind])
+	elif on_bank and _rider._parcel_moves.skim_pool(_rider) == bank:
+		lesson.suggest(self, "jump", SKIM)
+	elif _rider.is_on_floor() and absf(gap.x) < 392 \
+			and (absf(gap.x) < 115 or gap.x * _rider.velocity.x < 0.0):
+		# The moulds are visible from the return bridge. Teach the gesture
+		# on the approach to this bank, never on the lane above it.
+		var snow := Land.foot(bank.bed, foot.x + position.x)
+		if absf(snow.y - position.y - foot.y) < 14:
+			lesson.suggest(self, MOVES[kind], CUES[kind])
 
 
 func _cast() -> void:

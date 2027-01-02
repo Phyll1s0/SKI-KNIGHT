@@ -7,6 +7,7 @@ const Land := preload("res://scripts/patrol/Relief.gd")
 const Span := preload("res://scripts/systems/TrailUnderpass.gd")
 const Blade := preload("res://scripts/systems/ChoirBrass.gd")
 const Rowan := preload("res://scripts/effects/Rowan.gd")
+const Den := preload("res://scripts/patrol/FoxDen.gd")
 const Fox := preload("res://scripts/effects/RedFox.gd")
 const Wash := preload("res://scripts/effects/ReflectedLight.gd")
 const Lamp := preload("res://scripts/systems/PassLantern.gd")
@@ -40,11 +41,10 @@ var _side: int
 var _clock := 0.0
 var _age := -1.0
 var _fed := false
+var _fetch_from := 0.0
 var _claimed := false
 var _flash := 0.0
 var _at := Vector2.INF
-var _wait := 0.0
-var _hinted := false
 
 
 static func lay(room: Dictionary) -> void:
@@ -111,6 +111,8 @@ func _root(plan: Dictionary) -> void:
 	_trail.append(_sprig)
 	_trail.append(Land.foot(_limbs[1], plan.turn))
 	_trail.append(_crown)
+	Den.visit(self, _den, false)
+	Den.visit(self, _crown, true)
 	if _fed:
 		_age = 6.0
 
@@ -135,7 +137,7 @@ func _physics_process(dt: float) -> void:
 		if not _claimed and active and _age >= 2.67 and _on(_limbs[-1], foot) and absf(foot.x - _crown.x) <= 65:
 			_take()
 	else:
-		_watch(foot, dt, active)
+		_watch(foot, active, dt)
 	queue_redraw()
 
 
@@ -144,32 +146,27 @@ func _on(bed: PackedVector2Array, foot: Vector2) -> bool:
 			and absf(foot.y - Land.foot(bed, foot.x).y) < 9
 
 
-func _watch(foot: Vector2, dt: float, active: bool) -> void:
+func _watch(foot: Vector2, active: bool, dt: float) -> void:
 	var offset := absf(foot.x - _meal.x)
 	var awake := offset < 920 or absf(foot.x - _den.x) < 382
 	var pose := Fox.SIT if awake else Fox.SLEEP
-	_fox.pose(_den + Vector2(_side * (71 if awake else 15), 0), pose, _side, 0, 1.16 + 0.025 * sin(_clock * 4.7))
+	_fox.sit_near(_snow, _den, foot, pose, _side, _side * (71 if awake else 15),
+			1.16 + 0.025 * sin(_clock * 4.7), _clock, dt)
 	_fruit.rotation = 0.16 * sin(_clock * 3.14)
 	if not active:
 		return
+	if _key == "timber_cut" and _rider.is_on_floor() and foot.x < _meal.x and offset < 628:
+		get_parent().world.lesson.fork(self, "jump", "跳上矮枝，给狐狸摘红果")
 	var cut := Blade.cut_reaches(_rider, _fruit.global_position + Vector2.UP * 12, Vector2(22,24))
 	if cut or _on(_limbs[0], foot):
 		_fed = true
+		_fetch_from = _fox.position.x
+		$FoxDen.refresh()
+		$FoxOnBough.refresh()
 		_age = 0.0
 		SoundManager.play_clasp()
 		GameManager.set_story_flag("rowan_fed_" + _key)
 		SaveSystem.save()
-		return
-	if not _hinted and TrailOptions.values.input_hints:
-		if offset < 266 and _on(_snow, foot) and absf(_rider.velocity.x) < 47:
-			_wait += dt
-		else:
-			_wait = 0
-		if _wait > 1:
-			var hud: Node = get_parent().world.get_node_or_null("HUD")
-			if hud:
-				hud.show_echo("小狐狸眼巴巴地盯着枝头的红果。")
-			_hinted = true
 
 
 func _fetch() -> void:
@@ -180,7 +177,7 @@ func _fetch() -> void:
 	var turn := 0.0
 	if t < 1.04:
 		var u := clampf(t / 1.04, 0.0, 1.0)
-		var x := lerpf(_den.x + side * 71, _meal.x - 25 * side, u)
+		var x := lerpf(_fetch_from, _meal.x - 25 * side, u)
 		at = Land.foot(_snow, x)
 		turn = (Land.foot(_snow, x + 19) - Land.foot(_snow, x - 19)).angle()
 		pose = int(t * 21) % 8
@@ -224,7 +221,9 @@ func _take() -> void:
 	GameManager.set_story_flag(harvest(_key))
 	var hud: Node = get_parent().world.get_node_or_null("HUD")
 	if hud:
-		hud.show_echo("让狐狸把它带去" + GROVES[_key].destination + "。", "花楸种子")
+		var line: String = "让狐狸把它带去" + GROVES[_key].destination + "。"
+		if _key == "timber_cut": line = "滑木匠铺长出了新枝。进门后往左跳上桥。"
+		hud.show_echo(line, "花楸种子")
 	SoundManager.play_narrative_chime()
 	SaveSystem.save()
 

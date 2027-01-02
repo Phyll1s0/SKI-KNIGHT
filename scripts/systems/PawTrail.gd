@@ -106,6 +106,31 @@ static func remembers() -> bool:
 			or GameManager.has_story_flag(StoryLogManager.LENS_FLAG)
 
 
+# Offer the same tracks the skier can see through the goggles. Reading
+# the map must not advance the animal, its pressure timer or a meeting.
+func next_print(world_foot: Vector2) -> Dictionary:
+	var foot := to_local(world_foot)
+	if not _sees() or not _in_focus(foot): return {}
+	var nearest := INF
+	var mark := {}
+	for step in _marks:
+		var gap: Vector2 = step.pin - foot
+		if absf(gap.x) > 896 or absf(gap.y) > 325 or gap.length() >= nearest: continue
+		nearest = gap.length()
+		var action := "在爪印上刹稳，再朝右长按跳跃。"
+		if _place == ROOF:
+			if foot.x < 1170 or foot.y > 628:
+				action = "在石碑旁跳上屋顶，按住刹车停在爪印上，再向右长跳。"
+			else:
+				action += "落上木台，去找雪豹。"
+		elif _place == VIADUCT:
+			action += "跟着雪豹上断桥。"
+		else:
+			action += "沿冰脊追上雪豹，能恢复生命。"
+		mark = {"at": to_global(step.pin), "tip":action}
+	return mark
+
+
 func _in_focus(foot: Vector2) -> bool:
 	if foot.x < _road[0].a.x - 721 or foot.x > _road[-1].b.x + 613:
 		return false

@@ -58,6 +58,8 @@ static func install(map: Node2D, definitions: Array[Dictionary], key: String) ->
 		door.keeper_index = {"BlizzardHighlands":1, "IceCave":2, "SnowyPeak":3}[key]
 		door.rider = map._player
 		door.passage_verb = "出厅" if door == inside else "入厅"
+		if key == "BlizzardHighlands":
+			door.passage_verb = "回守风台" if door == inside else "进风眼礼堂"
 		map.add_child(door)
 	inside.mouth.scale *= 0.78
 	if key == "SnowyPeak":

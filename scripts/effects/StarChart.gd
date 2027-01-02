@@ -58,10 +58,11 @@ func project(kind: int, root: Vector2, center: Vector2, way: int, span: float) -
 		_marks.append(center + (star - HEART[kind]) * offset)
 
 
-func develop(dt: float, amount: float) -> void:
+func develop(dt: float, amount: float, rider: Vector2) -> void:
 	_time = fposmod(_time + dt, 100)
 	_lit = move_toward(_lit, amount, dt * 3.6)
 	_glass.set_shader_parameter("light", _lit)
+	_glass.set_shader_parameter("rider", rider - _image.position)
 	_glass.set_shader_parameter("phase", _time)
 	queue_redraw()
 

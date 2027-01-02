@@ -93,7 +93,7 @@ func open_backpack() -> bool:
 	return _browse("backpack_ui", "Backpack", "open_pack", "closed")
 
 func open_area_map() -> bool:
-	return _browse("full_map_ui", "Map", "open_map", "map_closed")
+	return _browse("full_map_ui", "Map", "open_nearby", "map_closed")
 
 func open_oath_menu() -> bool:
 	return _browse("snow_oath_ui", "Oaths", "open_menu", "closed")
@@ -211,7 +211,7 @@ func _build_ui() -> void:
 	const Art := preload("res://scripts/systems/TrailHardware.gd")
 	_pack_button = _choice("Backpack","背包",_keepsake(Art.REGIONS[Art.Part.PACK]),open_backpack)
 	_choice("Oaths","雪誓徽记",FOLIO.icon(FOLIO.MOUNT),open_oath_menu)
-	_choice("Map","区域地图",_keepsake(Rect2(1040,510,486,500)),open_area_map)
+	_choice("Map","山路地图",_keepsake(Rect2(1040,510,486,500)),open_area_map)
 	_choice("StoryLog","手记",FOLIO.icon(FOLIO.LETTER),open_story_log)
 	_skin_button = _choice("CosmeticSkin","发色",_pin(1),toggle_cosmetic_skin)
 	_wrap_button = _choice("NorthScarf","围巾",Wrap.icon(),toggle_scarf)
