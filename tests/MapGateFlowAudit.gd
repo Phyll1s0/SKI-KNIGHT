@@ -54,6 +54,7 @@ func _run() -> void:
 
 
 func _test_entry_rooms_and_speed_sampling() -> void:
+	var orphans := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 	var map = TEST_MAP_SCENE.instantiate()
 	map._setup_map_rooms()
 	var room_root := map.get_node_or_null("MapRooms")
@@ -111,6 +112,8 @@ func _test_entry_rooms_and_speed_sampling() -> void:
 	for y in range(680, -120, -12):
 		_expect(_smallest_room_at(rooms, Vector2(4600.0, float(y))) != null, "the observatory return path has no one-way room gap at y=%d" % y)
 	map.free()
+	_expect(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) == orphans,
+		"sampling the entry rooms outside the tree leaves no orphan nodes")
 
 
 func _smallest_room_at(rooms: Array, world_position: Vector2):

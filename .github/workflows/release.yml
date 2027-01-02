@@ -202,10 +202,11 @@ jobs:
           $env:APPDATA = Join-Path $env:RUNNER_TEMP "ski-profile"
           New-Item -ItemType Directory -Path $env:APPDATA | Out-Null
           $game = Start-Process -FilePath $exe.FullName -WorkingDirectory $exe.DirectoryName `
-            -ArgumentList "--headless --quit-after 120 --log-file `"$log`"" -Wait -PassThru
+            -ArgumentList "--headless --verbose --quit-after 120 --log-file `"$log`"" -Wait -PassThru
           if ($game.ExitCode -ne 0) { throw "Game exited with code $($game.ExitCode)" }
           $output = Get-Content $log -Raw
-          Write-Output $output
+          $output -split "\n" | Select-String -Pattern "Godot Engine|MainMenu.gdc|ERROR:"
+          if (!$output.Contains("res://scripts/ui/MainMenu.gdc")) { throw "Game did not load the main menu" }
           if (!$output.Contains("Godot Engine v$env:GODOT_VERSION") -or $output -match '(?m)^(SCRIPT )?ERROR:') {
             throw "Startup verification failed"
           }

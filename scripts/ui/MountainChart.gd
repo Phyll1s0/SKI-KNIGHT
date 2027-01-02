@@ -159,6 +159,7 @@ const BENDS := {
 	"crown_steps:throne_antechamber":[Vector2(336,372),Vector2(367,376)],
 	"snow_king_arena:new_snow_descent":[Vector2(931,289)],
 	"rescue_post_basin:rescue_post_balcony":[Vector2(666,23),Vector2(660,-34)],
+	"mentor_observatory:glacier_pass":[Vector2(468,204),Vector2(522,260),Vector2(609,326),Vector2(676,343)],
 	"mentor_observatory:lift_gorge":[Vector2(470,120),Vector2(539,134),Vector2(637,170)],
 	"cirque_balloon:cirque_pass":[Vector2(1129,242),Vector2(1134,273)],
 	"second_lock_wind_gate:rescue_flag_roost":[Vector2(450,18),Vector2(474,-48)],
