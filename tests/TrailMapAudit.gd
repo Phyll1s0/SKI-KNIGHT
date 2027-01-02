@@ -73,15 +73,24 @@ func _cabin() -> void:
 		await _move(Vector2(932, 335))
 		_expect(not _page._moved(), "hover cannot drag")
 		var plot := _page.plot
+		_expect(not _page._reading() and plot._links.all(func(m): return not m.caption.has_area()),
+				"open directly on the snow without a paragraph or a wall of names")
+		var step := _page.step.duplicate(true)
+		await _tap_key(KEY_H)
+		_expect(_page._reading() and plot.selected == -1 and _page.step == step, "show only the current advice")
+		await _click(Page.ADVICE.get_center())
+		_expect(not _page._reading(), "fold advice by mouse")
 		var post := plot._project(plot.goal.at) + plot.position + Vector2.UP * 29
 		await _click(post)
 		_expect(plot.reading().get("title") == "村口" and _page._bearing() == "进门后", "read cabin door")
 		await _click(post)
 		_expect(plot.selected < 0 and not _page._moved(), "toggle a door without panning")
 		await _click(Page.TRIP.get_center())
-		_expect(_page.chart.visible and _page.chart.where == 0, "chapter tab")
+		_expect(_page.chart.visible and _page.chart.where == 0 and not _page._reading(), "compact chapter tab")
 		await _click(_page.chart.position + _page.chart.anchors[2])
-		_expect(_page.chart.chosen == 2 and _page.chart.stage == 0, "preview, not progress")
+		_expect(_page.chart.chosen == 2 and _page.chart.stage == 0 and _page._reading(), "preview, not progress")
+		await _click(_page.chart.position + _page.chart.anchors[2])
+		_expect(not _page._reading() and _page.chart.chosen == 2, "close the selected chapter note in place")
 		await _click(Page.SLOPE.get_center())
 		_expect(_open(), "back to nearby")
 		await _click(Page.CLOSE.get_center())
@@ -428,6 +437,13 @@ func _touch() -> void:
 	_expect(fox >= 0, "fox is visible")
 	if _open() and fox >= 0:
 		var at: Vector2 = map.position + link.icon.get_center()
+		var pins: Array = map._links.map(func(m): return m.icon)
+		_expect(map._links.all(func(m): return not m.caption.has_area()), "no floating names on open")
+		await _move(at)
+		_expect(map.hover == fox and map._links.map(func(m): return m.icon) == pins, "names cannot move the markers")
+		for m in map._links:
+			if m.index == fox: link = m
+		_expect(link.caption.has_area(), "the fox is named on hover")
 		await _pointer(at, true)
 		await _move(at + Vector2(86, -17), true)
 		await _pointer(at + Vector2(86, -17), false)
@@ -440,8 +456,8 @@ func _touch() -> void:
 		await _click(at)
 		_expect(map.selected == fox and map.reading().get("action") == "interact", "inspect the fox")
 		_expect(_page.step.get("target") == "sled_shop" and not _page._moved(), "no new quest on click")
-		await _click(Page.RESET.get_center())
-		_expect(map.selected == -1, "return to route")
+		await _click(Page.ADVICE.get_center())
+		_expect(map.selected == -1 and not _page._reading(), "return to route")
 		var doors: Array = map._links.filter(func(e): return e.index == map.arrival)
 		_expect(doors.size() == 1, "one preview at the actual door, no extra marker")
 		if doors.size() == 1:
@@ -460,7 +476,11 @@ func _touch() -> void:
 					"dragging a preview is not a click")
 			await _click(Page.RESET.get_center())
 		if link.caption.has_area():
-			await _click(map.position + link.caption.get_center())
+			var name_at: Vector2 = map.position + link.caption.get_center()
+			await _move(at)
+			for t in range(1, 8): await _move(at.lerp(name_at, t / 7.0))
+			_expect(map.hover == fox, "hover survives the small gap before the name")
+			await _click(name_at)
 			_expect(map.selected == fox, "caption also responds")
 		await _click(Vector2(606, 477))
 		_expect(map.selected < 0 and not _page._moved(), "clear preview on snow")
@@ -488,8 +508,12 @@ func _controller() -> void:
 		var line: PackedVector2Array = map._trace
 		_expect(line.size() > 12 and is_equal_approx(line[-1].x, map.goal.at.x) and line[-1].y > 975
 				and Array(line).all(func(p): return p.y > 700), "glacier bed connects to the red tent, below the tower")
+		await _pad(JOY_BUTTON_LEFT_STICK)
+		_expect(_page._reading() and map.selected < 0, "read the main route without cycling through services")
+		await _pad(JOY_BUTTON_LEFT_STICK)
+		_expect(not _page._reading() and map.selected < 0, "close the main route by pad")
 		await _pad(JOY_BUTTON_A)
-		_expect(map.selected >= 0, "browse services")
+		_expect(map.selected >= 0 and _page._reading(), "browse services")
 		await _pad(JOY_BUTTON_LEFT_SHOULDER)
 		_expect(map.zoom > 1, "pad zoom in")
 		await _pad(JOY_BUTTON_RIGHT_SHOULDER)

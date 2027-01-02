@@ -215,7 +215,8 @@ func _draw() -> void:
 		draw_texture_rect_region(sheet, Rect2(at - extent * 0.5, extent), frame, dim)
 		if where == i:
 			Ink.rider(self, at + Vector2(-extent.x * 0.43, extent.y * 0.24), 1, 1.5)
-		_name(i, at + Vector2(0, 77 if icon else 104), bright, UI.IVORY)
+		if bright or i == where or current:
+			_name(i, at + Vector2(0, 77 if icon else 104), bright, UI.IVORY)
 
 
 func _name(i: int, at: Vector2, bright: bool, tint: Color) -> void:
