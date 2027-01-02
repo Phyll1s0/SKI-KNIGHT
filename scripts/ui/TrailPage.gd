@@ -231,6 +231,18 @@ func _tell() -> void:
 	SoundManager.play_page()
 
 
+# Leave the two exit bindings available even if a player moved them to H or L3.
+func _advice_key(pad: bool) -> int:
+	var keys := [JOY_BUTTON_LEFT_STICK, JOY_BUTTON_BACK, JOY_BUTTON_START] if pad else [KEY_H, KEY_F1, KEY_G]
+	for action in ["open_map", "ui_cancel"]:
+		for event in InputMap.action_get_events(action):
+			if pad and event is InputEventJoypadButton:
+				keys.erase(event.button_index)
+			elif not pad and event is InputEventKey:
+				keys.erase(event.physical_keycode if event.physical_keycode else event.keycode)
+	return keys.front()
+
+
 func _footnote(pad: bool) -> void:
 	var reading := _reading()
 	var viewing := plot.visible and plot.selected >= 0
@@ -249,8 +261,11 @@ func _footnote(pad: bool) -> void:
 	elif pad and not chart.visible and not plot._links.is_empty():
 		_type("A  选取", Vector2(904, 616), 22, MIST)
 	var cue := "收起" if reading else "走法"
-	if pad: cue = "L3  " + cue
-	elif TrailOptions.values.input_hints: cue = "H  " + cue
+	if pad:
+		var labels := {JOY_BUTTON_LEFT_STICK: "L3", JOY_BUTTON_BACK: "Back", JOY_BUTTON_START: "Start"}
+		cue = labels[_advice_key(true)] + "  " + cue
+	elif TrailOptions.values.input_hints:
+		cue = OS.get_keycode_string(_advice_key(false)) + "  " + cue
 	_button("advice", cue, ADVICE)
 	if not reading: return
 	var key := _action()
@@ -358,8 +373,9 @@ func _gui_input(event: InputEvent) -> void:
 func read_key(event: InputEvent) -> void:
 	if event.is_action_pressed("open_map") or KeybindManager.panel_back(event):
 		dismissed.emit()
-	elif (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_H) \
-			or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_LEFT_STICK):
+	elif (event is InputEventKey and event.pressed and not event.echo \
+			and (event.physical_keycode if event.physical_keycode else event.keycode) == _advice_key(false)) \
+			or (event is InputEventJoypadButton and event.pressed and event.button_index == _advice_key(true)):
 		_tell()
 	elif event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_Y:
 		_overview(not chart.visible)
